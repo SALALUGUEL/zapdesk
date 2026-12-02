@@ -206,6 +206,8 @@ async function handleIncoming(msg) {
     author = fromMe ? null : msg.pushName || null;
   } else {
     ({ chatId, phone } = await resolveContact(msg.key));
+    // Conversa com o supervisor (alertas da fiscalização) não entra no painel
+    if (getSetting('sup_enabled') === '1' && chatId === getSetting('sup_jid')) return;
     name = fromMe ? null : msg.pushName || null;
   }
   recordMessage({

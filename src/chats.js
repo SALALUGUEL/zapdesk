@@ -102,11 +102,11 @@ export function recordMessage({ chatId, phone, name, incoming, message }) {
         db.prepare('UPDATE chats SET bot_state = NULL WHERE id = ?').run(chatId);
       }
       // Cliente esperando resposta desde...
-      db.prepare('UPDATE chats SET wait_alerted = CASE WHEN waiting_since IS NULL THEN 0 ELSE wait_alerted END, waiting_since = COALESCE(waiting_since, ?) WHERE id = ?')
+      db.prepare('UPDATE chats SET wait_alerted = CASE WHEN waiting_since IS NULL THEN 0 ELSE wait_alerted END, sup_alerted = CASE WHEN waiting_since IS NULL THEN 0 ELSE sup_alerted END, waiting_since = COALESCE(waiting_since, ?) WHERE id = ?')
         .run(message.ts, chatId);
     } else if (message.from_me && (message.user_id || !message.author)) {
       // Atendente respondeu (pelo painel ou pelo celular): para de contar a espera
-      db.prepare('UPDATE chats SET waiting_since = NULL, wait_alerted = 0 WHERE id = ?').run(chatId);
+      db.prepare('UPDATE chats SET waiting_since = NULL, wait_alerted = 0, sup_alerted = 0 WHERE id = ?').run(chatId);
       if (message.user_id) {
         ensureTicket(chatId, message.ts);
         db.prepare('UPDATE tickets SET first_response_at = ?, first_response_user = ? WHERE chat_id = ? AND closed_at IS NULL AND first_response_at IS NULL')

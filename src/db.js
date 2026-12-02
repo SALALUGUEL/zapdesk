@@ -76,6 +76,15 @@ const DEFAULT_SETTINGS = {
   msg_rating: 'Como você avalia o nosso atendimento? Responda com uma nota de *1* (ruim) a *5* (ótimo).',
   msg_rating_thanks: 'Obrigado pela sua avaliação! 😊',
   wait_alert_minutes: '10',
+  // Fiscalização (alertas para o WhatsApp do supervisor)
+  sup_enabled: '0',
+  sup_phone: '',
+  sup_ai_eval: '1',
+  sup_ai_min: '6',
+  sup_rating_max: '2',
+  sup_wait_minutes: '20',
+  sup_daily: '1',
+  sup_daily_hour: '18',
   msg_closing: 'Atendimento finalizado. Obrigado por falar com a SAL Aluguel de Carros! Se precisar, é só mandar uma nova mensagem.',
 };
 for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
@@ -114,6 +123,7 @@ for (const [col, type] of [['waiting_since', 'INTEGER'], ['wait_alerted', 'INTEG
 }
 const msgCols = db.prepare('PRAGMA table_info(messages)').all().map((c) => c.name);
 for (const col of ['quoted_id', 'quoted_body']) if (!msgCols.includes(col)) db.exec(`ALTER TABLE messages ADD COLUMN ${col} TEXT`);
+if (!chatCols.includes('sup_alerted')) db.exec('ALTER TABLE chats ADD COLUMN sup_alerted INTEGER NOT NULL DEFAULT 0');
 
 db.exec(`
 -- Cada atendimento (da abertura até finalizar), para relatórios e pesquisa de satisfação
@@ -163,6 +173,10 @@ CREATE TABLE IF NOT EXISTS login_events (
   at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_login_events ON login_events(username, at);`);
+const ticketCols = db.prepare('PRAGMA table_info(tickets)').all().map((c) => c.name);
+for (const [col, type] of [['ai_score', 'INTEGER'], ['ai_feedback', 'TEXT'], ['ai_status', 'TEXT']]) {
+  if (!ticketCols.includes(col)) db.exec(`ALTER TABLE tickets ADD COLUMN ${col} ${type}`);
+}
 if (db.prepare('SELECT COUNT(*) AS n FROM tags').get().n === 0) {
   [['Licitação', '#1f4f8a'], ['Prefeitura / Órgão público', '#0e6b5c'], ['Empresa', '#6d4bd8'], ['VIP', '#b8860b'], ['Inadimplente', '#b62025']]
     .forEach(([n, c]) => db.prepare('INSERT INTO tags (name, color) VALUES (?, ?)').run(n, c));

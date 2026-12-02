@@ -45,7 +45,7 @@ const attempts = new Map(); // tentativas inválidas no menu, por conversa
 function queue(chatId, departmentId) {
   attempts.delete(chatId);
   // A espera conta a partir da escolha do setor (o tempo no menu não é culpa da equipe)
-  db.prepare('UPDATE chats SET waiting_since = ?, wait_alerted = 0 WHERE id = ?').run(Math.floor(Date.now() / 1000), chatId);
+  db.prepare('UPDATE chats SET waiting_since = ?, wait_alerted = 0, sup_alerted = 0 WHERE id = ?').run(Math.floor(Date.now() / 1000), chatId);
   const chat = updateChat(chatId, { bot_state: null, department_id: departmentId, status: 'fila', assigned_to: null });
   bus.emit('queued', { chat }); // avisa os atendentes do setor
   return chat;
@@ -59,6 +59,7 @@ bus.on('incoming', async ({ chat, message, opened, ratingReply }) => {
       const rating = Number(message.body.trim());
       const t = db.prepare('SELECT id FROM tickets WHERE chat_id = ? AND closed_at IS NOT NULL ORDER BY closed_at DESC LIMIT 1').get(chat.id);
       if (t) db.prepare('UPDATE tickets SET rating = ?, rated_at = ? WHERE id = ?').run(rating, Math.floor(Date.now() / 1000), t.id);
+      if (t) bus.emit('rated', { ticketId: t.id, rating, chatId: chat.id });
       updateChat(chat.id, { bot_state: null });
       systemNote(chat.id, `Cliente avaliou o atendimento com nota ${rating}`);
       await sendAuto(chat.id, getSetting('msg_rating_thanks'));

@@ -16,6 +16,7 @@ import * as team from './team.js';
 import * as bot from './bot.js';
 import * as backup from './backup.js';
 import { report } from './reports.js';
+import * as supervisor from './supervisor.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -242,8 +243,38 @@ app.post('/api/chats/:id/close', auth, wrap(async (req, res) => {
   db.prepare('UPDATE tickets SET closed_at = ?, closed_by = ?, assigned_to = COALESCE(?, ?), department_id = ? WHERE id = ?')
     .run(Math.floor(Date.now() / 1000), req.user.id, chat.assigned_to, req.user.id, chat.department_id, ticketId);
   systemNote(chat.id, `${req.user.name} finalizou o atendimento`);
+  bus.emit('ticket-closed', { ticketId });
   if (req.body?.silent !== true) await bot.onClose(chat.id);
   res.json(getChat(chat.id));
+}));
+
+// ---------- fiscalização ----------
+const SUP_KEYS = ['sup_enabled', 'sup_phone', 'sup_ai_eval', 'sup_ai_min', 'sup_rating_max', 'sup_wait_minutes', 'sup_daily', 'sup_daily_hour'];
+app.get('/api/supervisor', auth, admin, (req, res) => {
+  res.json({ ...Object.fromEntries(SUP_KEYS.map((k) => [k, getSetting(k)])), ai: ai.aiEnabled() });
+});
+app.put('/api/supervisor', auth, admin, (req, res) => {
+  const b = req.body || {};
+  for (const k of ['sup_enabled', 'sup_ai_eval', 'sup_daily']) if (b[k] !== undefined) setSetting(k, b[k] ? '1' : '0');
+  if (b.sup_phone !== undefined) setSetting('sup_phone', String(b.sup_phone).replace(/\D/g, '').slice(0, 15));
+  const n = (k, lo, hi) => { if (b[k] !== undefined) setSetting(k, String(Math.max(lo, Math.min(hi, Math.round(Number(b[k]) || 0))))); };
+  n('sup_ai_min', 0, 10); n('sup_rating_max', 0, 5); n('sup_wait_minutes', 0, 480); n('sup_daily_hour', 0, 23);
+  res.json({ ok: true });
+});
+app.post('/api/supervisor/test', auth, admin, wrap(async (req, res) => {
+  await supervisor.notifySupervisor('✅ *Teste da fiscalização do ZapDesk*\nOs alertas de atendimentos com nota baixa e de clientes esperando vão chegar neste número.', { force: true });
+  res.json({ ok: true });
+}));
+app.post('/api/supervisor/summary', auth, admin, wrap(async (req, res) => {
+  await supervisor.notifySupervisor(supervisor.dailySummary(), { force: true });
+  res.json({ ok: true });
+}));
+app.get('/api/supervisor/tickets', auth, admin, (req, res) => res.json(supervisor.recentTickets({ low: req.query.low === '1' })));
+app.post('/api/supervisor/tickets/:id/evaluate', auth, admin, wrap(async (req, res) => {
+  if (!ai.aiEnabled()) throw new Error('Cadastre a chave da Claude em Configurações › IA e geral');
+  const fb = await supervisor.evaluate(Number(req.params.id), { alert: false });
+  if (!fb) throw new Error('Não há conversa do cliente para avaliar neste atendimento');
+  res.json(fb);
 }));
 
 // ---------- relatórios e acessos ----------

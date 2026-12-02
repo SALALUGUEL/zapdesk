@@ -22,6 +22,7 @@ Um número de WhatsApp atendido por vários usuários num painel web, com Claude
 - **Responder citando** uma mensagem (botão ↩ na mensagem).
 - **Mensagens agendadas** (botão ⏰ Agendar): o sistema envia sozinho na data e hora marcadas.
 - **Segurança:** bloqueio de 15 min após 5 senhas erradas e registro de acessos (Configurações › Acessos).
+- **Fiscalização** (Configurações › Fiscalização): a IA dá uma nota de 0 a 10 para cada atendimento finalizado, com resumo e pontos a melhorar. Nota baixa da IA, nota baixa do cliente e cliente esperando demais geram um alerta com o histórico da conversa no WhatsApp pessoal do gestor. Também envia um resumo diário da equipe.
 - **Chat da equipe** (botão 👥): canal Geral e conversas diretas entre atendentes, com notificação.
 - Iniciar conversa com um número novo (confere se o número tem WhatsApp e acerta o 9º dígito).
 - Atualização em tempo real e notificação no navegador.

@@ -46,7 +46,7 @@ function transcript(chatId, limit = 40) {
   }).join('\n');
 }
 
-async function ask(system, userText) {
+async function ask(system, userText, format) {
   const model = currentModel();
   const fallback = SUPPORTS_FALLBACK.includes(model)
     ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } // se recusar, a API tenta outro modelo
@@ -54,7 +54,7 @@ async function ask(system, userText) {
   const response = await getClient().beta.messages.create({
     model,
     max_tokens: 4000,
-    output_config: { effort: EFFORT },
+    output_config: format ? { effort: EFFORT, format } : { effort: EFFORT },
     ...fallback,
     system,
     messages: [{ role: 'user', content: userText }],
@@ -96,4 +96,65 @@ export async function summarize(chatId) {
 Sua tarefa: resumir a conversa para um atendente que vai assumir o caso agora. Use no máximo 6 linhas curtas, começando cada uma com "• ". Inclua: o que o cliente quer, o que já foi feito/respondido, o que está pendente e o próximo passo sugerido.`,
     `<conversa>\n${conv}\n</conversa>`,
   );
+}
+
+// ---------- Fiscalização: nota da IA para cada atendimento ----------
+const EVAL_SCHEMA = {
+  type: 'json_schema',
+  schema: {
+    type: 'object',
+    properties: {
+      nota: { type: 'integer', description: 'Nota de 0 a 10 para a qualidade do atendimento' },
+      resumo: { type: 'string', description: 'O que o cliente queria e como terminou, em 1 ou 2 frases' },
+      pontos_positivos: { type: 'array', items: { type: 'string' } },
+      pontos_a_melhorar: { type: 'array', items: { type: 'string' } },
+      gravidade: { type: 'string', enum: ['ok', 'atencao', 'grave'] },
+    },
+    required: ['nota', 'resumo', 'pontos_positivos', 'pontos_a_melhorar', 'gravidade'],
+    additionalProperties: false,
+  },
+};
+
+const fmtSecs = (s) => (s == null ? 'não houve' : s < 60 ? `${s} segundos` : `${Math.round(s / 60)} minutos`);
+
+/** Avalia um atendimento finalizado. Retorna { nota, resumo, pontos_positivos, pontos_a_melhorar, gravidade } ou null se não houver conversa. */
+export async function evaluateTicket(ticketId) {
+  const t = db.prepare(`SELECT t.*, u.name AS agent FROM tickets t LEFT JOIN users u ON u.id = t.assigned_to WHERE t.id = ?`).get(ticketId);
+  if (!t) return null;
+  const rows = db.prepare(`SELECT m.*, u.name AS user_name FROM messages m LEFT JOIN users u ON u.id = m.user_id
+    WHERE m.chat_id = ? AND m.ts >= ? AND m.ts <= ? AND m.type != 'system' ORDER BY m.ts LIMIT 300`).all(t.chat_id, t.opened_at, t.closed_at || 9e9);
+  const human = rows.filter((m) => m.from_me && m.user_id);
+  if (!rows.some((m) => !m.from_me)) return null; // sem mensagem do cliente: nada a avaliar
+  const lines = rows.map((m) => {
+    const when = new Date(m.ts * 1000).toLocaleTimeString('pt-BR', { timeZone: getSetting('timezone') || 'America/Cuiaba', hour: '2-digit', minute: '2-digit' });
+    const who = m.type === 'note' ? `Nota interna (${m.user_name || 'equipe'}, o cliente não vê)`
+      : m.from_me ? (m.user_id ? `Atendente ${m.user_name || ''}`.trim() : 'Robô automático') : 'Cliente';
+    const text = [m.type !== 'text' && m.type !== 'note' ? TYPE_LABEL[m.type] : '', m.body || ''].filter(Boolean).join(' ');
+    return `[${when}] ${who}: ${text}`;
+  }).join('\n');
+  const metrics = [
+    `Tempo até a primeira resposta de um atendente: ${fmtSecs(t.first_response_at ? t.first_response_at - t.opened_at : null)}`,
+    `Duração total: ${fmtSecs((t.closed_at || t.opened_at) - t.opened_at)}`,
+    `Mensagens do atendente: ${human.length}`,
+    t.rating ? `Nota dada pelo cliente: ${t.rating} de 5` : 'O cliente não deu nota (ou ainda não respondeu a pesquisa).',
+  ].join('\n');
+  const text = await ask(
+    `${baseSystem()}
+
+Você é o supervisor de qualidade do atendimento. Avalie o atendimento abaixo com rigor e justiça, de 0 a 10, considerando:
+- Agilidade (tempo de resposta; acima de 10 minutos sem resposta pesa contra)
+- Cordialidade e educação (cumprimentar, tratar bem, sem respostas secas)
+- Clareza e português correto
+- Se resolveu ou encaminhou o pedido do cliente
+- Se seguiu as regras da empresa (não prometer preço, prazo ou disponibilidade sem confirmar)
+- Encerramento adequado
+Mensagens do "Robô automático" não são do atendente: não avalie o atendente por elas.
+Notas: 9-10 excelente, 7-8 bom, 5-6 regular, 0-4 ruim. Use "grave" para falta de respeito, informação errada, cliente abandonado ou promessa indevida; "atencao" para problemas que pedem correção; "ok" se estiver tudo bem.
+Pontos positivos e a melhorar: frases curtas e práticas, no máximo 3 de cada, endereçadas ao gestor.`,
+    `Atendente responsável: ${t.agent || 'não identificado'}\n${metrics}\n\n<conversa>\n${lines}\n</conversa>`,
+    EVAL_SCHEMA,
+  );
+  const r = JSON.parse(text);
+  r.nota = Math.max(0, Math.min(10, Math.round(Number(r.nota) || 0)));
+  return r;
 }

@@ -186,3 +186,14 @@ body:not(.is-admin) #adminTabs button:not([data-pane=panePass]) { display: none;
 .stars { display: grid; gap: 4px; max-width: 420px; }
 .stars div { display: grid; grid-template-columns: 34px 1fr 40px; align-items: center; gap: 8px; font-size: 13px; }
 .stars i { display: block; height: 10px; border-radius: 5px; background: var(--green); min-width: 2px; }
+
+/* fiscalização */
+.sup-rules { display: grid; gap: 8px; }
+.sup-rules label { display: block !important; }
+.sup-rules input[type=number] { width: 64px; padding: 4px 6px; }
+.score { display: inline-block; min-width: 34px; text-align: center; border-radius: 10px; font-weight: 700; font-size: 12px; padding: 1px 6px; color: #fff; }
+.score.good { background: #0e6b5c; } .score.mid { background: #b8860b; } .score.bad { background: var(--danger); } .score.none { background: #9aa5ae; }
+.sup-detail td { background: #f7f9fa; font-size: 13px; }
+.sup-detail ul { margin: 4px 0; padding-left: 18px; }
+#supTable tr.sup-row { cursor: pointer; }
+#supTable tr.sup-row:hover td { background: #f0f7f5; }

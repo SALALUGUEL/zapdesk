@@ -19,7 +19,8 @@ export function report(days = 7) {
       SUM(t.closed_at >= @since AND t.assigned_to = u.id) AS finalizados,
       AVG(CASE WHEN t.opened_at >= @since AND t.first_response_user = u.id THEN t.first_response_at - t.opened_at END) AS primeira_resposta,
       AVG(CASE WHEN t.closed_at >= @since AND t.assigned_to = u.id THEN t.rating END) AS nota,
-      SUM(t.closed_at >= @since AND t.assigned_to = u.id AND t.rating IS NOT NULL) AS avaliacoes
+      SUM(t.closed_at >= @since AND t.assigned_to = u.id AND t.rating IS NOT NULL) AS avaliacoes,
+      AVG(CASE WHEN t.closed_at >= @since AND t.assigned_to = u.id THEN t.ai_score END) AS nota_ia
     FROM users u LEFT JOIN tickets t ON (t.assigned_to = u.id OR t.first_response_user = u.id)
     WHERE u.active = 1 GROUP BY u.id ORDER BY finalizados DESC, u.name`).all({ since });
 
@@ -46,7 +47,7 @@ export function report(days = 7) {
     days: Number(days) || 7,
     wait_alert_minutes: minutes,
     totals: { ...totals, primeira_resposta: avg(totals.primeira_resposta), nota: totals.nota == null ? null : Math.round(totals.nota * 10) / 10 },
-    porAtendente: porAtendente.map((r) => ({ ...r, primeira_resposta: avg(r.primeira_resposta), nota: r.nota == null ? null : Math.round(r.nota * 10) / 10 })),
+    porAtendente: porAtendente.map((r) => ({ ...r, primeira_resposta: avg(r.primeira_resposta), nota: r.nota == null ? null : Math.round(r.nota * 10) / 10, nota_ia: r.nota_ia == null ? null : Math.round(r.nota_ia * 10) / 10 })),
     porSetor: porSetor.map((r) => ({ ...r, primeira_resposta: avg(r.primeira_resposta), nota: r.nota == null ? null : Math.round(r.nota * 10) / 10 })),
     agora: { ...agora, espera_mais_antiga: agora.espera_mais_antiga ? now - agora.espera_mais_antiga : null },
     notas: Object.fromEntries(notas.map((n) => [n.rating, n.n])),

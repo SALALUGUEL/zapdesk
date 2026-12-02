@@ -122,6 +122,7 @@
       <button data-pane="paneBot">Setores e robô</button>
       <button data-pane="paneSettings">IA e geral</button>
       <button data-pane="paneBackup">Backup</button>
+      <button data-pane="paneSup">Fiscalização</button>
       <button data-pane="paneReports">Relatórios</button>
       <button data-pane="paneLogins">Acessos</button>
       <button data-pane="panePass">Minha senha</button>
@@ -252,6 +253,26 @@
         </div>
         <p id="backupMsg" class="muted"></p>
       </div>
+    </div>
+    <div class="pane hidden" id="paneSup">
+      <form id="supForm" class="grid">
+        <p class="muted" style="margin:0">Ao finalizar cada atendimento, a IA dá uma nota de 0 a 10 e aponta o que melhorar. Atendimentos ruins e clientes esperando demais geram um alerta no seu WhatsApp pessoal, com as últimas mensagens da conversa.</p>
+        <label class="check"><input type="checkbox" name="sup_enabled" /> Enviar alertas para o meu WhatsApp</label>
+        <div class="row wrap"><label>Meu WhatsApp (com DDD)<input name="sup_phone" inputmode="tel" placeholder="(65) 99999-9999" /></label>
+          <button type="button" class="btn small" id="supTest">Enviar mensagem de teste</button></div>
+        <label class="check"><input type="checkbox" name="sup_ai_eval" /> A IA avalia cada atendimento finalizado <small class="muted" id="supAiWarn"></small></label>
+        <div class="sup-rules">
+          <label>Alertar quando a nota da IA for menor que <input type="number" name="sup_ai_min" min="0" max="10" /> (de 0 a 10)</label>
+          <label>Alertar quando o cliente der nota até <input type="number" name="sup_rating_max" min="0" max="5" /> (de 1 a 5)</label>
+          <label>Alertar quando um cliente esperar mais de <input type="number" name="sup_wait_minutes" min="0" max="480" /> minutos sem resposta (0 = não alertar)</label>
+          <label><span><input type="checkbox" name="sup_daily" /> Mandar um resumo da equipe todo dia às</span> <input type="number" name="sup_daily_hour" min="0" max="23" /> h</label>
+        </div>
+        <div class="row wrap"><button class="btn primary">Salvar</button><button type="button" class="btn" id="supSummary">Enviar resumo agora</button></div>
+        <p id="supMsg" class="muted"></p>
+      </form>
+      <h4 class="pane-title">Atendimentos avaliados</h4>
+      <label class="check"><input type="checkbox" id="supLow" /> Mostrar só notas baixas</label>
+      <div class="table-wrap"><table class="table" id="supTable"></table></div>
     </div>
     <div class="pane hidden" id="paneReports">
       <div class="row wrap"><label>Período

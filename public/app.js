@@ -674,6 +674,7 @@ function showPane(id) {
   $$('#adminTabs button').forEach((x) => x.classList.toggle('active', x.dataset.pane === id));
   $$('#adminDlg .pane').forEach((p) => p.classList.toggle('hidden', p.id !== id));
   if (id === 'paneReports') loadReports().catch((err) => alert(err.message));
+  if (id === 'paneSup') loadSup().catch((err) => alert(err.message));
   if (id === 'paneLogins') loadLogins().catch((err) => alert(err.message));
 }
 
@@ -688,8 +689,8 @@ async function loadReports() {
   const t = r.totals;
   $('#repTotals').innerHTML = kpi(t.abertos, 'atendimentos abertos') + kpi(t.finalizados, 'finalizados') + kpi(dur(t.primeira_resposta), '1ª resposta (média)')
     + kpi(t.nota ?? '—', `nota média (${t.avaliacoes || 0} avaliações)`);
-  $('#repUsers').innerHTML = '<tr><th>Atendente</th><th class="num">Finalizados</th><th class="num">1ª resposta</th><th class="num">Nota</th><th class="num">Avaliações</th></tr>'
-    + r.porAtendente.map((u) => `<tr><td>${esc(u.name)}</td><td class="num">${u.finalizados || 0}</td><td class="num">${dur(u.primeira_resposta)}</td><td class="num">${u.nota ?? '—'}</td><td class="num">${u.avaliacoes || 0}</td></tr>`).join('');
+  $('#repUsers').innerHTML = '<tr><th>Atendente</th><th class="num">Finalizados</th><th class="num">1ª resposta</th><th class="num">Nota cliente</th><th class="num">Avaliações</th><th class="num">Nota IA</th></tr>'
+    + r.porAtendente.map((u) => `<tr><td>${esc(u.name)}</td><td class="num">${u.finalizados || 0}</td><td class="num">${dur(u.primeira_resposta)}</td><td class="num">${u.nota ?? '—'}</td><td class="num">${u.avaliacoes || 0}</td><td class="num">${u.nota_ia ?? '—'}</td></tr>`).join('');
   $('#repDepts').innerHTML = '<tr><th>Setor</th><th class="num">Finalizados</th><th class="num">1ª resposta</th><th class="num">Nota</th></tr>'
     + (r.porSetor.map((d) => `<tr><td>${esc(d.name)}</td><td class="num">${d.finalizados}</td><td class="num">${dur(d.primeira_resposta)}</td><td class="num">${d.nota ?? '—'}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nenhum atendimento finalizado no período.</td></tr>');
   const max = Math.max(1, ...Object.values(r.notas));
@@ -697,6 +698,72 @@ async function loadReports() {
 }
 $('#repDays').onchange = () => loadReports().catch((err) => alert(err.message));
 $('#repRefresh').onclick = () => loadReports().catch((err) => alert(err.message));
+
+// ---------------- fiscalização ----------------
+const scoreTag = (v, max) => {
+  if (v == null) return '<span class="score none">—</span>';
+  const p = v / max;
+  return `<span class="score ${p >= 0.7 ? 'good' : p >= 0.5 ? 'mid' : 'bad'}">${v}</span>`;
+};
+async function loadSup() {
+  const s = await api('/api/supervisor');
+  const f = $('#supForm');
+  for (const k of ['sup_enabled', 'sup_ai_eval', 'sup_daily']) f[k].checked = s[k] === '1';
+  for (const k of ['sup_phone', 'sup_ai_min', 'sup_rating_max', 'sup_wait_minutes', 'sup_daily_hour']) f[k].value = s[k] || '';
+  $('#supAiWarn').textContent = s.ai ? '' : '(cadastre a chave da Claude em "IA e geral" para funcionar)';
+  await loadSupTickets();
+}
+async function loadSupTickets() {
+  const rows = await api(`/api/supervisor/tickets${$('#supLow').checked ? '?low=1' : ''}`);
+  state.supRows = rows;
+  $('#supTable').innerHTML = '<tr><th>Finalizado</th><th>Atendente</th><th>Cliente</th><th class="num">Nota cliente</th><th class="num">Nota IA</th><th>Resumo</th></tr>'
+    + (rows.map((r) => `<tr class="sup-row" data-sup="${r.id}">
+        <td>${new Date(r.closed_at * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</td>
+        <td>${esc(r.agent || '—')}</td><td>${esc(r.client_name || (r.phone ? `+${r.phone}` : '—'))}</td>
+        <td class="num">${scoreTag(r.rating, 5)}</td><td class="num">${scoreTag(r.ai_score, 10)}</td>
+        <td>${esc(r.ai_feedback?.resumo || (r.ai_status && r.ai_status !== 'ok' ? { avaliando: 'Avaliando…', sem_chave: 'Sem chave da Claude', sem_conversa: 'Sem conversa para avaliar' }[r.ai_status] || r.ai_status : '—'))}</td></tr>`).join('')
+      || '<tr><td colspan="6" class="muted">Nenhum atendimento finalizado ainda.</td></tr>');
+}
+$('#supLow').onchange = () => loadSupTickets().catch((err) => alert(err.message));
+$('#supTable').addEventListener('click', (e) => action(async () => {
+  const btn = e.target.closest('[data-sup-act]');
+  if (btn) {
+    if (btn.dataset.supAct === 'open') { $('#adminDlg').close(); await openChat(btn.dataset.chat); }
+    if (btn.dataset.supAct === 'eval') { btn.disabled = true; btn.textContent = 'Avaliando…'; await api(`/api/supervisor/tickets/${btn.dataset.id}/evaluate`, { method: 'POST' }); await loadSupTickets(); }
+    return;
+  }
+  const tr = e.target.closest('tr[data-sup]');
+  if (!tr) return;
+  const next = tr.nextElementSibling;
+  if (next?.classList.contains('sup-detail')) { next.remove(); return; }
+  const r = state.supRows.find((x) => String(x.id) === tr.dataset.sup);
+  const fb = r.ai_feedback;
+  const list = (t, items) => (items?.length ? `<b>${t}</b><ul>${items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` : '');
+  tr.insertAdjacentHTML('afterend', `<tr class="sup-detail"><td colspan="6">
+    ${fb ? `${fb.gravidade === 'grave' ? '<b class="error">Gravidade: grave</b><br>' : ''}${list('A melhorar', fb.pontos_a_melhorar)}${list('Pontos positivos', fb.pontos_positivos)}` : '<span class="muted">Sem avaliação da IA.</span>'}
+    <div class="muted">Setor: ${esc(r.department || '—')} · 1ª resposta: ${dur(r.first_response)}</div>
+    <div class="row" style="margin-top:6px"><button type="button" class="btn small" data-sup-act="open" data-chat="${esc(r.chat_id)}">Abrir conversa</button>
+    <button type="button" class="btn small" data-sup-act="eval" data-id="${r.id}">${fb ? 'Avaliar de novo' : 'Avaliar agora'}</button></div></td></tr>`);
+}));
+$('#supForm').addEventListener('submit', (e) => action(async () => {
+  e.preventDefault();
+  const f = e.target;
+  await api('/api/supervisor', { method: 'PUT', body: {
+    sup_enabled: f.sup_enabled.checked, sup_ai_eval: f.sup_ai_eval.checked, sup_daily: f.sup_daily.checked, sup_phone: f.sup_phone.value,
+    sup_ai_min: f.sup_ai_min.value, sup_rating_max: f.sup_rating_max.value, sup_wait_minutes: f.sup_wait_minutes.value, sup_daily_hour: f.sup_daily_hour.value,
+  } });
+  $('#supMsg').textContent = 'Salvo!';
+  setTimeout(() => $('#supMsg').textContent = '', 2000);
+}));
+$('#supTest').onclick = () => action(async () => {
+  await api('/api/supervisor', { method: 'PUT', body: { sup_phone: $('#supForm').sup_phone.value } });
+  await api('/api/supervisor/test', { method: 'POST' });
+  $('#supMsg').textContent = 'Mensagem de teste enviada. Confira seu WhatsApp.';
+});
+$('#supSummary').onclick = () => action(async () => {
+  await api('/api/supervisor/summary', { method: 'POST' });
+  $('#supMsg').textContent = 'Resumo enviado para o seu WhatsApp.';
+});
 
 // ---------------- acessos ----------------
 async function loadLogins() {
