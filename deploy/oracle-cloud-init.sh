@@ -51,4 +51,7 @@ ADMIN_PASSWORD=${SENHA_ADMIN}
 EOF
 
 docker compose up -d --build
+
+# Atualização automática todo dia às 4h
+(crontab -l 2>/dev/null | grep -v zapdesk; echo "0 4 * * * cd /opt/zapdesk && git pull -q && docker compose up -d --build >> /var/log/zapdesk-update.log 2>&1") | crontab -
 echo "ZapDesk pronto em https://${IP//./-}.sslip.io"
