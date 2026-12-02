@@ -64,6 +64,12 @@ git pull && docker compose up -d --build   # atualizar
 
 **Backup:** tudo fica na pasta `data/` (banco de dados, sessão do WhatsApp e arquivos). Copie essa pasta regularmente.
 
+## Instalar como aplicativo no celular
+
+- **iPhone:** abra o endereço do painel no **Safari**, toque em **Compartilhar** (quadrado com seta) e depois em **Adicionar à Tela de Início**.
+- **Android:** abra no **Chrome**, toque em **⋮** e depois em **Instalar app** (ou "Adicionar à tela inicial").
+- **Computador:** no Chrome ou no Edge, clique no ícone de instalar na barra de endereço.
+
 ## Rodar no seu computador (teste)
 
 Precisa do Node.js 22 ou mais novo.

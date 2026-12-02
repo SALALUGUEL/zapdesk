@@ -6,7 +6,7 @@
   color: var(--text);
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); height: 100vh; overflow: hidden; }
+body { margin: 0; background: var(--bg); height: 100vh; height: 100dvh; overflow: hidden; }
 .hidden { display: none !important; }
 .muted { color: var(--muted); }
 .error { color: var(--danger); min-height: 1em; }
@@ -25,12 +25,16 @@ textarea { resize: vertical; }
 .icon:hover { background: rgba(0,0,0,.06); }
 
 /* login */
-.login { height: 100vh; display: grid; place-items: center; background: var(--green-dark); }
+.login { height: 100vh; height: 100dvh; display: grid; place-items: center; background: var(--green-dark); }
 .card { background: #fff; padding: 32px; border-radius: 14px; width: min(360px, 92vw); display: grid; gap: 12px; }
 .card h1 { margin: 0; color: var(--green-dark); }
 
 /* layout */
-.app { display: grid; grid-template-columns: 360px 1fr; height: 100vh; }
+.app { display: grid; grid-template-columns: 360px 1fr; height: 100vh; height: 100dvh; }
+/* iPhone: respeita o entalhe e a barra inferior quando aberto como app */
+.side-head, .conv-head { padding-top: max(10px, env(safe-area-inset-top)); }
+.composer { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+.chat-list { padding-bottom: env(safe-area-inset-bottom); }
 .sidebar { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
 .side-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: var(--green-dark); color: #fff; }
 .side-head strong { display: block; }

@@ -49,6 +49,9 @@ $('#loginForm').addEventListener('submit', async (e) => {
   try {
     await api('/api/login', { method: 'POST', body: { username: f.get('username'), password: f.get('password') } });
     start();
+
+// Permite instalar o painel como aplicativo (celular e computador)
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   } catch (err) { $('#loginError').textContent = err.message; }
 });
 $('#btnLogout').onclick = async () => { await api('/api/logout', { method: 'POST' }); location.reload(); };
@@ -66,7 +69,7 @@ async function start() {
   [state.users, state.quick] = await Promise.all([api('/api/users'), api('/api/quick-replies')]);
   renderQuick();
   loadChats();
-  if (Notification?.permission === 'default') Notification.requestPermission();
+  if (window.Notification?.permission === 'default') Notification.requestPermission();
 
   socket = io();
   socket.on('wa:status', renderWa);
@@ -89,7 +92,7 @@ async function start() {
 function notify(chat, message) {
   const mine = chat.assigned_to === state.me.id;
   if (chat.status === 'fila' || mine) {
-    if (document.hidden && Notification?.permission === 'granted') {
+    if (document.hidden && window.Notification?.permission === 'granted') {
       new Notification(chatName(chat), { body: message.body || 'Nova mensagem' });
     }
   }
