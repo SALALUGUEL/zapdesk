@@ -20,6 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR, getSetting } from './db.js';
 import { bus, recordMessage, importHistoryMessage } from './chats.js';
+import { db } from './db.js';
 
 const AUTH_DIR = path.join(DATA_DIR, 'whatsapp-auth');
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -177,7 +178,9 @@ async function handleIncoming(msg, { history = false } = {}) {
     case 'imageMessage':
       type = 'image'; body = content.imageMessage.caption || null; media = content.imageMessage; break;
     case 'videoMessage':
-      type = 'video'; body = content.videoMessage.caption || null; media = content.videoMessage; break;
+      type = content.videoMessage.gifPlayback ? 'gif' : 'video'; body = content.videoMessage.caption || null; media = content.videoMessage; break;
+    case 'ptvMessage': // vídeo redondinho (recado em vídeo)
+      type = 'video'; media = content.ptvMessage; break;
     case 'audioMessage':
       type = 'audio'; media = content.audioMessage; break;
     case 'documentMessage':
@@ -191,7 +194,16 @@ async function handleIncoming(msg, { history = false } = {}) {
     }
     case 'contactMessage':
       type = 'text'; body = `👤 Contato: ${content.contactMessage.displayName || ''}\n${content.contactMessage.vcard || ''}`; break;
-    case 'reactionMessage':
+    case 'reactionMessage': {
+      // Reação (👍❤️😂…) numa mensagem: mostra junto da mensagem original
+      const r = content.reactionMessage;
+      const target = r?.key?.id;
+      if (target && !history) {
+        const changed = db.prepare('UPDATE messages SET reaction = ? WHERE id = ?').run(r.text || null, target).changes;
+        if (changed) bus.emit('reaction', { messageId: target, chatId: db.prepare('SELECT chat_id FROM messages WHERE id = ?').get(target)?.chat_id, reaction: r.text || null });
+      }
+      return;
+    }
     case 'protocolMessage':
     case 'senderKeyDistributionMessage':
     case 'messageContextInfo':

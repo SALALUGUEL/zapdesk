@@ -34,7 +34,7 @@ export function unsubscribe(endpoint) {
   db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').run(endpoint);
 }
 
-const PREVIEW = { image: '📷 Imagem', audio: '🎤 Áudio', video: '🎬 Vídeo', document: '📄 Documento', sticker: '🏷️ Figurinha' };
+const PREVIEW = { image: '📷 Imagem', audio: '🎤 Áudio', video: '🎬 Vídeo', gif: '🎞️ GIF', document: '📄 Documento', sticker: '🏷️ Figurinha' };
 const proxy = process.env.HTTPS_PROXY || process.env.https_proxy || undefined;
 
 export async function notifyUsers(userIds, payload) {

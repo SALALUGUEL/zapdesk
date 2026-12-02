@@ -8,6 +8,7 @@ const PREVIEW = {
   image: '📷 Imagem',
   audio: '🎤 Áudio',
   video: '🎬 Vídeo',
+  gif: '🎞️ GIF',
   document: '📄 Documento',
   sticker: '🏷️ Figurinha',
   other: 'Mensagem',

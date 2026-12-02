@@ -99,7 +99,8 @@
           <div class="note-hint hidden" id="noteHint">Nota interna: só a equipe vê. O cliente <b>não</b> recebe.</div>
           <div class="composer-main">
             <button type="button" class="icon mob-only tools-btn" id="btnTools" title="Respostas rápidas, IA, agendar e nota" aria-expanded="false">＋</button>
-            <label class="icon attach" title="Anexar arquivo">📎<input type="file" id="fileInput" hidden /></label>
+            <button type="button" class="icon emoji-btn" id="btnEmoji" title="Emojis">😊</button>
+            <label class="icon attach" title="Anexar foto, vídeo ou arquivo">📎<input type="file" id="fileInput" hidden /></label>
             <textarea id="text" rows="2" placeholder="Digite a mensagem…" title="Enter envia · Shift+Enter quebra linha · / abre as respostas rápidas"></textarea>
             <button class="btn primary" type="submit">Enviar</button>
           </div>
@@ -349,6 +350,17 @@
       <div><div class="muted small-label">Agendadas nesta conversa</div><ul id="schedList" class="plain"></ul></div>
     </form>
   </dialog>
+
+  <!-- VISUALIZAR FOTO/VÍDEO -->
+  <dialog id="viewerDlg" class="viewer">
+    <div class="viewer-bar">
+      <a id="viewerOpen" class="btn small" target="_blank" rel="noopener">⬇️ Abrir / salvar</a>
+      <button type="button" class="btn small" data-close>✕ Fechar</button>
+    </div>
+    <div class="viewer-body" id="viewerBody"></div>
+  </dialog>
+
+  <div id="emojiPanel" class="emoji-panel hidden" role="dialog" aria-label="Emojis"></div>
 
   <!-- PAPEL DE PAREDE -->
   <dialog id="wallDlg" class="dlg small">

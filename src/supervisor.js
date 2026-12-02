@@ -13,7 +13,7 @@ const tz = () => getSetting('timezone') || 'America/Cuiaba';
 const hhmm = (ts) => new Date(ts * 1000).toLocaleTimeString('pt-BR', { timeZone: tz(), hour: '2-digit', minute: '2-digit' });
 const dateBr = (ts) => new Date(ts * 1000).toLocaleString('pt-BR', { timeZone: tz(), day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const mins = (s) => (s == null ? '—' : s < 60 ? `${s}s` : `${Math.round(s / 60)} min`);
-const PREVIEW = { image: '[foto]', audio: '[áudio]', video: '[vídeo]', document: '[documento]', sticker: '[figurinha]', other: '[mensagem]' };
+const PREVIEW = { image: '[foto]', audio: '[áudio]', video: '[vídeo]', gif: '[gif]', document: '[documento]', sticker: '[figurinha]', other: '[mensagem]' };
 
 /** Número do supervisor como ID do WhatsApp (confere o 9º dígito uma vez e guarda). */
 async function supervisorJid() {

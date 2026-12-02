@@ -111,6 +111,13 @@ async function start() {
     }
   });
   socket.on('chat-request', () => loadRequests());
+  socket.on('reaction', ({ messageId, chatId, reaction }) => {
+    if (state.current?.id !== chatId) return;
+    const el = $(`[data-mid="${CSS.escape(messageId)}"]`);
+    if (!el) return;
+    $('.reaction', el)?.remove();
+    if (reaction) el.insertAdjacentHTML('beforeend', `<span class="reaction">${esc(reaction)}</span>`);
+  });
   socket.on('chat-request-decided', (r) => {
     loadRequests();
     if (r.from_user !== state.me.id) return;
@@ -405,12 +412,13 @@ function appendMessage(m) {
     div.className = `msg ${m.from_me ? 'out' : 'in'}`;
     const src = m.media_file ? `/media/${encodeURIComponent(m.media_file)}?k=${encodeURIComponent(state.mediaKey || '')}` : null;
     let media = '';
-    if (m.type === 'image' && src) media = `<a href="${src}" target="_blank"><img src="${src}" loading="lazy"></a>`;
+    if (m.type === 'image' && src) media = `<a href="${src}" target="_blank" data-view="image"><img src="${src}" loading="lazy"></a>`;
+    else if (m.type === 'gif' && src) media = `<video class="gif" src="${src}" autoplay loop muted playsinline data-view="video"></video>`;
     else if (m.type === 'sticker' && src) media = `<img class="sticker" src="${src}" loading="lazy">`;
     else if (m.type === 'audio' && src) media = `<audio controls preload="none" src="${src}"></audio>`;
-    else if (m.type === 'video' && src) media = `<video controls preload="metadata" src="${src}"></video>`;
+    else if (m.type === 'video' && src) media = `<video controls playsinline preload="metadata" src="${src}"></video>`;
     else if (m.type === 'document' && src) media = `<a class="doc" target="_blank" rel="noopener" href="${src}&name=${encodeURIComponent(m.media_name || 'arquivo')}">📄 ${esc(m.media_name || 'arquivo')}</a>`;
-    else if (m.type !== 'text' && !src) media = `<em class="muted">[${{ image: 'Imagem', audio: 'Áudio', video: 'Vídeo', document: 'Documento', sticker: 'Figurinha' }[m.type] || 'Mídia'} não disponível]</em>`;
+    else if (m.type !== 'text' && !src) media = `<em class="muted">[${{ image: 'Imagem', audio: 'Áudio', video: 'Vídeo', gif: 'GIF', document: 'Documento', sticker: 'Figurinha' }[m.type] || 'Mídia'} não disponível]</em>`;
     div.innerHTML = `
       ${m.id.startsWith('sys-') ? '' : `<button type="button" class="reply-btn" title="Responder citando esta mensagem" data-reply="${esc(m.id)}">↩</button>`}
       ${m.from_me && m.user_name ? `<div class="who">${esc(m.user_name)}${m.author === 'Agendada' ? ' · ⏰ agendada' : ''}</div>` : ''}
@@ -419,7 +427,8 @@ function appendMessage(m) {
       ${m.quoted_body ? `<div class="quote">${esc(m.quoted_body)}</div>` : ''}
       ${media}
       ${m.body ? `<div class="body">${fmt(m.body)}</div>` : ''}
-      <div class="ts">${fullTime(m.ts)}</div>`;
+      <div class="ts">${fullTime(m.ts)}</div>
+      ${m.reaction ? `<span class="reaction">${esc(m.reaction)}</span>` : ''}`;
   }
   box.appendChild(div);
   if (nearBottom || m.from_me) box.scrollTop = box.scrollHeight;
@@ -1218,3 +1227,43 @@ document.addEventListener('keydown', (e) => {
   if ($('#convActions').classList.contains('open')) { $('#convActions').classList.remove('open'); return; }
   if (state.current) { e.preventDefault(); closeConversation(); }
 });
+
+// ---------------- ver foto/vídeo dentro do app ----------------
+$('#messages').addEventListener('click', (e) => {
+  const el = e.target.closest('[data-view]');
+  if (!el) return;
+  e.preventDefault();
+  const url = el.getAttribute('href') || el.getAttribute('src');
+  const u = new URL(url, location.href);
+  if (state.mediaKey) u.searchParams.set('k', state.mediaKey);
+  const src = u.pathname + u.search;
+  $('#viewerBody').innerHTML = el.dataset.view === 'image' ? `<img src="${src}" alt="">` : `<video src="${src}" controls autoplay playsinline loop></video>`;
+  $('#viewerOpen').href = src;
+  $('#viewerDlg').showModal();
+});
+$('#viewerDlg').addEventListener('click', (e) => { if (e.target.id === 'viewerBody' || e.target.id === 'viewerDlg') $('#viewerDlg').close(); });
+$('#viewerDlg').addEventListener('close', () => { $('#viewerBody').innerHTML = ''; });
+
+// ---------------- emojis ----------------
+const EMOJIS = '😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😎 🤩 🥳 😏 😌 🤔 🤗 🤭 😐 😶 🙄 😬 😴 😢 😭 😤 😡 🤯 😳 🥺 😱 🤝 👍 👎 👏 🙌 🙏 💪 👋 ✌️ 👌 🤞 👉 👆 ☝️ ✋ ❤️ 🧡 💛 💚 💙 💜 🖤 💔 ✨ ⭐ 🔥 🎉 🎊 ✅ ❌ ⚠️ ❗ ❓ 💯 ⏰ ⏳ 📅 📍 📞 📱 💬 📄 📝 📎 🔑 💰 💳 🧾 🚗 🚙 🚘 🛻 🚐 🛞 ⛽ 🔧 🛠️ 🏢 🏛️ 🤖 ☀️ 🌧️ 😷'.split(' ');
+function renderEmojis() {
+  $('#emojiPanel').innerHTML = EMOJIS.map((e) => `<button type="button" data-emoji="${e}">${e}</button>`).join('');
+}
+$('#btnEmoji').onclick = (e) => {
+  e.stopPropagation();
+  const p = $('#emojiPanel');
+  if (!p.innerHTML) renderEmojis();
+  p.classList.toggle('hidden');
+};
+$('#emojiPanel').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-emoji]');
+  if (!b) return;
+  const t = $('#text');
+  const start = t.selectionStart ?? t.value.length, end = t.selectionEnd ?? t.value.length;
+  t.value = t.value.slice(0, start) + b.dataset.emoji + t.value.slice(end);
+  t.selectionStart = t.selectionEnd = start + b.dataset.emoji.length;
+  t.focus();
+});
+document.addEventListener('click', (e) => { if (!e.target.closest('#emojiPanel, #btnEmoji')) $('#emojiPanel').classList.add('hidden'); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#emojiPanel').classList.contains('hidden')) { $('#emojiPanel').classList.add('hidden'); e.preventDefault(); } }, true);
+$('#composer').appendChild($('#emojiPanel')); // painel de emojis fica logo acima da caixa de texto

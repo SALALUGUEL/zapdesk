@@ -635,6 +635,11 @@ bus.on('message', (data) => {
     else s.emit('chat', privacy.lockedView(data.chat));
   }
 });
+bus.on('reaction', (data) => {
+  const chat = data.chatId && getChat(data.chatId);
+  if (!chat) return;
+  for (const s of io.sockets.sockets.values()) if (privacy.canSee(s.data.user, chat)) s.emit('reaction', data);
+});
 bus.on('chat', (chat) => {
   for (const s of io.sockets.sockets.values()) s.emit('chat', privacy.viewFor(s.data.user, chat));
 });
