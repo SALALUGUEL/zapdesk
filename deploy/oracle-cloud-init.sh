@@ -13,6 +13,13 @@ SENHA_ADMIN="troque-esta-senha"
 exec > /var/log/zapdesk-install.log 2>&1
 set -eux
 
+# Máquinas pequenas (1 GB): cria 2 GB de memória extra (swap) no disco
+if [ "$(awk '/MemTotal/ {print $2}' /proc/meminfo)" -lt 2000000 ] && [ ! -f /swapfile ]; then
+  dd if=/dev/zero of=/swapfile bs=1M count=2048
+  chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+
 if command -v apt-get >/dev/null; then
   # ----- Ubuntu -----
   iptables -I INPUT 1 -p tcp --dport 80 -j ACCEPT
