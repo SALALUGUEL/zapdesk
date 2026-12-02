@@ -7,10 +7,10 @@
 # ============================================================
 
 # >>> Edite só estas duas linhas <<<
-REPO="https://github.com/SALALUGUEL/zapdesk.git"
-SENHA_ADMIN="troque-esta-senha"
+REPO="${REPO:-https://github.com/SALALUGUEL/zapdesk.git}"
+SENHA_ADMIN="${SENHA_ADMIN:-troque-esta-senha}"
 
-exec > /var/log/zapdesk-install.log 2>&1
+exec > >(tee -a /var/log/zapdesk-install.log) 2>&1
 set -eux
 
 # Máquinas pequenas (1 GB): cria 2 GB de memória extra (swap) no disco
