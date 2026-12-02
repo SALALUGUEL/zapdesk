@@ -502,40 +502,57 @@ $('#quickSel').onchange = (e) => {
   if (q) { $('#text').value = q.text; $('#text').focus(); }
   e.target.value = '';
 };
-function attachFile(file) {
-  state.file = file || null;
-  $('#fileChip').classList.toggle('hidden', !state.file);
-  if (!state.file) return;
-  const thumb = state.file.type.startsWith('image/') ? `<img class="chip-thumb" src="${URL.createObjectURL(state.file)}" alt="">` : '📎';
-  $('#fileChip').innerHTML = `${thumb} ${esc(state.file.name)} <button type="button" class="icon" id="rmFile" title="Tirar anexo">✕</button>`;
+// Vários anexos de uma vez: ficam na fila e são enviados um atrás do outro
+state.files = [];
+function renderFiles() {
+  const fs = state.files;
+  $('#fileChip').classList.toggle('hidden', !fs.length);
+  if (!fs.length) { $('#fileChip').innerHTML = ''; return; }
+  $('#fileChip').innerHTML = fs.map((f, i) => {
+    const thumb = f.type.startsWith('image/') ? `<img class="chip-thumb" src="${f._url || (f._url = URL.createObjectURL(f))}" alt="">` : '📎';
+    return `<span class="file-item">${thumb} <span class="fname">${esc(f.name)}</span><button type="button" class="icon" data-rmfile="${i}" title="Tirar este anexo">✕</button></span>`;
+  }).join('') + (fs.length > 1 ? `<span class="file-count">${fs.length} arquivos · a mensagem vai junto com o primeiro</span>` : '');
+}
+function attachFile(file) { if (file) addFiles([file]); }
+function addFiles(list) {
+  const arr = [...(list || [])].filter(Boolean);
+  if (!arr.length) return;
+  const room = 30 - state.files.length;
+  if (arr.length > room) toast('Dá para mandar até 30 arquivos por vez.');
+  state.files.push(...arr.slice(0, Math.max(0, room)));
+  renderFiles();
   $('#text').focus();
 }
-$('#fileInput').onchange = (e) => attachFile(e.target.files[0]);
+function clearFiles() { state.files.forEach((f) => f._url && URL.revokeObjectURL(f._url)); state.files = []; $('#fileInput').value = ''; renderFiles(); }
+$('#fileInput').onchange = (e) => { addFiles(e.target.files); e.target.value = ''; };
 
 // Colar print (⌘+V / Ctrl+V) direto na conversa: vira anexo, pronto para enviar com legenda
 document.addEventListener('paste', (e) => {
   if (!state.current || state.current.locked || state.mode === 'team' || document.querySelector('dialog[open]')) return;
-  const item = [...(e.clipboardData?.items || [])].find((i) => i.kind === 'file');
-  if (!item) return;
-  const f = item.getAsFile();
-  if (!f) return;
+  const files = [...(e.clipboardData?.items || [])].filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter(Boolean);
+  if (!files.length) return;
   e.preventDefault();
   const stamp = new Date().toLocaleString('sv-SE').replace(/[^0-9]/g, '').slice(0, 12);
-  const ext = (f.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
-  attachFile(f.name && f.name !== 'image.png' ? f : new File([f], `print-${stamp}.${ext}`, { type: f.type }));
+  addFiles(files.map((f, n) => {
+    const ext = (f.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+    return f.name && f.name !== 'image.png' ? f : new File([f], `print-${stamp}${n ? `-${n + 1}` : ''}.${ext}`, { type: f.type });
+  }));
 });
 // Arrastar arquivo para a conversa
 $('#conversation').addEventListener('dragover', (e) => { if (state.current && !state.current.locked && e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); $('#conversation').classList.add('drop'); } });
 $('#conversation').addEventListener('dragleave', (e) => { if (!e.relatedTarget || !$('#conversation').contains(e.relatedTarget)) $('#conversation').classList.remove('drop'); });
 $('#conversation').addEventListener('drop', (e) => {
   $('#conversation').classList.remove('drop');
-  const f = e.dataTransfer?.files?.[0];
-  if (!f || !state.current || state.current.locked) return;
+  const files = e.dataTransfer?.files;
+  if (!files?.length || !state.current || state.current.locked) return;
   e.preventDefault();
-  attachFile(f);
+  addFiles(files);
 });
 $('#fileChip').addEventListener('click', (e) => {
-  if (e.target.closest('#rmFile')) { state.file = null; $('#fileInput').value = ''; $('#fileChip').classList.add('hidden'); }
+  const b = e.target.closest('[data-rmfile]'); if (!b) return;
+  const [f] = state.files.splice(Number(b.dataset.rmfile), 1);
+  if (f?._url) URL.revokeObjectURL(f._url);
+  renderFiles();
 });
 $('#text').addEventListener('keydown', (e) => {
   if (slashKeys(e)) { if (e.key === 'Escape') e.preventDefault(); return; }
@@ -701,21 +718,26 @@ $('#composer').addEventListener('submit', (e) => {
       setNoteMode(false);
     });
   }
-  if (!text && !state.file) return;
+  if (!text && !state.files.length) return;
   action(async () => {
-    const fd = new FormData();
-    fd.append('text', text);
-    if (state.file) fd.append('file', state.file);
-    if (state.replyTo) fd.append('quoted_id', state.replyTo.id);
+    const files = [...state.files];
     const btn = $('#composer button[type=submit]');
     btn.disabled = true;
     try {
-      const msg = await api(chatUrl('messages'), { method: 'POST', body: fd });
-      appendMessage(msg);
-      $('#text').value = ''; $('#aiInstruction').value = '';
-      $('#rmFile')?.click();
-      setReply(null);
-    } finally { btn.disabled = false; }
+      const steps = files.length ? files : [null];
+      for (let i = 0; i < steps.length; i++) {
+        if (steps.length > 1) btn.textContent = `Enviando ${i + 1}/${steps.length}…`;
+        const fd = new FormData();
+        fd.append('text', i === 0 ? text : ''); // a mensagem vai junto com o primeiro arquivo
+        if (steps[i]) fd.append('file', steps[i]);
+        if (i === 0 && state.replyTo) fd.append('quoted_id', state.replyTo.id);
+        const msg = await api(chatUrl('messages'), { method: 'POST', body: fd });
+        appendMessage(msg);
+        if (i === 0) { $('#text').value = ''; $('#aiInstruction').value = ''; setReply(null); }
+        // tira da fila o que já foi, assim se der erro no meio dá para reenviar só o resto
+        if (steps[i]) { state.files.splice(state.files.indexOf(steps[i]), 1); renderFiles(); }
+      }
+    } finally { btn.disabled = false; btn.textContent = state.noteMode ? 'Salvar nota' : 'Enviar'; }
   });
 });
 

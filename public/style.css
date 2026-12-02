@@ -397,3 +397,10 @@ dialog.viewer::backdrop { background: rgba(0,0,0,.92); }
 .print-btn { display: inline-block; margin: 4px 0 0 6px; font: inherit; font-size: 12px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; vertical-align: middle; }
 .msg a[data-view="image"] + .print-btn { display: block; margin: 4px 0 0; }
 .print-btn:hover { border-color: var(--green); }
+
+/* vários anexos */
+.file-chip:not(.hidden) { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-height: 132px; overflow-y: auto; }
+.file-item { display: inline-flex; align-items: center; gap: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 2px 4px 2px 6px; max-width: 240px; }
+.file-item .fname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.file-item .chip-thumb { height: 36px; }
+.file-count { font-size: 12px; color: var(--muted); width: 100%; }
