@@ -563,11 +563,34 @@ app.post('/api/whatsapp/logout', auth, admin, wrap(async (req, res) => {
 }));
 
 // ---------- arquivos ----------
-app.get('/media/:file', auth, (req, res) => {
+// Link dos arquivos com uma chave temporária: funciona mesmo quando o celular abre o arquivo
+// fora do app (no navegador, onde a pessoa não está logada)
+if (!getSetting('media_secret')) setSetting('media_secret', crypto.randomBytes(32).toString('hex'));
+const MEDIA_KEY_HOURS = 12;
+const mediaSig = (uid, exp) => crypto.createHmac('sha256', getSetting('media_secret')).update(`${uid}.${exp}`).digest('base64url');
+app.get('/api/media-key', auth, (req, res) => {
+  const exp = Math.floor(Date.now() / 1000) + MEDIA_KEY_HOURS * 3600;
+  res.json({ key: `${req.user.id}.${exp}.${mediaSig(req.user.id, exp)}`, expires: exp });
+});
+function mediaUser(req) {
+  const fromCookie = userFromCookie(req.headers.cookie);
+  if (fromCookie) return fromCookie;
+  const [uid, exp, sig] = String(req.query.k || '').split('.');
+  if (!uid || !exp || !sig || Number(exp) < Date.now() / 1000) return null;
+  const good = mediaSig(Number(uid), Number(exp));
+  if (sig.length !== good.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(good))) return null;
+  return db.prepare('SELECT id, name, role FROM users WHERE id = ? AND active = 1').get(Number(uid)) || null;
+}
+app.get('/media/:file', (req, res) => {
+  if (!mediaUser(req)) return res.status(401).type('html').send('<meta name="viewport" content="width=device-width"><p style="font:16px sans-serif;padding:20px">Link expirado. Volte ao ZapDesk e toque no arquivo de novo.</p>');
   const file = path.basename(req.params.file);
   const full = path.join(MEDIA_DIR, file);
-  if (!fs.existsSync(full)) return res.status(404).end();
-  if (req.query.name) res.attachment(String(req.query.name));
+  if (!fs.existsSync(full)) return res.status(404).type('html').send('<meta name="viewport" content="width=device-width"><p style="font:16px sans-serif;padding:20px">Arquivo não encontrado no servidor.</p>');
+  if (req.query.name) {
+    // "inline": o celular mostra o arquivo (PDF, foto, planilha) com a opção de compartilhar/salvar
+    res.attachment(String(req.query.name));
+    res.set('Content-Disposition', res.get('Content-Disposition').replace(/^attachment/, req.query.dl === '1' ? 'attachment' : 'inline'));
+  }
   res.sendFile(full);
 });
 

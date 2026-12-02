@@ -75,6 +75,8 @@ async function start() {
   if (!state.me.ai) { $('#btnSuggest').title = 'Cadastre a chave da Claude em Configurações'; }
   renderWa(state.me.whatsapp);
   state.myRequests = new Set(state.me.my_requests || []);
+  await refreshMediaKey();
+  setInterval(refreshMediaKey, 60 * 60 * 1000);
   loadRequests();
   [state.users, state.quick, state.departments] = await Promise.all([api('/api/users'), api('/api/quick-replies'), api('/api/departments')]);
   renderQuick();
@@ -396,13 +398,13 @@ function appendMessage(m) {
     div.innerHTML = `<div class="who">📝 Nota interna${m.user_name ? ` · ${esc(m.user_name)}` : ''}</div><div class="body">${fmt(m.body)}</div><div class="ts">${fullTime(m.ts)}</div>`;
   } else {
     div.className = `msg ${m.from_me ? 'out' : 'in'}`;
-    const src = m.media_file ? `/media/${encodeURIComponent(m.media_file)}` : null;
+    const src = m.media_file ? `/media/${encodeURIComponent(m.media_file)}?k=${encodeURIComponent(state.mediaKey || '')}` : null;
     let media = '';
     if (m.type === 'image' && src) media = `<a href="${src}" target="_blank"><img src="${src}" loading="lazy"></a>`;
     else if (m.type === 'sticker' && src) media = `<img class="sticker" src="${src}" loading="lazy">`;
     else if (m.type === 'audio' && src) media = `<audio controls preload="none" src="${src}"></audio>`;
     else if (m.type === 'video' && src) media = `<video controls preload="metadata" src="${src}"></video>`;
-    else if (m.type === 'document' && src) media = `<a class="doc" href="${src}?name=${encodeURIComponent(m.media_name || 'arquivo')}">📄 ${esc(m.media_name || 'arquivo')}</a>`;
+    else if (m.type === 'document' && src) media = `<a class="doc" target="_blank" rel="noopener" href="${src}&name=${encodeURIComponent(m.media_name || 'arquivo')}">📄 ${esc(m.media_name || 'arquivo')}</a>`;
     else if (m.type !== 'text' && !src) media = `<em class="muted">[${{ image: 'Imagem', audio: 'Áudio', video: 'Vídeo', document: 'Documento', sticker: 'Figurinha' }[m.type] || 'Mídia'} não disponível]</em>`;
     div.innerHTML = `
       ${m.id.startsWith('sys-') ? '' : `<button type="button" class="reply-btn" title="Responder citando esta mensagem" data-reply="${esc(m.id)}">↩</button>`}
@@ -1108,3 +1110,13 @@ $('#reqBar').addEventListener('click', (e) => action(async () => {
   await api(`/api/requests/${id}`, { method: 'POST', body: { approve: b.dataset.ok === '1' } });
   loadRequests();
 }));
+
+// Chave temporária dos arquivos (permite abrir fotos/documentos fora do app, no navegador do celular)
+async function refreshMediaKey() {
+  try { state.mediaKey = (await api('/api/media-key')).key; } catch { /* sem chave: usa o login */ }
+}
+// Ao tocar num arquivo, usa sempre a chave mais nova (a página pode ter ficado aberta por horas)
+$('#messages').addEventListener('click', (e) => {
+  const a = e.target.closest('a[href^="/media/"]');
+  if (a && state.mediaKey) { const u = new URL(a.href); u.searchParams.set('k', state.mediaKey); a.href = u.pathname + u.search; }
+}, true);
