@@ -502,13 +502,40 @@ $('#quickSel').onchange = (e) => {
   if (q) { $('#text').value = q.text; $('#text').focus(); }
   e.target.value = '';
 };
-$('#fileInput').onchange = (e) => {
-  state.file = e.target.files[0] || null;
+function attachFile(file) {
+  state.file = file || null;
   $('#fileChip').classList.toggle('hidden', !state.file);
-  if (state.file) $('#fileChip').innerHTML = `📎 ${esc(state.file.name)} <button type="button" class="icon" id="rmFile">✕</button>`;
-};
+  if (!state.file) return;
+  const thumb = state.file.type.startsWith('image/') ? `<img class="chip-thumb" src="${URL.createObjectURL(state.file)}" alt="">` : '📎';
+  $('#fileChip').innerHTML = `${thumb} ${esc(state.file.name)} <button type="button" class="icon" id="rmFile" title="Tirar anexo">✕</button>`;
+  $('#text').focus();
+}
+$('#fileInput').onchange = (e) => attachFile(e.target.files[0]);
+
+// Colar print (⌘+V / Ctrl+V) direto na conversa: vira anexo, pronto para enviar com legenda
+document.addEventListener('paste', (e) => {
+  if (!state.current || state.current.locked || state.mode === 'team' || document.querySelector('dialog[open]')) return;
+  const item = [...(e.clipboardData?.items || [])].find((i) => i.kind === 'file');
+  if (!item) return;
+  const f = item.getAsFile();
+  if (!f) return;
+  e.preventDefault();
+  const stamp = new Date().toLocaleString('sv-SE').replace(/[^0-9]/g, '').slice(0, 12);
+  const ext = (f.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+  attachFile(f.name && f.name !== 'image.png' ? f : new File([f], `print-${stamp}.${ext}`, { type: f.type }));
+});
+// Arrastar arquivo para a conversa
+$('#conversation').addEventListener('dragover', (e) => { if (state.current && !state.current.locked && e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); $('#conversation').classList.add('drop'); } });
+$('#conversation').addEventListener('dragleave', (e) => { if (!e.relatedTarget || !$('#conversation').contains(e.relatedTarget)) $('#conversation').classList.remove('drop'); });
+$('#conversation').addEventListener('drop', (e) => {
+  $('#conversation').classList.remove('drop');
+  const f = e.dataTransfer?.files?.[0];
+  if (!f || !state.current || state.current.locked) return;
+  e.preventDefault();
+  attachFile(f);
+});
 $('#fileChip').addEventListener('click', (e) => {
-  if (e.target.id === 'rmFile') { state.file = null; $('#fileInput').value = ''; $('#fileChip').classList.add('hidden'); }
+  if (e.target.closest('#rmFile')) { state.file = null; $('#fileInput').value = ''; $('#fileChip').classList.add('hidden'); }
 });
 $('#text').addEventListener('keydown', (e) => {
   if (slashKeys(e)) { if (e.key === 'Escape') e.preventDefault(); return; }
