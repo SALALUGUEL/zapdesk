@@ -4,7 +4,7 @@ services:
     restart: unless-stopped
     env_file: .env
     volumes:
-      - ./data:/app/data        # banco, sessão do WhatsApp e arquivos recebidos
+      - ./data:/app/data:Z      # banco, sessão do WhatsApp e arquivos recebidos
   caddy:                         # HTTPS automático (Let's Encrypt)
     image: caddy:2
     restart: unless-stopped

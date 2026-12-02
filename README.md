@@ -22,7 +22,7 @@ Um número de WhatsApp atendido por vários usuários num painel web, com Claude
 
 ## Instalação automática na Oracle Cloud (grátis)
 
-1. Na Oracle, crie uma instância **Ubuntu** do tipo **VM.Standard.A1.Flex** (ARM, Always Free).
+1. Na Oracle, crie uma instância **Oracle Linux 9** (ou Ubuntu) do tipo **VM.Standard.A1.Flex** (ARM, Always Free).
 2. Em **Opções avançadas › Gerenciamento**, cole o conteúdo de `deploy/oracle-cloud-init.sh`, trocando antes a `SENHA_ADMIN`.
 3. Na rede (VCN › Security List), libere a entrada TCP nas portas **80** e **443**.
 4. Aguarde uns 10 minutos e acesse `https://IP-COM-TRACOS.sslip.io`. Exemplo: para o IP 150.1.2.3, o endereço é `https://150-1-2-3.sslip.io`.

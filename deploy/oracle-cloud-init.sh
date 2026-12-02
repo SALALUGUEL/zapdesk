@@ -1,6 +1,7 @@
 #!/bin/bash
 # ============================================================
-#  ZapDesk - instalação automática (Oracle Cloud, Ubuntu)
+#  ZapDesk - instalação automática (Oracle Cloud)
+#  Funciona em Oracle Linux 9, Rocky Linux 9 e Ubuntu.
 #  Cole este script em: Criar instância › Opções avançadas ›
 #  Gerenciamento › "Colar script cloud-init"
 # ============================================================
@@ -12,14 +13,24 @@ SENHA_ADMIN="troque-esta-senha"
 exec > /var/log/zapdesk-install.log 2>&1
 set -eux
 
-# Libera as portas 80 e 443 no firewall interno do Ubuntu da Oracle
-iptables -I INPUT 1 -p tcp --dport 80 -j ACCEPT
-iptables -I INPUT 1 -p tcp --dport 443 -j ACCEPT
-netfilter-persistent save || true
-
-# Docker e Git
-curl -fsSL https://get.docker.com | sh
-apt-get install -y git
+if command -v apt-get >/dev/null; then
+  # ----- Ubuntu -----
+  iptables -I INPUT 1 -p tcp --dport 80 -j ACCEPT
+  iptables -I INPUT 1 -p tcp --dport 443 -j ACCEPT
+  netfilter-persistent save || true
+  curl -fsSL https://get.docker.com | sh
+  apt-get install -y git
+else
+  # ----- Oracle Linux / Rocky Linux -----
+  if systemctl is-active --quiet firewalld; then
+    firewall-cmd --permanent --add-service=http --add-service=https
+    firewall-cmd --reload
+  fi
+  dnf install -y dnf-plugins-core git
+  dnf config-manager --add-repo https://download.docker.com/linux/centos/docker-ce.repo
+  dnf install -y --allowerasing docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+fi
+systemctl enable --now docker
 
 # Baixa o ZapDesk
 git clone "$REPO" /opt/zapdesk
