@@ -136,26 +136,36 @@ async function setupPush() {
   bell.textContent = on ? '🔔' : '🔕';
   bell.title = on ? 'Notificações ativadas (clique para desativar)' : 'Ativar notificações';
 }
-$('#btnBell').onclick = () => action(async () => {
+$('#btnBell').onclick = () => {
   if (!pushSupported()) {
-    throw new Error(isIos && !isStandalone
-      ? 'No iPhone: abra no Safari, toque em Compartilhar › Adicionar à Tela de Início, abra o app pela tela inicial e toque no sino de novo.'
-      : 'Este navegador não suporta notificações.');
+    alert(isIos && !isStandalone
+      ? 'No iPhone as notificações só funcionam com o app instalado: abra no Safari, toque em Compartilhar › Adicionar à Tela de Início, abra o ZapDesk pelo ícone verde e toque no sino de novo.'
+      : 'Este navegador não suporta notificações. Use o Chrome, o Edge ou o Safari (iPhone: app instalado na Tela de Início).');
+    return;
   }
-  const existing = await currentSub();
-  if (existing && Notification.permission === 'granted') {
-    await api('/api/push/unsubscribe', { method: 'POST', body: { endpoint: existing.endpoint } });
-    await existing.unsubscribe();
-    return setupPush();
-  }
-  const perm = await Notification.requestPermission();
-  if (perm !== 'granted') throw new Error('Permissão negada. Libere as notificações do ZapDesk nas configurações do aparelho/navegador.');
-  const { key } = await api('/api/push/key');
-  const reg = await navigator.serviceWorker.ready;
-  const sub = existing || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8(key) });
-  await api('/api/push/subscribe', { method: 'POST', body: sub.toJSON() });
-  await setupPush();
-});
+  // O iPhone só mostra o pedido de permissão se ele for feito logo no toque, antes de qualquer espera
+  const permAsk = Notification.permission === 'granted' ? Promise.resolve('granted') : Notification.requestPermission();
+  action(async () => {
+    const perm = await permAsk;
+    if (perm !== 'granted') {
+      throw new Error(isIos
+        ? 'As notificações estão bloqueadas. No iPhone, vá em Ajustes › Notificações › ZapDesk e ative "Permitir Notificações". Depois toque no sino de novo.'
+        : 'As notificações estão bloqueadas para este site. Libere nas configurações do navegador (cadeado ao lado do endereço) e toque no sino de novo.');
+    }
+    const existing = await currentSub();
+    if (existing && $('#btnBell').textContent === '🔔') {
+      await api('/api/push/unsubscribe', { method: 'POST', body: { endpoint: existing.endpoint } });
+      await existing.unsubscribe();
+      return setupPush();
+    }
+    const { key } = await api('/api/push/key');
+    const reg = await navigator.serviceWorker.ready;
+    const sub = existing || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8(key) });
+    await api('/api/push/subscribe', { method: 'POST', body: sub.toJSON() });
+    await setupPush();
+    alert('Notificações ativadas neste aparelho.');
+  });
+};
 navigator.serviceWorker?.addEventListener('message', (e) => {
   if (e.data?.type === 'open-chat' && e.data.chatId) openChat(e.data.chatId).catch(() => {});
   if (e.data?.type === 'open-team' && e.data.team) openTeam(e.data.team).catch(() => {});
