@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ZapDesk</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <!-- LOGIN -->
+  <section id="login" class="login hidden">
+    <form id="loginForm" class="card">
+      <h1>ZapDesk</h1>
+      <p class="muted">Atendimento WhatsApp da equipe</p>
+      <input name="username" placeholder="Usuário" autocomplete="username" required />
+      <input name="password" type="password" placeholder="Senha" autocomplete="current-password" required />
+      <button class="btn primary" type="submit">Entrar</button>
+      <p id="loginError" class="error"></p>
+    </form>
+  </section>
+
+  <!-- APP -->
+  <section id="app" class="app hidden">
+    <aside class="sidebar">
+      <header class="side-head">
+        <div>
+          <strong id="meName"></strong>
+          <span id="waBadge" class="badge">…</span>
+        </div>
+        <div class="row">
+          <button class="icon" id="btnNew" title="Nova conversa">＋</button>
+          <button class="icon" id="btnAdmin" title="Configurações">⚙</button>
+          <button class="icon" id="btnLogout" title="Sair" style="font-size:13px">Sair</button>
+        </div>
+      </header>
+      <nav class="tabs" id="tabs">
+        <button data-filter="fila" class="active">Fila <span data-count="fila"></span></button>
+        <button data-filter="minhas">Minhas <span data-count="minhas"></span></button>
+        <button data-filter="todas">Todas <span data-count="todas"></span></button>
+        <button data-filter="fechadas">Fechadas</button>
+      </nav>
+      <input id="search" class="search" placeholder="Buscar nome, número ou mensagem" />
+      <ul id="chatList" class="chat-list"></ul>
+    </aside>
+
+    <main class="conversation" id="conversation">
+      <div class="empty" id="emptyState">Selecione uma conversa</div>
+      <div class="conv hidden" id="convView">
+        <header class="conv-head">
+          <button class="icon back" id="btnBack" title="Voltar">←</button>
+          <div class="conv-title">
+            <strong id="convName"></strong>
+            <small id="convInfo" class="muted"></small>
+          </div>
+          <div class="row wrap">
+            <button class="btn" id="btnTake">Assumir</button>
+            <select id="transferSel" title="Transferir"></select>
+            <button class="btn" id="btnSummary">✨ Resumir</button>
+            <button class="btn danger" id="btnClose">Finalizar</button>
+          </div>
+        </header>
+        <div id="summaryBox" class="summary hidden"></div>
+        <div class="messages" id="messages"></div>
+        <form class="composer" id="composer">
+          <div class="composer-tools">
+            <select id="quickSel"><option value="">Respostas rápidas</option></select>
+            <input id="aiInstruction" placeholder="Orientação para a IA (opcional): ex. oferecer visita sábado" />
+            <button type="button" class="btn ai" id="btnSuggest">✨ Sugerir resposta</button>
+          </div>
+          <div class="composer-main">
+            <label class="icon attach" title="Anexar arquivo">📎<input type="file" id="fileInput" hidden /></label>
+            <textarea id="text" rows="2" placeholder="Digite a mensagem (Enter envia, Shift+Enter quebra linha)"></textarea>
+            <button class="btn primary" type="submit">Enviar</button>
+          </div>
+          <div id="fileChip" class="file-chip hidden"></div>
+        </form>
+      </div>
+    </main>
+  </section>
+
+  <!-- MODAL ADMIN -->
+  <dialog id="adminDlg" class="dlg">
+    <header class="dlg-head"><strong>Configurações</strong><button class="icon" data-close>✕</button></header>
+    <nav class="tabs" id="adminTabs">
+      <button data-pane="paneWa" class="active">WhatsApp</button>
+      <button data-pane="paneUsers">Usuários</button>
+      <button data-pane="paneQuick">Respostas rápidas</button>
+      <button data-pane="paneSettings">IA e geral</button>
+      <button data-pane="panePass">Minha senha</button>
+    </nav>
+    <div class="pane" id="paneWa">
+      <p>Status: <strong id="waStatus"></strong></p>
+      <img id="waQr" class="qr hidden" alt="QR Code" />
+      <p class="muted" id="waHelp">No celular: WhatsApp › Dispositivos conectados › Conectar dispositivo, e aponte para o QR Code.</p>
+      <form id="pairForm" class="row wrap" style="margin-bottom:12px">
+        <span class="muted">Ou conecte com código:</span>
+        <input name="phone" placeholder="Número do WhatsApp com DDD" />
+        <button class="btn">Gerar código</button>
+        <strong id="pairCode" style="font-size:22px;letter-spacing:3px"></strong>
+      </form>
+      <button class="btn danger" id="btnWaLogout">Desconectar número</button>
+    </div>
+    <div class="pane hidden" id="paneUsers">
+      <table class="table" id="usersTable"></table>
+      <form id="userForm" class="grid">
+        <input name="name" placeholder="Nome (aparece na assinatura)" required />
+        <input name="username" placeholder="Usuário de login" required />
+        <input name="password" placeholder="Senha" required />
+        <select name="role"><option value="agent">Atendente</option><option value="admin">Administrador</option></select>
+        <button class="btn primary">Adicionar usuário</button>
+      </form>
+    </div>
+    <div class="pane hidden" id="paneQuick">
+      <ul id="quickList" class="plain"></ul>
+      <form id="quickForm" class="grid">
+        <input name="shortcut" placeholder="Nome curto (ex: horário)" required />
+        <textarea name="text" rows="3" placeholder="Texto da resposta" required></textarea>
+        <button class="btn primary">Adicionar</button>
+      </form>
+    </div>
+    <div class="pane hidden" id="paneSettings">
+      <form id="settingsForm" class="grid">
+        <label>Chave da API da Claude (console.anthropic.com › API Keys)
+          <input name="anthropic_api_key" type="password" autocomplete="off" placeholder="sk-ant-..." />
+        </label>
+        <label>Informações da empresa para a IA (horários, serviços, preços, regras, endereço…)
+          <textarea name="company_context" rows="10"></textarea>
+        </label>
+        <label class="check"><input type="checkbox" name="sign_messages" /> Assinar mensagens com o nome do atendente</label>
+        <label class="check"><input type="checkbox" name="include_groups" /> Mostrar mensagens de grupos no painel</label>
+        <button class="btn primary">Salvar</button>
+        <p id="settingsMsg" class="muted"></p>
+      </form>
+    </div>
+    <div class="pane hidden" id="panePass">
+      <form id="passForm" class="grid">
+        <input name="password" type="password" placeholder="Nova senha" minlength="6" required />
+        <button class="btn primary">Trocar senha</button>
+        <p id="passMsg" class="muted"></p>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- MODAL NOVA CONVERSA -->
+  <dialog id="newDlg" class="dlg small">
+    <header class="dlg-head"><strong>Nova conversa</strong><button class="icon" data-close>✕</button></header>
+    <form id="newForm" class="grid">
+      <input name="phone" placeholder="Número com DDD (ex: 11 98765-4321)" required />
+      <input name="name" placeholder="Nome do contato (opcional)" />
+      <button class="btn primary">Abrir conversa</button>
+      <p id="newMsg" class="error"></p>
+    </form>
+  </dialog>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

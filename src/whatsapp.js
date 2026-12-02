@@ -1,0 +1,275 @@
+import makeWASocket, {
+  DisconnectReason,
+  useMultiFileAuthState,
+  fetchLatestBaileysVersion,
+  normalizeMessageContent,
+  getContentType,
+  downloadMediaMessage,
+  jidNormalizedUser,
+  isPnUser,
+  isLidUser,
+  isJidGroup,
+  isJidBroadcast,
+  isJidStatusBroadcast,
+} from '@whiskeysockets/baileys';
+import QRCode from 'qrcode';
+import { HttpsProxyAgent } from 'https-proxy-agent';
+import { setGlobalDispatcher, EnvHttpProxyAgent } from 'undici';
+import pino from 'pino';
+import fs from 'node:fs';
+import path from 'node:path';
+import { DATA_DIR, getSetting } from './db.js';
+import { bus, recordMessage } from './chats.js';
+
+const AUTH_DIR = path.join(DATA_DIR, 'whatsapp-auth');
+const MEDIA_DIR = path.join(DATA_DIR, 'media');
+// Se o servidor estiver atrás de um proxy (HTTPS_PROXY), a conexão passa por ele
+const PROXY = process.env.HTTPS_PROXY || process.env.https_proxy;
+const proxyAgent = PROXY ? new HttpsProxyAgent(PROXY) : undefined; // conexão do WhatsApp
+if (PROXY) setGlobalDispatcher(new EnvHttpProxyAgent()); // download/envio de fotos, áudios e arquivos
+const logger = pino({ level: process.env.WA_LOG_LEVEL || 'warn' });
+
+let sock = null;
+let state = { status: 'desconectado', qr: null, me: null };
+const sentCache = new Map(); // usado pelo WhatsApp para reenviar mensagens que falharam
+
+function setState(patch) {
+  state = { ...state, ...patch };
+  bus.emit('wa:status', state);
+}
+export const getState = () => state;
+
+function rememberSent(msg) {
+  sentCache.set(msg.key.id, msg.message);
+  if (sentCache.size > 1000) sentCache.delete(sentCache.keys().next().value);
+}
+
+export async function startWhatsApp() {
+  fs.mkdirSync(AUTH_DIR, { recursive: true });
+  const { state: auth, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
+
+  let version;
+  try {
+    ({ version } = await fetchLatestBaileysVersion());
+  } catch {
+    /* usa a versão embutida na biblioteca */
+  }
+
+  setState({ status: 'conectando', qr: null });
+  sock = makeWASocket({
+    auth,
+    version,
+    logger,
+    agent: proxyAgent,
+    fetchAgent: proxyAgent, // envio de arquivos
+    emitOwnEvents: false, // as mensagens enviadas pelo painel são gravadas por nós mesmos
+    markOnlineOnConnect: false, // o celular continua recebendo notificações
+    syncFullHistory: false,
+    getMessage: async (key) => sentCache.get(key.id),
+  });
+
+  sock.ev.on('creds.update', saveCreds);
+
+  sock.ev.on('connection.update', async (u) => {
+    if (u.qr) {
+      setState({ status: 'aguardando_qr', qr: await QRCode.toDataURL(u.qr) });
+    }
+    if (u.connection === 'open') {
+      setState({ status: 'conectado', qr: null, me: sock.user?.id?.split(':')[0] || null });
+    }
+    if (u.connection === 'close') {
+      const code = u.lastDisconnect?.error?.output?.statusCode;
+      if (code === DisconnectReason.loggedOut) {
+        // Desconectado pelo celular: apaga a sessão e gera novo QR
+        fs.rmSync(AUTH_DIR, { recursive: true, force: true });
+        setState({ status: 'desconectado', qr: null, me: null });
+      } else {
+        setState({ status: 'reconectando', qr: null });
+      }
+      setTimeout(() => startWhatsApp().catch((e) => logger.error(e)), 3000);
+    }
+  });
+
+  sock.ev.on('messages.upsert', async ({ messages }) => {
+    for (const msg of messages) {
+      try {
+        await handleIncoming(msg);
+      } catch (err) {
+        logger.error({ err }, 'erro ao processar mensagem');
+      }
+    }
+  });
+}
+
+export async function logoutWhatsApp() {
+  try {
+    await sock?.logout();
+  } catch {
+    fs.rmSync(AUTH_DIR, { recursive: true, force: true });
+  }
+}
+
+/** Descobre o ID da conversa e o telefone (o WhatsApp às vezes usa IDs "LID" no lugar do número). */
+async function resolveContact(key) {
+  let pn = [key.remoteJid, key.remoteJidAlt].find((j) => j && isPnUser(j));
+  if (!pn && isLidUser(key.remoteJid)) {
+    try {
+      pn = await sock.signalRepository?.lidMapping?.getPNForLID(key.remoteJid);
+    } catch {
+      /* sem mapeamento ainda */
+    }
+  }
+  const chatId = jidNormalizedUser(pn || key.remoteJid);
+  const phone = pn ? jidNormalizedUser(pn).split('@')[0] : null;
+  return { chatId, phone };
+}
+
+function mimeExt(mime = '') {
+  const sub = mime.split(';')[0].split('/')[1] || 'bin';
+  return { jpeg: 'jpg', 'ogg': 'ogg', mpeg: 'mp3', quicktime: 'mov', plain: 'txt' }[sub] || sub.replace(/[^a-z0-9]/gi, '').slice(0, 8);
+}
+
+async function handleIncoming(msg) {
+  const jid = msg.key?.remoteJid;
+  if (!jid || !msg.message) return;
+  const isGroup = isJidGroup(jid);
+  if (isGroup && getSetting('include_groups') !== '1') return;
+  if (isJidBroadcast(jid) || isJidStatusBroadcast(jid) || jid.endsWith('@newsletter')) return;
+
+  const content = normalizeMessageContent(msg.message);
+  const ctype = getContentType(content);
+  if (!ctype) return;
+
+  let type = 'other';
+  let body = null;
+  let mediaName = null;
+  let media = null;
+
+  switch (ctype) {
+    case 'conversation':
+      type = 'text'; body = content.conversation; break;
+    case 'extendedTextMessage':
+      type = 'text'; body = content.extendedTextMessage.text; break;
+    case 'imageMessage':
+      type = 'image'; body = content.imageMessage.caption || null; media = content.imageMessage; break;
+    case 'videoMessage':
+      type = 'video'; body = content.videoMessage.caption || null; media = content.videoMessage; break;
+    case 'audioMessage':
+      type = 'audio'; media = content.audioMessage; break;
+    case 'documentMessage':
+      type = 'document'; body = content.documentMessage.caption || null;
+      mediaName = content.documentMessage.fileName || 'arquivo'; media = content.documentMessage; break;
+    case 'stickerMessage':
+      type = 'sticker'; media = content.stickerMessage; break;
+    case 'locationMessage': {
+      const l = content.locationMessage;
+      type = 'text'; body = `📍 Localização: https://maps.google.com/?q=${l.degreesLatitude},${l.degreesLongitude}`; break;
+    }
+    case 'contactMessage':
+      type = 'text'; body = `👤 Contato: ${content.contactMessage.displayName || ''}\n${content.contactMessage.vcard || ''}`; break;
+    case 'reactionMessage':
+    case 'protocolMessage':
+    case 'senderKeyDistributionMessage':
+    case 'messageContextInfo':
+      return; // reações, apagadas, etc. — ignoradas nesta versão
+    default:
+      type = 'other'; body = `[${ctype}]`;
+  }
+
+  let mediaFile = null;
+  if (media) {
+    try {
+      const buffer = await downloadMediaMessage(msg, 'buffer', {}, { logger, reuploadRequest: sock.updateMediaMessage });
+      mediaFile = `${msg.key.id.replace(/[^a-zA-Z0-9_-]/g, '')}.${mimeExt(media.mimetype)}`;
+      fs.writeFileSync(path.join(MEDIA_DIR, mediaFile), buffer);
+    } catch (err) {
+      logger.warn({ err }, 'falha ao baixar mídia');
+    }
+  }
+
+  const fromMe = !!msg.key.fromMe;
+  let chatId, phone, name = null, author = null;
+  if (isGroup) {
+    chatId = jid;
+    phone = null;
+    name = await groupName(jid);
+    author = fromMe ? null : msg.pushName || null;
+  } else {
+    ({ chatId, phone } = await resolveContact(msg.key));
+    name = fromMe ? null : msg.pushName || null;
+  }
+  recordMessage({
+    chatId,
+    phone,
+    name,
+    incoming: !fromMe,
+    message: {
+      id: msg.key.id,
+      from_me: fromMe ? 1 : 0,
+      type,
+      body,
+      media_file: mediaFile,
+      media_name: mediaName,
+      author,
+      ts: Number(msg.messageTimestamp) || Math.floor(Date.now() / 1000),
+    },
+  });
+}
+
+const groupNames = new Map();
+async function groupName(jid) {
+  if (!groupNames.has(jid)) {
+    try {
+      groupNames.set(jid, `👥 ${(await sock.groupMetadata(jid)).subject}`);
+    } catch {
+      return null;
+    }
+  }
+  return groupNames.get(jid);
+}
+
+function requireConnected() {
+  if (!sock || state.status !== 'conectado') throw new Error('WhatsApp não está conectado');
+}
+
+export async function sendText(jid, text) {
+  requireConnected();
+  const sent = await sock.sendMessage(jid, { text });
+  rememberSent(sent);
+  return sent;
+}
+
+/** Envia arquivo já salvo em data/media. */
+export async function sendMedia(jid, { file, mime, name, caption }) {
+  requireConnected();
+  const buffer = fs.readFileSync(path.join(MEDIA_DIR, file));
+  let content;
+  if (mime.startsWith('image/')) content = { image: buffer, caption, mimetype: mime };
+  else if (mime.startsWith('video/')) content = { video: buffer, caption, mimetype: mime };
+  else if (mime.startsWith('audio/')) content = { audio: buffer, mimetype: mime };
+  else content = { document: buffer, mimetype: mime, fileName: name, caption };
+  const sent = await sock.sendMessage(jid, content);
+  rememberSent(sent);
+  return sent;
+}
+
+/** Confere se o número tem WhatsApp e devolve o ID correto (resolve o 9º dígito). */
+export async function checkNumber(digits) {
+  requireConnected();
+  const [result] = await sock.onWhatsApp(`${digits}@s.whatsapp.net`);
+  if (!result?.exists) return null;
+  return jidNormalizedUser(result.jid);
+}
+
+/** Alternativa ao QR Code: gera um código de 8 letras para digitar no celular. */
+export async function requestPairingCode(digits) {
+  if (!sock || state.status !== 'aguardando_qr') throw new Error('Aguarde o status "Ler QR Code" para gerar o código');
+  return sock.requestPairingCode(digits);
+}
+
+/** Lista os grupos de que o número participa. */
+export async function listGroups() {
+  requireConnected();
+  const groups = await sock.groupFetchAllParticipating();
+  return Object.values(groups).map((g) => ({ id: g.id, name: g.subject }));
+}

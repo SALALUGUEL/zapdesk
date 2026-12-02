@@ -1,0 +1,17 @@
+services:
+  zapdesk:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data:/app/data        # banco, sessão do WhatsApp e arquivos recebidos
+  caddy:                         # HTTPS automático (Let's Encrypt)
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    command: caddy reverse-proxy --from ${DOMINIO} --to zapdesk:3000
+    env_file: .env
+    volumes:
+      - caddy_data:/data
+volumes:
+  caddy_data:

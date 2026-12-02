@@ -1,0 +1,90 @@
+# ZapDesk: atendimento WhatsApp da equipe
+
+Um número de WhatsApp atendido por vários usuários num painel web, com Claude ajudando a responder.
+
+## O que tem
+
+- Conexão do número por **QR Code** (igual ao WhatsApp Web). O celular continua funcionando normalmente.
+- **Usuários ilimitados** com login e senha (perfis Administrador e Atendente).
+- Abas **Fila / Minhas / Todas / Fechadas**: atendente assume, transfere, devolve para a fila e finaliza. Se o cliente voltar a escrever, a conversa reabre na fila.
+- Assinatura automática com o nome do atendente (`*Ana:*`), que pode ser desligada.
+- Recebe e envia texto, imagens, áudio, vídeo, documentos e figurinhas. Localização e contatos chegam como texto.
+- Respostas rápidas cadastradas pelo administrador.
+- Iniciar conversa com um número novo (confere se o número tem WhatsApp e acerta o 9º dígito).
+- Atualização em tempo real e notificação no navegador.
+- Funciona no celular (layout responsivo).
+- **Claude**:
+  - **✨ Sugerir resposta**: lê a conversa e escreve um rascunho no campo de mensagem. O atendente revisa antes de enviar. Dá para orientar, por exemplo: "oferecer visita no sábado".
+  - **✨ Resumir**: resumo rápido para quem pega uma conversa já em andamento.
+  - A IA usa o texto em **Configurações › IA e geral** (horários, serviços, preços, regras). Quanto mais completo esse texto, melhores as respostas.
+
+> ⚠️ A conexão por QR Code **não é oficial**. O WhatsApp pode banir números que mandam mensagens em massa ou recebem muitas denúncias. Para atendimento normal o risco é baixo, mas não use para disparos em massa.
+
+## Instalação automática na Oracle Cloud (grátis)
+
+1. Na Oracle, crie uma instância **Ubuntu** do tipo **VM.Standard.A1.Flex** (ARM, Always Free).
+2. Em **Opções avançadas › Gerenciamento**, cole o conteúdo de `deploy/oracle-cloud-init.sh`, trocando antes a `SENHA_ADMIN`.
+3. Na rede (VCN › Security List), libere a entrada TCP nas portas **80** e **443**.
+4. Aguarde uns 10 minutos e acesse `https://IP-COM-TRACOS.sslip.io`. Exemplo: para o IP 150.1.2.3, o endereço é `https://150-1-2-3.sslip.io`.
+5. Entre com `admin` e a senha que você definiu. Depois cadastre a chave da Claude em **Configurações › IA e geral**.
+
+## Instalação num servidor (VPS)
+
+Você precisa de um VPS Linux com 1 a 2 GB de RAM (Hostinger, Contabo, DigitalOcean etc., cerca de R$ 25 a 40/mês) e de um domínio ou subdomínio apontando para o IP dele.
+
+```bash
+# 1. Instale o Docker (uma vez só)
+curl -fsSL https://get.docker.com | sh
+
+# 2. Copie esta pasta para o servidor e entre nela
+cd zapdesk
+
+# 3. Configure
+cp .env.example .env
+nano .env        # preencha DOMINIO e ADMIN_PASSWORD
+
+# 4. Suba
+docker compose up -d --build
+```
+
+Depois:
+
+1. Acesse `https://SEU_DOMINIO` e entre com `admin` e a senha do `ADMIN_PASSWORD`.
+2. Abra **⚙ Configurações › WhatsApp** e leia o QR Code com o celular do número da empresa (WhatsApp › Dispositivos conectados › Conectar dispositivo).
+3. Em **Usuários**, cadastre os atendentes.
+4. Em **IA e geral**, cole a chave da API da Claude e descreva a empresa.
+
+Comandos úteis:
+
+```bash
+docker compose logs -f zapdesk       # ver o que está acontecendo
+docker compose restart zapdesk       # reiniciar
+git pull && docker compose up -d --build   # atualizar
+```
+
+**Backup:** tudo fica na pasta `data/` (banco de dados, sessão do WhatsApp e arquivos). Copie essa pasta regularmente.
+
+## Rodar no seu computador (teste)
+
+Precisa do Node.js 22 ou mais novo.
+
+```bash
+npm install
+ANTHROPIC_API_KEY=sua-chave npm start
+# abra http://localhost:3000  (usuário admin, senha admin123)
+```
+
+## Custos da IA
+
+A chave da Claude é criada em console.anthropic.com e você paga pelo uso. Cada sugestão ou resumo é uma chamada. O modelo padrão é o `claude-opus-5-5` com esforço `low` (rápido). Para gastar menos, troque no `.env`, por exemplo `CLAUDE_MODEL=claude-haiku-5-5`, que é bem mais barato e atende bem para sugestões de resposta.
+
+## Estrutura
+
+```
+src/server.js     rotas da API, login, tempo real (Socket.io)
+src/whatsapp.js   conexão com o WhatsApp (biblioteca Baileys)
+src/chats.js      regras de conversa (fila, atribuição, gravação)
+src/ai.js         integração com a Claude
+src/db.js         banco SQLite (arquivo em data/zapdesk.db)
+public/           painel web (HTML/CSS/JS puro)
+```

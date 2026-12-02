@@ -1,0 +1,414 @@
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+
+const state = { me: null, filter: 'fila', chats: [], current: null, users: [], quick: [], file: null };
+
+async function api(url, opts = {}) {
+  const isForm = opts.body instanceof FormData;
+  const res = await fetch(url, {
+    ...opts,
+    headers: isForm || !opts.body ? {} : { 'Content-Type': 'application/json' },
+    body: isForm || !opts.body ? opts.body : JSON.stringify(opts.body),
+  });
+  if (res.status === 401 && url !== '/api/login') { showLogin(); throw new Error('Faça login'); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Erro');
+  return data;
+}
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Formatação do WhatsApp: *negrito*, _itálico_, ~riscado~ e links
+const fmt = (s) => esc(s)
+  .replace(/\*([^*\n]+)\*/g, '<b>$1</b>')
+  .replace(/(^|\s)_([^_\n]+)_/g, '$1<i>$2</i>')
+  .replace(/~([^~\n]+)~/g, '<s>$1</s>')
+  .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')
+  .replace(/\n/g, '<br>');
+const time = (ts) => {
+  if (!ts) return '';
+  const d = new Date(ts * 1000);
+  const today = new Date().toDateString() === d.toDateString();
+  return today ? d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+};
+const fullTime = (ts) => new Date(ts * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const fmtPhone = (p) => {
+  if (!p) return '';
+  const m = p.match(/^55(\d{2})(\d{4,5})(\d{4})$/);
+  return m ? `(${m[1]}) ${m[2]}-${m[3]}` : `+${p}`;
+};
+const chatName = (c) => c.name || fmtPhone(c.phone) || c.id.split('@')[0];
+
+// ---------------- login ----------------
+function showLogin() {
+  $('#app').classList.add('hidden');
+  $('#login').classList.remove('hidden');
+}
+$('#loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  try {
+    await api('/api/login', { method: 'POST', body: { username: f.get('username'), password: f.get('password') } });
+    start();
+  } catch (err) { $('#loginError').textContent = err.message; }
+});
+$('#btnLogout').onclick = async () => { await api('/api/logout', { method: 'POST' }); location.reload(); };
+
+// ---------------- início ----------------
+let socket;
+async function start() {
+  try { state.me = await api('/api/me'); } catch { return showLogin(); }
+  $('#login').classList.add('hidden');
+  $('#app').classList.remove('hidden');
+  $('#meName').textContent = state.me.name;
+  document.body.classList.toggle('is-admin', state.me.role === 'admin');
+  if (!state.me.ai) { $('#btnSuggest').title = 'Cadastre a chave da Claude em Configurações'; }
+  renderWa(state.me.whatsapp);
+  [state.users, state.quick] = await Promise.all([api('/api/users'), api('/api/quick-replies')]);
+  renderQuick();
+  loadChats();
+  if (Notification?.permission === 'default') Notification.requestPermission();
+
+  socket = io();
+  socket.on('wa:status', renderWa);
+  socket.on('message', ({ chat, message }) => {
+    upsertChat(chat);
+    if (state.current?.id === chat.id) {
+      appendMessage(message);
+      if (!message.from_me) api(`/api/chats/${encodeURIComponent(chat.id)}/messages`).catch(() => {}); // marca como lida
+    } else if (!message.from_me) {
+      notify(chat, message);
+    }
+  });
+  socket.on('chat', (chat) => {
+    upsertChat(chat);
+    if (state.current?.id === chat.id) { state.current = chat; renderHeader(); }
+  });
+  socket.on('connect', loadChats);
+}
+
+function notify(chat, message) {
+  const mine = chat.assigned_to === state.me.id;
+  if (chat.status === 'fila' || mine) {
+    if (document.hidden && Notification?.permission === 'granted') {
+      new Notification(chatName(chat), { body: message.body || 'Nova mensagem' });
+    }
+  }
+}
+
+// ---------------- WhatsApp status ----------------
+const WA_LABEL = { conectado: 'Conectado', conectando: 'Conectando…', reconectando: 'Reconectando…', aguardando_qr: 'Ler QR Code', desconectado: 'Desconectado' };
+function renderWa(s) {
+  if (!s) return;
+  const b = $('#waBadge');
+  b.textContent = WA_LABEL[s.status] || s.status;
+  b.className = `badge ${s.status === 'conectado' ? 'ok' : 'warn'}`;
+  $('#waStatus').textContent = `${WA_LABEL[s.status] || s.status}${s.me ? ` (${fmtPhone(s.me)})` : ''}`;
+  $('#waQr').classList.toggle('hidden', !s.qr);
+  if (s.qr) $('#waQr').src = s.qr;
+  $('#btnWaLogout').classList.toggle('hidden', s.status !== 'conectado');
+  $('#pairForm').classList.toggle('hidden', s.status !== 'aguardando_qr');
+  if (s.status === 'conectado') $('#pairCode').textContent = '';
+}
+
+// ---------------- lista de conversas ----------------
+let searchTimer;
+$('#search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(loadChats, 250); });
+$$('#tabs button').forEach((b) => b.onclick = () => {
+  $$('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
+  state.filter = b.dataset.filter;
+  loadChats();
+});
+
+async function loadChats() {
+  const { chats, counts } = await api(`/api/chats?filter=${state.filter}&q=${encodeURIComponent($('#search').value)}`);
+  state.chats = chats;
+  for (const [k, v] of Object.entries(counts)) {
+    const el = $(`[data-count="${k}"]`);
+    if (el) el.textContent = v ? `(${v})` : '';
+  }
+  renderList();
+}
+
+function matchesFilter(c) {
+  if (state.filter === 'fila') return c.status === 'fila';
+  if (state.filter === 'minhas') return c.status === 'atendimento' && c.assigned_to === state.me.id;
+  if (state.filter === 'todas') return c.status !== 'fechada';
+  return c.status === 'fechada';
+}
+
+let countsTimer;
+function upsertChat(chat) {
+  state.chats = state.chats.filter((c) => c.id !== chat.id);
+  if (matchesFilter(chat)) state.chats.unshift(chat);
+  state.chats.sort((a, b) => (b.last_at || 0) - (a.last_at || 0));
+  renderList();
+  clearTimeout(countsTimer);
+  countsTimer = setTimeout(loadChats, 800); // atualiza contadores das abas
+}
+
+function renderList() {
+  $('#chatList').innerHTML = state.chats.map((c) => `
+    <li data-id="${esc(c.id)}" class="${state.current?.id === c.id ? 'active' : ''}">
+      <div class="avatar">${esc(chatName(c).replace(/[^\p{L}\p{N}]/gu, '').slice(0, 1).toUpperCase() || '#')}</div>
+      <div class="li-body">
+        <div class="li-top"><strong>${esc(chatName(c))}</strong><small>${time(c.last_at)}</small></div>
+        <div class="li-bottom">
+          <span class="preview">${esc(c.last_message || '')}</span>
+          ${c.unread ? `<span class="unread">${c.unread}</span>` : ''}
+        </div>
+        ${c.assigned_name && state.filter !== 'minhas' ? `<small class="assigned">👤 ${esc(c.assigned_name)}</small>` : ''}
+      </div>
+    </li>`).join('') || '<li class="muted none">Nenhuma conversa</li>';
+}
+$('#chatList').addEventListener('click', (e) => {
+  const li = e.target.closest('li[data-id]');
+  if (li) openChat(li.dataset.id);
+});
+
+// ---------------- conversa aberta ----------------
+async function openChat(id) {
+  const { chat, messages } = await api(`/api/chats/${encodeURIComponent(id)}/messages`);
+  state.current = chat;
+  $('#emptyState').classList.add('hidden');
+  $('#convView').classList.remove('hidden');
+  $('#conversation').classList.add('open');
+  $('#summaryBox').classList.add('hidden');
+  $('#messages').innerHTML = '';
+  messages.forEach(appendMessage);
+  renderHeader();
+  renderList();
+  $('#text').focus();
+}
+$('#btnBack').onclick = () => { $('#conversation').classList.remove('open'); state.current = null; renderList(); };
+
+function renderHeader() {
+  const c = state.current;
+  $('#convName').textContent = chatName(c);
+  const status = { fila: 'Na fila', atendimento: `Com ${c.assigned_name || '—'}`, fechada: 'Finalizada' }[c.status];
+  $('#convInfo').textContent = [fmtPhone(c.phone), status].filter(Boolean).join(' · ');
+  $('#btnTake').classList.toggle('hidden', c.status === 'atendimento' && c.assigned_to === state.me.id);
+  $('#btnClose').classList.toggle('hidden', c.status === 'fechada');
+  $('#transferSel').innerHTML = '<option value="">Transferir…</option><option value="fila">↩ Devolver para a fila</option>' +
+    state.users.filter((u) => u.active && u.id !== c.assigned_to).map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('');
+}
+
+function appendMessage(m) {
+  const box = $('#messages');
+  if ($(`[data-mid="${CSS.escape(m.id)}"]`, box)) return;
+  const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 150;
+  const div = document.createElement('div');
+  div.dataset.mid = m.id;
+  if (m.type === 'system') {
+    div.className = 'msg system';
+    div.textContent = `${m.body} · ${fullTime(m.ts)}`;
+  } else {
+    div.className = `msg ${m.from_me ? 'out' : 'in'}`;
+    const src = m.media_file ? `/media/${encodeURIComponent(m.media_file)}` : null;
+    let media = '';
+    if (m.type === 'image' && src) media = `<a href="${src}" target="_blank"><img src="${src}" loading="lazy"></a>`;
+    else if (m.type === 'sticker' && src) media = `<img class="sticker" src="${src}" loading="lazy">`;
+    else if (m.type === 'audio' && src) media = `<audio controls preload="none" src="${src}"></audio>`;
+    else if (m.type === 'video' && src) media = `<video controls preload="metadata" src="${src}"></video>`;
+    else if (m.type === 'document' && src) media = `<a class="doc" href="${src}?name=${encodeURIComponent(m.media_name || 'arquivo')}">📄 ${esc(m.media_name || 'arquivo')}</a>`;
+    else if (m.type !== 'text' && !src) media = `<em class="muted">[${{ image: 'Imagem', audio: 'Áudio', video: 'Vídeo', document: 'Documento', sticker: 'Figurinha' }[m.type] || 'Mídia'} não disponível]</em>`;
+    div.innerHTML = `
+      ${m.from_me && m.user_name ? `<div class="who">${esc(m.user_name)}</div>` : ''}
+      ${!m.from_me && m.author ? `<div class="who">${esc(m.author)}</div>` : ''}
+      ${media}
+      ${m.body ? `<div class="body">${fmt(m.body)}</div>` : ''}
+      <div class="ts">${fullTime(m.ts)}</div>`;
+  }
+  box.appendChild(div);
+  if (nearBottom || m.from_me) box.scrollTop = box.scrollHeight;
+}
+
+// ---------------- ações ----------------
+const chatUrl = (p) => `/api/chats/${encodeURIComponent(state.current.id)}/${p}`;
+async function action(fn) { try { await fn(); } catch (err) { alert(err.message); } }
+
+$('#btnTake').onclick = () => action(async () => { state.current = await api(chatUrl('assign'), { method: 'POST', body: {} }); renderHeader(); });
+$('#btnClose').onclick = () => action(async () => {
+  if (!confirm('Finalizar este atendimento?')) return;
+  await api(chatUrl('close'), { method: 'POST' });
+  $('#btnBack').click();
+});
+$('#transferSel').onchange = (e) => action(async () => {
+  const v = e.target.value; e.target.value = '';
+  if (!v) return;
+  state.current = await api(chatUrl('assign'), { method: 'POST', body: { user_id: v === 'fila' ? null : Number(v) } });
+  renderHeader();
+});
+$('#convName').ondblclick = () => action(async () => {
+  const name = prompt('Nome do contato:', state.current.name || '');
+  if (name !== null) { state.current = await api(chatUrl('rename'), { method: 'POST', body: { name } }); renderHeader(); }
+});
+
+// Claude
+$('#btnSuggest').onclick = () => action(async () => {
+  const btn = $('#btnSuggest');
+  btn.disabled = true; btn.textContent = '✨ Pensando…';
+  try {
+    const { text } = await api(chatUrl('ai/suggest'), { method: 'POST', body: { instruction: $('#aiInstruction').value } });
+    $('#text').value = text;
+    $('#text').focus();
+  } finally { btn.disabled = false; btn.textContent = '✨ Sugerir resposta'; }
+});
+$('#btnSummary').onclick = () => action(async () => {
+  const box = $('#summaryBox');
+  box.classList.remove('hidden');
+  box.textContent = '✨ Resumindo…';
+  try {
+    const { text } = await api(chatUrl('ai/summary'), { method: 'POST' });
+    box.innerHTML = `<button class="icon" onclick="this.parentElement.classList.add('hidden')">✕</button>${fmt(text)}`;
+  } catch (err) { box.classList.add('hidden'); throw err; }
+});
+
+// Envio
+function renderQuick() {
+  $('#quickSel').innerHTML = '<option value="">Respostas rápidas</option>' + state.quick.map((q) => `<option value="${q.id}">${esc(q.shortcut)}</option>`).join('');
+}
+$('#quickSel').onchange = (e) => {
+  const q = state.quick.find((x) => String(x.id) === e.target.value);
+  if (q) { $('#text').value = q.text; $('#text').focus(); }
+  e.target.value = '';
+};
+$('#fileInput').onchange = (e) => {
+  state.file = e.target.files[0] || null;
+  $('#fileChip').classList.toggle('hidden', !state.file);
+  if (state.file) $('#fileChip').innerHTML = `📎 ${esc(state.file.name)} <button type="button" class="icon" id="rmFile">✕</button>`;
+};
+$('#fileChip').addEventListener('click', (e) => {
+  if (e.target.id === 'rmFile') { state.file = null; $('#fileInput').value = ''; $('#fileChip').classList.add('hidden'); }
+});
+$('#text').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#composer').requestSubmit(); }
+});
+$('#composer').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = $('#text').value.trim();
+  if (!text && !state.file) return;
+  action(async () => {
+    const fd = new FormData();
+    fd.append('text', text);
+    if (state.file) fd.append('file', state.file);
+    const btn = $('#composer button[type=submit]');
+    btn.disabled = true;
+    try {
+      const msg = await api(chatUrl('messages'), { method: 'POST', body: fd });
+      appendMessage(msg);
+      $('#text').value = ''; $('#aiInstruction').value = '';
+      $('#rmFile')?.click();
+    } finally { btn.disabled = false; }
+  });
+});
+
+// ---------------- nova conversa ----------------
+$('#btnNew').onclick = () => { $('#newMsg').textContent = ''; $('#newDlg').showModal(); };
+$('#newForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  try {
+    const chat = await api('/api/chats/new', { method: 'POST', body: { phone: f.get('phone'), name: f.get('name') } });
+    $('#newDlg').close(); e.target.reset();
+    openChat(chat.id);
+  } catch (err) { $('#newMsg').textContent = err.message; }
+});
+
+// ---------------- configurações ----------------
+$$('dialog [data-close]').forEach((b) => b.onclick = () => b.closest('dialog').close());
+$$('#adminTabs button').forEach((b) => b.onclick = () => showPane(b.dataset.pane));
+function showPane(id) {
+  $$('#adminTabs button').forEach((x) => x.classList.toggle('active', x.dataset.pane === id));
+  $$('#adminDlg .pane').forEach((p) => p.classList.toggle('hidden', p.id !== id));
+}
+$('#btnAdmin').onclick = async () => {
+  $('#adminDlg').showModal();
+  if (state.me.role !== 'admin') return showPane('panePass');
+  showPane('paneWa');
+  renderWa(await api('/api/whatsapp'));
+  renderUsers();
+  renderQuickAdmin();
+  const s = await api('/api/settings');
+  $('#settingsForm [name=company_context]').value = s.company_context || '';
+  $('#settingsForm [name=sign_messages]').checked = s.sign_messages;
+  $('#settingsForm [name=include_groups]').checked = s.include_groups;
+  $('#settingsForm [name=anthropic_api_key]').value = '';
+  $('#settingsForm [name=anthropic_api_key]').placeholder = s.has_api_key ? '•••••••• (chave cadastrada; cole outra para trocar)' : 'sk-ant-...';
+};
+
+$('#pairForm').addEventListener('submit', (e) => action(async () => {
+  e.preventDefault();
+  const { code } = await api('/api/whatsapp/pair', { method: 'POST', body: { phone: e.target.phone.value } });
+  $('#pairCode').textContent = code;
+}));
+$('#btnWaLogout').onclick = () => action(async () => {
+  if (confirm('Desconectar o número? Será preciso ler o QR Code de novo.')) await api('/api/whatsapp/logout', { method: 'POST' });
+});
+
+async function renderUsers() {
+  state.users = await api('/api/users');
+  $('#usersTable').innerHTML = '<tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th></th></tr>' + state.users.map((u) => `
+    <tr class="${u.active ? '' : 'inactive'}">
+      <td>${esc(u.name)}</td><td>${esc(u.username)}</td><td>${u.role === 'admin' ? 'Admin' : 'Atendente'}</td>
+      <td class="row">
+        ${u.id === state.me.id ? '' : `
+          <button class="btn small" data-act="pass" data-id="${u.id}">Senha</button>
+          <button class="btn small" data-act="toggle" data-id="${u.id}" data-active="${u.active}">${u.active ? 'Desativar' : 'Ativar'}</button>`}
+      </td>
+    </tr>`).join('');
+}
+$('#usersTable').addEventListener('click', (e) => action(async () => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  if (b.dataset.act === 'pass') {
+    const password = prompt('Nova senha:');
+    if (password) await api(`/api/users/${b.dataset.id}`, { method: 'PATCH', body: { password } });
+  } else {
+    await api(`/api/users/${b.dataset.id}`, { method: 'PATCH', body: { active: b.dataset.active !== '1' } });
+  }
+  renderUsers();
+}));
+$('#userForm').addEventListener('submit', (e) => action(async () => {
+  e.preventDefault();
+  await api('/api/users', { method: 'POST', body: Object.fromEntries(new FormData(e.target)) });
+  e.target.reset();
+  renderUsers();
+}));
+
+async function renderQuickAdmin() {
+  state.quick = await api('/api/quick-replies');
+  renderQuick();
+  $('#quickList').innerHTML = state.quick.map((q) => `
+    <li><div><strong>${esc(q.shortcut)}</strong><br><span class="muted">${esc(q.text)}</span></div>
+    <button class="btn small danger" data-del="${q.id}">Excluir</button></li>`).join('') || '<li class="muted">Nenhuma resposta cadastrada</li>';
+}
+$('#quickList').addEventListener('click', (e) => action(async () => {
+  const id = e.target.dataset.del;
+  if (id) { await api(`/api/quick-replies/${id}`, { method: 'DELETE' }); renderQuickAdmin(); }
+}));
+$('#quickForm').addEventListener('submit', (e) => action(async () => {
+  e.preventDefault();
+  await api('/api/quick-replies', { method: 'POST', body: Object.fromEntries(new FormData(e.target)) });
+  e.target.reset();
+  renderQuickAdmin();
+}));
+
+$('#settingsForm').addEventListener('submit', (e) => action(async () => {
+  e.preventDefault();
+  await api('/api/settings', { method: 'PUT', body: {
+    company_context: e.target.company_context.value,
+    sign_messages: e.target.sign_messages.checked,
+    include_groups: e.target.include_groups.checked,
+    anthropic_api_key: e.target.anthropic_api_key.value || undefined,
+  } });
+  $('#settingsMsg').textContent = 'Salvo!';
+  setTimeout(() => $('#settingsMsg').textContent = '', 2000);
+}));
+$('#passForm').addEventListener('submit', (e) => action(async () => {
+  e.preventDefault();
+  await api(`/api/users/${state.me.id}`, { method: 'PATCH', body: { password: e.target.password.value } });
+  e.target.reset();
+  $('#passMsg').textContent = 'Senha alterada!';
+}));
+
+start();
