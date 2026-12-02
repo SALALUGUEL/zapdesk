@@ -1,5 +1,5 @@
 :root {
-  --green: #b8312b; --green-dark: #173a7a; --green-light: #fff1c7; /* SAL (vermelho/amarelo) + Pantanal (azul) */
+  --green: #b8312b; --green-dark: #0b7a35; --green-light: #fff1c7; /* SAL (vermelho/amarelo) + Pantanal (verde) */
   --sal-yellow: #fbc52b; --sal-yellow-ink: #3a2a00; --tint: #fdf1ef;
   --bg: #eef1f4; --panel: #fff; --line: #e3e6ea; --text: #1f2933; --muted: #6b7785;
   --danger: #c0392b; --ai: #6d4bd8;
@@ -26,7 +26,7 @@ textarea { resize: vertical; }
 .icon:hover { background: rgba(0,0,0,.06); }
 
 /* login */
-.login { height: 100vh; height: 100dvh; display: grid; place-items: center; background: linear-gradient(135deg, #173a7a 0%, #173a7a 45%, #8f201b 100%); }
+.login { height: 100vh; height: 100dvh; display: grid; place-items: center; background: #0b7a35; }
 .card { background: #fff; padding: 32px; border-radius: 14px; width: min(360px, 92vw); display: grid; gap: 12px; }
 .card h1 { margin: 0; color: var(--green-dark); }
 
@@ -221,7 +221,7 @@ body:not(.is-admin) #adminTabs button:not([data-pane=panePass]) { display: none;
   padding: max(10px, env(safe-area-inset-top, 0px)) 6px max(10px, env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px)); }
 .rail-brand { width: 40px; height: 40px; border-radius: 12px; background: var(--sal-yellow); color: var(--sal-yellow-ink); font-weight: 800; font-size: 20px; display: grid; place-items: center; margin: 0 auto 10px; flex-shrink: 0; }
 .rail-group { display: flex; flex-direction: column; gap: 2px; }
-.rail-btn { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; background: none; border: 0; color: #dbe4f5;
+.rail-btn { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; background: none; border: 0; color: #e3f3e8;
   padding: 8px 2px; border-radius: 10px; cursor: pointer; font: inherit; min-width: 0; }
 .rail-btn .ri { font-size: 20px; line-height: 1; }
 .rail-btn .rl { font-size: 11px; line-height: 1.1; white-space: nowrap; }
@@ -353,23 +353,23 @@ dialog.viewer::backdrop { background: rgba(0,0,0,.92); }
 .theme-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .theme-grid button { font: inherit; font-size: 14px; padding: 10px 6px; border-radius: 10px; border: 2px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; }
 .theme-grid button.on { border-color: var(--green); font-weight: 600; }
-.login { background: #173a7a; }
+.login { background: #0b7a35; }
 .card { border-top: 6px solid var(--green); }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --green-dark: #0f1a2e; --tint: #3a2324;
+  --green-dark: #0e2a1b; --tint: #3a2324;
   --bg: #0d1420; --panel: #172131; --line: #2a3648; --text: #e4e9f0; --muted: #94a1b2;
 }
-[data-theme="dark"] .login { background: #0f1a2e; }
+[data-theme="dark"] .login { background: #0e2a1b; }
 [data-theme="dark"] input, [data-theme="dark"] textarea, [data-theme="dark"] select,
 [data-theme="dark"] .btn, [data-theme="dark"] .card, [data-theme="dark"] .msg, [data-theme="dark"] .msg.team-in,
 [data-theme="dark"] .dept-toggle, [data-theme="dark"] .tag-toggle, [data-theme="dark"] .slash-menu,
 [data-theme="dark"] .locked-box, [data-theme="dark"] .emoji-panel, [data-theme="dark"] .msg .reaction { background-color: var(--panel); color: var(--text); }
 [data-theme="dark"] .card h1, [data-theme="dark"] .side-title strong, [data-theme="dark"] .pane-title,
 [data-theme="dark"] .msg .who, [data-theme="dark"] .tabs button.active, [data-theme="dark"] .slash-menu li b,
-[data-theme="dark"] .menu-preview::before, [data-theme="dark"] .dept-chip { color: #8fb3ff; }
-[data-theme="dark"] .dept-chip { background: #23314a; }
+[data-theme="dark"] .menu-preview::before, [data-theme="dark"] .dept-chip { color: #7fd99a; }
+[data-theme="dark"] .dept-chip { background: #1d3a2a; }
 [data-theme="dark"] .rail-btn { color: #c3cddd; }
 [data-theme="dark"] .tag-toggle { color: var(--c); }
 [data-theme="dark"] .tag-toggle.on, [data-theme="dark"] .dept-toggle.on { background: var(--c, var(--green)); color: #fff; }
@@ -392,3 +392,8 @@ dialog.viewer::backdrop { background: rgba(0,0,0,.92); }
 [data-theme="dark"] .ticks { color: #6b7a8c; }
 [data-theme="dark"] dialog:not(.viewer) { background: var(--panel); color: var(--text); }
 [data-theme="dark"] .btn.danger { color: #ff8a80; }
+
+/* imprimir */
+.print-btn { display: inline-block; margin: 4px 0 0 6px; font: inherit; font-size: 12px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; vertical-align: middle; }
+.msg a[data-view="image"] + .print-btn { display: block; margin: 4px 0 0; }
+.print-btn:hover { border-color: var(--green); }

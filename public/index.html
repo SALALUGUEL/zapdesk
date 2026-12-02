@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#173a7a" />
+  <meta name="theme-color" content="#0b7a35" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" href="/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
@@ -82,6 +82,7 @@
             <select id="transferSel" title="Transferir"></select>
             <button class="btn" id="btnProfile" title="Dados do cliente e etiquetas">🪪 Ficha</button>
             <button class="btn" id="btnWall" title="Papel de parede da conversa">🎨 Fundo</button>
+            <button class="btn" id="btnPrint" title="Imprimir a conversa">🖨️ Imprimir</button>
             <button class="btn" id="btnUnread" title="Deixa a conversa como não lida e volta para a lista">● Não lida</button>
             <button class="btn" id="btnSummary">✨ Resumir</button>
             <button class="btn danger" id="btnClose">Finalizar</button>
@@ -380,6 +381,7 @@
   <dialog id="viewerDlg" class="viewer">
     <div class="viewer-bar">
       <a id="viewerOpen" class="btn small" target="_blank" rel="noopener">⬇️ Abrir / salvar</a>
+      <button type="button" id="viewerPrint" class="btn small" data-print="" data-kind="image">🖨️ Imprimir</button>
       <button type="button" class="btn small" data-close>✕ Fechar</button>
     </div>
     <div class="viewer-body" id="viewerBody"></div>

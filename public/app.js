@@ -424,12 +424,12 @@ function appendMessage(m) {
     div.className = `msg ${m.from_me ? 'out' : 'in'}`;
     const src = m.media_file ? `/media/${encodeURIComponent(m.media_file)}?k=${encodeURIComponent(state.mediaKey || '')}` : null;
     let media = '';
-    if (m.type === 'image' && src) media = `<a href="${src}" target="_blank" data-view="image"><img src="${src}" loading="lazy"></a>`;
+    if (m.type === 'image' && src) media = `<a href="${src}" target="_blank" data-view="image"><img src="${src}" loading="lazy"></a><button type="button" class="print-btn" data-print="${src}" data-kind="image" title="Imprimir esta foto">🖨️ Imprimir</button>`;
     else if (m.type === 'gif' && src) media = `<video class="gif" src="${src}" autoplay loop muted playsinline data-view="video"></video>`;
     else if (m.type === 'sticker' && src) media = `<img class="sticker" src="${src}" loading="lazy">`;
     else if (m.type === 'audio' && src) media = `<audio controls preload="none" src="${src}"></audio>`;
     else if (m.type === 'video' && src) media = `<video controls playsinline preload="metadata" src="${src}"></video>`;
-    else if (m.type === 'document' && src) media = `<a class="doc" target="_blank" rel="noopener" href="${src}&name=${encodeURIComponent(m.media_name || 'arquivo')}">📄 ${esc(m.media_name || 'arquivo')}</a>`;
+    else if (m.type === 'document' && src) media = `<a class="doc" target="_blank" rel="noopener" href="${src}&name=${encodeURIComponent(m.media_name || 'arquivo')}">📄 ${esc(m.media_name || 'arquivo')}</a><button type="button" class="print-btn" data-print="${src}&name=${encodeURIComponent(m.media_name || 'arquivo')}" data-kind="${printKind(m.media_name)}" title="Imprimir este arquivo">🖨️ Imprimir</button>`;
     else if (m.type !== 'text' && !src) media = `<em class="muted">[${{ image: 'Imagem', audio: 'Áudio', video: 'Vídeo', gif: 'GIF', document: 'Documento', sticker: 'Figurinha' }[m.type] || 'Mídia'} não disponível]</em>`;
     div.innerHTML = `
       ${m.id.startsWith('sys-') ? '' : `<button type="button" class="reply-btn" title="Responder citando esta mensagem" data-reply="${esc(m.id)}">↩</button>`}
@@ -1287,10 +1287,89 @@ $('#messages').addEventListener('click', (e) => {
   const src = u.pathname + u.search;
   $('#viewerBody').innerHTML = el.dataset.view === 'image' ? `<img src="${src}" alt="">` : `<video src="${src}" controls autoplay playsinline loop></video>`;
   $('#viewerOpen').href = src;
+  $('#viewerPrint').dataset.print = src; $('#viewerPrint').dataset.kind = el.dataset.view;
+  $('#viewerPrint').classList.toggle('hidden', el.dataset.view !== 'image');
   $('#viewerDlg').showModal();
 });
 $('#viewerDlg').addEventListener('click', (e) => { if (e.target.id === 'viewerBody' || e.target.id === 'viewerDlg') $('#viewerDlg').close(); });
 $('#viewerDlg').addEventListener('close', () => { $('#viewerBody').innerHTML = ''; });
+
+// ---------------- imprimir ----------------
+// Abre a janela de impressão do aparelho. A impressora é escolhida lá (o navegador lembra a última usada).
+function printKind(name) {
+  const ext = String(name || '').toLowerCase().split('.').pop();
+  if (ext === 'pdf') return 'pdf';
+  if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'].includes(ext)) return 'image';
+  if (['txt', 'csv', 'htm', 'html'].includes(ext)) return 'pdf'; // o navegador mostra e imprime direto
+  return 'other';
+}
+const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function printFrame(setup) {
+  document.getElementById('printFrame')?.remove();
+  const fr = document.createElement('iframe');
+  fr.id = 'printFrame'; fr.setAttribute('aria-hidden', 'true');
+  fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+  document.body.appendChild(fr);
+  setup(fr);
+}
+function doPrint(fr) { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch { toast('Não foi possível abrir a impressão. Use "Abrir / salvar" e imprima por lá.'); } }
+function printHtml(html) {
+  printFrame((fr) => {
+    fr.onload = () => {
+      const imgs = [...fr.contentDocument.images];
+      Promise.all(imgs.map((i) => (i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; })))).then(() => setTimeout(() => doPrint(fr), 150));
+    };
+    fr.srcdoc = html;
+  });
+}
+function printMedia(url, kind) {
+  const u = new URL(url, location.href);
+  if (state.mediaKey) u.searchParams.set('k', state.mediaKey);
+  const src = u.pathname + u.search;
+  if (kind === 'image') {
+    return printHtml(`<!doctype html><html><head><meta charset="utf-8"><title>Imprimir</title><style>@page{margin:10mm}html,body{margin:0;height:100%}body{display:flex;align-items:center;justify-content:center}img{max-width:100%;max-height:100vh;object-fit:contain}</style></head><body><img src="${location.origin}${src}"></body></html>`);
+  }
+  if (kind === 'pdf') {
+    // No celular o PDF abre na tela; aí é só tocar em Compartilhar → Imprimir
+    if (isMobile) { window.open(src, '_blank', 'noopener'); return toast('Toque em Compartilhar (ou ⋮) → Imprimir'); }
+    return printFrame((fr) => { fr.onload = () => setTimeout(() => doPrint(fr), 400); fr.src = src; });
+  }
+  // Word, Excel etc.: o navegador não consegue imprimir direto
+  u.searchParams.set('dl', '1');
+  window.open(u.pathname + u.search, '_blank', 'noopener');
+  toast('Este tipo de arquivo abre no Word/Excel do computador. Imprima por lá (Ctrl+P).');
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-print]');
+  if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  printMedia(b.dataset.print, b.dataset.kind);
+});
+
+async function printConversation() {
+  const c = state.current; if (!c || c.locked) return;
+  let data;
+  try { data = await api(`/api/chats/${encodeURIComponent(c.id)}/messages?seen=0`); } catch { return toast('Não foi possível carregar a conversa.'); }
+  const key = state.mediaKey ? `?k=${encodeURIComponent(state.mediaKey)}` : '';
+  const rows = (data.messages || []).filter((m) => m.type !== 'note').map((m) => {
+    const who = m.type === 'system' ? '' : m.from_me ? (m.user_name || m.author || 'SAL') : (c.name || c.phone);
+    let body = m.body ? esc(m.body).replace(/\n/g, '<br>') : '';
+    if (m.type === 'image' && m.media_file) body = `<img src="${location.origin}/media/${encodeURIComponent(m.media_file)}${key}">${body ? `<br>${body}` : ''}`;
+    else if (m.type !== 'text' && m.type !== 'system' && !body) body = `<i>[${{ audio: 'Áudio', video: 'Vídeo', document: `Arquivo: ${esc(m.media_name || '')}`, sticker: 'Figurinha', gif: 'GIF', image: 'Imagem' }[m.type] || 'Mídia'}]</i>`;
+    if (m.type === 'system') return `<div class="sys">${body} · ${fullTime(m.ts)}</div>`;
+    return `<div class="m ${m.from_me ? 'out' : 'in'}"><div class="h"><b>${esc(who)}</b> · ${fullTime(m.ts)}</div>${body}</div>`;
+  }).join('');
+  printHtml(`<!doctype html><html><head><meta charset="utf-8"><title>Conversa - ${esc(c.name || c.phone)}</title><style>
+    @page{margin:12mm} body{font:12px/1.45 system-ui,Arial,sans-serif;color:#111;margin:0}
+    header{display:flex;align-items:center;gap:12px;border-bottom:2px solid #b8312b;padding-bottom:8px;margin-bottom:10px}
+    header img{height:42px} header .t{margin-left:auto;text-align:right}
+    .m{border:1px solid #ddd;border-radius:6px;padding:5px 8px;margin:4px 0;max-width:85%;break-inside:avoid}
+    .m.out{margin-left:auto;background:#f5f5f5} .h{font-size:10px;color:#555;margin-bottom:2px}
+    .m img{max-width:220px;max-height:220px;display:block;margin:3px 0} .sys{text-align:center;font-size:10px;color:#777;margin:6px 0}
+  </style></head><body><header><img src="${location.origin}/icons/logo-sal.jpg"><img src="${location.origin}/icons/logo-pantanal.png">
+  <div class="t"><b>${esc(c.name || '')}</b><br>${esc(c.phone || '')}<br>Impresso em ${new Date().toLocaleString('pt-BR')}</div></header>${rows}</body></html>`);
+}
+$('#btnPrint').addEventListener('click', printConversation);
 
 // ---------------- emojis ----------------
 const EMOJIS = '😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😎 🤩 🥳 😏 😌 🤔 🤗 🤭 😐 😶 🙄 😬 😴 😢 😭 😤 😡 🤯 😳 🥺 😱 🤝 👍 👎 👏 🙌 🙏 💪 👋 ✌️ 👌 🤞 👉 👆 ☝️ ✋ ❤️ 🧡 💛 💚 💙 💜 🖤 💔 ✨ ⭐ 🔥 🎉 🎊 ✅ ❌ ⚠️ ❗ ❓ 💯 ⏰ ⏳ 📅 📍 📞 📱 💬 📄 📝 📎 🔑 💰 💳 🧾 🚗 🚙 🚘 🛻 🚐 🛞 ⛽ 🔧 🛠️ 🏢 🏛️ 🤖 ☀️ 🌧️ 😷'.split(' ');
@@ -1351,7 +1430,7 @@ function applyTheme() {
   const t = localStorageGet('theme') || 'auto';
   const dark = t === 'dark' || (t === 'auto' && darkMq && darkMq.matches);
   if (dark) document.documentElement.dataset.theme = 'dark'; else delete document.documentElement.dataset.theme;
-  const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = dark ? '#0f1a2e' : '#173a7a';
+  const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = dark ? '#0e2a1b' : '#0b7a35';
   document.querySelectorAll('[data-theme-opt]').forEach((b) => b.classList.toggle('on', b.dataset.themeOpt === t));
 }
 darkMq?.addEventListener?.('change', applyTheme);
