@@ -1207,7 +1207,7 @@ function renderWalls() {
   $('#wallGrid').innerHTML = WALLS.map((w) => `<button type="button" class="wall-opt ${cur === w.id ? 'on' : ''}" data-wall="${w.id}" style="background:${w.bg.replace(/"/g, '&quot;')};${w.size ? `background-size:${w.id === 'sal' ? '85% auto, auto' : w.size};background-position:center` : ''}"><span>${w.name}</span></button>`).join('')
     + (cur.startsWith('data:') ? `<button type="button" class="wall-opt on" data-wall="custom" style="background-image:url('${cur}')"><span>Sua foto</span></button>` : '');
 }
-function openWall() { renderWalls(); $('#wallMsg').textContent = ''; $('#wallDlg').showModal(); }
+function openWall() { renderWalls(); renderBubbles(); $('#wallMsg').textContent = ''; $('#wallDlg').showModal(); }
 $('#btnWall').onclick = openWall;
 $('#wallGrid').addEventListener('click', (e) => {
   const b = e.target.closest('[data-wall]');
@@ -1294,3 +1294,25 @@ function ticks(status) {
   const label = st >= 4 ? 'Lida pelo cliente' : st === 3 ? 'Entregue' : st === 2 ? 'Enviada' : 'Enviando…';
   return ` <span class="ticks ${st >= 4 ? 'read' : ''}" title="${label}">${st >= 3 ? '✓✓' : st === 2 ? '✓' : '🕓'}</span>`;
 }
+
+// Cor do balão das mensagens enviadas (só neste aparelho)
+const BUBBLES = [
+  { id: 'amarelo', name: 'Amarelo SAL', c: '#fff1c7' }, { id: 'verde', name: 'Verde', c: '#dcf8c6' },
+  { id: 'azul', name: 'Azul', c: '#d6e9ff' }, { id: 'rosa', name: 'Rosa', c: '#fde2e4' },
+  { id: 'lilas', name: 'Lilás', c: '#ece4fb' }, { id: 'laranja', name: 'Laranja', c: '#ffe2c6' },
+  { id: 'cinza', name: 'Cinza', c: '#e9edef' }, { id: 'branco', name: 'Branco', c: '#ffffff' },
+];
+function applyBubble() {
+  const b = BUBBLES.find((x) => x.id === localStorageGet('bubble')) || BUBBLES[0];
+  document.documentElement.style.setProperty('--bubble-out', b.c);
+}
+function renderBubbles() {
+  const cur = localStorageGet('bubble') || 'amarelo';
+  $('#bubbleGrid').innerHTML = BUBBLES.map((b) => `<button type="button" class="bubble-opt ${cur === b.id ? 'on' : ''}" data-bubble="${b.id}" style="background:${b.c}">${b.name}</button>`).join('');
+}
+$('#bubbleGrid').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-bubble]');
+  if (!b) return;
+  localStorageSet('bubble', b.dataset.bubble); applyBubble(); renderBubbles();
+});
+applyBubble();
