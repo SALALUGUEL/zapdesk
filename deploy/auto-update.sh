@@ -3,11 +3,11 @@
 apk add --no-cache git >/dev/null 2>&1
 git config --global --add safe.directory /opt/zapdesk
 cd /opt/zapdesk || exit 1
+# Confere logo ao ligar (ex.: depois de reiniciar o servidor) e depois a cada 10 min
 while true; do
-  sleep 600
-  git fetch -q origin main 2>/dev/null || continue
-  if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+  if git fetch -q origin main 2>/dev/null && [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
     echo "$(date) nova versão encontrada, atualizando..."
     git pull -q origin main && docker compose -p zapdesk up -d --build zapdesk caddy
   fi
+  sleep 600
 done
