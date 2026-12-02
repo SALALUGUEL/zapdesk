@@ -351,6 +351,7 @@ async function renderUsers() {
     <tr class="${u.active ? '' : 'inactive'}">
       <td>${esc(u.name)}</td><td>${esc(u.username)}</td><td>${u.role === 'admin' ? 'Admin' : 'Atendente'}</td>
       <td class="row">
+        <button class="btn small" data-act="name" data-id="${u.id}" data-name="${esc(u.name)}">Nome</button>
         ${u.id === state.me.id ? '' : `
           <button class="btn small" data-act="pass" data-id="${u.id}">Senha</button>
           <button class="btn small" data-act="toggle" data-id="${u.id}" data-active="${u.active}">${u.active ? 'Desativar' : 'Ativar'}</button>`}
@@ -360,7 +361,13 @@ async function renderUsers() {
 $('#usersTable').addEventListener('click', (e) => action(async () => {
   const b = e.target.closest('button[data-act]');
   if (!b) return;
-  if (b.dataset.act === 'pass') {
+  if (b.dataset.act === 'name') {
+    const name = prompt('Novo nome (aparece na assinatura das mensagens):', b.dataset.name);
+    if (name && name.trim()) {
+      await api(`/api/users/${b.dataset.id}`, { method: 'PATCH', body: { name: name.trim() } });
+      if (Number(b.dataset.id) === state.me.id) { state.me.name = name.trim(); $('#meName').textContent = state.me.name; }
+    }
+  } else if (b.dataset.act === 'pass') {
     const password = prompt('Nova senha:');
     if (password) await api(`/api/users/${b.dataset.id}`, { method: 'PATCH', body: { password } });
   } else {
