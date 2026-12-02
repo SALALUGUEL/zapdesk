@@ -62,6 +62,7 @@
       </div>
     </aside>
 
+    <div id="reqBar" class="req-bar" aria-live="polite"></div>
     <main class="conversation" id="conversation">
       <div class="empty" id="emptyState">Selecione uma conversa</div>
       <div class="conv hidden" id="convView">
@@ -180,6 +181,7 @@
         </label>
         <label class="check"><input type="checkbox" name="sign_messages" /> Assinar mensagens com o nome do atendente</label>
         <label class="check"><input type="checkbox" name="include_groups" /> Mostrar mensagens de grupos no painel</label>
+        <label class="check"><input type="checkbox" name="privacy_mode" /> Modo privado: cada atendente vê só as próprias conversas e a fila do seu setor (para ver a de outro, precisa solicitar)</label>
         <button class="btn primary">Salvar</button>
         <p id="settingsMsg" class="muted"></p>
       </form>

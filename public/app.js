@@ -12,7 +12,7 @@ async function api(url, opts = {}) {
   });
   if (res.status === 401 && url !== '/api/login') { showLogin(); throw new Error('Faça login'); }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'Erro');
+  if (!res.ok) throw Object.assign(new Error(data.error || 'Erro'), { data });
   return data;
 }
 
@@ -74,6 +74,8 @@ async function start() {
   document.body.classList.toggle('is-admin', state.me.role === 'admin');
   if (!state.me.ai) { $('#btnSuggest').title = 'Cadastre a chave da Claude em Configurações'; }
   renderWa(state.me.whatsapp);
+  state.myRequests = new Set(state.me.my_requests || []);
+  loadRequests();
   [state.users, state.quick, state.departments] = await Promise.all([api('/api/users'), api('/api/quick-replies'), api('/api/departments')]);
   renderQuick();
   loadChats();
@@ -97,7 +99,20 @@ async function start() {
   });
   socket.on('chat', (chat) => {
     upsertChat(chat);
-    if (state.current?.id === chat.id) { state.current = chat; renderHeader(); }
+    if (state.current?.id === chat.id) {
+      if (chat.locked) showLocked(chat);
+      else if (state.current.locked) openChat(chat.id).catch(() => {});
+      else { state.current = chat; renderHeader(); }
+    }
+  });
+  socket.on('chat-request', () => loadRequests());
+  socket.on('chat-request-decided', (r) => {
+    loadRequests();
+    if (r.from_user !== state.me.id) return;
+    state.myRequests.delete(r.chat_id);
+    const name = r.chat_name || fmtPhone(r.chat_phone);
+    if (r.status === 'aprovada') { toast(`✅ ${name}: conversa liberada para você`); loadChats(); if (state.current?.id === r.chat_id) openChat(r.chat_id).catch(() => {}); }
+    else { toast(`❌ ${name}: pedido recusado`); if (state.current?.id === r.chat_id) showLocked(state.current); renderList(); }
   });
   socket.on('connect', () => { loadChats(); loadTeam().catch(() => {}); });
   socket.on('team', ({ channel, message }) => {
@@ -249,8 +264,10 @@ const inMyQueue = (c) => state.me.role === 'admin' || !state.me.departments?.len
 function matchesFilter(c) {
   if (state.filter === 'fila') return c.status === 'fila' && c.bot_state !== 'awaiting' && inMyQueue(c);
   if (state.filter === 'minhas') return c.status === 'atendimento' && c.assigned_to === state.me.id;
-  if (state.filter === 'todas') return c.status !== 'fechada';
-  return c.status === 'fechada';
+  const mine = c.assigned_to === state.me.id;
+  if (c.locked) return false;
+  if (state.filter === 'todas') return state.me.privacy ? (c.status === 'atendimento' && mine) || (c.status === 'fila' && c.bot_state !== 'awaiting' && inMyQueue(c)) : c.status !== 'fechada';
+  return c.status === 'fechada' && (!state.me.privacy || mine);
 }
 
 let countsTimer;
@@ -264,7 +281,14 @@ function upsertChat(chat) {
 }
 
 function renderList() {
-  $('#chatList').innerHTML = state.chats.map((c) => `
+  $('#chatList').innerHTML = state.chats.map((c) => c.locked ? `
+    <li data-id="${esc(c.id)}" class="locked ${state.current?.id === c.id ? 'active' : ''}">
+      <div class="avatar">🔒</div>
+      <div class="li-body">
+        <div class="li-top"><strong>${esc(chatName(c))}</strong><small>${time(c.last_at)}</small></div>
+        <div class="li-bottom"><span class="preview">${lockedLabel(c)}</span></div>
+      </div>
+    </li>` : `
     <li data-id="${esc(c.id)}" class="${state.current?.id === c.id ? 'active' : ''}">
       <div class="avatar">${esc(chatName(c).replace(/[^\p{L}\p{N}]/gu, '').slice(0, 1).toUpperCase() || '#')}</div>
       <div class="li-body">
@@ -284,8 +308,47 @@ $('#chatList').addEventListener('click', (e) => {
 });
 
 // ---------------- conversa aberta ----------------
+function lockedLabel(c) {
+  const who = c.status === 'atendimento' && c.assigned_name ? `Com ${c.assigned_name}` : c.status === 'fechada' ? `Finalizada${c.assigned_name ? ` por ${c.assigned_name}` : ''}` : 'Em outro setor';
+  return `${esc(who)}${state.myRequests?.has(c.id) ? ' · ⏳ pedido enviado' : ' · toque para solicitar'}`;
+}
+// Conversa de outra pessoa (modo privado): mostra só o aviso e o botão de pedir
+function showLocked(chat) {
+  state.current = chat;
+  state.teamCurrent = null;
+  $('#teamView').classList.add('hidden');
+  $('#emptyState').classList.add('hidden');
+  $('#convView').classList.remove('hidden');
+  $('#convView').classList.add('is-locked');
+  $('#conversation').classList.add('open');
+  $('#summaryBox').classList.add('hidden');
+  $('#convName').textContent = chatName(chat);
+  $('#convInfo').textContent = [fmtPhone(chat.phone), chat.department_name].filter(Boolean).join(' · ');
+  $('#convTags').innerHTML = '';
+  const sent = state.myRequests?.has(chat.id);
+  $('#messages').innerHTML = `<div class="locked-box">
+    <div class="locked-icon">🔒</div>
+    <p><b>${esc(lockedLabel(chat).split(' · ')[0])}</b></p>
+    <p class="muted">Por privacidade, só quem está atendendo vê esta conversa. Peça a conversa: ${chat.assigned_name ? esc(chat.assigned_name) + ' ou um administrador libera' : 'um administrador libera'}.</p>
+    <button class="btn primary" id="btnRequestChat" ${sent ? 'disabled' : ''}>${sent ? '⏳ Pedido enviado, aguardando' : '🙋 Solicitar conversa'}</button>
+  </div>`;
+  $('#btnRequestChat').onclick = () => action(async () => {
+    await api(chatUrl('request'), { method: 'POST' });
+    state.myRequests.add(chat.id);
+    showLocked(chat); renderList();
+  });
+  renderList();
+}
+
 async function openChat(id) {
-  const { chat, messages } = await api(`/api/chats/${encodeURIComponent(id)}/messages`);
+  let chat, messages;
+  try {
+    ({ chat, messages } = await api(`/api/chats/${encodeURIComponent(id)}/messages`));
+  } catch (err) {
+    if (err.data?.locked) return showLocked(err.data.chat);
+    throw err;
+  }
+  $('#convView').classList.remove('is-locked');
   state.current = chat;
   state.teamCurrent = null;
   $('#teamView').classList.add('hidden');
@@ -830,6 +893,7 @@ $('#btnAdmin').onclick = async () => {
   $('#settingsForm [name=company_context]').value = s.company_context || '';
   $('#settingsForm [name=sign_messages]').checked = s.sign_messages;
   $('#settingsForm [name=include_groups]').checked = s.include_groups;
+  $('#settingsForm [name=privacy_mode]').checked = s.privacy_mode;
   $('#settingsForm [name=ai_model]').value = s.ai_model || 'economico';
   $('#settingsForm [name=anthropic_api_key]').value = '';
   $('#settingsForm [name=anthropic_api_key]').placeholder = s.has_api_key ? '•••••••• (chave cadastrada; cole outra para trocar)' : 'sk-ant-...';
@@ -1003,6 +1067,7 @@ $('#settingsForm').addEventListener('submit', (e) => action(async () => {
     company_context: e.target.company_context.value,
     sign_messages: e.target.sign_messages.checked,
     include_groups: e.target.include_groups.checked,
+    privacy_mode: e.target.privacy_mode.checked,
     anthropic_api_key: e.target.anthropic_api_key.value || undefined,
     ai_model: e.target.ai_model.value,
   } });
@@ -1017,3 +1082,29 @@ $('#passForm').addEventListener('submit', (e) => action(async () => {
 }));
 
 start();
+
+// ---------------- pedidos de conversa (modo privado) ----------------
+function toast(text) {
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = text;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 5000);
+}
+async function loadRequests() {
+  let data;
+  try { data = await api('/api/requests'); } catch { return; }
+  state.myRequests = new Set(data.mine);
+  $('#reqBar').innerHTML = data.pending.map((r) => `
+    <div class="req" data-req="${r.id}">
+      <span>🙋 <b>${esc(r.from_name)}</b> pediu a conversa com <b>${esc(r.chat_name || fmtPhone(r.chat_phone))}</b></span>
+      <span class="req-actions"><button class="btn small primary" data-ok="1">Liberar</button><button class="btn small" data-ok="0">Recusar</button></span>
+    </div>`).join('');
+}
+$('#reqBar').addEventListener('click', (e) => action(async () => {
+  const b = e.target.closest('[data-ok]');
+  if (!b) return;
+  const id = b.closest('[data-req]').dataset.req;
+  b.disabled = true;
+  await api(`/api/requests/${id}`, { method: 'POST', body: { approve: b.dataset.ok === '1' } });
+  loadRequests();
+}));

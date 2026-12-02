@@ -62,6 +62,7 @@ const DEFAULT_SETTINGS = {
     'Somos uma empresa brasileira. Atendemos clientes pelo WhatsApp de forma cordial, objetiva e em português do Brasil.',
   sign_messages: '1',
   include_groups: '0',
+  privacy_mode: '1', // atendente vê só as próprias conversas e a fila do setor
   ai_model: 'economico',
   // Robô de atendimento
   menu_enabled: '1',

@@ -17,6 +17,7 @@ import * as bot from './bot.js';
 import * as backup from './backup.js';
 import { report } from './reports.js';
 import * as supervisor from './supervisor.js';
+import * as privacy from './privacy.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -96,7 +97,7 @@ app.post('/api/logout', (req, res) => {
 // Setores de um usuário (vazio = atende todos os setores)
 const userDepartments = (userId) => db.prepare('SELECT department_id FROM user_departments WHERE user_id = ?').all(userId).map((r) => r.department_id);
 
-app.get('/api/me', auth, (req, res) => res.json({ ...req.user, ai: ai.aiEnabled(), whatsapp: wa.getState(), team_unread: team.totalUnread(req.user.id), departments: userDepartments(req.user.id), wait_alert_minutes: Number(getSetting('wait_alert_minutes') || 0) }));
+app.get('/api/me', auth, (req, res) => res.json({ ...req.user, privacy: privacy.privacyOn() && req.user.role !== 'admin', my_requests: privacy.myPending(req.user), ai: ai.aiEnabled(), whatsapp: wa.getState(), team_unread: team.totalUnread(req.user.id), departments: userDepartments(req.user.id), wait_alert_minutes: Number(getSetting('wait_alert_minutes') || 0) }));
 
 // ---------- conversas ----------
 app.get('/api/chats', auth, (req, res) => {
@@ -111,23 +112,40 @@ app.get('/api/chats', auth, (req, res) => {
   where.push(groupFilter);
   if (filter === 'fila') where.push(`c.status = 'fila' AND c.bot_state IS NULL AND ${deptFilter}`);
   if (filter === 'minhas') where.push("c.status = 'atendimento' AND c.assigned_to = @me");
-  if (filter === 'todas') where.push("c.status != 'fechada'");
-  if (filter === 'fechadas') where.push("c.status = 'fechada'");
+  // Modo privado: atendente vê só as dele e a fila do setor (na busca, as dos outros aparecem trancadas)
+  const priv = privacy.privacyOn() && req.user.role !== 'admin';
+  const mineOrQueue = `((c.status = 'atendimento' AND c.assigned_to = @me) OR (c.status = 'fila' AND c.bot_state IS NULL AND ${deptFilter}))`;
+  if (filter === 'todas') where.push(priv && !q ? mineOrQueue : "c.status != 'fechada'");
+  if (filter === 'fechadas') where.push(priv && !q ? "c.status = 'fechada' AND c.assigned_to = @me" : "c.status = 'fechada'");
   if (q) where.push(`(c.name LIKE @q OR c.phone LIKE @q OR c.last_message LIKE @q OR c.doc LIKE @q OR c.plate LIKE @q OR c.contract LIKE @q
     OR c.company LIKE @q OR c.email LIKE @q OR EXISTS (SELECT 1 FROM chat_tags ct JOIN tags t ON t.id = ct.tag_id WHERE ct.chat_id = c.id AND t.name LIKE @q))`);
   const rows = db.prepare(`
     SELECT c.*, u.name AS assigned_name, d.name AS department_name FROM chats c
     LEFT JOIN users u ON u.id = c.assigned_to LEFT JOIN departments d ON d.id = c.department_id
     ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-    ORDER BY c.last_at DESC LIMIT 300`).all(params).map(withTags);
+    ORDER BY c.last_at DESC LIMIT 300`).all(params).map(withTags).map((c) => privacy.viewFor(req.user, c));
   const counts = db.prepare(`
     SELECT
       SUM(status = 'fila' AND bot_state IS NULL AND ${deptFilter.replaceAll('c.', '')}) AS fila,
       SUM(status = 'atendimento' AND assigned_to = ?) AS minhas,
-      SUM(status != 'fechada') AS todas
+      SUM(${priv ? mineOrQueue.replaceAll('c.', '').replaceAll('@me', String(Number(req.user.id))) : "status != 'fechada'"}) AS todas
     FROM chats WHERE ${groupFilter.replaceAll('c.', '')}`).get(req.user.id);
   res.json({ chats: rows, counts });
 });
+
+// Modo privado: bloqueia abrir/mexer em conversa de outra pessoa (exceto pedir acesso)
+app.use('/api/chats/:id', (req, res, next) => {
+  if (req.params.id === 'new' || req.path === '/request') return next();
+  const user = userFromCookie(req.headers.cookie);
+  const chat = user && getChat(req.params.id);
+  if (chat && !privacy.canSee(user, chat)) {
+    return res.status(403).json({ error: `Esta conversa está com ${chat.assigned_name || 'outra pessoa'}. Toque em "Solicitar conversa".`, locked: true, chat: privacy.lockedView(chat) });
+  }
+  next();
+});
+app.post('/api/chats/:id/request', auth, wrap(async (req, res) => res.json(privacy.requestChat(req.user, req.params.id))));
+app.get('/api/requests', auth, (req, res) => res.json({ pending: privacy.pendingFor(req.user), mine: privacy.myPending(req.user) }));
+app.post('/api/requests/:id', auth, wrap(async (req, res) => res.json(privacy.decide(req.user, Number(req.params.id), !!req.body?.approve))));
 
 app.get('/api/chats/:id/messages', auth, (req, res) => {
   const chat = getChat(req.params.id);
@@ -198,6 +216,10 @@ app.post('/api/chats/new', auth, wrap(async (req, res) => {
   if (digits.length < 12) throw new Error('Informe o número com DDD');
   const jid = await wa.checkNumber(digits);
   if (!jid) throw new Error('Este número não tem WhatsApp');
+  const existing = getChat(jid);
+  if (existing && !privacy.canSee(req.user, existing)) {
+    throw new Error(`Este cliente já está com ${existing.assigned_name || 'outra pessoa'}. Procure pelo número na busca e toque em "Solicitar conversa".`);
+  }
   db.prepare(`INSERT OR IGNORE INTO chats (id, phone, name, status, last_at) VALUES (?, ?, ?, 'atendimento', ?)`)
     .run(jid, jid.split('@')[0], req.body.name || null, Math.floor(Date.now() / 1000));
   const chat = updateChat(jid, { status: 'atendimento', assigned_to: req.user.id });
@@ -501,7 +523,7 @@ app.get('/api/settings', auth, admin, (req, res) => {
   try { hours = JSON.parse(getSetting('hours')); } catch { /* padrão */ }
   res.json({
     company_context: getSetting('company_context'), sign_messages: getSetting('sign_messages') === '1',
-    include_groups: getSetting('include_groups') === '1', has_api_key: ai.aiEnabled(), ai_model: getSetting('ai_model'),
+    include_groups: getSetting('include_groups') === '1', privacy_mode: getSetting('privacy_mode') === '1', has_api_key: ai.aiEnabled(), ai_model: getSetting('ai_model'),
     menu_enabled: getSetting('menu_enabled') === '1', menu_text: getSetting('menu_text'), msg_dept_chosen: getSetting('msg_dept_chosen'),
     hours_enabled: getSetting('hours_enabled') === '1', hours, msg_after_hours: getSetting('msg_after_hours'),
     closing_enabled: getSetting('closing_enabled') === '1', msg_closing: getSetting('msg_closing'),
@@ -515,6 +537,7 @@ app.put('/api/settings', auth, admin, (req, res) => {
   if (['economico', 'inteligente'].includes(ai_model)) setSetting('ai_model', ai_model);
   if (anthropic_api_key) setSetting('anthropic_api_key', String(anthropic_api_key).trim());
   if (include_groups !== undefined) setSetting('include_groups', include_groups ? '1' : '0');
+  if (req.body?.privacy_mode !== undefined) setSetting('privacy_mode', req.body.privacy_mode ? '1' : '0');
   if (company_context !== undefined) setSetting('company_context', String(company_context));
   if (sign_messages !== undefined) setSetting('sign_messages', sign_messages ? '1' : '0');
   const b = req.body || {};
@@ -577,8 +600,27 @@ io.on('connection', (socket) => {
   if (socket.data.user.role === 'admin') socket.emit('wa:status', wa.getState());
   else socket.emit('wa:status', { ...wa.getState(), qr: null });
 });
-bus.on('message', (data) => io.emit('message', data));
-bus.on('chat', (chat) => io.emit('chat', chat));
+// Cada um recebe em tempo real só o que pode ver (modo privado)
+bus.on('message', (data) => {
+  for (const s of io.sockets.sockets.values()) {
+    if (privacy.canSee(s.data.user, data.chat)) s.emit('message', data);
+    else s.emit('chat', privacy.lockedView(data.chat));
+  }
+});
+bus.on('chat', (chat) => {
+  for (const s of io.sockets.sockets.values()) s.emit('chat', privacy.viewFor(s.data.user, chat));
+});
+bus.on('chat-request', ({ request, recipients }) => {
+  for (const s of io.sockets.sockets.values()) if (recipients.includes(s.data.user.id)) s.emit('chat-request', request);
+  push.notifyUsers(recipients, { title: `🙋 ${request.from_name} pediu uma conversa`, body: `Cliente: ${request.chat_name || `+${request.chat_phone || ''}`}. Abra o ZapDesk para liberar ou recusar.`, chatId: request.chat_id }).catch(() => {});
+});
+bus.on('chat-request-decided', ({ request, decider }) => {
+  for (const s of io.sockets.sockets.values()) {
+    if (s.data.user.id === request.from_user || s.data.user.role === 'admin' || s.data.user.id === request.to_user) s.emit('chat-request-decided', request);
+  }
+  const ok = request.status === 'aprovada';
+  push.notifyUsers([request.from_user], { title: ok ? '✅ Conversa liberada' : '❌ Pedido recusado', body: `${request.chat_name || `+${request.chat_phone || ''}`} · por ${decider}`, chatId: ok ? request.chat_id : undefined }).catch(() => {});
+});
 bus.on('team', ({ channel, message, recipients }) => {
   for (const s of io.sockets.sockets.values()) {
     if (recipients.includes(s.data.user.id)) s.emit('team', { channel, message });

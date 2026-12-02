@@ -287,3 +287,13 @@ body:not(.is-admin) #adminTabs button:not([data-pane=panePass]) { display: none;
 @media (max-width: 800px) {
   .composer-tools .btn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; padding: 8px 6px; }
 }
+
+/* --- modo privado --- */
+.chat-list li.locked { opacity: .75; }
+.conv.is-locked .composer, .conv.is-locked #convActions, .conv.is-locked #btnActions { display: none !important; }
+.locked-box { max-width: 420px; margin: 40px auto; text-align: center; background: #fff; border-radius: 14px; padding: 24px 20px; }
+.locked-icon { font-size: 40px; }
+.req-bar { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 50; display: grid; gap: 8px; width: min(560px, calc(100vw - 32px)); }
+.req { background: #fff8e1; border: 1px solid #f0d27a; border-radius: 12px; padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; box-shadow: 0 4px 14px rgba(0,0,0,.12); font-size: 14px; color: #3d3000; }
+.req-actions { display: flex; gap: 6px; }
+.toast { position: fixed; bottom: calc(80px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 60; background: #1f2c33; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; max-width: calc(100vw - 32px); }
