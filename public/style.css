@@ -327,6 +327,6 @@ dialog.viewer::backdrop { background: rgba(0,0,0,.92); }
 #composer { position: relative; }
 #composer .emoji-panel { bottom: calc(100% + 6px); left: 8px; }
 .viewer-bar .btn { text-decoration: none; color: #1f2c33; background: #fff; }
-.rail-brand { background: #fff; overflow: hidden; padding: 0; }
-.rail-brand img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; display: block; }
+.rail-brand { width: 74px; height: 50px; background: #fff; overflow: hidden; padding: 3px; border-radius: 10px; }
+.rail-brand img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .login-logo { width: min(260px, 70%); display: block; margin: 0 auto 6px; }
