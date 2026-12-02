@@ -94,6 +94,9 @@ async function start() {
   socket.on('wa:status', renderWa);
   socket.on('message', ({ chat, message }) => {
     upsertChat(chat);
+    if (!message.from_me && message.type !== 'system' && message.type !== 'note' && chat.bot_state !== 'awaiting' && chat.status !== 'fechada'
+      && (chat.status === 'fila' ? inMyQueue(chat) : chat.assigned_to === state.me.id)
+      && (document.hidden || state.current?.id !== chat.id)) ding();
     if (state.current?.id === chat.id) {
       appendMessage(message);
       if (!message.from_me) api(`/api/chats/${encodeURIComponent(chat.id)}/messages`).catch(() => {}); // marca como lida
@@ -283,6 +286,7 @@ function upsertChat(chat) {
 }
 
 function renderList() {
+  updateTitle();
   $('#chatList').innerHTML = state.chats.map((c) => c.locked ? `
     <li data-id="${esc(c.id)}" class="locked ${state.current?.id === c.id ? 'active' : ''}">
       <div class="avatar">🔒</div>
@@ -425,6 +429,11 @@ const chatUrl = (p) => `/api/chats/${encodeURIComponent(state.current.id)}/${p}`
 async function action(fn) { try { await fn(); } catch (err) { alert(err.message); } }
 
 $('#btnTake').onclick = () => action(async () => { state.current = await api(chatUrl('assign'), { method: 'POST', body: {} }); renderHeader(); });
+$('#btnUnread').onclick = () => action(async () => {
+  const id = state.current.id;
+  $('#btnBack').click(); // sai da conversa antes, para não marcar como lida de novo
+  upsertChat(await api(`/api/chats/${encodeURIComponent(id)}/unread`, { method: 'POST' }));
+});
 $('#btnClose').onclick = () => action(async () => {
   if (!confirm('Finalizar este atendimento? O cliente recebe a mensagem de encerramento, se estiver ligada.')) return;
   await api(chatUrl('close'), { method: 'POST' });
@@ -1120,3 +1129,25 @@ $('#messages').addEventListener('click', (e) => {
   const a = e.target.closest('a[href^="/media/"]');
   if (a && state.mediaKey) { const u = new URL(a.href); u.searchParams.set('k', state.mediaKey); a.href = u.pathname + u.search; }
 }, true);
+
+// Som de mensagem nova e contador no título da aba (com o ZapDesk aberto)
+let audioCtx;
+document.addEventListener('pointerdown', () => { try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch { /* sem som */ } }, { once: false, passive: true });
+function ding() {
+  if (!audioCtx || localStorageGet('mute') === '1') return;
+  try {
+    const t = audioCtx.currentTime;
+    [880, 1320].forEach((f, i) => {
+      const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
+      o.frequency.value = f; o.type = 'sine';
+      g.gain.setValueAtTime(0.0001, t + i * 0.12); g.gain.exponentialRampToValueAtTime(0.25, t + i * 0.12 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.12 + 0.25);
+      o.connect(g).connect(audioCtx.destination); o.start(t + i * 0.12); o.stop(t + i * 0.12 + 0.3);
+    });
+  } catch { /* sem som */ }
+}
+function localStorageGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
+function updateTitle() {
+  const n = (state.chats || []).filter((c) => !c.locked && c.unread > 0).length;
+  document.title = n ? `(${n}) ZapDesk` : 'ZapDesk';
+  try { if ('setAppBadge' in navigator) n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } catch { /* sem selo */ }
+}

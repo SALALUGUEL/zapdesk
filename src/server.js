@@ -441,6 +441,11 @@ app.post('/api/team/:channel/read', auth, (req, res) => {
   res.json({ ok: true });
 });
 
+app.post('/api/chats/:id/unread', auth, (req, res) => {
+  const chat = getChat(req.params.id);
+  if (!chat) return res.status(404).json({ error: 'Conversa não encontrada' });
+  res.json(updateChat(chat.id, { unread: Math.max(1, chat.unread || 0) }));
+});
 app.post('/api/chats/:id/rename', auth, (req, res) => {
   const name = String(req.body.name || '').trim() || null;
   db.prepare('UPDATE chats SET name_locked = ? WHERE id = ?').run(name ? 1 : 0, req.params.id);
