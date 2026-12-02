@@ -106,6 +106,9 @@ app.get('/api/chats', auth, (req, res) => {
   // Fila: sem quem ainda está escolhendo setor; atendente com setores vê só os dele (e os sem setor)
   const depts = req.user.role === 'admin' ? [] : userDepartments(req.user.id);
   const deptFilter = depts.length ? `(c.department_id IS NULL OR c.department_id IN (${depts.map(Number).join(',')}))` : '1';
+  // Grupos só aparecem se a opção estiver ligada (mesmo os que já entraram antes)
+  const groupFilter = getSetting('include_groups') === '1' ? '1' : "c.id NOT LIKE '%@g.us'";
+  where.push(groupFilter);
   if (filter === 'fila') where.push(`c.status = 'fila' AND c.bot_state IS NULL AND ${deptFilter}`);
   if (filter === 'minhas') where.push("c.status = 'atendimento' AND c.assigned_to = @me");
   if (filter === 'todas') where.push("c.status != 'fechada'");
@@ -122,7 +125,7 @@ app.get('/api/chats', auth, (req, res) => {
       SUM(status = 'fila' AND bot_state IS NULL AND ${deptFilter.replaceAll('c.', '')}) AS fila,
       SUM(status = 'atendimento' AND assigned_to = ?) AS minhas,
       SUM(status != 'fechada') AS todas
-    FROM chats`).get(req.user.id);
+    FROM chats WHERE ${groupFilter.replaceAll('c.', '')}`).get(req.user.id);
   res.json({ chats: rows, counts });
 });
 

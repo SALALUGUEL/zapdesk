@@ -94,7 +94,7 @@ setInterval(() => {
   if (!minutes || !isOpenNow()) return;
   const limit = Math.floor(Date.now() / 1000) - minutes * 60;
   const late = db.prepare(`SELECT c.*, d.name AS department_name FROM chats c LEFT JOIN departments d ON d.id = c.department_id
-    WHERE c.waiting_since IS NOT NULL AND c.waiting_since < ? AND c.wait_alerted = 0 AND c.status != 'fechada' AND c.bot_state IS NULL`).all(limit);
+    WHERE c.waiting_since IS NOT NULL AND c.waiting_since < ? AND c.wait_alerted = 0 AND c.status != 'fechada' AND c.bot_state IS NULL AND c.id NOT LIKE '%@g.us'`).all(limit);
   for (const chat of late) {
     db.prepare('UPDATE chats SET wait_alerted = 1 WHERE id = ?').run(chat.id);
     const mins = Math.round((Date.now() / 1000 - chat.waiting_since) / 60);

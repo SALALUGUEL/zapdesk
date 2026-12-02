@@ -197,3 +197,19 @@ body:not(.is-admin) #adminTabs button:not([data-pane=panePass]) { display: none;
 .sup-detail ul { margin: 4px 0; padding-left: 18px; }
 #supTable tr.sup-row { cursor: pointer; }
 #supTable tr.sup-row:hover td { background: #f0f7f5; }
+
+/* Nunca mais largo que a tela: nomes e textos compridos são cortados com "…" */
+.app { grid-template-columns: 360px minmax(0, 1fr); }
+.sidebar, .conversation, .conv { min-width: 0; }
+.side-head > div:first-child { min-width: 0; flex: 1; }
+.side-head > div:first-child strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-head .row { flex-shrink: 0; }
+.li-top { min-width: 0; }
+.li-top strong { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.li-top small { flex-shrink: 0; white-space: nowrap; }
+.li-bottom { min-width: 0; }
+.conv-title strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 800px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .side-head .icon { padding: 6px 4px; }
+}
