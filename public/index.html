@@ -69,6 +69,7 @@
       <div class="conv hidden" id="convView">
         <header class="conv-head">
           <button class="icon back" id="btnBack" title="Voltar (Esc)">←</button>
+          <div id="convAvatar" class="avatar conv-avatar"></div>
           <div class="conv-title">
             <strong id="convName"></strong>
             <small id="convInfo" class="muted"></small>
@@ -185,6 +186,7 @@
         </label>
         <label class="check"><input type="checkbox" name="sign_messages" /> Assinar mensagens com o nome do atendente</label>
         <label class="check"><input type="checkbox" name="include_groups" /> Mostrar mensagens de grupos no painel</label>
+        <label class="check"><input type="checkbox" name="read_receipts" /> Confirmação de leitura: o cliente vê ✓✓ azul quando o atendente abre a conversa</label>
         <label class="check"><input type="checkbox" name="privacy_mode" /> Modo privado: cada atendente vê só as próprias conversas e a fila do seu setor (para ver a de outro, precisa solicitar)</label>
         <button class="btn primary">Salvar</button>
         <p id="settingsMsg" class="muted"></p>

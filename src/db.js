@@ -62,7 +62,8 @@ const DEFAULT_SETTINGS = {
     'Somos uma empresa brasileira. Atendemos clientes pelo WhatsApp de forma cordial, objetiva e em português do Brasil.',
   sign_messages: '1',
   include_groups: '0',
-  privacy_mode: '1', // atendente vê só as próprias conversas e a fila do setor
+  privacy_mode: '1',
+  read_receipts: '1', // cliente vê ✓✓ azul quando o atendente abre a conversa // atendente vê só as próprias conversas e a fila do setor
   ai_model: 'economico',
   // Robô de atendimento
   menu_enabled: '1',
@@ -143,7 +144,11 @@ for (const col of ['quoted_id', 'quoted_body', 'reaction']) if (!msgCols.include
 if (!chatCols.includes('sup_alerted')) db.exec('ALTER TABLE chats ADD COLUMN sup_alerted INTEGER NOT NULL DEFAULT 0');
 // Nome digitado pela equipe: não é trocado pelo nome do perfil do WhatsApp
 // Controle das mensagens automáticas do dia (almoço, fim de expediente, fora do horário)
-for (const col of ['lunch_day', 'warn_day', 'ah_day']) if (!chatCols.includes(col)) db.exec(`ALTER TABLE chats ADD COLUMN ${col} TEXT`);
+for (const col of ['lunch_day', 'warn_day', 'ah_day', 'avatar']) if (!chatCols.includes(col)) db.exec(`ALTER TABLE chats ADD COLUMN ${col} TEXT`);
+// Foto de perfil (quando foi buscada) e até onde a equipe já leu (confirmação de leitura)
+for (const col of ['avatar_at', 'read_at']) if (!chatCols.includes(col)) db.exec(`ALTER TABLE chats ADD COLUMN ${col} INTEGER`);
+// Situação das mensagens enviadas: 2 enviada, 3 entregue, 4 lida, 5 ouvida
+if (!msgCols.includes('status')) db.exec('ALTER TABLE messages ADD COLUMN status INTEGER');
 if (!chatCols.includes('name_locked')) db.exec('ALTER TABLE chats ADD COLUMN name_locked INTEGER NOT NULL DEFAULT 0');
 
 db.exec(`

@@ -18,6 +18,7 @@ import * as backup from './backup.js';
 import { report } from './reports.js';
 import * as supervisor from './supervisor.js';
 import * as privacy from './privacy.js';
+import { refreshAvatar } from './avatars.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -156,6 +157,16 @@ app.get('/api/chats/:id/messages', auth, (req, res) => {
       WHERE m.chat_id = ? ORDER BY m.ts DESC, m.rowid DESC LIMIT 500
     ) ORDER BY ts ASC`).all(req.params.id);
   if (chat.unread) updateChat(chat.id, { unread: 0 });
+  refreshAvatar(chat.id).catch(() => {});
+  // Confirmação de leitura: o cliente vê ✓✓ azul (só quando a pessoa está com a conversa aberta na tela)
+  if (getSetting('read_receipts') === '1' && req.query.seen !== '0' && !chat.id.endsWith('@g.us')) {
+    const unreadMsgs = db.prepare(`SELECT id, ts FROM messages WHERE chat_id = ? AND from_me = 0 AND ts > COALESCE(?, 0)
+      AND type NOT IN ('system', 'note') ORDER BY ts DESC LIMIT 50`).all(chat.id, chat.read_at);
+    if (unreadMsgs.length) {
+      db.prepare('UPDATE chats SET read_at = ? WHERE id = ?').run(unreadMsgs[0].ts, chat.id);
+      wa.markRead(unreadMsgs.map((m) => ({ remoteJid: chat.id, id: m.id, fromMe: false }))).catch((err) => console.error('Confirmação de leitura:', err.message));
+    }
+  }
   res.json({ chat: getChat(chat.id), messages });
 });
 
@@ -528,7 +539,7 @@ app.get('/api/settings', auth, admin, (req, res) => {
   try { hours = JSON.parse(getSetting('hours')); } catch { /* padrão */ }
   res.json({
     company_context: getSetting('company_context'), sign_messages: getSetting('sign_messages') === '1',
-    include_groups: getSetting('include_groups') === '1', privacy_mode: getSetting('privacy_mode') === '1', has_api_key: ai.aiEnabled(), ai_model: getSetting('ai_model'),
+    include_groups: getSetting('include_groups') === '1', read_receipts: getSetting('read_receipts') === '1', privacy_mode: getSetting('privacy_mode') === '1', has_api_key: ai.aiEnabled(), ai_model: getSetting('ai_model'),
     menu_enabled: getSetting('menu_enabled') === '1', menu_text: getSetting('menu_text'), msg_dept_chosen: getSetting('msg_dept_chosen'),
     hours_enabled: getSetting('hours_enabled') === '1', hours, msg_after_hours: getSetting('msg_after_hours'),
     closing_enabled: getSetting('closing_enabled') === '1', msg_closing: getSetting('msg_closing'),
@@ -546,6 +557,7 @@ app.put('/api/settings', auth, admin, (req, res) => {
   if (['economico', 'inteligente'].includes(ai_model)) setSetting('ai_model', ai_model);
   if (anthropic_api_key) setSetting('anthropic_api_key', String(anthropic_api_key).trim());
   if (include_groups !== undefined) setSetting('include_groups', include_groups ? '1' : '0');
+  if (req.body?.read_receipts !== undefined) setSetting('read_receipts', req.body.read_receipts ? '1' : '0');
   if (req.body?.privacy_mode !== undefined) setSetting('privacy_mode', req.body.privacy_mode ? '1' : '0');
   if (company_context !== undefined) setSetting('company_context', String(company_context));
   if (sign_messages !== undefined) setSetting('sign_messages', sign_messages ? '1' : '0');
@@ -640,6 +652,11 @@ bus.on('message', (data) => {
     if (privacy.canSee(s.data.user, data.chat)) s.emit('message', data);
     else s.emit('chat', privacy.lockedView(data.chat));
   }
+});
+bus.on('msg-status', (data) => {
+  const chat = getChat(data.chatId);
+  if (!chat) return;
+  for (const s of io.sockets.sockets.values()) if (privacy.canSee(s.data.user, chat)) s.emit('msg-status', data);
 });
 bus.on('reaction', (data) => {
   const chat = data.chatId && getChat(data.chatId);

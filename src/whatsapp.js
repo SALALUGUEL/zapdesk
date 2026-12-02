@@ -115,6 +115,17 @@ export async function startWhatsApp() {
     }
   });
 
+  // Tiques das mensagens enviadas (entregue / lida pelo cliente)
+  sock.ev.on('messages.update', (updates) => {
+    for (const { key, update } of updates) {
+      if (!key?.fromMe || update?.status == null) continue;
+      const row = db.prepare('SELECT chat_id, status FROM messages WHERE id = ? AND from_me = 1').get(key.id);
+      if (!row || (row.status || 0) >= update.status) continue;
+      db.prepare('UPDATE messages SET status = ? WHERE id = ?').run(update.status, key.id);
+      bus.emit('msg-status', { messageId: key.id, chatId: row.chat_id, status: update.status });
+    }
+  });
+
   sock.ev.on('messages.upsert', async ({ messages }) => {
     for (const msg of messages) {
       try {
@@ -315,6 +326,30 @@ export async function sendMedia(jid, { file, mime, name, caption }) {
   const sent = await sock.sendMessage(jid, content);
   rememberSent(sent);
   return sent;
+}
+
+/** Busca a foto de perfil do contato e guarda em data/media (null se ele esconde a foto). */
+export async function fetchAvatar(chatId) {
+  if (!sock || state.status !== 'conectado') return undefined;
+  let url = null;
+  try { url = await sock.profilePictureUrl(chatId, 'image'); } catch { url = null; }
+  const now = Math.floor(Date.now() / 1000);
+  if (!url) {
+    db.prepare('UPDATE chats SET avatar = NULL, avatar_at = ? WHERE id = ?').run(now, chatId);
+    return null;
+  }
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`foto: HTTP ${res.status}`);
+  const file = `av-${chatId.replace(/[^a-zA-Z0-9]/g, '')}.jpg`;
+  fs.writeFileSync(path.join(MEDIA_DIR, file), Buffer.from(await res.arrayBuffer()));
+  db.prepare('UPDATE chats SET avatar = ?, avatar_at = ? WHERE id = ?').run(`${file}?v=${now}`, now, chatId);
+  return file;
+}
+
+/** Marca mensagens do cliente como lidas no WhatsApp (✓✓ azul no celular dele). */
+export async function markRead(keys) {
+  if (!sock || state.status !== 'conectado' || !keys.length) return;
+  await sock.readMessages(keys);
 }
 
 /** Confere se o número tem WhatsApp e devolve o ID correto (resolve o 9º dígito). */

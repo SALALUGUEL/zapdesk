@@ -99,7 +99,7 @@ async function start() {
       && (document.hidden || state.current?.id !== chat.id)) ding();
     if (state.current?.id === chat.id) {
       appendMessage(message);
-      if (!message.from_me) api(`/api/chats/${encodeURIComponent(chat.id)}/messages`).catch(() => {}); // marca como lida
+      if (!message.from_me) api(`/api/chats/${encodeURIComponent(chat.id)}/messages${document.hidden ? '?seen=0' : ''}`).catch(() => {}); // marca como lida
     }
   });
   socket.on('chat', (chat) => {
@@ -111,6 +111,11 @@ async function start() {
     }
   });
   socket.on('chat-request', () => loadRequests());
+  socket.on('msg-status', ({ messageId, chatId, status }) => {
+    if (state.current?.id !== chatId) return;
+    const t = $(`[data-mid="${CSS.escape(messageId)}"] .ticks`);
+    if (t) t.outerHTML = ticks(status);
+  });
   socket.on('reaction', ({ messageId, chatId, reaction }) => {
     if (state.current?.id !== chatId) return;
     const el = $(`[data-mid="${CSS.escape(messageId)}"]`);
@@ -304,7 +309,7 @@ function renderList() {
       </div>
     </li>` : `
     <li data-id="${esc(c.id)}" class="${state.current?.id === c.id ? 'active' : ''}">
-      <div class="avatar">${esc(chatName(c).replace(/[^\p{L}\p{N}]/gu, '').slice(0, 1).toUpperCase() || '#')}</div>
+      ${avatarHtml(c)}
       <div class="li-body">
         <div class="li-top"><strong>${esc(chatName(c))}</strong><small>${waitBadge(c)}${time(c.last_at)}</small></div>
         <div class="li-bottom">
@@ -336,6 +341,7 @@ function showLocked(chat) {
   $('#convView').classList.add('is-locked');
   $('#conversation').classList.add('open');
   $('#summaryBox').classList.add('hidden');
+  $('#convAvatar').outerHTML = avatarHtml(chat, 'conv-avatar').replace('<div class="avatar', '<div id="convAvatar" class="avatar');
   $('#convName').textContent = chatName(chat);
   $('#convInfo').textContent = [fmtPhone(chat.phone), chat.department_name].filter(Boolean).join(' · ');
   $('#convTags').innerHTML = '';
@@ -383,8 +389,14 @@ async function openChat(id) {
 }
 $('#btnBack').onclick = () => { $('#conversation').classList.remove('open'); state.current = null; renderList(); };
 
+function avatarHtml(c, cls = '') {
+  const letter = esc(chatName(c).replace(/[^\p{L}\p{N}]/gu, '').slice(0, 1).toUpperCase() || '#');
+  const img = c.avatar ? `<img src="/media/${c.avatar.split('?')[0]}?${c.avatar.split('?')[1] || ''}&k=${encodeURIComponent(state.mediaKey || '')}" alt="" loading="lazy" onerror="this.remove()">` : '';
+  return `<div class="avatar ${cls}">${letter}${img}</div>`;
+}
 function renderHeader() {
   const c = state.current;
+  $('#convAvatar').outerHTML = avatarHtml(c, 'conv-avatar').replace('<div class="avatar', '<div id="convAvatar" class="avatar');
   $('#convName').textContent = chatName(c);
   const status = { fila: 'Na fila', atendimento: `Com ${c.assigned_name || '—'}`, fechada: 'Finalizada' }[c.status];
   $('#convInfo').textContent = [fmtPhone(c.phone), c.company, c.plate, c.department_name, c.bot_state === 'awaiting' ? 'Escolhendo setor no menu' : status].filter(Boolean).join(' · ');
@@ -427,7 +439,7 @@ function appendMessage(m) {
       ${m.quoted_body ? `<div class="quote">${esc(m.quoted_body)}</div>` : ''}
       ${media}
       ${m.body ? `<div class="body">${fmt(m.body)}</div>` : ''}
-      <div class="ts">${fullTime(m.ts)}</div>
+      <div class="ts">${fullTime(m.ts)}${m.from_me && !m.id.startsWith('sys-') ? ticks(m.status) : ''}</div>
       ${m.reaction ? `<span class="reaction">${esc(m.reaction)}</span>` : ''}`;
   }
   box.appendChild(div);
@@ -915,6 +927,7 @@ $('#btnAdmin').onclick = async () => {
   $('#settingsForm [name=sign_messages]').checked = s.sign_messages;
   $('#settingsForm [name=include_groups]').checked = s.include_groups;
   $('#settingsForm [name=privacy_mode]').checked = s.privacy_mode;
+  $('#settingsForm [name=read_receipts]').checked = s.read_receipts;
   $('#settingsForm [name=ai_model]').value = s.ai_model || 'economico';
   $('#settingsForm [name=anthropic_api_key]').value = '';
   $('#settingsForm [name=anthropic_api_key]').placeholder = s.has_api_key ? '•••••••• (chave cadastrada; cole outra para trocar)' : 'sk-ant-...';
@@ -1095,6 +1108,7 @@ $('#settingsForm').addEventListener('submit', (e) => action(async () => {
     sign_messages: e.target.sign_messages.checked,
     include_groups: e.target.include_groups.checked,
     privacy_mode: e.target.privacy_mode.checked,
+    read_receipts: e.target.read_receipts.checked,
     anthropic_api_key: e.target.anthropic_api_key.value || undefined,
     ai_model: e.target.ai_model.value,
   } });
@@ -1273,3 +1287,10 @@ $('#emojiPanel').addEventListener('click', (e) => {
 document.addEventListener('click', (e) => { if (!e.target.closest('#emojiPanel, #btnEmoji')) $('#emojiPanel').classList.add('hidden'); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#emojiPanel').classList.contains('hidden')) { $('#emojiPanel').classList.add('hidden'); e.preventDefault(); } }, true);
 $('#composer').appendChild($('#emojiPanel')); // painel de emojis fica logo acima da caixa de texto
+
+// Tiques das mensagens enviadas: ✓ enviada, ✓✓ entregue, ✓✓ azul lida
+function ticks(status) {
+  const st = Number(status || 0);
+  const label = st >= 4 ? 'Lida pelo cliente' : st === 3 ? 'Entregue' : st === 2 ? 'Enviada' : 'Enviando…';
+  return ` <span class="ticks ${st >= 4 ? 'read' : ''}" title="${label}">${st >= 3 ? '✓✓' : st === 2 ? '✓' : '🕓'}</span>`;
+}
