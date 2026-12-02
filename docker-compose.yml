@@ -13,5 +13,13 @@ services:
     env_file: .env
     volumes:
       - caddy_data:/data
+  updater:                       # atualização automática: confere o GitHub a cada 10 min
+    image: docker:27-cli
+    restart: unless-stopped
+    working_dir: /opt/zapdesk
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /opt/zapdesk:/opt/zapdesk
+    entrypoint: ["/bin/sh", "/opt/zapdesk/deploy/auto-update.sh"]
 volumes:
   caddy_data:
