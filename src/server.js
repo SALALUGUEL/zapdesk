@@ -542,7 +542,21 @@ app.get('/media/:file', auth, (req, res) => {
   res.sendFile(full);
 });
 
-app.use(express.static(path.resolve('public')));
+// Sempre a versão atual: o navegador confere com o servidor antes de usar o que guardou,
+// e a página aponta para os arquivos com um número de versão (evita misturar versão nova e antiga)
+const BUILD = Date.now().toString(36);
+const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8')
+  .replace('href="/style.css"', `href="/style.css?v=${BUILD}"`)
+  .replace('src="/app.js"', `src="/app.js?v=${BUILD}"`);
+app.get(['/', '/index.html'], (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
+  res.type('html').send(indexHtml());
+});
+app.use(express.static(path.resolve('public'), {
+  setHeaders: (res, file) => {
+    if (/\.(html|css|js|webmanifest)$/.test(file)) res.setHeader('Cache-Control', 'no-cache');
+  },
+}));
 
 // ---------- tempo real ----------
 const server = http.createServer(app);
