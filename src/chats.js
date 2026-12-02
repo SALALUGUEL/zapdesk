@@ -98,7 +98,7 @@ export function recordMessage({ chatId, phone, name, incoming, message }) {
         last_message = ?,
         last_at = MAX(COALESCE(last_at, 0), ?),
         phone = COALESCE(phone, ?),
-        name = CASE WHEN ? IS NOT NULL THEN ? ELSE name END
+        name = CASE WHEN ? IS NOT NULL AND name_locked = 0 THEN ? ELSE name END
       WHERE id = ?`).run(preview.slice(0, 200), message.ts, phone || null, name || null, name || null, chatId);
 
     // Resposta da pesquisa de satisfação (nota 1 a 5) não reabre a conversa

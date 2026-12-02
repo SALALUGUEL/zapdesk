@@ -124,6 +124,8 @@ for (const [col, type] of [['waiting_since', 'INTEGER'], ['wait_alerted', 'INTEG
 const msgCols = db.prepare('PRAGMA table_info(messages)').all().map((c) => c.name);
 for (const col of ['quoted_id', 'quoted_body']) if (!msgCols.includes(col)) db.exec(`ALTER TABLE messages ADD COLUMN ${col} TEXT`);
 if (!chatCols.includes('sup_alerted')) db.exec('ALTER TABLE chats ADD COLUMN sup_alerted INTEGER NOT NULL DEFAULT 0');
+// Nome digitado pela equipe: não é trocado pelo nome do perfil do WhatsApp
+if (!chatCols.includes('name_locked')) db.exec('ALTER TABLE chats ADD COLUMN name_locked INTEGER NOT NULL DEFAULT 0');
 
 db.exec(`
 -- Cada atendimento (da abertura até finalizar), para relatórios e pesquisa de satisfação

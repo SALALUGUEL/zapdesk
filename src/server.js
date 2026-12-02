@@ -309,6 +309,7 @@ app.patch('/api/chats/:id/profile', auth, (req, res) => {
     let v = String(req.body[f] || '').trim().slice(0, f === 'notes' ? 2000 : 120) || null;
     if (f === 'plate' && v) v = v.toUpperCase().replace(/[^A-Z0-9]/g, '');
     db.prepare(`UPDATE chats SET ${f} = ? WHERE id = ?`).run(v, chat.id);
+    if (f === 'name') db.prepare('UPDATE chats SET name_locked = ? WHERE id = ?').run(v ? 1 : 0, chat.id);
   }
   const updated = getChat(chat.id);
   bus.emit('chat', updated);
@@ -419,7 +420,9 @@ app.post('/api/team/:channel/read', auth, (req, res) => {
 });
 
 app.post('/api/chats/:id/rename', auth, (req, res) => {
-  res.json(updateChat(req.params.id, { name: String(req.body.name || '').trim() || null }));
+  const name = String(req.body.name || '').trim() || null;
+  db.prepare('UPDATE chats SET name_locked = ? WHERE id = ?').run(name ? 1 : 0, req.params.id);
+  res.json(updateChat(req.params.id, { name }));
 });
 
 // ---------- Claude ----------
