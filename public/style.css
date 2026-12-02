@@ -297,3 +297,12 @@ body:not(.is-admin) #adminTabs button:not([data-pane=panePass]) { display: none;
 .req { background: #fff8e1; border: 1px solid #f0d27a; border-radius: 12px; padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; box-shadow: 0 4px 14px rgba(0,0,0,.12); font-size: 14px; color: #3d3000; }
 .req-actions { display: flex; gap: 6px; }
 .toast { position: fixed; bottom: calc(80px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 60; background: #1f2c33; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; max-width: calc(100vw - 32px); }
+
+/* --- papel de parede --- */
+.messages { background: var(--wall, #e5ddd5); background-size: var(--wall-size, auto); background-position: center; background-attachment: scroll; }
+.wall-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; }
+.wall-opt { height: 96px; border-radius: 12px; border: 2px solid var(--line, #ddd); cursor: pointer; position: relative; background-size: cover; background-position: center; padding: 0; }
+.wall-opt.on { border-color: #128c7e; box-shadow: 0 0 0 3px rgba(18,140,126,.25); }
+.wall-opt span { position: absolute; left: 0; right: 0; bottom: 0; font-size: 11px; background: rgba(255,255,255,.85); color: #1f2c33; padding: 3px 4px; border-radius: 0 0 10px 10px; }
+.wall-upload { text-align: center; cursor: pointer; }
+#wallDlg > .grid { padding: 16px; }

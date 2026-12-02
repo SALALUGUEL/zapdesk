@@ -78,6 +78,7 @@
             <button class="btn" id="btnTake">Assumir</button>
             <select id="transferSel" title="Transferir"></select>
             <button class="btn" id="btnProfile" title="Dados do cliente e etiquetas">🪪 Ficha</button>
+            <button class="btn" id="btnWall" title="Papel de parede da conversa">🎨 Fundo</button>
             <button class="btn" id="btnUnread" title="Deixa a conversa como não lida e volta para a lista">● Não lida</button>
             <button class="btn" id="btnSummary">✨ Resumir</button>
             <button class="btn danger" id="btnClose">Finalizar</button>
@@ -349,6 +350,17 @@
     </form>
   </dialog>
 
+  <!-- PAPEL DE PAREDE -->
+  <dialog id="wallDlg" class="dlg small">
+    <header class="dlg-head"><strong>Papel de parede</strong><button class="icon" data-close>✕</button></header>
+    <div class="grid">
+      <p class="muted">Escolha o fundo das conversas. Vale só para este aparelho.</p>
+      <div id="wallGrid" class="wall-grid"></div>
+      <label class="btn wall-upload">🖼️ Usar uma foto minha<input type="file" id="wallFile" accept="image/*" hidden /></label>
+      <p id="wallMsg" class="muted"></p>
+    </div>
+  </dialog>
+
   <!-- MAIS OPÇÕES (celular) -->
   <dialog id="moreDlg" class="dlg small">
     <header class="dlg-head"><strong>Mais opções</strong><button class="icon" data-close>✕</button></header>
@@ -356,6 +368,7 @@
       <button type="button" data-more="fechadas">✅ Conversas fechadas</button>
       <button type="button" data-more="new">➕ Nova conversa</button>
       <button type="button" data-more="bell" id="moreBell">🔕 Ativar notificações</button>
+      <button type="button" data-more="wall">🎨 Papel de parede</button>
       <button type="button" data-more="admin">⚙️ Configurações</button>
       <button type="button" data-more="logout">🚪 Sair</button>
     </div>

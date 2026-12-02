@@ -232,6 +232,7 @@ $('#moreDlg').addEventListener('click', (e) => {
   $('#moreDlg').close();
   const act = b.dataset.more;
   if (act === 'fechadas') selectFilter('fechadas');
+  else if (act === 'wall') openWall();
   else ({ new: '#btnNew', bell: '#btnBell', admin: '#btnAdmin', logout: '#btnLogout' })[act] && $(({ new: '#btnNew', bell: '#btnBell', admin: '#btnAdmin', logout: '#btnLogout' })[act]).click();
 });
 
@@ -1151,3 +1152,55 @@ function updateTitle() {
   document.title = n ? `(${n}) ZapDesk` : 'ZapDesk';
   try { if ('setAppBadge' in navigator) n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } catch { /* sem selo */ }
 }
+
+// ---------------- papel de parede (guardado só neste aparelho) ----------------
+const DOODLE = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160' fill='none' stroke='#dcd1c3' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><path d='M20 40h22l6-8h16l6 8h4v10H20z'/><circle cx='30' cy='50' r='4'/><circle cx='64' cy='50' r='4'/><path d='M100 20h36a6 6 0 0 1 6 6v18a6 6 0 0 1-6 6h-24l-10 8v-8h-2a6 6 0 0 1-6-6V26a6 6 0 0 1 6-6z'/><path d='M30 100a12 12 0 1 1 24 0c0 10-12 20-12 20s-12-10-12-20z'/><circle cx='42' cy='100' r='4'/><path d='M100 96l8 8 18-18'/><path d='M96 130h40M96 140h28'/><path d='M140 110l6-6M146 116l-6 6'/></svg>`)}")`;
+const WALLS = [
+  { id: 'padrao', name: 'Padrão', bg: '#e5ddd5' },
+  { id: 'desenhos', name: 'Desenhos', bg: `${DOODLE}, #efe7dd` },
+  { id: 'verde', name: 'Verde', bg: '#d9fdd3' },
+  { id: 'azul', name: 'Azul', bg: '#dbeafe' },
+  { id: 'cinza', name: 'Cinza', bg: '#f0f2f5' },
+  { id: 'areia', name: 'Areia', bg: 'linear-gradient(160deg, #fdf6e3, #f3dcbc)' },
+  { id: 'sal', name: 'SAL', bg: 'linear-gradient(160deg, #fff6d6, #ffe1e1)' },
+  { id: 'escuro', name: 'Escuro', bg: '#0b141a' },
+];
+function localStorageSet(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); return true; } catch { return false; } }
+function applyWall() {
+  const v = localStorageGet('wallpaper') || 'padrao';
+  const box = $('#messages');
+  if (v.startsWith('data:')) { box.style.setProperty('--wall', `url("${v}") center / cover, #e5ddd5`); box.style.setProperty('--wall-size', 'cover'); }
+  else { box.style.setProperty('--wall', (WALLS.find((w) => w.id === v) || WALLS[0]).bg); box.style.setProperty('--wall-size', v === 'desenhos' ? '160px 160px, auto' : 'auto'); }
+}
+function renderWalls() {
+  const cur = localStorageGet('wallpaper') || 'padrao';
+  $('#wallGrid').innerHTML = WALLS.map((w) => `<button type="button" class="wall-opt ${cur === w.id ? 'on' : ''}" data-wall="${w.id}" style="background:${w.bg.replace(/"/g, '&quot;')};${w.id === 'desenhos' ? 'background-size:160px 160px,auto' : ''}"><span>${w.name}</span></button>`).join('')
+    + (cur.startsWith('data:') ? `<button type="button" class="wall-opt on" data-wall="custom" style="background-image:url('${cur}')"><span>Sua foto</span></button>` : '');
+}
+function openWall() { renderWalls(); $('#wallMsg').textContent = ''; $('#wallDlg').showModal(); }
+$('#btnWall').onclick = openWall;
+$('#wallGrid').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-wall]');
+  if (!b || b.dataset.wall === 'custom') return;
+  localStorageSet('wallpaper', b.dataset.wall); applyWall(); renderWalls();
+});
+$('#wallFile').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const img = new Image();
+  img.onload = () => {
+    // Reduz a foto para caber no aparelho (máx. 1280 px)
+    const scale = Math.min(1, 1280 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const data = c.toDataURL('image/jpeg', 0.75);
+    URL.revokeObjectURL(img.src);
+    if (!localStorageSet('wallpaper', data)) { $('#wallMsg').textContent = 'Não foi possível guardar esta foto neste aparelho. Tente uma menor.'; return; }
+    applyWall(); renderWalls(); $('#wallMsg').textContent = 'Foto aplicada!';
+  };
+  img.onerror = () => { $('#wallMsg').textContent = 'Não consegui abrir esta imagem.'; };
+  img.src = URL.createObjectURL(file);
+  e.target.value = '';
+});
+applyWall();
