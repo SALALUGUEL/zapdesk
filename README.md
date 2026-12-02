@@ -10,6 +10,8 @@ Um número de WhatsApp atendido por vários usuários num painel web, com Claude
 - Assinatura automática com o nome do atendente (`*Ana:*`), que pode ser desligada.
 - Recebe e envia texto, imagens, áudio, vídeo, documentos e figurinhas. Localização e contatos chegam como texto.
 - Respostas rápidas cadastradas pelo administrador.
+- **Notas internas** dentro da conversa: recados que só a equipe vê, com fundo amarelo. O cliente nunca recebe.
+- **Chat da equipe** (botão 👥): canal Geral e conversas diretas entre atendentes, com notificação.
 - Iniciar conversa com um número novo (confere se o número tem WhatsApp e acerta o 9º dígito).
 - Atualização em tempo real e notificação no navegador.
 - Funciona no celular (layout responsivo).

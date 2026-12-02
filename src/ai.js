@@ -37,9 +37,11 @@ function transcript(chatId, limit = 40) {
     ) ORDER BY ts ASC`).all(chatId, limit);
 
   return rows.map((m) => {
-    const who = m.from_me ? `Atendente${m.user_name ? ` (${m.user_name})` : ''}` : `Cliente${m.author ? ` (${m.author})` : ''}`;
+    const who = m.type === 'note'
+      ? `Nota interna da equipe, o cliente não viu${m.user_name ? ` (${m.user_name})` : ''}`
+      : m.from_me ? `Atendente${m.user_name ? ` (${m.user_name})` : ''}` : `Cliente${m.author ? ` (${m.author})` : ''}`;
     const when = new Date(m.ts * 1000).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
-    const text = [m.type !== 'text' ? TYPE_LABEL[m.type] : '', m.body || ''].filter(Boolean).join(' ');
+    const text = [m.type !== 'text' && m.type !== 'note' ? TYPE_LABEL[m.type] : '', m.body || ''].filter(Boolean).join(' ');
     return `[${when}] ${who}: ${text}`;
   }).join('\n');
 }

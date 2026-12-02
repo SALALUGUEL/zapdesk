@@ -112,3 +112,20 @@ body:not(.is-admin) #adminTabs button:not([data-pane=panePass]) { display: none;
   .messages { padding: 12px; }
   .composer-tools { flex-wrap: wrap; }
 }
+
+/* notas internas */
+.msg.note { align-self: center; max-width: min(80%, 560px); background: #fff3c4; border: 1px dashed #d4a72c; }
+.msg.note .who { color: #8a5a00; }
+.note-toggle[aria-pressed="true"] { background: #fff3c4; border-color: #d4a72c; color: #6b4500; }
+.composer.note-mode textarea { background: #fffbea; border-color: #d4a72c; }
+.note-hint { font-size: 12px; color: #6b4500; background: #fff3c4; padding: 4px 8px; border-radius: 6px; }
+
+/* chat da equipe */
+.team-btn { position: relative; }
+.tbadge { position: absolute; top: 0; right: -2px; background: #25d366; color: #fff; border-radius: 9px; min-width: 18px; height: 18px; font-size: 11px; line-height: 18px; font-weight: 700; padding: 0 4px; }
+.team-side { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.team-side-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.team-msgs { background: #eef1f4; }
+.msg.team-in { align-self: flex-start; background: #fff; }
+.msg.team-out { align-self: flex-end; background: #d9ecff; }
+.avatar.geral { background: var(--green); color: #fff; }

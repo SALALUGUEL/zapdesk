@@ -11,6 +11,7 @@ import { bus, getChat, getMessage, recordMessage, updateChat, systemNote } from 
 import * as wa from './whatsapp.js';
 import * as ai from './ai.js';
 import * as push from './push.js';
+import * as team from './team.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -66,7 +67,7 @@ app.post('/api/logout', (req, res) => {
   res.json({ ok: true });
 });
 
-app.get('/api/me', auth, (req, res) => res.json({ ...req.user, ai: ai.aiEnabled(), whatsapp: wa.getState() }));
+app.get('/api/me', auth, (req, res) => res.json({ ...req.user, ai: ai.aiEnabled(), whatsapp: wa.getState(), team_unread: team.totalUnread(req.user.id) }));
 
 // ---------- conversas ----------
 app.get('/api/chats', auth, (req, res) => {
@@ -195,6 +196,32 @@ app.post('/api/chats/:id/close', auth, (req, res) => {
   res.json(getChat(chat.id));
 });
 
+// Nota interna: fica na conversa, só a equipe vê, nunca vai para o cliente
+app.post('/api/chats/:id/notes', auth, wrap(async (req, res) => {
+  const chat = getChat(req.params.id);
+  if (!chat) throw new Error('Conversa não encontrada');
+  const text = String(req.body.text || '').trim().slice(0, 4000);
+  if (!text) throw new Error('Nota vazia');
+  const id = `note-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+  db.prepare(`INSERT INTO messages (id, chat_id, from_me, user_id, type, body, ts) VALUES (?, ?, 1, ?, 'note', ?, ?)`)
+    .run(id, chat.id, req.user.id, text, Math.floor(Date.now() / 1000));
+  const message = getMessage(id);
+  bus.emit('message', { chat: getChat(chat.id), message });
+  res.json(message);
+}));
+
+// ---------- chat da equipe ----------
+app.get('/api/team', auth, (req, res) => res.json(team.channels(req.user.id)));
+app.get('/api/team/:channel', auth, (req, res) => {
+  if (!team.members(req.params.channel, req.user.id)) return res.status(404).json({ error: 'Canal não encontrado' });
+  res.json(team.messages(req.params.channel, req.user.id));
+});
+app.post('/api/team/:channel', auth, wrap(async (req, res) => res.json(team.send(req.params.channel, req.user, req.body.text))));
+app.post('/api/team/:channel/read', auth, (req, res) => {
+  if (team.members(req.params.channel, req.user.id)) team.markRead(req.params.channel, req.user.id);
+  res.json({ ok: true });
+});
+
 app.post('/api/chats/:id/rename', auth, (req, res) => {
   res.json(updateChat(req.params.id, { name: String(req.body.name || '').trim() || null }));
 });
@@ -318,6 +345,11 @@ io.on('connection', (socket) => {
 });
 bus.on('message', (data) => io.emit('message', data));
 bus.on('chat', (chat) => io.emit('chat', chat));
+bus.on('team', ({ channel, message, recipients }) => {
+  for (const s of io.sockets.sockets.values()) {
+    if (recipients.includes(s.data.user.id)) s.emit('team', { channel, message });
+  }
+});
 bus.on('wa:status', (state) => {
   for (const s of io.sockets.sockets.values()) {
     s.emit('wa:status', s.data.user.role === 'admin' ? state : { ...state, qr: null });

@@ -78,8 +78,13 @@ async function start() {
   renderQuick();
   loadChats();
   setupPush();
-  const openId = new URLSearchParams(location.search).get('chat');
-  if (openId) { history.replaceState(null, '', '/'); openChat(openId).catch(() => {}); }
+  const params = new URLSearchParams(location.search);
+  const openId = params.get('chat');
+  const openTeamId = params.get('team');
+  if (openId || openTeamId) history.replaceState(null, '', '/');
+  if (openId) openChat(openId).catch(() => {});
+  if (openTeamId) openTeam(openTeamId).catch(() => {});
+  loadTeam().catch(() => {});
 
   socket = io();
   socket.on('wa:status', renderWa);
@@ -94,7 +99,15 @@ async function start() {
     upsertChat(chat);
     if (state.current?.id === chat.id) { state.current = chat; renderHeader(); }
   });
-  socket.on('connect', loadChats);
+  socket.on('connect', () => { loadChats(); loadTeam().catch(() => {}); });
+  socket.on('team', ({ channel, message }) => {
+    if (state.teamCurrent === channel && !document.hidden) {
+      appendTeamMessage(message);
+      api(`/api/team/${encodeURIComponent(channel)}/read`, { method: 'POST' }).catch(() => {});
+    }
+    clearTimeout(state.teamTimer);
+    state.teamTimer = setTimeout(() => loadTeam().catch(() => {}), 300);
+  });
 }
 
 // ---------------- notificações (Web Push) ----------------
@@ -145,6 +158,7 @@ $('#btnBell').onclick = () => action(async () => {
 });
 navigator.serviceWorker?.addEventListener('message', (e) => {
   if (e.data?.type === 'open-chat' && e.data.chatId) openChat(e.data.chatId).catch(() => {});
+  if (e.data?.type === 'open-team' && e.data.team) openTeam(e.data.team).catch(() => {});
 });
 
 // ---------------- WhatsApp status ----------------
@@ -221,6 +235,9 @@ $('#chatList').addEventListener('click', (e) => {
 async function openChat(id) {
   const { chat, messages } = await api(`/api/chats/${encodeURIComponent(id)}/messages`);
   state.current = chat;
+  state.teamCurrent = null;
+  $('#teamView').classList.add('hidden');
+  if (state.noteMode) setNoteMode(false);
   $('#emptyState').classList.add('hidden');
   $('#convView').classList.remove('hidden');
   $('#conversation').classList.add('open');
@@ -253,6 +270,9 @@ function appendMessage(m) {
   if (m.type === 'system') {
     div.className = 'msg system';
     div.textContent = `${m.body} · ${fullTime(m.ts)}`;
+  } else if (m.type === 'note') {
+    div.className = 'msg note';
+    div.innerHTML = `<div class="who">📝 Nota interna${m.user_name ? ` · ${esc(m.user_name)}` : ''}</div><div class="body">${fmt(m.body)}</div><div class="ts">${fullTime(m.ts)}</div>`;
   } else {
     div.className = `msg ${m.from_me ? 'out' : 'in'}`;
     const src = m.media_file ? `/media/${encodeURIComponent(m.media_file)}` : null;
@@ -338,6 +358,15 @@ $('#text').addEventListener('keydown', (e) => {
 $('#composer').addEventListener('submit', (e) => {
   e.preventDefault();
   const text = $('#text').value.trim();
+  if (state.noteMode) {
+    if (!text) return;
+    return action(async () => {
+      const msg = await api(chatUrl('notes'), { method: 'POST', body: { text } });
+      appendMessage(msg);
+      $('#text').value = '';
+      setNoteMode(false);
+    });
+  }
   if (!text && !state.file) return;
   action(async () => {
     const fd = new FormData();
@@ -352,6 +381,107 @@ $('#composer').addEventListener('submit', (e) => {
       $('#rmFile')?.click();
     } finally { btn.disabled = false; }
   });
+});
+
+// ---------------- nota interna ----------------
+function setNoteMode(on) {
+  state.noteMode = on;
+  $('#btnNote').setAttribute('aria-pressed', String(on));
+  $('#composer').classList.toggle('note-mode', on);
+  $('#noteHint').classList.toggle('hidden', !on);
+  $('#text').placeholder = on ? 'Escreva a nota interna (só a equipe vê)' : 'Digite a mensagem (Enter envia, Shift+Enter quebra linha)';
+  $('#composer button[type=submit]').textContent = on ? 'Salvar nota' : 'Enviar';
+  $('#text').focus();
+}
+$('#btnNote').onclick = () => setNoteMode(!state.noteMode);
+
+// ---------------- chat da equipe ----------------
+async function loadTeam() {
+  state.teamChannels = await api('/api/team');
+  const total = state.teamChannels.reduce((n, c) => n + c.unread, 0);
+  $('#teamBadge').textContent = total > 99 ? '99+' : total;
+  $('#teamBadge').classList.toggle('hidden', !total);
+  renderTeamList();
+}
+function renderTeamList() {
+  $('#teamList').innerHTML = (state.teamChannels || []).map((c) => `
+    <li data-team="${esc(c.id)}" class="${state.teamCurrent === c.id ? 'active' : ''}">
+      <div class="avatar ${c.kind === 'geral' ? 'geral' : ''}">${c.kind === 'geral' ? '👥' : esc(c.name.slice(0, 1).toUpperCase())}</div>
+      <div class="li-body">
+        <div class="li-top"><strong>${esc(c.name)}</strong><small>${c.last ? time(c.last.ts) : ''}</small></div>
+        <div class="li-bottom">
+          <span class="preview">${c.last ? esc(`${c.kind === 'geral' ? `${c.last.user_name || ''}: ` : ''}${c.last.body}`) : '<em>Nenhuma mensagem</em>'}</span>
+          ${c.unread ? `<span class="unread">${c.unread}</span>` : ''}
+        </div>
+      </div>
+    </li>`).join('');
+}
+function showTeamSide(on) {
+  state.mode = on ? 'team' : 'chats';
+  $('#teamSide').classList.toggle('hidden', !on);
+  ['#tabs', '#search', '#chatList'].forEach((s) => $(s).classList.toggle('hidden', on));
+  if (on) loadTeam();
+}
+$('#btnTeam').onclick = () => showTeamSide(state.mode !== 'team');
+$('#btnTeamClose').onclick = () => { showTeamSide(false); closeTeamView(); };
+$('#teamList').addEventListener('click', (e) => {
+  const li = e.target.closest('li[data-team]');
+  if (li) openTeam(li.dataset.team);
+});
+async function openTeam(channel) {
+  if (state.mode !== 'team') showTeamSide(true);
+  const msgs = await api(`/api/team/${encodeURIComponent(channel)}`);
+  state.teamCurrent = channel;
+  state.current = null;
+  $('#emptyState').classList.add('hidden');
+  $('#convView').classList.add('hidden');
+  $('#teamView').classList.remove('hidden');
+  $('#conversation').classList.add('open');
+  const ch = (state.teamChannels || []).find((c) => c.id === channel);
+  $('#teamTitle').textContent = ch?.name || 'Equipe';
+  $('#teamInfo').textContent = channel === 'geral' ? 'Todos os atendentes veem' : 'Conversa direta, só vocês dois veem';
+  $('#teamMsgs').innerHTML = '';
+  msgs.forEach(appendTeamMessage);
+  loadTeam();
+  renderList();
+  $('#teamText').focus();
+}
+function closeTeamView() {
+  state.teamCurrent = null;
+  $('#teamView').classList.add('hidden');
+  $('#conversation').classList.remove('open');
+  if (!state.current) $('#emptyState').classList.remove('hidden');
+  renderTeamList();
+}
+$('#btnTeamBack').onclick = closeTeamView;
+function appendTeamMessage(m) {
+  const box = $('#teamMsgs');
+  if ($(`[data-tid="${m.id}"]`, box)) return;
+  const mine = m.user_id === state.me.id;
+  const div = document.createElement('div');
+  div.dataset.tid = m.id;
+  div.className = `msg ${mine ? 'team-out' : 'team-in'}`;
+  div.innerHTML = `${!mine ? `<div class="who">${esc(m.user_name || 'Usuário removido')}</div>` : ''}<div class="body">${fmt(m.body)}</div><div class="ts">${fullTime(m.ts)}</div>`;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+$('#teamText').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#teamComposer').requestSubmit(); }
+});
+$('#teamComposer').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = $('#teamText').value.trim();
+  if (!text || !state.teamCurrent) return;
+  action(async () => {
+    const m = await api(`/api/team/${encodeURIComponent(state.teamCurrent)}`, { method: 'POST', body: { text } });
+    appendTeamMessage(m);
+    $('#teamText').value = '';
+  });
+});
+
+// Ao voltar para o app, recarrega o canal aberto (mensagens que chegaram em segundo plano)
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && state.teamCurrent) openTeam(state.teamCurrent).catch(() => {});
 });
 
 // ---------------- nova conversa ----------------

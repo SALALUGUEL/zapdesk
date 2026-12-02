@@ -36,6 +36,7 @@
           <span id="waBadge" class="badge">…</span>
         </div>
         <div class="row">
+          <button class="icon team-btn" id="btnTeam" title="Chat da equipe">👥<span id="teamBadge" class="tbadge hidden"></span></button>
           <button class="icon" id="btnBell" title="Ativar notificações">🔕</button>
           <button class="icon" id="btnNew" title="Nova conversa">＋</button>
           <button class="icon" id="btnAdmin" title="Configurações">⚙</button>
@@ -50,6 +51,10 @@
       </nav>
       <input id="search" class="search" placeholder="Buscar nome, número ou mensagem" />
       <ul id="chatList" class="chat-list"></ul>
+      <div id="teamSide" class="team-side hidden">
+        <div class="team-side-head"><button class="btn small" id="btnTeamClose">← Conversas</button><strong>Equipe</strong></div>
+        <ul id="teamList" class="chat-list"></ul>
+      </div>
     </aside>
 
     <main class="conversation" id="conversation">
@@ -75,13 +80,28 @@
             <select id="quickSel"><option value="">Respostas rápidas</option></select>
             <input id="aiInstruction" placeholder="Orientação para a IA (opcional): ex. oferecer visita sábado" />
             <button type="button" class="btn ai" id="btnSuggest">✨ Sugerir resposta</button>
+            <button type="button" class="btn note-toggle" id="btnNote" aria-pressed="false" title="Escrever um recado que só a equipe vê">📝 Nota interna</button>
           </div>
+          <div class="note-hint hidden" id="noteHint">Nota interna: só a equipe vê. O cliente <b>não</b> recebe.</div>
           <div class="composer-main">
             <label class="icon attach" title="Anexar arquivo">📎<input type="file" id="fileInput" hidden /></label>
             <textarea id="text" rows="2" placeholder="Digite a mensagem (Enter envia, Shift+Enter quebra linha)"></textarea>
             <button class="btn primary" type="submit">Enviar</button>
           </div>
           <div id="fileChip" class="file-chip hidden"></div>
+        </form>
+      </div>
+      <div class="conv hidden" id="teamView">
+        <header class="conv-head">
+          <button class="icon back" id="btnTeamBack" title="Voltar">←</button>
+          <div class="conv-title"><strong id="teamTitle"></strong><small class="muted" id="teamInfo"></small></div>
+        </header>
+        <div class="messages team-msgs" id="teamMsgs"></div>
+        <form class="composer" id="teamComposer">
+          <div class="composer-main">
+            <textarea id="teamText" rows="2" placeholder="Mensagem para a equipe (Enter envia)"></textarea>
+            <button class="btn primary" type="submit">Enviar</button>
+          </div>
         </form>
       </div>
     </main>

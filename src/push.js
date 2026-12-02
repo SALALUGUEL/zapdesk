@@ -36,7 +36,7 @@ export function unsubscribe(endpoint) {
 const PREVIEW = { image: '📷 Imagem', audio: '🎤 Áudio', video: '🎬 Vídeo', document: '📄 Documento', sticker: '🏷️ Figurinha' };
 const proxy = process.env.HTTPS_PROXY || process.env.https_proxy || undefined;
 
-async function notifyUsers(userIds, payload) {
+export async function notifyUsers(userIds, payload) {
   if (!userIds.length) return;
   const subs = db.prepare(`SELECT * FROM push_subscriptions WHERE user_id IN (${userIds.map(() => '?').join(',')})`).all(...userIds);
   await Promise.all(subs.map(async (s) => {
@@ -51,7 +51,7 @@ async function notifyUsers(userIds, payload) {
 }
 
 bus.on('message', ({ chat, message }) => {
-  if (message.from_me || message.type === 'system') return;
+  if (message.from_me || message.type === 'system' || message.type === 'note') return;
   // Conversa com dono: avisa só o responsável. Na fila: avisa todos os atendentes ativos.
   const userIds = chat.status === 'atendimento' && chat.assigned_to
     ? [chat.assigned_to]
@@ -60,4 +60,11 @@ bus.on('message', ({ chat, message }) => {
   const body = [message.author ? `${message.author}:` : '', message.body || PREVIEW[message.type] || 'Nova mensagem']
     .filter(Boolean).join(' ').slice(0, 180);
   notifyUsers(userIds, { title: who, body, chatId: chat.id }).catch((err) => console.error(err));
+});
+
+// Chat da equipe: avisa os outros participantes do canal
+bus.on('team', ({ channel, message, recipients, sender }) => {
+  const others = recipients.filter((id) => id !== sender.id);
+  const title = channel === 'geral' ? `Equipe · ${sender.name}` : `${sender.name} (mensagem direta)`;
+  notifyUsers(others, { title, body: message.body.slice(0, 180), team: channel }).catch((err) => console.error(err));
 });
