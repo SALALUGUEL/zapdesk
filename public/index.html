@@ -29,26 +29,31 @@
 
   <!-- APP -->
   <section id="app" class="app hidden">
+    <!-- Menu: barra lateral no computador, barra de abas embaixo no celular -->
+    <nav class="rail" id="rail" aria-label="Menu principal">
+      <div class="rail-brand" title="ZapDesk">Z</div>
+      <div id="tabs" class="rail-group">
+        <button class="rail-btn active" data-filter="fila" title="Conversas esperando atendimento"><span class="ri">📥</span><span class="rl">Fila</span><span class="rc" data-count="fila"></span></button>
+        <button class="rail-btn" data-filter="minhas" title="Conversas que você está atendendo"><span class="ri">🙋</span><span class="rl">Minhas</span><span class="rc" data-count="minhas"></span></button>
+        <button class="rail-btn" data-filter="todas" title="Todas as conversas em aberto"><span class="ri">💬</span><span class="rl">Todas</span><span class="rc" data-count="todas"></span></button>
+        <button class="rail-btn desk-only" data-filter="fechadas" title="Atendimentos finalizados"><span class="ri">✅</span><span class="rl">Fechadas</span></button>
+      </div>
+      <button class="rail-btn" id="btnTeam" title="Chat da equipe"><span class="ri">👥</span><span class="rl">Equipe</span><span class="rc hidden" id="teamBadge"></span></button>
+      <button class="rail-btn desk-only" id="btnNew" title="Iniciar conversa com um número"><span class="ri">➕</span><span class="rl">Nova</span></button>
+      <div class="rail-spacer"></div>
+      <button class="rail-btn desk-only" id="btnBell" title="Ativar notificações"><span class="ri">🔕</span><span class="rl">Avisos</span></button>
+      <button class="rail-btn desk-only" id="btnAdmin" title="Configurações"><span class="ri">⚙️</span><span class="rl">Ajustes</span></button>
+      <button class="rail-btn desk-only" id="btnLogout" title="Sair"><span class="ri">🚪</span><span class="rl">Sair</span></button>
+      <button class="rail-btn mob-only" id="btnMore" title="Mais opções"><span class="ri">☰</span><span class="rl">Mais</span></button>
+    </nav>
+
     <aside class="sidebar">
       <header class="side-head">
-        <div>
-          <strong id="meName"></strong>
-          <span id="waBadge" class="badge">…</span>
-        </div>
-        <div class="row">
-          <button class="icon team-btn" id="btnTeam" title="Chat da equipe">👥<span id="teamBadge" class="tbadge hidden"></span></button>
-          <button class="icon" id="btnBell" title="Ativar notificações">🔕</button>
-          <button class="icon" id="btnNew" title="Nova conversa">＋</button>
-          <button class="icon" id="btnAdmin" title="Configurações">⚙</button>
-          <button class="icon" id="btnLogout" title="Sair" style="font-size:13px">Sair</button>
+        <div class="side-title">
+          <strong id="listTitle">Fila</strong>
+          <small><span id="meName"></span> · <span id="waBadge" class="badge">…</span></small>
         </div>
       </header>
-      <nav class="tabs" id="tabs">
-        <button data-filter="fila" class="active">Fila <span data-count="fila"></span></button>
-        <button data-filter="minhas">Minhas <span data-count="minhas"></span></button>
-        <button data-filter="todas">Todas <span data-count="todas"></span></button>
-        <button data-filter="fechadas">Fechadas</button>
-      </nav>
       <input id="search" class="search" placeholder="Buscar nome, número ou mensagem" />
       <ul id="chatList" class="chat-list"></ul>
       <div id="teamSide" class="team-side hidden">
@@ -67,7 +72,8 @@
             <small id="convInfo" class="muted"></small>
             <div id="convTags" class="tag-row"></div>
           </div>
-          <div class="row wrap">
+          <button class="icon mob-only" id="btnActions" title="Ações da conversa" aria-expanded="false">⋯</button>
+          <div class="row wrap conv-actions" id="convActions">
             <button class="btn" id="btnTake">Assumir</button>
             <select id="transferSel" title="Transferir"></select>
             <button class="btn" id="btnProfile" title="Dados do cliente e etiquetas">🪪 Ficha</button>
@@ -89,8 +95,9 @@
           <ul class="slash-menu hidden" id="slashMenu"></ul>
           <div class="note-hint hidden" id="noteHint">Nota interna: só a equipe vê. O cliente <b>não</b> recebe.</div>
           <div class="composer-main">
+            <button type="button" class="icon mob-only tools-btn" id="btnTools" title="Respostas rápidas, IA, agendar e nota" aria-expanded="false">＋</button>
             <label class="icon attach" title="Anexar arquivo">📎<input type="file" id="fileInput" hidden /></label>
-            <textarea id="text" rows="2" placeholder="Digite a mensagem (Enter envia, Shift+Enter quebra linha)"></textarea>
+            <textarea id="text" rows="2" placeholder="Digite a mensagem…" title="Enter envia · Shift+Enter quebra linha · / abre as respostas rápidas"></textarea>
             <button class="btn primary" type="submit">Enviar</button>
           </div>
           <div id="fileChip" class="file-chip hidden"></div>
@@ -337,6 +344,18 @@
       <p id="schedMsg" class="error"></p>
       <div><div class="muted small-label">Agendadas nesta conversa</div><ul id="schedList" class="plain"></ul></div>
     </form>
+  </dialog>
+
+  <!-- MAIS OPÇÕES (celular) -->
+  <dialog id="moreDlg" class="dlg small">
+    <header class="dlg-head"><strong>Mais opções</strong><button class="icon" data-close>✕</button></header>
+    <div class="sheet-list">
+      <button type="button" data-more="fechadas">✅ Conversas fechadas</button>
+      <button type="button" data-more="new">➕ Nova conversa</button>
+      <button type="button" data-more="bell" id="moreBell">🔕 Ativar notificações</button>
+      <button type="button" data-more="admin">⚙️ Configurações</button>
+      <button type="button" data-more="logout">🚪 Sair</button>
+    </div>
   </dialog>
 
   <!-- MODAL NOVA CONVERSA -->

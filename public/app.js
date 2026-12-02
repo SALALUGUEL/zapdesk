@@ -133,8 +133,10 @@ async function setupPush() {
   const sub = await currentSub().catch(() => null);
   const on = !!sub && Notification.permission === 'granted';
   if (on) api('/api/push/subscribe', { method: 'POST', body: sub.toJSON() }).catch(() => {}); // garante o vínculo com o usuário atual
-  bell.textContent = on ? '🔔' : '🔕';
+  $('.ri', bell).textContent = on ? '🔔' : '🔕';
+  bell.dataset.on = on ? '1' : '';
   bell.title = on ? 'Notificações ativadas (clique para desativar)' : 'Ativar notificações';
+  $('#moreBell').textContent = on ? '🔔 Notificações ativadas (desativar)' : '🔕 Ativar notificações';
 }
 $('#btnBell').onclick = () => {
   if (!pushSupported()) {
@@ -153,7 +155,7 @@ $('#btnBell').onclick = () => {
         : 'As notificações estão bloqueadas para este site. Libere nas configurações do navegador (cadeado ao lado do endereço) e toque no sino de novo.');
     }
     const existing = await currentSub();
-    if (existing && $('#btnBell').textContent === '🔔') {
+    if (existing && $('#btnBell').dataset.on === '1') {
       await api('/api/push/unsubscribe', { method: 'POST', body: { endpoint: existing.endpoint } });
       await existing.unsubscribe();
       return setupPush();
@@ -189,18 +191,54 @@ function renderWa(s) {
 // ---------------- lista de conversas ----------------
 let searchTimer;
 $('#search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(loadChats, 250); });
-$$('#tabs button').forEach((b) => b.onclick = () => {
-  $$('#tabs button').forEach((x) => x.classList.toggle('active', x === b));
-  state.filter = b.dataset.filter;
+const FILTER_TITLES = { fila: 'Fila', minhas: 'Minhas conversas', todas: 'Todas em aberto', fechadas: 'Fechadas' };
+function selectFilter(filter) {
+  if (state.mode === 'team') { showTeamSide(false); closeTeamView(); }
+  $$('#tabs button').forEach((x) => x.classList.toggle('active', x.dataset.filter === filter));
+  $('#btnTeam').classList.remove('active');
+  state.filter = filter;
+  $('#listTitle').textContent = FILTER_TITLES[filter];
   loadChats();
+}
+$$('#tabs button').forEach((b) => b.onclick = () => selectFilter(b.dataset.filter));
+
+// Celular: "Mais" abre as opções que não cabem na barra de baixo
+$('#btnMore').onclick = () => $('#moreDlg').showModal();
+$('#moreDlg').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-more]');
+  if (!b) return;
+  $('#moreDlg').close();
+  const act = b.dataset.more;
+  if (act === 'fechadas') selectFilter('fechadas');
+  else ({ new: '#btnNew', bell: '#btnBell', admin: '#btnAdmin', logout: '#btnLogout' })[act] && $(({ new: '#btnNew', bell: '#btnBell', admin: '#btnAdmin', logout: '#btnLogout' })[act]).click();
 });
+
+// Celular: ações da conversa no menu ⋯ e ferramentas de escrita no ＋
+$('#btnActions').onclick = (e) => {
+  e.stopPropagation();
+  const open = $('#convActions').classList.toggle('open');
+  $('#btnActions').setAttribute('aria-expanded', String(open));
+};
+$('#convActions').addEventListener('click', (e) => { if (e.target.closest('button')) $('#convActions').classList.remove('open'); });
+$('#transferSel').addEventListener('change', () => $('#convActions').classList.remove('open'));
+document.addEventListener('click', (e) => { if (!e.target.closest('#convActions, #btnActions')) $('#convActions').classList.remove('open'); });
+$('#btnTools').onclick = () => {
+  const open = $('#composer').classList.toggle('tools-open');
+  $('#btnTools').setAttribute('aria-expanded', String(open));
+  $('#btnTools').textContent = open ? '✕' : '＋';
+};
+function closeTools() {
+  $('#composer').classList.remove('tools-open');
+  $('#btnTools').textContent = '＋';
+  $('#btnTools').setAttribute('aria-expanded', 'false');
+}
 
 async function loadChats() {
   const { chats, counts } = await api(`/api/chats?filter=${state.filter}&q=${encodeURIComponent($('#search').value)}`);
   state.chats = chats;
   for (const [k, v] of Object.entries(counts)) {
     const el = $(`[data-count="${k}"]`);
-    if (el) el.textContent = v ? `(${v})` : '';
+    if (el) el.textContent = v ? (v > 99 ? '99+' : v) : '';
   }
   renderList();
 }
@@ -251,6 +289,8 @@ async function openChat(id) {
   $('#teamView').classList.add('hidden');
   if (state.noteMode) setNoteMode(false);
   setReply(null);
+  closeTools();
+  $('#convActions').classList.remove('open');
   $('#emptyState').classList.add('hidden');
   $('#convView').classList.remove('hidden');
   $('#conversation').classList.add('open');
@@ -560,7 +600,7 @@ function setNoteMode(on) {
   $('#btnNote').setAttribute('aria-pressed', String(on));
   $('#composer').classList.toggle('note-mode', on);
   $('#noteHint').classList.toggle('hidden', !on);
-  $('#text').placeholder = on ? 'Escreva a nota interna (só a equipe vê)' : 'Digite a mensagem (Enter envia, Shift+Enter quebra linha)';
+  $('#text').placeholder = on ? 'Escreva a nota interna (só a equipe vê)' : 'Digite a mensagem…';
   $('#composer button[type=submit]').textContent = on ? 'Salvar nota' : 'Enviar';
   $('#text').focus();
 }
@@ -590,7 +630,10 @@ function renderTeamList() {
 function showTeamSide(on) {
   state.mode = on ? 'team' : 'chats';
   $('#teamSide').classList.toggle('hidden', !on);
-  ['#tabs', '#search', '#chatList'].forEach((s) => $(s).classList.toggle('hidden', on));
+  ['#search', '#chatList'].forEach((s) => $(s).classList.toggle('hidden', on));
+  $('#btnTeam').classList.toggle('active', on);
+  $$('#tabs button').forEach((x) => x.classList.toggle('active', !on && x.dataset.filter === state.filter));
+  $('#listTitle').textContent = on ? 'Equipe' : FILTER_TITLES[state.filter];
   if (on) loadTeam();
 }
 $('#btnTeam').onclick = () => showTeamSide(state.mode !== 'team');
