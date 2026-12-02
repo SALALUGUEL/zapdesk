@@ -63,6 +63,16 @@ const DEFAULT_SETTINGS = {
   sign_messages: '1',
   include_groups: '0',
   ai_model: 'economico',
+  // Robô de atendimento
+  menu_enabled: '1',
+  menu_text: 'Olá! Bem-vindo(a) à SAL Aluguel de Carros. Para agilizar seu atendimento, digite o número do setor:',
+  msg_dept_chosen: 'Certo! Você será atendido pelo setor *{setor}*. Aguarde um momento, por favor.',
+  hours_enabled: '1',
+  hours: JSON.stringify({ days: [1, 2, 3, 4, 5], start: '08:00', end: '18:00' }),
+  timezone: 'America/Cuiaba',
+  msg_after_hours: 'Nosso horário de atendimento é de segunda a sexta, das 8h às 18h. Recebemos sua mensagem e responderemos assim que possível.',
+  closing_enabled: '1',
+  msg_closing: 'Atendimento finalizado. Obrigado por falar com a SAL Aluguel de Carros! Se precisar, é só mandar uma nova mensagem.',
 };
 for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
   db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)').run(key, value);
@@ -72,6 +82,27 @@ for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
 if (!db.prepare('PRAGMA table_info(messages)').all().some((c) => c.name === 'author')) {
   db.exec('ALTER TABLE messages ADD COLUMN author TEXT');
 }
+
+// Setores (iguais ao menu antigo do MegaZap) e quem atende cada um
+db.exec(`
+CREATE TABLE IF NOT EXISTS departments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  active INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS user_departments (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  department_id INTEGER NOT NULL REFERENCES departments(id) ON DELETE CASCADE,
+  PRIMARY KEY (user_id, department_id)
+);`);
+if (db.prepare('SELECT COUNT(*) AS n FROM departments').get().n === 0) {
+  ['Comercial', 'Licitação', 'Financeiro', 'Frota (Suporte/Manutenção Veículos)', 'Recursos Humanos', 'Jurídico']
+    .forEach((name, i) => db.prepare('INSERT INTO departments (name, position) VALUES (?, ?)').run(name, i + 1));
+}
+const chatCols = db.prepare('PRAGMA table_info(chats)').all().map((c) => c.name);
+if (!chatCols.includes('department_id')) db.exec('ALTER TABLE chats ADD COLUMN department_id INTEGER REFERENCES departments(id) ON DELETE SET NULL');
+if (!chatCols.includes('bot_state')) db.exec('ALTER TABLE chats ADD COLUMN bot_state TEXT');
 
 export function getSetting(key) {
   return db.prepare('SELECT value FROM settings WHERE key = ?').get(key)?.value ?? null;

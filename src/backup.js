@@ -1,0 +1,134 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { db, DATA_DIR, getSetting, setSetting } from './db.js';
+
+// Backup diário do banco (conversas, usuários, configurações):
+// cópia local dos últimos 14 dias + envio opcional para o Dropbox.
+// Fotos/áudios recebidos e a sessão do WhatsApp não entram (o WhatsApp se reconecta pelo código).
+
+const BACKUP_DIR = path.join(DATA_DIR, 'backups');
+fs.mkdirSync(BACKUP_DIR, { recursive: true });
+const KEEP_LOCAL = 14;
+
+function today() {
+  // Data no fuso da empresa (YYYY-MM-DD) e hora local
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: getSetting('timezone') || 'America/Cuiaba', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour), day: p.day };
+}
+
+/** Cria uma cópia consistente do banco (pode rodar com o sistema em uso). */
+export async function snapshot(file) {
+  await db.backup(file);
+  return file;
+}
+
+function pruneLocal() {
+  const files = fs.readdirSync(BACKUP_DIR).filter((f) => /^zapdesk-\d{4}-\d{2}-\d{2}\.db$/.test(f)).sort();
+  for (const f of files.slice(0, Math.max(0, files.length - KEEP_LOCAL))) fs.rmSync(path.join(BACKUP_DIR, f), { force: true });
+}
+
+// ---------- Dropbox (conexão por código, sem senha guardada) ----------
+const DBX_AUTH = 'https://www.dropbox.com/oauth2/authorize';
+const DBX_TOKEN = 'https://api.dropboxapi.com/oauth2/token';
+const DBX_UPLOAD = 'https://content.dropboxapi.com/2/files/upload';
+
+export const dropboxConnected = () => !!getSetting('dropbox_refresh_token');
+
+/** Passo 1: gera o link de autorização (PKCE: o app do Dropbox não precisa de senha secreta). */
+export function dropboxStart(appKey) {
+  const key = String(appKey || '').trim();
+  if (!/^[a-z0-9]{8,40}$/i.test(key)) throw new Error('Chave do app (App key) inválida. Copie de dropbox.com/developers › seu app › Settings.');
+  const verifier = crypto.randomBytes(48).toString('base64url');
+  const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+  setSetting('dropbox_app_key', key);
+  setSetting('dropbox_verifier', verifier);
+  const q = new URLSearchParams({ client_id: key, response_type: 'code', token_access_type: 'offline', code_challenge: challenge, code_challenge_method: 'S256' });
+  return `${DBX_AUTH}?${q}`;
+}
+
+/** Passo 2: troca o código colado pelo acesso permanente. */
+export async function dropboxFinish(code) {
+  const body = new URLSearchParams({
+    code: String(code || '').trim(), grant_type: 'authorization_code',
+    client_id: getSetting('dropbox_app_key') || '', code_verifier: getSetting('dropbox_verifier') || '',
+  });
+  const r = await fetch(DBX_TOKEN, { method: 'POST', body });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok || !data.refresh_token) throw new Error(`O Dropbox recusou o código (${data.error_description || data.error || r.status}). Gere um novo e tente de novo.`);
+  setSetting('dropbox_refresh_token', data.refresh_token);
+  setSetting('dropbox_verifier', '');
+  return true;
+}
+
+export function dropboxDisconnect() {
+  setSetting('dropbox_refresh_token', '');
+}
+
+async function dropboxAccessToken() {
+  const body = new URLSearchParams({ grant_type: 'refresh_token', refresh_token: getSetting('dropbox_refresh_token'), client_id: getSetting('dropbox_app_key') });
+  const r = await fetch(DBX_TOKEN, { method: 'POST', body });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok || !data.access_token) throw new Error(`Falha ao renovar acesso ao Dropbox (${data.error_description || data.error || r.status})`);
+  return data.access_token;
+}
+
+async function dropboxUpload(file, name) {
+  const token = await dropboxAccessToken();
+  const r = await fetch(DBX_UPLOAD, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/octet-stream',
+      'Dropbox-API-Arg': JSON.stringify({ path: `/${name}`, mode: 'overwrite', mute: true }),
+    },
+    body: fs.readFileSync(file),
+  });
+  if (!r.ok) throw new Error(`Falha ao enviar para o Dropbox (${r.status}: ${(await r.text()).slice(0, 200)})`);
+}
+
+// ---------- rotina ----------
+let running = false;
+
+export async function runBackup() {
+  if (running) throw new Error('Um backup já está em andamento');
+  running = true;
+  const { date, day } = today();
+  const file = path.join(BACKUP_DIR, `zapdesk-${date}.db`);
+  const result = { date, local: false, dropbox: null };
+  try {
+    await snapshot(file);
+    result.local = true;
+    pruneLocal();
+    if (dropboxConnected()) {
+      // Um arquivo por dia do mês: o Dropbox guarda sempre os últimos ~30 dias
+      await dropboxUpload(file, `zapdesk-dia-${day}.db`);
+      result.dropbox = 'ok';
+    }
+  } catch (err) {
+    result.error = err.message;
+    if (result.local && dropboxConnected()) result.dropbox = 'erro';
+    console.error('Backup:', err.message);
+  } finally {
+    running = false;
+  }
+  setSetting('last_backup', JSON.stringify({ ...result, at: new Date().toISOString() }));
+  return result;
+}
+
+export function status() {
+  let last = null;
+  try { last = JSON.parse(getSetting('last_backup') || 'null'); } catch { /* nenhum */ }
+  const local = fs.readdirSync(BACKUP_DIR).filter((f) => f.endsWith('.db')).sort().reverse();
+  return { last, local, dropbox_connected: dropboxConnected(), dropbox_app_key: getSetting('dropbox_app_key') || '' };
+}
+
+// Todo dia, a partir das 3h (horário da empresa), faz o backup uma vez
+setInterval(() => {
+  const { date, hour } = today();
+  let last = null;
+  try { last = JSON.parse(getSetting('last_backup') || 'null'); } catch { /* nenhum */ }
+  if (hour >= 3 && (last?.date !== date || last?.error) && !running) runBackup().catch(() => {});
+}, 15 * 60 * 1000).unref();

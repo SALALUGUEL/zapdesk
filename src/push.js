@@ -52,14 +52,32 @@ export async function notifyUsers(userIds, payload) {
 
 bus.on('message', ({ chat, message }) => {
   if (message.from_me || message.type === 'system' || message.type === 'note') return;
-  // Conversa com dono: avisa só o responsável. Na fila: avisa todos os atendentes ativos.
-  const userIds = chat.status === 'atendimento' && chat.assigned_to
-    ? [chat.assigned_to]
-    : db.prepare('SELECT id FROM users WHERE active = 1').all().map((u) => u.id);
+  if (chat.bot_state === 'awaiting') return; // cliente ainda escolhendo o setor no menu
+  // Conversa com dono: avisa só o responsável. Na fila: avisa quem atende aquele setor.
+  const userIds = chat.status === 'atendimento' && chat.assigned_to ? [chat.assigned_to] : queueUsers(chat.department_id);
   const who = chat.name || (chat.phone ? `+${chat.phone}` : 'Cliente');
   const body = [message.author ? `${message.author}:` : '', message.body || PREVIEW[message.type] || 'Nova mensagem']
     .filter(Boolean).join(' ').slice(0, 180);
   notifyUsers(userIds, { title: who, body, chatId: chat.id }).catch((err) => console.error(err));
+});
+
+/** Quem atende a fila de um setor: quem é do setor + quem não tem setor definido (atende tudo). */
+function queueUsers(departmentId) {
+  return db.prepare(`SELECT u.id FROM users u WHERE u.active = 1 AND (
+      NOT EXISTS (SELECT 1 FROM user_departments ud WHERE ud.user_id = u.id)
+      OR ? IS NULL
+      OR EXISTS (SELECT 1 FROM user_departments ud WHERE ud.user_id = u.id AND ud.department_id = ?))`)
+    .all(departmentId ?? null, departmentId ?? null).map((u) => u.id);
+}
+
+// Cliente escolheu o setor (ou foi transferido): avisa a fila daquele setor
+bus.on('queued', ({ chat }) => {
+  const who = chat.name || (chat.phone ? `+${chat.phone}` : 'Cliente');
+  // Mostra o que o cliente escreveu (pulando a resposta do menu, que é só um número)
+  const said = db.prepare("SELECT body FROM messages WHERE chat_id = ? AND from_me = 0 AND body IS NOT NULL ORDER BY ts DESC LIMIT 10")
+    .all(chat.id).map((m) => m.body).find((b) => !/^\s*\*?\d{1,2}\s*$/.test(b));
+  const body = `${chat.department_name ? `Setor ${chat.department_name}: ` : ''}${said || 'Nova conversa na fila'}`.slice(0, 180);
+  notifyUsers(queueUsers(chat.department_id), { title: who, body, chatId: chat.id }).catch((err) => console.error(err));
 });
 
 // Chat da equipe: avisa os outros participantes do canal

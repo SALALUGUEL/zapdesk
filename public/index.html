@@ -114,7 +114,9 @@
       <button data-pane="paneWa" class="active">WhatsApp</button>
       <button data-pane="paneUsers">Usuários</button>
       <button data-pane="paneQuick">Respostas rápidas</button>
+      <button data-pane="paneBot">Setores e robô</button>
       <button data-pane="paneSettings">IA e geral</button>
+      <button data-pane="paneBackup">Backup</button>
       <button data-pane="panePass">Minha senha</button>
     </nav>
     <div class="pane" id="paneWa">
@@ -166,6 +168,71 @@
         <button class="btn primary">Salvar</button>
         <p id="settingsMsg" class="muted"></p>
       </form>
+    </div>
+    <div class="pane hidden" id="paneBot">
+      <form id="botForm" class="grid">
+        <h4 class="pane-title">Menu de setores</h4>
+        <label class="check"><input type="checkbox" name="menu_enabled" /> Mostrar o menu de setores quando o cliente inicia uma conversa</label>
+        <label>Texto antes da lista de setores
+          <textarea name="menu_text" rows="2"></textarea>
+        </label>
+        <div>
+          <div class="muted small-label">Setores (o número é o que o cliente digita)</div>
+          <ul id="deptList" class="plain dept-list"></ul>
+          <div class="row"><input id="newDept" placeholder="Novo setor" /><button type="button" class="btn small" id="btnAddDept">Adicionar setor</button></div>
+        </div>
+        <label><span>Resposta quando o cliente escolhe o setor (<code>{setor}</code> vira o nome do setor)</span>
+          <textarea name="msg_dept_chosen" rows="2"></textarea>
+        </label>
+        <div id="menuPreview" class="menu-preview"></div>
+
+        <h4 class="pane-title">Horário de atendimento <small id="openNow" class="muted"></small></h4>
+        <label class="check"><input type="checkbox" name="hours_enabled" /> Avisar o cliente quando escrever fora do horário</label>
+        <div class="row wrap" id="hoursDays"></div>
+        <div class="row"><label>Das <input type="time" name="start" /></label><label>às <input type="time" name="end" /></label><span class="muted">(horário de Cuiabá)</span></div>
+        <label>Mensagem fora do horário
+          <textarea name="msg_after_hours" rows="3"></textarea>
+        </label>
+
+        <h4 class="pane-title">Encerramento</h4>
+        <label class="check"><input type="checkbox" name="closing_enabled" /> Enviar mensagem ao cliente quando o atendimento for finalizado</label>
+        <label>Mensagem de encerramento
+          <textarea name="msg_closing" rows="3"></textarea>
+        </label>
+        <button class="btn primary">Salvar</button>
+        <p id="botMsg" class="muted"></p>
+      </form>
+    </div>
+    <div class="pane hidden" id="paneBackup">
+      <div class="grid">
+        <h4 class="pane-title">Backup automático</h4>
+        <p class="muted" style="margin:0">Todo dia, a partir das 3h, o ZapDesk guarda uma cópia das conversas, usuários e configurações. Ficam as cópias dos últimos 14 dias no servidor. Fotos e áudios recebidos não entram na cópia.</p>
+        <p id="backupStatus" style="margin:0"></p>
+        <div class="row wrap">
+          <button type="button" class="btn" id="btnBackupNow">Fazer backup agora</button>
+          <a class="btn" id="btnBackupDownload" href="/api/backup/download">Baixar cópia agora</a>
+        </div>
+        <h4 class="pane-title">Cópia no Dropbox</h4>
+        <div id="dbxOn" class="hidden">
+          <p style="margin:0">✅ Conectado. Os backups vão para a pasta <b>Aplicativos › (nome do seu app)</b> no Dropbox, um arquivo por dia do mês.</p>
+          <button type="button" class="btn small danger" id="btnDbxOff">Desconectar Dropbox</button>
+        </div>
+        <div id="dbxOff">
+          <ol class="steps-list">
+            <li>Entre em <b>dropbox.com/developers/apps</b> e clique em <b>Create app</b>.</li>
+            <li>Escolha <b>Scoped access</b> › <b>App folder</b>, dê o nome <b>ZapDesk Backup SAL</b> e crie.</li>
+            <li>Na aba <b>Permissions</b>, marque <b>files.content.write</b> e clique em <b>Submit</b>.</li>
+            <li>Na aba <b>Settings</b>, copie a <b>App key</b> e cole abaixo.</li>
+          </ol>
+          <div class="row wrap"><input id="dbxKey" placeholder="App key" autocomplete="off" /><button type="button" class="btn" id="btnDbxStart">Conectar</button></div>
+          <div id="dbxCodeRow" class="hidden grid">
+            <p style="margin:0">Uma página do Dropbox foi aberta. Clique em <b>Continuar › Permitir</b>, copie o código que aparecer e cole aqui:</p>
+            <div class="row wrap"><input id="dbxCode" placeholder="Código do Dropbox" autocomplete="off" /><button type="button" class="btn primary" id="btnDbxFinish">Concluir</button></div>
+            <p class="muted" style="margin:0">Se a página não abriu, <a id="dbxLink" target="_blank" rel="noopener">clique aqui</a>.</p>
+          </div>
+        </div>
+        <p id="backupMsg" class="muted"></p>
+      </div>
     </div>
     <div class="pane hidden" id="panePass">
       <form id="passForm" class="grid">

@@ -74,7 +74,7 @@ async function start() {
   document.body.classList.toggle('is-admin', state.me.role === 'admin');
   if (!state.me.ai) { $('#btnSuggest').title = 'Cadastre a chave da Claude em Configurações'; }
   renderWa(state.me.whatsapp);
-  [state.users, state.quick] = await Promise.all([api('/api/users'), api('/api/quick-replies')]);
+  [state.users, state.quick, state.departments] = await Promise.all([api('/api/users'), api('/api/quick-replies'), api('/api/departments')]);
   renderQuick();
   loadChats();
   setupPush();
@@ -205,8 +205,9 @@ async function loadChats() {
   renderList();
 }
 
+const inMyQueue = (c) => state.me.role === 'admin' || !state.me.departments?.length || !c.department_id || state.me.departments.includes(c.department_id);
 function matchesFilter(c) {
-  if (state.filter === 'fila') return c.status === 'fila';
+  if (state.filter === 'fila') return c.status === 'fila' && !c.bot_state && inMyQueue(c);
   if (state.filter === 'minhas') return c.status === 'atendimento' && c.assigned_to === state.me.id;
   if (state.filter === 'todas') return c.status !== 'fechada';
   return c.status === 'fechada';
@@ -232,7 +233,7 @@ function renderList() {
           <span class="preview">${esc(c.last_message || '')}</span>
           ${c.unread ? `<span class="unread">${c.unread}</span>` : ''}
         </div>
-        ${c.assigned_name && state.filter !== 'minhas' ? `<small class="assigned">👤 ${esc(c.assigned_name)}</small>` : ''}
+        <div>${c.department_name ? `<span class="dept-chip">${esc(c.department_name)}</span>` : ''}${c.bot_state ? '<small class="waiting-bot">Escolhendo setor no menu…</small>' : ''}${c.assigned_name && state.filter !== 'minhas' ? `<small class="assigned">👤 ${esc(c.assigned_name)}</small>` : ''}</div>
       </div>
     </li>`).join('') || '<li class="muted none">Nenhuma conversa</li>';
 }
@@ -264,11 +265,12 @@ function renderHeader() {
   const c = state.current;
   $('#convName').textContent = chatName(c);
   const status = { fila: 'Na fila', atendimento: `Com ${c.assigned_name || '—'}`, fechada: 'Finalizada' }[c.status];
-  $('#convInfo').textContent = [fmtPhone(c.phone), status].filter(Boolean).join(' · ');
+  $('#convInfo').textContent = [fmtPhone(c.phone), c.department_name, c.bot_state ? 'Escolhendo setor no menu' : status].filter(Boolean).join(' · ');
   $('#btnTake').classList.toggle('hidden', c.status === 'atendimento' && c.assigned_to === state.me.id);
   $('#btnClose').classList.toggle('hidden', c.status === 'fechada');
   $('#transferSel').innerHTML = '<option value="">Transferir…</option><option value="fila">↩ Devolver para a fila</option>' +
-    state.users.filter((u) => u.active && u.id !== c.assigned_to).map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('');
+    `<optgroup label="Para um setor">${(state.departments || []).filter((d) => d.active).map((d) => `<option value="d${d.id}">${esc(d.name)}</option>`).join('')}</optgroup>` +
+    `<optgroup label="Para um colega">${state.users.filter((u) => u.active && u.id !== c.assigned_to).map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</optgroup>`;
 }
 
 function appendMessage(m) {
@@ -295,6 +297,7 @@ function appendMessage(m) {
     else if (m.type !== 'text' && !src) media = `<em class="muted">[${{ image: 'Imagem', audio: 'Áudio', video: 'Vídeo', document: 'Documento', sticker: 'Figurinha' }[m.type] || 'Mídia'} não disponível]</em>`;
     div.innerHTML = `
       ${m.from_me && m.user_name ? `<div class="who">${esc(m.user_name)}</div>` : ''}
+      ${m.from_me && !m.user_name && m.author ? `<div class="who">🤖 ${esc(m.author)}</div>` : ''}
       ${!m.from_me && m.author ? `<div class="who">${esc(m.author)}</div>` : ''}
       ${media}
       ${m.body ? `<div class="body">${fmt(m.body)}</div>` : ''}
@@ -310,14 +313,15 @@ async function action(fn) { try { await fn(); } catch (err) { alert(err.message)
 
 $('#btnTake').onclick = () => action(async () => { state.current = await api(chatUrl('assign'), { method: 'POST', body: {} }); renderHeader(); });
 $('#btnClose').onclick = () => action(async () => {
-  if (!confirm('Finalizar este atendimento?')) return;
+  if (!confirm('Finalizar este atendimento? O cliente recebe a mensagem de encerramento, se estiver ligada.')) return;
   await api(chatUrl('close'), { method: 'POST' });
   $('#btnBack').click();
 });
 $('#transferSel').onchange = (e) => action(async () => {
   const v = e.target.value; e.target.value = '';
   if (!v) return;
-  state.current = await api(chatUrl('assign'), { method: 'POST', body: { user_id: v === 'fila' ? null : Number(v) } });
+  const body = v === 'fila' ? { user_id: null } : v.startsWith('d') ? { department_id: Number(v.slice(1)) } : { user_id: Number(v) };
+  state.current = await api(chatUrl('assign'), { method: 'POST', body });
   renderHeader();
 });
 $('#convName').ondblclick = () => action(async () => {
@@ -527,7 +531,92 @@ $('#btnAdmin').onclick = async () => {
   $('#settingsForm [name=ai_model]').value = s.ai_model || 'economico';
   $('#settingsForm [name=anthropic_api_key]').value = '';
   $('#settingsForm [name=anthropic_api_key]').placeholder = s.has_api_key ? '•••••••• (chave cadastrada; cole outra para trocar)' : 'sk-ant-...';
+  fillBot(s);
+  renderBackup();
 };
+
+// ---------------- setores e robô ----------------
+const DAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+function fillBot(s) {
+  const f = $('#botForm');
+  for (const k of ['menu_enabled', 'hours_enabled', 'closing_enabled']) f[k].checked = !!s[k];
+  for (const k of ['menu_text', 'msg_dept_chosen', 'msg_after_hours', 'msg_closing']) f[k].value = s[k] || '';
+  f.start.value = s.hours?.start || '08:00';
+  f.end.value = s.hours?.end || '18:00';
+  $('#hoursDays').innerHTML = DAYS.map((d, i) => `<label class="check"><input type="checkbox" name="day" value="${i}" ${s.hours?.days?.includes(i) ? 'checked' : ''}/> ${d}</label>`).join('');
+  $('#openNow').textContent = s.open_now ? '· agora: dentro do horário' : '· agora: fora do horário';
+  renderDepts();
+}
+function renderDepts() {
+  $('#deptList').innerHTML = (state.departments || []).map((d) => `
+    <li><span class="num">${d.position}</span><input type="text" value="${esc(d.name)}" data-dept-name="${d.id}" />
+      <label class="check"><input type="checkbox" data-dept-active="${d.id}" ${d.active ? 'checked' : ''}/> ativo</label></li>`).join('');
+  updateMenuPreview();
+}
+function updateMenuPreview() {
+  const list = (state.departments || []).filter((d) => d.active).map((d) => `*${d.position}* - ${d.name}`).join('\n');
+  $('#menuPreview').innerHTML = fmt(`${$('#botForm').menu_text.value}\n\n${list}`);
+}
+$('#botForm').menu_text.addEventListener('input', updateMenuPreview);
+$('#deptList').addEventListener('change', (e) => action(async () => {
+  const id = e.target.dataset.deptName || e.target.dataset.deptActive;
+  if (!id) return;
+  const body = e.target.dataset.deptName ? { name: e.target.value } : { active: e.target.checked };
+  state.departments = await api(`/api/departments/${id}`, { method: 'PATCH', body });
+  renderDepts();
+}));
+$('#btnAddDept').onclick = () => action(async () => {
+  const name = $('#newDept').value.trim();
+  if (!name) return;
+  state.departments = await api('/api/departments', { method: 'POST', body: { name } });
+  $('#newDept').value = '';
+  renderDepts();
+});
+$('#botForm').addEventListener('submit', (e) => action(async () => {
+  e.preventDefault();
+  const f = e.target;
+  await api('/api/settings', { method: 'PUT', body: {
+    menu_enabled: f.menu_enabled.checked, hours_enabled: f.hours_enabled.checked, closing_enabled: f.closing_enabled.checked,
+    menu_text: f.menu_text.value, msg_dept_chosen: f.msg_dept_chosen.value, msg_after_hours: f.msg_after_hours.value, msg_closing: f.msg_closing.value,
+    hours: { days: $$('#hoursDays input:checked').map((i) => Number(i.value)), start: f.start.value, end: f.end.value },
+  } });
+  fillBot(await api('/api/settings'));
+  $('#botMsg').textContent = 'Salvo!';
+  setTimeout(() => $('#botMsg').textContent = '', 2000);
+}));
+
+// ---------------- backup ----------------
+async function renderBackup() {
+  const s = await api('/api/backup');
+  const l = s.last;
+  $('#backupStatus').innerHTML = l
+    ? `Último backup: <b>${new Date(l.at).toLocaleString('pt-BR')}</b> · ${l.local ? 'cópia no servidor ✅' : 'cópia no servidor ❌'}${l.dropbox ? ` · Dropbox ${l.dropbox === 'ok' ? '✅' : '❌'}` : ''}${l.error ? `<br><span class="error">${esc(l.error)}</span>` : ''}`
+    : 'Nenhum backup feito ainda. O primeiro acontece hoje a partir das 3h, ou clique em "Fazer backup agora".';
+  $('#dbxOn').classList.toggle('hidden', !s.dropbox_connected);
+  $('#dbxOff').classList.toggle('hidden', s.dropbox_connected);
+  if (s.dropbox_app_key && !$('#dbxKey').value) $('#dbxKey').value = s.dropbox_app_key;
+}
+$('#btnBackupNow').onclick = () => action(async () => {
+  $('#btnBackupNow').disabled = true;
+  try { await api('/api/backup/run', { method: 'POST' }); await renderBackup(); } finally { $('#btnBackupNow').disabled = false; }
+});
+$('#btnDbxStart').onclick = () => action(async () => {
+  const { url } = await api('/api/backup/dropbox/start', { method: 'POST', body: { app_key: $('#dbxKey').value } });
+  $('#dbxLink').href = url;
+  $('#dbxCodeRow').classList.remove('hidden');
+  window.open(url, '_blank', 'noopener');
+});
+$('#btnDbxFinish').onclick = () => action(async () => {
+  const r = await api('/api/backup/dropbox/finish', { method: 'POST', body: { code: $('#dbxCode').value } });
+  $('#dbxCode').value = '';
+  $('#dbxCodeRow').classList.add('hidden');
+  await renderBackup();
+  $('#backupMsg').textContent = r.dropbox === 'ok' ? 'Dropbox conectado e primeiro backup enviado!' : 'Dropbox conectado, mas o primeiro envio falhou. Veja a mensagem acima.';
+});
+$('#btnDbxOff').onclick = () => action(async () => {
+  await api('/api/backup/dropbox/disconnect', { method: 'POST' });
+  await renderBackup();
+});
 
 $('#pairForm').addEventListener('submit', (e) => action(async () => {
   e.preventDefault();
@@ -540,9 +629,12 @@ $('#btnWaLogout').onclick = () => action(async () => {
 
 async function renderUsers() {
   state.users = await api('/api/users');
-  $('#usersTable').innerHTML = '<tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th></th></tr>' + state.users.map((u) => `
+  state.departments = await api('/api/departments');
+  const depts = state.departments.filter((d) => d.active);
+  $('#usersTable').innerHTML = '<tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th>Setores <small class="muted">(nenhum = todos)</small></th><th></th></tr>' + state.users.map((u) => `
     <tr class="${u.active ? '' : 'inactive'}">
       <td>${esc(u.name)}</td><td>${esc(u.username)}</td><td>${u.role === 'admin' ? 'Admin' : 'Atendente'}</td>
+      <td>${depts.map((d) => `<button type="button" class="dept-toggle ${u.departments?.includes(d.id) ? 'on' : ''}" data-user="${u.id}" data-dept="${d.id}">${esc(d.name.split(' (')[0])}</button>`).join('')}</td>
       <td class="row">
         <button class="btn small" data-act="name" data-id="${u.id}" data-name="${esc(u.name)}">Nome</button>
         ${u.id === state.me.id ? '' : `
@@ -552,6 +644,14 @@ async function renderUsers() {
     </tr>`).join('');
 }
 $('#usersTable').addEventListener('click', (e) => action(async () => {
+  const t = e.target.closest('button[data-dept]');
+  if (t) {
+    const u = state.users.find((x) => x.id === Number(t.dataset.user));
+    const id = Number(t.dataset.dept);
+    const ids = u.departments.includes(id) ? u.departments.filter((d) => d !== id) : [...u.departments, id];
+    await api(`/api/users/${u.id}/departments`, { method: 'PUT', body: { ids } });
+    return renderUsers();
+  }
   const b = e.target.closest('button[data-act]');
   if (!b) return;
   if (b.dataset.act === 'name') {

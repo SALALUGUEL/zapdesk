@@ -12,6 +12,8 @@ import * as wa from './whatsapp.js';
 import * as ai from './ai.js';
 import * as push from './push.js';
 import * as team from './team.js';
+import * as bot from './bot.js';
+import * as backup from './backup.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -67,25 +69,32 @@ app.post('/api/logout', (req, res) => {
   res.json({ ok: true });
 });
 
-app.get('/api/me', auth, (req, res) => res.json({ ...req.user, ai: ai.aiEnabled(), whatsapp: wa.getState(), team_unread: team.totalUnread(req.user.id) }));
+// Setores de um usuário (vazio = atende todos os setores)
+const userDepartments = (userId) => db.prepare('SELECT department_id FROM user_departments WHERE user_id = ?').all(userId).map((r) => r.department_id);
+
+app.get('/api/me', auth, (req, res) => res.json({ ...req.user, ai: ai.aiEnabled(), whatsapp: wa.getState(), team_unread: team.totalUnread(req.user.id), departments: userDepartments(req.user.id) }));
 
 // ---------- conversas ----------
 app.get('/api/chats', auth, (req, res) => {
   const { filter = 'fila', q = '' } = req.query;
   const where = [];
   const params = { me: req.user.id, q: `%${q}%` };
-  if (filter === 'fila') where.push("c.status = 'fila'");
+  // Fila: sem quem ainda está escolhendo setor; atendente com setores vê só os dele (e os sem setor)
+  const depts = req.user.role === 'admin' ? [] : userDepartments(req.user.id);
+  const deptFilter = depts.length ? `(c.department_id IS NULL OR c.department_id IN (${depts.map(Number).join(',')}))` : '1';
+  if (filter === 'fila') where.push(`c.status = 'fila' AND c.bot_state IS NULL AND ${deptFilter}`);
   if (filter === 'minhas') where.push("c.status = 'atendimento' AND c.assigned_to = @me");
   if (filter === 'todas') where.push("c.status != 'fechada'");
   if (filter === 'fechadas') where.push("c.status = 'fechada'");
   if (q) where.push('(c.name LIKE @q OR c.phone LIKE @q OR c.last_message LIKE @q)');
   const rows = db.prepare(`
-    SELECT c.*, u.name AS assigned_name FROM chats c LEFT JOIN users u ON u.id = c.assigned_to
+    SELECT c.*, u.name AS assigned_name, d.name AS department_name FROM chats c
+    LEFT JOIN users u ON u.id = c.assigned_to LEFT JOIN departments d ON d.id = c.department_id
     ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
     ORDER BY c.last_at DESC LIMIT 300`).all(params);
   const counts = db.prepare(`
     SELECT
-      SUM(status = 'fila') AS fila,
+      SUM(status = 'fila' AND bot_state IS NULL AND ${deptFilter.replaceAll('c.', '')}) AS fila,
       SUM(status = 'atendimento' AND assigned_to = ?) AS minhas,
       SUM(status != 'fechada') AS todas
     FROM chats`).get(req.user.id);
@@ -129,6 +138,7 @@ app.post('/api/chats/:id/messages', auth, upload.single('file'), wrap(async (req
     sent = await wa.sendText(chat.id, signed);
   }
 
+  bot.humanTookOver(chat.id);
   // Quem responde assume a conversa, se ninguém tiver assumido
   if (chat.status !== 'atendimento' || !chat.assigned_to) {
     updateChat(chat.id, { status: 'atendimento', assigned_to: req.user.id });
@@ -175,6 +185,14 @@ app.post('/api/groups/open', auth, wrap(async (req, res) => {
 app.post('/api/chats/:id/assign', auth, (req, res) => {
   const chat = getChat(req.params.id);
   if (!chat) return res.status(404).json({ error: 'Conversa não encontrada' });
+  if (req.body.department_id !== undefined) {
+    const dept = db.prepare('SELECT * FROM departments WHERE id = ?').get(req.body.department_id);
+    if (!dept) return res.status(400).json({ error: 'Setor inválido' });
+    updateChat(chat.id, { status: 'fila', assigned_to: null, department_id: dept.id, bot_state: null });
+    systemNote(chat.id, `${req.user.name} transferiu para o setor ${dept.name}`);
+    bus.emit('queued', { chat: getChat(chat.id) });
+    return res.json(getChat(chat.id));
+  }
   const userId = req.body.user_id === undefined ? req.user.id : req.body.user_id;
   if (userId === null) {
     updateChat(chat.id, { status: 'fila', assigned_to: null });
@@ -182,18 +200,59 @@ app.post('/api/chats/:id/assign', auth, (req, res) => {
   } else {
     const target = db.prepare('SELECT id, name FROM users WHERE id = ? AND active = 1').get(userId);
     if (!target) return res.status(400).json({ error: 'Usuário inválido' });
-    updateChat(chat.id, { status: 'atendimento', assigned_to: target.id });
+    updateChat(chat.id, { status: 'atendimento', assigned_to: target.id, bot_state: null });
     systemNote(chat.id, target.id === req.user.id ? `${req.user.name} assumiu a conversa` : `${req.user.name} transferiu para ${target.name}`);
   }
   res.json(getChat(chat.id));
 });
 
-app.post('/api/chats/:id/close', auth, (req, res) => {
+app.post('/api/chats/:id/close', auth, wrap(async (req, res) => {
   const chat = getChat(req.params.id);
-  if (!chat) return res.status(404).json({ error: 'Conversa não encontrada' });
-  updateChat(chat.id, { status: 'fechada', unread: 0 });
+  if (!chat) throw new Error('Conversa não encontrada');
+  updateChat(chat.id, { status: 'fechada', unread: 0, bot_state: null });
   systemNote(chat.id, `${req.user.name} finalizou o atendimento`);
+  if (req.body?.silent !== true) await bot.onClose(chat.id);
   res.json(getChat(chat.id));
+}));
+
+// ---------- backup ----------
+app.get('/api/backup', auth, admin, (req, res) => res.json(backup.status()));
+app.post('/api/backup/run', auth, admin, wrap(async (req, res) => res.json(await backup.runBackup())));
+app.get('/api/backup/download', auth, admin, wrap(async (req, res) => {
+  const file = path.join(DATA_DIR, 'backups', `download-${Date.now()}.db`);
+  await backup.snapshot(file);
+  res.download(file, `zapdesk-backup-${new Date().toISOString().slice(0, 10)}.db`, () => fs.rmSync(file, { force: true }));
+}));
+app.post('/api/backup/dropbox/start', auth, admin, wrap(async (req, res) => res.json({ url: backup.dropboxStart(req.body?.app_key) })));
+app.post('/api/backup/dropbox/finish', auth, admin, wrap(async (req, res) => {
+  await backup.dropboxFinish(req.body?.code);
+  res.json(await backup.runBackup()); // já faz o primeiro envio
+}));
+app.post('/api/backup/dropbox/disconnect', auth, admin, (req, res) => { backup.dropboxDisconnect(); res.json({ ok: true }); });
+
+// ---------- setores ----------
+app.get('/api/departments', auth, (req, res) => res.json(bot.departments(false)));
+app.post('/api/departments', auth, admin, (req, res) => {
+  const name = String(req.body?.name || '').trim();
+  if (!name) return res.status(400).json({ error: 'Informe o nome do setor' });
+  const pos = (db.prepare('SELECT MAX(position) AS m FROM departments').get().m || 0) + 1;
+  db.prepare('INSERT INTO departments (name, position) VALUES (?, ?)').run(name, pos);
+  res.json(bot.departments(false));
+});
+app.patch('/api/departments/:id', auth, admin, (req, res) => {
+  const { name, active, position } = req.body || {};
+  if (name !== undefined && String(name).trim()) db.prepare('UPDATE departments SET name = ? WHERE id = ?').run(String(name).trim(), req.params.id);
+  if (active !== undefined) db.prepare('UPDATE departments SET active = ? WHERE id = ?').run(active ? 1 : 0, req.params.id);
+  if (Number.isInteger(position) && position > 0) db.prepare('UPDATE departments SET position = ? WHERE id = ?').run(position, req.params.id);
+  res.json(bot.departments(false));
+});
+app.put('/api/users/:id/departments', auth, admin, (req, res) => {
+  const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(Number).filter(Number.isInteger);
+  db.transaction(() => {
+    db.prepare('DELETE FROM user_departments WHERE user_id = ?').run(req.params.id);
+    for (const d of ids) db.prepare('INSERT OR IGNORE INTO user_departments (user_id, department_id) VALUES (?, ?)').run(req.params.id, d);
+  })();
+  res.json({ ok: true });
 });
 
 // Nota interna: fica na conversa, só a equipe vê, nunca vai para o cliente
@@ -262,7 +321,8 @@ app.delete('/api/quick-replies/:id', auth, admin, (req, res) => {
 
 // ---------- usuários ----------
 app.get('/api/users', auth, (req, res) => {
-  res.json(db.prepare('SELECT id, name, username, role, active FROM users ORDER BY name').all());
+  res.json(db.prepare('SELECT id, name, username, role, active FROM users ORDER BY name').all()
+    .map((u) => ({ ...u, departments: userDepartments(u.id) })));
 });
 app.post('/api/users', auth, admin, (req, res) => {
   const { name, username, password, role } = req.body || {};
@@ -297,7 +357,16 @@ app.patch('/api/users/:id', auth, (req, res) => {
 
 // ---------- configurações e WhatsApp ----------
 app.get('/api/settings', auth, admin, (req, res) => {
-  res.json({ company_context: getSetting('company_context'), sign_messages: getSetting('sign_messages') === '1', include_groups: getSetting('include_groups') === '1', has_api_key: ai.aiEnabled(), ai_model: getSetting('ai_model') });
+  let hours = {};
+  try { hours = JSON.parse(getSetting('hours')); } catch { /* padrão */ }
+  res.json({
+    company_context: getSetting('company_context'), sign_messages: getSetting('sign_messages') === '1',
+    include_groups: getSetting('include_groups') === '1', has_api_key: ai.aiEnabled(), ai_model: getSetting('ai_model'),
+    menu_enabled: getSetting('menu_enabled') === '1', menu_text: getSetting('menu_text'), msg_dept_chosen: getSetting('msg_dept_chosen'),
+    hours_enabled: getSetting('hours_enabled') === '1', hours, msg_after_hours: getSetting('msg_after_hours'),
+    closing_enabled: getSetting('closing_enabled') === '1', msg_closing: getSetting('msg_closing'),
+    open_now: bot.isOpenNow(),
+  });
 });
 app.put('/api/settings', auth, admin, (req, res) => {
   const { company_context, sign_messages, include_groups, anthropic_api_key, ai_model } = req.body || {};
@@ -306,6 +375,14 @@ app.put('/api/settings', auth, admin, (req, res) => {
   if (include_groups !== undefined) setSetting('include_groups', include_groups ? '1' : '0');
   if (company_context !== undefined) setSetting('company_context', String(company_context));
   if (sign_messages !== undefined) setSetting('sign_messages', sign_messages ? '1' : '0');
+  const b = req.body || {};
+  for (const k of ['menu_enabled', 'hours_enabled', 'closing_enabled']) if (b[k] !== undefined) setSetting(k, b[k] ? '1' : '0');
+  for (const k of ['menu_text', 'msg_dept_chosen', 'msg_after_hours', 'msg_closing']) if (typeof b[k] === 'string') setSetting(k, b[k].slice(0, 2000));
+  if (b.hours && typeof b.hours === 'object') {
+    const days = (b.hours.days || []).map(Number).filter((d) => d >= 0 && d <= 6);
+    const t = (v, def) => (/^\d{2}:\d{2}$/.test(v) ? v : def);
+    setSetting('hours', JSON.stringify({ days, start: t(b.hours.start, '08:00'), end: t(b.hours.end, '18:00') }));
+  }
   res.json({ ok: true });
 });
 app.get('/api/whatsapp', auth, admin, (req, res) => res.json(wa.getState()));

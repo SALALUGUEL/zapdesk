@@ -133,3 +133,18 @@ body:not(.is-admin) #adminTabs button:not([data-pane=panePass]) { display: none;
 .app .composer { padding-bottom: max(8px, env(safe-area-inset-bottom, 0px)); }
 .app .chat-list { padding-bottom: env(safe-area-inset-bottom, 0px); }
 @media (min-width: 801px) { .app .conv-head { padding-top: 10px; } }
+
+/* setores, robô e backup */
+.pane-title { margin: 8px 0 0; font-size: 15px; color: var(--green-dark); }
+.small-label { font-size: 13px; margin-bottom: 4px; }
+.dept-list li { align-items: center; padding: 6px 0; white-space: normal; }
+.dept-list .num { font-weight: 700; width: 22px; }
+.dept-list input[type=text] { flex: 1; min-width: 0; }
+.menu-preview { white-space: pre-wrap; background: var(--green-light); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+.menu-preview::before { content: "Prévia do menu"; display: block; font-size: 11px; font-weight: 700; color: var(--green-dark); margin-bottom: 4px; }
+.dept-chip { display: inline-block; font-size: 11px; background: #e6f2ef; color: var(--green-dark); border-radius: 10px; padding: 0 7px; margin-right: 4px; }
+.dept-toggle { font: inherit; font-size: 11px; border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 1px 7px; margin: 2px; cursor: pointer; color: var(--muted); }
+.dept-toggle.on { background: var(--green); border-color: var(--green); color: #fff; }
+.steps-list { margin: 0; padding-left: 20px; line-height: 1.6; }
+.steps-list li { margin-bottom: 2px; }
+.waiting-bot { font-size: 11px; color: #8a5a00; }
