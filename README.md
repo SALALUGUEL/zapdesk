@@ -70,6 +70,12 @@ git pull && docker compose up -d --build   # atualizar
 - **Android:** abra no **Chrome**, toque em **⋮** e depois em **Instalar app** (ou "Adicionar à tela inicial").
 - **Computador:** no Chrome ou no Edge, clique no ícone de instalar na barra de endereço.
 
+### Notificações com o app fechado
+
+Toque no **sino 🔕** no topo do painel e permita as notificações. Ele vira 🔔.
+- **iPhone:** só funciona com o app instalado na Tela de Início (iOS 16.4 ou mais novo). Abra pelo ícone e toque no sino.
+- Mensagens de conversas **na fila** avisam todos os atendentes. Conversas **com dono** avisam só o responsável.
+
 ## Rodar no seu computador (teste)
 
 Precisa do Node.js 22 ou mais novo.

@@ -10,6 +10,7 @@ import { db, DATA_DIR, getSetting, setSetting } from './db.js';
 import { bus, getChat, getMessage, recordMessage, updateChat, systemNote } from './chats.js';
 import * as wa from './whatsapp.js';
 import * as ai from './ai.js';
+import * as push from './push.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -207,6 +208,17 @@ app.post('/api/chats/:id/ai/summary', auth, wrap(async (req, res) => {
   if (!ai.aiEnabled()) throw new Error('Cadastre a chave da Claude em Configurações › IA e geral');
   res.json({ text: await ai.summarize(req.params.id) });
 }));
+
+// ---------- notificações ----------
+app.get('/api/push/key', auth, (req, res) => res.json({ key: push.publicKey() }));
+app.post('/api/push/subscribe', auth, wrap(async (req, res) => {
+  push.subscribe(req.user.id, req.body);
+  res.json({ ok: true });
+}));
+app.post('/api/push/unsubscribe', auth, (req, res) => {
+  if (req.body?.endpoint) push.unsubscribe(String(req.body.endpoint));
+  res.json({ ok: true });
+});
 
 // ---------- respostas rápidas ----------
 app.get('/api/quick-replies', auth, (req, res) => res.json(db.prepare('SELECT * FROM quick_replies ORDER BY shortcut').all()));

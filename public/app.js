@@ -54,7 +54,15 @@ $('#loginForm').addEventListener('submit', async (e) => {
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   } catch (err) { $('#loginError').textContent = err.message; }
 });
-$('#btnLogout').onclick = async () => { await api('/api/logout', { method: 'POST' }); location.reload(); };
+$('#btnLogout').onclick = async () => {
+  // Para de notificar este aparelho depois de sair
+  try {
+    const sub = pushSupported() ? await currentSub() : null;
+    if (sub) { await api('/api/push/unsubscribe', { method: 'POST', body: { endpoint: sub.endpoint } }); await sub.unsubscribe(); }
+  } catch { /* segue com o logout */ }
+  await api('/api/logout', { method: 'POST' });
+  location.reload();
+};
 
 // ---------------- início ----------------
 let socket;
@@ -69,7 +77,9 @@ async function start() {
   [state.users, state.quick] = await Promise.all([api('/api/users'), api('/api/quick-replies')]);
   renderQuick();
   loadChats();
-  if (window.Notification?.permission === 'default') Notification.requestPermission();
+  setupPush();
+  const openId = new URLSearchParams(location.search).get('chat');
+  if (openId) { history.replaceState(null, '', '/'); openChat(openId).catch(() => {}); }
 
   socket = io();
   socket.on('wa:status', renderWa);
@@ -78,8 +88,6 @@ async function start() {
     if (state.current?.id === chat.id) {
       appendMessage(message);
       if (!message.from_me) api(`/api/chats/${encodeURIComponent(chat.id)}/messages`).catch(() => {}); // marca como lida
-    } else if (!message.from_me) {
-      notify(chat, message);
     }
   });
   socket.on('chat', (chat) => {
@@ -89,14 +97,55 @@ async function start() {
   socket.on('connect', loadChats);
 }
 
-function notify(chat, message) {
-  const mine = chat.assigned_to === state.me.id;
-  if (chat.status === 'fila' || mine) {
-    if (document.hidden && window.Notification?.permission === 'granted') {
-      new Notification(chatName(chat), { body: message.body || 'Nova mensagem' });
-    }
-  }
+// ---------------- notificações (Web Push) ----------------
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && !!window.Notification;
+const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+
+function urlB64ToUint8(b64) {
+  const pad = '='.repeat((4 - (b64.length % 4)) % 4);
+  const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 }
+async function currentSub() {
+  const reg = await navigator.serviceWorker.ready;
+  return reg.pushManager.getSubscription();
+}
+async function setupPush() {
+  const bell = $('#btnBell');
+  if (!pushSupported()) {
+    bell.title = isIos && !isStandalone ? 'No iPhone, instale o app na Tela de Início para receber notificações' : 'Este navegador não suporta notificações';
+    return;
+  }
+  const sub = await currentSub().catch(() => null);
+  const on = !!sub && Notification.permission === 'granted';
+  if (on) api('/api/push/subscribe', { method: 'POST', body: sub.toJSON() }).catch(() => {}); // garante o vínculo com o usuário atual
+  bell.textContent = on ? '🔔' : '🔕';
+  bell.title = on ? 'Notificações ativadas (clique para desativar)' : 'Ativar notificações';
+}
+$('#btnBell').onclick = () => action(async () => {
+  if (!pushSupported()) {
+    throw new Error(isIos && !isStandalone
+      ? 'No iPhone: abra no Safari, toque em Compartilhar › Adicionar à Tela de Início, abra o app pela tela inicial e toque no sino de novo.'
+      : 'Este navegador não suporta notificações.');
+  }
+  const existing = await currentSub();
+  if (existing && Notification.permission === 'granted') {
+    await api('/api/push/unsubscribe', { method: 'POST', body: { endpoint: existing.endpoint } });
+    await existing.unsubscribe();
+    return setupPush();
+  }
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') throw new Error('Permissão negada. Libere as notificações do ZapDesk nas configurações do aparelho/navegador.');
+  const { key } = await api('/api/push/key');
+  const reg = await navigator.serviceWorker.ready;
+  const sub = existing || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8(key) });
+  await api('/api/push/subscribe', { method: 'POST', body: sub.toJSON() });
+  await setupPush();
+});
+navigator.serviceWorker?.addEventListener('message', (e) => {
+  if (e.data?.type === 'open-chat' && e.data.chatId) openChat(e.data.chatId).catch(() => {});
+});
 
 // ---------------- WhatsApp status ----------------
 const WA_LABEL = { conectado: 'Conectado', conectando: 'Conectando…', reconectando: 'Reconectando…', aguardando_qr: 'Ler QR Code', desconectado: 'Desconectado' };
