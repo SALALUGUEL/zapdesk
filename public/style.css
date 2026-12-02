@@ -31,10 +31,6 @@ textarea { resize: vertical; }
 
 /* layout */
 .app { display: grid; grid-template-columns: 360px 1fr; height: 100vh; height: 100dvh; }
-/* iPhone: respeita o entalhe e a barra inferior quando aberto como app */
-.side-head, .conv-head { padding-top: max(10px, env(safe-area-inset-top)); }
-.composer { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
-.chat-list { padding-bottom: env(safe-area-inset-bottom); }
 .sidebar { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
 .side-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: var(--green-dark); color: #fff; }
 .side-head strong { display: block; }
@@ -129,3 +125,11 @@ body:not(.is-admin) #adminTabs button:not([data-pane=panePass]) { display: none;
 .msg.team-in { align-self: flex-start; background: #fff; }
 .msg.team-out { align-self: flex-end; background: #d9ecff; }
 .avatar.geral { background: var(--green); color: #fff; }
+
+/* iPhone (app instalado): o topo e a barra de digitar ficam fora da área da hora/bateria e da barra inferior.
+   Fica no fim do arquivo para não ser anulado pelas regras de cima. */
+.app .side-head { padding-top: max(12px, env(safe-area-inset-top, 0px)); padding-left: max(14px, env(safe-area-inset-left, 0px)); padding-right: max(14px, env(safe-area-inset-right, 0px)); }
+.app .conv-head { padding-top: max(10px, env(safe-area-inset-top, 0px)); }
+.app .composer { padding-bottom: max(8px, env(safe-area-inset-bottom, 0px)); }
+.app .chat-list { padding-bottom: env(safe-area-inset-bottom, 0px); }
+@media (min-width: 801px) { .app .conv-head { padding-top: 10px; } }
