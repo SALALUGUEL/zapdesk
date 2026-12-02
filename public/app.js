@@ -490,7 +490,7 @@ $('#fileChip').addEventListener('click', (e) => {
   if (e.target.id === 'rmFile') { state.file = null; $('#fileInput').value = ''; $('#fileChip').classList.add('hidden'); }
 });
 $('#text').addEventListener('keydown', (e) => {
-  if (slashKeys(e)) return;
+  if (slashKeys(e)) { if (e.key === 'Escape') e.preventDefault(); return; }
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#composer').requestSubmit(); }
 });
 
@@ -1204,3 +1204,16 @@ $('#wallFile').addEventListener('change', (e) => {
   e.target.value = '';
 });
 applyWall();
+
+// Esc: sai da conversa sem finalizar (ela continua em "Minhas", com você)
+function closeConversation() {
+  $('#btnBack').click();
+  $('#convView').classList.add('hidden');
+  $('#emptyState').classList.remove('hidden');
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open]')) return;
+  if (state.replyTo) { setReply(null); return; }
+  if ($('#convActions').classList.contains('open')) { $('#convActions').classList.remove('open'); return; }
+  if (state.current) { e.preventDefault(); closeConversation(); }
+});
