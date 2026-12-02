@@ -187,6 +187,16 @@ async function handleIncoming(msg) {
     }
   }
 
+  // Mensagem citada (respondendo a outra)
+  const ctx = content[ctype]?.contextInfo;
+  let quotedId = null;
+  let quotedBody = null;
+  if (ctx?.stanzaId) {
+    quotedId = ctx.stanzaId;
+    const q = normalizeMessageContent(ctx.quotedMessage);
+    quotedBody = (q?.conversation || q?.extendedTextMessage?.text || q?.imageMessage?.caption || q?.videoMessage?.caption
+      || q?.documentMessage?.fileName || (q?.imageMessage ? '📷 Imagem' : q?.audioMessage ? '🎤 Áudio' : q ? 'Mensagem' : '') || '').slice(0, 300);
+  }
   const fromMe = !!msg.key.fromMe;
   let chatId, phone, name = null, author = null;
   if (isGroup) {
@@ -211,6 +221,8 @@ async function handleIncoming(msg) {
       media_file: mediaFile,
       media_name: mediaName,
       author,
+      quoted_id: quotedId,
+      quoted_body: quotedBody,
       ts: Number(msg.messageTimestamp) || Math.floor(Date.now() / 1000),
     },
   });
@@ -232,9 +244,13 @@ function requireConnected() {
   if (!sock || state.status !== 'conectado') throw new Error('WhatsApp não está conectado');
 }
 
-export async function sendText(jid, text) {
+/** Envia texto; quoted = { id, from_me, body } da mensagem citada (opcional). */
+export async function sendText(jid, text, quoted) {
   requireConnected();
-  const sent = await sock.sendMessage(jid, { text });
+  const options = quoted
+    ? { quoted: { key: { remoteJid: jid, id: quoted.id, fromMe: !!quoted.from_me }, message: { conversation: quoted.body || '' } } }
+    : undefined;
+  const sent = await sock.sendMessage(jid, { text }, options);
   rememberSent(sent);
   return sent;
 }

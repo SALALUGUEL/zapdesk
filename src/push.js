@@ -1,6 +1,7 @@
 import { generateVAPIDKeys, setVapidDetails, sendNotification } from 'web-push';
 import { db, getSetting, setSetting } from './db.js';
 import { bus } from './chats.js';
+import { isOpenNow } from './bot.js';
 
 // Notificações no celular/computador mesmo com o app fechado (Web Push)
 
@@ -52,7 +53,7 @@ export async function notifyUsers(userIds, payload) {
 
 bus.on('message', ({ chat, message }) => {
   if (message.from_me || message.type === 'system' || message.type === 'note') return;
-  if (chat.bot_state === 'awaiting') return; // cliente ainda escolhendo o setor no menu
+  if (chat.bot_state === 'awaiting' || chat.status === 'fechada') return; // escolhendo setor no menu, ou respondendo a pesquisa
   // Conversa com dono: avisa só o responsável. Na fila: avisa quem atende aquele setor.
   const userIds = chat.status === 'atendimento' && chat.assigned_to ? [chat.assigned_to] : queueUsers(chat.department_id);
   const who = chat.name || (chat.phone ? `+${chat.phone}` : 'Cliente');
@@ -86,3 +87,20 @@ bus.on('team', ({ channel, message, recipients, sender }) => {
   const title = channel === 'geral' ? `Equipe · ${sender.name}` : `${sender.name} (mensagem direta)`;
   notifyUsers(others, { title, body: message.body.slice(0, 180), team: channel }).catch((err) => console.error(err));
 });
+
+// Alerta de cliente esperando: se ninguém responde em X minutos (no horário de atendimento), avisa
+setInterval(() => {
+  const minutes = Number(getSetting('wait_alert_minutes') || 0);
+  if (!minutes || !isOpenNow()) return;
+  const limit = Math.floor(Date.now() / 1000) - minutes * 60;
+  const late = db.prepare(`SELECT c.*, d.name AS department_name FROM chats c LEFT JOIN departments d ON d.id = c.department_id
+    WHERE c.waiting_since IS NOT NULL AND c.waiting_since < ? AND c.wait_alerted = 0 AND c.status != 'fechada' AND c.bot_state IS NULL`).all(limit);
+  for (const chat of late) {
+    db.prepare('UPDATE chats SET wait_alerted = 1 WHERE id = ?').run(chat.id);
+    const mins = Math.round((Date.now() / 1000 - chat.waiting_since) / 60);
+    const users = chat.status === 'atendimento' && chat.assigned_to ? [chat.assigned_to] : queueUsers(chat.department_id);
+    const who = chat.name || (chat.phone ? `+${chat.phone}` : 'Cliente');
+    notifyUsers(users, { title: `⏱ ${who} esperando há ${mins} min`, body: chat.last_message || 'Cliente aguardando resposta', chatId: chat.id })
+      .catch((err) => console.error(err));
+  }
+}, 60 * 1000).unref();

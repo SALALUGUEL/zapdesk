@@ -207,7 +207,7 @@ async function loadChats() {
 
 const inMyQueue = (c) => state.me.role === 'admin' || !state.me.departments?.length || !c.department_id || state.me.departments.includes(c.department_id);
 function matchesFilter(c) {
-  if (state.filter === 'fila') return c.status === 'fila' && !c.bot_state && inMyQueue(c);
+  if (state.filter === 'fila') return c.status === 'fila' && c.bot_state !== 'awaiting' && inMyQueue(c);
   if (state.filter === 'minhas') return c.status === 'atendimento' && c.assigned_to === state.me.id;
   if (state.filter === 'todas') return c.status !== 'fechada';
   return c.status === 'fechada';
@@ -228,12 +228,13 @@ function renderList() {
     <li data-id="${esc(c.id)}" class="${state.current?.id === c.id ? 'active' : ''}">
       <div class="avatar">${esc(chatName(c).replace(/[^\p{L}\p{N}]/gu, '').slice(0, 1).toUpperCase() || '#')}</div>
       <div class="li-body">
-        <div class="li-top"><strong>${esc(chatName(c))}</strong><small>${time(c.last_at)}</small></div>
+        <div class="li-top"><strong>${esc(chatName(c))}</strong><small>${waitBadge(c)}${time(c.last_at)}</small></div>
         <div class="li-bottom">
           <span class="preview">${esc(c.last_message || '')}</span>
           ${c.unread ? `<span class="unread">${c.unread}</span>` : ''}
         </div>
-        <div>${c.department_name ? `<span class="dept-chip">${esc(c.department_name)}</span>` : ''}${c.bot_state ? '<small class="waiting-bot">Escolhendo setor no menu…</small>' : ''}${c.assigned_name && state.filter !== 'minhas' ? `<small class="assigned">👤 ${esc(c.assigned_name)}</small>` : ''}</div>
+        <div>${c.department_name ? `<span class="dept-chip">${esc(c.department_name)}</span>` : ''}${(c.tags || []).map((t) => `<span class="tag" style="background:${esc(t.color)}">${esc(t.name)}</span> `).join('')}${c.bot_state === 'awaiting' ? '<small class="waiting-bot">Escolhendo setor no menu…</small>' : ''}${c.assigned_name && state.filter !== 'minhas' ? `<small class="assigned">👤 ${esc(c.assigned_name)}</small>` : ''}</div>
+        ${c.company || c.plate ? `<div class="client-meta">${esc([c.company, c.plate].filter(Boolean).join(' · '))}</div>` : ''}
       </div>
     </li>`).join('') || '<li class="muted none">Nenhuma conversa</li>';
 }
@@ -249,6 +250,7 @@ async function openChat(id) {
   state.teamCurrent = null;
   $('#teamView').classList.add('hidden');
   if (state.noteMode) setNoteMode(false);
+  setReply(null);
   $('#emptyState').classList.add('hidden');
   $('#convView').classList.remove('hidden');
   $('#conversation').classList.add('open');
@@ -256,6 +258,7 @@ async function openChat(id) {
   $('#messages').innerHTML = '';
   messages.forEach(appendMessage);
   renderHeader();
+  loadScheduled().catch(() => {});
   renderList();
   $('#text').focus();
 }
@@ -265,7 +268,8 @@ function renderHeader() {
   const c = state.current;
   $('#convName').textContent = chatName(c);
   const status = { fila: 'Na fila', atendimento: `Com ${c.assigned_name || '—'}`, fechada: 'Finalizada' }[c.status];
-  $('#convInfo').textContent = [fmtPhone(c.phone), c.department_name, c.bot_state ? 'Escolhendo setor no menu' : status].filter(Boolean).join(' · ');
+  $('#convInfo').textContent = [fmtPhone(c.phone), c.company, c.plate, c.department_name, c.bot_state === 'awaiting' ? 'Escolhendo setor no menu' : status].filter(Boolean).join(' · ');
+  $('#convTags').innerHTML = (c.tags || []).map((t) => `<span class="tag" style="background:${esc(t.color)}">${esc(t.name)}</span>`).join('');
   $('#btnTake').classList.toggle('hidden', c.status === 'atendimento' && c.assigned_to === state.me.id);
   $('#btnClose').classList.toggle('hidden', c.status === 'fechada');
   $('#transferSel').innerHTML = '<option value="">Transferir…</option><option value="fila">↩ Devolver para a fila</option>' +
@@ -296,9 +300,11 @@ function appendMessage(m) {
     else if (m.type === 'document' && src) media = `<a class="doc" href="${src}?name=${encodeURIComponent(m.media_name || 'arquivo')}">📄 ${esc(m.media_name || 'arquivo')}</a>`;
     else if (m.type !== 'text' && !src) media = `<em class="muted">[${{ image: 'Imagem', audio: 'Áudio', video: 'Vídeo', document: 'Documento', sticker: 'Figurinha' }[m.type] || 'Mídia'} não disponível]</em>`;
     div.innerHTML = `
-      ${m.from_me && m.user_name ? `<div class="who">${esc(m.user_name)}</div>` : ''}
+      ${m.id.startsWith('sys-') ? '' : `<button type="button" class="reply-btn" title="Responder citando esta mensagem" data-reply="${esc(m.id)}">↩</button>`}
+      ${m.from_me && m.user_name ? `<div class="who">${esc(m.user_name)}${m.author === 'Agendada' ? ' · ⏰ agendada' : ''}</div>` : ''}
       ${m.from_me && !m.user_name && m.author ? `<div class="who">🤖 ${esc(m.author)}</div>` : ''}
       ${!m.from_me && m.author ? `<div class="who">${esc(m.author)}</div>` : ''}
+      ${m.quoted_body ? `<div class="quote">${esc(m.quoted_body)}</div>` : ''}
       ${media}
       ${m.body ? `<div class="body">${fmt(m.body)}</div>` : ''}
       <div class="ts">${fullTime(m.ts)}</div>`;
@@ -367,8 +373,157 @@ $('#fileChip').addEventListener('click', (e) => {
   if (e.target.id === 'rmFile') { state.file = null; $('#fileInput').value = ''; $('#fileChip').classList.add('hidden'); }
 });
 $('#text').addEventListener('keydown', (e) => {
+  if (slashKeys(e)) return;
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#composer').requestSubmit(); }
 });
+
+// ---------------- tempo de espera ----------------
+function waitBadge(c) {
+  if (!c.waiting_since || c.status === 'fechada' || c.bot_state === 'awaiting') return '';
+  const mins = Math.floor((Date.now() / 1000 - c.waiting_since) / 60);
+  if (mins < 1) return '';
+  const late = state.me.wait_alert_minutes && mins >= state.me.wait_alert_minutes;
+  const label = mins >= 60 ? `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')}` : `${mins} min`;
+  return `<span class="wait ${late ? 'late' : ''}" title="Cliente esperando resposta">⏱ ${label}</span> `;
+}
+setInterval(() => { if (state.mode !== 'team' && state.chats?.length) renderList(); }, 30000);
+
+// ---------------- responder citando ----------------
+function setReply(m) {
+  state.replyTo = m;
+  $('#replyBar').classList.toggle('hidden', !m);
+  if (m) { $('#replyText').textContent = (m.body || 'Mensagem').slice(0, 120); $('#text').focus(); }
+}
+$('#replyCancel').onclick = () => setReply(null);
+$('#messages').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-reply]');
+  if (!b) return;
+  const el = b.closest('.msg');
+  const body = $('.body', el)?.textContent || ($('.doc', el)?.textContent) || ($('img', el) ? '📷 Imagem' : $('audio', el) ? '🎤 Áudio' : 'Mensagem');
+  setReply({ id: b.dataset.reply, body });
+});
+
+// ---------------- atalho "/" das respostas rápidas ----------------
+let slashSel = 0;
+function slashMatches() {
+  const v = $('#text').value;
+  if (!v.startsWith('/') || v.includes('\n')) return null;
+  const q = v.slice(1).toLowerCase();
+  return state.quick.filter((r) => r.shortcut.toLowerCase().includes(q) || r.text.toLowerCase().includes(q)).slice(0, 8);
+}
+function renderSlash() {
+  const list = slashMatches();
+  const menu = $('#slashMenu');
+  if (!list) { menu.classList.add('hidden'); return; }
+  slashSel = Math.min(slashSel, Math.max(0, list.length - 1));
+  menu.innerHTML = list.length
+    ? list.map((r, i) => `<li data-q="${r.id}" class="${i === slashSel ? 'sel' : ''}"><b>/${esc(r.shortcut)}</b><span>${esc(r.text)}</span></li>`).join('')
+    : `<li class="muted">${state.quick.length ? 'Nenhuma resposta rápida com esse nome' : 'Nenhuma resposta rápida cadastrada (Configurações › Respostas rápidas)'}</li>`;
+  menu.classList.remove('hidden');
+}
+function pickSlash(id) {
+  const r = state.quick.find((x) => String(x.id) === String(id));
+  if (!r) return;
+  $('#text').value = r.text;
+  $('#slashMenu').classList.add('hidden');
+  $('#text').focus();
+}
+function slashKeys(e) {
+  const list = slashMatches();
+  if (!list || !list.length || $('#slashMenu').classList.contains('hidden')) return false;
+  if (e.key === 'ArrowDown') { slashSel = (slashSel + 1) % list.length; renderSlash(); e.preventDefault(); return true; }
+  if (e.key === 'ArrowUp') { slashSel = (slashSel - 1 + list.length) % list.length; renderSlash(); e.preventDefault(); return true; }
+  if (e.key === 'Enter' || e.key === 'Tab') { pickSlash(list[slashSel].id); e.preventDefault(); return true; }
+  if (e.key === 'Escape') { $('#slashMenu').classList.add('hidden'); return true; }
+  return false;
+}
+$('#text').addEventListener('input', () => { slashSel = 0; renderSlash(); });
+$('#slashMenu').addEventListener('mousedown', (e) => { const li = e.target.closest('li[data-q]'); if (li) { e.preventDefault(); pickSlash(li.dataset.q); } });
+$('#text').addEventListener('blur', () => setTimeout(() => $('#slashMenu').classList.add('hidden'), 150));
+
+// ---------------- ficha do cliente ----------------
+const PROFILE_FIELDS = ['name', 'doc', 'plate', 'contract', 'company', 'email', 'notes'];
+async function renderProfileTags() {
+  state.tags = state.tags || await api('/api/tags');
+  const on = new Set((state.current.tags || []).map((t) => t.id));
+  $('#profileTags').innerHTML = state.tags.map((t) => `<button type="button" class="tag-toggle ${on.has(t.id) ? 'on' : ''}" style="--c:${esc(t.color)}" data-tag="${t.id}">${esc(t.name)}</button>`).join('');
+}
+$('#btnProfile').onclick = () => action(async () => {
+  const f = $('#profileForm');
+  for (const k of PROFILE_FIELDS) f[k].value = state.current[k] || '';
+  $('#profileMsg').textContent = '';
+  state.tags = await api('/api/tags');
+  await renderProfileTags();
+  $('#profileDlg').showModal();
+});
+$('#profileTags').addEventListener('click', (e) => action(async () => {
+  const b = e.target.closest('[data-tag]');
+  if (!b) return;
+  const id = Number(b.dataset.tag);
+  const ids = new Set((state.current.tags || []).map((t) => t.id));
+  ids.has(id) ? ids.delete(id) : ids.add(id);
+  state.current = await api(chatUrl('tags'), { method: 'PUT', body: { ids: [...ids] } });
+  renderHeader(); await renderProfileTags();
+}));
+$('#btnAddTag').onclick = () => action(async () => {
+  const name = $('#newTag').value.trim();
+  if (!name) return;
+  state.tags = await api('/api/tags', { method: 'POST', body: { name, color: $('#newTagColor').value } });
+  $('#newTag').value = '';
+  await renderProfileTags();
+});
+$('#profileForm').addEventListener('submit', (e) => action(async () => {
+  e.preventDefault();
+  const body = Object.fromEntries(PROFILE_FIELDS.map((k) => [k, e.target[k].value]));
+  state.current = await api(chatUrl('profile'), { method: 'PATCH', body });
+  renderHeader(); renderList();
+  $('#profileMsg').textContent = 'Ficha salva!';
+  setTimeout(() => $('#profileDlg').close(), 600);
+}));
+
+// ---------------- mensagens agendadas ----------------
+const pad2 = (n) => String(n).padStart(2, '0');
+const toLocalInput = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+async function loadScheduled() {
+  const list = await api(chatUrl('scheduled'));
+  const pending = list.filter((s) => s.status === 'pendente');
+  $('#schedCount').textContent = pending.length;
+  $('#schedCount').classList.toggle('hidden', !pending.length);
+  $('#schedList').innerHTML = list.map((s) => `
+    <li><div><b>${new Date(s.send_at * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</b>
+      ${s.status === 'falhou' ? `<span class="error">· falhou: ${esc(s.error || '')}</span>` : ''}<br><span class="muted">${esc(s.body)}</span>
+      <br><small class="muted">por ${esc(s.user_name || '—')}</small></div>
+      <button type="button" class="btn small danger" data-unsched="${s.id}">Cancelar</button></li>`).join('') || '<li class="muted">Nenhuma mensagem agendada.</li>';
+}
+$('#btnSched').onclick = () => action(async () => {
+  const f = $('#schedForm');
+  f.text.value = $('#text').value.trim();
+  const d = new Date(Date.now() + 60 * 60 * 1000); d.setSeconds(0);
+  f.when.value = toLocalInput(d);
+  f.when.min = toLocalInput(new Date());
+  const tomorrow9 = new Date(); tomorrow9.setDate(tomorrow9.getDate() + 1); tomorrow9.setHours(9, 0, 0, 0);
+  const in1h = new Date(Date.now() + 3600e3); const in3h = new Date(Date.now() + 3 * 3600e3);
+  $('#schedQuick').innerHTML = [['Em 1 hora', in1h], ['Em 3 horas', in3h], ['Amanhã às 9h', tomorrow9]]
+    .map(([l, dt]) => `<button type="button" class="btn small" data-when="${toLocalInput(dt)}">${l}</button>`).join('');
+  $('#schedMsg').textContent = '';
+  await loadScheduled();
+  $('#schedDlg').showModal();
+});
+$('#schedQuick').addEventListener('click', (e) => { const b = e.target.closest('[data-when]'); if (b) $('#schedForm').when.value = b.dataset.when; });
+$('#schedForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const at = new Date(f.when.value).getTime() / 1000;
+  api(chatUrl('scheduled'), { method: 'POST', body: { text: f.text.value, send_at: at } })
+    .then(async () => { f.text.value = ''; $('#text').value = ''; await loadScheduled(); $('#schedMsg').textContent = ''; $('#schedDlg').close(); })
+    .catch((err) => { $('#schedMsg').textContent = err.message; });
+});
+$('#schedList').addEventListener('click', (e) => action(async () => {
+  const b = e.target.closest('[data-unsched]');
+  if (!b) return;
+  await api(`/api/scheduled/${b.dataset.unsched}`, { method: 'DELETE' });
+  await loadScheduled();
+}));
 $('#composer').addEventListener('submit', (e) => {
   e.preventDefault();
   const text = $('#text').value.trim();
@@ -386,6 +541,7 @@ $('#composer').addEventListener('submit', (e) => {
     const fd = new FormData();
     fd.append('text', text);
     if (state.file) fd.append('file', state.file);
+    if (state.replyTo) fd.append('quoted_id', state.replyTo.id);
     const btn = $('#composer button[type=submit]');
     btn.disabled = true;
     try {
@@ -393,6 +549,7 @@ $('#composer').addEventListener('submit', (e) => {
       appendMessage(msg);
       $('#text').value = ''; $('#aiInstruction').value = '';
       $('#rmFile')?.click();
+      setReply(null);
     } finally { btn.disabled = false; }
   });
 });
@@ -516,6 +673,39 @@ $$('#adminTabs button').forEach((b) => b.onclick = () => showPane(b.dataset.pane
 function showPane(id) {
   $$('#adminTabs button').forEach((x) => x.classList.toggle('active', x.dataset.pane === id));
   $$('#adminDlg .pane').forEach((p) => p.classList.toggle('hidden', p.id !== id));
+  if (id === 'paneReports') loadReports().catch((err) => alert(err.message));
+  if (id === 'paneLogins') loadLogins().catch((err) => alert(err.message));
+}
+
+// ---------------- relatórios ----------------
+const dur = (s) => (s == null ? '—' : s < 60 ? `${s}s` : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)}h${String(Math.round((s % 3600) / 60)).padStart(2, '0')}`);
+const kpi = (v, l, alertOn) => `<div class="kpi ${alertOn ? 'alert' : ''}"><b>${v ?? 0}</b><span>${l}</span></div>`;
+async function loadReports() {
+  const r = await api(`/api/reports?days=${$('#repDays').value}`);
+  const a = r.agora;
+  $('#repNow').innerHTML = kpi(a.na_fila, 'na fila agora') + kpi(a.em_atendimento, 'em atendimento') + kpi(a.escolhendo_setor, 'escolhendo setor')
+    + kpi(a.esperando_demais, `esperando há mais de ${r.wait_alert_minutes} min`, a.esperando_demais > 0) + kpi(dur(a.espera_mais_antiga), 'maior espera agora', a.espera_mais_antiga > r.wait_alert_minutes * 60);
+  const t = r.totals;
+  $('#repTotals').innerHTML = kpi(t.abertos, 'atendimentos abertos') + kpi(t.finalizados, 'finalizados') + kpi(dur(t.primeira_resposta), '1ª resposta (média)')
+    + kpi(t.nota ?? '—', `nota média (${t.avaliacoes || 0} avaliações)`);
+  $('#repUsers').innerHTML = '<tr><th>Atendente</th><th class="num">Finalizados</th><th class="num">1ª resposta</th><th class="num">Nota</th><th class="num">Avaliações</th></tr>'
+    + r.porAtendente.map((u) => `<tr><td>${esc(u.name)}</td><td class="num">${u.finalizados || 0}</td><td class="num">${dur(u.primeira_resposta)}</td><td class="num">${u.nota ?? '—'}</td><td class="num">${u.avaliacoes || 0}</td></tr>`).join('');
+  $('#repDepts').innerHTML = '<tr><th>Setor</th><th class="num">Finalizados</th><th class="num">1ª resposta</th><th class="num">Nota</th></tr>'
+    + (r.porSetor.map((d) => `<tr><td>${esc(d.name)}</td><td class="num">${d.finalizados}</td><td class="num">${dur(d.primeira_resposta)}</td><td class="num">${d.nota ?? '—'}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nenhum atendimento finalizado no período.</td></tr>');
+  const max = Math.max(1, ...Object.values(r.notas));
+  $('#repStars').innerHTML = [5, 4, 3, 2, 1].map((n) => `<div><span>${n} ★</span><i style="width:${((r.notas[n] || 0) / max) * 100}%"></i><span class="num">${r.notas[n] || 0}</span></div>`).join('');
+}
+$('#repDays').onchange = () => loadReports().catch((err) => alert(err.message));
+$('#repRefresh').onclick = () => loadReports().catch((err) => alert(err.message));
+
+// ---------------- acessos ----------------
+async function loadLogins() {
+  const rows = await api('/api/logins');
+  const device = (ua) => (/iphone|ipad/i.test(ua) ? 'iPhone' : /android/i.test(ua) ? 'Android' : /windows/i.test(ua) ? 'Windows' : /mac os/i.test(ua) ? 'Mac' : 'Outro');
+  $('#loginsTable').innerHTML = '<tr><th>Quando</th><th>Usuário</th><th>Resultado</th><th>Aparelho</th><th>IP</th></tr>' + rows.map((e) => `
+    <tr><td>${new Date(e.at * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</td>
+    <td>${esc(e.user_name || e.username)}</td><td>${e.ok ? '✅ entrou' : '<span class="error">❌ senha errada</span>'}</td>
+    <td>${device(e.user_agent || '')}</td><td>${esc(e.ip || '')}</td></tr>`).join('');
 }
 $('#btnAdmin').onclick = async () => {
   $('#adminDlg').showModal();
@@ -539,8 +729,9 @@ $('#btnAdmin').onclick = async () => {
 const DAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 function fillBot(s) {
   const f = $('#botForm');
-  for (const k of ['menu_enabled', 'hours_enabled', 'closing_enabled']) f[k].checked = !!s[k];
-  for (const k of ['menu_text', 'msg_dept_chosen', 'msg_after_hours', 'msg_closing']) f[k].value = s[k] || '';
+  for (const k of ['menu_enabled', 'hours_enabled', 'closing_enabled', 'rating_enabled']) f[k].checked = !!s[k];
+  f.wait_alert_minutes.value = s.wait_alert_minutes ?? 10;
+  for (const k of ['menu_text', 'msg_dept_chosen', 'msg_after_hours', 'msg_closing', 'msg_rating', 'msg_rating_thanks']) f[k].value = s[k] || '';
   f.start.value = s.hours?.start || '08:00';
   f.end.value = s.hours?.end || '18:00';
   $('#hoursDays').innerHTML = DAYS.map((d, i) => `<label class="check"><input type="checkbox" name="day" value="${i}" ${s.hours?.days?.includes(i) ? 'checked' : ''}/> ${d}</label>`).join('');
@@ -576,7 +767,8 @@ $('#botForm').addEventListener('submit', (e) => action(async () => {
   e.preventDefault();
   const f = e.target;
   await api('/api/settings', { method: 'PUT', body: {
-    menu_enabled: f.menu_enabled.checked, hours_enabled: f.hours_enabled.checked, closing_enabled: f.closing_enabled.checked,
+    menu_enabled: f.menu_enabled.checked, hours_enabled: f.hours_enabled.checked, closing_enabled: f.closing_enabled.checked, rating_enabled: f.rating_enabled.checked,
+    msg_rating: f.msg_rating.value, msg_rating_thanks: f.msg_rating_thanks.value, wait_alert_minutes: Number(f.wait_alert_minutes.value || 0),
     menu_text: f.menu_text.value, msg_dept_chosen: f.msg_dept_chosen.value, msg_after_hours: f.msg_after_hours.value, msg_closing: f.msg_closing.value,
     hours: { days: $$('#hoursDays input:checked').map((i) => Number(i.value)), start: f.start.value, end: f.end.value },
   } });

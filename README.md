@@ -14,6 +14,14 @@ Um número de WhatsApp atendido por vários usuários num painel web, com Claude
 - **Menu de setores (robô):** na primeira mensagem o cliente escolhe o setor (1 Comercial, 2 Licitação, 3 Financeiro, 4 Frota, 5 RH, 6 Jurídico) e a conversa vai para a fila daquele setor. Cada atendente pode ser ligado a um ou mais setores (Configurações › Usuários).
 - **Mensagens automáticas:** aviso fora do horário de atendimento e mensagem de encerramento (Configurações › Setores e robô).
 - **Backup diário:** cópia das conversas e configurações todo dia às 3h (últimos 14 dias no servidor) e envio opcional para o Dropbox (Configurações › Backup).
+- **Pesquisa de satisfação:** ao finalizar, o cliente recebe um pedido de nota de 1 a 5, que vai para os relatórios.
+- **Relatórios** (Configurações › Relatórios): fila agora, atendimentos por atendente e por setor, tempo até a 1ª resposta e nota média.
+- **Alerta de cliente esperando:** selo ⏱ com o tempo sem resposta (vermelho depois do limite) e notificação no celular.
+- **Ficha do cliente e etiquetas** (botão 🪪 Ficha): CPF/CNPJ, placa, contrato, empresa, e-mail, observações e etiquetas. A busca encontra por esses dados.
+- **Atalho /** no campo de mensagem para escolher uma resposta rápida.
+- **Responder citando** uma mensagem (botão ↩ na mensagem).
+- **Mensagens agendadas** (botão ⏰ Agendar): o sistema envia sozinho na data e hora marcadas.
+- **Segurança:** bloqueio de 15 min após 5 senhas erradas e registro de acessos (Configurações › Acessos).
 - **Chat da equipe** (botão 👥): canal Geral e conversas diretas entre atendentes, com notificação.
 - Iniciar conversa com um número novo (confere se o número tem WhatsApp e acerta o 9º dígito).
 - Atualização em tempo real e notificação no navegador.

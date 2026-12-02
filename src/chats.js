@@ -13,12 +13,19 @@ const PREVIEW = {
   other: 'Mensagem',
 };
 
+/** Junta as etiquetas da conversa ([{id, name, color}]). */
+export function withTags(chat) {
+  if (!chat) return chat;
+  chat.tags = db.prepare('SELECT t.id, t.name, t.color FROM chat_tags ct JOIN tags t ON t.id = ct.tag_id WHERE ct.chat_id = ? ORDER BY t.name').all(chat.id);
+  return chat;
+}
+
 export function getChat(id) {
-  return db.prepare(`
+  return withTags(db.prepare(`
     SELECT c.*, u.name AS assigned_name, d.name AS department_name
     FROM chats c LEFT JOIN users u ON u.id = c.assigned_to
     LEFT JOIN departments d ON d.id = c.department_id
-    WHERE c.id = ?`).get(id);
+    WHERE c.id = ?`).get(id));
 }
 
 export function getMessage(id) {
@@ -32,22 +39,32 @@ export function getMessage(id) {
  * Grava uma mensagem e atualiza a conversa.
  * incoming = mensagem do cliente (reabre conversa fechada e soma não lidas).
  */
+/** Garante um atendimento aberto para a conversa (conversas antigas não tinham). */
+export function ensureTicket(chatId, ts = Math.floor(Date.now() / 1000)) {
+  const open = db.prepare('SELECT id FROM tickets WHERE chat_id = ? AND closed_at IS NULL ORDER BY id DESC LIMIT 1').get(chatId);
+  if (open) return open.id;
+  return db.prepare('INSERT INTO tickets (chat_id, opened_at) VALUES (?, ?)').run(chatId, ts).lastInsertRowid;
+}
+
 export function recordMessage({ chatId, phone, name, incoming, message }) {
   let opened = false; // conversa nova ou reaberta pelo cliente (dispara o robô)
+  let ratingReply = false;
   const tx = db.transaction(() => {
     const created = db.prepare(`INSERT OR IGNORE INTO chats (id, phone, name, status, last_at) VALUES (?, ?, ?, 'fila', ?)`)
       .run(chatId, phone || null, name || null, message.ts).changes > 0;
-    const before = db.prepare('SELECT status FROM chats WHERE id = ?').get(chatId);
+    const before = db.prepare('SELECT status, bot_state FROM chats WHERE id = ?').get(chatId);
 
     const res = db.prepare(`
-      INSERT OR IGNORE INTO messages (id, chat_id, from_me, user_id, type, body, media_file, media_name, author, ts)
-      VALUES (@id, @chat_id, @from_me, @user_id, @type, @body, @media_file, @media_name, @author, @ts)`).run({
+      INSERT OR IGNORE INTO messages (id, chat_id, from_me, user_id, type, body, media_file, media_name, author, quoted_id, quoted_body, ts)
+      VALUES (@id, @chat_id, @from_me, @user_id, @type, @body, @media_file, @media_name, @author, @quoted_id, @quoted_body, @ts)`).run({
       chat_id: chatId,
       user_id: null,
       body: null,
       media_file: null,
       media_name: null,
       author: null,
+      quoted_id: null,
+      quoted_body: null,
       ...message,
     });
     if (res.changes === 0) return false; // mensagem repetida
@@ -61,6 +78,11 @@ export function recordMessage({ chatId, phone, name, incoming, message }) {
         name = CASE WHEN ? IS NOT NULL THEN ? ELSE name END
       WHERE id = ?`).run(preview.slice(0, 200), message.ts, phone || null, name || null, name || null, chatId);
 
+    // Resposta da pesquisa de satisfação (nota 1 a 5) não reabre a conversa
+    if (incoming && before.status === 'fechada' && before.bot_state === 'rating' && /^\s*[1-5]\s*$/.test(message.body || '')) {
+      ratingReply = true;
+      return true;
+    }
     if (incoming) {
       db.prepare(`
         UPDATE chats SET
@@ -74,6 +96,21 @@ export function recordMessage({ chatId, phone, name, incoming, message }) {
         // Volta ao início: cliente escolhe o setor de novo (se o menu estiver ligado)
         const menu = getSetting('menu_enabled') === '1' && !chatId.endsWith('@g.us');
         db.prepare('UPDATE chats SET department_id = NULL, bot_state = ? WHERE id = ?').run(menu ? 'awaiting' : null, chatId);
+        db.prepare('UPDATE tickets SET closed_at = ? WHERE chat_id = ? AND closed_at IS NULL').run(message.ts, chatId);
+        db.prepare('INSERT INTO tickets (chat_id, opened_at) VALUES (?, ?)').run(chatId, message.ts);
+      } else if (before.bot_state === 'rating') {
+        db.prepare('UPDATE chats SET bot_state = NULL WHERE id = ?').run(chatId);
+      }
+      // Cliente esperando resposta desde...
+      db.prepare('UPDATE chats SET wait_alerted = CASE WHEN waiting_since IS NULL THEN 0 ELSE wait_alerted END, waiting_since = COALESCE(waiting_since, ?) WHERE id = ?')
+        .run(message.ts, chatId);
+    } else if (message.from_me && (message.user_id || !message.author)) {
+      // Atendente respondeu (pelo painel ou pelo celular): para de contar a espera
+      db.prepare('UPDATE chats SET waiting_since = NULL, wait_alerted = 0 WHERE id = ?').run(chatId);
+      if (message.user_id) {
+        ensureTicket(chatId, message.ts);
+        db.prepare('UPDATE tickets SET first_response_at = ?, first_response_user = ? WHERE chat_id = ? AND closed_at IS NULL AND first_response_at IS NULL')
+          .run(message.ts, message.user_id, chatId);
       }
     }
     return true;
@@ -82,7 +119,7 @@ export function recordMessage({ chatId, phone, name, incoming, message }) {
   if (!tx()) return null;
   const result = { chat: getChat(chatId), message: getMessage(message.id) };
   bus.emit('message', result);
-  if (incoming) bus.emit('incoming', { ...result, opened });
+  if (incoming) bus.emit('incoming', { ...result, opened, ratingReply });
   return result;
 }
 

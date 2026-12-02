@@ -7,13 +7,15 @@ import bcrypt from 'bcryptjs';
 import multer from 'multer';
 import { Server as SocketServer } from 'socket.io';
 import { db, DATA_DIR, getSetting, setSetting } from './db.js';
-import { bus, getChat, getMessage, recordMessage, updateChat, systemNote } from './chats.js';
+import { bus, getChat, getMessage, recordMessage, updateChat, systemNote, ensureTicket, withTags } from './chats.js';
+import './scheduler.js';
 import * as wa from './whatsapp.js';
 import * as ai from './ai.js';
 import * as push from './push.js';
 import * as team from './team.js';
 import * as bot from './bot.js';
 import * as backup from './backup.js';
+import { report } from './reports.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -49,11 +51,32 @@ const wrap = (fn) => (req, res) => Promise.resolve(fn(req, res)).catch((err) => 
   res.status(400).json({ error: err.message || 'Erro' });
 });
 
+const clientIp = (req) => String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '';
+const LOCK_MIN = 15;
+function failures(field, value) {
+  // Falhas nos últimos 15 min depois do último login certo
+  const since = Math.floor(Date.now() / 1000) - LOCK_MIN * 60;
+  const lastOk = db.prepare(`SELECT MAX(at) AS t FROM login_events WHERE ${field} = ? AND ok = 1`).get(value).t || 0;
+  return db.prepare(`SELECT COUNT(*) AS n, MIN(at) AS first FROM login_events WHERE ${field} = ? AND ok = 0 AND at > ?`).get(value, Math.max(since, lastOk));
+}
 app.post('/api/login', (req, res) => {
   const { username, password } = req.body || {};
-  const user = db.prepare('SELECT * FROM users WHERE username = ? AND active = 1').get(String(username || '').trim().toLowerCase());
-  if (!user || !bcrypt.compareSync(String(password || ''), user.password_hash)) {
-    return res.status(401).json({ error: 'Usuário ou senha incorretos' });
+  const uname = String(username || '').trim().toLowerCase().slice(0, 64);
+  const ip = clientIp(req);
+  const byUser = failures('username', uname);
+  const byIp = failures('ip', ip);
+  if (byUser.n >= 5 || byIp.n >= 20) {
+    const first = byUser.n >= 5 ? byUser.first : byIp.first;
+    const wait = Math.max(1, Math.ceil((first + LOCK_MIN * 60 - Date.now() / 1000) / 60));
+    return res.status(429).json({ error: `Muitas tentativas com senha errada. Por segurança, aguarde ${wait} min e tente de novo (ou peça ao administrador para trocar sua senha).` });
+  }
+  const user = db.prepare('SELECT * FROM users WHERE username = ? AND active = 1').get(uname);
+  const ok = !!user && bcrypt.compareSync(String(password || ''), user.password_hash);
+  db.prepare('INSERT INTO login_events (user_id, username, ip, user_agent, ok, at) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(user?.id || null, uname, ip, String(req.headers['user-agent'] || '').slice(0, 200), ok ? 1 : 0, Math.floor(Date.now() / 1000));
+  if (!ok) {
+    const left = 5 - (byUser.n + 1);
+    return res.status(401).json({ error: `Usuário ou senha incorretos${left > 0 && left <= 2 ? `. Restam ${left} tentativa(s) antes do bloqueio temporário.` : ''}` });
   }
   const token = crypto.randomBytes(32).toString('hex');
   db.prepare('INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)').run(token, user.id, Date.now());
@@ -72,7 +95,7 @@ app.post('/api/logout', (req, res) => {
 // Setores de um usuário (vazio = atende todos os setores)
 const userDepartments = (userId) => db.prepare('SELECT department_id FROM user_departments WHERE user_id = ?').all(userId).map((r) => r.department_id);
 
-app.get('/api/me', auth, (req, res) => res.json({ ...req.user, ai: ai.aiEnabled(), whatsapp: wa.getState(), team_unread: team.totalUnread(req.user.id), departments: userDepartments(req.user.id) }));
+app.get('/api/me', auth, (req, res) => res.json({ ...req.user, ai: ai.aiEnabled(), whatsapp: wa.getState(), team_unread: team.totalUnread(req.user.id), departments: userDepartments(req.user.id), wait_alert_minutes: Number(getSetting('wait_alert_minutes') || 0) }));
 
 // ---------- conversas ----------
 app.get('/api/chats', auth, (req, res) => {
@@ -86,12 +109,13 @@ app.get('/api/chats', auth, (req, res) => {
   if (filter === 'minhas') where.push("c.status = 'atendimento' AND c.assigned_to = @me");
   if (filter === 'todas') where.push("c.status != 'fechada'");
   if (filter === 'fechadas') where.push("c.status = 'fechada'");
-  if (q) where.push('(c.name LIKE @q OR c.phone LIKE @q OR c.last_message LIKE @q)');
+  if (q) where.push(`(c.name LIKE @q OR c.phone LIKE @q OR c.last_message LIKE @q OR c.doc LIKE @q OR c.plate LIKE @q OR c.contract LIKE @q
+    OR c.company LIKE @q OR c.email LIKE @q OR EXISTS (SELECT 1 FROM chat_tags ct JOIN tags t ON t.id = ct.tag_id WHERE ct.chat_id = c.id AND t.name LIKE @q))`);
   const rows = db.prepare(`
     SELECT c.*, u.name AS assigned_name, d.name AS department_name FROM chats c
     LEFT JOIN users u ON u.id = c.assigned_to LEFT JOIN departments d ON d.id = c.department_id
     ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-    ORDER BY c.last_at DESC LIMIT 300`).all(params);
+    ORDER BY c.last_at DESC LIMIT 300`).all(params).map(withTags);
   const counts = db.prepare(`
     SELECT
       SUM(status = 'fila' AND bot_state IS NULL AND ${deptFilter.replaceAll('c.', '')}) AS fila,
@@ -128,6 +152,7 @@ app.post('/api/chats/:id/messages', auth, upload.single('file'), wrap(async (req
   if (!text && !req.file) throw new Error('Mensagem vazia');
 
   const signed = getSetting('sign_messages') === '1' && text ? `*${req.user.name}:*\n${text}` : text;
+  const quoted = req.body.quoted_id ? db.prepare('SELECT id, from_me, body FROM messages WHERE id = ? AND chat_id = ?').get(String(req.body.quoted_id), chat.id) : null;
   let sent;
   let type = 'text';
   if (req.file) {
@@ -135,7 +160,7 @@ app.post('/api/chats/:id/messages', auth, upload.single('file'), wrap(async (req
     type = mime.startsWith('image/') ? 'image' : mime.startsWith('video/') ? 'video' : mime.startsWith('audio/') ? 'audio' : 'document';
     sent = await wa.sendMedia(chat.id, { file: req.file.filename, mime, name: req.file.originalname, caption: signed || undefined });
   } else {
-    sent = await wa.sendText(chat.id, signed);
+    sent = await wa.sendText(chat.id, signed, quoted);
   }
 
   bot.humanTookOver(chat.id);
@@ -155,6 +180,8 @@ app.post('/api/chats/:id/messages', auth, upload.single('file'), wrap(async (req
       body: text || null,
       media_file: req.file?.filename || null,
       media_name: req.file?.originalname || null,
+      quoted_id: quoted?.id || null,
+      quoted_body: quoted ? (quoted.body || 'Mensagem').slice(0, 300) : null,
       ts: Math.floor(Date.now() / 1000),
     },
   });
@@ -210,10 +237,86 @@ app.post('/api/chats/:id/close', auth, wrap(async (req, res) => {
   const chat = getChat(req.params.id);
   if (!chat) throw new Error('Conversa não encontrada');
   updateChat(chat.id, { status: 'fechada', unread: 0, bot_state: null });
+  db.prepare('UPDATE chats SET waiting_since = NULL, wait_alerted = 0 WHERE id = ?').run(chat.id);
+  const ticketId = ensureTicket(chat.id);
+  db.prepare('UPDATE tickets SET closed_at = ?, closed_by = ?, assigned_to = COALESCE(?, ?), department_id = ? WHERE id = ?')
+    .run(Math.floor(Date.now() / 1000), req.user.id, chat.assigned_to, req.user.id, chat.department_id, ticketId);
   systemNote(chat.id, `${req.user.name} finalizou o atendimento`);
   if (req.body?.silent !== true) await bot.onClose(chat.id);
   res.json(getChat(chat.id));
 }));
+
+// ---------- relatórios e acessos ----------
+app.get('/api/reports', auth, admin, (req, res) => res.json(report(req.query.days)));
+app.get('/api/logins', auth, admin, (req, res) => {
+  res.json(db.prepare(`SELECT e.*, u.name AS user_name FROM login_events e LEFT JOIN users u ON u.id = e.user_id
+    ORDER BY e.id DESC LIMIT 150`).all());
+});
+
+// ---------- ficha do cliente e etiquetas ----------
+app.get('/api/tags', auth, (req, res) => res.json(db.prepare('SELECT * FROM tags ORDER BY name').all()));
+app.post('/api/tags', auth, (req, res) => {
+  const name = String(req.body?.name || '').trim().slice(0, 40);
+  const color = /^#[0-9a-f]{6}$/i.test(req.body?.color || '') ? req.body.color : '#128c7e';
+  if (!name) return res.status(400).json({ error: 'Informe o nome da etiqueta' });
+  db.prepare('INSERT OR IGNORE INTO tags (name, color) VALUES (?, ?)').run(name, color);
+  res.json(db.prepare('SELECT * FROM tags ORDER BY name').all());
+});
+app.delete('/api/tags/:id', auth, admin, (req, res) => {
+  db.prepare('DELETE FROM tags WHERE id = ?').run(req.params.id);
+  res.json(db.prepare('SELECT * FROM tags ORDER BY name').all());
+});
+app.patch('/api/chats/:id/profile', auth, (req, res) => {
+  const chat = getChat(req.params.id);
+  if (!chat) return res.status(404).json({ error: 'Conversa não encontrada' });
+  const fields = ['name', 'doc', 'plate', 'contract', 'company', 'email', 'notes'];
+  for (const f of fields) {
+    if (req.body?.[f] === undefined) continue;
+    let v = String(req.body[f] || '').trim().slice(0, f === 'notes' ? 2000 : 120) || null;
+    if (f === 'plate' && v) v = v.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    db.prepare(`UPDATE chats SET ${f} = ? WHERE id = ?`).run(v, chat.id);
+  }
+  const updated = getChat(chat.id);
+  bus.emit('chat', updated);
+  res.json(updated);
+});
+app.put('/api/chats/:id/tags', auth, (req, res) => {
+  const chat = getChat(req.params.id);
+  if (!chat) return res.status(404).json({ error: 'Conversa não encontrada' });
+  const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(Number).filter(Number.isInteger);
+  db.transaction(() => {
+    db.prepare('DELETE FROM chat_tags WHERE chat_id = ?').run(chat.id);
+    for (const t of ids) db.prepare('INSERT OR IGNORE INTO chat_tags (chat_id, tag_id) VALUES (?, ?)').run(chat.id, t);
+  })();
+  const updated = getChat(chat.id);
+  bus.emit('chat', updated);
+  res.json(updated);
+});
+
+// ---------- mensagens agendadas ----------
+app.get('/api/chats/:id/scheduled', auth, (req, res) => {
+  res.json(db.prepare(`SELECT s.*, u.name AS user_name FROM scheduled_messages s LEFT JOIN users u ON u.id = s.user_id
+    WHERE s.chat_id = ? AND s.status IN ('pendente', 'falhou') ORDER BY s.send_at`).all(req.params.id));
+});
+app.post('/api/chats/:id/scheduled', auth, (req, res) => {
+  const chat = getChat(req.params.id);
+  if (!chat) return res.status(404).json({ error: 'Conversa não encontrada' });
+  const text = String(req.body?.text || '').trim().slice(0, 4000);
+  const at = Math.floor(Number(req.body?.send_at));
+  if (!text) return res.status(400).json({ error: 'Escreva a mensagem a agendar' });
+  if (!at || at < Date.now() / 1000 + 30) return res.status(400).json({ error: 'Escolha uma data e hora no futuro' });
+  db.prepare('INSERT INTO scheduled_messages (chat_id, user_id, body, send_at, created_at) VALUES (?, ?, ?, ?, ?)')
+    .run(chat.id, req.user.id, text, at, Math.floor(Date.now() / 1000));
+  systemNote(chat.id, `${req.user.name} agendou uma mensagem para ${new Date(at * 1000).toLocaleString('pt-BR', { timeZone: getSetting('timezone') || 'America/Cuiaba', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`);
+  res.json({ ok: true });
+});
+app.delete('/api/scheduled/:id', auth, (req, res) => {
+  const s = db.prepare('SELECT * FROM scheduled_messages WHERE id = ?').get(req.params.id);
+  if (!s) return res.status(404).json({ error: 'Agendamento não encontrado' });
+  db.prepare("UPDATE scheduled_messages SET status = 'cancelada' WHERE id = ?").run(s.id);
+  systemNote(s.chat_id, `${req.user.name} cancelou uma mensagem agendada`);
+  res.json({ ok: true });
+});
 
 // ---------- backup ----------
 app.get('/api/backup', auth, admin, (req, res) => res.json(backup.status()));
@@ -365,6 +468,8 @@ app.get('/api/settings', auth, admin, (req, res) => {
     menu_enabled: getSetting('menu_enabled') === '1', menu_text: getSetting('menu_text'), msg_dept_chosen: getSetting('msg_dept_chosen'),
     hours_enabled: getSetting('hours_enabled') === '1', hours, msg_after_hours: getSetting('msg_after_hours'),
     closing_enabled: getSetting('closing_enabled') === '1', msg_closing: getSetting('msg_closing'),
+    rating_enabled: getSetting('rating_enabled') === '1', msg_rating: getSetting('msg_rating'), msg_rating_thanks: getSetting('msg_rating_thanks'),
+    wait_alert_minutes: Number(getSetting('wait_alert_minutes') || 0),
     open_now: bot.isOpenNow(),
   });
 });
@@ -376,8 +481,9 @@ app.put('/api/settings', auth, admin, (req, res) => {
   if (company_context !== undefined) setSetting('company_context', String(company_context));
   if (sign_messages !== undefined) setSetting('sign_messages', sign_messages ? '1' : '0');
   const b = req.body || {};
-  for (const k of ['menu_enabled', 'hours_enabled', 'closing_enabled']) if (b[k] !== undefined) setSetting(k, b[k] ? '1' : '0');
-  for (const k of ['menu_text', 'msg_dept_chosen', 'msg_after_hours', 'msg_closing']) if (typeof b[k] === 'string') setSetting(k, b[k].slice(0, 2000));
+  for (const k of ['menu_enabled', 'hours_enabled', 'closing_enabled', 'rating_enabled']) if (b[k] !== undefined) setSetting(k, b[k] ? '1' : '0');
+  for (const k of ['menu_text', 'msg_dept_chosen', 'msg_after_hours', 'msg_closing', 'msg_rating', 'msg_rating_thanks']) if (typeof b[k] === 'string') setSetting(k, b[k].slice(0, 2000));
+  if (b.wait_alert_minutes !== undefined) setSetting('wait_alert_minutes', String(Math.max(0, Math.min(240, Number(b.wait_alert_minutes) || 0))));
   if (b.hours && typeof b.hours === 'object') {
     const days = (b.hours.days || []).map(Number).filter((d) => d >= 0 && d <= 6);
     const t = (v, def) => (/^\d{2}:\d{2}$/.test(v) ? v : def);

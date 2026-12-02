@@ -72,6 +72,10 @@ const DEFAULT_SETTINGS = {
   timezone: 'America/Cuiaba',
   msg_after_hours: 'Nosso horário de atendimento é de segunda a sexta, das 8h às 18h. Recebemos sua mensagem e responderemos assim que possível.',
   closing_enabled: '1',
+  rating_enabled: '1',
+  msg_rating: 'Como você avalia o nosso atendimento? Responda com uma nota de *1* (ruim) a *5* (ótimo).',
+  msg_rating_thanks: 'Obrigado pela sua avaliação! 😊',
+  wait_alert_minutes: '10',
   msg_closing: 'Atendimento finalizado. Obrigado por falar com a SAL Aluguel de Carros! Se precisar, é só mandar uma nova mensagem.',
 };
 for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
@@ -103,6 +107,66 @@ if (db.prepare('SELECT COUNT(*) AS n FROM departments').get().n === 0) {
 const chatCols = db.prepare('PRAGMA table_info(chats)').all().map((c) => c.name);
 if (!chatCols.includes('department_id')) db.exec('ALTER TABLE chats ADD COLUMN department_id INTEGER REFERENCES departments(id) ON DELETE SET NULL');
 if (!chatCols.includes('bot_state')) db.exec('ALTER TABLE chats ADD COLUMN bot_state TEXT');
+// Espera do cliente, ficha do cliente
+for (const [col, type] of [['waiting_since', 'INTEGER'], ['wait_alerted', 'INTEGER NOT NULL DEFAULT 0'], ['doc', 'TEXT'], ['plate', 'TEXT'],
+  ['contract', 'TEXT'], ['company', 'TEXT'], ['email', 'TEXT'], ['notes', 'TEXT']]) {
+  if (!chatCols.includes(col)) db.exec(`ALTER TABLE chats ADD COLUMN ${col} ${type}`);
+}
+const msgCols = db.prepare('PRAGMA table_info(messages)').all().map((c) => c.name);
+for (const col of ['quoted_id', 'quoted_body']) if (!msgCols.includes(col)) db.exec(`ALTER TABLE messages ADD COLUMN ${col} TEXT`);
+
+db.exec(`
+-- Cada atendimento (da abertura até finalizar), para relatórios e pesquisa de satisfação
+CREATE TABLE IF NOT EXISTS tickets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  chat_id TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+  department_id INTEGER,
+  opened_at INTEGER NOT NULL,
+  first_response_at INTEGER,
+  first_response_user INTEGER,
+  closed_at INTEGER,
+  closed_by INTEGER,
+  assigned_to INTEGER,
+  rating INTEGER,
+  rated_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_tickets_chat ON tickets(chat_id, closed_at);
+CREATE INDEX IF NOT EXISTS idx_tickets_closed ON tickets(closed_at);
+CREATE TABLE IF NOT EXISTS tags (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL UNIQUE,
+  color TEXT NOT NULL DEFAULT '#128c7e'
+);
+CREATE TABLE IF NOT EXISTS chat_tags (
+  chat_id TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+  tag_id INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+  PRIMARY KEY (chat_id, tag_id)
+);
+CREATE TABLE IF NOT EXISTS scheduled_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  chat_id TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  body TEXT NOT NULL,
+  send_at INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pendente', -- pendente | enviada | cancelada | falhou
+  error TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_sched_due ON scheduled_messages(status, send_at);
+CREATE TABLE IF NOT EXISTS login_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER,
+  username TEXT,
+  ip TEXT,
+  user_agent TEXT,
+  ok INTEGER NOT NULL,
+  at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_login_events ON login_events(username, at);`);
+if (db.prepare('SELECT COUNT(*) AS n FROM tags').get().n === 0) {
+  [['Licitação', '#1f4f8a'], ['Prefeitura / Órgão público', '#0e6b5c'], ['Empresa', '#6d4bd8'], ['VIP', '#b8860b'], ['Inadimplente', '#b62025']]
+    .forEach(([n, c]) => db.prepare('INSERT INTO tags (name, color) VALUES (?, ?)').run(n, c));
+}
 
 export function getSetting(key) {
   return db.prepare('SELECT value FROM settings WHERE key = ?').get(key)?.value ?? null;
