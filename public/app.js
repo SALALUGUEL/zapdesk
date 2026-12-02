@@ -1156,25 +1156,26 @@ function updateTitle() {
 // ---------------- papel de parede (guardado só neste aparelho) ----------------
 const DOODLE = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160' fill='none' stroke='#dcd1c3' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><path d='M20 40h22l6-8h16l6 8h4v10H20z'/><circle cx='30' cy='50' r='4'/><circle cx='64' cy='50' r='4'/><path d='M100 20h36a6 6 0 0 1 6 6v18a6 6 0 0 1-6 6h-24l-10 8v-8h-2a6 6 0 0 1-6-6V26a6 6 0 0 1 6-6z'/><path d='M30 100a12 12 0 1 1 24 0c0 10-12 20-12 20s-12-10-12-20z'/><circle cx='42' cy='100' r='4'/><path d='M100 96l8 8 18-18'/><path d='M96 130h40M96 140h28'/><path d='M140 110l6-6M146 116l-6 6'/></svg>`)}")`;
 const WALLS = [
+  { id: 'sal', name: 'SAL (logo)', bg: 'url("/wallpapers/sal.jpg"), #f6f0e8', size: '420px 420px, auto' },
   { id: 'padrao', name: 'Padrão', bg: '#e5ddd5' },
-  { id: 'desenhos', name: 'Desenhos', bg: `${DOODLE}, #efe7dd` },
+  { id: 'desenhos', name: 'Desenhos', bg: `${DOODLE}, #efe7dd`, size: '160px 160px, auto' },
   { id: 'verde', name: 'Verde', bg: '#d9fdd3' },
   { id: 'azul', name: 'Azul', bg: '#dbeafe' },
   { id: 'cinza', name: 'Cinza', bg: '#f0f2f5' },
   { id: 'areia', name: 'Areia', bg: 'linear-gradient(160deg, #fdf6e3, #f3dcbc)' },
-  { id: 'sal', name: 'SAL', bg: 'linear-gradient(160deg, #fff6d6, #ffe1e1)' },
+
   { id: 'escuro', name: 'Escuro', bg: '#0b141a' },
 ];
 function localStorageSet(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); return true; } catch { return false; } }
 function applyWall() {
-  const v = localStorageGet('wallpaper') || 'padrao';
+  const v = localStorageGet('wallpaper') || 'sal'; // padrão da empresa: logo da SAL
   const box = $('#messages');
   if (v.startsWith('data:')) { box.style.setProperty('--wall', `url("${v}") center / cover, #e5ddd5`); box.style.setProperty('--wall-size', 'cover'); }
-  else { box.style.setProperty('--wall', (WALLS.find((w) => w.id === v) || WALLS[0]).bg); box.style.setProperty('--wall-size', v === 'desenhos' ? '160px 160px, auto' : 'auto'); }
+  else { const w = WALLS.find((x) => x.id === v) || WALLS[0]; box.style.setProperty('--wall', w.bg); box.style.setProperty('--wall-size', w.size || 'auto'); }
 }
 function renderWalls() {
-  const cur = localStorageGet('wallpaper') || 'padrao';
-  $('#wallGrid').innerHTML = WALLS.map((w) => `<button type="button" class="wall-opt ${cur === w.id ? 'on' : ''}" data-wall="${w.id}" style="background:${w.bg.replace(/"/g, '&quot;')};${w.id === 'desenhos' ? 'background-size:160px 160px,auto' : ''}"><span>${w.name}</span></button>`).join('')
+  const cur = localStorageGet('wallpaper') || 'sal';
+  $('#wallGrid').innerHTML = WALLS.map((w) => `<button type="button" class="wall-opt ${cur === w.id ? 'on' : ''}" data-wall="${w.id}" style="background:${w.bg.replace(/"/g, '&quot;')};${w.size ? `background-size:${w.id === 'sal' ? '200px 200px, auto' : w.size}` : ''}"><span>${w.name}</span></button>`).join('')
     + (cur.startsWith('data:') ? `<button type="button" class="wall-opt on" data-wall="custom" style="background-image:url('${cur}')"><span>Sua foto</span></button>` : '');
 }
 function openWall() { renderWalls(); $('#wallMsg').textContent = ''; $('#wallDlg').showModal(); }
