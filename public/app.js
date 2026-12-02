@@ -180,7 +180,9 @@ function renderWa(s) {
   const b = $('#waBadge');
   b.textContent = WA_LABEL[s.status] || s.status;
   b.className = `badge ${s.status === 'conectado' ? 'ok' : 'warn'}`;
-  $('#waStatus').textContent = `${WA_LABEL[s.status] || s.status}${s.me ? ` (${fmtPhone(s.me)})` : ''}`;
+  $('#waStatus').textContent = `${WA_LABEL[s.status] || s.status}${s.me ? ` (${fmtPhone(s.me)})` : ''}`
+    + (s.history ? ` · ${s.history} mensagens antigas importadas (veja em Fechadas)` : '');
+  if (s.history && state.filter === 'fechadas') { clearTimeout(renderWa.t); renderWa.t = setTimeout(loadChats, 1500); }
   $('#waQr').classList.toggle('hidden', !s.qr);
   if (s.qr) $('#waQr').src = s.qr;
   $('#btnWaLogout').classList.toggle('hidden', s.status !== 'conectado');

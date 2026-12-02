@@ -39,6 +39,29 @@ export function getMessage(id) {
  * Grava uma mensagem e atualiza a conversa.
  * incoming = mensagem do cliente (reabre conversa fechada e soma não lidas).
  */
+/**
+ * Grava uma mensagem antiga (histórico que o WhatsApp manda ao conectar o aparelho).
+ * Não dispara robô, notificações nem contagem de espera. Conversas novas entram como "fechadas".
+ */
+export function importHistoryMessage({ chatId, phone, name, message }) {
+  db.prepare(`INSERT OR IGNORE INTO chats (id, phone, name, status, last_at, unread) VALUES (?, ?, ?, 'fechada', ?, 0)`)
+    .run(chatId, phone || null, name || null, message.ts);
+  const res = db.prepare(`
+    INSERT OR IGNORE INTO messages (id, chat_id, from_me, user_id, type, body, media_file, media_name, author, quoted_id, quoted_body, ts)
+    VALUES (@id, @chat_id, @from_me, NULL, @type, @body, @media_file, @media_name, @author, @quoted_id, @quoted_body, @ts)`).run({
+    chat_id: chatId, body: null, media_file: null, media_name: null, author: null, quoted_id: null, quoted_body: null, ...message,
+  });
+  if (res.changes === 0) return false;
+  const preview = (message.body || PREVIEW[message.type] || '').slice(0, 200);
+  db.prepare(`UPDATE chats SET
+      last_message = CASE WHEN ? >= COALESCE(last_at, 0) THEN ? ELSE last_message END,
+      last_at = MAX(COALESCE(last_at, 0), ?),
+      phone = COALESCE(phone, ?),
+      name = COALESCE(name, ?)
+    WHERE id = ?`).run(message.ts, preview, message.ts, phone || null, name || null, chatId);
+  return true;
+}
+
 /** Garante um atendimento aberto para a conversa (conversas antigas não tinham). */
 export function ensureTicket(chatId, ts = Math.floor(Date.now() / 1000)) {
   const open = db.prepare('SELECT id FROM tickets WHERE chat_id = ? AND closed_at IS NULL ORDER BY id DESC LIMIT 1').get(chatId);

@@ -19,7 +19,7 @@ import pino from 'pino';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR, getSetting } from './db.js';
-import { bus, recordMessage } from './chats.js';
+import { bus, recordMessage, importHistoryMessage } from './chats.js';
 
 const AUTH_DIR = path.join(DATA_DIR, 'whatsapp-auth');
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -31,6 +31,8 @@ const logger = pino({ level: process.env.WA_LOG_LEVEL || 'warn' });
 
 let sock = null;
 let state = { status: 'desconectado', qr: null, me: null };
+const contactNames = new Map(); // nomes dos contatos vindos do histórico
+let historyImported = 0;
 const sentCache = new Map(); // usado pelo WhatsApp para reenviar mensagens que falharam
 
 function setState(patch) {
@@ -64,7 +66,7 @@ export async function startWhatsApp() {
     fetchAgent: proxyAgent, // envio de arquivos
     emitOwnEvents: false, // as mensagens enviadas pelo painel são gravadas por nós mesmos
     markOnlineOnConnect: false, // o celular continua recebendo notificações
-    syncFullHistory: false,
+    syncFullHistory: true, // ao conectar, o WhatsApp manda as conversas antigas (importadas como fechadas)
     getMessage: async (key) => sentCache.get(key.id),
   });
 
@@ -87,6 +89,28 @@ export async function startWhatsApp() {
         setState({ status: 'reconectando', qr: null });
       }
       setTimeout(() => startWhatsApp().catch((e) => logger.error(e)), 3000);
+    }
+  });
+
+  // Histórico: chega em lotes logo depois de ler o QR Code
+  sock.ev.on('messaging-history.set', async ({ contacts = [], chats = [], messages = [] }) => {
+    for (const c of contacts) {
+      const n = c.name || c.notify || c.verifiedName;
+      if (n && c.id) contactNames.set(jidNormalizedUser(c.id), n);
+    }
+    for (const c of chats) if (c.name && c.id) contactNames.set(jidNormalizedUser(c.id), c.name);
+    let count = 0;
+    for (const msg of messages) {
+      try {
+        if (await handleIncoming(msg, { history: true })) count++;
+      } catch (err) {
+        logger.error({ err }, 'erro ao importar histórico');
+      }
+    }
+    if (count) {
+      historyImported += count;
+      logger.warn(`Histórico: ${count} mensagens importadas (total ${historyImported})`);
+      setState({ history: historyImported });
     }
   });
 
@@ -129,7 +153,7 @@ function mimeExt(mime = '') {
   return { jpeg: 'jpg', 'ogg': 'ogg', mpeg: 'mp3', quicktime: 'mov', plain: 'txt' }[sub] || sub.replace(/[^a-z0-9]/gi, '').slice(0, 8);
 }
 
-async function handleIncoming(msg) {
+async function handleIncoming(msg, { history = false } = {}) {
   const jid = msg.key?.remoteJid;
   if (!jid || !msg.message) return;
   const isGroup = isJidGroup(jid);
@@ -177,7 +201,7 @@ async function handleIncoming(msg) {
   }
 
   let mediaFile = null;
-  if (media) {
+  if (media && !history) { // histórico: não baixa fotos/áudios antigos (economiza espaço)
     try {
       const buffer = await downloadMediaMessage(msg, 'buffer', {}, { logger, reuploadRequest: sock.updateMediaMessage });
       mediaFile = `${msg.key.id.replace(/[^a-zA-Z0-9_-]/g, '')}.${mimeExt(media.mimetype)}`;
@@ -209,6 +233,16 @@ async function handleIncoming(msg) {
     // Conversa com o supervisor (alertas da fiscalização) não entra no painel
     if (getSetting('sup_enabled') === '1' && chatId === getSetting('sup_jid')) return;
     name = fromMe ? null : msg.pushName || null;
+    if (history) name = contactNames.get(chatId) || contactNames.get(jidNormalizedUser(msg.key.remoteJid)) || name;
+  }
+  if (history) {
+    return importHistoryMessage({
+      chatId, phone, name,
+      message: {
+        id: msg.key.id, from_me: fromMe ? 1 : 0, type, body, media_file: null, media_name: mediaName,
+        author, quoted_id: quotedId, quoted_body: quotedBody, ts: Number(msg.messageTimestamp) || 0,
+      },
+    });
   }
   recordMessage({
     chatId,
