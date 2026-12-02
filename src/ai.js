@@ -1,7 +1,11 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { db, getSetting } from './db.js';
 
-const MODEL = process.env.CLAUDE_MODEL || 'claude-opus-5-5';
+// Modelo escolhido no painel: 'economico' (Haiku) ou 'inteligente' (Opus). CLAUDE_MODEL no .env tem prioridade.
+const MODELS = { economico: 'claude-haiku-5-5', inteligente: 'claude-opus-5-5' };
+const currentModel = () => process.env.CLAUDE_MODEL || MODELS[getSetting('ai_model')] || MODELS.inteligente;
+// Modelos que aceitam o fallback automático em caso de recusa
+const SUPPORTS_FALLBACK = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2'];
 const EFFORT = process.env.CLAUDE_EFFORT || 'low'; // respostas de chat: rápido é melhor
 
 // A chave pode vir do painel (Configurações) ou da variável ANTHROPIC_API_KEY
@@ -41,13 +45,15 @@ function transcript(chatId, limit = 40) {
 }
 
 async function ask(system, userText) {
+  const model = currentModel();
+  const fallback = SUPPORTS_FALLBACK.includes(model)
+    ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } // se recusar, a API tenta outro modelo
+    : {};
   const response = await getClient().beta.messages.create({
-    model: MODEL,
+    model,
     max_tokens: 4000,
     output_config: { effort: EFFORT },
-    // Se o modelo recusar por política, a própria API tenta outro modelo
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
+    ...fallback,
     system,
     messages: [{ role: 'user', content: userText }],
   });

@@ -62,6 +62,7 @@ const DEFAULT_SETTINGS = {
     'Somos uma empresa brasileira. Atendemos clientes pelo WhatsApp de forma cordial, objetiva e em português do Brasil.',
   sign_messages: '1',
   include_groups: '0',
+  ai_model: 'economico',
 };
 for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
   db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)').run(key, value);

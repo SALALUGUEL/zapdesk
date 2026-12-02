@@ -332,6 +332,7 @@ $('#btnAdmin').onclick = async () => {
   $('#settingsForm [name=company_context]').value = s.company_context || '';
   $('#settingsForm [name=sign_messages]').checked = s.sign_messages;
   $('#settingsForm [name=include_groups]').checked = s.include_groups;
+  $('#settingsForm [name=ai_model]').value = s.ai_model || 'economico';
   $('#settingsForm [name=anthropic_api_key]').value = '';
   $('#settingsForm [name=anthropic_api_key]').placeholder = s.has_api_key ? '•••••••• (chave cadastrada; cole outra para trocar)' : 'sk-ant-...';
 };
@@ -407,6 +408,7 @@ $('#settingsForm').addEventListener('submit', (e) => action(async () => {
     sign_messages: e.target.sign_messages.checked,
     include_groups: e.target.include_groups.checked,
     anthropic_api_key: e.target.anthropic_api_key.value || undefined,
+    ai_model: e.target.ai_model.value,
   } });
   $('#settingsMsg').textContent = 'Salvo!';
   setTimeout(() => $('#settingsMsg').textContent = '', 2000);

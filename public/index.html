@@ -123,6 +123,12 @@
         <label>Chave da API da Claude (console.anthropic.com › API Keys)
           <input name="anthropic_api_key" type="password" autocomplete="off" placeholder="sk-ant-..." />
         </label>
+        <label>Modelo da IA
+          <select name="ai_model">
+            <option value="economico">Econômico: Claude Haiku (menos de US$ 0,001 por clique)</option>
+            <option value="inteligente">Mais inteligente: Claude Opus (cerca de US$ 0,01 a 0,03 por clique)</option>
+          </select>
+        </label>
         <label>Informações da empresa para a IA (horários, serviços, preços, regras, endereço…)
           <textarea name="company_context" rows="10"></textarea>
         </label>

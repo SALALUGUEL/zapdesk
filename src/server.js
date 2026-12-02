@@ -258,10 +258,11 @@ app.patch('/api/users/:id', auth, (req, res) => {
 
 // ---------- configurações e WhatsApp ----------
 app.get('/api/settings', auth, admin, (req, res) => {
-  res.json({ company_context: getSetting('company_context'), sign_messages: getSetting('sign_messages') === '1', include_groups: getSetting('include_groups') === '1', has_api_key: ai.aiEnabled() });
+  res.json({ company_context: getSetting('company_context'), sign_messages: getSetting('sign_messages') === '1', include_groups: getSetting('include_groups') === '1', has_api_key: ai.aiEnabled(), ai_model: getSetting('ai_model') });
 });
 app.put('/api/settings', auth, admin, (req, res) => {
-  const { company_context, sign_messages, include_groups, anthropic_api_key } = req.body || {};
+  const { company_context, sign_messages, include_groups, anthropic_api_key, ai_model } = req.body || {};
+  if (['economico', 'inteligente'].includes(ai_model)) setSetting('ai_model', ai_model);
   if (anthropic_api_key) setSetting('anthropic_api_key', String(anthropic_api_key).trim());
   if (include_groups !== undefined) setSetting('include_groups', include_groups ? '1' : '0');
   if (company_context !== undefined) setSetting('company_context', String(company_context));

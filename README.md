@@ -76,7 +76,10 @@ ANTHROPIC_API_KEY=sua-chave npm start
 
 ## Custos da IA
 
-A chave da Claude é criada em console.anthropic.com e você paga pelo uso. Cada sugestão ou resumo é uma chamada. O modelo padrão é o `claude-opus-5-5` com esforço `low` (rápido). Para gastar menos, troque no `.env`, por exemplo `CLAUDE_MODEL=claude-haiku-5-5`, que é bem mais barato e atende bem para sugestões de resposta.
+A chave da Claude é criada em console.anthropic.com e você paga pelo uso. Cada clique em "Sugerir" ou "Resumir" é uma consulta. Em **Configurações › IA e geral** você escolhe o modelo:
+
+- **Econômico (Claude Haiku):** menos de US$ 0,001 por clique. É o padrão.
+- **Mais inteligente (Claude Opus):** cerca de US$ 0,01 a 0,03 por clique.
 
 ## Estrutura
 
