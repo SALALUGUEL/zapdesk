@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#8f201b" />
+  <meta name="theme-color" content="#173a7a" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" href="/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
@@ -13,12 +13,13 @@
   <meta name="apple-mobile-web-app-title" content="ZapDesk" />
   <title>ZapDesk</title>
   <link rel="stylesheet" href="/style.css" />
+  <script>try{var t=localStorage.getItem('theme')||'auto';if(t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.theme='dark';}catch(e){}</script>
 </head>
 <body>
   <!-- LOGIN -->
   <section id="login" class="login hidden">
     <form id="loginForm" class="card">
-      <img src="/icons/logo-sal.jpg" alt="SAL Aluguel de Carros" class="login-logo">
+      <div class="login-logos"><img src="/icons/logo-sal.jpg" alt="SAL Aluguel de Carros" class="login-logo"><img src="/icons/logo-pantanal.png" alt="Pantanal Locadora de Automóveis" class="login-logo pantanal"></div>
       <h1>ZapDesk</h1>
       <p class="muted">Atendimento WhatsApp da equipe</p>
       <input name="username" placeholder="Usuário" autocomplete="username" required />
@@ -32,7 +33,7 @@
   <section id="app" class="app hidden">
     <!-- Menu: barra lateral no computador, barra de abas embaixo no celular -->
     <nav class="rail" id="rail" aria-label="Menu principal">
-      <div class="rail-brand" title="SAL Aluguel de Carros"><img src="/icons/logo-rail.png" alt="SAL Aluguel de Carros"></div>
+      <div class="rail-brand" title="SAL Aluguel de Carros e Pantanal Locadora"><img src="/icons/logo-rail.png" alt="SAL e Pantanal"></div>
       <div id="tabs" class="rail-group">
         <button class="rail-btn active" data-filter="fila" title="Conversas esperando atendimento"><span class="ri">📥</span><span class="rl">Fila</span><span class="rc" data-count="fila"></span></button>
         <button class="rail-btn" data-filter="minhas" title="Conversas que você está atendendo"><span class="ri">🙋</span><span class="rl">Minhas</span><span class="rc" data-count="minhas"></span></button>
@@ -390,6 +391,12 @@
   <dialog id="wallDlg" class="dlg small">
     <header class="dlg-head"><strong>Fundo e cores</strong><button class="icon" data-close>✕</button></header>
     <div class="grid">
+      <h4 class="pane-title" style="margin-top:0">Modo da tela</h4>
+      <div id="themeGrid" class="theme-grid">
+        <button type="button" data-theme-opt="light">☀️ Claro</button>
+        <button type="button" data-theme-opt="dark">🌙 Escuro</button>
+        <button type="button" data-theme-opt="auto">🔄 Automático</button>
+      </div>
       <p class="muted">Escolha o fundo das conversas. Vale só para este aparelho.</p>
       <div id="wallGrid" class="wall-grid"></div>
       <label class="btn wall-upload">🖼️ Usar uma foto minha<input type="file" id="wallFile" accept="image/*" hidden /></label>
@@ -406,7 +413,7 @@
       <button type="button" data-more="fechadas">✅ Conversas fechadas</button>
       <button type="button" data-more="new">➕ Nova conversa</button>
       <button type="button" data-more="bell" id="moreBell">🔕 Ativar notificações</button>
-      <button type="button" data-more="wall">🎨 Papel de parede</button>
+      <button type="button" data-more="wall">🎨 Fundo, cores e modo escuro</button>
       <button type="button" data-more="admin">⚙️ Configurações</button>
       <button type="button" data-more="logout">🚪 Sair</button>
     </div>

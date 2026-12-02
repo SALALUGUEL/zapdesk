@@ -1212,7 +1212,8 @@ function updateTitle() {
 // ---------------- papel de parede (guardado só neste aparelho) ----------------
 const DOODLE = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160' fill='none' stroke='#dcd1c3' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><path d='M20 40h22l6-8h16l6 8h4v10H20z'/><circle cx='30' cy='50' r='4'/><circle cx='64' cy='50' r='4'/><path d='M100 20h36a6 6 0 0 1 6 6v18a6 6 0 0 1-6 6h-24l-10 8v-8h-2a6 6 0 0 1-6-6V26a6 6 0 0 1 6-6z'/><path d='M30 100a12 12 0 1 1 24 0c0 10-12 20-12 20s-12-10-12-20z'/><circle cx='42' cy='100' r='4'/><path d='M100 96l8 8 18-18'/><path d='M96 130h40M96 140h28'/><path d='M140 110l6-6M146 116l-6 6'/></svg>`)}")`;
 const WALLS = [
-  { id: 'sal', name: 'SAL (logo)', bg: 'url("/wallpapers/sal-logo.png") no-repeat, #f6f0e8', size: 'min(70%, 520px) auto, auto' },
+  { id: 'sal', name: 'SAL + Pantanal', bg: 'url("/wallpapers/logos.png") no-repeat, #f6f0e8', size: 'min(88%, 760px) auto, auto' },
+  { id: 'salonly', name: 'Só SAL', bg: 'url("/wallpapers/sal-logo.png") no-repeat, #f6f0e8', size: 'min(70%, 520px) auto, auto' },
   { id: 'padrao', name: 'Padrão', bg: '#e5ddd5' },
   { id: 'desenhos', name: 'Desenhos', bg: `${DOODLE}, #efe7dd`, size: '160px 160px, auto' },
   { id: 'verde', name: 'Verde', bg: '#d9fdd3' },
@@ -1231,7 +1232,7 @@ function applyWall() {
 }
 function renderWalls() {
   const cur = localStorageGet('wallpaper') || 'sal';
-  $('#wallGrid').innerHTML = WALLS.map((w) => `<button type="button" class="wall-opt ${cur === w.id ? 'on' : ''}" data-wall="${w.id}" style="background:${w.bg.replace(/"/g, '&quot;')};${w.size ? `background-size:${w.id === 'sal' ? '85% auto, auto' : w.size};background-position:center` : ''}"><span>${w.name}</span></button>`).join('')
+  $('#wallGrid').innerHTML = WALLS.map((w) => `<button type="button" class="wall-opt ${cur === w.id ? 'on' : ''}" data-wall="${w.id}" style="background:${w.bg.replace(/"/g, '&quot;')};${w.size ? `background-size:${w.id === 'sal' ? '92% auto, auto' : w.id === 'salonly' ? '85% auto, auto' : w.size};background-position:center` : ''}"><span>${w.name}</span></button>`).join('')
     + (cur.startsWith('data:') ? `<button type="button" class="wall-opt on" data-wall="custom" style="background-image:url('${cur}')"><span>Sua foto</span></button>` : '');
 }
 function openWall() { renderWalls(); renderBubbles(); $('#wallMsg').textContent = ''; $('#wallDlg').showModal(); }
@@ -1343,3 +1344,19 @@ $('#bubbleGrid').addEventListener('click', (e) => {
   localStorageSet('bubble', b.dataset.bubble); applyBubble(); renderBubbles();
 });
 applyBubble();
+
+// Modo escuro: claro, escuro ou automático (segue o aparelho). Vale só para este aparelho.
+const darkMq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+function applyTheme() {
+  const t = localStorageGet('theme') || 'auto';
+  const dark = t === 'dark' || (t === 'auto' && darkMq && darkMq.matches);
+  if (dark) document.documentElement.dataset.theme = 'dark'; else delete document.documentElement.dataset.theme;
+  const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = dark ? '#0f1a2e' : '#173a7a';
+  document.querySelectorAll('[data-theme-opt]').forEach((b) => b.classList.toggle('on', b.dataset.themeOpt === t));
+}
+darkMq?.addEventListener?.('change', applyTheme);
+$('#themeGrid').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-theme-opt]'); if (!b) return;
+  localStorageSet('theme', b.dataset.themeOpt); applyTheme();
+});
+applyTheme();
