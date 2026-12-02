@@ -49,11 +49,38 @@
       <button class="rail-btn mob-only" id="btnMore" title="Mais opções"><span class="ri">☰</span><span class="rl">Mais</span></button>
     </nav>
 
+    <!-- Barra de cima: logo, status, chat interno, modo escuro, avisos e usuário -->
+    <header class="topbar" id="topbar">
+      <div class="tb-brand"><img src="/icons/zapdesk.svg" alt="" class="tb-logo"><strong>ZapDesk</strong></div>
+      <div class="tb-right">
+        <button type="button" class="tb-switch" id="tbPresence" role="switch" aria-checked="true" title="Clique para ficar offline / online">
+          <span class="tb-knob"></span><span class="tb-switch-label" id="tbPresenceLabel">Online</span>
+        </button>
+        <button type="button" class="tb-pill" id="tbChat" title="Chat interno da equipe">💬 <span class="tb-txt">Chat interno</span><span class="tb-badge hidden" id="tbTeamBadge"></span></button>
+        <button type="button" class="tb-icon desk-only" id="tbTheme" title="Modo escuro / claro">🌙</button>
+        <button type="button" class="tb-icon desk-only" id="tbBell" title="Notificações">🔕</button>
+        <button type="button" class="tb-me" id="tbMe" aria-haspopup="true" aria-expanded="false" title="Seu status e opções">
+          <span class="tb-av" id="meAvatar">?<i class="pdot online" id="meDot"></i></span>
+          <span class="tb-who"><b id="meName"></b><small id="meRole">Operador</small></span>
+        </button>
+      </div>
+      <div class="tb-menu hidden" id="meMenu" role="menu">
+        <div class="tb-menu-title">Seu status</div>
+        <button type="button" data-presence="online"><i class="pdot online"></i> Online <small>recebendo atendimentos</small></button>
+        <button type="button" data-presence="ausente"><i class="pdot ausente"></i> Ausente <small>almoço, reunião…</small></button>
+        <button type="button" data-presence="offline"><i class="pdot offline"></i> Offline <small>fora do atendimento</small></button>
+        <hr>
+        <button type="button" data-menu="team">💬 Chat interno</button>
+        <button type="button" data-menu="wall">🎨 Fundo, cores e modo escuro</button>
+        <button type="button" data-menu="logout">🚪 Sair</button>
+      </div>
+    </header>
+
     <aside class="sidebar">
       <header class="side-head">
         <div class="side-title">
           <strong id="listTitle">Fila</strong>
-          <small><span id="meName"></span> · <span id="waBadge" class="badge">…</span></small>
+          <small><span id="waBadge" class="badge">…</span></small>
         </div>
       </header>
       <input id="search" class="search" placeholder="Buscar nome, número ou mensagem" />

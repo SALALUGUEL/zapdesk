@@ -46,7 +46,7 @@ function lastMessage(channel) {
 export function channels(userId) {
   const list = [{ id: 'geral', name: 'Geral (toda a equipe)', kind: 'geral' }];
   for (const u of db.prepare('SELECT id, name FROM users WHERE active = 1 AND id != ? ORDER BY name').all(userId)) {
-    list.push({ id: dmChannel(userId, u.id), name: u.name, kind: 'dm' });
+    list.push({ id: dmChannel(userId, u.id), name: u.name, kind: 'dm', user_id: u.id });
   }
   return list.map((c) => ({ ...c, unread: unread(userId, c.id), last: lastMessage(c.id) }))
     .sort((a, b) => (a.kind === 'geral' ? -1 : b.kind === 'geral' ? 1 : (b.last?.ts || 0) - (a.last?.ts || 0)));

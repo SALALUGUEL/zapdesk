@@ -98,7 +98,7 @@ app.post('/api/logout', (req, res) => {
 // Setores de um usuário (vazio = atende todos os setores)
 const userDepartments = (userId) => db.prepare('SELECT department_id FROM user_departments WHERE user_id = ?').all(userId).map((r) => r.department_id);
 
-app.get('/api/me', auth, (req, res) => res.json({ ...req.user, privacy: privacy.privacyOn() && req.user.role !== 'admin', my_requests: privacy.myPending(req.user), ai: ai.aiEnabled(), whatsapp: wa.getState(), team_unread: team.totalUnread(req.user.id), departments: userDepartments(req.user.id), wait_alert_minutes: Number(getSetting('wait_alert_minutes') || 0) }));
+app.get('/api/me', auth, (req, res) => res.json({ ...req.user, presence: db.prepare('SELECT presence FROM users WHERE id = ?').get(req.user.id)?.presence || 'online', privacy: privacy.privacyOn() && req.user.role !== 'admin', my_requests: privacy.myPending(req.user), ai: ai.aiEnabled(), whatsapp: wa.getState(), team_unread: team.totalUnread(req.user.id), departments: userDepartments(req.user.id), wait_alert_minutes: Number(getSetting('wait_alert_minutes') || 0) }));
 
 // ---------- conversas ----------
 app.get('/api/chats', auth, (req, res) => {
@@ -642,9 +642,30 @@ io.use((socket, next) => {
   socket.data.user = user;
   next();
 });
+// ---------- online / ausente / offline ----------
+// Cada um escolhe o seu status; quem está com o ZapDesk fechado aparece como offline.
+const PRESENCES = ['online', 'ausente', 'offline'];
+function presenceList() {
+  const connected = new Set([...io.sockets.sockets.values()].map((s) => s.data.user.id));
+  return db.prepare('SELECT id, name, presence FROM users WHERE active = 1 ORDER BY name').all()
+    .map((u) => ({ id: u.id, name: u.name, status: connected.has(u.id) ? (PRESENCES.includes(u.presence) ? u.presence : 'online') : 'offline', chosen: u.presence }));
+}
+let presenceTimer;
+const broadcastPresence = () => { clearTimeout(presenceTimer); presenceTimer = setTimeout(() => io.emit('presence', presenceList()), 300); };
+app.get('/api/presence', auth, (req, res) => res.json(presenceList()));
+app.put('/api/me/presence', auth, (req, res) => {
+  const status = String(req.body?.status || '');
+  if (!PRESENCES.includes(status)) return res.status(400).json({ error: 'Status inválido' });
+  db.prepare('UPDATE users SET presence = ? WHERE id = ?').run(status, req.user.id);
+  broadcastPresence();
+  res.json({ ok: true, status });
+});
+
 io.on('connection', (socket) => {
   if (socket.data.user.role === 'admin') socket.emit('wa:status', wa.getState());
   else socket.emit('wa:status', { ...wa.getState(), qr: null });
+  broadcastPresence();
+  socket.on('disconnect', broadcastPresence);
 });
 // Cada um recebe em tempo real só o que pode ver (modo privado)
 bus.on('message', (data) => {

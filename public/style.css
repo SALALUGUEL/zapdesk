@@ -347,7 +347,7 @@ dialog.viewer::backdrop { background: rgba(0,0,0,.92); }
 /* --- colar print / arrastar arquivo --- */
 .chip-thumb { height: 48px; max-width: 80px; object-fit: cover; border-radius: 6px; vertical-align: middle; }
 #conversation.drop::after { content: "Solte aqui para anexar"; position: absolute; inset: 12px; border: 3px dashed var(--green); border-radius: 16px; background: rgba(255,255,255,.85); display: grid; place-items: center; font-size: 20px; font-weight: 700; color: var(--green-dark); z-index: 30; pointer-events: none; }
-#conversation { position: relative; }
+@media (min-width: 801px) { #conversation { position: relative; } }
 
 /* ---------- Modo escuro ---------- */
 .theme-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -404,3 +404,59 @@ dialog.viewer::backdrop { background: rgba(0,0,0,.92); }
 .file-item .fname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .file-item .chip-thumb { height: 36px; }
 .file-count { font-size: 12px; color: var(--muted); width: 100%; }
+
+/* ===== Barra de cima ===== */
+.app { grid-template-rows: 56px minmax(0, 1fr); }
+.rail { grid-column: 1; grid-row: 1 / 3; }
+.topbar { grid-column: 2 / -1; grid-row: 1; }
+.sidebar { grid-column: 2; grid-row: 2; }
+.conversation { grid-column: 3; grid-row: 2; }
+.topbar { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 14px; background: var(--green-dark); color: #fff; border-bottom: 3px solid var(--green); min-width: 0; z-index: 7; }
+.tb-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.tb-logo { width: 38px; height: 38px; flex-shrink: 0; filter: drop-shadow(0 1px 2px rgba(0,0,0,.2)); }
+.tb-brand strong { font-size: 18px; letter-spacing: .2px; white-space: nowrap; }
+.tb-right { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.tb-pill { position: relative; font: inherit; font-size: 14px; font-weight: 600; color: #fff; background: rgba(255,255,255,.16); border: 0; border-radius: 20px; padding: 8px 14px; cursor: pointer; white-space: nowrap; }
+.tb-pill:hover, .tb-icon:hover, .tb-me:hover { background: rgba(255,255,255,.26); }
+.tb-badge { position: absolute; top: -4px; right: -4px; background: var(--sal-yellow); color: var(--sal-yellow-ink); border-radius: 9px; min-width: 18px; height: 18px; font-size: 11px; line-height: 18px; padding: 0 4px; font-weight: 700; text-align: center; }
+.tb-icon { font-size: 18px; background: none; border: 0; border-radius: 50%; width: 38px; height: 38px; cursor: pointer; color: #fff; }
+.tb-switch { display: inline-flex; align-items: center; gap: 8px; font: inherit; font-size: 13px; font-weight: 600; color: #fff; background: rgba(0,0,0,.22); border: 0; border-radius: 20px; padding: 4px 12px 4px 4px; cursor: pointer; white-space: nowrap; }
+.tb-knob { width: 26px; height: 26px; border-radius: 50%; background: #9aa5ae; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: background .2s; }
+.tb-switch[data-p="online"] .tb-knob { background: #2ecc71; }
+.tb-switch[data-p="ausente"] .tb-knob { background: #f5b041; }
+.tb-me { display: flex; align-items: center; gap: 8px; background: none; border: 0; border-radius: 24px; padding: 3px 10px 3px 3px; color: #fff; cursor: pointer; font: inherit; min-width: 0; text-align: left; }
+.tb-av { position: relative; width: 38px; height: 38px; border-radius: 50%; background: #fff; color: var(--green-dark); display: grid; place-items: center; font-weight: 800; font-size: 16px; flex-shrink: 0; }
+.tb-av .pdot { position: absolute; right: -1px; bottom: -1px; width: 13px; height: 13px; border: 2px solid var(--green-dark); }
+.tb-who { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.tb-who b { font-size: 14px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
+.tb-who small { font-size: 12px; opacity: .85; }
+.pdot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #9aa5ae; vertical-align: middle; }
+.pdot.online { background: #2ecc71; } .pdot.ausente { background: #f5b041; } .pdot.offline { background: #9aa5ae; }
+.avatar { position: relative; }
+.avatar .pdot { position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border: 2px solid var(--panel); }
+.tb-menu { position: absolute; top: calc(100% + 4px); right: 10px; width: 260px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.2); padding: 6px; display: grid; z-index: 30; }
+.tb-menu.hidden { display: none; }
+.tb-menu-title { font-size: 12px; font-weight: 700; color: var(--muted); padding: 6px 10px 4px; text-transform: uppercase; }
+.tb-menu button { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font: inherit; font-size: 15px; text-align: left; background: none; border: 0; border-radius: 8px; padding: 9px 10px; cursor: pointer; color: inherit; }
+.tb-menu button small { flex-basis: 100%; margin-left: 18px; color: var(--muted); font-size: 12px; }
+.tb-menu button:hover { background: var(--tint); }
+.tb-menu button.on { background: var(--tint); font-weight: 700; }
+.tb-menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100%; }
+.side-head { padding-top: 10px !important; }
+@media (max-width: 1100px) { .tb-who { display: none; } }
+@media (max-width: 800px) {
+  .app { grid-template-rows: auto minmax(0, 1fr); }
+  .topbar { grid-column: 1; padding: max(8px, env(safe-area-inset-top, 0px)) 10px 8px; gap: 6px; z-index: 3; }
+  .sidebar { grid-column: 1; grid-row: 2; }
+  .rail { grid-column: 1; grid-row: auto; }
+  .conversation { grid-column: 1; grid-row: 1 / -1; }
+  .tb-logo { width: 32px; height: 32px; }
+  .tb-brand strong { font-size: 16px; }
+  .tb-right { gap: 6px; }
+  .tb-pill { padding: 7px 10px; }
+  .tb-pill .tb-txt, .tb-switch-label { display: none; }
+  .tb-switch { padding: 4px; }
+  .tb-me { padding: 0; }
+  .side-head { padding-top: 8px !important; }
+}
+[data-theme="dark"] .tb-av { background: #e4e9f0; }

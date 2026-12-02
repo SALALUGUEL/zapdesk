@@ -71,6 +71,7 @@ async function start() {
   $('#login').classList.add('hidden');
   $('#app').classList.remove('hidden');
   $('#meName').textContent = state.me.name;
+  initTopbar();
   document.body.classList.toggle('is-admin', state.me.role === 'admin');
   if (!state.me.ai) { $('#btnSuggest').title = 'Cadastre a chave da Claude em Configurações'; }
   renderWa(state.me.whatsapp);
@@ -92,6 +93,7 @@ async function start() {
 
   socket = io();
   socket.on('wa:status', renderWa);
+  socket.on('presence', (list) => { state.presence = new Map(list.map((p) => [p.id, p.status])); renderTeamList(); if (state.current && !state.current.locked) renderHeader(); });
   socket.on('message', ({ chat, message }) => {
     upsertChat(chat);
     if (!message.from_me && message.type !== 'system' && message.type !== 'note' && chat.bot_state !== 'awaiting' && chat.status !== 'fechada'
@@ -166,6 +168,7 @@ async function setupPush() {
   const on = !!sub && Notification.permission === 'granted';
   if (on) api('/api/push/subscribe', { method: 'POST', body: sub.toJSON() }).catch(() => {}); // garante o vínculo com o usuário atual
   $('.ri', bell).textContent = on ? '🔔' : '🔕';
+  $('#tbBell').textContent = on ? '🔔' : '🔕'; $('#tbBell').title = on ? 'Notificações ativadas (clique para desativar)' : 'Ativar notificações';
   bell.dataset.on = on ? '1' : '';
   bell.title = on ? 'Notificações ativadas (clique para desativar)' : 'Ativar notificações';
   $('#moreBell').textContent = on ? '🔔 Notificações ativadas (desativar)' : '🔕 Ativar notificações';
@@ -221,6 +224,56 @@ function renderWa(s) {
   $('#pairForm').classList.toggle('hidden', s.status !== 'aguardando_qr');
   if (s.status === 'conectado') $('#pairCode').textContent = '';
 }
+
+// ---------------- barra de cima ----------------
+const PRES_LABEL = { online: 'Online', ausente: 'Ausente', offline: 'Offline' };
+const PRES_ICON = { online: '🟢', ausente: '🟡', offline: '⚫' };
+state.presence = new Map();
+const presenceOf = (id) => state.presence.get(id) || 'offline';
+function renderMyPresence(p) {
+  state.me.presence = p;
+  $('#meDot').className = `pdot ${p}`;
+  $('#tbPresence').setAttribute('aria-checked', String(p === 'online'));
+  $('#tbPresence').dataset.p = p;
+  $('#tbPresenceLabel').textContent = PRES_LABEL[p];
+  $$('#meMenu [data-presence]').forEach((b) => b.classList.toggle('on', b.dataset.presence === p));
+}
+async function setPresence(p) {
+  const old = state.me.presence;
+  renderMyPresence(p);
+  try { await api('/api/me/presence', { method: 'PUT', body: { status: p } }); toast(`Você está ${PRES_LABEL[p].toLowerCase()}`); }
+  catch (e) { renderMyPresence(old); toast(e.message || 'Não foi possível mudar o status'); }
+}
+function toggleMeMenu(open) {
+  const m = $('#meMenu'); const on = open ?? m.classList.contains('hidden');
+  m.classList.toggle('hidden', !on); $('#tbMe').setAttribute('aria-expanded', String(on));
+}
+function syncThemeIcon() { $('#tbTheme').textContent = document.documentElement.dataset.theme === 'dark' ? '☀️' : '🌙'; }
+function initTopbar() {
+  $('#meAvatar').firstChild.textContent = (state.me.name || '?').trim().slice(0, 1).toUpperCase();
+  $('#meRole').textContent = state.me.role === 'admin' ? 'Administrador' : 'Operador';
+  renderMyPresence(state.me.presence || 'online');
+  syncThemeIcon();
+  api('/api/presence').then((list) => { state.presence = new Map(list.map((p) => [p.id, p.status])); renderTeamList(); }).catch(() => {});
+}
+$('#tbPresence').onclick = () => setPresence(state.me.presence === 'online' ? 'offline' : 'online');
+$('#tbChat').onclick = () => { if (state.mode !== 'team') showTeamSide(true); else { showTeamSide(false); closeTeamView(); } };
+$('#tbBell').onclick = () => $('#btnBell').click();
+$('#tbTheme').onclick = () => {
+  localStorageSet('theme', document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+  applyTheme(); syncThemeIcon();
+};
+$('#tbMe').onclick = (e) => { e.stopPropagation(); toggleMeMenu(); };
+$('#meMenu').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  toggleMeMenu(false);
+  if (b.dataset.presence) return setPresence(b.dataset.presence);
+  if (b.dataset.menu === 'team') return $('#tbChat').click();
+  if (b.dataset.menu === 'wall') return openWall();
+  if (b.dataset.menu === 'logout') return $('#btnLogout').click();
+});
+document.addEventListener('click', (e) => { if (!e.target.closest('#meMenu') && !$('#meMenu').classList.contains('hidden')) toggleMeMenu(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#meMenu').classList.contains('hidden')) { toggleMeMenu(false); e.stopImmediatePropagation(); } }, true);
 
 // ---------------- lista de conversas ----------------
 let searchTimer;
@@ -405,7 +458,7 @@ function renderHeader() {
   $('#btnClose').classList.toggle('hidden', c.status === 'fechada');
   $('#transferSel').innerHTML = '<option value="">Transferir…</option><option value="fila">↩ Devolver para a fila</option>' +
     `<optgroup label="Para um setor">${(state.departments || []).filter((d) => d.active).map((d) => `<option value="d${d.id}">${esc(d.name)}</option>`).join('')}</optgroup>` +
-    `<optgroup label="Para um colega">${state.users.filter((u) => u.active && u.id !== c.assigned_to).map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</optgroup>`;
+    `<optgroup label="Para um colega">${state.users.filter((u) => u.active && u.id !== c.assigned_to).map((u) => `<option value="${u.id}">${PRES_ICON[presenceOf(u.id)]} ${esc(u.name)}${presenceOf(u.id) === 'online' ? '' : ` (${PRES_LABEL[presenceOf(u.id)].toLowerCase()})`}</option>`).join('')}</optgroup>`;
 }
 
 function appendMessage(m) {
@@ -759,12 +812,14 @@ async function loadTeam() {
   const total = state.teamChannels.reduce((n, c) => n + c.unread, 0);
   $('#teamBadge').textContent = total > 99 ? '99+' : total;
   $('#teamBadge').classList.toggle('hidden', !total);
+  $('#tbTeamBadge').textContent = total > 99 ? '99+' : total;
+  $('#tbTeamBadge').classList.toggle('hidden', !total);
   renderTeamList();
 }
 function renderTeamList() {
   $('#teamList').innerHTML = (state.teamChannels || []).map((c) => `
     <li data-team="${esc(c.id)}" class="${state.teamCurrent === c.id ? 'active' : ''}">
-      <div class="avatar ${c.kind === 'geral' ? 'geral' : ''}">${c.kind === 'geral' ? '👥' : esc(c.name.slice(0, 1).toUpperCase())}</div>
+      <div class="avatar ${c.kind === 'geral' ? 'geral' : ''}">${c.kind === 'geral' ? '👥' : esc(c.name.slice(0, 1).toUpperCase())}${c.user_id ? `<i class="pdot ${presenceOf(c.user_id)}" title="${PRES_LABEL[presenceOf(c.user_id)]}"></i>` : ''}</div>
       <div class="li-body">
         <div class="li-top"><strong>${esc(c.name)}</strong><small>${c.last ? time(c.last.ts) : ''}</small></div>
         <div class="li-bottom">
@@ -1458,6 +1513,6 @@ function applyTheme() {
 darkMq?.addEventListener?.('change', applyTheme);
 $('#themeGrid').addEventListener('click', (e) => {
   const b = e.target.closest('[data-theme-opt]'); if (!b) return;
-  localStorageSet('theme', b.dataset.themeOpt); applyTheme();
+  localStorageSet('theme', b.dataset.themeOpt); applyTheme(); syncThemeIcon();
 });
 applyTheme();
