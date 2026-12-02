@@ -926,9 +926,11 @@ $('#btnAdmin').onclick = async () => {
 const DAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 function fillBot(s) {
   const f = $('#botForm');
-  for (const k of ['menu_enabled', 'hours_enabled', 'closing_enabled', 'rating_enabled']) f[k].checked = !!s[k];
+  for (const k of ['menu_enabled', 'hours_enabled', 'closing_enabled', 'rating_enabled', 'welcome_enabled', 'lunch_enabled', 'closing_warn_enabled', 'auto_close_enabled']) f[k].checked = !!s[k];
+  f.lunch_start.value = s.lunch_start || '12:00'; f.lunch_end.value = s.lunch_end || '13:00'; f.closing_warn_minutes.value = s.closing_warn_minutes ?? 15;
+  $('#lunchNow').textContent = s.lunch_now ? '· agora: em horário de almoço' : '';
   f.wait_alert_minutes.value = s.wait_alert_minutes ?? 10;
-  for (const k of ['menu_text', 'msg_dept_chosen', 'msg_after_hours', 'msg_closing', 'msg_rating', 'msg_rating_thanks']) f[k].value = s[k] || '';
+  for (const k of ['menu_text', 'msg_dept_chosen', 'msg_after_hours', 'msg_closing', 'msg_rating', 'msg_rating_thanks', 'msg_welcome', 'msg_lunch', 'msg_closing_warn']) f[k].value = s[k] || '';
   f.start.value = s.hours?.start || '08:00';
   f.end.value = s.hours?.end || '18:00';
   $('#hoursDays').innerHTML = DAYS.map((d, i) => `<label class="check"><input type="checkbox" name="day" value="${i}" ${s.hours?.days?.includes(i) ? 'checked' : ''}/> ${d}</label>`).join('');
@@ -968,6 +970,10 @@ $('#botForm').addEventListener('submit', (e) => action(async () => {
     msg_rating: f.msg_rating.value, msg_rating_thanks: f.msg_rating_thanks.value, wait_alert_minutes: Number(f.wait_alert_minutes.value || 0),
     menu_text: f.menu_text.value, msg_dept_chosen: f.msg_dept_chosen.value, msg_after_hours: f.msg_after_hours.value, msg_closing: f.msg_closing.value,
     hours: { days: $$('#hoursDays input:checked').map((i) => Number(i.value)), start: f.start.value, end: f.end.value },
+    welcome_enabled: f.welcome_enabled.checked, msg_welcome: f.msg_welcome.value,
+    lunch_enabled: f.lunch_enabled.checked, lunch_start: f.lunch_start.value, lunch_end: f.lunch_end.value, msg_lunch: f.msg_lunch.value,
+    closing_warn_enabled: f.closing_warn_enabled.checked, closing_warn_minutes: Number(f.closing_warn_minutes.value || 0), msg_closing_warn: f.msg_closing_warn.value,
+    auto_close_enabled: f.auto_close_enabled.checked,
   } });
   fillBot(await api('/api/settings'));
   $('#botMsg').textContent = 'Salvo!';

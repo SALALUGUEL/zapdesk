@@ -534,7 +534,11 @@ app.get('/api/settings', auth, admin, (req, res) => {
     closing_enabled: getSetting('closing_enabled') === '1', msg_closing: getSetting('msg_closing'),
     rating_enabled: getSetting('rating_enabled') === '1', msg_rating: getSetting('msg_rating'), msg_rating_thanks: getSetting('msg_rating_thanks'),
     wait_alert_minutes: Number(getSetting('wait_alert_minutes') || 0),
-    open_now: bot.isOpenNow(),
+    welcome_enabled: getSetting('welcome_enabled') === '1', msg_welcome: getSetting('msg_welcome'),
+    lunch_enabled: getSetting('lunch_enabled') === '1', lunch_start: getSetting('lunch_start'), lunch_end: getSetting('lunch_end'), msg_lunch: getSetting('msg_lunch'),
+    closing_warn_enabled: getSetting('closing_warn_enabled') === '1', closing_warn_minutes: Number(getSetting('closing_warn_minutes') || 0), msg_closing_warn: getSetting('msg_closing_warn'),
+    auto_close_enabled: getSetting('auto_close_enabled') === '1',
+    open_now: bot.isOpenNow(), lunch_now: bot.isLunchNow(),
   });
 });
 app.put('/api/settings', auth, admin, (req, res) => {
@@ -546,8 +550,10 @@ app.put('/api/settings', auth, admin, (req, res) => {
   if (company_context !== undefined) setSetting('company_context', String(company_context));
   if (sign_messages !== undefined) setSetting('sign_messages', sign_messages ? '1' : '0');
   const b = req.body || {};
-  for (const k of ['menu_enabled', 'hours_enabled', 'closing_enabled', 'rating_enabled']) if (b[k] !== undefined) setSetting(k, b[k] ? '1' : '0');
-  for (const k of ['menu_text', 'msg_dept_chosen', 'msg_after_hours', 'msg_closing', 'msg_rating', 'msg_rating_thanks']) if (typeof b[k] === 'string') setSetting(k, b[k].slice(0, 2000));
+  for (const k of ['menu_enabled', 'hours_enabled', 'closing_enabled', 'rating_enabled', 'welcome_enabled', 'lunch_enabled', 'closing_warn_enabled', 'auto_close_enabled']) if (b[k] !== undefined) setSetting(k, b[k] ? '1' : '0');
+  for (const k of ['menu_text', 'msg_dept_chosen', 'msg_after_hours', 'msg_closing', 'msg_rating', 'msg_rating_thanks', 'msg_welcome', 'msg_lunch', 'msg_closing_warn']) if (typeof b[k] === 'string') setSetting(k, b[k].slice(0, 2000));
+  for (const k of ['lunch_start', 'lunch_end']) if (/^\d{2}:\d{2}$/.test(b[k] || '')) setSetting(k, b[k]);
+  if (b.closing_warn_minutes !== undefined) setSetting('closing_warn_minutes', String(Math.max(0, Math.min(120, Number(b.closing_warn_minutes) || 0))));
   if (b.wait_alert_minutes !== undefined) setSetting('wait_alert_minutes', String(Math.max(0, Math.min(240, Number(b.wait_alert_minutes) || 0))));
   if (b.hours && typeof b.hours === 'object') {
     const days = (b.hours.days || []).map(Number).filter((d) => d >= 0 && d <= 6);

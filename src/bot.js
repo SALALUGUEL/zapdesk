@@ -12,17 +12,38 @@ export function menuText() {
   return `${getSetting('menu_text') || ''}\n\n${list}`.trim();
 }
 
-/** Está dentro do horário de atendimento? (fuso configurado, padrão Cuiabá) */
+/** Data e hora local (fuso configurado, padrão Cuiabá). */
+export function localNow(date = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+    timeZone: getSetting('timezone') || 'America/Cuiaba', weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(date).map((x) => [x.type, x.value]));
+  return { day: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday), hm: `${p.hour}:${p.minute}`, ymd: `${p.year}-${p.month}-${p.day}` };
+}
+function hoursCfg() {
+  try { return JSON.parse(getSetting('hours')) || {}; } catch { return {}; }
+}
+const minus = (hm, mins) => { const [h, m] = hm.split(':').map(Number); const t = Math.max(0, h * 60 + m - mins); return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
+
+/** Está dentro do horário de atendimento? */
 export function isOpenNow(date = new Date()) {
   if (getSetting('hours_enabled') !== '1') return true;
-  let cfg;
-  try { cfg = JSON.parse(getSetting('hours')); } catch { return true; }
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
-    timeZone: getSetting('timezone') || 'America/Cuiaba', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).formatToParts(date).map((p) => [p.type, p.value]));
-  const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(parts.weekday);
-  const now = `${parts.hour}:${parts.minute}`;
-  return (cfg.days || []).includes(day) && now >= (cfg.start || '00:00') && now < (cfg.end || '23:59');
+  const cfg = hoursCfg();
+  const { day, hm } = localNow(date);
+  return (cfg.days || []).includes(day) && hm >= (cfg.start || '00:00') && hm < (cfg.end || '23:59');
+}
+
+/** Está no horário de almoço? (só em dia/horário de atendimento) */
+export function isLunchNow(date = new Date()) {
+  if (getSetting('lunch_enabled') !== '1' || !isOpenNow(date)) return false;
+  const { hm } = localNow(date);
+  return hm >= (getSetting('lunch_start') || '12:00') && hm < (getSetting('lunch_end') || '13:00');
+}
+
+/** Manda uma mensagem automática no máximo uma vez por dia por conversa (coluna = lunch_day | warn_day | ah_day). */
+async function oncePerDay(chatId, column, text) {
+  const today = localNow().ymd;
+  const done = db.prepare(`UPDATE chats SET ${column} = ? WHERE id = ? AND COALESCE(${column}, '') != ?`).run(today, chatId, today).changes;
+  if (done) await sendAuto(chatId, text);
 }
 
 /** Envia uma mensagem automática e grava na conversa como "Automático". */
@@ -65,12 +86,21 @@ bus.on('incoming', async ({ chat, message, opened, ratingReply }) => {
       await sendAuto(chat.id, getSetting('msg_rating_thanks'));
       return;
     }
+    const closedNow = getSetting('hours_enabled') === '1' && !isOpenNow();
+    const lunch = isLunchNow();
     if (opened) {
-      if (!isOpenNow()) await sendAuto(chat.id, getSetting('msg_after_hours'));
+      if (closedNow) await oncePerDay(chat.id, 'ah_day', getSetting('msg_after_hours'));
+      else if (lunch) await oncePerDay(chat.id, 'lunch_day', getSetting('msg_lunch'));
       if (chat.bot_state === 'awaiting') await sendAuto(chat.id, menuText());
+      else if (!closedNow && !lunch && getSetting('welcome_enabled') === '1') await sendAuto(chat.id, getSetting('msg_welcome'));
       return;
     }
-    if (chat.bot_state !== 'awaiting') return;
+    // Conversa já aberta: fora do horário ou no almoço, avisa uma vez (sem repetir a cada mensagem)
+    if (chat.bot_state !== 'awaiting') {
+      if (closedNow) await oncePerDay(chat.id, 'ah_day', getSetting('msg_after_hours'));
+      else if (lunch) await oncePerDay(chat.id, 'lunch_day', getSetting('msg_lunch'));
+      return;
+    }
 
     const choice = /^\s*\*?(\d{1,2})\b/.exec(message.body || '');
     const dept = choice && departments().find((d) => d.position === Number(choice[1]));
@@ -111,3 +141,34 @@ export function humanTookOver(chatId) {
   const chat = getChat(chatId);
   if (chat?.bot_state) updateChat(chatId, { bot_state: null });
 }
+
+// ---------------- fim do expediente ----------------
+// Alguns minutos antes do fim: avisa quem está sendo atendido. No horário de fim: encerra as conversas abertas.
+const openChats = () => db.prepare(`SELECT id FROM chats WHERE status != 'fechada' AND id NOT LIKE '%@g.us'`).all().map((c) => c.id);
+export async function endOfDayTick() {
+  if (getSetting('hours_enabled') !== '1') return;
+  const cfg = hoursCfg();
+  const { day, hm, ymd } = localNow();
+  if (!(cfg.days || []).includes(day)) return;
+  const end = cfg.end || '18:00';
+  const warnMin = Number(getSetting('closing_warn_minutes') || 0);
+  if (getSetting('closing_warn_enabled') === '1' && warnMin > 0 && hm >= minus(end, warnMin) && hm < end) {
+    const since = Math.floor(Date.now() / 1000) - 10 * 3600; // só quem falou hoje
+    for (const id of openChats()) {
+      const c = db.prepare('SELECT last_at, bot_state FROM chats WHERE id = ?').get(id);
+      if (c.last_at >= since && c.bot_state !== 'rating') await oncePerDay(id, 'warn_day', getSetting('msg_closing_warn'));
+    }
+  }
+  if (getSetting('auto_close_enabled') === '1' && hm >= end && getSetting('auto_closed_day') !== ymd) {
+    db.prepare("INSERT INTO settings (key, value) VALUES ('auto_closed_day', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(ymd);
+    const now = Math.floor(Date.now() / 1000);
+    for (const id of openChats()) {
+      attempts.delete(id);
+      updateChat(id, { status: 'fechada', unread: 0, bot_state: null });
+      db.prepare('UPDATE chats SET waiting_since = NULL, wait_alerted = 0 WHERE id = ?').run(id);
+      db.prepare('UPDATE tickets SET closed_at = ? WHERE chat_id = ? AND closed_at IS NULL').run(now, id);
+      systemNote(id, 'Conversa encerrada automaticamente no fim do expediente');
+    }
+  }
+}
+setInterval(() => endOfDayTick().catch((err) => console.error('Erro no fim do expediente:', err)), 30 * 1000).unref();

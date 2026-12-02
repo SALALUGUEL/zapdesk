@@ -205,14 +205,35 @@
           <textarea name="msg_dept_chosen" rows="2"></textarea>
         </label>
         <div id="menuPreview" class="menu-preview"></div>
+        <label class="check"><input type="checkbox" name="welcome_enabled" /> Sem menu de setores: responder automaticamente quando o cliente mandar mensagem</label>
+        <label>Mensagem de recebimento
+          <textarea name="msg_welcome" rows="2"></textarea>
+        </label>
 
         <h4 class="pane-title">Horário de atendimento <small id="openNow" class="muted"></small></h4>
         <label class="check"><input type="checkbox" name="hours_enabled" /> Avisar o cliente quando escrever fora do horário</label>
         <div class="row wrap" id="hoursDays"></div>
         <div class="row"><label>Das <input type="time" name="start" /></label><label>às <input type="time" name="end" /></label><span class="muted">(horário de Cuiabá)</span></div>
-        <label>Mensagem fora do horário
+        <label>Mensagem fora do horário (enviada uma vez por dia para cada cliente que escrever)
           <textarea name="msg_after_hours" rows="3"></textarea>
         </label>
+
+        <h4 class="pane-title">Horário de almoço <small id="lunchNow" class="muted"></small></h4>
+        <label class="check"><input type="checkbox" name="lunch_enabled" /> Ligado: avisar quem escrever no horário de almoço</label>
+        <div class="row"><label>Das <input type="time" name="lunch_start" /></label><label>às <input type="time" name="lunch_end" /></label></div>
+        <label>Mensagem do almoço
+          <textarea name="msg_lunch" rows="2"></textarea>
+        </label>
+
+        <h4 class="pane-title">Fim do expediente</h4>
+        <label class="check"><input type="checkbox" name="closing_warn_enabled" /> Avisar os clientes em atendimento que o expediente está acabando</label>
+        <label>Quantos minutos antes do fim
+          <input type="number" name="closing_warn_minutes" min="1" max="120" style="max-width:120px" />
+        </label>
+        <label>Mensagem de aviso
+          <textarea name="msg_closing_warn" rows="3"></textarea>
+        </label>
+        <label class="check"><input type="checkbox" name="auto_close_enabled" /> No horário de fim, encerrar automaticamente todas as conversas abertas (sem mensagem de encerramento nem pesquisa)</label>
 
         <h4 class="pane-title">Cliente esperando</h4>
         <label>Avisar quando um cliente ficar sem resposta por mais de (minutos, 0 = não avisar)

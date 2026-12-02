@@ -67,7 +67,20 @@ const DEFAULT_SETTINGS = {
   // Robô de atendimento
   menu_enabled: '1',
   menu_text: 'Olá! Bem-vindo(a) à SAL Aluguel de Carros. Para agilizar seu atendimento, digite o número do setor:',
-  msg_dept_chosen: 'Certo! Você será atendido pelo setor *{setor}*. Aguarde um momento, por favor.',
+  msg_dept_chosen: 'Certo! Você será atendido pelo setor *{setor}*. Em instantes iremos lhe atender. 😊',
+  // Mensagem de recebimento (usada quando o menu de setores está desligado)
+  welcome_enabled: '1',
+  msg_welcome: 'Olá! Recebemos sua mensagem. Em instantes iremos lhe atender. 😊',
+  // Horário de almoço
+  lunch_enabled: '1',
+  lunch_start: '12:00',
+  lunch_end: '13:00',
+  msg_lunch: 'Olá! No momento estamos em horário de almoço (12h às 13h). Recebemos sua mensagem e retornaremos assim que voltarmos. 🍽️',
+  // Fim do expediente
+  closing_warn_enabled: '1',
+  closing_warn_minutes: '15',
+  msg_closing_warn: 'Atenção: nosso expediente está se encerrando às 18h. Se precisar de algo mais, envie agora. Após esse horário, retornaremos no próximo dia útil.',
+  auto_close_enabled: '1',
   hours_enabled: '1',
   hours: JSON.stringify({ days: [1, 2, 3, 4, 5], start: '08:00', end: '18:00' }),
   timezone: 'America/Cuiaba',
@@ -91,6 +104,9 @@ const DEFAULT_SETTINGS = {
 for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
   db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)').run(key, value);
 }
+// Texto antigo de "setor escolhido" passa a dizer "em instantes iremos lhe atender" (só se não foi personalizado)
+db.prepare('UPDATE settings SET value = ? WHERE key = ? AND value = ?')
+  .run(DEFAULT_SETTINGS.msg_dept_chosen, 'msg_dept_chosen', 'Certo! Você será atendido pelo setor *{setor}*. Aguarde um momento, por favor.');
 
 // Migração: nome de quem escreveu (usado em grupos)
 if (!db.prepare('PRAGMA table_info(messages)').all().some((c) => c.name === 'author')) {
@@ -126,6 +142,8 @@ const msgCols = db.prepare('PRAGMA table_info(messages)').all().map((c) => c.nam
 for (const col of ['quoted_id', 'quoted_body', 'reaction']) if (!msgCols.includes(col)) db.exec(`ALTER TABLE messages ADD COLUMN ${col} TEXT`);
 if (!chatCols.includes('sup_alerted')) db.exec('ALTER TABLE chats ADD COLUMN sup_alerted INTEGER NOT NULL DEFAULT 0');
 // Nome digitado pela equipe: não é trocado pelo nome do perfil do WhatsApp
+// Controle das mensagens automáticas do dia (almoço, fim de expediente, fora do horário)
+for (const col of ['lunch_day', 'warn_day', 'ah_day']) if (!chatCols.includes(col)) db.exec(`ALTER TABLE chats ADD COLUMN ${col} TEXT`);
 if (!chatCols.includes('name_locked')) db.exec('ALTER TABLE chats ADD COLUMN name_locked INTEGER NOT NULL DEFAULT 0');
 
 db.exec(`
