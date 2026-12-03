@@ -526,3 +526,25 @@ dialog.viewer::backdrop { background: rgba(0,0,0,.92); }
 
 .msg-menu button small { font-size: 11px; }
 .msg-menu button:disabled { opacity: .55; cursor: not-allowed; }
+
+/* cartão de contato */
+.ct-card { background: rgba(0,0,0,.04); border-radius: 10px; padding: 8px 10px; margin: 2px 0 4px; min-width: 250px; }
+.ct-card + .ct-card { margin-top: 6px; }
+.ct-head { display: flex; align-items: center; gap: 10px; }
+.ct-info { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.ct-info b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-info small { color: var(--muted); font-size: 12px; }
+.ct-acts { display: flex; gap: 6px; margin-top: 8px; border-top: 1px solid rgba(0,0,0,.08); padding-top: 6px; }
+.ct-acts button { flex: 1; font: inherit; font-size: 13px; background: none; border: 0; border-radius: 6px; padding: 5px 4px; cursor: pointer; color: var(--green-dark); font-weight: 600; white-space: nowrap; }
+.ct-acts button:hover { background: rgba(0,0,0,.06); }
+.ct-chosen { display: flex; flex-wrap: wrap; gap: 6px; }
+.ct-chosen:empty { display: none; }
+.ct-chip { display: inline-flex; align-items: center; gap: 4px; background: var(--tint); border: 1px solid var(--line); border-radius: 14px; padding: 3px 4px 3px 10px; font-size: 13px; }
+.ct-chip button { background: none; border: 0; cursor: pointer; color: var(--muted); padding: 0 4px; }
+#ctList .avatar { width: 32px; height: 32px; font-size: 14px; }
+#ctManualBox summary { cursor: pointer; color: var(--green-dark); font-weight: 600; font-size: 14px; }
+#teamComposer .composer-main { align-items: center; }
+[data-theme="dark"] .ct-card { background: rgba(255,255,255,.06); }
+[data-theme="dark"] .msg.out .ct-card, [data-theme="dark"] .msg.team-out .ct-card { background: rgba(0,0,0,.06); }
+[data-theme="dark"] .ct-acts button, [data-theme="dark"] #ctManualBox summary { color: #6fdcca; }
+[data-theme="dark"] .msg.out .ct-acts button, [data-theme="dark"] .msg.team-out .ct-acts button { color: #0b5d52; }

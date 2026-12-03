@@ -367,6 +367,48 @@ app.post('/api/chats/:id/messages/:mid/forward', auth, wrap(async (req, res) => 
   res.json(results);
 }));
 
+// ---------- contatos: buscar e enviar cartões ----------
+function normPhone(p) {
+  let d = String(p || '').replace(/\D/g, '');
+  if (d.length === 10 || d.length === 11) d = `55${d}`;
+  return d;
+}
+function cleanContacts(list) {
+  const out = [];
+  for (const c of (Array.isArray(list) ? list : []).slice(0, 10)) {
+    const phone = normPhone(c.phone);
+    if (phone.length < 12) throw new Error(`Número incompleto: ${c.phone || '(vazio)'} — coloque o DDD`);
+    const saved = db.prepare("SELECT name FROM chats WHERE phone = ? AND id NOT LIKE '%@g.us'").get(phone);
+    out.push({ name: String(c.name || saved?.name || '').trim().slice(0, 80) || `+${phone}`, phone });
+  }
+  if (!out.length) throw new Error('Escolha pelo menos um contato');
+  return out;
+}
+const contactsBody = (list) => list.map((c) => `👤 ${c.name} · +${c.phone}`).join('\n');
+// Contatos salvos: clientes do ZapDesk (nome + número) e a equipe (quem tem telefone na ficha)
+app.get('/api/contacts', auth, (req, res) => {
+  const q = String(req.query.q || '').trim();
+  const like = `%${q}%`;
+  const digits = q.replace(/\D/g, '');
+  const rows = db.prepare(`SELECT id, name, phone, avatar FROM chats
+    WHERE id LIKE '%@s.whatsapp.net' AND phone IS NOT NULL AND (? = '' OR name LIKE ? OR (? != '' AND phone LIKE ?))
+    ORDER BY (name IS NULL), name COLLATE NOCASE, last_at DESC LIMIT 80`).all(q, like, digits, `%${digits}%`);
+  res.json(rows);
+});
+app.post('/api/chats/:id/contacts', auth, wrap(async (req, res) => {
+  const chat = getChat(req.params.id);
+  if (!chat) throw new Error('Conversa não encontrada');
+  const list = cleanContacts(req.body?.contacts);
+  const sent = await wa.sendContacts(chat.id, list);
+  bot.humanTookOver(chat.id);
+  if (chat.status !== 'atendimento' || !chat.assigned_to) updateChat(chat.id, { status: 'atendimento', assigned_to: req.user.id });
+  const result = recordMessage({
+    chatId: chat.id, incoming: false,
+    message: { id: sent.key.id, from_me: 1, user_id: req.user.id, type: 'contact', body: contactsBody(list), contacts: JSON.stringify(list.map((c) => ({ name: c.name, phones: [c.phone] }))), ts: Math.floor(Date.now() / 1000) },
+  });
+  res.json(result?.message || getMessage(sent.key.id));
+}));
+
 app.post('/api/chats/new', auth, wrap(async (req, res) => {
   let digits = String(req.body.phone || '').replace(/\D/g, '');
   if (digits.length === 10 || digits.length === 11) digits = `55${digits}`; // número brasileiro sem DDI
@@ -615,6 +657,10 @@ app.get('/api/team/:channel', auth, (req, res) => {
   res.json(team.messages(req.params.channel, req.user.id));
 });
 app.post('/api/team/:channel', auth, wrap(async (req, res) => res.json(team.send(req.params.channel, req.user, req.body.text))));
+app.post('/api/team/:channel/contacts', auth, wrap(async (req, res) => {
+  const list = cleanContacts(req.body?.contacts);
+  res.json(team.send(req.params.channel, req.user, contactsBody(list), list.map((c) => ({ name: c.name, phones: [c.phone] }))));
+}));
 app.post('/api/team/:channel/read', auth, (req, res) => {
   if (team.members(req.params.channel, req.user.id)) team.markRead(req.params.channel, req.user.id);
   res.json({ ok: true });

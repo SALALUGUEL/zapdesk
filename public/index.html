@@ -139,6 +139,7 @@
             <button type="button" class="icon mob-only tools-btn" id="btnTools" title="Respostas rápidas, IA, agendar e nota" aria-expanded="false">＋</button>
             <button type="button" class="icon emoji-btn" id="btnEmoji" title="Emojis">😊</button>
             <label class="icon attach" title="Anexar fotos, vídeos ou arquivos (pode escolher vários)">📎<input type="file" id="fileInput" multiple hidden /></label>
+            <button type="button" class="icon" id="btnContact" title="Enviar contato">👤</button>
             <textarea id="text" rows="2" placeholder="Digite a mensagem…" title="Enter envia · Shift+Enter quebra linha · / abre as respostas rápidas"></textarea>
             <button class="btn primary" type="submit">Enviar</button>
           </div>
@@ -154,6 +155,7 @@
         <div class="messages team-msgs" id="teamMsgs"></div>
         <form class="composer" id="teamComposer">
           <div class="composer-main">
+            <button type="button" class="icon" id="btnTeamContact" title="Enviar contato para a equipe">👤</button>
             <textarea id="teamText" rows="2" placeholder="Mensagem para a equipe (Enter envia)"></textarea>
             <button class="btn primary" type="submit">Enviar</button>
           </div>
@@ -453,6 +455,26 @@
       <p id="accError" class="error" style="margin:0;color:var(--danger)"></p>
       <div class="row" style="justify-content:flex-end"><button class="btn primary" type="submit">Entrar</button></div>
     </form>
+  </dialog>
+
+  <!-- ENVIAR CONTATO -->
+  <dialog id="contactDlg" class="dlg small">
+    <header class="dlg-head"><strong>Enviar contato</strong><button class="icon" data-close>✕</button></header>
+    <div class="grid">
+      <p class="muted" id="ctTo" style="margin:0"></p>
+      <input id="ctSearch" class="search" placeholder="Buscar contato salvo por nome ou número">
+      <div id="ctList" class="member-list"></div>
+      <details id="ctManualBox">
+        <summary>➕ Digitar um número que não está salvo</summary>
+        <div class="row wrap" style="margin-top:8px;gap:6px">
+          <input id="ctName" placeholder="Nome" style="flex:1;min-width:120px">
+          <input id="ctPhone" placeholder="(65) 99999-1234" inputmode="tel" style="flex:1;min-width:140px">
+          <button type="button" class="btn" id="ctAddManual">Adicionar</button>
+        </div>
+      </details>
+      <div id="ctChosen" class="ct-chosen"></div>
+      <div class="row" style="justify-content:flex-end"><button type="button" class="btn primary" id="ctSend">👤 Enviar</button></div>
+    </div>
   </dialog>
 
   <!-- ENCAMINHAR MENSAGEM -->

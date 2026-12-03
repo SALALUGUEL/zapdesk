@@ -560,6 +560,7 @@ function buildMessage(m) {
     else if (m.type === 'audio' && src) media = `<audio controls preload="none" src="${src}"></audio>`;
     else if (m.type === 'video' && src) media = `<video controls playsinline preload="metadata" src="${src}"></video>`;
     else if (m.type === 'document' && src) media = `<a class="doc" target="_blank" rel="noopener" href="${src}&name=${encodeURIComponent(m.media_name || 'arquivo')}">📄 ${esc(m.media_name || 'arquivo')}</a><button type="button" class="print-btn" data-print="${src}&name=${encodeURIComponent(m.media_name || 'arquivo')}" data-kind="${printKind(m.media_name)}" title="Imprimir este arquivo">🖨️ Imprimir</button>`;
+    else if (m.type === 'contact' && m.contacts) media = contactCards(m.contacts);
     else if (m.type !== 'text' && !src) media = `<em class="muted">[${{ image: 'Imagem', audio: 'Áudio', video: 'Vídeo', gif: 'GIF', document: 'Documento', sticker: 'Figurinha' }[m.type] || 'Mídia'} não disponível]</em>`;
     if (m.deleted === 1) {
       div.classList.add('deleted');
@@ -576,7 +577,7 @@ function buildMessage(m) {
       ${!m.from_me && m.author ? `<div class="who">${esc(m.author)}</div>` : ''}
       ${m.quoted_body ? `<div class="quote">${esc(m.quoted_body)}</div>` : ''}
       ${media}
-      ${m.body ? `<div class="body">${fmt(m.body)}</div>` : ''}
+      ${m.body && !(m.type === 'contact' && m.contacts) ? `<div class="body">${fmt(m.body)}</div>` : ''}
       <div class="ts">${m.edited_at ? '<span class="edited">editada · </span>' : ''}${fullTime(m.ts)}${m.from_me && !m.id.startsWith('sys-') ? ticks(m.status) : ''}</div>
       ${m.reaction ? `<span class="reaction">${esc(m.reaction)}</span>` : ''}`;
   }
@@ -1112,7 +1113,7 @@ function appendTeamMessage(m) {
   div.dataset.tid = m.id;
   if (!m.user_id && String(m.body).startsWith('ℹ️')) { div.className = 'msg system'; div.textContent = `${m.body.replace(/^ℹ️\s*/, '')} · ${fullTime(m.ts)}`; box.appendChild(div); box.scrollTop = box.scrollHeight; return; }
   div.className = `msg ${mine ? 'team-out' : 'team-in'}`;
-  div.innerHTML = `${!mine ? `<div class="who">${esc(m.user_name || 'Usuário removido')}</div>` : ''}<div class="body">${fmt(m.body)}</div><div class="ts">${fullTime(m.ts)}</div>`;
+  div.innerHTML = `${!mine ? `<div class="who">${esc(m.user_name || 'Usuário removido')}</div>` : ''}${m.contacts ? contactCards(m.contacts) : `<div class="body">${fmt(m.body)}</div>`}<div class="ts">${fullTime(m.ts)}</div>`;
   box.appendChild(div);
   box.scrollTop = box.scrollHeight;
 }
@@ -1605,6 +1606,94 @@ $('#messages').addEventListener('click', (e) => {
 });
 $('#viewerDlg').addEventListener('click', (e) => { if (e.target.id === 'viewerBody' || e.target.id === 'viewerDlg') $('#viewerDlg').close(); });
 $('#viewerDlg').addEventListener('close', () => { $('#viewerBody').innerHTML = ''; });
+
+// ---------------- contatos (cartão de contato) ----------------
+function parseContacts(raw) { try { const v = typeof raw === 'string' ? JSON.parse(raw) : raw; return Array.isArray(v) ? v : []; } catch { return []; } }
+function contactCards(raw) {
+  return parseContacts(raw).map((c) => {
+    const phone = (c.phones || [])[0] || '';
+    return `<div class="ct-card">
+      <div class="ct-head"><span class="avatar sm">${esc((c.name || '#').replace(/[^\p{L}\p{N}]/gu, '').slice(0, 1).toUpperCase() || '#')}</span>
+        <span class="ct-info"><b>${esc(c.name || 'Contato')}</b>${phone ? `<small>${esc(fmtPhone(phone))}</small>` : ''}</span></div>
+      ${phone ? `<div class="ct-acts"><button type="button" data-ctchat="${esc(phone)}" data-ctname="${esc(c.name || '')}">💬 Conversar</button><button type="button" data-ctcopy="${esc(phone)}">📋 Copiar número</button></div>` : ''}
+    </div>`;
+  }).join('');
+}
+// Botões do cartão: abrir conversa com o contato (salva o nome) ou copiar o número
+document.addEventListener('click', (e) => {
+  const chat = e.target.closest('[data-ctchat]');
+  const copy = e.target.closest('[data-ctcopy]');
+  if (copy) { const n = `+${copy.dataset.ctcopy}`; navigator.clipboard?.writeText(n).then(() => toast('Número copiado'), () => prompt('Copie o número:', n)); return; }
+  if (!chat) return;
+  action(async () => {
+    const c = await api('/api/chats/new', { method: 'POST', body: { phone: chat.dataset.ctchat, name: chat.dataset.ctname || '' } });
+    if (state.mode === 'team') { showTeamSide(false); closeTeamView(); }
+    openChat(c.id);
+  });
+});
+
+const ct = { target: 'chat', chosen: [] };
+function openContactPicker(target) {
+  ct.target = target; ct.chosen = [];
+  $('#ctSearch').value = ''; $('#ctName').value = ''; $('#ctPhone').value = ''; $('#ctManualBox').open = false;
+  const chName = target === 'team' ? ((state.teamChannels || []).find((c) => c.id === state.teamCurrent)?.name || 'Equipe') : chatName(state.current);
+  $('#ctTo').innerHTML = `Para: <b>${esc(chName)}</b>${target === 'team' ? ' (chat interno)' : ''}`;
+  renderCtChosen(); renderCtList();
+  $('#contactDlg').showModal();
+  $('#ctSearch').focus();
+}
+let ctTimer;
+async function renderCtList() {
+  let list = [];
+  try { list = await api(`/api/contacts?q=${encodeURIComponent($('#ctSearch').value.trim())}`); } catch { /* sem lista */ }
+  const chosen = new Set(ct.chosen.map((c) => c.phone));
+  $('#ctList').innerHTML = list.map((c) => `
+    <label class="member ${chosen.has(c.phone) ? 'on' : ''}"><input type="checkbox" data-ctpick="${esc(c.phone)}" data-name="${esc(c.name || '')}" ${chosen.has(c.phone) ? 'checked' : ''}>
+      ${avatarHtml(c, 'sm')}<span class="member-name">${esc(c.name || fmtPhone(c.phone))} ${c.name ? `<small class="muted">${esc(fmtPhone(c.phone))}</small>` : ''}</span></label>`).join('')
+    || '<p class="muted">Nenhum contato salvo encontrado. Use "Digitar um número" abaixo.</p>';
+}
+function renderCtChosen() {
+  $('#ctChosen').innerHTML = ct.chosen.map((c, i) => `<span class="ct-chip">👤 ${esc(c.name || fmtPhone(c.phone))}<button type="button" data-ctrm="${i}" title="Tirar">✕</button></span>`).join('');
+  $('#ctSend').textContent = ct.chosen.length > 1 ? `👤 Enviar ${ct.chosen.length} contatos` : '👤 Enviar';
+}
+$('#ctSearch').addEventListener('input', () => { clearTimeout(ctTimer); ctTimer = setTimeout(renderCtList, 250); });
+$('#ctList').addEventListener('change', (e) => {
+  const cb = e.target.closest('[data-ctpick]'); if (!cb) return;
+  const phone = cb.dataset.ctpick;
+  if (cb.checked) { if (ct.chosen.length >= 10) { cb.checked = false; return toast('Até 10 contatos por vez'); } ct.chosen.push({ name: cb.dataset.name, phone }); }
+  else ct.chosen = ct.chosen.filter((c) => c.phone !== phone);
+  cb.closest('.member').classList.toggle('on', cb.checked);
+  renderCtChosen();
+});
+$('#ctChosen').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ctrm]'); if (!b) return;
+  ct.chosen.splice(Number(b.dataset.ctrm), 1); renderCtChosen(); renderCtList();
+});
+$('#ctAddManual').onclick = () => {
+  const digits = $('#ctPhone').value.replace(/\D/g, '');
+  if (digits.length < 10) { toast('Digite o número com DDD'); return $('#ctPhone').focus(); }
+  ct.chosen.push({ name: $('#ctName').value.trim(), phone: digits });
+  $('#ctName').value = ''; $('#ctPhone').value = '';
+  renderCtChosen();
+};
+$('#ctPhone').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#ctAddManual').click(); } });
+$('#ctSend').onclick = () => action(async () => {
+  if (!ct.chosen.length) return toast('Escolha pelo menos um contato');
+  $('#ctSend').disabled = true;
+  try {
+    if (ct.target === 'team') {
+      const m = await api(`/api/team/${encodeURIComponent(state.teamCurrent)}/contacts`, { method: 'POST', body: { contacts: ct.chosen } });
+      appendTeamMessage(m);
+    } else {
+      const m = await api(chatUrl('contacts'), { method: 'POST', body: { contacts: ct.chosen } });
+      appendMessage(m);
+    }
+    $('#contactDlg').close();
+    toast(ct.chosen.length > 1 ? 'Contatos enviados' : 'Contato enviado');
+  } finally { $('#ctSend').disabled = false; }
+});
+$('#btnContact').onclick = () => { if (state.current && !state.current.locked) openContactPicker('chat'); };
+$('#btnTeamContact').onclick = () => { if (state.teamCurrent) openContactPicker('team'); };
 
 // ---------------- grupos do chat interno ----------------
 const tg = { id: null, selected: new Set() };

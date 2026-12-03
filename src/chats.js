@@ -5,6 +5,7 @@ import { db, getSetting } from './db.js';
 export const bus = new EventEmitter();
 
 const PREVIEW = {
+  contact: '👤 Contato',
   image: '📷 Imagem',
   audio: '🎤 Áudio',
   video: '🎬 Vídeo',
@@ -48,9 +49,9 @@ export function importHistoryMessage({ chatId, phone, name, message }) {
   db.prepare(`INSERT OR IGNORE INTO chats (id, phone, name, status, last_at, unread) VALUES (?, ?, ?, 'fechada', ?, 0)`)
     .run(chatId, phone || null, name || null, message.ts);
   const res = db.prepare(`
-    INSERT OR IGNORE INTO messages (id, chat_id, from_me, user_id, type, body, media_file, media_name, author, quoted_id, quoted_body, ts)
-    VALUES (@id, @chat_id, @from_me, NULL, @type, @body, @media_file, @media_name, @author, @quoted_id, @quoted_body, @ts)`).run({
-    chat_id: chatId, body: null, media_file: null, media_name: null, author: null, quoted_id: null, quoted_body: null, ...message,
+    INSERT OR IGNORE INTO messages (id, chat_id, from_me, user_id, type, body, media_file, media_name, author, quoted_id, quoted_body, contacts, ts)
+    VALUES (@id, @chat_id, @from_me, NULL, @type, @body, @media_file, @media_name, @author, @quoted_id, @quoted_body, @contacts, @ts)`).run({
+    chat_id: chatId, body: null, media_file: null, media_name: null, author: null, quoted_id: null, quoted_body: null, contacts: null, ...message,
   });
   if (res.changes === 0) return false;
   const preview = (message.body || PREVIEW[message.type] || '').slice(0, 200);
@@ -79,10 +80,11 @@ export function recordMessage({ chatId, phone, name, incoming, message }) {
     const before = db.prepare('SELECT status, bot_state FROM chats WHERE id = ?').get(chatId);
 
     const res = db.prepare(`
-      INSERT OR IGNORE INTO messages (id, chat_id, from_me, user_id, type, body, media_file, media_name, author, quoted_id, quoted_body, ts)
-      VALUES (@id, @chat_id, @from_me, @user_id, @type, @body, @media_file, @media_name, @author, @quoted_id, @quoted_body, @ts)`).run({
+      INSERT OR IGNORE INTO messages (id, chat_id, from_me, user_id, type, body, media_file, media_name, author, quoted_id, quoted_body, contacts, ts)
+      VALUES (@id, @chat_id, @from_me, @user_id, @type, @body, @media_file, @media_name, @author, @quoted_id, @quoted_body, @contacts, @ts)`).run({
       chat_id: chatId,
       user_id: null,
+      contacts: null,
       body: null,
       media_file: null,
       media_name: null,

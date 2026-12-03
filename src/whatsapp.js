@@ -178,6 +178,7 @@ async function handleIncoming(msg, { history = false } = {}) {
 
   let type = 'other';
   let body = null;
+  let contacts = null;
   let mediaName = null;
   let media = null;
 
@@ -204,7 +205,14 @@ async function handleIncoming(msg, { history = false } = {}) {
       type = 'text'; body = `📍 Localização: https://maps.google.com/?q=${l.degreesLatitude},${l.degreesLongitude}`; break;
     }
     case 'contactMessage':
-      type = 'text'; body = `👤 Contato: ${content.contactMessage.displayName || ''}\n${content.contactMessage.vcard || ''}`; break;
+    case 'contactsArrayMessage': {
+      const list = ctype === 'contactMessage' ? [content.contactMessage] : (content.contactsArrayMessage.contacts || []);
+      const cards = list.map(parseVcard).filter((c) => c.name || c.phones.length);
+      type = 'contact';
+      body = cards.length ? cards.map((c) => `👤 ${c.name || 'Contato'}${c.phones[0] ? ` · +${c.phones[0]}` : ''}`).join('\n') : '👤 Contato';
+      contacts = JSON.stringify(cards);
+      break;
+    }
     case 'reactionMessage': {
       // Reação (👍❤️😂…) numa mensagem: mostra junto da mensagem original
       const r = content.reactionMessage;
@@ -296,6 +304,7 @@ async function handleIncoming(msg, { history = false } = {}) {
       body,
       media_file: mediaFile,
       media_name: mediaName,
+      contacts,
       author,
       quoted_id: quotedId,
       quoted_body: quotedBody,
@@ -342,6 +351,34 @@ export async function sendMedia(jid, { file, mime, name, caption, quoted }) {
   else content = { document: buffer, mimetype: mime, fileName: name, caption };
   const options = quoted ? { quoted: { key: { remoteJid: jid, id: quoted.id, fromMe: !!quoted.from_me }, message: { conversation: quoted.body || '' } } } : undefined;
   const sent = await sock.sendMessage(jid, content, options);
+  rememberSent(sent);
+  return sent;
+}
+
+// ---------- cartões de contato (vCard) ----------
+function parseVcard(c) {
+  const v = String(c?.vcard || '');
+  const fn = (/^FN[^:]*:(.*)$/m.exec(v) || [])[1]?.trim();
+  const phones = [];
+  for (const line of v.split(/\r?\n/)) {
+    if (!/^(item\d+\.)?TEL/i.test(line)) continue;
+    const waid = (/waid=(\d+)/i.exec(line) || [])[1];
+    const num = waid || line.split(':').pop().replace(/\D/g, '');
+    if (num && !phones.includes(num)) phones.push(num);
+  }
+  return { name: fn || c?.displayName || '', phones };
+}
+const fmtIntl = (d) => (d.startsWith('55') && d.length >= 12 ? `+55 ${d.slice(2, 4)} ${d.slice(4, -4)}-${d.slice(-4)}` : `+${d}`);
+function buildVcard({ name, phone }) {
+  const safe = String(name || phone).replace(/[\r\n;]/g, ' ').trim();
+  return `BEGIN:VCARD\nVERSION:3.0\nFN:${safe}\nN:;${safe};;;\nTEL;type=CELL;type=VOICE;waid=${phone}:${fmtIntl(phone)}\nEND:VCARD`;
+}
+/** Envia um ou mais cartões de contato. people = [{ name, phone (só dígitos com DDI) }] */
+export async function sendContacts(jid, people) {
+  requireConnected();
+  const contacts = people.map((p) => ({ displayName: p.name || p.phone, vcard: buildVcard(p) }));
+  const displayName = people.length === 1 ? (people[0].name || people[0].phone) : `${people.length} contatos`;
+  const sent = await sock.sendMessage(jid, { contacts: { displayName, contacts } });
   rememberSent(sent);
   return sent;
 }
