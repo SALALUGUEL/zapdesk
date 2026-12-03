@@ -62,7 +62,8 @@ function failures(field, value) {
   const lastOk = db.prepare(`SELECT MAX(at) AS t FROM login_events WHERE ${field} = ? AND ok = 1`).get(value).t || 0;
   return db.prepare(`SELECT COUNT(*) AS n, MIN(at) AS first FROM login_events WHERE ${field} = ? AND ok = 0 AND at > ?`).get(value, Math.max(since, lastOk));
 }
-app.post('/api/login', (req, res) => {
+/** Confere usuário e senha (com bloqueio por tentativas). Devolve o usuário ou responde com o erro. */
+function checkLogin(req, res) {
   const { username, password } = req.body || {};
   const uname = String(username || '').trim().toLowerCase().slice(0, 64);
   const ip = clientIp(req);
@@ -71,7 +72,8 @@ app.post('/api/login', (req, res) => {
   if (byUser.n >= 5 || byIp.n >= 20) {
     const first = byUser.n >= 5 ? byUser.first : byIp.first;
     const wait = Math.max(1, Math.ceil((first + LOCK_MIN * 60 - Date.now() / 1000) / 60));
-    return res.status(429).json({ error: `Muitas tentativas com senha errada. Por segurança, aguarde ${wait} min e tente de novo (ou peça ao administrador para trocar sua senha).` });
+    res.status(429).json({ error: `Muitas tentativas com senha errada. Por segurança, aguarde ${wait} min e tente de novo (ou peça ao administrador para trocar sua senha).` });
+    return null;
   }
   const user = db.prepare('SELECT * FROM users WHERE username = ? AND active = 1').get(uname);
   const ok = !!user && bcrypt.compareSync(String(password || ''), user.password_hash);
@@ -79,20 +81,88 @@ app.post('/api/login', (req, res) => {
     .run(user?.id || null, uname, ip, String(req.headers['user-agent'] || '').slice(0, 200), ok ? 1 : 0, Math.floor(Date.now() / 1000));
   if (!ok) {
     const left = 5 - (byUser.n + 1);
-    return res.status(401).json({ error: `Usuário ou senha incorretos${left > 0 && left <= 2 ? `. Restam ${left} tentativa(s) antes do bloqueio temporário.` : ''}` });
+    res.status(401).json({ error: `Usuário ou senha incorretos${left > 0 && left <= 2 ? `. Restam ${left} tentativa(s) antes do bloqueio temporário.` : ''}` });
+    return null;
   }
+  return user;
+}
+// ---------- várias contas no mesmo aparelho (trocar de perfil sem sair) ----------
+// zapdesk_session = conta em uso; zapdesk_accounts = todas as contas entradas neste navegador
+const ACC_COOKIE = 'zapdesk_accounts';
+const MAX_ACCOUNTS = 5;
+const isSecure = (req) => req.secure || req.headers['x-forwarded-proto'] === 'https';
+const cookieStr = (req, name, value, maxAge) => `${name}=${value}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${maxAge}${isSecure(req) ? '; Secure' : ''}`;
+function sessionUser(token) {
+  if (!token) return null;
+  return db.prepare(`SELECT u.id, u.name, u.username, u.role FROM sessions s JOIN users u ON u.id = s.user_id
+    WHERE s.token = ? AND u.active = 1 AND s.created_at > ?`).get(token, Date.now() - SESSION_DAYS * 864e5) || null;
+}
+/** Contas válidas guardadas neste navegador: [{ token, user }] (a atual entra mesmo se o cookie da lista não existir) */
+function accountList(req) {
+  const c = parseCookies(req.headers.cookie);
+  const tokens = [...new Set([c[COOKIE], ...String(c[ACC_COOKIE] || '').split('.')].filter((x) => /^[a-f0-9]{64}$/.test(x || '')))];
+  const seen = new Set();
+  return tokens.map((token) => ({ token, user: sessionUser(token) })).filter((a) => a.user && !seen.has(a.user.id) && seen.add(a.user.id));
+}
+function setAccounts(req, res, current, list) {
+  const tokens = [...new Set([current, ...list.map((a) => a.token)].filter(Boolean))].slice(0, MAX_ACCOUNTS);
+  res.append('Set-Cookie', current ? cookieStr(req, COOKIE, current, SESSION_DAYS * 86400) : `${COOKIE}=; Path=/; Max-Age=0`);
+  res.append('Set-Cookie', tokens.length ? cookieStr(req, ACC_COOKIE, tokens.join('.'), SESSION_DAYS * 86400) : `${ACC_COOKIE}=; Path=/; Max-Age=0`);
+}
+function newSession(userId) {
   const token = crypto.randomBytes(32).toString('hex');
-  db.prepare('INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)').run(token, user.id, Date.now());
-  const secure = req.secure || req.headers['x-forwarded-proto'] === 'https';
-  res.setHeader('Set-Cookie', `${COOKIE}=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${secure ? '; Secure' : ''}`);
+  db.prepare('INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)').run(token, userId, Date.now());
+  return token;
+}
+
+app.post('/api/login', (req, res) => {
+  const user = checkLogin(req, res);
+  if (!user) return;
+  // Se esta pessoa já tinha entrado neste navegador, troca a sessão antiga pela nova
+  const others = accountList(req).filter((a) => a.user.id !== user.id);
+  setAccounts(req, res, newSession(user.id), others);
   res.json({ ok: true });
 });
 
-app.post('/api/logout', (req, res) => {
-  const token = parseCookies(req.headers.cookie)[COOKIE];
-  if (token) db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
-  res.setHeader('Set-Cookie', `${COOKIE}=; Path=/; Max-Age=0`);
+app.get('/api/accounts', auth, (req, res) => {
+  res.json(accountList(req).map((a) => ({ id: a.user.id, name: a.user.name, username: a.user.username, role: a.user.role, current: a.user.id === req.user.id })));
+});
+app.post('/api/accounts/add', auth, (req, res) => {
+  const user = checkLogin(req, res);
+  if (!user) return;
+  const list = accountList(req);
+  if (list.length >= MAX_ACCOUNTS && !list.some((a) => a.user.id === user.id)) return res.status(400).json({ error: `Dá para guardar até ${MAX_ACCOUNTS} contas neste aparelho` });
+  setAccounts(req, res, newSession(user.id), list.filter((a) => a.user.id !== user.id));
+  res.json({ ok: true, name: user.name });
+});
+app.post('/api/accounts/switch', auth, (req, res) => {
+  const list = accountList(req);
+  const target = list.find((a) => a.user.id === Number(req.body?.user_id));
+  if (!target) return res.status(404).json({ error: 'Esta conta saiu deste aparelho. Entre de novo com usuário e senha.' });
+  setAccounts(req, res, target.token, list);
+  res.json({ ok: true, name: target.user.name });
+});
+app.post('/api/accounts/remove', auth, (req, res) => {
+  const list = accountList(req);
+  const target = list.find((a) => a.user.id === Number(req.body?.user_id));
+  if (!target) return res.json({ ok: true });
+  if (target.user.id === req.user.id) return res.status(400).json({ error: 'Para tirar a conta em uso, clique em Sair' });
+  db.prepare('DELETE FROM sessions WHERE token = ?').run(target.token);
+  setAccounts(req, res, parseCookies(req.headers.cookie)[COOKIE], list.filter((a) => a !== target));
   res.json({ ok: true });
+});
+
+// Sair: encerra a conta em uso; se houver outra conta neste aparelho, passa para ela. all=true sai de todas.
+app.post('/api/logout', (req, res) => {
+  const current = parseCookies(req.headers.cookie)[COOKIE];
+  const list = accountList(req);
+  const all = req.body?.all === true;
+  const leaving = all ? list : list.filter((a) => a.token === current);
+  if (current && !leaving.some((a) => a.token === current)) leaving.push({ token: current });
+  for (const a of leaving) db.prepare('DELETE FROM sessions WHERE token = ?').run(a.token);
+  const rest = list.filter((a) => !leaving.some((l) => l.token === a.token));
+  setAccounts(req, res, rest[0]?.token || null, rest);
+  res.json({ ok: true, switched_to: rest[0]?.user.name || null });
 });
 
 // Setores de um usuário (vazio = atende todos os setores)

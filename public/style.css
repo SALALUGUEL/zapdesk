@@ -503,3 +503,23 @@ dialog.viewer::backdrop { background: rgba(0,0,0,.92); }
 .fwd-preview { background: var(--bg); border-left: 3px solid var(--green); border-radius: 6px; padding: 6px 10px; font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #fwdList .avatar { width: 32px; height: 32px; font-size: 14px; }
 [data-theme="dark"] .msg-menu button.danger { color: #ff8a80; }
+
+/* contas */
+.tb-menu { width: 290px; max-height: calc(100dvh - 80px); overflow-y: auto; }
+.accounts { display: grid; gap: 4px; padding: 2px 0 4px; }
+.acc { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid transparent; }
+.acc[data-switch] { cursor: pointer; }
+.acc[data-switch]:hover, .acc[data-switch]:focus { background: var(--tint); outline: none; }
+.acc.current { border-color: var(--line); background: var(--bg); }
+.tb-av.sm { width: 34px; height: 34px; font-size: 14px; background: var(--green-dark); color: #fff; }
+.acc-who { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.2; }
+.acc-who b { font-size: 14px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acc-who small { font-size: 12px; color: var(--muted); }
+.acc-badge { font-size: 10px; font-weight: 800; background: var(--green-dark); color: #fff; border-radius: 10px; padding: 2px 7px; letter-spacing: .3px; }
+.acc-check { color: var(--green-dark); font-weight: 800; }
+.acc-rm { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 13px; padding: 4px 6px; border-radius: 6px; }
+.acc-rm:hover { background: rgba(0,0,0,.06); color: var(--danger); }
+.tb-menu .acc-add { color: var(--green-dark); font-weight: 600; }
+.tb-menu .muted-btn { color: var(--muted); font-size: 13px; }
+[data-theme="dark"] .acc-check, [data-theme="dark"] .tb-menu .acc-add { color: #6fdcca; }
+[data-theme="dark"] .acc-badge, [data-theme="dark"] .tb-av.sm { background: #1f5d55; }

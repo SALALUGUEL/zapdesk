@@ -10,7 +10,7 @@ async function api(url, opts = {}) {
     headers: isForm || !opts.body ? {} : { 'Content-Type': 'application/json' },
     body: isForm || !opts.body ? opts.body : JSON.stringify(opts.body),
   });
-  if (res.status === 401 && url !== '/api/login') { showLogin(); throw new Error('Faça login'); }
+  if (res.status === 401 && url !== '/api/login' && url !== '/api/accounts/add') { showLogin(); throw new Error('Faça login'); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.error || 'Erro'), { data });
   return data;
@@ -54,15 +54,20 @@ $('#loginForm').addEventListener('submit', async (e) => {
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   } catch (err) { $('#loginError').textContent = err.message; }
 });
-$('#btnLogout').onclick = async () => {
-  // Para de notificar este aparelho depois de sair
-  try {
-    const sub = pushSupported() ? await currentSub() : null;
-    if (sub) { await api('/api/push/unsubscribe', { method: 'POST', body: { endpoint: sub.endpoint } }); await sub.unsubscribe(); }
-  } catch { /* segue com o logout */ }
-  await api('/api/logout', { method: 'POST' });
+$('#btnLogout').onclick = () => logout(false);
+async function logout(all) {
+  // Se não sobra outra conta neste aparelho, para de notificar (com outra conta, as notificações passam para ela)
+  let others = 0;
+  try { others = (await api('/api/accounts')).filter((a) => !a.current).length; } catch { /* segue */ }
+  if (all || !others) {
+    try {
+      const sub = pushSupported() ? await currentSub() : null;
+      if (sub) { await api('/api/push/unsubscribe', { method: 'POST', body: { endpoint: sub.endpoint } }); await sub.unsubscribe(); }
+    } catch { /* segue com o logout */ }
+  }
+  await api('/api/logout', { method: 'POST', body: { all: !!all } });
   location.reload();
-};
+}
 
 // ---------------- início ----------------
 let socket;
@@ -256,7 +261,53 @@ async function setPresence(p) {
 function toggleMeMenu(open) {
   const m = $('#meMenu'); const on = open ?? m.classList.contains('hidden');
   m.classList.toggle('hidden', !on); $('#tbMe').setAttribute('aria-expanded', String(on));
+  if (on) renderAccounts();
 }
+// ---------- trocar de conta sem sair (ex.: perfil de atendente e de administrador) ----------
+const ROLE_LABEL = (r) => (r === 'admin' ? 'Administrador' : 'Operador');
+async function renderAccounts() {
+  let list = [];
+  try { list = await api('/api/accounts'); } catch { return; }
+  $('#meAccounts').innerHTML = list.map((a) => `
+    <div class="acc ${a.current ? 'current' : ''}" ${a.current ? '' : `data-switch="${a.id}" role="menuitem" tabindex="0" title="Trocar para esta conta"`}>
+      <span class="tb-av sm">${esc(a.name.trim().slice(0, 1).toUpperCase())}</span>
+      <span class="acc-who"><b>${esc(a.name)}</b><small>${ROLE_LABEL(a.role)} · ${esc(a.username)}</small></span>
+      ${a.current ? '<span class="acc-badge">ATUAL</span><span class="acc-check">✓</span>' : `<button type="button" class="acc-rm" data-accrm="${a.id}" title="Tirar esta conta deste aparelho">✕</button>`}
+    </div>`).join('');
+  $('#meAddAcc').classList.toggle('hidden', list.length >= 5);
+}
+async function switchAccount(id) {
+  try {
+    const r = await api('/api/accounts/switch', { method: 'POST', body: { user_id: id } });
+    toast(`Entrando como ${r.name}…`);
+    setTimeout(() => location.reload(), 300);
+  } catch (e) { toast(e.message); renderAccounts(); }
+}
+$('#meAccounts').addEventListener('click', (e) => {
+  const rm = e.target.closest('[data-accrm]');
+  if (rm) {
+    e.stopPropagation();
+    return action(async () => {
+      if (!confirm('Tirar esta conta deste aparelho? Para voltar a usar, será preciso entrar com usuário e senha.')) return;
+      await api('/api/accounts/remove', { method: 'POST', body: { user_id: Number(rm.dataset.accrm) } });
+      renderAccounts();
+    });
+  }
+  const sw = e.target.closest('[data-switch]');
+  if (sw) { toggleMeMenu(false); switchAccount(Number(sw.dataset.switch)); }
+});
+$('#meAccounts').addEventListener('keydown', (e) => { const sw = e.target.closest('[data-switch]'); if (sw && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); sw.click(); } });
+$('#meAddAcc').onclick = () => { toggleMeMenu(false); $('#accUser').value = ''; $('#accPass').value = ''; $('#accError').textContent = ''; $('#accountDlg').showModal(); $('#accUser').focus(); };
+$('#accForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('#accError').textContent = '';
+  try {
+    const r = await api('/api/accounts/add', { method: 'POST', body: { username: $('#accUser').value, password: $('#accPass').value } });
+    $('#accountDlg').close();
+    toast(`Entrando como ${r.name}…`);
+    setTimeout(() => location.reload(), 300);
+  } catch (err) { $('#accError').textContent = err.message; }
+});
 function syncThemeIcon() { $('#tbTheme').textContent = document.documentElement.dataset.theme === 'dark' ? '☀️' : '🌙'; }
 function initTopbar() {
   $('#meAvatar').firstChild.textContent = (state.me.name || '?').trim().slice(0, 1).toUpperCase();
@@ -280,6 +331,7 @@ $('#meMenu').addEventListener('click', (e) => {
   if (b.dataset.menu === 'team') return $('#tbChat').click();
   if (b.dataset.menu === 'wall') return openWall();
   if (b.dataset.menu === 'logout') return $('#btnLogout').click();
+  if (b.dataset.menu === 'logoutall') return logout(true);
 });
 document.addEventListener('click', (e) => { if (!e.target.closest('#meMenu') && !$('#meMenu').classList.contains('hidden')) toggleMeMenu(false); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#meMenu').classList.contains('hidden')) { toggleMeMenu(false); e.stopImmediatePropagation(); } }, true);

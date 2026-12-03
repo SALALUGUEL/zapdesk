@@ -65,6 +65,10 @@
         </button>
       </div>
       <div class="tb-menu hidden" id="meMenu" role="menu">
+        <div class="tb-menu-title">Contas neste aparelho</div>
+        <div id="meAccounts" class="accounts"></div>
+        <button type="button" id="meAddAcc" class="acc-add">➕ Entrar com outra conta <small>ex.: seu perfil de administrador</small></button>
+        <hr>
         <div class="tb-menu-title">Seu status</div>
         <button type="button" data-presence="online"><i class="pdot online"></i> Online <small>recebendo atendimentos</small></button>
         <button type="button" data-presence="ausente"><i class="pdot ausente"></i> Ausente <small>almoço, reunião…</small></button>
@@ -72,7 +76,8 @@
         <hr>
         <button type="button" data-menu="team">💬 Chat interno</button>
         <button type="button" data-menu="wall">🎨 Fundo, cores e modo escuro</button>
-        <button type="button" data-menu="logout">🚪 Sair</button>
+        <button type="button" data-menu="logout">🚪 Sair desta conta</button>
+        <button type="button" data-menu="logoutall" class="muted-btn">🚪 Sair de todas as contas</button>
       </div>
     </header>
 
@@ -435,6 +440,18 @@
         <div class="row wrap"><button type="button" class="btn danger hidden" id="tgDelete">🗑️ Apagar grupo</button><button type="button" class="btn hidden" id="tgLeave">🚪 Sair do grupo</button></div>
         <button class="btn primary" type="submit" id="tgSave">Criar grupo</button>
       </div>
+    </form>
+  </dialog>
+
+  <!-- ENTRAR COM OUTRA CONTA -->
+  <dialog id="accountDlg" class="dlg small">
+    <header class="dlg-head"><strong>Entrar com outra conta</strong><button class="icon" data-close>✕</button></header>
+    <form class="grid" id="accForm">
+      <p class="muted" style="margin:0">A conta atual continua guardada. Depois é só trocar pelo menu, sem digitar a senha de novo.</p>
+      <label>Usuário<input id="accUser" autocomplete="username" required autocapitalize="none"></label>
+      <label>Senha<input id="accPass" type="password" autocomplete="current-password" required></label>
+      <p id="accError" class="error" style="margin:0;color:var(--danger)"></p>
+      <div class="row" style="justify-content:flex-end"><button class="btn primary" type="submit">Entrar</button></div>
     </form>
   </dialog>
 
