@@ -1559,11 +1559,12 @@ $('#reqBar').addEventListener('click', (e) => action(async () => {
 async function refreshMediaKey() {
   try { state.mediaKey = (await api('/api/media-key')).key; } catch { /* sem chave: usa o login */ }
 }
+setInterval(() => { if (state.me) refreshMediaKey(); }, 3 * 3600 * 1000); // a chave vale 12 h; renova antes de vencer
 // Ao tocar num arquivo, usa sempre a chave mais nova (a página pode ter ficado aberta por horas)
-$('#messages').addEventListener('click', (e) => {
+['#messages', '#teamMsgs'].forEach((box) => $(box).addEventListener('click', (e) => {
   const a = e.target.closest('a[href^="/media/"]');
   if (a && state.mediaKey) { const u = new URL(a.href); u.searchParams.set('k', state.mediaKey); a.href = u.pathname + u.search; }
-}, true);
+}, true));
 
 // Som de mensagem nova e contador no título da aba (com o ZapDesk aberto)
 let audioCtx;
@@ -1655,7 +1656,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 // ---------------- ver foto/vídeo dentro do app ----------------
-$('#messages').addEventListener('click', (e) => {
+function openViewer(e) {
   const el = e.target.closest('[data-view]');
   if (!el) return;
   e.preventDefault();
@@ -1668,7 +1669,9 @@ $('#messages').addEventListener('click', (e) => {
   $('#viewerPrint').dataset.print = src; $('#viewerPrint').dataset.kind = el.dataset.view;
   $('#viewerPrint').classList.toggle('hidden', el.dataset.view !== 'image');
   $('#viewerDlg').showModal();
-});
+}
+$('#messages').addEventListener('click', openViewer);
+$('#teamMsgs').addEventListener('click', openViewer); // fotos e vídeos do chat interno também abrem aqui
 $('#viewerDlg').addEventListener('click', (e) => { if (e.target.id === 'viewerBody' || e.target.id === 'viewerDlg') $('#viewerDlg').close(); });
 $('#viewerDlg').addEventListener('close', () => { $('#viewerBody').innerHTML = ''; });
 
