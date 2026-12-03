@@ -126,6 +126,7 @@
             <button type="button" class="btn" id="btnSched" title="Agendar uma mensagem">⏰ Agendar <span id="schedCount" class="sched-count hidden"></span></button>
             <button type="button" class="btn note-toggle" id="btnNote" aria-pressed="false" title="Escrever um recado que só a equipe vê">📝 Nota interna</button>
           </div>
+          <div class="reply-bar edit-bar hidden" id="editBar"><div><b>✏️ Editando:</b> <span id="editText"></span></div><button type="button" class="icon" id="editCancel" title="Cancelar edição">✕</button></div>
           <div class="reply-bar hidden" id="replyBar"><div><b>Respondendo a:</b> <span id="replyText"></span></div><button type="button" class="icon" id="replyCancel" title="Cancelar">✕</button></div>
           <ul class="slash-menu hidden" id="slashMenu"></ul>
           <div class="note-hint hidden" id="noteHint">Nota interna: só a equipe vê. O cliente <b>não</b> recebe.</div>
@@ -435,6 +436,18 @@
         <button class="btn primary" type="submit" id="tgSave">Criar grupo</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- ENCAMINHAR MENSAGEM -->
+  <dialog id="forwardDlg" class="dlg small">
+    <header class="dlg-head"><strong>Encaminhar mensagem</strong><button class="icon" data-close>✕</button></header>
+    <div class="grid">
+      <div class="fwd-preview">↪ <span id="fwdPreview"></span></div>
+      <input id="fwdSearch" class="search" placeholder="Buscar conversa por nome ou número">
+      <div id="fwdList" class="member-list"></div>
+      <div id="fwdResult"></div>
+      <div class="row" style="justify-content:flex-end"><button type="button" class="btn primary" id="fwdSend">↪️ Encaminhar</button></div>
+    </div>
   </dialog>
 
   <!-- GRUPOS DO WHATSAPP -->

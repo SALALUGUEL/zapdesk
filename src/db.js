@@ -141,6 +141,8 @@ for (const [col, type] of [['waiting_since', 'INTEGER'], ['wait_alerted', 'INTEG
 }
 const msgCols = db.prepare('PRAGMA table_info(messages)').all().map((c) => c.name);
 for (const col of ['quoted_id', 'quoted_body', 'reaction']) if (!msgCols.includes(col)) db.exec(`ALTER TABLE messages ADD COLUMN ${col} TEXT`);
+// deleted: 1 = apagada para todos pela equipe · 2 = o cliente apagou · 3 = apagada só no ZapDesk
+for (const col of ['deleted', 'edited_at', 'forwarded']) if (!msgCols.includes(col)) db.exec(`ALTER TABLE messages ADD COLUMN ${col} INTEGER`);
 // Status do atendente escolhido por ele: online | ausente | offline
 if (!db.prepare('PRAGMA table_info(users)').all().map((c) => c.name).includes('presence')) db.exec("ALTER TABLE users ADD COLUMN presence TEXT NOT NULL DEFAULT 'online'");
 if (!chatCols.includes('sup_alerted')) db.exec('ALTER TABLE chats ADD COLUMN sup_alerted INTEGER NOT NULL DEFAULT 0');

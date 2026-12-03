@@ -118,6 +118,7 @@ async function start() {
     const t = $(`[data-mid="${CSS.escape(messageId)}"] .ticks`);
     if (t) t.outerHTML = ticks(status);
   });
+  socket.on('msg-update', ({ chatId, message }) => { if (state.current?.id === chatId) replaceMessage(message); });
   socket.on('reaction', ({ messageId, chatId, reaction }) => {
     if (state.current?.id !== chatId) return;
     const el = $(`[data-mid="${CSS.escape(messageId)}"]`);
@@ -422,6 +423,7 @@ function showLocked(chat) {
 }
 
 async function openChat(id) {
+  if (state.editing) stopEdit();
   let chat, messages;
   try {
     ({ chat, messages } = await api(`/api/chats/${encodeURIComponent(id)}/messages`));
@@ -475,8 +477,20 @@ function appendMessage(m) {
   const box = $('#messages');
   if ($(`[data-mid="${CSS.escape(m.id)}"]`, box)) return;
   const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 150;
+  box.appendChild(buildMessage(m));
+  if (nearBottom || m.from_me) box.scrollTop = box.scrollHeight;
+}
+/** Troca a mensagem já na tela (apagada, editada…) */
+function replaceMessage(m) {
+  const old = $(`#messages [data-mid="${CSS.escape(m.id)}"]`);
+  if (old) old.replaceWith(buildMessage(m));
+}
+function buildMessage(m) {
+  state.msgById ||= new Map();
+  state.msgById.set(m.id, m);
   const div = document.createElement('div');
   div.dataset.mid = m.id;
+  if (m.deleted === 3) { div.className = 'msg hidden'; return div; } // apagada só no ZapDesk
   if (m.type === 'system') {
     div.className = 'msg system';
     div.textContent = `${m.body} · ${fullTime(m.ts)}`;
@@ -494,19 +508,26 @@ function appendMessage(m) {
     else if (m.type === 'video' && src) media = `<video controls playsinline preload="metadata" src="${src}"></video>`;
     else if (m.type === 'document' && src) media = `<a class="doc" target="_blank" rel="noopener" href="${src}&name=${encodeURIComponent(m.media_name || 'arquivo')}">📄 ${esc(m.media_name || 'arquivo')}</a><button type="button" class="print-btn" data-print="${src}&name=${encodeURIComponent(m.media_name || 'arquivo')}" data-kind="${printKind(m.media_name)}" title="Imprimir este arquivo">🖨️ Imprimir</button>`;
     else if (m.type !== 'text' && !src) media = `<em class="muted">[${{ image: 'Imagem', audio: 'Áudio', video: 'Vídeo', gif: 'GIF', document: 'Documento', sticker: 'Figurinha' }[m.type] || 'Mídia'} não disponível]</em>`;
+    if (m.deleted === 1) {
+      div.classList.add('deleted');
+      div.innerHTML = `${m.from_me && m.user_name ? `<div class="who">${esc(m.user_name)}</div>` : ''}<div class="body"><i>🚫 Mensagem apagada para todos</i></div><div class="ts">${fullTime(m.ts)}</div>`;
+      return div;
+    }
+    if (m.deleted === 2) div.classList.add('client-deleted');
     div.innerHTML = `
-      ${m.id.startsWith('sys-') ? '' : `<button type="button" class="reply-btn" title="Responder citando esta mensagem" data-reply="${esc(m.id)}">↩</button>`}
+      ${m.id.startsWith('sys-') ? '' : `<button type="button" class="msg-menu-btn" title="Responder, encaminhar, editar, apagar…" data-msgmenu="${esc(m.id)}" aria-haspopup="true">⌄</button>`}
+      ${m.deleted === 2 ? '<div class="del-label">🚫 O cliente apagou esta mensagem (só a equipe ainda vê)</div>' : ''}
+      ${m.forwarded ? '<div class="fwd-label">↪ Encaminhada</div>' : ''}
       ${m.from_me && m.user_name ? `<div class="who">${esc(m.user_name)}${m.author === 'Agendada' ? ' · ⏰ agendada' : ''}</div>` : ''}
       ${m.from_me && !m.user_name && m.author ? `<div class="who">🤖 ${esc(m.author)}</div>` : ''}
       ${!m.from_me && m.author ? `<div class="who">${esc(m.author)}</div>` : ''}
       ${m.quoted_body ? `<div class="quote">${esc(m.quoted_body)}</div>` : ''}
       ${media}
       ${m.body ? `<div class="body">${fmt(m.body)}</div>` : ''}
-      <div class="ts">${fullTime(m.ts)}${m.from_me && !m.id.startsWith('sys-') ? ticks(m.status) : ''}</div>
+      <div class="ts">${m.edited_at ? '<span class="edited">editada · </span>' : ''}${fullTime(m.ts)}${m.from_me && !m.id.startsWith('sys-') ? ticks(m.status) : ''}</div>
       ${m.reaction ? `<span class="reaction">${esc(m.reaction)}</span>` : ''}`;
   }
-  box.appendChild(div);
-  if (nearBottom || m.from_me) box.scrollTop = box.scrollHeight;
+  return div;
 }
 
 // ---------------- ações ----------------
@@ -640,12 +661,142 @@ function setReply(m) {
   if (m) { $('#replyText').textContent = (m.body || 'Mensagem').slice(0, 120); $('#text').focus(); }
 }
 $('#replyCancel').onclick = () => setReply(null);
+function msgSummary(id) {
+  const m = state.msgById?.get(id);
+  const el = $(`#messages [data-mid="${CSS.escape(id)}"]`);
+  return m?.body || (el && ($('.doc', el)?.textContent || ($('img', el) ? '📷 Imagem' : $('audio', el) ? '🎤 Áudio' : $('video', el) ? '🎥 Vídeo' : ''))) || 'Mensagem';
+}
+function replyTo(id) { setReply({ id, body: msgSummary(id) }); }
+
+// ---------------- menu da mensagem: responder, encaminhar, editar, copiar, apagar ----------------
+const nowSec = () => Date.now() / 1000;
+function closeMsgMenu() { $('#msgMenu')?.remove(); }
+function openMsgMenu(btn) {
+  closeMsgMenu();
+  const m = state.msgById?.get(btn.dataset.msgmenu); if (!m) return;
+  const canEdit = m.from_me && m.type === 'text' && !m.deleted && nowSec() - m.ts < 15 * 60;
+  const canDelAll = m.from_me && !m.deleted && nowSec() - m.ts < 2 * 24 * 3600;
+  const menu = document.createElement('div');
+  menu.id = 'msgMenu'; menu.className = 'msg-menu'; menu.setAttribute('role', 'menu');
+  menu.innerHTML = `
+    <button type="button" data-act="reply">↩️ Responder</button>
+    <button type="button" data-act="forward">↪️ Encaminhar</button>
+    ${m.body ? '<button type="button" data-act="copy">📋 Copiar texto</button>' : ''}
+    ${canEdit ? '<button type="button" data-act="edit">✏️ Editar</button>' : ''}
+    ${canDelAll ? '<button type="button" data-act="delall" class="danger">🗑️ Apagar para todos</button>' : ''}
+    <button type="button" data-act="delme" class="danger">🙈 Apagar só no ZapDesk</button>`;
+  menu.dataset.mid = m.id;
+  document.body.appendChild(menu);
+  const r = btn.getBoundingClientRect();
+  const mw = menu.offsetWidth, mh = menu.offsetHeight;
+  menu.style.left = `${Math.max(8, Math.min(window.innerWidth - mw - 8, r.right - mw))}px`;
+  menu.style.top = `${r.bottom + mh + 8 > window.innerHeight ? Math.max(8, r.top - mh - 4) : r.bottom + 4}px`;
+  menu.querySelector('button')?.focus();
+}
 $('#messages').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-reply]');
+  const b = e.target.closest('[data-msgmenu]');
   if (!b) return;
-  const el = b.closest('.msg');
-  const body = $('.body', el)?.textContent || ($('.doc', el)?.textContent) || ($('img', el) ? '📷 Imagem' : $('audio', el) ? '🎤 Áudio' : 'Mensagem');
-  setReply({ id: b.dataset.reply, body });
+  e.stopPropagation();
+  if ($('#msgMenu')?.dataset.mid === b.dataset.msgmenu) return closeMsgMenu();
+  openMsgMenu(b);
+});
+// Clique com o botão direito (ou toque longo no celular) também abre o menu
+$('#messages').addEventListener('contextmenu', (e) => {
+  const el = e.target.closest('.msg[data-mid]');
+  const b = el && $('[data-msgmenu]', el);
+  if (!b || e.target.closest('a, video, audio')) return;
+  e.preventDefault(); openMsgMenu(b);
+});
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('#msgMenu button');
+  if (!b) { if (!e.target.closest('#msgMenu')) closeMsgMenu(); return; }
+  const id = $('#msgMenu').dataset.mid; closeMsgMenu();
+  msgAction(b.dataset.act, id);
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#msgMenu')) { closeMsgMenu(); e.stopImmediatePropagation(); } }, true);
+$('#messages').addEventListener('scroll', closeMsgMenu);
+
+function msgAction(act, id) {
+  const m = state.msgById?.get(id); if (!m) return;
+  const url = chatUrl(`messages/${encodeURIComponent(id)}`);
+  if (act === 'reply') return replyTo(id);
+  if (act === 'copy') { navigator.clipboard?.writeText(m.body || '').then(() => toast('Texto copiado'), () => prompt('Copie o texto:', m.body || '')); return; }
+  if (act === 'forward') return openForward(m);
+  if (act === 'edit') return startEdit(m);
+  if (act === 'delall') return action(async () => {
+    if (!confirm('Apagar esta mensagem para todos? Ela some também no WhatsApp do cliente.')) return;
+    replaceMessage(await api(`${url}/delete`, { method: 'POST', body: { everyone: true } }));
+    toast('Mensagem apagada para todos');
+  });
+  if (act === 'delme') return action(async () => {
+    if (!confirm(m.from_me ? 'Apagar só aqui no ZapDesk? O cliente continua vendo no WhatsApp dele.' : 'Apagar esta mensagem só aqui no ZapDesk? (A mensagem do cliente continua no WhatsApp do celular.)')) return;
+    replaceMessage(await api(`${url}/delete`, { method: 'POST', body: { everyone: false } }));
+    toast('Mensagem apagada do ZapDesk');
+  });
+}
+
+// Editar: usa a própria caixa de mensagem, com uma faixa "Editando"
+function startEdit(m) {
+  setReply(null);
+  state.editing = m;
+  $('#editBar').classList.remove('hidden');
+  $('#editText').textContent = (m.body || '').slice(0, 120);
+  $('#text').value = m.body || '';
+  $('#text').focus();
+  $('#composer button[type=submit]').textContent = 'Salvar edição';
+}
+function stopEdit() {
+  state.editing = null;
+  $('#editBar').classList.add('hidden');
+  $('#text').value = '';
+  $('#composer button[type=submit]').textContent = state.noteMode ? 'Salvar nota' : 'Enviar';
+}
+$('#editCancel').onclick = stopEdit;
+
+// Encaminhar para outras conversas
+const fwd = { m: null, sel: new Set() };
+async function openForward(m) {
+  fwd.m = m; fwd.sel = new Set();
+  $('#fwdSearch').value = '';
+  $('#fwdPreview').textContent = msgSummary(m.id).slice(0, 160);
+  $('#fwdResult').innerHTML = '';
+  $('#forwardDlg').showModal();
+  await renderFwdList();
+  $('#fwdSearch').focus();
+}
+let fwdTimer;
+async function renderFwdList() {
+  const q = $('#fwdSearch').value.trim();
+  let list;
+  try {
+    const qs = q ? `&q=${encodeURIComponent(q)}` : '';
+    const parts = await Promise.all([api(`/api/chats?filter=todas${qs}`), q ? api(`/api/chats?filter=fechadas${qs}`) : { chats: [] }]);
+    const seen = new Set(); list = parts.flatMap((p) => p.chats || []).filter((c) => !seen.has(c.id) && seen.add(c.id));
+  } catch { list = state.chats || []; }
+  list = list.filter((c) => !c.locked && c.id !== state.current?.id).slice(0, 60);
+  $('#fwdList').innerHTML = list.map((c) => `
+    <label class="member ${fwd.sel.has(c.id) ? 'on' : ''}"><input type="checkbox" value="${esc(c.id)}" ${fwd.sel.has(c.id) ? 'checked' : ''}>
+      ${avatarHtml(c, 'sm')}<span class="member-name">${esc(chatName(c))} <small class="muted">${esc(fmtPhone(c.phone) || '')}</small></span></label>`).join('')
+    || '<p class="muted">Nenhuma conversa encontrada. Para mandar a um número novo, use ➕ Nova conversa e depois encaminhe.</p>';
+  $('#fwdSend').textContent = fwd.sel.size ? `↪️ Encaminhar (${fwd.sel.size})` : '↪️ Encaminhar';
+}
+$('#fwdSearch').addEventListener('input', () => { clearTimeout(fwdTimer); fwdTimer = setTimeout(renderFwdList, 250); });
+$('#fwdList').addEventListener('change', (e) => {
+  if (!e.target.value) return;
+  e.target.checked ? fwd.sel.add(e.target.value) : fwd.sel.delete(e.target.value);
+  e.target.closest('.member').classList.toggle('on', e.target.checked);
+  $('#fwdSend').textContent = fwd.sel.size ? `↪️ Encaminhar (${fwd.sel.size})` : '↪️ Encaminhar';
+});
+$('#fwdSend').onclick = () => action(async () => {
+  if (!fwd.sel.size) return toast('Escolha pelo menos uma conversa');
+  $('#fwdSend').disabled = true; $('#fwdSend').textContent = 'Encaminhando…';
+  try {
+    const res = await api(chatUrl(`messages/${encodeURIComponent(fwd.m.id)}/forward`), { method: 'POST', body: { to: [...fwd.sel] } });
+    const bad = res.filter((r) => !r.ok);
+    if (!bad.length) { $('#forwardDlg').close(); toast(`Encaminhada para ${res.length} conversa(s)`); return; }
+    $('#fwdResult').innerHTML = `<div class="wg-notice">${res.map((r) => r.ok ? `✅ ${esc(r.name || '')}` : `❌ ${esc(r.name || r.id)}: ${esc(r.error)}`).join('<br>')}</div>`;
+    fwd.sel = new Set(bad.map((r) => r.id)); renderFwdList();
+  } finally { $('#fwdSend').disabled = false; }
 });
 
 // ---------------- atalho "/" das respostas rápidas ----------------
@@ -779,6 +930,14 @@ $('#composer').addEventListener('submit', (e) => {
       appendMessage(msg);
       $('#text').value = '';
       setNoteMode(false);
+    });
+  }
+  if (state.editing) {
+    if (!text) return;
+    const m = state.editing;
+    return action(async () => {
+      const updated = await api(chatUrl(`messages/${encodeURIComponent(m.id)}/edit`), { method: 'POST', body: { text } });
+      replaceMessage(updated); stopEdit(); toast('Mensagem editada');
     });
   }
   if (!text && !state.files.length) return;

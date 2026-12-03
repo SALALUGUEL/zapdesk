@@ -191,7 +191,7 @@ app.post('/api/chats/:id/messages', auth, upload.single('file'), wrap(async (req
   if (req.file) {
     const mime = req.file.mimetype || 'application/octet-stream';
     type = mime.startsWith('image/') ? 'image' : mime.startsWith('video/') ? 'video' : mime.startsWith('audio/') ? 'audio' : 'document';
-    sent = await wa.sendMedia(chat.id, { file: req.file.filename, mime, name: req.file.originalname, caption: signed || undefined });
+    sent = await wa.sendMedia(chat.id, { file: req.file.filename, mime, name: req.file.originalname, caption: signed || undefined, quoted });
   } else {
     sent = await wa.sendText(chat.id, signed, quoted);
   }
@@ -219,6 +219,82 @@ app.post('/api/chats/:id/messages', auth, upload.single('file'), wrap(async (req
     },
   });
   res.json(result?.message || getMessage(sent.key.id));
+}));
+
+// ---------- apagar, editar e encaminhar mensagens ----------
+function msgOf(chatId, mid) {
+  const m = db.prepare('SELECT * FROM messages WHERE id = ? AND chat_id = ?').get(String(mid), chatId);
+  if (!m || ['system', 'note'].includes(m.type)) throw new Error('Mensagem não encontrada');
+  return m;
+}
+const emitUpdate = (chatId, id) => bus.emit('msg-update', { chatId, message: getMessage(id) });
+app.post('/api/chats/:id/messages/:mid/delete', auth, wrap(async (req, res) => {
+  const chat = getChat(req.params.id);
+  if (!chat) throw new Error('Conversa não encontrada');
+  const m = msgOf(chat.id, req.params.mid);
+  const everyone = req.body?.everyone === true;
+  if (everyone) {
+    if (!m.from_me) throw new Error('Só dá para apagar para todos as mensagens enviadas pela empresa');
+    if (Date.now() / 1000 - m.ts > 2 * 24 * 3600) throw new Error('O WhatsApp só deixa apagar para todos até 2 dias depois do envio. Use "Apagar só no ZapDesk".');
+    await wa.deleteForEveryone(chat.id, m.id);
+    db.prepare('UPDATE messages SET deleted = 1 WHERE id = ?').run(m.id);
+    systemNote(chat.id, `${req.user.name} apagou uma mensagem para todos`);
+  } else {
+    db.prepare('UPDATE messages SET deleted = 3 WHERE id = ?').run(m.id);
+  }
+  emitUpdate(chat.id, m.id);
+  res.json(getMessage(m.id));
+}));
+app.post('/api/chats/:id/messages/:mid/edit', auth, wrap(async (req, res) => {
+  const chat = getChat(req.params.id);
+  if (!chat) throw new Error('Conversa não encontrada');
+  const m = msgOf(chat.id, req.params.mid);
+  const text = String(req.body?.text || '').trim();
+  if (!text) throw new Error('A mensagem não pode ficar vazia');
+  if (!m.from_me || m.type !== 'text') throw new Error('Só dá para editar mensagens de texto enviadas pela empresa');
+  if (m.deleted) throw new Error('Esta mensagem foi apagada');
+  if (Date.now() / 1000 - m.ts > 15 * 60) throw new Error('O WhatsApp só deixa editar até 15 minutos depois do envio');
+  const signed = getSetting('sign_messages') === '1' && m.user_id ? `*${(db.prepare('SELECT name FROM users WHERE id = ?').get(m.user_id) || req.user).name}:*\n${text}` : text;
+  await wa.editMessage(chat.id, m.id, signed);
+  db.prepare('UPDATE messages SET body = ?, edited_at = ? WHERE id = ?').run(text, Math.floor(Date.now() / 1000), m.id);
+  emitUpdate(chat.id, m.id);
+  res.json(getMessage(m.id));
+}));
+const MIME_BY_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4', mov: 'video/quicktime', '3gp': 'video/3gpp', ogg: 'audio/ogg; codecs=opus', opus: 'audio/ogg; codecs=opus', mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', amr: 'audio/amr', pdf: 'application/pdf', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', txt: 'text/plain', csv: 'text/csv', zip: 'application/zip' };
+app.post('/api/chats/:id/messages/:mid/forward', auth, wrap(async (req, res) => {
+  const chat = getChat(req.params.id);
+  if (!chat) throw new Error('Conversa não encontrada');
+  const m = msgOf(chat.id, req.params.mid);
+  if (m.deleted === 1 || m.deleted === 3) throw new Error('Esta mensagem foi apagada');
+  const targets = [...new Set((Array.isArray(req.body?.to) ? req.body.to : []).map(String))].slice(0, 20);
+  if (!targets.length) throw new Error('Escolha para quem encaminhar');
+  const results = [];
+  for (const id of targets) {
+    const target = getChat(id);
+    if (!target || !privacy.canSee(req.user, target)) { results.push({ id, ok: false, error: 'conversa não encontrada' }); continue; }
+    try {
+      let sent;
+      const isMedia = m.media_file && fs.existsSync(path.join(MEDIA_DIR, path.basename(m.media_file)));
+      if (isMedia) {
+        const ext = path.extname(m.media_file).slice(1).toLowerCase();
+        const mime = MIME_BY_EXT[ext] || ({ image: 'image/jpeg', video: 'video/mp4', audio: 'audio/ogg; codecs=opus', sticker: 'image/webp' }[m.type]) || 'application/octet-stream';
+        sent = await wa.sendMedia(target.id, { file: path.basename(m.media_file), mime: m.type === 'document' && !MIME_BY_EXT[ext] ? 'application/octet-stream' : mime, name: m.media_name || `arquivo.${ext}`, caption: m.body || undefined });
+      } else if (m.body) {
+        sent = await wa.sendText(target.id, m.body);
+      } else throw new Error('esta mensagem não tem conteúdo para encaminhar');
+      recordMessage({
+        chatId: target.id, incoming: false,
+        message: { id: sent.key.id, from_me: 1, user_id: req.user.id, type: isMedia ? (m.type === 'gif' ? 'video' : m.type) : 'text', body: m.body || null, media_file: isMedia ? path.basename(m.media_file) : null, media_name: m.media_name || null, ts: Math.floor(Date.now() / 1000) },
+      });
+      db.prepare('UPDATE messages SET forwarded = 1 WHERE id = ?').run(sent.key.id);
+      emitUpdate(target.id, sent.key.id);
+      if (target.status !== 'atendimento' || !target.assigned_to) updateChat(target.id, { status: 'atendimento', assigned_to: req.user.id });
+      results.push({ id, ok: true, name: target.name || target.phone });
+    } catch (err) {
+      results.push({ id, ok: false, name: target.name || target.phone, error: err.message });
+    }
+  }
+  res.json(results);
 }));
 
 app.post('/api/chats/new', auth, wrap(async (req, res) => {
@@ -695,6 +771,11 @@ bus.on('message', (data) => {
     if (privacy.canSee(s.data.user, data.chat)) s.emit('message', data);
     else s.emit('chat', privacy.lockedView(data.chat));
   }
+});
+bus.on('msg-update', ({ chatId, message }) => {
+  const chat = getChat(chatId);
+  if (!chat || !message) return;
+  for (const s of io.sockets.sockets.values()) if (privacy.canSee(s.data.user, chat)) s.emit('msg-update', { chatId, message });
 });
 bus.on('msg-status', (data) => {
   const chat = getChat(data.chatId);

@@ -215,7 +215,24 @@ async function handleIncoming(msg, { history = false } = {}) {
       }
       return;
     }
-    case 'protocolMessage':
+    case 'protocolMessage': {
+      // Cliente apagou (REVOKE = 0) ou editou (MESSAGE_EDIT = 14) uma mensagem
+      const pm = content.protocolMessage;
+      const target = pm?.key?.id;
+      if (!target || history) return;
+      const row = db.prepare('SELECT chat_id FROM messages WHERE id = ?').get(target);
+      if (!row) return;
+      if (pm.type === 0) {
+        db.prepare("UPDATE messages SET deleted = CASE WHEN from_me = 1 THEN 1 ELSE 2 END WHERE id = ? AND IFNULL(deleted, 0) = 0").run(target);
+      } else if (pm.type === 14 && pm.editedMessage) {
+        const em = normalizeMessageContent(pm.editedMessage);
+        const text = em?.conversation || em?.extendedTextMessage?.text || em?.imageMessage?.caption || em?.videoMessage?.caption || em?.documentMessage?.caption;
+        if (text == null) return;
+        db.prepare('UPDATE messages SET body = ?, edited_at = ? WHERE id = ?').run(text, Math.floor(Date.now() / 1000), target);
+      } else return;
+      bus.emit('msg-update', { chatId: row.chat_id, message: db.prepare('SELECT m.*, u.name AS user_name FROM messages m LEFT JOIN users u ON u.id = m.user_id WHERE m.id = ?').get(target) });
+      return;
+    }
     case 'senderKeyDistributionMessage':
     case 'messageContextInfo':
       return; // reações, apagadas, etc. — ignoradas nesta versão
@@ -315,7 +332,7 @@ export async function sendText(jid, text, quoted) {
 }
 
 /** Envia arquivo já salvo em data/media. */
-export async function sendMedia(jid, { file, mime, name, caption }) {
+export async function sendMedia(jid, { file, mime, name, caption, quoted }) {
   requireConnected();
   const buffer = fs.readFileSync(path.join(MEDIA_DIR, file));
   let content;
@@ -323,9 +340,21 @@ export async function sendMedia(jid, { file, mime, name, caption }) {
   else if (mime.startsWith('video/')) content = { video: buffer, caption, mimetype: mime };
   else if (mime.startsWith('audio/')) content = { audio: buffer, mimetype: mime };
   else content = { document: buffer, mimetype: mime, fileName: name, caption };
-  const sent = await sock.sendMessage(jid, content);
+  const options = quoted ? { quoted: { key: { remoteJid: jid, id: quoted.id, fromMe: !!quoted.from_me }, message: { conversation: quoted.body || '' } } } : undefined;
+  const sent = await sock.sendMessage(jid, content, options);
   rememberSent(sent);
   return sent;
+}
+
+/** Apaga para todos uma mensagem enviada pela empresa (o WhatsApp só deixa até ~2 dias depois). */
+export async function deleteForEveryone(jid, id) {
+  requireConnected();
+  await sock.sendMessage(jid, { delete: { remoteJid: jid, fromMe: true, id } });
+}
+/** Edita o texto de uma mensagem enviada pela empresa (o WhatsApp só deixa até 15 minutos depois). */
+export async function editMessage(jid, id, text) {
+  requireConnected();
+  await sock.sendMessage(jid, { text, edit: { remoteJid: jid, fromMe: true, id } });
 }
 
 /** Busca a foto de perfil do contato e guarda em data/media (null se ele esconde a foto). */

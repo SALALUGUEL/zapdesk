@@ -483,3 +483,23 @@ dialog.viewer::backdrop { background: rgba(0,0,0,.92); }
 [data-theme="dark"] .wg-warn { background: #3a3218; border-color: #7a6526; }
 .grid label.member, .grid label.row { display: flex; align-items: center; gap: 10px; }
 .dlg > .grid#wgBody, .dlg > div.grid { padding: 16px; }
+
+/* menu da mensagem */
+.msg { position: relative; }
+.msg .msg-menu-btn { float: right; margin: -4px -6px 0 6px; font-size: 15px; line-height: 1; opacity: 0; background: none; border: 0; cursor: pointer; padding: 2px 6px; border-radius: 6px; color: var(--muted); }
+.msg:hover .msg-menu-btn, .msg .msg-menu-btn:focus { opacity: 1; }
+.msg .msg-menu-btn:hover { background: rgba(0,0,0,.06); }
+@media (hover: none) { .msg .msg-menu-btn { opacity: .55; } }
+.msg-menu { position: fixed; z-index: 80; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.2); padding: 6px; display: grid; min-width: 210px; }
+.msg-menu button { font: inherit; font-size: 15px; text-align: left; background: none; border: 0; border-radius: 8px; padding: 9px 12px; cursor: pointer; color: inherit; }
+.msg-menu button:hover, .msg-menu button:focus { background: var(--tint); outline: none; }
+.msg-menu button.danger { color: var(--danger); }
+.msg.deleted .body { color: var(--muted); }
+.msg.client-deleted { opacity: .75; }
+.del-label { font-size: 11px; color: var(--danger); font-weight: 600; margin-bottom: 2px; }
+.fwd-label { font-size: 11px; color: var(--muted); font-style: italic; margin-bottom: 2px; }
+.msg .edited { font-style: italic; }
+.edit-bar { border-left-color: #f5b041 !important; }
+.fwd-preview { background: var(--bg); border-left: 3px solid var(--green); border-radius: 6px; padding: 6px 10px; font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#fwdList .avatar { width: 32px; height: 32px; font-size: 14px; }
+[data-theme="dark"] .msg-menu button.danger { color: #ff8a80; }
