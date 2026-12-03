@@ -523,3 +523,6 @@ dialog.viewer::backdrop { background: rgba(0,0,0,.92); }
 .tb-menu .muted-btn { color: var(--muted); font-size: 13px; }
 [data-theme="dark"] .acc-check, [data-theme="dark"] .tb-menu .acc-add { color: #6fdcca; }
 [data-theme="dark"] .acc-badge, [data-theme="dark"] .tb-av.sm { background: #1f5d55; }
+
+.msg-menu button small { font-size: 11px; }
+.msg-menu button:disabled { opacity: .55; cursor: not-allowed; }

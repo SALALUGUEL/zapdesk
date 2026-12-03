@@ -168,7 +168,7 @@ app.post('/api/logout', (req, res) => {
 // Setores de um usuário (vazio = atende todos os setores)
 const userDepartments = (userId) => db.prepare('SELECT department_id FROM user_departments WHERE user_id = ?').all(userId).map((r) => r.department_id);
 
-app.get('/api/me', auth, (req, res) => res.json({ ...req.user, presence: db.prepare('SELECT presence FROM users WHERE id = ?').get(req.user.id)?.presence || 'online', privacy: privacy.privacyOn() && req.user.role !== 'admin', my_requests: privacy.myPending(req.user), ai: ai.aiEnabled(), whatsapp: wa.getState(), team_unread: team.totalUnread(req.user.id), departments: userDepartments(req.user.id), wait_alert_minutes: Number(getSetting('wait_alert_minutes') || 0) }));
+app.get('/api/me', auth, (req, res) => res.json({ ...req.user, server_time: Date.now() / 1000, presence: db.prepare('SELECT presence FROM users WHERE id = ?').get(req.user.id)?.presence || 'online', privacy: privacy.privacyOn() && req.user.role !== 'admin', my_requests: privacy.myPending(req.user), ai: ai.aiEnabled(), whatsapp: wa.getState(), team_unread: team.totalUnread(req.user.id), departments: userDepartments(req.user.id), wait_alert_minutes: Number(getSetting('wait_alert_minutes') || 0) }));
 
 // ---------- conversas ----------
 app.get('/api/chats', auth, (req, res) => {

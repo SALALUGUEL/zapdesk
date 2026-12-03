@@ -76,6 +76,7 @@ async function start() {
   $('#login').classList.add('hidden');
   $('#app').classList.remove('hidden');
   $('#meName').textContent = state.me.name;
+  if (state.me.server_time) state.clockSkew = state.me.server_time - Date.now() / 1000;
   initTopbar();
   document.body.classList.toggle('is-admin', state.me.role === 'admin');
   if (!state.me.ai) { $('#btnSuggest').title = 'Cadastre a chave da Claude em Configurações'; }
@@ -692,6 +693,14 @@ $('#fileChip').addEventListener('click', (e) => {
 });
 $('#text').addEventListener('keydown', (e) => {
   if (slashKeys(e)) { if (e.key === 'Escape') e.preventDefault(); return; }
+  // Seta ↑ com a caixa vazia: edita a sua última mensagem (igual ao WhatsApp Web)
+  if (e.key === 'ArrowUp' && !$('#text').value && !state.editing && !state.noteMode) {
+    const mine = [...$$('#messages .msg.out[data-mid]')].map((el) => state.msgById?.get(el.dataset.mid)).filter((m) => m && m.type === 'text' && !m.deleted && m.user_id === state.me.id).pop();
+    if (mine && nowSec() - mine.ts < 15 * 60) { e.preventDefault(); startEdit(mine); }
+    else if (mine) toast('Sua última mensagem passou de 15 minutos e não pode mais ser editada');
+    return;
+  }
+  if (e.key === 'Escape' && state.editing) { e.preventDefault(); e.stopPropagation(); stopEdit(); return; }
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#composer').requestSubmit(); }
 });
 
@@ -721,12 +730,14 @@ function msgSummary(id) {
 function replyTo(id) { setReply({ id, body: msgSummary(id) }); }
 
 // ---------------- menu da mensagem: responder, encaminhar, editar, copiar, apagar ----------------
-const nowSec = () => Date.now() / 1000;
+const nowSec = () => Date.now() / 1000 + (state.clockSkew || 0); // usa o relógio do servidor
 function closeMsgMenu() { $('#msgMenu')?.remove(); }
 function openMsgMenu(btn) {
   closeMsgMenu();
   const m = state.msgById?.get(btn.dataset.msgmenu); if (!m) return;
-  const canEdit = m.from_me && m.type === 'text' && !m.deleted && nowSec() - m.ts < 15 * 60;
+  const editable = m.from_me && m.type === 'text' && !m.deleted;
+  const left = Math.ceil((15 * 60 - (nowSec() - m.ts)) / 60);
+  const canEdit = editable && left > 0;
   const canDelAll = m.from_me && !m.deleted && nowSec() - m.ts < 2 * 24 * 3600;
   const menu = document.createElement('div');
   menu.id = 'msgMenu'; menu.className = 'msg-menu'; menu.setAttribute('role', 'menu');
@@ -734,7 +745,8 @@ function openMsgMenu(btn) {
     <button type="button" data-act="reply">↩️ Responder</button>
     <button type="button" data-act="forward">↪️ Encaminhar</button>
     ${m.body ? '<button type="button" data-act="copy">📋 Copiar texto</button>' : ''}
-    ${canEdit ? '<button type="button" data-act="edit">✏️ Editar</button>' : ''}
+    ${canEdit ? `<button type="button" data-act="edit">✏️ Editar <small class="muted">(${left} min restante${left > 1 ? 's' : ''})</small></button>` : ''}
+    ${editable && !canEdit ? '<button type="button" disabled title="O WhatsApp só deixa editar até 15 minutos depois do envio">✏️ Editar <small class="muted">(só até 15 min após enviar)</small></button>' : ''}
     ${canDelAll ? '<button type="button" data-act="delall" class="danger">🗑️ Apagar para todos</button>' : ''}
     <button type="button" data-act="delme" class="danger">🙈 Apagar só no ZapDesk</button>`;
   menu.dataset.mid = m.id;
