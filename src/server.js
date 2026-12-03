@@ -428,6 +428,7 @@ app.post('/api/chats/new', auth, wrap(async (req, res) => {
 app.get('/api/groups', auth, wrap(async (req, res) => res.json(await wa.listGroups())));
 // membros dos grupos do WhatsApp
 app.get('/api/wa-groups/:jid', auth, wrap(async (req, res) => res.json(await wa.groupInfo(req.params.jid))));
+app.post('/api/wa-groups/:jid/fix-delivery', auth, wrap(async (req, res) => { await wa.resetGroupKeys(req.params.jid); res.json({ ok: true }); }));
 app.get('/api/wa-groups/:jid/invite', auth, wrap(async (req, res) => res.json({ link: await wa.groupInviteLink(req.params.jid) })));
 app.post('/api/wa-groups/:jid/participants', auth, wrap(async (req, res) => {
   const action = String(req.body?.action || 'add');

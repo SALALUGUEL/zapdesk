@@ -11,6 +11,7 @@ import makeWASocket, {
   isJidGroup,
   isJidBroadcast,
   isJidStatusBroadcast,
+  proto,
 } from '@whiskeysockets/baileys';
 import QRCode from 'qrcode';
 import { HttpsProxyAgent } from 'https-proxy-agent';
@@ -42,9 +43,36 @@ function setState(patch) {
 }
 export const getState = () => state;
 
+// Mensagens enviadas ficam guardadas no banco por 7 dias: quando o celular de alguém não
+// consegue abrir a mensagem ("Aguardando mensagem"), o WhatsApp pede de novo e reenviamos —
+// mesmo que o ZapDesk tenha sido reiniciado/atualizado nesse meio-tempo.
+db.exec('CREATE TABLE IF NOT EXISTS wa_sent (id TEXT PRIMARY KEY, msg BLOB NOT NULL, ts INTEGER NOT NULL)');
+const pruneSent = () => db.prepare('DELETE FROM wa_sent WHERE ts < ?').run(Math.floor(Date.now() / 1000) - 7 * 86400);
+pruneSent();
+setInterval(pruneSent, 6 * 3600 * 1000).unref();
 function rememberSent(msg) {
+  if (!msg?.key?.id || !msg.message) return;
   sentCache.set(msg.key.id, msg.message);
   if (sentCache.size > 1000) sentCache.delete(sentCache.keys().next().value);
+  try {
+    db.prepare('INSERT OR REPLACE INTO wa_sent (id, msg, ts) VALUES (?, ?, ?)')
+      .run(msg.key.id, Buffer.from(proto.Message.encode(msg.message).finish()), Math.floor(Date.now() / 1000));
+  } catch (err) { logger.warn({ err }, 'falha ao guardar mensagem enviada'); }
+}
+function sentMessage(id) {
+  if (sentCache.has(id)) return sentCache.get(id);
+  const row = db.prepare('SELECT msg FROM wa_sent WHERE id = ?').get(id);
+  if (!row) return undefined;
+  try { return proto.Message.decode(row.msg); } catch { return undefined; }
+}
+/**
+ * "Reenvia a chave" do grupo: na próxima mensagem, todos os celulares do grupo recebem a chave
+ * de novo. Resolve quem trocou/reinstalou o celular e parou de receber as mensagens do grupo.
+ */
+export async function resetGroupKeys(jid) {
+  requireConnected();
+  if (!isJidGroup(jid)) throw new Error('Esta conversa não é um grupo');
+  await sock.authState.keys.set({ 'sender-key-memory': { [jid]: null } });
 }
 
 export async function startWhatsApp() {
@@ -68,7 +96,7 @@ export async function startWhatsApp() {
     emitOwnEvents: false, // as mensagens enviadas pelo painel são gravadas por nós mesmos
     markOnlineOnConnect: false, // o celular continua recebendo notificações
     syncFullHistory: true, // ao conectar, o WhatsApp manda as conversas antigas (importadas como fechadas)
-    getMessage: async (key) => sentCache.get(key.id),
+    getMessage: async (key) => sentMessage(key.id),
   });
 
   sock.ev.on('creds.update', saveCreds);
@@ -79,6 +107,11 @@ export async function startWhatsApp() {
     }
     if (u.connection === 'open') {
       setState({ status: 'conectado', qr: null, me: sock.user?.id?.split(':')[0] || null });
+      // Depois de reiniciar, manda a chave dos grupos de novo para todos (quem trocou de celular volta a receber)
+      try {
+        const groups = Object.keys(await sock.groupFetchAllParticipating());
+        if (groups.length) await sock.authState.keys.set({ 'sender-key-memory': Object.fromEntries(groups.map((g) => [g, null])) });
+      } catch (err) { logger.warn({ err }, 'falha ao renovar chaves dos grupos'); }
     }
     if (u.connection === 'close') {
       const code = u.lastDisconnect?.error?.output?.statusCode;

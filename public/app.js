@@ -1847,6 +1847,7 @@ async function renderWaGroup(jid, notice) {
     <label class="row" style="gap:6px;font-size:13px"><input type="checkbox" id="wgInvite" checked> Se a pessoa não permitir ser adicionada, mandar o link de convite no privado</label>
     <div class="row wrap" style="justify-content:space-between">
       <button type="button" class="btn" id="wgLink">🔗 Copiar link de convite</button>
+      <button type="button" class="btn" id="wgFix" title="Use quando alguém do grupo não está recebendo as mensagens enviadas pelo ZapDesk">🔑 Corrigir entrega</button>
       <button type="button" class="btn primary" id="wgAdd" ${g.me_admin ? '' : 'disabled'}>➕ Adicionar</button>
     </div>
     <div class="row" style="justify-content:space-between"><strong>Participantes (${g.participants.length})</strong></div>
@@ -1866,6 +1867,10 @@ async function renderWaGroup(jid, notice) {
       const res = await api(`/api/wa-groups/${encodeURIComponent(jid)}/participants`, { method: 'POST', body: { action: 'add', people, invite: $('#wgInvite').checked } });
       await renderWaGroup(jid, groupResults(res));
     } finally { if ($('#wgAdd')) { $('#wgAdd').disabled = false; $('#wgAdd').textContent = '➕ Adicionar'; } }
+  });
+  $('#wgFix').onclick = () => action(async () => {
+    await api(`/api/wa-groups/${encodeURIComponent(jid)}/fix-delivery`, { method: 'POST' });
+    alert('Pronto! A próxima mensagem que você mandar neste grupo vai junto com a chave para todos os celulares.\n\nMande uma mensagem nova (ex.: "teste") e peça para a pessoa conferir. Se ainda aparecer "Aguardando mensagem" para ela, peça que abra o WhatsApp dela com internet ligada e espere alguns segundos.');
   });
   $('#wgLink').onclick = () => action(async () => {
     const { link } = await api(`/api/wa-groups/${encodeURIComponent(jid)}/invite`);
