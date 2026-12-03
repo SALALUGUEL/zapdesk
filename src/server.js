@@ -238,6 +238,22 @@ app.post('/api/chats/new', auth, wrap(async (req, res) => {
 }));
 
 app.get('/api/groups', auth, wrap(async (req, res) => res.json(await wa.listGroups())));
+// membros dos grupos do WhatsApp
+app.get('/api/wa-groups/:jid', auth, wrap(async (req, res) => res.json(await wa.groupInfo(req.params.jid))));
+app.get('/api/wa-groups/:jid/invite', auth, wrap(async (req, res) => res.json({ link: await wa.groupInviteLink(req.params.jid) })));
+app.post('/api/wa-groups/:jid/participants', auth, wrap(async (req, res) => {
+  const action = String(req.body?.action || 'add');
+  if (action !== 'add' && req.user.role !== 'admin') throw new Error('Só administradores podem remover ou promover membros');
+  const people = (Array.isArray(req.body?.people) ? req.body.people : String(req.body?.people || '').split(/[\n,;]+/)).slice(0, 50);
+  if (!people.filter((p) => String(p).trim()).length) throw new Error('Informe pelo menos um número');
+  const results = await wa.groupParticipants(req.params.jid, people, action, { inviteOnFail: req.body?.invite !== false });
+  const ok = results.filter((r) => r.ok).length;
+  if (ok && getChat(req.params.jid)) {
+    const verb = { add: 'adicionou', remove: 'removeu', promote: 'tornou administrador(es)', demote: 'tirou de administrador' }[action];
+    systemNote(req.params.jid, `${req.user.name} ${verb} ${results.filter((r) => r.ok).map((r) => r.input.includes('@') ? r.input.split('@')[0] : r.input).join(', ')}`);
+  }
+  res.json(results);
+}));
 app.post('/api/groups/open', auth, wrap(async (req, res) => {
   const group = (await wa.listGroups()).find((g) => g.id === req.body.id);
   if (!group) throw new Error('Grupo não encontrado');
@@ -442,6 +458,12 @@ app.post('/api/chats/:id/notes', auth, wrap(async (req, res) => {
 
 // ---------- chat da equipe ----------
 app.get('/api/team', auth, (req, res) => res.json(team.channels(req.user.id)));
+// grupos do chat interno (antes de /api/team/:channel)
+app.post('/api/team-groups', auth, wrap(async (req, res) => res.json(team.createGroup(req.user, req.body || {}))));
+app.get('/api/team-groups/:id', auth, wrap(async (req, res) => res.json(team.groupDetails(Number(req.params.id), req.user))));
+app.put('/api/team-groups/:id', auth, wrap(async (req, res) => res.json(team.updateGroup(req.user, Number(req.params.id), req.body || {}))));
+app.post('/api/team-groups/:id/leave', auth, wrap(async (req, res) => { team.leaveGroup(req.user, Number(req.params.id)); res.json({ ok: true }); }));
+app.delete('/api/team-groups/:id', auth, wrap(async (req, res) => { team.deleteGroup(req.user, Number(req.params.id)); res.json({ ok: true }); }));
 app.get('/api/team/:channel', auth, (req, res) => {
   if (!team.members(req.params.channel, req.user.id)) return res.status(404).json({ error: 'Canal não encontrado' });
   res.json(team.messages(req.params.channel, req.user.id));
@@ -697,6 +719,9 @@ bus.on('chat-request-decided', ({ request, decider }) => {
   }
   const ok = request.status === 'aprovada';
   push.notifyUsers([request.from_user], { title: ok ? '✅ Conversa liberada' : '❌ Pedido recusado', body: `${request.chat_name || `+${request.chat_phone || ''}`} · por ${decider}`, chatId: ok ? request.chat_id : undefined }).catch(() => {});
+});
+bus.on('team-refresh', ({ users }) => {
+  for (const s of io.sockets.sockets.values()) if (users.includes(s.data.user.id)) s.emit('team-refresh');
 });
 bus.on('team', ({ channel, message, recipients }) => {
   for (const s of io.sockets.sockets.values()) {

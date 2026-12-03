@@ -134,6 +134,14 @@ async function start() {
     else { toast(`❌ ${name}: pedido recusado`); if (state.current?.id === r.chat_id) showLocked(state.current); renderList(); }
   });
   socket.on('connect', () => { loadChats(); loadTeam().catch(() => {}); });
+  socket.on('team-refresh', async () => {
+    await loadTeam().catch(() => {});
+    if (state.teamCurrent?.startsWith('g:')) {
+      const ch = (state.teamChannels || []).find((c) => c.id === state.teamCurrent);
+      if (!ch) { closeTeamView(); toast('Você não faz mais parte deste grupo'); }
+      else { $('#teamTitle').textContent = ch.name; $('#teamInfo').textContent = `Grupo · ${ch.members_count} participantes`; }
+    }
+  });
   socket.on('team', ({ channel, message }) => {
     if (state.teamCurrent === channel && !document.hidden) {
       appendTeamMessage(message);
@@ -456,6 +464,8 @@ function renderHeader() {
   $('#convTags').innerHTML = (c.tags || []).map((t) => `<span class="tag" style="background:${esc(t.color)}">${esc(t.name)}</span>`).join('');
   $('#btnTake').classList.toggle('hidden', c.status === 'atendimento' && c.assigned_to === state.me.id);
   $('#btnClose').classList.toggle('hidden', c.status === 'fechada');
+  $('#btnWaGroup').textContent = isGroupJid(c.id) ? '👥 Membros do grupo' : '👥 Pôr em grupo';
+  $('#btnWaGroup').title = isGroupJid(c.id) ? 'Ver e adicionar membros deste grupo' : 'Adicionar este cliente em um grupo do WhatsApp';
   $('#transferSel').innerHTML = '<option value="">Transferir…</option><option value="fila">↩ Devolver para a fila</option>' +
     `<optgroup label="Para um setor">${(state.departments || []).filter((d) => d.active).map((d) => `<option value="d${d.id}">${esc(d.name)}</option>`).join('')}</optgroup>` +
     `<optgroup label="Para um colega">${state.users.filter((u) => u.active && u.id !== c.assigned_to).map((u) => `<option value="${u.id}">${PRES_ICON[presenceOf(u.id)]} ${esc(u.name)}${presenceOf(u.id) === 'online' ? '' : ` (${PRES_LABEL[presenceOf(u.id)].toLowerCase()})`}</option>`).join('')}</optgroup>`;
@@ -819,7 +829,7 @@ async function loadTeam() {
 function renderTeamList() {
   $('#teamList').innerHTML = (state.teamChannels || []).map((c) => `
     <li data-team="${esc(c.id)}" class="${state.teamCurrent === c.id ? 'active' : ''}">
-      <div class="avatar ${c.kind === 'geral' ? 'geral' : ''}">${c.kind === 'geral' ? '👥' : esc(c.name.slice(0, 1).toUpperCase())}${c.user_id ? `<i class="pdot ${presenceOf(c.user_id)}" title="${PRES_LABEL[presenceOf(c.user_id)]}"></i>` : ''}</div>
+      <div class="avatar ${c.kind === 'geral' ? 'geral' : c.kind === 'grupo' ? 'grupo' : ''}">${c.kind === 'geral' ? '👥' : c.kind === 'grupo' ? '💬' : esc(c.name.slice(0, 1).toUpperCase())}${c.user_id ? `<i class="pdot ${presenceOf(c.user_id)}" title="${PRES_LABEL[presenceOf(c.user_id)]}"></i>` : ''}</div>
       <div class="li-body">
         <div class="li-top"><strong>${esc(c.name)}</strong><small>${c.last ? time(c.last.ts) : ''}</small></div>
         <div class="li-bottom">
@@ -855,7 +865,8 @@ async function openTeam(channel) {
   $('#conversation').classList.add('open');
   const ch = (state.teamChannels || []).find((c) => c.id === channel);
   $('#teamTitle').textContent = ch?.name || 'Equipe';
-  $('#teamInfo').textContent = channel === 'geral' ? 'Todos os atendentes veem' : 'Conversa direta, só vocês dois veem';
+  $('#teamInfo').textContent = channel === 'geral' ? 'Todos os atendentes veem' : ch?.kind === 'grupo' ? `Grupo · ${ch.members_count} participantes` : 'Conversa direta, só vocês dois veem';
+  $('#btnTeamMembers').classList.toggle('hidden', ch?.kind !== 'grupo');
   $('#teamMsgs').innerHTML = '';
   msgs.forEach(appendTeamMessage);
   loadTeam();
@@ -876,6 +887,7 @@ function appendTeamMessage(m) {
   const mine = m.user_id === state.me.id;
   const div = document.createElement('div');
   div.dataset.tid = m.id;
+  if (!m.user_id && String(m.body).startsWith('ℹ️')) { div.className = 'msg system'; div.textContent = `${m.body.replace(/^ℹ️\s*/, '')} · ${fullTime(m.ts)}`; box.appendChild(div); box.scrollTop = box.scrollHeight; return; }
   div.className = `msg ${mine ? 'team-out' : 'team-in'}`;
   div.innerHTML = `${!mine ? `<div class="who">${esc(m.user_name || 'Usuário removido')}</div>` : ''}<div class="body">${fmt(m.body)}</div><div class="ts">${fullTime(m.ts)}</div>`;
   box.appendChild(div);
@@ -1370,6 +1382,150 @@ $('#messages').addEventListener('click', (e) => {
 });
 $('#viewerDlg').addEventListener('click', (e) => { if (e.target.id === 'viewerBody' || e.target.id === 'viewerDlg') $('#viewerDlg').close(); });
 $('#viewerDlg').addEventListener('close', () => { $('#viewerBody').innerHTML = ''; });
+
+// ---------------- grupos do chat interno ----------------
+const tg = { id: null, selected: new Set() };
+function renderTgMembers() {
+  const q = $('#tgSearch').value.trim().toLowerCase();
+  const users = state.users.filter((u) => u.active && (!q || u.name.toLowerCase().includes(q)));
+  $('#tgMembers').innerHTML = users.map((u) => `
+    <label class="member ${tg.selected.has(u.id) ? 'on' : ''}">
+      <input type="checkbox" value="${u.id}" ${tg.selected.has(u.id) ? 'checked' : ''} ${u.id === state.me.id ? 'disabled' : ''}>
+      <span class="avatar sm">${esc(u.name.slice(0, 1).toUpperCase())}<i class="pdot ${presenceOf(u.id)}"></i></span>
+      <span class="member-name">${esc(u.name)}${u.id === state.me.id ? ' <small class="muted">(você)</small>' : ''}</span>
+    </label>`).join('') || '<p class="muted">Nenhum colega encontrado.</p>';
+  $('#tgCount').textContent = `${tg.selected.size} selecionado(s)`;
+}
+async function openTeamGroup(groupId) {
+  tg.id = groupId || null;
+  tg.selected = new Set([state.me.id]);
+  $('#tgName').value = ''; $('#tgSearch').value = '';
+  $('#tgTitle').textContent = groupId ? 'Membros do grupo' : 'Novo grupo';
+  $('#tgSave').textContent = groupId ? 'Salvar' : 'Criar grupo';
+  $('#tgDelete').classList.add('hidden'); $('#tgLeave').classList.toggle('hidden', !groupId);
+  if (groupId) {
+    try {
+      const g = await api(`/api/team-groups/${groupId}`);
+      $('#tgName').value = g.name; tg.selected = new Set(g.members);
+      $('#tgDelete').classList.toggle('hidden', !(state.me.role === 'admin' || g.created_by === state.me.id));
+    } catch (e) { return toast(e.message); }
+  }
+  renderTgMembers();
+  $('#teamGroupDlg').showModal();
+  if (!groupId) $('#tgName').focus();
+}
+$('#btnNewGroup').onclick = () => openTeamGroup(null);
+$('#btnTeamMembers').onclick = () => { const ch = (state.teamChannels || []).find((c) => c.id === state.teamCurrent); if (ch?.group_id) openTeamGroup(ch.group_id); };
+$('#tgSearch').addEventListener('input', renderTgMembers);
+$('#tgMembers').addEventListener('change', (e) => {
+  const id = Number(e.target.value); if (!id) return;
+  e.target.checked ? tg.selected.add(id) : tg.selected.delete(id);
+  renderTgMembers();
+});
+$('#tgForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  action(async () => {
+    const body = { name: $('#tgName').value, members: [...tg.selected] };
+    const g = tg.id ? await api(`/api/team-groups/${tg.id}`, { method: 'PUT', body }) : await api('/api/team-groups', { method: 'POST', body });
+    $('#teamGroupDlg').close();
+    await loadTeam();
+    toast(tg.id ? 'Grupo atualizado' : 'Grupo criado');
+    openTeam(`g:${g.id}`);
+  });
+});
+$('#tgLeave').onclick = () => action(async () => {
+  if (!confirm('Sair deste grupo? Você deixa de ver as mensagens dele.')) return;
+  await api(`/api/team-groups/${tg.id}/leave`, { method: 'POST' });
+  $('#teamGroupDlg').close(); closeTeamView(); loadTeam();
+});
+$('#tgDelete').onclick = () => action(async () => {
+  if (!confirm('Apagar o grupo e todas as mensagens dele? Não dá para desfazer.')) return;
+  await api(`/api/team-groups/${tg.id}`, { method: 'DELETE' });
+  $('#teamGroupDlg').close(); closeTeamView(); loadTeam();
+});
+
+// ---------------- grupos do WhatsApp ----------------
+const isGroupJid = (id) => String(id || '').endsWith('@g.us');
+const fmtPart = (p) => p.name ? `${esc(p.name)}${p.phone ? ` <small class="muted">${esc(fmtPhone(p.phone))}</small>` : ''}` : (p.phone ? esc(fmtPhone(p.phone)) : '<span class="muted">Participante (número oculto)</span>');
+function groupResults(results) {
+  return results.map((r) => r.ok ? `✅ ${esc(r.input)}` : `❌ ${esc(r.input)}: ${esc(r.error)}${r.invited ? ' — <b>enviamos o link de convite no privado</b>' : ''}`).join('<br>');
+}
+async function openWaGroup() {
+  const c = state.current; if (!c) return;
+  $('#wgBody').innerHTML = '<p class="muted">Carregando…</p>';
+  $('#waGroupDlg').showModal();
+  try { isGroupJid(c.id) ? await renderWaGroup(c.id) : await renderPickGroup(c); }
+  catch (e) { $('#wgBody').innerHTML = `<p>${esc(e.message)}</p>`; }
+}
+// Conversa de grupo: membros + adicionar números
+async function renderWaGroup(jid, notice) {
+  const g = await api(`/api/wa-groups/${encodeURIComponent(jid)}`);
+  const isAdm = state.me.role === 'admin';
+  $('#wgTitle').textContent = g.name;
+  $('#wgBody').innerHTML = `
+    ${notice ? `<div class="wg-notice">${notice}</div>` : ''}
+    ${g.me_admin ? '' : '<div class="wg-warn">⚠️ O número da empresa <b>não é administrador</b> deste grupo. Para adicionar pessoas, peça para um administrador do grupo tornar o número da empresa admin.</div>'}
+    <label><strong>Adicionar membros</strong>
+      <textarea id="wgPeople" rows="3" placeholder="Um número por linha, com DDD. Ex.:\n65 99999-1234\n65 98888-4321" ${g.me_admin ? '' : 'disabled'}></textarea></label>
+    <label class="row" style="gap:6px;font-size:13px"><input type="checkbox" id="wgInvite" checked> Se a pessoa não permitir ser adicionada, mandar o link de convite no privado</label>
+    <div class="row wrap" style="justify-content:space-between">
+      <button type="button" class="btn" id="wgLink">🔗 Copiar link de convite</button>
+      <button type="button" class="btn primary" id="wgAdd" ${g.me_admin ? '' : 'disabled'}>➕ Adicionar</button>
+    </div>
+    <div class="row" style="justify-content:space-between"><strong>Participantes (${g.participants.length})</strong></div>
+    <div class="member-list wg-list">${g.participants.map((p) => `
+      <div class="member">
+        <span class="avatar sm">${p.me ? '🏢' : esc((p.name || (p.phone ? '#' : '?')).slice(0, 1).toUpperCase())}</span>
+        <span class="member-name">${p.me ? '<b>Número da empresa</b>' : fmtPart(p)}${p.admin ? ' <span class="wg-admin">admin</span>' : ''}</span>
+        ${isAdm && g.me_admin && !p.me ? `<span class="wg-acts">
+          ${p.admin ? `<button type="button" class="btn small" data-wg="demote" data-pid="${esc(p.id)}" title="Tirar de administrador">⬇️</button>` : `<button type="button" class="btn small" data-wg="promote" data-pid="${esc(p.id)}" title="Tornar administrador">⭐</button>`}
+          <button type="button" class="btn small danger" data-wg="remove" data-pid="${esc(p.id)}" title="Remover do grupo">✕</button></span>` : ''}
+      </div>`).join('')}</div>`;
+  $('#wgAdd').onclick = () => action(async () => {
+    const people = $('#wgPeople').value.split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean);
+    if (!people.length) return $('#wgPeople').focus();
+    $('#wgAdd').disabled = true; $('#wgAdd').textContent = 'Adicionando…';
+    try {
+      const res = await api(`/api/wa-groups/${encodeURIComponent(jid)}/participants`, { method: 'POST', body: { action: 'add', people, invite: $('#wgInvite').checked } });
+      await renderWaGroup(jid, groupResults(res));
+    } finally { if ($('#wgAdd')) { $('#wgAdd').disabled = false; $('#wgAdd').textContent = '➕ Adicionar'; } }
+  });
+  $('#wgLink').onclick = () => action(async () => {
+    const { link } = await api(`/api/wa-groups/${encodeURIComponent(jid)}/invite`);
+    try { await navigator.clipboard.writeText(link); toast('Link copiado'); } catch { prompt('Copie o link do grupo:', link); }
+  });
+  $('#wgBody').querySelectorAll('[data-wg]').forEach((b) => b.onclick = () => action(async () => {
+    const act = b.dataset.wg;
+    if (act === 'remove' && !confirm('Remover esta pessoa do grupo?')) return;
+    const res = await api(`/api/wa-groups/${encodeURIComponent(jid)}/participants`, { method: 'POST', body: { action: act, people: [b.dataset.pid] } });
+    await renderWaGroup(jid, res.every((r) => r.ok) ? { remove: 'Removido do grupo', promote: 'Agora é administrador', demote: 'Não é mais administrador' }[act] : groupResults(res));
+  }));
+}
+// Conversa com cliente: escolher um grupo e colocar o cliente nele
+async function renderPickGroup(c) {
+  $('#wgTitle').textContent = 'Colocar em um grupo';
+  const groups = await api('/api/groups');
+  const can = groups.filter((g) => g.me_admin);
+  $('#wgBody').innerHTML = `
+    <p>Adicionar <b>${esc(chatName(c))}</b> (${esc(fmtPhone(c.phone))}) em qual grupo do WhatsApp?</p>
+    <input id="wgFilter" class="search" placeholder="Buscar grupo">
+    <div class="member-list wg-list" id="wgGroups">${can.map((g) => `
+      <label class="member"><input type="radio" name="wgg" value="${esc(g.id)}"><span class="avatar sm grupo">👥</span><span class="member-name">${esc(g.name)} <small class="muted">${g.size} pessoas</small></span></label>`).join('') || '<p class="muted">O número da empresa não é administrador de nenhum grupo. Só dá para adicionar pessoas em grupos onde a empresa é admin.</p>'}</div>
+    ${groups.length > can.length ? `<p class="muted" style="font-size:12px;margin:0">${groups.length - can.length} grupo(s) não aparecem porque a empresa não é administradora deles.</p>` : ''}
+    <label class="row" style="gap:6px;font-size:13px"><input type="checkbox" id="wgInvite" checked> Se a pessoa não permitir ser adicionada, mandar o link de convite no privado</label>
+    <div id="wgResult"></div>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn primary" id="wgPut" ${can.length ? '' : 'disabled'}>➕ Adicionar no grupo</button></div>`;
+  $('#wgFilter').oninput = () => { const q = $('#wgFilter').value.toLowerCase(); $$('#wgGroups .member').forEach((l) => l.classList.toggle('hidden', !l.textContent.toLowerCase().includes(q))); };
+  $('#wgPut').onclick = () => action(async () => {
+    const sel = $('#wgGroups input:checked'); if (!sel) return toast('Escolha um grupo');
+    $('#wgPut').disabled = true;
+    try {
+      const res = await api(`/api/wa-groups/${encodeURIComponent(sel.value)}/participants`, { method: 'POST', body: { action: 'add', people: [c.phone], invite: $('#wgInvite').checked } });
+      $('#wgResult').innerHTML = `<div class="wg-notice">${res[0]?.ok ? `✅ ${esc(chatName(c))} foi adicionado ao grupo.` : groupResults(res)}</div>`;
+    } finally { $('#wgPut').disabled = false; }
+  });
+}
+$('#btnWaGroup').onclick = () => { $('#convActions').classList.remove('open'); openWaGroup(); };
 
 // ---------------- imprimir ----------------
 // Abre a janela de impressão do aparelho. A impressora é escolhida lá (o navegador lembra a última usada).

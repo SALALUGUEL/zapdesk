@@ -86,7 +86,7 @@
       <input id="search" class="search" placeholder="Buscar nome, número ou mensagem" />
       <ul id="chatList" class="chat-list"></ul>
       <div id="teamSide" class="team-side hidden">
-        <div class="team-side-head"><button class="btn small" id="btnTeamClose">← Conversas</button><strong>Equipe</strong></div>
+        <div class="team-side-head"><button class="btn small" id="btnTeamClose">← Conversas</button><strong>Equipe</strong><button class="btn small primary" id="btnNewGroup" title="Criar um grupo com alguns colegas">➕ Novo grupo</button></div>
         <ul id="teamList" class="chat-list"></ul>
       </div>
     </aside>
@@ -110,6 +110,7 @@
             <button class="btn" id="btnProfile" title="Dados do cliente e etiquetas">🪪 Ficha</button>
             <button class="btn" id="btnWall" title="Papel de parede da conversa">🎨 Fundo</button>
             <button class="btn" id="btnPrint" title="Imprimir a conversa">🖨️ Imprimir</button>
+            <button class="btn" id="btnWaGroup" title="Grupos do WhatsApp">👥 Grupo</button>
             <button class="btn" id="btnUnread" title="Deixa a conversa como não lida e volta para a lista">● Não lida</button>
             <button class="btn" id="btnSummary">✨ Resumir</button>
             <button class="btn danger" id="btnClose">Finalizar</button>
@@ -142,6 +143,7 @@
         <header class="conv-head">
           <button class="icon back" id="btnTeamBack" title="Voltar">←</button>
           <div class="conv-title"><strong id="teamTitle"></strong><small class="muted" id="teamInfo"></small></div>
+          <button class="btn hidden" id="btnTeamMembers" title="Ver e mudar quem participa do grupo">👥 Membros</button>
         </header>
         <div class="messages team-msgs" id="teamMsgs"></div>
         <form class="composer" id="teamComposer">
@@ -417,6 +419,30 @@
   <div id="emojiPanel" class="emoji-panel hidden" role="dialog" aria-label="Emojis"></div>
 
   <!-- PAPEL DE PAREDE -->
+  <!-- GRUPO DO CHAT INTERNO -->
+  <dialog id="teamGroupDlg" class="dlg small">
+    <header class="dlg-head"><strong id="tgTitle">Novo grupo</strong><button class="icon" data-close>✕</button></header>
+    <form class="grid" id="tgForm">
+      <label>Nome do grupo<input id="tgName" maxlength="60" placeholder="Ex.: Reservas, Gerência, Pátio" required></label>
+      <div>
+        <div class="row" style="justify-content:space-between;align-items:center"><strong>Membros</strong><small class="muted" id="tgCount"></small></div>
+        <input id="tgSearch" class="search" placeholder="Buscar colega" style="margin:6px 0">
+        <div id="tgMembers" class="member-list"></div>
+      </div>
+      <p class="muted" id="tgHint" style="margin:0;font-size:13px">Só quem está no grupo vê as mensagens.</p>
+      <div class="row wrap" style="justify-content:space-between">
+        <div class="row wrap"><button type="button" class="btn danger hidden" id="tgDelete">🗑️ Apagar grupo</button><button type="button" class="btn hidden" id="tgLeave">🚪 Sair do grupo</button></div>
+        <button class="btn primary" type="submit" id="tgSave">Criar grupo</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- GRUPOS DO WHATSAPP -->
+  <dialog id="waGroupDlg" class="dlg small">
+    <header class="dlg-head"><strong id="wgTitle">Grupo do WhatsApp</strong><button class="icon" data-close>✕</button></header>
+    <div class="grid" id="wgBody"></div>
+  </dialog>
+
   <dialog id="wallDlg" class="dlg small">
     <header class="dlg-head"><strong>Fundo e cores</strong><button class="icon" data-close>✕</button></header>
     <div class="grid">

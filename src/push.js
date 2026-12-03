@@ -83,8 +83,10 @@ bus.on('queued', ({ chat }) => {
 
 // Chat da equipe: avisa os outros participantes do canal
 bus.on('team', ({ channel, message, recipients, sender }) => {
+  if (!sender) return; // avisos automáticos do grupo ("Fulano adicionou…") não notificam
   const others = recipients.filter((id) => id !== sender.id);
-  const title = channel === 'geral' ? `Equipe · ${sender.name}` : `${sender.name} (mensagem direta)`;
+  const gname = channel.startsWith('g:') ? db.prepare('SELECT name FROM team_groups WHERE id = ?').get(Number(channel.slice(2)))?.name : null;
+  const title = channel === 'geral' ? `Equipe · ${sender.name}` : gname ? `${gname} · ${sender.name}` : `${sender.name} (mensagem direta)`;
   notifyUsers(others, { title, body: message.body.slice(0, 180), team: channel }).catch((err) => console.error(err));
 });
 

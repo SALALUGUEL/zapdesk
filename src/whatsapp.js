@@ -370,5 +370,90 @@ export async function requestPairingCode(digits) {
 export async function listGroups() {
   requireConnected();
   const groups = await sock.groupFetchAllParticipating();
-  return Object.values(groups).map((g) => ({ id: g.id, name: g.subject }));
+  return Object.values(groups).map((g) => ({ id: g.id, name: g.subject, size: g.participants?.length || 0, me_admin: g.participants?.some((p) => isMe(p) && p.admin) || false }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
+
+// ---------- membros dos grupos do WhatsApp ----------
+const bare = (j) => String(j || '').split('@')[0].split(':')[0];
+function isMe(p) {
+  const mine = [sock?.user?.id, sock?.user?.lid].filter(Boolean).map(bare);
+  return [p.id, p.lid, p.phoneNumber, p.jid].filter(Boolean).some((j) => mine.includes(bare(j)));
+}
+/** Telefone do participante (os grupos novos às vezes só mostram um código interno "@lid"). */
+function participantPhone(p) {
+  const pn = [p.phoneNumber, p.jid, p.id].find((j) => j && String(j).endsWith('@s.whatsapp.net'));
+  return pn ? bare(pn) : null;
+}
+export async function groupInfo(jid) {
+  requireConnected();
+  if (!isJidGroup(jid)) throw new Error('Esta conversa não é um grupo');
+  const g = await sock.groupMetadata(jid);
+  groupNames.set(jid, `👥 ${g.subject}`);
+  const names = db.prepare('SELECT id, phone, name FROM chats WHERE phone IS NOT NULL').all();
+  const byPhone = new Map(names.map((c) => [c.phone, c.name]));
+  return {
+    id: g.id, name: g.subject, desc: g.desc || '', owner: g.owner || null,
+    me_admin: g.participants.some((p) => isMe(p) && p.admin),
+    participants: g.participants.map((p) => {
+      const phone = participantPhone(p);
+      return { id: p.id, phone, name: (phone && byPhone.get(phone)) || p.notify || p.name || null, admin: p.admin || null, me: isMe(p) };
+    }).sort((a, b) => (b.admin ? 1 : 0) - (a.admin ? 1 : 0) || String(a.name || a.phone || '').localeCompare(String(b.name || b.phone || ''), 'pt-BR')),
+  };
+}
+const GROUP_ERRORS = {
+  403: 'a pessoa não permite ser adicionada por quem não é contato dela',
+  408: 'a pessoa saiu do grupo há pouco tempo',
+  409: 'já está no grupo',
+  401: 'a pessoa bloqueou o número da empresa',
+  404: 'número não encontrado',
+  500: 'o grupo está cheio',
+};
+/**
+ * Adiciona / remove / promove participantes. `people` = números (só dígitos) ou ids de participantes.
+ * Quem não puder ser adicionado direto (privacidade) recebe o link de convite no privado, se inviteOnFail.
+ */
+export async function groupParticipants(jid, people, action, { inviteOnFail = true } = {}) {
+  requireConnected();
+  if (!isJidGroup(jid)) throw new Error('Esta conversa não é um grupo');
+  if (!['add', 'remove', 'promote', 'demote'].includes(action)) throw new Error('Ação inválida');
+  const meta = await sock.groupMetadata(jid);
+  if (!meta.participants.some((p) => isMe(p) && p.admin)) throw new Error('O número da empresa precisa ser administrador do grupo para fazer isso');
+  const results = [];
+  const targets = [];
+  for (const raw of people) {
+    const s = String(raw || '').trim();
+    if (!s) continue;
+    if (s.includes('@')) { targets.push({ input: s, jid: s }); continue; }
+    let digits = s.replace(/\D/g, '');
+    if (digits.length === 10 || digits.length === 11) digits = `55${digits}`;
+    if (digits.length < 12) { results.push({ input: s, ok: false, error: 'número incompleto (coloque o DDD)' }); continue; }
+    const [r] = await sock.onWhatsApp(`${digits}@s.whatsapp.net`);
+    if (!r?.exists) { results.push({ input: s, ok: false, error: 'este número não tem WhatsApp' }); continue; }
+    targets.push({ input: s, jid: jidNormalizedUser(r.jid) });
+  }
+  if (targets.length) {
+    const res = await sock.groupParticipantsUpdate(jid, targets.map((x) => x.jid), action);
+    let inviteCode = null;
+    for (const tg of targets) {
+      const r = res.find((x) => bare(x.jid) === bare(tg.jid)) || res[targets.indexOf(tg)] || {};
+      const code = Number(r.status || 200);
+      if (code === 200) { results.push({ input: tg.input, ok: true }); continue; }
+      const item = { input: tg.input, ok: false, error: GROUP_ERRORS[code] || `não foi possível (código ${code})` };
+      if (action === 'add' && code === 403 && inviteOnFail && tg.jid.endsWith('@s.whatsapp.net')) {
+        try {
+          inviteCode ||= await sock.groupInviteCode(jid);
+          await sock.sendMessage(tg.jid, { text: `Olá! Você foi convidado para o grupo *${meta.subject}*. Toque no link para entrar:\nhttps://chat.whatsapp.com/${inviteCode}` });
+          item.invited = true;
+        } catch { /* sem convite */ }
+      }
+      results.push(item);
+    }
+  }
+  return results;
+}
+/** Link de convite do grupo (para copiar e mandar). */
+export async function groupInviteLink(jid) {
+  requireConnected();
+  return `https://chat.whatsapp.com/${await sock.groupInviteCode(jid)}`;
 }
