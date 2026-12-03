@@ -30,7 +30,17 @@ CREATE TABLE IF NOT EXISTS team_reads (
   PRIMARY KEY (user_id, channel)
 );`);
 
-if (!db.prepare('PRAGMA table_info(team_messages)').all().some((c) => c.name === 'contacts')) db.exec('ALTER TABLE team_messages ADD COLUMN contacts TEXT');
+{
+  const cols = db.prepare('PRAGMA table_info(team_messages)').all().map((c) => c.name);
+  if (!cols.includes('contacts')) db.exec('ALTER TABLE team_messages ADD COLUMN contacts TEXT');
+  if (!cols.includes('type')) db.exec('ALTER TABLE team_messages ADD COLUMN type TEXT');
+  if (!cols.includes('media_file')) db.exec('ALTER TABLE team_messages ADD COLUMN media_file TEXT');
+  if (!cols.includes('media_name')) db.exec('ALTER TABLE team_messages ADD COLUMN media_name TEXT');
+}
+/** Texto que aparece na lista/notificação quando o anexo vai sem mensagem. */
+export function fileLabel(type, name) {
+  return { image: '📷 Foto', video: '🎥 Vídeo', audio: '🎤 Áudio' }[type] || `📎 ${name || 'Arquivo'}`;
+}
 
 export const dmChannel = (a, b) => `dm:${Math.min(a, b)}:${Math.max(a, b)}`;
 
@@ -94,13 +104,14 @@ export function markRead(channel, userId) {
     ON CONFLICT(user_id, channel) DO UPDATE SET last_id = MAX(last_id, excluded.last_id)`).run(userId, channel, max);
 }
 
-export function send(channel, user, text, contacts = null) {
+export function send(channel, user, text, contacts = null, file = null) {
   const ids = members(channel, user.id);
   if (!ids) throw new Error('Canal não encontrado');
-  const body = String(text || '').trim().slice(0, 4000);
+  let body = String(text || '').trim().slice(0, 4000);
+  if (!body && file) body = fileLabel(file.type, file.name);
   if (!body) throw new Error('Mensagem vazia');
-  const r = db.prepare('INSERT INTO team_messages (channel, user_id, body, contacts, ts) VALUES (?, ?, ?, ?, ?)')
-    .run(channel, user.id, body, contacts ? JSON.stringify(contacts) : null, Math.floor(Date.now() / 1000));
+  const r = db.prepare('INSERT INTO team_messages (channel, user_id, body, contacts, type, media_file, media_name, ts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(channel, user.id, body, contacts ? JSON.stringify(contacts) : null, file?.type || null, file?.file || null, file?.name || null, Math.floor(Date.now() / 1000));
   markRead(channel, user.id);
   const message = db.prepare(`SELECT t.*, u.name AS user_name FROM team_messages t
     LEFT JOIN users u ON u.id = t.user_id WHERE t.id = ?`).get(r.lastInsertRowid);

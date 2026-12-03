@@ -538,6 +538,18 @@ function replaceMessage(m) {
   const old = $(`#messages [data-mid="${CSS.escape(m.id)}"]`);
   if (old) old.replaceWith(buildMessage(m));
 }
+function mediaHtml(m) {
+    const src = m.media_file ? `/media/${encodeURIComponent(m.media_file)}?k=${encodeURIComponent(state.mediaKey || '')}` : null;
+    let media = '';
+    if (m.type === 'image' && src) media = `<a href="${src}" target="_blank" data-view="image"><img src="${src}" loading="lazy"></a><button type="button" class="print-btn" data-print="${src}" data-kind="image" title="Imprimir esta foto">🖨️ Imprimir</button>`;
+    else if (m.type === 'gif' && src) media = `<video class="gif" src="${src}" autoplay loop muted playsinline data-view="video"></video>`;
+    else if (m.type === 'sticker' && src) media = `<img class="sticker" src="${src}" loading="lazy">`;
+    else if (m.type === 'audio' && src) media = `<audio controls preload="none" src="${src}"></audio>`;
+    else if (m.type === 'video' && src) media = `<video controls playsinline preload="metadata" src="${src}"></video>`;
+    else if (m.type === 'document' && src) media = `<a class="doc" target="_blank" rel="noopener" href="${src}&name=${encodeURIComponent(m.media_name || 'arquivo')}">📄 ${esc(m.media_name || 'arquivo')}</a><button type="button" class="print-btn" data-print="${src}&name=${encodeURIComponent(m.media_name || 'arquivo')}" data-kind="${printKind(m.media_name)}" title="Imprimir este arquivo">🖨️ Imprimir</button>`;
+    else if (m.type !== 'text' && !src) media = `<em class="muted">[${{ image: 'Imagem', audio: 'Áudio', video: 'Vídeo', gif: 'GIF', document: 'Documento', sticker: 'Figurinha' }[m.type] || 'Mídia'} não disponível]</em>`;
+    return media;
+}
 function buildMessage(m) {
   state.msgById ||= new Map();
   state.msgById.set(m.id, m);
@@ -552,16 +564,7 @@ function buildMessage(m) {
     div.innerHTML = `<div class="who">📝 Nota interna${m.user_name ? ` · ${esc(m.user_name)}` : ''}</div><div class="body">${fmt(m.body)}</div><div class="ts">${fullTime(m.ts)}</div>`;
   } else {
     div.className = `msg ${m.from_me ? 'out' : 'in'}`;
-    const src = m.media_file ? `/media/${encodeURIComponent(m.media_file)}?k=${encodeURIComponent(state.mediaKey || '')}` : null;
-    let media = '';
-    if (m.type === 'image' && src) media = `<a href="${src}" target="_blank" data-view="image"><img src="${src}" loading="lazy"></a><button type="button" class="print-btn" data-print="${src}" data-kind="image" title="Imprimir esta foto">🖨️ Imprimir</button>`;
-    else if (m.type === 'gif' && src) media = `<video class="gif" src="${src}" autoplay loop muted playsinline data-view="video"></video>`;
-    else if (m.type === 'sticker' && src) media = `<img class="sticker" src="${src}" loading="lazy">`;
-    else if (m.type === 'audio' && src) media = `<audio controls preload="none" src="${src}"></audio>`;
-    else if (m.type === 'video' && src) media = `<video controls playsinline preload="metadata" src="${src}"></video>`;
-    else if (m.type === 'document' && src) media = `<a class="doc" target="_blank" rel="noopener" href="${src}&name=${encodeURIComponent(m.media_name || 'arquivo')}">📄 ${esc(m.media_name || 'arquivo')}</a><button type="button" class="print-btn" data-print="${src}&name=${encodeURIComponent(m.media_name || 'arquivo')}" data-kind="${printKind(m.media_name)}" title="Imprimir este arquivo">🖨️ Imprimir</button>`;
-    else if (m.type === 'contact' && m.contacts) media = contactCards(m.contacts);
-    else if (m.type !== 'text' && !src) media = `<em class="muted">[${{ image: 'Imagem', audio: 'Áudio', video: 'Vídeo', gif: 'GIF', document: 'Documento', sticker: 'Figurinha' }[m.type] || 'Mídia'} não disponível]</em>`;
+    let media = m.type === 'contact' && m.contacts ? contactCards(m.contacts) : mediaHtml(m);
     if (m.deleted === 1) {
       div.classList.add('deleted');
       div.innerHTML = `${m.from_me && m.user_name ? `<div class="who">${esc(m.user_name)}</div>` : ''}<div class="body"><i>🚫 Mensagem apagada para todos</i></div><div class="ts">${fullTime(m.ts)}</div>`;
@@ -1081,6 +1084,7 @@ $('#teamList').addEventListener('click', (e) => {
 async function openTeam(channel) {
   if (state.mode !== 'team') showTeamSide(true);
   const msgs = await api(`/api/team/${encodeURIComponent(channel)}`);
+  if (state.teamCurrent !== channel && state.teamFiles?.length) clearTeamFiles(); // anexos não passam para outro canal
   state.teamCurrent = channel;
   state.current = null;
   $('#emptyState').classList.add('hidden');
@@ -1113,21 +1117,82 @@ function appendTeamMessage(m) {
   div.dataset.tid = m.id;
   if (!m.user_id && String(m.body).startsWith('ℹ️')) { div.className = 'msg system'; div.textContent = `${m.body.replace(/^ℹ️\s*/, '')} · ${fullTime(m.ts)}`; box.appendChild(div); box.scrollTop = box.scrollHeight; return; }
   div.className = `msg ${mine ? 'team-out' : 'team-in'}`;
-  div.innerHTML = `${!mine ? `<div class="who">${esc(m.user_name || 'Usuário removido')}</div>` : ''}${m.contacts ? contactCards(m.contacts) : `<div class="body">${fmt(m.body)}</div>`}<div class="ts">${fullTime(m.ts)}</div>`;
+  const media = m.media_file ? mediaHtml(m) : '';
+  const onlyLabel = m.media_file && m.body === teamFileLabel(m.type, m.media_name); // anexo sem mensagem
+  div.innerHTML = `${!mine ? `<div class="who">${esc(m.user_name || 'Usuário removido')}</div>` : ''}${m.contacts ? contactCards(m.contacts) : `${media}${onlyLabel ? '' : `<div class="body">${fmt(m.body)}</div>`}`}<div class="ts">${fullTime(m.ts)}</div>`;
   box.appendChild(div);
+  div.querySelectorAll('img, video').forEach((el) => el.addEventListener(el.tagName === 'IMG' ? 'load' : 'loadedmetadata', () => { box.scrollTop = box.scrollHeight; }, { once: true }));
   box.scrollTop = box.scrollHeight;
 }
 $('#teamText').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#teamComposer').requestSubmit(); }
 });
+const teamFileLabel = (type, name) => ({ image: '📷 Foto', video: '🎥 Vídeo', audio: '🎤 Áudio' }[type] || `📎 ${name || 'Arquivo'}`);
+// Anexos no chat interno (vários de uma vez, igual à conversa com cliente)
+state.teamFiles = [];
+function renderTeamFiles() {
+  const fs = state.teamFiles;
+  $('#teamFileChip').classList.toggle('hidden', !fs.length);
+  $('#teamFileChip').innerHTML = !fs.length ? '' : fs.map((f, i) => {
+    const thumb = f.type.startsWith('image/') ? `<img class="chip-thumb" src="${f._url || (f._url = URL.createObjectURL(f))}" alt="">` : '📎';
+    return `<span class="file-item">${thumb} <span class="fname">${esc(f.name)}</span><button type="button" class="icon" data-rmteamfile="${i}" title="Tirar este anexo">✕</button></span>`;
+  }).join('') + (fs.length > 1 ? `<span class="file-count">${fs.length} arquivos · a mensagem vai junto com o primeiro</span>` : '');
+}
+function addTeamFiles(list) {
+  const arr = [...(list || [])].filter(Boolean);
+  if (!arr.length || !state.teamCurrent) return;
+  const room = 30 - state.teamFiles.length;
+  if (arr.length > room) toast('Dá para mandar até 30 arquivos por vez.');
+  state.teamFiles.push(...arr.slice(0, Math.max(0, room)));
+  renderTeamFiles();
+  $('#teamText').focus();
+}
+function clearTeamFiles() { state.teamFiles.forEach((f) => f._url && URL.revokeObjectURL(f._url)); state.teamFiles = []; renderTeamFiles(); }
+$('#teamFileInput').onchange = (e) => { addTeamFiles(e.target.files); e.target.value = ''; };
+$('#teamFileChip').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-rmteamfile]'); if (!b) return;
+  const [f] = state.teamFiles.splice(Number(b.dataset.rmteamfile), 1);
+  if (f?._url) URL.revokeObjectURL(f._url);
+  renderTeamFiles();
+});
+// Colar print e arrastar arquivo também funcionam no chat interno
+document.addEventListener('paste', (e) => {
+  if (state.mode !== 'team' || !state.teamCurrent || document.querySelector('dialog[open]')) return;
+  const files = [...(e.clipboardData?.items || [])].filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter(Boolean);
+  if (!files.length) return;
+  e.preventDefault();
+  const stamp = new Date().toLocaleString('sv-SE').replace(/[^0-9]/g, '').slice(0, 12);
+  addTeamFiles(files.map((f, n) => (f.name && f.name !== 'image.png' ? f : new File([f], `print-${stamp}${n ? `-${n + 1}` : ''}.${(f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`, { type: f.type }))));
+});
+$('#teamView').addEventListener('dragover', (e) => { if (state.teamCurrent && e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); $('#teamView').classList.add('drop'); } });
+$('#teamView').addEventListener('dragleave', (e) => { if (!e.relatedTarget || !$('#teamView').contains(e.relatedTarget)) $('#teamView').classList.remove('drop'); });
+$('#teamView').addEventListener('drop', (e) => {
+  $('#teamView').classList.remove('drop');
+  if (!e.dataTransfer?.files?.length || !state.teamCurrent) return;
+  e.preventDefault(); addTeamFiles(e.dataTransfer.files);
+});
 $('#teamComposer').addEventListener('submit', (e) => {
   e.preventDefault();
   const text = $('#teamText').value.trim();
-  if (!text || !state.teamCurrent) return;
+  if ((!text && !state.teamFiles.length) || !state.teamCurrent) return;
+  const channel = state.teamCurrent;
   action(async () => {
-    const m = await api(`/api/team/${encodeURIComponent(state.teamCurrent)}`, { method: 'POST', body: { text } });
-    appendTeamMessage(m);
-    $('#teamText').value = '';
+    const btn = $('#teamComposer button[type=submit]');
+    btn.disabled = true;
+    try {
+      const files = [...state.teamFiles];
+      const steps = files.length ? files : [null];
+      for (let i = 0; i < steps.length; i++) {
+        if (steps.length > 1) btn.textContent = `Enviando ${i + 1}/${steps.length}…`;
+        const fd = new FormData();
+        fd.append('text', i === 0 ? text : '');
+        if (steps[i]) fd.append('file', steps[i]);
+        const m = await api(`/api/team/${encodeURIComponent(channel)}`, { method: 'POST', body: fd });
+        if (state.teamCurrent === channel) appendTeamMessage(m);
+        if (i === 0) $('#teamText').value = '';
+        if (steps[i]) { state.teamFiles.splice(state.teamFiles.indexOf(steps[i]), 1); if (steps[i]._url) URL.revokeObjectURL(steps[i]._url); renderTeamFiles(); }
+      }
+    } finally { btn.disabled = false; btn.textContent = 'Enviar'; }
   });
 });
 

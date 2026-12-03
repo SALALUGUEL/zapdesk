@@ -656,7 +656,20 @@ app.get('/api/team/:channel', auth, (req, res) => {
   if (!team.members(req.params.channel, req.user.id)) return res.status(404).json({ error: 'Canal não encontrado' });
   res.json(team.messages(req.params.channel, req.user.id));
 });
-app.post('/api/team/:channel', auth, wrap(async (req, res) => res.json(team.send(req.params.channel, req.user, req.body.text))));
+app.post('/api/team/:channel', auth, upload.single('file'), wrap(async (req, res) => {
+  let file = null;
+  if (req.file) {
+    const mime = req.file.mimetype || 'application/octet-stream';
+    const type = mime.startsWith('image/') ? 'image' : mime.startsWith('video/') ? 'video' : mime.startsWith('audio/') ? 'audio' : 'document';
+    file = { type, file: req.file.filename, name: req.file.originalname };
+  }
+  try {
+    res.json(team.send(req.params.channel, req.user, req.body?.text, null, file));
+  } catch (err) {
+    if (req.file) fs.rm(req.file.path, { force: true }, () => {}); // canal inválido: não deixa o arquivo sobrando
+    throw err;
+  }
+}));
 app.post('/api/team/:channel/contacts', auth, wrap(async (req, res) => {
   const list = cleanContacts(req.body?.contacts);
   res.json(team.send(req.params.channel, req.user, contactsBody(list), list.map((c) => ({ name: c.name, phones: [c.phone] }))));

@@ -154,7 +154,9 @@
         </header>
         <div class="messages team-msgs" id="teamMsgs"></div>
         <form class="composer" id="teamComposer">
+          <div id="teamFileChip" class="file-chip hidden"></div>
           <div class="composer-main">
+            <label class="icon attach" title="Anexar fotos, vídeos ou arquivos (pode escolher vários)">📎<input type="file" id="teamFileInput" multiple hidden /></label>
             <button type="button" class="icon" id="btnTeamContact" title="Enviar contato para a equipe">👤</button>
             <textarea id="teamText" rows="2" placeholder="Mensagem para a equipe (Enter envia)"></textarea>
             <button class="btn primary" type="submit">Enviar</button>
