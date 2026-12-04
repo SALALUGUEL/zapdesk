@@ -24,6 +24,8 @@ const userDepts = (userId) => db.prepare('SELECT department_id FROM user_departm
 export function canSee(user, chat) {
   if (!chat || !user) return false;
   if (user.role === 'admin' || !privacyOn()) return true;
+  // Grupo com equipe definida: só quem acompanha o grupo vê
+  if (chat.members?.length) return chat.members.includes(user.id);
   if (chat.assigned_to === user.id && chat.status !== 'fila') return true;
   if (chat.status === 'fila') {
     const d = userDepts(user.id);

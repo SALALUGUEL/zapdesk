@@ -585,3 +585,6 @@ dialog.viewer::backdrop { background: rgba(0,0,0,.92); }
 .wg-team .member-list { margin-top: 6px; max-height: 220px; overflow: auto; }
 .wg-team .member.off { opacity: .55; }
 [data-theme="dark"] .wg-team summary { color: #6fdcca; }
+
+.wg-crew { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--tint); }
+.wg-crew .member-list { max-height: 200px; overflow: auto; background: var(--panel); }

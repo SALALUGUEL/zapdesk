@@ -7,7 +7,7 @@ import bcrypt from 'bcryptjs';
 import multer from 'multer';
 import { Server as SocketServer } from 'socket.io';
 import { db, DATA_DIR, getSetting, setSetting } from './db.js';
-import { bus, getChat, getMessage, recordMessage, updateChat, systemNote, ensureTicket, withTags } from './chats.js';
+import { bus, getChat, getMessage, recordMessage, updateChat, systemNote, ensureTicket, withTags, setChatMembers } from './chats.js';
 import './scheduler.js';
 import * as wa from './whatsapp.js';
 import * as ai from './ai.js';
@@ -182,12 +182,15 @@ app.get('/api/chats', auth, (req, res) => {
   // Grupos só aparecem se a opção estiver ligada (mesmo os que já entraram antes)
   const groupFilter = getSetting('include_groups') === '1' ? '1' : "c.id NOT LIKE '%@g.us'";
   where.push(groupFilter);
-  if (filter === 'fila') where.push(`c.status = 'fila' AND c.bot_state IS NULL AND ${deptFilter}`);
-  if (filter === 'minhas') where.push("c.status = 'atendimento' AND c.assigned_to = @me");
+  // Grupo com equipe definida: aparece em "Minhas" para quem acompanha e não passa pela fila
+  const isMember = 'EXISTS (SELECT 1 FROM chat_members cm WHERE cm.chat_id = c.id AND cm.user_id = @me)';
+  const hasMembers = 'EXISTS (SELECT 1 FROM chat_members cm WHERE cm.chat_id = c.id)';
+  if (filter === 'fila') where.push(`c.status = 'fila' AND c.bot_state IS NULL AND ${deptFilter} AND NOT ${hasMembers}`);
+  if (filter === 'minhas') where.push(`((c.status = 'atendimento' AND c.assigned_to = @me) OR ${isMember})`);
   // Modo privado: atendente vê só as dele e a fila do setor (na busca, as dos outros aparecem trancadas)
   const priv = privacy.privacyOn() && req.user.role !== 'admin';
-  const mineOrQueue = `((c.status = 'atendimento' AND c.assigned_to = @me) OR (c.status = 'fila' AND c.bot_state IS NULL AND ${deptFilter}))`;
-  if (filter === 'todas') where.push(priv && !q ? mineOrQueue : "c.status != 'fechada'");
+  const mineOrQueue = `((c.status = 'atendimento' AND c.assigned_to = @me) OR ${isMember} OR (c.status = 'fila' AND c.bot_state IS NULL AND ${deptFilter} AND NOT ${hasMembers}))`;
+  if (filter === 'todas') where.push(priv && !q ? mineOrQueue : `(c.status != 'fechada' OR ${isMember})`);
   if (filter === 'fechadas') where.push(priv && !q ? "c.status = 'fechada' AND c.assigned_to = @me" : "c.status = 'fechada'");
   if (q) where.push(`(c.name LIKE @q OR c.phone LIKE @q OR c.last_message LIKE @q OR c.doc LIKE @q OR c.plate LIKE @q OR c.contract LIKE @q
     OR c.company LIKE @q OR c.email LIKE @q OR EXISTS (SELECT 1 FROM chat_tags ct JOIN tags t ON t.id = ct.tag_id WHERE ct.chat_id = c.id AND t.name LIKE @q))`);
@@ -196,12 +199,13 @@ app.get('/api/chats', auth, (req, res) => {
     LEFT JOIN users u ON u.id = c.assigned_to LEFT JOIN departments d ON d.id = c.department_id
     ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
     ORDER BY c.last_at DESC LIMIT 300`).all(params).map(withTags).map((c) => privacy.viewFor(req.user, c));
+  const me = String(Number(req.user.id));
   const counts = db.prepare(`
     SELECT
-      SUM(status = 'fila' AND bot_state IS NULL AND ${deptFilter.replaceAll('c.', '')}) AS fila,
-      SUM(status = 'atendimento' AND assigned_to = ?) AS minhas,
-      SUM(${priv ? mineOrQueue.replaceAll('c.', '').replaceAll('@me', String(Number(req.user.id))) : "status != 'fechada'"}) AS todas
-    FROM chats WHERE ${groupFilter.replaceAll('c.', '')}`).get(req.user.id);
+      SUM(c.status = 'fila' AND c.bot_state IS NULL AND ${deptFilter} AND NOT ${hasMembers}) AS fila,
+      SUM((c.status = 'atendimento' AND c.assigned_to = ${me}) OR ${isMember.replace('@me', me)}) AS minhas,
+      SUM(${priv ? mineOrQueue.replaceAll('@me', me) : `(c.status != 'fechada' OR ${isMember.replace('@me', me)})`}) AS todas
+    FROM chats c WHERE ${groupFilter}`).get();
   res.json({ chats: rows, counts });
 });
 
@@ -332,6 +336,18 @@ app.post('/api/chats/:id/messages/:mid/edit', auth, wrap(async (req, res) => {
   res.json(getMessage(m.id));
 }));
 const MIME_BY_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4', mov: 'video/quicktime', '3gp': 'video/3gpp', ogg: 'audio/ogg; codecs=opus', opus: 'audio/ogg; codecs=opus', mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', amr: 'audio/amr', pdf: 'application/pdf', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', txt: 'text/plain', csv: 'text/csv', zip: 'application/zip' };
+app.put('/api/chats/:id/members', auth, wrap(async (req, res) => {
+  const chat = getChat(req.params.id);
+  if (!chat || !chat.id.endsWith('@g.us')) throw new Error('Isso só vale para grupos');
+  const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(Number).filter(Boolean))];
+  const valid = ids.filter((id) => db.prepare('SELECT 1 FROM users WHERE id = ? AND active = 1').get(id));
+  setChatMembers(chat.id, valid);
+  const names = valid.map((id) => db.prepare('SELECT name FROM users WHERE id = ?').get(id).name);
+  systemNote(chat.id, valid.length ? `${req.user.name} definiu a equipe do grupo: ${names.join(', ')}` : `${req.user.name} tirou a equipe do grupo (todos voltam a ver)`);
+  const updated = getChat(chat.id);
+  bus.emit('chat', updated);
+  res.json(updated);
+}));
 app.post('/api/chats/:id/messages/:mid/redownload', auth, wrap(async (req, res) => {
   const m = db.prepare('SELECT id FROM messages WHERE id = ? AND chat_id = ?').get(String(req.params.mid), req.params.id);
   if (!m) throw new Error('Mensagem não encontrada');

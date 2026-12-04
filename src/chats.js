@@ -16,9 +16,25 @@ const PREVIEW = {
 };
 
 /** Junta as etiquetas da conversa ([{id, name, color}]). */
+// Grupos do WhatsApp: atendentes que acompanham o grupo dentro do ZapDesk (vários ao mesmo tempo)
+db.exec(`CREATE TABLE IF NOT EXISTS chat_members (
+  chat_id TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (chat_id, user_id)
+)`);
+export const chatMembers = (chatId) => db.prepare('SELECT m.user_id FROM chat_members m JOIN users u ON u.id = m.user_id AND u.active = 1 WHERE m.chat_id = ?').all(chatId).map((r) => r.user_id);
+export function setChatMembers(chatId, ids) {
+  db.transaction(() => {
+    db.prepare('DELETE FROM chat_members WHERE chat_id = ?').run(chatId);
+    const ins = db.prepare('INSERT OR IGNORE INTO chat_members (chat_id, user_id) VALUES (?, ?)');
+    for (const id of ids) ins.run(chatId, id);
+  })();
+}
+
 export function withTags(chat) {
   if (!chat) return chat;
   chat.tags = db.prepare('SELECT t.id, t.name, t.color FROM chat_tags ct JOIN tags t ON t.id = ct.tag_id WHERE ct.chat_id = ? ORDER BY t.name').all(chat.id);
+  if (chat.id.endsWith('@g.us')) chat.members = chatMembers(chat.id);
   return chat;
 }
 

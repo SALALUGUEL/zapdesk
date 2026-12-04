@@ -399,12 +399,14 @@ async function loadChats() {
 }
 
 const inMyQueue = (c) => state.me.role === 'admin' || !state.me.departments?.length || !c.department_id || state.me.departments.includes(c.department_id);
+const isGroupMember = (c) => !!c.members?.includes(state.me.id);
 function matchesFilter(c) {
-  if (state.filter === 'fila') return c.status === 'fila' && c.bot_state !== 'awaiting' && inMyQueue(c);
-  if (state.filter === 'minhas') return c.status === 'atendimento' && c.assigned_to === state.me.id;
+  const teamGroup = c.members?.length > 0; // grupo com equipe definida: não passa pela fila
+  if (state.filter === 'fila') return c.status === 'fila' && c.bot_state !== 'awaiting' && inMyQueue(c) && !teamGroup;
+  if (state.filter === 'minhas') return (c.status === 'atendimento' && c.assigned_to === state.me.id) || isGroupMember(c);
   const mine = c.assigned_to === state.me.id;
   if (c.locked) return false;
-  if (state.filter === 'todas') return state.me.privacy ? (c.status === 'atendimento' && mine) || (c.status === 'fila' && c.bot_state !== 'awaiting' && inMyQueue(c)) : c.status !== 'fechada';
+  if (state.filter === 'todas') return state.me.privacy ? (c.status === 'atendimento' && mine) || isGroupMember(c) || (c.status === 'fila' && c.bot_state !== 'awaiting' && inMyQueue(c) && !teamGroup) : c.status !== 'fechada' || isGroupMember(c);
   return c.status === 'fechada' && (!state.me.privacy || mine);
 }
 
@@ -436,7 +438,7 @@ function renderList() {
           <span class="preview">${esc(c.last_message || '')}</span>
           ${c.unread ? `<span class="unread">${c.unread}</span>` : ''}
         </div>
-        <div>${c.department_name ? `<span class="dept-chip">${esc(c.department_name)}</span>` : ''}${(c.tags || []).map((t) => `<span class="tag" style="background:${esc(t.color)}">${esc(t.name)}</span> `).join('')}${c.bot_state === 'awaiting' ? '<small class="waiting-bot">Escolhendo setor no menu…</small>' : ''}${c.assigned_name && state.filter !== 'minhas' ? `<small class="assigned">👤 ${esc(c.assigned_name)}</small>` : ''}</div>
+        <div>${c.department_name ? `<span class="dept-chip">${esc(c.department_name)}</span>` : ''}${(c.tags || []).map((t) => `<span class="tag" style="background:${esc(t.color)}">${esc(t.name)}</span> `).join('')}${c.bot_state === 'awaiting' ? '<small class="waiting-bot">Escolhendo setor no menu…</small>' : ''}${c.members?.length ? `<small class="assigned">👥 ${c.members.length} da equipe${isGroupMember(c) ? ' · você' : ''}</small>` : c.assigned_name && state.filter !== 'minhas' ? `<small class="assigned">👤 ${esc(c.assigned_name)}</small>` : ''}</div>
         ${c.company || c.plate ? `<div class="client-meta">${esc([c.company, c.plate].filter(Boolean).join(' · '))}</div>` : ''}
       </div>
     </li>`).join('') || '<li class="muted none">Nenhuma conversa</li>';
@@ -1966,13 +1968,22 @@ async function renderWaGroup(jid, notice) {
   for (const p of g.participants) if (!p.me && byPhone.has(p.phone)) p.name = `${byPhone.get(p.phone)} (equipe)`;
   const isAdm = state.me.role === 'admin';
   $('#wgTitle').textContent = g.name;
+  const members = new Set(state.current?.members || []);
   $('#wgBody').innerHTML = `
     ${notice ? `<div class="wg-notice">${notice}</div>` : ''}
+    <div class="wg-crew">
+      <strong>👥 Equipe que acompanha este grupo no ZapDesk</strong>
+      <p class="muted" style="margin:2px 0 6px;font-size:13px">Quem estiver marcado vê o grupo em <b>Minhas</b> e recebe aviso das mensagens. No modo privado, só eles (e os administradores) veem o grupo. Sem ninguém marcado, o grupo funciona como antes.</p>
+      <div class="member-list" id="wgCrew">${users.filter((u) => u.active).map((u) => `
+        <label class="member"><input type="checkbox" data-crew="${u.id}" ${members.has(u.id) ? 'checked' : ''}>
+          <span class="avatar sm">${esc(u.name.slice(0, 1).toUpperCase())}</span><span class="member-name">${esc(u.name)}${u.id === state.me.id ? ' <small class="muted">(você)</small>' : ''}</span></label>`).join('')}</div>
+      <div class="row" style="justify-content:flex-end;margin-top:6px"><button type="button" class="btn primary" id="wgCrewSave">Salvar equipe do grupo</button></div>
+    </div>
     ${g.me_admin ? '' : '<div class="wg-warn">⚠️ O número da empresa <b>não é administrador</b> deste grupo. Para adicionar pessoas, peça para um administrador do grupo tornar o número da empresa admin.</div>'}
     <label><strong>Adicionar membros</strong>
       <textarea id="wgPeople" rows="3" placeholder="Um número por linha, com DDD. Ex.:\n65 99999-1234\n65 98888-4321" ${g.me_admin ? '' : 'disabled'}></textarea></label>
     ${g.me_admin ? `<details class="wg-team" ${state.wgTeamOpen ? 'open' : ''}>
-      <summary>👥 Adicionar da equipe (usuários do ZapDesk)</summary>
+      <summary>📱 Pôr no grupo do WhatsApp atendentes com número próprio</summary>
       <div class="member-list" id="wgTeamList">${teamForGroup(g)}</div>
     </details>` : ''}
     <label class="row" style="gap:6px;font-size:13px"><input type="checkbox" id="wgInvite" checked> Se a pessoa não permitir ser adicionada, mandar o link de convite no privado</label>
@@ -1991,6 +2002,14 @@ async function renderWaGroup(jid, notice) {
           <button type="button" class="btn small danger" data-wg="remove" data-pid="${esc(p.id)}" title="Remover do grupo">✕</button></span>` : ''}
       </div>`).join('')}</div>`;
   $('#wgBody .wg-team')?.addEventListener('toggle', (e) => { state.wgTeamOpen = e.target.open; });
+  $('#wgCrewSave').onclick = () => action(async () => {
+    const ids = [...$$('#wgCrew [data-crew]:checked')].map((c) => Number(c.dataset.crew));
+    const chat = await api(`/api/chats/${encodeURIComponent(jid)}/members`, { method: 'PUT', body: { ids } });
+    if (state.current?.id === jid) { state.current = { ...state.current, ...chat }; renderHeader(); }
+    upsertChat?.(chat);
+    toast(ids.length ? `Equipe do grupo salva (${ids.length})` : 'Equipe tirada: todos voltam a ver o grupo');
+    await renderWaGroup(jid);
+  });
   $('#wgAdd').onclick = () => action(async () => {
     const team = [...$$('#wgTeamList [data-wgteam]:checked')].map((c) => c.dataset.wgteam);
     const people = [...$('#wgPeople').value.split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean), ...team];

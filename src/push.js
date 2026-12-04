@@ -55,7 +55,8 @@ bus.on('message', ({ chat, message }) => {
   if (message.from_me || message.type === 'system' || message.type === 'note') return;
   if (chat.bot_state === 'awaiting' || chat.status === 'fechada') return; // escolhendo setor no menu, ou respondendo a pesquisa
   // Conversa com dono: avisa só o responsável. Na fila: avisa quem atende aquele setor.
-  const userIds = chat.status === 'atendimento' && chat.assigned_to ? [chat.assigned_to] : queueUsers(chat.department_id);
+  const userIds = chat.members?.length ? chat.members // grupo com equipe: avisa quem acompanha
+    : chat.status === 'atendimento' && chat.assigned_to ? [chat.assigned_to] : queueUsers(chat.department_id);
   const who = chat.name || (chat.phone ? `+${chat.phone}` : 'Cliente');
   const body = [message.author ? `${message.author}:` : '', message.body || PREVIEW[message.type] || 'Nova mensagem']
     .filter(Boolean).join(' ').slice(0, 180);
@@ -73,6 +74,7 @@ function queueUsers(departmentId) {
 
 // Cliente escolheu o setor (ou foi transferido): avisa a fila daquele setor
 bus.on('queued', ({ chat }) => {
+  if (chat.members?.length) return; // grupo com equipe: já avisado pela mensagem
   const who = chat.name || (chat.phone ? `+${chat.phone}` : 'Cliente');
   // Mostra o que o cliente escreveu (pulando a resposta do menu, que é só um número)
   const said = db.prepare("SELECT body FROM messages WHERE chat_id = ? AND from_me = 0 AND body IS NOT NULL ORDER BY ts DESC LIMIT 10")
