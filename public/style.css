@@ -588,3 +588,5 @@ dialog.viewer::backdrop { background: rgba(0,0,0,.92); }
 
 .wg-crew { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--tint); }
 .wg-crew .member-list { max-height: 200px; overflow: auto; background: var(--panel); }
+/* ✓✓ azul de lida também no modo escuro (a regra do tema deixava cinza) */
+.ticks.read, [data-theme="dark"] .ticks.read { color: #1d9bf0; }
