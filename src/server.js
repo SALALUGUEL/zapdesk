@@ -19,6 +19,7 @@ import { report } from './reports.js';
 import * as supervisor from './supervisor.js';
 import * as privacy from './privacy.js';
 import { refreshAvatar } from './avatars.js';
+import { streamZip } from './zip.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -851,6 +852,49 @@ app.get('/media/:file', (req, res) => {
     res.set('Content-Disposition', res.get('Content-Disposition').replace(/^attachment/, req.query.dl === '1' ? 'attachment' : 'inline'));
   }
   res.sendFile(full);
+});
+
+// ---------- arquivos da conversa (fotos, vídeos, áudios, documentos) e download em .zip ----------
+const MEDIA_KIND = { image: 'foto', gif: 'foto', sticker: 'foto', video: 'video', audio: 'audio', document: 'documento' };
+function chatMedia(chatId, ids) {
+  let rows = db.prepare(`SELECT id, type, media_file, media_name, ts, from_me FROM messages
+    WHERE chat_id = ? AND media_file IS NOT NULL AND IFNULL(deleted, 0) NOT IN (1, 3) ORDER BY ts DESC`).all(chatId);
+  if (ids) { const want = new Set(ids); rows = rows.filter((r) => want.has(r.id)); }
+  return rows.map((r) => {
+    const full = path.join(MEDIA_DIR, path.basename(r.media_file));
+    let size = null;
+    try { size = fs.statSync(full).size; } catch { return null; }
+    return { ...r, kind: MEDIA_KIND[r.type] || 'documento', size, full };
+  }).filter(Boolean);
+}
+app.get('/api/chats/:id/media', auth, (req, res) => {
+  const chat = getChat(req.params.id);
+  if (!chat || !privacy.canSee(req.user, chat)) return res.status(404).json({ error: 'Conversa não encontrada' });
+  res.json(chatMedia(chat.id).map(({ full, ...r }) => r));
+});
+app.get('/api/chats/:id/media.zip', (req, res) => {
+  const user = mediaUser(req);
+  if (!user) return res.status(401).type('html').send('<p style="font:16px sans-serif;padding:20px">Link expirado. Volte ao ZapDesk e tente de novo.</p>');
+  const chat = getChat(req.params.id);
+  if (!chat || !privacy.canSee(user, chat)) return res.status(404).send('Conversa não encontrada');
+  const ids = req.query.ids ? String(req.query.ids).split(',').filter(Boolean) : null;
+  const files = chatMedia(chat.id, ids);
+  if (!files.length) return res.status(404).type('html').send('<p style="font:16px sans-serif;padding:20px">Nenhum arquivo para baixar.</p>');
+  const used = new Set();
+  const entries = files.map((f) => {
+    const d = new Date(f.ts * 1000);
+    const stamp = d.toLocaleString('sv-SE', { timeZone: 'America/Cuiaba' }).replace(/[^0-9]/g, '').replace(/^(\d{8})(\d{4}).*/, '$1-$2');
+    const ext = path.extname(f.media_file);
+    const base = (f.media_name || `${f.kind}${ext}`).replace(/[\\/:*?"<>|]+/g, '_').slice(0, 80);
+    let name = `${stamp} ${f.from_me ? 'enviado' : 'recebido'} - ${base}`;
+    for (let i = 2; used.has(name); i++) name = `${stamp} (${i}) - ${base}`;
+    used.add(name);
+    return { path: f.full, name: `${f.kind}s/${name}`, date: d };
+  });
+  const who = String(chat.name || chat.phone || 'conversa').normalize('NFD').replace(/[^\w -]+/g, '').trim().slice(0, 40) || 'conversa';
+  res.attachment(`arquivos - ${who}.zip`);
+  res.type('application/zip');
+  streamZip(res, entries).catch((err) => { console.error('zip', err); res.destroy(); });
 });
 
 // Sempre a versão atual: o navegador confere com o servidor antes de usar o que guardou,

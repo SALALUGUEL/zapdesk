@@ -935,6 +935,75 @@ $('#btnProfile').onclick = () => action(async () => {
   await renderProfileTags();
   $('#profileDlg').showModal();
 });
+// ---------------- arquivos da conversa (fotos, vídeos, áudios, documentos) ----------------
+const md = { items: [], tab: 'all', sel: new Set() };
+const fmtSize = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+const mediaSrc = (f, extra = '') => `/media/${encodeURIComponent(f)}?k=${encodeURIComponent(state.mediaKey || '')}${extra}`;
+async function openChatMedia() {
+  if (!state.current || state.current.locked) return;
+  await refreshMediaKey();
+  md.items = await api(chatUrl('media'));
+  md.tab = 'all'; md.sel.clear();
+  $('#mdTitle').textContent = `Arquivos de ${chatName(state.current)}`;
+  renderChatMedia();
+  if ($('#profileDlg').open) $('#profileDlg').close();
+  $('#mediaDlg').showModal();
+}
+function renderChatMedia() {
+  $$('#mdTabs [data-mdtab]').forEach((b) => {
+    const n = b.dataset.mdtab === 'all' ? md.items.length : md.items.filter((i) => i.kind === b.dataset.mdtab).length;
+    b.classList.toggle('on', b.dataset.mdtab === md.tab);
+    b.dataset.n = n;
+  });
+  const list = md.items.filter((i) => md.tab === 'all' || i.kind === md.tab);
+  $('#mdList').innerHTML = list.map((i) => {
+    const src = mediaSrc(i.media_file);
+    const when = `${fullTime(i.ts)} · ${i.from_me ? 'enviado' : 'recebido'} · ${fmtSize(i.size)}`;
+    const name = i.media_name || { foto: 'Foto', video: 'Vídeo', audio: 'Áudio', documento: 'Arquivo' }[i.kind];
+    const preview = i.kind === 'foto' ? `<a href="${src}" data-view="image" class="md-thumb"><img src="${src}" loading="lazy" alt=""></a>`
+      : i.kind === 'video' ? `<a href="${src}" data-view="video" class="md-thumb md-icon">🎥</a>`
+      : i.kind === 'audio' ? '<span class="md-thumb md-icon">🎤</span>'
+      : `<a href="${mediaSrc(i.media_file, `&name=${encodeURIComponent(name)}`)}" target="_blank" rel="noopener" class="md-thumb md-icon">📄</a>`;
+    return `<div class="md-item ${md.sel.has(i.id) ? 'on' : ''}">
+      <input type="checkbox" data-mdsel="${esc(i.id)}" ${md.sel.has(i.id) ? 'checked' : ''}>
+      ${preview}
+      <div class="md-info"><b>${esc(name)}</b><small class="muted">${esc(when)}</small>
+        ${i.kind === 'audio' ? `<audio controls preload="none" src="${src}"></audio>` : ''}</div>
+      <a class="btn small" href="${mediaSrc(i.media_file, `&name=${encodeURIComponent(name)}&dl=1`)}" title="Baixar este arquivo">⬇️</a>
+    </div>`;
+  }).join('') || '<p class="muted" style="padding:20px;text-align:center">Nenhum arquivo nesta conversa ainda.</p>';
+  const shown = list.map((i) => i.id);
+  $('#mdAll').checked = shown.length > 0 && shown.every((id) => md.sel.has(id));
+  $('#mdCount').textContent = md.sel.size ? `${md.sel.size} marcado(s)` : `${list.length} arquivo(s)`;
+  $('#mdZipSel').disabled = !md.sel.size;
+  $('#mdZipAll').textContent = md.tab === 'all' ? '🗜️ Baixar tudo (.zip)' : `🗜️ Baixar ${$(`#mdTabs [data-mdtab="${md.tab}"]`).textContent.replace(/^\S+\s/, '').toLowerCase()} (.zip)`;
+  $('#mdZipAll').disabled = !list.length;
+}
+function downloadZip(ids) {
+  const q = new URLSearchParams({ k: state.mediaKey || '' });
+  if (ids) q.set('ids', ids.join(','));
+  const a = document.createElement('a');
+  a.href = `${chatUrl('media.zip')}?${q}`;
+  a.download = '';
+  document.body.appendChild(a); a.click(); a.remove();
+  toast('Preparando o .zip… o download começa em instantes');
+}
+$('#btnChatMedia').onclick = () => action(openChatMedia);
+$('#mdTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-mdtab]'); if (!b) return; md.tab = b.dataset.mdtab; renderChatMedia(); });
+$('#mdList').addEventListener('change', (e) => {
+  const cb = e.target.closest('[data-mdsel]'); if (!cb) return;
+  cb.checked ? md.sel.add(cb.dataset.mdsel) : md.sel.delete(cb.dataset.mdsel);
+  renderChatMedia();
+});
+$('#mdList').addEventListener('click', openViewer);
+$('#mdAll').onchange = () => {
+  const list = md.items.filter((i) => md.tab === 'all' || i.kind === md.tab);
+  list.forEach((i) => ($('#mdAll').checked ? md.sel.add(i.id) : md.sel.delete(i.id)));
+  renderChatMedia();
+};
+$('#mdZipSel').onclick = () => downloadZip([...md.sel]);
+$('#mdZipAll').onclick = () => downloadZip(md.tab === 'all' ? null : md.items.filter((i) => i.kind === md.tab).map((i) => i.id));
+
 $('#profileTags').addEventListener('click', (e) => action(async () => {
   const b = e.target.closest('[data-tag]');
   if (!b) return;

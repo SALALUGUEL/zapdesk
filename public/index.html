@@ -398,9 +398,32 @@
         <div id="profileTags" class="tag-row"></div>
         <div class="row" style="margin-top:6px"><input id="newTag" placeholder="Nova etiqueta" /><input type="color" id="newTagColor" value="#128c7e" title="Cor" /><button type="button" class="btn small" id="btnAddTag">Criar</button></div>
       </div>
+      <button type="button" class="btn" id="btnChatMedia">📁 Ver arquivos, fotos e áudios da conversa</button>
       <button class="btn primary">Salvar ficha</button>
       <p id="profileMsg" class="muted"></p>
     </form>
+  </dialog>
+
+  <!-- ARQUIVOS DA CONVERSA -->
+  <dialog id="mediaDlg" class="dlg">
+    <header class="dlg-head"><strong id="mdTitle">Arquivos da conversa</strong><button class="icon" data-close>✕</button></header>
+    <div class="grid">
+      <div class="md-tabs" id="mdTabs">
+        <button type="button" data-mdtab="all" class="on">Tudo</button>
+        <button type="button" data-mdtab="foto">📷 Fotos</button>
+        <button type="button" data-mdtab="video">🎥 Vídeos</button>
+        <button type="button" data-mdtab="audio">🎤 Áudios</button>
+        <button type="button" data-mdtab="documento">📄 Documentos</button>
+      </div>
+      <div class="row wrap md-bar">
+        <label class="row" style="gap:6px"><input type="checkbox" id="mdAll"> Marcar todos</label>
+        <span class="muted" id="mdCount"></span>
+        <span style="flex:1"></span>
+        <button type="button" class="btn" id="mdZipSel" disabled>🗜️ Baixar marcados (.zip)</button>
+        <button type="button" class="btn primary" id="mdZipAll">🗜️ Baixar tudo (.zip)</button>
+      </div>
+      <div id="mdList" class="md-list"></div>
+    </div>
   </dialog>
 
   <!-- AGENDAR MENSAGEM -->
