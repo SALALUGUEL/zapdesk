@@ -448,8 +448,10 @@ $('#chatList').addEventListener('click', (e) => {
 
 // ---------------- conversa aberta ----------------
 function lockedLabel(c) {
-  const who = c.status === 'atendimento' && c.assigned_name ? `Com ${c.assigned_name}` : c.status === 'fechada' ? `Finalizada${c.assigned_name ? ` por ${c.assigned_name}` : ''}` : 'Em outro setor';
-  return `${esc(who)}${state.myRequests?.has(c.id) ? ' · ⏳ pedido enviado' : ' · toque para solicitar'}`;
+  const busy = c.status === 'atendimento' && c.assigned_name && c.assigned_to !== state.me?.id;
+  const who = busy ? `Com ${c.assigned_name}` : c.status === 'fechada' ? `Finalizada${c.assigned_name ? ` por ${c.assigned_name}` : ''}` : c.status === 'fila' ? 'Em outro setor' : 'Sem atendente';
+  const hint = state.myRequests?.has(c.id) ? ' · ⏳ pedido enviado' : (busy || c.status === 'fila') ? ' · toque para solicitar' : ' · toque para iniciar';
+  return `${esc(who)}${hint}`;
 }
 // Conversa de outra pessoa (modo privado): mostra só o aviso e o botão de pedir
 function showLocked(chat) {
@@ -466,14 +468,22 @@ function showLocked(chat) {
   $('#convInfo').textContent = [fmtPhone(chat.phone), chat.department_name].filter(Boolean).join(' · ');
   $('#convTags').innerHTML = '';
   const sent = state.myRequests?.has(chat.id);
-  $('#messages').innerHTML = `<div class="locked-box">
-    <div class="locked-icon">🔒</div>
+  const busy = chat.status === 'atendimento' && chat.assigned_to && chat.assigned_to !== state.me.id && chat.assigned_name;
+  const direct = chat.status !== 'fila' && !busy; // finalizada: o atendente inicia direto
+  $('#messages').innerHTML = direct ? `<div class="locked-box">
+    <div class="locked-icon">💬</div>
     <p><b>${esc(lockedLabel(chat).split(' · ')[0])}</b></p>
-    <p class="muted">Por privacidade, só quem está atendendo vê esta conversa. Peça a conversa: ${chat.assigned_name ? esc(chat.assigned_name) + ' ou um administrador libera' : 'um administrador libera'}.</p>
-    <button class="btn primary" id="btnRequestChat" ${sent ? 'disabled' : ''}>${sent ? '⏳ Pedido enviado, aguardando' : '🙋 Solicitar conversa'}</button>
+    <p class="muted">Esta conversa está encerrada. Você pode iniciar um novo atendimento com este contato agora, sem precisar de liberação.</p>
+    <button class="btn primary" id="btnRequestChat">💬 Iniciar conversa</button>
+  </div>` : `<div class="locked-box">
+    <div class="locked-icon">🔒</div>
+    <p><b>${busy ? `Este contato já tem um atendente: ${esc(chat.assigned_name)}` : esc(lockedLabel(chat).split(' · ')[0])}</b></p>
+    <p class="muted">${busy ? `${esc(chat.assigned_name)} está atendendo este contato agora. Se precisar mesmo assumir, peça a conversa: ${esc(chat.assigned_name)} ou um administrador libera.` : 'Esta conversa está na fila de outro setor. Peça a conversa: um administrador libera.'}</p>
+    <button class="btn ${busy ? '' : 'primary'}" id="btnRequestChat" ${sent ? 'disabled' : ''}>${sent ? '⏳ Pedido enviado, aguardando' : '🙋 Solicitar conversa'}</button>
   </div>`;
   $('#btnRequestChat').onclick = () => action(async () => {
-    await api(chatUrl('request'), { method: 'POST' });
+    const r = await api(chatUrl('request'), { method: 'POST' });
+    if (r.taken) { toast('Atendimento iniciado'); await openChat(chat.id); loadChats(); return; }
     state.myRequests.add(chat.id);
     showLocked(chat); renderList();
   });

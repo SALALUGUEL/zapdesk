@@ -421,9 +421,12 @@ app.post('/api/chats/new', auth, wrap(async (req, res) => {
   const jid = await wa.checkNumber(digits);
   if (!jid) throw new Error('Este número não tem WhatsApp');
   const existing = getChat(jid);
-  if (existing && !privacy.canSee(req.user, existing)) {
-    throw new Error(`Este cliente já está com ${existing.assigned_name || 'outra pessoa'}. Procure pelo número na busca e toque em "Solicitar conversa".`);
+  const busy = existing && privacy.busyWith(req.user, existing);
+  if (busy) throw new Error(`Este contato já tem um atendente: ${busy} está atendendo agora. Se precisar, procure pelo número e toque em "Solicitar conversa".`);
+  if (existing && !privacy.canSee(req.user, existing) && !privacy.canTakeDirect(req.user, existing)) {
+    throw new Error('Este contato está na fila de outro setor. Procure pelo número na busca e toque em "Solicitar conversa".');
   }
+  if (existing && existing.status !== 'atendimento') { ensureTicket(jid); systemNote(jid, `${req.user.name} iniciou um novo atendimento`); }
   db.prepare(`INSERT OR IGNORE INTO chats (id, phone, name, status, last_at) VALUES (?, ?, ?, 'atendimento', ?)`)
     .run(jid, jid.split('@')[0], req.body.name || null, Math.floor(Date.now() / 1000));
   const chat = updateChat(jid, { status: 'atendimento', assigned_to: req.user.id });

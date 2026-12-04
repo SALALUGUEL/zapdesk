@@ -1,5 +1,5 @@
 import { db, getSetting } from './db.js';
-import { bus, getChat, updateChat, systemNote } from './chats.js';
+import { bus, getChat, updateChat, systemNote, ensureTicket } from './chats.js';
 
 // Modo privado: cada atendente vê só as conversas dele e a fila do(s) seu(s) setor(es).
 // Para ver a conversa de outra pessoa, pede ("Solicitar conversa") e o dono ou um administrador libera.
@@ -55,10 +55,30 @@ function requestRow(id) {
 /** Quem decide o pedido: o dono atual (ou o último que atendeu); sem dono, os administradores. */
 const deciders = (r) => (r.to_user ? [r.to_user, ...admins()] : admins());
 
+/** Conversa ocupada = em atendimento com outro atendente ativo. Devolve o nome dele ou null. */
+export function busyWith(user, chat) {
+  if (chat?.status !== 'atendimento' || !chat.assigned_to || chat.assigned_to === user.id) return null;
+  return activeUser(chat.assigned_to)?.name || null;
+}
+/** Conversa finalizada (ou sem dono ativo): o atendente assume direto, sem pedir liberação. */
+export function canTakeDirect(user, chat) {
+  if (!chat || chat.status === 'fila') return false;
+  return !busyWith(user, chat);
+}
+export function takeChat(user, chat) {
+  db.prepare("UPDATE chat_requests SET status = 'recusada', decided_at = ?, decided_by = ? WHERE chat_id = ? AND status = 'pendente'")
+    .run(Math.floor(Date.now() / 1000), user.id, chat.id);
+  const updated = updateChat(chat.id, { status: 'atendimento', assigned_to: user.id, bot_state: null });
+  ensureTicket(chat.id);
+  systemNote(chat.id, `${user.name} iniciou um novo atendimento`);
+  return updated;
+}
+
 export function requestChat(user, chatId) {
   const chat = getChat(chatId);
   if (!chat) throw new Error('Conversa não encontrada');
   if (canSee(user, chat)) throw new Error('Você já pode abrir esta conversa');
+  if (canTakeDirect(user, chat)) return { taken: true, chat: takeChat(user, chat) };
   const open = db.prepare("SELECT id FROM chat_requests WHERE chat_id = ? AND from_user = ? AND status = 'pendente'").get(chat.id, user.id);
   if (open) return requestRow(open.id);
   const owner = activeUser(chat.assigned_to);
