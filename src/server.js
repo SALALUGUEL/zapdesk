@@ -945,6 +945,23 @@ bus.on('wa:status', (state) => {
   }
 });
 
+// Desligar com calma (atualização/reinício): termina de gravar a sessão do WhatsApp e o banco.
+// Sem isso o servidor era cortado no meio e a sessão podia estragar (pedindo QR Code de novo).
+let shuttingDown = false;
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.on(sig, async () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`>> ${sig}: desligando com calma…`);
+    const force = setTimeout(() => process.exit(0), 20000);
+    try { await wa.stopWhatsApp(); } catch (err) { console.error(err); }
+    try { io.close(); server.close(); } catch { /* ok */ }
+    try { db.close(); } catch { /* ok */ }
+    clearTimeout(force);
+    process.exit(0);
+  });
+}
+
 server.listen(PORT, () => {
   console.log(`>> ZapDesk rodando em http://localhost:${PORT}`);
   wa.startWhatsApp().catch((err) => console.error('Falha ao iniciar WhatsApp:', err));

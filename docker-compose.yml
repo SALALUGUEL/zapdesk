@@ -2,6 +2,8 @@ services:
   zapdesk:
     build: .
     restart: unless-stopped
+    init: true                  # repassa o aviso de desligar para o ZapDesk
+    stop_grace_period: 30s      # tempo para terminar de gravar a sessão do WhatsApp
     env_file: .env
     volumes:
       - ./data:/app/data:Z      # banco, sessão do WhatsApp e arquivos recebidos

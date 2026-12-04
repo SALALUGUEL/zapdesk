@@ -232,6 +232,9 @@ function renderWa(s) {
   b.className = `badge ${s.status === 'conectado' ? 'ok' : 'warn'}`;
   $('#waStatus').textContent = `${WA_LABEL[s.status] || s.status}${s.me ? ` (${fmtPhone(s.me)})` : ''}`
     + (s.history ? ` · ${s.history} mensagens antigas importadas (veja em Fechadas)` : '');
+  if (s.status !== 'conectado' && s.lastClose) {
+    $('#waStatus').textContent += ` · Última queda: ${new Date(s.lastClose.at * 1000).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} — ${s.lastClose.reason}${s.lastClose.code ? ` (código ${s.lastClose.code})` : ''}`;
+  }
   if (s.history && state.filter === 'fechadas') { clearTimeout(renderWa.t); renderWa.t = setTimeout(loadChats, 1500); }
   $('#waQr').classList.toggle('hidden', !s.qr);
   if (s.qr) $('#waQr').src = s.qr;

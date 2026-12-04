@@ -1,6 +1,5 @@
 import makeWASocket, {
   DisconnectReason,
-  useMultiFileAuthState,
   fetchLatestBaileysVersion,
   normalizeMessageContent,
   getContentType,
@@ -22,6 +21,7 @@ import path from 'node:path';
 import { DATA_DIR, getSetting } from './db.js';
 import { bus, recordMessage, importHistoryMessage } from './chats.js';
 import { db } from './db.js';
+import { useSafeAuthState } from './wa-auth.js';
 
 const AUTH_DIR = path.join(DATA_DIR, 'whatsapp-auth');
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -75,9 +75,42 @@ export async function resetGroupKeys(jid) {
   await sock.authState.keys.set({ 'sender-key-memory': { [jid]: null } });
 }
 
+let authStore = null;
+let stopping = false;
+let reconnectTimer = null;
+const CLOSE_REASON = {
+  401: 'o aparelho foi desconectado pelo celular (Aparelhos conectados) ou a sessão ficou inválida',
+  403: 'o WhatsApp bloqueou o acesso deste número',
+  408: 'a internet do servidor caiu por um tempo',
+  428: 'a conexão caiu',
+  440: 'o WhatsApp Web foi aberto em outro lugar com esta mesma sessão',
+  500: 'sessão com problema',
+  515: 'reinício normal pedido pelo WhatsApp',
+};
+/** Guarda a sessão antiga ao lado (em vez de apagar) — ajuda a entender o que aconteceu. */
+function retireAuth() {
+  if (!fs.existsSync(AUTH_DIR)) return;
+  const dest = `${AUTH_DIR}.old-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+  try { fs.renameSync(AUTH_DIR, dest); } catch { fs.rmSync(AUTH_DIR, { recursive: true, force: true }); return; }
+  // fica só com as 3 mais recentes
+  const parent = path.dirname(AUTH_DIR);
+  const olds = fs.readdirSync(parent).filter((f) => f.startsWith(`${path.basename(AUTH_DIR)}.old-`)).sort();
+  for (const f of olds.slice(0, -3)) fs.rmSync(path.join(parent, f), { recursive: true, force: true });
+}
+
+/** Desliga com calma (antes de reiniciar o servidor): termina de gravar a sessão. */
+export async function stopWhatsApp() {
+  stopping = true;
+  clearTimeout(reconnectTimer);
+  try { sock?.end(undefined); } catch { /* já fechado */ }
+  await authStore?.flush();
+}
+
 export async function startWhatsApp() {
+  if (stopping) return;
   fs.mkdirSync(AUTH_DIR, { recursive: true });
-  const { state: auth, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
+  authStore = await useSafeAuthState(AUTH_DIR, logger);
+  const { state: auth, saveCreds } = authStore;
 
   let version;
   try {
@@ -107,6 +140,7 @@ export async function startWhatsApp() {
     }
     if (u.connection === 'open') {
       setState({ status: 'conectado', qr: null, me: sock.user?.id?.split(':')[0] || null });
+      authStore.backupCreds().catch((err) => logger.warn({ err }, 'falha ao copiar a sessão'));
       // Depois de reiniciar, manda a chave dos grupos de novo para todos (quem trocou de celular volta a receber)
       try {
         const groups = Object.keys(await sock.groupFetchAllParticipating());
@@ -114,15 +148,20 @@ export async function startWhatsApp() {
       } catch (err) { logger.warn({ err }, 'falha ao renovar chaves dos grupos'); }
     }
     if (u.connection === 'close') {
+      if (stopping) return; // servidor desligando: não reconecta
       const code = u.lastDisconnect?.error?.output?.statusCode;
+      const lastClose = { code: code || null, reason: CLOSE_REASON[code] || u.lastDisconnect?.error?.message || 'desconhecido', at: Math.floor(Date.now() / 1000) };
+      logger.warn({ code, err: u.lastDisconnect?.error?.message }, 'WhatsApp desconectou');
+      await authStore.flush().catch(() => {});
       if (code === DisconnectReason.loggedOut) {
-        // Desconectado pelo celular: apaga a sessão e gera novo QR
-        fs.rmSync(AUTH_DIR, { recursive: true, force: true });
-        setState({ status: 'desconectado', qr: null, me: null });
+        // Desconectado pelo celular: guarda a sessão antiga e gera novo QR
+        retireAuth();
+        setState({ status: 'desconectado', qr: null, me: null, lastClose });
       } else {
-        setState({ status: 'reconectando', qr: null });
+        setState({ status: 'reconectando', qr: null, lastClose });
       }
-      setTimeout(() => startWhatsApp().catch((e) => logger.error(e)), 3000);
+      clearTimeout(reconnectTimer);
+      reconnectTimer = setTimeout(() => startWhatsApp().catch((e) => logger.error(e)), code === DisconnectReason.loggedOut ? 1000 : 3000);
     }
   });
 
@@ -174,7 +213,7 @@ export async function logoutWhatsApp() {
   try {
     await sock?.logout();
   } catch {
-    fs.rmSync(AUTH_DIR, { recursive: true, force: true });
+    retireAuth();
   }
 }
 
