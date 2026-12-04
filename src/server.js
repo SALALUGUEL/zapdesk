@@ -331,6 +331,11 @@ app.post('/api/chats/:id/messages/:mid/edit', auth, wrap(async (req, res) => {
   res.json(getMessage(m.id));
 }));
 const MIME_BY_EXT = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4', mov: 'video/quicktime', '3gp': 'video/3gpp', ogg: 'audio/ogg; codecs=opus', opus: 'audio/ogg; codecs=opus', mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', amr: 'audio/amr', pdf: 'application/pdf', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', txt: 'text/plain', csv: 'text/csv', zip: 'application/zip' };
+app.post('/api/chats/:id/messages/:mid/redownload', auth, wrap(async (req, res) => {
+  const m = db.prepare('SELECT id FROM messages WHERE id = ? AND chat_id = ?').get(String(req.params.mid), req.params.id);
+  if (!m) throw new Error('Mensagem não encontrada');
+  res.json(await wa.redownload(m.id));
+}));
 app.post('/api/chats/:id/messages/:mid/forward', auth, wrap(async (req, res) => {
   const chat = getChat(req.params.id);
   if (!chat) throw new Error('Conversa não encontrada');

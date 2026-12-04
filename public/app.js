@@ -549,10 +549,10 @@ function mediaHtml(m) {
     if (m.type === 'image' && src) media = `<a href="${src}" target="_blank" data-view="image"><img src="${src}" loading="lazy"></a><button type="button" class="print-btn" data-print="${src}" data-kind="image" title="Imprimir esta foto">🖨️ Imprimir</button>`;
     else if (m.type === 'gif' && src) media = `<video class="gif" src="${src}" autoplay loop muted playsinline data-view="video"></video>`;
     else if (m.type === 'sticker' && src) media = `<img class="sticker" src="${src}" loading="lazy">`;
-    else if (m.type === 'audio' && src) media = `<audio controls preload="none" src="${src}"></audio>`;
+    else if (m.type === 'audio' && src) media = `<audio controls preload="metadata" src="${src}"></audio><a class="media-dl" href="${src}&name=audio.${(m.media_file.split('.').pop() || 'ogg')}&dl=1">⬇️ baixar áudio</a>`;
     else if (m.type === 'video' && src) media = `<video controls playsinline preload="metadata" src="${src}"></video>`;
     else if (m.type === 'document' && src) media = `<a class="doc" target="_blank" rel="noopener" href="${src}&name=${encodeURIComponent(m.media_name || 'arquivo')}">📄 ${esc(m.media_name || 'arquivo')}</a><button type="button" class="print-btn" data-print="${src}&name=${encodeURIComponent(m.media_name || 'arquivo')}" data-kind="${printKind(m.media_name)}" title="Imprimir este arquivo">🖨️ Imprimir</button>`;
-    else if (m.type !== 'text' && !src) media = `<em class="muted">[${{ image: 'Imagem', audio: 'Áudio', video: 'Vídeo', gif: 'GIF', document: 'Documento', sticker: 'Figurinha' }[m.type] || 'Mídia'} não disponível]</em>`;
+    else if (m.type !== 'text' && !src) media = `<em class="muted">[${{ image: 'Imagem', audio: 'Áudio', video: 'Vídeo', gif: 'GIF', document: 'Documento', sticker: 'Figurinha' }[m.type] || 'Mídia'} não disponível]</em>${!m.from_me && m.chat_id ? ` <button type="button" class="btn small" data-redl="${esc(m.id)}">🔄 Baixar de novo</button>` : ''}`;
     return media;
 }
 function buildMessage(m) {
@@ -1679,6 +1679,26 @@ $('#messages').addEventListener('click', openViewer);
 $('#teamMsgs').addEventListener('click', openViewer); // fotos e vídeos do chat interno também abrem aqui
 $('#viewerDlg').addEventListener('click', (e) => { if (e.target.id === 'viewerBody' || e.target.id === 'viewerDlg') $('#viewerDlg').close(); });
 $('#viewerDlg').addEventListener('close', () => { $('#viewerBody').innerHTML = ''; });
+
+// Mídia que não chegou: baixa de novo do WhatsApp
+$('#messages').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-redl]'); if (!b) return;
+  action(async () => {
+    b.disabled = true; b.textContent = 'Baixando…';
+    try { replaceMessage(await api(chatUrl(`messages/${encodeURIComponent(b.dataset.redl)}/redownload`), { method: 'POST' })); toast('Arquivo baixado'); }
+    finally { if (b.isConnected) { b.disabled = false; b.textContent = '🔄 Baixar de novo'; } }
+  });
+});
+// Áudio/vídeo que o navegador não consegue tocar: avisa e deixa baixar
+document.addEventListener('error', (e) => {
+  const el = e.target;
+  if (!(el instanceof HTMLMediaElement) || el.dataset.failed) return;
+  el.dataset.failed = '1';
+  const note = document.createElement('div');
+  note.className = 'muted media-fail';
+  note.textContent = 'Este navegador não conseguiu tocar. Use "baixar" e abra no computador/celular.';
+  el.after(note);
+}, true);
 
 // ---------------- contatos (cartão de contato) ----------------
 function parseContacts(raw) { try { const v = typeof raw === 'string' ? JSON.parse(raw) : raw; return Array.isArray(v) ? v : []; } catch { return []; } }

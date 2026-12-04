@@ -348,13 +348,14 @@ async function handleIncoming(msg, { history = false } = {}) {
   }
 
   let mediaFile = null;
+  let downloadFailed = false;
   if (media && !history) { // histórico: não baixa fotos/áudios antigos (economiza espaço)
+    rememberMedia(msg);
     try {
-      const buffer = await downloadMediaMessage(msg, 'buffer', {}, { logger, reuploadRequest: sock.updateMediaMessage });
-      mediaFile = `${msg.key.id.replace(/[^a-zA-Z0-9_-]/g, '')}.${mimeExt(media.mimetype)}`;
-      fs.writeFileSync(path.join(MEDIA_DIR, mediaFile), buffer);
+      mediaFile = await downloadTo(msg, media);
     } catch (err) {
-      logger.warn({ err }, 'falha ao baixar mídia');
+      downloadFailed = true;
+      logger.warn({ err: err?.message }, 'falha ao baixar mídia (vai tentar de novo)');
     }
   }
 
@@ -410,6 +411,51 @@ async function handleIncoming(msg, { history = false } = {}) {
       ts: Number(msg.messageTimestamp) || Math.floor(Date.now() / 1000),
     },
   });
+  if (downloadFailed) retryDownload(msg.key.id);
+}
+
+// ---------- baixar fotos/áudios/arquivos recebidos (com novas tentativas) ----------
+// A mensagem original fica guardada 7 dias para poder baixar de novo se a primeira tentativa
+// falhar (internet oscilou, servidor reiniciando…) ou se a pessoa clicar em "Baixar de novo".
+db.exec('CREATE TABLE IF NOT EXISTS wa_media (id TEXT PRIMARY KEY, msg BLOB NOT NULL, ts INTEGER NOT NULL)');
+db.prepare('DELETE FROM wa_media WHERE ts < ?').run(Math.floor(Date.now() / 1000) - 7 * 86400);
+function rememberMedia(msg) {
+  try {
+    db.prepare('INSERT OR REPLACE INTO wa_media (id, msg, ts) VALUES (?, ?, ?)')
+      .run(msg.key.id, Buffer.from(proto.WebMessageInfo.encode(msg).finish()), Math.floor(Date.now() / 1000));
+  } catch (err) { logger.warn({ err: err?.message }, 'falha ao guardar mensagem com mídia'); }
+}
+async function downloadTo(msg, media) {
+  const buffer = await downloadMediaMessage(msg, 'buffer', {}, { logger, reuploadRequest: sock.updateMediaMessage });
+  if (!buffer?.length) throw new Error('arquivo vazio');
+  const file = `${msg.key.id.replace(/[^a-zA-Z0-9_-]/g, '')}.${mimeExt(media.mimetype)}`;
+  fs.writeFileSync(path.join(MEDIA_DIR, file), buffer);
+  return file;
+}
+/** Baixa de novo a mídia de uma mensagem recebida. Devolve a mensagem atualizada. */
+export async function redownload(id) {
+  requireConnected();
+  const row = db.prepare('SELECT msg FROM wa_media WHERE id = ?').get(id);
+  if (!row) throw new Error('Não dá mais para baixar este arquivo (passou de 7 dias ou chegou antes desta função existir). Peça para o cliente mandar de novo.');
+  const msg = proto.WebMessageInfo.decode(row.msg);
+  const content = normalizeMessageContent(msg.message);
+  const media = content?.[getContentType(content)];
+  const file = await downloadTo(msg, media);
+  db.prepare('UPDATE messages SET media_file = ? WHERE id = ?').run(file, id);
+  const message = db.prepare('SELECT m.*, u.name AS user_name FROM messages m LEFT JOIN users u ON u.id = m.user_id WHERE m.id = ?').get(id);
+  if (message) bus.emit('msg-update', { chatId: message.chat_id, message });
+  return message;
+}
+function retryDownload(id, attempt = 0) {
+  const waits = [15, 60, 300]; // segundos
+  if (attempt >= waits.length) return;
+  setTimeout(async () => {
+    try {
+      if (db.prepare('SELECT media_file FROM messages WHERE id = ?').get(id)?.media_file) return;
+      await redownload(id);
+      logger.warn({ id }, 'mídia baixada na nova tentativa');
+    } catch { retryDownload(id, attempt + 1); }
+  }, waits[attempt] * 1000).unref();
 }
 
 const groupNames = new Map();

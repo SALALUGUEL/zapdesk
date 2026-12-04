@@ -555,4 +555,7 @@ dialog.viewer::backdrop { background: rgba(0,0,0,.92); }
 .msg.team-in img, .msg.team-out img { max-width: 100%; border-radius: 8px; display: block; }
 .msg.team-in video, .msg.team-out video { max-width: 100%; border-radius: 8px; }
 
-.ticks.failed { color: #c0392b; font-weight: 700; cursor: help; }
+.ticks.failed { color: #c0392b; font-weight: 700; cursor: help; white-space: nowrap; display: inline-block; letter-spacing: 0; }
+
+.media-dl { display: inline-block; font-size: 12px; margin: 2px 0 0 4px; color: var(--green-dark); }
+.media-fail { font-size: 12px; margin-top: 2px; }
