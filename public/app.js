@@ -2207,3 +2207,35 @@ $('#themeGrid').addEventListener('click', (e) => {
   localStorageSet('theme', b.dataset.themeOpt); applyTheme(); syncThemeIcon();
 });
 applyTheme();
+
+// ---------------- largura da lista de conversas (arrastar a borda) ----------------
+(() => {
+  const KEY = 'zapdesk_list_w';
+  const DEFAULT = 340;
+  const clamp = (w) => Math.round(Math.min(Math.max(w, 240), Math.max(260, Math.min(720, window.innerWidth - 84 - 420))));
+  const apply = (w) => document.documentElement.style.setProperty('--list-w', `${clamp(w)}px`);
+  let saved = DEFAULT;
+  try { saved = Number(localStorage.getItem(KEY)) || DEFAULT; } catch { /* sem armazenamento */ }
+  apply(saved);
+  const handle = $('#listResizer');
+  if (!handle) return;
+  handle.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    handle.setPointerCapture(e.pointerId);
+    document.body.classList.add('resizing');
+    const left = $('.sidebar').getBoundingClientRect().left;
+    const move = (ev) => apply(ev.clientX - left);
+    const up = () => {
+      document.body.classList.remove('resizing');
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', up);
+      handle.removeEventListener('pointercancel', up);
+      try { localStorage.setItem(KEY, String(parseInt(getComputedStyle(document.documentElement).getPropertyValue('--list-w'), 10))); } catch { /* ok */ }
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', up);
+    handle.addEventListener('pointercancel', up);
+  });
+  handle.addEventListener('dblclick', () => { apply(DEFAULT); try { localStorage.removeItem(KEY); } catch { /* ok */ } });
+  window.addEventListener('resize', () => { let w = DEFAULT; try { w = Number(localStorage.getItem(KEY)) || DEFAULT; } catch { /* ok */ } apply(w); });
+})();

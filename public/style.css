@@ -590,3 +590,15 @@ dialog.viewer::backdrop { background: rgba(0,0,0,.92); }
 .wg-crew .member-list { max-height: 200px; overflow: auto; background: var(--panel); }
 /* ✓✓ azul de lida também no modo escuro (a regra do tema deixava cinza) */
 .ticks.read, [data-theme="dark"] .ticks.read { color: #1d9bf0; }
+
+/* Largura da lista de conversas ajustável (arrastar a borda) */
+@media (min-width: 801px) {
+  .app { grid-template-columns: 84px var(--list-w, 340px) minmax(0, 1fr); }
+  .sidebar { position: relative; }
+  .list-resizer { position: absolute; top: 0; right: -5px; width: 10px; height: 100%; cursor: col-resize; z-index: 5; touch-action: none; }
+  .list-resizer::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 2px; background: transparent; transition: background .15s; }
+  .list-resizer:hover::after, body.resizing .list-resizer::after { background: var(--green-dark); }
+  body.resizing { cursor: col-resize; user-select: none; }
+  body.resizing iframe, body.resizing video { pointer-events: none; }
+}
+@media (max-width: 800px) { .list-resizer { display: none; } }
