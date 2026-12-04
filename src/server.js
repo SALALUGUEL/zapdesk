@@ -736,15 +736,17 @@ app.delete('/api/quick-replies/:id', auth, admin, (req, res) => {
 
 // ---------- usuários ----------
 app.get('/api/users', auth, (req, res) => {
-  res.json(db.prepare('SELECT id, name, username, role, active FROM users ORDER BY name').all()
+  res.json(db.prepare('SELECT id, name, username, role, active, phone FROM users ORDER BY name').all()
     .map((u) => ({ ...u, departments: userDepartments(u.id) })));
 });
 app.post('/api/users', auth, admin, (req, res) => {
-  const { name, username, password, role } = req.body || {};
+  const { name, username, password, role, phone } = req.body || {};
   if (!name || !username || !password) return res.status(400).json({ error: 'Preencha nome, usuário e senha' });
+  const ph = normPhone(phone);
+  if (phone && ph.length < 12) return res.status(400).json({ error: 'WhatsApp do usuário: informe o número com DDD' });
   try {
-    db.prepare('INSERT INTO users (name, username, password_hash, role) VALUES (?, ?, ?, ?)')
-      .run(String(name).trim(), String(username).trim().toLowerCase(), bcrypt.hashSync(String(password), 10), role === 'admin' ? 'admin' : 'agent');
+    db.prepare('INSERT INTO users (name, username, password_hash, role, phone) VALUES (?, ?, ?, ?, ?)')
+      .run(String(name).trim(), String(username).trim().toLowerCase(), bcrypt.hashSync(String(password), 10), role === 'admin' ? 'admin' : 'agent', ph || null);
     res.json({ ok: true });
   } catch {
     res.status(400).json({ error: 'Esse usuário já existe' });
@@ -754,8 +756,13 @@ app.patch('/api/users/:id', auth, (req, res) => {
   const id = Number(req.params.id);
   const isSelf = id === req.user.id;
   if (!isSelf && req.user.role !== 'admin') return res.status(403).json({ error: 'Apenas administradores' });
-  const { name, password, role, active } = req.body || {};
+  const { name, password, role, active, phone } = req.body || {};
   if (name) db.prepare('UPDATE users SET name = ? WHERE id = ?').run(String(name).trim(), id);
+  if (phone !== undefined) {
+    const ph = normPhone(phone);
+    if (phone && ph.length < 12) return res.status(400).json({ error: 'Informe o WhatsApp com DDD' });
+    db.prepare('UPDATE users SET phone = ? WHERE id = ?').run(ph || null, id);
+  }
   if (password) {
     db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(bcrypt.hashSync(String(password), 10), id);
     db.prepare('DELETE FROM sessions WHERE user_id = ? AND ? = 0').run(id, isSelf ? 1 : 0);

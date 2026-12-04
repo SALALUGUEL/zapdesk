@@ -1528,9 +1528,10 @@ async function renderUsers() {
   state.users = await api('/api/users');
   state.departments = await api('/api/departments');
   const depts = state.departments.filter((d) => d.active);
-  $('#usersTable').innerHTML = '<tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th>Setores <small class="muted">(nenhum = todos)</small></th><th></th></tr>' + state.users.map((u) => `
+  $('#usersTable').innerHTML = '<tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th>WhatsApp</th><th>Setores <small class="muted">(nenhum = todos)</small></th><th></th></tr>' + state.users.map((u) => `
     <tr class="${u.active ? '' : 'inactive'}">
       <td>${esc(u.name)}</td><td>${esc(u.username)}</td><td>${u.role === 'admin' ? 'Admin' : 'Atendente'}</td>
+      <td><button class="btn small" data-act="phone" data-id="${u.id}" data-phone="${esc(u.phone || '')}" title="WhatsApp do atendente (para adicionar em grupos)">${u.phone ? esc(fmtPhone(u.phone)) : '📱 Cadastrar'}</button></td>
       <td>${depts.map((d) => `<button type="button" class="dept-toggle ${u.departments?.includes(d.id) ? 'on' : ''}" data-user="${u.id}" data-dept="${d.id}">${esc(d.name.split(' (')[0])}</button>`).join('')}</td>
       <td class="row">
         <button class="btn small" data-act="name" data-id="${u.id}" data-name="${esc(u.name)}">Nome</button>
@@ -1557,6 +1558,9 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
       await api(`/api/users/${b.dataset.id}`, { method: 'PATCH', body: { name: name.trim() } });
       if (Number(b.dataset.id) === state.me.id) { state.me.name = name.trim(); $('#meName').textContent = state.me.name; }
     }
+  } else if (b.dataset.act === 'phone') {
+    const phone = prompt('WhatsApp deste usuário, com DDD (ex.: 65 99999-1234).\nUsado para adicionar a pessoa em grupos do WhatsApp. Deixe vazio para apagar.', b.dataset.phone ? fmtPhone(b.dataset.phone) : '');
+    if (phone !== null) await api(`/api/users/${b.dataset.id}`, { method: 'PATCH', body: { phone: phone.trim() } });
   } else if (b.dataset.act === 'pass') {
     const password = prompt('Nova senha:');
     if (password) await api(`/api/users/${b.dataset.id}`, { method: 'PATCH', body: { password } });
@@ -1942,8 +1946,24 @@ async function openWaGroup() {
   catch (e) { $('#wgBody').innerHTML = `<p>${esc(e.message)}</p>`; }
 }
 // Conversa de grupo: membros + adicionar números
+// Atendentes que podem entrar no grupo (com WhatsApp cadastrado e que ainda não estão nele)
+function teamForGroup(g) {
+  const inGroup = new Set(g.participants.map((p) => p.phone).filter(Boolean));
+  const users = (state.groupUsers || []).filter((u) => u.active);
+  if (!users.length) return '<p class="muted">Nenhum usuário encontrado.</p>';
+  return users.map((u) => {
+    const already = u.phone && inGroup.has(u.phone);
+    const hint = !u.phone ? 'sem WhatsApp cadastrado' : already ? 'já está no grupo' : fmtPhone(u.phone);
+    return `<label class="member ${!u.phone || already ? 'off' : ''}"><input type="checkbox" data-wgteam="${esc(u.phone || '')}" ${!u.phone || already ? 'disabled' : ''}>
+      <span class="avatar sm">${esc(u.name.slice(0, 1).toUpperCase())}</span>
+      <span class="member-name">${esc(u.name)} <small class="muted">${esc(hint)}</small></span></label>`;
+  }).join('') + (users.some((u) => !u.phone) ? `<p class="muted" style="font-size:12px;margin:4px 2px">${state.me.role === 'admin' ? 'Para quem está "sem WhatsApp cadastrado": Ajustes → Usuários → 📱 Cadastrar.' : 'Quem está "sem WhatsApp cadastrado" precisa que um administrador cadastre o número em Ajustes → Usuários.'}</p>` : '');
+}
 async function renderWaGroup(jid, notice) {
-  const g = await api(`/api/wa-groups/${encodeURIComponent(jid)}`);
+  const [g, users] = await Promise.all([api(`/api/wa-groups/${encodeURIComponent(jid)}`), api('/api/users').catch(() => [])]);
+  state.groupUsers = users;
+  const byPhone = new Map(users.filter((u) => u.phone).map((u) => [u.phone, u.name]));
+  for (const p of g.participants) if (!p.me && byPhone.has(p.phone)) p.name = `${byPhone.get(p.phone)} (equipe)`;
   const isAdm = state.me.role === 'admin';
   $('#wgTitle').textContent = g.name;
   $('#wgBody').innerHTML = `
@@ -1951,6 +1971,10 @@ async function renderWaGroup(jid, notice) {
     ${g.me_admin ? '' : '<div class="wg-warn">⚠️ O número da empresa <b>não é administrador</b> deste grupo. Para adicionar pessoas, peça para um administrador do grupo tornar o número da empresa admin.</div>'}
     <label><strong>Adicionar membros</strong>
       <textarea id="wgPeople" rows="3" placeholder="Um número por linha, com DDD. Ex.:\n65 99999-1234\n65 98888-4321" ${g.me_admin ? '' : 'disabled'}></textarea></label>
+    ${g.me_admin ? `<details class="wg-team" ${state.wgTeamOpen ? 'open' : ''}>
+      <summary>👥 Adicionar da equipe (usuários do ZapDesk)</summary>
+      <div class="member-list" id="wgTeamList">${teamForGroup(g)}</div>
+    </details>` : ''}
     <label class="row" style="gap:6px;font-size:13px"><input type="checkbox" id="wgInvite" checked> Se a pessoa não permitir ser adicionada, mandar o link de convite no privado</label>
     <div class="row wrap" style="justify-content:space-between">
       <button type="button" class="btn" id="wgLink">🔗 Copiar link de convite</button>
@@ -1966,8 +1990,10 @@ async function renderWaGroup(jid, notice) {
           ${p.admin ? `<button type="button" class="btn small" data-wg="demote" data-pid="${esc(p.id)}" title="Tirar de administrador">⬇️</button>` : `<button type="button" class="btn small" data-wg="promote" data-pid="${esc(p.id)}" title="Tornar administrador">⭐</button>`}
           <button type="button" class="btn small danger" data-wg="remove" data-pid="${esc(p.id)}" title="Remover do grupo">✕</button></span>` : ''}
       </div>`).join('')}</div>`;
+  $('#wgBody .wg-team')?.addEventListener('toggle', (e) => { state.wgTeamOpen = e.target.open; });
   $('#wgAdd').onclick = () => action(async () => {
-    const people = $('#wgPeople').value.split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean);
+    const team = [...$$('#wgTeamList [data-wgteam]:checked')].map((c) => c.dataset.wgteam);
+    const people = [...$('#wgPeople').value.split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean), ...team];
     if (!people.length) return $('#wgPeople').focus();
     $('#wgAdd').disabled = true; $('#wgAdd').textContent = 'Adicionando…';
     try {

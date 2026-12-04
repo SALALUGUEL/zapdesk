@@ -579,3 +579,9 @@ dialog.viewer::backdrop { background: rgba(0,0,0,.92); }
 .md-info small { font-size: 12px; }
 .md-info audio { height: 32px; max-width: 100%; margin-top: 2px; }
 @media (max-width: 600px) { .md-bar .btn { flex: 1; } }
+
+.wg-team { border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }
+.wg-team summary { cursor: pointer; font-weight: 600; color: var(--green-dark); }
+.wg-team .member-list { margin-top: 6px; max-height: 220px; overflow: auto; }
+.wg-team .member.off { opacity: .55; }
+[data-theme="dark"] .wg-team summary { color: #6fdcca; }

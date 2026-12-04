@@ -148,6 +148,7 @@ if (!msgCols.includes('contacts')) db.exec('ALTER TABLE messages ADD COLUMN cont
 if (!msgCols.includes('send_error')) db.exec('ALTER TABLE messages ADD COLUMN send_error TEXT');
 // Status do atendente escolhido por ele: online | ausente | offline
 if (!db.prepare('PRAGMA table_info(users)').all().map((c) => c.name).includes('presence')) db.exec("ALTER TABLE users ADD COLUMN presence TEXT NOT NULL DEFAULT 'online'");
+if (!db.prepare('PRAGMA table_info(users)').all().map((c) => c.name).includes('phone')) db.exec('ALTER TABLE users ADD COLUMN phone TEXT'); // WhatsApp do atendente (para pôr em grupos)
 if (!chatCols.includes('sup_alerted')) db.exec('ALTER TABLE chats ADD COLUMN sup_alerted INTEGER NOT NULL DEFAULT 0');
 // Nome digitado pela equipe: não é trocado pelo nome do perfil do WhatsApp
 // Controle das mensagens automáticas do dia (almoço, fim de expediente, fora do horário)
