@@ -145,6 +145,7 @@ for (const col of ['quoted_id', 'quoted_body', 'reaction']) if (!msgCols.include
 for (const col of ['deleted', 'edited_at', 'forwarded']) if (!msgCols.includes(col)) db.exec(`ALTER TABLE messages ADD COLUMN ${col} INTEGER`);
 // Cartões de contato enviados/recebidos: JSON [{ name, phones: ['5565…'] }]
 if (!msgCols.includes('contacts')) db.exec('ALTER TABLE messages ADD COLUMN contacts TEXT');
+if (!msgCols.includes('send_error')) db.exec('ALTER TABLE messages ADD COLUMN send_error TEXT');
 // Status do atendente escolhido por ele: online | ausente | offline
 if (!db.prepare('PRAGMA table_info(users)').all().map((c) => c.name).includes('presence')) db.exec("ALTER TABLE users ADD COLUMN presence TEXT NOT NULL DEFAULT 'online'");
 if (!chatCols.includes('sup_alerted')) db.exec('ALTER TABLE chats ADD COLUMN sup_alerted INTEGER NOT NULL DEFAULT 0');

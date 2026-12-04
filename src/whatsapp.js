@@ -98,6 +98,28 @@ function retireAuth() {
   for (const f of olds.slice(0, -3)) fs.rmSync(path.join(parent, f), { recursive: true, force: true });
 }
 
+function markStatus(id, status) {
+  const row = db.prepare('SELECT chat_id, status FROM messages WHERE id = ? AND from_me = 1').get(id);
+  if (!row || (row.status || 0) >= status) return;
+  db.prepare('UPDATE messages SET status = ?, send_error = NULL WHERE id = ?').run(status, id);
+  bus.emit('msg-status', { messageId: id, chatId: row.chat_id, status });
+}
+const SEND_ERRORS = {
+  463: 'o WhatsApp recusou: sessão com este contato desatualizada',
+  479: 'o WhatsApp recusou a mensagem (sessão do aparelho desatualizada)',
+  421: 'o número da empresa está temporariamente limitado pelo WhatsApp',
+  403: 'sem permissão para mandar para este contato/grupo',
+  404: 'contato não encontrado no WhatsApp',
+};
+function markSendError(id, code) {
+  const row = db.prepare('SELECT chat_id, status FROM messages WHERE id = ? AND from_me = 1').get(id);
+  if (!row || (row.status || 0) >= 3) return; // já foi entregue: ignora
+  const msg = `${SEND_ERRORS[code] || 'o WhatsApp não aceitou a mensagem'}${code ? ` (código ${code})` : ''}`;
+  logger.warn({ id, code }, 'mensagem recusada pelo WhatsApp');
+  db.prepare('UPDATE messages SET status = -1, send_error = ? WHERE id = ?').run(msg, id);
+  bus.emit('msg-status', { messageId: id, chatId: row.chat_id, status: -1, error: msg });
+}
+
 /** Desliga com calma (antes de reiniciar o servidor): termina de gravar a sessão. */
 export async function stopWhatsApp() {
   stopping = true;
@@ -187,15 +209,20 @@ export async function startWhatsApp() {
     }
   });
 
-  // Tiques das mensagens enviadas (entregue / lida pelo cliente)
+  // Tiques das mensagens enviadas (enviada / entregue / lida pelo cliente)
   sock.ev.on('messages.update', (updates) => {
     for (const { key, update } of updates) {
       if (!key?.fromMe || update?.status == null) continue;
-      const row = db.prepare('SELECT chat_id, status FROM messages WHERE id = ? AND from_me = 1').get(key.id);
-      if (!row || (row.status || 0) >= update.status) continue;
-      db.prepare('UPDATE messages SET status = ? WHERE id = ?').run(update.status, key.id);
-      bus.emit('msg-status', { messageId: key.id, chatId: row.chat_id, status: update.status });
+      if (update.status === 0) { markSendError(key.id, update.messageStubParameters?.[0]); continue; } // WhatsApp recusou
+      markStatus(key.id, update.status);
     }
+  });
+  // Confirmação do servidor do WhatsApp (✓): a biblioteca não avisa quando dá certo, só quando dá erro
+  sock.ws.on('CB:ack,class:message', (node) => {
+    const { id, error } = node.attrs || {};
+    if (!id) return;
+    if (error) markSendError(id, error);
+    else markStatus(id, 2);
   });
 
   sock.ev.on('messages.upsert', async ({ messages }) => {

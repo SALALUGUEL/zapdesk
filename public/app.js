@@ -119,10 +119,12 @@ async function start() {
     }
   });
   socket.on('chat-request', () => loadRequests());
-  socket.on('msg-status', ({ messageId, chatId, status }) => {
+  socket.on('msg-status', ({ messageId, chatId, status, error }) => {
     if (state.current?.id !== chatId) return;
     const t = $(`[data-mid="${CSS.escape(messageId)}"] .ticks`);
-    if (t) t.outerHTML = ticks(status);
+    if (t) t.outerHTML = ticks(status, error);
+    const m = state.msgById?.get(messageId);
+    if (m) { m.status = status; m.send_error = error || null; }
   });
   socket.on('msg-update', ({ chatId, message }) => { if (state.current?.id === chatId) replaceMessage(message); });
   socket.on('reaction', ({ messageId, chatId, reaction }) => {
@@ -584,7 +586,7 @@ function buildMessage(m) {
       ${m.quoted_body ? `<div class="quote">${esc(m.quoted_body)}</div>` : ''}
       ${media}
       ${m.body && !(m.type === 'contact' && m.contacts) ? `<div class="body">${fmt(m.body)}</div>` : ''}
-      <div class="ts">${m.edited_at ? '<span class="edited">editada · </span>' : ''}${fullTime(m.ts)}${m.from_me && !m.id.startsWith('sys-') ? ticks(m.status) : ''}</div>
+      <div class="ts">${m.edited_at ? '<span class="edited">editada · </span>' : ''}${fullTime(m.ts)}${m.from_me && !m.id.startsWith('sys-') ? ticks(m.status, m.send_error) : ''}</div>
       ${m.reaction ? `<span class="reaction">${esc(m.reaction)}</span>` : ''}`;
   }
   return div;
@@ -2017,8 +2019,9 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#emo
 $('#composer').appendChild($('#emojiPanel')); // painel de emojis fica logo acima da caixa de texto
 
 // Tiques das mensagens enviadas: ✓ enviada, ✓✓ entregue, ✓✓ azul lida
-function ticks(status) {
+function ticks(status, error) {
   const st = Number(status || 0);
+  if (st < 0) return ` <span class="ticks failed" title="Não enviada: ${esc(error || 'o WhatsApp recusou')}. Copie o texto e mande de novo.">⚠️ não enviada</span>`;
   const label = st >= 4 ? 'Lida pelo cliente' : st === 3 ? 'Entregue' : st === 2 ? 'Enviada' : 'Enviando…';
   return ` <span class="ticks ${st >= 4 ? 'read' : ''}" title="${label}">${st >= 3 ? '✓✓' : st === 2 ? '✓' : '🕓'}</span>`;
 }
