@@ -15,7 +15,7 @@ Legenda: ✅ concluída · 🟡 parcial (base pronta) · ⏳ não iniciada
 | 009 Comercial e reservas | 🟡 | Cotação no painel, pedido de reserva, envio da proposta pelo WhatsApp |
 | 010 Aprovação humana | ✅ | Painel de decisão, justificativa, versões congeladas, histórico |
 | 011 Checkout e gateways | 🟡 | Adaptadores, webhook assinado e idempotente, modo demo. Gateways reais aguardam contrato |
-| 012 Frota | ⏳ | Cadastro de modelos já existe no catálogo; placas e manutenções pendentes |
+| 012 Frota | ⏸️ Adiada (decisão da empresa) | Cadastro de modelos já existe no catálogo; placas e manutenções ficam para depois |
 | 013 Contratos | ⏳ | — |
 | 014 Segurança e LGPD | 🟡 | Cabeçalhos HTTP, auditoria, permissões. Faltam hash de sessão, CSRF e retenção |
 | 015 Testes integrados | 🟡 | 18 testes unitários e de fluxo + teste de navegador (Playwright) |
@@ -128,4 +128,4 @@ Navegador: atendente salva arquivo da conversa como CNH, repetido é recusado, P
 - O backup automático não inclui `data/docs/`.
 
 ### Próximo passo
-Missão 012 — Frota.
+Missão 012 (Frota) foi adiada a pedido da empresa. Próximas: LION FLOW (editor do robô) e Lion cotando no WhatsApp.
