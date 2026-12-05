@@ -602,3 +602,12 @@ dialog.viewer::backdrop { background: rgba(0,0,0,.92); }
   body.resizing iframe, body.resizing video { pointer-events: none; }
 }
 @media (max-width: 800px) { .list-resizer { display: none; } }
+
+/* relatórios: filtros */
+.rep-filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; }
+.rep-filters label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.rep-filters select, .rep-filters input { min-width: 130px; }
+.rep-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.rep-custom.hidden { display: none; }
+.rep-list { max-height: 420px; overflow: auto; }
+@media (max-width: 760px) { .rep-filters label { flex: 1 1 45%; } .rep-filters select, .rep-filters input { min-width: 0; width: 100%; } }

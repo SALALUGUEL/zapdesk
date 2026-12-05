@@ -544,7 +544,23 @@ app.post('/api/supervisor/tickets/:id/evaluate', auth, admin, wrap(async (req, r
 }));
 
 // ---------- relatórios e acessos ----------
-app.get('/api/reports', auth, admin, (req, res) => res.json(report(req.query.days)));
+// Filtros do relatório: days (atalho) ou from/to (AAAA-MM-DD, horário de Cuiabá), user, dept
+function reportFilters(q) {
+  const day = (s, end) => (/^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) ? Math.floor(new Date(`${s}T${end ? '23:59:59' : '00:00:00'}-04:00`).getTime() / 1000) : null);
+  return { days: q.days, from: day(q.from, false), to: day(q.to, true), user: q.user || null, dept: q.dept ?? null };
+}
+app.get('/api/reports', auth, admin, (req, res) => res.json(report(reportFilters(req.query))));
+// Planilha (abre no Excel): lista de atendimentos com os mesmos filtros
+app.get('/api/reports.csv', auth, admin, (req, res) => {
+  const r = report(reportFilters(req.query));
+  const fmt = (s) => (s ? new Date(s * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba' }) : '');
+  const mins = (s) => (s == null ? '' : String(Math.round(s / 60)));
+  const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const lines = [['Aberto em', 'Finalizado em', 'Cliente', 'Telefone', 'Setor', 'Atendente', '1ª resposta (min)', 'Duração (min)', 'Nota'].map(cell).join(';')];
+  for (const t of r.lista) lines.push([fmt(t.opened_at), fmt(t.closed_at), t.cliente, t.phone, t.setor || 'Sem setor', t.atendente || '', mins(t.primeira_resposta), mins(t.duracao), t.rating ?? ''].map(cell).join(';'));
+  res.attachment(`relatorio-atendimentos-${new Date().toISOString().slice(0, 10)}.csv`);
+  res.type('text/csv; charset=utf-8').send(`\ufeff${lines.join('\r\n')}`);
+});
 app.get('/api/logins', auth, admin, (req, res) => {
   res.json(db.prepare(`SELECT e.*, u.name AS user_name FROM login_events e LEFT JOIN users u ON u.id = e.user_id
     ORDER BY e.id DESC LIMIT 150`).all());

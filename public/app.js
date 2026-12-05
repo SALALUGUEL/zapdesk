@@ -1313,23 +1313,117 @@ function showPane(id) {
 // ---------------- relatórios ----------------
 const dur = (s) => (s == null ? '—' : s < 60 ? `${s}s` : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)}h${String(Math.round((s % 3600) / 60)).padStart(2, '0')}`);
 const kpi = (v, l, alertOn) => `<div class="kpi ${alertOn ? 'alert' : ''}"><b>${v ?? 0}</b><span>${l}</span></div>`;
+// datas no horário de Cuiabá (AAAA-MM-DD)
+const ymd = (d) => new Date(d).toLocaleDateString('en-CA', { timeZone: 'America/Cuiaba' });
+function repRange() {
+  const v = $('#repPeriod').value;
+  const today = ymd(Date.now());
+  const [y, m] = today.split('-').map(Number);
+  const pad = (n) => String(n).padStart(2, '0');
+  const lastDay = (yy, mm) => new Date(Date.UTC(yy, mm, 0)).getUTCDate();
+  if (v === 'today') return { from: today, to: today };
+  if (v === 'yesterday') { const d = ymd(Date.now() - 86400000); return { from: d, to: d }; }
+  if (v === 'month') return { from: `${y}-${pad(m)}-01`, to: today };
+  if (v === 'lastmonth') { const py = m === 1 ? y - 1 : y; const pm = m === 1 ? 12 : m - 1; return { from: `${py}-${pad(pm)}-01`, to: `${py}-${pad(pm)}-${lastDay(py, pm)}` }; }
+  if (v === 'custom') return { from: $('#repFrom').value || today, to: $('#repTo').value || today };
+  return { from: ymd(Date.now() - (Number(v) - 1) * 86400000), to: today };
+}
+function repQuery() {
+  const r = repRange();
+  const q = new URLSearchParams({ from: r.from, to: r.to });
+  if ($('#repUser').value) q.set('user', $('#repUser').value);
+  if ($('#repDept').value !== '') q.set('dept', $('#repDept').value);
+  return q;
+}
+const brDate = (s) => s.split('-').reverse().join('/');
+function repFilterText() {
+  const r = repRange();
+  const parts = [r.from === r.to ? `Dia ${brDate(r.from)}` : `De ${brDate(r.from)} até ${brDate(r.to)}`];
+  if ($('#repUser').value) parts.push(`Atendente: ${$('#repUser').selectedOptions[0].text}`);
+  if ($('#repDept').value !== '') parts.push(`Setor: ${$('#repDept').selectedOptions[0].text}`);
+  return parts.join(' · ');
+}
+function fillRepSelects() {
+  const keepU = $('#repUser').value, keepD = $('#repDept').value;
+  $('#repUser').innerHTML = '<option value="">Todos</option>' + (state.users || []).filter((u) => u.active !== 0).map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('');
+  $('#repDept').innerHTML = '<option value="">Todos</option>' + (state.departments || []).map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join('') + '<option value="0">Sem setor</option>';
+  $('#repUser').value = keepU; $('#repDept').value = keepD;
+}
+const fmtDT = (s) => (s ? new Date(s * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
+let lastReport = null;
+function repTables(r) {
+  const t = r.totals;
+  return {
+    users: '<tr><th>Atendente</th><th class="num">Finalizados</th><th class="num">1ª resposta</th><th class="num">Duração média</th><th class="num">Nota cliente</th><th class="num">Avaliações</th><th class="num">Nota IA</th></tr>'
+      + (r.porAtendente.map((u) => `<tr><td>${esc(u.name)}</td><td class="num">${u.finalizados || 0}</td><td class="num">${dur(u.primeira_resposta)}</td><td class="num">${dur(u.duracao)}</td><td class="num">${u.nota ?? '—'}</td><td class="num">${u.avaliacoes || 0}</td><td class="num">${u.nota_ia ?? '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">Nenhum atendente.</td></tr>'),
+    depts: '<tr><th>Setor</th><th class="num">Finalizados</th><th class="num">1ª resposta</th><th class="num">Duração média</th><th class="num">Nota</th></tr>'
+      + (r.porSetor.map((d) => `<tr><td>${esc(d.name)}</td><td class="num">${d.finalizados}</td><td class="num">${dur(d.primeira_resposta)}</td><td class="num">${dur(d.duracao)}</td><td class="num">${d.nota ?? '—'}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nenhum atendimento finalizado no período.</td></tr>'),
+    totals: [[t.abertos || 0, 'atendimentos abertos'], [t.finalizados || 0, 'finalizados'], [dur(t.primeira_resposta), '1ª resposta (média)'], [dur(t.duracao), 'duração média'], [t.nota ?? '—', `nota média (${t.avaliacoes || 0} avaliações)`]],
+  };
+}
+function repListRows(list) {
+  return '<tr><th>Aberto em</th><th>Cliente</th><th>Setor</th><th>Atendente</th><th class="num">1ª resposta</th><th class="num">Duração</th><th class="num">Nota</th></tr>'
+    + (list.map((x) => `<tr><td>${fmtDT(x.opened_at)}</td><td>${esc(x.cliente || '')}<br><small class="muted">${esc(x.phone || '')}</small></td><td>${esc(x.setor || 'Sem setor')}</td><td>${esc(x.atendente || '—')}</td><td class="num">${dur(x.primeira_resposta)}</td><td class="num">${x.closed_at ? dur(x.duracao) : '<i>em aberto</i>'}</td><td class="num">${x.rating ? `${x.rating} ★` : '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">Nenhum atendimento com esses filtros.</td></tr>');
+}
+function repFilteredList() {
+  const s = $('#repSearch').value.trim().toLowerCase();
+  const list = lastReport?.lista || [];
+  return s ? list.filter((x) => `${x.cliente} ${x.phone} ${x.atendente} ${x.setor}`.toLowerCase().includes(s)) : list;
+}
+function renderRepList() {
+  const list = repFilteredList();
+  $('#repList').innerHTML = repListRows(list);
+  $('#repListCount').textContent = `(${list.length}${lastReport?.lista.length >= 2000 ? '+' : ''})`;
+}
 async function loadReports() {
-  const r = await api(`/api/reports?days=${$('#repDays').value}`);
+  fillRepSelects();
+  $$('.rep-custom').forEach((l) => l.classList.toggle('hidden', $('#repPeriod').value !== 'custom'));
+  const r = await api(`/api/reports?${repQuery()}`);
+  lastReport = r;
+  $('#repRange').textContent = repFilterText();
   const a = r.agora;
   $('#repNow').innerHTML = kpi(a.na_fila, 'na fila agora') + kpi(a.em_atendimento, 'em atendimento') + kpi(a.escolhendo_setor, 'escolhendo setor')
     + kpi(a.esperando_demais, `esperando há mais de ${r.wait_alert_minutes} min`, a.esperando_demais > 0) + kpi(dur(a.espera_mais_antiga), 'maior espera agora', a.espera_mais_antiga > r.wait_alert_minutes * 60);
-  const t = r.totals;
-  $('#repTotals').innerHTML = kpi(t.abertos, 'atendimentos abertos') + kpi(t.finalizados, 'finalizados') + kpi(dur(t.primeira_resposta), '1ª resposta (média)')
-    + kpi(t.nota ?? '—', `nota média (${t.avaliacoes || 0} avaliações)`);
-  $('#repUsers').innerHTML = '<tr><th>Atendente</th><th class="num">Finalizados</th><th class="num">1ª resposta</th><th class="num">Nota cliente</th><th class="num">Avaliações</th><th class="num">Nota IA</th></tr>'
-    + r.porAtendente.map((u) => `<tr><td>${esc(u.name)}</td><td class="num">${u.finalizados || 0}</td><td class="num">${dur(u.primeira_resposta)}</td><td class="num">${u.nota ?? '—'}</td><td class="num">${u.avaliacoes || 0}</td><td class="num">${u.nota_ia ?? '—'}</td></tr>`).join('');
-  $('#repDepts').innerHTML = '<tr><th>Setor</th><th class="num">Finalizados</th><th class="num">1ª resposta</th><th class="num">Nota</th></tr>'
-    + (r.porSetor.map((d) => `<tr><td>${esc(d.name)}</td><td class="num">${d.finalizados}</td><td class="num">${dur(d.primeira_resposta)}</td><td class="num">${d.nota ?? '—'}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nenhum atendimento finalizado no período.</td></tr>');
+  const tb = repTables(r);
+  $('#repTotals').innerHTML = tb.totals.map(([v, l]) => kpi(v, l)).join('');
+  $('#repUsers').innerHTML = tb.users;
+  $('#repDepts').innerHTML = tb.depts;
   const max = Math.max(1, ...Object.values(r.notas));
   $('#repStars').innerHTML = [5, 4, 3, 2, 1].map((n) => `<div><span>${n} ★</span><i style="width:${((r.notas[n] || 0) / max) * 100}%"></i><span class="num">${r.notas[n] || 0}</span></div>`).join('');
+  renderRepList();
 }
-$('#repDays').onchange = () => loadReports().catch((err) => alert(err.message));
-$('#repRefresh').onclick = () => loadReports().catch((err) => alert(err.message));
+function printReport() {
+  const r = lastReport;
+  if (!r) return;
+  const tb = repTables(r);
+  const list = repFilteredList();
+  const stars = [5, 4, 3, 2, 1].map((n) => `<td>${n} ★: <b>${r.notas[n] || 0}</b></td>`).join('');
+  printHtml(`<!doctype html><html><head><meta charset="utf-8"><title>Relatório de atendimentos</title><style>
+    @page{margin:12mm} body{font:11px/1.4 system-ui,Arial,sans-serif;color:#111;margin:0}
+    header{display:flex;align-items:center;gap:12px;border-bottom:2px solid #b8312b;padding-bottom:8px;margin-bottom:10px}
+    header img{height:42px} header .t{margin-left:auto;text-align:right}
+    h2{font-size:13px;margin:14px 0 6px;color:#b8312b} .k{display:flex;flex-wrap:wrap;gap:6px}
+    .k div{border:1px solid #ccc;border-radius:6px;padding:5px 9px;min-width:90px} .k b{display:block;font-size:15px}
+    table{width:100%;border-collapse:collapse} th,td{border-bottom:1px solid #ddd;padding:3px 5px;text-align:left;vertical-align:top}
+    th{background:#f3f3f3} .num{text-align:right} small{color:#666} tr{break-inside:avoid} .muted{color:#777}
+  </style></head><body><header><img src="${location.origin}/icons/logo-sal.jpg"><img src="${location.origin}/icons/logo-pantanal.png">
+  <div class="t"><b>Relatório de atendimentos</b><br>${esc(repFilterText())}<br>Impresso em ${new Date().toLocaleString('pt-BR')}</div></header>
+  <h2>Resumo do período</h2><div class="k">${tb.totals.map(([v, l]) => `<div><b>${esc(String(v))}</b>${esc(l)}</div>`).join('')}</div>
+  <h2>Por atendente</h2><table>${tb.users}</table>
+  <h2>Por setor</h2><table>${tb.depts}</table>
+  <h2>Notas da pesquisa de satisfação</h2><table><tr>${stars}</tr></table>
+  <h2>Atendimentos (${list.length})</h2><table>${repListRows(list)}</table></body></html>`);
+}
+const repReload = () => loadReports().catch((err) => alert(err.message));
+['#repPeriod', '#repUser', '#repDept', '#repFrom', '#repTo'].forEach((s) => { $(s).onchange = repReload; });
+$('#repRefresh').onclick = repReload;
+$('#repSearch').oninput = renderRepList;
+$('#repPrint').onclick = printReport;
+$('#repCsv').onclick = () => {
+  const q = repQuery();
+  if (state.mediaKey) q.set('k', state.mediaKey);
+  const a = document.createElement('a'); a.href = `/api/reports.csv?${q}`; a.download = ''; document.body.appendChild(a); a.click(); a.remove();
+};
 
 // ---------------- fiscalização ----------------
 const scoreTag = (v, max) => {

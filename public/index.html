@@ -354,9 +354,24 @@
       <div class="table-wrap"><table class="table" id="supTable"></table></div>
     </div>
     <div class="pane hidden" id="paneReports">
-      <div class="row wrap"><label>Período
-        <select id="repDays"><option value="1">Últimas 24 horas</option><option value="7" selected>Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option></select></label>
-        <button type="button" class="btn small" id="repRefresh">Atualizar</button></div>
+      <div class="rep-filters">
+        <label>Período
+          <select id="repPeriod">
+            <option value="today">Hoje</option><option value="yesterday">Ontem</option>
+            <option value="7" selected>Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option>
+            <option value="month">Este mês</option><option value="lastmonth">Mês passado</option><option value="custom">Escolher datas…</option>
+          </select></label>
+        <label class="rep-custom">De <input type="date" id="repFrom" /></label>
+        <label class="rep-custom">Até <input type="date" id="repTo" /></label>
+        <label>Atendente <select id="repUser"><option value="">Todos</option></select></label>
+        <label>Setor <select id="repDept"><option value="">Todos</option></select></label>
+        <div class="rep-actions">
+          <button type="button" class="btn small" id="repRefresh">Atualizar</button>
+          <button type="button" class="btn small" id="repPrint">🖨️ Imprimir</button>
+          <button type="button" class="btn small" id="repCsv">📊 Planilha (Excel)</button>
+        </div>
+      </div>
+      <p class="muted" id="repRange" style="margin:4px 0 8px"></p>
       <div id="repNow" class="kpis"></div>
       <div id="repTotals" class="kpis"></div>
       <h4 class="pane-title">Por atendente</h4>
@@ -365,6 +380,9 @@
       <div class="table-wrap"><table class="table" id="repDepts"></table></div>
       <h4 class="pane-title">Notas da pesquisa de satisfação</h4>
       <div id="repStars" class="stars"></div>
+      <h4 class="pane-title">Atendimentos do período <span class="muted" id="repListCount"></span></h4>
+      <input type="search" id="repSearch" placeholder="Procurar cliente, telefone ou atendente…" style="width:100%;max-width:360px;margin-bottom:6px" />
+      <div class="table-wrap rep-list"><table class="table" id="repList"></table></div>
       <p class="muted">1ª resposta = tempo entre o cliente escrever e um atendente responder. Notas vêm da pesquisa enviada ao finalizar.</p>
     </div>
     <div class="pane hidden" id="paneLogins">
