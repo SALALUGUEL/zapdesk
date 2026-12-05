@@ -23,6 +23,7 @@ import { streamZip } from './zip.js';
 import * as broadcast from './broadcast.js';
 import './lion/index.js'; // migrações dos módulos novos (empresas, preços, reservas)
 import { lionRouter, paymentWebhookHandler } from './lion/routes.js';
+import { crmRouter } from './crm/routes.js';
 import { userPermissions } from './core/permissions.js';
 import { hasColumn } from './core/migrate.js';
 
@@ -733,6 +734,7 @@ app.use('/api/lion', lionRouter({
   sendText: (jid, text) => wa.sendText(jid, text),
   recordOutgoing: (chatId, sent, text, user) => recordMessage({ chatId, incoming: false, message: { id: sent.key.id, from_me: 1, user_id: user.id, type: 'text', body: text, ts: Math.floor(Date.now() / 1000) } }),
 }));
+app.use('/api/crm', crmRouter({ auth }));
 
 // ---------- mensagens agendadas ----------
 app.get('/api/chats/:id/scheduled', auth, (req, res) => {

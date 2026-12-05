@@ -15,7 +15,7 @@
 - Guardar só o hash dos tokens de sessão.
 - Token CSRF nas rotas que alteram dados.
 - Criptografia de documentos pessoais em repouso (LION DOCS).
-- Política de retenção e exclusão (LGPD), registro de consentimento, relatório de dados do titular.
+- Política de retenção automática e relatório de dados do titular (o consentimento de marketing e a anonimização já existem no CRM).
 - Rodar `npm test` no updater **antes** de publicar.
 - Trocar o acesso do updater ao `docker.sock` por um mecanismo restrito.
 
@@ -30,7 +30,7 @@
 
 ```bash
 npm install
-npm test            # 18 testes (motor de preço, aprovação, checkout, webhook, isolamento)
+npm test            # 25 testes (preço, aprovação, checkout, webhook, CRM, isolamento, LGPD)
 ```
 
 Os testes criam um banco temporário próprio e não tocam no `data/` real.

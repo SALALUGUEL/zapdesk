@@ -6,6 +6,7 @@ import * as catalog from './catalog.js';
 import * as resv from './reservations.js';
 import * as pay from './payments.js';
 import { brl } from './pricing.js';
+import { linkReservation } from '../crm/customers.js';
 
 // ---------------------------------------------------------------------------
 // API do módulo comercial (LION PRICE + LION SALES + CHECKOUT).
@@ -56,7 +57,11 @@ export function lionRouter({ auth, sendText, recordOutgoing }) {
 
   // ----- pedidos de reserva -----
   r.get('/reservations', auth, perm('reservas.ver'), wrap((req) => ({ list: resv.listRequests(cid(req), { status: String(req.query.status || ''), q: String(req.query.q || '') }), statuses: resv.STATUS })));
-  r.post('/reservations', auth, wrap((req) => resv.createRequest(cid(req), actor(req), req.body || {})));
+  r.post('/reservations', auth, wrap((req) => {
+    const out = resv.createRequest(cid(req), actor(req), req.body || {});
+    try { linkReservation(cid(req), actor(req), out.id); } catch (err) { console.error('CRM: vínculo da reserva falhou:', err.message); }
+    return out;
+  }));
   r.get('/reservations/:id', auth, perm('reservas.ver'), wrap((req) => resv.requestDetail(cid(req), req.params.id)));
   r.put('/reservations/:id', auth, wrap((req) => resv.updateProposal(cid(req), actor(req), req.params.id, req.body || {})));
   r.post('/reservations/:id/decision', auth, wrap((req) => resv.decide(cid(req), actor(req), req.params.id, req.body?.decision, req.body?.justification)));

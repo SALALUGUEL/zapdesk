@@ -26,3 +26,23 @@ Todas as rotas `/api/lion/*` exigem login (cookie de sessão) e trabalham **só 
 | POST | `/api/payments/webhook/:provider` | assinatura | Webhook do gateway (ver APROVACAO-E-PAGAMENTOS.md) |
 
 Datas são em segundos (Unix). Valores são em centavos.
+
+## CRM — `/api/crm/*`
+
+| Método | Rota | Permissão | Descrição |
+|---|---|---|---|
+| GET | `/api/crm/meta` | crm.ver | Situações do cliente e etapas do funil |
+| GET | `/api/crm/customers?q=&stage=&type=` | crm.ver | Lista/procura (nome, CPF/CNPJ, telefone, e-mail) |
+| POST | `/api/crm/customers` | crm.editar | Cria cliente (`type` pf/pj, `name`, `doc`, `phone`, `email`, CNH, endereço, `consent_marketing`...) |
+| GET | `/api/crm/customers/:id` | crm.ver | Ficha completa: contatos, conversas, condutores, oportunidades, reservas, lembretes, histórico, possíveis duplicados |
+| PUT | `/api/crm/customers/:id` | crm.editar | Altera |
+| POST | `/api/crm/customers/:id/merge` | crm.editar | `{from_id}` une o outro cadastro a este |
+| POST | `/api/crm/customers/:id/anonymize` | admin | `{reason}` LGPD, sem volta |
+| POST | `/api/crm/customers/:id/notes` | crm.editar | `{text}` |
+| POST/PUT | `/api/crm/customers/:id/drivers[/:did]` | crm.editar | Condutores (PJ) |
+| POST | `/api/crm/from-chat` | crm.editar | `{chat_id}` acha ou cria o cliente da conversa |
+| POST | `/api/crm/import-chats` | admin | Importa as conversas individuais |
+| GET | `/api/crm/pipeline?mine=1` | crm.ver | Funil |
+| POST/PUT | `/api/crm/opportunities[/:id]` | crm.editar | `{customer_id, title, value_cents, stage, lost_reason}` |
+| GET/POST | `/api/crm/reminders` | crm.ver / crm.editar | Meus lembretes / criar `{customer_id, text, due_at}` |
+| POST | `/api/crm/reminders/:id/done` | crm.ver | Marca como feito |

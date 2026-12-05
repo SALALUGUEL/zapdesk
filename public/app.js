@@ -2975,3 +2975,252 @@ $('#cpBody').addEventListener('click', async (e) => {
     }
   } catch (err) { alert(err.message); }
 });
+
+// ===================== CRM: clientes, funil e lembretes =====================
+const crm = { meta: null, cur: null };
+const fmtDocJs = (d) => { d = String(d || '').replace(/\D/g, ''); return d.length === 11 ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : d.length === 14 ? d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5') : d; };
+const fmtPhoneJs = (p) => { const d = String(p || ''); const m = /^55(\d{2})(\d{4,5})(\d{4})$/.exec(d); return m ? `(${m[1]}) ${m[2]}-${m[3]}` : d ? `+${d}` : ''; };
+const crmDate = (s) => (s ? s.split('-').reverse().join('/') : '');
+const CRM_ST = { lead: 'st-sched', cliente: 'st-run', inativo: 'st-cancel' };
+
+function crmPane(id) {
+  $$('#crmTabs button').forEach((b) => b.classList.toggle('active', b.dataset.rpane === id || (['crmDetail', 'crmForm'].includes(id) && b.dataset.rpane === 'crmList')));
+  $$('#crmDlg .crm-pane').forEach((p) => p.classList.toggle('hidden', p.id !== id));
+  $('#crmDlg').scrollTop = 0;
+}
+async function openCrm(opts = {}) {
+  try { crm.meta ||= await api('/api/crm/meta'); } catch (err) { return alert(err.message); }
+  if (!$('#crmStage').options.length || $('#crmStage').options.length === 1) $('#crmStage').insertAdjacentHTML('beforeend', Object.entries(crm.meta.stages).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join(''));
+  if (!$('#crmDlg').open) $('#crmDlg').showModal();
+  if (opts.id) return openCrmDetail(opts.id);
+  if (opts.pane === 'crmRem') { crmPane('crmRem'); return loadCrmRem(); }
+  crmPane('crmList'); loadCrmList();
+}
+$('#btnCrm').onclick = () => openCrm();
+$('#crmTabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-rpane]'); if (!b) return;
+  crmPane(b.dataset.rpane);
+  ({ crmList: loadCrmList, crmFunnel: loadCrmFunnel, crmRem: loadCrmRem })[b.dataset.rpane]?.();
+});
+document.addEventListener('click', (e) => { if (e.target.closest('[data-more="crm"]')) { $('#moreDlg').close(); openCrm(); } });
+$('#btnChatCrm').onclick = async () => {
+  const id = state.current?.id || state.current;
+  if (!id) return;
+  if (String(id).endsWith('@g.us')) return alert('Grupos não têm cadastro de cliente.');
+  try { const c = await api('/api/crm/from-chat', { method: 'POST', body: { chat_id: id } }); $('#profileDlg').close(); openCrm({ id: c.id }); }
+  catch (err) { alert(err.message); }
+};
+
+let crmSearchT;
+$('#crmSearch').addEventListener('input', () => { clearTimeout(crmSearchT); crmSearchT = setTimeout(loadCrmList, 300); });
+$('#crmStage').onchange = () => loadCrmList();
+$('#crmType').onchange = () => loadCrmList();
+$('#crmNew').onclick = () => crmEdit(null);
+$('#crmImport').onclick = async () => {
+  if (!confirm('Criar um cadastro de cliente para cada conversa do WhatsApp que ainda não tem?\n(Grupos ficam de fora. Ninguém é duplicado.)')) return;
+  try { const r = await api('/api/crm/import-chats', { method: 'POST' }); toast(`${r.created} cliente(s) importado(s)`); loadCrmList(); } catch (err) { alert(err.message); }
+};
+
+async function loadCrmList() {
+  const qs = new URLSearchParams({ q: $('#crmSearch').value, stage: $('#crmStage').value, type: $('#crmType').value });
+  try {
+    const { list } = await api(`/api/crm/customers?${qs}`);
+    $('#crmTable').innerHTML = `<thead><tr><th>Cliente</th><th>CPF/CNPJ</th><th>WhatsApp</th><th>Cidade</th><th>Situação</th><th>Negócios</th></tr></thead><tbody>${
+      list.map((c) => `<tr class="clickable" data-cid="${c.id}"><td><b>${esc(c.name)}</b>${c.type === 'pj' ? ' <small class="muted">PJ</small>' : ''}${c.trade_name ? `<br><small class="muted">${esc(c.trade_name)}</small>` : ''}</td>
+        <td>${esc(fmtDocJs(c.doc))}</td><td>${esc(fmtPhoneJs(c.phone))}</td><td>${esc([c.city, c.state].filter(Boolean).join('/'))}</td>
+        <td><span class="bc-st ${CRM_ST[c.stage] || ''}">${esc(crm.meta.stages[c.stage] || c.stage)}</span></td>
+        <td>${c.open_opps ? `${c.open_opps} aberto(s)` : ''}${c.reservations ? ` · ${c.reservations} reserva(s)` : ''}</td></tr>`).join('')
+      || '<tr><td colspan="6" class="muted">Nenhum cliente encontrado. Use “Novo cliente” ou, na conversa, 🪪 Ficha → “Abrir cadastro no CRM”.</td></tr>'}</tbody>`;
+  } catch (err) { $('#crmTable').innerHTML = `<tr><td class="error">${esc(err.message)}</td></tr>`; }
+}
+$('#crmTable').addEventListener('click', (e) => { const tr = e.target.closest('[data-cid]'); if (tr) openCrmDetail(tr.dataset.cid); });
+
+function crmEdit(c) {
+  const v = (k) => esc(c?.[k] ?? '');
+  const isPj = c?.type === 'pj';
+  const f = $('#crmForm');
+  f.innerHTML = `
+    <div class="com-d-head"><button type="button" class="btn small" id="crmFormBack">← Voltar</button><h3>${c ? 'Editar cadastro' : 'Novo cliente'}</h3></div>
+    <div class="com-d-grid">
+      <div>
+        <fieldset class="bc-box"><legend>Identificação</legend>
+          <div class="row wrap"><label class="bc-radio"><input type="radio" name="type" value="pf" ${isPj ? '' : 'checked'}> Pessoa física</label><label class="bc-radio"><input type="radio" name="type" value="pj" ${isPj ? 'checked' : ''}> Empresa (PJ)</label></div>
+          <div class="com-grid2">
+            <label><span class="pf-only">Nome completo</span><span class="pj-only">Razão social</span> <input name="name" required maxlength="160" value="${v('name')}"></label>
+            <label><span class="pf-only">CPF</span><span class="pj-only">CNPJ</span> <input name="doc" inputmode="numeric" maxlength="18" value="${esc(fmtDocJs(c?.doc))}"></label>
+            <label class="pj-only">Nome fantasia <input name="trade_name" maxlength="160" value="${v('trade_name')}"></label>
+            <label class="pf-only">Nascimento <input name="birth_date" type="date" value="${v('birth_date')}"></label>
+            <label>WhatsApp <input name="phone" inputmode="tel" placeholder="65 99999-0000" value="${esc(c?.phone ? fmtPhoneJs(c.phone) : '')}"></label>
+            <label>E-mail <input name="email" type="email" maxlength="120" value="${v('email')}"></label>
+            <label>Situação <select name="stage">${Object.entries(crm.meta.stages).map(([k, l]) => `<option value="${k}" ${(c?.stage || 'lead') === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+          </div>
+        </fieldset>
+        <fieldset class="bc-box pf-only"><legend>CNH</legend><div class="com-grid3">
+          <label>Número <input name="cnh_number" inputmode="numeric" maxlength="15" value="${v('cnh_number')}"></label>
+          <label>Categoria <input name="cnh_category" maxlength="5" value="${v('cnh_category')}"></label>
+          <label>Validade <input name="cnh_expires" type="date" value="${v('cnh_expires')}"></label></div></fieldset>
+        <fieldset class="bc-box pj-only"><legend>Representante legal</legend><div class="com-grid2">
+          <label>Nome <input name="legal_rep_name" maxlength="160" value="${v('legal_rep_name')}"></label>
+          <label>CPF <input name="legal_rep_doc" inputmode="numeric" maxlength="14" value="${esc(fmtDocJs(c?.legal_rep_doc))}"></label></div></fieldset>
+      </div>
+      <div>
+        <fieldset class="bc-box"><legend>Endereço</legend><div class="com-grid3">
+          <label>CEP <input name="cep" inputmode="numeric" maxlength="9" value="${v('cep')}"></label>
+          <label style="grid-column: span 2">Rua <input name="street" maxlength="160" value="${v('street')}"></label>
+          <label>Número <input name="number" maxlength="20" value="${v('number')}"></label>
+          <label>Complemento <input name="complement" maxlength="80" value="${v('complement')}"></label>
+          <label>Bairro <input name="district" maxlength="80" value="${v('district')}"></label>
+          <label style="grid-column: span 2">Cidade <input name="city" maxlength="80" value="${v('city')}"></label>
+          <label>UF <input name="state" maxlength="2" style="text-transform:uppercase" value="${v('state')}"></label></div></fieldset>
+        <label class="bc-field">Observações <textarea name="notes" rows="3" maxlength="4000">${v('notes')}</textarea></label>
+        <label class="bc-radio"><input type="checkbox" name="consent_marketing" ${c?.consent_marketing ? 'checked' : ''}> Cliente autorizou receber promoções e mensagens de marketing (LGPD)</label>
+        <p id="crmFormMsg" class="error"></p>
+        <div class="bc-actions"><button class="btn primary">💾 Salvar</button></div>
+      </div>
+    </div>`;
+  const syncType = () => { const pj = f.elements.type.value === 'pj'; $$('.pj-only', f).forEach((e) => e.classList.toggle('hidden', !pj)); $$('.pf-only', f).forEach((e) => e.classList.toggle('hidden', pj)); };
+  $$('input[name=type]', f).forEach((r) => r.onchange = syncType); syncType();
+  $('#crmFormBack').onclick = () => (c ? openCrmDetail(c.id) : crmPane('crmList'));
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const body = Object.fromEntries(new FormData(f));
+    body.consent_marketing = f.elements.consent_marketing.checked;
+    const pj = body.type === 'pj';
+    for (const k of pj ? ['birth_date', 'cnh_number', 'cnh_category', 'cnh_expires'] : ['trade_name', 'legal_rep_name', 'legal_rep_doc']) delete body[k];
+    try {
+      const saved = await api(c ? `/api/crm/customers/${c.id}` : '/api/crm/customers', { method: c ? 'PUT' : 'POST', body });
+      toast('Cadastro salvo'); openCrmDetail(saved.id);
+    } catch (err) { $('#crmFormMsg').textContent = err.message; }
+  };
+  crmPane('crmForm');
+}
+
+async function openCrmDetail(id) {
+  let d;
+  try { d = await api(`/api/crm/customers/${id}`); } catch (err) { return alert(err.message); }
+  crm.cur = d;
+  const anon = !!d.anonymized_at;
+  const addr = [d.street && `${d.street}${d.number ? `, ${d.number}` : ''}`, d.complement, d.district, [d.city, d.state].filter(Boolean).join('/'), d.cep && `CEP ${d.cep}`].filter(Boolean).join(' · ');
+  const today = new Date().toISOString().slice(0, 10);
+  const cnhWarn = d.cnh_expires && d.cnh_expires < today ? ' <span class="bc-st st-cancel">vencida</span>' : '';
+  $('#crmDetail').innerHTML = `
+    <div class="com-d-head"><button type="button" class="btn small" id="cdcBack">← Clientes</button>
+      <h3>${esc(d.name)} <span class="bc-st ${CRM_ST[d.stage] || ''}">${esc(crm.meta.stages[d.stage] || d.stage)}</span></h3>
+      <span class="muted">${d.type === 'pj' ? 'Empresa' : 'Pessoa física'} · desde ${new Date(d.created_at * 1000).toLocaleDateString('pt-BR')}${d.source ? ` · origem: ${esc(d.source)}` : ''}</span></div>
+    ${d.duplicates.length && !anon ? `<div class="com-edit-banner">⚠️ Possível cadastro repetido: ${d.duplicates.map((x) => `<b>${esc(x.name)}</b> ${esc(fmtDocJs(x.doc) || fmtPhoneJs(x.phone) || x.email || '')} <button type="button" class="btn small" data-merge="${x.id}">Unir a este</button>`).join(' · ')}</div>` : ''}
+    <div class="com-d-grid">
+      <div>
+        <div class="com-card">
+          ${d.trade_name ? `<div><b>Fantasia:</b> ${esc(d.trade_name)}</div>` : ''}
+          <div><b>${d.type === 'pj' ? 'CNPJ' : 'CPF'}:</b> ${esc(fmtDocJs(d.doc)) || '<span class="muted">não informado</span>'}</div>
+          ${d.birth_date ? `<div><b>Nascimento:</b> ${crmDate(d.birth_date)}</div>` : ''}
+          <div><b>WhatsApp:</b> ${esc(fmtPhoneJs(d.phone)) || '—'} · <b>E-mail:</b> ${esc(d.email || '—')}</div>
+          ${d.cnh_number || d.cnh_expires ? `<div><b>CNH:</b> ${esc([d.cnh_number, d.cnh_category].filter(Boolean).join(' '))} ${d.cnh_expires ? `${d.cnh_number ? '· ' : ''}validade ${crmDate(d.cnh_expires)}` : ''}${cnhWarn}</div>` : ''}
+          ${d.legal_rep_name ? `<div><b>Representante:</b> ${esc(d.legal_rep_name)} ${esc(fmtDocJs(d.legal_rep_doc))}</div>` : ''}
+          ${addr ? `<div><b>Endereço:</b> ${esc(addr)}</div>` : ''}
+          ${d.notes ? `<p class="small-note"><b>Obs.:</b> ${esc(d.notes)}</p>` : ''}
+          <div class="small-note muted">Marketing: ${d.consent_marketing ? `✅ autorizado em ${new Date(d.consent_at * 1000).toLocaleDateString('pt-BR')}` : '❌ sem autorização'}</div>
+          <div class="com-dec">
+            ${anon ? '' : '<button type="button" class="btn small" id="cdcEdit">✏️ Editar</button>'}
+            ${d.chats.map((ch) => `<button type="button" class="btn small" data-chat="${esc(ch.id)}">💬 Conversa${d.chats.length > 1 ? ` (${esc(ch.name || ch.id.split('@')[0])})` : ''}</button>`).join('')}
+            ${anon ? '' : '<button type="button" class="btn small" id="cdcQuote">💰 Cotar</button>'}
+            ${state.me?.role === 'admin' && !anon ? '<button type="button" class="btn small danger" id="cdcAnon" title="LGPD: apagar os dados pessoais a pedido do titular">🗑️ Anonimizar (LGPD)</button>' : ''}
+          </div>
+        </div>
+        <div class="com-card"><b>Contatos</b> <small class="muted">(cada contato só pode pertencer a um cliente)</small>
+          <ul class="com-hist">${d.identities.map((i) => `<li>${{ whatsapp: '📱', email: '✉️' }[i.channel] || '🔗'} ${esc(i.channel === 'whatsapp' ? fmtPhoneJs(i.value) : i.value)}</li>`).join('') || '<li class="muted">Nenhum</li>'}</ul></div>
+        ${d.type === 'pj' ? `<div class="com-card"><b>Condutores autorizados</b>
+          <ul class="com-hist">${d.drivers.map((dr) => `<li>${dr.active ? '' : '<s>'}<b>${esc(dr.name)}</b> ${esc(fmtDocJs(dr.cpf))} ${dr.cnh_number ? `· CNH ${esc(dr.cnh_number)} ${esc(dr.cnh_category || '')}` : ''} ${dr.cnh_expires ? `· val. ${crmDate(dr.cnh_expires)}${dr.cnh_expires < today ? ' ⚠️' : ''}` : ''}${dr.active ? '' : '</s>'}
+            ${anon ? '' : `<button type="button" class="btn small" data-drv-toggle="${dr.id}">${dr.active ? 'Desativar' : 'Reativar'}</button>`}</li>`).join('') || '<li class="muted">Nenhum condutor cadastrado</li>'}</ul>
+          ${anon ? '' : `<form id="cdcDrv" class="com-grid3 crm-inline"><input name="name" placeholder="Nome" required><input name="cpf" placeholder="CPF" inputmode="numeric"><input name="cnh_number" placeholder="Nº CNH" inputmode="numeric"><input name="cnh_category" placeholder="Cat." maxlength="5"><input name="cnh_expires" type="date" title="Validade da CNH"><button class="btn small">➕ Adicionar</button></form>`}</div>` : ''}
+        <div class="com-card"><b>Reservas</b><ul class="com-hist">${d.reservations.map((r) => `<li><a href="#" data-res="${r.id}">${esc(r.code)}</a> · ${money(r.total_cents)} · ${esc(r.status)} <small class="muted">${new Date(r.created_at * 1000).toLocaleDateString('pt-BR')}</small></li>`).join('') || '<li class="muted">Nenhuma</li>'}</ul></div>
+      </div>
+      <div>
+        <div class="com-card"><b>Oportunidades</b>
+          <ul class="com-hist">${d.opportunities.map((o) => `<li><b>${esc(o.title)}</b> · ${money(o.value_cents)}<br>${crmOppSelect(o)} <small class="muted">${esc(o.owner_name || '')}${o.lost_reason ? ` · motivo: ${esc(o.lost_reason)}` : ''}</small></li>`).join('') || '<li class="muted">Nenhuma</li>'}</ul>
+          ${anon ? '' : '<form id="cdcOpp" class="row wrap crm-inline"><input name="title" placeholder="Ex.: SUV para férias de julho" required style="flex:2"><input name="value" placeholder="Valor R$" inputmode="decimal" style="flex:1"><button class="btn small">➕ Oportunidade</button></form>'}</div>
+        <div class="com-card"><b>Lembretes</b>
+          <ul class="com-hist">${d.reminders.map((r) => `<li>${r.due_at < Date.now() / 1000 ? '🔴' : '⏰'} ${fmtDT2(r.due_at)} — ${esc(r.text)} <small class="muted">${esc(r.user_name || '')}</small></li>`).join('') || '<li class="muted">Nenhum</li>'}</ul>
+          ${anon ? '' : '<form id="cdcRem" class="row wrap crm-inline"><input name="text" placeholder="Ex.: ligar para confirmar a viagem" required style="flex:2"><input name="due" type="datetime-local" required style="flex:1"><button class="btn small">⏰ Lembrar-me</button></form>'}</div>
+        <div class="com-card"><b>Histórico e notas</b>
+          ${anon ? '' : '<form id="cdcNote" class="crm-inline"><textarea name="text" rows="2" placeholder="Anotação interna (o cliente não vê)" required></textarea><button class="btn small">Adicionar nota</button></form>'}
+          <ul class="com-hist">${d.history.map((n) => `<li><small class="muted">${fmtDT2(n.at)} · ${esc(n.user_name || 'sistema')}${n.kind !== 'nota' ? ` · ${esc(n.kind)}` : ''}</small><br>${esc(n.text)}</li>`).join('') || '<li class="muted">Sem anotações</li>'}</ul></div>
+      </div>
+    </div>`;
+  const reload = () => openCrmDetail(d.id);
+  const post = async (url, body, method = 'POST') => { try { await api(url, { method, body }); reload(); } catch (err) { alert(err.message); } };
+  $('#cdcBack').onclick = () => { crmPane('crmList'); loadCrmList(); };
+  $('#cdcEdit')?.addEventListener('click', () => crmEdit(d));
+  $('#cdcQuote')?.addEventListener('click', () => { $('#crmDlg').close(); openCom({ chat: { id: d.chats[0]?.id || '', name: d.name, phone: d.phone || '' } }).then(() => { const f = $('#comQuote'); if (d.doc) f.elements.customer_doc.value = fmtDocJs(d.doc); if (d.email) f.elements.customer_email.value = d.email; }); });
+  $$('#crmDetail [data-chat]').forEach((b) => b.onclick = () => { $('#crmDlg').close(); openChat(b.dataset.chat); });
+  $$('#crmDetail [data-res]').forEach((a) => a.onclick = async (e) => { e.preventDefault(); $('#crmDlg').close(); await openCom({ pane: 'comList' }); openComDetail(a.dataset.res); });
+  $$('#crmDetail [data-merge]').forEach((b) => b.onclick = () => confirm('Unir o outro cadastro a este? Contatos, notas, oportunidades e reservas vêm para cá e o outro cadastro deixa de existir.') && post(`/api/crm/customers/${d.id}/merge`, { from_id: Number(b.dataset.merge) }));
+  $$('#crmDetail [data-drv-toggle]').forEach((b) => b.onclick = () => { const dr = d.drivers.find((x) => String(x.id) === b.dataset.drvToggle); post(`/api/crm/customers/${d.id}/drivers/${dr.id}`, { ...dr, active: !dr.active }, 'PUT'); });
+  $('#cdcAnon')?.addEventListener('click', () => {
+    const reason = prompt('LGPD — anonimizar apaga nome, documentos, contatos, endereço, notas e condutores deste cliente. Reservas e pagamentos ficam, mas sem dados pessoais. NÃO tem volta.\n\nMotivo (ex.: pedido do titular em 05/12):');
+    if (reason && reason.trim()) post(`/api/crm/customers/${d.id}/anonymize`, { reason });
+  });
+  $('#cdcDrv')?.addEventListener('submit', (e) => { e.preventDefault(); post(`/api/crm/customers/${d.id}/drivers`, Object.fromEntries(new FormData(e.target))); });
+  $('#cdcNote')?.addEventListener('submit', (e) => { e.preventDefault(); post(`/api/crm/customers/${d.id}/notes`, { text: e.target.elements.text.value }); });
+  $('#cdcOpp')?.addEventListener('submit', (e) => {
+    e.preventDefault(); const v = toCents(e.target.elements.value.value);
+    if (Number.isNaN(v)) return alert('Valor inválido');
+    post('/api/crm/opportunities', { customer_id: d.id, title: e.target.elements.title.value, value_cents: v });
+  });
+  $('#cdcRem')?.addEventListener('submit', (e) => { e.preventDefault(); post('/api/crm/reminders', { customer_id: d.id, text: e.target.elements.text.value, due_at: cuiabaTs(e.target.elements.due.value) }).then(refreshCrmBadge); });
+  bindOppSelects($('#crmDetail'), reload);
+  crmPane('crmDetail');
+}
+
+function crmOppSelect(o) {
+  return `<select class="crm-opp-st" data-opp="${o.id}">${Object.entries(crm.meta.opp_stages).map(([k, l]) => `<option value="${k}" ${o.stage === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+}
+function bindOppSelects(root, after) {
+  $$('[data-opp]', root).forEach((s) => s.onchange = async () => {
+    const body = { stage: s.value };
+    if (s.value === 'perdido') { const why = prompt('Motivo da perda (ex.: preço, sem carro na data, desistiu):'); if (!why || !why.trim()) { after(); return; } body.lost_reason = why; }
+    try { await api(`/api/crm/opportunities/${s.dataset.opp}`, { method: 'PUT', body }); toast('Etapa atualizada'); } catch (err) { alert(err.message); }
+    after();
+  });
+}
+
+async function loadCrmFunnel() {
+  try {
+    const { list, stages } = await api(`/api/crm/pipeline${$('#crmMine').checked ? '?mine=1' : ''}`);
+    $('#crmKanban').innerHTML = Object.entries(stages).map(([k, l]) => {
+      const items = list.filter((o) => o.stage === k);
+      const sum = items.reduce((a, o) => a + (o.value_cents || 0), 0);
+      return `<div class="crm-col"><div class="crm-col-h"><b>${esc(l)}</b> <span class="muted">${items.length}${sum ? ` · ${money(sum)}` : ''}</span></div>
+        ${items.map((o) => `<div class="crm-card"><a href="#" data-cust="${o.customer_id}"><b>${esc(o.customer_name)}</b></a><div>${esc(o.title)}</div>
+          <div class="muted small-note">${money(o.value_cents)}${o.owner_name ? ` · ${esc(o.owner_name)}` : ''}</div>${crmOppSelect(o)}</div>`).join('') || '<p class="muted small-note">—</p>'}</div>`;
+    }).join('');
+    $$('#crmKanban [data-cust]').forEach((a) => a.onclick = (e) => { e.preventDefault(); openCrmDetail(a.dataset.cust); });
+    bindOppSelects($('#crmKanban'), loadCrmFunnel);
+  } catch (err) { $('#crmKanban').innerHTML = `<p class="error">${esc(err.message)}</p>`; }
+}
+$('#crmMine').onchange = loadCrmFunnel;
+
+async function loadCrmRem() {
+  try {
+    const { list } = await api('/api/crm/reminders');
+    const nowS = Date.now() / 1000;
+    $('#crmRemList').innerHTML = list.length ? `<ul class="com-hist crm-rem">${list.map((r) => `<li class="${r.due_at < nowS ? 'late' : ''}">${r.due_at < nowS ? '🔴' : '⏰'} <b>${fmtDT2(r.due_at)}</b> — ${esc(r.text)}
+      ${r.customer_name ? `· <a href="#" data-cust="${r.customer_id}">${esc(r.customer_name)}</a>` : ''} <button type="button" class="btn small" data-done="${r.id}">✔ Feito</button></li>`).join('')}</ul>`
+      : '<p class="muted">Nenhum lembrete pendente. Crie lembretes na ficha de cada cliente.</p>';
+    $$('#crmRemList [data-cust]').forEach((a) => a.onclick = (e) => { e.preventDefault(); openCrmDetail(a.dataset.cust); });
+    $$('#crmRemList [data-done]').forEach((b) => b.onclick = async () => { await api(`/api/crm/reminders/${b.dataset.done}/done`, { method: 'POST' }).catch((err) => alert(err.message)); loadCrmRem(); refreshCrmBadge(); });
+  } catch (err) { $('#crmRemList').innerHTML = `<p class="error">${esc(err.message)}</p>`; }
+}
+
+// Bolinha no botão 📇 com os lembretes vencidos
+async function refreshCrmBadge() {
+  try {
+    if (!state.me) return;
+    const { list } = await api('/api/crm/reminders');
+    const late = list.filter((r) => r.due_at <= Date.now() / 1000).length;
+    $('#crmBadge').textContent = late; $('#crmBadge').classList.toggle('hidden', !late);
+    $('#crmRemCount').textContent = list.length; $('#crmRemCount').classList.toggle('hidden', !list.length);
+  } catch {}
+}
+setInterval(refreshCrmBadge, 60000);
+setTimeout(refreshCrmBadge, 2000);

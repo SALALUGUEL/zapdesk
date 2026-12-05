@@ -3,6 +3,7 @@ import { runMigrations } from '../core/migrate.js';
 import '../core/tenancy.js';     // 001
 import './catalog.js';           // 002
 import './reservations.js';      // 003
+import '../crm/customers.js';    // 004
 
 try {
   runMigrations();

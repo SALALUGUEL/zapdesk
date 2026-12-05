@@ -11,16 +11,18 @@ export const PERMISSIONS = {
   'reservas.criar': 'Criar cotações e pedidos de reserva',
   'reservas.aprovar': 'Aprovar, rejeitar ou devolver pedidos de reserva',
   'pagamentos.liberar': 'Liberar o pagamento de um pedido aprovado',
+  'crm.ver': 'Ver clientes, funil e lembretes (CRM)',
+  'crm.editar': 'Cadastrar e editar clientes, oportunidades e notas',
 };
 
 /** Só pessoas podem ter estas permissões — nunca o Lion ou automações. */
 export const HUMAN_ONLY = new Set(['reservas.aprovar', 'pagamentos.liberar', 'precos.gerenciar']);
 
 /** Permissões que todo atendente tem. */
-const AGENT_DEFAULT = ['reservas.ver', 'reservas.criar'];
+const AGENT_DEFAULT = ['reservas.ver', 'reservas.criar', 'crm.ver', 'crm.editar'];
 
 /** Permissões que o Lion pode receber (configurável por empresa no futuro). */
-export const LION_ALLOWED = ['reservas.ver', 'reservas.criar'];
+export const LION_ALLOWED = ['reservas.ver', 'reservas.criar', 'crm.ver'];
 
 export function userPermissions(user) {
   if (!user) return new Set();

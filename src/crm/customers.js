@@ -1,0 +1,400 @@
+import { db } from '../db.js';
+import { migration, hasColumn } from '../core/migrate.js';
+import { audit } from '../core/tenancy.js';
+import { digits, isCpf, isCnpj, normPhone, isEmail, isoDate, ValidationError } from '../core/validate.js';
+
+// ---------------------------------------------------------------------------
+// CRM — cadastro unificado de clientes (pessoa física e jurídica).
+//
+// Evita duplicidade: cada canal (WhatsApp, e-mail, Instagram...) é uma
+// "identidade" única por empresa que aponta para UM cliente. O mesmo CPF/CNPJ
+// também não se repete. Ao achar duplicados, dá para unir (merge).
+// ---------------------------------------------------------------------------
+
+export const STAGES = { lead: 'Lead', cliente: 'Cliente', inativo: 'Inativo' };
+export const OPP_STAGES = {
+  novo: 'Novo contato', qualificacao: 'Qualificação', proposta: 'Proposta enviada',
+  negociacao: 'Negociação', ganho: 'Ganho', perdido: 'Perdido',
+};
+export const CHANNELS = ['whatsapp', 'email', 'instagram', 'messenger', 'telegram', 'site'];
+
+migration('004_crm', (d) => {
+  d.exec(`
+  CREATE TABLE IF NOT EXISTS customers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+    type TEXT NOT NULL DEFAULT 'pf' CHECK (type IN ('pf','pj')),
+    name TEXT NOT NULL,                 -- nome completo ou razão social
+    trade_name TEXT,                    -- nome fantasia (PJ)
+    doc TEXT,                           -- CPF ou CNPJ, só dígitos
+    email TEXT, phone TEXT,
+    birth_date TEXT,
+    cnh_number TEXT, cnh_category TEXT, cnh_expires TEXT,
+    legal_rep_name TEXT, legal_rep_doc TEXT,
+    cep TEXT, street TEXT, number TEXT, complement TEXT, district TEXT, city TEXT, state TEXT,
+    stage TEXT NOT NULL DEFAULT 'lead',
+    source TEXT,                        -- whatsapp | manual | site | lion | importado
+    owner_id INTEGER,
+    notes TEXT,
+    consent_marketing INTEGER NOT NULL DEFAULT 0, consent_at INTEGER,
+    anonymized_at INTEGER,
+    created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS ux_customers_doc ON customers(company_id, doc) WHERE doc IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS idx_customers_name ON customers(company_id, name);
+  CREATE TABLE IF NOT EXISTS customer_identities (
+    company_id INTEGER NOT NULL,
+    channel TEXT NOT NULL,
+    value TEXT NOT NULL,                -- telefone, e-mail, @usuário...
+    customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (company_id, channel, value)
+  );
+  CREATE INDEX IF NOT EXISTS idx_ident_customer ON customer_identities(customer_id);
+  CREATE TABLE IF NOT EXISTS customer_drivers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+    name TEXT NOT NULL, cpf TEXT, cnh_number TEXT, cnh_category TEXT, cnh_expires TEXT, phone TEXT,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS customer_notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+    user_id INTEGER, kind TEXT NOT NULL DEFAULT 'nota',
+    text TEXT NOT NULL, at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS opportunities (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    stage TEXT NOT NULL DEFAULT 'novo',
+    value_cents INTEGER,
+    owner_id INTEGER, reservation_id INTEGER,
+    expected_close TEXT, lost_reason TEXT,
+    created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_opp_company ON opportunities(company_id, stage);
+  CREATE TABLE IF NOT EXISTS crm_reminders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    customer_id INTEGER REFERENCES customers(id) ON DELETE CASCADE,
+    opportunity_id INTEGER,
+    user_id INTEGER NOT NULL,
+    text TEXT NOT NULL, due_at INTEGER NOT NULL, done_at INTEGER,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_rem_user ON crm_reminders(company_id, user_id, done_at, due_at);`);
+  if (!hasColumn('reservation_requests', 'customer_id')) d.exec('ALTER TABLE reservation_requests ADD COLUMN customer_id INTEGER');
+});
+
+const now = () => Math.floor(Date.now() / 1000);
+const txt = (v, max = 200) => { const s = String(v ?? '').trim(); return s ? s.slice(0, max) : null; };
+
+// ---------- validação ----------
+function clean(b, current = {}) {
+  const type = (b.type ?? current.type) === 'pj' ? 'pj' : 'pf';
+  const name = txt(b.name ?? current.name, 160);
+  if (!name) throw new ValidationError('NOME_OBRIGATORIO', type === 'pj' ? 'Informe a razão social' : 'Informe o nome');
+  let doc = b.doc !== undefined ? digits(b.doc) || null : current.doc ?? null;
+  if (doc) {
+    if (type === 'pf' && !isCpf(doc)) throw new ValidationError('CPF_INVALIDO', 'CPF inválido');
+    if (type === 'pj' && !isCnpj(doc)) throw new ValidationError('CNPJ_INVALIDO', 'CNPJ inválido');
+  }
+  const email = b.email !== undefined ? txt(b.email, 120)?.toLowerCase() || null : current.email ?? null;
+  if (email && !isEmail(email)) throw new ValidationError('EMAIL_INVALIDO', 'E-mail inválido');
+  const phone = b.phone !== undefined ? (b.phone ? normPhone(b.phone) : null) : current.phone ?? null;
+  if (b.phone && !phone) throw new ValidationError('TELEFONE_INVALIDO', 'Telefone inválido (use DDD + número)');
+  const date = (k) => { if (b[k] === undefined) return current[k] ?? null; if (!b[k]) return null; const d = isoDate(b[k]); if (!d) throw new ValidationError('DATA_INVALIDA', 'Data inválida'); return d; };
+  const repDoc = b.legal_rep_doc !== undefined ? digits(b.legal_rep_doc) || null : current.legal_rep_doc ?? null;
+  if (repDoc && !isCpf(repDoc)) throw new ValidationError('CPF_INVALIDO', 'CPF do representante inválido');
+  const f = (k, max) => (b[k] !== undefined ? txt(b[k], max) : current[k] ?? null);
+  return {
+    type, name, trade_name: f('trade_name', 160), doc, email, phone,
+    birth_date: date('birth_date'), cnh_number: b.cnh_number !== undefined ? digits(b.cnh_number) || null : current.cnh_number ?? null,
+    cnh_category: f('cnh_category', 5)?.toUpperCase() || null, cnh_expires: date('cnh_expires'),
+    legal_rep_name: f('legal_rep_name', 160), legal_rep_doc: repDoc,
+    cep: b.cep !== undefined ? digits(b.cep).slice(0, 8) || null : current.cep ?? null,
+    street: f('street', 160), number: f('number', 20), complement: f('complement', 80), district: f('district', 80), city: f('city', 80),
+    state: f('state', 2)?.toUpperCase() || null,
+    stage: STAGES[b.stage] ? b.stage : current.stage || 'lead',
+    notes: f('notes', 4000),
+    owner_id: b.owner_id !== undefined ? (Number(b.owner_id) || null) : current.owner_id ?? null,
+  };
+}
+
+function docConflict(companyId, doc, exceptId) {
+  if (!doc) return null;
+  return db.prepare('SELECT id, name FROM customers WHERE company_id = ? AND doc = ? AND id != ?').get(companyId, doc, exceptId || 0);
+}
+
+export function getCustomer(companyId, id) {
+  const c = db.prepare('SELECT * FROM customers WHERE id = ? AND company_id = ?').get(Number(id), companyId);
+  if (!c) throw new ValidationError('NAO_ENCONTRADO', 'Cliente não encontrado');
+  return c;
+}
+
+function addIdentity(companyId, customerId, channel, value) {
+  if (!value) return;
+  const cur = db.prepare('SELECT customer_id FROM customer_identities WHERE company_id = ? AND channel = ? AND value = ?').get(companyId, channel, value);
+  if (cur && cur.customer_id !== customerId) {
+    const other = db.prepare('SELECT name FROM customers WHERE id = ?').get(cur.customer_id);
+    throw new ValidationError('CONTATO_DE_OUTRO_CLIENTE', `Este ${channel === 'email' ? 'e-mail' : 'contato'} já pertence ao cliente "${other?.name}". Use "Unir cadastros".`);
+  }
+  if (!cur) db.prepare('INSERT INTO customer_identities (company_id, channel, value, customer_id, created_at) VALUES (?, ?, ?, ?, ?)').run(companyId, channel, value, customerId, now());
+}
+
+export function createCustomer(companyId, actor, b) {
+  const f = clean(b);
+  const dup = docConflict(companyId, f.doc);
+  if (dup) throw new ValidationError('DOC_DUPLICADO', `Já existe um cadastro com este ${f.type === 'pj' ? 'CNPJ' : 'CPF'}: ${dup.name}`);
+  const t = now();
+  return db.transaction(() => {
+    const id = Number(db.prepare(`INSERT INTO customers (company_id, ${Object.keys(f).join(', ')}, source, consent_marketing, consent_at, created_at, updated_at)
+      VALUES (@company_id, ${Object.keys(f).map((k) => `@${k}`).join(', ')}, @source, @consent, @consent_at, @t, @t)`)
+      .run({ ...f, company_id: companyId, source: txt(b.source, 20) || 'manual', consent: b.consent_marketing ? 1 : 0, consent_at: b.consent_marketing ? t : null, t }).lastInsertRowid);
+    if (f.phone) addIdentity(companyId, id, 'whatsapp', f.phone);
+    if (f.email) addIdentity(companyId, id, 'email', f.email);
+    audit(companyId, actor, 'crm.cliente_criado', 'customer', id);
+    return getCustomer(companyId, id);
+  })();
+}
+
+export function updateCustomer(companyId, actor, id, b) {
+  const cur = getCustomer(companyId, id);
+  if (cur.anonymized_at) throw new ValidationError('ANONIMIZADO', 'Cadastro anonimizado (LGPD) não pode ser alterado');
+  const f = clean(b, cur);
+  const dup = docConflict(companyId, f.doc, cur.id);
+  if (dup) throw new ValidationError('DOC_DUPLICADO', `Já existe um cadastro com este documento: ${dup.name}. Use "Unir cadastros".`);
+  db.transaction(() => {
+    db.prepare(`UPDATE customers SET ${Object.keys(f).map((k) => `${k} = @${k}`).join(', ')}, updated_at = @t WHERE id = @id`).run({ ...f, t: now(), id: cur.id });
+    if (b.consent_marketing !== undefined && !!b.consent_marketing !== !!cur.consent_marketing) {
+      db.prepare('UPDATE customers SET consent_marketing = ?, consent_at = ? WHERE id = ?').run(b.consent_marketing ? 1 : 0, now(), cur.id);
+      addNote(companyId, actor, cur.id, b.consent_marketing ? 'Cliente autorizou receber mensagens de marketing' : 'Cliente retirou a autorização de marketing', 'lgpd');
+    }
+    if (f.phone && f.phone !== cur.phone) addIdentity(companyId, cur.id, 'whatsapp', f.phone);
+    if (f.email && f.email !== cur.email) addIdentity(companyId, cur.id, 'email', f.email);
+  })();
+  audit(companyId, actor, 'crm.cliente_alterado', 'customer', cur.id);
+  return getCustomer(companyId, cur.id);
+}
+
+/** Acha o cliente por um contato de canal (ex.: WhatsApp 5565999990000). */
+export function findByIdentity(companyId, channel, value) {
+  const r = db.prepare('SELECT customer_id FROM customer_identities WHERE company_id = ? AND channel = ? AND value = ?').get(companyId, channel, value);
+  return r ? getCustomer(companyId, r.customer_id) : null;
+}
+
+/**
+ * Acha ou cria o cliente de uma conversa do WhatsApp (sem duplicar).
+ * Procura por: número do WhatsApp → CPF/CNPJ da ficha → e-mail da ficha. Se não achar, cria.
+ */
+export function customerForChat(companyId, actor, chat) {
+  if (!chat || String(chat.id).endsWith('@g.us')) throw new ValidationError('CONVERSA_INVALIDA', 'Grupos não viram clientes');
+  const jidPhone = String(chat.id).endsWith('@s.whatsapp.net') ? String(chat.id).split('@')[0] : null; // @lid não é telefone
+  const phone = normPhone(chat.phone || jidPhone);
+  let c = phone ? findByIdentity(companyId, 'whatsapp', phone) : null;
+  const doc = digits(chat.doc) || null;
+  if (!c && doc) c = db.prepare('SELECT * FROM customers WHERE company_id = ? AND doc = ?').get(companyId, doc) || null;
+  const email = chat.email && isEmail(chat.email) ? String(chat.email).toLowerCase() : null;
+  if (!c && email) c = findByIdentity(companyId, 'email', email);
+  if (c) {
+    if (phone) { try { addIdentity(companyId, c.id, 'whatsapp', phone); } catch { /* número de outro cliente: mantém */ } }
+    return c;
+  }
+  const type = doc?.length === 14 ? 'pj' : 'pf';
+  return createCustomer(companyId, actor, {
+    type, name: chat.name || (phone ? `+${phone}` : 'Cliente'), phone,
+    doc: (type === 'pf' ? isCpf(doc) : isCnpj(doc)) ? doc : null,
+    email, notes: chat.notes || null, source: 'whatsapp',
+  });
+}
+
+/** Une o cadastro `fromId` dentro de `intoId` (contatos, notas, oportunidades, reservas, documentos). */
+export function mergeCustomers(companyId, actor, intoId, fromId) {
+  const into = getCustomer(companyId, intoId); const from = getCustomer(companyId, fromId);
+  if (into.id === from.id) throw new ValidationError('MESMO_CLIENTE', 'Escolha dois cadastros diferentes');
+  db.transaction(() => {
+    db.prepare('UPDATE OR IGNORE customer_identities SET customer_id = ? WHERE customer_id = ?').run(into.id, from.id);
+    db.prepare('DELETE FROM customer_identities WHERE customer_id = ?').run(from.id);
+    for (const t of ['customer_drivers', 'customer_notes', 'opportunities', 'crm_reminders']) db.prepare(`UPDATE ${t} SET customer_id = ? WHERE customer_id = ?`).run(into.id, from.id);
+    db.prepare('UPDATE reservation_requests SET customer_id = ? WHERE customer_id = ? AND company_id = ?').run(into.id, from.id, companyId);
+    if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'customer_documents'").get()) db.prepare('UPDATE customer_documents SET customer_id = ? WHERE customer_id = ?').run(into.id, from.id);
+    // completa campos vazios do principal com os do outro
+    const fill = {};
+    for (const k of ['trade_name', 'email', 'phone', 'birth_date', 'cnh_number', 'cnh_category', 'cnh_expires', 'legal_rep_name', 'legal_rep_doc', 'cep', 'street', 'number', 'complement', 'district', 'city', 'state']) if (!into[k] && from[k]) fill[k] = from[k];
+    const docFill = !into.doc && from.doc ? from.doc : null;
+    db.prepare('DELETE FROM customers WHERE id = ?').run(from.id);
+    if (docFill) fill.doc = docFill;
+    if (Object.keys(fill).length) db.prepare(`UPDATE customers SET ${Object.keys(fill).map((k) => `${k} = @${k}`).join(', ')}, updated_at = @t WHERE id = @id`).run({ ...fill, t: now(), id: into.id });
+    addNote(companyId, actor, into.id, `Cadastro "${from.name}" (#${from.id}) unido a este`, 'sistema');
+  })();
+  audit(companyId, actor, 'crm.clientes_unidos', 'customer', into.id, { from: from.id });
+  return getCustomer(companyId, into.id);
+}
+
+/** Possíveis duplicados: mesmo nome (ignorando caixa/acentos) ou mesmo telefone em campos diferentes. */
+export function possibleDuplicates(companyId, id) {
+  const c = getCustomer(companyId, id);
+  const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const rows = db.prepare('SELECT id, name, doc, phone, email FROM customers WHERE company_id = ? AND id != ? AND anonymized_at IS NULL').all(companyId, c.id);
+  return rows.filter((r) => (norm(r.name) === norm(c.name) && norm(c.name).length > 3) || (c.phone && r.phone === c.phone) || (c.email && r.email === c.email)).slice(0, 10);
+}
+
+export function listCustomers(companyId, { q = '', stage = '', type = '', limit = 200 } = {}) {
+  const like = `%${String(q).trim()}%`; const dq = digits(q);
+  return db.prepare(`SELECT c.id, c.type, c.name, c.trade_name, c.doc, c.phone, c.email, c.stage, c.city, c.state, c.updated_at, c.anonymized_at,
+      (SELECT COUNT(*) FROM opportunities o WHERE o.customer_id = c.id AND o.stage NOT IN ('ganho','perdido')) AS open_opps,
+      (SELECT COUNT(*) FROM reservation_requests r WHERE r.customer_id = c.id) AS reservations
+    FROM customers c WHERE c.company_id = @cid AND (@stage = '' OR c.stage = @stage) AND (@type = '' OR c.type = @type)
+      AND (@q = '%%' OR c.name LIKE @q OR c.trade_name LIKE @q OR c.email LIKE @q OR (@dq != '' AND (c.doc LIKE @dqlike OR c.phone LIKE @dqlike)))
+    ORDER BY c.updated_at DESC LIMIT @limit`).all({ cid: companyId, stage, type, q: like, dq, dqlike: `%${dq}%`, limit: Math.min(1000, Number(limit) || 200) });
+}
+
+// ---------- notas, condutores, oportunidades, lembretes ----------
+export function addNote(companyId, actor, customerId, text, kind = 'nota') {
+  const t = txt(text, 4000);
+  if (!t) throw new ValidationError('TEXTO_OBRIGATORIO', 'Escreva a nota');
+  db.prepare('INSERT INTO customer_notes (company_id, customer_id, user_id, kind, text, at) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(companyId, customerId, actor?.type === 'user' ? actor.user.id : null, kind, t, now());
+}
+
+export function saveDriver(companyId, customerId, driverId, b) {
+  getCustomer(companyId, customerId);
+  const name = txt(b.name, 160);
+  if (!name) throw new ValidationError('NOME_OBRIGATORIO', 'Informe o nome do condutor');
+  const cpf = digits(b.cpf) || null;
+  if (cpf && !isCpf(cpf)) throw new ValidationError('CPF_INVALIDO', 'CPF do condutor inválido');
+  const exp = b.cnh_expires ? isoDate(b.cnh_expires) : null;
+  if (b.cnh_expires && !exp) throw new ValidationError('DATA_INVALIDA', 'Validade da CNH inválida');
+  const f = { name, cpf, cnh_number: digits(b.cnh_number) || null, cnh_category: txt(b.cnh_category, 5)?.toUpperCase() || null, cnh_expires: exp, phone: b.phone ? normPhone(b.phone) : null, active: b.active === false ? 0 : 1 };
+  if (driverId) {
+    const r = db.prepare('UPDATE customer_drivers SET name=@name, cpf=@cpf, cnh_number=@cnh_number, cnh_category=@cnh_category, cnh_expires=@cnh_expires, phone=@phone, active=@active WHERE id=@id AND customer_id=@cid AND company_id=@co')
+      .run({ ...f, id: Number(driverId), cid: customerId, co: companyId });
+    if (!r.changes) throw new ValidationError('NAO_ENCONTRADO', 'Condutor não encontrado');
+    return Number(driverId);
+  }
+  return Number(db.prepare('INSERT INTO customer_drivers (company_id, customer_id, name, cpf, cnh_number, cnh_category, cnh_expires, phone, active, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+    .run(companyId, customerId, f.name, f.cpf, f.cnh_number, f.cnh_category, f.cnh_expires, f.phone, f.active, now()).lastInsertRowid);
+}
+
+export function saveOpportunity(companyId, actor, id, b) {
+  const t = now();
+  const stage = OPP_STAGES[b.stage] ? b.stage : null;
+  const value = b.value_cents === '' || b.value_cents == null ? null : Math.round(Number(b.value_cents));
+  if (value != null && (!Number.isFinite(value) || value < 0)) throw new ValidationError('VALOR_INVALIDO', 'Valor inválido');
+  if (id) {
+    const o = db.prepare('SELECT * FROM opportunities WHERE id = ? AND company_id = ?').get(Number(id), companyId);
+    if (!o) throw new ValidationError('NAO_ENCONTRADO', 'Oportunidade não encontrada');
+    const next = stage || o.stage;
+    if (next === 'perdido' && !txt(b.lost_reason ?? o.lost_reason)) throw new ValidationError('MOTIVO_OBRIGATORIO', 'Informe o motivo da perda');
+    db.prepare('UPDATE opportunities SET title = ?, stage = ?, value_cents = ?, expected_close = ?, lost_reason = ?, owner_id = ?, updated_at = ? WHERE id = ?')
+      .run(txt(b.title, 160) || o.title, next, b.value_cents !== undefined ? value : o.value_cents, b.expected_close !== undefined ? isoDate(b.expected_close) : o.expected_close,
+        b.lost_reason !== undefined ? txt(b.lost_reason, 300) : o.lost_reason, b.owner_id !== undefined ? Number(b.owner_id) || null : o.owner_id, t, o.id);
+    if (next !== o.stage) {
+      addNote(companyId, actor, o.customer_id, `Oportunidade "${o.title}": ${OPP_STAGES[o.stage]} → ${OPP_STAGES[next]}`, 'funil');
+      if (next === 'ganho') db.prepare("UPDATE customers SET stage = 'cliente', updated_at = ? WHERE id = ? AND stage = 'lead'").run(t, o.customer_id);
+    }
+    return o.id;
+  }
+  getCustomer(companyId, b.customer_id);
+  const title = txt(b.title, 160);
+  if (!title) throw new ValidationError('TITULO_OBRIGATORIO', 'Dê um título à oportunidade');
+  const oid = Number(db.prepare('INSERT INTO opportunities (company_id, customer_id, title, stage, value_cents, owner_id, reservation_id, expected_close, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+    .run(companyId, Number(b.customer_id), title, stage || 'novo', value, Number(b.owner_id) || (actor?.type === 'user' ? actor.user.id : null), Number(b.reservation_id) || null, isoDate(b.expected_close), t, t).lastInsertRowid);
+  addNote(companyId, actor, Number(b.customer_id), `Nova oportunidade: ${title}`, 'funil');
+  return oid;
+}
+
+export function pipeline(companyId, { owner = null } = {}) {
+  return db.prepare(`SELECT o.*, c.name AS customer_name, c.phone AS customer_phone, u.name AS owner_name FROM opportunities o
+    JOIN customers c ON c.id = o.customer_id LEFT JOIN users u ON u.id = o.owner_id
+    WHERE o.company_id = ? AND (? IS NULL OR o.owner_id = ?) AND (o.stage NOT IN ('ganho','perdido') OR o.updated_at > ?)
+    ORDER BY o.updated_at DESC`).all(companyId, owner, owner, now() - 30 * 86400);
+}
+
+export function addReminder(companyId, actor, b) {
+  const text = txt(b.text, 500);
+  const due = Number(b.due_at);
+  if (!text) throw new ValidationError('TEXTO_OBRIGATORIO', 'Escreva o lembrete');
+  if (!(due > 0)) throw new ValidationError('DATA_INVALIDA', 'Escolha a data do lembrete');
+  if (b.customer_id) getCustomer(companyId, b.customer_id);
+  return Number(db.prepare('INSERT INTO crm_reminders (company_id, customer_id, opportunity_id, user_id, text, due_at, created_at) VALUES (?,?,?,?,?,?,?)')
+    .run(companyId, Number(b.customer_id) || null, Number(b.opportunity_id) || null, actor.user.id, text, due, now()).lastInsertRowid);
+}
+export function myReminders(companyId, userId) {
+  return db.prepare(`SELECT r.*, c.name AS customer_name FROM crm_reminders r LEFT JOIN customers c ON c.id = r.customer_id
+    WHERE r.company_id = ? AND r.user_id = ? AND r.done_at IS NULL ORDER BY r.due_at LIMIT 200`).all(companyId, userId);
+}
+export function doneReminder(companyId, userId, id) {
+  db.prepare('UPDATE crm_reminders SET done_at = ? WHERE id = ? AND company_id = ? AND user_id = ?').run(now(), Number(id), companyId, userId);
+}
+
+/** Ficha completa do cliente. */
+export function customerDetail(companyId, id) {
+  const c = getCustomer(companyId, id);
+  const identities = db.prepare('SELECT channel, value, created_at FROM customer_identities WHERE customer_id = ? ORDER BY channel').all(c.id);
+  const waIds = identities.filter((i) => i.channel === 'whatsapp').map((i) => i.value);
+  const ph = waIds.map(() => '?').join(',');
+  const chats = waIds.length ? db.prepare(`SELECT id, name, status, last_at FROM chats WHERE (phone IN (${ph}) OR id IN (${ph})) AND id NOT LIKE '%@g.us' ORDER BY last_at DESC`).all(...waIds, ...waIds.map((w) => `${w}@s.whatsapp.net`)) : [];
+  return {
+    ...c, identities, chats,
+    drivers: db.prepare('SELECT * FROM customer_drivers WHERE customer_id = ? ORDER BY active DESC, name').all(c.id),
+    history: db.prepare('SELECT n.*, u.name AS user_name FROM customer_notes n LEFT JOIN users u ON u.id = n.user_id WHERE n.customer_id = ? ORDER BY n.at DESC LIMIT 200').all(c.id),
+    opportunities: db.prepare('SELECT o.*, u.name AS owner_name FROM opportunities o LEFT JOIN users u ON u.id = o.owner_id WHERE o.customer_id = ? ORDER BY o.updated_at DESC').all(c.id),
+    reservations: db.prepare('SELECT id, code, status, total_cents, created_at FROM reservation_requests WHERE customer_id = ? AND company_id = ? ORDER BY id DESC').all(c.id, companyId),
+    reminders: db.prepare('SELECT r.*, u.name AS user_name FROM crm_reminders r LEFT JOIN users u ON u.id = r.user_id WHERE r.customer_id = ? AND r.done_at IS NULL ORDER BY r.due_at').all(c.id),
+    duplicates: possibleDuplicates(companyId, c.id),
+  };
+}
+
+/** Importa as conversas do WhatsApp como clientes (sem duplicar). Devolve quantos foram criados. */
+export function importFromChats(companyId, actor) {
+  const rows = db.prepare("SELECT * FROM chats WHERE id NOT LIKE '%@g.us' AND id NOT LIKE '%@broadcast' AND id NOT LIKE '%@newsletter' AND (phone IS NOT NULL OR id LIKE '%@s.whatsapp.net')").all();
+  let created;
+  const before = db.prepare('SELECT COUNT(*) AS n FROM customers WHERE company_id = ?').get(companyId).n;
+  for (const ch of rows) {
+    try { customerForChat(companyId, actor, ch); } catch { /* conversa com dados inválidos: pula */ }
+  }
+  created = db.prepare('SELECT COUNT(*) AS n FROM customers WHERE company_id = ?').get(companyId).n - before;
+  audit(companyId, actor, 'crm.importacao', 'customer', null, { created });
+  return created;
+}
+
+/** LGPD: apaga os dados pessoais do cliente, mantendo registros financeiros/contratuais anonimizados. */
+export function anonymizeCustomer(companyId, actor, id, reason) {
+  const c = getCustomer(companyId, id);
+  if (actor?.type !== 'user' || actor.user.role !== 'admin') throw new ValidationError('SEM_PERMISSAO', 'Apenas administradores');
+  if (!txt(reason)) throw new ValidationError('MOTIVO_OBRIGATORIO', 'Informe o motivo (ex.: pedido do titular)');
+  db.transaction(() => {
+    db.prepare(`UPDATE customers SET name = ?, trade_name = NULL, doc = NULL, email = NULL, phone = NULL, birth_date = NULL, cnh_number = NULL, cnh_category = NULL,
+      cnh_expires = NULL, legal_rep_name = NULL, legal_rep_doc = NULL, cep = NULL, street = NULL, number = NULL, complement = NULL, district = NULL, city = NULL, state = NULL,
+      notes = NULL, consent_marketing = 0, anonymized_at = ?, stage = 'inativo', updated_at = ? WHERE id = ?`).run(`Titular anonimizado #${c.id}`, now(), now(), c.id);
+    db.prepare('DELETE FROM customer_identities WHERE customer_id = ?').run(c.id);
+    db.prepare('DELETE FROM customer_drivers WHERE customer_id = ?').run(c.id);
+    db.prepare('DELETE FROM customer_notes WHERE customer_id = ?').run(c.id);
+    db.prepare('UPDATE reservation_requests SET customer_name = ?, customer_phone = NULL, customer_doc = NULL, customer_email = NULL WHERE customer_id = ? AND company_id = ?').run(`Titular anonimizado #${c.id}`, c.id, companyId);
+  })();
+  audit(companyId, actor, 'lgpd.cliente_anonimizado', 'customer', c.id, { reason: txt(reason, 200) });
+  return { ok: true };
+}
+
+/**
+ * Liga um pedido de reserva ao cliente do CRM (cria o cliente se não existir).
+ * Usa a conversa do WhatsApp do pedido; sem conversa, usa telefone/CPF/e-mail do pedido.
+ */
+export function linkReservation(companyId, actor, reservationId) {
+  const r = db.prepare('SELECT * FROM reservation_requests WHERE id = ? AND company_id = ?').get(Number(reservationId), companyId);
+  if (!r || r.customer_id) return r?.customer_id || null;
+  const chat = r.chat_id && !String(r.chat_id).endsWith('@g.us') ? db.prepare('SELECT * FROM chats WHERE id = ?').get(r.chat_id) : null;
+  const c = customerForChat(companyId, actor, {
+    id: chat?.id || `${r.customer_phone || 'sem'}@s.whatsapp.net`,
+    phone: r.customer_phone || chat?.phone, name: r.customer_name || chat?.name,
+    doc: r.customer_doc || chat?.doc, email: r.customer_email || chat?.email,
+  });
+  db.prepare('UPDATE reservation_requests SET customer_id = ? WHERE id = ?').run(c.id, r.id);
+  return c.id;
+}

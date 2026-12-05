@@ -709,3 +709,15 @@ body:not(.is-admin) .admin-only { display: none !important; }
   .com-grid3 { grid-template-columns: 1fr 1fr; }
   .com-summary { position: static; }
 }
+
+/* ===== CRM ===== */
+.crm-inline { margin-top: 8px; gap: 6px; }
+.crm-inline textarea { width: 100%; box-sizing: border-box; }
+.crm-inline input { min-width: 0; }
+.crm-kanban { display: grid; grid-template-columns: repeat(6, minmax(170px, 1fr)); gap: 8px; overflow-x: auto; padding-bottom: 6px; }
+.crm-col { background: rgba(127,127,127,.07); border-radius: 10px; padding: 8px; min-height: 120px; }
+.crm-col-h { display: flex; justify-content: space-between; gap: 6px; margin-bottom: 8px; font-size: 13px; }
+.crm-card { background: var(--panel, #fff); border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin-bottom: 6px; font-size: 13px; }
+.crm-card select, .crm-opp-st { margin-top: 4px; max-width: 100%; }
+.crm-rem li.late { color: #b3261e; }
+@media (max-width: 760px) { .crm-kanban { grid-template-columns: repeat(6, 78vw); } }

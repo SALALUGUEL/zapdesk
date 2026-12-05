@@ -9,7 +9,7 @@ Legenda: ✅ concluída · 🟡 parcial (base pronta) · ⏳ não iniciada
 | 003 Interface e painel administrativo | 🟡 | Módulo 🦁 Comercial; painel executivo pendente |
 | 004 Omnichannel | ⏳ | Conectores (Cloud API oficial, Instagram, Messenger, e-mail, Telegram, webchat) |
 | 005 LION FLOW (editor visual) | ⏳ | Robô atual: menu de setores fixo; menu padrão LION a importar |
-| 006 CRM | ⏳ | — |
+| 006 CRM | ✅ Entrega 2 | Clientes PF/PJ, contatos por canal sem duplicidade, união de cadastros, condutores, funil, lembretes, notas, LGPD |
 | 007 LION PRICE | ✅ | Motor de preços, tabela de preços, proteções, adicionais, testes |
 | 008 LION DOCS | ⏳ | — |
 | 009 Comercial e reservas | 🟡 | Cotação no painel, pedido de reserva, envio da proposta pelo WhatsApp |
@@ -78,3 +78,28 @@ Teste de navegador (Playwright): administrador cadastra preços e veículo → a
 
 ### Próximo passo
 Missão 006 (CRM: cadastro unificado de clientes PF/PJ sem duplicidade entre canais) e 008 (LION DOCS), que alimentam o pedido de reserva. Depois, ligar o Lion à cotação no WhatsApp.
+
+---
+
+## Entrega 2 — CRM (Missão 006)
+
+### O que foi feito
+- **Cadastro único de clientes** (PF e PJ) por empresa: CPF/CNPJ com dígitos verificadores conferidos, CNH (com aviso de vencida), endereço, representante legal (PJ), observações e situação (lead, cliente, inativo).
+- **Sem duplicidade entre canais:** cada contato (WhatsApp, e-mail e, no futuro, Instagram/Messenger/site) é uma identidade única que aponta para um só cliente. O mesmo CPF/CNPJ não se repete na empresa.
+- **Conversa → cliente:** na 🪪 Ficha da conversa, "Abrir cadastro no CRM" acha o cliente pelo número, depois pelo CPF/CNPJ e depois pelo e-mail; só cria se não achar. Conversas `@lid` (sem número) são reconhecidas pelo documento.
+- **Reserva → cliente:** todo pedido de reserva novo é ligado automaticamente ao cliente (e cria o cadastro se for preciso).
+- **Possíveis duplicados** (mesmo nome, telefone ou e-mail) aparecem em destaque, com o botão **Unir a este**. A união leva contatos, notas, condutores, oportunidades, lembretes, reservas e documentos, e completa os campos vazios.
+- **Condutores autorizados** para clientes PJ.
+- **Funil de vendas** (novo contato → qualificação → proposta → negociação → ganho/perdido). Perda exige motivo; ganho muda o lead para cliente.
+- **Lembretes** por atendente, com bolinha vermelha no botão 📇 quando vencem.
+- **Histórico e notas internas** (inclui mudanças de etapa e de consentimento).
+- **Importar das conversas** (administrador): cria um cadastro para cada conversa individual, sem duplicar e sem grupos.
+- **LGPD:** consentimento de marketing com data; **anonimizar** (só administrador, com motivo) apaga os dados pessoais e mantém reservas e pagamentos sem identificação. Tudo vai para o `audit_log`.
+- Permissões novas: `crm.ver` e `crm.editar` (todo atendente tem). O Lion só pode **ver** (`crm.ver`).
+
+### Testes
+25 testes automáticos (7 novos): CPF/CNPJ/telefone/datas, recusa de documento inválido e repetido, conversa que não duplica (inclusive `@lid` pelo CPF), união de cadastros, funil, isolamento entre empresas e anonimização.
+Navegador: importar conversas, cadastro com CPF inválido recusado, oportunidade, lembrete vencido com bolinha, nota, aviso de duplicado e união, funil, "feito" no lembrete, Ficha → CRM, atendente sem botões de administrador, celular sem rolagem lateral. Pedido de reserva pela API criou e ligou o cliente.
+
+### Próximo passo
+Missão 008 — LION DOCS (documentos do cliente com criptografia, validade e conferência humana).

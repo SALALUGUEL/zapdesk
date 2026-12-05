@@ -43,6 +43,7 @@
       <button class="rail-btn" id="btnTeam" title="Chat da equipe"><span class="ri">👥</span><span class="rl">Equipe</span><span class="rc hidden" id="teamBadge"></span></button>
       <button class="rail-btn desk-only" id="btnNew" title="Iniciar conversa com um número"><span class="ri">➕</span><span class="rl">Nova</span></button>
       <button class="rail-btn" id="btnCom" title="Comercial: cotações, pedidos de reserva e aprovações"><span class="ri">🦁</span><span class="rl">Comercial</span><span class="rc hidden" id="comBadge"></span></button>
+      <button class="rail-btn desk-only" id="btnCrm" title="Clientes (CRM): cadastro, funil de vendas e lembretes"><span class="ri">📇</span><span class="rl">Clientes</span><span class="rc hidden" id="crmBadge"></span></button>
       <button class="rail-btn desk-only admin-only" id="btnBroadcast" title="Disparos: mensagens automáticas para todos os clientes (Feliz Natal, Ano Novo...)"><span class="ri">📣</span><span class="rl">Disparos</span></button>
       <div class="rail-spacer"></div>
       <button class="rail-btn desk-only" id="btnBell" title="Ativar notificações"><span class="ri">🔕</span><span class="rl">Avisos</span></button>
@@ -421,6 +422,7 @@
         <div id="profileTags" class="tag-row"></div>
         <div class="row" style="margin-top:6px"><input id="newTag" placeholder="Nova etiqueta" /><input type="color" id="newTagColor" value="#128c7e" title="Cor" /><button type="button" class="btn small" id="btnAddTag">Criar</button></div>
       </div>
+      <button type="button" class="btn" id="btnChatCrm">📇 Abrir cadastro no CRM</button>
       <button type="button" class="btn" id="btnChatMedia">📁 Ver arquivos, fotos e áudios da conversa</button>
       <button class="btn primary">Salvar ficha</button>
       <p id="profileMsg" class="muted"></p>
@@ -569,6 +571,7 @@
       <button type="button" data-more="new">➕ Nova conversa</button>
       <button type="button" data-more="bell" id="moreBell">🔕 Ativar notificações</button>
       <button type="button" data-more="wall">🎨 Fundo, cores e modo escuro</button>
+      <button type="button" data-more="crm">📇 Clientes (CRM)</button>
       <button type="button" data-more="broadcast" class="admin-only">📣 Disparos (Feliz Natal...)</button>
       <button type="button" data-more="admin">⚙️ Configurações</button>
       <button type="button" data-more="logout">🚪 Sair</button>
@@ -739,6 +742,33 @@
       </div>
       <div id="cpBody"></div>
     </div>
+  </dialog>
+
+  <!-- CRM: clientes, funil e lembretes -->
+  <dialog id="crmDlg" class="dlg com-dlg">
+    <header class="dlg-head"><strong>📇 Clientes</strong><button class="icon" data-close>✕</button></header>
+    <nav class="tabs" id="crmTabs">
+      <button data-rpane="crmList" class="active">👤 Clientes</button>
+      <button data-rpane="crmFunnel">📊 Funil</button>
+      <button data-rpane="crmRem">⏰ Lembretes <span id="crmRemCount" class="com-pend hidden"></span></button>
+    </nav>
+    <div id="crmList" class="crm-pane com-pane">
+      <div class="rep-filters">
+        <label>Procurar <input type="search" id="crmSearch" placeholder="Nome, CPF/CNPJ, telefone ou e-mail" /></label>
+        <label>Situação <select id="crmStage"><option value="">Todas</option></select></label>
+        <label>Tipo <select id="crmType"><option value="">PF e PJ</option><option value="pf">Pessoa física</option><option value="pj">Empresa (PJ)</option></select></label>
+        <button type="button" class="btn primary" id="crmNew">➕ Novo cliente</button>
+        <button type="button" class="btn admin-only" id="crmImport" title="Cria um cadastro para cada conversa do WhatsApp que ainda não tem">⤵️ Importar das conversas</button>
+      </div>
+      <div class="table-wrap"><table class="table com-table" id="crmTable"></table></div>
+    </div>
+    <div id="crmDetail" class="crm-pane com-pane hidden"></div>
+    <form id="crmForm" class="crm-pane com-pane hidden" autocomplete="off"></form>
+    <div id="crmFunnel" class="crm-pane com-pane hidden">
+      <div class="rep-filters"><label class="bc-radio"><input type="checkbox" id="crmMine" /> Só as minhas</label><span class="muted small-note">Arraste não é preciso: use o seletor do cartão para mudar a etapa.</span></div>
+      <div class="crm-kanban" id="crmKanban"></div>
+    </div>
+    <div id="crmRem" class="crm-pane com-pane hidden"><div id="crmRemList"></div></div>
   </dialog>
 
   <!-- MODAL NOVA CONVERSA -->
