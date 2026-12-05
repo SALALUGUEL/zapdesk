@@ -1,6 +1,7 @@
 import { db, getSetting } from './db.js';
 import { bus, getChat, recordMessage, updateChat, systemNote } from './chats.js';
 import * as wa from './whatsapp.js';
+import { handleOptOut } from './broadcast.js';
 
 // Robô de atendimento: menu de setores, aviso fora do horário e mensagem de encerramento.
 
@@ -75,6 +76,7 @@ function queue(chatId, departmentId) {
 bus.on('incoming', async ({ chat, message, opened, ratingReply }) => {
   if (chat.id.endsWith('@g.us')) return;
   try {
+    if (!ratingReply && await handleOptOut(chat, message, opened)) return; // respondeu SAIR a um disparo
     if (ratingReply) {
       // Nota da pesquisa de satisfação: grava no último atendimento finalizado
       const rating = Number(message.body.trim());

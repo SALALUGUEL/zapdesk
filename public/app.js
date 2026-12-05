@@ -99,6 +99,7 @@ async function start() {
 
   socket = io();
   socket.on('wa:status', renderWa);
+  socket.on('broadcast', () => { if ($('#bcDlg').open) bcRefresh(); });
   socket.on('presence', (list) => { state.presence = new Map(list.map((p) => [p.id, p.status])); renderTeamList(); if (state.current && !state.current.locked) renderHeader(); });
   socket.on('message', ({ chat, message }) => {
     upsertChat(chat);
@@ -365,6 +366,7 @@ $('#moreDlg').addEventListener('click', (e) => {
   const act = b.dataset.more;
   if (act === 'fechadas') selectFilter('fechadas');
   else if (act === 'wall') openWall();
+  else if (act === 'broadcast') openBroadcasts();
   else ({ new: '#btnNew', bell: '#btnBell', admin: '#btnAdmin', logout: '#btnLogout' })[act] && $(({ new: '#btnNew', bell: '#btnBell', admin: '#btnAdmin', logout: '#btnLogout' })[act]).click();
 });
 
@@ -2333,3 +2335,277 @@ applyTheme();
   handle.addEventListener('dblclick', () => { apply(DEFAULT); try { localStorage.removeItem(KEY); } catch { /* ok */ } });
   window.addEventListener('resize', () => { let w = DEFAULT; try { w = Number(localStorage.getItem(KEY)) || DEFAULT; } catch { /* ok */ } apply(w); });
 })();
+
+
+// ---------------- disparos (mensagens em massa) ----------------
+const BC_TPL = {
+  natal: { name: 'Feliz Natal', bodies: [
+    '🎄 Olá, {primeiro_nome}! A equipe da *SAL Aluguel de Carros* e da *Pantanal Locadora* deseja a você e à sua família um Feliz Natal, cheio de paz, saúde e alegria! Obrigado pela confiança. ❤️',
+    'Oi, {primeiro_nome}! 🎅 Passando para desejar um Natal abençoado para você e todos que você ama. Obrigado por fazer parte da nossa história! — SAL Aluguel de Carros e Pantanal Locadora',
+    '🎄✨ {primeiro_nome}, que este Natal traga muita luz e boas estradas para você! Um abraço de toda a equipe SAL e Pantanal Locadora.',
+  ], date: '12-24T09:00' },
+  ano: { name: 'Feliz Ano Novo', bodies: [
+    '🎆 Olá, {primeiro_nome}! Que o novo ano venha com muita saúde, conquistas e ótimas viagens. Feliz Ano Novo! — SAL Aluguel de Carros e Pantanal Locadora',
+    'Oi, {primeiro_nome}! 🥂 Obrigado por estar com a gente neste ano. Desejamos um Ano Novo cheio de alegria e boas estradas! Equipe SAL e Pantanal Locadora',
+    '✨ {primeiro_nome}, Feliz Ano Novo! Que venham novos caminhos e muitas realizações. Conte sempre com a SAL e a Pantanal Locadora. 🚗',
+  ], date: '12-31T09:00' },
+  natal_ano: { name: 'Boas Festas', bodies: [
+    '🎄🎆 Olá, {primeiro_nome}! A SAL Aluguel de Carros e a Pantanal Locadora desejam a você um Feliz Natal e um Ano Novo de muita saúde, paz e boas viagens! Obrigado pela confiança. ❤️',
+    'Oi, {primeiro_nome}! ✨ Boas Festas! Que o Natal seja de paz e o Ano Novo cheio de conquistas. Um abraço de toda a equipe SAL e Pantanal Locadora.',
+  ], date: '12-23T09:00' },
+};
+const BC_STATUS = { agendado: ['📅 Agendado', 'st-sched'], enviando: ['🚀 Enviando', 'st-run'], pausado: ['⏸️ Pausado', 'st-pause'], concluido: ['✅ Concluído', 'st-done'], cancelado: ['✖️ Cancelado', 'st-cancel'] };
+const bc = { list: [], editing: null, media: null, detail: null, recStatus: '', timer: null };
+const bcView = (v) => { ['#bcListView', '#bcForm', '#bcDetailView'].forEach((s) => $(s).classList.toggle('hidden', s !== v)); $('#bcDlg').scrollTop = 0; };
+const fmtWhen = (s) => new Date(s * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const bcInput = (s) => { const d = new Date(s * 1000 - 4 * 3600000); return d.toISOString().slice(0, 16); };
+
+async function openBroadcasts() {
+  state.tags = state.tags || await api('/api/tags').catch(() => []);
+  $('#bcDlg').showModal();
+  bcView('#bcListView');
+  $('#bcTitle').textContent = '📣 Disparos';
+  await bcRefresh();
+}
+async function bcRefresh() {
+  try {
+    const r = await api('/api/broadcasts');
+    bc.list = r.list;
+    const e = r.engine; bc.engine = e;
+    const running = r.list.some((b) => b.status === 'enviando');
+    $('#bcEngine').innerHTML = `WhatsApp: <b>${e.whatsapp === 'conectado' ? '🟢 conectado' : '🔴 ' + esc(e.whatsapp)}</b> · Enviadas hoje: <b>${e.sent_today}</b>`
+      + (running && e.next_send_in ? ` · Próxima em ${dur(e.next_send_in)}` : '');
+    $('#bcOptCount').textContent = r.optouts ? `(${r.optouts})` : '';
+    renderBcList();
+    if (bc.detail) renderBcDetail();
+  } catch (err) { toast(err.message); }
+}
+function renderBcList() {
+  $('#bcList').innerHTML = bc.list.length ? bc.list.map((b) => {
+    const s = b.stats; const [label, cls] = BC_STATUS[b.status] || [b.status, ''];
+    const total = s.total || 0; const pct = total ? Math.round(((s.enviada + s.falhou + s.pulada) / total) * 100) : 0;
+    const acts = [];
+    if (b.status === 'enviando' || b.status === 'agendado') acts.push(`<button class="btn small" data-bca="pause">⏸️ Pausar</button>`);
+    if (b.status === 'pausado') acts.push(`<button class="btn small primary" data-bca="resume">▶️ Continuar</button>`);
+    if (!b.started_at && b.status !== 'cancelado') acts.push(`<button class="btn small" data-bca="edit">✏️ Editar</button>`);
+    if (total) acts.push(`<button class="btn small" data-bca="detail">📋 Ver lista</button>`);
+    if (s.falhou) acts.push(`<button class="btn small" data-bca="retry">🔁 Reenviar falhas (${s.falhou})</button>`);
+    acts.push(`<button class="btn small" data-bca="dup">📄 Duplicar</button>`);
+    if (!['concluido', 'cancelado'].includes(b.status)) acts.push(`<button class="btn small danger" data-bca="cancel">✖️ Cancelar</button>`);
+    if (b.status !== 'enviando') acts.push(`<button class="btn small danger" data-bca="del">🗑️</button>`);
+    const aud = b.audience.type === 'tags' ? `Etiquetas: ${b.audience.tags.map((id) => (state.tags || []).find((t) => t.id === id)?.name || '?').join(', ')}`
+      : b.audience.type === 'recent' ? `Quem conversou nos últimos ${b.audience.days} dias` : 'Todos os clientes';
+    return `<div class="bc-card" data-bc="${b.id}">
+      <div class="bc-card-head"><b>${esc(b.name)}</b><span class="bc-st ${cls}">${label}</span>${b.repeat_yearly ? '<span class="bc-st">🔁 todo ano</span>' : ''}</div>
+      <div class="muted">${b.started_at ? 'Começou' : 'Começa'} em ${fmtWhen(b.send_at)} · ${esc(aud)}${b.media_name ? ' · 🖼️ com anexo' : ''}</div>
+      <div class="bc-snip">${esc(b.bodies[0]).slice(0, 160)}${b.bodies[0].length > 160 ? '…' : ''}${b.bodies.length > 1 ? ` <span class="muted">(+${b.bodies.length - 1} versões)</span>` : ''}</div>
+      ${total ? `<div class="bc-bar"><i style="width:${pct}%"></i></div>
+      <div class="bc-nums"><span>✅ ${s.enviada} enviadas</span><span>⏳ ${s.pendente + s.enviando} na fila</span>${s.falhou ? `<span class="err">⚠️ ${s.falhou} falharam</span>` : ''}${s.pulada ? `<span>⏭️ ${s.pulada} puladas</span>` : ''}<span class="muted">de ${total}</span></div>` : ''}
+      ${b.status === 'enviando' && bc.engine?.whatsapp !== 'conectado' ? '<div class="bc-warn">⏳ Esperando o WhatsApp conectar para continuar.</div>'
+        : b.status === 'enviando' && (bc.engine?.hour < b.hour_start || bc.engine?.hour >= b.hour_end) ? `<div class="bc-warn">🌙 Fora do horário de envio. Continua às ${b.hour_start}h.</div>`
+        : b.status === 'enviando' && bc.engine?.sent_today >= b.daily_limit ? '<div class="bc-warn">📊 Limite do dia atingido. Continua amanhã.</div>' : ''}
+      ${b.pause_reason && b.status === 'pausado' ? `<div class="bc-warn">${esc(b.pause_reason)}</div>` : ''}
+      <div class="bc-card-acts">${acts.join('')}</div></div>`;
+  }).join('') : '<p class="muted bc-empty">Nenhum disparo ainda. Clique em <b>➕ Novo disparo</b> e escolha um modelo pronto (Feliz Natal, Ano Novo...).</p>';
+}
+$('#btnBroadcast').onclick = openBroadcasts;
+$('#bcNew').onclick = () => bcEdit(null);
+$('#bcBack').onclick = () => { bcView('#bcListView'); $('#bcTitle').textContent = '📣 Disparos'; };
+$('#bcDlg').addEventListener('click', (e) => { if (e.target.closest('[data-bcback]')) { bc.detail = null; bcView('#bcListView'); $('#bcTitle').textContent = '📣 Disparos'; } });
+$('#bcList').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-bca]'); if (!btn) return;
+  const id = Number(btn.closest('[data-bc]').dataset.bc); const b = bc.list.find((x) => x.id === id); const act = btn.dataset.bca;
+  try {
+    if (act === 'edit') return bcEdit(b);
+    if (act === 'dup') return bcEdit({ ...b, id: null, name: `${b.name} (cópia)`, send_at: null, started_at: null });
+    if (act === 'detail') { bc.detail = id; bc.recStatus = ''; $$('#bcRecTabs button').forEach((x) => x.classList.toggle('active', x.dataset.rst === '')); bcView('#bcDetailView'); $('#bcTitle').textContent = `📋 ${b.name}`; return renderBcDetail(); }
+    if (act === 'cancel' && !confirm(`Cancelar o disparo "${b.name}"? As mensagens que faltam não serão enviadas.`)) return;
+    if (act === 'del') { if (!confirm(`Apagar o disparo "${b.name}" e o histórico dele?`)) return; await api(`/api/broadcasts/${id}`, { method: 'DELETE' }); return bcRefresh(); }
+    const r = await api(`/api/broadcasts/${id}/${act}`, { method: 'POST' });
+    if (act === 'retry') toast(`${r.n} mensagens voltaram para a fila`);
+    bcRefresh();
+  } catch (err) { alert(err.message); }
+});
+async function renderBcDetail() {
+  const rows = await api(`/api/broadcasts/${bc.detail}/recipients?status=${bc.recStatus}`);
+  const ST = { pendente: '⏳ na fila', enviando: '📤 enviando', enviada: '✅ enviada', falhou: '⚠️ falhou', pulada: '⏭️ pulada' };
+  $('#bcRecTable').innerHTML = '<tr><th>Cliente</th><th>Telefone</th><th>Situação</th><th>Quando</th></tr>'
+    + (rows.map((r) => `<tr><td>${esc(r.name || '—')}</td><td>${esc(r.phone || '')}</td><td>${ST[r.status] || r.status}${r.error ? `<br><small class="muted">${esc(r.error)}</small>` : ''}</td><td>${r.sent_at ? fmtWhen(r.sent_at) : '—'}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Ninguém aqui.</td></tr>');
+}
+$('#bcRecTabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-rst]'); if (!b) return;
+  bc.recStatus = b.dataset.rst; $$('#bcRecTabs button').forEach((x) => x.classList.toggle('active', x === b)); renderBcDetail();
+});
+$('#bcOptouts').onclick = async () => {
+  const rows = await api('/api/broadcasts/optouts');
+  bc.detail = null; bcView('#bcDetailView'); $('#bcTitle').textContent = '🚫 Pediram para não receber';
+  $('#bcRecTabs').classList.add('hidden');
+  $('#bcRecTable').innerHTML = '<tr><th>Cliente</th><th>Telefone</th><th>Desde</th><th></th></tr>'
+    + (rows.map((r) => `<tr><td>${esc(r.name || '—')}</td><td>${esc(r.phone || '')}</td><td>${fmtWhen(r.at)}</td><td><button class="btn small" data-unopt="${esc(r.chat_id)}">Voltar a receber</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">Ninguém pediu para sair.</td></tr>');
+};
+$('#bcRecTable').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-unopt]'); if (!b) return;
+  if (!confirm('Este cliente pediu para não receber. Só volte a mandar se ele pedir. Continuar?')) return;
+  await api(`/api/broadcasts/optouts/${encodeURIComponent(b.dataset.unopt)}`, { method: 'DELETE' });
+  $('#bcOptouts').click();
+});
+$('#bcDlg').addEventListener('close', () => { bc.detail = null; $('#bcRecTabs').classList.remove('hidden'); });
+$('[data-bcback]').addEventListener('click', () => $('#bcRecTabs').classList.remove('hidden'));
+
+// ----- editor -----
+function bcBodyBox(text = '') {
+  const n = $$('#bcBodies .bc-body-item').length + 1;
+  const d = document.createElement('div'); d.className = 'bc-body-item';
+  d.innerHTML = `<div class="bc-body-head"><span>Versão ${n}</span>${n > 1 ? '<button type="button" class="icon" data-rmbody title="Tirar esta versão">✕</button>' : ''}</div>
+    <textarea rows="4" maxlength="4000" placeholder="Ex.: 🎄 Olá, {primeiro_nome}! Desejamos um Feliz Natal...">${esc(text)}</textarea>`;
+  $('#bcBodies').appendChild(d);
+  $('#bcAddBody').classList.toggle('hidden', n >= 5);
+}
+$('#bcAddBody').onclick = () => { bcBodyBox(''); bcUpdate(); };
+$('#bcBodies').addEventListener('click', (e) => {
+  if (!e.target.closest('[data-rmbody]')) return;
+  e.target.closest('.bc-body-item').remove();
+  $$('#bcBodies .bc-body-head span').forEach((s, i) => { s.textContent = `Versão ${i + 1}`; });
+  $('#bcAddBody').classList.remove('hidden'); bcUpdate();
+});
+let bcLastArea = null;
+$('#bcBodies').addEventListener('focusin', (e) => { if (e.target.tagName === 'TEXTAREA') bcLastArea = e.target; });
+$$('#bcForm [data-var]').forEach((b) => b.onclick = () => {
+  const ta = bcLastArea && document.contains(bcLastArea) ? bcLastArea : $('#bcBodies textarea');
+  const v = b.dataset.var; const s = ta.selectionStart ?? ta.value.length;
+  ta.value = ta.value.slice(0, s) + v + ta.value.slice(ta.selectionEnd ?? s); ta.focus(); ta.selectionStart = ta.selectionEnd = s + v.length; bcUpdate();
+});
+function bcTagBoxes(sel, chosen, name) {
+  $(sel).innerHTML = (state.tags || []).map((t) => `<label class="tag-toggle ${chosen.includes(t.id) ? 'on' : ''}" style="--c:${esc(t.color)}"><input type="checkbox" name="${name}" value="${t.id}" ${chosen.includes(t.id) ? 'checked' : ''} hidden />${esc(t.name)}</label>`).join('') || '<span class="muted">Nenhuma etiqueta criada.</span>';
+}
+$('#bcForm').addEventListener('change', (e) => {
+  if (e.target.matches('.bc-tags input')) { e.target.closest('label').classList.toggle('on', e.target.checked); if (e.target.name === 'tag') $('#bcForm [name=aud][value=tags]').checked = true; }
+  bcUpdate();
+});
+$('#bcForm').addEventListener('input', (e) => { if (e.target.matches('textarea, .bc-num')) bcUpdate(); });
+function bcData() {
+  const f = $('#bcForm'); const v = (n) => f.elements[n].value;
+  return {
+    name: v('name').trim(), bodies: $$('#bcBodies textarea').map((x) => x.value),
+    audience: { type: f.querySelector('[name=aud]:checked').value, days: Number(v('days')),
+      tags: $$('#bcTags input:checked').map((x) => Number(x.value)), excludeTags: $$('#bcExTags input:checked').map((x) => Number(x.value)) },
+    send_at: v('send_at'), repeat_yearly: f.elements.repeat_yearly.checked, optout_footer: f.elements.optout_footer.checked,
+    min_delay: Number(v('min_delay')), max_delay: Number(v('max_delay')), hour_start: Number(v('hour_start')), hour_end: Number(v('hour_end')),
+    batch_size: Number(v('batch_size')), batch_pause: Number(v('batch_pause')), daily_limit: Number(v('daily_limit')),
+    ...(bc.media || {}),
+  };
+}
+const bcSampleName = 'Maria Silva';
+function bcRender(tpl, name) {
+  const fn = (name || '').trim().split(/\s+/)[0] || '';
+  return tpl.replace(/\{primeiro_nome\}/gi, fn).replace(/\{nome\}/gi, fn ? name : '')
+    .replace(/,\s*(?=[!.?,])/g, '').replace(/(^|\s),\s*/g, '$1').replace(/ +([,!.?])/g, '$1').replace(/[ \t]{2,}/g, ' ').trim();
+}
+let bcCountTimer = null; let bcCountN = 0;
+function bcUpdate() {
+  const d = bcData();
+  const first = d.bodies.find((x) => x.trim()) || '';
+  let txt = bcRender(first, bcSampleName);
+  if (d.optout_footer) txt += '\n\n_Para não receber mais estas mensagens, responda SAIR._';
+  $('#bcPreview').innerHTML = (bc.media ? `<div class="bc-prev-media">${bc.media.media_mime?.startsWith('image/') && bc.media.preview ? `<img src="${bc.media.preview}">` : `📎 ${esc(bc.media.media_name)}`}</div>` : '')
+    + (txt ? fmt(txt).replace(/\n/g, '<br>') : '<span class="muted">Escreva a mensagem acima…</span>')
+    + `<div class="bc-prev-note">Exemplo com o nome "${bcSampleName}"${d.bodies.filter((x) => x.trim()).length > 1 ? ' · versão 1 de ' + d.bodies.filter((x) => x.trim()).length : ''}</div>`;
+  clearTimeout(bcCountTimer);
+  bcCountTimer = setTimeout(async () => {
+    try { bcCountN = (await api('/api/broadcasts/count', { method: 'POST', body: { audience: d.audience } })).n; } catch { bcCountN = 0; }
+    $('#bcCount').innerHTML = `Vai para <b>${bcCountN.toLocaleString('pt-BR')}</b> cliente${bcCountN === 1 ? '' : 's'}.`;
+    bcEstimate();
+  }, 300);
+  bcEstimate();
+}
+function bcEstimate() {
+  const d = bcData(); const n = bcCountN;
+  if (!n) { $('#bcEstimate').textContent = ''; return; }
+  const avg = (Math.max(10, d.min_delay) + Math.max(d.min_delay, d.max_delay)) / 2;
+  const perHour = 3600 / avg; const hoursPerDay = Math.max(1, d.hour_end - d.hour_start);
+  const perDay = Math.min(d.daily_limit, Math.floor(perHour * hoursPerDay * (d.batch_size ? d.batch_size * avg / (d.batch_size * avg + d.batch_pause * 60) : 1)));
+  const days = Math.ceil(n / Math.max(1, perDay));
+  const totalSec = n * avg + (d.batch_size ? Math.floor(n / d.batch_size) * d.batch_pause * 60 : 0);
+  $('#bcEstimate').innerHTML = `⏱️ Tempo estimado: ${days > 1 ? `<b>cerca de ${days} dias</b> (até ${perDay} por dia)` : `<b>cerca de ${dur(Math.round(totalSec))}</b>`}. `
+    + (days > 1 ? '<span class="muted">Dica: comece 1 ou 2 dias antes da data.</span>' : '');
+}
+function bcEdit(b) {
+  bc.editing = b?.id || null;
+  bc.media = b?.media_file ? { media_file: b.media_file, media_name: b.media_name, media_mime: b.media_mime, preview: b.media_mime?.startsWith('image/') ? `/media/${b.media_file}` : null } : null;
+  const f = $('#bcForm'); f.reset();
+  f.elements.name.value = b?.name || '';
+  $('#bcBodies').innerHTML = '';
+  (b?.bodies?.length ? b.bodies : ['']).forEach((x) => bcBodyBox(x));
+  const aud = b?.audience || { type: 'all', tags: [], excludeTags: [], days: 365 };
+  f.querySelector(`[name=aud][value=${aud.type}]`).checked = true;
+  f.elements.days.value = aud.days || 365;
+  bcTagBoxes('#bcTags', aud.tags || [], 'tag'); bcTagBoxes('#bcExTags', aud.excludeTags || [], 'extag');
+  f.elements.send_at.value = b?.send_at ? bcInput(b.send_at) : bcInput(Math.floor(Date.now() / 1000) + 3600).slice(0, 14) + '00';
+  if (b) {
+    for (const k of ['min_delay', 'max_delay', 'hour_start', 'hour_end', 'batch_size', 'batch_pause', 'daily_limit']) if (b[k] != null) f.elements[k].value = b[k];
+    f.elements.repeat_yearly.checked = !!b.repeat_yearly; f.elements.optout_footer.checked = b.optout_footer !== 0;
+  }
+  bcMediaUi();
+  $('#bcMsg').textContent = '';
+  $('#bcSave').textContent = bc.editing ? '💾 Salvar alterações' : '📅 Agendar disparo';
+  $('#bcTitle').textContent = bc.editing ? '✏️ Editar disparo' : '➕ Novo disparo';
+  bcView('#bcForm');
+  bcUpdate();
+}
+$$('#bcForm [data-tpl]').forEach((btn) => btn.onclick = () => {
+  const tpl = BC_TPL[btn.dataset.tpl]; const f = $('#bcForm');
+  const year = new Date().getFullYear();
+  f.elements.name.value = `${tpl.name} ${year}`;
+  $('#bcBodies').innerHTML = ''; tpl.bodies.forEach((x) => bcBodyBox(x));
+  let when = `${year}-${tpl.date}`;
+  if (new Date(`${when}:00-04:00`) < new Date()) when = `${year + 1}-${tpl.date}`;
+  f.elements.send_at.value = when;
+  bcUpdate();
+});
+function bcMediaUi() {
+  $('#bcFileName').textContent = bc.media ? `📎 ${bc.media.media_name}` : '';
+  $('#bcClearFile').classList.toggle('hidden', !bc.media);
+}
+$('#bcPickFile').onclick = () => $('#bcFile').click();
+$('#bcClearFile').onclick = () => { bc.media = null; bcMediaUi(); bcUpdate(); };
+$('#bcFile').onchange = async () => {
+  const file = $('#bcFile').files[0]; if (!file) return;
+  if (file.size > 16 * 1024 * 1024) { $('#bcFile').value = ''; return alert('Arquivo grande demais para disparo (máximo 16 MB).'); }
+  const fd = new FormData(); fd.append('file', file);
+  $('#bcFileName').textContent = 'Enviando…';
+  try {
+    const r = await api('/api/broadcasts/media', { method: 'POST', body: fd });
+    bc.media = { ...r, preview: file.type.startsWith('image/') ? URL.createObjectURL(file) : null };
+  } catch (err) { alert(err.message); }
+  $('#bcFile').value = ''; bcMediaUi(); bcUpdate();
+};
+$('#bcTestBtn').onclick = async () => {
+  const phone = $('#bcTestPhone').value.trim();
+  if (!phone) return $('#bcTestPhone').focus();
+  const btn = $('#bcTestBtn'); btn.disabled = true; btn.textContent = 'Enviando…';
+  try {
+    const d = bcData(); if (!d.name) d.name = 'Teste';
+    await api('/api/broadcasts/test', { method: 'POST', body: { ...d, phone } });
+    toast('Teste enviado! Confira no WhatsApp desse número.');
+    try { localStorage.setItem('zapdesk_bc_test', phone); } catch {}
+  } catch (err) { alert(err.message); }
+  btn.disabled = false; btn.textContent = '📲 Enviar teste para este número';
+};
+try { $('#bcTestPhone').value = localStorage.getItem('zapdesk_bc_test') || ''; } catch {}
+$('#bcForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const d = bcData();
+  $('#bcMsg').textContent = '';
+  if (!bcCountN && !confirm('Nenhum cliente com esse filtro agora. Agendar mesmo assim?')) return;
+  const when = new Date(`${d.send_at}:00-04:00`);
+  const msg = `Confirmar o disparo "${d.name}" para ${bcCountN.toLocaleString('pt-BR')} clientes, começando em ${when.toLocaleString('pt-BR', { timeZone: 'America/Cuiaba', dateStyle: 'short', timeStyle: 'short' })}?`
+    + (when < new Date() ? '\n\nA data já passou: o envio começa AGORA.' : '');
+  if (!bc.editing && !confirm(msg)) return;
+  try {
+    await api(bc.editing ? `/api/broadcasts/${bc.editing}` : '/api/broadcasts', { method: bc.editing ? 'PUT' : 'POST', body: d });
+    toast(bc.editing ? 'Disparo atualizado' : 'Disparo agendado! 📣');
+    bcView('#bcListView'); $('#bcTitle').textContent = '📣 Disparos'; bcRefresh();
+  } catch (err) { $('#bcMsg').textContent = err.message; }
+});
+// atualiza o contador "próxima em..." enquanto a janela está aberta
+setInterval(() => { if ($('#bcDlg').open && !$('#bcListView').classList.contains('hidden') && bc.list.some((b) => b.status === 'enviando')) bcRefresh(); }, 15000);

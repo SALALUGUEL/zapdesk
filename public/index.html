@@ -42,6 +42,7 @@
       </div>
       <button class="rail-btn" id="btnTeam" title="Chat da equipe"><span class="ri">👥</span><span class="rl">Equipe</span><span class="rc hidden" id="teamBadge"></span></button>
       <button class="rail-btn desk-only" id="btnNew" title="Iniciar conversa com um número"><span class="ri">➕</span><span class="rl">Nova</span></button>
+      <button class="rail-btn desk-only admin-only" id="btnBroadcast" title="Disparos: mensagens automáticas para todos os clientes (Feliz Natal, Ano Novo...)"><span class="ri">📣</span><span class="rl">Disparos</span></button>
       <div class="rail-spacer"></div>
       <button class="rail-btn desk-only" id="btnBell" title="Ativar notificações"><span class="ri">🔕</span><span class="rl">Avisos</span></button>
       <button class="rail-btn desk-only" id="btnAdmin" title="Configurações"><span class="ri">⚙️</span><span class="rl">Ajustes</span></button>
@@ -566,8 +567,107 @@
       <button type="button" data-more="new">➕ Nova conversa</button>
       <button type="button" data-more="bell" id="moreBell">🔕 Ativar notificações</button>
       <button type="button" data-more="wall">🎨 Fundo, cores e modo escuro</button>
+      <button type="button" data-more="broadcast" class="admin-only">📣 Disparos (Feliz Natal...)</button>
       <button type="button" data-more="admin">⚙️ Configurações</button>
       <button type="button" data-more="logout">🚪 Sair</button>
+    </div>
+  </dialog>
+
+
+  <!-- DISPAROS (mensagens em massa) -->
+  <dialog id="bcDlg" class="dlg bc-dlg">
+    <header class="dlg-head"><strong id="bcTitle">📣 Disparos</strong><button class="icon" data-close>✕</button></header>
+    <div id="bcListView" class="bc-body">
+      <div class="bc-top">
+        <div id="bcEngine" class="muted"></div>
+        <div class="bc-top-actions">
+          <button type="button" class="btn small" id="bcOptouts">🚫 Pediram para sair <span id="bcOptCount"></span></button>
+          <button type="button" class="btn primary small" id="bcNew">➕ Novo disparo</button>
+        </div>
+      </div>
+      <div id="bcList"></div>
+      <details class="bc-tips"><summary>⚠️ Como evitar que o WhatsApp bloqueie o número</summary>
+        <ul>
+          <li>Mande só para <b>clientes que já conversaram</b> com a empresa (o sistema já faz isso).</li>
+          <li>Deixe <b>intervalos longos</b> entre as mensagens (o padrão é de 25 a 60 segundos) e um <b>limite por dia</b>.</li>
+          <li>Escreva <b>2 ou 3 versões</b> diferentes da mensagem: o sistema sorteia uma para cada cliente.</li>
+          <li>Use o <b>nome do cliente</b> ({primeiro_nome}) e deixe a opção de <b>responder SAIR</b>.</li>
+          <li>Se muita gente bloquear ou denunciar, o WhatsApp pode banir o número. Comece com poucos (uma etiqueta) e aumente aos poucos.</li>
+        </ul>
+      </details>
+    </div>
+
+    <form id="bcForm" class="bc-body hidden" autocomplete="off">
+      <div class="bc-templates">Modelos prontos:
+        <button type="button" class="btn small" data-tpl="natal">🎄 Feliz Natal</button>
+        <button type="button" class="btn small" data-tpl="ano">🎆 Ano Novo</button>
+        <button type="button" class="btn small" data-tpl="natal_ano">🎄🎆 Natal + Ano Novo</button>
+      </div>
+      <label class="bc-field">Nome do disparo (só aparece aqui no painel)
+        <input name="name" required maxlength="80" placeholder="Ex.: Feliz Natal 2026" /></label>
+
+      <fieldset class="bc-box"><legend>✍️ Mensagem</legend>
+        <div class="bc-vars">Inserir: <button type="button" class="chip" data-var="{primeiro_nome}">Primeiro nome</button><button type="button" class="chip" data-var="{nome}">Nome completo</button>
+          <span class="muted">Se o cliente não tiver nome salvo, fica só "Olá," sem o nome.</span></div>
+        <div id="bcBodies"></div>
+        <button type="button" class="btn small" id="bcAddBody">➕ Adicionar outra versão da mensagem</button>
+        <p class="muted small-note">Com mais de uma versão, cada cliente recebe uma sorteada. Isso ajuda a não ser bloqueado. Use *negrito* e _itálico_ como no WhatsApp.</p>
+        <div class="bc-media">
+          <input type="file" id="bcFile" accept="image/*,video/*,application/pdf" hidden />
+          <button type="button" class="btn small" id="bcPickFile">🖼️ Anexar imagem ou vídeo (opcional)</button>
+          <span id="bcFileName" class="muted"></span>
+          <button type="button" class="btn small hidden" id="bcClearFile">Tirar</button>
+        </div>
+      </fieldset>
+
+      <fieldset class="bc-box"><legend>👥 Quem recebe</legend>
+        <label class="bc-radio"><input type="radio" name="aud" value="all" checked /> Todos os clientes que já conversaram com a empresa</label>
+        <label class="bc-radio"><input type="radio" name="aud" value="recent" /> Só quem conversou nos últimos <input type="number" name="days" value="365" min="1" max="3650" class="bc-num" /> dias</label>
+        <label class="bc-radio"><input type="radio" name="aud" value="tags" /> Só clientes com estas etiquetas:</label>
+        <div id="bcTags" class="bc-tags"></div>
+        <details><summary class="muted">Não enviar para quem tem estas etiquetas…</summary><div id="bcExTags" class="bc-tags"></div></details>
+        <p class="bc-count" id="bcCount"></p>
+        <p class="muted small-note">Grupos, números da equipe e quem respondeu SAIR ficam de fora automaticamente.</p>
+      </fieldset>
+
+      <fieldset class="bc-box"><legend>📅 Quando</legend>
+        <label class="bc-field">Começar em <input type="datetime-local" name="send_at" required /></label>
+        <label class="bc-check"><input type="checkbox" name="repeat_yearly" /> Repetir todo ano nesta data (ex.: Natal)</label>
+      </fieldset>
+
+      <details class="bc-box bc-safe"><summary>🛡️ Segurança do envio (anti-bloqueio)</summary>
+        <div class="bc-grid">
+          <label>Esperar entre uma mensagem e outra: de <input type="number" name="min_delay" value="25" min="10" max="600" class="bc-num" /> a <input type="number" name="max_delay" value="60" min="10" max="900" class="bc-num" /> segundos</label>
+          <label>Enviar só das <input type="number" name="hour_start" value="8" min="0" max="23" class="bc-num" />h às <input type="number" name="hour_end" value="20" min="1" max="24" class="bc-num" />h <span class="muted">(fora disso pausa e continua no dia seguinte)</span></label>
+          <label>A cada <input type="number" name="batch_size" value="40" min="0" max="500" class="bc-num" /> mensagens, descansar <input type="number" name="batch_pause" value="10" min="1" max="180" class="bc-num" /> minutos</label>
+          <label>No máximo <input type="number" name="daily_limit" value="400" min="1" max="5000" class="bc-num" /> mensagens por dia</label>
+          <label class="bc-check"><input type="checkbox" name="optout_footer" checked /> Colocar no final: "Para não receber mais estas mensagens, responda SAIR."</label>
+        </div>
+      </details>
+      <p class="bc-estimate" id="bcEstimate"></p>
+
+      <fieldset class="bc-box"><legend>👀 Como o cliente vai ver</legend>
+        <div class="bc-preview"><div class="bc-bubble" id="bcPreview"></div></div>
+        <div class="bc-test">
+          <input id="bcTestPhone" placeholder="Seu WhatsApp com DDD, ex.: 65 99999-0000" inputmode="tel" />
+          <button type="button" class="btn small" id="bcTestBtn">📲 Enviar teste para este número</button>
+        </div>
+      </fieldset>
+
+      <p id="bcMsg" class="error"></p>
+      <div class="bc-actions">
+        <button type="button" class="btn" id="bcBack">Voltar</button>
+        <button class="btn primary" id="bcSave">📅 Agendar disparo</button>
+      </div>
+    </form>
+
+    <div id="bcDetailView" class="bc-body hidden">
+      <div class="bc-tabs" id="bcRecTabs">
+        <button type="button" data-rst="" class="active">Todos</button><button type="button" data-rst="enviada">Enviadas</button>
+        <button type="button" data-rst="pendente">Na fila</button><button type="button" data-rst="falhou">Falharam</button><button type="button" data-rst="pulada">Puladas</button>
+      </div>
+      <div class="table-wrap bc-rec"><table class="table" id="bcRecTable"></table></div>
+      <div class="bc-actions"><button type="button" class="btn" data-bcback>Voltar</button></div>
     </div>
   </dialog>
 

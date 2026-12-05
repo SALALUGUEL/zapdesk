@@ -20,6 +20,7 @@ import * as supervisor from './supervisor.js';
 import * as privacy from './privacy.js';
 import { refreshAvatar } from './avatars.js';
 import { streamZip } from './zip.js';
+import * as broadcast from './broadcast.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -607,6 +608,110 @@ app.put('/api/chats/:id/tags', auth, (req, res) => {
   res.json(updated);
 });
 
+// ---------- disparos em massa (só administradores) ----------
+const bcLocal = (s) => {
+  // "AAAA-MM-DDTHH:MM" no horário de Cuiabá
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(s || ''))) throw new Error('Escolha a data e a hora do envio');
+  return Math.floor(new Date(`${s}:00-04:00`).getTime() / 1000);
+};
+function bcFields(body) {
+  const bodies = (Array.isArray(body.bodies) ? body.bodies : [body.bodies]).map((x) => String(x || '').slice(0, 4000)).filter((x) => x.trim()).slice(0, 5);
+  if (!bodies.length) throw new Error('Escreva a mensagem');
+  const name = String(body.name || '').trim().slice(0, 80);
+  if (!name) throw new Error('Dê um nome ao disparo (ex.: Feliz Natal 2026)');
+  const int = (v, lo, hi, def) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : def; };
+  const aud = body.audience || {};
+  const audience = {
+    type: ['all', 'tags', 'recent'].includes(aud.type) ? aud.type : 'all',
+    tags: (aud.tags || []).map(Number).filter(Boolean),
+    excludeTags: (aud.excludeTags || []).map(Number).filter(Boolean),
+    days: int(aud.days, 1, 3650, 365),
+  };
+  if (audience.type === 'tags' && !audience.tags.length) throw new Error('Escolha pelo menos uma etiqueta');
+  const f = {
+    name, bodies: JSON.stringify(bodies), audience: JSON.stringify(audience), send_at: bcLocal(body.send_at),
+    min_delay: int(body.min_delay, 10, 600, 25), max_delay: int(body.max_delay, 10, 900, 60),
+    hour_start: int(body.hour_start, 0, 23, 8), hour_end: int(body.hour_end, 1, 24, 20),
+    batch_size: int(body.batch_size, 0, 500, 40), batch_pause: int(body.batch_pause, 1, 180, 10),
+    daily_limit: int(body.daily_limit, 1, 5000, 400),
+    optout_footer: body.optout_footer ? 1 : 0, repeat_yearly: body.repeat_yearly ? 1 : 0,
+    media_file: body.media_file || null, media_name: body.media_name || null, media_mime: body.media_mime || null,
+  };
+  if (f.max_delay < f.min_delay) f.max_delay = f.min_delay;
+  if (f.hour_end <= f.hour_start) throw new Error('O horário final precisa ser depois do inicial');
+  if (f.media_file && !/^up-[\w.-]+$/.test(f.media_file)) throw new Error('Arquivo inválido');
+  return f;
+}
+const bcRow = (b) => ({ ...b, bodies: JSON.parse(b.bodies), audience: JSON.parse(b.audience), stats: broadcast.stats(b.id) });
+app.get('/api/broadcasts', auth, admin, (req, res) => {
+  const list = db.prepare(`SELECT b.*, u.name AS created_by_name FROM broadcasts b LEFT JOIN users u ON u.id = b.created_by
+    ORDER BY CASE b.status WHEN 'enviando' THEN 0 WHEN 'pausado' THEN 1 WHEN 'agendado' THEN 2 ELSE 3 END, b.send_at DESC LIMIT 100`).all();
+  res.json({ list: list.map(bcRow), engine: broadcast.engineInfo(), optouts: db.prepare('SELECT COUNT(*) AS n FROM broadcast_optout').get().n });
+});
+app.post('/api/broadcasts/count', auth, admin, (req, res) => res.json({ n: broadcast.audienceCount(req.body?.audience || {}) }));
+app.post('/api/broadcasts/media', auth, admin, upload.single('file'), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Nenhum arquivo' });
+  res.json({ media_file: req.file.filename, media_name: req.file.originalname, media_mime: req.file.mimetype });
+});
+app.post('/api/broadcasts', auth, admin, wrap((req, res) => {
+  const f = bcFields(req.body || {});
+  const id = db.prepare(`INSERT INTO broadcasts (name, bodies, audience, send_at, min_delay, max_delay, hour_start, hour_end, batch_size, batch_pause,
+      daily_limit, optout_footer, repeat_yearly, media_file, media_name, media_mime, created_by, created_at)
+    VALUES (@name, @bodies, @audience, @send_at, @min_delay, @max_delay, @hour_start, @hour_end, @batch_size, @batch_pause,
+      @daily_limit, @optout_footer, @repeat_yearly, @media_file, @media_name, @media_mime, @created_by, @created_at)`)
+    .run({ ...f, created_by: req.user.id, created_at: Math.floor(Date.now() / 1000) }).lastInsertRowid;
+  bus.emit('broadcast', { id });
+  res.json(bcRow(db.prepare('SELECT * FROM broadcasts WHERE id = ?').get(id)));
+}));
+app.put('/api/broadcasts/:id', auth, admin, wrap((req, res) => {
+  const b = db.prepare('SELECT * FROM broadcasts WHERE id = ?').get(req.params.id);
+  if (!b) throw new Error('Disparo não encontrado');
+  if (b.started_at) throw new Error('Este disparo já começou; não dá mais para editar. Cancele e crie outro.');
+  const f = bcFields(req.body || {});
+  db.prepare(`UPDATE broadcasts SET ${Object.keys(f).map((k) => `${k} = @${k}`).join(', ')} WHERE id = @id`).run({ ...f, id: b.id });
+  bus.emit('broadcast', { id: b.id });
+  res.json(bcRow(db.prepare('SELECT * FROM broadcasts WHERE id = ?').get(b.id)));
+}));
+app.post('/api/broadcasts/:id/:act', auth, admin, wrap((req, res) => {
+  const id = Number(req.params.id);
+  const fn = ({ pause: broadcast.pause, resume: broadcast.resume, cancel: broadcast.cancel, retry: broadcast.retryFailed })[req.params.act];
+  if (!fn || !id) throw new Error('Ação inválida');
+  const n = fn(id);
+  res.json({ ok: true, n: n ?? null });
+}));
+app.delete('/api/broadcasts/:id', auth, admin, wrap((req, res) => {
+  const b = db.prepare('SELECT status FROM broadcasts WHERE id = ?').get(req.params.id);
+  if (!b) throw new Error('Disparo não encontrado');
+  if (b.status === 'enviando') throw new Error('Pause ou cancele antes de apagar');
+  db.prepare('DELETE FROM broadcasts WHERE id = ?').run(req.params.id);
+  bus.emit('broadcast', { id: Number(req.params.id) });
+  res.json({ ok: true });
+}));
+app.get('/api/broadcasts/:id/recipients', auth, admin, (req, res) => {
+  const st = String(req.query.status || '');
+  res.json(db.prepare(`SELECT chat_id, name, phone, status, error, sent_at FROM broadcast_recipients
+    WHERE broadcast_id = ? AND (? = '' OR status = ?) ORDER BY sent_at DESC, rowid LIMIT 2000`).all(req.params.id, st, st));
+});
+// Envia um teste para um número (o seu, por exemplo) antes de disparar para todos
+app.post('/api/broadcasts/test', auth, admin, wrap(async (req, res) => {
+  const f = bcFields({ ...req.body, send_at: req.body?.send_at || '2000-01-01T00:00' });
+  const digits = String(req.body.phone || '').replace(/\D/g, '');
+  if (digits.length < 10) throw new Error('Digite o número com DDD para o teste');
+  const full = digits.length <= 11 ? `55${digits}` : digits;
+  const jid = await wa.checkNumber(full);
+  if (!jid) throw new Error('Esse número não tem WhatsApp');
+  const chat = db.prepare('SELECT name FROM chats WHERE id = ?').get(jid);
+  await broadcast.sendTest(f, jid, chat?.name || req.body.test_name || 'Cliente');
+  res.json({ ok: true });
+}));
+app.get('/api/broadcasts/optouts', auth, admin, (req, res) => {
+  res.json(db.prepare('SELECT o.chat_id, o.at, c.name, c.phone FROM broadcast_optout o LEFT JOIN chats c ON c.id = o.chat_id ORDER BY o.at DESC').all());
+});
+app.delete('/api/broadcasts/optouts/:chatId', auth, admin, (req, res) => {
+  db.prepare('DELETE FROM broadcast_optout WHERE chat_id = ?').run(req.params.chatId);
+  res.json({ ok: true });
+});
+
 // ---------- mensagens agendadas ----------
 app.get('/api/chats/:id/scheduled', auth, (req, res) => {
   res.json(db.prepare(`SELECT s.*, u.name AS user_name FROM scheduled_messages s LEFT JOIN users u ON u.id = s.user_id
@@ -1029,6 +1134,9 @@ bus.on('team', ({ channel, message, recipients }) => {
   for (const s of io.sockets.sockets.values()) {
     if (recipients.includes(s.data.user.id)) s.emit('team', { channel, message });
   }
+});
+bus.on('broadcast', (data) => {
+  for (const s of io.sockets.sockets.values()) if (s.data.user.role === 'admin') s.emit('broadcast', data);
 });
 bus.on('wa:status', (state) => {
   for (const s of io.sockets.sockets.values()) {
