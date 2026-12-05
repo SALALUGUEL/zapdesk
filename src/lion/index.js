@@ -1,0 +1,12 @@
+// Carrega os módulos novos na ordem das migrações e aplica o que estiver pendente.
+import { runMigrations } from '../core/migrate.js';
+import '../core/tenancy.js';     // 001
+import './catalog.js';           // 002
+import './reservations.js';      // 003
+
+try {
+  runMigrations();
+} catch (err) {
+  // Não derruba o atendimento: o módulo comercial fica indisponível até corrigir
+  console.error('ERRO nas migrações do módulo comercial:', err);
+}

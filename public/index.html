@@ -42,6 +42,7 @@
       </div>
       <button class="rail-btn" id="btnTeam" title="Chat da equipe"><span class="ri">👥</span><span class="rl">Equipe</span><span class="rc hidden" id="teamBadge"></span></button>
       <button class="rail-btn desk-only" id="btnNew" title="Iniciar conversa com um número"><span class="ri">➕</span><span class="rl">Nova</span></button>
+      <button class="rail-btn" id="btnCom" title="Comercial: cotações, pedidos de reserva e aprovações"><span class="ri">🦁</span><span class="rl">Comercial</span><span class="rc hidden" id="comBadge"></span></button>
       <button class="rail-btn desk-only admin-only" id="btnBroadcast" title="Disparos: mensagens automáticas para todos os clientes (Feliz Natal, Ano Novo...)"><span class="ri">📣</span><span class="rl">Disparos</span></button>
       <div class="rail-spacer"></div>
       <button class="rail-btn desk-only" id="btnBell" title="Ativar notificações"><span class="ri">🔕</span><span class="rl">Avisos</span></button>
@@ -117,6 +118,7 @@
             <button class="btn" id="btnProfile" title="Dados do cliente e etiquetas">🪪 Ficha</button>
             <button class="btn" id="btnWall" title="Papel de parede da conversa">🎨 Fundo</button>
             <button class="btn" id="btnPrint" title="Imprimir a conversa">🖨️ Imprimir</button>
+            <button class="btn" id="btnQuote" title="Fazer cotação / pedido de reserva para este cliente">💰 Cotar</button>
             <button class="btn" id="btnWaGroup" title="Grupos do WhatsApp">👥 Grupo</button>
             <button class="btn" id="btnUnread" title="Deixa a conversa como não lida e volta para a lista">● Não lida</button>
             <button class="btn" id="btnSummary">✨ Resumir</button>
@@ -668,6 +670,74 @@
       </div>
       <div class="table-wrap bc-rec"><table class="table" id="bcRecTable"></table></div>
       <div class="bc-actions"><button type="button" class="btn" data-bcback>Voltar</button></div>
+    </div>
+  </dialog>
+
+
+  <!-- COMERCIAL: cotação, pedidos de reserva, aprovação e tabela de preços -->
+  <dialog id="comDlg" class="dlg com-dlg">
+    <header class="dlg-head"><strong id="comTitle">🦁 Comercial</strong><button class="icon" data-close>✕</button></header>
+    <nav class="tabs" id="comTabs">
+      <button data-cpane="comQuote" class="active">💰 Cotar</button>
+      <button data-cpane="comList">📋 Pedidos <span id="comPend" class="com-pend hidden"></span></button>
+      <button data-cpane="comPrices" class="com-admin">⚙️ Tabela de preços</button>
+    </nav>
+
+    <form id="comQuote" class="com-pane com-quote" autocomplete="off">
+      <div class="com-col">
+        <div class="com-edit-banner hidden" id="cqEditing"></div>
+        <fieldset class="bc-box"><legend>👤 Cliente</legend>
+          <div class="com-grid2">
+            <label>Nome <input name="customer_name" required maxlength="120" /></label>
+            <label>WhatsApp <input name="customer_phone" inputmode="tel" placeholder="65 99999-0000" /></label>
+            <label>CPF / CNPJ <input name="customer_doc" maxlength="20" /></label>
+            <label>E-mail <input name="customer_email" type="email" maxlength="120" /></label>
+          </div>
+          <input type="hidden" name="chat_id" />
+          <p class="muted small-note" id="cqChatNote"></p>
+        </fieldset>
+        <fieldset class="bc-box"><legend>🚗 Veículo e período</legend>
+          <label class="bc-field">Veículo <select name="model_id" id="cqModel" required></select></label>
+          <div class="com-grid2">
+            <label>Retirada <input type="datetime-local" name="start" required /></label>
+            <label>Devolução <input type="datetime-local" name="end" required /></label>
+          </div>
+          <label class="bc-field">Quilometragem <select name="km_package" id="cqKm"></select></label>
+        </fieldset>
+        <fieldset class="bc-box"><legend>🛡️ Proteção</legend><div id="cqProt" class="com-prot"></div></fieldset>
+        <fieldset class="bc-box" id="cqFeesBox"><legend>➕ Adicionais</legend><div id="cqFees"></div></fieldset>
+        <label class="bc-field">Observações internas <textarea name="notes" rows="2" maxlength="2000"></textarea></label>
+      </div>
+      <div class="com-col com-summary">
+        <div class="com-card" id="cqResult"><p class="muted">Escolha o veículo e o período para ver a cotação.</p></div>
+        <p id="cqMsg" class="error"></p>
+        <div class="bc-actions">
+          <button type="button" class="btn hidden" id="cqCancelEdit">Cancelar alteração</button>
+          <button class="btn primary" id="cqSubmit">📋 Gerar pedido de reserva</button>
+        </div>
+        <p class="muted small-note">O pedido fica <b>aguardando aprovação</b> de um funcionário autorizado. Nada é confirmado ao cliente nem cobrado antes disso.</p>
+      </div>
+    </form>
+
+    <div id="comList" class="com-pane hidden">
+      <div class="rep-filters">
+        <label>Situação <select id="clStatus"><option value="">Todas</option></select></label>
+        <label>Procurar <input type="search" id="clSearch" placeholder="Cliente, telefone ou código" /></label>
+      </div>
+      <div class="table-wrap"><table class="table com-table" id="clTable"></table></div>
+    </div>
+
+    <div id="comDetail" class="com-pane hidden"></div>
+
+    <div id="comPrices" class="com-pane hidden">
+      <div class="com-subtabs" id="cpTabs">
+        <button type="button" data-cp="cats" class="active">Categorias e km</button>
+        <button type="button" data-cp="models">Veículos</button>
+        <button type="button" data-cp="prot">Proteções</button>
+        <button type="button" data-cp="fees">Adicionais</button>
+        <button type="button" data-cp="cfg">Configurações</button>
+      </div>
+      <div id="cpBody"></div>
     </div>
   </dialog>
 

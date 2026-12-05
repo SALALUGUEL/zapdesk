@@ -21,6 +21,10 @@ import * as privacy from './privacy.js';
 import { refreshAvatar } from './avatars.js';
 import { streamZip } from './zip.js';
 import * as broadcast from './broadcast.js';
+import './lion/index.js'; // migrações dos módulos novos (empresas, preços, reservas)
+import { lionRouter, paymentWebhookHandler } from './lion/routes.js';
+import { userPermissions } from './core/permissions.js';
+import { hasColumn } from './core/migrate.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -28,18 +32,28 @@ const COOKIE = 'zapdesk_session';
 const SESSION_DAYS = 30;
 
 const app = express();
-app.use(express.json({ limit: '1mb' }));
+// Cabeçalhos básicos de segurança
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'same-origin');
+  next();
+});
+// Guarda o corpo bruto só dos webhooks de pagamento (para conferir a assinatura)
+app.use(express.json({ limit: '1mb', verify: (req, res, buf) => { if (req.url.startsWith('/api/payments/webhook/')) req.rawBody = Buffer.from(buf); } }));
 
 // ---------- autenticação ----------
 function parseCookies(header = '') {
   return Object.fromEntries(header.split(';').map((p) => p.trim().split('=')).filter(([k]) => k).map(([k, ...v]) => [k, decodeURIComponent(v.join('='))]));
 }
+// Colunas novas (multiempresa/permissões) só se a migração já rodou
+const USER_EXTRA = hasColumn('users', 'company_id') ? ', u.company_id, u.is_superadmin, u.permissions' : '';
 function userFromCookie(header) {
   const token = parseCookies(header)[COOKIE];
   if (!token) return null;
   const minCreated = Date.now() - SESSION_DAYS * 864e5;
   return db.prepare(`
-    SELECT u.id, u.name, u.username, u.role FROM sessions s JOIN users u ON u.id = s.user_id
+    SELECT u.id, u.name, u.username, u.role${USER_EXTRA} FROM sessions s JOIN users u ON u.id = s.user_id
     WHERE s.token = ? AND u.active = 1 AND s.created_at > ?`).get(token, minCreated) || null;
 }
 function auth(req, res, next) {
@@ -170,7 +184,7 @@ app.post('/api/logout', (req, res) => {
 // Setores de um usuário (vazio = atende todos os setores)
 const userDepartments = (userId) => db.prepare('SELECT department_id FROM user_departments WHERE user_id = ?').all(userId).map((r) => r.department_id);
 
-app.get('/api/me', auth, (req, res) => res.json({ ...req.user, server_time: Date.now() / 1000, presence: db.prepare('SELECT presence FROM users WHERE id = ?').get(req.user.id)?.presence || 'online', privacy: privacy.privacyOn() && req.user.role !== 'admin', my_requests: privacy.myPending(req.user), ai: ai.aiEnabled(), whatsapp: wa.getState(), team_unread: team.totalUnread(req.user.id), departments: userDepartments(req.user.id), wait_alert_minutes: Number(getSetting('wait_alert_minutes') || 0) }));
+app.get('/api/me', auth, (req, res) => res.json({ ...req.user, permissions: [...userPermissions(req.user)], server_time: Date.now() / 1000, presence: db.prepare('SELECT presence FROM users WHERE id = ?').get(req.user.id)?.presence || 'online', privacy: privacy.privacyOn() && req.user.role !== 'admin', my_requests: privacy.myPending(req.user), ai: ai.aiEnabled(), whatsapp: wa.getState(), team_unread: team.totalUnread(req.user.id), departments: userDepartments(req.user.id), wait_alert_minutes: Number(getSetting('wait_alert_minutes') || 0) }));
 
 // ---------- conversas ----------
 app.get('/api/chats', auth, (req, res) => {
@@ -712,6 +726,14 @@ app.delete('/api/broadcasts/optouts/:chatId', auth, admin, (req, res) => {
   res.json({ ok: true });
 });
 
+// ---------- módulo comercial: preços, cotações, reservas, aprovação, checkout ----------
+app.post('/api/payments/webhook/:provider', paymentWebhookHandler);
+app.use('/api/lion', lionRouter({
+  auth,
+  sendText: (jid, text) => wa.sendText(jid, text),
+  recordOutgoing: (chatId, sent, text, user) => recordMessage({ chatId, incoming: false, message: { id: sent.key.id, from_me: 1, user_id: user.id, type: 'text', body: text, ts: Math.floor(Date.now() / 1000) } }),
+}));
+
 // ---------- mensagens agendadas ----------
 app.get('/api/chats/:id/scheduled', auth, (req, res) => {
   res.json(db.prepare(`SELECT s.*, u.name AS user_name FROM scheduled_messages s LEFT JOIN users u ON u.id = s.user_id
@@ -873,7 +895,7 @@ app.delete('/api/quick-replies/:id', auth, admin, (req, res) => {
 
 // ---------- usuários ----------
 app.get('/api/users', auth, (req, res) => {
-  res.json(db.prepare('SELECT id, name, username, role, active, phone FROM users ORDER BY name').all()
+  res.json(db.prepare('SELECT id, name, username, role, active, phone, permissions FROM users ORDER BY name').all()
     .map((u) => ({ ...u, departments: userDepartments(u.id) })));
 });
 app.post('/api/users', auth, admin, (req, res) => {

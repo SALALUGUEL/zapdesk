@@ -1626,11 +1626,12 @@ async function renderUsers() {
   state.users = await api('/api/users');
   state.departments = await api('/api/departments');
   const depts = state.departments.filter((d) => d.active);
-  $('#usersTable').innerHTML = '<tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th>WhatsApp</th><th>Setores <small class="muted">(nenhum = todos)</small></th><th></th></tr>' + state.users.map((u) => `
+  $('#usersTable').innerHTML = '<tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th>WhatsApp</th><th>Setores <small class="muted">(nenhum = todos)</small></th><th title="Pode aprovar pedidos de reserva e liberar pagamentos">Aprova reservas</th><th></th></tr>' + state.users.map((u) => `
     <tr class="${u.active ? '' : 'inactive'}">
       <td>${esc(u.name)}</td><td>${esc(u.username)}</td><td>${u.role === 'admin' ? 'Admin' : 'Atendente'}</td>
       <td><button class="btn small" data-act="phone" data-id="${u.id}" data-phone="${esc(u.phone || '')}" title="WhatsApp do atendente (para adicionar em grupos)">${u.phone ? esc(fmtPhone(u.phone)) : '📱 Cadastrar'}</button></td>
       <td>${depts.map((d) => `<button type="button" class="dept-toggle ${u.departments?.includes(d.id) ? 'on' : ''}" data-user="${u.id}" data-dept="${d.id}">${esc(d.name.split(' (')[0])}</button>`).join('')}</td>
+      <td>${u.role === 'admin' ? '<small class="muted">sempre</small>' : `<button type="button" class="dept-toggle ${(JSON.parse(u.permissions || '[]')).includes('reservas.aprovar') ? 'on' : ''}" data-act="approve" data-id="${u.id}" title="Aprovar reservas e liberar pagamentos">${(JSON.parse(u.permissions || '[]')).includes('reservas.aprovar') ? '✅ Sim' : 'Não'}</button>`}</td>
       <td class="row">
         <button class="btn small" data-act="name" data-id="${u.id}" data-name="${esc(u.name)}">Nome</button>
         ${u.id === state.me.id ? '' : `
@@ -1650,6 +1651,15 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
   }
   const b = e.target.closest('button[data-act]');
   if (!b) return;
+  if (b.dataset.act === 'approve') {
+    const u = state.users.find((x) => x.id === Number(b.dataset.id));
+    const cur = JSON.parse(u.permissions || '[]');
+    const on = cur.includes('reservas.aprovar');
+    if (!on && !confirm(`Permitir que ${u.name} aprove pedidos de reserva e libere pagamentos?`)) return;
+    const next = on ? cur.filter((p) => p !== 'reservas.aprovar' && p !== 'pagamentos.liberar') : [...new Set([...cur, 'reservas.aprovar', 'pagamentos.liberar'])];
+    await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
+    return renderUsers();
+  }
   if (b.dataset.act === 'name') {
     const name = prompt('Novo nome (aparece na assinatura das mensagens):', b.dataset.name);
     if (name && name.trim()) {
@@ -2609,3 +2619,359 @@ $('#bcForm').addEventListener('submit', async (e) => {
 });
 // atualiza o contador "próxima em..." enquanto a janela está aberta
 setInterval(() => { if ($('#bcDlg').open && !$('#bcListView').classList.contains('hidden') && bc.list.some((b) => b.status === 'enviando')) bcRefresh(); }, 15000);
+
+// ---------------- comercial: cotação, pedidos de reserva, aprovação, tabela de preços ----------------
+const com = { cat: null, perms: new Set(), editing: null, detail: null, quoteTimer: null, cp: 'cats', list: [] };
+const money = (c) => (c == null ? '—' : (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
+const toCents = (v) => { const s = String(v ?? '').trim(); if (!s) return null; const n = Number(s.replace(/[R$\s.]/g, '').replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 100) : NaN; };
+const centsIn = (c) => (c == null ? '' : (c / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const cuiabaTs = (v) => (v ? Math.floor(new Date(`${v}:00-04:00`).getTime() / 1000) : null);
+const tsInput = (s) => (s ? new Date(s * 1000 - 4 * 3600000).toISOString().slice(0, 16) : '');
+const fmtDT2 = (s) => (s ? new Date(s * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+const COM_ST = { solicitada: 'st-sched', em_analise: 'st-sched', docs_pendentes: 'st-pause', correcao: 'st-pause', aprovada: 'st-run', aguardando_pagamento: 'st-run', confirmada: 'st-done', rejeitada: 'st-cancel', cancelada: 'st-cancel', expirada: 'st-cancel' };
+const comStatusChip = (s, label) => `<span class="bc-st ${COM_ST[s] || ''}">${esc(label || s)}</span>`;
+
+async function loadCom() {
+  com.cat = await api('/api/lion/catalog');
+  com.perms = new Set(com.cat.my_permissions);
+  $$('.com-admin').forEach((el) => el.classList.toggle('hidden', !com.perms.has('precos.gerenciar')));
+}
+function comPane(id) {
+  $$('#comTabs button').forEach((b) => b.classList.toggle('active', b.dataset.cpane === id || (id === 'comDetail' && b.dataset.cpane === 'comList')));
+  $$('#comDlg .com-pane').forEach((p) => p.classList.toggle('hidden', p.id !== id));
+  $('#comDlg').scrollTop = 0;
+}
+async function openCom(opts = {}) {
+  try { await loadCom(); } catch (err) { return alert(err.message); }
+  $('#comDlg').showModal();
+  if (opts.pane === 'auto') opts.pane = com.perms.has('reservas.aprovar') ? 'comList' : null;
+  if (opts.chat) { cqReset(); cqFillChat(opts.chat); comPane('comQuote'); }
+  else if (opts.pane === 'comList') { comPane('comList'); loadComList(); }
+  else { comPane('comQuote'); if (!com.editing) cqReset(true); }
+  refreshComBadge();
+}
+$('#btnCom').onclick = () => openCom({ pane: 'auto' });
+$('#btnQuote').onclick = () => state.current && openCom({ chat: state.current });
+$('#comTabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-cpane]'); if (!b) return;
+  comPane(b.dataset.cpane);
+  if (b.dataset.cpane === 'comList') loadComList();
+  if (b.dataset.cpane === 'comPrices') renderPrices();
+});
+async function refreshComBadge() {
+  try {
+    if (!state.me?.permissions?.includes('reservas.aprovar')) return;
+    const r = await api('/api/lion/reservations?status=solicitada');
+    const n = r.list.length;
+    $('#comBadge').textContent = n; $('#comBadge').classList.toggle('hidden', !n);
+    $('#comPend').textContent = n; $('#comPend').classList.toggle('hidden', !n);
+  } catch {}
+}
+setInterval(refreshComBadge, 60000);
+setTimeout(refreshComBadge, 1500);
+
+// ----- cotar -----
+function cqFillSelects() {
+  const c = com.cat;
+  const byCat = c.categories.filter((x) => x.active).map((cat) => {
+    const ms = c.models.filter((m) => m.active && m.category_id === cat.id);
+    return ms.length ? `<optgroup label="${esc(cat.name)}">${ms.map((m) => `<option value="${m.id}">${esc(`${m.brand} ${m.model}${m.year ? ` ${m.year}` : ''}${m.version ? ` ${m.version}` : ''}`)}</option>`).join('')}</optgroup>` : '';
+  }).join('');
+  $('#cqModel').innerHTML = byCat ? `<option value="">Escolha…</option>${byCat}` : '<option value="">Nenhum veículo cadastrado — veja "Tabela de preços"</option>';
+  $('#cqKm').innerHTML = Object.entries(c.packages).map(([k, p]) => `<option value="${k}">${esc(p.label)}${k === 'livre' ? ' (mínimo 3 diárias)' : ''}</option>`).join('');
+  $('#cqKm').value = '300';
+  $('#cqProt').innerHTML = `<label class="bc-radio"><input type="radio" name="protection" value="" checked /> Sem proteção</label>`
+    + c.protections.filter((p) => p.active).map((p) => `<label class="bc-radio"><input type="radio" name="protection" value="${esc(p.code)}" /> <b>${esc(p.name)}</b> <span class="muted">${(p.rate_ppm / 10000).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 3 })}% do valor do veículo por dia</span></label>`).join('');
+  const fees = c.fees.filter((f) => f.active);
+  $('#cqFeesBox').classList.toggle('hidden', !fees.length);
+  $('#cqFees').innerHTML = fees.map((f) => `<label class="bc-check"><input type="checkbox" data-fee="${esc(f.code)}" /> ${esc(f.name)} <span class="muted">${money(f.cents)}${f.per_day ? ' por dia' : ''}</span></label>`).join('');
+}
+function cqReset(keep) {
+  const f = $('#comQuote');
+  if (!keep) f.reset();
+  com.editing = null;
+  cqFillSelects();
+  $('#cqEditing').classList.add('hidden'); $('#cqCancelEdit').classList.add('hidden');
+  $('#cqSubmit').textContent = '📋 Gerar pedido de reserva';
+  if (!f.elements.start.value) {
+    const t = new Date(Date.now() + 86400000); const s = Math.floor(t.getTime() / 1000);
+    const base = tsInput(s).slice(0, 11) + '09:00';
+    f.elements.start.value = base;
+    f.elements.end.value = tsInput(cuiabaTs(base) + 3 * 86400);
+  }
+  $('#cqChatNote').textContent = f.elements.chat_id.value ? '🔗 Ligado à conversa do WhatsApp deste cliente.' : '';
+  $('#cqMsg').textContent = '';
+  cqRecalc();
+}
+function cqFillChat(chat) {
+  const f = $('#comQuote');
+  if (chat.id?.endsWith('@g.us')) return; // grupo não é cliente
+  f.elements.customer_name.value = chat.name || '';
+  f.elements.customer_phone.value = chat.phone || '';
+  f.elements.chat_id.value = chat.id && !chat.id.endsWith('@g.us') ? chat.id : '';
+  $('#cqChatNote').textContent = f.elements.chat_id.value ? '🔗 Ligado à conversa do WhatsApp deste cliente.' : '';
+}
+function cqInput() {
+  const f = $('#comQuote');
+  return {
+    model_id: Number(f.elements.model_id.value) || null,
+    start_at: cuiabaTs(f.elements.start.value), end_at: cuiabaTs(f.elements.end.value),
+    km_package: f.elements.km_package.value,
+    protection: f.querySelector('[name=protection]:checked')?.value || null,
+    fees: $$('#cqFees [data-fee]:checked').map((x) => ({ code: x.dataset.fee, qty: 1 })),
+  };
+}
+function quoteHtml(q, { title = 'Cotação' } = {}) {
+  const v = q.vehicle;
+  return `<div class="com-q-head">${v.photo ? `<img src="${esc(v.photo)}" alt="" onerror="this.remove()">` : ''}<div><b>${esc(`${v.brand} ${v.model}${v.year ? ` ${v.year}` : ''}`)}</b><br><span class="muted">${esc(v.category || '')} ou similar${v.passengers ? ` · ${v.passengers} lugares` : ''}</span></div></div>
+    <table class="com-q">
+      <tr><td colspan="2" class="muted">${q.period?.start_at ? `${fmtDT2(q.period.start_at)} → ${fmtDT2(q.period.end_at)} · ` : ''}<b>${q.days} diária${q.days > 1 ? 's' : ''}</b></td></tr>
+      <tr><td>Locação <small class="muted">(${money(q.rental.dailyCents)} × ${q.days})</small></td><td class="num">${money(q.rental.cents)}</td></tr>
+      <tr><td>${esc(q.km.label)} <small class="muted">${q.km.franchiseKm != null ? `franquia ${q.km.franchiseKm.toLocaleString('pt-BR')} km` : 'sem limite (tarifa do pacote 1.000 km)'}</small></td><td class="num">${money(q.km.cents)}</td></tr>
+      <tr class="disc"><td>Desconto progressivo ${q.discount.pct}% <small class="muted">(sobre locação + km)</small></td><td class="num">${q.discount.cents ? `−${money(q.discount.cents)}` : money(0)}</td></tr>
+      <tr class="sub"><td>Subtotal locação + km</td><td class="num">${money(q.subtotalCents)}</td></tr>
+      <tr><td>${q.protection ? `Proteção ${esc(q.protection.name)} <small class="muted">(sem desconto)</small>` : 'Proteção'}</td><td class="num">${q.protection ? money(q.protection.cents) : 'não incluída'}</td></tr>
+      ${q.fees.map((x) => `<tr><td>${esc(x.name)} <small class="muted">(sem desconto)</small></td><td class="num">${money(x.cents)}</td></tr>`).join('')}
+      <tr class="total"><td>Total</td><td class="num">${money(q.totalCents)}</td></tr>
+    </table>
+    ${q.km.extraKmCents != null && q.km.franchiseKm != null ? `<p class="muted small-note">Km excedente: ${money(q.km.extraKmCents)} por km.</p>` : ''}
+    <p class="muted small-note">Validade da proposta: ${q.validity_hours} horas após a aprovação.</p>`;
+}
+function cqRecalc() {
+  clearTimeout(com.quoteTimer);
+  com.quoteTimer = setTimeout(async () => {
+    const inp = cqInput();
+    if (!inp.model_id || !inp.start_at || !inp.end_at) { $('#cqResult').innerHTML = '<p class="muted">Escolha o veículo e o período para ver a cotação.</p>'; return; }
+    try { $('#cqResult').innerHTML = quoteHtml(await api('/api/lion/quote', { method: 'POST', body: inp })); $('#cqMsg').textContent = ''; }
+    catch (err) { $('#cqResult').innerHTML = `<p class="error">⚠️ ${esc(err.message)}</p>`; }
+  }, 250);
+}
+$('#comQuote').addEventListener('change', (e) => { if (!e.target.closest('[name=customer_name],[name=customer_phone],[name=customer_doc],[name=customer_email],[name=notes]')) cqRecalc(); });
+$('#comQuote').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const body = { ...cqInput(), customer_name: f.elements.customer_name.value, customer_phone: f.elements.customer_phone.value, customer_doc: f.elements.customer_doc.value, customer_email: f.elements.customer_email.value, chat_id: f.elements.chat_id.value || null, notes: f.elements.notes.value };
+  $('#cqMsg').textContent = '';
+  try {
+    const r = com.editing ? await api(`/api/lion/reservations/${com.editing}`, { method: 'PUT', body }) : await api('/api/lion/reservations', { method: 'POST', body });
+    toast(com.editing ? 'Proposta alterada (nova versão)' : `Pedido ${r.code} criado — aguardando aprovação`);
+    com.editing = null; f.reset(); cqReset(true);
+    openComDetail(r.id); refreshComBadge();
+  } catch (err) { $('#cqMsg').textContent = err.message; }
+});
+$('#cqCancelEdit').onclick = () => { const id = com.editing; $('#comQuote').reset(); cqReset(true); openComDetail(id); };
+
+// ----- pedidos -----
+async function loadComList() {
+  const st = $('#clStatus').value; const q = $('#clSearch').value.trim();
+  const r = await api(`/api/lion/reservations?status=${encodeURIComponent(st)}&q=${encodeURIComponent(q)}`);
+  if ($('#clStatus').options.length <= 1) $('#clStatus').innerHTML = '<option value="">Todas</option>' + Object.entries(r.statuses).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
+  $('#clStatus').value = st;
+  com.list = r.list;
+  $('#clTable').innerHTML = '<tr><th>Pedido</th><th>Cliente</th><th>Veículo</th><th class="num">Diárias</th><th class="num">Total</th><th>Situação</th><th>Atualizado</th></tr>'
+    + (r.list.map((x) => `<tr data-resv="${x.id}" class="clickable"><td><b>${esc(x.code)}</b>${x.origin === 'lion' ? ' <small title="Criado pelo Lion">🦁</small>' : ''}<br><small class="muted">v${x.version}</small></td>
+      <td>${esc(x.customer_name)}<br><small class="muted">${esc(x.customer_phone || '')}</small></td><td>${esc(`${x.vehicle?.brand || ''} ${x.vehicle?.model || ''}`)}<br><small class="muted">${esc(x.km || '')}${x.protection ? ` · ${esc(x.protection)}` : ''}</small></td>
+      <td class="num">${x.days}</td><td class="num">${money(x.total_cents)}</td><td>${comStatusChip(x.status, r.statuses[x.status])}</td><td><small>${fmtDT2(x.updated_at)}</small></td></tr>`).join('')
+    || '<tr><td colspan="7" class="muted">Nenhum pedido.</td></tr>');
+}
+$('#clStatus').onchange = () => loadComList();
+let clTimer; $('#clSearch').oninput = () => { clearTimeout(clTimer); clTimer = setTimeout(loadComList, 300); };
+$('#clTable').addEventListener('click', (e) => { const tr = e.target.closest('[data-resv]'); if (tr) openComDetail(Number(tr.dataset.resv)); });
+
+const DEC_BTNS = [['aprovar', '✅ Aprovar', 'primary'], ['pedir_documentos', '📄 Pedir documentos', ''], ['pedir_correcao', '✏️ Pedir correção', ''], ['devolver_revisao', '↩️ Devolver para revisão', ''], ['rejeitar', '✖️ Rejeitar', 'danger']];
+const ACTION_LABEL = { criado: 'Pedido criado', proposta_alterada: 'Proposta alterada (nova versão)', dados_cliente_alterados: 'Dados do cliente alterados', decisao_aprovar: '✅ Aprovou', decisao_rejeitar: '✖️ Rejeitou', decisao_pedir_documentos: '📄 Pediu documentos', decisao_pedir_correcao: '✏️ Pediu correção', decisao_devolver_revisao: '↩️ Devolveu para revisão', cancelado: 'Cancelou', checkout_liberado: '💳 Liberou o pagamento', pagamento_confirmado: '💰 Pagamento confirmado pelo gateway' };
+async function openComDetail(id) {
+  com.detail = id;
+  const d = await api(`/api/lion/reservations/${id}`);
+  comPane('comDetail');
+  const open = ['solicitada', 'em_analise', 'docs_pendentes', 'correcao'].includes(d.status);
+  const canDecide = open && com.perms.has('reservas.aprovar');
+  const canEdit = !['confirmada', 'rejeitada', 'cancelada'].includes(d.status);
+  const canPay = d.status === 'aprovada' && com.perms.has('pagamentos.liberar');
+  const pend = d.payments.find((p) => p.status === 'pendente');
+  $('#comDetail').innerHTML = `
+    <div class="com-d-head"><button type="button" class="btn small" id="cdBack">← Pedidos</button><h3>${esc(d.code)} ${comStatusChip(d.status, d.status_label)}</h3><span class="muted">versão ${d.version}${d.origin === 'lion' ? ' · criado pelo 🦁 Lion' : ''}</span></div>
+    <div class="com-d-grid">
+      <div>
+        <div class="com-card"><b>${esc(d.customer_name)}</b><br><span class="muted">${esc(d.customer_phone || 'sem telefone')}${d.customer_doc ? ` · ${esc(d.customer_doc)}` : ''}${d.customer_email ? ` · ${esc(d.customer_email)}` : ''}</span>
+          ${d.chat_id ? `<br><button type="button" class="btn small" id="cdOpenChat">💬 Abrir conversa (${d.chat_messages} mensagens)</button>` : ''}
+          ${d.notes ? `<p class="small-note"><b>Obs.:</b> ${esc(d.notes)}</p>` : ''}</div>
+        <div class="com-card">${quoteHtml(d.quote)}</div>
+        ${d.approved_version ? `<div class="com-card com-ok">✅ Aprovado por <b>${esc(d.approver_name || '?')}</b> em ${fmtDT2(d.approved_at)} — versão ${d.approved_version}, ${money(d.approved_total_cents)}.<br><small>Condições congeladas. Válido até ${fmtDT2(d.approval_expires_at)}.</small></div>` : ''}
+      </div>
+      <div>
+        ${canDecide ? `<div class="com-card"><b>Decisão</b> <span class="muted">(fica registrada com seu nome)</span>
+          <textarea id="cdJust" rows="3" placeholder="Justificativa (obrigatória): ex.: documentos conferidos, veículo disponível…"></textarea>
+          <div class="com-dec">${DEC_BTNS.map(([k, l, c]) => `<button type="button" class="btn small ${c}" data-dec="${k}">${l}</button>`).join('')}</div></div>`
+          : open ? '<div class="com-card muted">⏳ Aguardando a análise de um funcionário com permissão para aprovar.</div>' : ''}
+        <div class="com-card"><b>Ações</b><div class="com-dec">
+          ${canEdit ? '<button type="button" class="btn small" id="cdEdit">✏️ Alterar proposta</button>' : ''}
+          ${d.chat_id && canEdit ? '<button type="button" class="btn small" id="cdSend">📲 Enviar proposta pelo WhatsApp</button>' : ''}
+          ${canPay ? `<button type="button" class="btn small primary" id="cdPay" ${com.cat.payments.provider === 'desativado' ? 'disabled title="Nenhum gateway configurado"' : ''}>💳 Liberar pagamento</button>` : ''}
+          ${canEdit ? '<button type="button" class="btn small danger" id="cdCancel">Cancelar pedido</button>' : ''}
+        </div>
+        ${canPay && com.cat.payments.provider === 'desativado' ? '<p class="muted small-note">💳 Checkout desativado: nenhum gateway de pagamento configurado.</p>' : ''}
+        ${pend ? `<p class="small-note">💳 Link de pagamento (${esc(pend.provider)}${pend.provider === 'demo' ? ' — DEMONSTRAÇÃO, não cobra' : ''}): <code>${esc(pend.checkout_url)}</code> · ${money(pend.amount_cents)}</p>` : ''}
+        ${['aprovada', 'aguardando_pagamento'].includes(d.status) && canEdit ? '<p class="muted small-note">Alterar a proposta agora cancela a aprovação e exige nova aprovação.</p>' : ''}
+        </div>
+        <div class="com-card"><b>Histórico</b><ul class="com-hist">${d.events.map((ev) => `<li><small class="muted">${fmtDT2(ev.at)} · v${ev.version}</small><br><b>${esc(ev.actor_name || ev.actor_type)}</b> — ${esc(ACTION_LABEL[ev.action] || ev.action)}${ev.justification ? `<br><i>“${esc(ev.justification)}”</i>` : ''}</li>`).join('')}</ul></div>
+        <div class="com-card"><b>Versões da proposta</b><ul class="com-hist">${d.versions.map((v) => `<li>v${v.version} — ${money(v.total_cents)} <small class="muted">${fmtDT2(v.created_at)} · ${v.created_by_type === 'lion' ? 'Lion' : v.created_by_type === 'user' ? (state.users?.find((u) => String(u.id) === v.created_by_id)?.name || 'funcionário') : v.created_by_type}${v.version === d.approved_version ? ' · ✅ aprovada' : ''}</small></li>`).join('')}</ul></div>
+      </div>
+    </div>`;
+  $('#cdBack').onclick = () => { comPane('comList'); loadComList(); };
+  $('#cdOpenChat')?.addEventListener('click', () => { $('#comDlg').close(); openChat(d.chat_id); });
+  $$('#comDetail [data-dec]').forEach((b) => b.onclick = async () => {
+    const just = $('#cdJust').value.trim();
+    if (just.length < 3) { $('#cdJust').focus(); return alert('Escreva a justificativa da decisão.'); }
+    if (b.dataset.dec === 'aprovar' && !confirm(`Aprovar o pedido ${d.code} no valor de ${money(d.total_cents)}?\nAs condições ficam congeladas.`)) return;
+    try { await api(`/api/lion/reservations/${d.id}/decision`, { method: 'POST', body: { decision: b.dataset.dec, justification: just } }); toast('Decisão registrada'); openComDetail(d.id); refreshComBadge(); }
+    catch (err) { alert(err.message); }
+  });
+  $('#cdEdit')?.addEventListener('click', () => {
+    const f = $('#comQuote'); f.reset(); cqFillSelects();
+    f.elements.customer_name.value = d.customer_name; f.elements.customer_phone.value = d.customer_phone || ''; f.elements.customer_doc.value = d.customer_doc || '';
+    f.elements.customer_email.value = d.customer_email || ''; f.elements.chat_id.value = d.chat_id || ''; f.elements.notes.value = d.notes || '';
+    f.elements.model_id.value = d.input.model_id; f.elements.start.value = tsInput(d.input.start_at); f.elements.end.value = tsInput(d.input.end_at);
+    f.elements.km_package.value = d.input.km_package;
+    const pr = f.querySelector(`[name=protection][value="${d.input.protection || ''}"]`); if (pr) pr.checked = true;
+    (d.input.fees || []).forEach((x) => { const c = $(`#cqFees [data-fee="${x.code}"]`); if (c) c.checked = true; });
+    com.editing = d.id;
+    $('#cqEditing').innerHTML = `✏️ Alterando a proposta do pedido <b>${esc(d.code)}</b> (v${d.version}).${d.approved_version ? ' <b>A aprovação atual será cancelada</b> e o pedido volta para análise.' : ''}`;
+    $('#cqEditing').classList.remove('hidden'); $('#cqCancelEdit').classList.remove('hidden');
+    $('#cqSubmit').textContent = '💾 Salvar nova versão';
+    comPane('comQuote'); cqRecalc();
+  });
+  $('#cdSend')?.addEventListener('click', async () => {
+    if (!confirm('Enviar o resumo desta proposta para o cliente pelo WhatsApp?')) return;
+    try { await api(`/api/lion/reservations/${d.id}/send`, { method: 'POST' }); toast('Proposta enviada ao cliente'); } catch (err) { alert(err.message); }
+  });
+  $('#cdPay')?.addEventListener('click', async () => {
+    if (!confirm(`Liberar o pagamento de ${money(d.approved_total_cents)} para ${d.customer_name}?`)) return;
+    try { await api(`/api/lion/reservations/${d.id}/checkout`, { method: 'POST' }); toast('Pagamento liberado'); openComDetail(d.id); } catch (err) { alert(err.message); }
+  });
+  $('#cdCancel')?.addEventListener('click', async () => {
+    const just = prompt('Motivo do cancelamento (obrigatório):'); if (!just) return;
+    try { await api(`/api/lion/reservations/${d.id}/cancel`, { method: 'POST', body: { justification: just } }); openComDetail(d.id); } catch (err) { alert(err.message); }
+  });
+}
+
+// ----- tabela de preços -----
+$('#cpTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-cp]'); if (!b) return; com.cp = b.dataset.cp; $$('#cpTabs button').forEach((x) => x.classList.toggle('active', x === b)); renderPrices(); });
+const kmOf = (catId, modelId) => Object.fromEntries(com.cat.kmPrices.filter((k) => k.category_id === catId && k.model_id === (modelId || 0)).map((k) => [k.package, k.price_cents]));
+async function renderPrices() {
+  if (!com.perms.has('precos.gerenciar')) return;
+  await loadCom();
+  const c = com.cat; const b = $('#cpBody');
+  if (com.cp === 'cats') {
+    b.innerHTML = `<p class="muted small-note">Valores em reais. Os pacotes de km são <b>por dia</b> e valem para todos os veículos da categoria (cada veículo pode ter preço próprio). Km livre usa o preço do pacote de 1.000 km.</p>
+      <div class="table-wrap"><table class="table cp-table"><tr><th>Categoria</th><th>Diária padrão</th><th>Km excedente</th><th>1 km/dia</th><th>100 km/dia</th><th>300 km/dia</th><th>1.000 km/dia</th><th>Ativa</th><th></th></tr>
+      ${c.categories.map((cat) => { const k = kmOf(cat.id); return `<tr data-cat="${cat.id}"><td>${esc(cat.name)}</td>
+        <td><input class="cp-m" data-f="daily_cents" value="${centsIn(cat.daily_cents)}"></td><td><input class="cp-m" data-f="extra_km_cents" value="${centsIn(cat.extra_km_cents)}"></td>
+        ${['1', '100', '300', '1000'].map((p) => `<td><input class="cp-m" data-km="${p}" value="${centsIn(k[p])}"></td>`).join('')}
+        <td><input type="checkbox" data-f="active" ${cat.active ? 'checked' : ''}></td><td><button type="button" class="btn small" data-savecat>Salvar</button></td></tr>`; }).join('')}</table></div>`;
+  } else if (com.cp === 'models') {
+    b.innerHTML = `<div class="bc-actions" style="justify-content:flex-start"><button type="button" class="btn small primary" id="cpNewModel">➕ Novo veículo</button></div><div id="cpModelForm"></div>
+      <div class="table-wrap"><table class="table"><tr><th>Veículo</th><th>Categoria</th><th class="num">Diária</th><th class="num">Valor de mercado</th><th class="num">Unid.</th><th>Situação</th><th></th></tr>
+      ${c.models.map((m) => `<tr><td>${esc(`${m.brand} ${m.model}${m.year ? ` ${m.year}` : ''}${m.version ? ` ${m.version}` : ''}`)}</td><td>${esc(c.categories.find((x) => x.id === m.category_id)?.name || '')}</td>
+        <td class="num">${m.daily_cents ? money(m.daily_cents) : '<small class="muted">da categoria</small>'}</td><td class="num">${money(m.market_value_cents)}</td><td class="num">${m.units}</td><td>${m.active ? 'Ativo' : 'Inativo'}</td>
+        <td><button type="button" class="btn small" data-editmodel="${m.id}">Editar</button></td></tr>`).join('') || '<tr><td colspan="7" class="muted">Nenhum veículo. Clique em ➕ Novo veículo.</td></tr>'}</table></div>`;
+    $('#cpNewModel').onclick = () => modelForm(null);
+  } else if (com.cp === 'prot') {
+    b.innerHTML = `<p class="muted small-note">Proteção = valor médio de mercado do veículo × taxa diária × diárias. <b>Não recebe desconto.</b> Faixa permitida: ${(c.settings.protection_min_ppm / 10000).toFixed(3).replace('.', ',')}% a ${(c.settings.protection_max_ppm / 10000).toFixed(3).replace('.', ',')}% ao dia.
+      <br>⚖️ As coberturas, franquias e exclusões precisam de validação jurídica e regulatória antes de ir para o cliente. Esta proteção não é classificada como seguro.</p>
+      ${c.protections.map((p) => `<fieldset class="bc-box" data-prot="${esc(p.code)}"><legend>${esc(p.name)}</legend>
+        <div class="com-grid2"><label>Taxa (% ao dia) <input class="cp-rate" value="${(p.rate_ppm / 10000).toFixed(3).replace('.', ',')}"></label><label class="bc-check"><input type="checkbox" data-f="active" ${p.active ? 'checked' : ''}> Ativa</label></div>
+        <label class="bc-field">Coberturas <textarea data-f="coverages" rows="2">${esc(p.coverages || '')}</textarea></label>
+        <label class="bc-field">Franquia / participação <textarea data-f="deductible" rows="1">${esc(p.deductible || '')}</textarea></label>
+        <label class="bc-field">Exclusões <textarea data-f="exclusions" rows="2">${esc(p.exclusions || '')}</textarea></label>
+        <label class="bc-field">Condições contratuais <textarea data-f="conditions" rows="2">${esc(p.conditions || '')}</textarea></label>
+        <div class="bc-actions"><button type="button" class="btn small" data-saveprot>Salvar ${esc(p.name)}</button></div></fieldset>`).join('')}`;
+  } else if (com.cp === 'fees') {
+    b.innerHTML = `<p class="muted small-note">Taxas e serviços adicionais. <b>Não recebem desconto.</b> Só os ativos aparecem na cotação.</p>
+      <div class="table-wrap"><table class="table cp-table"><tr><th>Nome</th><th>Valor (R$)</th><th>Cobrar por dia</th><th>Ativo</th><th></th></tr>
+      ${c.fees.map((f) => `<tr data-fee="${esc(f.code)}"><td><input data-f="name" value="${esc(f.name)}"></td><td><input class="cp-m" data-f="cents" value="${centsIn(f.cents)}"></td>
+        <td><input type="checkbox" data-f="per_day" ${f.per_day ? 'checked' : ''}></td><td><input type="checkbox" data-f="active" ${f.active ? 'checked' : ''}></td><td><button type="button" class="btn small" data-savefee>Salvar</button></td></tr>`).join('')}
+      <tr data-fee="" class="cp-new"><td><input data-f="name" placeholder="Novo adicional"></td><td><input class="cp-m" data-f="cents" placeholder="0,00"></td><td><input type="checkbox" data-f="per_day"></td><td><input type="checkbox" data-f="active" checked></td><td><button type="button" class="btn small primary" data-savefee>Adicionar</button></td></tr></table></div>`;
+  } else {
+    const ps = c.payments;
+    b.innerHTML = `<fieldset class="bc-box"><legend>Propostas</legend><label class="bc-radio">Validade da proposta aprovada: <input type="number" id="cpValid" class="bc-num" min="1" max="720" value="${c.settings.proposal_validity_hours}"> horas</label>
+      <p class="muted small-note">Desconto progressivo: 2% por diária a partir da 2ª, até ${c.settings.max_discount_pct}% (regra fixa do sistema).</p></fieldset>
+      <fieldset class="bc-box"><legend>💳 Pagamentos</legend><p>Situação: <b>${esc(ps.label)}</b></p>
+      ${state.me.role === 'admin' ? `<label class="bc-radio">Gateway: <select id="cpGateway"><option value="desativado">Desativado</option>${(ps.available || []).map((a) => `<option value="${esc(a.name)}">${esc(a.label)}</option>`).join('')}</select></label>` : ''}
+      <p class="muted small-note">Mercado Pago, Asaas e Pagar.me serão ligados quando a empresa contratar o serviço e informar as credenciais. O pagamento só é liberado depois da aprovação de um funcionário, e só é confirmado pelo aviso assinado do gateway (comprovante do cliente não confirma).</p></fieldset>
+      <div class="bc-actions"><button type="button" class="btn primary" id="cpSaveCfg">Salvar configurações</button></div>`;
+    if ($('#cpGateway')) $('#cpGateway').value = ps.provider;
+  }
+}
+function modelForm(m) {
+  const c = com.cat; const k = m ? kmOf(m.category_id, m.id) : {};
+  $('#cpModelForm').innerHTML = `<form class="bc-box" id="cpMF"><legend>${m ? 'Editar veículo' : 'Novo veículo'}</legend>
+    <div class="com-grid3">
+      <label>Categoria <select name="category_id" required>${c.categories.map((x) => `<option value="${x.id}" ${m?.category_id === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+      <label>Marca <input name="brand" required value="${esc(m?.brand || '')}"></label><label>Modelo <input name="model" required value="${esc(m?.model || '')}"></label>
+      <label>Ano <input name="year" type="number" min="1980" max="2100" value="${m?.year || ''}"></label><label>Versão <input name="version" value="${esc(m?.version || '')}"></label>
+      <label>Passageiros <input name="passengers" type="number" min="1" max="99" value="${m?.passengers || ''}"></label>
+      <label>Valor médio de mercado (R$) <input name="market_value_cents" class="cp-m" value="${centsIn(m?.market_value_cents)}"></label>
+      <label>Valor de aquisição (R$) <input name="acquisition_cents" class="cp-m" value="${centsIn(m?.acquisition_cents)}"></label>
+      <label>Custo operacional mensal (R$) <input name="monthly_cost_cents" class="cp-m" value="${centsIn(m?.monthly_cost_cents)}"></label>
+      <label>Diária (R$) <small class="muted">vazio = da categoria</small><input name="daily_cents" class="cp-m" value="${centsIn(m?.daily_cents)}"></label>
+      <label>Tarifa semanal (R$) <small class="muted">referência</small><input name="weekly_cents" class="cp-m" value="${centsIn(m?.weekly_cents)}"></label>
+      <label>Tarifa mensal (R$) <small class="muted">referência</small><input name="monthly_cents" class="cp-m" value="${centsIn(m?.monthly_cents)}"></label>
+      <label>Unidades na frota <input name="units" type="number" min="0" max="999" value="${m?.units ?? 1}"></label>
+      <label>Foto (endereço da imagem) <input name="photo" value="${esc(m?.photo || '')}" placeholder="https://… (foto real do veículo)"></label>
+      <label class="bc-check"><input type="checkbox" name="active" ${!m || m.active ? 'checked' : ''}> Ativo</label>
+    </div>
+    <label class="bc-field">Características <textarea name="features" rows="2">${esc(m?.features || '')}</textarea></label>
+    <p class="small-note"><b>Preço próprio dos pacotes de km (por dia)</b> <span class="muted">— vazio usa o da categoria</span></p>
+    <div class="com-grid3">${['1', '100', '300', '1000'].map((p) => `<label>${p === '1000' ? '1.000' : p} km/dia <input class="cp-m" data-km="${p}" value="${centsIn(k[p])}"></label>`).join('')}</div>
+    <p id="cpMFMsg" class="error"></p>
+    <div class="bc-actions"><button type="button" class="btn" id="cpMFCancel">Fechar</button><button class="btn primary">Salvar veículo</button></div></form>`;
+  $('#cpMFCancel').onclick = () => { $('#cpModelForm').innerHTML = ''; };
+  $('#cpMF').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target; const body = {};
+    for (const el of f.elements) if (el.name) body[el.name] = el.type === 'checkbox' ? el.checked : el.classList.contains('cp-m') ? toCents(el.value) : el.value;
+    if (Object.values(body).some((v) => Number.isNaN(v))) return void ($('#cpMFMsg').textContent = 'Confira os valores em reais (ex.: 1.234,56).');
+    try {
+      const id = m ? (await api(`/api/lion/models/${m.id}`, { method: 'PUT', body }), m.id) : (await api('/api/lion/models', { method: 'POST', body })).id;
+      const prices = Object.fromEntries($$('#cpMF [data-km]').map((x) => [x.dataset.km, toCents(x.value)]));
+      await api('/api/lion/km-prices', { method: 'PUT', body: { category_id: Number(body.category_id), model_id: id, prices } });
+      toast('Veículo salvo'); renderPrices();
+    } catch (err) { $('#cpMFMsg').textContent = err.message; }
+  };
+}
+$('#cpBody').addEventListener('click', async (e) => {
+  const t = e.target;
+  try {
+    if (t.closest('[data-editmodel]')) return modelForm(com.cat.models.find((m) => m.id === Number(t.closest('[data-editmodel]').dataset.editmodel)));
+    if (t.matches('[data-savecat]')) {
+      const tr = t.closest('tr'); const id = Number(tr.dataset.cat);
+      const v = (f) => toCents(tr.querySelector(`[data-f="${f}"]`).value);
+      const body = { daily_cents: v('daily_cents'), extra_km_cents: v('extra_km_cents'), active: tr.querySelector('[data-f="active"]').checked };
+      const prices = Object.fromEntries([...tr.querySelectorAll('[data-km]')].map((x) => [x.dataset.km, toCents(x.value)]));
+      if ([...Object.values(body), ...Object.values(prices)].some((x) => Number.isNaN(x))) return alert('Confira os valores (ex.: 150,00).');
+      await api(`/api/lion/categories/${id}`, { method: 'PUT', body });
+      await api('/api/lion/km-prices', { method: 'PUT', body: { category_id: id, model_id: 0, prices } });
+      toast('Categoria salva');
+    }
+    if (t.matches('[data-saveprot]')) {
+      const fs = t.closest('[data-prot]'); const pct = Number(fs.querySelector('.cp-rate').value.replace(',', '.'));
+      const body = { rate_ppm: Math.round(pct * 10000), active: fs.querySelector('[data-f="active"]').checked };
+      fs.querySelectorAll('textarea[data-f]').forEach((x) => { body[x.dataset.f] = x.value; });
+      await api(`/api/lion/protections/${fs.dataset.prot}`, { method: 'PUT', body }); toast('Proteção salva');
+    }
+    if (t.matches('[data-savefee]')) {
+      const tr = t.closest('tr'); const g = (f) => tr.querySelector(`[data-f="${f}"]`);
+      const name = g('name').value.trim(); const cents = toCents(g('cents').value) ?? 0;
+      if (Number.isNaN(cents)) return alert('Valor inválido');
+      const code = tr.dataset.fee || name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 30);
+      await api(`/api/lion/fees/${encodeURIComponent(code)}`, { method: 'PUT', body: { name, cents, per_day: g('per_day').checked, active: g('active').checked } });
+      toast('Adicional salvo'); if (!tr.dataset.fee) renderPrices();
+    }
+    if (t.id === 'cpSaveCfg') {
+      const body = { proposal_validity_hours: Number($('#cpValid').value) };
+      if ($('#cpGateway')) body.payment_provider = $('#cpGateway').value;
+      await api('/api/lion/settings', { method: 'PUT', body }); toast('Configurações salvas'); renderPrices();
+    }
+  } catch (err) { alert(err.message); }
+});

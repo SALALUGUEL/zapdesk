@@ -117,3 +117,13 @@ src/ai.js         integração com a Claude
 src/db.js         banco SQLite (arquivo em data/zapdesk.db)
 public/           painel web (HTML/CSS/JS puro)
 ```
+
+## ZAPDESK EVOLUTION — módulo comercial 🦁
+
+- **🦁 Comercial** (barra lateral) e **💰 Cotar** (dentro da conversa): cotação calculada no servidor, pedido de reserva, aprovação humana obrigatória e liberação do pagamento.
+- **Tabela de preços** (administrador): categorias, veículos, pacotes de km, proteções Bronze/Prata/Ouro e adicionais.
+- **Ajustes → Usuários → "Aprova reservas"**: define quem pode aprovar pedidos.
+
+Documentação em [`docs/`](docs/): [diagnóstico](docs/DIAGNOSTICO.md), [missões](docs/MISSOES.md), [arquitetura](docs/ARQUITETURA.md), [regras de preço](docs/REGRAS-DE-PRECIFICACAO.md), [aprovação e pagamentos](docs/APROVACAO-E-PAGAMENTOS.md), [API](docs/API.md), [segurança e testes](docs/SEGURANCA-E-TESTES.md).
+
+Testes: `npm test`.

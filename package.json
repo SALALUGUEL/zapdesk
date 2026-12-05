@@ -1,10 +1,10 @@
 {
-  "name": "zapdesk",
+  "name": "zapdesk-evolution",
   "version": "1.0.0",
-  "description": "",
+  "description": "ZAPDESK EVOLUTION — atendimento WhatsApp, comercial (LION PRICE) e reservas com aprovação humana",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test test/*.test.js",
     "start": "node src/server.js"
   },
   "keywords": [],

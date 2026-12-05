@@ -1,0 +1,49 @@
+// ---------------------------------------------------------------------------
+// Permissões.
+// Administrador da empresa tem todas. Os demais recebem permissões avulsas
+// (users.permissions). O Lion (IA) é um "ator" separado e NUNCA tem as
+// permissões marcadas como humanas_apenas.
+// ---------------------------------------------------------------------------
+
+export const PERMISSIONS = {
+  'precos.gerenciar': 'Editar tabela de preços, proteções e taxas',
+  'reservas.ver': 'Ver pedidos de reserva',
+  'reservas.criar': 'Criar cotações e pedidos de reserva',
+  'reservas.aprovar': 'Aprovar, rejeitar ou devolver pedidos de reserva',
+  'pagamentos.liberar': 'Liberar o pagamento de um pedido aprovado',
+};
+
+/** Só pessoas podem ter estas permissões — nunca o Lion ou automações. */
+export const HUMAN_ONLY = new Set(['reservas.aprovar', 'pagamentos.liberar', 'precos.gerenciar']);
+
+/** Permissões que todo atendente tem. */
+const AGENT_DEFAULT = ['reservas.ver', 'reservas.criar'];
+
+/** Permissões que o Lion pode receber (configurável por empresa no futuro). */
+export const LION_ALLOWED = ['reservas.ver', 'reservas.criar'];
+
+export function userPermissions(user) {
+  if (!user) return new Set();
+  if (user.role === 'admin' || user.is_superadmin) return new Set(Object.keys(PERMISSIONS));
+  let extra = [];
+  try { extra = JSON.parse(user.permissions || '[]'); } catch { extra = []; }
+  return new Set([...AGENT_DEFAULT, ...extra.filter((p) => PERMISSIONS[p])]);
+}
+
+/**
+ * Confere se o ator pode fazer algo.
+ * actor = { type: 'user', user } | { type: 'lion' } | { type: 'system' } | { type: 'gateway' }
+ */
+export function can(actor, perm) {
+  if (!actor) return false;
+  if (actor.type === 'user') return userPermissions(actor.user).has(perm);
+  if (actor.type === 'lion') return !HUMAN_ONLY.has(perm) && LION_ALLOWED.includes(perm);
+  return false;
+}
+
+export class PermissionError extends Error {
+  constructor(msg) { super(msg); this.status = 403; this.code = 'SEM_PERMISSAO'; }
+}
+export function requirePerm(actor, perm, msg) {
+  if (!can(actor, perm)) throw new PermissionError(msg || `Sem permissão: ${PERMISSIONS[perm] || perm}`);
+}
