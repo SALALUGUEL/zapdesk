@@ -973,6 +973,7 @@ function renderChatMedia() {
       ${preview}
       <div class="md-info"><b>${esc(name)}</b><small class="muted">${esc(when)}</small>
         ${i.kind === 'audio' ? `<audio controls preload="none" src="${src}"></audio>` : ''}</div>
+      ${['foto', 'documento'].includes(i.kind) && !state.current?.id?.endsWith('@g.us') ? `<button type="button" class="btn small" data-savedoc="${esc(i.id)}" title="Salvar como documento do cliente (LION DOCS)">🪪</button>` : ''}
       <a class="btn small" href="${mediaSrc(i.media_file, `&name=${encodeURIComponent(name)}&dl=1`)}" title="Baixar este arquivo">⬇️</a>
     </div>`;
   }).join('') || '<p class="muted" style="padding:20px;text-align:center">Nenhum arquivo nesta conversa ainda.</p>';
@@ -1631,7 +1632,7 @@ async function renderUsers() {
       <td>${esc(u.name)}</td><td>${esc(u.username)}</td><td>${u.role === 'admin' ? 'Admin' : 'Atendente'}</td>
       <td><button class="btn small" data-act="phone" data-id="${u.id}" data-phone="${esc(u.phone || '')}" title="WhatsApp do atendente (para adicionar em grupos)">${u.phone ? esc(fmtPhone(u.phone)) : '📱 Cadastrar'}</button></td>
       <td>${depts.map((d) => `<button type="button" class="dept-toggle ${u.departments?.includes(d.id) ? 'on' : ''}" data-user="${u.id}" data-dept="${d.id}">${esc(d.name.split(' (')[0])}</button>`).join('')}</td>
-      <td>${u.role === 'admin' ? '<small class="muted">sempre</small>' : `<button type="button" class="dept-toggle ${(JSON.parse(u.permissions || '[]')).includes('reservas.aprovar') ? 'on' : ''}" data-act="approve" data-id="${u.id}" title="Aprovar reservas e liberar pagamentos">${(JSON.parse(u.permissions || '[]')).includes('reservas.aprovar') ? '✅ Sim' : 'Não'}</button>`}</td>
+      <td>${u.role === 'admin' ? '<small class="muted">sempre</small>' : `<button type="button" class="dept-toggle ${(JSON.parse(u.permissions || '[]')).includes('reservas.aprovar') ? 'on' : ''}" data-act="approve" data-id="${u.id}" title="Aprovar reservas, conferir documentos e liberar pagamentos">${(JSON.parse(u.permissions || '[]')).includes('reservas.aprovar') ? '✅ Sim' : 'Não'}</button>`}</td>
       <td class="row">
         <button class="btn small" data-act="name" data-id="${u.id}" data-name="${esc(u.name)}">Nome</button>
         ${u.id === state.me.id ? '' : `
@@ -1655,8 +1656,8 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
     const u = state.users.find((x) => x.id === Number(b.dataset.id));
     const cur = JSON.parse(u.permissions || '[]');
     const on = cur.includes('reservas.aprovar');
-    if (!on && !confirm(`Permitir que ${u.name} aprove pedidos de reserva e libere pagamentos?`)) return;
-    const next = on ? cur.filter((p) => p !== 'reservas.aprovar' && p !== 'pagamentos.liberar') : [...new Set([...cur, 'reservas.aprovar', 'pagamentos.liberar'])];
+    if (!on && !confirm(`Permitir que ${u.name} aprove pedidos de reserva, confira documentos de clientes e libere pagamentos?`)) return;
+    const next = on ? cur.filter((p) => !['reservas.aprovar', 'pagamentos.liberar', 'docs.validar'].includes(p)) : [...new Set([...cur, 'reservas.aprovar', 'pagamentos.liberar', 'docs.validar'])];
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
     return renderUsers();
   }
@@ -3129,6 +3130,7 @@ async function openCrmDetail(id) {
         </div>
         <div class="com-card"><b>Contatos</b> <small class="muted">(cada contato só pode pertencer a um cliente)</small>
           <ul class="com-hist">${d.identities.map((i) => `<li>${{ whatsapp: '📱', email: '✉️' }[i.channel] || '🔗'} ${esc(i.channel === 'whatsapp' ? fmtPhoneJs(i.value) : i.value)}</li>`).join('') || '<li class="muted">Nenhum</li>'}</ul></div>
+        <div class="com-card" id="cdcDocs"><b>🪪 Documentos</b> <span class="muted">carregando…</span></div>
         ${d.type === 'pj' ? `<div class="com-card"><b>Condutores autorizados</b>
           <ul class="com-hist">${d.drivers.map((dr) => `<li>${dr.active ? '' : '<s>'}<b>${esc(dr.name)}</b> ${esc(fmtDocJs(dr.cpf))} ${dr.cnh_number ? `· CNH ${esc(dr.cnh_number)} ${esc(dr.cnh_category || '')}` : ''} ${dr.cnh_expires ? `· val. ${crmDate(dr.cnh_expires)}${dr.cnh_expires < today ? ' ⚠️' : ''}` : ''}${dr.active ? '' : '</s>'}
             ${anon ? '' : `<button type="button" class="btn small" data-drv-toggle="${dr.id}">${dr.active ? 'Desativar' : 'Reativar'}</button>`}</li>`).join('') || '<li class="muted">Nenhum condutor cadastrado</li>'}</ul>
@@ -3170,6 +3172,7 @@ async function openCrmDetail(id) {
   $('#cdcRem')?.addEventListener('submit', (e) => { e.preventDefault(); post('/api/crm/reminders', { customer_id: d.id, text: e.target.elements.text.value, due_at: cuiabaTs(e.target.elements.due.value) }).then(refreshCrmBadge); });
   bindOppSelects($('#crmDetail'), reload);
   crmPane('crmDetail');
+  loadCrmDocs(d);
 }
 
 function crmOppSelect(o) {
@@ -3224,3 +3227,113 @@ async function refreshCrmBadge() {
 }
 setInterval(refreshCrmBadge, 60000);
 setTimeout(refreshCrmBadge, 2000);
+
+// ===================== LION DOCS: documentos do cliente =====================
+const DOC_ST = { recebido: 'st-sched', em_validacao: 'st-pause', aprovado: 'st-run', recusado: 'st-cancel', vencido: 'st-cancel', substituido: '' };
+let docMeta = null;
+async function loadDocMeta() { docMeta ||= await api('/api/crm/doc-meta'); return docMeta; }
+const myPerm = (p) => state.me?.role === 'admin' || state.me?.permissions?.includes(p);
+
+async function loadCrmDocs(c) {
+  const box = $('#cdcDocs'); if (!box) return;
+  if (!myPerm('docs.ver')) { box.remove(); return; }
+  let data;
+  try { await loadDocMeta(); data = await api(`/api/crm/customers/${c.id}/documents`); } catch (err) { box.innerHTML = `<b>🪪 Documentos</b> <span class="error">${esc(err.message)}</span>`; return; }
+  const anon = !!c.anonymized_at;
+  const canCheck = myPerm('docs.validar');
+  const today = new Date().toISOString().slice(0, 10);
+  const approvedTypes = new Set(data.docs.filter((x) => x.status === 'aprovado').map((x) => x.type));
+  const visible = data.docs.filter((x) => x.status !== 'substituido' && !(x.status === 'recusado' && approvedTypes.has(x.type)));
+  const old = data.docs.length - visible.length;
+  box.innerHTML = `<b>🪪 Documentos</b>
+    ${data.missing.length && !anon ? `<div class="doc-missing">Faltam: ${data.missing.map((t) => esc(docMeta.types[t])).join(', ')}
+      ${c.chats.length ? '<button type="button" class="btn small" id="docAsk">📲 Pedir pelo WhatsApp</button>' : ''}</div>` : (anon ? '' : '<div class="doc-ok">✅ Documentos obrigatórios em dia</div>')}
+    <ul class="com-hist">${visible.map((x) => `<li class="doc-row">
+      <div><b>${esc(docMeta.types[x.type] || x.type)}</b> <span class="bc-st ${DOC_ST[x.status] || ''}">${esc(docMeta.statuses[x.status] || x.status)}</span>
+        ${x.expires_at ? `<small class="${x.expires_at < today ? 'error' : 'muted'}">validade ${crmDate(x.expires_at)}</small>` : ''}
+        <br><small class="muted">${fmtDT2(x.created_at)} · ${x.source === 'whatsapp' ? 'pelo WhatsApp' : 'enviado'}${x.uploader_name ? ` por ${esc(x.uploader_name)}` : ''}${x.reviewer_name ? ` · conferido por ${esc(x.reviewer_name)}` : ''}</small>
+        ${x.review_note ? `<br><small><i>“${esc(x.review_note)}”</i></small>` : ''}
+        ${x.divergences.length ? `<div class="doc-div">⚠️ ${x.divergences.map(esc).join('<br>⚠️ ')}</div>` : ''}
+      </div>
+      <div class="com-dec">
+        ${x.has_file ? `<a class="btn small" href="/api/crm/documents/${x.id}/file" target="_blank" rel="noopener">👁️ Ver</a>` : '<small class="muted">arquivo apagado</small>'}
+        ${x.has_file && docMeta.ai && !anon ? `<button type="button" class="btn small" data-docai="${x.id}" title="A IA lê os dados para ajudar a conferir. Não prova que o documento é verdadeiro.">✨ Ler com IA</button>` : ''}
+        ${canCheck && x.has_file && ['recebido', 'em_validacao', 'vencido'].includes(x.status) ? `<button type="button" class="btn small primary" data-doccheck="${x.id}">✔ Conferir</button>` : ''}
+        ${state.me?.role === 'admin' && x.has_file ? `<button type="button" class="btn small danger" data-docdel="${x.id}" title="Apagar o arquivo">🗑️</button>` : ''}
+      </div>
+      <div class="doc-review hidden" id="docRev${x.id}"></div></li>`).join('') || '<li class="muted">Nenhum documento</li>'}</ul>
+    ${old ? `<small class="muted">${old} versão(ões) antiga(s) (substituídas ou recusadas) ocultas</small>` : ''}
+    ${anon ? '' : `<form id="docUp" class="com-grid3 crm-inline">
+      <select name="type" required><option value="">Tipo…</option>${Object.entries(docMeta.types).map(([k, l]) => `<option value="${k}" ${data.missing[0] === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+      <input type="file" name="file" accept="image/jpeg,image/png,image/webp,application/pdf" required>
+      <input type="date" name="expires_at" title="Validade (se houver)">
+      <button class="btn small">⬆️ Enviar documento</button></form>
+      <p class="muted small-note">Fotos (JPG, PNG) ou PDF até 15 MB. Guardados criptografados. Arquivos que chegam pelo WhatsApp: na conversa, 🪪 Ficha › 📁 arquivos › botão 🪪.</p>`}`;
+  const again = () => loadCrmDocs(crm.cur || c);
+  $('#docUp')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const btn = e.target.querySelector('button'); btn.disabled = true;
+    try { await api(`/api/crm/customers/${c.id}/documents`, { method: 'POST', body: fd }); toast('Documento salvo'); again(); }
+    catch (err) { alert(err.message); btn.disabled = false; }
+  });
+  $('#docAsk')?.addEventListener('click', async () => {
+    if (!confirm(`Enviar mensagem no WhatsApp pedindo: ${data.missing.map((t) => docMeta.types[t]).join(', ')}?`)) return;
+    try { await api(`/api/crm/customers/${c.id}/request-docs`, { method: 'POST' }); toast('Pedido enviado ao cliente'); } catch (err) { alert(err.message); }
+  });
+  $$('#cdcDocs [data-docai]').forEach((b) => b.onclick = async () => {
+    b.disabled = true; b.textContent = '⏳ Lendo…';
+    try { await api(`/api/crm/documents/${b.dataset.docai}/extract`, { method: 'POST' }); toast('Leitura concluída — confira as divergências'); again(); }
+    catch (err) { alert(err.message); b.disabled = false; b.textContent = '✨ Ler com IA'; }
+  });
+  $$('#cdcDocs [data-docdel]').forEach((b) => b.onclick = async () => {
+    const reason = prompt('Apagar o arquivo deste documento? O registro de que ele existiu continua.\nMotivo:');
+    if (!reason || !reason.trim()) return;
+    try { await api(`/api/crm/documents/${b.dataset.docdel}/delete-file`, { method: 'POST', body: { reason } }); again(); } catch (err) { alert(err.message); }
+  });
+  $$('#cdcDocs [data-doccheck]').forEach((b) => b.onclick = () => {
+    const x = data.docs.find((d) => String(d.id) === b.dataset.doccheck);
+    const box2 = $(`#docRev${x.id}`);
+    const ex = x.extracted;
+    box2.innerHTML = `
+      ${ex ? `<div class="doc-ex"><b>Lido pela IA</b> <small class="muted">(ajuda — não prova autenticidade)</small><br>
+        ${[['Tipo', ex.tipo_identificado], ['Nome', ex.nome], ['CPF/CNPJ', fmtDocJs(ex.cpf_cnpj)], ['Nº', ex.numero_documento], ['Categoria', ex.categoria_cnh], ['Validade', crmDate(ex.validade)], ['Emissão', crmDate(ex.data_emissao)], ['Endereço', ex.endereco], ['Legibilidade', ex.legibilidade], ['Atenção', ex.observacoes]].filter(([, v]) => v).map(([k, v]) => `${k}: <b>${esc(v)}</b>`).join('<br>')}</div>` : ''}
+      <p class="small-note">Confira com o documento aberto: foto nítida, dados iguais ao cadastro, dentro da validade e sem sinais de edição.</p>
+      <label>Validade <input type="date" class="doc-exp" value="${esc(x.expires_at || (ex?.validade && /^\d{4}-\d{2}-\d{2}$/.test(ex.validade) ? ex.validade : ''))}"></label>
+      <textarea class="doc-note" rows="2" placeholder="Observação (obrigatória para recusar: ex.: foto ilegível)"></textarea>
+      <div class="com-dec"><button type="button" class="btn small primary" data-rv="aprovado">✅ Aprovar</button><button type="button" class="btn small danger" data-rv="recusado">❌ Recusar</button><button type="button" class="btn small" data-rv="cancel">Fechar</button></div>`;
+    box2.classList.remove('hidden');
+    $$('[data-rv]', box2).forEach((rb) => rb.onclick = async () => {
+      if (rb.dataset.rv === 'cancel') { box2.classList.add('hidden'); return; }
+      try {
+        await api(`/api/crm/documents/${x.id}/review`, { method: 'POST', body: { status: rb.dataset.rv, note: $('.doc-note', box2).value, expires_at: $('.doc-exp', box2).value || null } });
+        toast(rb.dataset.rv === 'aprovado' ? 'Documento aprovado' : 'Documento recusado'); again();
+      } catch (err) { alert(err.message); }
+    });
+  });
+}
+
+// Arquivo da conversa → documento do cliente
+let docSaveMsgId = null; let docSaveCustomer = null;
+$('#mdList').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-savedoc]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  try {
+    await loadDocMeta();
+    docSaveCustomer = await api('/api/crm/from-chat', { method: 'POST', body: { chat_id: state.current.id } });
+  } catch (err) { return alert(err.message); }
+  docSaveMsgId = b.dataset.savedoc;
+  $('#docSaveType').innerHTML = Object.entries(docMeta.types).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('');
+  $('#docSaveWho').textContent = `Cliente: ${docSaveCustomer.name}`;
+  $('#docSaveMsg').textContent = '';
+  $('#docSaveForm').reset();
+  $('#docSaveDlg').showModal();
+}, true);
+$('#docSaveForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  try {
+    await api(`/api/crm/customers/${docSaveCustomer.id}/documents/from-message`, { method: 'POST', body: { message_id: docSaveMsgId, type: f.elements.type.value, expires_at: f.elements.expires_at.value || null } });
+    $('#docSaveDlg').close(); toast('Documento salvo no cadastro do cliente');
+  } catch (err) { $('#docSaveMsg').textContent = err.message; }
+};

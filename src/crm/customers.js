@@ -16,6 +16,8 @@ export const OPP_STAGES = {
   novo: 'Novo contato', qualificacao: 'Qualificação', proposta: 'Proposta enviada',
   negociacao: 'Negociação', ganho: 'Ganho', perdido: 'Perdido',
 };
+/** Funções chamadas ao anonimizar um cliente (ex.: LION DOCS apaga os arquivos). */
+export const anonymizeHooks = [];
 export const CHANNELS = ['whatsapp', 'email', 'instagram', 'messenger', 'telegram', 'site'];
 
 migration('004_crm', (d) => {
@@ -377,6 +379,7 @@ export function anonymizeCustomer(companyId, actor, id, reason) {
     db.prepare('DELETE FROM customer_drivers WHERE customer_id = ?').run(c.id);
     db.prepare('DELETE FROM customer_notes WHERE customer_id = ?').run(c.id);
     db.prepare('UPDATE reservation_requests SET customer_name = ?, customer_phone = NULL, customer_doc = NULL, customer_email = NULL WHERE customer_id = ? AND company_id = ?').run(`Titular anonimizado #${c.id}`, c.id, companyId);
+    for (const hook of anonymizeHooks) hook(companyId, c.id);
   })();
   audit(companyId, actor, 'lgpd.cliente_anonimizado', 'customer', c.id, { reason: txt(reason, 200) });
   return { ok: true };

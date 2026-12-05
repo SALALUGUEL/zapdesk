@@ -46,3 +46,17 @@ Datas são em segundos (Unix). Valores são em centavos.
 | POST/PUT | `/api/crm/opportunities[/:id]` | crm.editar | `{customer_id, title, value_cents, stage, lost_reason}` |
 | GET/POST | `/api/crm/reminders` | crm.ver / crm.editar | Meus lembretes / criar `{customer_id, text, due_at}` |
 | POST | `/api/crm/reminders/:id/done` | crm.ver | Marca como feito |
+
+## LION DOCS — `/api/crm/*`
+
+| Método | Rota | Permissão | Descrição |
+|---|---|---|---|
+| GET | `/api/crm/doc-meta` | login | Tipos, situações, exigidos por PF/PJ e se a IA está ligada |
+| GET | `/api/crm/customers/:id/documents` | docs.ver | `{docs, missing}` |
+| POST | `/api/crm/customers/:id/documents` | crm.editar | multipart: `file`, `type`, `expires_at` |
+| POST | `/api/crm/customers/:id/documents/from-message` | crm.editar | `{message_id, type, expires_at}` arquivo recebido no WhatsApp |
+| GET | `/api/crm/documents/:id/file[?dl=1]` | docs.ver | Arquivo decifrado (registrado no audit_log) |
+| POST | `/api/crm/documents/:id/extract` | docs.ver | Leitura por IA + divergências |
+| POST | `/api/crm/documents/:id/review` | docs.validar (pessoa) | `{status: aprovado\|recusado\|em_validacao, note, expires_at}` |
+| POST | `/api/crm/documents/:id/delete-file` | admin | `{reason}` |
+| POST | `/api/crm/customers/:id/request-docs` | crm.editar | Envia pelo WhatsApp a lista do que falta |

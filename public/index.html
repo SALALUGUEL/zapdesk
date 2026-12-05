@@ -771,6 +771,19 @@
     <div id="crmRem" class="crm-pane com-pane hidden"><div id="crmRemList"></div></div>
   </dialog>
 
+  <!-- LION DOCS: salvar arquivo da conversa como documento -->
+  <dialog id="docSaveDlg" class="dlg small">
+    <header class="dlg-head"><strong>🪪 Salvar como documento do cliente</strong><button class="icon" data-close>✕</button></header>
+    <form id="docSaveForm" class="grid">
+      <p class="muted small-note" id="docSaveWho"></p>
+      <label>Tipo do documento <select name="type" id="docSaveType" required></select></label>
+      <label>Validade (se houver) <input type="date" name="expires_at" /></label>
+      <p class="muted small-note">O arquivo é guardado criptografado e fica aguardando a conferência de um funcionário autorizado.</p>
+      <button class="btn primary">Salvar documento</button>
+      <p id="docSaveMsg" class="error"></p>
+    </form>
+  </dialog>
+
   <!-- MODAL NOVA CONVERSA -->
   <dialog id="newDlg" class="dlg small">
     <header class="dlg-head"><strong>Nova conversa</strong><button class="icon" data-close>✕</button></header>

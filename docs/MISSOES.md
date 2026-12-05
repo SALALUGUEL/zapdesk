@@ -11,7 +11,7 @@ Legenda: ✅ concluída · 🟡 parcial (base pronta) · ⏳ não iniciada
 | 005 LION FLOW (editor visual) | ⏳ | Robô atual: menu de setores fixo; menu padrão LION a importar |
 | 006 CRM | ✅ Entrega 2 | Clientes PF/PJ, contatos por canal sem duplicidade, união de cadastros, condutores, funil, lembretes, notas, LGPD |
 | 007 LION PRICE | ✅ | Motor de preços, tabela de preços, proteções, adicionais, testes |
-| 008 LION DOCS | ⏳ | — |
+| 008 LION DOCS | ✅ Entrega 3 | Documentos criptografados, conferência humana, leitura por IA com divergências, validade, pedido pelo WhatsApp, guarda e LGPD |
 | 009 Comercial e reservas | 🟡 | Cotação no painel, pedido de reserva, envio da proposta pelo WhatsApp |
 | 010 Aprovação humana | ✅ | Painel de decisão, justificativa, versões congeladas, histórico |
 | 011 Checkout e gateways | 🟡 | Adaptadores, webhook assinado e idempotente, modo demo. Gateways reais aguardam contrato |
@@ -103,3 +103,29 @@ Navegador: importar conversas, cadastro com CPF inválido recusado, oportunidade
 
 ### Próximo passo
 Missão 008 — LION DOCS (documentos do cliente com criptografia, validade e conferência humana).
+
+---
+
+## Entrega 3 — LION DOCS (Missão 008)
+
+### O que foi feito
+- Documentos do cliente (CNH, RG/CPF, comprovante de endereço, contrato social, cartão CNPJ, documento do representante, outro) **criptografados** (AES-256-GCM).
+- Entrada pelo WhatsApp (botão 🪪 nos arquivos da conversa) ou pelo painel.
+- Conferência **só por pessoa** com `docs.validar`. Recusa exige motivo; CNH exige validade; documento vencido não é aprovado; versão anterior vira "substituída".
+- **Leitura por IA** opcional (Claude, saída em JSON) com **divergências** contra o cadastro. Deixa claro que não comprova autenticidade.
+- Lista do que **falta** e **pedido pelo WhatsApp** com um clique.
+- Rotina de **vencimento** e de **prazo de guarda** (180 dias para recusados/substituídos).
+- **Anonimizar** o cliente apaga os arquivos. Toda visualização vai para o `audit_log`.
+- Detalhes: `docs/LION-DOCS.md`.
+
+### Testes
+33 testes automáticos (8 novos): arquivo ilegível no disco e idêntico ao abrir, formato disfarçado recusado, arquivo repetido, conferência só por pessoa autorizada (atendente e Lion recusados), motivo e validade obrigatórios, substituição, faltando, vencimento, divergências da leitura, isolamento entre empresas e LGPD.
+Navegador: atendente salva arquivo da conversa como CNH, repetido é recusado, PDF falso é recusado, abre o arquivo decifrado, não vê "Conferir"; administrador recusa (exige motivo), aprova (exige validade da CNH); pedido pelo WhatsApp avisa quando o WhatsApp está desconectado.
+**Não testado aqui:** a leitura por IA com a API real (este ambiente não tem a chave). Ela usa a mesma chave da IA já configurada no painel.
+
+### Riscos
+- Sem `DOCS_ENCRYPTION_KEY`, a chave fica em `data/docs.key`, no mesmo disco. Ver `docs/LION-DOCS.md`.
+- O backup automático não inclui `data/docs/`.
+
+### Próximo passo
+Missão 012 — Frota.

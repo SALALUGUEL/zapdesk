@@ -721,3 +721,14 @@ body:not(.is-admin) .admin-only { display: none !important; }
 .crm-card select, .crm-opp-st { margin-top: 4px; max-width: 100%; }
 .crm-rem li.late { color: #b3261e; }
 @media (max-width: 760px) { .crm-kanban { grid-template-columns: repeat(6, 78vw); } }
+
+/* ===== LION DOCS ===== */
+.doc-missing { background: #fff1c7; color: #6b4f00; padding: 6px 8px; border-radius: 8px; margin: 6px 0; font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.doc-ok { color: #1a8f4b; font-size: 13px; margin: 6px 0; }
+.doc-row { display: flex; flex-direction: column; gap: 4px; }
+.doc-div { background: rgba(192,57,43,.08); color: #9b1c1c; border-radius: 6px; padding: 4px 6px; font-size: 12px; margin-top: 4px; }
+.doc-review { border: 1px dashed var(--line); border-radius: 8px; padding: 8px; margin-top: 4px; }
+.doc-review textarea, .doc-review input { width: 100%; box-sizing: border-box; margin: 4px 0; }
+.doc-ex { font-size: 13px; background: rgba(127,127,127,.07); border-radius: 6px; padding: 6px 8px; }
+[data-theme="dark"] .doc-missing { background: #4a3b00; color: #ffe08a; }
+.com-dec a.btn { text-decoration: none; color: inherit; }

@@ -2,14 +2,20 @@ import express from 'express';
 import { db } from '../db.js';
 import { companyOf } from '../core/tenancy.js';
 import { requirePerm } from '../core/permissions.js';
+import multer from 'multer';
 import * as crm from './customers.js';
+import * as docs from './documents.js';
+import { aiEnabled, extractDocument } from '../ai.js';
+import { audit } from '../core/tenancy.js';
+
+const memUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: docs.MAX_BYTES, files: 1 } });
 
 // ---------------------------------------------------------------------------
 // API do CRM. Todas as rotas exigem login e usam a empresa do usuário logado.
 // Documentação: docs/API.md
 // ---------------------------------------------------------------------------
 
-export function crmRouter({ auth }) {
+export function crmRouter({ auth, sendText, recordOutgoing }) {
   const r = express.Router();
   const actor = (req) => ({ type: 'user', user: req.user });
   const cid = (req) => companyOf(req.user);
@@ -52,5 +58,49 @@ export function crmRouter({ auth }) {
   r.get('/reminders', auth, ver, wrap((req) => ({ list: crm.myReminders(cid(req), req.user.id) })));
   r.post('/reminders', auth, editar, wrap((req) => ({ id: crm.addReminder(cid(req), actor(req), req.body || {}) })));
   r.post('/reminders/:id/done', auth, ver, wrap((req) => { crm.doneReminder(cid(req), req.user.id, req.params.id); return { ok: true }; }));
+
+  // ----- LION DOCS -----
+  r.get('/doc-meta', auth, wrap(() => ({ types: docs.DOC_TYPES, statuses: docs.DOC_STATUS, required: docs.REQUIRED, ai: aiEnabled() })));
+  r.get('/customers/:id/documents', auth, perm('docs.ver'), wrap((req) => docs.listDocuments(cid(req), req.params.id)));
+  r.post('/customers/:id/documents', auth, editar, (req, res, next) => memUpload.single('file')(req, res, (err) => {
+    if (err) return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'Arquivo maior que 15 MB' : 'Falha no envio do arquivo', code: 'UPLOAD' });
+    next();
+  }), wrap((req) => docs.saveDocument(cid(req), actor(req), req.params.id, {
+    type: req.body?.type, buffer: req.file?.buffer, originalName: req.file?.originalname, expires_at: req.body?.expires_at,
+  })));
+  r.post('/customers/:id/documents/from-message', auth, editar, wrap((req) => docs.saveFromMessage(cid(req), actor(req), req.params.id, req.body?.message_id, req.body?.type, req.body?.expires_at)));
+  r.get('/documents/:id/file', auth, (req, res) => {
+    try {
+      const f = docs.readDocumentFile(cid(req), actor(req), req.params.id);
+      res.set({ 'Content-Type': f.mime, 'Cache-Control': 'no-store', 'Content-Disposition': `${req.query.dl === '1' ? 'attachment' : 'inline'}; filename="${f.name}"` });
+      res.send(f.buffer);
+    } catch (err) { res.status(err.status || 400).type('text').send(err.message); }
+  });
+  r.post('/documents/:id/review', auth, wrap((req) => docs.reviewDocument(cid(req), actor(req), req.params.id, req.body || {})));
+  r.post('/documents/:id/delete-file', auth, wrap((req) => docs.deleteDocumentFile(cid(req), actor(req), req.params.id, req.body?.reason)));
+  r.post('/documents/:id/extract', auth, perm('docs.ver'), wrap(async (req) => {
+    if (!aiEnabled()) throw Object.assign(new Error('IA não configurada (Ajustes › IA)'), { code: 'IA_DESATIVADA' });
+    const d = docs.getDocument(cid(req), req.params.id);
+    const f = docs.readDocumentFile(cid(req), actor(req), d.id);
+    const data = await extractDocument(f.buffer, f.mime, docs.DOC_TYPES[d.type]);
+    return docs.storeExtraction(cid(req), actor(req), d.id, data);
+  }));
+  // Pede pelo WhatsApp os documentos que faltam
+  r.post('/customers/:id/request-docs', auth, editar, wrap(async (req) => {
+    const c = crm.customerDetail(cid(req), req.params.id);
+    const { missing } = docs.listDocuments(cid(req), c.id);
+    if (!missing.length) throw Object.assign(new Error('Nenhum documento obrigatório faltando'), { code: 'NADA_FALTANDO' });
+    const chatId = req.body?.chat_id || c.chats[0]?.id;
+    if (!chatId || !c.chats.some((ch) => ch.id === chatId)) throw Object.assign(new Error('Este cliente não tem conversa no WhatsApp'), { code: 'SEM_CONVERSA' });
+    const text = docs.missingDocsMessage(c, missing);
+    const sent = await sendText(chatId, text);
+    recordOutgoing(chatId, sent, text, req.user);
+    audit(cid(req), actor(req), 'docs.pedido_enviado', 'customer', c.id, { missing });
+    return { ok: true, missing };
+  }));
   return r;
 }
+
+// Rotina diária: vencimentos e prazo de guarda dos arquivos
+setTimeout(() => { try { docs.docsMaintenance(); } catch (err) { console.error('LION DOCS rotina:', err.message); } }, 30000).unref();
+setInterval(() => { try { docs.docsMaintenance(); } catch (err) { console.error('LION DOCS rotina:', err.message); } }, 6 * 3600 * 1000).unref();

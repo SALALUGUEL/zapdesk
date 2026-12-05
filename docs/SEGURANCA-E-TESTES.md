@@ -8,13 +8,13 @@
 - Permissões avulsas. Ações críticas só para humanos (`HUMAN_ONLY`).
 - `audit_log` e `reservation_events`, sem senhas, tokens, documentos ou cartão.
 - Webhook com HMAC em tempo constante e idempotência.
+- Documentos de clientes criptografados (AES-256-GCM), tipo conferido pelo conteúdo, toda visualização auditada (ver LION-DOCS.md).
 - Nenhum dado de cartão passa pelo sistema (o checkout é do gateway).
 - HTTPS automático (Caddy).
 
 ## Pendente (Missão 014)
 - Guardar só o hash dos tokens de sessão.
 - Token CSRF nas rotas que alteram dados.
-- Criptografia de documentos pessoais em repouso (LION DOCS).
 - Política de retenção automática e relatório de dados do titular (o consentimento de marketing e a anonimização já existem no CRM).
 - Rodar `npm test` no updater **antes** de publicar.
 - Trocar o acesso do updater ao `docker.sock` por um mecanismo restrito.
@@ -25,12 +25,13 @@
 |---|---|---|
 | `PAYMENTS_DEMO` | `1` habilita o gateway de demonstração | **não definir** |
 | `PAYMENT_WEBHOOK_SECRET_DEMO` | segredo do webhook demo | **não definir** |
+| `DOCS_ENCRYPTION_KEY` | chave dos documentos (64 hex) | recomendado; sem ela usa `data/docs.key` |
 
 ## Testes
 
 ```bash
 npm install
-npm test            # 25 testes (preço, aprovação, checkout, webhook, CRM, isolamento, LGPD)
+npm test            # 33 testes (preço, aprovação, checkout, webhook, CRM, documentos, isolamento, LGPD)
 ```
 
 Os testes criam um banco temporário próprio e não tocam no `data/` real.

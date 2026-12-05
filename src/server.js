@@ -734,7 +734,11 @@ app.use('/api/lion', lionRouter({
   sendText: (jid, text) => wa.sendText(jid, text),
   recordOutgoing: (chatId, sent, text, user) => recordMessage({ chatId, incoming: false, message: { id: sent.key.id, from_me: 1, user_id: user.id, type: 'text', body: text, ts: Math.floor(Date.now() / 1000) } }),
 }));
-app.use('/api/crm', crmRouter({ auth }));
+app.use('/api/crm', crmRouter({
+  auth,
+  sendText: (jid, text) => wa.sendText(jid, text),
+  recordOutgoing: (chatId, sent, text, user) => recordMessage({ chatId, incoming: false, message: { id: sent.key.id, from_me: 1, user_id: user.id, type: 'text', body: text, ts: Math.floor(Date.now() / 1000) } }),
+}));
 
 // ---------- mensagens agendadas ----------
 app.get('/api/chats/:id/scheduled', auth, (req, res) => {

@@ -122,6 +122,7 @@ public/           painel web (HTML/CSS/JS puro)
 
 - **🦁 Comercial** (barra lateral) e **💰 Cotar** (dentro da conversa): cotação calculada no servidor, pedido de reserva, aprovação humana obrigatória e liberação do pagamento.
 - **📇 Clientes (CRM)** (barra lateral; no celular em ☰ Mais): cadastro único PF/PJ sem duplicidade, funil de vendas, lembretes, condutores e LGPD. Na conversa: 🪪 Ficha › "Abrir cadastro no CRM".
+- **🪪 Documentos (LION DOCS)**: na ficha do cliente no CRM e no botão 🪪 dos arquivos da conversa. Guardados criptografados, conferidos por um funcionário autorizado. Ver `docs/LION-DOCS.md`.
 - **Tabela de preços** (administrador): categorias, veículos, pacotes de km, proteções Bronze/Prata/Ouro e adicionais.
 - **Ajustes → Usuários → "Aprova reservas"**: define quem pode aprovar pedidos.
 

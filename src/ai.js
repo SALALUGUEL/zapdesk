@@ -158,3 +158,48 @@ Pontos positivos e a melhorar: frases curtas e práticas, no máximo 3 de cada, 
   r.nota = Math.max(0, Math.min(10, Math.round(Number(r.nota) || 0)));
   return r;
 }
+
+// ---------- LION DOCS: leitura de documentos (ajuda à conferência humana) ----------
+const DOC_SCHEMA = {
+  type: 'json_schema',
+  schema: {
+    type: 'object',
+    properties: {
+      tipo_identificado: { type: 'string', description: 'Que documento parece ser (ex.: CNH, RG, conta de luz, contrato social, cartão CNPJ)' },
+      nome: { type: 'string', description: 'Nome da pessoa ou razão social, exatamente como está escrito. Vazio se não houver.' },
+      cpf_cnpj: { type: 'string', description: 'CPF ou CNPJ, só dígitos. Vazio se não houver.' },
+      numero_documento: { type: 'string', description: 'Número de registro da CNH ou número do RG. Vazio se não houver.' },
+      categoria_cnh: { type: 'string', description: 'Categoria da CNH (A, B, AB...). Vazio se não for CNH.' },
+      validade: { type: 'string', description: 'Data de validade no formato AAAA-MM-DD. Vazio se não houver.' },
+      data_emissao: { type: 'string', description: 'Data de emissão ou de referência (contas) AAAA-MM-DD. Vazio se não houver.' },
+      endereco: { type: 'string', description: 'Endereço completo, se houver.' },
+      legibilidade: { type: 'string', enum: ['boa', 'regular', 'ruim'] },
+      observacoes: { type: 'string', description: 'Algo que o conferente humano deve olhar (cortes, reflexo, partes ilegíveis, sinais de edição). Vazio se nada.' },
+    },
+    required: ['tipo_identificado', 'nome', 'cpf_cnpj', 'numero_documento', 'categoria_cnh', 'validade', 'data_emissao', 'endereco', 'legibilidade', 'observacoes'],
+    additionalProperties: false,
+  },
+};
+
+/**
+ * Lê os dados de um documento (foto ou PDF) para ajudar a conferência.
+ * NÃO comprova autenticidade: quem aprova é sempre uma pessoa.
+ */
+export async function extractDocument(buffer, mime, expectedType) {
+  const block = mime === 'application/pdf'
+    ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: buffer.toString('base64') } }
+    : { type: 'image', source: { type: 'base64', media_type: mime, data: buffer.toString('base64') } };
+  const model = currentModel();
+  const fallback = SUPPORTS_FALLBACK.includes(model) ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {};
+  const response = await getClient().beta.messages.create({
+    model,
+    max_tokens: 2000,
+    output_config: { effort: EFFORT, format: DOC_SCHEMA },
+    ...fallback,
+    system: 'Você transcreve dados de documentos brasileiros para a conferência de uma locadora de veículos. Copie apenas o que está escrito; nunca invente nem complete dados que não aparecem. Se algo estiver ilegível, deixe vazio e diga em observacoes.',
+    messages: [{ role: 'user', content: [block, { type: 'text', text: `Documento esperado: ${expectedType}. Extraia os dados.` }] }],
+  });
+  if (response.stop_reason === 'refusal') throw new Error('A IA não quis ler este documento.');
+  const text = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
+  return JSON.parse(text);
+}

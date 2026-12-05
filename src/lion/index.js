@@ -4,6 +4,7 @@ import '../core/tenancy.js';     // 001
 import './catalog.js';           // 002
 import './reservations.js';      // 003
 import '../crm/customers.js';    // 004
+import '../crm/documents.js';    // 005
 
 try {
   runMigrations();
