@@ -196,6 +196,7 @@ export function findByIdentity(companyId, channel, value) {
  */
 export function customerForChat(companyId, actor, chat) {
   if (!chat || String(chat.id).endsWith('@g.us')) throw new ValidationError('CONVERSA_INVALIDA', 'Grupos não viram clientes');
+  if (String(chat.id).endsWith('@web')) return customerForWebChat(companyId, actor, chat);
   const jidPhone = String(chat.id).endsWith('@s.whatsapp.net') ? String(chat.id).split('@')[0] : null; // @lid não é telefone
   const phone = normPhone(chat.phone || jidPhone);
   let c = phone ? findByIdentity(companyId, 'whatsapp', phone) : null;
@@ -213,6 +214,23 @@ export function customerForChat(companyId, actor, chat) {
     doc: (type === 'pf' ? isCpf(doc) : isCnpj(doc)) ? doc : null,
     email, notes: chat.notes || null, source: 'whatsapp',
   });
+}
+
+/**
+ * Conversa do chat do site: usa o WhatsApp/e-mail que o visitante informou e lembra
+ * a conversa (contato "site") para não criar outro cadastro a cada clique.
+ */
+function customerForWebChat(companyId, actor, chat) {
+  const known = findByIdentity(companyId, 'site', chat.id);
+  if (known) return known;
+  const hasTable = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'webchat_sessions'").get();
+  const s = hasTable ? db.prepare('SELECT name, phone, email FROM webchat_sessions WHERE chat_id = ?').get(chat.id) : null;
+  const phone = s?.phone ? normPhone(s.phone) : null;
+  const email = s?.email && isEmail(s.email) ? String(s.email).toLowerCase() : null;
+  let c = (phone && findByIdentity(companyId, 'whatsapp', phone)) || (email && findByIdentity(companyId, 'email', email)) || null;
+  if (!c) c = createCustomer(companyId, actor, { type: 'pf', name: chat.name || s?.name || 'Visitante do site', phone, email, source: 'site' });
+  addIdentity(companyId, c.id, 'site', chat.id);
+  return c;
 }
 
 /** Une o cadastro `fromId` dentro de `intoId` (contatos, notas, oportunidades, reservas, documentos). */
@@ -342,6 +360,11 @@ export function customerDetail(companyId, id) {
   const waIds = identities.filter((i) => i.channel === 'whatsapp').map((i) => i.value);
   const ph = waIds.map(() => '?').join(',');
   const chats = waIds.length ? db.prepare(`SELECT id, name, status, last_at FROM chats WHERE (phone IN (${ph}) OR id IN (${ph})) AND id NOT LIKE '%@g.us' ORDER BY last_at DESC`).all(...waIds, ...waIds.map((w) => `${w}@s.whatsapp.net`)) : [];
+  // conversas do chat do site ligadas a este cliente
+  for (const i of identities.filter((x) => x.channel === 'site')) {
+    const ch = db.prepare('SELECT id, name, status, last_at FROM chats WHERE id = ?').get(i.value);
+    if (ch && !chats.some((x) => x.id === ch.id)) chats.push(ch);
+  }
   return {
     ...c, identities, chats,
     drivers: db.prepare('SELECT * FROM customer_drivers WHERE customer_id = ? ORDER BY active DESC, name').all(c.id),

@@ -808,3 +808,7 @@ body:not(.is-admin) .admin-only { display: none !important; }
   body.print-dash #comDlg .dlg-head, body.print-dash #comTabs, body.print-dash #comDash .rep-actions { display: none; }
   body.print-dash .dash-bar i { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* chat do site */
+.web-chip { font-size: 12px; }
+#wcCode, #wcLink { font-family: ui-monospace, monospace; font-size: 12px; }

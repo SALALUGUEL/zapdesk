@@ -29,6 +29,8 @@ import { contractsRouter, mountPublicContracts } from './contracts/routes.js';
 import { userPermissions } from './core/permissions.js';
 import { hasColumn } from './core/migrate.js';
 import { hashToken, sameOrigin } from './core/sessions.js';
+import { mountWebchat } from './webchat-routes.js';
+import * as webchat from './webchat.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -761,6 +763,13 @@ app.use('/api/contracts', contractsRouter({
   recordOutgoing: (chatId, sent, text, user) => recordMessage({ chatId, incoming: false, message: { id: sent.key.id, from_me: 1, user_id: user.id, type: 'text', body: text, ts: Math.floor(Date.now() / 1000) } }),
 }));
 mountPublicContracts(app, { note: (chatId, text) => { if (getChat(chatId)) systemNote(chatId, text); } });
+
+// Chat do site (público) e seus ajustes (administrador)
+mountWebchat(app);
+app.get('/api/webchat/settings', auth, admin, (req, res) => res.json(webchat.webchatSettings()));
+app.put('/api/webchat/settings', auth, admin, (req, res) => {
+  try { res.json(webchat.saveWebchatSettings(req.body || {})); } catch (err) { res.status(err.status || 400).json({ error: err.message }); }
+});
 
 // ---------- mensagens agendadas ----------
 app.get('/api/chats/:id/scheduled', auth, (req, res) => {

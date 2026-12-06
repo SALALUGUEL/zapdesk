@@ -184,6 +184,7 @@
       <button data-pane="paneSup">Fiscalização</button>
       <button data-pane="paneReports">Relatórios</button>
       <button data-pane="paneLogins">Acessos</button>
+      <button data-pane="paneWebchat">Chat do site</button>
       <button data-pane="paneLgpd">LGPD</button>
       <button data-pane="panePass">Minha senha</button>
     </nav>
@@ -394,6 +395,28 @@
     <div class="pane hidden" id="paneLogins">
       <p class="muted" style="margin-top:0">Últimas entradas no painel. Depois de 5 senhas erradas seguidas, o usuário fica bloqueado por 15 minutos.</p>
       <div class="table-wrap"><table class="table" id="loginsTable"></table></div>
+    </div>
+    <div class="pane hidden" id="paneWebchat">
+      <form id="wcForm" class="grid">
+        <p class="muted" style="margin:0">Um botão de chat no site da empresa. O visitante conversa por ali e a conversa cai na fila do ZapDesk como as do WhatsApp (com o selo 🌐). Os atendentes respondem normalmente, inclusive com arquivos, respostas rápidas e o menu de setores.</p>
+        <label class="check"><input type="checkbox" name="enabled" /> Ligar o chat do site</label>
+        <label>Título da janela <input name="title" maxlength="60" /></label>
+        <label>Mensagem de boas-vindas <textarea name="greeting" rows="2" maxlength="500"></textarea></label>
+        <label>Cor <input name="color" type="color" /></label>
+        <label>Sites onde o botão pode aparecer (um por linha)
+          <textarea name="origins" rows="3" placeholder="https://www.aluguenasal.com.br"></textarea>
+          <small class="muted">Por segurança, a janela do chat só abre dentro destes endereços. O link direto (abaixo) funciona em qualquer lugar.</small>
+        </label>
+        <button class="btn primary">Salvar</button>
+        <p id="wcMsg" class="muted"></p>
+        <h4 class="pane-title">Como colocar no site</h4>
+        <label>1. Peça para quem cuida do site colar este código no final da página (antes do fechamento do body):
+          <textarea id="wcCode" rows="2" readonly></textarea></label>
+        <button type="button" class="btn small" data-copy="#wcCode">📋 Copiar código</button>
+        <label>2. Ou use o link direto (bio do Instagram, Google Meu Negócio, assinatura de e-mail):
+          <input id="wcLink" readonly /></label>
+        <div class="row wrap"><button type="button" class="btn small" data-copy="#wcLink">📋 Copiar link</button><button type="button" class="btn small" id="wcTest">🔗 Abrir para testar</button></div>
+      </form>
     </div>
     <div class="pane hidden" id="paneLgpd">
       <form id="lgpdForm" class="grid">

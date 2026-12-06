@@ -36,6 +36,7 @@ const fmtPhone = (p) => {
   const m = p.match(/^55(\d{2})(\d{4,5})(\d{4})$/);
   return m ? `(${m[1]}) ${m[2]}-${m[3]}` : `+${p}`;
 };
+const isWebJid = (id) => String(id || '').endsWith('@web');
 const chatName = (c) => c.name || fmtPhone(c.phone) || c.id.split('@')[0];
 
 // ---------------- login ----------------
@@ -435,7 +436,7 @@ function renderList() {
     <li data-id="${esc(c.id)}" class="${state.current?.id === c.id ? 'active' : ''}">
       ${avatarHtml(c)}
       <div class="li-body">
-        <div class="li-top"><strong>${esc(chatName(c))}</strong><small>${waitBadge(c)}${time(c.last_at)}</small></div>
+        <div class="li-top"><strong>${isWebJid(c.id) ? '<span class="web-chip" title="Conversa pelo chat do site">🌐</span> ' : ''}${esc(chatName(c))}</strong><small>${waitBadge(c)}${time(c.last_at)}</small></div>
         <div class="li-bottom">
           <span class="preview">${esc(c.last_message || '')}</span>
           ${c.unread ? `<span class="unread">${c.unread}</span>` : ''}
@@ -534,7 +535,8 @@ function renderHeader() {
   $('#convAvatar').outerHTML = avatarHtml(c, 'conv-avatar').replace('<div class="avatar', '<div id="convAvatar" class="avatar');
   $('#convName').textContent = chatName(c);
   const status = { fila: 'Na fila', atendimento: `Com ${c.assigned_name || '—'}`, fechada: 'Finalizada' }[c.status];
-  $('#convInfo').textContent = [fmtPhone(c.phone), c.company, c.plate, c.department_name, c.bot_state === 'awaiting' ? 'Escolhendo setor no menu' : status].filter(Boolean).join(' · ');
+  $('#convInfo').textContent = [isWebJid(c.id) ? '🌐 Chat do site' : fmtPhone(c.phone), c.company, c.plate, c.department_name, c.bot_state === 'awaiting' ? 'Escolhendo setor no menu' : status].filter(Boolean).join(' · ');
+  $('#btnWaGroup').classList.toggle('hidden', isWebJid(c.id));
   $('#convTags').innerHTML = (c.tags || []).map((t) => `<span class="tag" style="background:${esc(t.color)}">${esc(t.name)}</span>`).join('');
   $('#btnTake').classList.toggle('hidden', c.status === 'atendimento' && c.assigned_to === state.me.id);
   $('#btnClose').classList.toggle('hidden', c.status === 'fechada');
@@ -1312,7 +1314,32 @@ function showPane(id) {
   if (id === 'paneSup') loadSup().catch((err) => alert(err.message));
   if (id === 'paneLogins') loadLogins().catch((err) => alert(err.message));
   if (id === 'paneLgpd') loadLgpd().catch((err) => alert(err.message));
+  if (id === 'paneWebchat') loadWebchat().catch((err) => alert(err.message));
 }
+
+// ---------------- chat do site ----------------
+async function loadWebchat() {
+  const w = await api('/api/webchat/settings');
+  const f = $('#wcForm');
+  f.elements.enabled.checked = w.enabled;
+  f.elements.title.value = w.title || '';
+  f.elements.greeting.value = w.greeting || '';
+  f.elements.color.value = w.color;
+  f.elements.origins.value = (w.origins || []).join('\n');
+  const base = location.origin;
+  $('#wcCode').value = `<script src="${base}/webchat.js" async><` + '/script>';
+  $('#wcLink').value = `${base}/webchat`;
+  $('#wcMsg').textContent = w.enabled ? '🟢 Ligado' : '⚪ Desligado: o botão não aparece no site e o link mostra "indisponível".';
+}
+$('#wcForm').addEventListener('submit', async (e) => {
+  e.preventDefault(); const f = e.target;
+  try {
+    await api('/api/webchat/settings', { method: 'PUT', body: { enabled: f.elements.enabled.checked, title: f.elements.title.value, greeting: f.elements.greeting.value, color: f.elements.color.value, origins: f.elements.origins.value } });
+    await loadWebchat(); $('#wcMsg').textContent = `✅ Salvo. ${$('#wcMsg').textContent}`;
+  } catch (err) { alert(err.message); }
+});
+$$('[data-copy]').forEach((b) => b.onclick = async () => { const el = $(b.dataset.copy); el.select(); try { await navigator.clipboard.writeText(el.value); toast('Copiado'); } catch { document.execCommand('copy'); } });
+$('#wcTest').onclick = () => window.open('/webchat', '_blank', 'noopener');
 
 // ---------------- LGPD: prazo de guarda e registro ----------------
 const LGPD_ACT = { 'lgpd.relatorio_titular': '📄 Relatório do titular gerado', 'lgpd.cliente_anonimizado': '🗑️ Cliente anonimizado', 'lgpd.prazo_guarda': '⚙️ Prazo de guarda alterado' };

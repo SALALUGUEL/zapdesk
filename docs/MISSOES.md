@@ -7,7 +7,7 @@ Legenda: ✅ concluída · 🟡 parcial (base pronta) · ⏳ não iniciada
 | 001 Diagnóstico e arquitetura | ✅ | [DIAGNOSTICO.md](DIAGNOSTICO.md), [ARQUITETURA.md](ARQUITETURA.md) |
 | 002 Multiempresa e banco | 🟡 | `companies`, `company_id`, migrações versionadas, auditoria, permissões. Atendimento antigo ainda é de uma empresa |
 | 003 Interface e painel administrativo | ✅ Entrega 9 | Módulo 🦁 Comercial e painel executivo (📊 Painel) |
-| 004 Omnichannel | ⏳ | Conectores (Cloud API oficial, Instagram, Messenger, e-mail, Telegram, webchat) |
+| 004 Omnichannel | 🟡 Entrega 11 | Chat do site pronto ([CHAT-DO-SITE.md](CHAT-DO-SITE.md)). Cloud API oficial, Instagram, Messenger, e-mail e Telegram aguardam credenciais |
 | 005 LION FLOW (editor visual) | ✅ Entrega 5 | Blocos e conexões, menus/submenus/perguntas/respostas/condições/setores/Lion, modelos (atual e LION 7 departamentos), testar, versões, estatísticas |
 | 006 CRM | ✅ Entrega 2 | Clientes PF/PJ, contatos por canal sem duplicidade, união de cadastros, condutores, funil, lembretes, notas, LGPD |
 | 007 LION PRICE | ✅ | Motor de preços, tabela de preços, proteções, adicionais, testes |
@@ -325,3 +325,22 @@ Missão 004 (outros canais), que depende de credenciais oficiais de cada canal. 
 
 ### Decisão pendente da empresa
 Se a anonimização deve também apagar as conversas do WhatsApp do cliente. Hoje elas são mantidas.
+
+## Entrega 11 — chat do site (Missão 004)
+
+### O que entrou
+- **No site:** botão de chat (script `/webchat.js`) e link direto `/webchat`.
+- **No painel:** a conversa cai na fila do ZapDesk com o selo 🌐.
+- **Respostas:** o atendente responde pelo painel normalmente. O robô, o menu de setores, o horário de atendimento e a avaliação também funcionam.
+- **Ajustes › Chat do site:** ligar e desligar, título, boas-vindas, cor, sites autorizados, código para colar e link.
+- **Ficha do cliente:** usa os dados que o visitante informou, sem duplicar.
+- Detalhes em [CHAT-DO-SITE.md](CHAT-DO-SITE.md).
+
+### Testes
+- 76 automáticos passando, 5 deles novos (`test/webchat.test.js`).
+- Navegador, de ponta a ponta:
+  - um site de teste em outro endereço, visitante no celular;
+  - menu do robô, resposta da atendente e ✓✓ de leitura.
+
+### Próximo passo
+Os outros canais precisam das credenciais oficiais: Meta para Instagram, Messenger e Cloud API; servidor de e-mail; bot do Telegram.

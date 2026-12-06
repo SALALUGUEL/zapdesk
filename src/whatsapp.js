@@ -20,6 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR, getSetting } from './db.js';
 import { bus, recordMessage, importHistoryMessage } from './chats.js';
+import { isWebChat, webSend } from './webchat.js';
 import { db } from './db.js';
 import { useSafeAuthState } from './wa-auth.js';
 
@@ -476,6 +477,7 @@ function requireConnected() {
 
 /** Envia texto; quoted = { id, from_me, body } da mensagem citada (opcional). */
 export async function sendText(jid, text, quoted) {
+  if (isWebChat(jid)) return webSend(jid); // chat do site: o visitante busca a mensagem gravada
   requireConnected();
   const options = quoted
     ? { quoted: { key: { remoteJid: jid, id: quoted.id, fromMe: !!quoted.from_me }, message: { conversation: quoted.body || '' } } }
@@ -487,6 +489,7 @@ export async function sendText(jid, text, quoted) {
 
 /** Envia arquivo já salvo em data/media. */
 export async function sendMedia(jid, { file, mime, name, caption, quoted }) {
+  if (isWebChat(jid)) return webSend(jid);
   requireConnected();
   const buffer = fs.readFileSync(path.join(MEDIA_DIR, file));
   let content;
@@ -520,6 +523,7 @@ function buildVcard({ name, phone }) {
 }
 /** Envia um ou mais cartões de contato. people = [{ name, phone (só dígitos com DDI) }] */
 export async function sendContacts(jid, people) {
+  if (isWebChat(jid)) return webSend(jid);
   requireConnected();
   const contacts = people.map((p) => ({ displayName: p.name || p.phone, vcard: buildVcard(p) }));
   const displayName = people.length === 1 ? (people[0].name || people[0].phone) : `${people.length} contatos`;
@@ -530,17 +534,20 @@ export async function sendContacts(jid, people) {
 
 /** Apaga para todos uma mensagem enviada pela empresa (o WhatsApp só deixa até ~2 dias depois). */
 export async function deleteForEveryone(jid, id) {
+  if (isWebChat(jid)) return; // o visitante deixa de ver na próxima atualização
   requireConnected();
   await sock.sendMessage(jid, { delete: { remoteJid: jid, fromMe: true, id } });
 }
 /** Edita o texto de uma mensagem enviada pela empresa (o WhatsApp só deixa até 15 minutos depois). */
 export async function editMessage(jid, id, text) {
+  if (isWebChat(jid)) return;
   requireConnected();
   await sock.sendMessage(jid, { text, edit: { remoteJid: jid, fromMe: true, id } });
 }
 
 /** Busca a foto de perfil do contato e guarda em data/media (null se ele esconde a foto). */
 export async function fetchAvatar(chatId) {
+  if (isWebChat(chatId)) return null;
   if (!sock || state.status !== 'conectado') return undefined;
   let url = null;
   try { url = await sock.profilePictureUrl(chatId, 'image'); } catch { url = null; }
@@ -559,6 +566,7 @@ export async function fetchAvatar(chatId) {
 
 /** Marca mensagens do cliente como lidas no WhatsApp (✓✓ azul no celular dele). */
 export async function markRead(keys) {
+  keys = keys.filter((k) => !isWebChat(k.remoteJid));
   if (!sock || state.status !== 'conectado' || !keys.length) return;
   await sock.readMessages(keys);
 }

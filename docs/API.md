@@ -105,3 +105,15 @@ Públicas (sem login, o token do link é a chave):
 |---|---|---|
 | GET | `/contrato/:token` | Página de leitura e aceite |
 | POST | `/api/public/contracts/:token/accept` | `{doc, agree: true}` |
+
+## Chat do site — público (ver CHAT-DO-SITE.md)
+| Método | Rota | Acesso | O que faz |
+|---|---|---|---|
+| GET | `/webchat.js` | público | Script para colar no site (botão + janela) |
+| GET | `/webchat` | público | Janela do chat (só abre dentro dos sites autorizados; link direto funciona em qualquer lugar) |
+| GET | `/webchat/api/config` | público | Título, cor, saudação, ligado/desligado |
+| POST | `/webchat/api/start` | público (limite por IP) | `{name, phone?, email?, consent: true, page?}` → `{token}` |
+| POST | `/webchat/api/send` | `X-Webchat-Token` | `{text}` (até 2000 caracteres, 20/min) |
+| GET | `/webchat/api/messages?after=` | `X-Webchat-Token` | Mensagens novas; marca as do atendente como lidas |
+| GET | `/webchat/api/media/:id?t=` | código do visitante | Arquivo mandado pelo atendente |
+| GET/PUT | `/api/webchat/settings` | admin | `{enabled, title, greeting, color, origins}` |
