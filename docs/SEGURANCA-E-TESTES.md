@@ -31,7 +31,7 @@
 
 ```bash
 npm install
-npm test            # 33 testes (preço, aprovação, checkout, webhook, CRM, documentos, isolamento, LGPD)
+npm test            # 42 testes (preço, aprovação, checkout, webhook, CRM, documentos, Lion, isolamento, LGPD)
 ```
 
 Os testes criam um banco temporário próprio e não tocam no `data/` real.

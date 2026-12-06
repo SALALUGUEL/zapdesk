@@ -53,7 +53,7 @@ export async function notifyUsers(userIds, payload) {
 
 bus.on('message', ({ chat, message }) => {
   if (message.from_me || message.type === 'system' || message.type === 'note') return;
-  if (chat.bot_state === 'awaiting' || chat.status === 'fechada') return; // escolhendo setor no menu, ou respondendo a pesquisa
+  if (chat.bot_state === 'awaiting' || chat.bot_state === 'lion' || chat.status === 'fechada') return; // escolhendo setor no menu, falando com o Lion, ou respondendo a pesquisa
   // Conversa com dono: avisa só o responsável. Na fila: avisa quem atende aquele setor.
   const userIds = chat.members?.length ? chat.members // grupo com equipe: avisa quem acompanha
     : chat.status === 'atendimento' && chat.assigned_to ? [chat.assigned_to] : queueUsers(chat.department_id);

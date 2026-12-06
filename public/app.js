@@ -2900,8 +2900,22 @@ async function renderPrices() {
       <fieldset class="bc-box"><legend>💳 Pagamentos</legend><p>Situação: <b>${esc(ps.label)}</b></p>
       ${state.me.role === 'admin' ? `<label class="bc-radio">Gateway: <select id="cpGateway"><option value="desativado">Desativado</option>${(ps.available || []).map((a) => `<option value="${esc(a.name)}">${esc(a.label)}</option>`).join('')}</select></label>` : ''}
       <p class="muted small-note">Mercado Pago, Asaas e Pagar.me serão ligados quando a empresa contratar o serviço e informar as credenciais. O pagamento só é liberado depois da aprovação de um funcionário, e só é confirmado pelo aviso assinado do gateway (comprovante do cliente não confirma).</p></fieldset>
+      ${state.me.role === 'admin' ? `<fieldset class="bc-box"><legend>🦁 Lion — cotação automática no WhatsApp</legend>
+        <label class="bc-radio"><input type="checkbox" id="cpLionOn" ${c.lion.enabled ? 'checked' : ''} ${c.lion.ai ? '' : 'disabled'}> Ligar o Lion</label>
+        ${c.lion.ai ? '' : '<p class="error small-note">Para ligar, configure antes a chave da IA em Ajustes › IA.</p>'}
+        <div class="com-grid2">
+          <label>Setor em que o Lion cota <select id="cpLionDept"><option value="0">— escolha —</option></select></label>
+          <label>Quilometragem padrão da cotação <select id="cpLionKm">${Object.entries(c.packages).filter(([k]) => k !== '1').map(([k, p]) => `<option value="${k}" ${c.lion.default_km === k ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select></label>
+        </div>
+        <p class="muted small-note">Quando o cliente escolhe esse setor no menu, o Lion pergunta as datas, mostra as opções de carro com os preços da <b>sua tabela</b> e, se o cliente confirmar, cria o <b>pedido de reserva</b> — que continua aguardando a aprovação de um funcionário. O Lion nunca confirma disponibilidade, não aprova e não libera pagamento. Se o cliente digitar ATENDENTE, ou se alguém da equipe responder ou assumir a conversa, o Lion para na hora.</p>
+      </fieldset>` : ''}
       <div class="bc-actions"><button type="button" class="btn primary" id="cpSaveCfg">Salvar configurações</button></div>`;
     if ($('#cpGateway')) $('#cpGateway').value = ps.provider;
+    if ($('#cpLionDept')) api('/api/departments').then((deps) => {
+      $('#cpLionDept').insertAdjacentHTML('beforeend', deps.filter((d) => d.active).map((d) => `<option value="${d.id}">${d.position} - ${esc(d.name)}</option>`).join(''));
+      const def = c.lion.department_id || deps.find((d) => /comercial/i.test(d.name))?.id || 0;
+      $('#cpLionDept').value = String(def);
+    }).catch(() => {});
   }
 }
 function modelForm(m) {
@@ -2972,6 +2986,7 @@ $('#cpBody').addEventListener('click', async (e) => {
     if (t.id === 'cpSaveCfg') {
       const body = { proposal_validity_hours: Number($('#cpValid').value) };
       if ($('#cpGateway')) body.payment_provider = $('#cpGateway').value;
+      if ($('#cpLionDept')) Object.assign(body, { lion_department_id: Number($('#cpLionDept').value), lion_default_km: $('#cpLionKm').value, lion_enabled: $('#cpLionOn').checked });
       await api('/api/lion/settings', { method: 'PUT', body }); toast('Configurações salvas'); renderPrices();
     }
   } catch (err) { alert(err.message); }

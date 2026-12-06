@@ -129,3 +129,22 @@ Navegador: atendente salva arquivo da conversa como CNH, repetido é recusado, P
 
 ### Próximo passo
 Missão 012 (Frota) foi adiada a pedido da empresa. Próximas: LION FLOW (editor do robô) e Lion cotando no WhatsApp.
+
+---
+
+## Entrega 4 — Lion cotando no WhatsApp
+
+### O que foi feito
+- O Lion atende o setor escolhido (desligado por padrão), pergunta datas, mostra opções com os preços da tabela, resume a cotação e, com o "SIM" do cliente, cria o **pedido de reserva aguardando aprovação humana**, ligado ao cliente no CRM.
+- A IA só extrai dados (saída JSON); valores e textos com preço são montados pelo sistema.
+- Passa para a equipe em qualquer dúvida; para na hora quando um atendente entra.
+- Sem alerta de espera enquanto o Lion conversa; conversa nunca fica presa se o WhatsApp falhar.
+- Detalhes: `docs/LION-COTACAO.md`.
+
+### Testes
+42 testes automáticos (9 novos), com WhatsApp e IA simulados: fluxo completo até o pedido (preço igual ao da tabela, status "solicitada", origem "lion", cliente no CRM, volta para a fila), ATENDENTE sem chamar a IA, datas inválidas, pergunta da devolução, atendente assumindo, erro da IA, áudio, Lion desligado e Lion sem poder aprovar.
+Integração com o menu real: com o WhatsApp desconectado a conversa cai na fila normal. Tela de configuração: só liga com a IA configurada.
+**Não testado aqui:** a leitura das mensagens pela IA real (sem chave neste ambiente). Recomendado testar com um número da equipe antes de ligar para os clientes.
+
+### Próximo passo
+LION FLOW (editor do menu do robô) — quando a empresa quiser.

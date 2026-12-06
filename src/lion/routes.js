@@ -7,6 +7,8 @@ import * as resv from './reservations.js';
 import * as pay from './payments.js';
 import { brl } from './pricing.js';
 import { linkReservation } from '../crm/customers.js';
+import { lionSettings } from './agent.js';
+import { aiEnabled } from '../ai.js';
 
 // ---------------------------------------------------------------------------
 // API do módulo comercial (LION PRICE + LION SALES + CHECKOUT).
@@ -28,7 +30,7 @@ export function lionRouter({ auth, sendText, recordOutgoing }) {
   const perm = (p) => (req, res, next) => { try { requirePerm(actor(req), p); next(); } catch (err) { res.status(403).json({ error: err.message, code: err.code }); } };
 
   // ----- catálogo e preços -----
-  r.get('/catalog', auth, perm('reservas.ver'), wrap((req) => ({ ...catalog.getCatalog(cid(req)), payments: pay.paymentStatus(cid(req)), my_permissions: [...userPermissions(req.user)] })));
+  r.get('/catalog', auth, perm('reservas.ver'), wrap((req) => ({ ...catalog.getCatalog(cid(req)), payments: pay.paymentStatus(cid(req)), lion: { ...lionSettings(cid(req)), ai: aiEnabled() }, my_permissions: [...userPermissions(req.user)] })));
   r.put('/categories/:id', auth, perm('precos.gerenciar'), wrap((req) => { catalog.saveCategory(cid(req), req.params.id, req.body || {}); audit(cid(req), { type: 'user', id: req.user.id }, 'precos.categoria', 'category', req.params.id); return { ok: true }; }));
   r.post('/models', auth, perm('precos.gerenciar'), wrap((req) => { const id = catalog.saveModel(cid(req), null, req.body || {}); audit(cid(req), { type: 'user', id: req.user.id }, 'precos.veiculo_criado', 'model', id); return { id }; }));
   r.put('/models/:id', auth, perm('precos.gerenciar'), wrap((req) => { catalog.saveModel(cid(req), req.params.id, req.body || {}); audit(cid(req), { type: 'user', id: req.user.id }, 'precos.veiculo', 'model', req.params.id); return { ok: true }; }));
@@ -47,6 +49,25 @@ export function lionRouter({ auth, sendText, recordOutgoing }) {
       const p = String(b.payment_provider);
       if (p !== 'desativado' && !pay.ADAPTERS[p]) throw Object.assign(new Error('Gateway desconhecido'), { code: 'VALOR_INVALIDO' });
       setCompanySetting(cid(req), 'payment_provider', p);
+    }
+    if (b.lion_enabled != null || b.lion_department_id != null || b.lion_default_km != null) {
+      if (req.user.role !== 'admin') throw Object.assign(new Error('Apenas administradores'), { status: 403 });
+      if (b.lion_default_km != null) {
+        if (!['1', '100', '300', '1000', 'livre'].includes(String(b.lion_default_km))) throw Object.assign(new Error('Pacote de km inválido'), { code: 'VALOR_INVALIDO' });
+        setCompanySetting(cid(req), 'lion_default_km', String(b.lion_default_km));
+      }
+      if (b.lion_department_id != null) {
+        const dep = db.prepare('SELECT id FROM departments WHERE id = ?').get(Number(b.lion_department_id));
+        if (Number(b.lion_department_id) && !dep) throw Object.assign(new Error('Setor não encontrado'), { code: 'VALOR_INVALIDO' });
+        setCompanySetting(cid(req), 'lion_department_id', Number(b.lion_department_id) || 0);
+      }
+      if (b.lion_enabled != null) {
+        const on = !!b.lion_enabled;
+        if (on && !aiEnabled()) throw Object.assign(new Error('Configure a chave da IA antes de ligar o Lion (Ajustes › IA)'), { code: 'IA_DESATIVADA' });
+        if (on && !lionSettings(cid(req)).department_id) throw Object.assign(new Error('Escolha o setor em que o Lion vai cotar'), { code: 'VALOR_INVALIDO' });
+        setCompanySetting(cid(req), 'lion_enabled', on ? '1' : '0');
+      }
+      audit(cid(req), { type: 'user', id: req.user.id }, 'lion.configuracoes', 'company', cid(req), { enabled: b.lion_enabled, department: b.lion_department_id, km: b.lion_default_km });
     }
     audit(cid(req), { type: 'user', id: req.user.id }, 'precos.configuracoes', 'company', cid(req), { validity: b.proposal_validity_hours, provider: b.payment_provider });
     return { ok: true };

@@ -203,3 +203,42 @@ export async function extractDocument(buffer, mime, expectedType) {
   const text = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
   return JSON.parse(text);
 }
+
+// ---------- Lion: entende o pedido de cotação (só EXTRAI dados; preço vem sempre da tabela) ----------
+const LION_SCHEMA = {
+  type: 'json_schema',
+  schema: {
+    type: 'object',
+    properties: {
+      retirada_data: { type: 'string', description: 'Data de retirada AAAA-MM-DD, ou vazio se o cliente ainda não disse' },
+      retirada_hora: { type: 'string', description: 'Hora de retirada HH:MM (24h), ou vazio' },
+      devolucao_data: { type: 'string', description: 'Data de devolução AAAA-MM-DD, ou vazio' },
+      devolucao_hora: { type: 'string', description: 'Hora de devolução HH:MM (24h), ou vazio' },
+      opcao_veiculo: { type: 'integer', description: 'Número da opção de veículo que o cliente escolheu na lista enviada pelo Lion; 0 se não escolheu' },
+      km: { type: 'string', enum: ['', '100', '300', '1000', 'livre'], description: 'Pacote de km por dia pedido; vazio se não falou' },
+      protecao: { type: 'string', description: 'Código da proteção pedida (da lista), "nenhuma" se recusou, ou vazio' },
+      quer_atendente: { type: 'boolean', description: 'O cliente pediu para falar com uma pessoa, reclamou ou pediu algo que não é cotação de aluguel' },
+      confirmou: { type: 'boolean', description: 'Na ÚLTIMA mensagem o cliente confirmou que quer enviar o pedido do resumo mostrado' },
+    },
+    required: ['retirada_data', 'retirada_hora', 'devolucao_data', 'devolucao_hora', 'opcao_veiculo', 'km', 'protecao', 'quer_atendente', 'confirmou'],
+    additionalProperties: false,
+  },
+};
+
+/**
+ * Lê a conversa com o Lion e devolve o que o cliente pediu até agora.
+ * `context` = { hoje, diaSemana, opcoes: ['1) ...'], protecoes: ['prata (Prata)'] }
+ */
+export async function extractQuoteRequest(transcriptText, context) {
+  const text = await ask(
+    `Você extrai dados de um pedido de cotação de aluguel de carro feito pelo WhatsApp, para um sistema. Responda só com os campos pedidos.
+Hoje é ${context.diaSemana}, ${context.hoje} (fuso de Cuiabá). Datas sem ano são as próximas a partir de hoje. "amanhã", "sexta que vem" etc. são relativas a hoje.
+Se o cliente disser só a quantidade de dias ("5 dias a partir de 10/01"), calcule a devolução.
+Opções de veículo enviadas pelo Lion: ${context.opcoes?.length ? context.opcoes.join(' | ') : 'nenhuma ainda'}.
+Proteções disponíveis: ${context.protecoes.join(', ') || 'nenhuma'}.
+Considere a conversa inteira; o cliente pode ter mudado de ideia (vale o mais recente). Nunca invente: se não foi dito, deixe vazio.`,
+    transcriptText,
+    LION_SCHEMA,
+  );
+  return JSON.parse(text);
+}

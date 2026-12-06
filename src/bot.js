@@ -2,6 +2,8 @@ import { db, getSetting } from './db.js';
 import { bus, getChat, recordMessage, updateChat, systemNote } from './chats.js';
 import * as wa from './whatsapp.js';
 import { handleOptOut } from './broadcast.js';
+import { createLion, lionSettings, LION_AUTHOR } from './lion/agent.js';
+import { extractQuoteRequest, aiEnabled } from './ai.js';
 
 // Robô de atendimento: menu de setores, aviso fora do horário e mensagem de encerramento.
 
@@ -73,6 +75,26 @@ function queue(chatId, departmentId) {
   return chat;
 }
 
+// 🦁 Lion: cotação automática no setor escolhido em Comercial › Configurações (desligado por padrão)
+export const lion = createLion({
+  send: async (chatId, text) => {
+    const sent = await wa.sendText(chatId, text);
+    recordMessage({ chatId, incoming: false, message: { id: sent.key.id, from_me: 1, type: 'text', body: text, author: LION_AUTHOR, ts: Math.floor(Date.now() / 1000) } });
+  },
+  extract: extractQuoteRequest,
+  note: (chatId, text) => systemNote(chatId, text),
+  aiOn: aiEnabled,
+  hold: (chatId, deptId) => {
+    attempts.delete(chatId);
+    db.prepare('UPDATE chats SET waiting_since = NULL, wait_alerted = 0, sup_alerted = 0 WHERE id = ?').run(chatId);
+    updateChat(chatId, { bot_state: 'lion', department_id: deptId, status: 'fila', assigned_to: null });
+  },
+  release: (chatId) => {
+    const c = getChat(chatId);
+    if (c && c.bot_state === 'lion' && !c.assigned_to && c.status !== 'fechada') queue(chatId, c.department_id);
+  },
+});
+
 bus.on('incoming', async ({ chat, message, opened, ratingReply }) => {
   if (chat.id.endsWith('@g.us')) return;
   try {
@@ -88,6 +110,7 @@ bus.on('incoming', async ({ chat, message, opened, ratingReply }) => {
       await sendAuto(chat.id, getSetting('msg_rating_thanks'));
       return;
     }
+    if (!opened && await lion.handle(chat, message)) return; // conversa com o Lion
     const closedNow = getSetting('hours_enabled') === '1' && !isOpenNow();
     const lunch = isLunchNow();
     if (opened) {
@@ -107,6 +130,10 @@ bus.on('incoming', async ({ chat, message, opened, ratingReply }) => {
     const choice = /^\s*\*?(\d{1,2})\b/.exec(message.body || '');
     const dept = choice && departments().find((d) => d.position === Number(choice[1]));
     if (dept) {
+      if (dept.id === lionSettings().department_id && await lion.start(chat, dept.id)) {
+        systemNote(chat.id, `Cliente escolheu o setor ${dept.name}`);
+        return;
+      }
       queue(chat.id, dept.id);
       systemNote(chat.id, `Cliente escolheu o setor ${dept.name}`);
       await sendAuto(chat.id, (getSetting('msg_dept_chosen') || '').replaceAll('{setor}', dept.name));
@@ -129,6 +156,7 @@ bus.on('incoming', async ({ chat, message, opened, ratingReply }) => {
 /** Mensagem de encerramento ao finalizar (se ligada). */
 export async function onClose(chatId) {
   attempts.delete(chatId);
+  lion.end(chatId);
   if (chatId.endsWith('@g.us')) return;
   if (getSetting('closing_enabled') === '1') await sendAuto(chatId, getSetting('msg_closing'));
   if (getSetting('rating_enabled') === '1') {
@@ -140,6 +168,7 @@ export async function onClose(chatId) {
 /** Atendente respondeu: o robô para de esperar a escolha do setor. */
 export function humanTookOver(chatId) {
   attempts.delete(chatId);
+  lion.end(chatId);
   const chat = getChat(chatId);
   if (chat?.bot_state) updateChat(chatId, { bot_state: null });
 }
