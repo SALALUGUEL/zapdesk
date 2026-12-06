@@ -368,8 +368,18 @@ export function importFromChats(companyId, actor) {
 
 /** LGPD: apaga os dados pessoais do cliente, mantendo registros financeiros/contratuais anonimizados. */
 export function anonymizeCustomer(companyId, actor, id, reason) {
-  const c = getCustomer(companyId, id);
   if (actor?.type !== 'user' || actor.user.role !== 'admin') throw new ValidationError('SEM_PERMISSAO', 'Apenas administradores');
+  return anonymizeNow(companyId, { type: 'user', id: actor.user.id }, id, reason);
+}
+
+/** Anonimização feita pela rotina de prazo de guarda (ator "sistema"). Só chame de rotinas internas. */
+export function anonymizeBySystem(companyId, id, reason) {
+  return anonymizeNow(companyId, { type: 'system' }, id, reason);
+}
+
+function anonymizeNow(companyId, actor, id, reason) {
+  const c = getCustomer(companyId, id);
+  if (c.anonymized_at) return { ok: true, already: true };
   if (!txt(reason)) throw new ValidationError('MOTIVO_OBRIGATORIO', 'Informe o motivo (ex.: pedido do titular)');
   db.transaction(() => {
     db.prepare(`UPDATE customers SET name = ?, trade_name = NULL, doc = NULL, email = NULL, phone = NULL, birth_date = NULL, cnh_number = NULL, cnh_category = NULL,

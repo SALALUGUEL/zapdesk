@@ -16,8 +16,20 @@
 - Contratos: texto congelado com SHA-256. O link de aceite é guardado só como hash, vale 7 dias e é bloqueado após 5 tentativas com documento errado. A prova do aceite registra IP, navegador e data. Só pessoas emitem (`contratos.emitir`). Ver CONTRATOS.md.
 - Testes automáticos rodam **na montagem da imagem Docker**. Se algum falhar, a versão nova não é instalada e a anterior continua no ar. O updater registra no log "ATUALIZAÇÃO NÃO APLICADA".
 
+- **LGPD: relatório do titular** (art. 18). Fica em Clientes › 📄 Relatório LGPD e só o administrador gera.
+  - **O que traz:** cadastro, contatos, condutores, documentos (sem os arquivos), reservas, pagamentos, contratos, resumo das conversas, anotações, finalidades e bases legais, com quem os dados são compartilhados, prazo de guarda e direitos do titular.
+  - **Formatos:** página para imprimir ou salvar em PDF, ou arquivo JSON.
+  - **Auditoria:** cada relatório gerado fica registrado.
+- **LGPD: prazo de guarda.** Fica em Ajustes › LGPD e vem **desligado**.
+  - **Quando ligado:** a cada 12 horas, anonimiza clientes sem nenhuma atividade há X meses (6 a 120; sugestão de 60). Conta como atividade: cadastro, reservas, contratos, anotações, oportunidades, documentos, lembretes e conversas.
+  - **Nunca entra:** quem tem reserva em andamento, pagamento pendente ou contrato aguardando aceite.
+  - **Simular:** o botão mostra antes quem seria anonimizado, sem alterar nada.
+  - **Auditoria:** cada anonimização é registrada com ator "sistema".
+  - **O que não apaga:** as conversas do WhatsApp.
+  - Código em `src/crm/lgpd.js`.
+
 ## Pendente (Missão 014)
-- Política de retenção automática e relatório de dados do titular (o consentimento de marketing e a anonimização já existem no CRM).
+- Decidir se a anonimização também deve apagar as conversas do WhatsApp do cliente. Hoje elas ficam no histórico de atendimento.
 - Trocar o acesso do updater ao `docker.sock` por um mecanismo restrito.
 
 ## Variáveis de ambiente novas

@@ -39,6 +39,10 @@ Datas são em segundos (Unix). Valores são em centavos.
 | PUT | `/api/crm/customers/:id` | crm.editar | Altera |
 | POST | `/api/crm/customers/:id/merge` | crm.editar | `{from_id}` une o outro cadastro a este |
 | POST | `/api/crm/customers/:id/anonymize` | admin | `{reason}` LGPD, sem volta |
+| GET | `/api/crm/customers/:id/lgpd-report[?format=json]` | admin | Relatório do titular (página para imprimir ou JSON). Registrado na auditoria |
+| GET | `/api/crm/lgpd/retention` | admin | Prazo de guarda, última execução e registro das ações LGPD |
+| PUT | `/api/crm/lgpd/retention` | admin | `{months (0 = desligado, 6–120), docs_days (30–3650)}` |
+| POST | `/api/crm/lgpd/retention/preview` | admin | `{months}` simula quem seria anonimizado (não altera nada) |
 | POST | `/api/crm/customers/:id/notes` | crm.editar | `{text}` |
 | POST/PUT | `/api/crm/customers/:id/drivers[/:did]` | crm.editar | Condutores (PJ) |
 | POST | `/api/crm/from-chat` | crm.editar | `{chat_id}` acha ou cria o cliente da conversa |

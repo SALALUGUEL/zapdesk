@@ -1311,7 +1311,47 @@ function showPane(id) {
   if (id === 'paneReports') loadReports().catch((err) => alert(err.message));
   if (id === 'paneSup') loadSup().catch((err) => alert(err.message));
   if (id === 'paneLogins') loadLogins().catch((err) => alert(err.message));
+  if (id === 'paneLgpd') loadLgpd().catch((err) => alert(err.message));
 }
+
+// ---------------- LGPD: prazo de guarda e registro ----------------
+const LGPD_ACT = { 'lgpd.relatorio_titular': '📄 Relatório do titular gerado', 'lgpd.cliente_anonimizado': '🗑️ Cliente anonimizado', 'lgpd.prazo_guarda': '⚙️ Prazo de guarda alterado' };
+let lgpdCfg = null;
+async function loadLgpd() {
+  lgpdCfg = await api('/api/crm/lgpd/retention');
+  const f = $('#lgpdForm');
+  f.elements.enabled.checked = lgpdCfg.months > 0;
+  f.elements.months.value = lgpdCfg.months || lgpdCfg.suggested_months;
+  f.elements.docs_days.value = lgpdCfg.docs_days;
+  $('#lgpdPreviewOut').innerHTML = '';
+  $('#lgpdMsg').textContent = lgpdCfg.last_run ? `Última verificação automática: ${fmtDT2(lgpdCfg.last_run)} · ${lgpdCfg.last_count} cliente(s) anonimizado(s).` : (lgpdCfg.months ? 'A rotina roda a cada 12 horas.' : 'Desligado: nenhum cliente é anonimizado automaticamente.');
+  const who = (l) => (l.actor_type === 'system' ? 'Rotina automática' : esc(l.user_name || 'Usuário'));
+  const what = (l) => `${LGPD_ACT[l.action] || esc(l.action)}${l.entity_id && l.action !== 'lgpd.prazo_guarda' ? ` · cliente #${esc(l.entity_id)}` : ''}${l.detail?.reason ? ` · ${esc(l.detail.reason)}` : ''}${l.action === 'lgpd.prazo_guarda' && l.detail ? ` · ${l.detail.months ? `${esc(l.detail.months)} meses` : 'desligado'}` : ''}`;
+  $('#lgpdLog').innerHTML = lgpdCfg.log.length
+    ? `<thead><tr><th>Quando</th><th>O que</th><th>Quem</th></tr></thead><tbody>${lgpdCfg.log.map((l) => `<tr><td>${fmtDT2(l.at)}</td><td>${what(l)}</td><td>${who(l)}</td></tr>`).join('')}</tbody>`
+    : '<tbody><tr><td class="muted">Nenhuma ação registrada ainda.</td></tr></tbody>';
+}
+async function lgpdSimulate(months) {
+  const r = await api('/api/crm/lgpd/retention/preview', { method: 'POST', body: { months } });
+  $('#lgpdPreviewOut').innerHTML = r.total
+    ? `<div class="com-edit-banner">Com ${r.months} meses, <b>${r.total} cliente(s)</b> seriam anonimizados agora.${r.sample.length ? `<ul class="com-hist">${r.sample.map((c) => `<li>${esc(c.name)} <small class="muted">último contato ${new Date(c.last_activity * 1000).toLocaleDateString('pt-BR')}</small></li>`).join('')}</ul>${r.total > r.sample.length ? `<small class="muted">e mais ${r.total - r.sample.length}…</small>` : ''}` : ''}</div>`
+    : `<div class="com-edit-banner">Com ${r.months} meses, nenhum cliente seria anonimizado agora.</div>`;
+  return r;
+}
+$('#lgpdPreview').onclick = () => lgpdSimulate(Number($('#lgpdForm').elements.months.value)).catch((err) => alert(err.message));
+$('#lgpdForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target; const on = f.elements.enabled.checked; const months = Number(f.elements.months.value);
+  try {
+    if (on && months !== lgpdCfg.months) {
+      const r = await lgpdSimulate(months);
+      if (!confirm(`Ligar o prazo de guarda de ${months} meses?\n\n${r.total} cliente(s) serão anonimizados na próxima verificação (em até 12 horas). Isso NÃO tem volta.`)) return;
+    }
+    await api('/api/crm/lgpd/retention', { method: 'PUT', body: { months: on ? months : 0, docs_days: Number(f.elements.docs_days.value) } });
+    await loadLgpd();
+    $('#lgpdMsg').textContent = '✅ Salvo. ' + $('#lgpdMsg').textContent;
+  } catch (err) { alert(err.message); }
+});
 
 // ---------------- relatórios ----------------
 const dur = (s) => (s == null ? '—' : s < 60 ? `${s}s` : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)}h${String(Math.round((s % 3600) / 60)).padStart(2, '0')}`);
@@ -3404,6 +3444,7 @@ async function openCrmDetail(id) {
             ${anon ? '' : '<button type="button" class="btn small" id="cdcEdit">✏️ Editar</button>'}
             ${d.chats.map((ch) => `<button type="button" class="btn small" data-chat="${esc(ch.id)}">💬 Conversa${d.chats.length > 1 ? ` (${esc(ch.name || ch.id.split('@')[0])})` : ''}</button>`).join('')}
             ${anon ? '' : '<button type="button" class="btn small" id="cdcQuote">💰 Cotar</button>'}
+            ${state.me?.role === 'admin' ? '<button type="button" class="btn small" id="cdcLgpd" title="LGPD: tudo o que a empresa guarda sobre este cliente, para entregar a ele">📄 Relatório LGPD</button>' : ''}
             ${state.me?.role === 'admin' && !anon ? '<button type="button" class="btn small danger" id="cdcAnon" title="LGPD: apagar os dados pessoais a pedido do titular">🗑️ Anonimizar (LGPD)</button>' : ''}
           </div>
         </div>
@@ -3437,6 +3478,7 @@ async function openCrmDetail(id) {
   $$('#crmDetail [data-res]').forEach((a) => a.onclick = async (e) => { e.preventDefault(); $('#crmDlg').close(); await openCom({ pane: 'comList' }); openComDetail(a.dataset.res); });
   $$('#crmDetail [data-merge]').forEach((b) => b.onclick = () => confirm('Unir o outro cadastro a este? Contatos, notas, oportunidades e reservas vêm para cá e o outro cadastro deixa de existir.') && post(`/api/crm/customers/${d.id}/merge`, { from_id: Number(b.dataset.merge) }));
   $$('#crmDetail [data-drv-toggle]').forEach((b) => b.onclick = () => { const dr = d.drivers.find((x) => String(x.id) === b.dataset.drvToggle); post(`/api/crm/customers/${d.id}/drivers/${dr.id}`, { ...dr, active: !dr.active }, 'PUT'); });
+  $('#cdcLgpd')?.addEventListener('click', () => window.open(`/api/crm/customers/${d.id}/lgpd-report`, '_blank', 'noopener'));
   $('#cdcAnon')?.addEventListener('click', () => {
     const reason = prompt('LGPD — anonimizar apaga nome, documentos, contatos, endereço, notas e condutores deste cliente. Reservas e pagamentos ficam, mas sem dados pessoais. NÃO tem volta.\n\nMotivo (ex.: pedido do titular em 05/12):');
     if (reason && reason.trim()) post(`/api/crm/customers/${d.id}/anonymize`, { reason });

@@ -184,6 +184,7 @@
       <button data-pane="paneSup">Fiscalização</button>
       <button data-pane="paneReports">Relatórios</button>
       <button data-pane="paneLogins">Acessos</button>
+      <button data-pane="paneLgpd">LGPD</button>
       <button data-pane="panePass">Minha senha</button>
     </nav>
     <div class="pane" id="paneWa">
@@ -393,6 +394,31 @@
     <div class="pane hidden" id="paneLogins">
       <p class="muted" style="margin-top:0">Últimas entradas no painel. Depois de 5 senhas erradas seguidas, o usuário fica bloqueado por 15 minutos.</p>
       <div class="table-wrap"><table class="table" id="loginsTable"></table></div>
+    </div>
+    <div class="pane hidden" id="paneLgpd">
+      <form id="lgpdForm" class="grid">
+        <h4 class="pane-title">Prazo de guarda dos dados dos clientes</h4>
+        <p class="muted" style="margin:0">Clientes sem <b>nenhum</b> contato, reserva, atendimento ou anotação há mais tempo que o prazo têm os dados pessoais anonimizados automaticamente.
+          Nunca entra quem tem reserva em andamento, pagamento pendente ou contrato esperando aceite. Contratos aceitos/assinados e registros financeiros ficam guardados (exigência legal), sem os dados pessoais.
+          As conversas do WhatsApp não são apagadas.</p>
+        <label class="check"><input type="checkbox" name="enabled" /> Anonimizar automaticamente clientes sem atividade</label>
+        <label>Prazo (meses sem atividade)
+          <input name="months" type="number" min="6" max="120" step="1" inputmode="numeric" />
+        </label>
+        <label>Apagar arquivos de documentos recusados ou substituídos depois de (dias)
+          <input name="docs_days" type="number" min="30" max="3650" step="1" inputmode="numeric" />
+        </label>
+        <div class="row wrap">
+          <button type="button" class="btn" id="lgpdPreview">🔍 Simular (não apaga nada)</button>
+          <button class="btn primary">Salvar</button>
+        </div>
+        <div id="lgpdPreviewOut"></div>
+        <p id="lgpdMsg" class="muted"></p>
+      </form>
+      <h4 class="pane-title">Relatório do titular</h4>
+      <p class="muted" style="margin-top:0">Quando um cliente pedir para saber quais dados a empresa tem dele: abra o cliente em <b>👥 Clientes</b> e clique em <b>📄 Relatório LGPD</b>. Dá para imprimir, salvar em PDF ou baixar o arquivo de dados.</p>
+      <h4 class="pane-title">Registro de ações LGPD</h4>
+      <div class="table-wrap"><table class="table" id="lgpdLog"></table></div>
     </div>
     <div class="pane hidden" id="panePass">
       <form id="passForm" class="grid">

@@ -17,7 +17,7 @@ Legenda: ✅ concluída · 🟡 parcial (base pronta) · ⏳ não iniciada
 | 011 Checkout e gateways | 🟡 | Adaptadores, webhook assinado e idempotente, modo demo. Gateways reais aguardam contrato |
 | 012 Frota | ⏸️ Adiada (decisão da empresa) | Cadastro de modelos já existe no catálogo; placas e manutenções ficam para depois |
 | 013 Contratos | ✅ Entrega 7 | Emissão de reserva aprovada, modelo versionado, texto congelado (hash), aceite por link com prova, papel assinado, cancelamento, LGPD. Assinatura com certificado depende de fornecedor |
-| 014 Segurança e LGPD | 🟡 Entrega 6 | Cabeçalhos HTTP, auditoria, permissões, sessão em hash, CSRF, testes antes de publicar. Falta retenção automática/relatório do titular |
+| 014 Segurança e LGPD | ✅ Entrega 10 | Cabeçalhos HTTP, auditoria, permissões, sessão em hash, CSRF, testes antes de publicar, relatório do titular, prazo de guarda automático |
 | 015 Testes integrados | 🟡 | 18 testes unitários e de fluxo + teste de navegador (Playwright) |
 | 016 Produção | ⏳ | — |
 
@@ -294,3 +294,34 @@ Missão 004 (outros canais) ou o painel executivo (003). Pendentes da 014: reten
 
 ### Próximo passo
 Missão 004 (outros canais), que depende de credenciais oficiais de cada canal. Ou os pendentes da 014: retenção automática e relatório de dados do titular.
+
+## Entrega 10 — LGPD: relatório do titular e prazo de guarda (Missão 014)
+
+### O que entrou
+- **Relatório do titular** (Clientes › 📄 Relatório LGPD, só administrador):
+  - Traz tudo o que a empresa guarda sobre o cliente, com finalidades, bases legais, com quem os dados são compartilhados, prazo de guarda e direitos.
+  - Pode ser impresso, salvo em PDF ou baixado em JSON.
+  - Cada geração fica registrada.
+- **Prazo de guarda automático** (Ajustes › LGPD, **desligado por padrão**):
+  - Anonimiza clientes sem nenhuma atividade há X meses.
+  - Protege quem tem algo em andamento.
+  - O botão **Simular** mostra antes quem entraria, sem alterar nada.
+  - Roda a cada 12 horas.
+- **Registro de ações LGPD:** relatórios gerados, anonimizações (pela equipe ou automáticas) e mudanças no prazo.
+- **Correção:** a anonimização feita pela equipe agora registra quem a fez. Antes o registro ficava sem o usuário.
+
+### Arquivos
+- `src/crm/lgpd.js`.
+- Rotas em `src/crm/routes.js`.
+- Aba "LGPD" em Ajustes e botão no cliente (`public/`).
+- `test/lgpd.test.js` (3 testes).
+
+### Testes
+- 71 automáticos passando.
+- Navegador:
+  - simulação e cancelamento sem salvar;
+  - relatório aberto a partir do cliente;
+  - atendente comum recebe 403.
+
+### Decisão pendente da empresa
+Se a anonimização deve também apagar as conversas do WhatsApp do cliente. Hoje elas são mantidas.

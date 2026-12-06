@@ -7,6 +7,7 @@ import * as crm from './customers.js';
 import * as docs from './documents.js';
 import { aiEnabled, extractDocument } from '../ai.js';
 import { audit } from '../core/tenancy.js';
+import * as lgpd from './lgpd.js';
 
 const memUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: docs.MAX_BYTES, files: 1 } });
 
@@ -36,6 +37,21 @@ export function crmRouter({ auth, sendText, recordOutgoing }) {
   r.put('/customers/:id', auth, editar, wrap((req) => crm.updateCustomer(cid(req), actor(req), req.params.id, req.body || {})));
   r.post('/customers/:id/merge', auth, editar, wrap((req) => crm.mergeCustomers(cid(req), actor(req), req.params.id, req.body?.from_id)));
   r.post('/customers/:id/anonymize', auth, wrap((req) => crm.anonymizeCustomer(cid(req), actor(req), req.params.id, req.body?.reason)));
+  // ----- LGPD (administrador) -----
+  r.get('/customers/:id/lgpd-report', auth, (req, res) => {
+    try {
+      const rep = lgpd.subjectReport(cid(req), actor(req), req.params.id);
+      if (req.query.format === 'json') {
+        res.set({ 'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename="dados-titular-${rep.titular.id}.json"` });
+        return res.json(rep);
+      }
+      res.set('Cache-Control', 'no-store').type('html').send(lgpd.subjectReportHtml(rep));
+    } catch (err) { res.status(err.status || (err.code === 'SEM_PERMISSAO' ? 403 : 400)).type('text').send(err.message); }
+  });
+  r.get('/lgpd/retention', auth, wrap((req) => { if (req.user.role !== 'admin') throw Object.assign(new Error('Apenas administradores'), { status: 403 }); return { ...lgpd.retentionSettings(cid(req)), log: lgpd.lgpdLog(cid(req), actor(req)) }; }));
+  r.put('/lgpd/retention', auth, wrap((req) => lgpd.saveRetentionSettings(cid(req), actor(req), req.body || {})));
+  r.post('/lgpd/retention/preview', auth, wrap((req) => lgpd.retentionPreview(cid(req), actor(req), req.body?.months)));
+
   r.post('/customers/:id/notes', auth, editar, wrap((req) => { crm.getCustomer(cid(req), req.params.id); crm.addNote(cid(req), actor(req), Number(req.params.id), req.body?.text); return { ok: true }; }));
   r.post('/customers/:id/drivers', auth, editar, wrap((req) => ({ id: crm.saveDriver(cid(req), Number(req.params.id), null, req.body || {}) })));
   r.put('/customers/:id/drivers/:did', auth, editar, wrap((req) => ({ id: crm.saveDriver(cid(req), Number(req.params.id), req.params.did, req.body || {}) })));
@@ -104,3 +120,8 @@ export function crmRouter({ auth, sendText, recordOutgoing }) {
 // Rotina diária: vencimentos e prazo de guarda dos arquivos
 setTimeout(() => { try { docs.docsMaintenance(); } catch (err) { console.error('LION DOCS rotina:', err.message); } }, 30000).unref();
 setInterval(() => { try { docs.docsMaintenance(); } catch (err) { console.error('LION DOCS rotina:', err.message); } }, 6 * 3600 * 1000).unref();
+
+// Rotina LGPD: prazo de guarda (só nas empresas que ligaram). Roda 2 min depois de iniciar e a cada 12 h.
+const lgpdTick = () => { try { const n = lgpd.runRetention(); if (n) console.log(`LGPD: ${n} cliente(s) anonimizado(s) pelo prazo de guarda`); } catch (err) { console.error('LGPD rotina:', err.message); } };
+setTimeout(lgpdTick, 120000).unref();
+setInterval(lgpdTick, 12 * 3600 * 1000).unref();
