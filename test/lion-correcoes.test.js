@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import express from 'express';
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'zapdesk-lion-fix-'));
 process.env.PAYMENTS_DEMO = '1';
@@ -174,6 +175,79 @@ test('estorno de dinheiro que estava em conciliação fecha a pendência sem mex
   assert.equal(webhook({ event_id: 'conc-10c', ref: pa.provider_ref, status: 'refunded', amount_cents: pa.amount_cents }).body.result, 'reembolsado');
   assert.equal(db.prepare('SELECT status FROM payments WHERE id = ?').get(pa.id).status, 'reembolsado');
   assert.equal(res.getRequest(1, b.id).status, 'confirmada', 'a reserva confirmada por outro pagamento continua confirmada');
+});
+
+test('conciliação: só quem libera pagamento fecha, com nota; a reserva não muda', async () => {
+  const a = res.createRequest(1, atendente, input({ ...P(11) }));
+  res.decide(1, gerente, a.id, 'aprovar', 'Conferido');
+  const pa = await pay.createCheckout(1, gerente, a.id);
+  res.cancelRequest(1, atendente, a.id, 'Cliente desistiu');
+  assert.equal(webhook({ event_id: 'conc-11a', ref: pa.provider_ref, status: 'paid', amount_cents: pa.amount_cents }).body.result, 'pago_a_conciliar');
+  assert.ok(db.prepare("SELECT 1 FROM reservation_events WHERE request_id = ? AND action = 'pagamento_a_conciliar'").get(a.id), 'o histórico do pedido registra a chegada do dinheiro');
+  assert.ok(pay.conciliacaoPendente(1).some((x) => x.id === pa.id), 'aparece na lista de conciliação');
+  assert.throws(() => pay.resolverConciliacao(1, atendente, pa.id, 'devolvido por PIX em 07/12'), { code: 'SEM_PERMISSAO' });
+  assert.throws(() => pay.resolverConciliacao(1, { type: 'lion' }, pa.id, 'devolvido por PIX em 07/12'), { code: 'SOMENTE_HUMANO' });
+  assert.throws(() => pay.resolverConciliacao(1, gerente, pa.id, 'curta'), { code: 'JUSTIFICATIVA_OBRIGATORIA' });
+  const feito = pay.resolverConciliacao(1, gerente, pa.id, 'Devolvido por PIX em 07/12, comprovante no financeiro');
+  assert.equal(feito.status, 'conciliado');
+  assert.equal(pay.conciliacaoPendente(1).some((x) => x.id === pa.id), false, 'sai da lista');
+  assert.throws(() => pay.resolverConciliacao(1, gerente, pa.id, 'tentando de novo pela segunda vez'), { code: 'PAGAMENTO_NAO_CONCILIAVEL' });
+  assert.equal(res.getRequest(1, a.id).status, 'cancelada', 'a reserva não muda');
+  const nota = db.prepare("SELECT justification FROM reservation_events WHERE request_id = ? AND action = 'pagamento_conciliado'").get(a.id);
+  assert.equal(nota.justification, 'Devolvido por PIX em 07/12, comprovante no financeiro');
+});
+
+test('conciliado não confirma nada; estorno depois da nota fecha a cobrança sem mexer na reserva', async () => {
+  const a = res.createRequest(1, atendente, input({ ...P(12) }));
+  res.decide(1, gerente, a.id, 'aprovar', 'Conferido');
+  const pa = await pay.createCheckout(1, gerente, a.id);
+  res.cancelRequest(1, atendente, a.id, 'Cliente desistiu');
+  webhook({ event_id: 'conc-12a', ref: pa.provider_ref, status: 'paid', amount_cents: pa.amount_cents });
+  pay.resolverConciliacao(1, gerente, pa.id, 'Cliente pagou em duplicidade, devolução agendada');
+  assert.equal(webhook({ event_id: 'conc-12b', ref: pa.provider_ref, status: 'paid', amount_cents: pa.amount_cents }).body.result, 'pagamento_conciliado', 'um novo aviso de pagamento não reabre a cobrança');
+  assert.equal(webhook({ event_id: 'conc-12c', ref: pa.provider_ref, status: 'refunded', amount_cents: pa.amount_cents }).body.result, 'reembolsado');
+  assert.equal(db.prepare('SELECT status FROM payments WHERE id = ?').get(pa.id).status, 'reembolsado');
+  assert.equal(res.getRequest(1, a.id).status, 'cancelada');
+});
+
+test('rotas HTTP da conciliação: permissão, nota obrigatória e cobrança já resolvida', async () => {
+  let quem = null;
+  const app = express();
+  app.use(express.json());
+  app.use('/api/lion', routes.lionRouter({ auth: (req, _res, next) => { req.user = quem; next(); }, sendText: async () => {}, recordOutgoing: () => {} }));
+  const server = await new Promise((ok) => { const s = app.listen(0, '127.0.0.1', () => ok(s)); });
+  try {
+    const base = `http://127.0.0.1:${server.address().port}/api/lion/payments`;
+    const a = res.createRequest(1, atendente, input({ ...P(13) }));
+    res.decide(1, gerente, a.id, 'aprovar', 'Conferido');
+    const pa = await pay.createCheckout(1, gerente, a.id);
+    res.cancelRequest(1, atendente, a.id, 'Cliente desistiu');
+    webhook({ event_id: 'http-13', ref: pa.provider_ref, status: 'paid', amount_cents: pa.amount_cents });
+    const conciliar = (id, justificativa) => fetch(`${base}/${id}/conciliar`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ justification: justificativa }) });
+
+    quem = atendente.user;
+    let r = await fetch(`${base}/conciliacao`);
+    assert.equal(r.status, 403);
+    assert.equal((await r.json()).code, 'SEM_PERMISSAO');
+    assert.equal((await conciliar(pa.id, 'Devolvido por PIX em 07/12')).status, 403);
+
+    quem = gerente.user;
+    r = await fetch(`${base}/conciliacao`);
+    assert.equal(r.status, 200);
+    assert.ok((await r.json()).some((x) => x.id === pa.id));
+    r = await conciliar(pa.id, 'curta');
+    assert.equal(r.status, 400);
+    assert.equal((await r.json()).code, 'JUSTIFICATIVA_OBRIGATORIA');
+    r = await conciliar(pa.id, 'Devolvido por PIX em 07/12');
+    assert.equal(r.status, 200);
+    assert.equal((await r.json()).status, 'conciliado');
+    r = await conciliar(pa.id, 'Devolvido por PIX em 07/12');
+    assert.equal(r.status, 409);
+    assert.equal((await r.json()).code, 'PAGAMENTO_NAO_CONCILIAVEL');
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
 });
 
 // ---------- validade da aprovação ----------

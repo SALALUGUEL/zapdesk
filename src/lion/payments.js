@@ -166,15 +166,17 @@ export function handleWebhook(providerName, rawBody, headers, body) {
           VALUES (?, ?, 'gateway', ?, 'pagamento_confirmado', 'aguardando_pagamento', 'confirmada', ?, ?)`).run(r.id, r.company_id, adapter.name, p.version, now());
         result = 'confirmado';
       } else {
-        // Dinheiro chegou, mas o pedido não está mais aguardando pagamento: a equipe concilia (devolve ou reaprova)
+        // Dinheiro chegou, mas o pedido não está mais aguardando pagamento: a equipe concilia (ver resolverConciliacao)
         db.prepare("UPDATE payments SET status = 'pago_a_conciliar', paid_at = ? WHERE id = ?").run(now(), p.id);
+        db.prepare(`INSERT INTO reservation_events (request_id, company_id, actor_type, actor_name, action, from_status, to_status, version, justification, at)
+          VALUES (?, ?, 'gateway', ?, 'pagamento_a_conciliar', ?, ?, ?, ?, ?)`).run(r.id, r.company_id, adapter.name, r.status, r.status, r.version, `Valor ${brl(ev.amountCents)} chegou sem pedido ativo`, now());
         result = 'pago_a_conciliar';
         aviso = { title: 'Pagamento sem pedido ativo', body: `${r.code}: chegou ${brl(ev.amountCents)} para um pedido que não está aguardando pagamento (${r.status}). Confira com o financeiro.` };
       }
     } else if (ev.status === 'falhou' && p.status === 'pendente') {
       db.prepare("UPDATE payments SET status = 'falhou' WHERE id = ?").run(p.id);
       result = 'falhou';
-    } else if (ev.status === 'reembolsado' && (p.status === 'pago' || p.status === 'pago_a_conciliar')) {
+    } else if (ev.status === 'reembolsado' && (p.status === 'pago' || p.status === 'pago_a_conciliar' || p.status === 'conciliado')) {
       db.prepare("UPDATE payments SET status = 'reembolsado' WHERE id = ?").run(p.id);
       // Só o pagamento que confirmou a reserva a cancela (e libera a vaga).
       // Devolver dinheiro que estava em conciliação só fecha essa pendência.
@@ -190,4 +192,37 @@ export function handleWebhook(providerName, rawBody, headers, body) {
     if (aviso) setImmediate(() => alertFinance(p.company_id, aviso.title, aviso.body));
   })();
   return { status: 200, body: { ok: ['confirmado', 'falhou', 'reembolsado', 'pago_a_conciliar', 'valor_divergente'].includes(result), result } };
+}
+
+/** Cobranças que chegaram sem pedido ativo e ainda não foram conciliadas (lista da tela). */
+export function conciliacaoPendente(companyId) {
+  return db.prepare(`SELECT p.id, p.request_id, p.amount_cents, p.paid_at, r.code, r.customer_name, r.status AS request_status
+    FROM payments p JOIN reservation_requests r ON r.id = p.request_id
+    WHERE p.company_id = ? AND p.status = 'pago_a_conciliar'
+    ORDER BY p.paid_at DESC, p.id DESC`).all(companyId);
+}
+
+const NOTA_CONCILIACAO_MIN = 10;
+/**
+ * Fecha uma cobrança em conciliação com uma nota do que foi feito com o dinheiro
+ * (devolvido por fora, mantido pela empresa etc.). Não confirma nem reativa pedido:
+ * a reserva continua como está. Só funcionário com pagamentos.liberar.
+ */
+export function resolverConciliacao(companyId, actor, paymentId, justificativa) {
+  if (actor?.type !== 'user') throw new ReservationError('SOMENTE_HUMANO', 'Somente um funcionário pode conciliar um pagamento.', 403);
+  requirePerm(actor, 'pagamentos.liberar', 'Você não tem permissão para conciliar pagamentos.');
+  const nota = String(justificativa || '').trim();
+  if (nota.length < NOTA_CONCILIACAO_MIN) throw new ReservationError('JUSTIFICATIVA_OBRIGATORIA', `Descreva o que foi feito com o dinheiro (mínimo ${NOTA_CONCILIACAO_MIN} caracteres).`);
+  const p = db.prepare('SELECT * FROM payments WHERE id = ? AND company_id = ?').get(Number(paymentId) || 0, companyId);
+  if (!p) throw new ReservationError('NAO_ENCONTRADO', 'Pagamento não encontrado', 404);
+  if (p.status !== 'pago_a_conciliar') throw new ReservationError('PAGAMENTO_NAO_CONCILIAVEL', 'Este pagamento não está pendente de conciliação.', 409);
+  const r = db.prepare('SELECT * FROM reservation_requests WHERE id = ?').get(p.request_id);
+  db.transaction(() => {
+    const upd = db.prepare("UPDATE payments SET status = 'conciliado' WHERE id = ? AND status = 'pago_a_conciliar'").run(p.id);
+    if (upd.changes !== 1) throw new ReservationError('PAGAMENTO_NAO_CONCILIAVEL', 'Este pagamento não está pendente de conciliação.', 409);
+    db.prepare(`INSERT INTO reservation_events (request_id, company_id, actor_type, actor_id, actor_name, action, from_status, to_status, version, justification, at)
+      VALUES (?, ?, 'user', ?, ?, 'pagamento_conciliado', ?, ?, ?, ?, ?)`).run(r.id, companyId, String(actor.user.id), actor.user.name, r.status, r.status, r.version, nota, now());
+  })();
+  audit(companyId, { type: 'user', id: actor.user.id }, 'pagamento.conciliado', 'payment', p.id, { code: r.code, amount: p.amount_cents, nota });
+  return db.prepare('SELECT * FROM payments WHERE id = ?').get(p.id);
 }

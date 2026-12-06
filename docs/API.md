@@ -21,6 +21,8 @@ Todas as rotas `/api/lion/*` exigem login (cookie de sessão) e trabalham **só 
 | POST | `/api/lion/reservations/:id/decision` | reservas.aprovar (humano) | `{decision: aprovar\|rejeitar\|pedir_documentos\|pedir_correcao\|devolver_revisao, justification}` (justificativa com 3 caracteres ou mais). `aprovar` confere a vaga da categoria no período (`SEM_DISPONIBILIDADE`, 409) e congela a versão |
 | POST | `/api/lion/reservations/:id/cancel` | quem criou o pedido ou `reservas.aprovar` (humano) | `{justification}`. Pedido confirmado não se cancela por aqui: só por estorno do gateway |
 | POST | `/api/lion/reservations/:id/checkout` | pagamentos.liberar (humano) | Libera o pagamento do pedido aprovado. Erros: `APROVACAO_EXPIRADA`, `CHECKOUT_BLOQUEADO`, `SEM_DISPONIBILIDADE`, `CHECKOUT_EM_ANDAMENTO`, `SEM_GATEWAY`, `GATEWAY_FALHOU` |
+| GET | `/api/lion/payments/conciliacao` | pagamentos.liberar (humano) | Cobranças `pago_a_conciliar` da empresa, com código, cliente, valor e data do pagamento. Alimenta a faixa do Comercial |
+| POST | `/api/lion/payments/:id/conciliar` | pagamentos.liberar (humano) | `{justification}` com no mínimo 10 caracteres. Marca a cobrança como `conciliado` e grava a nota. Não confirma nem reativa o pedido. Erros: `PAGAMENTO_NAO_CONCILIAVEL` (409), `JUSTIFICATIVA_OBRIGATORIA`, `NAO_ENCONTRADO`, `SOMENTE_HUMANO` |
 | POST | `/api/lion/reservations/:id/send` | reservas.criar | Envia o resumo da proposta para o WhatsApp da conversa ligada |
 | GET | `/api/lion/permissions` | login | Lista as permissões |
 | PUT | `/api/lion/users/:id/permissions` | admin | `{permissions: [...]}` |

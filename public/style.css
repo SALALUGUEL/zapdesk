@@ -681,6 +681,7 @@ body:not(.is-admin) .admin-only { display: none !important; }
 .com-card { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
 .com-card textarea { width: 100%; box-sizing: border-box; margin: 6px 0; }
 .com-ok { background: rgba(31,168,85,.1); border-color: rgba(31,168,85,.4); }
+.com-warn { background: rgba(230,160,30,.12); border-color: rgba(230,160,30,.55); }
 .com-q { width: 100%; border-collapse: collapse; font-size: 14px; }
 .com-q td { padding: 5px 2px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .com-q .num { text-align: right; white-space: nowrap; }

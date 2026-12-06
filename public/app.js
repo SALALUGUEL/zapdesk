@@ -2950,6 +2950,9 @@ async function loadComList() {
   if ($('#clStatus').options.length <= 1) $('#clStatus').innerHTML = '<option value="">Todas</option>' + Object.entries(r.statuses).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
   $('#clStatus').value = st;
   com.list = r.list;
+  const conc = com.perms?.has('pagamentos.liberar') ? await api('/api/lion/payments/conciliacao').catch(() => []) : [];
+  $('#clConc').innerHTML = conc.length ? `<div class="com-card com-warn"><b>⚠️ ${conc.length} pagamento(s) para conciliar</b> <span class="muted">chegaram sem pedido ativo. Nenhum deles confirmou reserva.</span>
+    <ul class="com-hist">${conc.map((c) => `<li><a href="#" data-conc-resv="${c.request_id}">${esc(c.code)}</a> · ${esc(c.customer_name)} · ${money(c.amount_cents)} · ${fmtDT2(c.paid_at)} <small class="muted">(pedido: ${esc(r.statuses[c.request_status] || c.request_status)})</small></li>`).join('')}</ul></div>` : '';
   $('#clTable').innerHTML = '<tr><th>Pedido</th><th>Cliente</th><th>Veículo</th><th class="num">Diárias</th><th class="num">Total</th><th>Situação</th><th>Atualizado</th></tr>'
     + (r.list.map((x) => `<tr data-resv="${x.id}" class="clickable"><td><b>${esc(x.code)}</b>${x.origin === 'lion' ? ' <small title="Criado pelo Lion">🦁</small>' : ''}<br><small class="muted">v${x.version}</small></td>
       <td>${esc(x.customer_name)}<br><small class="muted">${esc(x.customer_phone || '')}</small></td><td>${esc(`${x.vehicle?.brand || ''} ${x.vehicle?.model || ''}`)}<br><small class="muted">${esc(x.km || '')}${x.protection ? ` · ${esc(x.protection)}` : ''}</small></td>
@@ -2959,9 +2962,10 @@ async function loadComList() {
 $('#clStatus').onchange = () => loadComList();
 let clTimer; $('#clSearch').oninput = () => { clearTimeout(clTimer); clTimer = setTimeout(loadComList, 300); };
 $('#clTable').addEventListener('click', (e) => { const tr = e.target.closest('[data-resv]'); if (tr) openComDetail(Number(tr.dataset.resv)); });
+$('#clConc').addEventListener('click', (e) => { const a = e.target.closest('[data-conc-resv]'); if (a) { e.preventDefault(); openComDetail(Number(a.dataset.concResv)); } });
 
 const DEC_BTNS = [['aprovar', '✅ Aprovar', 'primary'], ['pedir_documentos', '📄 Pedir documentos', ''], ['pedir_correcao', '✏️ Pedir correção', ''], ['devolver_revisao', '↩️ Devolver para revisão', ''], ['rejeitar', '✖️ Rejeitar', 'danger']];
-const ACTION_LABEL = { criado: 'Pedido criado', proposta_alterada: 'Proposta alterada (nova versão)', dados_cliente_alterados: 'Dados do cliente alterados', decisao_aprovar: '✅ Aprovou', decisao_rejeitar: '✖️ Rejeitou', decisao_pedir_documentos: '📄 Pediu documentos', decisao_pedir_correcao: '✏️ Pediu correção', decisao_devolver_revisao: '↩️ Devolveu para revisão', cancelado: 'Cancelou', checkout_liberado: '💳 Liberou o pagamento', pagamento_confirmado: '💰 Pagamento confirmado pelo gateway' };
+const ACTION_LABEL = { criado: 'Pedido criado', proposta_alterada: 'Proposta alterada (nova versão)', dados_cliente_alterados: 'Dados do cliente alterados', decisao_aprovar: '✅ Aprovou', decisao_rejeitar: '✖️ Rejeitou', decisao_pedir_documentos: '📄 Pediu documentos', decisao_pedir_correcao: '✏️ Pediu correção', decisao_devolver_revisao: '↩️ Devolveu para revisão', cancelado: 'Cancelou', checkout_liberado: '💳 Liberou o pagamento', pagamento_confirmado: '💰 Pagamento confirmado pelo gateway', reembolsado: '↩️ Estorno recebido do gateway', expirada: '⌛ Aprovação venceu', pagamento_a_conciliar: '⚠️ Pagamento chegou sem pedido ativo', pagamento_conciliado: '💰 Pagamento conciliado (com nota)' };
 async function openComDetail(id) {
   com.detail = id;
   const d = await api(`/api/lion/reservations/${id}`);
@@ -2971,14 +2975,29 @@ async function openComDetail(id) {
   const canEdit = !['confirmada', 'rejeitada', 'cancelada'].includes(d.status);
   const canPay = d.status === 'aprovada' && com.perms.has('pagamentos.liberar');
   const pend = d.payments.find((p) => p.status === 'pendente');
+  const conc = (d.payments || []).filter((p) => p.status === 'pago_a_conciliar');
+  const podeConciliar = com.perms.has('pagamentos.liberar');
+  const concHtml = conc.map((p) => `<div class="com-card com-warn">
+      <b>⚠️ ${money(p.amount_cents)} chegou sem pedido ativo</b> <span class="muted">em ${fmtDT2(p.paid_at)}</span>
+      <p class="small-note">Esse pagamento não confirmou a reserva. Se a cobrança for devolvida pelo gateway, o estorno fecha esta pendência sozinho. Se foi devolvido por fora, ou o dinheiro ficou com a empresa, registre o que foi feito.</p>
+      ${podeConciliar
+        ? `<textarea id="concNota${p.id}" rows="2" placeholder="Ex.: devolvido por PIX em 07/12, comprovante no financeiro"></textarea>
+           <div class="com-dec"><button type="button" class="btn small primary" data-conc="${p.id}">Marcar como conciliado</button></div>`
+        : '<p class="muted small-note">Só quem libera pagamentos pode conciliar.</p>'}
+    </div>`).join('');
+  const dispHtml = d.disponibilidade
+    ? `<div class="com-card${d.disponibilidade.ok ? '' : ' com-warn'}"><b>🚗 Vagas da categoria no período</b><br>${d.disponibilidade.free} livre(s) de ${d.disponibilidade.capacity} carro(s) · ${d.disponibilidade.occupied} já reservado(s)${d.disponibilidade.ok ? '' : `<br><small class="error">${d.disponibilidade.capacity === 0 ? 'Esta categoria não tem carro ativo cadastrado.' : 'Sem carro livre: a aprovação será recusada até liberar uma vaga ou mudar as datas.'}</small>`}</div>`
+    : '';
   $('#comDetail').innerHTML = `
     <div class="com-d-head"><button type="button" class="btn small" id="cdBack">← Pedidos</button><h3>${esc(d.code)} ${comStatusChip(d.status, d.status_label)}</h3><span class="muted">versão ${d.version}${d.origin === 'lion' ? ' · criado pelo 🦁 Lion' : ''}</span></div>
+    ${concHtml}
     <div class="com-d-grid">
       <div>
         <div class="com-card"><b>${esc(d.customer_name)}</b><br><span class="muted">${esc(d.customer_phone || 'sem telefone')}${d.customer_doc ? ` · ${esc(d.customer_doc)}` : ''}${d.customer_email ? ` · ${esc(d.customer_email)}` : ''}</span>
           ${d.chat_id ? `<br><button type="button" class="btn small" id="cdOpenChat">💬 Abrir conversa (${d.chat_messages} mensagens)</button>` : ''}
           ${d.notes ? `<p class="small-note"><b>Obs.:</b> ${esc(d.notes)}</p>` : ''}</div>
         <div class="com-card">${quoteHtml(d.quote)}</div>
+        ${dispHtml}
         ${d.approved_version ? `<div class="com-card com-ok">✅ Aprovado por <b>${esc(d.approver_name || '?')}</b> em ${fmtDT2(d.approved_at)} — versão ${d.approved_version}, ${money(d.approved_total_cents)}.<br><small>Condições congeladas. Válido até ${fmtDT2(d.approval_expires_at)}.</small></div>` : ''}
       </div>
       <div>
@@ -3029,6 +3048,11 @@ async function openComDetail(id) {
     if (!confirm('Enviar o resumo desta proposta para o cliente pelo WhatsApp?')) return;
     try { await api(`/api/lion/reservations/${d.id}/send`, { method: 'POST' }); toast('Proposta enviada ao cliente'); } catch (err) { alert(err.message); }
   });
+  $$('#comDetail [data-conc]').forEach((b) => b.addEventListener('click', async () => {
+    const nota = ($(`#concNota${b.dataset.conc}`)?.value || '').trim();
+    try { await api(`/api/lion/payments/${b.dataset.conc}/conciliar`, { method: 'POST', body: { justification: nota } }); toast('Pagamento marcado como conciliado'); openComDetail(d.id); }
+    catch (err) { alert(err.message); }
+  }));
   $('#cdPay')?.addEventListener('click', async () => {
     if (!confirm(`Liberar o pagamento de ${money(d.approved_total_cents)} para ${d.customer_name}?`)) return;
     try { await api(`/api/lion/reservations/${d.id}/checkout`, { method: 'POST' }); toast('Pagamento liberado'); openComDetail(d.id); } catch (err) { alert(err.message); }

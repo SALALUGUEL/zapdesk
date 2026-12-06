@@ -55,24 +55,28 @@ Depois, o resultado depende do evento e da situação atual da cobrança e do pe
 | pago | pendente, valor igual, versão aprovada | aguardando pagamento | `confirmado` | cobrança `pago`; pedido `confirmada` |
 | pago | pendente, valor diferente | qualquer | `valor_divergente` | nada muda; cobrança continua aberta; aviso ao financeiro |
 | pago | pendente, falhou ou cancelado | não aguardando pagamento, ou versão mudou | `pago_a_conciliar` | cobrança `pago_a_conciliar`; **pedido não é confirmado**; aviso ao financeiro |
-| pago | já pago, reembolsado ou em conciliação | qualquer | `pagamento_<situação>` | nada muda |
+| pago | já pago, reembolsado, em conciliação ou conciliado | qualquer | `pagamento_<situação>` | nada muda |
 | falhou | pendente | qualquer | `falhou` | cobrança `falhou` |
 | reembolsado | pago | confirmada | `reembolsado` | cobrança `reembolsado`; pedido vira `cancelada` e a vaga volta |
 | reembolsado | pago | outra | `reembolsado` | só a cobrança muda |
-| reembolsado | pago_a_conciliar | qualquer | `reembolsado` | fecha a pendência; pedido não muda |
+| reembolsado | pago_a_conciliar ou conciliado | qualquer | `reembolsado` | fecha a pendência ou a conciliação; pedido não muda |
 | outro | qualquer | qualquer | `ignorado` | nada muda |
 
 ## Conciliação (dinheiro sem pedido ativo)
 
 Quando o dinheiro chega para um pedido que não está aguardando pagamento (cancelado, expirado ou com proposta alterada), a cobrança vira `pago_a_conciliar` e:
 - quem tem `pagamentos.liberar` recebe um aviso com o código do pedido;
-- o painel mostra o número em **Agora → Pagamentos a conciliar**.
+- o painel mostra o número em **Agora → Pagamentos a conciliar**;
+- a lista de pedidos do Comercial mostra uma faixa no topo com essas cobranças.
 
-A reserva **não é confirmada** por isso. A equipe decide, no painel do gateway:
-- **devolver ao cliente**: o estorno chega pelo webhook, a cobrança vira `reembolsado` e a pendência é fechada;
-- **manter o dinheiro**: o pedido cancelado ou expirado não volta sozinho. Para atender o cliente, é preciso criar um novo pedido e aprovar.
+A reserva **não é confirmada** por isso. Para fechar a pendência, quem tem `pagamentos.liberar` clica em **Marcar como conciliado** (na faixa do Comercial ou no detalhe do pedido) e escreve uma nota de no mínimo 10 caracteres com o que foi feito com o dinheiro. A nota vai para o histórico do pedido e para a auditoria. Conciliar:
+- muda a cobrança para `conciliado`;
+- **não confirma nem reativa o pedido**: ele continua como estava (cancelado ou expirado);
+- não é confirmação de pagamento: a reserva só vira `confirmada` pelo webhook do gateway.
 
-Limite conhecido: não há botão para marcar uma cobrança como conciliada sem estorno. Para achar o pedido, busque pelo código na lista de reservas.
+Caminhos:
+- **devolver pelo gateway**: o estorno chega pelo webhook, a cobrança vira `reembolsado` e a pendência é fechada sozinha;
+- **devolver por fora** (PIX, por exemplo) ou **manter o dinheiro**: registre na nota e marque como conciliado. Pedido cancelado ou expirado não volta sozinho: para atender o cliente, é preciso criar um novo pedido e aprovar.
 
 ## Códigos de erro
 
@@ -85,12 +89,13 @@ Toda resposta de erro tem `{ "error": "mensagem", "code": "CODIGO" }`.
 | `CHECKOUT_BLOQUEADO` | 409 | pedido não aprovado, ou proposta mudou depois da aprovação |
 | `CHECKOUT_EM_ANDAMENTO` | 409 | o link desta cobrança ainda está sendo criado |
 | `SEM_GATEWAY` | 409 | nenhum gateway configurado (checkout desativado) |
+| `PAGAMENTO_NAO_CONCILIAVEL` | 409 | conciliar cobrança que não está em `pago_a_conciliar` (já conciliada ou reembolsada, por exemplo) |
 | `GATEWAY_FALHOU` | 502 | o gateway não respondeu. A tentativa fica `falhou` e pode ser repetida |
 | `PERIODO_OBRIGATORIO` | 400 | pedido ou alteração sem retirada e devolução |
 | `PEDIDO_FECHADO` | 400 | pedido já encerrado (confirmada, rejeitada, cancelada ou expirada) |
 | `STATUS_INVALIDO` | 400 | decisão que não vale para a situação atual |
 | `DECISAO_INVALIDA`, `CLIENTE_OBRIGATORIO` | 400 | decisão desconhecida; nome do cliente em branco |
-| `JUSTIFICATIVA_OBRIGATORIA` | 400 | decisão ou cancelamento sem motivo (mínimo 3 caracteres) |
+| `JUSTIFICATIVA_OBRIGATORIA` | 400 | decisão ou cancelamento sem motivo (mínimo 3 caracteres); conciliação sem nota (mínimo 10) |
 | `SOMENTE_HUMANO` | 403 | ação que só um funcionário pode fazer (o Lion não pode) |
 | `SEM_PERMISSAO` | 403 | o usuário não tem a permissão necessária |
 | `NAO_ENCONTRADO` | 404 | pedido inexistente ou de outra empresa |
@@ -117,4 +122,5 @@ Crie um objeto com `name`, `label`, `enabled()`, `createCharge({payment})` → `
 | Cancelar pedido | ✅ só os que criou | ✅ | ✅ | ❌ |
 | Aprovar / rejeitar / pedir docs | ❌ | ✅ | ✅ | ❌ |
 | Liberar pagamento | ❌ | ✅ | ✅ | ❌ |
+| Conciliar pagamento sem pedido ativo (com nota) | ❌ | ✅ | ✅ | ❌ |
 | Tabela de preços | ❌ | ❌ | ✅ | ❌ |

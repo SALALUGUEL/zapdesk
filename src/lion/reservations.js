@@ -95,7 +95,7 @@ migration('003_lion_reservations', (d) => {
     version INTEGER NOT NULL,
     provider TEXT NOT NULL, provider_ref TEXT NOT NULL,
     amount_cents INTEGER NOT NULL,
-    status TEXT NOT NULL DEFAULT 'pendente',        -- pendente | pago | falhou | cancelado | reembolsado | pago_a_conciliar
+    status TEXT NOT NULL DEFAULT 'pendente',        -- pendente | pago | falhou | cancelado | reembolsado | pago_a_conciliar | conciliado
     checkout_url TEXT,
     created_by INTEGER, created_at INTEGER NOT NULL, paid_at INTEGER,
     UNIQUE (provider, provider_ref)

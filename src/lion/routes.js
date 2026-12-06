@@ -93,6 +93,10 @@ export function lionRouter({ auth, sendText, recordOutgoing }) {
   r.post('/reservations/:id/cancel', auth, wrap((req) => resv.cancelRequest(cid(req), actor(req), req.params.id, req.body?.justification)));
   r.post('/reservations/:id/checkout', auth, wrap((req) => pay.createCheckout(cid(req), actor(req), req.params.id)));
 
+  // ----- conciliação: dinheiro que chegou sem pedido ativo (ver docs/APROVACAO-E-PAGAMENTOS.md) -----
+  r.get('/payments/conciliacao', auth, perm('pagamentos.liberar'), wrap((req) => pay.conciliacaoPendente(cid(req))));
+  r.post('/payments/:id/conciliar', auth, wrap((req) => pay.resolverConciliacao(cid(req), actor(req), req.params.id, req.body?.justification)));
+
   // Envia a cotação (texto) para o cliente pelo WhatsApp da conversa ligada ao pedido
   r.post('/reservations/:id/send', auth, perm('reservas.criar'), wrap(async (req) => {
     const d = resv.requestDetail(cid(req), req.params.id);
