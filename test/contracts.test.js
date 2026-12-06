@@ -46,6 +46,12 @@ test('não emite sem reserva aprovada, sem dados da empresa, nem pelo Lion/atend
   assert.throws(() => ct.issueContract(1, manager, r.id), /aprovada/);
   assert.throws(() => ct.issueContract(1, lion, r.id), { code: 'SEM_PERMISSAO' });
   assert.throws(() => ct.issueContract(1, agent, r.id), { code: 'SEM_PERMISSAO' });
+  // a migração 010 já preencheu os dados da SAL (empresa 1)
+  const sal = ct.contractCompany(1);
+  assert.equal(sal.razao, 'SAL ALUGUEL DE CARROS LTDA');
+  assert.equal(sal.cnpj, '19226325000115');
+  assert.equal(sal.foro, 'Cuiabá/MT');
+  db.prepare("DELETE FROM company_settings WHERE company_id = 1 AND key LIKE 'contract_%'").run();
   const ok = approvedReservation();
   assert.throws(() => ct.issueContract(1, manager, ok.id), /razão social/);
   assert.throws(() => ct.saveContractCompany(1, manager, { razao: 'X' }), { code: 'SEM_PERMISSAO' });

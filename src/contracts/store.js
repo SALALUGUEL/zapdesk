@@ -91,8 +91,22 @@ const isoToTs = (iso) => (iso ? Math.floor(Date.parse(`${iso}T23:59:59-04:00`) /
 /** CPF/CNPJ com o meio escondido (para a prova do aceite). */
 export const maskDoc = (d) => { const x = digits(d); if (!x) return ''; return x.length === 11 ? `***.${x.slice(3, 6)}.***-${x.slice(9)}` : `**.${x.slice(2, 5)}.***/${x.slice(8, 12)}-**`; };
 
+// 010: dados da SAL (empresa 1) informados pela empresa em 06/12/2026. Só preenche campos vazios.
+migration('010_sal_dados_contrato', (d) => {
+  const SAL = {
+    contract_razao: 'SAL ALUGUEL DE CARROS LTDA', contract_cnpj: '19226325000115', contract_telefone: '(65) 3626-1030',
+    contract_endereco: 'Avenida Dom Orlando Chaves, 99, Bairro Ponte Nova, Várzea Grande/MT, CEP 78115-097',
+    contract_email: 'juridico@aluguenasal.com.br', contract_site: 'www.aluguenasal.com.br', contract_foro: 'Cuiabá/MT',
+  };
+  if (!d.prepare('SELECT 1 FROM companies WHERE id = 1').get()) return;
+  for (const [key, value] of Object.entries(SAL)) {
+    d.prepare("INSERT INTO company_settings (company_id, key, value) VALUES (1, ?, ?) ON CONFLICT(company_id, key) DO UPDATE SET value = excluded.value WHERE company_settings.value IS NULL OR company_settings.value = ''")
+      .run(key, value);
+  }
+});
+
 // ---------- dados da empresa (contratante) ----------
-const COMPANY_KEYS = { razao: 'contract_razao', cnpj: 'contract_cnpj', endereco: 'contract_endereco', foro: 'contract_foro', telefone: 'contract_telefone' };
+const COMPANY_KEYS = { razao: 'contract_razao', cnpj: 'contract_cnpj', endereco: 'contract_endereco', foro: 'contract_foro', telefone: 'contract_telefone', email: 'contract_email', site: 'contract_site' };
 export function contractCompany(companyId) {
   return Object.fromEntries(Object.entries(COMPANY_KEYS).map(([k, key]) => [k, companySetting(companyId, key, '') || '']));
 }
@@ -153,7 +167,7 @@ const ruleText = (k, v) => (RULES[k].kind === 'money' ? brl(Number(v) || 0) : St
 /** Campos que o modelo pode usar. */
 export const FIELDS = {
   'contrato.numero': 'Número do contrato', 'contrato.data': 'Data de emissão',
-  'empresa.razao': 'Razão social da locadora', 'empresa.cnpj': 'CNPJ da locadora', 'empresa.endereco': 'Endereço da locadora', 'empresa.telefone': 'Telefone da locadora', 'empresa.foro': 'Foro (cidade/UF)',
+  'empresa.razao': 'Razão social da locadora', 'empresa.cnpj': 'CNPJ da locadora', 'empresa.endereco': 'Endereço da locadora', 'empresa.telefone': 'Telefone da locadora', 'empresa.email': 'E-mail da locadora', 'empresa.site': 'Site da locadora', 'empresa.foro': 'Foro (cidade/UF)',
   'cliente.nome': 'Nome / razão social do cliente', 'cliente.documento': 'CPF/CNPJ do cliente', 'cliente.tipo_documento': '"CPF" ou "CNPJ"', 'cliente.endereco': 'Endereço do cliente',
   'cliente.telefone': 'Telefone do cliente', 'cliente.email': 'E-mail do cliente', 'cliente.cnh': 'CNH (número, categoria, validade)', 'cliente.representante': 'Representante legal (PJ)',
   'condutores': 'Lista de condutores adicionais',
@@ -167,7 +181,7 @@ export const FIELDS = {
 
 export const DEFAULT_TEMPLATE = `# CONTRATO DE LOCAÇÃO DE VEÍCULO Nº {{contrato.numero}}
 
-**LOCADORA:** {{empresa.razao}}, CNPJ {{empresa.cnpj}}, com sede em {{empresa.endereco}}, telefone {{empresa.telefone}}.
+**LOCADORA:** {{empresa.razao}}, CNPJ {{empresa.cnpj}}, com sede em {{empresa.endereco}}, telefone {{empresa.telefone}}, e-mail {{empresa.email}}, site {{empresa.site}}.
 
 **LOCATÁRIO(A):** {{cliente.nome}}, {{cliente.tipo_documento}} {{cliente.documento}}, com endereço em {{cliente.endereco}}, telefone {{cliente.telefone}}, e-mail {{cliente.email}}.
 CNH: {{cliente.cnh}}
@@ -310,7 +324,7 @@ function fieldValues(data) {
   const rules = { ...Object.fromEntries(Object.entries(RULES).map(([key, r]) => [key, r.def])), ...(data.regras || {}) };
   return {
     'contrato.numero': k.numero, 'contrato.data': fmtDate(k.emitido_em),
-    'empresa.razao': e.razao, 'empresa.cnpj': fmtDoc(e.cnpj), 'empresa.endereco': e.endereco, 'empresa.telefone': e.telefone, 'empresa.foro': e.foro,
+    'empresa.razao': e.razao, 'empresa.cnpj': fmtDoc(e.cnpj), 'empresa.endereco': e.endereco, 'empresa.telefone': e.telefone, 'empresa.email': e.email, 'empresa.site': e.site, 'empresa.foro': e.foro,
     'cliente.nome': c.name, 'cliente.documento': fmtDoc(c.doc), 'cliente.tipo_documento': digits(c.doc).length === 14 ? 'CNPJ' : 'CPF',
     'cliente.endereco': addr, 'cliente.telefone': c.phone, 'cliente.email': c.email,
     'cliente.cnh': c.cnh_number ? `${c.cnh_number}${c.cnh_category ? ` — categoria ${c.cnh_category}` : ''}${c.cnh_expires ? ` — validade ${c.cnh_expires.split('-').reverse().join('/')}` : ''}` : '',

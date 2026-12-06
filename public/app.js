@@ -2969,6 +2969,8 @@ async function renderContracts() {
       <label class="bc-field">CNPJ <input name="cnpj" maxlength="20" value="${esc(c.cnpj)}" required></label>
       <label class="bc-field">Endereço completo <input name="endereco" maxlength="300" value="${esc(c.endereco)}"></label>
       <label class="bc-field">Telefone <input name="telefone" maxlength="40" value="${esc(c.telefone)}"></label>
+      <label class="bc-field">E-mail <input name="email" type="email" maxlength="120" value="${esc(c.email)}"></label>
+      <label class="bc-field">Site <input name="site" maxlength="120" value="${esc(c.site)}"></label>
       <label class="bc-field">Foro (cidade/UF) <input name="foro" maxlength="80" value="${esc(c.foro)}" placeholder="Cuiabá/MT"></label>
       <div class="bc-actions"><button class="btn primary">💾 Salvar dados da empresa</button></div></form>
       <form id="ctRules" class="com-col" style="max-width:640px;margin-top:18px">

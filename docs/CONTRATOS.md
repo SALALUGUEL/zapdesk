@@ -98,4 +98,5 @@ Na anonimização de um cliente:
 - contratos **aceitos ou assinados** ficam guardados, porque são execução de contrato e servem de defesa em processo (LGPD art. 7º, V e VI, e art. 16).
 
 ## Variáveis de ambiente
+- Os dados da SAL (razão social, CNPJ, endereço, telefone, e-mail, site e foro) são preenchidos automaticamente na atualização (migração `010_sal_dados_contrato`), só nos campos vazios. Podem ser alterados no painel.
 - `PUBLIC_URL` (opcional): endereço público do painel usado nos links, por exemplo `https://atendimento.exemplo.com.br`. Sem ela, o sistema usa o endereço do próprio pedido.
