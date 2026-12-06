@@ -127,6 +127,8 @@ test('aceite pelo link: documento confere, tentativas limitadas, prova registrad
   assert.ok(d.events.some((e) => e.action === 'aceito'));
   const page = ct.contractPage(ct.contractRowForPage(1, k.id));
   assert.ok(page.includes('Aceite eletrônico') && page.includes('200.1.2.3'));
+  ct.cancelContract(1, manager, k.id, 'teste: prova continua depois de cancelar');
+  assert.ok(ct.contractPage(ct.contractRowForPage(1, k.id)).includes('200.1.2.3'), 'prova do aceite fica visível no cancelado');
 });
 
 test('bloqueio por tentativas erradas e reserva alterada deixa o contrato desatualizado', () => {

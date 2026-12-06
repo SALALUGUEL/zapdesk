@@ -2658,6 +2658,7 @@ $('#comTabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-cpane]'); if (!b) return;
   comPane(b.dataset.cpane);
   if (b.dataset.cpane === 'comList') loadComList();
+  if (b.dataset.cpane === 'comQuote' && !com.editing && !$('#cqModel').options.length) cqReset(true); // quem abre direto em Pedidos
   if (b.dataset.cpane === 'comPrices') renderPrices();
   if (b.dataset.cpane === 'comContracts') renderContracts();
 });

@@ -88,6 +88,8 @@ const pad = (n) => String(n).padStart(2, '0');
 export const fmtDate = (ts) => { if (!ts) return ''; const d = local(ts); return `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`; };
 export const fmtDateTime = (ts) => { if (!ts) return ''; const d = local(ts); return `${fmtDate(ts)} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`; };
 const isoToTs = (iso) => (iso ? Math.floor(Date.parse(`${iso}T23:59:59-04:00`) / 1000) : null);
+/** Telefone brasileiro legível: 5565999991234 → (65) 99999-1234 */
+export const fmtPhone = (p) => { let x = digits(p); if (!x) return ''; if (x.length >= 12 && x.startsWith('55')) x = x.slice(2); return x.length === 11 ? `(${x.slice(0, 2)}) ${x.slice(2, 7)}-${x.slice(7)}` : x.length === 10 ? `(${x.slice(0, 2)}) ${x.slice(2, 6)}-${x.slice(6)}` : String(p); };
 /** CPF/CNPJ com o meio escondido (para a prova do aceite). */
 export const maskDoc = (d) => { const x = digits(d); if (!x) return ''; return x.length === 11 ? `***.${x.slice(3, 6)}.***-${x.slice(9)}` : `**.${x.slice(2, 5)}.***/${x.slice(8, 12)}-**`; };
 
@@ -326,7 +328,7 @@ function fieldValues(data) {
     'contrato.numero': k.numero, 'contrato.data': fmtDate(k.emitido_em),
     'empresa.razao': e.razao, 'empresa.cnpj': fmtDoc(e.cnpj), 'empresa.endereco': e.endereco, 'empresa.telefone': e.telefone, 'empresa.email': e.email, 'empresa.site': e.site, 'empresa.foro': e.foro,
     'cliente.nome': c.name, 'cliente.documento': fmtDoc(c.doc), 'cliente.tipo_documento': digits(c.doc).length === 14 ? 'CNPJ' : 'CPF',
-    'cliente.endereco': addr, 'cliente.telefone': c.phone, 'cliente.email': c.email,
+    'cliente.endereco': addr, 'cliente.telefone': fmtPhone(c.phone), 'cliente.email': c.email,
     'cliente.cnh': c.cnh_number ? `${c.cnh_number}${c.cnh_category ? ` — categoria ${c.cnh_category}` : ''}${c.cnh_expires ? ` — validade ${c.cnh_expires.split('-').reverse().join('/')}` : ''}` : '',
     'cliente.representante': c.type === 'pj' && c.legal_rep_name ? `Representante legal: ${c.legal_rep_name}${c.legal_rep_doc ? `, CPF ${fmtDoc(c.legal_rep_doc)}` : ''}` : '',
     condutores: (data.condutores || []).map((d) => `${d.name}${d.cpf ? ` (CPF ${fmtDoc(d.cpf)})` : ''}${d.cnh_number ? ` — CNH ${d.cnh_number}` : ''}`).join('; ') || 'nenhum',
@@ -597,11 +599,12 @@ const PAGE_CSS = `
   @media print { body { background: #fff; } .ct-bar, .no-print { display: none !important; } .ct-page { box-shadow: none; margin: 0; padding: 0; max-width: none; } }`;
 
 export function evidenceHtml(k) {
-  if (k.status === 'aceito') {
+  // a prova continua aparecendo mesmo se o contrato for cancelado depois
+  if (k.accepted_at) {
     return `<div class="ct-evidence"><b>Aceite eletrônico</b><br>Aceito pelo titular do documento ${esc(k.accepted_doc)} em ${esc(fmtDateTime(k.accepted_at))} (horário de Cuiabá),
       pelo link pessoal enviado pela locadora.<br>IP: ${esc(k.accepted_ip)} · Navegador: ${esc(k.accepted_ua)}<br>Código da prova: ${esc(k.accepted_evidence)}</div>`;
   }
-  if (k.status === 'assinado') return `<div class="ct-evidence"><b>Assinado em papel</b> — registrado em ${esc(fmtDateTime(k.signed_at))}. A via assinada está nos documentos do cliente.</div>`;
+  if (k.signed_at) return `<div class="ct-evidence"><b>Assinado em papel</b> — registrado em ${esc(fmtDateTime(k.signed_at))}. A via assinada está nos documentos do cliente.</div>`;
   return '';
 }
 /** Página completa do contrato. `extra` = HTML adicional (ex.: formulário de aceite). */
@@ -611,7 +614,7 @@ export function contractPage(k, { title, banner = '', extra = '', signatures = t
 <title>${esc(title || `Contrato ${k.number}`)}</title><style>${PAGE_CSS}</style></head><body>
 ${banner}
 <main class="ct-page">${k.html}
-${signatures && k.status !== 'aceito' ? '<div class="ct-sign"><div>LOCADORA</div><div>LOCATÁRIO(A)</div></div>' : ''}
+${signatures && !k.accepted_at ? '<div class="ct-sign"><div>LOCADORA</div><div>LOCATÁRIO(A)</div></div>' : ''}
 ${evidenceHtml(k)}
 <p class="ct-foot">Contrato ${esc(k.number)} · Código de verificação do texto (SHA-256): ${esc(k.sha256)}${intact ? '' : ' · <span class="ct-warn">ATENÇÃO: o texto não confere com o código</span>'}</p>
 ${extra}</main></body></html>`;
