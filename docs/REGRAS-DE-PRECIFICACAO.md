@@ -70,3 +70,34 @@ Prata 70.000 × 0,115% × 5 = R$   402,50  (sem desconto)
 Taxa administrativa       = R$    50,00  (sem desconto)
 TOTAL                     = R$ 1.326,50
 ```
+
+## Tabela sugerida (já cadastrada)
+
+Para começar a cotar sem esperar o cadastro manual, a migração `011_precos_sugeridos` (`src/lion/suggested-prices.js`) preenche a empresa 1 com valores de mercado de Cuiabá/Várzea Grande (dez/2026). Tudo se ajusta em **Comercial › Tabela de preços**.
+
+**O que a migração respeita:**
+- Ela só preenche campos **vazios**. Um preço que alguém já cadastrou nunca é trocado.
+- Os 22 veículos sugeridos só entram se a empresa **não tiver nenhum veículo** cadastrado.
+- Ela roda uma única vez. Se você apagar um valor depois, ele não volta sozinho.
+
+| Categoria | Diária | Km excedente | 100 km/dia | 300 km/dia | 1000 km/dia |
+|---|---|---|---|---|---|
+| Popular | R$ 150 | R$ 1,20 | R$ 20 | R$ 40 | R$ 70 |
+| Sedan médio | R$ 210 | R$ 1,50 | R$ 25 | R$ 50 | R$ 90 |
+| Sedan executivo | R$ 380 | R$ 2,00 | R$ 35 | R$ 70 | R$ 120 |
+| Camionete 4x4 | R$ 450 | R$ 2,20 | R$ 40 | R$ 80 | R$ 140 |
+| Minivan | R$ 280 | R$ 1,80 | R$ 30 | R$ 60 | R$ 100 |
+| Van 16 | R$ 750 | R$ 3,00 | R$ 60 | R$ 120 | R$ 220 |
+| Van 21 | R$ 950 | R$ 3,50 | R$ 70 | R$ 140 | R$ 260 |
+| Ônibus | R$ 2.200 | R$ 6,00 | R$ 150 | R$ 300 | R$ 550 |
+
+O pacote de 1 km/dia (franquia básica) custa R$ 0 em todas as categorias.
+
+- **Veículos:** cada veículo tem sua própria diária e um valor FIPE aproximado, que serve de base para a proteção. A lista completa está em `SUGGESTED_MODELS`.
+- **Adicionais:**
+  - entrega R$ 50;
+  - retirada R$ 50;
+  - motorista R$ 250/dia;
+  - cadeirinha R$ 20/dia;
+  - condutor adicional R$ 15/dia.
+- **Proteções:** os textos de coberturas e exclusões foram preenchidos. As franquias por ocorrência são as mesmas das regras do contrato: Bronze R$ 6.000, Prata R$ 4.000 e Ouro R$ 2.000.

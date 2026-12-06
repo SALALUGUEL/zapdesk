@@ -237,3 +237,8 @@ Missão 004 (outros canais) ou o painel executivo (003). Pendentes da 014: reten
 - **Regras e valores editáveis** com valores sugeridos de mercado: veja a tabela em CONTRATOS.md. Os valores ficam congelados em cada contrato emitido.
 - **A pré-visualização** usa os dados e os valores reais da empresa.
 - **Testes:** 60 passando, 1 deles novo, para as regras.
+
+### Entrega 8 — tabela de preços sugerida cadastrada
+- **O que foi cadastrado na empresa SAL:** 8 categorias com diária e km excedente, 32 preços de pacote de km, 22 veículos com FIPE aproximada, 5 adicionais ligados e os textos das 3 proteções.
+- **Regra:** só preenche o que estava vazio. Veículos só entram se a frota estiver vazia.
+- **Testes:** 65 passando, 3 deles novos (`test/suggested-prices.test.js`). Esses testes cotam todos os 22 veículos em todos os pacotes de km e confirmam que nenhum valor já cadastrado é sobrescrito.
