@@ -50,6 +50,13 @@ CREATE TABLE IF NOT EXISTS broadcast_optout (
 );
 `);
 
+// Acompanhamento da resposta do WhatsApp (entregue / lida / recusada) por mensagem do disparo
+const recCols = db.prepare('PRAGMA table_info(broadcast_recipients)').all().map((c) => c.name);
+if (!recCols.includes('message_id')) db.exec('ALTER TABLE broadcast_recipients ADD COLUMN message_id TEXT');
+if (!recCols.includes('delivered_at')) db.exec('ALTER TABLE broadcast_recipients ADD COLUMN delivered_at INTEGER');
+if (!recCols.includes('read_at')) db.exec('ALTER TABLE broadcast_recipients ADD COLUMN read_at INTEGER');
+db.exec('CREATE INDEX IF NOT EXISTS idx_brec_msg ON broadcast_recipients(message_id)');
+
 const now = () => Math.floor(Date.now() / 1000);
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
 export const OPTOUT_FOOTER = '\n\n_Para não receber mais estas mensagens, responda SAIR._';
@@ -132,6 +139,7 @@ async function sendOne(b, r) {
     incoming: false,
     message: { id: sent.key.id, from_me: 1, user_id: null, type, body: text, media_file: b.media_file || null, media_name: b.media_name || null, author: `📣 ${b.name}`, ts: now() },
   });
+  return sent.key.id;
 }
 
 // ---------- motor de envio ----------
@@ -196,8 +204,9 @@ async function tick() {
     }
     db.prepare("UPDATE broadcast_recipients SET status = 'enviando' WHERE broadcast_id = ? AND chat_id = ?").run(b.id, r.chat_id);
     try {
-      await sendOne(b, r);
-      db.prepare("UPDATE broadcast_recipients SET status = 'enviada', sent_at = ? WHERE broadcast_id = ? AND chat_id = ?").run(now(), b.id, r.chat_id);
+      const messageId = await sendOne(b, r);
+      // "enviada" = saiu do ZapDesk. Se o WhatsApp recusar depois, vira "falhou" (ver onMessageStatus)
+      db.prepare("UPDATE broadcast_recipients SET status = 'enviada', sent_at = ?, message_id = ? WHERE broadcast_id = ? AND chat_id = ?").run(now(), messageId, b.id, r.chat_id);
       failStreak = 0;
     } catch (err) {
       db.prepare("UPDATE broadcast_recipients SET status = 'falhou', error = ? WHERE broadcast_id = ? AND chat_id = ?").run(String(err.message).slice(0, 200), b.id, r.chat_id);
@@ -214,6 +223,57 @@ async function tick() {
     running = false;
   }
 }
+
+// ---------- resposta do WhatsApp para cada mensagem ----------
+let rejectStreak = 0;
+function onMessageStatus({ messageId, status, error }) {
+  if (!messageId) return;
+  const rec = db.prepare('SELECT broadcast_id, chat_id, status FROM broadcast_recipients WHERE message_id = ?').get(messageId);
+  if (!rec) return;
+  if (status === -1) {
+    db.prepare("UPDATE broadcast_recipients SET status = 'falhou', error = ? WHERE broadcast_id = ? AND chat_id = ?")
+      .run(`Recusada pelo WhatsApp: ${String(error || 'sem motivo informado').slice(0, 180)}`, rec.broadcast_id, rec.chat_id);
+    // Várias recusas seguidas: para o disparo para proteger o número
+    if (++rejectStreak >= 5) {
+      rejectStreak = 0;
+      const b = db.prepare('SELECT status FROM broadcasts WHERE id = ?').get(rec.broadcast_id);
+      if (b?.status === 'enviando') setStatus(rec.broadcast_id, 'pausado', { pause_reason: `Pausado sozinho: o WhatsApp recusou 5 mensagens seguidas (${String(error || '').slice(0, 90)}). Veja os detalhes na lista de quem recebe antes de continuar.` });
+    }
+  } else {
+    if (status >= 2) rejectStreak = 0;
+    if (status >= 3) db.prepare('UPDATE broadcast_recipients SET delivered_at = COALESCE(delivered_at, ?) WHERE message_id = ?').run(now(), messageId);
+    if (status >= 4) db.prepare('UPDATE broadcast_recipients SET read_at = COALESCE(read_at, ?) WHERE message_id = ?').run(now(), messageId);
+  }
+  bus.emit('broadcast', { id: rec.broadcast_id });
+}
+bus.on('msg-status', (d) => { try { onMessageStatus(d); } catch (err) { console.error('Disparos (status):', err.message); } });
+
+// Disparos antigos (antes deste acompanhamento): liga cada envio à mensagem gravada na conversa e
+// acerta o resultado com o que o WhatsApp respondeu.
+function backfillOld() {
+  const rows = db.prepare(`SELECT r.broadcast_id, r.chat_id, r.sent_at, b.name FROM broadcast_recipients r JOIN broadcasts b ON b.id = r.broadcast_id
+    WHERE r.message_id IS NULL AND r.status = 'enviada' AND r.sent_at IS NOT NULL`).all();
+  const find = db.prepare("SELECT id FROM messages WHERE chat_id = ? AND from_me = 1 AND author = ? AND ts BETWEEN ? AND ? ORDER BY ABS(ts - ?) LIMIT 1");
+  const set = db.prepare('UPDATE broadcast_recipients SET message_id = ? WHERE broadcast_id = ? AND chat_id = ?');
+  for (const r of rows) {
+    const m = find.get(r.chat_id, `📣 ${r.name}`, r.sent_at - 120, r.sent_at + 120, r.sent_at);
+    if (m) set.run(m.id, r.broadcast_id, r.chat_id);
+  }
+  syncFromMessages(0);
+}
+/** Acerta entregue/lida/recusada pelo que o WhatsApp respondeu (desde `since`). */
+function syncFromMessages(since) {
+  const scope = 'r.message_id IS NOT NULL AND r.sent_at >= ?';
+  db.prepare(`UPDATE broadcast_recipients AS r SET status = 'falhou',
+      error = 'Recusada pelo WhatsApp: ' || COALESCE((SELECT send_error FROM messages m WHERE m.id = r.message_id), 'sem motivo informado')
+    WHERE ${scope} AND r.status = 'enviada' AND EXISTS (SELECT 1 FROM messages m WHERE m.id = r.message_id AND m.status = -1)`).run(since);
+  db.prepare(`UPDATE broadcast_recipients AS r SET delivered_at = COALESCE(r.delivered_at, ?)
+    WHERE ${scope} AND r.delivered_at IS NULL AND EXISTS (SELECT 1 FROM messages m WHERE m.id = r.message_id AND m.status >= 3)`).run(now(), since);
+  db.prepare(`UPDATE broadcast_recipients AS r SET read_at = COALESCE(r.read_at, ?)
+    WHERE ${scope} AND r.read_at IS NULL AND EXISTS (SELECT 1 FROM messages m WHERE m.id = r.message_id AND m.status >= 4)`).run(now(), since);
+}
+setInterval(() => { try { syncFromMessages(now() - 3 * 86400); } catch (err) { console.error('Disparos (conferência):', err.message); } }, 120000).unref();
+try { backfillOld(); } catch (err) { console.error('Disparos (acerto dos antigos):', err.message); }
 
 // Mensagem que estava saindo quando o sistema reiniciou: não reenvia (evita mandar duas vezes)
 db.prepare("UPDATE broadcast_recipients SET status = 'falhou', error = 'interrompida (sistema reiniciou)' WHERE status = 'enviando'").run();
@@ -246,6 +306,13 @@ export function stats(id) {
   const s = { pendente: 0, enviando: 0, enviada: 0, falhou: 0, pulada: 0 };
   for (const r of rows) s[r.status] = r.n;
   s.total = Object.values(s).reduce((a, x) => a + x, 0);
+  // Resposta do WhatsApp: entregues no celular, lidas, e enviadas sem confirmação do WhatsApp há mais de 10 min
+  const t = db.prepare(`SELECT
+      SUM(CASE WHEN r.delivered_at IS NOT NULL THEN 1 ELSE 0 END) AS entregue,
+      SUM(CASE WHEN r.read_at IS NOT NULL THEN 1 ELSE 0 END) AS lida,
+      SUM(CASE WHEN r.status = 'enviada' AND r.sent_at < ? AND COALESCE(m.status, 0) < 2 THEN 1 ELSE 0 END) AS sem_confirmacao
+    FROM broadcast_recipients r LEFT JOIN messages m ON m.id = r.message_id WHERE r.broadcast_id = ?`).get(now() - 600, id);
+  s.entregue = t.entregue || 0; s.lida = t.lida || 0; s.sem_confirmacao = t.sem_confirmacao || 0;
   return s;
 }
 export function engineInfo() {

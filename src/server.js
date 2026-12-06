@@ -718,7 +718,7 @@ app.delete('/api/broadcasts/:id', auth, admin, wrap((req, res) => {
 }));
 app.get('/api/broadcasts/:id/recipients', auth, admin, (req, res) => {
   const st = String(req.query.status || '');
-  res.json(db.prepare(`SELECT chat_id, name, phone, status, error, sent_at FROM broadcast_recipients
+  res.json(db.prepare(`SELECT chat_id, name, phone, status, error, sent_at, delivered_at, read_at, (SELECT m.status FROM messages m WHERE m.id = broadcast_recipients.message_id) AS wa_status FROM broadcast_recipients
     WHERE broadcast_id = ? AND (? = '' OR status = ?) ORDER BY sent_at DESC, rowid LIMIT 2000`).all(req.params.id, st, st));
 });
 // Envia um teste para um número (o seu, por exemplo) antes de disparar para todos

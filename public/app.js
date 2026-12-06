@@ -2411,7 +2411,7 @@ function renderBcList() {
       <div class="muted">${b.started_at ? 'Começou' : 'Começa'} em ${fmtWhen(b.send_at)} · ${esc(aud)}${b.media_name ? ' · 🖼️ com anexo' : ''}</div>
       <div class="bc-snip">${esc(b.bodies[0]).slice(0, 160)}${b.bodies[0].length > 160 ? '…' : ''}${b.bodies.length > 1 ? ` <span class="muted">(+${b.bodies.length - 1} versões)</span>` : ''}</div>
       ${total ? `<div class="bc-bar"><i style="width:${pct}%"></i></div>
-      <div class="bc-nums"><span>✅ ${s.enviada} enviadas</span><span>⏳ ${s.pendente + s.enviando} na fila</span>${s.falhou ? `<span class="err">⚠️ ${s.falhou} falharam</span>` : ''}${s.pulada ? `<span>⏭️ ${s.pulada} puladas</span>` : ''}<span class="muted">de ${total}</span></div>` : ''}
+      <div class="bc-nums"><span title="Saíram do ZapDesk">📤 ${s.enviada} enviadas</span>${s.entregue ? `<span title="Chegaram no celular do cliente">📬 ${s.entregue} entregues</span>` : ''}${s.lida ? `<span>👁️ ${s.lida} lidas</span>` : ''}${s.sem_confirmacao ? `<span class="err" title="O WhatsApp ainda não confirmou o recebimento destas mensagens">❓ ${s.sem_confirmacao} sem confirmação do WhatsApp</span>` : ''}<span>⏳ ${s.pendente + s.enviando} na fila</span>${s.falhou ? `<span class="err">⚠️ ${s.falhou} falharam ou foram recusadas</span>` : ''}${s.pulada ? `<span>⏭️ ${s.pulada} puladas</span>` : ''}<span class="muted">de ${total}</span></div>` : ''}
       ${b.status === 'enviando' && bc.engine?.whatsapp !== 'conectado' ? '<div class="bc-warn">⏳ Esperando o WhatsApp conectar para continuar.</div>'
         : b.status === 'enviando' && (bc.engine?.hour < b.hour_start || bc.engine?.hour >= b.hour_end) ? `<div class="bc-warn">🌙 Fora do horário de envio. Continua às ${b.hour_start}h.</div>`
         : b.status === 'enviando' && bc.engine?.sent_today >= b.daily_limit ? '<div class="bc-warn">📊 Limite do dia atingido. Continua amanhã.</div>' : ''}
@@ -2441,7 +2441,7 @@ async function renderBcDetail() {
   const rows = await api(`/api/broadcasts/${bc.detail}/recipients?status=${bc.recStatus}`);
   const ST = { pendente: '⏳ na fila', enviando: '📤 enviando', enviada: '✅ enviada', falhou: '⚠️ falhou', pulada: '⏭️ pulada' };
   $('#bcRecTable').innerHTML = '<tr><th>Cliente</th><th>Telefone</th><th>Situação</th><th>Quando</th></tr>'
-    + (rows.map((r) => `<tr><td>${esc(r.name || '—')}</td><td>${esc(r.phone || '')}</td><td>${ST[r.status] || r.status}${r.error ? `<br><small class="muted">${esc(r.error)}</small>` : ''}</td><td>${r.sent_at ? fmtWhen(r.sent_at) : '—'}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Ninguém aqui.</td></tr>');
+    + (rows.map((r) => `<tr><td>${esc(r.name || '—')}</td><td>${esc(r.phone || '')}</td><td>${r.status === 'enviada' ? (r.read_at ? '👁️ lida' : r.delivered_at ? '📬 entregue' : (r.wa_status || 0) >= 2 ? '✅ aceita pelo WhatsApp' : '❓ sem confirmação do WhatsApp') : (ST[r.status] || r.status)}${r.error ? `<br><small class="muted">${esc(r.error)}</small>` : ''}</td><td>${r.sent_at ? fmtWhen(r.sent_at) : '—'}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Ninguém aqui.</td></tr>');
 }
 $('#bcRecTabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-rst]'); if (!b) return;
