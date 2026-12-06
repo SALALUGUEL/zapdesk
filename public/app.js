@@ -442,7 +442,7 @@ function renderList() {
           ${c.unread ? `<span class="unread">${c.unread}</span>` : ''}
         </div>
         <div>${c.department_name ? `<span class="dept-chip">${esc(c.department_name)}</span>` : ''}${(c.tags || []).map((t) => `<span class="tag" style="background:${esc(t.color)}">${esc(t.name)}</span> `).join('')}${c.bot_state === 'awaiting' ? '<small class="waiting-bot">Escolhendo setor no menu…</small>' : ''}${c.members?.length ? `<small class="assigned">👥 ${c.members.length} da equipe${isGroupMember(c) ? ' · você' : ''}</small>` : c.assigned_name && state.filter !== 'minhas' ? `<small class="assigned">👤 ${esc(c.assigned_name)}</small>` : ''}</div>
-        ${c.company || c.plate ? `<div class="client-meta">${esc([c.company, c.plate].filter(Boolean).join(' · '))}</div>` : ''}
+        ${c.company ? `<div class="client-meta">${esc(c.company)}</div>` : ''}
       </div>
     </li>`).join('') || '<li class="muted none">Nenhuma conversa</li>';
 }
@@ -535,7 +535,7 @@ function renderHeader() {
   $('#convAvatar').outerHTML = avatarHtml(c, 'conv-avatar').replace('<div class="avatar', '<div id="convAvatar" class="avatar');
   $('#convName').textContent = chatName(c);
   const status = { fila: 'Na fila', atendimento: `Com ${c.assigned_name || '—'}`, fechada: 'Finalizada' }[c.status];
-  $('#convInfo').textContent = [isWebJid(c.id) ? '🌐 Chat do site' : fmtPhone(c.phone), c.company, c.plate, c.department_name, c.bot_state === 'awaiting' ? 'Escolhendo setor no menu' : status].filter(Boolean).join(' · ');
+  $('#convInfo').textContent = [isWebJid(c.id) ? '🌐 Chat do site' : fmtPhone(c.phone), c.company, c.department_name, c.bot_state === 'awaiting' ? 'Escolhendo setor no menu' : status].filter(Boolean).join(' · ');
   $('#btnWaGroup').classList.toggle('hidden', isWebJid(c.id));
   $('#convTags').innerHTML = (c.tags || []).map((t) => `<span class="tag" style="background:${esc(t.color)}">${esc(t.name)}</span>`).join('');
   $('#btnTake').classList.toggle('hidden', c.status === 'atendimento' && c.assigned_to === state.me.id);
@@ -927,7 +927,7 @@ $('#slashMenu').addEventListener('mousedown', (e) => { const li = e.target.close
 $('#text').addEventListener('blur', () => setTimeout(() => $('#slashMenu').classList.add('hidden'), 150));
 
 // ---------------- ficha do cliente ----------------
-const PROFILE_FIELDS = ['name', 'doc', 'plate', 'contract', 'company', 'email', 'notes'];
+const PROFILE_FIELDS = ['name', 'doc', 'contract', 'company', 'email', 'notes'];
 async function renderProfileTags() {
   state.tags = state.tags || await api('/api/tags');
   const on = new Set((state.current.tags || []).map((t) => t.id));
@@ -2809,6 +2809,7 @@ async function loadDash() {
       ${dashKpi('Pedidos esperando decisão', n.aguardando_decisao || 0, '', n.aguardando_decisao ? 'alert' : '')}
       ${dashKpi('Aprovados esperando pagamento', n.aguardando_pagamento_n || 0)}
       ${dashKpi('Valor a receber (aprovados)', money(n.a_receber))}
+      ${dashKpi('Pagamentos a conciliar', n.pagamentos_a_conciliar || 0, '', n.pagamentos_a_conciliar ? 'alert' : '')}
       ${dashKpi('Contratos sem aceite', n.contratos_sem_aceite)}
       ${dashKpi('Documentos para conferir', n.docs_para_conferir, '', n.docs_para_conferir ? 'alert' : '')}
       ${at ? dashKpi('Clientes na fila do WhatsApp', at.agora.na_fila || 0, '', at.agora.esperando_demais ? 'alert' : '') : ''}

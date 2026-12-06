@@ -34,7 +34,8 @@ before(async () => {
   pay = await import('../src/lion/payments.js');
   ten = await import('../src/core/tenancy.js');
   const popular = db.prepare("SELECT id FROM vehicle_categories WHERE company_id = 1 AND code = 'popular'").get().id;
-  modelId = cat.saveModel(1, null, { category_id: popular, brand: 'Fiat', model: 'Mobi', year: 2025, market_value_cents: 7000000, daily_cents: 15000 });
+  // 50 carros: estes testes cuidam de aprovação e pagamento; as vagas da categoria têm testes próprios (lion-correcoes)
+  modelId = cat.saveModel(1, null, { category_id: popular, brand: 'Fiat', model: 'Mobi', year: 2025, market_value_cents: 7000000, daily_cents: 15000, units: 50 });
   cat.saveKmPrices(1, popular, 0, { 1: 0, 100: 2000, 300: 4000, 1000: 7000 });
   ten.setCompanySetting(1, 'payment_provider', 'demo');
 });
@@ -127,13 +128,14 @@ test('11. pagamento confirmado SOMENTE por webhook assinado, idempotente e com v
   assert.equal(webhook({ event_id: 'e9', ref: 'demo_naoexiste', status: 'paid', amount_cents: 100 }).body.result, 'pagamento_desconhecido');
 });
 
-test('cobrança antiga perde a validade se a proposta mudar', async () => {
+test('cobrança antiga não confirma se a proposta mudou: o dinheiro vai para conciliação', async () => {
   const r = res.createRequest(1, agent, input());
   res.decide(1, approver, r.id, 'aprovar', 'Aprovado');
   const p = await pay.createCheckout(1, approver, r.id);
   res.updateProposal(1, agent, r.id, { protection: 'ouro' });
   const w = webhook({ event_id: 'e-old', ref: p.provider_ref, status: 'paid', amount_cents: p.amount_cents });
-  assert.equal(w.body.result, 'pagamento_cancelado');
+  assert.equal(w.body.result, 'pago_a_conciliar');
+  assert.equal(db.prepare('SELECT status FROM payments WHERE id = ?').get(p.id).status, 'pago_a_conciliar');
   assert.notEqual(res.getRequest(1, r.id).status, 'confirmada');
 });
 

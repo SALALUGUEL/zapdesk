@@ -24,6 +24,9 @@ import { streamZip } from './zip.js';
 import * as broadcast from './broadcast.js';
 import './lion/index.js'; // migrações dos módulos novos (empresas, preços, reservas)
 import { lionRouter, paymentWebhookHandler } from './lion/routes.js';
+import { setPaymentAlerts } from './lion/payments.js';
+// Avisos de pagamento sem pedido ativo (conciliação) vão para o celular de quem libera pagamentos
+setPaymentAlerts((ids, payload) => push.notifyUsers(ids, payload));
 import { crmRouter } from './crm/routes.js';
 import { flowRouter } from './flow/routes.js';
 import { contractsRouter, mountPublicContracts } from './contracts/routes.js';
@@ -225,7 +228,7 @@ app.get('/api/chats', auth, (req, res) => {
   const mineOrQueue = `((c.status = 'atendimento' AND c.assigned_to = @me) OR ${isMember} OR (c.status = 'fila' AND c.bot_state IS NULL AND ${deptFilter} AND NOT ${hasMembers}))`;
   if (filter === 'todas') where.push(priv && !q ? mineOrQueue : `(c.status != 'fechada' OR ${isMember})`);
   if (filter === 'fechadas') where.push(priv && !q ? "c.status = 'fechada' AND c.assigned_to = @me" : "c.status = 'fechada'");
-  if (q) where.push(`(c.name LIKE @q OR c.phone LIKE @q OR c.last_message LIKE @q OR c.doc LIKE @q OR c.plate LIKE @q OR c.contract LIKE @q
+  if (q) where.push(`(c.name LIKE @q OR c.phone LIKE @q OR c.last_message LIKE @q OR c.doc LIKE @q OR c.contract LIKE @q
     OR c.company LIKE @q OR c.email LIKE @q OR EXISTS (SELECT 1 FROM chat_tags ct JOIN tags t ON t.id = ct.tag_id WHERE ct.chat_id = c.id AND t.name LIKE @q))`);
   const rows = db.prepare(`
     SELECT c.*, u.name AS assigned_name, d.name AS department_name FROM chats c
@@ -615,11 +618,10 @@ app.delete('/api/tags/:id', auth, admin, (req, res) => {
 app.patch('/api/chats/:id/profile', auth, (req, res) => {
   const chat = getChat(req.params.id);
   if (!chat) return res.status(404).json({ error: 'Conversa não encontrada' });
-  const fields = ['name', 'doc', 'plate', 'contract', 'company', 'email', 'notes'];
+  const fields = ['name', 'doc', 'contract', 'company', 'email', 'notes'];
   for (const f of fields) {
     if (req.body?.[f] === undefined) continue;
     let v = String(req.body[f] || '').trim().slice(0, f === 'notes' ? 2000 : 120) || null;
-    if (f === 'plate' && v) v = v.toUpperCase().replace(/[^A-Z0-9]/g, '');
     db.prepare(`UPDATE chats SET ${f} = ? WHERE id = ?`).run(v, chat.id);
     if (f === 'name') db.prepare('UPDATE chats SET name_locked = ? WHERE id = ?').run(v ? 1 : 0, chat.id);
   }

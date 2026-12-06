@@ -46,7 +46,7 @@ function transcript(chatId, limit = 40) {
   }).join('\n');
 }
 
-async function ask(system, userText, format) {
+async function ask(system, userText, format, requestOptions = {}) {
   const model = currentModel();
   const fallback = SUPPORTS_FALLBACK.includes(model)
     ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } // se recusar, a API tenta outro modelo
@@ -58,7 +58,7 @@ async function ask(system, userText, format) {
     ...fallback,
     system,
     messages: [{ role: 'user', content: userText }],
-  });
+  }, requestOptions);
   if (response.stop_reason === 'refusal') {
     throw new Error('A IA não quis responder a esta conversa.');
   }
@@ -239,6 +239,7 @@ Proteções disponíveis: ${context.protecoes.join(', ') || 'nenhuma'}.
 Considere a conversa inteira; o cliente pode ter mudado de ideia (vale o mais recente). Nunca invente: se não foi dito, deixe vazio.`,
     transcriptText,
     LION_SCHEMA,
+    { timeout: 20000, maxRetries: 1 }, // o Lion responde na hora: se a IA demorar, a conversa vai para um atendente
   );
   return JSON.parse(text);
 }

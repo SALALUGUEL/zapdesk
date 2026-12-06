@@ -11,6 +11,7 @@ import '../core/sessions.js';    // 008
 import '../contracts/store.js';  // 009, 010
 import './suggested-prices.js';  // 011
 import './dashboard.js';         // 012
+import { sweepExpired } from './reservations.js';
 
 try {
   runMigrations();
@@ -18,3 +19,8 @@ try {
   // Não derruba o atendimento: o módulo comercial fica indisponível até corrigir
   console.error('ERRO nas migrações do módulo comercial:', err);
 }
+
+// Aprovação vencida vira "expirada" e libera a vaga (além da checagem em cada ação). unref: não segura o processo.
+setInterval(() => {
+  try { sweepExpired(); } catch (err) { console.error('Lion: validade das aprovações:', err.message); }
+}, 5 * 60 * 1000).unref();

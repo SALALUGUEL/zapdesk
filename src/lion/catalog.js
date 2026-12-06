@@ -163,14 +163,21 @@ const cents = (v, field, { allowNull = true } = {}) => {
 };
 const txt = (v, max = 200) => (v == null ? null : String(v).trim().slice(0, max) || null);
 
-export function saveCategory(companyId, id, b) {
-  const row = db.prepare('SELECT id FROM vehicle_categories WHERE id = ? AND company_id = ?').get(Number(id), companyId);
+/** Campos que não vierem na requisição ficam como estão (não zera diária, não reativa o que estava inativo). */
+const definidos = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v !== undefined));
+
+export function saveCategory(companyId, id, body) {
+  const row = db.prepare('SELECT * FROM vehicle_categories WHERE id = ? AND company_id = ?').get(Number(id), companyId);
   if (!row) throw new PricingError('NAO_ENCONTRADO', 'Categoria não encontrada');
+  const b = { ...row, ...definidos(body) };
   db.prepare('UPDATE vehicle_categories SET name = COALESCE(?, name), daily_cents = ?, extra_km_cents = ?, passengers = ?, active = ? WHERE id = ?')
     .run(txt(b.name, 80), cents(b.daily_cents, 'diária'), cents(b.extra_km_cents, 'km excedente'), b.passengers ? Number(b.passengers) : null, b.active === false || b.active === 0 ? 0 : 1, row.id);
 }
 
-export function saveModel(companyId, id, b) {
+export function saveModel(companyId, id, body) {
+  const cur = id ? db.prepare('SELECT * FROM vehicle_models WHERE id = ? AND company_id = ?').get(Number(id), companyId) : null;
+  if (id && !cur) throw new PricingError('NAO_ENCONTRADO', 'Veículo não encontrado');
+  const b = cur ? { ...cur, ...definidos(body) } : (body || {}); // campos não enviados ficam como estão
   const cat = db.prepare('SELECT id FROM vehicle_categories WHERE id = ? AND company_id = ?').get(Number(b.category_id), companyId);
   if (!cat) throw new PricingError('CATEGORIA_INVALIDA', 'Escolha a categoria');
   if (!txt(b.brand) || !txt(b.model)) throw new PricingError('VALOR_OBRIGATORIO', 'Informe marca e modelo');
@@ -212,9 +219,10 @@ export function saveKmPrices(companyId, categoryId, modelId, prices) {
   })();
 }
 
-export function saveProtection(companyId, code, b) {
+export function saveProtection(companyId, code, body) {
   const pl = db.prepare('SELECT * FROM protection_plans WHERE company_id = ? AND code = ?').get(companyId, String(code));
   if (!pl) throw new PricingError('NAO_ENCONTRADO', 'Proteção não encontrada');
+  const b = { ...pl, ...definidos(body) }; // campos não enviados ficam como estão (inclusive ativo/inativo)
   const s = pricingSettings(companyId);
   const ppm = Math.round(Number(b.rate_ppm));
   if (!Number.isFinite(ppm) || ppm < s.protection_min_ppm || ppm > s.protection_max_ppm) {

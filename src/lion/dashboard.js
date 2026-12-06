@@ -105,6 +105,7 @@ export function dashboard(cid, opts = {}, nowS = Math.floor(Date.now() / 1000)) 
       FROM reservation_requests WHERE company_id = ?`).get(cid),
     contratos_sem_aceite: db.prepare("SELECT COUNT(*) AS n FROM contracts WHERE company_id = ? AND status = 'emitido'").get(cid).n,
     docs_para_conferir: db.prepare("SELECT COUNT(*) AS n FROM customer_documents WHERE company_id = ? AND status IN ('recebido','em_validacao')").get(cid).n,
+    pagamentos_a_conciliar: db.prepare("SELECT COUNT(*) AS n FROM payments WHERE company_id = ? AND status = 'pago_a_conciliar'").get(cid).n,
   };
 
   const origemNome = { atendente: 'Atendente', lion: 'Lion (IA)', site: 'Site' };

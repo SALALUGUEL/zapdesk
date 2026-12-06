@@ -35,7 +35,8 @@ before(async () => {
   ct = await import('../src/contracts/store.js');
   for (const [id, name] of [[1, 'Admin'], [2, 'Atendente'], [3, 'Gerente']]) db.prepare("INSERT OR IGNORE INTO users (id, name, username, password_hash, role) VALUES (?, ?, ?, 'x', 'agent')").run(id, name, `u${id}`);
   const popular = db.prepare("SELECT id FROM vehicle_categories WHERE company_id = 1 AND code = 'popular'").get().id;
-  modelId = cat.saveModel(1, null, { category_id: popular, brand: 'Fiat', model: 'Mobi', year: 2025, market_value_cents: 7000000, daily_cents: 15000 });
+  // 50 carros: estes testes tratam de contratos; as vagas da categoria têm testes próprios (lion-correcoes)
+  modelId = cat.saveModel(1, null, { category_id: popular, brand: 'Fiat', model: 'Mobi', year: 2025, market_value_cents: 7000000, daily_cents: 15000, units: 50 });
   cat.saveKmPrices(1, popular, 0, { 1: 0, 100: 2000, 300: 4000, 1000: 7000 });
   cust = crm.createCustomer(1, agent, { name: 'Maria <b>Contrato</b>', doc: '52998224725', street: 'Rua A', number: '1', city: 'Cuiabá', state: 'MT', cnh_number: '01234567890', cnh_expires: '2030-01-01' });
 });

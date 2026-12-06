@@ -23,9 +23,9 @@ export function lionRouter({ auth, sendText, recordOutgoing }) {
   const cid = (req) => companyOf(req.user);
   const wrap = (fn) => async (req, res) => {
     try { res.json(await fn(req, res)); } catch (err) {
-      const status = err.status || 400;
-      if (status >= 500 || !err.code) console.error('Comercial:', err);
-      res.status(status).json({ error: err.message || 'Erro', code: err.code || null });
+      const out = errorPayload(err);
+      if (out.status >= 500) console.error('Comercial:', err);
+      res.status(out.status).json(out.body);
     }
   };
   const perm = (p) => (req, res, next) => { try { requirePerm(actor(req), p); next(); } catch (err) { res.status(403).json({ error: err.message, code: err.code }); } };
@@ -34,7 +34,7 @@ export function lionRouter({ auth, sendText, recordOutgoing }) {
   r.get('/dashboard', auth, perm('painel.ver'), wrap((req) => dashboard(cid(req), { period: req.query.period, from: req.query.from, to: req.query.to })));
 
   // ----- catálogo e preços -----
-  r.get('/catalog', auth, perm('reservas.ver'), wrap((req) => ({ ...catalog.getCatalog(cid(req)), payments: pay.paymentStatus(cid(req)), lion: { ...lionSettings(cid(req)), ai: aiEnabled() }, my_permissions: [...userPermissions(req.user)] })));
+  r.get('/catalog', auth, perm('reservas.ver'), wrap((req) => ({ ...catalogFor(cid(req), req.user), payments: pay.paymentStatus(cid(req)), lion: { ...lionSettings(cid(req)), ai: aiEnabled() }, my_permissions: [...userPermissions(req.user)] })));
   r.put('/categories/:id', auth, perm('precos.gerenciar'), wrap((req) => { catalog.saveCategory(cid(req), req.params.id, req.body || {}); audit(cid(req), { type: 'user', id: req.user.id }, 'precos.categoria', 'category', req.params.id); return { ok: true }; }));
   r.post('/models', auth, perm('precos.gerenciar'), wrap((req) => { const id = catalog.saveModel(cid(req), null, req.body || {}); audit(cid(req), { type: 'user', id: req.user.id }, 'precos.veiculo_criado', 'model', id); return { id }; }));
   r.put('/models/:id', auth, perm('precos.gerenciar'), wrap((req) => { catalog.saveModel(cid(req), req.params.id, req.body || {}); audit(cid(req), { type: 'user', id: req.user.id }, 'precos.veiculo', 'model', req.params.id); return { ok: true }; }));
@@ -51,7 +51,7 @@ export function lionRouter({ auth, sendText, recordOutgoing }) {
     if (b.payment_provider != null) {
       if (req.user.role !== 'admin') throw Object.assign(new Error('Apenas administradores'), { status: 403 });
       const p = String(b.payment_provider);
-      if (p !== 'desativado' && !pay.ADAPTERS[p]) throw Object.assign(new Error('Gateway desconhecido'), { code: 'VALOR_INVALIDO' });
+      if (p !== 'desativado' && !Object.hasOwn(pay.ADAPTERS, p)) throw Object.assign(new Error('Gateway desconhecido'), { code: 'VALOR_INVALIDO' });
       setCompanySetting(cid(req), 'payment_provider', p);
     }
     if (b.lion_enabled != null || b.lion_department_id != null || b.lion_default_km != null) {
@@ -96,7 +96,7 @@ export function lionRouter({ auth, sendText, recordOutgoing }) {
   // Envia a cotação (texto) para o cliente pelo WhatsApp da conversa ligada ao pedido
   r.post('/reservations/:id/send', auth, perm('reservas.criar'), wrap(async (req) => {
     const d = resv.requestDetail(cid(req), req.params.id);
-    if (!d.chat_id) throw Object.assign(new Error('Este pedido não está ligado a uma conversa do WhatsApp'), { code: 'SEM_CONVERSA' });
+    if (!d.chat_id || !resv.isIndividualChat(d.chat_id)) throw Object.assign(new Error('Este pedido não está ligado a uma conversa do WhatsApp'), { code: 'SEM_CONVERSA' });
     const text = proposalText(d);
     const sent = await sendText(d.chat_id, text);
     recordOutgoing(d.chat_id, sent, text, req.user);
@@ -116,6 +116,26 @@ export function lionRouter({ auth, sendText, recordOutgoing }) {
     return { ok: true };
   }));
   return r;
+}
+
+/**
+ * Resposta de erro da API. Erro previsto (código de negócio ou 4xx) mostra a mensagem;
+ * o resto vira "erro interno" sem detalhes para quem está do lado de fora.
+ */
+export function errorPayload(err) {
+  const code = typeof err?.code === 'string' ? err.code : null;
+  const status = Number(err?.status);
+  const previsto = (code && /^[A-Z][A-Z0-9_]+$/.test(code) && !/^(SQLITE_|ERR_)/.test(code)) || (status >= 400 && status < 500);
+  if (!previsto) return { status: 500, body: { error: 'Erro interno. Tente de novo; se continuar, fale com o suporte.', code: 'ERRO_INTERNO' } };
+  return { status: status >= 400 ? status : 400, body: { error: err.message, code } };
+}
+
+const CUSTOS = ['acquisition_cents', 'monthly_cost_cents', 'market_value_cents'];
+/** Catálogo para quem consulta preços: custos e valor de mercado do veículo só para quem edita preços. */
+export function catalogFor(companyId, user) {
+  const completo = catalog.getCatalog(companyId);
+  if (userPermissions(user).has('precos.gerenciar')) return completo;
+  return { ...completo, models: completo.models.map((m) => Object.fromEntries(Object.entries(m).filter(([k]) => !CUSTOS.includes(k)))) };
 }
 
 /** Webhook dos gateways: sem login, validado por assinatura. Precisa do corpo bruto (req.rawBody). */

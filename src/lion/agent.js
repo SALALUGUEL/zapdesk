@@ -11,8 +11,11 @@ import { linkReservation } from '../crm/customers.js';
 // Regras (não negociáveis):
 //  - Preço vem SEMPRE da tabela cadastrada (quoteFromCatalog). A IA só entende
 //    o que o cliente pediu (datas, opção, km, proteção); ela não escreve valores.
+//  - Só oferece categorias com carro livre no período.
+//  - Antes de criar o pedido, refaz o preço e a disponibilidade: se mudou, mostra de novo.
+//  - Uma mensagem por vez em cada conversa (fila), para não criar dois pedidos.
 //  - O Lion cria o PEDIDO de reserva, que fica aguardando um funcionário.
-//    Ele nunca confirma disponibilidade, nunca aprova e nunca libera pagamento.
+//    Ele nunca aprova, nunca libera pagamento.
 //  - Se um atendente assumir a conversa, o Lion para na hora.
 //  - Qualquer dúvida/erro: passa para um atendente.
 // ---------------------------------------------------------------------------
@@ -32,7 +35,8 @@ migration('006_lion_agent', (d) => {
 export const LION_AUTHOR = '🦁 Lion';
 const MAX_TURNS = 14;
 const IDLE_SECONDS = 3 * 3600;
-const COMPANY = 1; // conversas ainda não têm empresa própria (instalação de uma empresa)
+// Conversas ainda não têm empresa própria: o Lion atende a empresa 1 (uma instalação = uma empresa).
+const COMPANY = 1;
 const TZ_OFFSET = '-04:00'; // Cuiabá (sem horário de verão)
 const DEFAULT_TIME = '10:00';
 const nowS = () => Math.floor(Date.now() / 1000);
@@ -58,10 +62,17 @@ export const hasSession = (chatId) => !!db.prepare('SELECT 1 FROM lion_sessions 
 // ---------- datas ----------
 const ymdNow = () => new Date(Date.now() - 4 * 3600000).toISOString().slice(0, 10);
 const WEEK = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
-function toTs(date, time) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return null;
-  const t = /^\d{2}:\d{2}$/.test(time || '') ? time : DEFAULT_TIME;
-  const ms = Date.parse(`${date}T${t}:00${TZ_OFFSET}`);
+
+/** Data AAAA-MM-DD + hora HH:MM de Cuiabá → segundos. Data que não existe (ex.: 31/02) → null. */
+export function toTs(date, time) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date || ''));
+  if (!m) return null;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const check = new Date(Date.UTC(y, mo - 1, d));
+  if (check.getUTCFullYear() !== y || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d) return null;
+  const hm = /^(\d{2}):(\d{2})$/.exec(String(time || ''));
+  const hora = hm && Number(hm[1]) <= 23 && Number(hm[2]) <= 59 ? `${hm[1]}:${hm[2]}` : DEFAULT_TIME;
+  const ms = Date.parse(`${m[0]}T${hora}:00${TZ_OFFSET}`);
   return Number.isFinite(ms) ? Math.floor(ms / 1000) : null;
 }
 const fmtTs = (s) => new Date(s * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ' às');
@@ -84,18 +95,26 @@ function periodLine(s) {
   return `📅 Retirada: *${fmtTs(s.start_at)}*\n📅 Devolução: *${fmtTs(s.end_at)}*${s.default_time ? `\n_(considerei ${DEFAULT_TIME} onde você não disse o horário; se for outro, me avise)_` : ''}`;
 }
 
-/** Veículos ativos: o mais barato de cada categoria (até 6 opções). */
+/** Erros de preço que só querem dizer "este veículo não serve para este pacote": o Lion pula o veículo. Os demais sobem. */
+const SEM_PRECO = new Set(['DIARIA_NAO_CONFIGURADA', 'PACOTE_KM_NAO_CONFIGURADO', 'PACOTE_KM_INVALIDO', 'KM_LIVRE_MINIMO', 'VALOR_MERCADO_AUSENTE']);
+/** Pacote de km que este carro não aceita: o Lion pede outro. */
+const PACOTE_RECUSADO = new Set(['PACOTE_KM_INVALIDO', 'PACOTE_KM_NAO_CONFIGURADO']);
+
+/** Opções para o cliente: o veículo mais barato de cada categoria COM carro livre no período (até 6). */
 function vehicleOptions(companyId, s, kmPkg) {
   const models = db.prepare(`SELECT m.*, c.name AS category_name, c.position FROM vehicle_models m JOIN vehicle_categories c ON c.id = m.category_id
     WHERE m.company_id = ? AND m.active = 1 AND c.active = 1 ORDER BY c.position, COALESCE(m.daily_cents, c.daily_cents)`).all(companyId);
   const seen = new Set(); const out = [];
   for (const m of models) {
     if (seen.has(m.category_id)) continue;
+    if (!resv.availability(companyId, { categoryId: m.category_id, startAt: s.start_at, endAt: s.end_at }).ok) continue;
     try {
       const q = resv.quote(companyId, { type: 'lion' }, { model_id: m.id, start_at: s.start_at, end_at: s.end_at, km_package: kmPkg });
       seen.add(m.category_id);
       out.push({ model_id: m.id, label: `${m.category_name} — ${m.brand} ${m.model} ou similar`, total: q.totalCents, days: q.days });
-    } catch { /* sem preço para este pacote/veículo: não oferece */ }
+    } catch (err) {
+      if (!SEM_PRECO.has(err.code)) throw err; // erro de verdade não é escondido
+    }
     if (out.length >= 6) break;
   }
   return out;
@@ -124,11 +143,15 @@ function quoteText(q, s, protections) {
   return lines.filter((l) => l !== null).join('\n');
 }
 
+/** Últimas mensagens da conversa (as mais RECENTES, em ordem de leitura). */
 function transcript(chatId, since) {
-  return db.prepare(`SELECT from_me, author, body FROM messages WHERE chat_id = ? AND ts >= ? AND type IN ('text') AND body IS NOT NULL ORDER BY ts LIMIT 60`)
+  return db.prepare(`SELECT from_me, author, body FROM messages WHERE chat_id = ? AND ts >= ? AND type IN ('text') AND body IS NOT NULL ORDER BY ts DESC LIMIT 60`)
     .all(chatId, since - 5)
+    .reverse()
     .map((m) => `${m.from_me ? 'Lion' : 'Cliente'}: ${String(m.body).slice(0, 600)}`).join('\n');
 }
+
+const listProtections = (companyId) => db.prepare('SELECT code, name FROM protection_plans WHERE company_id = ? AND active = 1 ORDER BY rate_ppm').all(companyId);
 
 const YES = /^\s*(sim|s|pode|pode sim|ok|okay|confirmo|confirmar|isso|fechado|quero|manda|pode enviar|perfeito|beleza|blz|👍)[\s.!]*$/i;
 const HUMAN = /\b(atendente|humano|pessoa|falar com voc[eê]s|reclama[cç][aã]o)\b/i;
@@ -143,6 +166,16 @@ const HUMAN = /\b(atendente|humano|pessoa|falar com voc[eê]s|reclama[cç][aã]o
  *  release(chatId)     — devolve a conversa para a fila do setor e avisa a equipe
  */
 export function createLion({ send, extract, note, aiOn, hold = () => {}, release = () => {} }) {
+  // Uma mensagem por vez em cada conversa: a IA demora, e sem fila duas mensagens podiam criar dois pedidos.
+  const filas = new Map();
+  function emFila(chatId, tarefa) {
+    const atual = (filas.get(chatId) || Promise.resolve()).then(tarefa);
+    const cauda = atual.catch(() => {});
+    filas.set(chatId, cauda);
+    cauda.then(() => { if (filas.get(chatId) === cauda) filas.delete(chatId); });
+    return atual;
+  }
+
   const handoff = async (chatId, text, why) => {
     endSession(chatId);
     note(chatId, `🦁 Lion passou a conversa para um atendente${why ? ` (${why})` : ''}`);
@@ -150,8 +183,32 @@ export function createLion({ send, extract, note, aiOn, hold = () => {}, release
     try { await send(chatId, text); } catch (err) { console.error('Lion: falha ao enviar:', err.message); }
   };
 
+  /** Mostra as opções disponíveis (ou passa para um atendente, se não há nenhuma). */
+  async function offerOptions(chat, s, intro = null) {
+    const st = s.state;
+    const km = st.km || lionSettings().default_km;
+    st.options = vehicleOptions(s.company_id, st, km);
+    if (!st.options.length) { await handoff(chat.id, 'Vou pedir para um atendente montar a sua cotação. Aguarde um momento, por favor. 🙂', 'sem veículo disponível nas datas'); return true; }
+    s.step = 'veiculo'; saveSession(s);
+    const days = st.options[0].days;
+    await send(chat.id, [
+      ...(intro ? [intro, ''] : []),
+      periodLine(st),
+      `🗓️ ${days} diária${days > 1 ? 's' : ''} · 🛣️ ${KM_PACKAGES[km]?.label || km}`,
+      '',
+      'Estas são as opções (valor total, sem proteção):',
+      ...st.options.map((o, i) => `*${i + 1}* - ${o.label}: *${brl(o.total)}*`),
+      '',
+      'Responda com o *número* da opção que prefere.',
+    ].join('\n'));
+    return true;
+  }
+
   /** Começa a cotação (chamado quando o cliente escolhe o setor do Lion). Devolve true se o Lion assumiu. */
-  async function start(chat, deptId = null) {
+  function start(chat, deptId = null) {
+    return emFila(chat.id, () => startNow(chat, deptId));
+  }
+  async function startNow(chat, deptId) {
     const cfg = lionSettings();
     if (!cfg.enabled || !aiOn() || String(chat.id).endsWith('@g.us')) return false;
     hold(chat.id, deptId);
@@ -168,7 +225,10 @@ export function createLion({ send, extract, note, aiOn, hold = () => {}, release
   }
 
   /** Trata uma mensagem do cliente. Devolve true se o Lion respondeu (o robô do menu não deve fazer mais nada). */
-  async function handle(chat, message) {
+  function handle(chat, message) {
+    return emFila(chat.id, () => handleNow(chat, message));
+  }
+  async function handleNow(chat, message) {
     const s = getSession(chat.id);
     if (!s) { if (chat.bot_state === 'lion') release(chat.id); return false; } // sessão perdida: não deixa a conversa sumir da fila
     if (chat.bot_state !== 'lion') { endSession(chat.id); return false; } // conversa reaberta ou mudou de mãos
@@ -181,7 +241,7 @@ export function createLion({ send, extract, note, aiOn, hold = () => {}, release
     s.turns += 1;
     if (s.turns > MAX_TURNS) { await handoff(chat.id, T.handoff, 'conversa longa'); return true; }
     const st = s.state;
-    const protections = db.prepare('SELECT code, name FROM protection_plans WHERE company_id = ? AND active = 1 ORDER BY rate_ppm').all(s.company_id);
+    const protections = listProtections(s.company_id);
 
     try {
       // Respostas simples sem gastar IA: número da opção e "sim"
@@ -214,22 +274,12 @@ export function createLion({ send, extract, note, aiOn, hold = () => {}, release
       if (st.end_at - st.start_at > 90 * 86400) { await handoff(chat.id, T.tooLong, 'período longo'); return true; }
       const km = st.km || lionSettings().default_km;
 
-      // 2) veículo
-      if (!st.model_id) {
-        st.options = vehicleOptions(s.company_id, st, km);
-        if (!st.options.length) { await handoff(chat.id, 'Vou pedir para um atendente montar a sua cotação. Aguarde um momento, por favor. 🙂', 'sem veículos com preço cadastrado'); return true; }
-        s.step = 'veiculo'; saveSession(s);
-        const days = st.options[0].days;
-        await send(chat.id, [
-          periodLine(st),
-          `🗓️ ${days} diária${days > 1 ? 's' : ''} · 🛣️ ${KM_PACKAGES[km]?.label || km}`,
-          '',
-          'Estas são as opções (valor total, sem proteção):',
-          ...st.options.map((o, i) => `*${i + 1}* - ${o.label}: *${brl(o.total)}*`),
-          '',
-          'Responda com o *número* da opção que prefere.',
-        ].join('\n'));
-        return true;
+      // 2) veículo: só categorias com carro livre no período
+      if (!st.model_id) return await offerOptions(chat, s);
+      const escolhido = db.prepare('SELECT category_id FROM vehicle_models WHERE id = ? AND company_id = ?').get(st.model_id, s.company_id);
+      if (!escolhido || !resv.availability(s.company_id, { categoryId: escolhido.category_id, startAt: st.start_at, endAt: st.end_at }).ok) {
+        st.model_id = null;
+        return await offerOptions(chat, s, 'Esse carro não tem disponibilidade nessas datas. Veja as outras opções:');
       }
 
       // 3) resumo e confirmação
@@ -238,10 +288,10 @@ export function createLion({ send, extract, note, aiOn, hold = () => {}, release
         q = resv.quote(s.company_id, { type: 'lion' }, { model_id: st.model_id, start_at: st.start_at, end_at: st.end_at, km_package: km, protection: st.protection || null });
       } catch (err) {
         if (err.code === 'KM_LIVRE_MINIMO') { st.km = null; saveSession(s); await send(chat.id, `${err.message}. Escolha 100, 300 ou 1.000 km por dia. 🙂`); return true; }
-        if (err.code === 'PACOTE_KM_INVALIDO' || /km/i.test(err.message)) { st.km = null; saveSession(s); await send(chat.id, 'Esse pacote de quilometragem não está disponível para este carro. Pode escolher outro (100, 300 ou 1.000 km por dia)?'); return true; }
+        if (PACOTE_RECUSADO.has(err.code)) { st.km = null; saveSession(s); await send(chat.id, 'Esse pacote de quilometragem não está disponível para este carro. Pode escolher outro (100, 300 ou 1.000 km por dia)?'); return true; }
         throw err;
       }
-      st.km = km; s.step = 'confirmar'; saveSession(s);
+      st.km = km; st.quoted_total = q.totalCents; s.step = 'confirmar'; saveSession(s);
       await send(chat.id, quoteText(q, st, protections));
       return true;
     } catch (err) {
@@ -251,21 +301,40 @@ export function createLion({ send, extract, note, aiOn, hold = () => {}, release
     }
   }
 
+  /** Cria o pedido. Antes, refaz preço e disponibilidade (podem ter mudado desde a cotação). */
   async function finish(chat, s) {
     const st = s.state;
+    const km = st.km || lionSettings().default_km;
+    const protections = listProtections(s.company_id);
+    const fresh = resv.quote(s.company_id, { type: 'lion' }, { model_id: st.model_id, start_at: st.start_at, end_at: st.end_at, km_package: km, protection: st.protection || null });
+    if (st.quoted_total != null && fresh.totalCents !== st.quoted_total) {
+      st.quoted_total = fresh.totalCents; s.step = 'confirmar'; saveSession(s);
+      await send(chat.id, `Os valores foram atualizados desde a cotação. Veja a versão atual:\n\n${quoteText(fresh, st, protections)}`);
+      return true;
+    }
+    if (!resv.availability(s.company_id, { categoryId: fresh.vehicle.category_id, startAt: st.start_at, endAt: st.end_at }).ok) {
+      st.model_id = null;
+      return await offerOptions(chat, s, 'Esse carro acabou de ficar indisponível nessas datas. Veja as opções atuais:');
+    }
     const c = db.prepare('SELECT * FROM chats WHERE id = ?').get(chat.id) || chat;
-    const r = resv.createRequest(s.company_id, { type: 'lion' }, {
-      customer_name: c.name || `+${c.phone || String(c.id).split('@')[0]}`,
-      customer_phone: c.phone || null, customer_doc: c.doc || null, customer_email: c.email || null, chat_id: c.id,
-      model_id: st.model_id, start_at: st.start_at, end_at: st.end_at, km_package: st.km, protection: st.protection || null,
-      notes: 'Cotação feita pelo Lion no WhatsApp',
-    });
-    try { linkReservation(s.company_id, { type: 'lion' }, r.id); } catch (err) { console.error('Lion: vínculo CRM:', err.message); }
-    endSession(chat.id);
-    audit(s.company_id, { type: 'lion' }, 'lion.pedido_criado', 'reservation', r.id, { chat: chat.id });
-    note(chat.id, `🦁 Lion criou o pedido de reserva ${r.code} (${brl(r.total_cents)}) — aguardando aprovação`);
+    const pedido = db.transaction(() => {
+      // Só cria se a conversa ainda estiver aguardando a confirmação; criar e encerrar a sessão são uma coisa só
+      if (!db.prepare("SELECT 1 FROM lion_sessions WHERE chat_id = ? AND step = 'confirmar'").get(chat.id)) return null;
+      const novo = resv.createRequest(s.company_id, { type: 'lion' }, {
+        customer_name: c.name || `+${c.phone || String(c.id).split('@')[0]}`,
+        customer_phone: c.phone || null, customer_doc: c.doc || null, customer_email: c.email || null, chat_id: c.id,
+        model_id: st.model_id, start_at: st.start_at, end_at: st.end_at, km_package: km, protection: st.protection || null,
+        notes: 'Cotação feita pelo Lion no WhatsApp',
+      });
+      endSession(chat.id);
+      return novo;
+    })();
+    if (!pedido) return true; // outra mensagem já cuidou desta conversa
+    try { linkReservation(s.company_id, { type: 'lion' }, pedido.id); } catch (err) { console.error('Lion: vínculo CRM:', err.message); }
+    audit(s.company_id, { type: 'lion' }, 'lion.pedido_criado', 'reservation', pedido.id, { code: pedido.code });
+    note(chat.id, `🦁 Lion criou o pedido de reserva ${pedido.code} (${brl(pedido.total_cents)}) — aguardando aprovação`);
     release(chat.id);
-    await send(chat.id, `Pronto! ✅ Seu pedido *${r.code}* foi enviado para a nossa equipe.\nAssim que confirmarmos a disponibilidade, um atendente continua com você por aqui.\n\n_Os valores só ficam garantidos depois da confirmação da equipe._`).catch((err) => console.error('Lion: falha ao enviar:', err.message));
+    await send(chat.id, `Pronto! ✅ Seu pedido *${pedido.code}* foi enviado para a nossa equipe.\nAssim que confirmarmos a disponibilidade, um atendente continua com você por aqui.\n\n_Os valores só ficam garantidos depois da confirmação da equipe._`).catch((err) => console.error('Lion: falha ao enviar:', err.message));
     return true;
   }
 

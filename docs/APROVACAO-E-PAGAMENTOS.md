@@ -1,6 +1,6 @@
 # Reservas, aprovação humana e pagamentos
 
-Código: `src/lion/reservations.js`, `src/lion/payments.js`. Testes: `test/reservations.test.js`.
+Código: `src/lion/reservations.js`, `src/lion/payments.js`. Testes: `test/reservations.test.js`, `test/lion-correcoes.test.js`.
 
 ## Fluxo obrigatório
 
@@ -17,34 +17,84 @@ SOLICITAÇÃO ─► ANÁLISE HUMANA ─► APROVAÇÃO ─► LIBERAÇÃO DO CH
 | `em_analise` | funcionário ("devolver para revisão") |
 | `docs_pendentes` | funcionário ("pedir documentos") |
 | `correcao` | funcionário ("pedir correção") |
-| `aprovada` | **somente** funcionário com `reservas.aprovar` |
-| `aguardando_pagamento` | funcionário com `pagamentos.liberar` (checkout liberado) |
-| `confirmada` | **somente** o webhook do gateway, validado |
-| `rejeitada` / `cancelada` | funcionário |
+| `aprovada` | **somente** funcionário com `reservas.aprovar`. Ocupa uma vaga da categoria no período |
+| `aguardando_pagamento` | funcionário com `pagamentos.liberar` (checkout liberado). Continua ocupando a vaga |
+| `confirmada` | **somente** o webhook do gateway, validado. Ocupa a vaga |
+| `rejeitada` | funcionário com `reservas.aprovar` |
+| `cancelada` | quem criou o pedido ou quem tem `reservas.aprovar`. Também pelo webhook, quando um pagamento confirmado é estornado |
+| `expirada` | **automático**: a validade da aprovação venceu (regra 8) |
 
 ## Regras garantidas no código (e testadas)
 
-1. **O Lion não decide.** `decide()` exige ator do tipo `user` com a permissão `reservas.aprovar`. A permissão está em `HUMAN_ONLY` e nunca é concedida ao Lion.
-2. **Justificativa obrigatória** em toda decisão. Fica gravada com usuário, data e hora, versão e situação anterior e nova (`reservation_events` e `audit_log`).
-3. **Congelamento:** ao aprovar, ficam gravados `approved_version`, `approved_hash` (SHA-256 da proposta) e `approved_total_cents`.
+1. **O Lion não decide.** `decide()` exige ator do tipo `user` com a permissão `reservas.aprovar`. A permissão está em `HUMAN_ONLY` e nunca é concedida ao Lion. O Lion também não cancela pedidos.
+2. **Justificativa obrigatória** (mínimo 3 caracteres) em toda decisão e em todo cancelamento. Fica gravada com usuário, data e hora, versão e situação anterior e nova (`reservation_events` e `audit_log`).
+3. **Congelamento:** ao aprovar, ficam gravados `approved_version`, `approved_hash` (SHA-256 da proposta), `approved_total_cents` e `approval_expires_at`.
 4. **Alteração depois da aprovação:** gera uma nova versão, derruba a aprovação, cancela links de pagamento abertos e volta para `solicitada`. O Lion não pode alterar uma proposta aprovada.
-5. **Checkout bloqueado** se o pedido não estiver aprovado, se a versão ou o hash mudaram, ou se a validade da aprovação (padrão 48h) venceu.
-6. **Valor cobrado = total aprovado**, nunca um valor vindo do navegador.
-7. **Comprovante do cliente não confirma nada.** Não existe rota que confirme pagamento manualmente.
+5. **Disponibilidade por categoria, sem placa.** O pedido não tem placa nem carro específico: qualquer carro ativo da categoria serve. A capacidade da categoria é a soma de `units` dos modelos ativos. Ao aprovar, o sistema soma as vagas ocupadas no período: pedidos `aprovada` e `aguardando_pagamento` dentro da validade, e `confirmada`. Se não houver vaga livre, a aprovação dá `SEM_DISPONIBILIDADE`. Período que termina no mesmo instante em que outro começa não conflita. Pedido só aguardando análise não ocupa vaga. O checkout confere a vaga de novo.
+6. **Checkout só abre** para a versão aprovada, dentro da validade e com vaga livre. Há no máximo **um link de cobrança aberto por pedido** (índice único no banco). Clique duplicado enquanto o link ainda está sendo criado recebe `CHECKOUT_EM_ANDAMENTO`. Depois de criado, a chamada devolve o mesmo link.
+7. **Valor cobrado = total aprovado**, nunca um valor vindo do navegador.
+8. **Validade.** A aprovação vale pela validade da proposta (`validity_hours` da cotação, padrão 48 h). Vencida, o pedido vira `expirada` e as cobranças abertas são canceladas. Isso roda a cada 5 minutos e também antes de decisões, cancelamentos, checkouts, webhooks e listagens. Depois disso, o checkout dá `APROVACAO_EXPIRADA`. Pedido `confirmada` não expira.
+9. **Dinheiro sem pedido ativo vai para conciliação.** Pagamento que chega para pedido que não está aguardando pagamento não confirma nada (ver "Conciliação").
+10. **Comprovante do cliente não confirma nada.** Não existe rota que confirme pagamento manualmente.
 
 ## Webhook de pagamento
 
-`POST /api/payments/webhook/:provider` (sem login)
+`POST /api/payments/webhook/:provider` (sem login). A assinatura vai no cabeçalho `X-Signature`.
 
 Validações, nesta ordem:
-1. Provedor existe e está habilitado.
-2. **Assinatura** HMAC-SHA256 do corpo bruto, comparada em tempo constante.
-3. **Idempotência:** `(provider, event_id)` único em `payment_events`. Evento repetido não é reprocessado.
-4. A cobrança (`provider_ref`) existe.
-5. O **valor** é igual ao da cobrança.
-6. A cobrança é da **versão aprovada** e o pedido está `aguardando_pagamento`.
+1. Provedor existe e está habilitado (senão `404`).
+2. **Assinatura** HMAC-SHA256 do corpo bruto, comparada em tempo constante (senão `401`).
+3. Evento com identificador e referência da cobrança (senão `400`).
+4. **Idempotência:** `(provider, event_id)` é único em `payment_events`. Evento repetido devolve o resultado anterior e não é reprocessado.
+5. A cobrança (`provider_ref`) existe (senão `pagamento_desconhecido`).
 
-Só então: pagamento `pago` → pedido `confirmada` (evento do ator `gateway`).
+Depois, o resultado depende do evento e da situação atual da cobrança e do pedido. A resposta é `200` com `{ok, result}`.
+
+| Evento | Situação da cobrança | Situação do pedido | Resultado | O que acontece |
+|---|---|---|---|---|
+| pago | pendente, valor igual, versão aprovada | aguardando pagamento | `confirmado` | cobrança `pago`; pedido `confirmada` |
+| pago | pendente, valor diferente | qualquer | `valor_divergente` | nada muda; cobrança continua aberta; aviso ao financeiro |
+| pago | pendente, falhou ou cancelado | não aguardando pagamento, ou versão mudou | `pago_a_conciliar` | cobrança `pago_a_conciliar`; **pedido não é confirmado**; aviso ao financeiro |
+| pago | já pago, reembolsado ou em conciliação | qualquer | `pagamento_<situação>` | nada muda |
+| falhou | pendente | qualquer | `falhou` | cobrança `falhou` |
+| reembolsado | pago | confirmada | `reembolsado` | cobrança `reembolsado`; pedido vira `cancelada` e a vaga volta |
+| reembolsado | pago | outra | `reembolsado` | só a cobrança muda |
+| reembolsado | pago_a_conciliar | qualquer | `reembolsado` | fecha a pendência; pedido não muda |
+| outro | qualquer | qualquer | `ignorado` | nada muda |
+
+## Conciliação (dinheiro sem pedido ativo)
+
+Quando o dinheiro chega para um pedido que não está aguardando pagamento (cancelado, expirado ou com proposta alterada), a cobrança vira `pago_a_conciliar` e:
+- quem tem `pagamentos.liberar` recebe um aviso com o código do pedido;
+- o painel mostra o número em **Agora → Pagamentos a conciliar**.
+
+A reserva **não é confirmada** por isso. A equipe decide, no painel do gateway:
+- **devolver ao cliente**: o estorno chega pelo webhook, a cobrança vira `reembolsado` e a pendência é fechada;
+- **manter o dinheiro**: o pedido cancelado ou expirado não volta sozinho. Para atender o cliente, é preciso criar um novo pedido e aprovar.
+
+Limite conhecido: não há botão para marcar uma cobrança como conciliada sem estorno. Para achar o pedido, busque pelo código na lista de reservas.
+
+## Códigos de erro
+
+Toda resposta de erro tem `{ "error": "mensagem", "code": "CODIGO" }`.
+
+| Código | HTTP | Quando |
+|---|---|---|
+| `SEM_DISPONIBILIDADE` | 409 | aprovar ou liberar pagamento sem carro livre da categoria no período (ou categoria sem carro ativo) |
+| `APROVACAO_EXPIRADA` | 409 | checkout depois da validade da aprovação |
+| `CHECKOUT_BLOQUEADO` | 409 | pedido não aprovado, ou proposta mudou depois da aprovação |
+| `CHECKOUT_EM_ANDAMENTO` | 409 | o link desta cobrança ainda está sendo criado |
+| `SEM_GATEWAY` | 409 | nenhum gateway configurado (checkout desativado) |
+| `GATEWAY_FALHOU` | 502 | o gateway não respondeu. A tentativa fica `falhou` e pode ser repetida |
+| `PERIODO_OBRIGATORIO` | 400 | pedido ou alteração sem retirada e devolução |
+| `PEDIDO_FECHADO` | 400 | pedido já encerrado (confirmada, rejeitada, cancelada ou expirada) |
+| `STATUS_INVALIDO` | 400 | decisão que não vale para a situação atual |
+| `DECISAO_INVALIDA`, `CLIENTE_OBRIGATORIO` | 400 | decisão desconhecida; nome do cliente em branco |
+| `JUSTIFICATIVA_OBRIGATORIA` | 400 | decisão ou cancelamento sem motivo (mínimo 3 caracteres) |
+| `SOMENTE_HUMANO` | 403 | ação que só um funcionário pode fazer (o Lion não pode) |
+| `SEM_PERMISSAO` | 403 | o usuário não tem a permissão necessária |
+| `NAO_ENCONTRADO` | 404 | pedido inexistente ou de outra empresa |
+| `ERRO_INTERNO` | 500 | falha não prevista. A mensagem não mostra detalhes; o erro vai para o log |
 
 ## Provedores
 
@@ -64,6 +114,7 @@ Crie um objeto com `name`, `label`, `enabled()`, `createCharge({payment})` → `
 | Cotar / criar pedido | ✅ | ✅ | ✅ | ✅ (API pronta) |
 | Alterar proposta não aprovada | ✅ | ✅ | ✅ | ✅ |
 | Alterar proposta aprovada | ✅ (exige nova aprovação) | ✅ | ✅ | ❌ |
+| Cancelar pedido | ✅ só os que criou | ✅ | ✅ | ❌ |
 | Aprovar / rejeitar / pedir docs | ❌ | ✅ | ✅ | ❌ |
 | Liberar pagamento | ❌ | ✅ | ✅ | ❌ |
 | Tabela de preços | ❌ | ❌ | ✅ | ❌ |

@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
 import { db } from '../db.js';
-import { migration } from '../core/migrate.js';
+import { migration, hasColumn } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
-import { requirePerm, PermissionError } from '../core/permissions.js';
+import { requirePerm, can, PermissionError } from '../core/permissions.js';
 import { quoteFromCatalog } from './catalog.js';
 
 // ---------------------------------------------------------------------------
@@ -14,6 +14,10 @@ import { quoteFromCatalog } from './catalog.js';
 //  - Só uma PESSOA com a permissão "reservas.aprovar" decide. O Lion nunca.
 //  - A aprovação congela a versão da proposta (hash). Mudou algo relevante?
 //    Nova versão → volta para análise → precisa de nova aprovação.
+//  - DISPONIBILIDADE POR CATEGORIA: o pedido não tem placa nem carro específico.
+//    A capacidade da categoria é a soma das unidades dos veículos ativos. Aprovar
+//    ocupa uma vaga da categoria no período; sem vaga livre, não aprova.
+//    Aprovação vencida libera a vaga (vira "expirada").
 //  - O checkout só abre para a versão aprovada, dentro da validade.
 //  - Pagamento só é confirmado pelo gateway (webhook assinado). Comprovante
 //    enviado pelo cliente NUNCA confirma nada.
@@ -32,7 +36,8 @@ export const STATUS = {
   expirada: 'Expirada',
 };
 const OPEN_FOR_DECISION = new Set(['solicitada', 'em_analise', 'docs_pendentes', 'correcao']);
-const FINAL = new Set(['confirmada', 'rejeitada', 'cancelada']);
+const OPEN_APPROVAL = ['aprovada', 'aguardando_pagamento'];
+const FINAL = new Set(['confirmada', 'rejeitada', 'cancelada', 'expirada']);
 export const DECISIONS = {
   aprovar: { to: 'aprovada', label: 'Aprovou' },
   rejeitar: { to: 'rejeitada', label: 'Rejeitou' },
@@ -90,7 +95,7 @@ migration('003_lion_reservations', (d) => {
     version INTEGER NOT NULL,
     provider TEXT NOT NULL, provider_ref TEXT NOT NULL,
     amount_cents INTEGER NOT NULL,
-    status TEXT NOT NULL DEFAULT 'pendente',        -- pendente | pago | falhou | cancelado | reembolsado
+    status TEXT NOT NULL DEFAULT 'pendente',        -- pendente | pago | falhou | cancelado | reembolsado | pago_a_conciliar
     checkout_url TEXT,
     created_by INTEGER, created_at INTEGER NOT NULL, paid_at INTEGER,
     UNIQUE (provider, provider_ref)
@@ -100,6 +105,18 @@ migration('003_lion_reservations', (d) => {
     payment_id INTEGER, result TEXT NOT NULL, received_at INTEGER NOT NULL,
     PRIMARY KEY (provider, event_id)
   );`);
+});
+
+// 013: disponibilidade por categoria (período gravado em colunas) e um só link de cobrança em aberto por pedido.
+migration('013_disponibilidade_por_categoria', (d) => {
+  if (!hasColumn('reservation_requests', 'start_at')) d.exec('ALTER TABLE reservation_requests ADD COLUMN start_at INTEGER');
+  if (!hasColumn('reservation_requests', 'end_at')) d.exec('ALTER TABLE reservation_requests ADD COLUMN end_at INTEGER');
+  d.exec(`UPDATE reservation_requests SET start_at = CAST(json_extract(input_json, '$.start_at') AS INTEGER),
+    end_at = CAST(json_extract(input_json, '$.end_at') AS INTEGER) WHERE start_at IS NULL`);
+  d.exec('CREATE INDEX IF NOT EXISTS idx_resv_disponibilidade ON reservation_requests(company_id, category_id, status, start_at, end_at)');
+  d.exec(`UPDATE payments SET status = 'cancelado' WHERE status = 'pendente'
+    AND id NOT IN (SELECT MAX(id) FROM payments WHERE status = 'pendente' GROUP BY request_id)`);
+  d.exec("CREATE UNIQUE INDEX IF NOT EXISTS uq_payments_pendente ON payments(request_id) WHERE status = 'pendente'");
 });
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -132,6 +149,9 @@ export function getRequest(companyId, id) {
   return r;
 }
 
+/** Só conversa individual recebe a cotação: WhatsApp, @lid ou chat do site. Grupo, lista e canal não. */
+export const isIndividualChat = (id) => /^[^@\s]+@(s\.whatsapp\.net|lid|web)$/.test(String(id || ''));
+
 function cleanInput(b) {
   const fees = (Array.isArray(b.fees) ? b.fees : []).filter((f) => f && f.code).map((f) => ({ code: String(f.code), qty: Math.max(1, Math.min(99, Number(f.qty) || 1)) }));
   return {
@@ -148,13 +168,15 @@ function customer(b) {
     customer_phone: String(b.customer_phone || '').replace(/\D/g, '').slice(0, 15) || null,
     customer_doc: String(b.customer_doc || '').replace(/[^\dA-Za-z]/g, '').slice(0, 20) || null,
     customer_email: String(b.customer_email || '').trim().slice(0, 120) || null,
-    chat_id: b.chat_id ? String(b.chat_id).slice(0, 80) : null,
+    chat_id: isIndividualChat(b.chat_id) ? String(b.chat_id).slice(0, 80) : null,
   };
 }
 function nextCode(companyId) {
-  const year = new Date().getFullYear();
-  const n = db.prepare('SELECT COUNT(*) AS n FROM reservation_requests WHERE company_id = ? AND code LIKE ?').get(companyId, `RES-${year}-%`).n + 1;
-  return `RES-${year}-${String(n).padStart(5, '0')}`;
+  // ano pelo horário de Cuiabá; número a partir do maior código já usado (não da contagem)
+  const year = new Date(Date.now() - 4 * 3600000).getUTCFullYear();
+  const last = db.prepare("SELECT COALESCE(MAX(CAST(SUBSTR(code, 10) AS INTEGER)), 0) AS n FROM reservation_requests WHERE company_id = ? AND code LIKE ?")
+    .get(companyId, `RES-${year}-%`).n;
+  return `RES-${year}-${String(last + 1).padStart(5, '0')}`;
 }
 
 /** Calcula uma cotação (qualquer ator com reservas.criar). */
@@ -163,22 +185,74 @@ export function quote(companyId, actor, body) {
   return quoteFromCatalog(companyId, cleanInput(body));
 }
 
+// ---------- disponibilidade por CATEGORIA ----------
+/** Carros ativos da categoria (soma das unidades). Não há placa: qualquer carro da categoria serve. */
+export function categoryCapacity(companyId, categoryId) {
+  return db.prepare(`SELECT COALESCE(SUM(m.units), 0) AS n FROM vehicle_models m JOIN vehicle_categories c ON c.id = m.category_id
+    WHERE m.company_id = ? AND m.category_id = ? AND m.active = 1 AND c.active = 1`).get(companyId, Number(categoryId)).n;
+}
+
+/** Vagas ocupadas na categoria no período [startAt, endAt). Aprovação vencida não ocupa mais. */
+export function categoryOccupancy(companyId, categoryId, startAt, endAt, excludeId = 0) {
+  return db.prepare(`SELECT COUNT(*) AS n FROM reservation_requests
+    WHERE company_id = ? AND category_id = ? AND id != ?
+      AND (status = 'confirmada' OR (status IN ('aprovada','aguardando_pagamento') AND (approval_expires_at IS NULL OR approval_expires_at >= ?)))
+      AND start_at < ? AND end_at > ?`).get(companyId, Number(categoryId), Number(excludeId), now(), endAt, startAt).n;
+}
+
+/** Há carro livre da categoria no período? Devolve os números para mostrar à equipe. */
+export function availability(companyId, { categoryId, startAt, endAt, excludeId = 0 }) {
+  const capacity = categoryCapacity(companyId, categoryId);
+  const occupied = categoryOccupancy(companyId, categoryId, startAt, endAt, excludeId);
+  return { capacity, occupied, free: Math.max(0, capacity - occupied), ok: capacity - occupied > 0 };
+}
+
+/** Confere a vaga do próprio pedido (ele não conta contra si mesmo). */
+export function checkRoom(companyId, r) {
+  const av = availability(companyId, { categoryId: r.category_id, startAt: r.start_at, endAt: r.end_at, excludeId: r.id });
+  if (!av.ok) {
+    const msg = av.capacity === 0
+      ? 'Esta categoria não tem nenhum carro ativo cadastrado.'
+      : `Não há carro livre nessa categoria no período (${av.occupied} de ${av.capacity} já reservados). Ajuste as datas ou a categoria.`;
+    throw new ReservationError('SEM_DISPONIBILIDADE', msg, 409);
+  }
+  return av;
+}
+
+/** Aprovação vencida: o pedido vira "expirada", libera a vaga e cancela cobranças em aberto. Idempotente. */
+export function sweepExpired() {
+  const t = now();
+  const due = db.prepare(`SELECT id, company_id FROM reservation_requests
+    WHERE status IN ('aprovada','aguardando_pagamento') AND approval_expires_at IS NOT NULL AND approval_expires_at < ?`).all(t);
+  for (const row of due) {
+    db.transaction(() => {
+      const r = db.prepare('SELECT * FROM reservation_requests WHERE id = ?').get(row.id);
+      if (!r || !OPEN_APPROVAL.includes(r.status) || !(r.approval_expires_at < t)) return;
+      db.prepare("UPDATE reservation_requests SET status = 'expirada', updated_at = ? WHERE id = ?").run(t, r.id);
+      db.prepare("UPDATE payments SET status = 'cancelado' WHERE request_id = ? AND status = 'pendente'").run(r.id);
+      logEvent(r, { type: 'system' }, 'expirada', r.status, 'expirada', 'Validade da aprovação acabou; cobranças em aberto foram canceladas');
+    })();
+  }
+}
+
 /** Cria um pedido de reserva. Pode ser feito por atendente ou pelo Lion — mas fica AGUARDANDO ANÁLISE HUMANA. */
 export function createRequest(companyId, actor, body) {
   requirePerm(actor, 'reservas.criar');
   const input = cleanInput(body);
   const q = quoteFromCatalog(companyId, input);
+  if (!q.period.start_at || !q.period.end_at) throw new ReservationError('PERIODO_OBRIGATORIO', 'Informe a data e a hora de retirada e de devolução');
   const c = customer(body);
   const hash = quoteHash(input, q);
   const a = actorFields(actor);
   const t = now();
   const id = db.transaction(() => {
     const rid = Number(db.prepare(`INSERT INTO reservation_requests (company_id, code, status, origin, customer_name, customer_phone, customer_doc, customer_email, chat_id,
-        model_id, category_id, version, input_json, quote_json, quote_hash, total_cents, notes, created_by_type, created_by_id, created_at, updated_at)
+        model_id, category_id, start_at, end_at, version, input_json, quote_json, quote_hash, total_cents, notes, created_by_type, created_by_id, created_at, updated_at)
       VALUES (@company_id, @code, 'solicitada', @origin, @customer_name, @customer_phone, @customer_doc, @customer_email, @chat_id,
-        @model_id, @category_id, 1, @input_json, @quote_json, @hash, @total, @notes, @type, @aid, @t, @t)`).run({
+        @model_id, @category_id, @start_at, @end_at, 1, @input_json, @quote_json, @hash, @total, @notes, @type, @aid, @t, @t)`).run({
       company_id: companyId, code: nextCode(companyId), origin: actor.type === 'lion' ? 'lion' : (body.origin === 'site' ? 'site' : 'atendente'), ...c,
-      model_id: q.vehicle.model_id, category_id: q.vehicle.category_id, input_json: JSON.stringify(input), quote_json: JSON.stringify(q), hash, total: q.totalCents,
+      model_id: q.vehicle.model_id, category_id: q.vehicle.category_id, start_at: q.period.start_at, end_at: q.period.end_at,
+      input_json: JSON.stringify(input), quote_json: JSON.stringify(q), hash, total: q.totalCents,
       notes: body.notes ? String(body.notes).slice(0, 2000) : null, type: a.type, aid: a.id, t,
     }).lastInsertRowid);
     db.prepare('INSERT INTO reservation_versions (request_id, version, input_json, quote_json, quote_hash, total_cents, created_by_type, created_by_id, created_at) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?)')
@@ -198,11 +272,12 @@ export function updateProposal(companyId, actor, id, body) {
   requirePerm(actor, 'reservas.criar');
   const r = getRequest(companyId, id);
   if (FINAL.has(r.status) || r.status === 'aguardando_pagamento' && hasPaidPayment(r.id)) throw new ReservationError('PEDIDO_FECHADO', 'Este pedido não pode mais ser alterado');
-  if (actor.type !== 'user' && ['aprovada', 'aguardando_pagamento'].includes(r.status)) {
+  if (actor.type !== 'user' && OPEN_APPROVAL.includes(r.status)) {
     throw new PermissionError('O Lion não pode alterar uma proposta já aprovada. Encaminhe para um atendente.');
   }
   const input = cleanInput({ ...JSON.parse(r.input_json), ...body });
   const q = quoteFromCatalog(companyId, input);
+  if (!q.period.start_at || !q.period.end_at) throw new ReservationError('PERIODO_OBRIGATORIO', 'Informe a data e a hora de retirada e de devolução');
   const hash = quoteHash(input, q);
   const c = body.customer_name ? customer({ ...r, ...body }) : null;
   if (hash === r.quote_hash && !c) return r; // nada mudou
@@ -212,11 +287,12 @@ export function updateProposal(companyId, actor, id, body) {
     const changedProposal = hash !== r.quote_hash;
     const version = changedProposal ? r.version + 1 : r.version;
     const newStatus = changedProposal && !OPEN_FOR_DECISION.has(r.status) ? 'solicitada' : r.status;
-    db.prepare(`UPDATE reservation_requests SET version = ?, input_json = ?, quote_json = ?, quote_hash = ?, total_cents = ?, model_id = ?, category_id = ?, status = ?,
+    db.prepare(`UPDATE reservation_requests SET version = ?, input_json = ?, quote_json = ?, quote_hash = ?, total_cents = ?, model_id = ?, category_id = ?,
+        start_at = ?, end_at = ?, status = ?,
         approved_version = CASE WHEN ? THEN NULL ELSE approved_version END, approved_hash = CASE WHEN ? THEN NULL ELSE approved_hash END,
         approved_total_cents = CASE WHEN ? THEN NULL ELSE approved_total_cents END, approval_expires_at = CASE WHEN ? THEN NULL ELSE approval_expires_at END,
         updated_at = ? WHERE id = ?`)
-      .run(version, JSON.stringify(input), JSON.stringify(q), hash, q.totalCents, q.vehicle.model_id, q.vehicle.category_id, newStatus,
+      .run(version, JSON.stringify(input), JSON.stringify(q), hash, q.totalCents, q.vehicle.model_id, q.vehicle.category_id, q.period.start_at, q.period.end_at, newStatus,
         changedProposal ? 1 : 0, changedProposal ? 1 : 0, changedProposal ? 1 : 0, changedProposal ? 1 : 0, t, r.id);
     if (c) db.prepare('UPDATE reservation_requests SET customer_name = ?, customer_phone = ?, customer_doc = ?, customer_email = ?, chat_id = COALESCE(?, chat_id) WHERE id = ?')
       .run(c.customer_name, c.customer_phone, c.customer_doc, c.customer_email, c.chat_id, r.id);
@@ -227,7 +303,7 @@ export function updateProposal(companyId, actor, id, body) {
       db.prepare("UPDATE payments SET status = 'cancelado' WHERE request_id = ? AND status = 'pendente'").run(r.id);
     }
     logEvent(getRequest(companyId, r.id), actor, changedProposal ? 'proposta_alterada' : 'dados_cliente_alterados', r.status, newStatus,
-      changedProposal && ['aprovada', 'aguardando_pagamento'].includes(r.status) ? 'Proposta alterada depois da aprovação: precisa de nova aprovação' : null);
+      changedProposal && OPEN_APPROVAL.includes(r.status) ? 'Proposta alterada depois da aprovação: precisa de nova aprovação' : null);
   })();
   return getRequest(companyId, r.id);
 }
@@ -236,12 +312,14 @@ export function updateProposal(companyId, actor, id, body) {
 export function decide(companyId, actor, id, decision, justification) {
   if (actor?.type !== 'user') throw new PermissionError('Somente um funcionário pode decidir sobre um pedido de reserva.');
   requirePerm(actor, 'reservas.aprovar', 'Você não tem permissão para aprovar ou rejeitar reservas.');
-  const d = DECISIONS[decision];
+  const d = Object.hasOwn(DECISIONS, decision) ? DECISIONS[decision] : null;
   if (!d) throw new ReservationError('DECISAO_INVALIDA', 'Decisão inválida');
   const just = String(justification || '').trim();
   if (just.length < 3) throw new ReservationError('JUSTIFICATIVA_OBRIGATORIA', 'Escreva a justificativa da decisão');
+  sweepExpired();
   const r = getRequest(companyId, id);
   if (!OPEN_FOR_DECISION.has(r.status)) throw new ReservationError('STATUS_INVALIDO', `Este pedido está "${STATUS[r.status]}" e não aceita essa decisão agora`);
+  if (decision === 'aprovar') checkRoom(companyId, r); // aprovar reserva uma vaga da categoria no período
   const t = now();
   db.transaction(() => {
     if (decision === 'aprovar') {
@@ -257,10 +335,14 @@ export function decide(companyId, actor, id, decision, justification) {
   return getRequest(companyId, r.id);
 }
 
+/** Cancela um pedido. Quem criou o pedido ou quem aprova reservas pode cancelar. */
 export function cancelRequest(companyId, actor, id, justification) {
   if (actor?.type !== 'user') throw new PermissionError('Somente um funcionário pode cancelar um pedido.');
   requirePerm(actor, 'reservas.criar');
+  sweepExpired();
   const r = getRequest(companyId, id);
+  const dono = r.created_by_type === 'user' && r.created_by_id === String(actor.user.id);
+  if (!dono && !can(actor, 'reservas.aprovar')) throw new PermissionError('Só quem criou o pedido ou quem aprova reservas pode cancelá-lo.');
   if (FINAL.has(r.status)) throw new ReservationError('PEDIDO_FECHADO', 'Este pedido já está encerrado');
   const just = String(justification || '').trim();
   if (just.length < 3) throw new ReservationError('JUSTIFICATIVA_OBRIGATORIA', 'Escreva o motivo do cancelamento');
@@ -276,18 +358,19 @@ const hasPaidPayment = (requestId) => !!db.prepare("SELECT 1 FROM payments WHERE
 
 /** Confere se o checkout pode ser liberado. Lança erro explicando o motivo se não puder. */
 export function assertCheckoutAllowed(r) {
-  if (!['aprovada', 'aguardando_pagamento'].includes(r.status)) {
+  if (r.status === 'expirada' || (OPEN_APPROVAL.includes(r.status) && r.approval_expires_at && r.approval_expires_at < now())) {
+    throw new ReservationError('APROVACAO_EXPIRADA', 'A validade da proposta aprovada acabou. Atualize e aprove de novo.', 409);
+  }
+  if (!OPEN_APPROVAL.includes(r.status)) {
     throw new ReservationError('CHECKOUT_BLOQUEADO', 'O pagamento só pode ser liberado depois que um funcionário aprovar o pedido.', 409);
   }
   if (!r.approved_version || r.approved_version !== r.version || r.approved_hash !== r.quote_hash) {
     throw new ReservationError('CHECKOUT_BLOQUEADO', 'A proposta mudou depois da aprovação. É preciso aprovar de novo.', 409);
   }
-  if (r.approval_expires_at && r.approval_expires_at < now()) {
-    throw new ReservationError('APROVACAO_EXPIRADA', 'A validade da proposta aprovada acabou. Atualize e aprove de novo.', 409);
-  }
 }
 
 export function listRequests(companyId, { status = '', q = '' } = {}) {
+  sweepExpired();
   const like = `%${String(q).trim()}%`;
   return db.prepare(`SELECT r.id, r.code, r.status, r.origin, r.customer_name, r.customer_phone, r.chat_id, r.version, r.total_cents, r.approved_version,
       r.created_at, r.updated_at, r.approval_expires_at, r.quote_json, u.name AS reviewer_name
@@ -299,12 +382,16 @@ export function listRequests(companyId, { status = '', q = '' } = {}) {
 }
 
 export function requestDetail(companyId, id) {
+  sweepExpired();
   const r = getRequest(companyId, id);
   const versions = db.prepare('SELECT version, quote_hash, total_cents, created_by_type, created_by_id, created_at FROM reservation_versions WHERE request_id = ? ORDER BY version DESC').all(r.id);
   const events = db.prepare('SELECT actor_type, actor_name, action, from_status, to_status, version, justification, at FROM reservation_events WHERE request_id = ? ORDER BY at, id').all(r.id);
   const payments = db.prepare('SELECT id, version, provider, amount_cents, status, checkout_url, created_at, paid_at FROM payments WHERE request_id = ? ORDER BY id DESC').all(r.id);
   const approver = r.approved_by ? db.prepare('SELECT name FROM users WHERE id = ?').get(r.approved_by)?.name : null;
   const counts = r.chat_id ? db.prepare('SELECT COUNT(*) AS n FROM messages WHERE chat_id = ?').get(r.chat_id).n : 0;
+  // vagas da categoria no período, para a equipe ver antes de aprovar
+  const disponibilidade = OPEN_FOR_DECISION.has(r.status) && r.start_at && r.end_at
+    ? availability(companyId, { categoryId: r.category_id, startAt: r.start_at, endAt: r.end_at, excludeId: r.id }) : null;
   return { ...r, input: JSON.parse(r.input_json), quote: JSON.parse(r.quote_json), input_json: undefined, quote_json: undefined,
-    approver_name: approver, versions, events, payments, chat_messages: counts, status_label: STATUS[r.status] };
+    approver_name: approver, versions, events, payments, chat_messages: counts, status_label: STATUS[r.status], disponibilidade };
 }
