@@ -878,29 +878,60 @@
 
   <!-- LION FLOW: editor visual do robô -->
   <dialog id="flowDlg" class="dlg flow-dlg">
-    <header class="dlg-head"><strong>🤖 LION FLOW — robô do WhatsApp <span id="flowStatus" class="bc-st"></span></strong><button class="icon" data-close>✕</button></header>
-    <div class="flow-toolbar">
-      <select id="flowTpl" title="Começar de um modelo"><option value="">📋 Modelos…</option><option value="atual">Menu atual (setores de hoje)</option><option value="lion">Menu padrão LION (7 departamentos)</option></select>
-      <span class="flow-add">Adicionar:
-        <button type="button" class="btn small" data-add="menu">☰ Menu</button>
-        <button type="button" class="btn small" data-add="question">❓ Pergunta</button>
-        <button type="button" class="btn small" data-add="message">💬 Resposta</button>
-        <button type="button" class="btn small" data-add="queue">📥 Setor</button>
-        <button type="button" class="btn small" data-add="lion">🦁 Lion</button>
-        <button type="button" class="btn small" data-add="condition">🔀 Condição</button>
-      </span>
-      <span class="flow-actions">
-        <button type="button" class="btn small" id="flowSave">💾 Salvar rascunho</button>
-        <button type="button" class="btn small" id="flowTest">▶ Testar</button>
-        <button type="button" class="btn small" id="flowVersions">🕘 Versões</button>
-        <button type="button" class="btn small primary" id="flowPublish">🚀 Publicar</button>
-        <button type="button" class="btn small danger hidden" id="flowUnpublish" title="O robô volta a usar o menu clássico de setores">Voltar ao menu clássico</button>
-      </span>
+    <header class="dlg-head fl-head"><strong class="fl-name">🤖 LION FLOW <span class="fl-name-long">— robô do WhatsApp</span></strong>
+      <span id="flowStatus" class="bc-st"></span><span id="flSaveState" class="fl-save"></span>
+      <button class="icon" data-close title="Fechar">✕</button></header>
+    <div class="fl-bar" role="toolbar" aria-label="Ferramentas do fluxo">
+      <div class="fl-grp fl-addwrap">
+        <button type="button" class="btn small fl-addtoggle" id="flAddToggle" aria-expanded="false" aria-controls="flAddMenu" title="Adicionar bloco">➕ <span class="fl-lbl">Bloco</span></button>
+        <div class="fl-add fl-menu" id="flAddMenu">
+          <span class="fl-add-title">Adicionar:</span>
+          <button type="button" class="btn small" data-add="menu">☰ Menu</button>
+          <button type="button" class="btn small" data-add="question">❓ Pergunta</button>
+          <button type="button" class="btn small" data-add="message">💬 Resposta</button>
+          <button type="button" class="btn small" data-add="queue">📥 Setor</button>
+          <button type="button" class="btn small" data-add="lion">🦁 Lion</button>
+          <button type="button" class="btn small" data-add="condition">🔀 Condição</button>
+        </div>
+      </div>
+      <div class="fl-grp">
+        <button type="button" class="btn small fl-ic" id="flUndo" title="Desfazer (Ctrl+Z)" aria-label="Desfazer">↶</button>
+        <button type="button" class="btn small fl-ic" id="flRedo" title="Refazer (Ctrl+Y)" aria-label="Refazer">↷</button>
+      </div>
+      <div class="fl-grp fl-morewrap">
+        <button type="button" class="btn small fl-moretoggle" id="flMoreToggle" aria-expanded="false" aria-controls="flMoreMenu" title="Mais opções" aria-label="Mais opções">⋯</button>
+        <div class="fl-more fl-menu" id="flMoreMenu">
+          <select id="flowTpl" title="Começar de um modelo"><option value="">📋 Modelos…</option><option value="atual">Menu atual (setores de hoje)</option><option value="lion">Menu padrão LION (7 departamentos)</option></select>
+          <button type="button" class="btn small" id="flowVersions">🕘 Versões</button>
+          <button type="button" class="btn small" id="flTidy" title="Reposiciona todos os blocos em colunas">🧹 Organizar</button>
+          <button type="button" class="btn small danger hidden" id="flowUnpublish" title="O robô volta a usar o menu clássico de setores">↩ Voltar ao menu clássico</button>
+        </div>
+      </div>
+      <div class="fl-grp fl-acts">
+        <button type="button" class="btn small" id="flowSave" title="Salvar rascunho (Ctrl+S)">💾 <span class="fl-lbl">Salvar rascunho</span></button>
+        <button type="button" class="btn small" id="flowTest" title="Testar o robô">▶ <span class="fl-lbl">Testar</span></button>
+        <button type="button" class="btn small primary" id="flowPublish" title="Publicar">🚀 <span class="fl-lbl">Publicar</span></button>
+      </div>
     </div>
     <div id="flowCheck" class="flow-check"></div>
     <div class="flow-body">
-      <div class="flow-canvas" id="flowCanvas"></div>
-      <aside class="flow-side" id="flowSide"></aside>
+      <div class="flow-canvas" id="flowCanvas">
+        <svg id="flSvg" aria-label="Fluxo do robô"><defs>
+          <marker id="flArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="fl-arrow"/></marker>
+          <marker id="flArrowOn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="fl-arrow on"/></marker>
+        </defs><g id="flVp"></g></svg>
+        <div class="fl-hint hidden" id="flHint"></div>
+        <div class="fl-zoom" role="group" aria-label="Zoom e navegação">
+          <button type="button" data-z="out" title="Diminuir zoom" aria-label="Diminuir zoom">−</button>
+          <button type="button" data-z="100" id="flZoomPct" title="Zoom 100%">100%</button>
+          <button type="button" data-z="in" title="Aumentar zoom" aria-label="Aumentar zoom">+</button>
+          <button type="button" data-z="fit" title="Ajustar o fluxo à tela" aria-label="Ajustar à tela">⊡</button>
+          <button type="button" data-z="center" title="Centralizar o fluxo" aria-label="Centralizar">◎</button>
+          <button type="button" data-z="list" title="Lista de blocos" aria-label="Lista de blocos">☰</button>
+          <button type="button" data-z="full" title="Tela cheia" aria-label="Tela cheia">⤢</button>
+        </div>
+      </div>
+      <aside class="flow-side" id="flowSide" aria-label="Propriedades"></aside>
     </div>
   </dialog>
 

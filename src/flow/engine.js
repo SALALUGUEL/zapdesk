@@ -113,44 +113,55 @@ export function stepFlow(flow, state, input, ctx = {}) {
   return out;
 }
 
-/** Confere o fluxo. errors impedem publicar; warnings só avisam. */
+/**
+ * Confere o fluxo. errors impedem publicar; warnings só avisam.
+ * issues = os mesmos problemas ligados ao bloco ({ node, level: 'erro'|'aviso', msg }) para o editor marcar.
+ */
 export function validateFlow(flow, departmentIds = []) {
-  const errors = []; const warnings = [];
+  const issues = []; const general = [];
   const nodes = flow?.nodes || {};
   const ids = Object.keys(nodes);
   const label = (id) => `"${nodes[id]?.title || id}"`;
-  if (!ids.length) return { errors: ['O fluxo não tem blocos'], warnings };
-  if (!nodes[flow.start]) errors.push('Escolha o bloco inicial');
-  if (ids.length > 300) errors.push('Fluxo grande demais (máximo 300 blocos)');
-  const ref = (from, to, what) => { if (to && !nodes[to]) errors.push(`${label(from)}: ${what} aponta para um bloco que não existe`); };
+  const err = (id, msg) => issues.push({ node: id, level: 'erro', msg });
+  const warn = (id, msg) => issues.push({ node: id, level: 'aviso', msg });
+  if (!ids.length) return { errors: ['O fluxo não tem blocos'], warnings: [], issues: [] };
+  if (!nodes[flow.start]) general.push('Escolha o bloco inicial');
+  if (ids.length > 300) general.push('Fluxo grande demais (máximo 300 blocos)');
+  const ref = (from, to, what) => { if (to && !nodes[to]) err(from, `${what} aponta para um bloco que não existe`); };
   const deps = new Set(departmentIds.map(Number));
   for (const id of ids) {
     const n = nodes[id];
-    if (!NODE_TYPES[n.type]) { errors.push(`${label(id)}: tipo de bloco inválido`); continue; }
-    if (['menu', 'question'].includes(n.type) && !String(n.text || '').trim()) errors.push(`${label(id)}: escreva a mensagem`);
-    if (String(n.text || '').length > 3000) errors.push(`${label(id)}: mensagem longa demais`);
+    if (!NODE_TYPES[n.type]) { err(id, 'tipo de bloco inválido'); continue; }
+    if (['menu', 'question'].includes(n.type) && !String(n.text || '').trim()) err(id, 'escreva a mensagem');
+    if (n.type === 'message' && !String(n.text || '').trim()) warn(id, 'resposta automática sem texto (nada é enviado)');
+    if (String(n.text || '').length > 3000) err(id, 'mensagem longa demais');
     if (n.type === 'menu') {
       const opts = n.options || [];
-      if (!opts.length) errors.push(`${label(id)}: o menu precisa de pelo menos uma opção`);
-      const keys = new Set();
+      if (!opts.length) err(id, 'o menu precisa de pelo menos uma opção');
+      const keys = new Set(); const labels = new Set();
       for (const o of opts) {
-        if (!String(o.key || '').trim() || !String(o.label || '').trim()) errors.push(`${label(id)}: opção sem número ou sem nome`);
-        if (keys.has(norm(o.key))) errors.push(`${label(id)}: número de opção repetido (${o.key})`);
-        keys.add(norm(o.key));
-        if (!o.goto) errors.push(`${label(id)}: a opção "${o.label}" não leva a lugar nenhum`);
-        ref(id, o.goto, `a opção "${o.label}"`);
+        const k = String(o.key || '').trim();
+        if (!k || !String(o.label || '').trim()) err(id, 'opção sem número ou sem nome');
+        else if (!/^[0-9a-z]{1,3}$/i.test(k)) err(id, `o número da opção "${o.label}" só pode ter letras e números (ex.: 1, 2, 0)`);
+        if (k && keys.has(norm(k))) err(id, `número de opção repetido (${k})`);
+        keys.add(norm(k));
+        if (o.label && labels.has(norm(o.label))) warn(id, `duas opções com o mesmo nome (${o.label})`);
+        labels.add(norm(o.label));
+        if (!o.goto) err(id, `a opção "${o.label || k}" não leva a lugar nenhum`);
+        ref(id, o.goto, `a opção "${o.label || k}"`);
       }
     }
     if (['message', 'question'].includes(n.type)) ref(id, n.next, 'o próximo passo');
-    if (n.type === 'question' && !n.next) warnings.push(`${label(id)}: depois da resposta, a conversa vai para a fila geral`);
-    if (n.type === 'message' && !n.next) warnings.push(`${label(id)}: depois da mensagem, a conversa vai para a fila geral`);
+    if (n.type === 'question' && !n.next) warn(id, 'depois da resposta, a conversa vai para a fila geral');
+    if (n.type === 'message' && !n.next) warn(id, 'depois da mensagem, a conversa vai para a fila geral');
     if (n.type === 'condition') {
-      if (!n.yes || !n.no) errors.push(`${label(id)}: escolha os caminhos do "sim" e do "não"`);
+      if (!n.yes || !n.no) err(id, 'escolha os caminhos do "sim" e do "não"');
+      else if (n.yes === n.no) warn(id, '"sim" e "não" vão para o mesmo bloco');
       ref(id, n.yes, 'o caminho "sim"'); ref(id, n.no, 'o caminho "não"');
     }
     if (['queue', 'lion'].includes(n.type)) {
-      if (!n.department_id) warnings.push(`${label(id)}: sem setor — vai para a fila geral`);
-      else if (deps.size && !deps.has(Number(n.department_id))) errors.push(`${label(id)}: o setor escolhido não existe mais`);
+      if (!n.department_id) warn(id, 'sem setor — vai para a fila geral');
+      else if (deps.size && !deps.has(Number(n.department_id))) err(id, 'o setor escolhido não existe mais');
     }
   }
   // laço sem parada (mensagem → condição → mensagem... sem nenhum menu/pergunta no meio)
@@ -161,7 +172,7 @@ export function validateFlow(flow, departmentIds = []) {
     if (color[id] === 1) return true;
     if (color[id] === 2) return false;
     color[id] = 1;
-    for (const nx of auto(id)) if (dfs(nx)) { errors.push(`${label(id)}: laço sem pergunta ou menu no meio (o robô ficaria repetindo)`); color[id] = 2; return true; }
+    for (const nx of auto(id)) if (dfs(nx)) { err(id, 'laço sem pergunta ou menu no meio (o robô ficaria repetindo)'); color[id] = 2; return true; }
     color[id] = 2; return false;
   };
   for (const id of ids) dfs(id);
@@ -173,6 +184,13 @@ export function validateFlow(flow, departmentIds = []) {
     for (const o of n.options || []) stack.push(o.goto);
     stack.push(n.next, n.yes, n.no);
   }
-  for (const id of ids) if (!reach.has(id)) warnings.push(`${label(id)}: nenhum caminho chega neste bloco`);
-  return { errors: [...new Set(errors)], warnings: [...new Set(warnings)] };
+  for (const id of ids) if (!reach.has(id)) warn(id, 'nenhum caminho chega neste bloco');
+  const uniq = []; const seen = new Set();
+  for (const i of issues) { const k = `${i.node}|${i.level}|${i.msg}`; if (!seen.has(k)) { seen.add(k); uniq.push(i); } }
+  const text = (i) => `${label(i.node)}: ${i.msg}`;
+  return {
+    errors: [...general, ...uniq.filter((i) => i.level === 'erro').map(text)],
+    warnings: uniq.filter((i) => i.level === 'aviso').map(text),
+    issues: uniq,
+  };
 }

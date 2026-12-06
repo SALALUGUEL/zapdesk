@@ -78,6 +78,7 @@ Datas são em segundos (Unix). Valores são em centavos.
 | GET | `/api/flow/:canal/versions` | Versões publicadas |
 | POST | `/api/flow/:canal/versions/:id/restore` | Copia a versão para o rascunho |
 | GET | `/api/flow/:canal/template/:nome` | `atual` ou `lion` |
+| POST | `/api/flow/:canal/validate` | `{flow}` confere sem salvar: `{errors, warnings, issues:[{node, level, msg}]}` |
 | POST | `/api/flow/:canal/simulate` | `{flow, state, input, ctx}` roda o motor sem enviar nada |
 
 ## Contratos — `/api/contracts/*`

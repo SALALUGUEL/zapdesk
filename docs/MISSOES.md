@@ -8,7 +8,7 @@ Legenda: ✅ concluída · 🟡 parcial (base pronta) · ⏳ não iniciada
 | 002 Multiempresa e banco | 🟡 | `companies`, `company_id`, migrações versionadas, auditoria, permissões. Atendimento antigo ainda é de uma empresa |
 | 003 Interface e painel administrativo | ✅ Entrega 9 | Módulo 🦁 Comercial e painel executivo (📊 Painel) |
 | 004 Omnichannel | 🟡 Entrega 11 | Chat do site pronto ([CHAT-DO-SITE.md](CHAT-DO-SITE.md)). Cloud API oficial, Instagram, Messenger, e-mail e Telegram aguardam credenciais |
-| 005 LION FLOW (editor visual) | ✅ Entrega 5 | Blocos e conexões, menus/submenus/perguntas/respostas/condições/setores/Lion, modelos (atual e LION 7 departamentos), testar, versões, estatísticas |
+| 005 LION FLOW (editor visual) | ✅ Entregas 5 e 13 | Blocos e conexões, menus/submenus/perguntas/respostas/condições/setores/Lion, modelos (atual e LION 7 departamentos), testar, versões, estatísticas |
 | 006 CRM | ✅ Entrega 2 | Clientes PF/PJ, contatos por canal sem duplicidade, união de cadastros, condutores, funil, lembretes, notas, LGPD |
 | 007 LION PRICE | ✅ | Motor de preços, tabela de preços, proteções, adicionais, testes |
 | 008 LION DOCS | ✅ Entrega 3 | Documentos criptografados, conferência humana, leitura por IA com divergências, validade, pedido pelo WhatsApp, guarda e LGPD |
@@ -377,3 +377,61 @@ Os outros canais precisam das credenciais oficiais: Meta para Instagram, Messeng
 - Navegador:
   - tela Sistema;
   - o atendente comum recebe 403.
+
+## Entrega 13 — Missão corretiva LION FLOW (editor profissional e responsivo)
+
+### Diagnóstico (causas)
+- **Editor visual:**
+  - O SVG tinha largura fixa (soma das posições) dentro de uma caixa com rolagem: no celular os blocos ficavam cortados e não havia zoom.
+  - A barra de ferramentas quebrava em várias linhas e ocupava meia tela.
+  - O painel de propriedades ficava embaixo da tela, com altura livre.
+  - Todas as saídas de um menu saíam do mesmo ponto, com no máximo 10 px de espaço (números 1–6 empilhados).
+  - O arrasto usava a rolagem da própria página.
+- **Lógica do fluxo (validação):** os problemas eram só textos soltos, sem indicar o bloco. Não conferia número de opção com caractere inválido, "sim" e "não" iguais, nem resposta sem texto. A conferência só acontecia ao salvar.
+- **Execução (robô):**
+  - Um cliente no meio do menu continuava num estado da versão antiga depois de uma nova publicação.
+  - Um cliente que aguardava no menu clássico quando o fluxo era publicado seguia no menu clássico.
+
+### O que mudou
+- **Tela:**
+  - Ocupa todo o espaço disponível.
+  - Zoom: botões, Ctrl + roda do mouse e pinça.
+  - Navegação: arrastar o fundo, ajustar à tela, centralizar, tela cheia, lista de blocos com busca.
+  - Teclado: Ctrl+Z/Y, Ctrl+S, Delete, Ctrl+D.
+- **Blocos:**
+  - Cada saída numa linha com seu ponto ● (no menu, uma por opção), e as ligações saem separadas.
+  - Seta de direção e destaque das ligações do bloco selecionado.
+  - "↩ Menu principal" em vez de linhas atravessando o fluxo.
+- **Ligações:**
+  - Ligar: arrastar o ponto até o bloco, ou tocar no ponto e depois no bloco.
+  - Soltar no vazio cria um bloco novo já ligado.
+  - Selecionar uma ligação permite trocar o destino ou remover.
+  - Ligações que travariam o robô são recusadas.
+  - Saídas sem destino ficam em vermelho.
+- **Celular:**
+  - Tela cheia própria e barra compacta com ícones.
+  - Menus ➕ e ⋯ recolhidos.
+  - Gaveta de propriedades que sobe de baixo, com rolagem própria.
+  - Zoom no rodapé; deitado, o painel vai para a lateral.
+  - A página não rola enquanto se mexe na tela.
+- **Salvar:**
+  - Indicador "Não salvo / Salvo hh:mm".
+  - Cópia de segurança no aparelho, oferecida para recuperar ao reabrir.
+  - Aviso ao fechar ou recarregar.
+- **Conferência ao vivo** (`POST /api/flow/:canal/validate`): mesmas regras da publicação; problemas por bloco (`issues`) com "!" no bloco.
+- **Robô:**
+  - Se a versão publicada mudou, o cliente recomeça pela versão no ar.
+  - Com fluxo publicado, quem estava no menu clássico passa para o fluxo.
+- **Preservação:**
+  - Ids, ligações, conteúdos e versões intactos; nenhuma migração de banco.
+  - Fluxos salvos pelo editor antigo, cujos blocos agora se sobreporiam, são reposicionados (só as posições) e marcados como "não salvo".
+
+### Testes
+- 82 automáticos passando (`test/flow.test.js` +2):
+  - problemas por bloco;
+  - conferência sem gravar;
+  - posições e ids preservados;
+  - proteções do motor.
+- Navegador: roteiro de 16 passos em 320, 375, 390, 430, 768, 1024, 1280, 1440 e 1920 px. **213 verificações, 0 falhas**:
+  - sem rolagem horizontal e sem botões cortados;
+  - toque, pinça e arrasto no celular.

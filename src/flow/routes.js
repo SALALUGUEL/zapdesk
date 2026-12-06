@@ -29,6 +29,8 @@ export function flowRouter({ auth }) {
     if (req.params.name === 'lion') return store.templateLionMenu();
     throw Object.assign(new Error('Modelo desconhecido'), { code: 'NAO_ENCONTRADO' });
   }));
+  // Conferência ao vivo do editor (não salva nada)
+  r.post('/:channel/validate', auth, wrap((req) => store.validateDraft(req.body?.flow)));
   // Simulador: roda o MESMO motor do WhatsApp com o fluxo do editor (sem enviar nada)
   r.post('/:channel/simulate', auth, wrap((req) => {
     const b = req.body || {};

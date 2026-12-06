@@ -161,8 +161,14 @@ bus.on('incoming', async ({ chat, message, opened, ratingReply }) => {
     // Fluxo publicado no LION FLOW: o motor decide o próximo passo
     const af = activeFlow();
     const fstate = af && chat.flow_state ? (() => { try { return JSON.parse(chat.flow_state); } catch { return null; } })() : null;
-    if (af && fstate) {
+    if (af && fstate && fstate.v === af.versionId) {
       await applyFlow(chat, af, stepFlow(af.flow, fstate, message.type === 'text' ? message.body : '', flowCtx()));
+      return;
+    }
+    if (af) {
+      // fluxo publicado (ou trocado de versão) enquanto o cliente estava no menu: recomeça pela versão no ar,
+      // para que o robô siga sempre exatamente o fluxo publicado
+      await applyFlow(chat, af, startFlow(af.flow, flowCtx()));
       return;
     }
     const choice = /^\s*\*?(\d{1,2})\b/.exec(message.body || '');

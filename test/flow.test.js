@@ -143,3 +143,42 @@ test('limpeza: campos estranhos e ids inválidos são descartados', () => {
   assert.deepEqual(Object.keys(f.draft.nodes), ['a']);
   assert.equal(f.draft.nodes.a.evil, undefined);
 });
+
+test('editor: problemas ligados a cada bloco e conferência sem salvar', () => {
+  const bad = JSON.parse(JSON.stringify(FLOW));
+  bad.nodes.m.options.push({ key: '#', label: 'Estranho', goto: 'v' }, { key: '4', label: 'Vazio', goto: null });
+  bad.nodes.h.no = 'v'; bad.nodes.h.yes = 'v';
+  bad.nodes.ok.text = '';
+  const r = eng.validateFlow(bad, [1]);
+  const of = (node, level) => r.issues.filter((i) => i.node === node && i.level === level).map((i) => i.msg).join(' | ');
+  assert.match(of('m', 'erro'), /só pode ter letras e números/);
+  assert.match(of('m', 'erro'), /não leva a lugar nenhum/);
+  assert.match(of('h', 'aviso'), /mesmo bloco/);
+  assert.match(of('ok', 'aviso'), /sem texto/);
+  assert.equal(r.errors.length, r.issues.filter((i) => i.level === 'erro').length);
+  // a conferência do editor usa a mesma limpeza e as mesmas regras, sem gravar nada
+  const before = store.getFlow(1).updated_at;
+  const v = store.validateDraft(bad);
+  assert.deepEqual(v.errors, eng.validateFlow(bad, db.prepare('SELECT id FROM departments').all().map((d) => d.id)).errors);
+  assert.equal(store.getFlow(1).updated_at, before);
+  // posições dos blocos (x/y) e ids são preservados ao salvar
+  const f = store.saveDraft(1, admin, 'whatsapp', { start: 'm', nodes: { m: { ...FLOW.nodes.m, x: 123, y: 456 }, h: FLOW.nodes.h, v: FLOW.nodes.v, fora: FLOW.nodes.fora, q: FLOW.nodes.q, ok: FLOW.nodes.ok, l: FLOW.nodes.l } });
+  assert.deepEqual([f.draft.nodes.m.x, f.draft.nodes.m.y], [123, 456]);
+  assert.deepEqual(Object.keys(f.draft.nodes).sort(), Object.keys(FLOW.nodes).sort());
+});
+
+test('motor: proteções (laço automático, bloco sem destino, resposta inesperada)', () => {
+  const loop = { start: 'a', nodes: { a: { type: 'message', text: 'x', next: 'b' }, b: { type: 'condition', check: 'horario', yes: 'a', no: 'a' } } };
+  const out = eng.startFlow(loop, { isOpen: true });
+  assert.equal(out.state, null);
+  assert.equal(out.action.type, 'queue'); // não fica preso: vai para a fila geral
+  const dead = eng.startFlow({ start: 'a', nodes: { a: { type: 'message', text: 'oi', next: 'sumiu' } } });
+  assert.deepEqual(dead.action, { type: 'queue', department_id: null });
+  // áudio/figurinha no menu conta como resposta inválida e repete as opções
+  const m = eng.stepFlow(FLOW, { node: 'm' }, '', {});
+  assert.equal(m.state.attempts, 1);
+  assert.match(m.replies[0], /Vendas/);
+  // estado de um bloco que não existe mais: recomeça do início
+  const lost = eng.stepFlow(FLOW, { node: 'apagado' }, '1', {});
+  assert.equal(lost.state.node, 'm');
+});

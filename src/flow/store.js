@@ -136,6 +136,11 @@ export function getFlow(companyId, channel = 'whatsapp') {
   };
 }
 
+/** Confere um fluxo do editor sem salvar (mesma limpeza e mesmas regras da publicação). */
+export function validateDraft(flow) {
+  return validateFlow(cleanFlow(flow), departments().map((d) => d.id));
+}
+
 export function saveDraft(companyId, actor, channel, flow) {
   const f = getFlow(companyId, channel);
   const clean = cleanFlow(flow);
