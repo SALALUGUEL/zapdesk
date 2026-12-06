@@ -435,3 +435,30 @@ Os outros canais precisam das credenciais oficiais: Meta para Instagram, Messeng
 - Navegador: roteiro de 16 passos em 320, 375, 390, 430, 768, 1024, 1280, 1440 e 1920 px. **213 verificações, 0 falhas**:
   - sem rolagem horizontal e sem botões cortados;
   - toque, pinça e arrasto no celular.
+
+## Entrega 14 — LION FLOW: ligações que contornam os blocos, submenus recolhíveis e mapa do fluxo
+
+### O que mudou
+- **Ligações:**
+  - Seguem em ângulo reto e dão a volta nos blocos; nenhuma atravessa um bloco.
+  - Sem caminho livre, a ligação aparece tracejada em vermelho (continua existindo e o robô a usa).
+  - Ligações para o mesmo destino podem se juntar num trecho; trechos de destinos diferentes não se sobrepõem.
+- **Submenus recolhíveis:**
+  - Um bloco que leva a blocos exclusivos ganha **▾ Recolher**. Recolhido, mostra "▸ N blocos escondidos" e esconde só os blocos que apenas ele leva.
+  - Selecionar um bloco escondido (pela lista ou por uma ligação) abre o submenu.
+  - Ao abrir, os blocos de baixo na mesma coluna descem para dar lugar.
+  - Menu ⋯: **Recolher submenus** e **Expandir tudo**. Depois de recolher, a tela se ajusta para mostrar os blocos que sobraram.
+  - Recolher é só visual: o campo `collapsed` fica no bloco e o robô ignora.
+- **Mapa do fluxo:**
+  - Miniatura no canto com todos os blocos e a área visível; tocar ou arrastar nela leva a tela até o ponto.
+  - No celular começa oculto; ⋯ › **Mostrar mapa** / **Ocultar mapa** muda, e a escolha fica salva neste aparelho.
+- **Arquivos:** `public/flow-route.js` (novo: geometria das ligações, sem tela, testado em Node), `public/app.js`, `public/index.html`, `public/style.css`, `src/flow/store.js` (mantém `collapsed` ao salvar), `src/server.js` (versão do cache para `flow-route.js`), `docs/LION-FLOW.md` e `docs/API.md`.
+- Sem migração de banco: `collapsed` é opcional e fluxos já salvos continuam válidos.
+
+### Limites conhecidos
+- Duas ligações diferentes ainda podem se cruzar entre si. O critério é não atravessar blocos e não dividir trecho com outro destino; cruzamentos entre linhas não foram medidos.
+
+### Testes
+- Node: **91 passando, 0 falhas** (82 anteriores + 9 novos em `test/flow-route.test.js`: alvos por tipo de bloco, recolher só o exclusivo, ligação reta, contorno de bloco no meio do caminho, ligação para trás, linhas separadas, cantos arredondados, layouts aleatórios e desempenho do fluxo LION).
+- Fluxo LION carregado no ambiente de teste (74 ligações, medido em 1440 px): 74 com caminho, 0 atravessam blocos, 0 trechos compartilhados com destinos diferentes.
+- Navegador: roteiro de 21 passos em 320, 375, 390, 430, 768, 1024, 1280, 1440 e 1920 px: **267 verificações, 0 falhas**. Em todas: sem rolagem horizontal, sem botões cortados e sem erros de JavaScript. São 30 por largura de toque e 29 por largura de computador, porque o passo 14 usa o gesto de cada aparelho (dedo e pinça, ou roda do mouse).

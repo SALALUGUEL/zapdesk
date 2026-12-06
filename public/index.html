@@ -904,6 +904,9 @@
           <select id="flowTpl" title="Começar de um modelo"><option value="">📋 Modelos…</option><option value="atual">Menu atual (setores de hoje)</option><option value="lion">Menu padrão LION (7 departamentos)</option></select>
           <button type="button" class="btn small" id="flowVersions">🕘 Versões</button>
           <button type="button" class="btn small" id="flTidy" title="Reposiciona todos os blocos em colunas">🧹 Organizar</button>
+          <button type="button" class="btn small" id="flMiniToggle">🗺️ Mostrar mapa</button>
+          <button type="button" class="btn small" id="flCollapseAll" title="Recolhe todos os submenus: esconde os blocos que só eles levam">▸ Recolher submenus</button>
+          <button type="button" class="btn small" id="flExpandAll" title="Abre todos os submenus">▾ Expandir tudo</button>
           <button type="button" class="btn small danger hidden" id="flowUnpublish" title="O robô volta a usar o menu clássico de setores">↩ Voltar ao menu clássico</button>
         </div>
       </div>
@@ -921,6 +924,7 @@
           <marker id="flArrowOn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="fl-arrow on"/></marker>
         </defs><g id="flVp"></g></svg>
         <div class="fl-hint hidden" id="flHint"></div>
+        <div class="fl-mini hidden" id="flMini"><svg id="flMiniSvg" role="img" aria-label="Mapa do fluxo"></svg></div>
         <div class="fl-zoom" role="group" aria-label="Zoom e navegação">
           <button type="button" data-z="out" title="Diminuir zoom" aria-label="Diminuir zoom">−</button>
           <button type="button" data-z="100" id="flZoomPct" title="Zoom 100%">100%</button>
@@ -947,6 +951,7 @@
   </dialog>
 
   <script src="/socket.io/socket.io.js"></script>
+  <script src="/flow-route.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

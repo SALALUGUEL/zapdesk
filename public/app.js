@@ -3750,6 +3750,7 @@ async function openFlow() {
   document.body.classList.add('fl-lock');
   $('#flowDlg').showModal();
   fl.side = 'edit'; fl.sel = null; fl.selEdge = null; fl.drawer = 'closed'; fl.connect = null;
+  flSetMini(flMiniPref());
   renderFlow(); flValidateSoon(0);
   requestAnimationFrame(() => flInitialView());
   if (fl.relaid) toast('Os blocos foram reposicionados para o novo editor (ligações e conteúdo não mudaram). Salve o rascunho para manter — ↶ desfaz.');
@@ -3809,8 +3810,25 @@ function flIncoming(id) {
   for (const src of Object.keys(fl.flow.nodes)) for (const o of flOutputs(src)) if (o.to === id) list.push({ src, slot: o.slot, label: o.key ? `opção ${o.key} · ${o.label}` : o.label });
   return list;
 }
-const flH = (id) => { const k = flOutputs(id).length; return FL_HEAD + (k ? k * FL_ROW + 8 : 0); };
+// ---------- submenus recolhidos: o que fica escondido e quantas linhas cada bloco mostra ----------
+let flHidC = null; // cache de flHid(): zera a cada desenho e a cada mudança de estrutura
+/** Blocos escondidos pelos submenus recolhidos (ver public/flow-route.js). */
+function flHid() { return flHidC ||= FlowGeo.hiddenInfo(fl.flow.nodes, fl.flow.start); }
+const flIsHidden = (id) => flHid().hidden.has(id);
+/** Blocos desenhados: tudo menos o que está escondido. */
+const flVisIds = () => Object.keys(fl.flow.nodes).filter((id) => !flIsHidden(id));
+/** Linhas (saídas) que o bloco mostra: num submenu recolhido, as que levam a blocos escondidos somem. */
+function flRows(id) {
+  const o = flOutputs(id);
+  return flHid().colVis.has(id) ? o.filter((x) => !x.to || !flIsHidden(x.to)) : o;
+}
+const flH = (id) => { const k = flRows(id).length + (flHid().colVis.has(id) ? 1 : 0); return FL_HEAD + (k ? k * FL_ROW + 8 : 0); };
 const flPortY = (id, i) => fl.flow.nodes[id].y + FL_HEAD + 4 + i * FL_ROW + FL_ROW / 2;
+/** Seleção que sumiu (bloco apagado ou escondido) é desfeita. */
+function flFixSel() {
+  if (fl.sel && (!fl.flow.nodes[fl.sel] || flIsHidden(fl.sel))) fl.sel = null;
+  if (fl.selEdge) { const src = fl.selEdge.split('|')[0]; if (!fl.flow.nodes[src] || flIsHidden(src)) fl.selEdge = null; }
+}
 function flSummary(n) {
   if (n.type === 'queue') return n.department_id ? `→ ${flDept(n.department_id)?.name || 'setor?'}` : '→ fila geral';
   if (n.type === 'lion') return `cotação · ${n.department_id ? flDept(n.department_id)?.name || 'setor?' : 'fila geral'}`;
@@ -3820,6 +3838,7 @@ function flSummary(n) {
 
 /** Organiza os blocos em colunas pela distância do início (force = todos; senão só os sem posição). */
 function flLayout(force) {
+  flHidC = null;
   const nodes = fl.flow.nodes; const ids = Object.keys(nodes);
   if (!force && ids.every((id) => nodes[id].x != null)) return;
   const depth = {}; const order = []; const q = [fl.flow.start];
@@ -3836,7 +3855,7 @@ function flLayout(force) {
     // ordena pela altura média de quem liga neste bloco (menos cruzamentos)
     const want = (id) => {
       const ys = [];
-      for (const src of Object.keys(pos)) flOutputs(src).forEach((o, i) => { if (o.to === id) ys.push(pos[src].y + FL_HEAD + 4 + i * FL_ROW + FL_ROW / 2); });
+      for (const src of Object.keys(pos)) flRows(src).forEach((o, i) => { if (o.to === id) ys.push(pos[src].y + FL_HEAD + 4 + i * FL_ROW + FL_ROW / 2); });
       return ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length - FL_HEAD / 2 : null;
     };
     const items = cols[d].map((id, i) => ({ id, w: want(id), i }));
@@ -3862,6 +3881,7 @@ function flPush(snap = flSnap()) {
 }
 /** Depois de qualquer alteração: redesenha, guarda cópia local e confere de novo. */
 function flChanged(sideToo = true) {
+  flHidC = null; flFixSel();
   try {
     if (fl.dirty) localStorage.setItem(flBackupKey(), JSON.stringify({ at: Date.now(), flow: fl.flow }));
     else localStorage.removeItem(flBackupKey());
@@ -3936,6 +3956,7 @@ function flApplyVp() {
   const c = $('#flowCanvas');
   c.style.backgroundSize = `${20 * k}px ${20 * k}px`; c.style.backgroundPosition = `${x}px ${y}px`;
   const z = $('#flZoomPct'); if (z) z.textContent = `${Math.round(k * 100)}%`;
+  flRenderMini();
 }
 const flClampK = (k) => Math.min(2.5, Math.max(0.15, k));
 function flZoomAt(k, sx, sy) {
@@ -3951,7 +3972,7 @@ function flVisibleH() {
   const s = $('#flowSide').getBoundingClientRect();
   return Math.max(120, Math.min(c.height, s.top - c.top));
 }
-function flBBox(ids = Object.keys(fl.flow.nodes)) {
+function flBBox(ids = flVisIds()) {
   const nodes = fl.flow.nodes;
   if (!ids.length) return { x: 0, y: 0, w: 400, h: 300 };
   const x0 = Math.min(...ids.map((id) => nodes[id].x)); const y0 = Math.min(...ids.map((id) => nodes[id].y - 22));
@@ -4006,12 +4027,13 @@ function flEdgePath(x1, y1, x2, y2) {
 }
 function renderFlowCanvas() {
   const vp = $('#flVp'); if (!vp || !fl.flow) return;
-  const nodes = fl.flow.nodes; const ids = Object.keys(nodes);
+  flHidC = null; // a estrutura pode ter mudado desde o último desenho
+  const nodes = fl.flow.nodes; const hid = flHid(); const ids = flVisIds();
   const sel = fl.sel; const selE = fl.selEdge;
-  let edges = ''; let chips = ''; let chipsTop = ''; let free = '';
+  const lines = []; let edges = ''; let chips = ''; let chipsTop = ''; let free = '';
   for (const id of ids) {
     const a = nodes[id];
-    flOutputs(id).forEach((o, i) => {
+    flRows(id).forEach((o, i) => {
       const x1 = a.x + FL_W; const y1 = flPortY(id, i); const ek = `${id}|${o.slot}`;
       if (!o.to) {
         free += o.required ? `<text x="${x1 + 12}" y="${y1 + 4}" class="fl-free miss">⚠ sem destino</text>` : `<text x="${x1 + 12}" y="${y1 + 4}" class="fl-free">→ fila geral</text>`;
@@ -4019,26 +4041,33 @@ function renderFlowCanvas() {
       }
       const b = nodes[o.to];
       if (!b) { free += `<text x="${x1 + 12}" y="${y1 + 4}" class="fl-free miss">⚠ bloco apagado</text>`; return; }
+      if (hid.hidden.has(o.to)) return; // destino escondido por um submenu recolhido
       const on = selE === ek || sel === id || sel === o.to;
       const cls = `${on ? 'on' : ''} ${selE === ek ? 'picked' : ''} ${(sel || selE) && !on ? 'dim' : ''}`;
       const x2 = b.x; const y2 = b.y + 26;
       if (x2 < x1 + 30) {
-        // ligação "para trás" (ex.: voltar ao menu): etiqueta curta no lugar de uma linha cruzando o fluxo
+        // ligação "para trás" (ex.: voltar ao menu): etiqueta curta no lugar de uma linha dando a volta no fluxo
         let t = `↩ ${flCut(flTitle(o.to), 14)}`; let w = t.length * 6.6 + 18;
         // sem espaço (outro bloco logo à direita): vira só "↩", desenhado por cima, para continuar clicável
         const tight = ids.some((j) => j !== id && x1 + 18 < nodes[j].x + FL_W && x1 + 18 + w > nodes[j].x && y1 + 10 > nodes[j].y && y1 - 10 < nodes[j].y + flH(j));
         if (tight) { t = '↩'; w = 22; }
-        (tight ? (s2) => { chipsTop += s2; } : (s2) => { chips += s2; })( `<g class="fl-chip ${cls}" data-edge="${esc(ek)}"><path d="M${x1},${y1} h18" class="fl-edge"/><rect x="${x1 + 18}" y="${y1 - 10}" width="${w}" height="20" rx="10"/><text x="${x1 + (tight ? 23 : 27)}" y="${y1 + 4}">${esc(t)}</text><title>Vai para: ${esc(flTitle(o.to))}</title></g>`);
+        (tight ? (s2) => { chipsTop += s2; } : (s2) => { chips += s2; })(`<g class="fl-chip ${cls}" data-edge="${esc(ek)}"><path d="M${x1},${y1} h18" class="fl-edge"/><rect x="${x1 + 18}" y="${y1 - 10}" width="${w}" height="20" rx="10"/><text x="${x1 + (tight ? 23 : 27)}" y="${y1 + 4}">${esc(t)}</text><title>Vai para: ${esc(flTitle(o.to))}</title></g>`);
         if (selE === ek) edges += `<g class="fl-e on dashed" data-edge="${esc(ek)}"><path d="${flEdgePath(x1, y1, x2, y2)}" class="fl-edge" marker-end="url(#flArrowOn)"/></g>`;
         return;
       }
-      const d = flEdgePath(x1, y1, x2, y2);
-      edges += `<g class="fl-e ${cls}" data-edge="${esc(ek)}"><path d="${d}" class="fl-hit"/><path d="${d}" class="fl-edge" marker-end="url(#${on ? 'flArrowOn' : 'flArrow'})"/></g>`;
+      lines.push({ ek, src: id, to: o.to, on, cls, x1, y1, x2, y2 });
     });
+  }
+  // ligações que contornam os blocos: caminho em ângulo reto, sem cruzar nenhum bloco
+  const routes = flRouteMap(lines);
+  for (const L of lines) {
+    const r = routes.get(L.ek);
+    const d = r ? FlowGeo.pathD(r.pts) : flEdgePath(L.x1, L.y1, L.x2, L.y2);
+    edges += `<g class="fl-e ${L.cls}${r && !r.ok ? ' nopath' : ''}" data-edge="${esc(L.ek)}"><path d="${d}" class="fl-hit"/><path d="${d}" class="fl-edge" marker-end="url(#${L.on ? 'flArrowOn' : 'flArrow'})"/></g>`;
   }
   const boxes = ids.map((id) => {
     const n = nodes[id]; const s = fl.stats[id]; const h = flH(id); const iss = fl.issues[id];
-    const outs = flOutputs(id);
+    const outs = flRows(id);
     const rows = outs.map((o, i) => {
       const y = FL_HEAD + 4 + i * FL_ROW; const cy = y + FL_ROW / 2;
       const lab = o.key != null ? `${o.key} · ${o.label}` : o.label;
@@ -4047,8 +4076,14 @@ function renderFlowCanvas() {
         <text x="14" y="${cy + 4}" class="fl-o ${st === 'miss' ? 'miss' : ''}">${esc(flCut(lab, 30))}</text>
         <g class="fl-port-g ${fl.connect && fl.connect.node === id && fl.connect.slot === o.slot ? 'arm' : ''}" data-port="${esc(id)}" data-slot="${o.slot}"><circle cx="${FL_W}" cy="${cy}" r="14" class="fl-port-hit"/><circle cx="${FL_W}" cy="${cy}" r="6" class="fl-port ${st}"/></g>`;
     }).join('');
+    // submenu: botão para recolher/abrir; recolhido, uma linha diz quantos blocos estão escondidos
+    const cnt = hid.excl.has(id) ? hid.excl.get(id).size : 0;
+    const tog = cnt ? `<g class="fl-tog ${n.collapsed ? 'on' : ''}" data-tog="${esc(id)}"><rect class="fl-tog-hit" x="${FL_W - 130}" y="-30" width="130" height="34"/><rect x="${FL_W - 116}" y="-22" width="116" height="18" rx="9"/><text x="${FL_W - 58}" y="-9" text-anchor="middle">${n.collapsed ? `▸ Expandir (${cnt})` : '▾ Recolher'}</text></g>` : '';
+    const sumY = FL_HEAD + 4 + outs.length * FL_ROW;
+    const sum = hid.colVis.has(id) ? `<g class="fl-sum" data-tog="${esc(id)}"><rect x="6" y="${sumY + 3}" width="${FL_W - 12}" height="${FL_ROW - 6}" rx="7"/><text x="14" y="${sumY + FL_ROW / 2 + 4}">▸ ${cnt} ${cnt === 1 ? 'bloco escondido' : 'blocos escondidos'}</text></g>` : '';
     return `<g class="fl-node t-${n.type} ${sel === id ? 'sel' : ''} ${fl.hot === id ? 'hot' : ''} ${fl.connect ? 'target' : ''}" data-node="${esc(id)}" transform="translate(${n.x},${n.y})">
       ${fl.flow.start === id ? '<g class="fl-startb"><rect x="0" y="-21" width="62" height="17" rx="8"/><text x="31" y="-9" text-anchor="middle">▶ INÍCIO</text></g>' : ''}
+      ${tog}
       <rect width="${FL_W}" height="${h}" rx="10" class="fl-box"/>
       <rect width="${FL_W}" height="5" rx="2" class="fl-band"/>
       <circle cx="0" cy="26" r="5" class="fl-in"/>
@@ -4056,19 +4091,133 @@ function renderFlowCanvas() {
       <text x="14" y="42" class="fl-s">${esc(flCut(flSummary(n), s ? 27 : 34))}</text>
       ${s ? `<text x="${FL_W - 10}" y="42" class="fl-st" text-anchor="end">👣 ${s}</text>` : ''}
       ${iss ? `<g class="fl-badge ${iss.erro.length ? 'erro' : 'aviso'}"><circle cx="${FL_W - 12}" cy="18" r="9"/><text x="${FL_W - 12}" y="22" text-anchor="middle">!</text><title>${esc([...iss.erro, ...iss.aviso].join('\n'))}</title></g>` : ''}
-      ${rows}
+      ${rows}${sum}
     </g>`;
   }).join('');
   vp.innerHTML = `${edges}${chips}${free}${boxes}${chipsTop}<path id="flTmp" class="fl-edge tmp" d="" marker-end="url(#flArrowOn)"/>`;
   flApplyVp();
 }
 
+// ---------- caminhos das ligações (cache) ----------
+let flRouteC = { sig: '', map: new Map() };
+/** Caminho de cada ligação. Ao arrastar um bloco, só as ligações dele são refeitas; o resto é refeito ao soltar. */
+function flRouteMap(lines) {
+  const nodes = fl.flow.nodes;
+  const rects = flVisIds().map((id) => ({ x0: nodes[id].x, y0: nodes[id].y, x1: nodes[id].x + FL_W, y1: nodes[id].y + flH(id) }));
+  const edges = lines.map((L) => ({ key: L.ek, sx: L.x1, sy: L.y1, tx: L.x2, ty: L.y2 }));
+  const sig = JSON.stringify([rects.map((r) => [r.x0, r.y0, r.x1, r.y1]), edges.map((e) => [e.key, e.sx, e.sy, e.tx, e.ty])]);
+  if (sig !== flRouteC.sig) {
+    const drag = flG?.type === 'node' && flG.moved ? flG.id : null;
+    if (drag) {
+      const mine = lines.map((L, i) => [L, edges[i]]).filter(([L]) => L.src === drag || L.to === drag).map(([, e]) => e);
+      for (const [k, v] of FlowGeo.route(rects, mine)) flRouteC.map.set(k, v);
+    } else flRouteC = { sig, map: FlowGeo.route(rects, edges) };
+  }
+  return flRouteC.map;
+}
+
+// ---------- mapa do fluxo (canto da tela) ----------
+/** Miniatura: todos os blocos e a parte da tela que está sendo vista. */
+function flRenderMini() {
+  const box = $('#flMini'); if (!box || !fl.flow || box.classList.contains('hidden')) return;
+  const svg = $('#flMiniSvg'); const nodes = fl.flow.nodes; const ids = flVisIds();
+  if (!ids.length) { svg.innerHTML = ''; return; }
+  const b = flBBox(ids); const pad = 40; const k = fl.vp.k;
+  const c = $('#flowCanvas').getBoundingClientRect();
+  svg.setAttribute('viewBox', `${b.x - pad} ${b.y - pad} ${b.w + 2 * pad} ${b.h + 2 * pad}`);
+  svg.innerHTML = ids.map((id) => `<rect class="mn t-${nodes[id].type}" x="${nodes[id].x}" y="${nodes[id].y}" width="${FL_W}" height="${flH(id)}"/>`).join('')
+    + `<rect class="mv" x="${-fl.vp.x / k}" y="${-fl.vp.y / k}" width="${c.width / k}" height="${flVisibleH() / k}"/>`;
+}
+/** Toque ou arraste no mapa: a tela vai para o ponto tocado. */
+function flMiniGo(e) {
+  const m = $('#flMiniSvg').getScreenCTM(); if (!m) return;
+  const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+  const c = $('#flowCanvas').getBoundingClientRect(); const k = fl.vp.k;
+  fl.vp.x = c.width / 2 - p.x * k; fl.vp.y = flVisibleH() / 2 - p.y * k; flApplyVp();
+}
+let flMiniDown = false;
+$('#flMini').addEventListener('pointerdown', (e) => {
+  e.stopPropagation(); e.preventDefault(); flMiniDown = true;
+  try { $('#flMini').setPointerCapture(e.pointerId); } catch { /* sem captura: segue sem arrastar */ }
+  flMiniGo(e);
+});
+$('#flMini').addEventListener('pointermove', (e) => { if (flMiniDown) flMiniGo(e); });
+$('#flMini').addEventListener('pointerup', () => { flMiniDown = false; });
+$('#flMini').addEventListener('pointercancel', () => { flMiniDown = false; });
+
 // ---------- seleção ----------
 function flSelect(id, { center = false, open = false, edge = null } = {}) {
+  if (id && flReveal(id)) flChanged(false); // bloco dentro de um submenu recolhido: abre o submenu
   fl.sel = id && fl.flow.nodes[id] ? id : null; fl.selEdge = edge; fl.side = 'edit';
   if (flMobile()) fl.drawer = fl.sel || fl.selEdge ? (open ? 'open' : 'peek') : 'closed';
   renderFlowCanvas(); renderFlowSide();
   if (fl.sel) requestAnimationFrame(() => (center ? flCenterOn(fl.sel) : flEnsureVisible(fl.sel)));
+}
+
+/** Abre os submenus recolhidos que escondem este bloco (em todos os níveis). Devolve true se abriu algo. */
+function flReveal(id) {
+  const hid = flHid(); if (!hid.hidden.has(id)) return false;
+  const owners = [...hid.excl.keys()].filter((c) => fl.flow.nodes[c].collapsed && hid.excl.get(c).has(id));
+  flPush();
+  for (const c of owners) fl.flow.nodes[c].collapsed = false;
+  flHidC = null;
+  for (const c of owners) flMakeRoom(c);
+  return true;
+}
+/** Recolhe ou abre um submenu (o botão ▾/▸ do bloco e o do painel). */
+function flToggleCollapse(id) {
+  const n = fl.flow.nodes[id]; if (!n || !flHid().excl.has(id)) return;
+  flPush(); n.collapsed = !n.collapsed; flHidC = null;
+  if (!n.collapsed) flMakeRoom(id);
+  flChanged(true); flEnsureFlowVisible();
+}
+/** Depois de recolher: se nenhum bloco ficou à vista, centraliza o fluxo (o zoom continua o mesmo). */
+function flEnsureFlowVisible() {
+  const c = $('#flowCanvas').getBoundingClientRect(); const h = flVisibleH(); const { x, y, k } = fl.vp;
+  const seen = flVisIds().some((id) => {
+    const n = fl.flow.nodes[id]; const l = n.x * k + x; const t = n.y * k + y;
+    return l < c.width && l + FL_W * k > 0 && t < h && t + flH(id) * k > 0;
+  });
+  if (!seen) flCenterFlow();
+}
+/** Recolhe ou abre todos os submenus de uma vez (menu ⋯). */
+function flSetAllCollapsed(on) {
+  const cands = [...flHid().excl.keys()];
+  if (!cands.length) return toast('Não há submenus com blocos dentro.');
+  flPush();
+  for (const c of cands) fl.flow.nodes[c].collapsed = on;
+  flHidC = null;
+  if (!on) for (const c of cands) flMakeRoom(c);
+  flChanged(true); flEnsureFlowVisible();
+  toast(on ? `${cands.length} submenu(s) recolhido(s) (Ctrl+Z desfaz)` : 'Submenus abertos (Ctrl+Z desfaz)');
+}
+/** Um submenu que abriu fica maior: os blocos de baixo na mesma coluna descem para dar lugar. */
+function flMakeRoom(id) {
+  const nodes = fl.flow.nodes; const hid = flHid();
+  const ids = Object.keys(nodes).filter((j) => !hid.hidden.has(j));
+  const q = [id]; let guard = 0;
+  while (q.length && guard++ < 2000) {
+    const a = q.shift(); if (!nodes[a] || hid.hidden.has(a)) continue;
+    const bottom = nodes[a].y + flH(a) + FL_GAPY;
+    for (const j of ids) {
+      if (j === a) continue;
+      const b = nodes[j];
+      if (b.y < nodes[a].y || b.x >= nodes[a].x + FL_W + 10 || b.x + FL_W + 10 <= nodes[a].x) continue;
+      if (b.y < bottom) { b.y = Math.ceil(bottom / 10) * 10; q.push(j); }
+    }
+  }
+}
+/** Preferência do mapa: a última escolha de quem usa; sem escolha, aparece no computador e some no celular. */
+function flMiniPref() {
+  try { const v = localStorage.getItem('zd-flow-mini'); if (v === '1' || v === '0') return v === '1'; } catch { /* sem armazenamento */ }
+  return !flMobile();
+}
+function flSetMini(on) {
+  fl.mini = on;
+  try { localStorage.setItem('zd-flow-mini', on ? '1' : '0'); } catch { /* sem armazenamento */ }
+  $('#flMini').classList.toggle('hidden', !on);
+  $('#flMiniToggle').textContent = `🗺️ ${on ? 'Ocultar mapa' : 'Mostrar mapa'}`;
+  flApplyVp();
 }
 
 // ---------- ligações ----------
@@ -4135,7 +4284,7 @@ const flPtrs = new Map(); let flG = null; let flRaf = 0;
 const flWorld = (cx, cy) => { const r = $('#flowCanvas').getBoundingClientRect(); return { x: (cx - r.left - fl.vp.x) / fl.vp.k, y: (cy - r.top - fl.vp.y) / fl.vp.k, sx: cx - r.left, sy: cy - r.top }; };
 function flRenderSoon() { if (!flRaf) flRaf = requestAnimationFrame(() => { flRaf = 0; renderFlowCanvas(); }); }
 $('#flowCanvas').addEventListener('pointerdown', (e) => {
-  if (e.target.closest('.fl-zoom, .fl-hint, .fl-pop')) return;
+  if (e.target.closest('.fl-zoom, .fl-hint, .fl-pop, .fl-mini')) return;
   if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 1) return;
   $('.fl-pop')?.remove();
   const c = $('#flowCanvas'); try { c.setPointerCapture(e.pointerId); } catch {}
@@ -4148,10 +4297,11 @@ $('#flowCanvas').addEventListener('pointerdown', (e) => {
     return;
   }
   if (flPtrs.size > 2) return;
-  const port = e.target.closest('[data-port]'); const node = e.target.closest('[data-node]'); const edge = e.target.closest('[data-edge]');
+  const port = e.target.closest('[data-port]'); const node = e.target.closest('[data-node]'); const edge = e.target.closest('[data-edge]'); const tog = e.target.closest('[data-tog]');
   const base = { sx: e.clientX, sy: e.clientY, moved: false, touch: e.pointerType !== 'mouse' };
   if (e.button === 1) flG = { ...base, type: 'pan', vx: fl.vp.x, vy: fl.vp.y };
   else if (port && !fl.connect) flG = { ...base, type: 'port', node: port.dataset.port, slot: port.dataset.slot };
+  else if (tog && !fl.connect) flG = { ...base, type: 'tog', id: tog.dataset.tog };
   else if (node) { const n = fl.flow.nodes[node.dataset.node]; flG = { ...base, type: 'node', id: node.dataset.node, ox: n.x, oy: n.y, snap: flSnap() }; }
   else if (edge && !fl.connect) flG = { ...base, type: 'edge', edge: edge.dataset.edge, vx: fl.vp.x, vy: fl.vp.y };
   else flG = { ...base, type: 'pan', vx: fl.vp.x, vy: fl.vp.y };
@@ -4171,14 +4321,14 @@ $('#flowCanvas').addEventListener('pointermove', (e) => {
   const dx = e.clientX - flG.sx; const dy = e.clientY - flG.sy;
   if (!flG.moved && Math.hypot(dx, dy) < (flG.touch ? 9 : 4)) return;
   flG.moved = true;
-  if (flG.type === 'pan' || flG.type === 'edge') { fl.vp.x = flG.vx + dx; fl.vp.y = flG.vy + dy; flApplyVp(); return; }
+  if (flG.type === 'pan' || flG.type === 'edge' || flG.type === 'tog') { fl.vp.x = flG.vx + dx; fl.vp.y = flG.vy + dy; flApplyVp(); return; }
   if (flG.type === 'node') {
     const n = fl.flow.nodes[flG.id];
     n.x = Math.round((flG.ox + dx / fl.vp.k) / 10) * 10; n.y = Math.round((flG.oy + dy / fl.vp.k) / 10) * 10;
     flRenderSoon(); return;
   }
   if (flG.type === 'port') {
-    const i = flOutputs(flG.node).findIndex((o) => o.slot === flG.slot);
+    const i = flRows(flG.node).findIndex((o) => o.slot === flG.slot);
     const a = fl.flow.nodes[flG.node]; const w = flWorld(e.clientX, e.clientY);
     $('#flTmp')?.setAttribute('d', flEdgePath(a.x + FL_W, flPortY(flG.node, i), w.x, w.y));
     const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-node]');
@@ -4194,6 +4344,7 @@ function flPointerEnd(e) {
   if (g.type === 'pinch') { if (!flPtrs.size) flG = null; return; }
   flG = null;
   if (e.type === 'pointercancel') { if (g.type === 'node' && g.moved) { fl.flow = JSON.parse(g.snap); renderFlowCanvas(); } return; }
+  if (g.type === 'tog') { if (!g.moved) flToggleCollapse(g.id); return; }
   if (g.type === 'node') {
     if (g.moved) { flPush(g.snap); flChanged(false); return; }
     if (fl.connect) { const { node, slot } = fl.connect; flCancelConnect(); flConnect(node, slot, g.id); return; }
@@ -4321,7 +4472,7 @@ function renderFlowSide() {
   const conns = `<details class="fl-conns" ${flMobile() ? '' : 'open'}><summary>🔗 Ligações (${outs.filter((o) => o.to).length} saindo · ${ins.length} chegando)</summary>
     ${outs.length ? `<p class="muted small-note">Saídas — arraste o ponto ● na tela até outro bloco, ou toque no ponto e depois no destino.</p><ul class="fl-clist">${outs.map((o) => `<li><span>${esc(o.key != null ? `${o.key} · ${flCut(o.label, 28)}` : o.label)}</span> → ${o.to && fl.flow.nodes[o.to] ? `<button type="button" class="linkish" data-sel="${esc(o.to)}">${FL_ICON[fl.flow.nodes[o.to].type]} ${esc(flCut(flTitle(o.to), 28))}</button> <button type="button" class="icon" data-unlink="${esc(`${id}|${o.slot}`)}" title="Remover ligação">✂</button>` : `<i class="${o.required ? 'fl-miss' : 'muted'}">${o.required ? 'sem destino' : 'fila geral'}</i>`} <button type="button" class="icon" data-link="${o.slot}" title="Ligar tocando no destino">🔗</button></li>`).join('')}</ul>` : '<p class="muted small-note">Este bloco encerra o robô (não tem saídas).</p>'}
     <p class="muted small-note">Chegam aqui:</p>${ins.length ? `<ul class="fl-clist">${ins.map((x) => `<li><button type="button" class="linkish" data-sel="${esc(x.src)}">${FL_ICON[fl.flow.nodes[x.src].type]} ${esc(flCut(flTitle(x.src), 26))}</button> <small class="muted">(${esc(flCut(x.label, 30))})</small></li>`).join('')}</ul>` : `<p class="muted small-note">${fl.flow.start === id ? 'É o bloco inicial.' : '⚠ Nenhum bloco liga aqui.'}</p>`}</details>`;
-  const actions = `${fl.flow.start === id ? '' : '<button type="button" class="btn small" id="flSetStart" title="Tornar bloco inicial">⭐ <span class="fl-lbl2">Início</span></button>'}
+  const actions = `${flHid().excl.has(id) ? `<button type="button" class="btn small" id="flTogSide">${n.collapsed ? '▸ Expandir submenu' : '▾ Recolher submenu'}</button>` : ''}${fl.flow.start === id ? '' : '<button type="button" class="btn small" id="flSetStart" title="Tornar bloco inicial">⭐ <span class="fl-lbl2">Início</span></button>'}
     ${flMobile() && fl.drawer !== 'open' ? '<button type="button" class="btn small primary" data-drawer="toggle">✏️ Editar</button>' : ''}
     <button type="button" class="btn small" id="flDup" title="Duplicar (Ctrl+D)">⧉ <span class="fl-lbl2">Duplicar</span></button>
     <button type="button" class="btn small danger" id="flDel" title="Excluir (Delete)">🗑️ <span class="fl-lbl2">Excluir</span></button>`;
@@ -4360,6 +4511,7 @@ function renderFlowSide() {
   $('#flSetStart')?.addEventListener('click', () => { flPush(); fl.flow.start = id; flChanged(true); });
   $('#flDup').onclick = () => flDuplicate(id);
   $('#flDel').onclick = () => flDelete(id);
+  $('#flTogSide')?.addEventListener('click', () => flToggleCollapse(id));
   $$('[data-sel]', side).forEach((b) => b.onclick = () => flSelect(b.dataset.sel, { center: true, open: fl.drawer === 'open' }));
   $$('[data-unlink]', side).forEach((b) => b.onclick = () => flRemoveEdge(b.dataset.unlink));
   $$('[data-link]', side).forEach((b) => b.onclick = () => flStartConnect(id, b.dataset.link));
@@ -4392,7 +4544,7 @@ function renderFlowEdgeSide() {
 function renderFlowList() {
   const side = $('#flowSide'); const q = fl.listQ.toLowerCase();
   const ids = Object.keys(fl.flow.nodes).filter((id) => !q || `${flTitle(id)} ${fl.flow.nodes[id].text || ''}`.toLowerCase().includes(q));
-  const items = ids.map((id) => { const n = fl.flow.nodes[id]; const iss = fl.issues[id]; return `<li><button type="button" data-sel="${esc(id)}"><span>${FL_ICON[n.type]} ${esc(flCut(flTitle(id), 36))}${fl.flow.start === id ? ' ⭐' : ''}</span>${iss ? `<span class="fl-dot ${iss.erro.length ? 'erro' : 'aviso'}" title="${esc([...iss.erro, ...iss.aviso].join(' · '))}"></span>` : ''}</button></li>`; }).join('');
+  const items = ids.map((id) => { const n = fl.flow.nodes[id]; const iss = fl.issues[id]; return `<li><button type="button" data-sel="${esc(id)}"><span>${FL_ICON[n.type]} ${esc(flCut(flTitle(id), 36))}${fl.flow.start === id ? ' ⭐' : ''}${flIsHidden(id) ? ' <small class="muted">(recolhido)</small>' : ''}</span>${iss ? `<span class="fl-dot ${iss.erro.length ? 'erro' : 'aviso'}" title="${esc([...iss.erro, ...iss.aviso].join(' · '))}"></span>` : ''}</button></li>`; }).join('');
   side.innerHTML = flSideFrame(`<b>Blocos do fluxo</b> <small class="muted">(${Object.keys(fl.flow.nodes).length})</small>`, `
     <input type="search" id="flListQ" placeholder="🔎 Procurar bloco…" value="${esc(fl.listQ)}">
     <ul class="fl-blist">${items || '<li class="muted">Nenhum bloco encontrado.</li>'}</ul>
@@ -4440,7 +4592,7 @@ function flAddNode(type, nearId, at) {
 }
 function flDuplicate(id) {
   const n = fl.flow.nodes[id]; if (!n) return;
-  flPush(); const c = flClone(n); const p = flFreeSpot(n.x + 30, n.y + 30); c.x = p.x; c.y = p.y; c.title = `${c.title || ''} (cópia)`.trim();
+  flPush(); const c = flClone(n); delete c.collapsed; const p = flFreeSpot(n.x + 30, n.y + 30); c.x = p.x; c.y = p.y; c.title = `${c.title || ''} (cópia)`.trim();
   const nid = flNewId(); fl.flow.nodes[nid] = c; fl.sel = nid; flChanged(true); flSelect(nid);
 }
 function flDelete(id) {
@@ -4474,6 +4626,9 @@ $('#flowDlg').addEventListener('click', (e) => { if (!e.target.closest('.fl-addw
 $('#flUndo').onclick = flUndo;
 $('#flRedo').onclick = flRedo;
 $('#flTidy').onclick = () => { flCloseMenus(); flPush(); flLayout(true); flChanged(false); flFit(); toast('Blocos organizados (↶ desfaz)'); };
+$('#flMiniToggle').onclick = () => { flCloseMenus(); flSetMini(!fl.mini); };
+$('#flCollapseAll').onclick = () => { flCloseMenus(); flSetAllCollapsed(true); };
+$('#flExpandAll').onclick = () => { flCloseMenus(); flSetAllCollapsed(false); };
 window.addEventListener('resize', () => { if ($('#flowDlg')?.open) { flApplyDrawer(); renderFlowSide(); } });
 
 $('#flowTpl').onchange = async () => {

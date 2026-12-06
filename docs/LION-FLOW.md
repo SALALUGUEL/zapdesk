@@ -13,6 +13,9 @@ Abrir: **Ajustes › Robô › "Abrir o editor LION FLOW"** (no celular: ☰ Mai
 - **Indicador de salvamento:** "● Não salvo" / "✓ Salvo hh:mm". Fechar ou recarregar com alterações pendentes pede confirmação, e uma cópia de segurança fica no aparelho: ao abrir o editor de novo, ele oferece **recuperar** as alterações.
 - **Conferência ao vivo:** a faixa abaixo da barra mostra erros e avisos enquanto você edita (mesmas regras da publicação); tocando num item, o editor vai até o bloco. Blocos com problema ficam com um "!" vermelho (erro) ou amarelo (aviso).
 - **🧹 Organizar** (no menu ⋯) reposiciona todos os blocos em colunas (↶ desfaz).
+- **Linhas que contornam os blocos:** as ligações seguem em ângulo reto e dão a volta nos blocos; nenhuma linha passa por dentro de um bloco. Quando não existe caminho livre, a ligação aparece tracejada em vermelho (ela continua existindo e o robô a usa).
+- **Submenus recolhíveis:** um bloco que leva a outros blocos exclusivos (um submenu) tem o botão **▾ Recolher** acima do canto direito. Recolhido, ele mostra "▸ N blocos escondidos" e esconde só os blocos que apenas ele leva; blocos que outros caminhos também usam continuam visíveis. Toque em **▸ Expandir** (ou na linha de resumo) para abrir. Selecionar um bloco escondido, pela lista ou por uma ligação, abre o submenu dele. No menu ⋯: **Recolher submenus** e **Expandir tudo**. Ao abrir um submenu, os blocos de baixo na mesma coluna descem para dar lugar.
+- **Mapa do fluxo:** miniatura no canto da tela, com todos os blocos e a parte que você está vendo. Toque ou arraste no mapa para ir até lá. No celular ele começa oculto; ⋯ › **Mostrar mapa** / **Ocultar mapa** muda, e a escolha fica salva neste aparelho.
 
 ## Como funciona
 - Tipos de bloco:
@@ -40,3 +43,4 @@ Abrir: **Ajustes › Robô › "Abrir o editor LION FLOW"** (no celular: ☰ Mai
 - O robô segue sempre a **versão publicada**: se uma nova versão for publicada enquanto um cliente está no meio do menu, a próxima mensagem dele recomeça pela versão nova (nunca mistura versões). Se o fluxo for publicado com um cliente aguardando no menu clássico, ele passa a ser atendido pelo fluxo.
 - 3 respostas inválidas num menu → fila geral.
 - Canais: hoje só WhatsApp; a estrutura já separa um fluxo por canal para os próximos conectores.
+- Recolher um submenu é só visual: nenhum bloco ou ligação é apagado, e o robô continua usando todos eles.

@@ -109,6 +109,7 @@ function cleanFlow(f) {
     if (n.type === 'lion') Object.assign(base, { department_id: Number(n.department_id) || null });
     if (n.type === 'condition') Object.assign(base, { check: n.check === 'almoco' ? 'almoco' : 'horario', yes: ref(n.yes), no: ref(n.no) });
     if (n.x != null) { base.x = Math.round(Number(n.x)) || 0; base.y = Math.round(Number(n.y)) || 0; }
+    if (n.collapsed) base.collapsed = true; // submenu recolhido no editor (só visual)
     nodes[id] = base;
   }
   return { start: nodes[f.start] ? f.start : Object.keys(nodes)[0] || null, nodes };

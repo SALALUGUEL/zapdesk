@@ -81,6 +81,8 @@ Datas são em segundos (Unix). Valores são em centavos.
 | POST | `/api/flow/:canal/validate` | `{flow}` confere sem salvar: `{errors, warnings, issues:[{node, level, msg}]}` |
 | POST | `/api/flow/:canal/simulate` | `{flow, state, input, ctx}` roda o motor sem enviar nada |
 
+Cada bloco pode trazer `x`, `y` (posição no editor) e `collapsed: true` (submenu recolhido no editor). Esses campos são só visuais: o motor do robô não os usa.
+
 ## Contratos — `/api/contracts/*`
 
 | Método | Rota | Permissão | Descrição |
