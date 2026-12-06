@@ -1126,7 +1126,7 @@ app.get('/api/chats/:id/media.zip', (req, res) => {
 const BUILD = Date.now().toString(36);
 const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8')
   .replace('href="/style.css"', `href="/style.css?v=${BUILD}"`)
-  .replace('src="/flow-route.js"', `src="/flow-route.js?v=${BUILD}"`)
+  .replace('src="/flow-editor.js"', `src="/flow-editor.js?v=${BUILD}"`)
   .replace('src="/app.js"', `src="/app.js?v=${BUILD}"`);
 app.get(['/', '/index.html'], (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');

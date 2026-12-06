@@ -876,67 +876,67 @@
     </form>
   </dialog>
 
-  <!-- LION FLOW: editor visual do robô -->
-  <dialog id="flowDlg" class="dlg flow-dlg">
-    <header class="dlg-head fl-head"><strong class="fl-name">🤖 LION FLOW <span class="fl-name-long">— robô do WhatsApp</span></strong>
-      <span id="flowStatus" class="bc-st"></span><span id="flSaveState" class="fl-save"></span>
-      <button class="icon" data-close title="Fechar">✕</button></header>
-    <div class="fl-bar" role="toolbar" aria-label="Ferramentas do fluxo">
-      <div class="fl-grp fl-addwrap">
-        <button type="button" class="btn small fl-addtoggle" id="flAddToggle" aria-expanded="false" aria-controls="flAddMenu" title="Adicionar bloco">➕ <span class="fl-lbl">Bloco</span></button>
-        <div class="fl-add fl-menu" id="flAddMenu">
-          <span class="fl-add-title">Adicionar:</span>
-          <button type="button" class="btn small" data-add="menu">☰ Menu</button>
-          <button type="button" class="btn small" data-add="question">❓ Pergunta</button>
-          <button type="button" class="btn small" data-add="message">💬 Resposta</button>
-          <button type="button" class="btn small" data-add="queue">📥 Setor</button>
-          <button type="button" class="btn small" data-add="lion">🦁 Lion</button>
-          <button type="button" class="btn small" data-add="condition">🔀 Condição</button>
+  <!-- LION FLOW: editor simples do robô (blocos em níveis, formulário do bloco e conversa de teste) -->
+  <dialog id="flowDlg" class="dlg fx-dlg fx-tab-estrutura" aria-labelledby="fxTitle">
+    <header class="dlg-head fx-head">
+      <strong id="fxTitle">🤖 Robô do WhatsApp</strong>
+      <div id="fxStatus" class="fx-status" aria-live="polite"></div>
+      <div class="fx-head-btns">
+        <button type="button" class="btn small" id="fxSave" title="Salvar o rascunho (Ctrl+S)">💾 Salvar</button>
+        <button type="button" class="btn small primary" id="fxPublish" title="Colocar o rascunho no ar">🚀 Publicar</button>
+        <button type="button" class="icon" id="fxClose" aria-label="Fechar o editor">✕</button>
+      </div>
+    </header>
+    <nav class="fx-tabs" role="tablist" aria-label="Partes do editor">
+      <button type="button" class="fx-tab" role="tab" data-tab="estrutura" aria-selected="true">📋 Blocos</button>
+      <button type="button" class="fx-tab" role="tab" data-tab="editar" aria-selected="false">✏️ Editar</button>
+      <button type="button" class="fx-tab" role="tab" data-tab="testar" aria-selected="false">▶ Testar</button>
+    </nav>
+    <details id="fxProbs" class="fx-probs">
+      <summary id="fxProbSum">✓ Nenhum problema no robô</summary>
+      <ul id="fxProbList" class="fx-problist"></ul>
+    </details>
+    <div class="fx-body">
+      <section class="fx-left" aria-label="Blocos do robô">
+        <div class="fx-toolbar">
+          <button type="button" class="btn small" id="fxNew">➕ Novo bloco</button>
+          <select id="fxTpl" class="fx-sel" aria-label="Carregar um modelo pronto no rascunho">
+            <option value="">📄 Modelo pronto…</option>
+            <option value="atual">Menu atual (setores)</option>
+            <option value="lion">Modelo LION (7 áreas)</option>
+          </select>
+          <button type="button" class="btn small" id="fxVersions">🕘 Versões</button>
+          <button type="button" class="btn small" id="fxUnpublish">Voltar ao menu clássico</button>
         </div>
-      </div>
-      <div class="fl-grp">
-        <button type="button" class="btn small fl-ic" id="flUndo" title="Desfazer (Ctrl+Z)" aria-label="Desfazer">↶</button>
-        <button type="button" class="btn small fl-ic" id="flRedo" title="Refazer (Ctrl+Y)" aria-label="Refazer">↷</button>
-      </div>
-      <div class="fl-grp fl-morewrap">
-        <button type="button" class="btn small fl-moretoggle" id="flMoreToggle" aria-expanded="false" aria-controls="flMoreMenu" title="Mais opções" aria-label="Mais opções">⋯</button>
-        <div class="fl-more fl-menu" id="flMoreMenu">
-          <select id="flowTpl" title="Começar de um modelo"><option value="">📋 Modelos…</option><option value="atual">Menu atual (setores de hoje)</option><option value="lion">Menu padrão LION (7 departamentos)</option></select>
-          <button type="button" class="btn small" id="flowVersions">🕘 Versões</button>
-          <button type="button" class="btn small" id="flTidy" title="Reposiciona todos os blocos em colunas">🧹 Organizar</button>
-          <button type="button" class="btn small" id="flMiniToggle">🗺️ Mostrar mapa</button>
-          <button type="button" class="btn small" id="flCollapseAll" title="Recolhe todos os submenus: esconde os blocos que só eles levam">▸ Recolher submenus</button>
-          <button type="button" class="btn small" id="flExpandAll" title="Abre todos os submenus">▾ Expandir tudo</button>
-          <button type="button" class="btn small danger hidden" id="flowUnpublish" title="O robô volta a usar o menu clássico de setores">↩ Voltar ao menu clássico</button>
+        <ol id="fxTree" class="fx-tree"></ol>
+      </section>
+      <section class="fx-right" aria-label="Editar bloco e testar">
+        <div id="fxEdit" class="fx-edit"></div>
+        <div class="fx-testbox">
+          <div class="fx-testhead">
+            <strong>▶ Testar a conversa</strong>
+            <span class="muted small-note">Mostra o que o robô responde no WhatsApp. Nada é enviado.</span>
+          </div>
+          <div class="fx-testopts">
+            <label><input type="checkbox" id="fxSimClosed"> Fora do horário</label>
+            <label><input type="checkbox" id="fxSimLunch"> Horário de almoço</label>
+            <button type="button" class="btn small" id="fxSimRestart">↻ Começar de novo</button>
+          </div>
+          <div id="fxSimLog" class="fx-chat" aria-live="polite"></div>
+          <form id="fxSimForm" class="fx-simform">
+            <input id="fxSimIn" autocomplete="off" placeholder="Digite como o cliente…" aria-label="Mensagem do cliente">
+            <button class="btn primary">Enviar</button>
+          </form>
         </div>
-      </div>
-      <div class="fl-grp fl-acts">
-        <button type="button" class="btn small" id="flowSave" title="Salvar rascunho (Ctrl+S)">💾 <span class="fl-lbl">Salvar rascunho</span></button>
-        <button type="button" class="btn small" id="flowTest" title="Testar o robô">▶ <span class="fl-lbl">Testar</span></button>
-        <button type="button" class="btn small primary" id="flowPublish" title="Publicar">🚀 <span class="fl-lbl">Publicar</span></button>
-      </div>
+      </section>
     </div>
-    <div id="flowCheck" class="flow-check"></div>
-    <div class="flow-body">
-      <div class="flow-canvas" id="flowCanvas">
-        <svg id="flSvg" aria-label="Fluxo do robô"><defs>
-          <marker id="flArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="fl-arrow"/></marker>
-          <marker id="flArrowOn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="fl-arrow on"/></marker>
-        </defs><g id="flVp"></g></svg>
-        <div class="fl-hint hidden" id="flHint"></div>
-        <div class="fl-mini hidden" id="flMini"><svg id="flMiniSvg" role="img" aria-label="Mapa do fluxo"></svg></div>
-        <div class="fl-zoom" role="group" aria-label="Zoom e navegação">
-          <button type="button" data-z="out" title="Diminuir zoom" aria-label="Diminuir zoom">−</button>
-          <button type="button" data-z="100" id="flZoomPct" title="Zoom 100%">100%</button>
-          <button type="button" data-z="in" title="Aumentar zoom" aria-label="Aumentar zoom">+</button>
-          <button type="button" data-z="fit" title="Ajustar o fluxo à tela" aria-label="Ajustar à tela">⊡</button>
-          <button type="button" data-z="center" title="Centralizar o fluxo" aria-label="Centralizar">◎</button>
-          <button type="button" data-z="list" title="Lista de blocos" aria-label="Lista de blocos">☰</button>
-          <button type="button" data-z="full" title="Tela cheia" aria-label="Tela cheia">⤢</button>
-        </div>
-      </div>
-      <aside class="flow-side" id="flowSide" aria-label="Propriedades"></aside>
-    </div>
+  </dialog>
+
+  <!-- LION FLOW: versões publicadas (copiar para o rascunho) -->
+  <dialog id="fxVers" class="dlg">
+    <header class="dlg-head"><strong>Versões publicadas</strong><button class="icon" data-close aria-label="Fechar">✕</button></header>
+    <p class="muted small-note fx-verhint">Copiar uma versão só troca o rascunho. O que está no ar muda apenas quando você publicar.</p>
+    <div id="fxVersList" class="fx-verlist"></div>
   </dialog>
 
   <!-- MODAL NOVA CONVERSA -->
@@ -951,7 +951,7 @@
   </dialog>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/flow-route.js"></script>
   <script src="/app.js"></script>
+  <script src="/flow-editor.js"></script>
 </body>
 </html>

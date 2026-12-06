@@ -462,3 +462,46 @@ Os outros canais precisam das credenciais oficiais: Meta para Instagram, Messeng
 - Node: **91 passando, 0 falhas** (82 anteriores + 9 novos em `test/flow-route.test.js`: alvos por tipo de bloco, recolher só o exclusivo, ligação reta, contorno de bloco no meio do caminho, ligação para trás, linhas separadas, cantos arredondados, layouts aleatórios e desempenho do fluxo LION).
 - Fluxo LION carregado no ambiente de teste (74 ligações, medido em 1440 px): 74 com caminho, 0 atravessam blocos, 0 trechos compartilhados com destinos diferentes.
 - Navegador: roteiro de 21 passos em 320, 375, 390, 430, 768, 1024, 1280, 1440 e 1920 px: **267 verificações, 0 falhas**. Em todas: sem rolagem horizontal, sem botões cortados e sem erros de JavaScript. São 30 por largura de toque e 29 por largura de computador, porque o passo 14 usa o gesto de cada aparelho (dedo e pinça, ou roda do mouse).
+
+## Entrega 15 — LION FLOW: editor simples em lista (substitui o painel visual)
+
+### O que mudou
+- **Editor refeito**, sem tela de desenho, sem arrastar, sem zoom e sem mapa:
+  - Lista de blocos em níveis: cada bloco vem seguido das suas opções, e cada opção mostra para onde leva.
+  - Formulário do bloco: nome, tipo, textos, opções com destino escolhido em lista, setor, "Chegam aqui" e "Usar como primeiro bloco".
+  - Aba **▶ Testar**: a mesma conversa do robô (fora do horário e almoço), sem enviar nada.
+  - Celular: três abas (Blocos, Editar, Testar). Computador: lista à esquerda; formulário e teste à direita.
+- **Mantido:** os seis tipos de bloco; modelos "Menu atual (setores)" e "Modelo LION (7 áreas)"; versões (copiar para o rascunho); publicar com nota; voltar ao menu clássico; conferência ao vivo (erros e avisos); 👣 visitas dos últimos 30 dias; cópia de segurança neste aparelho para alterações não salvas.
+- **Removido:** ligações desenhadas e arrastadas, zoom e pinça, mapa do fluxo, submenus recolhíveis, "Organizar" e desfazer (Ctrl+Z).
+- **Sem mudança** no motor do robô (`src/flow/*`), no formato do fluxo e no banco. `x`, `y` e `collapsed` de fluxos antigos continuam sendo guardados, mas o editor novo não os usa.
+
+### Arquivos
+- `public/flow-editor.js` (novo): o editor inteiro.
+- `public/app.js`: bloco antigo do LION FLOW removido (−1.034 linhas).
+- `public/index.html`: diálogo do editor refeito; `app.js` carrega antes de `flow-editor.js`.
+- `public/style.css`: estilos do canvas removidos; estilos novos `fx-*`.
+- `src/server.js`: versão do cache aponta para `flow-editor.js` no lugar de `flow-route.js`.
+- Removidos: `public/flow-route.js` e `test/flow-route.test.js`.
+- `test/robot.test.js` (novo): 10 testes do robô de ponta a ponta.
+- `docs/LION-FLOW.md`, `docs/API.md` e este registro.
+
+### Testes
+- Robô (`test/robot.test.js`): **10 passando, 0 falhas**. Cada teste roda uma conversa completa pelo motor e pelo chat do site:
+  - sem fluxo publicado: menu de setores e encaminhamento;
+  - resposta que não é número repete o menu e, na 3ª vez, vai para a fila geral;
+  - fluxo publicado: menu, resposta inválida, submenu, voltar com 0 e fila do setor;
+  - opção de Lion com o Lion desligado encaminha para o setor escolhido;
+  - pergunta guarda a resposta na ficha da conversa e depois encaminha;
+  - trocar a versão no ar reinicia a conversa em andamento na versão nova;
+  - desfazer a publicação volta ao menu clássico, também para quem estava no meio do fluxo;
+  - com o menu de setores desligado, o robô não responde;
+  - depois que um atendente assume, o robô fica calado;
+  - com o chat do site desligado, nenhuma conversa nova é aberta.
+- Suíte completa (`node --test test/*.test.js`): **92 passando, 0 falhas** (eram 91: saíram os 9 de `flow-route` e entraram os 10 do robô).
+- Navegador (Chromium): **375 verificações em 9 larguras** (320, 375, 390, 430, 768, 1024, 1280, 1440 e 1920 px), **0 falhas** e **0 erros de JavaScript ou HTTP**. Em todas: sem rolagem horizontal e sem botões cortados. O roteiro cobre modelo, edição, destinos, publicação recusada com erro, apagar, salvar, publicar, simulador ("oi" → "Não entendi"), restaurar versão, voltar ao menu clássico e reabrir com o bloco salvo.
+- Ao vivo, pelo chat do site (HTTP, servidor de teste, fluxo publicado): "oi" recebeu o aviso de horário (o relógio do servidor estava fora do horário) e o menu de setores; "2" encaminhou para "Licitação" com a mensagem de confirmação.
+
+### Limites conhecidos
+- **WhatsApp não testado aqui:** este ambiente não tem o WhatsApp conectado. O robô foi testado pelo chat do site, que usa o mesmo motor e a mesma regra de envio; a ponte com o WhatsApp não foi exercitada.
+- Sem desfazer no editor: para voltar ao que estava no ar, use 🕘 Versões.
+- O script do navegador fica na pasta de trabalho, fora do repositório, e não roda na suíte `node --test`.
