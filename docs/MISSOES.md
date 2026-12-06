@@ -19,7 +19,7 @@ Legenda: ✅ concluída · 🟡 parcial (base pronta) · ⏳ não iniciada
 | 013 Contratos | ✅ Entrega 7 | Emissão de reserva aprovada, modelo versionado, texto congelado (hash), aceite por link com prova, papel assinado, cancelamento, LGPD. Assinatura com certificado depende de fornecedor |
 | 014 Segurança e LGPD | ✅ Entrega 10 | Cabeçalhos HTTP, auditoria, permissões, sessão em hash, CSRF, testes antes de publicar, relatório do titular, prazo de guarda automático |
 | 015 Testes integrados | 🟡 | 18 testes unitários e de fluxo + teste de navegador (Playwright) |
-| 016 Produção | ⏳ | — |
+| 016 Produção | 🟡 Entrega 12 | Tela Sistema (saúde), backup conferido, alertas no celular, healthcheck do Docker, detecção de atualização não aplicada |
 
 ---
 
@@ -344,3 +344,36 @@ Se a anonimização deve também apagar as conversas do WhatsApp do cliente. Hoj
 
 ### Próximo passo
 Os outros canais precisam das credenciais oficiais: Meta para Instagram, Messenger e Cloud API; servidor de e-mail; bot do Telegram.
+
+## Entrega 12 — produção: saúde do sistema e alertas (Missão 016)
+
+### O que entrou
+- **Ajustes › Sistema:** cada item em verde, amarelo ou vermelho:
+  - banco;
+  - WhatsApp;
+  - último backup (conferido, tamanho, Dropbox);
+  - espaço em disco;
+  - atualização automática (versão no ar, ou aviso de que a versão baixada **não entrou no ar**);
+  - erros da última hora;
+  - memória.
+  - Também lista os erros das últimas 24 horas.
+- **Aviso no botão Ajustes:** bolinha vermelha para administradores quando algo está com erro.
+- **Alertas no celular** dos administradores:
+  - quando o WhatsApp cai por mais de 10 minutos, o backup falha ou atrasa, o disco está quase cheio ou a atualização não foi aplicada;
+  - avisa de novo quando volta ao normal;
+  - não repete o mesmo aviso antes de 12 horas.
+- **Backup conferido:** depois de copiar, o sistema abre a cópia, roda a verificação de integridade do SQLite e conta os registros. Cópia vazia ou estragada vira erro.
+- **Docker:** `HEALTHCHECK` (`/healthz`). O `docker ps` mostra healthy ou unhealthy.
+- **docker-compose:** monta `src`, `public` e `.git` do servidor em `/app/.repo`, somente leitura, para o painel comparar o código no ar com o baixado.
+
+### Arquivos
+- `src/system.js`.
+- `verifyBackup` em `src/backup.js`.
+- Rotas `/healthz` e `/api/system/health`.
+- `test/system.test.js` (4 testes).
+
+### Testes
+- 80 automáticos passando.
+- Navegador:
+  - tela Sistema;
+  - o atendente comum recebe 403.

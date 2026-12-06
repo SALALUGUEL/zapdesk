@@ -117,3 +117,9 @@ Públicas (sem login, o token do link é a chave):
 | GET | `/webchat/api/messages?after=` | `X-Webchat-Token` | Mensagens novas; marca as do atendente como lidas |
 | GET | `/webchat/api/media/:id?t=` | código do visitante | Arquivo mandado pelo atendente |
 | GET/PUT | `/api/webchat/settings` | admin | `{enabled, title, greeting, color, origins}` |
+
+## Saúde do sistema
+| Método | Rota | Acesso | O que faz |
+|---|---|---|---|
+| GET | `/healthz` | público | `{ok:true}` se o servidor e o banco respondem (usado pelo Docker) |
+| GET | `/api/system/health` | admin | Checagens (banco, WhatsApp, backup, disco, atualização, erros, memória), versão e erros das últimas 24 h |

@@ -1315,7 +1315,34 @@ function showPane(id) {
   if (id === 'paneLogins') loadLogins().catch((err) => alert(err.message));
   if (id === 'paneLgpd') loadLgpd().catch((err) => alert(err.message));
   if (id === 'paneWebchat') loadWebchat().catch((err) => alert(err.message));
+  if (id === 'paneSystem') loadSystem().catch((err) => alert(err.message));
 }
+
+// ---------------- saúde do sistema ----------------
+const SYS_ICON = { ok: '🟢', aviso: '🟡', erro: '🔴' };
+function sysBadge(status) {
+  const bad = status === 'erro';
+  $('#sysDot')?.classList.toggle('hidden', !bad);
+  $('#btnAdmin')?.classList.toggle('sys-alert', bad);
+}
+async function loadSystem() {
+  const h = await api('/api/system/health');
+  sysBadge(h.status);
+  $('#sysSummary').textContent = h.status === 'ok' ? '✅ Tudo funcionando.' : h.status === 'aviso' ? '🟡 Funcionando, com pontos de atenção.' : '🔴 Há problemas que precisam de atenção.';
+  $('#sysChecks').innerHTML = h.checks.map((c) => `<li class="sys-${c.status}"><span class="sys-ic">${SYS_ICON[c.status]}</span><div><b>${esc(c.label)}</b><br><span class="muted">${esc(c.detail)}</span></div></li>`).join('');
+  $('#sysErrors').innerHTML = h.errors.length
+    ? `<thead><tr><th>Quando</th><th>Erro</th></tr></thead><tbody>${h.errors.map((e) => `<tr><td>${fmtDT2(e.at)}</td><td><small>${esc(e.text)}</small></td></tr>`).join('')}</tbody>`
+    : '<tbody><tr><td class="muted">Nenhum erro nas últimas 24 horas.</td></tr></tbody>';
+  $('#sysErrBox').querySelector('summary').textContent = `Erros registrados nas últimas 24 horas (${h.errors.length})`;
+}
+$('#sysRefresh').onclick = () => loadSystem().catch((err) => alert(err.message));
+// administrador: confere a saúde ao entrar e a cada 10 minutos (bolinha vermelha em Ajustes se houver erro)
+async function sysPoll() {
+  if (state.me?.role !== 'admin') return;
+  try { const h = await api('/api/system/health'); sysBadge(h.status); } catch { /* sem conexão */ }
+}
+setTimeout(sysPoll, 4000);
+setInterval(sysPoll, 10 * 60 * 1000);
 
 // ---------------- chat do site ----------------
 async function loadWebchat() {

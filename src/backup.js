@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import Database from 'better-sqlite3';
 import { db, DATA_DIR, getSetting, setSetting } from './db.js';
 
 // Backup diário do banco (conversas, usuários, configurações):
@@ -23,6 +24,22 @@ function today() {
 export async function snapshot(file) {
   await db.backup(file);
   return file;
+}
+
+/**
+ * Confere a cópia: abre o arquivo, roda a verificação de integridade do SQLite e conta
+ * os registros principais. Lança erro se a cópia estiver ruim.
+ */
+export function verifyBackup(file) {
+  const size = fs.statSync(file).size;
+  if (size < 4096) throw new Error('a cópia ficou vazia');
+  const b = new Database(file, { readonly: true, fileMustExist: true });
+  try {
+    const check = b.prepare('PRAGMA quick_check').pluck().all();
+    if (check.length !== 1 || check[0] !== 'ok') throw new Error(`a cópia está corrompida (${String(check[0]).slice(0, 120)})`);
+    const count = (t) => { try { return b.prepare(`SELECT COUNT(*) FROM ${t}`).pluck().get(); } catch { return null; } };
+    return { size, chats: count('chats'), messages: count('messages'), users: count('users'), customers: count('customers') };
+  } finally { b.close(); }
 }
 
 function pruneLocal() {
@@ -101,6 +118,7 @@ export async function runBackup() {
   try {
     await snapshot(file);
     result.local = true;
+    result.verified = verifyBackup(file); // abre a cópia e confere se está íntegra
     pruneLocal();
     if (dropboxConnected()) {
       // Um arquivo por dia do mês: o Dropbox guarda sempre os últimos ~30 dias

@@ -11,4 +11,6 @@ COPY test ./test
 RUN node --test test/*.test.js && rm -rf test /tmp/zapdesk-*
 ENV NODE_ENV=production DATA_DIR=/app/data PORT=3000
 EXPOSE 3000
+# O Docker confere a cada minuto se o ZapDesk responde ("docker ps" mostra healthy/unhealthy)
+HEALTHCHECK --interval=60s --timeout=5s --start-period=90s --retries=3 CMD node -e "fetch('http://127.0.0.1:3000/healthz').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 CMD ["node", "src/server.js"]

@@ -812,3 +812,16 @@ body:not(.is-admin) .admin-only { display: none !important; }
 /* chat do site */
 .web-chip { font-size: 12px; }
 #wcCode, #wcLink { font-family: ui-monospace, monospace; font-size: 12px; }
+
+/* saúde do sistema */
+.sys-checks { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 6px; }
+.sys-checks li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; background: #f5f7f8; border-left: 4px solid #2e9e6b; }
+.sys-checks li.sys-aviso { border-left-color: #e0a800; }
+.sys-checks li.sys-erro { border-left-color: var(--danger); background: #fdf1ef; }
+.sys-checks .sys-ic { font-size: 16px; line-height: 1.4; }
+.sys-checks .muted { overflow-wrap: anywhere; }
+[data-theme="dark"] .sys-checks li { background: #1d2939; }
+.sys-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); vertical-align: middle; }
+.sys-dot.hidden { display: none; }
+#btnAdmin.sys-alert .ri { position: relative; }
+#btnAdmin.sys-alert .ri::after { content: ''; position: absolute; top: -2px; right: -6px; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); border: 2px solid #fff; }

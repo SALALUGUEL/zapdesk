@@ -176,6 +176,7 @@
     <header class="dlg-head"><strong>Configurações</strong><button class="icon" data-close>✕</button></header>
     <nav class="tabs" id="adminTabs">
       <button data-pane="paneWa" class="active">WhatsApp</button>
+      <button data-pane="paneSystem">Sistema <span id="sysDot" class="sys-dot hidden"></span></button>
       <button data-pane="paneUsers">Usuários</button>
       <button data-pane="paneQuick">Respostas rápidas</button>
       <button data-pane="paneBot">Setores e robô</button>
@@ -395,6 +396,17 @@
     <div class="pane hidden" id="paneLogins">
       <p class="muted" style="margin-top:0">Últimas entradas no painel. Depois de 5 senhas erradas seguidas, o usuário fica bloqueado por 15 minutos.</p>
       <div class="table-wrap"><table class="table" id="loginsTable"></table></div>
+    </div>
+    <div class="pane hidden" id="paneSystem">
+      <div class="row wrap" style="justify-content:space-between;align-items:center">
+        <p class="muted" style="margin:0" id="sysSummary">Conferindo…</p>
+        <button type="button" class="btn small" id="sysRefresh">🔄 Conferir de novo</button>
+      </div>
+      <ul class="sys-checks" id="sysChecks"></ul>
+      <p class="muted small-note">Quando algum item fica vermelho, os administradores recebem uma notificação no celular (se as notificações estiverem ativadas neste aparelho).</p>
+      <details id="sysErrBox"><summary>Erros registrados nas últimas 24 horas</summary>
+        <div class="table-wrap"><table class="table" id="sysErrors"></table></div>
+      </details>
     </div>
     <div class="pane hidden" id="paneWebchat">
       <form id="wcForm" class="grid">

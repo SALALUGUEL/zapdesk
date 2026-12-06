@@ -7,6 +7,7 @@ import bcrypt from 'bcryptjs';
 import multer from 'multer';
 import { Server as SocketServer } from 'socket.io';
 import { db, DATA_DIR, getSetting, setSetting } from './db.js';
+import * as system from './system.js'; // saúde do sistema (guarda os erros recentes desde o início)
 import { bus, getChat, getMessage, recordMessage, updateChat, systemNote, ensureTicket, withTags, setChatMembers } from './chats.js';
 import './scheduler.js';
 import * as wa from './whatsapp.js';
@@ -763,6 +764,26 @@ app.use('/api/contracts', contractsRouter({
   recordOutgoing: (chatId, sent, text, user) => recordMessage({ chatId, incoming: false, message: { id: sent.key.id, from_me: 1, user_id: user.id, type: 'text', body: text, ts: Math.floor(Date.now() / 1000) } }),
 }));
 mountPublicContracts(app, { note: (chatId, text) => { if (getChat(chatId)) systemNote(chatId, text); } });
+
+// ---------- saúde do sistema (Missão 016) ----------
+// /healthz: usado pelo Docker para saber se o ZapDesk está respondendo (sem detalhes públicos)
+app.get('/healthz', (req, res) => {
+  try { db.prepare('SELECT 1').get(); res.set('Cache-Control', 'no-store').json({ ok: true }); } catch { res.status(503).json({ ok: false }); }
+});
+app.get('/api/system/health', auth, admin, (req, res) => {
+  const h = system.healthChecks({ waState: wa.getState() });
+  res.json({ ...h, errors: system.recentErrors(Math.floor(Date.now() / 1000) - 24 * 3600).slice(-30).reverse() });
+});
+// A cada 10 minutos: se algo virou "erro", avisa os administradores no celular
+const adminIds = () => db.prepare("SELECT id FROM users WHERE role = 'admin' AND active = 1").all().map((u) => u.id);
+const healthTick = () => {
+  try {
+    const { checks } = system.healthChecks({ waState: wa.getState() });
+    for (const a of system.alertsFor(checks)) push.notifyUsers(adminIds(), { title: a.title, body: a.body }).catch(() => {});
+  } catch (err) { console.error('Saúde do sistema:', err.message); }
+};
+setTimeout(healthTick, 5 * 60 * 1000).unref();
+setInterval(healthTick, 10 * 60 * 1000).unref();
 
 // Chat do site (público) e seus ajustes (administrador)
 mountWebchat(app);
