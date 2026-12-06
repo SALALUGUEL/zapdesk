@@ -162,7 +162,7 @@ LION FLOW (editor do menu do robô) — quando a empresa quiser.
 - Detalhes: `docs/LION-FLOW.md`.
 
 ### Testes
-53 testes automáticos (9 novos): motor (menu, condição, inválidas, pergunta com CPF, Lion), validação (repetidos, destino inexistente, laço), modelos, publicação/versões/restauração/despublicação, estatísticas e limpeza de dados.
+51 testes automáticos (9 novos): motor (menu, condição, inválidas, pergunta com CPF, Lion), validação (repetidos, destino inexistente, laço), modelos, publicação/versões/restauração/despublicação, estatísticas e limpeza de dados.
 Integração com o robô real: sem fluxo publicado o menu clássico segue igual; com fluxo publicado, pergunta de CPF → menu → submenu → fila do Financeiro, com notas e estatísticas.
 Navegador: modelo LION, edição, arrastar, novo bloco, conferência, simulador até o Lion, publicação, versões, celular sem rolagem lateral, atendente sem acesso (403).
 
