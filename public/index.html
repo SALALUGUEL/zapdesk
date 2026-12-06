@@ -683,11 +683,30 @@
   <dialog id="comDlg" class="dlg com-dlg">
     <header class="dlg-head"><strong id="comTitle">🦁 Comercial</strong><button class="icon" data-close>✕</button></header>
     <nav class="tabs" id="comTabs">
+      <button data-cpane="comDash" class="com-dash-tab hidden">📊 Painel</button>
       <button data-cpane="comQuote" class="active">💰 Cotar</button>
       <button data-cpane="comList">📋 Pedidos <span id="comPend" class="com-pend hidden"></span></button>
       <button data-cpane="comContracts" class="com-ct-tab">📄 Contratos</button>
       <button data-cpane="comPrices" class="com-admin">⚙️ Tabela de preços</button>
     </nav>
+
+    <div id="comDash" class="com-pane hidden">
+      <div class="rep-filters">
+        <label>Período
+          <select id="dashPeriod">
+            <option value="hoje">Hoje</option><option value="7d">Últimos 7 dias</option><option value="30d" selected>Últimos 30 dias</option>
+            <option value="mes">Este mês</option><option value="mes_anterior">Mês passado</option><option value="ano">Este ano</option><option value="custom">Escolher datas…</option>
+          </select></label>
+        <label class="rep-custom dash-custom hidden">De <input type="date" id="dashFrom" /></label>
+        <label class="rep-custom dash-custom hidden">Até <input type="date" id="dashTo" /></label>
+        <div class="rep-actions">
+          <button type="button" class="btn small" id="dashRefresh">Atualizar</button>
+          <button type="button" class="btn small" id="dashPrint">🖨️ Imprimir</button>
+        </div>
+      </div>
+      <p class="muted" id="dashRange" style="margin:4px 0 8px"></p>
+      <div id="dashBody"></div>
+    </div>
 
     <form id="comQuote" class="com-pane com-quote" autocomplete="off">
       <div class="com-col">

@@ -9,6 +9,7 @@ import { brl } from './pricing.js';
 import { linkReservation } from '../crm/customers.js';
 import { lionSettings } from './agent.js';
 import { aiEnabled } from '../ai.js';
+import { dashboard } from './dashboard.js';
 
 // ---------------------------------------------------------------------------
 // API do módulo comercial (LION PRICE + LION SALES + CHECKOUT).
@@ -28,6 +29,9 @@ export function lionRouter({ auth, sendText, recordOutgoing }) {
     }
   };
   const perm = (p) => (req, res, next) => { try { requirePerm(actor(req), p); next(); } catch (err) { res.status(403).json({ error: err.message, code: err.code }); } };
+
+  // ----- painel executivo (só leitura) -----
+  r.get('/dashboard', auth, perm('painel.ver'), wrap((req) => dashboard(cid(req), { period: req.query.period, from: req.query.from, to: req.query.to })));
 
   // ----- catálogo e preços -----
   r.get('/catalog', auth, perm('reservas.ver'), wrap((req) => ({ ...catalog.getCatalog(cid(req)), payments: pay.paymentStatus(cid(req)), lion: { ...lionSettings(cid(req)), ai: aiEnabled() }, my_permissions: [...userPermissions(req.user)] })));

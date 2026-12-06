@@ -13,6 +13,7 @@ Todas as rotas `/api/lion/*` exigem login (cookie de sessão) e trabalham **só 
 | PUT | `/api/lion/fees/:code` | precos.gerenciar | Cria ou edita adicional `{name, cents, per_day, active}` |
 | PUT | `/api/lion/settings` | precos.gerenciar | `{proposal_validity_hours, payment_provider*}` (*só admin) |
 | POST | `/api/lion/quote` | reservas.criar | Calcula a cotação `{model_id, start_at, end_at, km_package, protection, fees:[{code,qty}]}` |
+| GET | `/api/lion/dashboard?period=hoje\|7d\|30d\|mes\|mes_anterior\|ano\|custom&from=AAAA-MM-DD&to=AAAA-MM-DD` | painel.ver (humano) | Painel executivo (só leitura): `atual`, `anterior`, `agora`, `serie`, `por_categoria`, `por_origem`, `top_veiculos`, `por_status`, `contratos`, `crm`, `atendimento` |
 | GET | `/api/lion/reservations?status=&q=` | reservas.ver | Lista pedidos |
 | POST | `/api/lion/reservations` | reservas.criar | Cria pedido (cotação + `customer_name`, `customer_phone`, `customer_doc`, `customer_email`, `chat_id`, `notes`) |
 | GET | `/api/lion/reservations/:id` | reservas.ver | Detalhe com versões, histórico e pagamentos |

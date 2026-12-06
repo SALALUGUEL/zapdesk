@@ -6,7 +6,7 @@ Legenda: ✅ concluída · 🟡 parcial (base pronta) · ⏳ não iniciada
 |---|---|---|
 | 001 Diagnóstico e arquitetura | ✅ | [DIAGNOSTICO.md](DIAGNOSTICO.md), [ARQUITETURA.md](ARQUITETURA.md) |
 | 002 Multiempresa e banco | 🟡 | `companies`, `company_id`, migrações versionadas, auditoria, permissões. Atendimento antigo ainda é de uma empresa |
-| 003 Interface e painel administrativo | 🟡 | Módulo 🦁 Comercial; painel executivo pendente |
+| 003 Interface e painel administrativo | ✅ Entrega 9 | Módulo 🦁 Comercial e painel executivo (📊 Painel) |
 | 004 Omnichannel | ⏳ | Conectores (Cloud API oficial, Instagram, Messenger, e-mail, Telegram, webchat) |
 | 005 LION FLOW (editor visual) | ✅ Entrega 5 | Blocos e conexões, menus/submenus/perguntas/respostas/condições/setores/Lion, modelos (atual e LION 7 departamentos), testar, versões, estatísticas |
 | 006 CRM | ✅ Entrega 2 | Clientes PF/PJ, contatos por canal sem duplicidade, união de cadastros, condutores, funil, lembretes, notas, LGPD |
@@ -242,3 +242,55 @@ Missão 004 (outros canais) ou o painel executivo (003). Pendentes da 014: reten
 - **O que foi cadastrado na empresa SAL:** 8 categorias com diária e km excedente, 32 preços de pacote de km, 22 veículos com FIPE aproximada, 5 adicionais ligados e os textos das 3 proteções.
 - **Regra:** só preenche o que estava vazio. Veículos só entram se a frota estiver vazia.
 - **Testes:** 65 passando, 3 deles novos (`test/suggested-prices.test.js`). Esses testes cotam todos os 22 veículos em todos os pacotes de km e confirmam que nenhum valor já cadastrado é sobrescrito.
+
+## Entrega 9 — painel executivo (Missão 003)
+
+### O que mostra (Comercial › 📊 Painel)
+- **Agora:**
+  - pedidos esperando decisão;
+  - aprovados esperando pagamento e valor a receber;
+  - contratos sem aceite;
+  - documentos para conferir;
+  - fila do WhatsApp.
+- **Vendas no período:**
+  - receita recebida, reservas pagas e ticket médio;
+  - pedidos e valor cotado;
+  - conversão (pedido → pago);
+  - aprovados e tempo médio até aprovar;
+  - perdidos e reembolsos.
+- **Comparação:** cada número traz a variação em relação ao período anterior. Verde quando melhorou, vermelho quando piorou.
+- **Gráficos:** receita e pedidos por dia, ou por mês em "Este ano" e em períodos acima de 92 dias.
+- **Tabelas:**
+  - por categoria;
+  - veículos mais pedidos;
+  - origem do pedido (atendente, Lion, site);
+  - situação dos pedidos.
+- **Contratos e clientes:** contratos emitidos, aceitos, assinados e cancelados; clientes novos; oportunidades abertas.
+- **Atendimento no WhatsApp:** atendimentos abertos e finalizados, 1ª resposta, duração e nota.
+- **Períodos:** hoje, 7 dias, 30 dias, este mês, mês passado, este ano ou datas escolhidas. O botão Imprimir também salva em PDF.
+
+### Regras
+- **Receita:** só pagamentos confirmados pelo gateway, contados pela data do pagamento. Reembolso aparece à parte.
+- **Fuso:** dias no horário de Cuiabá (UTC−4).
+- **Leitura:** o painel só lê; não altera nada.
+- **Acesso:**
+  - Permissão nova `painel.ver`, só para pessoas (o Lion nunca recebe).
+  - O administrador vê tudo.
+  - A chave "Aprova reservas" também dá acesso ao painel.
+  - A migração 012 liberou o painel para quem já aprovava.
+- **Empresas:** cada empresa vê só os próprios números.
+
+### Arquivos
+- `src/lion/dashboard.js`: cálculos e migração 012.
+- `GET /api/lion/dashboard`.
+- Aba no `public/`.
+- `test/dashboard.test.js` (3 testes).
+
+### Testes
+- 68 automáticos passando.
+- Navegador, com 70 pedidos de exemplo:
+  - desktop, celular sem rolagem lateral e impressão;
+  - o atendente comum não vê a aba e recebe 403 na API.
+
+### Próximo passo
+Missão 004 (outros canais), que depende de credenciais oficiais de cada canal. Ou os pendentes da 014: retenção automática e relatório de dados do titular.

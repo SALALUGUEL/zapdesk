@@ -10,6 +10,7 @@ import '../flow/store.js';       // 007
 import '../core/sessions.js';    // 008
 import '../contracts/store.js';  // 009, 010
 import './suggested-prices.js';  // 011
+import './dashboard.js';         // 012
 
 try {
   runMigrations();

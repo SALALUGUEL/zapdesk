@@ -1656,8 +1656,8 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
     const u = state.users.find((x) => x.id === Number(b.dataset.id));
     const cur = JSON.parse(u.permissions || '[]');
     const on = cur.includes('reservas.aprovar');
-    if (!on && !confirm(`Permitir que ${u.name} aprove pedidos de reserva, confira documentos de clientes, emita contratos e libere pagamentos?`)) return;
-    const next = on ? cur.filter((p) => !['reservas.aprovar', 'pagamentos.liberar', 'docs.validar', 'contratos.emitir'].includes(p)) : [...new Set([...cur, 'reservas.aprovar', 'pagamentos.liberar', 'docs.validar', 'contratos.emitir'])];
+    if (!on && !confirm(`Permitir que ${u.name} aprove pedidos de reserva, confira documentos de clientes, emita contratos, libere pagamentos e veja o painel executivo?`)) return;
+    const next = on ? cur.filter((p) => !['reservas.aprovar', 'pagamentos.liberar', 'docs.validar', 'contratos.emitir', 'painel.ver'].includes(p)) : [...new Set([...cur, 'reservas.aprovar', 'pagamentos.liberar', 'docs.validar', 'contratos.emitir', 'painel.ver'])];
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
     return renderUsers();
   }
@@ -2637,6 +2637,7 @@ async function loadCom() {
   com.perms = new Set(com.cat.my_permissions);
   $$('.com-admin').forEach((el) => el.classList.toggle('hidden', !com.perms.has('precos.gerenciar')));
   $$('.com-ct-tab').forEach((el) => el.classList.toggle('hidden', !com.perms.has('contratos.ver')));
+  $$('.com-dash-tab').forEach((el) => el.classList.toggle('hidden', !com.perms.has('painel.ver')));
 }
 function comPane(id) {
   $$('#comTabs button').forEach((b) => b.classList.toggle('active', b.dataset.cpane === id || (id === 'comDetail' && b.dataset.cpane === 'comList')));
@@ -2661,6 +2662,7 @@ $('#comTabs').addEventListener('click', (e) => {
   if (b.dataset.cpane === 'comQuote' && !com.editing && !$('#cqModel').options.length) cqReset(true); // quem abre direto em Pedidos
   if (b.dataset.cpane === 'comPrices') renderPrices();
   if (b.dataset.cpane === 'comContracts') renderContracts();
+  if (b.dataset.cpane === 'comDash') loadDash();
 });
 async function refreshComBadge() {
   try {
@@ -2673,6 +2675,87 @@ async function refreshComBadge() {
 }
 setInterval(refreshComBadge, 60000);
 setTimeout(refreshComBadge, 1500);
+
+// ----- painel executivo (só leitura) -----
+const dashDur = (s) => { if (s == null) return '—'; const n1 = (v) => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }); if (s < 3600) return `${Math.max(1, Math.round(s / 60))} min`; if (s < 86400 * 2) return `${n1(s / 3600)} h`; return `${n1(s / 86400)} dias`; };
+/** Variação em relação ao período anterior. good = 'up' quando subir é bom. */
+function dashDelta(cur, prev, good = 'up') {
+  if (cur == null || prev == null) return '';
+  if (!prev) return cur ? '<em class="dash-d">novo</em>' : '';
+  const pct = Math.round(((cur - prev) / Math.abs(prev)) * 100);
+  if (!pct) return '<em class="dash-d">= anterior</em>';
+  const better = (pct > 0) === (good === 'up');
+  return `<em class="dash-d ${better ? 'up' : 'down'}">${pct > 0 ? '▲' : '▼'} ${Math.abs(pct)}%</em>`;
+}
+const dashKpi = (label, value, extra = '', cls = '') => `<div class="kpi ${cls}"><b>${value}</b><span>${esc(label)}</span>${extra}</div>`;
+function dashBars(serie, key, fmt) {
+  const max = Math.max(1, ...serie.map((x) => x[key]));
+  const step = Math.ceil(serie.length / 12);
+  return `<div class="dash-bars" role="img" aria-label="Gráfico">${serie.map((x, i) => `<div class="dash-bar" title="${esc(x.rotulo)}: ${esc(fmt(x[key]))}">
+      <i style="height:${Math.round((x[key] / max) * 100)}%"></i><small>${i % step === 0 ? esc(x.rotulo) : ''}</small></div>`).join('')}</div>`;
+}
+function dashTable(head, rows) {
+  if (!rows.length) return '<p class="muted">Nada no período.</p>';
+  return `<div class="table-wrap"><table class="table"><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+async function loadDash() {
+  const period = $('#dashPeriod').value;
+  $$('.dash-custom').forEach((el) => el.classList.toggle('hidden', period !== 'custom'));
+  if (period === 'custom' && (!$('#dashFrom').value || !$('#dashTo').value)) { $('#dashBody').innerHTML = '<p class="muted">Escolha as duas datas.</p>'; return; }
+  const qs = new URLSearchParams({ period, from: $('#dashFrom').value, to: $('#dashTo').value });
+  $('#dashBody').innerHTML = '<p class="muted">Carregando…</p>';
+  let d;
+  try { d = await api(`/api/lion/dashboard?${qs}`); } catch (err) { $('#dashBody').innerHTML = `<p style="color:var(--danger)">${esc(err.message)}</p>`; return; }
+  const a = d.atual, p = d.anterior, n = d.agora;
+  $('#dashRange').textContent = `${d.periodo.label} · comparado com o período anterior de mesmo tamanho · atualizado ${fmtDT2(d.gerado_em)}`;
+  const at = d.atendimento;
+  $('#dashBody').innerHTML = `
+    <h4 class="dash-h">Agora</h4>
+    <div class="kpis">
+      ${dashKpi('Pedidos esperando decisão', n.aguardando_decisao || 0, '', n.aguardando_decisao ? 'alert' : '')}
+      ${dashKpi('Aprovados esperando pagamento', n.aguardando_pagamento_n || 0)}
+      ${dashKpi('Valor a receber (aprovados)', money(n.a_receber))}
+      ${dashKpi('Contratos sem aceite', n.contratos_sem_aceite)}
+      ${dashKpi('Documentos para conferir', n.docs_para_conferir, '', n.docs_para_conferir ? 'alert' : '')}
+      ${at ? dashKpi('Clientes na fila do WhatsApp', at.agora.na_fila || 0, '', at.agora.esperando_demais ? 'alert' : '') : ''}
+    </div>
+    <h4 class="dash-h">Vendas no período</h4>
+    <div class="kpis">
+      ${dashKpi('Receita recebida', money(a.receita), dashDelta(a.receita, p.receita))}
+      ${dashKpi('Reservas pagas', a.pagos, dashDelta(a.pagos, p.pagos))}
+      ${dashKpi('Ticket médio', money(a.ticket_medio), dashDelta(a.ticket_medio, p.ticket_medio))}
+      ${dashKpi('Pedidos de reserva', a.pedidos, dashDelta(a.pedidos, p.pedidos))}
+      ${dashKpi('Valor cotado nos pedidos', money(a.valor_cotado), dashDelta(a.valor_cotado, p.valor_cotado))}
+      ${dashKpi('Conversão (pedido → pago)', a.conversao == null ? '—' : `${a.conversao.toLocaleString('pt-BR')}%`, dashDelta(a.conversao, p.conversao))}
+      ${dashKpi('Aprovados', a.aprovados, dashDelta(a.aprovados, p.aprovados))}
+      ${dashKpi('Tempo médio até aprovar', dashDur(a.tempo_aprovacao), dashDelta(a.tempo_aprovacao, p.tempo_aprovacao, 'down'))}
+      ${dashKpi('Perdidos (rejeitados, cancelados, expirados)', a.perdidos, dashDelta(a.perdidos, p.perdidos, 'down'))}
+      ${a.reembolsado ? dashKpi('Reembolsado', money(a.reembolsado), '', 'alert') : ''}
+    </div>
+    <div class="dash-grid">
+      <section class="bc-box"><h4>Receita por ${d.periodo.por_mes ? 'mês' : 'dia'}</h4>${dashBars(d.serie, 'receita', money)}</section>
+      <section class="bc-box"><h4>Pedidos por ${d.periodo.por_mes ? 'mês' : 'dia'}</h4>${dashBars(d.serie, 'pedidos', (v) => `${v} pedido(s)`)}</section>
+      <section class="bc-box"><h4>Por categoria</h4>${dashTable(['Categoria', 'Pedidos', 'Pagos', 'Vendido'], d.por_categoria.map((x) => [esc(x.nome), x.pedidos, x.confirmados || 0, money(x.vendido)]))}</section>
+      <section class="bc-box"><h4>Veículos mais pedidos</h4>${dashTable(['Veículo', 'Pedidos', 'Pagos'], d.top_veiculos.map((x) => [esc(x.nome), x.pedidos, x.confirmados || 0]))}</section>
+      <section class="bc-box"><h4>De onde vieram os pedidos</h4>${dashTable(['Origem', 'Pedidos', 'Pagos', 'Valor cotado'], d.por_origem.map((x) => [esc(x.nome), x.pedidos, x.confirmados || 0, money(x.valor)]))}</section>
+      <section class="bc-box"><h4>Situação dos pedidos do período</h4>${dashTable(['Situação', 'Pedidos'], d.por_status.map((x) => [comStatusChip(x.status, x.nome), x.n]))}</section>
+      <section class="bc-box"><h4>Contratos e clientes</h4><div class="kpis">
+        ${dashKpi('Contratos emitidos', d.contratos.emitidos)}${dashKpi('Aceitos pelo link', d.contratos.aceitos)}${dashKpi('Assinados em papel', d.contratos.assinados)}${dashKpi('Cancelados', d.contratos.cancelados)}
+        ${dashKpi('Clientes novos', d.crm.novos_clientes)}${dashKpi('Clientes cadastrados', d.crm.clientes)}${dashKpi('Oportunidades abertas', d.crm.oportunidades_abertas)}
+      </div></section>
+      ${at ? `<section class="bc-box"><h4>Atendimento no WhatsApp</h4><div class="kpis">
+        ${dashKpi('Atendimentos abertos', at.abertos || 0)}${dashKpi('Finalizados', at.finalizados || 0)}
+        ${dashKpi('1ª resposta (média)', dashDur(at.primeira_resposta))}${dashKpi('Duração (média)', dashDur(at.duracao))}
+        ${dashKpi('Nota dos clientes', at.nota == null ? '—' : `${String(at.nota).replace('.', ',')} ⭐`)}${dashKpi('Avaliações', at.avaliacoes || 0)}
+      </div></section>` : ''}
+    </div>
+    <p class="muted small">Receita = pagamentos confirmados pelo gateway, pela data do pagamento. Conversão = pedidos feitos no período que já estão pagos. Horário de Cuiabá.</p>`;
+}
+$('#dashPeriod').onchange = loadDash;
+$('#dashFrom').onchange = loadDash;
+$('#dashTo').onchange = loadDash;
+$('#dashRefresh').onclick = loadDash;
+$('#dashPrint').onclick = () => { document.body.classList.add('print-dash'); window.print(); setTimeout(() => document.body.classList.remove('print-dash'), 500); };
 
 // ----- cotar -----
 function cqFillSelects() {

@@ -1,0 +1,182 @@
+// ---------------------------------------------------------------------------
+// Painel executivo (Missão 003): números da empresa num período, com
+// comparação com o período anterior de mesmo tamanho.
+//
+//  - Receita = pagamentos confirmados pelo gateway (status 'pago'), pela data
+//    do pagamento. Reembolsos aparecem à parte.
+//  - "Agora" = situação atual (não depende do período).
+//  - Dias contados no horário de Cuiabá (UTC−4, sem horário de verão).
+//  - Só leitura: o painel não altera nada.
+// ---------------------------------------------------------------------------
+import { db } from '../db.js';
+import { migration } from '../core/migrate.js';
+import { report } from '../reports.js';
+import { STATUS } from './reservations.js';
+
+const TZ = -4 * 3600;
+const DAY = 86400;
+export const PERIODS = { hoje: 'Hoje', '7d': 'Últimos 7 dias', '30d': 'Últimos 30 dias', mes: 'Este mês', mes_anterior: 'Mês passado', ano: 'Este ano', custom: 'Escolher datas' };
+
+const localDayStart = (s) => Math.floor((s + TZ) / DAY) * DAY - TZ;
+/** 'AAAA-MM-DD' no horário de Cuiabá → segundos (início do dia). */
+const parseDay = (str) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(str || ''))) return null;
+  const ms = Date.parse(`${str}T00:00:00-04:00`);
+  return Number.isFinite(ms) ? ms / 1000 : null;
+};
+const localParts = (s) => { const d = new Date((s + TZ) * 1000); return { y: d.getUTCFullYear(), m: d.getUTCMonth() }; };
+const monthStart = (y, m) => Date.UTC(y, m, 1) / 1000 - TZ;
+const fmtDay = (s) => new Date((s + TZ) * 1000).toISOString().slice(0, 10);
+
+/** Intervalo [from, to) do período e o período anterior de mesmo tamanho. */
+export function periodRange({ period = '30d', from, to } = {}, nowS = Math.floor(Date.now() / 1000)) {
+  const today = localDayStart(nowS);
+  const tomorrow = today + DAY;
+  const { y, m } = localParts(nowS);
+  let a, b, label = PERIODS[period] || PERIODS['30d'];
+  switch (period) {
+    case 'hoje': a = today; b = tomorrow; break;
+    case '7d': a = today - 6 * DAY; b = tomorrow; break;
+    case 'mes': a = monthStart(y, m); b = tomorrow; break;
+    case 'mes_anterior': a = monthStart(y, m - 1); b = monthStart(y, m); break;
+    case 'ano': a = monthStart(y, 0); b = tomorrow; break;
+    case 'custom': {
+      const f = parseDay(from), t = parseDay(to);
+      if (f == null || t == null || t < f) throw Object.assign(new Error('Escolha as duas datas (a final depois da inicial)'), { code: 'VALOR_INVALIDO' });
+      if (t - f > 366 * DAY) throw Object.assign(new Error('Escolha no máximo 1 ano'), { code: 'VALOR_INVALIDO' });
+      a = f; b = t + DAY; label = `${fmtDay(f).split('-').reverse().join('/')} a ${fmtDay(t).split('-').reverse().join('/')}`; break;
+    }
+    default: period = '30d'; a = today - 29 * DAY; b = tomorrow;
+  }
+  // período anterior: para "mês", o mês anterior inteiro até o mesmo dia; nos outros, a mesma duração logo antes
+  let pa, pb;
+  if (period === 'mes' || period === 'mes_anterior') {
+    const ref = localParts(a);
+    pa = monthStart(ref.y, ref.m - 1);
+    pb = Math.min(pa + (b - a), a);
+  } else if (period === 'ano') {
+    pa = monthStart(y - 1, 0); pb = pa + (b - a);
+  } else { pa = a - (b - a); pb = a; }
+  return { period, label, from: a, to: b, prev_from: pa, prev_to: pb };
+}
+
+/** Indicadores principais de um intervalo (usados também para comparar). */
+function headline(cid, from, to) {
+  const p = { cid, from, to };
+  const pedidos = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(total_cents), 0) AS valor,
+      SUM(status = 'confirmada') AS confirmados
+    FROM reservation_requests WHERE company_id = @cid AND created_at >= @from AND created_at < @to`).get(p);
+  const aprov = db.prepare(`SELECT COUNT(*) AS n, AVG(approved_at - created_at) AS tempo
+    FROM reservation_requests WHERE company_id = @cid AND approved_at >= @from AND approved_at < @to`).get(p);
+  const pay = db.prepare(`SELECT
+      COALESCE(SUM(CASE WHEN status = 'pago' THEN amount_cents END), 0) AS receita,
+      COUNT(DISTINCT CASE WHEN status = 'pago' THEN request_id END) AS pagos,
+      COALESCE(SUM(CASE WHEN status = 'reembolsado' THEN amount_cents END), 0) AS reembolsado
+    FROM payments WHERE company_id = @cid AND paid_at >= @from AND paid_at < @to`).get(p);
+  const perdidos = db.prepare(`SELECT COUNT(*) AS n FROM reservation_requests
+    WHERE company_id = @cid AND status IN ('rejeitada','cancelada','expirada') AND updated_at >= @from AND updated_at < @to`).get(p).n;
+  return {
+    pedidos: pedidos.n,
+    valor_cotado: pedidos.valor,
+    aprovados: aprov.n,
+    tempo_aprovacao: aprov.tempo == null ? null : Math.round(aprov.tempo),
+    receita: pay.receita,
+    pagos: pay.pagos,
+    reembolsado: pay.reembolsado,
+    ticket_medio: pay.pagos ? Math.round(pay.receita / pay.pagos) : null,
+    perdidos,
+    // conversão: dos pedidos feitos no período, quantos já viraram reserva confirmada (paga)
+    conversao: pedidos.n ? Math.round((pedidos.confirmados || 0) * 1000 / pedidos.n) / 10 : null,
+  };
+}
+
+export function dashboard(cid, opts = {}, nowS = Math.floor(Date.now() / 1000)) {
+  const r = periodRange(opts, nowS);
+  const p = { cid, from: r.from, to: r.to };
+  const atual = headline(cid, r.from, r.to);
+  const anterior = headline(cid, r.prev_from, r.prev_to);
+
+  const agora = {
+    ...db.prepare(`SELECT
+        SUM(status IN ('solicitada','em_analise','docs_pendentes','correcao')) AS aguardando_decisao,
+        SUM(status = 'solicitada') AS aguardando_analise,
+        SUM(status IN ('aprovada','aguardando_pagamento')) AS aguardando_pagamento_n,
+        COALESCE(SUM(CASE WHEN status IN ('aprovada','aguardando_pagamento') THEN COALESCE(approved_total_cents, total_cents) END), 0) AS a_receber
+      FROM reservation_requests WHERE company_id = ?`).get(cid),
+    contratos_sem_aceite: db.prepare("SELECT COUNT(*) AS n FROM contracts WHERE company_id = ? AND status = 'emitido'").get(cid).n,
+    docs_para_conferir: db.prepare("SELECT COUNT(*) AS n FROM customer_documents WHERE company_id = ? AND status IN ('recebido','em_validacao')").get(cid).n,
+  };
+
+  const origemNome = { atendente: 'Atendente', lion: 'Lion (IA)', site: 'Site' };
+  const porOrigem = db.prepare(`SELECT origin, COUNT(*) AS pedidos, SUM(status = 'confirmada') AS confirmados, COALESCE(SUM(total_cents), 0) AS valor
+    FROM reservation_requests WHERE company_id = @cid AND created_at >= @from AND created_at < @to GROUP BY origin ORDER BY pedidos DESC`).all(p)
+    .map((x) => ({ ...x, nome: origemNome[x.origin] || x.origin }));
+
+  const porCategoria = db.prepare(`SELECT COALESCE(c.name, 'Sem categoria') AS nome, COUNT(*) AS pedidos, SUM(r.status = 'confirmada') AS confirmados,
+      COALESCE(SUM(CASE WHEN r.status = 'confirmada' THEN COALESCE(r.approved_total_cents, r.total_cents) END), 0) AS vendido
+    FROM reservation_requests r LEFT JOIN vehicle_categories c ON c.id = r.category_id
+    WHERE r.company_id = @cid AND r.created_at >= @from AND r.created_at < @to GROUP BY r.category_id ORDER BY pedidos DESC`).all(p);
+
+  const topVeiculos = db.prepare(`SELECT m.brand || ' ' || m.model || COALESCE(' ' || NULLIF(m.version, ''), '') AS nome, COUNT(*) AS pedidos, SUM(r.status = 'confirmada') AS confirmados
+    FROM reservation_requests r JOIN vehicle_models m ON m.id = r.model_id
+    WHERE r.company_id = @cid AND r.created_at >= @from AND r.created_at < @to GROUP BY r.model_id ORDER BY pedidos DESC, confirmados DESC LIMIT 5`).all(p);
+
+  const porStatus = db.prepare(`SELECT status, COUNT(*) AS n FROM reservation_requests
+    WHERE company_id = @cid AND created_at >= @from AND created_at < @to GROUP BY status ORDER BY n DESC`).all(p)
+    .map((x) => ({ ...x, nome: STATUS[x.status] || x.status }));
+
+  // série: por dia (até 92 dias) ou por mês (sempre por mês em "este ano")
+  const byMonth = r.period === 'ano' || r.to - r.from > 92 * DAY;
+  const buckets = [];
+  if (byMonth) {
+    let { y, m } = localParts(r.from);
+    for (let s = monthStart(y, m); s < r.to; s = monthStart(y, ++m)) buckets.push({ from: s, to: monthStart(y, m + 1), rotulo: fmtDay(s).slice(0, 7).split('-').reverse().join('/') });
+  } else {
+    for (let s = r.from; s < r.to; s += DAY) buckets.push({ from: s, to: s + DAY, rotulo: fmtDay(s).slice(5).split('-').reverse().join('/') });
+  }
+  const qPed = db.prepare('SELECT COUNT(*) AS n FROM reservation_requests WHERE company_id = @cid AND created_at >= @from AND created_at < @to');
+  const qRec = db.prepare("SELECT COALESCE(SUM(amount_cents), 0) AS v FROM payments WHERE company_id = @cid AND status = 'pago' AND paid_at >= @from AND paid_at < @to");
+  const serie = buckets.map((b) => {
+    const q = { cid, from: Math.max(b.from, r.from), to: Math.min(b.to, r.to) };
+    return { rotulo: b.rotulo, pedidos: qPed.get(q).n, receita: qRec.get(q).v };
+  });
+
+  const contratos = db.prepare(`SELECT
+      SUM(created_at >= @from AND created_at < @to) AS emitidos,
+      SUM(accepted_at >= @from AND accepted_at < @to) AS aceitos,
+      SUM(signed_at >= @from AND signed_at < @to) AS assinados,
+      SUM(cancelled_at >= @from AND cancelled_at < @to) AS cancelados
+    FROM contracts WHERE company_id = @cid`).get(p);
+
+  const crm = {
+    novos_clientes: db.prepare('SELECT COUNT(*) AS n FROM customers WHERE company_id = @cid AND anonymized_at IS NULL AND created_at >= @from AND created_at < @to').get(p).n,
+    clientes: db.prepare('SELECT COUNT(*) AS n FROM customers WHERE company_id = ? AND anonymized_at IS NULL').get(cid).n,
+    oportunidades_abertas: db.prepare("SELECT COUNT(*) AS n FROM opportunities WHERE company_id = ? AND stage NOT IN ('ganho','perdido')").get(cid).n,
+  };
+
+  // atendimento pelo WhatsApp: a base de conversas ainda é da empresa principal (1)
+  let atendimento = null;
+  if (cid === 1) {
+    const rep = report({ from: r.from, to: r.to - 1 });
+    atendimento = { ...rep.totals, agora: rep.agora };
+  }
+
+  return {
+    periodo: { ...r, por_mes: byMonth },
+    atual, anterior, agora,
+    por_origem: porOrigem, por_categoria: porCategoria, top_veiculos: topVeiculos, por_status: porStatus,
+    serie, contratos: zeroNulls(contratos), crm, atendimento,
+    gerado_em: nowS,
+  };
+}
+
+const zeroNulls = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v ?? 0]));
+
+// 012: quem já aprova reservas passa a ver o painel executivo (o administrador já vê tudo)
+migration('012_painel_executivo', (d) => {
+  for (const u of d.prepare("SELECT id, permissions FROM users WHERE permissions LIKE '%reservas.aprovar%'").all()) {
+    let list = [];
+    try { list = JSON.parse(u.permissions || '[]'); } catch { list = []; }
+    if (!list.includes('painel.ver')) d.prepare('UPDATE users SET permissions = ? WHERE id = ?').run(JSON.stringify([...list, 'painel.ver']), u.id);
+  }
+});
