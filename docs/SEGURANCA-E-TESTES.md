@@ -11,12 +11,12 @@
 - Documentos de clientes criptografados (AES-256-GCM), tipo conferido pelo conteúdo, toda visualização auditada (ver LION-DOCS.md).
 - Nenhum dado de cartão passa pelo sistema (o checkout é do gateway).
 - HTTPS automático (Caddy).
+- Tokens de sessão guardados **só como hash SHA-256** (`src/core/sessions.js`, migração `008_session_hash`). O cookie leva o token; o banco e os backups só têm o hash. As sessões antigas foram convertidas sem deslogar ninguém.
+- Proteção CSRF: POST/PUT/PATCH/DELETE em `/api` com `Origin`/`Referer` de outro site recebem 403. Ficam de fora os webhooks de pagamento, que são conferidos por assinatura. Junto com o cookie `SameSite=Lax`, isso dispensa um token CSRF separado.
+- Testes automáticos rodam **na montagem da imagem Docker**. Se algum falhar, a versão nova não é instalada e a anterior continua no ar. O updater registra no log "ATUALIZAÇÃO NÃO APLICADA".
 
 ## Pendente (Missão 014)
-- Guardar só o hash dos tokens de sessão.
-- Token CSRF nas rotas que alteram dados.
 - Política de retenção automática e relatório de dados do titular (o consentimento de marketing e a anonimização já existem no CRM).
-- Rodar `npm test` no updater **antes** de publicar.
 - Trocar o acesso do updater ao `docker.sock` por um mecanismo restrito.
 
 ## Variáveis de ambiente novas
@@ -31,7 +31,7 @@
 
 ```bash
 npm install
-npm test            # 51 testes (preço, aprovação, checkout, webhook, CRM, documentos, Lion, LION FLOW, isolamento, LGPD)
+npm test            # 53 testes (segurança de sessão/CSRF, preço, aprovação, checkout, webhook, CRM, documentos, Lion, LION FLOW, isolamento, LGPD)
 ```
 
 Os testes criam um banco temporário próprio e não tocam no `data/` real.

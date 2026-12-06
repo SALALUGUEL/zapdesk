@@ -5,6 +5,10 @@ COPY package*.json ./
 RUN npm ci --omit=dev
 COPY src ./src
 COPY public ./public
+# Roda os testes automáticos ANTES de publicar: se algum falhar, a imagem não é criada
+# e a versão que já está no ar continua funcionando.
+COPY test ./test
+RUN node --test test/*.test.js && rm -rf test /tmp/zapdesk-*
 ENV NODE_ENV=production DATA_DIR=/app/data PORT=3000
 EXPOSE 3000
 CMD ["node", "src/server.js"]

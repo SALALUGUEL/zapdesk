@@ -17,7 +17,7 @@ Legenda: ✅ concluída · 🟡 parcial (base pronta) · ⏳ não iniciada
 | 011 Checkout e gateways | 🟡 | Adaptadores, webhook assinado e idempotente, modo demo. Gateways reais aguardam contrato |
 | 012 Frota | ⏸️ Adiada (decisão da empresa) | Cadastro de modelos já existe no catálogo; placas e manutenções ficam para depois |
 | 013 Contratos | ⏳ | — |
-| 014 Segurança e LGPD | 🟡 | Cabeçalhos HTTP, auditoria, permissões. Faltam hash de sessão, CSRF e retenção |
+| 014 Segurança e LGPD | 🟡 Entrega 6 | Cabeçalhos HTTP, auditoria, permissões, sessão em hash, CSRF, testes antes de publicar. Falta retenção automática/relatório do titular |
 | 015 Testes integrados | 🟡 | 18 testes unitários e de fluxo + teste de navegador (Playwright) |
 | 016 Produção | ⏳ | — |
 
@@ -162,9 +162,28 @@ LION FLOW (editor do menu do robô) — quando a empresa quiser.
 - Detalhes: `docs/LION-FLOW.md`.
 
 ### Testes
-51 testes automáticos (9 novos): motor (menu, condição, inválidas, pergunta com CPF, Lion), validação (repetidos, destino inexistente, laço), modelos, publicação/versões/restauração/despublicação, estatísticas e limpeza de dados.
+53 testes automáticos (9 novos): motor (menu, condição, inválidas, pergunta com CPF, Lion), validação (repetidos, destino inexistente, laço), modelos, publicação/versões/restauração/despublicação, estatísticas e limpeza de dados.
 Integração com o robô real: sem fluxo publicado o menu clássico segue igual; com fluxo publicado, pergunta de CPF → menu → submenu → fila do Financeiro, com notas e estatísticas.
 Navegador: modelo LION, edição, arrastar, novo bloco, conferência, simulador até o Lion, publicação, versões, celular sem rolagem lateral, atendente sem acesso (403).
 
 ### Próximo passo
 Missão 014 (segurança): token de sessão guardado só como hash e proteção CSRF.
+
+---
+
+## Entrega 6 — Segurança (Missão 014)
+
+### O que foi feito
+- Sessões em hash: `src/core/sessions.js` (`hashToken`, migração `008_session_hash`). Login, troca de contas, remover conta e sair usam o hash. Ninguém é deslogado na atualização.
+- CSRF: middleware em `/api` (`sameOrigin`) bloqueia, com 403, alterações vindas de outro site. Webhooks de pagamento ficam de fora.
+- Testes antes de publicar: o `Dockerfile` roda `npm test`. Se falhar, a montagem para e a versão anterior continua no ar. `deploy/auto-update.sh` avisa no log. Para o updater já ligado, essa mensagem nova só aparece depois que ele for reiniciado; o bloqueio pelos testes já vale.
+
+### Testes
+- `test/security.test.js` (2 testes): conversão das sessões antigas e regras de origem. Total: 53 passando.
+- Conferido no servidor local:
+  - Login, `/api/me`, sair, adicionar/trocar/remover conta.
+  - Pedido de outro site bloqueado.
+  - Smoke Playwright.
+
+### Próximo passo
+Missão 004 (canais) ou 013 (contratos). Pendentes da 014: retenção automática e relatório de dados do titular.

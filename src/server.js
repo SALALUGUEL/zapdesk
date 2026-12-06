@@ -27,6 +27,7 @@ import { crmRouter } from './crm/routes.js';
 import { flowRouter } from './flow/routes.js';
 import { userPermissions } from './core/permissions.js';
 import { hasColumn } from './core/migrate.js';
+import { hashToken, sameOrigin } from './core/sessions.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -44,6 +45,17 @@ app.use((req, res, next) => {
 // Guarda o corpo bruto só dos webhooks de pagamento (para conferir a assinatura)
 app.use(express.json({ limit: '1mb', verify: (req, res, buf) => { if (req.url.startsWith('/api/payments/webhook/')) req.rawBody = Buffer.from(buf); } }));
 
+// ---------- proteção contra pedidos vindos de outros sites (CSRF) ----------
+// Pedidos que alteram dados (POST/PUT/PATCH/DELETE) em /api só são aceitos se
+// vierem da própria página do ZapDesk. Webhooks de pagamento ficam de fora
+// (são chamados pelo servidor do gateway e conferidos por assinatura).
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+app.use('/api', (req, res, next) => {
+  if (SAFE_METHODS.has(req.method) || req.path.startsWith('/payments/webhook/')) return next();
+  if (!sameOrigin(req.headers)) return res.status(403).json({ error: 'Pedido bloqueado: veio de outro site' });
+  next();
+});
+
 // ---------- autenticação ----------
 function parseCookies(header = '') {
   return Object.fromEntries(header.split(';').map((p) => p.trim().split('=')).filter(([k]) => k).map(([k, ...v]) => [k, decodeURIComponent(v.join('='))]));
@@ -56,7 +68,7 @@ function userFromCookie(header) {
   const minCreated = Date.now() - SESSION_DAYS * 864e5;
   return db.prepare(`
     SELECT u.id, u.name, u.username, u.role${USER_EXTRA} FROM sessions s JOIN users u ON u.id = s.user_id
-    WHERE s.token = ? AND u.active = 1 AND s.created_at > ?`).get(token, minCreated) || null;
+    WHERE s.token = ? AND u.active = 1 AND s.created_at > ?`).get(hashToken(token), minCreated) || null;
 }
 function auth(req, res, next) {
   req.user = userFromCookie(req.headers.cookie);
@@ -113,7 +125,7 @@ const cookieStr = (req, name, value, maxAge) => `${name}=${value}; HttpOnly; Pat
 function sessionUser(token) {
   if (!token) return null;
   return db.prepare(`SELECT u.id, u.name, u.username, u.role FROM sessions s JOIN users u ON u.id = s.user_id
-    WHERE s.token = ? AND u.active = 1 AND s.created_at > ?`).get(token, Date.now() - SESSION_DAYS * 864e5) || null;
+    WHERE s.token = ? AND u.active = 1 AND s.created_at > ?`).get(hashToken(token), Date.now() - SESSION_DAYS * 864e5) || null;
 }
 /** Contas válidas guardadas neste navegador: [{ token, user }] (a atual entra mesmo se o cookie da lista não existir) */
 function accountList(req) {
@@ -129,7 +141,7 @@ function setAccounts(req, res, current, list) {
 }
 function newSession(userId) {
   const token = crypto.randomBytes(32).toString('hex');
-  db.prepare('INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)').run(token, userId, Date.now());
+  db.prepare('INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)').run(hashToken(token), userId, Date.now());
   return token;
 }
 
@@ -165,7 +177,7 @@ app.post('/api/accounts/remove', auth, (req, res) => {
   const target = list.find((a) => a.user.id === Number(req.body?.user_id));
   if (!target) return res.json({ ok: true });
   if (target.user.id === req.user.id) return res.status(400).json({ error: 'Para tirar a conta em uso, clique em Sair' });
-  db.prepare('DELETE FROM sessions WHERE token = ?').run(target.token);
+  db.prepare('DELETE FROM sessions WHERE token = ?').run(hashToken(target.token));
   setAccounts(req, res, parseCookies(req.headers.cookie)[COOKIE], list.filter((a) => a !== target));
   res.json({ ok: true });
 });
@@ -177,7 +189,7 @@ app.post('/api/logout', (req, res) => {
   const all = req.body?.all === true;
   const leaving = all ? list : list.filter((a) => a.token === current);
   if (current && !leaving.some((a) => a.token === current)) leaving.push({ token: current });
-  for (const a of leaving) db.prepare('DELETE FROM sessions WHERE token = ?').run(a.token);
+  for (const a of leaving) db.prepare('DELETE FROM sessions WHERE token = ?').run(hashToken(a.token));
   const rest = list.filter((a) => !leaving.some((l) => l.token === a.token));
   setAccounts(req, res, rest[0]?.token || null, rest);
   res.json({ ok: true, switched_to: rest[0]?.user.name || null });

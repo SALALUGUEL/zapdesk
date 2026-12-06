@@ -7,7 +7,7 @@ cd /opt/zapdesk || exit 1
 while true; do
   if git fetch -q origin main 2>/dev/null && [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
     echo "$(date) nova versão encontrada, atualizando..."
-    git pull -q origin main && docker compose -p zapdesk up -d --build zapdesk caddy
+    git pull -q origin main && { docker compose -p zapdesk up -d --build zapdesk caddy || echo "$(date) ATUALIZAÇÃO NÃO APLICADA (testes ou build falharam) — a versão anterior continua no ar"; }
   fi
   sleep 600
 done
