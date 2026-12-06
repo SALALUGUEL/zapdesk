@@ -124,6 +124,7 @@ public/           painel web (HTML/CSS/JS puro)
 - **📇 Clientes (CRM)** (barra lateral; no celular em ☰ Mais): cadastro único PF/PJ sem duplicidade, funil de vendas, lembretes, condutores e LGPD. Na conversa: 🪪 Ficha › "Abrir cadastro no CRM".
 - **🪪 Documentos (LION DOCS)**: na ficha do cliente no CRM e no botão 🪪 dos arquivos da conversa. Guardados criptografados, conferidos por um funcionário autorizado. Ver `docs/LION-DOCS.md`.
 - **🦁 Lion cotando no WhatsApp** (desligado por padrão): Comercial › Tabela de preços › Configurações. Ver `docs/LION-COTACAO.md`.
+- **🤖 LION FLOW**: editor visual do robô (Ajustes › Robô). Ver `docs/LION-FLOW.md`.
 - **Tabela de preços** (administrador): categorias, veículos, pacotes de km, proteções Bronze/Prata/Ouro e adicionais.
 - **Ajustes → Usuários → "Aprova reservas"**: define quem pode aprovar pedidos.
 

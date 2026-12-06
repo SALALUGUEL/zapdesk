@@ -60,3 +60,17 @@ Datas são em segundos (Unix). Valores são em centavos.
 | POST | `/api/crm/documents/:id/review` | docs.validar (pessoa) | `{status: aprovado\|recusado\|em_validacao, note, expires_at}` |
 | POST | `/api/crm/documents/:id/delete-file` | admin | `{reason}` |
 | POST | `/api/crm/customers/:id/request-docs` | crm.editar | Envia pelo WhatsApp a lista do que falta |
+
+## LION FLOW — `/api/flow/*` (administrador)
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/flow/meta` | Tipos de bloco, campos da ficha, condições, canais |
+| GET | `/api/flow/:canal` | Rascunho, versão publicada, conferência, setores e estatísticas (30 dias) |
+| PUT | `/api/flow/:canal/draft` | `{flow}` salva o rascunho |
+| POST | `/api/flow/:canal/publish` | `{note}` publica (recusa se houver erros) |
+| POST | `/api/flow/:canal/unpublish` | Volta ao menu clássico |
+| GET | `/api/flow/:canal/versions` | Versões publicadas |
+| POST | `/api/flow/:canal/versions/:id/restore` | Copia a versão para o rascunho |
+| GET | `/api/flow/:canal/template/:nome` | `atual` ou `lion` |
+| POST | `/api/flow/:canal/simulate` | `{flow, state, input, ctx}` roda o motor sem enviar nada |

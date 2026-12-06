@@ -4,6 +4,8 @@ import * as wa from './whatsapp.js';
 import { handleOptOut } from './broadcast.js';
 import { createLion, lionSettings, LION_AUTHOR } from './lion/agent.js';
 import { extractQuoteRequest, aiEnabled } from './ai.js';
+import { activeFlow, recordVisits } from './flow/store.js';
+import { startFlow, stepFlow } from './flow/engine.js';
 
 // Robô de atendimento: menu de setores, aviso fora do horário e mensagem de encerramento.
 
@@ -95,6 +97,31 @@ export const lion = createLion({
   },
 });
 
+// ---------------- LION FLOW (fluxo publicado no editor) ----------------
+const flowCtx = () => ({ isOpen: getSetting('hours_enabled') !== '1' || isOpenNow(), isLunch: isLunchNow() });
+function saveFlowAnswer(chatId, { field, value }) {
+  if (field === 'name') updateChat(chatId, { name: value });
+  else if (field === 'notes') db.prepare("UPDATE chats SET notes = TRIM(COALESCE(notes, '') || char(10) || ?) WHERE id = ?").run(value, chatId);
+  else if (['email', 'doc', 'company'].includes(field)) db.prepare(`UPDATE chats SET ${field} = ? WHERE id = ?`).run(field === 'doc' ? value.replace(/\D/g, '') : value, chatId);
+}
+async function applyFlow(chat, af, out) {
+  recordVisits(af.versionId, out.visits);
+  if (out.save) saveFlowAnswer(chat.id, out.save);
+  for (const r of out.replies) await sendAuto(chat.id, r);
+  if (out.choices.length) systemNote(chat.id, `Robô: ${out.choices.join(' › ')}`);
+  if (out.state) {
+    db.prepare('UPDATE chats SET flow_state = ? WHERE id = ?').run(JSON.stringify({ ...out.state, v: af.versionId }), chat.id);
+    return;
+  }
+  db.prepare('UPDATE chats SET flow_state = NULL WHERE id = ?').run(chat.id);
+  const a = out.action || { type: 'queue', department_id: null };
+  const dept = a.department_id ? departments(false).find((d) => d.id === a.department_id) : null;
+  if (a.type === 'lion' && await lion.start(chat, dept?.id ?? null)) return;
+  queue(chat.id, dept?.id ?? null);
+  systemNote(chat.id, dept ? `Robô encaminhou para o setor ${dept.name}` : 'Robô encaminhou para a fila geral');
+  if (dept && (a.type === 'lion' || !a.has_text)) await sendAuto(chat.id, (getSetting('msg_dept_chosen') || '').replaceAll('{setor}', dept.name));
+}
+
 bus.on('incoming', async ({ chat, message, opened, ratingReply }) => {
   if (chat.id.endsWith('@g.us')) return;
   try {
@@ -116,7 +143,11 @@ bus.on('incoming', async ({ chat, message, opened, ratingReply }) => {
     if (opened) {
       if (closedNow) await oncePerDay(chat.id, 'ah_day', getSetting('msg_after_hours'));
       else if (lunch) await oncePerDay(chat.id, 'lunch_day', getSetting('msg_lunch'));
-      if (chat.bot_state === 'awaiting') await sendAuto(chat.id, menuText());
+      if (chat.bot_state === 'awaiting') {
+        const af = activeFlow();
+        if (af) await applyFlow(chat, af, startFlow(af.flow, flowCtx()));
+        else await sendAuto(chat.id, menuText());
+      }
       else if (!closedNow && !lunch && getSetting('welcome_enabled') === '1') await sendAuto(chat.id, getSetting('msg_welcome'));
       return;
     }
@@ -127,6 +158,13 @@ bus.on('incoming', async ({ chat, message, opened, ratingReply }) => {
       return;
     }
 
+    // Fluxo publicado no LION FLOW: o motor decide o próximo passo
+    const af = activeFlow();
+    const fstate = af && chat.flow_state ? (() => { try { return JSON.parse(chat.flow_state); } catch { return null; } })() : null;
+    if (af && fstate) {
+      await applyFlow(chat, af, stepFlow(af.flow, fstate, message.type === 'text' ? message.body : '', flowCtx()));
+      return;
+    }
     const choice = /^\s*\*?(\d{1,2})\b/.exec(message.body || '');
     const dept = choice && departments().find((d) => d.position === Number(choice[1]));
     if (dept) {
@@ -169,6 +207,7 @@ export async function onClose(chatId) {
 export function humanTookOver(chatId) {
   attempts.delete(chatId);
   lion.end(chatId);
+  db.prepare('UPDATE chats SET flow_state = NULL WHERE id = ? AND flow_state IS NOT NULL').run(chatId);
   const chat = getChat(chatId);
   if (chat?.bot_state) updateChat(chatId, { bot_state: null });
 }

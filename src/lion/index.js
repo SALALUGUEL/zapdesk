@@ -6,6 +6,7 @@ import './reservations.js';      // 003
 import '../crm/customers.js';    // 004
 import '../crm/documents.js';    // 005
 import './agent.js';             // 006
+import '../flow/store.js';       // 007
 
 try {
   runMigrations();

@@ -8,7 +8,7 @@ Legenda: ✅ concluída · 🟡 parcial (base pronta) · ⏳ não iniciada
 | 002 Multiempresa e banco | 🟡 | `companies`, `company_id`, migrações versionadas, auditoria, permissões. Atendimento antigo ainda é de uma empresa |
 | 003 Interface e painel administrativo | 🟡 | Módulo 🦁 Comercial; painel executivo pendente |
 | 004 Omnichannel | ⏳ | Conectores (Cloud API oficial, Instagram, Messenger, e-mail, Telegram, webchat) |
-| 005 LION FLOW (editor visual) | ⏳ | Robô atual: menu de setores fixo; menu padrão LION a importar |
+| 005 LION FLOW (editor visual) | ✅ Entrega 5 | Blocos e conexões, menus/submenus/perguntas/respostas/condições/setores/Lion, modelos (atual e LION 7 departamentos), testar, versões, estatísticas |
 | 006 CRM | ✅ Entrega 2 | Clientes PF/PJ, contatos por canal sem duplicidade, união de cadastros, condutores, funil, lembretes, notas, LGPD |
 | 007 LION PRICE | ✅ | Motor de preços, tabela de preços, proteções, adicionais, testes |
 | 008 LION DOCS | ✅ Entrega 3 | Documentos criptografados, conferência humana, leitura por IA com divergências, validade, pedido pelo WhatsApp, guarda e LGPD |
@@ -70,7 +70,7 @@ Teste de navegador (Playwright): administrador cadastra preços e veículo → a
 - Lion (IA) ainda não chama a cotação sozinho no WhatsApp. A API e as permissões do ator "lion" já estão prontas para isso.
 - Reembolso e estorno pelo painel.
 - Margem mínima e custo por veículo na recomendação de preço.
-- Menu padrão LION (7 departamentos): **não** foi aplicado automaticamente para não trocar o menu que está em uso. Entra como modelo importável no LION FLOW.
+- Menu padrão LION (7 departamentos): **não** foi aplicado automaticamente para não trocar o menu que está em uso. Disponível como modelo no LION FLOW (Entrega 5).
 
 ### Riscos
 - Commits no `main` vão para produção em até 10 minutos (updater).
@@ -148,3 +148,23 @@ Integração com o menu real: com o WhatsApp desconectado a conversa cai na fila
 
 ### Próximo passo
 LION FLOW (editor do menu do robô) — quando a empresa quiser.
+
+---
+
+## Entrega 5 — LION FLOW (Missão 005)
+
+### O que foi feito
+- Editor visual por **blocos e conexões** (arrastar, ligar pelas opções, painel de edição), sem programação.
+- Blocos: menu, pergunta (guarda na ficha, valida CPF/CNPJ e e-mail), resposta automática, setor, Lion e condição (horário/almoço).
+- Modelos: menu atual e **Menu padrão LION** (7 departamentos e subdivisões, sem agendamento).
+- Conferência antes de publicar (erros e avisos), **simulador** com o mesmo motor do WhatsApp, **versões** com restauração, **estatísticas** por bloco, nota interna com o caminho escolhido.
+- Nada muda sem publicar; "Voltar ao menu clássico" a qualquer momento.
+- Detalhes: `docs/LION-FLOW.md`.
+
+### Testes
+51 testes automáticos (9 novos): motor (menu, condição, inválidas, pergunta com CPF, Lion), validação (repetidos, destino inexistente, laço), modelos, publicação/versões/restauração/despublicação, estatísticas e limpeza de dados.
+Integração com o robô real: sem fluxo publicado o menu clássico segue igual; com fluxo publicado, pergunta de CPF → menu → submenu → fila do Financeiro, com notas e estatísticas.
+Navegador: modelo LION, edição, arrastar, novo bloco, conferência, simulador até o Lion, publicação, versões, celular sem rolagem lateral, atendente sem acesso (403).
+
+### Próximo passo
+Missão 014 (segurança): token de sessão guardado só como hash e proteção CSRF.

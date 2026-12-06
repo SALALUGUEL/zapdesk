@@ -255,6 +255,7 @@
           <textarea name="msg_dept_chosen" rows="2"></textarea>
         </label>
         <div id="menuPreview" class="menu-preview"></div>
+        <div class="flow-cta"><span id="flowStatusLine" class="muted small-note">Menu clássico de setores em uso.</span> <button type="button" class="btn" id="btnFlowOpen">🤖 Abrir o editor LION FLOW (menus, submenus, perguntas, Lion…)</button></div>
         <label class="check"><input type="checkbox" name="welcome_enabled" /> Sem menu de setores: responder automaticamente quando o cliente mandar mensagem</label>
         <label>Mensagem de recebimento
           <textarea name="msg_welcome" rows="2"></textarea>
@@ -572,6 +573,7 @@
       <button type="button" data-more="bell" id="moreBell">🔕 Ativar notificações</button>
       <button type="button" data-more="wall">🎨 Fundo, cores e modo escuro</button>
       <button type="button" data-more="crm">📇 Clientes (CRM)</button>
+      <button type="button" data-more="flow" class="admin-only">🤖 Robô (LION FLOW)</button>
       <button type="button" data-more="broadcast" class="admin-only">📣 Disparos (Feliz Natal...)</button>
       <button type="button" data-more="admin">⚙️ Configurações</button>
       <button type="button" data-more="logout">🚪 Sair</button>
@@ -782,6 +784,34 @@
       <button class="btn primary">Salvar documento</button>
       <p id="docSaveMsg" class="error"></p>
     </form>
+  </dialog>
+
+  <!-- LION FLOW: editor visual do robô -->
+  <dialog id="flowDlg" class="dlg flow-dlg">
+    <header class="dlg-head"><strong>🤖 LION FLOW — robô do WhatsApp <span id="flowStatus" class="bc-st"></span></strong><button class="icon" data-close>✕</button></header>
+    <div class="flow-toolbar">
+      <select id="flowTpl" title="Começar de um modelo"><option value="">📋 Modelos…</option><option value="atual">Menu atual (setores de hoje)</option><option value="lion">Menu padrão LION (7 departamentos)</option></select>
+      <span class="flow-add">Adicionar:
+        <button type="button" class="btn small" data-add="menu">☰ Menu</button>
+        <button type="button" class="btn small" data-add="question">❓ Pergunta</button>
+        <button type="button" class="btn small" data-add="message">💬 Resposta</button>
+        <button type="button" class="btn small" data-add="queue">📥 Setor</button>
+        <button type="button" class="btn small" data-add="lion">🦁 Lion</button>
+        <button type="button" class="btn small" data-add="condition">🔀 Condição</button>
+      </span>
+      <span class="flow-actions">
+        <button type="button" class="btn small" id="flowSave">💾 Salvar rascunho</button>
+        <button type="button" class="btn small" id="flowTest">▶ Testar</button>
+        <button type="button" class="btn small" id="flowVersions">🕘 Versões</button>
+        <button type="button" class="btn small primary" id="flowPublish">🚀 Publicar</button>
+        <button type="button" class="btn small danger hidden" id="flowUnpublish" title="O robô volta a usar o menu clássico de setores">Voltar ao menu clássico</button>
+      </span>
+    </div>
+    <div id="flowCheck" class="flow-check"></div>
+    <div class="flow-body">
+      <div class="flow-canvas" id="flowCanvas"></div>
+      <aside class="flow-side" id="flowSide"></aside>
+    </div>
   </dialog>
 
   <!-- MODAL NOVA CONVERSA -->

@@ -3352,3 +3352,324 @@ $('#docSaveForm').onsubmit = async (e) => {
     $('#docSaveDlg').close(); toast('Documento salvo no cadastro do cliente');
   } catch (err) { $('#docSaveMsg').textContent = err.message; }
 };
+
+// ===================== LION FLOW: editor visual do robô =====================
+const fl = { data: null, flow: null, sel: null, dirty: false, meta: null, stats: {}, side: 'edit', sim: null, simLog: [], hot: null };
+const FL_ICON = { menu: '☰', question: '❓', message: '💬', queue: '📥', lion: '🦁', condition: '🔀' };
+const FL_W = 210; const FL_H = 66;
+const flClone = (o) => JSON.parse(JSON.stringify(o));
+const flDept = (id) => fl.data?.departments.find((d) => d.id === Number(id));
+
+async function openFlow() {
+  try {
+    fl.meta ||= await api('/api/flow/meta');
+    await flLoad();
+  } catch (err) { return alert(err.message); }
+  if ($('#moreDlg').open) $('#moreDlg').close();
+  if ($('#adminDlg')?.open) $('#adminDlg').close();
+  $('#flowDlg').showModal();
+  fl.side = 'edit'; fl.sel = fl.flow.start; renderFlow();
+}
+async function flLoad() {
+  fl.data = await api('/api/flow/whatsapp');
+  fl.flow = flClone(fl.data.draft); fl.stats = fl.data.stats || {}; fl.dirty = false;
+  flLayout(false);
+}
+$('#btnFlowOpen').onclick = openFlow;
+document.addEventListener('click', (e) => { if (e.target.closest('[data-more="flow"]')) openFlow(); });
+$('#flowDlg').addEventListener('cancel', (e) => { if (fl.dirty && !confirm('Há alterações não salvas no rascunho. Fechar mesmo assim?')) e.preventDefault(); });
+$('#flowDlg [data-close]').addEventListener('click', (e) => { if (fl.dirty && !confirm('Há alterações não salvas no rascunho. Fechar mesmo assim?')) { e.stopImmediatePropagation(); } }, true);
+
+/** Posiciona os blocos sem posição (colunas pela distância do início). */
+function flLayout(force) {
+  const nodes = fl.flow.nodes; const depth = {}; const q = [[fl.flow.start, 0]];
+  while (q.length) {
+    const [id, d] = q.shift(); if (!id || !nodes[id] || depth[id] != null) continue; depth[id] = d;
+    flEdges(id).forEach((e) => q.push([e.to, d + 1]));
+  }
+  const maxD = Math.max(0, ...Object.values(depth));
+  const rows = {};
+  for (const id of Object.keys(nodes)) {
+    const n = nodes[id]; if (!force && n.x != null) continue;
+    const d = depth[id] ?? maxD + 1; rows[d] = (rows[d] || 0) + 1;
+    n.x = 20 + d * (FL_W + 70); n.y = 20 + (rows[d] - 1) * (FL_H + 22);
+  }
+}
+function flEdges(id) {
+  const n = fl.flow.nodes[id]; if (!n) return [];
+  if (n.type === 'menu') return (n.options || []).filter((o) => o.goto).map((o) => ({ to: o.goto, label: o.key }));
+  if (n.type === 'message' || n.type === 'question') return n.next ? [{ to: n.next, label: '' }] : [];
+  if (n.type === 'condition') return [n.yes && { to: n.yes, label: 'sim' }, n.no && { to: n.no, label: 'não' }].filter(Boolean);
+  return [];
+}
+function flSummary(n) {
+  if (n.type === 'queue') return n.department_id ? `→ ${flDept(n.department_id)?.name || 'setor?'}` : '→ fila geral';
+  if (n.type === 'lion') return `cotação · ${n.department_id ? flDept(n.department_id)?.name || 'setor?' : 'fila geral'}`;
+  if (n.type === 'condition') return fl.meta.checks[n.check] || '';
+  return String(n.text || '').replace(/[*_~]/g, '').split('\n')[0];
+}
+
+function renderFlow() {
+  const d = fl.data;
+  const st = $('#flowStatus');
+  st.textContent = d.published ? (fl.dirty || d.draft_changed ? `Publicado v${d.published.version} · rascunho com alterações` : `Publicado v${d.published.version}`) : 'Rascunho — menu clássico em uso';
+  st.className = `bc-st ${d.published ? (fl.dirty || d.draft_changed ? 'st-pause' : 'st-run') : 'st-sched'}`;
+  $('#flowUnpublish').classList.toggle('hidden', !d.published);
+  const v = d.validation;
+  $('#flowCheck').innerHTML = fl.dirty ? '<div class="flow-warn">Alterações não salvas — clique em 💾 Salvar rascunho para conferir.</div>'
+    : (v.errors.length ? `<div class="flow-err"><b>Corrija antes de publicar:</b><br>${v.errors.map(esc).join('<br>')}</div>` : '')
+    + (v.warnings.length ? `<details class="flow-warn"><summary>⚠️ ${v.warnings.length} aviso(s)</summary>${v.warnings.map(esc).join('<br>')}</details>` : '')
+    + (!v.errors.length && !v.warnings.length ? '<div class="flow-ok">✅ Fluxo sem erros</div>' : '');
+  renderFlowCanvas();
+  renderFlowSide();
+}
+
+function renderFlowCanvas() {
+  const nodes = fl.flow.nodes; const ids = Object.keys(nodes);
+  const W = Math.max(600, ...ids.map((id) => nodes[id].x + FL_W + 40));
+  const H = Math.max(300, ...ids.map((id) => nodes[id].y + FL_H + 40));
+  let edges = '';
+  const keysLabel = (ks) => (ks.length > 3 ? `${ks.length} opções` : ks.join(','));
+  for (const id of ids) {
+    const a = nodes[id];
+    // junta as ligações com o mesmo destino; volta ao bloco inicial vira etiqueta "↩ início"
+    const grouped = []; const backToStart = [];
+    for (const e of flEdges(id)) {
+      if (e.to === fl.flow.start && id !== fl.flow.start) { backToStart.push(e.label); continue; }
+      const g = grouped.find((x) => x.to === e.to);
+      if (g) g.labels.push(e.label); else grouped.push({ to: e.to, labels: [e.label] });
+    }
+    if (backToStart.length) edges += `<text x="${a.x + FL_W - 8}" y="${a.y + FL_H + 13}" class="fl-elabel" text-anchor="end">↩ início${backToStart.filter(Boolean).length ? ` (${esc(backToStart.filter(Boolean).join(','))})` : ''}</text>`;
+    grouped.forEach((e, i, arr) => {
+      const b = nodes[e.to]; if (!b) return;
+      const x1 = a.x + FL_W; const y1 = a.y + FL_H / 2 + (arr.length > 1 ? (i - (arr.length - 1) / 2) * Math.min(10, 44 / arr.length) : 0);
+      const back = b.x <= a.x;
+      const x2 = b.x; const y2 = b.y + FL_H / 2;
+      const path = back
+        ? `M${x1},${y1} C${x1 + 60},${y1} ${x1 + 60},${Math.max(y1, y2) + FL_H} ${(x1 + x2) / 2},${Math.max(y1, y2) + FL_H} S${x2 - 60},${y2} ${x2},${y2}`
+        : `M${x1},${y1} C${x1 + 40},${y1} ${x2 - 40},${y2} ${x2},${y2}`;
+      edges += `<path d="${path}" class="fl-edge ${fl.sel === id || fl.sel === e.to ? 'on' : ''}" marker-end="url(#flArrow)"/>`;
+      const lab = keysLabel(e.labels.filter(Boolean));
+      if (lab) edges += `<text x="${x1 + 6}" y="${y1 - 3}" class="fl-elabel">${esc(lab)}</text>`;
+    });
+  }
+  const boxes = ids.map((id) => {
+    const n = nodes[id]; const s = fl.stats[id];
+    return `<g class="fl-node t-${n.type} ${fl.sel === id ? 'sel' : ''} ${fl.hot === id ? 'hot' : ''}" data-node="${esc(id)}" transform="translate(${n.x},${n.y})">
+      <rect width="${FL_W}" height="${FL_H}" rx="10"/>
+      <text x="10" y="22" class="fl-t">${FL_ICON[n.type]} ${esc((n.title || fl.meta.types[n.type]).slice(0, 24))}${fl.flow.start === id ? ' ⭐' : ''}</text>
+      <text x="10" y="42" class="fl-s">${esc(flSummary(n).slice(0, 32))}</text>
+      ${s ? `<text x="${FL_W - 10}" y="58" class="fl-st" text-anchor="end">👣 ${s}</text>` : ''}
+    </g>`;
+  }).join('');
+  $('#flowCanvas').innerHTML = `<svg width="${W}" height="${H}" id="flSvg"><defs><marker id="flArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="fl-arrow"/></marker></defs>${edges}${boxes}</svg>`;
+}
+
+// arrastar blocos / selecionar
+let flDrag = null;
+$('#flowCanvas').addEventListener('pointerdown', (e) => {
+  const g = e.target.closest('[data-node]'); if (!g) return;
+  const n = fl.flow.nodes[g.dataset.node];
+  flDrag = { id: g.dataset.node, sx: e.clientX, sy: e.clientY, ox: n.x, oy: n.y, moved: false };
+  g.setPointerCapture?.(e.pointerId);
+});
+$('#flowCanvas').addEventListener('pointermove', (e) => {
+  if (!flDrag) return;
+  const dx = e.clientX - flDrag.sx; const dy = e.clientY - flDrag.sy;
+  if (!flDrag.moved && Math.abs(dx) + Math.abs(dy) < 5) return;
+  flDrag.moved = true;
+  const n = fl.flow.nodes[flDrag.id];
+  n.x = Math.max(0, Math.round(flDrag.ox + dx)); n.y = Math.max(0, Math.round(flDrag.oy + dy));
+  if (!flDrag.raf) flDrag.raf = requestAnimationFrame(() => { if (flDrag) flDrag.raf = null; renderFlowCanvas(); });
+});
+$('#flowCanvas').addEventListener('pointerup', () => {
+  if (!flDrag) return;
+  const d = flDrag; flDrag = null;
+  if (d.moved) { fl.dirty = true; renderFlow(); return; }
+  fl.sel = d.id; fl.side = 'edit'; renderFlowCanvas(); renderFlowSide();
+});
+
+function flNodeOptions(cur, emptyLabel) {
+  return `<option value="">${esc(emptyLabel)}</option>${Object.entries(fl.flow.nodes).map(([id, n]) => `<option value="${esc(id)}" ${cur === id ? 'selected' : ''}>${FL_ICON[n.type]} ${esc(n.title || fl.meta.types[n.type])}</option>`).join('')}`;
+}
+function flDeptOptions(cur) {
+  return `<option value="">Fila geral (sem setor)</option>${fl.data.departments.map((d) => `<option value="${d.id}" ${Number(cur) === d.id ? 'selected' : ''}>${d.position} - ${esc(d.name)}${d.active ? '' : ' (inativo)'}</option>`).join('')}`;
+}
+
+function renderFlowSide() {
+  const side = $('#flowSide');
+  if (fl.side === 'test') return renderFlowSim();
+  if (fl.side === 'versions') return renderFlowVersions();
+  const id = fl.sel; const n = fl.flow.nodes[id];
+  if (!n) { side.innerHTML = '<p class="muted">Clique em um bloco para editar, ou adicione um bloco novo.</p>'; return; }
+  const txt = (label, k, rows = 3, ph = '') => `<label>${label}<textarea data-k="${k}" rows="${rows}" placeholder="${esc(ph)}">${esc(n[k] || '')}</textarea></label>`;
+  let body = '';
+  if (n.type === 'menu') {
+    body = txt('Mensagem (aparece antes das opções)', 'text', 4) + `
+      <div class="fl-opts"><b>Opções</b>${(n.options || []).map((o, i) => `<div class="fl-opt" data-i="${i}">
+        <input data-ok="key" value="${esc(o.key)}" maxlength="3" title="Número que o cliente digita">
+        <input data-ok="label" value="${esc(o.label)}" maxlength="80" placeholder="Nome da opção">
+        <select data-ok="goto">${flNodeOptions(o.goto, '— leva para… —')}</select>
+        <button type="button" class="icon" data-delopt="${i}" title="Remover opção">✕</button></div>`).join('')}
+        <button type="button" class="btn small" id="flAddOpt">➕ Opção</button>
+        <button type="button" class="btn small" id="flAddOptNew" title="Cria a opção já com um bloco novo ligado">➕ Opção com bloco novo</button></div>
+      ${txt('Mensagem quando o cliente responde algo inválido', 'invalid_text', 2, 'Não entendi. Por favor, responda só com o número da opção.')}
+      <p class="muted small-note">Depois de 3 respostas inválidas, a conversa vai para a fila geral.</p>`;
+  } else if (n.type === 'question') {
+    body = txt('Pergunta', 'text', 3) + `<label>Guardar a resposta em <select data-k="save_to">${Object.entries(fl.meta.save_fields).map(([k, l]) => `<option value="${k}" ${n.save_to === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+      <p class="muted small-note">CPF/CNPJ e e-mail são conferidos; se o cliente errar, o robô pergunta de novo uma vez.</p>
+      <label>Depois da resposta, ir para <select data-k="next">${flNodeOptions(n.next, 'Fila geral')}</select></label>`;
+  } else if (n.type === 'message') {
+    body = txt('Mensagem automática', 'text', 4) + `<label>Depois, ir para <select data-k="next">${flNodeOptions(n.next, 'Fila geral (fim do robô)')}</select></label>`;
+  } else if (n.type === 'queue') {
+    body = `<label>Setor <select data-k="department_id">${flDeptOptions(n.department_id)}</select></label>` + txt('Mensagem ao encaminhar (vazio = mensagem padrão do setor)', 'text', 3);
+  } else if (n.type === 'lion') {
+    body = `<label>Setor da cotação <select data-k="department_id">${flDeptOptions(n.department_id)}</select></label>
+      <p class="muted small-note">🦁 O Lion pergunta as datas, mostra as opções com os preços da tabela e cria o pedido de reserva (aguardando aprovação). Se o Lion estiver desligado (Comercial › Configurações) ou sem IA, a conversa vai direto para a fila deste setor.</p>`;
+  } else if (n.type === 'condition') {
+    body = `<label>Pergunta <select data-k="check">${Object.entries(fl.meta.checks).map(([k, l]) => `<option value="${k}" ${n.check === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+      <label>Se SIM, ir para <select data-k="yes">${flNodeOptions(n.yes, '— escolha —')}</select></label>
+      <label>Se NÃO, ir para <select data-k="no">${flNodeOptions(n.no, '— escolha —')}</select></label>
+      <p class="muted small-note">Usa o horário de atendimento e de almoço de Ajustes › Robô.</p>`;
+  }
+  side.innerHTML = `<div class="fl-side-head"><b>${FL_ICON[n.type]} ${esc(fl.meta.types[n.type])}</b>${fl.flow.start === id ? ' <span class="bc-st st-run">início</span>' : ''}${fl.stats[id] ? ` <small class="muted">👣 ${fl.stats[id]} passagens em 30 dias</small>` : ''}</div>
+    <div class="grid fl-form"><label>Nome do bloco <input data-k="title" maxlength="80" value="${esc(n.title || '')}"></label>${body}</div>
+    <div class="com-dec">${fl.flow.start === id ? '' : '<button type="button" class="btn small" id="flSetStart">⭐ Tornar bloco inicial</button>'}
+      <button type="button" class="btn small" id="flDup">⧉ Duplicar</button>
+      <button type="button" class="btn small danger" id="flDel">🗑️ Excluir bloco</button></div>`;
+  const touch = (rerender) => { fl.dirty = true; if (rerender) renderFlow(); else { clearTimeout(fl.t); fl.t = setTimeout(() => { renderFlowCanvas(); renderFlowCheckDirty(); }, 250); } };
+  $$('[data-k]', side).forEach((el) => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
+    const k = el.dataset.k; n[k] = k === 'department_id' ? (Number(el.value) || null) : (el.value || (['next', 'yes', 'no'].includes(k) ? null : ''));
+    touch(el.tagName === 'SELECT');
+  }));
+  $$('.fl-opt', side).forEach((row) => $$('[data-ok]', row).forEach((el) => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
+    n.options[Number(row.dataset.i)][el.dataset.ok] = el.value || (el.dataset.ok === 'goto' ? null : '');
+    touch(el.tagName === 'SELECT');
+  })));
+  $$('[data-delopt]', side).forEach((b) => b.onclick = () => { n.options.splice(Number(b.dataset.delopt), 1); touch(true); });
+  const nextKey = () => String(Math.max(0, ...(n.options || []).map((o) => Number(o.key) || 0)) + 1);
+  $('#flAddOpt')?.addEventListener('click', () => { (n.options ||= []).push({ key: nextKey(), label: '', goto: null }); touch(true); });
+  $('#flAddOptNew')?.addEventListener('click', () => {
+    const type = prompt('Tipo do bloco novo: menu, pergunta, resposta, setor, lion ou condicao', 'setor');
+    const map = { menu: 'menu', pergunta: 'question', resposta: 'message', setor: 'queue', lion: 'lion', condicao: 'condition', 'condição': 'condition' };
+    const t = map[String(type || '').trim().toLowerCase()]; if (!t) return;
+    const nidNew = flAddNode(t, id);
+    (n.options ||= []).push({ key: nextKey(), label: fl.flow.nodes[nidNew].title, goto: nidNew });
+    fl.dirty = true; renderFlow();
+  });
+  $('#flSetStart')?.addEventListener('click', () => { fl.flow.start = id; touch(true); });
+  $('#flDup').onclick = () => { const c = flClone(n); c.x += 30; c.y += 30; c.title = `${c.title || ''} (cópia)`.trim(); const nidNew = flNewId(); fl.flow.nodes[nidNew] = c; fl.sel = nidNew; touch(true); };
+  $('#flDel').onclick = () => {
+    if (fl.flow.start === id) return alert('Este é o bloco inicial. Escolha outro bloco inicial antes de excluir.');
+    if (!confirm('Excluir este bloco? As ligações que chegam nele ficam vazias.')) return;
+    delete fl.flow.nodes[id];
+    for (const m of Object.values(fl.flow.nodes)) {
+      (m.options || []).forEach((o) => { if (o.goto === id) o.goto = null; });
+      for (const k of ['next', 'yes', 'no']) if (m[k] === id) m[k] = null;
+    }
+    fl.sel = fl.flow.start; touch(true);
+  };
+}
+function renderFlowCheckDirty() { if (!$('#flowCheck .flow-warn')) $('#flowCheck').innerHTML = '<div class="flow-warn">Alterações não salvas — clique em 💾 Salvar rascunho para conferir.</div>'; }
+function flNewId() { let i = Object.keys(fl.flow.nodes).length + 1; while (fl.flow.nodes[`b${i}`]) i++; return `b${i}`; }
+function flAddNode(type, nearId) {
+  const id = flNewId(); const near = fl.flow.nodes[nearId || fl.sel];
+  const base = { menu: { title: 'Novo menu', text: 'Escolha uma opção:', options: [] }, question: { title: 'Nova pergunta', text: 'Qual o seu nome?', save_to: 'name', next: null },
+    message: { title: 'Nova resposta', text: '', next: null }, queue: { title: 'Encaminhar', text: '', department_id: null }, lion: { title: 'Lion: cotação', department_id: null },
+    condition: { title: 'Horário?', check: 'horario', yes: null, no: null } }[type];
+  const xs = Object.values(fl.flow.nodes);
+  fl.flow.nodes[id] = { type, ...base, x: near ? near.x + FL_W + 70 : 20, y: near ? near.y + (xs.filter((m) => m.x === (near.x + FL_W + 70)).length) * (FL_H + 22) : 20 };
+  return id;
+}
+$$('#flowDlg [data-add]').forEach((b) => b.onclick = () => { fl.sel = flAddNode(b.dataset.add); fl.side = 'edit'; fl.dirty = true; renderFlow(); });
+
+$('#flowTpl').onchange = async () => {
+  const name = $('#flowTpl').value; $('#flowTpl').value = '';
+  if (!name) return;
+  if (!confirm('Substituir o RASCUNHO pelo modelo? (O que está publicado não muda até você publicar.)')) return;
+  try {
+    const t = await api(`/api/flow/whatsapp/template/${name}`);
+    fl.flow = t.flow; flLayout(true); fl.sel = fl.flow.start; fl.dirty = true; fl.side = 'edit'; renderFlow();
+    if (t.missing?.length) alert(`Estes departamentos ainda não existem como setor e foram ligados à fila geral: ${t.missing.join(', ')}.\nVocê pode criar os setores em Ajustes › Setores e depois escolher o setor em cada bloco 📥.`);
+  } catch (err) { alert(err.message); }
+};
+async function flSave(quiet) {
+  fl.data = await api('/api/flow/whatsapp/draft', { method: 'PUT', body: { flow: fl.flow } });
+  fl.dirty = false; if (!quiet) toast('Rascunho salvo');
+  renderFlow();
+}
+$('#flowSave').onclick = () => flSave().catch((err) => alert(err.message));
+$('#flowPublish').onclick = async () => {
+  try {
+    if (fl.dirty) await flSave(true);
+    if (fl.data.validation.errors.length) return alert(`Corrija antes de publicar:\n${fl.data.validation.errors.join('\n')}`);
+    if (!confirm(`Publicar este fluxo?\nA partir de agora, o robô do WhatsApp usa este fluxo para quem começar uma conversa${fl.data.published ? ` (substitui a versão ${fl.data.published.version})` : ' (substitui o menu clássico de setores)'}.`)) return;
+    const note = prompt('Observação desta versão (opcional):', '') ?? '';
+    fl.data = await api('/api/flow/whatsapp/publish', { method: 'POST', body: { note } });
+    toast(`Publicado — versão ${fl.data.published.version}`); renderFlow(); flStatusLine();
+  } catch (err) { alert(err.message); }
+};
+$('#flowUnpublish').onclick = async () => {
+  if (!confirm('Voltar ao menu clássico de setores? O fluxo continua salvo e pode ser publicado de novo.')) return;
+  try { fl.data = await api('/api/flow/whatsapp/unpublish', { method: 'POST' }); toast('Menu clássico reativado'); renderFlow(); flStatusLine(); } catch (err) { alert(err.message); }
+};
+$('#flowVersions').onclick = () => { fl.side = 'versions'; renderFlowSide(); };
+async function renderFlowVersions() {
+  const side = $('#flowSide');
+  side.innerHTML = '<p class="muted">Carregando…</p>';
+  try {
+    const { list } = await api('/api/flow/whatsapp/versions');
+    side.innerHTML = `<div class="fl-side-head"><b>🕘 Versões publicadas</b> <button type="button" class="btn small" id="flBackEdit">← Editar</button></div>
+      <ul class="com-hist">${list.map((v) => `<li><b>v${v.version}</b>${v.active ? ' <span class="bc-st st-run">no ar</span>' : ''} <small class="muted">${fmtDT2(v.created_at)} · ${esc(v.user_name || '')}</small>${v.note ? `<br><i>${esc(v.note)}</i>` : ''}
+        <br><button type="button" class="btn small" data-restore="${v.id}">Restaurar no rascunho</button></li>`).join('') || '<li class="muted">Nenhuma versão publicada ainda.</li>'}</ul>`;
+    $('#flBackEdit').onclick = () => { fl.side = 'edit'; renderFlowSide(); };
+    $$('[data-restore]', side).forEach((b) => b.onclick = async () => {
+      if (fl.dirty && !confirm('Descartar as alterações não salvas e restaurar esta versão no rascunho?')) return;
+      try { fl.data = await api(`/api/flow/whatsapp/versions/${b.dataset.restore}/restore`, { method: 'POST' }); fl.flow = flClone(fl.data.draft); flLayout(false); fl.dirty = false; fl.side = 'edit'; fl.sel = fl.flow.start; renderFlow(); toast('Versão restaurada no rascunho (publique para colocar no ar)'); }
+      catch (err) { alert(err.message); }
+    });
+  } catch (err) { side.innerHTML = `<p class="error">${esc(err.message)}</p>`; }
+}
+
+// ----- simulador -----
+$('#flowTest').onclick = () => { fl.side = 'test'; fl.sim = null; fl.simLog = []; renderFlowSide(); flSimSend(null); };
+function renderFlowSim() {
+  const side = $('#flowSide');
+  side.innerHTML = `<div class="fl-side-head"><b>▶ Testar (nada é enviado ao cliente)</b> <button type="button" class="btn small" id="flBackEdit2">← Editar</button></div>
+    <div class="row wrap small-note"><label class="bc-radio"><input type="checkbox" id="flSimClosed"> Simular fora do horário</label><label class="bc-radio"><input type="checkbox" id="flSimLunch"> Simular almoço</label><button type="button" class="btn small" id="flSimRestart">↺ Recomeçar</button></div>
+    <div class="fl-sim" id="flSimLog">${fl.simLog.map((m) => `<div class="fl-msg ${m.who}">${m.who === 'sys' ? esc(m.text) : fmt(m.text)}</div>`).join('')}</div>
+    <form id="flSimForm" class="row"><input id="flSimIn" placeholder="Responda como o cliente…" autocomplete="off" ${fl.sim === 'end' ? 'disabled' : ''}><button class="btn small primary" ${fl.sim === 'end' ? 'disabled' : ''}>Enviar</button></form>`;
+  const log = $('#flSimLog'); log.scrollTop = log.scrollHeight;
+  $('#flBackEdit2').onclick = () => { fl.side = 'edit'; fl.hot = null; renderFlowCanvas(); renderFlowSide(); };
+  $('#flSimClosed').checked = !!fl.simClosed; $('#flSimLunch').checked = !!fl.simLunch;
+  $('#flSimClosed').onchange = (e) => { fl.simClosed = e.target.checked; };
+  $('#flSimLunch').onchange = (e) => { fl.simLunch = e.target.checked; };
+  $('#flSimRestart').onclick = () => { fl.sim = null; fl.simLog = []; flSimSend(null); };
+  $('#flSimForm').onsubmit = (e) => { e.preventDefault(); const v = $('#flSimIn').value; if (!v.trim()) return; fl.simLog.push({ who: 'me', text: v }); flSimSend(v); };
+  setTimeout(() => $('#flSimIn')?.focus(), 30);
+}
+async function flSimSend(input) {
+  try {
+    const out = await api('/api/flow/whatsapp/simulate', { method: 'POST', body: { flow: fl.flow, state: fl.sim && fl.sim !== 'end' ? fl.sim : null, input, ctx: { isOpen: !fl.simClosed, isLunch: !!fl.simLunch } } });
+    out.replies.forEach((r) => fl.simLog.push({ who: 'bot', text: r }));
+    if (out.save) fl.simLog.push({ who: 'sys', text: `💾 Guardaria em "${fl.meta.save_fields[out.save.field]}": ${out.save.value}` });
+    if (out.state) { fl.sim = out.state; fl.hot = out.state.node; }
+    else {
+      fl.sim = 'end'; fl.hot = out.visits[out.visits.length - 1] || null;
+      const a = out.action || {};
+      const dn = a.department_id ? flDept(a.department_id)?.name : null;
+      fl.simLog.push({ who: 'sys', text: a.type === 'lion' ? `🦁 O Lion assumiria a cotação${dn ? ` (setor ${dn})` : ''}. Se estiver desligado, vai para a fila ${dn ? `de ${dn}` : 'geral'}.` : `📥 Conversa encaminhada para a fila ${dn ? `de ${dn}` : 'geral'}. Fim do robô.` });
+    }
+    renderFlowCanvas(); renderFlowSim();
+  } catch (err) { fl.simLog.push({ who: 'sys', text: `Erro: ${err.message}` }); renderFlowSim(); }
+}
+
+// linha de situação em Ajustes › Robô
+async function flStatusLine() {
+  try {
+    if (state.me?.role !== 'admin') return;
+    const d = await api('/api/flow/whatsapp');
+    $('#flowStatusLine').textContent = d.published ? `🤖 Fluxo LION FLOW publicado (versão ${d.published.version}) em uso — o texto do menu abaixo não é usado enquanto o fluxo estiver publicado.` : 'Menu clássico de setores em uso.';
+  } catch {}
+}
+setTimeout(flStatusLine, 2500);
