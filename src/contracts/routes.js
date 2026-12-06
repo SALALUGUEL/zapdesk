@@ -30,7 +30,7 @@ const SAMPLE = () => ({
   reserva: { code: 'RES-EXEMPLO' },
   quote: {
     days: 3, rental: { dailyCents: 15000, cents: 45000 }, km: { label: '100 km/dia', cents: 0, franchiseKm: 300, extraKmCents: 120 }, discount: { pct: 0, cents: 0 },
-    protection: { name: 'Proteção Básica', cents: 9000 }, fees: [], totalCents: 54000,
+    protection: { code: 'prata', name: 'Prata', cents: 9000 }, fees: [], totalCents: 54000,
     vehicle: { brand: 'Marca', model: 'Modelo', year: 2025, category: 'Econômico' },
     period: { start_at: Math.floor(Date.now() / 1000) + 86400, end_at: Math.floor(Date.now() / 1000) + 4 * 86400 },
   },
@@ -53,13 +53,19 @@ export function contractsRouter({ auth, sendText, recordOutgoing }) {
   r.get('/meta', auth, ver, wrap((req) => ({
     status: k.CONTRACT_STATUS, fields: k.FIELDS, company: k.contractCompany(cid(req)), template: k.getTemplate(cid(req)),
     versions: k.listTemplateVersions(cid(req)), default_template: k.DEFAULT_TEMPLATE,
+    rules: k.contractRules(cid(req)), rule_defs: k.RULES,
   })));
+  r.put('/rules', auth, wrap((req) => k.saveContractRules(cid(req), actor(req), req.body || {})));
   r.put('/company', auth, wrap((req) => k.saveContractCompany(cid(req), actor(req), req.body || {})));
   r.put('/template', auth, wrap((req) => k.saveTemplate(cid(req), actor(req), req.body?.body, req.body?.note)));
   r.get('/template/:version', auth, ver, wrap((req) => k.templateVersion(cid(req), req.params.version)));
   r.post('/template/preview', auth, ver, wrap((req) => {
     const body = String(req.body?.body || '');
-    return { html: k.renderTemplate(body, SAMPLE()), errors: k.checkTemplate(body) };
+    const data = SAMPLE();
+    const company = k.contractCompany(cid(req));
+    if (company.razao) data.empresa = company; // usa os dados reais da empresa, se já preenchidos
+    data.regras = k.contractRules(cid(req));
+    return { html: k.renderTemplate(body, data), errors: k.checkTemplate(body) };
   }));
   r.get('/precheck/:reservationId', auth, ver, wrap((req) => {
     const { blockers, pending } = k.precheck(cid(req), req.params.reservationId);

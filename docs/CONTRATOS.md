@@ -55,6 +55,43 @@ Contrato de locação gerado a partir de uma **reserva aprovada**, com aceite el
 - **Versões:** cada vez que o modelo é salvo, vira uma versão nova, com quem salvou, quando e a descrição. Dá para carregar versões anteriores ou o modelo padrão.
 - **O modelo padrão é só um ponto de partida e precisa ser revisado pelo jurídico** (multas, caução, franquia da proteção, combustível, limpeza etc.).
 
+## Regras e valores
+Ficam em **Comercial › 📄 Contratos › Dados da empresa e valores** (administrador) e entram no texto pelos campos `{{regras.*}}`. Os valores sugeridos são comuns no mercado; ajuste à realidade da empresa. Ao emitir, os valores são congelados no contrato.
+
+| Regra | Sugerido |
+|---|---|
+| Caução (pré-autorização no cartão) | R$ 1.000,00 |
+| Tolerância na devolução | 1 hora (depois: 1/6 da diária por hora, até 6 h; acima, diária cheia) |
+| Combustível faltante | R$ 9,90 por litro |
+| Limpeza simples / especial | R$ 60,00 / R$ 300,00 |
+| Taxa administrativa por multa de trânsito | R$ 50,00 |
+| Idade mínima / tempo de CNH | 21 anos / 2 anos |
+| Área de circulação | Mato Grosso e Mato Grosso do Sul |
+| Perda da chave ou do documento | R$ 600,00 |
+| Cancelamento sem custo | até 48 h antes; depois, retenção de uma diária |
+| Franquia Bronze / Prata / Ouro | R$ 6.000,00 / R$ 4.000,00 / R$ 2.000,00 |
+
+A franquia escrita no plano (Tabela de preços › Proteções) tem prioridade sobre o valor desta tabela. Sem proteção, o cliente responde pelo dano até o valor FIPE.
+
+O modelo padrão tem 17 cláusulas:
+1. objeto e vistoria;
+2. período, atraso e prorrogação;
+3. condutores;
+4. quilometragem;
+5. valores e pagamento (multa de 2% e juros de 1% ao mês);
+6. caução;
+7. combustível;
+8. limpeza;
+9. proteção e danos;
+10. acidente, roubo ou furto;
+11. multas, pedágios e despesas;
+12. uso do veículo;
+13. manutenção e panes;
+14. rastreamento e LGPD;
+15. cancelamento;
+16. rescisão;
+17. aceite eletrônico e foro.
+
 ## LGPD
 Na anonimização de um cliente:
 - contratos **emitidos e não aceitos** são cancelados e têm o texto apagado;

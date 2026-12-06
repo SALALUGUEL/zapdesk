@@ -2970,7 +2970,23 @@ async function renderContracts() {
       <label class="bc-field">Endereço completo <input name="endereco" maxlength="300" value="${esc(c.endereco)}"></label>
       <label class="bc-field">Telefone <input name="telefone" maxlength="40" value="${esc(c.telefone)}"></label>
       <label class="bc-field">Foro (cidade/UF) <input name="foro" maxlength="80" value="${esc(c.foro)}" placeholder="Cuiabá/MT"></label>
-      <div class="bc-actions"><button class="btn primary">💾 Salvar</button></div></form>`;
+      <div class="bc-actions"><button class="btn primary">💾 Salvar dados da empresa</button></div></form>
+      <form id="ctRules" class="com-col" style="max-width:640px;margin-top:18px">
+      <h4>Regras e valores do contrato</h4>
+      <p class="muted small-note">Estes valores entram no texto do contrato (caução, combustível, limpeza, multas…). Os sugeridos são comuns no mercado: ajuste para a realidade da empresa. Contratos já emitidos não mudam.</p>
+      <div class="com-grid2">${Object.entries(meta.rule_defs).map(([key, r]) => `<label>${esc(r.label)}${r.kind === 'money' ? ' (R$)' : ''}
+        <input name="${key}" ${r.kind === 'text' ? 'maxlength="200"' : 'inputmode="decimal"'} value="${esc(r.kind === 'money' ? (meta.rules[key] / 100).toFixed(2).replace('.', ',') : meta.rules[key])}" required></label>`).join('')}</div>
+      <div class="bc-actions"><button class="btn primary">💾 Salvar regras e valores</button></div></form>`;
+    $('#ctRules').onsubmit = async (e) => {
+      e.preventDefault();
+      const body = {};
+      for (const [key, r] of Object.entries(meta.rule_defs)) {
+        const v = e.target.elements[key].value.trim();
+        body[key] = r.kind === 'money' ? Math.round(Number(v.replace(/\./g, '').replace(',', '.')) * 100) : v;
+        if (r.kind === 'money' && !Number.isFinite(body[key])) return alert(`Valor inválido: ${r.label}`);
+      }
+      try { await api('/api/contracts/rules', { method: 'PUT', body }); toast('Regras e valores salvos'); } catch (err) { alert(err.message); }
+    };
     $('#ctCompany').onsubmit = async (e) => {
       e.preventDefault();
       try { await api('/api/contracts/company', { method: 'PUT', body: Object.fromEntries(new FormData(e.target)) }); toast('Dados da empresa salvos'); } catch (err) { alert(err.message); }

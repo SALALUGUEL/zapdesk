@@ -231,3 +231,9 @@ Missão 004 (canais) ou 013 (contratos). Pendentes da 014: retenção automátic
 
 ### Próximo passo
 Missão 004 (outros canais) ou o painel executivo (003). Pendentes da 014: retenção automática e relatório de dados do titular.
+
+### Complemento da Entrega 7 — modelo completo
+- **Modelo padrão completo:** 17 cláusulas, incluindo caução, combustível, limpeza, atraso, multas, proteção e franquia, uso proibido, rastreamento/LGPD, cancelamento e rescisão.
+- **Regras e valores editáveis** com valores sugeridos de mercado: veja a tabela em CONTRATOS.md. Os valores ficam congelados em cada contrato emitido.
+- **A pré-visualização** usa os dados e os valores reais da empresa.
+- **Testes:** 60 passando, 1 deles novo, para as regras.

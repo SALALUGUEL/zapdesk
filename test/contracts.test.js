@@ -162,3 +162,32 @@ test('papel assinado vai para os documentos; LGPD apaga só contratos não aceit
   assert.equal(gone.data_json, '{}');
   assert.ok(ct.listContracts(1, { q: 'CT-' }).length >= 4);
 });
+
+test('regras e valores: padrão de mercado, editáveis pelo admin e congelados no contrato', () => {
+  const rules = ct.contractRules(1);
+  assert.equal(rules.caucao, 100000);
+  assert.equal(rules.idade_minima, 21);
+  assert.throws(() => ct.saveContractRules(1, manager, { caucao: 1 }), { code: 'SEM_PERMISSAO' });
+  assert.throws(() => ct.saveContractRules(1, admin, { caucao: -5 }), { code: 'VALOR_INVALIDO' });
+  assert.throws(() => ct.saveContractRules(1, admin, { area_circulacao: '' }), { code: 'VALOR_OBRIGATORIO' });
+  ct.saveContractRules(1, admin, { caucao: 150000, limpeza_especial: 25000 });
+  assert.equal(ct.contractRules(1).caucao, 150000);
+  // nenhum campo do modelo padrão fica sem valor conhecido
+  assert.deepEqual(ct.checkTemplate(ct.DEFAULT_TEMPLATE), []);
+  db.prepare("UPDATE protection_plans SET deductible = 'R$ 2.000,00 por ocorrência' WHERE company_id = 1 AND code = 'prata'").run();
+  const cust2 = crm.createCustomer(1, agent, { name: 'João Regras', doc: '11144477735', street: 'Rua B', city: 'Cuiabá', cnh_number: '99999999999' });
+  const r = res.createRequest(1, agent, { customer_name: cust2.name, model_id: modelId, start_at: T0, end_at: T0 + 2 * day, km_package: '300', protection: 'prata' });
+  db.prepare('UPDATE reservation_requests SET customer_id = ? WHERE id = ?').run(cust2.id, r.id);
+  res.decide(1, manager, r.id, 'aprovar', 'aprovado no teste');
+  const k = ct.issueContract(1, manager, r.id, { override_reason: 'teste de regras' });
+  const html = db.prepare('SELECT html FROM contracts WHERE id = ?').get(k.id).html;
+  const plain = html.replace(/\u00a0/g, ' ');
+  assert.ok(plain.includes('R$ 1.500,00'), 'caução nova');
+  assert.ok(plain.includes('R$ 250,00'), 'limpeza especial nova');
+  assert.ok(html.includes('R$ 2.000,00 por ocorrência'), 'franquia da proteção');
+  assert.ok(html.includes('21 anos'));
+  assert.ok(!/\{\{/.test(html), 'nenhum campo sem preencher');
+  // mudar regra depois não altera o contrato emitido
+  ct.saveContractRules(1, admin, { caucao: 999900 });
+  assert.equal(db.prepare('SELECT html FROM contracts WHERE id = ?').get(k.id).html, html);
+});

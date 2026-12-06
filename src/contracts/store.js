@@ -105,6 +105,50 @@ export function saveContractCompany(companyId, actor, b) {
   return contractCompany(companyId);
 }
 
+
+// ---------- regras e valores do contrato (editáveis pelo administrador) ----------
+// Valores sugeridos de mercado; a empresa ajusta em Comercial › Contratos › Dados da empresa.
+export const RULES = {
+  caucao: { label: 'Caução (pré-autorização no cartão)', kind: 'money', def: 100000 },
+  tolerancia_horas: { label: 'Tolerância na devolução (horas)', kind: 'int', def: 1 },
+  combustivel_litro: { label: 'Combustível faltante (por litro)', kind: 'money', def: 990 },
+  limpeza_simples: { label: 'Limpeza simples', kind: 'money', def: 6000 },
+  limpeza_especial: { label: 'Limpeza especial (cigarro, pelos, manchas)', kind: 'money', def: 30000 },
+  taxa_multa: { label: 'Taxa administrativa por multa de trânsito', kind: 'money', def: 5000 },
+  idade_minima: { label: 'Idade mínima do condutor (anos)', kind: 'int', def: 21 },
+  cnh_anos: { label: 'Tempo mínimo de CNH (anos)', kind: 'int', def: 2 },
+  area_circulacao: { label: 'Área de circulação permitida', kind: 'text', def: 'Estados de Mato Grosso e Mato Grosso do Sul' },
+  chave: { label: 'Perda da chave ou do documento', kind: 'money', def: 60000 },
+  cancelamento_horas: { label: 'Cancelamento sem custo até (horas antes)', kind: 'int', def: 48 },
+  cancelamento_multa: { label: 'Retenção em cancelamento tardio ou não comparecimento', kind: 'text', def: 'uma diária' },
+  // Franquia por proteção: vale quando o plano não tem a franquia escrita em Tabela de preços › Proteções
+  franquia_bronze: { label: 'Franquia da proteção Bronze', kind: 'money', def: 600000 },
+  franquia_prata: { label: 'Franquia da proteção Prata', kind: 'money', def: 400000 },
+  franquia_ouro: { label: 'Franquia da proteção Ouro', kind: 'money', def: 200000 },
+};
+export function contractRules(companyId) {
+  return Object.fromEntries(Object.entries(RULES).map(([k, r]) => {
+    const v = companySetting(companyId, `contract_rule_${k}`, null);
+    return [k, v == null || v === '' ? r.def : r.kind === 'text' ? v : Number(v)];
+  }));
+}
+export function saveContractRules(companyId, actor, b) {
+  if (actor?.type !== 'user' || actor.user.role !== 'admin') throw new PermissionError('Apenas administradores');
+  for (const [k, r] of Object.entries(RULES)) {
+    if (b[k] === undefined) continue;
+    let v = b[k];
+    if (r.kind === 'text') { v = txt(v, 200); if (!v) throw new ValidationError('VALOR_OBRIGATORIO', `Preencha: ${r.label}`); }
+    else {
+      v = Math.round(Number(String(v).replace(',', '.')));
+      if (!Number.isFinite(v) || v < 0 || v > (r.kind === 'money' ? 100000000 : 1000)) throw new ValidationError('VALOR_INVALIDO', `Valor inválido: ${r.label}`);
+    }
+    setCompanySetting(companyId, `contract_rule_${k}`, v);
+  }
+  audit(companyId, { type: 'user', id: actor.user.id }, 'contrato.regras', 'company', companyId, null);
+  return contractRules(companyId);
+}
+const ruleText = (k, v) => (RULES[k].kind === 'money' ? brl(Number(v) || 0) : String(v));
+
 // ---------- modelo ----------
 /** Campos que o modelo pode usar. */
 export const FIELDS = {
@@ -116,44 +160,93 @@ export const FIELDS = {
   'reserva.codigo': 'Código da reserva', 'veiculo.descricao': 'Veículo (marca, modelo, ano)', 'veiculo.categoria': 'Categoria do veículo',
   'periodo.retirada': 'Data/hora de retirada', 'periodo.devolucao': 'Data/hora de devolução', 'periodo.dias': 'Quantidade de diárias',
   'km.pacote': 'Pacote de km', 'km.franquia': 'Franquia de km', 'km.excedente': 'Valor do km excedente',
-  'protecao.nome': 'Proteção contratada', 'valores.tabela': 'Tabela com os valores (itens e total)', 'valores.total': 'Valor total',
+  'protecao.nome': 'Proteção contratada', 'protecao.coberturas': 'Coberturas da proteção', 'protecao.franquia': 'Participação do cliente (franquia)', 'protecao.exclusoes': 'Exclusões da proteção',
+  ...Object.fromEntries(Object.entries(RULES).map(([k, r]) => [`regras.${k}`, r.label])),
+  'valores.tabela': 'Tabela com os valores (itens e total)', 'valores.total': 'Valor total',
 };
 
 export const DEFAULT_TEMPLATE = `# CONTRATO DE LOCAÇÃO DE VEÍCULO Nº {{contrato.numero}}
 
-**LOCADORA:** {{empresa.razao}}, CNPJ {{empresa.cnpj}}, com sede em {{empresa.endereco}}.
+**LOCADORA:** {{empresa.razao}}, CNPJ {{empresa.cnpj}}, com sede em {{empresa.endereco}}, telefone {{empresa.telefone}}.
 
-**LOCATÁRIO(A):** {{cliente.nome}}, {{cliente.tipo_documento}} {{cliente.documento}}, residente/sediado(a) em {{cliente.endereco}}, telefone {{cliente.telefone}}, e-mail {{cliente.email}}.
+**LOCATÁRIO(A):** {{cliente.nome}}, {{cliente.tipo_documento}} {{cliente.documento}}, com endereço em {{cliente.endereco}}, telefone {{cliente.telefone}}, e-mail {{cliente.email}}.
 CNH: {{cliente.cnh}}
 {{cliente.representante}}
 
-Condutores adicionais autorizados: {{condutores}}
+As partes acima identificadas celebram este contrato de locação de veículo, que se rege pelas cláusulas a seguir.
 
 ## 1. Objeto
-A LOCADORA aluga ao LOCATÁRIO o veículo {{veiculo.descricao}} (categoria {{veiculo.categoria}}), conforme a reserva {{reserva.codigo}}.
+A LOCADORA aluga ao LOCATÁRIO o veículo {{veiculo.descricao}} (categoria {{veiculo.categoria}}), conforme a reserva {{reserva.codigo}}. O veículo é entregue limpo, abastecido e em perfeito estado de conservação e funcionamento, conforme o termo de vistoria feito na retirada, que faz parte deste contrato. Na devolução é feita nova vistoria.
 
-## 2. Período
+## 2. Período, atraso e prorrogação
 Retirada: {{periodo.retirada}}
 Devolução: {{periodo.devolucao}}
 Total de diárias: {{periodo.dias}}
 
-## 3. Quilometragem
+Cada diária corresponde a 24 horas, contadas a partir do horário da retirada. Há tolerância de {{regras.tolerancia_horas}} hora(s) na devolução. Passada a tolerância, é cobrado 1/6 (um sexto) do valor da diária por hora de atraso, até 6 horas; acima de 6 horas, é cobrada uma diária completa.
+
+A prorrogação deve ser pedida antes do fim do período e depende de concordância da LOCADORA. Se o veículo não for devolvido no prazo e sem concordância da LOCADORA, ela poderá tomar as medidas para reaver o veículo, inclusive comunicar as autoridades.
+
+## 3. Condutores
+Só podem dirigir o veículo o LOCATÁRIO e os condutores adicionais indicados neste contrato, todos com idade mínima de {{regras.idade_minima}} anos e CNH válida, emitida há pelo menos {{regras.cnh_anos}} ano(s).
+Condutores adicionais autorizados: {{condutores}}
+
+Se o veículo for dirigido por pessoa não autorizada, o LOCATÁRIO responde integralmente por todos os danos, mesmo que tenha contratado proteção.
+
+## 4. Quilometragem
 Pacote: {{km.pacote}}. Franquia: {{km.franquia}}. Quilômetro excedente: {{km.excedente}}.
 
-## 4. Proteção
-{{protecao.nome}}
-
-## 5. Valores
+## 5. Valores e pagamento
 {{valores.tabela}}
 
-## 6. Obrigações do LOCATÁRIO
-Usar o veículo com cuidado, respeitar a legislação de trânsito, não permitir que pessoas não autorizadas o conduzam, devolvê-lo no prazo e nas condições em que o recebeu e responder pelas multas e infrações do período da locação.
+O pagamento segue a proposta aprovada. Valores apurados na devolução (quilômetros excedentes, combustível, limpeza, horas de atraso, avarias, multas, pedágios e demais despesas deste contrato) serão informados ao LOCATÁRIO com o detalhamento e cobrados em até 5 (cinco) dias. Atraso no pagamento gera multa de 2% e juros de 1% ao mês.
 
-## 7. Devolução e atrasos
-O atraso na devolução gera a cobrança das diárias adicionais, conforme a tabela vigente da LOCADORA.
+## 6. Caução
+Na retirada é feita uma caução de {{regras.caucao}}, por pré-autorização no cartão de crédito do LOCATÁRIO ou por depósito do mesmo valor. A caução é liberada após a devolução e a conferência do veículo, descontados os valores devidos pelo LOCATÁRIO. No cartão, o prazo para o limite voltar depende da administradora.
 
-## 8. Foro
-Fica eleito o foro de {{empresa.foro}} para resolver questões deste contrato.
+## 7. Combustível
+O veículo é entregue com o tanque cheio e deve ser devolvido com o tanque cheio. Se faltar combustível, será cobrado {{regras.combustivel_litro}} por litro necessário para completar o tanque.
+
+## 8. Limpeza
+O veículo deve ser devolvido em condições normais de limpeza. Será cobrada limpeza simples de {{regras.limpeza_simples}} quando houver sujeira acima do uso normal, e limpeza especial de {{regras.limpeza_especial}} em caso de cheiro de cigarro, pelos de animais, manchas nos bancos, areia ou lama em excesso.
+
+## 9. Proteção e responsabilidade por danos
+Proteção contratada: {{protecao.nome}}
+Coberturas: {{protecao.coberturas}}
+Participação do LOCATÁRIO em caso de dano (franquia): {{protecao.franquia}}
+Exclusões: {{protecao.exclusoes}}
+
+Sem proteção contratada, o LOCATÁRIO responde pelo valor integral dos danos, roubo, furto, incêndio ou perda total, limitado ao valor de mercado do veículo pela tabela FIPE.
+
+Em qualquer caso, nenhuma proteção cobre: danos causados por condutor não autorizado ou sob efeito de álcool ou drogas; uso em competições, rachas ou vias impróprias; transporte de pessoas ou cargas acima do permitido; descumprimento das regras deste contrato; objetos pessoais deixados no veículo.
+
+## 10. Acidente, roubo ou furto
+Em caso de acidente, roubo, furto ou qualquer dano, o LOCATÁRIO deve avisar a LOCADORA imediatamente, registrar boletim de ocorrência em até 24 horas e entregar uma cópia à LOCADORA. Não pode fazer acordos com terceiros nem consertos sem autorização da LOCADORA. Descumprir estas providências pode excluir a proteção contratada.
+
+## 11. Multas, pedágios e despesas
+O LOCATÁRIO responde pelas infrações de trânsito, pedágios, estacionamentos, guincho e remoção ao pátio ocorridos durante a locação, mesmo que a notificação chegue depois da devolução. A LOCADORA indicará o condutor responsável ao órgão de trânsito e cobrará o valor da multa acrescido de taxa administrativa de {{regras.taxa_multa}} por infração. Enquanto o veículo estiver apreendido por culpa do LOCATÁRIO, as diárias continuam sendo cobradas.
+
+## 12. Uso do veículo
+É proibido: sublocar ou emprestar o veículo; usá-lo para transporte remunerado de passageiros ou cargas (inclusive por aplicativos) sem autorização por escrito da LOCADORA; rebocar outros veículos; participar de competições; transportar pessoas ou peso acima do permitido; transportar substâncias ilegais; fumar no veículo; transportar animais fora de caixa de transporte.
+
+Área de circulação: {{regras.area_circulacao}}. Sair dessa área só com autorização prévia por escrito da LOCADORA.
+
+Perda ou dano da chave ou do documento do veículo: será cobrado {{regras.chave}}.
+
+## 13. Manutenção e panes
+O desgaste natural do veículo e as manutenções programadas são da LOCADORA. O LOCATÁRIO deve observar os avisos do painel e, em caso de pane ou luz de alerta, parar o veículo em local seguro e avisar a LOCADORA. Consertos feitos sem autorização não serão reembolsados.
+
+## 14. Rastreamento e dados pessoais
+O veículo pode ter rastreador, usado para segurança e recuperação em caso de roubo ou furto. Os dados pessoais do LOCATÁRIO e dos condutores são usados pela LOCADORA para executar este contrato, cumprir obrigações legais (inclusive de trânsito) e proteger o veículo, conforme a Lei Geral de Proteção de Dados (Lei 13.709/2018). O LOCATÁRIO pode pedir acesso ou correção dos seus dados pelos canais de atendimento da LOCADORA.
+
+## 15. Cancelamento
+Cancelamento feito com mais de {{regras.cancelamento_horas}} horas de antecedência da retirada: devolução integral do valor pago. Cancelamento com menos antecedência ou não comparecimento na retirada: retenção de {{regras.cancelamento_multa}}.
+
+## 16. Rescisão
+O descumprimento de qualquer cláusula permite à LOCADORA encerrar este contrato e retomar o veículo, sem prejuízo da cobrança dos valores devidos.
+
+## 17. Disposições gerais e foro
+O aceite deste contrato pelo link enviado pela LOCADORA, com confirmação do CPF/CNPJ, tem o mesmo valor da assinatura em papel (assinatura eletrônica — Lei 14.063/2020). Fica eleito o foro de {{empresa.foro}} para resolver questões deste contrato.
 
 Emitido em {{contrato.data}}.`;
 
@@ -201,7 +294,7 @@ function valuesTable(q) {
   rows.push([`Locação — ${q.days} diária(s) × ${brl(q.rental.dailyCents)}`, q.rental.cents]);
   if (q.km?.cents) rows.push([`Pacote de km (${q.km.label})`, q.km.cents]);
   if (q.discount?.cents) rows.push([`Desconto (${q.discount.pct}%)`, -q.discount.cents]);
-  if (q.protection?.cents) rows.push([`Proteção ${q.protection.name}`, q.protection.cents]);
+  if (q.protection?.cents) rows.push([/^prote/i.test(q.protection.name) ? q.protection.name : `Proteção ${q.protection.name}`, q.protection.cents]);
   for (const f of q.fees || []) rows.push([`${f.name}${f.qty > 1 ? ` × ${f.qty}` : ''}${f.perDay ? ' (por dia)' : ''}`, f.cents]);
   return `<table class="ct-values"><tbody>${rows.map(([l, c]) => `<tr><td>${esc(l)}</td><td class="num">${esc(brl(c))}</td></tr>`).join('')}`
     + `<tr class="total"><td>Total</td><td class="num">${esc(brl(q.totalCents))}</td></tr></tbody></table>`;
@@ -213,6 +306,8 @@ function fieldValues(data) {
   const { empresa: e, cliente: c, reserva: r, quote: q, contrato: k } = data;
   const addr = [c.street && `${c.street}${c.number ? `, ${c.number}` : ''}`, c.complement, c.district, c.city && `${c.city}${c.state ? `/${c.state}` : ''}`, c.cep && `CEP ${c.cep}`].filter(Boolean).join(' — ');
   const v = q.vehicle || {};
+  const pl = data.protecao_plano || {};
+  const rules = { ...Object.fromEntries(Object.entries(RULES).map(([key, r]) => [key, r.def])), ...(data.regras || {}) };
   return {
     'contrato.numero': k.numero, 'contrato.data': fmtDate(k.emitido_em),
     'empresa.razao': e.razao, 'empresa.cnpj': fmtDoc(e.cnpj), 'empresa.endereco': e.endereco, 'empresa.telefone': e.telefone, 'empresa.foro': e.foro,
@@ -228,6 +323,10 @@ function fieldValues(data) {
     'km.excedente': q.km?.extraKmCents != null ? `${brl(q.km.extraKmCents)} por km` : 'conforme tabela vigente',
     'protecao.nome': q.protection ? `${q.protection.name} — ${brl(q.protection.cents || 0)}` : 'Sem proteção contratada',
     'valores.tabela': valuesTable(q), 'valores.total': brl(q.totalCents),
+    'protecao.coberturas': q.protection ? (pl.coverages || 'colisão, roubo, furto, incêndio e perda total do veículo alugado, com a participação do LOCATÁRIO indicada abaixo') : 'nenhuma (sem proteção contratada)',
+    'protecao.franquia': q.protection ? (pl.deductible || (rules[`franquia_${q.protection.code}`] != null ? `${brl(Number(rules[`franquia_${q.protection.code}`]))} por ocorrência (ou o valor do conserto, se for menor)` : 'conforme a tabela de proteções da LOCADORA')) : 'valor integral do dano, limitado ao valor de mercado do veículo (FIPE)',
+    'protecao.exclusoes': q.protection ? (pl.exclusions || 'as listadas abaixo') : 'não se aplica',
+    ...Object.fromEntries(Object.keys(RULES).map((key) => [`regras.${key}`, ruleText(key, rules[key])])),
   };
 }
 
@@ -311,6 +410,12 @@ export function precheck(companyId, reservationId) {
   return { reservation: r, customer: c, blockers, pending };
 }
 
+function protectionDetails(companyId, code) {
+  if (!code) return null;
+  const p = db.prepare('SELECT coverages, deductible, exclusions FROM protection_plans WHERE company_id = ? AND code = ?').get(companyId, code);
+  return p ? { coverages: p.coverages || '', deductible: p.deductible || '', exclusions: p.exclusions || '' } : null;
+}
+
 /** Emite o contrato (pessoa com contratos.emitir). Pendências exigem justificativa. */
 export function issueContract(companyId, actor, reservationId, { override_reason } = {}) {
   humanOnly(actor);
@@ -329,6 +434,8 @@ export function issueContract(companyId, actor, reservationId, { override_reason
       cliente: { type: c.type, name: c.name, doc: c.doc, phone: c.phone || r.customer_phone, email: c.email || r.customer_email, cnh_number: c.cnh_number, cnh_category: c.cnh_category, cnh_expires: c.cnh_expires,
         legal_rep_name: c.legal_rep_name, legal_rep_doc: c.legal_rep_doc, cep: c.cep, street: c.street, number: c.number, complement: c.complement, district: c.district, city: c.city, state: c.state },
       condutores: drivers,
+      regras: contractRules(companyId),
+      protecao_plano: protectionDetails(companyId, JSON.parse(r.quote_json).protection?.code),
       reserva: { id: r.id, code: r.code, version: r.version },
       quote: JSON.parse(r.quote_json),
     };
