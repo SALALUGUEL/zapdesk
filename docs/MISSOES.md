@@ -16,7 +16,7 @@ Legenda: ✅ concluída · 🟡 parcial (base pronta) · ⏳ não iniciada
 | 010 Aprovação humana | ✅ | Painel de decisão, justificativa, versões congeladas, histórico |
 | 011 Checkout e gateways | 🟡 | Adaptadores, webhook assinado e idempotente, modo demo. Gateways reais aguardam contrato |
 | 012 Frota | ⏸️ Adiada (decisão da empresa) | Cadastro de modelos já existe no catálogo; placas e manutenções ficam para depois |
-| 013 Contratos | ⏳ | — |
+| 013 Contratos | ✅ Entrega 7 | Emissão de reserva aprovada, modelo versionado, texto congelado (hash), aceite por link com prova, papel assinado, cancelamento, LGPD. Assinatura com certificado depende de fornecedor |
 | 014 Segurança e LGPD | 🟡 Entrega 6 | Cabeçalhos HTTP, auditoria, permissões, sessão em hash, CSRF, testes antes de publicar. Falta retenção automática/relatório do titular |
 | 015 Testes integrados | 🟡 | 18 testes unitários e de fluxo + teste de navegador (Playwright) |
 | 016 Produção | ⏳ | — |
@@ -187,3 +187,47 @@ Missão 014 (segurança): token de sessão guardado só como hash e proteção C
 
 ### Próximo passo
 Missão 004 (canais) ou 013 (contratos). Pendentes da 014: retenção automática e relatório de dados do titular.
+
+---
+
+## Entrega 7 — Contratos (Missão 013)
+
+### Arquivos criados
+`src/contracts/store.js` (migração `009_contracts`), `src/contracts/routes.js`, `test/contracts.test.js`, `docs/CONTRATOS.md`.
+
+### Arquivos alterados
+- `src/core/permissions.js`: novas permissões `contratos.ver` e `contratos.emitir`; `contratos.emitir` é só para pessoas. Quem já aprovava reservas recebeu `contratos.emitir`.
+- `src/crm/documents.js`: novo tipo de documento "Contrato assinado".
+- `src/lion/index.js`, `src/server.js`.
+- `public/index.html`, `public/app.js`, `public/style.css`.
+- `docs/API.md`, `docs/SEGURANCA-E-TESTES.md`, `README.md`, `.env.example`.
+
+### O que foi feito
+- **Emissão:** a partir da reserva aprovada, na mesma versão. Bloqueia sem os dados da locadora ou sem o cadastro completo do cliente. Pendências de documentos ou CNH exigem justificativa.
+- **Modelo:** texto simples com campos, versões, pré-visualização com dados de exemplo e todo valor escapado.
+- **Texto congelado:** HTML + SHA-256. A reserva alterada deixa o contrato "desatualizado".
+- **Aceite por link:** token só em hash, 7 dias, confere o CPF/CNPJ, 5 tentativas, prova com IP, navegador e data, nota na conversa.
+- **Papel e cancelamento:** papel assinado vai para os documentos criptografados; cancelamento com motivo; histórico; LGPD.
+
+### Testes
+- **Automáticos:** 6 novos, 59 no total, todos passando.
+- **Navegador (Playwright):**
+  - dados da empresa e pré-visualização do modelo;
+  - emissão com pendência e justificativa;
+  - página de impressão;
+  - aceite pelo celular: documento errado é recusado, o certo é aceito e a página mostra "Contrato aceito";
+  - atendente vê os contratos, mas não emite nem altera o modelo;
+  - celular sem rolagem lateral.
+- **Smoke:** sem regressões (só os 2 artefatos conhecidos de "novo grupo").
+
+### Pendências
+- Assinatura com certificado ICP-Brasil ou plataforma de assinatura: depende de contrato com fornecedor.
+- O texto do modelo padrão precisa de revisão jurídica.
+- PDF é gerado pelo "Imprimir / salvar PDF" do navegador; não há gerador de PDF no servidor.
+
+### Riscos
+- **Validade jurídica:** o aceite por link é uma assinatura eletrônica simples. Confirme com o jurídico se atende.
+- **Endereço do link:** se o painel ficar atrás de outro endereço, defina `PUBLIC_URL` para os links saírem certos.
+
+### Próximo passo
+Missão 004 (outros canais) ou o painel executivo (003). Pendentes da 014: retenção automática e relatório de dados do titular.

@@ -685,6 +685,7 @@
     <nav class="tabs" id="comTabs">
       <button data-cpane="comQuote" class="active">💰 Cotar</button>
       <button data-cpane="comList">📋 Pedidos <span id="comPend" class="com-pend hidden"></span></button>
+      <button data-cpane="comContracts" class="com-ct-tab">📄 Contratos</button>
       <button data-cpane="comPrices" class="com-admin">⚙️ Tabela de preços</button>
     </nav>
 
@@ -733,6 +734,15 @@
     </div>
 
     <div id="comDetail" class="com-pane hidden"></div>
+
+    <div id="comContracts" class="com-pane hidden">
+      <div class="com-subtabs" id="ctTabs">
+        <button type="button" data-ct="list" class="active">Contratos emitidos</button>
+        <button type="button" data-ct="tpl" class="ct-admin">Modelo do contrato</button>
+        <button type="button" data-ct="company" class="ct-admin">Dados da empresa</button>
+      </div>
+      <div id="ctBody"></div>
+    </div>
 
     <div id="comPrices" class="com-pane hidden">
       <div class="com-subtabs" id="cpTabs">

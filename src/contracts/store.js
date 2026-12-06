@@ -1,0 +1,510 @@
+// ---------------------------------------------------------------------------
+// CONTRATOS (Missão 013)
+//
+//  RESERVA APROVADA → EMITIR CONTRATO (pessoa) → ACEITE PELO LINK ou PAPEL ASSINADO
+//
+//  - Só uma PESSOA com "contratos.emitir" emite ou cancela. O Lion nunca.
+//  - Só sai contrato de reserva aprovada, e da MESMA versão aprovada (hash).
+//  - O texto do contrato é gerado uma vez e congelado (HTML + SHA-256).
+//    Mudou a reserva depois? O contrato fica "desatualizado": não pode mais
+//    ser aceito; cancele e emita outro.
+//  - Pendências (documentos não aprovados, CNH vencendo) exigem justificativa.
+//  - Aceite eletrônico: link pessoal (token guardado só como hash, validade
+//    de 7 dias). O cliente confirma o CPF/CNPJ e marca "li e aceito".
+//    Ficam registrados data/hora, IP, navegador e o hash do texto aceito.
+//  - O modelo de contrato é texto simples com campos {{...}}. Todo valor é
+//    escapado: ninguém consegue injetar HTML/JS pelo modelo ou pelo cadastro.
+// ---------------------------------------------------------------------------
+import crypto from 'node:crypto';
+import { db } from '../db.js';
+import { migration } from '../core/migrate.js';
+import { audit, companySetting, setCompanySetting } from '../core/tenancy.js';
+import { requirePerm, PermissionError } from '../core/permissions.js';
+import { ValidationError, isCpf, isCnpj, fmtDoc, digits } from '../core/validate.js';
+import { anonymizeHooks } from '../crm/customers.js';
+import { DOC_TYPES, REQUIRED } from '../crm/documents.js';
+import { brl } from '../lion/pricing.js';
+
+export const CONTRACT_STATUS = { emitido: 'Emitido — aguardando aceite/assinatura', aceito: 'Aceito eletronicamente', assinado: 'Assinado (papel)', cancelado: 'Cancelado' };
+const RESERVATION_OK = new Set(['aprovada', 'aguardando_pagamento', 'confirmada']);
+const LINK_DAYS = 7;
+const MAX_ACCEPT_TRIES = 5;
+
+migration('009_contracts', (d) => {
+  d.exec(`
+  CREATE TABLE IF NOT EXISTS contract_templates (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+    version INTEGER NOT NULL,
+    body TEXT NOT NULL,
+    note TEXT,
+    created_by INTEGER, created_at INTEGER NOT NULL,
+    UNIQUE (company_id, version)
+  );
+  CREATE TABLE IF NOT EXISTS contracts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+    number TEXT NOT NULL,
+    reservation_id INTEGER NOT NULL REFERENCES reservation_requests(id),
+    reservation_version INTEGER NOT NULL, reservation_hash TEXT NOT NULL,
+    customer_id INTEGER,
+    template_version INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'emitido',
+    data_json TEXT NOT NULL,                 -- dados congelados usados no texto
+    html TEXT NOT NULL,                      -- texto final congelado
+    sha256 TEXT NOT NULL,                    -- hash do html
+    total_cents INTEGER NOT NULL,
+    pending_json TEXT,                       -- pendências no momento da emissão
+    override_reason TEXT,                    -- justificativa para emitir com pendências
+    link_hash TEXT, link_expires_at INTEGER, link_tries INTEGER NOT NULL DEFAULT 0,
+    accepted_at INTEGER, accepted_ip TEXT, accepted_ua TEXT, accepted_doc TEXT, accepted_evidence TEXT,
+    signed_document_id INTEGER, signed_at INTEGER, signed_by INTEGER,
+    cancel_reason TEXT, cancelled_by INTEGER, cancelled_at INTEGER,
+    created_by INTEGER NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+    UNIQUE (company_id, number)
+  );
+  CREATE INDEX IF NOT EXISTS idx_contracts_resv ON contracts(reservation_id);
+  CREATE UNIQUE INDEX IF NOT EXISTS ux_contracts_link ON contracts(link_hash) WHERE link_hash IS NOT NULL;
+  CREATE TABLE IF NOT EXISTS contract_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    contract_id INTEGER NOT NULL REFERENCES contracts(id) ON DELETE CASCADE,
+    actor_type TEXT NOT NULL, actor_id TEXT, actor_name TEXT,
+    action TEXT NOT NULL, detail TEXT, at INTEGER NOT NULL
+  );`);
+  // Quem já aprova reservas passa a poder emitir contratos (mesma chave "Aprova reservas")
+  for (const u of d.prepare("SELECT id, permissions FROM users WHERE permissions LIKE '%reservas.aprovar%'").all()) {
+    let p = []; try { p = JSON.parse(u.permissions || '[]'); } catch { p = []; }
+    if (p.includes('reservas.aprovar') && !p.includes('contratos.emitir')) d.prepare('UPDATE users SET permissions = ? WHERE id = ?').run(JSON.stringify([...p, 'contratos.emitir']), u.id);
+  }
+});
+
+const now = () => Math.floor(Date.now() / 1000);
+const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const txt = (v, max = 2000) => String(v ?? '').trim().slice(0, max);
+// Cuiabá: UTC−4 fixo (sem horário de verão)
+const local = (ts) => new Date((Number(ts) - 4 * 3600) * 1000);
+const pad = (n) => String(n).padStart(2, '0');
+export const fmtDate = (ts) => { if (!ts) return ''; const d = local(ts); return `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`; };
+export const fmtDateTime = (ts) => { if (!ts) return ''; const d = local(ts); return `${fmtDate(ts)} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`; };
+const isoToTs = (iso) => (iso ? Math.floor(Date.parse(`${iso}T23:59:59-04:00`) / 1000) : null);
+/** CPF/CNPJ com o meio escondido (para a prova do aceite). */
+export const maskDoc = (d) => { const x = digits(d); if (!x) return ''; return x.length === 11 ? `***.${x.slice(3, 6)}.***-${x.slice(9)}` : `**.${x.slice(2, 5)}.***/${x.slice(8, 12)}-**`; };
+
+// ---------- dados da empresa (contratante) ----------
+const COMPANY_KEYS = { razao: 'contract_razao', cnpj: 'contract_cnpj', endereco: 'contract_endereco', foro: 'contract_foro', telefone: 'contract_telefone' };
+export function contractCompany(companyId) {
+  return Object.fromEntries(Object.entries(COMPANY_KEYS).map(([k, key]) => [k, companySetting(companyId, key, '') || '']));
+}
+export function saveContractCompany(companyId, actor, b) {
+  if (actor?.type !== 'user' || actor.user.role !== 'admin') throw new PermissionError('Apenas administradores');
+  const cnpj = digits(b.cnpj);
+  if (cnpj && !isCnpj(cnpj)) throw new ValidationError('CNPJ_INVALIDO', 'CNPJ da empresa inválido');
+  for (const [k, key] of Object.entries(COMPANY_KEYS)) if (b[k] !== undefined) setCompanySetting(companyId, key, k === 'cnpj' ? cnpj : txt(b[k], 300));
+  audit(companyId, { type: 'user', id: actor.user.id }, 'contrato.dados_empresa', 'company', companyId, null);
+  return contractCompany(companyId);
+}
+
+// ---------- modelo ----------
+/** Campos que o modelo pode usar. */
+export const FIELDS = {
+  'contrato.numero': 'Número do contrato', 'contrato.data': 'Data de emissão',
+  'empresa.razao': 'Razão social da locadora', 'empresa.cnpj': 'CNPJ da locadora', 'empresa.endereco': 'Endereço da locadora', 'empresa.telefone': 'Telefone da locadora', 'empresa.foro': 'Foro (cidade/UF)',
+  'cliente.nome': 'Nome / razão social do cliente', 'cliente.documento': 'CPF/CNPJ do cliente', 'cliente.tipo_documento': '"CPF" ou "CNPJ"', 'cliente.endereco': 'Endereço do cliente',
+  'cliente.telefone': 'Telefone do cliente', 'cliente.email': 'E-mail do cliente', 'cliente.cnh': 'CNH (número, categoria, validade)', 'cliente.representante': 'Representante legal (PJ)',
+  'condutores': 'Lista de condutores adicionais',
+  'reserva.codigo': 'Código da reserva', 'veiculo.descricao': 'Veículo (marca, modelo, ano)', 'veiculo.categoria': 'Categoria do veículo',
+  'periodo.retirada': 'Data/hora de retirada', 'periodo.devolucao': 'Data/hora de devolução', 'periodo.dias': 'Quantidade de diárias',
+  'km.pacote': 'Pacote de km', 'km.franquia': 'Franquia de km', 'km.excedente': 'Valor do km excedente',
+  'protecao.nome': 'Proteção contratada', 'valores.tabela': 'Tabela com os valores (itens e total)', 'valores.total': 'Valor total',
+};
+
+export const DEFAULT_TEMPLATE = `# CONTRATO DE LOCAÇÃO DE VEÍCULO Nº {{contrato.numero}}
+
+**LOCADORA:** {{empresa.razao}}, CNPJ {{empresa.cnpj}}, com sede em {{empresa.endereco}}.
+
+**LOCATÁRIO(A):** {{cliente.nome}}, {{cliente.tipo_documento}} {{cliente.documento}}, residente/sediado(a) em {{cliente.endereco}}, telefone {{cliente.telefone}}, e-mail {{cliente.email}}.
+CNH: {{cliente.cnh}}
+{{cliente.representante}}
+
+Condutores adicionais autorizados: {{condutores}}
+
+## 1. Objeto
+A LOCADORA aluga ao LOCATÁRIO o veículo {{veiculo.descricao}} (categoria {{veiculo.categoria}}), conforme a reserva {{reserva.codigo}}.
+
+## 2. Período
+Retirada: {{periodo.retirada}}
+Devolução: {{periodo.devolucao}}
+Total de diárias: {{periodo.dias}}
+
+## 3. Quilometragem
+Pacote: {{km.pacote}}. Franquia: {{km.franquia}}. Quilômetro excedente: {{km.excedente}}.
+
+## 4. Proteção
+{{protecao.nome}}
+
+## 5. Valores
+{{valores.tabela}}
+
+## 6. Obrigações do LOCATÁRIO
+Usar o veículo com cuidado, respeitar a legislação de trânsito, não permitir que pessoas não autorizadas o conduzam, devolvê-lo no prazo e nas condições em que o recebeu e responder pelas multas e infrações do período da locação.
+
+## 7. Devolução e atrasos
+O atraso na devolução gera a cobrança das diárias adicionais, conforme a tabela vigente da LOCADORA.
+
+## 8. Foro
+Fica eleito o foro de {{empresa.foro}} para resolver questões deste contrato.
+
+Emitido em {{contrato.data}}.`;
+
+/** Modelo em uso: o último salvo, ou o modelo padrão (versão 0). */
+export function getTemplate(companyId) {
+  const t = db.prepare('SELECT version, body, note, created_at, created_by FROM contract_templates WHERE company_id = ? ORDER BY version DESC LIMIT 1').get(companyId);
+  return t || { version: 0, body: DEFAULT_TEMPLATE, note: 'Modelo padrão do sistema (revise com o jurídico)', created_at: null, created_by: null };
+}
+export function listTemplateVersions(companyId) {
+  return db.prepare(`SELECT t.version, t.note, t.created_at, u.name AS created_by_name FROM contract_templates t LEFT JOIN users u ON u.id = t.created_by
+    WHERE t.company_id = ? ORDER BY t.version DESC LIMIT 50`).all(companyId);
+}
+export function templateVersion(companyId, version) {
+  if (Number(version) === 0) return { version: 0, body: DEFAULT_TEMPLATE };
+  const t = db.prepare('SELECT version, body, note, created_at FROM contract_templates WHERE company_id = ? AND version = ?').get(companyId, Number(version));
+  if (!t) throw new ValidationError('NAO_ENCONTRADO', 'Versão do modelo não encontrada');
+  return t;
+}
+export function checkTemplate(body) {
+  const errors = [];
+  const b = String(body || '');
+  if (b.trim().length < 50) errors.push('O modelo está curto demais');
+  if (b.length > 60000) errors.push('O modelo está grande demais (máx. 60 mil caracteres)');
+  const unknown = [...new Set([...b.matchAll(/\{\{\s*([^}]*?)\s*\}\}/g)].map((m) => m[1]).filter((k) => !FIELDS[k]))];
+  if (unknown.length) errors.push(`Campos desconhecidos: ${unknown.map((k) => `{{${k}}}`).join(', ')}`);
+  if (!/\{\{\s*cliente\.nome\s*\}\}/.test(b)) errors.push('O modelo precisa ter o campo {{cliente.nome}}');
+  return errors;
+}
+export function saveTemplate(companyId, actor, body, note) {
+  if (actor?.type !== 'user' || actor.user.role !== 'admin') throw new PermissionError('Apenas administradores podem alterar o modelo de contrato');
+  const errors = checkTemplate(body);
+  if (errors.length) throw new ValidationError('MODELO_INVALIDO', errors.join('. '));
+  const cur = getTemplate(companyId);
+  if (cur.body === String(body)) return cur;
+  const version = cur.version + 1;
+  db.prepare('INSERT INTO contract_templates (company_id, version, body, note, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(companyId, version, String(body), txt(note, 200) || null, actor.user.id, now());
+  audit(companyId, { type: 'user', id: actor.user.id }, 'contrato.modelo_salvo', 'contract_template', version, null);
+  return getTemplate(companyId);
+}
+
+// ---------- texto ----------
+function valuesTable(q) {
+  const rows = [];
+  rows.push([`Locação — ${q.days} diária(s) × ${brl(q.rental.dailyCents)}`, q.rental.cents]);
+  if (q.km?.cents) rows.push([`Pacote de km (${q.km.label})`, q.km.cents]);
+  if (q.discount?.cents) rows.push([`Desconto (${q.discount.pct}%)`, -q.discount.cents]);
+  if (q.protection?.cents) rows.push([`Proteção ${q.protection.name}`, q.protection.cents]);
+  for (const f of q.fees || []) rows.push([`${f.name}${f.qty > 1 ? ` × ${f.qty}` : ''}${f.perDay ? ' (por dia)' : ''}`, f.cents]);
+  return `<table class="ct-values"><tbody>${rows.map(([l, c]) => `<tr><td>${esc(l)}</td><td class="num">${esc(brl(c))}</td></tr>`).join('')}`
+    + `<tr class="total"><td>Total</td><td class="num">${esc(brl(q.totalCents))}</td></tr></tbody></table>`;
+}
+const HTML_FIELDS = new Set(['valores.tabela']);
+
+/** Monta os valores dos campos a partir de dados congelados. */
+function fieldValues(data) {
+  const { empresa: e, cliente: c, reserva: r, quote: q, contrato: k } = data;
+  const addr = [c.street && `${c.street}${c.number ? `, ${c.number}` : ''}`, c.complement, c.district, c.city && `${c.city}${c.state ? `/${c.state}` : ''}`, c.cep && `CEP ${c.cep}`].filter(Boolean).join(' — ');
+  const v = q.vehicle || {};
+  return {
+    'contrato.numero': k.numero, 'contrato.data': fmtDate(k.emitido_em),
+    'empresa.razao': e.razao, 'empresa.cnpj': fmtDoc(e.cnpj), 'empresa.endereco': e.endereco, 'empresa.telefone': e.telefone, 'empresa.foro': e.foro,
+    'cliente.nome': c.name, 'cliente.documento': fmtDoc(c.doc), 'cliente.tipo_documento': digits(c.doc).length === 14 ? 'CNPJ' : 'CPF',
+    'cliente.endereco': addr, 'cliente.telefone': c.phone, 'cliente.email': c.email,
+    'cliente.cnh': c.cnh_number ? `${c.cnh_number}${c.cnh_category ? ` — categoria ${c.cnh_category}` : ''}${c.cnh_expires ? ` — validade ${c.cnh_expires.split('-').reverse().join('/')}` : ''}` : '',
+    'cliente.representante': c.type === 'pj' && c.legal_rep_name ? `Representante legal: ${c.legal_rep_name}${c.legal_rep_doc ? `, CPF ${fmtDoc(c.legal_rep_doc)}` : ''}` : '',
+    condutores: (data.condutores || []).map((d) => `${d.name}${d.cpf ? ` (CPF ${fmtDoc(d.cpf)})` : ''}${d.cnh_number ? ` — CNH ${d.cnh_number}` : ''}`).join('; ') || 'nenhum',
+    'reserva.codigo': r.code,
+    'veiculo.descricao': [v.brand, v.model, v.version, v.year].filter(Boolean).join(' '), 'veiculo.categoria': v.category || '',
+    'periodo.retirada': fmtDateTime(q.period?.start_at), 'periodo.devolucao': fmtDateTime(q.period?.end_at), 'periodo.dias': String(q.days ?? ''),
+    'km.pacote': q.km?.label || '', 'km.franquia': q.km?.franchiseKm == null ? 'livre' : `${q.km.franchiseKm} km`,
+    'km.excedente': q.km?.extraKmCents != null ? `${brl(q.km.extraKmCents)} por km` : 'conforme tabela vigente',
+    'protecao.nome': q.protection ? `${q.protection.name} — ${brl(q.protection.cents || 0)}` : 'Sem proteção contratada',
+    'valores.tabela': valuesTable(q), 'valores.total': brl(q.totalCents),
+  };
+}
+
+/** Transforma o modelo (texto simples) em HTML seguro. */
+export function renderTemplate(body, data) {
+  const vals = fieldValues(data);
+  const fill = (escapedLine) => escapedLine.replace(/\{\{\s*([^}]*?)\s*\}\}/g, (m, k) => {
+    if (!(k in vals)) return m;
+    return HTML_FIELDS.has(k) ? vals[k] : esc(vals[k] || '—');
+  });
+  const inline = (s) => fill(esc(s)).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  const blocks = String(body).replace(/\r/g, '').split(/\n{2,}/);
+  return blocks.map((b) => {
+    const t = b.trim();
+    if (!t) return '';
+    if (/^\{\{\s*valores\.tabela\s*\}\}$/.test(t)) return vals['valores.tabela'];
+    if (t.startsWith('# ')) return `<h1>${inline(t.slice(2))}</h1>`;
+    if (t.startsWith('## ')) {
+      const [h, ...rest] = t.split('\n');
+      return `<h2>${inline(h.slice(3))}</h2>${rest.length ? `<p>${rest.map(inline).join('<br>')}</p>` : ''}`;
+    }
+    const lines = t.split('\n').map(inline).filter((l) => l.trim() !== '' && l !== '—');
+    return lines.length ? `<p>${lines.join('<br>')}</p>` : '';
+  }).filter(Boolean).join('\n');
+}
+
+// ---------- emissão ----------
+const actorInfo = (actor) => ({ type: actor.type, id: actor.type === 'user' ? String(actor.user.id) : null, name: actor.type === 'user' ? actor.user.name : actor.type === 'public' ? 'Cliente (link)' : actor.type });
+function logEvent(contract, actor, action, detail = null) {
+  const a = actorInfo(actor);
+  db.prepare('INSERT INTO contract_events (contract_id, actor_type, actor_id, actor_name, action, detail, at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(contract.id, a.type, a.id, a.name, action, detail ? String(detail).slice(0, 500) : null, now());
+  audit(contract.company_id, { type: a.type, id: a.id }, `contrato.${action}`, 'contract', contract.id, { number: contract.number });
+}
+function humanOnly(actor) {
+  if (actor?.type !== 'user') throw new PermissionError('Somente um funcionário pode emitir ou cancelar contratos.');
+  requirePerm(actor, 'contratos.emitir', 'Você não tem permissão para emitir contratos.');
+}
+function nextNumber(companyId) {
+  const year = new Date().getFullYear();
+  const n = db.prepare('SELECT COUNT(*) AS n FROM contracts WHERE company_id = ? AND number LIKE ?').get(companyId, `CT-${year}-%`).n + 1;
+  return `CT-${year}-${String(n).padStart(5, '0')}`;
+}
+function loadReservation(companyId, id) {
+  const r = db.prepare('SELECT * FROM reservation_requests WHERE id = ? AND company_id = ?').get(Number(id), companyId);
+  if (!r) throw new ValidationError('NAO_ENCONTRADO', 'Pedido de reserva não encontrado');
+  return r;
+}
+function customerOf(companyId, r) {
+  const c = r.customer_id ? db.prepare('SELECT * FROM customers WHERE id = ? AND company_id = ?').get(r.customer_id, companyId) : null;
+  if (c?.anonymized_at) throw new ValidationError('ANONIMIZADO', 'O cadastro deste cliente foi anonimizado (LGPD)');
+  return c;
+}
+
+/**
+ * Confere se dá para emitir: { blockers: [...] impedem, pending: [...] pedem justificativa }.
+ */
+export function precheck(companyId, reservationId) {
+  const r = loadReservation(companyId, reservationId);
+  const blockers = []; const pending = [];
+  if (!RESERVATION_OK.has(r.status)) blockers.push('A reserva precisa estar aprovada por um funcionário');
+  else if (!r.approved_version || r.approved_version !== r.version || r.approved_hash !== r.quote_hash) blockers.push('A proposta mudou depois da aprovação: aprove de novo antes de emitir o contrato');
+  if (db.prepare("SELECT 1 FROM contracts WHERE reservation_id = ? AND status != 'cancelado'").get(r.id)) blockers.push('Já existe um contrato ativo para esta reserva (cancele-o para emitir outro)');
+  const e = contractCompany(companyId);
+  if (!e.razao || !e.cnpj) blockers.push('Preencha a razão social e o CNPJ da locadora (Comercial › Contratos › Dados da empresa)');
+  const c = customerOf(companyId, r);
+  if (!c) blockers.push('Esta reserva não está ligada a um cliente do CRM');
+  else {
+    const doc = digits(c.doc);
+    if (!(c.type === 'pj' ? isCnpj(doc) : isCpf(doc))) blockers.push(`Cadastro do cliente: falta o ${c.type === 'pj' ? 'CNPJ' : 'CPF'} válido`);
+    if (!c.street || !c.city) blockers.push('Cadastro do cliente: falta o endereço (rua e cidade)');
+    if (c.type === 'pf' && !c.cnh_number) blockers.push('Cadastro do cliente: falta o número da CNH');
+    if (c.type === 'pj' && !c.legal_rep_name) blockers.push('Cadastro do cliente: falta o representante legal');
+    const approved = db.prepare("SELECT DISTINCT type FROM customer_documents WHERE customer_id = ? AND company_id = ? AND status = 'aprovado'").all(c.id, companyId).map((x) => x.type);
+    const missing = (REQUIRED[c.type] || REQUIRED.pf).filter((t) => !approved.includes(t));
+    if (missing.length) pending.push(`Documentos ainda não aprovados: ${missing.map((t) => DOC_TYPES[t]).join(', ')}`);
+    const q = JSON.parse(r.quote_json);
+    const end = q.period?.end_at;
+    if (c.type === 'pf' && c.cnh_expires && end && isoToTs(c.cnh_expires) < end) pending.push(`A CNH vence (${c.cnh_expires.split('-').reverse().join('/')}) antes do fim da locação`);
+  }
+  return { reservation: r, customer: c, blockers, pending };
+}
+
+/** Emite o contrato (pessoa com contratos.emitir). Pendências exigem justificativa. */
+export function issueContract(companyId, actor, reservationId, { override_reason } = {}) {
+  humanOnly(actor);
+  const { reservation: r, customer: c, blockers, pending } = precheck(companyId, reservationId);
+  if (blockers.length) throw new ValidationError('NAO_PODE_EMITIR', blockers.join('. '));
+  const reason = txt(override_reason, 500);
+  if (pending.length && reason.length < 5) throw Object.assign(new ValidationError('PENDENCIAS', `Pendências: ${pending.join('. ')}. Para emitir mesmo assim, escreva a justificativa.`), { pending });
+  const tpl = getTemplate(companyId);
+  const t = now();
+  const drivers = db.prepare('SELECT name, cpf, cnh_number, cnh_category, cnh_expires FROM customer_drivers WHERE customer_id = ?').all(c.id);
+  const id = db.transaction(() => {
+    const number = nextNumber(companyId);
+    const data = {
+      contrato: { numero: number, emitido_em: t },
+      empresa: contractCompany(companyId),
+      cliente: { type: c.type, name: c.name, doc: c.doc, phone: c.phone || r.customer_phone, email: c.email || r.customer_email, cnh_number: c.cnh_number, cnh_category: c.cnh_category, cnh_expires: c.cnh_expires,
+        legal_rep_name: c.legal_rep_name, legal_rep_doc: c.legal_rep_doc, cep: c.cep, street: c.street, number: c.number, complement: c.complement, district: c.district, city: c.city, state: c.state },
+      condutores: drivers,
+      reserva: { id: r.id, code: r.code, version: r.version },
+      quote: JSON.parse(r.quote_json),
+    };
+    const html = renderTemplate(tpl.body, data);
+    const cid = Number(db.prepare(`INSERT INTO contracts (company_id, number, reservation_id, reservation_version, reservation_hash, customer_id, template_version, status, data_json, html, sha256,
+        total_cents, pending_json, override_reason, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'emitido', ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(companyId, number, r.id, r.version, r.quote_hash, c.id, tpl.version, JSON.stringify(data), html, sha(html), r.total_cents,
+        pending.length ? JSON.stringify(pending) : null, pending.length ? reason : null, actor.user.id, t, t).lastInsertRowid);
+    logEvent(getContractRow(companyId, cid), actor, 'emitido', pending.length ? `Emitido com pendências: ${pending.join('; ')} — justificativa: ${reason}` : null);
+    return cid;
+  })();
+  return contractDetail(companyId, id);
+}
+
+function getContractRow(companyId, id) {
+  const k = db.prepare('SELECT * FROM contracts WHERE id = ? AND company_id = ?').get(Number(id), companyId);
+  if (!k) throw new ValidationError('NAO_ENCONTRADO', 'Contrato não encontrado');
+  return k;
+}
+/** O contrato ainda corresponde à reserva (mesma versão)? */
+function isOutdated(k) {
+  const r = db.prepare('SELECT quote_hash, status FROM reservation_requests WHERE id = ?').get(k.reservation_id);
+  return !r || r.quote_hash !== k.reservation_hash || ['cancelada', 'rejeitada'].includes(r.status);
+}
+const pub = (k) => {
+  const { html, data_json, link_hash, accepted_evidence, pending_json, ...rest } = k;
+  return { ...rest, status_label: CONTRACT_STATUS[k.status], pending: pending_json ? JSON.parse(pending_json) : [], intact: sha(html) === k.sha256,
+    outdated: k.status !== 'cancelado' && isOutdated(k), link_active: !!link_hash && k.link_expires_at > now() && k.status === 'emitido' };
+};
+export function contractDetail(companyId, id) {
+  const k = getContractRow(companyId, id);
+  const events = db.prepare('SELECT actor_type, actor_name, action, detail, at FROM contract_events WHERE contract_id = ? ORDER BY at, id').all(k.id);
+  const users = (uid) => (uid ? db.prepare('SELECT name FROM users WHERE id = ?').get(uid)?.name : null);
+  return { ...pub(k), events, created_by_name: users(k.created_by), signed_by_name: users(k.signed_by), cancelled_by_name: users(k.cancelled_by) };
+}
+export function listContracts(companyId, { reservation_id = null, status = '', q = '' } = {}) {
+  const like = `%${txt(q, 80)}%`;
+  return db.prepare(`SELECT k.*, r.code AS reservation_code, r.customer_name FROM contracts k JOIN reservation_requests r ON r.id = k.reservation_id
+    WHERE k.company_id = ? AND (? IS NULL OR k.reservation_id = ?) AND (? = '' OR k.status = ?) AND (? = '%%' OR k.number LIKE ? OR r.customer_name LIKE ? OR r.code LIKE ?)
+    ORDER BY k.created_at DESC LIMIT 300`).all(companyId, reservation_id, reservation_id, status, status, like, like, like, like)
+    .map((k) => ({ ...pub(k), reservation_code: k.reservation_code, customer_name: k.customer_name }));
+}
+
+/** Cria (ou renova) o link de aceite. O token só existe na resposta; o banco guarda o hash. */
+export function createAcceptLink(companyId, actor, id) {
+  humanOnly(actor);
+  const k = getContractRow(companyId, id);
+  if (k.status !== 'emitido') throw new ValidationError('STATUS_INVALIDO', `Contrato ${CONTRACT_STATUS[k.status].toLowerCase()}: não precisa de link de aceite`);
+  if (isOutdated(k)) throw new ValidationError('DESATUALIZADO', 'A reserva mudou depois da emissão. Cancele este contrato e emita outro.');
+  const token = crypto.randomBytes(32).toString('base64url');
+  db.prepare('UPDATE contracts SET link_hash = ?, link_expires_at = ?, link_tries = 0, updated_at = ? WHERE id = ?').run(sha(token), now() + LINK_DAYS * 86400, now(), k.id);
+  logEvent(k, actor, 'link_gerado', `Válido por ${LINK_DAYS} dias`);
+  return { token, expires_at: now() + LINK_DAYS * 86400 };
+}
+
+/** Mensagem de WhatsApp com o link. */
+export function linkMessage(k, url) {
+  return `Olá! Segue o seu contrato de locação *${k.number}* para leitura e aceite:\n\n${url}\n\nPara aceitar, confirme o seu CPF/CNPJ na página. O link vale por ${LINK_DAYS} dias.`;
+}
+
+function byToken(token) {
+  if (!/^[A-Za-z0-9_-]{30,60}$/.test(String(token || ''))) return null;
+  return db.prepare('SELECT * FROM contracts WHERE link_hash = ?').get(sha(token)) || null;
+}
+/** Situação do link público (sem dados além do necessário). */
+export function publicView(token) {
+  const k = byToken(token);
+  if (!k) return { state: 'invalido' };
+  const base = { number: k.number, html: k.html, sha256: k.sha256, company: JSON.parse(k.data_json).empresa?.razao || '' };
+  if (k.link_expires_at < now()) return { state: 'expirado', number: k.number };
+  // depois do aceite o mesmo link só mostra o contrato aceito (até vencer)
+  if (k.status === 'aceito') return { ...base, state: 'aceito', accepted_at: k.accepted_at };
+  if (k.status !== 'emitido') return { state: 'indisponivel', number: k.number };
+  if (isOutdated(k)) return { state: 'indisponivel', number: k.number };
+  if (k.link_tries >= MAX_ACCEPT_TRIES) return { state: 'bloqueado', number: k.number };
+  const doc = digits(JSON.parse(k.data_json).cliente?.doc);
+  return { ...base, state: 'pendente', doc_kind: doc.length === 14 ? 'CNPJ' : 'CPF', expires_at: k.link_expires_at };
+}
+
+/** Aceite pelo cliente (link público). */
+export function acceptByToken(token, { doc, agree, ip, ua }) {
+  const k = byToken(token);
+  const view = publicView(token);
+  if (!k || view.state !== 'pendente') throw new ValidationError('LINK_INDISPONIVEL', view.state === 'aceito' ? 'Este contrato já foi aceito' : 'Este link não está mais disponível. Fale com a locadora.');
+  if (agree !== true) throw new ValidationError('ACEITE_OBRIGATORIO', 'Marque que leu e aceita o contrato');
+  const expected = digits(JSON.parse(k.data_json).cliente?.doc);
+  if (!expected || digits(doc) !== expected) {
+    db.prepare('UPDATE contracts SET link_tries = link_tries + 1 WHERE id = ?').run(k.id);
+    const left = MAX_ACCEPT_TRIES - (k.link_tries + 1);
+    logEvent(k, { type: 'public' }, 'aceite_documento_errado', `Tentativa com documento diferente (restam ${Math.max(0, left)})`);
+    throw new ValidationError('DOC_NAO_CONFERE', left > 0 ? `O documento não confere com o contrato. Restam ${left} tentativa(s).` : 'Link bloqueado por tentativas erradas. Fale com a locadora.');
+  }
+  const t = now();
+  const cleanIp = txt(ip, 64); const cleanUa = txt(ua, 300);
+  const evidence = sha(JSON.stringify({ contract: k.number, sha256: k.sha256, at: t, ip: cleanIp, ua: cleanUa, doc: maskDoc(expected) }));
+  db.prepare(`UPDATE contracts SET status = 'aceito', accepted_at = ?, accepted_ip = ?, accepted_ua = ?, accepted_doc = ?, accepted_evidence = ?, updated_at = ? WHERE id = ? AND status = 'emitido'`)
+    .run(t, cleanIp, cleanUa, maskDoc(expected), evidence, t, k.id);
+  logEvent(k, { type: 'public' }, 'aceito', `IP ${cleanIp}`);
+  return { ok: true, number: k.number, accepted_at: t, chat_id: db.prepare('SELECT chat_id FROM reservation_requests WHERE id = ?').get(k.reservation_id)?.chat_id || null, company_id: k.company_id };
+}
+
+/** Registra que o contrato foi assinado em papel (o arquivo vai para os documentos do cliente). */
+export function markSigned(companyId, actor, id, documentId) {
+  humanOnly(actor);
+  const k = getContractRow(companyId, id);
+  if (k.status !== 'emitido') throw new ValidationError('STATUS_INVALIDO', `Contrato ${CONTRACT_STATUS[k.status].toLowerCase()}`);
+  if (isOutdated(k)) throw new ValidationError('DESATUALIZADO', 'A reserva mudou depois da emissão. Cancele este contrato e emita outro.');
+  const d = db.prepare('SELECT id FROM customer_documents WHERE id = ? AND company_id = ? AND customer_id = ?').get(Number(documentId), companyId, k.customer_id);
+  if (!d) throw new ValidationError('ARQUIVO_OBRIGATORIO', 'Anexe a foto ou o PDF do contrato assinado');
+  db.prepare("UPDATE contracts SET status = 'assinado', signed_document_id = ?, signed_at = ?, signed_by = ?, link_hash = NULL, updated_at = ? WHERE id = ?").run(d.id, now(), actor.user.id, now(), k.id);
+  logEvent(k, actor, 'assinado_papel', `Documento #${d.id}`);
+  return contractDetail(companyId, k.id);
+}
+
+export function cancelContract(companyId, actor, id, reason) {
+  humanOnly(actor);
+  const k = getContractRow(companyId, id);
+  if (k.status === 'cancelado') throw new ValidationError('STATUS_INVALIDO', 'Contrato já cancelado');
+  const why = txt(reason, 500);
+  if (why.length < 5) throw new ValidationError('MOTIVO_OBRIGATORIO', 'Escreva o motivo do cancelamento');
+  db.prepare("UPDATE contracts SET status = 'cancelado', cancel_reason = ?, cancelled_by = ?, cancelled_at = ?, link_hash = NULL, updated_at = ? WHERE id = ?").run(why, actor.user.id, now(), now(), k.id);
+  logEvent(k, actor, 'cancelado', why);
+  return contractDetail(companyId, k.id);
+}
+
+// ---------- página do contrato (impressão / link do cliente) ----------
+const PAGE_CSS = `
+  :root { color-scheme: light; }
+  body { font-family: Georgia, 'Times New Roman', serif; color: #111; background: #f3f3f3; margin: 0; }
+  .ct-page { max-width: 800px; margin: 24px auto; background: #fff; padding: 48px 56px; box-shadow: 0 1px 4px rgba(0,0,0,.12); line-height: 1.55; font-size: 15px; }
+  .ct-page h1 { font-size: 19px; text-align: center; margin: 0 0 24px; }
+  .ct-page h2 { font-size: 16px; margin: 22px 0 6px; }
+  .ct-values { border-collapse: collapse; width: 100%; margin: 8px 0; }
+  .ct-values td { border-bottom: 1px solid #ddd; padding: 5px 4px; }
+  .ct-values .num { text-align: right; white-space: nowrap; }
+  .ct-values .total td { font-weight: bold; border-top: 2px solid #111; }
+  .ct-evidence { margin-top: 32px; padding: 12px 14px; border: 1px solid #999; font-family: system-ui, sans-serif; font-size: 12.5px; background: #fafafa; }
+  .ct-sign { margin-top: 56px; display: flex; gap: 48px; }
+  .ct-sign div { flex: 1; border-top: 1px solid #111; padding-top: 4px; text-align: center; font-size: 13px; }
+  .ct-foot { margin-top: 28px; font: 11px system-ui, sans-serif; color: #555; word-break: break-all; }
+  .ct-bar { max-width: 800px; margin: 16px auto 0; font-family: system-ui, sans-serif; display: flex; gap: 8px; align-items: center; padding: 0 16px; }
+  .ct-bar button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid #888; background: #fff; cursor: pointer; }
+  .ct-warn { color: #a40000; font-weight: bold; }
+  @media (max-width: 700px) { .ct-page { margin: 0; padding: 22px 16px; box-shadow: none; font-size: 15px; } .ct-sign { flex-direction: column; gap: 40px; } }
+  @media print { body { background: #fff; } .ct-bar, .no-print { display: none !important; } .ct-page { box-shadow: none; margin: 0; padding: 0; max-width: none; } }`;
+
+export function evidenceHtml(k) {
+  if (k.status === 'aceito') {
+    return `<div class="ct-evidence"><b>Aceite eletrônico</b><br>Aceito pelo titular do documento ${esc(k.accepted_doc)} em ${esc(fmtDateTime(k.accepted_at))} (horário de Cuiabá),
+      pelo link pessoal enviado pela locadora.<br>IP: ${esc(k.accepted_ip)} · Navegador: ${esc(k.accepted_ua)}<br>Código da prova: ${esc(k.accepted_evidence)}</div>`;
+  }
+  if (k.status === 'assinado') return `<div class="ct-evidence"><b>Assinado em papel</b> — registrado em ${esc(fmtDateTime(k.signed_at))}. A via assinada está nos documentos do cliente.</div>`;
+  return '';
+}
+/** Página completa do contrato. `extra` = HTML adicional (ex.: formulário de aceite). */
+export function contractPage(k, { title, banner = '', extra = '', signatures = true } = {}) {
+  const intact = sha(k.html) === k.sha256;
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>${esc(title || `Contrato ${k.number}`)}</title><style>${PAGE_CSS}</style></head><body>
+${banner}
+<main class="ct-page">${k.html}
+${signatures && k.status !== 'aceito' ? '<div class="ct-sign"><div>LOCADORA</div><div>LOCATÁRIO(A)</div></div>' : ''}
+${evidenceHtml(k)}
+<p class="ct-foot">Contrato ${esc(k.number)} · Código de verificação do texto (SHA-256): ${esc(k.sha256)}${intact ? '' : ' · <span class="ct-warn">ATENÇÃO: o texto não confere com o código</span>'}</p>
+${extra}</main></body></html>`;
+}
+export const contractRowForPage = (companyId, id) => getContractRow(companyId, id);
+export { esc as escHtml };
+
+// LGPD: contratos ainda não aceitos/assinados são apagados na anonimização.
+// Contratos aceitos ou assinados ficam guardados (execução de contrato e defesa
+// em processo — LGPD art. 7º, V e VI, e art. 16), com o motivo registrado.
+anonymizeHooks.push((companyId, customerId) => {
+  const rows = db.prepare("SELECT id FROM contracts WHERE company_id = ? AND customer_id = ? AND status IN ('emitido','cancelado')").all(companyId, customerId);
+  for (const r of rows) {
+    db.prepare("UPDATE contracts SET status = 'cancelado', html = '', sha256 = ?, data_json = '{}', link_hash = NULL, cancel_reason = COALESCE(cancel_reason, 'Anonimização (LGPD)'), updated_at = ? WHERE id = ?")
+      .run(sha(''), now(), r.id);
+  }
+});

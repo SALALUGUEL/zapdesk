@@ -24,6 +24,7 @@ export const DOC_TYPES = {
   contrato_social: 'Contrato social',
   cartao_cnpj: 'Cartão CNPJ',
   doc_representante: 'Documento do representante',
+  contrato_assinado: 'Contrato assinado',
   outro: 'Outro',
 };
 export const DOC_STATUS = {

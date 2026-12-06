@@ -74,3 +74,29 @@ Datas são em segundos (Unix). Valores são em centavos.
 | POST | `/api/flow/:canal/versions/:id/restore` | Copia a versão para o rascunho |
 | GET | `/api/flow/:canal/template/:nome` | `atual` ou `lion` |
 | POST | `/api/flow/:canal/simulate` | `{flow, state, input, ctx}` roda o motor sem enviar nada |
+
+## Contratos — `/api/contracts/*`
+
+| Método | Rota | Permissão | Descrição |
+|---|---|---|---|
+| GET | `/api/contracts/meta` | contratos.ver | Situações, campos, dados da empresa, modelo em uso e versões |
+| PUT | `/api/contracts/company` | admin | `{razao, cnpj, endereco, telefone, foro}` |
+| PUT | `/api/contracts/template` | admin | `{body, note}` salva nova versão do modelo |
+| GET | `/api/contracts/template/:versao` | contratos.ver | Texto de uma versão (0 = padrão) |
+| POST | `/api/contracts/template/preview` | contratos.ver | `{body}` → `{html, errors}` com dados de exemplo |
+| GET | `/api/contracts/precheck/:reservaId` | contratos.ver | `{blockers, pending}` |
+| GET | `/api/contracts?reservation_id=&status=&q=` | contratos.ver | Lista |
+| POST | `/api/contracts` | contratos.emitir (pessoa) | `{reservation_id, override_reason}` emite |
+| GET | `/api/contracts/:id` | contratos.ver | Detalhe e histórico |
+| GET | `/api/contracts/:id/print` | contratos.ver | Página HTML para imprimir/salvar PDF (registrada no audit_log) |
+| POST | `/api/contracts/:id/link` | contratos.emitir | Gera link de aceite `{url, expires_at}` (anula o anterior) |
+| POST | `/api/contracts/:id/send` | contratos.emitir | Gera link e envia pela conversa da reserva |
+| POST | `/api/contracts/:id/signed` | contratos.emitir | multipart `file`: contrato assinado em papel |
+| POST | `/api/contracts/:id/cancel` | contratos.emitir | `{reason}` |
+
+Públicas (sem login, o token do link é a chave):
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/contrato/:token` | Página de leitura e aceite |
+| POST | `/api/public/contracts/:token/accept` | `{doc, agree: true}` |

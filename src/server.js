@@ -25,6 +25,7 @@ import './lion/index.js'; // migrações dos módulos novos (empresas, preços, 
 import { lionRouter, paymentWebhookHandler } from './lion/routes.js';
 import { crmRouter } from './crm/routes.js';
 import { flowRouter } from './flow/routes.js';
+import { contractsRouter, mountPublicContracts } from './contracts/routes.js';
 import { userPermissions } from './core/permissions.js';
 import { hasColumn } from './core/migrate.js';
 import { hashToken, sameOrigin } from './core/sessions.js';
@@ -753,6 +754,13 @@ app.use('/api/crm', crmRouter({
   sendText: (jid, text) => wa.sendText(jid, text),
   recordOutgoing: (chatId, sent, text, user) => recordMessage({ chatId, incoming: false, message: { id: sent.key.id, from_me: 1, user_id: user.id, type: 'text', body: text, ts: Math.floor(Date.now() / 1000) } }),
 }));
+
+app.use('/api/contracts', contractsRouter({
+  auth,
+  sendText: (jid, text) => wa.sendText(jid, text),
+  recordOutgoing: (chatId, sent, text, user) => recordMessage({ chatId, incoming: false, message: { id: sent.key.id, from_me: 1, user_id: user.id, type: 'text', body: text, ts: Math.floor(Date.now() / 1000) } }),
+}));
+mountPublicContracts(app, { note: (chatId, text) => { if (getChat(chatId)) systemNote(chatId, text); } });
 
 // ---------- mensagens agendadas ----------
 app.get('/api/chats/:id/scheduled', auth, (req, res) => {

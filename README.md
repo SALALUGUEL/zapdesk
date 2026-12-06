@@ -125,9 +125,10 @@ public/           painel web (HTML/CSS/JS puro)
 - **🪪 Documentos (LION DOCS)**: na ficha do cliente no CRM e no botão 🪪 dos arquivos da conversa. Guardados criptografados, conferidos por um funcionário autorizado. Ver `docs/LION-DOCS.md`.
 - **🦁 Lion cotando no WhatsApp** (desligado por padrão): Comercial › Tabela de preços › Configurações. Ver `docs/LION-COTACAO.md`.
 - **🤖 LION FLOW**: editor visual do robô (Ajustes › Robô). Ver `docs/LION-FLOW.md`.
+- **📄 Contratos**: emitidos a partir da reserva aprovada, com aceite por link ou papel assinado (Comercial › Contratos). Ver `docs/CONTRATOS.md`.
 - **Tabela de preços** (administrador): categorias, veículos, pacotes de km, proteções Bronze/Prata/Ouro e adicionais.
 - **Ajustes → Usuários → "Aprova reservas"**: define quem pode aprovar pedidos.
 
-Documentação em [`docs/`](docs/): [diagnóstico](docs/DIAGNOSTICO.md), [missões](docs/MISSOES.md), [arquitetura](docs/ARQUITETURA.md), [regras de preço](docs/REGRAS-DE-PRECIFICACAO.md), [aprovação e pagamentos](docs/APROVACAO-E-PAGAMENTOS.md), [API](docs/API.md), [segurança e testes](docs/SEGURANCA-E-TESTES.md).
+Documentação em [`docs/`](docs/): [diagnóstico](docs/DIAGNOSTICO.md), [missões](docs/MISSOES.md), [arquitetura](docs/ARQUITETURA.md), [regras de preço](docs/REGRAS-DE-PRECIFICACAO.md), [aprovação e pagamentos](docs/APROVACAO-E-PAGAMENTOS.md), [API](docs/API.md), [segurança e testes](docs/SEGURANCA-E-TESTES.md), [contratos](docs/CONTRATOS.md).
 
 Testes: `npm test`.

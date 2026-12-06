@@ -767,3 +767,22 @@ body:not(.is-admin) .admin-only { display: none !important; }
 .flow-cta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
 [data-theme="dark"] .fl-node.hot rect { fill: #4a3b00; } [data-theme="dark"] .flow-err { background: #5a1d1d; color: #ffd0d0; } [data-theme="dark"] .flow-warn { background: #4a3b00; color: #ffe08a; } [data-theme="dark"] .flow-ok { background: #0f3d26; color: #b6f0cf; }
 @media (max-width: 900px) { .flow-body { grid-template-columns: 1fr; } .flow-side { border-left: 0; border-top: 1px solid var(--line); max-height: none; } .flow-canvas { max-height: 50vh; } .flow-actions { margin-left: 0; } }
+
+/* ----- contratos ----- */
+.ct-item { border-top: 1px solid var(--line); padding: 8px 0; display: flex; flex-direction: column; gap: 3px; }
+.ct-item:first-of-type { border-top: 0; }
+.ct-item.ct-old { opacity: .65; }
+.ct-tpl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.ct-tpl textarea { width: 100%; box-sizing: border-box; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.ct-fields { list-style: none; padding: 0; margin: 6px 0; font-size: 13px; display: grid; gap: 4px; }
+.ct-preview { border: 1px solid var(--line); border-radius: 10px; max-height: 70vh; overflow: auto; background: #fff; color: #111; }
+.ct-paper { padding: 22px 26px; font-family: Georgia, 'Times New Roman', serif; font-size: 14px; line-height: 1.5; }
+.ct-paper h1 { font-size: 17px; text-align: center; }
+.ct-paper h2 { font-size: 15px; margin: 16px 0 4px; }
+.ct-paper .ct-values { border-collapse: collapse; width: 100%; }
+.ct-paper .ct-values td { border-bottom: 1px solid #ddd; padding: 4px; }
+.ct-paper .ct-values .num { text-align: right; white-space: nowrap; }
+.ct-paper .ct-values .total td { font-weight: bold; border-top: 2px solid #111; }
+@media (max-width: 800px) { .ct-tpl { grid-template-columns: 1fr; } .ct-paper { padding: 14px; } }
+.ct-tpl .bc-actions { flex-wrap: wrap; justify-content: flex-start; }
+.ct-tpl .bc-actions select { flex: 1 1 100%; min-width: 0; max-width: 100%; }

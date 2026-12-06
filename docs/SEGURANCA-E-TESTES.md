@@ -13,6 +13,7 @@
 - HTTPS automático (Caddy).
 - Tokens de sessão guardados **só como hash SHA-256** (`src/core/sessions.js`, migração `008_session_hash`). O cookie leva o token; o banco e os backups só têm o hash. As sessões antigas foram convertidas sem deslogar ninguém.
 - Proteção CSRF: POST/PUT/PATCH/DELETE em `/api` com `Origin`/`Referer` de outro site recebem 403. Ficam de fora os webhooks de pagamento, que são conferidos por assinatura. Junto com o cookie `SameSite=Lax`, isso dispensa um token CSRF separado.
+- Contratos: texto congelado com SHA-256. O link de aceite é guardado só como hash, vale 7 dias e é bloqueado após 5 tentativas com documento errado. A prova do aceite registra IP, navegador e data. Só pessoas emitem (`contratos.emitir`). Ver CONTRATOS.md.
 - Testes automáticos rodam **na montagem da imagem Docker**. Se algum falhar, a versão nova não é instalada e a anterior continua no ar. O updater registra no log "ATUALIZAÇÃO NÃO APLICADA".
 
 ## Pendente (Missão 014)
@@ -31,7 +32,7 @@
 
 ```bash
 npm install
-npm test            # 53 testes (segurança de sessão/CSRF, preço, aprovação, checkout, webhook, CRM, documentos, Lion, LION FLOW, isolamento, LGPD)
+npm test            # 59 testes (contratos, segurança de sessão/CSRF, preço, aprovação, checkout, webhook, CRM, documentos, Lion, LION FLOW, isolamento, LGPD)
 ```
 
 Os testes criam um banco temporário próprio e não tocam no `data/` real.

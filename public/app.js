@@ -1656,8 +1656,8 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
     const u = state.users.find((x) => x.id === Number(b.dataset.id));
     const cur = JSON.parse(u.permissions || '[]');
     const on = cur.includes('reservas.aprovar');
-    if (!on && !confirm(`Permitir que ${u.name} aprove pedidos de reserva, confira documentos de clientes e libere pagamentos?`)) return;
-    const next = on ? cur.filter((p) => !['reservas.aprovar', 'pagamentos.liberar', 'docs.validar'].includes(p)) : [...new Set([...cur, 'reservas.aprovar', 'pagamentos.liberar', 'docs.validar'])];
+    if (!on && !confirm(`Permitir que ${u.name} aprove pedidos de reserva, confira documentos de clientes, emita contratos e libere pagamentos?`)) return;
+    const next = on ? cur.filter((p) => !['reservas.aprovar', 'pagamentos.liberar', 'docs.validar', 'contratos.emitir'].includes(p)) : [...new Set([...cur, 'reservas.aprovar', 'pagamentos.liberar', 'docs.validar', 'contratos.emitir'])];
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
     return renderUsers();
   }
@@ -2636,6 +2636,7 @@ async function loadCom() {
   com.cat = await api('/api/lion/catalog');
   com.perms = new Set(com.cat.my_permissions);
   $$('.com-admin').forEach((el) => el.classList.toggle('hidden', !com.perms.has('precos.gerenciar')));
+  $$('.com-ct-tab').forEach((el) => el.classList.toggle('hidden', !com.perms.has('contratos.ver')));
 }
 function comPane(id) {
   $$('#comTabs button').forEach((b) => b.classList.toggle('active', b.dataset.cpane === id || (id === 'comDetail' && b.dataset.cpane === 'comList')));
@@ -2658,6 +2659,7 @@ $('#comTabs').addEventListener('click', (e) => {
   comPane(b.dataset.cpane);
   if (b.dataset.cpane === 'comList') loadComList();
   if (b.dataset.cpane === 'comPrices') renderPrices();
+  if (b.dataset.cpane === 'comContracts') renderContracts();
 });
 async function refreshComBadge() {
   try {
@@ -2815,11 +2817,13 @@ async function openComDetail(id) {
         ${pend ? `<p class="small-note">💳 Link de pagamento (${esc(pend.provider)}${pend.provider === 'demo' ? ' — DEMONSTRAÇÃO, não cobra' : ''}): <code>${esc(pend.checkout_url)}</code> · ${money(pend.amount_cents)}</p>` : ''}
         ${['aprovada', 'aguardando_pagamento'].includes(d.status) && canEdit ? '<p class="muted small-note">Alterar a proposta agora cancela a aprovação e exige nova aprovação.</p>' : ''}
         </div>
+        ${com.perms.has('contratos.ver') ? '<div class="com-card" id="cdContract"><b>📄 Contrato</b> <span class="muted">carregando…</span></div>' : ''}
         <div class="com-card"><b>Histórico</b><ul class="com-hist">${d.events.map((ev) => `<li><small class="muted">${fmtDT2(ev.at)} · v${ev.version}</small><br><b>${esc(ev.actor_name || ev.actor_type)}</b> — ${esc(ACTION_LABEL[ev.action] || ev.action)}${ev.justification ? `<br><i>“${esc(ev.justification)}”</i>` : ''}</li>`).join('')}</ul></div>
         <div class="com-card"><b>Versões da proposta</b><ul class="com-hist">${d.versions.map((v) => `<li>v${v.version} — ${money(v.total_cents)} <small class="muted">${fmtDT2(v.created_at)} · ${v.created_by_type === 'lion' ? 'Lion' : v.created_by_type === 'user' ? (state.users?.find((u) => String(u.id) === v.created_by_id)?.name || 'funcionário') : v.created_by_type}${v.version === d.approved_version ? ' · ✅ aprovada' : ''}</small></li>`).join('')}</ul></div>
       </div>
     </div>`;
   $('#cdBack').onclick = () => { comPane('comList'); loadComList(); };
+  loadResvContract(d);
   $('#cdOpenChat')?.addEventListener('click', () => { $('#comDlg').close(); openChat(d.chat_id); });
   $$('#comDetail [data-dec]').forEach((b) => b.onclick = async () => {
     const just = $('#cdJust').value.trim();
@@ -2854,6 +2858,164 @@ async function openComDetail(id) {
     const just = prompt('Motivo do cancelamento (obrigatório):'); if (!just) return;
     try { await api(`/api/lion/reservations/${d.id}/cancel`, { method: 'POST', body: { justification: just } }); openComDetail(d.id); } catch (err) { alert(err.message); }
   });
+}
+
+// ----- contratos (Missão 013) -----
+const CT_ST = { emitido: 'st-sched', aceito: 'st-done', assinado: 'st-done', cancelado: 'st-cancel' };
+const ctChip = (k) => `<span class="bc-st ${CT_ST[k.status] || ''}">${esc(k.status_label)}</span>${k.outdated ? ' <span class="bc-st st-pause" title="A reserva mudou depois da emissão">desatualizado</span>' : ''}`;
+const CT_ACTION = { emitido: '📄 Emitiu', link_gerado: '🔗 Gerou link de aceite', aceito: '✅ Cliente aceitou pelo link', aceite_documento_errado: '⚠️ Tentativa de aceite com documento diferente', assinado_papel: '✍️ Registrou o contrato assinado em papel', cancelado: '✖️ Cancelou' };
+const ctOpen = (id) => window.open(`/api/contracts/${id}/print`, '_blank', 'noopener');
+
+/** Cartão "Contrato" no detalhe do pedido de reserva. */
+async function loadResvContract(d) {
+  const box = $('#cdContract'); if (!box) return;
+  let list;
+  try { list = (await api(`/api/contracts?reservation_id=${d.id}`)).list; } catch (err) { box.innerHTML = `<b>📄 Contrato</b><p class="muted">${esc(err.message)}</p>`; return; }
+  const can = com.perms.has('contratos.emitir');
+  const active = list.find((k) => k.status !== 'cancelado');
+  const okStatus = ['aprovada', 'aguardando_pagamento', 'confirmada'].includes(d.status);
+  box.innerHTML = `<b>📄 Contrato</b>
+    ${list.map((k) => `<div class="ct-item${k.status === 'cancelado' ? ' ct-old' : ''}">
+      <div><b>${esc(k.number)}</b> ${ctChip(k)} <small class="muted">${fmtDT2(k.created_at)}</small></div>
+      ${k.pending?.length ? `<small class="muted">Emitido com pendências: ${esc(k.pending.join('; '))}</small>` : ''}
+      ${k.status === 'aceito' ? `<small>Aceito em ${fmtDT2(k.accepted_at)} · ${esc(k.accepted_doc || '')}</small>` : ''}
+      ${k.status === 'cancelado' ? `<small class="muted">Motivo: ${esc(k.cancel_reason || '')}</small>` : ''}
+      ${k.outdated && k.status !== 'cancelado' ? '<small class="error">A reserva mudou depois da emissão: cancele este contrato e emita outro.</small>' : ''}
+      ${k.intact === false ? '<small class="error">ATENÇÃO: o texto não confere com o código de verificação.</small>' : ''}
+      <div class="com-dec">
+        <button type="button" class="btn small" data-ct-open="${k.id}">👁️ Ver / imprimir</button>
+        ${can && k.status === 'emitido' && !k.outdated ? `${d.chat_id ? `<button type="button" class="btn small primary" data-ct-send="${k.id}">📲 Enviar para aceite</button>` : ''}
+          <button type="button" class="btn small" data-ct-link="${k.id}">🔗 Copiar link de aceite</button>
+          <label class="btn small">✍️ Assinado em papel<input type="file" accept="image/*,application/pdf" data-ct-signed="${k.id}" hidden></label>` : ''}
+        ${can && k.status !== 'cancelado' ? `<button type="button" class="btn small danger" data-ct-cancel="${k.id}">Cancelar</button>` : ''}
+      </div>
+      ${k.link_active ? `<small class="muted">🔗 Link de aceite ativo até ${fmtDT2(k.link_expires_at)}</small>` : ''}
+    </div>`).join('')}
+    ${!active && can && okStatus ? '<div class="com-dec"><button type="button" class="btn small primary" id="ctIssue">📄 Emitir contrato</button></div>' : ''}
+    ${!active && !okStatus ? '<p class="muted small-note">O contrato pode ser emitido depois que o pedido for aprovado.</p>' : ''}
+    ${!active && okStatus && !can ? '<p class="muted small-note">Peça a um funcionário com permissão para emitir o contrato.</p>' : ''}`;
+  $('#ctIssue')?.addEventListener('click', async () => {
+    let pre;
+    try { pre = await api(`/api/contracts/precheck/${d.id}`); } catch (err) { return alert(err.message); }
+    if (pre.blockers.length) return alert(`Ainda não dá para emitir:\n\n• ${pre.blockers.join('\n• ')}`);
+    let override_reason = '';
+    if (pre.pending.length) {
+      override_reason = prompt(`Pendências:\n\n• ${pre.pending.join('\n• ')}\n\nPara emitir mesmo assim, escreva a justificativa (fica registrada com seu nome):`);
+      if (!override_reason) return;
+    } else if (!confirm(`Emitir o contrato da reserva ${d.code}?\nO texto fica congelado depois de emitido.`)) return;
+    try { const k = await api('/api/contracts', { method: 'POST', body: { reservation_id: d.id, override_reason } }); toast(`Contrato ${k.number} emitido`); loadResvContract(d); }
+    catch (err) { alert(err.message); }
+  });
+  box.querySelectorAll('[data-ct-open]').forEach((b) => b.onclick = () => ctOpen(b.dataset.ctOpen));
+  box.querySelectorAll('[data-ct-send]').forEach((b) => b.onclick = async () => {
+    if (!confirm('Enviar o link do contrato para o cliente pelo WhatsApp? Um link enviado antes deixa de valer.')) return;
+    try { await api(`/api/contracts/${b.dataset.ctSend}/send`, { method: 'POST' }); toast('Link do contrato enviado'); loadResvContract(d); } catch (err) { alert(err.message); }
+  });
+  box.querySelectorAll('[data-ct-link]').forEach((b) => b.onclick = async () => {
+    if (!confirm('Gerar um link de aceite novo? Um link enviado antes deixa de valer.')) return;
+    try {
+      const { url } = await api(`/api/contracts/${b.dataset.ctLink}/link`, { method: 'POST' });
+      try { await navigator.clipboard.writeText(url); toast('Link copiado'); } catch { prompt('Copie o link:', url); }
+      loadResvContract(d);
+    } catch (err) { alert(err.message); }
+  });
+  box.querySelectorAll('[data-ct-signed]').forEach((inp) => inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    if (!confirm(`Registrar "${f.name}" como o contrato assinado em papel?`)) { inp.value = ''; return; }
+    const fd = new FormData(); fd.append('file', f);
+    try {
+      const r = await fetch(`/api/contracts/${inp.dataset.ctSigned}/signed`, { method: 'POST', body: fd });
+      const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Erro');
+      toast('Contrato assinado registrado'); loadResvContract(d);
+    } catch (err) { alert(err.message); inp.value = ''; }
+  });
+  box.querySelectorAll('[data-ct-cancel]').forEach((b) => b.onclick = async () => {
+    const reason = prompt('Motivo do cancelamento do contrato (obrigatório):'); if (!reason) return;
+    try { await api(`/api/contracts/${b.dataset.ctCancel}/cancel`, { method: 'POST', body: { reason } }); toast('Contrato cancelado'); loadResvContract(d); } catch (err) { alert(err.message); }
+  });
+}
+
+// Aba "Contratos" do Comercial
+com.ct = 'list';
+$('#ctTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-ct]'); if (!b) return; com.ct = b.dataset.ct; renderContracts(); });
+async function renderContracts() {
+  const isAdmin = state.me?.role === 'admin';
+  $$('#ctTabs .ct-admin').forEach((el) => el.classList.toggle('hidden', !isAdmin));
+  if (!isAdmin && com.ct !== 'list') com.ct = 'list';
+  $$('#ctTabs button').forEach((x) => x.classList.toggle('active', x.dataset.ct === com.ct));
+  const body = $('#ctBody');
+  let meta;
+  try { meta = await api('/api/contracts/meta'); } catch (err) { body.innerHTML = `<p class="error">${esc(err.message)}</p>`; return; }
+  if (com.ct === 'list') {
+    body.innerHTML = `<div class="rep-filters">
+        <label>Situação <select id="ctStatus"><option value="">Todas</option>${Object.entries(meta.status).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select></label>
+        <label>Procurar <input type="search" id="ctSearch" placeholder="Nº do contrato, cliente ou reserva" /></label></div>
+      ${!meta.company.razao || !meta.company.cnpj ? `<p class="small-note error">Antes de emitir contratos, ${isAdmin ? 'preencha' : 'peça ao administrador para preencher'} os <b>Dados da empresa</b>.</p>` : ''}
+      <div class="table-wrap"><table class="table com-table" id="ctTable"></table></div>`;
+    const load = async () => {
+      const r = await api(`/api/contracts?status=${encodeURIComponent($('#ctStatus').value)}&q=${encodeURIComponent($('#ctSearch').value)}`);
+      $('#ctTable').innerHTML = '<tr><th>Contrato</th><th>Cliente</th><th>Reserva</th><th>Valor</th><th>Situação</th></tr>'
+        + (r.list.map((k) => `<tr class="clickable" data-ct-row="${k.reservation_id}"><td><b>${esc(k.number)}</b><br><small class="muted">${fmtDT2(k.created_at)}</small></td>
+          <td>${esc(k.customer_name)}</td><td>${esc(k.reservation_code)}</td><td>${money(k.total_cents)}</td><td>${ctChip(k)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nenhum contrato.</td></tr>');
+    };
+    let ctT; $('#ctStatus').onchange = load; $('#ctSearch').oninput = () => { clearTimeout(ctT); ctT = setTimeout(load, 300); };
+    $('#ctTable').onclick = (e) => { const tr = e.target.closest('[data-ct-row]'); if (tr) openComDetail(Number(tr.dataset.ctRow)); };
+    load();
+  } else if (com.ct === 'company') {
+    const c = meta.company;
+    body.innerHTML = `<form id="ctCompany" class="com-col" style="max-width:640px">
+      <p class="muted small-note">Estes dados aparecem como <b>LOCADORA</b> nos contratos. Ficam congelados em cada contrato emitido.</p>
+      <label class="bc-field">Razão social <input name="razao" maxlength="300" value="${esc(c.razao)}" required></label>
+      <label class="bc-field">CNPJ <input name="cnpj" maxlength="20" value="${esc(c.cnpj)}" required></label>
+      <label class="bc-field">Endereço completo <input name="endereco" maxlength="300" value="${esc(c.endereco)}"></label>
+      <label class="bc-field">Telefone <input name="telefone" maxlength="40" value="${esc(c.telefone)}"></label>
+      <label class="bc-field">Foro (cidade/UF) <input name="foro" maxlength="80" value="${esc(c.foro)}" placeholder="Cuiabá/MT"></label>
+      <div class="bc-actions"><button class="btn primary">💾 Salvar</button></div></form>`;
+    $('#ctCompany').onsubmit = async (e) => {
+      e.preventDefault();
+      try { await api('/api/contracts/company', { method: 'PUT', body: Object.fromEntries(new FormData(e.target)) }); toast('Dados da empresa salvos'); } catch (err) { alert(err.message); }
+    };
+  } else {
+    const t = meta.template;
+    body.innerHTML = `<div class="ct-tpl">
+      <div class="com-col">
+        <p class="muted small-note">Versão em uso: <b>${t.version === 0 ? 'modelo padrão do sistema' : `v${t.version}`}</b>. <b>Revise o texto com o jurídico</b> antes de usar.
+          Escreva em texto simples: <code># Título</code>, <code>## Seção</code>, <code>**negrito**</code>, linha em branco separa parágrafos. Contratos já emitidos não mudam.</p>
+        <textarea id="ctTplBody" rows="22" spellcheck="true">${esc(t.body)}</textarea>
+        <label class="bc-field">Descrição da alteração <input id="ctTplNote" maxlength="200" placeholder="ex.: cláusula de multa revisada pelo jurídico"></label>
+        <p id="ctTplMsg" class="error"></p>
+        <div class="bc-actions">
+          <select id="ctTplVer"><option value="">Versões anteriores…</option><option value="0">Modelo padrão do sistema</option>${meta.versions.map((v) => `<option value="${v.version}">v${v.version} — ${fmtDT2(v.created_at)}${v.created_by_name ? ` · ${esc(v.created_by_name)}` : ''}${v.note ? ` · ${esc(v.note)}` : ''}</option>`).join('')}</select>
+          <button type="button" class="btn" id="ctTplPrev">👁️ Pré-visualizar</button>
+          <button type="button" class="btn primary" id="ctTplSave">💾 Salvar nova versão</button>
+        </div>
+        <details><summary>Campos disponíveis</summary><ul class="ct-fields">${Object.entries(meta.fields).map(([k, v]) => `<li><button type="button" class="btn small" data-ct-field="${k}">{{${k}}}</button> ${esc(v)}</li>`).join('')}</ul></details>
+      </div>
+      <div class="com-col"><div class="ct-preview" id="ctTplPreview"><p class="muted">Clique em “Pré-visualizar” para ver o contrato com dados de exemplo.</p></div></div>
+    </div>`;
+    const ta = $('#ctTplBody');
+    $$('#ctBody [data-ct-field]').forEach((b) => b.onclick = () => {
+      const ins = `{{${b.dataset.ctField}}}`; const s = ta.selectionStart;
+      ta.setRangeText(ins, s, ta.selectionEnd, 'end'); ta.focus();
+    });
+    $('#ctTplPrev').onclick = async () => {
+      try {
+        const r = await api('/api/contracts/template/preview', { method: 'POST', body: { body: ta.value } });
+        $('#ctTplMsg').textContent = r.errors.join('. ');
+        $('#ctTplPreview').innerHTML = `<div class="ct-paper">${r.html}</div>`; // HTML gerado no servidor com todo valor escapado
+      } catch (err) { $('#ctTplMsg').textContent = err.message; }
+    };
+    $('#ctTplVer').onchange = async (e) => {
+      if (e.target.value === '') return;
+      if (!confirm('Carregar esta versão no editor? (só passa a valer se você salvar)')) { e.target.value = ''; return; }
+      const v = await api(`/api/contracts/template/${e.target.value}`); ta.value = v.body; e.target.value = ''; $('#ctTplPrev').click();
+    };
+    $('#ctTplSave').onclick = async () => {
+      if (!confirm('Salvar como nova versão do modelo? Os próximos contratos usarão este texto.')) return;
+      try { await api('/api/contracts/template', { method: 'PUT', body: { body: ta.value, note: $('#ctTplNote').value } }); toast('Modelo salvo'); renderContracts(); }
+      catch (err) { $('#ctTplMsg').textContent = err.message; }
+    };
+  }
 }
 
 // ----- tabela de preços -----

@@ -1,0 +1,64 @@
+# Contratos (Missão 013)
+
+Contrato de locação gerado a partir de uma **reserva aprovada**, com aceite eletrônico por link ou registro do papel assinado.
+
+## Onde fica
+- **Comercial › Pedidos › (pedido)**: cartão **📄 Contrato** com os botões emitir, ver/imprimir, enviar para aceite, copiar link, assinado em papel e cancelar.
+- **Comercial › 📄 Contratos**:
+  - lista de contratos emitidos;
+  - **Modelo do contrato** (administrador);
+  - **Dados da empresa** (administrador).
+
+## Regras
+1. **Só uma pessoa emite.** É preciso ter a permissão `contratos.emitir`, que vem junto com a chave "Aprova reservas" na lista de usuários. O Lion nunca emite, envia nem cancela. Atendentes veem os contratos, mas não emitem.
+2. **Só de reserva aprovada:** a reserva precisa estar aprovada, aguardando pagamento ou confirmada, e na **mesma versão** que foi aprovada.
+3. **Um contrato ativo por reserva.** Para emitir outro, cancele o atual com o motivo.
+4. **O que impede emitir:**
+   - falta razão social ou CNPJ da locadora;
+   - a reserva não está ligada a um cliente do CRM;
+   - falta CPF/CNPJ válido, endereço, CNH (pessoa física) ou representante legal (pessoa jurídica).
+5. **O que exige justificativa:** documentos obrigatórios ainda não aprovados no LION DOCS, ou CNH que vence antes do fim da locação. A justificativa fica registrada com o nome de quem emitiu.
+6. **Texto congelado:** o HTML do contrato e um código SHA-256 são gravados na emissão. Mudanças posteriores no modelo, no cadastro ou na tabela não alteram contratos já emitidos. A página mostra um aviso se o texto não conferir com o código.
+7. **Reserva alterada depois da emissão:** o contrato fica **desatualizado**. Ele não pode mais ser aceito nem enviado, e é preciso cancelar e emitir outro.
+
+## Aceite eletrônico (link)
+- **Enviar para aceite** manda o link pela conversa da reserva. **Copiar link** serve para enviar por outro meio.
+- O link é pessoal e vale **7 dias**. O banco guarda só o hash do link. Gerar um link novo invalida o anterior.
+- **Na página do link, o cliente:**
+  - lê o contrato;
+  - digita o **CPF/CNPJ**, que precisa ser igual ao do contrato;
+  - marca "li e aceito".
+- **Tentativas erradas:** depois de 5 tentativas com documento diferente, o link é bloqueado e é preciso gerar outro.
+- **Prova registrada:**
+  - data e hora;
+  - IP e navegador;
+  - CPF/CNPJ mascarado;
+  - código do texto aceito;
+  - um código de prova que junta tudo isso.
+- **Depois do aceite:**
+  - a prova aparece no rodapé do contrato;
+  - a conversa recebe uma nota;
+  - o mesmo link passa a só mostrar o contrato aceito, até vencer.
+- **Validade jurídica:** isto é uma **assinatura eletrônica simples** (Lei 14.063/2020). Não há certificado ICP-Brasil nem integração com plataforma de assinatura: isso depende de contrato com um fornecedor. Confirme com o jurídico se esse tipo de aceite atende ao que a empresa precisa.
+
+## Assinado em papel
+**Ver / imprimir** abre a página do contrato. Use "Imprimir / salvar PDF", colha as assinaturas e use **✍️ Assinado em papel** para anexar a foto ou o PDF. O arquivo vai para os documentos do cliente (tipo "Contrato assinado"), criptografado como os outros.
+
+## Modelo
+- É texto simples:
+  - `# Título`;
+  - `## Seção` (as linhas logo abaixo formam o parágrafo da seção);
+  - `**negrito**`;
+  - uma linha em branco separa parágrafos.
+- **Campos:** `{{cliente.nome}}`, `{{valores.tabela}}` e outros. A lista completa está no editor. Campos desconhecidos impedem salvar.
+- **Segurança:** HTML digitado no modelo aparece como texto, e todo valor do cadastro é escapado.
+- **Versões:** cada vez que o modelo é salvo, vira uma versão nova, com quem salvou, quando e a descrição. Dá para carregar versões anteriores ou o modelo padrão.
+- **O modelo padrão é só um ponto de partida e precisa ser revisado pelo jurídico** (multas, caução, franquia da proteção, combustível, limpeza etc.).
+
+## LGPD
+Na anonimização de um cliente:
+- contratos **emitidos e não aceitos** são cancelados e têm o texto apagado;
+- contratos **aceitos ou assinados** ficam guardados, porque são execução de contrato e servem de defesa em processo (LGPD art. 7º, V e VI, e art. 16).
+
+## Variáveis de ambiente
+- `PUBLIC_URL` (opcional): endereço público do painel usado nos links, por exemplo `https://atendimento.exemplo.com.br`. Sem ela, o sistema usa o endereço do próprio pedido.
