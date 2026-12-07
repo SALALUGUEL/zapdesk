@@ -2844,7 +2844,7 @@ async function loadDash() {
         ${dashKpi('Nota dos clientes', at.nota == null ? '—' : `${String(at.nota).replace('.', ',')} ⭐`)}${dashKpi('Avaliações', at.avaliacoes || 0)}
       </div></section>` : ''}
     </div>
-    <p class="muted small">Receita = pagamentos confirmados pelo gateway, pela data do pagamento. Conversão = pedidos feitos no período que já estão pagos. Horário de Cuiabá.</p>`;
+    <p class="muted small">Receita = pagamentos confirmados pelo gateway e dinheiro conciliado com nota, pela data do pagamento. Conversão = pedidos feitos no período que já estão pagos. Horário de Cuiabá.</p>`;
 }
 $('#dashPeriod').onchange = loadDash;
 $('#dashFrom').onchange = loadDash;

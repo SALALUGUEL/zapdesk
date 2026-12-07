@@ -421,3 +421,20 @@ test('migração 013: uma só cobrança em aberto por pedido (índice único)', 
   const cols = db.prepare('PRAGMA table_info(reservation_requests)').all().map((c) => c.name);
   assert.ok(cols.includes('start_at') && cols.includes('end_at'), 'período gravado em colunas');
 });
+
+// Último teste do arquivo: altera unidades de modelos já criados acima.
+test('migração 014: 100 carros por modelo troca só o padrão 1 da empresa 1', async () => {
+  const { aplicarFrota100 } = await import('../src/lion/suggested-prices.js');
+  db.prepare("INSERT OR IGNORE INTO companies (id, name, slug, created_at) VALUES (2, 'Outra', 'outra', 0)").run();
+  const popular = db.prepare("SELECT id FROM vehicle_categories WHERE company_id = 1 AND code = 'popular'").get().id;
+  const ins = db.prepare(`INSERT INTO vehicle_models (company_id, category_id, brand, model, year, version, passengers, market_value_cents, daily_cents, units, active, created_at, updated_at)
+    VALUES (?, ?, 'Teste', ?, 2025, 'v', 5, 1000, 1000, ?, 1, 0, 0)`);
+  const padrao = ins.run(1, popular, 'Padrao', 1).lastInsertRowid;
+  const ajustado = ins.run(1, popular, 'Ajustado', 2).lastInsertRowid;
+  const outra = ins.run(2, popular, 'Outra', 1).lastInsertRowid;
+  aplicarFrota100(db);
+  const units = (id) => db.prepare('SELECT units FROM vehicle_models WHERE id = ?').get(id).units;
+  assert.equal(units(padrao), 100, 'modelo com 1 unidade passa a 100');
+  assert.equal(units(ajustado), 2, 'unidade ajustada à mão fica como está');
+  assert.equal(units(outra), 1, 'outra empresa não muda');
+});

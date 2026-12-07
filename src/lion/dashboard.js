@@ -2,8 +2,9 @@
 // Painel executivo (Missão 003): números da empresa num período, com
 // comparação com o período anterior de mesmo tamanho.
 //
-//  - Receita = pagamentos confirmados pelo gateway (status 'pago'), pela data
-//    do pagamento. Reembolsos aparecem à parte.
+//  - Receita = pagamentos confirmados pelo gateway (status 'pago') e dinheiro
+//    conciliado com nota (status 'conciliado'), pela data do pagamento.
+//    Reembolsos aparecem à parte. Ticket médio só considera pedidos pagos.
 //  - "Agora" = situação atual (não depende do período).
 //  - Dias contados no horário de Cuiabá (UTC−4, sem horário de verão).
 //  - Só leitura: o painel não altera nada.
@@ -69,7 +70,8 @@ function headline(cid, from, to) {
   const aprov = db.prepare(`SELECT COUNT(*) AS n, AVG(approved_at - created_at) AS tempo
     FROM reservation_requests WHERE company_id = @cid AND approved_at >= @from AND approved_at < @to`).get(p);
   const pay = db.prepare(`SELECT
-      COALESCE(SUM(CASE WHEN status = 'pago' THEN amount_cents END), 0) AS receita,
+      COALESCE(SUM(CASE WHEN status IN ('pago', 'conciliado') THEN amount_cents END), 0) AS receita,
+      COALESCE(SUM(CASE WHEN status = 'pago' THEN amount_cents END), 0) AS receita_pedidos,
       COUNT(DISTINCT CASE WHEN status = 'pago' THEN request_id END) AS pagos,
       COALESCE(SUM(CASE WHEN status = 'reembolsado' THEN amount_cents END), 0) AS reembolsado
     FROM payments WHERE company_id = @cid AND paid_at >= @from AND paid_at < @to`).get(p);
@@ -83,7 +85,7 @@ function headline(cid, from, to) {
     receita: pay.receita,
     pagos: pay.pagos,
     reembolsado: pay.reembolsado,
-    ticket_medio: pay.pagos ? Math.round(pay.receita / pay.pagos) : null,
+    ticket_medio: pay.pagos ? Math.round(pay.receita_pedidos / pay.pagos) : null,
     perdidos,
     // conversão: dos pedidos feitos no período, quantos já viraram reserva confirmada (paga)
     conversao: pedidos.n ? Math.round((pedidos.confirmados || 0) * 1000 / pedidos.n) / 10 : null,
@@ -136,7 +138,7 @@ export function dashboard(cid, opts = {}, nowS = Math.floor(Date.now() / 1000)) 
     for (let s = r.from; s < r.to; s += DAY) buckets.push({ from: s, to: s + DAY, rotulo: fmtDay(s).slice(5).split('-').reverse().join('/') });
   }
   const qPed = db.prepare('SELECT COUNT(*) AS n FROM reservation_requests WHERE company_id = @cid AND created_at >= @from AND created_at < @to');
-  const qRec = db.prepare("SELECT COALESCE(SUM(amount_cents), 0) AS v FROM payments WHERE company_id = @cid AND status = 'pago' AND paid_at >= @from AND paid_at < @to");
+  const qRec = db.prepare("SELECT COALESCE(SUM(amount_cents), 0) AS v FROM payments WHERE company_id = @cid AND status IN ('pago', 'conciliado') AND paid_at >= @from AND paid_at < @to");
   const serie = buckets.map((b) => {
     const q = { cid, from: Math.max(b.from, r.from), to: Math.min(b.to, r.to) };
     return { rotulo: b.rotulo, pedidos: qPed.get(q).n, receita: qRec.get(q).v };

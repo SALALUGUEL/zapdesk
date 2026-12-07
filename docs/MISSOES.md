@@ -270,7 +270,7 @@ Missão 004 (outros canais) ou o painel executivo (003). Pendentes da 014: reten
 - **Períodos:** hoje, 7 dias, 30 dias, este mês, mês passado, este ano ou datas escolhidas. O botão Imprimir também salva em PDF.
 
 ### Regras
-- **Receita:** só pagamentos confirmados pelo gateway, contados pela data do pagamento. Reembolso aparece à parte.
+- **Receita:** pagamentos confirmados pelo gateway e dinheiro conciliado com nota, contados pela data do pagamento. Reembolso aparece à parte. Ticket médio: só pedidos pagos.
 - **Fuso:** dias no horário de Cuiabá (UTC−4).
 - **Leitura:** o painel só lê; não altera nada.
 - **Acesso:**

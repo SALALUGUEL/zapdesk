@@ -99,3 +99,15 @@ test('outra empresa não vê os números da SAL; só quem tem permissão vê o p
   assert.equal(perms.can({ type: 'user', user: { role: 'admin' } }, 'painel.ver'), true);
   assert.equal(perms.can({ type: 'user', user: { role: 'agent', permissions: '["painel.ver"]' } }, 'painel.ver'), true);
 });
+
+test('dinheiro conciliado com nota entra na receita, mas não conta como pedido pago nem muda o ticket médio', () => {
+  const antes = dash.dashboard(1, { period: '7d' }, NOW);
+  pedido(NOW - day, 'cancelada', 25000, NOW - day + 60, 'conciliado');
+  const depois = dash.dashboard(1, { period: '7d' }, NOW);
+  assert.equal(depois.atual.receita - antes.atual.receita, 25000);
+  assert.equal(depois.atual.pagos, antes.atual.pagos, 'pedido cancelado não conta como pago');
+  assert.equal(depois.atual.ticket_medio, antes.atual.ticket_medio, 'ticket médio só com pedidos pagos');
+  assert.equal(depois.atual.reembolsado, antes.atual.reembolsado);
+  const serie = (d) => d.serie.reduce((s, x) => s + x.receita, 0);
+  assert.equal(serie(depois) - serie(antes), 25000, 'a série diária também soma o conciliado');
+});

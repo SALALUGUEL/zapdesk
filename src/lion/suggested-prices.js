@@ -128,3 +128,14 @@ migration('011_precos_sugeridos', (d) => {
   const out = applySuggestedPrices(d, 1);
   console.log('Tabela de preços sugerida aplicada (só campos vazios):', JSON.stringify(out));
 });
+
+// 014: a empresa 1 (SAL) tem 100 carros por modelo. Troca só o padrão 1 que a tabela sugerida deixou;
+// unidades que alguém já ajustou ficam como estão. Nos testes automáticos não aplica (como a 011).
+export function aplicarFrota100(d) {
+  return d.prepare('UPDATE vehicle_models SET units = 100 WHERE company_id = 1 AND units = 1').run().changes;
+}
+migration('014_frota_100_por_modelo', (d) => {
+  if (process.env.NODE_TEST_CONTEXT) return;
+  const n = aplicarFrota100(d);
+  console.log('Frota: unidades ajustadas para 100 em', n, 'modelo(s)');
+});

@@ -73,6 +73,7 @@ A reserva **não é confirmada** por isso. Para fechar a pendência, quem tem `p
 - muda a cobrança para `conciliado`;
 - **não confirma nem reativa o pedido**: ele continua como estava (cancelado ou expirado);
 - não é confirmação de pagamento: a reserva só vira `confirmada` pelo webhook do gateway.
+- entra na receita do painel como dinheiro recebido, mas não conta como pedido pago.
 
 Caminhos:
 - **devolver pelo gateway**: o estorno chega pelo webhook, a cobrança vira `reembolsado` e a pendência é fechada sozinha;
