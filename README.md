@@ -7,6 +7,7 @@ Um número de WhatsApp atendido por vários usuários num painel web, com Claude
 - Conexão do número por **QR Code** (igual ao WhatsApp Web). O celular continua funcionando normalmente.
 - **Usuários ilimitados** com login e senha (perfis Administrador e Atendente).
 - Abas **Fila / Minhas / Todas / Fechadas**: atendente assume, transfere, devolve para a fila e finaliza. Se o cliente voltar a escrever, a conversa reabre na fila.
+- Aba **Web** (só administrador): todas as conversas, de qualquer status ou atendente, na ordem em que acontecem, para acompanhar o que cada um está fazendo.
 - Assinatura automática com o nome do atendente (`*Ana:*`), que pode ser desligada.
 - Recebe e envia texto, imagens, áudio, vídeo, documentos e figurinhas. Localização e contatos chegam como texto.
 - Respostas rápidas cadastradas pelo administrador.

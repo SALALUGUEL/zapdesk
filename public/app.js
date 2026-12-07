@@ -347,7 +347,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#meM
 // ---------------- lista de conversas ----------------
 let searchTimer;
 $('#search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(loadChats, 250); });
-const FILTER_TITLES = { fila: 'Fila', minhas: 'Minhas conversas', todas: 'Todas em aberto', fechadas: 'Fechadas' };
+const FILTER_TITLES = { fila: 'Fila', minhas: 'Minhas conversas', todas: 'Todas em aberto', fechadas: 'Fechadas', web: 'Web · todas as conversas' };
 function selectFilter(filter) {
   if (state.mode === 'team') { showTeamSide(false); closeTeamView(); }
   $$('#tabs button').forEach((x) => x.classList.toggle('active', x.dataset.filter === filter));
@@ -366,6 +366,7 @@ $('#moreDlg').addEventListener('click', (e) => {
   $('#moreDlg').close();
   const act = b.dataset.more;
   if (act === 'fechadas') selectFilter('fechadas');
+  else if (act === 'web') selectFilter('web');
   else if (act === 'wall') openWall();
   else if (act === 'broadcast') openBroadcasts();
   else ({ new: '#btnNew', bell: '#btnBell', admin: '#btnAdmin', logout: '#btnLogout' })[act] && $(({ new: '#btnNew', bell: '#btnBell', admin: '#btnAdmin', logout: '#btnLogout' })[act]).click();
@@ -407,6 +408,7 @@ function matchesFilter(c) {
   const teamGroup = c.members?.length > 0; // grupo com equipe definida: não passa pela fila
   if (state.filter === 'fila') return c.status === 'fila' && c.bot_state !== 'awaiting' && inMyQueue(c) && !teamGroup;
   if (state.filter === 'minhas') return (c.status === 'atendimento' && c.assigned_to === state.me.id) || isGroupMember(c);
+  if (state.filter === 'web') return true; // admin: todas, sem filtro de status nem de atendente
   const mine = c.assigned_to === state.me.id;
   if (c.locked) return false;
   if (state.filter === 'todas') return state.me.privacy ? (c.status === 'atendimento' && mine) || isGroupMember(c) || (c.status === 'fila' && c.bot_state !== 'awaiting' && inMyQueue(c) && !teamGroup) : c.status !== 'fechada' || isGroupMember(c);
@@ -441,7 +443,7 @@ function renderList() {
           <span class="preview">${esc(c.last_message || '')}</span>
           ${c.unread ? `<span class="unread">${c.unread}</span>` : ''}
         </div>
-        <div>${c.department_name ? `<span class="dept-chip">${esc(c.department_name)}</span>` : ''}${(c.tags || []).map((t) => `<span class="tag" style="background:${esc(t.color)}">${esc(t.name)}</span> `).join('')}${c.bot_state === 'awaiting' ? '<small class="waiting-bot">Escolhendo setor no menu…</small>' : ''}${c.members?.length ? `<small class="assigned">👥 ${c.members.length} da equipe${isGroupMember(c) ? ' · você' : ''}</small>` : c.assigned_name && state.filter !== 'minhas' ? `<small class="assigned">👤 ${esc(c.assigned_name)}</small>` : ''}</div>
+        <div>${c.department_name ? `<span class="dept-chip">${esc(c.department_name)}</span>` : ''}${(c.tags || []).map((t) => `<span class="tag" style="background:${esc(t.color)}">${esc(t.name)}</span> `).join('')}${c.bot_state === 'awaiting' ? '<small class="waiting-bot">Escolhendo setor no menu…</small>' : ''}${state.filter === 'web' && c.status !== 'atendimento' ? `<small class="assigned">${c.status === 'fila' ? '📥 Na fila' : '✅ Finalizada'}</small> ` : ''}${c.members?.length ? `<small class="assigned">👥 ${c.members.length} da equipe${isGroupMember(c) ? ' · você' : ''}</small>` : c.assigned_name && state.filter !== 'minhas' ? `<small class="assigned">👤 ${esc(c.assigned_name)}</small>` : ''}</div>
         ${c.company ? `<div class="client-meta">${esc(c.company)}</div>` : ''}
       </div>
     </li>`).join('') || '<li class="muted none">Nenhuma conversa</li>';

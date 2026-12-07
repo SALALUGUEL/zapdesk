@@ -210,6 +210,8 @@ app.get('/api/me', auth, (req, res) => res.json({ ...req.user, permissions: [...
 // ---------- conversas ----------
 app.get('/api/chats', auth, (req, res) => {
   const { filter = 'fila', q = '' } = req.query;
+  // Web: todas as conversas, de qualquer status ou atendente, sem filtro extra (só administrador)
+  if (filter === 'web' && req.user.role !== 'admin') return res.status(403).json({ error: 'Só o administrador vê todas as conversas.' });
   const where = [];
   const params = { me: req.user.id, q: `%${q}%` };
   // Fila: sem quem ainda está escolhendo setor; atendente com setores vê só os dele (e os sem setor)

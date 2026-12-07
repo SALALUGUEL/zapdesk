@@ -38,6 +38,7 @@
         <button class="rail-btn active" data-filter="fila" title="Conversas esperando atendimento"><span class="ri">📥</span><span class="rl">Fila</span><span class="rc" data-count="fila"></span></button>
         <button class="rail-btn" data-filter="minhas" title="Conversas que você está atendendo"><span class="ri">🙋</span><span class="rl">Minhas</span><span class="rc" data-count="minhas"></span></button>
         <button class="rail-btn" data-filter="todas" title="Todas as conversas em aberto"><span class="ri">💬</span><span class="rl">Todas</span><span class="rc" data-count="todas"></span></button>
+        <button class="rail-btn desk-only admin-only" data-filter="web" title="Web: todas as conversas, de qualquer status ou atendente, na ordem em que acontecem (só administrador)"><span class="ri">🖥️</span><span class="rl">Web</span></button>
         <button class="rail-btn desk-only" data-filter="fechadas" title="Atendimentos finalizados"><span class="ri">✅</span><span class="rl">Fechadas</span></button>
       </div>
       <button class="rail-btn" id="btnTeam" title="Chat da equipe"><span class="ri">👥</span><span class="rl">Equipe</span><span class="rc hidden" id="teamBadge"></span></button>
@@ -629,6 +630,7 @@
     <header class="dlg-head"><strong>Mais opções</strong><button class="icon" data-close>✕</button></header>
     <div class="sheet-list">
       <button type="button" data-more="fechadas">✅ Conversas fechadas</button>
+      <button type="button" data-more="web" class="admin-only">🖥️ Web: todas as conversas</button>
       <button type="button" data-more="new">➕ Nova conversa</button>
       <button type="button" data-more="bell" id="moreBell">🔕 Ativar notificações</button>
       <button type="button" data-more="wall">🎨 Fundo, cores e modo escuro</button>
