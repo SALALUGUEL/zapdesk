@@ -6,6 +6,7 @@ import { createLion, lionSettings, LION_AUTHOR } from './lion/agent.js';
 import { extractQuoteRequest, aiEnabled } from './ai.js';
 import { activeFlow, recordVisits } from './flow/store.js';
 import { startFlow, stepFlow } from './flow/engine.js';
+import { createManutencao, INTAKE_MANUTENCAO } from './manutencao.js';
 
 // Robô de atendimento: menu de setores, aviso fora do horário e mensagem de encerramento.
 
@@ -77,6 +78,16 @@ function queue(chatId, departmentId) {
   return chat;
 }
 
+// 🔧 Agendamento de manutenção: o setor "Agendar manutenção" coleta os dados e gera o protocolo
+export const manutencao = createManutencao({
+  send: (chatId, text) => sendAuto(chatId, text),
+  note: (chatId, text) => systemNote(chatId, text),
+  update: (chatId, fields) => updateChat(chatId, fields),
+  queue: (chatId, deptId) => queue(chatId, deptId),
+  menu: (chatId) => sendAuto(chatId, menuText()),
+  forward: (jid, text) => wa.sendText(jid, text),
+});
+
 // 🦁 Lion: cotação automática no setor escolhido em Comercial › Configurações (desligado por padrão)
 export const lion = createLion({
   send: async (chatId, text) => {
@@ -117,6 +128,11 @@ async function applyFlow(chat, af, out) {
   const a = out.action || { type: 'queue', department_id: null };
   const dept = a.department_id ? departments(false).find((d) => d.id === a.department_id) : null;
   if (a.type === 'lion' && await lion.start(chat, dept?.id ?? null)) return;
+  if (dept?.intake === INTAKE_MANUTENCAO) { // caminho do fluxo que leva ao setor de manutenção: mesmas perguntas do menu
+    systemNote(chat.id, `Robô encaminhou para o setor ${dept.name}`);
+    await manutencao.start(chat, dept);
+    return;
+  }
   queue(chat.id, dept?.id ?? null);
   systemNote(chat.id, dept ? `Robô encaminhou para o setor ${dept.name}` : 'Robô encaminhou para a fila geral');
   if (dept && (a.type === 'lion' || !a.has_text)) await sendAuto(chat.id, (getSetting('msg_dept_chosen') || '').replaceAll('{setor}', dept.name));
@@ -138,6 +154,7 @@ bus.on('incoming', async ({ chat, message, opened, ratingReply }) => {
       return;
     }
     if (!opened && await lion.handle(chat, message)) return; // conversa com o Lion
+    if (!opened && await manutencao.handle(chat, message)) return; // agendamento de manutenção em andamento
     const closedNow = getSetting('hours_enabled') === '1' && !isOpenNow();
     const lunch = isLunchNow();
     if (opened) {
@@ -174,6 +191,12 @@ bus.on('incoming', async ({ chat, message, opened, ratingReply }) => {
     const choice = /^\s*\*?(\d{1,2})\b/.exec(message.body || '');
     const dept = choice && departments().find((d) => d.position === Number(choice[1]));
     if (dept) {
+      if (dept.intake === INTAKE_MANUTENCAO) { // setor de agendamento: o robô coleta os dados da manutenção
+        attempts.delete(chat.id);
+        systemNote(chat.id, `Cliente escolheu o setor ${dept.name}`);
+        await manutencao.start(chat, dept);
+        return;
+      }
       if (dept.id === lionSettings().department_id && await lion.start(chat, dept.id)) {
         systemNote(chat.id, `Cliente escolheu o setor ${dept.name}`);
         return;

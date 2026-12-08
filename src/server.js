@@ -22,6 +22,7 @@ import * as privacy from './privacy.js';
 import { refreshAvatar } from './avatars.js';
 import { streamZip } from './zip.js';
 import * as broadcast from './broadcast.js';
+import { destinoJid, INTAKE_MANUTENCAO } from './manutencao.js';
 import './lion/index.js'; // migrações dos módulos novos (empresas, preços, reservas)
 import { lionRouter, paymentWebhookHandler } from './lion/routes.js';
 import { setPaymentAlerts } from './lion/payments.js';
@@ -850,6 +851,7 @@ app.patch('/api/departments/:id', auth, admin, (req, res) => {
   if (name !== undefined && String(name).trim()) db.prepare('UPDATE departments SET name = ? WHERE id = ?').run(String(name).trim(), req.params.id);
   if (active !== undefined) db.prepare('UPDATE departments SET active = ? WHERE id = ?').run(active ? 1 : 0, req.params.id);
   if (Number.isInteger(position) && position > 0) db.prepare('UPDATE departments SET position = ? WHERE id = ?').run(position, req.params.id);
+  if (req.body?.intake !== undefined) db.prepare('UPDATE departments SET intake = ? WHERE id = ?').run(req.body.intake === INTAKE_MANUTENCAO ? INTAKE_MANUTENCAO : null, req.params.id);
   res.json(bot.departments(false));
 });
 app.put('/api/users/:id/departments', auth, admin, (req, res) => {
@@ -1010,6 +1012,8 @@ app.get('/api/settings', auth, admin, (req, res) => {
     closing_enabled: getSetting('closing_enabled') === '1', msg_closing: getSetting('msg_closing'),
     rating_enabled: getSetting('rating_enabled') === '1', msg_rating: getSetting('msg_rating'), msg_rating_thanks: getSetting('msg_rating_thanks'),
     wait_alert_minutes: Number(getSetting('wait_alert_minutes') || 0),
+    maint_destination: getSetting('maint_destination') || '',
+    known_groups: db.prepare("SELECT id, name FROM chats WHERE id LIKE '%@g.us' ORDER BY name").all(),
     welcome_enabled: getSetting('welcome_enabled') === '1', msg_welcome: getSetting('msg_welcome'),
     lunch_enabled: getSetting('lunch_enabled') === '1', lunch_start: getSetting('lunch_start'), lunch_end: getSetting('lunch_end'), msg_lunch: getSetting('msg_lunch'),
     closing_warn_enabled: getSetting('closing_warn_enabled') === '1', closing_warn_minutes: Number(getSetting('closing_warn_minutes') || 0), msg_closing_warn: getSetting('msg_closing_warn'),
@@ -1019,6 +1023,7 @@ app.get('/api/settings', auth, admin, (req, res) => {
 });
 app.put('/api/settings', auth, admin, (req, res) => {
   const { company_context, sign_messages, include_groups, anthropic_api_key, ai_model } = req.body || {};
+  if (req.body?.maint_destination && !destinoJid(req.body.maint_destination)) return res.status(400).json({ error: 'Destino inválido: informe DDD + número (ex.: 67 99999-0000) ou o ID de um grupo do WhatsApp (termina em @g.us).' });
   if (['economico', 'inteligente'].includes(ai_model)) setSetting('ai_model', ai_model);
   if (anthropic_api_key) setSetting('anthropic_api_key', String(anthropic_api_key).trim());
   if (include_groups !== undefined) setSetting('include_groups', include_groups ? '1' : '0');
@@ -1029,6 +1034,7 @@ app.put('/api/settings', auth, admin, (req, res) => {
   const b = req.body || {};
   for (const k of ['menu_enabled', 'hours_enabled', 'closing_enabled', 'rating_enabled', 'welcome_enabled', 'lunch_enabled', 'closing_warn_enabled', 'auto_close_enabled']) if (b[k] !== undefined) setSetting(k, b[k] ? '1' : '0');
   for (const k of ['menu_text', 'msg_dept_chosen', 'msg_after_hours', 'msg_closing', 'msg_rating', 'msg_rating_thanks', 'msg_welcome', 'msg_lunch', 'msg_closing_warn']) if (typeof b[k] === 'string') setSetting(k, b[k].slice(0, 2000));
+  if (typeof b.maint_destination === 'string') setSetting('maint_destination', b.maint_destination.trim());
   for (const k of ['lunch_start', 'lunch_end']) if (/^\d{2}:\d{2}$/.test(b[k] || '')) setSetting(k, b[k]);
   if (b.closing_warn_minutes !== undefined) setSetting('closing_warn_minutes', String(Math.max(0, Math.min(120, Number(b.closing_warn_minutes) || 0))));
   if (b.wait_alert_minutes !== undefined) setSetting('wait_alert_minutes', String(Math.max(0, Math.min(240, Number(b.wait_alert_minutes) || 0))));

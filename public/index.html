@@ -265,6 +265,13 @@
           <textarea name="msg_welcome" rows="2"></textarea>
         </label>
 
+        <h4 class="pane-title">Agendamento de manutenção</h4>
+        <p class="muted small-note">Para o cliente agendar manutenção pelo WhatsApp, ative o setor <b>Agendar manutenção</b> na lista de setores. O robô pergunta o problema, se o carro roda, a placa, o km, o local e o contato, gera um protocolo e envia para o destino abaixo.</p>
+        <label>Quem recebe as solicitações (número com DDD, ou grupo do WhatsApp)
+          <input name="maint_destination" list="maintGroups" placeholder="Ex.: 67 99999-0000" autocomplete="off" />
+          <datalist id="maintGroups"></datalist>
+        </label>
+
         <h4 class="pane-title">Horário de atendimento <small id="openNow" class="muted"></small></h4>
         <label class="check"><input type="checkbox" name="hours_enabled" /> Avisar o cliente quando escrever fora do horário</label>
         <div class="row wrap" id="hoursDays"></div>

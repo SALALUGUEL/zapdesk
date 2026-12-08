@@ -1628,6 +1628,8 @@ function fillBot(s) {
   $('#lunchNow').textContent = s.lunch_now ? '· agora: em horário de almoço' : '';
   f.wait_alert_minutes.value = s.wait_alert_minutes ?? 10;
   for (const k of ['menu_text', 'msg_dept_chosen', 'msg_after_hours', 'msg_closing', 'msg_rating', 'msg_rating_thanks', 'msg_welcome', 'msg_lunch', 'msg_closing_warn']) f[k].value = s[k] || '';
+  f.maint_destination.value = s.maint_destination || '';
+  $('#maintGroups').innerHTML = (s.known_groups || []).map((g) => `<option value="${esc(g.id)}">${esc(g.name || g.id)}</option>`).join('');
   f.start.value = s.hours?.start || '08:00';
   f.end.value = s.hours?.end || '18:00';
   $('#hoursDays').innerHTML = DAYS.map((d, i) => `<label class="check"><input type="checkbox" name="day" value="${i}" ${s.hours?.days?.includes(i) ? 'checked' : ''}/> ${d}</label>`).join('');
@@ -1637,7 +1639,8 @@ function fillBot(s) {
 function renderDepts() {
   $('#deptList').innerHTML = (state.departments || []).map((d) => `
     <li><span class="num">${d.position}</span><input type="text" value="${esc(d.name)}" data-dept-name="${d.id}" />
-      <label class="check"><input type="checkbox" data-dept-active="${d.id}" ${d.active ? 'checked' : ''}/> ativo</label></li>`).join('');
+      <label class="check"><input type="checkbox" data-dept-active="${d.id}" ${d.active ? 'checked' : ''}/> ativo</label>
+      <select data-dept-intake="${d.id}" title="O que acontece quando o cliente escolhe este setor"><option value="">Atendimento normal</option><option value="manutencao" ${d.intake === 'manutencao' ? 'selected' : ''}>Agendar manutenção</option></select></li>`).join('');
   updateMenuPreview();
 }
 function updateMenuPreview() {
@@ -1646,9 +1649,9 @@ function updateMenuPreview() {
 }
 $('#botForm').menu_text.addEventListener('input', updateMenuPreview);
 $('#deptList').addEventListener('change', (e) => action(async () => {
-  const id = e.target.dataset.deptName || e.target.dataset.deptActive;
+  const id = e.target.dataset.deptName || e.target.dataset.deptActive || e.target.dataset.deptIntake;
   if (!id) return;
-  const body = e.target.dataset.deptName ? { name: e.target.value } : { active: e.target.checked };
+  const body = e.target.dataset.deptName ? { name: e.target.value } : e.target.dataset.deptIntake ? { intake: e.target.value } : { active: e.target.checked };
   state.departments = await api(`/api/departments/${id}`, { method: 'PATCH', body });
   renderDepts();
 }));
@@ -1671,6 +1674,7 @@ $('#botForm').addEventListener('submit', (e) => action(async () => {
     lunch_enabled: f.lunch_enabled.checked, lunch_start: f.lunch_start.value, lunch_end: f.lunch_end.value, msg_lunch: f.msg_lunch.value,
     closing_warn_enabled: f.closing_warn_enabled.checked, closing_warn_minutes: Number(f.closing_warn_minutes.value || 0), msg_closing_warn: f.msg_closing_warn.value,
     auto_close_enabled: f.auto_close_enabled.checked,
+    maint_destination: f.maint_destination.value.trim(),
   } });
   fillBot(await api('/api/settings'));
   $('#botMsg').textContent = 'Salvo!';
