@@ -16,6 +16,7 @@ let db, setSetting, updateChat, createManutencao, simNao, placaValida, kmValido,
 let wc, store, crm, lgpd;
 const ACTOR = { type: 'user', user: { id: 7 } };
 const SISTEMA = { type: 'system' }; // a rotina de prazo de guarda age como sistema
+const ADMIN = { type: 'user', user: { id: 7, role: 'admin' } }; // o relatório do titular é só para administrador
 const COMPANY = 1; // o robô usa a empresa 1 (activeFlow)
 const WC = { origins: 'https://www.aluguenasal.com.br', color: '#123abc' };
 const DEPT = { id: 4, name: 'Agendar manutenção', position: 4 };
@@ -509,4 +510,47 @@ test('LGPD: com a conversa da solicitação aberta, o cliente não entra no praz
 
   db.prepare("UPDATE chats SET status = 'fechada' WHERE id = ?").run(chat.id);
   assert.ok(candidatos().includes(cliente.id), 'conversa fechada: entra no prazo de guarda');
+});
+
+test('relatório do titular: traz as solicitações de manutenção e o encaminhamento', async () => {
+  const chat = conversaWhatsApp('5567999007005');
+  const cliente = crm.customerForChat(COMPANY, SISTEMA, { id: chat.id, phone: '5567999007005', name: 'Carla Dias' });
+  const h = montar({ cliente: cliente.id });
+  await h.bot.start(chat, DEPT);
+  await responder(h.bot, chat, [...ATE_TELEFONE, 'sim', 'sim']);
+  const p = pedido(chat.id);
+
+  const rep = lgpd.subjectReport(COMPANY, ADMIN, cliente.id);
+  assert.equal(rep.solicitacoes_manutencao.length, 1);
+  const m = rep.solicitacoes_manutencao[0];
+  assert.equal(m.protocolo, p.protocol);
+  assert.equal(m.problema, 'Luz de alerta no painel');
+  assert.equal(m.placa, 'ABC1D23');
+  assert.equal(m.km, 45320);
+  assert.equal(m.local, 'Oficina Centro, Rua A, 10');
+  assert.ok(m.encaminhada_em, 'a equipe recebeu a solicitação');
+  assert.ok(rep.operadores.some((o) => o.nome.startsWith('Equipe de manutenção')), 'quem recebe aparece em "com quem compartilhamos"');
+  const html = lgpd.subjectReportHtml(rep);
+  assert.ok(html.includes('Solicitações de manutenção'));
+  assert.ok(html.includes(p.protocol));
+});
+
+test('LGPD: solicitação antiga, sem ficha, ganha o cliente da conversa e a data do pedido', async () => {
+  const chat = conversaWhatsApp('5567999007004');
+  const h = montar(); // como as solicitações feitas antes desta versão: sem ficha no CRM
+  await h.bot.start(chat, DEPT);
+  await responder(h.bot, chat, [...ATE_TELEFONE, 'sim', 'sim']);
+  const antiga = pedido(chat.id);
+  assert.equal(antiga.customer_id, null);
+  const ha400Dias = Math.floor(Date.now() / 1000) - 400 * 86400;
+  db.prepare('UPDATE maintenance_requests SET created_at = ? WHERE id = ?').run(ha400Dias, antiga.id);
+
+  assert.ok(lgpd.ligarSolicitacoesManutencao() >= 1);
+  const ligada = pedido(chat.id);
+  assert.ok(ligada.customer_id, 'a solicitação ficou ligada a um cliente');
+  const ficha = db.prepare('SELECT source, created_at, updated_at FROM customers WHERE id = ?').get(ligada.customer_id);
+  assert.equal(ficha.source, 'whatsapp');
+  assert.equal(ficha.created_at, ha400Dias, 'a ficha criada na ligação segue a data do pedido, não a de hoje');
+  assert.equal(ficha.updated_at, ha400Dias);
+  assert.equal(lgpd.ligarSolicitacoesManutencao(), 0, 'rodar de novo não mexe em nada');
 });

@@ -10,7 +10,7 @@
 import { db, getSetting } from '../db.js';
 import { audit, companySetting, setCompanySetting } from '../core/tenancy.js';
 import { ValidationError } from '../core/validate.js';
-import { getCustomer, customerDetail, anonymizeBySystem } from './customers.js';
+import { getCustomer, customerDetail, anonymizeBySystem, customerForChat } from './customers.js';
 import { listDocuments, DOC_TYPES, DOC_STATUS } from './documents.js';
 import { STATUS as RES_STATUS } from '../lion/reservations.js';
 import { contractCompany, CONTRACT_STATUS } from '../contracts/store.js';
@@ -55,6 +55,12 @@ export function subjectReport(companyId, actor, customerId) {
   const lgpdLog = db.prepare(`SELECT action, actor_type, at, detail FROM audit_log WHERE company_id = ? AND entity = 'customer' AND entity_id = ? AND action LIKE 'lgpd.%' ORDER BY at`)
     .all(companyId, String(c.id));
 
+  // solicitações de manutenção ligadas ao cliente (a tabela só existe depois da migração do módulo)
+  const manutencoes = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'maintenance_requests'").get()
+    ? db.prepare(`SELECT protocol, created_at, category, problem, can_drive, plate, km, location, customer_name, contact_phone, forwarded_at
+      FROM maintenance_requests WHERE customer_id = ? ORDER BY id`).all(c.id)
+    : [];
+
   // quem recebe dados (operadores), conforme o que está ligado no sistema
   const operadores = [
     { nome: 'WhatsApp (Meta Platforms)', motivo: 'Troca de mensagens com o cliente pelo WhatsApp.' },
@@ -63,6 +69,7 @@ export function subjectReport(companyId, actor, customerId) {
   if (getSetting('dropbox_refresh_token')) operadores.push({ nome: 'Dropbox', motivo: 'Cópia de segurança (backup) criptografada pelo serviço.' });
   const provider = companySetting(companyId, 'payment_provider', 'desativado');
   if (provider && provider !== 'desativado' && provider !== 'demo') operadores.push({ nome: `Gateway de pagamento (${provider})`, motivo: 'Processamento do pagamento. O sistema não guarda dados de cartão.' });
+  if (manutencoes.some((m) => m.forwarded_at)) operadores.push({ nome: 'Equipe de manutenção (WhatsApp indicado pela empresa)', motivo: 'Recebe a solicitação de manutenção para agendar o serviço.' });
 
   const months = Number(companySetting(companyId, 'lgpd_retention_months', 0)) || 0;
   const report = {
@@ -83,6 +90,11 @@ export function subjectReport(companyId, actor, customerId) {
     pagamentos: payments.map((p) => ({ reserva: p.code, meio: p.provider, valor_cents: p.amount_cents, situacao: PAY_STATUS[p.status] || p.status, criado_em: p.created_at, pago_em: p.paid_at })),
     contratos: contracts.map((k) => ({ numero: k.number, situacao: CONTRACT_STATUS[k.status] || k.status, valor_cents: k.total_cents, emitido_em: k.created_at, aceito_em: k.accepted_at, aceito_ip: k.accepted_ip, assinado_em: k.signed_at, cancelado_em: k.cancelled_at })),
     conversas: chatSummary(c.chats),
+    solicitacoes_manutencao: manutencoes.map((m) => ({
+      protocolo: m.protocol, aberta_em: m.created_at, problema: m.category, descricao: m.problem,
+      pode_rodar: m.can_drive == null ? null : !!m.can_drive, placa: m.plate, km: m.km, local: m.location,
+      nome: m.customer_name, telefone: m.contact_phone, encaminhada_em: m.forwarded_at || null,
+    })),
     oportunidades: c.opportunities.map((o) => ({ titulo: o.title, etapa: o.stage, valor_cents: o.value_cents, atualizado_em: o.updated_at })),
     anotacoes_internas: c.history.map((n) => ({ em: n.at, tipo: n.kind, texto: n.text })),
     operadores,
@@ -167,6 +179,14 @@ export function subjectReportHtml(r) {
   ${table(['Conversa', 'Mensagens', 'Arquivos', 'Primeira', 'Última'], r.conversas.map((c) => [esc(c.name || c.id.split('@')[0]), c.messages, c.media, dd(c.first_at), dd(c.last_at)]))}
   <p class="muted">O conteúdo completo das conversas pode ser entregue mediante pedido.</p>
 
+  ${r.solicitacoes_manutencao.length ? `<h2>Solicitações de manutenção</h2>${table(['Protocolo', 'Aberta em', 'Problema', 'Veículo', 'Local', 'Contato', 'Encaminhada em'], r.solicitacoes_manutencao.map((m) => [
+    esc(m.protocolo), dt(m.aberta_em),
+    esc([m.problema, m.descricao, m.pode_rodar == null ? null : `pode rodar: ${m.pode_rodar ? 'sim' : 'não'}`].filter(Boolean).join(' · ')),
+    esc([m.placa, m.km != null ? `${Number(m.km).toLocaleString('pt-BR')} km` : null].filter(Boolean).join(' · ')),
+    esc(m.local), esc([m.nome, fmtPhone(m.telefone)].filter(Boolean).join(' · ')),
+    m.encaminhada_em ? dt(m.encaminhada_em) : 'não',
+  ]))}` : ''}
+
   ${r.oportunidades.length ? `<h2>Negociações</h2>${table(['Assunto', 'Etapa', 'Valor', 'Atualizado'], r.oportunidades.map((o) => [esc(o.titulo), esc(o.etapa), brl(o.valor_cents), dd(o.atualizado_em)]))}` : ''}
 
   ${r.anotacoes_internas.length ? `<h2>Anotações da equipe</h2>${table(['Data', 'Anotação'], r.anotacoes_internas.map((n) => [dt(n.em), esc(n.texto)]))}` : ''}
@@ -174,6 +194,7 @@ export function subjectReportHtml(r) {
   <h2>Para que usamos os dados</h2>
   <ul>
     <li><b>Atender, cotar e reservar</b> (procedimentos preliminares e execução do contrato, art. 7º, V): nome, contatos, conversas, reservas.</li>
+    <li><b>Agendar a manutenção do veículo</b> (execução do contrato, art. 7º, V): problema, placa, quilometragem, local e contato.</li>
     <li><b>Conferir o condutor e emitir o contrato</b> (execução do contrato, art. 7º, V): documento, CNH, endereço, documentos enviados.</li>
     <li><b>Cumprir obrigações legais e fiscais e defender direitos</b> (art. 7º, II e VI): reservas, pagamentos e contratos são guardados pelo prazo legal, mesmo depois de apagados os demais dados.</li>
     <li><b>Enviar promoções</b> (consentimento, art. 7º, I): só se o titular autorizou, e a autorização pode ser retirada a qualquer momento.</li>
@@ -283,6 +304,39 @@ export function runRetention(nowS = now()) {
     setCompanySetting(co.company_id, 'lgpd_retention_last_count', list.length);
   }
   return total;
+}
+
+/**
+ * Liga as solicitações de manutenção antigas (feitas antes de guardarem a ficha do cliente) ao cadastro da conversa.
+ * Usa a mesma regra das novas: acha o cliente pelo telefone ou cria a ficha a partir da conversa. A ficha criada aqui
+ * recebe a data do pedido, para que o prazo de guarda conte a partir do pedido e não de hoje. Só mexe no que ainda não
+ * tem ficha, então rodar de novo não altera nada. O robô trabalha na empresa 1 (ver bot.js). Devolve quantas foram ligadas.
+ */
+export function ligarSolicitacoesManutencao(companyId = 1) {
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'maintenance_requests'").get()) return 0;
+  const pendentes = db.prepare(`SELECT id, chat_id, created_at FROM maintenance_requests
+    WHERE customer_id IS NULL AND chat_id != 'anonimizado' AND chat_id NOT LIKE '%@g.us' ORDER BY id`).all();
+  const contarFichas = () => db.prepare('SELECT COUNT(*) AS n FROM customers WHERE company_id = ?').get(companyId).n;
+  const fichaDaConversa = new Map(); // a mesma conversa usa a mesma ficha (não uma ficha por pedido)
+  let ligadas = 0;
+  for (const r of pendentes) {
+    try {
+      let clienteId = fichaDaConversa.get(r.chat_id);
+      if (!clienteId) {
+        const chat = db.prepare('SELECT * FROM chats WHERE id = ?').get(r.chat_id);
+        if (!chat) continue;
+        const antes = contarFichas();
+        clienteId = customerForChat(companyId, { type: 'system' }, chat).id;
+        if (contarFichas() > antes) db.prepare('UPDATE customers SET created_at = ?, updated_at = ? WHERE id = ?').run(r.created_at, r.created_at, clienteId);
+        fichaDaConversa.set(r.chat_id, clienteId);
+      }
+      db.prepare('UPDATE maintenance_requests SET customer_id = ? WHERE id = ?').run(clienteId, r.id);
+      ligadas++;
+    } catch (err) {
+      console.error('LGPD: solicitação de manutenção não ligada ao cliente:', r.id, err.message);
+    }
+  }
+  return ligadas;
 }
 
 /** Últimas ações de LGPD (para o administrador acompanhar). Sem dados pessoais. */

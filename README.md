@@ -8,7 +8,7 @@ Um número de WhatsApp atendido por vários usuários num painel web, com Claude
 - **Usuários ilimitados** com login e senha (perfis Administrador e Atendente).
 - Abas **Fila / Minhas / Todas / Fechadas**: atendente assume, transfere, devolve para a fila e finaliza. Se o cliente voltar a escrever, a conversa reabre na fila.
 - Aba **Web** (só administrador): todas as conversas, de qualquer status ou atendente, na ordem em que acontecem, para acompanhar o que cada um está fazendo.
-- **Agendamento de manutenção** (robô): um setor marcado como "Agendar manutenção" coleta problema, se o carro roda, placa, km, local e contato, gera o protocolo (MNT-000001) e encaminha para o número ou grupo configurado em Ajustes › Setores e robô. Na anonimização LGPD do cliente, a solicitação perde nome, telefone, local, descrição do problema e o vínculo com a conversa; protocolo, categoria, placa e km ficam como histórico do veículo.
+- **Agendamento de manutenção** (robô): um setor marcado como "Agendar manutenção" coleta problema, se o carro roda, placa, km, local e contato, gera o protocolo (MNT-000001) e encaminha para o número ou grupo configurado em Ajustes › Setores e robô. Na anonimização LGPD do cliente, a solicitação perde nome, telefone, local, descrição do problema e o vínculo com a conversa; protocolo, categoria, placa e km ficam como histórico do veículo. O relatório do titular lista essas solicitações.
 - Assinatura automática com o nome do atendente (`*Ana:*`), que pode ser desligada.
 - Recebe e envia texto, imagens, áudio, vídeo, documentos e figurinhas. Localização e contatos chegam como texto.
 - Respostas rápidas cadastradas pelo administrador.
