@@ -4,6 +4,7 @@
 // número ou grupo configurado em Ajustes › Setores e robô. Depois a conversa vai para a fila desse setor.
 import { db, getSetting } from './db.js';
 import { migration, hasColumn } from './core/migrate.js';
+import { anonymizeHooks } from './crm/hooks.js';
 
 export const INTAKE_MANUTENCAO = 'manutencao';
 export const TIPOS_PROBLEMA = ['Barulho', 'Luz de alerta no painel', 'Pneu ou roda', 'Freio', 'Motor ou não liga', 'Ar-condicionado', 'Vazamento', 'Outro'];
@@ -35,6 +36,19 @@ migration('015_manutencao', (d) => {
     const pos = (d.prepare('SELECT MAX(position) AS m FROM departments').get().m || 0) + 1;
     d.prepare('INSERT INTO departments (name, position, active, intake) VALUES (?, ?, 0, ?)').run('Agendar manutenção', pos, INTAKE_MANUTENCAO);
   }
+});
+
+// A solicitação passa a guardar a ficha do cliente no CRM (para a anonimização LGPD). Migração nova, não edição da 015.
+migration('016_manutencao_cliente', (d) => {
+  if (!hasColumn('maintenance_requests', 'customer_id')) d.exec('ALTER TABLE maintenance_requests ADD COLUMN customer_id INTEGER');
+  d.exec('CREATE INDEX IF NOT EXISTS idx_maintenance_customer ON maintenance_requests (customer_id)');
+});
+
+// LGPD: ao anonimizar o cliente, a solicitação perde o que identifica a pessoa (nome, telefone, local, texto livre
+// e o vínculo com a conversa, que tem o número). Ficam protocolo, categoria, placa e km: histórico do veículo.
+anonymizeHooks.push((_companyId, customerId) => {
+  db.prepare(`UPDATE maintenance_requests SET customer_name = ?, contact_phone = NULL, location = NULL, problem = NULL, chat_id = 'anonimizado'
+    WHERE customer_id = ?`).run(`Titular anonimizado #${customerId}`, customerId);
 });
 
 // ---------- validações (funções puras) ----------
@@ -182,7 +196,7 @@ function guardar(dados, passo, valor) {
  * Robô do agendamento de manutenção. As dependências vêm de bot.js (envio, notas, fila, encaminhamento),
  * para que as regras possam ser testadas sem WhatsApp.
  */
-export function createManutencao({ send, note, update, queue, menu, forward }) {
+export function createManutencao({ send, note, update, queue, menu, forward, cliente = () => null }) {
   const gravar = (chatId, estado) => db.prepare('UPDATE chats SET manut_state = ? WHERE id = ?').run(JSON.stringify(estado), chatId);
   const limpar = (chatId) => db.prepare('UPDATE chats SET manut_state = NULL WHERE id = ?').run(chatId);
 
@@ -230,6 +244,9 @@ export function createManutencao({ send, note, update, queue, menu, forward }) {
     db.prepare('UPDATE maintenance_requests SET protocol = ? WHERE id = ?').run(protocolo, id);
     limpar(chat.id); // antes de qualquer espera: uma segunda mensagem não repete a solicitação
     queue(chat.id, estado.deptId);
+    // ficha do cliente no CRM (a anonimização LGPD usa este vínculo). Só depois de limpar e enfileirar: o await não deixa a conversa com o robô
+    const clienteId = (await cliente(chat.id)) ?? null;
+    if (clienteId) db.prepare('UPDATE maintenance_requests SET customer_id = ? WHERE id = ?').run(clienteId, id);
 
     const destino = destinoJid(getSetting('maint_destination'));
     let problema = null;

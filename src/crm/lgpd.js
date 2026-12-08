@@ -4,8 +4,8 @@
 //     um cliente, para entregar quando ele pedir. Só administradores.
 //  2. Prazo de guarda: clientes sem NENHUMA atividade há X meses têm os dados
 //     pessoais anonimizados automaticamente. Vem DESLIGADO; a empresa liga.
-//     Nunca anonimiza quem tem reserva em andamento, contrato aguardando aceite
-//     ou pagamento pendente.
+//     Nunca anonimiza quem tem reserva em andamento, contrato aguardando aceite,
+//     pagamento pendente ou solicitação de manutenção com a conversa aberta.
 // ---------------------------------------------------------------------------
 import { db, getSetting } from '../db.js';
 import { audit, companySetting, setCompanySetting } from '../core/tenancy.js';
@@ -242,12 +242,19 @@ export function retentionCandidates(companyId, months, nowS = now()) {
     wa: db.prepare("SELECT value FROM customer_identities WHERE customer_id = ? AND channel = 'whatsapp'"),
     chat: db.prepare("SELECT MAX(last_at) AS t FROM chats WHERE (phone = ? OR id = ?) AND id NOT LIKE '%@g.us'"),
   };
+  // Solicitações de manutenção do robô: contam como atividade e seguram a anonimização enquanto a conversa está aberta.
+  // A tabela só existe depois da migração do módulo (por isso a checagem).
+  const manut = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'maintenance_requests'").get() ? {
+    ultima: db.prepare('SELECT MAX(created_at) AS t FROM maintenance_requests WHERE customer_id = ?'),
+    aberta: db.prepare("SELECT 1 FROM maintenance_requests m JOIN chats ch ON ch.id = m.chat_id WHERE m.customer_id = ? AND ch.status != 'fechada' LIMIT 1"),
+  } : null;
   const out = [];
   for (const c of rows) {
     if (q.open.get(c.id, companyId) || q.pay.get(c.id, companyId)) continue;
+    if (manut?.aberta.get(c.id)) continue;
     const ct = q.ct.get(companyId, c.id, c.id);
     if (ct.waiting) continue;
-    let last = Math.max(c.created_at, c.updated_at, q.res.get(c.id, companyId).t || 0, ct.t || 0, q.note.get(c.id).t || 0, q.opp.get(c.id).t || 0, q.doc.get(c.id).t || 0, q.rem.get(c.id).t || 0);
+    let last = Math.max(c.created_at, c.updated_at, q.res.get(c.id, companyId).t || 0, ct.t || 0, q.note.get(c.id).t || 0, q.opp.get(c.id).t || 0, q.doc.get(c.id).t || 0, q.rem.get(c.id).t || 0, manut?.ultima.get(c.id).t || 0);
     for (const w of q.wa.all(c.id)) last = Math.max(last, q.chat.get(w.value, `${w.value}@s.whatsapp.net`).t || 0);
     if (last < cutoff) out.push({ id: c.id, name: c.name, stage: c.stage, last_activity: last });
   }

@@ -2,6 +2,7 @@
 // 1) Regras: validações e a conversa, com o banco de verdade e o encaminhamento falso.
 // 2) O robô de verdade pelo chat do site: escolha do setor, cancelar, atendente que assume e o caminho do LION FLOW.
 //    Sem WhatsApp conectado, o envio real para a equipe falha de propósito: a solicitação continua registrada.
+// 3) LGPD: anonimizar o cliente apaga os dados pessoais da solicitação; conversa aberta segura o cliente no prazo de guarda.
 // Rodar: npm test
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,8 +13,9 @@ import path from 'node:path';
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'zapdesk-manut-'));
 
 let db, setSetting, updateChat, createManutencao, simNao, placaValida, kmValido, telefoneValido, destinoJid;
-let wc, store;
+let wc, store, crm, lgpd;
 const ACTOR = { type: 'user', user: { id: 7 } };
+const SISTEMA = { type: 'system' }; // a rotina de prazo de guarda age como sistema
 const COMPANY = 1; // o robô usa a empresa 1 (activeFlow)
 const WC = { origins: 'https://www.aluguenasal.com.br', color: '#123abc' };
 const DEPT = { id: 4, name: 'Agendar manutenção', position: 4 };
@@ -30,6 +32,8 @@ before(async () => {
   store = await import('../src/flow/store.js');
   await import('../src/bot.js'); // o robô de verdade (registra o ouvinte das mensagens recebidas)
   await import('../src/lion/index.js'); // aplica as migrações, na mesma ordem do servidor
+  crm = await import('../src/crm/customers.js');
+  lgpd = await import('../src/crm/lgpd.js');
   db.prepare("INSERT OR IGNORE INTO users (id, name, username, password_hash, role) VALUES (7, 'Ana Souza', 'ana7', 'x', 'agent')").run();
   // situação fixa: 4 setores, o último é o de manutenção e está ligado
   db.prepare('DELETE FROM departments').run();
@@ -45,7 +49,7 @@ before(async () => {
 // ---------- ajudantes (regras) ----------
 
 /** Robô com as dependências falsas (o que o cliente recebe e o que a equipe recebe). O banco é o de verdade. */
-function montar() {
+function montar({ cliente = null } = {}) {
   const h = { sent: [], notes: [], queued: [], forwarded: [], menus: [], falha: null };
   h.bot = createManutencao({
     send: async (_id, text) => { h.sent.push(text); },
@@ -60,6 +64,7 @@ function montar() {
       h.forwarded.push({ jid, text });
       if (h.falha) throw new Error(h.falha);
     },
+    cliente: () => cliente, // ficha do CRM ligada à solicitação (nula por padrão)
   });
   return h;
 }
@@ -307,6 +312,17 @@ test('depois do protocolo, as mensagens seguintes não abrem outro agendamento',
   assert.equal(count(chat.id), 1);
 });
 
+test('dois "sim" seguidos (o segundo chega antes de o primeiro terminar) não abrem duas solicitações', async () => {
+  const h = montar();
+  const chat = conversaWhatsApp();
+  await h.bot.start(chat, DEPT);
+  await responder(h.bot, chat, [...ATE_TELEFONE, 'sim']);
+  assert.match(h.sent.at(-1), /Está tudo certo/);
+  await Promise.all([h.bot.handle(chat, texto('sim')), h.bot.handle(chat, texto('sim'))]);
+  assert.equal(count(chat.id), 1);
+  assert.equal(h.queued.length, 1);
+});
+
 // ---------- o robô de verdade, pelo chat do site ----------
 
 /** Abre uma conversa no chat do site, como um visitante faria. */
@@ -381,6 +397,8 @@ test('pelo chat do site: o cliente escolhe o setor de manutenção, responde tud
   assert.equal(p.contact_phone, '67988881234');
   assert.equal(p.forwarded_to, null);
   assert.equal(p.forward_error, 'WhatsApp não está conectado', 'sem WhatsApp conectado, o motivo fica registrado');
+  assert.ok(p.customer_id, 'a solicitação fica ligada à ficha do cliente no CRM');
+  assert.equal(db.prepare('SELECT source FROM customers WHERE id = ?').get(p.customer_id).source, 'site');
 
   const c = linhaManut(v.chatId);
   assert.equal(c.status, 'fila');
@@ -436,4 +454,59 @@ test('LION FLOW: um caminho publicado que leva ao setor de manutenção também 
   } finally {
     store.unpublish(COMPANY, ACTOR, 'whatsapp');
   }
+});
+
+// ---------- LGPD: anonimização e prazo de guarda ----------
+
+test('LGPD: anonimizar o cliente apaga o que identifica a pessoa na solicitação e mantém o histórico do veículo', async () => {
+  const chat = conversaWhatsApp('5567999007001');
+  const cliente = crm.customerForChat(COMPANY, SISTEMA, { id: chat.id, phone: '5567999007001', name: 'Ana Souza' });
+  const h = montar({ cliente: cliente.id });
+  await h.bot.start(chat, DEPT);
+  await responder(h.bot, chat, [...ATE_TELEFONE, 'sim', 'sim']);
+  const p = pedido(chat.id);
+  assert.equal(p.customer_id, cliente.id, 'a solicitação fica ligada à ficha do cliente');
+
+  // outra pessoa, sem ficha no CRM: a anonimização não pode tocar no pedido dela
+  const outro = conversaWhatsApp('5567999007003');
+  const hOutro = montar();
+  await hOutro.bot.start(outro, DEPT);
+  await responder(hOutro.bot, outro, [...ATE_TELEFONE, 'sim', 'sim']);
+  const protocoloOutro = pedido(outro.id).protocol;
+
+  crm.anonymizeBySystem(COMPANY, cliente.id, 'pedido do titular (teste)');
+
+  const depois = db.prepare('SELECT * FROM maintenance_requests WHERE protocol = ?').get(p.protocol);
+  assert.equal(depois.customer_name, `Titular anonimizado #${cliente.id}`);
+  assert.equal(depois.contact_phone, null);
+  assert.equal(depois.location, null);
+  assert.equal(depois.problem, null);
+  assert.equal(depois.chat_id, 'anonimizado', 'o vínculo com a conversa (que tem o número) sai');
+  assert.equal(depois.category, 'Luz de alerta no painel', 'o histórico do veículo fica');
+  assert.equal(depois.plate, 'ABC1D23');
+  assert.equal(depois.km, 45320);
+  assert.equal(depois.forwarded_to, DESTINO);
+  assert.notEqual(db.prepare('SELECT anonymized_at FROM customers WHERE id = ?').get(cliente.id).anonymized_at, null);
+
+  const intacto = db.prepare('SELECT * FROM maintenance_requests WHERE protocol = ?').get(protocoloOutro);
+  assert.equal(intacto.customer_name, 'Ana Souza');
+  assert.equal(intacto.contact_phone, '67999007003');
+  assert.equal(intacto.chat_id, outro.id);
+});
+
+test('LGPD: com a conversa da solicitação aberta, o cliente não entra no prazo de guarda; fechada, entra', async () => {
+  const chat = conversaWhatsApp('5567999007002');
+  const cliente = crm.customerForChat(COMPANY, SISTEMA, { id: chat.id, phone: '5567999007002', name: 'Bruno Lima' });
+  const h = montar({ cliente: cliente.id });
+  await h.bot.start(chat, DEPT);
+  await responder(h.bot, chat, [...ATE_TELEFONE, 'sim', 'sim']);
+  assert.equal(pedido(chat.id).customer_id, cliente.id);
+
+  // daqui a 400 dias, o cliente estaria há mais de 6 meses sem atividade
+  const daquiA400Dias = Math.floor(Date.now() / 1000) + 400 * 86400;
+  const candidatos = () => lgpd.retentionCandidates(COMPANY, 6, daquiA400Dias).map((c) => c.id);
+  assert.ok(!candidatos().includes(cliente.id), 'conversa aberta: não anonimiza');
+
+  db.prepare("UPDATE chats SET status = 'fechada' WHERE id = ?").run(chat.id);
+  assert.ok(candidatos().includes(cliente.id), 'conversa fechada: entra no prazo de guarda');
 });

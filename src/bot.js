@@ -86,6 +86,14 @@ export const manutencao = createManutencao({
   queue: (chatId, deptId) => queue(chatId, deptId),
   menu: (chatId) => sendAuto(chatId, menuText()),
   forward: (jid, text) => wa.sendText(jid, text),
+  // ficha do cliente no CRM (a conversa do WhatsApp ou do site vira cliente, como já acontece no atendimento).
+  // Importado só na hora de usar: o módulo de clientes registra migrações e não pode carregar antes do módulo comercial.
+  cliente: async (chatId) => {
+    try {
+      const { customerForChat } = await import('./crm/customers.js');
+      return customerForChat(1, { type: 'system' }, getChat(chatId))?.id ?? null;
+    } catch (err) { console.error('Manutenção: ficha do cliente não ligada:', err.message); return null; }
+  },
 });
 
 // 🦁 Lion: cotação automática no setor escolhido em Comercial › Configurações (desligado por padrão)

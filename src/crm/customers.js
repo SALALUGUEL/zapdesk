@@ -2,6 +2,7 @@ import { db } from '../db.js';
 import { migration, hasColumn } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { digits, isCpf, isCnpj, normPhone, isEmail, isoDate, ValidationError } from '../core/validate.js';
+import { anonymizeHooks } from './hooks.js';
 
 // ---------------------------------------------------------------------------
 // CRM — cadastro unificado de clientes (pessoa física e jurídica).
@@ -17,7 +18,7 @@ export const OPP_STAGES = {
   negociacao: 'Negociação', ganho: 'Ganho', perdido: 'Perdido',
 };
 /** Funções chamadas ao anonimizar um cliente (ex.: LION DOCS apaga os arquivos). */
-export const anonymizeHooks = [];
+export { anonymizeHooks }; // o array fica em ./hooks.js (sem migrações), para não carregar este módulo antes da hora
 export const CHANNELS = ['whatsapp', 'email', 'instagram', 'messenger', 'telegram', 'site'];
 
 migration('004_crm', (d) => {
