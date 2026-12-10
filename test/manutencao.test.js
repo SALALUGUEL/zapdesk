@@ -207,16 +207,17 @@ test('se o carro não roda, o robô avisa para não usar o veículo e registra i
   assert.match(h.forwarded[0].text, /Pode rodar com segurança:\* não/);
 });
 
-test('quatro respostas que não entendo passam a conversa para um atendente, com o que já foi coletado', async () => {
+test('quatro respostas que não entendo voltam ao menu do robô, sem passar para a equipe, com o que já foi coletado', async () => {
   const h = montar();
   const chat = conversaWhatsApp();
   await h.bot.start(chat, DEPT);
   await responder(h.bot, chat, ['1', 'Barulho forte ao frear', 'sim']); // agora está na placa
   await responder(h.bot, chat, ['xx', 'ABC', '???', 'nada']);
-  assert.deepEqual(h.queued, [{ id: chat.id, deptId: DEPT.id }]);
-  assert.match(h.notes.at(-1), /não concluído \(parou em "placa"/);
+  assert.deepEqual(h.queued, []);
+  assert.deepEqual(h.menus, [chat.id]);
+  assert.match(h.notes.at(-1), /interrompido \(parou em "placa"/);
   assert.match(h.notes.at(-1), /categoria: Barulho/);
-  assert.match(h.sent.at(-1), /Vou encaminhar você para um atendente/);
+  assert.match(h.sent.at(-1), /voltar ao menu/);
   assert.equal(count(chat.id), 0);
   assert.equal(linhaManut(chat.id).manut_state, null);
 });

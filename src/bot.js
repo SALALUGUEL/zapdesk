@@ -115,6 +115,17 @@ export const lion = createLion({
     const c = getChat(chatId);
     if (c && c.bot_state === 'lion' && !c.assigned_to && c.status !== 'fechada') queue(chatId, c.department_id);
   },
+  // o Lion não consegue seguir (parado, desligado, sem veículo, erro...): o robô retoma pelo menu, sem passar para a equipe.
+  // O menu sai depois que a fila do Lion desta conversa termina: se o menu abrir o Lion de novo, ele não espera a si mesmo.
+  menu: (chatId) => {
+    updateChat(chatId, { bot_state: 'awaiting', department_id: null });
+    setImmediate(async () => {
+      try {
+        const af = flowAtivo();
+        await applyFlow(getChat(chatId), af, startFlow(af.flow, flowCtx()));
+      } catch (err) { console.error('Robô: falha ao voltar ao menu:', err); }
+    });
+  },
 });
 
 // ---------------- robô: LION FLOW publicado, ou o menu clássico (um setor por opção) ----------------

@@ -8,7 +8,7 @@ import path from 'node:path';
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'zapdesk-lion-'));
 
 let db, cat, ten, agent, chats, resv, lion;
-let sent = []; let notes = []; let released = []; let nextExtract = null;
+let sent = []; let notes = []; let released = []; let menus = []; let nextExtract = null;
 const CHAT = '5565988880000@s.whatsapp.net';
 const day = 86400;
 const ymd = (offsetDays) => new Date(Date.now() - 4 * 3600000 + offsetDays * day * 1000).toISOString().slice(0, 10);
@@ -38,9 +38,10 @@ before(async () => {
     aiOn: () => true,
     hold: (id, dept) => chats.updateChat(id, { bot_state: 'lion', department_id: dept, status: 'fila', assigned_to: null }),
     release: (id) => { released.push(id); chats.updateChat(id, { bot_state: null }); },
+    menu: (id) => { menus.push(id); chats.updateChat(id, { bot_state: 'awaiting' }); },
   });
 });
-beforeEach(() => { sent = []; notes = []; released = []; nextExtract = null; chats.updateChat(CHAT, { bot_state: null, assigned_to: null, status: 'fila' }); agent.endSession(CHAT); });
+beforeEach(() => { sent = []; notes = []; released = []; menus = []; nextExtract = null; chats.updateChat(CHAT, { bot_state: null, assigned_to: null, status: 'fila' }); agent.endSession(CHAT); });
 
 const slots = (o = {}) => ({ retirada_data: '', retirada_hora: '', devolucao_data: '', devolucao_hora: '', opcao_veiculo: 0, km: '', protecao: '', quer_atendente: false, confirmou: false, ...o });
 
@@ -109,12 +110,52 @@ test('atendente assumiu: o Lion sai calado', async () => {
   assert.equal(agent.hasSession(CHAT), false);
 });
 
-test('erro na IA: passa para atendente em vez de inventar', async () => {
+test('erro na IA: volta ao menu do robô em vez de inventar (sem passar para a equipe)', async () => {
   await lion.start(chat(), 1);
   nextExtract = new Error('falha de rede');
   assert.equal(await lion.handle(chat(), msg('quero alugar')), true);
   assert.match(last(), /não consegui entender/);
-  assert.deepEqual(released, [CHAT]);
+  assert.deepEqual(released, []);
+  assert.deepEqual(menus, [CHAT]);
+  assert.equal(agent.hasSession(CHAT), false);
+});
+
+test('conversa parada há mais de 3 horas: volta ao menu, sem fila', async () => {
+  await lion.start(chat(), 1);
+  db.prepare('UPDATE lion_sessions SET updated_at = ? WHERE chat_id = ?').run(Math.floor(Date.now() / 1000) - 4 * 3600, CHAT);
+  assert.equal(await lion.handle(chat(), msg('oi')), true);
+  assert.deepEqual(menus, [CHAT]);
+  assert.deepEqual(released, []);
+  assert.equal(agent.hasSession(CHAT), false);
+});
+
+test('Lion desligado no meio da cotação: volta ao menu, sem fila', async () => {
+  await lion.start(chat(), 1);
+  ten.setCompanySetting(1, 'lion_enabled', '0');
+  try {
+    assert.equal(await lion.handle(chat(), msg('oi')), true);
+  } finally { ten.setCompanySetting(1, 'lion_enabled', '1'); }
+  assert.deepEqual(menus, [CHAT]);
+  assert.deepEqual(released, []);
+});
+
+test('período acima de 90 dias: volta ao menu, sem passar para a equipe', async () => {
+  await lion.start(chat(), 1);
+  nextExtract = slots({ retirada_data: ymd(4), retirada_hora: '09:00', devolucao_data: ymd(120), devolucao_hora: '09:00' });
+  assert.equal(await lion.handle(chat(), msg('de hoje a quatro meses')), true);
+  assert.match(last(), /90 dias/);
+  assert.deepEqual(released, []);
+  assert.deepEqual(menus, [CHAT]);
+});
+
+test('conversa longa demais: volta ao menu depois do limite de mensagens', async () => {
+  await lion.start(chat(), 1);
+  for (let i = 0; i < 15; i++) {
+    nextExtract = slots();
+    await lion.handle(chat(), msg('hmm'));
+  }
+  assert.deepEqual(menus, [CHAT]);
+  assert.deepEqual(released, []);
 });
 
 test('áudio/foto: pede texto', async () => {

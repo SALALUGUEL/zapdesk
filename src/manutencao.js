@@ -207,18 +207,20 @@ export function createManutencao({ send, note, update, queue, menu, forward, cli
     return true;
   }
 
-  async function encaminharAtendente(chat, estado) {
+  // quatro respostas que o robô não entende: a conversa não vai para a equipe, volta para o menu do robô
+  async function voltarAoMenu(chat, estado) {
     limpar(chat.id);
     const coletado = Object.entries(estado.dados).map(([k, v]) => `${k}: ${v}`).join(' · ') || 'nada';
-    queue(chat.id, estado.deptId);
-    note(chat.id, `Agendamento de manutenção não concluído (parou em "${estado.passo}" após várias tentativas). Dados coletados: ${coletado}`);
-    await send(chat.id, 'Vou encaminhar você para um atendente. Aguarde um momento, por favor.');
+    update(chat.id, { bot_state: 'awaiting', department_id: null, status: 'fila', assigned_to: null });
+    note(chat.id, `Agendamento de manutenção interrompido (parou em "${estado.passo}" após várias tentativas). Dados coletados: ${coletado}`);
+    await send(chat.id, 'Não consegui entender as suas respostas, então vou voltar ao menu. Se quiser, escolha a opção de manutenção de novo.');
+    await menu(chat.id);
     return true;
   }
 
   async function errar(chat, estado, ctx) {
     estado.erros += 1;
-    if (estado.erros >= 4) return encaminharAtendente(chat, estado);
+    if (estado.erros >= 4) return voltarAoMenu(chat, estado);
     gravar(chat.id, estado);
     await send(chat.id, dica(estado.passo, ctx));
     return true;
