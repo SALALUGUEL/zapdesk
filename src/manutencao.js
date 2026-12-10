@@ -44,6 +44,16 @@ migration('016_manutencao_cliente', (d) => {
   d.exec('CREATE INDEX IF NOT EXISTS idx_maintenance_customer ON maintenance_requests (customer_id)');
 });
 
+// O agendamento fica dentro de um setor do menu principal (departments.parent_id), na segunda tela dele, e não na primeira.
+// Na primeira vez, vai para dentro do setor de frota, se houver um só ativo com esse nome. Depois disso, quem escolhe é o administrador.
+migration('017_setor_dentro_de', (d) => {
+  if (!hasColumn('departments', 'parent_id')) d.exec('ALTER TABLE departments ADD COLUMN parent_id INTEGER');
+  const manut = d.prepare('SELECT id FROM departments WHERE intake = ? AND parent_id IS NULL').get(INTAKE_MANUTENCAO);
+  if (!manut) return;
+  const frotas = d.prepare("SELECT id FROM departments WHERE parent_id IS NULL AND active = 1 AND id != ? AND LOWER(name) LIKE '%frota%'").all(manut.id);
+  if (frotas.length === 1) d.prepare('UPDATE departments SET parent_id = ? WHERE id = ?').run(frotas[0].id, manut.id);
+});
+
 // LGPD: ao anonimizar o cliente, a solicitação perde o que identifica a pessoa (nome, telefone, local, texto livre
 // e o vínculo com a conversa, que tem o número). Ficam protocolo, categoria, placa e km: histórico do veículo.
 anonymizeHooks.push((_companyId, customerId) => {

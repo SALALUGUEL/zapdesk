@@ -17,7 +17,7 @@ export const departments = (onlyActive = true) =>
   db.prepare(`SELECT * FROM departments ${onlyActive ? 'WHERE active = 1' : ''} ORDER BY position, id`).all();
 
 export function menuText() {
-  const list = departments().map((d) => `*${d.position}* - ${d.name}`).join('\n');
+  const list = departments().filter((d) => !d.parent_id).map((d) => `*${d.position}* - ${d.name}`).join('\n');
   return `${getSetting('menu_text') || ''}\n\n${list}`.trim();
 }
 
@@ -137,13 +137,29 @@ const flowCtx = () => ({
   direto: (deptId) => departments(false).find((d) => d.id === deptId)?.intake === INTAKE_MANUTENCAO,
 });
 
-/** Menu clássico: uma opção por setor ligado. Cada escolha abre o robô do setor, que oferece um atendente antes de encaminhar. */
+/** Bloco de um setor: o Lion (cotação), o agendamento de manutenção (começa direto) ou a fila, com a oferta de atendente. */
+function blocoDoSetor(d) {
+  if (d.id === lionSettings().department_id) return { type: 'lion', department_id: d.id };
+  return { type: 'queue', text: d.intake === INTAKE_MANUTENCAO ? '' : `Você escolheu o setor *${d.name}*.`, department_id: d.id };
+}
+
+/** Menu clássico: uma opção por setor ligado na primeira tela. Um setor com setores dentro dele (ex.: Frota › Agendar manutenção)
+ *  abre uma segunda tela com essas opções, "Outro assunto" (o robô oferece um atendente) e "Voltar ao menu principal". */
 function menuClassico() {
+  const ativos = departments();
   const nodes = { inicio: { type: 'menu', text: getSetting('menu_text') || '', options: [], invalid_text: 'Não entendi. Por favor, responda só com o número do setor.' } };
-  for (const d of departments()) {
+  for (const d of ativos.filter((x) => !x.parent_id)) {
+    const dentro = ativos.filter((x) => x.parent_id === d.id);
     const id = `setor_${d.id}`;
-    if (d.id === lionSettings().department_id) nodes[id] = { type: 'lion', department_id: d.id };
-    else nodes[id] = { type: 'queue', text: d.intake === INTAKE_MANUTENCAO ? '' : `Você escolheu o setor *${d.name}*.`, department_id: d.id };
+    if (dentro.length) {
+      nodes[id] = { type: 'menu', text: `Você escolheu o setor *${d.name}*. O que você precisa?`, invalid_text: 'Não entendi. Responda só com o número da opção.', options: [
+        ...dentro.map((c, i) => ({ key: String(i + 1), label: c.name, goto: `setor_${c.id}` })),
+        { key: String(dentro.length + 1), label: 'Outro assunto', goto: `${id}_outro` },
+        { key: '0', label: 'Voltar ao menu principal', goto: 'inicio' },
+      ] };
+      nodes[`${id}_outro`] = { type: 'queue', text: '', department_id: d.id }; // sem texto: só a oferta de atendente
+      for (const c of dentro) nodes[`setor_${c.id}`] = blocoDoSetor(c);
+    } else nodes[id] = blocoDoSetor(d);
     nodes.inicio.options.push({ key: String(d.position), label: d.name, goto: id });
   }
   return { start: 'inicio', nodes };

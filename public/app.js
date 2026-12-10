@@ -1637,21 +1637,27 @@ function fillBot(s) {
   renderDepts();
 }
 function renderDepts() {
-  $('#deptList').innerHTML = (state.departments || []).map((d) => `
+  const deps = state.departments || [];
+  $('#deptList').innerHTML = deps.map((d) => `
     <li><span class="num">${d.position}</span><input type="text" value="${esc(d.name)}" data-dept-name="${d.id}" />
       <label class="check"><input type="checkbox" data-dept-active="${d.id}" ${d.active ? 'checked' : ''}/> ativo</label>
-      <select data-dept-intake="${d.id}" title="O que acontece quando o cliente escolhe este setor"><option value="">Atendimento normal</option><option value="manutencao" ${d.intake === 'manutencao' ? 'selected' : ''}>Agendar manutenção</option></select></li>`).join('');
+      <select data-dept-intake="${d.id}" title="O que acontece quando o cliente escolhe este setor"><option value="">Atendimento normal</option><option value="manutencao" ${d.intake === 'manutencao' ? 'selected' : ''}>Agendar manutenção</option></select>
+      <select data-dept-parent="${d.id}" title="Em que tela do robô este setor aparece">
+        <option value="">Na primeira tela</option>
+        ${deps.filter((p) => p.id !== d.id && !p.parent_id).map((p) => `<option value="${p.id}" ${d.parent_id === p.id ? 'selected' : ''}>Dentro de ${esc(p.name)}</option>`).join('')}
+      </select></li>`).join('');
   updateMenuPreview();
 }
 function updateMenuPreview() {
-  const list = (state.departments || []).filter((d) => d.active).map((d) => `*${d.position}* - ${d.name}`).join('\n');
+  const list = (state.departments || []).filter((d) => d.active && !d.parent_id).map((d) => `*${d.position}* - ${d.name}`).join('\n');
   $('#menuPreview').innerHTML = fmt(`${$('#botForm').menu_text.value}\n\n${list}`);
 }
 $('#botForm').menu_text.addEventListener('input', updateMenuPreview);
 $('#deptList').addEventListener('change', (e) => action(async () => {
-  const id = e.target.dataset.deptName || e.target.dataset.deptActive || e.target.dataset.deptIntake;
+  const id = e.target.dataset.deptName || e.target.dataset.deptActive || e.target.dataset.deptIntake || e.target.dataset.deptParent;
   if (!id) return;
-  const body = e.target.dataset.deptName ? { name: e.target.value } : e.target.dataset.deptIntake ? { intake: e.target.value } : { active: e.target.checked };
+  const body = e.target.dataset.deptName ? { name: e.target.value } : e.target.dataset.deptIntake ? { intake: e.target.value }
+    : e.target.dataset.deptParent ? { parent_id: e.target.value ? Number(e.target.value) : null } : { active: e.target.checked };
   state.departments = await api(`/api/departments/${id}`, { method: 'PATCH', body });
   renderDepts();
 }));

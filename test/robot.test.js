@@ -336,3 +336,56 @@ test('fora do horário: o robô segue atendendo, e quem pede um atendente é avi
     setSetting('msg_after_hours', antes.a);
   }
 });
+
+test('Agendar manutenção fica dentro de Frota: a primeira tela não mostra, e a segunda tela de Frota oferece o agendamento', async () => {
+  // Frota no menu principal, com o agendamento de manutenção dentro dele (um nível só)
+  db.prepare("INSERT INTO departments (id, name, position, active, parent_id, intake) VALUES (4, 'Frota', 4, 1, NULL, NULL), (5, 'Agendar manutenção', 5, 1, 4, 'manutencao')").run();
+  try {
+    // o modelo do editor tem a mesma segunda tela
+    const modelo = store.templateCurrentMenu();
+    assert.deepEqual(modelo.nodes.inicio.options.map((o) => o.label), ['Locação', 'Vendas', 'Suporte', 'Frota']);
+    assert.deepEqual(modelo.nodes.setor_4.options.map((o) => o.label), ['Agendar manutenção', 'Outro assunto', 'Voltar ao menu principal']);
+    assert.deepEqual(store.validateDraft(modelo).errors, []);
+
+    // menu clássico, pelo chat do site
+    const v = visitor('Pedro Visitante');
+    say(v, 'oi');
+    const [menu] = await resposta(v);
+    assert.match(menu, /\*4\* - Frota/);
+    assert.doesNotMatch(menu, /Agendar manutenção/, 'o agendamento não aparece na primeira tela');
+    say(v, '4');
+    const [segunda] = await resposta(v);
+    assert.match(segunda, /O que você precisa/);
+    assert.match(segunda, /\*1\* - Agendar manutenção/);
+    assert.match(segunda, /\*2\* - Outro assunto/);
+    assert.match(segunda, /\*0\* - Voltar ao menu principal/);
+    say(v, '2');
+    const [oferta] = await resposta(v);
+    assert.match(oferta, /Quer falar com um atendente/);
+    assert.equal(linha(v).department_id, null, 'antes do SIM a conversa não vai para o setor');
+    say(v, 'não');
+    const [tudo, volta] = await resposta(v);
+    assert.match(tudo, /Tudo bem/);
+    assert.match(volta, /\*4\* - Frota/, 'NÃO volta ao menu principal');
+
+    // "Agendar manutenção" na segunda tela: o robô de manutenção começa na hora
+    say(v, '4');
+    await resposta(v);
+    say(v, '1');
+    const [pergunta] = await resposta(v);
+    assert.match(pergunta, /Qual é o problema\?/);
+    assert.equal(linha(v).department_id, setorId('Agendar manutenção'));
+
+    // "0" na segunda tela volta ao menu principal
+    const w = visitor('Rosa Visitante');
+    say(w, 'oi');
+    await resposta(w);
+    say(w, '4');
+    await resposta(w);
+    say(w, '0');
+    const [inicio] = await resposta(w);
+    assert.match(inicio, /\*4\* - Frota/);
+  } finally {
+    db.prepare('DELETE FROM departments WHERE id IN (4, 5)').run();
+  }
+});

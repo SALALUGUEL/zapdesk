@@ -856,6 +856,18 @@ app.post('/api/departments', auth, admin, (req, res) => {
 });
 app.patch('/api/departments/:id', auth, admin, (req, res) => {
   const { name, active, position } = req.body || {};
+  // dentro de qual setor do menu principal ele aparece (na segunda tela dele). Só um nível: quem tem setores dentro não fica dentro de outro
+  if (req.body?.parent_id !== undefined) {
+    const id = Number(req.params.id);
+    const pai = req.body.parent_id === null || req.body.parent_id === '' ? null : Number(req.body.parent_id);
+    if (pai !== null) {
+      const p = Number.isInteger(pai) && pai !== id ? db.prepare('SELECT parent_id FROM departments WHERE id = ?').get(pai) : null;
+      if (!p) return res.status(400).json({ error: 'Escolha um setor do menu principal' });
+      if (p.parent_id) return res.status(400).json({ error: 'Esse setor já está dentro de outro. Só há um nível de setores' });
+      if (db.prepare('SELECT 1 FROM departments WHERE parent_id = ?').get(id)) return res.status(400).json({ error: 'Este setor tem outros setores dentro dele' });
+    }
+    db.prepare('UPDATE departments SET parent_id = ? WHERE id = ?').run(pai, id);
+  }
   if (name !== undefined && String(name).trim()) db.prepare('UPDATE departments SET name = ? WHERE id = ?').run(String(name).trim(), req.params.id);
   if (active !== undefined) db.prepare('UPDATE departments SET active = ? WHERE id = ?').run(active ? 1 : 0, req.params.id);
   if (Number.isInteger(position) && position > 0) db.prepare('UPDATE departments SET position = ? WHERE id = ?').run(position, req.params.id);

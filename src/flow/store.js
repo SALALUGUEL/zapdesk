@@ -43,18 +43,27 @@ migration('007_flows', (d) => {
 });
 
 const now = () => Math.floor(Date.now() / 1000);
-const departments = () => db.prepare('SELECT id, name, position, active FROM departments ORDER BY position, id').all();
+const departments = () => db.prepare('SELECT * FROM departments ORDER BY position, id').all(); // todas as colunas (parent_id: setor que fica dentro de outro)
 
 // ---------- modelos ----------
 
-/** O menu clássico de hoje, convertido em fluxo (mesmo comportamento). */
+/** O menu clássico de hoje, convertido em fluxo (mesmo comportamento). Um setor com setores dentro abre a segunda tela. */
 export function templateCurrentMenu() {
   const deps = departments().filter((d) => d.active);
   const nodes = {}; const root = 'inicio';
   nodes[root] = { type: 'menu', title: 'Menu principal', text: getSetting('menu_text') || 'Olá! Digite o número do setor:', options: [], invalid_text: 'Não entendi. Por favor, responda só com o número do setor.' };
-  for (const d of deps) {
+  for (const d of deps.filter((x) => !x.parent_id)) {
     const q = `setor_${d.id}`;
-    nodes[q] = { type: 'queue', title: `Fila: ${d.name}`, text: `Você escolheu o setor *${d.name}*.`, department_id: d.id };
+    const dentro = deps.filter((x) => x.parent_id === d.id);
+    if (dentro.length) {
+      nodes[q] = { type: 'menu', title: `Setor: ${d.name}`, text: `Você escolheu o setor *${d.name}*. O que você precisa?`, invalid_text: 'Não entendi. Responda só com o número da opção.', options: [
+        ...dentro.map((c, i) => ({ key: String(i + 1), label: c.name, goto: `setor_${c.id}` })),
+        { key: String(dentro.length + 1), label: 'Outro assunto', goto: `${q}_outro` },
+        { key: '0', label: 'Voltar ao menu principal', goto: root },
+      ] };
+      nodes[`${q}_outro`] = { type: 'queue', title: `Fila: ${d.name}`, text: '', department_id: d.id };
+      for (const c of dentro) nodes[`setor_${c.id}`] = { type: 'queue', title: `Fila: ${c.name}`, text: `Você escolheu o setor *${c.name}*.`, department_id: c.id };
+    } else nodes[q] = { type: 'queue', title: `Fila: ${d.name}`, text: `Você escolheu o setor *${d.name}*.`, department_id: d.id };
     nodes[root].options.push({ key: String(d.position), label: d.name, goto: q });
   }
   return { start: root, nodes };
