@@ -23,6 +23,7 @@ import { bus, recordMessage, importHistoryMessage } from './chats.js';
 import { isWebChat, webSend } from './webchat.js';
 import { db } from './db.js';
 import { useSafeAuthState } from './wa-auth.js';
+import { registroSaude, hooksDeLog } from './saude-whatsapp.js';
 
 const AUTH_DIR = path.join(DATA_DIR, 'whatsapp-auth');
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -30,7 +31,7 @@ const MEDIA_DIR = path.join(DATA_DIR, 'media');
 const PROXY = process.env.HTTPS_PROXY || process.env.https_proxy;
 const proxyAgent = PROXY ? new HttpsProxyAgent(PROXY) : undefined; // conexão do WhatsApp
 if (PROXY) setGlobalDispatcher(new EnvHttpProxyAgent()); // download/envio de fotos, áudios e arquivos
-const logger = pino({ level: process.env.WA_LOG_LEVEL || 'warn' });
+const logger = pino({ level: process.env.WA_LOG_LEVEL || 'warn', hooks: hooksDeLog(registroSaude) }); // conta falhas de descriptografia (relatório de saúde)
 
 let sock = null;
 let state = { status: 'desconectado', qr: null, me: null };
@@ -163,6 +164,7 @@ export async function startWhatsApp() {
     }
     if (u.connection === 'open') {
       setState({ status: 'conectado', qr: null, me: sock.user?.id?.split(':')[0] || null });
+      registroSaude.abriu();
       authStore.backupCreds().catch((err) => logger.warn({ err }, 'falha ao copiar a sessão'));
       // Depois de reiniciar, manda a chave dos grupos de novo para todos (quem trocou de celular volta a receber)
       try {
@@ -174,6 +176,7 @@ export async function startWhatsApp() {
       if (stopping) return; // servidor desligando: não reconecta
       const code = u.lastDisconnect?.error?.output?.statusCode;
       const lastClose = { code: code || null, reason: CLOSE_REASON[code] || u.lastDisconnect?.error?.message || 'desconhecido', at: Math.floor(Date.now() / 1000) };
+      registroSaude.queda(lastClose);
       logger.warn({ code, err: u.lastDisconnect?.error?.message }, 'WhatsApp desconectou');
       await authStore.flush().catch(() => {});
       if (code === DisconnectReason.loggedOut) {

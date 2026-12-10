@@ -106,6 +106,22 @@ async function dropboxUpload(file, name) {
   if (!r.ok) throw new Error(`Falha ao enviar para o Dropbox (${r.status}: ${(await r.text()).slice(0, 200)})`);
 }
 
+/** Grava um texto no Dropbox (sobrescreve o arquivo). Devolve false se o Dropbox não estiver conectado. */
+export async function dropboxEnviarTexto(caminho, texto) {
+  if (!dropboxConnected()) return false;
+  const token = await dropboxAccessToken();
+  // o cabeçalho só aceita ASCII: acentos e emojis viram \uXXXX
+  const arg = JSON.stringify({ path: String(caminho).normalize('NFC'), mode: 'overwrite', mute: true })
+    .replace(/[^\x00-\x7f]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+  const r = await fetch(DBX_UPLOAD, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream', 'Dropbox-API-Arg': arg },
+    body: Buffer.from(String(texto), 'utf8'),
+  });
+  if (!r.ok) throw new Error(`Falha ao enviar para o Dropbox (${r.status}: ${(await r.text()).slice(0, 200)})`);
+  return true;
+}
+
 // ---------- rotina ----------
 let running = false;
 

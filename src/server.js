@@ -16,6 +16,7 @@ import * as push from './push.js';
 import * as team from './team.js';
 import * as bot from './bot.js';
 import * as backup from './backup.js';
+import { agendarRelatorio, caminhoRelatorio, relatorioSaude } from './saude-whatsapp.js';
 import { report } from './reports.js';
 import * as supervisor from './supervisor.js';
 import * as privacy from './privacy.js';
@@ -789,6 +790,13 @@ const healthTick = () => {
 };
 setTimeout(healthTick, 5 * 60 * 1000).unref();
 setInterval(healthTick, 10 * 60 * 1000).unref();
+
+// Relatório de saúde do WhatsApp para o Dropbox (ver src/saude-whatsapp.js)
+agendarRelatorio({
+  gerar: () => relatorioSaude({ banco: db, estado: wa.getState(), fuso: getSetting('timezone') || 'America/Cuiaba' }),
+  enviar: backup.dropboxEnviarTexto,
+  caminho: caminhoRelatorio(process.env.DROPBOX_PASTA_DIAGNOSTICO),
+});
 
 // Chat do site (público) e seus ajustes (administrador)
 mountWebchat(app);
