@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SAL Aluguel de Carros | Locação e terceirização de frota em Várzea Grande e Cuiabá - MT</title>
+  <meta name="description" content="Aluguel de carros, pick-ups, vans, ônibus e veículos blindados em Várzea Grande e Cuiabá (MT). Terceirização de frota para empresas desde 2007. Reserve pelo WhatsApp.">
+  <meta property="og:title" content="SAL Aluguel de Carros">
+  <meta property="og:description" content="Locação de veículos e terceirização de frota em Mato Grosso desde 2007.">
+  <meta property="og:image" content="assets/img/sal-separado.png">
+  <meta property="og:locale" content="pt_BR">
+  <meta name="theme-color" content="#b72126">
+  <link rel="icon" href="assets/img/iconlogo_1.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;0,800;0,900;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/site.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "AutoRental",
+    "name": "SAL Aluguel de Carros",
+    "url": "https://www.aluguenasal.com.br",
+    "logo": "https://www.aluguenasal.com.br/assets/img/sal-separado.png",
+    "telephone": "+55 65 3626-1030",
+    "email": "comercial@aluguenasal.com.br",
+    "foundingDate": "2007",
+    "address": {
+      "@type": "PostalAddress",
+      "streetAddress": "Av. Dom Orlando Chaves, 99 - Ponte Nova",
+      "addressLocality": "Várzea Grande",
+      "addressRegion": "MT",
+      "addressCountry": "BR"
+    },
+    "openingHours": ["Mo-Fr 08:00-18:00", "Sa 08:00-12:00"],
+    "sameAs": ["https://www.facebook.com/SAL.ALUGUEL.DE.CARROS", "https://www.instagram.com/sal.aluguel"]
+  }
+  </script>
+</head>
+<body>
+
+
+  <div class="topbar">
+    <div class="container">
+      <div>Seg a sex 08h–18h · Sáb 08h–12h · <a href="tel:+556536261030">(65) 3626-1030</a></div>
+      <div class="redes">
+        <a href="https://www.instagram.com/sal.aluguel" target="_blank" rel="noopener">Instagram</a>
+        <a href="https://www.facebook.com/SAL.ALUGUEL.DE.CARROS" target="_blank" rel="noopener">Facebook</a>
+        <a href="mailto:comercial@aluguenasal.com.br">comercial@aluguenasal.com.br</a>
+      </div>
+    </div>
+  </div>
+
+  <header class="site">
+    <div class="container">
+      <a class="logo" href="index.html" aria-label="SAL Aluguel de Carros — início">
+        <img class="logo-oficial" src="assets/img/logo-sal-leao.jpg" alt="SAL Aluguel de Carros" width="640" height="395">
+      </a>
+      <button class="menu-toggle" aria-label="Abrir menu" aria-expanded="false"><span></span><span></span><span></span></button>
+      <nav class="menu" aria-label="Menu principal">
+        <ul>
+          <li><a href="index.html" aria-current="page">Home</a></li>
+          <li><a href="institucional.html">Institucional</a></li>
+          <li><a href="index.html#frota">Frota</a></li>
+          <li><a href="index.html#empresas">Para empresas</a></li>
+          <li><a href="index.html#depoimentos">Depoimentos</a></li>
+          <li><a href="index.html#contato">Contato</a></li>
+          <li><a class="btn-reservar" href="reservar.html">Reservar</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- HERO + reserva rápida -->
+    <section class="hero">
+      <div class="slides" aria-hidden="true">
+        <img class="ativo" src="assets/img/liberte-se.jpg" alt="">
+        <img src="assets/img/conforto-2.jpg" alt="">
+        <img src="assets/img/viaje-3.jpg" alt="">
+      </div>
+      <div class="container">
+        <div>
+          <h1>Alugue sem perrengue.<br><em>Liberte-se</em> com a SAL.</h1>
+          <p class="lead">Carros, pick-ups, vans, ônibus e blindados para você e sua empresa em Várzea Grande e Cuiabá. Frota nova e atendimento de verdade, desde 2007.</p>
+          <div class="selos">
+            <span>Frota nova</span>
+            <span>Atendimento personalizado</span>
+            <span>Blindados nível III-A</span>
+          </div>
+        </div>
+
+        <form class="card-reserva" data-tipo="reserva-rapida" data-reserva>
+          <h2>Alugue um carro</h2>
+          <p class="sub">Retirada em Várzea Grande – MT</p>
+          <div class="campos">
+            <div>
+              <label for="r-data-ret">Retirada</label>
+              <input id="r-data-ret" type="date" name="data_retirada" required data-min-hoje>
+            </div>
+            <div>
+              <label for="r-hora-ret">Hora</label>
+              <input id="r-hora-ret" type="time" name="hora_retirada" value="09:00" required>
+            </div>
+            <div>
+              <label for="r-data-dev">Devolução</label>
+              <input id="r-data-dev" type="date" name="data_devolucao" required data-min-hoje>
+            </div>
+            <div>
+              <label for="r-hora-dev">Hora</label>
+              <input id="r-hora-dev" type="time" name="hora_devolucao" value="09:00" required>
+            </div>
+            <div class="full">
+              <label for="r-cat">Categoria</label>
+              <select id="r-cat" name="categoria">
+                <option value="">Sem preferência</option>
+                <option>Econômico</option>
+                <option>Intermediário / Sedan</option>
+                <option>SUV / Executivo</option>
+                <option>Pick-up</option>
+                <option>Van / Micro-ônibus / Ônibus</option>
+                <option>Blindado</option>
+              </select>
+            </div>
+            <div class="full">
+              <label for="r-cupom">Cupom promocional (opcional)</label>
+              <input id="r-cupom" type="text" name="cupom" autocomplete="off">
+            </div>
+          </div>
+          <button class="btn btn-primario btn-bloco" type="submit">Continuar reserva</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Números -->
+    <section class="numeros" aria-label="A SAL em números">
+      <div class="container">
+        <div><strong data-anos-experiencia>19</strong><span>anos de experiência</span></div>
+        <div><strong>2007</strong><span>fundada em Cuiabá</span></div>
+        <div><strong>MT</strong><span>filiais em Mato Grosso</span></div>
+        <div><strong>III-A</strong><span>blindados autorizados</span></div>
+      </div>
+    </section>
+
+    <!-- Institucional -->
+    <section class="secao" id="institucional">
+      <div class="container institucional">
+        <div class="revelar">
+          <div class="cabecalho" style="text-align:left;margin:0 0 20px">
+            <span class="tag" style="display:block">Institucional</span>
+            <h2>Uma empresa buscando o melhor <span>para você</span></h2>
+          </div>
+          <p>A SAL Aluguel de Carros é uma empresa brasileira especializada em aluguel de veículos e em <strong>terceirização de frota (sistema fleet)</strong>. Fundada em 2007 em Cuiabá (MT), hoje tem matriz em Várzea Grande e filiais em Mato Grosso.</p>
+          <p>Desde o início, o foco é ser a solução em transporte com atendimento personalizado, reduzindo o custo de locomoção do cliente: do estudo de mercado antes de comprar cada veículo, pensando na revenda e na depreciação, até a durabilidade e a facilidade de manutenção.</p>
+          <ul class="lista-check">
+            <li>Veículos de passeio, executivos e pick-ups</li>
+            <li>Vans, micro-ônibus e ônibus para passageiros e cargas</li>
+            <li>Autorizada pelo Exército Brasileiro a alugar blindados (nível III-A)</li>
+          </ul>
+          <a class="btn btn-primario" href="institucional.html">Saiba mais sobre nós</a>
+        </div>
+        <div class="foto revelar">
+          <img src="assets/img/teste2.png" alt="Atendente da SAL entregando a chave do carro" width="620" height="610" loading="lazy">
+        </div>
+      </div>
+    </section>
+
+    <!-- Frota -->
+    <section class="secao cinza" id="frota">
+      <div class="container">
+        <div class="cabecalho revelar">
+          <span class="tag">Frota</span>
+          <h2>Qualidade e eficiência <span>em cada categoria</span></h2>
+          <p>Sempre com frota nova, a SAL tem a proposta que melhor se encaixa no seu perfil: diária, mensal ou veículo por assinatura.</p>
+        </div>
+        <div class="grade">
+          <article class="card revelar">
+            <div class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M5 17a2 2 0 1 0 4 0M15 17a2 2 0 1 0 4 0M3 17v-4l2-5h12l3 5v4"/><path d="M5 12h15"/></svg></div>
+            <h3>Econômico</h3>
+            <p>Compactos econômicos para o dia a dia na cidade, com baixo consumo e fácil de estacionar.</p>
+          </article>
+          <article class="card revelar">
+            <div class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16v-3l2.5-5h11L20 12l1 1v3H3z"/><circle cx="7" cy="16.5" r="1.8"/><circle cx="17" cy="16.5" r="1.8"/><path d="M6 12h14"/></svg></div>
+            <h3>Intermediário e Sedan</h3>
+            <p>Mais espaço e conforto para viagens e para quem roda bastante, com porta-malas maior.</p>
+          </article>
+          <article class="card revelar">
+            <div class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16V11l2-4h13l3 4v5H3z"/><circle cx="7" cy="16.5" r="1.8"/><circle cx="17" cy="16.5" r="1.8"/><path d="M3 11h18M10 7v4"/></svg></div>
+            <h3>SUV e Executivo</h3>
+            <p>Veículos executivos e SUVs para quem precisa de presença, conforto e segurança.</p>
+          </article>
+          <article class="card revelar">
+            <div class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 16v-4h9V7h5l3 5h3v4H2z"/><circle cx="6.5" cy="16.5" r="1.8"/><circle cx="17.5" cy="16.5" r="1.8"/></svg></div>
+            <h3>Pick-up</h3>
+            <p>Pick-ups para o campo, obras e operações que exigem força e robustez.</p>
+          </article>
+          <article class="card revelar">
+            <div class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="11" rx="2"/><circle cx="7" cy="17" r="1.8"/><circle cx="17" cy="17" r="1.8"/><path d="M2 10h20M8 5v5M14 5v5"/></svg></div>
+            <h3>Vans, micro-ônibus e ônibus</h3>
+            <p>Transporte de passageiros e cargas para empresas, eventos e excursões.</p>
+          </article>
+          <article class="card revelar">
+            <div class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg></div>
+            <h3>Blindados nível III-A</h3>
+            <p>Somos autorizados pelo Exército Brasileiro a alugar veículos blindados.</p>
+          </article>
+        </div>
+        <p style="text-align:center;margin-top:36px">
+          <a class="btn btn-amarelo" href="https://wa.me/556536261030?text=Ol%C3%A1!%20Gostaria%20de%20saber%20os%20valores%20de%20loca%C3%A7%C3%A3o." target="_blank" rel="noopener">Consultar valores no WhatsApp</a>
+        </p>
+      </div>
+    </section>
+
+    <!-- Para empresas -->
+    <section class="secao" id="empresas">
+      <div class="container">
+        <div class="cabecalho revelar">
+          <span class="tag">Para empresas</span>
+          <h2>Terceirize sua frota <span>e reduza custos</span></h2>
+          <p>Cuidamos dos veículos para sua empresa cuidar do negócio. Administrar frota com eficiência e qualidade é o foco dos nossos esforços.</p>
+        </div>
+        <div class="grade">
+          <article class="card revelar">
+            <div class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div>
+            <h3>Sem imobilizar capital</h3>
+            <p>Nada de comprar veículos, arcar com depreciação ou se preocupar com revenda. Você paga só pelo uso.</p>
+          </article>
+          <article class="card revelar">
+            <div class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9l-3.8 3.8z"/></svg></div>
+            <h3>Manutenção por nossa conta</h3>
+            <p>Revisões e manutenção preventiva planejadas, com frota sempre nova e em dia.</p>
+          </article>
+          <article class="card revelar">
+            <div class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8M8 9h2"/></svg></div>
+            <h3>Gestão simplificada</h3>
+            <p>Faturamento mensal, controle de multas e um atendimento dedicado para a sua conta.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Faixa CTA -->
+    <section class="faixa-cta">
+      <img class="mascote" src="assets/img/iconlogo_1.png" alt="" aria-hidden="true">
+      <div class="container">
+        <div>
+          <h2>Conheça as vantagens do <span>carro por assinatura</span></h2>
+          <p>Ligue agora para (65) 3626-1030 e confira os planos disponíveis.</p>
+        </div>
+        <div class="acoes">
+          <a class="btn btn-amarelo" href="tel:+556536261030">Ligar agora</a>
+          <a class="btn btn-contorno" href="reservar.html">Fazer reserva</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Depoimentos -->
+    <section class="secao cinza" id="depoimentos">
+      <div class="container">
+        <div class="cabecalho revelar">
+          <span class="tag">Depoimentos</span>
+          <h2>Quem aluga <span>recomenda</span></h2>
+        </div>
+        <div class="grade grade-4">
+          <figure class="depo revelar">
+            <div class="estrelas" aria-label="5 estrelas">★★★★★</div>
+            <blockquote>“Melhor empresa de aluguel de automóvel. Foi maravilhoso! Nota 10.”</blockquote>
+            <figcaption class="quem"><span class="avatar">D</span><div><strong>Diego Vieira</strong><small>Cuiabá (MT)</small></div></figcaption>
+          </figure>
+          <figure class="depo revelar">
+            <div class="estrelas" aria-label="5 estrelas">★★★★★</div>
+            <blockquote>“As melhores ofertas e preços.”</blockquote>
+            <figcaption class="quem"><span class="avatar">L</span><div><strong>Lara Vieira</strong><small>Cuiabá (MT)</small></div></figcaption>
+          </figure>
+          <figure class="depo revelar">
+            <div class="estrelas" aria-label="5 estrelas">★★★★★</div>
+            <blockquote>“Empresa 100% recomendável.”</blockquote>
+            <figcaption class="quem"><span class="avatar">E</span><div><strong>Edina de Paula</strong><small>Blumenau (SC)</small></div></figcaption>
+          </figure>
+          <figure class="depo revelar">
+            <div class="estrelas" aria-label="5 estrelas">★★★★★</div>
+            <blockquote>“Melhor custo-benefício do mercado.”</blockquote>
+            <figcaption class="quem"><span class="avatar">M</span><div><strong>Maria Cecília</strong><small>Curitiba (PR)</small></div></figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- Contato -->
+    <section class="secao" id="contato">
+      <div class="container">
+        <div class="cabecalho revelar">
+          <span class="tag">Contato</span>
+          <h2>Fale com a <span>SAL</span></h2>
+          <p>Mande sua mensagem e nossa equipe responde rapidinho.</p>
+        </div>
+        <div class="contato">
+          <div class="info-contato revelar">
+            <div class="item">
+              <div class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg></div>
+              <div><strong>Telefone e WhatsApp</strong><a href="tel:+556536261030">(65) 3626-1030</a></div>
+            </div>
+            <div class="item">
+              <div class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/></svg></div>
+              <div><strong>E-mail</strong><a href="mailto:comercial@aluguenasal.com.br">comercial@aluguenasal.com.br</a></div>
+            </div>
+            <div class="item">
+              <div class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></div>
+              <div><strong>Endereço</strong><span>Av. Dom Orlando Chaves, 99<br>Ponte Nova · Várzea Grande – MT</span></div>
+            </div>
+            <div class="item">
+              <div class="icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
+              <div><strong>Horário</strong><span>Seg a sex 08h às 18h<br>Sábado 08h às 12h</span></div>
+            </div>
+            <div class="mapa">
+              <iframe title="Mapa da SAL Aluguel de Carros" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+                src="https://www.google.com/maps?q=Av.+Dom+Orlando+Chaves,+99,+Ponte+Nova,+V%C3%A1rzea+Grande+-+MT&output=embed"></iframe>
+            </div>
+          </div>
+
+          <form class="form-card revelar" data-tipo="contato">
+            <div class="campos">
+              <div class="full">
+                <label for="c-nome">Nome</label>
+                <input id="c-nome" name="nome" type="text" autocomplete="name" required>
+              </div>
+              <div>
+                <label for="c-email">E-mail</label>
+                <input id="c-email" name="email" type="email" autocomplete="email">
+              </div>
+              <div>
+                <label for="c-tel">Telefone / WhatsApp</label>
+                <input id="c-tel" name="telefone" type="tel" autocomplete="tel" placeholder="(65) 90000-0000" required>
+              </div>
+              <div class="full">
+                <label for="c-assunto">Assunto</label>
+                <select id="c-assunto" name="assunto">
+                  <option>Aluguel de veículo</option>
+                  <option>Terceirização de frota para empresa</option>
+                  <option>Carro por assinatura</option>
+                  <option>Vans e ônibus</option>
+                  <option>Outro assunto</option>
+                </select>
+              </div>
+              <div class="full">
+                <label for="c-msg">Mensagem</label>
+                <textarea id="c-msg" name="mensagem" required></textarea>
+              </div>
+            </div>
+            <button class="btn btn-primario btn-bloco" type="submit">Enviar mensagem</button>
+            <div class="aviso" role="status"></div>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site">
+    <div class="container">
+      <div class="grid">
+        <div>
+          <img class="logo-rodape" src="assets/img/sal-separado.png" alt="SAL Aluguel de Carros" width="106" height="60" loading="lazy">
+          <p>Locação de veículos e terceirização de frota em Mato Grosso desde 2007.</p>
+        </div>
+        <div>
+          <h4>Navegação</h4>
+          <ul>
+            <li><a href="institucional.html">Institucional</a></li>
+            <li><a href="index.html#frota">Frota</a></li>
+            <li><a href="index.html#empresas">Para empresas</a></li>
+            <li><a href="reservar.html">Reservar</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Atendimento</h4>
+          <ul>
+            <li><a href="tel:+556536261030">(65) 3626-1030</a></li>
+            <li><a href="mailto:comercial@aluguenasal.com.br">comercial@aluguenasal.com.br</a></li>
+            <li>Seg a sex 08h–18h</li>
+            <li>Sáb 08h–12h</li>
+          </ul>
+        </div>
+        <div>
+          <h4>Redes sociais</h4>
+          <ul>
+            <li><a href="https://www.instagram.com/sal.aluguel" target="_blank" rel="noopener">Instagram</a></li>
+            <li><a href="https://www.facebook.com/SAL.ALUGUEL.DE.CARROS" target="_blank" rel="noopener">Facebook</a></li>
+            <li><a href="https://twitter.com/salveiculo_" target="_blank" rel="noopener">X (Twitter)</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="base">
+        <span>© <span data-ano>2026</span> SAL Aluguel de Carros. Todos os direitos reservados.</span>
+        <span>Várzea Grande – MT</span>
+      </div>
+    </div>
+  </footer>
+
+  <a class="whatsapp-flutuante" href="https://wa.me/556536261030?text=Ol%C3%A1!%20Vim%20pelo%20site%20da%20SAL." target="_blank" rel="noopener" aria-label="Falar no WhatsApp">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 14.4c-.3-.1-1.8-.9-2-1-.3-.1-.5-.1-.7.1-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-.3-.1-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.4-.5c.2-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.9-2.2c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.3-.7.3-1.3.2-1.4-.1-.2-.3-.3-.6-.4zM12 21.8c-1.8 0-3.5-.5-5-1.4l-.4-.2-3.7 1 1-3.6-.2-.4A9.8 9.8 0 0 1 2.2 12C2.2 6.6 6.6 2.2 12 2.2c2.6 0 5.1 1 6.9 2.9a9.7 9.7 0 0 1 2.9 6.9c0 5.4-4.4 9.8-9.8 9.8zm8.4-18.2A11.8 11.8 0 0 0 12 0C5.4 0 .1 5.3.1 11.9c0 2.1.6 4.1 1.6 5.9L0 24l6.3-1.7c1.7.9 3.7 1.4 5.7 1.4 6.6 0 11.9-5.3 11.9-11.9 0-3.2-1.2-6.2-3.5-8.4z"/></svg>
+  </a>
+
+  <script src="assets/js/site.js" defer></script>
+</body>
+</html>
