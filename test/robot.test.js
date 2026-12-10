@@ -1,7 +1,8 @@
 // Robô de atendimento, ponta a ponta (sem WhatsApp): o visitante escreve no chat do site, o motor do robô
-// responde e a resposta aparece para o visitante. Cobre o menu clássico de setores, o LION FLOW publicado
-// (menu, submenu, voltar, fila, Lion desligado, pergunta que guarda a resposta), a troca de versão, desfazer
-// a publicação, o menu desligado, o robô calado depois que um atendente assume e o chat do site desligado.
+// responde e a resposta aparece para o visitante. Cobre o menu clássico de setores (cada escolha abre o robô,
+// que só encaminha para a equipe com SIM), o LION FLOW publicado (menu, submenu, voltar, oferta de atendente,
+// Lion desligado, pergunta que guarda a resposta), a troca de versão, desfazer a publicação, o menu desligado,
+// o horário comercial, o robô calado depois que um atendente assume e o chat do site desligado.
 // Rodar: npm test
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,7 +12,7 @@ import path from 'node:path';
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'zapdesk-robo-'));
 
-let db, setSetting, wc, botMod, store;
+let db, setSetting, getSetting, wc, botMod, store;
 const ACTOR = { type: 'user', user: { id: 7 } };
 const COMPANY = 1; // o robô usa a empresa 1 (activeFlow)
 const WC = { origins: 'https://www.aluguenasal.com.br', color: '#123abc' };
@@ -19,7 +20,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let seq = 0;
 
 before(async () => {
-  ({ db, setSetting } = await import('../src/db.js'));
+  ({ db, setSetting, getSetting } = await import('../src/db.js'));
   wc = await import('../src/webchat.js');
   await import('../src/chats.js');
   store = await import('../src/flow/store.js');
@@ -100,38 +101,45 @@ const menuDeAreas = (vendas, texto = 'Olá! Escolha uma área:') => ({
         { key: '0', label: 'Voltar ao menu principal', goto: 'inicio' },
       ],
     },
-    fila_vendas: { type: 'queue', title: 'Fila vendas', text: 'Certo! Já vou te encaminhar para Vendas.', department_id: vendas },
+    fila_vendas: { type: 'queue', title: 'Fila vendas', text: 'Você escolheu Vendas.', department_id: vendas },
     lion_vendas: { type: 'lion', title: 'Lion', department_id: vendas },
   },
 });
 
-/** Pergunta o nome, guarda no cadastro da conversa e encaminha para a fila geral. */
+/** Pergunta o nome, guarda no cadastro da conversa e depois o robô oferece um atendente geral. */
 const perguntaNome = {
   start: 'nome',
   nodes: {
     nome: { type: 'question', title: 'Nome', text: 'Qual é o seu nome?', save_to: 'name', next: 'fila_geral' },
-    fila_geral: { type: 'queue', title: 'Fila geral', text: 'Obrigado! Já te encaminho.', department_id: null },
+    fila_geral: { type: 'queue', title: 'Fila geral', text: 'Obrigado pela informação.', department_id: null },
   },
 };
 
 // ---------- testes ----------
 
-test('sem fluxo publicado: o robô mostra o menu de setores e encaminha a escolha', async () => {
+test('sem fluxo publicado: o robô mostra o menu de setores; a escolha abre o robô, que só encaminha com SIM', async () => {
   const v = visitor('Ana Visitante');
   say(v, 'Oi, quero alugar um carro');
   const [menu] = await resposta(v);
   assert.match(menu, /\*1\* - Locação/);
   assert.match(menu, /\*2\* - Vendas/);
   say(v, '2');
+  const [escolha, oferta] = await resposta(v);
+  assert.match(escolha, /Você escolheu o setor/);
+  assert.match(oferta, /Quer falar com um atendente/);
+  let r = linha(v);
+  assert.equal(r.department_id, null, 'antes do SIM a conversa não vai para o setor');
+  assert.equal(r.bot_state, 'awaiting', 'o robô continua com a conversa');
+  say(v, 'sim');
   const [confirma] = await resposta(v);
   assert.equal(confirma, 'Certo! Vou te atender pelo setor Vendas.');
-  const r = linha(v);
+  r = linha(v);
   assert.equal(r.status, 'fila');
   assert.equal(r.department_id, setorId('Vendas'));
-  assert.equal(r.bot_state, null, 'depois da escolha o robô para de esperar');
+  assert.equal(r.bot_state, null, 'depois do SIM o robô para de esperar');
 });
 
-test('sem fluxo publicado: resposta que não é número repete o menu e, na 3ª vez, vai para a fila geral', async () => {
+test('sem fluxo publicado: resposta que não é número repete o menu; na 3ª vez, pergunta se quer um atendente', async () => {
   const v = visitor('Bruno Visitante');
   say(v, 'oi');
   await resposta(v);
@@ -143,14 +151,19 @@ test('sem fluxo publicado: resposta que não é número repete o menu e, na 3ª 
   const [e2] = await resposta(v);
   assert.match(e2, /Não entendi/);
   say(v, 'tanto faz');
-  const [e3] = await resposta(v);
-  assert.match(e3, /Tudo bem! Vou te encaminhar/);
+  const [naoConsegui, oferta] = await resposta(v);
+  assert.match(naoConsegui, /Não consegui entender/);
+  assert.match(oferta, /Quer falar com um atendente/);
+  assert.equal(linha(v).department_id, null, 'sem SIM, a conversa não vai para a equipe');
+  say(v, 'sim');
+  const [confirma] = await resposta(v);
+  assert.equal(confirma, 'Certo! Vou te encaminhar para um de nossos atendentes. Aguarde um momento, por favor.');
   const r = linha(v);
   assert.equal(r.status, 'fila');
   assert.equal(r.department_id, null, 'sem setor: fila geral');
 });
 
-test('LION FLOW publicado: menu, resposta inválida, submenu, voltar com 0 e fila do setor', async () => {
+test('LION FLOW publicado: menu, resposta inválida, submenu, voltar com 0 e o setor só recebe com SIM', async () => {
   publicar(menuDeAreas(setorId('Vendas')), 'menu com submenu');
   const v = visitor('Carla Visitante');
   say(v, 'oi');
@@ -166,20 +179,29 @@ test('LION FLOW publicado: menu, resposta inválida, submenu, voltar com 0 e fil
   const [volta] = await resposta(v);
   assert.match(volta, /Olá! Escolha uma área:/, '0 volta ao menu principal');
   say(v, '2');
+  const [escolha, oferta] = await resposta(v);
+  assert.equal(escolha, 'Você escolheu Vendas.');
+  assert.match(oferta, /Quer falar com um atendente/);
+  assert.equal(linha(v).department_id, null);
+  say(v, 'sim');
   const [fila] = await resposta(v);
-  assert.equal(fila, 'Certo! Já vou te encaminhar para Vendas.');
+  assert.equal(fila, 'Certo! Vou te atender pelo setor Vendas.');
   const r = linha(v);
   assert.equal(r.status, 'fila');
   assert.equal(r.department_id, setorId('Vendas'));
   assert.equal(r.bot_state, null);
 });
 
-test('LION FLOW: opção de Lion com o Lion desligado encaminha para o setor escolhido', async () => {
+test('LION FLOW: opção de Lion com o Lion desligado oferece um atendente do setor escolhido', async () => {
   publicar(menuDeAreas(setorId('Vendas')), 'lion desligado');
   const v = visitor('Diego Visitante');
   say(v, 'oi');
   await resposta(v);
   say(v, '3');
+  const [oferta] = await resposta(v);
+  assert.match(oferta, /Quer falar com um atendente/);
+  assert.equal(linha(v).department_id, null);
+  say(v, 'sim');
   const [msg] = await resposta(v);
   assert.equal(msg, 'Certo! Vou te atender pelo setor Vendas.');
   const r = linha(v);
@@ -187,19 +209,24 @@ test('LION FLOW: opção de Lion com o Lion desligado encaminha para o setor esc
   assert.equal(r.department_id, setorId('Vendas'));
 });
 
-test('LION FLOW: pergunta guarda a resposta no cadastro da conversa e depois encaminha', async () => {
+test('LION FLOW: pergunta guarda a resposta no cadastro da conversa e depois oferece um atendente', async () => {
   publicar(perguntaNome, 'pergunta do nome');
   const v = visitor('Elisa Visitante');
   say(v, 'oi');
   const [pergunta] = await resposta(v);
   assert.equal(pergunta, 'Qual é o seu nome?');
   say(v, 'Maria Clara');
-  const [fim] = await resposta(v);
-  assert.equal(fim, 'Obrigado! Já te encaminho.');
+  const [fim, oferta] = await resposta(v);
+  assert.equal(fim, 'Obrigado pela informação.');
+  assert.match(oferta, /Quer falar com um atendente/);
   const r = linha(v);
   assert.equal(r.name, 'Maria Clara', 'a resposta foi guardada');
-  assert.equal(r.status, 'fila');
-  assert.equal(r.department_id, null);
+  assert.equal(r.department_id, null, 'ainda não foi para a equipe');
+  say(v, 'sim');
+  const [confirma] = await resposta(v);
+  assert.equal(confirma, 'Certo! Vou te encaminhar para um de nossos atendentes. Aguarde um momento, por favor.');
+  assert.equal(linha(v).department_id, null);
+  assert.equal(linha(v).bot_state, null);
 });
 
 test('trocar a versão no ar reinicia a conversa em andamento na versão nova', async () => {
@@ -220,7 +247,14 @@ test('desfazer a publicação volta ao menu clássico, também para quem estava 
   say(meio, 'oi');
   await resposta(meio);
   store.unpublish(COMPANY, ACTOR, 'whatsapp');
+  say(meio, '1'); // a conversa estava no fluxo publicado: recomeça pelo menu clássico, sem escolher ainda
+  const [reinicio] = await resposta(meio);
+  assert.match(reinicio, /\*1\* - Locação/);
   say(meio, '1'); // agora a escolha é do menu clássico: posição 1 = Locação
+  const [escolha, oferta] = await resposta(meio);
+  assert.equal(escolha, 'Você escolheu o setor *Locação*.');
+  assert.match(oferta, /Quer falar com um atendente/);
+  say(meio, 'sim');
   const [cl] = await resposta(meio);
   assert.equal(cl, 'Certo! Vou te atender pelo setor Locação.');
   assert.equal(linha(meio).department_id, setorId('Locação'));
@@ -256,5 +290,49 @@ test('com o chat do site desligado, nenhuma conversa nova é aberta', () => {
     assert.throws(() => wc.startSession({ name: 'Kelly Visitante', consent: true, ip: '10.8.0.1' }), { code: 'DESLIGADO' });
   } finally {
     wc.saveWebchatSettings({ ...WC, enabled: true });
+  }
+});
+
+test('na oferta de atendente, NÃO volta ao menu e a conversa não vai para o setor', async () => {
+  const v = visitor('Mário Visitante');
+  say(v, 'oi');
+  await resposta(v);
+  say(v, '1');
+  const [, oferta] = await resposta(v);
+  assert.match(oferta, /Quer falar com um atendente/);
+  say(v, 'não');
+  const [tudo, menu] = await resposta(v);
+  assert.match(tudo, /Tudo bem/);
+  assert.match(menu, /\*1\* - Locação/, 'volta ao menu');
+  const r = linha(v);
+  assert.equal(r.department_id, null);
+  assert.equal(r.bot_state, 'awaiting');
+});
+
+test('fora do horário: o robô segue atendendo, e quem pede um atendente é avisado de que será respondido no próximo dia útil', async () => {
+  const antes = { h: getSetting('hours'), e: getSetting('hours_enabled'), a: getSetting('msg_after_hours') };
+  setSetting('hours_enabled', '1');
+  setSetting('hours', JSON.stringify({ days: [], start: '08:00', end: '18:00' })); // nenhum dia de atendimento: sempre fora do horário
+  setSetting('msg_after_hours', ''); // sem o aviso diário, para o teste ver só o que importa
+  setSetting('msg_handoff_closed', 'Fora do horário. Sua mensagem será respondida no próximo dia útil.');
+  try {
+    const v = visitor('Lara Visitante');
+    say(v, 'oi');
+    const [menu] = await resposta(v);
+    assert.match(menu, /\*2\* - Vendas/, 'o robô atende também fora do horário');
+    say(v, '2');
+    const [escolha, oferta] = await resposta(v);
+    assert.match(escolha, /Você escolheu o setor/);
+    assert.match(oferta, /Quer falar com um atendente/);
+    say(v, 'sim');
+    const [aviso] = await resposta(v);
+    assert.equal(aviso, 'Fora do horário. Sua mensagem será respondida no próximo dia útil.');
+    const r = linha(v);
+    assert.equal(r.department_id, setorId('Vendas'), 'a conversa fica na fila do setor para o próximo dia útil');
+    assert.equal(r.bot_state, null);
+  } finally {
+    setSetting('hours', antes.h);
+    setSetting('hours_enabled', antes.e);
+    setSetting('msg_after_hours', antes.a);
   }
 });

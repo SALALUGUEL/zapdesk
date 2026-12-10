@@ -6,10 +6,13 @@
 // Blocos:
 //   menu      { text, options: [{ key, label, goto }], invalid_text }   espera a resposta
 //   question  { text, save_to: ''|name|email|doc|company|notes, next } espera a resposta
-//   message   { text, next }            responde e segue (sem next = fila geral)
-//   queue     { text, department_id }   encaminha para a fila do setor (null = fila geral)
-//   lion      { department_id }         chama o Lion (cotação); se desligado, vai para a fila do setor
+//   message   { text, next }            responde e segue (sem next: o robô pergunta se o cliente quer um atendente)
+//   queue     { text, department_id }   o robô pergunta se o cliente quer um atendente do setor (null = fila geral)
+//   lion      { department_id }         chama o Lion (cotação); se desligado, oferece um atendente do setor
 //   condition { check: 'horario'|'almoco', yes, no }   ramificação
+//
+// Regra do atendimento humano: o robô só manda a conversa para a equipe quando não tem mais opções e o
+// cliente aceita falar com um atendente (SIM). Fora do horário comercial, quem avisa é o robô de WhatsApp.
 // ---------------------------------------------------------------------------
 import { isCpf, isCnpj, isEmail } from '../core/validate.js';
 
@@ -21,6 +24,11 @@ export const CHECKS = { horario: 'Dentro do horário de atendimento?', almoco: '
 const MAX_AUTO_STEPS = 30;
 const MAX_MENU_ATTEMPTS = 3;
 const MAX_QUESTION_ATTEMPTS = 2;
+const MAX_OFFER_ATTEMPTS = 3;
+const OFERTA = '__oferta'; // passo em que o robô pergunta se o cliente quer seguir com um atendente
+const TEXTO_OFERTA = 'Quer falar com um atendente? Responda *SIM* para seguir com o atendimento ou *NÃO* para voltar ao menu.';
+const SIM_RE = /^(sim|s|quero|isso|claro|yes|ok)\b/;
+const NAO_RE = /^(nao|n|no)\b/;
 
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[*_~]/g, '').replace(/\s+/g, ' ').trim();
 
@@ -29,33 +37,41 @@ export function menuText(n) {
   return `${n.text || ''}\n\n${opts}`.trim();
 }
 
+/** O robô não tem mais opções para o cliente: pergunta se ele quer seguir com um atendente. Só o SIM vai para a equipe. */
+function ofertar(out, deptId) {
+  out.replies.push(TEXTO_OFERTA);
+  return { node: OFERTA, dept: deptId ?? null, attempts: 0 };
+}
+
 /** Entra nos blocos a partir de nodeId até parar num bloco que espera resposta ou terminar. */
 function advance(flow, nodeId, ctx, out) {
   for (let i = 0; i < MAX_AUTO_STEPS; i++) {
     const n = nodeId ? flow.nodes?.[nodeId] : null;
-    if (!n) { out.action = { type: 'queue', department_id: null }; return null; }
+    if (!n) return ofertar(out, null);
     out.visits.push(nodeId);
     switch (n.type) {
       case 'menu': out.replies.push(menuText(n)); return { node: nodeId, attempts: 0 };
       case 'question': out.replies.push(n.text || ''); return { node: nodeId, attempts: 0 };
       case 'message':
         if (n.text) out.replies.push(n.text);
-        if (!n.next) { out.action = { type: 'queue', department_id: null }; return null; }
+        if (!n.next) return ofertar(out, null);
         nodeId = n.next; break;
-      case 'queue':
+      case 'queue': {
+        const dept = Number(n.department_id) || null;
         if (n.text) out.replies.push(n.text);
-        out.action = { type: 'queue', department_id: Number(n.department_id) || null, has_text: !!n.text };
-        return null;
+        // o setor de agendamento (ex.: manutenção) tem robô próprio: começa direto, sem a oferta
+        if (ctx.direto?.(dept)) { out.action = { type: 'queue', department_id: dept, has_text: !!n.text }; return null; }
+        return ofertar(out, dept);
+      }
       case 'lion': out.action = { type: 'lion', department_id: Number(n.department_id) || null }; return null;
       case 'condition': {
         const ok = n.check === 'almoco' ? !!ctx.isLunch : !!ctx.isOpen;
         nodeId = ok ? n.yes : n.no; break;
       }
-      default: out.action = { type: 'queue', department_id: null }; return null;
+      default: return ofertar(out, null);
     }
   }
-  out.action = { type: 'queue', department_id: null }; // proteção contra laço sem fim
-  return null;
+  return ofertar(out, null); // proteção contra laço sem fim
 }
 
 const newOut = () => ({ replies: [], action: null, visits: [], save: null, choices: [] });
@@ -67,9 +83,32 @@ export function startFlow(flow, ctx = {}) {
   return out;
 }
 
+/** Resposta ao "quer falar com um atendente?": só o SIM passa a conversa para a equipe. */
+function responderOferta(flow, state, input, ctx) {
+  const out = newOut();
+  const t = norm(input);
+  if (SIM_RE.test(t)) {
+    out.choices.push('Pediu um atendente');
+    out.action = { type: 'queue', department_id: state.dept ?? null, has_text: false };
+    out.state = null;
+    return out;
+  }
+  const tentativas = (state.attempts || 0) + 1;
+  if (!NAO_RE.test(t) && tentativas < MAX_OFFER_ATTEMPTS) {
+    out.replies.push('Não entendi. Responda *SIM* para falar com um atendente ou *NÃO* para voltar ao menu.');
+    out.state = { node: OFERTA, dept: state.dept ?? null, attempts: tentativas };
+    return out;
+  }
+  // NÃO (ou três respostas que não entendi): volta ao início, sem passar a conversa para a equipe
+  out.replies.push(NAO_RE.test(t) ? 'Tudo bem! Se precisar, é só escolher uma opção.' : 'Vou voltar ao menu.');
+  out.state = advance(flow, flow.start, ctx, out);
+  return out;
+}
+
 /** Processa a resposta do cliente no bloco atual. */
 export function stepFlow(flow, state, input, ctx = {}) {
   const out = newOut();
+  if (state?.node === OFERTA) return responderOferta(flow, state, input, ctx);
   const n = state && flow.nodes?.[state.node];
   if (!n) { out.state = advance(flow, flow.start, ctx, out); return out; }
   const text = String(input ?? '').trim();
@@ -84,9 +123,8 @@ export function stepFlow(flow, state, input, ctx = {}) {
     }
     const attempts = (state.attempts || 0) + 1;
     if (attempts >= MAX_MENU_ATTEMPTS) {
-      out.replies.push('Tudo bem! Vou te encaminhar para um de nossos atendentes. Aguarde um momento, por favor.');
-      out.action = { type: 'queue', department_id: null, has_text: true, reason: 'nao_escolheu' };
-      out.state = null;
+      out.replies.push('Não consegui entender a sua escolha.');
+      out.state = ofertar(out, null);
       return out;
     }
     out.replies.push(`${n.invalid_text || 'Não entendi. Por favor, responda só com o número da opção.'}\n\n${menuText(n)}`);
@@ -110,6 +148,13 @@ export function stepFlow(flow, state, input, ctx = {}) {
   }
   // bloco que não espera resposta (não deveria acontecer): recomeça
   out.state = advance(flow, flow.start, ctx, out);
+  return out;
+}
+
+/** Saída do robô que oferece um atendente do setor (ex.: Lion desligado). Não encaminha sozinho. */
+export function ofertarOut(deptId = null) {
+  const out = newOut();
+  out.state = ofertar(out, deptId);
   return out;
 }
 
@@ -152,8 +197,8 @@ export function validateFlow(flow, departmentIds = []) {
       }
     }
     if (['message', 'question'].includes(n.type)) ref(id, n.next, 'o próximo passo');
-    if (n.type === 'question' && !n.next) warn(id, 'depois da resposta, a conversa vai para a fila geral');
-    if (n.type === 'message' && !n.next) warn(id, 'depois da mensagem, a conversa vai para a fila geral');
+    if (n.type === 'question' && !n.next) warn(id, 'depois da resposta, o robô pergunta se o cliente quer um atendente');
+    if (n.type === 'message' && !n.next) warn(id, 'depois da mensagem, o robô pergunta se o cliente quer um atendente');
     if (n.type === 'condition') {
       if (!n.yes || !n.no) err(id, 'escolha os caminhos do "sim" e do "não"');
       else if (n.yes === n.no) warn(id, '"sim" e "não" vão para o mesmo bloco');

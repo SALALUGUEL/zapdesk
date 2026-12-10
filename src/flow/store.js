@@ -52,10 +52,9 @@ export function templateCurrentMenu() {
   const deps = departments().filter((d) => d.active);
   const nodes = {}; const root = 'inicio';
   nodes[root] = { type: 'menu', title: 'Menu principal', text: getSetting('menu_text') || 'Olá! Digite o número do setor:', options: [], invalid_text: 'Não entendi. Por favor, responda só com o número do setor.' };
-  const deptMsg = getSetting('msg_dept_chosen') || '';
   for (const d of deps) {
     const q = `setor_${d.id}`;
-    nodes[q] = { type: 'queue', title: `Fila: ${d.name}`, text: deptMsg.replaceAll('{setor}', d.name), department_id: d.id };
+    nodes[q] = { type: 'queue', title: `Fila: ${d.name}`, text: `Você escolheu o setor *${d.name}*.`, department_id: d.id };
     nodes[root].options.push({ key: String(d.position), label: d.name, goto: q });
   }
   return { start: root, nodes };
@@ -80,7 +79,7 @@ export function templateLionMenu() {
     const dep = deps.find((d) => re.test(d.name));
     if (!dep) missing.push(name);
     const sub = `menu_${i + 1}`; const q = `fila_${i + 1}`;
-    nodes[q] = { type: 'queue', title: `Fila: ${name}`, text: `Certo! Já vou te encaminhar para *${name}*. Em instantes um de nossos atendentes vai te responder. 🙂`, department_id: dep?.id || null };
+    nodes[q] = { type: 'queue', title: `Fila: ${name}`, text: `Você escolheu *${name}*.`, department_id: dep?.id || null };
     nodes[sub] = { type: 'menu', title: name, text: `*${name}* — sobre o que você quer falar?`, options: [], invalid_text: 'Não entendi. Responda com o número da opção.' };
     subs.forEach((s, j) => {
       let goto = q;

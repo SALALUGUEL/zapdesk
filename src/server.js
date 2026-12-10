@@ -1016,7 +1016,7 @@ app.get('/api/settings', auth, admin, (req, res) => {
     company_context: getSetting('company_context'), sign_messages: getSetting('sign_messages') === '1',
     include_groups: getSetting('include_groups') === '1', read_receipts: getSetting('read_receipts') === '1', privacy_mode: getSetting('privacy_mode') === '1', has_api_key: ai.aiEnabled(), ai_model: getSetting('ai_model'),
     menu_enabled: getSetting('menu_enabled') === '1', menu_text: getSetting('menu_text'), msg_dept_chosen: getSetting('msg_dept_chosen'),
-    hours_enabled: getSetting('hours_enabled') === '1', hours, msg_after_hours: getSetting('msg_after_hours'),
+    hours_enabled: getSetting('hours_enabled') === '1', hours, msg_after_hours: getSetting('msg_after_hours'), msg_handoff_closed: getSetting('msg_handoff_closed'),
     closing_enabled: getSetting('closing_enabled') === '1', msg_closing: getSetting('msg_closing'),
     rating_enabled: getSetting('rating_enabled') === '1', msg_rating: getSetting('msg_rating'), msg_rating_thanks: getSetting('msg_rating_thanks'),
     wait_alert_minutes: Number(getSetting('wait_alert_minutes') || 0),
@@ -1041,7 +1041,7 @@ app.put('/api/settings', auth, admin, (req, res) => {
   if (sign_messages !== undefined) setSetting('sign_messages', sign_messages ? '1' : '0');
   const b = req.body || {};
   for (const k of ['menu_enabled', 'hours_enabled', 'closing_enabled', 'rating_enabled', 'welcome_enabled', 'lunch_enabled', 'closing_warn_enabled', 'auto_close_enabled']) if (b[k] !== undefined) setSetting(k, b[k] ? '1' : '0');
-  for (const k of ['menu_text', 'msg_dept_chosen', 'msg_after_hours', 'msg_closing', 'msg_rating', 'msg_rating_thanks', 'msg_welcome', 'msg_lunch', 'msg_closing_warn']) if (typeof b[k] === 'string') setSetting(k, b[k].slice(0, 2000));
+  for (const k of ['menu_text', 'msg_dept_chosen', 'msg_after_hours', 'msg_handoff_closed', 'msg_closing', 'msg_rating', 'msg_rating_thanks', 'msg_welcome', 'msg_lunch', 'msg_closing_warn']) if (typeof b[k] === 'string') setSetting(k, b[k].slice(0, 2000));
   if (typeof b.maint_destination === 'string') setSetting('maint_destination', b.maint_destination.trim());
   for (const k of ['lunch_start', 'lunch_end']) if (/^\d{2}:\d{2}$/.test(b[k] || '')) setSetting(k, b[k]);
   if (b.closing_warn_minutes !== undefined) setSetting('closing_warn_minutes', String(Math.max(0, Math.min(120, Number(b.closing_warn_minutes) || 0))));

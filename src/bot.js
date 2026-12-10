@@ -5,10 +5,13 @@ import { handleOptOut } from './broadcast.js';
 import { createLion, lionSettings, LION_AUTHOR } from './lion/agent.js';
 import { extractQuoteRequest, aiEnabled } from './ai.js';
 import { activeFlow, recordVisits } from './flow/store.js';
-import { startFlow, stepFlow } from './flow/engine.js';
+import { startFlow, stepFlow, ofertarOut } from './flow/engine.js';
 import { createManutencao, INTAKE_MANUTENCAO } from './manutencao.js';
 
 // Robô de atendimento: menu de setores, aviso fora do horário e mensagem de encerramento.
+// Toda opção abre o robô. A conversa só vai para a equipe quando o robô não tem mais opções e o cliente
+// aceita falar com um atendente. Fora do horário comercial, o cliente é avisado de que será respondido
+// no próximo dia útil.
 
 export const departments = (onlyActive = true) =>
   db.prepare(`SELECT * FROM departments ${onlyActive ? 'WHERE active = 1' : ''} ORDER BY position, id`).all();
@@ -67,10 +70,8 @@ export async function sendAuto(chatId, text) {
   }
 }
 
-const attempts = new Map(); // tentativas inválidas no menu, por conversa
-
+/** Passa a conversa para a fila do setor (ou para a fila geral, se o setor for null). */
 function queue(chatId, departmentId) {
-  attempts.delete(chatId);
   // A espera conta a partir da escolha do setor (o tempo no menu não é culpa da equipe)
   db.prepare('UPDATE chats SET waiting_since = ?, wait_alerted = 0, sup_alerted = 0 WHERE id = ?').run(Math.floor(Date.now() / 1000), chatId);
   const chat = updateChat(chatId, { bot_state: null, department_id: departmentId, status: 'fila', assigned_to: null });
@@ -84,7 +85,8 @@ export const manutencao = createManutencao({
   note: (chatId, text) => systemNote(chatId, text),
   update: (chatId, fields) => updateChat(chatId, fields),
   queue: (chatId, deptId) => queue(chatId, deptId),
-  menu: (chatId) => sendAuto(chatId, menuText()),
+  // cancelar devolve o menu do robô, e a conversa segue a partir dele
+  menu: (chatId) => { const af = flowAtivo(); return applyFlow(getChat(chatId), af, startFlow(af.flow, flowCtx())); },
   forward: (jid, text) => wa.sendText(jid, text),
   // ficha do cliente no CRM (a conversa do WhatsApp ou do site vira cliente, como já acontece no atendimento).
   // Importado só na hora de usar: o módulo de clientes registra migrações e não pode carregar antes do módulo comercial.
@@ -106,7 +108,6 @@ export const lion = createLion({
   note: (chatId, text) => systemNote(chatId, text),
   aiOn: aiEnabled,
   hold: (chatId, deptId) => {
-    attempts.delete(chatId);
     db.prepare('UPDATE chats SET waiting_since = NULL, wait_alerted = 0, sup_alerted = 0 WHERE id = ?').run(chatId);
     updateChat(chatId, { bot_state: 'lion', department_id: deptId, status: 'fila', assigned_to: null });
   },
@@ -116,15 +117,39 @@ export const lion = createLion({
   },
 });
 
-// ---------------- LION FLOW (fluxo publicado no editor) ----------------
-const flowCtx = () => ({ isOpen: getSetting('hours_enabled') !== '1' || isOpenNow(), isLunch: isLunchNow() });
+// ---------------- robô: LION FLOW publicado, ou o menu clássico (um setor por opção) ----------------
+const CLASSICO = 'classico'; // versão do menu clássico: não é publicada, então não tem número
+const flowCtx = () => ({
+  isOpen: getSetting('hours_enabled') !== '1' || isOpenNow(),
+  isLunch: isLunchNow(),
+  // o setor de agendamento (ex.: manutenção) tem robô próprio: começa direto, sem a oferta de atendente
+  direto: (deptId) => departments(false).find((d) => d.id === deptId)?.intake === INTAKE_MANUTENCAO,
+});
+
+/** Menu clássico: uma opção por setor ligado. Cada escolha abre o robô do setor, que oferece um atendente antes de encaminhar. */
+function menuClassico() {
+  const nodes = { inicio: { type: 'menu', text: getSetting('menu_text') || '', options: [], invalid_text: 'Não entendi. Por favor, responda só com o número do setor.' } };
+  for (const d of departments()) {
+    const id = `setor_${d.id}`;
+    if (d.id === lionSettings().department_id) nodes[id] = { type: 'lion', department_id: d.id };
+    else nodes[id] = { type: 'queue', text: d.intake === INTAKE_MANUTENCAO ? '' : `Você escolheu o setor *${d.name}*.`, department_id: d.id };
+    nodes.inicio.options.push({ key: String(d.position), label: d.name, goto: id });
+  }
+  return { start: 'inicio', nodes };
+}
+
+/** O fluxo que o robô usa agora: o publicado no editor ou, se não houver, o menu clássico. */
+const flowAtivo = () => activeFlow() || { versionId: CLASSICO, flow: menuClassico() };
+
 function saveFlowAnswer(chatId, { field, value }) {
   if (field === 'name') updateChat(chatId, { name: value });
   else if (field === 'notes') db.prepare("UPDATE chats SET notes = TRIM(COALESCE(notes, '') || char(10) || ?) WHERE id = ?").run(value, chatId);
   else if (['email', 'doc', 'company'].includes(field)) db.prepare(`UPDATE chats SET ${field} = ? WHERE id = ?`).run(field === 'doc' ? value.replace(/\D/g, '') : value, chatId);
 }
+
+/** Envia o que o motor do robô devolveu e guarda o passo em que a conversa ficou. */
 async function applyFlow(chat, af, out) {
-  recordVisits(af.versionId, out.visits);
+  if (af.versionId !== CLASSICO) recordVisits(af.versionId, out.visits);
   if (out.save) saveFlowAnswer(chat.id, out.save);
   for (const r of out.replies) await sendAuto(chat.id, r);
   if (out.choices.length) systemNote(chat.id, `Robô: ${out.choices.join(' › ')}`);
@@ -135,15 +160,22 @@ async function applyFlow(chat, af, out) {
   db.prepare('UPDATE chats SET flow_state = NULL WHERE id = ?').run(chat.id);
   const a = out.action || { type: 'queue', department_id: null };
   const dept = a.department_id ? departments(false).find((d) => d.id === a.department_id) : null;
-  if (a.type === 'lion' && await lion.start(chat, dept?.id ?? null)) return;
-  if (dept?.intake === INTAKE_MANUTENCAO) { // caminho do fluxo que leva ao setor de manutenção: mesmas perguntas do menu
+  if (a.type === 'lion') {
+    if (await lion.start(chat, dept?.id ?? null)) return;
+    return applyFlow(chat, af, ofertarOut(dept?.id ?? null)); // Lion desligado: o robô oferece um atendente do setor
+  }
+  if (dept?.intake === INTAKE_MANUTENCAO) { // setor de agendamento: o robô coleta os dados da manutenção
     systemNote(chat.id, `Robô encaminhou para o setor ${dept.name}`);
     await manutencao.start(chat, dept);
     return;
   }
+  // o cliente pediu um atendente: a conversa vai para a fila. Fora do horário, avisa que será respondida no próximo dia útil
+  const foraDoHorario = getSetting('hours_enabled') === '1' && !isOpenNow();
   queue(chat.id, dept?.id ?? null);
-  systemNote(chat.id, dept ? `Robô encaminhou para o setor ${dept.name}` : 'Robô encaminhou para a fila geral');
-  if (dept && (a.type === 'lion' || !a.has_text)) await sendAuto(chat.id, (getSetting('msg_dept_chosen') || '').replaceAll('{setor}', dept.name));
+  systemNote(chat.id, `${dept ? `Robô encaminhou para o setor ${dept.name}` : 'Robô encaminhou para a fila geral'}${foraDoHorario ? ' (fora do horário)' : ''}`);
+  if (foraDoHorario) await sendAuto(chat.id, getSetting('msg_handoff_closed'));
+  else if (dept) await sendAuto(chat.id, (getSetting('msg_dept_chosen') || '').replaceAll('{setor}', dept.name));
+  else await sendAuto(chat.id, 'Certo! Vou te encaminhar para um de nossos atendentes. Aguarde um momento, por favor.');
 }
 
 bus.on('incoming', async ({ chat, message, opened, ratingReply }) => {
@@ -169,60 +201,29 @@ bus.on('incoming', async ({ chat, message, opened, ratingReply }) => {
       if (closedNow) await oncePerDay(chat.id, 'ah_day', getSetting('msg_after_hours'));
       else if (lunch) await oncePerDay(chat.id, 'lunch_day', getSetting('msg_lunch'));
       if (chat.bot_state === 'awaiting') {
-        const af = activeFlow();
-        if (af) await applyFlow(chat, af, startFlow(af.flow, flowCtx()));
-        else await sendAuto(chat.id, menuText());
+        const af = flowAtivo();
+        await applyFlow(chat, af, startFlow(af.flow, flowCtx()));
       }
       else if (!closedNow && !lunch && getSetting('welcome_enabled') === '1') await sendAuto(chat.id, getSetting('msg_welcome'));
       return;
     }
-    // Conversa já aberta: fora do horário ou no almoço, avisa uma vez (sem repetir a cada mensagem)
+    // Conversa já aberta (com o robô ou com a equipe): o robô não abre de novo. Fora do horário ou no almoço, avisa uma vez
     if (chat.bot_state !== 'awaiting') {
       if (closedNow) await oncePerDay(chat.id, 'ah_day', getSetting('msg_after_hours'));
       else if (lunch) await oncePerDay(chat.id, 'lunch_day', getSetting('msg_lunch'));
       return;
     }
 
-    // Fluxo publicado no LION FLOW: o motor decide o próximo passo
-    const af = activeFlow();
-    const fstate = af && chat.flow_state ? (() => { try { return JSON.parse(chat.flow_state); } catch { return null; } })() : null;
-    if (af && fstate && fstate.v === af.versionId) {
+    // Robô em andamento: o motor decide o próximo passo (fluxo publicado no editor, ou o menu clássico)
+    const af = flowAtivo();
+    const fstate = chat.flow_state ? (() => { try { return JSON.parse(chat.flow_state); } catch { return null; } })() : null;
+    if (fstate && fstate.v === af.versionId) {
       await applyFlow(chat, af, stepFlow(af.flow, fstate, message.type === 'text' ? message.body : '', flowCtx()));
       return;
     }
-    if (af) {
-      // fluxo publicado (ou trocado de versão) enquanto o cliente estava no menu: recomeça pela versão no ar,
-      // para que o robô siga sempre exatamente o fluxo publicado
-      await applyFlow(chat, af, startFlow(af.flow, flowCtx()));
-      return;
-    }
-    const choice = /^\s*\*?(\d{1,2})\b/.exec(message.body || '');
-    const dept = choice && departments().find((d) => d.position === Number(choice[1]));
-    if (dept) {
-      if (dept.intake === INTAKE_MANUTENCAO) { // setor de agendamento: o robô coleta os dados da manutenção
-        attempts.delete(chat.id);
-        systemNote(chat.id, `Cliente escolheu o setor ${dept.name}`);
-        await manutencao.start(chat, dept);
-        return;
-      }
-      if (dept.id === lionSettings().department_id && await lion.start(chat, dept.id)) {
-        systemNote(chat.id, `Cliente escolheu o setor ${dept.name}`);
-        return;
-      }
-      queue(chat.id, dept.id);
-      systemNote(chat.id, `Cliente escolheu o setor ${dept.name}`);
-      await sendAuto(chat.id, (getSetting('msg_dept_chosen') || '').replaceAll('{setor}', dept.name));
-      return;
-    }
-    const n = (attempts.get(chat.id) || 0) + 1;
-    attempts.set(chat.id, n);
-    if (n >= 3) {
-      queue(chat.id, null);
-      systemNote(chat.id, 'Cliente não escolheu um setor; conversa enviada para a fila geral');
-      await sendAuto(chat.id, 'Tudo bem! Vou te encaminhar para um de nossos atendentes. Aguarde um momento, por favor.');
-    } else {
-      await sendAuto(chat.id, `Não entendi. Por favor, responda só com o número do setor.\n\n${menuText()}`);
-    }
+    // sem passo em andamento, ou fluxo trocado de versão enquanto o cliente estava nele: recomeça pela versão no ar,
+    // para que o robô siga sempre exatamente o fluxo publicado
+    await applyFlow(chat, af, startFlow(af.flow, flowCtx()));
   } catch (err) {
     console.error('Erro no robô:', err);
   }
@@ -230,7 +231,6 @@ bus.on('incoming', async ({ chat, message, opened, ratingReply }) => {
 
 /** Mensagem de encerramento ao finalizar (se ligada). */
 export async function onClose(chatId) {
-  attempts.delete(chatId);
   lion.end(chatId);
   if (chatId.endsWith('@g.us')) return;
   if (getSetting('closing_enabled') === '1') await sendAuto(chatId, getSetting('msg_closing'));
@@ -242,7 +242,6 @@ export async function onClose(chatId) {
 
 /** Atendente respondeu: o robô para de esperar a escolha do setor. */
 export function humanTookOver(chatId) {
-  attempts.delete(chatId);
   lion.end(chatId);
   db.prepare('UPDATE chats SET flow_state = NULL WHERE id = ? AND flow_state IS NOT NULL').run(chatId);
   const chat = getChat(chatId);
@@ -270,7 +269,6 @@ export async function endOfDayTick() {
     db.prepare("INSERT INTO settings (key, value) VALUES ('auto_closed_day', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(ymd);
     const now = Math.floor(Date.now() / 1000);
     for (const id of openChats()) {
-      attempts.delete(id);
       updateChat(id, { status: 'fechada', unread: 0, bot_state: null });
       db.prepare('UPDATE chats SET waiting_since = NULL, wait_alerted = 0 WHERE id = ?').run(id);
       db.prepare('UPDATE tickets SET closed_at = ? WHERE chat_id = ? AND closed_at IS NULL').run(now, id);
