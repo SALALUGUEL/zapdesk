@@ -1702,7 +1702,7 @@ function renderEncaminhamento(e) {
   $('#encGrupos').innerHTML = e.grupos.map((g) => `<option value="${esc(g.id)}">${esc(g.name || g.id)}</option>`).join('');
   $('#encSetores').innerHTML = e.setores.map((s) => `
     <li data-enc-setor="${s.id}"><span class="num">${s.position}</span> <b>${esc(s.name)}</b>${s.active ? '' : ' <span class="muted">(inativo)</span>'}
-      <div class="row wrap">
+      <div class="enc-campos">
         <label>Prefixo <input name="prefixo" maxlength="4" size="5" value="${esc(s.prefixo || '')}" placeholder="COM" title="Começo do protocolo, ex.: COM-000001" /></label>
         <label>Grupo do WhatsApp <input name="grupo_jid" list="encGrupos" value="${esc(s.grupo_jid || '')}" placeholder="Escolha da lista" autocomplete="off" /></label>
         <label>Responsável <input name="responsavel" maxlength="80" value="${esc(s.responsavel || '')}" /></label>

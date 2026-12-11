@@ -141,6 +141,18 @@ body:not(.is-admin) #adminTabs button:not([data-pane=panePass]) { display: none;
 .dept-list li { align-items: center; padding: 6px 0; white-space: normal; }
 .dept-list .num { font-weight: 700; width: 22px; }
 .dept-list input[type=text] { flex: 1; min-width: 0; }
+/* setores: grupo e responsável por setor. No celular os campos empilham e nada passa da largura da tela */
+#encSetores li, #encCaixa li { display: block; min-width: 0; overflow-wrap: anywhere; }
+#encSetores .enc-campos { display: grid; grid-template-columns: minmax(0, 96px) minmax(0, 1fr); gap: 8px; margin-top: 6px; }
+#encSetores .enc-campos > label:nth-child(n+3) { grid-column: 1 / -1; }
+#encSetores .enc-campos label, #encSetores .enc-campos input { min-width: 0; }
+#encSetores .enc-campos input { width: 100%; box-sizing: border-box; }
+#encSetores .enc-campos + .row { margin-top: 8px; }
+#encCaixa .btn { margin-top: 6px; }
+@media (min-width: 801px) {
+  #encSetores .enc-campos { grid-template-columns: 96px minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); }
+  #encSetores .enc-campos > label:nth-child(n+3) { grid-column: auto; }
+}
 .menu-preview { white-space: pre-wrap; background: var(--green-light); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
 .menu-preview::before { content: "Prévia do menu"; display: block; font-size: 11px; font-weight: 700; color: var(--green-dark); margin-bottom: 4px; }
 .dept-chip { display: inline-block; font-size: 11px; background: #fdecea; color: var(--green-dark); border-radius: 10px; padding: 0 7px; margin-right: 4px; }
