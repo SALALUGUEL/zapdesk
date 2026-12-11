@@ -146,7 +146,7 @@ body:not(.is-admin) #adminTabs button:not([data-pane=panePass]) { display: none;
 #encSetores .enc-campos { display: grid; grid-template-columns: minmax(0, 96px) minmax(0, 1fr); gap: 8px; margin-top: 6px; }
 #encSetores .enc-campos > label:nth-child(n+3) { grid-column: 1 / -1; }
 #encSetores .enc-campos label, #encSetores .enc-campos input { min-width: 0; }
-#encSetores .enc-campos input { width: 100%; box-sizing: border-box; }
+#encSetores .enc-campos input, #encSetores .enc-campos select { width: 100%; box-sizing: border-box; }
 #encSetores .enc-campos + .row { margin-top: 8px; }
 #encCaixa .btn { margin-top: 6px; }
 @media (min-width: 801px) {

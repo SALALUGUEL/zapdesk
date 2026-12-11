@@ -1699,12 +1699,17 @@ function rotuloCaixa(i, conectado) {
 }
 function renderEncaminhamento(e) {
   $('#encStatus').innerHTML = `WhatsApp: ${e.conectado ? '<b>conectado</b> ✅' : '<b>desconectado</b> ❌ (as mensagens ficam pendentes até conectar)'} · pendentes: ${encN(e, 'pendente')} · enviadas: ${encN(e, 'enviado')} · entregues: ${encN(e, 'entregue')} · falhas: ${encN(e, 'falhou')} · sem grupo: ${encN(e, 'sem_destino')}`;
-  $('#encGrupos').innerHTML = e.grupos.map((g) => `<option value="${esc(g.id)}">${esc(g.name || g.id)}</option>`).join('');
+  // Lista de grupos com o nome (o teclado do celular mostra o ID do grupo, por isso não usamos datalist)
+  const opcoesGrupo = (atual) => {
+    const lista = e.grupos.map((g) => ({ id: g.id, nome: g.name || g.id }));
+    if (atual && !lista.some((g) => g.id === atual)) lista.unshift({ id: atual, nome: `${atual} (não está na lista)` });
+    return '<option value="">— escolha o grupo —</option>' + lista.map((g) => `<option value="${esc(g.id)}"${g.id === atual ? ' selected' : ''}>${esc(g.nome)}</option>`).join('');
+  };
   $('#encSetores').innerHTML = e.setores.map((s) => `
     <li data-enc-setor="${s.id}"><span class="num">${s.position}</span> <b>${esc(s.name)}</b>${s.active ? '' : ' <span class="muted">(inativo)</span>'}
       <div class="enc-campos">
         <label>Prefixo <input name="prefixo" maxlength="4" size="5" value="${esc(s.prefixo || '')}" placeholder="COM" title="Começo do protocolo, ex.: COM-000001" /></label>
-        <label>Grupo do WhatsApp <input name="grupo_jid" list="encGrupos" value="${esc(s.grupo_jid || '')}" placeholder="Escolha da lista" autocomplete="off" /></label>
+        <label>Grupo do WhatsApp <select name="grupo_jid">${opcoesGrupo(s.grupo_jid)}</select></label>
         <label>Responsável <input name="responsavel" maxlength="80" value="${esc(s.responsavel || '')}" /></label>
         <label>Contato do responsável <input name="responsavel_contato" value="${esc(s.contato)}" placeholder="67 99999-0000" /></label>
       </div>
