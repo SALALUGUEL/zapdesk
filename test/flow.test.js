@@ -30,21 +30,18 @@ before(async () => {
   store = await import('../src/flow/store.js');
 });
 
-test('motor: menu → condição de horário → oferta de atendente (a fila só com SIM)', () => {
+test('motor: menu → setor sem opções → aviso com o telefone e volta ao menu (nunca fila direta)', () => {
   let o = eng.startFlow(FLOW, { isOpen: true });
   assert.match(o.replies[0], /\*1\* - Vendas/);
   assert.deepEqual(o.state, { node: 'm', attempts: 0 });
   o = eng.stepFlow(FLOW, o.state, '1', { isOpen: true });
-  // o setor não recebe a conversa antes: o robô pergunta se o cliente quer um atendente
   assert.equal(o.action, null);
-  assert.deepEqual(o.state, { node: '__oferta', dept: 1, attempts: 0 });
+  assert.deepEqual(o.state, { node: 'm', attempts: 0 });
   assert.equal(o.replies[0], 'Indo para vendas');
-  assert.match(o.replies[1], /Quer falar com um atendente/);
+  assert.match(o.replies[1], /Opção inválida/);
+  assert.match(o.replies[1], /\+55 \(65\) 3626-1030/);
+  assert.match(o.replies[2], /\*1\* - Vendas/);
   assert.deepEqual(o.choices, ['Vendas']);
-  // SIM: aí sim a conversa vai para a fila do setor
-  const sim = eng.stepFlow(FLOW, o.state, 'sim', { isOpen: true });
-  assert.equal(sim.state, null);
-  assert.deepEqual(sim.action, { type: 'queue', department_id: 1, has_text: false });
   // fora do horário: mensagem e volta ao menu
   o = eng.stepFlow(FLOW, { node: 'm' }, 'vendas', { isOpen: false });
   assert.equal(o.replies[0], 'Estamos fechados.');
@@ -52,16 +49,16 @@ test('motor: menu → condição de horário → oferta de atendente (a fila só
   assert.equal(o.state.node, 'm');
 });
 
-test('motor: resposta inválida 3 vezes pergunta se o cliente quer um atendente (fila geral só com SIM)', () => {
+test('motor: resposta inválida 3 vezes: o robô avisa o telefone e volta ao menu (sem SIM, sem fila)', () => {
   let o = eng.stepFlow(FLOW, { node: 'm', attempts: 0 }, 'oi', {});
-  assert.match(o.replies[0], /Não entendi/);
+  assert.match(o.replies[0], /Opção inválida/);
   o = eng.stepFlow(FLOW, o.state, 'hã?', {});
   o = eng.stepFlow(FLOW, o.state, 'xyz', {});
   assert.equal(o.action, null);
-  assert.deepEqual(o.state, { node: '__oferta', dept: null, attempts: 0 });
-  assert.match(o.replies.at(-1), /Quer falar com um atendente/);
-  const sim = eng.stepFlow(FLOW, o.state, 'sim', {});
-  assert.deepEqual(sim.action, { type: 'queue', department_id: null, has_text: false });
+  assert.deepEqual(o.state, { node: 'm', attempts: 0 });
+  assert.match(o.replies.at(-2), /Opção inválida/);
+  assert.match(o.replies.at(-2), /\+55 \(65\) 3626-1030/);
+  assert.match(o.replies.at(-1), /\*1\* - Vendas/);
 });
 
 test('motor: pergunta valida CPF e guarda a resposta', () => {
@@ -72,7 +69,7 @@ test('motor: pergunta valida CPF e guarda a resposta', () => {
   o = eng.stepFlow(FLOW, o.state, '529.982.247-25', {});
   assert.deepEqual(o.save, { field: 'doc', value: '529.982.247-25' });
   assert.equal(o.replies[0], 'Obrigado!');
-  assert.equal(o.state.node, '__oferta'); // mensagem final sem próximo → o robô pergunta se o cliente quer um atendente
+  assert.equal(o.state.node, 'm'); // mensagem final sem próximo → o robô avisa o telefone e volta ao menu
   assert.equal(o.action, null);
 });
 
@@ -99,8 +96,7 @@ test('modelo "menu atual" reproduz o menu clássico', () => {
   const deps = db.prepare('SELECT * FROM departments WHERE active = 1 ORDER BY position').all();
   assert.equal(f.nodes.inicio.options.length, deps.length);
   const o = eng.stepFlow(f, { node: 'inicio' }, String(deps[0].position), {});
-  assert.equal(o.state.node, '__oferta', 'a escolha do setor abre o robô, que pergunta antes de encaminhar');
-  assert.equal(o.state.dept, deps[0].id);
+  assert.equal(o.state.node, 'inicio', 'setor sem opções: o robô avisa o telefone e volta ao menu, sem passar para a fila');
   assert.deepEqual(eng.validateFlow(f, deps.map((d) => d.id)).errors, []);
 });
 
@@ -181,11 +177,13 @@ test('editor: problemas ligados a cada bloco e conferência sem salvar', () => {
 test('motor: proteções (laço automático, bloco sem destino, resposta inesperada)', () => {
   const loop = { start: 'a', nodes: { a: { type: 'message', text: 'x', next: 'b' }, b: { type: 'condition', check: 'horario', yes: 'a', no: 'a' } } };
   const out = eng.startFlow(loop, { isOpen: true });
-  assert.equal(out.state.node, '__oferta'); // não fica preso: o robô pergunta se o cliente quer um atendente
+  assert.equal(out.state, null); // não fica preso: avisa o telefone e encerra
   assert.equal(out.action, null);
+  assert.ok(out.replies.some((r) => /Opção inválida/.test(r)));
   const dead = eng.startFlow({ start: 'a', nodes: { a: { type: 'message', text: 'oi', next: 'sumiu' } } });
-  assert.equal(dead.state.node, '__oferta'); // bloco que não existe: mesma pergunta
+  assert.equal(dead.state, null); // bloco que não existe: mesmo aviso
   assert.equal(dead.action, null);
+  assert.ok(dead.replies.some((r) => /ligue para/.test(r)));
   // áudio/figurinha no menu conta como resposta inválida e repete as opções
   const m = eng.stepFlow(FLOW, { node: 'm' }, '', {});
   assert.equal(m.state.attempts, 1);

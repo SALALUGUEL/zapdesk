@@ -27,6 +27,8 @@ const MAX_QUESTION_ATTEMPTS = 2;
 const MAX_OFFER_ATTEMPTS = 3;
 const OFERTA = '__oferta'; // passo em que o robô pergunta se o cliente quer seguir com um atendente
 const TEXTO_OFERTA = 'Quer falar com um atendente? Responda *SIM* para seguir com o atendimento ou *NÃO* para voltar ao menu.';
+const LIGUE = 'Se não encontrar o que precisa no menu, ligue para *+55 (65) 3626-1030*.';
+const TEXTO_SEM_OPCAO = `Opção inválida. ${LIGUE}`;
 const SIM_RE = /^(sim|s|quero|isso|claro|yes|ok)\b/;
 const NAO_RE = /^(nao|n|no)\b/;
 
@@ -43,35 +45,43 @@ function ofertar(out, deptId) {
   return { node: OFERTA, dept: deptId ?? null, attempts: 0 };
 }
 
+/** Sem opção no menu: o robô avisa e mostra o menu de novo. Nunca passa a conversa para a fila sozinho. */
+function semOpcao(flow, out, ctx) {
+  out.replies.push(TEXTO_SEM_OPCAO);
+  if (out.voltou) return null; // já voltou ao menu nesta resposta: encerra, sem laço
+  out.voltou = true;
+  return advance(flow, flow.start, ctx, out);
+}
+
 /** Entra nos blocos a partir de nodeId até parar num bloco que espera resposta ou terminar. */
 function advance(flow, nodeId, ctx, out) {
   for (let i = 0; i < MAX_AUTO_STEPS; i++) {
     const n = nodeId ? flow.nodes?.[nodeId] : null;
-    if (!n) return ofertar(out, null);
+    if (!n) return semOpcao(flow, out, ctx);
     out.visits.push(nodeId);
     switch (n.type) {
       case 'menu': out.replies.push(menuText(n)); return { node: nodeId, attempts: 0 };
       case 'question': out.replies.push(n.text || ''); return { node: nodeId, attempts: 0 };
       case 'message':
         if (n.text) out.replies.push(n.text);
-        if (!n.next) return ofertar(out, null);
+        if (!n.next) return semOpcao(flow, out, ctx);
         nodeId = n.next; break;
       case 'queue': {
         const dept = Number(n.department_id) || null;
         if (n.text) out.replies.push(n.text);
         // o setor de agendamento (ex.: manutenção) tem robô próprio: começa direto, sem a oferta
         if (ctx.direto?.(dept)) { out.action = { type: 'queue', department_id: dept, has_text: !!n.text }; return null; }
-        return ofertar(out, dept);
+        return semOpcao(flow, out, ctx);
       }
       case 'lion': out.action = { type: 'lion', department_id: Number(n.department_id) || null }; return null;
       case 'condition': {
         const ok = n.check === 'almoco' ? !!ctx.isLunch : !!ctx.isOpen;
         nodeId = ok ? n.yes : n.no; break;
       }
-      default: return ofertar(out, null);
+      default: return semOpcao(flow, out, ctx);
     }
   }
-  return ofertar(out, null); // proteção contra laço sem fim
+  return semOpcao(flow, out, ctx); // proteção contra laço sem fim
 }
 
 const newOut = () => ({ replies: [], action: null, visits: [], save: null, choices: [] });
@@ -123,11 +133,10 @@ export function stepFlow(flow, state, input, ctx = {}) {
     }
     const attempts = (state.attempts || 0) + 1;
     if (attempts >= MAX_MENU_ATTEMPTS) {
-      out.replies.push('Não consegui entender a sua escolha.');
-      out.state = ofertar(out, null);
+      out.state = semOpcao(flow, out, ctx);
       return out;
     }
-    out.replies.push(`${n.invalid_text || 'Não entendi. Por favor, responda só com o número da opção.'}\n\n${menuText(n)}`);
+    out.replies.push(`${n.invalid_text || 'Opção inválida.'}\n${LIGUE}\n\n${menuText(n)}`);
     out.state = { node: state.node, attempts };
     return out;
   }

@@ -117,29 +117,24 @@ const perguntaNome = {
 
 // ---------- testes ----------
 
-test('sem fluxo publicado: o robô mostra o menu de setores; a escolha abre o robô, que só encaminha com SIM', async () => {
+test('sem fluxo publicado: o robô mostra o menu de setores; setor sem opções avisa o telefone e volta ao menu, sem passar para a fila', async () => {
   const v = visitor('Ana Visitante');
   say(v, 'Oi, quero alugar um carro');
   const [menu] = await resposta(v);
   assert.match(menu, /\*1\* - Locação/);
   assert.match(menu, /\*2\* - Vendas/);
   say(v, '2');
-  const [escolha, oferta] = await resposta(v);
+  const [escolha, aviso, volta] = await resposta(v);
   assert.match(escolha, /Você escolheu o setor/);
-  assert.match(oferta, /Quer falar com um atendente/);
-  let r = linha(v);
-  assert.equal(r.department_id, null, 'antes do SIM a conversa não vai para o setor');
+  assert.match(aviso, /Opção inválida/);
+  assert.match(aviso, /\+55 \(65\) 3626-1030/);
+  assert.match(volta, /\*1\* - Locação/, 'volta ao menu');
+  const r = linha(v);
+  assert.equal(r.department_id, null, 'o robô não passa a conversa para o setor');
   assert.equal(r.bot_state, 'awaiting', 'o robô continua com a conversa');
-  say(v, 'sim');
-  const [confirma] = await resposta(v);
-  assert.equal(confirma, 'Certo! Vou te atender pelo setor Vendas.');
-  r = linha(v);
-  assert.equal(r.status, 'fila');
-  assert.equal(r.department_id, setorId('Vendas'));
-  assert.equal(r.bot_state, null, 'depois do SIM o robô para de esperar');
 });
 
-test('sem fluxo publicado: resposta que não é número repete o menu; na 3ª vez, pergunta se quer um atendente', async () => {
+test('sem fluxo publicado: resposta que não é número repete o menu; na 3ª vez, avisa o telefone e volta ao menu', async () => {
   const v = visitor('Bruno Visitante');
   say(v, 'oi');
   await resposta(v);
@@ -151,19 +146,14 @@ test('sem fluxo publicado: resposta que não é número repete o menu; na 3ª ve
   const [e2] = await resposta(v);
   assert.match(e2, /Não entendi/);
   say(v, 'tanto faz');
-  const [naoConsegui, oferta] = await resposta(v);
-  assert.match(naoConsegui, /Não consegui entender/);
-  assert.match(oferta, /Quer falar com um atendente/);
-  assert.equal(linha(v).department_id, null, 'sem SIM, a conversa não vai para a equipe');
-  say(v, 'sim');
-  const [confirma] = await resposta(v);
-  assert.equal(confirma, 'Certo! Vou te encaminhar para um de nossos atendentes. Aguarde um momento, por favor.');
-  const r = linha(v);
-  assert.equal(r.status, 'fila');
-  assert.equal(r.department_id, null, 'sem setor: fila geral');
+  const [aviso, menu] = await resposta(v);
+  assert.match(aviso, /Opção inválida/);
+  assert.match(aviso, /\+55 \(65\) 3626-1030/);
+  assert.match(menu, /\*1\* - Locação/, 'volta ao menu');
+  assert.equal(linha(v).department_id, null, 'nunca passa a conversa para a fila');
 });
 
-test('LION FLOW publicado: menu, resposta inválida, submenu, voltar com 0 e o setor só recebe com SIM', async () => {
+test('LION FLOW publicado: menu, resposta inválida, submenu, voltar com 0; setor sem opções avisa o telefone e volta ao menu', async () => {
   publicar(menuDeAreas(setorId('Vendas')), 'menu com submenu');
   const v = visitor('Carla Visitante');
   say(v, 'oi');
@@ -179,17 +169,11 @@ test('LION FLOW publicado: menu, resposta inválida, submenu, voltar com 0 e o s
   const [volta] = await resposta(v);
   assert.match(volta, /Olá! Escolha uma área:/, '0 volta ao menu principal');
   say(v, '2');
-  const [escolha, oferta] = await resposta(v);
+  const [escolha, aviso, menuDeNovo] = await resposta(v);
   assert.equal(escolha, 'Você escolheu Vendas.');
-  assert.match(oferta, /Quer falar com um atendente/);
-  assert.equal(linha(v).department_id, null);
-  say(v, 'sim');
-  const [fila] = await resposta(v);
-  assert.equal(fila, 'Certo! Vou te atender pelo setor Vendas.');
-  const r = linha(v);
-  assert.equal(r.status, 'fila');
-  assert.equal(r.department_id, setorId('Vendas'));
-  assert.equal(r.bot_state, null);
+  assert.match(aviso, /Opção inválida/);
+  assert.match(menuDeNovo, /Olá! Escolha uma área:/, 'volta ao menu');
+  assert.equal(linha(v).department_id, null, 'o setor não recebe a conversa');
 });
 
 test('LION FLOW: opção de Lion com o Lion desligado oferece um atendente do setor escolhido', async () => {
@@ -209,24 +193,19 @@ test('LION FLOW: opção de Lion com o Lion desligado oferece um atendente do se
   assert.equal(r.department_id, setorId('Vendas'));
 });
 
-test('LION FLOW: pergunta guarda a resposta no cadastro da conversa e depois oferece um atendente', async () => {
+test('LION FLOW: pergunta guarda a resposta no cadastro da conversa e depois avisa o telefone', async () => {
   publicar(perguntaNome, 'pergunta do nome');
   const v = visitor('Elisa Visitante');
   say(v, 'oi');
   const [pergunta] = await resposta(v);
   assert.equal(pergunta, 'Qual é o seu nome?');
   say(v, 'Maria Clara');
-  const [fim, oferta] = await resposta(v);
+  const [fim, aviso] = await resposta(v);
   assert.equal(fim, 'Obrigado pela informação.');
-  assert.match(oferta, /Quer falar com um atendente/);
+  assert.match(aviso, /Opção inválida/);
   const r = linha(v);
   assert.equal(r.name, 'Maria Clara', 'a resposta foi guardada');
-  assert.equal(r.department_id, null, 'ainda não foi para a equipe');
-  say(v, 'sim');
-  const [confirma] = await resposta(v);
-  assert.equal(confirma, 'Certo! Vou te encaminhar para um de nossos atendentes. Aguarde um momento, por favor.');
-  assert.equal(linha(v).department_id, null);
-  assert.equal(linha(v).bot_state, null);
+  assert.equal(r.department_id, null, 'o robô não passa a conversa para a equipe');
 });
 
 test('trocar a versão no ar reinicia a conversa em andamento na versão nova', async () => {
@@ -251,13 +230,10 @@ test('desfazer a publicação volta ao menu clássico, também para quem estava 
   const [reinicio] = await resposta(meio);
   assert.match(reinicio, /\*1\* - Locação/);
   say(meio, '1'); // agora a escolha é do menu clássico: posição 1 = Locação
-  const [escolha, oferta] = await resposta(meio);
+  const [escolha, aviso] = await resposta(meio);
   assert.equal(escolha, 'Você escolheu o setor *Locação*.');
-  assert.match(oferta, /Quer falar com um atendente/);
-  say(meio, 'sim');
-  const [cl] = await resposta(meio);
-  assert.equal(cl, 'Certo! Vou te atender pelo setor Locação.');
-  assert.equal(linha(meio).department_id, setorId('Locação'));
+  assert.match(aviso, /Opção inválida/);
+  assert.equal(linha(meio).department_id, null, 'o setor não recebe a conversa');
   const novo = visitor('Hugo Visitante');
   say(novo, 'oi');
   const [menu] = await resposta(novo);
@@ -293,43 +269,37 @@ test('com o chat do site desligado, nenhuma conversa nova é aberta', () => {
   }
 });
 
-test('na oferta de atendente, NÃO volta ao menu e a conversa não vai para o setor', async () => {
+test('setor sem opções: o robô volta ao menu e a conversa segue com o robô (nada de fila)', async () => {
   const v = visitor('Mário Visitante');
   say(v, 'oi');
   await resposta(v);
   say(v, '1');
-  const [, oferta] = await resposta(v);
-  assert.match(oferta, /Quer falar com um atendente/);
-  say(v, 'não');
-  const [tudo, menu] = await resposta(v);
-  assert.match(tudo, /Tudo bem/);
+  const [, aviso, menu] = await resposta(v);
+  assert.match(aviso, /Opção inválida/);
   assert.match(menu, /\*1\* - Locação/, 'volta ao menu');
   const r = linha(v);
   assert.equal(r.department_id, null);
   assert.equal(r.bot_state, 'awaiting');
 });
 
-test('fora do horário: o robô segue atendendo, e quem pede um atendente é avisado de que será respondido no próximo dia útil', async () => {
+test('fora do horário: o robô segue atendendo e não passa a conversa para a fila', async () => {
   const antes = { h: getSetting('hours'), e: getSetting('hours_enabled'), a: getSetting('msg_after_hours') };
   setSetting('hours_enabled', '1');
   setSetting('hours', JSON.stringify({ days: [], start: '08:00', end: '18:00' })); // nenhum dia de atendimento: sempre fora do horário
   setSetting('msg_after_hours', ''); // sem o aviso diário, para o teste ver só o que importa
-  setSetting('msg_handoff_closed', 'Fora do horário. Sua mensagem será respondida no próximo dia útil.');
   try {
     const v = visitor('Lara Visitante');
     say(v, 'oi');
     const [menu] = await resposta(v);
     assert.match(menu, /\*2\* - Vendas/, 'o robô atende também fora do horário');
     say(v, '2');
-    const [escolha, oferta] = await resposta(v);
+    const [escolha, aviso, volta] = await resposta(v);
     assert.match(escolha, /Você escolheu o setor/);
-    assert.match(oferta, /Quer falar com um atendente/);
-    say(v, 'sim');
-    const [aviso] = await resposta(v);
-    assert.equal(aviso, 'Fora do horário. Sua mensagem será respondida no próximo dia útil.');
+    assert.match(aviso, /Opção inválida/);
+    assert.match(volta, /\*2\* - Vendas/, 'volta ao menu');
     const r = linha(v);
-    assert.equal(r.department_id, setorId('Vendas'), 'a conversa fica na fila do setor para o próximo dia útil');
-    assert.equal(r.bot_state, null);
+    assert.equal(r.department_id, null, 'a conversa não vai para a fila, nem fora do horário');
+    assert.equal(r.bot_state, 'awaiting');
   } finally {
     setSetting('hours', antes.h);
     setSetting('hours_enabled', antes.e);
@@ -360,13 +330,10 @@ test('Agendar manutenção fica dentro de Frota: a primeira tela não mostra, e 
     assert.match(segunda, /\*2\* - Outro assunto/);
     assert.match(segunda, /\*0\* - Voltar ao menu principal/);
     say(v, '2');
-    const [oferta] = await resposta(v);
-    assert.match(oferta, /Quer falar com um atendente/);
-    assert.equal(linha(v).department_id, null, 'antes do SIM a conversa não vai para o setor');
-    say(v, 'não');
-    const [tudo, volta] = await resposta(v);
-    assert.match(tudo, /Tudo bem/);
-    assert.match(volta, /\*4\* - Frota/, 'NÃO volta ao menu principal');
+    const [aviso, volta] = await resposta(v);
+    assert.match(aviso, /Opção inválida/);
+    assert.equal(linha(v).department_id, null, 'o robô não passa a conversa para a fila');
+    assert.match(volta, /\*4\* - Frota/, 'volta ao menu principal');
 
     // "Agendar manutenção" na segunda tela: o robô de manutenção começa na hora
     say(v, '4');
