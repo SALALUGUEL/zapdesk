@@ -240,12 +240,13 @@ test('desfazer a publicação volta ao menu clássico, também para quem estava 
   assert.match(menu, /\*1\* - Locação/, 'novas conversas usam o menu clássico');
 });
 
-test('com o menu de setores desligado, o robô não responde', async () => {
+test('com o menu de setores desligado, a conversa nova ainda começa pelo menu', async () => {
   setSetting('menu_enabled', '0');
   try {
     const v = visitor('Iara Visitante');
     say(v, 'oi');
-    await silencio(v);
+    const [menu] = await resposta(v);
+    assert.match(menu, /\*1\* - Locação/, 'toda conversa nova passa pelo menu');
   } finally {
     setSetting('menu_enabled', '1');
   }

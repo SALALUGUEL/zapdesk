@@ -156,8 +156,8 @@ export function recordMessage({ chatId, phone, name, incoming, message }) {
       const recent = message.ts > Date.now() / 1000 - 600; // ignora histórico antigo sincronizado
       opened = recent && (created || before.status === 'fechada');
       if (opened) {
-        // Volta ao início: cliente escolhe o setor de novo (se o menu estiver ligado)
-        const menu = getSetting('menu_enabled') === '1' && !chatId.endsWith('@g.us');
+        // Toda conversa nova ou reaberta começa pelo menu inicial do robô (grupos não usam o robô)
+        const menu = !chatId.endsWith('@g.us');
         db.prepare('UPDATE chats SET department_id = NULL, bot_state = ? WHERE id = ?').run(menu ? 'awaiting' : null, chatId);
         db.prepare('UPDATE tickets SET closed_at = ? WHERE chat_id = ? AND closed_at IS NULL').run(message.ts, chatId);
         db.prepare('INSERT INTO tickets (chat_id, opened_at) VALUES (?, ?)').run(chatId, message.ts);
