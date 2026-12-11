@@ -153,8 +153,8 @@ export function recordMessage({ chatId, phone, name, incoming, message }) {
           status = CASE WHEN status = 'fechada' THEN 'fila' ELSE status END,
           assigned_to = CASE WHEN status = 'fechada' THEN NULL ELSE assigned_to END
         WHERE id = ?`).run(chatId);
-      const recent = message.ts > Date.now() / 1000 - 600; // ignora histórico antigo sincronizado
-      opened = recent && (created || before.status === 'fechada');
+      // Conversa nova ou fechada: qualquer mensagem do cliente abre o robô (o histórico sincronizado não passa por aqui)
+      opened = created || before.status === 'fechada';
       if (opened) {
         // Toda conversa nova ou reaberta começa pelo menu inicial do robô (grupos não usam o robô)
         const menu = !chatId.endsWith('@g.us');
