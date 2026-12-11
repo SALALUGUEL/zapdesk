@@ -1024,7 +1024,12 @@ app.patch('/api/users/:id', auth, (req, res) => {
 });
 
 // ---------- setores: grupo e responsável por setor, caixa de saída (src/encaminhamento.js) ----------
-app.get('/api/encaminhamento', auth, admin, (req, res) => res.json(encaminhamento.painel()));
+// A lista de grupos é pedida ao WhatsApp toda vez que a tela abre (sem conexão, mostra a última lista gravada)
+app.get('/api/encaminhamento', auth, admin, async (req, res) => {
+  // Espera a lista do WhatsApp no máximo 8 segundos; se demorar, mostra a última lista gravada
+  await Promise.race([wa.sincronizarGrupos().catch(() => null), new Promise((r) => setTimeout(r, 8000))]);
+  res.json(encaminhamento.painel());
+});
 app.put('/api/encaminhamento/setores/:id', auth, admin, (req, res) => {
   try { encaminhamento.salvarSetor(Number(req.params.id), req.body || {}); res.json(encaminhamento.painel()); }
   catch (err) { res.status(400).json({ error: err.message }); }

@@ -117,7 +117,7 @@ export function salvarSetor(departmentId, corpo = {}) {
   if (outro) throw new Error(`O prefixo ${prefixo} já é usado pelo setor ${outro.name}`);
   const grupo = String(corpo.grupo_jid ?? '').trim() || null;
   if (grupo && (!/@g\.us$/.test(grupo) || !db.prepare('SELECT 1 FROM chats WHERE id = ?').get(grupo))) {
-    throw new Error('Escolha um grupo da lista (o grupo precisa já ter conversado com o ZapDesk)');
+    throw new Error('Escolha um grupo da lista (o número do ZapDesk precisa estar nele)');
   }
   const responsavel = String(corpo.responsavel ?? '').trim() || null;
   if (responsavel && responsavel.length > 80) throw new Error('O nome do responsável pode ter até 80 letras');

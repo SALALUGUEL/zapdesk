@@ -19,7 +19,7 @@ import pino from 'pino';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR, getSetting } from './db.js';
-import { bus, recordMessage, importHistoryMessage } from './chats.js';
+import { bus, recordMessage, importHistoryMessage, registrarGrupos } from './chats.js';
 import { isWebChat, webSend } from './webchat.js';
 import { db } from './db.js';
 import { useSafeAuthState } from './wa-auth.js';
@@ -168,9 +168,10 @@ export async function startWhatsApp() {
       setState({ status: 'conectado', qr: null, me: sock.user?.id?.split(':')[0] || null });
       registroSaude.abriu();
       authStore.backupCreds().catch((err) => logger.warn({ err }, 'falha ao copiar a sessão'));
-      // Depois de reiniciar, manda a chave dos grupos de novo para todos (quem trocou de celular volta a receber)
+      // Depois de reiniciar, manda a chave dos grupos de novo para todos (quem trocou de celular volta a receber).
+      // A mesma lista de grupos vai para o painel e para Setores (sincronizarGrupos).
       try {
-        const groups = Object.keys(await sock.groupFetchAllParticipating());
+        const groups = Object.keys((await sincronizarGrupos()) || {});
         if (groups.length) await sock.authState.keys.set({ 'sender-key-memory': Object.fromEntries(groups.map((g) => [g, null])) });
       } catch (err) { logger.warn({ err }, 'falha ao renovar chaves dos grupos'); }
     }
@@ -475,6 +476,22 @@ async function groupName(jid) {
   }
   return groupNames.get(jid);
 }
+
+/**
+ * Lista os grupos da conta direto do WhatsApp e grava no painel e na lista dos setores.
+ * Não espera mensagem chegar: antes, um grupo só aparecia depois da primeira mensagem que o ZapDesk conseguia ler.
+ */
+export async function sincronizarGrupos() {
+  if (!sock || state.status !== 'conectado') return null;
+  const grupos = await sock.groupFetchAllParticipating();
+  for (const [jid, g] of Object.entries(grupos || {})) groupNames.set(jid, `👥 ${g?.subject || 'Grupo sem nome'}`);
+  registrarGrupos(grupos);
+  return grupos;
+}
+// A lista também se atualiza sozinha a cada hora (grupo novo em que a conta entrou, grupo renomeado)
+setInterval(() => {
+  sincronizarGrupos().catch((err) => logger.warn({ err: err?.message }, 'não deu para atualizar a lista de grupos'));
+}, 60 * 60 * 1000).unref();
 
 function requireConnected() {
   if (!sock || state.status !== 'conectado') throw new Error('WhatsApp não está conectado');
