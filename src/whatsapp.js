@@ -100,7 +100,7 @@ function retireAuth() {
   for (const f of olds.slice(0, -3)) fs.rmSync(path.join(parent, f), { recursive: true, force: true });
 }
 
-function markStatus(id, status) {
+export function markStatus(id, status) {
   bus.emit('wa:ack', { id, status }); // recibo para a caixa de saída (src/encaminhamento.js)
   const row = db.prepare('SELECT chat_id, status FROM messages WHERE id = ? AND from_me = 1').get(id);
   if (!row || (row.status || 0) >= status) return;
@@ -114,7 +114,7 @@ const SEND_ERRORS = {
   403: 'sem permissão para mandar para este contato/grupo',
   404: 'contato não encontrado no WhatsApp',
 };
-function markSendError(id, code) {
+export function markSendError(id, code) {
   bus.emit('wa:ack', { id, status: -1, code }); // recusa: a caixa de saída decide se tenta de novo
   const row = db.prepare('SELECT chat_id, status FROM messages WHERE id = ? AND from_me = 1').get(id);
   if (!row || (row.status || 0) >= 3) return; // já foi entregue: ignora

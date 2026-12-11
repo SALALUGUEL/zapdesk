@@ -1,0 +1,51 @@
+import { getSetting } from '../db.js';
+import { isWebChat } from '../webchat.js';
+import * as baileys from '../whatsapp.js';
+import * as meta from './meta.js';
+
+// Ponto único de acesso ao WhatsApp. O resto do sistema importa DAQUI e não conhece o provedor.
+//
+// Provedor ativo = configuração `wa_provider`:
+//   (vazio) ou 'baileys' : conexão atual (padrão; nada muda)
+//   'meta'               : API oficial (Cloud API)
+//
+// Tudo o que ainda não foi levado para o provedor oficial continua sendo o do Baileys (reexportado abaixo).
+// Conversas do chat do site (@web) nunca passam pelo provedor oficial.
+
+export * from '../whatsapp.js';
+export { UnsupportedByProvider, MetaError } from './meta.js';
+
+export const activeProvider = () => (getSetting('wa_provider') === 'meta' ? 'meta' : 'baileys');
+const oficial = () => activeProvider() === 'meta';
+
+export const capabilities = () => (oficial() ? meta.capabilities() : {
+  text: true, media: true, templates: false, readReceipts: true, groups: true, numberCheck: true,
+  editMessage: true, deleteForEveryone: true, pairingCode: true, history: true,
+});
+
+export const getState = () => (oficial() ? meta.getState() : baileys.getState());
+export const startWhatsApp = () => (oficial() ? meta.start() : baileys.startWhatsApp());
+export const stopWhatsApp = () => (oficial() ? meta.stop() : baileys.stopWhatsApp());
+
+export function sendText(jid, text, quoted) {
+  if (!oficial() || isWebChat(jid)) return baileys.sendText(jid, text, quoted);
+  return meta.sendText(jid, text, quoted);
+}
+export function sendMedia(jid, opts) {
+  if (!oficial() || isWebChat(jid)) return baileys.sendMedia(jid, opts);
+  return meta.sendMedia(jid, opts);
+}
+export function markRead(keys) {
+  return oficial() ? meta.markRead((keys || []).filter((k) => !isWebChat(k.remoteJid)).map((k) => ({ id: k.id, fromMe: k.fromMe }))) : baileys.markRead(keys);
+}
+/** Mensagem com modelo aprovado (só no provedor oficial). */
+export function sendTemplate(jid, tpl) {
+  if (!oficial()) throw new meta.UnsupportedByProvider('modelos de mensagem');
+  return meta.sendTemplate(jid, tpl);
+}
+export function checkNumber(digits) {
+  if (!oficial()) return baileys.checkNumber(digits);
+  // A Cloud API não consulta se o número tem WhatsApp: devolve o endereço e o envio mostra o resultado real.
+  const d = String(digits || '').replace(/\D/g, '');
+  return Promise.resolve(d.length >= 8 ? `${d}@s.whatsapp.net` : null);
+}

@@ -10,7 +10,8 @@ import { db, DATA_DIR, getSetting, setSetting } from './db.js';
 import * as system from './system.js'; // saúde do sistema (guarda os erros recentes desde o início)
 import { bus, getChat, getMessage, recordMessage, updateChat, systemNote, ensureTicket, withTags, setChatMembers } from './chats.js';
 import './scheduler.js';
-import * as wa from './whatsapp.js';
+import * as wa from './wa/index.js';
+import { createWebhookRouter } from './wa/webhook.js';
 import * as ai from './ai.js';
 import * as push from './push.js';
 import * as team from './team.js';
@@ -54,8 +55,10 @@ app.use((req, res, next) => {
   res.setHeader('Referrer-Policy', 'same-origin');
   next();
 });
-// Guarda o corpo bruto só dos webhooks de pagamento (para conferir a assinatura)
-app.use(express.json({ limit: '1mb', verify: (req, res, buf) => { if (req.url.startsWith('/api/payments/webhook/')) req.rawBody = Buffer.from(buf); } }));
+// Guarda o corpo bruto só dos webhooks de pagamento e do WhatsApp oficial (para conferir a assinatura)
+app.use(express.json({ limit: '1mb', verify: (req, res, buf) => { if (req.url.startsWith('/api/payments/webhook/') || req.url.startsWith('/webhooks/whatsapp')) req.rawBody = Buffer.from(buf); } }));
+// WhatsApp oficial (Meta): público, conferido por assinatura, desligado enquanto o provedor ativo for o Baileys
+app.use('/webhooks/whatsapp', createWebhookRouter());
 
 // ---------- proteção contra pedidos vindos de outros sites (CSRF) ----------
 // Pedidos que alteram dados (POST/PUT/PATCH/DELETE) em /api só são aceitos se

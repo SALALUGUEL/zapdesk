@@ -1,6 +1,6 @@
 import { db } from './db.js';
 import { bus, getChat } from './chats.js';
-import * as wa from './whatsapp.js';
+import * as wa from './wa/index.js';
 
 // Fotos de perfil dos contatos: busca aos poucos e atualiza a cada 7 dias
 const WEEK = 7 * 24 * 3600;

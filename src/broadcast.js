@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { db, getSetting, DATA_DIR } from './db.js';
 import { bus, recordMessage, systemNote, updateChat } from './chats.js';
-import * as wa from './whatsapp.js';
+import * as wa from './wa/index.js';
 
 // ---------------------------------------------------------------------------
 // Disparos: mensagens em massa (Feliz Natal, Ano Novo, promoções...) para os clientes.

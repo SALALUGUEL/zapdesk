@@ -1,6 +1,6 @@
 import { db, getSetting } from './db.js';
 import { bus, getChat, recordMessage, updateChat, systemNote } from './chats.js';
-import * as wa from './whatsapp.js';
+import * as wa from './wa/index.js';
 import { handleOptOut } from './broadcast.js';
 import { createLion, lionSettings, LION_AUTHOR } from './lion/agent.js';
 import { extractQuoteRequest, aiEnabled } from './ai.js';
