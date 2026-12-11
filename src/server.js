@@ -24,6 +24,9 @@ import { refreshAvatar } from './avatars.js';
 import { streamZip } from './zip.js';
 import * as broadcast from './broadcast.js';
 import { destinoJid, INTAKE_MANUTENCAO } from './manutencao.js';
+import * as encaminhamento from './encaminhamento.js'; // migração 018 (protocolos, caixa de saída): antes do lion/index.js, que aplica as migrações
+encaminhamento.configurarEnvio({ enviar: wa.sendText, conectado: () => wa.getState().status === 'conectado' });
+encaminhamento.iniciarCaixa();
 import './lion/index.js'; // migrações dos módulos novos (empresas, preços, reservas)
 import { lionRouter, paymentWebhookHandler } from './lion/routes.js';
 import { setPaymentAlerts } from './lion/payments.js';
@@ -1018,6 +1021,21 @@ app.patch('/api/users/:id', auth, (req, res) => {
     }
   }
   res.json({ ok: true });
+});
+
+// ---------- setores: grupo e responsável por setor, caixa de saída (src/encaminhamento.js) ----------
+app.get('/api/encaminhamento', auth, admin, (req, res) => res.json(encaminhamento.painel()));
+app.put('/api/encaminhamento/setores/:id', auth, admin, (req, res) => {
+  try { encaminhamento.salvarSetor(Number(req.params.id), req.body || {}); res.json(encaminhamento.painel()); }
+  catch (err) { res.status(400).json({ error: err.message }); }
+});
+app.post('/api/encaminhamento/setores/:id/teste', auth, admin, async (req, res) => {
+  try { await encaminhamento.testarSetor(Number(req.params.id)); res.json(encaminhamento.painel()); }
+  catch (err) { res.status(400).json({ error: err.message }); }
+});
+app.post('/api/encaminhamento/caixa/:id/reenviar', auth, admin, async (req, res) => {
+  try { await encaminhamento.reenviar(Number(req.params.id)); res.json(encaminhamento.painel()); }
+  catch (err) { res.status(400).json({ error: err.message }); }
 });
 
 // ---------- configurações e WhatsApp ----------

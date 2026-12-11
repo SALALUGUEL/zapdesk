@@ -1318,6 +1318,7 @@ function showPane(id) {
   if (id === 'paneLgpd') loadLgpd().catch((err) => alert(err.message));
   if (id === 'paneWebchat') loadWebchat().catch((err) => alert(err.message));
   if (id === 'paneSystem') loadSystem().catch((err) => alert(err.message));
+  if (id === 'paneBot') loadEncaminhamento().catch((err) => alert(err.message));
 }
 
 // ---------------- saúde do sistema ----------------
@@ -1686,6 +1687,65 @@ $('#botForm').addEventListener('submit', (e) => action(async () => {
   $('#botMsg').textContent = 'Salvo!';
   setTimeout(() => $('#botMsg').textContent = '', 2000);
 }));
+
+// ---------------- setores: grupo e responsável por setor, caixa de saída ----------------
+const encN = (e, k) => e.resumo?.[k] || 0;
+function rotuloCaixa(i, conectado) {
+  if (i.status === 'pendente') return conectado ? 'pendente: aguardando o envio' : 'pendente: aguardando a conexão do WhatsApp';
+  if (i.status === 'sem_destino') return 'sem grupo configurado: nada foi enviado';
+  if (i.status === 'enviado') return i.recibo ? 'enviada: o WhatsApp confirmou, aguardando o recibo de entrega' : 'enviada: aguardando a confirmação do WhatsApp';
+  if (i.status === 'entregue') return 'entregue: recibo do WhatsApp recebido';
+  return `falhou: ${i.ultimo_erro || 'motivo não informado'}`;
+}
+function renderEncaminhamento(e) {
+  $('#encStatus').innerHTML = `WhatsApp: ${e.conectado ? '<b>conectado</b> ✅' : '<b>desconectado</b> ❌ (as mensagens ficam pendentes até conectar)'} · pendentes: ${encN(e, 'pendente')} · enviadas: ${encN(e, 'enviado')} · entregues: ${encN(e, 'entregue')} · falhas: ${encN(e, 'falhou')} · sem grupo: ${encN(e, 'sem_destino')}`;
+  $('#encGrupos').innerHTML = e.grupos.map((g) => `<option value="${esc(g.id)}">${esc(g.name || g.id)}</option>`).join('');
+  $('#encSetores').innerHTML = e.setores.map((s) => `
+    <li data-enc-setor="${s.id}"><span class="num">${s.position}</span> <b>${esc(s.name)}</b>${s.active ? '' : ' <span class="muted">(inativo)</span>'}
+      <div class="row wrap">
+        <label>Prefixo <input name="prefixo" maxlength="4" size="5" value="${esc(s.prefixo || '')}" placeholder="COM" title="Começo do protocolo, ex.: COM-000001" /></label>
+        <label>Grupo do WhatsApp <input name="grupo_jid" list="encGrupos" value="${esc(s.grupo_jid || '')}" placeholder="Escolha da lista" autocomplete="off" /></label>
+        <label>Responsável <input name="responsavel" maxlength="80" value="${esc(s.responsavel || '')}" /></label>
+        <label>Contato do responsável <input name="responsavel_contato" value="${esc(s.contato)}" placeholder="67 99999-0000" /></label>
+      </div>
+      <div class="row wrap">
+        <button type="button" class="btn small" data-enc-salvar="${s.id}">Salvar</button>
+        <button type="button" class="btn small" data-enc-teste="${s.id}" ${s.grupo_jid ? '' : 'disabled'}>Enviar teste ao grupo</button>
+        ${s.grupo_nome ? `<span class="muted small-note">Grupo: ${esc(s.grupo_nome)}</span>` : ''}
+      </div></li>`).join('');
+  $('#encCaixa').innerHTML = e.itens.length ? e.itens.map((i) => `
+    <li><div class="muted small-note">${new Date(i.criado_em * 1000).toLocaleString('pt-BR')} · ${esc(i.setor || 'sem setor')} · ${i.protocolo ? `<b>${esc(i.protocolo)}</b>` : 'sem protocolo'}</div>
+      <div>${esc(i.texto.slice(0, 200))}</div>
+      <div class="small-note">${esc(rotuloCaixa(i, e.conectado))}${i.tentativas ? ` · tentativas: ${i.tentativas}` : ''}</div>
+      ${i.status === 'falhou' ? `<button type="button" class="btn small" data-enc-reenviar="${i.id}">Reenviar</button>` : ''}</li>`).join('')
+    : '<li class="muted">Nada na caixa ainda.</li>';
+}
+async function loadEncaminhamento() { renderEncaminhamento(await api('/api/encaminhamento')); }
+$('#btnEncAtualizar').onclick = () => action(loadEncaminhamento);
+$('#encSetores').addEventListener('click', (ev) => {
+  const salvar = ev.target.closest('[data-enc-salvar]');
+  const teste = ev.target.closest('[data-enc-teste]');
+  if (salvar) action(async () => {
+    const li = salvar.closest('[data-enc-setor]');
+    const campo = (nome) => li.querySelector(`[name="${nome}"]`).value.trim();
+    renderEncaminhamento(await api(`/api/encaminhamento/setores/${salvar.dataset.encSalvar}`, { method: 'PUT', body: {
+      prefixo: campo('prefixo'), grupo_jid: campo('grupo_jid'), responsavel: campo('responsavel'), responsavel_contato: campo('responsavel_contato'),
+    } }));
+    $('#encMsg').textContent = 'Salvo!';
+    setTimeout(() => $('#encMsg').textContent = '', 2000);
+  });
+  if (teste) action(async () => {
+    if (!confirm('Mandar uma mensagem de teste para o grupo deste setor?')) return;
+    renderEncaminhamento(await api(`/api/encaminhamento/setores/${teste.dataset.encTeste}/teste`, { method: 'POST' }));
+  });
+});
+$('#encCaixa').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-enc-reenviar]');
+  if (b) action(async () => {
+    if (!confirm('Se a mensagem já tiver chegado ao grupo, ele vai receber de novo. Reenviar mesmo assim?')) return;
+    renderEncaminhamento(await api(`/api/encaminhamento/caixa/${b.dataset.encReenviar}/reenviar`, { method: 'POST' }));
+  });
+});
 
 // ---------------- backup ----------------
 async function renderBackup() {

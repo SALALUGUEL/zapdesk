@@ -14,6 +14,7 @@ Um número de WhatsApp atendido por vários usuários num painel web, com Claude
 - Respostas rápidas cadastradas pelo administrador.
 - **Notas internas** dentro da conversa: recados que só a equipe vê, com fundo amarelo. O cliente nunca recebe.
 - **Menu de setores (robô):** na primeira mensagem o cliente escolhe o setor (1 Comercial, 2 Licitação, 3 Financeiro, 4 Frota, 5 RH, 6 Jurídico) e a conversa vai para a fila daquele setor. Cada atendente pode ser ligado a um ou mais setores (Configurações › Usuários).
+- **Grupos por setor** (Configurações › Setores e robô): cada setor tem prefixo de protocolo (COM, LIC, FIN…), grupo do WhatsApp e responsável. A caixa de saída mostra cada mensagem como pendente, enviada, entregue ou falhou, e só marca como entregue com o recibo do WhatsApp.
 - **Mensagens automáticas:** aviso fora do horário de atendimento e mensagem de encerramento (Configurações › Setores e robô).
 - **Backup diário:** cópia das conversas e configurações todo dia às 3h (últimos 14 dias no servidor) e envio opcional para o Dropbox (Configurações › Backup).
 - **Pesquisa de satisfação:** ao finalizar, o cliente recebe um pedido de nota de 1 a 5, que vai para os relatórios.

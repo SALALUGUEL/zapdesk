@@ -101,6 +101,7 @@ function retireAuth() {
 }
 
 function markStatus(id, status) {
+  bus.emit('wa:ack', { id, status }); // recibo para a caixa de saída (src/encaminhamento.js)
   const row = db.prepare('SELECT chat_id, status FROM messages WHERE id = ? AND from_me = 1').get(id);
   if (!row || (row.status || 0) >= status) return;
   db.prepare('UPDATE messages SET status = ?, send_error = NULL WHERE id = ?').run(status, id);
@@ -114,6 +115,7 @@ const SEND_ERRORS = {
   404: 'contato não encontrado no WhatsApp',
 };
 function markSendError(id, code) {
+  bus.emit('wa:ack', { id, status: -1, code }); // recusa: a caixa de saída decide se tenta de novo
   const row = db.prepare('SELECT chat_id, status FROM messages WHERE id = ? AND from_me = 1').get(id);
   if (!row || (row.status || 0) >= 3) return; // já foi entregue: ignora
   const msg = `${SEND_ERRORS[code] || 'o WhatsApp não aceitou a mensagem'}${code ? ` (código ${code})` : ''}`;

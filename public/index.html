@@ -320,6 +320,17 @@
         <button class="btn primary">Salvar</button>
         <p id="botMsg" class="muted"></p>
       </form>
+      <section class="grid">
+        <h4 class="pane-title">Grupos e responsáveis por setor</h4>
+        <p class="muted small-note">Cada setor envia as solicitações para o <b>grupo do WhatsApp</b> escolhido aqui, com o protocolo do setor (ex.: COM-000001). Para o grupo aparecer na lista, ele precisa já ter conversado com o ZapDesk. Setor sem grupo não envia nada: a mensagem fica na caixa como <em>sem grupo configurado</em>. A manutenção continua usando o destino de <b>Agendamento de manutenção</b>, acima.</p>
+        <p class="muted small-note" id="encStatus"></p>
+        <ul id="encSetores" class="plain dept-list"></ul>
+        <datalist id="encGrupos"></datalist>
+        <h4 class="pane-title">Caixa de saída</h4>
+        <p class="muted small-note">As últimas 100 mensagens dos setores. <b>Enviada</b>: o WhatsApp aceitou. <b>Entregue</b>: chegou o recibo do WhatsApp. Nada aparece como entregue sem esse recibo.</p>
+        <div class="row"><button type="button" class="btn small" id="btnEncAtualizar">Atualizar</button> <span id="encMsg" class="muted small-note"></span></div>
+        <ul id="encCaixa" class="plain dept-list"></ul>
+      </section>
     </div>
     <div class="pane hidden" id="paneBackup">
       <div class="grid">
