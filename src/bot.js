@@ -304,3 +304,42 @@ export async function endOfDayTick() {
   }
 }
 setInterval(() => endOfDayTick().catch((err) => console.error('Erro no fim do expediente:', err)), 30 * 1000).unref();
+
+// ---------------- inatividade do cliente ----------------
+// Conversa que está com o robô (menu, Lion ou agendamento) e o cliente não responde:
+// aos 10 minutos avisa que será encerrada em 10 minutos; aos 20 minutos encerra e avisa.
+// O cliente reinicia pelo menu inicial a qualquer tempo, bastando enviar uma nova mensagem.
+export const AVISO_INATIVIDADE = 'Você ainda está aí? Não recebemos sua resposta. Este atendimento será encerrado em 10 minutos por inatividade. Para continuar, é só responder.';
+export const MSG_ENCERRADO_INATIVIDADE = 'Este atendimento foi encerrado por inatividade. Quando quiser, é só enviar uma nova mensagem que começamos de novo pelo menu inicial.';
+const AVISO_APOS_SEG = 10 * 60;
+const ENCERRA_APOS_SEG = 20 * 60;
+
+async function encerrarPorInatividade(chatId) {
+  lion.end(chatId);
+  const now = Math.floor(Date.now() / 1000);
+  // fica "awaiting": a próxima mensagem do cliente reabre a conversa no menu inicial
+  updateChat(chatId, { status: 'fechada', unread: 0, bot_state: 'awaiting' });
+  db.prepare('UPDATE chats SET flow_state = NULL, manut_state = NULL, waiting_since = NULL, wait_alerted = 0 WHERE id = ?').run(chatId);
+  db.prepare('UPDATE tickets SET closed_at = ? WHERE chat_id = ? AND closed_at IS NULL').run(now, chatId);
+  systemNote(chatId, 'Conversa encerrada por inatividade (20 minutos sem resposta do cliente)');
+  await sendAuto(chatId, MSG_ENCERRADO_INATIVIDADE);
+}
+
+/** Verifica as conversas do robô paradas. Cada aviso sai uma vez por período de silêncio do cliente. */
+export async function inactivityTick() {
+  const now = Math.floor(Date.now() / 1000);
+  const doRobo = db.prepare(`SELECT c.id, (SELECT MAX(ts) FROM messages m WHERE m.chat_id = c.id AND m.from_me = 0) AS cliente_ts
+    FROM chats c
+    WHERE c.status != 'fechada' AND c.id NOT LIKE '%@g.us' AND c.bot_state IS NOT NULL AND c.bot_state != 'rating' AND c.assigned_to IS NULL`).all();
+  for (const { id, cliente_ts: ultimo } of doRobo) {
+    if (!ultimo) continue; // sem mensagem do cliente ainda: nada para contar
+    const parado = now - ultimo;
+    if (parado >= ENCERRA_APOS_SEG) { await encerrarPorInatividade(id); continue; }
+    if (parado >= AVISO_APOS_SEG) {
+      // já avisou depois da última mensagem do cliente?
+      const ja = db.prepare('SELECT 1 FROM messages WHERE chat_id = ? AND from_me = 1 AND body = ? AND ts >= ? LIMIT 1').get(id, AVISO_INATIVIDADE, ultimo);
+      if (!ja) await sendAuto(id, AVISO_INATIVIDADE);
+    }
+  }
+}
+setInterval(() => inactivityTick().catch((err) => console.error('Erro na inatividade:', err)), 30 * 1000).unref();
