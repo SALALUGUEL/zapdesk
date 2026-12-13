@@ -11,7 +11,7 @@ e uma **chave de acompanhamento** (ex.: `K7P2-QX9M`). Os dois aparecem na tela e
 | `cliente.html` (Área do cliente) | clientes | Assistência 24h/guincho, avaria/sinistro, manutenção, multa e indicação de condutor, prorrogar/antecipar devolução, 2ª via (boleto, nota, contrato), orçamento de frota PJ, reclamação/elogio/sugestão, pedido LGPD, outro assunto |
 | `fornecedores.html` | fornecedores | Cadastro (credenciamento por CNPJ, áreas, cidades, documentos), proposta/orçamento, falar com Compras/financeiro |
 | `acompanhar.html` | todos | Protocolo + chave → andamento, mensagens da equipe, anexos e campo para responder |
-| `minha-conta.html` (Minha conta) | clientes e fornecedores | Entrar com o WhatsApp → **Meus pedidos**, **Documentos** (pasta no Dropbox) e **Minha conta** (senha opcional) |
+| `minha-conta.html` (Minha conta) | clientes e fornecedores | Entrar com CPF/CNPJ (código no WhatsApp ou e-mail) → **Meus pedidos**, **Documentos** (pasta no Dropbox) e **Minha conta** (senha opcional) |
 
 Os campos de cada formulário são definidos **uma vez só**, em `src/portal/store.js` (`TYPES`). O site lê essa definição em
 `GET /portal/api/types`, então mudar um campo no ZapDesk muda o site sem editar HTML.
@@ -55,22 +55,27 @@ multa/reclamação/outros 48 h, proposta 72 h, credenciamento 5 dias, LGPD 15 di
 
 Regras em `src/portal/accounts.js`; chamadas ao Dropbox em `src/portal/dropbox.js`.
 
-**Entrar** (`minha-conta.html`): a pessoa escolhe *Sou cliente* ou *Sou fornecedor*, digita o WhatsApp e recebe um
-**código de 6 dígitos** pelo WhatsApp da SAL (vale 10 minutos, 5 tentativas, no máximo 3 códigos a cada 15 minutos por número).
+**Entrar** (`minha-conta.html`): a pessoa escolhe *Sou cliente* ou *Sou fornecedor* e digita o **CPF ou CNPJ**
+(fornecedor: CNPJ). O site mostra, mascarados, o WhatsApp e o e-mail do cadastro; ela escolhe onde receber o
+**código de 6 dígitos** (vale 10 minutos, 5 tentativas, no máximo 3 códigos a cada 15 minutos por documento).
+O WhatsApp e o e-mail vêm do cadastro da SAL: CRM primeiro, depois a solicitação mais recente (fornecedor: cadastro de fornecedor).
+Para mudar o contato, a equipe atualiza o cadastro. O e-mail só aparece como opção quando o envio está configurado em
+*Solicitações › Ajustes › E-mail para os códigos* (SMTP; senha guardada cifrada).
 Quem quiser cria uma **senha** em *Minha conta* (mínimo 8 caracteres, letras e números; guardada com scrypt) e passa a poder
-entrar com WhatsApp + senha. A sessão dura 30 dias neste navegador (token aleatório; no banco só o hash).
+entrar com CPF/CNPJ + senha. A sessão dura 30 dias neste navegador (token aleatório; no banco só o hash).
 
-**Quem entra**: cliente que já abriu solicitação pelo site com aquele WhatsApp ou que está no CRM com ele; fornecedor com
-cadastro (pelo CNPJ) com aquele WhatsApp. Fornecedor **bloqueado** não entra. Ninguém cria conta "do nada".
+**Quem entra**: cliente com solicitação pelo site com aquele CPF/CNPJ ou cadastrado no CRM com ele; fornecedor com
+cadastro por aquele CNPJ. Fornecedor **bloqueado** não entra. Ninguém cria conta "do nada". Por isso o campo
+*CPF ou CNPJ* é obrigatório nos formulários do cliente. Contas antigas (criadas só com o WhatsApp) são adotadas ao entrar com o documento.
 A equipe pode **bloquear/liberar** o acesso no detalhe da solicitação ou do fornecedor.
 
-**Meus pedidos**: todas as solicitações daquele WhatsApp (inclusive as feitas antes, sem login), com aviso de
+**Meus pedidos**: todas as solicitações daquele CPF/CNPJ (e do WhatsApp do cadastro) (inclusive as feitas antes, sem login), com aviso de
 "nova resposta da equipe"; abre, responde e baixa anexos sem precisar da chave. Logado, os formulários do site já vêm preenchidos.
 
 **Documentos (Dropbox)**: usa o Dropbox ligado em *Ajustes › Backup*. Cada cliente (conta) e cada fornecedor (empresa) tem uma pasta:
 
 ```
-/Portal SAL/Clientes/<Nome> - <4 últimos dígitos do WhatsApp> #<nº>/
+/Portal SAL/Clientes/<Nome> - CPF final <4 últimos dígitos> #<nº>/
     Enviados pelo cliente/      ← o que ele envia pelo site
     Documentos da SAL/          ← a equipe põe aqui o que ele deve receber
 /Portal SAL/Fornecedores/<Razão social> - CNPJ <número>/
@@ -98,8 +103,8 @@ A pasta no Dropbox fica registrada no histórico para a equipe apagar lá, se fo
 Pública (`/portal/api`): `GET /types`, `POST /requests` (multipart com `files`), `POST /track` (`protocol`, `key`),
 `POST /reply` (`protocol`, `key`, `text`, `files`), `GET /file/:id?p=&k=`.
 
-Login (`/portal/api`): `POST /login/code` (`audience`, `phone`), `POST /login/verify` (`audience`, `phone`, `code`),
-`POST /login/password` (`audience`, `phone`, `password`), `POST /logout`. Com `Authorization: Bearer <token>`:
+Login (`/portal/api`): `POST /login/start` (`audience`, `doc`) → opções `whatsapp`/`email` mascaradas, `POST /login/code` (`audience`, `doc`, `channel`),
+`POST /login/verify` (`audience`, `doc`, `code`), `POST /login/password` (`audience`, `doc`, `password`), `POST /logout`. Com `Authorization: Bearer <token>`:
 `GET /me`, `GET /me/requests/:protocol`, `POST /me/requests/:protocol/reply`, `GET /me/file/:id?p=`,
 `POST /me/password` (`password`, `current`), `POST /me/password/remove`, `GET /me/docs`, `POST /me/docs` (multipart `files`),
 `POST /me/docs/link` (`id`) → link temporário do Dropbox.

@@ -943,3 +943,4 @@ body:not(.is-admin) .admin-only { display: none !important; }
 .pt-path { font-size: 12px; background: rgba(127,127,127,.12); padding: 2px 6px; border-radius: 6px; word-break: break-all; }
 .ok-txt { color: #16a34a; }
 #portalCfg h4 { margin: 14px 0 0; }
+#portalCfg .grid.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 12px; }

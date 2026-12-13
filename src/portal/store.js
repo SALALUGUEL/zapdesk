@@ -227,7 +227,7 @@ export const TYPES = {
 
 const CONTACT = {
   cliente: [opt('name', 'Seu nome completo', 'text', { req: true, max: 160 }), opt('phone', 'WhatsApp com DDD', 'phone', { req: true }),
-    opt('email', 'E-mail', 'email'), opt('doc', 'CPF ou CNPJ do titular da locação', 'doc')],
+    opt('email', 'E-mail', 'email'), opt('doc', 'CPF ou CNPJ', 'doc', { req: true, help: 'É com ele que você entra em "Minha conta" no site.' })],
   fornecedor: [opt('name', 'Razão social', 'text', { req: true, max: 160 }), opt('doc', 'CNPJ', 'doc', { req: true, cnpj: true }),
     opt('contact_name', 'Nome de quem preenche', 'text', { req: true, max: 120 }), opt('phone', 'WhatsApp com DDD', 'phone', { req: true }), opt('email', 'E-mail', 'email', { req: true })],
 };
@@ -499,9 +499,11 @@ export async function createRequest(body = {}, files = [], meta = {}) {
   const req = db.transaction(() => {
     const supplierId = type.audience === 'fornecedor' ? upsertSupplier(companyId, contact, data) : null;
     const customerId = type.audience === 'cliente' ? findCustomer(companyId, contact) : null;
-    // quem está logado no site fica dono da solicitação; sem login, vale o WhatsApp informado (se já tem acesso)
+    // quem está logado no site fica dono da solicitação; sem login, vale o CPF/CNPJ informado (ou o WhatsApp), se já tem acesso
     const logged = meta.account && meta.account.audience === type.audience ? meta.account.id : null;
-    const accountId = logged || db.prepare('SELECT id FROM portal_accounts WHERE company_id = ? AND audience = ? AND phone IN (?, ?) AND active = 1').get(companyId, type.audience, ...phoneVariants(contact.phone))?.id || null;
+    const accountId = logged
+      || (contact.doc ? db.prepare('SELECT id FROM portal_accounts WHERE company_id = ? AND audience = ? AND doc = ? AND active = 1').get(companyId, type.audience, contact.doc)?.id : null)
+      || db.prepare('SELECT id FROM portal_accounts WHERE company_id = ? AND audience = ? AND doc IS NULL AND phone IN (?, ?) AND active = 1').get(companyId, type.audience, ...phoneVariants(contact.phone))?.id || null;
     const id = Number(db.prepare(`INSERT INTO portal_requests (company_id, audience, type, status, priority, name, phone, email, doc, plate, summary, data,
         customer_id, supplier_id, account_id, due_at, access_key_hash, consent_at, ip, ua, page, created_at, updated_at)
       VALUES (?, ?, ?, 'nova', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)

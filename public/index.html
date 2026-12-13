@@ -952,8 +952,19 @@
       <label>Endereço da página de acompanhamento no site <input name="track_url" type="url" placeholder="https://www.aluguenasal.com.br/acompanhar" /></label>
       <p class="muted small-note">Os sites que podem enviar formulários são os mesmos do chat do site (Configurações › Chat do site › Sites autorizados).</p>
       <h4>Minha conta no site (login de clientes e fornecedores)</h4>
-      <label class="bc-radio"><input type="checkbox" name="login_enabled" /> Permitir entrar em Minha conta pelo site (código pelo WhatsApp ou senha)</label>
-      <p class="muted small-note">Só entra quem já tem solicitação, cadastro no CRM ou cadastro de fornecedor com aquele WhatsApp.</p>
+      <label class="bc-radio"><input type="checkbox" name="login_enabled" /> Permitir entrar em Minha conta pelo site (CPF/CNPJ + código no WhatsApp ou e-mail, ou senha)</label>
+      <p class="muted small-note">Só entra quem já tem solicitação, cadastro no CRM ou cadastro de fornecedor com aquele CPF/CNPJ. O código vai para o WhatsApp ou o e-mail desse cadastro.</p>
+      <h4>E-mail para os códigos de acesso (opcional)</h4>
+      <p class="muted small-note">Preencha para o cliente poder receber o código também por e-mail. Use uma caixa do domínio da SAL (ex.: site@aluguenasal.com.br). Na Locaweb o servidor é <b>email-ssl.com.br</b>, porta <b>465</b>. A senha fica guardada cifrada e não aparece de novo aqui.</p>
+      <div class="grid two">
+        <label>Servidor SMTP <input name="smtp_host" placeholder="email-ssl.com.br" autocomplete="off" /></label>
+        <label>Porta <input name="smtp_port" type="number" min="1" max="65535" placeholder="465" /></label>
+        <label>Usuário (e-mail completo) <input name="smtp_user" autocomplete="off" placeholder="site@aluguenasal.com.br" /></label>
+        <label>Senha do e-mail <input name="smtp_pass" type="password" autocomplete="new-password" placeholder="(deixe vazio para manter)" /></label>
+        <label>Remetente (e-mail) <input name="smtp_from" type="email" placeholder="site@aluguenasal.com.br" /></label>
+        <label>Nome do remetente <input name="smtp_from_name" maxlength="80" placeholder="SAL Aluguel de Carros" /></label>
+      </div>
+      <p class="muted small-note"><span id="portalMailState"></span> Enviar teste para <input id="portalMailTo" type="email" placeholder="seu@email.com" style="max-width:220px" /> <button type="button" class="btn small" id="portalMailTest">Testar e-mail</button> <span id="portalMailTestMsg" class="muted"></span><br>Salve antes de testar.</p>
       <label class="bc-radio"><input type="checkbox" name="docs_enabled" /> Pasta de documentos no Dropbox para cada cliente e fornecedor (eles baixam e enviam; não apagam)</label>
       <label>Pasta no Dropbox onde ficam as pastas dos clientes e fornecedores <input name="docs_root" maxlength="200" placeholder="/Portal SAL" /></label>
       <p class="muted small-note">Usa o Dropbox ligado em Ajustes › Backup. O app do Dropbox precisa das permissões files.metadata.read, files.content.read e files.content.write. <button type="button" class="btn small" id="portalDocsTest">Testar Dropbox</button> <span id="portalDocsTestMsg" class="muted"></span></p>

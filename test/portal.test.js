@@ -149,7 +149,7 @@ test('acompanhar: protocolo + chave; chave errada não revela nada; nota interna
 });
 
 test('painel: filtros, atrasadas, responsável, prioridade e histórico de mudanças', async () => {
-  const r = await store.createRequest({ type: 'assistencia', name: 'João Pereira', phone: '65988887777', plate: 'QWE4R56', location: 'BR-163 km 500', problem: 'Pneu furado', can_drive: 'nao', consent: 'on' });
+  const r = await store.createRequest({ type: 'assistencia', name: 'João Pereira', phone: '65988887777', doc: '12345678909', plate: 'QWE4R56', location: 'BR-163 km 500', problem: 'Pneu furado', can_drive: 'nao', consent: 'on' });
   const id = db.prepare('SELECT id FROM portal_requests WHERE protocol = ?').get(r.protocol).id;
   db.prepare('UPDATE portal_requests SET due_at = ? WHERE id = ?').run(Math.floor(Date.now() / 1000) - 60, id);
   const list = store.listRequests(1, 7, { overdue: '1' });
@@ -208,10 +208,10 @@ test('fornecedor: cadastro pelo CNPJ sem duplicar, aprovação só com permissã
 
 test('CRM: liga ao cliente existente pelo WhatsApp; sem cadastro, cria ao vincular', async () => {
   const c = crm.createCustomer(1, ADMIN, { type: 'pf', name: 'Cliente Antigo', phone: '65977776666' });
-  const r = await store.createRequest({ type: 'documentos', name: 'Cliente Antigo', phone: '65 97777-6666', doc_kind: 'Boleto', consent: '1' });
+  const r = await store.createRequest({ type: 'documentos', name: 'Cliente Antigo', phone: '65 97777-6666', doc: '98765432100', doc_kind: 'Boleto', consent: '1' });
   const row = db.prepare('SELECT * FROM portal_requests WHERE protocol = ?').get(r.protocol);
   assert.equal(row.customer_id, c.id, 'achou pelo WhatsApp');
-  const r2 = await store.createRequest({ type: 'documentos', name: 'Pessoa Nova', phone: '65 96666-5555', doc_kind: 'Contrato', consent: '1' });
+  const r2 = await store.createRequest({ type: 'documentos', name: 'Pessoa Nova', phone: '65 96666-5555', doc: '11144477735', doc_kind: 'Contrato', consent: '1' });
   const id2 = db.prepare('SELECT id FROM portal_requests WHERE protocol = ?').get(r2.protocol).id;
   assert.equal(store.requestDetail(1, id2).customer, null);
   const d = await store.linkCustomer(1, ADMIN, id2);
@@ -221,7 +221,7 @@ test('CRM: liga ao cliente existente pelo WhatsApp; sem cadastro, cria ao vincul
 
 test('LGPD: anonimizar apaga dados e anexos; solicitação aberta segura o prazo de guarda', async () => {
   const c = crm.createCustomer(1, ADMIN, { type: 'pf', name: 'Titular Teste', phone: '65955554444', email: 'titular@example.com' });
-  const r = await store.createRequest({ type: 'reclamacao', name: 'Titular Teste', phone: '65955554444', kind: 'Reclamação', details: 'Texto pessoal', consent: '1' },
+  const r = await store.createRequest({ type: 'reclamacao', name: 'Titular Teste', phone: '65955554444', doc: '22233344405', kind: 'Reclamação', details: 'Texto pessoal', consent: '1' },
     [{ originalname: 'x.jpg', buffer: JPG }]);
   const row = db.prepare('SELECT * FROM portal_requests WHERE protocol = ?').get(r.protocol);
   assert.equal(row.customer_id, c.id);

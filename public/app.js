@@ -4004,7 +4004,7 @@ function ptAttachments(list) {
 function ptAccessBox(pa, { supplier = false } = {}) {
   if (!pa) return '';
   const can = pt.meta.can_attend;
-  const acc = (a) => `<p>${a.active ? '✅' : '⛔'} <b>${esc(a.name || fmtPhoneJs(a.phone) || 'Acesso')}</b> · ${a.active ? (a.last_login_at ? `último acesso ${ptWhen(a.last_login_at)}` : 'ainda não entrou') : 'acesso bloqueado'}${a.has_password ? ' · tem senha' : ''}
+  const acc = (a) => `<p>${a.active ? '✅' : '⛔'} <b>${esc(a.name || fmtPhoneJs(a.phone) || 'Acesso')}</b>${a.doc ? ` · ${esc(fmtDocJs(a.doc))}` : ' · <span class="muted">sem CPF/CNPJ</span>'} · ${a.active ? (a.last_login_at ? `último acesso ${ptWhen(a.last_login_at)}` : 'ainda não entrou') : 'acesso bloqueado'}${a.has_password ? ' · tem senha' : ''}
     ${can ? `<button type="button" class="btn small" data-acc="${a.id}" data-active="${a.active ? 0 : 1}">${a.active ? '⛔ Bloquear acesso' : '✅ Liberar acesso'}</button>` : ''}</p>`;
   const accounts = pa.accounts || (pa.account ? [pa.account] : []);
   const folder = pa.folder
@@ -4014,7 +4014,7 @@ function ptAccessBox(pa, { supplier = false } = {}) {
       ? `<p class="muted">Sem pasta de documentos ainda (é criada quando ${supplier ? 'o fornecedor' : 'o cliente'} entra no site). ${can ? '<button type="button" class="btn small" data-folder>📁 Criar pasta agora</button>' : ''}</p>`
       : '<p class="muted small-note">Pasta de documentos indisponível: ligue o Dropbox em Ajustes › Backup e a pasta em Solicitações › Ajustes.</p>';
   return `<fieldset class="bc-box"><legend>Minha conta no site e documentos</legend>
-    ${accounts.length ? accounts.map(acc).join('') : `<p class="muted">Ainda não entrou na <b>Minha conta</b> do site. Pode entrar a qualquer hora com ${supplier ? 'o WhatsApp do cadastro' : 'o mesmo WhatsApp'}, pelo código enviado no WhatsApp.</p>`}
+    ${accounts.length ? accounts.map(acc).join('') : `<p class="muted">Ainda não entrou na <b>Minha conta</b> do site. Pode entrar a qualquer hora com ${supplier ? 'o CNPJ da empresa' : 'o CPF ou CNPJ informado'}, pelo código enviado ao WhatsApp ou e-mail do cadastro.</p>`}
     ${folder}</fieldset>`;
 }
 function ptAccessWire(box, reload, folderUrl) {
@@ -4192,7 +4192,24 @@ async function loadPortalCfg() {
   const s = pt.meta.settings;
   f.elements.enabled.checked = s.enabled; f.elements.notify_whatsapp.checked = s.notify_whatsapp; f.elements.track_url.value = s.track_url || '';
   f.elements.login_enabled.checked = s.login_enabled; f.elements.docs_enabled.checked = s.docs_enabled; f.elements.docs_root.value = s.docs_root || '/Portal SAL';
+  portalMailFill(s);
 }
+function portalMailFill(s) {
+  const f = $('#portalCfg'); const m = s.mail || {};
+  f.elements.smtp_host.value = m.host || ''; f.elements.smtp_port.value = m.port || 465; f.elements.smtp_user.value = m.user || '';
+  f.elements.smtp_pass.value = ''; f.elements.smtp_pass.placeholder = m.has_password ? '•••••• (guardada; deixe vazio para manter)' : 'senha da caixa de e-mail';
+  f.elements.smtp_from.value = m.from || ''; f.elements.smtp_from_name.value = m.from_name || '';
+  $('#portalMailState').innerHTML = s.mail_ready ? '<span class="ok-txt">✔ Envio por e-mail configurado.</span>' : 'Envio por e-mail ainda não configurado (o código vai só pelo WhatsApp).';
+}
+$('#portalMailTest').onclick = async () => {
+  const out = $('#portalMailTestMsg');
+  out.textContent = 'Enviando…'; out.className = 'muted';
+  try {
+    const r = await api('/api/portal/mail/test', { method: 'POST', body: { to: $('#portalMailTo').value } });
+    out.textContent = r.ok ? '✔ Enviado. Confira a caixa de entrada (e o spam).' : `✖ ${r.error}`;
+    out.className = r.ok ? 'ok-txt' : 'error';
+  } catch (err) { out.textContent = err.message; out.className = 'error'; }
+};
 $('#portalDocsTest').onclick = async () => {
   const out = $('#portalDocsTestMsg');
   out.textContent = 'Testando…'; out.className = 'muted';
@@ -4206,11 +4223,17 @@ $('#portalCfg').onsubmit = async (e) => {
   e.preventDefault();
   const f = e.target;
   try {
-    await api('/api/portal/settings', { method: 'PUT', body: {
+    const saved = await api('/api/portal/settings', { method: 'PUT', body: {
       enabled: f.elements.enabled.checked, notify_whatsapp: f.elements.notify_whatsapp.checked, track_url: f.elements.track_url.value,
       login_enabled: f.elements.login_enabled.checked, docs_enabled: f.elements.docs_enabled.checked, docs_root: f.elements.docs_root.value,
+      mail: {
+        host: f.elements.smtp_host.value, port: Number(f.elements.smtp_port.value || 465), secure: Number(f.elements.smtp_port.value || 465) === 465,
+        user: f.elements.smtp_user.value, from: f.elements.smtp_from.value, from_name: f.elements.smtp_from_name.value,
+        ...(f.elements.smtp_pass.value ? { password: f.elements.smtp_pass.value } : {}),
+      },
     } });
     pt.meta = null;
+    portalMailFill(saved);
     $('#portalCfgMsg').textContent = 'Salvo ✔'; setTimeout(() => { $('#portalCfgMsg').textContent = ''; }, 2500);
   } catch (err) { $('#portalCfgMsg').textContent = err.message; }
 };

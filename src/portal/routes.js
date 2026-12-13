@@ -8,9 +8,10 @@
 //  GET  /portal/api/file/:id?p=&k=        baixar um anexo público
 //
 // Área logada (Fase B — ver ./accounts.js). Sessão no cabeçalho "Authorization: Bearer <token>":
-//  POST /portal/api/login/code            { audience, phone } → envia código de 6 dígitos pelo WhatsApp
-//  POST /portal/api/login/verify          { audience, phone, code } → { token, account }
-//  POST /portal/api/login/password        { audience, phone, password } → { token, account }
+//  POST /portal/api/login/start           { audience, doc } → { options: [{channel: whatsapp|email, hint}], has_password }
+//  POST /portal/api/login/code            { audience, doc, channel } → envia código de 6 dígitos pelo WhatsApp ou e-mail do cadastro
+//  POST /portal/api/login/verify          { audience, doc, code } → { token, account }
+//  POST /portal/api/login/password        { audience, doc, password } → { token, account }
 //  POST /portal/api/logout
 //  GET  /portal/api/me                    conta, dados para os formulários e "Meus pedidos"
 //  GET  /portal/api/me/requests/:protocol andamento;  POST .../reply  responder (texto + files[])
@@ -26,6 +27,7 @@ import express from 'express';
 import multer from 'multer';
 import * as store from './store.js';
 import * as accounts from './accounts.js';
+import * as mailer from '../core/mailer.js';
 import { allowedOrigins } from '../webchat.js';
 import { companyOf } from '../core/tenancy.js';
 import { requirePerm, can } from '../core/permissions.js';
@@ -123,15 +125,17 @@ export function mountPortal(app) {
 
   // ---------------- área logada
   const fields = (req, res, next) => (req.is('multipart/form-data') ? files.none()(req, res, (err) => (err ? sendError(res, err) : next())) : next());
-  const phoneKey = (req) => String(formBody(req.body || {}).phone || '').replace(/\D/g, '').slice(-11);
+  const docKey = (req) => String(formBody(req.body || {}).doc || '').replace(/\D/g, '').slice(0, 14);
   const meta = (req) => ({ ip: clientIp(req), ua: req.get('user-agent') });
-  r.post('/api/login/code', fields, (req, res, next) => (limited(`cod:${clientIp(req)}`, 10, 900) || limited(`codp:${phoneKey(req)}`, 3, 900)
+  r.post('/api/login/start', fields, (req, res, next) => (limited(`sta:${clientIp(req)}`, 30, 900) ? tooMany(res) : next()),
+    send((req) => { const b = formBody(req.body); return accounts.loginStart(b.audience, b.doc); }));
+  r.post('/api/login/code', fields, (req, res, next) => (limited(`cod:${clientIp(req)}`, 10, 900) || limited(`codd:${docKey(req)}`, 3, 900)
     ? tooMany(res, 'Muitos códigos pedidos. Aguarde 15 minutos ou entre com senha.') : next()),
-  send((req) => { const b = formBody(req.body); return accounts.requestCode(b.audience, b.phone); }));
+  send((req) => { const b = formBody(req.body); return accounts.requestCode(b.audience, b.doc, b.channel); }));
   r.post('/api/login/verify', fields, (req, res, next) => (limited(`ver:${clientIp(req)}`, 20, 900) ? tooMany(res) : next()),
-    send((req) => { const b = formBody(req.body); return accounts.verifyCode(b.audience, b.phone, b.code, meta(req)); }));
-  r.post('/api/login/password', fields, (req, res, next) => (limited(`pwd:${clientIp(req)}`, 15, 900) || limited(`pwdp:${phoneKey(req)}`, 8, 900) ? tooMany(res) : next()),
-    send((req) => { const b = formBody(req.body); return accounts.loginPassword(b.audience, b.phone, b.password, meta(req)); }));
+    send((req) => { const b = formBody(req.body); return accounts.verifyCode(b.audience, b.doc, b.code, meta(req)); }));
+  r.post('/api/login/password', fields, (req, res, next) => (limited(`pwd:${clientIp(req)}`, 15, 900) || limited(`pwdd:${docKey(req)}`, 8, 900) ? tooMany(res) : next()),
+    send((req) => { const b = formBody(req.body); return accounts.loginPassword(b.audience, b.doc, b.password, meta(req)); }));
   r.post('/api/logout', send((req) => accounts.logout(bearer(req))));
 
   const logged = (req, res, next) => {
@@ -180,7 +184,7 @@ export function portalRouter({ auth }) {
     supplier_statuses: store.SUPPLIER_STATUSES, supplier_categories: store.SUPPLIER_CATEGORIES,
     users: db.prepare('SELECT id, name FROM users WHERE active = 1 AND company_id = ? ORDER BY name').all(cid(req)),
     can_attend: can(actor(req), 'solicitacoes.atender'), can_approve: can(actor(req), 'fornecedores.aprovar'),
-    settings: store.settings(),
+    settings: { ...store.settings(), mail: mailer.mailSettings(), mail_ready: mailer.mailConfigured() },
   })));
   r.get('/summary', auth, ver, wrap((req) => store.summary(cid(req), req.user.id)));
   r.get('/requests', auth, ver, wrap((req) => ({ list: store.listRequests(cid(req), req.user.id, req.query), summary: store.summary(cid(req), req.user.id) })));
@@ -205,6 +209,18 @@ export function portalRouter({ auth }) {
   r.put('/accounts/:id', auth, atender, wrap((req) => accounts.staffSetAccountActive(cid(req), actor(req), req.params.id, !!req.body?.active)));
   r.post('/docs/test', auth, admin, wrap(() => accounts.testDocs()));
   r.put('/suppliers/:id', auth, atender, wrap(async (req) => { const s = await store.updateSupplier(cid(req), actor(req), req.params.id, req.body || {}, { canApprove: can(actor(req), 'fornecedores.aprovar') }); return { ...s, portal_access: accounts.staffSupplierInfo(s) }; }));
-  r.put('/settings', auth, admin, wrap((req) => store.saveSettings(req.body || {})));
+  r.put('/settings', auth, admin, wrap((req) => {
+    const b = req.body || {};
+    if (b.mail && typeof b.mail === 'object') mailer.saveMailSettings(b.mail);
+    return { ...store.saveSettings(b), mail: mailer.mailSettings(), mail_ready: mailer.mailConfigured() };
+  }));
+  // "Testar e-mail": manda um e-mail de teste para o endereço informado (ou o do usuário)
+  r.post('/mail/test', auth, admin, wrap(async (req) => {
+    const to = String(req.body?.to || '').trim().toLowerCase();
+    try {
+      await mailer.sendMail({ to, subject: 'Teste do ZapDesk: e-mail funcionando', text: 'Este é um teste do envio de e-mail do ZapDesk (códigos de acesso do site).\n\nSe chegou, está tudo certo.' });
+      return { ok: true };
+    } catch (err) { return { ok: false, error: err.message }; }
+  }));
   return r;
 }

@@ -410,3 +410,7 @@ nav.menu a { white-space: nowrap; }
   .pedido .selo, .docs .btn { margin-left: 38px; }
   .aba-acoes .btn { width: 100%; text-align: center; }
 }
+/* Minha conta: escolher onde receber o código */
+.portal .canais { display: grid; gap: 8px; margin: 6px 0 14px; }
+.portal .chip.canal { border-radius: 12px; padding: 12px 14px; white-space: normal; font-weight: 500; }
+.portal .chip.canal b { font-weight: 700; }

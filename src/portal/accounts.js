@@ -16,7 +16,8 @@ import { db } from '../db.js';
 import { migration, hasColumn } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { anonymizeHooks } from '../crm/hooks.js';
-import { normPhone, digits, phoneVariants } from '../core/validate.js';
+import { normPhone, digits, phoneVariants, isCpf, isCnpj } from '../core/validate.js';
+import { sendMail, mailConfigured } from '../core/mailer.js';
 import * as store from './store.js';
 import { dbx } from './dropbox.js';
 
@@ -55,6 +56,15 @@ migration('023_portal_login', (d) => {
   if (!hasColumn('suppliers', 'dropbox_path')) d.exec('ALTER TABLE suppliers ADD COLUMN dropbox_path TEXT');
 });
 
+// Fase B.1: a conta passa a ser identificada pelo CPF/CNPJ (o código vai para o WhatsApp ou o e-mail do cadastro).
+// Duas pessoas podem ter o mesmo WhatsApp (ex.: quem cuida das locações de uma família ou de várias empresas).
+migration('024_portal_login_doc', (d) => {
+  d.exec(`DROP INDEX IF EXISTS idx_portal_accounts_phone;
+  CREATE INDEX IF NOT EXISTS idx_portal_accounts_phone2 ON portal_accounts(company_id, audience, phone);
+  CREATE INDEX IF NOT EXISTS idx_portal_accounts_doc ON portal_accounts(company_id, audience, doc);
+  CREATE INDEX IF NOT EXISTS idx_portal_requests_doc ON portal_requests(company_id, audience, doc);`);
+});
+
 const now = () => Math.floor(Date.now() / 1000);
 const DAY = 86400;
 const SESSION_DAYS = 30;
@@ -75,41 +85,81 @@ export function phoneHint(p) {
   return d.length >= 10 ? `(${d.slice(0, 2)}) •••••-${d.slice(-4)}` : '';
 }
 
+/** CPF •••.456.789-•• / CNPJ ••.•••.678/0001-•• (só o meio aparece) */
+export function docHint(d) {
+  const s = String(d || '');
+  if (s.length === 11) return `CPF •••.${s.slice(3, 6)}.${s.slice(6, 9)}-••`;
+  if (s.length === 14) return `CNPJ ••.•••.${s.slice(5, 8)}/${s.slice(8, 12)}-••`;
+  return '';
+}
+
+/** a•••o@dominio.com */
+export function emailHint(e) {
+  const [u, d] = String(e || '').split('@');
+  if (!u || !d) return '';
+  return `${u[0]}•••${u.length > 2 ? u.slice(-1) : ''}@${d}`;
+}
+
 // ---------------------------------------------------------------- contas
 
 const getAccount = (id) => db.prepare('SELECT * FROM portal_accounts WHERE id = ?').get(id);
 const accountByPhone = (audience, phone) => db.prepare('SELECT * FROM portal_accounts WHERE company_id = ? AND audience = ? AND phone IN (?, ?) ORDER BY phone = ? DESC, id LIMIT 1').get(COMPANY, audience, ...phoneVariants(phone), phone);
 const supplierOf = (a) => (a?.supplier_id ? db.prepare('SELECT * FROM suppliers WHERE id = ?').get(a.supplier_id) : null);
 
-/** Acha a conta do WhatsApp; se ainda não existe e a pessoa tem relação com a SAL, cria. Senão, null. */
-export function findOrCreateAccount(audience, phone) {
-  const cur = accountByPhone(audience, phone);
+/** Conta de quem tem esse CPF/CNPJ. */
+const accountByDoc = (audience, doc) => db.prepare('SELECT * FROM portal_accounts WHERE company_id = ? AND audience = ? AND doc = ? ORDER BY active DESC, id LIMIT 1').get(COMPANY, audience, doc);
+
+/**
+ * O que a SAL tem registrado para esse documento: nome, WhatsApp, e-mail e o vínculo (cliente do CRM / fornecedor).
+ * Cliente: o cadastro do CRM vale primeiro (é o que a equipe mantém); depois, as solicitações do site, da mais nova para a mais antiga.
+ */
+function recordsFor(audience, doc) {
+  if (audience === 'fornecedor') {
+    const s = db.prepare('SELECT * FROM suppliers WHERE company_id = ? AND cnpj = ? ORDER BY updated_at DESC LIMIT 1').get(COMPANY, doc);
+    return s ? { name: s.contact_name || s.name, phone: normPhone(s.phone), email: s.email || null, customer_id: null, supplier_id: s.id } : null;
+  }
+  const cust = db.prepare('SELECT id, name, phone, email FROM customers WHERE company_id = ? AND doc = ? AND anonymized_at IS NULL').get(COMPANY, doc);
+  const reqs = db.prepare("SELECT name, phone, email, customer_id FROM portal_requests WHERE company_id = ? AND audience = 'cliente' AND doc = ? ORDER BY created_at DESC LIMIT 20").all(COMPANY, doc);
+  if (!cust && !reqs.length) return null;
+  const fromReqs = (k) => reqs.find((r) => r[k])?.[k] || null;
+  return {
+    name: cust?.name || fromReqs('name'), phone: normPhone(cust?.phone) || fromReqs('phone'), email: cust?.email || fromReqs('email'),
+    customer_id: cust?.id || fromReqs('customer_id'), supplier_id: null,
+  };
+}
+
+/**
+ * Acha a conta do CPF/CNPJ; se ainda não existe e a pessoa tem relação com a SAL, cria. Senão, null.
+ * O WhatsApp e o e-mail da conta acompanham o cadastro da SAL (CRM / fornecedor / última solicitação).
+ */
+export function findOrCreateAccount(audience, doc) {
+  const rec = recordsFor(audience, doc);
+  let cur = accountByDoc(audience, doc);
+  // conta antiga (criada pelo WhatsApp, sem documento): adota em vez de duplicar
+  if (!cur && rec?.phone) {
+    cur = db.prepare('SELECT * FROM portal_accounts WHERE company_id = ? AND audience = ? AND doc IS NULL AND phone IN (?, ?) ORDER BY id LIMIT 1').get(COMPANY, audience, ...phoneVariants(rec.phone));
+    if (cur) db.prepare('UPDATE portal_accounts SET doc = ? WHERE id = ?').run(doc, cur.id);
+  }
   if (cur) {
-    // fornecedor: mantém a conta ligada ao cadastro mais recente com esse WhatsApp
-    if (audience === 'fornecedor') {
-      const s = db.prepare("SELECT id FROM suppliers WHERE company_id = ? AND phone IN (?, ?) ORDER BY updated_at DESC LIMIT 1").get(COMPANY, ...phoneVariants(phone));
-      if (s && s.id !== cur.supplier_id) { db.prepare('UPDATE portal_accounts SET supplier_id = ? WHERE id = ?').run(s.id, cur.id); return getAccount(cur.id); }
+    if (rec) {
+      db.prepare(`UPDATE portal_accounts SET phone = COALESCE(?, phone), email = COALESCE(?, email), name = COALESCE(name, ?),
+        customer_id = COALESCE(?, customer_id), supplier_id = COALESCE(?, supplier_id) WHERE id = ?`)
+        .run(rec.phone, rec.email, rec.name, rec.customer_id, rec.supplier_id, cur.id);
     }
-    return cur;
+    linkOldRequests(cur.id, audience, doc);
+    return getAccount(cur.id);
   }
-  let row = null;
-  if (audience === 'cliente') {
-    const req = db.prepare("SELECT * FROM portal_requests WHERE company_id = ? AND audience = 'cliente' AND phone IN (?, ?) ORDER BY created_at DESC LIMIT 1").get(COMPANY, ...phoneVariants(phone));
-    const customerId = req?.customer_id || store.findCustomer(COMPANY, { phone });
-    const cust = customerId ? db.prepare('SELECT name, email, doc FROM customers WHERE id = ? AND anonymized_at IS NULL').get(customerId) : null;
-    if (!req && !cust) return null;
-    row = { name: req?.name || cust?.name || null, email: req?.email || cust?.email || null, doc: req?.doc || cust?.doc || null, customer_id: customerId || null, supplier_id: null };
-  } else {
-    const s = db.prepare('SELECT * FROM suppliers WHERE company_id = ? AND phone IN (?, ?) ORDER BY updated_at DESC LIMIT 1').get(COMPANY, ...phoneVariants(phone));
-    if (!s) return null;
-    row = { name: s.contact_name || s.name, email: s.email, doc: s.cnpj, customer_id: null, supplier_id: s.id };
-  }
+  if (!rec) return null;
   const id = Number(db.prepare(`INSERT INTO portal_accounts (company_id, audience, name, phone, email, doc, customer_id, supplier_id, active, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`).run(COMPANY, audience, row.name, phone, row.email, row.doc, row.customer_id, row.supplier_id, now()).lastInsertRowid);
-  // as solicitações antigas desse WhatsApp passam a aparecer em "Meus pedidos"
-  db.prepare('UPDATE portal_requests SET account_id = ? WHERE company_id = ? AND audience = ? AND phone IN (?, ?) AND account_id IS NULL').run(id, COMPANY, audience, ...phoneVariants(phone));
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`).run(COMPANY, audience, rec.name, rec.phone, rec.email, doc, rec.customer_id, rec.supplier_id, now()).lastInsertRowid);
+  linkOldRequests(id, audience, doc);
   audit(COMPANY, { type: 'system' }, 'portal.conta_criada', 'portal_account', id, { audience });
   return getAccount(id);
+}
+
+/** As solicitações antigas com esse documento passam a aparecer em "Meus pedidos". */
+function linkOldRequests(accountId, audience, doc) {
+  db.prepare('UPDATE portal_requests SET account_id = ? WHERE company_id = ? AND audience = ? AND doc = ? AND account_id IS NULL').run(accountId, COMPANY, audience, doc);
 }
 
 /** Bloqueios que valem no login e em cada acesso. */
@@ -120,25 +170,55 @@ function checkAllowed(a) {
 }
 
 const notRegistered = (audience) => fail('NAO_CADASTRADO', audience === 'fornecedor'
-  ? 'Não encontramos fornecedor cadastrado com este WhatsApp. Use o mesmo número informado no cadastro, ou faça o cadastro em "Seja fornecedor".'
-  : 'Não encontramos cadastro com este WhatsApp. Use o número que você informou à SAL, ou abra uma solicitação na Área do cliente.', 404);
+  ? 'Não encontramos fornecedor cadastrado com este CNPJ. Faça o cadastro em "Seja fornecedor".'
+  : 'Não encontramos cadastro com este CPF/CNPJ. Se você ainda não informou seu documento à SAL, abra uma solicitação na Área do cliente informando o CPF ou CNPJ, ou fale conosco pelo WhatsApp.', 404);
 
-function phoneOrFail(v) {
-  const p = normPhone(v);
-  if (!p) throw fail('TELEFONE_INVALIDO', 'Informe o WhatsApp com DDD, ex.: (65) 99999-0000');
-  return p;
+function docOrFail(audience, v) {
+  const d = digits(v);
+  if (audience === 'fornecedor' ? !isCnpj(d) : !(isCpf(d) || isCnpj(d))) {
+    throw fail('DOCUMENTO_INVALIDO', audience === 'fornecedor' ? 'Informe o CNPJ da empresa (14 números).' : 'Informe um CPF ou CNPJ válido.');
+  }
+  return d;
 }
 
-// ---------------------------------------------------------------- código pelo WhatsApp
+/** Para onde dá para mandar o código: o WhatsApp e o e-mail do cadastro (mascarados). */
+function contactOptions(a) {
+  const o = [];
+  if (a.phone) o.push({ channel: 'whatsapp', hint: phoneHint(a.phone) });
+  if (a.email && mailConfigured()) o.push({ channel: 'email', hint: emailHint(a.email) });
+  return o;
+}
 
-/** Passo 1: envia o código. */
-export async function requestCode(audienceIn, phoneIn) {
-  const audience = throwIf(audienceOf(audienceIn));
-  const phone = phoneOrFail(phoneIn);
+function loginAccount(audience, doc) {
   if (!store.settings().login_enabled) checkAllowed({ active: 1 });
-  const a = findOrCreateAccount(audience, phone);
+  const a = findOrCreateAccount(audience, doc);
   if (!a) throw notRegistered(audience);
   checkAllowed(a);
+  return a;
+}
+
+// ---------------------------------------------------------------- código pelo WhatsApp ou e-mail
+
+/** Passo 1: CPF/CNPJ → por onde a pessoa pode receber o código (e se tem senha). */
+export function loginStart(audienceIn, docIn) {
+  const audience = throwIf(audienceOf(audienceIn));
+  const a = loginAccount(audience, docOrFail(audience, docIn));
+  const options = contactOptions(a);
+  if (!options.length && !a.password_hash) {
+    throw fail('SEM_CONTATO', 'Seu cadastro não tem WhatsApp nem e-mail para enviarmos o código. Fale conosco pelo WhatsApp para atualizar o cadastro.', 400);
+  }
+  return { options, has_password: !!a.password_hash };
+}
+
+/** Passo 2: envia o código pelo canal escolhido (whatsapp | email). */
+export async function requestCode(audienceIn, docIn, channelIn) {
+  const audience = throwIf(audienceOf(audienceIn));
+  const a = loginAccount(audience, docOrFail(audience, docIn));
+  const options = contactOptions(a);
+  const opt = options.find((o) => o.channel === channelIn) || (channelIn ? null : options[0]);
+  if (!opt) {
+    throw fail('CANAL_INDISPONIVEL', options.length ? 'Escolha onde receber o código.' : 'Seu cadastro não tem WhatsApp nem e-mail para enviarmos o código. Fale conosco pelo WhatsApp.', 400);
+  }
   const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
   const t = now();
   db.prepare('UPDATE portal_login_codes SET used_at = ? WHERE account_id = ? AND used_at IS NULL').run(t, a.id);
@@ -146,20 +226,28 @@ export async function requestCode(audienceIn, phoneIn) {
     .run(a.id, sha(`codigo:${a.id}:${code}`), t + CODE_MINUTES * 60, t).lastInsertRowid);
   const area = audience === 'fornecedor' ? 'Área do fornecedor' : 'Área do cliente';
   try {
-    await store.sendWhatsapp(phone, `*${code}* é o seu código de acesso à ${area} da SAL.\n\nVale por ${CODE_MINUTES} minutos. Não passe este código para ninguém: a SAL nunca pede o código por telefone.`);
+    if (opt.channel === 'email') {
+      await sendMail({
+        to: a.email, subject: `${code} é o seu código de acesso à SAL`,
+        text: `Olá${a.name ? `, ${String(a.name).split(' ')[0]}` : ''}!\n\nSeu código de acesso à ${area} da SAL é: ${code}\n\nEle vale por ${CODE_MINUTES} minutos. Não passe este código para ninguém: a SAL nunca pede o código por telefone.\n\nSe não foi você que pediu, ignore este e-mail.\n\nSAL Aluguel de Carros`,
+      });
+    } else {
+      await store.sendWhatsapp(a.phone, `*${code}* é o seu código de acesso à ${area} da SAL.\n\nVale por ${CODE_MINUTES} minutos. Não passe este código para ninguém: a SAL nunca pede o código por telefone.`);
+    }
   } catch (err) {
     db.prepare('DELETE FROM portal_login_codes WHERE id = ?').run(id);
-    console.error('Portal: código de acesso não enviado:', err.message);
-    throw fail('WHATSAPP_FALHOU', 'Não conseguimos enviar o código pelo WhatsApp agora. Tente de novo em instantes, entre com senha (se tiver) ou fale conosco.', 502);
+    console.error(`Portal: código de acesso não enviado (${opt.channel}):`, err.detail || err.message);
+    const other = options.find((o) => o.channel !== opt.channel);
+    throw fail(opt.channel === 'email' ? 'EMAIL_FALHOU' : 'WHATSAPP_FALHOU',
+      `Não conseguimos enviar o código ${opt.channel === 'email' ? 'por e-mail' : 'pelo WhatsApp'} agora.${other ? ` Tente receber ${other.channel === 'email' ? 'por e-mail' : 'pelo WhatsApp'},` : ' Tente de novo em instantes,'} entre com senha (se tiver) ou fale conosco.`, 502);
   }
-  return { sent: true, phone_hint: phoneHint(phone), expires_in: CODE_MINUTES * 60 };
+  return { sent: true, channel: opt.channel, hint: opt.hint, expires_in: CODE_MINUTES * 60 };
 }
 
 /** Passo 2: confere o código e abre a sessão. */
-export function verifyCode(audienceIn, phoneIn, codeIn, meta = {}) {
+export function verifyCode(audienceIn, docIn, codeIn, meta = {}) {
   const audience = throwIf(audienceOf(audienceIn));
-  const phone = phoneOrFail(phoneIn);
-  const a = accountByPhone(audience, phone);
+  const a = accountByDoc(audience, docOrFail(audience, docIn));
   const code = digits(codeIn).slice(0, 6);
   const row = a ? db.prepare('SELECT * FROM portal_login_codes WHERE account_id = ? AND used_at IS NULL ORDER BY id DESC LIMIT 1').get(a.id) : null;
   if (!row || row.expires_at < now()) throw fail('CODIGO_EXPIRADO', 'Código vencido ou não pedido. Peça um novo código.', 400);
@@ -168,7 +256,7 @@ export function verifyCode(audienceIn, phoneIn, codeIn, meta = {}) {
   if (!sameHash(row.code_hash, sha(`codigo:${a.id}:${code}`))) {
     db.prepare('UPDATE portal_login_codes SET attempts = ?, used_at = CASE WHEN ? >= ? THEN ? ELSE NULL END WHERE id = ?').run(attempts, attempts, CODE_ATTEMPTS, now(), row.id);
     if (attempts >= CODE_ATTEMPTS) throw fail('CODIGO_BLOQUEADO', 'Código errado muitas vezes. Peça um novo código.', 400);
-    throw fail('CODIGO_ERRADO', `Código incorreto. Confira a mensagem no WhatsApp (restam ${CODE_ATTEMPTS - attempts} tentativas).`, 400);
+    throw fail('CODIGO_ERRADO', `Código incorreto. Confira a mensagem que enviamos (restam ${CODE_ATTEMPTS - attempts} tentativas).`, 400);
   }
   db.prepare('UPDATE portal_login_codes SET used_at = ?, attempts = ? WHERE id = ?').run(now(), attempts, row.id);
   return openSession(a, 'codigo', meta);
@@ -183,12 +271,11 @@ function checkPassword(pw, stored) {
   return kind === 'scrypt' && salt && sameHash(hash, scrypt(pw, salt));
 }
 
-export function loginPassword(audienceIn, phoneIn, password, meta = {}) {
+export function loginPassword(audienceIn, docIn, password, meta = {}) {
   const audience = throwIf(audienceOf(audienceIn));
-  const phone = phoneOrFail(phoneIn);
-  const a = accountByPhone(audience, phone);
-  if (a && !a.password_hash) throw fail('SEM_SENHA', 'Este acesso ainda não tem senha. Entre com o código pelo WhatsApp e, se quiser, crie uma senha em "Minha conta".', 400);
-  if (!a || !checkPassword(password, a.password_hash)) throw fail('SENHA_ERRADA', 'WhatsApp ou senha não conferem.', 401);
+  const a = accountByDoc(audience, docOrFail(audience, docIn));
+  if (a && !a.password_hash) throw fail('SEM_SENHA', 'Este acesso ainda não tem senha. Entre com o código (WhatsApp ou e-mail) e, se quiser, crie uma senha em "Minha conta".', 400);
+  if (!a || !checkPassword(password, a.password_hash)) throw fail('SENHA_ERRADA', 'CPF/CNPJ ou senha não conferem.', 401);
   checkAllowed(a);
   return openSession(a, 'senha', meta);
 }
@@ -247,7 +334,7 @@ export function accountView(a) {
   const s = supplierOf(a);
   const st = store.settings();
   return {
-    audience: a.audience, name: a.name, first_name: String(a.name || '').split(' ')[0] || null, phone_hint: phoneHint(a.phone), email: a.email,
+    audience: a.audience, name: a.name, first_name: String(a.name || '').split(' ')[0] || null, phone_hint: phoneHint(a.phone), email: a.email, doc_hint: docHint(a.doc),
     has_password: !!a.password_hash, last_login_at: a.last_login_at,
     supplier: s ? { name: s.name, cnpj: s.cnpj, status: s.status, status_label: store.SUPPLIER_STATUSES[s.status] || s.status, categories: JSON.parse(s.categories || '[]') } : null,
     docs_enabled: st.docs_enabled && dbx.connected(),
@@ -265,7 +352,7 @@ export function prefill(a) {
 
 const ownedWhere = (a) => (a.audience === 'fornecedor' && a.supplier_id
   ? { sql: "company_id = ? AND audience = 'fornecedor' AND (account_id = ? OR phone IN (?, ?) OR supplier_id = ?)", args: [COMPANY, a.id, ...phoneVariants(a.phone), a.supplier_id] }
-  : { sql: 'company_id = ? AND audience = ? AND (account_id = ? OR phone IN (?, ?))', args: [COMPANY, a.audience, a.id, ...phoneVariants(a.phone)] });
+  : { sql: 'company_id = ? AND audience = ? AND (account_id = ? OR (doc IS NOT NULL AND doc = ?) OR phone IN (?, ?))', args: [COMPANY, a.audience, a.id, a.doc, ...phoneVariants(a.phone)] });
 
 export function myRequests(a) {
   const w = ownedWhere(a);
@@ -308,7 +395,8 @@ function ownerOf(a) {
 function folderName(owner) {
   if (owner.kind === 'supplier') return `Fornecedores/${cleanName(owner.supplier.name) || 'Fornecedor'} - CNPJ ${owner.supplier.cnpj}`;
   const a = owner.account;
-  return `Clientes/${cleanName(a.name) || 'Cliente'} - ${String(a.phone || '').slice(-4)} #${a.id}`;
+  const tail = a.doc ? `${a.doc.length === 14 ? 'CNPJ' : 'CPF'} final ${a.doc.slice(-4)}` : String(a.phone || '').slice(-4);
+  return `Clientes/${cleanName(a.name) || 'Cliente'} - ${tail} #${a.id}`;
 }
 
 /** Garante a pasta (e as duas subpastas) no Dropbox; devolve o caminho. */
@@ -416,12 +504,12 @@ export async function docLink(a, fileId) {
 
 function accountSummary(a) {
   if (!a) return null;
-  return { id: a.id, audience: a.audience, name: a.name, phone: a.phone, active: !!a.active, has_password: !!a.password_hash, last_login_at: a.last_login_at, created_at: a.created_at, dropbox_path: a.dropbox_path };
+  return { id: a.id, audience: a.audience, name: a.name, doc: a.doc, phone: a.phone, email: a.email, active: !!a.active, has_password: !!a.password_hash, last_login_at: a.last_login_at, created_at: a.created_at, dropbox_path: a.dropbox_path };
 }
 
 /** Acesso ao portal e pasta de documentos, para o detalhe da solicitação no painel. */
 export function staffRequestInfo(r) {
-  const a = (r.account_id ? getAccount(r.account_id) : null) || (r.phone ? accountByPhone(r.audience, r.phone) : null);
+  const a = (r.account_id ? getAccount(r.account_id) : null) || (r.doc ? accountByDoc(r.audience, r.doc) : null) || (r.phone ? accountByPhone(r.audience, r.phone) : null);
   const s = r.supplier_id ? db.prepare('SELECT id, dropbox_path FROM suppliers WHERE id = ?').get(r.supplier_id) : null;
   return { account: accountSummary(a), folder: s ? s.dropbox_path : a?.dropbox_path || null, folder_kind: s ? 'supplier' : 'account', docs_available: store.settings().docs_enabled && dbx.connected() };
 }
@@ -443,8 +531,15 @@ export async function staffEnsureFolder(companyId, actor, { requestId, supplierI
     const r = db.prepare('SELECT * FROM portal_requests WHERE id = ? AND company_id = ?').get(Number(requestId), companyId);
     if (!r) throw fail('NAO_ENCONTRADO', 'Solicitação não encontrada', 404);
     if (r.supplier_id) return staffEnsureFolder(companyId, actor, { supplierId: r.supplier_id });
-    if (!r.phone) throw fail('SEM_TELEFONE', 'Esta solicitação não tem WhatsApp (dados anonimizados?).');
-    const a = findOrCreateAccount(r.audience, r.phone);
+    if (!r.doc && !r.phone) throw fail('SEM_CONTATO', 'Esta solicitação não tem CPF/CNPJ nem WhatsApp (dados anonimizados?).');
+    let a = r.doc ? findOrCreateAccount(r.audience, r.doc) : (r.account_id ? getAccount(r.account_id) : null) || accountByPhone(r.audience, r.phone);
+    if (!a) {
+      // sem CPF/CNPJ: cria o acesso só com o WhatsApp; quando a pessoa entrar com o documento, a conta é adotada
+      const id = Number(db.prepare(`INSERT INTO portal_accounts (company_id, audience, name, phone, email, customer_id, active, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, 1, ?)`).run(COMPANY, r.audience, r.name, r.phone, r.email, r.customer_id, now()).lastInsertRowid);
+      db.prepare('UPDATE portal_requests SET account_id = ? WHERE id = ? AND account_id IS NULL').run(id, r.id);
+      a = getAccount(id);
+    }
     owner = { kind: 'account', id: a.id, account: a, audience: a.audience, path: a.dropbox_path };
   }
   const path = await ensureFolder(owner);

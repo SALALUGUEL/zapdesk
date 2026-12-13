@@ -155,7 +155,7 @@
     faixa.className = "portal-sessao";
     grade.before(faixa);
     const contaUrl = `minha-conta.html${modo === "fornecedor" ? "?tipo=fornecedor" : ""}`;
-    faixa.innerHTML = `<span>Já tem cadastro com a SAL? <a href="${contaUrl}">Entre com o seu WhatsApp</a> para ver seus pedidos e documentos.</span>`;
+    faixa.innerHTML = `<span>Já tem cadastro com a SAL? <a href="${contaUrl}">Entre com o seu CPF ou CNPJ</a> para ver seus pedidos e documentos.</span>`;
     if (sessao.ler()?.token && sessao.ler()?.audience === modo) {
       chamar("/me").then((me) => {
         preencher = me.prefill;
@@ -298,7 +298,7 @@
     if (busca.protocol.value && busca.key.value) busca.requestSubmit();
   }
 
-  // ------------------------------------------------------------ Minha conta (login por WhatsApp)
+  // ------------------------------------------------------------ Minha conta (login por CPF/CNPJ + código no WhatsApp ou e-mail)
   const tamanho = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
   const iconeArq = (nome) => (/\.(jpe?g|png|webp|heic)$/i.test(nome) ? "🖼️" : /\.pdf$/i.test(nome) ? "📕" : /\.(xlsx?|ods|csv)$/i.test(nome) ? "📊" : /\.(docx?|odt)$/i.test(nome) ? "📝" : "📄");
   const dataIso = (s) => new Date(s).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -309,11 +309,13 @@
     let publico = q.get("tipo") === "fornecedor" ? "fornecedor" : "cliente";
 
     // ---------- entrar
-    function telaEntrar(etapa = "telefone", dados = {}) {
+    function telaEntrar(etapa = "documento", dados = {}) {
       const s = sessao.ler();
       if (s?.token) return telaPainel();
       palco.hidden = false;
       const fornecedor = publico === "fornecedor";
+      const rotuloDoc = fornecedor ? "CNPJ da empresa" : "CPF ou CNPJ";
+      const ondeTxt = (o) => (o.channel === "email" ? `E-mail <b>${esc(o.hint)}</b>` : `WhatsApp <b>${esc(o.hint)}</b>`);
       palco.innerHTML = `
         <div class="form-card conta-entrar">
           <h2>Entrar na ${fornecedor ? "Área do fornecedor" : "Área do cliente"}</h2>
@@ -321,72 +323,87 @@
             <label class="chip"><input type="radio" name="publico" value="cliente"${!fornecedor ? " checked" : ""}> Sou cliente</label>
             <label class="chip"><input type="radio" name="publico" value="fornecedor"${fornecedor ? " checked" : ""}> Sou fornecedor</label>
           </div>
-          ${etapa === "telefone" ? `
-          <form data-etapa="telefone">
-            <p class="sub">Digite o WhatsApp ${fornecedor ? "informado no cadastro de fornecedor" : "que você usa com a SAL"}. Vamos enviar um código de 6 dígitos para ele.</p>
-            <label for="c-tel">WhatsApp com DDD</label>
-            <input id="c-tel" type="tel" name="phone" autocomplete="tel" placeholder="(65) 90000-0000" data-mascara="phone" value="${esc(dados.phone || "")}" required>
-            <button class="btn btn-primario btn-bloco" type="submit">Receber código no WhatsApp</button>
-            <p class="sub alternar"><button type="button" class="voltar" data-ir="senha">Prefiro entrar com senha</button></p>
+          ${etapa === "documento" ? `
+          <form data-etapa="documento">
+            <p class="sub">Digite ${fornecedor ? "o CNPJ da empresa cadastrada como fornecedor" : "o seu CPF (ou o CNPJ da empresa) cadastrado na SAL"}. Depois você escolhe se quer receber o código de acesso no WhatsApp ou no e-mail do cadastro.</p>
+            <label for="c-doc">${rotuloDoc}</label>
+            <input id="c-doc" type="text" inputmode="numeric" name="doc" autocomplete="username" placeholder="${fornecedor ? "00.000.000/0000-00" : "000.000.000-00"}" data-mascara="doc" value="${esc(dados.doc || "")}" required>
+            <button class="btn btn-primario btn-bloco" type="submit">Continuar</button>
+            <div class="aviso" role="status" aria-live="polite"></div>
+          </form>` : etapa === "canal" ? `
+          <form data-etapa="canal">
+            <p class="sub">${esc(dados.docFmt || "")} — onde você quer receber o código de 6 dígitos?</p>
+            <div class="canais">
+              ${(dados.options || []).map((o, i) => `<label class="chip canal"><input type="radio" name="channel" value="${esc(o.channel)}"${i === 0 ? " checked" : ""}> ${o.channel === "email" ? "📧" : "💬"} ${ondeTxt(o)}</label>`).join("")}
+            </div>
+            ${dados.options?.length ? `<button class="btn btn-primario btn-bloco" type="submit">Enviar código</button>` : ""}
+            <p class="sub alternar"><button type="button" class="voltar" data-ir="documento">← Trocar ${fornecedor ? "CNPJ" : "documento"}</button>${dados.has_password ? ` · <button type="button" class="voltar" data-ir="senha">Entrar com senha</button>` : ""}</p>
+            <p class="sub">O WhatsApp ou o e-mail mudou? Fale com a nossa equipe pelo <a href="${linkWhats("Olá! Preciso atualizar meu WhatsApp/e-mail para entrar na Minha conta do site.")}" target="_blank" rel="noopener">WhatsApp</a>.</p>
             <div class="aviso" role="status" aria-live="polite"></div>
           </form>` : etapa === "codigo" ? `
           <form data-etapa="codigo">
-            <p class="sub">Enviamos o código para o WhatsApp <b>${esc(dados.hint || "")}</b>. Ele vale por 10 minutos.</p>
+            <p class="sub">Enviamos o código para o ${dados.channel === "email" ? "e-mail" : "WhatsApp"} <b>${esc(dados.hint || "")}</b>. Ele vale por 10 minutos.${dados.channel === "email" ? " Se não aparecer, olhe também a caixa de spam." : ""}</p>
             <label for="c-cod">Código</label>
             <input id="c-cod" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" class="codigo" required>
             <button class="btn btn-primario btn-bloco" type="submit">Entrar</button>
-            <p class="sub alternar"><button type="button" class="voltar" data-ir="telefone">← Trocar número</button> · <button type="button" class="voltar" data-reenviar disabled>Reenviar código (60s)</button></p>
+            <p class="sub alternar"><button type="button" class="voltar" data-ir="canal">← Receber de outro jeito</button> · <button type="button" class="voltar" data-reenviar disabled>Reenviar código (60s)</button></p>
             <div class="aviso" role="status" aria-live="polite"></div>
           </form>` : `
           <form data-etapa="senha">
             <p class="sub">Para quem já criou uma senha em "Minha conta".</p>
-            <label for="c-tel2">WhatsApp com DDD</label>
-            <input id="c-tel2" type="tel" name="phone" autocomplete="username" placeholder="(65) 90000-0000" data-mascara="phone" value="${esc(dados.phone || "")}" required>
+            <label for="c-doc2">${rotuloDoc}</label>
+            <input id="c-doc2" type="text" inputmode="numeric" name="doc" autocomplete="username" data-mascara="doc" value="${esc(dados.doc || "")}" required>
             <label for="c-senha" style="margin-top:10px">Senha</label>
             <input id="c-senha" type="password" name="password" autocomplete="current-password" required>
             <button class="btn btn-primario btn-bloco" type="submit">Entrar</button>
-            <p class="sub alternar"><button type="button" class="voltar" data-ir="telefone">Entrar com código pelo WhatsApp</button></p>
+            <p class="sub alternar"><button type="button" class="voltar" data-ir="documento">Entrar com código (WhatsApp ou e-mail)</button></p>
             <div class="aviso" role="status" aria-live="polite"></div>
           </form>`}
-          <p class="sub rodape-entrar">${fornecedor ? `Ainda não é fornecedor? <a href="fornecedores.html">Faça o cadastro</a>.` : `Primeira vez? <a href="cliente.html">Abra uma solicitação</a> — depois você entra aqui com o mesmo WhatsApp.`}</p>
+          <p class="sub rodape-entrar">${fornecedor ? `Ainda não é fornecedor? <a href="fornecedores.html">Faça o cadastro</a>.` : `Primeira vez? <a href="cliente.html">Abra uma solicitação</a> informando o seu CPF ou CNPJ — depois você entra aqui com ele.`}${etapa === "documento" ? ` <button type="button" class="voltar" data-ir="senha">Prefiro entrar com senha</button>` : ""}</p>
         </div>`;
       const f = $("form", palco);
       ligarMascaras(f);
       const aviso = $(".aviso", f);
       const erro = (e) => { aviso.className = "aviso erro"; aviso.innerHTML = e.message; };
       palco.querySelectorAll('input[name="publico"]').forEach((r) => r.addEventListener("change", () => {
-        publico = r.value; history.replaceState(null, "", publico === "fornecedor" ? "?tipo=fornecedor" : location.pathname); telaEntrar(etapa === "codigo" ? "telefone" : etapa, dados);
+        publico = r.value; history.replaceState(null, "", publico === "fornecedor" ? "?tipo=fornecedor" : location.pathname); telaEntrar(etapa === "senha" ? "senha" : "documento", {});
       }));
-      palco.querySelectorAll("[data-ir]").forEach((b) => (b.onclick = () => telaEntrar(b.dataset.ir, { phone: f.phone?.value || dados.phone })));
+      palco.querySelectorAll("[data-ir]").forEach((b) => (b.onclick = () => telaEntrar(b.dataset.ir, { ...dados, doc: f.doc?.value || dados.doc })));
       const botao = f.querySelector('button[type="submit"]');
-      const pedirCodigo = async (phone) => {
-        const r = await chamar("/login/code", json({ audience: publico, phone }));
-        telaEntrar("codigo", { phone, hint: r.phone_hint });
+      const pedirCodigo = async (channel) => {
+        const r = await chamar("/login/code", json({ audience: publico, doc: dados.doc, channel }));
+        telaEntrar("codigo", { ...dados, channel: r.channel, hint: r.hint });
       };
       if (etapa === "codigo") {
         const reenviar = $("[data-reenviar]", f);
         let falta = 60;
         const t = setInterval(() => { falta -= 1; reenviar.textContent = falta > 0 ? `Reenviar código (${falta}s)` : "Reenviar código"; if (falta <= 0) { reenviar.disabled = false; clearInterval(t); } }, 1000);
-        reenviar.onclick = async () => { reenviar.disabled = true; try { await pedirCodigo(dados.phone); } catch (e) { erro(e); } };
+        reenviar.onclick = async () => { reenviar.disabled = true; try { await pedirCodigo(dados.channel); } catch (e) { erro(e); } };
         f.code.addEventListener("input", () => { f.code.value = f.code.value.replace(/\D/g, "").slice(0, 6); if (f.code.value.length === 6) f.requestSubmit(); });
         f.code.focus();
       }
+      if (!botao) return;
       f.addEventListener("submit", async (ev) => {
         ev.preventDefault();
         aviso.className = "aviso"; aviso.innerHTML = "";
         if (!f.checkValidity()) { erro(new Error("Preencha os campos.")); return; }
         botao.disabled = true;
         try {
-          if (etapa === "telefone") return await pedirCodigo(f.phone.value);
+          if (etapa === "documento") {
+            const doc = f.doc.value;
+            const r = await chamar("/login/start", json({ audience: publico, doc }));
+            return telaEntrar("canal", { doc, docFmt: MASCARA.doc(doc), options: r.options, has_password: r.has_password });
+          }
+          if (etapa === "canal") return await pedirCodigo(f.querySelector('input[name="channel"]:checked')?.value);
           const r = etapa === "codigo"
-            ? await chamar("/login/verify", json({ audience: publico, phone: dados.phone, code: f.code.value }))
-            : await chamar("/login/password", json({ audience: publico, phone: f.phone.value, password: f.password.value }));
+            ? await chamar("/login/verify", json({ audience: publico, doc: dados.doc, code: f.code.value }))
+            : await chamar("/login/password", json({ audience: publico, doc: f.doc.value, password: f.password.value }));
           sessao.gravar({ token: r.token, audience: publico, expires_at: r.expires_at });
           telaPainel();
         } catch (e) {
           erro(e);
           if (["CODIGO_BLOQUEADO", "CODIGO_EXPIRADO"].includes(e.dados?.code)) aviso.innerHTML += ` <button type="button" class="voltar" data-ir2>Pedir novo código</button>`;
-          const novo = $("[data-ir2]", aviso); if (novo) novo.onclick = () => telaEntrar("telefone", dados);
+          const novo = $("[data-ir2]", aviso); if (novo) novo.onclick = () => telaEntrar("canal", dados);
         } finally { botao.disabled = false; }
       });
     }
@@ -406,7 +423,7 @@
       palco.innerHTML = `
         <div class="conta-topo">
           <div><h2>Olá, ${esc(me.account.first_name || "")}!</h2>
-            <p class="sub">${sup ? `${esc(sup.name)} · cadastro de fornecedor: <span class="selo selo-sup-${esc(sup.status)}">${esc(sup.status_label)}</span>` : `WhatsApp ${esc(me.account.phone_hint)}`}</p></div>
+            <p class="sub">${sup ? `${esc(sup.name)} · cadastro de fornecedor: <span class="selo selo-sup-${esc(sup.status)}">${esc(sup.status_label)}</span>` : esc(me.account.doc_hint || me.account.phone_hint || "")}</p></div>
           <button type="button" class="btn btn-contorno-escuro" data-sair>Sair</button>
         </div>
         <div class="abas" role="tablist">
@@ -526,14 +543,15 @@
         <h3>Seus dados</h3>
         <dl class="dados">
           <dt>Nome</dt><dd>${esc(a.name || "—")}</dd>
-          <dt>WhatsApp</dt><dd>${esc(a.phone_hint)}</dd>
+          ${a.doc_hint && !a.supplier ? `<dt>Documento</dt><dd>${esc(a.doc_hint)}</dd>` : ""}
+          <dt>WhatsApp</dt><dd>${esc(a.phone_hint || "—")}</dd>
           ${a.email ? `<dt>E-mail</dt><dd>${esc(a.email)}</dd>` : ""}
           ${a.supplier ? `<dt>Empresa</dt><dd>${esc(a.supplier.name)} · CNPJ ${esc(MASCARA.doc(a.supplier.cnpj))}</dd><dt>Cadastro</dt><dd>${esc(a.supplier.status_label)}</dd>` : ""}
         </dl>
         <p class="sub">Para corrigir algum dado, fale com a nossa equipe pelo <a href="${linkWhats("Olá! Quero atualizar meus dados de cadastro.")}" target="_blank" rel="noopener">WhatsApp</a>.</p>
         <form class="form-senha">
           <h3>${a.has_password ? "Trocar senha" : "Criar senha (opcional)"}</h3>
-          <p class="sub">${a.has_password ? "Você pode entrar com o código do WhatsApp ou com a senha." : "Com uma senha, você também pode entrar sem esperar o código no WhatsApp."}</p>
+          <p class="sub">${a.has_password ? "Você pode entrar com o código (WhatsApp ou e-mail) ou com a senha." : "Com uma senha, você também pode entrar só com o CPF/CNPJ e a senha, sem esperar o código."}</p>
           <div class="campos">
             ${a.has_password ? `<div><label for="s-atual">Senha atual</label><input id="s-atual" type="password" name="current" autocomplete="current-password" required></div>` : ""}
             <div><label for="s-nova">Nova senha</label><input id="s-nova" type="password" name="password" autocomplete="new-password" minlength="8" required><small class="ajuda">Mínimo 8 caracteres, com letras e números.</small></div>
@@ -552,7 +570,7 @@
       const rem = $("[data-remover]", f);
       if (rem) rem.onclick = async () => {
         if (!f.current.value) { aviso.className = "aviso erro"; aviso.textContent = "Digite a senha atual para remover."; f.current.focus(); return; }
-        try { me.account = await chamar("/me/password/remove", json({ current: f.current.value })); abaConta(alvo); const a2 = $(".form-senha .aviso", alvo); a2.className = "aviso ok"; a2.textContent = "✓ Senha removida. Entre com o código pelo WhatsApp."; }
+        try { me.account = await chamar("/me/password/remove", json({ current: f.current.value })); abaConta(alvo); const a2 = $(".form-senha .aviso", alvo); a2.className = "aviso ok"; a2.textContent = "✓ Senha removida. Entre com o código pelo WhatsApp ou e-mail."; }
         catch (e) { aviso.className = "aviso erro"; aviso.innerHTML = e.message; }
       };
     }

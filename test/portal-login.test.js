@@ -19,6 +19,8 @@ const staffEvents = [];
 const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 1)]);
 const PDF = Buffer.from('%PDF-1.4\n' + 'x'.repeat(100));
 const CNPJ = '11222333000181';
+const CPF_M = '52998224725'; // Maria
+const mails = [];
 const ADMIN = { type: 'user', user: { id: 1, name: 'Admin', role: 'admin' } };
 
 // Dropbox de mentira: caminhos em minúsculas como chave, ids estáveis, "add" com autorename
@@ -83,51 +85,61 @@ const api = async (p, { token, body, form, method } = {}) => {
   const r = await fetch(base + p, { method: method || (payload ? 'POST' : 'GET'), headers, body: payload });
   return { status: r.status, body: await r.json().catch(() => ({})) };
 };
-async function loginByCode(audience, phone) {
-  const c = await api('/portal/api/login/code', { body: { audience, phone } });
+const lastMailCode = () => /(\d{6})/.exec(mails[mails.length - 1].subject)[1];
+async function loginByCode(audience, doc, channel = 'whatsapp') {
+  const c = await api('/portal/api/login/code', { body: { audience, doc, channel } });
   assert.equal(c.status, 200, JSON.stringify(c.body));
-  const v = await api('/portal/api/login/verify', { body: { audience, phone, code: lastCode() } });
+  const v = await api('/portal/api/login/verify', { body: { audience, doc, code: channel === 'email' ? lastMailCode() : lastCode() } });
   assert.equal(v.status, 200, JSON.stringify(v.body));
   return v.body.token;
 }
 const avaria = (extra = {}) => ({
   type: 'avaria', name: 'Maria da Silva', phone: '(65) 99999-1234', email: 'maria@example.com',
   plate: 'ABC1D23', when: '2026-12-10T14:30', location: 'Cuiabá', kind: 'Arranhão ou amassado',
-  third_party: 'nao', details: 'Raspei na coluna', consent: '1', ...extra,
+  third_party: 'nao', details: 'Raspei na coluna', consent: '1', doc: CPF_M, ...extra,
 });
 
-test('quem não tem relação com a SAL não recebe código; telefone inválido é recusado', async () => {
+test('quem não tem relação com a SAL não recebe código; documento inválido é recusado', async () => {
   routes._resetLimits();
-  const r = await api('/portal/api/login/code', { body: { audience: 'cliente', phone: '(65) 98888-0000' } });
+  const r = await api('/portal/api/login/start', { body: { audience: 'cliente', doc: '123.456.789-09' } });
   assert.equal(r.status, 404);
   assert.equal(r.body.code, 'NAO_CADASTRADO');
-  assert.equal((await api('/portal/api/login/code', { body: { audience: 'cliente', phone: '123' } })).status, 400);
-  assert.equal((await api('/portal/api/login/code', { body: { audience: 'outro', phone: '65999991234' } })).status, 400);
+  assert.equal((await api('/portal/api/login/code', { body: { audience: 'cliente', doc: '12345678909' } })).body.code, 'NAO_CADASTRADO');
+  assert.equal((await api('/portal/api/login/start', { body: { audience: 'cliente', doc: '111.111.111-11' } })).body.code, 'DOCUMENTO_INVALIDO');
+  assert.equal((await api('/portal/api/login/start', { body: { audience: 'fornecedor', doc: CPF_M } })).body.code, 'DOCUMENTO_INVALIDO', 'fornecedor entra com CNPJ');
+  assert.equal((await api('/portal/api/login/start', { body: { audience: 'outro', doc: CPF_M } })).status, 400);
   assert.equal(db.prepare('SELECT COUNT(*) FROM portal_accounts').pluck().get(), 0);
 });
 
-test('cliente com solicitação antiga entra pelo código do WhatsApp e vê "Meus pedidos"', async () => {
+test('cliente com solicitação antiga entra com o CPF e o código do WhatsApp e vê "Meus pedidos"', async () => {
   routes._resetLimits();
   const antiga = await store.createRequest(avaria());
-  const outra = await store.createRequest(avaria({ name: 'João', phone: '(65) 97777-0000' }));
+  const outra = await store.createRequest(avaria({ name: 'João', phone: '(65) 97777-0000', doc: '12345678909' }));
   sent.length = 0;
-  const c = await api('/portal/api/login/code', { body: { audience: 'cliente', phone: '65 99999-1234' } });
+  // e-mail ainda não configurado: só o WhatsApp é oferecido
+  const st = await api('/portal/api/login/start', { body: { audience: 'cliente', doc: '529.982.247-25' } });
+  assert.equal(st.status, 200, JSON.stringify(st.body));
+  assert.deepEqual(st.body, { options: [{ channel: 'whatsapp', hint: '(65) •••••-1234' }], has_password: false });
+  assert.equal(sent.length, 0, 'só consultar não envia nada');
+  assert.equal((await api('/portal/api/login/code', { body: { audience: 'cliente', doc: CPF_M, channel: 'email' } })).body.code, 'CANAL_INDISPONIVEL');
+  const c = await api('/portal/api/login/code', { body: { audience: 'cliente', doc: '529.982.247-25', channel: 'whatsapp' } });
   assert.equal(c.status, 200);
-  assert.equal(c.body.phone_hint, '(65) •••••-1234');
+  assert.equal(c.body.hint, '(65) •••••-1234');
+  assert.equal(c.body.channel, 'whatsapp');
   assert.equal(sent[0].phone, '5565999991234');
   assert.match(sent[0].text, /código de acesso à Área do cliente/);
   // código errado conta tentativa
-  const errado = await api('/portal/api/login/verify', { body: { audience: 'cliente', phone: '65999991234', code: lastCode() === '000000' ? '111111' : '000000' } });
+  const errado = await api('/portal/api/login/verify', { body: { audience: 'cliente', doc: CPF_M, code: lastCode() === '000000' ? '111111' : '000000' } });
   assert.equal(errado.status, 400);
   assert.equal(errado.body.code, 'CODIGO_ERRADO');
-  const v = await api('/portal/api/login/verify', { body: { audience: 'cliente', phone: '65999991234', code: lastCode() } });
+  const v = await api('/portal/api/login/verify', { body: { audience: 'cliente', doc: CPF_M, code: lastCode() } });
   assert.equal(v.status, 200);
   assert.ok(v.body.token.length > 30);
   assert.equal(v.body.account.first_name, 'Maria');
   // o token não fica guardado em claro
   assert.equal(db.prepare('SELECT COUNT(*) FROM portal_sessions WHERE token_hash = ?').pluck().get(v.body.token), 0);
   // código já usado não vale de novo
-  assert.equal((await api('/portal/api/login/verify', { body: { audience: 'cliente', phone: '65999991234', code: lastCode() } })).status, 400);
+  assert.equal((await api('/portal/api/login/verify', { body: { audience: 'cliente', doc: CPF_M, code: lastCode() } })).status, 400);
 
   const me = await api('/portal/api/me', { token: v.body.token });
   assert.equal(me.status, 200);
@@ -156,7 +168,7 @@ test('cliente com solicitação antiga entra pelo código do WhatsApp e vê "Meu
 
 test('logado, a nova solicitação fica na conta; sair encerra a sessão', async () => {
   routes._resetLimits();
-  const token = await loginByCode('cliente', '65999991234');
+  const token = await loginByCode('cliente', CPF_M);
   const fd = new FormData();
   for (const [k, v] of Object.entries(avaria({ phone: '(65) 96666-5555', name: 'Maria S.' }))) fd.append(k, v);
   const r = await api('/portal/api/requests', { token, form: fd });
@@ -169,44 +181,44 @@ test('logado, a nova solicitação fica na conta; sair encerra a sessão', async
 
 test('código: 5 erros invalidam; código vence em 10 minutos; WhatsApp fora do ar avisa', async () => {
   routes._resetLimits();
-  await api('/portal/api/login/code', { body: { audience: 'cliente', phone: '65999991234' } });
+  await api('/portal/api/login/code', { body: { audience: 'cliente', doc: CPF_M } });
   const certo = lastCode();
   const errado = certo === '123456' ? '654321' : '123456';
-  for (let i = 0; i < 4; i++) assert.equal((await api('/portal/api/login/verify', { body: { audience: 'cliente', phone: '65999991234', code: errado } })).body.code, 'CODIGO_ERRADO');
-  assert.equal((await api('/portal/api/login/verify', { body: { audience: 'cliente', phone: '65999991234', code: errado } })).body.code, 'CODIGO_BLOQUEADO');
-  assert.equal((await api('/portal/api/login/verify', { body: { audience: 'cliente', phone: '65999991234', code: certo } })).body.code, 'CODIGO_EXPIRADO');
+  for (let i = 0; i < 4; i++) assert.equal((await api('/portal/api/login/verify', { body: { audience: 'cliente', doc: CPF_M, code: errado } })).body.code, 'CODIGO_ERRADO');
+  assert.equal((await api('/portal/api/login/verify', { body: { audience: 'cliente', doc: CPF_M, code: errado } })).body.code, 'CODIGO_BLOQUEADO');
+  assert.equal((await api('/portal/api/login/verify', { body: { audience: 'cliente', doc: CPF_M, code: certo } })).body.code, 'CODIGO_EXPIRADO');
 
   routes._resetLimits();
-  await api('/portal/api/login/code', { body: { audience: 'cliente', phone: '65999991234' } });
+  await api('/portal/api/login/code', { body: { audience: 'cliente', doc: CPF_M } });
   db.prepare('UPDATE portal_login_codes SET expires_at = 1 WHERE used_at IS NULL').run();
-  assert.equal((await api('/portal/api/login/verify', { body: { audience: 'cliente', phone: '65999991234', code: lastCode() } })).body.code, 'CODIGO_EXPIRADO');
+  assert.equal((await api('/portal/api/login/verify', { body: { audience: 'cliente', doc: CPF_M, code: lastCode() } })).body.code, 'CODIGO_EXPIRADO');
 
   routes._resetLimits();
   store.setNotifier({ whatsapp: async () => { throw new Error('desconectado'); } });
-  const r = await api('/portal/api/login/code', { body: { audience: 'cliente', phone: '65999991234' } });
+  const r = await api('/portal/api/login/code', { body: { audience: 'cliente', doc: CPF_M } });
   assert.equal(r.status, 502);
   assert.equal(r.body.code, 'WHATSAPP_FALHOU');
   store.setNotifier({ whatsapp: async (phone, text) => { sent.push({ phone, text }); } });
 });
 
-test('limite: no máximo 3 códigos por WhatsApp a cada 15 minutos', async () => {
+test('limite: no máximo 3 códigos por CPF/CNPJ a cada 15 minutos', async () => {
   routes._resetLimits();
-  for (let i = 0; i < 3; i++) assert.equal((await api('/portal/api/login/code', { body: { audience: 'cliente', phone: '65999991234' } })).status, 200);
-  assert.equal((await api('/portal/api/login/code', { body: { audience: 'cliente', phone: '65999991234' } })).status, 429);
+  for (let i = 0; i < 3; i++) assert.equal((await api('/portal/api/login/code', { body: { audience: 'cliente', doc: CPF_M } })).status, 200);
+  assert.equal((await api('/portal/api/login/code', { body: { audience: 'cliente', doc: CPF_M } })).status, 429);
 });
 
 test('senha opcional: criar (forte), entrar com senha, trocar exige a atual, remover', async () => {
   routes._resetLimits();
-  const token = await loginByCode('cliente', '65999991234');
-  assert.equal((await api('/portal/api/login/password', { body: { audience: 'cliente', phone: '65999991234', password: 'qualquer1' } })).body.code, 'SEM_SENHA');
+  const token = await loginByCode('cliente', CPF_M);
+  assert.equal((await api('/portal/api/login/password', { body: { audience: 'cliente', doc: CPF_M, password: 'qualquer1' } })).body.code, 'SEM_SENHA');
   assert.equal((await api('/portal/api/me/password', { token, body: { password: 'curta1' } })).body.code, 'SENHA_FRACA');
   assert.equal((await api('/portal/api/me/password', { token, body: { password: 'somenteletras' } })).body.code, 'SENHA_FRACA');
   const ok = await api('/portal/api/me/password', { token, body: { password: 'Sal2026segura' } });
   assert.equal(ok.status, 200);
   assert.equal(ok.body.has_password, true);
-  assert.match(db.prepare("SELECT password_hash FROM portal_accounts WHERE phone = '5565999991234'").pluck().get(), /^scrypt\$/);
-  assert.equal((await api('/portal/api/login/password', { body: { audience: 'cliente', phone: '65999991234', password: 'errada123' } })).status, 401);
-  const li = await api('/portal/api/login/password', { body: { audience: 'cliente', phone: '(65) 99999-1234', password: 'Sal2026segura' } });
+  assert.match(db.prepare("SELECT password_hash FROM portal_accounts WHERE doc = '52998224725'").pluck().get(), /^scrypt\$/);
+  assert.equal((await api('/portal/api/login/password', { body: { audience: 'cliente', doc: CPF_M, password: 'errada123' } })).status, 401);
+  const li = await api('/portal/api/login/password', { body: { audience: 'cliente', doc: '529.982.247-25', password: 'Sal2026segura' } });
   assert.equal(li.status, 200);
   assert.equal((await api('/portal/api/me/password', { token, body: { password: 'Nova2026senha', current: 'errada' } })).body.code, 'SENHA_ATUAL');
   assert.equal((await api('/portal/api/me/password', { token, body: { password: 'Nova2026senha', current: 'Sal2026segura' } })).status, 200);
@@ -215,12 +227,12 @@ test('senha opcional: criar (forte), entrar com senha, trocar exige a atual, rem
 
 test('documentos do cliente: pasta própria, envio sem sobrescrever, download só da própria pasta', async () => {
   routes._resetLimits();
-  const token = await loginByCode('cliente', '65999991234');
+  const token = await loginByCode('cliente', CPF_M);
   const vazio = await api('/portal/api/me/docs', { token });
   assert.equal(vazio.status, 200, JSON.stringify(vazio.body));
   assert.deepEqual(vazio.body.files, []);
-  const acc = db.prepare("SELECT * FROM portal_accounts WHERE phone = '5565999991234'").get();
-  assert.equal(acc.dropbox_path, `/Portal SAL/Clientes/Maria da Silva - 1234 #${acc.id}`);
+  const acc = db.prepare("SELECT * FROM portal_accounts WHERE doc = '52998224725'").get();
+  assert.equal(acc.dropbox_path, `/Portal SAL/Clientes/Maria da Silva - CPF final 4725 #${acc.id}`);
   assert.ok(fake.items.has(`${acc.dropbox_path}/Enviados pelo cliente`.toLowerCase()));
   assert.ok(fake.items.has(`${acc.dropbox_path}/Documentos da SAL`.toLowerCase()));
 
@@ -269,14 +281,14 @@ test('documentos do cliente: pasta própria, envio sem sobrescrever, download s�
   assert.ok(db.prepare("SELECT COUNT(*) FROM portal_doc_log WHERE action = 'download'").pluck().get() >= 1);
 });
 
-test('fornecedor: entra pelo WhatsApp do cadastro, vê a situação e a pasta da empresa; bloqueado não entra', async () => {
+test('fornecedor: entra pelo CNPJ (código no WhatsApp do cadastro), vê a situação e a pasta da empresa; bloqueado não entra', async () => {
   routes._resetLimits();
   const cad = await store.createRequest({
     type: 'credenciamento', name: 'Auto Peças Boa Vista LTDA', doc: CNPJ, contact_name: 'Carlos Lima', phone: '(65) 98111-2222', email: 'carlos@example.com',
     categories: ['Autopeças'], cities: 'Cuiabá', details: 'Peças em geral', consent: '1',
   });
-  assert.equal((await api('/portal/api/login/code', { body: { audience: 'cliente', phone: '65981112222' } })).status, 404, 'como cliente não entra');
-  const token = await loginByCode('fornecedor', '65981112222');
+  assert.equal((await api('/portal/api/login/code', { body: { audience: 'cliente', doc: CNPJ } })).status, 404, 'como cliente não entra');
+  const token = await loginByCode('fornecedor', '11.222.333/0001-81');
   const me = await api('/portal/api/me', { token });
   assert.equal(me.body.account.supplier.status_label, 'Em análise');
   assert.equal(me.body.prefill.doc, CNPJ);
@@ -289,29 +301,29 @@ test('fornecedor: entra pelo WhatsApp do cadastro, vê a situação e a pasta da
   db.prepare("UPDATE suppliers SET status = 'bloqueado' WHERE cnpj = ?").run(CNPJ);
   assert.equal((await api('/portal/api/me', { token })).status, 403);
   routes._resetLimits();
-  assert.equal((await api('/portal/api/login/code', { body: { audience: 'fornecedor', phone: '65981112222' } })).body.code, 'ACESSO_BLOQUEADO');
+  assert.equal((await api('/portal/api/login/code', { body: { audience: 'fornecedor', doc: CNPJ } })).body.code, 'ACESSO_BLOQUEADO');
   db.prepare("UPDATE suppliers SET status = 'aprovado' WHERE cnpj = ?").run(CNPJ);
 });
 
 test('equipe: info no detalhe, criar pasta antes do cliente entrar, bloquear acesso', async () => {
   routes._resetLimits();
-  const req = await store.createRequest(avaria({ name: 'Pedro Alves', phone: '(65) 95555-4444' }));
+  const req = await store.createRequest(avaria({ name: 'Pedro Alves', phone: '(65) 95555-4444', doc: '98765432100' }));
   const row = db.prepare('SELECT * FROM portal_requests WHERE protocol = ?').get(req.protocol);
   assert.equal(accounts.staffRequestInfo(row).account, null);
   const f = await accounts.staffEnsureFolder(1, ADMIN, { requestId: row.id });
-  assert.match(f.folder, /^\/Portal SAL\/Clientes\/Pedro Alves - 4444 #\d+$/);
+  assert.match(f.folder, /^\/Portal SAL\/Clientes\/Pedro Alves - CPF final 2100 #\d+$/);
   const info = accounts.staffRequestInfo(db.prepare('SELECT * FROM portal_requests WHERE id = ?').get(row.id));
   assert.equal(info.folder, f.folder);
   assert.equal(info.account.active, true);
   // o cliente entra depois e encontra a mesma pasta
-  const token = await loginByCode('cliente', '65955554444');
+  const token = await loginByCode('cliente', '98765432100');
   await api('/portal/api/me/docs', { token });
   assert.equal(db.prepare('SELECT dropbox_path FROM portal_accounts WHERE id = ?').pluck().get(info.account.id), f.folder);
   // bloquear derruba a sessão
   accounts.staffSetAccountActive(1, ADMIN, info.account.id, false);
   assert.equal((await api('/portal/api/me', { token })).status, 401);
   routes._resetLimits();
-  assert.equal((await api('/portal/api/login/code', { body: { audience: 'cliente', phone: '65955554444' } })).body.code, 'ACESSO_BLOQUEADO');
+  assert.equal((await api('/portal/api/login/code', { body: { audience: 'cliente', doc: '98765432100' } })).body.code, 'ACESSO_BLOQUEADO');
   accounts.staffSetAccountActive(1, ADMIN, info.account.id, true);
   // fornecedor: pasta pela empresa
   const sup = db.prepare('SELECT * FROM suppliers WHERE cnpj = ?').get(CNPJ);
@@ -324,13 +336,13 @@ test('equipe: info no detalhe, criar pasta antes do cliente entrar, bloquear ace
 
 test('desligar o login ou a pasta pelo Ajustes', async () => {
   routes._resetLimits();
-  const token = await loginByCode('cliente', '65999991234');
+  const token = await loginByCode('cliente', CPF_M);
   store.saveSettings({ docs_enabled: false });
   assert.equal((await api('/portal/api/me/docs', { token })).body.code, 'DOCS_DESLIGADO');
   assert.equal((await api('/portal/api/me', { token })).body.account.docs_enabled, false);
   store.saveSettings({ docs_enabled: true, login_enabled: false });
   assert.equal((await api('/portal/api/me', { token })).status, 503);
-  assert.equal((await api('/portal/api/login/code', { body: { audience: 'cliente', phone: '65999991234' } })).body.code, 'LOGIN_DESLIGADO');
+  assert.equal((await api('/portal/api/login/code', { body: { audience: 'cliente', doc: CPF_M } })).body.code, 'LOGIN_DESLIGADO');
   store.saveSettings({ login_enabled: true });
   assert.throws(() => store.saveSettings({ docs_root: '../..' }), /Pasta do Dropbox inválida/);
   assert.equal(store.saveSettings({ docs_root: ' Portal SAL / Clientes do site ' }).docs_root, '/Portal SAL/Clientes do site');
@@ -339,14 +351,15 @@ test('desligar o login ou a pasta pelo Ajustes', async () => {
 
 test('LGPD: anonimizar o cliente desliga o acesso e apaga os dados da conta', async () => {
   routes._resetLimits();
-  const c = crm.createCustomer(1, ADMIN, { name: 'Lia Rocha', phone: '65944443333', type: 'pf' });
-  await store.createRequest(avaria({ name: 'Lia Rocha', phone: '(65) 94444-3333' }));
-  const token = await loginByCode('cliente', '65944443333');
-  const acc = db.prepare("SELECT * FROM portal_accounts WHERE phone = '5565944443333'").get();
+  const c = crm.createCustomer(1, ADMIN, { name: 'Lia Rocha', phone: '65944443333', type: 'pf', doc: '11144477735' });
+  await store.createRequest(avaria({ name: 'Lia Rocha', phone: '(65) 94444-3333', doc: '11144477735' }));
+  const token = await loginByCode('cliente', '11144477735');
+  const acc = db.prepare("SELECT * FROM portal_accounts WHERE doc = '11144477735'").get();
   assert.equal(acc.customer_id, c.id);
   crm.anonymizeCustomer(1, ADMIN, c.id, 'Pedido do titular');
   const after = db.prepare('SELECT * FROM portal_accounts WHERE id = ?').get(acc.id);
   assert.equal(after.phone, null);
+  assert.equal(after.doc, null);
   assert.equal(after.name, null);
   assert.equal(after.active, 0);
   assert.equal((await api('/portal/api/me', { token })).status, 401);
@@ -372,23 +385,61 @@ test('Dropbox de verdade: erro de permissão do app vira instrução clara', asy
   }
 });
 
-test('celular com ou sem o 9 da frente é o mesmo cliente (WhatsApp guarda muitos sem o 9)', async () => {
+test('celular com ou sem o 9 da frente: a conta antiga (só WhatsApp) é adotada ao entrar com o CPF', async () => {
   const { phoneVariants } = await import('../src/core/validate.js');
   assert.deepEqual(phoneVariants('5565981373244'), ['5565981373244', '556581373244']);
   assert.deepEqual(phoneVariants('556581373244'), ['556581373244', '5565981373244']);
   assert.deepEqual(phoneVariants('556536261030'), ['556536261030', '556536261030']); // fixo: não mexe
   routes._resetLimits();
-  // pedido aberto com o número sem o 9; o cliente digita com o 9
-  const r = await store.createRequest(avaria({ name: 'Nove Teste', phone: '(65) 8137-3244' }));
-  sent.length = 0;
-  const token = await loginByCode('cliente', '(65) 98137-3244');
-  assert.equal(sent[0].phone, '5565981373244');
+  // a equipe criou a pasta antes (pedido sem CPF, WhatsApp guardado sem o 9)
+  db.prepare("INSERT INTO portal_accounts (company_id, audience, name, phone, active, created_at) VALUES (1, 'cliente', 'Nove Teste', '556581373244', 1, 1)").run();
+  const old = db.prepare("SELECT id FROM portal_accounts WHERE phone = '556581373244'").pluck().get();
+  const r = await store.createRequest(avaria({ name: 'Nove Teste', phone: '(65) 98137-3244', doc: '22233344405' }));
+  const token = await loginByCode('cliente', '22233344405');
   const me = await api('/portal/api/me', { token });
-  assert.equal(me.status, 200);
   assert.equal(me.body.account.first_name, 'Nove');
-  assert.ok(JSON.stringify(me.body).includes(r.protocol));
-  // e digitando sem o 9 cai na mesma conta
+  assert.ok(me.body.requests.some((x) => x.protocol === r.protocol));
+  assert.equal(db.prepare("SELECT id FROM portal_accounts WHERE doc = '22233344405'").pluck().get(), old, 'mesma conta, sem duplicar');
+});
+
+test('código por e-mail: aparece quando o e-mail está configurado; duas pessoas podem ter o mesmo WhatsApp', async () => {
+  const mailer = await import('../src/core/mailer.js');
+  mailer._setMailer(async (m) => { mails.push(m); });
+  try {
+    routes._resetLimits();
+    const st = await api('/portal/api/login/start', { body: { audience: 'cliente', doc: CPF_M } });
+    assert.deepEqual(st.body.options.map((o) => o.channel), ['whatsapp', 'email']);
+    assert.equal(st.body.options[1].hint, 'm•••a@example.com');
+    sent.length = 0;
+    const token = await loginByCode('cliente', CPF_M, 'email');
+    assert.equal(mails.at(-1).to, 'maria@example.com');
+    assert.match(mails.at(-1).text, /código de acesso à Área do cliente/);
+    assert.equal(sent.length, 0, 'não mandou WhatsApp');
+    assert.equal((await api('/portal/api/me', { token })).status, 200);
+    // e-mail fora do ar: avisa e sugere o WhatsApp
+    routes._resetLimits();
+    mailer._setMailer(async () => { throw new Error('smtp caiu'); });
+    const f = await api('/portal/api/login/code', { body: { audience: 'cliente', doc: CPF_M, channel: 'email' } });
+    assert.equal(f.status, 502);
+    assert.equal(f.body.code, 'EMAIL_FALHOU');
+    assert.match(f.body.error, /pelo WhatsApp/);
+  } finally { mailer._setMailer(null); }
+  // mesma pessoa cuida de duas locações (CPFs diferentes, mesmo WhatsApp)
   routes._resetLimits();
-  const token2 = await loginByCode('cliente', '(65) 8137-3244');
-  assert.equal((await api('/portal/api/me', { token: token2 })).body.account.id, me.body.account.id);
+  await store.createRequest(avaria({ name: 'Filho da Maria', doc: '55566677720' }));
+  const t2 = await loginByCode('cliente', '55566677720');
+  const me2 = await api('/portal/api/me', { token: t2 });
+  assert.equal(me2.body.account.first_name, 'Filho');
+  assert.equal(me2.body.requests.filter((x) => x.label).length >= 1, true);
+  // cadastro sem WhatsApp nem e-mail não tem para onde mandar
+  crm.createCustomer(1, ADMIN, { name: 'Sem Contato', type: 'pf', doc: '31415926590' });
+  assert.equal((await api('/portal/api/login/start', { body: { audience: 'cliente', doc: '31415926590' } })).body.code, 'SEM_CONTATO');
+  // ajustes do e-mail: senha cifrada, nunca devolvida
+  const ms = mailer.saveMailSettings({ host: 'email-ssl.com.br', port: 465, user: 'site@aluguenasal.com.br', password: 'segredo123', from: 'site@aluguenasal.com.br' });
+  assert.equal(ms.has_password, true);
+  assert.ok(!JSON.stringify(ms).includes('segredo123'));
+  assert.ok(!db.prepare("SELECT value FROM settings WHERE key = 'smtp_pass'").pluck().get().includes('segredo123'));
+  assert.equal(mailer.mailConfigured(), true);
+  assert.throws(() => mailer.saveMailSettings({ from: 'nao-e-email' }), /remetente/);
+  mailer.saveMailSettings({ host: '' });
 });
