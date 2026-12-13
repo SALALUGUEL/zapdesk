@@ -37,7 +37,7 @@ O provedor padrão continua sendo o Baileys (`wa_provider` vazio).
 
 1. Meta Business verificado e um app Meta com o produto WhatsApp.
 2. O número deve estar ativo no aplicativo **WhatsApp Business** (versão 2.24.17 ou mais nova). **Não desregistrar o número.**
-3. Embedded Signup com Coexistence: escolher compartilhar o histórico (se recusar, o histórico não chega).
+3. Embedded Signup com Coexistence: **só roda dentro do app de um Solution Partner ou Tech Provider**. Não existe caminho documentado para o dono do número ativar a Coexistence só com um app Meta comum. Rotas: (a) usar um parceiro que suporte o onboarding de aplicativo Business (por exemplo a 360dialog); (b) virar Tech Provider (verificação da empresa + App Review + tela de Embedded Signup); (c) apagar a conta do aplicativo e usar só a API, o que perde o aplicativo e o histórico, e por isso não é recomendado. Na tela, escolher compartilhar o histórico (se recusar, ele não chega).
 4. Cadastrar o webhook `https://atendimento.aluguenasal.com.br/webhooks/whatsapp` e assinar os campos `messages`, `smb_message_echoes`, `smb_app_state_sync` e `history`.
 5. Colocar as variáveis da seção 2 no `.env`, reiniciar, abrir Configurações › Canal oficial e usar **Verificar credenciais**.
 6. Só depois, e com sua autorização, mudar `wa_provider` para `meta`.
