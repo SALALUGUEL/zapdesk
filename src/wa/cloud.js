@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR, getSetting } from '../db.js';
 import { bus } from '../chats.js';
+import { cred } from '../core/segredos.js';
 
 // Provedores oficiais da WhatsApp Business Platform (Cloud API). Dois perfis com a MESMA lógica:
 //   meta  : Cloud API direto na Graph API da Meta
@@ -29,7 +30,7 @@ import { bus } from '../chats.js';
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
 fs.mkdirSync(MEDIA_DIR, { recursive: true });
 
-const env = (k) => process.env[k] || '';
+const env = (k) => cred(k);
 export const profileId = () => (getSetting('wa_provider') === 'd360' ? 'd360' : 'meta');
 
 /** Variáveis que cada perfil exige (só os NOMES; nunca os valores). */

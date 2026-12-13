@@ -3,6 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { DATA_DIR } from '../db.js';
 import { bus } from '../chats.js';
+import { cred } from '../core/segredos.js';
 import { MetaError, UnsupportedByProvider, toDigits } from './cloud.js';
 
 // Provedor oficial via Telnyx (WhatsApp Business Platform, com Coexistence). Sem mensalidade: paga por mensagem.
@@ -16,7 +17,7 @@ import { MetaError, UnsupportedByProvider, toDigits } from './cloud.js';
 //   TELNYX_BASE_URL          opcional (padrão https://api.telnyx.com; usado nos testes)
 
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
-const env = (k) => process.env[k] || '';
+const env = (k) => cred(k);
 export const REQUIRED_ENV = ['TELNYX_API_KEY', 'TELNYX_WHATSAPP_NUMBER', 'TELNYX_PUBLIC_KEY', 'PUBLIC_URL'];
 export const missingConfig = () => REQUIRED_ENV.filter((k) => !env(k));
 export const configured = () => !!(env('TELNYX_API_KEY') && env('TELNYX_WHATSAPP_NUMBER'));

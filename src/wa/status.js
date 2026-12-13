@@ -1,4 +1,5 @@
 import { db, getSetting } from '../db.js';
+import { cred } from '../core/segredos.js';
 import * as cloud from './cloud.js';
 import * as telnyx from './telnyx.js';
 
@@ -40,7 +41,7 @@ export function canalStatus(verificacao) {
   const coexEm = num('wa_coexistence_seen_at');
   const hist = getSetting('wa_history_status') || '';
   const url = last?.webhookUrl || mod.getState().webhookUrl || null;
-  const esperada = process.env.PUBLIC_URL ? `${process.env.PUBLIC_URL.replace(/\/+$/, '')}/webhooks/whatsapp` : null;
+  const esperada = cred('PUBLIC_URL') ? `${cred('PUBLIC_URL').replace(/\/+$/, '')}/webhooks/whatsapp` : null;
 
   let estado;
   if (!ativo && faltando.length === 0 && !last) estado = 'nao_conectado';

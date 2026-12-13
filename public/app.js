@@ -1361,6 +1361,27 @@ async function loadPedidos() {
     };
   });
 }
+async function loadCreds() {
+  const r = await api('/api/canal-oficial/credenciais');
+  $('#credNome').innerHTML = r.map((c) => '<option value="' + c.nome + '">' + c.nome + '</option>').join('');
+  $('#credLista').innerHTML = r.map((c) => {
+    const ic = c.configurado ? '🟢' : '⚪';
+    const info = c.configurado ? ('configurada (' + c.origem + ')' + (c.valor ? ' · ' + esc(c.valor) : '')) : 'não configurada';
+    const rm = c.origem === 'painel' ? ' <button type="button" class="btn small" data-credrm="' + c.nome + '">Remover</button>' : '';
+    return '<li><span class="sys-ic">' + ic + '</span><div><b>' + c.nome + '</b><br><span class="muted">' + info + '</span>' + rm + '</div></li>';
+  }).join('');
+  document.querySelectorAll('[data-credrm]').forEach((b) => {
+    b.onclick = async () => {
+      if (!confirm('Remover ' + b.dataset.credrm + '?')) return;
+      try { await api('/api/canal-oficial/credenciais', { method: 'POST', body: { acao: 'remover', nome: b.dataset.credrm } }); loadCreds().catch(() => {}); } catch (err) { alert(err.message); }
+    };
+  });
+}
+$('#credForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  try { await api('/api/canal-oficial/credenciais', { method: 'POST', body: { nome: f.get('nome'), valor: f.get('valor') } }); e.target.reset(); loadCreds().catch(() => {}); } catch (err) { alert(err.message); }
+};
 async function loadChaves() {
   const k = await api('/api/mcp/chaves');
   const txt = (v, env) => (v ? 'ativa' + (env ? ' (definida no servidor)' : '') : 'não gerada');
@@ -1382,7 +1403,7 @@ document.querySelectorAll('[data-mcprev]').forEach((b) => {
     try { await api('/api/mcp/chaves', { method: 'POST', body: { acao: 'revogar', tipo: b.dataset.mcprev } }); loadChaves().catch(() => {}); } catch (err) { alert(err.message); }
   };
 });
-async function loadCanal() { renderCanal(await api('/api/canal-oficial')); loadPedidos().catch(() => {}); loadChaves().catch(() => {}); }
+async function loadCanal() { renderCanal(await api('/api/canal-oficial')); loadPedidos().catch(() => {}); loadChaves().catch(() => {}); loadCreds().catch(() => {}); }
 $('#canalVerificar').onclick = async () => { try { renderCanal(await api('/api/canal-oficial/verificar', { method: 'POST' })); } catch (err) { alert(err.message); } };
 
 // ---------------- saúde do sistema ----------------
