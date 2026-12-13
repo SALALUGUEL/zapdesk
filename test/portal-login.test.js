@@ -371,3 +371,24 @@ test('Dropbox de verdade: erro de permissão do app vira instrução clara', asy
     dropbox._setDropbox(fake);
   }
 });
+
+test('celular com ou sem o 9 da frente é o mesmo cliente (WhatsApp guarda muitos sem o 9)', async () => {
+  const { phoneVariants } = await import('../src/core/validate.js');
+  assert.deepEqual(phoneVariants('5565981373244'), ['5565981373244', '556581373244']);
+  assert.deepEqual(phoneVariants('556581373244'), ['556581373244', '5565981373244']);
+  assert.deepEqual(phoneVariants('556536261030'), ['556536261030', '556536261030']); // fixo: não mexe
+  routes._resetLimits();
+  // pedido aberto com o número sem o 9; o cliente digita com o 9
+  const r = await store.createRequest(avaria({ name: 'Nove Teste', phone: '(65) 8137-3244' }));
+  sent.length = 0;
+  const token = await loginByCode('cliente', '(65) 98137-3244');
+  assert.equal(sent[0].phone, '5565981373244');
+  const me = await api('/portal/api/me', { token });
+  assert.equal(me.status, 200);
+  assert.equal(me.body.account.first_name, 'Nove');
+  assert.ok(JSON.stringify(me.body).includes(r.protocol));
+  // e digitando sem o 9 cai na mesma conta
+  routes._resetLimits();
+  const token2 = await loginByCode('cliente', '(65) 8137-3244');
+  assert.equal((await api('/portal/api/me', { token: token2 })).body.account.id, me.body.account.id);
+});

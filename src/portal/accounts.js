@@ -16,7 +16,7 @@ import { db } from '../db.js';
 import { migration, hasColumn } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { anonymizeHooks } from '../crm/hooks.js';
-import { normPhone, digits } from '../core/validate.js';
+import { normPhone, digits, phoneVariants } from '../core/validate.js';
 import * as store from './store.js';
 import { dbx } from './dropbox.js';
 
@@ -78,7 +78,7 @@ export function phoneHint(p) {
 // ---------------------------------------------------------------- contas
 
 const getAccount = (id) => db.prepare('SELECT * FROM portal_accounts WHERE id = ?').get(id);
-const accountByPhone = (audience, phone) => db.prepare('SELECT * FROM portal_accounts WHERE company_id = ? AND audience = ? AND phone = ?').get(COMPANY, audience, phone);
+const accountByPhone = (audience, phone) => db.prepare('SELECT * FROM portal_accounts WHERE company_id = ? AND audience = ? AND phone IN (?, ?) ORDER BY phone = ? DESC, id LIMIT 1').get(COMPANY, audience, ...phoneVariants(phone), phone);
 const supplierOf = (a) => (a?.supplier_id ? db.prepare('SELECT * FROM suppliers WHERE id = ?').get(a.supplier_id) : null);
 
 /** Acha a conta do WhatsApp; se ainda não existe e a pessoa tem relação com a SAL, cria. Senão, null. */
@@ -87,27 +87,27 @@ export function findOrCreateAccount(audience, phone) {
   if (cur) {
     // fornecedor: mantém a conta ligada ao cadastro mais recente com esse WhatsApp
     if (audience === 'fornecedor') {
-      const s = db.prepare("SELECT id FROM suppliers WHERE company_id = ? AND phone = ? ORDER BY updated_at DESC LIMIT 1").get(COMPANY, phone);
+      const s = db.prepare("SELECT id FROM suppliers WHERE company_id = ? AND phone IN (?, ?) ORDER BY updated_at DESC LIMIT 1").get(COMPANY, ...phoneVariants(phone));
       if (s && s.id !== cur.supplier_id) { db.prepare('UPDATE portal_accounts SET supplier_id = ? WHERE id = ?').run(s.id, cur.id); return getAccount(cur.id); }
     }
     return cur;
   }
   let row = null;
   if (audience === 'cliente') {
-    const req = db.prepare("SELECT * FROM portal_requests WHERE company_id = ? AND audience = 'cliente' AND phone = ? ORDER BY created_at DESC LIMIT 1").get(COMPANY, phone);
+    const req = db.prepare("SELECT * FROM portal_requests WHERE company_id = ? AND audience = 'cliente' AND phone IN (?, ?) ORDER BY created_at DESC LIMIT 1").get(COMPANY, ...phoneVariants(phone));
     const customerId = req?.customer_id || store.findCustomer(COMPANY, { phone });
     const cust = customerId ? db.prepare('SELECT name, email, doc FROM customers WHERE id = ? AND anonymized_at IS NULL').get(customerId) : null;
     if (!req && !cust) return null;
     row = { name: req?.name || cust?.name || null, email: req?.email || cust?.email || null, doc: req?.doc || cust?.doc || null, customer_id: customerId || null, supplier_id: null };
   } else {
-    const s = db.prepare('SELECT * FROM suppliers WHERE company_id = ? AND phone = ? ORDER BY updated_at DESC LIMIT 1').get(COMPANY, phone);
+    const s = db.prepare('SELECT * FROM suppliers WHERE company_id = ? AND phone IN (?, ?) ORDER BY updated_at DESC LIMIT 1').get(COMPANY, ...phoneVariants(phone));
     if (!s) return null;
     row = { name: s.contact_name || s.name, email: s.email, doc: s.cnpj, customer_id: null, supplier_id: s.id };
   }
   const id = Number(db.prepare(`INSERT INTO portal_accounts (company_id, audience, name, phone, email, doc, customer_id, supplier_id, active, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`).run(COMPANY, audience, row.name, phone, row.email, row.doc, row.customer_id, row.supplier_id, now()).lastInsertRowid);
   // as solicitações antigas desse WhatsApp passam a aparecer em "Meus pedidos"
-  db.prepare('UPDATE portal_requests SET account_id = ? WHERE company_id = ? AND audience = ? AND phone = ? AND account_id IS NULL').run(id, COMPANY, audience, phone);
+  db.prepare('UPDATE portal_requests SET account_id = ? WHERE company_id = ? AND audience = ? AND phone IN (?, ?) AND account_id IS NULL').run(id, COMPANY, audience, ...phoneVariants(phone));
   audit(COMPANY, { type: 'system' }, 'portal.conta_criada', 'portal_account', id, { audience });
   return getAccount(id);
 }
@@ -264,8 +264,8 @@ export function prefill(a) {
 }
 
 const ownedWhere = (a) => (a.audience === 'fornecedor' && a.supplier_id
-  ? { sql: "company_id = ? AND audience = 'fornecedor' AND (account_id = ? OR phone = ? OR supplier_id = ?)", args: [COMPANY, a.id, a.phone, a.supplier_id] }
-  : { sql: 'company_id = ? AND audience = ? AND (account_id = ? OR phone = ?)', args: [COMPANY, a.audience, a.id, a.phone] });
+  ? { sql: "company_id = ? AND audience = 'fornecedor' AND (account_id = ? OR phone IN (?, ?) OR supplier_id = ?)", args: [COMPANY, a.id, ...phoneVariants(a.phone), a.supplier_id] }
+  : { sql: 'company_id = ? AND audience = ? AND (account_id = ? OR phone IN (?, ?))', args: [COMPANY, a.audience, a.id, ...phoneVariants(a.phone)] });
 
 export function myRequests(a) {
   const w = ownedWhere(a);

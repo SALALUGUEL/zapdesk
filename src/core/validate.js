@@ -34,6 +34,20 @@ export function normPhone(v) {
   return d.length >= 12 && d.length <= 15 ? d : null;
 }
 
+/**
+ * As duas grafias do mesmo celular brasileiro: com e sem o 9 da frente.
+ * O WhatsApp guarda muitos números (DDD de fora de SP/RJ, contas antigas) sem o 9,
+ * enquanto o cliente digita com ele. Devolve sempre 2 itens, para usar em "phone IN (?, ?)".
+ */
+export function phoneVariants(p) {
+  const s = String(p || '');
+  let m = s.match(/^55(\d{2})9(\d{8})$/);
+  if (m) return [s, `55${m[1]}${m[2]}`];
+  m = s.match(/^55(\d{2})([6-9]\d{7})$/);
+  if (m) return [s, `55${m[1]}9${m[2]}`];
+  return [s, s];
+}
+
 export const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v || '').trim());
 
 export function fmtDoc(v) {

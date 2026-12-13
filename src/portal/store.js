@@ -11,7 +11,7 @@ import { db, DATA_DIR, getSetting, setSetting } from '../db.js';
 import { migration, hasColumn } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { anonymizeHooks } from '../crm/hooks.js';
-import { digits, isCpf, isCnpj, normPhone, isEmail, isoDate, ValidationError } from '../core/validate.js';
+import { digits, isCpf, isCnpj, normPhone, phoneVariants, isEmail, isoDate, ValidationError } from '../core/validate.js';
 import { encrypt, decrypt, sniffMime } from '../crm/documents.js';
 
 migration('022_portal', (d) => {
@@ -452,7 +452,8 @@ export function findCustomer(companyId, { phone, email, doc }) {
   const hasTable = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'customer_identities'").get();
   if (!hasTable) return null;
   const byId = (ch, v) => (v ? db.prepare('SELECT customer_id FROM customer_identities WHERE company_id = ? AND channel = ? AND value = ?').get(companyId, ch, v)?.customer_id : null);
-  return byId('whatsapp', phone)
+  const [p1, p2] = phoneVariants(phone);
+  return byId('whatsapp', p1) || (p2 !== p1 ? byId('whatsapp', p2) : null)
     || (doc ? db.prepare('SELECT id FROM customers WHERE company_id = ? AND doc = ? AND anonymized_at IS NULL').get(companyId, doc)?.id : null)
     || byId('email', email) || null;
 }
@@ -500,7 +501,7 @@ export async function createRequest(body = {}, files = [], meta = {}) {
     const customerId = type.audience === 'cliente' ? findCustomer(companyId, contact) : null;
     // quem está logado no site fica dono da solicitação; sem login, vale o WhatsApp informado (se já tem acesso)
     const logged = meta.account && meta.account.audience === type.audience ? meta.account.id : null;
-    const accountId = logged || db.prepare('SELECT id FROM portal_accounts WHERE company_id = ? AND audience = ? AND phone = ? AND active = 1').get(companyId, type.audience, contact.phone)?.id || null;
+    const accountId = logged || db.prepare('SELECT id FROM portal_accounts WHERE company_id = ? AND audience = ? AND phone IN (?, ?) AND active = 1').get(companyId, type.audience, ...phoneVariants(contact.phone))?.id || null;
     const id = Number(db.prepare(`INSERT INTO portal_requests (company_id, audience, type, status, priority, name, phone, email, doc, plate, summary, data,
         customer_id, supplier_id, account_id, due_at, access_key_hash, consent_at, ip, ua, page, created_at, updated_at)
       VALUES (?, ?, ?, 'nova', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
