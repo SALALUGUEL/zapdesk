@@ -107,7 +107,7 @@ test('criar: protocolo SOL, chave, prazo pela urgência e aviso por WhatsApp com
 
 test('criar: sem consentimento, robô (armadilha) e arquivo que não é foto/PDF são recusados', async () => {
   await assert.rejects(store.createRequest(avaria({ consent: '' })), /concorda/);
-  await assert.rejects(store.createRequest(avaria({ website: 'http://spam' })), /bloqueado/);
+  await assert.rejects(store.createRequest(avaria({ nao_preencha: 'http://spam' })), /bloqueado/);
   await assert.rejects(store.createRequest(avaria(), [{ originalname: 'virus.exe', buffer: Buffer.from('MZ' + 'x'.repeat(50)) }]), /foto .* ou PDF/);
   await assert.rejects(store.createRequest(avaria(), Array.from({ length: 7 }, () => ({ originalname: 'a.jpg', buffer: JPG }))), /no máximo 6/);
 });
@@ -291,6 +291,23 @@ test('HTTP: envio com foto, acompanhamento e resposta pelo site', async () => {
   const rb = await fetch(`${base}/portal/api/requests`, { method: 'POST', body: big, headers: { origin: ORIGEM } });
   assert.equal(rb.status, 400);
   assert.match((await rb.json()).error, /até 10 MB/);
+});
+
+test('HTTP: cadastro de fornecedor pela página (campo Site + armadilha vazia) passa; armadilha preenchida bloqueia', async () => {
+  routes._resetLimits();
+  const campos = { type: 'credenciamento', name: 'Oficina Site Ltda', doc: '11444777000161', contact_name: 'Ana', phone: '65911112222', email: 'a@oficina.com',
+    cities: 'Cuiabá', details: 'Oficina', consent: '1', website: '', nao_preencha: '' };
+  const fd = new FormData();
+  for (const [k, v] of Object.entries(campos)) fd.append(k, v);
+  fd.append('categories', 'Autopeças');
+  fd.append('website', ''); // a página manda o campo "Site ou Instagram" vazio
+  const ok = await fetch(`${base}/portal/api/requests`, { method: 'POST', body: fd, headers: { origin: ORIGEM } });
+  assert.equal(ok.status, 200, JSON.stringify(await ok.clone().json()));
+  const robo = new FormData();
+  for (const [k, v] of Object.entries({ ...campos, nao_preencha: 'spam' })) robo.append(k, v);
+  robo.append('categories', 'Autopeças');
+  const r = await fetch(`${base}/portal/api/requests`, { method: 'POST', body: robo, headers: { origin: ORIGEM } });
+  assert.equal(r.status, 400);
 });
 
 test('HTTP: limite de envios por IP e de tentativas de chave por protocolo', async () => {

@@ -459,12 +459,13 @@ function upsertSupplier(companyId, contact, data) {
 
 /**
  * Nova solicitação vinda do site.
- * body: campos do formulário + type, consent ("1"), website (armadilha para robôs: tem de vir vazio).
+ * body: campos do formulário + type, consent ("1"), nao_preencha (armadilha para robôs: tem de vir vazio).
  * Devolve { protocol, key } — a chave só aparece aqui e na mensagem de WhatsApp.
  */
 export async function createRequest(body = {}, files = [], meta = {}) {
   if (!settings().enabled) throw fail('PORTAL_DESLIGADO', 'O envio pelo site está desligado no momento. Fale conosco pelo WhatsApp.', 503);
-  if (body.website) throw fail('BLOQUEADO', 'Envio bloqueado', 400); // armadilha: campo escondido preenchido = robô
+  // armadilha: campo escondido "nao_preencha" preenchido = robô (não usar "website": é um campo do cadastro de fornecedor)
+  if ([].concat(body.nao_preencha ?? []).some((v) => String(v).trim())) throw fail('BLOQUEADO', 'Envio bloqueado', 400);
   const typeId = String(body.type || '');
   const { type, contact, data } = validateForm(typeId, body);
   if (!['1', 'true', 'on', 'sim'].includes(String(body.consent || '').toLowerCase())) {

@@ -64,7 +64,7 @@
         <p class="sub">${esc(form.desc)}</p>
         ${form.note ? `<p class="nota">⚠️ ${esc(form.note)}</p>` : ""}
         <input type="hidden" name="type" value="${esc(form.id)}">
-        <div class="isca" aria-hidden="true"><label>Não preencha <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+        <div class="isca" aria-hidden="true"><label>Não preencha <input type="text" name="nao_preencha" tabindex="-1" autocomplete="off"></label></div>
         <h3>${form.audience === "fornecedor" ? "Sua empresa" : "Seus dados"}</h3>
         <div class="campos">${quem.map(campo).join("")}</div>
         <h3>${form.audience === "fornecedor" ? "Detalhes" : "Sobre o pedido"}</h3>
