@@ -602,13 +602,20 @@ export function summary(companyId, userId) {
   };
 }
 
+// Datas no formato brasileiro na tela da equipe (gravadas como AAAA-MM-DD)
+function showValue(f, v) {
+  if (Array.isArray(v)) return v.join(', ');
+  if ((f.type === 'date' || f.type === 'datetime') && /^\d{4}-\d{2}-\d{2}/.test(String(v))) return `${String(v).slice(0, 10).split('-').reverse().join('/')}${String(v).slice(10)}`;
+  return v;
+}
+
 export function requestDetail(companyId, id, { markRead = true } = {}) {
   const r = getRequest(companyId, id);
   if (markRead && r.unread) db.prepare('UPDATE portal_requests SET unread = 0 WHERE id = ?').run(r.id);
   const t = TYPES[r.type];
   let data = {};
   try { data = JSON.parse(r.data || '{}'); } catch { data = {}; }
-  const fields = t ? t.fields.filter((f) => f.type !== 'file' && f.k !== 'plate' && data[f.k] !== undefined).map((f) => ({ label: f.label, value: Array.isArray(data[f.k]) ? data[f.k].join(', ') : data[f.k] })) : [];
+  const fields = t ? t.fields.filter((f) => f.type !== 'file' && f.k !== 'plate' && data[f.k] !== undefined).map((f) => ({ label: f.label, value: showValue(f, data[f.k]) })) : [];
   if (data.contact_name) fields.unshift({ label: 'Quem preencheu', value: data.contact_name });
   const events = db.prepare('SELECT e.*, u.name AS user_name FROM portal_events e LEFT JOIN users u ON u.id = e.user_id WHERE e.request_id = ? ORDER BY e.at, e.id').all(r.id);
   const atts = db.prepare('SELECT id, event_id, author, internal, name, mime, size, file IS NOT NULL AS available, created_at FROM portal_attachments WHERE request_id = ? ORDER BY id').all(r.id);

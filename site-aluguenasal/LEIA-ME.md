@@ -70,6 +70,12 @@ O Caddy pede o certificado Let's Encrypt e o renova sozinho. Em seguida roda o c
 
 **Se algo der errado:** `bash deploy/publicar.sh desfazer` volta o Caddyfile anterior. Voltar o registro A para `187.45.193.219` devolve o site antigo.
 
+## Área do cliente, Fornecedores e Acompanhar
+
+As páginas `cliente.html`, `fornecedores.html` e `acompanhar.html` (script `assets/js/portal.js`) enviam os pedidos
+para o ZapDesk, aba **📥 Solicitações**. Elas só funcionam depois que a versão do ZapDesk com o portal estiver no ar
+(merge na `main`). Detalhes: `docs/PORTAL.md`.
+
 ## Atualizar o site no futuro
 
 Edite os arquivos (no Dropbox ou em `html/`) e rode:

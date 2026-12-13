@@ -45,6 +45,7 @@
       <button class="rail-btn desk-only" id="btnNew" title="Iniciar conversa com um número"><span class="ri">➕</span><span class="rl">Nova</span></button>
       <button class="rail-btn" id="btnCom" title="Comercial: cotações, pedidos de reserva e aprovações"><span class="ri">🦁</span><span class="rl">Comercial</span><span class="rc hidden" id="comBadge"></span></button>
       <button class="rail-btn desk-only" id="btnCrm" title="Clientes (CRM): cadastro, funil de vendas e lembretes"><span class="ri">📇</span><span class="rl">Clientes</span><span class="rc hidden" id="crmBadge"></span></button>
+      <button class="rail-btn desk-only" id="btnPortal" title="Solicitações do site: clientes (avarias, multas, 2ª via...) e fornecedores"><span class="ri">📥</span><span class="rl">Solicitações</span><span class="rc hidden" id="portalBadge"></span></button>
       <button class="rail-btn desk-only admin-only" id="btnBroadcast" title="Disparos: mensagens automáticas para todos os clientes (Feliz Natal, Ano Novo...)"><span class="ri">📣</span><span class="rl">Disparos</span></button>
       <div class="rail-spacer"></div>
       <button class="rail-btn desk-only" id="btnBell" title="Ativar notificações"><span class="ri">🔕</span><span class="rl">Avisos</span></button>
@@ -642,6 +643,7 @@
       <button type="button" data-more="bell" id="moreBell">🔕 Ativar notificações</button>
       <button type="button" data-more="wall">🎨 Fundo, cores e modo escuro</button>
       <button type="button" data-more="crm">📇 Clientes (CRM)</button>
+      <button type="button" data-more="portal">📥 Solicitações do site</button>
       <button type="button" data-more="flow" class="admin-only">🤖 Robô (LION FLOW)</button>
       <button type="button" data-more="broadcast" class="admin-only">📣 Disparos (Feliz Natal...)</button>
       <button type="button" data-more="admin">⚙️ Configurações</button>
@@ -870,6 +872,45 @@
       <div class="crm-kanban" id="crmKanban"></div>
     </div>
     <div id="crmRem" class="crm-pane com-pane hidden"><div id="crmRemList"></div></div>
+  </dialog>
+
+  <!-- Portal: solicitações do site (clientes e fornecedores). Ver docs/PORTAL.md -->
+  <dialog id="portalDlg" class="dlg com-dlg">
+    <header class="dlg-head"><strong>📥 Solicitações do site</strong><button class="icon" data-close>✕</button></header>
+    <nav class="tabs" id="portalTabs">
+      <button data-ppane="portalList" class="active">📋 Solicitações <span id="portalOpenCount" class="com-pend hidden"></span></button>
+      <button data-ppane="portalSup">🤝 Fornecedores <span id="portalSupCount" class="com-pend hidden"></span></button>
+      <button data-ppane="portalCfg" class="admin-only">⚙️ Ajustes</button>
+    </nav>
+    <div id="portalList" class="portal-pane com-pane">
+      <div class="pt-cards" id="portalCards"></div>
+      <div class="rep-filters">
+        <label>Procurar <input type="search" id="ptSearch" placeholder="Protocolo, nome, placa, telefone ou CPF/CNPJ" /></label>
+        <label>Quem enviou <select id="ptAudience"><option value="">Clientes e fornecedores</option><option value="cliente">Clientes</option><option value="fornecedor">Fornecedores</option></select></label>
+        <label>Situação <select id="ptStatus"><option value="abertas">Em aberto</option></select></label>
+        <label>Tipo <select id="ptType"><option value="">Todos</option></select></label>
+        <label>Responsável <select id="ptAssigned"><option value="">Todos</option><option value="me">Comigo</option><option value="none">Sem responsável</option></select></label>
+        <label class="bc-radio"><input type="checkbox" id="ptOverdue" /> Só atrasadas</label>
+      </div>
+      <div class="table-wrap"><table class="table com-table" id="portalTable"></table></div>
+    </div>
+    <div id="portalDetail" class="portal-pane com-pane hidden"></div>
+    <div id="portalSup" class="portal-pane com-pane hidden">
+      <div class="rep-filters">
+        <label>Procurar <input type="search" id="psSearch" placeholder="Nome, CNPJ, cidade ou contato" /></label>
+        <label>Situação <select id="psStatus"><option value="">Todas</option></select></label>
+        <label>Área <select id="psCategory"><option value="">Todas</option></select></label>
+      </div>
+      <div class="table-wrap"><table class="table com-table" id="portalSupTable"></table></div>
+    </div>
+    <div id="portalSupDetail" class="portal-pane com-pane hidden"></div>
+    <form id="portalCfg" class="portal-pane com-pane hidden grid">
+      <label class="bc-radio"><input type="checkbox" name="enabled" /> Receber solicitações pelo site (desligado: os formulários avisam para chamar no WhatsApp)</label>
+      <label class="bc-radio"><input type="checkbox" name="notify_whatsapp" /> Avisar o cliente por WhatsApp (protocolo, chave, respostas e mudança de situação)</label>
+      <label>Endereço da página de acompanhamento no site <input name="track_url" type="url" placeholder="https://www.aluguenasal.com.br/acompanhar" /></label>
+      <p class="muted small-note">Os sites que podem enviar formulários são os mesmos do chat do site (Configurações › Chat do site › Sites autorizados).</p>
+      <div><button class="btn primary">Salvar</button> <span id="portalCfgMsg" class="muted"></span></div>
+    </form>
   </dialog>
 
   <!-- LION DOCS: salvar arquivo da conversa como documento -->

@@ -93,7 +93,9 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const openId = params.get('chat');
   const openTeamId = params.get('team');
-  if (openId || openTeamId) history.replaceState(null, '', '/');
+  const openPortalId = params.get('portal');
+  if (openId || openTeamId || openPortalId) history.replaceState(null, '', '/');
+  if (openPortalId) setTimeout(() => openPortal({ id: openPortalId }), 500);
   if (openId) openChat(openId).catch(() => {});
   if (openTeamId) openTeam(openTeamId).catch(() => {});
   loadTeam().catch(() => {});
@@ -153,6 +155,7 @@ async function start() {
       else { $('#teamTitle').textContent = ch.name; $('#teamInfo').textContent = `Grupo · ${ch.members_count} participantes`; }
     }
   });
+  socket.on('portal', (d) => portalLive(d));
   socket.on('team', ({ channel, message }) => {
     if (state.teamCurrent === channel && !document.hidden) {
       appendTeamMessage(message);
@@ -225,6 +228,7 @@ $('#btnBell').onclick = () => {
 navigator.serviceWorker?.addEventListener('message', (e) => {
   if (e.data?.type === 'open-chat' && e.data.chatId) openChat(e.data.chatId).catch(() => {});
   if (e.data?.type === 'open-team' && e.data.team) openTeam(e.data.team).catch(() => {});
+  if (e.data?.type === 'open-portal' && e.data.id) openPortal({ id: e.data.id });
 });
 
 // ---------------- WhatsApp status ----------------
@@ -369,6 +373,7 @@ $('#moreDlg').addEventListener('click', (e) => {
   else if (act === 'web') selectFilter('web');
   else if (act === 'wall') openWall();
   else if (act === 'broadcast') openBroadcasts();
+  else if (act === 'portal') openPortal();
   else ({ new: '#btnNew', bell: '#btnBell', admin: '#btnAdmin', logout: '#btnLogout' })[act] && $(({ new: '#btnNew', bell: '#btnBell', admin: '#btnAdmin', logout: '#btnLogout' })[act]).click();
 });
 
@@ -1727,12 +1732,13 @@ async function renderUsers() {
   state.users = await api('/api/users');
   state.departments = await api('/api/departments');
   const depts = state.departments.filter((d) => d.active);
-  $('#usersTable').innerHTML = '<tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th>WhatsApp</th><th>Setores <small class="muted">(nenhum = todos)</small></th><th title="Pode aprovar pedidos de reserva e liberar pagamentos">Aprova reservas</th><th></th></tr>' + state.users.map((u) => `
+  $('#usersTable').innerHTML = '<tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th>WhatsApp</th><th>Setores <small class="muted">(nenhum = todos)</small></th><th title="Pode aprovar pedidos de reserva e liberar pagamentos">Aprova reservas</th><th title="Pode aprovar, reprovar ou bloquear fornecedores cadastrados pelo site">Aprova fornecedores</th><th></th></tr>' + state.users.map((u) => `
     <tr class="${u.active ? '' : 'inactive'}">
       <td>${esc(u.name)}</td><td>${esc(u.username)}</td><td>${u.role === 'admin' ? 'Admin' : 'Atendente'}</td>
       <td><button class="btn small" data-act="phone" data-id="${u.id}" data-phone="${esc(u.phone || '')}" title="WhatsApp do atendente (para adicionar em grupos)">${u.phone ? esc(fmtPhone(u.phone)) : '📱 Cadastrar'}</button></td>
       <td>${depts.map((d) => `<button type="button" class="dept-toggle ${u.departments?.includes(d.id) ? 'on' : ''}" data-user="${u.id}" data-dept="${d.id}">${esc(d.name.split(' (')[0])}</button>`).join('')}</td>
       <td>${u.role === 'admin' ? '<small class="muted">sempre</small>' : `<button type="button" class="dept-toggle ${(JSON.parse(u.permissions || '[]')).includes('reservas.aprovar') ? 'on' : ''}" data-act="approve" data-id="${u.id}" title="Aprovar reservas, conferir documentos e liberar pagamentos">${(JSON.parse(u.permissions || '[]')).includes('reservas.aprovar') ? '✅ Sim' : 'Não'}</button>`}</td>
+      <td>${u.role === 'admin' ? '<small class="muted">sempre</small>' : `<button type="button" class="dept-toggle ${(JSON.parse(u.permissions || '[]')).includes('fornecedores.aprovar') ? 'on' : ''}" data-act="supplier" data-id="${u.id}">${(JSON.parse(u.permissions || '[]')).includes('fornecedores.aprovar') ? '✅ Sim' : 'Não'}</button>`}</td>
       <td class="row">
         <button class="btn small" data-act="name" data-id="${u.id}" data-name="${esc(u.name)}">Nome</button>
         ${u.id === state.me.id ? '' : `
@@ -1758,6 +1764,14 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
     const on = cur.includes('reservas.aprovar');
     if (!on && !confirm(`Permitir que ${u.name} aprove pedidos de reserva, confira documentos de clientes, emita contratos, libere pagamentos e veja o painel executivo?`)) return;
     const next = on ? cur.filter((p) => !['reservas.aprovar', 'pagamentos.liberar', 'docs.validar', 'contratos.emitir', 'painel.ver'].includes(p)) : [...new Set([...cur, 'reservas.aprovar', 'pagamentos.liberar', 'docs.validar', 'contratos.emitir', 'painel.ver'])];
+    await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
+    return renderUsers();
+  }
+  if (b.dataset.act === 'supplier') {
+    const u = state.users.find((x) => x.id === Number(b.dataset.id));
+    const cur = JSON.parse(u.permissions || '[]');
+    const on = cur.includes('fornecedores.aprovar');
+    const next = on ? cur.filter((p) => p !== 'fornecedores.aprovar') : [...cur, 'fornecedores.aprovar'];
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
     return renderUsers();
   }
@@ -3743,3 +3757,282 @@ $('#docSaveForm').onsubmit = async (e) => {
     $('#docSaveDlg').close(); toast('Documento salvo no cadastro do cliente');
   } catch (err) { $('#docSaveMsg').textContent = err.message; }
 };
+
+
+// ===================== Portal: solicitações do site (clientes e fornecedores) =====================
+// Formulários do site → aba 📥 Solicitações. Responder ao cliente vai para o site e por WhatsApp; nota interna fica só aqui.
+const pt = { meta: null, cur: null, sup: null };
+const PT_ST = { nova: 'st-sched', em_andamento: 'st-pause', aguardando_cliente: 'st-pause', resolvida: 'st-run', cancelada: 'st-cancel' };
+const PT_PR = { urgente: 'pt-pr-urg', alta: 'pt-pr-alta', normal: '', baixa: 'pt-pr-baixa' };
+const PS_ST = { em_analise: 'st-sched', aprovado: 'st-run', reprovado: 'st-cancel', bloqueado: 'st-cancel' };
+const ptWhen = (s) => (s ? new Date(s * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
+const ptDue = (r) => {
+  if (!r.due_at || !pt.meta.open_statuses.includes(r.status)) return '';
+  const min = Math.round((r.due_at - Date.now() / 1000) / 60);
+  const txt = Math.abs(min) < 60 ? `${Math.abs(min)} min` : Math.abs(min) < 48 * 60 ? `${Math.round(Math.abs(min) / 60)} h` : `${Math.round(Math.abs(min) / 1440)} dias`;
+  return min < 0 ? `<span class="pt-late">⏰ atrasada ${txt}</span>` : `<span class="muted">vence em ${txt}</span>`;
+};
+const ptSize = (b) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.ceil(b / 1024)} KB`);
+
+function portalPane(id) {
+  const tab = { portalDetail: 'portalList', portalSupDetail: 'portalSup' }[id] || id;
+  $$('#portalTabs button').forEach((b) => b.classList.toggle('active', b.dataset.ppane === tab));
+  $$('#portalDlg .portal-pane').forEach((p) => p.classList.toggle('hidden', p.id !== id));
+  $('#portalDlg').scrollTop = 0;
+}
+async function portalMeta() {
+  if (pt.meta) return pt.meta;
+  pt.meta = await api('/api/portal/meta');
+  const m = pt.meta;
+  $('#ptStatus').insertAdjacentHTML('beforeend', `<option value="todas">Todas</option>${Object.entries(m.statuses).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}`);
+  const group = (aud, label) => `<optgroup label="${label}">${Object.entries(m.types).filter(([, t]) => t.audience === aud).map(([k, t]) => `<option value="${k}">${t.icon} ${esc(t.label)}</option>`).join('')}</optgroup>`;
+  $('#ptType').insertAdjacentHTML('beforeend', group('cliente', 'Clientes') + group('fornecedor', 'Fornecedores'));
+  $('#ptAssigned').insertAdjacentHTML('beforeend', m.users.map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join(''));
+  $('#psStatus').insertAdjacentHTML('beforeend', Object.entries(m.supplier_statuses).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join(''));
+  $('#psCategory').insertAdjacentHTML('beforeend', m.supplier_categories.map((c) => `<option>${esc(c)}</option>`).join(''));
+  return m;
+}
+async function openPortal(opts = {}) {
+  try { await portalMeta(); } catch (err) { return alert(err.message); }
+  if (!$('#portalDlg').open) $('#portalDlg').showModal();
+  if (opts.id) return openPortalDetail(opts.id);
+  portalPane('portalList'); loadPortalList();
+}
+$('#btnPortal').onclick = () => openPortal();
+$('#portalTabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ppane]'); if (!b) return;
+  portalPane(b.dataset.ppane);
+  ({ portalList: loadPortalList, portalSup: loadPortalSup, portalCfg: loadPortalCfg })[b.dataset.ppane]?.();
+});
+let ptT;
+$('#ptSearch').addEventListener('input', () => { clearTimeout(ptT); ptT = setTimeout(loadPortalList, 300); });
+['#ptAudience', '#ptStatus', '#ptType', '#ptAssigned', '#ptOverdue'].forEach((s) => { $(s).onchange = () => loadPortalList(); });
+$('#portalCards').addEventListener('click', (e) => {
+  const c = e.target.closest('[data-card]'); if (!c) return;
+  const f = c.dataset.card;
+  $('#ptStatus').value = f === 'novas' ? 'nova' : 'abertas';
+  $('#ptAssigned').value = f === 'minhas' ? 'me' : f === 'sem_responsavel' ? 'none' : '';
+  $('#ptOverdue').checked = f === 'atrasadas';
+  loadPortalList();
+});
+
+function renderPortalSummary(s) {
+  const cards = [['abertas', '📋', 'Em aberto'], ['novas', '🆕', 'Novas'], ['minhas', '🙋', 'Comigo'], ['sem_responsavel', '❔', 'Sem responsável'], ['atrasadas', '⏰', 'Atrasadas']];
+  $('#portalCards').innerHTML = cards.map(([k, i, l]) => `<button type="button" class="pt-card ${k === 'atrasadas' && s[k] ? 'pt-card-late' : ''}" data-card="${k}"><b>${s[k]}</b><span>${i} ${l}</span></button>`).join('');
+  $('#portalOpenCount').textContent = s.abertas; $('#portalOpenCount').classList.toggle('hidden', !s.abertas);
+  $('#portalSupCount').textContent = s.fornecedores_em_analise; $('#portalSupCount').classList.toggle('hidden', !s.fornecedores_em_analise);
+  const badge = s.atrasadas + s.nao_lidas ? s.nao_lidas || s.atrasadas : 0;
+  $('#portalBadge').textContent = badge; $('#portalBadge').classList.toggle('hidden', !badge);
+}
+
+async function loadPortalList() {
+  const qs = new URLSearchParams({ q: $('#ptSearch').value, audience: $('#ptAudience').value, status: $('#ptStatus').value, type: $('#ptType').value, assigned: $('#ptAssigned').value, overdue: $('#ptOverdue').checked ? '1' : '' });
+  try {
+    const { list, summary } = await api(`/api/portal/requests?${qs}`);
+    renderPortalSummary(summary);
+    $('#portalTable').innerHTML = `<thead><tr><th>Protocolo</th><th>Solicitação</th><th>Quem enviou</th><th>Situação</th><th>Prazo</th><th>Responsável</th></tr></thead><tbody>${
+      list.map((r) => `<tr class="clickable ${r.unread ? 'pt-unread' : ''}" data-pid="${r.id}">
+        <td><b>${esc(r.protocol)}</b><br><small class="muted">${ptWhen(r.created_at)}</small></td>
+        <td>${r.icon} <b>${esc(r.type_label)}</b> ${r.priority !== 'normal' ? `<span class="pt-pr ${PT_PR[r.priority]}">${esc(pt.meta.priorities[r.priority])}</span>` : ''}<br><small class="muted">${esc((r.summary || '').replace(r.type_label, '').replace(/^:\s*/, '').slice(0, 110))}</small></td>
+        <td>${esc(r.name || '')}${r.audience === 'fornecedor' ? ' <small class="muted">fornecedor</small>' : ''}<br><small class="muted">${esc(fmtPhoneJs(r.phone))}${r.plate ? ` · ${esc(r.plate)}` : ''}</small></td>
+        <td><span class="bc-st ${PT_ST[r.status] || ''}">${esc(pt.meta.statuses[r.status])}</span></td>
+        <td>${ptDue(r)}</td><td>${r.assigned_name ? esc(r.assigned_name) : '<span class="muted">—</span>'}</td></tr>`).join('')
+      || '<tr><td colspan="6" class="muted">Nenhuma solicitação aqui. As que chegam pelo site aparecem nesta lista na hora.</td></tr>'}</tbody>`;
+  } catch (err) { $('#portalTable').innerHTML = `<tr><td class="error">${esc(err.message)}</td></tr>`; }
+}
+$('#portalTable').addEventListener('click', (e) => { const tr = e.target.closest('[data-pid]'); if (tr) openPortalDetail(tr.dataset.pid); });
+
+function ptAttachments(list) {
+  if (!list?.length) return '';
+  return `<div class="pt-atts">${list.map((a) => (a.available
+    ? `<a class="pt-att" href="/api/portal/files/${a.id}${/^image\/(jpeg|png|webp)|pdf/.test(a.mime) ? '?view=1' : ''}" target="_blank" rel="noopener">${a.mime.startsWith('image/') ? '🖼️' : '📄'} ${esc(a.name)} <small>${ptSize(a.size)}</small>${a.internal ? ' <small>🔒</small>' : ''}</a>`
+    : `<span class="pt-att muted">🗑️ ${esc(a.name)} (apagado)</span>`)).join('')}</div>`;
+}
+
+async function openPortalDetail(id) {
+  try { await portalMeta(); } catch (err) { return alert(err.message); }
+  if (!$('#portalDlg').open) $('#portalDlg').showModal();
+  portalPane('portalDetail');
+  const box = $('#portalDetail');
+  box.innerHTML = '<p class="muted">Carregando…</p>';
+  let r;
+  try { r = pt.cur = await api(`/api/portal/requests/${id}`); } catch (err) { box.innerHTML = `<p class="error">${esc(err.message)}</p>`; return; }
+  const m = pt.meta;
+  const can = m.can_attend;
+  const open = m.open_statuses.includes(r.status);
+  const dueVal = r.due_at ? new Date((r.due_at - new Date().getTimezoneOffset() * 60) * 1000).toISOString().slice(0, 16) : '';
+  const ev = (e) => {
+    const cls = e.author === 'cliente' ? 'pt-ev-cli' : e.internal ? 'pt-ev-int' : e.author === 'equipe' && e.kind === 'mensagem' ? 'pt-ev-team' : 'pt-ev-sys';
+    const who = e.author === 'cliente' ? (r.audience === 'fornecedor' ? '🤝 Fornecedor' : '👤 Cliente') : e.author === 'sistema' ? '⚙️ Sistema' : `🧑‍💼 ${esc(e.user_name || 'Equipe')}`;
+    const label = { criada: 'abriu a solicitação', mensagem: e.author === 'equipe' ? 'respondeu ao cliente' : 'escreveu', nota: 'nota interna 🔒', status: 'mudou a situação', responsavel: '', prioridade: '', prazo: '', sistema: '' }[e.kind] || '';
+    return `<div class="pt-ev ${cls}"><div class="pt-ev-h"><b>${who}</b> ${label ? `<span class="muted">${label}</span>` : ''} <small class="muted">${ptWhen(e.at)}</small></div>${e.text ? `<div class="pt-ev-t">${fmt(e.text)}</div>` : ''}${ptAttachments(e.attachments)}</div>`;
+  };
+  box.innerHTML = `
+    <div class="com-d-head"><button type="button" class="btn small" id="ptBack">← Voltar</button>
+      <h3>${r.icon} ${esc(r.type_label)} <small class="muted">${esc(r.protocol)}</small></h3>
+      <span class="bc-st ${PT_ST[r.status] || ''}">${esc(m.statuses[r.status])}</span> ${ptDue(r)}</div>
+    ${r.note ? `<p class="small-note pt-note">ℹ️ ${esc(r.note)}</p>` : ''}
+    <div class="com-d-grid">
+      <div>
+        <fieldset class="bc-box"><legend>${r.audience === 'fornecedor' ? 'Empresa' : 'Cliente'}</legend>
+          <p><b>${esc(r.name || '')}</b>${r.doc ? ` · ${esc(fmtDocJs(r.doc))}` : ''}</p>
+          <p>${r.phone ? `📱 ${esc(fmtPhoneJs(r.phone))} <a class="btn small" href="#" data-wa="${esc(r.phone)}">Abrir conversa</a>` : ''}${r.email ? `<br>✉️ <a href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : ''}${r.plate ? `<br>🚗 Placa <b>${esc(r.plate)}</b>` : ''}</p>
+          ${r.audience === 'cliente' ? (r.customer ? `<p>📇 CRM: <a href="#" data-crm="${r.customer.id}">${esc(r.customer.name)}</a></p>` : `<p class="muted">Ainda não ligado a um cadastro do CRM. ${can ? '<button type="button" class="btn small" id="ptLink">📇 Ligar / cadastrar no CRM</button>' : ''}</p>`) : ''}
+          ${r.supplier ? `<p>🤝 Fornecedor: <a href="#" data-sup="${r.supplier.id}">${esc(r.supplier.name)}</a> <span class="bc-st ${PS_ST[r.supplier.status] || ''}">${esc(r.supplier.status_label)}</span></p>` : ''}
+        </fieldset>
+        <fieldset class="bc-box"><legend>O que foi enviado</legend>
+          <dl class="pt-dl">${r.fields.map((f) => `<dt>${esc(f.label)}</dt><dd>${fmt(String(f.value))}</dd>`).join('') || '<dd class="muted">—</dd>'}</dl>
+          <p class="muted small-note">Enviado em ${ptWhen(r.created_at)}${r.consent_at ? ' · aceitou o uso dos dados (LGPD)' : ''}${r.page ? ` · página: ${esc(r.page)}` : ''}</p>
+        </fieldset>
+        ${r.history.length ? `<fieldset class="bc-box"><legend>Outras solicitações desta pessoa</legend>${r.history.map((h) => `<p><a href="#" data-pid="${h.id}">${esc(h.protocol)}</a> · ${esc(h.type_label)} · <span class="bc-st ${PT_ST[h.status] || ''}">${esc(m.statuses[h.status])}</span> <small class="muted">${ptWhen(h.created_at)}</small></p>`).join('')}</fieldset>` : ''}
+      </div>
+      <div>
+        ${can ? `<fieldset class="bc-box"><legend>Atendimento</legend><div class="com-grid2">
+          <label>Situação <select id="ptSetStatus">${Object.entries(m.statuses).map(([k, v]) => `<option value="${k}" ${k === r.status ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+          <label>Prioridade <select id="ptSetPriority">${Object.entries(m.priorities).map(([k, v]) => `<option value="${k}" ${k === r.priority ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+          <label>Responsável <select id="ptSetUser"><option value="">— ninguém —</option>${m.users.map((u) => `<option value="${u.id}" ${u.id === r.assigned_user_id ? 'selected' : ''}>${esc(u.name)}${u.id === state.me.id ? ' (eu)' : ''}</option>`).join('')}</select></label>
+          <label>Prazo <input type="datetime-local" id="ptSetDue" value="${dueVal}"></label></div>
+          <label class="bc-radio"><input type="checkbox" id="ptNotify" checked> Avisar o cliente por WhatsApp quando mudar a situação</label>
+          <div class="row wrap"><button type="button" class="btn primary small" id="ptSave">Salvar</button>
+            ${r.assigned_user_id !== state.me.id ? '<button type="button" class="btn small" id="ptTake">🙋 Assumir</button>' : ''}
+            <button type="button" class="btn small" id="ptKey" title="Gera uma nova chave de acompanhamento e envia por WhatsApp">🔑 Nova chave</button></div>
+        </fieldset>` : ''}
+        <fieldset class="bc-box"><legend>Conversa e histórico</legend>
+          <div class="pt-events">${r.events.map(ev).join('')}</div>
+          ${can ? `<form id="ptMsgForm" class="pt-msg">
+            <div class="row wrap pt-mode"><label class="bc-radio"><input type="radio" name="internal" value="0" ${open ? 'checked' : ''}> 💬 Responder ao ${r.audience === 'fornecedor' ? 'fornecedor' : 'cliente'} <small class="muted">(site + WhatsApp)</small></label>
+              <label class="bc-radio"><input type="radio" name="internal" value="1" ${open ? '' : 'checked'}> 🔒 Nota interna <small class="muted">(só a equipe)</small></label></div>
+            <textarea name="text" rows="3" maxlength="4000" placeholder="Escreva aqui…"></textarea>
+            <div class="row wrap"><input type="file" name="files" multiple accept="image/*,application/pdf">
+              <label>Depois de enviar <select name="status"><option value="">manter a situação</option><option value="aguardando_cliente">Aguardando o cliente</option><option value="resolvida">Concluída</option></select></label>
+              <button class="btn primary">Enviar</button></div>
+            <p class="muted small-note" id="ptMsgInfo"></p>
+          </form>` : ''}
+        </fieldset>
+      </div>
+    </div>`;
+  $('#ptBack').onclick = () => { portalPane('portalList'); loadPortalList(); };
+  box.querySelectorAll('[data-pid]').forEach((a) => a.onclick = (e) => { e.preventDefault(); openPortalDetail(a.dataset.pid); });
+  box.querySelectorAll('[data-crm]').forEach((a) => a.onclick = (e) => { e.preventDefault(); $('#portalDlg').close(); openCrm({ id: a.dataset.crm }); });
+  box.querySelectorAll('[data-sup]').forEach((a) => a.onclick = (e) => { e.preventDefault(); openPortalSup(a.dataset.sup); });
+  box.querySelectorAll('[data-wa]').forEach((a) => a.onclick = async (e) => {
+    e.preventDefault();
+    try { const c = await api('/api/chats/new', { method: 'POST', body: { phone: a.dataset.wa, name: r.name || '' } }); $('#portalDlg').close(); openChat(c.id); } catch (err) { alert(err.message); }
+  });
+  if (!can) return;
+  const put = async (body) => { try { await api(`/api/portal/requests/${r.id}`, { method: 'PUT', body }); toast('Salvo'); openPortalDetail(r.id); refreshPortalBadge(); } catch (err) { alert(err.message); } };
+  $('#ptSave').onclick = () => {
+    const due = $('#ptSetDue').value ? Math.floor(new Date($('#ptSetDue').value).getTime() / 1000) : null;
+    put({ status: $('#ptSetStatus').value, priority: $('#ptSetPriority').value, assigned_user_id: $('#ptSetUser').value || null, due_at: due, notify: $('#ptNotify').checked });
+  };
+  if ($('#ptTake')) $('#ptTake').onclick = () => put({ assigned_user_id: state.me.id, ...(r.status === 'nova' ? { status: 'em_andamento', notify: $('#ptNotify').checked } : {}) });
+  $('#ptKey').onclick = async () => {
+    if (!confirm('Gerar uma nova chave de acompanhamento? A chave antiga deixa de funcionar.')) return;
+    try { const k = await api(`/api/portal/requests/${r.id}/new-key`, { method: 'POST' }); alert(`Nova chave: ${k.key}\n${k.sent ? 'Enviada ao cliente por WhatsApp.' : 'Não foi enviada por WhatsApp: passe ao cliente por telefone.'}`); openPortalDetail(r.id); } catch (err) { alert(err.message); }
+  };
+  if ($('#ptLink')) $('#ptLink').onclick = async () => { try { await api(`/api/portal/requests/${r.id}/link-customer`, { method: 'POST' }); toast('Ligado ao CRM'); openPortalDetail(r.id); } catch (err) { alert(err.message); } };
+  const f = $('#ptMsgForm');
+  const info = () => { $('#ptMsgInfo').textContent = f.elements.internal.value === '1' ? 'Nota interna: o cliente não vê.' : 'O cliente vê no site e recebe por WhatsApp.'; f.classList.toggle('pt-msg-int', f.elements.internal.value === '1'); };
+  f.addEventListener('change', info); info();
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = new FormData(f);
+    if (!String(fd.get('text') || '').trim() && !f.elements.files.files.length) return alert('Escreva a mensagem ou anexe um arquivo');
+    if (!fd.get('status')) fd.delete('status');
+    const btn = f.querySelector('button'); btn.disabled = true;
+    try { await api(`/api/portal/requests/${r.id}/messages`, { method: 'POST', body: fd }); toast(fd.get('internal') === '1' ? 'Nota salva' : 'Resposta enviada'); openPortalDetail(r.id); refreshPortalBadge(); }
+    catch (err) { alert(err.message); btn.disabled = false; }
+  };
+}
+
+// ---------- fornecedores
+let psT;
+$('#psSearch').addEventListener('input', () => { clearTimeout(psT); psT = setTimeout(loadPortalSup, 300); });
+$('#psStatus').onchange = () => loadPortalSup();
+$('#psCategory').onchange = () => loadPortalSup();
+async function loadPortalSup() {
+  const qs = new URLSearchParams({ q: $('#psSearch').value, status: $('#psStatus').value, category: $('#psCategory').value });
+  try {
+    const { list } = await api(`/api/portal/suppliers?${qs}`);
+    $('#portalSupTable').innerHTML = `<thead><tr><th>Empresa</th><th>Áreas</th><th>Cidades</th><th>Contato</th><th>Situação</th></tr></thead><tbody>${
+      list.map((s) => `<tr class="clickable" data-sid="${s.id}"><td><b>${esc(s.name)}</b><br><small class="muted">${esc(fmtDocJs(s.cnpj))}</small></td>
+        <td>${esc(s.categories.join(', '))}</td><td>${esc(s.cities || '')}</td>
+        <td>${esc(s.contact_name || '')}<br><small class="muted">${esc(fmtPhoneJs(s.phone))}</small></td>
+        <td><span class="bc-st ${PS_ST[s.status] || ''}">${esc(s.status_label)}</span></td></tr>`).join('')
+      || '<tr><td colspan="5" class="muted">Nenhum fornecedor. Eles se cadastram pelo site, na página Fornecedores.</td></tr>'}</tbody>`;
+  } catch (err) { $('#portalSupTable').innerHTML = `<tr><td class="error">${esc(err.message)}</td></tr>`; }
+}
+$('#portalSupTable').addEventListener('click', (e) => { const tr = e.target.closest('[data-sid]'); if (tr) openPortalSup(tr.dataset.sid); });
+
+async function openPortalSup(id) {
+  portalPane('portalSupDetail');
+  const box = $('#portalSupDetail');
+  let s;
+  try { s = pt.sup = await api(`/api/portal/suppliers/${id}`); } catch (err) { box.innerHTML = `<p class="error">${esc(err.message)}</p>`; return; }
+  const m = pt.meta;
+  box.innerHTML = `
+    <div class="com-d-head"><button type="button" class="btn small" id="psBack">← Voltar</button><h3>🤝 ${esc(s.name)}</h3><span class="bc-st ${PS_ST[s.status] || ''}">${esc(s.status_label)}</span></div>
+    <div class="com-d-grid">
+      <fieldset class="bc-box"><legend>Cadastro</legend>
+        <dl class="pt-dl"><dt>CNPJ</dt><dd>${esc(fmtDocJs(s.cnpj))}</dd><dt>Contato</dt><dd>${esc(s.contact_name || '—')}</dd>
+          <dt>WhatsApp</dt><dd>${esc(fmtPhoneJs(s.phone))}</dd><dt>E-mail</dt><dd>${s.email ? `<a href="mailto:${esc(s.email)}">${esc(s.email)}</a>` : '—'}</dd>
+          <dt>Endereço</dt><dd>${esc(s.address || '—')}</dd><dt>Site</dt><dd>${esc(s.website || '—')}</dd><dt>Apresentação</dt><dd>${fmt(s.description || '—')}</dd></dl>
+        <p class="muted small-note">Cadastrado em ${ptWhen(s.created_at)}${s.reviewed_at ? ` · analisado por ${esc(s.reviewed_name || '?')} em ${ptWhen(s.reviewed_at)}` : ''}</p>
+      </fieldset>
+      <form id="psForm"><fieldset class="bc-box grid"><legend>Análise</legend>
+        <label>Situação <select name="status" ${m.can_approve ? '' : 'disabled title="Só quem tem a permissão Aprovar fornecedores"'}>${Object.entries(m.supplier_statuses).map(([k, v]) => `<option value="${k}" ${k === s.status ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+        <div class="pt-cats">${m.supplier_categories.map((c) => `<label class="bc-radio"><input type="checkbox" name="cat" value="${esc(c)}" ${s.categories.includes(c) ? 'checked' : ''}> ${esc(c)}</label>`).join('')}</div>
+        <label>Cidades atendidas <input name="cities" maxlength="300" value="${esc(s.cities || '')}"></label>
+        <label>Observação interna <textarea name="notes" rows="3" maxlength="4000">${esc(s.notes || '')}</textarea></label>
+        ${m.can_approve ? '<p class="muted small-note">Ao aprovar ou reprovar, o fornecedor recebe um aviso por WhatsApp.</p>' : ''}
+        <div><button class="btn primary" ${m.can_attend ? '' : 'disabled'}>Salvar</button></div>
+      </fieldset></form>
+    </div>
+    <fieldset class="bc-box"><legend>Solicitações deste fornecedor</legend>${s.requests.map((r) => `<p><a href="#" data-pid="${r.id}">${esc(r.protocol)}</a> · ${esc(r.type_label)} · <span class="bc-st ${PT_ST[r.status] || ''}">${esc(r.status_label)}</span> <small class="muted">${ptWhen(r.created_at)}</small></p>`).join('') || '<p class="muted">Nenhuma.</p>'}</fieldset>`;
+  $('#psBack').onclick = () => { portalPane('portalSup'); loadPortalSup(); };
+  box.querySelectorAll('[data-pid]').forEach((a) => a.onclick = (e) => { e.preventDefault(); openPortalDetail(a.dataset.pid); });
+  $('#psForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const body = { categories: $$('input[name=cat]:checked', f).map((i) => i.value), cities: f.elements.cities.value, notes: f.elements.notes.value };
+    if (m.can_approve) body.status = f.elements.status.value;
+    try { await api(`/api/portal/suppliers/${s.id}`, { method: 'PUT', body }); toast('Fornecedor salvo'); openPortalSup(s.id); refreshPortalBadge(); } catch (err) { alert(err.message); }
+  };
+}
+
+// ---------- ajustes (administrador)
+async function loadPortalCfg() {
+  const f = $('#portalCfg');
+  try { pt.meta = null; await portalMeta(); } catch (err) { return alert(err.message); }
+  const s = pt.meta.settings;
+  f.elements.enabled.checked = s.enabled; f.elements.notify_whatsapp.checked = s.notify_whatsapp; f.elements.track_url.value = s.track_url || '';
+}
+$('#portalCfg').onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  try {
+    await api('/api/portal/settings', { method: 'PUT', body: { enabled: f.elements.enabled.checked, notify_whatsapp: f.elements.notify_whatsapp.checked, track_url: f.elements.track_url.value } });
+    $('#portalCfgMsg').textContent = 'Salvo ✔'; setTimeout(() => { $('#portalCfgMsg').textContent = ''; }, 2500);
+  } catch (err) { $('#portalCfgMsg').textContent = err.message; }
+};
+
+// ---------- tempo real e selo do botão 📥
+function portalLive({ event, request }) {
+  refreshPortalBadge();
+  if (event === 'nova') toast(`📥 Nova solicitação do site: ${request.type_label}`);
+  if (!$('#portalDlg').open) return;
+  if (pt.cur && pt.cur.id === request.id && !$('#portalDetail').classList.contains('hidden')) {
+    if (event === 'resposta') openPortalDetail(request.id);
+  } else if (!$('#portalList').classList.contains('hidden')) loadPortalList();
+}
+async function refreshPortalBadge() {
+  try {
+    if (!state.me) return;
+    const s = await api('/api/portal/summary');
+    const n = s.nao_lidas || s.atrasadas;
+    $('#portalBadge').textContent = n; $('#portalBadge').classList.toggle('hidden', !n);
+    $('#portalBadge').classList.toggle('pt-badge-late', !!s.atrasadas && !s.nao_lidas);
+  } catch { $('#btnPortal').classList.add('hidden'); } // sem permissão: esconde o botão
+}
+setInterval(refreshPortalBadge, 60000);
+setTimeout(refreshPortalBadge, 2500);
