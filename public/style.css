@@ -939,3 +939,7 @@ body:not(.is-admin) .admin-only { display: none !important; }
 .pt-cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 2px 10px; margin: 6px 0; }
 .pt-badge-late { background: #c0392b !important; }
 .grid label.bc-radio { display: flex; align-items: center; gap: 8px; }
+/* Portal: Minha conta no site e pasta do Dropbox */
+.pt-path { font-size: 12px; background: rgba(127,127,127,.12); padding: 2px 6px; border-radius: 6px; word-break: break-all; }
+.ok-txt { color: #16a34a; }
+#portalCfg h4 { margin: 14px 0 0; }

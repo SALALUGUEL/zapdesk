@@ -72,7 +72,8 @@ O Caddy pede o certificado Let's Encrypt e o renova sozinho. Em seguida roda o c
 
 ## Área do cliente, Fornecedores e Acompanhar
 
-As páginas `cliente.html`, `fornecedores.html` e `acompanhar.html` (script `assets/js/portal.js`) enviam os pedidos
+As páginas `cliente.html`, `fornecedores.html`, `acompanhar.html` e `minha-conta.html` (login com o WhatsApp, Meus pedidos
+e pasta de documentos no Dropbox; script `assets/js/portal.js`) enviam os pedidos
 para o ZapDesk, aba **📥 Solicitações**. Elas só funcionam depois que a versão do ZapDesk com o portal estiver no ar
 (merge na `main`). Detalhes: `docs/PORTAL.md`.
 

@@ -4000,6 +4000,36 @@ function ptAttachments(list) {
     : `<span class="pt-att muted">🗑️ ${esc(a.name)} (apagado)</span>`)).join('')}</div>`;
 }
 
+// Acesso ao site (Minha conta) e pasta de documentos no Dropbox — detalhe da solicitação e do fornecedor
+function ptAccessBox(pa, { supplier = false } = {}) {
+  if (!pa) return '';
+  const can = pt.meta.can_attend;
+  const acc = (a) => `<p>${a.active ? '✅' : '⛔'} <b>${esc(a.name || fmtPhoneJs(a.phone) || 'Acesso')}</b> · ${a.active ? (a.last_login_at ? `último acesso ${ptWhen(a.last_login_at)}` : 'ainda não entrou') : 'acesso bloqueado'}${a.has_password ? ' · tem senha' : ''}
+    ${can ? `<button type="button" class="btn small" data-acc="${a.id}" data-active="${a.active ? 0 : 1}">${a.active ? '⛔ Bloquear acesso' : '✅ Liberar acesso'}</button>` : ''}</p>`;
+  const accounts = pa.accounts || (pa.account ? [pa.account] : []);
+  const folder = pa.folder
+    ? `<p>📁 Pasta no Dropbox: <code class="pt-path">${esc(pa.folder)}</code> <button type="button" class="btn small" data-copy="${esc(pa.folder)}">Copiar</button></p>
+       <p class="muted small-note">Ponha em <b>Documentos da SAL</b> o que ${supplier ? 'o fornecedor' : 'o cliente'} deve receber. O que ele envia chega em <b>Enviados pelo ${supplier ? 'fornecedor' : 'cliente'}</b>. Pelo site ele só baixa e envia; não apaga.</p>`
+    : pa.docs_available
+      ? `<p class="muted">Sem pasta de documentos ainda (é criada quando ${supplier ? 'o fornecedor' : 'o cliente'} entra no site). ${can ? '<button type="button" class="btn small" data-folder>📁 Criar pasta agora</button>' : ''}</p>`
+      : '<p class="muted small-note">Pasta de documentos indisponível: ligue o Dropbox em Ajustes › Backup e a pasta em Solicitações › Ajustes.</p>';
+  return `<fieldset class="bc-box"><legend>Minha conta no site e documentos</legend>
+    ${accounts.length ? accounts.map(acc).join('') : `<p class="muted">Ainda não entrou na <b>Minha conta</b> do site. Pode entrar a qualquer hora com ${supplier ? 'o WhatsApp do cadastro' : 'o mesmo WhatsApp'}, pelo código enviado no WhatsApp.</p>`}
+    ${folder}</fieldset>`;
+}
+function ptAccessWire(box, reload, folderUrl) {
+  box.querySelectorAll('[data-acc]').forEach((b) => b.onclick = async () => {
+    const active = b.dataset.active === '1';
+    if (!active && !confirm('Bloquear o acesso ao site? A pessoa sai na hora e não consegue entrar de novo até você liberar.')) return;
+    try { await api(`/api/portal/accounts/${b.dataset.acc}`, { method: 'PUT', body: { active } }); toast(active ? 'Acesso liberado' : 'Acesso bloqueado'); reload(); } catch (err) { alert(err.message); }
+  });
+  box.querySelectorAll('[data-copy]').forEach((b) => b.onclick = () => { navigator.clipboard?.writeText(b.dataset.copy); toast('Caminho copiado'); });
+  box.querySelectorAll('[data-folder]').forEach((b) => b.onclick = async () => {
+    b.disabled = true;
+    try { await api(folderUrl, { method: 'POST' }); toast('Pasta criada no Dropbox'); reload(); } catch (err) { alert(err.message); b.disabled = false; }
+  });
+}
+
 async function openPortalDetail(id) {
   try { await portalMeta(); } catch (err) { return alert(err.message); }
   if (!$('#portalDlg').open) $('#portalDlg').showModal();
@@ -4035,6 +4065,7 @@ async function openPortalDetail(id) {
           <dl class="pt-dl">${r.fields.map((f) => `<dt>${esc(f.label)}</dt><dd>${fmt(String(f.value))}</dd>`).join('') || '<dd class="muted">—</dd>'}</dl>
           <p class="muted small-note">Enviado em ${ptWhen(r.created_at)}${r.consent_at ? ' · aceitou o uso dos dados (LGPD)' : ''}${r.page ? ` · página: ${esc(r.page)}` : ''}</p>
         </fieldset>
+        ${ptAccessBox(r.portal_access, { supplier: !!r.supplier })}
         ${r.history.length ? `<fieldset class="bc-box"><legend>Outras solicitações desta pessoa</legend>${r.history.map((h) => `<p><a href="#" data-pid="${h.id}">${esc(h.protocol)}</a> · ${esc(h.type_label)} · <span class="bc-st ${PT_ST[h.status] || ''}">${esc(m.statuses[h.status])}</span> <small class="muted">${ptWhen(h.created_at)}</small></p>`).join('')}</fieldset>` : ''}
       </div>
       <div>
@@ -4063,6 +4094,7 @@ async function openPortalDetail(id) {
       </div>
     </div>`;
   $('#ptBack').onclick = () => { portalPane('portalList'); loadPortalList(); };
+  ptAccessWire(box, () => openPortalDetail(r.id), `/api/portal/requests/${r.id}/folder`);
   box.querySelectorAll('[data-pid]').forEach((a) => a.onclick = (e) => { e.preventDefault(); openPortalDetail(a.dataset.pid); });
   box.querySelectorAll('[data-crm]').forEach((a) => a.onclick = (e) => { e.preventDefault(); $('#portalDlg').close(); openCrm({ id: a.dataset.crm }); });
   box.querySelectorAll('[data-sup]').forEach((a) => a.onclick = (e) => { e.preventDefault(); openPortalSup(a.dataset.sup); });
@@ -4139,8 +4171,10 @@ async function openPortalSup(id) {
         <div><button class="btn primary" ${m.can_attend ? '' : 'disabled'}>Salvar</button></div>
       </fieldset></form>
     </div>
+    ${ptAccessBox(s.portal_access, { supplier: true })}
     <fieldset class="bc-box"><legend>Solicitações deste fornecedor</legend>${s.requests.map((r) => `<p><a href="#" data-pid="${r.id}">${esc(r.protocol)}</a> · ${esc(r.type_label)} · <span class="bc-st ${PT_ST[r.status] || ''}">${esc(r.status_label)}</span> <small class="muted">${ptWhen(r.created_at)}</small></p>`).join('') || '<p class="muted">Nenhuma.</p>'}</fieldset>`;
   $('#psBack').onclick = () => { portalPane('portalSup'); loadPortalSup(); };
+  ptAccessWire(box, () => openPortalSup(s.id), `/api/portal/suppliers/${s.id}/folder`);
   box.querySelectorAll('[data-pid]').forEach((a) => a.onclick = (e) => { e.preventDefault(); openPortalDetail(a.dataset.pid); });
   $('#psForm').onsubmit = async (e) => {
     e.preventDefault();
@@ -4157,18 +4191,33 @@ async function loadPortalCfg() {
   try { pt.meta = null; await portalMeta(); } catch (err) { return alert(err.message); }
   const s = pt.meta.settings;
   f.elements.enabled.checked = s.enabled; f.elements.notify_whatsapp.checked = s.notify_whatsapp; f.elements.track_url.value = s.track_url || '';
+  f.elements.login_enabled.checked = s.login_enabled; f.elements.docs_enabled.checked = s.docs_enabled; f.elements.docs_root.value = s.docs_root || '/Portal SAL';
 }
+$('#portalDocsTest').onclick = async () => {
+  const out = $('#portalDocsTestMsg');
+  out.textContent = 'Testando…'; out.className = 'muted';
+  try {
+    const r = await api('/api/portal/docs/test', { method: 'POST' });
+    out.textContent = r.ok ? `✔ Dropbox funcionando: pasta ${r.root} pronta (com Clientes, Fornecedores e um LEIA-ME).` : `✖ ${r.error}`;
+    out.className = r.ok ? 'ok-txt' : 'error';
+  } catch (err) { out.textContent = err.message; out.className = 'error'; }
+};
 $('#portalCfg').onsubmit = async (e) => {
   e.preventDefault();
   const f = e.target;
   try {
-    await api('/api/portal/settings', { method: 'PUT', body: { enabled: f.elements.enabled.checked, notify_whatsapp: f.elements.notify_whatsapp.checked, track_url: f.elements.track_url.value } });
+    await api('/api/portal/settings', { method: 'PUT', body: {
+      enabled: f.elements.enabled.checked, notify_whatsapp: f.elements.notify_whatsapp.checked, track_url: f.elements.track_url.value,
+      login_enabled: f.elements.login_enabled.checked, docs_enabled: f.elements.docs_enabled.checked, docs_root: f.elements.docs_root.value,
+    } });
+    pt.meta = null;
     $('#portalCfgMsg').textContent = 'Salvo ✔'; setTimeout(() => { $('#portalCfgMsg').textContent = ''; }, 2500);
   } catch (err) { $('#portalCfgMsg').textContent = err.message; }
 };
 
 // ---------- tempo real e selo do botão 📥
-function portalLive({ event, request }) {
+function portalLive({ event, request, doc }) {
+  if (event === 'documento') { toast(`📎 ${doc?.name || (doc?.audience === 'fornecedor' ? 'Fornecedor' : 'Cliente')} enviou ${(doc?.files || []).length} documento(s) para a pasta no Dropbox`); return; }
   refreshPortalBadge();
   if (event === 'nova') toast(`📥 Nova solicitação do site: ${request.type_label}`);
   if (!$('#portalDlg').open) return;

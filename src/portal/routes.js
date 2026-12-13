@@ -7,17 +7,33 @@
 //  POST /portal/api/reply                 { protocol, key, text } + files[] → andamento
 //  GET  /portal/api/file/:id?p=&k=        baixar um anexo público
 //
+// Área logada (Fase B — ver ./accounts.js). Sessão no cabeçalho "Authorization: Bearer <token>":
+//  POST /portal/api/login/code            { audience, phone } → envia código de 6 dígitos pelo WhatsApp
+//  POST /portal/api/login/verify          { audience, phone, code } → { token, account }
+//  POST /portal/api/login/password        { audience, phone, password } → { token, account }
+//  POST /portal/api/logout
+//  GET  /portal/api/me                    conta, dados para os formulários e "Meus pedidos"
+//  GET  /portal/api/me/requests/:protocol andamento;  POST .../reply  responder (texto + files[])
+//  GET  /portal/api/me/file/:id?p=        baixar anexo de uma solicitação própria
+//  POST /portal/api/me/password           { password, current } criar/trocar senha;  POST /me/password/remove
+//  GET  /portal/api/me/docs               arquivos da pasta no Dropbox
+//  POST /portal/api/me/docs               enviar arquivos (files[]) — nunca sobrescreve
+//  POST /portal/api/me/docs/link          { id } → link temporário para baixar
+//  (não existe rota de apagar documento)
+//
 // Equipe (login do ZapDesk):  /api/portal/*  — ver portalRouter()
 import express from 'express';
 import multer from 'multer';
 import * as store from './store.js';
+import * as accounts from './accounts.js';
 import { allowedOrigins } from '../webchat.js';
 import { companyOf } from '../core/tenancy.js';
 import { requirePerm, can } from '../core/permissions.js';
 import { db } from '../db.js';
 
 const clientIp = (req) => String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket?.remoteAddress || '';
-const files = multer({ storage: multer.memoryStorage(), limits: { fileSize: store.MAX_FILE_BYTES, files: store.MAX_FILES, fields: 80, fieldSize: 16 * 1024 } });
+// defParamCharset utf8: nomes de arquivo com acento chegam certos (o padrão do multer é latin1)
+const files = multer({ storage: multer.memoryStorage(), defParamCharset: 'utf8', limits: { fileSize: store.MAX_FILE_BYTES, files: store.MAX_FILES, fields: 80, fieldSize: 16 * 1024 } });
 
 // Limite simples por chave (IP, protocolo) em memória
 const hits = new Map();
@@ -33,15 +49,25 @@ export const _resetLimits = () => hits.clear();
 
 function sendError(res, err) {
   const status = err.status || (err.code === 'LIMIT_FILE_SIZE' || err.code === 'LIMIT_FILE_COUNT' ? 400 : 500);
-  if (status >= 500) console.error('Portal:', err);
+  if (!err.status && status >= 500) console.error('Portal:', err);
+  else if (err.detail) console.warn('Portal (Dropbox):', err.message, String(err.detail).slice(0, 300));
   const msg = err.code === 'LIMIT_FILE_SIZE' ? `Cada arquivo pode ter até ${store.MAX_FILE_BYTES / 1024 / 1024} MB`
     : err.code === 'LIMIT_FILE_COUNT' ? `Envie no máximo ${store.MAX_FILES} arquivos`
-      : status >= 500 ? 'Erro no servidor. Tente de novo em instantes.' : err.message;
+      : String(err.code || '').startsWith('DROPBOX') && status >= 500 ? 'Não conseguimos acessar a pasta de documentos agora. Tente de novo em instantes ou fale conosco pelo WhatsApp.'
+        : status >= 500 && !err.status ? 'Erro no servidor. Tente de novo em instantes.' : err.message;
   res.status(status).json({ error: msg, code: err.code || null, errors: err.errors || undefined });
 }
 
 /** Lê multipart (campos + arquivos) sem derrubar a rota quando o envio passa dos limites. */
 const withFiles = (req, res, next) => files.array('files', store.MAX_FILES)(req, res, (err) => (err ? sendError(res, err) : next()));
+// Pasta de documentos: até 10 arquivos de 25 MB por envio
+const docFiles = multer({ storage: multer.memoryStorage(), defParamCharset: 'utf8', limits: { fileSize: accounts.DOC_MAX_BYTES, files: accounts.DOC_MAX_FILES, fields: 10 } });
+const withDocs = (req, res, next) => docFiles.array('files', accounts.DOC_MAX_FILES)(req, res, (err) => {
+  if (err?.code === 'LIMIT_FILE_SIZE') return res.status(400).json({ error: `Cada arquivo pode ter até ${accounts.DOC_MAX_BYTES / 1024 / 1024} MB`, code: err.code });
+  if (err?.code === 'LIMIT_FILE_COUNT') return res.status(400).json({ error: `Envie no máximo ${accounts.DOC_MAX_FILES} arquivos de cada vez`, code: err.code });
+  return err ? sendError(res, err) : next();
+});
+const bearer = (req) => (/^Bearer\s+(\S+)$/i.exec(req.get('authorization') || '') || [])[1] || '';
 
 // Campos de múltipla escolha chegam como "categories" repetido ou "categories[]"
 function formBody(body = {}) {
@@ -60,7 +86,7 @@ export function mountPortal(app) {
       if (ok) { res.set('Access-Control-Allow-Origin', origin); res.set('Vary', 'Origin'); }
       if (req.method === 'OPTIONS') {
         if (!ok) return res.status(403).end();
-        res.set({ 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '600' });
+        res.set({ 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '600' });
         return res.status(204).end();
       }
       if (!ok && req.method !== 'GET') return res.status(403).json({ error: 'Envio permitido só pelo site oficial.' });
@@ -73,8 +99,10 @@ export function mountPortal(app) {
 
   r.get('/api/types', send(() => store.publicTypes()));
 
+  // logado (opcional): a solicitação já fica na conta
+  const optionalAccount = (req) => { try { return bearer(req) ? accounts.sessionAccount(bearer(req)) : null; } catch { return null; } };
   r.post('/api/requests', (req, res, next) => (limited(`new:${clientIp(req)}`, 6, 600) ? tooMany(res, 'Muitos envios seguidos. Aguarde 10 minutos ou fale conosco pelo WhatsApp.') : next()),
-    withFiles, send((req) => store.createRequest(formBody(req.body), req.files || [], { ip: clientIp(req), ua: req.get('user-agent'), page: req.get('referer') })));
+    withFiles, send((req) => store.createRequest(formBody(req.body), req.files || [], { ip: clientIp(req), ua: req.get('user-agent'), page: req.get('referer'), account: optionalAccount(req) })));
 
   const keyCheck = (req, res, next) => {
     const b = formBody(req.body || {});
@@ -92,6 +120,45 @@ export function mountPortal(app) {
       res.send(f.buffer);
     } catch (err) { sendError(res, err); }
   });
+
+  // ---------------- área logada
+  const fields = (req, res, next) => (req.is('multipart/form-data') ? files.none()(req, res, (err) => (err ? sendError(res, err) : next())) : next());
+  const phoneKey = (req) => String(formBody(req.body || {}).phone || '').replace(/\D/g, '').slice(-11);
+  const meta = (req) => ({ ip: clientIp(req), ua: req.get('user-agent') });
+  r.post('/api/login/code', fields, (req, res, next) => (limited(`cod:${clientIp(req)}`, 10, 900) || limited(`codp:${phoneKey(req)}`, 3, 900)
+    ? tooMany(res, 'Muitos códigos pedidos. Aguarde 15 minutos ou entre com senha.') : next()),
+  send((req) => { const b = formBody(req.body); return accounts.requestCode(b.audience, b.phone); }));
+  r.post('/api/login/verify', fields, (req, res, next) => (limited(`ver:${clientIp(req)}`, 20, 900) ? tooMany(res) : next()),
+    send((req) => { const b = formBody(req.body); return accounts.verifyCode(b.audience, b.phone, b.code, meta(req)); }));
+  r.post('/api/login/password', fields, (req, res, next) => (limited(`pwd:${clientIp(req)}`, 15, 900) || limited(`pwdp:${phoneKey(req)}`, 8, 900) ? tooMany(res) : next()),
+    send((req) => { const b = formBody(req.body); return accounts.loginPassword(b.audience, b.phone, b.password, meta(req)); }));
+  r.post('/api/logout', send((req) => accounts.logout(bearer(req))));
+
+  const logged = (req, res, next) => {
+    try { req.account = accounts.sessionAccount(bearer(req)); } catch (err) { return sendError(res, err); }
+    if (limited(`me:${req.account.id}`, 300, 600)) return tooMany(res);
+    next();
+  };
+  r.get('/api/me', logged, send((req) => ({ account: accounts.accountView(req.account), prefill: accounts.prefill(req.account), requests: accounts.myRequests(req.account) })));
+  r.get('/api/me/requests/:protocol', logged, send((req) => store.publicView(accounts.myRequest(req.account, req.params.protocol))));
+  r.post('/api/me/requests/:protocol/reply', logged, withFiles, (req, res, next) => (limited(`rep:${clientIp(req)}`, 15, 600) ? tooMany(res) : next()),
+    send((req) => store.replyAs(accounts.myRequest(req.account, req.params.protocol), formBody(req.body).text, req.files || [])));
+  r.get('/api/me/file/:id', logged, (req, res) => {
+    try {
+      const f = store.attachmentOf(accounts.myRequest(req.account, req.query.p), req.params.id);
+      res.set({ 'Content-Type': f.mime, 'Content-Disposition': `attachment; filename="${encodeURIComponent(f.name)}"`, 'Cache-Control': 'private, no-store' });
+      res.send(f.buffer);
+    } catch (err) { sendError(res, err); }
+  });
+  r.post('/api/me/password', logged, fields, (req, res, next) => (limited(`setpw:${req.account.id}`, 8, 900) ? tooMany(res) : next()),
+    send((req) => accounts.setPassword(req.account, formBody(req.body))));
+  r.post('/api/me/password/remove', logged, fields, (req, res, next) => (limited(`setpw:${req.account.id}`, 8, 900) ? tooMany(res) : next()),
+    send((req) => accounts.removePassword(req.account, formBody(req.body))));
+  r.get('/api/me/docs', logged, send((req) => accounts.listDocs(req.account)));
+  r.post('/api/me/docs', logged, (req, res, next) => (limited(`doc:${req.account.id}`, 30, 3600) ? tooMany(res, 'Muitos envios em pouco tempo. Aguarde um pouco.') : next()),
+    withDocs, send((req) => accounts.uploadDocs(req.account, req.files || [])));
+  r.post('/api/me/docs/link', logged, fields, send((req) => accounts.docLink(req.account, formBody(req.body).id)));
+
   app.use('/portal', r);
 }
 
@@ -117,10 +184,12 @@ export function portalRouter({ auth }) {
   })));
   r.get('/summary', auth, ver, wrap((req) => store.summary(cid(req), req.user.id)));
   r.get('/requests', auth, ver, wrap((req) => ({ list: store.listRequests(cid(req), req.user.id, req.query), summary: store.summary(cid(req), req.user.id) })));
-  r.get('/requests/:id', auth, ver, wrap((req) => store.requestDetail(cid(req), req.params.id)));
-  r.put('/requests/:id', auth, atender, wrap((req) => store.updateRequest(cid(req), actor(req), req.params.id, req.body || {})));
-  r.post('/requests/:id/messages', auth, atender, withFiles, wrap((req) => store.staffMessage(cid(req), actor(req), req.params.id, formBody(req.body), req.files || [])));
-  r.post('/requests/:id/link-customer', auth, atender, perm('crm.editar'), wrap((req) => store.linkCustomer(cid(req), actor(req), req.params.id)));
+  const withAccess = (d) => ({ ...d, portal_access: accounts.staffRequestInfo(store.getRaw(d.id)) });
+  r.get('/requests/:id', auth, ver, wrap((req) => withAccess(store.requestDetail(cid(req), req.params.id))));
+  r.post('/requests/:id/folder', auth, atender, wrap((req) => accounts.staffEnsureFolder(cid(req), actor(req), { requestId: req.params.id })));
+  r.put('/requests/:id', auth, atender, wrap(async (req) => withAccess(await store.updateRequest(cid(req), actor(req), req.params.id, req.body || {}))));
+  r.post('/requests/:id/messages', auth, atender, withFiles, wrap(async (req) => withAccess(await store.staffMessage(cid(req), actor(req), req.params.id, formBody(req.body), req.files || []))));
+  r.post('/requests/:id/link-customer', auth, atender, perm('crm.editar'), wrap(async (req) => withAccess(await store.linkCustomer(cid(req), actor(req), req.params.id))));
   r.post('/requests/:id/new-key', auth, atender, wrap((req) => store.regenerateKey(cid(req), actor(req), req.params.id)));
   r.get('/files/:id', auth, ver, (req, res) => {
     try {
@@ -131,8 +200,11 @@ export function portalRouter({ auth }) {
     } catch (err) { sendError(res, err); }
   });
   r.get('/suppliers', auth, ver, wrap((req) => ({ list: store.listSuppliers(cid(req), req.query) })));
-  r.get('/suppliers/:id', auth, ver, wrap((req) => store.supplierDetail(cid(req), req.params.id)));
-  r.put('/suppliers/:id', auth, atender, wrap((req) => store.updateSupplier(cid(req), actor(req), req.params.id, req.body || {}, { canApprove: can(actor(req), 'fornecedores.aprovar') })));
+  r.get('/suppliers/:id', auth, ver, wrap((req) => { const s = store.supplierDetail(cid(req), req.params.id); return { ...s, portal_access: accounts.staffSupplierInfo(s) }; }));
+  r.post('/suppliers/:id/folder', auth, atender, wrap((req) => accounts.staffEnsureFolder(cid(req), actor(req), { supplierId: req.params.id })));
+  r.put('/accounts/:id', auth, atender, wrap((req) => accounts.staffSetAccountActive(cid(req), actor(req), req.params.id, !!req.body?.active)));
+  r.post('/docs/test', auth, admin, wrap(() => accounts.testDocs()));
+  r.put('/suppliers/:id', auth, atender, wrap(async (req) => { const s = await store.updateSupplier(cid(req), actor(req), req.params.id, req.body || {}, { canApprove: can(actor(req), 'fornecedores.aprovar') }); return { ...s, portal_access: accounts.staffSupplierInfo(s) }; }));
   r.put('/settings', auth, admin, wrap((req) => store.saveSettings(req.body || {})));
   return r;
 }

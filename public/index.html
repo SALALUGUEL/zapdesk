@@ -951,6 +951,12 @@
       <label class="bc-radio"><input type="checkbox" name="notify_whatsapp" /> Avisar o cliente por WhatsApp (protocolo, chave, respostas e mudança de situação)</label>
       <label>Endereço da página de acompanhamento no site <input name="track_url" type="url" placeholder="https://www.aluguenasal.com.br/acompanhar" /></label>
       <p class="muted small-note">Os sites que podem enviar formulários são os mesmos do chat do site (Configurações › Chat do site › Sites autorizados).</p>
+      <h4>Minha conta no site (login de clientes e fornecedores)</h4>
+      <label class="bc-radio"><input type="checkbox" name="login_enabled" /> Permitir entrar em Minha conta pelo site (código pelo WhatsApp ou senha)</label>
+      <p class="muted small-note">Só entra quem já tem solicitação, cadastro no CRM ou cadastro de fornecedor com aquele WhatsApp.</p>
+      <label class="bc-radio"><input type="checkbox" name="docs_enabled" /> Pasta de documentos no Dropbox para cada cliente e fornecedor (eles baixam e enviam; não apagam)</label>
+      <label>Pasta no Dropbox onde ficam as pastas dos clientes e fornecedores <input name="docs_root" maxlength="200" placeholder="/Portal SAL" /></label>
+      <p class="muted small-note">Usa o Dropbox ligado em Ajustes › Backup. O app do Dropbox precisa das permissões files.metadata.read, files.content.read e files.content.write. <button type="button" class="btn small" id="portalDocsTest">Testar Dropbox</button> <span id="portalDocsTestMsg" class="muted"></span></p>
       <div><button class="btn primary">Salvar</button> <span id="portalCfgMsg" class="muted"></span></div>
     </form>
   </dialog>

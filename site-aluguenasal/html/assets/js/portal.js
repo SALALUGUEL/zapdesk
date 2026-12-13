@@ -1,4 +1,4 @@
-// SAL — Área do cliente, Fornecedores e Acompanhar solicitação.
+// SAL — Área do cliente, Fornecedores, Acompanhar solicitação e Minha conta (login).
 // Os formulários vêm do ZapDesk (GET /portal/api/types): o que se pergunta aqui é o mesmo que a equipe vê no painel.
 // O envio vai para o ZapDesk (aba Solicitações). Se o sistema estiver fora do ar, oferece o WhatsApp.
 (function () {
@@ -6,19 +6,43 @@
   if (!raiz) return;
   const API = (document.documentElement.dataset.portalApi || "https://atendimento.aluguenasal.com.br/portal/api").replace(/\/+$/, "");
   const WHATS = "556536261030";
-  const modo = raiz.dataset.portal; // cliente | fornecedor | acompanhar
+  const modo = raiz.dataset.portal; // cliente | fornecedor | acompanhar | conta
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const linkWhats = (txt) => `https://wa.me/${WHATS}?text=${encodeURIComponent(txt)}`;
   const quando = (s) => new Date(s * 1000).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
   const foraDoAr = (extra = "") => `Não conseguimos falar com o nosso sistema agora. ${extra}<a href="${linkWhats("Olá! Tentei enviar uma solicitação pelo site e não consegui.")}" target="_blank" rel="noopener">Fale conosco pelo WhatsApp</a>.`;
 
-  async function chamar(caminho, opcoes) {
+  // Sessão da área logada (Minha conta): token guardado neste navegador por até 30 dias
+  const SESSAO = "sal-portal-sessao";
+  const sessao = {
+    ler() { try { return JSON.parse(localStorage.getItem(SESSAO) || "null"); } catch { return null; } },
+    gravar(v) { try { localStorage.setItem(SESSAO, JSON.stringify(v)); } catch { /* ok */ } },
+    sair() { try { localStorage.removeItem(SESSAO); } catch { /* ok */ } },
+  };
+  const json = (corpo) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+
+  async function chamar(caminho, opcoes = {}) {
+    const s = sessao.ler();
+    const headers = { ...(opcoes.headers || {}) };
+    if (s?.token) headers.Authorization = `Bearer ${s.token}`;
     let r;
-    try { r = await fetch(API + caminho, opcoes); } catch { throw new Error(foraDoAr()); }
+    try { r = await fetch(API + caminho, { ...opcoes, headers }); } catch { throw new Error(foraDoAr()); }
     const dados = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error(esc(dados.error || "Não foi possível concluir. Tente de novo.")), { dados });
+    if (r.status === 401 && s?.token) sessao.sair();
+    if (!r.ok) throw Object.assign(new Error(esc(dados.error || "Não foi possível concluir. Tente de novo.")), { dados, status: r.status });
     return dados;
+  }
+
+  /** Baixa um arquivo que precisa da sessão (não dá para ser um link simples). */
+  async function baixarComSessao(caminho, nome) {
+    const s = sessao.ler();
+    const r = await fetch(API + caminho, { headers: s?.token ? { Authorization: `Bearer ${s.token}` } : {} });
+    if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(esc(d.error || "Não foi possível baixar.")); }
+    const url = URL.createObjectURL(await r.blob());
+    const a = Object.assign(document.createElement("a"), { href: url, download: nome || "arquivo" });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
 
   // ------------------------------------------------------------ formulários (cliente e fornecedor)
@@ -79,13 +103,15 @@
   function ligarMascaras(el) {
     el.querySelectorAll("[data-mascara]").forEach((i) => i.addEventListener("input", () => { i.value = MASCARA[i.dataset.mascara](i.value); }));
     el.querySelectorAll('input[type="file"]').forEach((i) => i.addEventListener("change", () => {
-      const lista = i.parentElement.querySelector(".arquivos");
+      const lista = i.parentElement.querySelector(".arquivos") || i.closest("form")?.querySelector(".arquivos");
+      if (!lista) return;
       const max = Number(i.dataset.max || 6);
+      const mb = Number(i.dataset.maxMb || 10);
       const arqs = [...i.files];
-      const grandes = arqs.filter((a) => a.size > 10 * 1024 * 1024);
+      const grandes = arqs.filter((a) => a.size > mb * 1024 * 1024);
       lista.innerHTML = arqs.map((a) => `<span>${a.type.startsWith("image/") ? "🖼️" : "📄"} ${esc(a.name)}</span>`).join("")
         + (arqs.length > max ? `<b class="erro-txt">Escolha no máximo ${max} arquivos.</b>` : "")
-        + (grandes.length ? `<b class="erro-txt">Arquivo maior que 10 MB: ${esc(grandes[0].name)}</b>` : "");
+        + (grandes.length ? `<b class="erro-txt">Arquivo maior que ${mb} MB: ${esc(grandes[0].name)}</b>` : "");
     }));
   }
 
@@ -107,6 +133,7 @@
           <button type="button" class="btn btn-contorno-escuro" data-copiar="${esc(`Protocolo ${r.protocol} · Chave ${r.key}`)}">Copiar protocolo e chave</button>
           <button type="button" class="btn btn-contorno-escuro" data-voltar>Enviar outra solicitação</button>
         </div>
+        ${sessao.ler()?.token ? `<p class="sub" style="margin-top:14px">Ela já aparece em <a href="minha-conta.html">Minha conta › Meus pedidos</a>.</p>` : `<p class="sub" style="margin-top:14px">Dica: em <a href="minha-conta.html${form.audience === "fornecedor" ? "?tipo=fornecedor" : ""}">Minha conta</a> você entra com o seu WhatsApp e vê todos os seus pedidos e documentos, sem precisar da chave.</p>`}
       </div>`;
   }
 
@@ -122,6 +149,29 @@
       return;
     }
     const forms = cfg.forms.filter((f) => f.audience === modo);
+    // logado: aviso no topo e dados já preenchidos; sem login: convite para entrar
+    let preencher = null;
+    const faixa = document.createElement("div");
+    faixa.className = "portal-sessao";
+    grade.before(faixa);
+    const contaUrl = `minha-conta.html${modo === "fornecedor" ? "?tipo=fornecedor" : ""}`;
+    faixa.innerHTML = `<span>Já tem cadastro com a SAL? <a href="${contaUrl}">Entre com o seu WhatsApp</a> para ver seus pedidos e documentos.</span>`;
+    if (sessao.ler()?.token && sessao.ler()?.audience === modo) {
+      chamar("/me").then((me) => {
+        preencher = me.prefill;
+        faixa.classList.add("logado");
+        faixa.innerHTML = `<span>👋 Olá, <b>${esc(me.account.first_name || "")}</b>! Seus dados já vêm preenchidos.</span><a class="btn btn-contorno-escuro" href="minha-conta.html">Minha conta</a>`;
+        const aberto = $("form", palco);
+        if (aberto) preencherForm(aberto);
+      }).catch(() => { /* sessão vencida: segue sem login */ });
+    }
+    const preencherForm = (el) => {
+      if (!preencher) return;
+      for (const [k, v] of Object.entries(preencher)) {
+        const i = el.querySelector(`[name="${k}"]`);
+        if (i && v && !i.value) { i.value = i.dataset.mascara ? MASCARA[i.dataset.mascara](String(v)) : v; }
+      }
+    };
     grade.innerHTML = forms.map((f) => `
       <button type="button" class="assunto" data-form="${esc(f.id)}">
         <span class="assunto-icone" aria-hidden="true">${f.icon}</span>
@@ -136,6 +186,7 @@
       history.replaceState(null, "", `#${id}`);
       const el = $("form", palco);
       ligarMascaras(el);
+      preencherForm(el);
       el.querySelector("[data-voltar]").onclick = mostrarGrade;
       palco.scrollIntoView({ behavior: "smooth", block: "start" });
       el.addEventListener("submit", async (ev) => {
@@ -180,7 +231,48 @@
     if (location.hash) abrir(location.hash.slice(1));
   }
 
-  // ------------------------------------------------------------ acompanhar
+  // ------------------------------------------------------------ andamento (usado em Acompanhar e em Minha conta)
+  /**
+   * Mostra a linha do tempo e o formulário de resposta.
+   * op.anexo(a, v) → HTML do anexo; op.responder(FormData, v) → Promise com o andamento atualizado; op.topo → HTML antes do cartão.
+   */
+  function mostrarAndamento(palco, v, op) {
+    const autor = (e) => (e.author === "cliente" ? (v.audience === "fornecedor" ? "Sua empresa" : "Você") : e.author === "equipe" ? "Equipe SAL" : "SAL");
+    const rotulo = { criada: "abriu a solicitação", status: "atualizou a situação" };
+    palco.hidden = false;
+    palco.innerHTML = `${op.topo || ""}
+      <div class="form-card">
+        <div class="acomp-topo"><div><small>Protocolo ${esc(v.protocol)}</small><h2>${esc(v.label)}</h2></div>
+          <span class="selo selo-${esc(v.status)}">${esc(v.status_label)}</span></div>
+        <p class="sub">Aberta em ${quando(v.created_at)}${v.plate ? ` · placa ${esc(v.plate)}` : ""} · última atualização ${quando(v.updated_at)}</p>
+        <ol class="linha-tempo">${v.events.map((e) => `
+          <li class="ev ev-${esc(e.author)} ev-${esc(e.kind)}">
+            <div class="ev-topo"><b>${autor(e)}</b> ${rotulo[e.kind] ? `<span>${rotulo[e.kind]}</span>` : ""} <small>${quando(e.at)}</small></div>
+            ${e.text ? `<div class="ev-texto">${esc(e.text).replace(/\n/g, "<br>")}</div>` : ""}
+            ${e.attachments?.length ? `<div class="ev-anexos">${e.attachments.map((a) => (a.available ? op.anexo(a, v) : `<span>📎 ${esc(a.name)} (removido)</span>`)).join("")}</div>` : ""}
+          </li>`).join("")}</ol>
+        ${v.open ? `
+        <form class="portal-resposta">
+          <h3>Responder à equipe</h3>
+          <textarea name="text" maxlength="3000" placeholder="Escreva sua mensagem…"></textarea>
+          <div class="resp-linha"><input type="file" name="files" multiple accept="image/*,application/pdf"><button class="btn btn-primario" type="submit">Enviar</button></div>
+          <div class="arquivos" aria-live="polite"></div>
+          <div class="aviso" role="status" aria-live="polite"></div>
+        </form>` : `<p class="nota">Esta solicitação foi encerrada. Precisa de algo mais? <a href="${v.audience === "fornecedor" ? "fornecedores.html" : "cliente.html"}">Abra uma nova solicitação</a>.</p>`}
+      </div>`;
+    const f = $(".portal-resposta", palco);
+    if (!f) return;
+    ligarMascaras(f);
+    f.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const aviso = $(".aviso", f);
+      if (!f.text.value.trim() && !f.files.files.length) { aviso.className = "aviso erro"; aviso.textContent = "Escreva uma mensagem ou anexe um arquivo."; return; }
+      const b = f.querySelector("button"); b.disabled = true;
+      try { mostrarAndamento(palco, await op.responder(new FormData(f), v), op); } catch (e) { aviso.className = "aviso erro"; aviso.innerHTML = e.message; b.disabled = false; }
+    });
+  }
+
+  // ------------------------------------------------------------ acompanhar (protocolo + chave)
   function iniciarAcompanhar() {
     const busca = $(".portal-busca", raiz);
     const palco = $(".portal-palco", raiz);
@@ -189,44 +281,9 @@
       busca.protocol.value = q.get("p");
       try { const k = sessionStorage.getItem(`sal-chave-${q.get("p")}`); if (k) busca.key.value = k; } catch { /* ok */ }
     }
-    let atual = null;
-    const mostrar = (v) => {
-      atual = v;
-      const autor = (e) => (e.author === "cliente" ? (v.audience === "fornecedor" ? "Sua empresa" : "Você") : e.author === "equipe" ? "Equipe SAL" : "SAL");
-      const rotulo = { criada: "abriu a solicitação", status: "atualizou a situação" };
-      palco.hidden = false;
-      palco.innerHTML = `
-        <div class="form-card">
-          <div class="acomp-topo"><div><small>Protocolo ${esc(v.protocol)}</small><h2>${esc(v.label)}</h2></div>
-            <span class="selo selo-${esc(v.status)}">${esc(v.status_label)}</span></div>
-          <p class="sub">Aberta em ${quando(v.created_at)}${v.plate ? ` · placa ${esc(v.plate)}` : ""} · última atualização ${quando(v.updated_at)}</p>
-          <ol class="linha-tempo">${v.events.map((e) => `
-            <li class="ev ev-${esc(e.author)} ev-${esc(e.kind)}">
-              <div class="ev-topo"><b>${autor(e)}</b> ${rotulo[e.kind] ? `<span>${rotulo[e.kind]}</span>` : ""} <small>${quando(e.at)}</small></div>
-              ${e.text ? `<div class="ev-texto">${esc(e.text).replace(/\n/g, "<br>")}</div>` : ""}
-              ${e.attachments?.length ? `<div class="ev-anexos">${e.attachments.map((a) => (a.available ? `<a href="${API}/file/${a.id}?p=${encodeURIComponent(v.protocol)}&k=${encodeURIComponent(busca.key.value)}">📎 ${esc(a.name)}</a>` : `<span>📎 ${esc(a.name)} (removido)</span>`)).join("")}</div>` : ""}
-            </li>`).join("")}</ol>
-          ${v.open ? `
-          <form class="portal-resposta">
-            <h3>Responder à equipe</h3>
-            <textarea name="text" maxlength="3000" placeholder="Escreva sua mensagem…"></textarea>
-            <div class="resp-linha"><input type="file" name="files" multiple accept="image/*,application/pdf"><button class="btn btn-primario" type="submit">Enviar</button></div>
-            <div class="arquivos" aria-live="polite"></div>
-            <div class="aviso" role="status" aria-live="polite"></div>
-          </form>` : `<p class="nota">Esta solicitação foi encerrada. Precisa de algo mais? <a href="${v.audience === "fornecedor" ? "fornecedores.html" : "cliente.html"}">Abra uma nova solicitação</a>.</p>`}
-        </div>`;
-      const f = $(".portal-resposta", palco);
-      if (!f) return;
-      ligarMascaras(f);
-      f.addEventListener("submit", async (ev) => {
-        ev.preventDefault();
-        const aviso = $(".aviso", f);
-        if (!f.text.value.trim() && !f.files.files.length) { aviso.className = "aviso erro"; aviso.textContent = "Escreva uma mensagem ou anexe um arquivo."; return; }
-        const fd = new FormData(f);
-        fd.append("protocol", atual.protocol); fd.append("key", busca.key.value);
-        const b = f.querySelector("button"); b.disabled = true;
-        try { mostrar(await chamar("/reply", { method: "POST", body: fd })); } catch (e) { aviso.className = "aviso erro"; aviso.innerHTML = e.message; b.disabled = false; }
-      });
+    const op = {
+      anexo: (a, v) => `<a href="${API}/file/${a.id}?p=${encodeURIComponent(v.protocol)}&k=${encodeURIComponent(busca.key.value)}">📎 ${esc(a.name)}</a>`,
+      responder: (fd, v) => { fd.append("protocol", v.protocol); fd.append("key", busca.key.value); return chamar("/reply", { method: "POST", body: fd }); },
     };
     busca.addEventListener("submit", async (ev) => {
       ev.preventDefault();
@@ -234,12 +291,276 @@
       aviso.className = "aviso"; aviso.innerHTML = "";
       const fd = new FormData(busca);
       const b = busca.querySelector("button"); b.disabled = true;
-      try { mostrar(await chamar("/track", { method: "POST", body: fd })); history.replaceState(null, "", `?p=${encodeURIComponent(fd.get("protocol").trim().toUpperCase())}`); palco.scrollIntoView({ behavior: "smooth", block: "start" }); }
+      try { mostrarAndamento(palco, await chamar("/track", { method: "POST", body: fd }), op); history.replaceState(null, "", `?p=${encodeURIComponent(fd.get("protocol").trim().toUpperCase())}`); palco.scrollIntoView({ behavior: "smooth", block: "start" }); }
       catch (e) { aviso.className = "aviso erro"; aviso.innerHTML = e.message; palco.hidden = true; }
       b.disabled = false;
     });
     if (busca.protocol.value && busca.key.value) busca.requestSubmit();
   }
 
-  if (modo === "acompanhar") iniciarAcompanhar(); else iniciarFormularios();
+  // ------------------------------------------------------------ Minha conta (login por WhatsApp)
+  const tamanho = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+  const iconeArq = (nome) => (/\.(jpe?g|png|webp|heic)$/i.test(nome) ? "🖼️" : /\.pdf$/i.test(nome) ? "📕" : /\.(xlsx?|ods|csv)$/i.test(nome) ? "📊" : /\.(docx?|odt)$/i.test(nome) ? "📝" : "📄");
+  const dataIso = (s) => new Date(s).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+  function iniciarConta() {
+    const palco = $(".portal-palco", raiz);
+    const q = new URLSearchParams(location.search);
+    let publico = q.get("tipo") === "fornecedor" ? "fornecedor" : "cliente";
+
+    // ---------- entrar
+    function telaEntrar(etapa = "telefone", dados = {}) {
+      const s = sessao.ler();
+      if (s?.token) return telaPainel();
+      palco.hidden = false;
+      const fornecedor = publico === "fornecedor";
+      palco.innerHTML = `
+        <div class="form-card conta-entrar">
+          <h2>Entrar na ${fornecedor ? "Área do fornecedor" : "Área do cliente"}</h2>
+          <div class="opcoes publico" role="radiogroup" aria-label="Quem é você">
+            <label class="chip"><input type="radio" name="publico" value="cliente"${!fornecedor ? " checked" : ""}> Sou cliente</label>
+            <label class="chip"><input type="radio" name="publico" value="fornecedor"${fornecedor ? " checked" : ""}> Sou fornecedor</label>
+          </div>
+          ${etapa === "telefone" ? `
+          <form data-etapa="telefone">
+            <p class="sub">Digite o WhatsApp ${fornecedor ? "informado no cadastro de fornecedor" : "que você usa com a SAL"}. Vamos enviar um código de 6 dígitos para ele.</p>
+            <label for="c-tel">WhatsApp com DDD</label>
+            <input id="c-tel" type="tel" name="phone" autocomplete="tel" placeholder="(65) 90000-0000" data-mascara="phone" value="${esc(dados.phone || "")}" required>
+            <button class="btn btn-primario btn-bloco" type="submit">Receber código no WhatsApp</button>
+            <p class="sub alternar"><button type="button" class="voltar" data-ir="senha">Prefiro entrar com senha</button></p>
+            <div class="aviso" role="status" aria-live="polite"></div>
+          </form>` : etapa === "codigo" ? `
+          <form data-etapa="codigo">
+            <p class="sub">Enviamos o código para o WhatsApp <b>${esc(dados.hint || "")}</b>. Ele vale por 10 minutos.</p>
+            <label for="c-cod">Código</label>
+            <input id="c-cod" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" class="codigo" required>
+            <button class="btn btn-primario btn-bloco" type="submit">Entrar</button>
+            <p class="sub alternar"><button type="button" class="voltar" data-ir="telefone">← Trocar número</button> · <button type="button" class="voltar" data-reenviar disabled>Reenviar código (60s)</button></p>
+            <div class="aviso" role="status" aria-live="polite"></div>
+          </form>` : `
+          <form data-etapa="senha">
+            <p class="sub">Para quem já criou uma senha em "Minha conta".</p>
+            <label for="c-tel2">WhatsApp com DDD</label>
+            <input id="c-tel2" type="tel" name="phone" autocomplete="username" placeholder="(65) 90000-0000" data-mascara="phone" value="${esc(dados.phone || "")}" required>
+            <label for="c-senha" style="margin-top:10px">Senha</label>
+            <input id="c-senha" type="password" name="password" autocomplete="current-password" required>
+            <button class="btn btn-primario btn-bloco" type="submit">Entrar</button>
+            <p class="sub alternar"><button type="button" class="voltar" data-ir="telefone">Entrar com código pelo WhatsApp</button></p>
+            <div class="aviso" role="status" aria-live="polite"></div>
+          </form>`}
+          <p class="sub rodape-entrar">${fornecedor ? `Ainda não é fornecedor? <a href="fornecedores.html">Faça o cadastro</a>.` : `Primeira vez? <a href="cliente.html">Abra uma solicitação</a> — depois você entra aqui com o mesmo WhatsApp.`}</p>
+        </div>`;
+      const f = $("form", palco);
+      ligarMascaras(f);
+      const aviso = $(".aviso", f);
+      const erro = (e) => { aviso.className = "aviso erro"; aviso.innerHTML = e.message; };
+      palco.querySelectorAll('input[name="publico"]').forEach((r) => r.addEventListener("change", () => {
+        publico = r.value; history.replaceState(null, "", publico === "fornecedor" ? "?tipo=fornecedor" : location.pathname); telaEntrar(etapa === "codigo" ? "telefone" : etapa, dados);
+      }));
+      palco.querySelectorAll("[data-ir]").forEach((b) => (b.onclick = () => telaEntrar(b.dataset.ir, { phone: f.phone?.value || dados.phone })));
+      const botao = f.querySelector('button[type="submit"]');
+      const pedirCodigo = async (phone) => {
+        const r = await chamar("/login/code", json({ audience: publico, phone }));
+        telaEntrar("codigo", { phone, hint: r.phone_hint });
+      };
+      if (etapa === "codigo") {
+        const reenviar = $("[data-reenviar]", f);
+        let falta = 60;
+        const t = setInterval(() => { falta -= 1; reenviar.textContent = falta > 0 ? `Reenviar código (${falta}s)` : "Reenviar código"; if (falta <= 0) { reenviar.disabled = false; clearInterval(t); } }, 1000);
+        reenviar.onclick = async () => { reenviar.disabled = true; try { await pedirCodigo(dados.phone); } catch (e) { erro(e); } };
+        f.code.addEventListener("input", () => { f.code.value = f.code.value.replace(/\D/g, "").slice(0, 6); if (f.code.value.length === 6) f.requestSubmit(); });
+        f.code.focus();
+      }
+      f.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        aviso.className = "aviso"; aviso.innerHTML = "";
+        if (!f.checkValidity()) { erro(new Error("Preencha os campos.")); return; }
+        botao.disabled = true;
+        try {
+          if (etapa === "telefone") return await pedirCodigo(f.phone.value);
+          const r = etapa === "codigo"
+            ? await chamar("/login/verify", json({ audience: publico, phone: dados.phone, code: f.code.value }))
+            : await chamar("/login/password", json({ audience: publico, phone: f.phone.value, password: f.password.value }));
+          sessao.gravar({ token: r.token, audience: publico, expires_at: r.expires_at });
+          telaPainel();
+        } catch (e) {
+          erro(e);
+          if (["CODIGO_BLOQUEADO", "CODIGO_EXPIRADO"].includes(e.dados?.code)) aviso.innerHTML += ` <button type="button" class="voltar" data-ir2>Pedir novo código</button>`;
+          const novo = $("[data-ir2]", aviso); if (novo) novo.onclick = () => telaEntrar("telefone", dados);
+        } finally { botao.disabled = false; }
+      });
+    }
+
+    // ---------- painel
+    let me = null;
+    let aba = q.get("aba") || "pedidos";
+    async function telaPainel() {
+      palco.hidden = false;
+      palco.innerHTML = `<div class="form-card"><p class="sub">Carregando…</p></div>`;
+      try { me = await chamar("/me"); } catch (e) {
+        if (e.status === 401 || e.status === 403) { sessao.sair(); telaEntrar(); if (e.status === 403) { const a = $(".aviso", palco); a.className = "aviso erro"; a.innerHTML = e.message; } return; }
+        palco.innerHTML = `<div class="form-card"><div class="aviso erro" style="display:block">${e.message}</div></div>`; return;
+      }
+      publico = me.account.audience;
+      const sup = me.account.supplier;
+      palco.innerHTML = `
+        <div class="conta-topo">
+          <div><h2>Olá, ${esc(me.account.first_name || "")}!</h2>
+            <p class="sub">${sup ? `${esc(sup.name)} · cadastro de fornecedor: <span class="selo selo-sup-${esc(sup.status)}">${esc(sup.status_label)}</span>` : `WhatsApp ${esc(me.account.phone_hint)}`}</p></div>
+          <button type="button" class="btn btn-contorno-escuro" data-sair>Sair</button>
+        </div>
+        <div class="abas" role="tablist">
+          <button type="button" role="tab" data-aba="pedidos">📋 Meus pedidos</button>
+          ${me.account.docs_enabled ? `<button type="button" role="tab" data-aba="documentos">📁 Documentos</button>` : ""}
+          <button type="button" role="tab" data-aba="conta">👤 Minha conta</button>
+        </div>
+        <div class="aba-conteudo"></div>`;
+      // apaga a sessão deste navegador na hora (chamar() já leu o token para avisar o servidor)
+      $("[data-sair]", palco).onclick = () => { chamar("/logout", json({})).catch(() => {}); sessao.sair(); me = null; telaEntrar(); };
+      palco.querySelectorAll("[data-aba]").forEach((b) => (b.onclick = () => abrirAba(b.dataset.aba)));
+      if (aba === "documentos" && !me.account.docs_enabled) aba = "pedidos";
+      const pedido = q.get("p");
+      abrirAba(aba);
+      if (pedido) { history.replaceState(null, "", location.pathname); abrirPedido(pedido); }
+    }
+
+    function abrirAba(nome) {
+      aba = nome;
+      palco.querySelectorAll("[data-aba]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.aba === nome)));
+      const alvo = $(".aba-conteudo", palco);
+      if (nome === "pedidos") abaPedidos(alvo);
+      else if (nome === "documentos") abaDocumentos(alvo);
+      else abaConta(alvo);
+    }
+
+    function abaPedidos(alvo) {
+      const novo = publico === "fornecedor" ? "fornecedores.html" : "cliente.html";
+      const lista = me.requests;
+      alvo.innerHTML = `
+        <div class="aba-acoes"><a class="btn btn-primario" href="${novo}">+ Nova solicitação</a></div>
+        ${lista.length ? `<ul class="pedidos">${lista.map((r) => `
+          <li><button type="button" class="pedido" data-p="${esc(r.protocol)}">
+            <span class="pedido-icone" aria-hidden="true">${r.icon}</span>
+            <span class="pedido-txt"><strong>${esc(r.label)}</strong><small>${esc(r.protocol)} · ${quando(r.created_at)}${r.plate ? ` · ${esc(r.plate)}` : ""}</small>
+              ${r.team_replied ? `<em class="novidade">💬 Nova resposta da equipe</em>` : ""}</span>
+            <span class="selo selo-${esc(r.status)}">${esc(r.status_label)}</span>
+          </button></li>`).join("")}</ul>`
+          : `<p class="vazio">Você ainda não tem solicitações. Quando abrir uma, ela aparece aqui.</p>`}`;
+      alvo.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => abrirPedido(b.dataset.p)));
+    }
+
+    async function abrirPedido(protocolo) {
+      const alvo = $(".aba-conteudo", palco);
+      palco.querySelectorAll("[data-aba]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.aba === "pedidos")));
+      try {
+        const v = await chamar(`/me/requests/${encodeURIComponent(protocolo)}`);
+        const op = {
+          topo: `<button type="button" class="voltar" data-voltar-lista>← Voltar para Meus pedidos</button>`,
+          anexo: (a) => `<a href="#" data-anexo="${a.id}" data-nome="${esc(a.name)}">📎 ${esc(a.name)}</a>`,
+          responder: (fd) => chamar(`/me/requests/${encodeURIComponent(v.protocol)}/reply`, { method: "POST", body: fd }),
+        };
+        const ligar = () => {
+          $("[data-voltar-lista]", alvo).onclick = async () => { me = await chamar("/me").catch(() => me); abrirAba("pedidos"); };
+          alvo.querySelectorAll("[data-anexo]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); baixarComSessao(`/me/file/${a.dataset.anexo}?p=${encodeURIComponent(v.protocol)}`, a.dataset.nome).catch((err) => alert(err.message)); }));
+        };
+        const original = op.responder;
+        op.responder = async (fd) => { const r = await original(fd); setTimeout(ligar); return r; };
+        mostrarAndamento(alvo, v, op);
+        ligar();
+        alvo.scrollIntoView({ behavior: "smooth", block: "start" });
+      } catch (e) { alvo.innerHTML = `<div class="aviso erro" style="display:block">${e.message}</div>`; }
+    }
+
+    async function abaDocumentos(alvo) {
+      alvo.innerHTML = `<p class="sub">Carregando seus documentos…</p>`;
+      let d;
+      try { d = await chamar("/me/docs"); } catch (e) { alvo.innerHTML = `<div class="aviso erro" style="display:block">${e.message}</div>`; return; }
+      const grupo = (titulo, arquivos, vazio) => `
+        <h3>${titulo}</h3>
+        ${arquivos.length ? `<ul class="docs">${arquivos.map((f) => `
+          <li><span class="doc-icone" aria-hidden="true">${iconeArq(f.name)}</span>
+            <span class="doc-txt"><strong>${esc(f.name)}</strong><small>${dataIso(f.modified)} · ${tamanho(f.size)}${f.folder && !/^(enviados pelo|documentos da sal)/i.test(f.folder) ? ` · ${esc(f.folder)}` : ""}</small></span>
+            <button type="button" class="btn btn-contorno-escuro" data-baixar="${esc(f.id)}">Baixar</button></li>`).join("")}</ul>` : `<p class="vazio">${vazio}</p>`}`;
+      const daSal = d.files.filter((f) => f.from === "sal");
+      const meus = d.files.filter((f) => f.from === "voce");
+      alvo.innerHTML = `
+        <form class="envio-docs">
+          <h3>Enviar documentos</h3>
+          <p class="sub">Foto, PDF, Word, Excel, XML ou TXT · até ${d.max_files} arquivos de ${d.max_file_mb} MB por vez.</p>
+          <div class="resp-linha"><input type="file" name="files" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.odt,.ods,.xml,.txt,.csv" required>
+            <button class="btn btn-primario" type="submit">Enviar arquivos</button></div>
+          <div class="arquivos" aria-live="polite"></div>
+          <div class="aviso" role="status" aria-live="polite"></div>
+          <p class="nota">🔒 Por segurança, arquivos enviados não podem ser apagados nem trocados por aqui. Mandou algo errado? Avise a nossa equipe pelo WhatsApp.</p>
+        </form>
+        ${grupo("📥 Documentos da SAL para você", daSal, "Nenhum documento disponível ainda. Quando a SAL enviar contratos, recibos ou outros documentos, eles aparecem aqui.")}
+        ${grupo("📤 Enviados por você", meus, "Você ainda não enviou documentos.")}`;
+      const f = $(".envio-docs", alvo);
+      const input = f.files;
+      input.dataset.max = d.max_files;
+      input.dataset.maxMb = d.max_file_mb;
+      ligarMascaras(f);
+      f.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const aviso = $(".aviso", f);
+        if (!input.files.length) { aviso.className = "aviso erro"; aviso.textContent = "Escolha pelo menos um arquivo."; return; }
+        if (input.files.length > d.max_files || [...input.files].some((a) => a.size > d.max_file_mb * 1048576)) { aviso.className = "aviso erro"; aviso.textContent = `Envie até ${d.max_files} arquivos de até ${d.max_file_mb} MB cada.`; return; }
+        const b = f.querySelector('button[type="submit"]'); b.disabled = true; b.textContent = "Enviando…";
+        try {
+          const r = await chamar("/me/docs", { method: "POST", body: new FormData(f) });
+          await abaDocumentos(alvo);
+          const a2 = $(".envio-docs .aviso", alvo); a2.className = "aviso ok"; a2.textContent = `✓ Enviado${r.sent.length > 1 ? "s" : ""}: ${r.sent.join(", ")}. A equipe da SAL foi avisada.`;
+        } catch (e) { aviso.className = "aviso erro"; aviso.innerHTML = e.message; b.disabled = false; b.textContent = "Enviar arquivos"; }
+      });
+      alvo.querySelectorAll("[data-baixar]").forEach((b) => (b.onclick = async () => {
+        b.disabled = true;
+        // link temporário do Dropbox (vale 4 h): o navegador baixa o arquivo e continua nesta página
+        try { const r = await chamar("/me/docs/link", json({ id: b.dataset.baixar })); location.href = r.link; } catch (e) { alert(e.message.replace(/<[^>]+>/g, "")); }
+        b.disabled = false;
+      }));
+    }
+
+    function abaConta(alvo) {
+      const a = me.account;
+      alvo.innerHTML = `
+        <h3>Seus dados</h3>
+        <dl class="dados">
+          <dt>Nome</dt><dd>${esc(a.name || "—")}</dd>
+          <dt>WhatsApp</dt><dd>${esc(a.phone_hint)}</dd>
+          ${a.email ? `<dt>E-mail</dt><dd>${esc(a.email)}</dd>` : ""}
+          ${a.supplier ? `<dt>Empresa</dt><dd>${esc(a.supplier.name)} · CNPJ ${esc(MASCARA.doc(a.supplier.cnpj))}</dd><dt>Cadastro</dt><dd>${esc(a.supplier.status_label)}</dd>` : ""}
+        </dl>
+        <p class="sub">Para corrigir algum dado, fale com a nossa equipe pelo <a href="${linkWhats("Olá! Quero atualizar meus dados de cadastro.")}" target="_blank" rel="noopener">WhatsApp</a>.</p>
+        <form class="form-senha">
+          <h3>${a.has_password ? "Trocar senha" : "Criar senha (opcional)"}</h3>
+          <p class="sub">${a.has_password ? "Você pode entrar com o código do WhatsApp ou com a senha." : "Com uma senha, você também pode entrar sem esperar o código no WhatsApp."}</p>
+          <div class="campos">
+            ${a.has_password ? `<div><label for="s-atual">Senha atual</label><input id="s-atual" type="password" name="current" autocomplete="current-password" required></div>` : ""}
+            <div><label for="s-nova">Nova senha</label><input id="s-nova" type="password" name="password" autocomplete="new-password" minlength="8" required><small class="ajuda">Mínimo 8 caracteres, com letras e números.</small></div>
+          </div>
+          <button class="btn btn-primario" type="submit">${a.has_password ? "Trocar senha" : "Criar senha"}</button>
+          ${a.has_password ? `<button class="btn btn-contorno-escuro" type="button" data-remover>Remover senha</button>` : ""}
+          <div class="aviso" role="status" aria-live="polite"></div>
+        </form>`;
+      const f = $(".form-senha", alvo);
+      const aviso = $(".aviso", f);
+      f.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        try { me.account = await chamar("/me/password", json({ password: f.password.value, current: f.current?.value })); abaConta(alvo); const a2 = $(".form-senha .aviso", alvo); a2.className = "aviso ok"; a2.textContent = "✓ Senha salva."; }
+        catch (e) { aviso.className = "aviso erro"; aviso.innerHTML = e.message; }
+      });
+      const rem = $("[data-remover]", f);
+      if (rem) rem.onclick = async () => {
+        if (!f.current.value) { aviso.className = "aviso erro"; aviso.textContent = "Digite a senha atual para remover."; f.current.focus(); return; }
+        try { me.account = await chamar("/me/password/remove", json({ current: f.current.value })); abaConta(alvo); const a2 = $(".form-senha .aviso", alvo); a2.className = "aviso ok"; a2.textContent = "✓ Senha removida. Entre com o código pelo WhatsApp."; }
+        catch (e) { aviso.className = "aviso erro"; aviso.innerHTML = e.message; }
+      };
+    }
+
+    if (sessao.ler()?.token) telaPainel(); else telaEntrar();
+  }
+
+  if (modo === "acompanhar") iniciarAcompanhar();
+  else if (modo === "conta") iniciarConta();
+  else iniciarFormularios();
 })();

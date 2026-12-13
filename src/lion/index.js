@@ -14,6 +14,7 @@ import './dashboard.js';         // 012
 import './estado.js';            // 020
 import '../mcp/schema.js';       // 021
 import '../portal/store.js';     // 022 (portal do cliente e do fornecedor)
+import '../portal/accounts.js';  // 023 (portal: login do cliente/fornecedor e pasta no Dropbox)
 import { sweepExpired } from './reservations.js';
 
 try {

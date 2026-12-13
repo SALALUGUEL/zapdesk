@@ -3,7 +3,7 @@
 // A equipe atende no ZapDesk, aba "Solicitações": responsável, prazo, prioridade, nota interna,
 // resposta ao cliente (vai também por WhatsApp), vínculo com o CRM e aprovação de fornecedores.
 // Os formulários do site são montados a partir de TYPES (uma única definição para o site e o servidor).
-// Fase B (login do cliente/fornecedor): a tabela portal_accounts já existe e as solicitações guardam account_id.
+// Fase B (login do cliente/fornecedor e pasta de documentos no Dropbox): ver ./accounts.js.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -250,14 +250,32 @@ const DEFAULTS = {
   portal_enabled: '1',
   portal_notify_whatsapp: '1',
   portal_track_url: 'https://www.aluguenasal.com.br/acompanhar',
+  portal_login_enabled: '1',
+  portal_docs_enabled: '1',
+  portal_docs_root: '/Portal SAL',
 };
 const setting = (k) => getSetting(k) ?? DEFAULTS[k];
 export function settings() {
-  return { enabled: setting('portal_enabled') === '1', notify_whatsapp: setting('portal_notify_whatsapp') === '1', track_url: setting('portal_track_url') };
+  return {
+    enabled: setting('portal_enabled') === '1', notify_whatsapp: setting('portal_notify_whatsapp') === '1', track_url: setting('portal_track_url'),
+    login_enabled: setting('portal_login_enabled') === '1', docs_enabled: setting('portal_docs_enabled') === '1', docs_root: setting('portal_docs_root') || DEFAULTS.portal_docs_root,
+  };
+}
+/** Pasta-raiz no Dropbox: começa com "/", sem "..", sem caracteres que o Dropbox recusa. */
+export function normFolder(v) {
+  const parts = String(v || '').split('/').map((x) => x.replace(/[\\<>:"|?*\u0000-\u001f]/g, '').trim().replace(/[. ]+$/, '')).filter((x) => x && x !== '.' && x !== '..');
+  return parts.length ? `/${parts.join('/')}`.slice(0, 200) : null;
 }
 export function saveSettings(b = {}) {
   if (b.enabled !== undefined) setSetting('portal_enabled', b.enabled ? '1' : '0');
   if (b.notify_whatsapp !== undefined) setSetting('portal_notify_whatsapp', b.notify_whatsapp ? '1' : '0');
+  if (b.login_enabled !== undefined) setSetting('portal_login_enabled', b.login_enabled ? '1' : '0');
+  if (b.docs_enabled !== undefined) setSetting('portal_docs_enabled', b.docs_enabled ? '1' : '0');
+  if (b.docs_root !== undefined) {
+    const f = normFolder(b.docs_root);
+    if (!f) throw new ValidationError('PASTA_INVALIDA', 'Pasta do Dropbox inválida. Exemplo: /Portal SAL');
+    setSetting('portal_docs_root', f);
+  }
   if (b.track_url !== undefined) {
     const u = String(b.track_url || '').trim();
     if (u && !/^https?:\/\/[^\s]+$/i.test(u)) throw new ValidationError('URL_INVALIDA', 'Endereço da página de acompanhamento inválido');
@@ -285,7 +303,7 @@ export const protocolOf = (audience, id) => `${audience === 'fornecedor' ? 'FOR'
 const fmtDate = (s) => new Date(s * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 class PortalError extends ValidationError {}
-const fail = (code, msg, status = 400) => { const e = new PortalError(code, msg); e.status = status; return e; };
+export const fail = (code, msg, status = 400) => { const e = new PortalError(code, msg); e.status = status; return e; };
 
 /** Confere o arquivo pelo conteúdo: só foto (JPG, PNG, WEBP, HEIC) e PDF. */
 export function fileKind(buf) {
@@ -401,6 +419,8 @@ function deleteAttachmentFiles(requestId) {
 let notifier = { staff: () => {}, whatsapp: async () => {} };
 /** O servidor liga os avisos: staff(evento) para a equipe (tempo real e celular) e whatsapp(telefone, texto) para o cliente. */
 export function setNotifier(n) { notifier = { ...notifier, ...n }; }
+export const notifyStaff = (e) => notifier.staff(e);
+export const sendWhatsapp = (phone, text) => notifier.whatsapp(phone, text);
 
 function addEvent(requestId, { kind, author, userId = null, internal = false, text = null }) {
   const at = now();
@@ -428,7 +448,7 @@ const trackLine = (req) => { const u = settings().track_url; return u ? `\nAcomp
 
 // ---------------------------------------------------------------- vínculos (CRM e fornecedores)
 
-function findCustomer(companyId, { phone, email, doc }) {
+export function findCustomer(companyId, { phone, email, doc }) {
   const hasTable = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'customer_identities'").get();
   if (!hasTable) return null;
   const byId = (ch, v) => (v ? db.prepare('SELECT customer_id FROM customer_identities WHERE company_id = ? AND channel = ? AND value = ?').get(companyId, ch, v)?.customer_id : null);
@@ -478,11 +498,14 @@ export async function createRequest(body = {}, files = [], meta = {}) {
   const req = db.transaction(() => {
     const supplierId = type.audience === 'fornecedor' ? upsertSupplier(companyId, contact, data) : null;
     const customerId = type.audience === 'cliente' ? findCustomer(companyId, contact) : null;
+    // quem está logado no site fica dono da solicitação; sem login, vale o WhatsApp informado (se já tem acesso)
+    const logged = meta.account && meta.account.audience === type.audience ? meta.account.id : null;
+    const accountId = logged || db.prepare('SELECT id FROM portal_accounts WHERE company_id = ? AND audience = ? AND phone = ? AND active = 1').get(companyId, type.audience, contact.phone)?.id || null;
     const id = Number(db.prepare(`INSERT INTO portal_requests (company_id, audience, type, status, priority, name, phone, email, doc, plate, summary, data,
-        customer_id, supplier_id, due_at, access_key_hash, consent_at, ip, ua, page, created_at, updated_at)
-      VALUES (?, ?, ?, 'nova', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        customer_id, supplier_id, account_id, due_at, access_key_hash, consent_at, ip, ua, page, created_at, updated_at)
+      VALUES (?, ?, ?, 'nova', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(companyId, type.audience, typeId, type.priority, contact.name, contact.phone, contact.email, contact.doc, contact.plate,
-        summaryOf(typeId, data), JSON.stringify(data), customerId, supplierId, t + type.sla * H, keyHash(key), t,
+        summaryOf(typeId, data), JSON.stringify(data), customerId, supplierId, accountId, t + type.sla * H, keyHash(key), t,
         txt(meta.ip, 64), txt(meta.ua, 300), txt(body.page || meta.page, 300), t, t).lastInsertRowid);
     const protocol = protocolOf(type.audience, id);
     db.prepare('UPDATE portal_requests SET protocol = ? WHERE id = ?').run(protocol, id);
@@ -500,7 +523,7 @@ export async function createRequest(body = {}, files = [], meta = {}) {
 
 // ---------------------------------------------------------------- acompanhar (público)
 
-const getRaw = (id) => db.prepare('SELECT * FROM portal_requests WHERE id = ?').get(id);
+export const getRaw = (id) => db.prepare('SELECT * FROM portal_requests WHERE id = ?').get(id);
 
 /** Confere protocolo + chave. Mensagem igual para protocolo inexistente e chave errada (não revela o que existe). */
 export function authRequest(protocol, key) {
@@ -511,7 +534,7 @@ export function authRequest(protocol, key) {
   return r;
 }
 
-function publicView(r) {
+export function publicView(r) {
   const t = TYPES[r.type];
   const events = db.prepare('SELECT id, kind, author, text, at FROM portal_events WHERE request_id = ? AND internal = 0 ORDER BY at, id').all(r.id);
   const atts = db.prepare('SELECT id, event_id, author, name, mime, size, file IS NOT NULL AS available, created_at FROM portal_attachments WHERE request_id = ? AND internal = 0 ORDER BY id').all(r.id);
@@ -526,8 +549,10 @@ function publicView(r) {
 export function trackRequest(protocol, key) { return publicView(authRequest(protocol, key)); }
 
 /** O cliente responde pelo site (texto e/ou arquivos). Se estava "aguardando o cliente", volta para "em andamento". */
-export function customerReply(protocol, key, text, files = []) {
-  const r = authRequest(protocol, key);
+export function customerReply(protocol, key, text, files = []) { return replyAs(authRequest(protocol, key), text, files); }
+
+/** Resposta do cliente a uma solicitação já conferida (pela chave ou pelo login). */
+export function replyAs(r, text, files = []) {
   if (!OPEN_STATUSES.includes(r.status)) throw fail('ENCERRADA', 'Esta solicitação já foi encerrada. Se precisar, abra uma nova.');
   const body = txt(text, 3000);
   if (!body && !files.length) throw fail('VAZIA', 'Escreva uma mensagem ou anexe um arquivo');
@@ -542,8 +567,9 @@ export function customerReply(protocol, key, text, files = []) {
   return publicView(fresh);
 }
 
-export function publicAttachment(protocol, key, attId) {
-  const r = authRequest(protocol, key);
+export function publicAttachment(protocol, key, attId) { return attachmentOf(authRequest(protocol, key), attId); }
+
+export function attachmentOf(r, attId) {
   const a = db.prepare('SELECT * FROM portal_attachments WHERE id = ? AND request_id = ? AND internal = 0').get(Number(attId), r.id);
   if (!a) throw fail('NAO_ENCONTRADO', 'Arquivo não encontrado', 404);
   return readAttachment(a);
@@ -553,7 +579,7 @@ export function publicAttachment(protocol, key, attId) {
 
 const userName = (id) => (id ? db.prepare('SELECT name FROM users WHERE id = ?').get(id)?.name || null : null);
 
-function listRow(r) {
+export function listRow(r) {
   const t = now();
   return {
     id: r.id, protocol: r.protocol, audience: r.audience, type: r.type, type_label: TYPES[r.type]?.label || r.type, icon: TYPES[r.type]?.icon || '•',

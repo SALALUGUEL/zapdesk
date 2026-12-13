@@ -82,13 +82,20 @@ export async function dropboxFinish(code) {
 
 export function dropboxDisconnect() {
   setSetting('dropbox_refresh_token', '');
+  tokenCache = { token: null, until: 0, refresh: null };
 }
 
-async function dropboxAccessToken() {
-  const body = new URLSearchParams({ grant_type: 'refresh_token', refresh_token: getSetting('dropbox_refresh_token'), client_id: getSetting('dropbox_app_key') });
+// O acesso dura ~4 h: guardado em memória e renovado com folga (o portal faz várias chamadas seguidas)
+let tokenCache = { token: null, until: 0, refresh: null };
+export async function dropboxAccessToken() {
+  const refresh = getSetting('dropbox_refresh_token');
+  if (!refresh) throw new Error('O Dropbox não está conectado (Ajustes › Backup)');
+  if (tokenCache.token && tokenCache.refresh === refresh && Date.now() < tokenCache.until) return tokenCache.token;
+  const body = new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refresh, client_id: getSetting('dropbox_app_key') });
   const r = await fetch(DBX_TOKEN, { method: 'POST', body });
   const data = await r.json().catch(() => ({}));
   if (!r.ok || !data.access_token) throw new Error(`Falha ao renovar acesso ao Dropbox (${data.error_description || data.error || r.status})`);
+  tokenCache = { token: data.access_token, until: Date.now() + Math.max(60, (Number(data.expires_in) || 14400) - 600) * 1000, refresh };
   return data.access_token;
 }
 

@@ -1339,7 +1339,14 @@ bus.on('team', ({ channel, message, recipients }) => {
 const portalViewers = () => db.prepare('SELECT * FROM users WHERE active = 1').all().filter((u) => userPermissions(u).has('solicitacoes.ver'));
 bus.on('portal', (data) => {
   const viewers = new Set(portalViewers().map((u) => u.id));
-  for (const s of io.sockets.sockets.values()) if (viewers.has(s.data.user.id)) s.emit('portal', { event: data.event, request: data.request });
+  for (const s of io.sockets.sockets.values()) if (viewers.has(s.data.user.id)) s.emit('portal', { event: data.event, request: data.request, doc: data.doc || null });
+  if (data.event === 'documento') {
+    // cliente/fornecedor enviou arquivo para a pasta dele no Dropbox (área logada do site)
+    const d = data.doc || {};
+    const n = (d.files || []).length;
+    push.notifyUsers([...viewers], { title: `📎 ${d.audience === 'fornecedor' ? 'Fornecedor' : 'Cliente'} enviou ${n} documento${n === 1 ? '' : 's'}`, body: `${d.name || ''} · ${(d.files || []).join(', ')}`.slice(0, 180) }).catch(() => {});
+    return;
+  }
   const r = data.request;
   let to = [];
   let title = '';
