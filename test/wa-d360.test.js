@@ -238,3 +238,13 @@ test('estados do canal: token expirado da Meta é reconhecido', () => {
     assert.equal(status.canalStatus({ ok: true, name: 'Empresa' }).estado, 'aguardando_autorizacao_meta');
   } finally { setSetting('wa_provider', ''); }
 });
+
+test('webhook: limite de pedidos por IP devolve 429', async () => {
+  setSetting('wa_provider', 'd360');
+  try {
+    webhook._resetWebhookLimit();
+    let last = 0;
+    for (let i = 0; i < 602; i++) last = (await post({ entry: [] })).status;
+    assert.equal(last, 429);
+  } finally { webhook._resetWebhookLimit(); setSetting('wa_provider', ''); }
+});

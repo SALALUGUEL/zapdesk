@@ -257,8 +257,20 @@ export async function processWebhook(body) {
 // ---------------------------------------------------------------------------
 // Rota HTTP
 // ---------------------------------------------------------------------------
+// limite por IP (600/min): protege o servidor de inundação; a Meta tenta de novo se receber 429
+const hits = new Map();
+export const _resetWebhookLimit = () => hits.clear();
+function overLimit(ip) {
+  const m = Math.floor(Date.now() / 60000);
+  const h = hits.get(ip);
+  if (!h || h.m !== m) { if (hits.size > 5000) hits.clear(); hits.set(ip, { m, n: 1 }); return false; }
+  h.n += 1;
+  return h.n > 600;
+}
+
 export function createWebhookRouter() {
   const router = express.Router();
+  router.use((req, res, next) => (overLimit(req.ip) ? res.sendStatus(429) : next()));
   const active = () => ['meta', 'd360'].includes(getSetting('wa_provider'));
 
   router.get('/', (req, res) => {
