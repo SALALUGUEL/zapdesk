@@ -121,3 +121,22 @@ test('auditoria registra as chamadas e o limite por IP funciona', async () => {
   assert.equal(last, 429);
   mcp._resetLimit();
 });
+
+test('chaves geradas no painel: só o hash fica guardado, a anterior deixa de valer, revogar desliga', async () => {
+  delete process.env.ZAPDESK_MCP_READ_TOKEN;
+  delete process.env.ZAPDESK_MCP_ACTION_TOKEN;
+  assert.equal((await rpc('ping', {}, AT)).status, 404);
+  const k1 = mcp.generateKey('action', 'Admin');
+  assert.match(k1, /^zdmcp_a_[0-9a-f]{64}$/);
+  assert.ok(!db.prepare("SELECT value FROM settings WHERE key = 'mcp_action_hash'").get().value.includes(k1));
+  assert.equal((await rpc('ping', {}, k1)).status, 200);
+  const k2 = mcp.generateKey('action', 'Admin');
+  assert.equal((await rpc('ping', {}, k1)).status, 401);
+  assert.equal((await rpc('ping', {}, k2)).status, 200);
+  const r = mcp.generateKey('read', 'Admin');
+  assert.equal((await call('send_message', { chat_id: 'x', text: 'y' }, r)).isError, true);
+  mcp.revokeKey('action', 'Admin');
+  mcp.revokeKey('read', 'Admin');
+  assert.equal((await rpc('ping', {}, k2)).status, 404);
+  assert.equal(mcp.keyStatus().action, false);
+});

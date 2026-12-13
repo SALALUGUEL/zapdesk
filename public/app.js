@@ -1356,7 +1356,28 @@ async function loadPedidos() {
     };
   });
 }
-async function loadCanal() { renderCanal(await api('/api/canal-oficial')); loadPedidos().catch(() => {}); }
+async function loadChaves() {
+  const k = await api('/api/mcp/chaves');
+  const txt = (v, env) => (v ? 'ativa' + (env ? ' (definida no servidor)' : '') : 'não gerada');
+  $('#mcpChaves').textContent = 'Chave de consulta: ' + txt(k.read, k.origem_env.read) + ' · Chave de ação: ' + txt(k.action, k.origem_env.action);
+}
+document.querySelectorAll('[data-mcpkey]').forEach((b) => {
+  b.onclick = async () => {
+    if (!confirm('Gerar uma chave nova? A anterior deixa de funcionar.')) return;
+    try {
+      const r = await api('/api/mcp/chaves', { method: 'POST', body: { tipo: b.dataset.mcpkey } });
+      prompt('Copie a chave agora (não será mostrada de novo):', r.chave);
+      loadChaves().catch(() => {});
+    } catch (err) { alert(err.message); }
+  };
+});
+document.querySelectorAll('[data-mcprev]').forEach((b) => {
+  b.onclick = async () => {
+    if (!confirm('Revogar esta chave?')) return;
+    try { await api('/api/mcp/chaves', { method: 'POST', body: { acao: 'revogar', tipo: b.dataset.mcprev } }); loadChaves().catch(() => {}); } catch (err) { alert(err.message); }
+  };
+});
+async function loadCanal() { renderCanal(await api('/api/canal-oficial')); loadPedidos().catch(() => {}); loadChaves().catch(() => {}); }
 $('#canalVerificar').onclick = async () => { try { renderCanal(await api('/api/canal-oficial/verificar', { method: 'POST' })); } catch (err) { alert(err.message); } };
 
 // ---------------- saúde do sistema ----------------

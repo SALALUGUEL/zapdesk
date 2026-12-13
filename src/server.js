@@ -14,7 +14,7 @@ import * as wa from './wa/index.js';
 import * as waCloud from './wa/cloud.js';
 import { canalStatus } from './wa/status.js';
 import { aiInfo, pauseAI, resumeAI } from './lion/estado.js';
-import { createMcpRouter, listApprovals, decideApproval } from './mcp/server.js';
+import { createMcpRouter, listApprovals, decideApproval, generateKey, revokeKey, keyStatus } from './mcp/server.js';
 import { createWebhookRouter } from './wa/webhook.js';
 import * as ai from './ai.js';
 import * as push from './push.js';
@@ -803,6 +803,11 @@ app.get('/healthz', (req, res) => {
 });
 // Canal oficial do WhatsApp: estado e verificação de credenciais (somente leitura; não liga nada e não mostra segredos)
 // Pedidos de ação feitos pelo Claude (MCP): um administrador aprova ou recusa
+app.get('/api/mcp/chaves', auth, admin, (req, res) => res.json(keyStatus()));
+app.post('/api/mcp/chaves', auth, admin, wrap(async (req, res) => {
+  if (req.body.acao === 'revogar') { revokeKey(req.body.tipo, req.user.name); return res.json(keyStatus()); }
+  res.json({ chave: generateKey(req.body.tipo, req.user.name), aviso: 'Guarde agora: esta chave não será mostrada de novo.' });
+}));
 app.get('/api/mcp/aprovacoes', auth, admin, (req, res) => res.json(listApprovals()));
 app.post('/api/mcp/aprovacoes/:id', auth, admin, wrap(async (req, res) => {
   res.json(await decideApproval(req.params.id, req.body.decisao === 'aprovar', req.user.name));
