@@ -1,7 +1,10 @@
 import { getSetting } from '../db.js';
 import { isWebChat } from '../webchat.js';
 import * as baileys from '../whatsapp.js';
-import * as meta from './cloud.js';
+import * as cloud from './cloud.js';
+import * as telnyx from './telnyx.js';
+
+const meta = new Proxy({}, { get: (_, k) => (getSetting('wa_provider') === 'telnyx' ? telnyx : cloud)[k] });
 
 // Ponto único de acesso ao WhatsApp. O resto do sistema importa DAQUI e não conhece o provedor.
 //
@@ -9,6 +12,7 @@ import * as meta from './cloud.js';
 //   (vazio) ou 'baileys' : conexão atual (padrão; nada muda)
 //   'meta'               : API oficial (Cloud API direto na Meta)
 //   'd360'               : API oficial via 360dialog (mesma lógica, outro perfil em cloud.js)
+//   'telnyx'             : API oficial via Telnyx, sem mensalidade (telnyx.js)
 //
 // Tudo o que ainda não foi levado para o provedor oficial continua sendo o do Baileys (reexportado abaixo).
 // Conversas do chat do site (@web) nunca passam pelo provedor oficial.
@@ -16,7 +20,7 @@ import * as meta from './cloud.js';
 export * from '../whatsapp.js';
 export { UnsupportedByProvider, MetaError } from './cloud.js';
 
-export const activeProvider = () => { const p = getSetting('wa_provider'); return p === 'meta' || p === 'd360' ? p : 'baileys'; };
+export const activeProvider = () => { const p = getSetting('wa_provider'); return p === 'meta' || p === 'd360' || p === 'telnyx' ? p : 'baileys'; };
 const oficial = () => activeProvider() !== 'baileys';
 
 export const capabilities = () => (oficial() ? meta.capabilities() : {
@@ -41,7 +45,7 @@ export function markRead(keys) {
 }
 /** Mensagem com modelo aprovado (só no provedor oficial). */
 export function sendTemplate(jid, tpl) {
-  if (!oficial()) throw new meta.UnsupportedByProvider('modelos de mensagem');
+  if (!oficial()) throw new cloud.UnsupportedByProvider('modelos de mensagem');
   return meta.sendTemplate(jid, tpl);
 }
 export function checkNumber(digits) {

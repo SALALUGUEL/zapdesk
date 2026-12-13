@@ -12,6 +12,7 @@ import { bus, getChat, getMessage, recordMessage, updateChat, systemNote, ensure
 import './scheduler.js';
 import * as wa from './wa/index.js';
 import * as waCloud from './wa/cloud.js';
+import * as waTelnyx from './wa/telnyx.js';
 import { canalStatus } from './wa/status.js';
 import { aiInfo, pauseAI, resumeAI } from './lion/estado.js';
 import { createMcpRouter, listApprovals, decideApproval, generateKey, revokeKey, keyStatus } from './mcp/server.js';
@@ -815,7 +816,7 @@ app.post('/api/mcp/aprovacoes/:id', auth, admin, wrap(async (req, res) => {
 app.get('/api/canal-oficial', auth, admin, (req, res) => res.json(canalStatus()));
 app.post('/api/canal-oficial/verificar', auth, admin, wrap(async (req, res) => {
   const prov = getSetting('wa_provider') === 'd360' ? 'd360' : 'meta';
-  const r = await waCloud.check(prov);
+  const r = getSetting('wa_provider') === 'telnyx' ? await waTelnyx.check() : await waCloud.check(prov);
   res.json(canalStatus(r));
 }));
 

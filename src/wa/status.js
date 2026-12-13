@@ -1,5 +1,6 @@
 import { db, getSetting } from '../db.js';
 import * as cloud from './cloud.js';
+import * as telnyx from './telnyx.js';
 
 // Estado do canal oficial do WhatsApp (somente leitura). Nada aqui liga, desliga ou troca o provedor.
 // Regra: nunca declarar um estado que os fatos não sustentam. "Coexistence ativo" só aparece depois de
@@ -30,14 +31,15 @@ export function contadores24h() {
  */
 export function canalStatus(verificacao) {
   const provider = getSetting('wa_provider');
-  const id = provider === 'd360' ? 'd360' : 'meta';
-  const ativo = provider === 'meta' || provider === 'd360';
-  const faltando = cloud.missingConfig(id);
-  const last = verificacao || cloud.getState().check || null;
+  const id = provider === 'd360' ? 'd360' : provider === 'telnyx' ? 'telnyx' : 'meta';
+  const ativo = provider === 'meta' || provider === 'd360' || provider === 'telnyx';
+  const mod = id === 'telnyx' ? telnyx : cloud;
+  const faltando = id === 'telnyx' ? telnyx.missingConfig() : cloud.missingConfig(id);
+  const last = verificacao || mod.getState().check || null;
   const webhookEm = num('wa_webhook_last_at');
   const coexEm = num('wa_coexistence_seen_at');
   const hist = getSetting('wa_history_status') || '';
-  const url = last?.webhookUrl || cloud.getState().webhookUrl || null;
+  const url = last?.webhookUrl || mod.getState().webhookUrl || null;
   const esperada = process.env.PUBLIC_URL ? `${process.env.PUBLIC_URL.replace(/\/+$/, '')}/webhooks/whatsapp` : null;
 
   let estado;
@@ -48,11 +50,13 @@ export function canalStatus(verificacao) {
     if (last.kind === 'autenticacao') estado = last.expired ? 'token_expirado' : 'erro_autenticacao';
     else if (last.kind === 'configuracao') estado = 'aguardando_configuracao';
     else estado = 'erro_autenticacao';
-  } else if (id === 'd360' && esperada && url && url !== esperada) estado = 'webhook_indisponivel';
+  } else if (id === 'telnyx' && ['offboarded', 'disconnected', 'sync_deadline_expired'].includes(last.coexistence)) estado = 'nao_conectado';
+  else if (id === 'telnyx' && ['pending_onboarding', 'sync_pending', 'syncing', 'sync_complete'].includes(last.coexistence)) estado = 'sincronizacao_pendente';
+  else if (id === 'd360' && esperada && url && url !== esperada) estado = 'webhook_indisponivel';
   else if (!ativo) estado = 'aguardando_autorizacao_meta'; // credenciais válidas, mas o canal ainda não foi ligado
   else if (!webhookEm) estado = 'webhook_indisponivel'; // ligado e nenhum evento recebido
   else if (hist === 'em_andamento') estado = 'sincronizacao_pendente';
-  else if (coexEm) estado = 'coexistence_ativo';
+  else if (coexEm || (id === 'telnyx' && last.coexistence === 'active')) estado = 'coexistence_ativo';
   else estado = 'conectado';
 
   return {
@@ -62,6 +66,7 @@ export function canalStatus(verificacao) {
     historico: hist || null, historico_progresso: getSetting('wa_history_progress') || null,
     verificacao: last ? { ok: last.ok, tipo: last.kind || null, status: last.status || null, detalhe: last.detail || null, numero: last.name || null, qualidade: last.quality || null, limite: last.tier || null } : null,
     eventos_24h: contadores24h(),
-    capacidades: cloud.capabilities(),
+    capacidades: mod.capabilities(),
+    coexistence_provedor: last?.coexistence ?? null, coexistence_evento: getSetting('wa_coexistence_state') || null,
   };
 }

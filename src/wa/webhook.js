@@ -5,6 +5,9 @@ import { bus, recordMessage, importHistoryMessage } from '../chats.js';
 import { migration } from '../core/migrate.js';
 import { markStatus, markSendError } from '../whatsapp.js';
 import * as meta from './cloud.js';
+import * as telnyx from './telnyx.js';
+
+const impl = () => (getSetting('wa_provider') === 'telnyx' ? telnyx : meta);
 
 // Webhook da WhatsApp Business Platform (Cloud API). Fica desligado enquanto o provedor ativo não for "meta":
 // responde 503 e a Meta tenta de novo depois. Todo evento é conferido por assinatura e processado uma só vez.
@@ -88,7 +91,7 @@ export function parseInbound(m) {
   }
   if (MEDIA_TYPES[t]) {
     const x = m[t] || {};
-    return { type: MEDIA_TYPES[t], body: x.caption || null, media: { id: x.id, mime: x.mime_type, name: x.filename || null } };
+    return { type: MEDIA_TYPES[t], body: x.caption || null, media: { id: x.id, url: x.url || null, mime: x.mime_type, name: x.filename || null } };
   }
   if (t === 'location') return { type: 'other', body: `📍 Localização: ${m.location?.latitude}, ${m.location?.longitude}` };
   if (t === 'contacts') return { type: 'contact', body: null };
@@ -114,7 +117,7 @@ async function handleInbound(m, contacts, stats) {
   await once(`m:${id}`, 'message', stats, async () => {
     let mediaFile = null;
     if (parsed.media?.id) {
-      try { mediaFile = await meta.downloadMedia(parsed.media.id, parsed.media.mime, id); }
+      try { mediaFile = await impl().downloadMedia(parsed.media.url || parsed.media.id, parsed.media.mime, id); }
       catch (err) { console.error('Webhook WhatsApp: mídia não baixada:', err.message); } // a mensagem entra mesmo assim
     }
     const profile = contacts.find((c) => c.wa_id === m.from)?.profile?.name || null;
@@ -227,6 +230,34 @@ async function handleHistory(items, stats) {
   }
 }
 
+/** Traduz um evento da Telnyx para o formato interno (o mesmo da Meta), para reaproveitar os tratadores. */
+const dg = (v) => String(v?.phone_number ?? v ?? '').replace(/\D/g, '');
+export function fromTelnyx(body) {
+  const d = body?.data;
+  const p = d?.payload;
+  if (!d || !p) return { entry: [] };
+  const wrap = (field, value) => ({ entry: [{ changes: [{ field, value }] }] });
+  const b = p.body || {};
+  switch (d.event_type) {
+    case 'message.received':
+      if (p.direction !== 'inbound' || !b.type || b.type === 'edit' || b.type === 'revoke') return { entry: [] };
+      return wrap('messages', { contacts: [], messages: [{ ...b, id: b.foreign_id || b.id, from: dg(p.from), timestamp: b.timestamp }] });
+    case 'message.echo':
+      return wrap('smb_message_echoes', { message_echoes: [{ ...b, id: b.foreign_id || b.id, from: dg(p.from), to: dg(p.to), timestamp: b.timestamp }] });
+    case 'message.sent': return wrap('messages', { statuses: [{ id: p.id, status: 'sent' }] });
+    case 'message.read': return wrap('messages', { statuses: [{ id: p.id, status: 'read' }] });
+    case 'message.finalized': {
+      if (p.direction !== 'outbound') return { entry: [] };
+      const st = p.to?.[0]?.status;
+      if (st === 'delivered') return wrap('messages', { statuses: [{ id: p.id, status: 'delivered' }] });
+      if (st === 'delivery_failed' || st === 'sending_failed') return wrap('messages', { statuses: [{ id: p.id, status: 'failed', errors: [{ code: p.errors?.[0]?.code ?? null }] }] });
+      return { entry: [] };
+    }
+    case 'whatsapp.account.update': return wrap('telnyx_account_update', { event: p.event });
+    default: return { entry: [] };
+  }
+}
+
 /** Processa o corpo do webhook (já com a assinatura conferida). */
 export async function processWebhook(body) {
   const stats = { processed: 0, duplicates: 0, ignored: 0 };
@@ -240,6 +271,9 @@ export async function processWebhook(body) {
       } else if (change.field === 'smb_message_echoes') {
         for (const e of v.message_echoes || []) await handleEcho(e, stats);
         if ((v.message_echoes || []).length) setSetting('wa_coexistence_seen_at', String(Math.floor(Date.now() / 1000)));
+      } else if (change.field === 'telnyx_account_update') {
+        setSetting('wa_coexistence_state', String(v.event || '')); // ACCOUNT_OFFBOARDED, ACCOUNT_RECONNECTED, PARTNER_REMOVED
+        stats.processed++;
       } else if (change.field === 'smb_app_state_sync') {
         await handleAppState(v.state_sync, stats);
         setSetting('wa_coexistence_seen_at', String(Math.floor(Date.now() / 1000)));
@@ -271,7 +305,7 @@ function overLimit(ip) {
 export function createWebhookRouter() {
   const router = express.Router();
   router.use((req, res, next) => (overLimit(req.ip) ? res.sendStatus(429) : next()));
-  const active = () => ['meta', 'd360'].includes(getSetting('wa_provider'));
+  const active = () => ['meta', 'd360', 'telnyx'].includes(getSetting('wa_provider'));
 
   router.get('/', (req, res) => {
     const challenge = verifyChallenge(req.query, meta.cfg('meta').verifyToken);
@@ -279,8 +313,25 @@ export function createWebhookRouter() {
     res.type('text/plain').send(challenge);
   });
 
+  // arquivo enviado ao cliente: a Telnyx baixa por um link assinado de 10 minutos
+  router.get('/arquivo/:exp/:sig/:name', (req, res) => {
+    if (getSetting('wa_provider') !== 'telnyx') return res.sendStatus(404);
+    const f = telnyx.resolveMediaLink(req.params.exp, req.params.sig, req.params.name);
+    if (!f) return res.sendStatus(404);
+    res.sendFile(f);
+  });
+
   router.post('/', async (req, res) => {
     const c = meta.cfg();
+    if (getSetting('wa_provider') === 'telnyx') {
+      const t = telnyx.cfg();
+      if (!t.publicKey) return res.status(503).json({ error: 'webhook não configurado' });
+      if (!telnyx.verifyWebhook(req.rawBody, req.get('telnyx-signature-ed25519'), req.get('telnyx-timestamp'), t.publicKey)) return res.sendStatus(401);
+      try {
+        const stats = await processWebhook(fromTelnyx(req.body));
+        return res.json({ ok: true, ...stats });
+      } catch (err) { console.error('Webhook WhatsApp (Telnyx): erro:', err); return res.sendStatus(500); }
+    }
     if (c.id === 'd360') {
       // a 360dialog não assina: ela envia o segredo combinado num cabeçalho cadastrado na configuração do webhook
       if (!c.webhookSecret) return res.status(503).json({ error: 'webhook não configurado' });

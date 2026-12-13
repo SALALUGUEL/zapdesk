@@ -30,7 +30,8 @@ O provedor padrão continua sendo o Baileys (`wa_provider` vazio).
 | `WA_META_APP_SECRET` | assinatura dos webhooks |
 | `WA_META_VERIFY_TOKEN` | verificação do webhook |
 | `WA_D360_API_KEY`, `WA_D360_WEBHOOK_SECRET` | só se usar a 360dialog |
-| `PUBLIC_URL` | URL pública, para o painel conferir o webhook |
+| `TELNYX_API_KEY`, `TELNYX_WHATSAPP_NUMBER`, `TELNYX_PUBLIC_KEY` | Telnyx (provedor escolhido pelo orçamento): chave de API, número em formato `+55...` e chave pública (base64) da assinatura dos webhooks. `TELNYX_WABA_ID` é opcional (lista de modelos) |
+| `PUBLIC_URL` | URL pública (`https://atendimento.aluguenasal.com.br`); a Telnyx baixa os arquivos enviados por links assinados de 10 minutos |
 | `ZAPDESK_MCP_READ_TOKEN`, `ZAPDESK_MCP_ACTION_TOKEN` | opcionais: as chaves do MCP também podem ser geradas no painel |
 
 ## 3. Onboarding da Coexistence (passos que dependem de você)
@@ -43,6 +44,19 @@ O provedor padrão continua sendo o Baileys (`wa_provider` vazio).
 6. Só depois, e com sua autorização, mudar `wa_provider` para `meta`.
 
 Limites conhecidos da Coexistence: abrir o aplicativo periodicamente; dispositivos companheiros são desvinculados; a API de grupos não está disponível para número de aplicativo Business, então **cópias para grupos de setor não funcionam pelo canal oficial** (alternativa: notificação interna no painel); fora da janela de 24 h só modelos aprovados; mensagens de serviço acima de 1.000/mês passam a ser cobradas.
+
+### Caminho escolhido: Telnyx (sem mensalidade)
+
+Orçamento de até R$ 200/mês: a Telnyx cobra por mensagem (cerca de US$ 0,004) mais a tarifa da Meta repassada sem acréscimo; sem assinatura. Mensagens digitadas no aplicativo são grátis; respostas dentro de 24 h do cliente são mensagens de serviço (1.000/mês grátis por número).
+
+1. Criar a conta em telnyx.com e, no portal, abrir **Messaging Suite › WhatsApp Messaging › Connect WhatsApp Business**, marcando **Enable WhatsApp Business App coexistence**.
+2. Fazer o Embedded Signup (login Meta, número, QR code no aplicativo, escolher compartilhar o histórico). Quem faz precisa ser administrador do portfólio empresarial.
+3. Criar um **Messaging Profile**, associar o número a ele e definir o **Webhook URL** do perfil como `https://atendimento.aluguenasal.com.br/webhooks/whatsapp` (sem o perfil, os ecos do aplicativo não chegam). Fazer isso em até 24 h do cadastro, ou a sincronização do histórico expira.
+4. Copiar a chave de API e a chave pública para o `.env` (`TELNYX_*`).
+5. Esperar o número chegar a `active` (estados: pending_onboarding, sync_pending, syncing, sync_complete, active). Enquanto não for `active`, os envios pela API ficam bloqueados. O painel mostra esse estado em Canal oficial.
+6. Com sua autorização, mudar `wa_provider` para `telnyx`.
+
+Limites da Telnyx em Coexistence: 20 mensagens/s; grupos continuam só no aplicativo; sem lista de transmissão nova, mensagens temporárias, visualização única nem localização em tempo real; os ecos são "melhor esforço", não um arquivo completo. O perfil não marca mensagens como lidas (não há equivalente documentado).
 
 ## 4. Estados do canal (Configurações › Canal oficial)
 
