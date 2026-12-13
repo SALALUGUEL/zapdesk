@@ -121,7 +121,11 @@ export function crmRouter({ auth, sendText, recordOutgoing }) {
 setTimeout(() => { try { docs.docsMaintenance(); } catch (err) { console.error('LION DOCS rotina:', err.message); } }, 30000).unref();
 setInterval(() => { try { docs.docsMaintenance(); } catch (err) { console.error('LION DOCS rotina:', err.message); } }, 6 * 3600 * 1000).unref();
 
-// Rotina LGPD: prazo de guarda (só nas empresas que ligaram). Roda 2 min depois de iniciar e a cada 12 h.
-const lgpdTick = () => { try { const n = lgpd.runRetention(); if (n) console.log(`LGPD: ${n} cliente(s) anonimizado(s) pelo prazo de guarda`); } catch (err) { console.error('LGPD rotina:', err.message); } };
+// Rotina LGPD: liga as solicitações de manutenção antigas ao cliente e aplica o prazo de guarda (só nas empresas que ligaram).
+// Roda 2 min depois de iniciar e a cada 12 h.
+const lgpdTick = () => {
+  try { const ligadas = lgpd.ligarSolicitacoesManutencao(); if (ligadas) console.log(`LGPD: ${ligadas} solicitação(ões) de manutenção ligada(s) ao cliente`); } catch (err) { console.error('LGPD ligação das solicitações:', err.message); }
+  try { const n = lgpd.runRetention(); if (n) console.log(`LGPD: ${n} cliente(s) anonimizado(s) pelo prazo de guarda`); } catch (err) { console.error('LGPD rotina:', err.message); }
+};
 setTimeout(lgpdTick, 120000).unref();
 setInterval(lgpdTick, 12 * 3600 * 1000).unref();

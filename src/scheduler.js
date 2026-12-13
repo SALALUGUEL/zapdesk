@@ -1,6 +1,6 @@
 import { db, getSetting } from './db.js';
 import { recordMessage, systemNote, ensureTicket } from './chats.js';
-import * as wa from './whatsapp.js';
+import * as wa from './wa/index.js';
 
 // Envia as mensagens agendadas na hora marcada (confere a cada 30 segundos)
 let busy = false;

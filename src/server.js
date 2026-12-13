@@ -10,12 +10,19 @@ import { db, DATA_DIR, getSetting, setSetting } from './db.js';
 import * as system from './system.js'; // saúde do sistema (guarda os erros recentes desde o início)
 import { bus, getChat, getMessage, recordMessage, updateChat, systemNote, ensureTicket, withTags, setChatMembers } from './chats.js';
 import './scheduler.js';
-import * as wa from './whatsapp.js';
+import * as wa from './wa/index.js';
+import * as waCloud from './wa/cloud.js';
+import * as waTelnyx from './wa/telnyx.js';
+import { canalStatus } from './wa/status.js';
+import { aiInfo, pauseAI, resumeAI } from './lion/estado.js';
+import { createMcpRouter, listApprovals, decideApproval, generateKey, revokeKey, keyStatus } from './mcp/server.js';
+import { createWebhookRouter } from './wa/webhook.js';
 import * as ai from './ai.js';
 import * as push from './push.js';
 import * as team from './team.js';
 import * as bot from './bot.js';
 import * as backup from './backup.js';
+import { agendarRelatorio, caminhoRelatorio, relatorioSaude } from './saude-whatsapp.js';
 import { report } from './reports.js';
 import * as supervisor from './supervisor.js';
 import * as privacy from './privacy.js';
@@ -23,6 +30,9 @@ import { refreshAvatar } from './avatars.js';
 import { streamZip } from './zip.js';
 import * as broadcast from './broadcast.js';
 import { destinoJid, INTAKE_MANUTENCAO } from './manutencao.js';
+import * as encaminhamento from './encaminhamento.js'; // migração 018 (protocolos, caixa de saída): antes do lion/index.js, que aplica as migrações
+encaminhamento.configurarEnvio({ enviar: wa.sendText, conectado: () => wa.getState().status === 'conectado' });
+encaminhamento.iniciarCaixa();
 import './lion/index.js'; // migrações dos módulos novos (empresas, preços, reservas)
 import { lionRouter, paymentWebhookHandler } from './lion/routes.js';
 import { setPaymentAlerts } from './lion/payments.js';
@@ -52,8 +62,11 @@ app.use((req, res, next) => {
   res.setHeader('Referrer-Policy', 'same-origin');
   next();
 });
-// Guarda o corpo bruto só dos webhooks de pagamento (para conferir a assinatura)
-app.use(express.json({ limit: '1mb', verify: (req, res, buf) => { if (req.url.startsWith('/api/payments/webhook/')) req.rawBody = Buffer.from(buf); } }));
+// Guarda o corpo bruto só dos webhooks de pagamento e do WhatsApp oficial (para conferir a assinatura)
+app.use(express.json({ limit: '1mb', verify: (req, res, buf) => { if (req.url.startsWith('/api/payments/webhook/') || req.url.startsWith('/webhooks/whatsapp')) req.rawBody = Buffer.from(buf); } }));
+// WhatsApp oficial (Meta): público, conferido por assinatura, desligado enquanto o provedor ativo for o Baileys
+app.use('/webhooks/whatsapp', createWebhookRouter());
+app.use('/mcp', createMcpRouter()); // desligado (404) até existir uma chave ZAPDESK_MCP_*_TOKEN
 
 // ---------- proteção contra pedidos vindos de outros sites (CSRF) ----------
 // Pedidos que alteram dados (POST/PUT/PATCH/DELETE) em /api só são aceitos se
@@ -517,6 +530,20 @@ app.post('/api/groups/open', auth, wrap(async (req, res) => {
   res.json(updateChat(group.id, { status: 'atendimento', assigned_to: req.user.id }));
 }));
 
+// Estado da IA (Lion) na conversa: consultar, pausar e retomar (retomada sempre manual)
+app.get('/api/chats/:id/ia', auth, (req, res) => {
+  const chat = getChat(req.params.id);
+  if (!chat) return res.status(404).json({ error: 'Conversa não encontrada' });
+  res.json(aiInfo(chat));
+});
+app.post('/api/chats/:id/ia', auth, wrap(async (req, res) => {
+  if (!getChat(req.params.id)) return res.status(404).json({ error: 'Conversa não encontrada' });
+  if (req.body.acao === 'pausar') pauseAI(req.params.id, req.user.name);
+  else if (req.body.acao === 'retomar') resumeAI(req.params.id, req.user.name);
+  else return res.status(400).json({ error: 'Ação inválida (use pausar ou retomar)' });
+  res.json(aiInfo(getChat(req.params.id)));
+}));
+
 app.post('/api/chats/:id/assign', auth, (req, res) => {
   const chat = getChat(req.params.id);
   if (!chat) return res.status(404).json({ error: 'Conversa não encontrada' });
@@ -777,6 +804,24 @@ mountPublicContracts(app, { note: (chatId, text) => { if (getChat(chatId)) syste
 app.get('/healthz', (req, res) => {
   try { db.prepare('SELECT 1').get(); res.set('Cache-Control', 'no-store').json({ ok: true }); } catch { res.status(503).json({ ok: false }); }
 });
+// Canal oficial do WhatsApp: estado e verificação de credenciais (somente leitura; não liga nada e não mostra segredos)
+// Pedidos de ação feitos pelo Claude (MCP): um administrador aprova ou recusa
+app.get('/api/mcp/chaves', auth, admin, (req, res) => res.json(keyStatus()));
+app.post('/api/mcp/chaves', auth, admin, wrap(async (req, res) => {
+  if (req.body.acao === 'revogar') { revokeKey(req.body.tipo, req.user.name); return res.json(keyStatus()); }
+  res.json({ chave: generateKey(req.body.tipo, req.user.name), aviso: 'Guarde agora: esta chave não será mostrada de novo.' });
+}));
+app.get('/api/mcp/aprovacoes', auth, admin, (req, res) => res.json(listApprovals()));
+app.post('/api/mcp/aprovacoes/:id', auth, admin, wrap(async (req, res) => {
+  res.json(await decideApproval(req.params.id, req.body.decisao === 'aprovar', req.user.name));
+}));
+app.get('/api/canal-oficial', auth, admin, (req, res) => res.json(canalStatus()));
+app.post('/api/canal-oficial/verificar', auth, admin, wrap(async (req, res) => {
+  const prov = getSetting('wa_provider') === 'd360' ? 'd360' : 'meta';
+  const r = getSetting('wa_provider') === 'telnyx' ? await waTelnyx.check() : await waCloud.check(prov);
+  res.json(canalStatus(r));
+}));
+
 app.get('/api/system/health', auth, admin, (req, res) => {
   const h = system.healthChecks({ waState: wa.getState() });
   res.json({ ...h, errors: system.recentErrors(Math.floor(Date.now() / 1000) - 24 * 3600).slice(-30).reverse() });
@@ -791,6 +836,13 @@ const healthTick = () => {
 };
 setTimeout(healthTick, 5 * 60 * 1000).unref();
 setInterval(healthTick, 10 * 60 * 1000).unref();
+
+// Relatório de saúde do WhatsApp para o Dropbox (ver src/saude-whatsapp.js)
+agendarRelatorio({
+  gerar: () => relatorioSaude({ banco: db, estado: wa.getState(), fuso: getSetting('timezone') || 'America/Cuiaba' }),
+  enviar: backup.dropboxEnviarTexto,
+  caminho: caminhoRelatorio(process.env.DROPBOX_PASTA_DIAGNOSTICO),
+});
 
 // Chat do site (público) e seus ajustes (administrador)
 mountWebchat(app);
@@ -863,6 +915,18 @@ app.post('/api/departments', auth, admin, (req, res) => {
 });
 app.patch('/api/departments/:id', auth, admin, (req, res) => {
   const { name, active, position } = req.body || {};
+  // dentro de qual setor do menu principal ele aparece (na segunda tela dele). Só um nível: quem tem setores dentro não fica dentro de outro
+  if (req.body?.parent_id !== undefined) {
+    const id = Number(req.params.id);
+    const pai = req.body.parent_id === null || req.body.parent_id === '' ? null : Number(req.body.parent_id);
+    if (pai !== null) {
+      const p = Number.isInteger(pai) && pai !== id ? db.prepare('SELECT parent_id FROM departments WHERE id = ?').get(pai) : null;
+      if (!p) return res.status(400).json({ error: 'Escolha um setor do menu principal' });
+      if (p.parent_id) return res.status(400).json({ error: 'Esse setor já está dentro de outro. Só há um nível de setores' });
+      if (db.prepare('SELECT 1 FROM departments WHERE parent_id = ?').get(id)) return res.status(400).json({ error: 'Este setor tem outros setores dentro dele' });
+    }
+    db.prepare('UPDATE departments SET parent_id = ? WHERE id = ?').run(pai, id);
+  }
   if (name !== undefined && String(name).trim()) db.prepare('UPDATE departments SET name = ? WHERE id = ?').run(String(name).trim(), req.params.id);
   if (active !== undefined) db.prepare('UPDATE departments SET active = ? WHERE id = ?').run(active ? 1 : 0, req.params.id);
   if (Number.isInteger(position) && position > 0) db.prepare('UPDATE departments SET position = ? WHERE id = ?').run(position, req.params.id);
@@ -1015,6 +1079,26 @@ app.patch('/api/users/:id', auth, (req, res) => {
   res.json({ ok: true });
 });
 
+// ---------- setores: grupo e responsável por setor, caixa de saída (src/encaminhamento.js) ----------
+// A lista de grupos é pedida ao WhatsApp toda vez que a tela abre (sem conexão, mostra a última lista gravada)
+app.get('/api/encaminhamento', auth, admin, async (req, res) => {
+  // Espera a lista do WhatsApp no máximo 8 segundos; se demorar, mostra a última lista gravada
+  await Promise.race([wa.sincronizarGrupos().catch(() => null), new Promise((r) => setTimeout(r, 8000))]);
+  res.json(encaminhamento.painel());
+});
+app.put('/api/encaminhamento/setores/:id', auth, admin, (req, res) => {
+  try { encaminhamento.salvarSetor(Number(req.params.id), req.body || {}); res.json(encaminhamento.painel()); }
+  catch (err) { res.status(400).json({ error: err.message }); }
+});
+app.post('/api/encaminhamento/setores/:id/teste', auth, admin, async (req, res) => {
+  try { await encaminhamento.testarSetor(Number(req.params.id)); res.json(encaminhamento.painel()); }
+  catch (err) { res.status(400).json({ error: err.message }); }
+});
+app.post('/api/encaminhamento/caixa/:id/reenviar', auth, admin, async (req, res) => {
+  try { await encaminhamento.reenviar(Number(req.params.id)); res.json(encaminhamento.painel()); }
+  catch (err) { res.status(400).json({ error: err.message }); }
+});
+
 // ---------- configurações e WhatsApp ----------
 app.get('/api/settings', auth, admin, (req, res) => {
   let hours = {};
@@ -1023,7 +1107,7 @@ app.get('/api/settings', auth, admin, (req, res) => {
     company_context: getSetting('company_context'), sign_messages: getSetting('sign_messages') === '1',
     include_groups: getSetting('include_groups') === '1', read_receipts: getSetting('read_receipts') === '1', privacy_mode: getSetting('privacy_mode') === '1', has_api_key: ai.aiEnabled(), ai_model: getSetting('ai_model'),
     menu_enabled: getSetting('menu_enabled') === '1', menu_text: getSetting('menu_text'), msg_dept_chosen: getSetting('msg_dept_chosen'),
-    hours_enabled: getSetting('hours_enabled') === '1', hours, msg_after_hours: getSetting('msg_after_hours'),
+    hours_enabled: getSetting('hours_enabled') === '1', hours, msg_after_hours: getSetting('msg_after_hours'), msg_handoff_closed: getSetting('msg_handoff_closed'),
     closing_enabled: getSetting('closing_enabled') === '1', msg_closing: getSetting('msg_closing'),
     rating_enabled: getSetting('rating_enabled') === '1', msg_rating: getSetting('msg_rating'), msg_rating_thanks: getSetting('msg_rating_thanks'),
     wait_alert_minutes: Number(getSetting('wait_alert_minutes') || 0),
@@ -1048,7 +1132,7 @@ app.put('/api/settings', auth, admin, (req, res) => {
   if (sign_messages !== undefined) setSetting('sign_messages', sign_messages ? '1' : '0');
   const b = req.body || {};
   for (const k of ['menu_enabled', 'hours_enabled', 'closing_enabled', 'rating_enabled', 'welcome_enabled', 'lunch_enabled', 'closing_warn_enabled', 'auto_close_enabled']) if (b[k] !== undefined) setSetting(k, b[k] ? '1' : '0');
-  for (const k of ['menu_text', 'msg_dept_chosen', 'msg_after_hours', 'msg_closing', 'msg_rating', 'msg_rating_thanks', 'msg_welcome', 'msg_lunch', 'msg_closing_warn']) if (typeof b[k] === 'string') setSetting(k, b[k].slice(0, 2000));
+  for (const k of ['menu_text', 'msg_dept_chosen', 'msg_after_hours', 'msg_handoff_closed', 'msg_closing', 'msg_rating', 'msg_rating_thanks', 'msg_welcome', 'msg_lunch', 'msg_closing_warn']) if (typeof b[k] === 'string') setSetting(k, b[k].slice(0, 2000));
   if (typeof b.maint_destination === 'string') setSetting('maint_destination', b.maint_destination.trim());
   for (const k of ['lunch_start', 'lunch_end']) if (/^\d{2}:\d{2}$/.test(b[k] || '')) setSetting(k, b[k]);
   if (b.closing_warn_minutes !== undefined) setSetting('closing_warn_minutes', String(Math.max(0, Math.min(120, Number(b.closing_warn_minutes) || 0))));

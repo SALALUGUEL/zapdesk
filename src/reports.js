@@ -63,7 +63,7 @@ export function report(opts = 7) {
   const agora = db.prepare(`SELECT
       SUM(status = 'fila' AND bot_state IS NULL) AS na_fila,
       SUM(status = 'atendimento') AS em_atendimento,
-      SUM(bot_state = 'awaiting') AS escolhendo_setor,
+      SUM(bot_state = 'awaiting' AND status != 'fechada') AS escolhendo_setor,
       SUM(waiting_since IS NOT NULL AND status != 'fechada' AND bot_state IS NULL AND waiting_since < @limit) AS esperando_demais,
       MIN(CASE WHEN status != 'fechada' AND bot_state IS NULL THEN waiting_since END) AS espera_mais_antiga
     FROM chats`).get({ limit: now - minutes * 60 });

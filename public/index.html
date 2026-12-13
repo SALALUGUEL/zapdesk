@@ -178,6 +178,7 @@
     <header class="dlg-head"><strong>Configurações</strong><button class="icon" data-close>✕</button></header>
     <nav class="tabs" id="adminTabs">
       <button data-pane="paneWa" class="active">WhatsApp</button>
+      <button data-pane="paneCanal">Canal oficial</button>
       <button data-pane="paneSystem">Sistema <span id="sysDot" class="sys-dot hidden"></span></button>
       <button data-pane="paneUsers">Usuários</button>
       <button data-pane="paneQuick">Respostas rápidas</button>
@@ -252,7 +253,7 @@
           <textarea name="menu_text" rows="2"></textarea>
         </label>
         <div>
-          <div class="muted small-label">Setores (o número é o que o cliente digita)</div>
+          <div class="muted small-label">Setores (o número é o que o cliente digita). Um setor pode ficar <em>dentro</em> de outro: aparece na segunda tela, depois da escolha do setor de cima.</div>
           <ul id="deptList" class="plain dept-list"></ul>
           <div class="row"><input id="newDept" placeholder="Novo setor" /><button type="button" class="btn small" id="btnAddDept">Adicionar setor</button></div>
         </div>
@@ -279,6 +280,9 @@
         <div class="row"><label>Das <input type="time" name="start" /></label><label>às <input type="time" name="end" /></label><span class="muted">(horário de Cuiabá)</span></div>
         <label>Mensagem fora do horário (enviada uma vez por dia para cada cliente que escrever)
           <textarea name="msg_after_hours" rows="3"></textarea>
+        </label>
+        <label>Atendimento fora do horário (quando o cliente pede um atendente fora do horário comercial)
+          <textarea name="msg_handoff_closed" rows="3"></textarea>
         </label>
 
         <h4 class="pane-title">Horário de almoço <small id="lunchNow" class="muted"></small></h4>
@@ -318,6 +322,17 @@
         <button class="btn primary">Salvar</button>
         <p id="botMsg" class="muted"></p>
       </form>
+      <section class="grid">
+        <h4 class="pane-title">Grupos e responsáveis por setor</h4>
+        <p class="muted small-note">Cada setor envia as solicitações para o <b>grupo do WhatsApp</b> escolhido aqui, com o protocolo do setor (ex.: COM-000001). Os grupos aparecem na lista quando o número do ZapDesk está neles; a lista atualiza ao abrir esta tela. Setor sem grupo não envia nada: a mensagem fica na caixa como <em>sem grupo configurado</em>. A manutenção continua usando o destino de <b>Agendamento de manutenção</b>, acima.</p>
+        <p class="muted small-note" id="encStatus"></p>
+        <ul id="encSetores" class="plain dept-list"></ul>
+        <datalist id="encGrupos"></datalist>
+        <h4 class="pane-title">Caixa de saída</h4>
+        <p class="muted small-note">As últimas 100 mensagens dos setores. <b>Enviada</b>: o WhatsApp aceitou. <b>Entregue</b>: chegou o recibo do WhatsApp. Nada aparece como entregue sem esse recibo.</p>
+        <div class="row"><button type="button" class="btn small" id="btnEncAtualizar">Atualizar</button> <span id="encMsg" class="muted small-note"></span></div>
+        <ul id="encCaixa" class="plain dept-list"></ul>
+      </section>
     </div>
     <div class="pane hidden" id="paneBackup">
       <div class="grid">
@@ -405,6 +420,25 @@
     <div class="pane hidden" id="paneLogins">
       <p class="muted" style="margin-top:0">Últimas entradas no painel. Depois de 5 senhas erradas seguidas, o usuário fica bloqueado por 15 minutos.</p>
       <div class="table-wrap"><table class="table" id="loginsTable"></table></div>
+    </div>
+    <div class="pane hidden" id="paneCanal">
+      <div class="row wrap" style="justify-content:space-between;align-items:center">
+        <p style="margin:0">Estado: <strong id="canalEstado">Conferindo…</strong></p>
+        <button type="button" class="btn small" id="canalVerificar">🔄 Verificar credenciais</button>
+      </div>
+      <ul class="sys-checks" id="canalChecks"></ul>
+      <h4 style="margin:16px 0 4px">Chaves do Claude (MCP)</h4>
+      <p class="muted" id="mcpChaves" style="margin:0 0 6px"></p>
+      <div class="row wrap">
+        <button type="button" class="btn small" data-mcpkey="read">Gerar chave de consulta</button>
+        <button type="button" class="btn small" data-mcpkey="action">Gerar chave de ação</button>
+        <button type="button" class="btn small" data-mcprev="read">Revogar consulta</button>
+        <button type="button" class="btn small" data-mcprev="action">Revogar ação</button>
+      </div>
+      <p class="muted small-note">Endereço do MCP: este mesmo site, caminho /mcp. Gerar uma chave nova invalida a anterior. A chave aparece uma única vez; o servidor guarda apenas uma impressão digital dela.</p>
+      <h4 style="margin:16px 0 4px">Pedidos do Claude (MCP)</h4>
+      <div class="table-wrap"><table class="table" id="mcpPedidos"></table></div>
+      <p class="muted small-note">Somente leitura. A verificação consulta o provedor sem ligar o canal oficial e sem mexer na conexão atual do WhatsApp. Segredos nunca aparecem aqui: ficam nas variáveis de ambiente do servidor.</p>
     </div>
     <div class="pane hidden" id="paneSystem">
       <div class="row wrap" style="justify-content:space-between;align-items:center">

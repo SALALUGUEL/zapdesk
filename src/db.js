@@ -86,6 +86,7 @@ const DEFAULT_SETTINGS = {
   hours: JSON.stringify({ days: [1, 2, 3, 4, 5], start: '08:00', end: '18:00' }),
   timezone: 'America/Cuiaba',
   msg_after_hours: 'Nosso horário de atendimento é de segunda a sexta, das 8h às 18h. Recebemos sua mensagem e responderemos assim que possível.',
+  msg_handoff_closed: 'Nosso atendimento humano está fora do horário comercial. Sua mensagem foi registrada e será respondida no próximo dia útil.',
   closing_enabled: '1',
   rating_enabled: '1',
   msg_rating: 'Como você avalia o nosso atendimento? Responda com uma nota de *1* (ruim) a *5* (ótimo).',

@@ -1322,8 +1322,68 @@ function showPane(id) {
   if (id === 'paneLogins') loadLogins().catch((err) => alert(err.message));
   if (id === 'paneLgpd') loadLgpd().catch((err) => alert(err.message));
   if (id === 'paneWebchat') loadWebchat().catch((err) => alert(err.message));
+  if (id === 'paneCanal') loadCanal().catch((err) => alert(err.message));
   if (id === 'paneSystem') loadSystem().catch((err) => alert(err.message));
+  if (id === 'paneBot') loadEncaminhamento().catch((err) => alert(err.message));
 }
+
+// ---------------- canal oficial ----------------
+const fmtTs = (t) => (t ? fmtDT2(t) : '—');
+function renderCanal(c) {
+  $('#canalEstado').textContent = c.rotulo;
+  const li = (ic, t, d) => `<li><span class="sys-ic">${ic}</span><div><b>${esc(t)}</b><br><span class="muted">${esc(d)}</span></div></li>`;
+  const v = c.verificacao;
+  const rows = [
+    li(c.canal_ligado ? '🟢' : '⚪', 'Canal oficial', c.canal_ligado ? `Ligado (${c.provedor})` : 'Desligado: o WhatsApp segue pela conexão atual'),
+    li(c.faltando.length ? '🔴' : '🟢', 'Credenciais', c.faltando.length ? `Faltam variáveis: ${c.faltando.join(', ')}` : 'Todas as variáveis estão definidas'),
+    li(!v ? '⚪' : v.ok ? '🟢' : '🔴', 'Verificação no provedor', !v ? 'Ainda não verificado' : v.ok ? `OK${v.numero ? ' · ' + v.numero : ''}${v.qualidade ? ' · qualidade ' + v.qualidade : ''}${v.limite ? ' · ' + v.limite : ''}` : `Falhou: ${v.detalhe || v.tipo}`),
+    li(c.ultimo_webhook ? '🟢' : '🟡', 'Webhook', `Último evento: ${fmtTs(c.ultimo_webhook)}${c.webhook_url ? ' · URL cadastrada: ' + c.webhook_url : ''}`),
+    li(c.coexistence_visto ? '🟢' : '⚪', 'Coexistence', c.coexistence_visto ? `Evento do aplicativo recebido em ${fmtTs(c.coexistence_visto)}` : 'Nenhum evento do aplicativo recebido ainda'),
+    li('⚪', 'Histórico', c.historico ? `${c.historico}${c.historico_progresso ? ' (' + c.historico_progresso + '%)' : ''}` : 'Não recebido'),
+    li('⚪', 'Eventos nas últimas 24 h', Object.entries(c.eventos_24h).map(([k, n]) => `${k}: ${n}`).join(' · ') || 'nenhum'),
+  ];
+  $('#canalChecks').innerHTML = rows.join('');
+}
+async function loadPedidos() {
+  const r = await api('/api/mcp/aprovacoes');
+  const linha = (p) => {
+    const botoes = p.status === 'pendente'
+      ? '<button class="btn small" data-ap="' + p.id + '" data-d="aprovar">Aprovar</button> <button class="btn small" data-ap="' + p.id + '" data-d="recusar">Recusar</button>' : '';
+    return '<tr><td>' + fmtDT2(p.created_at) + '</td><td><small>' + esc(p.resumo) + '</small></td><td>' + esc(p.status) + '</td><td>' + botoes + '</td></tr>';
+  };
+  $('#mcpPedidos').innerHTML = r.length
+    ? '<thead><tr><th>Quando</th><th>Pedido</th><th>Situação</th><th></th></tr></thead><tbody>' + r.map(linha).join('') + '</tbody>'
+    : '<tbody><tr><td class="muted">Nenhum pedido.</td></tr></tbody>';
+  document.querySelectorAll('#mcpPedidos [data-ap]').forEach((b) => {
+    b.onclick = async () => {
+      try { await api('/api/mcp/aprovacoes/' + b.dataset.ap, { method: 'POST', body: { decisao: b.dataset.d } }); } catch (err) { alert(err.message); }
+      loadPedidos().catch(() => {});
+    };
+  });
+}
+async function loadChaves() {
+  const k = await api('/api/mcp/chaves');
+  const txt = (v, env) => (v ? 'ativa' + (env ? ' (definida no servidor)' : '') : 'não gerada');
+  $('#mcpChaves').textContent = 'Chave de consulta: ' + txt(k.read, k.origem_env.read) + ' · Chave de ação: ' + txt(k.action, k.origem_env.action);
+}
+document.querySelectorAll('[data-mcpkey]').forEach((b) => {
+  b.onclick = async () => {
+    if (!confirm('Gerar uma chave nova? A anterior deixa de funcionar.')) return;
+    try {
+      const r = await api('/api/mcp/chaves', { method: 'POST', body: { tipo: b.dataset.mcpkey } });
+      prompt('Copie a chave agora (não será mostrada de novo):', r.chave);
+      loadChaves().catch(() => {});
+    } catch (err) { alert(err.message); }
+  };
+});
+document.querySelectorAll('[data-mcprev]').forEach((b) => {
+  b.onclick = async () => {
+    if (!confirm('Revogar esta chave?')) return;
+    try { await api('/api/mcp/chaves', { method: 'POST', body: { acao: 'revogar', tipo: b.dataset.mcprev } }); loadChaves().catch(() => {}); } catch (err) { alert(err.message); }
+  };
+});
+async function loadCanal() { renderCanal(await api('/api/canal-oficial')); loadPedidos().catch(() => {}); loadChaves().catch(() => {}); }
+$('#canalVerificar').onclick = async () => { try { renderCanal(await api('/api/canal-oficial/verificar', { method: 'POST' })); } catch (err) { alert(err.message); } };
 
 // ---------------- saúde do sistema ----------------
 const SYS_ICON = { ok: '🟢', aviso: '🟡', erro: '🔴' };
@@ -1632,7 +1692,7 @@ function fillBot(s) {
   f.lunch_start.value = s.lunch_start || '12:00'; f.lunch_end.value = s.lunch_end || '13:00'; f.closing_warn_minutes.value = s.closing_warn_minutes ?? 15;
   $('#lunchNow').textContent = s.lunch_now ? '· agora: em horário de almoço' : '';
   f.wait_alert_minutes.value = s.wait_alert_minutes ?? 10;
-  for (const k of ['menu_text', 'msg_dept_chosen', 'msg_after_hours', 'msg_closing', 'msg_rating', 'msg_rating_thanks', 'msg_welcome', 'msg_lunch', 'msg_closing_warn']) f[k].value = s[k] || '';
+  for (const k of ['menu_text', 'msg_dept_chosen', 'msg_after_hours', 'msg_handoff_closed', 'msg_closing', 'msg_rating', 'msg_rating_thanks', 'msg_welcome', 'msg_lunch', 'msg_closing_warn']) f[k].value = s[k] || '';
   f.maint_destination.value = s.maint_destination || '';
   $('#maintGroups').innerHTML = (s.known_groups || []).map((g) => `<option value="${esc(g.id)}">${esc(g.name || g.id)}</option>`).join('');
   f.start.value = s.hours?.start || '08:00';
@@ -1642,21 +1702,27 @@ function fillBot(s) {
   renderDepts();
 }
 function renderDepts() {
-  $('#deptList').innerHTML = (state.departments || []).map((d) => `
+  const deps = state.departments || [];
+  $('#deptList').innerHTML = deps.map((d) => `
     <li><span class="num">${d.position}</span><input type="text" value="${esc(d.name)}" data-dept-name="${d.id}" />
       <label class="check"><input type="checkbox" data-dept-active="${d.id}" ${d.active ? 'checked' : ''}/> ativo</label>
-      <select data-dept-intake="${d.id}" title="O que acontece quando o cliente escolhe este setor"><option value="">Atendimento normal</option><option value="manutencao" ${d.intake === 'manutencao' ? 'selected' : ''}>Agendar manutenção</option></select></li>`).join('');
+      <select data-dept-intake="${d.id}" title="O que acontece quando o cliente escolhe este setor"><option value="">Atendimento normal</option><option value="manutencao" ${d.intake === 'manutencao' ? 'selected' : ''}>Agendar manutenção</option></select>
+      <select data-dept-parent="${d.id}" title="Em que tela do robô este setor aparece">
+        <option value="">Na primeira tela</option>
+        ${deps.filter((p) => p.id !== d.id && !p.parent_id).map((p) => `<option value="${p.id}" ${d.parent_id === p.id ? 'selected' : ''}>Dentro de ${esc(p.name)}</option>`).join('')}
+      </select></li>`).join('');
   updateMenuPreview();
 }
 function updateMenuPreview() {
-  const list = (state.departments || []).filter((d) => d.active).map((d) => `*${d.position}* - ${d.name}`).join('\n');
+  const list = (state.departments || []).filter((d) => d.active && !d.parent_id).map((d) => `*${d.position}* - ${d.name}`).join('\n');
   $('#menuPreview').innerHTML = fmt(`${$('#botForm').menu_text.value}\n\n${list}`);
 }
 $('#botForm').menu_text.addEventListener('input', updateMenuPreview);
 $('#deptList').addEventListener('change', (e) => action(async () => {
-  const id = e.target.dataset.deptName || e.target.dataset.deptActive || e.target.dataset.deptIntake;
+  const id = e.target.dataset.deptName || e.target.dataset.deptActive || e.target.dataset.deptIntake || e.target.dataset.deptParent;
   if (!id) return;
-  const body = e.target.dataset.deptName ? { name: e.target.value } : e.target.dataset.deptIntake ? { intake: e.target.value } : { active: e.target.checked };
+  const body = e.target.dataset.deptName ? { name: e.target.value } : e.target.dataset.deptIntake ? { intake: e.target.value }
+    : e.target.dataset.deptParent ? { parent_id: e.target.value ? Number(e.target.value) : null } : { active: e.target.checked };
   state.departments = await api(`/api/departments/${id}`, { method: 'PATCH', body });
   renderDepts();
 }));
@@ -1673,7 +1739,7 @@ $('#botForm').addEventListener('submit', (e) => action(async () => {
   await api('/api/settings', { method: 'PUT', body: {
     menu_enabled: f.menu_enabled.checked, hours_enabled: f.hours_enabled.checked, closing_enabled: f.closing_enabled.checked, rating_enabled: f.rating_enabled.checked,
     msg_rating: f.msg_rating.value, msg_rating_thanks: f.msg_rating_thanks.value, wait_alert_minutes: Number(f.wait_alert_minutes.value || 0),
-    menu_text: f.menu_text.value, msg_dept_chosen: f.msg_dept_chosen.value, msg_after_hours: f.msg_after_hours.value, msg_closing: f.msg_closing.value,
+    menu_text: f.menu_text.value, msg_dept_chosen: f.msg_dept_chosen.value, msg_after_hours: f.msg_after_hours.value, msg_handoff_closed: f.msg_handoff_closed.value, msg_closing: f.msg_closing.value,
     hours: { days: $$('#hoursDays input:checked').map((i) => Number(i.value)), start: f.start.value, end: f.end.value },
     welcome_enabled: f.welcome_enabled.checked, msg_welcome: f.msg_welcome.value,
     lunch_enabled: f.lunch_enabled.checked, lunch_start: f.lunch_start.value, lunch_end: f.lunch_end.value, msg_lunch: f.msg_lunch.value,
@@ -1685,6 +1751,70 @@ $('#botForm').addEventListener('submit', (e) => action(async () => {
   $('#botMsg').textContent = 'Salvo!';
   setTimeout(() => $('#botMsg').textContent = '', 2000);
 }));
+
+// ---------------- setores: grupo e responsável por setor, caixa de saída ----------------
+const encN = (e, k) => e.resumo?.[k] || 0;
+function rotuloCaixa(i, conectado) {
+  if (i.status === 'pendente') return conectado ? 'pendente: aguardando o envio' : 'pendente: aguardando a conexão do WhatsApp';
+  if (i.status === 'sem_destino') return 'sem grupo configurado: nada foi enviado';
+  if (i.status === 'enviado') return i.recibo ? 'enviada: o WhatsApp confirmou, aguardando o recibo de entrega' : 'enviada: aguardando a confirmação do WhatsApp';
+  if (i.status === 'entregue') return 'entregue: recibo do WhatsApp recebido';
+  return `falhou: ${i.ultimo_erro || 'motivo não informado'}`;
+}
+function renderEncaminhamento(e) {
+  $('#encStatus').innerHTML = `WhatsApp: ${e.conectado ? '<b>conectado</b> ✅' : '<b>desconectado</b> ❌ (as mensagens ficam pendentes até conectar)'} · pendentes: ${encN(e, 'pendente')} · enviadas: ${encN(e, 'enviado')} · entregues: ${encN(e, 'entregue')} · falhas: ${encN(e, 'falhou')} · sem grupo: ${encN(e, 'sem_destino')}`;
+  // Lista de grupos com o nome (o teclado do celular mostra o ID do grupo, por isso não usamos datalist)
+  const opcoesGrupo = (atual) => {
+    const lista = e.grupos.map((g) => ({ id: g.id, nome: g.name || g.id }));
+    if (atual && !lista.some((g) => g.id === atual)) lista.unshift({ id: atual, nome: `${atual} (não está na lista)` });
+    return '<option value="">— escolha o grupo —</option>' + lista.map((g) => `<option value="${esc(g.id)}"${g.id === atual ? ' selected' : ''}>${esc(g.nome)}</option>`).join('');
+  };
+  $('#encSetores').innerHTML = e.setores.map((s) => `
+    <li data-enc-setor="${s.id}"><span class="num">${s.position}</span> <b>${esc(s.name)}</b>${s.active ? '' : ' <span class="muted">(inativo)</span>'}
+      <div class="enc-campos">
+        <label>Prefixo <input name="prefixo" maxlength="4" size="5" value="${esc(s.prefixo || '')}" placeholder="COM" title="Começo do protocolo, ex.: COM-000001" /></label>
+        <label>Grupo do WhatsApp <select name="grupo_jid">${opcoesGrupo(s.grupo_jid)}</select></label>
+        <label>Responsável <input name="responsavel" maxlength="80" value="${esc(s.responsavel || '')}" /></label>
+        <label>Contato do responsável <input name="responsavel_contato" value="${esc(s.contato)}" placeholder="67 99999-0000" /></label>
+      </div>
+      <div class="row wrap">
+        <button type="button" class="btn small" data-enc-salvar="${s.id}">Salvar</button>
+        <button type="button" class="btn small" data-enc-teste="${s.id}" ${s.grupo_jid ? '' : 'disabled'}>Enviar teste ao grupo</button>
+        ${s.grupo_nome ? `<span class="muted small-note">Grupo: ${esc(s.grupo_nome)}</span>` : ''}
+      </div></li>`).join('');
+  $('#encCaixa').innerHTML = e.itens.length ? e.itens.map((i) => `
+    <li><div class="muted small-note">${new Date(i.criado_em * 1000).toLocaleString('pt-BR')} · ${esc(i.setor || 'sem setor')} · ${i.protocolo ? `<b>${esc(i.protocolo)}</b>` : 'sem protocolo'}</div>
+      <div>${esc(i.texto.slice(0, 200))}</div>
+      <div class="small-note">${esc(rotuloCaixa(i, e.conectado))}${i.tentativas ? ` · tentativas: ${i.tentativas}` : ''}</div>
+      ${i.status === 'falhou' ? `<button type="button" class="btn small" data-enc-reenviar="${i.id}">Reenviar</button>` : ''}</li>`).join('')
+    : '<li class="muted">Nada na caixa ainda.</li>';
+}
+async function loadEncaminhamento() { renderEncaminhamento(await api('/api/encaminhamento')); }
+$('#btnEncAtualizar').onclick = () => action(loadEncaminhamento);
+$('#encSetores').addEventListener('click', (ev) => {
+  const salvar = ev.target.closest('[data-enc-salvar]');
+  const teste = ev.target.closest('[data-enc-teste]');
+  if (salvar) action(async () => {
+    const li = salvar.closest('[data-enc-setor]');
+    const campo = (nome) => li.querySelector(`[name="${nome}"]`).value.trim();
+    renderEncaminhamento(await api(`/api/encaminhamento/setores/${salvar.dataset.encSalvar}`, { method: 'PUT', body: {
+      prefixo: campo('prefixo'), grupo_jid: campo('grupo_jid'), responsavel: campo('responsavel'), responsavel_contato: campo('responsavel_contato'),
+    } }));
+    $('#encMsg').textContent = 'Salvo!';
+    setTimeout(() => $('#encMsg').textContent = '', 2000);
+  });
+  if (teste) action(async () => {
+    if (!confirm('Mandar uma mensagem de teste para o grupo deste setor?')) return;
+    renderEncaminhamento(await api(`/api/encaminhamento/setores/${teste.dataset.encTeste}/teste`, { method: 'POST' }));
+  });
+});
+$('#encCaixa').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-enc-reenviar]');
+  if (b) action(async () => {
+    if (!confirm('Se a mensagem já tiver chegado ao grupo, ele vai receber de novo. Reenviar mesmo assim?')) return;
+    renderEncaminhamento(await api(`/api/encaminhamento/caixa/${b.dataset.encReenviar}/reenviar`, { method: 'POST' }));
+  });
+});
 
 // ---------------- backup ----------------
 async function renderBackup() {

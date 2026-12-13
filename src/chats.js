@@ -80,6 +80,27 @@ export function importHistoryMessage({ chatId, phone, name, message }) {
   return true;
 }
 
+/**
+ * Grupos em que a conta do ZapDesk está (a lista que o próprio WhatsApp manda, sem esperar mensagem).
+ * Entram como conversa fechada, para aparecerem no painel e na lista de grupos dos setores.
+ * Conversa que já existe mantém status e mensagens; o nome só muda se a equipe não tiver renomeado.
+ * Devolve quantos grupos são novos.
+ */
+export function registrarGrupos(grupos) {
+  const ins = db.prepare("INSERT OR IGNORE INTO chats (id, phone, name, status, last_at) VALUES (?, NULL, ?, 'fechada', 0)");
+  const ren = db.prepare('UPDATE chats SET name = ? WHERE id = ? AND name_locked = 0');
+  let novos = 0;
+  db.transaction(() => {
+    for (const [id, g] of Object.entries(grupos || {})) {
+      if (!id.endsWith('@g.us')) continue;
+      const nome = `👥 ${g?.subject || 'Grupo sem nome'}`;
+      if (ins.run(id, nome).changes > 0) novos++;
+      ren.run(nome, id);
+    }
+  })();
+  return novos;
+}
+
 /** Garante um atendimento aberto para a conversa (conversas antigas não tinham). */
 export function ensureTicket(chatId, ts = Math.floor(Date.now() / 1000)) {
   const open = db.prepare('SELECT id FROM tickets WHERE chat_id = ? AND closed_at IS NULL ORDER BY id DESC LIMIT 1').get(chatId);
@@ -132,11 +153,11 @@ export function recordMessage({ chatId, phone, name, incoming, message }) {
           status = CASE WHEN status = 'fechada' THEN 'fila' ELSE status END,
           assigned_to = CASE WHEN status = 'fechada' THEN NULL ELSE assigned_to END
         WHERE id = ?`).run(chatId);
-      const recent = message.ts > Date.now() / 1000 - 600; // ignora histórico antigo sincronizado
-      opened = recent && (created || before.status === 'fechada');
+      // Conversa nova ou fechada: qualquer mensagem do cliente abre o robô (o histórico sincronizado não passa por aqui)
+      opened = created || before.status === 'fechada';
       if (opened) {
-        // Volta ao início: cliente escolhe o setor de novo (se o menu estiver ligado)
-        const menu = getSetting('menu_enabled') === '1' && !chatId.endsWith('@g.us');
+        // Toda conversa nova ou reaberta começa pelo menu inicial do robô (grupos não usam o robô)
+        const menu = !chatId.endsWith('@g.us');
         db.prepare('UPDATE chats SET department_id = NULL, bot_state = ? WHERE id = ?').run(menu ? 'awaiting' : null, chatId);
         db.prepare('UPDATE tickets SET closed_at = ? WHERE chat_id = ? AND closed_at IS NULL').run(message.ts, chatId);
         db.prepare('INSERT INTO tickets (chat_id, opened_at) VALUES (?, ?)').run(chatId, message.ts);

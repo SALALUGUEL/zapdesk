@@ -44,6 +44,16 @@ migration('016_manutencao_cliente', (d) => {
   d.exec('CREATE INDEX IF NOT EXISTS idx_maintenance_customer ON maintenance_requests (customer_id)');
 });
 
+// O agendamento fica dentro de um setor do menu principal (departments.parent_id), na segunda tela dele, e não na primeira.
+// Na primeira vez, vai para dentro do setor de frota, se houver um só ativo com esse nome. Depois disso, quem escolhe é o administrador.
+migration('017_setor_dentro_de', (d) => {
+  if (!hasColumn('departments', 'parent_id')) d.exec('ALTER TABLE departments ADD COLUMN parent_id INTEGER');
+  const manut = d.prepare('SELECT id FROM departments WHERE intake = ? AND parent_id IS NULL').get(INTAKE_MANUTENCAO);
+  if (!manut) return;
+  const frotas = d.prepare("SELECT id FROM departments WHERE parent_id IS NULL AND active = 1 AND id != ? AND LOWER(name) LIKE '%frota%'").all(manut.id);
+  if (frotas.length === 1) d.prepare('UPDATE departments SET parent_id = ? WHERE id = ?').run(frotas[0].id, manut.id);
+});
+
 // LGPD: ao anonimizar o cliente, a solicitação perde o que identifica a pessoa (nome, telefone, local, texto livre
 // e o vínculo com a conversa, que tem o número). Ficam protocolo, categoria, placa e km: histórico do veículo.
 anonymizeHooks.push((_companyId, customerId) => {
@@ -207,18 +217,20 @@ export function createManutencao({ send, note, update, queue, menu, forward, cli
     return true;
   }
 
-  async function encaminharAtendente(chat, estado) {
+  // quatro respostas que o robô não entende: a conversa não vai para a equipe, volta para o menu do robô
+  async function voltarAoMenu(chat, estado) {
     limpar(chat.id);
     const coletado = Object.entries(estado.dados).map(([k, v]) => `${k}: ${v}`).join(' · ') || 'nada';
-    queue(chat.id, estado.deptId);
-    note(chat.id, `Agendamento de manutenção não concluído (parou em "${estado.passo}" após várias tentativas). Dados coletados: ${coletado}`);
-    await send(chat.id, 'Vou encaminhar você para um atendente. Aguarde um momento, por favor.');
+    update(chat.id, { bot_state: 'awaiting', department_id: null, status: 'fila', assigned_to: null });
+    note(chat.id, `Agendamento de manutenção interrompido (parou em "${estado.passo}" após várias tentativas). Dados coletados: ${coletado}`);
+    await send(chat.id, 'Não consegui entender as suas respostas, então vou voltar ao menu. Se quiser, escolha a opção de manutenção de novo.');
+    await menu(chat.id);
     return true;
   }
 
   async function errar(chat, estado, ctx) {
     estado.erros += 1;
-    if (estado.erros >= 4) return encaminharAtendente(chat, estado);
+    if (estado.erros >= 4) return voltarAoMenu(chat, estado);
     gravar(chat.id, estado);
     await send(chat.id, dica(estado.passo, ctx));
     return true;

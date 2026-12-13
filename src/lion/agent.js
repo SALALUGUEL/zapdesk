@@ -85,9 +85,10 @@ const T = {
     : 'Qual a *data e o horário de retirada*? E até quando você vai ficar com o carro?'),
   pastDate: 'Essa data de retirada já passou. 🙂 Qual a *data e o horário de retirada*?',
   badPeriod: 'A devolução precisa ser depois da retirada. Pode me dizer de novo as datas de *retirada* e *devolução*?',
-  tooLong: 'Para períodos acima de 90 dias, um atendente prepara uma proposta especial. Vou chamar alguém para você. 🙂',
+  tooLong: 'Para períodos acima de 90 dias, a cotação automática não atende. Veja as opções do menu para continuar. 🙂',
   handoff: 'Certo! Vou chamar um de nossos atendentes para continuar com você. Aguarde um momento, por favor. 🙂',
-  confused: 'Desculpe, não consegui entender. Vou chamar um atendente para te ajudar. Aguarde um momento, por favor.',
+  confused: 'Desculpe, não consegui entender. Veja as opções do menu para continuar. 🙂',
+  longa: 'Vamos recomeçar pelo menu para facilitar o atendimento. 🙂',
   media: 'Por enquanto eu só consigo ler mensagens de *texto*. 🙂 Pode escrever as datas de retirada e devolução? Ou digite *ATENDENTE* para falar com uma pessoa.',
 };
 
@@ -163,9 +164,10 @@ const HUMAN = /\b(atendente|humano|pessoa|falar com voc[eê]s|reclama[cç][aã]o
  *  note(chatId, text)  — nota interna na conversa
  *  aiOn()              — a IA está configurada?
  *  hold(chatId, deptId) — conversa fica com o Lion (fora da fila e sem alerta de espera)
- *  release(chatId)     — devolve a conversa para a fila do setor e avisa a equipe
+ *  release(chatId)     — devolve a conversa para a fila do setor e avisa a equipe (só quando o cliente pede um atendente ou a cotação foi criada)
+ *  menu(chatId)        — volta para o menu do robô quando o Lion não consegue seguir (o cliente continua com o robô)
  */
-export function createLion({ send, extract, note, aiOn, hold = () => {}, release = () => {} }) {
+export function createLion({ send, extract, note, aiOn, hold = () => {}, release = () => {}, menu = () => {} }) {
   // Uma mensagem por vez em cada conversa: a IA demora, e sem fila duas mensagens podiam criar dois pedidos.
   const filas = new Map();
   function emFila(chatId, tarefa) {
@@ -183,12 +185,21 @@ export function createLion({ send, extract, note, aiOn, hold = () => {}, release
     try { await send(chatId, text); } catch (err) { console.error('Lion: falha ao enviar:', err.message); }
   };
 
+  /** Sai do Lion e volta para o menu do robô. Nada vai para a equipe: o robô continua com o cliente. */
+  const voltarMenu = async (chat, text, why) => {
+    endSession(chat.id);
+    note(chat.id, `🦁 Lion voltou ao menu do robô${why ? ` (${why})` : ''}`);
+    try { if (text) await send(chat.id, text); } catch (err) { console.error('Lion: falha ao enviar:', err.message); }
+    try { await menu(chat.id); } catch (err) { console.error('Lion: falha ao voltar ao menu:', err.message); }
+    return true;
+  };
+
   /** Mostra as opções disponíveis (ou passa para um atendente, se não há nenhuma). */
   async function offerOptions(chat, s, intro = null) {
     const st = s.state;
     const km = st.km || lionSettings().default_km;
     st.options = vehicleOptions(s.company_id, st, km);
-    if (!st.options.length) { await handoff(chat.id, 'Vou pedir para um atendente montar a sua cotação. Aguarde um momento, por favor. 🙂', 'sem veículo disponível nas datas'); return true; }
+    if (!st.options.length) return voltarMenu(chat, 'Não encontrei veículo disponível nessas datas. Veja as opções do menu para continuar. 🙂', 'sem veículo disponível nas datas');
     s.step = 'veiculo'; saveSession(s);
     const days = st.options[0].days;
     await send(chat.id, [
@@ -230,16 +241,16 @@ export function createLion({ send, extract, note, aiOn, hold = () => {}, release
   }
   async function handleNow(chat, message) {
     const s = getSession(chat.id);
-    if (!s) { if (chat.bot_state === 'lion') release(chat.id); return false; } // sessão perdida: não deixa a conversa sumir da fila
+    if (!s) { if (chat.bot_state === 'lion') return voltarMenu(chat, null, 'sessão perdida'); return false; } // sessão perdida: o robô retoma pelo menu
     if (chat.bot_state !== 'lion') { endSession(chat.id); return false; } // conversa reaberta ou mudou de mãos
     // Atendente assumiu, conversa fechou ou ficou parada: o Lion sai sem falar nada
     if (chat.assigned_to || chat.status === 'fechada') { endSession(chat.id); return false; }
-    if (nowS() - s.updated_at > IDLE_SECONDS || !lionSettings().enabled) { endSession(chat.id); release(chat.id); return false; }
+    if (nowS() - s.updated_at > IDLE_SECONDS || !lionSettings().enabled) return voltarMenu(chat, null, nowS() - s.updated_at > IDLE_SECONDS ? 'conversa parada' : 'Lion desligado');
     const body = String(message.body || '').trim();
     if (message.type !== 'text' || !body) { await send(chat.id, T.media); return true; }
     if (/^\s*atendente\s*$/i.test(body) || (HUMAN.test(body) && body.length < 80)) { await handoff(chat.id, T.handoff, 'pedido do cliente'); return true; }
     s.turns += 1;
-    if (s.turns > MAX_TURNS) { await handoff(chat.id, T.handoff, 'conversa longa'); return true; }
+    if (s.turns > MAX_TURNS) return voltarMenu(chat, T.longa, 'conversa longa');
     const st = s.state;
     const protections = listProtections(s.company_id);
 
@@ -271,7 +282,7 @@ export function createLion({ send, extract, note, aiOn, hold = () => {}, release
       if (!st.start_at || !st.end_at) { s.step = 'datas'; saveSession(s); await send(chat.id, T.askDates(st)); return true; }
       if (st.start_at < nowS() - 3600) { st.start_at = null; s.step = 'datas'; saveSession(s); await send(chat.id, T.pastDate); return true; }
       if (st.end_at <= st.start_at) { st.end_at = null; s.step = 'datas'; saveSession(s); await send(chat.id, T.badPeriod); return true; }
-      if (st.end_at - st.start_at > 90 * 86400) { await handoff(chat.id, T.tooLong, 'período longo'); return true; }
+      if (st.end_at - st.start_at > 90 * 86400) return voltarMenu(chat, T.tooLong, 'período longo');
       const km = st.km || lionSettings().default_km;
 
       // 2) veículo: só categorias com carro livre no período
@@ -296,8 +307,7 @@ export function createLion({ send, extract, note, aiOn, hold = () => {}, release
       return true;
     } catch (err) {
       console.error('Lion:', err.message);
-      await handoff(chat.id, T.confused, 'erro: ' + String(err.message).slice(0, 80));
-      return true;
+      return voltarMenu(chat, T.confused, 'erro: ' + String(err.message).slice(0, 80));
     }
   }
 

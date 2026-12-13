@@ -1,6 +1,6 @@
 import { db, getSetting, setSetting } from './db.js';
 import { bus } from './chats.js';
-import * as wa from './whatsapp.js';
+import * as wa from './wa/index.js';
 import * as ai from './ai.js';
 import { isOpenNow } from './bot.js';
 

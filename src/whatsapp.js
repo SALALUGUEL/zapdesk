@@ -19,10 +19,11 @@ import pino from 'pino';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATA_DIR, getSetting } from './db.js';
-import { bus, recordMessage, importHistoryMessage } from './chats.js';
+import { bus, recordMessage, importHistoryMessage, registrarGrupos } from './chats.js';
 import { isWebChat, webSend } from './webchat.js';
 import { db } from './db.js';
 import { useSafeAuthState } from './wa-auth.js';
+import { registroSaude, hooksDeLog } from './saude-whatsapp.js';
 
 const AUTH_DIR = path.join(DATA_DIR, 'whatsapp-auth');
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -30,7 +31,7 @@ const MEDIA_DIR = path.join(DATA_DIR, 'media');
 const PROXY = process.env.HTTPS_PROXY || process.env.https_proxy;
 const proxyAgent = PROXY ? new HttpsProxyAgent(PROXY) : undefined; // conexão do WhatsApp
 if (PROXY) setGlobalDispatcher(new EnvHttpProxyAgent()); // download/envio de fotos, áudios e arquivos
-const logger = pino({ level: process.env.WA_LOG_LEVEL || 'warn' });
+const logger = pino({ level: process.env.WA_LOG_LEVEL || 'warn', hooks: hooksDeLog(registroSaude) }); // conta falhas de descriptografia (relatório de saúde)
 
 let sock = null;
 let state = { status: 'desconectado', qr: null, me: null };
@@ -99,7 +100,8 @@ function retireAuth() {
   for (const f of olds.slice(0, -3)) fs.rmSync(path.join(parent, f), { recursive: true, force: true });
 }
 
-function markStatus(id, status) {
+export function markStatus(id, status) {
+  bus.emit('wa:ack', { id, status }); // recibo para a caixa de saída (src/encaminhamento.js)
   const row = db.prepare('SELECT chat_id, status FROM messages WHERE id = ? AND from_me = 1').get(id);
   if (!row || (row.status || 0) >= status) return;
   db.prepare('UPDATE messages SET status = ?, send_error = NULL WHERE id = ?').run(status, id);
@@ -112,7 +114,8 @@ const SEND_ERRORS = {
   403: 'sem permissão para mandar para este contato/grupo',
   404: 'contato não encontrado no WhatsApp',
 };
-function markSendError(id, code) {
+export function markSendError(id, code) {
+  bus.emit('wa:ack', { id, status: -1, code }); // recusa: a caixa de saída decide se tenta de novo
   const row = db.prepare('SELECT chat_id, status FROM messages WHERE id = ? AND from_me = 1').get(id);
   if (!row || (row.status || 0) >= 3) return; // já foi entregue: ignora
   const msg = `${SEND_ERRORS[code] || 'o WhatsApp não aceitou a mensagem'}${code ? ` (código ${code})` : ''}`;
@@ -163,10 +166,12 @@ export async function startWhatsApp() {
     }
     if (u.connection === 'open') {
       setState({ status: 'conectado', qr: null, me: sock.user?.id?.split(':')[0] || null });
+      registroSaude.abriu();
       authStore.backupCreds().catch((err) => logger.warn({ err }, 'falha ao copiar a sessão'));
-      // Depois de reiniciar, manda a chave dos grupos de novo para todos (quem trocou de celular volta a receber)
+      // Depois de reiniciar, manda a chave dos grupos de novo para todos (quem trocou de celular volta a receber).
+      // A mesma lista de grupos vai para o painel e para Setores (sincronizarGrupos).
       try {
-        const groups = Object.keys(await sock.groupFetchAllParticipating());
+        const groups = Object.keys((await sincronizarGrupos()) || {});
         if (groups.length) await sock.authState.keys.set({ 'sender-key-memory': Object.fromEntries(groups.map((g) => [g, null])) });
       } catch (err) { logger.warn({ err }, 'falha ao renovar chaves dos grupos'); }
     }
@@ -174,6 +179,7 @@ export async function startWhatsApp() {
       if (stopping) return; // servidor desligando: não reconecta
       const code = u.lastDisconnect?.error?.output?.statusCode;
       const lastClose = { code: code || null, reason: CLOSE_REASON[code] || u.lastDisconnect?.error?.message || 'desconhecido', at: Math.floor(Date.now() / 1000) };
+      registroSaude.queda(lastClose);
       logger.warn({ code, err: u.lastDisconnect?.error?.message }, 'WhatsApp desconectou');
       await authStore.flush().catch(() => {});
       if (code === DisconnectReason.loggedOut) {
@@ -470,6 +476,22 @@ async function groupName(jid) {
   }
   return groupNames.get(jid);
 }
+
+/**
+ * Lista os grupos da conta direto do WhatsApp e grava no painel e na lista dos setores.
+ * Não espera mensagem chegar: antes, um grupo só aparecia depois da primeira mensagem que o ZapDesk conseguia ler.
+ */
+export async function sincronizarGrupos() {
+  if (!sock || state.status !== 'conectado') return null;
+  const grupos = await sock.groupFetchAllParticipating();
+  for (const [jid, g] of Object.entries(grupos || {})) groupNames.set(jid, `👥 ${g?.subject || 'Grupo sem nome'}`);
+  registrarGrupos(grupos);
+  return grupos;
+}
+// A lista também se atualiza sozinha a cada hora (grupo novo em que a conta entrou, grupo renomeado)
+setInterval(() => {
+  sincronizarGrupos().catch((err) => logger.warn({ err: err?.message }, 'não deu para atualizar a lista de grupos'));
+}, 60 * 60 * 1000).unref();
 
 function requireConnected() {
   if (!sock || state.status !== 'conectado') throw new Error('WhatsApp não está conectado');

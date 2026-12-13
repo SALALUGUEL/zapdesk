@@ -14,7 +14,7 @@ import { anonymizeHooks } from '../crm/hooks.js';
 import { digits, isCpf, isCnpj, normPhone, isEmail, isoDate, ValidationError } from '../core/validate.js';
 import { encrypt, decrypt, sniffMime } from '../crm/documents.js';
 
-migration('017_portal', (d) => {
+migration('022_portal', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS portal_accounts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     company_id INTEGER NOT NULL,
