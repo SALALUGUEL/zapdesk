@@ -1,5 +1,12 @@
 # Site aluguenasal.com.br: migração da Locaweb para o servidor do ZapDesk
 
+**Situação em 13/12/2026:** no ar no servidor do ZapDesk, com HTTPS (Let's Encrypt).
+- Fase 1 e fase 2 rodadas pelo terminal do navegador do hPanel, com `deploy/no-servidor.sh`.
+- No painel DNS da Locaweb (painel-dns.locaweb.com.br), só o registro A `.` foi trocado de 187.45.193.219 para 189.24.41.14. `www` é CNAME do domínio principal. MX e os registros de e-mail continuam na Locaweb.
+- Sem o Mac, tudo pode ser feito pelo terminal do navegador do hPanel:
+  `curl -fsSL https://raw.githubusercontent.com/SALALUGUEL/zapdesk/claude/compassionate-meitner-msxhq6/site-aluguenasal/deploy/no-servidor.sh | bash -s <modo>`
+  (modos: `diagnostico`, `arquivos`, `fase1`, `fase2`, `desfazer`).
+
 Site estático (HTML, CSS e JS, sem banco de dados) com três páginas: Início, Institucional e Reservar. Os formulários abrem o WhatsApp (65) 3626-1030 com a mensagem pronta. O número fica em `html/assets/js/site.js`.
 
 ## Onde fica
@@ -82,12 +89,14 @@ Só os arquivos mudam; o Caddy e o ZapDesk não são tocados.
 
 ## Locaweb: o que pode e o que não pode cancelar
 
-- **Pode cancelar (depois do checklist OK e de alguns dias de folga):** só a **hospedagem de sites** (plano de hospedagem do `www`).
+- **Atenção:** na Central do Cliente da Locaweb não aparece produto de e-mail separado. O e-mail @aluguenasal.com.br vem **dentro do plano "Hospedagem I"** (usuário `aluguenasal`). Por isso, **não dá para cancelar a hospedagem** sem antes levar o e-mail para outro provedor (veja abaixo).
+- **Pode cancelar já:** nada é obrigatório. O "Criador de Sites" pode ser cancelado se não for usado para outro domínio (confira antes).
 - **Precisa ficar:**
   - o **e-mail** (MX `mx.core.locaweb.com.br` e os demais; as caixas @aluguenasal.com.br estão lá);
   - o **DNS** (os servidores `ns1/ns2/ns3.locaweb.com.br` respondem por todo o domínio);
-  - o **registro do domínio**, se for feito pela Locaweb (confira se o domínio está no Registro.br em nome da SAL).
-- Antes de cancelar a hospedagem, confira se o DNS e o e-mail não estão no mesmo plano. Em alguns planos da Locaweb a "Zona DNS" vem com a hospedagem. Peça por escrito ao suporte da Locaweb: "cancelar só a hospedagem de sites, mantendo e-mail e DNS".
+  - o **registro do domínio**, que é feito pela Locaweb e vence em **03/09/2027**: renove antes;
+  - a **Hospedagem de Sites**, enquanto o e-mail estiver nela.
+- O endereço `ftp.aluguenasal.com.br` passou a apontar para o servidor novo (é CNAME do domínio principal). O FTP antigo da Locaweb continua em `ftp.aluguenasal.hospedagemdesites.ws`.
 
 ### Para sair totalmente da Locaweb depois (opcional)
 
