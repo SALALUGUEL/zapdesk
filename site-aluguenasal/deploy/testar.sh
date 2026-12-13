@@ -10,6 +10,12 @@ confere() { # descrição, esperado (regex), comando...
   local r; r=$("$@" 2>&1 | tr -d '\r')
   if echo "$r" | grep -qE "$esperado"; then echo "  OK    $desc"; ok=$((ok+1)); else echo "  FALHA $desc"; echo "        $(echo "$r" | head -3 | tr '\n' ' ')"; ruim=$((ruim+1)); fi
 }
+# Consulta DNS: usa dig se existir; senão pergunta ao DNS público do Google por HTTPS
+dns() {
+  if command -v dig >/dev/null; then dig +short "$1" "$2"
+  else curl -s --max-time 15 "https://dns.google/resolve?name=$1&type=$2" | grep -o '"data": *"[^"]*"' | sed 's/.*: *"//; s/"$//'
+  fi
+}
 cabecalho() { curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$@"; }
 
 if [ "$MODO" = "antes" ]; then
@@ -23,8 +29,8 @@ if [ "$MODO" = "antes" ]; then
   confere "conteúdo é o site novo"               'Liberte-se'                          curl -sS --max-time 20 "${R[@]}" http://www.aluguenasal.com.br/
 else
   echo "Teste pelo DNS público:"
-  confere "DNS de aluguenasal.com.br aponta para $IP"     "^$IP$"   dig +short aluguenasal.com.br A
-  confere "DNS de www aponta para $IP"                     "$IP"     dig +short www.aluguenasal.com.br A
+  confere "DNS de aluguenasal.com.br aponta para $IP"     "^$IP$"   dns aluguenasal.com.br A
+  confere "DNS de www aponta para $IP"                     "$IP"     dns www.aluguenasal.com.br A
   confere "https://www abre com cadeado (200)"             '^200'    cabecalho https://www.aluguenasal.com.br/
   confere "https://aluguenasal.com.br vai para o www"      '^30[18] https://www\.aluguenasal\.com\.br/' cabecalho https://aluguenasal.com.br/
   confere "http://www vai para https"                      '^30[18] https://www\.aluguenasal\.com\.br/' cabecalho http://www.aluguenasal.com.br/
@@ -33,6 +39,6 @@ else
 fi
 echo "Serviços que NÃO podem mudar:"
 confere "ZapDesk responde (atendimento.aluguenasal.com.br)" '^200' cabecalho https://atendimento.aluguenasal.com.br/healthz
-confere "MX continua na Locaweb"                         'locaweb' dig +short aluguenasal.com.br MX
+confere "MX continua na Locaweb"                         'locaweb' dns aluguenasal.com.br MX
 echo "Resultado: $ok OK, $ruim com falha."
 [ "$ruim" = 0 ]

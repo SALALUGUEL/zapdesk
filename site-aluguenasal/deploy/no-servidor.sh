@@ -38,7 +38,7 @@ backup_locaweb() {
       for s in www autodiscover autoconfig mail smtp pop imap webmail _dmarc default._domainkey atendimento novo; do
         echo "== $s"; dig +short "$s.aluguenasal.com.br"; done; } > "$dest/dns-atual.txt" 2>&1
   fi
-  ( cd "$dest" && wget -q --mirror --page-requisites --adjust-extension --convert-links --no-parent \
+  ( cd "$dest" && timeout 300 wget -q --mirror --page-requisites --adjust-extension --convert-links --no-parent \
       -e robots=off --wait=0.2 --timeout=20 --tries=2 http://www.aluguenasal.com.br/ ) || true
   echo "Backup: $(du -sh "$dest" | cut -f1)"
 }
