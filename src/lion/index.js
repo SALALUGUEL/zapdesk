@@ -12,6 +12,7 @@ import '../contracts/store.js';  // 009, 010
 import './suggested-prices.js';  // 011
 import './dashboard.js';         // 012
 import './estado.js';            // 020
+import '../mcp/schema.js';       // 021
 import { sweepExpired } from './reservations.js';
 
 try {

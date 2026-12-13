@@ -1339,7 +1339,24 @@ function renderCanal(c) {
   ];
   $('#canalChecks').innerHTML = rows.join('');
 }
-async function loadCanal() { renderCanal(await api('/api/canal-oficial')); }
+async function loadPedidos() {
+  const r = await api('/api/mcp/aprovacoes');
+  const linha = (p) => {
+    const botoes = p.status === 'pendente'
+      ? '<button class="btn small" data-ap="' + p.id + '" data-d="aprovar">Aprovar</button> <button class="btn small" data-ap="' + p.id + '" data-d="recusar">Recusar</button>' : '';
+    return '<tr><td>' + fmtDT2(p.created_at) + '</td><td><small>' + esc(p.resumo) + '</small></td><td>' + esc(p.status) + '</td><td>' + botoes + '</td></tr>';
+  };
+  $('#mcpPedidos').innerHTML = r.length
+    ? '<thead><tr><th>Quando</th><th>Pedido</th><th>Situação</th><th></th></tr></thead><tbody>' + r.map(linha).join('') + '</tbody>'
+    : '<tbody><tr><td class="muted">Nenhum pedido.</td></tr></tbody>';
+  document.querySelectorAll('#mcpPedidos [data-ap]').forEach((b) => {
+    b.onclick = async () => {
+      try { await api('/api/mcp/aprovacoes/' + b.dataset.ap, { method: 'POST', body: { decisao: b.dataset.d } }); } catch (err) { alert(err.message); }
+      loadPedidos().catch(() => {});
+    };
+  });
+}
+async function loadCanal() { renderCanal(await api('/api/canal-oficial')); loadPedidos().catch(() => {}); }
 $('#canalVerificar').onclick = async () => { try { renderCanal(await api('/api/canal-oficial/verificar', { method: 'POST' })); } catch (err) { alert(err.message); } };
 
 // ---------------- saúde do sistema ----------------

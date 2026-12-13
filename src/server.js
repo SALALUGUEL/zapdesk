@@ -14,6 +14,7 @@ import * as wa from './wa/index.js';
 import * as waCloud from './wa/cloud.js';
 import { canalStatus } from './wa/status.js';
 import { aiInfo, pauseAI, resumeAI } from './lion/estado.js';
+import { createMcpRouter, listApprovals, decideApproval } from './mcp/server.js';
 import { createWebhookRouter } from './wa/webhook.js';
 import * as ai from './ai.js';
 import * as push from './push.js';
@@ -62,6 +63,7 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '1mb', verify: (req, res, buf) => { if (req.url.startsWith('/api/payments/webhook/') || req.url.startsWith('/webhooks/whatsapp')) req.rawBody = Buffer.from(buf); } }));
 // WhatsApp oficial (Meta): público, conferido por assinatura, desligado enquanto o provedor ativo for o Baileys
 app.use('/webhooks/whatsapp', createWebhookRouter());
+app.use('/mcp', createMcpRouter()); // desligado (404) até existir uma chave ZAPDESK_MCP_*_TOKEN
 
 // ---------- proteção contra pedidos vindos de outros sites (CSRF) ----------
 // Pedidos que alteram dados (POST/PUT/PATCH/DELETE) em /api só são aceitos se
@@ -800,6 +802,11 @@ app.get('/healthz', (req, res) => {
   try { db.prepare('SELECT 1').get(); res.set('Cache-Control', 'no-store').json({ ok: true }); } catch { res.status(503).json({ ok: false }); }
 });
 // Canal oficial do WhatsApp: estado e verificação de credenciais (somente leitura; não liga nada e não mostra segredos)
+// Pedidos de ação feitos pelo Claude (MCP): um administrador aprova ou recusa
+app.get('/api/mcp/aprovacoes', auth, admin, (req, res) => res.json(listApprovals()));
+app.post('/api/mcp/aprovacoes/:id', auth, admin, wrap(async (req, res) => {
+  res.json(await decideApproval(req.params.id, req.body.decisao === 'aprovar', req.user.name));
+}));
 app.get('/api/canal-oficial', auth, admin, (req, res) => res.json(canalStatus()));
 app.post('/api/canal-oficial/verificar', auth, admin, wrap(async (req, res) => {
   const prov = getSetting('wa_provider') === 'd360' ? 'd360' : 'meta';
