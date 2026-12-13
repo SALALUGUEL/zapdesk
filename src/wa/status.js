@@ -19,6 +19,14 @@ export const ESTADOS = {
   sincronizacao_pendente: 'Sincronização pendente',
 };
 
+/** Perfil que o painel acompanha: o ligado em wa_provider; senão o que tem mais credenciais cadastradas (empate: Telnyx). */
+export function perfilAlvo() {
+  const p = getSetting('wa_provider');
+  if (p === 'meta' || p === 'd360' || p === 'telnyx') return p;
+  const feitas = { telnyx: telnyx.REQUIRED_ENV.filter((k) => cred(k)).length, d360: cloud.REQUIRED_ENV.d360.filter((k) => cred(k)).length, meta: cloud.REQUIRED_ENV.meta.filter((k) => cred(k)).length };
+  return ['telnyx', 'd360', 'meta'].reduce((a, b) => (feitas[b] > feitas[a] ? b : a));
+}
+
 const num = (k) => Number(getSetting(k)) || 0;
 
 export function contadores24h() {
@@ -32,7 +40,7 @@ export function contadores24h() {
  */
 export function canalStatus(verificacao) {
   const provider = getSetting('wa_provider');
-  const id = provider === 'd360' ? 'd360' : provider === 'telnyx' ? 'telnyx' : 'meta';
+  const id = perfilAlvo();
   const ativo = provider === 'meta' || provider === 'd360' || provider === 'telnyx';
   const mod = id === 'telnyx' ? telnyx : cloud;
   const faltando = id === 'telnyx' ? telnyx.missingConfig() : cloud.missingConfig(id);

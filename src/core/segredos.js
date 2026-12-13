@@ -8,9 +8,9 @@ import { db, DATA_DIR, getSetting, setSetting } from '../db.js';
 // para o log. A chave mestra vem de ZAPDESK_SECRET_KEY ou de um arquivo 0600 criado em data/.
 
 export const NOMES = [
+  'TELNYX_API_KEY', 'TELNYX_WHATSAPP_NUMBER', 'TELNYX_PUBLIC_KEY', 'PUBLIC_URL', 'TELNYX_WABA_ID',
   'WA_META_ACCESS_TOKEN', 'WA_META_PHONE_NUMBER_ID', 'WA_META_WABA_ID', 'WA_META_APP_SECRET', 'WA_META_VERIFY_TOKEN',
   'WA_D360_API_KEY', 'WA_D360_WEBHOOK_SECRET',
-  'TELNYX_API_KEY', 'TELNYX_PUBLIC_KEY', 'TELNYX_WHATSAPP_NUMBER', 'TELNYX_WABA_ID', 'PUBLIC_URL',
 ];
 const PUBLICOS = new Set(['PUBLIC_URL', 'TELNYX_WHATSAPP_NUMBER']); // não são segredos: a tela pode mostrá-los
 

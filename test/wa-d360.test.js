@@ -187,10 +187,14 @@ test('estados do canal: só afirma o que os fatos sustentam', async () => {
   setSetting('wa_provider', '');
   setSetting('wa_webhook_last_at', ''); setSetting('wa_coexistence_seen_at', ''); setSetting('wa_history_status', '');
   try {
-    // sem nenhuma credencial do perfil meta: aguardando configuração, com os NOMES do que falta
+    // nenhuma credencial cadastrada e canal desligado: o painel acompanha a Telnyx (padrão) e lista os NOMES do que falta
+    const d360 = { k: process.env.WA_D360_API_KEY, w: process.env.WA_D360_WEBHOOK_SECRET };
+    delete process.env.WA_D360_API_KEY; delete process.env.WA_D360_WEBHOOK_SECRET;
     let s = status.canalStatus();
+    process.env.WA_D360_API_KEY = d360.k; process.env.WA_D360_WEBHOOK_SECRET = d360.w;
     assert.equal(s.estado, 'aguardando_configuracao');
-    assert.ok(s.faltando.includes('WA_META_ACCESS_TOKEN'));
+    assert.equal(s.provedor, 'telnyx');
+    assert.ok(s.faltando.includes('TELNYX_API_KEY'));
     assert.ok(!JSON.stringify(s).includes(KEY), 'nenhum segredo no resultado');
 
     setSetting('wa_provider', 'd360');
