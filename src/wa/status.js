@@ -1,0 +1,67 @@
+import { db, getSetting } from '../db.js';
+import * as cloud from './cloud.js';
+
+// Estado do canal oficial do WhatsApp (somente leitura). Nada aqui liga, desliga ou troca o provedor.
+// Regra: nunca declarar um estado que os fatos não sustentam. "Coexistence ativo" só aparece depois de
+// o webhook ter recebido de fato um evento próprio da Coexistence (eco do app, contatos ou histórico).
+
+export const ESTADOS = {
+  nao_conectado: 'Não conectado',
+  aguardando_configuracao: 'Aguardando configuração',
+  aguardando_autorizacao_meta: 'Aguardando autorização Meta',
+  conectado: 'Conectado',
+  coexistence_ativo: 'Coexistence ativo',
+  erro_autenticacao: 'Erro de autenticação',
+  webhook_indisponivel: 'Webhook indisponível',
+  token_expirado: 'Token expirado',
+  sincronizacao_pendente: 'Sincronização pendente',
+};
+
+const num = (k) => Number(getSetting(k)) || 0;
+
+export function contadores24h() {
+  const since = Math.floor(Date.now() / 1000) - 86400;
+  const rows = db.prepare('SELECT kind, COUNT(*) n FROM wa_webhook_events WHERE received_at >= ? GROUP BY kind').all(since);
+  return Object.fromEntries(rows.map((r) => [r.kind, r.n]));
+}
+
+/**
+ * @param {object} [verificacao] resultado de cloud.check() (opcional). Sem ele, usa o último que o start() guardou.
+ */
+export function canalStatus(verificacao) {
+  const provider = getSetting('wa_provider');
+  const id = provider === 'd360' ? 'd360' : 'meta';
+  const ativo = provider === 'meta' || provider === 'd360';
+  const faltando = cloud.missingConfig(id);
+  const last = verificacao || cloud.getState().check || null;
+  const webhookEm = num('wa_webhook_last_at');
+  const coexEm = num('wa_coexistence_seen_at');
+  const hist = getSetting('wa_history_status') || '';
+  const url = last?.webhookUrl || cloud.getState().webhookUrl || null;
+  const esperada = process.env.PUBLIC_URL ? `${process.env.PUBLIC_URL.replace(/\/+$/, '')}/webhooks/whatsapp` : null;
+
+  let estado;
+  if (!ativo && faltando.length === 0 && !last) estado = 'nao_conectado';
+  else if (faltando.length) estado = 'aguardando_configuracao';
+  else if (!last) estado = ativo ? 'aguardando_autorizacao_meta' : 'nao_conectado';
+  else if (!last.ok) {
+    if (last.kind === 'autenticacao') estado = last.expired ? 'token_expirado' : 'erro_autenticacao';
+    else if (last.kind === 'configuracao') estado = 'aguardando_configuracao';
+    else estado = 'erro_autenticacao';
+  } else if (id === 'd360' && esperada && url && url !== esperada) estado = 'webhook_indisponivel';
+  else if (!ativo) estado = 'aguardando_autorizacao_meta'; // credenciais válidas, mas o canal ainda não foi ligado
+  else if (!webhookEm) estado = 'webhook_indisponivel'; // ligado e nenhum evento recebido
+  else if (hist === 'em_andamento') estado = 'sincronizacao_pendente';
+  else if (coexEm) estado = 'coexistence_ativo';
+  else estado = 'conectado';
+
+  return {
+    estado, rotulo: ESTADOS[estado], provedor: id, canal_ligado: ativo,
+    faltando, webhook_url: url, webhook_url_esperada: esperada,
+    ultimo_webhook: webhookEm || null, coexistence_visto: coexEm || null,
+    historico: hist || null, historico_progresso: getSetting('wa_history_progress') || null,
+    verificacao: last ? { ok: last.ok, tipo: last.kind || null, status: last.status || null, detalhe: last.detail || null, numero: last.name || null, qualidade: last.quality || null, limite: last.tier || null } : null,
+    eventos_24h: contadores24h(),
+    capacidades: cloud.capabilities(),
+  };
+}

@@ -1317,9 +1317,30 @@ function showPane(id) {
   if (id === 'paneLogins') loadLogins().catch((err) => alert(err.message));
   if (id === 'paneLgpd') loadLgpd().catch((err) => alert(err.message));
   if (id === 'paneWebchat') loadWebchat().catch((err) => alert(err.message));
+  if (id === 'paneCanal') loadCanal().catch((err) => alert(err.message));
   if (id === 'paneSystem') loadSystem().catch((err) => alert(err.message));
   if (id === 'paneBot') loadEncaminhamento().catch((err) => alert(err.message));
 }
+
+// ---------------- canal oficial ----------------
+const fmtTs = (t) => (t ? fmtDT2(t) : '—');
+function renderCanal(c) {
+  $('#canalEstado').textContent = c.rotulo;
+  const li = (ic, t, d) => `<li><span class="sys-ic">${ic}</span><div><b>${esc(t)}</b><br><span class="muted">${esc(d)}</span></div></li>`;
+  const v = c.verificacao;
+  const rows = [
+    li(c.canal_ligado ? '🟢' : '⚪', 'Canal oficial', c.canal_ligado ? `Ligado (${c.provedor})` : 'Desligado: o WhatsApp segue pela conexão atual'),
+    li(c.faltando.length ? '🔴' : '🟢', 'Credenciais', c.faltando.length ? `Faltam variáveis: ${c.faltando.join(', ')}` : 'Todas as variáveis estão definidas'),
+    li(!v ? '⚪' : v.ok ? '🟢' : '🔴', 'Verificação no provedor', !v ? 'Ainda não verificado' : v.ok ? `OK${v.numero ? ' · ' + v.numero : ''}${v.qualidade ? ' · qualidade ' + v.qualidade : ''}${v.limite ? ' · ' + v.limite : ''}` : `Falhou: ${v.detalhe || v.tipo}`),
+    li(c.ultimo_webhook ? '🟢' : '🟡', 'Webhook', `Último evento: ${fmtTs(c.ultimo_webhook)}${c.webhook_url ? ' · URL cadastrada: ' + c.webhook_url : ''}`),
+    li(c.coexistence_visto ? '🟢' : '⚪', 'Coexistence', c.coexistence_visto ? `Evento do aplicativo recebido em ${fmtTs(c.coexistence_visto)}` : 'Nenhum evento do aplicativo recebido ainda'),
+    li('⚪', 'Histórico', c.historico ? `${c.historico}${c.historico_progresso ? ' (' + c.historico_progresso + '%)' : ''}` : 'Não recebido'),
+    li('⚪', 'Eventos nas últimas 24 h', Object.entries(c.eventos_24h).map(([k, n]) => `${k}: ${n}`).join(' · ') || 'nenhum'),
+  ];
+  $('#canalChecks').innerHTML = rows.join('');
+}
+async function loadCanal() { renderCanal(await api('/api/canal-oficial')); }
+$('#canalVerificar').onclick = async () => { try { renderCanal(await api('/api/canal-oficial/verificar', { method: 'POST' })); } catch (err) { alert(err.message); } };
 
 // ---------------- saúde do sistema ----------------
 const SYS_ICON = { ok: '🟢', aviso: '🟡', erro: '🔴' };

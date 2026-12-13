@@ -11,6 +11,8 @@ import * as system from './system.js'; // saúde do sistema (guarda os erros rec
 import { bus, getChat, getMessage, recordMessage, updateChat, systemNote, ensureTicket, withTags, setChatMembers } from './chats.js';
 import './scheduler.js';
 import * as wa from './wa/index.js';
+import * as waCloud from './wa/cloud.js';
+import { canalStatus } from './wa/status.js';
 import { createWebhookRouter } from './wa/webhook.js';
 import * as ai from './ai.js';
 import * as push from './push.js';
@@ -782,6 +784,14 @@ mountPublicContracts(app, { note: (chatId, text) => { if (getChat(chatId)) syste
 app.get('/healthz', (req, res) => {
   try { db.prepare('SELECT 1').get(); res.set('Cache-Control', 'no-store').json({ ok: true }); } catch { res.status(503).json({ ok: false }); }
 });
+// Canal oficial do WhatsApp: estado e verificação de credenciais (somente leitura; não liga nada e não mostra segredos)
+app.get('/api/canal-oficial', auth, admin, (req, res) => res.json(canalStatus()));
+app.post('/api/canal-oficial/verificar', auth, admin, wrap(async (req, res) => {
+  const prov = getSetting('wa_provider') === 'd360' ? 'd360' : 'meta';
+  const r = await waCloud.check(prov);
+  res.json(canalStatus(r));
+}));
+
 app.get('/api/system/health', auth, admin, (req, res) => {
   const h = system.healthChecks({ waState: wa.getState() });
   res.json({ ...h, errors: system.recentErrors(Math.floor(Date.now() / 1000) - 24 * 3600).slice(-30).reverse() });

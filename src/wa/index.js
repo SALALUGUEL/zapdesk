@@ -1,22 +1,23 @@
 import { getSetting } from '../db.js';
 import { isWebChat } from '../webchat.js';
 import * as baileys from '../whatsapp.js';
-import * as meta from './meta.js';
+import * as meta from './cloud.js';
 
 // Ponto único de acesso ao WhatsApp. O resto do sistema importa DAQUI e não conhece o provedor.
 //
 // Provedor ativo = configuração `wa_provider`:
 //   (vazio) ou 'baileys' : conexão atual (padrão; nada muda)
-//   'meta'               : API oficial (Cloud API)
+//   'meta'               : API oficial (Cloud API direto na Meta)
+//   'd360'               : API oficial via 360dialog (mesma lógica, outro perfil em cloud.js)
 //
 // Tudo o que ainda não foi levado para o provedor oficial continua sendo o do Baileys (reexportado abaixo).
 // Conversas do chat do site (@web) nunca passam pelo provedor oficial.
 
 export * from '../whatsapp.js';
-export { UnsupportedByProvider, MetaError } from './meta.js';
+export { UnsupportedByProvider, MetaError } from './cloud.js';
 
-export const activeProvider = () => (getSetting('wa_provider') === 'meta' ? 'meta' : 'baileys');
-const oficial = () => activeProvider() === 'meta';
+export const activeProvider = () => { const p = getSetting('wa_provider'); return p === 'meta' || p === 'd360' ? p : 'baileys'; };
+const oficial = () => activeProvider() !== 'baileys';
 
 export const capabilities = () => (oficial() ? meta.capabilities() : {
   text: true, media: true, templates: false, readReceipts: true, groups: true, numberCheck: true,

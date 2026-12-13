@@ -1,10 +1,10 @@
 import crypto from 'node:crypto';
 import express from 'express';
-import { db, getSetting } from '../db.js';
-import { bus, recordMessage } from '../chats.js';
+import { db, getSetting, setSetting } from '../db.js';
+import { bus, recordMessage, importHistoryMessage } from '../chats.js';
 import { migration } from '../core/migrate.js';
 import { markStatus, markSendError } from '../whatsapp.js';
-import * as meta from './meta.js';
+import * as meta from './cloud.js';
 
 // Webhook da WhatsApp Business Platform (Cloud API). Fica desligado enquanto o provedor ativo não for "meta":
 // responde 503 e a Meta tenta de novo depois. Todo evento é conferido por assinatura e processado uma só vez.
@@ -48,6 +48,14 @@ export function verifySignature(rawBody, header, secret) {
   return given.length === expected.length && crypto.timingSafeEqual(given, expected);
 }
 
+/** Compara o segredo combinado (360dialog) em tempo constante. */
+export function verifySharedSecret(given, secret) {
+  if (!secret || !given) return false;
+  const a = Buffer.from(String(given));
+  const b = Buffer.from(String(secret));
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
 /** Verificação inicial do webhook (GET com hub.challenge). */
 export function verifyChallenge(query, verifyToken) {
   if (!verifyToken || query['hub.mode'] !== 'subscribe') return null;
@@ -60,6 +68,10 @@ export function verifyChallenge(query, verifyToken) {
 // ---------------------------------------------------------------------------
 // Tradução dos eventos para o formato do ZapDesk
 // ---------------------------------------------------------------------------
+const emitUpdate = (id) => {
+  const row = db.prepare('SELECT m.*, u.name AS user_name FROM messages m LEFT JOIN users u ON u.id = m.user_id WHERE m.id = ?').get(id);
+  if (row) bus.emit('msg-update', { chatId: row.chat_id, message: row });
+};
 const chatIdOf = (waId) => `${String(waId).replace(/\D/g, '')}@s.whatsapp.net`; // mesmo formato do Baileys: o histórico continua na mesma conversa
 const MEDIA_TYPES = { image: 'image', video: 'video', audio: 'audio', document: 'document', sticker: 'sticker' };
 
@@ -124,6 +136,27 @@ async function handleInbound(m, contacts, stats) {
 async function handleEcho(e, stats) {
   const id = e.id;
   if (!id || !e.to) return;
+  if (e.type === 'revoke') {
+    const target = e.revoke?.original_message_id;
+    await once(`e:${id}`, 'echo', stats, async () => {
+      if (target && db.prepare('UPDATE messages SET deleted = 1 WHERE id = ? AND COALESCE(deleted, 0) = 0').run(target).changes) {
+        emitUpdate(target);
+      }
+      stats.processed++;
+    });
+    return;
+  }
+  if (e.type === 'edit') {
+    const target = e.edit?.original_message_id;
+    const novo = e.edit?.message?.text?.body ?? e.text?.body ?? null;
+    await once(`e:${id}`, 'echo', stats, async () => {
+      if (target && novo !== null && db.prepare('UPDATE messages SET body = ?, edited_at = ? WHERE id = ?').run(novo, Math.floor(Date.now() / 1000), target).changes) {
+        emitUpdate(target);
+      }
+      stats.processed++;
+    });
+    return;
+  }
   const parsed = parseInbound({ ...e, from: e.to });
   if (!parsed) { stats.ignored++; return; }
   await once(`e:${id}`, 'echo', stats, async () => {
@@ -149,9 +182,55 @@ async function handleStatus(s, stats) {
   });
 }
 
+/** Contatos do aplicativo: só renomeia conversas que já existem e que a equipe não renomeou. */
+async function handleAppState(items, stats) {
+  for (const it of items || []) {
+    const phone = it.contact?.phone_number;
+    if (it.type !== 'contact' || it.action !== 'add' || !phone || !it.contact?.full_name) { stats.ignored++; continue; }
+    const id = chatIdOf(phone);
+    const key = `a:${id}:${it.metadata?.timestamp || ''}:${it.action}`;
+    await once(key, 'app_state', stats, async () => {
+      db.prepare('UPDATE chats SET name = ? WHERE id = ? AND name_locked = 0').run(it.contact.full_name, id);
+      stats.processed++;
+    });
+  }
+}
+
+/** Histórico enviado pela Meta depois do onboarding (Coexistence). Entra em conversas fechadas, sem acionar o robô. */
+async function handleHistory(items, stats) {
+  for (const h of items || []) {
+    const meta_ = h.metadata || {};
+    if (meta_.progress !== undefined) setSetting('wa_history_progress', String(meta_.progress));
+    if (h.errors?.length) {
+      setSetting('wa_history_status', h.errors.some((x) => x.code === 2593109) ? 'recusado' : 'erro');
+      stats.ignored++; continue;
+    }
+    setSetting('wa_history_status', Number(meta_.progress) >= 100 ? 'completo' : 'em_andamento');
+    for (const t of h.threads || []) {
+      for (const m of t.messages || []) {
+        const peer = String(t.id || '').replace(/\D/g, '');
+        if (!m.id || !peer) { stats.ignored++; continue; }
+        const fromMe = String(m.from || '').replace(/\D/g, '') !== peer;
+        const parsed = m.type === 'media_placeholder' ? { type: 'other', body: '[mídia do histórico não disponível]' } : parseInbound(m);
+        if (!parsed) { stats.ignored++; continue; }
+        await once(`h:${m.id}`, 'history', stats, async () => {
+          const ok = importHistoryMessage({
+            chatId: chatIdOf(peer), phone: peer, name: null,
+            message: { id: m.id, from_me: fromMe ? 1 : 0, type: parsed.type, body: parsed.body, ts: Number(m.timestamp) || Math.floor(Date.now() / 1000) },
+          });
+          const st = { sent: 2, delivered: 3, read: 4, played: 5 }[m.history_context?.status];
+          if (ok && fromMe && st) db.prepare('UPDATE messages SET status = ? WHERE id = ?').run(st, m.id);
+          stats.processed++;
+        });
+      }
+    }
+  }
+}
+
 /** Processa o corpo do webhook (já com a assinatura conferida). */
 export async function processWebhook(body) {
   const stats = { processed: 0, duplicates: 0, ignored: 0 };
+  setSetting('wa_webhook_last_at', String(Math.floor(Date.now() / 1000)));
   for (const entry of body?.entry || []) {
     for (const change of entry.changes || []) {
       const v = change.value || {};
@@ -160,6 +239,13 @@ export async function processWebhook(body) {
         for (const s of v.statuses || []) await handleStatus(s, stats);
       } else if (change.field === 'smb_message_echoes') {
         for (const e of v.message_echoes || []) await handleEcho(e, stats);
+        if ((v.message_echoes || []).length) setSetting('wa_coexistence_seen_at', String(Math.floor(Date.now() / 1000)));
+      } else if (change.field === 'smb_app_state_sync') {
+        await handleAppState(v.state_sync, stats);
+        setSetting('wa_coexistence_seen_at', String(Math.floor(Date.now() / 1000)));
+      } else if (change.field === 'history') {
+        await handleHistory(v.history, stats);
+        setSetting('wa_coexistence_seen_at', String(Math.floor(Date.now() / 1000)));
       } else {
         stats.ignored++; // outros campos (histórico, estado do app, qualidade...) entram nas próximas fases
       }
@@ -173,18 +259,24 @@ export async function processWebhook(body) {
 // ---------------------------------------------------------------------------
 export function createWebhookRouter() {
   const router = express.Router();
-  const active = () => getSetting('wa_provider') === 'meta';
+  const active = () => ['meta', 'd360'].includes(getSetting('wa_provider'));
 
   router.get('/', (req, res) => {
-    const challenge = verifyChallenge(req.query, meta.cfg().verifyToken);
+    const challenge = verifyChallenge(req.query, meta.cfg('meta').verifyToken);
     if (challenge === null) return res.sendStatus(403);
     res.type('text/plain').send(challenge);
   });
 
   router.post('/', async (req, res) => {
-    const { appSecret } = meta.cfg();
-    if (!appSecret) return res.status(503).json({ error: 'webhook não configurado' });
-    if (!verifySignature(req.rawBody, req.get('x-hub-signature-256'), appSecret)) return res.sendStatus(401);
+    const c = meta.cfg();
+    if (c.id === 'd360') {
+      // a 360dialog não assina: ela envia o segredo combinado num cabeçalho cadastrado na configuração do webhook
+      if (!c.webhookSecret) return res.status(503).json({ error: 'webhook não configurado' });
+      if (!verifySharedSecret(req.get(c.webhookHeader), c.webhookSecret)) return res.sendStatus(401);
+    } else {
+      if (!c.appSecret) return res.status(503).json({ error: 'webhook não configurado' });
+      if (!verifySignature(req.rawBody, req.get('x-hub-signature-256'), c.appSecret)) return res.sendStatus(401);
+    }
     if (!active()) return res.status(503).json({ error: 'canal oficial desligado' }); // a Meta repete depois
     try {
       const stats = await processWebhook(req.body);

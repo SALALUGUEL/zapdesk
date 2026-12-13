@@ -65,7 +65,7 @@ before(async () => {
   ({ db, setSetting } = await import('../src/db.js'));
   await import('../src/chats.js');
   wa = await import('../src/wa/index.js');
-  meta = await import('../src/wa/meta.js');
+  meta = await import('../src/wa/cloud.js');
   webhook = await import('../src/wa/webhook.js');
   wc = await import('../src/webchat.js');
   await import('../src/bot.js'); // registra o robô
