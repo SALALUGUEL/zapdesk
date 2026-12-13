@@ -248,13 +248,18 @@ export function retentionCandidates(companyId, months, nowS = now()) {
     ultima: db.prepare('SELECT MAX(created_at) AS t FROM maintenance_requests WHERE customer_id = ?'),
     aberta: db.prepare("SELECT 1 FROM maintenance_requests m JOIN chats ch ON ch.id = m.chat_id WHERE m.customer_id = ? AND ch.status != 'fechada' LIMIT 1"),
   } : null;
+  // Solicitações do portal (site): contam como atividade; solicitação em aberto segura a anonimização.
+  const portal = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'portal_requests'").get()
+    ? db.prepare("SELECT MAX(updated_at) AS t, SUM(status IN ('nova','em_andamento','aguardando_cliente')) AS open FROM portal_requests WHERE customer_id = ?") : null;
   const out = [];
   for (const c of rows) {
     if (q.open.get(c.id, companyId) || q.pay.get(c.id, companyId)) continue;
     if (manut?.aberta.get(c.id)) continue;
+    const pr = portal ? portal.get(c.id) : null;
+    if (pr?.open) continue;
     const ct = q.ct.get(companyId, c.id, c.id);
     if (ct.waiting) continue;
-    let last = Math.max(c.created_at, c.updated_at, q.res.get(c.id, companyId).t || 0, ct.t || 0, q.note.get(c.id).t || 0, q.opp.get(c.id).t || 0, q.doc.get(c.id).t || 0, q.rem.get(c.id).t || 0, manut?.ultima.get(c.id).t || 0);
+    let last = Math.max(c.created_at, c.updated_at, q.res.get(c.id, companyId).t || 0, ct.t || 0, q.note.get(c.id).t || 0, q.opp.get(c.id).t || 0, q.doc.get(c.id).t || 0, q.rem.get(c.id).t || 0, manut?.ultima.get(c.id).t || 0, pr?.t || 0);
     for (const w of q.wa.all(c.id)) last = Math.max(last, q.chat.get(w.value, `${w.value}@s.whatsapp.net`).t || 0);
     if (last < cutoff) out.push({ id: c.id, name: c.name, stage: c.stage, last_activity: last });
   }

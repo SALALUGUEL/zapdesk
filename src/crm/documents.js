@@ -84,7 +84,8 @@ export function docsKey() {
 }
 
 const MAGIC = Buffer.from('ZDE1');
-function encrypt(buf, aad) {
+// Também usadas pelos anexos do portal (src/portal/store.js), com a mesma chave.
+export function encrypt(buf, aad) {
   const { key } = docsKey();
   const iv = crypto.randomBytes(12);
   const c = crypto.createCipheriv('aes-256-gcm', key, iv);
@@ -92,7 +93,7 @@ function encrypt(buf, aad) {
   const enc = Buffer.concat([c.update(buf), c.final()]);
   return Buffer.concat([MAGIC, iv, c.getAuthTag(), enc]);
 }
-function decrypt(blob, aad) {
+export function decrypt(blob, aad) {
   if (!blob.subarray(0, 4).equals(MAGIC)) throw new Error('Arquivo de documento inválido');
   const { key } = docsKey();
   const d = crypto.createDecipheriv('aes-256-gcm', key, blob.subarray(4, 16));

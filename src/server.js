@@ -36,6 +36,8 @@ import { hasColumn } from './core/migrate.js';
 import { hashToken, sameOrigin } from './core/sessions.js';
 import { mountWebchat } from './webchat-routes.js';
 import * as webchat from './webchat.js';
+import { mountPortal, portalRouter } from './portal/routes.js';
+import * as portal from './portal/store.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -792,6 +794,19 @@ setInterval(healthTick, 10 * 60 * 1000).unref();
 
 // Chat do site (público) e seus ajustes (administrador)
 mountWebchat(app);
+// Portal do cliente e do fornecedor: formulários do site (público) e aba Solicitações (equipe). Ver docs/PORTAL.md
+mountPortal(app);
+app.use('/api/portal', portalRouter({ auth }));
+portal.setNotifier({
+  // Para o cliente: WhatsApp no número informado (resolve o 9º dígito). Se já existe conversa, a mensagem entra no histórico dela.
+  whatsapp: async (phone, text) => {
+    const jid = await wa.checkNumber(phone);
+    if (!jid) throw new Error('o número informado não tem WhatsApp');
+    const sent = await wa.sendText(jid, text);
+    if (getChat(jid)) recordMessage({ chatId: jid, incoming: false, message: { id: sent.key.id, from_me: 1, type: 'text', body: text, ts: Math.floor(Date.now() / 1000) } });
+  },
+  staff: (data) => bus.emit('portal', data),
+});
 app.get('/api/webchat/settings', auth, admin, (req, res) => res.json(webchat.webchatSettings()));
 app.put('/api/webchat/settings', auth, admin, (req, res) => {
   try { res.json(webchat.saveWebchatSettings(req.body || {})); } catch (err) { res.status(err.status || 400).json({ error: err.message }); }
@@ -1225,6 +1240,19 @@ bus.on('team', ({ channel, message, recipients }) => {
   for (const s of io.sockets.sockets.values()) {
     if (recipients.includes(s.data.user.id)) s.emit('team', { channel, message });
   }
+});
+// Solicitações do site: tempo real para quem pode ver; no celular, nova solicitação avisa quem atende, resposta do cliente avisa o responsável
+const portalViewers = () => db.prepare('SELECT * FROM users WHERE active = 1').all().filter((u) => userPermissions(u).has('solicitacoes.ver'));
+bus.on('portal', (data) => {
+  const viewers = new Set(portalViewers().map((u) => u.id));
+  for (const s of io.sockets.sockets.values()) if (viewers.has(s.data.user.id)) s.emit('portal', { event: data.event, request: data.request });
+  const r = data.request;
+  let to = [];
+  let title = '';
+  if (data.event === 'nova') { to = [...viewers]; title = `${r.icon} Nova solicitação do site: ${r.type_label}`; }
+  else if (data.event === 'resposta') { to = r.assigned_user_id ? [r.assigned_user_id] : [...viewers]; title = `💬 ${r.protocol}: o cliente respondeu`; }
+  else if (data.event === 'atribuida') { to = data.to || []; title = `📌 ${r.protocol} ficou com você (por ${data.by})`; }
+  if (to.length) push.notifyUsers(to, { title, body: `${r.name || ''}${r.plate ? ` · ${r.plate}` : ''} · ${r.summary || ''}`.slice(0, 180), portalId: r.id }).catch(() => {});
 });
 bus.on('broadcast', (data) => {
   for (const s of io.sockets.sockets.values()) if (s.data.user.role === 'admin') s.emit('broadcast', data);

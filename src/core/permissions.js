@@ -18,13 +18,16 @@ export const PERMISSIONS = {
   'contratos.ver': 'Ver contratos',
   'contratos.emitir': 'Emitir, enviar e cancelar contratos',
   'painel.ver': 'Ver o painel executivo (vendas, receita e indicadores)',
+  'solicitacoes.ver': 'Ver as solicitações do site (clientes e fornecedores)',
+  'solicitacoes.atender': 'Atender solicitações do site: responder, mudar status, prazo e responsável',
+  'fornecedores.aprovar': 'Aprovar, reprovar ou bloquear fornecedores',
 };
 
 /** Só pessoas podem ter estas permissões — nunca o Lion ou automações. */
-export const HUMAN_ONLY = new Set(['reservas.aprovar', 'pagamentos.liberar', 'precos.gerenciar', 'docs.validar', 'contratos.emitir', 'painel.ver']);
+export const HUMAN_ONLY = new Set(['reservas.aprovar', 'pagamentos.liberar', 'precos.gerenciar', 'docs.validar', 'contratos.emitir', 'painel.ver', 'fornecedores.aprovar']);
 
 /** Permissões que todo atendente tem. */
-const AGENT_DEFAULT = ['reservas.ver', 'reservas.criar', 'crm.ver', 'crm.editar', 'docs.ver', 'contratos.ver'];
+const AGENT_DEFAULT = ['reservas.ver', 'reservas.criar', 'crm.ver', 'crm.editar', 'docs.ver', 'contratos.ver', 'solicitacoes.ver', 'solicitacoes.atender'];
 
 /** Permissões que o Lion pode receber (configurável por empresa no futuro). */
 export const LION_ALLOWED = ['reservas.ver', 'reservas.criar', 'crm.ver'];
