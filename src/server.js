@@ -13,6 +13,7 @@ import './scheduler.js';
 import * as wa from './wa/index.js';
 import * as waCloud from './wa/cloud.js';
 import { canalStatus } from './wa/status.js';
+import { aiInfo, pauseAI, resumeAI } from './lion/estado.js';
 import { createWebhookRouter } from './wa/webhook.js';
 import * as ai from './ai.js';
 import * as push from './push.js';
@@ -522,6 +523,20 @@ app.post('/api/groups/open', auth, wrap(async (req, res) => {
   db.prepare(`INSERT OR IGNORE INTO chats (id, name, status, last_at) VALUES (?, ?, 'fila', ?)`)
     .run(group.id, `👥 ${group.name}`, Math.floor(Date.now() / 1000));
   res.json(updateChat(group.id, { status: 'atendimento', assigned_to: req.user.id }));
+}));
+
+// Estado da IA (Lion) na conversa: consultar, pausar e retomar (retomada sempre manual)
+app.get('/api/chats/:id/ia', auth, (req, res) => {
+  const chat = getChat(req.params.id);
+  if (!chat) return res.status(404).json({ error: 'Conversa não encontrada' });
+  res.json(aiInfo(chat));
+});
+app.post('/api/chats/:id/ia', auth, wrap(async (req, res) => {
+  if (!getChat(req.params.id)) return res.status(404).json({ error: 'Conversa não encontrada' });
+  if (req.body.acao === 'pausar') pauseAI(req.params.id, req.user.name);
+  else if (req.body.acao === 'retomar') resumeAI(req.params.id, req.user.name);
+  else return res.status(400).json({ error: 'Ação inválida (use pausar ou retomar)' });
+  res.json(aiInfo(getChat(req.params.id)));
 }));
 
 app.post('/api/chats/:id/assign', auth, (req, res) => {

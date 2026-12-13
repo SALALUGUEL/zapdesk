@@ -187,7 +187,7 @@ async function applyFlow(chat, af, out) {
   db.prepare('UPDATE chats SET flow_state = NULL WHERE id = ?').run(chat.id);
   const a = out.action || { type: 'queue', department_id: null };
   const dept = a.department_id ? departments(false).find((d) => d.id === a.department_id) : null;
-  if (a.type === 'lion') {
+  if (a.type === 'lion' && !getChat(chat.id)?.ai_paused) { // com a IA pausada nesta conversa, segue para a fila do setor
     if (await lion.start(chat, dept?.id ?? null)) return;
     return applyFlow(chat, af, ofertarOut(dept?.id ?? null)); // Lion desligado: o robô oferece um atendente do setor
   }
@@ -220,7 +220,7 @@ bus.on('incoming', async ({ chat, message, opened, ratingReply }) => {
       await sendAuto(chat.id, getSetting('msg_rating_thanks'));
       return;
     }
-    if (!opened && await lion.handle(chat, message)) return; // conversa com o Lion
+    if (!opened && !chat.ai_paused && await lion.handle(chat, message)) return; // conversa com o Lion
     if (!opened && await manutencao.handle(chat, message)) return; // agendamento de manutenção em andamento
     const closedNow = getSetting('hours_enabled') === '1' && !isOpenNow();
     const lunch = isLunchNow();
