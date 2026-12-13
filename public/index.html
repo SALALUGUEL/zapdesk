@@ -427,6 +427,14 @@
         <button type="button" class="btn small" id="canalVerificar">🔄 Verificar credenciais</button>
       </div>
       <ul class="sys-checks" id="canalChecks"></ul>
+      <h4 style="margin:16px 0 4px">Credenciais do canal oficial</h4>
+      <ul class="sys-checks" id="credLista"></ul>
+      <form id="credForm" class="row wrap" autocomplete="off">
+        <select name="nome" id="credNome"></select>
+        <input type="password" name="valor" placeholder="Cole o valor aqui" autocomplete="new-password" required />
+        <button class="btn small">Salvar</button>
+      </form>
+      <p class="muted small-note">O valor viaja pelo HTTPS do seu site direto ao servidor e fica guardado cifrado. Não volta para a tela. Se a mesma credencial existir no arquivo .env do servidor, o .env vale.</p>
       <h4 style="margin:16px 0 4px">Chaves do Claude (MCP)</h4>
       <p class="muted" id="mcpChaves" style="margin:0 0 6px"></p>
       <div class="row wrap">

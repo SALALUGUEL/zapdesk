@@ -13,8 +13,10 @@ import './scheduler.js';
 import * as wa from './wa/index.js';
 import * as waCloud from './wa/cloud.js';
 import * as waTelnyx from './wa/telnyx.js';
-import { canalStatus } from './wa/status.js';
+import { canalStatus, perfilAlvo } from './wa/status.js';
 import { aiInfo, pauseAI, resumeAI } from './lion/estado.js';
+import { listarCreds, salvarCred, removerCred } from './core/segredos.js';
+import { audit as mcpAudit } from './mcp/server.js';
 import { createMcpRouter, listApprovals, decideApproval, generateKey, revokeKey, keyStatus } from './mcp/server.js';
 import { createWebhookRouter } from './wa/webhook.js';
 import * as ai from './ai.js';
@@ -806,6 +808,14 @@ app.get('/healthz', (req, res) => {
 });
 // Canal oficial do WhatsApp: estado e verificação de credenciais (somente leitura; não liga nada e não mostra segredos)
 // Pedidos de ação feitos pelo Claude (MCP): um administrador aprova ou recusa
+// Credenciais do canal oficial cadastradas pelo painel (cifradas; o valor nunca volta para a tela)
+app.get('/api/canal-oficial/credenciais', auth, admin, (req, res) => res.json(listarCreds()));
+app.post('/api/canal-oficial/credenciais', auth, admin, wrap(async (req, res) => {
+  const nome = String(req.body.nome || '');
+  if (req.body.acao === 'remover') { removerCred(nome); mcpAudit('painel', 'credencial', true, req.ip, `${nome} removida por ${req.user.name}`); }
+  else { salvarCred(nome, req.body.valor); mcpAudit('painel', 'credencial', true, req.ip, `${nome} cadastrada por ${req.user.name}`); }
+  res.json(listarCreds());
+}));
 app.get('/api/mcp/chaves', auth, admin, (req, res) => res.json(keyStatus()));
 app.post('/api/mcp/chaves', auth, admin, wrap(async (req, res) => {
   if (req.body.acao === 'revogar') { revokeKey(req.body.tipo, req.user.name); return res.json(keyStatus()); }
@@ -817,8 +827,8 @@ app.post('/api/mcp/aprovacoes/:id', auth, admin, wrap(async (req, res) => {
 }));
 app.get('/api/canal-oficial', auth, admin, (req, res) => res.json(canalStatus()));
 app.post('/api/canal-oficial/verificar', auth, admin, wrap(async (req, res) => {
-  const prov = getSetting('wa_provider') === 'd360' ? 'd360' : 'meta';
-  const r = getSetting('wa_provider') === 'telnyx' ? await waTelnyx.check() : await waCloud.check(prov);
+  const prov = perfilAlvo();
+  const r = prov === 'telnyx' ? await waTelnyx.check() : await waCloud.check(prov);
   res.json(canalStatus(r));
 }));
 

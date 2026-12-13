@@ -107,3 +107,7 @@ Credenciais da Meta; autorização do onboarding do número real; gerar as chave
 ## 11. Histórico
 
 Fase 1: canal Meta e fachada · Fase 2: 360dialog · Fase 3: Coexistence e estados · Fase 4: IA por conversa · Fase 6: MCP · Fase 7: limites e retenção.
+
+## 12. Credenciais pelo painel
+
+Configurações › Canal oficial › Credenciais do canal oficial: o administrador cola cada valor (chave da Telnyx, chave pública, número etc.). Fica cifrado (AES-256-GCM) no banco; a chave mestra vem de `ZAPDESK_SECRET_KEY` ou do arquivo `data/.secret-key` (0600). O valor nunca volta para a tela. Se a mesma credencial estiver no `.env`, o `.env` vale. Limite: quem controlar o servidor inteiro (banco e arquivo da chave juntos) consegue ler; o backup da pasta `data` leva os dois, então trate-o como sensível.
