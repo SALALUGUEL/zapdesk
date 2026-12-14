@@ -966,8 +966,30 @@
       </div>
       <p class="muted small-note"><span id="portalMailState"></span> Enviar teste para <input id="portalMailTo" type="email" placeholder="seu@email.com" style="max-width:220px" /> <button type="button" class="btn small" id="portalMailTest">Testar e-mail</button> <span id="portalMailTestMsg" class="muted"></span><br>Salve antes de testar.</p>
       <label class="bc-radio"><input type="checkbox" name="docs_enabled" /> Pasta de documentos no Dropbox para cada cliente e fornecedor (eles baixam e enviam; não apagam)</label>
-      <label>Pasta no Dropbox onde ficam as pastas dos clientes e fornecedores <input name="docs_root" maxlength="200" placeholder="/Portal SAL" /></label>
-      <p class="muted small-note">Usa o Dropbox ligado em Ajustes › Backup. O app do Dropbox precisa das permissões files.metadata.read, files.content.read e files.content.write. <button type="button" class="btn small" id="portalDocsTest">Testar Dropbox</button> <span id="portalDocsTestMsg" class="muted"></span></p>
+      <h4>Pastas da empresa no Dropbox (7-CLIENTES e 5-FORNECEDORES)</h4>
+      <p class="muted small-note">Ligue aqui o Dropbox da empresa para o portal usar as pastas que a equipe já usa. Cada cliente/fornecedor é achado pela pasta que começa com o CPF/CNPJ dele (ex.: <b>12345678000190 - NOME</b>); se não houver, o ZapDesk cria. Esta conexão só mexe nessas duas pastas e é separada da do backup. <span id="portalDbxState"></span></p>
+      <div class="grid two">
+        <label>Chave do app do Dropbox (App key) <input id="portalDbxKey" autocomplete="off" placeholder="ex.: a1b2c3d4e5f6g7h" /></label>
+        <div><button type="button" class="btn small" id="portalDbxStart">1. Conectar</button> <button type="button" class="btn small hidden" id="portalDbxOff">Desconectar</button></div>
+        <label>Código que o Dropbox mostrou <input id="portalDbxCode" autocomplete="off" placeholder="cole aqui o código" /></label>
+        <div><button type="button" class="btn small" id="portalDbxFinish">2. Concluir</button> <span id="portalDbxMsg" class="muted"></span></div>
+      </div>
+      <label>Pasta dos clientes <input name="docs_root_clientes" maxlength="200" placeholder="/3-DEPARTAMENTOS/3-COMERCIAL/7-CLIENTES" /></label>
+      <label>Pasta dos fornecedores <input name="docs_root_fornecedores" maxlength="200" placeholder="/3-departamentos/2-frota/1-COMPRAS/5-FORNECEDORES" /></label>
+      <label>O que o cliente/fornecedor vê da pasta dele <select name="docs_show">
+        <option value="portal">Só "Enviados pelo cliente/fornecedor" e "Documentos da SAL" (recomendado)</option>
+        <option value="tudo">A pasta inteira, com os arquivos internos da equipe</option>
+      </select></label>
+      <h4>Sem a conexão da empresa</h4>
+      <label>Pasta no Dropbox do backup onde ficam as pastas dos clientes e fornecedores <input name="docs_root" maxlength="200" placeholder="/Portal SAL" /></label>
+      <p class="muted small-note">Sem a conexão acima, usa o Dropbox ligado em Ajustes › Backup. O app do Dropbox precisa das permissões files.metadata.read, files.content.read e files.content.write. <button type="button" class="btn small" id="portalDocsTest">Testar Dropbox</button> <span id="portalDocsTestMsg" class="muted"></span></p>
+      <h4>Importar cadastros do sistema de locação</h4>
+      <p class="muted small-note">Envie a planilha .xlsx exportada do sistema (Clientes ou Fornecedores). Quem já existe só ganha os dados que faltam; nada é apagado. Telefones e e-mails genéricos (como atualizaremail@…, o telefone da própria SAL ou repetidos em muitos cadastros) são ignorados.</p>
+      <div class="grid two">
+        <label>Tipo <select id="portalImpKind"><option value="clientes">Clientes</option><option value="fornecedores">Fornecedores</option></select></label>
+        <label>Planilha (.xlsx) <input id="portalImpFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" /></label>
+      </div>
+      <p><button type="button" class="btn small" id="portalImpGo">Importar planilha</button> <span id="portalImpMsg" class="muted"></span></p>
       <div><button class="btn primary">Salvar</button> <span id="portalCfgMsg" class="muted"></span></div>
     </form>
   </dialog>

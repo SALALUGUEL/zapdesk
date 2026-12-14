@@ -4192,8 +4192,57 @@ async function loadPortalCfg() {
   const s = pt.meta.settings;
   f.elements.enabled.checked = s.enabled; f.elements.notify_whatsapp.checked = s.notify_whatsapp; f.elements.track_url.value = s.track_url || '';
   f.elements.login_enabled.checked = s.login_enabled; f.elements.docs_enabled.checked = s.docs_enabled; f.elements.docs_root.value = s.docs_root || '/Portal SAL';
-  portalMailFill(s);
+  f.elements.docs_root_clientes.value = s.docs_root_clientes || ''; f.elements.docs_root_fornecedores.value = s.docs_root_fornecedores || '';
+  f.elements.docs_show.value = s.docs_show || 'portal';
+  portalMailFill(s); portalDbxFill(s.dbx_company);
 }
+function portalDbxFill(st) {
+  st = st || {};
+  if (st.app_key && !$('#portalDbxKey').value) $('#portalDbxKey').value = st.app_key;
+  const who = st.account ? [st.account.name, st.account.email].filter(Boolean).join(' · ') : '';
+  $('#portalDbxState').innerHTML = st.connected ? `<span class="ok-txt">✔ Conectado${who ? ` (${esc(who)})` : ''}.</span>` : 'Ainda não conectado.';
+  $('#portalDbxOff').classList.toggle('hidden', !st.connected);
+}
+function portalDocsTestText(r) {
+  if (!r.ok) return `✖ ${r.error}`;
+  if (r.mode === 'empresa') return '✔ Pastas da empresa: ' + r.roots.map((x) => `${x.label}: ${x.folders} pastas, ${x.with_doc} com CPF/CNPJ no nome`).join(' · ');
+  return `✔ Dropbox funcionando: pasta ${r.root} pronta (com Clientes, Fornecedores e um LEIA-ME).`;
+}
+$('#portalDbxStart').onclick = async () => {
+  const out = $('#portalDbxMsg');
+  try {
+    const r = await api('/api/portal/dbx/start', { method: 'POST', body: { app_key: $('#portalDbxKey').value } });
+    window.open(r.url, '_blank', 'noopener');
+    out.textContent = 'Autorize na janela do Dropbox, copie o código e cole ao lado.'; out.className = 'muted';
+  } catch (err) { out.textContent = err.message; out.className = 'error'; }
+};
+$('#portalDbxFinish').onclick = async () => {
+  const out = $('#portalDbxMsg');
+  out.textContent = 'Conectando…'; out.className = 'muted';
+  try {
+    const r = await api('/api/portal/dbx/finish', { method: 'POST', body: { code: $('#portalDbxCode').value } });
+    $('#portalDbxCode').value = ''; pt.meta = null;
+    portalDbxFill(r);
+    out.textContent = portalDocsTestText(r.test || { ok: true, mode: 'empresa', roots: [] }); out.className = r.test && !r.test.ok ? 'error' : 'ok-txt';
+  } catch (err) { out.textContent = err.message; out.className = 'error'; }
+};
+$('#portalDbxOff').onclick = async () => {
+  if (!confirm('Desconectar o Dropbox da empresa? O portal volta a usar a pasta do Dropbox do backup. Nenhum arquivo é apagado.')) return;
+  try { portalDbxFill(await api('/api/portal/dbx/disconnect', { method: 'POST' })); pt.meta = null; $('#portalDbxMsg').textContent = 'Desconectado.'; } catch (err) { alert(err.message); }
+};
+$('#portalImpGo').onclick = async () => {
+  const out = $('#portalImpMsg'); const file = $('#portalImpFile').files[0];
+  if (!file) { out.textContent = 'Escolha a planilha .xlsx.'; out.className = 'error'; return; }
+  const kind = $('#portalImpKind').value;
+  if (!confirm(`Importar ${kind} de "${file.name}"? Quem já existe só ganha os dados que faltam.`)) return;
+  const fd = new FormData(); fd.append('kind', kind); fd.append('file', file);
+  out.textContent = 'Importando… (pode levar alguns segundos)'; out.className = 'muted';
+  try {
+    const r = await api('/api/portal/import', { method: 'POST', body: fd });
+    out.textContent = `✔ ${r.linhas_validas} cadastros com CPF/CNPJ válido: ${r.novos} novos, ${r.atualizados} completados, ${r.sem_mudanca} sem mudança. ${r.com_whatsapp} com WhatsApp, ${r.com_email} com e-mail. Ignorados: ${r.sem_documento_valido} sem CPF/CNPJ válido, ${r.repetidos_na_planilha} repetidos.`;
+    out.className = 'ok-txt'; $('#portalImpFile').value = '';
+  } catch (err) { out.textContent = err.message; out.className = 'error'; }
+};
 function portalMailFill(s) {
   const f = $('#portalCfg'); const m = s.mail || {};
   f.elements.smtp_host.value = m.host || ''; f.elements.smtp_port.value = m.port || 465; f.elements.smtp_user.value = m.user || '';
@@ -4215,7 +4264,7 @@ $('#portalDocsTest').onclick = async () => {
   out.textContent = 'Testando…'; out.className = 'muted';
   try {
     const r = await api('/api/portal/docs/test', { method: 'POST' });
-    out.textContent = r.ok ? `✔ Dropbox funcionando: pasta ${r.root} pronta (com Clientes, Fornecedores e um LEIA-ME).` : `✖ ${r.error}`;
+    out.textContent = portalDocsTestText(r);
     out.className = r.ok ? 'ok-txt' : 'error';
   } catch (err) { out.textContent = err.message; out.className = 'error'; }
 };
@@ -4226,6 +4275,7 @@ $('#portalCfg').onsubmit = async (e) => {
     const saved = await api('/api/portal/settings', { method: 'PUT', body: {
       enabled: f.elements.enabled.checked, notify_whatsapp: f.elements.notify_whatsapp.checked, track_url: f.elements.track_url.value,
       login_enabled: f.elements.login_enabled.checked, docs_enabled: f.elements.docs_enabled.checked, docs_root: f.elements.docs_root.value,
+      docs_root_clientes: f.elements.docs_root_clientes.value, docs_root_fornecedores: f.elements.docs_root_fornecedores.value, docs_show: f.elements.docs_show.value,
       mail: {
         host: f.elements.smtp_host.value, port: Number(f.elements.smtp_port.value || 465), secure: Number(f.elements.smtp_port.value || 465) === 465,
         user: f.elements.smtp_user.value, from: f.elements.smtp_from.value, from_name: f.elements.smtp_from_name.value,
@@ -4233,7 +4283,7 @@ $('#portalCfg').onsubmit = async (e) => {
       },
     } });
     pt.meta = null;
-    portalMailFill(saved);
+    portalMailFill(saved); portalDbxFill(saved.dbx_company);
     $('#portalCfgMsg').textContent = 'Salvo ✔'; setTimeout(() => { $('#portalCfgMsg').textContent = ''; }, 2500);
   } catch (err) { $('#portalCfgMsg').textContent = err.message; }
 };

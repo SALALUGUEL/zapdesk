@@ -106,7 +106,8 @@ test('quem não tem relação com a SAL não recebe código; documento inválido
   assert.equal(r.body.code, 'NAO_CADASTRADO');
   assert.equal((await api('/portal/api/login/code', { body: { audience: 'cliente', doc: '12345678909' } })).body.code, 'NAO_CADASTRADO');
   assert.equal((await api('/portal/api/login/start', { body: { audience: 'cliente', doc: '111.111.111-11' } })).body.code, 'DOCUMENTO_INVALIDO');
-  assert.equal((await api('/portal/api/login/start', { body: { audience: 'fornecedor', doc: CPF_M } })).body.code, 'DOCUMENTO_INVALIDO', 'fornecedor entra com CNPJ');
+  assert.equal((await api('/portal/api/login/start', { body: { audience: 'fornecedor', doc: CPF_M } })).body.code, 'NAO_CADASTRADO', 'fornecedor também entra com CPF (cadastro antigo de pessoa física)');
+  assert.equal((await api('/portal/api/login/start', { body: { audience: 'fornecedor', doc: '11.111.111/1111-11' } })).body.code, 'DOCUMENTO_INVALIDO');
   assert.equal((await api('/portal/api/login/start', { body: { audience: 'outro', doc: CPF_M } })).status, 400);
   assert.equal(db.prepare('SELECT COUNT(*) FROM portal_accounts').pluck().get(), 0);
 });

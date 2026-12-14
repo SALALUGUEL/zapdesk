@@ -65,6 +65,12 @@ migration('024_portal_login_doc', (d) => {
   CREATE INDEX IF NOT EXISTS idx_portal_requests_doc ON portal_requests(company_id, audience, doc);`);
 });
 
+// Pastas da empresa no Dropbox: guarda também o código da pasta (não muda se a equipe renomear ou mover).
+migration('025_portal_pasta_empresa', (d) => {
+  if (!hasColumn('portal_accounts', 'dropbox_folder_id')) d.exec('ALTER TABLE portal_accounts ADD COLUMN dropbox_folder_id TEXT');
+  if (!hasColumn('suppliers', 'dropbox_folder_id')) d.exec('ALTER TABLE suppliers ADD COLUMN dropbox_folder_id TEXT');
+});
+
 const now = () => Math.floor(Date.now() / 1000);
 const DAY = 86400;
 const SESSION_DAYS = 30;
@@ -170,14 +176,13 @@ function checkAllowed(a) {
 }
 
 const notRegistered = (audience) => fail('NAO_CADASTRADO', audience === 'fornecedor'
-  ? 'Não encontramos fornecedor cadastrado com este CNPJ. Faça o cadastro em "Seja fornecedor".'
+  ? 'Não encontramos fornecedor cadastrado com este CPF/CNPJ. Faça o cadastro em "Seja fornecedor".'
   : 'Não encontramos cadastro com este CPF/CNPJ. Se você ainda não informou seu documento à SAL, abra uma solicitação na Área do cliente informando o CPF ou CNPJ, ou fale conosco pelo WhatsApp.', 404);
 
 function docOrFail(audience, v) {
   const d = digits(v);
-  if (audience === 'fornecedor' ? !isCnpj(d) : !(isCpf(d) || isCnpj(d))) {
-    throw fail('DOCUMENTO_INVALIDO', audience === 'fornecedor' ? 'Informe o CNPJ da empresa (14 números).' : 'Informe um CPF ou CNPJ válido.');
-  }
+  // fornecedor também pode ser pessoa física (CPF): o cadastro importado do sistema tem os dois
+  if (!(isCpf(d) || isCnpj(d))) throw fail('DOCUMENTO_INVALIDO', 'Informe um CPF ou CNPJ válido.');
   return d;
 }
 
@@ -389,7 +394,79 @@ function docsReady() {
 /** Dono da pasta: fornecedor = a empresa (todos que entram por ela veem a mesma pasta); cliente = a conta. */
 function ownerOf(a) {
   const s = a.audience === 'fornecedor' ? supplierOf(a) : null;
-  return s ? { kind: 'supplier', id: s.id, supplier: s, audience: 'fornecedor', path: s.dropbox_path } : { kind: 'account', id: a.id, account: a, audience: a.audience, path: a.dropbox_path };
+  return s ? supplierOwner(s) : accountOwner(a);
+}
+const supplierOwner = (s) => ({ kind: 'supplier', id: s.id, supplier: s, audience: 'fornecedor', path: s.dropbox_path, folderId: s.dropbox_folder_id });
+const accountOwner = (a) => ({ kind: 'account', id: a.id, account: a, audience: a.audience, path: a.dropbox_path, folderId: a.dropbox_folder_id });
+
+// ---- pastas da empresa (modo "empresa" do ./dropbox.js)
+const companyMode = () => dbx.mode?.() === 'empresa';
+const companyRoot = (audience) => (audience === 'fornecedor' ? store.settings().docs_root_fornecedores : store.settings().docs_root_clientes);
+/** O caminho guardado ainda vale para o modo atual? (ao trocar de modo, a pasta é procurada de novo) */
+const pathOk = (owner, p) => !!p && (companyMode() ? inside(companyRoot(owner.audience), p) : inside(store.settings().docs_root, p));
+const ownerDoc = (owner) => (owner.kind === 'supplier' ? owner.supplier.cnpj : owner.account.doc) || null;
+
+// Lista das pastas de 1º nível de cada raiz, guardada por alguns minutos (são centenas de pastas)
+const rootCache = new Map();
+const ROOT_CACHE_MS = 10 * 60 * 1000;
+async function rootFolders(root, { fresh = false } = {}) {
+  const c = rootCache.get(root);
+  if (!fresh && c && Date.now() - c.at < ROOT_CACHE_MS) return c;
+  const list = await dbx.listFolders(root);
+  const v = { at: Date.now(), list };
+  rootCache.set(root, v);
+  return v;
+}
+export const _clearRootCache = () => rootCache.clear();
+
+/** Pasta cujo nome começa com o CPF/CNPJ (só números), ex.: "12345678000190 - EMPRESA LTDA". */
+export async function findDocFolder(root, doc) {
+  const re = new RegExp(`^${doc}(?!\\d)`);
+  const pick = (list) => list.filter((e) => re.test(String(e.name || '').trim())).sort((x, y) => x.name.length - y.name.length || String(x.name).localeCompare(String(y.name)))[0] || null;
+  let c = await rootFolders(root);
+  let hit = pick(c.list);
+  if (!hit && Date.now() - c.at > 30 * 1000) { c = await rootFolders(root, { fresh: true }); hit = pick(c.list); } // pasta criada há pouco pela equipe
+  return hit;
+}
+
+async function linkCompanyFolder(owner) {
+  const root = companyRoot(owner.audience);
+  const doc = ownerDoc(owner);
+  let folder = doc ? await findDocFolder(root, doc) : null;
+  if (!folder) {
+    const nm = cleanName(owner.kind === 'supplier' ? owner.supplier.name : owner.account.name, 90).toUpperCase() || (owner.kind === 'supplier' ? 'FORNECEDOR' : 'CLIENTE');
+    const p = doc ? `${root}/${doc} - ${nm}` : `${root}/${nm} - WHATSAPP FINAL ${String(owner.account?.phone || '').slice(-4)} #${owner.id}`;
+    folder = (await dbx.createFolder(p)) || (await dbx.metadata(p));
+    rootCache.delete(root);
+  }
+  return { path: folder.path_display || folder.path_lower, id: folder.id || null };
+}
+
+/** A pasta guardada sumiu (renomeada/movida pela equipe): acha de novo pelo código da pasta ou pelo CPF/CNPJ. */
+async function relocate(owner) {
+  if (owner.folderId) {
+    try {
+      const m = await dbx.metadata(owner.folderId);
+      if (m['.tag'] === 'folder' && pathOk(owner, m.path_display)) { saveOwnerFolder(owner, m.path_display, m.id); return owner.path; }
+    } catch (err) { if (err.code !== 'DROPBOX_NAO_ENCONTRADO') throw err; }
+  }
+  owner.path = null;
+  owner.folderId = null;
+  return ensureFolder(owner);
+}
+
+function saveOwnerFolder(owner, path, id) {
+  if (owner.kind === 'supplier') db.prepare('UPDATE suppliers SET dropbox_path = ?, dropbox_folder_id = ? WHERE id = ?').run(path, id || null, owner.id);
+  else db.prepare('UPDATE portal_accounts SET dropbox_path = ?, dropbox_folder_id = ? WHERE id = ?').run(path, id || null, owner.id);
+  owner.path = path;
+  owner.folderId = id || null;
+}
+
+/** No modo "empresa", com a opção "portal", o site mostra só as duas subpastas do portal (o resto da pasta é da equipe). */
+function visible(owner, relDir) {
+  if (!companyMode() || store.settings().docs_show === 'tudo') return true;
+  const d = String(relDir || '').toLowerCase();
+  return [subIn(owner.audience), SUB_SAL].some((x) => d === x.toLowerCase() || d.startsWith(`${x.toLowerCase()}/`));
 }
 
 function folderName(owner) {
@@ -401,15 +478,17 @@ function folderName(owner) {
 
 /** Garante a pasta (e as duas subpastas) no Dropbox; devolve o caminho. */
 export async function ensureFolder(owner) {
-  if (owner.path) return owner.path;
-  const path = `${store.settings().docs_root}/${folderName(owner)}`;
-  await dbx.createFolder(path);
+  if (pathOk(owner, owner.path)) return owner.path;
+  let path; let id = null;
+  if (companyMode()) ({ path, id } = await linkCompanyFolder(owner));
+  else {
+    path = `${store.settings().docs_root}/${folderName(owner)}`;
+    await dbx.createFolder(path);
+  }
   await dbx.createFolder(`${path}/${subIn(owner.audience)}`);
   await dbx.createFolder(`${path}/${SUB_SAL}`);
-  if (owner.kind === 'supplier') db.prepare('UPDATE suppliers SET dropbox_path = ? WHERE id = ?').run(path, owner.id);
-  else db.prepare('UPDATE portal_accounts SET dropbox_path = ? WHERE id = ?').run(path, owner.id);
+  saveOwnerFolder(owner, path, id);
   logDoc(owner, 'pasta', null, path, null);
-  owner.path = path;
   return path;
 }
 
@@ -423,19 +502,19 @@ const inside = (folder, p) => String(p || '').normalize('NFC').toLowerCase().sta
 export async function listDocs(a) {
   docsReady();
   const owner = ownerOf(a);
-  const folder = await ensureFolder(owner);
+  let folder = await ensureFolder(owner);
   let entries;
   try { entries = await dbx.list(folder); } catch (err) {
-    // a equipe apagou/renomeou a pasta no Dropbox: cria de novo
+    // a equipe renomeou/moveu/apagou a pasta no Dropbox: acha de novo (ou cria)
     if (err.code !== 'DROPBOX_NAO_ENCONTRADO') throw err;
-    owner.path = null;
-    entries = await dbx.list(await ensureFolder(owner));
+    folder = await relocate(owner);
+    entries = await dbx.list(folder);
   }
   const files = entries.filter((e) => e['.tag'] === 'file' && inside(folder, e.path_display || e.path_lower)).map((e) => {
     const rel = String(e.path_display || '').slice(folder.length + 1);
     const dir = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '';
     return { id: e.id, name: e.name, folder: dir, size: e.size, modified: e.server_modified || e.client_modified, from: dir.toLowerCase().startsWith(subIn(owner.audience).toLowerCase()) ? 'voce' : 'sal' };
-  }).sort((x, y) => String(y.modified).localeCompare(String(x.modified)));
+  }).filter((f) => visible(owner, f.folder)).sort((x, y) => String(y.modified).localeCompare(String(x.modified)));
   return { folder_label: owner.kind === 'supplier' ? owner.supplier.name : 'Seus documentos', upload_folder: subIn(owner.audience), files, max_files: DOC_MAX_FILES, max_file_mb: DOC_MAX_BYTES / 1024 / 1024 };
 }
 
@@ -472,8 +551,8 @@ export async function uploadDocs(a, files = []) {
     let res;
     try { res = await dbx.upload(`${folder}/${subIn(owner.audience)}/${original}`, f.buffer); } catch (err) {
       if (err.code !== 'DROPBOX_NAO_ENCONTRADO') throw err;
-      owner.path = null; // pasta apagada no Dropbox: recria e tenta de novo
-      res = await dbx.upload(`${await ensureFolder(owner)}/${subIn(owner.audience)}/${original}`, f.buffer);
+      // pasta renomeada/movida/apagada no Dropbox: acha de novo (ou recria) e tenta outra vez
+      res = await dbx.upload(`${await relocate(owner)}/${subIn(owner.audience)}/${original}`, f.buffer);
     }
     logDoc(owner, 'envio', res.name || original, res.path_display || null, f.buffer.length);
     sent.push(res.name || original);
@@ -491,10 +570,12 @@ export async function docLink(a, fileId) {
   const id = String(fileId || '');
   if (!/^id:[A-Za-z0-9_-]{4,64}$/.test(id)) throw fail('NAO_ENCONTRADO', 'Arquivo não encontrado.', 404);
   const owner = { ...ownerOf(a), actorAccountId: a.id };
-  if (!owner.path) throw fail('NAO_ENCONTRADO', 'Arquivo não encontrado.', 404);
+  if (!pathOk(owner, owner.path)) throw fail('NAO_ENCONTRADO', 'Arquivo não encontrado.', 404);
   let meta;
   try { meta = await dbx.metadata(id); } catch (err) { if (err.code === 'DROPBOX_NAO_ENCONTRADO') throw fail('NAO_ENCONTRADO', 'Arquivo não encontrado.', 404); throw err; }
-  if (meta['.tag'] !== 'file' || !inside(owner.path, meta.path_display || meta.path_lower)) throw fail('NAO_ENCONTRADO', 'Arquivo não encontrado.', 404);
+  const p = meta.path_display || meta.path_lower || '';
+  const rel = inside(owner.path, p) ? p.slice(owner.path.length + 1) : null;
+  if (meta['.tag'] !== 'file' || rel === null || !visible(owner, rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '')) throw fail('NAO_ENCONTRADO', 'Arquivo não encontrado.', 404);
   const link = await dbx.tempLink(id);
   logDoc(owner, 'download', meta.name, meta.path_display || null, meta.size || null);
   return { link, name: meta.name };
@@ -526,7 +607,7 @@ export async function staffEnsureFolder(companyId, actor, { requestId, supplierI
   if (supplierId) {
     const s = db.prepare('SELECT * FROM suppliers WHERE id = ? AND company_id = ?').get(Number(supplierId), companyId);
     if (!s) throw fail('NAO_ENCONTRADO', 'Fornecedor não encontrado', 404);
-    owner = { kind: 'supplier', id: s.id, supplier: s, audience: 'fornecedor', path: s.dropbox_path };
+    owner = supplierOwner(s);
   } else {
     const r = db.prepare('SELECT * FROM portal_requests WHERE id = ? AND company_id = ?').get(Number(requestId), companyId);
     if (!r) throw fail('NAO_ENCONTRADO', 'Solicitação não encontrada', 404);
@@ -540,7 +621,7 @@ export async function staffEnsureFolder(companyId, actor, { requestId, supplierI
       db.prepare('UPDATE portal_requests SET account_id = ? WHERE id = ? AND account_id IS NULL').run(id, r.id);
       a = getAccount(id);
     }
-    owner = { kind: 'account', id: a.id, account: a, audience: a.audience, path: a.dropbox_path };
+    owner = accountOwner(a);
   }
   const path = await ensureFolder(owner);
   audit(companyId, { type: 'user', id: actor.user.id }, 'portal.pasta_criada', owner.kind === 'supplier' ? 'supplier' : 'portal_account', owner.id, { path });
@@ -559,6 +640,17 @@ export function staffSetAccountActive(companyId, actor, id, active) {
 /** Botão "Testar" em Ajustes: cria a pasta-raiz, grava um LEIA-ME e gera um link (confere as 3 permissões do app). */
 export async function testDocs() {
   if (!dbx.connected()) return { ok: false, error: 'O Dropbox não está conectado. Conecte em Ajustes › Backup.' };
+  if (companyMode()) {
+    // pastas da empresa: só lê (não cria nada); conta as pastas e quantas já começam com CPF/CNPJ
+    const out = { ok: true, mode: 'empresa', roots: [] };
+    for (const [label, root] of [['Clientes', store.settings().docs_root_clientes], ['Fornecedores', store.settings().docs_root_fornecedores]]) {
+      try {
+        const list = (await rootFolders(root, { fresh: true })).list;
+        out.roots.push({ label, root, folders: list.length, with_doc: list.filter((e) => /^(\d{11}|\d{14})(?!\d)/.test(String(e.name || '').trim())).length });
+      } catch (err) { return { ok: false, error: `${label} (${root}): ${err.message}` }; }
+    }
+    return out;
+  }
   const root = store.settings().docs_root;
   try {
     await dbx.createFolder(root);

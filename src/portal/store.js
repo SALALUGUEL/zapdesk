@@ -13,6 +13,7 @@ import { audit } from '../core/tenancy.js';
 import { anonymizeHooks } from '../crm/hooks.js';
 import { digits, isCpf, isCnpj, normPhone, phoneVariants, isEmail, isoDate, ValidationError } from '../core/validate.js';
 import { encrypt, decrypt, sniffMime } from '../crm/documents.js';
+import { DEFAULT_ROOTS } from './dropbox.js';
 
 migration('022_portal', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS portal_accounts (
@@ -259,6 +260,10 @@ export function settings() {
   return {
     enabled: setting('portal_enabled') === '1', notify_whatsapp: setting('portal_notify_whatsapp') === '1', track_url: setting('portal_track_url'),
     login_enabled: setting('portal_login_enabled') === '1', docs_enabled: setting('portal_docs_enabled') === '1', docs_root: setting('portal_docs_root') || DEFAULTS.portal_docs_root,
+    // pastas da empresa no Dropbox (conexão separada, ver ./dropbox.js)
+    docs_root_clientes: getSetting('portal_docs_root_clientes') || DEFAULT_ROOTS.clientes,
+    docs_root_fornecedores: getSetting('portal_docs_root_fornecedores') || DEFAULT_ROOTS.fornecedores,
+    docs_show: getSetting('portal_docs_show') === 'tudo' ? 'tudo' : 'portal', // portal = só "Documentos da SAL" e "Enviados pelo..."
   };
 }
 /** Pasta-raiz no Dropbox: começa com "/", sem "..", sem caracteres que o Dropbox recusa. */
@@ -276,6 +281,13 @@ export function saveSettings(b = {}) {
     if (!f) throw new ValidationError('PASTA_INVALIDA', 'Pasta do Dropbox inválida. Exemplo: /Portal SAL');
     setSetting('portal_docs_root', f);
   }
+  for (const [k, key, ex] of [['docs_root_clientes', 'portal_docs_root_clientes', '/3-DEPARTAMENTOS/3-COMERCIAL/7-CLIENTES'], ['docs_root_fornecedores', 'portal_docs_root_fornecedores', '/3-departamentos/2-frota/1-COMPRAS/5-FORNECEDORES']]) {
+    if (b[k] === undefined) continue;
+    const f = normFolder(b[k]);
+    if (!f) throw new ValidationError('PASTA_INVALIDA', `Pasta do Dropbox inválida. Exemplo: ${ex}`);
+    setSetting(key, f);
+  }
+  if (b.docs_show !== undefined) setSetting('portal_docs_show', b.docs_show === 'tudo' ? 'tudo' : 'portal');
   if (b.track_url !== undefined) {
     const u = String(b.track_url || '').trim();
     if (u && !/^https?:\/\/[^\s]+$/i.test(u)) throw new ValidationError('URL_INVALIDA', 'Endereço da página de acompanhamento inválido');

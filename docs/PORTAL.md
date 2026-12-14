@@ -56,7 +56,7 @@ multa/reclamação/outros 48 h, proposta 72 h, credenciamento 5 dias, LGPD 15 di
 Regras em `src/portal/accounts.js`; chamadas ao Dropbox em `src/portal/dropbox.js`.
 
 **Entrar** (`minha-conta.html`): a pessoa escolhe *Sou cliente* ou *Sou fornecedor* e digita o **CPF ou CNPJ**
-(fornecedor: CNPJ). O site mostra, mascarados, o WhatsApp e o e-mail do cadastro; ela escolhe onde receber o
+(fornecedor também: CPF ou CNPJ, porque há fornecedores pessoa física). O site mostra, mascarados, o WhatsApp e o e-mail do cadastro; ela escolhe onde receber o
 **código de 6 dígitos** (vale 10 minutos, 5 tentativas, no máximo 3 códigos a cada 15 minutos por documento).
 O WhatsApp e o e-mail vêm do cadastro da SAL: CRM primeiro, depois a solicitação mais recente (fornecedor: cadastro de fornecedor).
 Para mudar o contato, a equipe atualiza o cadastro. O e-mail só aparece como opção quando o envio está configurado em
@@ -65,7 +65,7 @@ Quem quiser cria uma **senha** em *Minha conta* (mínimo 8 caracteres, letras e 
 entrar com CPF/CNPJ + senha. A sessão dura 30 dias neste navegador (token aleatório; no banco só o hash).
 
 **Quem entra**: cliente com solicitação pelo site com aquele CPF/CNPJ ou cadastrado no CRM com ele; fornecedor com
-cadastro por aquele CNPJ. Fornecedor **bloqueado** não entra. Ninguém cria conta "do nada". Por isso o campo
+cadastro por aquele CPF/CNPJ. Fornecedor **bloqueado** não entra. Ninguém cria conta "do nada". Por isso o campo
 *CPF ou CNPJ* é obrigatório nos formulários do cliente. Contas antigas (criadas só com o WhatsApp) são adotadas ao entrar com o documento.
 A equipe pode **bloquear/liberar** o acesso no detalhe da solicitação ou do fornecedor.
 
@@ -95,6 +95,32 @@ e botão **Testar Dropbox** (cria a pasta-raiz, grava um LEIA-ME e gera um link:
 O app do Dropbox precisa das permissões `files.metadata.read`, `files.content.read` e `files.content.write`
 (dropbox.com/developers › app › Permissions). Se faltar alguma, marque, salve e reconecte o Dropbox em Ajustes › Backup.
 
+### Pastas da empresa (7-CLIENTES e 5-FORNECEDORES)
+
+Em *Solicitações › Ajustes › Pastas da empresa no Dropbox* o administrador liga um **segundo app do Dropbox**, com acesso
+*Full Dropbox* (o do backup é só da pasta do app e continua igual). Com ele ligado (modo `empresa` em `src/portal/dropbox.js`):
+
+- O portal usa as pastas que a equipe já usa: `docs_root_clientes` (padrão `/3-DEPARTAMENTOS/3-COMERCIAL/7-CLIENTES`) e
+  `docs_root_fornecedores` (padrão `/3-departamentos/2-frota/1-COMPRAS/5-FORNECEDORES`). Times do Dropbox: a raiz do time
+  (`root_namespace_id`) é guardada ao conectar e vai no cabeçalho `Dropbox-API-Path-Root`.
+- A pasta de cada um é a que **começa com o CPF/CNPJ** (só números), ex.: `12345678000190 - EMPRESA LTDA` (a lista de pastas fica
+  10 minutos em memória). Se não houver, o ZapDesk cria `CPF/CNPJ - NOME`. Dentro, cria `Enviados pelo cliente|fornecedor` e
+  `Documentos da SAL`. O código da pasta (`dropbox_folder_id`) é guardado: se a equipe renomear ou mover a pasta, o portal a reacha.
+- **Nada fora dessas duas pastas** é lido ou gravado (`DROPBOX_FORA_DA_PASTA`), e continua sem função de apagar.
+- `docs_show`: `portal` (padrão) mostra ao cliente só as duas subpastas do portal; `tudo` mostra a pasta inteira (arquivos internos da equipe também).
+- *Testar Dropbox* só lê: conta as pastas de cada raiz e quantas já têm CPF/CNPJ no nome.
+- Desconectar volta a usar o Dropbox do backup (`/Portal SAL`); nenhum arquivo é apagado.
+
+### Importar cadastros do sistema de locação
+
+Em *Ajustes › Importar cadastros*: envie a listagem de **Clientes** ou **Fornecedores** exportada em .xlsx (leitor próprio, sem
+dependências: `src/core/xlsx.js`; regras em `src/portal/importar.js`). As colunas são achadas pelo nome do cabeçalho.
+Só entram linhas com nome e CPF/CNPJ válido (zero da frente perdido pelo Excel é recolocado). Celular vira WhatsApp; fixo vai para as
+observações. São ignorados: telefones/e-mails repetidos em mais de 5 linhas (números da própria SAL, `5565…0000`), e-mails do tipo
+`atualizaremail@…`/`naotem` e os dos domínios da SAL. Clientes entram no CRM como `cliente` (origem `importado`); fornecedores
+como `aprovado`. Quem já existe **só ganha os dados que faltam**; nada é apagado nem sobrescrito; anonimizado (LGPD) não volta.
+Pode importar de novo quando quiser (atualizações mensais, por exemplo). Fica registrado no histórico (`portal.importacao_*`).
+
 **LGPD**: anonimizar o cliente no CRM desliga o acesso, apaga nome/WhatsApp/e-mail/senha da conta e encerra as sessões.
 A pasta no Dropbox fica registrada no histórico para a equipe apagar lá, se for o caso.
 
@@ -112,6 +138,7 @@ Login (`/portal/api`): `POST /login/start` (`audience`, `doc`) → opções `wha
 Equipe (`/api/portal`, com login): `GET /meta`, `GET /summary`, `GET /requests`, `GET|PUT /requests/:id`,
 `POST /requests/:id/messages` (multipart: `text`, `internal`, `status`, `files`), `POST /requests/:id/link-customer`,
 `POST /requests/:id/new-key`, `POST /requests/:id/folder`, `GET /files/:id`, `GET /suppliers`, `GET|PUT /suppliers/:id`,
-`POST /suppliers/:id/folder`, `PUT /accounts/:id` (`active`), `POST /docs/test`, `PUT /settings`.
+`POST /suppliers/:id/folder`, `PUT /accounts/:id` (`active`), `POST /docs/test`, `PUT /settings`,
+`POST /dbx/start` (`app_key`) → `url`, `POST /dbx/finish` (`code`), `POST /dbx/disconnect`, `POST /import` (multipart `kind`, `file`).
 
-Testes: `test/portal.test.js` e `test/portal-login.test.js`.
+Testes: `test/portal.test.js`, `test/portal-login.test.js` e `test/portal-empresa.test.js`.

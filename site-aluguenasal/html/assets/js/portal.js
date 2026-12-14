@@ -314,7 +314,7 @@
       if (s?.token) return telaPainel();
       palco.hidden = false;
       const fornecedor = publico === "fornecedor";
-      const rotuloDoc = fornecedor ? "CNPJ da empresa" : "CPF ou CNPJ";
+      const rotuloDoc = "CPF ou CNPJ";
       const ondeTxt = (o) => (o.channel === "email" ? `E-mail <b>${esc(o.hint)}</b>` : `WhatsApp <b>${esc(o.hint)}</b>`);
       palco.innerHTML = `
         <div class="form-card conta-entrar">
@@ -325,7 +325,7 @@
           </div>
           ${etapa === "documento" ? `
           <form data-etapa="documento">
-            <p class="sub">Digite ${fornecedor ? "o CNPJ da empresa cadastrada como fornecedor" : "o seu CPF (ou o CNPJ da empresa) cadastrado na SAL"}. Depois você escolhe se quer receber o código de acesso no WhatsApp ou no e-mail do cadastro.</p>
+            <p class="sub">Digite ${fornecedor ? "o CPF ou CNPJ cadastrado como fornecedor" : "o seu CPF (ou o CNPJ da empresa) cadastrado na SAL"}. Depois você escolhe se quer receber o código de acesso no WhatsApp ou no e-mail do cadastro.</p>
             <label for="c-doc">${rotuloDoc}</label>
             <input id="c-doc" type="text" inputmode="numeric" name="doc" autocomplete="username" placeholder="${fornecedor ? "00.000.000/0000-00" : "000.000.000-00"}" data-mascara="doc" value="${esc(dados.doc || "")}" required>
             <button class="btn btn-primario btn-bloco" type="submit">Continuar</button>
@@ -337,7 +337,7 @@
               ${(dados.options || []).map((o, i) => `<label class="chip canal"><input type="radio" name="channel" value="${esc(o.channel)}"${i === 0 ? " checked" : ""}> ${o.channel === "email" ? "📧" : "💬"} ${ondeTxt(o)}</label>`).join("")}
             </div>
             ${dados.options?.length ? `<button class="btn btn-primario btn-bloco" type="submit">Enviar código</button>` : ""}
-            <p class="sub alternar"><button type="button" class="voltar" data-ir="documento">← Trocar ${fornecedor ? "CNPJ" : "documento"}</button>${dados.has_password ? ` · <button type="button" class="voltar" data-ir="senha">Entrar com senha</button>` : ""}</p>
+            <p class="sub alternar"><button type="button" class="voltar" data-ir="documento">← Trocar documento</button>${dados.has_password ? ` · <button type="button" class="voltar" data-ir="senha">Entrar com senha</button>` : ""}</p>
             <p class="sub">O WhatsApp ou o e-mail mudou? Fale com a nossa equipe pelo <a href="${linkWhats("Olá! Preciso atualizar meu WhatsApp/e-mail para entrar na Minha conta do site.")}" target="_blank" rel="noopener">WhatsApp</a>.</p>
             <div class="aviso" role="status" aria-live="polite"></div>
           </form>` : etapa === "codigo" ? `
@@ -546,7 +546,7 @@
           ${a.doc_hint && !a.supplier ? `<dt>Documento</dt><dd>${esc(a.doc_hint)}</dd>` : ""}
           <dt>WhatsApp</dt><dd>${esc(a.phone_hint || "—")}</dd>
           ${a.email ? `<dt>E-mail</dt><dd>${esc(a.email)}</dd>` : ""}
-          ${a.supplier ? `<dt>Empresa</dt><dd>${esc(a.supplier.name)} · CNPJ ${esc(MASCARA.doc(a.supplier.cnpj))}</dd><dt>Cadastro</dt><dd>${esc(a.supplier.status_label)}</dd>` : ""}
+          ${a.supplier ? `<dt>Empresa</dt><dd>${esc(a.supplier.name)} · ${String(a.supplier.cnpj || "").replace(/\D/g, "").length === 11 ? "CPF" : "CNPJ"} ${esc(MASCARA.doc(a.supplier.cnpj))}</dd><dt>Cadastro</dt><dd>${esc(a.supplier.status_label)}</dd>` : ""}
         </dl>
         <p class="sub">Para corrigir algum dado, fale com a nossa equipe pelo <a href="${linkWhats("Olá! Quero atualizar meus dados de cadastro.")}" target="_blank" rel="noopener">WhatsApp</a>.</p>
         <form class="form-senha">

@@ -28,11 +28,15 @@ import multer from 'multer';
 import * as store from './store.js';
 import * as accounts from './accounts.js';
 import * as mailer from '../core/mailer.js';
+import * as importar from './importar.js';
+import * as dropbox from './dropbox.js';
 import { allowedOrigins } from '../webchat.js';
 import { companyOf } from '../core/tenancy.js';
 import { requirePerm, can } from '../core/permissions.js';
 import { db } from '../db.js';
 
+// planilha do sistema de locação (Ajustes › Importar cadastros)
+const sheetFile = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024, files: 1, fields: 5 } });
 const clientIp = (req) => String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket?.remoteAddress || '';
 // defParamCharset utf8: nomes de arquivo com acento chegam certos (o padrão do multer é latin1)
 const files = multer({ storage: multer.memoryStorage(), defParamCharset: 'utf8', limits: { fileSize: store.MAX_FILE_BYTES, files: store.MAX_FILES, fields: 80, fieldSize: 16 * 1024 } });
@@ -184,7 +188,7 @@ export function portalRouter({ auth }) {
     supplier_statuses: store.SUPPLIER_STATUSES, supplier_categories: store.SUPPLIER_CATEGORIES,
     users: db.prepare('SELECT id, name FROM users WHERE active = 1 AND company_id = ? ORDER BY name').all(cid(req)),
     can_attend: can(actor(req), 'solicitacoes.atender'), can_approve: can(actor(req), 'fornecedores.aprovar'),
-    settings: { ...store.settings(), mail: mailer.mailSettings(), mail_ready: mailer.mailConfigured() },
+    settings: { ...store.settings(), mail: mailer.mailSettings(), mail_ready: mailer.mailConfigured(), dbx_company: dropbox.companyStatus() },
   })));
   r.get('/summary', auth, ver, wrap((req) => store.summary(cid(req), req.user.id)));
   r.get('/requests', auth, ver, wrap((req) => ({ list: store.listRequests(cid(req), req.user.id, req.query), summary: store.summary(cid(req), req.user.id) })));
@@ -208,11 +212,27 @@ export function portalRouter({ auth }) {
   r.post('/suppliers/:id/folder', auth, atender, wrap((req) => accounts.staffEnsureFolder(cid(req), actor(req), { supplierId: req.params.id })));
   r.put('/accounts/:id', auth, atender, wrap((req) => accounts.staffSetAccountActive(cid(req), actor(req), req.params.id, !!req.body?.active)));
   r.post('/docs/test', auth, admin, wrap(() => accounts.testDocs()));
+  // Pastas da empresa no Dropbox (conexão separada da do backup; só as pastas de clientes e fornecedores)
+  r.post('/dbx/start', auth, admin, wrap((req) => ({ url: dropbox.companyStart(req.body?.app_key) })));
+  r.post('/dbx/finish', auth, admin, wrap(async (req) => {
+    const st = await dropbox.companyFinish(req.body?.code);
+    accounts._clearRootCache();
+    return { ...st, test: await accounts.testDocs() };
+  }));
+  r.post('/dbx/disconnect', auth, admin, wrap(() => { accounts._clearRootCache(); return dropbox.companyDisconnect(); }));
+  // Importar a listagem de clientes ou de fornecedores do sistema de locação (.xlsx)
+  r.post('/import', auth, admin, (req, res, next) => sheetFile.single('file')(req, res, (err) => (err ? res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'Planilha grande demais (até 25 MB).' : 'Envie a planilha .xlsx.' }) : next())),
+    wrap((req) => {
+      if (!req.file) throw store.fail('SEM_ARQUIVO', 'Escolha a planilha .xlsx exportada do sistema.');
+      return importar.importXlsx(cid(req), { type: 'user', id: req.user.id }, String(req.body?.kind || ''), req.file.buffer);
+    }));
   r.put('/suppliers/:id', auth, atender, wrap(async (req) => { const s = await store.updateSupplier(cid(req), actor(req), req.params.id, req.body || {}, { canApprove: can(actor(req), 'fornecedores.aprovar') }); return { ...s, portal_access: accounts.staffSupplierInfo(s) }; }));
   r.put('/settings', auth, admin, wrap((req) => {
     const b = req.body || {};
     if (b.mail && typeof b.mail === 'object') mailer.saveMailSettings(b.mail);
-    return { ...store.saveSettings(b), mail: mailer.mailSettings(), mail_ready: mailer.mailConfigured() };
+    const saved = store.saveSettings(b);
+    accounts._clearRootCache();
+    return { ...saved, mail: mailer.mailSettings(), mail_ready: mailer.mailConfigured(), dbx_company: dropbox.companyStatus() };
   }));
   // "Testar e-mail": manda um e-mail de teste para o endereço informado (ou o do usuário)
   r.post('/mail/test', auth, admin, wrap(async (req) => {
