@@ -922,8 +922,14 @@
     <nav class="tabs" id="portalTabs">
       <button data-ppane="portalList" class="active">📋 Solicitações <span id="portalOpenCount" class="com-pend hidden"></span></button>
       <button data-ppane="portalSup">🤝 Fornecedores <span id="portalSupCount" class="com-pend hidden"></span></button>
+      <button data-ppane="portalAcc" class="admin-only">🔑 Acessos <span id="portalAccCount" class="com-pend hidden"></span></button>
       <button data-ppane="portalCfg" class="admin-only">⚙️ Ajustes</button>
     </nav>
+    <div id="portalAcc" class="portal-pane com-pane hidden">
+      <p class="muted small-note">Pedidos de acesso à Minha conta do site, de quem não tem WhatsApp/e-mail confirmado no cadastro ou trocou de contato. O WhatsApp (ou e-mail) informado já foi confirmado com código. Confira com o cadastro e o documento enviado antes de liberar: ao liberar, o contato novo passa a valer no cadastro (o anterior fica nas observações) e a pessoa recebe o aviso.</p>
+      <div class="rep-filters"><label>Mostrar <select id="paStatus"><option value="pendente">Aguardando liberação</option><option value="liberado">Liberados</option><option value="recusado">Recusados</option></select></label></div>
+      <div id="portalAccList"></div>
+    </div>
     <div id="portalList" class="portal-pane com-pane">
       <div class="pt-cards" id="portalCards"></div>
       <div class="rep-filters">

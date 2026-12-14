@@ -50,6 +50,7 @@ import { mountWebchat } from './webchat-routes.js';
 import * as webchat from './webchat.js';
 import { mountPortal, portalRouter } from './portal/routes.js';
 import * as portal from './portal/store.js';
+import * as portalAccess from './portal/acesso.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -846,6 +847,8 @@ const healthTick = () => {
 };
 setTimeout(healthTick, 5 * 60 * 1000).unref();
 setInterval(healthTick, 10 * 60 * 1000).unref();
+// Pedidos de acesso ao site: fotos do documento apagadas 180 dias depois da decisão (LGPD)
+setInterval(() => { try { portalAccess.purgeOldAccessFiles(); } catch (err) { console.error('Portal (acessos):', err.message); } }, 12 * 3600 * 1000).unref();
 
 // Relatório de saúde do WhatsApp para o Dropbox (ver src/saude-whatsapp.js)
 agendarRelatorio({
@@ -1339,6 +1342,14 @@ bus.on('team', ({ channel, message, recipients }) => {
 const portalViewers = () => db.prepare('SELECT * FROM users WHERE active = 1').all().filter((u) => userPermissions(u).has('solicitacoes.ver'));
 bus.on('portal', (data) => {
   const viewers = new Set(portalViewers().map((u) => u.id));
+  if (data.event === 'acesso') {
+    // pedido de acesso à Minha conta: só administradores liberam
+    const admins = new Set(adminIds());
+    for (const s of io.sockets.sockets.values()) if (admins.has(s.data.user.id)) s.emit('portal', { event: 'acesso', request: null, access: data.access });
+    const a = data.access || {};
+    push.notifyUsers([...admins], { title: `🔑 Pedido de acesso ao site (${a.audience === 'fornecedor' ? 'fornecedor' : 'cliente'})`, body: `${a.name || ''}${a.with_doc ? ' · com documento' : ''} · libere em Solicitações › Acessos`.slice(0, 180) }).catch(() => {});
+    return;
+  }
   for (const s of io.sockets.sockets.values()) if (viewers.has(s.data.user.id)) s.emit('portal', { event: data.event, request: data.request, doc: data.doc || null });
   if (data.event === 'documento') {
     // cliente/fornecedor enviou arquivo para a pasta dele no Dropbox (área logada do site)

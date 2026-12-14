@@ -95,6 +95,21 @@ e botão **Testar Dropbox** (cria a pasta-raiz, grava um LEIA-ME e gera um link:
 O app do Dropbox precisa das permissões `files.metadata.read`, `files.content.read` e `files.content.write`
 (dropbox.com/developers › app › Permissions). Se faltar alguma, marque, salve e reconecte o Dropbox em Ajustes › Backup.
 
+### Contatos confirmados, pedido de acesso e aviso de entrada
+
+- **Contatos da planilha antiga** (importação) ficam em `portal_untrusted_contacts` e **não recebem código** até serem confirmados:
+  a pessoa já mandou mensagem à SAL por esse WhatsApp, usou esse WhatsApp/e-mail numa solicitação do site, ou o administrador
+  liberou um pedido de acesso. Os demais contatos (cadastrados pela equipe, conversas, solicitações) valem como antes.
+- **Pedido de acesso** (`src/portal/acesso.js`): quem tem cadastro mas não tem contato confirmado (ou o contato mudou) clica em
+  *Pedir liberação do acesso*, informa nome, WhatsApp (e e-mail, opcional) e, se quiser, até 3 fotos/PDF do documento
+  ("com o documento a liberação é mais rápida"). Um código vai para o WhatsApp informado (prova que o número é da pessoa).
+  O pedido aparece para os **administradores** em *Solicitações › 🔑 Acessos* (aviso no celular), com o cadastro ao lado do informado.
+  **Liberar**: o contato novo passa a valer no CRM (ou no cadastro do fornecedor; quem só tinha solicitações vira cliente no CRM),
+  o anterior fica nas observações, e a pessoa recebe "acesso liberado". **Recusar**: a pessoa recebe o motivo.
+  As fotos ficam cifradas no servidor e são apagadas 180 dias depois da decisão.
+- **Aviso de entrada**: a cada login, aviso no WhatsApp/e-mail confirmados do cadastro, menos o canal que acabou de receber o código
+  ("se não foi você, responda"). Com senha, nos dois.
+
 ### Pastas da empresa (7-CLIENTES e 5-FORNECEDORES)
 
 Em *Solicitações › Ajustes › Pastas da empresa no Dropbox* o administrador liga um **segundo app do Dropbox**, com acesso
@@ -134,11 +149,12 @@ Login (`/portal/api`): `POST /login/start` (`audience`, `doc`) → opções `wha
 `GET /me`, `GET /me/requests/:protocol`, `POST /me/requests/:protocol/reply`, `GET /me/file/:id?p=`,
 `POST /me/password` (`password`, `current`), `POST /me/password/remove`, `GET /me/docs`, `POST /me/docs` (multipart `files`),
 `POST /me/docs/link` (`id`) → link temporário do Dropbox.
+Pedido de acesso: `POST /access/start` (`audience`, `doc`, `name`, `phone`, `email`, `channel`) → `token`, `POST /access/verify` (multipart: `token`, `code`, `files`).
 
 Equipe (`/api/portal`, com login): `GET /meta`, `GET /summary`, `GET /requests`, `GET|PUT /requests/:id`,
 `POST /requests/:id/messages` (multipart: `text`, `internal`, `status`, `files`), `POST /requests/:id/link-customer`,
 `POST /requests/:id/new-key`, `POST /requests/:id/folder`, `GET /files/:id`, `GET /suppliers`, `GET|PUT /suppliers/:id`,
 `POST /suppliers/:id/folder`, `PUT /accounts/:id` (`active`), `POST /docs/test`, `PUT /settings`,
-`POST /dbx/start` (`app_key`) → `url`, `POST /dbx/finish` (`code`), `POST /dbx/disconnect`, `POST /import` (multipart `kind`, `file`).
+`GET /access?status=`, `GET /access/:id/file/:n`, `POST /access/:id/approve`, `POST /access/:id/reject` (`reason`), `POST /dbx/start` (`app_key`) → `url`, `POST /dbx/finish` (`code`), `POST /dbx/disconnect`, `POST /import` (multipart `kind`, `file`).
 
 Testes: `test/portal.test.js`, `test/portal-login.test.js` e `test/portal-empresa.test.js`.

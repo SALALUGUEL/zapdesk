@@ -71,6 +71,31 @@ migration('025_portal_pasta_empresa', (d) => {
   if (!hasColumn('suppliers', 'dropbox_folder_id')) d.exec('ALTER TABLE suppliers ADD COLUMN dropbox_folder_id TEXT');
 });
 
+// Contatos que vieram só da planilha do sistema antigo: não recebem código até serem confirmados
+// (conversa com a SAL por esse WhatsApp, solicitação pelo site com ele, ou liberação do administrador).
+// Assim um número antigo, já repassado pela operadora a outra pessoa, não abre a conta de ninguém.
+migration('026_portal_contato_confirmado', (d) => {
+  d.exec(`CREATE TABLE IF NOT EXISTS portal_untrusted_contacts (
+    company_id INTEGER NOT NULL,
+    channel TEXT NOT NULL,               -- whatsapp | email
+    value TEXT NOT NULL,
+    source TEXT,                         -- importacao
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (company_id, channel, value)
+  );`);
+  if (!hasColumn('portal_login_codes', 'channel')) d.exec('ALTER TABLE portal_login_codes ADD COLUMN channel TEXT');
+  const t = Math.floor(Date.now() / 1000);
+  const ins = d.prepare("INSERT OR IGNORE INTO portal_untrusted_contacts (company_id, channel, value, source, created_at) VALUES (?, ?, ?, 'importacao', ?)");
+  for (const c of d.prepare("SELECT company_id, phone, email FROM customers WHERE source = 'importado'").all()) {
+    if (c.phone) ins.run(c.company_id, 'whatsapp', c.phone, t);
+    if (c.email) ins.run(c.company_id, 'email', String(c.email).toLowerCase(), t);
+  }
+  for (const s of d.prepare("SELECT company_id, phone, email FROM suppliers WHERE notes LIKE 'Importado do sistema de locação%'").all()) {
+    if (s.phone) ins.run(s.company_id, 'whatsapp', s.phone, t);
+    if (s.email) ins.run(s.company_id, 'email', String(s.email).toLowerCase(), t);
+  }
+});
+
 const now = () => Math.floor(Date.now() / 1000);
 const DAY = 86400;
 const SESSION_DAYS = 30;
@@ -119,7 +144,7 @@ const accountByDoc = (audience, doc) => db.prepare('SELECT * FROM portal_account
  * O que a SAL tem registrado para esse documento: nome, WhatsApp, e-mail e o vínculo (cliente do CRM / fornecedor).
  * Cliente: o cadastro do CRM vale primeiro (é o que a equipe mantém); depois, as solicitações do site, da mais nova para a mais antiga.
  */
-function recordsFor(audience, doc) {
+export function recordsFor(audience, doc) {
   if (audience === 'fornecedor') {
     const s = db.prepare('SELECT * FROM suppliers WHERE company_id = ? AND cnpj = ? ORDER BY updated_at DESC LIMIT 1').get(COMPANY, doc);
     return s ? { name: s.contact_name || s.name, phone: normPhone(s.phone), email: s.email || null, customer_id: null, supplier_id: s.id } : null;
@@ -169,28 +194,63 @@ function linkOldRequests(accountId, audience, doc) {
 }
 
 /** Bloqueios que valem no login e em cada acesso. */
-function checkAllowed(a) {
+export function checkAllowed(a) {
   if (!store.settings().login_enabled) throw fail('LOGIN_DESLIGADO', 'O acesso pelo site está pausado no momento. Fale conosco pelo WhatsApp.', 503);
   if (!a.active) throw fail('ACESSO_BLOQUEADO', 'Este acesso está bloqueado. Fale conosco pelo WhatsApp.', 403);
   if (a.audience === 'fornecedor' && supplierOf(a)?.status === 'bloqueado') throw fail('ACESSO_BLOQUEADO', 'O cadastro desta empresa está bloqueado. Fale com o setor de Compras da SAL.', 403);
 }
 
-const notRegistered = (audience) => fail('NAO_CADASTRADO', audience === 'fornecedor'
+export const notRegistered = (audience) => fail('NAO_CADASTRADO', audience === 'fornecedor'
   ? 'Não encontramos fornecedor cadastrado com este CPF/CNPJ. Faça o cadastro em "Seja fornecedor".'
   : 'Não encontramos cadastro com este CPF/CNPJ. Se você ainda não informou seu documento à SAL, abra uma solicitação na Área do cliente informando o CPF ou CNPJ, ou fale conosco pelo WhatsApp.', 404);
 
-function docOrFail(audience, v) {
+export function docOrFail(audience, v) {
   const d = digits(v);
   // fornecedor também pode ser pessoa física (CPF): o cadastro importado do sistema tem os dois
   if (!(isCpf(d) || isCnpj(d))) throw fail('DOCUMENTO_INVALIDO', 'Informe um CPF ou CNPJ válido.');
   return d;
 }
 
+// ---------------------------------------------------------------- contatos confirmados
+
+/** Marca contatos vindos da importação como "a confirmar" (não recebem código). */
+export function markUntrusted(companyId, channel, value, source = 'importacao') {
+  const v = channel === 'email' ? String(value || '').trim().toLowerCase() : normPhone(value);
+  if (v) db.prepare('INSERT OR IGNORE INTO portal_untrusted_contacts (company_id, channel, value, source, created_at) VALUES (?, ?, ?, ?, ?)').run(companyId, channel, v, source, now());
+}
+
+/** O contato passa a valer (liberado pelo administrador ou confirmado de outro jeito). */
+export function markTrusted(companyId, channel, value) {
+  if (!value) return;
+  if (channel === 'email') db.prepare("DELETE FROM portal_untrusted_contacts WHERE company_id = ? AND channel = 'email' AND value = ?").run(companyId, String(value).trim().toLowerCase());
+  else db.prepare("DELETE FROM portal_untrusted_contacts WHERE company_id = ? AND channel = 'whatsapp' AND value IN (?, ?)").run(companyId, ...phoneVariants(normPhone(value) || value));
+}
+
+/**
+ * O contato pode receber o código? Sim, salvo se veio só da planilha antiga e ainda não foi confirmado.
+ * Conta como confirmado: a pessoa já mandou mensagem à SAL por esse WhatsApp, ou usou esse WhatsApp/e-mail numa solicitação do site.
+ */
+export function contactTrusted(channel, value, companyId = COMPANY) {
+  if (!value) return false;
+  if (channel === 'email') {
+    const e = String(value).trim().toLowerCase();
+    if (!db.prepare("SELECT 1 FROM portal_untrusted_contacts WHERE company_id = ? AND channel = 'email' AND value = ?").get(companyId, e)) return true;
+    if (db.prepare('SELECT 1 FROM portal_requests WHERE company_id = ? AND lower(email) = ? LIMIT 1').get(companyId, e)) { markTrusted(companyId, 'email', e); return true; }
+    return false;
+  }
+  const vs = phoneVariants(normPhone(value) || value);
+  if (!db.prepare("SELECT 1 FROM portal_untrusted_contacts WHERE company_id = ? AND channel = 'whatsapp' AND value IN (?, ?)").get(companyId, ...vs)) return true;
+  const talked = db.prepare('SELECT 1 FROM chats c WHERE c.phone IN (?, ?) AND EXISTS (SELECT 1 FROM messages m WHERE m.chat_id = c.id AND m.from_me = 0) LIMIT 1').get(...vs)
+    || db.prepare('SELECT 1 FROM portal_requests WHERE company_id = ? AND phone IN (?, ?) LIMIT 1').get(companyId, ...vs);
+  if (talked) { markTrusted(companyId, 'whatsapp', value); return true; }
+  return false;
+}
+
 /** Para onde dá para mandar o código: o WhatsApp e o e-mail do cadastro (mascarados). */
 function contactOptions(a) {
   const o = [];
-  if (a.phone) o.push({ channel: 'whatsapp', hint: phoneHint(a.phone) });
-  if (a.email && mailConfigured()) o.push({ channel: 'email', hint: emailHint(a.email) });
+  if (a.phone && contactTrusted('whatsapp', a.phone)) o.push({ channel: 'whatsapp', hint: phoneHint(a.phone) });
+  if (a.email && mailConfigured() && contactTrusted('email', a.email)) o.push({ channel: 'email', hint: emailHint(a.email) });
   return o;
 }
 
@@ -210,7 +270,7 @@ export function loginStart(audienceIn, docIn) {
   const a = loginAccount(audience, docOrFail(audience, docIn));
   const options = contactOptions(a);
   if (!options.length && !a.password_hash) {
-    throw fail('SEM_CONTATO', 'Seu cadastro não tem WhatsApp nem e-mail para enviarmos o código. Fale conosco pelo WhatsApp para atualizar o cadastro.', 400);
+    throw fail('SEM_CONTATO', 'Não temos um WhatsApp ou e-mail confirmado no seu cadastro para enviar o código. Peça a liberação do acesso: é rapidinho.', 400);
   }
   return { options, has_password: !!a.password_hash };
 }
@@ -246,6 +306,7 @@ export async function requestCode(audienceIn, docIn, channelIn) {
     throw fail(opt.channel === 'email' ? 'EMAIL_FALHOU' : 'WHATSAPP_FALHOU',
       `Não conseguimos enviar o código ${opt.channel === 'email' ? 'por e-mail' : 'pelo WhatsApp'} agora.${other ? ` Tente receber ${other.channel === 'email' ? 'por e-mail' : 'pelo WhatsApp'},` : ' Tente de novo em instantes,'} entre com senha (se tiver) ou fale conosco.`, 502);
   }
+  db.prepare('UPDATE portal_login_codes SET channel = ? WHERE id = ?').run(opt.channel, id);
   return { sent: true, channel: opt.channel, hint: opt.hint, expires_in: CODE_MINUTES * 60 };
 }
 
@@ -264,7 +325,7 @@ export function verifyCode(audienceIn, docIn, codeIn, meta = {}) {
     throw fail('CODIGO_ERRADO', `Código incorreto. Confira a mensagem que enviamos (restam ${CODE_ATTEMPTS - attempts} tentativas).`, 400);
   }
   db.prepare('UPDATE portal_login_codes SET used_at = ?, attempts = ? WHERE id = ?').run(now(), attempts, row.id);
-  return openSession(a, 'codigo', meta);
+  return openSession(a, 'codigo', { ...meta, channel: row.channel });
 }
 
 // ---------------------------------------------------------------- senha (opcional)
@@ -313,7 +374,29 @@ function openSession(a, method, meta) {
   db.prepare('UPDATE portal_accounts SET last_login_at = ? WHERE id = ?').run(t, a.id);
   db.prepare('DELETE FROM portal_sessions WHERE expires_at < ?').run(t);
   audit(COMPANY, { type: 'system' }, 'portal.login', 'portal_account', a.id, { method });
+  loginNotice(getAccount(a.id), meta.channel || null).catch(() => {});
   return { token, expires_at: t + SESSION_DAYS * DAY, account: accountView(getAccount(a.id)) };
+}
+
+const quando = (t) => new Date(t * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(', ', ' às ');
+
+/**
+ * Aviso de entrada: vai para os contatos confirmados do cadastro, menos o que acabou de receber o código
+ * (quem entrou com o código do WhatsApp recebe o aviso no e-mail, e vice-versa; com senha, nos dois).
+ */
+async function loginNotice(a, usedChannel) {
+  if (!a) return;
+  const nome = a.name ? `, ${String(a.name).split(' ')[0]}` : '';
+  const area = a.audience === 'fornecedor' ? 'Área do fornecedor' : 'Minha conta';
+  const txt = `Sua ${area} no site da SAL foi acessada agora (${quando(now())}).`;
+  if (usedChannel !== 'whatsapp' && a.phone && contactTrusted('whatsapp', a.phone)) {
+    try { await store.sendWhatsapp(a.phone, `🔐 Olá${nome}! ${txt}\n\nSe não foi você, responda esta mensagem que bloqueamos o acesso.`); } catch (err) { console.warn('Portal: aviso de entrada (WhatsApp) não enviado:', err.message); }
+  }
+  if (usedChannel !== 'email' && a.email && mailConfigured() && contactTrusted('email', a.email)) {
+    try {
+      await sendMail({ to: a.email, subject: 'Aviso de acesso à sua conta na SAL', text: `Olá${nome}!\n\n${txt}\n\nSe não foi você, responda este e-mail ou fale conosco pelo WhatsApp que bloqueamos o acesso.\n\nSAL Aluguel de Carros` });
+    } catch (err) { console.warn('Portal: aviso de entrada (e-mail) não enviado:', err.message); }
+  }
 }
 
 /** Conta dona do token (ou erro 401). */

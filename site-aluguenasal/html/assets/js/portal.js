@@ -338,7 +338,7 @@
             </div>
             ${dados.options?.length ? `<button class="btn btn-primario btn-bloco" type="submit">Enviar código</button>` : ""}
             <p class="sub alternar"><button type="button" class="voltar" data-ir="documento">← Trocar documento</button>${dados.has_password ? ` · <button type="button" class="voltar" data-ir="senha">Entrar com senha</button>` : ""}</p>
-            <p class="sub">O WhatsApp ou o e-mail mudou? Fale com a nossa equipe pelo <a href="${linkWhats("Olá! Preciso atualizar meu WhatsApp/e-mail para entrar na Minha conta do site.")}" target="_blank" rel="noopener">WhatsApp</a>.</p>
+            <p class="sub">Não reconhece esse WhatsApp ou e-mail? <button type="button" class="voltar" data-ir="pedido">Peça a liberação com o seu contato atual</button></p>
             <div class="aviso" role="status" aria-live="polite"></div>
           </form>` : etapa === "codigo" ? `
           <form data-etapa="codigo">
@@ -348,7 +348,33 @@
             <button class="btn btn-primario btn-bloco" type="submit">Entrar</button>
             <p class="sub alternar"><button type="button" class="voltar" data-ir="canal">← Receber de outro jeito</button> · <button type="button" class="voltar" data-reenviar disabled>Reenviar código (60s)</button></p>
             <div class="aviso" role="status" aria-live="polite"></div>
-          </form>` : `
+          </form>` : etapa === "pedido" ? `
+          <form data-etapa="pedido">
+            <h3 style="margin:4px 0 6px">Pedir liberação do acesso</h3>
+            <p class="sub">${esc(dados.docFmt || MASCARA.doc(dados.doc || ""))} — informe seu WhatsApp atual. Vamos mandar um código para confirmar que o número é seu; depois a nossa equipe confere e libera o acesso, e você recebe o aviso.</p>
+            <label for="p-nome">Nome completo</label>
+            <input id="p-nome" type="text" name="name" autocomplete="name" value="${esc(dados.name || "")}" required>
+            <label for="p-tel" style="margin-top:10px">WhatsApp</label>
+            <input id="p-tel" type="tel" name="phone" inputmode="tel" autocomplete="tel" placeholder="(65) 99999-9999" data-mascara="phone" value="${esc(dados.phone || "")}" required>
+            <label for="p-mail" style="margin-top:10px">E-mail <small>(opcional)</small></label>
+            <input id="p-mail" type="email" name="email" autocomplete="email" value="${esc(dados.email || "")}">
+            <label for="p-doc" style="margin-top:10px">Foto do documento <small>(opcional)</small></label>
+            <input id="p-doc" type="file" name="files" accept="image/*,application/pdf" multiple>
+            <p class="sub">${fornecedor ? "Cartão CNPJ ou documento do responsável" : "RG, CNH ou cartão CNPJ"} (até 3 fotos ou PDF). <b>Com o documento, a liberação é mais rápida.</b></p>
+            <button class="btn btn-primario btn-bloco" type="submit">Enviar código para o meu WhatsApp</button>
+            <p class="sub alternar"><button type="button" class="voltar" data-ir="documento">← Voltar</button></p>
+            <div class="aviso" role="status" aria-live="polite"></div>
+          </form>` : etapa === "pedidocodigo" ? `
+          <form data-etapa="pedidocodigo">
+            <p class="sub">Enviamos um código para o ${dados.channel === "email" ? "e-mail" : "WhatsApp"} <b>${esc(dados.hint || "")}</b>. Digite-o para confirmar o pedido.</p>
+            <label for="p-cod">Código</label>
+            <input id="p-cod" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" class="codigo" required>
+            <button class="btn btn-primario btn-bloco" type="submit">Confirmar pedido</button>
+            <p class="sub alternar"><button type="button" class="voltar" data-ir="pedido">← Corrigir os dados</button></p>
+            <div class="aviso" role="status" aria-live="polite"></div>
+          </form>` : etapa === "pedidook" ? `
+          <div class="aviso ok" style="display:block">✅ ${esc(dados.message || "Recebemos seu pedido.")}</div>
+          <p class="sub alternar"><button type="button" class="voltar" data-ir="documento">← Voltar ao início</button></p>` : `
           <form data-etapa="senha">
             <p class="sub">Para quem já criou uma senha em "Minha conta".</p>
             <label for="c-doc2">${rotuloDoc}</label>
@@ -362,6 +388,7 @@
           <p class="sub rodape-entrar">${fornecedor ? `Ainda não é fornecedor? <a href="fornecedores.html">Faça o cadastro</a>.` : `Primeira vez? <a href="cliente.html">Abra uma solicitação</a> informando o seu CPF ou CNPJ — depois você entra aqui com ele.`}${etapa === "documento" ? ` <button type="button" class="voltar" data-ir="senha">Prefiro entrar com senha</button>` : ""}</p>
         </div>`;
       const f = $("form", palco);
+      if (!f) { palco.querySelectorAll("[data-ir]").forEach((b) => (b.onclick = () => telaEntrar(b.dataset.ir, {}))); return; }
       ligarMascaras(f);
       const aviso = $(".aviso", f);
       const erro = (e) => { aviso.className = "aviso erro"; aviso.innerHTML = e.message; };
@@ -374,6 +401,10 @@
         const r = await chamar("/login/code", json({ audience: publico, doc: dados.doc, channel }));
         telaEntrar("codigo", { ...dados, channel: r.channel, hint: r.hint });
       };
+      if (etapa === "pedidocodigo") {
+        f.code.addEventListener("input", () => { f.code.value = f.code.value.replace(/\D/g, "").slice(0, 6); if (f.code.value.length === 6) f.requestSubmit(); });
+        f.code.focus();
+      }
       if (etapa === "codigo") {
         const reenviar = $("[data-reenviar]", f);
         let falta = 60;
@@ -389,9 +420,32 @@
         if (!f.checkValidity()) { erro(new Error("Preencha os campos.")); return; }
         botao.disabled = true;
         try {
+          if (etapa === "pedido") {
+            const arquivos = [...(f.elements.files.files || [])];
+            if (arquivos.length > 3) throw new Error("Envie no máximo 3 fotos ou PDFs.");
+            const grande = arquivos.find((a) => a.size > 10 * 1048576);
+            if (grande) throw new Error(`"${esc(grande.name)}" passa de 10 MB.`);
+            const pedido = { name: f.elements.name.value, phone: f.elements.phone.value, email: f.elements.email.value };
+            const r = await chamar("/access/start", json({ audience: publico, doc: dados.doc, ...pedido, channel: "whatsapp" }));
+            return telaEntrar("pedidocodigo", { ...dados, ...pedido, arquivos, token: r.token, hint: r.hint, channel: r.channel });
+          }
+          if (etapa === "pedidocodigo") {
+            const fd = new FormData();
+            fd.append("token", dados.token); fd.append("code", f.code.value);
+            for (const a of dados.arquivos || []) fd.append("files", a, a.name);
+            const r = await chamar("/access/verify", { method: "POST", body: fd });
+            return telaEntrar("pedidook", { message: r.message });
+          }
           if (etapa === "documento") {
             const doc = f.doc.value;
-            const r = await chamar("/login/start", json({ audience: publico, doc }));
+            let r;
+            try { r = await chamar("/login/start", json({ audience: publico, doc })); } catch (e) {
+              if (e.dados?.code !== "SEM_CONTATO") throw e;
+              erro(e);
+              aviso.innerHTML += ` <button type="button" class="btn btn-primario" data-pedir style="margin-top:10px">Pedir liberação do acesso</button>`;
+              $("[data-pedir]", aviso).onclick = () => telaEntrar("pedido", { doc, docFmt: MASCARA.doc(doc) });
+              return;
+            }
             return telaEntrar("canal", { doc, docFmt: MASCARA.doc(doc), options: r.options, has_password: r.has_password });
           }
           if (etapa === "canal") return await pedirCodigo(f.querySelector('input[name="channel"]:checked')?.value);

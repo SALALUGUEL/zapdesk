@@ -415,7 +415,10 @@ test('código por e-mail: aparece quando o e-mail está configurado; duas pessoa
     const token = await loginByCode('cliente', CPF_M, 'email');
     assert.equal(mails.at(-1).to, 'maria@example.com');
     assert.match(mails.at(-1).text, /código de acesso à Área do cliente/);
-    assert.equal(sent.length, 0, 'não mandou WhatsApp');
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(sent.length, 1, 'código só pelo e-mail; no WhatsApp vai só o aviso de entrada');
+    assert.match(sent[0].text, /foi acessada agora/);
+    assert.doesNotMatch(sent[0].text, /\*\d{6}\*/);
     assert.equal((await api('/portal/api/me', { token })).status, 200);
     // e-mail fora do ar: avisa e sugere o WhatsApp
     routes._resetLimits();

@@ -250,3 +250,71 @@ test('modo empresa: caminho fora das duas pastas é recusado; teste só conta as
   assert.ok(r.roots[0].with_doc >= 1);
   assert.throws(() => store.saveSettings({ docs_root_clientes: '/../' }), { code: 'PASTA_INVALIDA' });
 });
+
+// ---------------------------------------------------------------- contato confirmado e pedido de acesso
+const sentWa = [];
+const lastCodeTo = (phone) => /\*(\d{6})\*/.exec([...sentWa].reverse().find((m) => m.phone === phone).text)[1];
+const PDFDOC = Buffer.from('%PDF-1.4\n' + 'x'.repeat(100));
+
+test('contato que veio só da planilha não recebe código até ser confirmado (conversa no WhatsApp)', async () => {
+  store.setNotifier({ whatsapp: async (phone, text) => { sentWa.push({ phone, text }); }, staff: () => {} });
+  store.saveSettings({ login_enabled: true });
+  // Pedro (importado, celular antigo) ainda não falou com a SAL
+  assert.throws(() => accounts.loginStart('cliente', '93541134780'), { code: 'SEM_CONTATO' });
+  // mandou mensagem pelo WhatsApp: passa a valer
+  db.prepare("INSERT INTO chats (id, phone, name, status, last_at) VALUES ('5565999887700@s.whatsapp.net', '5565999887700', 'Pedro', 'fila', 1)").run();
+  db.prepare("INSERT INTO messages (id, chat_id, from_me, type, body, ts) VALUES ('m1', '5565999887700@s.whatsapp.net', 0, 'text', 'oi', 1)").run();
+  assert.deepEqual(accounts.loginStart('cliente', '93541134780').options.map((o) => o.channel), ['whatsapp']);
+  assert.equal(db.prepare("SELECT COUNT(*) FROM portal_untrusted_contacts WHERE value = '5565999887700'").pluck().get(), 0);
+});
+
+test('pedido de acesso: confirma o WhatsApp informado, administrador libera e o contato novo passa a valer', async () => {
+  const acesso = await import('../src/portal/acesso.js');
+  const NOVO = '5565988880000';
+  assert.throws(() => accounts.loginStart('cliente', '52998224725'), { code: 'SEM_CONTATO' }); // Maria: celular só da planilha
+  await assert.rejects(acesso.startAccess({ audience: 'cliente', doc: '52998224725', name: 'Maria Silva', phone: '(65) 3626-1000' }), { code: 'WHATSAPP_INVALIDO' });
+  await assert.rejects(acesso.startAccess({ audience: 'cliente', doc: '86288366757', name: 'Ninguém', phone: '(65) 98888-0000' }), { code: 'NAO_CADASTRADO' });
+  const st = await acesso.startAccess({ audience: 'cliente', doc: '529.982.247-25', name: 'Maria Silva', phone: '(65) 98888-0000', email: 'maria.nova@exemplo.com' }, { ip: '1.2.3.4' });
+  assert.equal(st.channel, 'whatsapp');
+  assert.equal(sentWa.at(-1).phone, NOVO);
+  assert.throws(() => acesso.verifyAccess({ token: st.token, code: '000000' === lastCodeTo(NOVO) ? '111111' : '000000' }), { code: 'CODIGO_ERRADO' });
+  const ok = acesso.verifyAccess({ token: st.token, code: lastCodeTo(NOVO) }, [{ originalname: 'rg.pdf', buffer: PDFDOC }]);
+  assert.match(ok.message, /Recebemos seu pedido/);
+  assert.throws(() => acesso.verifyAccess({ token: st.token, code: lastCodeTo(NOVO) }), { code: 'CODIGO_EXPIRADO' }); // não reaproveita
+  assert.throws(() => accounts.loginStart('cliente', '52998224725'), { code: 'SEM_CONTATO' }); // ainda não liberado
+
+  const list = acesso.listAccess(1);
+  assert.equal(list.pending, 1);
+  const it = list.list[0];
+  assert.equal(it.record.phone, '5565999887766');
+  assert.equal(it.record.phone_ok, false);
+  assert.equal(it.phone, NOVO);
+  assert.equal(it.files.length, 1);
+  assert.equal(acesso.accessFile(1, it.id, 0).buffer.toString().slice(0, 8), '%PDF-1.4');
+
+  const done = await acesso.approveAccess(1, { type: 'user', user: { id: 1, name: 'Admin' } }, it.id);
+  assert.equal(done.status, 'liberado');
+  assert.equal(done.notified, true);
+  assert.match(sentWa.at(-1).text, /foi liberado/);
+  assert.equal(sentWa.at(-1).phone, NOVO);
+  const c = db.prepare("SELECT * FROM customers WHERE doc = '52998224725'").get();
+  assert.equal(c.phone, NOVO);
+  assert.equal(c.email, 'maria.nova@exemplo.com');
+  assert.match(c.notes, /Contato atualizado pelo pedido de acesso.*\(65\) 99988-7766 → \(65\) 98888-0000/);
+  const opts = accounts.loginStart('cliente', '52998224725').options;
+  assert.equal(opts[0].channel, 'whatsapp');
+  assert.match(opts[0].hint, /0000$/);
+  await assert.rejects(acesso.approveAccess(1, { type: 'user', user: { id: 1 } }, it.id), { code: 'JA_DECIDIDO' });
+  assert.equal(acesso.listAccess(1, { status: 'liberado' }).list.length, 1);
+});
+
+test('pedido de acesso recusado: a pessoa recebe o motivo; fornecedor também pode pedir', async () => {
+  const acesso = await import('../src/portal/acesso.js');
+  const st = await acesso.startAccess({ audience: 'fornecedor', doc: '39053344705', name: 'João Mecânico', phone: '65977776666' });
+  acesso.verifyAccess({ token: st.token, code: lastCodeTo('5565977776666') });
+  const id = acesso.listAccess(1).list[0].id;
+  const r = await acesso.rejectAccess(1, { type: 'user', user: { id: 1 } }, id, 'Não conseguimos confirmar os dados');
+  assert.equal(r.status, 'recusado');
+  assert.match(sentWa.at(-1).text, /Motivo: Não conseguimos confirmar os dados/);
+  assert.equal(db.prepare("SELECT phone FROM suppliers WHERE cnpj = '39053344705'").pluck().get(), null, 'recusado não muda o cadastro');
+});

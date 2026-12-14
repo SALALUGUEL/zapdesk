@@ -3953,7 +3953,7 @@ $('#btnPortal').onclick = () => openPortal();
 $('#portalTabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-ppane]'); if (!b) return;
   portalPane(b.dataset.ppane);
-  ({ portalList: loadPortalList, portalSup: loadPortalSup, portalCfg: loadPortalCfg })[b.dataset.ppane]?.();
+  ({ portalList: loadPortalList, portalSup: loadPortalSup, portalAcc: loadPortalAcc, portalCfg: loadPortalCfg })[b.dataset.ppane]?.();
 });
 let ptT;
 $('#ptSearch').addEventListener('input', () => { clearTimeout(ptT); ptT = setTimeout(loadPortalList, 300); });
@@ -3972,6 +3972,7 @@ function renderPortalSummary(s) {
   $('#portalCards').innerHTML = cards.map(([k, i, l]) => `<button type="button" class="pt-card ${k === 'atrasadas' && s[k] ? 'pt-card-late' : ''}" data-card="${k}"><b>${s[k]}</b><span>${i} ${l}</span></button>`).join('');
   $('#portalOpenCount').textContent = s.abertas; $('#portalOpenCount').classList.toggle('hidden', !s.abertas);
   $('#portalSupCount').textContent = s.fornecedores_em_analise; $('#portalSupCount').classList.toggle('hidden', !s.fornecedores_em_analise);
+  $('#portalAccCount').textContent = s.acessos_pendentes || 0; $('#portalAccCount').classList.toggle('hidden', !s.acessos_pendentes);
   const badge = s.atrasadas + s.nao_lidas ? s.nao_lidas || s.atrasadas : 0;
   $('#portalBadge').textContent = badge; $('#portalBadge').classList.toggle('hidden', !badge);
 }
@@ -4289,7 +4290,58 @@ $('#portalCfg').onsubmit = async (e) => {
 };
 
 // ---------- tempo real e selo do botão 📥
-function portalLive({ event, request, doc }) {
+// ---------- pedidos de acesso à Minha conta (administradores liberam)
+const ptPhone = (p) => { const d = String(p || '').replace(/^55/, ''); return d.length >= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, -4)}-${d.slice(-4)}` : (p || ''); };
+const ptDoc = (d) => (String(d).length === 14 ? String(d).replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : String(d).replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4'));
+async function loadPortalAcc() {
+  const box = $('#portalAccList');
+  box.innerHTML = '<p class="muted">Carregando…</p>';
+  let r;
+  try { r = await api(`/api/portal/access?status=${$('#paStatus').value}`); } catch (err) { box.innerHTML = `<p class="error">${esc(err.message)}</p>`; return; }
+  $('#portalAccCount').textContent = r.pending; $('#portalAccCount').classList.toggle('hidden', !r.pending);
+  if (!r.list.length) { box.innerHTML = `<p class="muted">${$('#paStatus').value === 'pendente' ? 'Nenhum pedido aguardando liberação.' : 'Nada por aqui.'}</p>`; return; }
+  const ok = (v) => (v === true ? ' <span class="ok-txt">✔ confirmado</span>' : v === false ? ' <span class="muted">(da planilha antiga, não confirmado)</span>' : '');
+  box.innerHTML = r.list.map((a) => `
+    <div class="card pa-card" data-id="${a.id}" style="margin:10px 0;padding:12px;border:1px solid var(--line,#ddd);border-radius:10px">
+      <div><b>${a.audience === 'fornecedor' ? '🤝 Fornecedor' : '👤 Cliente'} · ${esc(ptDoc(a.doc))}</b> <span class="muted">· pedido em ${fmtDT(a.verified_at || a.created_at)}</span>${a.status !== 'pendente' ? ` · <b>${esc(a.status_label)}</b> ${a.decided_by_name ? `por ${esc(a.decided_by_name)}` : ''} em ${fmtDT(a.decided_at)}${a.reason ? ` — ${esc(a.reason)}` : ''}` : ''}</div>
+      <div class="grid two" style="margin-top:8px">
+        <div><div class="muted small-note">NO CADASTRO DA SAL</div>
+          <div>${esc(a.record.name || '—')}</div>
+          <div>WhatsApp: ${a.record.phone ? esc(ptPhone(a.record.phone)) + ok(a.record.phone_ok) : '<span class="muted">nenhum</span>'}</div>
+          <div>E-mail: ${a.record.email ? esc(a.record.email) + ok(a.record.email_ok) : '<span class="muted">nenhum</span>'}</div>
+          <div class="muted small-note">${a.record.customer ? `Cliente no CRM${a.record.customer.imported ? ' (importado do sistema)' : ''}${a.record.customer.city ? ` · ${esc(a.record.customer.city)}/${esc(a.record.customer.state || '')}` : ''}` : a.record.supplier ? `Fornecedor (${esc(a.record.supplier.status)})` : 'Sem cadastro no CRM'} · ${a.record.requests} solicitação(ões) pelo site</div>
+        </div>
+        <div><div class="muted small-note">INFORMADO AGORA</div>
+          <div>${esc(a.name || '—')}</div>
+          <div>WhatsApp: ${a.phone ? esc(ptPhone(a.phone)) + (a.channel === 'whatsapp' ? ' <span class="ok-txt">✔ código confirmado</span>' : '') : '<span class="muted">não informou</span>'}${a.same_phone ? ' <small>(o mesmo do cadastro)</small>' : ''}</div>
+          <div>E-mail: ${a.email ? esc(a.email) + (a.channel === 'email' ? ' <span class="ok-txt">✔ código confirmado</span>' : '') : '<span class="muted">não informou</span>'}</div>
+          ${a.note ? `<div class="muted small-note">Obs.: ${esc(a.note)}</div>` : ''}
+          <div>${a.files.length ? a.files.map((f) => `<a class="pt-att" href="/api/portal/access/${a.id}/file/${f.n}" target="_blank" rel="noopener">${f.mime.startsWith('image/') ? '🖼️' : '📄'} ${esc(f.name)} <small>${ptSize(f.size)}</small></a>`).join(' ') : '<span class="muted small-note">Sem foto do documento</span>'}</div>
+        </div>
+      </div>
+      ${a.status === 'pendente' ? `<div style="margin-top:10px"><button class="btn primary small" data-pa-ok>✅ Liberar acesso</button> <button class="btn small" data-pa-no>Recusar</button> <span class="muted" data-pa-msg></span></div>` : ''}
+    </div>`).join('');
+  box.querySelectorAll('[data-pa-ok]').forEach((b) => (b.onclick = async () => {
+    const card = b.closest('[data-id]');
+    if (!confirm('Liberar o acesso? O WhatsApp/e-mail informado passa a valer no cadastro e a pessoa recebe o aviso.')) return;
+    try { const x = await api(`/api/portal/access/${card.dataset.id}/approve`, { method: 'POST' }); toast(x.notified ? '✅ Acesso liberado e pessoa avisada' : '✅ Acesso liberado (não foi possível enviar o aviso; avise a pessoa)'); loadPortalAcc(); refreshPortalBadge(); } catch (err) { $('[data-pa-msg]', card).textContent = err.message; }
+  }));
+  box.querySelectorAll('[data-pa-no]').forEach((b) => (b.onclick = async () => {
+    const card = b.closest('[data-id]');
+    const reason = prompt('Motivo da recusa (vai na mensagem para a pessoa; pode deixar em branco):', '');
+    if (reason === null) return;
+    try { await api(`/api/portal/access/${card.dataset.id}/reject`, { method: 'POST', body: { reason } }); toast('Pedido recusado'); loadPortalAcc(); refreshPortalBadge(); } catch (err) { $('[data-pa-msg]', card).textContent = err.message; }
+  }));
+}
+$('#paStatus').onchange = loadPortalAcc;
+
+function portalLive({ event, request, doc, access }) {
+  if (event === 'acesso') {
+    toast(`🔑 Pedido de acesso ao site: ${access?.name || ''}`);
+    refreshPortalBadge();
+    if ($('#portalDlg').open && !$('#portalAcc').classList.contains('hidden')) loadPortalAcc();
+    return;
+  }
   if (event === 'documento') { toast(`📎 ${doc?.name || (doc?.audience === 'fornecedor' ? 'Fornecedor' : 'Cliente')} enviou ${(doc?.files || []).length} documento(s) para a pasta no Dropbox`); return; }
   refreshPortalBadge();
   if (event === 'nova') toast(`📥 Nova solicitação do site: ${request.type_label}`);
@@ -4302,7 +4354,7 @@ async function refreshPortalBadge() {
   try {
     if (!state.me) return;
     const s = await api('/api/portal/summary');
-    const n = s.nao_lidas || s.atrasadas;
+    const n = s.nao_lidas || s.atrasadas || s.acessos_pendentes;
     $('#portalBadge').textContent = n; $('#portalBadge').classList.toggle('hidden', !n);
     $('#portalBadge').classList.toggle('pt-badge-late', !!s.atrasadas && !s.nao_lidas);
   } catch { $('#btnPortal').classList.add('hidden'); } // sem permissão: esconde o botão

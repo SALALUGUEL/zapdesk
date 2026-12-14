@@ -13,6 +13,7 @@ import { audit } from '../core/tenancy.js';
 import { digits, isCpf, isCnpj, normPhone, isEmail } from '../core/validate.js';
 import { readXlsx } from '../core/xlsx.js';
 import { fail } from './store.js';
+import { markUntrusted } from './accounts.js';
 
 const now = () => Math.floor(Date.now() / 1000);
 const REPEAT_LIMIT = 5; // contato que aparece em mais cadastros do que isto é de enchimento ou da própria empresa
@@ -109,6 +110,12 @@ function parseRows(rows) {
 const fmtPhone = (p) => { const d = String(p || '').replace(/^55/, ''); return d.length >= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, -4)}-${d.slice(-4)}` : p; };
 const today = () => new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Cuiaba' });
 
+/** Contato que veio só da planilha: só recebe código depois de confirmado (ver accounts.contactTrusted). */
+function untrusted(companyId, phone, email) {
+  if (phone) markUntrusted(companyId, 'whatsapp', phone);
+  if (email) markUntrusted(companyId, 'email', email);
+}
+
 function importCustomers(companyId, list) {
   const t = now();
   const st = { novos: 0, atualizados: 0, sem_mudanca: 0, com_whatsapp: 0, com_email: 0 };
@@ -132,6 +139,7 @@ function importCustomers(companyId, list) {
         }).lastInsertRowid);
         ident(id, 'whatsapp', it.mobile);
         ident(id, 'email', it.email);
+        untrusted(companyId, it.mobile, it.email);
         st.novos++;
         continue;
       }
@@ -143,6 +151,7 @@ function importCustomers(companyId, list) {
       db.prepare(`UPDATE customers SET ${Object.keys(sets).map((k) => `${k} = @${k}`).join(', ')}, updated_at = @t WHERE id = @id`).run({ ...sets, t, id: cur.id });
       if (sets.phone) ident(cur.id, 'whatsapp', sets.phone);
       if (sets.email) ident(cur.id, 'email', sets.email);
+      untrusted(companyId, sets.phone, sets.email);
       st.atualizados++;
     }
   })();
@@ -169,6 +178,7 @@ function importSuppliers(companyId, list, actorId) {
           phone: it.mobile, email: it.email, categories: cats, cities, address, by: actorId || null, t,
           notes: `Importado do sistema de locação em ${today()}.${it.landline ? ` Telefone fixo: ${fmtPhone(it.landline)}.` : ''}`,
         });
+        untrusted(companyId, it.mobile, it.email);
         st.novos++;
         continue;
       }
@@ -179,6 +189,7 @@ function importSuppliers(companyId, list, actorId) {
       if (!cur.address && address) sets.address = address;
       if ((cur.categories || '[]') === '[]' && cats !== '[]') sets.categories = cats;
       if (!Object.keys(sets).length) { st.sem_mudanca++; continue; }
+      untrusted(companyId, sets.phone, sets.email);
       db.prepare(`UPDATE suppliers SET ${Object.keys(sets).map((k) => `${k} = @${k}`).join(', ')}, updated_at = @t WHERE id = @id`).run({ ...sets, t, id: cur.id });
       st.atualizados++;
     }

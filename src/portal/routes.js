@@ -29,6 +29,7 @@ import * as store from './store.js';
 import * as accounts from './accounts.js';
 import * as mailer from '../core/mailer.js';
 import * as importar from './importar.js';
+import * as acesso from './acesso.js';
 import * as dropbox from './dropbox.js';
 import { allowedOrigins } from '../webchat.js';
 import { companyOf } from '../core/tenancy.js';
@@ -141,6 +142,14 @@ export function mountPortal(app) {
   r.post('/api/login/password', fields, (req, res, next) => (limited(`pwd:${clientIp(req)}`, 15, 900) || limited(`pwdd:${docKey(req)}`, 8, 900) ? tooMany(res) : next()),
     send((req) => { const b = formBody(req.body); return accounts.loginPassword(b.audience, b.doc, b.password, meta(req)); }));
   r.post('/api/logout', send((req) => accounts.logout(bearer(req))));
+  // Pedido de acesso (cadastro sem WhatsApp/e-mail confirmado, ou contato que mudou): o administrador libera
+  r.post('/api/access/start', fields, (req, res, next) => (limited(`acs:${clientIp(req)}`, 6, 900) || limited(`acsd:${docKey(req)}`, 3, 900)
+    ? tooMany(res, 'Muitos pedidos seguidos. Aguarde 15 minutos.') : next()),
+  send((req) => acesso.startAccess(formBody(req.body), meta(req))));
+  const accessFiles = multer({ storage: multer.memoryStorage(), defParamCharset: 'utf8', limits: { fileSize: store.MAX_FILE_BYTES, files: acesso.MAX_FILES, fields: 10 } });
+  r.post('/api/access/verify', (req, res, next) => (limited(`acv:${clientIp(req)}`, 20, 900) ? tooMany(res) : next()),
+    (req, res, next) => accessFiles.array('files', acesso.MAX_FILES)(req, res, (err) => (err ? sendError(res, err.code === 'LIMIT_FILE_COUNT' ? Object.assign(new Error(`Envie no máximo ${acesso.MAX_FILES} fotos ou PDFs`), { status: 400, code: err.code }) : err) : next())),
+    send((req) => acesso.verifyAccess(formBody(req.body), req.files || [])));
 
   const logged = (req, res, next) => {
     try { req.account = accounts.sessionAccount(bearer(req)); } catch (err) { return sendError(res, err); }
@@ -190,8 +199,20 @@ export function portalRouter({ auth }) {
     can_attend: can(actor(req), 'solicitacoes.atender'), can_approve: can(actor(req), 'fornecedores.aprovar'),
     settings: { ...store.settings(), mail: mailer.mailSettings(), mail_ready: mailer.mailConfigured(), dbx_company: dropbox.companyStatus() },
   })));
-  r.get('/summary', auth, ver, wrap((req) => store.summary(cid(req), req.user.id)));
-  r.get('/requests', auth, ver, wrap((req) => ({ list: store.listRequests(cid(req), req.user.id, req.query), summary: store.summary(cid(req), req.user.id) })));
+  const summary = (req) => ({ ...store.summary(cid(req), req.user.id), acessos_pendentes: req.user.role === 'admin' || req.user.is_superadmin ? acesso.pendingCount(cid(req)) : 0 });
+  r.get('/summary', auth, ver, wrap((req) => summary(req)));
+  // Pedidos de acesso à Minha conta (só administradores liberam)
+  r.get('/access', auth, admin, wrap((req) => acesso.listAccess(cid(req), req.query)));
+  r.get('/access/:id/file/:n', auth, admin, (req, res) => {
+    try {
+      const f = acesso.accessFile(cid(req), req.params.id, req.params.n);
+      res.set({ 'Content-Type': f.mime, 'Content-Disposition': `inline; filename="${encodeURIComponent(f.name)}"`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+      res.send(f.buffer);
+    } catch (err) { sendError(res, err); }
+  });
+  r.post('/access/:id/approve', auth, admin, wrap((req) => acesso.approveAccess(cid(req), actor(req), req.params.id)));
+  r.post('/access/:id/reject', auth, admin, wrap((req) => acesso.rejectAccess(cid(req), actor(req), req.params.id, req.body?.reason)));
+  r.get('/requests', auth, ver, wrap((req) => ({ list: store.listRequests(cid(req), req.user.id, req.query), summary: summary(req) })));
   const withAccess = (d) => ({ ...d, portal_access: accounts.staffRequestInfo(store.getRaw(d.id)) });
   r.get('/requests/:id', auth, ver, wrap((req) => withAccess(store.requestDetail(cid(req), req.params.id))));
   r.post('/requests/:id/folder', auth, atender, wrap((req) => accounts.staffEnsureFolder(cid(req), actor(req), { requestId: req.params.id })));
