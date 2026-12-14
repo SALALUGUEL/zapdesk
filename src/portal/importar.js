@@ -61,6 +61,8 @@ export function docOf(v) {
 
 /** Celular brasileiro (55 + DDD + 9 + 8 dígitos) sem número de enchimento. */
 const isMobile = (p) => /^55[1-9]\d9\d{8}$/.test(p) && !/^(\d)\1{7}$/.test(p.slice(-8));
+/** Celular no formato antigo, sem o 9 da frente (55 + DDD + 6..9 + 7 dígitos): volta com o 9. */
+const oldMobile = (p) => (/^55[1-9]\d[6-9]\d{7}$/.test(p) && !/^(\d)\1{7}$/.test(p.slice(-8)) ? `${p.slice(0, 4)}9${p.slice(4)}` : null);
 const isLandline = (p) => /^55[1-9]\d[2-5]\d{7}$/.test(p) && !/^(\d)\1{7}$/.test(p.slice(-8));
 
 function parseRows(rows) {
@@ -88,7 +90,7 @@ function parseRows(rows) {
   }
   for (const it of items) {
     const okPhone = it.phone && (phoneCount.get(it.phone) || 0) <= REPEAT_LIMIT;
-    it.mobile = okPhone && isMobile(it.phone) ? it.phone : null;
+    it.mobile = okPhone ? (isMobile(it.phone) ? it.phone : oldMobile(it.phone)) : null;
     it.landline = okPhone && !it.mobile && isLandline(it.phone) ? it.phone : null;
     it.email = it.email && isEmail(it.email) && !FAKE_EMAIL.test(it.email) && !OWN_DOMAINS.test(it.email) && (emailCount.get(it.email) || 0) <= REPEAT_LIMIT ? it.email.slice(0, 120) : null;
   }

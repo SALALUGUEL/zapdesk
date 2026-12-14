@@ -134,14 +134,16 @@ test('importar clientes: novos, completa os existentes, ignora contatos genéric
     ['Maria Silva', '529.982.247-25', '', 'Rua A', '78000-000', '10', 'Centro', 'Cuiabá', 'MT', '(65) 99988-7766', 'maria@exemplo.com'],
     ['Empresa X Ltda', '07.848.394/0001-81', '', '', '', '', '', 'Várzea Grande', 'MT', '(65) 3626-1030', 'atualizaremail@atualizar.com'],
     ['Sem documento', '', '', '', '', '', '', '', '', '65999990000', ''],
+    ['Pedro Antigo', '935.411.347-80', '', '', '', '', '', '', '', '(65) 9988-7700', ''],
     ['Maria Silva (repetida)', '52998224725', '', '', '', '', '', '', '', '', ''],
   ];
   for (let i = 0; i < 6; i++) rows.push([`Placeholder ${i}`, ['11144477735', '12345678909', '98765432100', '39053344705', '15350946056', '45317828791'][i], '', '', '', '', '', '', '', '(65) 3626-1031', '']);
   const r = importar.importXlsx(1, ACTOR, 'clientes', makeXlsx(rows));
-  assert.equal(r.linhas_validas, 8);
+  assert.equal(r.linhas_validas, 9);
   assert.equal(r.sem_documento_valido, 1);
   assert.equal(r.repetidos_na_planilha, 1);
-  assert.equal(r.novos, 8);
+  assert.equal(r.novos, 9);
+  assert.equal(db.prepare("SELECT phone FROM customers WHERE doc = '93541134780'").pluck().get(), '5565999887700', 'celular antigo (sem o 9) volta com o 9');
   const maria = db.prepare("SELECT * FROM customers WHERE doc = '52998224725'").get();
   assert.equal(maria.phone, '5565999887766');
   assert.equal(maria.email, 'maria@exemplo.com');
