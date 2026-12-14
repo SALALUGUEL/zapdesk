@@ -4335,7 +4335,8 @@ async function loadPortalAcc() {
 }
 $('#paStatus').onchange = loadPortalAcc;
 
-function portalLive({ event, request, doc, access }) {
+function portalLive({ event, request, doc, access, signup }) {
+  if (event === 'precadastro') { toast(`🆕 Pré-cadastro pelo site: ${signup?.name || ''} (${signup?.audience === 'fornecedor' ? 'fornecedor — aprove em Fornecedores' : 'cliente — está no CRM'})`); if (signup?.audience === 'fornecedor') refreshPortalBadge(); return; }
   if (event === 'acesso') {
     toast(`🔑 Pedido de acesso ao site: ${access?.name || ''}`);
     refreshPortalBadge();

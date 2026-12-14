@@ -151,6 +151,13 @@ export function mountPortal(app) {
     (req, res, next) => accessFiles.array('files', acesso.MAX_FILES)(req, res, (err) => (err ? sendError(res, err.code === 'LIMIT_FILE_COUNT' ? Object.assign(new Error(`Envie no máximo ${acesso.MAX_FILES} fotos ou PDFs`), { status: 400, code: err.code }) : err) : next())),
     send((req) => acesso.verifyAccess(formBody(req.body), req.files || [])));
 
+  // pré-cadastro na tela de entrar (quem ainda não tem cadastro)
+  r.post('/api/signup/start', fields, (req, res, next) => (limited(`sgs:${clientIp(req)}`, 6, 900) || limited(`sgsd:${docKey(req)}`, 3, 900)
+    ? tooMany(res, 'Muitas tentativas seguidas. Aguarde 15 minutos.') : next()),
+  send((req) => acesso.startSignup(formBody(req.body), meta(req))));
+  r.post('/api/signup/verify', fields, (req, res, next) => (limited(`sgv:${clientIp(req)}`, 20, 900) ? tooMany(res) : next()),
+    send((req) => acesso.verifySignup(formBody(req.body), meta(req))));
+
   const logged = (req, res, next) => {
     try { req.account = accounts.sessionAccount(bearer(req)); } catch (err) { return sendError(res, err); }
     if (limited(`me:${req.account.id}`, 300, 600)) return tooMany(res);

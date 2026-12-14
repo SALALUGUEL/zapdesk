@@ -41,6 +41,12 @@ migration('027_portal_pedido_acesso', (d) => {
   CREATE INDEX IF NOT EXISTS idx_portal_access_doc ON portal_access_requests(company_id, audience, doc);`);
 });
 
+// Pré-cadastro (quem ainda não tem cadastro): usa a mesma tabela, com kind = 'precadastro'
+migration('028_portal_precadastro', (d) => {
+  const cols = d.prepare('PRAGMA table_info(portal_access_requests)').all().map((c) => c.name);
+  if (!cols.includes('kind')) d.exec("ALTER TABLE portal_access_requests ADD COLUMN kind TEXT NOT NULL DEFAULT 'acesso'");
+});
+
 const now = () => Math.floor(Date.now() / 1000);
 const { fail, COMPANY } = store;
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
@@ -112,16 +118,8 @@ function fileKind(f) {
 
 /** Passo 2: confere o código, guarda as fotos do documento (opcionais) e manda para a liberação. */
 export function verifyAccess(b = {}, files = []) {
-  const token = String(b.token || '');
-  const r = token.length >= 20 && token.length <= 64 ? db.prepare('SELECT * FROM portal_access_requests WHERE token_hash = ?').get(sha(`acesso:${token}`)) : null;
-  if (!r || r.status !== 'confirmando' || !r.code_hash || r.code_expires_at < now()) throw fail('CODIGO_EXPIRADO', 'Código vencido. Preencha o pedido de novo.', 400);
-  const code = digits(b.code).slice(0, 6);
-  const attempts = r.code_attempts + 1;
-  if (sha(`acesso:${token}:${code}`) !== r.code_hash) {
-    db.prepare('UPDATE portal_access_requests SET code_attempts = ?, code_hash = CASE WHEN ? >= ? THEN NULL ELSE code_hash END WHERE id = ?').run(attempts, attempts, CODE_ATTEMPTS, r.id);
-    if (attempts >= CODE_ATTEMPTS) throw fail('CODIGO_BLOQUEADO', 'Código errado muitas vezes. Preencha o pedido de novo.', 400);
-    throw fail('CODIGO_ERRADO', `Código incorreto (restam ${CODE_ATTEMPTS - attempts} tentativas).`, 400);
-  }
+  const r = checkCode(b, 'acesso');
+  const attempts = r.code_attempts;
   if (files.length > MAX_FILES) throw fail('MUITOS_ARQUIVOS', `Envie no máximo ${MAX_FILES} fotos ou PDFs.`);
   for (const f of files) {
     if (f.buffer.length > store.MAX_FILE_BYTES) throw fail('ARQUIVO_GRANDE', `"${String(f.originalname).slice(0, 60)}" passa de ${store.MAX_FILE_BYTES / 1024 / 1024} MB`);
@@ -136,7 +134,7 @@ export function verifyAccess(b = {}, files = []) {
   }
   const t = now();
   // pedido anterior do mesmo documento ainda aguardando: fica valendo só o novo
-  for (const old of db.prepare("SELECT id, files FROM portal_access_requests WHERE company_id = ? AND audience = ? AND doc = ? AND status = 'pendente' AND id <> ?").all(COMPANY, r.audience, r.doc, r.id)) {
+  for (const old of db.prepare("SELECT id, files FROM portal_access_requests WHERE company_id = ? AND audience = ? AND doc = ? AND status = 'pendente' AND kind = 'acesso' AND id <> ?").all(COMPANY, r.audience, r.doc, r.id)) {
     removeFiles(old);
     db.prepare("UPDATE portal_access_requests SET status = 'substituido', files = NULL, decided_at = ? WHERE id = ?").run(t, old.id);
   }
@@ -154,9 +152,93 @@ function removeFiles(r) {
   for (const f of JSON.parse(r.files || '[]')) { try { fs.rmSync(path.join(store.PORTAL_DIR, path.basename(f.file)), { force: true }); } catch { /* segue */ } }
 }
 
+// ---------------------------------------------------------------- pré-cadastro (site)
+//
+// Quem ainda não tem cadastro na SAL faz o pré-cadastro na própria tela de entrar:
+// CPF/CNPJ, nome, WhatsApp (confirmado por código) e e-mail. Confirmado o código, o cadastro é criado
+// (cliente: CRM como "lead", origem portal; fornecedor: cadastro "em análise" para Compras aprovar)
+// e a pessoa já entra na área dela. Não há o que vazar: o documento não tinha nada registrado.
+
+export async function startSignup(b = {}, meta = {}) {
+  const audience = ['cliente', 'fornecedor'].includes(b.audience) ? b.audience : null;
+  if (!audience) throw fail('PUBLICO_INVALIDO', 'Escolha: cliente ou fornecedor');
+  if (!store.settings().login_enabled) throw fail('LOGIN_DESLIGADO', 'O acesso pelo site está pausado no momento. Fale conosco pelo WhatsApp.', 503);
+  const doc = accounts.docOrFail(audience, b.doc);
+  if (accounts.recordsFor(audience, doc)) throw fail('JA_CADASTRADO', 'Este CPF/CNPJ já tem cadastro na SAL. Entre com ele para receber o código.', 409);
+  const name = String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (name.length < 3) throw fail('NOME_OBRIGATORIO', doc.length === 14 ? 'Informe o nome da empresa.' : 'Informe seu nome completo.');
+  const phone = normPhone(digits(b.phone));
+  if (!phone || !isMobile(phone)) throw fail('WHATSAPP_INVALIDO', 'Informe um celular com WhatsApp válido, com DDD. Ex.: (65) 99999-9999.');
+  const email = String(b.email || '').trim().toLowerCase().slice(0, 160) || null;
+  if (email && !isEmail(email)) throw fail('EMAIL_INVALIDO', 'Informe um e-mail válido.');
+  const note = String(b.note || '').replace(/\s+/g, ' ').trim().slice(0, 300) || null;
+  if (!b.consent || ['0', 'false'].includes(String(b.consent))) throw fail('CONSENTIMENTO', 'Marque a autorização de uso dos dados (LGPD) para continuar.');
+  if (audience === 'fornecedor' && !note) throw fail('O_QUE_FORNECE', 'Conte em poucas palavras o que você fornece ou qual serviço presta.');
+
+  const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+  const token = crypto.randomBytes(24).toString('base64url');
+  const t = now();
+  const id = Number(db.prepare(`INSERT INTO portal_access_requests (company_id, kind, audience, doc, name, phone, email, channel, note, token_hash, code_hash, code_expires_at, ip, created_at)
+    VALUES (?, 'precadastro', ?, ?, ?, ?, ?, 'whatsapp', ?, ?, ?, ?, ?, ?)`).run(COMPANY, audience, doc, name, phone, email, note, sha(`acesso:${token}`), sha(`acesso:${token}:${code}`), t + CODE_MINUTES * 60, String(meta.ip || '').slice(0, 64) || null, t).lastInsertRowid);
+  try {
+    await store.sendWhatsapp(phone, `*${code}* é o código para confirmar seu pré-cadastro no site da SAL.\n\nVale por ${CODE_MINUTES} minutos. Se não foi você, ignore esta mensagem.`);
+  } catch (err) {
+    db.prepare('DELETE FROM portal_access_requests WHERE id = ?').run(id);
+    console.error('Portal: código do pré-cadastro não enviado:', err.detail || err.message);
+    throw fail('WHATSAPP_FALHOU', 'Não conseguimos enviar o código pelo WhatsApp agora. Confira o número e tente de novo.', 502);
+  }
+  return { token, channel: 'whatsapp', hint: accounts.phoneHint(phone), expires_in: CODE_MINUTES * 60 };
+}
+
+/** Confere o código, cria o cadastro e abre a sessão. */
+export function verifySignup(b = {}, meta = {}) {
+  const r = checkCode(b, 'precadastro');
+  const t = now();
+  const quando = today();
+  const created = db.transaction(() => {
+    if (accounts.recordsFor(r.audience, r.doc)) throw fail('JA_CADASTRADO', 'Este CPF/CNPJ já tem cadastro na SAL. Entre com ele para receber o código.', 409);
+    const line = `Pré-cadastro feito pelo site em ${quando} (WhatsApp confirmado por código).${r.note ? ` O que fornece: ${r.note}` : ''}`;
+    let ref;
+    if (r.audience === 'fornecedor') {
+      ref = Number(db.prepare(`INSERT INTO suppliers (company_id, cnpj, name, contact_name, phone, email, categories, description, status, notes, created_at, updated_at)
+        VALUES (?, ?, ?, NULL, ?, ?, '[]', ?, 'em_analise', ?, ?, ?)`).run(COMPANY, r.doc, r.name, r.phone, r.email, r.note, line, t, t).lastInsertRowid);
+    } else {
+      ref = Number(db.prepare(`INSERT INTO customers (company_id, type, name, doc, email, phone, stage, source, notes, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, 'lead', 'portal', ?, ?, ?)`).run(COMPANY, r.doc.length === 14 ? 'pj' : 'pf', r.name, r.doc, r.email, r.phone, line, t, t).lastInsertRowid);
+      identity(COMPANY, ref, 'whatsapp', r.phone);
+      identity(COMPANY, ref, 'email', r.email);
+    }
+    accounts.markTrusted(COMPANY, 'whatsapp', r.phone);
+    db.prepare("UPDATE portal_access_requests SET status = 'liberado', code_hash = NULL, verified_at = ?, decided_at = ? WHERE id = ?").run(t, t, r.id);
+    return ref;
+  })();
+  audit(COMPANY, { type: 'system' }, 'portal.precadastro', r.audience === 'fornecedor' ? 'supplier' : 'customer', created, { audience: r.audience });
+  store.notifyStaff({ event: 'precadastro', request: null, signup: { audience: r.audience, name: r.name, id: created } });
+  const a = accounts.findOrCreateAccount(r.audience, r.doc);
+  if (!a) throw fail('ERRO', 'Não conseguimos concluir o cadastro. Tente entrar de novo em instantes.', 500);
+  return { ...accounts.openSession(a, 'precadastro', { ...meta, channel: 'whatsapp' }), created: true };
+}
+
+/** Código do pedido (acesso ou pré-cadastro): confere e devolve o pedido. */
+function checkCode(b, kind) {
+  const token = String(b.token || '');
+  const r = token.length >= 20 && token.length <= 64 ? db.prepare('SELECT * FROM portal_access_requests WHERE token_hash = ?').get(sha(`acesso:${token}`)) : null;
+  const again = kind === 'precadastro' ? 'Faça o pré-cadastro de novo.' : 'Preencha o pedido de novo.';
+  if (!r || (r.kind || 'acesso') !== kind || r.status !== 'confirmando' || !r.code_hash || r.code_expires_at < now()) throw fail('CODIGO_EXPIRADO', `Código vencido. ${again}`, 400);
+  const code = digits(b.code).slice(0, 6);
+  const attempts = r.code_attempts + 1;
+  if (sha(`acesso:${token}:${code}`) !== r.code_hash) {
+    db.prepare('UPDATE portal_access_requests SET code_attempts = ?, code_hash = CASE WHEN ? >= ? THEN NULL ELSE code_hash END WHERE id = ?').run(attempts, attempts, CODE_ATTEMPTS, r.id);
+    if (attempts >= CODE_ATTEMPTS) throw fail('CODIGO_BLOQUEADO', `Código errado muitas vezes. ${again}`, 400);
+    throw fail('CODIGO_ERRADO', `Código incorreto (restam ${CODE_ATTEMPTS - attempts} tentativas).`, 400);
+  }
+  db.prepare('UPDATE portal_access_requests SET code_attempts = ? WHERE id = ?').run(attempts, r.id);
+  return { ...r, code_attempts: attempts };
+}
+
 // ---------------------------------------------------------------- equipe (administradores)
 
-export const pendingCount = (companyId) => db.prepare("SELECT COUNT(*) FROM portal_access_requests WHERE company_id = ? AND status = 'pendente'").pluck().get(companyId);
+export const pendingCount = (companyId) => db.prepare("SELECT COUNT(*) FROM portal_access_requests WHERE company_id = ? AND status = 'pendente' AND kind = 'acesso'").pluck().get(companyId);
 
 function view(r) {
   const rec = accounts.recordsFor(r.audience, r.doc) || {};
@@ -183,7 +265,7 @@ function view(r) {
 
 export function listAccess(companyId, { status = 'pendente' } = {}) {
   const st = ['pendente', 'liberado', 'recusado'].includes(status) ? status : 'pendente';
-  const rows = db.prepare(`SELECT * FROM portal_access_requests WHERE company_id = ? AND status = ? ORDER BY ${st === 'pendente' ? 'verified_at ASC' : 'decided_at DESC'} LIMIT 200`).all(companyId, st);
+  const rows = db.prepare(`SELECT * FROM portal_access_requests WHERE company_id = ? AND status = ? AND kind = 'acesso' ORDER BY ${st === 'pendente' ? 'verified_at ASC' : 'decided_at DESC'} LIMIT 200`).all(companyId, st);
   return { list: rows.map(view), pending: pendingCount(companyId) };
 }
 

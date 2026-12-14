@@ -318,3 +318,40 @@ test('pedido de acesso recusado: a pessoa recebe o motivo; fornecedor também po
   assert.match(sentWa.at(-1).text, /Motivo: Não conseguimos confirmar os dados/);
   assert.equal(db.prepare("SELECT phone FROM suppliers WHERE cnpj = '39053344705'").pluck().get(), null, 'recusado não muda o cadastro');
 });
+
+test('pré-cadastro na tela de entrar: confirma o WhatsApp, cria o cadastro e já entra', async () => {
+  const acesso = await import('../src/portal/acesso.js');
+  const staff = [];
+  store.setNotifier({ whatsapp: async (phone, text) => { sentWa.push({ phone, text }); }, staff: (e) => staff.push(e) });
+  // quem já tem cadastro é mandado entrar
+  await assert.rejects(acesso.startSignup({ audience: 'cliente', doc: '52998224725', name: 'Maria Silva', phone: '65988880000', consent: true }), { code: 'JA_CADASTRADO' });
+  await assert.rejects(acesso.startSignup({ audience: 'cliente', doc: '86288366757', name: 'Ana Nova', phone: '65977770001' }), { code: 'CONSENTIMENTO' });
+  await assert.rejects(acesso.startSignup({ audience: 'cliente', doc: '86288366757', name: 'Ana Nova', phone: '(65) 3626-0000', consent: true }), { code: 'WHATSAPP_INVALIDO' });
+  assert.throws(() => accounts.loginStart('cliente', '86288366757'), { code: 'NAO_CADASTRADO' });
+
+  const st = await acesso.startSignup({ audience: 'cliente', doc: '862.883.667-57', name: 'Ana Nova', phone: '(65) 97777-0001', email: 'ana@exemplo.com', consent: true });
+  assert.match(sentWa.at(-1).text, /pré-cadastro/);
+  assert.throws(() => acesso.verifyAccess({ token: st.token, code: lastCodeTo('5565977770001') }), { code: 'CODIGO_EXPIRADO' }, 'token de pré-cadastro não serve para pedido de acesso');
+  const s = acesso.verifySignup({ token: st.token, code: lastCodeTo('5565977770001') });
+  assert.ok(s.token);
+  assert.equal(accounts.sessionAccount(s.token).doc, '86288366757');
+  const c = db.prepare("SELECT * FROM customers WHERE doc = '86288366757'").get();
+  assert.equal(c.stage, 'lead');
+  assert.equal(c.source, 'portal');
+  assert.equal(c.phone, '5565977770001');
+  assert.match(c.notes, /Pré-cadastro feito pelo site/);
+  assert.equal(staff.at(-1).event, 'precadastro');
+  // depois disso entra normalmente pelo código
+  assert.equal(accounts.loginStart('cliente', '86288366757').options[0].channel, 'whatsapp');
+  assert.throws(() => acesso.verifySignup({ token: st.token, code: lastCodeTo('5565977770001') }), { code: 'CODIGO_EXPIRADO' });
+  assert.equal(acesso.pendingCount(1), 0, 'pré-cadastro não entra na fila de liberação');
+
+  // fornecedor: fica "em análise" para Compras aprovar
+  await assert.rejects(acesso.startSignup({ audience: 'fornecedor', doc: '11444777000161', name: 'Pneus Bons Ltda', phone: '65966660002', consent: true }), { code: 'O_QUE_FORNECE' });
+  const sf = await acesso.startSignup({ audience: 'fornecedor', doc: '11.444.777/0001-61', name: 'Pneus Bons Ltda', phone: '65966660002', note: 'Pneus e alinhamento', consent: true });
+  const fs2 = acesso.verifySignup({ token: sf.token, code: lastCodeTo('5565966660002') });
+  assert.equal(accounts.sessionAccount(fs2.token).audience, 'fornecedor');
+  const sup = db.prepare("SELECT * FROM suppliers WHERE cnpj = '11444777000161'").get();
+  assert.equal(sup.status, 'em_analise');
+  assert.equal(sup.description, 'Pneus e alinhamento');
+});

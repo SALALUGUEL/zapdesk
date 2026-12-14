@@ -366,7 +366,7 @@ export function removePassword(a, { current } = {}) {
 
 // ---------------------------------------------------------------- sessão
 
-function openSession(a, method, meta) {
+export function openSession(a, method, meta = {}) {
   const token = crypto.randomBytes(32).toString('base64url');
   const t = now();
   db.prepare('INSERT INTO portal_sessions (account_id, token_hash, method, ip, ua, created_at, last_seen_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')

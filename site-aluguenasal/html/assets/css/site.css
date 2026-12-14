@@ -414,3 +414,8 @@ nav.menu a { white-space: nowrap; }
 .portal .canais { display: grid; gap: 8px; margin: 6px 0 14px; }
 .portal .chip.canal { border-radius: 12px; padding: 12px 14px; white-space: normal; font-weight: 500; }
 .portal .chip.canal b { font-weight: 700; }
+
+/* pré-cadastro na tela de entrar */
+.portal .precad-chamada { margin-top: 22px; padding: 16px; border: 1px dashed #d6d9de; border-radius: 12px; background: var(--fundo); display: grid; gap: 4px; text-align: center; }
+.portal .precad-chamada .btn-bloco { margin-top: 10px; }
+.aviso.info { display: block; margin: 0 0 10px; background: #eef5ff; color: #1d4f91; border: 1px solid #c4dbfa; }

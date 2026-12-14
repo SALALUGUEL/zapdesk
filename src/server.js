@@ -1350,6 +1350,13 @@ bus.on('portal', (data) => {
     push.notifyUsers([...admins], { title: `🔑 Pedido de acesso ao site (${a.audience === 'fornecedor' ? 'fornecedor' : 'cliente'})`, body: `${a.name || ''}${a.with_doc ? ' · com documento' : ''} · libere em Solicitações › Acessos`.slice(0, 180) }).catch(() => {});
     return;
   }
+  if (data.event === 'precadastro') {
+    // pré-cadastro feito na tela de entrar do site (cliente vira lead no CRM; fornecedor fica "em análise")
+    const g = data.signup || {};
+    for (const s of io.sockets.sockets.values()) if (viewers.has(s.data.user.id)) s.emit('portal', { event: 'precadastro', request: null, signup: g });
+    push.notifyUsers([...viewers], { title: `🆕 Pré-cadastro pelo site (${g.audience === 'fornecedor' ? 'fornecedor' : 'cliente'})`, body: `${g.name || ''} · ${g.audience === 'fornecedor' ? 'aprove em Solicitações › Fornecedores' : 'está no CRM como lead'}`.slice(0, 180) }).catch(() => {});
+    return;
+  }
   for (const s of io.sockets.sockets.values()) if (viewers.has(s.data.user.id)) s.emit('portal', { event: data.event, request: data.request, doc: data.doc || null });
   if (data.event === 'documento') {
     // cliente/fornecedor enviou arquivo para a pasta dele no Dropbox (área logada do site)

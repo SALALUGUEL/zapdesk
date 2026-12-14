@@ -107,6 +107,12 @@ O app do Dropbox precisa das permissões `files.metadata.read`, `files.content.r
   **Liberar**: o contato novo passa a valer no CRM (ou no cadastro do fornecedor; quem só tinha solicitações vira cliente no CRM),
   o anterior fica nas observações, e a pessoa recebe "acesso liberado". **Recusar**: a pessoa recebe o motivo.
   As fotos ficam cifradas no servidor e são apagadas 180 dias depois da decisão.
+- **Pré-cadastro** (na própria tela de entrar): quem ainda não tem cadastro clica em *Fazer pré-cadastro* (ou digita um CPF/CNPJ
+  que não existe e cai direto nele). Informa CPF/CNPJ, nome, WhatsApp, e-mail (opcional) e, se for fornecedor, o que fornece;
+  marca a autorização LGPD. Um código vai para o WhatsApp; confirmado, o cadastro é criado e a pessoa **já entra**:
+  cliente vira **lead** no CRM (origem `portal`); fornecedor fica **em análise** em *🤝 Fornecedores* para Compras aprovar.
+  A equipe recebe aviso (tempo real e celular). Não passa pela fila de *Acessos*: o documento não tinha nada registrado.
+  Usa a tabela `portal_access_requests` com `kind = 'precadastro'` (migração 028).
 - **Aviso de entrada**: a cada login, aviso no WhatsApp/e-mail confirmados do cadastro, menos o canal que acabou de receber o código
   ("se não foi você, responda"). Com senha, nos dois.
 
@@ -149,6 +155,7 @@ Login (`/portal/api`): `POST /login/start` (`audience`, `doc`) → opções `wha
 `GET /me`, `GET /me/requests/:protocol`, `POST /me/requests/:protocol/reply`, `GET /me/file/:id?p=`,
 `POST /me/password` (`password`, `current`), `POST /me/password/remove`, `GET /me/docs`, `POST /me/docs` (multipart `files`),
 `POST /me/docs/link` (`id`) → link temporário do Dropbox.
+Pré-cadastro: `POST /signup/start` (`audience`, `doc`, `name`, `phone`, `email`, `note`, `consent`) → `token`, `POST /signup/verify` (`token`, `code`) → sessão.
 Pedido de acesso: `POST /access/start` (`audience`, `doc`, `name`, `phone`, `email`, `channel`) → `token`, `POST /access/verify` (multipart: `token`, `code`, `files`).
 
 Equipe (`/api/portal`, com login): `GET /meta`, `GET /summary`, `GET /requests`, `GET|PUT /requests/:id`,

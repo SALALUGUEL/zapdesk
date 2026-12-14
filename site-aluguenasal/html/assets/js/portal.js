@@ -330,6 +330,38 @@
             <input id="c-doc" type="text" inputmode="numeric" name="doc" autocomplete="username" placeholder="${fornecedor ? "00.000.000/0000-00" : "000.000.000-00"}" data-mascara="doc" value="${esc(dados.doc || "")}" required>
             <button class="btn btn-primario btn-bloco" type="submit">Continuar</button>
             <div class="aviso" role="status" aria-live="polite"></div>
+            <div class="precad-chamada">
+              <b>Ainda não tem cadastro com a SAL?</b>
+              <span>Faça seu pré-cadastro aqui mesmo, em 1 minuto.</span>
+              <button type="button" class="btn btn-amarelo btn-bloco" data-ir="precadastro">Fazer pré-cadastro</button>
+            </div>
+          </form>` : etapa === "precadastro" ? `
+          <form data-etapa="precadastro">
+            <h3 style="margin:4px 0 6px">Pré-cadastro${fornecedor ? " de fornecedor" : ""}</h3>
+            ${dados.motivo ? `<div class="aviso info">${esc(dados.motivo)}</div>` : ""}
+            <p class="sub">Preencha os dados abaixo. Enviamos um código para o seu WhatsApp para confirmar o número e, em seguida, você já entra na sua ${fornecedor ? "Área do fornecedor" : "Área do cliente"}.</p>
+            <label for="g-doc">CPF ou CNPJ</label>
+            <input id="g-doc" type="text" inputmode="numeric" name="doc" data-mascara="doc" value="${esc(dados.doc || "")}" required>
+            <label for="g-nome" style="margin-top:10px">${fornecedor ? "Nome ou razão social" : "Nome completo (ou nome da empresa, se for CNPJ)"}</label>
+            <input id="g-nome" type="text" name="name" autocomplete="name" value="${esc(dados.name || "")}" required>
+            <label for="g-tel" style="margin-top:10px">WhatsApp</label>
+            <input id="g-tel" type="tel" name="phone" inputmode="tel" autocomplete="tel" placeholder="(65) 99999-9999" data-mascara="phone" value="${esc(dados.phone || "")}" required>
+            <label for="g-mail" style="margin-top:10px">E-mail <small>(opcional)</small></label>
+            <input id="g-mail" type="email" name="email" autocomplete="email" value="${esc(dados.email || "")}">
+            ${fornecedor ? `<label for="g-nota" style="margin-top:10px">O que você fornece ou qual serviço presta?</label>
+            <textarea id="g-nota" name="note" rows="2" maxlength="300" placeholder="Ex.: peças automotivas, pneus, funilaria, lavagem…" required>${esc(dados.note || "")}</textarea>` : ""}
+            <label class="consentimento"><input type="checkbox" name="consent" required${dados.consent ? " checked" : ""}> <span>Autorizo a SAL a usar estes dados para o meu cadastro e para falar comigo, conforme a LGPD.</span></label>
+            <button class="btn btn-primario btn-bloco" type="submit">Enviar código para o meu WhatsApp</button>
+            <p class="sub alternar"><button type="button" class="voltar" data-ir="documento">← Já tenho cadastro: entrar</button></p>
+            <div class="aviso" role="status" aria-live="polite"></div>
+          </form>` : etapa === "precodigo" ? `
+          <form data-etapa="precodigo">
+            <p class="sub">Enviamos um código para o WhatsApp <b>${esc(dados.hint || "")}</b>. Digite-o para concluir o pré-cadastro.</p>
+            <label for="g-cod">Código</label>
+            <input id="g-cod" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" class="codigo" required>
+            <button class="btn btn-primario btn-bloco" type="submit">Concluir e entrar</button>
+            <p class="sub alternar"><button type="button" class="voltar" data-ir="precadastro">← Corrigir os dados</button></p>
+            <div class="aviso" role="status" aria-live="polite"></div>
           </form>` : etapa === "canal" ? `
           <form data-etapa="canal">
             <p class="sub">${esc(dados.docFmt || "")} — onde você quer receber o código de 6 dígitos?</p>
@@ -385,7 +417,7 @@
             <p class="sub alternar"><button type="button" class="voltar" data-ir="documento">Entrar com código (WhatsApp ou e-mail)</button></p>
             <div class="aviso" role="status" aria-live="polite"></div>
           </form>`}
-          <p class="sub rodape-entrar">${fornecedor ? `Ainda não é fornecedor? <a href="fornecedores.html">Faça o cadastro</a>.` : `Primeira vez? <a href="cliente.html">Abra uma solicitação</a> informando o seu CPF ou CNPJ — depois você entra aqui com ele.`}${etapa === "documento" ? ` <button type="button" class="voltar" data-ir="senha">Prefiro entrar com senha</button>` : ""}</p>
+          ${etapa === "documento" ? `<p class="sub rodape-entrar"><button type="button" class="voltar" data-ir="senha">Prefiro entrar com senha</button></p>` : ""}
         </div>`;
       const f = $("form", palco);
       if (!f) { palco.querySelectorAll("[data-ir]").forEach((b) => (b.onclick = () => telaEntrar(b.dataset.ir, {}))); return; }
@@ -393,7 +425,7 @@
       const aviso = $(".aviso", f);
       const erro = (e) => { aviso.className = "aviso erro"; aviso.innerHTML = e.message; };
       palco.querySelectorAll('input[name="publico"]').forEach((r) => r.addEventListener("change", () => {
-        publico = r.value; history.replaceState(null, "", publico === "fornecedor" ? "?tipo=fornecedor" : location.pathname); telaEntrar(etapa === "senha" ? "senha" : "documento", {});
+        publico = r.value; history.replaceState(null, "", publico === "fornecedor" ? "?tipo=fornecedor" : location.pathname); telaEntrar(etapa === "senha" ? "senha" : etapa === "precadastro" ? "precadastro" : "documento", etapa === "precadastro" ? { doc: f.doc?.value } : {});
       }));
       palco.querySelectorAll("[data-ir]").forEach((b) => (b.onclick = () => telaEntrar(b.dataset.ir, { ...dados, doc: f.doc?.value || dados.doc })));
       const botao = f.querySelector('button[type="submit"]');
@@ -401,7 +433,7 @@
         const r = await chamar("/login/code", json({ audience: publico, doc: dados.doc, channel }));
         telaEntrar("codigo", { ...dados, channel: r.channel, hint: r.hint });
       };
-      if (etapa === "pedidocodigo") {
+      if (etapa === "pedidocodigo" || etapa === "precodigo") {
         f.code.addEventListener("input", () => { f.code.value = f.code.value.replace(/\D/g, "").slice(0, 6); if (f.code.value.length === 6) f.requestSubmit(); });
         f.code.focus();
       }
@@ -420,6 +452,23 @@
         if (!f.checkValidity()) { erro(new Error("Preencha os campos.")); return; }
         botao.disabled = true;
         try {
+          if (etapa === "precadastro") {
+            const pre = { doc: f.doc.value, name: f.elements.name.value, phone: f.elements.phone.value, email: f.elements.email.value, note: f.elements.note?.value || "", consent: true };
+            let r;
+            try { r = await chamar("/signup/start", json({ audience: publico, ...pre })); } catch (e) {
+              if (e.dados?.code !== "JA_CADASTRADO") throw e;
+              erro(e);
+              aviso.innerHTML += ` <button type="button" class="btn btn-primario" data-entrar style="margin-top:10px">Entrar com este CPF/CNPJ</button>`;
+              $("[data-entrar]", aviso).onclick = () => telaEntrar("documento", { doc: pre.doc });
+              return;
+            }
+            return telaEntrar("precodigo", { ...dados, ...pre, motivo: "", token: r.token, hint: r.hint });
+          }
+          if (etapa === "precodigo") {
+            const r = await chamar("/signup/verify", json({ token: dados.token, code: f.code.value }));
+            sessao.gravar({ token: r.token, audience: publico, expires_at: r.expires_at });
+            return telaPainel();
+          }
           if (etapa === "pedido") {
             const arquivos = [...(f.elements.files.files || [])];
             if (arquivos.length > 3) throw new Error("Envie no máximo 3 fotos ou PDFs.");
@@ -440,6 +489,7 @@
             const doc = f.doc.value;
             let r;
             try { r = await chamar("/login/start", json({ audience: publico, doc })); } catch (e) {
+              if (e.dados?.code === "NAO_CADASTRADO") return telaEntrar("precadastro", { doc, motivo: `Não encontramos ${publico === "fornecedor" ? "fornecedor cadastrado" : "cadastro"} com o ${MASCARA.doc(doc)}. Faça seu pré-cadastro agora: leva 1 minuto.` });
               if (e.dados?.code !== "SEM_CONTATO") throw e;
               erro(e);
               aviso.innerHTML += ` <button type="button" class="btn btn-primario" data-pedir style="margin-top:10px">Pedir liberação do acesso</button>`;
@@ -457,7 +507,7 @@
         } catch (e) {
           erro(e);
           if (["CODIGO_BLOQUEADO", "CODIGO_EXPIRADO"].includes(e.dados?.code)) aviso.innerHTML += ` <button type="button" class="voltar" data-ir2>Pedir novo código</button>`;
-          const novo = $("[data-ir2]", aviso); if (novo) novo.onclick = () => telaEntrar("canal", dados);
+          const novo = $("[data-ir2]", aviso); if (novo) novo.onclick = () => telaEntrar(etapa === "precodigo" ? "precadastro" : "canal", dados);
         } finally { botao.disabled = false; }
       });
     }
