@@ -18,6 +18,7 @@ Um número de WhatsApp atendido por vários usuários num painel web, com Claude
 - **Mensagens automáticas:** aviso fora do horário de atendimento e mensagem de encerramento (Configurações › Setores e robô).
 - **Backup diário:** cópia das conversas e configurações todo dia às 3h (últimos 14 dias no servidor) e envio opcional para o Dropbox (Configurações › Backup).
 - **Pesquisa de satisfação:** ao finalizar, o cliente recebe um pedido de nota de 1 a 5, que vai para os relatórios.
+- **Avaliação no Google** (Ajustes › Setores e robô › Avaliação no Google): quem dá nota alta (4 ou 5, configurável) recebe o link para avaliar a empresa no Google, no máximo 1 vez a cada 90 dias por cliente.
 - **Relatórios** (Configurações › Relatórios): fila agora, atendimentos por atendente e por setor, tempo até a 1ª resposta e nota média.
 - **Alerta de cliente esperando:** selo ⏱ com o tempo sem resposta (vermelho depois do limite) e notificação no celular.
 - **Ficha do cliente e etiquetas** (botão 🪪 Ficha): CPF/CNPJ, placa, contrato, empresa, e-mail, observações e etiquetas. A busca encontra por esses dados.
@@ -131,6 +132,7 @@ public/           painel web (HTML/CSS/JS puro)
 - **📄 Contratos**: emitidos a partir da reserva aprovada, com aceite por link ou papel assinado (Comercial › Contratos). Ver `docs/CONTRATOS.md`.
 - **📥 Solicitações do site**: Área do cliente e página de fornecedores no site enviam pedidos com protocolo; a equipe atende na aba 📥. Ver `docs/PORTAL.md`.
 - **Tabela de preços** (administrador): categorias, veículos, pacotes de km, proteções Bronze/Prata/Ouro e adicionais.
+- **📊 Painel** (Comercial): vendas, contratos, CRM, atendimento do WhatsApp e **Site e operação** (solicitações do site sem resposta e atrasadas, pré-cadastros, pedidos de acesso, fornecedores em análise, manutenção e convites para avaliar no Google).
 - **Ajustes → Usuários → "Aprova reservas"**: define quem pode aprovar pedidos.
 
 Documentação em [`docs/`](docs/): [diagnóstico](docs/DIAGNOSTICO.md), [missões](docs/MISSOES.md), [arquitetura](docs/ARQUITETURA.md), [regras de preço](docs/REGRAS-DE-PRECIFICACAO.md), [aprovação e pagamentos](docs/APROVACAO-E-PAGAMENTOS.md), [API](docs/API.md), [segurança e testes](docs/SEGURANCA-E-TESTES.md), [contratos](docs/CONTRATOS.md), [portal do cliente e do fornecedor](docs/PORTAL.md).

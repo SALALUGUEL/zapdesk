@@ -7,6 +7,7 @@ import { extractQuoteRequest, aiEnabled } from './ai.js';
 import { activeFlow, recordVisits } from './flow/store.js';
 import { startFlow, stepFlow, ofertarOut } from './flow/engine.js';
 import { createManutencao, INTAKE_MANUTENCAO } from './manutencao.js';
+import { reviewInvite } from './avaliacao.js';
 
 // Robô de atendimento: menu de setores, aviso fora do horário e mensagem de encerramento.
 // Toda opção abre o robô. A conversa só vai para a equipe quando o robô não tem mais opções e o cliente
@@ -218,6 +219,8 @@ bus.on('incoming', async ({ chat, message, opened, ratingReply }) => {
       updateChat(chat.id, { bot_state: null });
       systemNote(chat.id, `Cliente avaliou o atendimento com nota ${rating}`);
       await sendAuto(chat.id, getSetting('msg_rating_thanks'));
+      const convite = reviewInvite(chat.id, rating, t?.id);
+      if (convite) await sendAuto(chat.id, convite);
       return;
     }
     if (!opened && !chat.ai_paused && await lion.handle(chat, message)) return; // conversa com o Lion

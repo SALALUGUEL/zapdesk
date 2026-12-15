@@ -51,6 +51,7 @@ import * as webchat from './webchat.js';
 import { mountPortal, portalRouter } from './portal/routes.js';
 import * as portal from './portal/store.js';
 import * as portalAccess from './portal/acesso.js';
+import { REVIEW_DEFAULTS, validReviewUrl } from './avaliacao.js';
 
 const PORT = Number(process.env.PORT || 3000);
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -1123,6 +1124,7 @@ app.get('/api/settings', auth, admin, (req, res) => {
     hours_enabled: getSetting('hours_enabled') === '1', hours, msg_after_hours: getSetting('msg_after_hours'), msg_handoff_closed: getSetting('msg_handoff_closed'),
     closing_enabled: getSetting('closing_enabled') === '1', msg_closing: getSetting('msg_closing'),
     rating_enabled: getSetting('rating_enabled') === '1', msg_rating: getSetting('msg_rating'), msg_rating_thanks: getSetting('msg_rating_thanks'),
+    google_review_enabled: getSetting('google_review_enabled') === '1', google_review_url: getSetting('google_review_url') || '', google_review_min: Number(getSetting('google_review_min') || 4), msg_google_review: getSetting('msg_google_review') || REVIEW_DEFAULTS.msg_google_review,
     wait_alert_minutes: Number(getSetting('wait_alert_minutes') || 0),
     maint_destination: getSetting('maint_destination') || '',
     known_groups: db.prepare("SELECT id, name FROM chats WHERE id LIKE '%@g.us' ORDER BY name").all(),
@@ -1136,6 +1138,7 @@ app.get('/api/settings', auth, admin, (req, res) => {
 app.put('/api/settings', auth, admin, (req, res) => {
   const { company_context, sign_messages, include_groups, anthropic_api_key, ai_model } = req.body || {};
   if (req.body?.maint_destination && !destinoJid(req.body.maint_destination)) return res.status(400).json({ error: 'Destino inválido: informe DDD + número (ex.: 67 99999-0000) ou o ID de um grupo do WhatsApp (termina em @g.us).' });
+  if (req.body?.google_review_url !== undefined && validReviewUrl(req.body.google_review_url) === null) return res.status(400).json({ error: 'Link do Google inválido: cole o endereço que começa com https://' });
   if (['economico', 'inteligente'].includes(ai_model)) setSetting('ai_model', ai_model);
   if (anthropic_api_key) setSetting('anthropic_api_key', String(anthropic_api_key).trim());
   if (include_groups !== undefined) setSetting('include_groups', include_groups ? '1' : '0');
@@ -1144,6 +1147,10 @@ app.put('/api/settings', auth, admin, (req, res) => {
   if (company_context !== undefined) setSetting('company_context', String(company_context));
   if (sign_messages !== undefined) setSetting('sign_messages', sign_messages ? '1' : '0');
   const b = req.body || {};
+  if (b.google_review_url !== undefined) setSetting('google_review_url', validReviewUrl(b.google_review_url));
+  if (b.google_review_enabled !== undefined) setSetting('google_review_enabled', b.google_review_enabled ? '1' : '0');
+  if (b.google_review_min !== undefined) setSetting('google_review_min', String(Math.min(5, Math.max(1, Number(b.google_review_min) || 4))));
+  if (typeof b.msg_google_review === 'string') setSetting('msg_google_review', b.msg_google_review.slice(0, 1000));
   for (const k of ['menu_enabled', 'hours_enabled', 'closing_enabled', 'rating_enabled', 'welcome_enabled', 'lunch_enabled', 'closing_warn_enabled', 'auto_close_enabled']) if (b[k] !== undefined) setSetting(k, b[k] ? '1' : '0');
   for (const k of ['menu_text', 'msg_dept_chosen', 'msg_after_hours', 'msg_handoff_closed', 'msg_closing', 'msg_rating', 'msg_rating_thanks', 'msg_welcome', 'msg_lunch', 'msg_closing_warn']) if (typeof b[k] === 'string') setSetting(k, b[k].slice(0, 2000));
   if (typeof b.maint_destination === 'string') setSetting('maint_destination', b.maint_destination.trim());

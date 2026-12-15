@@ -111,3 +111,28 @@ test('dinheiro conciliado com nota entra na receita, mas não conta como pedido 
   const serie = (d) => d.serie.reduce((s, x) => s + x.receita, 0);
   assert.equal(serie(depois) - serie(antes), 25000, 'a série diária também soma o conciliado');
 });
+
+test('painel: site, cadastros, fornecedores e avaliação no Google', () => {
+  const t = NOW - 2 * day;
+  db.prepare(`INSERT INTO portal_requests (company_id, protocol, access_key_hash, audience, type, status, name, due_at, created_at, updated_at)
+    VALUES (1, 'SOL-900001', 'h1', 'cliente', 'assistencia', 'nova', 'A', ?, ?, ?), (1, 'SOL-900002', 'h2', 'cliente', 'assistencia', 'concluida', 'B', NULL, ?, ?)`)
+    .run(NOW - 3600, t, t, t, t);
+  db.prepare("UPDATE portal_requests SET closed_at = ? WHERE protocol = 'SOL-900002'").run(t + 60);
+  db.prepare("INSERT INTO suppliers (company_id, cnpj, name, status, created_at, updated_at) VALUES (1, '11444777000161', 'Pneus', 'em_analise', ?, ?)").run(t, t);
+  db.prepare(`INSERT INTO portal_access_requests (company_id, kind, audience, doc, channel, token_hash, status, created_at, decided_at)
+    VALUES (1, 'precadastro', 'cliente', '1', 'whatsapp', 'x1', 'liberado', ?, ?), (1, 'acesso', 'cliente', '2', 'whatsapp', 'x2', 'pendente', ?, NULL)`).run(t, t, t);
+  db.prepare("INSERT INTO google_review_invites (chat_id, rating, sent_at) VALUES ('c1', 5, ?)").run(t);
+  const o = dash.dashboard(1, { period: '7d' }, NOW).operacao;
+  assert.equal(o.site.novas, 2);
+  assert.equal(o.site.encerradas, 1);
+  assert.equal(o.site.sem_resposta, 1);
+  assert.equal(o.site.atrasadas, 1);
+  assert.equal(o.tipos[0].nome, 'Assistência 24h / guincho');
+  assert.equal(o.cadastros.precad_clientes, 1);
+  assert.equal(o.cadastros.acessos_pendentes, 1);
+  assert.equal(o.fornecedores.em_analise, 1);
+  assert.equal(o.google.convites, 1);
+  const outra = dash.dashboard(2, { period: '7d' }, NOW).operacao;
+  assert.equal(outra.site.novas, 0);
+  assert.equal(outra.google, null);
+});

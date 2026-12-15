@@ -319,6 +319,18 @@
         <label>Agradecimento depois da nota
           <input name="msg_rating_thanks" />
         </label>
+        <h4 class="pane-title">Avaliação no Google</h4>
+        <label class="check"><input type="checkbox" name="google_review_enabled" /> Depois de uma nota alta, convidar o cliente a avaliar a SAL no Google (no máximo 1 vez a cada 90 dias por cliente)</label>
+        <label>Link de avaliação do Google
+          <input name="google_review_url" type="url" placeholder="https://g.page/r/.../review" />
+          <small class="muted">No Google Meu Negócio (Perfil da Empresa): "Pedir avaliações" › copiar o link.</small>
+        </label>
+        <label>Nota mínima para convidar
+          <select name="google_review_min"><option value="5">Só nota 5</option><option value="4">Nota 4 ou 5</option></select>
+        </label>
+        <label>Mensagem do convite <small class="muted">({link} vira o endereço)</small>
+          <textarea name="msg_google_review" rows="2"></textarea>
+        </label>
         <button class="btn primary">Salvar</button>
         <p id="botMsg" class="muted"></p>
       </form>

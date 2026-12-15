@@ -1714,6 +1714,7 @@ function fillBot(s) {
   $('#lunchNow').textContent = s.lunch_now ? '· agora: em horário de almoço' : '';
   f.wait_alert_minutes.value = s.wait_alert_minutes ?? 10;
   for (const k of ['menu_text', 'msg_dept_chosen', 'msg_after_hours', 'msg_handoff_closed', 'msg_closing', 'msg_rating', 'msg_rating_thanks', 'msg_welcome', 'msg_lunch', 'msg_closing_warn']) f[k].value = s[k] || '';
+  f.google_review_enabled.checked = !!s.google_review_enabled; f.google_review_url.value = s.google_review_url || ''; f.google_review_min.value = String(s.google_review_min || 4); f.msg_google_review.value = s.msg_google_review || '';
   f.maint_destination.value = s.maint_destination || '';
   $('#maintGroups').innerHTML = (s.known_groups || []).map((g) => `<option value="${esc(g.id)}">${esc(g.name || g.id)}</option>`).join('');
   f.start.value = s.hours?.start || '08:00';
@@ -1759,7 +1760,7 @@ $('#botForm').addEventListener('submit', (e) => action(async () => {
   const f = e.target;
   await api('/api/settings', { method: 'PUT', body: {
     menu_enabled: f.menu_enabled.checked, hours_enabled: f.hours_enabled.checked, closing_enabled: f.closing_enabled.checked, rating_enabled: f.rating_enabled.checked,
-    msg_rating: f.msg_rating.value, msg_rating_thanks: f.msg_rating_thanks.value, wait_alert_minutes: Number(f.wait_alert_minutes.value || 0),
+    msg_rating: f.msg_rating.value, msg_rating_thanks: f.msg_rating_thanks.value, google_review_enabled: f.google_review_enabled.checked, google_review_url: f.google_review_url.value, google_review_min: Number(f.google_review_min.value), msg_google_review: f.msg_google_review.value, wait_alert_minutes: Number(f.wait_alert_minutes.value || 0),
     menu_text: f.menu_text.value, msg_dept_chosen: f.msg_dept_chosen.value, msg_after_hours: f.msg_after_hours.value, msg_handoff_closed: f.msg_handoff_closed.value, msg_closing: f.msg_closing.value,
     hours: { days: $$('#hoursDays input:checked').map((i) => Number(i.value)), start: f.start.value, end: f.end.value },
     welcome_enabled: f.welcome_enabled.checked, msg_welcome: f.msg_welcome.value,
@@ -2974,6 +2975,7 @@ async function loadDash() {
   const a = d.atual, p = d.anterior, n = d.agora;
   $('#dashRange').textContent = `${d.periodo.label} · comparado com o período anterior de mesmo tamanho · atualizado ${fmtDT2(d.gerado_em)}`;
   const at = d.atendimento;
+  const o = d.operacao;
   $('#dashBody').innerHTML = `
     <h4 class="dash-h">Agora</h4>
     <div class="kpis">
@@ -2984,6 +2986,10 @@ async function loadDash() {
       ${dashKpi('Contratos sem aceite', n.contratos_sem_aceite)}
       ${dashKpi('Documentos para conferir', n.docs_para_conferir, '', n.docs_para_conferir ? 'alert' : '')}
       ${at ? dashKpi('Clientes na fila do WhatsApp', at.agora.na_fila || 0, '', at.agora.esperando_demais ? 'alert' : '') : ''}
+      ${o ? dashKpi('Solicitações do site sem resposta', o.site.sem_resposta, '', o.site.sem_resposta ? 'alert' : '') : ''}
+      ${o ? dashKpi('Solicitações atrasadas', o.site.atrasadas, '', o.site.atrasadas ? 'alert' : '') : ''}
+      ${o ? dashKpi('Fornecedores em análise', o.fornecedores.em_analise, '', o.fornecedores.em_analise ? 'alert' : '') : ''}
+      ${o?.cadastros.acessos_pendentes ? dashKpi('Pedidos de acesso ao site', o.cadastros.acessos_pendentes, '', 'alert') : ''}
     </div>
     <h4 class="dash-h">Vendas no período</h4>
     <div class="kpis">
@@ -3014,6 +3020,15 @@ async function loadDash() {
         ${dashKpi('1ª resposta (média)', dashDur(at.primeira_resposta))}${dashKpi('Duração (média)', dashDur(at.duracao))}
         ${dashKpi('Nota dos clientes', at.nota == null ? '—' : `${String(at.nota).replace('.', ',')} ⭐`)}${dashKpi('Avaliações', at.avaliacoes || 0)}
       </div></section>` : ''}
+      ${o ? `<section class="bc-box"><h4>Site e operação</h4><div class="kpis">
+        ${dashKpi('Solicitações novas', o.site.novas)}${dashKpi('Encerradas', o.site.encerradas)}${dashKpi('Abertas agora', o.site.abertas)}
+        ${dashKpi('Pré-cadastros de clientes', o.cadastros.precad_clientes)}${dashKpi('Pré-cadastros de fornecedores', o.cadastros.precad_fornecedores)}
+        ${dashKpi('Acessos liberados', o.cadastros.acessos_liberados)}${dashKpi('Contas que entraram no site', o.contas_que_entraram)}
+        ${dashKpi('Fornecedores novos', o.fornecedores.novos)}${dashKpi('Fornecedores aprovados (total)', o.fornecedores.aprovados)}
+        ${o.manutencao != null ? dashKpi('Agendamentos de manutenção', o.manutencao) : ''}
+        ${o.google ? dashKpi('Convites para avaliar no Google', o.google.convites) : ''}
+      </div></section>
+      <section class="bc-box"><h4>O que mais pedem pelo site</h4>${dashTable(['Tipo', 'Solicitações'], o.tipos.map((x) => [esc(x.nome), x.n]))}</section>` : ''}
     </div>
     <p class="muted small">Receita = pagamentos confirmados pelo gateway e dinheiro conciliado com nota, pela data do pagamento. Conversão = pedidos feitos no período que já estão pagos. Horário de Cuiabá.</p>`;
 }

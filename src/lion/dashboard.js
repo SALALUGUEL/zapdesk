@@ -13,6 +13,7 @@ import { db } from '../db.js';
 import { migration } from '../core/migrate.js';
 import { report } from '../reports.js';
 import { STATUS } from './reservations.js';
+import { TYPES as PORTAL_TYPES } from '../portal/store.js';
 
 const TZ = -4 * 3600;
 const DAY = 86400;
@@ -164,12 +165,55 @@ export function dashboard(cid, opts = {}, nowS = Math.floor(Date.now() / 1000)) 
     atendimento = { ...rep.totals, agora: rep.agora };
   }
 
+  const operacao = operation(cid, r, nowS);
+
   return {
     periodo: { ...r, por_mes: byMonth },
     atual, anterior, agora,
     por_origem: porOrigem, por_categoria: porCategoria, top_veiculos: topVeiculos, por_status: porStatus,
-    serie, contratos: zeroNulls(contratos), crm, atendimento,
+    serie, contratos: zeroNulls(contratos), crm, atendimento, operacao,
     gerado_em: nowS,
+  };
+}
+
+/** Site (solicitações, pré-cadastros, acessos), fornecedores, manutenção e avaliação no Google. */
+function operation(cid, r, nowS) {
+  const p = { cid, from: r.from, to: r.to, now: nowS };
+  const one = (sql, params = p) => db.prepare(sql).get(params) || {};
+  const open = "('nova','em_andamento','aguardando_cliente')";
+  const site = one(`SELECT
+      SUM(created_at >= @from AND created_at < @to) AS novas,
+      SUM(created_at >= @from AND created_at < @to AND audience = 'fornecedor') AS novas_fornecedor,
+      SUM(closed_at >= @from AND closed_at < @to) AS encerradas,
+      SUM(status IN ${open}) AS abertas,
+      SUM(status = 'nova') AS sem_resposta,
+      SUM(status IN ${open} AND due_at IS NOT NULL AND due_at < @now) AS atrasadas
+    FROM portal_requests WHERE company_id = @cid`);
+  const tipos = db.prepare(`SELECT type, COUNT(*) AS n FROM portal_requests WHERE company_id = @cid AND created_at >= @from AND created_at < @to
+    GROUP BY type ORDER BY n DESC LIMIT 6`).all(p)
+    .map((x) => ({ ...x, nome: PORTAL_TYPES[x.type]?.label || x.type }));
+  const cad = one(`SELECT
+      SUM(kind = 'precadastro' AND status = 'liberado' AND decided_at >= @from AND decided_at < @to AND audience = 'cliente') AS precad_clientes,
+      SUM(kind = 'precadastro' AND status = 'liberado' AND decided_at >= @from AND decided_at < @to AND audience = 'fornecedor') AS precad_fornecedores,
+      SUM(kind = 'acesso' AND status = 'pendente') AS acessos_pendentes,
+      SUM(kind = 'acesso' AND status = 'liberado' AND decided_at >= @from AND decided_at < @to) AS acessos_liberados
+    FROM portal_access_requests WHERE company_id = @cid`);
+  const forn = one(`SELECT
+      SUM(created_at >= @from AND created_at < @to) AS novos,
+      SUM(status = 'em_analise') AS em_analise,
+      SUM(status = 'aprovado') AS aprovados
+    FROM suppliers WHERE company_id = @cid`);
+  const logins = one(`SELECT COUNT(DISTINCT s.account_id) AS contas FROM portal_sessions s JOIN portal_accounts a ON a.id = s.account_id
+    WHERE a.company_id = @cid AND s.created_at >= @from AND s.created_at < @to`);
+  let manutencao = null, google = null;
+  const hasTable = (n) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(n);
+  if (cid === 1) {
+    if (hasTable('maintenance_requests')) manutencao = one('SELECT COUNT(*) AS n FROM maintenance_requests WHERE created_at >= @from AND created_at < @to').n || 0;
+    if (hasTable('google_review_invites')) google = { convites: db.prepare('SELECT COUNT(*) FROM google_review_invites WHERE sent_at >= ? AND sent_at < ?').pluck().get(r.from, r.to) };
+  }
+  return {
+    site: zeroNulls(site), tipos, cadastros: zeroNulls(cad), fornecedores: zeroNulls(forn),
+    contas_que_entraram: logins.contas || 0, manutencao, google,
   };
 }
 
