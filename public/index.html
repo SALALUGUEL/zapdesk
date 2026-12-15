@@ -191,6 +191,7 @@
       <button data-pane="paneReports">Relatórios</button>
       <button data-pane="paneLogins">Acessos</button>
       <button data-pane="paneWebchat">Chat do site</button>
+      <button data-pane="paneAvisos">🔔 Avisos automáticos</button>
       <button data-pane="paneLgpd">LGPD</button>
       <button data-pane="panePass">Minha senha</button>
     </nav>
@@ -494,6 +495,21 @@
           <input id="wcLink" readonly /></label>
         <div class="row wrap"><button type="button" class="btn small" data-copy="#wcLink">📋 Copiar link</button><button type="button" class="btn small" id="wcTest">🔗 Abrir para testar</button></div>
       </form>
+    </div>
+    <div class="pane hidden" id="paneAvisos">
+      <form id="avisosForm" class="grid">
+        <h4 class="pane-title">Avisos automáticos por WhatsApp</h4>
+        <p class="muted" style="margin:0">O sistema manda sozinho, no WhatsApp do cliente, os avisos ligados abaixo. Cada aviso vai <b>uma vez só</b> para cada caso, só no horário escolhido e com o WhatsApp conectado, com alguns segundos entre uma mensagem e outra. Quem respondeu SAIR nos disparos não recebe. A mensagem aparece na conversa do cliente, se ela já existir.</p>
+        <label class="check"><input type="checkbox" name="enabled" /> <b>Ligar os avisos automáticos</b></label>
+        <div class="rep-filters"><label>Enviar das <select name="hour_start"></select></label><label>até as <select name="hour_end"></select></label></div>
+        <p class="muted small-note">No texto, use: {nome} (primeiro nome), {veiculo}, {placa}, {data}, {revisao}, {protocolo}, {tipo}, {dias}, {link}. Apague o texto para voltar ao padrão.</p>
+        <div id="avisosKinds"></div>
+        <div><button class="btn primary">Salvar</button> <span class="muted" id="avisosMsg"></span></div>
+      </form>
+      <h4 class="pane-title">Vão ser enviados (agora, pelo que está ligado)</h4>
+      <div id="avisosPending"></div>
+      <h4 class="pane-title">Últimos enviados</h4>
+      <div class="table-wrap"><table class="table" id="avisosLog"></table></div>
     </div>
     <div class="pane hidden" id="paneLgpd">
       <form id="lgpdForm" class="grid">

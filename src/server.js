@@ -50,6 +50,8 @@ import { mountWebchat } from './webchat-routes.js';
 import * as webchat from './webchat.js';
 import { mountPortal, portalRouter } from './portal/routes.js';
 import { frotaRouter } from './frota/routes.js';
+import * as avisos from './avisos.js';
+import { phoneVariants } from './core/validate.js';
 import * as portal from './portal/store.js';
 import * as portalAccess from './portal/acesso.js';
 import { REVIEW_DEFAULTS, validReviewUrl } from './avaliacao.js';
@@ -874,6 +876,27 @@ portal.setNotifier({
     if (getChat(jid)) recordMessage({ chatId: jid, incoming: false, message: { id: sent.key.id, from_me: 1, type: 'text', body: text, ts: Math.floor(Date.now() / 1000) } });
   },
   staff: (data) => bus.emit('portal', data),
+});
+// ---------- avisos automáticos (docs/AVISOS.md) ----------
+avisos.setSender({
+  connected: () => wa.getState().status === 'conectado',
+  check: (phone) => wa.checkNumber(phone),
+  // quem mandou SAIR nos disparos não recebe (com ou sem o 9 da frente)
+  optedOut: (jid) => { const [a, b] = phoneVariants(jid.split('@')[0]); return !!db.prepare('SELECT 1 FROM broadcast_optout WHERE chat_id IN (?, ?)').get(`${a}@s.whatsapp.net`, `${b}@s.whatsapp.net`); },
+  send: async (jid, text) => {
+    const sent = await wa.sendText(jid, text);
+    if (getChat(jid)) recordMessage({ chatId: jid, incoming: false, message: { id: sent.key.id, from_me: 1, type: 'text', body: text, author: 'Aviso automático', ts: Math.floor(Date.now() / 1000) } });
+  },
+});
+avisos.startAvisos();
+app.get('/api/avisos', auth, admin, async (req, res) => {
+  try { res.json({ settings: avisos.avisosSettings(), pending: await avisos.pending(), recent: avisos.recentNotices(100), whatsapp: wa.getState().status }); } catch (err) { res.status(500).json({ error: err.message }); }
+});
+app.put('/api/avisos', auth, admin, (req, res) => {
+  try { res.json(avisos.saveAvisosSettings(req.body || {})); } catch (err) { res.status(err.status || 400).json({ error: err.message }); }
+});
+app.post('/api/avisos/enviar', auth, admin, async (req, res) => {
+  try { res.json(await avisos.runAvisos({ force: true })); } catch (err) { res.status(500).json({ error: err.message }); }
 });
 app.get('/api/webchat/settings', auth, admin, (req, res) => res.json(webchat.webchatSettings()));
 app.put('/api/webchat/settings', auth, admin, (req, res) => {

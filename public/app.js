@@ -1321,6 +1321,7 @@ function showPane(id) {
   if (id === 'paneSup') loadSup().catch((err) => alert(err.message));
   if (id === 'paneLogins') loadLogins().catch((err) => alert(err.message));
   if (id === 'paneLgpd') loadLgpd().catch((err) => alert(err.message));
+  if (id === 'paneAvisos') loadAvisos().catch((err) => alert(err.message));
   if (id === 'paneWebchat') loadWebchat().catch((err) => alert(err.message));
   if (id === 'paneCanal') loadCanal().catch((err) => alert(err.message));
   if (id === 'paneSystem') loadSystem().catch((err) => alert(err.message));
@@ -4730,4 +4731,50 @@ $('#frForm').addEventListener('submit', async (e) => {
     fr.cur = fr.editing ? await api(`/api/frota/veiculos/${fr.editing}`, { method: 'PUT', body }) : await api('/api/frota/veiculos', { method: 'POST', body });
     toast('Veículo salvo'); renderFrotaVehicle(); refreshFrotaBadge();
   } catch (err) { $('[data-fr-msg]', e.target).textContent = err.message; }
+});
+
+// ============================================================== 🔔 Avisos automáticos (Ajustes) — docs/AVISOS.md
+async function loadAvisos() {
+  const d = await api('/api/avisos');
+  const s = d.settings; const f = $('#avisosForm');
+  f.enabled.checked = s.enabled;
+  const hours = (from, to, sel) => Array.from({ length: to - from + 1 }, (_, i) => from + i).map((h) => `<option value="${h}" ${h === sel ? 'selected' : ''}>${h}h</option>`).join('');
+  f.hour_start.innerHTML = hours(6, 21, s.hour_start); f.hour_end.innerHTML = hours(7, 22, s.hour_end);
+  $('#avisosKinds').innerHTML = Object.entries(s.kinds).map(([k, x]) => `
+    <fieldset class="av-kind" data-kind="${k}">
+      <label class="check"><input type="checkbox" data-av="enabled" ${x.enabled ? 'checked' : ''} /> ${x.icon} <b>${esc(x.label)}</b></label>
+      <p class="muted small-note">${esc(x.help)}</p>
+      ${x.days != null ? `<label>${esc(x.daysLabel)} <input type="number" min="1" max="90" data-av="days" value="${x.days}" style="width:80px" /></label>` : ''}
+      <label>Mensagem <textarea rows="3" data-av="message" placeholder="${esc(x.default_message)}">${x.message === x.default_message ? '' : esc(x.message)}</textarea></label>
+    </fieldset>`).join('');
+  const off = !s.enabled ? '<p class="muted">Os avisos estão desligados: nada será enviado. A lista mostra o que iria se estivessem ligados.</p>' : d.whatsapp !== 'conectado' ? '<p class="pt-late">O WhatsApp não está conectado: os avisos saem quando ele voltar.</p>' : '';
+  $('#avisosPending').innerHTML = off + (d.pending.length ? `<div class="table-wrap"><table class="table"><tr><th>Aviso</th><th>Para</th><th>Mensagem</th></tr>${d.pending.map((p) => `
+    <tr><td>${p.icon} ${esc(p.label)}</td><td>${esc(p.name || '')}<br><small class="muted">${esc(fmtPhone(p.phone))}</small></td><td style="white-space:pre-wrap;font-size:13px">${esc(p.body)}</td></tr>`).join('')}</table></div>
+    ${s.enabled ? `<p><button type="button" class="btn" id="avisosNow">📤 Enviar agora (${d.pending.length})</button> <small class="muted">Sem isso, saem sozinhos no horário, a cada 10 minutos.</small></p>` : ''}` : '<p class="muted">Nenhum aviso para enviar agora.</p>');
+  const st = { enviado: '✅ Enviado', falhou: '❌ Falhou', pulado: '⏭️ Não enviado', enviando: '⏳ Enviando' };
+  $('#avisosLog').innerHTML = d.recent.length ? `<tr><th>Quando</th><th>Aviso</th><th>Para</th><th>Situação</th></tr>${d.recent.map((r) => `
+    <tr title="${esc(r.body || '')}"><td>${fmtDT2(r.created_at)}</td><td>${r.icon} ${esc(r.label)}</td><td>${esc(r.name || '')} <small class="muted">${esc(fmtPhone(r.phone))}</small></td><td>${st[r.status] || r.status}${r.error ? `<br><small class="muted">${esc(r.error)}</small>` : ''}</td></tr>`).join('')}` : '<tr><td class="muted">Nenhum aviso enviado ainda.</td></tr>';
+}
+$('#avisosForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target; const kinds = {};
+  $$('#avisosKinds .av-kind').forEach((fs) => {
+    const k = fs.dataset.kind; kinds[k] = { enabled: $('[data-av=enabled]', fs).checked, message: $('[data-av=message]', fs).value };
+    const dd = $('[data-av=days]', fs); if (dd) kinds[k].days = Number(dd.value);
+  });
+  try {
+    await api('/api/avisos', { method: 'PUT', body: { enabled: f.enabled.checked, hour_start: Number(f.hour_start.value), hour_end: Number(f.hour_end.value), kinds } });
+    $('#avisosMsg').textContent = 'Salvo'; toast('Avisos salvos'); loadAvisos();
+  } catch (err) { $('#avisosMsg').textContent = err.message; }
+});
+$('#avisosPending').addEventListener('click', async (e) => {
+  const b = e.target.closest('#avisosNow'); if (!b) return;
+  if (!confirm('Enviar agora os avisos da lista no WhatsApp dos clientes?')) return;
+  b.disabled = true; b.textContent = 'Enviando… (alguns segundos entre cada um)';
+  try {
+    const r = await api('/api/avisos/enviar', { method: 'POST' });
+    const why = { desligado: 'os avisos estão desligados', whatsapp: 'o WhatsApp não está conectado', ocupado: 'já está enviando' }[r.skipped];
+    toast(why ? `Não enviado: ${why}` : `✅ ${r.enviados} enviado(s)${r.pulados ? `, ${r.pulados} não enviado(s)` : ''}${r.falhas ? `, ${r.falhas} falha(s)` : ''}`);
+  } catch (err) { alert(err.message); }
+  loadAvisos();
 });
