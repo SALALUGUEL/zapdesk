@@ -982,3 +982,33 @@ body:not(.is-admin) .admin-only { display: none !important; }
 .kpi .kpi-sub { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
 .av-kind { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 8px 0; display: grid; gap: 6px; }
 .av-kind textarea { width: 100%; }
+
+/* Vistoria */
+.vi-items { display: grid; gap: 6px; }
+.vi-item { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.vi-item .vi-note { grid-column: 1 / -1; }
+.vi-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.vi-seg button { border: 0; background: transparent; padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer; color: inherit; }
+.vi-seg button + button { border-left: 1px solid var(--line); }
+.vi-s-ok.on { background: #e6f6ec; color: #1e7b3c; font-weight: 600; }
+.vi-s-avaria.on { background: #fff4e0; color: #9a5b00; font-weight: 600; }
+.vi-s-falta.on { background: #fdecea; color: #b42318; font-weight: 600; }
+.vi-badge { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 10px; min-width: 52px; text-align: center; }
+.vi-shots { display: flex; flex-wrap: wrap; gap: 6px; }
+.vi-shot { border: 1px dashed var(--line); border-radius: 10px; padding: 8px 12px; cursor: pointer; font-size: 14px; }
+.vi-shot:hover { background: rgba(0, 0, 0, .03); }
+.vi-thumbs { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; }
+.vi-ph { position: relative; display: flex; flex-direction: column; width: 160px; text-decoration: none; color: inherit; }
+.vi-ph img { width: 160px; height: 120px; object-fit: cover; border-radius: 8px; background: #eee; }
+.vi-ph span { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.vi-ph .icon { position: absolute; top: 4px; right: 4px; background: rgba(0, 0, 0, .55); color: #fff; border-radius: 50%; width: 24px; height: 24px; }
+.vi-pair { display: grid; grid-template-columns: 160px 160px; gap: 4px 6px; border: 1px solid var(--line); border-radius: 10px; padding: 6px; }
+.vi-pair small { grid-column: 1 / -1; }
+.vi-old img { opacity: .85; }
+.vi-cmp { border: 1px solid #b7e1c4; background: #f1faf4; border-radius: 10px; padding: 8px 12px; margin: 8px 0; }
+.vi-cmp-bad { border-color: #f5c27a; background: #fff8ec; }
+.vi-cmp ul { margin: 4px 0; padding-left: 18px; }
+.vi-list { display: grid; gap: 4px; }
+[data-theme="dark"] .vi-cmp { background: #183026; border-color: #2e6b47; }
+[data-theme="dark"] .vi-cmp-bad { background: #3a2a10; border-color: #8a5a10; }
+@media (max-width: 800px) { .vi-ph, .vi-ph img { width: 44vw; } .vi-ph img { height: 33vw; } .vi-pair { grid-template-columns: 1fr 1fr; } .vi-pair .vi-ph, .vi-pair .vi-ph img { width: 100%; } }

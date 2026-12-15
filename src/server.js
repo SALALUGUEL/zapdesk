@@ -866,7 +866,24 @@ mountWebchat(app);
 // Portal do cliente e do fornecedor: formulários do site (público) e aba Solicitações (equipe). Ver docs/PORTAL.md
 mountPortal(app);
 app.use('/api/portal', portalRouter({ auth }));
-app.use('/api/frota', frotaRouter({ auth }));
+app.use('/api/frota', frotaRouter({
+  auth,
+  // vistoria: resumo e fotos no WhatsApp do cliente (as fotos entram na conversa, como as demais mídias)
+  inspectionSender: {
+    connected: () => wa.getState().status === 'conectado',
+    check: (phone) => wa.checkNumber(phone),
+    sendText: async (jid, text) => {
+      const sent = await wa.sendText(jid, text);
+      if (getChat(jid)) recordMessage({ chatId: jid, incoming: false, message: { id: sent.key.id, from_me: 1, type: 'text', body: text, author: 'Vistoria', ts: Math.floor(Date.now() / 1000) } });
+    },
+    sendImage: async (jid, buffer, mime, caption) => {
+      const file = `vistoria-${crypto.randomBytes(8).toString('hex')}.${mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg'}`;
+      fs.writeFileSync(path.join(DATA_DIR, 'media', file), buffer);
+      const sent = await wa.sendMedia(jid, { file, mime, name: file, caption });
+      if (getChat(jid)) recordMessage({ chatId: jid, incoming: false, message: { id: sent.key.id, from_me: 1, type: 'image', body: caption, media_file: file, media_name: file, author: 'Vistoria', ts: Math.floor(Date.now() / 1000) } });
+    },
+  },
+}));
 portal.setNotifier({
   // Para o cliente: WhatsApp no número informado (resolve o 9º dígito). Se já existe conversa, a mensagem entra no histórico dela.
   whatsapp: async (phone, text) => {

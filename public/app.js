@@ -374,6 +374,7 @@ $('#moreDlg').addEventListener('click', (e) => {
   else if (act === 'wall') openWall();
   else if (act === 'broadcast') openBroadcasts();
   else if (act === 'portal') openPortal();
+  else if (act === 'frota') openFrota();
   else ({ new: '#btnNew', bell: '#btnBell', admin: '#btnAdmin', logout: '#btnLogout' })[act] && $(({ new: '#btnNew', bell: '#btnBell', admin: '#btnAdmin', logout: '#btnLogout' })[act]).click();
 });
 
@@ -4495,7 +4496,7 @@ const frAlerts = (list) => (list || []).map((a) => `<span class="fr-al ${frLevel
 const frCar = (v) => `<b>${esc(v.plate)}</b> <span class="muted">${esc([v.brand, v.model, v.year].filter(Boolean).join(' '))}</span>`;
 
 function frPane(id) {
-  const tab = { frDetail: 'frList', frForm: 'frList', fmDetail: 'frMultas', fmForm: 'frMultas' }[id] || id;
+  const tab = { frDetail: 'frList', frForm: 'frList', fmDetail: 'frMultas', fmForm: 'frMultas', viForm: 'frList', viDetail: 'frList' }[id] || id;
   $$('#frotaTabs button').forEach((b) => b.classList.toggle('active', b.dataset.fpane === tab));
   $$('#frotaDlg .fr-pane').forEach((p) => p.classList.toggle('hidden', p.id !== id));
   $('#frotaDlg').scrollTop = 0;
@@ -4657,6 +4658,10 @@ function renderFrotaVehicle() {
         <label>Observação <input name="notes" /></label>
         <p><button class="btn primary">Registrar</button></p></form></details>` : ''}
 
+    <h4 class="dash-h">📸 Vistorias</h4>
+    ${ed ? '<p><button type="button" class="btn primary" data-fr-insp>📸 Fazer vistoria</button></p>' : ''}
+    <div data-fr-insps><p class="muted">Carregando…</p></div>
+
     <h4 class="dash-h">Manutenções</h4>
     ${ed ? `<details class="fr-box"><summary>🔧 Lançar manutenção</summary><form class="pt-new fr-form" data-fr-serv>
         <div class="rep-filters">
@@ -4685,12 +4690,20 @@ function renderFrotaVehicle() {
       ${v.requests.map((r) => `<li><button type="button" class="link" data-fr-req="${r.id}">📥 ${esc(r.protocol)}</button> ${esc(r.summary || '')} <small class="muted">${fmtDT2(r.created_at)}</small></li>`).join('')}
       ${v.maintenance_requests.map((r) => `<li>🔧 ${esc(r.protocol || '')} ${esc(r.category || '')}: ${esc(r.problem || '')} ${r.km ? `<small class="muted">(${frKm(r.km)})</small>` : ''} <small class="muted">${fmtDT2(r.created_at)}</small></li>`).join('')}</ul>` : ''}`;
   frPane('frDetail');
+  api(`/api/frota/veiculos/${v.id}/vistorias`).then(({ list }) => {
+    const box = $('[data-fr-insps]', $('#frDetail')); if (!box) return;
+    box.innerHTML = list.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Quando</th><th>Tipo</th><th>Km</th><th>Combustível</th><th>Fotos</th><th>Checklist</th></tr>${list.map((i) => `
+      <tr class="fr-row" data-insp="${i.id}"><td>${fmtDT2(i.created_at)}</td><td>${esc(i.kind_label)}${i.sent_at ? ' <small title="Enviada ao cliente">📲</small>' : ''}</td><td>${frKm(i.km)}</td><td>${esc(i.fuel_label || '—')}</td><td>${i.photos}</td><td>${i.problems ? `<span class="fr-al fr-al-soon">${i.problems} observação(ões)</span>` : 'OK'}</td></tr>`).join('')}</table></div>`
+      : '<p class="muted">Nenhuma vistoria. Faça na saída e na devolução: o sistema compara as duas.</p>';
+  }).catch(() => {});
 }
 const frSend = async (fn) => { try { fr.cur = await fn(); toast('Salvo'); renderFrotaVehicle(); refreshFrotaBadge(); } catch (err) { alert(err.message); } };
 $('#frDetail').addEventListener('click', (e) => {
   const t = e.target;
   if (t.closest('[data-fr-back]')) { frPane('frList'); return loadFrotaList(); }
   if (t.closest('[data-fr-edit]')) return frotaForm(fr.cur);
+  if (t.closest('[data-fr-insp]')) return vistoriaForm(fr.cur);
+  const insp = t.closest('[data-insp]'); if (insp) return openVistoria(Number(insp.dataset.insp));
   const done = t.closest('[data-fr-done]'); if (done) return frSend(() => api(`/api/frota/servicos/${done.dataset.frDone}`, { method: 'PUT', body: { status: 'feita' } }));
   const can = t.closest('[data-fr-cancel]'); if (can && confirm('Cancelar esta manutenção agendada?')) return frSend(() => api(`/api/frota/servicos/${can.dataset.frCancel}`, { method: 'PUT', body: { status: 'cancelada' } }));
   const req = t.closest('[data-fr-req]'); if (req) { $('#frotaDlg').close(); return openPortal({ id: Number(req.dataset.frReq) }); }
@@ -4920,4 +4933,147 @@ $('#fmDetail').addEventListener('click', async (e) => {
       fm.cur = r.fine; renderMulta(); refreshFrotaBadge();
     } catch (err) { alert(err.message); }
   }
+});
+
+// ---------------------------------------------------------------- 📸 Vistoria com fotos (dentro da Frota) — docs/VISTORIA.md
+const vi = { meta: null, cur: null, photos: [] };
+async function viMeta() { return vi.meta || (vi.meta = await api('/api/frota/vistoria/meta')); }
+const viImg = (p, cls = '') => `<a href="/api/frota/fotos/${p.id}" target="_blank" rel="noopener" class="vi-ph ${cls}"><img src="/api/frota/fotos/${p.id}" alt="" loading="lazy"><span>${esc(p.position_label)}${p.note ? ` · ${esc(p.note)}` : ''}</span></a>`;
+
+/** Diminui a foto no aparelho antes de enviar (lado maior 1600 px, JPEG). */
+async function viShrink(file) {
+  try {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.82));
+    return blob ? new File([blob], (file.name || 'foto').replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : file;
+  } catch { return file; } // formato que o navegador não abre (ex.: HEIC no Chrome): manda como está
+}
+
+async function vistoriaForm(v) {
+  const m = await viMeta();
+  const open = v.uses.find((u) => !u.returned_at && u.kind !== 'reserva');
+  const kind = open ? 'devolucao' : 'saida';
+  vi.photos = [];
+  vi.vehicle = v;
+  $('#viForm').innerHTML = `
+    <p><button type="button" class="link" data-vi-back>← Voltar ao veículo</button></p>
+    <h3 style="margin:4px 0">📸 Vistoria · ${esc(v.plate)} ${esc([v.brand, v.model].filter(Boolean).join(' '))}</h3>
+    <div class="rep-filters">
+      <label>Tipo <select name="kind">${Object.entries(m.kinds).map(([k, l]) => `<option value="${k}" ${k === kind ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+      <label>Km <input name="km" inputmode="numeric" placeholder="${v.km ?? ''}" /></label>
+      <label>Combustível <select name="fuel"><option value="">—</option>${m.fuel.map((l, i) => `<option value="${i}">${l}</option>`).join('')}</select></label>
+      <label>Cliente que acompanhou <input name="customer_name" value="${esc(open?.customer_name || '')}" /></label>
+    </div>
+    <h4 class="dash-h">Checklist <button type="button" class="link" data-vi-allok>marcar tudo OK</button></h4>
+    <div class="vi-items">${Object.entries(m.items).map(([k, l]) => `
+      <div class="vi-item" data-item="${k}"><span>${esc(l)}</span>
+        <span class="vi-seg">${Object.entries(m.item_status).map(([s, sl]) => `<button type="button" data-s="${s}" class="vi-s-${s}">${sl}</button>`).join('')}</span>
+        <input class="vi-note hidden" placeholder="Onde / como" /></div>`).join('')}</div>
+    <h4 class="dash-h">Fotos <small class="muted">(no celular abre a câmera; até ${m.max_photos})</small></h4>
+    <div class="vi-shots">${Object.entries(m.positions).map(([k, l]) => `
+      <label class="vi-shot"><input type="file" accept="image/*" capture="environment" ${['avaria', 'outro', 'pneus'].includes(k) ? 'multiple' : ''} data-pos="${k}" hidden />📷 ${esc(l)}</label>`).join('')}</div>
+    <div class="vi-thumbs" data-vi-thumbs></div>
+    <label>Observações <textarea name="notes" rows="2"></textarea></label>
+    <div class="pt-new-actions"><button class="btn primary">Salvar vistoria</button> <span class="muted" data-vi-msg></span></div>`;
+  frPane('viForm');
+}
+function viThumbs() {
+  $('[data-vi-thumbs]', $('#viForm')).innerHTML = vi.photos.map((p, i) => `<div class="vi-ph"><img src="${p.url}" alt=""><span>${esc(vi.meta.positions[p.pos])}</span><button type="button" class="icon" data-vi-rm="${i}" title="Tirar">✕</button></div>`).join('');
+}
+$('#viForm').addEventListener('click', (e) => {
+  const t = e.target;
+  if (t.closest('[data-vi-back]')) return renderFrotaVehicle();
+  if (t.closest('[data-vi-allok]')) { $$('#viForm .vi-item').forEach((it) => { if (!it.dataset.s) { it.dataset.s = 'ok'; $$('[data-s]', it).forEach((b) => b.classList.toggle('on', b.dataset.s === 'ok')); } }); return; }
+  const seg = t.closest('.vi-seg [data-s]');
+  if (seg) {
+    const it = seg.closest('.vi-item'); const s = it.dataset.s === seg.dataset.s ? '' : seg.dataset.s;
+    it.dataset.s = s; $$('[data-s]', it).forEach((b) => b.classList.toggle('on', b.dataset.s === s));
+    $('.vi-note', it).classList.toggle('hidden', !s || s === 'ok'); if (s && s !== 'ok') $('.vi-note', it).focus();
+    return;
+  }
+  const rm = t.closest('[data-vi-rm]'); if (rm) { URL.revokeObjectURL(vi.photos[rm.dataset.viRm].url); vi.photos.splice(Number(rm.dataset.viRm), 1); viThumbs(); }
+});
+$('#viForm').addEventListener('change', async (e) => {
+  const inp = e.target.closest('input[type=file][data-pos]'); if (!inp) return;
+  for (const file of inp.files) {
+    if (vi.photos.length >= vi.meta.max_photos) { alert(`No máximo ${vi.meta.max_photos} fotos`); break; }
+    const small = await viShrink(file);
+    vi.photos.push({ file: small, pos: inp.dataset.pos, url: URL.createObjectURL(small) });
+  }
+  inp.value = ''; viThumbs();
+});
+$('#viForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target; const items = {};
+  $$('#viForm .vi-item').forEach((it) => { if (it.dataset.s) items[it.dataset.item] = { s: it.dataset.s, n: $('.vi-note', it).value }; });
+  const fd = new FormData();
+  for (const k of ['kind', 'km', 'fuel', 'customer_name', 'notes']) fd.append(k, f[k].value);
+  fd.append('items', JSON.stringify(items));
+  fd.append('positions', JSON.stringify(vi.photos.map((p) => p.pos)));
+  vi.photos.forEach((p) => fd.append('photos', p.file));
+  const btn = $('button.primary', f); btn.disabled = true; $('[data-vi-msg]', f).textContent = `Enviando${vi.photos.length ? ` ${vi.photos.length} foto(s)` : ''}…`;
+  try {
+    vi.cur = await api(`/api/frota/veiculos/${vi.vehicle.id}/vistorias`, { method: 'POST', body: fd });
+    vi.photos.forEach((p) => URL.revokeObjectURL(p.url)); vi.photos = [];
+    toast('📸 Vistoria salva'); renderVistoria();
+  } catch (err) { $('[data-vi-msg]', f).textContent = err.message; } finally { btn.disabled = false; }
+});
+
+async function openVistoria(id) {
+  try { await viMeta(); vi.cur = await api(`/api/frota/vistorias/${id}`); } catch (err) { return alert(err.message); }
+  renderVistoria();
+}
+function renderVistoria() {
+  const x = vi.cur; const c = x.comparison; const ed = fr.meta.can_edit;
+  const bad = x.items.filter((i) => i.s !== 'ok');
+  const byPos = (list) => Object.fromEntries(list.map((p) => [p.position, p]));
+  const prevPos = c ? byPos(c.previous.photos) : {};
+  $('#viDetail').innerHTML = `
+    <p><button type="button" class="link" data-vi-car="${x.vehicle_id}">← Voltar ao veículo</button></p>
+    <h3 style="margin:4px 0">📸 Vistoria de ${esc(x.kind_label.toLowerCase())} · ${esc(x.vehicle.plate)} ${esc([x.vehicle.brand, x.vehicle.model].filter(Boolean).join(' '))}</h3>
+    <p class="muted">${fmtDT2(x.created_at)}${x.created_by_name ? ` · por ${esc(x.created_by_name)}` : ''}${x.customer_name ? ` · acompanhada por ${esc(x.customer_name)}` : ''}${x.sent_at ? ` · ✅ enviada ao cliente em ${fmtDT2(x.sent_at)}` : ''}</p>
+    <div class="fr-info">
+      <div><small class="muted">Km</small><br>${frKm(x.km)}</div>
+      <div><small class="muted">Combustível</small><br>${esc(x.fuel_label || '—')}</div>
+      <div><small class="muted">Checklist</small><br>${x.items.length ? (bad.length ? `${bad.length} item(ns) com observação` : 'Tudo OK') : '—'}</div>
+      ${c ? `<div><small class="muted">Comparada com</small><br>${esc(c.previous.kind_label)} de ${fmtDT2(c.previous.created_at)}</div>` : ''}
+    </div>
+    ${c ? `<div class="vi-cmp ${c.new_damages ? 'vi-cmp-bad' : ''}">
+      ${c.new_damages ? `<b>⚠️ ${c.new_damages} diferença(s) desde a ${esc(c.previous.kind_label.toLowerCase())}:</b><ul>${c.changes.filter((k) => k.worse).map((k) => `<li>${esc(k.label)}: ${esc(k.before)} → <b>${esc(k.after)}</b>${k.note ? ` (${esc(k.note)})` : ''}</li>`).join('')}</ul>` : '<b>✅ Nenhuma avaria nova no checklist.</b>'}
+      ${c.km_driven != null ? `<div>Km rodados: <b>${c.km_driven.toLocaleString('pt-BR')}</b></div>` : ''}
+      ${c.fuel_diff != null && c.fuel_diff !== 0 ? `<div>Combustível: ${esc(c.previous.fuel_label)} → <b>${esc(x.fuel_label)}</b> (${c.fuel_diff > 0 ? '+' : ''}${c.fuel_diff}/8)</div>` : ''}
+    </div>` : ''}
+    ${x.items.length ? `<h4 class="dash-h">Checklist</h4><div class="vi-list">${x.items.map((i) => `<div><span class="vi-badge vi-s-${i.s} on">${esc(i.s_label)}</span> ${esc(i.label)}${i.n ? ` <small class="muted">— ${esc(i.n)}</small>` : ''}</div>`).join('')}</div>` : ''}
+    ${x.notes ? `<p class="small-note" style="white-space:pre-wrap">${esc(x.notes)}</p>` : ''}
+    <h4 class="dash-h">Fotos (${x.photos.length})</h4>
+    ${x.photos.length ? `<div class="vi-thumbs">${x.photos.map((p) => c && prevPos[p.position] && p.position !== 'avaria' && p.position !== 'outro'
+      ? `<div class="vi-pair">${viImg(prevPos[p.position], 'vi-old')}${viImg(p)}<small class="muted">${esc(c.previous.kind_label)} × ${esc(x.kind_label)}</small></div>` : viImg(p)).join('')}</div>` : '<p class="muted">Sem fotos.</p>'}
+    ${ed ? `<p class="fr-actions">
+      <label class="btn">📷 Adicionar fotos<input type="file" accept="image/*" capture="environment" multiple data-vi-add hidden /></label>
+      <button type="button" class="btn primary" data-vi-send>📲 Enviar ao cliente no WhatsApp</button></p>
+      <p class="muted small-note">Manda o resumo e até 10 fotos no WhatsApp ${x.use?.phone ? `de ${esc(x.use.customer_name || '')} (${esc(fmtPhone(x.use.phone))})` : 'do cliente (pergunta o número)'}. Fica guardado na conversa.</p>` : ''}`;
+  frPane('viDetail');
+}
+$('#viDetail').addEventListener('click', async (e) => {
+  const t = e.target; const x = vi.cur;
+  const car = t.closest('[data-vi-car]'); if (car) return openFrotaVehicle(Number(car.dataset.viCar));
+  if (t.closest('[data-vi-send]')) {
+    let phone = x.use?.phone || '';
+    if (!phone) { phone = prompt('WhatsApp do cliente (com DDD):') || ''; if (!phone) return; }
+    else if (!confirm(`Enviar a vistoria para ${x.use.customer_name || ''} no WhatsApp ${fmtPhone(phone)}?`)) return;
+    const b = t.closest('[data-vi-send]'); b.disabled = true; b.textContent = 'Enviando…';
+    try { const r = await api(`/api/frota/vistorias/${x.id}/enviar`, { method: 'POST', body: { phone } }); toast(`📲 Vistoria enviada (${r.photos} foto(s))`); vi.cur = r.inspection; renderVistoria(); } catch (err) { alert(err.message); b.disabled = false; b.textContent = '📲 Enviar ao cliente no WhatsApp'; }
+  }
+});
+$('#viDetail').addEventListener('change', async (e) => {
+  const inp = e.target.closest('[data-vi-add]'); if (!inp) return;
+  const pos = prompt('Essas fotos são de quê? (frente, traseira, lateral_esq, lateral_dir, painel, interno, pneus, porta_malas, avaria, outro)', 'avaria') || 'outro';
+  const fd = new FormData(); const files = [...inp.files];
+  for (const f of files) fd.append('photos', await viShrink(f));
+  fd.append('positions', JSON.stringify(files.map(() => pos.trim())));
+  try { vi.cur = await api(`/api/frota/vistorias/${vi.cur.id}/fotos`, { method: 'POST', body: fd }); toast('Fotos adicionadas'); renderVistoria(); } catch (err) { alert(err.message); }
+  inp.value = '';
 });

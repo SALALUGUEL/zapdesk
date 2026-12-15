@@ -234,7 +234,7 @@ export function vehicleDetail(companyId, id) {
 }
 
 /** Atualiza o km do veículo só se o novo for maior (lançamentos antigos não voltam o hodômetro). */
-function bumpKm(v, km) {
+export function bumpKm(v, km) {
   if (km == null || (v.km != null && km <= v.km)) return;
   db.prepare('UPDATE fleet_vehicles SET km = ?, km_at = ?, updated_at = ? WHERE id = ?').run(km, now(), now(), v.id);
 }

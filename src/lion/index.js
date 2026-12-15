@@ -20,6 +20,7 @@ import '../avaliacao.js';         // 029 (convite para avaliar no Google)
 import '../frota/store.js';       // 030 (frota e manutenção)
 import '../avisos.js';            // 031 (avisos automáticos)
 import '../frota/multas.js';      // 032 (multas e indicação de condutor)
+import '../frota/vistoria.js';    // 033 (vistoria com fotos)
 import { sweepExpired } from './reservations.js';
 
 try {
