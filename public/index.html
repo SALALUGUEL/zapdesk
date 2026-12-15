@@ -122,6 +122,7 @@
             <button class="btn" id="btnWall" title="Papel de parede da conversa">🎨 Fundo</button>
             <button class="btn" id="btnPrint" title="Imprimir a conversa">🖨️ Imprimir</button>
             <button class="btn" id="btnQuote" title="Fazer cotação / pedido de reserva para este cliente">💰 Cotar</button>
+            <button class="btn" id="btnNewReq" title="Abrir uma solicitação (assistência, multa, manutenção...) para este cliente ou fornecedor">📥 Solicitação</button>
             <button class="btn" id="btnWaGroup" title="Grupos do WhatsApp">👥 Grupo</button>
             <button class="btn" id="btnUnread" title="Deixa a conversa como não lida e volta para a lista">● Não lida</button>
             <button class="btn" id="btnSummary">✨ Resumir</button>
@@ -943,6 +944,7 @@
       <div id="portalAccList"></div>
     </div>
     <div id="portalList" class="portal-pane com-pane">
+      <div class="pt-newbar hidden" id="ptNewBar"><button type="button" class="btn primary" id="ptNew">➕ Abrir solicitação para cliente ou fornecedor</button></div>
       <div class="pt-cards" id="portalCards"></div>
       <div class="rep-filters">
         <label>Procurar <input type="search" id="ptSearch" placeholder="Protocolo, nome, placa, telefone ou CPF/CNPJ" /></label>
@@ -955,6 +957,21 @@
       <div class="table-wrap"><table class="table com-table" id="portalTable"></table></div>
     </div>
     <div id="portalDetail" class="portal-pane com-pane hidden"></div>
+    <form id="portalNew" class="portal-pane com-pane hidden pt-new" novalidate>
+      <p><button type="button" class="link" data-pn-back>← Voltar à lista</button></p>
+      <h3 style="margin:4px 0">➕ Abrir solicitação</h3>
+      <p class="muted small-note">Para quando o cliente ou o fornecedor pede por telefone, no balcão, por e-mail ou pela conversa do WhatsApp. São os mesmos formulários do site; a solicitação entra na lista com protocolo e prazo, e o cliente pode acompanhar e responder pelo site.</p>
+      <div class="rep-filters">
+        <label>Para <select name="audience"><option value="cliente">Cliente</option><option value="fornecedor">Fornecedor</option></select></label>
+        <label>Tipo <select name="type" required></select></label>
+      </div>
+      <p class="muted small-note" data-pn-desc></p>
+      <div class="pt-new-fields" data-pn-fields></div>
+      <label>Anexos <small class="muted">(opcional: fotos ou PDF, até 6)</small> <input type="file" name="files" multiple accept="image/*,application/pdf" /></label>
+      <label class="bc-radio"><input type="checkbox" name="assign_me" checked /> Ficar como responsável por esta solicitação</label>
+      <label class="bc-radio"><input type="checkbox" name="notify" checked /> Mandar o protocolo e a chave de acompanhamento no WhatsApp do cliente</label>
+      <div class="pt-new-actions"><button class="btn primary">Abrir solicitação</button> <span class="muted" data-pn-msg></span></div>
+    </form>
     <div id="portalSup" class="portal-pane com-pane hidden">
       <div class="rep-filters">
         <label>Procurar <input type="search" id="psSearch" placeholder="Nome, CNPJ, cidade ou contato" /></label>

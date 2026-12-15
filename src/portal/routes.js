@@ -221,6 +221,16 @@ export function portalRouter({ auth }) {
   r.post('/access/:id/reject', auth, admin, wrap((req) => acesso.rejectAccess(cid(req), actor(req), req.params.id, req.body?.reason)));
   r.get('/requests', auth, ver, wrap((req) => ({ list: store.listRequests(cid(req), req.user.id, req.query), summary: summary(req) })));
   const withAccess = (d) => ({ ...d, portal_access: accounts.staffRequestInfo(store.getRaw(d.id)) });
+  // equipe abre solicitação em nome do cliente/fornecedor
+  r.get('/forms', auth, atender, wrap(() => ({ forms: store.staffForms() })));
+  r.get('/lookup', auth, atender, wrap((req) => {
+    const audience = req.query.audience === 'fornecedor' ? 'fornecedor' : 'cliente';
+    const doc = String(req.query.doc || '').replace(/\D/g, '');
+    if (doc.length !== 11 && doc.length !== 14) return { found: false };
+    const rec = accounts.recordsFor(audience, doc);
+    return rec ? { found: true, name: rec.name, phone: rec.phone, email: rec.email, customer_id: rec.customer_id, supplier_id: rec.supplier_id } : { found: false };
+  }));
+  r.post('/requests', auth, atender, withFiles, wrap(async (req) => store.staffCreateRequest(cid(req), actor(req), formBody(req.body), req.files || [])));
   r.get('/requests/:id', auth, ver, wrap((req) => withAccess(store.requestDetail(cid(req), req.params.id))));
   r.post('/requests/:id/folder', auth, atender, wrap((req) => accounts.staffEnsureFolder(cid(req), actor(req), { requestId: req.params.id })));
   r.put('/requests/:id', auth, atender, wrap(async (req) => withAccess(await store.updateRequest(cid(req), actor(req), req.params.id, req.body || {}))));

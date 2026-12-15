@@ -364,10 +364,10 @@ function validateField(f, raw, out, errors) {
 }
 
 /** Valida as respostas de um formulário. Devolve { contact, data } ou lança ValidationError com todos os erros. */
-export function validateForm(typeId, body = {}) {
+export function validateForm(typeId, body = {}, { staff = false } = {}) {
   const t = TYPES[typeId];
   if (!t) throw fail('TIPO_INVALIDO', 'Tipo de solicitação inválido');
-  const fields = publicTypes().forms.find((f) => f.id === typeId).fields;
+  const fields = staffFields(publicTypes().forms.find((f) => f.id === typeId).fields, staff);
   const out = {};
   const errors = [];
   for (const f of fields) validateField(f, body[f.k], out, errors);
@@ -376,6 +376,26 @@ export function validateForm(typeId, body = {}) {
   const contact = Object.fromEntries(contactKeys.map((k) => [k, out[k] ?? null]));
   const data = Object.fromEntries(Object.entries(out).filter(([k]) => !contactKeys.includes(k) || k === 'plate'));
   return { type: t, contact, data, fields };
+}
+
+/**
+ * Pela equipe: fornecedor pode ser pessoa física (CPF), e e-mail e "quem preenche" são opcionais
+ * (a equipe nem sempre tem esses dados na hora); os rótulos falam do cliente, não de "você".
+ */
+function staffFields(fields, staff) {
+  if (!staff) return fields;
+  const labels = { name: 'Nome completo / razão social', phone: 'WhatsApp com DDD', contact_name: 'Pessoa de contato' };
+  return fields.map((f) => {
+    const g = { ...f, label: labels[f.k] || f.label };
+    if (f.k === 'doc') { delete g.cnpj; g.label = 'CPF ou CNPJ'; g.help = null; }
+    if (['email', 'contact_name'].includes(f.k)) g.req = false;
+    return g;
+  });
+}
+
+/** Formulários para a equipe abrir solicitações (mesmos campos do site, com as regras acima). */
+export function staffForms() {
+  return publicTypes().forms.map((f) => ({ ...f, fields: staffFields(f.fields, true).filter((x) => x.type !== 'file') }));
 }
 
 function summaryOf(typeId, data) {
@@ -534,6 +554,53 @@ export async function createRequest(body = {}, files = [], meta = {}) {
   tellCustomer(req, `Olá${first ? `, ${first}` : ''}! Recebemos sua solicitação de *${type.label}* pelo site da SAL.\n\nProtocolo: *${req.protocol}*\nChave de acompanhamento: *${key}*${trackLine(req)}\n\nGuarde a chave: com ela você vê o andamento e responde à nossa equipe.`)
     .catch(() => {});
   return { protocol: req.protocol, key, type: typeId, label: type.label, status: STATUSES.nova, sla_hours: type.sla };
+}
+
+/**
+ * Solicitação aberta pela equipe em nome do cliente ou do fornecedor (pelo telefone, no balcão, por e-mail...).
+ * Mesmos formulários e validações do site, sem o aceite de uso de dados (quem registra é a equipe).
+ * body: type + campos do formulário + assign_me (fica com quem abriu) + notify (manda protocolo e chave no WhatsApp do cliente).
+ */
+export async function staffCreateRequest(companyId, actor, body = {}, files = []) {
+  const typeId = String(body.type || '');
+  const { type, contact, data } = validateForm(typeId, body, { staff: true });
+  checkFiles(files);
+  const yes = (v) => [true, 1, '1', 'true', 'on', 'sim'].includes(v);
+  const assignMe = yes(body.assign_me);
+  const notify = yes(body.notify);
+  const user = actor?.user || {};
+  const key = newAccessKey();
+  const t = now();
+  const req = db.transaction(() => {
+    let supplierId = null;
+    if (type.audience === 'fornecedor') {
+      supplierId = contact.doc ? db.prepare('SELECT id FROM suppliers WHERE company_id = ? AND cnpj = ?').pluck().get(companyId, contact.doc) : null;
+      // cadastro novo: cria; fornecedor que já existe só é vinculado (a equipe não sobrescreve o cadastro por aqui)
+      if (!supplierId && typeId === 'credenciamento') supplierId = upsertSupplier(companyId, contact, data);
+    }
+    const customerId = type.audience === 'cliente' ? findCustomer(companyId, contact) : null;
+    const accountId = (contact.doc ? db.prepare('SELECT id FROM portal_accounts WHERE company_id = ? AND audience = ? AND doc = ? AND active = 1').get(companyId, type.audience, contact.doc)?.id : null)
+      || (contact.phone ? db.prepare('SELECT id FROM portal_accounts WHERE company_id = ? AND audience = ? AND doc IS NULL AND phone IN (?, ?) AND active = 1').get(companyId, type.audience, ...phoneVariants(contact.phone))?.id : null) || null;
+    const id = Number(db.prepare(`INSERT INTO portal_requests (company_id, audience, type, status, priority, name, phone, email, doc, plate, summary, data,
+        customer_id, supplier_id, account_id, assigned_user_id, due_at, access_key_hash, consent_at, page, unread, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'equipe', 0, ?, ?)`)
+      .run(companyId, type.audience, typeId, assignMe ? 'em_andamento' : 'nova', type.priority, contact.name, contact.phone, contact.email, contact.doc, contact.plate,
+        summaryOf(typeId, data), JSON.stringify(data), customerId, supplierId, accountId, assignMe ? user.id || null : null, t + type.sla * H, keyHash(key), null, t, t).lastInsertRowid);
+    const protocol = protocolOf(type.audience, id);
+    db.prepare('UPDATE portal_requests SET protocol = ? WHERE id = ?').run(protocol, id);
+    addEvent(id, { kind: 'sistema', author: 'sistema', internal: true, text: `Aberta pela equipe (${user.name || 'atendente'}) em nome do ${type.audience === 'fornecedor' ? 'fornecedor' : 'cliente'}.` });
+    const ev = addEvent(id, { kind: 'criada', author: 'equipe', userId: user.id || null, text: data.details || null });
+    saveFiles(id, ev, 'equipe', false, files);
+    audit(companyId, { type: 'user', id: user.id }, 'portal.solicitacao_aberta_equipe', 'portal_request', id, { type: typeId });
+    return getRaw(id);
+  })();
+  notifier.staff({ event: 'nova', request: listRow(req) });
+  let notified = false;
+  if (notify) {
+    const first = String(req.name || '').split(' ')[0];
+    notified = await tellCustomer(req, `Olá${first ? `, ${first}` : ''}! A equipe da SAL abriu para você a solicitação de *${type.label}*.\n\nProtocolo: *${req.protocol}*\nChave de acompanhamento: *${key}*${trackLine(req)}\n\nCom a chave você vê o andamento e responde à nossa equipe.`);
+  }
+  return { id: req.id, protocol: req.protocol, key, notified };
 }
 
 // ---------------------------------------------------------------- acompanhar (público)

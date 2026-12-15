@@ -158,6 +158,15 @@ Login (`/portal/api`): `POST /login/start` (`audience`, `doc`) → opções `wha
 Pré-cadastro: `POST /signup/start` (`audience`, `doc`, `name`, `phone`, `email`, `note`, `consent`) → `token`, `POST /signup/verify` (`token`, `code`) → sessão.
 Pedido de acesso: `POST /access/start` (`audience`, `doc`, `name`, `phone`, `email`, `channel`) → `token`, `POST /access/verify` (multipart: `token`, `code`, `files`).
 
+### Solicitação aberta pela equipe
+Botão **➕ Abrir solicitação para cliente ou fornecedor** (aba 📋 Solicitações) e **📥 Solicitação** dentro da conversa do WhatsApp
+(já vem com nome, telefone, e-mail, CPF/CNPJ e placa da ficha). Quem tem `solicitacoes.atender` escolhe cliente ou fornecedor e o tipo;
+os campos são os mesmos do site (`GET /api/portal/forms`), com três diferenças: fornecedor pode ter CPF, e-mail e "pessoa de contato"
+são opcionais, e não há aceite de uso de dados (fica sem `consent_at`, com `page = 'equipe'`). **🔎 Buscar cadastro** (`GET /api/portal/lookup`)
+preenche nome, WhatsApp e e-mail pelo CPF/CNPJ. Opções: ficar como responsável (situação "em andamento") e mandar protocolo e chave
+no WhatsApp do cliente; sem o aviso, a chave aparece para a equipe repassar. Fornecedor já cadastrado só é vinculado (não sobrescreve
+o cadastro); "Quero ser fornecedor" de quem não tem cadastro cria o fornecedor em análise. `POST /api/portal/requests` (multipart).
+
 Equipe (`/api/portal`, com login): `GET /meta`, `GET /summary`, `GET /requests`, `GET|PUT /requests/:id`,
 `POST /requests/:id/messages` (multipart: `text`, `internal`, `status`, `files`), `POST /requests/:id/link-customer`,
 `POST /requests/:id/new-key`, `POST /requests/:id/folder`, `GET /files/:id`, `GET /suppliers`, `GET|PUT /suppliers/:id`,

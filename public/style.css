@@ -944,3 +944,15 @@ body:not(.is-admin) .admin-only { display: none !important; }
 .ok-txt { color: #16a34a; }
 #portalCfg h4 { margin: 14px 0 0; }
 #portalCfg .grid.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 12px; }
+
+/* abrir solicitação pela equipe */
+.pt-newbar { margin-bottom: 10px; }
+.pt-new .pt-new-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px 14px; margin: 10px 0; }
+.pt-new .pt-new-fields label { display: flex; flex-direction: column; gap: 4px; }
+.pt-new .pt-new-fields .pn-wide { grid-column: 1 / -1; }
+.pt-new .pn-doc { display: flex; gap: 6px; }
+.pt-new .pn-doc input { flex: 1; }
+.pt-new .pn-multi { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.pt-new .pn-lab { font-weight: 600; }
+.pt-new .pn-req { color: var(--danger); font-style: normal; background: none; padding: 0; }
+.pt-new .pt-new-actions { margin-top: 12px; }

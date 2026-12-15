@@ -2921,6 +2921,11 @@ async function openCom(opts = {}) {
 }
 $('#btnCom').onclick = () => openCom({ pane: 'auto' });
 $('#btnQuote').onclick = () => state.current && openCom({ chat: state.current });
+$('#btnNewReq').onclick = () => {
+  const c = state.current; if (!c) return;
+  const named = c.name && !/^\+?\d[\d\s()-]*$/.test(c.name);
+  openPortalNew({ name: named ? c.name : '', phone: c.phone ? fmtPhone(c.phone) : '', email: c.email || '', doc: c.doc || '', plate: c.plate || '' });
+};
 $('#comTabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-cpane]'); if (!b) return;
   comPane(b.dataset.cpane);
@@ -3960,6 +3965,7 @@ async function portalMeta() {
 }
 async function openPortal(opts = {}) {
   try { await portalMeta(); } catch (err) { return alert(err.message); }
+  $('#ptNewBar').classList.toggle('hidden', !pt.meta.can_attend);
   if (!$('#portalDlg').open) $('#portalDlg').showModal();
   if (opts.id) return openPortalDetail(opts.id);
   portalPane('portalList'); loadPortalList();
@@ -4046,6 +4052,101 @@ function ptAccessWire(box, reload, folderUrl) {
   });
 }
 
+// ----- equipe abre solicitação em nome do cliente/fornecedor -----
+const pn = { forms: null, prefill: {} };
+function pnField(f) {
+  const id = `pn-${f.k}`;
+  const req = f.req ? ' required' : '';
+  const lab = `${esc(f.label)}${f.req ? ' <em class="pn-req">*</em>' : ''}`;
+  let inp;
+  switch (f.type) {
+    case 'textarea': inp = `<textarea id="${id}" name="${f.k}" rows="3" maxlength="${f.max || 2000}"${req}></textarea>`; break;
+    case 'select': inp = `<select id="${id}" name="${f.k}"${req}><option value="">Escolha…</option>${f.opts.map((o) => `<option>${esc(o)}</option>`).join('')}</select>`; break;
+    case 'multi': inp = `<span class="pn-multi">${f.opts.map((o) => `<label class="bc-radio"><input type="checkbox" name="${f.k}" value="${esc(o)}" /> ${esc(o)}</label>`).join('')}</span>`; break;
+    case 'yesno': inp = `<select id="${id}" name="${f.k}"${req}><option value="">Escolha…</option><option value="sim">Sim</option><option value="nao">Não</option></select>`; break;
+    case 'date': inp = `<input id="${id}" type="date" name="${f.k}"${req} />`; break;
+    case 'datetime': inp = `<input id="${id}" type="datetime-local" name="${f.k}"${req} />`; break;
+    case 'phone': inp = `<input id="${id}" type="tel" name="${f.k}" placeholder="(65) 99999-9999"${req} />`; break;
+    case 'email': inp = `<input id="${id}" type="email" name="${f.k}"${req} />`; break;
+    case 'doc': inp = `<span class="pn-doc"><input id="${id}" type="text" inputmode="numeric" name="${f.k}" placeholder="CPF ou CNPJ"${req} /><button type="button" class="btn" data-pn-lookup>🔎 Buscar cadastro</button></span><small class="muted" data-pn-found></small>`; break;
+    case 'plate': inp = `<input id="${id}" type="text" name="${f.k}" placeholder="ABC1D23" style="text-transform:uppercase"${req} />`; break;
+    default: inp = `<input id="${id}" type="text" name="${f.k}" maxlength="${f.max || 300}"${req} />`;
+  }
+  const wide = ['textarea', 'multi'].includes(f.type) || ['name', 'location', 'doc'].includes(f.k);
+  return `<label class="pn-f${wide ? ' pn-wide' : ''}"><div class="pn-lab">${lab}</div>${inp}${f.help ? `<small class="muted">${esc(f.help)}</small>` : ''}</label>`;
+}
+function pnRender() {
+  const f = $('#portalNew');
+  const aud = f.audience.value;
+  const forms = pn.forms.filter((x) => x.audience === aud);
+  const cur = forms.some((x) => x.id === f.type.value) ? f.type.value : forms[0]?.id;
+  f.type.innerHTML = forms.map((x) => `<option value="${x.id}"${x.id === cur ? ' selected' : ''}>${x.icon} ${esc(x.label)}</option>`).join('');
+  const form = forms.find((x) => x.id === cur);
+  const keep = Object.fromEntries([...f.querySelectorAll('[data-pn-fields] [name]')].filter((i) => i.type !== 'checkbox').map((i) => [i.name, i.value]));
+  $('[data-pn-desc]', f).textContent = [form?.desc, form?.note].filter(Boolean).join(' ');
+  $('[data-pn-fields]', f).innerHTML = (form?.fields || []).map(pnField).join('');
+  for (const [k, v] of Object.entries({ ...pn.prefill, ...keep })) { const i = f.querySelector(`[data-pn-fields] [name="${k}"]`); if (i && v && i.type !== 'checkbox') i.value = v; }
+  const lk = $('[data-pn-lookup]', f);
+  if (lk) { lk.onclick = pnLookup; f.doc.addEventListener('change', pnLookup); }
+}
+async function pnLookup() {
+  const f = $('#portalNew');
+  const out = $('[data-pn-found]', f);
+  const doc = (f.doc?.value || '').replace(/\D/g, '');
+  if (doc.length !== 11 && doc.length !== 14) { out.textContent = 'Digite o CPF (11 dígitos) ou CNPJ (14 dígitos).'; return; }
+  out.textContent = 'Procurando…';
+  try {
+    const r = await api(`/api/portal/lookup?audience=${f.audience.value}&doc=${doc}`);
+    if (!r.found) { out.textContent = `Sem cadastro de ${f.audience.value} com este documento: preencha os dados abaixo.`; return; }
+    const set = (k, v) => { const i = f.querySelector(`[data-pn-fields] [name="${k}"]`); if (i && v && !i.value) i.value = k === 'phone' ? fmtPhone(v) : v; };
+    set('name', r.name); set('phone', r.phone); set('email', r.email);
+    out.textContent = `✅ Cadastro encontrado${r.name ? `: ${r.name}` : ''}. Confira o WhatsApp e o e-mail.`;
+  } catch (err) { out.textContent = err.message; }
+}
+async function openPortalNew(prefill = {}) {
+  try { await portalMeta(); if (!pn.forms) pn.forms = (await api('/api/portal/forms')).forms; } catch (err) { return alert(err.message); }
+  if (!$('#portalDlg').open) $('#portalDlg').showModal();
+  const f = $('#portalNew');
+  f.reset();
+  pn.prefill = prefill;
+  if (prefill.audience) f.audience.value = prefill.audience;
+  f.notify.checked = !!pt.meta.settings.notify_whatsapp;
+  f.notify.disabled = !pt.meta.settings.notify_whatsapp;
+  $('[data-pn-msg]', f).textContent = '';
+  $('[data-pn-fields]', f).innerHTML = '';
+  pnRender();
+  portalPane('portalNew');
+  $('#portalTabs [data-ppane="portalList"]').classList.add('active');
+}
+$('#ptNew').onclick = () => openPortalNew();
+$('#portalNew').audience.onchange = () => { pn.prefill = {}; $('[data-pn-fields]', $('#portalNew')).innerHTML = ''; pnRender(); };
+$('#portalNew').type.onchange = pnRender;
+$('[data-pn-back]', $('#portalNew')).onclick = () => { portalPane('portalList'); loadPortalList(); };
+$('#portalNew').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const msg = $('[data-pn-msg]', f);
+  const missing = [...f.querySelectorAll('[data-pn-fields] [required]')].filter((i) => !String(i.value).trim()).map((i) => i.closest('label')?.querySelector('.pn-lab')?.textContent.replace('*', '').trim());
+  if (missing.length) { msg.textContent = `Preencha: ${missing.join(', ')}`; return; }
+  const fd = new FormData();
+  fd.append('type', f.type.value);
+  for (const i of f.querySelectorAll('[data-pn-fields] [name]')) {
+    if (i.type === 'checkbox') { if (i.checked) fd.append(i.name, i.value); } else if (String(i.value).trim()) fd.append(i.name, i.value);
+  }
+  for (const file of f.files.files) fd.append('files', file, file.name);
+  fd.append('assign_me', f.assign_me.checked ? '1' : '0');
+  fd.append('notify', f.notify.checked && !f.notify.disabled ? '1' : '0');
+  const btn = f.querySelector('button.primary');
+  btn.disabled = true; msg.textContent = 'Abrindo…';
+  try {
+    const r = await api('/api/portal/requests', { method: 'POST', body: fd });
+    toast(`📥 Solicitação ${r.protocol} aberta${r.notified ? ' e enviada no WhatsApp do cliente' : ''}`);
+    if (!r.notified) alert(`Solicitação ${r.protocol} aberta.\n\nChave de acompanhamento: ${r.key}\n\nPasse o protocolo e a chave ao cliente: com eles ele acompanha e responde pelo site. A chave só aparece agora.`);
+    refreshPortalBadge();
+    openPortalDetail(r.id);
+  } catch (err) { msg.textContent = err.message; } finally { btn.disabled = false; }
+});
+
 async function openPortalDetail(id) {
   try { await portalMeta(); } catch (err) { return alert(err.message); }
   if (!$('#portalDlg').open) $('#portalDlg').showModal();
@@ -4079,7 +4180,7 @@ async function openPortalDetail(id) {
         </fieldset>
         <fieldset class="bc-box"><legend>O que foi enviado</legend>
           <dl class="pt-dl">${r.fields.map((f) => `<dt>${esc(f.label)}</dt><dd>${fmt(String(f.value))}</dd>`).join('') || '<dd class="muted">—</dd>'}</dl>
-          <p class="muted small-note">Enviado em ${ptWhen(r.created_at)}${r.consent_at ? ' · aceitou o uso dos dados (LGPD)' : ''}${r.page ? ` · página: ${esc(r.page)}` : ''}</p>
+          <p class="muted small-note">${r.page === 'equipe' ? `Aberta pela equipe em ${ptWhen(r.created_at)}` : `Enviado em ${ptWhen(r.created_at)}${r.consent_at ? ' · aceitou o uso dos dados (LGPD)' : ''}${r.page ? ` · página: ${esc(r.page)}` : ''}`}</p>
         </fieldset>
         ${ptAccessBox(r.portal_access, { supplier: !!r.supplier })}
         ${r.history.length ? `<fieldset class="bc-box"><legend>Outras solicitações desta pessoa</legend>${r.history.map((h) => `<p><a href="#" data-pid="${h.id}">${esc(h.protocol)}</a> · ${esc(h.type_label)} · <span class="bc-st ${PT_ST[h.status] || ''}">${esc(m.statuses[h.status])}</span> <small class="muted">${ptWhen(h.created_at)}</small></p>`).join('')}</fieldset>` : ''}

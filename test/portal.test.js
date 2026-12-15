@@ -327,3 +327,43 @@ test('HTTP: limite de envios por IP e de tentativas de chave por protocolo', asy
   }
   assert.equal(st, 429, 'chave chutada várias vezes bloqueia o protocolo');
 });
+
+test('equipe abre solicitação para o cliente: sem aceite, com responsável, protocolo no WhatsApp e o cliente acompanha', async () => {
+  const before = sent.length;
+  const { consent: _c, ...semAceite } = avaria({ name: 'Joana Balcão', phone: '(65) 99777-1000', doc: '86288366757', email: '' });
+  const r = await store.staffCreateRequest(1, ADMIN, { ...semAceite, assign_me: '1', notify: '1' }, [{ originalname: 'foto.jpg', buffer: JPG }]);
+  assert.match(r.protocol, /^SOL-\d{6}$/);
+  assert.equal(r.notified, true);
+  assert.equal(sent.length, before + 1);
+  assert.match(sent.at(-1).text, /A equipe da SAL abriu para você/);
+  assert.match(sent.at(-1).text, new RegExp(r.key));
+  const d = store.requestDetail(1, r.id);
+  assert.equal(d.status, 'em_andamento');
+  assert.equal(d.assigned_user_id, 1);
+  assert.ok(d.events.some((e) => e.internal && /Aberta pela equipe \(Admin\)/.test(e.text)));
+  assert.equal(store.trackRequest(r.protocol, r.key).protocol, r.protocol, 'cliente acompanha pelo site');
+  assert.equal(staffEvents.at(-1).event, 'nova');
+  // sem avisar: nada vai para o WhatsApp, a chave volta para a equipe repassar
+  const n = sent.length;
+  const r2 = await store.staffCreateRequest(1, AGENTE, { ...semAceite, notify: '0' });
+  assert.equal(r2.notified, false);
+  assert.equal(sent.length, n);
+  assert.equal(store.requestDetail(1, r2.id).status, 'nova');
+  await assert.rejects(store.staffCreateRequest(1, ADMIN, { type: 'avaria', name: 'X' }), { code: 'DADOS_INVALIDOS' });
+});
+
+test('equipe abre solicitação para fornecedor com CPF (pessoa física), sem e-mail', async () => {
+  const forms = store.staffForms();
+  const cad = forms.find((f) => f.id === 'credenciamento');
+  assert.equal(cad.fields.find((f) => f.k === 'doc').cnpj, undefined, 'fornecedor pode ter CPF');
+  assert.equal(cad.fields.find((f) => f.k === 'email').req, false);
+  assert.ok(!cad.fields.some((f) => f.type === 'file'));
+  const r = await store.staffCreateRequest(1, ADMIN, {
+    type: 'credenciamento', name: 'João Funileiro', doc: '39053344705', phone: '65966661111',
+    categories: ['Funilaria e pintura'], cities: 'Cuiabá', details: 'Ligou pedindo para ser fornecedor',
+  });
+  assert.match(r.protocol, /^FOR-\d{6}$/);
+  const s = db.prepare("SELECT * FROM suppliers WHERE cnpj = '39053344705'").get();
+  assert.equal(s.status, 'em_analise');
+  assert.equal(store.getRaw(r.id).supplier_id, s.id);
+});
