@@ -46,6 +46,7 @@
       <button class="rail-btn" id="btnCom" title="Comercial: cotações, pedidos de reserva e aprovações"><span class="ri">🦁</span><span class="rl">Comercial</span><span class="rc hidden" id="comBadge"></span></button>
       <button class="rail-btn desk-only" id="btnCrm" title="Clientes (CRM): cadastro, funil de vendas e lembretes"><span class="ri">📇</span><span class="rl">Clientes</span><span class="rc hidden" id="crmBadge"></span></button>
       <button class="rail-btn desk-only" id="btnPortal" title="Solicitações do site: clientes (avarias, multas, 2ª via...) e fornecedores"><span class="ri">📥</span><span class="rl">Solicitações</span><span class="rc hidden" id="portalBadge"></span></button>
+      <button class="rail-btn desk-only" id="btnFrota" title="Frota: veículos, manutenções, com quem está cada carro, revisões e vencimentos"><span class="ri">🚗</span><span class="rl">Frota</span><span class="rc hidden" id="frotaBadge"></span></button>
       <button class="rail-btn desk-only admin-only" id="btnBroadcast" title="Disparos: mensagens automáticas para todos os clientes (Feliz Natal, Ano Novo...)"><span class="ri">📣</span><span class="rl">Disparos</span></button>
       <div class="rail-spacer"></div>
       <button class="rail-btn desk-only" id="btnBell" title="Ativar notificações"><span class="ri">🔕</span><span class="rl">Avisos</span></button>
@@ -930,6 +931,45 @@
   </dialog>
 
   <!-- Portal: solicitações do site (clientes e fornecedores). Ver docs/PORTAL.md -->
+
+  <dialog id="frotaDlg" class="dlg com-dlg">
+    <header class="dlg-head"><strong>🚗 Frota</strong><button class="icon" data-close>✕</button></header>
+    <nav class="tabs" id="frotaTabs">
+      <button data-fpane="frList" class="active">🚗 Veículos</button>
+      <button data-fpane="frPend">⚠️ Pendências <span id="frPendCount" class="com-pend hidden"></span></button>
+      <button data-fpane="frAgenda">📅 Agenda</button>
+      <button data-fpane="frImport" class="fr-edit-only">📤 Importar planilha</button>
+    </nav>
+    <div id="frList" class="fr-pane com-pane">
+      <div class="pt-cards" id="frCards"></div>
+      <div class="rep-filters">
+        <label>Procurar <input type="search" id="frSearch" placeholder="Placa, modelo, filial ou Renavam" /></label>
+        <label>Situação <select id="frStatus"><option value="">Todas</option></select></label>
+        <label class="bc-radio"><input type="checkbox" id="frAlert" /> Só com pendência</label>
+        <button type="button" class="btn primary fr-edit-only" id="frNew">➕ Cadastrar veículo</button>
+      </div>
+      <div class="table-wrap"><table class="table com-table" id="frTable"></table></div>
+    </div>
+    <div id="frPend" class="fr-pane com-pane hidden">
+      <p class="muted small-note">Revisão chegando (faltando 1.000 km ou 15 dias) ou vencida, IPVA / licenciamento / seguro vencendo em 30 dias, e devoluções atrasadas. O km de cada carro é atualizado nas saídas, devoluções, manutenções e na importação da planilha.</p>
+      <div id="frPendList"></div>
+    </div>
+    <div id="frAgenda" class="fr-pane com-pane hidden">
+      <div class="rep-filters"><label>A partir de <input type="date" id="frAgFrom" /></label><label>Próximos <select id="frAgDays"><option value="7">7 dias</option><option value="30" selected>30 dias</option><option value="60">60 dias</option></select></label></div>
+      <div id="frAgList"></div>
+    </div>
+    <div id="frImport" class="fr-pane com-pane hidden">
+      <p class="muted small-note">Exporte a lista de veículos do sistema de locação em Excel (.xlsx) e envie aqui. As colunas são reconhecidas pelo título: <b>Placa</b> (obrigatória), Marca, Modelo, Versão, Ano, Cor, Renavam, Chassi, KM / Hodômetro, Categoria, Situação, Filial / Unidade, Vencimento IPVA, Licenciamento. Placa que já existe é <b>completada</b> (não apaga nada; o km só sobe; a situação segue a planilha).</p>
+      <form id="frImportForm" class="rep-filters">
+        <label>Planilha <input type="file" name="file" accept=".xlsx" required /></label>
+        <button class="btn" type="submit" name="dry" value="1">🔍 Conferir antes</button>
+        <button class="btn primary" type="submit" name="dry" value="0">📤 Importar</button>
+      </form>
+      <div id="frImportRes"></div>
+    </div>
+    <div id="frDetail" class="fr-pane com-pane hidden"></div>
+    <form id="frForm" class="fr-pane com-pane hidden pt-new" novalidate></form>
+  </dialog>
   <dialog id="portalDlg" class="dlg com-dlg">
     <header class="dlg-head"><strong>📥 Solicitações do site</strong><button class="icon" data-close>✕</button></header>
     <nav class="tabs" id="portalTabs">

@@ -17,6 +17,7 @@ import '../portal/store.js';     // 022 (portal do cliente e do fornecedor)
 import '../portal/accounts.js';  // 023-026 (portal: login do cliente/fornecedor, pasta no Dropbox, contatos confirmados)
 import '../portal/acesso.js';    // 027-028 (portal: pedido de acesso e pré-cadastro)
 import '../avaliacao.js';         // 029 (convite para avaliar no Google)
+import '../frota/store.js';       // 030 (frota e manutenção)
 import { sweepExpired } from './reservations.js';
 
 try {

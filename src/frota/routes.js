@@ -1,0 +1,47 @@
+import express from 'express';
+import multer from 'multer';
+import { companyOf } from '../core/tenancy.js';
+import { requirePerm, can } from '../core/permissions.js';
+import * as f from './store.js';
+
+// ---------------------------------------------------------------------------
+// API da frota (/api/frota). Documentação: docs/FROTA.md
+// ---------------------------------------------------------------------------
+
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 1 } });
+
+export function frotaRouter({ auth }) {
+  const r = express.Router();
+  const actor = (req) => ({ type: 'user', user: req.user });
+  const cid = (req) => companyOf(req.user);
+  const wrap = (fn) => async (req, res) => {
+    try { res.json(await fn(req, res)); } catch (err) {
+      const status = err.status || 400;
+      if (status >= 500 || !err.code) console.error('Frota:', err);
+      res.status(status).json({ error: err.message || 'Erro', code: err.code || null });
+    }
+  };
+  const perm = (p) => (req, res, next) => { try { requirePerm(actor(req), p); next(); } catch (err) { res.status(403).json({ error: err.message, code: err.code }); } };
+  const ver = perm('frota.ver');
+  const editar = perm('frota.editar');
+
+  r.get('/meta', auth, ver, wrap((req) => ({
+    status: f.STATUS, service_kinds: f.SERVICE_KINDS, service_status: f.SERVICE_STATUS, use_kinds: f.USE_KINDS,
+    default_rev: f.DEFAULT_REV, warn: f.WARN, today: f.today(), can_edit: can(actor(req), 'frota.editar'),
+  })));
+  r.get('/resumo', auth, ver, wrap((req) => f.fleetSummary(cid(req))));
+  r.get('/veiculos', auth, ver, wrap((req) => ({ list: f.listVehicles(cid(req), { q: String(req.query.q || ''), status: String(req.query.status || ''), alert: String(req.query.alert || '') }) })));
+  r.post('/veiculos', auth, editar, wrap((req) => f.createVehicle(cid(req), actor(req), req.body || {})));
+  r.get('/veiculos/:id', auth, ver, wrap((req) => f.vehicleDetail(cid(req), req.params.id)));
+  r.put('/veiculos/:id', auth, editar, wrap((req) => f.updateVehicle(cid(req), actor(req), req.params.id, req.body || {})));
+  r.post('/veiculos/:id/servicos', auth, editar, wrap((req) => f.addService(cid(req), actor(req), req.params.id, req.body || {})));
+  r.put('/servicos/:id', auth, editar, wrap((req) => f.updateService(cid(req), actor(req), req.params.id, req.body || {})));
+  r.post('/veiculos/:id/saida', auth, editar, wrap((req) => f.startUse(cid(req), actor(req), req.params.id, req.body || {})));
+  r.post('/usos/:id/devolucao', auth, editar, wrap((req) => f.endUse(cid(req), actor(req), req.params.id, req.body || {})));
+  r.get('/agenda', auth, ver, wrap((req) => f.agenda(cid(req), { from: req.query.from, days: req.query.days })));
+  r.post('/importar', auth, editar, upload.single('file'), wrap((req) => {
+    if (!req.file) throw Object.assign(new Error('Envie a planilha (.xlsx)'), { code: 'SEM_ARQUIVO' });
+    return f.importVehicles(cid(req), actor(req), req.file.buffer, { dryRun: req.body?.dry_run === '1' });
+  }));
+  return r;
+}

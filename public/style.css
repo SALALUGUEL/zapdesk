@@ -956,3 +956,27 @@ body:not(.is-admin) .admin-only { display: none !important; }
 .pt-new .pn-lab { font-weight: 600; }
 .pt-new .pn-req { color: var(--danger); font-style: normal; background: none; padding: 0; }
 .pt-new .pt-new-actions { margin-top: 12px; }
+
+/* Frota */
+.fr-al { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 10px; margin: 1px 0; }
+.fr-al-late { background: #fdecea; color: #b42318; }
+.fr-al-soon { background: #fff4e0; color: #9a5b00; }
+.fr-al-info { background: #eef2f6; color: var(--muted); }
+.fr-st { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 10px; background: #eef2f6; font-weight: 600; vertical-align: middle; }
+.fr-st-disponivel { background: #e6f6ec; color: #1e7b3c; }
+.fr-st-locado { background: #e8f0fe; color: #1a56c4; }
+.fr-st-reservado { background: #f3e8fd; color: #7b2fbf; }
+.fr-st-manutencao { background: #fff4e0; color: #9a5b00; }
+.fr-st-vendido, .fr-st-inativo { background: #eee; color: #777; }
+.fr-row { cursor: pointer; }
+.fr-row:hover td { background: rgba(0, 0, 0, .03); }
+.fr-card-alert b { color: #c0392b; }
+.fr-info { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 16px; margin: 10px 0; }
+.fr-box { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 8px 0; }
+.fr-box summary { cursor: pointer; font-weight: 600; }
+.fr-form { margin: 8px 0; }
+.fr-links { margin: 4px 0; padding-left: 18px; }
+[data-theme="dark"] .fr-al-late { background: #4a1f1c; color: #ffb4ab; }
+[data-theme="dark"] .fr-al-soon { background: #4a3510; color: #ffd27a; }
+[data-theme="dark"] .fr-st { background: #2a3138; color: #dfe3e7; }
+.kpi .kpi-sub { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }

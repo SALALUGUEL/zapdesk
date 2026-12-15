@@ -49,6 +49,7 @@ import { hashToken, sameOrigin } from './core/sessions.js';
 import { mountWebchat } from './webchat-routes.js';
 import * as webchat from './webchat.js';
 import { mountPortal, portalRouter } from './portal/routes.js';
+import { frotaRouter } from './frota/routes.js';
 import * as portal from './portal/store.js';
 import * as portalAccess from './portal/acesso.js';
 import { REVIEW_DEFAULTS, validReviewUrl } from './avaliacao.js';
@@ -863,6 +864,7 @@ mountWebchat(app);
 // Portal do cliente e do fornecedor: formulários do site (público) e aba Solicitações (equipe). Ver docs/PORTAL.md
 mountPortal(app);
 app.use('/api/portal', portalRouter({ auth }));
+app.use('/api/frota', frotaRouter({ auth }));
 portal.setNotifier({
   // Para o cliente: WhatsApp no número informado (resolve o 9º dígito). Se já existe conversa, a mensagem entra no histórico dela.
   whatsapp: async (phone, text) => {

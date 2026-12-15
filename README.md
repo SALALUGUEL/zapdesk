@@ -133,6 +133,7 @@ public/           painel web (HTML/CSS/JS puro)
 - **📥 Solicitações do site**: Área do cliente e página de fornecedores no site enviam pedidos com protocolo; a equipe atende na aba 📥. Ver `docs/PORTAL.md`.
 - **Tabela de preços** (administrador): categorias, veículos, pacotes de km, proteções Bronze/Prata/Ouro e adicionais.
 - **📊 Painel** (Comercial): vendas, contratos, CRM, atendimento do WhatsApp e **Site e operação** (solicitações do site sem resposta e atrasadas, pré-cadastros, pedidos de acesso, fornecedores em análise, manutenção e convites para avaliar no Google).
+- **🚗 Frota**: veículos por placa, com quem está cada carro (saída/devolução e reservas), manutenções e custos, próxima revisão por km ou data, vencimento de IPVA, licenciamento e seguro, pendências, agenda e importação da planilha do sistema de locação. Veja [docs/FROTA.md](docs/FROTA.md).
 - **Ajustes → Usuários → "Aprova reservas"**: define quem pode aprovar pedidos.
 
 Documentação em [`docs/`](docs/): [diagnóstico](docs/DIAGNOSTICO.md), [missões](docs/MISSOES.md), [arquitetura](docs/ARQUITETURA.md), [regras de preço](docs/REGRAS-DE-PRECIFICACAO.md), [aprovação e pagamentos](docs/APROVACAO-E-PAGAMENTOS.md), [API](docs/API.md), [segurança e testes](docs/SEGURANCA-E-TESTES.md), [contratos](docs/CONTRATOS.md), [portal do cliente e do fornecedor](docs/PORTAL.md).
