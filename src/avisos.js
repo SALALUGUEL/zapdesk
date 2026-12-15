@@ -49,6 +49,11 @@ export const KINDS = {
     help: 'Clientes do CRM com data de nascimento. Quem pediu para não receber mensagens (SAIR) fica de fora.',
     msg: 'Feliz aniversário, {nome}! 🎉 A equipe da SAL Locadora deseja um ótimo dia e um ano cheio de boas viagens.',
   },
+  multa_prazo: {
+    label: 'Multa: lembrete do prazo para indicar o condutor', icon: '🧾', days: 5, daysLabel: 'Avisar quantos dias antes do prazo', on: '1',
+    help: 'Para multas avisadas ao cliente (🚗 Frota › Multas) que ainda esperam ele indicar o condutor.',
+    msg: 'Olá, {nome}! Lembrete da SAL Locadora: o prazo para indicar o condutor da multa do veículo placa {placa} termina em *{data}*.\nResponda pela solicitação *{protocolo}* com nome, CPF e foto da CNH de quem dirigia.{link}',
+  },
   solicitacao_aguardando: {
     label: 'Solicitação do site esperando o cliente', icon: '📥', days: 3, daysLabel: 'Depois de quantos dias sem resposta', on: '1',
     help: 'Solicitações em "Aguardando sua resposta" há alguns dias. Vai uma vez por resposta da equipe.',
@@ -146,6 +151,13 @@ function candidates(kind, cfg, day) {
       AND type = 'pf' AND substr(birth_date, 6, 5) = ?`).all(day.slice(5));
     for (const r of rows) out.push({ ref: `niver:${r.id}:${day.slice(0, 4)}`, phone: r.phone, name: r.name, vars: { nome: first(r.name) } });
   }
+  if (kind === 'multa_prazo' && has('fleet_fines')) {
+    const track = portal.settings().track_url || '';
+    for (const r of multas.finesAwaitingCustomer(day).filter((x) => x.indication_due <= addDays(day, cfg.days))) {
+      out.push({ ref: `multa:${r.id}:${r.indication_due}`, phone: r.phone, name: r.customer_name,
+        vars: { nome: first(r.customer_name), placa: r.plate, data: br(r.indication_due), protocolo: r.protocol || '', link: track && r.protocol ? `\n${track}?p=${r.protocol}` : '' } });
+    }
+  }
   if (kind === 'solicitacao_aguardando' && has('portal_requests')) {
     const limit = now() - cfg.days * 86400;
     const track = portal.settings().track_url || '';
@@ -158,10 +170,11 @@ function candidates(kind, cfg, day) {
 }
 
 // módulos opcionais (carregados sob demanda para não criar dependência circular)
-let frota = null, portal = null;
+let frota = null, portal = null, multas = null;
 async function loadDeps() {
   frota ||= await import('./frota/store.js');
   portal ||= await import('./portal/store.js');
+  multas ||= await import('./frota/multas.js');
 }
 
 /** O que seria enviado agora: casos válidos, com texto pronto, que ainda não foram mandados. */

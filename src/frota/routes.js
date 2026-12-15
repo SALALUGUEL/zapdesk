@@ -3,6 +3,8 @@ import multer from 'multer';
 import { companyOf } from '../core/tenancy.js';
 import { requirePerm, can } from '../core/permissions.js';
 import * as f from './store.js';
+import * as m from './multas.js';
+import { staffCreateRequest } from '../portal/store.js';
 
 // ---------------------------------------------------------------------------
 // API da frota (/api/frota). Documentação: docs/FROTA.md
@@ -43,5 +45,15 @@ export function frotaRouter({ auth }) {
     if (!req.file) throw Object.assign(new Error('Envie a planilha (.xlsx)'), { code: 'SEM_ARQUIVO' });
     return f.importVehicles(cid(req), actor(req), req.file.buffer, { dryRun: req.body?.dry_run === '1' });
   }));
+  // ---- multas (docs/MULTAS.md)
+  r.get('/multas', auth, ver, wrap((req) => ({ list: m.listFines(cid(req), { q: String(req.query.q || ''), status: String(req.query.status || ''), alert: String(req.query.alert || '') }), summary: m.finesSummary(cid(req)), status: m.FINE_STATUS, charge: m.CHARGE, default_days: m.DEFAULT_DAYS })));
+  r.get('/multas/quem', auth, ver, wrap((req) => {
+    const plate = f.normPlate(req.query.plate); const date = String(req.query.date || '');
+    return { use: f.isPlate(plate) && /^\d{4}-\d{2}-\d{2}$/.test(date) ? m.whoHadIt(cid(req), plate, date) : null };
+  }));
+  r.post('/multas', auth, editar, wrap((req) => m.createFine(cid(req), actor(req), req.body || {})));
+  r.get('/multas/:id', auth, ver, wrap((req) => m.getFine(cid(req), req.params.id)));
+  r.put('/multas/:id', auth, editar, wrap((req) => m.updateFine(cid(req), actor(req), req.params.id, req.body || {})));
+  r.post('/multas/:id/avisar', auth, editar, wrap((req) => m.askCustomer(cid(req), actor(req), req.params.id, staffCreateRequest, req.body || {})));
   return r;
 }

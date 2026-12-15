@@ -19,6 +19,7 @@ import '../portal/acesso.js';    // 027-028 (portal: pedido de acesso e pré-cad
 import '../avaliacao.js';         // 029 (convite para avaliar no Google)
 import '../frota/store.js';       // 030 (frota e manutenção)
 import '../avisos.js';            // 031 (avisos automáticos)
+import '../frota/multas.js';      // 032 (multas e indicação de condutor)
 import { sweepExpired } from './reservations.js';
 
 try {

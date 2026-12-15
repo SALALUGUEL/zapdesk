@@ -2999,6 +2999,7 @@ async function loadDash() {
       ${o ? dashKpi('Fornecedores em análise', o.fornecedores.em_analise, '', o.fornecedores.em_analise ? 'alert' : '') : ''}
       ${o?.cadastros.acessos_pendentes ? dashKpi('Pedidos de acesso ao site', o.cadastros.acessos_pendentes, '', 'alert') : ''}
       ${o?.frota ? dashKpi('Frota: carros disponíveis', `${o.frota.disponivel} de ${o.frota.total}`, `<small class="kpi-sub">${o.frota.locado} locados · ${o.frota.manutencao} em manutenção</small>`) : ''}
+      ${o?.frota?.multas_prazo ? dashKpi('Multas com prazo de indicação em até 7 dias', o.frota.multas_prazo, '', 'alert') : ''}
       ${o?.frota ? dashKpi('Frota: pendências', o.frota.pendencias, `<small class="kpi-sub">${o.frota.revisoes} revisões · ${o.frota.documentos} IPVA/licenc./seguro · ${o.frota.devolucoes_atrasadas} devoluções atrasadas</small>`, o.frota.pendencias ? 'alert' : '') : ''}
     </div>
     <h4 class="dash-h">Vendas no período</h4>
@@ -4494,7 +4495,7 @@ const frAlerts = (list) => (list || []).map((a) => `<span class="fr-al ${frLevel
 const frCar = (v) => `<b>${esc(v.plate)}</b> <span class="muted">${esc([v.brand, v.model, v.year].filter(Boolean).join(' '))}</span>`;
 
 function frPane(id) {
-  const tab = { frDetail: 'frList', frForm: 'frList' }[id] || id;
+  const tab = { frDetail: 'frList', frForm: 'frList', fmDetail: 'frMultas', fmForm: 'frMultas' }[id] || id;
   $$('#frotaTabs button').forEach((b) => b.classList.toggle('active', b.dataset.fpane === tab));
   $$('#frotaDlg .fr-pane').forEach((p) => p.classList.toggle('hidden', p.id !== id));
   $('#frotaDlg').scrollTop = 0;
@@ -4515,7 +4516,7 @@ $('#btnFrota').onclick = () => openFrota();
 $('#frotaTabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-fpane]'); if (!b) return;
   frPane(b.dataset.fpane);
-  ({ frList: loadFrotaList, frPend: loadFrotaPend, frAgenda: loadFrotaAgenda })[b.dataset.fpane]?.();
+  ({ frList: loadFrotaList, frPend: loadFrotaPend, frAgenda: loadFrotaAgenda, frMultas: loadMultas })[b.dataset.fpane]?.();
 });
 let frT;
 $('#frSearch').addEventListener('input', () => { clearTimeout(frT); frT = setTimeout(loadFrotaList, 300); });
@@ -4556,9 +4557,10 @@ $('#frCards').addEventListener('click', (e) => {
 $('#frTable').addEventListener('click', (e) => { const tr = e.target.closest('.fr-row'); if (tr) openFrotaVehicle(Number(tr.dataset.id)); });
 
 function frBadge(s) {
-  const n = s.pendencias;
+  const n = s.pendencias + (s.multas_prazo || 0);
+  $('#fmCount').textContent = s.multas_prazo || 0; $('#fmCount').classList.toggle('hidden', !s.multas_prazo);
   $('#frotaBadge').textContent = n; $('#frotaBadge').classList.toggle('hidden', !n);
-  $('#frPendCount').textContent = n; $('#frPendCount').classList.toggle('hidden', !n);
+  $('#frPendCount').textContent = s.pendencias; $('#frPendCount').classList.toggle('hidden', !s.pendencias);
 }
 async function refreshFrotaBadge() {
   try { if (state.me) frBadge(await api('/api/frota/resumo')); } catch { $('#btnFrota').classList.add('hidden'); } // sem permissão: esconde o botão
@@ -4678,6 +4680,7 @@ function renderFrotaVehicle() {
       <tr><td>${esc(u.kind_label)}</td><td>${esc(u.customer_name || '—')}${u.contract_ref ? `<br><small class="muted">${esc(u.contract_ref)}</small>` : ''}</td><td>${frD(u.start_date)}</td>
       <td>${u.returned_at ? frD(u.returned_at) : `<span class="muted">prevista ${frD(u.end_date)}</span>`}</td><td>${frKm(u.km_out)}${u.km_in != null ? ` → ${frKm(u.km_in)}` : ''}</td></tr>`).join('')}</table></div>` : '<p class="muted">Sem registros.</p>'}
 
+    ${v.fines?.length ? `<h4 class="dash-h">Multas</h4><ul class="fr-links">${v.fines.map((x) => `<li><button type="button" class="link" data-fr-fine="${x.id}">🧾 ${frD(x.infraction_date)}</button> ${esc(x.description || x.ait || '')} · ${money(x.amount_cents)} <small class="muted">${esc((fm.meta?.status || {})[x.status] || x.status)}</small></li>`).join('')}</ul>` : ''}
     ${v.requests.length || v.maintenance_requests.length ? `<h4 class="dash-h">Pedidos com esta placa</h4><ul class="fr-links">
       ${v.requests.map((r) => `<li><button type="button" class="link" data-fr-req="${r.id}">📥 ${esc(r.protocol)}</button> ${esc(r.summary || '')} <small class="muted">${fmtDT2(r.created_at)}</small></li>`).join('')}
       ${v.maintenance_requests.map((r) => `<li>🔧 ${esc(r.protocol || '')} ${esc(r.category || '')}: ${esc(r.problem || '')} ${r.km ? `<small class="muted">(${frKm(r.km)})</small>` : ''} <small class="muted">${fmtDT2(r.created_at)}</small></li>`).join('')}</ul>` : ''}`;
@@ -4691,6 +4694,7 @@ $('#frDetail').addEventListener('click', (e) => {
   const done = t.closest('[data-fr-done]'); if (done) return frSend(() => api(`/api/frota/servicos/${done.dataset.frDone}`, { method: 'PUT', body: { status: 'feita' } }));
   const can = t.closest('[data-fr-cancel]'); if (can && confirm('Cancelar esta manutenção agendada?')) return frSend(() => api(`/api/frota/servicos/${can.dataset.frCancel}`, { method: 'PUT', body: { status: 'cancelada' } }));
   const req = t.closest('[data-fr-req]'); if (req) { $('#frotaDlg').close(); return openPortal({ id: Number(req.dataset.frReq) }); }
+  const fine = t.closest('[data-fr-fine]'); if (fine) return openMulta(Number(fine.dataset.frFine));
 });
 $('#frDetail').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -4777,4 +4781,143 @@ $('#avisosPending').addEventListener('click', async (e) => {
     toast(why ? `Não enviado: ${why}` : `✅ ${r.enviados} enviado(s)${r.pulados ? `, ${r.pulados} não enviado(s)` : ''}${r.falhas ? `, ${r.falhas} falha(s)` : ''}`);
   } catch (err) { alert(err.message); }
   loadAvisos();
+});
+
+// ---------------------------------------------------------------- 🧾 Multas (dentro da Frota) — docs/MULTAS.md
+const fm = { meta: null, cur: null };
+const fmMoney = (c) => (c == null ? '—' : money(c));
+async function loadMultas() {
+  try {
+    const d = await api(`/api/frota/multas?q=${encodeURIComponent($('#fmSearch').value)}&status=${$('#fmStatus').value}&alert=${$('#fmAlert').checked ? 'sim' : ''}`);
+    if (!fm.meta) {
+      fm.meta = d;
+      $('#fmStatus').insertAdjacentHTML('beforeend', Object.entries(d.status).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('') + '<option value="cobrar">Com valor a cobrar do cliente</option>');
+    }
+    const s = d.summary;
+    const card = (n, label, st, alert) => `<button type="button" class="pt-card ${alert && n ? 'fr-card-alert' : ''}" data-fm-st="${st}"><b>${n}</b><span>${label}</span></button>`;
+    $('#fmCards').innerHTML = card(s.abertas, 'Em aberto', 'abertas') + card(s.falta_avisar, 'Falta avisar o cliente', 'recebida', true) + card(s.aguardando_cliente, 'Aguardando o cliente', 'aguardando_condutor')
+      + card(s.falta_indicar, 'Falta indicar ao órgão', 'condutor_informado', true) + card(s.prazo_vencendo + s.prazo_vencido, 'Prazo em até 7 dias', 'alert', true)
+      + card(s.a_cobrar, `A cobrar (${fmMoney(s.a_cobrar_cents)})`, 'cobrar');
+    $('#fmTable').innerHTML = d.list.length ? `<tr><th>Placa</th><th>Infração</th><th>Quem estava com o carro</th><th>Valor</th><th>Prazo p/ indicar</th><th>Situação</th></tr>${d.list.map((x) => `
+      <tr class="fr-row" data-fm="${x.id}">
+        <td><b>${esc(x.plate)}</b>${x.ait ? `<br><small class="muted">${esc(x.ait)}</small>` : ''}</td>
+        <td>${frD(x.infraction_date)}${x.infraction_time ? ` ${esc(x.infraction_time)}` : ''}<br><small class="muted">${esc(x.description || '')}</small></td>
+        <td>${esc(x.customer_name || '—')}${x.driver_name ? `<br><small class="muted">Condutor: ${esc(x.driver_name)}</small>` : ''}</td>
+        <td>${fmMoney(x.amount_cents)}</td>
+        <td>${frD(x.indication_due)}${x.alert ? `<br>${frAlerts([x.alert])}` : ''}</td>
+        <td>${esc(x.status_label)}${['cobrar', 'cobrada', 'recebida'].includes(x.charge) ? `<br><small class="muted">${esc(x.charge_label)}</small>` : ''}</td>
+      </tr>`).join('')}` : '<tr><td class="muted">Nenhuma multa com esse filtro.</td></tr>';
+  } catch (err) { $('#fmTable').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
+}
+let fmT;
+$('#fmSearch').addEventListener('input', () => { clearTimeout(fmT); fmT = setTimeout(loadMultas, 300); });
+$('#fmStatus').addEventListener('change', () => loadMultas());
+$('#fmAlert').addEventListener('change', () => loadMultas());
+$('#fmCards').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-fm-st]'); if (!b) return;
+  $('#fmAlert').checked = b.dataset.fmSt === 'alert';
+  $('#fmStatus').value = b.dataset.fmSt === 'alert' ? '' : b.dataset.fmSt;
+  loadMultas();
+});
+$('#fmTable').addEventListener('click', (e) => { const tr = e.target.closest('[data-fm]'); if (tr) openMulta(Number(tr.dataset.fm)); });
+$('#fmNew').onclick = () => multaForm(null);
+
+function multaForm(x0) {
+  const x = x0 || {};
+  const inp = (name, label, extra = '') => `<label>${label} <input name="${name}" value="${esc(x[name] ?? '')}" ${extra} /></label>`;
+  const dt = (name, label) => `<label>${label} <input type="date" name="${name}" value="${x[name] || ''}" /></label>`;
+  const opts = (o, sel) => Object.entries(o).map(([k, l]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(l)}</option>`).join('');
+  $('#fmForm').innerHTML = `
+    <p><button type="button" class="link" data-fm-back>← Voltar</button></p>
+    <h3 style="margin:4px 0">${x0 ? `✏️ Multa ${esc(x.plate)} de ${frD(x.infraction_date)}` : '➕ Lançar multa'}</h3>
+    ${x0 ? '' : '<p class="muted small-note">Pela placa e pela data, o sistema procura quem estava com o carro nas saídas registradas na Frota.</p>'}
+    <div class="rep-filters">
+      ${x0 ? '' : inp('plate', 'Placa *', 'required style="text-transform:uppercase"')}
+      ${x0 ? '' : dt('infraction_date', 'Data da infração *')}
+      ${inp('infraction_time', 'Hora', 'placeholder="14:30" style="width:80px"')}${inp('ait', 'Nº do auto (AIT)')}${inp('organ', 'Órgão', 'placeholder="DETRAN-MT, PRF…"')}
+    </div>
+    <div class="rep-filters">${inp('place', 'Local')}${inp('description', 'Infração')}${inp('code', 'Código')}${inp('points', 'Pontos', 'inputmode="numeric" style="width:70px"')}
+      <label>Valor (R$) <input name="amount" inputmode="decimal" value="${x.amount_cents != null ? (x.amount_cents / 100).toFixed(2).replace('.', ',') : ''}" /></label></div>
+    <div class="rep-filters">${dt('notified_at', 'Notificação recebida em')}${dt('indication_due', `Prazo para indicar <small class="muted">(vazio = ${fm.meta?.default_days || 30} dias após a notificação)</small>`)}${dt('payment_due', 'Vencimento do boleto')}</div>
+    <p class="muted small-note" data-fm-who></p>
+    <h4 class="dash-h">Quem estava com o carro</h4>
+    <div class="rep-filters">${inp('customer_name', 'Cliente')}${inp('doc', 'CPF/CNPJ', 'inputmode="numeric"')}${inp('phone', 'WhatsApp', 'inputmode="tel"')}</div>
+    ${x0 ? `<h4 class="dash-h">Condutor indicado</h4>
+    <div class="rep-filters">${inp('driver_name', 'Nome')}${inp('driver_cpf', 'CPF', 'inputmode="numeric"')}${inp('driver_cnh', 'CNH', 'inputmode="numeric"')}${dt('indicated_at', 'Indicado ao órgão em')}</div>
+    <div class="rep-filters"><label>Situação <select name="status">${opts(fm.meta.status, x.status)}</select></label>
+      <label>Cobrança do cliente <select name="charge">${opts(fm.meta.charge, x.charge)}</select></label>
+      <label>Valor a cobrar (R$) <input name="charged" inputmode="decimal" value="${x.charged_cents != null ? (x.charged_cents / 100).toFixed(2).replace('.', ',') : ''}" placeholder="igual à multa" /></label>
+      ${dt('paid_at', 'Multa paga ao órgão em')}</div>` : ''}
+    <label>Observações <textarea name="notes" rows="2">${esc(x.notes || '')}</textarea></label>
+    <div class="pt-new-actions"><button class="btn primary">Salvar</button> <span class="muted" data-fm-msg></span></div>`;
+  fm.editing = x0 ? x0.id : null;
+  frPane('fmForm');
+}
+$('#fmForm').addEventListener('click', (e) => { if (e.target.closest('[data-fm-back]')) return fm.editing ? openMulta(fm.editing) : (frPane('frMultas'), loadMultas()); });
+// ao preencher placa e data, mostra quem estava com o carro e preenche o cliente
+$('#fmForm').addEventListener('change', async (e) => {
+  if (fm.editing || !['plate', 'infraction_date'].includes(e.target.name)) return;
+  const f = e.currentTarget; const plate = f.plate.value; const date = f.infraction_date.value;
+  if (!plate || !date) return;
+  try {
+    const { use } = await api(`/api/frota/multas/quem?plate=${encodeURIComponent(plate)}&date=${date}`);
+    $('[data-fm-who]', f).innerHTML = use ? `🔑 Nessa data o carro estava com <b>${esc(use.customer_name || '—')}</b> (${frD(use.start_date)} a ${frD(use.returned_at || use.end_date)}).` : 'Nenhuma saída registrada na Frota para essa placa nessa data: preencha o cliente à mão, se souber.';
+    if (use) { f.customer_name.value ||= use.customer_name || ''; f.doc.value ||= use.doc || ''; f.phone.value ||= use.phone || ''; }
+  } catch { /* sem frota: segue */ }
+});
+$('#fmForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target));
+  try {
+    const x = fm.editing ? await api(`/api/frota/multas/${fm.editing}`, { method: 'PUT', body }) : await api('/api/frota/multas', { method: 'POST', body });
+    toast('Multa salva'); fm.cur = x; renderMulta(); refreshFrotaBadge();
+  } catch (err) { $('[data-fm-msg]', e.target).textContent = err.message; }
+});
+
+async function openMulta(id) {
+  try { await frotaMeta(); if (!fm.meta) await loadMultas(); if (!$('#frotaDlg').open) $('#frotaDlg').showModal(); fm.cur = await api(`/api/frota/multas/${id}`); } catch (err) { return alert(err.message); }
+  renderMulta();
+}
+function renderMulta() {
+  const x = fm.cur; const ed = fr.meta.can_edit;
+  const info = (l, v) => `<div><small class="muted">${l}</small><br>${v || '—'}</div>`;
+  $('#fmDetail').innerHTML = `
+    <p><button type="button" class="link" data-fm-list>← Voltar às multas</button></p>
+    <h3 style="margin:4px 0">🧾 ${esc(x.plate)}${x.vehicle ? ` · ${esc([x.vehicle.brand, x.vehicle.model].filter(Boolean).join(' '))}` : ''} — ${frD(x.infraction_date)}${x.infraction_time ? ` ${esc(x.infraction_time)}` : ''}</h3>
+    <p><b>${esc(x.status_label)}</b> ${x.alert ? frAlerts([x.alert]) : ''}</p>
+    <div class="fr-info">
+      ${info('Infração', esc(x.description))}${info('Local', esc(x.place))}${info('Auto / órgão', esc([x.ait, x.organ].filter(Boolean).join(' · ')))}
+      ${info('Pontos', x.points ?? '—')}${info('Valor', fmMoney(x.amount_cents))}${info('Vencimento do boleto', frD(x.payment_due))}
+      ${info('Notificação recebida', frD(x.notified_at))}${info('Prazo para indicar', frD(x.indication_due))}${info('Indicado ao órgão', frD(x.indicated_at))}
+      ${info('Cliente', `${esc(x.customer_name || '—')}${x.phone ? `<br><small class="muted">${esc(fmtPhone(x.phone))}</small>` : ''}`)}
+      ${info('Condutor', `${esc(x.driver_name || '—')}${x.driver_cnh ? `<br><small class="muted">CNH ${esc(x.driver_cnh)}</small>` : ''}`)}
+      ${info('Cobrança', `${esc(x.charge_label)}${x.charged_cents != null || x.amount_cents != null ? ` · ${fmMoney(x.charged_cents ?? x.amount_cents)}` : ''}`)}
+    </div>
+    ${x.notes ? `<p class="small-note" style="white-space:pre-wrap">${esc(x.notes)}</p>` : ''}
+    ${x.request ? `<p>📥 Solicitação <button type="button" class="link" data-fm-req="${x.request.id}">${esc(x.request.protocol)}</button> aberta para o cliente indicar o condutor.${x.request.driver_name && !x.driver_name ? ` O cliente informou: <b>${esc(x.request.driver_name)}</b>${x.request.driver_cnh ? ` (CNH ${esc(x.request.driver_cnh)})` : ''} <button type="button" class="btn" data-fm-usedriver>Usar estes dados</button>` : ''}</p>` : ''}
+    ${ed ? `<p class="fr-actions">
+      ${!x.request && ['recebida', 'aguardando_condutor'].includes(x.status) ? '<button type="button" class="btn primary" data-fm-ask>📲 Avisar o cliente e pedir o condutor</button>' : ''}
+      ${x.status === 'condutor_informado' ? '<button type="button" class="btn primary" data-fm-st="indicada">✅ Marcar como indicada ao órgão</button>' : ''}
+      <button type="button" class="btn" data-fm-edit>✏️ Editar</button></p>
+      ${!x.request && ['recebida', 'aguardando_condutor'].includes(x.status) ? '<p class="muted small-note">Abre a solicitação "Multa e indicação de condutor" para o cliente, com os dados da multa, e manda o protocolo e a chave no WhatsApp dele. Ele responde pelo site com nome, CPF e foto da CNH do condutor.</p>' : ''}` : ''}`;
+  frPane('fmDetail');
+}
+$('#fmDetail').addEventListener('click', async (e) => {
+  const t = e.target; const x = fm.cur;
+  if (t.closest('[data-fm-list]')) { frPane('frMultas'); return loadMultas(); }
+  if (t.closest('[data-fm-edit]')) return multaForm(x);
+  const req = t.closest('[data-fm-req]'); if (req) { $('#frotaDlg').close(); return openPortal({ id: Number(req.dataset.fmReq) }); }
+  const save = async (body) => { try { fm.cur = await api(`/api/frota/multas/${x.id}`, { method: 'PUT', body }); toast('Salvo'); renderMulta(); refreshFrotaBadge(); } catch (err) { alert(err.message); } };
+  if (t.closest('[data-fm-usedriver]')) return save({ driver_name: x.request.driver_name, driver_cnh: x.request.driver_cnh || '' });
+  const st = t.closest('[data-fm-st]'); if (st) return save({ status: st.dataset.fmSt });
+  if (t.closest('[data-fm-ask]')) {
+    if (!x.customer_name || !x.phone || !x.doc) { alert('Preencha nome, WhatsApp e CPF/CNPJ do cliente (botão ✏️ Editar) antes de avisar.'); return; }
+    if (!confirm(`Abrir a solicitação e avisar ${x.customer_name} no WhatsApp ${fmtPhone(x.phone)}?`)) return;
+    try {
+      const r = await api(`/api/frota/multas/${x.id}/avisar`, { method: 'POST', body: {} });
+      toast(r.notified ? `📲 Cliente avisado (${r.protocol})` : `Solicitação ${r.protocol} aberta`);
+      if (!r.notified) alert(`Solicitação ${r.protocol} aberta, mas o WhatsApp não foi enviado.\n\nChave de acompanhamento: ${r.key}\n\nPasse o protocolo e a chave ao cliente. A chave só aparece agora.`);
+      fm.cur = r.fine; renderMulta(); refreshFrotaBadge();
+    } catch (err) { alert(err.message); }
+  }
 });

@@ -954,6 +954,7 @@
       <button data-fpane="frList" class="active">🚗 Veículos</button>
       <button data-fpane="frPend">⚠️ Pendências <span id="frPendCount" class="com-pend hidden"></span></button>
       <button data-fpane="frAgenda">📅 Agenda</button>
+      <button data-fpane="frMultas">🧾 Multas <span id="fmCount" class="com-pend hidden"></span></button>
       <button data-fpane="frImport" class="fr-edit-only">📤 Importar planilha</button>
     </nav>
     <div id="frList" class="fr-pane com-pane">
@@ -983,6 +984,18 @@
       </form>
       <div id="frImportRes"></div>
     </div>
+    <div id="frMultas" class="fr-pane com-pane hidden">
+      <div class="pt-cards" id="fmCards"></div>
+      <div class="rep-filters">
+        <label>Procurar <input type="search" id="fmSearch" placeholder="Placa, nº do auto, cliente ou condutor" /></label>
+        <label>Situação <select id="fmStatus"><option value="abertas">Em aberto</option><option value="">Todas</option></select></label>
+        <label class="bc-radio"><input type="checkbox" id="fmAlert" /> Só prazo em até 7 dias</label>
+        <button type="button" class="btn primary fr-edit-only" id="fmNew">➕ Lançar multa</button>
+      </div>
+      <div class="table-wrap"><table class="table com-table" id="fmTable"></table></div>
+    </div>
+    <div id="fmDetail" class="fr-pane com-pane hidden"></div>
+    <form id="fmForm" class="fr-pane com-pane hidden pt-new" novalidate></form>
     <div id="frDetail" class="fr-pane com-pane hidden"></div>
     <form id="frForm" class="fr-pane com-pane hidden pt-new" novalidate></form>
   </dialog>

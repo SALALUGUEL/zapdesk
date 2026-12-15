@@ -151,7 +151,11 @@ export function fleetSummary(companyId) {
   const list = listVehicles(companyId);
   const by = (s) => list.filter((v) => v.status === s).length;
   const flat = list.flatMap((v) => v.alerts.filter((a) => a.level !== 'info'));
+  const fines = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'fleet_fines'").get()
+    ? db.prepare("SELECT COUNT(*) FROM fleet_fines WHERE company_id = ? AND status IN ('recebida','aguardando_condutor','condutor_informado') AND indication_due IS NOT NULL AND indication_due <= ?").pluck().get(companyId, (() => { const d = new Date(`${today()}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 7); return d.toISOString().slice(0, 10); })())
+    : 0;
   return {
+    multas_prazo: fines,
     total: list.filter((v) => !['vendido', 'inativo'].includes(v.status)).length,
     disponivel: by('disponivel'), locado: by('locado'), manutencao: by('manutencao'), reservado: by('reservado'),
     pendencias: flat.length,
@@ -225,6 +229,7 @@ export function vehicleDetail(companyId, id) {
     services: services.map((s) => ({ ...s, kind_label: SERVICE_KINDS[s.kind] || s.kind, status_label: SERVICE_STATUS[s.status] || s.status })),
     uses: uses.map((u) => ({ ...u, kind_label: USE_KINDS[u.kind] || u.kind })),
     requests, maintenance_requests: maint, cost_total_cents: total,
+    fines: has('fleet_fines') ? db.prepare('SELECT id, ait, infraction_date, description, amount_cents, status FROM fleet_fines WHERE company_id = ? AND plate = ? ORDER BY infraction_date DESC LIMIT 50').all(companyId, v.plate) : [],
   };
 }
 
