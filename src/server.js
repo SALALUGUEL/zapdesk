@@ -51,6 +51,7 @@ import * as webchat from './webchat.js';
 import { mountPortal, portalRouter } from './portal/routes.js';
 import { frotaRouter } from './frota/routes.js';
 import { licitacoesRouter } from './licitacoes/routes.js';
+import { financeiroRouter } from './financeiro-routes.js';
 import * as avisos from './avisos.js';
 import { phoneVariants } from './core/validate.js';
 import * as portal from './portal/store.js';
@@ -868,6 +869,25 @@ mountWebchat(app);
 mountPortal(app);
 app.use('/api/portal', portalRouter({ auth }));
 app.use('/api/licitacoes', licitacoesRouter({ auth }));
+app.use('/api/financeiro', financeiroRouter({
+  auth,
+  sender: {
+    connected: () => wa.getState().status === 'conectado',
+    check: (phone) => wa.checkNumber(phone),
+    sendText: async (jid, text) => {
+      const sent = await wa.sendText(jid, text);
+      if (getChat(jid)) recordMessage({ chatId: jid, incoming: false, message: { id: sent.key.id, from_me: 1, type: 'text', body: text, author: 'Financeiro', ts: Math.floor(Date.now() / 1000) } });
+    },
+    sendFile: async (jid, buffer, mime, name) => {
+      const ext = mime === 'application/pdf' ? 'pdf' : mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
+      const file = `financeiro-${crypto.randomBytes(8).toString('hex')}.${ext}`;
+      fs.writeFileSync(path.join(DATA_DIR, 'media', file), buffer);
+      const sent = await wa.sendMedia(jid, { file, mime, name: name || file });
+      const type = mime === 'application/pdf' ? 'document' : 'image';
+      if (getChat(jid)) recordMessage({ chatId: jid, incoming: false, message: { id: sent.key.id, from_me: 1, type, body: '', media_file: file, media_name: name || file, author: 'Financeiro', ts: Math.floor(Date.now() / 1000) } });
+    },
+  },
+}));
 app.use('/api/frota', frotaRouter({
   auth,
   // vistoria: resumo e fotos no WhatsApp do cliente (as fotos entram na conversa, como as demais mídias)

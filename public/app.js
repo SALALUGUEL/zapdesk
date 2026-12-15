@@ -1886,7 +1886,7 @@ async function renderUsers() {
   state.users = await api('/api/users');
   state.departments = await api('/api/departments');
   const depts = state.departments.filter((d) => d.active);
-  $('#usersTable').innerHTML = '<tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th>WhatsApp</th><th>Setores <small class="muted">(nenhum = todos)</small></th><th title="Pode aprovar pedidos de reserva e liberar pagamentos">Aprova reservas</th><th title="Pode aprovar, reprovar ou bloquear fornecedores cadastrados pelo site">Aprova fornecedores</th><th title="Pode cadastrar veículos, lançar manutenções, saídas e devoluções e importar a planilha da frota (ver a frota todos podem)">Edita frota</th><th title="Vê e edita licitações, contratos públicos e certidões da empresa">Licitações</th><th></th></tr>' + state.users.map((u) => `
+  $('#usersTable').innerHTML = '<tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th>WhatsApp</th><th>Setores <small class="muted">(nenhum = todos)</small></th><th title="Pode aprovar pedidos de reserva e liberar pagamentos">Aprova reservas</th><th title="Pode aprovar, reprovar ou bloquear fornecedores cadastrados pelo site">Aprova fornecedores</th><th title="Pode cadastrar veículos, lançar manutenções, saídas e devoluções e importar a planilha da frota (ver a frota todos podem)">Edita frota</th><th title="Vê e edita licitações, contratos públicos e certidões da empresa">Licitações</th><th title="Vê e lança cobranças de clientes e pagamentos a fornecedores (aparecem na Minha conta do site)">Financeiro</th><th></th></tr>' + state.users.map((u) => `
     <tr class="${u.active ? '' : 'inactive'}">
       <td>${esc(u.name)}</td><td>${esc(u.username)}</td><td>${u.role === 'admin' ? 'Admin' : 'Atendente'}</td>
       <td><button class="btn small" data-act="phone" data-id="${u.id}" data-phone="${esc(u.phone || '')}" title="WhatsApp do atendente (para adicionar em grupos)">${u.phone ? esc(fmtPhone(u.phone)) : '📱 Cadastrar'}</button></td>
@@ -1895,6 +1895,7 @@ async function renderUsers() {
       <td>${u.role === 'admin' ? '<small class="muted">sempre</small>' : `<button type="button" class="dept-toggle ${(JSON.parse(u.permissions || '[]')).includes('fornecedores.aprovar') ? 'on' : ''}" data-act="supplier" data-id="${u.id}">${(JSON.parse(u.permissions || '[]')).includes('fornecedores.aprovar') ? '✅ Sim' : 'Não'}</button>`}</td>
       <td>${u.role === 'admin' ? '<small class="muted">sempre</small>' : `<button type="button" class="dept-toggle ${(JSON.parse(u.permissions || '[]')).includes('frota.editar') ? 'on' : ''}" data-act="frota" data-id="${u.id}">${(JSON.parse(u.permissions || '[]')).includes('frota.editar') ? '✅ Sim' : 'Não'}</button>`}</td>
       <td>${u.role === 'admin' ? '<small class="muted">sempre</small>' : `<button type="button" class="dept-toggle ${(JSON.parse(u.permissions || '[]')).includes('licitacoes.ver') ? 'on' : ''}" data-act="licit" data-id="${u.id}">${(JSON.parse(u.permissions || '[]')).includes('licitacoes.ver') ? '✅ Sim' : 'Não'}</button>`}</td>
+      <td>${u.role === 'admin' ? '<small class="muted">sempre</small>' : `<button type="button" class="dept-toggle ${(JSON.parse(u.permissions || '[]')).includes('financeiro.ver') ? 'on' : ''}" data-act="fin" data-id="${u.id}">${(JSON.parse(u.permissions || '[]')).includes('financeiro.ver') ? '✅ Sim' : 'Não'}</button>`}</td>
       <td class="row">
         <button class="btn small" data-act="name" data-id="${u.id}" data-name="${esc(u.name)}">Nome</button>
         ${u.id === state.me.id ? '' : `
@@ -1920,6 +1921,15 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
     const on = cur.includes('reservas.aprovar');
     if (!on && !confirm(`Permitir que ${u.name} aprove pedidos de reserva, confira documentos de clientes, emita contratos, libere pagamentos e veja o painel executivo?`)) return;
     const next = on ? cur.filter((p) => !['reservas.aprovar', 'pagamentos.liberar', 'docs.validar', 'contratos.emitir', 'painel.ver'].includes(p)) : [...new Set([...cur, 'reservas.aprovar', 'pagamentos.liberar', 'docs.validar', 'contratos.emitir', 'painel.ver'])];
+    await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
+    return renderUsers();
+  }
+  if (b.dataset.act === 'fin') {
+    const u = state.users.find((x) => x.id === Number(b.dataset.id));
+    const cur = JSON.parse(u.permissions || '[]');
+    const on = cur.includes('financeiro.ver');
+    if (!on && !confirm(`Permitir que ${u.name} veja e lance cobranças e pagamentos (o cliente/fornecedor vê na Minha conta do site)?`)) return;
+    const next = on ? cur.filter((p) => !p.startsWith('financeiro.')) : [...new Set([...cur, 'financeiro.ver', 'financeiro.editar'])];
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
     return renderUsers();
   }
@@ -3010,6 +3020,8 @@ async function loadDash() {
       ${o?.cadastros.acessos_pendentes ? dashKpi('Pedidos de acesso ao site', o.cadastros.acessos_pendentes, '', 'alert') : ''}
       ${o?.frota ? dashKpi('Frota: carros disponíveis', `${o.frota.disponivel} de ${o.frota.total}`, `<small class="kpi-sub">${o.frota.locado} locados · ${o.frota.manutencao} em manutenção</small>`) : ''}
       ${o?.licitacoes ? dashKpi('Licitações: pendências', o.licitacoes.pendencias, `<small class="kpi-sub">${o.licitacoes.sessoes_7_dias} sessões em 7 dias · ${o.licitacoes.certidoes_vencendo} certidões vencendo</small>`, o.licitacoes.urgentes ? 'alert' : '') : ''}
+      ${o?.financeiro ? dashKpi('Clientes: a receber', money(o.financeiro.a_receber_cents), `<small class="kpi-sub">${o.financeiro.receber_vencido} vencido(s): ${money(o.financeiro.receber_vencido_cents)} · recebido no mês ${money(o.financeiro.recebido_mes_cents)}</small>`, o.financeiro.receber_vencido ? 'alert' : '') : ''}
+      ${o?.financeiro?.a_pagar ? dashKpi('Fornecedores: a pagar', money(o.financeiro.a_pagar_cents), `<small class="kpi-sub">${o.financeiro.pagar_vencido} vencido(s): ${money(o.financeiro.pagar_vencido_cents)}</small>`, o.financeiro.pagar_vencido ? 'alert' : '') : ''}
       ${o?.licitacoes?.atrasado_cents ? dashKpi('Órgãos públicos: pagamento atrasado', money(o.licitacoes.atrasado_cents), '', 'alert') : ''}
       ${o?.frota?.multas_prazo ? dashKpi('Multas com prazo de indicação em até 7 dias', o.frota.multas_prazo, '', 'alert') : ''}
       ${o?.frota ? dashKpi('Frota: pendências', o.frota.pendencias, `<small class="kpi-sub">${o.frota.revisoes} revisões · ${o.frota.documentos} IPVA/licenc./seguro · ${o.frota.devolucoes_atrasadas} devoluções atrasadas</small>`, o.frota.pendencias ? 'alert' : '') : ''}
@@ -5350,3 +5362,153 @@ function lcCertForm(c0) {
   };
   lcPane('lcCertForm');
 }
+
+// =============================================================== 💰 Financeiro (etapa 7)
+const fin = { meta: null };
+function finPane(id) {
+  const tab = { finForm: 'finList' }[id] || id;
+  $$('#finTabs button').forEach((b) => b.classList.toggle('active', b.dataset.fpane === tab));
+  $$('#finDlg .fin-pane').forEach((p) => p.classList.toggle('hidden', p.id !== id));
+  $('#finDlg').scrollTop = 0;
+}
+async function finMeta() {
+  if (fin.meta) return fin.meta;
+  fin.meta = await api('/api/financeiro/meta');
+  $$('#finDlg .fin-edit-only').forEach((el) => el.classList.toggle('hidden', !fin.meta.can_edit));
+  return fin.meta;
+}
+async function openFinanceiro() {
+  try { await finMeta(); } catch (err) { return alert(err.message); }
+  if (!$('#finDlg').open) $('#finDlg').showModal();
+  finPane('finList'); loadFin();
+}
+$('#btnFin').onclick = () => openFinanceiro();
+$('#finTabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-fpane]'); if (!b) return;
+  finPane(b.dataset.fpane);
+  if (b.dataset.fpane === 'finList') loadFin();
+});
+async function refreshFinBadge() {
+  try {
+    if (!state.me) return;
+    const s = await api('/api/financeiro/resumo');
+    $('#btnFin').classList.remove('hidden');
+    const late = s.receber_vencido + s.pagar_vencido;
+    $('#finBadge').textContent = late; $('#finBadge').classList.toggle('hidden', !late);
+    $('#finLateCount').textContent = late; $('#finLateCount').classList.toggle('hidden', !late);
+    return s;
+  } catch { $('#btnFin').classList.add('hidden'); } // sem permissão: esconde o botão
+}
+setTimeout(refreshFinBadge, 3800);
+setInterval(refreshFinBadge, 600000);
+
+let finT;
+$('#finSearch').addEventListener('input', () => { clearTimeout(finT); finT = setTimeout(loadFin, 300); });
+$('#finAudience').addEventListener('change', () => loadFin());
+$('#finStatus').addEventListener('change', () => loadFin());
+const finDoc = (d) => (d?.length === 11 ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : d?.length === 14 ? d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5') : d || '');
+async function loadFin() {
+  try {
+    const q = new URLSearchParams({ q: $('#finSearch').value, audience: $('#finAudience').value, status: $('#finStatus').value });
+    const [s, { list }] = await Promise.all([refreshFinBadge(), api(`/api/financeiro/lancamentos?${q}`)]);
+    if (s) $('#finCards').innerHTML = [
+      [money(s.a_receber_cents), `A receber (${s.a_receber})`], [money(s.receber_vencido_cents), `Clientes vencidos (${s.receber_vencido})`, s.receber_vencido],
+      [money(s.recebido_mes_cents), 'Recebido no mês'], [money(s.a_pagar_cents), `A pagar (${s.a_pagar})`], [money(s.pagar_vencido_cents), `Fornecedores vencidos (${s.pagar_vencido})`, s.pagar_vencido],
+      [money(s.pago_mes_cents), 'Pago no mês'],
+    ].map(([n, l, alert]) => `<div class="pt-card ${alert ? 'fr-card-alert' : ''}"><b>${n}</b><span>${l}</span></div>`).join('');
+    const ed = fin.meta.can_edit;
+    $('#finTable').innerHTML = list.length ? `<tr><th>Quem</th><th>Descrição</th><th>Valor</th><th>Vencimento</th><th>Situação</th><th></th></tr>${list.map((x) => `
+      <tr data-fin="${x.id}"><td>${x.audience === 'cliente' ? '👤' : '🏭'} <b>${esc(x.name || '—')}</b><br><small class="muted">${esc(finDoc(x.doc))}</small></td>
+      <td>${esc(x.description)}${x.ref ? ` <small class="muted">· ${esc(x.ref)}</small>` : ''}${x.visible ? '' : '<br><small class="muted">🔒 não aparece no site</small>'}${x.notes ? `<br><small class="muted">📝 ${esc(x.notes.slice(0, 80))}</small>` : ''}</td>
+      <td>${money(x.amount_cents)}${x.method_label ? `<br><small class="muted">${esc(x.method_label)}</small>` : ''}</td>
+      <td>${frD(x.due_date)}${x.alert ? `<br>${frAlerts([x.alert])}` : ''}</td>
+      <td>${esc(x.status_label)}${x.paid_at ? `<br><small class="muted">em ${frD(x.paid_at)}</small>` : ''}</td>
+      <td class="row">${x.has_file ? `<a class="btn small" href="/api/financeiro/lancamentos/${x.id}/arquivo?view=1" target="_blank" rel="noopener">📄</a>` : ''}
+        ${ed && x.status === 'aberto' ? `<button class="btn small" data-fin-act="pago">✅ ${x.audience === 'cliente' ? 'Recebido' : 'Pago'}</button> <button class="btn small" data-fin-act="avisar" title="Manda no WhatsApp com o boleto/nota">📲 Avisar</button>` : ''}
+        ${ed ? `<button class="btn small" data-fin-act="editar">✏️</button>` : ''}</td></tr>`).join('')}`
+      : '<tr><td class="muted">Nenhum lançamento com esse filtro.</td></tr>';
+    fin.list = list;
+  } catch (err) { $('#finTable').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
+}
+$('#finTable').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-fin-act]'); if (!b) return;
+  const x = fin.list.find((i) => i.id === Number(b.closest('[data-fin]').dataset.fin));
+  try {
+    if (b.dataset.finAct === 'editar') return finForm(x);
+    if (b.dataset.finAct === 'pago') {
+      const d = prompt(`Data do ${x.audience === 'cliente' ? 'recebimento' : 'pagamento'} (DD/MM/AAAA):`, new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Cuiaba' }));
+      if (d === null) return;
+      await api(`/api/financeiro/lancamentos/${x.id}`, { method: 'PUT', body: { status: 'pago', paid_at: d } });
+      toast('Baixa registrada'); return loadFin();
+    }
+    if (b.dataset.finAct === 'avisar') {
+      if (!confirm(`Enviar "${x.description}" (${money(x.amount_cents)}) no WhatsApp de ${x.name || finDoc(x.doc)}${x.has_file ? ', com o arquivo anexado' : ''}?`)) return;
+      b.disabled = true;
+      try { await api(`/api/financeiro/lancamentos/${x.id}/avisar`, { method: 'POST', body: {} }); toast('Enviado no WhatsApp'); }
+      catch (err) {
+        if (err.message.includes('Informe o número') || err.message.includes('não tem WhatsApp')) {
+          const phone = prompt(`${err.message}\nWhatsApp (com DDD):`); if (!phone) return;
+          await api(`/api/financeiro/lancamentos/${x.id}/avisar`, { method: 'POST', body: { phone } }); toast('Enviado no WhatsApp');
+        } else throw err;
+      } finally { b.disabled = false; }
+    }
+  } catch (err) { alert(err.message); }
+});
+$('#finNew').onclick = () => finForm(null);
+function finForm(x0) {
+  const m = fin.meta; const x = x0 ? { ...x0, amount_cents: x0.amount_cents } : { audience: $('#finAudience').value || 'cliente', visible: 1 };
+  const el = $('#finForm');
+  const f = (spec) => lcField(spec, x);
+  el.innerHTML = `<p><button type="button" class="link" data-fin-back>← Voltar</button></p><h3 style="margin:4px 0">${x0 ? '✏️ Lançamento' : '➕ Novo lançamento'}</h3>
+    <div class="lc-grid">
+      ${x0 ? `<div><small class="muted">${esc(x.audience_label)}</small><br><b>${esc(x.name || '—')}</b> · ${esc(finDoc(x.doc))}</div>` : `${f({ k: 'audience', label: 'Tipo', type: 'select', opts: Object.entries(m.audiences) })}
+      <label>CPF/CNPJ * <input name="doc" inputmode="numeric" placeholder="000.000.000-00" /></label>
+      <label>Nome <input name="name" placeholder="vem do cadastro" /><small class="muted" data-fin-who></small></label>`}
+      ${f({ k: 'description', label: 'Descrição', req: true, wide: true, ph: 'Locação de março · Franquia de avaria · Revisão do ABC1D23' })}
+      ${f({ k: 'ref', label: 'Nº (nota, fatura, contrato)' })}
+      ${f({ k: 'amount', label: 'Valor (R$)', type: 'money', req: true })}
+      ${f({ k: 'due_date', label: 'Vencimento', type: 'date' })}
+      ${f({ k: 'method', label: 'Forma', type: 'select', blank: true, opts: Object.entries(m.methods) })}
+      ${f({ k: 'pix_code', label: 'Pix copia e cola', wide: true })}
+      ${f({ k: 'pay_link', label: 'Link de pagamento', wide: true, ph: 'https://' })}
+      <label class="lc-wide">Boleto, nota ou recibo (PDF ou foto)${x.has_file ? ' <small class="muted">— já tem um; enviar outro substitui</small>' : ''} <input type="file" name="file" accept="application/pdf,image/*" /></label>
+      <label class="lc-wide"><input type="checkbox" name="visible" value="1" ${x.visible ? 'checked' : ''} /> Aparece na Minha conta do site</label>
+      ${x0 ? f({ k: 'status', label: 'Situação', type: 'select', opts: Object.entries(m.status) }) : ''}
+      ${f({ k: 'notes', label: 'Observações internas (não aparecem no site)', type: 'textarea', wide: true, rows: 2 })}
+    </div>
+    <div class="pt-new-actions"><button class="btn primary">Salvar</button> <span class="muted" data-fin-msg></span></div>`;
+  el.onclick = (e) => { if (e.target.closest('[data-fin-back]')) { finPane('finList'); loadFin(); } };
+  const docIn = $('[name=doc]', el);
+  if (docIn) docIn.onchange = async () => {
+    try {
+      const r = await api(`/api/financeiro/busca?audience=${$('[name=audience]', el).value}&doc=${encodeURIComponent(docIn.value)}`);
+      $('[data-fin-who]', el).textContent = !r.doc ? '⚠️ CPF/CNPJ inválido' : r.found ? `✅ ${r.name}` : 'Não está no cadastro (pode lançar assim mesmo)';
+      if (r.found && !$('[name=name]', el).value) $('[name=name]', el).value = r.name;
+    } catch { /* segue */ }
+  };
+  el.onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = new FormData(el); if (!fd.get('file')?.size) fd.delete('file');
+    if (!fd.get('visible')) fd.set('visible', '0');
+    try {
+      await api(x0 ? `/api/financeiro/lancamentos/${x0.id}` : '/api/financeiro/lancamentos', { method: x0 ? 'PUT' : 'POST', body: fd });
+      toast('Lançamento salvo'); finPane('finList'); loadFin();
+    } catch (err) { $('[data-fin-msg]', el).textContent = err.message; }
+  };
+  finPane('finForm');
+}
+async function finImport(dry) {
+  const form = $('#finImportForm'); const fd = new FormData(form);
+  if (!fd.get('file')?.size) return ($('#finImportMsg').textContent = 'Escolha a planilha.');
+  if (dry) fd.set('dry_run', '1');
+  $('#finImportMsg').textContent = dry ? 'Conferindo…' : 'Importando…';
+  try {
+    const r = await api('/api/financeiro/importar', { method: 'POST', body: fd });
+    $('#finImportMsg').textContent = '';
+    $('#finImportResult').innerHTML = `<p>${dry ? '🔎 <b>Conferência (nada foi gravado):</b>' : '✅ <b>Importado:</b>'} ${r.lidas} linha(s) lida(s) · <b>${r.novos}</b> nova(s) · <b>${r.atualizados}</b> com situação atualizada · ${r.ignorados.length} ignorada(s).</p>
+      <p class="muted">Colunas reconhecidas: ${r.colunas.join(', ')}</p>${r.ignorados.length ? `<ul class="muted">${r.ignorados.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}`;
+    if (!dry) refreshFinBadge();
+  } catch (err) { $('#finImportMsg').textContent = err.message; }
+}
+$('#finImportCheck').onclick = () => finImport(true);
+$('#finImportForm').onsubmit = (e) => { e.preventDefault(); finImport(false); };

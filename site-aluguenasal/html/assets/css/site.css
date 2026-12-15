@@ -419,3 +419,21 @@ nav.menu a { white-space: nowrap; }
 .portal .precad-chamada { margin-top: 22px; padding: 16px; border: 1px dashed #d6d9de; border-radius: 12px; background: var(--fundo); display: grid; gap: 4px; text-align: center; }
 .portal .precad-chamada .btn-bloco { margin-top: 10px; }
 .aviso.info { display: block; margin: 0 0 10px; background: #eef5ff; color: #1d4f91; border: 1px solid #c4dbfa; }
+
+/* Minha conta › Financeiro */
+.fin-resumo { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.fin-resumo > div { background: #f6f5f2; border-radius: 12px; padding: 12px 16px; min-width: 160px; }
+.fin-resumo small { display: block; color: var(--cinza); }
+.fin-resumo b { font-size: 1.3rem; }
+.fin-resumo .fin-vencido { background: #fdeeee; color: var(--vermelho-esc); }
+.fin-lista { list-style: none; padding: 0; margin: 0 0 16px; display: flex; flex-direction: column; gap: 8px; }
+.fin-item { border: 1px solid #e7e4dd; border-radius: 12px; padding: 12px 14px; background: #fff; }
+.fin-item.fin-vencido { border-color: #f2b8b8; }
+.fin-linha { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.fin-txt { display: flex; flex-direction: column; gap: 2px; }
+.fin-txt small { color: var(--cinza); }
+.fin-alerta { color: var(--vermelho-esc); font-style: normal; font-size: .9rem; font-weight: 600; }
+.fin-valor { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; white-space: nowrap; }
+.fin-acoes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.fin-acoes .btn { padding: 8px 14px; font-size: .95rem; }
+@media (max-width: 560px) { .fin-linha { flex-direction: column; } .fin-valor { align-items: flex-start; flex-direction: row; } .fin-acoes .btn { flex: 1; text-align: center; } }

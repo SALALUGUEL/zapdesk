@@ -1,0 +1,50 @@
+import express from 'express';
+import multer from 'multer';
+import { companyOf } from './core/tenancy.js';
+import { requirePerm, can } from './core/permissions.js';
+import * as s from './financeiro.js';
+
+// ---------------------------------------------------------------------------
+// API do financeiro (/api/financeiro). Documentação: docs/FINANCEIRO.md
+// ---------------------------------------------------------------------------
+
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
+
+export function financeiroRouter({ auth, sender = null }) {
+  const r = express.Router();
+  const actor = (req) => ({ type: 'user', user: req.user });
+  const cid = (req) => companyOf(req.user);
+  const wrap = (fn) => async (req, res) => {
+    try { res.json(await fn(req, res)); } catch (err) {
+      const status = err.status || 400;
+      if (status >= 500 || !err.code) console.error('Financeiro:', err);
+      res.status(status).json({ error: err.message || 'Erro', code: err.code || null });
+    }
+  };
+  const perm = (p) => (req, res, next) => { try { requirePerm(actor(req), p); next(); } catch (err) { res.status(403).json({ error: err.message, code: err.code }); } };
+  const ver = perm('financeiro.ver');
+  const editar = perm('financeiro.editar');
+
+  r.get('/meta', auth, ver, wrap((req) => ({ ...s.META(), can_edit: can(actor(req), 'financeiro.editar') })));
+  r.get('/resumo', auth, ver, wrap((req) => s.summary(cid(req))));
+  r.get('/busca', auth, ver, wrap((req) => s.lookup(cid(req), String(req.query.audience || 'cliente'), String(req.query.doc || ''))));
+  r.get('/lancamentos', auth, ver, wrap((req) => ({
+    list: s.listEntries(cid(req), { status: String(req.query.status ?? 'aberto'), audience: String(req.query.audience || ''), q: String(req.query.q || ''), doc: String(req.query.doc || '') }),
+  })));
+  r.post('/lancamentos', auth, editar, upload.single('file'), wrap((req) => s.createEntry(cid(req), actor(req), req.body || {}, req.file || null)));
+  r.put('/lancamentos/:id', auth, editar, upload.single('file'), wrap((req) => s.updateEntry(cid(req), actor(req), req.params.id, req.body || {}, req.file || null)));
+  r.post('/lancamentos/:id/avisar', auth, editar, wrap((req) => s.notifyEntry(cid(req), actor(req), req.params.id, sender, req.body || {})));
+  r.get('/lancamentos/:id/arquivo', auth, ver, (req, res) => {
+    try {
+      const f = s.entryFile(cid(req), req.params.id);
+      res.set({ 'Content-Type': f.mime, 'Content-Disposition': `${req.query.view === '1' ? 'inline' : 'attachment'}; filename="${encodeURIComponent(f.name)}"`, 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox" });
+      res.send(f.buffer);
+    } catch (err) { res.status(err.status || 400).json({ error: err.message }); }
+  });
+  r.post('/importar', auth, editar, upload.single('file'), wrap((req) => {
+    if (!req.file) throw Object.assign(new Error('Envie a planilha (.xlsx)'), { code: 'SEM_ARQUIVO' });
+    const b = req.body || {};
+    return s.importEntries(cid(req), actor(req), req.file.buffer, { audience: b.audience, dryRun: b.dry_run === '1' || b.dry_run === 'true' });
+  }));
+  return r;
+}

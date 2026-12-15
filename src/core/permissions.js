@@ -25,10 +25,12 @@ export const PERMISSIONS = {
   'frota.editar': 'Cadastrar veículos, lançar manutenções, saídas e devoluções, importar planilha',
   'licitacoes.ver': 'Ver licitações, contratos públicos e certidões da empresa',
   'licitacoes.editar': 'Cadastrar e alterar licitações, contratos públicos, notas fiscais e certidões',
+  'financeiro.ver': 'Ver o financeiro: cobranças de clientes e pagamentos a fornecedores',
+  'financeiro.editar': 'Lançar, importar, dar baixa e avisar cobranças e pagamentos (aparecem na Minha conta do site)',
 };
 
 /** Só pessoas podem ter estas permissões — nunca o Lion ou automações. */
-export const HUMAN_ONLY = new Set(['licitacoes.ver', 'licitacoes.editar', 'reservas.aprovar', 'pagamentos.liberar', 'precos.gerenciar', 'docs.validar', 'contratos.emitir', 'painel.ver', 'fornecedores.aprovar']);
+export const HUMAN_ONLY = new Set(['licitacoes.ver', 'licitacoes.editar', 'financeiro.ver', 'financeiro.editar', 'reservas.aprovar', 'pagamentos.liberar', 'precos.gerenciar', 'docs.validar', 'contratos.emitir', 'painel.ver', 'fornecedores.aprovar']);
 
 /** Permissões que todo atendente tem. */
 const AGENT_DEFAULT = ['reservas.ver', 'reservas.criar', 'crm.ver', 'crm.editar', 'docs.ver', 'contratos.ver', 'solicitacoes.ver', 'solicitacoes.atender', 'frota.ver'];

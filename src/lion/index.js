@@ -22,6 +22,7 @@ import '../avisos.js';            // 031 (avisos automáticos)
 import '../frota/multas.js';      // 032 (multas e indicação de condutor)
 import '../frota/vistoria.js';    // 033 (vistoria com fotos)
 import '../licitacoes/store.js';  // 034 (licitações e contratos públicos)
+import '../financeiro.js';  // 035 (financeiro: cobranças e pagamentos, Minha conta)
 import { sweepExpired } from './reservations.js';
 
 try {

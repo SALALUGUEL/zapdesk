@@ -31,6 +31,7 @@ import * as mailer from '../core/mailer.js';
 import * as importar from './importar.js';
 import * as acesso from './acesso.js';
 import * as dropbox from './dropbox.js';
+import * as fin from '../financeiro.js';
 import { allowedOrigins } from '../webchat.js';
 import { companyOf } from '../core/tenancy.js';
 import { requirePerm, can } from '../core/permissions.js';
@@ -163,7 +164,18 @@ export function mountPortal(app) {
     if (limited(`me:${req.account.id}`, 300, 600)) return tooMany(res);
     next();
   };
-  r.get('/api/me', logged, send((req) => ({ account: accounts.accountView(req.account), prefill: accounts.prefill(req.account), requests: accounts.myRequests(req.account) })));
+  r.get('/api/me', logged, send((req) => ({
+    account: { ...accounts.accountView(req.account), finance_enabled: fin.hasFinance(store.COMPANY, req.account, accounts.supplierOf(req.account)) },
+    prefill: accounts.prefill(req.account), requests: accounts.myRequests(req.account),
+  })));
+  r.get('/api/me/finance', logged, send((req) => fin.myFinance(store.COMPANY, req.account, accounts.supplierOf(req.account))));
+  r.get('/api/me/finance/:id/file', logged, (req, res) => {
+    try {
+      const f = fin.myFile(store.COMPANY, req.account, accounts.supplierOf(req.account), req.params.id);
+      res.set({ 'Content-Type': f.mime, 'Content-Disposition': `attachment; filename="${encodeURIComponent(f.name)}"`, 'Cache-Control': 'private, no-store' });
+      res.send(f.buffer);
+    } catch (err) { sendError(res, err); }
+  });
   r.get('/api/me/requests/:protocol', logged, send((req) => store.publicView(accounts.myRequest(req.account, req.params.protocol))));
   r.post('/api/me/requests/:protocol/reply', logged, withFiles, (req, res, next) => (limited(`rep:${clientIp(req)}`, 15, 600) ? tooMany(res) : next()),
     send((req) => store.replyAs(accounts.myRequest(req.account, req.params.protocol), formBody(req.body).text, req.files || [])));

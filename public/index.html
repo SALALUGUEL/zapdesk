@@ -48,6 +48,7 @@
       <button class="rail-btn desk-only" id="btnPortal" title="Solicitações do site: clientes (avarias, multas, 2ª via...) e fornecedores"><span class="ri">📥</span><span class="rl">Solicitações</span><span class="rc hidden" id="portalBadge"></span></button>
       <button class="rail-btn desk-only" id="btnFrota" title="Frota: veículos, manutenções, com quem está cada carro, revisões e vencimentos"><span class="ri">🚗</span><span class="rl">Frota</span><span class="rc hidden" id="frotaBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnLic" title="Licitações, contratos públicos e certidões da empresa"><span class="ri">🏛️</span><span class="rl">Licitações</span><span class="rc hidden" id="lcBadge"></span></button>
+      <button class="rail-btn desk-only hidden" id="btnFin" title="Financeiro: cobranças de clientes e pagamentos a fornecedores (aparecem na Minha conta do site)"><span class="ri">💰</span><span class="rl">Financeiro</span><span class="rc hidden" id="finBadge"></span></button>
       <button class="rail-btn desk-only admin-only" id="btnBroadcast" title="Disparos: mensagens automáticas para todos os clientes (Feliz Natal, Ano Novo...)"><span class="ri">📣</span><span class="rl">Disparos</span></button>
       <div class="rail-spacer"></div>
       <button class="rail-btn desk-only" id="btnBell" title="Ativar notificações"><span class="ri">🔕</span><span class="rl">Avisos</span></button>
@@ -990,6 +991,36 @@
     <div id="lcConDetail" class="lc-pane com-pane hidden"></div>
     <form id="lcCertForm" class="lc-pane com-pane hidden pt-new" novalidate></form>
     <datalist id="lcModalities"></datalist>
+  </dialog>
+  <dialog id="finDlg" class="dlg com-dlg">
+    <header class="dlg-head"><strong>💰 Financeiro</strong><button class="icon" data-close>✕</button></header>
+    <nav class="tabs" id="finTabs">
+      <button data-fpane="finList" class="active">📒 Lançamentos <span id="finLateCount" class="com-pend hidden"></span></button>
+      <button data-fpane="finImport" class="fin-edit-only">📥 Importar planilha</button>
+    </nav>
+    <div id="finList" class="fin-pane com-pane">
+      <div class="pt-cards" id="finCards"></div>
+      <div class="rep-filters">
+        <label>Procurar <input type="search" id="finSearch" placeholder="Nome, CPF/CNPJ, descrição ou nº" /></label>
+        <label>Tipo <select id="finAudience"><option value="">Todos</option><option value="cliente">Clientes (a receber)</option><option value="fornecedor">Fornecedores (a pagar)</option></select></label>
+        <label>Situação <select id="finStatus"><option value="aberto">Em aberto</option><option value="vencido">Vencidos</option><option value="pago">Pagos</option><option value="cancelado">Cancelados</option><option value="">Todos</option></select></label>
+        <button type="button" class="btn primary fin-edit-only" id="finNew">➕ Novo lançamento</button>
+      </div>
+      <div class="table-wrap"><table class="table com-table" id="finTable"></table></div>
+      <p class="muted small-note">O cliente ou fornecedor vê os lançamentos marcados "aparece no site" em <b>Minha conta › Financeiro</b>, com o boleto/nota, o Pix copia e cola e o link de pagamento. Observações internas nunca aparecem. Multas marcadas para cobrar (Frota › Multas) e reservas aguardando pagamento também aparecem para o cliente, sem precisar lançar.</p>
+    </div>
+    <div id="finImport" class="fin-pane com-pane hidden">
+      <form id="finImportForm" class="pt-new">
+        <p>Exporte do seu sistema as contas a receber (ou a pagar) em Excel <b>.xlsx</b>, com o título das colunas na primeira linha. O sistema reconhece: <b>CPF/CNPJ</b> e <b>Valor</b> (obrigatórias), Nome, Descrição, Nº documento, Vencimento, Situação, Data de pagamento, Link e Pix. Linha já importada não duplica: só atualiza a situação.</p>
+        <div class="lc-grid">
+          <label>Tipo <select name="audience"><option value="cliente">Clientes (a receber)</option><option value="fornecedor">Fornecedores (a pagar)</option></select></label>
+          <label class="lc-wide">Planilha (.xlsx) <input type="file" name="file" accept=".xlsx" required /></label>
+        </div>
+        <div class="pt-new-actions"><button type="button" class="btn" id="finImportCheck">🔎 Conferir</button> <button class="btn primary">📥 Importar</button> <span class="muted" id="finImportMsg"></span></div>
+        <div id="finImportResult"></div>
+      </form>
+    </div>
+    <form id="finForm" class="fin-pane com-pane hidden pt-new" novalidate></form>
   </dialog>
   <dialog id="frotaDlg" class="dlg com-dlg">
     <header class="dlg-head"><strong>🚗 Frota</strong><button class="icon" data-close>✕</button></header>

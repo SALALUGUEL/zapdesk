@@ -16,6 +16,7 @@ import { STATUS } from './reservations.js';
 import { TYPES as PORTAL_TYPES } from '../portal/store.js';
 import { fleetSummary } from '../frota/store.js';
 import { summary as govSummary } from '../licitacoes/store.js';
+import { summary as finSummary } from '../financeiro.js';
 
 const TZ = -4 * 3600;
 const DAY = 86400;
@@ -207,17 +208,18 @@ function operation(cid, r, nowS) {
     FROM suppliers WHERE company_id = @cid`);
   const logins = one(`SELECT COUNT(DISTINCT s.account_id) AS contas FROM portal_sessions s JOIN portal_accounts a ON a.id = s.account_id
     WHERE a.company_id = @cid AND s.created_at >= @from AND s.created_at < @to`);
-  let manutencao = null, google = null, frota = null, licitacoes = null;
+  let manutencao = null, google = null, frota = null, licitacoes = null, financeiro = null;
   const hasTable = (n) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(n);
   if (cid === 1) {
     if (hasTable('maintenance_requests')) manutencao = one('SELECT COUNT(*) AS n FROM maintenance_requests WHERE created_at >= @from AND created_at < @to').n || 0;
     if (hasTable('google_review_invites')) google = { convites: db.prepare('SELECT COUNT(*) FROM google_review_invites WHERE sent_at >= ? AND sent_at < ?').pluck().get(r.from, r.to) };
   }
   if (hasTable('gov_bids') && (db.prepare('SELECT 1 FROM gov_bids WHERE company_id = ? LIMIT 1').get(cid) || db.prepare('SELECT 1 FROM gov_contracts WHERE company_id = ? LIMIT 1').get(cid) || db.prepare('SELECT 1 FROM gov_certificates WHERE company_id = ? LIMIT 1').get(cid))) licitacoes = govSummary(cid);
+  if (hasTable('fin_entries') && db.prepare('SELECT 1 FROM fin_entries WHERE company_id = ? LIMIT 1').get(cid)) financeiro = finSummary(cid);
   if (hasTable('fleet_vehicles') && db.prepare('SELECT 1 FROM fleet_vehicles WHERE company_id = ? LIMIT 1').get(cid)) frota = fleetSummary(cid);
   return {
     site: zeroNulls(site), tipos, cadastros: zeroNulls(cad), fornecedores: zeroNulls(forn),
-    contas_que_entraram: logins.contas || 0, manutencao, google, frota, licitacoes,
+    contas_que_entraram: logins.contas || 0, manutencao, google, frota, licitacoes, financeiro,
   };
 }
 

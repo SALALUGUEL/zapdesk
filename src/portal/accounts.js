@@ -135,7 +135,7 @@ export function emailHint(e) {
 
 const getAccount = (id) => db.prepare('SELECT * FROM portal_accounts WHERE id = ?').get(id);
 const accountByPhone = (audience, phone) => db.prepare('SELECT * FROM portal_accounts WHERE company_id = ? AND audience = ? AND phone IN (?, ?) ORDER BY phone = ? DESC, id LIMIT 1').get(COMPANY, audience, ...phoneVariants(phone), phone);
-const supplierOf = (a) => (a?.supplier_id ? db.prepare('SELECT * FROM suppliers WHERE id = ?').get(a.supplier_id) : null);
+export const supplierOf = (a) => (a?.supplier_id ? db.prepare('SELECT * FROM suppliers WHERE id = ?').get(a.supplier_id) : null);
 
 /** Conta de quem tem esse CPF/CNPJ. */
 const accountByDoc = (audience, doc) => db.prepare('SELECT * FROM portal_accounts WHERE company_id = ? AND audience = ? AND doc = ? ORDER BY active DESC, id LIMIT 1').get(COMPANY, audience, doc);

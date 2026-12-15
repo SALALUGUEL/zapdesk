@@ -533,6 +533,7 @@
         <div class="abas" role="tablist">
           <button type="button" role="tab" data-aba="pedidos">📋 Meus pedidos</button>
           ${me.account.docs_enabled ? `<button type="button" role="tab" data-aba="documentos">📁 Documentos</button>` : ""}
+          ${me.account.finance_enabled ? `<button type="button" role="tab" data-aba="financeiro">💰 Financeiro</button>` : ""}
           <button type="button" role="tab" data-aba="conta">👤 Minha conta</button>
         </div>
         <div class="aba-conteudo"></div>`;
@@ -540,6 +541,7 @@
       $("[data-sair]", palco).onclick = () => { chamar("/logout", json({})).catch(() => {}); sessao.sair(); me = null; telaEntrar(); };
       palco.querySelectorAll("[data-aba]").forEach((b) => (b.onclick = () => abrirAba(b.dataset.aba)));
       if (aba === "documentos" && !me.account.docs_enabled) aba = "pedidos";
+      if (aba === "financeiro" && !me.account.finance_enabled) aba = "pedidos";
       const pedido = q.get("p");
       abrirAba(aba);
       if (pedido) { history.replaceState(null, "", location.pathname); abrirPedido(pedido); }
@@ -551,6 +553,7 @@
       const alvo = $(".aba-conteudo", palco);
       if (nome === "pedidos") abaPedidos(alvo);
       else if (nome === "documentos") abaDocumentos(alvo);
+      else if (nome === "financeiro") abaFinanceiro(alvo);
       else abaConta(alvo);
     }
 
@@ -639,6 +642,44 @@
         try { const r = await chamar("/me/docs/link", json({ id: b.dataset.baixar })); location.href = r.link; } catch (e) { alert(e.message.replace(/<[^>]+>/g, "")); }
         b.disabled = false;
       }));
+    }
+
+    async function abaFinanceiro(alvo) {
+      alvo.innerHTML = `<p class="sub">Carregando…</p>`;
+      let d;
+      try { d = await chamar("/me/finance"); } catch (e) { alvo.innerHTML = `<div class="aviso erro" style="display:block">${e.message}</div>`; return; }
+      const brl = (c) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+      const dia = (s) => (s ? s.split("-").reverse().join("/") : "");
+      const forn = d.audience === "fornecedor";
+      const abertos = d.items.filter((i) => i.status === "aberto");
+      const pagos = d.items.filter((i) => i.status !== "aberto");
+      const item = (i) => `
+        <li class="fin-item ${i.alert?.level === "vencido" ? "fin-vencido" : ""}">
+          <div class="fin-linha">
+            <span class="fin-txt"><strong>${esc(i.description)}</strong><small>${[i.ref ? esc(i.ref) : "", i.due_date ? `vence em ${dia(i.due_date)}` : "", i.paid_at ? `pago em ${dia(i.paid_at)}` : "", i.method_label ? esc(i.method_label) : ""].filter(Boolean).join(" · ")}</small>
+              ${i.alert ? `<em class="fin-alerta">${esc(i.alert.text)}</em>` : ""}</span>
+            <span class="fin-valor"><b>${brl(i.amount_cents)}</b><span class="selo ${i.status === "aberto" ? "selo-em_andamento" : "selo-resolvida"}">${esc(i.status_label)}</span></span>
+          </div>
+          ${i.pix_code || i.pay_link || i.has_file ? `<div class="fin-acoes">
+            ${i.pay_link ? `<a class="btn btn-primario" href="${esc(i.pay_link)}" target="_blank" rel="noopener">Pagar agora</a>` : ""}
+            ${i.pix_code ? `<button type="button" class="btn btn-contorno-escuro" data-pix="${esc(i.pix_code)}">Copiar Pix</button>` : ""}
+            ${i.has_file ? `<button type="button" class="btn btn-contorno-escuro" data-arq="${esc(i.id)}" data-nome="${esc(i.file_name || "documento")}">📄 ${forn ? "Comprovante / nota" : "Boleto / nota"}</button>` : ""}
+          </div>` : ""}
+        </li>`;
+      alvo.innerHTML = `
+        <div class="fin-resumo">
+          <div><small>${forn ? "A receber da SAL" : "Em aberto"}</small><b>${brl(d.totals.aberto_cents)}</b></div>
+          ${d.totals.vencido_cents ? `<div class="fin-vencido"><small>Vencido</small><b>${brl(d.totals.vencido_cents)}</b></div>` : ""}
+        </div>
+        <h3>${forn ? "A receber" : "Em aberto"}</h3>
+        ${abertos.length ? `<ul class="fin-lista">${abertos.map(item).join("")}</ul>` : `<p class="vazio">${forn ? "Nenhum pagamento pendente." : "Nada em aberto. ✓"}</p>`}
+        ${pagos.length ? `<h3>Histórico</h3><ul class="fin-lista">${pagos.map(item).join("")}</ul>` : ""}
+        <p class="sub">Alguma dúvida sobre valores? Fale com a nossa equipe pelo <a href="${linkWhats(forn ? "Olá! Tenho uma dúvida sobre um pagamento da SAL." : "Olá! Tenho uma dúvida sobre o meu financeiro.")}" target="_blank" rel="noopener">WhatsApp</a>.</p>`;
+      alvo.querySelectorAll("[data-pix]").forEach((b) => (b.onclick = async () => {
+        try { await navigator.clipboard.writeText(b.dataset.pix); b.textContent = "✓ Pix copiado"; }
+        catch { prompt("Copie o código Pix:", b.dataset.pix); }
+      }));
+      alvo.querySelectorAll("[data-arq]").forEach((b) => (b.onclick = () => baixarComSessao(`/me/finance/${encodeURIComponent(b.dataset.arq)}/file`, b.dataset.nome).catch((e) => alert(e.message.replace(/<[^>]+>/g, "")))));
     }
 
     function abaConta(alvo) {
