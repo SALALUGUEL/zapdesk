@@ -50,6 +50,7 @@ import { mountWebchat } from './webchat-routes.js';
 import * as webchat from './webchat.js';
 import { mountPortal, portalRouter } from './portal/routes.js';
 import { frotaRouter } from './frota/routes.js';
+import { licitacoesRouter } from './licitacoes/routes.js';
 import * as avisos from './avisos.js';
 import { phoneVariants } from './core/validate.js';
 import * as portal from './portal/store.js';
@@ -866,6 +867,7 @@ mountWebchat(app);
 // Portal do cliente e do fornecedor: formulários do site (público) e aba Solicitações (equipe). Ver docs/PORTAL.md
 mountPortal(app);
 app.use('/api/portal', portalRouter({ auth }));
+app.use('/api/licitacoes', licitacoesRouter({ auth }));
 app.use('/api/frota', frotaRouter({
   auth,
   // vistoria: resumo e fotos no WhatsApp do cliente (as fotos entram na conversa, como as demais mídias)

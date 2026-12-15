@@ -1012,3 +1012,8 @@ body:not(.is-admin) .admin-only { display: none !important; }
 [data-theme="dark"] .vi-cmp { background: #183026; border-color: #2e6b47; }
 [data-theme="dark"] .vi-cmp-bad { background: #3a2a10; border-color: #8a5a10; }
 @media (max-width: 800px) { .vi-ph, .vi-ph img { width: 44vw; } .vi-ph img { height: 33vw; } .vi-pair { grid-template-columns: 1fr 1fr; } .vi-pair .vi-ph, .vi-pair .vi-ph img { width: 100%; } }
+
+/* Licitações */
+.lc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 12px; }
+.lc-grid label { display: flex; flex-direction: column; gap: 2px; }
+.lc-grid .lc-wide { grid-column: 1 / -1; }

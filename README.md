@@ -136,6 +136,7 @@ public/           painel web (HTML/CSS/JS puro)
 - **🚗 Frota**: veículos por placa, com quem está cada carro (saída/devolução e reservas), manutenções e custos, próxima revisão por km ou data, vencimento de IPVA, licenciamento e seguro, pendências, agenda e importação da planilha do sistema de locação. Veja [docs/FROTA.md](docs/FROTA.md).
 - **🧾 Multas** (Frota): lança a multa pela placa e data, acha quem estava com o carro, controla o prazo para indicar o condutor, abre a solicitação para o cliente indicar pelo site e controla o repasse. Veja [docs/MULTAS.md](docs/MULTAS.md).
 - **📸 Vistoria com fotos** (Frota, também no celular): checklist, combustível, km e fotos por posição na saída e na devolução; compara a devolução com a saída (avarias novas, km, combustível, fotos lado a lado) e manda o resumo com fotos no WhatsApp do cliente. Veja [docs/VISTORIA.md](docs/VISTORIA.md).
+- **🏛️ Licitações e contratos públicos**: funil de licitações, contratos com órgãos (vigência, aditivos, reajuste anual, garantia), notas fiscais com controle de pagamento atrasado e certidões com validade; pendências no painel do gestor. Veja [docs/LICITACOES.md](docs/LICITACOES.md).
 - **🔔 Avisos automáticos** (Ajustes): WhatsApp automático de devolução chegando ou atrasada, revisão do carro locado, CNH vencendo, aniversário e solicitação do site esperando o cliente; uma vez por caso, só no horário e respeitando quem pediu SAIR. Veja [docs/AVISOS.md](docs/AVISOS.md).
 - **Ajustes → Usuários → "Aprova reservas"**: define quem pode aprovar pedidos.
 

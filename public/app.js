@@ -1886,7 +1886,7 @@ async function renderUsers() {
   state.users = await api('/api/users');
   state.departments = await api('/api/departments');
   const depts = state.departments.filter((d) => d.active);
-  $('#usersTable').innerHTML = '<tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th>WhatsApp</th><th>Setores <small class="muted">(nenhum = todos)</small></th><th title="Pode aprovar pedidos de reserva e liberar pagamentos">Aprova reservas</th><th title="Pode aprovar, reprovar ou bloquear fornecedores cadastrados pelo site">Aprova fornecedores</th><th title="Pode cadastrar veículos, lançar manutenções, saídas e devoluções e importar a planilha da frota (ver a frota todos podem)">Edita frota</th><th></th></tr>' + state.users.map((u) => `
+  $('#usersTable').innerHTML = '<tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th>WhatsApp</th><th>Setores <small class="muted">(nenhum = todos)</small></th><th title="Pode aprovar pedidos de reserva e liberar pagamentos">Aprova reservas</th><th title="Pode aprovar, reprovar ou bloquear fornecedores cadastrados pelo site">Aprova fornecedores</th><th title="Pode cadastrar veículos, lançar manutenções, saídas e devoluções e importar a planilha da frota (ver a frota todos podem)">Edita frota</th><th title="Vê e edita licitações, contratos públicos e certidões da empresa">Licitações</th><th></th></tr>' + state.users.map((u) => `
     <tr class="${u.active ? '' : 'inactive'}">
       <td>${esc(u.name)}</td><td>${esc(u.username)}</td><td>${u.role === 'admin' ? 'Admin' : 'Atendente'}</td>
       <td><button class="btn small" data-act="phone" data-id="${u.id}" data-phone="${esc(u.phone || '')}" title="WhatsApp do atendente (para adicionar em grupos)">${u.phone ? esc(fmtPhone(u.phone)) : '📱 Cadastrar'}</button></td>
@@ -1894,6 +1894,7 @@ async function renderUsers() {
       <td>${u.role === 'admin' ? '<small class="muted">sempre</small>' : `<button type="button" class="dept-toggle ${(JSON.parse(u.permissions || '[]')).includes('reservas.aprovar') ? 'on' : ''}" data-act="approve" data-id="${u.id}" title="Aprovar reservas, conferir documentos e liberar pagamentos">${(JSON.parse(u.permissions || '[]')).includes('reservas.aprovar') ? '✅ Sim' : 'Não'}</button>`}</td>
       <td>${u.role === 'admin' ? '<small class="muted">sempre</small>' : `<button type="button" class="dept-toggle ${(JSON.parse(u.permissions || '[]')).includes('fornecedores.aprovar') ? 'on' : ''}" data-act="supplier" data-id="${u.id}">${(JSON.parse(u.permissions || '[]')).includes('fornecedores.aprovar') ? '✅ Sim' : 'Não'}</button>`}</td>
       <td>${u.role === 'admin' ? '<small class="muted">sempre</small>' : `<button type="button" class="dept-toggle ${(JSON.parse(u.permissions || '[]')).includes('frota.editar') ? 'on' : ''}" data-act="frota" data-id="${u.id}">${(JSON.parse(u.permissions || '[]')).includes('frota.editar') ? '✅ Sim' : 'Não'}</button>`}</td>
+      <td>${u.role === 'admin' ? '<small class="muted">sempre</small>' : `<button type="button" class="dept-toggle ${(JSON.parse(u.permissions || '[]')).includes('licitacoes.ver') ? 'on' : ''}" data-act="licit" data-id="${u.id}">${(JSON.parse(u.permissions || '[]')).includes('licitacoes.ver') ? '✅ Sim' : 'Não'}</button>`}</td>
       <td class="row">
         <button class="btn small" data-act="name" data-id="${u.id}" data-name="${esc(u.name)}">Nome</button>
         ${u.id === state.me.id ? '' : `
@@ -1919,6 +1920,14 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
     const on = cur.includes('reservas.aprovar');
     if (!on && !confirm(`Permitir que ${u.name} aprove pedidos de reserva, confira documentos de clientes, emita contratos, libere pagamentos e veja o painel executivo?`)) return;
     const next = on ? cur.filter((p) => !['reservas.aprovar', 'pagamentos.liberar', 'docs.validar', 'contratos.emitir', 'painel.ver'].includes(p)) : [...new Set([...cur, 'reservas.aprovar', 'pagamentos.liberar', 'docs.validar', 'contratos.emitir', 'painel.ver'])];
+    await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
+    return renderUsers();
+  }
+  if (b.dataset.act === 'licit') {
+    const u = state.users.find((x) => x.id === Number(b.dataset.id));
+    const cur = JSON.parse(u.permissions || '[]');
+    const on = cur.includes('licitacoes.ver');
+    const next = on ? cur.filter((p) => !p.startsWith('licitacoes.')) : [...new Set([...cur, 'licitacoes.ver', 'licitacoes.editar'])];
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
     return renderUsers();
   }
@@ -3000,6 +3009,8 @@ async function loadDash() {
       ${o ? dashKpi('Fornecedores em análise', o.fornecedores.em_analise, '', o.fornecedores.em_analise ? 'alert' : '') : ''}
       ${o?.cadastros.acessos_pendentes ? dashKpi('Pedidos de acesso ao site', o.cadastros.acessos_pendentes, '', 'alert') : ''}
       ${o?.frota ? dashKpi('Frota: carros disponíveis', `${o.frota.disponivel} de ${o.frota.total}`, `<small class="kpi-sub">${o.frota.locado} locados · ${o.frota.manutencao} em manutenção</small>`) : ''}
+      ${o?.licitacoes ? dashKpi('Licitações: pendências', o.licitacoes.pendencias, `<small class="kpi-sub">${o.licitacoes.sessoes_7_dias} sessões em 7 dias · ${o.licitacoes.certidoes_vencendo} certidões vencendo</small>`, o.licitacoes.urgentes ? 'alert' : '') : ''}
+      ${o?.licitacoes?.atrasado_cents ? dashKpi('Órgãos públicos: pagamento atrasado', money(o.licitacoes.atrasado_cents), '', 'alert') : ''}
       ${o?.frota?.multas_prazo ? dashKpi('Multas com prazo de indicação em até 7 dias', o.frota.multas_prazo, '', 'alert') : ''}
       ${o?.frota ? dashKpi('Frota: pendências', o.frota.pendencias, `<small class="kpi-sub">${o.frota.revisoes} revisões · ${o.frota.documentos} IPVA/licenc./seguro · ${o.frota.devolucoes_atrasadas} devoluções atrasadas</small>`, o.frota.pendencias ? 'alert' : '') : ''}
     </div>
@@ -5077,3 +5088,265 @@ $('#viDetail').addEventListener('change', async (e) => {
   try { vi.cur = await api(`/api/frota/vistorias/${vi.cur.id}/fotos`, { method: 'POST', body: fd }); toast('Fotos adicionadas'); renderVistoria(); } catch (err) { alert(err.message); }
   inp.value = '';
 });
+
+// ============================================================== 🏛️ Licitações e contratos públicos — docs/LICITACOES.md
+const lc = { meta: null, cur: null };
+const lcMoney = (c) => (c == null ? '—' : money(c));
+const lcCents = (c) => (c == null ? '' : (c / 100).toFixed(2).replace('.', ','));
+const lcDT = (v) => (v ? `${frD(v.slice(0, 10))}${v.length > 10 ? ` ${v.slice(11, 16)}` : ''}` : '—');
+function lcPane(id) {
+  const tab = { lcBidForm: 'lcBids', lcBidDetail: 'lcBids', lcConForm: 'lcCons', lcConDetail: 'lcCons', lcCertForm: 'lcCerts' }[id] || id;
+  $$('#lcTabs button').forEach((b) => b.classList.toggle('active', b.dataset.lpane === tab));
+  $$('#lcDlg .lc-pane').forEach((p) => p.classList.toggle('hidden', p.id !== id));
+  $('#lcDlg').scrollTop = 0;
+}
+async function lcMeta() {
+  if (lc.meta) return lc.meta;
+  lc.meta = await api('/api/licitacoes/meta');
+  $('#lcBidStatus').insertAdjacentHTML('beforeend', Object.entries(lc.meta.bid_status).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join(''));
+  $('#lcConStatus').insertAdjacentHTML('beforeend', Object.entries(lc.meta.contract_status).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join(''));
+  $('#lcConStatus').value = 'vigente';
+  $('#lcModalities').innerHTML = lc.meta.modalities.map((x) => `<option value="${esc(x)}">`).join('');
+  $$('#lcDlg .lc-edit-only').forEach((el) => el.classList.toggle('hidden', !lc.meta.can_edit));
+  return lc.meta;
+}
+async function openLicitacoes() {
+  try { await lcMeta(); } catch (err) { return alert(err.message); }
+  if (!$('#lcDlg').open) $('#lcDlg').showModal();
+  lcPane('lcPend'); loadLcPend();
+}
+$('#btnLic').onclick = () => openLicitacoes();
+$('#lcTabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-lpane]'); if (!b) return;
+  lcPane(b.dataset.lpane);
+  ({ lcPend: loadLcPend, lcBids: loadLcBids, lcCons: loadLcCons, lcCerts: loadLcCerts })[b.dataset.lpane]?.();
+});
+async function refreshLcBadge() {
+  try {
+    if (!state.me) return;
+    const s = await api('/api/licitacoes/resumo');
+    $('#btnLic').classList.remove('hidden');
+    $('#lcBadge').textContent = s.urgentes; $('#lcBadge').classList.toggle('hidden', !s.urgentes);
+    $('#lcPendCount').textContent = s.pendencias; $('#lcPendCount').classList.toggle('hidden', !s.pendencias);
+    return s;
+  } catch { $('#btnLic').classList.add('hidden'); } // sem permissão: esconde o botão
+}
+setTimeout(refreshLcBadge, 3500);
+setInterval(refreshLcBadge, 600000);
+
+async function loadLcPend() {
+  try {
+    const [s, { list }] = await Promise.all([refreshLcBadge(), api('/api/licitacoes/pendencias')]);
+    if (s) $('#lcCards').innerHTML = [
+      [s.licitacoes_abertas, 'Licitações em andamento'], [s.sessoes_7_dias, 'Sessões nos próximos 7 dias'], [s.contratos_vigentes, 'Contratos vigentes'],
+      [lcMoney(s.receita_mensal_cents), 'Receita mensal dos contratos'], [s.veiculos_em_contrato, 'Veículos em contrato'],
+      [lcMoney(s.a_receber_cents), 'A receber (notas em aberto)'], [lcMoney(s.atrasado_cents), 'Pagamento atrasado', s.atrasado_cents], [s.certidoes_vencendo, 'Certidões vencendo', s.certidoes_vencendo],
+    ].map(([n, l, alert]) => `<div class="pt-card ${alert ? 'fr-card-alert' : ''}"><b>${n}</b><span>${l}</span></div>`).join('');
+    const area = { licitacao: '📑 Licitação', contrato: '📄 Contrato', certidao: '🗂️ Certidão' };
+    $('#lcPendList').innerHTML = list.length ? `<table class="table com-table"><tr><th>Onde</th><th>O quê</th><th>Pendência</th></tr>${list.map((x) => `
+      <tr class="fr-row" data-lc-open="${x.area}:${x.id}"><td>${area[x.area]}</td><td>${esc(x.title)}</td><td>${frAlerts([x])}</td></tr>`).join('')}</table>` : '<p class="muted">✅ Nada vencendo.</p>';
+  } catch (err) { $('#lcPendList').textContent = err.message; }
+}
+$('#lcPendList').addEventListener('click', (e) => {
+  const r = e.target.closest('[data-lc-open]'); if (!r) return;
+  const [area, id] = r.dataset.lcOpen.split(':');
+  if (area === 'licitacao') openLcBid(Number(id)); else if (area === 'contrato') openLcCon(Number(id)); else { lcPane('lcCerts'); loadLcCerts(); }
+});
+
+// ---------------------------------------------------------------- formulário genérico
+function lcField(f, x) {
+  const v = x[f.k] ?? '';
+  const lab = (inner) => `<label class="${f.wide ? 'lc-wide' : ''}">${esc(f.label)}${f.req ? ' *' : ''} ${inner}</label>`;
+  if (f.type === 'select') return lab(`<select name="${f.k}">${f.blank ? '<option value=""></option>' : ''}${f.opts.map(([k, l]) => `<option value="${esc(k)}" ${String(k) === String(v) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`);
+  if (f.type === 'textarea') return lab(`<textarea name="${f.k}" rows="${f.rows || 3}">${esc(v)}</textarea>`);
+  if (f.type === 'date') return lab(`<input type="date" name="${f.k}" value="${esc(String(v).slice(0, 10))}" />`);
+  if (f.type === 'datetime') return lab(`<input type="datetime-local" name="${f.k}" value="${esc(v && v.length > 10 ? v.slice(0, 16) : v ? `${v}T09:00` : '')}" />`);
+  if (f.type === 'money') return lab(`<input name="${f.k}" inputmode="decimal" placeholder="0,00" value="${esc(lcCents(x[`${f.k}_cents`]))}" />`);
+  return lab(`<input name="${f.k}" value="${esc(v)}" ${f.type === 'number' ? 'inputmode="numeric"' : ''} ${f.ph ? `placeholder="${esc(f.ph)}"` : ''} ${f.list ? `list="${f.list}"` : ''} />`);
+}
+function lcForm(el, title, fields, x, onSave, back) {
+  el.innerHTML = `<p><button type="button" class="link" data-lc-back>← Voltar</button></p><h3 style="margin:4px 0">${title}</h3>
+    <div class="lc-grid">${fields.map((f) => lcField(f, x)).join('')}</div>
+    <div class="pt-new-actions"><button class="btn primary">Salvar</button> <span class="muted" data-lc-msg></span></div>`;
+  el.onclick = (e) => { if (e.target.closest('[data-lc-back]')) back(); };
+  el.onsubmit = async (e) => {
+    e.preventDefault();
+    try { await onSave(Object.fromEntries(new FormData(el))); } catch (err) { $('[data-lc-msg]', el).textContent = err.message; }
+  };
+  lcPane(el.id);
+}
+const lcInfo = (l, v) => `<div><small class="muted">${l}</small><br>${v || '—'}</div>`;
+
+// ---------------------------------------------------------------- licitações
+let lcT;
+$('#lcBidSearch').addEventListener('input', () => { clearTimeout(lcT); lcT = setTimeout(loadLcBids, 300); });
+$('#lcBidStatus').addEventListener('change', () => loadLcBids());
+async function loadLcBids() {
+  try {
+    const { list } = await api(`/api/licitacoes/licitacoes?q=${encodeURIComponent($('#lcBidSearch').value)}&status=${$('#lcBidStatus').value}`);
+    $('#lcBidTable').innerHTML = list.length ? `<tr><th>Órgão</th><th>Modalidade / nº</th><th>Objeto</th><th>Sessão</th><th>Valores</th><th>Situação</th></tr>${list.map((x) => `
+      <tr class="fr-row" data-lc-bid="${x.id}"><td><b>${esc(x.organ)}</b>${x.platform ? `<br><small class="muted">${esc(x.platform)}</small>` : ''}</td>
+      <td>${esc(x.modality || '')}<br><small class="muted">${esc(x.number || '')}</small></td><td><small>${esc((x.object || '').slice(0, 140))}</small></td>
+      <td>${lcDT(x.session_at)}${x.alerts.length ? `<br>${frAlerts(x.alerts.slice(0, 1))}` : ''}</td>
+      <td><small>Estimado ${lcMoney(x.estimated_cents)}<br>Nosso ${lcMoney(x.our_cents)}</small></td><td>${esc(x.status_label)}</td></tr>`).join('')}`
+      : '<tr><td class="muted">Nenhuma licitação com esse filtro.</td></tr>';
+  } catch (err) { $('#lcBidTable').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
+}
+$('#lcBidTable').addEventListener('click', (e) => { const r = e.target.closest('[data-lc-bid]'); if (r) openLcBid(Number(r.dataset.lcBid)); });
+$('#lcBidNew').onclick = () => lcBidForm(null);
+function lcBidForm(x0) {
+  const m = lc.meta; const x = x0 || { status: 'prospeccao' };
+  const users = (state.users || []).map((u) => [u.id, u.name]);
+  lcForm($('#lcBidForm'), x0 ? `✏️ ${esc(x.organ)}` : '➕ Nova licitação', [
+    { k: 'organ', label: 'Órgão', req: true, wide: true }, { k: 'modality', label: 'Modalidade', list: 'lcModalities' }, { k: 'number', label: 'Nº do edital', ph: '45/2027' },
+    { k: 'process', label: 'Processo' }, { k: 'platform', label: 'Plataforma', ph: 'Compras.gov, BLL, Licitanet…' }, { k: 'link', label: 'Link do edital', wide: true, ph: 'https://' },
+    { k: 'object', label: 'Objeto', type: 'textarea', wide: true }, { k: 'vehicles', label: 'Qtde. de veículos', type: 'number' },
+    { k: 'impugnation_due', label: 'Prazo de impugnação', type: 'date' }, { k: 'proposal_due', label: 'Prazo da proposta', type: 'datetime' }, { k: 'session_at', label: 'Sessão (abertura)', type: 'datetime' },
+    { k: 'estimated', label: 'Valor estimado (R$)', type: 'money' }, { k: 'our', label: 'Nosso valor (R$)', type: 'money' }, { k: 'winner', label: 'Valor vencedor (R$)', type: 'money' }, { k: 'winner_name', label: 'Vencedor' },
+    { k: 'status', label: 'Situação', type: 'select', opts: Object.entries(m.bid_status) }, ...(users.length ? [{ k: 'owner_id', label: 'Responsável', type: 'select', blank: true, opts: users }] : []),
+    { k: 'notes', label: 'Observações (documentos exigidos, estratégia…)', type: 'textarea', wide: true, rows: 4 },
+  ], x, async (body) => {
+    lc.cur = x0 ? await api(`/api/licitacoes/licitacoes/${x0.id}`, { method: 'PUT', body }) : await api('/api/licitacoes/licitacoes', { method: 'POST', body });
+    toast('Licitação salva'); renderLcBid(); refreshLcBadge();
+  }, () => (x0 ? renderLcBid() : (lcPane('lcBids'), loadLcBids())));
+}
+async function openLcBid(id) { try { await lcMeta(); if (!$('#lcDlg').open) $('#lcDlg').showModal(); lc.cur = await api(`/api/licitacoes/licitacoes/${id}`); renderLcBid(); } catch (err) { alert(err.message); } }
+function renderLcBid() {
+  const x = lc.cur; const ed = lc.meta.can_edit;
+  $('#lcBidDetail').innerHTML = `<p><button type="button" class="link" data-lc-list>← Voltar às licitações</button></p>
+    <h3 style="margin:4px 0">📑 ${esc(x.organ)} · ${esc([x.modality, x.number].filter(Boolean).join(' '))}</h3>
+    <p><b>${esc(x.status_label)}</b> ${frAlerts(x.alerts)}</p>
+    <div class="fr-info">${lcInfo('Plataforma', esc(x.platform))}${lcInfo('Processo', esc(x.process))}${lcInfo('Link', x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">abrir edital ↗</a>` : '')}
+      ${lcInfo('Impugnação até', frD(x.impugnation_due))}${lcInfo('Proposta até', lcDT(x.proposal_due))}${lcInfo('Sessão', lcDT(x.session_at))}
+      ${lcInfo('Veículos', x.vehicles)}${lcInfo('Estimado', lcMoney(x.estimated_cents))}${lcInfo('Nosso valor', lcMoney(x.our_cents))}${lcInfo('Vencedor', `${lcMoney(x.winner_cents)}${x.winner_name ? `<br><small class="muted">${esc(x.winner_name)}</small>` : ''}`)}
+      ${lcInfo('Responsável', esc(x.owner_name))}</div>
+    ${x.object ? `<p style="white-space:pre-wrap"><b>Objeto:</b> ${esc(x.object)}</p>` : ''}${x.notes ? `<p class="small-note" style="white-space:pre-wrap">${esc(x.notes)}</p>` : ''}
+    ${x.contract ? `<p>📄 Contrato: <button type="button" class="link" data-lc-con="${x.contract.id}">${esc(x.contract.number || 'abrir')}</button></p>` : ''}
+    ${ed ? `<p class="fr-actions"><button type="button" class="btn" data-lc-edit>✏️ Editar</button>
+      ${!x.contract && !['perdida', 'desistida', 'cancelada'].includes(x.status) ? '<button type="button" class="btn primary" data-lc-win>🏆 Ganhamos: criar o contrato</button>' : ''}</p>` : ''}`;
+  lcPane('lcBidDetail');
+}
+$('#lcBidDetail').addEventListener('click', (e) => {
+  const t = e.target;
+  if (t.closest('[data-lc-list]')) { lcPane('lcBids'); return loadLcBids(); }
+  if (t.closest('[data-lc-edit]')) return lcBidForm(lc.cur);
+  const con = t.closest('[data-lc-con]'); if (con) return openLcCon(Number(con.dataset.lcCon));
+  if (t.closest('[data-lc-win]')) return lcConForm(null, lc.cur);
+});
+
+// ---------------------------------------------------------------- contratos
+let lcT2;
+$('#lcConSearch').addEventListener('input', () => { clearTimeout(lcT2); lcT2 = setTimeout(loadLcCons, 300); });
+$('#lcConStatus').addEventListener('change', () => loadLcCons());
+async function loadLcCons() {
+  try {
+    const { list } = await api(`/api/licitacoes/contratos?q=${encodeURIComponent($('#lcConSearch').value)}&status=${$('#lcConStatus').value}`);
+    $('#lcConTable').innerHTML = list.length ? `<tr><th>Órgão / contrato</th><th>Vigência</th><th>Mensal</th><th>Veículos</th><th>A receber</th><th>Pendências</th></tr>${list.map((c) => `
+      <tr class="fr-row" data-lc-con="${c.id}"><td><b>${esc(c.organ)}</b><br><small class="muted">${esc(c.number || '')} · ${esc(c.status_label)}</small></td>
+      <td>${frD(c.start_date)} → ${frD(c.end_date)}</td><td>${lcMoney(c.monthly_cents)}</td><td>${c.vehicles ?? '—'}</td>
+      <td>${lcMoney(c.open_cents)}${c.late_cents ? `<br><span class="pt-late">atrasado ${lcMoney(c.late_cents)}</span>` : ''}</td><td>${frAlerts(c.alerts) || '—'}</td></tr>`).join('')}`
+      : '<tr><td class="muted">Nenhum contrato com esse filtro.</td></tr>';
+  } catch (err) { $('#lcConTable').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
+}
+$('#lcConTable').addEventListener('click', (e) => { const r = e.target.closest('[data-lc-con]'); if (r) openLcCon(Number(r.dataset.lcCon)); });
+$('#lcConNew').onclick = () => lcConForm(null);
+function lcConForm(c0, fromBid = null) {
+  const m = lc.meta; const x = c0 || (fromBid ? { organ: fromBid.organ, object: fromBid.object, vehicles: fromBid.vehicles, total_cents: fromBid.our_cents, status: 'vigente', payment_days: m.default_payment_days } : { status: 'vigente', payment_days: m.default_payment_days });
+  lcForm($('#lcConForm'), c0 ? `✏️ Contrato ${esc(x.number || '')}` : fromBid ? `🏆 Contrato da licitação ${esc(fromBid.number || '')}` : '➕ Novo contrato público', [
+    { k: 'organ', label: 'Órgão', req: true, wide: true }, { k: 'number', label: 'Nº do contrato' }, { k: 'commitment', label: 'Empenho / ata' },
+    { k: 'object', label: 'Objeto', type: 'textarea', wide: true }, { k: 'start_date', label: 'Início da vigência', type: 'date' }, { k: 'end_date', label: 'Fim da vigência', type: 'date' },
+    { k: 'total', label: 'Valor total (R$)', type: 'money' }, { k: 'monthly', label: 'Valor mensal (R$)', type: 'money' }, { k: 'vehicles', label: 'Qtde. de veículos', type: 'number' },
+    { k: 'base_date', label: 'Data-base do reajuste (vazio = início)', type: 'date' }, { k: 'guarantee_due', label: 'Vencimento da garantia', type: 'date' }, { k: 'payment_days', label: 'Prazo de pagamento (dias)', type: 'number' },
+    { k: 'inspector_name', label: 'Fiscal do contrato' }, { k: 'inspector_contact', label: 'Contato do fiscal' },
+    { k: 'status', label: 'Situação', type: 'select', opts: Object.entries(m.contract_status) }, { k: 'notes', label: 'Observações', type: 'textarea', wide: true },
+  ], x, async (body) => {
+    if (fromBid) body.bid_id = fromBid.id;
+    lc.cur = c0 ? await api(`/api/licitacoes/contratos/${c0.id}`, { method: 'PUT', body }) : await api('/api/licitacoes/contratos', { method: 'POST', body });
+    toast('Contrato salvo'); renderLcCon(); refreshLcBadge();
+  }, () => (c0 ? renderLcCon() : fromBid ? renderLcBid() : (lcPane('lcCons'), loadLcCons())));
+}
+async function openLcCon(id) { try { await lcMeta(); if (!$('#lcDlg').open) $('#lcDlg').showModal(); lc.cur = await api(`/api/licitacoes/contratos/${id}`); renderLcCon(); } catch (err) { alert(err.message); } }
+function renderLcCon() {
+  const c = lc.cur; const m = lc.meta; const ed = m.can_edit;
+  $('#lcConDetail').innerHTML = `<p><button type="button" class="link" data-lc-list>← Voltar aos contratos</button></p>
+    <h3 style="margin:4px 0">📄 ${esc(c.organ)}${c.number ? ` · contrato ${esc(c.number)}` : ''} <span class="fr-st ${c.status === 'vigente' ? 'fr-st-disponivel' : ''}">${esc(c.status_label)}</span></h3>
+    <p>${frAlerts(c.alerts)}</p>
+    <div class="fr-info">${lcInfo('Vigência', `${frD(c.start_date)} → ${frD(c.end_date)}`)}${lcInfo('Valor mensal', lcMoney(c.monthly_cents))}${lcInfo('Valor total', lcMoney(c.total_cents))}
+      ${lcInfo('Veículos', c.vehicles)}${lcInfo('Próximo reajuste', frD(c.next_readjust))}${lcInfo('Garantia até', frD(c.guarantee_due))}
+      ${lcInfo('Empenho / ata', esc(c.commitment))}${lcInfo('Fiscal', `${esc(c.inspector_name || '—')}${c.inspector_contact ? `<br><small class="muted">${esc(c.inspector_contact)}</small>` : ''}`)}
+      ${lcInfo('Pagamento', `${c.payment_days ?? m.default_payment_days} dias após a nota`)}${lcInfo('Faturado', lcMoney(c.billed_cents))}${lcInfo('A receber', `${lcMoney(c.open_cents)}${c.late_cents ? `<br><span class="pt-late">atrasado ${lcMoney(c.late_cents)}</span>` : ''}`)}
+      ${c.bid ? lcInfo('Licitação', `<button type="button" class="link" data-lc-bid="${c.bid.id}">${esc([c.bid.modality, c.bid.number].filter(Boolean).join(' ') || 'abrir')}</button>`) : ''}</div>
+    ${c.object ? `<p style="white-space:pre-wrap"><b>Objeto:</b> ${esc(c.object)}</p>` : ''}${c.notes ? `<p class="small-note" style="white-space:pre-wrap">${esc(c.notes)}</p>` : ''}
+    ${ed ? '<p class="fr-actions"><button type="button" class="btn" data-lc-edit>✏️ Editar contrato</button></p>' : ''}
+
+    <h4 class="dash-h">Notas fiscais e pagamentos</h4>
+    ${ed ? `<form class="rep-filters fr-form" data-lc-inv><label>Competência <input name="period" placeholder="MM/AAAA" required style="width:100px" /></label><label>Nº da nota <input name="number" /></label>
+      <label>Valor (R$) <input name="amount" inputmode="decimal" value="${esc(lcCents(c.monthly_cents))}" /></label><label>Emitida em <input type="date" name="issued_at" value="${m.today}" /></label><button class="btn primary">Lançar nota</button></form>` : ''}
+    ${c.invoices.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Competência</th><th>Nota</th><th>Valor</th><th>Emitida</th><th>Vence</th><th>Pagamento</th></tr>${c.invoices.map((i) => `
+      <tr><td>${esc(i.period.split('-').reverse().join('/'))}</td><td>${esc(i.number || '—')}</td><td>${lcMoney(i.amount_cents)}</td><td>${frD(i.issued_at)}</td><td>${frD(i.due)}</td>
+      <td>${i.paid_at ? `✅ ${frD(i.paid_at)}${i.paid_cents != null && i.paid_cents !== i.amount_cents ? ` <small>(${lcMoney(i.paid_cents)})</small>` : ''}` : `${i.late_days ? `<span class="pt-late">⏰ ${i.late_days} dia(s) de atraso</span>` : '<span class="muted">em aberto</span>'}${ed ? ` <button type="button" class="link" data-lc-paid="${i.id}">recebido</button>` : ''}`}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhuma nota lançada.</p>'}
+
+    <h4 class="dash-h">Aditivos, reajustes e ocorrências</h4>
+    ${ed ? `<details class="fr-box"><summary>➕ Registrar</summary><form class="pt-new fr-form" data-lc-ev><div class="rep-filters">
+      <label>Tipo <select name="kind">${Object.entries(m.event_kinds).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></label>
+      <label>Data <input type="date" name="date" value="${m.today}" /></label><label>Nova vigência até <input type="date" name="new_end_date" /></label>
+      <label>Valor (R$) <input name="value" inputmode="decimal" placeholder="novo mensal (reajuste) ou novo total (aditivo de valor)" /></label></div>
+      <label>Descrição <textarea name="description" rows="2"></textarea></label><p class="muted small-note">Aditivo de prazo muda o fim da vigência. Reajuste muda o valor mensal e conta 12 meses para o próximo. Aditivo de valor muda o valor total.</p>
+      <p><button class="btn primary">Registrar</button></p></form></details>` : ''}
+    ${c.events.length ? `<ul class="fr-links">${c.events.map((e) => `<li><b>${frD(e.date)}</b> · ${esc(e.kind_label)}${e.new_end_date ? ` → vigência até ${frD(e.new_end_date)}` : ''}${e.value_cents != null ? ` · ${lcMoney(e.value_cents)}` : ''}${e.description ? ` <small class="muted">— ${esc(e.description)}</small>` : ''}</li>`).join('')}</ul>` : '<p class="muted">Nenhum registro.</p>'}`;
+  lcPane('lcConDetail');
+}
+$('#lcConDetail').addEventListener('click', async (e) => {
+  const t = e.target; const c = lc.cur;
+  if (t.closest('[data-lc-list]')) { lcPane('lcCons'); return loadLcCons(); }
+  if (t.closest('[data-lc-edit]')) return lcConForm(c);
+  const bid = t.closest('[data-lc-bid]'); if (bid) return openLcBid(Number(bid.dataset.lcBid));
+  const paid = t.closest('[data-lc-paid]');
+  if (paid) {
+    const d = prompt('Data do recebimento (DD/MM/AAAA):', new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Cuiaba' })); if (!d) return;
+    try { lc.cur = await api(`/api/licitacoes/notas/${paid.dataset.lcPaid}`, { method: 'PUT', body: { paid_now: true, paid_at: d } }); toast('Pagamento registrado'); renderLcCon(); refreshLcBadge(); } catch (err) { alert(err.message); }
+  }
+});
+$('#lcConDetail').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target; const body = Object.fromEntries(new FormData(f));
+  const url = f.matches('[data-lc-inv]') ? `/api/licitacoes/contratos/${lc.cur.id}/notas` : `/api/licitacoes/contratos/${lc.cur.id}/eventos`;
+  try { lc.cur = await api(url, { method: 'POST', body }); toast('Salvo'); renderLcCon(); refreshLcBadge(); } catch (err) { alert(err.message); }
+});
+
+// ---------------------------------------------------------------- certidões
+async function loadLcCerts() {
+  try {
+    const { list } = await api('/api/licitacoes/certidoes');
+    $('#lcCertTable').innerHTML = list.length ? `<tr><th>Certidão</th><th>Nº / emissor</th><th>Emitida</th><th>Validade</th><th>Arquivo</th></tr>${list.map((c) => `
+      <tr class="fr-row" data-lc-cert="${c.id}"><td><b>${esc(c.name || c.kind_label)}</b>${c.name ? `<br><small class="muted">${esc(c.kind_label)}</small>` : ''}</td><td>${esc([c.number, c.issuer].filter(Boolean).join(' · ') || '—')}</td>
+      <td>${frD(c.issued_at)}</td><td>${frD(c.valid_until)}${c.alert ? `<br>${frAlerts([c.alert])}` : ''}</td>
+      <td>${c.has_file ? `<a href="/api/licitacoes/certidoes/${c.id}/arquivo?view=1" target="_blank" rel="noopener" data-stop>📄 abrir</a>` : '—'}</td></tr>`).join('')}`
+      : '<tr><td class="muted">Nenhuma certidão cadastrada. Cadastre as de habilitação (CND federal, estadual, municipal, FGTS, CNDT…) com a validade: o sistema avisa 15 dias antes de vencer.</td></tr>';
+  } catch (err) { $('#lcCertTable').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
+}
+$('#lcCertTable').addEventListener('click', async (e) => {
+  if (e.target.closest('[data-stop]')) return;
+  const r = e.target.closest('[data-lc-cert]'); if (!r || !lc.meta.can_edit) return;
+  const { list } = await api('/api/licitacoes/certidoes');
+  lcCertForm(list.find((c) => c.id === Number(r.dataset.lcCert)));
+});
+$('#lcCertNew').onclick = () => lcCertForm(null);
+function lcCertForm(c0) {
+  const m = lc.meta; const x = c0 || { kind: 'federal' };
+  const el = $('#lcCertForm');
+  el.innerHTML = `<p><button type="button" class="link" data-lc-back>← Voltar</button></p><h3 style="margin:4px 0">${c0 ? '🔄 Atualizar certidão' : '➕ Nova certidão'}</h3>
+    <div class="lc-grid">${lcField({ k: 'kind', label: 'Tipo', type: 'select', opts: Object.entries(m.cert_kinds) }, x)}${lcField({ k: 'name', label: 'Nome (se quiser outro)' }, x)}
+      ${lcField({ k: 'number', label: 'Número / código de controle' }, x)}${lcField({ k: 'issuer', label: 'Emissor' }, x)}
+      ${lcField({ k: 'issued_at', label: 'Emitida em', type: 'date' }, x)}${lcField({ k: 'valid_until', label: 'Válida até', type: 'date' }, x)}
+      <label class="lc-wide">Arquivo (PDF ou foto)${x.has_file ? ' <small class="muted">— já tem um; enviar outro substitui</small>' : ''} <input type="file" name="file" accept="application/pdf,image/*" /></label>
+      ${lcField({ k: 'notes', label: 'Observações', type: 'textarea', wide: true, rows: 2 }, x)}</div>
+    <div class="pt-new-actions"><button class="btn primary">Salvar</button> <span class="muted" data-lc-msg></span></div>`;
+  el.onclick = (e) => { if (e.target.closest('[data-lc-back]')) { lcPane('lcCerts'); loadLcCerts(); } };
+  el.onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = new FormData(el); if (!fd.get('file')?.size) fd.delete('file');
+    try { await api(c0 ? `/api/licitacoes/certidoes/${c0.id}` : '/api/licitacoes/certidoes', { method: c0 ? 'PUT' : 'POST', body: fd }); toast('Certidão salva'); lcPane('lcCerts'); loadLcCerts(); refreshLcBadge(); } catch (err) { $('[data-lc-msg]', el).textContent = err.message; }
+  };
+  lcPane('lcCertForm');
+}

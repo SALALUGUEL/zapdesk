@@ -1,0 +1,56 @@
+import express from 'express';
+import multer from 'multer';
+import { companyOf } from '../core/tenancy.js';
+import { requirePerm, can } from '../core/permissions.js';
+import * as s from './store.js';
+
+// ---------------------------------------------------------------------------
+// API de licitações e contratos públicos (/api/licitacoes). Documentação: docs/LICITACOES.md
+// ---------------------------------------------------------------------------
+
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
+
+export function licitacoesRouter({ auth }) {
+  const r = express.Router();
+  const actor = (req) => ({ type: 'user', user: req.user });
+  const cid = (req) => companyOf(req.user);
+  const wrap = (fn) => async (req, res) => {
+    try { res.json(await fn(req, res)); } catch (err) {
+      const status = err.status || 400;
+      if (status >= 500 || !err.code) console.error('Licitações:', err);
+      res.status(status).json({ error: err.message || 'Erro', code: err.code || null });
+    }
+  };
+  const perm = (p) => (req, res, next) => { try { requirePerm(actor(req), p); next(); } catch (err) { res.status(403).json({ error: err.message, code: err.code }); } };
+  const ver = perm('licitacoes.ver');
+  const editar = perm('licitacoes.editar');
+
+  r.get('/meta', auth, ver, wrap((req) => ({ ...s.META(), can_edit: can(actor(req), 'licitacoes.editar') })));
+  r.get('/resumo', auth, ver, wrap((req) => s.summary(cid(req))));
+  r.get('/pendencias', auth, ver, wrap((req) => ({ list: s.pendencias(cid(req)) })));
+
+  r.get('/licitacoes', auth, ver, wrap((req) => ({ list: s.listBids(cid(req), { q: String(req.query.q || ''), status: String(req.query.status ?? 'abertas') }) })));
+  r.post('/licitacoes', auth, editar, wrap((req) => s.createBid(cid(req), actor(req), req.body || {})));
+  r.get('/licitacoes/:id', auth, ver, wrap((req) => s.getBid(cid(req), req.params.id)));
+  r.put('/licitacoes/:id', auth, editar, wrap((req) => s.updateBid(cid(req), actor(req), req.params.id, req.body || {})));
+
+  r.get('/contratos', auth, ver, wrap((req) => ({ list: s.listContracts(cid(req), { q: String(req.query.q || ''), status: String(req.query.status ?? 'vigente') }) })));
+  r.post('/contratos', auth, editar, wrap((req) => s.createContract(cid(req), actor(req), req.body || {})));
+  r.get('/contratos/:id', auth, ver, wrap((req) => s.getContract(cid(req), req.params.id)));
+  r.put('/contratos/:id', auth, editar, wrap((req) => s.updateContract(cid(req), actor(req), req.params.id, req.body || {})));
+  r.post('/contratos/:id/eventos', auth, editar, wrap((req) => s.addEvent(cid(req), actor(req), req.params.id, req.body || {})));
+  r.post('/contratos/:id/notas', auth, editar, wrap((req) => s.addInvoice(cid(req), actor(req), req.params.id, req.body || {})));
+  r.put('/notas/:id', auth, editar, wrap((req) => s.updateInvoice(cid(req), actor(req), req.params.id, req.body || {})));
+
+  r.get('/certidoes', auth, ver, wrap((req) => ({ list: s.listCertificates(cid(req)) })));
+  r.post('/certidoes', auth, editar, upload.single('file'), wrap((req) => s.saveCertificate(cid(req), actor(req), null, req.body || {}, req.file || null)));
+  r.put('/certidoes/:id', auth, editar, upload.single('file'), wrap((req) => s.saveCertificate(cid(req), actor(req), req.params.id, req.body || {}, req.file || null)));
+  r.get('/certidoes/:id/arquivo', auth, ver, (req, res) => {
+    try {
+      const f = s.certificateFile(cid(req), req.params.id);
+      res.set({ 'Content-Type': f.mime, 'Content-Disposition': `${req.query.view === '1' ? 'inline' : 'attachment'}; filename="${encodeURIComponent(f.name)}"`, 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox" });
+      res.send(f.buffer);
+    } catch (err) { res.status(err.status || 400).json({ error: err.message }); }
+  });
+  return r;
+}

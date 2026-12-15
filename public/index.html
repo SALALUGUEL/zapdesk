@@ -47,6 +47,7 @@
       <button class="rail-btn desk-only" id="btnCrm" title="Clientes (CRM): cadastro, funil de vendas e lembretes"><span class="ri">📇</span><span class="rl">Clientes</span><span class="rc hidden" id="crmBadge"></span></button>
       <button class="rail-btn desk-only" id="btnPortal" title="Solicitações do site: clientes (avarias, multas, 2ª via...) e fornecedores"><span class="ri">📥</span><span class="rl">Solicitações</span><span class="rc hidden" id="portalBadge"></span></button>
       <button class="rail-btn desk-only" id="btnFrota" title="Frota: veículos, manutenções, com quem está cada carro, revisões e vencimentos"><span class="ri">🚗</span><span class="rl">Frota</span><span class="rc hidden" id="frotaBadge"></span></button>
+      <button class="rail-btn desk-only hidden" id="btnLic" title="Licitações, contratos públicos e certidões da empresa"><span class="ri">🏛️</span><span class="rl">Licitações</span><span class="rc hidden" id="lcBadge"></span></button>
       <button class="rail-btn desk-only admin-only" id="btnBroadcast" title="Disparos: mensagens automáticas para todos os clientes (Feliz Natal, Ano Novo...)"><span class="ri">📣</span><span class="rl">Disparos</span></button>
       <div class="rail-spacer"></div>
       <button class="rail-btn desk-only" id="btnBell" title="Ativar notificações"><span class="ri">🔕</span><span class="rl">Avisos</span></button>
@@ -949,6 +950,47 @@
 
   <!-- Portal: solicitações do site (clientes e fornecedores). Ver docs/PORTAL.md -->
 
+
+  <dialog id="lcDlg" class="dlg com-dlg">
+    <header class="dlg-head"><strong>🏛️ Licitações e contratos públicos</strong><button class="icon" data-close>✕</button></header>
+    <nav class="tabs" id="lcTabs">
+      <button data-lpane="lcPend" class="active">⚠️ Pendências <span id="lcPendCount" class="com-pend hidden"></span></button>
+      <button data-lpane="lcBids">📑 Licitações</button>
+      <button data-lpane="lcCons">📄 Contratos</button>
+      <button data-lpane="lcCerts">🗂️ Certidões</button>
+    </nav>
+    <div id="lcPend" class="lc-pane com-pane">
+      <div class="pt-cards" id="lcCards"></div>
+      <p class="muted small-note">Sessões e prazos de licitação em até 7 dias, contratos terminando em até 90 dias, reajuste anual em até 60 dias, garantia vencendo em 30 dias, notas com pagamento atrasado e certidões vencendo em 15 dias.</p>
+      <div id="lcPendList"></div>
+    </div>
+    <div id="lcBids" class="lc-pane com-pane hidden">
+      <div class="rep-filters">
+        <label>Procurar <input type="search" id="lcBidSearch" placeholder="Órgão, nº, objeto ou plataforma" /></label>
+        <label>Situação <select id="lcBidStatus"><option value="abertas">Em andamento</option><option value="">Todas</option></select></label>
+        <button type="button" class="btn primary lc-edit-only" id="lcBidNew">➕ Nova licitação</button>
+      </div>
+      <div class="table-wrap"><table class="table com-table" id="lcBidTable"></table></div>
+    </div>
+    <div id="lcCons" class="lc-pane com-pane hidden">
+      <div class="rep-filters">
+        <label>Procurar <input type="search" id="lcConSearch" placeholder="Órgão, nº do contrato, empenho ou objeto" /></label>
+        <label>Situação <select id="lcConStatus"><option value="">Todas</option></select></label>
+        <button type="button" class="btn primary lc-edit-only" id="lcConNew">➕ Novo contrato</button>
+      </div>
+      <div class="table-wrap"><table class="table com-table" id="lcConTable"></table></div>
+    </div>
+    <div id="lcCerts" class="lc-pane com-pane hidden">
+      <div class="rep-filters"><button type="button" class="btn primary lc-edit-only" id="lcCertNew">➕ Nova certidão</button></div>
+      <div class="table-wrap"><table class="table com-table" id="lcCertTable"></table></div>
+    </div>
+    <form id="lcBidForm" class="lc-pane com-pane hidden pt-new" novalidate></form>
+    <div id="lcBidDetail" class="lc-pane com-pane hidden"></div>
+    <form id="lcConForm" class="lc-pane com-pane hidden pt-new" novalidate></form>
+    <div id="lcConDetail" class="lc-pane com-pane hidden"></div>
+    <form id="lcCertForm" class="lc-pane com-pane hidden pt-new" novalidate></form>
+    <datalist id="lcModalities"></datalist>
+  </dialog>
   <dialog id="frotaDlg" class="dlg com-dlg">
     <header class="dlg-head"><strong>🚗 Frota</strong><button class="icon" data-close>✕</button></header>
     <nav class="tabs" id="frotaTabs">
