@@ -31,6 +31,7 @@ import * as mailer from '../core/mailer.js';
 import * as importar from './importar.js';
 import * as acesso from './acesso.js';
 import * as dropbox from './dropbox.js';
+import * as portais from './portais.js';
 import * as fin from '../financeiro.js';
 import { allowedOrigins } from '../webchat.js';
 import { companyOf } from '../core/tenancy.js';
@@ -167,6 +168,8 @@ export function mountPortal(app) {
   r.get('/api/me', logged, send((req) => ({
     account: { ...accounts.accountView(req.account), finance_enabled: fin.hasFinance(store.COMPANY, req.account, accounts.supplierOf(req.account)) },
     prefill: accounts.prefill(req.account), requests: accounts.myRequests(req.account),
+    // M19: perfis extras da mesma conta (cliente de frota, motorista, proprietário) — ver ./portais.js
+    portais: portais.profilesOf(req.account),
   })));
   r.get('/api/me/finance', logged, send((req) => fin.myFinance(store.COMPANY, req.account, accounts.supplierOf(req.account))));
   r.get('/api/me/finance/:id/file', logged, (req, res) => {
@@ -194,6 +197,57 @@ export function mountPortal(app) {
   r.post('/api/me/docs', logged, (req, res, next) => (limited(`doc:${req.account.id}`, 30, 3600) ? tooMany(res, 'Muitos envios em pouco tempo. Aguarde um pouco.') : next()),
     withDocs, send((req) => accounts.uploadDocs(req.account, req.files || [])));
   r.post('/api/me/docs/link', logged, fields, send((req) => accounts.docLink(req.account, formBody(req.body).id)));
+
+  // ---------------- Portais M19 (mesma sessão; cada função confere o perfil da conta logada) — docs/PORTAIS.md
+  //  GET  /portal/api/me/frota                    resumo + carros com o cliente agora
+  //  GET  /portal/api/me/frota/contratos | faturas | multas | pedagios | agenda | ocorrencias | motoristas
+  //  GET  /portal/api/me/frota/faturas/:id/imprimir  ·  /recibos/:id/imprimir   (HTML para imprimir/PDF)
+  //  GET  /portal/api/me/frota/relatorio.csv?de=&ate=
+  //  POST /portal/api/me/frota/motoristas  (novo)  ·  POST .../motoristas/:id (editar)  ·  .../acesso {grant}  ·  .../carro {vehicle_id}
+  //       .../ativo {active}  ·  .../cnh (arquivo)  ·  GET .../cnh
+  //  GET  /portal/api/me/motorista                ·  POST /portal/api/me/motorista/ocorrencia (campos + files[])
+  //  GET  /portal/api/me/proprietario?periodo=90|180|365|ano|mes
+  const html = (fn) => async (req, res) => {
+    try { const page = await fn(req); res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:" }); res.send(page); } catch (err) { sendError(res, err); }
+  };
+  const cnhFile = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 5 } });
+  const withCnh = (req, res, next) => cnhFile.single('file')(req, res, (err) => (err ? sendError(res, err.code === 'LIMIT_FILE_SIZE' ? Object.assign(new Error('O arquivo passa de 10 MB'), { status: 400, code: err.code }) : err) : next()));
+  const fb = (req) => formBody(req.body || {});
+  r.get('/api/me/frota', logged, send((req) => portais.fleetOverview(req.account)));
+  r.get('/api/me/frota/contratos', logged, send((req) => portais.fleetContracts(req.account)));
+  r.get('/api/me/frota/faturas', logged, send((req) => portais.fleetInvoices(req.account)));
+  r.get('/api/me/frota/faturas/:id/imprimir', logged, html((req) => portais.fleetPrint(req.account, 'fatura', req.params.id)));
+  r.get('/api/me/frota/recibos/:id/imprimir', logged, html((req) => portais.fleetPrint(req.account, 'recibo', req.params.id)));
+  r.get('/api/me/frota/multas', logged, send((req) => portais.fleetFines(req.account)));
+  r.get('/api/me/frota/pedagios', logged, send((req) => portais.fleetTolls(req.account)));
+  r.get('/api/me/frota/agenda', logged, send((req) => portais.fleetAgenda(req.account)));
+  r.get('/api/me/frota/ocorrencias', logged, send((req) => portais.fleetIncidents(req.account)));
+  r.get('/api/me/frota/relatorio.csv', logged, (req, res) => {
+    try {
+      const f = portais.fleetUsageCsv(req.account, { from: req.query.de, to: req.query.ate });
+      res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${f.name}"`, 'Cache-Control': 'private, no-store' });
+      res.send(f.csv);
+    } catch (err) { sendError(res, err); }
+  });
+  r.get('/api/me/frota/motoristas', logged, send((req) => portais.fleetDrivers(req.account)));
+  r.post('/api/me/frota/motoristas', logged, fields, send((req) => portais.fleetSaveDriver(req.account, null, fb(req))));
+  r.post('/api/me/frota/motoristas/:id', logged, fields, send((req) => portais.fleetSaveDriver(req.account, req.params.id, fb(req))));
+  r.post('/api/me/frota/motoristas/:id/acesso', logged, fields, send((req) => portais.fleetDriverAccess(req.account, req.params.id, [true, 'true', '1', 1].includes(fb(req).grant))));
+  r.post('/api/me/frota/motoristas/:id/carro', logged, fields, send((req) => portais.fleetDriverVehicle(req.account, req.params.id, fb(req).vehicle_id || null)));
+  r.post('/api/me/frota/motoristas/:id/ativo', logged, fields, send((req) => portais.fleetDriverActive(req.account, req.params.id, [true, 'true', '1', 1].includes(fb(req).active))));
+  r.post('/api/me/frota/motoristas/:id/cnh', logged, (req, res, next) => (limited(`cnh:${req.account.id}`, 30, 3600) ? tooMany(res) : next()), withCnh,
+    send((req) => portais.fleetDriverDoc(req.account, req.params.id, req.file)));
+  r.get('/api/me/frota/motoristas/:id/cnh', logged, (req, res) => {
+    try {
+      const f = portais.fleetDriverDocFile(req.account, req.params.id);
+      res.set({ 'Content-Type': f.mime, 'Content-Disposition': `attachment; filename="${encodeURIComponent(f.name)}"`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+      res.send(f.buffer);
+    } catch (err) { sendError(res, err); }
+  });
+  r.get('/api/me/motorista', logged, send((req) => portais.driverView(req.account)));
+  r.post('/api/me/motorista/ocorrencia', logged, (req, res, next) => (limited(`ocor:${req.account.id}`, 10, 3600) ? tooMany(res, 'Muitas ocorrências seguidas. Fale conosco pelo WhatsApp.') : next()),
+    withFiles, send((req) => portais.driverIncident(req.account, fb(req), req.files || [], meta(req))));
+  r.get('/api/me/proprietario', logged, send((req) => portais.ownerView(req.account, { preset: String(req.query.periodo || '90') })));
 
   app.use('/portal', r);
 }
@@ -261,6 +315,19 @@ export function portalRouter({ auth }) {
   r.get('/suppliers/:id', auth, ver, wrap((req) => { const s = store.supplierDetail(cid(req), req.params.id); return { ...s, portal_access: accounts.staffSupplierInfo(s) }; }));
   r.post('/suppliers/:id/folder', auth, atender, wrap((req) => accounts.staffEnsureFolder(cid(req), actor(req), { supplierId: req.params.id })));
   r.put('/accounts/:id', auth, atender, wrap((req) => accounts.staffSetAccountActive(cid(req), actor(req), req.params.id, !!req.body?.active)));
+  // M19 — perfis do portal no cadastro do CRM e proprietário do carro na Frota (ações humanas, auditadas)
+  r.get('/perfis/clientes/:id', auth, wrap((req) => portais.staffCustomerPortal(cid(req), actor(req), req.params.id)));
+  r.put('/perfis/clientes/:id/:kind', auth, wrap((req) => portais.staffSetProfile(cid(req), actor(req), req.params.id, req.params.kind, !!req.body?.active, req.body?.note)));
+  r.put('/perfis/clientes/:id/motoristas/:driver', auth, wrap((req) => portais.staffDriverAccess(cid(req), actor(req), req.params.id, req.params.driver, !!req.body?.grant)));
+  r.get('/perfis/motoristas/:driver/cnh', auth, (req, res) => {
+    try {
+      const f = portais.staffDriverDoc(cid(req), actor(req), req.params.driver);
+      res.set({ 'Content-Type': f.mime, 'Content-Disposition': `inline; filename="${encodeURIComponent(f.name)}"`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox" });
+      res.send(f.buffer);
+    } catch (err) { res.status(err.status || 400).json({ error: err.message, code: err.code || null }); }
+  });
+  r.get('/proprietario/veiculos/:id', auth, wrap((req) => portais.staffVehicleOwner(cid(req), actor(req), req.params.id)));
+  r.put('/proprietario/veiculos/:id', auth, wrap((req) => portais.staffSetVehicleOwner(cid(req), actor(req), req.params.id, req.body || {})));
   r.post('/docs/test', auth, admin, wrap(() => accounts.testDocs()));
   // Pastas da empresa no Dropbox (conexão separada da do backup; só as pastas de clientes e fornecedores)
   r.post('/dbx/start', auth, admin, wrap((req) => ({ url: dropbox.companyStart(req.body?.app_key) })));

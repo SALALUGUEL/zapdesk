@@ -51,6 +51,10 @@ multa/reclamação/outros 48 h, proposta 72 h, credenciamento 5 dias, LGPD 15 di
 - Consentimento obrigatório (data registrada). Ao **anonimizar** o cliente no CRM, as solicitações dele perdem nome, contato, respostas e anexos.
   Solicitação em aberto segura o prazo de guarda; as encerradas contam como atividade.
 
+## Portais de frota, motorista e proprietário (M19)
+
+A Minha conta também tem as abas 🚚 Minha frota, 🪪 Motorista e 📈 Meus carros, com o mesmo login. Ver [PORTAIS.md](PORTAIS.md).
+
 ## Fase B: Minha conta (login) e pasta de documentos no Dropbox
 
 Regras em `src/portal/accounts.js`; chamadas ao Dropbox em `src/portal/dropbox.js`.

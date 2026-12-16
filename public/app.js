@@ -4015,6 +4015,7 @@ async function openCrmDetail(id) {
         <div class="com-card"><b>Contatos</b> <small class="muted">(cada contato só pode pertencer a um cliente)</small>
           <ul class="com-hist">${d.identities.map((i) => `<li>${{ whatsapp: '📱', email: '✉️' }[i.channel] || '🔗'} ${esc(i.channel === 'whatsapp' ? fmtPhoneJs(i.value) : i.value)}</li>`).join('') || '<li class="muted">Nenhum</li>'}</ul></div>
         <div class="com-card" id="cdcDocs"><b>🪪 Documentos</b> <span class="muted">carregando…</span></div>
+        ${anon ? '' : '<div class="com-card" id="cdcPortais"><b>🌐 Portais do site</b> <span class="muted">carregando…</span></div>'}
         ${d.type === 'pj' ? `<div class="com-card"><b>Condutores autorizados</b>
           <ul class="com-hist">${d.drivers.map((dr) => `<li>${dr.active ? '' : '<s>'}<b>${esc(dr.name)}</b> ${esc(fmtDocJs(dr.cpf))} ${dr.cnh_number ? `· CNH ${esc(dr.cnh_number)} ${esc(dr.cnh_category || '')}` : ''} ${dr.cnh_expires ? `· val. ${crmDate(dr.cnh_expires)}${dr.cnh_expires < today ? ' ⚠️' : ''}` : ''}${dr.active ? '' : '</s>'}
             ${anon ? '' : `<button type="button" class="btn small" data-drv-toggle="${dr.id}">${dr.active ? 'Desativar' : 'Reativar'}</button>`}</li>`).join('') || '<li class="muted">Nenhum condutor cadastrado</li>'}</ul>
@@ -4058,6 +4059,7 @@ async function openCrmDetail(id) {
   bindOppSelects($('#crmDetail'), reload);
   crmPane('crmDetail');
   loadCrmDocs(d);
+  window.ptCrmBox?.(d, $('#cdcPortais'), reload); // perfis do portal: cliente de frota, motoristas, proprietário (public/portais.js)
 }
 
 function crmOppSelect(o) {
@@ -4955,6 +4957,7 @@ function renderFrotaVehicle() {
     ${ed ? '<p><button type="button" class="btn primary" data-fr-insp>📸 Fazer vistoria</button></p>' : ''}
     <div data-fr-insps><p class="muted">Carregando…</p></div>
 
+    <div data-fr-owner></div>
     <div data-fr-os></div>
     <div data-fr-sin></div>
     <div data-fr-comb></div>
@@ -4989,6 +4992,7 @@ function renderFrotaVehicle() {
   frPane('frDetail');
   if (fr.meta.can_os) window.osVehicleBox?.(v, $('[data-fr-os]', $('#frDetail'))); // histórico de OS do carro (public/manutencao.js)
   if (fr.meta.can_sin) window.sinVehicleBox?.(v, $('[data-fr-sin]', $('#frDetail'))); // sinistros e apólices do carro (public/sinistros.js)
+  window.ptOwnerBox?.(v, $('[data-fr-owner]', $('#frDetail')), fr.meta.can_edit); // proprietário/investidor do carro (public/portais.js)
   window.clVehicleBox?.(v, $('[data-fr-comb]', $('#frDetail'))); // últimos abastecimentos e consumo (public/combustivel.js)
   api(`/api/frota/veiculos/${v.id}/vistorias`).then(({ list }) => {
     const box = $('[data-fr-insps]', $('#frDetail')); if (!box) return;

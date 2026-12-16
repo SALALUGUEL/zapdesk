@@ -151,12 +151,26 @@ export function recordsFor(audience, doc) {
   }
   const cust = db.prepare('SELECT id, name, phone, email FROM customers WHERE company_id = ? AND doc = ? AND anonymized_at IS NULL').get(COMPANY, doc);
   const reqs = db.prepare("SELECT name, phone, email, customer_id FROM portal_requests WHERE company_id = ? AND audience = 'cliente' AND doc = ? ORDER BY created_at DESC LIMIT 20").all(COMPANY, doc);
-  if (!cust && !reqs.length) return null;
+  if (!cust && !reqs.length) {
+    // M19: motorista autorizado por um cliente de frota (acesso liberado, com WhatsApp) entra com o próprio CPF
+    const drv = driverGrant(doc);
+    return drv ? { name: drv.name, phone: normPhone(drv.phone), email: null, customer_id: null, supplier_id: null } : null;
+  }
   const fromReqs = (k) => reqs.find((r) => r[k])?.[k] || null;
   return {
     name: cust?.name || fromReqs('name'), phone: normPhone(cust?.phone) || fromReqs('phone'), email: cust?.email || fromReqs('email'),
     customer_id: cust?.id || fromReqs('customer_id'), supplier_id: null,
   };
+}
+
+/** Liberação ativa de motorista (portais M19, migração 058) para este CPF: o cliente de frota liberou e o perfil "frota" está ativo. */
+function driverGrant(doc) {
+  if (!isCpf(doc) || !hasColumn('customer_drivers', 'portal_access')) return null;
+  return db.prepare(`SELECT d.name, d.phone FROM customer_drivers d
+      JOIN customers c ON c.id = d.customer_id AND c.company_id = d.company_id AND c.anonymized_at IS NULL
+      JOIN portal_profiles p ON p.company_id = d.company_id AND p.kind = 'frota' AND p.customer_id = d.customer_id AND p.active = 1
+    WHERE d.company_id = ? AND d.cpf = ? AND d.active = 1 AND d.portal_access = 1 AND d.phone IS NOT NULL
+    ORDER BY d.portal_granted_at DESC LIMIT 1`).get(COMPANY, doc) || null;
 }
 
 /**

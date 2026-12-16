@@ -704,6 +704,16 @@ export function receiptPrintPage(cid, actor, id) {
   return page('recibo', r, { banner: `<div class="ft-bar"><button onclick="print()">🖨️ Imprimir / salvar PDF</button><span>Recibo nº ${esc(r.number)}</span>${warn}</div>` });
 }
 
+/** Página da fatura/recibo para o cliente na Minha conta (M19). Quem chama já conferiu que o documento é do cliente e está visível. */
+export function publicPrintPage(cid, kind, id) {
+  if (kind === 'fatura') {
+    const x = invoiceRow(cid, id);
+    return page('fatura', x, { banner: `<div class="ft-bar"><button onclick="print()">🖨️ Imprimir / salvar PDF</button><span>Fatura nº ${esc(x.number)}</span></div>` });
+  }
+  const r = receiptRow(cid, id);
+  return page('recibo', r, { banner: `<div class="ft-bar"><button onclick="print()">🖨️ Imprimir / salvar PDF</button><span>Recibo nº ${esc(r.number)}</span></div>` });
+}
+
 // ---------- resumo ----------
 function totals(cid, entityId = null) {
   const t = today();

@@ -437,3 +437,25 @@ nav.menu a { white-space: nowrap; }
 .fin-acoes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .fin-acoes .btn { padding: 8px 14px; font-size: .95rem; }
 @media (max-width: 560px) { .fin-linha { flex-direction: column; } .fin-valor { align-items: flex-start; flex-direction: row; } .fin-acoes .btn { flex: 1; text-align: center; } }
+
+/* Portais M19: Minha frota, Motorista e Meus carros */
+.pt-acoes { flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; }
+.pt-relatorio { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: .95rem; }
+.pt-relatorio label { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 0; text-transform: none; letter-spacing: 0; font-weight: 600; }
+.pt-relatorio input { width: 160px; display: inline-block; padding: 6px 8px; margin: 0; }
+.pt-subabas { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
+.pt-subabas button { font: inherit; font-weight: 600; font-size: 14px; border: 1px solid #e0ddd5; background: #fff; border-radius: 99px; padding: 6px 12px; cursor: pointer; color: var(--cinza); }
+.pt-subabas button[aria-selected="true"] { background: var(--vermelho); border-color: var(--vermelho); color: #fff; }
+.pt-tabela-wrap { overflow-x: auto; margin-bottom: 14px; }
+.pt-tabela { width: 100%; border-collapse: collapse; background: #fff; font-size: .95rem; }
+.pt-tabela th, .pt-tabela td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #eee9e0; vertical-align: top; }
+.pt-tabela th { background: #f6f5f2; font-size: .85rem; color: var(--cinza); white-space: nowrap; }
+.pt-tabela small { color: var(--cinza); }
+.pt-tabela select { width: auto; padding: 4px 6px; }
+.pt-vencido td { background: #fff5f5; }
+.pt-inativo td { opacity: .55; }
+.pt-upload { cursor: pointer; }
+.pt-cartao { border: 1px solid #e7e4dd; border-radius: 12px; padding: 14px 16px; background: #fff; margin-bottom: 16px; }
+.pt-ocorrencia, .form-motorista { margin-top: 18px; }
+.pt-ocorrencia .campos, .form-motorista .campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.pt-ocorrencia .full { grid-column: 1 / -1; }

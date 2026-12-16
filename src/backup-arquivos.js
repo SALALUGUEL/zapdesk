@@ -40,6 +40,7 @@ export const FOLDERS = [
   { dir: 'compras', label: 'Cotações, notas fiscais (PDF/XML) e anexos de compras e estoque', cifrado: true },
   { dir: 'rh', label: 'Documentos dos colaboradores (ASO, CNH, contratos) e anexos de atestados e afastamentos', cifrado: true },
   { dir: 'juridico', label: 'Peças, decisões, procurações e comprovantes dos processos do Jurídico', cifrado: true },
+  { dir: 'portais', label: 'CNH dos motoristas enviadas pelos clientes de frota no site (Portais)', cifrado: true },
   { dir: 'fiscal', label: 'Comprovantes das guias de tributos pagas (Fiscal)', cifrado: true },
   { dir: 'media', label: 'Fotos, áudios e documentos das conversas do WhatsApp', cifrado: false },
 ];

@@ -534,6 +534,9 @@
           <button type="button" role="tab" data-aba="pedidos">📋 Meus pedidos</button>
           ${me.account.docs_enabled ? `<button type="button" role="tab" data-aba="documentos">📁 Documentos</button>` : ""}
           ${me.account.finance_enabled ? `<button type="button" role="tab" data-aba="financeiro">💰 Financeiro</button>` : ""}
+          ${me.portais?.frota ? `<button type="button" role="tab" data-aba="frota">🚚 Minha frota</button>` : ""}
+          ${me.portais?.motorista ? `<button type="button" role="tab" data-aba="motorista">🪪 Motorista</button>` : ""}
+          ${me.portais?.proprietario ? `<button type="button" role="tab" data-aba="proprietario">📈 Meus carros</button>` : ""}
           <button type="button" role="tab" data-aba="conta">👤 Minha conta</button>
         </div>
         <div class="aba-conteudo"></div>`;
@@ -542,6 +545,7 @@
       palco.querySelectorAll("[data-aba]").forEach((b) => (b.onclick = () => abrirAba(b.dataset.aba)));
       if (aba === "documentos" && !me.account.docs_enabled) aba = "pedidos";
       if (aba === "financeiro" && !me.account.finance_enabled) aba = "pedidos";
+      if (["frota", "motorista", "proprietario"].includes(aba) && !me.portais?.[aba]) aba = "pedidos";
       const pedido = q.get("p");
       abrirAba(aba);
       if (pedido) { history.replaceState(null, "", location.pathname); abrirPedido(pedido); }
@@ -554,6 +558,9 @@
       if (nome === "pedidos") abaPedidos(alvo);
       else if (nome === "documentos") abaDocumentos(alvo);
       else if (nome === "financeiro") abaFinanceiro(alvo);
+      else if (nome === "frota") abaFrota(alvo);
+      else if (nome === "motorista") abaMotorista(alvo);
+      else if (nome === "proprietario") abaProprietario(alvo);
       else abaConta(alvo);
     }
 
@@ -680,6 +687,201 @@
         catch { prompt("Copie o código Pix:", b.dataset.pix); }
       }));
       alvo.querySelectorAll("[data-arq]").forEach((b) => (b.onclick = () => baixarComSessao(`/me/finance/${encodeURIComponent(b.dataset.arq)}/file`, b.dataset.nome).catch((e) => alert(e.message.replace(/<[^>]+>/g, "")))));
+    }
+
+    // ---------- Portais M19: cliente de frota, motorista e proprietário (docs/PORTAIS.md no ZapDesk)
+    const brlP = (c) => ((c || 0) / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    const diaP = (s) => (s ? String(s).split("-").reverse().join("/") : "—");
+    const kmP = (n) => (n == null ? "—" : `${Number(n).toLocaleString("pt-BR")} km`);
+    const pct = (x) => `${Math.round((x || 0) * 100)}%`;
+    const tabela = (cab, linhas, vazio) => (linhas.length
+      ? `<div class="pt-tabela-wrap"><table class="pt-tabela"><thead><tr>${cab.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>${linhas.join("")}</tbody></table></div>`
+      : `<p class="vazio">${vazio}</p>`);
+    const erroEm = (alvo, e) => { alvo.innerHTML = `<div class="aviso erro" style="display:block">${e.message}</div>`; };
+    /** Abre a fatura/recibo (HTML para imprimir ou salvar em PDF) numa aba nova, com a sessão. */
+    async function abrirComSessao(caminho) {
+      const janela = window.open("", "_blank");
+      const s = sessao.ler();
+      const r = await fetch(API + caminho, { headers: s?.token ? { Authorization: `Bearer ${s.token}` } : {} });
+      if (!r.ok) { janela?.close(); const d = await r.json().catch(() => ({})); throw new Error(esc(d.error || "Não foi possível abrir.")); }
+      const url = URL.createObjectURL(new Blob([await r.text()], { type: "text/html" }));
+      if (janela) janela.location.href = url; else location.href = url;
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+
+    let frotaSub = "carros";
+    async function abaFrota(alvo) {
+      const subs = [["carros", "🚗 Carros"], ["contratos", "📄 Contratos"], ["faturas", "🧾 Faturas"], ["multas", "🚦 Multas"], ["pedagios", "🛣️ Pedágios"], ["agenda", "📅 Agenda"], ["motoristas", "🪪 Motoristas"], ["ocorrencias", "💥 Ocorrências"]];
+      alvo.innerHTML = `
+        <div class="aba-acoes pt-acoes">
+          <a class="btn btn-primario" href="cliente.html">+ Abrir solicitação</a>
+          <form class="pt-relatorio"><label>Relatório de uso: <input type="date" name="de"> a <input type="date" name="ate"></label> <button class="btn btn-contorno-escuro" type="submit">⬇️ CSV</button></form>
+        </div>
+        <div class="pt-subabas" role="tablist">${subs.map(([k, l]) => `<button type="button" data-sub="${k}" aria-selected="${k === frotaSub}">${l}</button>`).join("")}</div>
+        <div class="pt-sub"><p class="sub">Carregando…</p></div>`;
+      alvo.querySelectorAll("[data-sub]").forEach((b) => (b.onclick = () => { frotaSub = b.dataset.sub; abaFrota(alvo); }));
+      $(".pt-relatorio", alvo).addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        const f = ev.target; const qs = new URLSearchParams({ de: f.de.value, ate: f.ate.value });
+        baixarComSessao(`/me/frota/relatorio.csv?${qs}`, "uso-frota.csv").catch((e) => alert(e.message.replace(/<[^>]+>/g, "")));
+      });
+      const box = $(".pt-sub", alvo);
+      try {
+        if (frotaSub === "carros") {
+          const d = await chamar("/me/frota");
+          box.innerHTML = `
+            <div class="fin-resumo"><div><small>Carros com você</small><b>${d.counts.vehicles}</b></div><div><small>Motoristas</small><b>${d.counts.drivers}</b></div>
+              <div><small>Multas aguardando condutor</small><b>${d.counts.fines_open}</b></div><div><small>Faturas a pagar</small><b>${d.counts.invoices_open}</b></div></div>
+            ${tabela(["Placa", "Veículo", "Desde", "Devolução prevista", "Km", "Próxima revisão", "Motoristas"], d.vehicles.map((v) => `<tr>
+              <td><b>${esc(v.plate)}</b></td><td>${esc(v.model)} ${v.year || ""}${v.color ? ` · ${esc(v.color)}` : ""}</td><td>${diaP(v.start_date)}</td><td>${diaP(v.end_date)}</td><td>${kmP(v.km)}</td>
+              <td>${v.next_revision ? `${v.next_revision.km != null ? kmP(v.next_revision.km) : ""} ${v.next_revision.date ? diaP(v.next_revision.date) : ""}` : "—"}${v.alerts.map((a) => `<br><em class="fin-alerta">${esc(a.text)}</em>`).join("")}</td>
+              <td>${v.drivers.map(esc).join(", ") || "—"}</td></tr>`), "Nenhum carro com a sua empresa agora.")}`;
+        } else if (frotaSub === "contratos") {
+          const d = await chamar("/me/frota/contratos");
+          box.innerHTML = tabela(["Contrato", "Veículo", "Período", "Valor", "Situação"], d.list.map((k) => `<tr>
+            <td><b>${esc(k.number)}</b>${k.is_renewal ? ` <small>(renovação ${k.renewal_seq})</small>` : ""}</td><td>${esc(k.vehicle || "—")}</td><td>${diaP(k.start_date)} a ${diaP(k.end_date)}</td>
+            <td>${brlP(k.total_cents)}</td><td>${esc(k.status_label)}${k.renewal_hint ? `<br><em class="fin-alerta">${esc(k.renewal_hint)}</em>` : ""}</td></tr>`), "Nenhum contrato encontrado.");
+        } else if (frotaSub === "faturas") {
+          const d = await chamar("/me/frota/faturas");
+          box.innerHTML = `<h3>Faturas</h3>${tabela(["Nº", "Emissão", "Vencimento", "Valor", "Recebido", "Situação", ""], d.invoices.map((i) => `<tr class="${i.overdue ? "pt-vencido" : ""}">
+              <td><b>${esc(i.number)}</b>${i.plate ? `<br><small>${esc(i.plate)}</small>` : ""}</td><td>${diaP(i.issue_date)}</td><td>${diaP(i.due_date)}</td><td>${brlP(i.total_cents)}</td><td>${brlP(i.received_cents)}</td>
+              <td>${esc(i.status_label)}</td><td><button type="button" class="btn btn-contorno-escuro" data-fat="${i.id}">Abrir</button></td></tr>`), "Nenhuma fatura disponível.")}
+            <h3>Recibos</h3>${tabela(["Nº", "Fatura", "Pago em", "Valor", ""], d.receipts.map((r) => `<tr><td><b>${esc(r.number)}</b></td><td>${esc(r.invoice_number || "—")}</td><td>${diaP(r.paid_at)}</td><td>${brlP(r.amount_cents)}</td>
+              <td><button type="button" class="btn btn-contorno-escuro" data-rec="${r.id}">Abrir</button></td></tr>`), "Nenhum recibo.")}
+            <p class="sub">Boletos, Pix e demais cobranças ficam na aba 💰 Financeiro.</p>`;
+          box.querySelectorAll("[data-fat]").forEach((b) => (b.onclick = () => abrirComSessao(`/me/frota/faturas/${b.dataset.fat}/imprimir`).catch((e) => alert(e.message))));
+          box.querySelectorAll("[data-rec]").forEach((b) => (b.onclick = () => abrirComSessao(`/me/frota/recibos/${b.dataset.rec}/imprimir`).catch((e) => alert(e.message))));
+        } else if (frotaSub === "multas") {
+          const d = await chamar("/me/frota/multas");
+          box.innerHTML = tabela(["Placa", "Data", "Infração", "Valor", "Situação", "Condutor"], d.list.map((f) => `<tr>
+            <td><b>${esc(f.plate)}</b></td><td>${diaP(f.infraction_date)}${f.infraction_time ? ` ${esc(f.infraction_time)}` : ""}</td><td>${esc(f.description || "—")}${f.place ? `<br><small>${esc(f.place)}</small>` : ""}${f.ait ? `<br><small>AIT ${esc(f.ait)}</small>` : ""}</td>
+            <td>${brlP(f.amount_cents)}${f.charge_label ? `<br><small>${esc(f.charge_label)}${f.charged_cents != null ? `: ${brlP(f.charged_cents)}` : ""}</small>` : ""}</td>
+            <td>${esc(f.status_label)}${f.indication_due ? `<br><em class="fin-alerta">Indicar o condutor até ${diaP(f.indication_due)}</em>` : ""}${f.protocol ? `<br><small>Solicitação ${esc(f.protocol)}</small>` : ""}</td>
+            <td>${esc(f.driver_name || "—")}</td></tr>`), "Nenhuma multa atribuída à sua empresa.") + `<p class="sub">Para indicar o condutor, responda a solicitação da multa em 📋 Meus pedidos.</p>`;
+        } else if (frotaSub === "pedagios") {
+          const d = await chamar("/me/frota/pedagios");
+          box.innerHTML = `<div class="fin-resumo"><div><small>Total repassado</small><b>${brlP(d.total_cents)}</b></div></div>` + tabela(["Placa", "Data", "Praça", "Valor", "Cobrança"], d.list.map((t) => `<tr>
+            <td><b>${esc(t.plate)}</b></td><td>${diaP(t.date)}${t.time ? ` ${esc(t.time)}` : ""}</td><td>${esc(t.plaza || "—")}</td><td>${brlP(t.amount_cents)}</td><td>${esc(t.fin_status_label)}</td></tr>`), "Nenhum pedágio repassado.");
+        } else if (frotaSub === "agenda") {
+          const d = await chamar("/me/frota/agenda");
+          box.innerHTML = tabela(["Data", "O quê", "Placa", "Situação"], d.items.map((x) => `<tr class="${x.status === "atrasada" ? "pt-vencido" : ""}">
+            <td>${diaP(x.date)}${x.time ? ` ${esc(x.time)}` : ""}</td><td>${esc(x.label)}${x.place ? `<br><small>${esc(x.place)}</small>` : ""}</td><td>${esc(x.plate || "—")}</td><td>${esc(x.status)}</td></tr>`), "Nada agendado para os seus carros.");
+        } else if (frotaSub === "ocorrencias") {
+          const d = await chamar("/me/frota/ocorrencias");
+          box.innerHTML = tabela(["Protocolo", "Quando", "Placa", "Motorista", "Resumo", "Situação"], d.list.map((x) => `<tr>
+            <td><b>${esc(x.protocol)}</b></td><td>${quando(x.created_at)}</td><td>${esc(x.plate || "—")}</td><td>${esc(x.driver || "—")}</td><td>${esc(x.summary || "")}</td><td>${esc(x.status_label)}</td></tr>`), "Nenhuma ocorrência comunicada pelos seus motoristas.");
+        } else {
+          await abaMotoristas(box);
+        }
+      } catch (e) { erroEm(box, e); }
+    }
+
+    async function abaMotoristas(box) {
+      const d = await chamar("/me/frota/motoristas");
+      const opcoes = (sel) => `<option value="">— nenhum —</option>${d.vehicles.map((v) => `<option value="${v.vehicle_id}"${sel === v.vehicle_id ? " selected" : ""}>${esc(v.plate)}</option>`).join("")}`;
+      box.innerHTML = `
+        <p class="sub">Cadastre quem dirige os carros da sua empresa. Com o <b>acesso liberado</b>, o motorista entra nesta página com o próprio CPF (o código vai para o WhatsApp informado) e vê só o carro atribuído a ele. Você pode revogar a qualquer momento.</p>
+        ${tabela(["Motorista", "CNH", "WhatsApp", "Carro", "Acesso ao site", ""], d.list.map((m) => `<tr class="${m.active ? "" : "pt-inativo"}">
+          <td><b>${esc(m.name)}</b><br><small>CPF ${esc(MASCARA.doc(m.cpf || ""))}</small></td>
+          <td>${esc([m.cnh_number, m.cnh_category].filter(Boolean).join(" ") || "—")}${m.cnh_expires ? `<br><small>validade ${diaP(m.cnh_expires)}</small>` : ""}${m.cnh_expired ? `<br><em class="fin-alerta">CNH vencida</em>` : ""}
+            <br>${m.has_doc ? `<button type="button" class="voltar" data-cnh-ver="${m.id}" data-nome="${esc(m.doc_name || "cnh")}">📄 ver CNH</button> · ` : ""}<label class="voltar pt-upload">📎 ${m.has_doc ? "trocar" : "enviar"} CNH<input type="file" accept="image/*,application/pdf" data-cnh="${m.id}" hidden></label></td>
+          <td>${esc(m.phone ? MASCARA.phone(String(m.phone).replace(/^55/, "")) : "—")}</td>
+          <td>${m.active ? `<select data-carro="${m.id}">${opcoes(m.vehicle?.id)}</select>` : "—"}</td>
+          <td>${m.active ? (m.portal_access ? `✅ liberado <button type="button" class="btn btn-contorno-escuro" data-acesso="${m.id}" data-v="0">Revogar</button>` : `<button type="button" class="btn btn-primario" data-acesso="${m.id}" data-v="1">Liberar</button>`) : "inativo"}</td>
+          <td><button type="button" class="voltar" data-ativo="${m.id}" data-v="${m.active ? 0 : 1}">${m.active ? "Desativar" : "Reativar"}</button></td></tr>`), "Nenhum motorista cadastrado.")}
+        <form class="form-motorista">
+          <h3>Novo motorista</h3>
+          <div class="campos">
+            <div><label for="m-nome">Nome completo</label><input id="m-nome" name="name" required maxlength="160"></div>
+            <div><label for="m-cpf">CPF</label><input id="m-cpf" name="cpf" inputmode="numeric" data-mascara="doc" required></div>
+            <div><label for="m-tel">WhatsApp</label><input id="m-tel" name="phone" type="tel" data-mascara="phone" placeholder="(65) 99999-9999"></div>
+            <div><label for="m-cnh">Nº da CNH</label><input id="m-cnh" name="cnh_number" inputmode="numeric"></div>
+            <div><label for="m-cat">Categoria</label><input id="m-cat" name="cnh_category" maxlength="5"></div>
+            <div><label for="m-val">Validade da CNH</label><input id="m-val" name="cnh_expires" type="date"></div>
+          </div>
+          <button class="btn btn-primario" type="submit">Cadastrar motorista</button>
+          <div class="aviso" role="status" aria-live="polite"></div>
+        </form>`;
+      ligarMascaras(box);
+      const refaz = () => abaMotoristas(box).catch((e) => erroEm(box, e));
+      const acao = (fn) => async (ev) => { try { await fn(ev); refaz(); } catch (e) { alert(e.message.replace(/<[^>]+>/g, "")); refaz(); } };
+      box.querySelectorAll("[data-acesso]").forEach((b) => (b.onclick = acao(() => {
+        if (b.dataset.v === "1" && !confirm("Liberar o acesso deste motorista ao site? Ele verá o carro atribuído e poderá comunicar ocorrências.")) throw new Error("Cancelado.");
+        return chamar(`/me/frota/motoristas/${b.dataset.acesso}/acesso`, json({ grant: b.dataset.v === "1" }));
+      })));
+      box.querySelectorAll("[data-ativo]").forEach((b) => (b.onclick = acao(() => chamar(`/me/frota/motoristas/${b.dataset.ativo}/ativo`, json({ active: b.dataset.v === "1" })))));
+      box.querySelectorAll("[data-carro]").forEach((s) => (s.onchange = acao(() => chamar(`/me/frota/motoristas/${s.dataset.carro}/carro`, json({ vehicle_id: s.value || null })))));
+      box.querySelectorAll("[data-cnh]").forEach((i) => (i.onchange = acao(() => { const fd = new FormData(); fd.append("file", i.files[0]); return chamar(`/me/frota/motoristas/${i.dataset.cnh}/cnh`, { method: "POST", body: fd }); })));
+      box.querySelectorAll("[data-cnh-ver]").forEach((b) => (b.onclick = () => baixarComSessao(`/me/frota/motoristas/${b.dataset.cnhVer}/cnh`, b.dataset.nome).catch((e) => alert(e.message.replace(/<[^>]+>/g, "")))));
+      const f = $(".form-motorista", box);
+      f.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const aviso = $(".aviso", f);
+        try { await chamar("/me/frota/motoristas", json(Object.fromEntries(new FormData(f)))); refaz(); }
+        catch (e) { aviso.className = "aviso erro"; aviso.innerHTML = e.message; }
+      });
+    }
+
+    async function abaMotorista(alvo) {
+      alvo.innerHTML = `<p class="sub">Carregando…</p>`;
+      let d;
+      try { d = await chamar("/me/motorista"); } catch (e) { erroEm(alvo, e); return; }
+      alvo.innerHTML = d.assignments.map((g) => `
+        <div class="pt-cartao">
+          <h3>${esc(g.client)}</h3>
+          ${g.cnh_expired ? `<div class="aviso erro" style="display:block">Sua CNH cadastrada está vencida (${diaP(g.cnh_expires)}). Avise a sua empresa.</div>` : ""}
+          ${g.vehicle ? `<dl class="dados"><dt>Carro</dt><dd><b>${esc(g.vehicle.plate)}</b> · ${esc(g.vehicle.model)} ${g.vehicle.year || ""}${g.vehicle.color ? ` · ${esc(g.vehicle.color)}` : ""}</dd>
+              <dt>Km registrado</dt><dd>${kmP(g.vehicle.km)}</dd><dt>Devolução prevista</dt><dd>${diaP(g.vehicle.end_date)}</dd>
+              <dt>Próxima revisão</dt><dd>${g.vehicle.next_revision ? `${g.vehicle.next_revision.km != null ? kmP(g.vehicle.next_revision.km) : ""} ${g.vehicle.next_revision.date ? diaP(g.vehicle.next_revision.date) : ""}` : "—"}</dd></dl>
+            <h4>Vistorias deste carro</h4>${tabela(["Quando", "Tipo", "Km", "Combustível", "Observações"], g.inspections.map((i) => `<tr><td>${quando(i.created_at)}</td><td>${esc(i.kind)}</td><td>${kmP(i.km)}</td><td>${esc(i.fuel || "—")}</td><td>${i.observations || "OK"}</td></tr>`), "Nenhuma vistoria registrada nesta locação.")}
+            <h4>Agenda do carro</h4>${tabela(["Data", "O quê", "Situação"], g.agenda.map((x) => `<tr><td>${diaP(x.date)}${x.time ? ` ${esc(x.time)}` : ""}</td><td>${esc(x.label)}</td><td>${esc(x.status)}</td></tr>`), "Nada agendado.")}`
+            : `<p class="vazio">Nenhum carro atribuído a você agora. A sua empresa escolhe o carro na lista de motoristas.</p>`}
+        </div>`).join("") + `
+        <form class="pt-ocorrencia">
+          <h3>💥 Comunicar uma ocorrência</h3>
+          <p class="sub">Batida, arranhão, vidro, furto ou roubo do carro que está com você. Vira uma solicitação para a equipe da SAL analisar. Em emergência com vítima, ligue 190/193 antes de tudo.</p>
+          ${d.assignments.length > 1 ? `<label>Empresa<select name="driver_id">${d.assignments.map((g) => `<option value="${g.driver_id}">${esc(g.client)}</option>`).join("")}</select></label>` : `<input type="hidden" name="driver_id" value="${d.assignments[0]?.driver_id || ""}">`}
+          <div class="campos">
+            <div><label for="o-quando">Quando aconteceu</label><input id="o-quando" type="datetime-local" name="when" required></div>
+            <div><label for="o-local">Local</label><input id="o-local" name="location" required maxlength="300"></div>
+            <div><label for="o-tipo">Tipo</label><select id="o-tipo" name="kind" required><option value="">Escolha…</option>${d.incident_types.map((o) => `<option>${esc(o)}</option>`).join("")}</select></div>
+            <div><label>Há outro veículo ou pessoa envolvida?</label><div class="opcoes"><label class="chip"><input type="radio" name="third_party" value="sim" required> Sim</label><label class="chip"><input type="radio" name="third_party" value="nao"> Não</label></div></div>
+            <div class="full"><label for="o-terc">Dados do terceiro (nome, telefone, placa, seguradora)</label><textarea id="o-terc" name="third_party_info" maxlength="800"></textarea></div>
+            <div><label for="o-bo">Nº do Boletim de Ocorrência</label><input id="o-bo" name="bo" maxlength="40"></div>
+            <div class="full"><label for="o-det">Como aconteceu</label><textarea id="o-det" name="details" required maxlength="2900"></textarea></div>
+            <div class="full"><label for="o-fotos">Fotos (até 6, foto ou PDF)</label><input id="o-fotos" type="file" name="files" multiple accept="image/*,application/pdf"></div>
+          </div>
+          <button class="btn btn-primario" type="submit">Enviar para a SAL</button>
+          <div class="aviso" role="status" aria-live="polite"></div>
+        </form>`;
+      const f = $(".pt-ocorrencia", alvo);
+      f.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const aviso = $(".aviso", f); const b = f.querySelector('button[type="submit"]');
+        b.disabled = true;
+        try { const r = await chamar("/me/motorista/ocorrencia", { method: "POST", body: new FormData(f) }); f.reset(); aviso.className = "aviso ok"; aviso.innerHTML = `✓ Ocorrência enviada. Protocolo <b>${esc(r.protocol)}</b>: acompanhe em 📋 Meus pedidos.`; }
+        catch (e) { aviso.className = "aviso erro"; aviso.innerHTML = e.message; } finally { b.disabled = false; }
+      });
+    }
+
+    let periodoProp = "90";
+    async function abaProprietario(alvo) {
+      alvo.innerHTML = `<p class="sub">Carregando…</p>`;
+      let d;
+      try { d = await chamar(`/me/proprietario?periodo=${encodeURIComponent(periodoProp)}`); } catch (e) { erroEm(alvo, e); return; }
+      const P = { 30: "30 dias", 90: "90 dias", 180: "180 dias", 365: "12 meses", ano: "Este ano", mes: "Este mês" };
+      alvo.innerHTML = `
+        <div class="aba-acoes"><label>Período <select data-periodo>${Object.entries(P).map(([k, l]) => `<option value="${k}"${k === periodoProp ? " selected" : ""}>${l}</option>`).join("")}</select></label></div>
+        <p class="sub">${diaP(d.from)} a ${diaP(d.to)}</p>
+        <div class="fin-resumo"><div><small>Carros</small><b>${d.totals.vehicles}</b></div><div><small>Ocupação</small><b>${pct(d.totals.occupancy)}</b></div>
+          <div><small>Receita bruta</small><b>${brlP(d.totals.revenue_cents)}</b></div><div><small>Custos</small><b>${brlP(d.totals.costs_cents)}</b></div>
+          <div class="${d.totals.result_cents < 0 ? "fin-vencido" : ""}"><small>Resultado</small><b>${brlP(d.totals.result_cents)}</b></div></div>
+        ${tabela(["Carro", "Ocupação", "Receita bruta", "Manutenção", "Combustível / pedágio", "Outros custos", "Resultado"], d.list.map((v) => `<tr>
+          <td><b>${esc(v.plate)}</b><br><small>${esc(v.model)} ${v.year || ""} · ${esc(v.status_label)}${v.owner_since ? ` · parceria desde ${diaP(v.owner_since)}` : ""}</small></td>
+          <td>${pct(v.occupancy)}<br><small>${v.rented_days} de ${v.active_days} dias</small></td><td>${brlP(v.revenue_cents)}</td><td>${brlP(v.costs.maintenance_cents)}</td>
+          <td>${brlP(v.costs.fuel_cents + v.costs.tolls_cents)}</td><td>${brlP(v.costs.supplier_cents + v.costs.fines_cents + v.costs.fixed_cents)}</td><td><b>${brlP(v.result_cents)}</b></td></tr>`), "Nenhum dado no período.")}
+        <div class="aviso" style="display:block">ℹ️ ${esc(d.repasse.note)}</div>`;
+      $("[data-periodo]", alvo).onchange = (e) => { periodoProp = e.target.value; abaProprietario(alvo); };
     }
 
     function abaConta(alvo) {

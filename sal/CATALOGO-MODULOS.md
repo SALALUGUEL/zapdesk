@@ -229,8 +229,10 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | SAL DOCS | Documentos criptografados com aprovação e Dropbox | ✅ | LION DOCS + pastas do Dropbox |
 | SAL CONNECT | Hub de mensagens (WhatsApp, site, e-mail) | 🟡 | WhatsApp e chat do site; e-mail só para enviar |
 | SAL CLIENT | Portal do cliente (pedidos, documentos, financeiro) | ✅ | site Minha conta |
-| SAL FLEET CLIENT | Portal da empresa cliente de frota (veículos, condutores, multas, faturas) | ⬜ | |
-| SAL DRIVER | App/portal do motorista (checklist, ocorrências) | ⬜ | |
-| SAL OWNER | Portal do proprietário/investidor do veículo | ⬜ | |
+| SAL FLEET CLIENT | Portal da empresa cliente de frota (veículos, condutores, multas, faturas) | ✅ | src/portal/portais.js (migração 058), aba 🚚 Minha frota no site; test/portais.test.js (isolamento entre clientes, faturas/pedágios ocultos fora); Playwright |
+| SAL FLEET CLIENT | Contratos e renovações, agenda de entregas/retiradas/manutenções e relatório de uso CSV | ✅ | src/portal/portais.js; test/portais.test.js (CSV e agenda só do próprio cliente); Playwright |
+| SAL FLEET CLIENT | Motoristas cadastrados pelo cliente (CNH cifrada) com liberar/revogar acesso ao site | ✅ | customer_drivers + migração 058; test/portais.test.js (libera, revoga, outro cliente não mexe, arquivo cifrado) |
+| SAL DRIVER | App/portal do motorista (checklist, ocorrências) | ✅ | aba 🪪 Motorista (carro atribuído, vistorias, agenda; ocorrência vira solicitação para a equipe); test/portais.test.js (não cria sinistro); Playwright. Motoristas da logística (colaboradores) ficam no ZapDesk |
+| SAL OWNER | Portal do proprietário/investidor do veículo | 🟡 | aba 📈 Meus carros: rentabilidade só dos próprios carros desde o início da parceria (test/portais.test.js, Playwright). Falta o repasse: regras da parceria não definidas (P-19) |
 | SAL PARTNER | Portal do fornecedor/parceiro | ✅ | site Minha conta (fornecedor) |
 | SAL EXECUTIVE | Visão executiva no celular | 🟡 | Painel do gestor (responsivo) e resumo diário no WhatsApp |

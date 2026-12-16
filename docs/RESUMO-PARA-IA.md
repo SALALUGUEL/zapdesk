@@ -120,6 +120,12 @@ Prioridade: alta / média / baixa
   - Para o fornecedor, aparece o que a SAL tem a pagar a ele.
 - **👤 Minha conta:** dados cadastrais e criação/troca de senha.
 
+**Portais de frota, motorista e proprietário (M19, docs/PORTAIS.md):** abas extras na mesma Minha conta, com o mesmo login. Não existe login separado.
+- **🚚 Minha frota** (cliente de frota): aparece quando a equipe liga o perfil "Cliente de frota" no cadastro do CRM com o mesmo CPF/CNPJ. Mostra os carros com o cliente agora, contratos e renovações, faturas e recibos (só as faturas com cobrança **visível** no Financeiro), multas atribuídas (as ainda "Recebida" ficam de fora), pedágios repassados com conta a receber visível, agenda (devoluções, entregas/retiradas, manutenções), ocorrências dos motoristas e relatório de uso em CSV. O cliente cadastra os próprios motoristas (os condutores do CRM), envia a CNH (cifrada), atribui um carro e **libera ou revoga** o acesso de cada um pelo CPF.
+- **🪪 Motorista:** entra com o próprio CPF quando a empresa liberou (o código vai para o WhatsApp informado). Vê só o carro atribuído, enquanto está com a empresa, as vistorias e a agenda do carro, e comunica ocorrências, que viram solicitação "Avaria, batida ou sinistro" para a equipe analisar. Não cria sinistro nem decide nada. Motoristas da logística (colaboradores) usam o ZapDesk, não este portal.
+- **📈 Meus carros** (proprietário/investidor): a equipe liga o carro ao proprietário na Frota e liga o perfil no CRM. Ele vê ocupação, receita bruta e custos só dos próprios carros (Rentabilidade da Frota), a partir do início da parceria. **Repasse a definir (P-19):** não há regra de percentual cadastrada; nada é inventado.
+- Isolamento: tudo é filtrado pela conta logada (documento da conta, CPF do motorista com liberação ativa, carros do proprietário). Perfil desligado ou acesso revogado corta na hora.
+
 ---
 
 ## 4. O ZAPDESK (sistema da equipe)
@@ -484,6 +490,7 @@ Detalhes em docs/COMPLIANCE.md.
 | Permissão | Quem tem |
 |---|---|
 | Atendimento, CRM, solicitações, ver frota | Todo atendente |
+| Portais do site (ligar cliente de frota/proprietário, liberar motorista) | Quem edita o CRM (`crm.editar`); proprietário do carro: quem edita a frota (`frota.editar`). Só pessoas, nunca robô |
 | Aprova reservas (inclui conferir documentos, emitir contrato, liberar pagamento e ver o painel executivo) | Admin e quem for marcado em Usuários |
 | Aprova fornecedores | Admin e quem for marcado |
 | Edita frota | Admin e quem for marcado |
