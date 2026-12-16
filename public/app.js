@@ -3041,6 +3041,7 @@ async function loadDash() {
       ${o?.financeiro?.a_pagar ? dashKpi('Fornecedores: a pagar', money(o.financeiro.a_pagar_cents), `<small class="kpi-sub">${o.financeiro.pagar_vencido} vencido(s): ${money(o.financeiro.pagar_vencido_cents)}</small>`, o.financeiro.pagar_vencido ? 'alert' : '') : ''}
       ${o?.licitacoes?.atrasado_cents ? dashKpi('Órgãos públicos: pagamento atrasado', money(o.licitacoes.atrasado_cents), '', 'alert') : ''}
       ${o?.frota?.multas_prazo ? dashKpi('Multas com prazo de indicação em até 7 dias', o.frota.multas_prazo, '', 'alert') : ''}
+      ${o?.tarefas ? dashKpi('Tarefas da equipe', o.tarefas.abertas, `<small class="kpi-sub">${o.tarefas.atrasadas} atrasada(s) · ${o.tarefas.sem_responsavel} sem responsável · ${o.tarefas.concluidas_periodo} concluída(s) no período</small>`, o.tarefas.atrasadas ? 'alert' : '') : ''}
       ${o?.frota ? dashKpi('Frota: pendências', o.frota.pendencias, `<small class="kpi-sub">${o.frota.revisoes} revisões · ${o.frota.documentos} IPVA/licenc./seguro · ${o.frota.devolucoes_atrasadas} devoluções atrasadas</small>`, o.frota.pendencias ? 'alert' : '') : ''}
     </div>
     <h4 class="dash-h">Vendas no período</h4>
@@ -3325,6 +3326,7 @@ async function loadResvContract(d) {
       ${k.intact === false ? '<small class="error">ATENÇÃO: o texto não confere com o código de verificação.</small>' : ''}
       <div class="com-dec">
         <button type="button" class="btn small" data-ct-open="${k.id}">👁️ Ver / imprimir</button>
+        <button type="button" class="btn small" data-tk-new data-tk-type="contrato" data-tk-ref="${esc(k.number)}" data-tk-title="Contrato ${esc(k.number)}: ">📋 Tarefa</button>
         ${can && k.status === 'emitido' && !k.outdated ? `${d.chat_id ? `<button type="button" class="btn small primary" data-ct-send="${k.id}">📲 Enviar para aceite</button>` : ''}
           <button type="button" class="btn small" data-ct-link="${k.id}">🔗 Copiar link de aceite</button>
           <label class="btn small">✍️ Assinado em papel<input type="file" accept="image/*,application/pdf" data-ct-signed="${k.id}" hidden></label>` : ''}
@@ -3767,6 +3769,7 @@ async function openCrmDetail(id) {
   $('#crmDetail').innerHTML = `
     <div class="com-d-head"><button type="button" class="btn small" id="cdcBack">← Clientes</button>
       <h3>${esc(d.name)} <span class="bc-st ${CRM_ST[d.stage] || ''}">${esc(crm.meta.stages[d.stage] || d.stage)}</span></h3>
+      <button type="button" class="btn small" data-tk-new data-tk-type="cliente" data-tk-ref="${esc(d.doc ? fmtDocJs(d.doc) : d.name)}" data-tk-title="${esc(d.name)}: ">📋 Criar tarefa</button>
       <span class="muted">${d.type === 'pj' ? 'Empresa' : 'Pessoa física'} · desde ${new Date(d.created_at * 1000).toLocaleDateString('pt-BR')}${d.source ? ` · origem: ${esc(d.source)}` : ''}</span></div>
     ${d.duplicates.length && !anon ? `<div class="com-edit-banner">⚠️ Possível cadastro repetido: ${d.duplicates.map((x) => `<b>${esc(x.name)}</b> ${esc(fmtDocJs(x.doc) || fmtPhoneJs(x.phone) || x.email || '')} <button type="button" class="btn small" data-merge="${x.id}">Unir a este</button>`).join(' · ')}</div>` : ''}
     <div class="com-d-grid">
@@ -4696,7 +4699,7 @@ function renderFrotaVehicle() {
       ${info('Gasto com manutenção', money(v.cost_total_cents))}
     </div>
     ${v.notes ? `<p class="small-note" style="white-space:pre-wrap">${esc(v.notes)}</p>` : ''}
-    ${ed ? `<p class="fr-actions"><button type="button" class="btn" data-fr-edit>✏️ Editar dados</button></p>` : ''}
+    <p class="fr-actions">${ed ? '<button type="button" class="btn" data-fr-edit>✏️ Editar dados</button> ' : ''}<button type="button" class="btn" data-tk-new data-tk-type="placa" data-tk-ref="${esc(v.plate)}" data-tk-title="${esc(v.plate)}: ">📋 Criar tarefa</button></p>
 
     <h4 class="dash-h">Com quem está</h4>
     ${open ? `<p>${open.kind === 'reserva' ? '📌 Reservado para' : '🔑 Está com'} <b>${esc(open.customer_name || '—')}</b> (${esc(open.kind_label)}) desde ${frD(open.start_date)}${open.end_date ? `, devolução prevista ${frD(open.end_date)}` : ''}${open.km_out != null ? ` · saiu com ${frKm(open.km_out)}` : ''}${open.contract_ref ? ` · contrato ${esc(open.contract_ref)}` : ''}</p>` : '<p class="muted">Está na locadora.</p>'}

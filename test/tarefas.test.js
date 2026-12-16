@@ -83,3 +83,41 @@ test('resumo e filtros (atrasadas, vínculo por placa, busca)', () => {
   const first = t.listTasks(1, admin, { scope: 'todas', status: 'abertas' })[0];
   assert.equal(first.priority, 'alta', 'prioridade mais alta primeiro');
 });
+
+test('recorrente: ao concluir nasce a próxima (uma vez só), pulando prazos já vencidos', () => {
+  assert.equal(t.nextDue('2026-01-31', 'mensal'), '2026-02-28');
+  assert.equal(t.nextDue('2026-12-31', 'mensal'), '2027-01-31');
+  assert.equal(t.nextDue('2024-02-29', 'anual'), '2025-02-28');
+  assert.equal(t.nextDue('2026-12-30', 'semanal'), '2027-01-06');
+  assert.throws(() => t.createTask(1, admin, { title: 'Conferir caixa', recurrence: 'diaria' }), { code: 'RECORRENCIA' }, 'sem prazo');
+  assert.throws(() => t.createTask(1, admin, { title: 'Conferir caixa', recurrence: 'xx', due_date: '2030-01-01' }), { code: 'RECORRENCIA' });
+  const futuro = t.createTask(1, admin, { title: 'Conferir caixa', recurrence: 'semanal', due_date: '2099-01-05', assignee_id: 2 });
+  t.updateTask(1, admin, futuro.id, { status: 'concluida' });
+  const next = db.prepare('SELECT * FROM tasks WHERE parent_id = ?').get(futuro.id);
+  assert.equal(next.due_date, '2099-01-12');
+  assert.equal(next.assignee_id, 2);
+  assert.equal(next.status, 'aberta');
+  t.updateTask(1, admin, futuro.id, { status: 'andamento' });
+  t.updateTask(1, admin, futuro.id, { status: 'concluida' });
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM tasks WHERE parent_id = ?').get(futuro.id).n, 1, 'não duplica');
+  const velha = t.createTask(1, admin, { title: 'Ronda diária', recurrence: 'diaria', due_date: '2020-01-01' });
+  t.updateTask(1, admin, velha.id, { status: 'concluida' });
+  assert.ok(db.prepare('SELECT due_date FROM tasks WHERE parent_id = ?').get(velha.id).due_date >= t.today(), 'pula para o futuro');
+});
+
+test('anexos: só PDF/imagem, cifrados no disco, quem não vê a tarefa não baixa', () => {
+  const k = t.createTask(1, admin, { title: 'Guardar orçamento', department_id: 3 });
+  const pdf = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.from('conteudo-secreto '.repeat(30))]);
+  assert.throws(() => t.addFile(1, ana, k.id, { buffer: Buffer.from('MZ executavel'), originalname: 'x.exe' }), { code: 'ARQUIVO_INVALIDO' });
+  const d = t.addFile(1, ana, k.id, { buffer: pdf, originalname: 'orcamento.pdf' });
+  assert.equal(d.files.length, 1);
+  assert.equal(d.files[0].name, 'orcamento.pdf');
+  const stored = db.prepare('SELECT file FROM task_files WHERE task_id = ?').get(k.id).file;
+  const raw = fs.readFileSync(path.join(process.env.DATA_DIR, 'tarefas', stored));
+  assert.ok(!raw.includes(Buffer.from('conteudo-secreto')), 'cifrado no disco');
+  assert.deepEqual(t.readTaskFile(1, caio, k.id, d.files[0].id).buffer, pdf);
+  assert.throws(() => t.readTaskFile(1, beto, k.id, d.files[0].id), { code: 'NAO_ENCONTRADO' }, 'Beto não é do setor');
+  assert.throws(() => t.readTaskFile(2, outra, k.id, d.files[0].id), { code: 'NAO_ENCONTRADO' });
+  const s = t.companySummary(1, 0, Math.floor(Date.now() / 1000) + 10);
+  assert.ok(s.abertas >= 1 && s.concluidas_periodo >= 1);
+});

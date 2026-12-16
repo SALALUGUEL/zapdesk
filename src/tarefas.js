@@ -1,5 +1,10 @@
 import express from 'express';
-import { db } from './db.js';
+import multer from 'multer';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { db, DATA_DIR } from './db.js';
+import { encrypt, decrypt, sniffMime } from './crm/documents.js';
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { ValidationError } from './core/validate.js';
@@ -38,6 +43,42 @@ migration('039_tarefas', (d) => {
   );
   CREATE INDEX IF NOT EXISTS idx_task_comments ON task_comments(task_id);`);
 });
+
+// 040: tarefas recorrentes (ao concluir, nasce a próxima) e anexos (cifrados em DATA_DIR/tarefas).
+migration('040_tarefas_recorrencia_anexos', (d) => {
+  const cols = d.prepare('PRAGMA table_info(tasks)').all().map((c) => c.name);
+  if (!cols.includes('recurrence')) d.exec('ALTER TABLE tasks ADD COLUMN recurrence TEXT');
+  if (!cols.includes('parent_id')) d.exec('ALTER TABLE tasks ADD COLUMN parent_id INTEGER');
+  d.exec(`CREATE TABLE IF NOT EXISTS task_files (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    file TEXT NOT NULL, name TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL,
+    user_id INTEGER, at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_task_files ON task_files(task_id);`);
+});
+
+export const RECURRENCE = { '': 'Não repete', diaria: 'Todo dia', semanal: 'Toda semana', quinzenal: 'A cada 15 dias', mensal: 'Todo mês', anual: 'Todo ano' };
+const DIR = path.join(DATA_DIR, 'tarefas');
+const MAX_FILE = 10 * 1024 * 1024;
+const FILE_MIMES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+export const MAX_FILES_PER_TASK = 20;
+
+/** Próximo prazo de uma tarefa recorrente (datas em AAAA-MM-DD; mês curto: último dia do mês). */
+export function nextDue(iso, rec) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (rec === 'diaria') dt.setUTCDate(dt.getUTCDate() + 1);
+  else if (rec === 'semanal') dt.setUTCDate(dt.getUTCDate() + 7);
+  else if (rec === 'quinzenal') dt.setUTCDate(dt.getUTCDate() + 15);
+  else if (rec === 'mensal' || rec === 'anual') {
+    const ny = rec === 'anual' ? y + 1 : y + Math.floor(m / 12);
+    const nm = rec === 'anual' ? m - 1 : m % 12;
+    const last = new Date(Date.UTC(ny, nm + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(ny, nm, Math.min(d, last))).toISOString().slice(0, 10);
+  } else return null;
+  return dt.toISOString().slice(0, 10);
+}
 
 export const STATUS = { aberta: 'A fazer', andamento: 'Em andamento', aguardando: 'Aguardando terceiros', concluida: 'Concluída', cancelada: 'Cancelada' };
 export const PRIORITY = { baixa: 'Baixa', normal: 'Normal', alta: 'Alta', urgente: 'Urgente' };
@@ -98,6 +139,10 @@ function clean(companyId, b, partial = false) {
     out.assignee_id = b.assignee_id ? Number(b.assignee_id) : null;
     if (out.assignee_id && !db.prepare('SELECT 1 FROM users WHERE id = ? AND company_id = ? AND active = 1').get(out.assignee_id, companyId)) throw new ValidationError('RESPONSAVEL', 'Responsável não encontrado');
   }
+  if (b.recurrence !== undefined) {
+    out.recurrence = b.recurrence || null;
+    if (out.recurrence && !RECURRENCE[out.recurrence]) throw new ValidationError('RECORRENCIA', 'Repetição inválida');
+  }
   if (b.link_type !== undefined) {
     out.link_type = b.link_type || null;
     if (out.link_type && !LINKS[out.link_type]) throw new ValidationError('VINCULO', 'Tipo de vínculo inválido');
@@ -133,10 +178,11 @@ function log(taskId, userId, body, kind = 'evento') {
 export function createTask(companyId, actor, b = {}) {
   const u = human(actor);
   const v = clean(companyId, { link_type: '', ...b });
+  if (v.recurrence && !v.due_date) throw new ValidationError('RECORRENCIA', 'Tarefa que se repete precisa de prazo (a próxima nasce a partir dele)');
   const t = now();
-  const id = Number(db.prepare(`INSERT INTO tasks (company_id, title, description, department_id, assignee_id, priority, status, due_date, link_type, link_ref, created_by, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, 'aberta', ?, ?, ?, ?, ?, ?)`)
-    .run(companyId, v.title, v.description ?? null, v.department_id ?? null, v.assignee_id ?? null, v.priority, v.due_date ?? null, v.link_type ?? null, v.link_ref ?? null, u.id, t, t).lastInsertRowid);
+  const id = Number(db.prepare(`INSERT INTO tasks (company_id, title, description, department_id, assignee_id, priority, status, due_date, link_type, link_ref, created_by, created_at, updated_at, recurrence, parent_id)
+    VALUES (?, ?, ?, ?, ?, ?, 'aberta', ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(companyId, v.title, v.description ?? null, v.department_id ?? null, v.assignee_id ?? null, v.priority, v.due_date ?? null, v.link_type ?? null, v.link_ref ?? null, u.id, t, t, v.recurrence ?? null, b._parent_id ?? null).lastInsertRowid);
   log(id, u.id, 'Tarefa criada');
   audit(companyId, { type: 'user', id: u.id }, 'tarefa.criada', 'task', id, null);
   if (v.assignee_id && v.assignee_id !== u.id) notify([v.assignee_id], { title: '📋 Nova tarefa para você', body: `${v.title}${v.due_date ? ` · prazo ${v.due_date.split('-').reverse().join('/')}` : ''} · por ${u.name}` });
@@ -161,6 +207,7 @@ export function updateTask(companyId, actor, id, b = {}) {
     else if (k === 'title') changes.push('Título alterado');
     else if (k === 'description') changes.push('Descrição alterada');
     else if (k === 'link_type') changes.push(`Vínculo: ${val ? `${LINKS[val]} ${v.link_ref}` : 'nenhum'}`);
+    else if (k === 'recurrence') changes.push(`Repetição: ${RECURRENCE[val || '']}`);
   }
   if (!sets.length) return taskDetail(companyId, actor, t.id);
   if (v.status && v.status !== t.status) {
@@ -173,7 +220,67 @@ export function updateTask(companyId, actor, id, b = {}) {
   audit(companyId, { type: 'user', id: u.id }, 'tarefa.alterada', 'task', t.id, { changes });
   if (v.assignee_id && v.assignee_id !== t.assignee_id && v.assignee_id !== u.id) notify([v.assignee_id], { title: '📋 Tarefa passada para você', body: `${v.title || t.title} · por ${u.name}` });
   if (v.status === 'concluida' && t.created_by !== u.id) notify([t.created_by], { title: '✅ Tarefa concluída', body: `${t.title} · por ${u.name}` });
+  if (v.status === 'concluida' && t.status !== 'concluida') spawnNext(companyId, t.id, u);
   return taskDetail(companyId, actor, t.id);
+}
+
+/** Tarefa recorrente concluída: cria a próxima (uma só vez por tarefa). */
+function spawnNext(companyId, id, u) {
+  const t = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id);
+  if (!t.recurrence || !t.due_date) return null;
+  if (db.prepare('SELECT 1 FROM tasks WHERE parent_id = ?').get(t.id)) return null;
+  let due = nextDue(t.due_date, t.recurrence);
+  const day = today();
+  for (let i = 0; due && due < day && i < 20000; i += 1) due = nextDue(due, t.recurrence); // atrasada: pula para o próximo prazo futuro
+  const ts = now();
+  const nid = Number(db.prepare(`INSERT INTO tasks (company_id, title, description, department_id, assignee_id, priority, status, due_date, link_type, link_ref, created_by, created_at, updated_at, recurrence, parent_id)
+    VALUES (?, ?, ?, ?, ?, ?, 'aberta', ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(t.company_id, t.title, t.description, t.department_id, t.assignee_id, t.priority, due, t.link_type, t.link_ref, t.created_by, ts, ts, t.recurrence, t.id).lastInsertRowid);
+  log(nid, u.id, `Criada automaticamente (${RECURRENCE[t.recurrence].toLowerCase()}) ao concluir a anterior`);
+  log(t.id, u.id, `Próxima criada para ${due.split('-').reverse().join('/')}`);
+  return nid;
+}
+
+// ---------- anexos ----------
+export function addFile(companyId, actor, id, file) {
+  const u = human(actor);
+  const t = row(companyId, u, id);
+  if (!file?.buffer?.length) throw new ValidationError('SEM_ARQUIVO', 'Escolha o arquivo');
+  if (file.buffer.length > MAX_FILE) throw new ValidationError('ARQUIVO_GRANDE', 'O arquivo passa de 10 MB');
+  const mime = sniffMime(file.buffer);
+  if (!FILE_MIMES.includes(mime)) throw new ValidationError('ARQUIVO_INVALIDO', 'Envie PDF ou imagem (JPG, PNG ou WEBP)');
+  if (db.prepare('SELECT COUNT(*) AS n FROM task_files WHERE task_id = ?').get(t.id).n >= MAX_FILES_PER_TASK) throw new ValidationError('MUITOS_ARQUIVOS', `Limite de ${MAX_FILES_PER_TASK} anexos por tarefa`);
+  fs.mkdirSync(DIR, { recursive: true });
+  const name = `${crypto.randomBytes(12).toString('hex')}.bin`;
+  fs.writeFileSync(path.join(DIR, name), encrypt(file.buffer, `tarefas:${name}`));
+  const label = txt(file.originalname, 120) || (mime === 'application/pdf' ? 'documento.pdf' : 'imagem');
+  db.prepare('INSERT INTO task_files (task_id, file, name, mime, size, user_id, at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(t.id, name, label, mime, file.buffer.length, u.id, now());
+  log(t.id, u.id, `Anexo: ${label}`);
+  db.prepare('UPDATE tasks SET updated_at = ? WHERE id = ?').run(now(), t.id);
+  audit(companyId, { type: 'user', id: u.id }, 'tarefa.anexo', 'task', t.id, { name: label });
+  return taskDetail(companyId, actor, t.id);
+}
+export function readTaskFile(companyId, actor, id, fileId) {
+  const u = human(actor);
+  const t = row(companyId, u, id);
+  const f = db.prepare('SELECT * FROM task_files WHERE id = ? AND task_id = ?').get(Number(fileId), t.id);
+  if (!f) throw new ValidationError('NAO_ENCONTRADO', 'Anexo não encontrado');
+  const full = path.join(DIR, path.basename(f.file));
+  if (!fs.existsSync(full)) throw new ValidationError('NAO_ENCONTRADO', 'Arquivo não encontrado');
+  return { buffer: decrypt(fs.readFileSync(full), `tarefas:${f.file}`), name: f.name, mime: f.mime };
+}
+
+/** Painel do gestor: visão da empresa toda. */
+export function companySummary(companyId, from, to) {
+  const day = today();
+  const q = (sql, ...a) => db.prepare(sql).get(companyId, ...a).n;
+  const open = "status IN ('aberta','andamento','aguardando')";
+  return {
+    abertas: q(`SELECT COUNT(*) AS n FROM tasks WHERE company_id = ? AND ${open}`),
+    atrasadas: q(`SELECT COUNT(*) AS n FROM tasks WHERE company_id = ? AND ${open} AND due_date IS NOT NULL AND due_date < ?`, day),
+    sem_responsavel: q(`SELECT COUNT(*) AS n FROM tasks WHERE company_id = ? AND ${open} AND assignee_id IS NULL`),
+    concluidas_periodo: q('SELECT COUNT(*) AS n FROM tasks WHERE company_id = ? AND status = \'concluida\' AND done_at >= ? AND done_at < ?', from, to),
+  };
 }
 
 export function addComment(companyId, actor, id, body) {
@@ -193,7 +300,8 @@ export function taskDetail(companyId, actor, id) {
   row(companyId, u, id);
   const t = db.prepare(`${SELECT} WHERE t.id = ?`).get(Number(id));
   const history = db.prepare('SELECT c.body, c.kind, c.at, u.name AS user_name FROM task_comments c LEFT JOIN users u ON u.id = c.user_id WHERE c.task_id = ? ORDER BY c.at, c.id').all(t.id);
-  return { ...decorate(t, u), history };
+  const files = db.prepare('SELECT f.id, f.name, f.mime, f.size, f.at, u.name AS user_name FROM task_files f LEFT JOIN users u ON u.id = f.user_id WHERE f.task_id = ? ORDER BY f.at, f.id').all(t.id);
+  return { ...decorate(t, u), recurrence_label: RECURRENCE[t.recurrence || ''], history, files };
 }
 
 /**
@@ -244,7 +352,7 @@ export function summary(companyId, actor) {
 
 export function meta(companyId) {
   return {
-    status: STATUS, priority: PRIORITY, links: LINKS,
+    status: STATUS, priority: PRIORITY, links: LINKS, recurrence: RECURRENCE,
     departments: db.prepare('SELECT id, name FROM departments WHERE active = 1 ORDER BY position, id').all(),
     users: db.prepare('SELECT id, name FROM users WHERE company_id = ? AND active = 1 ORDER BY name').all(companyId),
   };
@@ -268,5 +376,14 @@ export function tarefasRouter({ auth }) {
   r.get('/:id', auth, wrap((req) => taskDetail(cid(req), actor(req), req.params.id)));
   r.put('/:id', auth, wrap((req) => updateTask(cid(req), actor(req), req.params.id, req.body || {})));
   r.post('/:id/comentarios', auth, wrap((req) => addComment(cid(req), actor(req), req.params.id, req.body?.body)));
+  const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_FILE, files: 1 } });
+  r.post('/:id/anexos', auth, upload.single('file'), wrap((req) => addFile(cid(req), actor(req), req.params.id, req.file)));
+  r.get('/:id/anexos/:fileId', auth, (req, res) => {
+    try {
+      const f = readTaskFile(cid(req), actor(req), req.params.id, req.params.fileId);
+      res.set({ 'Content-Type': f.mime, 'Content-Disposition': `${req.query.view === '1' ? 'inline' : 'attachment'}; filename="${encodeURIComponent(f.name)}"`, 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox" });
+      res.send(f.buffer);
+    } catch (err) { res.status(err.status || 404).json({ error: err.message }); }
+  });
   return r;
 }

@@ -9,6 +9,21 @@ O botão **📋 Tarefas** no menu lateral junta as tarefas internas da equipe: o
 - **Cartões:** minhas em aberto, minhas para hoje, minhas atrasadas, atrasadas (todas as que vejo), sem responsável. O número vermelho no botão é a soma de "para hoje" e "atrasadas" das suas tarefas.
 - **Filtros:** minhas, do meu setor, que eu criei, todas as que posso ver; situação; setor; busca por título, descrição ou referência (ex.: placa).
 
+## Tarefas que se repetem
+- No campo **Repetir**: todo dia, toda semana, a cada 15 dias, todo mês ou todo ano. Exige um prazo.
+- Ao concluir, o sistema cria a próxima com o mesmo responsável, setor e vínculo, e o prazo seguinte (mês curto: último dia do mês).
+- Se a tarefa estava atrasada, a próxima pula para o primeiro prazo futuro.
+- Reabrir e concluir de novo não duplica a próxima.
+
+## Anexos
+- PDF ou imagem, até 10 MB cada, no máximo 20 por tarefa.
+- Ficam cifrados no servidor e entram no backup do Dropbox (pasta `tarefas`).
+- Só quem pode ver a tarefa consegue abrir o anexo.
+
+## Atalhos e painel
+- O botão **📋 Criar tarefa** aparece no veículo (Frota), na ficha do cliente (Clientes) e no contrato (Comercial). Ele abre uma tarefa nova já ligada à placa, ao cliente ou ao contrato.
+- O **Painel do gestor** mostra as tarefas em aberto, as atrasadas, as sem responsável e as concluídas no período.
+
 ## Quem vê e quem altera
 - O **administrador** vê todas.
 - Os demais veem as tarefas que criaram, as atribuídas a eles, as dos **seus setores** (Ajustes › Usuários › setores) e as sem setor.
@@ -29,5 +44,7 @@ Avisos no navegador ou celular (é preciso ativar em 🔔 Avisos):
 - `GET /:id`
 - `PUT /:id`
 - `POST /:id/comentarios`
+- `POST /:id/anexos` (campo `file`)
+- `GET /:id/anexos/:fileId`
 
-Banco: tabelas `tasks` e `task_comments` (migração 039).
+Banco: tabelas `tasks`, `task_comments` (migração 039) e `task_files`, mais as colunas `recurrence` e `parent_id` (migração 040).

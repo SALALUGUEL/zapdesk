@@ -1,6 +1,7 @@
 // Tarefas e setores (Missão M04). Usa os utilitários globais de app.js: $, $$, api, esc, toast, state.
 (() => {
   const tk = { meta: null, cur: null };
+  let t0 = null; // valores sugeridos para uma tarefa nova (atalho de outra tela)
   const brDate = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
   const brDT = (ts) => new Date(ts * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   const PRI_ICON = { urgente: '🔴', alta: '🟠', normal: '🔵', baixa: '⚪' };
@@ -47,31 +48,41 @@
   }
 
   const opt = (obj, cur) => Object.entries(obj).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(v)}</option>`).join('');
-  function form(t = null) {
+  function form(t = null, pre = {}) {
     const m = tk.meta; tk.cur = t;
+    if (!t && pre.link_type) t0 = pre; else t0 = null;
     const ro = t && !t.can_edit;
     $('#tkForm').innerHTML = `
       <div class="pt-new-actions"><button type="button" class="btn" id="tkBack">← Voltar</button>
         ${t ? `<span class="muted">Criada por ${esc(t.created_by_name || '')} em ${brDT(t.created_at)}${t.done_at ? ` · concluída em ${brDT(t.done_at)}` : ''}</span>` : ''}</div>
       <div class="lc-grid">
-        <label class="lc-wide">O que precisa ser feito <input name="title" maxlength="200" required value="${esc(t?.title || '')}" ${ro ? 'disabled' : ''}></label>
+        <label class="lc-wide">O que precisa ser feito <input name="title" maxlength="200" required value="${esc(t?.title || t0?.title || '')}" ${ro ? 'disabled' : ''}></label>
         <label class="lc-wide">Detalhes <textarea name="description" rows="3" maxlength="5000" ${ro ? 'disabled' : ''}>${esc(t?.description || '')}</textarea></label>
         <label>Responsável <select name="assignee_id" ${ro ? 'disabled' : ''}><option value="">— ninguém ainda —</option>${m.users.map((u) => `<option value="${u.id}"${(t ? t.assignee_id : m.me) === u.id ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}</select></label>
         <label>Setor <select name="department_id" ${ro ? 'disabled' : ''}><option value="">— sem setor (todos veem) —</option>${m.departments.map((d) => `<option value="${d.id}"${t?.department_id === d.id ? ' selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>
         <label>Prazo <input type="date" name="due_date" value="${esc(t?.due_date || '')}" ${ro ? 'disabled' : ''}></label>
         <label>Prioridade <select name="priority" ${ro ? 'disabled' : ''}>${opt(m.priority, t?.priority || 'normal')}</select></label>
         ${t ? `<label>Situação <select name="status" ${ro ? 'disabled' : ''}>${opt(m.status, t.status)}</select></label>` : ''}
-        <label>Ligada a <select name="link_type" ${ro ? 'disabled' : ''}><option value="">— nada —</option>${opt(m.links, t?.link_type || '')}</select></label>
-        <label>Referência <input name="link_ref" maxlength="120" value="${esc(t?.link_ref || '')}" placeholder="placa, nº do contrato, CPF…" ${ro ? 'disabled' : ''}></label>
+        <label>Repetir <select name="recurrence" ${ro ? 'disabled' : ''}>${opt(m.recurrence, t?.recurrence || '')}</select></label>
+        <label>Ligada a <select name="link_type" ${ro ? 'disabled' : ''}><option value="">— nada —</option>${opt(m.links, t?.link_type || t0?.link_type || '')}</select></label>
+        <label>Referência <input name="link_ref" maxlength="120" value="${esc(t?.link_ref || t0?.link_ref || '')}" placeholder="placa, nº do contrato, CPF…" ${ro ? 'disabled' : ''}></label>
       </div>
       ${ro ? '<p class="muted small-note">Você pode ver e comentar. Só quem criou, o responsável, o setor da tarefa ou o administrador alteram.</p>' : `<div class="pt-new-actions"><button class="btn primary">💾 ${t ? 'Salvar' : 'Criar tarefa'}</button>
         ${t && t.status !== 'concluida' ? '<button type="button" class="btn" id="tkDone">✅ Concluir</button>' : ''}</div>`}
-      ${t ? `<h4>Histórico e comentários</h4>
+      ${t ? `<h4>Anexos</h4>
+      <div class="tk-files">${t.files.map((f) => `<a href="/api/tarefas/${t.id}/anexos/${f.id}?view=1" target="_blank" rel="noopener" data-tk-file>📎 ${esc(f.name)}</a> <small class="muted">${esc(f.user_name || '')} · ${brDT(f.at)}</small>`).join('<br>') || '<span class="muted">Nenhum anexo.</span>'}</div>
+      <label class="btn small">📎 Anexar PDF ou imagem<input type="file" id="tkFile" accept="application/pdf,image/*" hidden></label>
+      <h4>Histórico e comentários</h4>
       <div class="tk-hist">${t.history.map((h) => `<div class="${h.kind === 'comentario' ? 'tk-com' : 'tk-ev muted'}"><small>${brDT(h.at)} · ${esc(h.user_name || 'sistema')}</small><div>${esc(h.body)}</div></div>`).join('')}</div>
       <div class="pt-new-actions"><input id="tkComment" maxlength="3000" placeholder="Escreva um comentário…" style="flex:1"><button type="button" class="btn" id="tkSend">💬 Comentar</button></div>` : ''}`;
     pane('tkForm');
     $('#tkBack').onclick = () => { pane('tkList'); load(); };
     $('#tkDone')?.addEventListener('click', () => save({ status: 'concluida' }));
+    $('#tkFile')?.addEventListener('change', async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      const fd = new FormData(); fd.append('file', f);
+      try { form(await api(`/api/tarefas/${t.id}/anexos`, { method: 'POST', body: fd })); toast('Anexo enviado'); } catch (err) { alert(err.message); }
+    });
     $('#tkSend')?.addEventListener('click', async () => {
       const body = $('#tkComment').value.trim(); if (!body) return;
       try { form(await api(`/api/tarefas/${t.id}/comentarios`, { method: 'POST', body: { body } })); } catch (err) { alert(err.message); }
@@ -110,4 +121,13 @@
   setTimeout(refreshBadge, 4200);
   setInterval(refreshBadge, 300000);
   window.openTarefas = open;
+  // Atalho "📋 Criar tarefa" em outras telas (veículo, cliente, contrato): botões com data-tk-new
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-tk-new]'); if (!b) return;
+    e.preventDefault();
+    try { await meta(); } catch (err) { return alert(err.message); }
+    if (!$('#tkDlg').open) $('#tkDlg').showModal();
+    form(null, { link_type: b.dataset.tkType, link_ref: b.dataset.tkRef, title: b.dataset.tkTitle || '' });
+    $('#tkForm [name=title]').focus();
+  });
 })();

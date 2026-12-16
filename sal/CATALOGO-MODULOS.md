@@ -113,8 +113,12 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Tecnologia/Segurança | Autenticação em dois fatores para a equipe | ⬜ | |
 | Tarefas e setores | Tarefas internas com responsável, prazo, prioridade e setor | ✅ | src/tarefas.js; test/tarefas.test.js; docs/TAREFAS.md |
 | Tarefas e setores | Visibilidade por setor e histórico/comentários | ✅ | test/tarefas.test.js |
-| Tarefas e setores | Vínculo da tarefa com cliente/placa/contrato e atalhos a partir dessas telas | 🟡 | vínculo existe; falta o botão "criar tarefa" dentro de cliente, veículo e contrato |
-| Tarefas e setores | Tarefas recorrentes e checklists | ⬜ | |
+| Tarefas e setores | Vínculo da tarefa com cliente/placa/contrato e atalhos a partir dessas telas | ✅ | botões data-tk-new em Frota, Clientes e Contratos; testado com Playwright |
+| Tarefas e setores | Tarefas recorrentes | ✅ | migração 040; test/tarefas.test.js |
+| Tarefas e setores | Anexos cifrados | ✅ | test/tarefas.test.js (cifrado no disco, visibilidade) |
+| Tarefas e setores | Tarefas no Painel do gestor | ✅ | src/lion/dashboard.js (tarefas) |
+| Tarefas e setores | Checklist dentro da tarefa | ⬜ | |
+| Tarefas e setores | Aviso de tarefa por WhatsApp para a equipe | ⬜ | hoje o aviso é por notificação do navegador/celular |
 | Tarefas e setores | Chat interno da equipe | ✅ | src/team.js |
 | Marketing | Disparos em massa com opt-out | ✅ | src/broadcast.js |
 | Marketing | Avaliação no Google pós-atendimento | ✅ | src/avaliacao.js |
