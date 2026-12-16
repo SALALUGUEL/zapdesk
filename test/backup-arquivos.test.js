@@ -75,7 +75,7 @@ test('chaves de recuperação e restauração pelo script', () => {
   const down = fs.mkdtempSync(path.join(os.tmpdir(), 'zapdesk-down-'));
   for (const [p, buf] of sent) { const f = path.join(down, p.replace(/^\/arquivos\//, '')); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, buf); }
   const dest = fs.mkdtempSync(path.join(os.tmpdir(), 'zapdesk-rest-'));
-  const out = execFileSync(process.execPath, ['scripts/restaurar-arquivos.mjs', down, dest], { env: { ...process.env, DOCS_ENCRYPTION_KEY: key }, encoding: 'utf8' });
+  const out = execFileSync(process.execPath, ['src/tools/restaurar-arquivos.mjs', down, dest], { env: { ...process.env, DOCS_ENCRYPTION_KEY: key }, encoding: 'utf8' });
   assert.match(out, /erros: 0/);
   assert.equal(fs.readFileSync(path.join(dest, 'media', 'foto1.jpg'), 'utf8'), 'foto-alterada-maior');
   assert.equal(docs.decrypt(fs.readFileSync(path.join(dest, 'vistorias', 'v1.bin')), 'vistoria:v1.bin').toString(), 'foto vistoria');

@@ -8,7 +8,7 @@
 // Tudo chega lá CIFRADO (AES-256-GCM): o que já é guardado cifrado vai como está; as mídias das conversas
 // são cifradas antes de subir. Para abrir numa restauração é preciso a chave de recuperação
 // (Ajustes › Backup › Baixar chaves de recuperação), que NÃO vai para o Dropbox.
-// Restaurar: scripts/restaurar-arquivos.mjs. Documentação: docs/BACKUP.md
+// Restaurar: src/tools/restaurar-arquivos.mjs. Documentação: docs/BACKUP.md
 // ---------------------------------------------------------------------------
 import fs from 'node:fs';
 import path from 'node:path';
@@ -162,7 +162,7 @@ export function recoveryKit() {
     sec ? `   origem: ${sec.origem}` : '   (não encontrada)',
     sec ? `   ZAPDESK_SECRET_KEY_HEX=${sec.valor}` : '',
     '',
-    'Para restaurar: veja docs/BACKUP.md no repositório (scripts/restaurar-arquivos.mjs).',
+    'Para restaurar: veja docs/BACKUP.md no repositório (src/tools/restaurar-arquivos.mjs).',
     '',
   ].join('\n');
 }

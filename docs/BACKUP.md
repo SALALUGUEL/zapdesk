@@ -27,6 +27,6 @@ Em Ajustes › Backup › **Baixar chaves de recuperação** (só administrador;
 2. Copie o banco para `data/zapdesk.db`.
 3. Restaure os arquivos (não sobrescreve nada que já exista):
    ```bash
-   DOCS_ENCRYPTION_KEY=<chave 1 do arquivo de chaves> node scripts/restaurar-arquivos.mjs <pasta arquivos> data
+   DOCS_ENCRYPTION_KEY=<chave 1 do arquivo de chaves> node src/tools/restaurar-arquivos.mjs <pasta arquivos> data
    ```
 4. Grave a chave 1 em `data/docs.key` (ou use a variável `DOCS_ENCRYPTION_KEY`) e a chave 2 em `data/.secret-key`, e suba o ZapDesk.

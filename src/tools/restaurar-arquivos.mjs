@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Restaura os arquivos do backup do Dropbox (pasta Aplicativos › <app do backup> › arquivos) para a pasta de dados do ZapDesk.
 // Uso:
-//   DOCS_ENCRYPTION_KEY=<chave do arquivo de chaves de recuperação> node scripts/restaurar-arquivos.mjs <pasta "arquivos" baixada> <pasta data do ZapDesk>
+//   DOCS_ENCRYPTION_KEY=<chave do arquivo de chaves de recuperação> node src/tools/restaurar-arquivos.mjs <pasta "arquivos" baixada> <pasta data do ZapDesk>
 // O que já era cifrado (docs, portal, vistorias, licitacoes, financeiro) é copiado como está: o ZapDesk abre com a mesma chave.
 // As mídias das conversas (media/*.zde) são decifradas e gravadas sem o ".zde".
 // Para o ZapDesk abrir os documentos, rode-o com a mesma DOCS_ENCRYPTION_KEY (ou grave-a em <data>/docs.key).
@@ -13,7 +13,7 @@ import crypto from 'node:crypto';
 const [src, dest] = process.argv.slice(2);
 const hex = String(process.env.DOCS_ENCRYPTION_KEY || '').trim();
 if (!src || !dest || !/^[0-9a-f]{64}$/i.test(hex)) {
-  console.error('Uso: DOCS_ENCRYPTION_KEY=<64 caracteres> node scripts/restaurar-arquivos.mjs <pasta arquivos> <pasta data>');
+  console.error('Uso: DOCS_ENCRYPTION_KEY=<64 caracteres> node src/tools/restaurar-arquivos.mjs <pasta arquivos> <pasta data>');
   process.exit(1);
 }
 const key = Buffer.from(hex, 'hex');
