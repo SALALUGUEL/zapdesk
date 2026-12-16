@@ -1,0 +1,99 @@
+# Faturamento (faturas, recibos e notas fiscais)
+
+Botão **🧾 Faturamento** na barra lateral (computador). Só aparece para quem tem a permissão `faturamento.ver`. Missão M06.
+
+Três documentos diferentes, que o sistema não mistura:
+
+| Documento | O que é | Numeração |
+|---|---|---|
+| **Fatura** | Documento interno de cobrança: diz o que o cliente deve, de quê e até quando. **Não é nota fiscal nem recibo.** | Sequência própria de cada CNPJ do grupo |
+| **Recibo** | Comprovante de que um pagamento foi recebido. Avulso ou ligado a uma fatura. Não substitui a nota fiscal. | Outra sequência, também por CNPJ |
+| **Nota fiscal** | Documento fiscal emitido na prefeitura. **O sistema ainda não emite NFS-e** (falta o certificado digital e o acesso à prefeitura, pendência P-11). Aqui só se **registra** a nota já emitida, ligada à fatura. | A da prefeitura |
+
+## Como usar
+
+### Nova fatura
+1. **🧾 Faturamento › ➕ Nova fatura.**
+2. **CNPJ emissor:** já vem a empresa padrão (Ajustes › 🏢 Empresas e unidades). Escolha outra se for o caso.
+3. **CPF/CNPJ do cliente** (conferido). Ao sair do campo, se o cliente já existe no CRM, o nome, o e-mail e o telefone são preenchidos.
+4. **Emissão** (hoje), **vencimento** (não pode ser antes da emissão), **competência** (mês/ano, opcional), **placa** (opcional, mesmo formato do Financeiro: ABC1D23) e **nº do contrato** (opcional; precisa existir em Comercial › Contratos, ex.: 3218/1 — a reserva do contrato fica ligada também).
+5. **Itens:** descrição, quantidade (aceita fração: 1,5 diária) e valor unitário. ➕ adiciona linhas, ✕ remove. O total aparece na hora, mas **quem calcula de verdade é o servidor** (o que o navegador mandar como total é ignorado).
+6. **Desconto** (não pode passar do subtotal). O total precisa ser maior que zero.
+7. **Observações:** saem na fatura impressa. **Observações internas:** só a equipe vê; nunca saem na impressão nem vão para o cliente.
+8. **Criar a cobrança no Financeiro** (marcado): cria a cobrança para o cliente, com o mesmo CPF/CNPJ, valor, vencimento e placa, descrição "Fatura nº X — nome da empresa", que aparece na **Minha conta** do site.
+9. **🧾 Emitir fatura.** O número é dado nesse momento, na sequência do CNPJ escolhido.
+
+### Detalhe da fatura
+- **🖨️ Imprimir / PDF:** abre a fatura pronta para imprimir ou salvar em PDF, com razão social, CNPJ, IE/IM e endereço da empresa emissora, dados do cliente, itens e totais. No rodapé vai o **código de verificação (SHA-256)**: o documento fica **congelado** na emissão (mudar o cadastro da empresa depois não altera faturas já emitidas). Se o conteúdo guardado for alterado, a página avisa.
+- **✅ Dar baixa (paga):** data e forma do pagamento. Com "Emitir recibo do saldo" marcado, já sai o recibo do que faltava receber. A cobrança ligada no Financeiro também fica **paga**.
+- **🧾 Recibo parcial:** recibo de parte do valor. Nunca acima do saldo. Recibo parcial **não** dá baixa sozinho: quando terminar de receber, use "Dar baixa".
+- **📄 Registrar nota fiscal:** número, série, data de emissão, código de verificação/chave, valor (vazio = total da fatura) e o arquivo da nota (**PDF ou XML**, até 5 MB). O arquivo fica **cifrado** no servidor (pasta `faturamento`, entra no backup do Dropbox). A mesma nota (número + série) não pode ser registrada duas vezes no mesmo CNPJ. Registro feito por engano: **Anular registro** (com motivo; nada é apagado). A nota em si se cancela na prefeitura.
+- **✖ Cancelar fatura:** pede o motivo (pelo menos 5 letras). Só fatura em aberto e sem recibo ativo (cancele os recibos antes). O **número continua da fatura cancelada** e não volta para a fila. A cobrança do Financeiro, se ainda estiver em aberto, é cancelada junto.
+
+### Recibos
+- Aba **🧾 Recibos:** lista com filtro por CNPJ, situação e busca. Cada recibo tem 🖨️ para imprimir (com o valor por extenso).
+- **➕ Recibo avulso:** sem fatura (ex.: caução, franquia). CNPJ emissor, quem pagou, CPF/CNPJ (opcional, conferido), valor, data, forma e a que se refere.
+- **Cancelar recibo:** com motivo. O número continua dele. Cancelar um recibo não muda a situação da fatura (se ela já tinha baixa, confira).
+
+### Numeração (continuação do LOCAVIA)
+- Aba **🔢 Numeração:** para cada CNPJ, a última e a próxima fatura e o último e o próximo recibo.
+- **Só o administrador** muda o próximo número. Uso típico: continuar a sequência que vinha do sistema antigo (LOCAVIA) — por exemplo, se a última fatura do LOCAVIA naquele CNPJ foi 5000, informe **5001**.
+- O sistema **recusa** número menor ou igual ao maior já usado no CNPJ: número nunca é reaproveitado. Cada mudança fica no registro de auditoria (de → para).
+- **Pendente (P-04):** os números finais do LOCAVIA de cada CNPJ ainda não foram informados. O mecanismo está pronto; falta o dado.
+
+### Cartões e filtros
+- Cartões: **a receber** (saldo das faturas em aberto), **vencidas**, **emitidas no mês**, **recebido no mês** e, havendo mais de um CNPJ, o resumo por CNPJ.
+- Filtros: CNPJ, situação (a receber, vencidas, pagas, canceladas), período de emissão e busca por cliente, CPF/CNPJ, número, placa ou contrato.
+- O botão mostra um contador com as faturas vencidas.
+- **📊 Painel do gestor:** cartão "Faturas a receber" (vencidas, valor a receber e recebido no mês), quando a empresa tem faturas.
+
+## Permissões
+
+| Permissão | O que libera |
+|---|---|
+| `faturamento.ver` | Ver faturas, recibos e notas fiscais registradas |
+| `faturamento.emitir` | Emitir e cancelar faturas e recibos, registrar notas fiscais, dar baixa |
+
+- O administrador tem as duas. Para um atendente: **Ajustes › Usuários › coluna Faturamento** (liga as duas de uma vez).
+- A numeração só o **administrador** altera.
+- As duas são **só de pessoas**: o Lion (IA) nunca vê, emite, cancela nem dá baixa em nada do faturamento.
+- Cada empresa do sistema só vê as suas faturas, e só emite pelos seus próprios CNPJs.
+
+## Regras importantes
+- Fatura sempre ligada a um CNPJ do grupo (ativo). Sem CNPJ cadastrado, o sistema pede para cadastrar em Ajustes › 🏢 Empresas e unidades.
+- Situações da fatura: **emitida** (a receber; "vencida" quando passa do vencimento), **paga**, **cancelada**. Fatura paga não é cancelada.
+- Recibo: **emitido** ou **cancelado**.
+- Dar baixa no Financeiro direto (fora do faturamento) **não** dá baixa na fatura: use o faturamento para manter os dois iguais.
+- Tudo fica no registro de auditoria: emissão, cancelamento, baixa, recibos, notas (registro, anulação e download), impressão e numeração.
+
+## O que ainda não existe
+- **Emissão eletrônica de NFS-e** (P-11: certificado digital e prefeitura). Não é simulada.
+- **Números finais do LOCAVIA** por CNPJ (P-04).
+- Envio da fatura por WhatsApp/e-mail e boleto/Pix com baixa automática (depende do gateway, P-05).
+- Estorno de baixa (desfazer "paga").
+
+## Técnico
+- Código: `src/faturamento.js` (migração `043_faturamento`, regras e rotas `/api/faturamento`), tela `public/faturamento.js`, testes `test/faturamento.test.js`.
+- Tabelas: `invoices` (`UNIQUE(entity_id, number)`, `data_json` + `html` congelados + `sha256`), `invoice_items` (quantidade em milésimos, `qty_milli`), `receipts` (`UNIQUE(entity_id, number)`, `html` + `sha256`), `invoice_nfs` (arquivo cifrado, índice único por CNPJ + número + série entre os não anulados), `entity_numbering` (próximo número de fatura e de recibo por CNPJ).
+- O próximo número é sempre o maior entre o configurado e (maior já usado + 1), dentro de uma transação.
+- Cobrança no Financeiro: `fin_entries` criada por `createEntry` com `source = 'faturamento'` e `source_ref = 'fatura:<id>'`; cancelamento e baixa por `updateEntry`.
+
+### API (todas exigem login)
+| Método e rota | Para quê |
+|---|---|
+| `GET /api/faturamento/meta` | CNPJs, situações, formas de pagamento, se pode emitir, se é admin |
+| `GET /api/faturamento/resumo` | Cartões (geral e por CNPJ) |
+| `GET /api/faturamento/busca?doc=` | Nome, e-mail e telefone do cliente pelo CPF/CNPJ |
+| `GET /api/faturamento/faturas?entity_id=&status=&q=&from=&to=&doc=` | Lista (status: emitida, vencida, paga, cancelada) |
+| `POST /api/faturamento/faturas` | Emitir (`entity_id`, `customer_doc`, `customer_name`, `items[{description, qty, unit}]`, `discount`, `issue_date`, `due_date`, `competence`, `plate`, `contract_number`, `notes`, `internal_notes`, `create_fin`) |
+| `GET /api/faturamento/faturas/:id` | Detalhe com itens, recibos, notas e cobrança |
+| `GET /api/faturamento/faturas/:id/imprimir` | Página para imprimir |
+| `POST /api/faturamento/faturas/:id/cancelar` | `{ reason }` |
+| `POST /api/faturamento/faturas/:id/pagar` | `{ paid_at, method, receipt }` |
+| `POST /api/faturamento/faturas/:id/recibos` | Recibo da fatura `{ amount, paid_at, method, description }` |
+| `POST /api/faturamento/faturas/:id/notas` | Registrar nota (multipart: `number`, `serie`, `issued_at`, `verification_code`, `amount`, `file`) |
+| `POST /api/faturamento/notas/:nfId/anular` | `{ reason }` |
+| `GET /api/faturamento/notas/:nfId/arquivo` | Baixar o PDF/XML (`?view=1` abre no navegador) |
+| `GET /api/faturamento/recibos` · `POST /api/faturamento/recibos` | Lista · recibo avulso |
+| `GET /api/faturamento/recibos/:id` · `/imprimir` · `POST …/cancelar` | Detalhe · impressão · cancelar |
+| `GET /api/faturamento/numeracao` · `PUT /api/faturamento/numeracao/:entityId` | Ver · definir `{ next_invoice, next_receipt }` (só admin) |

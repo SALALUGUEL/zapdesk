@@ -28,10 +28,12 @@ export const PERMISSIONS = {
   'financeiro.ver': 'Ver o financeiro: cobranças de clientes e pagamentos a fornecedores',
   'financeiro.editar': 'Lançar, importar, dar baixa e avisar cobranças e pagamentos (aparecem na Minha conta do site)',
   'empresas.gerenciar': 'Cadastrar empresas do grupo, CNPJs, sócios, documentos societários e unidades',
+  'faturamento.ver': 'Ver faturas, recibos e notas fiscais registradas',
+  'faturamento.emitir': 'Emitir e cancelar faturas e recibos, registrar notas fiscais, dar baixa',
 };
 
 /** Só pessoas podem ter estas permissões — nunca o Lion ou automações. */
-export const HUMAN_ONLY = new Set(['empresas.gerenciar', 'licitacoes.ver', 'licitacoes.editar', 'financeiro.ver', 'financeiro.editar', 'reservas.aprovar', 'pagamentos.liberar', 'precos.gerenciar', 'docs.validar', 'contratos.emitir', 'painel.ver', 'fornecedores.aprovar']);
+export const HUMAN_ONLY = new Set(['faturamento.ver', 'faturamento.emitir', 'empresas.gerenciar', 'licitacoes.ver', 'licitacoes.editar', 'financeiro.ver', 'financeiro.editar', 'reservas.aprovar', 'pagamentos.liberar', 'precos.gerenciar', 'docs.validar', 'contratos.emitir', 'painel.ver', 'fornecedores.aprovar']);
 
 /** Permissões que todo atendente tem. */
 const AGENT_DEFAULT = ['reservas.ver', 'reservas.criar', 'crm.ver', 'crm.editar', 'docs.ver', 'contratos.ver', 'solicitacoes.ver', 'solicitacoes.atender', 'frota.ver'];

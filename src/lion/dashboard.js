@@ -18,6 +18,7 @@ import { fleetSummary } from '../frota/store.js';
 import { summary as govSummary } from '../licitacoes/store.js';
 import { companySummary as taskSummary } from '../tarefas.js';
 import { companySummary as empresasSummary } from '../empresas.js';
+import { companySummary as faturamentoSummary } from '../faturamento.js';
 import { summary as finSummary } from '../financeiro.js';
 
 const TZ = -4 * 3600;
@@ -210,7 +211,7 @@ function operation(cid, r, nowS) {
     FROM suppliers WHERE company_id = @cid`);
   const logins = one(`SELECT COUNT(DISTINCT s.account_id) AS contas FROM portal_sessions s JOIN portal_accounts a ON a.id = s.account_id
     WHERE a.company_id = @cid AND s.created_at >= @from AND s.created_at < @to`);
-  let manutencao = null, google = null, frota = null, licitacoes = null, financeiro = null, tarefas = null, empresas = null;
+  let manutencao = null, google = null, frota = null, licitacoes = null, financeiro = null, tarefas = null, empresas = null, faturamento = null;
   const hasTable = (n) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(n);
   if (cid === 1) {
     if (hasTable('maintenance_requests')) manutencao = one('SELECT COUNT(*) AS n FROM maintenance_requests WHERE created_at >= @from AND created_at < @to').n || 0;
@@ -221,9 +222,10 @@ function operation(cid, r, nowS) {
   if (hasTable('fleet_vehicles') && db.prepare('SELECT 1 FROM fleet_vehicles WHERE company_id = ? LIMIT 1').get(cid)) frota = fleetSummary(cid);
   if (hasTable('tasks') && db.prepare('SELECT 1 FROM tasks WHERE company_id = ? LIMIT 1').get(cid)) tarefas = taskSummary(cid, r.from, r.to);
   if (hasTable('legal_entities') && db.prepare('SELECT 1 FROM legal_entities WHERE company_id = ? LIMIT 1').get(cid)) empresas = empresasSummary(cid);
+  if (hasTable('invoices') && db.prepare('SELECT 1 FROM invoices WHERE company_id = ? LIMIT 1').get(cid)) faturamento = faturamentoSummary(cid);
   return {
     site: zeroNulls(site), tipos, cadastros: zeroNulls(cad), fornecedores: zeroNulls(forn),
-    contas_que_entraram: logins.contas || 0, manutencao, google, frota, licitacoes, financeiro, tarefas, empresas,
+    contas_que_entraram: logins.contas || 0, manutencao, google, frota, licitacoes, financeiro, tarefas, empresas, faturamento,
   };
 }
 

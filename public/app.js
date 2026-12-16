@@ -1903,7 +1903,7 @@ async function renderUsers() {
   state.users = await api('/api/users');
   state.departments = await api('/api/departments');
   const depts = state.departments.filter((d) => d.active);
-  $('#usersTable').innerHTML = '<tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th>WhatsApp</th><th>Setores <small class="muted">(nenhum = todos)</small></th><th title="Pode aprovar pedidos de reserva e liberar pagamentos">Aprova reservas</th><th title="Pode aprovar, reprovar ou bloquear fornecedores cadastrados pelo site">Aprova fornecedores</th><th title="Pode cadastrar veículos, lançar manutenções, saídas e devoluções e importar a planilha da frota (ver a frota todos podem)">Edita frota</th><th title="Vê e edita licitações, contratos públicos e certidões da empresa">Licitações</th><th title="Vê e lança cobranças de clientes e pagamentos a fornecedores (aparecem na Minha conta do site)">Financeiro</th><th></th></tr>' + state.users.map((u) => `
+  $('#usersTable').innerHTML = '<tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th>WhatsApp</th><th>Setores <small class="muted">(nenhum = todos)</small></th><th title="Pode aprovar pedidos de reserva e liberar pagamentos">Aprova reservas</th><th title="Pode aprovar, reprovar ou bloquear fornecedores cadastrados pelo site">Aprova fornecedores</th><th title="Pode cadastrar veículos, lançar manutenções, saídas e devoluções e importar a planilha da frota (ver a frota todos podem)">Edita frota</th><th title="Vê e edita licitações, contratos públicos e certidões da empresa">Licitações</th><th title="Vê e lança cobranças de clientes e pagamentos a fornecedores (aparecem na Minha conta do site)">Financeiro</th><th title="Vê, emite e cancela faturas e recibos, registra notas fiscais e dá baixa (Faturamento)">Faturamento</th><th></th></tr>' + state.users.map((u) => `
     <tr class="${u.active ? '' : 'inactive'}">
       <td>${esc(u.name)}</td><td>${esc(u.username)}</td><td>${u.role === 'admin' ? 'Admin' : 'Atendente'}</td>
       <td><button class="btn small" data-act="phone" data-id="${u.id}" data-phone="${esc(u.phone || '')}" title="WhatsApp do atendente (para adicionar em grupos)">${u.phone ? esc(fmtPhone(u.phone)) : '📱 Cadastrar'}</button></td>
@@ -1913,6 +1913,7 @@ async function renderUsers() {
       <td>${u.role === 'admin' ? '<small class="muted">sempre</small>' : `<button type="button" class="dept-toggle ${(JSON.parse(u.permissions || '[]')).includes('frota.editar') ? 'on' : ''}" data-act="frota" data-id="${u.id}">${(JSON.parse(u.permissions || '[]')).includes('frota.editar') ? '✅ Sim' : 'Não'}</button>`}</td>
       <td>${u.role === 'admin' ? '<small class="muted">sempre</small>' : `<button type="button" class="dept-toggle ${(JSON.parse(u.permissions || '[]')).includes('licitacoes.ver') ? 'on' : ''}" data-act="licit" data-id="${u.id}">${(JSON.parse(u.permissions || '[]')).includes('licitacoes.ver') ? '✅ Sim' : 'Não'}</button>`}</td>
       <td>${u.role === 'admin' ? '<small class="muted">sempre</small>' : `<button type="button" class="dept-toggle ${(JSON.parse(u.permissions || '[]')).includes('financeiro.ver') ? 'on' : ''}" data-act="fin" data-id="${u.id}">${(JSON.parse(u.permissions || '[]')).includes('financeiro.ver') ? '✅ Sim' : 'Não'}</button>`}</td>
+      <td>${u.role === 'admin' ? '<small class="muted">sempre</small>' : `<button type="button" class="dept-toggle ${(JSON.parse(u.permissions || '[]')).includes('faturamento.ver') ? 'on' : ''}" data-act="fat" data-id="${u.id}">${(JSON.parse(u.permissions || '[]')).includes('faturamento.ver') ? '✅ Sim' : 'Não'}</button>`}</td>
       <td class="row">
         <button class="btn small" data-act="name" data-id="${u.id}" data-name="${esc(u.name)}">Nome</button>
         ${u.id === state.me.id ? '' : `
@@ -1947,6 +1948,15 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
     const on = cur.includes('financeiro.ver');
     if (!on && !confirm(`Permitir que ${u.name} veja e lance cobranças e pagamentos (o cliente/fornecedor vê na Minha conta do site)?`)) return;
     const next = on ? cur.filter((p) => !p.startsWith('financeiro.')) : [...new Set([...cur, 'financeiro.ver', 'financeiro.editar'])];
+    await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
+    return renderUsers();
+  }
+  if (b.dataset.act === 'fat') {
+    const u = state.users.find((x) => x.id === Number(b.dataset.id));
+    const cur = JSON.parse(u.permissions || '[]');
+    const on = cur.includes('faturamento.ver');
+    if (!on && !confirm(`Permitir que ${u.name} veja, emita e cancele faturas e recibos, registre notas fiscais e dê baixa?`)) return;
+    const next = on ? cur.filter((p) => !p.startsWith('faturamento.')) : [...new Set([...cur, 'faturamento.ver', 'faturamento.emitir'])];
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
     return renderUsers();
   }
@@ -3043,6 +3053,7 @@ async function loadDash() {
       ${o?.frota?.multas_prazo ? dashKpi('Multas com prazo de indicação em até 7 dias', o.frota.multas_prazo, '', 'alert') : ''}
       ${o?.tarefas ? dashKpi('Tarefas da equipe', o.tarefas.abertas, `<small class="kpi-sub">${o.tarefas.atrasadas} atrasada(s) · ${o.tarefas.sem_responsavel} sem responsável · ${o.tarefas.concluidas_periodo} concluída(s) no período</small>`, o.tarefas.atrasadas ? 'alert' : '') : ''}
       ${o?.empresas ? dashKpi('Documentos da empresa vencendo', o.empresas.documentos_vencendo, `<small class="kpi-sub">${o.empresas.documentos_vencidos} vencido(s) · em até 30 dias · ${o.empresas.empresas} CNPJ(s) · ${o.empresas.unidades} unidade(s)</small>`, o.empresas.documentos_vencendo ? 'alert' : '') : ''}
+      ${o?.faturamento ? dashKpi('Faturas a receber', o.faturamento.a_receber, `<small class="kpi-sub">${o.faturamento.vencidas} vencida(s) · ${(o.faturamento.a_receber_cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} a receber · ${(o.faturamento.recebido_mes_cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} recebido no mês</small>`, o.faturamento.vencidas ? 'alert' : '') : ''}
       ${o?.frota ? dashKpi('Frota: pendências', o.frota.pendencias, `<small class="kpi-sub">${o.frota.revisoes} revisões · ${o.frota.documentos} IPVA/licenc./seguro · ${o.frota.devolucoes_atrasadas} devoluções atrasadas</small>`, o.frota.pendencias ? 'alert' : '') : ''}
     </div>
     <h4 class="dash-h">Vendas no período</h4>

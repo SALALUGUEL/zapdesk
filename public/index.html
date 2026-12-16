@@ -49,6 +49,7 @@
       <button class="rail-btn desk-only" id="btnFrota" title="Frota: veículos, manutenções, com quem está cada carro, revisões e vencimentos"><span class="ri">🚗</span><span class="rl">Frota</span><span class="rc hidden" id="frotaBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnLic" title="Licitações, contratos públicos e certidões da empresa"><span class="ri">🏛️</span><span class="rl">Licitações</span><span class="rc hidden" id="lcBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnFin" title="Financeiro: cobranças de clientes e pagamentos a fornecedores (aparecem na Minha conta do site)"><span class="ri">💰</span><span class="rl">Financeiro</span><span class="rc hidden" id="finBadge"></span></button>
+      <button class="rail-btn desk-only hidden" id="btnFat" title="Faturamento: faturas numeradas por CNPJ, recibos e notas fiscais registradas"><span class="ri">🧾</span><span class="rl">Faturamento</span><span class="rc hidden" id="fatBadge"></span></button>
       <button class="rail-btn desk-only" id="btnTask" title="Tarefas da equipe: o que fazer, de quem é, até quando"><span class="ri">📋</span><span class="rl">Tarefas</span><span class="rc hidden" id="taskBadge"></span></button>
       <button class="rail-btn desk-only admin-only" id="btnBroadcast" title="Disparos: mensagens automáticas para todos os clientes (Feliz Natal, Ano Novo...)"><span class="ri">📣</span><span class="rl">Disparos</span></button>
       <div class="rail-spacer"></div>
@@ -1026,6 +1027,40 @@
     </div>
     <form id="tkForm" class="com-pane hidden pt-new" novalidate></form>
   </dialog>
+  <dialog id="ftDlg" class="dlg com-dlg">
+    <header class="dlg-head"><strong>🧾 Faturamento</strong><button class="icon" data-close>✕</button></header>
+    <nav class="tabs" id="ftTabs">
+      <button data-ftpane="ftList" class="active">🧾 Faturas <span id="ftLateCount" class="com-pend hidden"></span></button>
+      <button data-ftpane="ftRec">🧾 Recibos</button>
+      <button data-ftpane="ftNum">🔢 Numeração</button>
+    </nav>
+    <div id="ftList" class="ft-pane com-pane">
+      <div class="pt-cards" id="ftCards"></div>
+      <div class="rep-filters">
+        <label>Empresa (CNPJ) <select id="ftEntity"><option value="">Todas</option></select></label>
+        <label>Situação <select id="ftStatus"><option value="">Todas</option><option value="emitida">A receber</option><option value="vencida">Vencidas</option><option value="paga">Pagas</option><option value="cancelada">Canceladas</option></select></label>
+        <label>De <input type="date" id="ftFrom" /></label>
+        <label>Até <input type="date" id="ftTo" /></label>
+        <label>Procurar <input type="search" id="ftSearch" placeholder="Cliente, CPF/CNPJ, nº, placa, contrato" /></label>
+        <button type="button" class="btn primary ft-emit-only" id="ftNew">➕ Nova fatura</button>
+      </div>
+      <div class="table-wrap"><table class="table com-table" id="ftTable"></table></div>
+      <p class="muted small-note">A <b>fatura</b> é o documento interno de cobrança, numerado em sequência própria de cada CNPJ. O <b>recibo</b> comprova um pagamento. A <b>nota fiscal</b> é emitida fora do sistema (a emissão eletrônica depende do certificado digital e da prefeitura) e aqui só é registrada, com o PDF ou XML.</p>
+    </div>
+    <form id="ftForm" class="ft-pane com-pane hidden pt-new" novalidate></form>
+    <div id="ftDetail" class="ft-pane com-pane hidden"></div>
+    <div id="ftRec" class="ft-pane com-pane hidden">
+      <div class="rep-filters">
+        <label>Empresa (CNPJ) <select id="ftRecEntity"><option value="">Todas</option></select></label>
+        <label>Situação <select id="ftRecStatus"><option value="">Todos</option><option value="emitido">Emitidos</option><option value="cancelado">Cancelados</option></select></label>
+        <label>Procurar <input type="search" id="ftRecSearch" placeholder="Pagador, descrição ou nº" /></label>
+        <button type="button" class="btn primary ft-emit-only" id="ftRecNew">➕ Recibo avulso</button>
+      </div>
+      <form id="ftRecForm" class="pt-new hidden" novalidate></form>
+      <div class="table-wrap"><table class="table com-table" id="ftRecTable"></table></div>
+    </div>
+    <div id="ftNum" class="ft-pane com-pane hidden"></div>
+  </dialog>
   <dialog id="finDlg" class="dlg com-dlg">
     <header class="dlg-head"><strong>💰 Financeiro</strong><button class="icon" data-close>✕</button></header>
     <nav class="tabs" id="finTabs">
@@ -1311,6 +1346,7 @@
   <script src="/app.js"></script>
   <script src="/tarefas.js"></script>
   <script src="/empresas.js"></script>
+  <script src="/faturamento.js"></script>
   <script src="/flow-editor.js"></script>
 </body>
 </html>

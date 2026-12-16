@@ -27,6 +27,7 @@ import '../backup-arquivos.js';  // 036 (backup dos arquivos no Dropbox)
 import '../frota/rentabilidade.js';  // 037 (rentabilidade por carro)
 import '../tarefas.js';  // 039 (tarefas e setores)
 import '../empresas.js';  // 042 (empresas do grupo e unidades)
+import '../faturamento.js';  // 043 (faturamento)
 import { sweepExpired } from './reservations.js';
 
 try {

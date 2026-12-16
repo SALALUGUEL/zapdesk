@@ -1,0 +1,806 @@
+import express from 'express';
+import multer from 'multer';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { db, DATA_DIR } from './db.js';
+import { encrypt, decrypt, sniffMime } from './crm/documents.js';
+import { migration } from './core/migrate.js';
+import { audit, companyOf } from './core/tenancy.js';
+import { ValidationError, isoDate, isEmail } from './core/validate.js';
+import { PermissionError, requirePerm, can } from './core/permissions.js';
+import { entityById, listEntities, defaultEntity } from './empresas.js';
+import { createEntry, updateEntry, docOf, whoIs, cents, METHODS } from './financeiro.js';
+
+// ---------------------------------------------------------------------------
+// Faturamento (Missão M06).
+// Três documentos diferentes, que não se confundem:
+//  - FATURA: documento interno de cobrança, numerado em sequência PRÓPRIA DE CADA CNPJ
+//    (empresa do grupo). Pode continuar a sequência que vinha do sistema antigo (LOCAVIA):
+//    o administrador informa o próximo número. Número nunca é reaproveitado; fatura
+//    cancelada continua com o seu número.
+//  - RECIBO: comprovante de pagamento, com numeração própria (também por CNPJ), avulso
+//    ou ligado a uma fatura (nunca acima do saldo da fatura).
+//  - NOTA FISCAL: a emissão eletrônica (NFS-e) depende do certificado digital e da prefeitura
+//    (pendência P-11) e NÃO é simulada aqui. Só se REGISTRA a nota já emitida fora do sistema
+//    (número, série, data, código de verificação, valor e o PDF/XML), ligada à fatura.
+// Ao emitir a fatura, o sistema pode criar a cobrança no Financeiro (aparece na Minha conta
+// do site); cancelar ou dar baixa na fatura acompanha a cobrança.
+// Só pessoas com faturamento.ver / faturamento.emitir. O Lion (IA) nunca emite nem cancela.
+// Documentação: docs/FATURAMENTO.md
+// ---------------------------------------------------------------------------
+
+migration('043_faturamento', (d) => {
+  d.exec(`
+  CREATE TABLE IF NOT EXISTS invoices (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    entity_id INTEGER NOT NULL REFERENCES legal_entities(id),
+    number INTEGER NOT NULL,
+    customer_id INTEGER, customer_name TEXT NOT NULL, customer_doc TEXT NOT NULL,
+    customer_email TEXT, customer_phone TEXT,
+    contract_id INTEGER, contract_number TEXT, reservation_id INTEGER,
+    plate TEXT, competence TEXT,
+    issue_date TEXT NOT NULL, due_date TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'emitida',      -- emitida | paga | cancelada
+    subtotal_cents INTEGER NOT NULL, discount_cents INTEGER NOT NULL DEFAULT 0, total_cents INTEGER NOT NULL,
+    notes TEXT,                                  -- sai na fatura impressa
+    internal_notes TEXT,                         -- só para a equipe: nunca impresso, nunca vai ao cliente
+    fin_entry_id INTEGER,
+    paid_at TEXT, paid_method TEXT, paid_by INTEGER,
+    cancel_reason TEXT, cancelled_by INTEGER, cancelled_at INTEGER,
+    data_json TEXT NOT NULL, html TEXT NOT NULL, sha256 TEXT NOT NULL,
+    created_by INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+    UNIQUE (entity_id, number)
+  );
+  CREATE INDEX IF NOT EXISTS idx_invoices_company ON invoices(company_id, status, due_date);
+  CREATE INDEX IF NOT EXISTS idx_invoices_doc ON invoices(company_id, customer_doc);
+  CREATE TABLE IF NOT EXISTS invoice_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    invoice_id INTEGER NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    description TEXT NOT NULL,
+    qty_milli INTEGER NOT NULL,                  -- quantidade × 1000 (aceita 1,5 diária, 0,25 etc.)
+    unit_cents INTEGER NOT NULL,
+    total_cents INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_invoice_items ON invoice_items(invoice_id, position);
+  CREATE TABLE IF NOT EXISTS receipts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    entity_id INTEGER NOT NULL REFERENCES legal_entities(id),
+    number INTEGER NOT NULL,
+    invoice_id INTEGER REFERENCES invoices(id),
+    payer_name TEXT NOT NULL, payer_doc TEXT,
+    amount_cents INTEGER NOT NULL,
+    paid_at TEXT NOT NULL, method TEXT, description TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'emitido',      -- emitido | cancelado
+    cancel_reason TEXT, cancelled_by INTEGER, cancelled_at INTEGER,
+    html TEXT NOT NULL, sha256 TEXT NOT NULL,
+    created_by INTEGER, created_at INTEGER NOT NULL,
+    UNIQUE (entity_id, number)
+  );
+  CREATE INDEX IF NOT EXISTS idx_receipts_company ON receipts(company_id, paid_at);
+  CREATE INDEX IF NOT EXISTS idx_receipts_invoice ON receipts(invoice_id);
+  CREATE TABLE IF NOT EXISTS invoice_nfs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    entity_id INTEGER NOT NULL,
+    invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+    number TEXT NOT NULL, serie TEXT NOT NULL DEFAULT '',
+    issued_at TEXT NOT NULL, verification_code TEXT,
+    amount_cents INTEGER NOT NULL,
+    file TEXT, file_name TEXT, mime TEXT, size INTEGER,
+    voided_at INTEGER, voided_by INTEGER, void_reason TEXT,
+    created_by INTEGER, created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_invoice_nfs ON invoice_nfs(invoice_id);
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_invoice_nfs_number ON invoice_nfs(entity_id, number, serie) WHERE voided_at IS NULL;
+  CREATE TABLE IF NOT EXISTS entity_numbering (
+    entity_id INTEGER PRIMARY KEY REFERENCES legal_entities(id),
+    company_id INTEGER NOT NULL,
+    next_invoice INTEGER NOT NULL DEFAULT 1,
+    next_receipt INTEGER NOT NULL DEFAULT 1,
+    updated_by INTEGER, updated_at INTEGER NOT NULL
+  );`);
+});
+
+export const INVOICE_STATUS = { emitida: 'Emitida (a receber)', paga: 'Paga', cancelada: 'Cancelada' };
+export const RECEIPT_STATUS = { emitido: 'Emitido', cancelado: 'Cancelado' };
+const DIR = path.join(DATA_DIR, 'faturamento');
+const MAX_FILE = 5 * 1024 * 1024;
+const MAX_ITEMS = 100;
+const MAX_NUMBER = 999999999;
+
+const now = () => Math.floor(Date.now() / 1000);
+const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const txt = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+const opt = (v, max) => txt(v, max) || null;
+const longTxt = (v, max) => { const s = String(v ?? '').trim(); return s ? s.slice(0, max) : null; };
+const truthy = (v) => v === true || v === 1 || v === '1' || v === 'true' || v === 'on';
+const onlyDigits = (v) => String(v ?? '').replace(/\D/g, '');
+/** Data de hoje em Cuiabá (UTC−4), AAAA-MM-DD. */
+export const today = (ts = Date.now()) => new Date(ts - 4 * 3600 * 1000).toISOString().slice(0, 10);
+const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '');
+export const brl = (c) => `R$ ${(Number(c || 0) / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+const fmtDoc = (v) => { const d = onlyDigits(v); if (d.length === 14) return d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5'); if (d.length === 11) return d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4'); return String(v ?? ''); };
+const fmtQty = (milli) => { const n = milli / 1000; return Number.isInteger(n) ? String(n) : n.toFixed(3).replace(/0+$/, '').replace('.', ','); };
+
+// ---------- valor por extenso (recibo) ----------
+const UN = ['', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez', 'onze', 'doze', 'treze', 'quatorze', 'quinze', 'dezesseis', 'dezessete', 'dezoito', 'dezenove'];
+const DZ = ['', '', 'vinte', 'trinta', 'quarenta', 'cinquenta', 'sessenta', 'setenta', 'oitenta', 'noventa'];
+const CT = ['', 'cento', 'duzentos', 'trezentos', 'quatrocentos', 'quinhentos', 'seiscentos', 'setecentos', 'oitocentos', 'novecentos'];
+function ate999(n) {
+  if (n === 100) return 'cem';
+  const c = Math.floor(n / 100), r = n % 100, parts = [];
+  if (c) parts.push(CT[c]);
+  if (r) parts.push(r < 20 ? UN[r] : DZ[Math.floor(r / 10)] + (r % 10 ? ` e ${UN[r % 10]}` : ''));
+  return parts.join(' e ');
+}
+function inteiroExtenso(n) {
+  if (n === 0) return 'zero';
+  const NOMES = [['', ''], ['mil', 'mil'], ['milhão', 'milhões'], ['bilhão', 'bilhões']];
+  const blocos = [];
+  for (let r = n; r > 0; r = Math.floor(r / 1000)) blocos.push(r % 1000);
+  const partes = [];
+  for (let i = blocos.length - 1; i >= 0; i--) {
+    const b = blocos[i];
+    if (!b) continue;
+    const t = i === 0 ? ate999(b) : i === 1 ? (b === 1 ? 'mil' : `${ate999(b)} mil`) : `${ate999(b)} ${NOMES[i][b === 1 ? 0 : 1]}`;
+    partes.push({ t, b, i });
+  }
+  return partes.map((p, k) => (k === 0 ? p.t : `${k === partes.length - 1 && (p.b < 100 || p.b % 100 === 0) ? ' e ' : ' '}${p.t}`)).join('');
+}
+/** Valor em reais por extenso: 123456 → "mil, duzentos e trinta e quatro reais e cinquenta e seis centavos". */
+export function extenso(c) {
+  const reais = Math.floor(c / 100), cent = c % 100;
+  const r = reais ? `${inteiroExtenso(reais)}${reais % 1000000 === 0 && reais >= 1000000 ? ' de' : ''} ${reais === 1 ? 'real' : 'reais'}` : '';
+  const ce = cent ? `${inteiroExtenso(cent)} ${cent === 1 ? 'centavo' : 'centavos'}` : '';
+  return [r, ce].filter(Boolean).join(' e ') || 'zero real';
+}
+
+// ---------- permissões ----------
+function human(actor) {
+  if (actor?.type !== 'user' || !actor.user?.id) throw new PermissionError('Somente funcionários acessam o faturamento. O Lion não emite nem cancela documentos financeiros.');
+  return actor.user;
+}
+function viewer(actor) {
+  const u = human(actor);
+  requirePerm(actor, 'faturamento.ver', 'Sem permissão: ver faturas, recibos e notas fiscais registradas');
+  return u;
+}
+function issuer(actor) {
+  const u = human(actor);
+  requirePerm(actor, 'faturamento.emitir', 'Sem permissão: emitir e cancelar faturas e recibos, registrar notas fiscais, dar baixa');
+  return u;
+}
+const isAdmin = (u) => u?.role === 'admin' || !!u?.is_superadmin;
+function adminOnly(actor) {
+  const u = human(actor);
+  if (!isAdmin(u)) throw new PermissionError('Somente o administrador altera a numeração das faturas e recibos.');
+  return u;
+}
+const who = (u) => ({ type: 'user', id: u.id });
+const notFound = (msg) => Object.assign(new ValidationError('NAO_ENCONTRADO', msg), { status: 404 });
+
+function dateField(v, code, label, required = false) {
+  if (v === undefined || v === null || v === '') {
+    if (required) throw new ValidationError(code, `Informe a ${label.toLowerCase()}`);
+    return null;
+  }
+  const d = isoDate(v);
+  if (!d) throw new ValidationError(code, `${label} inválida (use AAAA-MM-DD)`);
+  return d;
+}
+const money = (v, label) => { try { return cents(v, label); } catch (err) { throw new ValidationError('VALOR', err.message); } };
+function plateOf(v) {
+  const p = String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (p && !/^[A-Z]{3}\d[A-Z0-9]\d{2}$/.test(p)) throw new ValidationError('PLACA', 'Placa inválida (ex.: ABC1D23)');
+  return p || null;
+}
+function qtyMilli(v) {
+  if (v === undefined || v === null || v === '') return 1000;
+  const s = typeof v === 'number' ? String(v) : String(v).trim().replace(/\s/g, '');
+  const n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s);
+  if (!Number.isFinite(n) || n <= 0 || n > 1000000) throw new ValidationError('QUANTIDADE', 'Quantidade inválida');
+  const m = Math.round(n * 1000);
+  if (m <= 0) throw new ValidationError('QUANTIDADE', 'Quantidade inválida');
+  return m;
+}
+
+// ---------- empresa emissora ----------
+function issuingEntity(cid, entityId) {
+  const e = entityId ? entityById(cid, entityId) : defaultEntity(cid);
+  if (!e) throw new ValidationError('SEM_EMPRESA', 'Cadastre a empresa do grupo (CNPJ) em Ajustes › Empresas e unidades antes de faturar');
+  if (!e.active) throw new ValidationError('EMPRESA_INATIVA', 'Esta empresa do grupo está inativa');
+  return e;
+}
+const entitySnap = (e) => ({ id: e.id, razao: e.razao, fantasia: e.fantasia || null, cnpj: e.cnpj, ie: e.ie || null, im: e.im || null, endereco: e.endereco || null, cidade: e.cidade || null, uf: e.uf || null, cep: e.cep || null, telefone: e.telefone || null, email: e.email || null });
+
+// ---------- numeração por CNPJ ----------
+const KIND = { invoice: { col: 'next_invoice', table: 'invoices' }, receipt: { col: 'next_receipt', table: 'receipts' } };
+const maxUsed = (kind, entityId) => db.prepare(`SELECT COALESCE(MAX(number), 0) AS n FROM ${KIND[kind].table} WHERE entity_id = ?`).get(entityId).n;
+function numberingRow(cid, entityId) {
+  db.prepare('INSERT OR IGNORE INTO entity_numbering (entity_id, company_id, next_invoice, next_receipt, updated_at) VALUES (?, ?, 1, 1, ?)').run(entityId, cid, now());
+  return db.prepare('SELECT * FROM entity_numbering WHERE entity_id = ?').get(entityId);
+}
+/** Próximo número que SERÁ usado (sem consumir). */
+function peekNumber(cid, kind, entityId) {
+  const r = db.prepare('SELECT * FROM entity_numbering WHERE entity_id = ?').get(entityId);
+  return Math.max(r ? r[KIND[kind].col] : 1, maxUsed(kind, entityId) + 1);
+}
+/** Consome o próximo número (chamar dentro de uma transação). Nunca repete um número já usado. */
+function takeNumber(cid, kind, entityId) {
+  const r = numberingRow(cid, entityId);
+  const n = Math.max(r[KIND[kind].col], maxUsed(kind, entityId) + 1);
+  if (n > MAX_NUMBER) throw new ValidationError('NUMERACAO', 'A numeração chegou ao limite');
+  db.prepare(`UPDATE entity_numbering SET ${KIND[kind].col} = ?, updated_at = ? WHERE entity_id = ?`).run(n + 1, now(), entityId);
+  return n;
+}
+
+export function numbering(cid, actor) {
+  const u = viewer(actor);
+  return {
+    can_edit: isAdmin(u),
+    list: listEntities(cid, { all: true }).map((e) => ({
+      entity_id: e.id, razao: e.razao, fantasia: e.fantasia, cnpj: e.cnpj, active: e.active, is_default: e.is_default,
+      next_invoice: peekNumber(cid, 'invoice', e.id), last_invoice: maxUsed('invoice', e.id) || null,
+      next_receipt: peekNumber(cid, 'receipt', e.id), last_receipt: maxUsed('receipt', e.id) || null,
+    })),
+  };
+}
+
+/**
+ * Define o próximo número de fatura e/ou recibo de um CNPJ (ex.: continuar a sequência do LOCAVIA).
+ * Recusa número menor ou igual ao maior já usado (nunca reaproveita).
+ */
+export function setNumbering(cid, actor, entityId, b = {}) {
+  const u = adminOnly(actor);
+  const e = entityById(cid, entityId);
+  const changes = {};
+  for (const [kind, key, label] of [['invoice', 'next_invoice', 'fatura'], ['receipt', 'next_receipt', 'recibo']]) {
+    if (b[key] === undefined || b[key] === null || b[key] === '') continue;
+    const n = Number(String(b[key]).trim());
+    if (!Number.isInteger(n) || n < 1 || n > MAX_NUMBER) throw new ValidationError('NUMERO', `Próximo número de ${label} inválido`);
+    const used = maxUsed(kind, e.id);
+    if (n <= used) throw new ValidationError('NUMERO_USADO', `O próximo número de ${label} precisa ser maior que ${used}, o último já usado neste CNPJ (número não se reaproveita)`);
+    changes[key] = n;
+  }
+  if (!Object.keys(changes).length) throw new ValidationError('NUMERO', 'Informe o próximo número de fatura ou de recibo');
+  const before = numberingRow(cid, e.id);
+  db.prepare(`UPDATE entity_numbering SET ${Object.keys(changes).map((k) => `${k} = ?`).join(', ')}, updated_by = ?, updated_at = ? WHERE entity_id = ?`)
+    .run(...Object.values(changes), u.id, now(), e.id);
+  audit(cid, who(u), 'faturamento.numeracao', 'legal_entity', e.id, Object.fromEntries(Object.entries(changes).map(([k, v]) => [k, { de: before[k], para: v }])));
+  return numbering(cid, actor);
+}
+
+// ---------- HTML congelado ----------
+const PAGE_CSS = `body{font-family:Georgia,'Times New Roman',serif;color:#111;background:#f3f3f3;margin:0}
+.ft-bar{position:sticky;top:0;background:#1f2937;color:#fff;padding:10px 16px;display:flex;gap:14px;align-items:center;font-family:system-ui,sans-serif;flex-wrap:wrap}
+.ft-bar button{font-size:15px;padding:6px 14px;cursor:pointer}
+.ft-warn{color:#b91c1c;font-weight:bold}.ft-bar .ft-warn{color:#fecaca}
+.ft-page{max-width:820px;margin:18px auto;background:#fff;padding:36px 44px;box-shadow:0 1px 6px rgba(0,0,0,.12)}
+.ft-head{display:flex;justify-content:space-between;gap:18px;border-bottom:2px solid #111;padding-bottom:12px}
+.ft-head h1{font-size:22px;margin:0 0 4px}.ft-head p{margin:2px 0;font-size:13px}
+.ft-doc{text-align:right}.ft-doc h2{margin:0;font-size:20px;letter-spacing:1px}.ft-doc p{margin:3px 0;font-size:13px}
+.ft-box{border:1px solid #999;border-radius:6px;padding:10px 12px;margin:14px 0;font-size:14px}.ft-box b{display:inline-block;min-width:90px}
+table.ft-items{width:100%;border-collapse:collapse;margin:14px 0;font-size:14px}
+.ft-items th,.ft-items td{border:1px solid #bbb;padding:6px 8px;text-align:left}.ft-items .n{text-align:right;white-space:nowrap}
+.ft-tot td{border:none;padding:3px 8px}.ft-tot .big{font-size:17px;font-weight:bold}
+.ft-note{font-size:13px;white-space:pre-wrap;border-left:3px solid #999;padding-left:10px;margin:12px 0}
+.ft-legal{font-size:12px;color:#444;margin-top:14px}
+.ft-sign{margin-top:56px;text-align:center}.ft-sign div{border-top:1px solid #111;width:60%;margin:0 auto;padding-top:4px;font-size:13px}
+.ft-foot{margin-top:22px;font-size:11px;color:#555;word-break:break-all;border-top:1px solid #ddd;padding-top:8px}
+.ft-receipt p{font-size:15px;line-height:1.6}
+@media print{body{background:#fff}.ft-bar{display:none}.ft-page{box-shadow:none;margin:0;padding:10mm}}`;
+
+function entityHeader(e) {
+  const addr = [e.endereco, [e.cidade, e.uf].filter(Boolean).join('/'), e.cep ? `CEP ${e.cep}` : ''].filter(Boolean).join(' · ');
+  return `<h1>${esc(e.razao)}</h1>${e.fantasia ? `<p>${esc(e.fantasia)}</p>` : ''}
+  <p>CNPJ ${esc(fmtDoc(e.cnpj))}${e.ie ? ` · IE ${esc(e.ie)}` : ''}${e.im ? ` · IM ${esc(e.im)}` : ''}</p>
+  ${addr ? `<p>${esc(addr)}</p>` : ''}${e.telefone || e.email ? `<p>${esc([e.telefone, e.email].filter(Boolean).join(' · '))}</p>` : ''}`;
+}
+
+function invoiceHtml(data) {
+  const e = data.empresa, c = data.cliente, f = data.fatura;
+  const refs = [f.contrato ? `<b>Contrato:</b> ${esc(f.contrato)}` : '', f.placa ? `<b>Placa:</b> ${esc(f.placa)}` : '', f.competencia ? `<b>Competência:</b> ${esc(f.competencia.split('-').reverse().join('/'))}` : ''].filter(Boolean).join(' &nbsp; ');
+  return `<div class="ft-head"><div>${entityHeader(e)}</div>
+  <div class="ft-doc"><h2>FATURA</h2><p>Nº <b>${esc(f.numero)}</b></p><p>Emissão: ${esc(brDate(f.emissao))}</p><p>Vencimento: <b>${esc(brDate(f.vencimento))}</b></p></div></div>
+<div class="ft-box"><b>Cliente:</b> ${esc(c.nome)}<br><b>${onlyDigits(c.doc).length === 14 ? 'CNPJ' : 'CPF'}:</b> ${esc(fmtDoc(c.doc))}${c.email ? `<br><b>E-mail:</b> ${esc(c.email)}` : ''}${c.telefone ? `<br><b>Telefone:</b> ${esc(c.telefone)}` : ''}${refs ? `<br>${refs}` : ''}</div>
+<table class="ft-items"><tr><th>#</th><th>Descrição</th><th class="n">Qtd.</th><th class="n">Valor unit.</th><th class="n">Total</th></tr>
+${data.itens.map((it, i) => `<tr><td>${i + 1}</td><td>${esc(it.descricao)}</td><td class="n">${esc(fmtQty(it.qty_milli))}</td><td class="n">${esc(brl(it.unit_cents))}</td><td class="n">${esc(brl(it.total_cents))}</td></tr>`).join('')}
+</table>
+<table class="ft-items ft-tot"><tr><td class="n">Subtotal</td><td class="n" style="width:140px">${esc(brl(f.subtotal_cents))}</td></tr>
+${f.desconto_cents ? `<tr><td class="n">Desconto</td><td class="n">− ${esc(brl(f.desconto_cents))}</td></tr>` : ''}
+<tr><td class="n big">Total a pagar</td><td class="n big">${esc(brl(f.total_cents))}</td></tr></table>
+${f.observacoes ? `<div class="ft-note">${esc(f.observacoes)}</div>` : ''}
+<p class="ft-legal">Documento interno de cobrança. Esta fatura não é nota fiscal nem recibo de pagamento.</p>`;
+}
+
+function receiptHtml(data) {
+  const e = data.empresa, r = data.recibo;
+  return `<div class="ft-head"><div>${entityHeader(e)}</div>
+  <div class="ft-doc"><h2>RECIBO</h2><p>Nº <b>${esc(r.numero)}</b></p><p>Valor: <b>${esc(brl(r.valor_cents))}</b></p></div></div>
+<div class="ft-receipt"><p>Recebemos de <b>${esc(r.pagador)}</b>${r.pagador_doc ? `, ${onlyDigits(r.pagador_doc).length === 14 ? 'CNPJ' : 'CPF'} ${esc(fmtDoc(r.pagador_doc))}` : ''}, a importância de <b>${esc(brl(r.valor_cents))}</b> (${esc(extenso(r.valor_cents))}),
+referente a ${esc(r.descricao)}${r.fatura ? ` (Fatura nº ${esc(r.fatura)})` : ''}.</p>
+<p>Pagamento em ${esc(brDate(r.data))}${r.forma ? `, por ${esc(r.forma)}` : ''}. Damos plena quitação do valor acima.</p>
+<p>${esc([e.cidade, e.uf].filter(Boolean).join('/') || '')}${e.cidade ? ', ' : ''}${esc(brDate(r.data))}.</p></div>
+<div class="ft-sign"><div>${esc(e.razao)} — CNPJ ${esc(fmtDoc(e.cnpj))}</div></div>
+<p class="ft-legal">Recibo de pagamento. Não substitui a nota fiscal.</p>`;
+}
+
+function page(kind, row, { banner = '' } = {}) {
+  const intact = sha(row.html) === row.sha256;
+  const label = kind === 'fatura' ? 'Fatura' : 'Recibo';
+  const e = row.entity_cnpj ? ` · CNPJ emissor ${esc(fmtDoc(row.entity_cnpj))}` : '';
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>${label} nº ${esc(row.number)}</title><style>${PAGE_CSS}</style></head><body>
+${banner}
+<main class="ft-page">${row.html}
+<p class="ft-foot">${label} nº ${esc(row.number)}${e} · Código de verificação (SHA-256): ${esc(row.sha256)}${intact ? '' : ' · <span class="ft-warn">ATENÇÃO: o documento não confere com o código</span>'}</p>
+</main></body></html>`;
+}
+
+// ---------- faturas ----------
+function invoiceRow(cid, id) {
+  const x = db.prepare('SELECT i.*, e.razao AS entity_razao, e.fantasia AS entity_fantasia, e.cnpj AS entity_cnpj FROM invoices i JOIN legal_entities e ON e.id = i.entity_id WHERE i.id = ? AND i.company_id = ?').get(Number(id), cid);
+  if (!x) throw notFound('Fatura não encontrada');
+  return x;
+}
+const receivedOf = (invoiceId) => db.prepare("SELECT COALESCE(SUM(amount_cents), 0) AS s FROM receipts WHERE invoice_id = ? AND status = 'emitido'").get(invoiceId).s;
+function decorate(x, t = today()) {
+  const received = receivedOf(x.id);
+  const overdue = x.status === 'emitida' && x.due_date < t;
+  return {
+    ...x, html: undefined, data_json: undefined,
+    status_label: overdue ? 'Vencida' : INVOICE_STATUS[x.status], overdue,
+    received_cents: received, balance_cents: x.status === 'cancelada' ? 0 : Math.max(0, x.total_cents - received),
+  };
+}
+
+function cleanItems(list) {
+  if (!Array.isArray(list) || !list.length) throw new ValidationError('ITENS', 'Inclua pelo menos um item na fatura');
+  if (list.length > MAX_ITEMS) throw new ValidationError('ITENS', `No máximo ${MAX_ITEMS} itens por fatura`);
+  return list.map((it, i) => {
+    const description = txt(it?.description, 300);
+    if (!description) throw new ValidationError('ITEM_DESCRICAO', `Descreva o item ${i + 1}`);
+    const qty = qtyMilli(it.qty);
+    const unit = money(it.unit, `Valor do item ${i + 1}`);
+    if (unit == null) throw new ValidationError('ITEM_VALOR', `Informe o valor do item ${i + 1}`);
+    // total do item calculado aqui (o que vier do navegador é ignorado)
+    return { position: i + 1, description, qty_milli: qty, unit_cents: unit, total_cents: Math.round((qty * unit) / 1000) };
+  });
+}
+
+function contractOf(cid, number) {
+  const n = txt(number, 40);
+  if (!n) return null;
+  const k = db.prepare('SELECT id, number, reservation_id FROM contracts WHERE company_id = ? AND number = ?').get(cid, n);
+  if (!k) throw new ValidationError('CONTRATO', `Contrato ${n} não encontrado`);
+  return k;
+}
+
+/** Emite a fatura: numera no CNPJ, calcula os totais, congela o documento e (opcional) cria a cobrança no Financeiro. */
+export function issueInvoice(cid, actor, b = {}) {
+  const u = issuer(actor);
+  const e = issuingEntity(cid, b.entity_id);
+  const doc = docOf(b.customer_doc);
+  if (!doc) throw new ValidationError('DOCUMENTO', 'Informe um CPF ou CNPJ válido do cliente');
+  const found = whoIs(cid, 'cliente', doc);
+  const customerName = txt(b.customer_name, 160) || found?.name;
+  if (!customerName) throw new ValidationError('CLIENTE', 'Informe o nome do cliente');
+  const email = opt(b.customer_email, 200);
+  if (email && !isEmail(email)) throw new ValidationError('EMAIL', 'E-mail inválido');
+  const phone = opt(b.customer_phone, 40);
+  const items = cleanItems(b.items);
+  const subtotal = items.reduce((s, it) => s + it.total_cents, 0);
+  const discount = money(b.discount, 'Desconto') || 0;
+  if (discount > subtotal) throw new ValidationError('DESCONTO', 'O desconto não pode passar do subtotal');
+  const total = subtotal - discount;
+  if (total <= 0) throw new ValidationError('VALOR', 'O total da fatura precisa ser maior que zero');
+  const issue = dateField(b.issue_date, 'DATA', 'Data de emissão') || today();
+  const due = dateField(b.due_date, 'VENCIMENTO', 'Data de vencimento') || issue;
+  if (due < issue) throw new ValidationError('VENCIMENTO', 'O vencimento não pode ser antes da emissão');
+  const competence = opt(b.competence, 7);
+  if (competence && !/^\d{4}-(0[1-9]|1[0-2])$/.test(competence)) throw new ValidationError('COMPETENCIA', 'Competência inválida (use AAAA-MM)');
+  const plate = plateOf(b.plate);
+  const k = contractOf(cid, b.contract_number);
+  let reservationId = k?.reservation_id || null;
+  if (!reservationId && b.reservation_id) {
+    const r = db.prepare('SELECT id FROM reservation_requests WHERE id = ? AND company_id = ?').get(Number(b.reservation_id), cid);
+    if (!r) throw new ValidationError('RESERVA', 'Reserva não encontrada');
+    reservationId = r.id;
+  }
+  const notes = longTxt(b.notes, 2000);
+  const internal = longTxt(b.internal_notes, 2000);
+  const withFin = b.create_fin === undefined ? true : truthy(b.create_fin);
+  const t = now();
+
+  const id = db.transaction(() => {
+    const number = takeNumber(cid, 'invoice', e.id);
+    const data = {
+      empresa: entitySnap(e),
+      cliente: { nome: customerName, doc, email, telefone: phone },
+      fatura: { numero: number, emissao: issue, vencimento: due, competencia: competence, placa: plate, contrato: k?.number || null, subtotal_cents: subtotal, desconto_cents: discount, total_cents: total, observacoes: notes },
+      itens: items.map((it) => ({ descricao: it.description, qty_milli: it.qty_milli, unit_cents: it.unit_cents, total_cents: it.total_cents })),
+    };
+    const html = invoiceHtml(data);
+    const nid = Number(db.prepare(`INSERT INTO invoices (company_id, entity_id, number, customer_id, customer_name, customer_doc, customer_email, customer_phone,
+        contract_id, contract_number, reservation_id, plate, competence, issue_date, due_date, status, subtotal_cents, discount_cents, total_cents,
+        notes, internal_notes, data_json, html, sha256, created_by, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'emitida', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(cid, e.id, number, found?.customer_id || null, customerName, doc, email, phone, k?.id || null, k?.number || null, reservationId, plate, competence, issue, due,
+        subtotal, discount, total, notes, internal, JSON.stringify(data), html, sha(html), u.id, t, t).lastInsertRowid);
+    const ins = db.prepare('INSERT INTO invoice_items (invoice_id, position, description, qty_milli, unit_cents, total_cents) VALUES (?, ?, ?, ?, ?, ?)');
+    for (const it of items) ins.run(nid, it.position, it.description, it.qty_milli, it.unit_cents, it.total_cents);
+    if (withFin) {
+      const fin = createEntry(cid, actor, {
+        audience: 'cliente', doc, name: customerName, description: `Fatura nº ${number} — ${e.fantasia || e.razao}`, ref: `Fatura ${number}`,
+        amount: (total / 100).toFixed(2), due_date: due, plate: plate || '', visible: 1, source: 'faturamento', source_ref: `fatura:${nid}`,
+      });
+      db.prepare('UPDATE invoices SET fin_entry_id = ? WHERE id = ?').run(fin.id, nid);
+    }
+    audit(cid, who(u), 'faturamento.fatura_emitida', 'invoice', nid, { entity_id: e.id, numero: number, total_cents: total, cobranca: withFin });
+    return nid;
+  })();
+  return invoiceDetail(cid, actor, id);
+}
+
+export function invoiceDetail(cid, actor, id) {
+  viewer(actor);
+  const x = invoiceRow(cid, id);
+  const fin = x.fin_entry_id ? db.prepare('SELECT id, status, paid_at, amount_cents, due_date FROM fin_entries WHERE id = ? AND company_id = ?').get(x.fin_entry_id, cid) : null;
+  return {
+    ...decorate(x),
+    items: db.prepare('SELECT position, description, qty_milli, unit_cents, total_cents FROM invoice_items WHERE invoice_id = ? ORDER BY position').all(x.id),
+    receipts: db.prepare('SELECT id, number, amount_cents, paid_at, method, status, cancel_reason FROM receipts WHERE invoice_id = ? ORDER BY number').all(x.id),
+    nfs: db.prepare('SELECT id, number, serie, issued_at, verification_code, amount_cents, file_name, mime, size, (file IS NOT NULL) AS has_file, voided_at, void_reason, created_at FROM invoice_nfs WHERE invoice_id = ? ORDER BY id').all(x.id),
+    fin_entry: fin,
+    intact: sha(x.html) === x.sha256,
+  };
+}
+
+export function listInvoices(cid, actor, f = {}) {
+  viewer(actor);
+  const t = today();
+  const where = ['i.company_id = ?'];
+  const args = [cid];
+  if (f.entity_id) { where.push('i.entity_id = ?'); args.push(Number(f.entity_id)); }
+  if (f.status === 'vencida') { where.push("i.status = 'emitida' AND i.due_date < ?"); args.push(t); } else if (INVOICE_STATUS[f.status]) { where.push('i.status = ?'); args.push(f.status); }
+  if (f.from) { const d = isoDate(f.from); if (d) { where.push('i.issue_date >= ?'); args.push(d); } }
+  if (f.to) { const d = isoDate(f.to); if (d) { where.push('i.issue_date <= ?'); args.push(d); } }
+  const dq = onlyDigits(f.doc);
+  if (dq) { where.push('i.customer_doc = ?'); args.push(dq); }
+  const q = txt(f.q, 80);
+  if (q) {
+    const d = onlyDigits(q);
+    where.push(`(i.customer_name LIKE ? ${d.length >= 3 ? 'OR i.customer_doc LIKE ?' : ''} ${/^\d+$/.test(q) ? 'OR i.number = ?' : ''} OR i.plate LIKE ? OR i.contract_number LIKE ?)`);
+    args.push(`%${q}%`);
+    if (d.length >= 3) args.push(`%${d}%`);
+    if (/^\d+$/.test(q)) args.push(Number(q));
+    args.push(`%${q.toUpperCase().replace(/[^A-Z0-9]/g, '')}%`, `%${q}%`);
+  }
+  return db.prepare(`SELECT i.*, e.razao AS entity_razao, e.fantasia AS entity_fantasia, e.cnpj AS entity_cnpj FROM invoices i JOIN legal_entities e ON e.id = i.entity_id
+    WHERE ${where.join(' AND ')} ORDER BY i.issue_date DESC, i.id DESC LIMIT 500`).all(...args).map((x) => decorate(x, t));
+}
+
+/** Cancela: o número continua da fatura (não volta para a fila). A cobrança ainda aberta no Financeiro é cancelada junto. */
+export function cancelInvoice(cid, actor, id, reason) {
+  const u = issuer(actor);
+  const x = invoiceRow(cid, id);
+  const why = txt(reason, 500);
+  if (why.length < 5) throw new ValidationError('MOTIVO', 'Informe o motivo do cancelamento (pelo menos 5 letras)');
+  if (x.status === 'cancelada') throw new ValidationError('JA_CANCELADA', 'Esta fatura já está cancelada');
+  if (receivedOf(x.id) > 0) throw new ValidationError('TEM_RECIBO', 'Cancele antes os recibos desta fatura');
+  if (x.status === 'paga') throw new ValidationError('PAGA', 'Fatura paga não pode ser cancelada');
+  db.transaction(() => {
+    db.prepare("UPDATE invoices SET status = 'cancelada', cancel_reason = ?, cancelled_by = ?, cancelled_at = ?, updated_at = ? WHERE id = ?").run(why, u.id, now(), now(), x.id);
+    if (x.fin_entry_id) {
+      const fin = db.prepare('SELECT status FROM fin_entries WHERE id = ? AND company_id = ?').get(x.fin_entry_id, cid);
+      if (fin?.status === 'aberto') updateEntry(cid, actor, x.fin_entry_id, { status: 'cancelado' });
+    }
+    audit(cid, who(u), 'faturamento.fatura_cancelada', 'invoice', x.id, { numero: x.number, entity_id: x.entity_id, motivo: why });
+  })();
+  return invoiceDetail(cid, actor, x.id);
+}
+
+/** Dá baixa (paga). Opcionalmente emite o recibo do saldo. A cobrança ligada no Financeiro também fica paga. */
+export function markPaid(cid, actor, id, b = {}) {
+  const u = issuer(actor);
+  const x = invoiceRow(cid, id);
+  if (x.status !== 'emitida') throw new ValidationError('SITUACAO', x.status === 'paga' ? 'Esta fatura já está paga' : 'Fatura cancelada não recebe baixa');
+  const paidAt = dateField(b.paid_at, 'DATA', 'Data do pagamento') || today();
+  const method = opt(b.method, 20);
+  if (method && !METHODS[method]) throw new ValidationError('FORMA', 'Forma de pagamento inválida');
+  const balance = Math.max(0, x.total_cents - receivedOf(x.id));
+  let receiptId = null;
+  db.transaction(() => {
+    if (truthy(b.receipt) && balance > 0) {
+      receiptId = insertReceipt(cid, u, {
+        entity: entityById(cid, x.entity_id), invoice: x, payer_name: x.customer_name, payer_doc: x.customer_doc, amount: balance, paid_at: paidAt, method,
+        description: `pagamento da Fatura nº ${x.number}`,
+      });
+    }
+    db.prepare("UPDATE invoices SET status = 'paga', paid_at = ?, paid_method = ?, paid_by = ?, updated_at = ? WHERE id = ?").run(paidAt, method, u.id, now(), x.id);
+    if (x.fin_entry_id) {
+      const fin = db.prepare('SELECT status FROM fin_entries WHERE id = ? AND company_id = ?').get(x.fin_entry_id, cid);
+      if (fin?.status === 'aberto') updateEntry(cid, actor, x.fin_entry_id, { status: 'pago', paid_at: paidAt, paid: (x.total_cents / 100).toFixed(2), method: method || undefined });
+    }
+    audit(cid, who(u), 'faturamento.fatura_paga', 'invoice', x.id, { numero: x.number, pago_em: paidAt, forma: method, recibo: receiptId });
+  })();
+  return { ...invoiceDetail(cid, actor, x.id), receipt_id: receiptId };
+}
+
+// ---------- recibos ----------
+function insertReceipt(cid, u, { entity, invoice = null, payer_name, payer_doc, amount, paid_at, method, description }) {
+  const number = takeNumber(cid, 'receipt', entity.id);
+  const data = {
+    empresa: entitySnap(entity),
+    recibo: { numero: number, pagador: payer_name, pagador_doc: payer_doc || null, valor_cents: amount, data: paid_at, forma: method ? METHODS[method] : null, descricao: description, fatura: invoice?.number || null },
+  };
+  const html = receiptHtml(data);
+  const id = Number(db.prepare(`INSERT INTO receipts (company_id, entity_id, number, invoice_id, payer_name, payer_doc, amount_cents, paid_at, method, description, status, html, sha256, created_by, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'emitido', ?, ?, ?, ?)`)
+    .run(cid, entity.id, number, invoice?.id || null, payer_name, payer_doc || null, amount, paid_at, method || null, description, html, sha(html), u.id, now()).lastInsertRowid);
+  audit(cid, who(u), 'faturamento.recibo_emitido', 'receipt', id, { entity_id: entity.id, numero: number, valor_cents: amount, fatura: invoice?.id || null });
+  return id;
+}
+
+/** Recibo avulso (b.invoice_id vazio) ou de uma fatura (valor até o saldo). */
+export function issueReceipt(cid, actor, b = {}) {
+  const u = issuer(actor);
+  const paidAt = dateField(b.paid_at, 'DATA', 'Data do pagamento') || today();
+  const method = opt(b.method, 20);
+  if (method && !METHODS[method]) throw new ValidationError('FORMA', 'Forma de pagamento inválida');
+  const amount = money(b.amount, 'Valor');
+  if (!amount || amount <= 0) throw new ValidationError('VALOR', 'Informe o valor recebido');
+  let id;
+  if (b.invoice_id) {
+    const x = invoiceRow(cid, b.invoice_id);
+    if (x.status === 'cancelada') throw new ValidationError('SITUACAO', 'Fatura cancelada não recebe recibo');
+    const balance = Math.max(0, x.total_cents - receivedOf(x.id));
+    if (amount > balance) throw new ValidationError('VALOR_ACIMA', `O valor passa do saldo da fatura (${brl(balance)})`);
+    const description = txt(b.description, 300) || `pagamento ${amount < balance ? 'parcial ' : ''}da Fatura nº ${x.number}`;
+    id = db.transaction(() => insertReceipt(cid, u, { entity: entityById(cid, x.entity_id), invoice: x, payer_name: txt(b.payer_name, 160) || x.customer_name, payer_doc: x.customer_doc, amount, paid_at: paidAt, method, description }))();
+  } else {
+    const e = issuingEntity(cid, b.entity_id);
+    const payer = txt(b.payer_name, 160);
+    if (!payer) throw new ValidationError('PAGADOR', 'Informe quem pagou');
+    let doc = null;
+    if (onlyDigits(b.payer_doc)) { doc = docOf(b.payer_doc); if (!doc) throw new ValidationError('DOCUMENTO', 'CPF ou CNPJ do pagador inválido'); }
+    const description = txt(b.description, 300);
+    if (!description) throw new ValidationError('DESCRICAO', 'Informe a que se refere o pagamento');
+    id = db.transaction(() => insertReceipt(cid, u, { entity: e, payer_name: payer, payer_doc: doc, amount, paid_at: paidAt, method, description }))();
+  }
+  return receiptDetail(cid, actor, id);
+}
+
+function receiptRow(cid, id) {
+  const r = db.prepare('SELECT r.*, e.razao AS entity_razao, e.fantasia AS entity_fantasia, e.cnpj AS entity_cnpj, i.number AS invoice_number FROM receipts r JOIN legal_entities e ON e.id = r.entity_id LEFT JOIN invoices i ON i.id = r.invoice_id WHERE r.id = ? AND r.company_id = ?').get(Number(id), cid);
+  if (!r) throw notFound('Recibo não encontrado');
+  return r;
+}
+const receiptOut = (r) => ({ ...r, html: undefined, status_label: RECEIPT_STATUS[r.status], method_label: r.method ? METHODS[r.method] || r.method : null });
+export function receiptDetail(cid, actor, id) {
+  viewer(actor);
+  const r = receiptRow(cid, id);
+  return { ...receiptOut(r), intact: sha(r.html) === r.sha256 };
+}
+
+export function listReceipts(cid, actor, f = {}) {
+  viewer(actor);
+  const where = ['r.company_id = ?'];
+  const args = [cid];
+  if (f.entity_id) { where.push('r.entity_id = ?'); args.push(Number(f.entity_id)); }
+  if (RECEIPT_STATUS[f.status]) { where.push('r.status = ?'); args.push(f.status); }
+  if (f.from) { const d = isoDate(f.from); if (d) { where.push('r.paid_at >= ?'); args.push(d); } }
+  if (f.to) { const d = isoDate(f.to); if (d) { where.push('r.paid_at <= ?'); args.push(d); } }
+  const q = txt(f.q, 80);
+  if (q) {
+    where.push(`(r.payer_name LIKE ? OR r.description LIKE ? ${/^\d+$/.test(q) ? 'OR r.number = ? OR r.payer_doc LIKE ?' : ''})`);
+    args.push(`%${q}%`, `%${q}%`);
+    if (/^\d+$/.test(q)) args.push(Number(q), `%${q}%`);
+  }
+  return db.prepare(`SELECT r.*, e.razao AS entity_razao, e.fantasia AS entity_fantasia, e.cnpj AS entity_cnpj, i.number AS invoice_number FROM receipts r JOIN legal_entities e ON e.id = r.entity_id LEFT JOIN invoices i ON i.id = r.invoice_id
+    WHERE ${where.join(' AND ')} ORDER BY r.paid_at DESC, r.id DESC LIMIT 500`).all(...args).map(receiptOut);
+}
+
+/** Cancela o recibo (o número continua dele). Não muda a situação da fatura: se ela já tinha baixa, confira a fatura. */
+export function cancelReceipt(cid, actor, id, reason) {
+  const u = issuer(actor);
+  const r = receiptRow(cid, id);
+  const why = txt(reason, 500);
+  if (why.length < 5) throw new ValidationError('MOTIVO', 'Informe o motivo do cancelamento (pelo menos 5 letras)');
+  if (r.status === 'cancelado') throw new ValidationError('JA_CANCELADO', 'Este recibo já está cancelado');
+  db.prepare("UPDATE receipts SET status = 'cancelado', cancel_reason = ?, cancelled_by = ?, cancelled_at = ? WHERE id = ?").run(why, u.id, now(), r.id);
+  audit(cid, who(u), 'faturamento.recibo_cancelado', 'receipt', r.id, { numero: r.number, entity_id: r.entity_id, motivo: why });
+  return receiptDetail(cid, actor, r.id);
+}
+
+// ---------- notas fiscais (registro da nota já emitida fora do sistema) ----------
+function sniffNfFile(buf) {
+  const pdf = sniffMime(buf);
+  if (pdf === 'application/pdf') return 'application/pdf';
+  let s = buf.subarray(0, 64).toString('utf8');
+  if (s.charCodeAt(0) === 0xfeff) s = s.slice(1);
+  s = s.trimStart();
+  if (s.startsWith('<?xml') || s.startsWith('<')) return 'application/xml';
+  return null;
+}
+function storeNfFile(file) {
+  if (!file?.buffer?.length) return null;
+  if (file.buffer.length > MAX_FILE) throw new ValidationError('ARQUIVO_GRANDE', 'O arquivo passa de 5 MB');
+  const mime = sniffNfFile(file.buffer);
+  if (!mime) throw new ValidationError('ARQUIVO_INVALIDO', 'Envie a nota em PDF ou XML');
+  fs.mkdirSync(DIR, { recursive: true });
+  const name = `${crypto.randomBytes(12).toString('hex')}.bin`;
+  fs.writeFileSync(path.join(DIR, name), encrypt(file.buffer, `faturamento:${name}`));
+  return { file: name, file_name: txt(file.originalname, 120) || (mime === 'application/pdf' ? 'nota-fiscal.pdf' : 'nota-fiscal.xml'), mime, size: file.buffer.length };
+}
+
+export function registerNf(cid, actor, invoiceId, b = {}, file = null) {
+  const u = issuer(actor);
+  const x = invoiceRow(cid, invoiceId);
+  if (x.status === 'cancelada') throw new ValidationError('SITUACAO', 'Fatura cancelada não recebe nota fiscal');
+  const number = txt(b.number, 30);
+  if (!number) throw new ValidationError('NUMERO', 'Informe o número da nota fiscal');
+  const serie = txt(b.serie, 10);
+  const issued = dateField(b.issued_at, 'DATA', 'Data de emissão da nota', true);
+  const code = opt(b.verification_code, 120);
+  const amount = b.amount === undefined || b.amount === '' ? x.total_cents : money(b.amount, 'Valor da nota');
+  if (!amount || amount <= 0) throw new ValidationError('VALOR', 'Informe o valor da nota');
+  if (db.prepare('SELECT 1 FROM invoice_nfs WHERE entity_id = ? AND number = ? AND serie = ? AND voided_at IS NULL').get(x.entity_id, number, serie)) {
+    throw new ValidationError('NF_REPETIDA', 'Esta nota fiscal já está registrada neste CNPJ');
+  }
+  const f = storeNfFile(file);
+  const id = Number(db.prepare(`INSERT INTO invoice_nfs (company_id, entity_id, invoice_id, number, serie, issued_at, verification_code, amount_cents, file, file_name, mime, size, created_by, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(cid, x.entity_id, x.id, number, serie, issued, code, amount, f?.file ?? null, f?.file_name ?? null, f?.mime ?? null, f?.size ?? null, u.id, now()).lastInsertRowid);
+  audit(cid, who(u), 'faturamento.nf_registrada', 'invoice_nf', id, { fatura: x.id, numero: number, serie, valor_cents: amount, arquivo: !!f });
+  return invoiceDetail(cid, actor, x.id);
+}
+
+function nfRow(cid, nfId) {
+  const n = db.prepare('SELECT * FROM invoice_nfs WHERE id = ? AND company_id = ?').get(Number(nfId), cid);
+  if (!n) throw notFound('Nota fiscal não encontrada');
+  return n;
+}
+/** Anula um registro feito por engano (não apaga; a nota em si é cancelada na prefeitura). */
+export function voidNf(cid, actor, nfId, reason) {
+  const u = issuer(actor);
+  const n = nfRow(cid, nfId);
+  const why = txt(reason, 500);
+  if (why.length < 5) throw new ValidationError('MOTIVO', 'Informe o motivo (pelo menos 5 letras)');
+  if (n.voided_at) throw new ValidationError('JA_ANULADA', 'Este registro já foi anulado');
+  db.prepare('UPDATE invoice_nfs SET voided_at = ?, voided_by = ?, void_reason = ? WHERE id = ?').run(now(), u.id, why, n.id);
+  audit(cid, who(u), 'faturamento.nf_anulada', 'invoice_nf', n.id, { fatura: n.invoice_id, numero: n.number, motivo: why });
+  return invoiceDetail(cid, actor, n.invoice_id);
+}
+export function readNfFile(cid, actor, nfId) {
+  const u = viewer(actor);
+  const n = nfRow(cid, nfId);
+  if (!n.file) throw notFound('Este registro não tem arquivo');
+  const full = path.join(DIR, path.basename(n.file));
+  if (!fs.existsSync(full)) throw notFound('Arquivo não encontrado');
+  audit(cid, who(u), 'faturamento.nf_baixada', 'invoice_nf', n.id, null);
+  return { buffer: decrypt(fs.readFileSync(full), `faturamento:${n.file}`), name: n.file_name, mime: n.mime };
+}
+
+// ---------- páginas para imprimir ----------
+export function invoicePrintPage(cid, actor, id) {
+  const u = viewer(actor);
+  const x = invoiceRow(cid, id);
+  const d = decorate(x);
+  audit(cid, who(u), 'faturamento.fatura_impressa', 'invoice', x.id, { numero: x.number });
+  const warn = x.status === 'cancelada' ? `CANCELADA — ${esc(x.cancel_reason || '')}` : x.status === 'paga' ? `PAGA em ${esc(brDate(x.paid_at))}` : d.overdue ? 'VENCIDA' : 'A RECEBER';
+  return page('fatura', x, { banner: `<div class="ft-bar"><button onclick="print()">🖨️ Imprimir / salvar PDF</button><span>Fatura nº ${esc(x.number)}</span><span class="${x.status === 'cancelada' ? 'ft-warn' : ''}">${warn}</span></div>` });
+}
+export function receiptPrintPage(cid, actor, id) {
+  const u = viewer(actor);
+  const r = receiptRow(cid, id);
+  audit(cid, who(u), 'faturamento.recibo_impresso', 'receipt', r.id, { numero: r.number });
+  const warn = r.status === 'cancelado' ? `<span class="ft-warn">CANCELADO — ${esc(r.cancel_reason || '')}</span>` : '';
+  return page('recibo', r, { banner: `<div class="ft-bar"><button onclick="print()">🖨️ Imprimir / salvar PDF</button><span>Recibo nº ${esc(r.number)}</span>${warn}</div>` });
+}
+
+// ---------- resumo ----------
+function totals(cid, entityId = null) {
+  const t = today();
+  const month = t.slice(0, 7);
+  const ent = entityId ? ' AND i.entity_id = ?' : '';
+  const a = entityId ? [entityId] : [];
+  const open = db.prepare(`SELECT i.total_cents - COALESCE((SELECT SUM(r.amount_cents) FROM receipts r WHERE r.invoice_id = i.id AND r.status = 'emitido'), 0) AS saldo, i.due_date
+    FROM invoices i WHERE i.company_id = ? AND i.status = 'emitida'${ent}`).all(cid, ...a);
+  const late = open.filter((x) => x.due_date < t);
+  const sum = (l) => l.reduce((s, x) => s + Math.max(0, x.saldo), 0);
+  const issued = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(total_cents), 0) AS s FROM invoices i WHERE i.company_id = ? AND i.status <> 'cancelada' AND substr(i.issue_date, 1, 7) = ?${ent}`).get(cid, month, ...a);
+  const rec = db.prepare(`SELECT COALESCE(SUM(r.amount_cents), 0) AS s FROM receipts r WHERE r.company_id = ? AND r.status = 'emitido' AND substr(r.paid_at, 1, 7) = ?${entityId ? ' AND r.entity_id = ?' : ''}`).get(cid, month, ...a).s;
+  // fatura com baixa no mês sem recibo cobrindo tudo: conta a parte sem recibo
+  const paidNoReceipt = db.prepare(`SELECT COALESCE(SUM(MAX(0, i.total_cents - COALESCE((SELECT SUM(r.amount_cents) FROM receipts r WHERE r.invoice_id = i.id AND r.status = 'emitido'), 0))), 0) AS s
+    FROM invoices i WHERE i.company_id = ? AND i.status = 'paga' AND substr(i.paid_at, 1, 7) = ?${ent}`).get(cid, month, ...a).s;
+  return {
+    emitido_mes: issued.n, emitido_mes_cents: issued.s,
+    a_receber: open.length, a_receber_cents: sum(open),
+    vencidas: late.length, vencidas_cents: sum(late),
+    recebido_mes_cents: rec + paidNoReceipt,
+  };
+}
+export function summary(cid, actor) {
+  viewer(actor);
+  return { ...totals(cid), por_empresa: listEntities(cid, { all: true }).map((e) => ({ entity_id: e.id, razao: e.razao, fantasia: e.fantasia, cnpj: e.cnpj, ...totals(cid, e.id) })) };
+}
+/** Resumo para o Painel do gestor (sem checagem de ator: quem chama já checou o painel). */
+export function companySummary(cid) {
+  const s = totals(cid);
+  return { ...s, faturas: db.prepare('SELECT COUNT(*) AS n FROM invoices WHERE company_id = ?').get(cid).n };
+}
+
+/** Nome, e-mail e telefone do cliente pelo CPF/CNPJ (formulário da fatura). */
+export function lookupCustomer(cid, actor, v) {
+  viewer(actor);
+  const doc = docOf(v);
+  if (!doc) return { doc: null, found: false };
+  const w = whoIs(cid, 'cliente', doc);
+  const c = w?.customer_id ? db.prepare('SELECT email, phone FROM customers WHERE id = ? AND company_id = ?').get(w.customer_id, cid) : null;
+  return { doc, found: !!w, name: w?.name || null, email: c?.email || null, phone: c?.phone || null };
+}
+
+export function meta(cid, actor) {
+  const u = viewer(actor);
+  return {
+    statuses: INVOICE_STATUS, receipt_statuses: RECEIPT_STATUS, methods: METHODS,
+    entities: listEntities(cid).map((e) => ({ id: e.id, razao: e.razao, fantasia: e.fantasia, cnpj: e.cnpj, is_default: e.is_default })),
+    can_emit: can(actor, 'faturamento.emitir'), is_admin: isAdmin(u), today: today(),
+  };
+}
+
+// ---------- rotas ----------
+export function faturamentoRouter({ auth }) {
+  const r = express.Router();
+  const actor = (req) => ({ type: 'user', user: req.user });
+  const cid = (req) => companyOf(req.user);
+  const wrap = (fn) => async (req, res) => {
+    try { res.json(await fn(req, res)); } catch (err) {
+      const status = err.status || 400;
+      if (status >= 500 || !err.code) console.error('Faturamento:', err);
+      res.status(status).json({ error: err.message || 'Erro', code: err.code || null });
+    }
+  };
+  const html = (fn) => (req, res) => {
+    try {
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.type('html').send(fn(req));
+    } catch (err) { res.status(err.status || 404).type('text').send(err.message); }
+  };
+  const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_FILE, files: 1 } });
+  const q = (req) => req.query || {};
+
+  r.get('/meta', auth, wrap((req) => meta(cid(req), actor(req))));
+  r.get('/resumo', auth, wrap((req) => summary(cid(req), actor(req))));
+  r.get('/busca', auth, wrap((req) => lookupCustomer(cid(req), actor(req), String(q(req).doc || ''))));
+  r.get('/numeracao', auth, wrap((req) => numbering(cid(req), actor(req))));
+  r.put('/numeracao/:entityId', auth, wrap((req) => setNumbering(cid(req), actor(req), req.params.entityId, req.body || {})));
+  r.get('/faturas', auth, wrap((req) => ({ list: listInvoices(cid(req), actor(req), q(req)) })));
+  r.post('/faturas', auth, wrap((req) => issueInvoice(cid(req), actor(req), req.body || {})));
+  r.get('/faturas/:id', auth, wrap((req) => invoiceDetail(cid(req), actor(req), req.params.id)));
+  r.get('/faturas/:id/imprimir', auth, html((req) => invoicePrintPage(cid(req), actor(req), req.params.id)));
+  r.post('/faturas/:id/cancelar', auth, wrap((req) => cancelInvoice(cid(req), actor(req), req.params.id, req.body?.reason)));
+  r.post('/faturas/:id/pagar', auth, wrap((req) => markPaid(cid(req), actor(req), req.params.id, req.body || {})));
+  r.post('/faturas/:id/recibos', auth, wrap((req) => issueReceipt(cid(req), actor(req), { ...(req.body || {}), invoice_id: req.params.id })));
+  r.post('/faturas/:id/notas', auth, upload.single('file'), wrap((req) => registerNf(cid(req), actor(req), req.params.id, req.body || {}, req.file)));
+  r.post('/notas/:nfId/anular', auth, wrap((req) => voidNf(cid(req), actor(req), req.params.nfId, req.body?.reason)));
+  r.get('/notas/:nfId/arquivo', auth, (req, res) => {
+    try {
+      const f = readNfFile(cid(req), actor(req), req.params.nfId);
+      res.set({ 'Content-Type': f.mime, 'Content-Disposition': `${req.query.view === '1' ? 'inline' : 'attachment'}; filename="${encodeURIComponent(f.name)}"`, 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox" });
+      res.send(f.buffer);
+    } catch (err) { res.status(err.status || 404).json({ error: err.message, code: err.code || null }); }
+  });
+  r.get('/recibos', auth, wrap((req) => ({ list: listReceipts(cid(req), actor(req), q(req)) })));
+  r.post('/recibos', auth, wrap((req) => { const b = { ...(req.body || {}) }; delete b.invoice_id; return issueReceipt(cid(req), actor(req), b); }));
+  r.get('/recibos/:id', auth, wrap((req) => receiptDetail(cid(req), actor(req), req.params.id)));
+  r.get('/recibos/:id/imprimir', auth, html((req) => receiptPrintPage(cid(req), actor(req), req.params.id)));
+  r.post('/recibos/:id/cancelar', auth, wrap((req) => cancelReceipt(cid(req), actor(req), req.params.id, req.body?.reason)));
+  return r;
+}

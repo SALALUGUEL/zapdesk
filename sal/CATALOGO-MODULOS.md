@@ -34,7 +34,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Multiempresa | Isolamento de dados por empresa (company_id) | ✅ | src/core/tenancy.js; todas as rotas usam companyOf |
 | Multiempresa | Cadastro de unidades/filiais ligadas a um CNPJ, com usuários por unidade | ✅ | units e user_units (migração 042); unitsOf/listUnits; test/empresas.test.js; Playwright |
 | Multiempresa | Permissões por unidade aplicadas aos dados dos módulos (frota, financeiro, tarefas…) | ⬜ | o vínculo usuário × unidade existe; nenhum módulo filtra por unidade ainda (frota usa filial em texto) |
-| Multiempresa | Escolha do CNPJ emissor nos documentos (contrato, fatura) | ⬜ | defaultEntity/listEntities prontos; uso entra em M06 |
+| Multiempresa | Escolha do CNPJ emissor nos documentos (contrato, fatura) | 🟡 | fatura e recibo já escolhem o CNPJ (src/faturamento.js, test/faturamento.test.js); o contrato ainda usa os dados únicos de Ajustes do contrato |
 | Multiempresa | Teste automatizado de isolamento entre empresas | 🟡 | testes cobrem por módulo (empresas, unidades e documentos em test/empresas.test.js); falta uma suíte única de todos os módulos |
 | Multiempresa | Troca de empresa ativa pelo usuário (multi-CNPJ) | ⬜ | |
 | CRM | Cadastro único PF/PJ por CPF/CNPJ | ✅ | src/crm/customers.js |
@@ -92,9 +92,21 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Financeiro | Contas bancárias, caixa e conciliação | ⬜ | |
 | Financeiro | Fluxo de caixa projetado | ⬜ | |
 | Financeiro | Pix/boleto com baixa automática | ⛔ | depende da escolha do gateway/banco (P-05) |
-| Faturamento | Fatura interna com numeração própria por CNPJ | ⬜ | |
-| Faturamento | Recibo separado de fatura e de nota fiscal | ⬜ | |
-| Faturamento | Migração da sequência de faturas do LOCAVIA | ⛔ | falta o inventário (P-04) |
+| Faturamento | Fatura interna com numeração própria por CNPJ | ✅ | src/faturamento.js (migração 043, UNIQUE(entity_id, number)); test/faturamento.test.js (sequências independentes por CNPJ; cancelada mantém o número e não é reaproveitada); Playwright |
+| Faturamento | Continuação da numeração por CNPJ informada pelo administrador (recusa voltar ou reaproveitar) | ✅ | entity_numbering + setNumbering (só admin, auditado); test/faturamento.test.js (5001, 5002, recusa ≤ último usado); Playwright (aba Numeração) |
+| Faturamento | Itens, desconto e totais calculados no servidor | ✅ | cleanItems/issueInvoice (quantidade fracionada em milésimos); test/faturamento.test.js (total do navegador ignorado) |
+| Faturamento | Escolha do CNPJ emissor, cliente por CPF/CNPJ com busca no CRM, placa, competência e contrato | ✅ | issueInvoice + /api/faturamento/busca; test/faturamento.test.js (placa, competência, contrato inexistente, CNPJ de outra empresa recusado); Playwright |
+| Faturamento | Fatura impressa/PDF congelada com dados do CNPJ emissor e código SHA-256 (observações internas nunca saem) | ✅ | invoicePrintPage; test/faturamento.test.js (HTML escapado, CNPJ emissor, sem observação interna, congelada após mudar a empresa); Playwright |
+| Faturamento | Cobrança no Financeiro criada, cancelada e paga junto com a fatura | ✅ | createEntry/updateEntry (source faturamento); test/faturamento.test.js |
+| Faturamento | Baixa da fatura com recibo automático do saldo | ✅ | markPaid; test/faturamento.test.js; Playwright |
+| Faturamento | Recibo separado de fatura e de nota fiscal (numeração própria, avulso ou da fatura até o saldo, valor por extenso, cancelamento com motivo) | ✅ | issueReceipt/cancelReceipt/receiptPrintPage; test/faturamento.test.js; Playwright (recibo avulso) |
+| Faturamento | Registro de nota fiscal já emitida (número, série, data, código, valor, PDF/XML cifrado, anulação do registro) | ✅ | registerNf/voidNf/readNfFile (pasta faturamento no backup); test/faturamento.test.js (arquivo cifrado no disco, download igual ao original, XML aceito, nota repetida recusada); Playwright |
+| Faturamento | Filtros, cartões (a receber, vencidas, emitido e recebido no mês, por CNPJ) e cartão no Painel do gestor | ✅ | listInvoices/summary/companySummary; test/faturamento.test.js |
+| Faturamento | Permissões próprias (só pessoas; Lion nunca emite/cancela) e isolamento entre empresas | ✅ | faturamento.ver/faturamento.emitir em HUMAN_ONLY; toggle em Ajustes › Usuários; test/faturamento.test.js |
+| Faturamento | Migração da sequência de faturas do LOCAVIA | ⛔ | o mecanismo existe (aba Numeração); faltam os números finais de cada CNPJ (P-04) |
+| Faturamento | Emissão eletrônica de NFS-e a partir da fatura | ⛔ | depende do certificado digital e da prefeitura (P-11); não é simulada, só se registra a nota emitida fora |
+| Faturamento | Envio da fatura ao cliente (WhatsApp/e-mail) e boleto/Pix com baixa automática | ⬜ | envio ainda não feito; boleto/Pix depende do gateway (P-05) |
+| Faturamento | Estorno de baixa (desfazer fatura paga) | ⬜ | |
 | Contabilidade | Plano de contas e lançamentos contábeis | ⬜ | |
 | Contabilidade | DRE e balancete | ⬜ | |
 | Contabilidade | Exportação para o contador | ⬜ | |
