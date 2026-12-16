@@ -368,6 +368,15 @@ Detalhes em docs/ORCAMENTO-BI.md.
 - **Relatórios:** faturamento, contas a receber/pagar, fluxo de caixa, movimentações, rentabilidade, ocupação, OS, compras, sinistros, multas, combustível, RH (headcount), prazos jurídicos, DRE e orçado × realizado, em CSV/XLSX. Cada um exige a permissão do próprio módulo, além de "Relatórios".
 - **Painel:** cartão com a variação das despesas do mês contra o orçamento aprovado do ano.
 
+### 4.8.7 Precificação inteligente (🦁 Comercial › 💡 Precificação)
+
+Detalhes em docs/PRECIFICACAO.md.
+- **O sistema só sugere.** A diária publicada só muda quando uma pessoa com "Aprova preços" aceita a sugestão. O aceite grava na mesma Tabela de preços e fica no histórico (antes → depois, quem, quando, motivo). Cotações e pedidos já feitos mantêm o preço.
+- **Custo por categoria:** carros da Frota com a mesma categoria (código, nome ou apelidos), com os custos da rentabilidade (manutenção, combustível, pedágio, custo fixo com seguro/IPVA, multas não cobradas) ÷ dias × 30, mais a depreciação mensal informada pela empresa. Sem carros, usa o custo mensal dos veículos da Tabela de preços.
+- **Equilíbrio** = custo mensal ÷ (30 × ocupação esperada). **Piso** = equilíbrio × (1 + margem mínima), nunca violado. **Sugerida** = equilíbrio × (1 + margem alvo) × (1 + ajustes de ocupação e sazonalidade), limitada ao teto. Semanal/mensal com desconto; antecedência só no simulador.
+- **Ocupação:** 30/90 dias, mês a mês, mesmo mês do ano passado e futura (pedidos confirmados). **Impacto** na receita é estimativa.
+- Sem preço de concorrente (precisa de fonte externa). Faixas, temporadas e percentuais começam vazios. Cartão no Painel e relatório no hub.
+
 ### 4.9 Automações (🔔 Ajustes › Avisos automáticos)
 
 - **Regras gerais:**
@@ -490,8 +499,10 @@ Detalhes em docs/ORCAMENTO-BI.md.
 | Orçamento (editar): montar e alterar rascunhos, importar planilha, revisar, descartar e cadastrar centros de custo | Admin e quem for marcado (só pessoas, nunca robô) |
 | Aprova orçamento (a versão aprovada fica travada) | Admin e quem for marcado (só pessoas, nunca robô) |
 | Relatórios: hub de BI e exportação CSV/XLSX (cada relatório exige também a permissão do módulo dele) | Admin e quem for marcado (só pessoas, nunca robô) |
+| Precificação (ver): custo por categoria, equilíbrio, ocupação, sugestões de preço, simulador e histórico; gerar sugestões (não muda preço) | Admin e quem for marcado (só pessoas, nunca robô) |
+| Aprova preços: alterar regras e temporadas da precificação e aceitar/rejeitar sugestões (o aceite muda a diária publicada) | Admin e quem for marcado (só pessoas, nunca robô) |
 
-O robô (Lion) **nunca** aprova reserva, nunca emite contrato, nunca aprova orçamento de manutenção, nunca decide nada em sinistros, nunca aprova compra nem movimenta estoque, nunca vê dados de colaboradores nem aprova férias, nunca vê processos do Jurídico, nunca vê nem lança na Contabilidade, nunca vê nem confere nada do Fiscal (nem aprova operação contábil/fiscal), nunca vê combustível, pedágio ou a agenda de entregas (nem cobra pedágio), nunca vê nem aprova orçamento nem abre os relatórios e nunca mexe em licitação ou financeiro.
+O robô (Lion) **nunca** aprova reserva, nunca emite contrato, nunca aprova orçamento de manutenção, nunca decide nada em sinistros, nunca aprova compra nem movimenta estoque, nunca vê dados de colaboradores nem aprova férias, nunca vê processos do Jurídico, nunca vê nem lança na Contabilidade, nunca vê nem confere nada do Fiscal (nem aprova operação contábil/fiscal), nunca vê combustível, pedágio ou a agenda de entregas (nem cobra pedágio), nunca vê nem aprova orçamento nem abre os relatórios, nunca vê nem aceita sugestões de preço e nunca mexe em licitação ou financeiro.
 
 ---
 

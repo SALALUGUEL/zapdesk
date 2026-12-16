@@ -57,11 +57,13 @@ export const PERMISSIONS = {
   'orcamento.editar': 'Orçamento: montar e alterar versões em rascunho (linhas, importação, revisão, descarte) e centros de custo',
   'orcamento.aprovar': 'Orçamento: APROVAR uma versão do orçamento anual (a versão aprovada fica travada)',
   'relatorios.ver': 'Ver o hub de Relatórios (BI) e exportar CSV/XLSX — cada relatório exige também a permissão do próprio módulo',
+  'precos.ver': 'Ver a Precificação: custo por categoria, ponto de equilíbrio, ocupação, sugestões de preço e histórico',
+  'precos.aprovar': 'Precificação: alterar as regras e ACEITAR ou rejeitar sugestões de preço (o aceite grava a diária na Tabela de preços)',
   'fiscal.gerenciar': 'Fiscal: alterar tabelas tributárias e tipos de receita, salvar e CONFERIR apurações estimadas, registrar guias pagas e obrigações (nada é transmitido)',
 };
 
 /** Só pessoas podem ter estas permissões — nunca o Lion ou automações. */
-export const HUMAN_ONLY = new Set(['orcamento.ver', 'orcamento.editar', 'orcamento.aprovar', 'relatorios.ver', 'logistica.ver', 'logistica.gerenciar', 'fiscal.ver', 'fiscal.gerenciar', 'contabil.ver', 'contabil.lancar', 'contabil.fechar', 'juridico.ver', 'juridico.gerenciar', 'rh.ver', 'rh.gerenciar', 'rh.aprovar_ferias', 'estoque.ver', 'estoque.movimentar', 'estoque.ajustar', 'compras.solicitar', 'compras.gerenciar', 'compras.aprovar', 'sinistros.ver', 'sinistros.editar', 'sinistros.decidir', 'manutencao.ver', 'manutencao.editar', 'manutencao.aprovar', 'faturamento.ver', 'faturamento.emitir', 'empresas.gerenciar', 'licitacoes.ver', 'licitacoes.editar', 'financeiro.ver', 'financeiro.editar', 'reservas.aprovar', 'pagamentos.liberar', 'precos.gerenciar', 'docs.validar', 'contratos.emitir', 'painel.ver', 'fornecedores.aprovar']);
+export const HUMAN_ONLY = new Set(['precos.ver', 'precos.aprovar', 'orcamento.ver', 'orcamento.editar', 'orcamento.aprovar', 'relatorios.ver', 'logistica.ver', 'logistica.gerenciar', 'fiscal.ver', 'fiscal.gerenciar', 'contabil.ver', 'contabil.lancar', 'contabil.fechar', 'juridico.ver', 'juridico.gerenciar', 'rh.ver', 'rh.gerenciar', 'rh.aprovar_ferias', 'estoque.ver', 'estoque.movimentar', 'estoque.ajustar', 'compras.solicitar', 'compras.gerenciar', 'compras.aprovar', 'sinistros.ver', 'sinistros.editar', 'sinistros.decidir', 'manutencao.ver', 'manutencao.editar', 'manutencao.aprovar', 'faturamento.ver', 'faturamento.emitir', 'empresas.gerenciar', 'licitacoes.ver', 'licitacoes.editar', 'financeiro.ver', 'financeiro.editar', 'reservas.aprovar', 'pagamentos.liberar', 'precos.gerenciar', 'docs.validar', 'contratos.emitir', 'painel.ver', 'fornecedores.aprovar']);
 
 /** Permissões que todo atendente tem. */
 const AGENT_DEFAULT = ['reservas.ver', 'reservas.criar', 'crm.ver', 'crm.editar', 'docs.ver', 'contratos.ver', 'solicitacoes.ver', 'solicitacoes.atender', 'frota.ver'];

@@ -204,7 +204,13 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | BI | Gráficos dos relatórios (SVG, sem biblioteca externa) | ✅ | public/orcamento.js (barras horizontais e orçado × realizado mensal); Playwright |
 | Precificação | Tabela de preços (categorias, km, proteções, adicionais) | ✅ | src/lion/catalog.js |
 | Precificação | Preços sugeridos | ✅ | src/lion/suggested-prices.js |
-| Precificação | Precificação por custo do carro/rentabilidade e sazonalidade | ⬜ | |
+| Precificação | Custo mensal por carro de cada categoria (rentabilidade da Frota + depreciação informada; sem carro, custo da Tabela de preços) e ponto de equilíbrio | ✅ | src/precificacao.js (migração 056, price_rules); carro ligado à categoria pelo código/nome/apelidos; test/precificacao.test.js; Playwright |
+| Precificação | Ocupação por categoria: 30/90 dias, mês a mês (12 meses), mesmo mês do ano passado e futura pelos pedidos confirmados | ✅ | analyzeCategory/forwardOccupancy; test/precificacao.test.js; Playwright |
+| Precificação | Regras por categoria: margem alvo, piso (nunca violado), teto, faixas de ocupação, temporadas/feriados, antecedência, descontos semanal/mensal | ✅ | price_rules/price_seasons; computePrice/bandAdjust/seasonAdjust/leadAdjust; precos.aprovar (HUMAN_ONLY); test/precificacao.test.js; Playwright |
+| Precificação | Sugestão explicada (custo, margem, ocupação, sazonalidade) com comparação e impacto estimado; simulador | ✅ | price_suggestions (pendente → aceita/rejeitada/ignorada/substituída); simulate; test/precificacao.test.js; Playwright |
+| Precificação | Aceite humano grava a diária na Tabela de preços (saveCategory) com histórico; nunca automático; cotação já feita mantém o preço | ✅ | acceptSuggestion (PRECO_MUDOU, VALOR_DIVERGENTE), price_history (inclui edição manual), Lion bloqueado; test/precificacao.test.js; Playwright |
+| Precificação | Cartão no Painel (abaixo do piso, sugestões pendentes) e relatório no hub de BI | ✅ | companySummary, REPORTS 'precificacao'; test/precificacao.test.js; Playwright |
+| Precificação | Comparação com preços de mercado/concorrentes | ⛔ | depende de fonte externa de dados (nada é inventado) |
 | Rastreamento | Integração com a API de rastreamento contratada | ⛔ | falta saber o fornecedor e a credencial (P-06) |
 | Combustível/Pedágio | Lançamento de abastecimentos e pedágios por placa | ✅ | src/frota/combustivel.js (migração 054); data/hora, km (sobe o km do carro), litros, valor, combustível, posto, cartão, quem abasteceu, tanque cheio; cancelar sem apagar; test/combustivel-logistica.test.js; Playwright |
 | Combustível/Pedágio | Consumo km/l entre tanques cheios e alertas (consumo fora da média, km regressivo, acima do tanque) | ✅ | consumption() em src/frota/combustivel.js; tank_liters opcional no veículo; bloco no detalhe do veículo (public/combustivel.js); test/combustivel-logistica.test.js |

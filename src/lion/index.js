@@ -39,6 +39,7 @@ import '../juridico.js'; // 051 (jurídico)
 import '../contabilidade.js'; // 052 (contabilidade)
 import '../fiscal.js'; // 053 (fiscal e tributário)
 import '../orcamento.js'; // 055 (orçamento e BI)
+import '../precificacao.js'; // 056 (precificação inteligente)
 import { sweepExpired } from './reservations.js';
 
 try {

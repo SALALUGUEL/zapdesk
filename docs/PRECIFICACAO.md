@@ -1,0 +1,128 @@
+# 💡 Precificação inteligente
+
+Missão M18. Fica na aba **💡 Precificação** do **🦁 Comercial**, ao lado de ⚙️ Tabela de preços. A aba só aparece para quem tem permissão da Precificação. Código: `src/precificacao.js` (migração `056_precificacao`). Tela: `public/precificacao.js`. Testes: `test/precificacao.test.js`.
+
+A aba fica no Comercial porque a sugestão mexe na mesma Tabela de preços (`vehicle_categories.daily_cents`). Um botão novo na barra lateral só duplicaria o caminho.
+
+## Regras que não mudam
+
+- **O sistema só sugere.** Nenhum preço publicado muda sozinho: não há rotina agendada, e salvar regras ou gerar sugestões não altera a Tabela de preços.
+- **O aceite é de uma pessoa** com `precos.aprovar`. Ao aceitar, a diária da categoria é gravada pela **mesma função** da Tabela de preços (`saveCategory`, em `src/lion/catalog.js`). Não existe outra tabela de preços.
+- **Histórico:** cada mudança grava antes → depois, quem, quando, o motivo e a origem (`price_history`). Mudança feita à mão em ⚙️ Tabela de preços também entra, com origem "manual".
+- **Cotações e pedidos já feitos não mudam.** O pedido de reserva guarda a própria cotação (`quote_json`, `total_cents`).
+- **Nada é apagado.** Sugestão rejeitada, ignorada ou substituída continua guardada. Temporada que não vale mais é desativada.
+- **Nada é inventado.** Não há preço de concorrente nem dado de mercado. O custo vem da Frota/rentabilidade ou do que a empresa informou. Comparar com o mercado precisaria de uma fonte externa (⛔ pendência).
+- O **Lion (IA)** não vê, não sugere e não aprova nada aqui.
+- Tudo fica na auditoria (`audit_log`, ações `precificacao.*`).
+
+## Permissões
+
+| Permissão | O que libera | Coluna em Ajustes › Usuários |
+|---|---|---|
+| `precos.ver` | Ver a aba: custo, equilíbrio, ocupação, sugestões, simulador e histórico; **gerar** sugestões (gerar não muda preço) | **Precificação (ver)** |
+| `precos.aprovar` | Alterar as regras e as temporadas; **aceitar**, rejeitar ou ignorar sugestões (o aceite grava a diária na Tabela de preços) | **Aprova preços** |
+
+- As duas são **só de pessoas** (`HUMAN_ONLY`). O administrador tem as duas; o atendente comum, nenhuma.
+- Editar a Tabela de preços à mão continua exigindo `precos.gerenciar`, como antes.
+
+## Como o preço é calculado
+
+**1. Custo mensal por carro da categoria**
+
+- O carro da 🚗 Frota entra na categoria comercial pelo campo **categoria** do carro. Vale o código, o nome ou os **apelidos** das regras, sem diferença de maiúsculas e acentos. Exemplo: "Popular", "popular" e "Hatch" (se "Hatch" estiver nos apelidos).
+- Os custos vêm da 🚗 **Rentabilidade** (`profitability`) na janela escolhida (90, 180 ou 365 dias; padrão 180):
+  - manutenção e peças do estoque;
+  - combustível pago pela empresa;
+  - pedágios;
+  - multas não cobradas;
+  - pagamentos a fornecedores com a placa;
+  - **custo fixo mensal** do carro (parcela, seguro, IPVA/12, rastreador).
+- A soma é dividida pelos dias dos carros na frota e multiplicada por 30.
+- Soma-se a **depreciação mensal por carro**, que a empresa informa nas regras. A Frota não tem campo de depreciação.
+- Sem nenhum carro da Frota na categoria, o sistema usa o **custo mensal** dos veículos da Tabela de preços (média pelas unidades).
+
+**2. Ponto de equilíbrio (diária)** = custo mensal por carro ÷ (30 × ocupação esperada).
+
+A ocupação esperada é a das regras. Se ficar vazia, vale a ocupação real dos últimos 90 dias. Sem custo ou sem ocupação, não há sugestão, e a tela diz o que falta.
+
+**3. Piso** = equilíbrio × (1 + margem mínima).
+
+A sugestão **nunca** fica abaixo do piso. Isso vale também para o valor por dia das tarifas semanal e mensal.
+
+**4. Sugerida** = equilíbrio × (1 + margem alvo) × (1 + ajustes). Os ajustes se somam:
+
+- **Ocupação:** faixas configuráveis, por exemplo ≥ 85% → +10% e < 50% → −10%. O "de" conta, o "até" não. A ocupação usada nas faixas pode ser a dos últimos 30 dias, a dos últimos 90 dias ou a futura.
+- **Sazonalidade:** temporadas, feriados e datas cadastradas, com percentual. Podem repetir todo ano (a virada de ano funciona, como 20/12 → 10/01) ou ter data fixa. Valem para todas as categorias ou para uma só.
+- **Antecedência:** faixas de dias entre o pedido e a retirada. Aparecem **só no simulador** e na linha "por antecedência", porque a Tabela de preços tem uma diária só.
+
+O resultado é limitado ao **teto**, mas o piso vence o teto (a tela avisa quando o teto está abaixo do piso). Arredonda para cima em R$ 1.
+
+**5. Duração**
+
+- Semanal = diária × 7 com o desconto semanal.
+- Mensal = diária × 30 com o desconto mensal.
+- O simulador usa a mensal a partir de 30 diárias e a semanal a partir de 7.
+- A cotação oficial continua sendo a da Tabela de preços: diária × dias com o desconto progressivo de sempre (docs/REGRAS-DE-PRECIFICACAO.md).
+
+**6. Ocupação mostrada**
+
+- Últimos 30 e 90 dias.
+- Mês a mês nos últimos 12 meses (gráfico), com o mesmo mês do ano passado quando houver dados.
+- **Futura** (próximos 30 dias): diárias dos pedidos confirmados e dos aprovados ainda válidos ÷ (carros da categoria × 30).
+
+**7. Impacto estimado** = dias locados por mês na ocupação atual × (sugerida − atual).
+
+É uma **estimativa**: supõe que a ocupação não muda com o preço novo.
+
+## Fluxo
+
+1. Quem tem "Aprova preços" preenche as **Regras** da categoria: margem alvo, margem mínima, teto, ocupação esperada, depreciação, janela do custo, faixas, antecedência, descontos semanal e mensal e apelidos na Frota.
+2. **🔄 Gerar sugestões** (para todas as categorias ou só uma) grava sugestões **pendentes**:
+   - a mesma sugestão já pendente não se repete;
+   - uma diferente substitui a anterior, que fica como "substituída";
+   - categoria cuja diária já é a sugerida não ganha sugestão.
+3. **Aceitar:**
+   - mostra antes → depois e pede o motivo (opcional);
+   - pergunta se grava também as tarifas semanal e mensal **de referência** nos veículos ativos da categoria;
+   - recusa se a diária da categoria mudou depois da sugestão (`PRECO_MUDOU`) ou se o valor conferido na tela não é o da sugestão (`VALOR_DIVERGENTE`).
+4. **Rejeitar** (motivo obrigatório) ou **Ignorar**: nenhum preço muda e a sugestão fica guardada.
+
+Veículos com **diária própria** na Tabela de preços não mudam com a diária da categoria. A tela mostra quantos são.
+
+## Painel e relatório
+
+- **Painel do Comercial:** cartão "Precificação: sugestões de preço pendentes", com as categorias cuja diária publicada está abaixo do piso. Aparece só para empresas que já salvaram alguma regra.
+- **📈 Relatórios** (📊 Orçamento e BI): "Precificação por categoria", com custo, equilíbrio, piso, sugerida, atual, diferença, ocupação e impacto. Exige `relatorios.ver` mais `precos.ver` ou `precos.aprovar`. É um retrato de hoje: o período não se aplica.
+
+## API (`/api/precificacao`, com login)
+
+| Rota | Permissão |
+|---|---|
+| `GET /visao?date=` — todas as categorias, temporadas e totais | ver |
+| `GET /categorias/:id?date=&lead_days=` — análise, histórico e sugestões da categoria | ver |
+| `PUT /regras/:categoryId` | aprovar |
+| `GET/POST /temporadas`, `PUT /temporadas/:id` (desativar = `active: false`) | ver / aprovar |
+| `POST /simular` `{ category_id, date, lead_days, days }` — não grava nada | ver |
+| `GET /sugestoes?status=&category_id=`, `GET /sugestoes/:id` | ver |
+| `POST /sugestoes/gerar` `{ category_id?, date? }` | ver |
+| `POST /sugestoes/:id/aceitar` `{ reason, expected_cents, apply_models }` | aprovar |
+| `POST /sugestoes/:id/rejeitar` `{ reason }` ou `{ ignore: true }` | aprovar |
+| `GET /historico?category_id=` | ver |
+
+## Tabelas (migração 056)
+
+- `price_rules`: regras por categoria.
+- `price_seasons`: temporadas, feriados e eventos.
+- `price_suggestions`: sugestões, com a explicação em `breakdown_json`.
+- `price_history`: mudanças de preço.
+
+Nenhuma coluna nova nas tabelas existentes.
+
+## Pendências e decisões para o dono
+
+- ⛔ **Preço de mercado/concorrentes:** depende de uma fonte externa de dados. Nada é inventado.
+- **Depreciação:** informada por categoria (valor mensal por carro). Calcular pela compra e pela FIPE ficaria para depois.
+- **Semanal e mensal:** a categoria comercial só tem a diária. As tarifas semanal e mensal sugeridas ficam como **referência** nos veículos, se a pessoa escolher no aceite. A cotação oficial continua com o desconto progressivo.
+- **Quem gera sugestões:** quem tem `precos.ver` pode gerar, porque gerar não muda preço. Aceitar exige `precos.aprovar`.
+- Sem "quatro olhos": quem gera pode aceitar se também tiver `precos.aprovar`.
+- As faixas, temporadas e percentuais começam **vazios**. A empresa cadastra tudo.

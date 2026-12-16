@@ -10,6 +10,7 @@ import { linkReservation } from '../crm/customers.js';
 import { lionSettings } from './agent.js';
 import { aiEnabled } from '../ai.js';
 import { dashboard } from './dashboard.js';
+import { recordManualChange } from '../precificacao.js';
 
 // ---------------------------------------------------------------------------
 // API do módulo comercial (LION PRICE + LION SALES + CHECKOUT).
@@ -35,7 +36,12 @@ export function lionRouter({ auth, sendText, recordOutgoing }) {
 
   // ----- catálogo e preços -----
   r.get('/catalog', auth, perm('reservas.ver'), wrap((req) => ({ ...catalogFor(cid(req), req.user), payments: pay.paymentStatus(cid(req)), lion: { ...lionSettings(cid(req)), ai: aiEnabled() }, my_permissions: [...userPermissions(req.user)] })));
-  r.put('/categories/:id', auth, perm('precos.gerenciar'), wrap((req) => { catalog.saveCategory(cid(req), req.params.id, req.body || {}); audit(cid(req), { type: 'user', id: req.user.id }, 'precos.categoria', 'category', req.params.id); return { ok: true }; }));
+  r.put('/categories/:id', auth, perm('precos.gerenciar'), wrap((req) => {
+    const before = db.prepare('SELECT daily_cents FROM vehicle_categories WHERE id = ? AND company_id = ?').get(Number(req.params.id), cid(req));
+    catalog.saveCategory(cid(req), req.params.id, req.body || {});
+    const after = db.prepare('SELECT daily_cents FROM vehicle_categories WHERE id = ? AND company_id = ?').get(Number(req.params.id), cid(req));
+    if (before && after) recordManualChange(cid(req), req.user.id, req.params.id, before.daily_cents, after.daily_cents); // M18: histórico da diária
+    audit(cid(req), { type: 'user', id: req.user.id }, 'precos.categoria', 'category', req.params.id); return { ok: true }; }));
   r.post('/models', auth, perm('precos.gerenciar'), wrap((req) => { const id = catalog.saveModel(cid(req), null, req.body || {}); audit(cid(req), { type: 'user', id: req.user.id }, 'precos.veiculo_criado', 'model', id); return { id }; }));
   r.put('/models/:id', auth, perm('precos.gerenciar'), wrap((req) => { catalog.saveModel(cid(req), req.params.id, req.body || {}); audit(cid(req), { type: 'user', id: req.user.id }, 'precos.veiculo', 'model', req.params.id); return { ok: true }; }));
   r.put('/km-prices', auth, perm('precos.gerenciar'), wrap((req) => { const b = req.body || {}; catalog.saveKmPrices(cid(req), b.category_id, b.model_id, b.prices || {}); audit(cid(req), { type: 'user', id: req.user.id }, 'precos.km', 'category', b.category_id, { model_id: b.model_id || 0 }); return { ok: true }; }));
