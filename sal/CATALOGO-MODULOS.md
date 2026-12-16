@@ -85,8 +85,15 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Multas | Lançamento, identificação do condutor e prazo | ✅ | migração 032 |
 | Multas | Repasse ao cliente | ✅ | src/frota |
 | Multas | Consulta automática SENATRAN/DETRAN | ⛔ | depende de credencial/convênio |
-| Sinistros | Registro de sinistro com fotos, B.O., franquia e andamento | ⬜ | hoje só existe "Avaria" como solicitação |
-| Seguros | Apólices, vigência, coberturas e acionamentos | 🟡 | só o vencimento do seguro no veículo |
+| Sinistros | Registro de sinistro com fotos, B.O., franquia e andamento | ✅ | src/frota/sinistros.js (migração 048): SIN-00001 por empresa, tipo, data/local, B.O., condutor, terceiros, franquia/valores; fluxo aberto → análise → aguardando seguradora → aprovado → indenizado/negado → encerrado/cancelado com histórico; test/sinistros.test.js; Playwright |
+| Sinistros | Ligação com cliente (CRM), saída da Frota, contrato/reserva e OS do conserto (M09) | ✅ | sugestão por data (fleet_uses), contrato pelo número, botão "Abrir OS de sinistro"; test/sinistros.test.js |
+| Sinistros | Decisões com dinheiro só humanas (indenização, cobrar cliente) e conta a receber em aberto | ✅ | permissão sinistros.decidir (HUMAN_ONLY, Lion bloqueado); fin_entries source=sinistro em aberto e oculta; test/sinistros.test.js |
+| Sinistros | Carro "Sinistrado" (indisponível) na Frota | ✅ | nova situação em src/frota/store.js; imobilizar/liberar; test/sinistros.test.js |
+| Sinistros | Anexos (fotos, B.O., laudos) cifrados e no backup | ✅ | DATA_DIR/sinistros + backup-arquivos.js; test/sinistros.test.js |
+| Seguros | Apólices, vigência, coberturas e acionamentos | ✅ | apólice por veículo ou de frota com seguradora, corretor, coberturas, franquia, prêmio; sinistro aciona a apólice vigente; vencimento do seguro da Frota sincronizado; test/sinistros.test.js; Playwright |
+| Seguros | Alerta de apólices vencendo / vencidas sem renovação (lista e Painel) | ✅ | expiringPolicies (src/frota/sinistros.js), src/lion/dashboard.js (seguros); test/sinistros.test.js |
+| Seguros | Conta a pagar do prêmio em aberto no Financeiro, sem contar duas vezes | ✅ | fin_entries source=seguro sem placa; rentabilidade ignora source=seguro; test/sinistros.test.js |
+| Seguros | Integração com seguradoras/corretoras (aviso de sinistro, boletos) | ⛔ | nenhuma API/credencial disponível |
 | Licitações | Funil de licitações | ✅ | src/licitacoes |
 | Licitações | Contratos públicos, aditivos, reajustes, notas e atraso | ✅ | src/licitacoes |
 | Licitações | Certidões com validade | ✅ | src/licitacoes |

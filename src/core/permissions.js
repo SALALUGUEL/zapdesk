@@ -33,10 +33,13 @@ export const PERMISSIONS = {
   'manutencao.ver': 'Ver as ordens de serviço de manutenção (oficina, orçamento, custos e anexos)',
   'manutencao.editar': 'Abrir e editar ordens de serviço, lançar orçamento, anexos, iniciar, concluir e cancelar',
   'manutencao.aprovar': 'Aprovar ou reprovar orçamentos de manutenção (ordens de serviço)',
+  'sinistros.ver': 'Ver sinistros e apólices de seguro (valores, terceiros, anexos)',
+  'sinistros.editar': 'Registrar e editar sinistros e apólices, anexos, andamento, imobilizar o carro e abrir OS do conserto',
+  'sinistros.decidir': 'Decisões com dinheiro em sinistros: registrar aprovação/negativa e indenização da seguradora e cobrar o cliente',
 };
 
 /** Só pessoas podem ter estas permissões — nunca o Lion ou automações. */
-export const HUMAN_ONLY = new Set(['manutencao.ver', 'manutencao.editar', 'manutencao.aprovar', 'faturamento.ver', 'faturamento.emitir', 'empresas.gerenciar', 'licitacoes.ver', 'licitacoes.editar', 'financeiro.ver', 'financeiro.editar', 'reservas.aprovar', 'pagamentos.liberar', 'precos.gerenciar', 'docs.validar', 'contratos.emitir', 'painel.ver', 'fornecedores.aprovar']);
+export const HUMAN_ONLY = new Set(['sinistros.ver', 'sinistros.editar', 'sinistros.decidir', 'manutencao.ver', 'manutencao.editar', 'manutencao.aprovar', 'faturamento.ver', 'faturamento.emitir', 'empresas.gerenciar', 'licitacoes.ver', 'licitacoes.editar', 'financeiro.ver', 'financeiro.editar', 'reservas.aprovar', 'pagamentos.liberar', 'precos.gerenciar', 'docs.validar', 'contratos.emitir', 'painel.ver', 'fornecedores.aprovar']);
 
 /** Permissões que todo atendente tem. */
 const AGENT_DEFAULT = ['reservas.ver', 'reservas.criar', 'crm.ver', 'crm.editar', 'docs.ver', 'contratos.ver', 'solicitacoes.ver', 'solicitacoes.atender', 'frota.ver'];

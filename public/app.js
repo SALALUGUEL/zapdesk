@@ -1903,7 +1903,7 @@ async function renderUsers() {
   state.users = await api('/api/users');
   state.departments = await api('/api/departments');
   const depts = state.departments.filter((d) => d.active);
-  $('#usersTable').innerHTML = '<tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th>WhatsApp</th><th>Setores <small class="muted">(nenhum = todos)</small></th><th title="Pode aprovar pedidos de reserva e liberar pagamentos">Aprova reservas</th><th title="Pode aprovar, reprovar ou bloquear fornecedores cadastrados pelo site">Aprova fornecedores</th><th title="Pode cadastrar veículos, lançar manutenções, saídas e devoluções e importar a planilha da frota (ver a frota todos podem)">Edita frota</th><th title="Vê e edita licitações, contratos públicos e certidões da empresa">Licitações</th><th title="Vê e lança cobranças de clientes e pagamentos a fornecedores (aparecem na Minha conta do site)">Financeiro</th><th title="Vê, emite e cancela faturas e recibos, registra notas fiscais e dá baixa (Faturamento)">Faturamento</th><th title="Vê, abre e edita ordens de serviço de manutenção (Frota › Ordens de serviço)">Manutenção (OS)</th><th title="Aprova ou reprova orçamentos das ordens de serviço de manutenção">Aprova OS</th><th></th></tr>' + state.users.map((u) => `
+  $('#usersTable').innerHTML = '<tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th>WhatsApp</th><th>Setores <small class="muted">(nenhum = todos)</small></th><th title="Pode aprovar pedidos de reserva e liberar pagamentos">Aprova reservas</th><th title="Pode aprovar, reprovar ou bloquear fornecedores cadastrados pelo site">Aprova fornecedores</th><th title="Pode cadastrar veículos, lançar manutenções, saídas e devoluções e importar a planilha da frota (ver a frota todos podem)">Edita frota</th><th title="Vê e edita licitações, contratos públicos e certidões da empresa">Licitações</th><th title="Vê e lança cobranças de clientes e pagamentos a fornecedores (aparecem na Minha conta do site)">Financeiro</th><th title="Vê, emite e cancela faturas e recibos, registra notas fiscais e dá baixa (Faturamento)">Faturamento</th><th title="Vê, abre e edita ordens de serviço de manutenção (Frota › Ordens de serviço)">Manutenção (OS)</th><th title="Aprova ou reprova orçamentos das ordens de serviço de manutenção">Aprova OS</th><th title="Vê, registra e edita sinistros e apólices de seguro (Frota › Sinistros e seguros)">Sinistros</th><th title="Decisões com dinheiro em sinistros: aprovação/negativa e indenização da seguradora, cobrar o cliente">Decide sinistros</th><th></th></tr>' + state.users.map((u) => `
     <tr class="${u.active ? '' : 'inactive'}">
       <td>${esc(u.name)}</td><td>${esc(u.username)}</td><td>${u.role === 'admin' ? 'Admin' : 'Atendente'}</td>
       <td><button class="btn small" data-act="phone" data-id="${u.id}" data-phone="${esc(u.phone || '')}" title="WhatsApp do atendente (para adicionar em grupos)">${u.phone ? esc(fmtPhone(u.phone)) : '📱 Cadastrar'}</button></td>
@@ -1916,6 +1916,8 @@ async function renderUsers() {
       <td>${u.role === 'admin' ? '<small class="muted">sempre</small>' : `<button type="button" class="dept-toggle ${(JSON.parse(u.permissions || '[]')).includes('faturamento.ver') ? 'on' : ''}" data-act="fat" data-id="${u.id}">${(JSON.parse(u.permissions || '[]')).includes('faturamento.ver') ? '✅ Sim' : 'Não'}</button>`}</td>
       <td>${u.role === 'admin' ? '<small class="muted">sempre</small>' : `<button type="button" class="dept-toggle ${(JSON.parse(u.permissions || '[]')).includes('manutencao.ver') ? 'on' : ''}" data-act="os" data-id="${u.id}">${(JSON.parse(u.permissions || '[]')).includes('manutencao.ver') ? '✅ Sim' : 'Não'}</button>`}</td>
       <td>${u.role === 'admin' ? '<small class="muted">sempre</small>' : `<button type="button" class="dept-toggle ${(JSON.parse(u.permissions || '[]')).includes('manutencao.aprovar') ? 'on' : ''}" data-act="os-aprovar" data-id="${u.id}">${(JSON.parse(u.permissions || '[]')).includes('manutencao.aprovar') ? '✅ Sim' : 'Não'}</button>`}</td>
+      <td>${u.role === 'admin' ? '<small class="muted">sempre</small>' : `<button type="button" class="dept-toggle ${(JSON.parse(u.permissions || '[]')).includes('sinistros.ver') ? 'on' : ''}" data-act="sin" data-id="${u.id}">${(JSON.parse(u.permissions || '[]')).includes('sinistros.ver') ? '✅ Sim' : 'Não'}</button>`}</td>
+      <td>${u.role === 'admin' ? '<small class="muted">sempre</small>' : `<button type="button" class="dept-toggle ${(JSON.parse(u.permissions || '[]')).includes('sinistros.decidir') ? 'on' : ''}" data-act="sin-decidir" data-id="${u.id}">${(JSON.parse(u.permissions || '[]')).includes('sinistros.decidir') ? '✅ Sim' : 'Não'}</button>`}</td>
       <td class="row">
         <button class="btn small" data-act="name" data-id="${u.id}" data-name="${esc(u.name)}">Nome</button>
         ${u.id === state.me.id ? '' : `
@@ -1974,6 +1976,22 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
       const on = cur.includes('manutencao.aprovar');
       if (!on && !confirm(`Permitir que ${u.name} APROVE orçamentos de manutenção (autoriza o gasto com a oficina)?`)) return;
       next = on ? cur.filter((p) => p !== 'manutencao.aprovar') : [...new Set([...cur, 'manutencao.ver', 'manutencao.aprovar'])];
+    }
+    await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
+    return renderUsers();
+  }
+  if (b.dataset.act === 'sin' || b.dataset.act === 'sin-decidir') { // M10: sinistros e seguros
+    const u = state.users.find((x) => x.id === Number(b.dataset.id));
+    const cur = JSON.parse(u.permissions || '[]');
+    let next;
+    if (b.dataset.act === 'sin') {
+      const on = cur.includes('sinistros.ver');
+      if (!on && !confirm(`Permitir que ${u.name} veja, registre e edite sinistros e apólices de seguro (valores, terceiros e anexos)?`)) return;
+      next = on ? cur.filter((p) => !p.startsWith('sinistros.')) : [...new Set([...cur, 'sinistros.ver', 'sinistros.editar'])];
+    } else {
+      const on = cur.includes('sinistros.decidir');
+      if (!on && !confirm(`Permitir que ${u.name} tome DECISÕES COM DINHEIRO em sinistros (registrar indenização da seguradora e cobrar o cliente)?`)) return;
+      next = on ? cur.filter((p) => p !== 'sinistros.decidir') : [...new Set([...cur, 'sinistros.ver', 'sinistros.decidir'])];
     }
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
     return renderUsers();
@@ -3070,6 +3088,7 @@ async function loadDash() {
       ${o?.financeiro?.a_pagar ? dashKpi('Fornecedores: a pagar', money(o.financeiro.a_pagar_cents), `<small class="kpi-sub">${o.financeiro.pagar_vencido} vencido(s): ${money(o.financeiro.pagar_vencido_cents)}</small>`, o.financeiro.pagar_vencido ? 'alert' : '') : ''}
       ${o?.licitacoes?.atrasado_cents ? dashKpi('Órgãos públicos: pagamento atrasado', money(o.licitacoes.atrasado_cents), '', 'alert') : ''}
       ${o?.ordens_servico ? dashKpi('Manutenção: ordens de serviço abertas', o.ordens_servico.abertas, `<small class="kpi-sub">${o.ordens_servico.aguardando_aprovacao} aguardando aprovação (${money(o.ordens_servico.aguardando_aprovacao_cents)}) · ${o.ordens_servico.em_execucao} na oficina${o.ordens_servico.atrasadas ? ` · ⚠️ ${o.ordens_servico.atrasadas} passou(aram) da previsão de retorno` : ''} · ${money(o.ordens_servico.custo_mes_cents)} concluídas no mês · Frota › Ordens de serviço</small>`, o.ordens_servico.aguardando_aprovacao || o.ordens_servico.atrasadas ? 'alert' : '') : ''}
+      ${o?.seguros ? dashKpi('Sinistros e seguros', `${o.seguros.sinistros_abertos} sinistro(s) aberto(s)`, `<small class="kpi-sub">${o.seguros.aguardando_seguradora} aguardando seguradora · ${o.seguros.carros_imobilizados} carro(s) sinistrado(s) · ${o.seguros.apolices_vigentes} apólice(s) vigente(s)${o.seguros.apolices_vencendo ? ` · ⚠️ ${o.seguros.apolices_vencendo} vencendo em 30 dias` : ''}${o.seguros.apolices_vencidas ? ` · ⚠️ ${o.seguros.apolices_vencidas} vencida(s) sem renovação` : ''} · Frota › Sinistros e seguros</small>`, o.seguros.apolices_vencendo || o.seguros.apolices_vencidas ? 'alert' : '') : ''}
       ${o?.frota?.multas_prazo ? dashKpi('Multas com prazo de indicação em até 7 dias', o.frota.multas_prazo, '', 'alert') : ''}
       ${o?.tarefas ? dashKpi('Tarefas da equipe', o.tarefas.abertas, `<small class="kpi-sub">${o.tarefas.atrasadas} atrasada(s) · ${o.tarefas.sem_responsavel} sem responsável · ${o.tarefas.concluidas_periodo} concluída(s) no período</small>`, o.tarefas.atrasadas ? 'alert' : '') : ''}
       ${o?.empresas ? dashKpi('Documentos da empresa vencendo', o.empresas.documentos_vencendo, `<small class="kpi-sub">${o.empresas.documentos_vencidos} vencido(s) · em até 30 dias · ${o.empresas.empresas} CNPJ(s) · ${o.empresas.unidades} unidade(s)</small>`, o.empresas.documentos_vencendo ? 'alert' : '') : ''}
@@ -4609,6 +4628,7 @@ async function frotaMeta() {
   fr.meta = await api('/api/frota/meta');
   $$('#frotaDlg .fr-profit-only').forEach((el) => el.classList.toggle('hidden', !fr.meta.can_profit));
   $$('#frotaDlg .fr-os-only').forEach((el) => el.classList.toggle('hidden', !fr.meta.can_os)); // 🔧 Ordens de serviço (public/manutencao.js)
+  $$('#frotaDlg .fr-sin-only').forEach((el) => el.classList.toggle('hidden', !fr.meta.can_sin)); // 🛡️ Sinistros e seguros (public/sinistros.js)
   $('#frStatus').insertAdjacentHTML('beforeend', Object.entries(fr.meta.status).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join(''));
   $$('#frotaDlg .fr-edit-only').forEach((el) => el.classList.toggle('hidden', !fr.meta.can_edit));
   return fr.meta;
@@ -4622,7 +4642,7 @@ $('#btnFrota').onclick = () => openFrota();
 $('#frotaTabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-fpane]'); if (!b) return;
   frPane(b.dataset.fpane);
-  ({ frList: loadFrotaList, frPend: loadFrotaPend, frAgenda: loadFrotaAgenda, frMultas: loadMultas, frRent: loadRent, frOS: () => window.osOnPane?.() })[b.dataset.fpane]?.();
+  ({ frList: loadFrotaList, frPend: loadFrotaPend, frAgenda: loadFrotaAgenda, frMultas: loadMultas, frRent: loadRent, frOS: () => window.osOnPane?.(), frSin: () => window.sinOnPane?.() })[b.dataset.fpane]?.();
 });
 let frT;
 $('#frSearch').addEventListener('input', () => { clearTimeout(frT); frT = setTimeout(loadFrotaList, 300); });
@@ -4640,7 +4660,7 @@ async function loadFrotaList() {
     frBadge(s);
     const card = (n, label, st, extra = '') => `<button type="button" class="pt-card ${extra}" data-fr-st="${st}"><b>${n}</b><span>${label}</span></button>`;
     $('#frCards').innerHTML = card(s.total, 'Na frota', '') + card(s.disponivel, 'Disponíveis', 'disponivel') + card(s.locado, 'Locados', 'locado')
-      + card(s.reservado, 'Reservados', 'reservado') + card(s.manutencao, 'Em manutenção', 'manutencao') + card(s.pendencias, 'Pendências', 'alert', s.pendencias ? 'fr-card-alert' : '');
+      + card(s.reservado, 'Reservados', 'reservado') + card(s.manutencao, 'Em manutenção', 'manutencao') + (s.sinistrado ? card(s.sinistrado, 'Sinistrados', 'sinistrado', 'fr-card-alert') : '') + card(s.pendencias, 'Pendências', 'alert', s.pendencias ? 'fr-card-alert' : '');
     $('#frTable').innerHTML = list.length ? `<tr><th>Placa</th><th>Veículo</th><th>Situação</th><th>Com quem</th><th>Km</th><th>Próxima revisão</th><th>Pendências</th></tr>` + list.map((v) => `
       <tr class="fr-row" data-id="${v.id}">
         <td><b>${esc(v.plate)}</b></td>
@@ -4770,6 +4790,7 @@ function renderFrotaVehicle() {
     <div data-fr-insps><p class="muted">Carregando…</p></div>
 
     <div data-fr-os></div>
+    <div data-fr-sin></div>
 
     <h4 class="dash-h">Manutenções</h4>
     ${ed ? `<details class="fr-box"><summary>🔧 Lançar manutenção</summary><form class="pt-new fr-form" data-fr-serv>
@@ -4800,6 +4821,7 @@ function renderFrotaVehicle() {
       ${v.maintenance_requests.map((r) => `<li>🔧 ${esc(r.protocol || '')} ${esc(r.category || '')}: ${esc(r.problem || '')} ${r.km ? `<small class="muted">(${frKm(r.km)})</small>` : ''} <small class="muted">${fmtDT2(r.created_at)}</small></li>`).join('')}</ul>` : ''}`;
   frPane('frDetail');
   if (fr.meta.can_os) window.osVehicleBox?.(v, $('[data-fr-os]', $('#frDetail'))); // histórico de OS do carro (public/manutencao.js)
+  if (fr.meta.can_sin) window.sinVehicleBox?.(v, $('[data-fr-sin]', $('#frDetail'))); // sinistros e apólices do carro (public/sinistros.js)
   api(`/api/frota/veiculos/${v.id}/vistorias`).then(({ list }) => {
     const box = $('[data-fr-insps]', $('#frDetail')); if (!box) return;
     box.innerHTML = list.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Quando</th><th>Tipo</th><th>Km</th><th>Combustível</th><th>Fotos</th><th>Checklist</th></tr>${list.map((i) => `

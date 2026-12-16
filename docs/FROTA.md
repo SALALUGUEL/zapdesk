@@ -11,13 +11,14 @@ Menu lateral **🚗 Frota**. Mostra cada veículo da locadora: com quem está, q
 
 ## Abas
 
-- **Veículos**: lista com situação (Disponível, Locado, Reservado, Em manutenção, Uso interno, Inativo, Vendido), com quem está, km, próxima revisão e pendências. Clique num cartão do alto para filtrar.
+- **Veículos**: lista com situação (Disponível, Locado, Reservado, Em manutenção, Sinistrado, Uso interno, Inativo, Vendido), com quem está, km, próxima revisão e pendências. Clique num cartão do alto para filtrar.
 - **Pendências**: o que precisa de ação, com os vencidos primeiro:
   - revisão chegando (faltando 1.000 km ou 15 dias) ou já vencida;
   - IPVA, licenciamento ou seguro vencendo em até 30 dias, ou já vencidos;
   - devolução atrasada (a data prevista já passou e o carro não voltou).
 - **Agenda**: saídas, devoluções previstas e manutenções agendadas dos próximos dias. Devoluções e manutenções atrasadas também aparecem.
 - **🔧 Ordens de serviço** (só quem tem a permissão): OS de manutenção com oficina, orçamento, aprovação, execução e custo. Veja [MANUTENCAO.md](MANUTENCAO.md). O detalhe de cada veículo mostra as OS dele e o botão **➕ Abrir OS**.
+- **🛡️ Sinistros e seguros** (só quem tem a permissão): apólices com alerta de vencimento e sinistros com andamento, decisões humanas e carro "Sinistrado". Veja [SINISTROS.md](SINISTROS.md). O detalhe de cada veículo mostra as apólices e os sinistros dele. O vencimento do seguro do carro acompanha a apólice ativa mais longa.
 - **Importar planilha**: veja abaixo.
 
 O selo vermelho no botão 🚗 do menu conta as pendências. Elas também aparecem no **📊 Painel** (Comercial), no grupo "Agora".

@@ -967,6 +967,7 @@ body:not(.is-admin) .admin-only { display: none !important; }
 .fr-st-locado { background: #e8f0fe; color: #1a56c4; }
 .fr-st-reservado { background: #f3e8fd; color: #7b2fbf; }
 .fr-st-manutencao { background: #fff4e0; color: #9a5b00; }
+.fr-st-sinistrado { background: #fde8e8; color: #b42318; }
 .fr-st-vendido, .fr-st-inativo { background: #eee; color: #777; }
 .fr-row { cursor: pointer; }
 .fr-row:hover td { background: rgba(0, 0, 0, .03); }

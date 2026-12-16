@@ -17,7 +17,7 @@ migration('030_frota', (d) => {
     brand TEXT, model TEXT, version TEXT, year INTEGER, color TEXT,
     renavam TEXT, chassis TEXT, category TEXT, unit TEXT,
     km INTEGER, km_at INTEGER,
-    status TEXT NOT NULL DEFAULT 'disponivel',   -- disponivel | locado | reservado | manutencao | uso_interno | inativo | vendido
+    status TEXT NOT NULL DEFAULT 'disponivel',   -- disponivel | locado | reservado | manutencao | sinistrado (M10) | uso_interno | inativo | vendido
     rev_every_km INTEGER, rev_every_months INTEGER,
     last_rev_km INTEGER, last_rev_date TEXT,
     ipva_due TEXT, licensing_due TEXT, insurance_due TEXT,
@@ -52,7 +52,7 @@ migration('030_frota', (d) => {
   CREATE INDEX IF NOT EXISTS idx_fleet_use_open ON fleet_uses(company_id, returned_at);`);
 });
 
-export const STATUS = { disponivel: 'Disponível', locado: 'Locado', reservado: 'Reservado', manutencao: 'Em manutenção', uso_interno: 'Uso interno', inativo: 'Inativo', vendido: 'Vendido' };
+export const STATUS = { disponivel: 'Disponível', locado: 'Locado', reservado: 'Reservado', manutencao: 'Em manutenção', sinistrado: 'Sinistrado', uso_interno: 'Uso interno', inativo: 'Inativo', vendido: 'Vendido' };
 export const SERVICE_KINDS = { revisao: 'Revisão (preventiva do fabricante)', preventiva: 'Outra preventiva (óleo, filtros…)', corretiva: 'Corretiva (conserto)', pneus: 'Pneus / alinhamento', funilaria: 'Funilaria / pintura', sinistro: 'Sinistro (acidente)', outro: 'Outro' };
 export const SERVICE_STATUS = { agendada: 'Agendada', feita: 'Feita', cancelada: 'Cancelada' };
 export const USE_KINDS = { locacao: 'Locação', reserva: 'Reserva (ainda não saiu)', uso_interno: 'Uso interno', substituto: 'Carro reserva / substituto' };
@@ -164,7 +164,7 @@ export function fleetSummary(companyId) {
   return {
     multas_prazo: fines,
     total: list.filter((v) => !['vendido', 'inativo'].includes(v.status)).length,
-    disponivel: by('disponivel'), locado: by('locado'), manutencao: by('manutencao'), reservado: by('reservado'),
+    disponivel: by('disponivel'), locado: by('locado'), manutencao: by('manutencao'), reservado: by('reservado'), sinistrado: by('sinistrado'),
     pendencias: flat.length,
     revisoes: flat.filter((a) => a.kind === 'revisao').length,
     documentos: flat.filter((a) => ['ipva_due', 'licensing_due', 'insurance_due'].includes(a.kind)).length,
@@ -399,7 +399,7 @@ const COLUMNS = {
   ipva_due: ['vencimento ipva', 'venc ipva', 'ipva'],
   licensing_due: ['vencimento licenciamento', 'licenciamento', 'venc licenciamento', 'crlv'],
 };
-const STATUS_WORDS = [[/vend/, 'vendido'], [/inativ|baixad|sinistr/, 'inativo'], [/manut|oficina/, 'manutencao'], [/locad|alugad|em uso|contrato/, 'locado'], [/reserv/, 'reservado'], [/dispon|livre|patio/, 'disponivel']];
+const STATUS_WORDS = [[/vend/, 'vendido'], [/sinistr/, 'sinistrado'], [/inativ|baixad/, 'inativo'], [/manut|oficina/, 'manutencao'], [/locad|alugad|em uso|contrato/, 'locado'], [/reserv/, 'reservado'], [/dispon|livre|patio/, 'disponivel']];
 
 function excelDate(v) {
   if (v == null || v === '') return null;

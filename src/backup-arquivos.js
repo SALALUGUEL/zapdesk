@@ -36,6 +36,7 @@ export const FOLDERS = [
   { dir: 'empresas', label: 'Documentos societários e licenças das empresas do grupo', cifrado: true },
   { dir: 'faturamento', label: 'Notas fiscais (PDF/XML) registradas no faturamento', cifrado: true },
   { dir: 'manutencao', label: 'Orçamentos, notas e fotos das ordens de serviço de manutenção', cifrado: true },
+  { dir: 'sinistros', label: 'Fotos, B.O., laudos dos sinistros e PDFs das apólices de seguro', cifrado: true },
   { dir: 'media', label: 'Fotos, áudios e documentos das conversas do WhatsApp', cifrado: false },
 ];
 const MAX_FILE = 140 * 1024 * 1024;            // limite de um envio simples ao Dropbox (150 MB)

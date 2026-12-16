@@ -138,7 +138,7 @@ Login por usuário e senha. Perfis: **Administrador** e **Atendente**, mais perm
 | **Comercial** | Cotação, pedido de reserva, aprovação, pagamento, contratos, tabela de preços e **📊 Painel do gestor**. |
 | **Clientes (CRM)** | Cadastro único PF/PJ, funil de vendas, lembretes, condutores, documentos (LION DOCS) e LGPD. |
 | **Solicitações** | Pedidos vindos do site, fornecedores, 🔑 Acessos e ajustes do portal. |
-| **Frota** | Veículos, pendências, agenda, multas, ordens de serviço de manutenção, vistorias, rentabilidade e importação de planilha. |
+| **Frota** | Veículos, pendências, agenda, multas, ordens de serviço de manutenção, sinistros e seguros, vistorias, rentabilidade e importação de planilha. |
 | **Licitações** | Licitações, contratos públicos, notas fiscais e certidões. Só aparece para quem tem permissão. |
 | **Financeiro** | Cobranças de clientes e pagamentos a fornecedores; contas e caixa, conciliação de extrato e fluxo de caixa projetado (docs/CAIXA.md). Só aparece para quem tem permissão. |
 | **🧾 Faturamento** | Faturas (documento interno de cobrança) numeradas em sequência própria de cada CNPJ do grupo, recibos com numeração própria e registro das notas fiscais já emitidas (PDF/XML cifrado). A fatura pode criar a cobrança no Financeiro. A emissão eletrônica de NFS-e ainda não existe (depende do certificado e da prefeitura). Só aparece para quem tem a permissão `faturamento.ver` (docs/FATURAMENTO.md). |
@@ -224,7 +224,7 @@ Login por usuário e senha. Perfis: **Administrador** e **Atendente**, mais perm
 ### 4.6 Frota (botão 🚗)
 
 **Veículos:**
-- Cadastro por placa: marca, modelo, ano, km, situação (disponível, locado, reservado, manutenção, uso interno, inativo, vendido) e filial.
+- Cadastro por placa: marca, modelo, ano, km, situação (disponível, locado, reservado, manutenção, sinistrado, uso interno, inativo, vendido) e filial.
 - Revisão por km ou por data; vencimento de IPVA, licenciamento e seguro.
 - Custos para a rentabilidade: valor e data de compra, e **custo fixo mensal**.
 
@@ -256,6 +256,13 @@ Login por usuário e senha. Perfis: **Administrador** e **Atendente**, mais perm
 - **Aprovação só por pessoa com "Aprova OS"** (`manutencao.aprovar`); fica registrado quem aprovou, quando e o valor. O Lion nunca aprova.
 - Em execução o carro fica "Em manutenção" na Frota. Ao concluir: vira manutenção feita do carro (entra na rentabilidade; revisão recalcula a próxima) e, se marcado, uma conta a pagar **em aberto** no Financeiro (nunca paga sozinha; a rentabilidade não conta duas vezes).
 - O Painel mostra OS abertas, aguardando aprovação, na oficina e atrasadas.
+
+**🛡️ Sinistros e seguros** (docs/SINISTROS.md):
+- **Apólices** por veículo ou de frota: seguradora, corretor, nº, vigência, coberturas, franquia, prêmio, anexos. Alerta de apólices vencendo em 30 dias ou vencidas sem renovação (aba e Painel); o "vencimento do seguro" do carro acompanha a apólice.
+- Prêmio: conta a pagar opcional **em aberto** no Financeiro (nunca paga sozinha; não entra na rentabilidade, porque o seguro já vai no custo fixo mensal do carro).
+- **Sinistros** (SIN-00001): tipo (colisão, roubo/furto, avaria, terceiros, vidros, outro), data/local, B.O., condutor, cliente (CRM), saída da Frota, contrato/reserva, apólice, terceiros, franquia e valores. Fluxo: aberto → em análise → aguardando seguradora → aprovado → indenizado → encerrado; negado → encerrado (ou recurso); cancelado.
+- **Decisões com dinheiro** (aprovação/negativa e indenização da seguradora, cobrar o cliente) só por pessoa com "Decide sinistros" (`sinistros.decidir`); o Lion nunca decide nem vê. Cobrar o cliente cria no máximo uma conta a receber **em aberto** e oculta na Minha conta.
+- Carro **"Sinistrado"** (indisponível) na Frota em roubo/furto ou quando marcado como parado; botão para abrir a **OS de sinistro** (manutenção) ligada ao caso. Anexos cifrados no backup. Sem integração com seguradoras.
 
 ### 4.7 Licitações e contratos públicos (botão 🏛️)
 
@@ -361,8 +368,10 @@ Login por usuário e senha. Perfis: **Administrador** e **Atendente**, mais perm
 | Rentabilidade | Admin e quem tem Aprova reservas ou Financeiro |
 | Manutenção (OS): ver e editar ordens de serviço | Admin e quem for marcado (só pessoas, nunca robô) |
 | Aprova OS (aprovar orçamento de manutenção) | Admin e quem for marcado (só pessoas, nunca robô) |
+| Sinistros: ver, registrar e editar sinistros e apólices | Admin e quem for marcado (só pessoas, nunca robô) |
+| Decide sinistros (indenização da seguradora, cobrar o cliente) | Admin e quem for marcado (só pessoas, nunca robô) |
 
-O robô (Lion) **nunca** aprova reserva, nunca emite contrato, nunca aprova orçamento de manutenção e nunca mexe em licitação ou financeiro.
+O robô (Lion) **nunca** aprova reserva, nunca emite contrato, nunca aprova orçamento de manutenção, nunca decide nada em sinistros e nunca mexe em licitação ou financeiro.
 
 ---
 

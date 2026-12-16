@@ -14,6 +14,7 @@
   | `empresas` | documentos societários e licenças das empresas do grupo |
   | `faturamento` | notas fiscais (PDF/XML) registradas no faturamento |
   | `manutencao` | orçamentos, notas e fotos das ordens de serviço de manutenção |
+  | `sinistros` | fotos, B.O. e laudos dos sinistros e PDFs das apólices de seguro |
   | `media` | fotos, áudios e documentos das conversas do WhatsApp |
   - Por rodada vão até 3.000 arquivos / 1,5 GB / 25 minutos; o resto vai na rodada seguinte. Arquivo acima de 140 MB não sobe (aparece no resumo).
   - Nada é apagado no Dropbox quando some do servidor.
