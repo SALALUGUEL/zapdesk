@@ -1,0 +1,113 @@
+// Tarefas e setores (Missão M04). Usa os utilitários globais de app.js: $, $$, api, esc, toast, state.
+(() => {
+  const tk = { meta: null, cur: null };
+  const brDate = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
+  const brDT = (ts) => new Date(ts * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const PRI_ICON = { urgente: '🔴', alta: '🟠', normal: '🔵', baixa: '⚪' };
+
+  async function meta() {
+    if (tk.meta) return tk.meta;
+    tk.meta = await api('/api/tarefas/meta');
+    $('#tkDept').innerHTML = `<option value="">Todos</option>${tk.meta.departments.map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}`;
+    return tk.meta;
+  }
+  function pane(id) { $('#tkList').classList.toggle('hidden', id !== 'tkList'); $('#tkForm').classList.toggle('hidden', id !== 'tkForm'); }
+
+  async function open(opts = {}) {
+    try { await meta(); } catch (err) { return alert(err.message); }
+    if (!$('#tkDlg').open) $('#tkDlg').showModal();
+    if (opts.status) $('#tkStatus').value = opts.status;
+    if (opts.scope) $('#tkScope').value = opts.scope;
+    pane('tkList'); load();
+  }
+
+  async function cards() {
+    const s = await api('/api/tarefas/resumo');
+    const c = (n, label, set, alert) => `<button type="button" class="pt-card ${alert && n ? 'pt-card-late' : ''}" data-tk-set='${JSON.stringify(set)}'><b>${n}</b><span>${label}</span></button>`;
+    $('#tkCards').innerHTML = c(s.minhas, '📋 Minhas em aberto', { scope: 'minhas', status: 'abertas' })
+      + c(s.minhas_hoje, '📅 Minhas para hoje', { scope: 'minhas', status: 'abertas' })
+      + c(s.minhas_atrasadas, '⏰ Minhas atrasadas', { scope: 'minhas', status: 'atrasadas' }, true)
+      + c(s.atrasadas, '🚨 Atrasadas (todas que vejo)', { scope: 'todas', status: 'atrasadas' }, true)
+      + c(s.sem_responsavel, '🙋 Sem responsável', { scope: 'todas', status: 'abertas' });
+    return s;
+  }
+
+  async function load() {
+    const q = new URLSearchParams({ scope: $('#tkScope').value, status: $('#tkStatus').value, q: $('#tkSearch').value, department_id: $('#tkDept').value });
+    try {
+      const [{ list }] = await Promise.all([api(`/api/tarefas?${q}`), cards()]);
+      $('#tkTable').innerHTML = '<tr><th></th><th>Tarefa</th><th>Responsável</th><th>Setor</th><th>Prazo</th><th>Situação</th></tr>'
+        + (list.map((t) => `<tr class="clickable${t.late ? ' tk-late' : ''}" data-tk="${t.id}">
+          <td title="Prioridade ${esc(t.priority_label)}">${PRI_ICON[t.priority] || ''}</td>
+          <td><b>${esc(t.title)}</b>${t.link_type ? `<br><small class="muted">🔗 ${esc(tk.meta.links[t.link_type] || t.link_type)}: ${esc(t.link_ref)}</small>` : ''}${t.comments ? ` <small class="muted">💬 ${t.comments}</small>` : ''}</td>
+          <td>${esc(t.assignee_name || '—')}</td><td>${esc(t.department_name || '—')}</td>
+          <td>${t.due_date ? `${brDate(t.due_date)}${t.late ? ' <span class="error">atrasada</span>' : t.due_today ? ' <b>hoje</b>' : ''}` : '—'}</td>
+          <td>${esc(t.status_label)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nenhuma tarefa aqui.</td></tr>');
+    } catch (err) { $('#tkTable').innerHTML = `<tr><td class="error">${esc(err.message)}</td></tr>`; }
+  }
+
+  const opt = (obj, cur) => Object.entries(obj).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(v)}</option>`).join('');
+  function form(t = null) {
+    const m = tk.meta; tk.cur = t;
+    const ro = t && !t.can_edit;
+    $('#tkForm').innerHTML = `
+      <div class="pt-new-actions"><button type="button" class="btn" id="tkBack">← Voltar</button>
+        ${t ? `<span class="muted">Criada por ${esc(t.created_by_name || '')} em ${brDT(t.created_at)}${t.done_at ? ` · concluída em ${brDT(t.done_at)}` : ''}</span>` : ''}</div>
+      <div class="lc-grid">
+        <label class="lc-wide">O que precisa ser feito <input name="title" maxlength="200" required value="${esc(t?.title || '')}" ${ro ? 'disabled' : ''}></label>
+        <label class="lc-wide">Detalhes <textarea name="description" rows="3" maxlength="5000" ${ro ? 'disabled' : ''}>${esc(t?.description || '')}</textarea></label>
+        <label>Responsável <select name="assignee_id" ${ro ? 'disabled' : ''}><option value="">— ninguém ainda —</option>${m.users.map((u) => `<option value="${u.id}"${(t ? t.assignee_id : m.me) === u.id ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}</select></label>
+        <label>Setor <select name="department_id" ${ro ? 'disabled' : ''}><option value="">— sem setor (todos veem) —</option>${m.departments.map((d) => `<option value="${d.id}"${t?.department_id === d.id ? ' selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>
+        <label>Prazo <input type="date" name="due_date" value="${esc(t?.due_date || '')}" ${ro ? 'disabled' : ''}></label>
+        <label>Prioridade <select name="priority" ${ro ? 'disabled' : ''}>${opt(m.priority, t?.priority || 'normal')}</select></label>
+        ${t ? `<label>Situação <select name="status" ${ro ? 'disabled' : ''}>${opt(m.status, t.status)}</select></label>` : ''}
+        <label>Ligada a <select name="link_type" ${ro ? 'disabled' : ''}><option value="">— nada —</option>${opt(m.links, t?.link_type || '')}</select></label>
+        <label>Referência <input name="link_ref" maxlength="120" value="${esc(t?.link_ref || '')}" placeholder="placa, nº do contrato, CPF…" ${ro ? 'disabled' : ''}></label>
+      </div>
+      ${ro ? '<p class="muted small-note">Você pode ver e comentar. Só quem criou, o responsável, o setor da tarefa ou o administrador alteram.</p>' : `<div class="pt-new-actions"><button class="btn primary">💾 ${t ? 'Salvar' : 'Criar tarefa'}</button>
+        ${t && t.status !== 'concluida' ? '<button type="button" class="btn" id="tkDone">✅ Concluir</button>' : ''}</div>`}
+      ${t ? `<h4>Histórico e comentários</h4>
+      <div class="tk-hist">${t.history.map((h) => `<div class="${h.kind === 'comentario' ? 'tk-com' : 'tk-ev muted'}"><small>${brDT(h.at)} · ${esc(h.user_name || 'sistema')}</small><div>${esc(h.body)}</div></div>`).join('')}</div>
+      <div class="pt-new-actions"><input id="tkComment" maxlength="3000" placeholder="Escreva um comentário…" style="flex:1"><button type="button" class="btn" id="tkSend">💬 Comentar</button></div>` : ''}`;
+    pane('tkForm');
+    $('#tkBack').onclick = () => { pane('tkList'); load(); };
+    $('#tkDone')?.addEventListener('click', () => save({ status: 'concluida' }));
+    $('#tkSend')?.addEventListener('click', async () => {
+      const body = $('#tkComment').value.trim(); if (!body) return;
+      try { form(await api(`/api/tarefas/${t.id}/comentarios`, { method: 'POST', body: { body } })); } catch (err) { alert(err.message); }
+    });
+  }
+  async function save(extra = {}) {
+    const body = { ...Object.fromEntries(new FormData($('#tkForm'))), ...extra };
+    try {
+      const t = tk.cur ? await api(`/api/tarefas/${tk.cur.id}`, { method: 'PUT', body }) : await api('/api/tarefas', { method: 'POST', body });
+      toast(tk.cur ? 'Tarefa salva' : 'Tarefa criada'); form(t); refreshBadge();
+    } catch (err) { alert(err.message); }
+  }
+  async function refreshBadge() {
+    try {
+      if (!state.me) return;
+      const s = await api('/api/tarefas/resumo');
+      const n = s.minhas_atrasadas + s.minhas_hoje;
+      $('#taskBadge').textContent = n; $('#taskBadge').classList.toggle('hidden', !n);
+    } catch { /* sem login ainda */ }
+  }
+
+  $('#btnTask').onclick = () => open();
+  $('#tkNew').onclick = () => form(null);
+  $('#tkForm').onsubmit = (e) => { e.preventDefault(); save(); };
+  $('#tkTable').onclick = async (e) => {
+    const tr = e.target.closest('[data-tk]'); if (!tr) return;
+    try { form(await api(`/api/tarefas/${tr.dataset.tk}`)); } catch (err) { alert(err.message); }
+  };
+  $('#tkCards').onclick = (e) => {
+    const b = e.target.closest('[data-tk-set]'); if (!b) return;
+    const s = JSON.parse(b.dataset.tkSet); $('#tkScope').value = s.scope; $('#tkStatus').value = s.status; load();
+  };
+  let tmr;
+  ['#tkScope', '#tkStatus', '#tkDept'].forEach((id) => { $(id).onchange = load; });
+  $('#tkSearch').oninput = () => { clearTimeout(tmr); tmr = setTimeout(load, 300); };
+  setTimeout(refreshBadge, 4200);
+  setInterval(refreshBadge, 300000);
+  window.openTarefas = open;
+})();

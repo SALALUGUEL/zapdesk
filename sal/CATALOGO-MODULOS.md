@@ -111,7 +111,10 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Tecnologia/Segurança | Criptografia de documentos e segredos | ✅ | src/crm/documents.js, src/core/segredos.js |
 | Tecnologia/Segurança | Backup do banco e dos arquivos com chaves de recuperação | ✅ | src/backup.js, src/backup-arquivos.js |
 | Tecnologia/Segurança | Autenticação em dois fatores para a equipe | ⬜ | |
-| Tarefas e setores | Tarefas internas com responsável, prazo e setor | ⬜ | |
+| Tarefas e setores | Tarefas internas com responsável, prazo, prioridade e setor | ✅ | src/tarefas.js; test/tarefas.test.js; docs/TAREFAS.md |
+| Tarefas e setores | Visibilidade por setor e histórico/comentários | ✅ | test/tarefas.test.js |
+| Tarefas e setores | Vínculo da tarefa com cliente/placa/contrato e atalhos a partir dessas telas | 🟡 | vínculo existe; falta o botão "criar tarefa" dentro de cliente, veículo e contrato |
+| Tarefas e setores | Tarefas recorrentes e checklists | ⬜ | |
 | Tarefas e setores | Chat interno da equipe | ✅ | src/team.js |
 | Marketing | Disparos em massa com opt-out | ✅ | src/broadcast.js |
 | Marketing | Avaliação no Google pós-atendimento | ✅ | src/avaliacao.js |

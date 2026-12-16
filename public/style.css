@@ -1017,3 +1017,9 @@ body:not(.is-admin) .admin-only { display: none !important; }
 .lc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 12px; }
 .lc-grid label { display: flex; flex-direction: column; gap: 2px; }
 .lc-grid .lc-wide { grid-column: 1 / -1; }
+
+/* Tarefas (M04) */
+.tk-late td { background: color-mix(in srgb, #e5484d 8%, transparent); }
+.tk-hist { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow: auto; margin: 6px 0 10px; }
+.tk-hist .tk-com { background: var(--panel-2, rgba(127,127,127,.08)); border-radius: 8px; padding: 6px 10px; }
+.tk-hist .tk-ev { font-size: .85em; padding: 0 10px; }

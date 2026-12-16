@@ -53,6 +53,7 @@ import { mountPortal, portalRouter } from './portal/routes.js';
 import { frotaRouter } from './frota/routes.js';
 import { licitacoesRouter } from './licitacoes/routes.js';
 import { financeiroRouter } from './financeiro-routes.js';
+import { tarefasRouter, setNotifier as setTaskNotifier } from './tarefas.js';
 import * as avisos from './avisos.js';
 import { phoneVariants } from './core/validate.js';
 import * as portal from './portal/store.js';
@@ -870,6 +871,8 @@ mountWebchat(app);
 mountPortal(app);
 app.use('/api/portal', portalRouter({ auth }));
 app.use('/api/licitacoes', licitacoesRouter({ auth }));
+app.use('/api/tarefas', tarefasRouter({ auth }));
+setTaskNotifier((ids, payload) => push.notifyUsers(ids, payload));
 /** Manda um arquivo (boleto, nota) no WhatsApp e registra na conversa. */
 const sendFileWa = (author) => async (jid, buffer, mime, name) => {
   const ext = mime === 'application/pdf' ? 'pdf' : mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
@@ -1334,6 +1337,7 @@ const BUILD = Date.now().toString(36);
 const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8')
   .replace('href="/style.css"', `href="/style.css?v=${BUILD}"`)
   .replace('src="/flow-editor.js"', `src="/flow-editor.js?v=${BUILD}"`)
+  .replace('src="/tarefas.js"', `src="/tarefas.js?v=${BUILD}"`)
   .replace('src="/app.js"', `src="/app.js?v=${BUILD}"`);
 app.get(['/', '/index.html'], (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');

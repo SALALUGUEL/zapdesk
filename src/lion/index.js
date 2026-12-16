@@ -25,6 +25,7 @@ import '../licitacoes/store.js';  // 034 (licitações e contratos públicos)
 import '../financeiro.js';  // 035 (financeiro: cobranças e pagamentos, Minha conta)
 import '../backup-arquivos.js';  // 036 (backup dos arquivos no Dropbox)
 import '../frota/rentabilidade.js';  // 037 (rentabilidade por carro)
+import '../tarefas.js';  // 039 (tarefas e setores)
 import { sweepExpired } from './reservations.js';
 
 try {

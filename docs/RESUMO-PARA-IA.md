@@ -133,6 +133,7 @@ Login por usuário e senha. Perfis: **Administrador** e **Atendente**, mais perm
 | **Fila / Minhas / Todas / Fechadas** | Atendimento do WhatsApp. O atendente assume, transfere, devolve para a fila e finaliza. Se o cliente volta a escrever, a conversa reabre na fila. |
 | **Web** (só admin) | Todas as conversas em tempo real, para supervisão. |
 | **Equipe** | Chat interno entre atendentes. |
+| **Tarefas** | Tarefas internas: responsável, setor, prazo, prioridade, vínculo (cliente, placa, contrato…), comentários, histórico e avisos. Cada pessoa vê as suas, as dos seus setores e as sem setor; o admin vê todas. |
 | **Nova** | Iniciar conversa com um número novo (confere se tem WhatsApp e acerta o 9º dígito). |
 | **Comercial** | Cotação, pedido de reserva, aprovação, pagamento, contratos, tabela de preços e **📊 Painel do gestor**. |
 | **Clientes (CRM)** | Cadastro único PF/PJ, funil de vendas, lembretes, condutores, documentos (LION DOCS) e LGPD. |

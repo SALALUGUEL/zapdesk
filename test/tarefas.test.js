@@ -1,0 +1,85 @@
+// Tarefas e setores (Missão M04): criação, visibilidade por setor, quem pode alterar, prazo/atraso, histórico, isolamento.
+import { test, before } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'zapdesk-tarefas-'));
+let db, t;
+const U = (id, role = 'agent', company_id = 1) => ({ type: 'user', user: { id, name: `U${id}`, role, company_id, permissions: '[]' } });
+const admin = U(1, 'admin'); const ana = U(2); const beto = U(3); const caio = U(4); const outra = U(5, 'admin', 2);
+const notes = [];
+
+before(async () => {
+  ({ db } = await import('../src/db.js'));
+  const { runMigrations } = await import('../src/core/migrate.js');
+  await import('../src/lion/index.js');
+  runMigrations();
+  t = await import('../src/tarefas.js');
+  t.setNotifier((ids, p) => notes.push({ ids, ...p }));
+  db.prepare("INSERT OR IGNORE INTO companies (id, name) VALUES (2, 'Outra')").run();
+  for (const [id, c] of [[1, 1], [2, 1], [3, 1], [4, 1], [5, 2]]) db.prepare("INSERT OR IGNORE INTO users (id, name, username, password_hash, role, company_id) VALUES (?, ?, ?, 'x', 'agent', ?)").run(id, `U${id}`, `u${id}`, c);
+  // Ana e Caio no Financeiro (setor 3); Beto em nenhum setor
+  db.prepare('INSERT INTO user_departments (user_id, department_id) VALUES (2, 3), (4, 3)').run();
+});
+
+test('cria, valida e avisa o responsável; Lion não mexe', () => {
+  assert.throws(() => t.createTask(1, beto, { title: 'x' }), { code: 'TITULO' });
+  assert.throws(() => t.createTask(1, beto, { title: 'Ligar', assignee_id: 5 }), { code: 'RESPONSAVEL' }, 'usuário de outra empresa');
+  assert.throws(() => t.createTask(1, beto, { title: 'Ligar', link_type: 'placa' }), { code: 'VINCULO' });
+  assert.throws(() => t.createTask(1, { type: 'lion' }, { title: 'Ligar' }), { code: 'SEM_PERMISSAO' });
+  const k = t.createTask(1, beto, { title: 'Cobrar boleto atrasado', assignee_id: 2, department_id: 3, priority: 'alta', due_date: '2020-01-01', link_type: 'placa', link_ref: 'abc-1d23' });
+  assert.equal(k.link_ref, 'ABC1D23');
+  assert.equal(k.late, true);
+  assert.equal(k.status, 'aberta');
+  assert.equal(notes.at(-1).ids[0], 2);
+  assert.match(notes.at(-1).title, /Nova tarefa/);
+});
+
+test('visibilidade: setor, criador, responsável e admin; outra empresa não vê', () => {
+  const fin = t.createTask(1, admin, { title: 'Conciliação do mês', department_id: 3 });
+  const livre = t.createTask(1, admin, { title: 'Arrumar a recepção' });
+  const ids = (a, o) => t.listTasks(1, a, { scope: 'todas', status: '', ...o }).map((x) => x.id);
+  assert.ok(ids(caio).includes(fin.id), 'Caio é do Financeiro');
+  assert.ok(!ids(beto).includes(fin.id), 'Beto não é do setor');
+  assert.ok(ids(beto).includes(livre.id), 'sem setor: todos veem');
+  assert.throws(() => t.taskDetail(1, beto, fin.id), { code: 'NAO_ENCONTRADO' });
+  assert.deepEqual(t.listTasks(2, outra, { scope: 'todas', status: '' }), []);
+  assert.throws(() => t.taskDetail(2, outra, fin.id), { code: 'NAO_ENCONTRADO' });
+  assert.ok(t.listTasks(1, caio, { scope: 'setor' }).some((x) => x.id === fin.id));
+  assert.deepEqual(t.listTasks(1, beto, { scope: 'setor' }), []);
+});
+
+test('alterar: só criador, responsável, setor ou admin; histórico e aviso ao concluir', () => {
+  const k = t.createTask(1, beto, { title: 'Levar carro na oficina', assignee_id: 3 });
+  const livre = t.createTask(1, admin, { title: 'Comprar café' });
+  assert.throws(() => t.updateTask(1, ana, livre.id, { status: 'concluida' }), { code: 'SEM_PERMISSAO' });
+  t.updateTask(1, beto, k.id, { assignee_id: 2, due_date: '2099-12-31' });
+  assert.ok(notes.some((n) => n.ids[0] === 2 && /passada/.test(n.title)));
+  t.addComment(1, ana, k.id, 'Oficina confirmou para amanhã');
+  const done = t.updateTask(1, ana, k.id, { status: 'concluida' });
+  assert.equal(done.status, 'concluida');
+  assert.ok(done.done_at);
+  assert.ok(notes.some((n) => n.ids[0] === 3 && /concluída/.test(n.title)), 'quem criou é avisado');
+  const h = done.history.map((x) => x.body).join(' | ');
+  assert.match(h, /Responsável: U2/);
+  assert.match(h, /Prazo: 31\/12\/2099/);
+  assert.match(h, /Oficina confirmou/);
+  assert.match(h, /Situação: Concluída/);
+  assert.equal(done.comments, 1);
+  const reopened = t.updateTask(1, ana, k.id, { status: 'andamento' });
+  assert.equal(reopened.done_at, null);
+  assert.throws(() => t.updateTask(1, ana, k.id, { status: 'xx' }), { code: 'SITUACAO' });
+});
+
+test('resumo e filtros (atrasadas, vínculo por placa, busca)', () => {
+  const s = t.summary(1, ana);
+  assert.ok(s.minhas >= 1);
+  assert.ok(s.minhas_atrasadas >= 1, 'a tarefa vencida em 2020 está com a Ana');
+  assert.ok(t.listTasks(1, ana, { scope: 'todas', status: 'atrasadas' }).every((x) => x.late));
+  assert.equal(t.listTasks(1, admin, { scope: 'todas', status: '', link_type: 'placa', link_ref: 'abc1d23' }).length, 1);
+  assert.equal(t.listTasks(1, admin, { scope: 'todas', status: '', q: 'café' }).length, 1);
+  const first = t.listTasks(1, admin, { scope: 'todas', status: 'abertas' })[0];
+  assert.equal(first.priority, 'alta', 'prioridade mais alta primeiro');
+});

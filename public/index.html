@@ -49,6 +49,7 @@
       <button class="rail-btn desk-only" id="btnFrota" title="Frota: veículos, manutenções, com quem está cada carro, revisões e vencimentos"><span class="ri">🚗</span><span class="rl">Frota</span><span class="rc hidden" id="frotaBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnLic" title="Licitações, contratos públicos e certidões da empresa"><span class="ri">🏛️</span><span class="rl">Licitações</span><span class="rc hidden" id="lcBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnFin" title="Financeiro: cobranças de clientes e pagamentos a fornecedores (aparecem na Minha conta do site)"><span class="ri">💰</span><span class="rl">Financeiro</span><span class="rc hidden" id="finBadge"></span></button>
+      <button class="rail-btn desk-only" id="btnTask" title="Tarefas da equipe: o que fazer, de quem é, até quando"><span class="ri">📋</span><span class="rl">Tarefas</span><span class="rc hidden" id="taskBadge"></span></button>
       <button class="rail-btn desk-only admin-only" id="btnBroadcast" title="Disparos: mensagens automáticas para todos os clientes (Feliz Natal, Ano Novo...)"><span class="ri">📣</span><span class="rl">Disparos</span></button>
       <div class="rail-spacer"></div>
       <button class="rail-btn desk-only" id="btnBell" title="Ativar notificações"><span class="ri">🔕</span><span class="rl">Avisos</span></button>
@@ -1001,6 +1002,22 @@
     <form id="lcCertForm" class="lc-pane com-pane hidden pt-new" novalidate></form>
     <datalist id="lcModalities"></datalist>
   </dialog>
+  <dialog id="tkDlg" class="dlg com-dlg">
+    <header class="dlg-head"><strong>📋 Tarefas</strong><button class="icon" data-close>✕</button></header>
+    <div id="tkList" class="com-pane">
+      <div class="pt-cards" id="tkCards"></div>
+      <div class="rep-filters">
+        <label>Ver <select id="tkScope"><option value="minhas">Minhas (sou responsável)</option><option value="setor">Do meu setor</option><option value="criadas">Que eu criei</option><option value="todas">Todas que posso ver</option></select></label>
+        <label>Situação <select id="tkStatus"><option value="abertas">Em aberto</option><option value="atrasadas">Atrasadas</option><option value="aberta">A fazer</option><option value="andamento">Em andamento</option><option value="aguardando">Aguardando terceiros</option><option value="concluida">Concluídas</option><option value="cancelada">Canceladas</option><option value="">Todas</option></select></label>
+        <label>Setor <select id="tkDept"><option value="">Todos</option></select></label>
+        <label>Procurar <input type="search" id="tkSearch" placeholder="Título, descrição, placa, contrato…" /></label>
+        <button type="button" class="btn primary" id="tkNew">➕ Nova tarefa</button>
+      </div>
+      <div class="table-wrap"><table class="table com-table" id="tkTable"></table></div>
+      <p class="muted small-note">Você vê as tarefas que criou, as que são suas, as dos seus setores e as sem setor (o administrador vê todas). Quem recebe uma tarefa é avisado no navegador/celular (ative em 🔔 Avisos).</p>
+    </div>
+    <form id="tkForm" class="com-pane hidden pt-new" novalidate></form>
+  </dialog>
   <dialog id="finDlg" class="dlg com-dlg">
     <header class="dlg-head"><strong>💰 Financeiro</strong><button class="icon" data-close>✕</button></header>
     <nav class="tabs" id="finTabs">
@@ -1284,6 +1301,7 @@
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/app.js"></script>
+  <script src="/tarefas.js"></script>
   <script src="/flow-editor.js"></script>
 </body>
 </html>
