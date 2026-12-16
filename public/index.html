@@ -195,6 +195,7 @@
       <button data-pane="paneLogins">Acessos</button>
       <button data-pane="paneWebchat">Chat do site</button>
       <button data-pane="paneAvisos">🔔 Avisos automáticos</button>
+      <button data-pane="paneEmpresas" class="admin-only">🏢 Empresas e unidades</button>
       <button data-pane="paneLgpd">LGPD</button>
       <button data-pane="panePass">Minha senha</button>
     </nav>
@@ -522,6 +523,13 @@
       <div id="avisosPending"></div>
       <h4 class="pane-title">Últimos enviados</h4>
       <div class="table-wrap"><table class="table" id="avisosLog"></table></div>
+    </div>
+    <div class="pane hidden" id="paneEmpresas">
+      <div class="grid">
+        <h4 class="pane-title">🏢 Empresas do grupo (CNPJs) e unidades</h4>
+        <p class="muted small-note">Cadastre aqui os CNPJs do grupo que emitem contratos e faturas (com regime tributário por período, quadro societário e documentos com vencimento) e as unidades/filiais com os funcionários de cada uma. A empresa marcada como <b>padrão</b> é a usada quando nada for escolhido.</p>
+        <div id="emRoot"><p class="muted">Carregando…</p></div>
+      </div>
     </div>
     <div class="pane hidden" id="paneLgpd">
       <form id="lgpdForm" class="grid">
@@ -1302,6 +1310,7 @@
   <script src="/socket.io/socket.io.js"></script>
   <script src="/app.js"></script>
   <script src="/tarefas.js"></script>
+  <script src="/empresas.js"></script>
   <script src="/flow-editor.js"></script>
 </body>
 </html>

@@ -3042,6 +3042,7 @@ async function loadDash() {
       ${o?.licitacoes?.atrasado_cents ? dashKpi('Órgãos públicos: pagamento atrasado', money(o.licitacoes.atrasado_cents), '', 'alert') : ''}
       ${o?.frota?.multas_prazo ? dashKpi('Multas com prazo de indicação em até 7 dias', o.frota.multas_prazo, '', 'alert') : ''}
       ${o?.tarefas ? dashKpi('Tarefas da equipe', o.tarefas.abertas, `<small class="kpi-sub">${o.tarefas.atrasadas} atrasada(s) · ${o.tarefas.sem_responsavel} sem responsável · ${o.tarefas.concluidas_periodo} concluída(s) no período</small>`, o.tarefas.atrasadas ? 'alert' : '') : ''}
+      ${o?.empresas ? dashKpi('Documentos da empresa vencendo', o.empresas.documentos_vencendo, `<small class="kpi-sub">${o.empresas.documentos_vencidos} vencido(s) · em até 30 dias · ${o.empresas.empresas} CNPJ(s) · ${o.empresas.unidades} unidade(s)</small>`, o.empresas.documentos_vencendo ? 'alert' : '') : ''}
       ${o?.frota ? dashKpi('Frota: pendências', o.frota.pendencias, `<small class="kpi-sub">${o.frota.revisoes} revisões · ${o.frota.documentos} IPVA/licenc./seguro · ${o.frota.devolucoes_atrasadas} devoluções atrasadas</small>`, o.frota.pendencias ? 'alert' : '') : ''}
     </div>
     <h4 class="dash-h">Vendas no período</h4>

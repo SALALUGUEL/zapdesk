@@ -27,11 +27,15 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Governança | Janela de publicação (horário de Cuiabá) com verificação | ✅ | sal/infra/janela-publicacao.mjs |
 | Governança | Painel da diretoria (indicadores consolidados) | 🟡 | src/lion/dashboard.js (Painel do gestor) |
 | Governança | Aprovação em alçadas (diretoria/controladoria) | ⬜ | |
-| Societário | Cadastro das empresas do grupo (CNPJs, sócios, quadro societário) | ⬜ | tabela companies existe, mas sem dados societários |
-| Societário | Documentos societários com vencimentos (contrato social, procurações, alvarás) | ⬜ | |
+| Societário | Cadastro das empresas do grupo (CNPJs, sócios, quadro societário) | ✅ | src/empresas.js (migração 042); test/empresas.test.js (CNPJ válido e único, empresa padrão, sócios com CPF/CNPJ e soma ≤ 100%); Playwright |
+| Societário | Documentos societários com vencimentos (contrato social, procurações, alvarás) | ✅ | entity_documents com arquivo cifrado; lista de vencidos/vencendo em 30 dias e cartão no Painel; test/empresas.test.js |
+| Societário | Carga inicial da empresa padrão da SAL a partir dos dados do contrato | ✅ | migração 042; test/empresas.test.js |
+| Societário | Cadastro dos demais CNPJs, sócios, regimes e documentos reais do grupo | ⛔ | dados que a empresa precisa informar na tela (P-16) |
 | Multiempresa | Isolamento de dados por empresa (company_id) | ✅ | src/core/tenancy.js; todas as rotas usam companyOf |
-| Multiempresa | Filiais/unidades e escopo de dados por unidade | 🟡 | frota tem filial (texto); falta a entidade unidade e as permissões por unidade |
-| Multiempresa | Teste automatizado de isolamento entre empresas | 🟡 | testes cobrem por módulo; falta uma suíte única |
+| Multiempresa | Cadastro de unidades/filiais ligadas a um CNPJ, com usuários por unidade | ✅ | units e user_units (migração 042); unitsOf/listUnits; test/empresas.test.js; Playwright |
+| Multiempresa | Permissões por unidade aplicadas aos dados dos módulos (frota, financeiro, tarefas…) | ⬜ | o vínculo usuário × unidade existe; nenhum módulo filtra por unidade ainda (frota usa filial em texto) |
+| Multiempresa | Escolha do CNPJ emissor nos documentos (contrato, fatura) | ⬜ | defaultEntity/listEntities prontos; uso entra em M06 |
+| Multiempresa | Teste automatizado de isolamento entre empresas | 🟡 | testes cobrem por módulo (empresas, unidades e documentos em test/empresas.test.js); falta uma suíte única de todos os módulos |
 | Multiempresa | Troca de empresa ativa pelo usuário (multi-CNPJ) | ⬜ | |
 | CRM | Cadastro único PF/PJ por CPF/CNPJ | ✅ | src/crm/customers.js |
 | CRM | Funil de vendas (leads) e lembretes | ✅ | src/crm |
@@ -94,8 +98,8 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Contabilidade | Plano de contas e lançamentos contábeis | ⬜ | |
 | Contabilidade | DRE e balancete | ⬜ | |
 | Contabilidade | Exportação para o contador | ⬜ | |
-| Fiscal | Regime tributário por CNPJ e período (Simples, Presumido, Real) | ⬜ | |
-| Fiscal | Transição IBS/CBS | ⬜ | |
+| Fiscal | Regime tributário por CNPJ e período (Simples, Presumido, Real) | 🟡 | cadastro do histórico e regimeAt prontos (test/empresas.test.js); falta a apuração que usa o regime (M16) e o regime real de cada CNPJ (P-11) |
+| Fiscal | Transição IBS/CBS | ⬜ | só há um campo de nota por regime (entity_tax_regimes.ibs_cbs_note); regras e cálculo não existem |
 | Fiscal | Emissão de NFS-e | ⛔ | depende da prefeitura e do certificado digital |
 | RH | Cadastro de colaboradores e documentos | 🟡 | existem usuários do sistema; falta o cadastro de RH |
 | RH | Férias, ponto e afastamentos | ⬜ | |
@@ -107,7 +111,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Compliance/LGPD | Matriz de riscos e políticas de retenção configuráveis | ⬜ | |
 | Tecnologia/Segurança | Login com bloqueio por tentativas e sessões | ✅ | src/core/sessions.js |
 | Tecnologia/Segurança | Permissões por função e por pessoa | ✅ | src/core/permissions.js |
-| Tecnologia/Segurança | Permissões por setor e unidade | ⬜ | |
+| Tecnologia/Segurança | Permissões por setor e unidade | 🟡 | setor já limita a visibilidade das tarefas (src/tarefas.js); unidade cadastrada com usuários (src/empresas.js), mas ainda não limita dados |
 | Tecnologia/Segurança | Criptografia de documentos e segredos | ✅ | src/crm/documents.js, src/core/segredos.js |
 | Tecnologia/Segurança | Backup do banco e dos arquivos com chaves de recuperação | ✅ | src/backup.js, src/backup-arquivos.js |
 | Tecnologia/Segurança | Autenticação em dois fatores para a equipe | ⬜ | |

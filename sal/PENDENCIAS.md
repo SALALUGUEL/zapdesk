@@ -19,3 +19,4 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 | P-13 | Publicar o site com as últimas mudanças (abas Financeiro e pré-cadastro) pelo terminal do hPanel | Dono | Site atualizado | aberta |
 | P-14 | Baixar as chaves de recuperação do backup (Ajustes › Backup) e guardar fora do Dropbox | Dono | Recuperação dos arquivos | aberta |
 | P-15 | 129 pastas de clientes no Dropbox para revisão manual do nome | Equipe | Vínculo das pastas | aberta |
+| P-16 | Cadastrar, em Ajustes › 🏢 Empresas e unidades, os demais CNPJs do grupo, o regime tributário de cada um (com a data de início), o quadro societário, os documentos societários e as unidades com os funcionários. Só a empresa padrão (SAL, dados do contrato) foi criada automaticamente. | Dono e contador | Faturamento por CNPJ (M06) e fiscal com dados reais; a tela e o código já estão prontos | aberta |
