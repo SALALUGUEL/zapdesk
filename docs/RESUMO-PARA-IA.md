@@ -138,7 +138,7 @@ Login por usuário e senha. Perfis: **Administrador** e **Atendente**, mais perm
 | **Comercial** | Cotação, pedido de reserva, aprovação, pagamento, contratos, tabela de preços e **📊 Painel do gestor**. |
 | **Clientes (CRM)** | Cadastro único PF/PJ, funil de vendas, lembretes, condutores, documentos (LION DOCS) e LGPD. |
 | **Solicitações** | Pedidos vindos do site, fornecedores, 🔑 Acessos e ajustes do portal. |
-| **Frota** | Veículos, pendências, agenda, multas, vistorias, rentabilidade e importação de planilha. |
+| **Frota** | Veículos, pendências, agenda, multas, ordens de serviço de manutenção, vistorias, rentabilidade e importação de planilha. |
 | **Licitações** | Licitações, contratos públicos, notas fiscais e certidões. Só aparece para quem tem permissão. |
 | **Financeiro** | Cobranças de clientes e pagamentos a fornecedores; contas e caixa, conciliação de extrato e fluxo de caixa projetado (docs/CAIXA.md). Só aparece para quem tem permissão. |
 | **🧾 Faturamento** | Faturas (documento interno de cobrança) numeradas em sequência própria de cada CNPJ do grupo, recibos com numeração própria e registro das notas fiscais já emitidas (PDF/XML cifrado). A fatura pode criar a cobrança no Financeiro. A emissão eletrônica de NFS-e ainda não existe (depende do certificado e da prefeitura). Só aparece para quem tem a permissão `faturamento.ver` (docs/FATURAMENTO.md). |
@@ -250,6 +250,13 @@ Login por usuário e senha. Perfis: **Administrador** e **Atendente**, mais perm
   - **Receita** = valor da locação + cobranças do Financeiro com a placa.
   - **Custos** = manutenções + pagamentos a fornecedores com a placa + multas "não cobrar" + custo fixo mensal.
 
+**🔧 Ordens de serviço (manutenção)** (docs/MANUTENCAO.md):
+- OS por veículo: tipo (preventiva, corretiva, sinistro, revisão), km, oficina (fornecedor cadastrado ou nome + CNPJ), problema, previsão de retorno, anexos cifrados (orçamento, nota, fotos).
+- Fluxo: aberta → orçamento (aguardando aprovação) → aprovada → em execução → concluída; ou cancelada (com motivo). Reprovado volta para aberta.
+- **Aprovação só por pessoa com "Aprova OS"** (`manutencao.aprovar`); fica registrado quem aprovou, quando e o valor. O Lion nunca aprova.
+- Em execução o carro fica "Em manutenção" na Frota. Ao concluir: vira manutenção feita do carro (entra na rentabilidade; revisão recalcula a próxima) e, se marcado, uma conta a pagar **em aberto** no Financeiro (nunca paga sozinha; a rentabilidade não conta duas vezes).
+- O Painel mostra OS abertas, aguardando aprovação, na oficina e atrasadas.
+
 ### 4.7 Licitações e contratos públicos (botão 🏛️)
 
 - **Licitações:** funil (prospecção → análise → proposta → disputa → habilitação → recurso → ganha/perdida), com órgão, modalidade, datas, valores e link do edital. O botão "🏆 Ganhamos" cria o contrato.
@@ -352,8 +359,10 @@ Login por usuário e senha. Perfis: **Administrador** e **Atendente**, mais perm
 | Licitações | Admin e quem for marcado (só pessoas, nunca robô) |
 | Financeiro | Admin e quem for marcado (só pessoas, nunca robô) |
 | Rentabilidade | Admin e quem tem Aprova reservas ou Financeiro |
+| Manutenção (OS): ver e editar ordens de serviço | Admin e quem for marcado (só pessoas, nunca robô) |
+| Aprova OS (aprovar orçamento de manutenção) | Admin e quem for marcado (só pessoas, nunca robô) |
 
-O robô (Lion) **nunca** aprova reserva, nunca emite contrato e nunca mexe em licitação ou financeiro.
+O robô (Lion) **nunca** aprova reserva, nunca emite contrato, nunca aprova orçamento de manutenção e nunca mexe em licitação ou financeiro.
 
 ---
 

@@ -34,6 +34,7 @@ export function frotaRouter({ auth, inspectionSender = null }) {
     status: f.STATUS, service_kinds: f.SERVICE_KINDS, service_status: f.SERVICE_STATUS, use_kinds: f.USE_KINDS,
     default_rev: f.DEFAULT_REV, warn: f.WARN, today: f.today(), can_edit: can(actor(req), 'frota.editar'),
     can_profit: ['painel.ver', 'financeiro.ver'].some((p) => can(actor(req), p)),
+    can_os: can(actor(req), 'manutencao.ver'), // aba 🔧 Ordens de serviço (M09)
   })));
   r.get('/resumo', auth, ver, wrap((req) => f.fleetSummary(cid(req))));
   // receita e resultado por carro: só quem vê o painel executivo ou o financeiro (administrador sempre)

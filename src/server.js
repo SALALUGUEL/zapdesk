@@ -57,6 +57,7 @@ import { tarefasRouter, setNotifier as setTaskNotifier } from './tarefas.js';
 import { empresasRouter } from './empresas.js';
 import { faturamentoRouter } from './faturamento.js';
 import { caixaRouter } from './caixa.js';
+import { manutencaoRouter } from './frota/ordens.js';
 import * as avisos from './avisos.js';
 import { phoneVariants } from './core/validate.js';
 import * as portal from './portal/store.js';
@@ -878,6 +879,7 @@ app.use('/api/tarefas', tarefasRouter({ auth }));
 app.use('/api/empresas', empresasRouter({ auth }));
 app.use('/api/faturamento', faturamentoRouter({ auth }));
 app.use('/api/caixa', caixaRouter({ auth }));
+app.use('/api/manutencao', manutencaoRouter({ auth }));
 setTaskNotifier((ids, payload) => push.notifyUsers(ids, payload));
 /** Manda um arquivo (boleto, nota) no WhatsApp e registra na conversa. */
 const sendFileWa = (author) => async (jid, buffer, mime, name) => {
@@ -1348,6 +1350,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/faturamento.js"', `src="/faturamento.js?v=${BUILD}"`)
   .replace('src="/contratos-extra.js"', `src="/contratos-extra.js?v=${BUILD}"`)
   .replace('src="/caixa.js"', `src="/caixa.js?v=${BUILD}"`)
+  .replace('src="/manutencao.js"', `src="/manutencao.js?v=${BUILD}"`)
   .replace('src="/app.js"', `src="/app.js?v=${BUILD}"`);
 app.get(['/', '/index.html'], (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');

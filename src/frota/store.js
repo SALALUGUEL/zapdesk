@@ -29,7 +29,7 @@ migration('030_frota', (d) => {
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     company_id INTEGER NOT NULL,
     vehicle_id INTEGER NOT NULL REFERENCES fleet_vehicles(id) ON DELETE CASCADE,
-    kind TEXT NOT NULL,                  -- revisao | preventiva | corretiva | pneus | funilaria | outro
+    kind TEXT NOT NULL,                  -- revisao | preventiva | corretiva | pneus | funilaria | sinistro (M09) | outro
     status TEXT NOT NULL DEFAULT 'feita',-- agendada | feita | cancelada
     date TEXT NOT NULL, km INTEGER,
     description TEXT, cost_cents INTEGER,
@@ -53,7 +53,7 @@ migration('030_frota', (d) => {
 });
 
 export const STATUS = { disponivel: 'Disponível', locado: 'Locado', reservado: 'Reservado', manutencao: 'Em manutenção', uso_interno: 'Uso interno', inativo: 'Inativo', vendido: 'Vendido' };
-export const SERVICE_KINDS = { revisao: 'Revisão (preventiva do fabricante)', preventiva: 'Outra preventiva (óleo, filtros…)', corretiva: 'Corretiva (conserto)', pneus: 'Pneus / alinhamento', funilaria: 'Funilaria / pintura', outro: 'Outro' };
+export const SERVICE_KINDS = { revisao: 'Revisão (preventiva do fabricante)', preventiva: 'Outra preventiva (óleo, filtros…)', corretiva: 'Corretiva (conserto)', pneus: 'Pneus / alinhamento', funilaria: 'Funilaria / pintura', sinistro: 'Sinistro (acidente)', outro: 'Outro' };
 export const SERVICE_STATUS = { agendada: 'Agendada', feita: 'Feita', cancelada: 'Cancelada' };
 export const USE_KINDS = { locacao: 'Locação', reserva: 'Reserva (ainda não saiu)', uso_interno: 'Uso interno', substituto: 'Carro reserva / substituto' };
 /** Padrão de revisão quando o veículo não tem o seu. */

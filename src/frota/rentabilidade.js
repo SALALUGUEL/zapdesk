@@ -53,7 +53,8 @@ export function profitability(companyId, opts = {}) {
   const services = db.prepare("SELECT vehicle_id, kind, cost_cents FROM fleet_services WHERE company_id = ? AND status = 'feita' AND date BETWEEN ? AND ?").all(companyId, from, end);
   const fines = has('fleet_fines') ? db.prepare('SELECT plate, vehicle_id, amount_cents, charged_cents, charge FROM fleet_fines WHERE company_id = ? AND infraction_date BETWEEN ? AND ?').all(companyId, from, end) : [];
   const fin = has('fin_entries') && db.prepare("SELECT 1 FROM pragma_table_info('fin_entries') WHERE name = 'plate'").get()
-    ? db.prepare(`SELECT plate, audience, amount_cents FROM fin_entries WHERE company_id = ? AND plate IS NOT NULL AND status != 'cancelado'
+    // contas a pagar geradas por OS concluída (M09) não contam aqui: o custo já entra pela manutenção feita
+    ? db.prepare(`SELECT plate, audience, amount_cents FROM fin_entries WHERE company_id = ? AND plate IS NOT NULL AND status != 'cancelado' AND source != 'manutencao'
       AND COALESCE(due_date, date(created_at, 'unixepoch', '-4 hours')) BETWEEN ? AND ?`).all(companyId, from, end)
     : [];
 

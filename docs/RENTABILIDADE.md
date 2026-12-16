@@ -5,6 +5,7 @@ Frota › aba **📈 Rentabilidade**. Aparece para administradores e para quem t
 ## Como cada número é calculado (no período escolhido)
 - **Receita** = valor da locação lançado na saída/devolução do carro (rateado pelos dias que caem no período) + cobranças de clientes do 💰 Financeiro com a **placa** preenchida.
 - **Custos** = manutenções **feitas** + pagamentos a fornecedores do Financeiro com a placa + multas marcadas "não cobrar" + **custo fixo mensal** do carro (rateado pelos dias).
+  - OS de manutenção concluída (docs/MANUTENCAO.md) entra como manutenção feita, na data da conclusão. A conta a pagar que a OS gera no Financeiro (`source = manutencao`) **não** entra de novo em "fornecedores".
 - **Resultado** = receita − custos; **por mês** = resultado ÷ meses na frota no período; **margem** = resultado ÷ receita.
 - **Ocupação** = dias locado (locação ou carro substituto) ÷ dias na frota (a partir da data de compra ou do cadastro).
 - Também: receita por dia locado, custo de manutenção por km e km rodados.

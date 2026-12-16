@@ -69,7 +69,12 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Patrimônio | Ativos não veiculares, depreciação e baixa/venda | ⬜ | |
 | Manutenção | Lançamento de manutenção com custo e próxima revisão | ✅ | src/frota |
 | Manutenção | Agendamento pelo robô (MNT-) | ✅ | src/manutencao.js |
-| Manutenção | Ordem de serviço com oficina, orçamento e aprovação | ⬜ | |
+| Manutenção | Ordem de serviço com oficina, orçamento e aprovação | ✅ | src/frota/ordens.js (migração 047); OS por veículo com tipo, km, oficina = fornecedor, previsão de retorno; fluxo aberta → orçamento → aprovada → em execução → concluída/cancelada; test/manutencao-os.test.js; Playwright |
+| Manutenção | Orçamento com itens (peça/serviço, quantidade, valor) e aprovação só humana, registrando quem e quando | ✅ | permissão manutencao.aprovar (HUMAN_ONLY, Lion bloqueado); approved_by/approved_at/approved_total_cents; confirmação do valor visto; test/manutencao-os.test.js |
+| Manutenção | Carro indisponível enquanto a OS está em execução | ✅ | situação "Em manutenção" na Frota ao iniciar e liberação ao concluir/cancelar; test/manutencao-os.test.js |
+| Manutenção | Anexos da OS (orçamento, nota, fotos) cifrados e no backup | ✅ | DATA_DIR/manutencao + backup-arquivos.js; test/manutencao-os.test.js |
+| Manutenção | Custo da OS na rentabilidade e conta a pagar em aberto no Financeiro | ✅ | conclusão cria manutenção feita (fleet_services.work_order_id) e, opcional, fin_entries source=manutencao em aberto (nunca paga sozinha; sem contar duas vezes); test/manutencao-os.test.js |
+| Manutenção | Alerta de revisão por km/data com atalho para abrir a OS; histórico de OS no veículo; cartão no Painel | ✅ | revisionAlerts (src/frota/ordens.js), public/manutencao.js, src/lion/dashboard.js (ordens_servico); Playwright |
 | Manutenção | Assistência 24h (fluxo de atendimento) | 🟡 | solicitação do site com prazo de 2 h; sem despacho/guincho |
 | Vistoria | Vistoria com fotos, comparação e envio ao cliente | ✅ | src/frota (migração 033) |
 | Compras | Pedido de compra, cotação de fornecedores e aprovação | ⬜ | |

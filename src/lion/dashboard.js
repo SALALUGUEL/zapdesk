@@ -22,6 +22,7 @@ import { companySummary as faturamentoSummary } from '../faturamento.js';
 import { summary as finSummary } from '../financeiro.js';
 import { companySummary as caixaSummary } from '../caixa.js';
 import { expiringSummary } from '../contracts/renovacao.js';
+import { companySummary as osSummary } from '../frota/ordens.js';
 
 const TZ = -4 * 3600;
 const DAY = 86400;
@@ -213,7 +214,7 @@ function operation(cid, r, nowS) {
     FROM suppliers WHERE company_id = @cid`);
   const logins = one(`SELECT COUNT(DISTINCT s.account_id) AS contas FROM portal_sessions s JOIN portal_accounts a ON a.id = s.account_id
     WHERE a.company_id = @cid AND s.created_at >= @from AND s.created_at < @to`);
-  let manutencao = null, google = null, frota = null, licitacoes = null, financeiro = null, tarefas = null, empresas = null, faturamento = null, contratos_vencendo = null, caixa = null;
+  let manutencao = null, google = null, frota = null, licitacoes = null, financeiro = null, tarefas = null, empresas = null, faturamento = null, contratos_vencendo = null, caixa = null, ordens_servico = null;
   const hasTable = (n) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(n);
   if (cid === 1) {
     if (hasTable('maintenance_requests')) manutencao = one('SELECT COUNT(*) AS n FROM maintenance_requests WHERE created_at >= @from AND created_at < @to').n || 0;
@@ -229,9 +230,11 @@ function operation(cid, r, nowS) {
   if (hasTable('fin_accounts') && db.prepare('SELECT 1 FROM fin_accounts WHERE company_id = ? AND active = 1 LIMIT 1').get(cid)) caixa = caixaSummary(cid);
   // M05: contratos ativos terminando em até 15 dias ou vencidos sem renovação (só quem já tem contratos)
   if (hasTable('contracts') && db.prepare("SELECT 1 FROM contracts WHERE company_id = ? LIMIT 1").get(cid)) contratos_vencendo = expiringSummary(cid);
+  // M09: ordens de serviço de manutenção abertas e aguardando aprovação (só quem já abriu alguma OS)
+  if (hasTable('fleet_work_orders') && db.prepare('SELECT 1 FROM fleet_work_orders WHERE company_id = ? LIMIT 1').get(cid)) ordens_servico = osSummary(cid);
   return {
     site: zeroNulls(site), tipos, cadastros: zeroNulls(cad), fornecedores: zeroNulls(forn),
-    contas_que_entraram: logins.contas || 0, manutencao, google, frota, licitacoes, financeiro, tarefas, empresas, faturamento, contratos_vencendo, caixa,
+    contas_que_entraram: logins.contas || 0, manutencao, google, frota, licitacoes, financeiro, tarefas, empresas, faturamento, contratos_vencendo, caixa, ordens_servico,
   };
 }
 

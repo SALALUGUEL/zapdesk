@@ -17,6 +17,7 @@ Menu lateral **🚗 Frota**. Mostra cada veículo da locadora: com quem está, q
   - IPVA, licenciamento ou seguro vencendo em até 30 dias, ou já vencidos;
   - devolução atrasada (a data prevista já passou e o carro não voltou).
 - **Agenda**: saídas, devoluções previstas e manutenções agendadas dos próximos dias. Devoluções e manutenções atrasadas também aparecem.
+- **🔧 Ordens de serviço** (só quem tem a permissão): OS de manutenção com oficina, orçamento, aprovação, execução e custo. Veja [MANUTENCAO.md](MANUTENCAO.md). O detalhe de cada veículo mostra as OS dele e o botão **➕ Abrir OS**.
 - **Importar planilha**: veja abaixo.
 
 O selo vermelho no botão 🚗 do menu conta as pendências. Elas também aparecem no **📊 Painel** (Comercial), no grupo "Agora".
