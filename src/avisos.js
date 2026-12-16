@@ -1,6 +1,7 @@
 // ---------------------------------------------------------------------------
 // Avisos automáticos por WhatsApp: devolução amanhã, devolução atrasada, revisão do carro
-// que está com o cliente, CNH vencendo, aniversário e solicitação do site esperando o cliente.
+// que está com o cliente, CNH vencendo, aniversário, solicitação do site esperando o cliente e lembrete de cobrança
+// (Financeiro: antes de vencer e depois de vencido, com Pix, link e o boleto anexado).
 // Cada aviso liga/desliga e tem texto próprio; cada um vai no máximo uma vez para o mesmo caso.
 // Só envia no horário configurado e com o WhatsApp conectado. Documentação: docs/AVISOS.md
 // ---------------------------------------------------------------------------
@@ -53,6 +54,16 @@ export const KINDS = {
     label: 'Multa: lembrete do prazo para indicar o condutor', icon: '🧾', days: 5, daysLabel: 'Avisar quantos dias antes do prazo', on: '1',
     help: 'Para multas avisadas ao cliente (🚗 Frota › Multas) que ainda esperam ele indicar o condutor.',
     msg: 'Olá, {nome}! Lembrete da SAL Locadora: o prazo para indicar o condutor da multa do veículo placa {placa} termina em *{data}*.\nResponda pela solicitação *{protocolo}* com nome, CPF e foto da CNH de quem dirigia.{link}',
+  },
+  cobranca_vencendo: {
+    label: 'Cobrança: lembrete antes do vencimento', icon: '💰', days: 3, daysLabel: 'Avisar quantos dias antes', on: '1',
+    help: 'Cobranças de clientes em aberto no 💰 Financeiro (marcadas para aparecer no site). Vai com o Pix, o link e o boleto/nota anexado.',
+    msg: 'Olá, {nome}! Aqui é da SAL Locadora. Lembrete: *{descricao}* no valor de *{valor}* vence em *{data}*.{pix}{link}{minhaconta}\nSe já pagou, desconsidere. 😉',
+  },
+  cobranca_vencida: {
+    label: 'Cobrança: vencida', icon: '🔔', days: 1, daysLabel: 'Avisar quantos dias depois do vencimento', on: '1',
+    help: 'Uma vez só, quando a cobrança passou do vencimento e ainda não teve baixa no 💰 Financeiro.',
+    msg: 'Olá, {nome}! Aqui é da SAL Locadora. Não identificamos o pagamento de *{descricao}* no valor de *{valor}*, vencido em *{data}*.{pix}{link}{minhaconta}\nSe já pagou, responda esta mensagem com o comprovante que damos baixa. Obrigado!',
   },
   solicitacao_aguardando: {
     label: 'Solicitação do site esperando o cliente', icon: '📥', days: 3, daysLabel: 'Depois de quantos dias sem resposta', on: '1',
@@ -166,15 +177,23 @@ function candidates(kind, cfg, day) {
     for (const r of rows) out.push({ ref: `sol:${r.id}:${r.since}`, phone: r.phone, name: r.name,
       vars: { nome: first(r.name), protocolo: r.protocol, tipo: portal.TYPES[r.type]?.label || r.type, dias: Math.floor((now() - r.since) / 86400), link: track ? `\nAcompanhe e responda em: ${track}?p=${r.protocol}` : '' } });
   }
+  if ((kind === 'cobranca_vencendo' || kind === 'cobranca_vencida') && has('fin_entries')) {
+    const due = kind === 'cobranca_vencendo' ? addDays(day, cfg.days) : addDays(day, -cfg.days);
+    for (const e of fin.billingDue(due)) {
+      out.push({ ref: `fin:${e.id}:${e.due_date}:${kind === 'cobranca_vencendo' ? 'antes' : 'depois'}`, phone: e.phone, name: e.name,
+        file: e.has_file ? { fin_entry: e.id } : null, vars: { nome: first(e.name), ...e.vars } });
+    }
+  }
   return out;
 }
 
 // módulos opcionais (carregados sob demanda para não criar dependência circular)
-let frota = null, portal = null, multas = null;
+let frota = null, portal = null, multas = null, fin = null;
 async function loadDeps() {
   frota ||= await import('./frota/store.js');
   portal ||= await import('./portal/store.js');
   multas ||= await import('./frota/multas.js');
+  fin ||= await import('./financeiro.js');
 }
 
 /** O que seria enviado agora: casos válidos, com texto pronto, que ainda não foram mandados. */
@@ -188,7 +207,7 @@ export async function pending({ day = today() } = {}) {
     for (const c of candidates(kind, cfg, day)) {
       const phone = normPhone(c.phone);
       if (!phone || sent.get(kind, c.ref)) continue;
-      list.push({ kind, label: cfg.label, icon: cfg.icon, ref: c.ref, phone, name: c.name, body: fill(cfg.message, c.vars) });
+      list.push({ kind, label: cfg.label, icon: cfg.icon, ref: c.ref, phone, name: c.name, body: fill(cfg.message, c.vars), file: c.file || null });
     }
   }
   return list;
@@ -197,7 +216,8 @@ export async function pending({ day = today() } = {}) {
 // ---------------------------------------------------------------- envio
 
 let sender = null;
-/** check(phone) → jid | null; send(jid, text) → envia e registra na conversa; optedOut(jid) → bool; connected() → bool */
+/** check(phone) → jid | null; send(jid, text) → envia e registra na conversa; optedOut(jid) → bool; connected() → bool;
+ *  sendFile(jid, buffer, mime, name) → anexo (opcional; usado pelo lembrete de cobrança) */
 export function setSender(s) { sender = s; }
 
 let busy = false;
@@ -222,6 +242,9 @@ export async function runAvisos({ force = false, max = 30, delayMs = [4000, 9000
         if (!jid) { db.prepare("UPDATE auto_notices SET status = 'pulado', error = 'número sem WhatsApp' WHERE id = ?").run(id); res.pulados += 1; continue; }
         if (sender.optedOut(jid)) { db.prepare("UPDATE auto_notices SET status = 'pulado', chat_id = ?, error = 'pediu para não receber mensagens' WHERE id = ?").run(jid, id); res.pulados += 1; continue; }
         await sender.send(jid, p.body);
+        if (p.file?.fin_entry && sender.sendFile) {
+          try { const f = fin.entryFileById(p.file.fin_entry); await sender.sendFile(jid, f.buffer, f.mime, f.name); } catch (err) { console.warn('Avisos: anexo da cobrança não enviado:', err.message); }
+        }
         db.prepare("UPDATE auto_notices SET status = 'enviado', chat_id = ? WHERE id = ?").run(jid, id);
         res.enviados += 1;
       } catch (err) {

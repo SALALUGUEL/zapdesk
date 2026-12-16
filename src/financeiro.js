@@ -129,6 +129,7 @@ function readFile(e) {
 
 const RULES = {
   description: (v) => txt(v, 200), ref: (v) => txt(v, 80), name: (v) => txt(v, 160),
+  plate: (v) => { const p = String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (p && !/^[A-Z]{3}\d[A-Z0-9]\d{2}$/.test(p)) throw fail('PLACA_INVALIDA', 'Placa inválida (ex.: ABC1D23)'); return p || null; },
   amount_cents: (v) => cents(v), due_date: (v) => date(v, 'Vencimento'),
   method: (v) => { const s = txt(v, 20); if (s && !METHODS[s]) throw fail('FORMA_INVALIDA', 'Forma de pagamento inválida'); return s; },
   pix_code: (v) => txt(v, 600),
@@ -174,7 +175,7 @@ export function createEntry(companyId, actor, b = {}, file = null) {
   const t = now();
   const vals = {
     company_id: companyId, audience, doc, name: data.name || who?.name || null, customer_id: who?.customer_id || null, supplier_id: who?.supplier_id || null,
-    description: data.description, ref: data.ref ?? null, amount_cents: data.amount_cents, due_date: data.due_date ?? null,
+    description: data.description, ref: data.ref ?? null, plate: data.plate ?? null, amount_cents: data.amount_cents, due_date: data.due_date ?? null,
     method: data.method ?? null, pix_code: data.pix_code ?? null, pay_link: data.pay_link ?? null,
     visible: data.visible ?? 1, notes: data.notes ?? null, source: txt(b.source, 20) || 'manual', source_ref: txt(b.source_ref, 80),
     created_by: by(actor), created_at: t, updated_at: t, ...saveFile(file),
@@ -396,10 +397,7 @@ function siteUrl() {
 export async function notifyEntry(companyId, actor, id, sender, b = {}) {
   const e = getEntry(companyId, id);
   if (!sender?.connected?.()) throw fail('WHATSAPP_DESCONECTADO', 'O WhatsApp não está conectado', 503);
-  let phone = String(b.phone || '').replace(/\D/g, '');
-  if (!phone && e.customer_id) phone = String(db.prepare('SELECT phone FROM customers WHERE id = ?').get(e.customer_id)?.phone || '').replace(/\D/g, '');
-  if (!phone && e.supplier_id) phone = String(db.prepare('SELECT phone FROM suppliers WHERE id = ?').get(e.supplier_id)?.phone || '').replace(/\D/g, '');
-  if (!phone) phone = String(db.prepare('SELECT phone FROM portal_accounts WHERE company_id = ? AND audience = ? AND doc = ? AND phone IS NOT NULL LIMIT 1').get(companyId, e.audience, e.doc)?.phone || '').replace(/\D/g, '');
+  const phone = String(b.phone || phoneOf(e) || '').replace(/\D/g, '');
   if (!phone) throw fail('SEM_WHATSAPP', 'Não achei o WhatsApp no cadastro. Informe o número.');
   const jid = await sender.check(phone);
   if (!jid) throw fail('SEM_WHATSAPP', 'Esse número não tem WhatsApp');
@@ -409,3 +407,35 @@ export async function notifyEntry(companyId, actor, id, sender, b = {}) {
   audit(companyId, { type: 'user', id: by(actor) }, 'financeiro.avisado', 'fin_entry', e.id, { file });
   return { ok: true, file };
 }
+
+/** Telefone para cobrar: cadastro do cliente, depois a conta do site. */
+export function phoneOf(e) {
+  let p = e.customer_id ? db.prepare('SELECT phone FROM customers WHERE id = ?').get(e.customer_id)?.phone : null;
+  if (!p && e.supplier_id) p = db.prepare('SELECT phone FROM suppliers WHERE id = ?').get(e.supplier_id)?.phone;
+  if (!p) p = db.prepare('SELECT phone FROM portal_accounts WHERE company_id = ? AND audience = ? AND doc = ? AND phone IS NOT NULL LIMIT 1').get(e.company_id, e.audience, e.doc)?.phone;
+  return p || null;
+}
+
+/**
+ * Cobranças de clientes para o lembrete automático (avisos.js): em aberto, visíveis no site, com vencimento
+ * exatamente em `dueDate`. Cada uma com o texto pronto para o WhatsApp.
+ */
+export function billingDue(dueDate) {
+  const url = siteUrl();
+  return db.prepare("SELECT * FROM fin_entries WHERE company_id = 1 AND audience = 'cliente' AND status = 'aberto' AND visible = 1 AND due_date = ?").all(dueDate)
+    .map((e) => ({
+      id: e.id, due_date: e.due_date, name: e.name, phone: phoneOf(e), has_file: !!e.file,
+      vars: {
+        descricao: e.description + (e.ref ? ` (${e.ref})` : ''), valor: brl(e.amount_cents), data: e.due_date.split('-').reverse().join('/'),
+        pix: e.pix_code ? `\n\nPix copia e cola:\n${e.pix_code}` : '', link: e.pay_link ? `\n\nPagar pelo link: ${e.pay_link}` : '',
+        minhaconta: url ? `\n\nVocê também vê e baixa o boleto em ${url} (Minha conta › Financeiro).` : '',
+      },
+    }));
+}
+
+/** Arquivo do lançamento (para anexar no lembrete automático). */
+export function entryFileById(id) {
+  const e = db.prepare('SELECT * FROM fin_entries WHERE id = ?').get(Number(id));
+  return readFile(e);
+}
+

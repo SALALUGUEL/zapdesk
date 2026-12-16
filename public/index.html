@@ -354,7 +354,7 @@
     <div class="pane hidden" id="paneBackup">
       <div class="grid">
         <h4 class="pane-title">Backup automático</h4>
-        <p class="muted" style="margin:0">Todo dia, a partir das 3h, o ZapDesk guarda uma cópia das conversas, usuários e configurações. Ficam as cópias dos últimos 14 dias no servidor. Fotos e áudios recebidos não entram na cópia.</p>
+        <p class="muted" style="margin:0">Todo dia, a partir das 3h, o ZapDesk guarda uma cópia das conversas, usuários e configurações. Ficam as cópias dos últimos 14 dias no servidor. Com o Dropbox conectado, os arquivos (fotos de vistoria, documentos, certidões, boletos e as mídias das conversas) também sobem, cifrados, só o que é novo a cada dia.</p>
         <p id="backupStatus" style="margin:0"></p>
         <div class="row wrap">
           <button type="button" class="btn" id="btnBackupNow">Fazer backup agora</button>
@@ -380,6 +380,15 @@
           </div>
         </div>
         <p id="backupMsg" class="muted"></p>
+        <div id="bkFiles" class="hidden grid">
+          <h4 class="pane-title">Arquivos no Dropbox</h4>
+          <p id="bkFilesStatus" style="margin:0"></p>
+          <div class="table-wrap"><table class="table" id="bkFilesTable"></table></div>
+          <div class="row wrap"><button type="button" class="btn" id="btnBkFilesNow">Enviar arquivos agora</button></div>
+          <h4 class="pane-title">🔑 Chaves de recuperação</h4>
+          <p style="margin:0">Os arquivos chegam ao Dropbox <b>cifrados</b>. Para abri-los numa restauração (servidor perdido, troca de servidor) é preciso a chave de recuperação, que <b>não</b> vai para o Dropbox. Baixe uma vez e guarde em lugar seguro e separado: gerenciador de senhas ou pen drive no cofre. Não envie por WhatsApp ou e-mail.</p>
+          <div class="row wrap"><a class="btn" id="btnBkKeys" href="/api/backup/chaves">🔑 Baixar chaves de recuperação</a></div>
+        </div>
       </div>
     </div>
     <div class="pane hidden" id="paneSup">
@@ -1029,6 +1038,7 @@
       <button data-fpane="frPend">⚠️ Pendências <span id="frPendCount" class="com-pend hidden"></span></button>
       <button data-fpane="frAgenda">📅 Agenda</button>
       <button data-fpane="frMultas">🧾 Multas <span id="fmCount" class="com-pend hidden"></span></button>
+      <button data-fpane="frRent" class="fr-profit-only hidden">📈 Rentabilidade</button>
       <button data-fpane="frImport" class="fr-edit-only">📤 Importar planilha</button>
     </nav>
     <div id="frList" class="fr-pane com-pane">
@@ -1044,6 +1054,17 @@
     <div id="frPend" class="fr-pane com-pane hidden">
       <p class="muted small-note">Revisão chegando (faltando 1.000 km ou 15 dias) ou vencida, IPVA / licenciamento / seguro vencendo em 30 dias, e devoluções atrasadas. O km de cada carro é atualizado nas saídas, devoluções, manutenções e na importação da planilha.</p>
       <div id="frPendList"></div>
+    </div>
+    <div id="frRent" class="fr-pane com-pane hidden">
+      <div class="rep-filters">
+        <label>Período <select id="frRentPer"><option value="30">Últimos 30 dias</option><option value="90" selected>Últimos 90 dias</option><option value="180">Últimos 6 meses</option><option value="365">Últimos 12 meses</option><option value="mes">Este mês</option><option value="ano">Este ano</option><option value="datas">Escolher datas…</option></select></label>
+        <label class="hidden" data-rent-dates>De <input type="date" id="frRentFrom" /></label><label class="hidden" data-rent-dates>Até <input type="date" id="frRentTo" /></label>
+        <label>Ordenar <select id="frRentSort"><option value="result">Resultado</option><option value="result_month">Resultado por mês</option><option value="occupancy">Ocupação</option><option value="revenue">Receita</option><option value="maintenance">Manutenção</option></select></label>
+      </div>
+      <div class="pt-cards" id="frRentCards"></div>
+      <div id="frRentHint"></div>
+      <div class="table-wrap"><table class="table com-table" id="frRentTable"></table></div>
+      <p class="muted small-note"><b>Receita</b> = valor da locação lançado na saída do carro (dividido pelos dias que caem no período) + cobranças do 💰 Financeiro com a placa. <b>Custos</b> = manutenções feitas + pagamentos a fornecedores do Financeiro com a placa + multas marcadas "não cobrar" + custo fixo mensal do carro (Editar dados). <b>Ocupação</b> = dias locado ÷ dias na frota. Multas ainda a cobrar aparecem à parte, sem descontar.</p>
     </div>
     <div id="frAgenda" class="fr-pane com-pane hidden">
       <div class="rep-filters"><label>A partir de <input type="date" id="frAgFrom" /></label><label>Próximos <select id="frAgDays"><option value="7">7 dias</option><option value="30" selected>30 dias</option><option value="60">60 dias</option></select></label></div>

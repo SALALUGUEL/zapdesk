@@ -24,6 +24,7 @@ import * as push from './push.js';
 import * as team from './team.js';
 import * as bot from './bot.js';
 import * as backup from './backup.js';
+import { audit as auditLog, companyOf } from './core/tenancy.js';
 import { agendarRelatorio, caminhoRelatorio, relatorioSaude } from './saude-whatsapp.js';
 import { report } from './reports.js';
 import * as supervisor from './supervisor.js';
@@ -869,6 +870,15 @@ mountWebchat(app);
 mountPortal(app);
 app.use('/api/portal', portalRouter({ auth }));
 app.use('/api/licitacoes', licitacoesRouter({ auth }));
+/** Manda um arquivo (boleto, nota) no WhatsApp e registra na conversa. */
+const sendFileWa = (author) => async (jid, buffer, mime, name) => {
+  const ext = mime === 'application/pdf' ? 'pdf' : mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
+  const file = `financeiro-${crypto.randomBytes(8).toString('hex')}.${ext}`;
+  fs.writeFileSync(path.join(DATA_DIR, 'media', file), buffer);
+  const sent = await wa.sendMedia(jid, { file, mime, name: name || file });
+  const type = mime === 'application/pdf' ? 'document' : 'image';
+  if (getChat(jid)) recordMessage({ chatId: jid, incoming: false, message: { id: sent.key.id, from_me: 1, type, body: '', media_file: file, media_name: name || file, author, ts: Math.floor(Date.now() / 1000) } });
+};
 app.use('/api/financeiro', financeiroRouter({
   auth,
   sender: {
@@ -878,14 +888,7 @@ app.use('/api/financeiro', financeiroRouter({
       const sent = await wa.sendText(jid, text);
       if (getChat(jid)) recordMessage({ chatId: jid, incoming: false, message: { id: sent.key.id, from_me: 1, type: 'text', body: text, author: 'Financeiro', ts: Math.floor(Date.now() / 1000) } });
     },
-    sendFile: async (jid, buffer, mime, name) => {
-      const ext = mime === 'application/pdf' ? 'pdf' : mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
-      const file = `financeiro-${crypto.randomBytes(8).toString('hex')}.${ext}`;
-      fs.writeFileSync(path.join(DATA_DIR, 'media', file), buffer);
-      const sent = await wa.sendMedia(jid, { file, mime, name: name || file });
-      const type = mime === 'application/pdf' ? 'document' : 'image';
-      if (getChat(jid)) recordMessage({ chatId: jid, incoming: false, message: { id: sent.key.id, from_me: 1, type, body: '', media_file: file, media_name: name || file, author: 'Financeiro', ts: Math.floor(Date.now() / 1000) } });
-    },
+    sendFile: sendFileWa('Financeiro'),
   },
 }));
 app.use('/api/frota', frotaRouter({
@@ -926,6 +929,7 @@ avisos.setSender({
     const sent = await wa.sendText(jid, text);
     if (getChat(jid)) recordMessage({ chatId: jid, incoming: false, message: { id: sent.key.id, from_me: 1, type: 'text', body: text, author: 'Aviso automático', ts: Math.floor(Date.now() / 1000) } });
   },
+  sendFile: sendFileWa('Aviso automático'),
 });
 avisos.startAvisos();
 app.get('/api/avisos', auth, admin, async (req, res) => {
@@ -970,6 +974,16 @@ app.delete('/api/scheduled/:id', auth, (req, res) => {
 // ---------- backup ----------
 app.get('/api/backup', auth, admin, (req, res) => res.json(backup.status()));
 app.post('/api/backup/run', auth, admin, wrap(async (req, res) => res.json(await backup.runBackup())));
+app.post('/api/backup/arquivos/run', auth, admin, wrap(async (req, res) => {
+  if (!backup.dropboxConnected()) throw Object.assign(new Error('Conecte o Dropbox primeiro'), { status: 400 });
+  backup.arquivos.syncFiles().catch((err) => console.error('Backup dos arquivos:', err.message));
+  res.json({ ok: true, started: true });
+}));
+app.get('/api/backup/chaves', auth, admin, (req, res) => {
+  auditLog(companyOf(req.user), { type: 'user', id: req.user.id }, 'backup.chaves_baixadas', 'backup', null, {});
+  res.set({ 'Content-Type': 'text/plain; charset=utf-8', 'Content-Disposition': 'attachment; filename="zapdesk-sal-chaves-de-recuperacao.txt"', 'Cache-Control': 'no-store' });
+  res.send(backup.arquivos.recoveryKit());
+});
 app.get('/api/backup/download', auth, admin, wrap(async (req, res) => {
   const file = path.join(DATA_DIR, 'backups', `download-${Date.now()}.db`);
   await backup.snapshot(file);

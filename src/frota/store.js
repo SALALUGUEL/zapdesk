@@ -69,7 +69,14 @@ export const isPlate = (v) => /^[A-Z]{3}\d[A-Z0-9]\d{2}$/.test(normPlate(v));
 /** Número escrito do jeito brasileiro (12.345 / 12.345,6) ou como a planilha guarda (12345.6). */
 const num = (v) => { const s = String(v).replace(/\s|km/gi, ''); if (s.includes(',')) return Number(s.replace(/\./g, '').replace(',', '.')); if (/^\d{1,3}(\.\d{3})+$/.test(s)) return Number(s.replace(/\./g, '')); return Number(s); };
 const int = (v, max = 9_999_999) => { if (v === '' || v == null) return null; const n = Math.round(num(v)); return Number.isFinite(n) && n >= 0 && n <= max ? n : undefined; };
-const cents = (v) => { if (v === '' || v == null) return null; const n = Number(String(v).replace(/[R$\s.]/g, '').replace(',', '.')); return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : undefined; };
+/** Valor em reais (1.234,56 / 1234,56 / 1234.56 / 1.234) → centavos; undefined se inválido. */
+const cents = (v) => {
+  if (v === '' || v == null) return null;
+  if (typeof v === 'number') return Number.isFinite(v) && v >= 0 ? Math.round(v * 100) : undefined;
+  const s = String(v).replace(/[R$\s]/g, '');
+  const n = s.includes(',') ? Number(s.replace(/\./g, '').replace(',', '.')) : /^\d{1,3}(\.\d{3})+$/.test(s) ? Number(s.replace(/\./g, '')) : Number(s);
+  return Number.isFinite(n) && n >= 0 && n < 1e9 ? Math.round(n * 100) : undefined;
+};
 /** Data de hoje (AAAA-MM-DD) no horário de Cuiabá. */
 export const today = (t = now()) => new Date((t - 4 * 3600) * 1000).toISOString().slice(0, 10);
 const addDays = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
@@ -178,6 +185,11 @@ function vehicleData(b, cur = {}) {
     if (b[k] !== undefined) out[k] = dateOrNull(b[k], label);
   }
   if (b.status !== undefined) { if (!STATUS[b.status]) throw fail('STATUS_INVALIDO', 'Situação inválida'); out.status = b.status; }
+  // rentabilidade (037): valor de compra, data de compra e custo fixo mensal (parcela, seguro, IPVA rateado, rastreador)
+  for (const [k, src, label] of [['purchase_cents', 'purchase', 'Valor de compra'], ['fixed_monthly_cents', 'fixed_monthly', 'Custo fixo mensal']]) {
+    if (b[src] !== undefined) { const c = cents(b[src]); if (c === undefined) throw fail('VALOR_INVALIDO', `${label} inválido`); out[k] = c; }
+  }
+  if (b.purchase_date !== undefined) out.purchase_date = dateOrNull(b.purchase_date, 'Data de compra');
   return out;
 }
 
@@ -302,11 +314,13 @@ export function startUse(companyId, actor, vehicleId, b = {}) {
   if (cur && kind !== 'reserva' && cur.kind !== 'reserva') throw fail('JA_EM_USO', `Este carro já está com ${cur.customer_name || 'alguém'} desde ${cur.start_date.split('-').reverse().join('/')}. Registre a devolução antes.`, 409);
   const kmOut = b.km_out !== undefined && b.km_out !== '' ? int(b.km_out) : v.km;
   if (kmOut === undefined) throw fail('KM_INVALIDO', 'Quilometragem inválida');
+  const amount = cents(b.amount);
+  if (amount === undefined) throw fail('VALOR_INVALIDO', 'Valor da locação inválido');
   const doc = digits(b.doc).slice(0, 14) || null;
   const customerId = Number(b.customer_id) || (doc ? db.prepare('SELECT id FROM customers WHERE company_id = ? AND doc = ? AND anonymized_at IS NULL').pluck().get(companyId, doc) : null) || null;
   const t = now();
-  const id = Number(db.prepare(`INSERT INTO fleet_uses (company_id, vehicle_id, kind, customer_id, customer_name, doc, phone, start_date, end_date, km_out, contract_ref, notes, created_by, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(companyId, v.id, kind, customerId, name, doc, normPhone(b.phone) || null, start, end, kmOut, txt(b.contract_ref, 60), txt(b.notes, 1000), actor?.user?.id || null, t, t).lastInsertRowid);
+  const id = Number(db.prepare(`INSERT INTO fleet_uses (company_id, vehicle_id, kind, customer_id, customer_name, doc, phone, start_date, end_date, km_out, contract_ref, notes, amount_cents, created_by, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(companyId, v.id, kind, customerId, name, doc, normPhone(b.phone) || null, start, end, kmOut, txt(b.contract_ref, 60), txt(b.notes, 1000), amount, actor?.user?.id || null, t, t).lastInsertRowid);
   bumpKm(v, kmOut);
   if (kind !== 'reserva') {
     // a reserva que existia para este carro vira esta saída
@@ -333,6 +347,9 @@ export function endUse(companyId, actor, useId, b = {}) {
   if (kmIn != null && u.km_out != null && kmIn < u.km_out) throw fail('KM_INVALIDO', `O km da devolução (${kmIn}) é menor que o da saída (${u.km_out})`);
   const t = now();
   const notes = txt(b.notes, 1000);
+  const amount = cents(b.amount);
+  if (amount === undefined) throw fail('VALOR_INVALIDO', 'Valor da locação inválido');
+  if (amount != null) db.prepare('UPDATE fleet_uses SET amount_cents = ? WHERE id = ?').run(amount, u.id);
   db.prepare('UPDATE fleet_uses SET returned_at = ?, km_in = ?, notes = CASE WHEN ? IS NULL THEN notes ELSE trim(COALESCE(notes, \'\') || char(10) || ?) END, updated_at = ? WHERE id = ?')
     .run(day, kmIn, notes, `Devolução: ${notes}`, t, u.id);
   bumpKm(v, kmIn);

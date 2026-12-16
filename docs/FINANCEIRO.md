@@ -12,6 +12,9 @@ Botão **Financeiro** na barra lateral. Aparece para quem tem a permissão (Ajus
 
 O painel do gestor mostra **Clientes: a receber** e **Fornecedores: a pagar**, com os vencidos.
 
+- **Placa** (opcional): o lançamento entra na rentabilidade daquele carro (docs/RENTABILIDADE.md).
+- **Lembrete automático**: com os Avisos automáticos ligados, o cliente recebe a cobrança no WhatsApp N dias antes do vencimento e, se não houver baixa, depois de vencida (docs/AVISOS.md).
+
 ## Site (Minha conta › 💰 Financeiro)
 
 A aba aparece quando há algo para a pessoa. Ela vê:

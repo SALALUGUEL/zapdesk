@@ -5,6 +5,7 @@ import { requirePerm, can } from '../core/permissions.js';
 import * as f from './store.js';
 import * as m from './multas.js';
 import * as vi from './vistoria.js';
+import * as rent from './rentabilidade.js';
 import { staffCreateRequest } from '../portal/store.js';
 
 // ---------------------------------------------------------------------------
@@ -32,8 +33,12 @@ export function frotaRouter({ auth, inspectionSender = null }) {
   r.get('/meta', auth, ver, wrap((req) => ({
     status: f.STATUS, service_kinds: f.SERVICE_KINDS, service_status: f.SERVICE_STATUS, use_kinds: f.USE_KINDS,
     default_rev: f.DEFAULT_REV, warn: f.WARN, today: f.today(), can_edit: can(actor(req), 'frota.editar'),
+    can_profit: ['painel.ver', 'financeiro.ver'].some((p) => can(actor(req), p)),
   })));
   r.get('/resumo', auth, ver, wrap((req) => f.fleetSummary(cid(req))));
+  // receita e resultado por carro: só quem vê o painel executivo ou o financeiro (administrador sempre)
+  const verRent = (req, res, next) => (['painel.ver', 'financeiro.ver'].some((p) => can(actor(req), p)) ? next() : res.status(403).json({ error: 'Sem permissão para ver a rentabilidade (precisa do painel executivo ou do financeiro)', code: 'SEM_PERMISSAO' }));
+  r.get('/rentabilidade', auth, ver, verRent, wrap((req) => rent.profitability(cid(req), { preset: String(req.query.periodo || '90'), from: req.query.de || undefined, to: req.query.ate || undefined })));
   r.get('/veiculos', auth, ver, wrap((req) => ({ list: f.listVehicles(cid(req), { q: String(req.query.q || ''), status: String(req.query.status || ''), alert: String(req.query.alert || '') }) })));
   r.post('/veiculos', auth, editar, wrap((req) => f.createVehicle(cid(req), actor(req), req.body || {})));
   r.get('/veiculos/:id', auth, ver, wrap((req) => f.vehicleDetail(cid(req), req.params.id)));

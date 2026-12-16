@@ -1,0 +1,123 @@
+// ---------------------------------------------------------------------------
+// Rentabilidade por carro: quanto cada placa rendeu e custou num período.
+//   Receita  = valor das locações lançado na saída (rateado pelos dias do período)
+//            + cobranças de clientes no 💰 Financeiro com a placa.
+//   Custos   = manutenções feitas + pagamentos a fornecedores no Financeiro com a placa
+//            + multas que a SAL decidiu não cobrar + custo fixo mensal do carro (rateado).
+//   Ocupação = dias locado ÷ dias na frota no período.
+// Documentação: docs/RENTABILIDADE.md
+// ---------------------------------------------------------------------------
+import { db } from '../db.js';
+import { migration, hasColumn } from '../core/migrate.js';
+import { isoDate } from '../core/validate.js';
+
+migration('037_rentabilidade', (d) => {
+  if (!hasColumn('fleet_uses', 'amount_cents')) d.exec('ALTER TABLE fleet_uses ADD COLUMN amount_cents INTEGER');
+  if (!hasColumn('fleet_vehicles', 'purchase_cents')) d.exec('ALTER TABLE fleet_vehicles ADD COLUMN purchase_cents INTEGER');
+  if (!hasColumn('fleet_vehicles', 'purchase_date')) d.exec('ALTER TABLE fleet_vehicles ADD COLUMN purchase_date TEXT');
+  if (!hasColumn('fleet_vehicles', 'fixed_monthly_cents')) d.exec('ALTER TABLE fleet_vehicles ADD COLUMN fixed_monthly_cents INTEGER');
+  if (!hasColumn('fin_entries', 'plate')) d.exec('ALTER TABLE fin_entries ADD COLUMN plate TEXT');
+  d.exec('CREATE INDEX IF NOT EXISTS idx_fin_plate ON fin_entries(company_id, plate)');
+});
+
+const now = () => Math.floor(Date.now() / 1000);
+export const today = (t = now()) => new Date((t - 4 * 3600) * 1000).toISOString().slice(0, 10);
+const addDays = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+const days = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000) + 1; // inclusivo
+const maxD = (...l) => l.filter(Boolean).sort().at(-1);
+const minD = (...l) => l.filter(Boolean).sort()[0];
+const fail = (msg) => Object.assign(new Error(msg), { status: 400, code: 'PERIODO_INVALIDO' });
+const has = (t) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t);
+
+/** Período pronto: 30, 90, 365 dias, ano atual, mês atual ou datas. */
+export function period({ preset = '90', from, to } = {}) {
+  const t = today();
+  if (from || to) {
+    const f = isoDate(from), e = isoDate(to) || t;
+    if (!f || f > e) throw fail('Período inválido');
+    if (days(f, e) > 3700) throw fail('Período muito longo (máximo 10 anos)');
+    return { from: f, to: e };
+  }
+  if (preset === 'mes') return { from: `${t.slice(0, 8)}01`, to: t };
+  if (preset === 'ano') return { from: `${t.slice(0, 4)}-01-01`, to: t };
+  const n = { 30: 30, 90: 90, 180: 180, 365: 365 }[preset] || 90;
+  return { from: addDays(t, -(n - 1)), to: t };
+}
+
+export function profitability(companyId, opts = {}) {
+  const { from, to } = period(opts);
+  const end = minD(to, today());
+  const vehicles = db.prepare('SELECT * FROM fleet_vehicles WHERE company_id = ? ORDER BY plate').all(companyId);
+  const uses = db.prepare(`SELECT * FROM fleet_uses WHERE company_id = ? AND kind IN ('locacao','substituto') AND start_date <= ?
+    AND COALESCE(returned_at, '9999-12-31') >= ?`).all(companyId, end, from);
+  const services = db.prepare("SELECT vehicle_id, kind, cost_cents FROM fleet_services WHERE company_id = ? AND status = 'feita' AND date BETWEEN ? AND ?").all(companyId, from, end);
+  const fines = has('fleet_fines') ? db.prepare('SELECT plate, vehicle_id, amount_cents, charged_cents, charge FROM fleet_fines WHERE company_id = ? AND infraction_date BETWEEN ? AND ?').all(companyId, from, end) : [];
+  const fin = has('fin_entries') && db.prepare("SELECT 1 FROM pragma_table_info('fin_entries') WHERE name = 'plate'").get()
+    ? db.prepare(`SELECT plate, audience, amount_cents FROM fin_entries WHERE company_id = ? AND plate IS NOT NULL AND status != 'cancelado'
+      AND COALESCE(due_date, date(created_at, 'unixepoch', '-4 hours')) BETWEEN ? AND ?`).all(companyId, from, end)
+    : [];
+
+  const list = [];
+  for (const v of vehicles) {
+    const since = maxD(from, v.purchase_date || null, v.purchase_date ? null : new Date((v.created_at - 4 * 3600) * 1000).toISOString().slice(0, 10));
+    const stillHere = !['vendido'].includes(v.status) || uses.some((u) => u.vehicle_id === v.id);
+    const activeDays = since <= end ? days(since, end) : 0;
+    let rentedDays = 0, revUses = 0, km = 0, rentals = 0;
+    const seen = new Set();
+    for (const u of uses.filter((x) => x.vehicle_id === v.id)) {
+      const uEnd = u.returned_at || maxD(u.end_date || null, today()) || today();
+      const a = maxD(u.start_date, from), b = minD(uEnd, end);
+      if (a > b) continue;
+      rentals += 1;
+      for (let d = a; d <= b; d = addDays(d, 1)) seen.add(d); // dias distintos (reserva + substituto não contam dobrado)
+      if (u.amount_cents) revUses += Math.round(u.amount_cents * days(a, b) / Math.max(1, days(u.start_date, uEnd)));
+      if (u.returned_at && u.returned_at <= end && u.km_in != null && u.km_out != null) km += u.km_in - u.km_out;
+    }
+    rentedDays = seen.size;
+    const revFin = fin.filter((e) => e.plate === v.plate && e.audience === 'cliente').reduce((s, e) => s + e.amount_cents, 0);
+    const costFin = fin.filter((e) => e.plate === v.plate && e.audience === 'fornecedor').reduce((s, e) => s + e.amount_cents, 0);
+    const vs = services.filter((s) => s.vehicle_id === v.id);
+    const maint = vs.reduce((s, x) => s + (x.cost_cents || 0), 0);
+    const vf = fines.filter((f) => f.vehicle_id === v.id || f.plate === v.plate);
+    const finesCost = vf.filter((f) => f.charge === 'nao_cobrar').reduce((s, f) => s + (f.amount_cents || 0), 0);
+    const finesPending = vf.filter((f) => ['a_definir', 'cobrar', 'cobrada'].includes(f.charge)).reduce((s, f) => s + (f.charged_cents ?? f.amount_cents ?? 0), 0);
+    const fixed = v.fixed_monthly_cents ? Math.round(v.fixed_monthly_cents * activeDays / 30) : 0;
+    const revenue = revUses + revFin;
+    const costs = maint + costFin + finesCost + fixed;
+    if (!stillHere && !revenue && !costs) continue;
+    const result = revenue - costs;
+    const months = activeDays / 30;
+    const occupancy = activeDays ? rentedDays / activeDays : 0;
+    const flags = [];
+    if (activeDays >= 14 && occupancy < 0.5 && !['vendido', 'inativo'].includes(v.status)) flags.push({ level: 'proximo', text: `Ocupação baixa (${Math.round(occupancy * 100)}%)` });
+    if (result < 0 && (revenue || costs)) flags.push({ level: 'vencido', text: 'Deu prejuízo no período' });
+    if (revenue && maint > revenue * 0.4) flags.push({ level: 'proximo', text: 'Manutenção alta (mais de 40% da receita)' });
+    list.push({
+      id: v.id, plate: v.plate, model: [v.brand, v.model].filter(Boolean).join(' ') || null, year: v.year, status: v.status, category: v.category,
+      active_days: activeDays, rented_days: rentedDays, occupancy, rentals, km,
+      revenue_cents: revenue, revenue_uses_cents: revUses, revenue_fin_cents: revFin,
+      maintenance_cents: maint, supplier_cents: costFin, fines_cents: finesCost, fines_pending_cents: finesPending, fixed_cents: fixed,
+      costs_cents: costs, result_cents: result,
+      result_month_cents: months >= 0.5 ? Math.round(result / months) : null,
+      revenue_per_rented_day_cents: rentedDays ? Math.round(revenue / rentedDays) : null,
+      cost_per_km_cents: km > 0 ? Math.round((maint + costFin) / km) : null,
+      margin: revenue ? result / revenue : null,
+      missing: { revenue: !revenue && rentedDays > 0, fixed: !v.fixed_monthly_cents },
+      flags,
+    });
+  }
+  list.sort((a, b) => b.result_cents - a.result_cents);
+  const sum = (k) => list.reduce((s, x) => s + (x[k] || 0), 0);
+  const act = sum('active_days');
+  return {
+    from, to: end, days: days(from, end),
+    list,
+    totals: {
+      vehicles: list.length, revenue_cents: sum('revenue_cents'), costs_cents: sum('costs_cents'), result_cents: sum('result_cents'),
+      maintenance_cents: sum('maintenance_cents'), supplier_cents: sum('supplier_cents'), fines_cents: sum('fines_cents'), fixed_cents: sum('fixed_cents'),
+      fines_pending_cents: sum('fines_pending_cents'), occupancy: act ? sum('rented_days') / act : 0, km: sum('km'),
+      prejuizo: list.filter((x) => x.result_cents < 0 && (x.revenue_cents || x.costs_cents)).length,
+      sem_receita: list.filter((x) => x.missing.revenue).length, sem_custo_fixo: list.filter((x) => x.missing.fixed).length,
+    },
+  };
+}

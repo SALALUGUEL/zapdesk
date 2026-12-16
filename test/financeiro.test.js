@@ -152,3 +152,28 @@ test('planilha: lê pelas colunas, ignora linha ruim, não duplica e atualiza a 
   assert.equal(forn.items.length, 2);
   assert.throws(() => s.importEntries(1, ACTOR, makeXlsx([['Nome', 'Total']]), {}), /CPF\/CNPJ/);
 });
+
+test('lembrete automático de cobrança: antes e depois do vencimento, com Pix e boleto anexado, uma vez só', async () => {
+  const av = await import('../src/avisos.js');
+  db.prepare("UPDATE fin_entries SET status = 'pago' WHERE status = 'aberto'").run();
+  const antes = s.createEntry(1, ACTOR, { doc: CPF, description: 'Locação de dezembro', ref: 'FAT-13', amount: '900', due_date: day(3), pix_code: 'PIX123' }, pdf);
+  s.createEntry(1, ACTOR, { doc: CPF, description: 'Avaria', amount: '300', due_date: day(-1) });
+  s.createEntry(1, ACTOR, { doc: CPF, description: 'Interno', amount: '300', due_date: day(3), visible: '0' });
+  const sentTxt = [], files = [];
+  av.setSender({ connected: () => true, check: async (p) => `${p}@s.whatsapp.net`, optedOut: () => false,
+    send: async (jid, t) => sentTxt.push(t), sendFile: async (jid, buf, mime, name) => files.push(name) });
+  av.saveAvisosSettings({ enabled: true });
+  const p = (await av.pending()).filter((x) => x.kind.startsWith('cobranca'));
+  assert.deepEqual(p.map((x) => x.kind).sort(), ['cobranca_vencendo', 'cobranca_vencida']);
+  const v = p.find((x) => x.kind === 'cobranca_vencendo');
+  assert.equal(v.phone, '5565999990000');
+  assert.match(v.body, /Olá, Maria! .*\*Locação de dezembro \(FAT-13\)\* no valor de \*R\$\s?900,00\* vence em/);
+  assert.match(v.body, /Pix copia e cola:\nPIX123/);
+  assert.match(v.body, /Minha conta › Financeiro/);
+  const r = await av.runAvisos({ force: true, delayMs: [0, 0] });
+  assert.equal(r.enviados, 2);
+  assert.deepEqual(files, ['boleto.pdf']);
+  assert.equal((await av.pending()).filter((x) => x.kind.startsWith('cobranca')).length, 0, 'não repete');
+  s.updateEntry(1, ACTOR, antes.id, { due_date: day(3) });
+  av.saveAvisosSettings({ enabled: false });
+});

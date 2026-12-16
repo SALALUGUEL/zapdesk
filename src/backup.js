@@ -3,10 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { db, DATA_DIR, getSetting, setSetting } from './db.js';
+import * as arquivos from './backup-arquivos.js';
 
 // Backup diário do banco (conversas, usuários, configurações):
 // cópia local dos últimos 14 dias + envio opcional para o Dropbox.
-// Fotos/áudios recebidos e a sessão do WhatsApp não entram (o WhatsApp se reconecta pelo código).
+// Os arquivos (fotos, documentos, boletos, mídias) vão em seguida, cifrados e incrementais: ./backup-arquivos.js.
+// A sessão do WhatsApp não entra (o WhatsApp se reconecta pelo código).
 
 const BACKUP_DIR = path.join(DATA_DIR, 'backups');
 fs.mkdirSync(BACKUP_DIR, { recursive: true });
@@ -147,6 +149,8 @@ export async function runBackup() {
       // Um arquivo por dia do mês: o Dropbox guarda sempre os últimos ~30 dias
       await dropboxUpload(file, `zapdesk-dia-${day}.db`);
       result.dropbox = 'ok';
+      // depois do banco, os arquivos novos (em segundo plano: pode levar alguns minutos)
+      arquivos.syncFiles().catch((err) => console.error('Backup dos arquivos:', err.message));
     }
   } catch (err) {
     result.error = err.message;
@@ -163,7 +167,9 @@ export function status() {
   let last = null;
   try { last = JSON.parse(getSetting('last_backup') || 'null'); } catch { /* nenhum */ }
   const local = fs.readdirSync(BACKUP_DIR).filter((f) => f.endsWith('.db')).sort().reverse();
-  return { last, local, dropbox_connected: dropboxConnected(), dropbox_app_key: getSetting('dropbox_app_key') || '' };
+  let files = null;
+  try { files = arquivos.filesStatus(); } catch { /* tabela ainda não criada */ }
+  return { last, local, dropbox_connected: dropboxConnected(), dropbox_app_key: getSetting('dropbox_app_key') || '', files };
 }
 
 // Todo dia, a partir das 3h (horário da empresa), faz o backup uma vez
@@ -173,3 +179,6 @@ setInterval(() => {
   try { last = JSON.parse(getSetting('last_backup') || 'null'); } catch { /* nenhum */ }
   if (hour >= 3 && (last?.date !== date || last?.error) && !running) runBackup().catch(() => {});
 }, 15 * 60 * 1000).unref();
+
+arquivos.setDropbox({ token: () => dropboxAccessToken(), connected: dropboxConnected });
+export { arquivos };

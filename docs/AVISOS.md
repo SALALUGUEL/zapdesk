@@ -14,6 +14,8 @@ Em **Ajustes › 🔔 Avisos automáticos** (só administrador). O sistema manda
 | 🪪 CNH vencendo | clientes do CRM com validade da CNH nos próximos N dias (padrão: 30) | desligado |
 | 🎂 Aniversário | clientes PF do CRM com data de nascimento igual a hoje | desligado |
 | 📥 Solicitação do site esperando o cliente | solicitação em "Aguardando sua resposta" há N dias (padrão: 3); vai uma vez por resposta da equipe, com o link de acompanhamento | ligado |
+| 💰 Cobrança: lembrete antes do vencimento | cobrança de cliente em aberto no Financeiro (visível no site) vencendo em N dias (padrão: 3); vai com Pix, link e o boleto/nota anexado | ligado |
+| 🔔 Cobrança: vencida | uma vez, N dias depois do vencimento (padrão: 1) sem baixa no Financeiro | ligado |
 
 ## Regras de envio
 

@@ -1850,7 +1850,24 @@ async function renderBackup() {
   $('#dbxOn').classList.toggle('hidden', !s.dropbox_connected);
   $('#dbxOff').classList.toggle('hidden', s.dropbox_connected);
   if (s.dropbox_app_key && !$('#dbxKey').value) $('#dbxKey').value = s.dropbox_app_key;
+  const f = s.files;
+  $('#bkFiles').classList.toggle('hidden', !s.dropbox_connected || !f);
+  if (f && s.dropbox_connected) {
+    const mb = (b) => `${(b / 1048576).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`;
+    const l = f.last;
+    $('#bkFilesStatus').innerHTML = (f.running ? '⏳ Enviando arquivos agora… ' : '')
+      + (l ? `Último envio: <b>${new Date(l.finished_at || l.started_at).toLocaleString('pt-BR')}</b> · ${l.sent} arquivo(s), ${mb(l.bytes)}${l.ok ? ' ✅' : ` · <span class="error">${l.errors} erro(s): ${esc(l.last_error || '')}</span>`}${l.remaining ? ` · faltaram ${l.remaining} (vão na próxima rodada)` : ''}`
+        : 'Nenhum arquivo enviado ainda: o primeiro envio acontece logo depois do próximo backup, ou clique em "Enviar arquivos agora".')
+      + `<br><small class="muted">${f.sent} arquivo(s) já no Dropbox · ${f.pending} esperando envio (${mb(f.pending_bytes)})</small>`;
+    $('#bkFilesTable').innerHTML = `<tr><th>Pasta</th><th>Arquivos</th><th>Tamanho</th><th>Falta enviar</th></tr>${f.folders.map((x) => `<tr><td>${esc(x.label)}</td><td>${x.files}</td><td>${mb(x.bytes)}</td><td>${x.pending ? x.pending : '✅'}</td></tr>`).join('')}`;
+  }
 }
+$('#btnBkFilesNow').onclick = () => action(async () => {
+  await api('/api/backup/arquivos/run', { method: 'POST' });
+  $('#backupMsg').textContent = 'Envio dos arquivos iniciado. Pode fechar esta tela: ele continua sozinho.';
+  setTimeout(renderBackup, 3000);
+});
+$('#btnBkKeys').onclick = (e) => { if (!confirm('Baixar as chaves de recuperação? Guarde o arquivo em lugar seguro, separado do Dropbox, e não envie por WhatsApp ou e-mail.')) e.preventDefault(); };
 $('#btnBackupNow').onclick = () => action(async () => {
   $('#btnBackupNow').disabled = true;
   try { await api('/api/backup/run', { method: 'POST' }); await renderBackup(); } finally { $('#btnBackupNow').disabled = false; }
@@ -4527,6 +4544,7 @@ function frPane(id) {
 async function frotaMeta() {
   if (fr.meta) return fr.meta;
   fr.meta = await api('/api/frota/meta');
+  $$('#frotaDlg .fr-profit-only').forEach((el) => el.classList.toggle('hidden', !fr.meta.can_profit));
   $('#frStatus').insertAdjacentHTML('beforeend', Object.entries(fr.meta.status).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join(''));
   $$('#frotaDlg .fr-edit-only').forEach((el) => el.classList.toggle('hidden', !fr.meta.can_edit));
   return fr.meta;
@@ -4540,7 +4558,7 @@ $('#btnFrota').onclick = () => openFrota();
 $('#frotaTabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-fpane]'); if (!b) return;
   frPane(b.dataset.fpane);
-  ({ frList: loadFrotaList, frPend: loadFrotaPend, frAgenda: loadFrotaAgenda, frMultas: loadMultas })[b.dataset.fpane]?.();
+  ({ frList: loadFrotaList, frPend: loadFrotaPend, frAgenda: loadFrotaAgenda, frMultas: loadMultas, frRent: loadRent })[b.dataset.fpane]?.();
 });
 let frT;
 $('#frSearch').addEventListener('input', () => { clearTimeout(frT); frT = setTimeout(loadFrotaList, 300); });
@@ -4664,6 +4682,7 @@ function renderFrotaVehicle() {
         <label>Km na devolução <input name="km_in" inputmode="numeric" placeholder="${open.km_out ?? ''}" /></label>
         <label>Volta para <select name="set_status"><option value="disponivel">Disponível</option><option value="manutencao">Manutenção</option></select></label>
         <label>Observação <input name="notes" placeholder="Avaria, combustível, limpeza…" /></label>
+        <label title="Total da locação (para a rentabilidade por carro)">Valor da locação (R$) <input name="amount" inputmode="decimal" placeholder="${open.amount_cents != null ? (open.amount_cents / 100).toFixed(2).replace('.', ',') : '0,00'}" /></label>
         <button class="btn primary">Registrar</button></form>` : ''}
     ${ed && (!open || open.kind === 'reserva') ? `<details class="fr-box"><summary>🔑 Registrar saída ou reserva</summary><form class="pt-new fr-form" data-fr-use>
         <div class="rep-filters">
@@ -4677,6 +4696,7 @@ function renderFrotaVehicle() {
           <label>CPF/CNPJ <input name="doc" inputmode="numeric" /></label>
           <label>WhatsApp <input name="phone" inputmode="tel" /></label>
           <label>Contrato / reserva nº <input name="contract_ref" /></label>
+          <label title="Total da locação (para a rentabilidade por carro)">Valor da locação (R$) <input name="amount" inputmode="decimal" placeholder="0,00" /></label>
         </div>
         <label>Observação <input name="notes" /></label>
         <p><button class="btn primary">Registrar</button></p></form></details>` : ''}
@@ -4704,9 +4724,9 @@ function renderFrotaVehicle() {
       <td>${esc(s.status_label)}${ed && s.status === 'agendada' ? ` <button type="button" class="link" data-fr-done="${s.id}">marcar feita</button> · <button type="button" class="link" data-fr-cancel="${s.id}">cancelar</button>` : ''}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhuma manutenção lançada.</p>'}
 
     <h4 class="dash-h">Histórico de uso</h4>
-    ${v.uses.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Tipo</th><th>Quem</th><th>Saída</th><th>Devolução</th><th>Km</th></tr>${v.uses.map((u) => `
+    ${v.uses.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Tipo</th><th>Quem</th><th>Saída</th><th>Devolução</th><th>Km</th><th>Valor</th></tr>${v.uses.map((u) => `
       <tr><td>${esc(u.kind_label)}</td><td>${esc(u.customer_name || '—')}${u.contract_ref ? `<br><small class="muted">${esc(u.contract_ref)}</small>` : ''}</td><td>${frD(u.start_date)}</td>
-      <td>${u.returned_at ? frD(u.returned_at) : `<span class="muted">prevista ${frD(u.end_date)}</span>`}</td><td>${frKm(u.km_out)}${u.km_in != null ? ` → ${frKm(u.km_in)}` : ''}</td></tr>`).join('')}</table></div>` : '<p class="muted">Sem registros.</p>'}
+      <td>${u.returned_at ? frD(u.returned_at) : `<span class="muted">prevista ${frD(u.end_date)}</span>`}</td><td>${frKm(u.km_out)}${u.km_in != null ? ` → ${frKm(u.km_in)}` : ''}</td><td>${u.amount_cents != null ? money(u.amount_cents) : '—'}</td></tr>`).join('')}</table></div>` : '<p class="muted">Sem registros.</p>'}
 
     ${v.fines?.length ? `<h4 class="dash-h">Multas</h4><ul class="fr-links">${v.fines.map((x) => `<li><button type="button" class="link" data-fr-fine="${x.id}">🧾 ${frD(x.infraction_date)}</button> ${esc(x.description || x.ait || '')} · ${money(x.amount_cents)} <small class="muted">${esc((fm.meta?.status || {})[x.status] || x.status)}</small></li>`).join('')}</ul>` : ''}
     ${v.requests.length || v.maintenance_requests.length ? `<h4 class="dash-h">Pedidos com esta placa</h4><ul class="fr-links">
@@ -4758,6 +4778,12 @@ function frotaForm(v) {
       ${inp('rev_every_km', `Revisão a cada (km)`, `inputmode="numeric" placeholder="${m.default_rev.km}"`)}${inp('rev_every_months', 'ou a cada (meses)', `inputmode="numeric" placeholder="${m.default_rev.months}"`)}</div>
     <h4 class="dash-h">Vencimentos</h4>
     <div class="rep-filters">${dt('ipva_due', 'IPVA')}${dt('licensing_due', 'Licenciamento')}${dt('insurance_due', 'Seguro')}</div>
+    <h4 class="dash-h">Custos (para a rentabilidade)</h4>
+    <div class="rep-filters">
+      <label>Valor de compra (R$) <input name="purchase" inputmode="decimal" placeholder="0,00" value="${x.purchase_cents != null ? (x.purchase_cents / 100).toFixed(2).replace('.', ',') : ''}" /></label>
+      ${dt('purchase_date', 'Data de compra')}
+      <label title="Parcela do financiamento + seguro + IPVA e licenciamento divididos por 12 + rastreador">Custo fixo mensal (R$) <input name="fixed_monthly" inputmode="decimal" placeholder="parcela + seguro + IPVA/12 + rastreador" value="${x.fixed_monthly_cents != null ? (x.fixed_monthly_cents / 100).toFixed(2).replace('.', ',') : ''}" /></label>
+    </div>
     <label>Observações <textarea name="notes" rows="3">${esc(x.notes || '')}</textarea></label>
     <div class="pt-new-actions"><button class="btn primary">Salvar</button> <span class="muted" data-fr-msg></span></div>`;
   fr.editing = v ? v.id : null;
@@ -5419,7 +5445,7 @@ async function loadFin() {
     const ed = fin.meta.can_edit;
     $('#finTable').innerHTML = list.length ? `<tr><th>Quem</th><th>Descrição</th><th>Valor</th><th>Vencimento</th><th>Situação</th><th></th></tr>${list.map((x) => `
       <tr data-fin="${x.id}"><td>${x.audience === 'cliente' ? '👤' : '🏭'} <b>${esc(x.name || '—')}</b><br><small class="muted">${esc(finDoc(x.doc))}</small></td>
-      <td>${esc(x.description)}${x.ref ? ` <small class="muted">· ${esc(x.ref)}</small>` : ''}${x.visible ? '' : '<br><small class="muted">🔒 não aparece no site</small>'}${x.notes ? `<br><small class="muted">📝 ${esc(x.notes.slice(0, 80))}</small>` : ''}</td>
+      <td>${esc(x.description)}${x.ref ? ` <small class="muted">· ${esc(x.ref)}</small>` : ''}${x.plate ? ` <small class="muted">· 🚗 ${esc(x.plate)}</small>` : ''}${x.visible ? '' : '<br><small class="muted">🔒 não aparece no site</small>'}${x.notes ? `<br><small class="muted">📝 ${esc(x.notes.slice(0, 80))}</small>` : ''}</td>
       <td>${money(x.amount_cents)}${x.method_label ? `<br><small class="muted">${esc(x.method_label)}</small>` : ''}</td>
       <td>${frD(x.due_date)}${x.alert ? `<br>${frAlerts([x.alert])}` : ''}</td>
       <td>${esc(x.status_label)}${x.paid_at ? `<br><small class="muted">em ${frD(x.paid_at)}</small>` : ''}</td>
@@ -5466,6 +5492,7 @@ function finForm(x0) {
       <label>Nome <input name="name" placeholder="vem do cadastro" /><small class="muted" data-fin-who></small></label>`}
       ${f({ k: 'description', label: 'Descrição', req: true, wide: true, ph: 'Locação de março · Franquia de avaria · Revisão do ABC1D23' })}
       ${f({ k: 'ref', label: 'Nº (nota, fatura, contrato)' })}
+      ${f({ k: 'plate', label: 'Placa (para a rentabilidade por carro)', ph: 'ABC1D23' })}
       ${f({ k: 'amount', label: 'Valor (R$)', type: 'money', req: true })}
       ${f({ k: 'due_date', label: 'Vencimento', type: 'date' })}
       ${f({ k: 'method', label: 'Forma', type: 'select', blank: true, opts: Object.entries(m.methods) })}
@@ -5512,3 +5539,42 @@ async function finImport(dry) {
 }
 $('#finImportCheck').onclick = () => finImport(true);
 $('#finImportForm').onsubmit = (e) => { e.preventDefault(); finImport(false); };
+
+// =============================================================== 📈 Rentabilidade por carro (Frota) — docs/RENTABILIDADE.md
+const pct = (x) => (x == null ? '—' : `${Math.round(x * 100)}%`);
+$('#frRentPer').addEventListener('change', () => { $$('[data-rent-dates]').forEach((el) => el.classList.toggle('hidden', $('#frRentPer').value !== 'datas')); if ($('#frRentPer').value !== 'datas') loadRent(); });
+$('#frRentFrom').addEventListener('change', () => loadRent());
+$('#frRentTo').addEventListener('change', () => loadRent());
+$('#frRentSort').addEventListener('change', () => renderRent());
+async function loadRent() {
+  const per = $('#frRentPer').value;
+  const q = per === 'datas' ? `de=${$('#frRentFrom').value}&ate=${$('#frRentTo').value}` : `periodo=${per}`;
+  if (per === 'datas' && !$('#frRentFrom').value) return;
+  try { fr.rent = await api(`/api/frota/rentabilidade?${q}`); renderRent(); }
+  catch (err) { $('#frRentTable').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
+}
+function renderRent() {
+  const d = fr.rent; if (!d) return;
+  const t = d.totals;
+  $('#frRentCards').innerHTML = [
+    [money(t.revenue_cents), 'Receita'], [money(t.costs_cents), 'Custos'], [money(t.result_cents), 'Resultado', t.result_cents < 0],
+    [pct(t.occupancy), 'Ocupação média'], [money(t.maintenance_cents), 'Manutenção'], [t.prejuizo, 'Carros com prejuízo', t.prejuizo],
+  ].map(([n, l, alert]) => `<div class="pt-card ${alert ? 'fr-card-alert' : ''}"><b>${n}</b><span>${l}</span></div>`).join('');
+  const hints = [];
+  if (t.sem_receita) hints.push(`${t.sem_receita} carro(s) ficaram locados no período sem valor de locação lançado: informe o <b>Valor da locação</b> na saída/devolução ou lance a cobrança no 💰 Financeiro com a placa.`);
+  if (t.sem_custo_fixo) hints.push(`${t.sem_custo_fixo} carro(s) sem <b>custo fixo mensal</b> (parcela, seguro, IPVA/12, rastreador): preencha em Editar dados do veículo para o resultado ficar real.`);
+  if (t.fines_pending_cents) hints.push(`Multas ainda a cobrar dos clientes no período: <b>${money(t.fines_pending_cents)}</b> (não entram no resultado).`);
+  $('#frRentHint').innerHTML = hints.length ? `<ul class="muted">${hints.map((h) => `<li>${h}</li>`).join('')}</ul>` : '';
+  const key = { result: 'result_cents', result_month: 'result_month_cents', occupancy: 'occupancy', revenue: 'revenue_cents', maintenance: 'maintenance_cents' }[$('#frRentSort').value];
+  const list = [...d.list].sort((a, b) => (b[key] ?? -Infinity) - (a[key] ?? -Infinity));
+  $('#frRentTable').innerHTML = list.length ? `<tr><th>Carro</th><th>Ocupação</th><th>Receita</th><th>Manutenção</th><th>Outros custos</th><th>Resultado</th><th>Por mês</th></tr>${list.map((x) => `
+    <tr class="fr-row" data-fr-open="${x.id}"><td><b>${esc(x.plate)}</b> ${esc(x.model || '')}${x.year ? ` <small class="muted">${x.year}</small>` : ''}<br><small class="muted">${esc((fr.meta.status || {})[x.status] || x.status)}${x.km ? ` · ${frKm(x.km)} rodados` : ''}</small>${x.flags.length ? `<br>${frAlerts(x.flags)}` : ''}</td>
+    <td>${pct(x.occupancy)}<br><small class="muted">${x.rented_days} de ${x.active_days} dias</small></td>
+    <td>${money(x.revenue_cents)}${x.revenue_per_rented_day_cents ? `<br><small class="muted">${money(x.revenue_per_rented_day_cents)}/dia locado</small>` : ''}${x.missing.revenue ? '<br><small class="error">sem valor lançado</small>' : ''}</td>
+    <td>${money(x.maintenance_cents)}${x.cost_per_km_cents ? `<br><small class="muted">${money(x.cost_per_km_cents)}/km</small>` : ''}</td>
+    <td><small>${[x.fixed_cents ? `Fixo ${money(x.fixed_cents)}` : '', x.supplier_cents ? `Fornec. ${money(x.supplier_cents)}` : '', x.fines_cents ? `Multas ${money(x.fines_cents)}` : ''].filter(Boolean).join('<br>') || '—'}</small></td>
+    <td><b class="${x.result_cents < 0 ? 'error' : ''}">${money(x.result_cents)}</b>${x.margin != null ? `<br><small class="muted">margem ${pct(x.margin)}</small>` : ''}</td>
+    <td>${x.result_month_cents != null ? money(x.result_month_cents) : '—'}</td></tr>`).join('')}`
+    : '<tr><td class="muted">Nenhum veículo no período.</td></tr>';
+}
+$('#frRentTable').addEventListener('click', (e) => { const r = e.target.closest('[data-fr-open]'); if (r) openFrotaVehicle(Number(r.dataset.frOpen)); });
