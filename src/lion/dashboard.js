@@ -31,6 +31,7 @@ import { companySummary as contabilSummary, hasData as contabilHasData } from '.
 import { companySummary as fiscalSummary, hasData as fiscalHasData } from '../fiscal.js';
 import { companySummary as clSummary, hasData as clHasData } from '../frota/combustivel.js';
 import { companySummary as logSummary, hasData as logHasData } from '../frota/logistica.js';
+import { companySummary as orcSummary, hasData as orcHasData } from '../orcamento.js';
 
 const TZ = -4 * 3600;
 const DAY = 86400;
@@ -222,7 +223,7 @@ function operation(cid, r, nowS) {
     FROM suppliers WHERE company_id = @cid`);
   const logins = one(`SELECT COUNT(DISTINCT s.account_id) AS contas FROM portal_sessions s JOIN portal_accounts a ON a.id = s.account_id
     WHERE a.company_id = @cid AND s.created_at >= @from AND s.created_at < @to`);
-  let manutencao = null, google = null, frota = null, licitacoes = null, financeiro = null, tarefas = null, empresas = null, faturamento = null, contratos_vencendo = null, caixa = null, ordens_servico = null, seguros = null, compras_estoque = null, rh = null, juridico = null, contabilidade = null, fiscal = null, combustivel_logistica = null;
+  let manutencao = null, google = null, frota = null, licitacoes = null, financeiro = null, tarefas = null, empresas = null, faturamento = null, contratos_vencendo = null, caixa = null, ordens_servico = null, seguros = null, compras_estoque = null, rh = null, juridico = null, contabilidade = null, fiscal = null, combustivel_logistica = null, orcamento = null;
   const hasTable = (n) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(n);
   if (cid === 1) {
     if (hasTable('maintenance_requests')) manutencao = one('SELECT COUNT(*) AS n FROM maintenance_requests WHERE created_at >= @from AND created_at < @to').n || 0;
@@ -254,9 +255,11 @@ function operation(cid, r, nowS) {
   if (hasTable('fiscal_tables') && fiscalHasData(cid)) fiscal = fiscalSummary(cid);
   // M12: custo de combustível no mês, pedágios a repassar e entregas/retiradas de hoje (só quem já lançou algo)
   if (hasTable('fleet_fuelings') && (clHasData(cid) || logHasData(cid))) combustivel_logistica = { ...clSummary(cid), ...logSummary(cid) };
+  // M17: variação do mês contra o orçamento APROVADO do ano, regime de caixa (só quem já aprovou um orçamento)
+  if (hasTable('budgets') && orcHasData(cid)) { const o = orcSummary(cid); if (o.tem_aprovado) orcamento = o; }
   return {
     site: zeroNulls(site), tipos, cadastros: zeroNulls(cad), fornecedores: zeroNulls(forn),
-    contas_que_entraram: logins.contas || 0, manutencao, google, frota, licitacoes, financeiro, tarefas, empresas, faturamento, contratos_vencendo, caixa, ordens_servico, seguros, compras_estoque, rh, juridico, contabilidade, fiscal, combustivel_logistica,
+    contas_que_entraram: logins.contas || 0, manutencao, google, frota, licitacoes, financeiro, tarefas, empresas, faturamento, contratos_vencendo, caixa, ordens_servico, seguros, compras_estoque, rh, juridico, contabilidade, fiscal, combustivel_logistica, orcamento,
   };
 }
 

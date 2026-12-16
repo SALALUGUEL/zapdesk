@@ -194,9 +194,14 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Marketing | Avaliação no Google pós-atendimento | ✅ | src/avaliacao.js |
 | Marketing | Site institucional | ✅ | site-aluguenasal/ |
 | Marketing | Campanhas/cupons e origem dos leads | ⬜ | |
-| Planejamento | Orçamento anual por centro de custo e realizado × orçado | ⬜ | |
+| Planejamento | Centros de custo hierárquicos por empresa, com unidade opcional (desativar, nunca apagar) | ✅ | cost_centers (migração 055, src/orcamento.js); ligados ao campo de centro de custo do caixa pelo código/nome, sem coluna nova no Financeiro; test/orcamento-bi.test.js; Playwright |
+| Planejamento | Orçamento anual por versões: mês × categoria × centro de custo, rascunho → aprovado só por pessoa (total conferido), aprovado travado, revisão = nova versão | ✅ | budgets/budget_lines; orcamento.aprovar (HUMAN_ONLY); TOTAL_DIVERGENTE, VERSAO_TRAVADA, substituída ao aprovar a revisão; test/orcamento-bi.test.js; Playwright |
+| Planejamento | Orçamento a partir do realizado do ano anterior ± %, cópia de versão e importação/exportação XLSX | ✅ | createBudget (origem realizado/copia), importBudget/exportBudget (conferir antes, nada gravado com erro); test/orcamento-bi.test.js |
+| Planejamento | Orçado × realizado (caixa ou competência), variação R$/% no mês e acumulado, estouros, drill-down, gráfico SVG e exportação | ✅ | compare/drill/compareFile em src/orcamento.js; public/orcamento.js; test/orcamento-bi.test.js (agregação na base caixa, categoria-mãe, centro pelo código, estorno, transferência); Playwright. A base competência depende do de-para da Contabilidade |
+| Planejamento | Cartão do Painel: variação do mês contra o orçamento aprovado | ✅ | companySummary (src/orcamento.js), src/lion/dashboard.js (orcamento); test/orcamento-bi.test.js |
 | BI | Painel do gestor com indicadores de várias áreas | ✅ | src/lion/dashboard.js |
-| BI | Relatórios exportáveis por período (CSV/XLSX) | 🟡 | atendimento tem relatórios; outros módulos não |
+| BI | Relatórios exportáveis por período (CSV/XLSX) | ✅ | hub 📈 Relatórios (src/orcamento.js REPORTS): faturamento, contas a receber/pagar, fluxo de caixa, movimentações, rentabilidade, ocupação, OS, compras, sinistros, multas, combustível, headcount, prazos jurídicos, DRE, orçado × realizado; relatorios.ver + permissão de cada módulo; test/orcamento-bi.test.js; Playwright |
+| BI | Gráficos dos relatórios (SVG, sem biblioteca externa) | ✅ | public/orcamento.js (barras horizontais e orçado × realizado mensal); Playwright |
 | Precificação | Tabela de preços (categorias, km, proteções, adicionais) | ✅ | src/lion/catalog.js |
 | Precificação | Preços sugeridos | ✅ | src/lion/suggested-prices.js |
 | Precificação | Precificação por custo do carro/rentabilidade e sazonalidade | ⬜ | |

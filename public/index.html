@@ -55,6 +55,7 @@
       <button class="rail-btn desk-only hidden" id="btnJur" title="Jurídico: processos, prazos, audiências, custos, documentos e modelos"><span class="ri">⚖️</span><span class="rl">Jurídico</span><span class="rc hidden" id="jurBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnCtb" title="Contabilidade gerencial: plano de contas, lançamentos, rascunhos do Financeiro, balancete, DRE e fechamento do mês"><span class="ri">📒</span><span class="rl">Contabilidade</span><span class="rc hidden" id="ctbBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnFis" title="Fiscal: apuração ESTIMADA de tributos por CNPJ, guias pagas, tabelas tributárias, simulação IBS/CBS e calendário de obrigações (conferência com o contador; nada é transmitido)"><span class="ri">🧾</span><span class="rl">Fiscal</span><span class="rc hidden" id="fisBadge"></span></button>
+      <button class="rail-btn desk-only hidden" id="btnOrc" title="Orçamento e BI: orçamento anual por categoria e centro de custo, orçado × realizado e relatórios exportáveis de todos os módulos"><span class="ri">📊</span><span class="rl">Orçamento e BI</span><span class="rc hidden" id="orcBadge"></span></button>
       <button class="rail-btn desk-only" id="btnTask" title="Tarefas da equipe: o que fazer, de quem é, até quando"><span class="ri">📋</span><span class="rl">Tarefas</span><span class="rc hidden" id="taskBadge"></span></button>
       <button class="rail-btn desk-only admin-only" id="btnBroadcast" title="Disparos: mensagens automáticas para todos os clientes (Feliz Natal, Ano Novo...)"><span class="ri">📣</span><span class="rl">Disparos</span></button>
       <div class="rail-spacer"></div>
@@ -1106,6 +1107,19 @@
     <div id="jurCustos" class="jur-pane com-pane hidden"></div>
     <div id="jurModelos" class="jur-pane com-pane hidden"></div>
   </dialog>
+  <dialog id="orcDlg" class="dlg com-dlg">
+    <header class="dlg-head"><strong>📊 Orçamento e BI</strong><button class="icon" data-close>✕</button></header>
+    <nav class="tabs" id="orcTabs">
+      <button data-orcpane="orcOrc" class="active">📋 Orçamento <span id="orcDraftCount" class="com-pend hidden"></span></button>
+      <button data-orcpane="orcCmp">⚖️ Orçado × realizado</button>
+      <button data-orcpane="orcCc">🏷️ Centros de custo</button>
+      <button data-orcpane="orcRel">📈 Relatórios</button>
+    </nav>
+    <div id="orcOrc" class="orc-pane com-pane"></div>
+    <div id="orcCmp" class="orc-pane com-pane hidden"></div>
+    <div id="orcCc" class="orc-pane com-pane hidden"></div>
+    <div id="orcRel" class="orc-pane com-pane hidden"></div>
+  </dialog>
   <dialog id="ctbDlg" class="dlg com-dlg">
     <header class="dlg-head"><strong>📒 Contabilidade</strong><button class="icon" data-close>✕</button></header>
     <nav class="tabs" id="ctbTabs">
@@ -1450,6 +1464,7 @@
   <script src="/juridico.js"></script>
   <script src="/contabilidade.js"></script>
   <script src="/fiscal.js"></script>
+  <script src="/orcamento.js"></script>
   <script src="/flow-editor.js"></script>
 </body>
 </html>

@@ -147,6 +147,7 @@ Login por usuário e senha. Perfis: **Administrador** e **Atendente**, mais perm
 | **⚖️ Jurídico** | Processos e casos (número CNJ conferido), partes do CRM/RH, audiências, prazos com alerta e tarefa, andamentos, custos (lançamento opcional e em aberto no Financeiro), documentos cifrados e modelos para gerar documentos. Sem integração com tribunais. Só aparece para quem tem permissão do Jurídico (docs/JURIDICO.md). |
 | **📒 Contabilidade** | Contabilidade gerencial: plano de contas (sugerido só por clique; CSV), lançamentos em partidas dobradas (rascunho → lançado; estorno), rascunhos gerados do Financeiro/caixa/faturas com de-para (uma pessoa lança), fechamento do mês por CNPJ, balancete, DRE, razão e exportação ao contador. Só aparece para quem tem permissão da Contabilidade (docs/CONTABILIDADE.md). |
 | **🧾 Fiscal** | ESTIMATIVA de tributos por CNPJ para conferir com o contador: apuração mensal/trimestral conforme o regime do período, guias pagas e diferença, tabelas tributárias versionadas ("conferir com o contador"), simulação IBS/CBS e calendário de obrigações. Não emite NFS-e (P-11), não gera guias e não transmite nada. Só aparece para quem tem permissão do Fiscal (docs/FISCAL.md). |
+| **📊 Orçamento e BI** | Centros de custo, orçamento anual por versões (rascunho → aprovado por pessoa; aprovado travado; revisão = nova versão), orçado × realizado (caixa ou competência) com estouros e drill-down, e hub de relatórios exportáveis (CSV/XLSX) de todos os módulos — cada relatório só para quem vê o módulo dele. Só aparece para quem tem permissão do Orçamento ou dos Relatórios (docs/ORCAMENTO-BI.md). |
 | **Disparos** | Mensagens em massa (ex.: Feliz Natal), com proteção anti-bloqueio e opção "SAIR". |
 | **Ajustes** | Abas: WhatsApp, Canal oficial, Sistema, Usuários, Respostas rápidas, Setores e robô, IA e geral, Backup, Fiscalização, Relatórios, Acessos, Chat do site, 🔔 Avisos automáticos, 🏢 Empresas e unidades, LGPD, Minha senha. Em **🏢 Empresas e unidades** ficam os CNPJs do grupo (empresa padrão, regime tributário por período, sócios, documentos societários com vencimento) e as unidades/filiais com seus funcionários (docs/EMPRESAS.md). |
 
@@ -358,6 +359,15 @@ Detalhes em docs/FISCAL.md. Tudo é **ESTIMATIVA gerencial** para o contador con
 - **Tipos de receita**: locação (em geral sem ISS — Súmula Vinculante 31), serviços, venda de ativo, reembolsos; cada um diz se compõe a receita bruta (sim/não/a definir).
 - **Reforma IBS/CBS**: só simulação sobre os últimos 12 meses. **Obrigações**: calendário configurável com alerta no Painel.
 
+### 4.8.6 Orçamento e BI (botão 📊)
+
+Detalhes em docs/ORCAMENTO-BI.md.
+- **Centros de custo:** código único, nome, centro-mãe e unidade opcional; desativa, nunca apaga. Na movimentação de caixa, o campo de texto "Centro de custo" é ligado ao centro pelo **código** ou **nome**.
+- **Orçamento anual:** por ano e CNPJ (opcional), em versões. Linhas mês × categoria gerencial × centro de custo, valores positivos (receita/despesa vem da categoria). Nasce em branco, do **realizado do ano anterior (caixa) ± %** ou copiando outra versão; importa/exporta Excel. **Rascunho → aprovado** só por quem tem "Aprova orçamento", conferindo o total; o aprovado fica **travado** — para mudar, **Revisar** cria nova versão, e a anterior vira "substituída" quando a revisão é aprovada.
+- **Orçado × realizado:** base **caixa** (movimentações, sem transferências; estorno anula) ou **competência** (lançamentos contábeis lançados, via de-para categoria → conta). O realizado vai para a linha orçada mais próxima (categoria-mãe/centro-mãe); o resto aparece como "não orçado". Variação R$ e % no mês e no acumulado; estouro = despesa acima ou receita abaixo. Drill-down só com permissão do Financeiro (caixa) ou da Contabilidade (competência).
+- **Relatórios:** faturamento, contas a receber/pagar, fluxo de caixa, movimentações, rentabilidade, ocupação, OS, compras, sinistros, multas, combustível, RH (headcount), prazos jurídicos, DRE e orçado × realizado, em CSV/XLSX. Cada um exige a permissão do próprio módulo, além de "Relatórios".
+- **Painel:** cartão com a variação das despesas do mês contra o orçamento aprovado do ano.
+
 ### 4.9 Automações (🔔 Ajustes › Avisos automáticos)
 
 - **Regras gerais:**
@@ -476,8 +486,12 @@ Detalhes em docs/FISCAL.md. Tudo é **ESTIMATIVA gerencial** para o contador con
 | Logística (gerenciar): agendar, escolher motorista, mudar situação, cancelar, criar tarefa do motorista | Admin e quem for marcado (só pessoas, nunca robô) |
 | Fiscal (ver): apuração estimada, guias pagas, tabelas tributárias, simulação IBS/CBS e obrigações | Admin e quem for marcado (só pessoas, nunca robô) |
 | Fiscal (gerenciar): tabelas e tipos de receita, salvar e conferir apurações estimadas, registrar guias e obrigações | Admin e quem for marcado (só pessoas, nunca robô) |
+| Orçamento (ver): versões, orçado × realizado e centros de custo | Admin e quem for marcado (só pessoas, nunca robô) |
+| Orçamento (editar): montar e alterar rascunhos, importar planilha, revisar, descartar e cadastrar centros de custo | Admin e quem for marcado (só pessoas, nunca robô) |
+| Aprova orçamento (a versão aprovada fica travada) | Admin e quem for marcado (só pessoas, nunca robô) |
+| Relatórios: hub de BI e exportação CSV/XLSX (cada relatório exige também a permissão do módulo dele) | Admin e quem for marcado (só pessoas, nunca robô) |
 
-O robô (Lion) **nunca** aprova reserva, nunca emite contrato, nunca aprova orçamento de manutenção, nunca decide nada em sinistros, nunca aprova compra nem movimenta estoque, nunca vê dados de colaboradores nem aprova férias, nunca vê processos do Jurídico, nunca vê nem lança na Contabilidade, nunca vê nem confere nada do Fiscal (nem aprova operação contábil/fiscal), nunca vê combustível, pedágio ou a agenda de entregas (nem cobra pedágio) e nunca mexe em licitação ou financeiro.
+O robô (Lion) **nunca** aprova reserva, nunca emite contrato, nunca aprova orçamento de manutenção, nunca decide nada em sinistros, nunca aprova compra nem movimenta estoque, nunca vê dados de colaboradores nem aprova férias, nunca vê processos do Jurídico, nunca vê nem lança na Contabilidade, nunca vê nem confere nada do Fiscal (nem aprova operação contábil/fiscal), nunca vê combustível, pedágio ou a agenda de entregas (nem cobra pedágio), nunca vê nem aprova orçamento nem abre os relatórios e nunca mexe em licitação ou financeiro.
 
 ---
 
