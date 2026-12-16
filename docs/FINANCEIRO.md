@@ -15,6 +15,10 @@ O painel do gestor mostra **Clientes: a receber** e **Fornecedores: a pagar**, c
 - **Placa** (opcional): o lançamento entra na rentabilidade daquele carro (docs/RENTABILIDADE.md).
 - **Lembrete automático**: com os Avisos automáticos ligados, o cliente recebe a cobrança no WhatsApp N dias antes do vencimento e, se não houver baixa, depois de vencida (docs/AVISOS.md).
 
+## Contas, caixa, conciliação e fluxo de caixa
+
+Abas 🏦 Contas e caixa, 🔄 Conciliação, 📈 Fluxo de caixa e 🏷️ Categorias: veja **docs/CAIXA.md**. O **✅ Recebido/Pago** agora pergunta a conta (opcional): com conta, a baixa entra no caixa na mesma hora.
+
 ## Site (Minha conta › 💰 Financeiro)
 
 A aba aparece quando há algo para a pessoa. Ela vê:

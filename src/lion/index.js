@@ -30,6 +30,7 @@ import '../empresas.js';  // 042 (empresas do grupo e unidades)
 import '../faturamento.js';  // 043 (faturamento)
 import '../contracts/renovacao.js';  // 044 (contratos a vencer e renovação)
 import '../contracts/aditivos.js';  // 045 (aditivos contratuais)
+import '../caixa.js';  // 046 (contas, caixa e fluxo)
 import { sweepExpired } from './reservations.js';
 
 try {

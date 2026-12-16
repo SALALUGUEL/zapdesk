@@ -3048,6 +3048,7 @@ async function loadDash() {
       ${o?.frota ? dashKpi('Frota: carros disponíveis', `${o.frota.disponivel} de ${o.frota.total}`, `<small class="kpi-sub">${o.frota.locado} locados · ${o.frota.manutencao} em manutenção</small>`) : ''}
       ${o?.licitacoes ? dashKpi('Licitações: pendências', o.licitacoes.pendencias, `<small class="kpi-sub">${o.licitacoes.sessoes_7_dias} sessões em 7 dias · ${o.licitacoes.certidoes_vencendo} certidões vencendo</small>`, o.licitacoes.urgentes ? 'alert' : '') : ''}
       ${o?.financeiro ? dashKpi('Clientes: a receber', money(o.financeiro.a_receber_cents), `<small class="kpi-sub">${o.financeiro.receber_vencido} vencido(s): ${money(o.financeiro.receber_vencido_cents)} · recebido no mês ${money(o.financeiro.recebido_mes_cents)}</small>`, o.financeiro.receber_vencido ? 'alert' : '') : ''}
+      ${o?.caixa ? dashKpi('Caixa: saldo das contas', money(o.caixa.saldo_cents), `<small class="kpi-sub">${o.caixa.contas} conta(s) · menor saldo em 30 dias ${money(o.caixa.menor_saldo_30_cents)} em ${frD(o.caixa.menor_saldo_30_data)}${o.caixa.negativo_em ? ` · ⚠️ negativo em ${frD(o.caixa.negativo_em)}` : ''}${o.caixa.extrato_pendente ? ` · ${o.caixa.extrato_pendente} linha(s) de extrato a conciliar` : ''}</small>`, o.caixa.negativo_em ? 'alert' : '') : ''}
       ${o?.financeiro?.a_pagar ? dashKpi('Fornecedores: a pagar', money(o.financeiro.a_pagar_cents), `<small class="kpi-sub">${o.financeiro.pagar_vencido} vencido(s): ${money(o.financeiro.pagar_vencido_cents)}</small>`, o.financeiro.pagar_vencido ? 'alert' : '') : ''}
       ${o?.licitacoes?.atrasado_cents ? dashKpi('Órgãos públicos: pagamento atrasado', money(o.licitacoes.atrasado_cents), '', 'alert') : ''}
       ${o?.frota?.multas_prazo ? dashKpi('Multas com prazo de indicação em até 7 dias', o.frota.multas_prazo, '', 'alert') : ''}
@@ -5456,6 +5457,7 @@ $('#finTabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-fpane]'); if (!b) return;
   finPane(b.dataset.fpane);
   if (b.dataset.fpane === 'finList') loadFin();
+  else window.cxOnPane?.(b.dataset.fpane); // abas de contas, conciliação, fluxo e categorias (public/caixa.js)
 });
 async function refreshFinBadge() {
   try {
@@ -5505,6 +5507,11 @@ $('#finTable').addEventListener('click', async (e) => {
   try {
     if (b.dataset.finAct === 'editar') return finForm(x);
     if (b.dataset.finAct === 'pago') {
+      if (window.cxBaixaDialog) { // escolhe a conta (opcional): baixa + movimentação no caixa
+        const r = await window.cxBaixaDialog(x); if (!r) return;
+        await api(`/api/financeiro/lancamentos/${x.id}`, { method: 'PUT', body: { status: 'pago', ...r } });
+        toast('Baixa registrada'); return loadFin();
+      }
       const d = prompt(`Data do ${x.audience === 'cliente' ? 'recebimento' : 'pagamento'} (DD/MM/AAAA):`, new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Cuiaba' }));
       if (d === null) return;
       await api(`/api/financeiro/lancamentos/${x.id}`, { method: 'PUT', body: { status: 'pago', paid_at: d } });

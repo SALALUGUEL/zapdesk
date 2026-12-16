@@ -89,8 +89,19 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Financeiro | Importação de planilha | ✅ | src/financeiro.js |
 | Financeiro | Lembrete automático de cobrança | ✅ | src/avisos.js |
 | Financeiro | Financeiro do cliente/fornecedor no site | ✅ | portal /me/finance |
-| Financeiro | Contas bancárias, caixa e conciliação | ⬜ | |
-| Financeiro | Fluxo de caixa projetado | ⬜ | |
+| Financeiro | Contas bancárias, caixa e conciliação | ✅ | src/caixa.js (migração 046), public/caixa.js; test/caixa.test.js (10 testes); Playwright (conta, movimento, transferência, OFX, conciliação) |
+| Financeiro | Fluxo de caixa projetado | ✅ | projection em src/caixa.js; test/caixa.test.js (receber/pagar, vencidos, data do saldo negativo); Playwright (gráfico SVG) |
+| Financeiro | Contas (corrente, poupança, caixa, aplicação, cartão) por CNPJ com saldo inicial; saldo = inicial + movimentações | ✅ | fin_accounts/balanceOf; test/caixa.test.js |
+| Financeiro | Entradas/saídas com categoria gerencial e centro de custo | ✅ | createMovement; test/caixa.test.js |
+| Financeiro | Transferência entre contas (duas movimentações ligadas, total mantido) | ✅ | transfer; test/caixa.test.js; Playwright |
+| Financeiro | Estorno sem apagar (movimentação inversa, original marcada, auditado; reabre a cobrança baixada) | ✅ | reverseMovement; test/caixa.test.js; Playwright |
+| Financeiro | Baixa de cobrança/pagamento escolhendo a conta (atômica; sem conta continua como antes) | ✅ | payEntry + PUT /api/financeiro/lancamentos/:id com account_id; test/caixa.test.js; Playwright |
+| Financeiro | Importação de extrato OFX e CSV/XLSX sem duplicar (FITID por conta) | ✅ | importStatement/parseOfx/parseTable; test/caixa.test.js; Playwright (OFX) |
+| Financeiro | Conciliação com sugestões (valor exato, data ±3 dias; movimentação ou cobrança em aberto), confirmar/lançar/ignorar/desfazer | ✅ | reconcileLine/ignoreLine/undoLine; test/caixa.test.js; Playwright |
+| Financeiro | Plano de categorias gerencial de locadora, editável | ✅ | fin_categories/ensureCategories; test/caixa.test.js |
+| Financeiro | Fluxo projetado 30/60/90/180 dias, diário/semanal/mensal, por conta/CNPJ, realizado, vencidos à parte, alerta de saldo negativo, gráfico SVG e tabela | ✅ | projection + public/caixa.js; test/caixa.test.js; Playwright |
+| Financeiro | Saldo das contas e menor saldo em 30 dias no Painel do gestor | ✅ | src/lion/dashboard.js (caixa); test/caixa.test.js |
+| Financeiro | Extrato direto do banco (API/Open Finance, busca automática) | ⛔ | depende da escolha do banco e das credenciais (P-05) |
 | Financeiro | Pix/boleto com baixa automática | ⛔ | depende da escolha do gateway/banco (P-05) |
 | Faturamento | Fatura interna com numeração própria por CNPJ | ✅ | src/faturamento.js (migração 043, UNIQUE(entity_id, number)); test/faturamento.test.js (sequências independentes por CNPJ; cancelada mantém o número e não é reaproveitada); Playwright |
 | Faturamento | Continuação da numeração por CNPJ informada pelo administrador (recusa voltar ou reaproveitar) | ✅ | entity_numbering + setNumbering (só admin, auditado); test/faturamento.test.js (5001, 5002, recusa ≤ último usado); Playwright (aba Numeração) |

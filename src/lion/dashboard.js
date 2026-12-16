@@ -20,6 +20,7 @@ import { companySummary as taskSummary } from '../tarefas.js';
 import { companySummary as empresasSummary } from '../empresas.js';
 import { companySummary as faturamentoSummary } from '../faturamento.js';
 import { summary as finSummary } from '../financeiro.js';
+import { companySummary as caixaSummary } from '../caixa.js';
 import { expiringSummary } from '../contracts/renovacao.js';
 
 const TZ = -4 * 3600;
@@ -212,7 +213,7 @@ function operation(cid, r, nowS) {
     FROM suppliers WHERE company_id = @cid`);
   const logins = one(`SELECT COUNT(DISTINCT s.account_id) AS contas FROM portal_sessions s JOIN portal_accounts a ON a.id = s.account_id
     WHERE a.company_id = @cid AND s.created_at >= @from AND s.created_at < @to`);
-  let manutencao = null, google = null, frota = null, licitacoes = null, financeiro = null, tarefas = null, empresas = null, faturamento = null, contratos_vencendo = null;
+  let manutencao = null, google = null, frota = null, licitacoes = null, financeiro = null, tarefas = null, empresas = null, faturamento = null, contratos_vencendo = null, caixa = null;
   const hasTable = (n) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(n);
   if (cid === 1) {
     if (hasTable('maintenance_requests')) manutencao = one('SELECT COUNT(*) AS n FROM maintenance_requests WHERE created_at >= @from AND created_at < @to').n || 0;
@@ -224,11 +225,13 @@ function operation(cid, r, nowS) {
   if (hasTable('tasks') && db.prepare('SELECT 1 FROM tasks WHERE company_id = ? LIMIT 1').get(cid)) tarefas = taskSummary(cid, r.from, r.to);
   if (hasTable('legal_entities') && db.prepare('SELECT 1 FROM legal_entities WHERE company_id = ? LIMIT 1').get(cid)) empresas = empresasSummary(cid);
   if (hasTable('invoices') && db.prepare('SELECT 1 FROM invoices WHERE company_id = ? LIMIT 1').get(cid)) faturamento = faturamentoSummary(cid);
+  // M08: saldo das contas e menor saldo projetado em 30 dias (só quem já cadastrou contas)
+  if (hasTable('fin_accounts') && db.prepare('SELECT 1 FROM fin_accounts WHERE company_id = ? AND active = 1 LIMIT 1').get(cid)) caixa = caixaSummary(cid);
   // M05: contratos ativos terminando em até 15 dias ou vencidos sem renovação (só quem já tem contratos)
   if (hasTable('contracts') && db.prepare("SELECT 1 FROM contracts WHERE company_id = ? LIMIT 1").get(cid)) contratos_vencendo = expiringSummary(cid);
   return {
     site: zeroNulls(site), tipos, cadastros: zeroNulls(cad), fornecedores: zeroNulls(forn),
-    contas_que_entraram: logins.contas || 0, manutencao, google, frota, licitacoes, financeiro, tarefas, empresas, faturamento, contratos_vencendo,
+    contas_que_entraram: logins.contas || 0, manutencao, google, frota, licitacoes, financeiro, tarefas, empresas, faturamento, contratos_vencendo, caixa,
   };
 }
 

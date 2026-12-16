@@ -3,6 +3,7 @@ import multer from 'multer';
 import { companyOf } from './core/tenancy.js';
 import { requirePerm, can } from './core/permissions.js';
 import * as s from './financeiro.js';
+import { payEntry } from './caixa.js';
 
 // ---------------------------------------------------------------------------
 // API do financeiro (/api/financeiro). Documentação: docs/FINANCEIRO.md
@@ -32,7 +33,12 @@ export function financeiroRouter({ auth, sender = null }) {
     list: s.listEntries(cid(req), { status: String(req.query.status ?? 'aberto'), audience: String(req.query.audience || ''), q: String(req.query.q || ''), doc: String(req.query.doc || '') }),
   })));
   r.post('/lancamentos', auth, editar, upload.single('file'), wrap((req) => s.createEntry(cid(req), actor(req), req.body || {}, req.file || null)));
-  r.put('/lancamentos/:id', auth, editar, upload.single('file'), wrap((req) => s.updateEntry(cid(req), actor(req), req.params.id, req.body || {}, req.file || null)));
+  r.put('/lancamentos/:id', auth, editar, upload.single('file'), wrap((req) => {
+    const b = req.body || {};
+    // Baixa escolhendo a conta (Contas e caixa): baixa + movimentação na mesma transação. Sem conta, segue como antes.
+    if (b.status === 'pago' && b.account_id && !req.file) return payEntry(cid(req), actor(req), req.params.id, b).entry;
+    return s.updateEntry(cid(req), actor(req), req.params.id, b, req.file || null);
+  }));
   r.post('/lancamentos/:id/avisar', auth, editar, wrap((req) => s.notifyEntry(cid(req), actor(req), req.params.id, sender, req.body || {})));
   r.get('/lancamentos/:id/arquivo', auth, ver, (req, res) => {
     try {

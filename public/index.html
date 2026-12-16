@@ -1067,6 +1067,10 @@
     <nav class="tabs" id="finTabs">
       <button data-fpane="finList" class="active">📒 Lançamentos <span id="finLateCount" class="com-pend hidden"></span></button>
       <button data-fpane="finImport" class="fin-edit-only">📥 Importar planilha</button>
+      <button data-fpane="cxContas">🏦 Contas e caixa</button>
+      <button data-fpane="cxConc">🔄 Conciliação</button>
+      <button data-fpane="cxFluxo">📈 Fluxo de caixa</button>
+      <button data-fpane="cxCats" class="fin-edit-only">🏷️ Categorias</button>
     </nav>
     <div id="finList" class="fin-pane com-pane">
       <div class="pt-cards" id="finCards"></div>
@@ -1091,6 +1095,10 @@
       </form>
     </div>
     <form id="finForm" class="fin-pane com-pane hidden pt-new" novalidate></form>
+    <div id="cxContas" class="fin-pane com-pane hidden"></div>
+    <div id="cxConc" class="fin-pane com-pane hidden"></div>
+    <div id="cxFluxo" class="fin-pane com-pane hidden"></div>
+    <div id="cxCats" class="fin-pane com-pane hidden"></div>
   </dialog>
   <dialog id="frotaDlg" class="dlg com-dlg">
     <header class="dlg-head"><strong>🚗 Frota</strong><button class="icon" data-close>✕</button></header>
@@ -1349,6 +1357,7 @@
   <script src="/empresas.js"></script>
   <script src="/faturamento.js"></script>
   <script src="/contratos-extra.js"></script>
+  <script src="/caixa.js"></script>
   <script src="/flow-editor.js"></script>
 </body>
 </html>

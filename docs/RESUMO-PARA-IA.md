@@ -140,7 +140,7 @@ Login por usuário e senha. Perfis: **Administrador** e **Atendente**, mais perm
 | **Solicitações** | Pedidos vindos do site, fornecedores, 🔑 Acessos e ajustes do portal. |
 | **Frota** | Veículos, pendências, agenda, multas, vistorias, rentabilidade e importação de planilha. |
 | **Licitações** | Licitações, contratos públicos, notas fiscais e certidões. Só aparece para quem tem permissão. |
-| **Financeiro** | Cobranças de clientes e pagamentos a fornecedores. Só aparece para quem tem permissão. |
+| **Financeiro** | Cobranças de clientes e pagamentos a fornecedores; contas e caixa, conciliação de extrato e fluxo de caixa projetado (docs/CAIXA.md). Só aparece para quem tem permissão. |
 | **🧾 Faturamento** | Faturas (documento interno de cobrança) numeradas em sequência própria de cada CNPJ do grupo, recibos com numeração própria e registro das notas fiscais já emitidas (PDF/XML cifrado). A fatura pode criar a cobrança no Financeiro. A emissão eletrônica de NFS-e ainda não existe (depende do certificado e da prefeitura). Só aparece para quem tem a permissão `faturamento.ver` (docs/FATURAMENTO.md). |
 | **Disparos** | Mensagens em massa (ex.: Feliz Natal), com proteção anti-bloqueio e opção "SAIR". |
 | **Ajustes** | Abas: WhatsApp, Canal oficial, Sistema, Usuários, Respostas rápidas, Setores e robô, IA e geral, Backup, Fiscalização, Relatórios, Acessos, Chat do site, 🔔 Avisos automáticos, 🏢 Empresas e unidades, LGPD, Minha senha. Em **🏢 Empresas e unidades** ficam os CNPJs do grupo (empresa padrão, regime tributário por período, sócios, documentos societários com vencimento) e as unidades/filiais com seus funcionários (docs/EMPRESAS.md). |
@@ -274,7 +274,11 @@ Login por usuário e senha. Perfis: **Administrador** e **Atendente**, mais perm
 - **📲 Avisar:** manda no WhatsApp com o boleto anexado.
 - **Importar planilha** (.xlsx de contas a receber ou a pagar): o botão "Conferir" mostra o resultado antes de gravar, e importar de novo a mesma planilha não duplica.
 - **Resumo:** a receber, vencidos, recebido no mês, a pagar, pago no mês.
-- **Pagamento online automático (Pix com baixa sozinha) ainda NÃO existe.** Hoje a baixa é manual.
+- **🏦 Contas e caixa** (docs/CAIXA.md): contas bancárias, caixa da loja, aplicações e cartões (de cada CNPJ, opcional) com saldo inicial; entradas e saídas com **categoria gerencial** e **centro de custo**; transferência entre contas (duas movimentações ligadas); **estorno** que nunca apaga (lança a inversa e as duas ficam). Ao dar baixa em um lançamento, dá para escolher a conta: a baixa e a entrada/saída no caixa são gravadas juntas.
+- **🔄 Conciliação:** importa o extrato do banco em **OFX** ou planilha **CSV/XLSX** (sem duplicar ao importar de novo) e sugere, por valor exato e data a até 3 dias, a movimentação ou a cobrança/pagamento em aberto correspondente. Uma pessoa confirma, lança a partir da linha (ex.: tarifa) ou ignora.
+- **📈 Fluxo de caixa projetado:** 30/60/90/180 dias, diário/semanal/mensal, por conta ou CNPJ: saldo de hoje + a receber − a pagar pelo vencimento; vencidos à parte; menor saldo projetado e **alerta da data em que o saldo fica negativo**; gráfico e tabela. O Painel do gestor mostra o saldo das contas e o menor saldo em 30 dias.
+- **🏷️ Categorias:** plano de receitas e despesas de locadora (Locação, Multas repassadas, Venda de veículos, Manutenção, Combustível, Seguro, IPVA, Folha, Impostos, Aluguel, Marketing, Tarifas, Juros…), editável por quem tem `financeiro.editar`.
+- **Pagamento online automático (Pix com baixa sozinha) e extrato direto do banco ainda NÃO existem** (dependem da escolha do banco/gateway). Hoje a baixa é manual ou pela conciliação do extrato importado.
 
 ### 4.9 Automações (🔔 Ajustes › Avisos automáticos)
 
