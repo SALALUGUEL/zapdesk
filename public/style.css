@@ -1023,3 +1023,6 @@ body:not(.is-admin) .admin-only { display: none !important; }
 .tk-hist { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow: auto; margin: 6px 0 10px; }
 .tk-hist .tk-com { background: var(--panel-2, rgba(127,127,127,.08)); border-radius: 8px; padding: 6px 10px; }
 .tk-hist .tk-ev { font-size: .85em; padding: 0 10px; }
+.tk-check { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 8px; }
+.tk-ci { display: flex; align-items: center; gap: 6px; }
+.tk-done { text-decoration: line-through; opacity: .7; }

@@ -117,8 +117,8 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Tarefas e setores | Tarefas recorrentes | ✅ | migração 040; test/tarefas.test.js |
 | Tarefas e setores | Anexos cifrados | ✅ | test/tarefas.test.js (cifrado no disco, visibilidade) |
 | Tarefas e setores | Tarefas no Painel do gestor | ✅ | src/lion/dashboard.js (tarefas) |
-| Tarefas e setores | Checklist dentro da tarefa | ⬜ | |
-| Tarefas e setores | Aviso de tarefa por WhatsApp para a equipe | ⬜ | hoje o aviso é por notificação do navegador/celular |
+| Tarefas e setores | Checklist dentro da tarefa | ✅ | migração 041; test/tarefas.test.js; Playwright |
+| Tarefas e setores | Aviso de tarefa por WhatsApp para a equipe | ⬜ | depende do WhatsApp de cada funcionário (os usuários não têm telefone); será feito com o cadastro de colaboradores (M13). Hoje o aviso é por notificação do navegador/celular |
 | Tarefas e setores | Chat interno da equipe | ✅ | src/team.js |
 | Marketing | Disparos em massa com opt-out | ✅ | src/broadcast.js |
 | Marketing | Avaliação no Google pós-atendimento | ✅ | src/avaliacao.js |

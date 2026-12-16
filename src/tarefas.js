@@ -58,6 +58,18 @@ migration('040_tarefas_recorrencia_anexos', (d) => {
   CREATE INDEX IF NOT EXISTS idx_task_files ON task_files(task_id);`);
 });
 
+// 041: checklist dentro da tarefa.
+migration('041_tarefas_checklist', (d) => {
+  d.exec(`CREATE TABLE IF NOT EXISTS task_checklist (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    text TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0,
+    done INTEGER NOT NULL DEFAULT 0, done_by INTEGER, done_at INTEGER
+  );
+  CREATE INDEX IF NOT EXISTS idx_task_checklist ON task_checklist(task_id);`);
+});
+export const MAX_CHECK_ITEMS = 50;
+
 export const RECURRENCE = { '': 'Não repete', diaria: 'Todo dia', semanal: 'Toda semana', quinzenal: 'A cada 15 dias', mensal: 'Todo mês', anual: 'Todo ano' };
 const DIR = path.join(DATA_DIR, 'tarefas');
 const MAX_FILE = 10 * 1024 * 1024;
@@ -162,7 +174,9 @@ function row(companyId, u, id) {
 const canEdit = (u, t) => isAdmin(u) || t.created_by === u.id || t.assignee_id === u.id || (t.department_id && deptsOf(u.id).includes(t.department_id));
 
 const SELECT = `SELECT t.*, d.name AS department_name, ua.name AS assignee_name, uc.name AS created_by_name,
-  (SELECT COUNT(*) FROM task_comments c WHERE c.task_id = t.id AND c.kind = 'comentario') AS comments
+  (SELECT COUNT(*) FROM task_comments c WHERE c.task_id = t.id AND c.kind = 'comentario') AS comments,
+  (SELECT COUNT(*) FROM task_checklist k WHERE k.task_id = t.id) AS check_total,
+  (SELECT COUNT(*) FROM task_checklist k WHERE k.task_id = t.id AND k.done = 1) AS check_done
   FROM tasks t LEFT JOIN departments d ON d.id = t.department_id LEFT JOIN users ua ON ua.id = t.assignee_id LEFT JOIN users uc ON uc.id = t.created_by`;
 const decorate = (t, u, day = today()) => ({
   ...t, status_label: STATUS[t.status], priority_label: PRIORITY[t.priority],
@@ -236,6 +250,7 @@ function spawnNext(companyId, id, u) {
   const nid = Number(db.prepare(`INSERT INTO tasks (company_id, title, description, department_id, assignee_id, priority, status, due_date, link_type, link_ref, created_by, created_at, updated_at, recurrence, parent_id)
     VALUES (?, ?, ?, ?, ?, ?, 'aberta', ?, ?, ?, ?, ?, ?, ?, ?)`)
     .run(t.company_id, t.title, t.description, t.department_id, t.assignee_id, t.priority, due, t.link_type, t.link_ref, t.created_by, ts, ts, t.recurrence, t.id).lastInsertRowid);
+  db.prepare('INSERT INTO task_checklist (task_id, text, position) SELECT ?, text, position FROM task_checklist WHERE task_id = ?').run(nid, t.id);
   log(nid, u.id, `Criada automaticamente (${RECURRENCE[t.recurrence].toLowerCase()}) ao concluir a anterior`);
   log(t.id, u.id, `Próxima criada para ${due.split('-').reverse().join('/')}`);
   return nid;
@@ -270,6 +285,42 @@ export function readTaskFile(companyId, actor, id, fileId) {
   return { buffer: decrypt(fs.readFileSync(full), `tarefas:${f.file}`), name: f.name, mime: f.mime };
 }
 
+// ---------- checklist ----------
+function editable(companyId, actor, id) {
+  const u = human(actor);
+  const t = row(companyId, u, id);
+  if (!canEdit(u, t)) throw new PermissionError('Só quem criou, o responsável, o setor da tarefa ou o administrador podem alterar o checklist.');
+  return { u, t };
+}
+export function addCheckItem(companyId, actor, id, text) {
+  const { u, t } = editable(companyId, actor, id);
+  const v = txt(text, 300);
+  if (!v) throw new ValidationError('ITEM', 'Escreva o item do checklist');
+  const n = db.prepare('SELECT COUNT(*) AS n, MAX(position) AS p FROM task_checklist WHERE task_id = ?').get(t.id);
+  if (n.n >= MAX_CHECK_ITEMS) throw new ValidationError('MUITOS_ITENS', `Limite de ${MAX_CHECK_ITEMS} itens por checklist`);
+  db.prepare('INSERT INTO task_checklist (task_id, text, position) VALUES (?, ?, ?)').run(t.id, v, (n.p ?? -1) + 1);
+  db.prepare('UPDATE tasks SET updated_at = ? WHERE id = ?').run(now(), t.id);
+  return taskDetail(companyId, actor, t.id);
+}
+export function toggleCheckItem(companyId, actor, id, itemId, done) {
+  const { u, t } = editable(companyId, actor, id);
+  const it = db.prepare('SELECT * FROM task_checklist WHERE id = ? AND task_id = ?').get(Number(itemId), t.id);
+  if (!it) throw new ValidationError('NAO_ENCONTRADO', 'Item não encontrado');
+  const on = done === true || done === 1 || done === '1' || done === 'true';
+  db.prepare('UPDATE task_checklist SET done = ?, done_by = ?, done_at = ? WHERE id = ?').run(on ? 1 : 0, on ? u.id : null, on ? now() : null, it.id);
+  log(t.id, u.id, `${on ? '☑' : '☐'} ${it.text}`);
+  db.prepare('UPDATE tasks SET updated_at = ? WHERE id = ?').run(now(), t.id);
+  return taskDetail(companyId, actor, t.id);
+}
+export function removeCheckItem(companyId, actor, id, itemId) {
+  const { u, t } = editable(companyId, actor, id);
+  const it = db.prepare('SELECT * FROM task_checklist WHERE id = ? AND task_id = ?').get(Number(itemId), t.id);
+  if (!it) throw new ValidationError('NAO_ENCONTRADO', 'Item não encontrado');
+  db.prepare('DELETE FROM task_checklist WHERE id = ?').run(it.id);
+  log(t.id, u.id, `Item retirado do checklist: ${it.text}`);
+  return taskDetail(companyId, actor, t.id);
+}
+
 /** Painel do gestor: visão da empresa toda. */
 export function companySummary(companyId, from, to) {
   const day = today();
@@ -301,7 +352,8 @@ export function taskDetail(companyId, actor, id) {
   const t = db.prepare(`${SELECT} WHERE t.id = ?`).get(Number(id));
   const history = db.prepare('SELECT c.body, c.kind, c.at, u.name AS user_name FROM task_comments c LEFT JOIN users u ON u.id = c.user_id WHERE c.task_id = ? ORDER BY c.at, c.id').all(t.id);
   const files = db.prepare('SELECT f.id, f.name, f.mime, f.size, f.at, u.name AS user_name FROM task_files f LEFT JOIN users u ON u.id = f.user_id WHERE f.task_id = ? ORDER BY f.at, f.id').all(t.id);
-  return { ...decorate(t, u), recurrence_label: RECURRENCE[t.recurrence || ''], history, files };
+  const checklist = db.prepare('SELECT c.id, c.text, c.done, c.done_at, u.name AS done_by_name FROM task_checklist c LEFT JOIN users u ON u.id = c.done_by WHERE c.task_id = ? ORDER BY c.position, c.id').all(t.id);
+  return { ...decorate(t, u), recurrence_label: RECURRENCE[t.recurrence || ''], history, files, checklist };
 }
 
 /**
@@ -376,6 +428,9 @@ export function tarefasRouter({ auth }) {
   r.get('/:id', auth, wrap((req) => taskDetail(cid(req), actor(req), req.params.id)));
   r.put('/:id', auth, wrap((req) => updateTask(cid(req), actor(req), req.params.id, req.body || {})));
   r.post('/:id/comentarios', auth, wrap((req) => addComment(cid(req), actor(req), req.params.id, req.body?.body)));
+  r.post('/:id/checklist', auth, wrap((req) => addCheckItem(cid(req), actor(req), req.params.id, req.body?.text)));
+  r.put('/:id/checklist/:itemId', auth, wrap((req) => toggleCheckItem(cid(req), actor(req), req.params.id, req.params.itemId, req.body?.done)));
+  r.delete('/:id/checklist/:itemId', auth, wrap((req) => removeCheckItem(cid(req), actor(req), req.params.id, req.params.itemId)));
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_FILE, files: 1 } });
   r.post('/:id/anexos', auth, upload.single('file'), wrap((req) => addFile(cid(req), actor(req), req.params.id, req.file)));
   r.get('/:id/anexos/:fileId', auth, (req, res) => {

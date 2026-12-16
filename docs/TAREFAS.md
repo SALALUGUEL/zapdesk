@@ -15,6 +15,11 @@ O botão **📋 Tarefas** no menu lateral junta as tarefas internas da equipe: o
 - Se a tarefa estava atrasada, a próxima pula para o primeiro prazo futuro.
 - Reabrir e concluir de novo não duplica a próxima.
 
+## Checklist
+- Itens dentro da tarefa: quem marca fica registrado, com nome e horário, no histórico.
+- A lista mostra o progresso (☑ 1/3).
+- Numa tarefa que se repete, o checklist é copiado, desmarcado, para a próxima.
+
 ## Anexos
 - PDF ou imagem, até 10 MB cada, no máximo 20 por tarefa.
 - Ficam cifrados no servidor e entram no backup do Dropbox (pasta `tarefas`).
@@ -46,5 +51,8 @@ Avisos no navegador ou celular (é preciso ativar em 🔔 Avisos):
 - `POST /:id/comentarios`
 - `POST /:id/anexos` (campo `file`)
 - `GET /:id/anexos/:fileId`
+- `POST /:id/checklist` `{text}`
+- `PUT /:id/checklist/:itemId` `{done}`
+- `DELETE /:id/checklist/:itemId`
 
-Banco: tabelas `tasks`, `task_comments` (migração 039) e `task_files`, mais as colunas `recurrence` e `parent_id` (migração 040).
+Banco: tabelas `tasks`, `task_comments` (migração 039) e `task_files`, mais as colunas `recurrence` e `parent_id` (migração 040) e `task_checklist` (migração 041).

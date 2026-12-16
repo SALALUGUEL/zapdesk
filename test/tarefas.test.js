@@ -121,3 +121,23 @@ test('anexos: só PDF/imagem, cifrados no disco, quem não vê a tarefa não bai
   const s = t.companySummary(1, 0, Math.floor(Date.now() / 1000) + 10);
   assert.ok(s.abertas >= 1 && s.concluidas_periodo >= 1);
 });
+
+test('checklist: itens, marcação com nome, só quem edita, copiado (desmarcado) para a próxima recorrente', () => {
+  const k = t.createTask(1, admin, { title: 'Preparar carro para entrega', assignee_id: 2, recurrence: 'semanal', due_date: '2099-02-01' });
+  assert.throws(() => t.addCheckItem(1, beto, k.id, 'Lavar'), { code: 'SEM_PERMISSAO' });
+  assert.throws(() => t.addCheckItem(1, ana, k.id, ' '), { code: 'ITEM' });
+  t.addCheckItem(1, ana, k.id, 'Lavar');
+  let d = t.addCheckItem(1, ana, k.id, 'Calibrar pneus');
+  assert.deepEqual(d.checklist.map((c) => c.text), ['Lavar', 'Calibrar pneus']);
+  d = t.toggleCheckItem(1, ana, k.id, d.checklist[0].id, true);
+  assert.equal(d.checklist[0].done, 1);
+  assert.equal(d.checklist[0].done_by_name, 'U2');
+  assert.match(d.history.at(-1).body, /☑ Lavar/);
+  assert.equal(t.listTasks(1, ana, { scope: 'todas', status: '', q: 'Preparar carro' })[0].check_done, 1);
+  d = t.removeCheckItem(1, ana, k.id, d.checklist[1].id);
+  assert.equal(d.checklist.length, 1);
+  t.updateTask(1, ana, k.id, { status: 'concluida' });
+  const next = db.prepare('SELECT id FROM tasks WHERE parent_id = ?').get(k.id);
+  const items = db.prepare('SELECT text, done FROM task_checklist WHERE task_id = ?').all(next.id);
+  assert.deepEqual(items, [{ text: 'Lavar', done: 0 }]);
+});

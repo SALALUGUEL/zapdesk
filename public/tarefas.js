@@ -40,7 +40,7 @@
       $('#tkTable').innerHTML = '<tr><th></th><th>Tarefa</th><th>Responsável</th><th>Setor</th><th>Prazo</th><th>Situação</th></tr>'
         + (list.map((t) => `<tr class="clickable${t.late ? ' tk-late' : ''}" data-tk="${t.id}">
           <td title="Prioridade ${esc(t.priority_label)}">${PRI_ICON[t.priority] || ''}</td>
-          <td><b>${esc(t.title)}</b>${t.link_type ? `<br><small class="muted">🔗 ${esc(tk.meta.links[t.link_type] || t.link_type)}: ${esc(t.link_ref)}</small>` : ''}${t.comments ? ` <small class="muted">💬 ${t.comments}</small>` : ''}</td>
+          <td><b>${esc(t.title)}</b>${t.link_type ? `<br><small class="muted">🔗 ${esc(tk.meta.links[t.link_type] || t.link_type)}: ${esc(t.link_ref)}</small>` : ''}${t.comments ? ` <small class="muted">💬 ${t.comments}</small>` : ''}${t.check_total ? ` <small class="muted">☑ ${t.check_done}/${t.check_total}</small>` : ''}</td>
           <td>${esc(t.assignee_name || '—')}</td><td>${esc(t.department_name || '—')}</td>
           <td>${t.due_date ? `${brDate(t.due_date)}${t.late ? ' <span class="error">atrasada</span>' : t.due_today ? ' <b>hoje</b>' : ''}` : '—'}</td>
           <td>${esc(t.status_label)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nenhuma tarefa aqui.</td></tr>');
@@ -69,7 +69,10 @@
       </div>
       ${ro ? '<p class="muted small-note">Você pode ver e comentar. Só quem criou, o responsável, o setor da tarefa ou o administrador alteram.</p>' : `<div class="pt-new-actions"><button class="btn primary">💾 ${t ? 'Salvar' : 'Criar tarefa'}</button>
         ${t && t.status !== 'concluida' ? '<button type="button" class="btn" id="tkDone">✅ Concluir</button>' : ''}</div>`}
-      ${t ? `<h4>Anexos</h4>
+      ${t ? `<h4>Checklist ${t.checklist.length ? `<small class="muted">${t.checklist.filter((c) => c.done).length}/${t.checklist.length}</small>` : ''}</h4>
+      <div class="tk-check">${t.checklist.map((c) => `<label class="tk-ci"><input type="checkbox" data-tk-ci="${c.id}" ${c.done ? 'checked' : ''} ${ro ? 'disabled' : ''}> <span class="${c.done ? 'tk-done' : ''}">${esc(c.text)}</span>${c.done ? ` <small class="muted">${esc(c.done_by_name || '')}</small>` : ''}${ro ? '' : ` <button type="button" class="icon" data-tk-cdel="${c.id}" title="Retirar item">✕</button>`}</label>`).join('') || '<span class="muted">Sem itens.</span>'}</div>
+      ${ro ? '' : '<div class="pt-new-actions"><input id="tkCheckNew" maxlength="300" placeholder="Novo item do checklist…" style="flex:1"><button type="button" class="btn small" id="tkCheckAdd">➕ Item</button></div>'}
+      <h4>Anexos</h4>
       <div class="tk-files">${t.files.map((f) => `<a href="/api/tarefas/${t.id}/anexos/${f.id}?view=1" target="_blank" rel="noopener" data-tk-file>📎 ${esc(f.name)}</a> <small class="muted">${esc(f.user_name || '')} · ${brDT(f.at)}</small>`).join('<br>') || '<span class="muted">Nenhum anexo.</span>'}</div>
       <label class="btn small">📎 Anexar PDF ou imagem<input type="file" id="tkFile" accept="application/pdf,image/*" hidden></label>
       <h4>Histórico e comentários</h4>
@@ -78,6 +81,18 @@
     pane('tkForm');
     $('#tkBack').onclick = () => { pane('tkList'); load(); };
     $('#tkDone')?.addEventListener('click', () => save({ status: 'concluida' }));
+    $('#tkCheckAdd')?.addEventListener('click', async () => {
+      const text = $('#tkCheckNew').value.trim(); if (!text) return;
+      try { form(await api(`/api/tarefas/${t.id}/checklist`, { method: 'POST', body: { text } })); $('#tkCheckNew')?.focus(); } catch (err) { alert(err.message); }
+    });
+    $('#tkCheckNew')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#tkCheckAdd').click(); } });
+    $$('#tkForm [data-tk-ci]').forEach((cb) => cb.onchange = async () => {
+      try { form(await api(`/api/tarefas/${t.id}/checklist/${cb.dataset.tkCi}`, { method: 'PUT', body: { done: cb.checked } })); } catch (err) { alert(err.message); }
+    });
+    $$('#tkForm [data-tk-cdel]').forEach((b) => b.onclick = async () => {
+      if (!confirm('Retirar este item do checklist?')) return;
+      try { form(await api(`/api/tarefas/${t.id}/checklist/${b.dataset.tkCdel}`, { method: 'DELETE' })); } catch (err) { alert(err.message); }
+    });
     $('#tkFile')?.addEventListener('change', async (e) => {
       const f = e.target.files[0]; if (!f) return;
       const fd = new FormData(); fd.append('file', f);
