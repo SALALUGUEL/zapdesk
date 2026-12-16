@@ -346,19 +346,23 @@ function fieldValues(data) {
   };
 }
 
-/** Transforma o modelo (texto simples) em HTML seguro. */
-export function renderTemplate(body, data) {
-  const vals = fieldValues(data);
+/**
+ * Motor comum dos modelos (contrato, Jurídico M14): texto simples com campos {{...}} → HTML seguro.
+ * "# " título, "## " subtítulo, **negrito**. Todo valor é escapado, menos os campos de `htmlFields`
+ * (HTML montado pelo próprio sistema). Campo desconhecido fica como está; valor vazio vira "—".
+ */
+export function renderMarkup(body, vals, htmlFields = new Set()) {
   const fill = (escapedLine) => escapedLine.replace(/\{\{\s*([^}]*?)\s*\}\}/g, (m, k) => {
     if (!(k in vals)) return m;
-    return HTML_FIELDS.has(k) ? vals[k] : esc(vals[k] || '—');
+    return htmlFields.has(k) ? vals[k] : esc(vals[k] || '—');
   });
   const inline = (s) => fill(esc(s)).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
   const blocks = String(body).replace(/\r/g, '').split(/\n{2,}/);
   return blocks.map((b) => {
     const t = b.trim();
     if (!t) return '';
-    if (/^\{\{\s*valores\.tabela\s*\}\}$/.test(t)) return vals['valores.tabela'];
+    const only = t.match(/^\{\{\s*([^}]*?)\s*\}\}$/);
+    if (only && htmlFields.has(only[1]) && only[1] in vals) return vals[only[1]];
     if (t.startsWith('# ')) return `<h1>${inline(t.slice(2))}</h1>`;
     if (t.startsWith('## ')) {
       const [h, ...rest] = t.split('\n');
@@ -367,6 +371,11 @@ export function renderTemplate(body, data) {
     const lines = t.split('\n').map(inline).filter((l) => l.trim() !== '' && l !== '—');
     return lines.length ? `<p>${lines.join('<br>')}</p>` : '';
   }).filter(Boolean).join('\n');
+}
+
+/** Transforma o modelo (texto simples) em HTML seguro. */
+export function renderTemplate(body, data) {
+  return renderMarkup(body, fieldValues(data), HTML_FIELDS);
 }
 
 // ---------- emissão ----------

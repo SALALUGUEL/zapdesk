@@ -1,0 +1,459 @@
+// ⚖️ Jurídico (Missão M14): processos e casos (número CNJ conferido), partes ligadas ao CRM/RH, andamentos,
+// audiências, prazos (com tarefa opcional para o responsável), custos e honorários (lançamento opcional e em
+// aberto no Financeiro), documentos cifrados e modelos com campos {{...}} para gerar documentos para imprimir.
+// Sem integração com tribunais: tudo é lançado à mão. Nada é enviado automaticamente.
+// Botão "⚖️ Jurídico" na barra lateral (só para quem tem permissão do Jurídico).
+// Usa os utilitários globais de app.js: $, $$, api, esc, toast, state. Documentação: docs/JURIDICO.md
+(() => {
+  const jr = { meta: null, cur: null, tpl: null };
+  const brl = (c) => (c == null ? '—' : (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
+  const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '—');
+  const brDT = (ts) => (ts ? new Date(ts * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
+  const money2 = (c) => (c == null ? '' : (c / 100).toFixed(2).replace('.', ','));
+  const opt = (obj, cur, empty) => (empty != null ? `<option value="">${esc(empty)}</option>` : '') + Object.entries(obj).map(([k, v]) => `<option value="${k}"${String(k) === String(cur ?? '') ? ' selected' : ''}>${esc(v)}</option>`).join('');
+  const list = (arr, cur, empty, label = (x) => x.name) => `<option value="">${esc(empty)}</option>${arr.map((x) => `<option value="${x.id}"${Number(cur) === x.id ? ' selected' : ''}>${esc(label(x))}</option>`).join('')}`;
+  const info = (l, x) => `<div><small class="muted">${l}</small><br>${x ?? '—'}</div>`;
+  const ST = { vencido: 'fr-al-late', vencendo: 'fr-al-soon', ativo: 'fr-al-info', suspenso: 'fr-al-soon', arquivado: '', encerrado: '', agendada: 'fr-al-info', cumprido: '', cancelado: '', cancelada: '', realizada: '' };
+  const tag = (k, label) => `<span class="fr-al ${ST[k] || ''}">${esc(label)}</span>`;
+  const fail = (err) => alert(err.message);
+  const el = (id) => $(`#${id}`);
+  const EXEMPLO = `# NOTIFICAÇÃO EXTRAJUDICIAL (EXEMPLO — revise e adapte antes de usar)
+
+**Notificante:** {{empresa.razao}}, CNPJ {{empresa.cnpj}}, {{empresa.endereco}}.
+
+**Notificado(a):** {{parte_contraria.nome}}, {{parte_contraria.documento}}.
+
+Referência: {{processo.codigo}} — {{processo.objeto}}.
+
+[Escreva aqui o texto da notificação.]
+
+{{empresa.cidade}}, {{data.extenso}}.
+
+{{advogado.nome}} — OAB {{advogado.oab}}`;
+
+  function pane(id) {
+    $$('#jurTabs button').forEach((b) => b.classList.toggle('active', b.dataset.jurpane === id));
+    $$('#jurDlg .jur-pane').forEach((p) => p.classList.toggle('hidden', p.id !== id));
+    $('#jurDlg').scrollTop = 0;
+  }
+  async function loadMeta() { jr.meta = await api('/api/juridico/meta'); return jr.meta; }
+  async function open(tab) {
+    try { await loadMeta(); } catch (err) { return alert(err.message); }
+    if (!$('#jurDlg').open) $('#jurDlg').showModal();
+    go(tab || 'jurProc');
+  }
+  function go(tab) {
+    pane(tab);
+    if (tab === 'jurProc') renderList();
+    if (tab === 'jurAgenda') renderAgenda();
+    if (tab === 'jurCustos') renderCosts();
+    if (tab === 'jurModelos') renderTemplates();
+  }
+
+  // ======================================================== resumo
+  function setCounts(s) {
+    const n = s.prazos_vencidos + s.prazos_7_dias + s.audiencias_7_dias + s.audiencias_sem_resultado;
+    const c = $('#jurAgCount'); c.textContent = n; c.classList.toggle('hidden', !n);
+    $('#jurBadge').textContent = n;
+    $('#jurBadge').classList.toggle('hidden', !n);
+  }
+  async function cards(target) {
+    const s = await api('/api/juridico/resumo');
+    const c = (n, label, tab, alertOn) => `<button type="button" class="pt-card ${alertOn && n ? 'pt-card-late' : ''}" data-jur-go="${tab}"><b>${n}</b><span>${label}</span></button>`;
+    target.innerHTML = c(s.processos_ativos, 'Processos ativos', 'jurProc') + c(s.processos_suspensos, 'Suspensos', 'jurProc')
+      + c(s.prazos_vencidos, 'Prazos vencidos', 'jurAgenda', true) + c(s.prazos_7_dias, `Prazos em ${jr.meta.alert_days} dias`, 'jurAgenda', true)
+      + c(s.audiencias_7_dias, `Audiências em ${jr.meta.alert_days} dias`, 'jurAgenda', true) + c(s.audiencias_sem_resultado, 'Audiências sem resultado', 'jurAgenda', true);
+    setCounts(s);
+  }
+
+  // ======================================================== processos
+  function renderList() {
+    const m = jr.meta; jr.cur = null;
+    el('jurProc').innerHTML = `
+      <div class="pt-cards" id="jurCards"></div>
+      <div class="rep-filters">
+        <label>Procurar <input type="search" id="jurQ" placeholder="Número, JUR-00001, parte, objeto, comarca" /></label>
+        <label>Situação <select id="jurSt"><option value="abertos">Ativos e suspensos</option>${opt(m.status, '')}<option value="todos">Todos</option></select></label>
+        <label>Tipo <select id="jurKind">${opt(m.kinds, '', 'Todos')}</select></label>
+        ${m.can_manage ? '<button type="button" class="btn primary" data-jur="novo">➕ Novo processo</button>' : ''}
+      </div>
+      <div class="table-wrap"><table class="table com-table" id="jurTable"></table></div>
+      <p class="muted small-note">Sem integração com PJe ou tribunais: andamentos, audiências e prazos são lançados à mão por quem acompanha o processo.</p>`;
+    let tmr; $('#jurQ').oninput = () => { clearTimeout(tmr); tmr = setTimeout(loadList, 300); };
+    ['#jurSt', '#jurKind'].forEach((s) => { $(s).onchange = loadList; });
+    loadList();
+  }
+  async function loadList() {
+    const q = new URLSearchParams({ q: $('#jurQ').value, status: $('#jurSt').value, kind: $('#jurKind').value });
+    try {
+      const [{ list: rows }] = await Promise.all([api(`/api/juridico/processos?${q}`), cards($('#jurCards'))]);
+      $('#jurTable').innerHTML = rows.length ? `<tr><th>Processo</th><th>Tipo / polo</th><th>Objeto</th><th>Partes</th><th>Comarca / vara</th><th>Próximo prazo</th><th>Situação</th></tr>${rows.map((c) => `
+        <tr class="fr-row" data-jur-case="${c.id}"><td><b>${esc(c.code)}</b><br><small>${esc(c.display_number || '—')}</small></td>
+        <td>${esc(c.kind_label)}<br><small class="muted">${esc(c.side_label.split(' (')[0])}</small></td><td>${esc(c.subject)}</td>
+        <td><small>${c.parties.map((p) => `${esc(p.name)} <span class="muted">(${esc(p.role_label.split(' /')[0])})</span>`).join('<br>') || '—'}</small></td>
+        <td><small>${esc([c.district, c.court_division].filter(Boolean).join(' · ') || '—')}</small></td>
+        <td>${c.next_deadline ? `${brDate(c.next_deadline.due_date)} <small>${esc(c.next_deadline.title)}</small> ${c.next_deadline.alert ? tag(c.next_deadline.alert, c.next_deadline.alert === 'vencido' ? 'vencido' : 'vencendo') : ''}` : '—'}</td>
+        <td>${tag(c.status, c.status_label)}${c.outcome_label ? `<br><small>${esc(c.outcome_label)}</small>` : ''}</td></tr>`).join('')}`
+        : `<tr><td class="muted">Nenhum processo${jr.meta.can_manage ? '. Cadastre em ➕ Novo processo.' : '.'}</td></tr>`;
+    } catch (err) { $('#jurTable').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
+  }
+
+  /** Campo de busca + lista para ligar a um registro de outro módulo (sem copiar dados). */
+  const linkField = (tipo, name, label, cur, curLabel) => `<label class="jur-link" data-tipo="${tipo}">${label}
+      <input type="search" placeholder="buscar…" style="width:110px" data-jur-busca />
+      <select name="${name}"><option value="">— nenhum —</option>${cur ? `<option value="${cur}" selected>${esc(curLabel || `#${cur}`)}</option>` : ''}</select></label>`;
+  function wireLinks(root) {
+    $$('.jur-link', root).forEach((box) => {
+      let tmr;
+      $('[data-jur-busca]', box).oninput = (ev) => {
+        clearTimeout(tmr);
+        tmr = setTimeout(async () => {
+          const sel = $('select', box); const keep = sel.value ? sel.selectedOptions[0].outerHTML : '';
+          try {
+            const { list: rows } = await api(`/api/juridico/buscar?tipo=${box.dataset.tipo}&q=${encodeURIComponent(ev.target.value)}`);
+            sel.innerHTML = `<option value="">— nenhum —</option>${keep}${rows.filter((r) => String(r.id) !== sel.value).map((r) => `<option value="${r.id}">${esc(r.label)}</option>`).join('')}`;
+            if (!keep && rows.length) sel.value = String(rows[0].id);
+          } catch (err) { fail(err); }
+        }, 300);
+      };
+    });
+  }
+
+  function form(c = {}) {
+    const m = jr.meta;
+    el('jurProc').innerHTML = `<form class="pt-new" id="jurCaseForm" novalidate>
+      <p><button type="button" class="link" data-jur="${c.id ? 'voltar-detalhe' : 'lista'}">← Voltar</button></p>
+      <h3 style="margin:4px 0">${c.id ? `✏️ ${esc(c.code)}` : '➕ Novo processo ou caso'}</h3>
+      <div class="rep-filters">
+        <label>Tipo * <select name="kind">${opt(m.kinds, c.kind || 'civel')}</select></label>
+        <label>Polo da empresa * <select name="side">${opt(m.sides, c.side || 'reu')}</select></label>
+        <label style="flex:1">Objeto / resumo * <input name="subject" maxlength="300" required value="${esc(c.subject || '')}" placeholder="ex.: Cobrança de avarias do veículo" /></label>
+      </div>
+      <div class="rep-filters">
+        <label>Número CNJ <input name="cnj_number" id="jurCnj" maxlength="25" style="width:220px" value="${esc(c.cnj_formatted || '')}" placeholder="NNNNNNN-DD.AAAA.J.TR.OOOO" /> <small id="jurCnjMsg" class="muted"></small></label>
+        <label>Outro número <input name="other_number" maxlength="80" value="${esc(c.other_number || '')}" placeholder="administrativo, AIT, notificação" /></label>
+        <label>Distribuição <input type="date" name="filed_date" value="${esc(c.filed_date || '')}" /></label>
+        <label>Empresa do grupo <select name="entity_id">${list(m.entities, c.entity_id, '— padrão —', (x) => x.fantasia || x.razao)}</select></label>
+      </div>
+      <div class="rep-filters">
+        <label>Tribunal / órgão <input name="court" maxlength="120" value="${esc(c.court || '')}" placeholder="ex.: TJMT, TRT-23, JARI" /></label>
+        <label>Vara <input name="court_division" maxlength="120" value="${esc(c.court_division || '')}" /></label>
+        <label>Comarca <input name="district" maxlength="120" value="${esc(c.district || '')}" /></label>
+      </div>
+      <div class="rep-filters">
+        <label>Advogado <select name="lawyer_kind" id="jurLk"><option value="interno"${c.lawyer_kind !== 'externo' ? ' selected' : ''}>Interno (usuário)</option><option value="externo"${c.lawyer_kind === 'externo' ? ' selected' : ''}>Escritório externo</option></select></label>
+        <label class="jur-int">Usuário <select name="lawyer_user_id">${list(m.users, c.lawyer_user_id, '—')}</select></label>
+        <label class="jur-ext">Nome do advogado <input name="lawyer_name" maxlength="160" value="${esc(c.lawyer_name || '')}" /></label>
+        <label class="jur-ext">Escritório <input name="lawyer_office" maxlength="160" value="${esc(c.lawyer_office || '')}" /></label>
+        <label>OAB <input name="lawyer_oab" maxlength="30" style="width:110px" value="${esc(c.lawyer_oab || '')}" placeholder="MT 12345" /></label>
+      </div>
+      <div class="rep-filters">
+        <label>Valor da causa (R$) <input name="claim_value" inputmode="decimal" style="width:130px" value="${money2(c.claim_cents)}" /></label>
+        <label>Risco (informativo) <select name="risk">${opt(m.risks, c.risk, '—')}</select></label>
+        <label>Estimativa de perda (R$) <input name="risk_value" inputmode="decimal" style="width:130px" value="${money2(c.risk_cents)}" /></label>
+      </div>
+      <div class="rep-filters">
+        ${linkField('contrato', 'contract_id', 'Contrato', c.contract_id, c.contract_number)}
+        ${linkField('sinistro', 'claim_id', 'Sinistro', c.claim_id, c.claim_code)}
+        ${linkField('multa', 'fine_id', 'Multa', c.fine_id, c.fine_ait ? `${c.fine_ait} · ${c.fine_plate}` : c.fine_plate)}
+      </div>
+      <label>Observações <textarea name="notes" rows="2" maxlength="3000">${esc(c.notes || '')}</textarea></label>
+      ${c.id ? '' : `<div class="rep-filters"><label>Parte contrária (texto) <input name="p_name" maxlength="160" placeholder="nome (opcional; inclua mais partes depois)" /></label><label>CPF/CNPJ <input name="p_doc" maxlength="18" style="width:150px" /></label></div>`}
+      <p class="muted small-note">O risco e a estimativa servem só de informação para a provisão contábil; o sistema não decide nada.</p>
+      <p class="pt-new-actions"><button class="btn primary">Salvar</button> <span class="muted" data-jur-msg></span></p>
+    </form>`;
+    const f = $('#jurCaseForm');
+    const lk = () => { const ext = $('#jurLk').value === 'externo'; $$('.jur-ext', f).forEach((x) => x.classList.toggle('hidden', !ext)); $$('.jur-int', f).forEach((x) => x.classList.toggle('hidden', ext)); };
+    $('#jurLk').onchange = lk; lk();
+    $('#jurCnj').onblur = async (ev) => {
+      const v = ev.target.value.trim(); const msg = $('#jurCnjMsg');
+      if (!v) { msg.textContent = ''; return; }
+      try { const r = await api(`/api/juridico/cnj?numero=${encodeURIComponent(v)}`); msg.textContent = r.ok ? '✅ número conferido' : `⚠️ ${r.error}`; if (r.ok) ev.target.value = r.formatted; } catch { msg.textContent = ''; }
+    };
+    wireLinks(f);
+    f.onsubmit = async (ev) => {
+      ev.preventDefault();
+      const body = Object.fromEntries(new FormData(f));
+      delete body.p_name; delete body.p_doc;
+      if (!c.id && f.p_name?.value.trim()) body.parties = [{ role: body.side === 'autor' ? 'reu' : 'autor', name: f.p_name.value, doc: f.p_doc.value }];
+      try {
+        const x = await api(c.id ? `/api/juridico/processos/${c.id}` : '/api/juridico/processos', { method: c.id ? 'PUT' : 'POST', body });
+        toast(c.id ? 'Processo salvo' : `Processo ${x.code} cadastrado`); renderCase(x); refreshBadge();
+      } catch (err) { $('[data-jur-msg]', f).textContent = err.message; }
+    };
+  }
+
+  async function openCase(id) {
+    try { renderCase(await api(`/api/juridico/processos/${id}`)); } catch (err) { fail(err); }
+  }
+  function renderCase(c) {
+    jr.cur = c;
+    pane('jurProc');
+    const m = jr.meta; const full = c.can_manage;
+    el('jurProc').innerHTML = `
+      <p><button type="button" class="link" data-jur="lista">← Voltar aos processos</button></p>
+      <h3 style="margin:4px 0">⚖️ ${esc(c.code)} ${c.display_number ? `· ${esc(c.display_number)}` : ''} ${tag(c.status, c.status_label)}</h3>
+      <p style="margin:2px 0 8px">${esc(c.subject)}</p>
+      <div class="ce-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px">
+        ${info('Tipo', esc(c.kind_label))}${info('Polo da empresa', esc(c.side_label))}${info('Empresa do grupo', esc(c.entity_name || '—'))}
+        ${info('Tribunal / órgão', esc(c.court || '—'))}${info('Vara', esc(c.court_division || '—'))}${info('Comarca', esc(c.district || '—'))}${info('Distribuição', brDate(c.filed_date))}
+        ${info('Advogado', `${esc(c.lawyer_label || '—')}${c.lawyer_oab ? ` <small>OAB ${esc(c.lawyer_oab)}</small>` : ''}`)}
+        ${info('Valor da causa', brl(c.claim_cents))}${info('Risco (informativo)', c.risk_label ? `${esc(c.risk_label)}${c.risk_cents != null ? ` · ${brl(c.risk_cents)}` : ''}` : '—')}
+        ${info('Contrato', esc(c.contract_number || '—'))}${info('Sinistro', esc(c.claim_code || '—'))}${info('Multa', esc(c.fine_ait || c.fine_plate || '—'))}
+        ${c.outcome_label ? info('Resultado', `${esc(c.outcome_label)}${c.outcome_note ? `<br><small>${esc(c.outcome_note)}</small>` : ''}`) : ''}
+        ${c.status_reason ? info('Motivo da situação', esc(c.status_reason)) : ''}
+      </div>
+      ${c.notes ? `<p><small class="muted">Observações</small><br>${esc(c.notes)}</p>` : ''}
+      ${full ? `<p class="pt-new-actions"><button type="button" class="btn" data-jur="editar">✏️ Editar</button>
+        ${c.status === 'ativo' ? '<button type="button" class="btn" data-jur-st="suspenso">⏸️ Suspender</button> <button type="button" class="btn" data-jur-st="arquivado">🗄️ Arquivar</button> <button type="button" class="btn" data-jur-st="encerrado">⏹️ Encerrar</button>' : '<button type="button" class="btn" data-jur-st="ativo">▶️ Reativar</button>'}
+        ${c.status === 'suspenso' ? '<button type="button" class="btn" data-jur-st="encerrado">⏹️ Encerrar</button>' : ''}</p>` : ''}
+
+      <h4 class="dash-h">👥 Partes</h4>
+      ${c.parties.length ? `<table class="table com-table"><tr><th>Nome</th><th>Papel</th><th>CPF/CNPJ</th><th>Ligado a</th><th></th></tr>${c.parties.map((p) => `<tr><td>${esc(p.name)}${p.note ? `<br><small class="muted">${esc(p.note)}</small>` : ''}</td><td>${esc(p.role_label)}</td><td>${esc(p.doc_fmt || '—')}</td>
+        <td>${p.customer_id ? '📇 Cliente (CRM)' : p.employee_id ? '👥 Colaborador (RH)' : '—'}</td><td>${full ? `<button type="button" class="btn small" data-jur-rmparte="${p.id}">Retirar</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma parte.</p>'}
+      ${full ? `<form class="rep-filters" data-jur-form="parte">
+        <label>Papel <select name="role">${opt(m.roles, c.side === 'autor' ? 'reu' : 'autor')}</select></label>
+        <label>Ligar a <select name="link" data-jur-plink><option value="">texto livre</option><option value="cliente">cliente do CRM</option><option value="colaborador">colaborador do RH</option></select></label>
+        <span data-jur-pbox class="hidden"></span>
+        <label>Nome <input name="name" maxlength="160" /></label>
+        <label>CPF/CNPJ <input name="doc" maxlength="18" style="width:150px" /></label>
+        <button class="btn">➕ Incluir parte</button></form>` : ''}
+
+      <h4 class="dash-h">⏳ Prazos</h4>
+      ${c.deadlines.length ? `<table class="table com-table"><tr><th>Prazo</th><th>Vencimento</th><th>Responsável</th><th>Situação</th><th></th></tr>${c.deadlines.map((d) => `<tr><td>${esc(d.title)}${d.note ? `<br><small class="muted">${esc(d.note)}</small>` : ''}${d.task_id ? ' <small class="muted">📋 tarefa</small>' : ''}</td><td>${brDate(d.due_date)}</td><td>${esc(d.responsible_name || '—')}</td>
+        <td>${d.alert ? tag(d.alert, d.alert === 'vencido' ? 'Vencido' : 'Vencendo') : tag(d.status, d.status_label)}${d.cancel_reason ? `<br><small>${esc(d.cancel_reason)}</small>` : ''}</td>
+        <td>${full ? (d.status === 'aberto' ? `<button type="button" class="btn small" data-jur-cumprir="${d.id}">✅ Cumprido</button> <button type="button" class="btn small" data-jur-cancprazo="${d.id}">Cancelar</button>` : `<button type="button" class="btn small" data-jur-reabrir="${d.id}">↩️ Reabrir</button>`) : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum prazo.</p>'}
+      ${full ? `<form class="rep-filters" data-jur-form="prazo">
+        <label style="flex:1">Prazo <input name="title" maxlength="200" required placeholder="ex.: Contestação" /></label>
+        <label>Vencimento <input type="date" name="due_date" required /></label>
+        <label>Responsável <select name="responsible_id">${list(m.users, '', '—')}</select></label>
+        <label class="check"><input type="checkbox" name="criar_tarefa" value="1" checked /> criar tarefa para o responsável</label>
+        <button class="btn">➕ Prazo</button></form>
+        <p class="muted small-note">Confira a contagem do prazo (dias úteis, feriados e suspensões) no tribunal: o sistema só guarda a data informada. A tarefa leva só o título do prazo e o código ${esc(c.code)}.</p>` : ''}
+
+      <h4 class="dash-h">📅 Audiências</h4>
+      ${c.hearings.length ? `<table class="table com-table"><tr><th>Data</th><th>Tipo</th><th>Local / link</th><th>Situação</th><th></th></tr>${c.hearings.map((h) => `<tr><td>${brDate(h.date)} ${esc(h.time || '')}</td><td>${esc(h.kind_label)}</td>
+        <td><small>${esc(h.place || '')}${h.link ? ` <a href="${esc(h.link)}" target="_blank" rel="noopener noreferrer">link</a>` : ''}</small></td>
+        <td>${tag(h.status, h.status_label)}${h.result_note ? `<br><small>${esc(h.result_note)}</small>` : ''}</td>
+        <td>${full && h.status === 'agendada' ? `<button type="button" class="btn small" data-jur-aud="${h.id}" data-st="realizada">Realizada</button> <button type="button" class="btn small" data-jur-aud="${h.id}" data-st="redesignada">Redesignar</button> <button type="button" class="btn small" data-jur-aud="${h.id}" data-st="cancelada">Cancelar</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma audiência.</p>'}
+      ${full ? `<form class="rep-filters" data-jur-form="audiencia">
+        <label>Tipo <select name="kind">${opt(m.hearing_kinds, 'conciliacao')}</select></label>
+        <label>Data <input type="date" name="date" required /></label>
+        <label>Hora <input type="time" name="time" /></label>
+        <label>Local <input name="place" maxlength="200" /></label>
+        <label>Link (https://) <input name="link" maxlength="500" /></label>
+        <button class="btn">➕ Audiência</button></form>` : ''}
+
+      <h4 class="dash-h">📜 Andamentos</h4>
+      ${full ? `<form class="rep-filters" data-jur-form="andamento">
+        <label>Data <input type="date" name="date" value="${m.today}" /></label>
+        <label style="flex:1">Andamento <input name="body" maxlength="5000" required placeholder="ex.: Juntada de contestação; despacho saneador..." /></label>
+        <button class="btn">➕ Andamento</button></form>` : ''}
+      <ul class="jur-timeline" style="list-style:none;padding-left:0">${c.events.map((e) => `<li style="margin:4px 0${e.canceled_at ? ';text-decoration:line-through;opacity:.6' : ''}">
+        <small class="muted">${brDate(e.date)} · ${esc(e.user_name || '')}${e.kind === 'sistema' ? ' · registro' : ''}</small><br>${esc(e.body)}${e.canceled_at ? ` <small>(riscado: ${esc(e.cancel_reason)})</small>` : ''}
+        ${full && e.kind === 'andamento' && !e.canceled_at ? ` <button type="button" class="link" data-jur-riscar="${e.id}">riscar</button>` : ''}</li>`).join('') || '<li class="muted">Nada ainda.</li>'}</ul>
+
+      <h4 class="dash-h">💲 Custos e honorários</h4>
+      <p><small>A pagar: <b>${brl(c.totals.pagar_cents)}</b> · a receber: <b>${brl(c.totals.receber_cents)}</b></small></p>
+      ${c.costs.length ? `<table class="table com-table"><tr><th>Data</th><th>Tipo</th><th>Direção</th><th>Valor</th><th>Financeiro</th><th></th></tr>${c.costs.map((x) => `<tr${x.status === 'cancelado' ? ' class="inactive"' : ''}><td>${brDate(x.date)}</td><td>${esc(x.kind_label)}${x.description ? `<br><small class="muted">${esc(x.description)}</small>` : ''}${x.status === 'cancelado' ? `<br><small>cancelado: ${esc(x.cancel_reason)}</small>` : ''}</td>
+        <td>${esc(x.direction === 'pagar' ? 'a pagar' : 'a receber')}</td><td>${brl(x.amount_cents)}</td><td>${x.fin_entry_id ? `lançamento nº ${x.fin_entry_id}` : '—'}</td>
+        <td>${full && x.status !== 'cancelado' ? `<button type="button" class="btn small" data-jur-canccusto="${x.id}">Cancelar</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum custo.</p>'}
+      ${full ? `<form class="pt-new" data-jur-form="custo"><div class="rep-filters">
+        <label>Tipo <select name="kind">${opt(m.cost_kinds, 'custas')}</select></label>
+        <label>Direção <select name="direction">${opt(m.directions, 'pagar')}</select></label>
+        <label>Valor (R$) <input name="amount" inputmode="decimal" required style="width:110px" /></label>
+        <label>Data <input type="date" name="date" value="${m.today}" /></label>
+        <label style="flex:1">Descrição <input name="description" maxlength="200" /></label></div>
+        <div class="rep-filters">
+        ${m.can_fin ? '<label class="check"><input type="checkbox" name="lancar_financeiro" value="1" data-jur-fin /> lançar no 💰 Financeiro (fica em aberto)</label>' : '<span class="muted small-note">Para lançar no Financeiro é preciso a permissão "Financeiro".</span>'}
+        <span data-jur-finbox class="hidden"><label>CPF/CNPJ de quem ${'recebe/paga'} <input name="doc" maxlength="18" style="width:150px" /></label> <label>Nome <input name="name" maxlength="160" /></label> <label>Vencimento <input type="date" name="due_date" /></label></span>
+        <button class="btn">➕ Registrar</button></div>
+        <p class="muted small-note">Acordo e condenação pedem a sua confirmação: a decisão é sempre de uma pessoa autorizada; o sistema só registra. O lançamento no Financeiro nunca é pago sozinho: a baixa é feita lá, depois do pagamento.</p></form>` : ''}
+
+      <h4 class="dash-h">📎 Documentos e peças</h4>
+      ${c.files.length ? `<table class="table com-table"><tr><th>Tipo</th><th>Título / arquivo</th><th>Incluído</th><th></th></tr>${c.files.map((f) => `<tr${f.archived_at ? ' class="inactive"' : ''}><td>${esc(f.kind_label)}</td><td>${esc(f.title || '')} <small class="muted">${esc(f.file_name || '')}</small>${f.archived_at ? ' <small>(arquivado)</small>' : ''}</td><td><small>${brDT(f.created_at)} ${esc(f.user_name || '')}</small></td>
+        <td><a class="btn small" href="/api/juridico/documentos/${f.id}/arquivo?view=1" target="_blank" rel="noopener">👁️ Ver</a> ${full && !f.archived_at ? `<button type="button" class="btn small" data-jur-arqdoc="${f.id}">🗄️ Arquivar</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum documento.</p>'}
+      ${full ? `<form class="rep-filters" data-jur-form="documento">
+        <label>Tipo <select name="kind">${opt(m.file_kinds, 'peticao')}</select></label>
+        <label style="flex:1">Título <input name="title" maxlength="160" /></label>
+        <label>Arquivo (PDF/imagem) <input type="file" name="file" accept="application/pdf,image/*" required /></label>
+        <button class="btn">📎 Incluir</button></form>
+        <p class="muted small-note">Arquivos guardados cifrados. Arquivar tira da lista principal, mas nada é apagado.</p>` : ''}
+
+      <h4 class="dash-h">📝 Gerar documento a partir de modelo</h4>
+      ${full ? `<div class="rep-filters"><label>Modelo <select id="jurGenTpl"><option value="">carregando…</option></select></label>
+        <button type="button" class="btn" data-jur="previa">👁️ Prévia</button> <button type="button" class="btn primary" data-jur="gerar">📝 Gerar e abrir para imprimir</button></div>
+        <div id="jurPrev" class="pt-new hidden" style="max-height:320px;overflow:auto;background:#fff;color:#111"></div>` : ''}
+      ${c.generated.length ? `<table class="table com-table"><tr><th>Modelo</th><th>Gerado</th><th></th></tr>${c.generated.map((g) => `<tr${g.archived_at ? ' class="inactive"' : ''}><td>${esc(g.template_name || '')}</td><td><small>${brDT(g.created_at)} ${esc(g.user_name || '')}</small></td>
+        <td><a class="btn small" href="/api/juridico/gerados/${g.id}" target="_blank" rel="noopener">🖨️ Abrir</a> ${full && !g.archived_at ? `<button type="button" class="btn small" data-jur-arqgen="${g.id}">🗄️ Arquivar</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum documento gerado.</p>'}
+      <p class="muted small-note">O documento gerado fica congelado (com código SHA-256) para imprimir ou salvar em PDF. O sistema não envia nada: revise e envie você mesmo.</p>`;
+    if (full) {
+      const f = $('[data-jur-form="parte"]');
+      $('[data-jur-plink]', f).onchange = (ev) => {
+        const box = $('[data-jur-pbox]', f); const t = ev.target.value;
+        box.classList.toggle('hidden', !t);
+        box.innerHTML = t ? linkField(t, t === 'cliente' ? 'customer_id' : 'employee_id', t === 'cliente' ? 'Cliente' : 'Colaborador') : '';
+        wireLinks(box);
+      };
+      const fin = $('[data-jur-fin]'); if (fin) fin.onchange = () => $('[data-jur-finbox]').classList.toggle('hidden', !fin.checked);
+      api('/api/juridico/modelos').then(({ list: tpls }) => { const s = $('#jurGenTpl'); if (s) s.innerHTML = tpls.length ? tpls.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join('') : '<option value="">— cadastre um modelo na aba 📝 Modelos —</option>'; }).catch(() => {});
+    }
+  }
+
+  // ======================================================== prazos e audiências
+  async function renderAgenda() {
+    el('jurAgenda').innerHTML = '<p class="muted">Carregando…</p>';
+    try {
+      const a = await api('/api/juridico/agenda');
+      el('jurAgenda').innerHTML = `
+        <h4 class="dash-h">⏳ Prazos em aberto</h4>
+        ${a.deadlines.length ? `<table class="table com-table"><tr><th>Vencimento</th><th>Prazo</th><th>Processo</th><th>Responsável</th><th>Alerta</th></tr>${a.deadlines.map((d) => `<tr class="fr-row" data-jur-case="${d.case_id}">
+          <td>${brDate(d.due_date)}</td><td>${esc(d.title)}</td><td><b>${esc(d.case_code)}</b> <small>${esc(d.case_display || '')}</small><br><small class="muted">${esc(d.subject)}</small></td><td>${esc(d.responsible_name || '—')}</td>
+          <td>${d.due_date < a.today ? tag('vencido', 'Vencido') : d.due_date <= addDaysIso(a.today, a.alert_days) ? tag('vencendo', `Em até ${a.alert_days} dias`) : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum prazo em aberto.</p>'}
+        <h4 class="dash-h">📅 Audiências agendadas</h4>
+        ${a.hearings.length ? `<table class="table com-table"><tr><th>Data</th><th>Tipo</th><th>Processo</th><th>Local / link</th><th>Alerta</th></tr>${a.hearings.map((h) => `<tr class="fr-row" data-jur-case="${h.case_id}">
+          <td>${brDate(h.date)} ${esc(h.time || '')}</td><td>${esc(h.kind_label)}</td><td><b>${esc(h.case_code)}</b> <small>${esc(h.case_display || '')}</small></td><td><small>${esc(h.place || '')}${h.link ? ' · tem link' : ''}</small></td>
+          <td>${h.past ? tag('vencido', 'Passou: registre o resultado') : h.date <= addDaysIso(a.today, a.alert_days) ? tag('vencendo', `Em até ${a.alert_days} dias`) : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma audiência agendada.</p>'}`;
+    } catch (err) { el('jurAgenda').innerHTML = `<p>${esc(err.message)}</p>`; }
+  }
+  const addDaysIso = (iso, n) => { const dt = new Date(`${iso}T12:00:00Z`); dt.setUTCDate(dt.getUTCDate() + n); return dt.toISOString().slice(0, 10); };
+
+  // ======================================================== custos
+  async function renderCosts() {
+    el('jurCustos').innerHTML = `<div class="rep-filters"><label>Situação <select id="jurCSt"><option value="registrado">Registrados</option><option value="cancelado">Cancelados</option><option value="todos">Todos</option></select></label></div><div id="jurCBox"><p class="muted">Carregando…</p></div>`;
+    const load = async () => {
+      try {
+        const r = await api(`/api/juridico/custos?status=${$('#jurCSt').value}`);
+        $('#jurCBox').innerHTML = `<p>A pagar: <b>${brl(r.totals.pagar_cents)}</b> · a receber: <b>${brl(r.totals.receber_cents)}</b></p>
+          ${r.list.length ? `<table class="table com-table"><tr><th>Data</th><th>Processo</th><th>Tipo</th><th>Direção</th><th>Valor</th><th>Financeiro</th></tr>${r.list.map((x) => `<tr class="fr-row${x.status === 'cancelado' ? ' inactive' : ''}" data-jur-case="${x.case_id}">
+            <td>${brDate(x.date)}</td><td><b>${esc(x.case_code)}</b><br><small class="muted">${esc(x.subject)}</small></td><td>${esc(x.kind_label)}${x.description ? `<br><small class="muted">${esc(x.description)}</small>` : ''}</td>
+            <td>${x.direction === 'pagar' ? 'a pagar' : 'a receber'}</td><td>${brl(x.amount_cents)}</td><td>${x.fin_entry_id ? `nº ${x.fin_entry_id} (${esc(x.fin_status || '')})` : '—'}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum custo.</p>'}`;
+      } catch (err) { $('#jurCBox').textContent = err.message; }
+    };
+    $('#jurCSt').onchange = load; load();
+  }
+
+  // ======================================================== modelos
+  async function renderTemplates() {
+    const m = jr.meta;
+    el('jurModelos').innerHTML = '<p class="muted">Carregando…</p>';
+    try {
+      const { list: tpls } = await api('/api/juridico/modelos');
+      el('jurModelos').innerHTML = `
+        ${m.can_manage ? '<p><button type="button" class="btn primary" data-jur="novo-modelo">➕ Novo modelo</button></p>' : ''}
+        ${tpls.length ? `<table class="table com-table"><tr><th>Modelo</th><th>Categoria</th><th>Atualizado</th><th></th></tr>${tpls.map((t) => `<tr><td><b>${esc(t.name)}</b></td><td>${esc(t.category || '—')}</td><td><small>${brDT(t.updated_at)}</small></td>
+          <td>${m.can_manage ? `<button type="button" class="btn small" data-jur-edtpl="${t.id}">✏️ Editar</button> <button type="button" class="btn small" data-jur-arqtpl="${t.id}">🗄️ Arquivar</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum modelo cadastrado.</p>'}
+        <div id="jurTplForm"></div>`;
+      jr.tpls = tpls;
+    } catch (err) { el('jurModelos').innerHTML = `<p>${esc(err.message)}</p>`; }
+  }
+  function tplForm(t = {}) {
+    const m = jr.meta;
+    $('#jurTplForm').innerHTML = `<form class="pt-new" id="jurTplF" novalidate>
+      <h3 style="margin:4px 0">${t.id ? '✏️ Editar modelo' : '➕ Novo modelo'}</h3>
+      <div class="rep-filters"><label style="flex:1">Nome * <input name="name" maxlength="120" required value="${esc(t.name || '')}" /></label>
+        <label>Categoria <input name="category" maxlength="60" value="${esc(t.category || '')}" placeholder="ex.: notificação, procuração" /></label></div>
+      <label>Texto * <small class="muted">("# " título, "## " subtítulo, **negrito**; linha em branco separa parágrafos)</small>
+        <textarea name="body" rows="14" maxlength="60000" style="width:100%;font-family:monospace">${esc(t.body || '')}</textarea></label>
+      <p class="pt-new-actions"><button class="btn primary">Salvar</button> ${t.id ? '' : '<button type="button" class="btn" data-jur="exemplo">Inserir exemplo neutro</button>'} <span class="muted" data-jur-msg></span></p>
+      <details><summary>Campos disponíveis (clique para inserir)</summary><p>${Object.entries(m.template_fields).map(([k, v]) => `<button type="button" class="btn small" data-jur-campo="${esc(k)}" title="${esc(v)}">{{${esc(k)}}}</button>`).join(' ')}</p></details>
+      <p class="muted small-note">Os valores vêm do processo na hora de gerar e são sempre escapados (texto puro). Campo sem valor sai como "—". O modelo de exemplo é só um ponto de partida: revise o texto com o advogado.</p>
+    </form>`;
+    const f = $('#jurTplF');
+    f.onsubmit = async (ev) => {
+      ev.preventDefault();
+      try { await api(t.id ? `/api/juridico/modelos/${t.id}` : '/api/juridico/modelos', { method: t.id ? 'PUT' : 'POST', body: Object.fromEntries(new FormData(f)) }); toast('Modelo salvo'); renderTemplates(); } catch (err) { $('[data-jur-msg]', f).textContent = err.message; }
+    };
+    f.scrollIntoView({ block: 'start' });
+  }
+
+  // ======================================================== ações
+  const reload = () => (jr.cur ? openCase(jr.cur.id) : null);
+  const act = async (fn, msg, after) => { try { const r = await fn(); if (msg) toast(msg); refreshBadge(); if (after) after(r); else reload(); } catch (err) { fail(err); } };
+
+  $('#jurDlg').addEventListener('click', (ev) => {
+    const t = ev.target;
+    const g = t.closest('[data-jur-go]'); if (g) return go(g.dataset.jurGo);
+    const cs = t.closest('[data-jur-case]'); if (cs && !t.closest('a,button')) return openCase(Number(cs.dataset.jurCase));
+    const campo = t.closest('[data-jur-campo]');
+    if (campo) { const ta = $('#jurTplF textarea'); const pos = ta.selectionStart ?? ta.value.length; const ins = `{{${campo.dataset.jurCampo}}}`; ta.value = ta.value.slice(0, pos) + ins + ta.value.slice(pos); ta.focus(); return; }
+    const st = t.closest('[data-jur-st]');
+    if (st) {
+      const s = st.dataset.jurSt; const body = { status: s };
+      if (s === 'encerrado') {
+        const outs = Object.entries(jr.meta.outcomes);
+        const pick = prompt(`Resultado (digite o número):\n${outs.map(([, v], i) => `${i + 1}. ${v}`).join('\n')}`); if (!pick) return;
+        const o = outs[Number(pick) - 1]; if (!o) return alert('Número inválido');
+        body.outcome = o[0]; body.outcome_note = prompt('Observação do resultado (opcional):') || '';
+      } else { const r = prompt(s === 'ativo' ? 'Motivo da reativação:' : 'Motivo:'); if (!r) return; body.reason = r; }
+      return act(() => api(`/api/juridico/processos/${jr.cur.id}/situacao`, { method: 'POST', body }), 'Situação alterada', (r) => { if (r.open_deadlines_warning) alert(`Atenção: este processo ainda tem ${r.open_deadlines_warning} prazo(s) em aberto. Cumpra ou cancele.`); renderCase(r); });
+    }
+    const rm = t.closest('[data-jur-rmparte]');
+    if (rm) { const reason = prompt('Retirar esta parte? Ela continua guardada no histórico. Motivo (opcional):'); if (reason === null) return; return act(() => api(`/api/juridico/partes/${rm.dataset.jurRmparte}/retirar`, { method: 'POST', body: { reason } }), 'Parte retirada'); }
+    const cu = t.closest('[data-jur-cumprir]'); if (cu) return act(() => api(`/api/juridico/prazos/${cu.dataset.jurCumprir}/cumprir`, { method: 'POST', body: {} }), 'Prazo cumprido');
+    const ro = t.closest('[data-jur-reabrir]'); if (ro) { const reason = prompt('Motivo de reabrir o prazo:'); if (!reason) return; return act(() => api(`/api/juridico/prazos/${ro.dataset.jurReabrir}/reabrir`, { method: 'POST', body: { reason } }), 'Prazo reaberto'); }
+    const cp = t.closest('[data-jur-cancprazo]'); if (cp) { const reason = prompt('Cancelar este prazo? Motivo:'); if (!reason) return; return act(() => api(`/api/juridico/prazos/${cp.dataset.jurCancprazo}/cancelar`, { method: 'POST', body: { reason } }), 'Prazo cancelado'); }
+    const au = t.closest('[data-jur-aud]');
+    if (au) {
+      const s = au.dataset.st; const body = { status: s };
+      if (s === 'redesignada') { const d = prompt('Nova data (DD/MM/AAAA):'); if (!d) return; body.date = d; const h = prompt('Nova hora (HH:MM, opcional):'); if (h) body.time = h; }
+      const note = prompt(s === 'realizada' ? 'Resultado / resumo da audiência:' : s === 'cancelada' ? 'Motivo do cancelamento:' : 'Observação (opcional):');
+      if (note === null) return; if (note) body.result_note = note;
+      return act(() => api(`/api/juridico/audiencias/${au.dataset.jurAud}`, { method: 'PUT', body }), 'Audiência atualizada');
+    }
+    const ri = t.closest('[data-jur-riscar]'); if (ri) { const reason = prompt('Riscar este andamento (lançado por engano)? Ele continua visível, riscado. Motivo:'); if (!reason) return; return act(() => api(`/api/juridico/andamentos/${ri.dataset.jurRiscar}/riscar`, { method: 'POST', body: { reason } }), 'Andamento riscado'); }
+    const cc = t.closest('[data-jur-canccusto]'); if (cc) { const reason = prompt('Cancelar este custo? Ele fica guardado. Se foi lançado no Financeiro, trate o lançamento lá. Motivo:'); if (!reason) return; return act(() => api(`/api/juridico/custos/${cc.dataset.jurCanccusto}/cancelar`, { method: 'POST', body: { reason } }), 'Custo cancelado'); }
+    const ad = t.closest('[data-jur-arqdoc]'); if (ad) { const reason = prompt('Arquivar este documento? Ele continua guardado. Motivo (opcional):'); if (reason === null) return; return act(() => api(`/api/juridico/documentos/${ad.dataset.jurArqdoc}/arquivar`, { method: 'POST', body: { reason } }), 'Documento arquivado'); }
+    const ag = t.closest('[data-jur-arqgen]'); if (ag) { if (!confirm('Arquivar este documento gerado? Ele continua guardado.')) return; return act(() => api(`/api/juridico/gerados/${ag.dataset.jurArqgen}/arquivar`, { method: 'POST', body: {} }), 'Arquivado'); }
+    const et = t.closest('[data-jur-edtpl]'); if (et) return tplForm(jr.tpls.find((x) => x.id === Number(et.dataset.jurEdtpl)));
+    const at = t.closest('[data-jur-arqtpl]'); if (at) { if (!confirm('Arquivar este modelo? Os documentos já gerados continuam guardados.')) return; return act(() => api(`/api/juridico/modelos/${at.dataset.jurArqtpl}/arquivar`, { method: 'POST', body: {} }), 'Modelo arquivado', renderTemplates); }
+    const b = t.closest('[data-jur]'); if (!b) return;
+    const a = b.dataset.jur; const c = jr.cur;
+    if (a === 'lista') return renderList();
+    if (a === 'novo') return form({});
+    if (a === 'editar') return form(c);
+    if (a === 'voltar-detalhe') return renderCase(c);
+    if (a === 'novo-modelo') return tplForm({});
+    if (a === 'exemplo') { const ta = $('#jurTplF textarea'); if (!ta.value.trim() || confirm('Trocar o texto pelo exemplo?')) { ta.value = EXEMPLO; const n = $('#jurTplF [name=name]'); if (!n.value) n.value = 'Notificação extrajudicial (exemplo)'; } return; }
+    if (a === 'previa' || a === 'gerar') {
+      const tid = $('#jurGenTpl').value; if (!tid) return alert('Escolha um modelo (cadastre na aba 📝 Modelos)');
+      if (a === 'previa') return api(`/api/juridico/processos/${c.id}/previa`, { method: 'POST', body: { template_id: tid } }).then((r) => { const p = $('#jurPrev'); p.innerHTML = r.html; p.classList.remove('hidden'); }).catch(fail);
+      const w = window.open('about:blank', '_blank');
+      return act(() => api(`/api/juridico/processos/${c.id}/gerar`, { method: 'POST', body: { template_id: tid } }), 'Documento gerado', (r) => { if (w) w.location = `/api/juridico/gerados/${r.id}`; reload(); });
+    }
+  });
+
+  $('#jurDlg').addEventListener('submit', (ev) => {
+    const f = ev.target.closest('[data-jur-form]'); if (!f) return;
+    ev.preventDefault();
+    const k = f.dataset.jurForm; const c = jr.cur;
+    const body = Object.fromEntries(new FormData(f));
+    if (k === 'parte') { delete body.link; return act(() => api(`/api/juridico/processos/${c.id}/partes`, { method: 'POST', body }), 'Parte incluída'); }
+    if (k === 'prazo') { body.criar_tarefa = f.criar_tarefa.checked ? '1' : ''; return act(() => api(`/api/juridico/processos/${c.id}/prazos`, { method: 'POST', body }), body.criar_tarefa ? 'Prazo incluído e tarefa criada' : 'Prazo incluído'); }
+    if (k === 'audiencia') return act(() => api(`/api/juridico/processos/${c.id}/audiencias`, { method: 'POST', body }), 'Audiência incluída');
+    if (k === 'andamento') return act(() => api(`/api/juridico/processos/${c.id}/andamentos`, { method: 'POST', body }), 'Andamento incluído');
+    if (k === 'documento') return act(() => api(`/api/juridico/processos/${c.id}/documentos`, { method: 'POST', body: new FormData(f) }), 'Documento incluído');
+    if (k === 'custo') {
+      if (jr.meta.decision_kinds.includes(body.kind)) {
+        if (!confirm(`${jr.meta.cost_kinds[body.kind]}: confirma que esta decisão foi tomada por uma pessoa autorizada? O sistema só registra.`)) return;
+        body.confirmo = '1';
+      }
+      return act(() => api(`/api/juridico/processos/${c.id}/custos`, { method: 'POST', body }), body.lancar_financeiro ? 'Registrado e lançado no Financeiro (em aberto)' : 'Registrado');
+    }
+  });
+
+  async function refreshBadge() {
+    try {
+      if (!state.me) return;
+      if (!jr.meta) jr.meta = await api('/api/juridico/meta');
+      const s = await api('/api/juridico/resumo');
+      $('#btnJur').classList.remove('hidden');
+      setCounts(s);
+    } catch { $('#btnJur').classList.add('hidden'); } // sem permissão: esconde o botão
+  }
+  $('#btnJur').onclick = () => open();
+  $('#jurTabs').addEventListener('click', (ev) => { const b = ev.target.closest('[data-jurpane]'); if (b) go(b.dataset.jurpane); });
+  setTimeout(refreshBadge, 4900);
+  setInterval(refreshBadge, 600000);
+  window.openJuridico = open;
+})();

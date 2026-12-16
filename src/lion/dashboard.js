@@ -26,6 +26,7 @@ import { companySummary as osSummary } from '../frota/ordens.js';
 import { companySummary as sinSummary, hasData as sinHasData } from '../frota/sinistros.js';
 import { companySummary as comprasSummary, hasData as comprasHasData } from '../compras.js';
 import { companySummary as rhSummary, hasData as rhHasData } from '../rh.js';
+import { companySummary as juridicoSummary, hasData as juridicoHasData } from '../juridico.js';
 
 const TZ = -4 * 3600;
 const DAY = 86400;
@@ -217,7 +218,7 @@ function operation(cid, r, nowS) {
     FROM suppliers WHERE company_id = @cid`);
   const logins = one(`SELECT COUNT(DISTINCT s.account_id) AS contas FROM portal_sessions s JOIN portal_accounts a ON a.id = s.account_id
     WHERE a.company_id = @cid AND s.created_at >= @from AND s.created_at < @to`);
-  let manutencao = null, google = null, frota = null, licitacoes = null, financeiro = null, tarefas = null, empresas = null, faturamento = null, contratos_vencendo = null, caixa = null, ordens_servico = null, seguros = null, compras_estoque = null, rh = null;
+  let manutencao = null, google = null, frota = null, licitacoes = null, financeiro = null, tarefas = null, empresas = null, faturamento = null, contratos_vencendo = null, caixa = null, ordens_servico = null, seguros = null, compras_estoque = null, rh = null, juridico = null;
   const hasTable = (n) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(n);
   if (cid === 1) {
     if (hasTable('maintenance_requests')) manutencao = one('SELECT COUNT(*) AS n FROM maintenance_requests WHERE created_at >= @from AND created_at < @to').n || 0;
@@ -241,9 +242,11 @@ function operation(cid, r, nowS) {
   if (hasTable('stock_items') && comprasHasData(cid)) compras_estoque = comprasSummary(cid);
   // M13: colaboradores ativos, documentos (CNH/ASO) vencendo e férias vencendo/vencidas (só quem já cadastrou colaborador)
   if (hasTable('hr_employees') && rhHasData(cid)) rh = rhSummary(cid);
+  // M14: processos ativos, prazos vencidos/vencendo em 7 dias e audiências da semana (só contadores)
+  if (hasTable('legal_cases') && juridicoHasData(cid)) juridico = juridicoSummary(cid);
   return {
     site: zeroNulls(site), tipos, cadastros: zeroNulls(cad), fornecedores: zeroNulls(forn),
-    contas_que_entraram: logins.contas || 0, manutencao, google, frota, licitacoes, financeiro, tarefas, empresas, faturamento, contratos_vencendo, caixa, ordens_servico, seguros, compras_estoque, rh,
+    contas_que_entraram: logins.contas || 0, manutencao, google, frota, licitacoes, financeiro, tarefas, empresas, faturamento, contratos_vencendo, caixa, ordens_servico, seguros, compras_estoque, rh, juridico,
   };
 }
 

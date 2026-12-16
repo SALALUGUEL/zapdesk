@@ -151,8 +151,14 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | RH | Ponto: importação de arquivo e resumo mensal de horas | ✅ | importPonto CSV/XLSX sem duplicar (une as marcações), monthSummary; test/rh.test.js; Playwright. Não é REP/AFD certificado (controle interno) |
 | RH | Ponto eletrônico certificado (REP/AFD), horas extras e banco de horas | ⬜ | fora do escopo da M13 |
 | RH | Folha de pagamento | ⬜ | fase posterior (salário, INSS, IRRF, FGTS, eSocial, holerite) |
-| Jurídico | Processos judiciais/administrativos com prazos e andamentos | ⬜ | |
-| Jurídico | Modelos de documentos jurídicos | 🟡 | só o modelo de contrato de locação |
+| Jurídico | Processos judiciais/administrativos com prazos e andamentos | ✅ | src/juridico.js (migração 051): número CNJ com dígito verificador módulo 97, tipo, polo, partes ligadas ao CRM/RH ou texto livre, empresa do grupo, tribunal/vara/comarca, advogado interno ou externo (OAB), valor da causa, risco informativo, situação com resultado, andamentos manuais (riscar sem apagar); test/juridico.test.js; Playwright |
+| Jurídico | Prazos e audiências com alerta (vencidos, 7 dias) e tarefa para o responsável | ✅ | alerts() e aba Prazos e audiências; cartão no Painel; tarefa criada/concluída com o prazo (src/tarefas.js); test/juridico.test.js; Playwright |
+| Jurídico | Custos, honorários, acordos e condenações com lançamento em aberto no Financeiro | ✅ | addCost: acordo/condenação exigem confirmação humana; fin_entries source='juridico', em aberto, exige financeiro.editar, nunca pago; test/juridico.test.js |
+| Jurídico | Documentos e peças cifrados, ligação com contrato, sinistro e multa | ✅ | DATA_DIR/juridico cifrado (backup dos arquivos), arquivar sem apagar; referências só da mesma empresa; test/juridico.test.js |
+| Jurídico | Modelos de documentos jurídicos | ✅ | legal_templates com campos {{...}} no mesmo motor do contrato (renderMarkup, valores escapados), documento gerado congelado com SHA-256 para imprimir; nada é enviado; test/juridico.test.js; Playwright |
+| Jurídico | Permissões só humanas e isolamento por empresa | ✅ | juridico.ver/juridico.gerenciar (HUMAN_ONLY; Lion bloqueado); company_id em todas as consultas; test/juridico.test.js |
+| Jurídico | Integração com tribunais (PJe, intimações, Diário Oficial) | ⛔ | não há API/credencial disponível; andamentos e prazos são lançados à mão |
+| Jurídico | Cálculo automático de prazos processuais (dias úteis, feriados forenses) | ⬜ | hoje a data do prazo é informada por quem lança |
 | Compliance/LGPD | Consentimento, relatório do titular e anonimização | ✅ | src/privacy.js, src/crm/lgpd.js |
 | Compliance/LGPD | Registro de auditoria das ações | ✅ | audit() em src/core/tenancy.js |
 | Compliance/LGPD | Matriz de riscos e políticas de retenção configuráveis | ⬜ | |

@@ -17,6 +17,7 @@
   | `sinistros` | fotos, B.O. e laudos dos sinistros e PDFs das apólices de seguro |
   | `compras` | cotações, notas fiscais (PDF/XML) e anexos de compras e estoque |
   | `rh` | documentos dos colaboradores (ASO, CNH, contratos) e anexos de atestados e afastamentos (RH) |
+  | `juridico` | peças, decisões, procurações e comprovantes dos processos (Jurídico) |
   | `media` | fotos, áudios e documentos das conversas do WhatsApp |
   - Por rodada vão até 3.000 arquivos / 1,5 GB / 25 minutos; o resto vai na rodada seguinte. Arquivo acima de 140 MB não sobe (aparece no resumo).
   - Nada é apagado no Dropbox quando some do servidor.

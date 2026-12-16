@@ -52,6 +52,7 @@
       <button class="rail-btn desk-only hidden" id="btnFat" title="Faturamento: faturas numeradas por CNPJ, recibos e notas fiscais registradas"><span class="ri">🧾</span><span class="rl">Faturamento</span><span class="rc hidden" id="fatBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnCompras" title="Compras e estoque: itens, saldos, movimentações, requisições, cotações, pedidos de compra e recebimento"><span class="ri">📦</span><span class="rl">Compras</span><span class="rc hidden" id="ceBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnRh" title="RH: colaboradores, documentos (CNH, ASO), férias, afastamentos e ponto"><span class="ri">👥</span><span class="rl">RH</span><span class="rc hidden" id="rhBadge"></span></button>
+      <button class="rail-btn desk-only hidden" id="btnJur" title="Jurídico: processos, prazos, audiências, custos, documentos e modelos"><span class="ri">⚖️</span><span class="rl">Jurídico</span><span class="rc hidden" id="jurBadge"></span></button>
       <button class="rail-btn desk-only" id="btnTask" title="Tarefas da equipe: o que fazer, de quem é, até quando"><span class="ri">📋</span><span class="rl">Tarefas</span><span class="rc hidden" id="taskBadge"></span></button>
       <button class="rail-btn desk-only admin-only" id="btnBroadcast" title="Disparos: mensagens automáticas para todos os clientes (Feliz Natal, Ano Novo...)"><span class="ri">📣</span><span class="rl">Disparos</span></button>
       <div class="rail-spacer"></div>
@@ -1090,6 +1091,19 @@
     <div id="rhFer" class="rh-pane com-pane hidden"></div>
     <div id="rhPonto" class="rh-pane com-pane hidden"></div>
   </dialog>
+  <dialog id="jurDlg" class="dlg com-dlg">
+    <header class="dlg-head"><strong>⚖️ Jurídico</strong><button class="icon" data-close>✕</button></header>
+    <nav class="tabs" id="jurTabs">
+      <button data-jurpane="jurProc" class="active">📁 Processos</button>
+      <button data-jurpane="jurAgenda">⏳ Prazos e audiências <span id="jurAgCount" class="com-pend hidden"></span></button>
+      <button data-jurpane="jurCustos">💲 Custos</button>
+      <button data-jurpane="jurModelos">📝 Modelos</button>
+    </nav>
+    <div id="jurProc" class="jur-pane com-pane"></div>
+    <div id="jurAgenda" class="jur-pane com-pane hidden"></div>
+    <div id="jurCustos" class="jur-pane com-pane hidden"></div>
+    <div id="jurModelos" class="jur-pane com-pane hidden"></div>
+  </dialog>
   <dialog id="finDlg" class="dlg com-dlg">
     <header class="dlg-head"><strong>💰 Financeiro</strong><button class="icon" data-close>✕</button></header>
     <nav class="tabs" id="finTabs">
@@ -1394,6 +1408,7 @@
   <script src="/sinistros.js"></script>
   <script src="/compras.js"></script>
   <script src="/rh.js"></script>
+  <script src="/juridico.js"></script>
   <script src="/flow-editor.js"></script>
 </body>
 </html>

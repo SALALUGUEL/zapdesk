@@ -144,6 +144,7 @@ Login por usuário e senha. Perfis: **Administrador** e **Atendente**, mais perm
 | **🧾 Faturamento** | Faturas (documento interno de cobrança) numeradas em sequência própria de cada CNPJ do grupo, recibos com numeração própria e registro das notas fiscais já emitidas (PDF/XML cifrado). A fatura pode criar a cobrança no Financeiro. A emissão eletrônica de NFS-e ainda não existe (depende do certificado e da prefeitura). Só aparece para quem tem a permissão `faturamento.ver` (docs/FATURAMENTO.md). |
 | **📦 Compras** | Estoque (itens, saldo por local, custo médio, movimentações, alerta de estoque mínimo) e compras (requisição → cotações → aprovação humana → pedido de compra → recebimento). Só aparece para quem tem permissão de estoque/compras (docs/COMPRAS-ESTOQUE.md). |
 | **👥 RH** | Colaboradores (cargo, setor, empresa empregadora, unidade, vínculo, admissão/desligamento, WhatsApp, usuário do sistema), documentos com validade (CNH, ASO), férias com aprovação humana, afastamentos/atestados/faltas e importação do ponto. CPF, salário e dados bancários só para quem gerencia o RH. Só aparece para quem tem permissão de RH (docs/RH.md). |
+| **⚖️ Jurídico** | Processos e casos (número CNJ conferido), partes do CRM/RH, audiências, prazos com alerta e tarefa, andamentos, custos (lançamento opcional e em aberto no Financeiro), documentos cifrados e modelos para gerar documentos. Sem integração com tribunais. Só aparece para quem tem permissão do Jurídico (docs/JURIDICO.md). |
 | **Disparos** | Mensagens em massa (ex.: Feliz Natal), com proteção anti-bloqueio e opção "SAIR". |
 | **Ajustes** | Abas: WhatsApp, Canal oficial, Sistema, Usuários, Respostas rápidas, Setores e robô, IA e geral, Backup, Fiscalização, Relatórios, Acessos, Chat do site, 🔔 Avisos automáticos, 🏢 Empresas e unidades, LGPD, Minha senha. Em **🏢 Empresas e unidades** ficam os CNPJs do grupo (empresa padrão, regime tributário por período, sócios, documentos societários com vencimento) e as unidades/filiais com seus funcionários (docs/EMPRESAS.md). |
 
@@ -328,6 +329,15 @@ Detalhes em docs/RH.md.
 - **Fica para depois:** folha de pagamento, eSocial e holerite.
 - **Guarda dos dados (LGPD):** os dados de RH não são anonimizados nem apagados. O prazo de guarda depende do contador e do jurídico (P-17).
 
+### 4.8.3 Jurídico (botão ⚖️)
+
+Detalhes em docs/JURIDICO.md.
+- **Processos e casos:** número CNJ conferido pelo dígito verificador (ou outro número: administrativo, AIT, notificação), tipo (cível, trabalhista, criminal, administrativo, juizado, extrajudicial, trânsito), polo da empresa, partes ligadas ao cliente do CRM, ao colaborador do RH ou em texto livre, empresa do grupo, tribunal/vara/comarca, advogado interno ou externo (OAB), valor da causa, risco **só informativo**, ligação com contrato, sinistro e multa. Situação: ativo, suspenso, arquivado, encerrado com resultado. Nada se apaga.
+- **Prazos** (com tarefa opcional para o responsável), **audiências** e **andamentos** lançados à mão. Alerta de prazos vencidos e vencendo em 7 dias e de audiências da semana (aba, botão e Painel). O sistema não calcula dias úteis.
+- **Custos e honorários:** acordo e condenação exigem confirmação humana; lançamento opcional no Financeiro **sempre em aberto** (`source = juridico`, exige `financeiro.editar`, nunca pago sozinho).
+- **Documentos** cifrados e **modelos** com campos `{{...}}` (mesmo motor do contrato, tudo escapado) que geram um documento congelado para imprimir. **Nada é enviado automaticamente.**
+- **Sem integração com tribunais** (PJe e outros): não há API disponível.
+
 ### 4.9 Automações (🔔 Ajustes › Avisos automáticos)
 
 - **Regras gerais:**
@@ -412,8 +422,10 @@ Detalhes em docs/RH.md.
 | RH (ver): lista de colaboradores sem dados sensíveis, férias e afastamentos | Admin e quem for marcado (só pessoas, nunca robô) |
 | RH (gerenciar): CPF, salário, dados bancários, documentos, admissão/desligamento, programar férias, afastamentos, ponto | Admin e quem for marcado (só pessoas, nunca robô) |
 | Aprova férias | Admin e quem for marcado (só pessoas, nunca robô) |
+| Jurídico (ver): processos, prazos, audiências, custos, documentos e modelos | Admin e quem for marcado (só pessoas, nunca robô) |
+| Jurídico (gerenciar): cadastrar e alterar processos, prazos, custos (acordos e condenações), documentos e modelos | Admin e quem for marcado (só pessoas, nunca robô) |
 
-O robô (Lion) **nunca** aprova reserva, nunca emite contrato, nunca aprova orçamento de manutenção, nunca decide nada em sinistros, nunca aprova compra nem movimenta estoque, nunca vê dados de colaboradores nem aprova férias e nunca mexe em licitação ou financeiro.
+O robô (Lion) **nunca** aprova reserva, nunca emite contrato, nunca aprova orçamento de manutenção, nunca decide nada em sinistros, nunca aprova compra nem movimenta estoque, nunca vê dados de colaboradores nem aprova férias, nunca vê processos do Jurídico e nunca mexe em licitação ou financeiro.
 
 ---
 
