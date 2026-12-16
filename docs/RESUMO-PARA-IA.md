@@ -188,7 +188,7 @@ Login por usuário e senha. Perfis: **Administrador** e **Atendente**, mais perm
 2. **Pedido de reserva:** criado pelo atendente, pelo Lion ou pelo site.
 3. **Aprovação humana obrigatória:** só quem tem a permissão "Aprova reservas". É preciso justificar, e o valor fica congelado. A disponibilidade é conferida por categoria.
 4. **Pagamento:** o funcionário libera o link de pagamento, e só a confirmação do gateway confirma a reserva. Comprovante enviado pelo cliente não confirma nada. A aprovação vence no prazo da proposta (padrão 48 h).
-5. **Contrato:** emitido a partir da reserva aprovada, com texto congelado. O aceite é eletrônico por link (o cliente confirma o CPF) ou por papel assinado.
+5. **Contrato:** emitido a partir da reserva aprovada, com texto congelado. O aceite é eletrônico por link (o cliente confirma o CPF) ou por papel assinado. Numeração configurável: padrão SAL número-base/renovação (3218/1, 3218/2…; renovação é contrato novo, não aditivo).
 6. **📊 Painel do gestor:**
    - Vendas, contratos, CRM e atendimento.
    - "Site e operação": solicitações atrasadas, pré-cadastros, pedidos de acesso, fornecedores em análise, avaliações no Google.
@@ -372,6 +372,14 @@ O robô (Lion) **nunca** aprova reserva, nunca emite contrato e nunca mexe em li
 - Preencher o custo fixo mensal dos carros e o valor das locações, para a rentabilidade ficar real.
 
 ---
+
+## 8.1 GESTÃO DO PROJETO
+
+A evolução para a Plataforma SAL é controlada na pasta `sal/` do repositório:
+- `LEIA-ME-PRIMEIRO.md`;
+- `CATALOGO-MODULOS.md` (status de cada funcionalidade e a base do percentual);
+- `MISSOES.md`, `PENDENCIAS.md`, `PUBLICACAO.md` (janelas de publicação no horário de Cuiabá);
+- `relatorios/` (um relatório a cada 2 dias).
 
 ## 9. COMO VOCÊ (IA) DEVE TRABALHAR COMIGO DAQUI EM DIANTE
 

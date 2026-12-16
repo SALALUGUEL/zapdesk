@@ -53,8 +53,10 @@ export function contractsRouter({ auth, sendText, recordOutgoing }) {
   r.get('/meta', auth, ver, wrap((req) => ({
     status: k.CONTRACT_STATUS, fields: k.FIELDS, company: k.contractCompany(cid(req)), template: k.getTemplate(cid(req)),
     versions: k.listTemplateVersions(cid(req)), default_template: k.DEFAULT_TEMPLATE,
-    rules: k.contractRules(cid(req)), rule_defs: k.RULES,
+    rules: k.contractRules(cid(req)), rule_defs: k.RULES, numbering: k.numberingConfig(cid(req)),
   })));
+  r.put('/numbering', auth, wrap((req) => k.saveNumbering(cid(req), actor(req), req.body || {})));
+  r.get('/renewals/:reservationId', auth, ver, wrap((req) => ({ list: k.renewalCandidates(cid(req), req.params.reservationId) })));
   r.put('/rules', auth, wrap((req) => k.saveContractRules(cid(req), actor(req), req.body || {})));
   r.put('/company', auth, wrap((req) => k.saveContractCompany(cid(req), actor(req), req.body || {})));
   r.put('/template', auth, wrap((req) => k.saveTemplate(cid(req), actor(req), req.body?.body, req.body?.note)));
@@ -74,8 +76,9 @@ export function contractsRouter({ auth, sendText, recordOutgoing }) {
   r.get('/', auth, ver, wrap((req) => ({
     list: k.listContracts(cid(req), { reservation_id: req.query.reservation_id ? Number(req.query.reservation_id) : null, status: String(req.query.status || ''), q: String(req.query.q || '') }),
   })));
-  r.post('/', auth, wrap((req) => k.issueContract(cid(req), actor(req), req.body?.reservation_id, { override_reason: req.body?.override_reason })));
+  r.post('/', auth, wrap((req) => k.issueContract(cid(req), actor(req), req.body?.reservation_id, { override_reason: req.body?.override_reason, renews_contract_id: req.body?.renews_contract_id ? Number(req.body.renews_contract_id) : null })));
   r.get('/:id', auth, ver, wrap((req) => k.contractDetail(cid(req), req.params.id)));
+  r.get('/:id/series', auth, ver, wrap((req) => ({ list: k.contractSeries(cid(req), req.params.id) })));
 
   // Página para ler/imprimir (Imprimir → Salvar como PDF)
   r.get('/:id/print', auth, ver, (req, res) => {

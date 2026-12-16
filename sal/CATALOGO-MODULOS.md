@@ -1,0 +1,139 @@
+# Catálogo de módulos e funcionalidades — Plataforma SAL
+
+Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado do escopo original ainda **não está no repositório** (ver `PENDENCIAS.md`, P-01). Quando chegar, cada módulo abaixo recebe as funcionalidades que faltarem.
+
+## Como ler e como o percentual é calculado
+
+- Cada linha de tabela é **uma funcionalidade verificável**.
+- Status:
+  - `✅` = pronta, testada e com evidência no código.
+  - `🟡` = parcial.
+  - `⬜` = falta.
+  - `⛔` = depende de terceiro, credencial ou decisão (ver PENDENCIAS).
+- Peso no percentual:
+  - ✅ = 1
+  - 🟡 = 0,5
+  - ⬜ ou ⛔ = 0
+- Percentual do módulo = soma dos pesos ÷ número de funcionalidades.
+- Percentual geral = soma de todos os pesos ÷ total de funcionalidades.
+- Quem calcula é o script `node sal/infra/progresso.mjs`. **Nada de percentual "no olho".**
+- Toda mudança de status precisa citar uma evidência: arquivo, teste ou commit.
+
+| Módulo | Funcionalidade | Status | Evidência / observação |
+|---|---|---|---|
+| Governança | Pasta do projeto, LEIA-ME, missões e pendências | ✅ | sal/ |
+| Governança | Relatório automático a cada 2 dias | ✅ | sal/relatorios/, tarefa agendada |
+| Governança | Integração contínua (testes em todo push) | 🟡 | .github/workflows/testes.yml (depende da permissão de workflow no GitHub); testes já rodam no build do Docker |
+| Governança | Janela de publicação (horário de Cuiabá) com verificação | ✅ | sal/infra/janela-publicacao.mjs |
+| Governança | Painel da diretoria (indicadores consolidados) | 🟡 | src/lion/dashboard.js (Painel do gestor) |
+| Governança | Aprovação em alçadas (diretoria/controladoria) | ⬜ | |
+| Societário | Cadastro das empresas do grupo (CNPJs, sócios, quadro societário) | ⬜ | tabela companies existe, mas sem dados societários |
+| Societário | Documentos societários com vencimentos (contrato social, procurações, alvarás) | ⬜ | |
+| Multiempresa | Isolamento de dados por empresa (company_id) | ✅ | src/core/tenancy.js; todas as rotas usam companyOf |
+| Multiempresa | Filiais/unidades e escopo de dados por unidade | 🟡 | frota tem filial (texto); falta a entidade unidade e as permissões por unidade |
+| Multiempresa | Teste automatizado de isolamento entre empresas | 🟡 | testes cobrem por módulo; falta uma suíte única |
+| Multiempresa | Troca de empresa ativa pelo usuário (multi-CNPJ) | ⬜ | |
+| CRM | Cadastro único PF/PJ por CPF/CNPJ | ✅ | src/crm/customers.js |
+| CRM | Funil de vendas (leads) e lembretes | ✅ | src/crm |
+| CRM | Condutores adicionais | ✅ | customer_drivers |
+| CRM | Documentos do cliente com aprovação (LION DOCS) | ✅ | src/crm/documents.js |
+| CRM | Histórico 360º (conversas, reservas, contratos, financeiro, multas) | 🟡 | partes em telas separadas |
+| CRM | Segmentação e campanhas | 🟡 | Disparos (src/broadcast.js) sem segmentação por CRM |
+| Atendimento | WhatsApp multiatendente com filas, setores e protocolos | ✅ | src/chats.js, src/bot.js |
+| Atendimento | IA: sugerir/resumir resposta | ✅ | src/ai.js |
+| Atendimento | Fiscalização da qualidade e relatórios | ✅ | src/supervisor.js, src/reports.js |
+| Atendimento | Chat do site | 🟡 | existe (src/webchat.js); não está embutido no site |
+| Atendimento | WhatsApp API oficial | ⛔ | estrutura "Canal oficial" existe; falta conta/credencial Meta |
+| Comercial | Cotação pela tabela de preços | ✅ | src/lion/pricing.js |
+| Comercial | Pedido de reserva com aprovação humana | ✅ | src/lion/reservations.js |
+| Comercial | Lion cotando no WhatsApp | ✅ | src/lion/agent.js (desligado por padrão) |
+| Comercial | Disponibilidade por categoria | ✅ | migração 013 |
+| Comercial | Reserva online pelo site com pagamento | 🟡 | site abre WhatsApp; pagamento depende de gateway |
+| Comercial | Check-out/check-in de locação ligados à reserva | 🟡 | frota registra saída/devolução, sem vínculo obrigatório com a reserva |
+| Contratos | Emissão com texto congelado e hash | ✅ | src/contracts/store.js |
+| Contratos | Aceite eletrônico por link e upload do contrato assinado em papel | ✅ | test/contracts.test.js |
+| Contratos | Numeração base/renovação (3218/1, 3218/2) | ✅ | migração 038; test/contratos-numeracao.test.js |
+| Contratos | Renovação ≠ aditivo: aditivo contratual como documento próprio | ⬜ | |
+| Contratos | Alerta de contratos a vencer e fluxo de renovação | ⬜ | |
+| Contratos | Assinatura digital (Clicksign) | ⛔ | falta conta/token Clicksign |
+| Contratos | Continuação da numeração do LOCAVIA por CNPJ | ⛔ | modo base pronto; falta o último número de cada CNPJ (P-04) |
+| Frota | Cadastro de veículos, situação e filial | ✅ | src/frota/store.js |
+| Frota | Com quem está o carro (saída/devolução) | ✅ | fleet_uses |
+| Frota | Pendências e agenda (revisão, IPVA, licenciamento, seguro) | ✅ | src/frota |
+| Frota | Importação de planilha | ✅ | src/frota |
+| Frota | Rentabilidade por carro | ✅ | src/frota/rentabilidade.js |
+| Patrimônio | Ativos não veiculares, depreciação e baixa/venda | ⬜ | |
+| Manutenção | Lançamento de manutenção com custo e próxima revisão | ✅ | src/frota |
+| Manutenção | Agendamento pelo robô (MNT-) | ✅ | src/manutencao.js |
+| Manutenção | Ordem de serviço com oficina, orçamento e aprovação | ⬜ | |
+| Manutenção | Assistência 24h (fluxo de atendimento) | 🟡 | solicitação do site com prazo de 2 h; sem despacho/guincho |
+| Vistoria | Vistoria com fotos, comparação e envio ao cliente | ✅ | src/frota (migração 033) |
+| Compras | Pedido de compra, cotação de fornecedores e aprovação | ⬜ | |
+| Estoque | Itens, entradas e saídas, estoque mínimo | ⬜ | |
+| Fornecedores | Cadastro, análise, aprovação e bloqueio | ✅ | src/portal |
+| Fornecedores | Portal do fornecedor (pedidos, documentos, financeiro) | ✅ | site Minha conta |
+| Fornecedores | Avaliação de fornecedores | ⬜ | |
+| Multas | Lançamento, identificação do condutor e prazo | ✅ | migração 032 |
+| Multas | Repasse ao cliente | ✅ | src/frota |
+| Multas | Consulta automática SENATRAN/DETRAN | ⛔ | depende de credencial/convênio |
+| Sinistros | Registro de sinistro com fotos, B.O., franquia e andamento | ⬜ | hoje só existe "Avaria" como solicitação |
+| Seguros | Apólices, vigência, coberturas e acionamentos | 🟡 | só o vencimento do seguro no veículo |
+| Licitações | Funil de licitações | ✅ | src/licitacoes |
+| Licitações | Contratos públicos, aditivos, reajustes, notas e atraso | ✅ | src/licitacoes |
+| Licitações | Certidões com validade | ✅ | src/licitacoes |
+| Financeiro | Cobranças e pagamentos por CPF/CNPJ | ✅ | src/financeiro.js |
+| Financeiro | Importação de planilha | ✅ | src/financeiro.js |
+| Financeiro | Lembrete automático de cobrança | ✅ | src/avisos.js |
+| Financeiro | Financeiro do cliente/fornecedor no site | ✅ | portal /me/finance |
+| Financeiro | Contas bancárias, caixa e conciliação | ⬜ | |
+| Financeiro | Fluxo de caixa projetado | ⬜ | |
+| Financeiro | Pix/boleto com baixa automática | ⛔ | depende da escolha do gateway/banco (P-05) |
+| Faturamento | Fatura interna com numeração própria por CNPJ | ⬜ | |
+| Faturamento | Recibo separado de fatura e de nota fiscal | ⬜ | |
+| Faturamento | Migração da sequência de faturas do LOCAVIA | ⛔ | falta o inventário (P-04) |
+| Contabilidade | Plano de contas e lançamentos contábeis | ⬜ | |
+| Contabilidade | DRE e balancete | ⬜ | |
+| Contabilidade | Exportação para o contador | ⬜ | |
+| Fiscal | Regime tributário por CNPJ e período (Simples, Presumido, Real) | ⬜ | |
+| Fiscal | Transição IBS/CBS | ⬜ | |
+| Fiscal | Emissão de NFS-e | ⛔ | depende da prefeitura e do certificado digital |
+| RH | Cadastro de colaboradores e documentos | 🟡 | existem usuários do sistema; falta o cadastro de RH |
+| RH | Férias, ponto e afastamentos | ⬜ | |
+| RH | Folha de pagamento | ⬜ | |
+| Jurídico | Processos judiciais/administrativos com prazos e andamentos | ⬜ | |
+| Jurídico | Modelos de documentos jurídicos | 🟡 | só o modelo de contrato de locação |
+| Compliance/LGPD | Consentimento, relatório do titular e anonimização | ✅ | src/privacy.js, src/crm/lgpd.js |
+| Compliance/LGPD | Registro de auditoria das ações | ✅ | audit() em src/core/tenancy.js |
+| Compliance/LGPD | Matriz de riscos e políticas de retenção configuráveis | ⬜ | |
+| Tecnologia/Segurança | Login com bloqueio por tentativas e sessões | ✅ | src/core/sessions.js |
+| Tecnologia/Segurança | Permissões por função e por pessoa | ✅ | src/core/permissions.js |
+| Tecnologia/Segurança | Permissões por setor e unidade | ⬜ | |
+| Tecnologia/Segurança | Criptografia de documentos e segredos | ✅ | src/crm/documents.js, src/core/segredos.js |
+| Tecnologia/Segurança | Backup do banco e dos arquivos com chaves de recuperação | ✅ | src/backup.js, src/backup-arquivos.js |
+| Tecnologia/Segurança | Autenticação em dois fatores para a equipe | ⬜ | |
+| Tarefas e setores | Tarefas internas com responsável, prazo e setor | ⬜ | |
+| Tarefas e setores | Chat interno da equipe | ✅ | src/team.js |
+| Marketing | Disparos em massa com opt-out | ✅ | src/broadcast.js |
+| Marketing | Avaliação no Google pós-atendimento | ✅ | src/avaliacao.js |
+| Marketing | Site institucional | ✅ | site-aluguenasal/ |
+| Marketing | Campanhas/cupons e origem dos leads | ⬜ | |
+| Planejamento | Orçamento anual por centro de custo e realizado × orçado | ⬜ | |
+| BI | Painel do gestor com indicadores de várias áreas | ✅ | src/lion/dashboard.js |
+| BI | Relatórios exportáveis por período (CSV/XLSX) | 🟡 | atendimento tem relatórios; outros módulos não |
+| Precificação | Tabela de preços (categorias, km, proteções, adicionais) | ✅ | src/lion/catalog.js |
+| Precificação | Preços sugeridos | ✅ | src/lion/suggested-prices.js |
+| Precificação | Precificação por custo do carro/rentabilidade e sazonalidade | ⬜ | |
+| Rastreamento | Integração com a API de rastreamento contratada | ⛔ | falta saber o fornecedor e a credencial (P-06) |
+| Combustível/Pedágio | Lançamento de abastecimentos e pedágios por placa | ⬜ | |
+| Logística | Agenda de entrega/retirada de veículos com motorista | ⬜ | |
+| Qualidade/Treinamento | Trilhas de treinamento e registro de capacitação | ⬜ | |
+| Marketplace/Franquias | Arquitetura de licenciamento (multiempresa comercializável) | 🟡 | multiempresa existe; falta o cadastro de licenciados e os planos |
+| Central de integrações | Tela única de integrações (status, credenciais e logs) | 🟡 | Dropbox, WhatsApp e e-mail ficam em telas separadas |
+| SAL DOCS | Documentos criptografados com aprovação e Dropbox | ✅ | LION DOCS + pastas do Dropbox |
+| SAL CONNECT | Hub de mensagens (WhatsApp, site, e-mail) | 🟡 | WhatsApp e chat do site; e-mail só para enviar |
+| SAL CLIENT | Portal do cliente (pedidos, documentos, financeiro) | ✅ | site Minha conta |
+| SAL FLEET CLIENT | Portal da empresa cliente de frota (veículos, condutores, multas, faturas) | ⬜ | |
+| SAL DRIVER | App/portal do motorista (checklist, ocorrências) | ⬜ | |
+| SAL OWNER | Portal do proprietário/investidor do veículo | ⬜ | |
+| SAL PARTNER | Portal do fornecedor/parceiro | ✅ | site Minha conta (fornecedor) |
+| SAL EXECUTIVE | Visão executiva no celular | 🟡 | Painel do gestor (responsivo) e resumo diário no WhatsApp |

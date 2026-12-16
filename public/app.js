@@ -3317,7 +3317,7 @@ async function loadResvContract(d) {
   const okStatus = ['aprovada', 'aguardando_pagamento', 'confirmada'].includes(d.status);
   box.innerHTML = `<b>📄 Contrato</b>
     ${list.map((k) => `<div class="ct-item${k.status === 'cancelado' ? ' ct-old' : ''}">
-      <div><b>${esc(k.number)}</b> ${ctChip(k)} <small class="muted">${fmtDT2(k.created_at)}</small></div>
+      <div><b>${esc(k.number)}</b> ${ctChip(k)} <small class="muted">${fmtDT2(k.created_at)}</small>${k.renewal_seq > 1 ? ` <small class="muted">· renovação nº ${k.renewal_seq - 1} do contrato ${esc(k.base_number)}</small>` : ''}</div>
       ${k.pending?.length ? `<small class="muted">Emitido com pendências: ${esc(k.pending.join('; '))}</small>` : ''}
       ${k.status === 'aceito' ? `<small>Aceito em ${fmtDT2(k.accepted_at)} · ${esc(k.accepted_doc || '')}</small>` : ''}
       ${k.status === 'cancelado' ? `<small class="muted">Motivo: ${esc(k.cancel_reason || '')}</small>` : ''}
@@ -3344,7 +3344,19 @@ async function loadResvContract(d) {
       override_reason = prompt(`Pendências:\n\n• ${pre.pending.join('\n• ')}\n\nPara emitir mesmo assim, escreva a justificativa (fica registrada com seu nome):`);
       if (!override_reason) return;
     } else if (!confirm(`Emitir o contrato da reserva ${d.code}?\nO texto fica congelado depois de emitido.`)) return;
-    try { const k = await api('/api/contracts', { method: 'POST', body: { reservation_id: d.id, override_reason } }); toast(`Contrato ${k.number} emitido`); loadResvContract(d); }
+    // Renovação (não é aditivo): novo contrato com o mesmo número-base e o próximo sufixo (3218/1 → 3218/2)
+    let renews_contract_id = null;
+    try {
+      const { list: ren } = await api(`/api/contracts/renewals/${d.id}`);
+      if (ren.length) {
+        const pick = prompt(`Este contrato é RENOVAÇÃO de um contrato anterior do cliente?\n\n0 — Não, é um contrato novo\n${ren.map((x, i) => `${i + 1} — Renovar ${x.number} (reserva ${x.reservation_code}, ${x.status_label.toLowerCase()})`).join('\n')}\n\nDigite o número da opção:`, '0');
+        if (pick === null) return;
+        const i = Number(pick);
+        if (!Number.isInteger(i) || i < 0 || i > ren.length) return alert('Opção inválida');
+        if (i > 0) renews_contract_id = ren[i - 1].id;
+      }
+    } catch (err) { return alert(err.message); }
+    try { const k = await api('/api/contracts', { method: 'POST', body: { reservation_id: d.id, override_reason, renews_contract_id } }); toast(`Contrato ${k.number} emitido`); loadResvContract(d); }
     catch (err) { alert(err.message); }
   });
   box.querySelectorAll('[data-ct-open]').forEach((b) => b.onclick = () => ctOpen(b.dataset.ctOpen));
@@ -3414,6 +3426,12 @@ async function renderContracts() {
       <label class="bc-field">Site <input name="site" maxlength="120" value="${esc(c.site)}"></label>
       <label class="bc-field">Foro (cidade/UF) <input name="foro" maxlength="80" value="${esc(c.foro)}" placeholder="Cuiabá/MT"></label>
       <div class="bc-actions"><button class="btn primary">💾 Salvar dados da empresa</button></div></form>
+      <form id="ctNumbering" class="com-col" style="max-width:640px;margin-top:18px">
+      <h4>Numeração dos contratos</h4>
+      <p class="muted small-note">Padrão SAL: número-base com sufixo de renovação (<b>3218/1</b>, depois <b>3218/2</b>, <b>3218/3</b>…). A renovação é um contrato novo para um novo período — não é aditivo. Informe o próximo número para continuar a sequência do sistema anterior.</p>
+      <label class="bc-field">Formato <select name="mode"><option value="ct">CT-AAAA-00001 (atual)</option><option value="base">Número-base/renovação (3218/1)</option></select></label>
+      <label class="bc-field">Próximo número-base <input name="next_base" inputmode="numeric" maxlength="9" value="${esc(meta.numbering.next_base || meta.numbering.suggested_next || '')}" placeholder="ex.: 3219"></label>
+      <div class="bc-actions"><button class="btn primary">💾 Salvar numeração</button></div></form>
       <form id="ctRules" class="com-col" style="max-width:640px;margin-top:18px">
       <h4>Regras e valores do contrato</h4>
       <p class="muted small-note">Estes valores entram no texto do contrato (caução, combustível, limpeza, multas…). Os sugeridos são comuns no mercado: ajuste para a realidade da empresa. Contratos já emitidos não mudam.</p>
@@ -3429,6 +3447,12 @@ async function renderContracts() {
         if (r.kind === 'money' && !Number.isFinite(body[key])) return alert(`Valor inválido: ${r.label}`);
       }
       try { await api('/api/contracts/rules', { method: 'PUT', body }); toast('Regras e valores salvos'); } catch (err) { alert(err.message); }
+    };
+    $('#ctNumbering').elements.mode.value = meta.numbering.mode;
+    $('#ctNumbering').onsubmit = async (e) => {
+      e.preventDefault();
+      if (!isAdmin) return alert('Apenas administradores');
+      try { const n = await api('/api/contracts/numbering', { method: 'PUT', body: Object.fromEntries(new FormData(e.target)) }); toast(n.mode === 'base' ? `Próximo contrato: ${n.next_base}/1` : 'Numeração salva'); } catch (err) { alert(err.message); }
     };
     $('#ctCompany').onsubmit = async (e) => {
       e.preventDefault();

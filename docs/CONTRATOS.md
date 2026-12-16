@@ -100,3 +100,19 @@ Na anonimização de um cliente:
 ## Variáveis de ambiente
 - Os dados da SAL (razão social, CNPJ, endereço, telefone, e-mail, site e foro) são preenchidos automaticamente na atualização (migração `010_sal_dados_contrato`), só nos campos vazios. Podem ser alterados no painel.
 - `PUBLIC_URL` (opcional): endereço público do painel usado nos links, por exemplo `https://atendimento.exemplo.com.br`. Sem ela, o sistema usa o endereço do próprio pedido.
+
+## Numeração e renovação (padrão SAL)
+
+Fica em **Comercial › Contratos › Dados da empresa e valores › Numeração dos contratos** (só o administrador muda).
+
+- **CT-AAAA-00001:** formato antigo, que continua como padrão.
+- **Número-base/renovação:** o primeiro contrato de uma locação sai como `3218/1`. Cada renovação é um **contrato novo** (novo período, nova reserva) com a mesma base e o próximo sufixo: `3218/2`, `3218/3`…
+  - Renovação **não é aditivo contratual**: o aditivo altera o contrato vigente e será um documento próprio.
+- "Próximo número-base": para continuar a sequência do sistema anterior. Não aceita número já usado.
+- Ao emitir, se o cliente tiver contrato **aceito ou assinado**, o sistema pergunta se é renovação. Só o último contrato de cada série pode ser renovado.
+- O modelo de contrato pode usar `{{contrato.renova}}` (número do contrato renovado).
+- API:
+  - `PUT /api/contracts/numbering` `{mode: 'ct'|'base', next_base}`
+  - `GET /api/contracts/renewals/:reservationId`
+  - `POST /api/contracts` com `renews_contract_id`
+  - `GET /api/contracts/:id/series`

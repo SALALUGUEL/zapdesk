@@ -168,7 +168,7 @@ const ruleText = (k, v) => (RULES[k].kind === 'money' ? brl(Number(v) || 0) : St
 // ---------- modelo ----------
 /** Campos que o modelo pode usar. */
 export const FIELDS = {
-  'contrato.numero': 'Número do contrato', 'contrato.data': 'Data de emissão',
+  'contrato.numero': 'Número do contrato', 'contrato.renova': 'Contrato renovado (nº anterior)', 'contrato.data': 'Data de emissão',
   'empresa.razao': 'Razão social da locadora', 'empresa.cnpj': 'CNPJ da locadora', 'empresa.endereco': 'Endereço da locadora', 'empresa.telefone': 'Telefone da locadora', 'empresa.email': 'E-mail da locadora', 'empresa.site': 'Site da locadora', 'empresa.foro': 'Foro (cidade/UF)',
   'cliente.nome': 'Nome / razão social do cliente', 'cliente.documento': 'CPF/CNPJ do cliente', 'cliente.tipo_documento': '"CPF" ou "CNPJ"', 'cliente.endereco': 'Endereço do cliente',
   'cliente.telefone': 'Telefone do cliente', 'cliente.email': 'E-mail do cliente', 'cliente.cnh': 'CNH (número, categoria, validade)', 'cliente.representante': 'Representante legal (PJ)',
@@ -325,7 +325,7 @@ function fieldValues(data) {
   const pl = data.protecao_plano || {};
   const rules = { ...Object.fromEntries(Object.entries(RULES).map(([key, r]) => [key, r.def])), ...(data.regras || {}) };
   return {
-    'contrato.numero': k.numero, 'contrato.data': fmtDate(k.emitido_em),
+    'contrato.numero': k.numero, 'contrato.renova': k.renova || '', 'contrato.data': fmtDate(k.emitido_em),
     'empresa.razao': e.razao, 'empresa.cnpj': fmtDoc(e.cnpj), 'empresa.endereco': e.endereco, 'empresa.telefone': e.telefone, 'empresa.email': e.email, 'empresa.site': e.site, 'empresa.foro': e.foro,
     'cliente.nome': c.name, 'cliente.documento': fmtDoc(c.doc), 'cliente.tipo_documento': digits(c.doc).length === 14 ? 'CNPJ' : 'CPF',
     'cliente.endereco': addr, 'cliente.telefone': fmtPhone(c.phone), 'cliente.email': c.email,
@@ -381,10 +381,79 @@ function humanOnly(actor) {
   if (actor?.type !== 'user') throw new PermissionError('Somente um funcionário pode emitir ou cancelar contratos.');
   requirePerm(actor, 'contratos.emitir', 'Você não tem permissão para emitir contratos.');
 }
-function nextNumber(companyId) {
+// ---------- numeração (038) ----------
+// Padrão SAL: número-base + sufixo de renovação (3218/1, 3218/2, 3218/3…). Renovação NÃO é aditivo:
+// é um contrato novo (novo período/reserva) que herda o número-base do contrato renovado.
+// Modo "ct" (padrão antigo, CT-AAAA-00001) continua valendo enquanto o administrador não ligar o modo "base".
+migration('038_contratos_numeracao', (d) => {
+  const cols = d.prepare('PRAGMA table_info(contracts)').all().map((c) => c.name);
+  if (!cols.includes('base_number')) d.exec('ALTER TABLE contracts ADD COLUMN base_number TEXT');
+  if (!cols.includes('renewal_seq')) d.exec('ALTER TABLE contracts ADD COLUMN renewal_seq INTEGER');
+  if (!cols.includes('renews_contract_id')) d.exec('ALTER TABLE contracts ADD COLUMN renews_contract_id INTEGER');
+  d.exec("UPDATE contracts SET base_number = number, renewal_seq = 1 WHERE base_number IS NULL");
+  d.exec('CREATE INDEX IF NOT EXISTS idx_contracts_base ON contracts(company_id, base_number)');
+});
+export function numberingConfig(companyId) {
+  const mode = companySetting(companyId, 'contract_numbering', 'ct') === 'base' ? 'base' : 'ct';
+  const next = Number(companySetting(companyId, 'contract_next_base', '')) || null;
+  return { mode, next_base: next, suggested_next: suggestNextBase(companyId) };
+}
+function suggestNextBase(companyId) {
+  const rows = db.prepare("SELECT base_number FROM contracts WHERE company_id = ? AND base_number GLOB '[0-9]*'").all(companyId);
+  const max = rows.reduce((m, r) => Math.max(m, Number(r.base_number) || 0), 0);
+  return max ? max + 1 : null;
+}
+export function saveNumbering(companyId, actor, b = {}) {
+  if (actor?.type !== 'user' || actor.user.role !== 'admin') throw new PermissionError('Apenas administradores');
+  const mode = b.mode === 'base' ? 'base' : 'ct';
+  let next = b.next_base === '' || b.next_base == null ? null : Number(String(b.next_base).replace(/\D/g, ''));
+  if (mode === 'base') {
+    if (!Number.isInteger(next) || next < 1 || next > 99999999) throw new ValidationError('NUMERO_INVALIDO', 'Informe o próximo número-base de contrato (ex.: 3219)');
+    const used = suggestNextBase(companyId);
+    if (used && next < used) throw new ValidationError('NUMERO_JA_USADO', `O número ${next} já foi usado. O próximo livre é ${used} ou maior.`);
+  }
+  setCompanySetting(companyId, 'contract_numbering', mode);
+  if (next) setCompanySetting(companyId, 'contract_next_base', String(next));
+  audit(companyId, { type: 'user', id: actor.user.id }, 'contrato.numeracao', 'company', companyId, { mode, next_base: next });
+  return numberingConfig(companyId);
+}
+/** Próximo número: { number, base, seq }. Renovação herda a base e soma 1 no sufixo. */
+function nextNumber(companyId, renewsId = null) {
+  if (renewsId) {
+    const prev = db.prepare('SELECT id, base_number, number FROM contracts WHERE id = ? AND company_id = ?').get(Number(renewsId), companyId);
+    if (!prev) throw new ValidationError('NAO_ENCONTRADO', 'Contrato a renovar não encontrado');
+    const base = prev.base_number || prev.number;
+    const seq = (db.prepare('SELECT MAX(renewal_seq) AS m FROM contracts WHERE company_id = ? AND base_number = ?').get(companyId, base).m || 1) + 1;
+    return { number: `${base}/${seq}`, base, seq };
+  }
+  const cfg = numberingConfig(companyId);
+  if (cfg.mode === 'base') {
+    let n = Math.max(cfg.next_base || 1, cfg.suggested_next || 1);
+    while (db.prepare('SELECT 1 FROM contracts WHERE company_id = ? AND (base_number = ? OR number = ?)').get(companyId, String(n), `${n}/1`)) n += 1;
+    setCompanySetting(companyId, 'contract_next_base', String(n + 1));
+    return { number: `${n}/1`, base: String(n), seq: 1 };
+  }
   const year = new Date().getFullYear();
-  const n = db.prepare('SELECT COUNT(*) AS n FROM contracts WHERE company_id = ? AND number LIKE ?').get(companyId, `CT-${year}-%`).n + 1;
-  return `CT-${year}-${String(n).padStart(5, '0')}`;
+  const c = db.prepare('SELECT COUNT(*) AS n FROM contracts WHERE company_id = ? AND number LIKE ? AND renewal_seq = 1').get(companyId, `CT-${year}-%`).n + 1;
+  const number = `CT-${year}-${String(c).padStart(5, '0')}`;
+  return { number, base: number, seq: 1 };
+}
+/** Contratos que podem ser renovados por esta reserva: do mesmo cliente, aceitos/assinados, último da série. */
+export function renewalCandidates(companyId, reservationId) {
+  const r = loadReservation(companyId, reservationId);
+  if (!r.customer_id) return [];
+  return db.prepare(`SELECT k.id, k.number, k.base_number, k.renewal_seq, k.status, k.created_at, rr.code AS reservation_code FROM contracts k
+      JOIN reservation_requests rr ON rr.id = k.reservation_id
+      WHERE k.company_id = ? AND k.customer_id = ? AND k.status IN ('aceito','assinado') AND k.reservation_id != ?
+        AND k.renewal_seq = (SELECT MAX(renewal_seq) FROM contracts x WHERE x.company_id = k.company_id AND x.base_number = k.base_number AND x.status != 'cancelado')
+      ORDER BY k.created_at DESC LIMIT 20`).all(companyId, r.customer_id, r.id)
+    .map((k) => ({ ...k, status_label: CONTRACT_STATUS[k.status] }));
+}
+/** Série de renovações de um contrato (3218/1, 3218/2…). */
+export function contractSeries(companyId, id) {
+  const k = getContractRow(companyId, id);
+  return db.prepare('SELECT id, number, renewal_seq, status, created_at, reservation_id FROM contracts WHERE company_id = ? AND base_number = ? ORDER BY renewal_seq, id')
+    .all(companyId, k.base_number || k.number).map((x) => ({ ...x, status_label: CONTRACT_STATUS[x.status] }));
 }
 function loadReservation(companyId, id) {
   const r = db.prepare('SELECT * FROM reservation_requests WHERE id = ? AND company_id = ?').get(Number(id), companyId);
@@ -433,19 +502,24 @@ function protectionDetails(companyId, code) {
 }
 
 /** Emite o contrato (pessoa com contratos.emitir). Pendências exigem justificativa. */
-export function issueContract(companyId, actor, reservationId, { override_reason } = {}) {
+export function issueContract(companyId, actor, reservationId, { override_reason, renews_contract_id = null } = {}) {
   humanOnly(actor);
   const { reservation: r, customer: c, blockers, pending } = precheck(companyId, reservationId);
   if (blockers.length) throw new ValidationError('NAO_PODE_EMITIR', blockers.join('. '));
   const reason = txt(override_reason, 500);
   if (pending.length && reason.length < 5) throw Object.assign(new ValidationError('PENDENCIAS', `Pendências: ${pending.join('. ')}. Para emitir mesmo assim, escreva a justificativa.`), { pending });
+  let renews = null;
+  if (renews_contract_id) {
+    renews = getContractRow(companyId, renews_contract_id);
+    if (!renewalCandidates(companyId, r.id).some((x) => x.id === renews.id)) throw new ValidationError('NAO_RENOVAVEL', 'Só dá para renovar o último contrato aceito ou assinado do mesmo cliente');
+  }
   const tpl = getTemplate(companyId);
   const t = now();
   const drivers = db.prepare('SELECT name, cpf, cnh_number, cnh_category, cnh_expires FROM customer_drivers WHERE customer_id = ?').all(c.id);
   const id = db.transaction(() => {
-    const number = nextNumber(companyId);
+    const { number, base, seq } = nextNumber(companyId, renews?.id);
     const data = {
-      contrato: { numero: number, emitido_em: t },
+      contrato: { numero: number, emitido_em: t, numero_base: base, renovacao: seq, renova: renews ? renews.number : null },
       empresa: contractCompany(companyId),
       cliente: { type: c.type, name: c.name, doc: c.doc, phone: c.phone || r.customer_phone, email: c.email || r.customer_email, cnh_number: c.cnh_number, cnh_category: c.cnh_category, cnh_expires: c.cnh_expires,
         legal_rep_name: c.legal_rep_name, legal_rep_doc: c.legal_rep_doc, cep: c.cep, street: c.street, number: c.number, complement: c.complement, district: c.district, city: c.city, state: c.state },
@@ -457,10 +531,11 @@ export function issueContract(companyId, actor, reservationId, { override_reason
     };
     const html = renderTemplate(tpl.body, data);
     const cid = Number(db.prepare(`INSERT INTO contracts (company_id, number, reservation_id, reservation_version, reservation_hash, customer_id, template_version, status, data_json, html, sha256,
-        total_cents, pending_json, override_reason, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'emitido', ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        total_cents, pending_json, override_reason, created_by, created_at, updated_at, base_number, renewal_seq, renews_contract_id) VALUES (?, ?, ?, ?, ?, ?, ?, 'emitido', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(companyId, number, r.id, r.version, r.quote_hash, c.id, tpl.version, JSON.stringify(data), html, sha(html), r.total_cents,
-        pending.length ? JSON.stringify(pending) : null, pending.length ? reason : null, actor.user.id, t, t).lastInsertRowid);
-    logEvent(getContractRow(companyId, cid), actor, 'emitido', pending.length ? `Emitido com pendências: ${pending.join('; ')} — justificativa: ${reason}` : null);
+        pending.length ? JSON.stringify(pending) : null, pending.length ? reason : null, actor.user.id, t, t, base, seq, renews?.id || null).lastInsertRowid);
+    const notes = [renews ? `Renovação do contrato ${renews.number}` : null, pending.length ? `Emitido com pendências: ${pending.join('; ')} — justificativa: ${reason}` : null].filter(Boolean).join(' · ');
+    logEvent(getContractRow(companyId, cid), actor, 'emitido', notes || null);
     return cid;
   })();
   return contractDetail(companyId, id);
