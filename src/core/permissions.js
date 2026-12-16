@@ -47,10 +47,13 @@ export const PERMISSIONS = {
   'rh.aprovar_ferias': 'Aprovar ou recusar férias dos colaboradores',
   'juridico.ver': 'Ver o Jurídico: processos, partes, andamentos, audiências, prazos, custos, documentos e modelos',
   'juridico.gerenciar': 'Jurídico: cadastrar e alterar processos, partes, andamentos, audiências, prazos, custos (acordos e condenações), documentos e modelos',
+  'contabil.ver': 'Ver a Contabilidade: plano de contas, lançamentos, de-para, balancete, DRE, razão e exportação ao contador',
+  'contabil.lancar': 'Contabilidade: criar e lançar lançamentos, gerar rascunhos do Financeiro, estornar, plano de contas e de-para',
+  'contabil.fechar': 'Contabilidade: fechar o mês contábil de cada CNPJ (reabrir só o administrador)',
 };
 
 /** Só pessoas podem ter estas permissões — nunca o Lion ou automações. */
-export const HUMAN_ONLY = new Set(['juridico.ver', 'juridico.gerenciar', 'rh.ver', 'rh.gerenciar', 'rh.aprovar_ferias', 'estoque.ver', 'estoque.movimentar', 'estoque.ajustar', 'compras.solicitar', 'compras.gerenciar', 'compras.aprovar', 'sinistros.ver', 'sinistros.editar', 'sinistros.decidir', 'manutencao.ver', 'manutencao.editar', 'manutencao.aprovar', 'faturamento.ver', 'faturamento.emitir', 'empresas.gerenciar', 'licitacoes.ver', 'licitacoes.editar', 'financeiro.ver', 'financeiro.editar', 'reservas.aprovar', 'pagamentos.liberar', 'precos.gerenciar', 'docs.validar', 'contratos.emitir', 'painel.ver', 'fornecedores.aprovar']);
+export const HUMAN_ONLY = new Set(['contabil.ver', 'contabil.lancar', 'contabil.fechar', 'juridico.ver', 'juridico.gerenciar', 'rh.ver', 'rh.gerenciar', 'rh.aprovar_ferias', 'estoque.ver', 'estoque.movimentar', 'estoque.ajustar', 'compras.solicitar', 'compras.gerenciar', 'compras.aprovar', 'sinistros.ver', 'sinistros.editar', 'sinistros.decidir', 'manutencao.ver', 'manutencao.editar', 'manutencao.aprovar', 'faturamento.ver', 'faturamento.emitir', 'empresas.gerenciar', 'licitacoes.ver', 'licitacoes.editar', 'financeiro.ver', 'financeiro.editar', 'reservas.aprovar', 'pagamentos.liberar', 'precos.gerenciar', 'docs.validar', 'contratos.emitir', 'painel.ver', 'fornecedores.aprovar']);
 
 /** Permissões que todo atendente tem. */
 const AGENT_DEFAULT = ['reservas.ver', 'reservas.criar', 'crm.ver', 'crm.editar', 'docs.ver', 'contratos.ver', 'solicitacoes.ver', 'solicitacoes.atender', 'frota.ver'];

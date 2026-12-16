@@ -145,6 +145,7 @@ Login por usuário e senha. Perfis: **Administrador** e **Atendente**, mais perm
 | **📦 Compras** | Estoque (itens, saldo por local, custo médio, movimentações, alerta de estoque mínimo) e compras (requisição → cotações → aprovação humana → pedido de compra → recebimento). Só aparece para quem tem permissão de estoque/compras (docs/COMPRAS-ESTOQUE.md). |
 | **👥 RH** | Colaboradores (cargo, setor, empresa empregadora, unidade, vínculo, admissão/desligamento, WhatsApp, usuário do sistema), documentos com validade (CNH, ASO), férias com aprovação humana, afastamentos/atestados/faltas e importação do ponto. CPF, salário e dados bancários só para quem gerencia o RH. Só aparece para quem tem permissão de RH (docs/RH.md). |
 | **⚖️ Jurídico** | Processos e casos (número CNJ conferido), partes do CRM/RH, audiências, prazos com alerta e tarefa, andamentos, custos (lançamento opcional e em aberto no Financeiro), documentos cifrados e modelos para gerar documentos. Sem integração com tribunais. Só aparece para quem tem permissão do Jurídico (docs/JURIDICO.md). |
+| **📒 Contabilidade** | Contabilidade gerencial: plano de contas (sugerido só por clique; CSV), lançamentos em partidas dobradas (rascunho → lançado; estorno), rascunhos gerados do Financeiro/caixa/faturas com de-para (uma pessoa lança), fechamento do mês por CNPJ, balancete, DRE, razão e exportação ao contador. Só aparece para quem tem permissão da Contabilidade (docs/CONTABILIDADE.md). |
 | **Disparos** | Mensagens em massa (ex.: Feliz Natal), com proteção anti-bloqueio e opção "SAIR". |
 | **Ajustes** | Abas: WhatsApp, Canal oficial, Sistema, Usuários, Respostas rápidas, Setores e robô, IA e geral, Backup, Fiscalização, Relatórios, Acessos, Chat do site, 🔔 Avisos automáticos, 🏢 Empresas e unidades, LGPD, Minha senha. Em **🏢 Empresas e unidades** ficam os CNPJs do grupo (empresa padrão, regime tributário por período, sócios, documentos societários com vencimento) e as unidades/filiais com seus funcionários (docs/EMPRESAS.md). |
 
@@ -338,6 +339,15 @@ Detalhes em docs/JURIDICO.md.
 - **Documentos** cifrados e **modelos** com campos `{{...}}` (mesmo motor do contrato, tudo escapado) que geram um documento congelado para imprimir. **Nada é enviado automaticamente.**
 - **Sem integração com tribunais** (PJe e outros): não há API disponível.
 
+### 4.8.4 Contabilidade (botão 📒)
+
+Detalhes em docs/CONTABILIDADE.md. É contabilidade **gerencial**: não substitui o contador e não transmite nada (sem SPED, ECD ou ECF).
+- **Plano de contas:** um plano para o grupo, e cada lançamento leva o CNPJ. Código hierárquico (1, 1.1, 1.1.01), tipo, natureza, analítica/sintética, ativa e código do contador. Há um **plano sugerido para locadora**, que só entra quando uma pessoa clica e precisa ser revisado com o contador. Importar/exportar CSV. Nada se apaga: a conta é desativada.
+- **Lançamentos:** partidas dobradas (débitos = créditos, sempre conferido). Rascunho → lançado. **Lançado não se altera:** corrige-se com **estorno** (lançamento inverso ligado ao original).
+- **Gerar do Financeiro:** cria **rascunhos** a partir de faturas, cobranças/pagamentos, baixas sem conta e movimentações de caixa, usando o **de-para** (categoria, conta bancária, origem da cobrança → conta contábil). É idempotente (a mesma origem nunca gera dois lançamentos). Lista pendências (sem regra, mês fechado) e divergências (origem cancelada depois). **Nada é lançado sozinho:** uma pessoa revisa e lança.
+- **Fechamento do mês** por CNPJ: trava lançar, estornar e gerar. Reabrir só o administrador, com motivo registrado.
+- **Relatórios:** balancete de verificação, DRE gerencial e razão (imprimir, CSV e Excel). Exportação genérica ao contador (CSV/XLSX). O layout do sistema do contador e o plano oficial dependem dele (P-18).
+
 ### 4.9 Automações (🔔 Ajustes › Avisos automáticos)
 
 - **Regras gerais:**
@@ -424,8 +434,11 @@ Detalhes em docs/JURIDICO.md.
 | Aprova férias | Admin e quem for marcado (só pessoas, nunca robô) |
 | Jurídico (ver): processos, prazos, audiências, custos, documentos e modelos | Admin e quem for marcado (só pessoas, nunca robô) |
 | Jurídico (gerenciar): cadastrar e alterar processos, prazos, custos (acordos e condenações), documentos e modelos | Admin e quem for marcado (só pessoas, nunca robô) |
+| Contabilidade (ver): plano de contas, lançamentos, balancete, DRE, razão e exportação ao contador | Admin e quem for marcado (só pessoas, nunca robô) |
+| Contabilidade (lançar): criar e lançar lançamentos, gerar rascunhos do Financeiro, estornar, plano de contas e de-para | Admin e quem for marcado (só pessoas, nunca robô) |
+| Fecha mês contábil (por CNPJ; reabrir só o administrador, com motivo) | Admin e quem for marcado (só pessoas, nunca robô) |
 
-O robô (Lion) **nunca** aprova reserva, nunca emite contrato, nunca aprova orçamento de manutenção, nunca decide nada em sinistros, nunca aprova compra nem movimenta estoque, nunca vê dados de colaboradores nem aprova férias, nunca vê processos do Jurídico e nunca mexe em licitação ou financeiro.
+O robô (Lion) **nunca** aprova reserva, nunca emite contrato, nunca aprova orçamento de manutenção, nunca decide nada em sinistros, nunca aprova compra nem movimenta estoque, nunca vê dados de colaboradores nem aprova férias, nunca vê processos do Jurídico, nunca vê nem lança na Contabilidade (nem aprova operação contábil/fiscal) e nunca mexe em licitação ou financeiro.
 
 ---
 

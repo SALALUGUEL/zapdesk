@@ -137,9 +137,14 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Faturamento | Emissão eletrônica de NFS-e a partir da fatura | ⛔ | depende do certificado digital e da prefeitura (P-11); não é simulada, só se registra a nota emitida fora |
 | Faturamento | Envio da fatura ao cliente (WhatsApp/e-mail) e boleto/Pix com baixa automática | ⬜ | envio ainda não feito; boleto/Pix depende do gateway (P-05) |
 | Faturamento | Estorno de baixa (desfazer fatura paga) | ⬜ | |
-| Contabilidade | Plano de contas e lançamentos contábeis | ⬜ | |
-| Contabilidade | DRE e balancete | ⬜ | |
-| Contabilidade | Exportação para o contador | ⬜ | |
+| Contabilidade | Plano de contas e lançamentos contábeis | ✅ | src/contabilidade.js (migração 052): plano hierárquico (tipo, natureza, analítica/sintética, ativa, código do contador; nada se apaga), plano sugerido para locadora só por clique (não automático), importar/exportar CSV; partidas dobradas com débitos = créditos conferido, rascunho → lançado, estorno sem apagar; test/contabilidade.test.js; Playwright |
+| Contabilidade | Geração assistida de lançamentos a partir do Financeiro, caixa e faturamento | ✅ | de-para configurável (categoria, conta bancária, origem da cobrança, regras gerais); generate() cria só RASCUNHOS, idempotente (source_key única), pendências e divergências; lançamento humano um a um ou em lote; test/contabilidade.test.js |
+| Contabilidade | Fechamento do mês por CNPJ | ✅ | closePeriod/reopenPeriod: mês fechado trava lançar, estornar e gerar; recusa com rascunhos; reabrir só o administrador com motivo (acc_period_log + auditoria); test/contabilidade.test.js; Playwright |
+| Contabilidade | DRE e balancete | ✅ | balancete de verificação (saldo anterior, débitos, créditos, saldo atual; sintéticas somadas; débitos = créditos), DRE gerencial, razão por conta; tela, impressão (HTML), CSV e XLSX (writeXlsx em src/core/xlsx.js); test/contabilidade.test.js; Playwright |
+| Contabilidade | Exportação para o contador | 🟡 | layout genérico (CSV/XLSX de lançamentos por partida + plano CSV, docs/CONTABILIDADE.md); layout específico do sistema do contador (Domínio etc.) e plano oficial dependem do contador (P-18) |
+| Contabilidade | Permissões só humanas e isolamento por empresa | ✅ | contabil.ver/lancar/fechar (HUMAN_ONLY; Lion bloqueado); company_id em todas as consultas; cartão no Painel (rascunhos, último mês fechado); test/contabilidade.test.js |
+| Contabilidade | Escrituração oficial e transmissão (SPED Contábil/ECD, ECF) | ⛔ | fora do escopo do sistema: feito pelo contador; o sistema só gera a contabilidade gerencial e os arquivos de apoio |
+| Contabilidade | Depreciação, provisões e encerramento do resultado automáticos | ⬜ | hoje por lançamento manual |
 | Fiscal | Regime tributário por CNPJ e período (Simples, Presumido, Real) | 🟡 | cadastro do histórico e regimeAt prontos (test/empresas.test.js); falta a apuração que usa o regime (M16) e o regime real de cada CNPJ (P-11) |
 | Fiscal | Transição IBS/CBS | ⬜ | só há um campo de nota por regime (entity_tax_regimes.ibs_cbs_note); regras e cálculo não existem |
 | Fiscal | Emissão de NFS-e | ⛔ | depende da prefeitura e do certificado digital |

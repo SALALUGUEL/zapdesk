@@ -36,6 +36,7 @@ import '../frota/sinistros.js'; // 048 (sinistros e seguros)
 import '../compras.js'; // 049 (compras e estoque)
 import '../rh.js'; // 050 (RH e departamento pessoal)
 import '../juridico.js'; // 051 (jurídico)
+import '../contabilidade.js'; // 052 (contabilidade)
 import { sweepExpired } from './reservations.js';
 
 try {

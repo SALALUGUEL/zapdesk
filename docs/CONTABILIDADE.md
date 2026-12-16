@@ -1,0 +1,202 @@
+# 📒 Contabilidade gerencial
+
+Missão M15. O módulo fica no botão **📒 Contabilidade** da barra lateral, que só aparece para quem tem permissão da Contabilidade. Código: `src/contabilidade.js` (migração `052_contabilidade`). Tela: `public/contabilidade.js`. Testes: `test/contabilidade.test.js`.
+
+A janela tem seis abas: **📝 Lançamentos**, **⚙️ Gerar do Financeiro** (com o de-para), **🗂️ Plano de contas**, **⚖️ Balancete** (com o razão), **📈 DRE** e **🔒 Fechamento** (com a exportação ao contador).
+
+**É contabilidade gerencial.** O sistema organiza os números e gera arquivos para o contador. Ele **não substitui o contador** e **não transmite nada**: não gera nem envia SPED, ECD ou ECF e não apura tributos. O plano de contas oficial e o layout de exportação dependem do contador (pendência **P-18**).
+
+**O Lion (IA) não vê, não lança e não aprova nada** da Contabilidade. Todo lançamento é decisão de uma pessoa.
+
+## Regras que não mudam
+
+- **Partidas dobradas:** todo lançamento tem pelo menos duas partidas. Cada partida é só débito ou só crédito, e a soma dos débitos é igual à soma dos créditos. O sistema confere isso ao salvar e de novo ao lançar.
+- **Rascunho → lançado.** O rascunho pode ser editado. As partidas trocadas na edição continuam guardadas, marcadas como retiradas. O rascunho também pode ser descartado: ele fica guardado e pode voltar a rascunho.
+- **Lançado não se altera nem se apaga.** Para corrigir, use o **estorno**: ele cria o lançamento inverso, já lançado e ligado ao original, e os dois ficam.
+- **Mês fechado** (por CNPJ) não aceita lançar, estornar, restaurar rascunho nem gerar rascunho com data nele. Só o **administrador** reabre, e precisa explicar o motivo, que fica no histórico e na auditoria.
+- **Nada é apagado.** Conta que não serve mais é desativada. Nenhum registro é removido.
+- Tudo é auditado (`audit_log`, ações `contabil.*`).
+
+## Permissões
+
+| Permissão | O que libera | Coluna em Ajustes › Usuários |
+|---|---|---|
+| `contabil.ver` | Ver o plano de contas, os lançamentos, o de-para, a prévia da geração, o balancete, a DRE, o razão e o fechamento. Baixar relatórios e a exportação ao contador | **Contabilidade (ver)** |
+| `contabil.lancar` | Criar, editar, lançar (um a um ou em lote), descartar e estornar lançamentos. Gerar rascunhos do Financeiro. Mexer no plano de contas (incluindo o sugerido e a importação) e no de-para | **Contabilidade (lançar)** |
+| `contabil.fechar` | Fechar o mês contábil de cada CNPJ | **Fecha mês contábil** |
+| (administrador) | Reabrir um mês fechado, com motivo | — |
+
+- As três permissões são **só de pessoas** (`HUMAN_ONLY`). O Lion não recebe nenhuma delas.
+- O administrador tem todas. O atendente comum não tem nenhuma.
+
+## Plano de contas
+
+Há **um plano por empresa do sistema**, que vale para todas as empresas do grupo. Cada lançamento leva o **CNPJ** (empresa do grupo, `legal_entities`). Balancete, DRE, razão, fechamento e exportação podem ser filtrados por CNPJ. Se o contador exigir um plano diferente para cada CNPJ, isso vira uma decisão (P-18).
+
+**Campos de cada conta:**
+- **código hierárquico**: números separados por ponto (`1`, `1.1`, `1.1.01`). A conta-mãe é o código sem o último pedaço e precisa existir e ser sintética. **O código não muda** depois de criado: para trocar, crie a conta nova e desative a antiga;
+- **nome**;
+- **tipo**: ativo, passivo, patrimônio líquido, receita, custo ou despesa. Se não for informado, herda o tipo da conta-mãe;
+- **natureza**: devedora ou credora. Se não for informada, sai pelo tipo (ativo, custo e despesa são devedoras; passivo, PL e receita são credoras). Contas retificadoras, como depreciação acumulada e deduções da receita, têm a natureza invertida;
+- **analítica** (recebe lançamento) ou **sintética** (só soma as filhas). Conta com lançamento não vira sintética, e conta com subcontas não vira analítica;
+- **ativa ou inativa**: conta inativa não recebe lançamento novo;
+- **código do contador** (`codigo_referencial`): o código da conta no plano do contador, que sai na exportação.
+
+### Plano sugerido para locadora (só por clique)
+
+O botão **📥 Carregar plano sugerido (locadora)** cria um plano com cerca de 90 contas:
+- ativo: caixa, bancos, clientes, estoque de peças, veículos da frota e depreciação;
+- passivo e patrimônio líquido: fornecedores, obrigações trabalhistas e tributárias, financiamento de veículos, cauções e capital;
+- receitas: locação, franquias, multas repassadas, venda de veículos e deduções;
+- custos: manutenção, combustível, seguro, IPVA, depreciação e sinistros;
+- despesas: administrativas, comerciais, financeiras e tributárias.
+
+Regras do plano sugerido:
+- **É uma sugestão** para revisar com o contador. Não é o plano oficial da empresa.
+- **Nunca entra sozinho.** Só entra quando uma pessoa com `contabil.lancar` clica.
+- **Não mexe em conta que já existe** (mesmo código). Só cria as que faltam, então pode ser clicado de novo sem duplicar nada.
+- Também preenche as regras **vazias** do de-para, inclusive as categorias do caixa (pelo nome das categorias iniciais do M08).
+- As contas que vieram dele aparecem marcadas como "(sugerida)".
+
+### Importar e exportar (CSV)
+
+O CSV usa separador `;` (também aceita `,`), UTF-8, com cabeçalho:
+
+```
+codigo;nome;tipo;natureza;analitica;ativa;codigo_referencial
+1;ATIVO;ativo;devedora;N;S;
+1.1.1.01;Caixa;ativo;devedora;S;S;1.01.01.01
+```
+
+- `tipo`: ativo, passivo, pl, receita, custo, despesa. Se ficar vazio, herda da conta-mãe.
+- `natureza`: devedora ou credora. Se ficar vazio, sai pelo tipo.
+- `analitica` e `ativa`: S ou N.
+
+O que a importação faz:
+- primeiro mostra uma **conferência**: quantas contas serão criadas e alteradas, e os erros de cada linha;
+- **conta nova** é criada (as linhas são ordenadas por código, para a conta-mãe vir antes). Se tiver subcontas no arquivo, ela fica sintética;
+- **conta que já existe** (mesmo código) tem atualizados o nome, a natureza, a situação (ativa/inativa) e o código do contador;
+- **nunca apaga** nada.
+
+## Lançamentos
+
+Cada lançamento tem:
+- número `LC-000001` (sequência da empresa);
+- data, CNPJ, histórico e documento (NF, recibo, contrato...);
+- origem: manual, financeiro, caixa, faturamento ou estorno;
+- partidas (conta analítica, débito ou crédito, observação).
+
+**Como funciona:**
+- **Novo lançamento** salva como rascunho, ou já lança com **Salvar e lançar**. A tela mostra os totais e a diferença enquanto você digita.
+- **Lançar em lote:** marque os rascunhos na lista e clique em **✅ Lançar selecionados**. Cada um é conferido sozinho: os que falham continuam rascunho e aparecem com o motivo.
+- **Estorno:** pede o motivo e a data. A data tem que estar em mês aberto e não pode ser anterior à do original. O estorno pode cair no mês seguinte, enquanto o original fica no mês fechado.
+  - Se o original veio da geração automática, a origem fica livre para gerar de novo. Mas só gera se a origem ainda valer: uma fatura cancelada, por exemplo, não volta.
+
+## Gerar do Financeiro (geração assistida)
+
+A geração cria **rascunhos** para um período (e, se quiser, para um só CNPJ) a partir do que ainda não foi contabilizado:
+
+| Origem | Data | Partidas |
+|---|---|---|
+| **Fatura** emitida (M06, não cancelada) | emissão | D Clientes / C Receita das faturas. CNPJ: o que emitiu a fatura |
+| **Cobrança** do Financeiro (a receber; menos as que vieram de fatura) | data do registro | D Clientes / C regra da origem (ou Receita padrão) |
+| **Pagamento** do Financeiro (a pagar) | data do registro | D regra da origem (ou Despesa padrão) / C Fornecedores |
+| **Baixa sem conta** (cobrança/pagamento marcado pago sem escolher conta bancária) | data do pagamento | Recebimento: D Baixa sem conta / C Clientes. Pagamento: D Fornecedores / C Baixa sem conta |
+| **Movimentação de caixa** (M08) | data da movimentação | Entrada: D conta bancária / C contrapartida. Saída: D contrapartida / C conta bancária |
+
+A contrapartida da movimentação de caixa depende do que ela é:
+- **Baixa de cobrança/pagamento** (com conta): Clientes ou Fornecedores.
+- **Transferência entre contas:** conta transitória. Cada perna gera o seu lançamento, e a transitória volta a zero.
+- **Lançamento com categoria:** regra da categoria (ou da categoria-mãe). Sem regra, vai para Receita padrão ou Despesa padrão.
+- **Estorno de movimentação:** usa a regra da movimentação original, com o sinal invertido.
+- **CNPJ:** o da conta bancária. Se a conta não tiver CNPJ, vai para o CNPJ padrão. Cobranças e pagamentos do Financeiro vão para o CNPJ padrão, porque não guardam o CNPJ.
+
+**Regras da geração:**
+- **Idempotente:** cada origem só pode estar em um lançamento ativo (`source_key`, índice único). Gerar de novo não duplica.
+- **Prévia** (🔎) mostra o que seria criado e não grava nada.
+- **Nada é lançado sozinho.** Uma pessoa revisa na aba Lançamentos e lança (um a um ou em lote).
+- **Pendentes:** a origem não é gerada e aparece com o motivo quando falta conta no de-para, falta o CNPJ padrão ou a data cai em mês fechado.
+- **Divergências:** a lista aponta o lançamento que já foi gerado e cuja origem mudou depois (fatura cancelada, cobrança cancelada, baixa desfeita) e diz o que fazer: estornar ou descartar.
+- **Rascunho descartado** continua ligado à origem, que não volta a ser gerada. Para gerar de novo, volte o rascunho para rascunho e edite.
+- **Recibos** (M06) não geram lançamento. O dinheiro já entra pela fatura, pela baixa ou pelo caixa, e contar o recibo também duplicaria o valor.
+
+### De-para
+
+Cada linha liga uma origem a uma conta analítica. Sem regra, o item fica pendente.
+
+**Regras gerais:**
+- Clientes a receber;
+- Fornecedores a pagar;
+- Receita das faturas;
+- Receita padrão e Despesa padrão;
+- Banco padrão e Caixa padrão;
+- Transferências (transitória);
+- Baixa sem conta.
+
+**Regras específicas:**
+- **Cobranças e pagamentos do Financeiro, por origem:** manual, manutenção, seguro, sinistro, compras, jurídico, planilha...
+- **Contas bancárias:** uma conta contábil para cada conta do caixa.
+- **Categorias do caixa.**
+
+## Fechamento do mês
+
+- O fechamento é feito **por CNPJ e por mês** (AAAA-MM), por quem tem `contabil.fechar`.
+- Não fecha mês futuro.
+- **Não fecha com rascunhos** pendentes no mês: lance ou descarte antes.
+- **Reabrir:** só o administrador, com motivo de pelo menos 10 letras. Cada fechamento e cada reabertura ficam no histórico (`acc_period_log`) e na auditoria.
+- O Painel mostra o último mês fechado.
+
+## Relatórios
+
+Todos os relatórios usam **só lançamentos lançados**. Podem ser por CNPJ ou de todas as empresas do grupo, que é uma soma simples, sem eliminar operações entre as empresas.
+
+- **Balancete de verificação:** para cada conta, saldo anterior, débitos, créditos e saldo atual (com D ou C).
+  - As sintéticas somam as filhas.
+  - Os totais das analíticas mostram se débitos e créditos fecham.
+  - "todas as contas" inclui as contas sem movimento.
+- **Razão:** clique numa conta do balancete. Mostra o saldo anterior, cada partida com o saldo corrido e o saldo final. Numa conta sintética, junta as filhas.
+- **DRE gerencial do período**, nesta ordem:
+  - Receitas, já líquidas das deduções (crédito − débito das contas do tipo receita);
+  - (−) Custos;
+  - = Resultado bruto;
+  - (−) Despesas;
+  - = Resultado do período.
+- **Formatos:** tela, 🖨️ Imprimir (página HTML para imprimir ou salvar em PDF), CSV (`;`, vírgula decimal, UTF-8 com BOM, abre no Excel) e Excel (.xlsx, gerado sem biblioteca externa por `writeXlsx` em `src/core/xlsx.js`).
+
+## Exportação ao contador (layout genérico)
+
+Fica na aba 🔒 Fechamento. Exporta os **lançamentos lançados** do período, com uma linha por partida, em CSV ou XLSX:
+
+```
+data;lancamento;cnpj;empresa;conta_codigo;conta_nome;conta_referencial;debito;credito;historico;documento;origem;estorno_de
+10/11/2026;LC-000123;19.226.325/0001-15;SAL ALUGUEL DE CARROS LTDA;3.1.01;Locação de veículos;3.01.01.01;0,00;1000,00;Locações do mês;;Manual;
+```
+
+- `data` vem em DD/MM/AAAA, e os valores com vírgula decimal (no XLSX, como número).
+- `conta_referencial` é o "código do contador" de cada conta. É o de-para para o plano do contador.
+- `estorno_de` traz o número do lançamento estornado, quando a linha é de um estorno.
+- O **plano de contas** sai no CSV da seção "Importar e exportar".
+- Cada exportação fica na auditoria (`contabil.exportado_contador`).
+
+> **Layouts específicos** (Domínio, Alterdata, Questor, Fortes etc.) e o **plano de contas oficial** dependem do contador: pendência **P-18**. Quando o layout for confirmado, ele entra como mais um formato de exportação.
+
+## Tabelas (migração `052_contabilidade`)
+
+| Tabela | Conteúdo |
+|---|---|
+| `acc_accounts` | Plano de contas (código único por empresa, tipo, natureza, analítica, ativa, código do contador, se veio do sugerido) |
+| `acc_entries` | Lançamentos (CNPJ, número, data, histórico, documento, origem, `source_type`/`source_id`/`source_key`, situação, estorno) |
+| `acc_lines` | Partidas (conta, débito, crédito, observação; `removed_at` nas partidas trocadas de um rascunho) |
+| `acc_mappings` | De-para (chave → conta) |
+| `acc_periods` / `acc_period_log` | Meses fechados/reabertos por CNPJ e o histórico com motivo |
+
+## API (`/api/contabil`, login obrigatório)
+
+`GET /meta`, `GET /resumo`, `GET|POST /contas`, `PUT /contas/:id`, `POST /contas/sugerido`, `POST /contas/importar` (`{csv, dry}`), `GET /contas/exportar.csv`, `GET|POST /lancamentos`, `GET|PUT /lancamentos/:id`, `POST /lancamentos/:id/lancar|descartar|restaurar|estornar`, `POST /lancamentos/lancar-lote` (`{ids}`), `GET|PUT /de-para`, `POST /gerar` (`{from, to, entity_id, dry}`), `GET /periodos`, `POST /periodos/fechar|reabrir`, `GET /balancete`, `GET /dre`, `GET /razao`, `GET /relatorios/{balancete|dre|razao}.{html|csv|xlsx}`, `GET /exportar/lancamentos.{csv|xlsx}`.
+
+## Limitações conhecidas (para confirmar com o contador)
+
+- **Data de reconhecimento** das cobranças e pagamentos do Financeiro: hoje é a data do registro, porque o Financeiro não guarda a competência. As faturas usam a data de emissão.
+- **Diferença entre o valor cobrado e o pago** (juros, desconto) não é lançada automaticamente: fica no saldo de Clientes ou de Fornecedores, e quem quiser acerta com um lançamento manual.
+- **Depreciação, provisões, apuração de impostos e encerramento do resultado** não são automáticos. Por enquanto, são lançamentos manuais.
+- **Consolidado do grupo** é uma soma simples, sem eliminar operações entre as empresas.
