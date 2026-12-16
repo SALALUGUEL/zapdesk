@@ -4,10 +4,16 @@ Frota › aba **📈 Rentabilidade**. Aparece para administradores e para quem t
 
 ## Como cada número é calculado (no período escolhido)
 - **Receita** = valor da locação lançado na saída/devolução do carro (rateado pelos dias que caem no período) + cobranças de clientes do 💰 Financeiro com a **placa** preenchida.
-- **Custos** = manutenções **feitas** + peças do estoque usadas no carro + pagamentos a fornecedores do Financeiro com a placa + multas marcadas "não cobrar" + **custo fixo mensal** do carro (rateado pelos dias).
+- **Custos** = manutenções **feitas** + peças do estoque usadas no carro + pagamentos a fornecedores do Financeiro com a placa + multas marcadas "não cobrar" + **custo fixo mensal** do carro (rateado pelos dias) + **combustível** pago pela empresa + **pedágios** (M12).
   - OS de manutenção concluída (docs/MANUTENCAO.md) entra como manutenção feita, na data da conclusão. A conta a pagar que a OS gera no Financeiro (`source = manutencao`) **não** entra de novo em "fornecedores".
   - Peça do 📦 estoque (docs/COMPRAS-ESTOQUE.md) entra pela **saída do estoque** com o veículo (direto ou numa OS), pelo custo médio, menos as devoluções (campo `stock_parts_cents`, somado em manutenção). A conta a pagar da compra (`source = compras`) **não** entra.
   - Prêmio de seguro lançado pela apólice (docs/SINISTROS.md, `source = seguro`) **não** entra: o seguro já está no custo fixo mensal. Cobrança de franquia/avaria de sinistro ao cliente (com a placa) entra como receita.
+  - **Combustível e pedágio** (docs/COMBUSTIVEL-LOGISTICA.md, M12): entram direto dos lançamentos da aba ⛽, que são o **único caminho** desses custos.
+    - Combustível: abastecimentos ativos pagos pela empresa (`fuel_cents`). "Pago pelo cliente" e cancelados não entram.
+    - Pedágios: todos os ativos, porque a tag é da empresa (`tolls_cents`). Os "a repassar" aparecem à parte em `tolls_pending_cents` e não descontam.
+    - Conta a pagar com `source` `combustivel`/`pedagio` **não** entra em "fornecedores".
+    - A conta a **receber** do repasse de pedágio (`source = pedagio`, com a placa) entra como **receita** só quando é lançada.
+    - Não lance a fatura do cartão de combustível com a placa como conta a pagar manual: ela contaria duas vezes. Lance sem placa.
 - **Resultado** = receita − custos; **por mês** = resultado ÷ meses na frota no período; **margem** = resultado ÷ receita.
 - **Ocupação** = dias locado (locação ou carro substituto) ÷ dias na frota (a partir da data de compra ou do cadastro).
 - Também: receita por dia locado, custo de manutenção por km e km rodados.

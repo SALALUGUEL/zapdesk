@@ -59,6 +59,8 @@ import { faturamentoRouter } from './faturamento.js';
 import { caixaRouter } from './caixa.js';
 import { manutencaoRouter } from './frota/ordens.js';
 import { sinistrosRouter } from './frota/sinistros.js';
+import { combustivelRouter } from './frota/combustivel.js';
+import { logisticaRouter } from './frota/logistica.js';
 import { comprasRouter } from './compras.js';
 import * as rh from './rh.js';
 import { juridicoRouter } from './juridico.js';
@@ -887,6 +889,8 @@ app.use('/api/faturamento', faturamentoRouter({ auth }));
 app.use('/api/caixa', caixaRouter({ auth }));
 app.use('/api/manutencao', manutencaoRouter({ auth }));
 app.use('/api/sinistros', sinistrosRouter({ auth }));
+app.use('/api/combustivel', combustivelRouter({ auth }));
+app.use('/api/logistica', logisticaRouter({ auth }));
 app.use('/api/compras', comprasRouter({ auth }));
 app.use('/api/rh', rh.rhRouter({ auth }));
 app.use('/api/juridico', juridicoRouter({ auth }));
@@ -1374,6 +1378,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/caixa.js"', `src="/caixa.js?v=${BUILD}"`)
   .replace('src="/manutencao.js"', `src="/manutencao.js?v=${BUILD}"`)
   .replace('src="/sinistros.js"', `src="/sinistros.js?v=${BUILD}"`)
+  .replace('src="/combustivel.js"', `src="/combustivel.js?v=${BUILD}"`)
   .replace('src="/compras.js"', `src="/compras.js?v=${BUILD}"`)
   .replace('src="/rh.js"', `src="/rh.js?v=${BUILD}"`)
   .replace('src="/juridico.js"', `src="/juridico.js?v=${BUILD}"`)

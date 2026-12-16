@@ -4,7 +4,9 @@
 //            + cobranças de clientes no 💰 Financeiro com a placa.
 //   Custos   = manutenções feitas + peças do estoque usadas no carro (M11: saída do estoque com o veículo,
 //              menos devoluções) + pagamentos a fornecedores no Financeiro com a placa
-//            + multas que a SAL decidiu não cobrar + custo fixo mensal do carro (rateado).
+//            + multas que a SAL decidiu não cobrar + custo fixo mensal do carro (rateado)
+//            + combustível pago pela empresa e pedágios (M12: fleet_fuelings / fleet_tolls, único caminho;
+//              pedágio repassado ao cliente vira RECEITA só quando a conta a receber existe no Financeiro).
 //   Ocupação = dias locado ÷ dias na frota no período.
 // Documentação: docs/RENTABILIDADE.md
 // ---------------------------------------------------------------------------
@@ -57,7 +59,10 @@ export function profitability(companyId, opts = {}) {
     // contas a pagar geradas por OS concluída (M09) não contam aqui: o custo já entra pela manutenção feita.
     // prêmio de seguro (M10, source 'seguro') também não: o seguro entra pelo custo fixo mensal do carro.
     // compra de estoque (M11, source 'compras') também não: a peça entra quando sai do estoque para o carro.
+    // combustível/pedágio (M12): conta a pagar com source 'combustivel'/'pedagio' também não (o custo entra pelos lançamentos
+    // da aba ⛽); a conta a RECEBER do repasse de pedágio (source 'pedagio', audience 'cliente') entra como receita normalmente.
     ? db.prepare(`SELECT plate, audience, amount_cents FROM fin_entries WHERE company_id = ? AND plate IS NOT NULL AND status != 'cancelado' AND source NOT IN ('manutencao', 'seguro', 'compras')
+      AND NOT (audience = 'fornecedor' AND source IN ('combustivel', 'pedagio'))
       AND COALESCE(due_date, date(created_at, 'unixepoch', '-4 hours')) BETWEEN ? AND ?`).all(companyId, from, end)
     : [];
   // M11: peças do estoque usadas no carro (único caminho do custo da peça; devolução ao estoque desconta)
@@ -65,6 +70,12 @@ export function profitability(companyId, opts = {}) {
     ? db.prepare(`SELECT vehicle_id, -SUM(total_cents) AS cents FROM stock_movements WHERE company_id = ? AND vehicle_id IS NOT NULL
       AND kind IN ('saida','devolucao') AND date BETWEEN ? AND ? GROUP BY vehicle_id`).all(companyId, from, end).map((r) => [r.vehicle_id, r.cents || 0])
     : []);
+
+  // M12: combustível pago pela empresa (abastecimento "pago pelo cliente" só conta para o consumo) e pedágios
+  // (a tag é da empresa: todo pedágio é custo; o repasse ao cliente aparece como receita pela conta a receber).
+  const sumBy = (sql) => new Map(has(sql.table) ? db.prepare(sql.q).all(companyId, from, end).map((r) => [r.vehicle_id, r]) : []);
+  const fuel = sumBy({ table: 'fleet_fuelings', q: "SELECT vehicle_id, SUM(amount_cents) AS cents FROM fleet_fuelings WHERE company_id = ? AND status = 'ativo' AND paid_by = 'empresa' AND date BETWEEN ? AND ? GROUP BY vehicle_id" });
+  const tolls = sumBy({ table: 'fleet_tolls', q: "SELECT vehicle_id, SUM(amount_cents) AS cents, SUM(CASE WHEN charge = 'repassar' THEN amount_cents ELSE 0 END) AS pending FROM fleet_tolls WHERE company_id = ? AND status = 'ativo' AND date BETWEEN ? AND ? GROUP BY vehicle_id" });
 
   const list = [];
   for (const v of vehicles) {
@@ -92,8 +103,11 @@ export function profitability(companyId, opts = {}) {
     const finesCost = vf.filter((f) => f.charge === 'nao_cobrar').reduce((s, f) => s + (f.amount_cents || 0), 0);
     const finesPending = vf.filter((f) => ['a_definir', 'cobrar', 'cobrada'].includes(f.charge)).reduce((s, f) => s + (f.charged_cents ?? f.amount_cents ?? 0), 0);
     const fixed = v.fixed_monthly_cents ? Math.round(v.fixed_monthly_cents * activeDays / 30) : 0;
+    const fuelCost = fuel.get(v.id)?.cents || 0;
+    const tollCost = tolls.get(v.id)?.cents || 0;
+    const tollPending = tolls.get(v.id)?.pending || 0;
     const revenue = revUses + revFin;
-    const costs = maint + costFin + finesCost + fixed;
+    const costs = maint + costFin + finesCost + fixed + fuelCost + tollCost;
     if (!stillHere && !revenue && !costs) continue;
     const result = revenue - costs;
     const months = activeDays / 30;
@@ -107,6 +121,7 @@ export function profitability(companyId, opts = {}) {
       active_days: activeDays, rented_days: rentedDays, occupancy, rentals, km,
       revenue_cents: revenue, revenue_uses_cents: revUses, revenue_fin_cents: revFin,
       maintenance_cents: maint, stock_parts_cents: stockParts, supplier_cents: costFin, fines_cents: finesCost, fines_pending_cents: finesPending, fixed_cents: fixed,
+      fuel_cents: fuelCost, tolls_cents: tollCost, tolls_pending_cents: tollPending,
       costs_cents: costs, result_cents: result,
       result_month_cents: months >= 0.5 ? Math.round(result / months) : null,
       revenue_per_rented_day_cents: rentedDays ? Math.round(revenue / rentedDays) : null,
@@ -125,6 +140,7 @@ export function profitability(companyId, opts = {}) {
     totals: {
       vehicles: list.length, revenue_cents: sum('revenue_cents'), costs_cents: sum('costs_cents'), result_cents: sum('result_cents'),
       maintenance_cents: sum('maintenance_cents'), stock_parts_cents: sum('stock_parts_cents'), supplier_cents: sum('supplier_cents'), fines_cents: sum('fines_cents'), fixed_cents: sum('fixed_cents'),
+      fuel_cents: sum('fuel_cents'), tolls_cents: sum('tolls_cents'), tolls_pending_cents: sum('tolls_pending_cents'),
       fines_pending_cents: sum('fines_pending_cents'), occupancy: act ? sum('rented_days') / act : 0, km: sum('km'),
       prejuizo: list.filter((x) => x.result_cents < 0 && (x.revenue_cents || x.costs_cents)).length,
       sem_receita: list.filter((x) => x.missing.revenue).length, sem_custo_fixo: list.filter((x) => x.missing.fixed).length,

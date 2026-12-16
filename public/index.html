@@ -1185,6 +1185,8 @@
       <button data-fpane="frMultas">🧾 Multas <span id="fmCount" class="com-pend hidden"></span></button>
       <button data-fpane="frOS" class="fr-os-only hidden">🔧 Ordens de serviço <span id="osCount" class="com-pend hidden"></span></button>
       <button data-fpane="frSin" class="fr-sin-only hidden">🛡️ Sinistros e seguros <span id="sinCount" class="com-pend hidden"></span></button>
+      <button data-fpane="frComb">⛽ Combustível e pedágio</button>
+      <button data-fpane="frLog" class="fr-log-only hidden">🚚 Entregas e retiradas <span id="logCount" class="com-pend hidden"></span></button>
       <button data-fpane="frRent" class="fr-profit-only hidden">📈 Rentabilidade</button>
       <button data-fpane="frImport" class="fr-edit-only">📤 Importar planilha</button>
     </nav>
@@ -1211,7 +1213,7 @@
       <div class="pt-cards" id="frRentCards"></div>
       <div id="frRentHint"></div>
       <div class="table-wrap"><table class="table com-table" id="frRentTable"></table></div>
-      <p class="muted small-note"><b>Receita</b> = valor da locação lançado na saída do carro (dividido pelos dias que caem no período) + cobranças do 💰 Financeiro com a placa. <b>Custos</b> = manutenções feitas + pagamentos a fornecedores do Financeiro com a placa + multas marcadas "não cobrar" + custo fixo mensal do carro (Editar dados). <b>Ocupação</b> = dias locado ÷ dias na frota. Multas ainda a cobrar aparecem à parte, sem descontar.</p>
+      <p class="muted small-note"><b>Receita</b> = valor da locação lançado na saída do carro (dividido pelos dias que caem no período) + cobranças do 💰 Financeiro com a placa. <b>Custos</b> = manutenções feitas + pagamentos a fornecedores do Financeiro com a placa + multas marcadas "não cobrar" + custo fixo mensal do carro (Editar dados) + combustível pago pela empresa e pedágios (aba ⛽; pedágio repassado vira receita quando a conta a receber é lançada). <b>Ocupação</b> = dias locado ÷ dias na frota. Multas ainda a cobrar aparecem à parte, sem descontar.</p>
     </div>
     <div id="frAgenda" class="fr-pane com-pane hidden">
       <div class="rep-filters"><label>A partir de <input type="date" id="frAgFrom" /></label><label>Próximos <select id="frAgDays"><option value="7">7 dias</option><option value="30" selected>30 dias</option><option value="60">60 dias</option></select></label></div>
@@ -1242,6 +1244,8 @@
     <div id="viDetail" class="fr-pane com-pane hidden"></div>
     <div id="frOS" class="fr-pane com-pane hidden"></div>
     <div id="frSin" class="fr-pane com-pane hidden"></div>
+    <div id="frComb" class="fr-pane com-pane hidden"></div>
+    <div id="frLog" class="fr-pane com-pane hidden"></div>
     <div id="frDetail" class="fr-pane com-pane hidden"></div>
     <form id="frForm" class="fr-pane com-pane hidden pt-new" novalidate></form>
   </dialog>
@@ -1440,6 +1444,7 @@
   <script src="/caixa.js"></script>
   <script src="/manutencao.js"></script>
   <script src="/sinistros.js"></script>
+  <script src="/combustivel.js"></script>
   <script src="/compras.js"></script>
   <script src="/rh.js"></script>
   <script src="/juridico.js"></script>

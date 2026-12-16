@@ -201,8 +201,14 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Precificação | Preços sugeridos | ✅ | src/lion/suggested-prices.js |
 | Precificação | Precificação por custo do carro/rentabilidade e sazonalidade | ⬜ | |
 | Rastreamento | Integração com a API de rastreamento contratada | ⛔ | falta saber o fornecedor e a credencial (P-06) |
-| Combustível/Pedágio | Lançamento de abastecimentos e pedágios por placa | ⬜ | |
-| Logística | Agenda de entrega/retirada de veículos com motorista | ⬜ | |
+| Combustível/Pedágio | Lançamento de abastecimentos e pedágios por placa | ✅ | src/frota/combustivel.js (migração 054); data/hora, km (sobe o km do carro), litros, valor, combustível, posto, cartão, quem abasteceu, tanque cheio; cancelar sem apagar; test/combustivel-logistica.test.js; Playwright |
+| Combustível/Pedágio | Consumo km/l entre tanques cheios e alertas (consumo fora da média, km regressivo, acima do tanque) | ✅ | consumption() em src/frota/combustivel.js; tank_liters opcional no veículo; bloco no detalhe do veículo (public/combustivel.js); test/combustivel-logistica.test.js |
+| Combustível/Pedágio | Pedágio ligado a quem estava com o carro e repasse ao cliente (conta a receber só por pessoa, em aberto, oculta) | ✅ | whoHadIt (fleet_uses) + chargeTolls (source='pedagio', exige financeiro.editar); test/combustivel-logistica.test.js |
+| Combustível/Pedágio | Importação CSV/XLSX do arquivo da operadora (colunas por título, conferência, sem duplicar, relatório de erros) | ✅ | importFile em src/frota/combustivel.js; fleet_cost_imports; test/combustivel-logistica.test.js; Playwright |
+| Combustível/Pedágio | Combustível e pedágios na rentabilidade por carro, sem contar duas vezes | ✅ | src/frota/rentabilidade.js (fuel_cents, tolls_cents; payable combustivel/pedagio fora; repasse como receita); test/combustivel-logistica.test.js |
+| Combustível/Pedágio | Integração automática com operadoras de cartão de combustível e tag (Sem Parar, ConectCar, Veloe, Ticket Log…) | ⛔ | nenhuma API disponível; só importação do arquivo exportado |
+| Logística | Agenda de entrega/retirada de veículos com motorista | ✅ | src/frota/logistica.js (migração 054); agendada → em rota → concluída/cancelada, motorista colaborador/usuário/nome, km e combustível, vistoria do dia, tarefa do motorista, visão por dia; permissões logistica.ver/gerenciar; test/combustivel-logistica.test.js; Playwright |
+| Logística | Sugestões a partir das reservas e devoluções previstas | 🟡 | src/frota/logistica.js suggestions(); a reserva não tem local de entrega/retirada (preenchido à mão) |
 | Qualidade/Treinamento | Trilhas de treinamento e registro de capacitação | ⬜ | |
 | Marketplace/Franquias | Arquitetura de licenciamento (multiempresa comercializável) | 🟡 | multiempresa existe; falta o cadastro de licenciados e os planos |
 | Central de integrações | Tela única de integrações (status, credenciais e logs) | 🟡 | Dropbox, WhatsApp e e-mail ficam em telas separadas |

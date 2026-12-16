@@ -190,6 +190,8 @@ function vehicleData(b, cur = {}) {
     if (b[src] !== undefined) { const c = cents(b[src]); if (c === undefined) throw fail('VALOR_INVALIDO', `${label} inválido`); out[k] = c; }
   }
   if (b.purchase_date !== undefined) out.purchase_date = dateOrNull(b.purchase_date, 'Data de compra');
+  // M12 (054): capacidade do tanque em litros (opcional; alerta de abastecimento acima do tanque)
+  if (b.tank_liters !== undefined) { const n = int(b.tank_liters, 500); if (n === undefined || n === 0) throw fail('TANQUE_INVALIDO', 'Capacidade do tanque inválida (litros)'); out.tank_liters = n; }
   return out;
 }
 

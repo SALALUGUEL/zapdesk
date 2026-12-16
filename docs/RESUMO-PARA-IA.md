@@ -138,7 +138,7 @@ Login por usuário e senha. Perfis: **Administrador** e **Atendente**, mais perm
 | **Comercial** | Cotação, pedido de reserva, aprovação, pagamento, contratos, tabela de preços e **📊 Painel do gestor**. |
 | **Clientes (CRM)** | Cadastro único PF/PJ, funil de vendas, lembretes, condutores, documentos (LION DOCS) e LGPD. |
 | **Solicitações** | Pedidos vindos do site, fornecedores, 🔑 Acessos e ajustes do portal. |
-| **Frota** | Veículos, pendências, agenda, multas, ordens de serviço de manutenção, sinistros e seguros, vistorias, rentabilidade e importação de planilha. |
+| **Frota** | Veículos, pendências, agenda, multas, ordens de serviço de manutenção, sinistros e seguros, combustível e pedágio, entregas e retiradas, vistorias, rentabilidade e importação de planilha. |
 | **Licitações** | Licitações, contratos públicos, notas fiscais e certidões. Só aparece para quem tem permissão. |
 | **Financeiro** | Cobranças de clientes e pagamentos a fornecedores; contas e caixa, conciliação de extrato e fluxo de caixa projetado (docs/CAIXA.md). Só aparece para quem tem permissão. |
 | **🧾 Faturamento** | Faturas (documento interno de cobrança) numeradas em sequência própria de cada CNPJ do grupo, recibos com numeração própria e registro das notas fiscais já emitidas (PDF/XML cifrado). A fatura pode criar a cobrança no Financeiro. A emissão eletrônica de NFS-e ainda não existe (depende do certificado e da prefeitura). Só aparece para quem tem a permissão `faturamento.ver` (docs/FATURAMENTO.md). |
@@ -253,7 +253,7 @@ Login por usuário e senha. Perfis: **Administrador** e **Atendente**, mais perm
   - Por placa e período: ocupação, receita, manutenção, outros custos, resultado, resultado por mês, margem, receita por dia locado e custo por km.
   - Alertas: prejuízo, ocupação abaixo de 50% e manutenção acima de 40% da receita.
   - **Receita** = valor da locação + cobranças do Financeiro com a placa.
-  - **Custos** = manutenções + pagamentos a fornecedores com a placa + multas "não cobrar" + custo fixo mensal.
+  - **Custos** = manutenções + pagamentos a fornecedores com a placa + multas "não cobrar" + custo fixo mensal + combustível pago pela empresa + pedágios.
 
 **🔧 Ordens de serviço (manutenção)** (docs/MANUTENCAO.md):
 - OS por veículo: tipo (preventiva, corretiva, sinistro, revisão), km, oficina (fornecedor cadastrado ou nome + CNPJ), problema, previsão de retorno, anexos cifrados (orçamento, nota, fotos).
@@ -419,6 +419,28 @@ Detalhes em docs/FISCAL.md. Tudo é **ESTIMATIVA gerencial** para o contador con
 
 ---
 
+**⛽ Combustível e pedágio / 🚚 Entregas e retiradas** (docs/COMBUSTIVEL-LOGISTICA.md):
+- **Abastecimentos** por placa: data/hora, km (sobe o km do carro se maior), litros, valor, combustível, posto, pagamento/cartão, quem abasteceu e tanque cheio.
+  - Consumo km/l só entre tanques cheios.
+  - Alertas: consumo fora da média (25%, com 3 ou mais medições), km regressivo, litros acima do tanque (capacidade opcional no carro).
+  - "Pago pelo cliente" entra só no consumo.
+- **Pedágios**: o sistema acha quem estava com o carro na data. Se era locação de cliente, fica "repassar ao cliente".
+  - A conta a receber só nasce quando uma pessoa com Edita frota + Financeiro lança: em aberto, oculta na Minha conta, `source='pedagio'`, uma por cliente e placa. Nunca é cobrada sozinha.
+- **Importação** CSV/XLSX do arquivo exportado pela operadora:
+  - colunas pelo título;
+  - conferir antes;
+  - sem duplicar (placa + data/hora + valor);
+  - relatório das linhas com erro;
+  - placa desconhecida não é cadastrada sozinha.
+  Sem integração com Sem Parar, ConectCar, Veloe, Ticket Log etc.
+- **Rentabilidade**: combustível e pedágios entram só pela aba ⛽, um caminho só. Conta a pagar `combustivel`/`pedagio` não conta de novo. O repasse vira receita só com a conta a receber.
+- **Entregas e retiradas**:
+  - agenda por dia com motorista (colaborador, usuário ou nome);
+  - agendada → em rota → concluída (km e combustível opcionais; liga a vistoria do dia) / cancelada com motivo;
+  - sugestões das reservas aprovadas/confirmadas e das devoluções previstas (nada é agendado sozinho);
+  - tarefa opcional para o motorista.
+- Nada é apagado: lançamentos errados são cancelados com motivo. Cartão no Painel: combustível do mês, pedágios a repassar, entregas de hoje.
+
 ## 6. PERMISSÕES (quem vê o quê)
 
 | Permissão | Quem tem |
@@ -447,10 +469,15 @@ Detalhes em docs/FISCAL.md. Tudo é **ESTIMATIVA gerencial** para o contador con
 | Contabilidade (ver): plano de contas, lançamentos, balancete, DRE, razão e exportação ao contador | Admin e quem for marcado (só pessoas, nunca robô) |
 | Contabilidade (lançar): criar e lançar lançamentos, gerar rascunhos do Financeiro, estornar, plano de contas e de-para | Admin e quem for marcado (só pessoas, nunca robô) |
 | Fecha mês contábil (por CNPJ; reabrir só o administrador, com motivo) | Admin e quem for marcado (só pessoas, nunca robô) |
+| Combustível e pedágio: ver | Todo atendente (permissão "ver frota") |
+| Combustível e pedágio: lançar, cancelar, importar, mudar destino do pedágio | Quem tem Edita frota |
+| Repasse de pedágio (conta a receber em aberto) | Quem tem Edita frota **e** Financeiro (lançar) |
+| Logística (ver): agenda de entregas e retiradas; o motorista inicia/conclui a sua | Admin e quem for marcado (só pessoas, nunca robô) |
+| Logística (gerenciar): agendar, escolher motorista, mudar situação, cancelar, criar tarefa do motorista | Admin e quem for marcado (só pessoas, nunca robô) |
 | Fiscal (ver): apuração estimada, guias pagas, tabelas tributárias, simulação IBS/CBS e obrigações | Admin e quem for marcado (só pessoas, nunca robô) |
 | Fiscal (gerenciar): tabelas e tipos de receita, salvar e conferir apurações estimadas, registrar guias e obrigações | Admin e quem for marcado (só pessoas, nunca robô) |
 
-O robô (Lion) **nunca** aprova reserva, nunca emite contrato, nunca aprova orçamento de manutenção, nunca decide nada em sinistros, nunca aprova compra nem movimenta estoque, nunca vê dados de colaboradores nem aprova férias, nunca vê processos do Jurídico, nunca vê nem lança na Contabilidade, nunca vê nem confere nada do Fiscal (nem aprova operação contábil/fiscal) e nunca mexe em licitação ou financeiro.
+O robô (Lion) **nunca** aprova reserva, nunca emite contrato, nunca aprova orçamento de manutenção, nunca decide nada em sinistros, nunca aprova compra nem movimenta estoque, nunca vê dados de colaboradores nem aprova férias, nunca vê processos do Jurídico, nunca vê nem lança na Contabilidade, nunca vê nem confere nada do Fiscal (nem aprova operação contábil/fiscal), nunca vê combustível, pedágio ou a agenda de entregas (nem cobra pedágio) e nunca mexe em licitação ou financeiro.
 
 ---
 

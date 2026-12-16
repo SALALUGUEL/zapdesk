@@ -6,6 +6,7 @@ import * as f from './store.js';
 import * as m from './multas.js';
 import * as vi from './vistoria.js';
 import * as rent from './rentabilidade.js';
+import './combustivel.js'; // M12: migração 054 (tanque, abastecimentos, pedágios, logística)
 import { staffCreateRequest } from '../portal/store.js';
 
 // ---------------------------------------------------------------------------
@@ -36,6 +37,7 @@ export function frotaRouter({ auth, inspectionSender = null }) {
     can_profit: ['painel.ver', 'financeiro.ver'].some((p) => can(actor(req), p)),
     can_os: can(actor(req), 'manutencao.ver'), // aba 🔧 Ordens de serviço (M09)
     can_sin: can(actor(req), 'sinistros.ver'), // aba 🛡️ Sinistros e seguros (M10)
+    can_log: can(actor(req), 'logistica.ver'), // aba 🚚 Entregas e retiradas (M12); ⛽ Combustível e pedágio usa frota.ver
   })));
   r.get('/resumo', auth, ver, wrap((req) => f.fleetSummary(cid(req))));
   // receita e resultado por carro: só quem vê o painel executivo ou o financeiro (administrador sempre)

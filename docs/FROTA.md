@@ -59,6 +59,16 @@ O que acontece com cada placa:
   - A situação segue a planilha, porque é o sistema de locação que sabe quem está com o carro. A exceção é um carro **Em manutenção** aqui, que não volta para Disponível pela planilha.
 - **Linha sem placa válida**: é ignorada e listada no resultado.
 
+## Combustível, pedágio e entregas (M12)
+
+- **Aba ⛽ Combustível e pedágio**: abastecimentos com consumo (km/l entre tanques cheios) e alertas; pedágios ligados a quem estava com o carro, com "repassar ao cliente"; importação CSV/XLSX do arquivo da operadora, sem duplicar.
+- **Aba 🚚 Entregas e retiradas**: agenda por dia, com motorista e situação (agendada → em rota → concluída / cancelada). Exige `logistica.ver`.
+- **Km do carro**: abastecimentos e entregas/retiradas concluídas também sobem o km, só se for maior.
+- **Capacidade do tanque**: campo opcional "Tanque (litros)" em Editar dados (`fleet_vehicles.tank_liters`, migração 054).
+- **Detalhe do veículo**: bloco com consumo médio, último consumo, custo do mês e últimos abastecimentos.
+
+Veja [COMBUSTIVEL-LOGISTICA.md](COMBUSTIVEL-LOGISTICA.md).
+
 ## Ligação com o resto do ZapDesk
 
 O detalhe do veículo lista as solicitações do site (📥) e os pedidos de manutenção do robô do WhatsApp com a mesma placa.

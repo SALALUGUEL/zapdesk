@@ -51,11 +51,13 @@ export const PERMISSIONS = {
   'contabil.lancar': 'Contabilidade: criar e lançar lançamentos, gerar rascunhos do Financeiro, estornar, plano de contas e de-para',
   'contabil.fechar': 'Contabilidade: fechar o mês contábil de cada CNPJ (reabrir só o administrador)',
   'fiscal.ver': 'Ver o Fiscal: apuração ESTIMADA por CNPJ, guias pagas, tabelas tributárias, simulação IBS/CBS e calendário de obrigações',
+  'logistica.ver': 'Ver a agenda de entregas e retiradas de veículos (Frota › Entregas e retiradas); o motorista inicia e conclui a própria',
+  'logistica.gerenciar': 'Logística: agendar entregas e retiradas, escolher o motorista, mudar a situação, cancelar e criar a tarefa do motorista',
   'fiscal.gerenciar': 'Fiscal: alterar tabelas tributárias e tipos de receita, salvar e CONFERIR apurações estimadas, registrar guias pagas e obrigações (nada é transmitido)',
 };
 
 /** Só pessoas podem ter estas permissões — nunca o Lion ou automações. */
-export const HUMAN_ONLY = new Set(['fiscal.ver', 'fiscal.gerenciar', 'contabil.ver', 'contabil.lancar', 'contabil.fechar', 'juridico.ver', 'juridico.gerenciar', 'rh.ver', 'rh.gerenciar', 'rh.aprovar_ferias', 'estoque.ver', 'estoque.movimentar', 'estoque.ajustar', 'compras.solicitar', 'compras.gerenciar', 'compras.aprovar', 'sinistros.ver', 'sinistros.editar', 'sinistros.decidir', 'manutencao.ver', 'manutencao.editar', 'manutencao.aprovar', 'faturamento.ver', 'faturamento.emitir', 'empresas.gerenciar', 'licitacoes.ver', 'licitacoes.editar', 'financeiro.ver', 'financeiro.editar', 'reservas.aprovar', 'pagamentos.liberar', 'precos.gerenciar', 'docs.validar', 'contratos.emitir', 'painel.ver', 'fornecedores.aprovar']);
+export const HUMAN_ONLY = new Set(['logistica.ver', 'logistica.gerenciar', 'fiscal.ver', 'fiscal.gerenciar', 'contabil.ver', 'contabil.lancar', 'contabil.fechar', 'juridico.ver', 'juridico.gerenciar', 'rh.ver', 'rh.gerenciar', 'rh.aprovar_ferias', 'estoque.ver', 'estoque.movimentar', 'estoque.ajustar', 'compras.solicitar', 'compras.gerenciar', 'compras.aprovar', 'sinistros.ver', 'sinistros.editar', 'sinistros.decidir', 'manutencao.ver', 'manutencao.editar', 'manutencao.aprovar', 'faturamento.ver', 'faturamento.emitir', 'empresas.gerenciar', 'licitacoes.ver', 'licitacoes.editar', 'financeiro.ver', 'financeiro.editar', 'reservas.aprovar', 'pagamentos.liberar', 'precos.gerenciar', 'docs.validar', 'contratos.emitir', 'painel.ver', 'fornecedores.aprovar']);
 
 /** Permissões que todo atendente tem. */
 const AGENT_DEFAULT = ['reservas.ver', 'reservas.criar', 'crm.ver', 'crm.editar', 'docs.ver', 'contratos.ver', 'solicitacoes.ver', 'solicitacoes.atender', 'frota.ver'];
