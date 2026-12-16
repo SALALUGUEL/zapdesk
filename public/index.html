@@ -51,6 +51,7 @@
       <button class="rail-btn desk-only hidden" id="btnFin" title="Financeiro: cobranças de clientes e pagamentos a fornecedores (aparecem na Minha conta do site)"><span class="ri">💰</span><span class="rl">Financeiro</span><span class="rc hidden" id="finBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnFat" title="Faturamento: faturas numeradas por CNPJ, recibos e notas fiscais registradas"><span class="ri">🧾</span><span class="rl">Faturamento</span><span class="rc hidden" id="fatBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnCompras" title="Compras e estoque: itens, saldos, movimentações, requisições, cotações, pedidos de compra e recebimento"><span class="ri">📦</span><span class="rl">Compras</span><span class="rc hidden" id="ceBadge"></span></button>
+      <button class="rail-btn desk-only hidden" id="btnRh" title="RH: colaboradores, documentos (CNH, ASO), férias, afastamentos e ponto"><span class="ri">👥</span><span class="rl">RH</span><span class="rc hidden" id="rhBadge"></span></button>
       <button class="rail-btn desk-only" id="btnTask" title="Tarefas da equipe: o que fazer, de quem é, até quando"><span class="ri">📋</span><span class="rl">Tarefas</span><span class="rc hidden" id="taskBadge"></span></button>
       <button class="rail-btn desk-only admin-only" id="btnBroadcast" title="Disparos: mensagens automáticas para todos os clientes (Feliz Natal, Ano Novo...)"><span class="ri">📣</span><span class="rl">Disparos</span></button>
       <div class="rail-spacer"></div>
@@ -1076,6 +1077,19 @@
     <div id="cePed" class="ce-pane com-pane hidden"></div>
     <div id="ceAlert" class="ce-pane com-pane hidden"></div>
   </dialog>
+  <dialog id="rhDlg" class="dlg com-dlg">
+    <header class="dlg-head"><strong>👥 RH e departamento pessoal</strong><button class="icon" data-close>✕</button></header>
+    <nav class="tabs" id="rhTabs">
+      <button data-rhpane="rhCol" class="active">👥 Colaboradores</button>
+      <button data-rhpane="rhDocs" class="rh-manage-only">📄 Documentos a vencer <span id="rhDocCount" class="com-pend hidden"></span></button>
+      <button data-rhpane="rhFer">🏖️ Férias e afastamentos <span id="rhFerCount" class="com-pend hidden"></span></button>
+      <button data-rhpane="rhPonto" class="rh-manage-only">⏱️ Ponto</button>
+    </nav>
+    <div id="rhCol" class="rh-pane com-pane"></div>
+    <div id="rhDocs" class="rh-pane com-pane hidden"></div>
+    <div id="rhFer" class="rh-pane com-pane hidden"></div>
+    <div id="rhPonto" class="rh-pane com-pane hidden"></div>
+  </dialog>
   <dialog id="finDlg" class="dlg com-dlg">
     <header class="dlg-head"><strong>💰 Financeiro</strong><button class="icon" data-close>✕</button></header>
     <nav class="tabs" id="finTabs">
@@ -1379,6 +1393,7 @@
   <script src="/manutencao.js"></script>
   <script src="/sinistros.js"></script>
   <script src="/compras.js"></script>
+  <script src="/rh.js"></script>
   <script src="/flow-editor.js"></script>
 </body>
 </html>

@@ -143,9 +143,14 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Fiscal | Regime tributário por CNPJ e período (Simples, Presumido, Real) | 🟡 | cadastro do histórico e regimeAt prontos (test/empresas.test.js); falta a apuração que usa o regime (M16) e o regime real de cada CNPJ (P-11) |
 | Fiscal | Transição IBS/CBS | ⬜ | só há um campo de nota por regime (entity_tax_regimes.ibs_cbs_note); regras e cálculo não existem |
 | Fiscal | Emissão de NFS-e | ⛔ | depende da prefeitura e do certificado digital |
-| RH | Cadastro de colaboradores e documentos | 🟡 | existem usuários do sistema; falta o cadastro de RH |
-| RH | Férias, ponto e afastamentos | ⬜ | |
-| RH | Folha de pagamento | ⬜ | |
+| RH | Cadastro de colaboradores e documentos | ✅ | src/rh.js (migração 050): colaborador com cargo, setor, empresa empregadora, unidade, vínculo, admissão/desligamento (fica inativo), WhatsApp e usuário ligado; documentos cifrados com validade (CNH/ASO obrigatória) e arquivamento; test/rh.test.js; Playwright |
+| RH | Dados sensíveis só para quem gerencia o RH (CPF, salário, banco cifrado) | ✅ | permissões rh.ver/rh.gerenciar/rh.aprovar_ferias (HUMAN_ONLY, Lion bloqueado); campos escondidos na API; test/rh.test.js |
+| RH | Alertas de CNH/ASO e documentos vencendo | ✅ | documentsExpiring (30 dias; só ativos); aba "Documentos a vencer" e cartão no Painel; test/rh.test.js |
+| RH | Férias: períodos aquisitivos, saldo, concessivo e aprovação humana | ✅ | vacationPeriods (12 meses, art. 130 da CLT, vencendo/vencida); approveVacation só com rh.aprovar_ferias; test/rh.test.js; Playwright |
+| RH | Afastamentos, atestados, licenças e faltas | ✅ | hr_leaves com período e anexo cifrado, cancelamento sem apagar; test/rh.test.js |
+| RH | Ponto: importação de arquivo e resumo mensal de horas | ✅ | importPonto CSV/XLSX sem duplicar (une as marcações), monthSummary; test/rh.test.js; Playwright. Não é REP/AFD certificado (controle interno) |
+| RH | Ponto eletrônico certificado (REP/AFD), horas extras e banco de horas | ⬜ | fora do escopo da M13 |
+| RH | Folha de pagamento | ⬜ | fase posterior (salário, INSS, IRRF, FGTS, eSocial, holerite) |
 | Jurídico | Processos judiciais/administrativos com prazos e andamentos | ⬜ | |
 | Jurídico | Modelos de documentos jurídicos | 🟡 | só o modelo de contrato de locação |
 | Compliance/LGPD | Consentimento, relatório do titular e anonimização | ✅ | src/privacy.js, src/crm/lgpd.js |
@@ -164,7 +169,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Tarefas e setores | Anexos cifrados | ✅ | test/tarefas.test.js (cifrado no disco, visibilidade) |
 | Tarefas e setores | Tarefas no Painel do gestor | ✅ | src/lion/dashboard.js (tarefas) |
 | Tarefas e setores | Checklist dentro da tarefa | ✅ | migração 041; test/tarefas.test.js; Playwright |
-| Tarefas e setores | Aviso de tarefa por WhatsApp para a equipe | ⬜ | depende do WhatsApp de cada funcionário (os usuários não têm telefone); será feito com o cadastro de colaboradores (M13). Hoje o aviso é por notificação do navegador/celular |
+| Tarefas e setores | Aviso de tarefa por WhatsApp para a equipe | ✅ | src/rh.js (taskAssigned via onAssign de src/tarefas.js): WhatsApp do colaborador ligado ao usuário; ajuste da empresa desligado por padrão (só o admin liga), fila com ritmo (20 s, 30/h) e registro em hr_task_notices; testado com envio falso (test/rh.test.js). Envio real ainda não foi testado com o WhatsApp de produção |
 | Tarefas e setores | Chat interno da equipe | ✅ | src/team.js |
 | Marketing | Disparos em massa com opt-out | ✅ | src/broadcast.js |
 | Marketing | Avaliação no Google pós-atendimento | ✅ | src/avaliacao.js |

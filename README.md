@@ -144,6 +144,15 @@ public/           painel web (HTML/CSS/JS puro)
 - **💰 Financeiro na Minha conta**: cobranças de clientes e pagamentos a fornecedores por CPF/CNPJ, com boleto/nota, Pix copia e cola e link de pagamento, importação de planilha e aviso no WhatsApp; o cliente/fornecedor vê tudo (e multas e reservas a pagar) na Minha conta do site. Veja [docs/FINANCEIRO.md](docs/FINANCEIRO.md).
 - **🔧 Ordens de serviço de manutenção** (Frota › Ordens de serviço): OS por veículo com oficina (fornecedor), orçamento com peças e serviços, aprovação só por pessoa autorizada (registra quem e quando; o Lion nunca aprova), carro indisponível enquanto está na oficina, anexos cifrados, custo indo para a rentabilidade e conta a pagar opcional em aberto no Financeiro. Veja [docs/MANUTENCAO.md](docs/MANUTENCAO.md).
 - **📦 Compras e estoque** (botão 📦 Compras): itens (peças, pneus, óleo, acessórios, limpeza, escritório) com saldo por local, custo médio ponderado e estoque mínimo com alerta; entradas, saídas (inclusive peça usada numa OS de manutenção, com custo no carro), devoluções, ajuste de inventário e transferências, sem saldo negativo sem autorização; compras com requisição, cotações de fornecedores, aprovação só por pessoa autorizada (o Lion nunca aprova), pedido de compra (PC-00001), recebimento total ou parcial e conta a pagar opcional em aberto. Anexos cifrados. Veja [docs/COMPRAS-ESTOQUE.md](docs/COMPRAS-ESTOQUE.md).
+- **👥 RH e departamento pessoal** (botão 👥 RH):
+  - Colaboradores com cargo, setor, empresa empregadora, unidade, vínculo, admissão e desligamento (o cadastro fica guardado), WhatsApp e ligação ao usuário do sistema.
+  - CPF, salário e dados bancários (cifrados) só aparecem para quem gerencia o RH.
+  - Documentos (CNH, ASO, contrato) cifrados, com validade e alerta.
+  - Férias com períodos aquisitivos, saldo e aprovação só humana; afastamentos, atestados e faltas.
+  - Importação do ponto (CSV/XLSX) sem duplicar, com resumo de horas. Não é REP certificado.
+  - Aviso de tarefa por WhatsApp para o colaborador, desligado por padrão.
+  - Folha de pagamento fica para depois.
+  - Veja [docs/RH.md](docs/RH.md).
 - **🛡️ Sinistros e seguros** (Frota › Sinistros e seguros): apólices por veículo ou de frota (seguradora, corretor, vigência, coberturas, franquia, prêmio) com alerta de vencimento; sinistros (SIN-00001) com B.O., terceiros, cliente/contrato, andamento até a indenização, carro "Sinistrado" na Frota, OS do conserto e anexos cifrados. Decisões com dinheiro (indenização, cobrar o cliente) só por pessoa autorizada; nada é pago ou cobrado sozinho. Sem integração com seguradoras. Veja [docs/SINISTROS.md](docs/SINISTROS.md).
 - **📈 Rentabilidade por carro** (Frota): receita, custos (manutenção, fornecedores, multas, custo fixo), ocupação e resultado por placa, com alertas de prejuízo e ocupação baixa. Veja [docs/RENTABILIDADE.md](docs/RENTABILIDADE.md).
 - **🗄️ Backup dos arquivos**: fotos, documentos, boletos e mídias vão cifrados e incrementais para o Dropbox junto com o banco; chaves de recuperação e script de restauração. Veja [docs/BACKUP.md](docs/BACKUP.md).

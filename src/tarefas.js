@@ -106,6 +106,13 @@ let notifier = null;
 /** server.js liga o aviso (notificação no navegador/celular da equipe). */
 export function setNotifier(fn) { notifier = fn; }
 const notify = (ids, payload) => { if (notifier && ids.length) Promise.resolve(notifier(ids, payload)).catch(() => {}); };
+// Quem quer saber quando uma tarefa é atribuída a alguém (ex.: src/rh.js manda o aviso por WhatsApp, se ligado).
+const assignHooks = [];
+/** fn(companyId, { id, title, due_date }, assigneeId, byUser) — chamado depois de gravar; erro no gancho não atrapalha a tarefa. */
+export function onAssign(fn) { assignHooks.push(fn); }
+const assigned = (companyId, task, assigneeId, by) => {
+  for (const fn of assignHooks) { try { Promise.resolve(fn(companyId, task, assigneeId, by)).catch(() => {}); } catch { /* o aviso nunca impede a tarefa */ } }
+};
 
 function human(actor) {
   if (actor?.type !== 'user' || !actor.user?.id) throw new PermissionError('Somente funcionários mexem em tarefas.');
@@ -199,7 +206,10 @@ export function createTask(companyId, actor, b = {}) {
     .run(companyId, v.title, v.description ?? null, v.department_id ?? null, v.assignee_id ?? null, v.priority, v.due_date ?? null, v.link_type ?? null, v.link_ref ?? null, u.id, t, t, v.recurrence ?? null, b._parent_id ?? null).lastInsertRowid);
   log(id, u.id, 'Tarefa criada');
   audit(companyId, { type: 'user', id: u.id }, 'tarefa.criada', 'task', id, null);
-  if (v.assignee_id && v.assignee_id !== u.id) notify([v.assignee_id], { title: '📋 Nova tarefa para você', body: `${v.title}${v.due_date ? ` · prazo ${v.due_date.split('-').reverse().join('/')}` : ''} · por ${u.name}` });
+  if (v.assignee_id && v.assignee_id !== u.id) {
+    notify([v.assignee_id], { title: '📋 Nova tarefa para você', body: `${v.title}${v.due_date ? ` · prazo ${v.due_date.split('-').reverse().join('/')}` : ''} · por ${u.name}` });
+    assigned(companyId, { id, title: v.title, due_date: v.due_date ?? null }, v.assignee_id, u);
+  }
   return taskDetail(companyId, actor, id);
 }
 
@@ -232,7 +242,10 @@ export function updateTask(companyId, actor, id, b = {}) {
   db.prepare(`UPDATE tasks SET ${sets.join(', ')} WHERE id = ?`).run(...args, t.id);
   log(t.id, u.id, changes.join(' · '));
   audit(companyId, { type: 'user', id: u.id }, 'tarefa.alterada', 'task', t.id, { changes });
-  if (v.assignee_id && v.assignee_id !== t.assignee_id && v.assignee_id !== u.id) notify([v.assignee_id], { title: '📋 Tarefa passada para você', body: `${v.title || t.title} · por ${u.name}` });
+  if (v.assignee_id && v.assignee_id !== t.assignee_id && v.assignee_id !== u.id) {
+    notify([v.assignee_id], { title: '📋 Tarefa passada para você', body: `${v.title || t.title} · por ${u.name}` });
+    assigned(companyId, { id: t.id, title: v.title || t.title, due_date: v.due_date !== undefined ? v.due_date : t.due_date }, v.assignee_id, u);
+  }
   if (v.status === 'concluida' && t.created_by !== u.id) notify([t.created_by], { title: '✅ Tarefa concluída', body: `${t.title} · por ${u.name}` });
   if (v.status === 'concluida' && t.status !== 'concluida') spawnNext(companyId, t.id, u);
   return taskDetail(companyId, actor, t.id);

@@ -60,6 +60,7 @@ import { caixaRouter } from './caixa.js';
 import { manutencaoRouter } from './frota/ordens.js';
 import { sinistrosRouter } from './frota/sinistros.js';
 import { comprasRouter } from './compras.js';
+import * as rh from './rh.js';
 import * as avisos from './avisos.js';
 import { phoneVariants } from './core/validate.js';
 import * as portal from './portal/store.js';
@@ -884,6 +885,7 @@ app.use('/api/caixa', caixaRouter({ auth }));
 app.use('/api/manutencao', manutencaoRouter({ auth }));
 app.use('/api/sinistros', sinistrosRouter({ auth }));
 app.use('/api/compras', comprasRouter({ auth }));
+app.use('/api/rh', rh.rhRouter({ auth }));
 setTaskNotifier((ids, payload) => push.notifyUsers(ids, payload));
 /** Manda um arquivo (boleto, nota) no WhatsApp e registra na conversa. */
 const sendFileWa = (author) => async (jid, buffer, mime, name) => {
@@ -947,6 +949,16 @@ avisos.setSender({
   sendFile: sendFileWa('Aviso automático'),
 });
 avisos.startAvisos();
+// ---------- aviso de tarefa por WhatsApp para o colaborador (RH, docs/RH.md) — desligado por padrão ----------
+rh.setWhatsappSender({
+  connected: () => wa.getState().status === 'conectado',
+  check: (phone) => wa.checkNumber(phone),
+  send: async (jid, text) => {
+    const sent = await wa.sendText(jid, text);
+    if (getChat(jid)) recordMessage({ chatId: jid, incoming: false, message: { id: sent.key.id, from_me: 1, type: 'text', body: text, author: 'Aviso de tarefa (RH)', ts: Math.floor(Date.now() / 1000) } });
+  },
+});
+rh.startTaskNotices();
 app.get('/api/avisos', auth, admin, async (req, res) => {
   try { res.json({ settings: avisos.avisosSettings(), pending: await avisos.pending(), recent: avisos.recentNotices(100), whatsapp: wa.getState().status }); } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -1357,6 +1369,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/manutencao.js"', `src="/manutencao.js?v=${BUILD}"`)
   .replace('src="/sinistros.js"', `src="/sinistros.js?v=${BUILD}"`)
   .replace('src="/compras.js"', `src="/compras.js?v=${BUILD}"`)
+  .replace('src="/rh.js"', `src="/rh.js?v=${BUILD}"`)
   .replace('src="/app.js"', `src="/app.js?v=${BUILD}"`);
 app.get(['/', '/index.html'], (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');

@@ -41,6 +41,8 @@ Avisos no navegador ou celular (é preciso ativar em 🔔 Avisos):
 - Quem criou é avisado quando ela é concluída.
 - Os envolvidos são avisados a cada comentário.
 
+Aviso por **WhatsApp** quando a tarefa é atribuída: vale para quem tem cadastro no 👥 RH com WhatsApp e usuário do sistema ligado. Fica **desligado por padrão** e só o administrador liga. Detalhes em docs/RH.md.
+
 ## API (`/api/tarefas`)
 - `GET /meta`
 - `GET /resumo`

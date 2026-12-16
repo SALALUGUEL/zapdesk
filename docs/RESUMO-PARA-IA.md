@@ -143,6 +143,7 @@ Login por usuário e senha. Perfis: **Administrador** e **Atendente**, mais perm
 | **Financeiro** | Cobranças de clientes e pagamentos a fornecedores; contas e caixa, conciliação de extrato e fluxo de caixa projetado (docs/CAIXA.md). Só aparece para quem tem permissão. |
 | **🧾 Faturamento** | Faturas (documento interno de cobrança) numeradas em sequência própria de cada CNPJ do grupo, recibos com numeração própria e registro das notas fiscais já emitidas (PDF/XML cifrado). A fatura pode criar a cobrança no Financeiro. A emissão eletrônica de NFS-e ainda não existe (depende do certificado e da prefeitura). Só aparece para quem tem a permissão `faturamento.ver` (docs/FATURAMENTO.md). |
 | **📦 Compras** | Estoque (itens, saldo por local, custo médio, movimentações, alerta de estoque mínimo) e compras (requisição → cotações → aprovação humana → pedido de compra → recebimento). Só aparece para quem tem permissão de estoque/compras (docs/COMPRAS-ESTOQUE.md). |
+| **👥 RH** | Colaboradores (cargo, setor, empresa empregadora, unidade, vínculo, admissão/desligamento, WhatsApp, usuário do sistema), documentos com validade (CNH, ASO), férias com aprovação humana, afastamentos/atestados/faltas e importação do ponto. CPF, salário e dados bancários só para quem gerencia o RH. Só aparece para quem tem permissão de RH (docs/RH.md). |
 | **Disparos** | Mensagens em massa (ex.: Feliz Natal), com proteção anti-bloqueio e opção "SAIR". |
 | **Ajustes** | Abas: WhatsApp, Canal oficial, Sistema, Usuários, Respostas rápidas, Setores e robô, IA e geral, Backup, Fiscalização, Relatórios, Acessos, Chat do site, 🔔 Avisos automáticos, 🏢 Empresas e unidades, LGPD, Minha senha. Em **🏢 Empresas e unidades** ficam os CNPJs do grupo (empresa padrão, regime tributário por período, sócios, documentos societários com vencimento) e as unidades/filiais com seus funcionários (docs/EMPRESAS.md). |
 
@@ -304,6 +305,29 @@ Detalhes em docs/COMPRAS-ESTOQUE.md.
 - **Compras:** requisição (RQ-00001) → cotações de fornecedores (3 recomendadas, não obrigatórias; anexos) → escolha → **aprovação só humana** (`compras.aprovar`; recusa se a requisição mudou depois de aberta; registra quem, quando e valor) → **pedido de compra PC-00001** → recebimento total ou parcial (entrada no estoque) → conta a pagar **opcional, em aberto** no Financeiro (`source = compras`, exige `financeiro.editar`, nunca paga sozinha). Leitura do XML da NF-e enviado pela pessoa para conferir; sem consulta à SEFAZ.
 - **Peça do estoque no carro:** entra na rentabilidade **só pela saída do estoque** (direto ou na OS); a conta da compra e o custo final da OS não contam a peça de novo.
 
+### 4.8.2 RH e departamento pessoal (botão 👥)
+
+Detalhes em docs/RH.md.
+- **Colaboradores:**
+  - nome, CPF, PIS, matrícula, cargo e setor (os mesmos setores do atendimento);
+  - empresa empregadora (CNPJ do grupo), unidade e vínculo (CLT, PJ, estágio, temporário ou autônomo);
+  - admissão e **desligamento com data e motivo**: o cadastro fica guardado, com a situação "inativo";
+  - WhatsApp, e-mail e usuário do sistema;
+  - **salário em centavos** e **dados bancários cifrados**.
+- **Quem vê os dados sensíveis:** CPF, PIS, nascimento, salário, banco, motivo do desligamento e observações só aparecem com `rh.gerenciar`.
+- **Documentos** (ASO, CNH, contrato, certificados…): cifrados e com validade. CNH e ASO exigem a validade. O alerta de vencendo sai 30 dias antes, e o documento é arquivado em vez de apagado.
+- **Férias:**
+  - período aquisitivo de 12 meses desde a admissão (só CLT e estágio);
+  - direito pelo art. 130 da CLT (as faltas não justificadas reduzem os dias) e período concessivo de 12 meses;
+  - situação de cada período: em aquisição, disponível, vencendo (60 dias), vencida, gozada;
+  - saldo e programação com no mínimo 5 dias;
+  - **aprovação só humana** (`rh.aprovar_ferias`), registrando quem aprovou e quando.
+- **Afastamentos, atestados, licenças e faltas:** com período e anexo cifrado, sem CID.
+- **Ponto:** importação de CSV/XLSX (CPF ou matrícula, data, entradas/saídas) que **não duplica**, porque une as marcações do dia. Gera o resumo mensal de horas. **Não é REP/AFD certificado** e não calcula hora extra.
+- **Aviso de tarefa por WhatsApp para o colaborador:** **desligado por padrão** (só o administrador liga). Envio com ritmo limitado (1 a cada 20 s, 30 por hora) e registro de cada envio.
+- **Fica para depois:** folha de pagamento, eSocial e holerite.
+- **Guarda dos dados (LGPD):** os dados de RH não são anonimizados nem apagados. O prazo de guarda depende do contador e do jurídico (P-17).
+
 ### 4.9 Automações (🔔 Ajustes › Avisos automáticos)
 
 - **Regras gerais:**
@@ -385,8 +409,11 @@ Detalhes em docs/COMPRAS-ESTOQUE.md.
 | Pede compras (abrir requisição) | Admin e quem for marcado (só pessoas, nunca robô) |
 | Comprador (cotações, pedido de compra) | Admin e quem for marcado (só pessoas, nunca robô) |
 | Aprova compras | Admin e quem for marcado (só pessoas, nunca robô) |
+| RH (ver): lista de colaboradores sem dados sensíveis, férias e afastamentos | Admin e quem for marcado (só pessoas, nunca robô) |
+| RH (gerenciar): CPF, salário, dados bancários, documentos, admissão/desligamento, programar férias, afastamentos, ponto | Admin e quem for marcado (só pessoas, nunca robô) |
+| Aprova férias | Admin e quem for marcado (só pessoas, nunca robô) |
 
-O robô (Lion) **nunca** aprova reserva, nunca emite contrato, nunca aprova orçamento de manutenção, nunca decide nada em sinistros, nunca aprova compra nem movimenta estoque e nunca mexe em licitação ou financeiro.
+O robô (Lion) **nunca** aprova reserva, nunca emite contrato, nunca aprova orçamento de manutenção, nunca decide nada em sinistros, nunca aprova compra nem movimenta estoque, nunca vê dados de colaboradores nem aprova férias e nunca mexe em licitação ou financeiro.
 
 ---
 
