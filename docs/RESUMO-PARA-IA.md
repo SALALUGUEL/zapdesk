@@ -146,6 +146,7 @@ Login por usuário e senha. Perfis: **Administrador** e **Atendente**, mais perm
 | **👥 RH** | Colaboradores (cargo, setor, empresa empregadora, unidade, vínculo, admissão/desligamento, WhatsApp, usuário do sistema), documentos com validade (CNH, ASO), férias com aprovação humana, afastamentos/atestados/faltas e importação do ponto. CPF, salário e dados bancários só para quem gerencia o RH. Só aparece para quem tem permissão de RH (docs/RH.md). |
 | **⚖️ Jurídico** | Processos e casos (número CNJ conferido), partes do CRM/RH, audiências, prazos com alerta e tarefa, andamentos, custos (lançamento opcional e em aberto no Financeiro), documentos cifrados e modelos para gerar documentos. Sem integração com tribunais. Só aparece para quem tem permissão do Jurídico (docs/JURIDICO.md). |
 | **📒 Contabilidade** | Contabilidade gerencial: plano de contas (sugerido só por clique; CSV), lançamentos em partidas dobradas (rascunho → lançado; estorno), rascunhos gerados do Financeiro/caixa/faturas com de-para (uma pessoa lança), fechamento do mês por CNPJ, balancete, DRE, razão e exportação ao contador. Só aparece para quem tem permissão da Contabilidade (docs/CONTABILIDADE.md). |
+| **🧾 Fiscal** | ESTIMATIVA de tributos por CNPJ para conferir com o contador: apuração mensal/trimestral conforme o regime do período, guias pagas e diferença, tabelas tributárias versionadas ("conferir com o contador"), simulação IBS/CBS e calendário de obrigações. Não emite NFS-e (P-11), não gera guias e não transmite nada. Só aparece para quem tem permissão do Fiscal (docs/FISCAL.md). |
 | **Disparos** | Mensagens em massa (ex.: Feliz Natal), com proteção anti-bloqueio e opção "SAIR". |
 | **Ajustes** | Abas: WhatsApp, Canal oficial, Sistema, Usuários, Respostas rápidas, Setores e robô, IA e geral, Backup, Fiscalização, Relatórios, Acessos, Chat do site, 🔔 Avisos automáticos, 🏢 Empresas e unidades, LGPD, Minha senha. Em **🏢 Empresas e unidades** ficam os CNPJs do grupo (empresa padrão, regime tributário por período, sócios, documentos societários com vencimento) e as unidades/filiais com seus funcionários (docs/EMPRESAS.md). |
 
@@ -348,6 +349,15 @@ Detalhes em docs/CONTABILIDADE.md. É contabilidade **gerencial**: não substitu
 - **Fechamento do mês** por CNPJ: trava lançar, estornar e gerar. Reabrir só o administrador, com motivo registrado.
 - **Relatórios:** balancete de verificação, DRE gerencial e razão (imprimir, CSV e Excel). Exportação genérica ao contador (CSV/XLSX). O layout do sistema do contador e o plano oficial dependem dele (P-18).
 
+### 4.8.5 Fiscal (botão 🧾)
+
+Detalhes em docs/FISCAL.md. Tudo é **ESTIMATIVA gerencial** para o contador conferir: o sistema **não emite NFS-e** (bloqueado — P-11), **não gera DAS/DARF** e **não transmite nada**.
+- **Apuração** mensal ou trimestral por CNPJ, conforme o regime cadastrado para o período (Ajustes › Empresas): receita das faturas por tipo, RBT12 e alíquota efetiva do Simples; PIS/COFINS/ISS e IRPJ/CSLL trimestrais do Presumido; Real só como referência a partir do resultado da Contabilidade. Pode ser salva como **rascunho** e **conferida** por uma pessoa — nunca fica "paga".
+- **Guias pagas** registradas à mão (comprovante cifrado) e **diferença** estimado × pago.
+- **Tabelas** versionadas por "vale a partir de" (Simples, Presumido, Real, ISS por município, IBS/CBS). A referência só entra por clique, com a fonte legal, marcada "conferir com o contador"; o que não é certo fica em branco e não é calculado.
+- **Tipos de receita**: locação (em geral sem ISS — Súmula Vinculante 31), serviços, venda de ativo, reembolsos; cada um diz se compõe a receita bruta (sim/não/a definir).
+- **Reforma IBS/CBS**: só simulação sobre os últimos 12 meses. **Obrigações**: calendário configurável com alerta no Painel.
+
 ### 4.9 Automações (🔔 Ajustes › Avisos automáticos)
 
 - **Regras gerais:**
@@ -437,8 +447,10 @@ Detalhes em docs/CONTABILIDADE.md. É contabilidade **gerencial**: não substitu
 | Contabilidade (ver): plano de contas, lançamentos, balancete, DRE, razão e exportação ao contador | Admin e quem for marcado (só pessoas, nunca robô) |
 | Contabilidade (lançar): criar e lançar lançamentos, gerar rascunhos do Financeiro, estornar, plano de contas e de-para | Admin e quem for marcado (só pessoas, nunca robô) |
 | Fecha mês contábil (por CNPJ; reabrir só o administrador, com motivo) | Admin e quem for marcado (só pessoas, nunca robô) |
+| Fiscal (ver): apuração estimada, guias pagas, tabelas tributárias, simulação IBS/CBS e obrigações | Admin e quem for marcado (só pessoas, nunca robô) |
+| Fiscal (gerenciar): tabelas e tipos de receita, salvar e conferir apurações estimadas, registrar guias e obrigações | Admin e quem for marcado (só pessoas, nunca robô) |
 
-O robô (Lion) **nunca** aprova reserva, nunca emite contrato, nunca aprova orçamento de manutenção, nunca decide nada em sinistros, nunca aprova compra nem movimenta estoque, nunca vê dados de colaboradores nem aprova férias, nunca vê processos do Jurídico, nunca vê nem lança na Contabilidade (nem aprova operação contábil/fiscal) e nunca mexe em licitação ou financeiro.
+O robô (Lion) **nunca** aprova reserva, nunca emite contrato, nunca aprova orçamento de manutenção, nunca decide nada em sinistros, nunca aprova compra nem movimenta estoque, nunca vê dados de colaboradores nem aprova férias, nunca vê processos do Jurídico, nunca vê nem lança na Contabilidade, nunca vê nem confere nada do Fiscal (nem aprova operação contábil/fiscal) e nunca mexe em licitação ou financeiro.
 
 ---
 

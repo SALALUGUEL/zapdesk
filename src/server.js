@@ -63,6 +63,7 @@ import { comprasRouter } from './compras.js';
 import * as rh from './rh.js';
 import { juridicoRouter } from './juridico.js';
 import { contabilRouter } from './contabilidade.js';
+import { fiscalRouter } from './fiscal.js';
 import * as avisos from './avisos.js';
 import { phoneVariants } from './core/validate.js';
 import * as portal from './portal/store.js';
@@ -890,6 +891,7 @@ app.use('/api/compras', comprasRouter({ auth }));
 app.use('/api/rh', rh.rhRouter({ auth }));
 app.use('/api/juridico', juridicoRouter({ auth }));
 app.use('/api/contabil', contabilRouter({ auth }));
+app.use('/api/fiscal', fiscalRouter({ auth }));
 setTaskNotifier((ids, payload) => push.notifyUsers(ids, payload));
 /** Manda um arquivo (boleto, nota) no WhatsApp e registra na conversa. */
 const sendFileWa = (author) => async (jid, buffer, mime, name) => {
@@ -1376,6 +1378,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/rh.js"', `src="/rh.js?v=${BUILD}"`)
   .replace('src="/juridico.js"', `src="/juridico.js?v=${BUILD}"`)
   .replace('src="/contabilidade.js"', `src="/contabilidade.js?v=${BUILD}"`)
+  .replace('src="/fiscal.js"', `src="/fiscal.js?v=${BUILD}"`)
   .replace('src="/app.js"', `src="/app.js?v=${BUILD}"`);
 app.get(['/', '/index.html'], (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');

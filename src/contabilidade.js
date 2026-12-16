@@ -949,6 +949,10 @@ export const DRE_GROUPS = [
 /** DRE GERENCIAL do período: receitas − custos = resultado bruto; − despesas = resultado do período. */
 export function dre(cid, actor, b = {}) {
   viewer(actor);
+  return dreData(cid, b);
+}
+/** DRE sem checar permissão (uso interno: estimativa do Lucro Real no Fiscal, M16). */
+export function dreData(cid, b = {}) {
   const { from, to, ent } = periodArgs(cid, b);
   const s = sums(cid, from, to, ent?.id);
   const accounts = db.prepare("SELECT * FROM acc_accounts WHERE company_id = ? AND type IN ('receita','custo','despesa')").all(cid).sort((x, y) => codeSort(x.code, y.code));
