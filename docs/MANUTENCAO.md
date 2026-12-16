@@ -47,6 +47,10 @@ qualquer situação em aberto ──(cancelar, com motivo)──▶ cancelada
 - **Conta a pagar (opcional):** marcando a caixa, o sistema cria no 💰 Financeiro um pagamento a fornecedor **em aberto** (com o CNPJ da oficina, a placa, a referência da OS e o vencimento escolhido). **Nunca é marcada como paga automaticamente**: alguém dá baixa no Financeiro quando pagar. Fica **oculta na Minha conta** do fornecedor (visível = não); quem quiser mostra no Financeiro. Precisa de CNPJ da oficina (cadastro do fornecedor ou CNPJ digitado na OS).
 - **Sem contar duas vezes:** a rentabilidade ignora as contas a pagar geradas pela OS (`fin_entries.source = 'manutencao'`), porque o custo já entrou como manutenção feita.
 
+## Peças do estoque (M11)
+
+No detalhe da OS (enquanto em aberto) há a caixa **📦 Peças do estoque**: lança a saída da peça do estoque ligada à OS e ao carro, pelo custo médio, e registra no histórico da OS; dá para devolver a peça não usada. Exige `estoque.movimentar` + `manutencao.editar`. Esse custo entra na rentabilidade **pela saída do estoque**, separado do custo final da OS (que é só a conta da oficina): não inclua no orçamento da oficina as peças que saem do estoque. Veja docs/COMPRAS-ESTOQUE.md.
+
 ## Anexos
 
 Orçamento em PDF, nota fiscal/recibo, fotos (PDF, JPG, PNG ou WEBP; até 10 MB cada, 30 por OS). Gravados **cifrados** em `DATA_DIR/manutencao` (mesma chave dos documentos) e incluídos no **backup dos arquivos** para o Dropbox (pasta `manutencao`). Anexo não se apaga.

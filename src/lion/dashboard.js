@@ -24,6 +24,7 @@ import { companySummary as caixaSummary } from '../caixa.js';
 import { expiringSummary } from '../contracts/renovacao.js';
 import { companySummary as osSummary } from '../frota/ordens.js';
 import { companySummary as sinSummary, hasData as sinHasData } from '../frota/sinistros.js';
+import { companySummary as comprasSummary, hasData as comprasHasData } from '../compras.js';
 
 const TZ = -4 * 3600;
 const DAY = 86400;
@@ -215,7 +216,7 @@ function operation(cid, r, nowS) {
     FROM suppliers WHERE company_id = @cid`);
   const logins = one(`SELECT COUNT(DISTINCT s.account_id) AS contas FROM portal_sessions s JOIN portal_accounts a ON a.id = s.account_id
     WHERE a.company_id = @cid AND s.created_at >= @from AND s.created_at < @to`);
-  let manutencao = null, google = null, frota = null, licitacoes = null, financeiro = null, tarefas = null, empresas = null, faturamento = null, contratos_vencendo = null, caixa = null, ordens_servico = null, seguros = null;
+  let manutencao = null, google = null, frota = null, licitacoes = null, financeiro = null, tarefas = null, empresas = null, faturamento = null, contratos_vencendo = null, caixa = null, ordens_servico = null, seguros = null, compras_estoque = null;
   const hasTable = (n) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(n);
   if (cid === 1) {
     if (hasTable('maintenance_requests')) manutencao = one('SELECT COUNT(*) AS n FROM maintenance_requests WHERE created_at >= @from AND created_at < @to').n || 0;
@@ -235,9 +236,11 @@ function operation(cid, r, nowS) {
   if (hasTable('fleet_work_orders') && db.prepare('SELECT 1 FROM fleet_work_orders WHERE company_id = ? LIMIT 1').get(cid)) ordens_servico = osSummary(cid);
   // M10: sinistros abertos e apólices vencendo (só quem já cadastrou apólice ou sinistro)
   if (hasTable('fleet_claims') && sinHasData(cid)) seguros = sinSummary(cid);
+  // M11: itens abaixo do estoque mínimo e compras aguardando aprovação (só quem já cadastrou item ou compra)
+  if (hasTable('stock_items') && comprasHasData(cid)) compras_estoque = comprasSummary(cid);
   return {
     site: zeroNulls(site), tipos, cadastros: zeroNulls(cad), fornecedores: zeroNulls(forn),
-    contas_que_entraram: logins.contas || 0, manutencao, google, frota, licitacoes, financeiro, tarefas, empresas, faturamento, contratos_vencendo, caixa, ordens_servico, seguros,
+    contas_que_entraram: logins.contas || 0, manutencao, google, frota, licitacoes, financeiro, tarefas, empresas, faturamento, contratos_vencendo, caixa, ordens_servico, seguros, compras_estoque,
   };
 }
 

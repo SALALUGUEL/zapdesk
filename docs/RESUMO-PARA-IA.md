@@ -142,6 +142,7 @@ Login por usuário e senha. Perfis: **Administrador** e **Atendente**, mais perm
 | **Licitações** | Licitações, contratos públicos, notas fiscais e certidões. Só aparece para quem tem permissão. |
 | **Financeiro** | Cobranças de clientes e pagamentos a fornecedores; contas e caixa, conciliação de extrato e fluxo de caixa projetado (docs/CAIXA.md). Só aparece para quem tem permissão. |
 | **🧾 Faturamento** | Faturas (documento interno de cobrança) numeradas em sequência própria de cada CNPJ do grupo, recibos com numeração própria e registro das notas fiscais já emitidas (PDF/XML cifrado). A fatura pode criar a cobrança no Financeiro. A emissão eletrônica de NFS-e ainda não existe (depende do certificado e da prefeitura). Só aparece para quem tem a permissão `faturamento.ver` (docs/FATURAMENTO.md). |
+| **📦 Compras** | Estoque (itens, saldo por local, custo médio, movimentações, alerta de estoque mínimo) e compras (requisição → cotações → aprovação humana → pedido de compra → recebimento). Só aparece para quem tem permissão de estoque/compras (docs/COMPRAS-ESTOQUE.md). |
 | **Disparos** | Mensagens em massa (ex.: Feliz Natal), com proteção anti-bloqueio e opção "SAIR". |
 | **Ajustes** | Abas: WhatsApp, Canal oficial, Sistema, Usuários, Respostas rápidas, Setores e robô, IA e geral, Backup, Fiscalização, Relatórios, Acessos, Chat do site, 🔔 Avisos automáticos, 🏢 Empresas e unidades, LGPD, Minha senha. Em **🏢 Empresas e unidades** ficam os CNPJs do grupo (empresa padrão, regime tributário por período, sócios, documentos societários com vencimento) e as unidades/filiais com seus funcionários (docs/EMPRESAS.md). |
 
@@ -294,6 +295,15 @@ Login por usuário e senha. Perfis: **Administrador** e **Atendente**, mais perm
 - **🏷️ Categorias:** plano de receitas e despesas de locadora (Locação, Multas repassadas, Venda de veículos, Manutenção, Combustível, Seguro, IPVA, Folha, Impostos, Aluguel, Marketing, Tarifas, Juros…), editável por quem tem `financeiro.editar`.
 - **Pagamento online automático (Pix com baixa sozinha) e extrato direto do banco ainda NÃO existem** (dependem da escolha do banco/gateway). Hoje a baixa é manual ou pela conciliação do extrato importado.
 
+### 4.8.1 Compras e estoque (botão 📦)
+
+Detalhes em docs/COMPRAS-ESTOQUE.md.
+- **Itens** com código, descrição, unidade de medida, categoria, estoque mínimo, local padrão e **custo médio ponderado**; **locais** (almoxarifados), opcionalmente ligados a uma unidade. Nada se apaga: arquiva/desativa.
+- **Movimentações:** entrada, saída (motivo, veículo ou **OS de manutenção**), devolução, **ajuste de inventário** (só "Ajusta estoque", com motivo) e transferência entre locais. **Saldo nunca fica negativo**, a não ser que quem tem "Ajusta estoque" autorize com motivo.
+- **Alerta de estoque mínimo** (aba Alertas, botão e Painel do gestor), com atalho para pedir compra.
+- **Compras:** requisição (RQ-00001) → cotações de fornecedores (3 recomendadas, não obrigatórias; anexos) → escolha → **aprovação só humana** (`compras.aprovar`; recusa se a requisição mudou depois de aberta; registra quem, quando e valor) → **pedido de compra PC-00001** → recebimento total ou parcial (entrada no estoque) → conta a pagar **opcional, em aberto** no Financeiro (`source = compras`, exige `financeiro.editar`, nunca paga sozinha). Leitura do XML da NF-e enviado pela pessoa para conferir; sem consulta à SEFAZ.
+- **Peça do estoque no carro:** entra na rentabilidade **só pela saída do estoque** (direto ou na OS); a conta da compra e o custo final da OS não contam a peça de novo.
+
 ### 4.9 Automações (🔔 Ajustes › Avisos automáticos)
 
 - **Regras gerais:**
@@ -370,8 +380,13 @@ Login por usuário e senha. Perfis: **Administrador** e **Atendente**, mais perm
 | Aprova OS (aprovar orçamento de manutenção) | Admin e quem for marcado (só pessoas, nunca robô) |
 | Sinistros: ver, registrar e editar sinistros e apólices | Admin e quem for marcado (só pessoas, nunca robô) |
 | Decide sinistros (indenização da seguradora, cobrar o cliente) | Admin e quem for marcado (só pessoas, nunca robô) |
+| Estoque: ver, cadastrar itens/locais, entradas, saídas, transferências, receber compras | Admin e quem for marcado (só pessoas, nunca robô) |
+| Ajusta estoque (inventário e autorizar saldo negativo) | Admin e quem for marcado (só pessoas, nunca robô) |
+| Pede compras (abrir requisição) | Admin e quem for marcado (só pessoas, nunca robô) |
+| Comprador (cotações, pedido de compra) | Admin e quem for marcado (só pessoas, nunca robô) |
+| Aprova compras | Admin e quem for marcado (só pessoas, nunca robô) |
 
-O robô (Lion) **nunca** aprova reserva, nunca emite contrato, nunca aprova orçamento de manutenção, nunca decide nada em sinistros e nunca mexe em licitação ou financeiro.
+O robô (Lion) **nunca** aprova reserva, nunca emite contrato, nunca aprova orçamento de manutenção, nunca decide nada em sinistros, nunca aprova compra nem movimenta estoque e nunca mexe em licitação ou financeiro.
 
 ---
 

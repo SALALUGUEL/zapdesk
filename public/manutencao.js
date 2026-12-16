@@ -185,6 +185,7 @@
         : w.items.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Tipo</th><th>Peça / serviço</th><th>Qtd</th><th>Valor unit.</th><th>Total</th></tr>
           ${w.items.map((i) => `<tr><td>${esc(i.kind_label)}</td><td>${esc(i.description)}</td><td>${String(i.qty).replace('.', ',')}</td><td>${brl(i.unit_cents)}</td><td>${brl(i.total_cents)}</td></tr>`).join('')}
           <tr><td colspan="4" style="text-align:right"><b>Total</b></td><td><b>${brl(w.total_cents)}</b></td></tr></table></div>` : '<p class="muted">Sem itens no orçamento.</p>'}
+      <div id="osStockBox"></div>
 
       <div class="row wrap" style="gap:6px;margin:10px 0">
         ${ed && w.status === 'aberta' ? '<button type="button" class="btn primary" data-os="enviar">📨 Enviar orçamento para aprovação</button>' : ''}
@@ -217,6 +218,7 @@
       <h4 class="dash-h">Histórico</h4>
       <ul class="fr-links">${w.history.map((h) => `<li><small class="muted">${brDT(h.at)} · ${esc(h.user_name || 'sistema')}</small><br>${esc(h.body)}</li>`).join('')}</ul>`;
     const f = $('[data-os-form="editar"]', el()); if (f && f.supplier_id) bindSupplier(f);
+    window.estoqueOsBox?.(w, $('#osStockBox')); // M11: peças do estoque usadas nesta OS (public/compras.js)
     show();
   }
 

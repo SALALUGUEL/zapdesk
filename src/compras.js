@@ -1,0 +1,1162 @@
+// ---------------------------------------------------------------------------
+// Compras e estoque (Missão M11).
+//  ESTOQUE
+//  - Itens (peças, pneus, óleo, acessórios, material de limpeza/escritório): código, descrição, unidade de
+//    medida, categoria, estoque mínimo, local padrão e custo médio ponderado.
+//  - Locais de estoque (almoxarifados), opcionalmente ligados a uma unidade (src/empresas.js › units).
+//  - Saldo por item e local. Movimentações: entrada (compra), saída (consumo; pode ser numa OS de manutenção
+//    M09 e/ou num veículo), devolução de uma saída, ajuste de inventário (motivo, só pessoa com estoque.ajustar)
+//    e transferência entre locais. Nada se apaga: o erro se corrige com devolução ou ajuste.
+//  - Saldo NUNCA fica negativo, a não ser que uma pessoa com estoque.ajustar autorize, com motivo (registrado).
+//  - Custo médio ponderado: cada entrada recalcula (saldo × custo atual + qtd × custo da entrada) ÷ novo saldo.
+//    Saídas, ajustes e transferências usam o custo médio do momento.
+//  - Alerta de estoque mínimo (lista + contador no Painel).
+//  COMPRAS
+//  - Requisição (compras.solicitar) → cotações com fornecedores (até quantas quiser; 3 é o recomendado, não
+//    obrigatório; anexos) → escolha da cotação → envio para aprovação → APROVAÇÃO só por pessoa com
+//    compras.aprovar (HUMAN_ONLY: o Lion e automações nunca aprovam), com quem/quando/valor e recusa se a
+//    requisição mudou depois de aberta na tela (rev + total) → pedido de compra (PC-00001 por empresa) →
+//    recebimento total ou parcial (gera entrada no estoque pelo preço do pedido) → conta a pagar OPCIONAL
+//    no 💰 Financeiro (source='compras', exige financeiro.editar, sempre em aberto, nunca paga sozinha).
+//  CUSTO NO VEÍCULO (um caminho só, sem contar duas vezes)
+//  - Peça do estoque usada num carro entra na 📈 Rentabilidade SÓ pela saída do estoque (stock_movements com
+//    vehicle_id; devolução desconta). A conta a pagar da compra (source='compras') não tem placa e, mesmo que
+//    tenha, a rentabilidade ignora source='compras'. O custo final da OS (M09) é só a conta da oficina.
+// Documentação: docs/COMPRAS-ESTOQUE.md
+// ---------------------------------------------------------------------------
+import express from 'express';
+import multer from 'multer';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { db, DATA_DIR } from './db.js';
+import { migration } from './core/migrate.js';
+import { audit, companyOf } from './core/tenancy.js';
+import { isoDate, ValidationError } from './core/validate.js';
+import { PermissionError, requirePerm, can } from './core/permissions.js';
+import { encrypt, decrypt, sniffMime } from './crm/documents.js';
+import './portal/store.js';                 // fornecedores (022)
+import { createEntry, docOf } from './financeiro.js'; // contas a pagar (035)
+import './empresas.js';                     // unidades (042)
+import './frota/ordens.js';                 // ordens de serviço (047)
+
+migration('049_compras_estoque', (d) => {
+  d.exec(`
+  CREATE TABLE IF NOT EXISTS stock_locations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    unit_id INTEGER,                            -- unidade da empresa (units), opcional
+    notes TEXT,
+    archived_at INTEGER, archived_by INTEGER,   -- desativado (não se apaga)
+    created_by INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_stock_loc_company ON stock_locations(company_id);
+  CREATE TABLE IF NOT EXISTS stock_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    code TEXT NOT NULL,
+    description TEXT NOT NULL,
+    unit TEXT NOT NULL DEFAULT 'un',            -- un | par | jogo | L | kg | m | cx | pct
+    category TEXT NOT NULL DEFAULT 'peca',      -- peca | pneu | oleo | acessorio | limpeza | escritorio | outro
+    min_milli INTEGER NOT NULL DEFAULT 0,       -- estoque mínimo × 1000 (soma de todos os locais)
+    location_id INTEGER,                        -- local padrão
+    avg_cost_cents INTEGER NOT NULL DEFAULT 0,  -- custo médio ponderado por unidade
+    notes TEXT,
+    archived_at INTEGER, archived_by INTEGER,
+    created_by INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+    UNIQUE (company_id, code)
+  );
+  CREATE INDEX IF NOT EXISTS idx_stock_items_company ON stock_items(company_id, archived_at);
+  CREATE TABLE IF NOT EXISTS stock_balances (
+    item_id INTEGER NOT NULL REFERENCES stock_items(id),
+    location_id INTEGER NOT NULL REFERENCES stock_locations(id),
+    qty_milli INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (item_id, location_id)
+  );
+  CREATE TABLE IF NOT EXISTS stock_movements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    item_id INTEGER NOT NULL REFERENCES stock_items(id),
+    location_id INTEGER NOT NULL REFERENCES stock_locations(id),
+    kind TEXT NOT NULL,                         -- entrada | saida | devolucao | ajuste | transferencia
+    qty_milli INTEGER NOT NULL,                 -- com sinal: + entra no local, − sai do local
+    unit_cost_cents INTEGER NOT NULL DEFAULT 0,
+    total_cents INTEGER NOT NULL DEFAULT 0,     -- com sinal (qty × custo)
+    balance_after_milli INTEGER NOT NULL,       -- saldo do local depois
+    avg_after_cents INTEGER NOT NULL,           -- custo médio do item depois
+    date TEXT NOT NULL,
+    reason TEXT,                                -- motivo / destino / observação
+    doc_ref TEXT,                               -- nota fiscal / documento
+    supplier_id INTEGER, supplier_name TEXT,
+    purchase_id INTEGER, receipt_id INTEGER,
+    work_order_id INTEGER,                      -- OS de manutenção (M09)
+    vehicle_id INTEGER, plate TEXT,             -- carro onde a peça foi usada (custo na rentabilidade)
+    transfer_group TEXT,                        -- par saída/entrada de uma transferência
+    reverses_id INTEGER,                        -- devolução: saída original
+    negative_ok_by INTEGER, negative_reason TEXT, -- autorização de saldo negativo
+    user_id INTEGER NOT NULL, created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_stock_mov_item ON stock_movements(item_id, id);
+  CREATE INDEX IF NOT EXISTS idx_stock_mov_company ON stock_movements(company_id, date);
+  CREATE INDEX IF NOT EXISTS idx_stock_mov_wo ON stock_movements(work_order_id);
+  CREATE INDEX IF NOT EXISTS idx_stock_mov_vehicle ON stock_movements(vehicle_id, date);
+  CREATE TABLE IF NOT EXISTS purchases (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    number INTEGER NOT NULL,                    -- requisição RQ-00001 (por empresa)
+    po_number INTEGER,                          -- pedido de compra PC-00001 (por empresa), ao emitir
+    status TEXT NOT NULL DEFAULT 'aberta',      -- aberta | aguardando_aprovacao | aprovada | pedido | parcial | recebida | encerrada | cancelada
+    title TEXT NOT NULL,                        -- o que é / justificativa
+    needed_by TEXT,
+    location_id INTEGER,                        -- onde receber
+    supplier_id INTEGER, supplier_name TEXT, supplier_doc TEXT,
+    quote_id INTEGER,                           -- cotação escolhida
+    total_cents INTEGER NOT NULL DEFAULT 0,
+    rev INTEGER NOT NULL DEFAULT 1,             -- muda a cada alteração (a aprovação confere)
+    submitted_by INTEGER, submitted_at INTEGER,
+    approved_by INTEGER, approved_at INTEGER, approved_total_cents INTEGER,
+    rejected_by INTEGER, rejected_at INTEGER, reject_reason TEXT,
+    po_issued_by INTEGER, po_issued_at INTEGER, po_date TEXT, expected_date TEXT,
+    cancel_reason TEXT, canceled_by INTEGER, canceled_at INTEGER,
+    notes TEXT,
+    created_by INTEGER NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+    UNIQUE (company_id, number)
+  );
+  CREATE INDEX IF NOT EXISTS idx_purchases_company ON purchases(company_id, status);
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_purchases_po ON purchases(company_id, po_number) WHERE po_number IS NOT NULL;
+  CREATE TABLE IF NOT EXISTS purchase_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    purchase_id INTEGER NOT NULL REFERENCES purchases(id),
+    item_id INTEGER,                            -- item do estoque (sem item: compra que não entra no estoque)
+    description TEXT NOT NULL, unit TEXT NOT NULL DEFAULT 'un',
+    qty_milli INTEGER NOT NULL,
+    unit_cents INTEGER NOT NULL DEFAULT 0, total_cents INTEGER NOT NULL DEFAULT 0,
+    received_milli INTEGER NOT NULL DEFAULT 0,
+    position INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    removed_at INTEGER, removed_by INTEGER      -- retirado (não se apaga)
+  );
+  CREATE INDEX IF NOT EXISTS idx_purchase_items ON purchase_items(purchase_id);
+  CREATE TABLE IF NOT EXISTS purchase_quotes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    purchase_id INTEGER NOT NULL REFERENCES purchases(id),
+    supplier_id INTEGER, supplier_name TEXT NOT NULL, supplier_doc TEXT,
+    prices TEXT NOT NULL DEFAULT '{}',          -- {purchase_item_id: unit_cents}
+    total_cents INTEGER NOT NULL DEFAULT 0,
+    delivery_days INTEGER, payment_terms TEXT, valid_until TEXT, notes TEXT,
+    created_by INTEGER, created_at INTEGER NOT NULL,
+    removed_at INTEGER, removed_by INTEGER
+  );
+  CREATE INDEX IF NOT EXISTS idx_purchase_quotes ON purchase_quotes(purchase_id);
+  CREATE TABLE IF NOT EXISTS purchase_receipts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    purchase_id INTEGER NOT NULL REFERENCES purchases(id),
+    company_id INTEGER NOT NULL,
+    date TEXT NOT NULL, location_id INTEGER,
+    invoice_number TEXT, notes TEXT,
+    total_cents INTEGER NOT NULL DEFAULT 0,
+    fin_entry_id INTEGER,                       -- conta a pagar (opcional, em aberto)
+    user_id INTEGER NOT NULL, created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_purchase_receipts ON purchase_receipts(purchase_id);
+  CREATE TABLE IF NOT EXISTS purchase_receipt_lines (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    receipt_id INTEGER NOT NULL REFERENCES purchase_receipts(id),
+    purchase_item_id INTEGER NOT NULL REFERENCES purchase_items(id),
+    qty_milli INTEGER NOT NULL, unit_cents INTEGER NOT NULL, total_cents INTEGER NOT NULL,
+    movement_id INTEGER
+  );
+  CREATE INDEX IF NOT EXISTS idx_purchase_receipt_lines ON purchase_receipt_lines(receipt_id);
+  CREATE TABLE IF NOT EXISTS purchase_files (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    purchase_id INTEGER NOT NULL REFERENCES purchases(id),
+    quote_id INTEGER, receipt_id INTEGER,
+    kind TEXT NOT NULL DEFAULT 'outro',         -- cotacao | nota | xml | outro
+    file TEXT NOT NULL, name TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL,
+    user_id INTEGER, at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_purchase_files ON purchase_files(purchase_id);
+  CREATE TABLE IF NOT EXISTS purchase_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    purchase_id INTEGER NOT NULL REFERENCES purchases(id),
+    user_id INTEGER, body TEXT NOT NULL, at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_purchase_events ON purchase_events(purchase_id);`);
+});
+
+export const CATEGORIES = { peca: 'Peça', pneu: 'Pneu', oleo: 'Óleo / fluido', acessorio: 'Acessório', limpeza: 'Material de limpeza', escritorio: 'Material de escritório', outro: 'Outro' };
+export const UNITS = { un: 'unidade', par: 'par', jogo: 'jogo', L: 'litro', kg: 'quilo', m: 'metro', cx: 'caixa', pct: 'pacote' };
+export const MOV_KINDS = { entrada: 'Entrada', saida: 'Saída', devolucao: 'Devolução ao estoque', ajuste: 'Ajuste de inventário', transferencia: 'Transferência' };
+export const STATUS = {
+  aberta: 'Requisição (em cotação)', aguardando_aprovacao: 'Aguardando aprovação', aprovada: 'Aprovada (emitir pedido)', pedido: 'Pedido de compra emitido',
+  parcial: 'Recebido em parte', recebida: 'Recebida', encerrada: 'Encerrada com saldo', cancelada: 'Cancelada',
+};
+export const FILE_KINDS = { cotacao: 'Cotação / proposta', nota: 'Nota fiscal / recibo', xml: 'XML da NF-e', outro: 'Outro' };
+const OPEN = ['aberta', 'aguardando_aprovacao', 'aprovada', 'pedido', 'parcial'];
+const EDITABLE = ['aberta', 'aguardando_aprovacao'];
+export const MAX_ITEMS = 100;
+export const MAX_QUOTES = 10;
+export const MAX_FILES = 40;
+const MAX_FILE = 10 * 1024 * 1024;
+const FILE_MIMES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'application/xml'];
+const DIR = path.join(DATA_DIR, 'compras');
+
+const now = () => Math.floor(Date.now() / 1000);
+export const today = (t = now()) => new Date((t - 4 * 3600) * 1000).toISOString().slice(0, 10);
+const fail = (code, msg, status = 400) => Object.assign(new ValidationError(code, msg), { status });
+const txt = (v, max = 200) => { const s = String(v ?? '').replace(/\s+/g, ' ').trim(); return s ? s.slice(0, max) : null; };
+const longTxt = (v, max = 3000) => { const s = String(v ?? '').trim(); return s ? s.slice(0, max) : null; };
+const truthy = (v) => v === true || v === 1 || v === '1' || v === 'true' || v === 'on' || v === 'sim';
+export const rqNumber = (n) => `RQ-${String(n).padStart(5, '0')}`;
+export const pcNumber = (n) => (n ? `PC-${String(n).padStart(5, '0')}` : null);
+const brl = (c) => (Number(c || 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const brDate = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
+const qtyTxt = (m) => String(m / 1000).replace('.', ',');
+const lineTotal = (qtyMilli, unitCents) => Math.round(qtyMilli * unitCents / 1000);
+
+/** Valor em reais (1.234,56 / 1234.56 / número) → centavos. */
+export function parseCents(v, label = 'Valor') {
+  if (v === '' || v == null) return null;
+  if (typeof v === 'number') { if (!Number.isFinite(v) || v < 0 || v >= 1e8) throw fail('VALOR_INVALIDO', `${label} inválido`); return Math.round(v * 100); }
+  const s = String(v).replace(/[R$\s]/g, '');
+  const n = s.includes(',') ? Number(s.replace(/\./g, '').replace(',', '.')) : /^\d{1,3}(\.\d{3})+$/.test(s) ? Number(s.replace(/\./g, '')) : Number(s);
+  if (!Number.isFinite(n) || n < 0 || n >= 1e8) throw fail('VALOR_INVALIDO', `${label} inválido`);
+  return Math.round(n * 100);
+}
+/** Quantidade (1 / 1,5 / 2.25) → milésimos. allowZero: estoque mínimo e contagem de inventário. */
+export function parseQty(v, label = 'Quantidade', { allowZero = false, fallback = null } = {}) {
+  if (v === '' || v == null) { if (fallback != null) return fallback; throw fail('QTD_INVALIDA', `${label}: informe a quantidade`); }
+  const n = typeof v === 'number' ? v : Number(String(v).replace(/\s/g, '').replace(',', '.'));
+  if (!Number.isFinite(n) || n < 0 || (!allowZero && n === 0) || n > 1_000_000) throw fail('QTD_INVALIDA', `${label} inválida`);
+  return Math.round(n * 1000);
+}
+const dateOr = (v, label, fallback = null) => { if (v === '' || v == null) return fallback; const d = isoDate(v); if (!d) throw fail('DATA_INVALIDA', `${label}: data inválida`); return d; };
+
+// ---------- quem pode ----------
+function human(actor) {
+  if (actor?.type !== 'user' || !actor.user?.id) throw new PermissionError('Somente funcionários mexem em compras e estoque. O Lion não movimenta estoque nem aprova compras.');
+  return actor.user;
+}
+const need = (actor, perm, msg) => { const u = human(actor); requirePerm(actor, perm, msg); return u; };
+const stockViewer = (a) => need(a, 'estoque.ver', 'Sem permissão: ver o estoque');
+const stockMover = (a) => need(a, 'estoque.movimentar', 'Sem permissão: cadastrar itens e movimentar o estoque');
+const stockAdjuster = (a) => need(a, 'estoque.ajustar', 'Sem permissão: ajustar o inventário (só quem tem "Ajusta estoque")');
+const requester = (a) => need(a, 'compras.solicitar', 'Sem permissão: abrir requisições de compra');
+const buyer = (a) => need(a, 'compras.gerenciar', 'Sem permissão: cotar e emitir pedidos de compra');
+const approver = (a) => need(a, 'compras.aprovar', 'Sem permissão: aprovar compras');
+function purchaseViewer(a) {
+  const u = human(a);
+  if (!['compras.solicitar', 'compras.gerenciar', 'compras.aprovar', 'estoque.ver'].some((p) => can(a, p))) throw new PermissionError('Sem permissão: ver as compras');
+  return u;
+}
+function receiver(a) {
+  const u = human(a);
+  if (!can(a, 'estoque.movimentar') && !can(a, 'compras.gerenciar')) throw new PermissionError('Sem permissão: receber compras (precisa de "Estoque" ou "Compras")');
+  return u;
+}
+const who = (u) => ({ type: 'user', id: u.id });
+
+// ========================================================================== ESTOQUE
+function locationOf(cid, id, { active = true } = {}) {
+  const l = db.prepare('SELECT * FROM stock_locations WHERE id = ? AND company_id = ?').get(Number(id), cid);
+  if (!l) throw fail('LOCAL_INVALIDO', 'Escolha um local de estoque', 404);
+  if (active && l.archived_at) throw fail('LOCAL_INVALIDO', `O local "${l.name}" está desativado`);
+  return l;
+}
+function itemOf(cid, id) {
+  const i = db.prepare('SELECT * FROM stock_items WHERE id = ? AND company_id = ?').get(Number(id), cid);
+  if (!i) throw fail('ITEM_INVALIDO', 'Item de estoque não encontrado', 404);
+  return i;
+}
+const balanceOf = (itemId, locId) => db.prepare('SELECT qty_milli FROM stock_balances WHERE item_id = ? AND location_id = ?').pluck().get(itemId, locId) ?? 0;
+const totalOf = (itemId) => db.prepare('SELECT COALESCE(SUM(qty_milli), 0) FROM stock_balances WHERE item_id = ?').pluck().get(itemId);
+
+// ---------- locais ----------
+export function listLocations(cid, actor, { all = false } = {}) {
+  stockViewer(actor);
+  return db.prepare(`SELECT l.*, un.name AS unit_name, (SELECT COUNT(*) FROM stock_balances b WHERE b.location_id = l.id AND b.qty_milli <> 0) AS items
+    FROM stock_locations l LEFT JOIN units un ON un.id = l.unit_id AND un.company_id = l.company_id
+    WHERE l.company_id = ? ${all ? '' : 'AND l.archived_at IS NULL'} ORDER BY l.archived_at IS NOT NULL, l.name`).all(cid);
+}
+function unitOrNull(cid, v) {
+  if (v === '' || v == null) return null;
+  const un = db.prepare('SELECT id FROM units WHERE id = ? AND company_id = ?').get(Number(v), cid);
+  if (!un) throw fail('UNIDADE_INVALIDA', 'Unidade não encontrada');
+  return un.id;
+}
+export function createLocation(cid, actor, b = {}) {
+  const u = stockMover(actor);
+  const name = txt(b.name, 100);
+  if (!name) throw fail('SEM_NOME', 'Dê um nome ao local (ex.: Almoxarifado da matriz)');
+  if (db.prepare('SELECT 1 FROM stock_locations WHERE company_id = ? AND name = ? AND archived_at IS NULL').get(cid, name)) throw fail('LOCAL_REPETIDO', 'Já existe um local com esse nome');
+  const t = now();
+  const id = Number(db.prepare('INSERT INTO stock_locations (company_id, name, unit_id, notes, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(cid, name, unitOrNull(cid, b.unit_id), longTxt(b.notes, 500), u.id, t, t).lastInsertRowid);
+  audit(cid, who(u), 'estoque.local_criado', 'stock_location', id, { name });
+  return locationOf(cid, id);
+}
+export function updateLocation(cid, actor, id, b = {}) {
+  const u = stockMover(actor);
+  const l = locationOf(cid, id, { active: false });
+  const set = {};
+  if (b.name !== undefined) {
+    const name = txt(b.name, 100); if (!name) throw fail('SEM_NOME', 'Dê um nome ao local');
+    if (db.prepare('SELECT 1 FROM stock_locations WHERE company_id = ? AND name = ? AND archived_at IS NULL AND id <> ?').get(cid, name, l.id)) throw fail('LOCAL_REPETIDO', 'Já existe um local com esse nome');
+    set.name = name;
+  }
+  if (b.unit_id !== undefined) set.unit_id = unitOrNull(cid, b.unit_id);
+  if (b.notes !== undefined) set.notes = longTxt(b.notes, 500);
+  const keys = Object.keys(set);
+  if (keys.length) db.prepare(`UPDATE stock_locations SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...Object.values(set), now(), l.id);
+  audit(cid, who(u), 'estoque.local_editado', 'stock_location', l.id, { campos: keys });
+  return locationOf(cid, l.id, { active: false });
+}
+/** Desativar (não apaga). Só sem saldo no local. Reativar: archived=false. */
+export function archiveLocation(cid, actor, id, archived = true) {
+  const u = stockMover(actor);
+  const l = locationOf(cid, id, { active: false });
+  if (archived && db.prepare('SELECT 1 FROM stock_balances WHERE location_id = ? AND qty_milli <> 0').get(l.id)) throw fail('LOCAL_COM_SALDO', 'Este local ainda tem itens com saldo: transfira antes de desativar', 409);
+  db.prepare('UPDATE stock_locations SET archived_at = ?, archived_by = ?, updated_at = ? WHERE id = ?').run(archived ? now() : null, archived ? u.id : null, now(), l.id);
+  audit(cid, who(u), archived ? 'estoque.local_desativado' : 'estoque.local_reativado', 'stock_location', l.id, null);
+  return locationOf(cid, l.id, { active: false });
+}
+
+// ---------- itens ----------
+const ITEM_SELECT = `SELECT i.*, l.name AS location_name, COALESCE((SELECT SUM(b.qty_milli) FROM stock_balances b WHERE b.item_id = i.id), 0) AS qty_milli
+  FROM stock_items i LEFT JOIN stock_locations l ON l.id = i.location_id`;
+const decorateItem = (i) => ({
+  ...i, qty: i.qty_milli / 1000, min: i.min_milli / 1000, category_label: CATEGORIES[i.category] || i.category, unit_label: UNITS[i.unit] || i.unit,
+  value_cents: lineTotal(Math.max(0, i.qty_milli), i.avg_cost_cents), below_min: !i.archived_at && i.min_milli > 0 && i.qty_milli < i.min_milli,
+});
+
+export function listItems(cid, actor, { q = '', category = '', location_id = '', alerta = '', arquivados = '' } = {}) {
+  stockViewer(actor);
+  const where = ['i.company_id = ?']; const args = [cid];
+  if (!truthy(arquivados)) where.push('i.archived_at IS NULL');
+  if (CATEGORIES[category]) { where.push('i.category = ?'); args.push(category); }
+  if (location_id) { where.push('EXISTS (SELECT 1 FROM stock_balances b WHERE b.item_id = i.id AND b.location_id = ? AND b.qty_milli <> 0)'); args.push(Number(location_id)); }
+  const s = txt(q, 80);
+  if (s) { where.push('(i.code LIKE ? OR i.description LIKE ?)'); args.push(`%${s}%`, `%${s}%`); }
+  let list = db.prepare(`${ITEM_SELECT} WHERE ${where.join(' AND ')} ORDER BY i.description LIMIT 2000`).all(...args).map(decorateItem);
+  if (truthy(alerta)) list = list.filter((i) => i.below_min);
+  return list;
+}
+
+function itemData(cid, b, cur = {}) {
+  const v = {};
+  if (b.code !== undefined || !cur.id) { const c = txt(b.code, 40); if (!c) throw fail('SEM_CODIGO', 'Informe o código do item'); v.code = c.toUpperCase(); }
+  if (b.description !== undefined || !cur.id) { const d = txt(b.description, 200); if (!d) throw fail('SEM_DESCRICAO', 'Descreva o item'); v.description = d; }
+  if (b.unit !== undefined || !cur.id) v.unit = UNITS[b.unit] ? b.unit : (cur.unit || 'un');
+  if (b.category !== undefined || !cur.id) { if (b.category && !CATEGORIES[b.category]) throw fail('CATEGORIA_INVALIDA', 'Categoria inválida'); v.category = b.category || cur.category || 'peca'; }
+  if (b.min !== undefined || b.min_qty !== undefined) v.min_milli = parseQty(b.min ?? b.min_qty, 'Estoque mínimo', { allowZero: true, fallback: 0 });
+  if (b.location_id !== undefined) v.location_id = b.location_id === '' || b.location_id == null ? null : locationOf(cid, b.location_id).id;
+  if (b.notes !== undefined) v.notes = longTxt(b.notes, 1000);
+  if (v.code && db.prepare('SELECT 1 FROM stock_items WHERE company_id = ? AND code = ? AND id <> ?').get(cid, v.code, cur.id || 0)) throw fail('CODIGO_REPETIDO', `Já existe um item com o código ${v.code}`);
+  return v;
+}
+export function createItem(cid, actor, b = {}) {
+  const u = stockMover(actor);
+  const v = itemData(cid, b);
+  const t = now();
+  const id = Number(db.prepare(`INSERT INTO stock_items (company_id, code, description, unit, category, min_milli, location_id, notes, created_by, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(cid, v.code, v.description, v.unit, v.category, v.min_milli ?? 0, v.location_id ?? null, v.notes ?? null, u.id, t, t).lastInsertRowid);
+  audit(cid, who(u), 'estoque.item_criado', 'stock_item', id, { code: v.code });
+  return itemDetail(cid, actor, id);
+}
+export function updateItem(cid, actor, id, b = {}) {
+  const u = stockMover(actor);
+  const cur = itemOf(cid, id);
+  const v = itemData(cid, b, cur);
+  const keys = Object.keys(v);
+  if (keys.length) db.prepare(`UPDATE stock_items SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...Object.values(v), now(), cur.id);
+  audit(cid, who(u), 'estoque.item_editado', 'stock_item', cur.id, { campos: keys });
+  return itemDetail(cid, actor, cur.id);
+}
+/** Arquivar (não apaga; o histórico continua). Só com saldo zero. */
+export function archiveItem(cid, actor, id, archived = true) {
+  const u = stockMover(actor);
+  const cur = itemOf(cid, id);
+  if (archived && db.prepare('SELECT 1 FROM stock_balances WHERE item_id = ? AND qty_milli <> 0').get(cur.id)) throw fail('ITEM_COM_SALDO', 'O item ainda tem saldo: dê saída ou ajuste o inventário antes de arquivar', 409);
+  db.prepare('UPDATE stock_items SET archived_at = ?, archived_by = ?, updated_at = ? WHERE id = ?').run(archived ? now() : null, archived ? u.id : null, now(), cur.id);
+  audit(cid, who(u), archived ? 'estoque.item_arquivado' : 'estoque.item_reativado', 'stock_item', cur.id, null);
+  return itemDetail(cid, actor, cur.id);
+}
+export function itemDetail(cid, actor, id) {
+  stockViewer(actor);
+  const cur = itemOf(cid, id);
+  const i = decorateItem(db.prepare(`${ITEM_SELECT} WHERE i.id = ?`).get(cur.id));
+  const balances = db.prepare(`SELECT b.location_id, b.qty_milli, l.name AS location_name, l.archived_at FROM stock_balances b JOIN stock_locations l ON l.id = b.location_id
+    WHERE b.item_id = ? AND (b.qty_milli <> 0 OR l.archived_at IS NULL) ORDER BY l.name`).all(cur.id).map((x) => ({ ...x, qty: x.qty_milli / 1000 }));
+  const movements = listMovements(cid, actor, { item_id: cur.id, limit: 100 });
+  return { ...i, balances, movements, can_move: can(actor, 'estoque.movimentar'), can_adjust: can(actor, 'estoque.ajustar') };
+}
+
+// ---------- movimentações ----------
+function setBalance(itemId, locId, qty, t) {
+  db.prepare(`INSERT INTO stock_balances (item_id, location_id, qty_milli, updated_at) VALUES (?, ?, ?, ?)
+    ON CONFLICT(item_id, location_id) DO UPDATE SET qty_milli = excluded.qty_milli, updated_at = excluded.updated_at`).run(itemId, locId, qty, t);
+}
+/**
+ * Núcleo: grava UMA movimentação de um item num local, atualiza saldo e custo médio.
+ * qty com sinal. cost: custo unitário (só usado em entradas/devoluções que mudam o custo médio).
+ * negative: { by, reason } quando uma pessoa autorizada permitiu saldo negativo.
+ */
+function move(cid, u, item, loc, kind, qty, { cost = null, affectsAvg = false, date, negative = null, ...extra } = {}) {
+  const t = now();
+  const before = balanceOf(item.id, loc.id);
+  const after = before + qty;
+  if (after < 0 && qty < 0 && !negative) {
+    throw fail('SALDO_INSUFICIENTE', `Saldo insuficiente de ${item.code} em ${loc.name}: há ${qtyTxt(before)} ${item.unit}, saída de ${qtyTxt(-qty)}. Só quem tem "Ajusta estoque" pode autorizar saldo negativo, com motivo.`, 409);
+  }
+  const fresh = db.prepare('SELECT avg_cost_cents FROM stock_items WHERE id = ?').get(item.id);
+  let avg = fresh.avg_cost_cents;
+  let unit = avg;
+  if (affectsAvg && qty > 0) {
+    unit = cost ?? avg;
+    const totalBefore = totalOf(item.id);
+    avg = totalBefore <= 0 ? unit : Math.round((totalBefore * avg + qty * unit) / (totalBefore + qty));
+  }
+  setBalance(item.id, loc.id, after, t);
+  db.prepare('UPDATE stock_items SET avg_cost_cents = ?, updated_at = ? WHERE id = ?').run(avg, t, item.id);
+  const cols = {
+    company_id: cid, item_id: item.id, location_id: loc.id, kind, qty_milli: qty, unit_cost_cents: unit, total_cents: lineTotal(qty, unit),
+    balance_after_milli: after, avg_after_cents: avg, date: date || today(), user_id: u.id, created_at: t,
+    negative_ok_by: after < 0 && negative ? negative.by : null, negative_reason: after < 0 && negative ? negative.reason : null,
+    ...extra,
+  };
+  const keys = Object.keys(cols);
+  return Number(db.prepare(`INSERT INTO stock_movements (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`).run(...Object.values(cols)).lastInsertRowid);
+}
+/** Autorização de saldo negativo: só quem tem estoque.ajustar e com motivo. */
+function negativeAuth(actor, b) {
+  if (!truthy(b.allow_negative)) return null;
+  const u = stockAdjuster(actor);
+  const reason = txt(b.negative_reason, 300);
+  if (!reason) throw fail('SEM_MOTIVO', 'Diga por que o saldo pode ficar negativo (ex.: nota ainda não lançada)');
+  return { by: u.id, reason };
+}
+function supplierOf(cid, b) {
+  if (b.supplier_id != null && b.supplier_id !== '') {
+    const s = db.prepare('SELECT id, name, cnpj FROM suppliers WHERE id = ? AND company_id = ?').get(Number(b.supplier_id), cid);
+    if (!s) throw fail('FORNECEDOR_INVALIDO', 'Fornecedor não encontrado no cadastro');
+    return { supplier_id: s.id, supplier_name: s.name, supplier_doc: s.cnpj };
+  }
+  const name = txt(b.supplier_name, 160);
+  const raw = String(b.supplier_doc ?? '').replace(/\D/g, '');
+  if (raw && !docOf(raw)) throw fail('DOC_INVALIDO', 'CNPJ/CPF do fornecedor inválido');
+  return { supplier_id: null, supplier_name: name, supplier_doc: raw || null };
+}
+const movLocation = (cid, item, v) => locationOf(cid, v || item.location_id || (() => { throw fail('LOCAL_INVALIDO', 'Escolha o local de estoque'); })());
+
+/** Entrada avulsa (compra sem pedido, doação, sobra). Recalcula o custo médio. */
+export function entry(cid, actor, b = {}) {
+  const u = stockMover(actor);
+  const item = itemOf(cid, b.item_id);
+  if (item.archived_at) throw fail('ITEM_ARQUIVADO', 'Item arquivado: reative antes de movimentar');
+  const loc = movLocation(cid, item, b.location_id);
+  const qty = parseQty(b.qty);
+  const cost = parseCents(b.unit_cost, 'Custo unitário');
+  if (cost == null) throw fail('VALOR_INVALIDO', 'Informe o custo unitário da entrada');
+  const sup = supplierOf(cid, b);
+  const id = db.transaction(() => move(cid, u, item, loc, 'entrada', qty, {
+    cost, affectsAvg: true, date: dateOr(b.date, 'Data', today()), reason: longTxt(b.reason, 500), doc_ref: txt(b.doc_ref, 60), supplier_id: sup.supplier_id, supplier_name: sup.supplier_name,
+  }))();
+  audit(cid, who(u), 'estoque.entrada', 'stock_movement', id, { item_id: item.id, qty_milli: qty, unit_cost_cents: cost });
+  return movementOf(cid, id);
+}
+
+function workOrderOf(cid, id) {
+  const w = db.prepare('SELECT id, number, status, vehicle_id, plate FROM fleet_work_orders WHERE id = ? AND company_id = ?').get(Number(id), cid);
+  if (!w) throw fail('OS_INVALIDA', 'Ordem de serviço não encontrada', 404);
+  return w;
+}
+const osCode = (n) => `OS-${String(n).padStart(5, '0')}`;
+
+/**
+ * Saída (consumo). Pode ir para uma OS de manutenção (o carro vem da OS; exige manutencao.editar e OS em
+ * aberto) ou direto para um carro. A peça usada num carro entra na rentabilidade SÓ por aqui.
+ */
+export function exit(cid, actor, b = {}) {
+  const u = stockMover(actor);
+  const item = itemOf(cid, b.item_id);
+  if (item.archived_at) throw fail('ITEM_ARQUIVADO', 'Item arquivado: reative antes de movimentar');
+  const loc = movLocation(cid, item, b.location_id);
+  const qty = parseQty(b.qty);
+  const negative = negativeAuth(actor, b);
+  let wo = null; let vehicle = null;
+  if (b.work_order_id) {
+    requirePerm(actor, 'manutencao.editar', 'Sem permissão: lançar peça numa ordem de serviço (precisa de "Manutenção (OS)")');
+    wo = workOrderOf(cid, b.work_order_id);
+    if (!['aberta', 'orcamento', 'aprovada', 'em_execucao'].includes(wo.status)) throw fail('SITUACAO_INVALIDA', 'A OS já foi concluída ou cancelada: não recebe mais peças', 409);
+    vehicle = { id: wo.vehicle_id, plate: wo.plate };
+  } else if (b.vehicle_id) {
+    const v = db.prepare('SELECT id, plate FROM fleet_vehicles WHERE id = ? AND company_id = ?').get(Number(b.vehicle_id), cid);
+    if (!v) throw fail('VEICULO_INVALIDO', 'Veículo não encontrado na frota', 404);
+    vehicle = v;
+  }
+  const reason = longTxt(b.reason, 500);
+  if (!reason && !wo && !vehicle) throw fail('SEM_MOTIVO', 'Diga para onde vai (ex.: limpeza da loja, uso no escritório) ou escolha o veículo/OS');
+  const date = dateOr(b.date, 'Data', today());
+  const id = db.transaction(() => {
+    const mid = move(cid, u, item, loc, 'saida', -qty, { date, negative, reason, work_order_id: wo?.id ?? null, vehicle_id: vehicle?.id ?? null, plate: vehicle?.plate ?? null });
+    if (wo) {
+      const m = db.prepare('SELECT total_cents FROM stock_movements WHERE id = ?').get(mid);
+      db.prepare('INSERT INTO fleet_work_order_events (work_order_id, user_id, body, at) VALUES (?, ?, ?, ?)')
+        .run(wo.id, u.id, `📦 Peça do estoque: ${qtyTxt(qty)} ${item.unit} de ${item.code} — ${item.description} (custo médio ${brl(-m.total_cents)}; entra na rentabilidade do carro pela saída do estoque, fora do custo da oficina)`, now());
+    }
+    return mid;
+  })();
+  audit(cid, who(u), 'estoque.saida', 'stock_movement', id, { item_id: item.id, qty_milli: qty, work_order_id: wo?.id ?? null, vehicle_id: vehicle?.id ?? null, negativo: !!negative });
+  return movementOf(cid, id);
+}
+
+/** Devolução ao estoque de uma saída (peça não usada / lançada errado), ao mesmo custo; desconta do carro. */
+export function giveBack(cid, actor, b = {}) {
+  const u = stockMover(actor);
+  const orig = db.prepare("SELECT * FROM stock_movements WHERE id = ? AND company_id = ? AND kind = 'saida'").get(Number(b.movement_id), cid);
+  if (!orig) throw fail('MOVIMENTO_INVALIDO', 'Escolha a saída que está sendo devolvida', 404);
+  const returned = db.prepare("SELECT COALESCE(SUM(qty_milli), 0) FROM stock_movements WHERE reverses_id = ? AND kind = 'devolucao'").pluck().get(orig.id);
+  const left = -orig.qty_milli - returned;
+  const qty = b.qty === undefined || b.qty === '' ? left : parseQty(b.qty);
+  if (qty <= 0 || qty > left) throw fail('QTD_INVALIDA', `Dá para devolver no máximo ${qtyTxt(left)}`);
+  const reason = txt(b.reason, 300);
+  if (!reason) throw fail('SEM_MOTIVO', 'Diga o motivo da devolução');
+  const item = itemOf(cid, orig.item_id);
+  const loc = locationOf(cid, b.location_id || orig.location_id);
+  const id = db.transaction(() => {
+    const mid = move(cid, u, item, loc, 'devolucao', qty, { cost: orig.unit_cost_cents, affectsAvg: true, date: dateOr(b.date, 'Data', today()), reason, reverses_id: orig.id,
+      work_order_id: orig.work_order_id, vehicle_id: orig.vehicle_id, plate: orig.plate });
+    if (orig.work_order_id) {
+      db.prepare('INSERT INTO fleet_work_order_events (work_order_id, user_id, body, at) VALUES (?, ?, ?, ?)')
+        .run(orig.work_order_id, u.id, `📦 Peça devolvida ao estoque: ${qtyTxt(qty)} ${item.unit} de ${item.code} · ${reason}`, now());
+    }
+    return mid;
+  })();
+  audit(cid, who(u), 'estoque.devolucao', 'stock_movement', id, { reverses_id: orig.id, qty_milli: qty });
+  return movementOf(cid, id);
+}
+
+/**
+ * Ajuste de inventário (só pessoa com estoque.ajustar, com motivo). Informe a contagem (counted) ou a diferença
+ * (delta, com sinal). Usa o custo médio; se o item ainda não tem custo, pode informar unit_cost para a sobra.
+ */
+export function adjust(cid, actor, b = {}) {
+  const u = stockAdjuster(actor);
+  const item = itemOf(cid, b.item_id);
+  const loc = movLocation(cid, item, b.location_id);
+  const reason = txt(b.reason, 300);
+  if (!reason) throw fail('SEM_MOTIVO', 'Diga o motivo do ajuste (ex.: contagem de inventário, avaria, perda)');
+  const before = balanceOf(item.id, loc.id);
+  let delta;
+  if (b.counted !== undefined && b.counted !== '') delta = parseQty(b.counted, 'Contagem', { allowZero: true }) - before;
+  else {
+    const n = Number(String(b.delta ?? '').replace(/\s/g, '').replace(',', '.'));
+    if (!Number.isFinite(n) || n === 0 || Math.abs(n) > 1_000_000) throw fail('QTD_INVALIDA', 'Informe a contagem ou a diferença do ajuste');
+    delta = Math.round(n * 1000);
+  }
+  if (delta === 0) throw fail('SEM_DIFERENCA', 'A contagem é igual ao saldo: nada a ajustar');
+  if (before + delta < 0) throw fail('SALDO_INSUFICIENTE', 'O ajuste deixaria o saldo negativo: informe a contagem real (zero ou mais)', 409);
+  const cost = parseCents(b.unit_cost, 'Custo unitário');
+  const affectsAvg = delta > 0 && item.avg_cost_cents === 0 && cost != null;
+  const id = db.transaction(() => move(cid, u, item, loc, 'ajuste', delta, { cost, affectsAvg, date: dateOr(b.date, 'Data', today()), reason }))();
+  audit(cid, who(u), 'estoque.ajuste', 'stock_movement', id, { item_id: item.id, antes_milli: before, delta_milli: delta, reason });
+  return movementOf(cid, id);
+}
+
+/** Transferência entre locais: sai de um e entra no outro, ao custo médio (não muda o custo). */
+export function transfer(cid, actor, b = {}) {
+  const u = stockMover(actor);
+  const item = itemOf(cid, b.item_id);
+  if (item.archived_at) throw fail('ITEM_ARQUIVADO', 'Item arquivado: reative antes de movimentar');
+  const from = locationOf(cid, b.from_location_id);
+  const to = locationOf(cid, b.to_location_id);
+  if (from.id === to.id) throw fail('LOCAL_INVALIDO', 'Escolha locais diferentes');
+  const qty = parseQty(b.qty);
+  const negative = negativeAuth(actor, b);
+  const group = crypto.randomBytes(8).toString('hex');
+  const date = dateOr(b.date, 'Data', today());
+  const reason = longTxt(b.reason, 500);
+  const ids = db.transaction(() => [
+    move(cid, u, item, from, 'transferencia', -qty, { date, negative, reason: reason || `Para ${to.name}`, transfer_group: group }),
+    move(cid, u, item, to, 'transferencia', qty, { date, reason: reason || `De ${from.name}`, transfer_group: group }),
+  ])();
+  audit(cid, who(u), 'estoque.transferencia', 'stock_movement', ids[0], { item_id: item.id, qty_milli: qty, de: from.id, para: to.id });
+  return { out: movementOf(cid, ids[0]), in: movementOf(cid, ids[1]) };
+}
+
+const MOV_SELECT = `SELECT m.*, i.code, i.description, i.unit, l.name AS location_name, us.name AS user_name, un.name AS negative_ok_name,
+    w.number AS wo_number, p.po_number
+  FROM stock_movements m JOIN stock_items i ON i.id = m.item_id JOIN stock_locations l ON l.id = m.location_id
+  LEFT JOIN users us ON us.id = m.user_id LEFT JOIN users un ON un.id = m.negative_ok_by
+  LEFT JOIN fleet_work_orders w ON w.id = m.work_order_id LEFT JOIN purchases p ON p.id = m.purchase_id`;
+const decorateMov = (m) => ({
+  ...m, qty: m.qty_milli / 1000, kind_label: MOV_KINDS[m.kind] || m.kind, wo_code: m.wo_number ? osCode(m.wo_number) : null, po_code: pcNumber(m.po_number),
+  returned_milli: m.kind === 'saida' ? db.prepare("SELECT COALESCE(SUM(qty_milli), 0) FROM stock_movements WHERE reverses_id = ? AND kind = 'devolucao'").pluck().get(m.id) : 0,
+});
+function movementOf(cid, id) { return decorateMov(db.prepare(`${MOV_SELECT} WHERE m.id = ? AND m.company_id = ?`).get(id, cid)); }
+
+export function listMovements(cid, actor, { item_id = '', kind = '', from = '', to = '', work_order_id = '', vehicle_id = '', location_id = '', limit = 500 } = {}) {
+  stockViewer(actor);
+  const where = ['m.company_id = ?']; const args = [cid];
+  if (item_id) { where.push('m.item_id = ?'); args.push(Number(item_id)); }
+  if (MOV_KINDS[kind]) { where.push('m.kind = ?'); args.push(kind); }
+  if (location_id) { where.push('m.location_id = ?'); args.push(Number(location_id)); }
+  if (work_order_id) { where.push('m.work_order_id = ?'); args.push(Number(work_order_id)); }
+  if (vehicle_id) { where.push('m.vehicle_id = ?'); args.push(Number(vehicle_id)); }
+  const f = isoDate(from); const t = isoDate(to);
+  if (f) { where.push('m.date >= ?'); args.push(f); }
+  if (t) { where.push('m.date <= ?'); args.push(t); }
+  return db.prepare(`${MOV_SELECT} WHERE ${where.join(' AND ')} ORDER BY m.id DESC LIMIT ?`).all(...args, Math.min(2000, Number(limit) || 500)).map(decorateMov);
+}
+
+/** Itens abaixo do mínimo (sem checar permissão: uso interno do painel e do resumo). */
+export function lowStock(cid) {
+  return db.prepare(`${ITEM_SELECT} WHERE i.company_id = ? AND i.archived_at IS NULL AND i.min_milli > 0`).all(cid).map(decorateItem).filter((i) => i.below_min)
+    .map((i) => ({ ...i, open_purchase: !!db.prepare(`SELECT 1 FROM purchase_items pi JOIN purchases p ON p.id = pi.purchase_id WHERE pi.item_id = ? AND pi.removed_at IS NULL
+      AND p.company_id = ? AND p.status IN (${OPEN.map(() => '?').join(',')})`).get(i.id, cid, ...OPEN) }));
+}
+export function alerts(cid, actor) { stockViewer(actor); return lowStock(cid); }
+
+// ---------- peças do estoque numa OS (M09) ----------
+export function workOrderParts(cid, actor, woId) {
+  human(actor);
+  if (!can(actor, 'manutencao.ver') && !can(actor, 'estoque.ver')) throw new PermissionError('Sem permissão: ver as peças da OS');
+  const w = workOrderOf(cid, woId);
+  const list = db.prepare(`${MOV_SELECT} WHERE m.company_id = ? AND m.work_order_id = ? AND m.kind IN ('saida','devolucao') ORDER BY m.id`).all(cid, w.id).map(decorateMov);
+  const total = -list.reduce((s, m) => s + m.total_cents, 0);
+  return {
+    work_order_id: w.id, status: w.status, list, total_cents: total,
+    can_use: ['aberta', 'orcamento', 'aprovada', 'em_execucao'].includes(w.status) && can(actor, 'estoque.movimentar') && can(actor, 'manutencao.editar'),
+    items: can(actor, 'estoque.ver') ? listItems(cid, actor, {}).filter((i) => i.qty_milli > 0).map((i) => ({ id: i.id, code: i.code, description: i.description, unit: i.unit, qty: i.qty, avg_cost_cents: i.avg_cost_cents, location_id: i.location_id })) : [],
+    locations: can(actor, 'estoque.ver') ? listLocations(cid, actor) : [],
+  };
+}
+
+// ========================================================================== COMPRAS
+function log(pid, userId, body) { db.prepare('INSERT INTO purchase_events (purchase_id, user_id, body, at) VALUES (?, ?, ?, ?)').run(pid, userId || null, body, now()); }
+function purchaseOf(cid, id) {
+  const p = db.prepare('SELECT * FROM purchases WHERE id = ? AND company_id = ?').get(Number(id), cid);
+  if (!p) throw fail('NAO_ENCONTRADO', 'Requisição de compra não encontrada', 404);
+  return p;
+}
+function needStatus(p, list, msg) { if (!list.includes(p.status)) throw fail('SITUACAO_INVALIDA', msg || `Não é possível nesta situação (${STATUS[p.status]})`, 409); }
+const activeLines = (pid) => db.prepare('SELECT * FROM purchase_items WHERE purchase_id = ? AND removed_at IS NULL ORDER BY position, id').all(pid);
+const bump = (pid, extra = {}) => {
+  const total = db.prepare('SELECT COALESCE(SUM(total_cents), 0) FROM purchase_items WHERE purchase_id = ? AND removed_at IS NULL').pluck().get(pid);
+  const keys = Object.keys(extra);
+  db.prepare(`UPDATE purchases SET total_cents = ?, rev = rev + 1, updated_at = ?${keys.map((k) => `, ${k} = ?`).join('')} WHERE id = ?`).run(total, now(), ...Object.values(extra), pid);
+  return total;
+};
+
+const P_SELECT = `SELECT p.*, uc.name AS created_by_name, ua.name AS approved_by_name, l.name AS location_name,
+    (SELECT COUNT(*) FROM purchase_quotes q WHERE q.purchase_id = p.id AND q.removed_at IS NULL) AS quotes,
+    (SELECT COUNT(*) FROM purchase_files f WHERE f.purchase_id = p.id) AS files
+  FROM purchases p LEFT JOIN users uc ON uc.id = p.created_by LEFT JOIN users ua ON ua.id = p.approved_by LEFT JOIN stock_locations l ON l.id = p.location_id`;
+const decorateP = (p) => ({ ...p, code: rqNumber(p.number), po_code: pcNumber(p.po_number), status_label: STATUS[p.status] || p.status, open: OPEN.includes(p.status) });
+
+export function listPurchases(cid, actor, { status = 'abertas', q = '' } = {}) {
+  purchaseViewer(actor);
+  const where = ['p.company_id = ?']; const args = [cid];
+  if (status === 'abertas') { where.push(`p.status IN (${OPEN.map(() => '?').join(',')})`); args.push(...OPEN); }
+  else if (STATUS[status]) { where.push('p.status = ?'); args.push(status); }
+  const s = txt(q, 80);
+  if (s) {
+    const n = Number(String(s).replace(/\D/g, ''));
+    where.push('(p.title LIKE ? OR p.supplier_name LIKE ? OR p.number = ? OR p.po_number = ?)');
+    args.push(`%${s}%`, `%${s}%`, n || -1, n || -1);
+  }
+  return db.prepare(`${P_SELECT} WHERE ${where.join(' AND ')}
+    ORDER BY CASE p.status WHEN 'aguardando_aprovacao' THEN 0 WHEN 'aprovada' THEN 1 WHEN 'pedido' THEN 2 WHEN 'parcial' THEN 3 WHEN 'aberta' THEN 4 ELSE 5 END, p.number DESC LIMIT 500`)
+    .all(...args).map(decorateP);
+}
+
+export function purchaseDetail(cid, actor, id) {
+  purchaseViewer(actor);
+  const p0 = purchaseOf(cid, id);
+  const p = decorateP(db.prepare(`${P_SELECT} WHERE p.id = ?`).get(p0.id));
+  const items = activeLines(p.id).map((i) => ({ ...i, qty: i.qty_milli / 1000, received: i.received_milli / 1000, pending: (i.qty_milli - i.received_milli) / 1000 }));
+  const quotes = db.prepare('SELECT q.*, u.name AS created_by_name FROM purchase_quotes q LEFT JOIN users u ON u.id = q.created_by WHERE q.purchase_id = ? AND q.removed_at IS NULL ORDER BY q.total_cents, q.id')
+    .all(p.id).map((q) => ({ ...q, prices: JSON.parse(q.prices || '{}'), chosen: q.id === p.quote_id }));
+  const receipts = db.prepare(`SELECT r.*, u.name AS user_name, l.name AS location_name, f.status AS fin_status, f.amount_cents AS fin_amount_cents, f.due_date AS fin_due_date
+    FROM purchase_receipts r LEFT JOIN users u ON u.id = r.user_id LEFT JOIN stock_locations l ON l.id = r.location_id LEFT JOIN fin_entries f ON f.id = r.fin_entry_id AND f.company_id = r.company_id
+    WHERE r.purchase_id = ? ORDER BY r.id`).all(p.id).map((r) => ({ ...r, lines: db.prepare('SELECT rl.*, pi.description FROM purchase_receipt_lines rl JOIN purchase_items pi ON pi.id = rl.purchase_item_id WHERE rl.receipt_id = ?').all(r.id) }));
+  const files = db.prepare(`SELECT f.id, f.kind, f.name, f.mime, f.size, f.at, f.quote_id, f.receipt_id, u.name AS user_name FROM purchase_files f
+    LEFT JOIN users u ON u.id = f.user_id WHERE f.purchase_id = ? ORDER BY f.at, f.id`).all(p.id).map((f) => ({ ...f, kind_label: FILE_KINDS[f.kind] || f.kind }));
+  const history = db.prepare(`SELECT e.body, e.at, u.name AS user_name FROM purchase_events e LEFT JOIN users u ON u.id = e.user_id WHERE e.purchase_id = ? ORDER BY e.at, e.id`).all(p.id);
+  return {
+    ...p, items, quotes, receipts, files, history,
+    can_edit: can(actor, 'compras.gerenciar') || (can(actor, 'compras.solicitar') && p.created_by === actor.user.id && p.status === 'aberta'),
+    can_buy: can(actor, 'compras.gerenciar'), can_approve: can(actor, 'compras.aprovar'), can_receive: can(actor, 'estoque.movimentar') || can(actor, 'compras.gerenciar'),
+    can_fin: can(actor, 'financeiro.editar'),
+  };
+}
+
+/** Quem pode mexer na requisição: comprador sempre (enquanto editável); quem pediu, só a própria e só aberta. */
+function editorOf(cid, actor, p) {
+  const u = human(actor);
+  if (can(actor, 'compras.gerenciar')) return u;
+  if (can(actor, 'compras.solicitar') && p.created_by === u.id && p.status === 'aberta') return u;
+  throw new PermissionError('Sem permissão: só quem abriu a requisição (enquanto aberta) ou o comprador alteram');
+}
+
+function cleanLines(cid, items) {
+  if (!Array.isArray(items) || !items.length) throw fail('SEM_ITENS', 'Inclua ao menos um item na requisição');
+  if (items.length > MAX_ITEMS) throw fail('MUITOS_ITENS', `Limite de ${MAX_ITEMS} itens por requisição`);
+  return items.map((it, i) => {
+    let item = null;
+    if (it.item_id) { item = itemOf(cid, it.item_id); if (item.archived_at) throw fail('ITEM_ARQUIVADO', `Item ${i + 1}: ${item.code} está arquivado`); }
+    const description = txt(it.description, 200) || (item ? `${item.code} — ${item.description}` : null);
+    if (!description) throw fail('ITEM_INVALIDO', `Item ${i + 1}: escolha o item do estoque ou descreva o que comprar`);
+    const qty = parseQty(it.qty, `Item ${i + 1}: quantidade`);
+    const unit = parseCents(it.unit ?? it.unit_value, `Item ${i + 1}: valor unitário`) ?? 0;
+    return { item_id: item?.id ?? null, description, unit: item?.unit || (UNITS[it.unit_measure] ? it.unit_measure : 'un'), qty_milli: qty, unit_cents: unit, total_cents: lineTotal(qty, unit), position: i };
+  });
+}
+function insertLines(pid, lines, u, t) {
+  const ins = db.prepare('INSERT INTO purchase_items (purchase_id, item_id, description, unit, qty_milli, unit_cents, total_cents, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  for (const l of lines) ins.run(pid, l.item_id, l.description, l.unit, l.qty_milli, l.unit_cents, l.total_cents, l.position, t);
+}
+
+/** Abrir requisição (compras.solicitar). Itens do estoque ou livres; valor estimado opcional. */
+export function createPurchase(cid, actor, b = {}) {
+  const u = requester(actor);
+  const title = txt(b.title, 200);
+  if (!title) throw fail('SEM_DESCRICAO', 'Diga o que precisa comprar e por quê');
+  const lines = cleanLines(cid, b.items);
+  const loc = b.location_id ? locationOf(cid, b.location_id).id : null;
+  const needed = dateOr(b.needed_by, 'Preciso até');
+  const t = now();
+  const id = db.transaction(() => {
+    const number = (db.prepare('SELECT MAX(number) FROM purchases WHERE company_id = ?').pluck().get(cid) || 0) + 1;
+    const pid = Number(db.prepare(`INSERT INTO purchases (company_id, number, status, title, needed_by, location_id, notes, created_by, created_at, updated_at)
+      VALUES (?, ?, 'aberta', ?, ?, ?, ?, ?, ?, ?)`).run(cid, number, title, needed, loc, longTxt(b.notes, 2000), u.id, t, t).lastInsertRowid);
+    insertLines(pid, lines, u, t);
+    bump(pid);
+    log(pid, u.id, `${rqNumber(number)} aberta: ${title} (${lines.length} item(ns))`);
+    audit(cid, who(u), 'compras.requisicao', 'purchase', pid, { itens: lines.length });
+    return pid;
+  })();
+  return purchaseDetail(cid, actor, id);
+}
+
+export function updatePurchase(cid, actor, id, b = {}) {
+  const p = purchaseOf(cid, id);
+  const u = editorOf(cid, actor, p);
+  needStatus(p, EDITABLE, 'Depois de aprovada, a requisição não muda (cancele e abra outra)');
+  const set = {};
+  if (b.title !== undefined) { const v = txt(b.title, 200); if (!v) throw fail('SEM_DESCRICAO', 'Diga o que precisa comprar'); set.title = v; }
+  if (b.needed_by !== undefined) set.needed_by = dateOr(b.needed_by, 'Preciso até');
+  if (b.location_id !== undefined) set.location_id = b.location_id ? locationOf(cid, b.location_id).id : null;
+  if (b.notes !== undefined) set.notes = longTxt(b.notes, 2000);
+  if (b.supplier_id !== undefined || b.supplier_name !== undefined || b.supplier_doc !== undefined) {
+    if (!can(actor, 'compras.gerenciar')) throw new PermissionError('Só o comprador escolhe o fornecedor');
+    Object.assign(set, supplierOf(cid, b), { quote_id: null });
+  }
+  if (!Object.keys(set).length) return purchaseDetail(cid, actor, p.id);
+  bump(p.id, set);
+  log(p.id, u.id, `Requisição alterada (${Object.keys(set).filter((k) => k !== 'quote_id').join(', ')})`);
+  audit(cid, who(u), 'compras.requisicao_editada', 'purchase', p.id, { campos: Object.keys(set) });
+  return purchaseDetail(cid, actor, p.id);
+}
+
+/** Itens: a lista enviada passa a valer (os que saíram ficam marcados como retirados). Desfaz a escolha da cotação. */
+export function setLines(cid, actor, id, items) {
+  const p = purchaseOf(cid, id);
+  const u = editorOf(cid, actor, p);
+  needStatus(p, EDITABLE, 'Depois de aprovada, a requisição não muda (cancele e abra outra)');
+  const lines = cleanLines(cid, items);
+  const t = now();
+  const total = db.transaction(() => {
+    db.prepare('UPDATE purchase_items SET removed_at = ?, removed_by = ? WHERE purchase_id = ? AND removed_at IS NULL').run(t, u.id, p.id);
+    insertLines(p.id, lines, u, t);
+    const tot = bump(p.id, { quote_id: null });
+    log(p.id, u.id, `Itens atualizados: ${lines.length} item(ns), total ${brl(tot)}${p.quote_id ? ' · a cotação escolhida foi desmarcada (os itens mudaram)' : ''}`);
+    return tot;
+  })();
+  audit(cid, who(u), 'compras.itens', 'purchase', p.id, { itens: lines.length, total_cents: total });
+  return purchaseDetail(cid, actor, p.id);
+}
+
+/** Cotação de um fornecedor: preço unitário por item da requisição (prices: {purchase_item_id: valor}). */
+export function addQuote(cid, actor, id, b = {}) {
+  const u = buyer(actor);
+  const p = purchaseOf(cid, id);
+  needStatus(p, EDITABLE, 'Só se cota enquanto a requisição não foi aprovada');
+  if (db.prepare('SELECT COUNT(*) FROM purchase_quotes WHERE purchase_id = ? AND removed_at IS NULL').pluck().get(p.id) >= MAX_QUOTES) throw fail('MUITAS_COTACOES', `Limite de ${MAX_QUOTES} cotações`);
+  const sup = supplierOf(cid, b);
+  if (!sup.supplier_name) throw fail('SEM_FORNECEDOR', 'Escolha o fornecedor ou informe o nome');
+  const lines = activeLines(p.id);
+  const raw = b.prices && typeof b.prices === 'object' ? b.prices : {};
+  const prices = {};
+  let total = 0;
+  for (const l of lines) {
+    const v = parseCents(raw[l.id] ?? raw[String(l.id)], `Preço de "${l.description}"`);
+    if (v == null) throw fail('SEM_PRECO', `Informe o preço unitário de "${l.description}"`);
+    prices[l.id] = v; total += lineTotal(l.qty_milli, v);
+  }
+  if (b.total !== undefined && b.total !== '' && !lines.length) total = parseCents(b.total, 'Total') || 0;
+  const days = b.delivery_days === '' || b.delivery_days == null ? null : Math.max(0, Math.min(365, Math.round(Number(b.delivery_days)) || 0));
+  const t = now();
+  const qid = Number(db.prepare(`INSERT INTO purchase_quotes (purchase_id, supplier_id, supplier_name, supplier_doc, prices, total_cents, delivery_days, payment_terms, valid_until, notes, created_by, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(p.id, sup.supplier_id, sup.supplier_name, sup.supplier_doc, JSON.stringify(prices), total, days, txt(b.payment_terms, 120),
+    dateOr(b.valid_until, 'Validade'), longTxt(b.notes, 1000), u.id, t).lastInsertRowid);
+  bump(p.id);
+  log(p.id, u.id, `Cotação de ${sup.supplier_name}: ${brl(total)}${days != null ? ` · entrega em ${days} dia(s)` : ''}`);
+  audit(cid, who(u), 'compras.cotacao', 'purchase', p.id, { quote_id: qid, total_cents: total });
+  return purchaseDetail(cid, actor, p.id);
+}
+export function removeQuote(cid, actor, id, qid, b = {}) {
+  const u = buyer(actor);
+  const p = purchaseOf(cid, id);
+  needStatus(p, EDITABLE, 'Depois de aprovada, as cotações ficam como estão');
+  const q = db.prepare('SELECT * FROM purchase_quotes WHERE id = ? AND purchase_id = ? AND removed_at IS NULL').get(Number(qid), p.id);
+  if (!q) throw fail('NAO_ENCONTRADO', 'Cotação não encontrada', 404);
+  db.prepare('UPDATE purchase_quotes SET removed_at = ?, removed_by = ? WHERE id = ?').run(now(), u.id, q.id);
+  bump(p.id, p.quote_id === q.id ? { quote_id: null } : {});
+  log(p.id, u.id, `Cotação de ${q.supplier_name} retirada${txt(b.reason, 200) ? `: ${txt(b.reason, 200)}` : ''}`);
+  audit(cid, who(u), 'compras.cotacao_retirada', 'purchase', p.id, { quote_id: q.id });
+  return purchaseDetail(cid, actor, p.id);
+}
+/** Escolher a cotação: os preços dela vão para os itens e o fornecedor passa a ser o da cotação. */
+export function chooseQuote(cid, actor, id, qid) {
+  const u = buyer(actor);
+  const p = purchaseOf(cid, id);
+  needStatus(p, EDITABLE, 'Depois de aprovada, a cotação escolhida não muda');
+  const q = db.prepare('SELECT * FROM purchase_quotes WHERE id = ? AND purchase_id = ? AND removed_at IS NULL').get(Number(qid), p.id);
+  if (!q) throw fail('NAO_ENCONTRADO', 'Cotação não encontrada', 404);
+  const prices = JSON.parse(q.prices || '{}');
+  const lines = activeLines(p.id);
+  const missing = lines.filter((l) => prices[l.id] == null);
+  if (missing.length) throw fail('COTACAO_DESATUALIZADA', `A cotação não tem preço para: ${missing.map((l) => l.description).join(', ')} (os itens mudaram depois dela; lance de novo)`, 409);
+  const total = db.transaction(() => {
+    const upd = db.prepare('UPDATE purchase_items SET unit_cents = ?, total_cents = ? WHERE id = ?');
+    for (const l of lines) upd.run(prices[l.id], lineTotal(l.qty_milli, prices[l.id]), l.id);
+    return bump(p.id, { quote_id: q.id, supplier_id: q.supplier_id, supplier_name: q.supplier_name, supplier_doc: q.supplier_doc });
+  })();
+  const n = db.prepare('SELECT COUNT(*) FROM purchase_quotes WHERE purchase_id = ? AND removed_at IS NULL').pluck().get(p.id);
+  log(p.id, u.id, `Cotação escolhida: ${q.supplier_name} · ${brl(total)} (${n} cotação(ões) no total)`);
+  audit(cid, who(u), 'compras.cotacao_escolhida', 'purchase', p.id, { quote_id: q.id, total_cents: total, cotacoes: n });
+  return purchaseDetail(cid, actor, p.id);
+}
+
+/** Enviar para aprovação: precisa de fornecedor e de valor em todos os itens. */
+export function submit(cid, actor, id) {
+  const p = purchaseOf(cid, id);
+  const u = editorOf(cid, actor, p);
+  needStatus(p, ['aberta'], 'Só uma requisição aberta vai para aprovação');
+  if (!p.supplier_name) throw fail('SEM_FORNECEDOR', 'Escolha uma cotação (ou o fornecedor) antes de pedir a aprovação');
+  const lines = activeLines(p.id);
+  if (!lines.length || lines.some((l) => l.unit_cents <= 0)) throw fail('SEM_PRECO', 'Todos os itens precisam de preço (escolha uma cotação ou informe os valores)');
+  const t = now();
+  db.prepare("UPDATE purchases SET status = 'aguardando_aprovacao', submitted_by = ?, submitted_at = ?, rev = rev + 1, updated_at = ? WHERE id = ?").run(u.id, t, t, p.id);
+  log(p.id, u.id, `Enviada para aprovação: ${brl(p.total_cents)} com ${p.supplier_name}`);
+  audit(cid, who(u), 'compras.enviada', 'purchase', p.id, { total_cents: p.total_cents });
+  return purchaseDetail(cid, actor, p.id);
+}
+
+/**
+ * Aprovação: só pessoa com compras.aprovar (nunca o Lion). Confere a versão (rev) e o total que a pessoa viu
+ * na tela; se mudou, recusa. Guarda quem, quando e o valor aprovado.
+ */
+export function approve(cid, actor, id, b = {}) {
+  const u = approver(actor);
+  const p = purchaseOf(cid, id);
+  needStatus(p, ['aguardando_aprovacao'], 'Só uma requisição aguardando aprovação pode ser aprovada');
+  if (b.rev === undefined || b.rev === null || b.rev === '') throw fail('CONFIRMACAO', 'Abra a requisição e confira antes de aprovar (versão não informada)');
+  const total = db.prepare('SELECT COALESCE(SUM(total_cents), 0) FROM purchase_items WHERE purchase_id = ? AND removed_at IS NULL').pluck().get(p.id);
+  if (Number(b.rev) !== p.rev || (b.total_cents !== undefined && b.total_cents !== null && Number(b.total_cents) !== total)) {
+    throw fail('REQUISICAO_MUDOU', `A requisição mudou depois que você abriu (agora ${brl(total)} com ${p.supplier_name || '—'}). Confira e aprove de novo.`, 409);
+  }
+  if (total <= 0) throw fail('SEM_PRECO', 'Requisição sem valor');
+  const t = now();
+  db.prepare("UPDATE purchases SET status = 'aprovada', approved_by = ?, approved_at = ?, approved_total_cents = ?, total_cents = ?, rev = rev + 1, updated_at = ? WHERE id = ?").run(u.id, t, total, total, t, p.id);
+  const note = txt(b.note, 300);
+  log(p.id, u.id, `✅ Compra aprovada por ${u.name || `usuário ${u.id}`}: ${brl(total)} com ${p.supplier_name}${note ? ` · ${note}` : ''}`);
+  audit(cid, who(u), 'compras.aprovada', 'purchase', p.id, { total_cents: total, supplier: p.supplier_name });
+  return purchaseDetail(cid, actor, p.id);
+}
+export function reject(cid, actor, id, b = {}) {
+  const u = approver(actor);
+  const p = purchaseOf(cid, id);
+  needStatus(p, ['aguardando_aprovacao'], 'Só uma requisição aguardando aprovação pode ser reprovada');
+  const reason = txt(b.reason, 500);
+  if (!reason) throw fail('SEM_MOTIVO', 'Diga o motivo da reprovação');
+  const t = now();
+  db.prepare("UPDATE purchases SET status = 'aberta', rejected_by = ?, rejected_at = ?, reject_reason = ?, rev = rev + 1, updated_at = ? WHERE id = ?").run(u.id, t, reason, t, p.id);
+  log(p.id, u.id, `❌ Reprovada: ${reason}`);
+  audit(cid, who(u), 'compras.reprovada', 'purchase', p.id, { reason });
+  return purchaseDetail(cid, actor, p.id);
+}
+
+/** Emitir o pedido de compra (PC-00001 por empresa) depois da aprovação. */
+export function issueOrder(cid, actor, id, b = {}) {
+  const u = buyer(actor);
+  const p = purchaseOf(cid, id);
+  needStatus(p, ['aprovada'], 'O pedido de compra só sai depois da aprovação');
+  const day = dateOr(b.po_date, 'Data do pedido', today());
+  const expected = dateOr(b.expected_date, 'Previsão de entrega');
+  const t = now();
+  const po = db.transaction(() => {
+    const n = (db.prepare('SELECT MAX(po_number) FROM purchases WHERE company_id = ?').pluck().get(cid) || 0) + 1;
+    db.prepare("UPDATE purchases SET status = 'pedido', po_number = ?, po_issued_by = ?, po_issued_at = ?, po_date = ?, expected_date = ?, rev = rev + 1, updated_at = ? WHERE id = ?").run(n, u.id, t, day, expected, t, p.id);
+    log(p.id, u.id, `📄 Pedido de compra ${pcNumber(n)} emitido para ${p.supplier_name}${expected ? ` · entrega prevista ${brDate(expected)}` : ''}`);
+    return n;
+  })();
+  audit(cid, who(u), 'compras.pedido', 'purchase', p.id, { po_number: po });
+  return purchaseDetail(cid, actor, p.id);
+}
+
+/**
+ * Recebimento (total ou parcial): lines [{purchase_item_id, qty}] (sem lines = tudo o que falta). Itens do
+ * estoque viram ENTRADA no local escolhido, ao preço do pedido (recalcula o custo médio). Conta a pagar opcional
+ * (financeiro.editar), sempre EM ABERTO, sem placa e com source='compras' (não entra na rentabilidade).
+ */
+export function receive(cid, actor, id, b = {}) {
+  const u = receiver(actor);
+  const p = purchaseOf(cid, id);
+  needStatus(p, ['pedido', 'parcial'], 'Só se recebe um pedido de compra emitido');
+  const lines = activeLines(p.id);
+  const wanted = Array.isArray(b.lines) && b.lines.length
+    ? b.lines.map((x) => ({ line: lines.find((l) => l.id === Number(x.purchase_item_id)), qty: x.qty === '' || x.qty == null || Number(String(x.qty).replace(',', '.')) === 0 ? 0 : parseQty(x.qty, 'Quantidade recebida') }))
+    : lines.map((l) => ({ line: l, qty: l.qty_milli - l.received_milli }));
+  if (wanted.some((w) => !w.line)) throw fail('ITEM_INVALIDO', 'Item que não é deste pedido');
+  const real = wanted.filter((w) => w.qty > 0);
+  if (!real.length) throw fail('SEM_ITENS', 'Informe a quantidade recebida de ao menos um item');
+  for (const w of real) if (w.qty > w.line.qty_milli - w.line.received_milli) throw fail('QTD_INVALIDA', `"${w.line.description}": recebendo mais do que falta (${qtyTxt(w.line.qty_milli - w.line.received_milli)})`);
+  const needsLoc = real.some((w) => w.line.item_id);
+  const loc = needsLoc ? locationOf(cid, b.location_id || p.location_id || (() => { throw fail('LOCAL_INVALIDO', 'Escolha o local de estoque onde a mercadoria entrou'); })()) : null;
+  const day = dateOr(b.date, 'Data do recebimento', today());
+  const invoice = txt(b.invoice_number, 60);
+  const payable = truthy(b.conta_pagar);
+  let doc = null;
+  if (payable) {
+    requirePerm(actor, 'financeiro.editar', 'Sem permissão para lançar a conta a pagar no Financeiro (precisa de financeiro.editar). Receba sem a conta a pagar e peça ao financeiro.');
+    doc = docOf(p.supplier_doc);
+    if (!doc) throw fail('SEM_CNPJ', 'Para gerar a conta a pagar, o fornecedor precisa de CNPJ (escolha um fornecedor cadastrado ou informe o CNPJ na cotação)');
+  }
+  const due = payable ? dateOr(b.due_date, 'Vencimento') : null;
+  const t = now();
+  const rid = db.transaction(() => {
+    const total = real.reduce((s, w) => s + lineTotal(w.qty, w.line.unit_cents), 0);
+    const r = Number(db.prepare('INSERT INTO purchase_receipts (purchase_id, company_id, date, location_id, invoice_number, notes, total_cents, user_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(p.id, cid, day, loc?.id ?? null, invoice, longTxt(b.notes, 1000), total, u.id, t).lastInsertRowid);
+    const insLine = db.prepare('INSERT INTO purchase_receipt_lines (receipt_id, purchase_item_id, qty_milli, unit_cents, total_cents, movement_id) VALUES (?, ?, ?, ?, ?, ?)');
+    for (const w of real) {
+      let mid = null;
+      if (w.line.item_id) {
+        const item = itemOf(cid, w.line.item_id);
+        mid = move(cid, u, item, loc, 'entrada', w.qty, { cost: w.line.unit_cents, affectsAvg: true, date: day, reason: `Recebimento ${pcNumber(p.po_number)}`, doc_ref: invoice,
+          supplier_id: p.supplier_id, supplier_name: p.supplier_name, purchase_id: p.id, receipt_id: r });
+      }
+      insLine.run(r, w.line.id, w.qty, w.line.unit_cents, lineTotal(w.qty, w.line.unit_cents), mid);
+      db.prepare('UPDATE purchase_items SET received_milli = received_milli + ? WHERE id = ?').run(w.qty, w.line.id);
+    }
+    const left = db.prepare('SELECT COUNT(*) FROM purchase_items WHERE purchase_id = ? AND removed_at IS NULL AND received_milli < qty_milli').pluck().get(p.id);
+    let finId = null;
+    if (payable) {
+      finId = createEntry(cid, actor, {
+        audience: 'fornecedor', doc, name: p.supplier_name || '', description: `Compra ${pcNumber(p.po_number)}${invoice ? ` · NF ${invoice}` : ''}`.slice(0, 200), ref: invoice || pcNumber(p.po_number),
+        amount: (total / 100).toFixed(2), due_date: due || '', visible: 0, source: 'compras', source_ref: `rc:${r}`,
+        notes: `Gerada no recebimento da ${pcNumber(p.po_number)} (${rqNumber(p.number)}). Dar baixa só depois de pagar.`,
+      }).id;
+      db.prepare('UPDATE purchase_receipts SET fin_entry_id = ? WHERE id = ?').run(finId, r);
+    }
+    db.prepare('UPDATE purchases SET status = ?, rev = rev + 1, updated_at = ? WHERE id = ?').run(left ? 'parcial' : 'recebida', t, p.id);
+    log(p.id, u.id, `📦 Recebimento ${left ? 'parcial' : 'final'} em ${brDate(day)}: ${real.length} item(ns), ${brl(total)}${invoice ? ` · NF ${invoice}` : ''}${loc ? ` · entrou em ${loc.name}` : ''}${finId ? ' · conta a pagar lançada no Financeiro (em aberto)' : ''}`);
+    return r;
+  })();
+  audit(cid, who(u), 'compras.recebimento', 'purchase', p.id, { receipt_id: rid, conta_pagar: payable });
+  return purchaseDetail(cid, actor, p.id);
+}
+
+/** Cancelar (antes de receber) ou encerrar com saldo (recebido em parte). Nada é apagado. */
+export function cancel(cid, actor, id, b = {}) {
+  const p = purchaseOf(cid, id);
+  const u = p.status === 'aberta' && !can(actor, 'compras.gerenciar') ? editorOf(cid, actor, p) : buyer(actor);
+  needStatus(p, OPEN, 'Esta requisição já foi encerrada');
+  const reason = txt(b.reason, 500);
+  if (!reason) throw fail('SEM_MOTIVO', 'Diga o motivo');
+  const st = p.status === 'parcial' ? 'encerrada' : 'cancelada';
+  const t = now();
+  db.prepare('UPDATE purchases SET status = ?, cancel_reason = ?, canceled_by = ?, canceled_at = ?, rev = rev + 1, updated_at = ? WHERE id = ?').run(st, reason, u.id, t, t, p.id);
+  log(p.id, u.id, `${st === 'encerrada' ? '⏹️ Encerrada com saldo a receber' : '🚫 Cancelada'}: ${reason}`);
+  audit(cid, who(u), st === 'encerrada' ? 'compras.encerrada' : 'compras.cancelada', 'purchase', p.id, { reason, de: p.status });
+  return purchaseDetail(cid, actor, p.id);
+}
+
+// ---------- anexos (cotações, notas, XML) ----------
+function sniffFile(buf) {
+  const m = sniffMime(buf);
+  if (m) return m;
+  let s = buf.subarray(0, 64).toString('utf8');
+  if (s.charCodeAt(0) === 0xfeff) s = s.slice(1);
+  s = s.trimStart();
+  return s.startsWith('<?xml') || s.startsWith('<nfeProc') || s.startsWith('<NFe') ? 'application/xml' : null;
+}
+export function addFile(cid, actor, id, file, b = {}) {
+  const p = purchaseOf(cid, id);
+  const u = human(actor);
+  if (!can(actor, 'compras.gerenciar') && !can(actor, 'estoque.movimentar') && !(can(actor, 'compras.solicitar') && p.created_by === u.id)) throw new PermissionError('Sem permissão: anexar arquivos nesta compra');
+  if (!file?.buffer?.length) throw fail('SEM_ARQUIVO', 'Escolha o arquivo');
+  if (file.buffer.length > MAX_FILE) throw fail('ARQUIVO_GRANDE', 'O arquivo passa de 10 MB');
+  const mime = sniffFile(file.buffer);
+  if (!FILE_MIMES.includes(mime)) throw fail('ARQUIVO_INVALIDO', 'Envie PDF, imagem (JPG, PNG ou WEBP) ou o XML da nota');
+  if (db.prepare('SELECT COUNT(*) FROM purchase_files WHERE purchase_id = ?').pluck().get(p.id) >= MAX_FILES) throw fail('MUITOS_ARQUIVOS', `Limite de ${MAX_FILES} anexos por compra`);
+  const quoteId = b.quote_id ? db.prepare('SELECT id FROM purchase_quotes WHERE id = ? AND purchase_id = ?').pluck().get(Number(b.quote_id), p.id) : null;
+  if (b.quote_id && !quoteId) throw fail('NAO_ENCONTRADO', 'Cotação não encontrada', 404);
+  const receiptId = b.receipt_id ? db.prepare('SELECT id FROM purchase_receipts WHERE id = ? AND purchase_id = ?').pluck().get(Number(b.receipt_id), p.id) : null;
+  if (b.receipt_id && !receiptId) throw fail('NAO_ENCONTRADO', 'Recebimento não encontrado', 404);
+  const k = mime === 'application/xml' ? 'xml' : FILE_KINDS[b.kind] ? b.kind : quoteId ? 'cotacao' : 'outro';
+  fs.mkdirSync(DIR, { recursive: true });
+  const name = `${crypto.randomBytes(12).toString('hex')}.bin`;
+  fs.writeFileSync(path.join(DIR, name), encrypt(file.buffer, `compras:${name}`));
+  const label = txt(file.originalname, 120) || (mime === 'application/pdf' ? 'documento.pdf' : mime === 'application/xml' ? 'nota.xml' : 'imagem');
+  db.prepare('INSERT INTO purchase_files (purchase_id, quote_id, receipt_id, kind, file, name, mime, size, user_id, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(p.id, quoteId, receiptId, k, name, label, mime, file.buffer.length, u.id, now());
+  db.prepare('UPDATE purchases SET updated_at = ? WHERE id = ?').run(now(), p.id);
+  log(p.id, u.id, `📎 Anexo (${FILE_KINDS[k]}): ${label}`);
+  audit(cid, who(u), 'compras.anexo', 'purchase', p.id, { name: label, kind: k });
+  return purchaseDetail(cid, actor, p.id);
+}
+export function readFile(cid, actor, id, fileId) {
+  purchaseViewer(actor);
+  const p = purchaseOf(cid, id);
+  const f = db.prepare('SELECT * FROM purchase_files WHERE id = ? AND purchase_id = ?').get(Number(fileId), p.id);
+  if (!f) throw fail('NAO_ENCONTRADO', 'Anexo não encontrado', 404);
+  const full = path.join(DIR, path.basename(f.file));
+  if (!fs.existsSync(full)) throw fail('NAO_ENCONTRADO', 'Arquivo não encontrado', 404);
+  return { buffer: decrypt(fs.readFileSync(full), `compras:${f.file}`), name: f.name, mime: f.mime };
+}
+
+/**
+ * Leitura simples do XML de uma NF-e enviado pela pessoa (não consulta a SEFAZ, que exige certificado — P-11).
+ * Só devolve os dados para conferir/preencher o recebimento; nada é gravado.
+ */
+export function parseNfeXml(buf) {
+  const s = Buffer.isBuffer(buf) ? buf.toString('utf8') : String(buf || '');
+  if (!/<infNFe[\s>]/.test(s)) throw fail('XML_INVALIDO', 'Este arquivo não parece o XML de uma NF-e');
+  const tag = (src, name) => { const m = src.match(new RegExp(`<${name}>([^<]*)</${name}>`)); return m ? m[1].trim() : null; };
+  const block = (src, name) => { const m = src.match(new RegExp(`<${name}[\\s>][\\s\\S]*?</${name}>`)); return m ? m[0] : ''; };
+  const cents = (v) => (v == null ? null : Math.round(Number(v) * 100));
+  const emit = block(s, 'emit'); const ide = block(s, 'ide'); const tot = block(s, 'ICMSTot');
+  const items = [...s.matchAll(/<det\s[^>]*>([\s\S]*?)<\/det>/g)].slice(0, MAX_ITEMS).map((m) => {
+    const prod = block(m[1], 'prod');
+    return { code: tag(prod, 'cProd'), description: tag(prod, 'xProd'), unit: tag(prod, 'uCom'), qty: Number(tag(prod, 'qCom') || 0), unit_cents: cents(tag(prod, 'vUnCom')), total_cents: cents(tag(prod, 'vProd')) };
+  });
+  return {
+    numero: tag(ide, 'nNF'), serie: tag(ide, 'serie'), data: (tag(ide, 'dhEmi') || tag(ide, 'dEmi') || '').slice(0, 10) || null,
+    emitente_cnpj: tag(emit, 'CNPJ'), emitente_nome: tag(emit, 'xNome'), total_cents: cents(tag(tot, 'vNF')), itens: items,
+  };
+}
+
+// ---------- resumo e painel ----------
+/** Contadores (sem checar permissão: uso interno do painel). */
+export function companySummary(cid) {
+  const p = db.prepare(`SELECT
+      SUM(status = 'aberta') AS requisicoes_abertas,
+      SUM(status = 'aguardando_aprovacao') AS aguardando_aprovacao,
+      COALESCE(SUM(CASE WHEN status = 'aguardando_aprovacao' THEN total_cents END), 0) AS aguardando_aprovacao_cents,
+      SUM(status = 'aprovada') AS aprovadas,
+      SUM(status IN ('pedido','parcial')) AS pedidos_a_receber,
+      COALESCE(SUM(CASE WHEN status IN ('pedido','parcial') THEN approved_total_cents END), 0) AS pedidos_a_receber_cents
+    FROM purchases WHERE company_id = ?`).get(cid);
+  const s = db.prepare(`SELECT COUNT(*) AS itens, COALESCE(SUM(CASE WHEN q > 0 THEN q * avg_cost_cents / 1000 END), 0) AS valor
+    FROM (SELECT i.id, i.avg_cost_cents, COALESCE((SELECT SUM(b.qty_milli) FROM stock_balances b WHERE b.item_id = i.id), 0) AS q FROM stock_items i WHERE i.company_id = ? AND i.archived_at IS NULL)`).get(cid);
+  const out = Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v ?? 0]));
+  return { ...out, itens: s.itens || 0, valor_estoque_cents: Math.round(s.valor || 0), abaixo_minimo: lowStock(cid).length };
+}
+export const hasData = (cid) => !!(db.prepare('SELECT 1 FROM stock_items WHERE company_id = ? LIMIT 1').get(cid) || db.prepare('SELECT 1 FROM purchases WHERE company_id = ? LIMIT 1').get(cid));
+
+export function summary(cid, actor) {
+  human(actor);
+  if (!['estoque.ver', 'compras.solicitar', 'compras.gerenciar', 'compras.aprovar'].some((p) => can(actor, p))) throw new PermissionError('Sem permissão: compras e estoque');
+  return companySummary(cid);
+}
+
+export function meta(cid, actor) {
+  summary(cid, actor);
+  const sv = can(actor, 'estoque.ver');
+  return {
+    categories: CATEGORIES, units: UNITS, mov_kinds: MOV_KINDS, status: STATUS, file_kinds: FILE_KINDS, today: today(),
+    can_view_stock: sv, can_move: can(actor, 'estoque.movimentar'), can_adjust: can(actor, 'estoque.ajustar'),
+    can_request: can(actor, 'compras.solicitar'), can_buy: can(actor, 'compras.gerenciar'), can_approve: can(actor, 'compras.aprovar'), can_fin: can(actor, 'financeiro.editar'),
+    can_os: can(actor, 'manutencao.editar'),
+    locations: sv || can(actor, 'compras.solicitar') || can(actor, 'compras.gerenciar') ? db.prepare('SELECT id, name, unit_id FROM stock_locations WHERE company_id = ? AND archived_at IS NULL ORDER BY name').all(cid) : [],
+    items: db.prepare('SELECT id, code, description, unit, category, location_id, avg_cost_cents FROM stock_items WHERE company_id = ? AND archived_at IS NULL ORDER BY description LIMIT 3000').all(cid),
+    units_company: db.prepare('SELECT id, name, code FROM units WHERE company_id = ? AND active = 1 ORDER BY name').all(cid),
+    suppliers: db.prepare("SELECT id, name, cnpj, status FROM suppliers WHERE company_id = ? AND status <> 'bloqueado' ORDER BY name LIMIT 2000").all(cid),
+    vehicles: db.prepare("SELECT id, plate, brand, model FROM fleet_vehicles WHERE company_id = ? AND status <> 'vendido' ORDER BY plate").all(cid),
+    work_orders: can(actor, 'manutencao.ver') ? db.prepare("SELECT id, number, plate, status FROM fleet_work_orders WHERE company_id = ? AND status IN ('aberta','orcamento','aprovada','em_execucao') ORDER BY number DESC LIMIT 500").all(cid).map((w) => ({ ...w, code: osCode(w.number) })) : [],
+  };
+}
+
+// ---------- rotas (/api/compras) ----------
+export function comprasRouter({ auth }) {
+  const r = express.Router();
+  const actor = (req) => ({ type: 'user', user: req.user });
+  const cid = (req) => companyOf(req.user);
+  const wrap = (fn) => async (req, res) => {
+    try { res.json(await fn(req, res)); } catch (err) {
+      const status = err.status || 400;
+      if (status >= 500 || !err.code) console.error('Compras e estoque:', err);
+      res.status(status).json({ error: err.message || 'Erro', code: err.code || null });
+    }
+  };
+  const b = (req) => req.body || {};
+  const qs = (req) => Object.fromEntries(Object.entries(req.query || {}).map(([k, v]) => [k, String(v ?? '')]));
+  const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_FILE, files: 1 } });
+  r.get('/meta', auth, wrap((req) => meta(cid(req), actor(req))));
+  r.get('/resumo', auth, wrap((req) => summary(cid(req), actor(req))));
+  // estoque
+  r.get('/locais', auth, wrap((req) => ({ list: listLocations(cid(req), actor(req), { all: truthy(req.query.todos) }) })));
+  r.post('/locais', auth, wrap((req) => createLocation(cid(req), actor(req), b(req))));
+  r.put('/locais/:id', auth, wrap((req) => updateLocation(cid(req), actor(req), req.params.id, b(req))));
+  r.post('/locais/:id/desativar', auth, wrap((req) => archiveLocation(cid(req), actor(req), req.params.id, true)));
+  r.post('/locais/:id/reativar', auth, wrap((req) => archiveLocation(cid(req), actor(req), req.params.id, false)));
+  r.get('/itens', auth, wrap((req) => ({ list: listItems(cid(req), actor(req), qs(req)) })));
+  r.post('/itens', auth, wrap((req) => createItem(cid(req), actor(req), b(req))));
+  r.get('/itens/:id', auth, wrap((req) => itemDetail(cid(req), actor(req), req.params.id)));
+  r.put('/itens/:id', auth, wrap((req) => updateItem(cid(req), actor(req), req.params.id, b(req))));
+  r.post('/itens/:id/arquivar', auth, wrap((req) => archiveItem(cid(req), actor(req), req.params.id, true)));
+  r.post('/itens/:id/reativar', auth, wrap((req) => archiveItem(cid(req), actor(req), req.params.id, false)));
+  r.get('/movimentos', auth, wrap((req) => ({ list: listMovements(cid(req), actor(req), qs(req)) })));
+  r.post('/movimentos/entrada', auth, wrap((req) => entry(cid(req), actor(req), b(req))));
+  r.post('/movimentos/saida', auth, wrap((req) => exit(cid(req), actor(req), b(req))));
+  r.post('/movimentos/devolucao', auth, wrap((req) => giveBack(cid(req), actor(req), b(req))));
+  r.post('/movimentos/ajuste', auth, wrap((req) => adjust(cid(req), actor(req), b(req))));
+  r.post('/movimentos/transferencia', auth, wrap((req) => transfer(cid(req), actor(req), b(req))));
+  r.get('/alertas', auth, wrap((req) => ({ list: alerts(cid(req), actor(req)) })));
+  r.get('/os/:id/pecas', auth, wrap((req) => workOrderParts(cid(req), actor(req), req.params.id)));
+  r.post('/os/:id/pecas', auth, wrap((req) => exit(cid(req), actor(req), { ...b(req), work_order_id: req.params.id })));
+  // compras
+  r.get('/pedidos', auth, wrap((req) => ({ list: listPurchases(cid(req), actor(req), { status: String(req.query.status ?? 'abertas'), q: String(req.query.q || '') }) })));
+  r.post('/pedidos', auth, wrap((req) => createPurchase(cid(req), actor(req), b(req))));
+  r.get('/pedidos/:id', auth, wrap((req) => purchaseDetail(cid(req), actor(req), req.params.id)));
+  r.put('/pedidos/:id', auth, wrap((req) => updatePurchase(cid(req), actor(req), req.params.id, b(req))));
+  r.put('/pedidos/:id/itens', auth, wrap((req) => setLines(cid(req), actor(req), req.params.id, b(req).items)));
+  r.post('/pedidos/:id/cotacoes', auth, wrap((req) => addQuote(cid(req), actor(req), req.params.id, b(req))));
+  r.post('/pedidos/:id/cotacoes/:qid/retirar', auth, wrap((req) => removeQuote(cid(req), actor(req), req.params.id, req.params.qid, b(req))));
+  r.post('/pedidos/:id/cotacoes/:qid/escolher', auth, wrap((req) => chooseQuote(cid(req), actor(req), req.params.id, req.params.qid)));
+  r.post('/pedidos/:id/enviar', auth, wrap((req) => submit(cid(req), actor(req), req.params.id)));
+  r.post('/pedidos/:id/aprovar', auth, wrap((req) => approve(cid(req), actor(req), req.params.id, b(req))));
+  r.post('/pedidos/:id/reprovar', auth, wrap((req) => reject(cid(req), actor(req), req.params.id, b(req))));
+  r.post('/pedidos/:id/emitir', auth, wrap((req) => issueOrder(cid(req), actor(req), req.params.id, b(req))));
+  r.post('/pedidos/:id/receber', auth, wrap((req) => receive(cid(req), actor(req), req.params.id, b(req))));
+  r.post('/pedidos/:id/cancelar', auth, wrap((req) => cancel(cid(req), actor(req), req.params.id, b(req))));
+  r.post('/pedidos/:id/anexos', auth, upload.single('file'), wrap((req) => addFile(cid(req), actor(req), req.params.id, req.file, b(req))));
+  r.get('/pedidos/:id/anexos/:fileId', auth, (req, res) => {
+    try {
+      const f = readFile(cid(req), actor(req), req.params.id, req.params.fileId);
+      res.set({ 'Content-Type': f.mime, 'Content-Disposition': `${req.query.view === '1' && f.mime !== 'application/xml' ? 'inline' : 'attachment'}; filename="${encodeURIComponent(f.name)}"`, 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox", 'X-Content-Type-Options': 'nosniff' });
+      res.send(f.buffer);
+    } catch (err) { res.status(err.status || 404).json({ error: err.message, code: err.code || null }); }
+  });
+  r.post('/nfe-xml', auth, upload.single('file'), wrap((req) => {
+    receiver(actor(req));
+    if (!req.file?.buffer?.length) throw fail('SEM_ARQUIVO', 'Escolha o XML da nota');
+    return parseNfeXml(req.file.buffer);
+  }));
+  return r;
+}

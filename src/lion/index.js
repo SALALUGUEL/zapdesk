@@ -33,6 +33,7 @@ import '../contracts/aditivos.js';  // 045 (aditivos contratuais)
 import '../caixa.js';  // 046 (contas, caixa e fluxo)
 import '../frota/ordens.js';  // 047 (manutenção: ordens de serviço)
 import '../frota/sinistros.js'; // 048 (sinistros e seguros)
+import '../compras.js'; // 049 (compras e estoque)
 import { sweepExpired } from './reservations.js';
 
 try {

@@ -2,7 +2,8 @@
 // Rentabilidade por carro: quanto cada placa rendeu e custou num período.
 //   Receita  = valor das locações lançado na saída (rateado pelos dias do período)
 //            + cobranças de clientes no 💰 Financeiro com a placa.
-//   Custos   = manutenções feitas + pagamentos a fornecedores no Financeiro com a placa
+//   Custos   = manutenções feitas + peças do estoque usadas no carro (M11: saída do estoque com o veículo,
+//              menos devoluções) + pagamentos a fornecedores no Financeiro com a placa
 //            + multas que a SAL decidiu não cobrar + custo fixo mensal do carro (rateado).
 //   Ocupação = dias locado ÷ dias na frota no período.
 // Documentação: docs/RENTABILIDADE.md
@@ -55,9 +56,15 @@ export function profitability(companyId, opts = {}) {
   const fin = has('fin_entries') && db.prepare("SELECT 1 FROM pragma_table_info('fin_entries') WHERE name = 'plate'").get()
     // contas a pagar geradas por OS concluída (M09) não contam aqui: o custo já entra pela manutenção feita.
     // prêmio de seguro (M10, source 'seguro') também não: o seguro entra pelo custo fixo mensal do carro.
-    ? db.prepare(`SELECT plate, audience, amount_cents FROM fin_entries WHERE company_id = ? AND plate IS NOT NULL AND status != 'cancelado' AND source NOT IN ('manutencao', 'seguro')
+    // compra de estoque (M11, source 'compras') também não: a peça entra quando sai do estoque para o carro.
+    ? db.prepare(`SELECT plate, audience, amount_cents FROM fin_entries WHERE company_id = ? AND plate IS NOT NULL AND status != 'cancelado' AND source NOT IN ('manutencao', 'seguro', 'compras')
       AND COALESCE(due_date, date(created_at, 'unixepoch', '-4 hours')) BETWEEN ? AND ?`).all(companyId, from, end)
     : [];
+  // M11: peças do estoque usadas no carro (único caminho do custo da peça; devolução ao estoque desconta)
+  const parts = new Map(has('stock_movements')
+    ? db.prepare(`SELECT vehicle_id, -SUM(total_cents) AS cents FROM stock_movements WHERE company_id = ? AND vehicle_id IS NOT NULL
+      AND kind IN ('saida','devolucao') AND date BETWEEN ? AND ? GROUP BY vehicle_id`).all(companyId, from, end).map((r) => [r.vehicle_id, r.cents || 0])
+    : []);
 
   const list = [];
   for (const v of vehicles) {
@@ -79,7 +86,8 @@ export function profitability(companyId, opts = {}) {
     const revFin = fin.filter((e) => e.plate === v.plate && e.audience === 'cliente').reduce((s, e) => s + e.amount_cents, 0);
     const costFin = fin.filter((e) => e.plate === v.plate && e.audience === 'fornecedor').reduce((s, e) => s + e.amount_cents, 0);
     const vs = services.filter((s) => s.vehicle_id === v.id);
-    const maint = vs.reduce((s, x) => s + (x.cost_cents || 0), 0);
+    const stockParts = parts.get(v.id) || 0;
+    const maint = vs.reduce((s, x) => s + (x.cost_cents || 0), 0) + stockParts;
     const vf = fines.filter((f) => f.vehicle_id === v.id || f.plate === v.plate);
     const finesCost = vf.filter((f) => f.charge === 'nao_cobrar').reduce((s, f) => s + (f.amount_cents || 0), 0);
     const finesPending = vf.filter((f) => ['a_definir', 'cobrar', 'cobrada'].includes(f.charge)).reduce((s, f) => s + (f.charged_cents ?? f.amount_cents ?? 0), 0);
@@ -98,7 +106,7 @@ export function profitability(companyId, opts = {}) {
       id: v.id, plate: v.plate, model: [v.brand, v.model].filter(Boolean).join(' ') || null, year: v.year, status: v.status, category: v.category,
       active_days: activeDays, rented_days: rentedDays, occupancy, rentals, km,
       revenue_cents: revenue, revenue_uses_cents: revUses, revenue_fin_cents: revFin,
-      maintenance_cents: maint, supplier_cents: costFin, fines_cents: finesCost, fines_pending_cents: finesPending, fixed_cents: fixed,
+      maintenance_cents: maint, stock_parts_cents: stockParts, supplier_cents: costFin, fines_cents: finesCost, fines_pending_cents: finesPending, fixed_cents: fixed,
       costs_cents: costs, result_cents: result,
       result_month_cents: months >= 0.5 ? Math.round(result / months) : null,
       revenue_per_rented_day_cents: rentedDays ? Math.round(revenue / rentedDays) : null,
@@ -116,7 +124,7 @@ export function profitability(companyId, opts = {}) {
     list,
     totals: {
       vehicles: list.length, revenue_cents: sum('revenue_cents'), costs_cents: sum('costs_cents'), result_cents: sum('result_cents'),
-      maintenance_cents: sum('maintenance_cents'), supplier_cents: sum('supplier_cents'), fines_cents: sum('fines_cents'), fixed_cents: sum('fixed_cents'),
+      maintenance_cents: sum('maintenance_cents'), stock_parts_cents: sum('stock_parts_cents'), supplier_cents: sum('supplier_cents'), fines_cents: sum('fines_cents'), fixed_cents: sum('fixed_cents'),
       fines_pending_cents: sum('fines_pending_cents'), occupancy: act ? sum('rented_days') / act : 0, km: sum('km'),
       prejuizo: list.filter((x) => x.result_cents < 0 && (x.revenue_cents || x.costs_cents)).length,
       sem_receita: list.filter((x) => x.missing.revenue).length, sem_custo_fixo: list.filter((x) => x.missing.fixed).length,

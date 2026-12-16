@@ -1,0 +1,520 @@
+// 📦 Compras e estoque (Missão M11): itens com saldo por local e custo médio, movimentações (entrada, saída,
+// devolução, ajuste, transferência), alerta de estoque mínimo e compras (requisição → cotações → aprovação
+// humana → pedido de compra → recebimento). Também a caixa "Peças do estoque" no detalhe da OS (manutencao.js).
+// Botão "📦 Compras" na barra lateral (só para quem tem alguma permissão de estoque/compras).
+// Usa os utilitários globais de app.js: $, $$, api, esc, toast, state. Documentação: docs/COMPRAS-ESTOQUE.md
+(() => {
+  const ce = { meta: null, item: null, cur: null, pre: null };
+  const brl = (c) => (c == null ? '—' : (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
+  const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '—');
+  const brDT = (ts) => new Date(ts * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const qt = (n) => String(Math.round(Number(n || 0) * 1000) / 1000).replace('.', ',');
+  const money2 = (c) => (c == null || c === 0 ? '' : (c / 100).toFixed(2).replace('.', ','));
+  const opt = (obj, cur) => Object.entries(obj).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(v)}</option>`).join('');
+  const locOpts = (cur, empty) => (empty ? `<option value="">${esc(empty)}</option>` : '') + ce.meta.locations.map((l) => `<option value="${l.id}"${Number(cur) === l.id ? ' selected' : ''}>${esc(l.name)}</option>`).join('');
+  const supOpts = () => `<option value="">— outro / não cadastrado —</option>${ce.meta.suppliers.map((s) => `<option value="${s.id}">${esc(s.name)}${s.status !== 'aprovado' ? ' (em análise)' : ''}</option>`).join('')}`;
+  const itemOpts = (cur, empty = '— item fora do estoque —') => `<option value="">${esc(empty)}</option>${ce.meta.items.map((i) => `<option value="${i.id}"${Number(cur) === i.id ? ' selected' : ''}>${esc(i.code)} — ${esc(i.description)}</option>`).join('')}`;
+  const ST_CLASS = { aberta: 'fr-al-info', aguardando_aprovacao: 'fr-al-soon', aprovada: 'fr-al-soon', pedido: 'fr-al-info', parcial: 'fr-al-soon', recebida: '', encerrada: '', cancelada: '' };
+  const badge = (p) => `<span class="fr-al ${ST_CLASS[p.status] || ''}">${esc(p.status_label)}</span>`;
+  const info = (l, x) => `<div><small class="muted">${l}</small><br>${x ?? '—'}</div>`;
+  const fail = (err) => alert(err.message);
+  const el = (id) => $(`#${id}`);
+
+  function pane(id) {
+    $$('#ceTabs button').forEach((b) => b.classList.toggle('active', b.dataset.cepane === id));
+    $$('#ceDlg .ce-pane').forEach((p) => p.classList.toggle('hidden', p.id !== id));
+    $('#ceDlg').scrollTop = 0;
+  }
+  async function loadMeta() {
+    ce.meta = await api('/api/compras/meta');
+    $$('#ceDlg .ce-stock-only').forEach((b) => b.classList.toggle('hidden', !ce.meta.can_view_stock));
+    return ce.meta;
+  }
+  async function open(tab) {
+    try { await loadMeta(); } catch (err) { return alert(err.message); }
+    if (!$('#ceDlg').open) $('#ceDlg').showModal();
+    go(tab || (ce.meta.can_view_stock ? 'ceItens' : 'cePed'));
+  }
+  function go(tab) {
+    pane(tab);
+    if (tab === 'ceItens') renderItems();
+    if (tab === 'ceMov') renderMovs();
+    if (tab === 'cePed') renderPurchases();
+    if (tab === 'ceAlert') renderAlerts();
+  }
+
+  // ======================================================== resumo
+  async function cards(target) {
+    const s = await api('/api/compras/resumo');
+    const c = (n, label, tab, alertOn) => `<button type="button" class="pt-card ${alertOn && n ? 'pt-card-late' : ''}" data-ce-go="${tab}"><b>${n}</b><span>${label}</span></button>`;
+    target.innerHTML = (ce.meta.can_view_stock ? c(s.itens, `Itens · ${brl(s.valor_estoque_cents)} em estoque`, 'ceItens') + c(s.abaixo_minimo, 'Abaixo do mínimo', 'ceAlert', true) : '')
+      + c(s.requisicoes_abertas, 'Requisições em cotação', 'cePed') + c(s.aguardando_aprovacao, `Aguardando aprovação (${brl(s.aguardando_aprovacao_cents)})`, 'cePed', true)
+      + c(s.aprovadas, 'Aprovadas (emitir pedido)', 'cePed') + c(s.pedidos_a_receber, `Pedidos a receber (${brl(s.pedidos_a_receber_cents)})`, 'cePed');
+    setCounts(s);
+    return s;
+  }
+  function setCounts(s) {
+    const a = $('#ceAprCount'); a.textContent = s.aguardando_aprovacao; a.classList.toggle('hidden', !s.aguardando_aprovacao);
+    const m = $('#ceAlertCount'); m.textContent = s.abaixo_minimo; m.classList.toggle('hidden', !s.abaixo_minimo);
+    const n = (ce.meta?.can_approve ? s.aguardando_aprovacao : 0) + (ce.meta?.can_view_stock ? s.abaixo_minimo : 0);
+    $('#ceBadge').textContent = n; $('#ceBadge').classList.toggle('hidden', !n);
+  }
+
+  // ======================================================== itens
+  function renderItems() {
+    const m = ce.meta;
+    el('ceItens').innerHTML = `
+      <div class="pt-cards" id="ceCards"></div>
+      <div class="rep-filters">
+        <label>Procurar <input type="search" id="ceQ" placeholder="Código ou descrição" /></label>
+        <label>Categoria <select id="ceCat"><option value="">Todas</option>${opt(m.categories, '')}</select></label>
+        <label>Local <select id="ceLoc">${locOpts('', 'Todos')}</select></label>
+        <label class="check"><input type="checkbox" id="ceArq" /> arquivados</label>
+        ${m.can_move ? '<button type="button" class="btn primary" data-ce="novo-item">➕ Novo item</button> <button type="button" class="btn" data-ce="locais">🏬 Locais de estoque</button>' : ''}
+      </div>
+      ${m.locations.length ? '' : `<p class="fr-al fr-al-soon">Nenhum local de estoque cadastrado. ${m.can_move ? 'Cadastre em 🏬 Locais de estoque (ex.: almoxarifado da matriz) antes de lançar entradas.' : 'Peça a quem cuida do estoque para cadastrar.'}</p>`}
+      <div class="table-wrap"><table class="table com-table" id="ceTable"></table></div>
+      <p class="muted small-note">O saldo é a soma de todos os locais. O <b>custo médio</b> é ponderado: cada entrada recalcula (saldo × custo atual + quantidade × custo da entrada) ÷ novo saldo. Nada é apagado: erro de lançamento se corrige com devolução ou ajuste de inventário.</p>`;
+    $('#ceQ').oninput = debounce(loadItems);
+    ['#ceCat', '#ceLoc', '#ceArq'].forEach((s) => { $(s).onchange = loadItems; });
+    loadItems();
+  }
+  let tmr; const debounce = (fn) => () => { clearTimeout(tmr); tmr = setTimeout(fn, 300); };
+  async function loadItems() {
+    const q = new URLSearchParams({ q: $('#ceQ').value, category: $('#ceCat').value, location_id: $('#ceLoc').value, arquivados: $('#ceArq').checked ? '1' : '' });
+    try {
+      const [{ list }] = await Promise.all([api(`/api/compras/itens?${q}`), cards($('#ceCards'))]);
+      $('#ceTable').innerHTML = list.length ? `<tr><th>Código</th><th>Descrição</th><th>Categoria</th><th>Saldo</th><th>Mínimo</th><th>Custo médio</th><th>Valor</th><th>Local padrão</th></tr>${list.map((i) => `
+        <tr class="fr-row${i.archived_at ? ' inactive' : ''}" data-ce-item="${i.id}"><td><b>${esc(i.code)}</b></td><td>${esc(i.description)}</td><td>${esc(i.category_label)}</td>
+        <td>${qt(i.qty)} ${esc(i.unit)}${i.below_min ? ' <span class="fr-al fr-al-late">abaixo do mínimo</span>' : ''}</td><td>${i.min ? `${qt(i.min)} ${esc(i.unit)}` : '—'}</td>
+        <td>${brl(i.avg_cost_cents)}</td><td>${brl(i.value_cents)}</td><td>${esc(i.location_name || '—')}</td></tr>`).join('')}`
+        : '<tr><td class="muted">Nenhum item com esse filtro.</td></tr>';
+    } catch (err) { $('#ceTable').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
+  }
+
+  function itemForm(i = {}) {
+    const m = ce.meta;
+    el('ceItens').innerHTML = `<form class="pt-new" id="ceItemForm" novalidate>
+      <p><button type="button" class="link" data-ce="itens">← Voltar aos itens</button></p>
+      <h3 style="margin:4px 0">${i.id ? `✏️ ${esc(i.code)}` : '➕ Novo item de estoque'}</h3>
+      <div class="rep-filters">
+        <label>Código * <input name="code" maxlength="40" required value="${esc(i.code || '')}" placeholder="ex.: OLEO-5W30" /></label>
+        <label style="flex:1">Descrição * <input name="description" maxlength="200" required value="${esc(i.description || '')}" placeholder="ex.: Óleo 5W30 sintético" /></label>
+        <label>Categoria <select name="category">${opt(m.categories, i.category || 'peca')}</select></label>
+        <label>Unidade <select name="unit">${opt(m.units, i.unit || 'un')}</select></label>
+        <label>Estoque mínimo <input name="min" inputmode="decimal" style="width:90px" value="${i.min ? qt(i.min) : ''}" placeholder="0" /></label>
+        <label>Local padrão <select name="location_id">${locOpts(i.location_id, '—')}</select></label>
+      </div>
+      <label>Observação <input name="notes" maxlength="1000" value="${esc(i.notes || '')}" /></label>
+      <p class="pt-new-actions"><button class="btn primary">Salvar</button> <span class="muted" data-ce-msg></span></p>
+    </form>`;
+    $('#ceItemForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const body = Object.fromEntries(new FormData(e.target));
+      try {
+        const x = await api(i.id ? `/api/compras/itens/${i.id}` : '/api/compras/itens', { method: i.id ? 'PUT' : 'POST', body });
+        toast(i.id ? 'Item salvo' : `Item ${x.code} cadastrado`); await loadMeta(); renderItem(x);
+      } catch (err) { $('[data-ce-msg]', e.target).textContent = err.message; }
+    };
+  }
+
+  async function openItem(id) { try { renderItem(await api(`/api/compras/itens/${id}`)); } catch (err) { fail(err); } }
+  function renderItem(i) {
+    ce.item = i;
+    const m = ce.meta;
+    const mv = i.can_move && !i.archived_at && m.locations.length;
+    el('ceItens').innerHTML = `
+      <p><button type="button" class="link" data-ce="itens">← Voltar aos itens</button></p>
+      <h3 style="margin:4px 0">📦 ${esc(i.code)} · ${esc(i.description)} ${i.archived_at ? '<span class="fr-al">arquivado</span>' : ''}${i.below_min ? ' <span class="fr-al fr-al-late">abaixo do mínimo</span>' : ''}</h3>
+      <div class="fr-info">${info('Categoria', esc(i.category_label))}${info('Saldo total', `<b>${qt(i.qty)} ${esc(i.unit)}</b>`)}${info('Estoque mínimo', i.min ? `${qt(i.min)} ${esc(i.unit)}` : '—')}
+        ${info('Custo médio', brl(i.avg_cost_cents))}${info('Valor em estoque', brl(i.value_cents))}${info('Local padrão', esc(i.location_name || '—'))}</div>
+      ${i.notes ? `<p class="small-note">${esc(i.notes)}</p>` : ''}
+      <h4 class="dash-h">Saldo por local</h4>
+      ${i.balances.length ? `<table class="table com-table"><tr><th>Local</th><th>Saldo</th></tr>${i.balances.map((b) => `<tr><td>${esc(b.location_name)}${b.archived_at ? ' <small class="muted">(desativado)</small>' : ''}</td><td>${qt(b.qty)} ${esc(i.unit)}${b.qty < 0 ? ' <span class="fr-al fr-al-late">negativo</span>' : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Sem saldo em nenhum local.</p>'}
+      <div class="row wrap" style="gap:6px;margin:10px 0">
+        ${i.can_move ? '<button type="button" class="btn" data-ce="editar-item">✏️ Editar</button>' : ''}
+        ${i.can_move ? `<button type="button" class="btn" data-ce="${i.archived_at ? 'reativar-item' : 'arquivar-item'}">${i.archived_at ? '♻️ Reativar' : '🗄️ Arquivar'}</button>` : ''}
+        ${m.can_request && !i.archived_at ? '<button type="button" class="btn" data-ce="req-item">🛒 Pedir compra deste item</button>' : ''}
+      </div>
+      ${mv ? `
+      <details class="fr-box"><summary>⬇️ Entrada (compra sem pedido, sobra)</summary><form class="pt-new rep-filters" data-ce-form="entrada">
+        <label>Local <select name="location_id">${locOpts(i.location_id)}</select></label>
+        <label>Quantidade * <input name="qty" inputmode="decimal" style="width:80px" required /></label>
+        <label>Custo unitário (R$) * <input name="unit_cost" inputmode="decimal" style="width:100px" required /></label>
+        <label>Data <input type="date" name="date" value="${m.today}" /></label>
+        <label>Fornecedor <select name="supplier_id">${supOpts()}</select></label>
+        <label>Nº da nota <input name="doc_ref" maxlength="60" style="width:110px" /></label>
+        <label style="flex:1">Observação <input name="reason" maxlength="500" /></label>
+        <button class="btn primary">Lançar entrada</button></form></details>
+      <details class="fr-box"><summary>⬆️ Saída (consumo, uso num carro ou numa OS)</summary><form class="pt-new rep-filters" data-ce-form="saida">
+        <label>Local <select name="location_id">${locOpts(i.location_id)}</select></label>
+        <label>Quantidade * <input name="qty" inputmode="decimal" style="width:80px" required /></label>
+        ${m.can_os && m.work_orders.length ? `<label>Ordem de serviço <select name="work_order_id"><option value="">—</option>${m.work_orders.map((w) => `<option value="${w.id}">${esc(w.code)} · ${esc(w.plate)}</option>`).join('')}</select></label>` : ''}
+        <label>Veículo <select name="vehicle_id"><option value="">—</option>${m.vehicles.map((v) => `<option value="${v.id}">${esc(v.plate)} · ${esc([v.brand, v.model].filter(Boolean).join(' '))}</option>`).join('')}</select></label>
+        <label>Data <input type="date" name="date" value="${m.today}" /></label>
+        <label style="flex:1">Destino / motivo <input name="reason" maxlength="500" placeholder="ex.: limpeza da loja" /></label>
+        ${i.can_adjust ? '<label class="check"><input type="checkbox" name="allow_negative" value="1" /> autorizar saldo negativo</label><label>Motivo do negativo <input name="negative_reason" maxlength="300" /></label>' : ''}
+        <button class="btn primary">Lançar saída</button></form>
+        <p class="muted small-note">Peça usada num carro (ou numa OS, que já diz o carro) entra na 📈 Rentabilidade do carro pelo custo médio. A conta da compra não conta de novo.</p></details>
+      ${m.locations.length > 1 ? `<details class="fr-box"><summary>🔁 Transferência entre locais</summary><form class="pt-new rep-filters" data-ce-form="transferencia">
+        <label>De <select name="from_location_id">${locOpts(i.location_id)}</select></label>
+        <label>Para <select name="to_location_id">${locOpts('')}</select></label>
+        <label>Quantidade * <input name="qty" inputmode="decimal" style="width:80px" required /></label>
+        <label>Data <input type="date" name="date" value="${m.today}" /></label>
+        <label style="flex:1">Observação <input name="reason" maxlength="500" /></label>
+        <button class="btn primary">Transferir</button></form></details>` : ''}` : ''}
+      ${i.can_adjust && m.locations.length ? `<details class="fr-box"><summary>🧮 Ajuste de inventário</summary><form class="pt-new rep-filters" data-ce-form="ajuste">
+        <label>Local <select name="location_id">${locOpts(i.location_id)}</select></label>
+        <label>Contagem real * <input name="counted" inputmode="decimal" style="width:90px" required /></label>
+        ${i.avg_cost_cents ? '' : '<label>Custo unitário da sobra (R$) <input name="unit_cost" inputmode="decimal" style="width:100px" /></label>'}
+        <label>Data <input type="date" name="date" value="${m.today}" /></label>
+        <label style="flex:1">Motivo * <input name="reason" maxlength="300" required placeholder="ex.: inventário de dezembro, avaria, perda" /></label>
+        <button class="btn primary">Ajustar</button></form></details>` : ''}
+      <h4 class="dash-h">Movimentações recentes</h4>
+      ${movTable(i.movements, { item: false, giveBack: i.can_move })}`;
+  }
+
+  function movTable(list, { item = true, giveBack = false } = {}) {
+    if (!list.length) return '<p class="muted">Nenhuma movimentação.</p>';
+    return `<div class="table-wrap"><table class="table com-table"><tr><th>Data</th>${item ? '<th>Item</th>' : ''}<th>Tipo</th><th>Local</th><th>Qtd</th><th>Custo</th><th>Saldo depois</th><th>Detalhe</th><th>Quem</th>${giveBack ? '<th></th>' : ''}</tr>
+      ${list.map((x) => `<tr><td>${brDate(x.date)}</td>${item ? `<td><a href="#" data-ce-item-link="${x.item_id}">${esc(x.code)}</a> <small class="muted">${esc(x.description)}</small></td>` : ''}
+        <td>${esc(x.kind_label)}</td><td>${esc(x.location_name)}</td><td>${x.qty > 0 ? '+' : ''}${qt(x.qty)} ${esc(x.unit)}</td><td>${brl(Math.abs(x.total_cents))}<br><small class="muted">${brl(x.unit_cost_cents)}/${esc(x.unit)}</small></td>
+        <td>${qt(x.balance_after_milli / 1000)}${x.negative_ok_by ? `<br><span class="fr-al fr-al-late">negativo autorizado por ${esc(x.negative_ok_name || '?')}: ${esc(x.negative_reason || '')}</span>` : ''}</td>
+        <td><small>${[x.wo_code ? `🔧 ${esc(x.wo_code)}` : '', x.plate ? `🚗 ${esc(x.plate)}` : '', x.po_code ? `🛒 ${esc(x.po_code)}` : '', x.doc_ref ? `NF ${esc(x.doc_ref)}` : '', x.supplier_name ? esc(x.supplier_name) : '', esc(x.reason || '')].filter(Boolean).join(' · ')}${x.kind === 'saida' && x.returned_milli ? `<br>devolvido ${qt(x.returned_milli / 1000)}` : ''}</small></td>
+        <td><small>${esc(x.user_name || '')}</small></td>
+        ${giveBack ? `<td>${x.kind === 'saida' && -x.qty_milli > x.returned_milli ? `<button type="button" class="btn small" data-ce-devolver="${x.id}" data-left="${(-x.qty_milli - x.returned_milli) / 1000}">↩️ Devolver</button>` : ''}</td>` : ''}</tr>`).join('')}</table></div>`;
+  }
+
+  async function renderLocations() {
+    const m = ce.meta;
+    try {
+      const { list } = await api('/api/compras/locais?todos=1');
+      el('ceItens').innerHTML = `<p><button type="button" class="link" data-ce="itens">← Voltar aos itens</button></p>
+        <h3 style="margin:4px 0">🏬 Locais de estoque</h3>
+        <form class="pt-new rep-filters" data-ce-form="local"><label style="flex:1">Nome * <input name="name" maxlength="100" required placeholder="ex.: Almoxarifado da matriz" /></label>
+          <label>Unidade da empresa <select name="unit_id"><option value="">—</option>${m.units_company.map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select></label>
+          <button class="btn primary">➕ Cadastrar local</button></form>
+        ${list.length ? `<table class="table com-table"><tr><th>Local</th><th>Unidade</th><th>Itens com saldo</th><th></th></tr>${list.map((l) => `<tr class="${l.archived_at ? 'inactive' : ''}"><td>${esc(l.name)}</td><td>${esc(l.unit_name || '—')}</td><td>${l.items}</td>
+          <td><button type="button" class="btn small" data-ce-loc="${l.id}" data-on="${l.archived_at ? 0 : 1}">${l.archived_at ? '♻️ Reativar' : '🗄️ Desativar'}</button></td></tr>`).join('')}</table>` : '<p class="muted">Nenhum local cadastrado.</p>'}
+        <p class="muted small-note">Local desativado não some do histórico. Só dá para desativar um local sem saldo (transfira os itens antes).</p>`;
+    } catch (err) { fail(err); }
+  }
+
+  // ======================================================== movimentações
+  function renderMovs() {
+    el('ceMov').innerHTML = `<div class="rep-filters">
+        <label>Tipo <select id="ceMovKind"><option value="">Todos</option>${opt(ce.meta.mov_kinds, '')}</select></label>
+        <label>Local <select id="ceMovLoc">${locOpts('', 'Todos')}</select></label>
+        <label>De <input type="date" id="ceMovFrom" /></label><label>Até <input type="date" id="ceMovTo" /></label>
+      </div><div id="ceMovList"><p class="muted">Carregando…</p></div>`;
+    ['#ceMovKind', '#ceMovLoc', '#ceMovFrom', '#ceMovTo'].forEach((s) => { $(s).onchange = loadMovs; });
+    loadMovs();
+  }
+  async function loadMovs() {
+    const q = new URLSearchParams({ kind: $('#ceMovKind').value, location_id: $('#ceMovLoc').value, from: $('#ceMovFrom').value, to: $('#ceMovTo').value });
+    try { const { list } = await api(`/api/compras/movimentos?${q}`); $('#ceMovList').innerHTML = movTable(list, { giveBack: ce.meta.can_move }); }
+    catch (err) { $('#ceMovList').innerHTML = `<p>${esc(err.message)}</p>`; }
+  }
+
+  // ======================================================== alertas
+  async function renderAlerts() {
+    try {
+      const { list } = await api('/api/compras/alertas');
+      el('ceAlert').innerHTML = `<h4 class="dash-h">⚠️ Itens abaixo do estoque mínimo</h4>${list.length ? `<table class="table com-table"><tr><th>Item</th><th>Saldo</th><th>Mínimo</th><th>Falta</th><th></th></tr>${list.map((i) => `
+        <tr><td><a href="#" data-ce-item-link="${i.id}"><b>${esc(i.code)}</b></a> ${esc(i.description)}</td><td>${qt(i.qty)} ${esc(i.unit)}</td><td>${qt(i.min)} ${esc(i.unit)}</td><td>${qt(i.min - i.qty)}</td>
+        <td>${i.open_purchase ? '<small class="muted">já tem compra em andamento</small>' : ce.meta.can_request ? `<button type="button" class="btn small" data-ce-req="${i.id}" data-qty="${Math.max(0, i.min - i.qty)}">🛒 Pedir compra</button>` : ''}</td></tr>`).join('')}</table>`
+        : '<p class="muted">✅ Nenhum item abaixo do mínimo (o mínimo é definido em cada item).</p>'}`;
+      cards(document.createElement('div')).catch(() => {});
+    } catch (err) { el('ceAlert').innerHTML = `<p>${esc(err.message)}</p>`; }
+  }
+
+  // ======================================================== compras
+  function renderPurchases() {
+    const m = ce.meta;
+    el('cePed').innerHTML = `
+      <div class="pt-cards" id="cePCards"></div>
+      <div class="rep-filters">
+        <label>Situação <select id="cePStatus"><option value="abertas">Em andamento</option>${opt(m.status, '')}<option value="">Todas</option></select></label>
+        <label>Procurar <input type="search" id="cePQ" placeholder="Nº RQ/PC, fornecedor ou descrição" /></label>
+        ${m.can_request ? '<button type="button" class="btn primary" data-ce="nova-req">➕ Nova requisição</button>' : ''}
+      </div>
+      <div class="table-wrap"><table class="table com-table" id="cePTable"></table></div>
+      <p class="muted small-note">Fluxo: <b>requisição</b> → <b>cotações</b> com fornecedores (3 é o recomendado, não obrigatório) → escolha da cotação → <b>aprovação</b> (só quem tem "Aprova compras"; o Lion nunca aprova) → <b>pedido de compra</b> (PC) → <b>recebimento</b> total ou parcial, que dá entrada no estoque. A conta a pagar, se gerada, fica <b>em aberto</b> no 💰 Financeiro até alguém dar baixa.</p>`;
+    $('#cePStatus').onchange = loadPurchases;
+    $('#cePQ').oninput = debounce(loadPurchases);
+    loadPurchases();
+  }
+  async function loadPurchases() {
+    const q = new URLSearchParams({ status: $('#cePStatus').value, q: $('#cePQ').value });
+    try {
+      const [{ list }] = await Promise.all([api(`/api/compras/pedidos?${q}`), cards($('#cePCards'))]);
+      $('#cePTable').innerHTML = list.length ? `<tr><th>Requisição</th><th>Pedido</th><th>O quê</th><th>Fornecedor</th><th>Total</th><th>Cotações</th><th>Situação</th><th>Aberta</th></tr>${list.map((p) => `
+        <tr class="fr-row" data-ce-p="${p.id}"><td><b>${esc(p.code)}</b></td><td>${esc(p.po_code || '—')}</td><td>${esc(p.title)}</td><td>${esc(p.supplier_name || '—')}</td>
+        <td>${brl(p.approved_total_cents ?? p.total_cents)}</td><td>${p.quotes}</td><td>${badge(p)}</td><td><small>${brDT(p.created_at)}<br>${esc(p.created_by_name || '')}</small></td></tr>`).join('')}`
+        : '<tr><td class="muted">Nenhuma compra com esse filtro.</td></tr>';
+    } catch (err) { $('#cePTable').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
+  }
+
+  function lineRow(l = {}) {
+    return `<tr data-ce-line><td><select name="item_id" style="max-width:260px">${itemOpts(l.item_id)}</select></td>
+      <td><input name="description" maxlength="200" value="${esc(l.item_id ? '' : l.description || '')}" placeholder="se for fora do estoque" /></td>
+      <td><input name="qty" inputmode="decimal" style="width:70px" value="${l.qty != null ? qt(l.qty) : '1'}" /></td>
+      <td><input name="unit" inputmode="decimal" style="width:90px" value="${money2(l.unit_cents)}" placeholder="estimado" /></td>
+      <td><button type="button" class="btn small" data-ce="tirar-linha">✕</button></td></tr>`;
+  }
+  const readLines = (root) => $$('[data-ce-line]', root).map((tr) => ({ item_id: $('[name=item_id]', tr).value, description: $('[name=description]', tr).value, qty: $('[name=qty]', tr).value, unit: $('[name=unit]', tr).value }))
+    .filter((l) => l.item_id || l.description.trim());
+
+  function reqForm(pre = {}) {
+    const m = ce.meta;
+    pane('cePed');
+    el('cePed').innerHTML = `<form class="pt-new" id="ceReqForm" novalidate>
+      <p><button type="button" class="link" data-ce="pedidos">← Voltar</button></p>
+      <h3 style="margin:4px 0">➕ Nova requisição de compra</h3>
+      <div class="rep-filters">
+        <label style="flex:1">O que precisa e por quê * <input name="title" maxlength="200" required value="${esc(pre.title || '')}" placeholder="ex.: Reposição de óleo para as revisões de janeiro" /></label>
+        <label>Preciso até <input type="date" name="needed_by" /></label>
+        <label>Receber em <select name="location_id">${locOpts('', '—')}</select></label>
+      </div>
+      <div class="table-wrap"><table class="table com-table" id="ceReqLines"><tr><th>Item do estoque</th><th>Descrição (fora do estoque)</th><th>Qtd</th><th>Valor unit. (R$)</th><th></th></tr>
+        ${(pre.lines?.length ? pre.lines : [{}]).map(lineRow).join('')}</table></div>
+      <p><button type="button" class="btn" data-ce="mais-linha">➕ Item</button></p>
+      <label>Observação <textarea name="notes" rows="2" maxlength="2000"></textarea></label>
+      <p class="pt-new-actions"><button class="btn primary">Abrir requisição</button> <span class="muted" data-ce-msg></span></p></form>`;
+    $('#ceReqForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const f = e.target;
+      const body = { title: f.title.value, needed_by: f.needed_by.value, location_id: f.location_id.value, notes: f.notes.value, items: readLines(f) };
+      try { const p = await api('/api/compras/pedidos', { method: 'POST', body }); toast(`${p.code} aberta`); renderPurchase(p); }
+      catch (err) { $('[data-ce-msg]', f).textContent = err.message; }
+    };
+  }
+
+  async function openPurchase(id) { try { pane('cePed'); renderPurchase(await api(`/api/compras/pedidos/${id}`)); } catch (err) { fail(err); } }
+  function renderPurchase(p) {
+    ce.cur = p;
+    const m = ce.meta;
+    const editable = p.can_edit && ['aberta', 'aguardando_aprovacao'].includes(p.status);
+    const quoting = p.can_buy && ['aberta', 'aguardando_aprovacao'].includes(p.status);
+    const receiving = p.can_receive && ['pedido', 'parcial'].includes(p.status);
+    el('cePed').innerHTML = `
+      <p><button type="button" class="link" data-ce="pedidos">← Voltar às compras</button></p>
+      <h3 style="margin:4px 0">🛒 ${esc(p.code)}${p.po_code ? ` · ${esc(p.po_code)}` : ''} · ${esc(p.title)} ${badge(p)}</h3>
+      <div class="fr-info">
+        ${info('Fornecedor', `${esc(p.supplier_name || '—')}${p.supplier_doc ? `<br><small class="muted">${esc(p.supplier_doc)}</small>` : ''}`)}${info('Total', brl(p.total_cents))}
+        ${info('Aprovado', p.approved_at ? `${brl(p.approved_total_cents)}<br><small class="muted">por ${esc(p.approved_by_name || '?')} em ${brDT(p.approved_at)}</small>` : '—')}
+        ${info('Preciso até', brDate(p.needed_by))}${info('Receber em', esc(p.location_name || '—'))}${info('Pedido', p.po_code ? `${esc(p.po_code)} em ${brDate(p.po_date)}${p.expected_date ? `<br><small class="muted">entrega prevista ${brDate(p.expected_date)}</small>` : ''}` : '—')}
+        ${info('Aberta por', `${esc(p.created_by_name || '—')}<br><small class="muted">${brDT(p.created_at)}</small>`)}
+      </div>
+      ${p.notes ? `<p class="small-note">${esc(p.notes)}</p>` : ''}
+      ${p.reject_reason && p.status === 'aberta' ? `<p class="fr-al fr-al-late">Reprovada: ${esc(p.reject_reason)}</p>` : ''}
+      ${p.cancel_reason ? `<p class="fr-al fr-al-late">${p.status === 'encerrada' ? 'Encerrada' : 'Cancelada'}: ${esc(p.cancel_reason)}</p>` : ''}
+
+      <h4 class="dash-h">Itens</h4>
+      ${editable ? `<form data-ce-form="linhas"><div class="table-wrap"><table class="table com-table" id="cePLines"><tr><th>Item do estoque</th><th>Descrição (fora do estoque)</th><th>Qtd</th><th>Valor unit. (R$)</th><th></th></tr>
+        ${p.items.map(lineRow).join('')}</table></div>
+        <p class="row wrap" style="gap:6px"><button type="button" class="btn" data-ce="mais-linha-p">➕ Item</button> <button class="btn primary">💾 Salvar itens</button>
+        <small class="muted">Mudar os itens desmarca a cotação escolhida.</small></p></form>`
+        : `<div class="table-wrap"><table class="table com-table"><tr><th>Item</th><th>Qtd</th><th>Valor unit.</th><th>Total</th><th>Recebido</th></tr>
+        ${p.items.map((i) => `<tr><td>${esc(i.description)}${i.item_id ? '' : ' <small class="muted">(fora do estoque)</small>'}</td><td>${qt(i.qty)} ${esc(i.unit)}</td><td>${brl(i.unit_cents)}</td><td>${brl(i.total_cents)}</td><td>${qt(i.received)}${i.pending > 0 && ['pedido', 'parcial'].includes(p.status) ? ` <small class="muted">(falta ${qt(i.pending)})</small>` : ''}</td></tr>`).join('')}
+        <tr><td colspan="3" style="text-align:right"><b>Total</b></td><td><b>${brl(p.total_cents)}</b></td><td></td></tr></table></div>`}
+
+      <h4 class="dash-h">Cotações <small class="muted">(${p.quotes.length}${p.quotes.length < 3 ? ' · 3 é o recomendado' : ''})</small></h4>
+      ${p.quotes.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Fornecedor</th>${p.items.map((i) => `<th>${esc(i.description.slice(0, 30))}</th>`).join('')}<th>Total</th><th>Entrega</th><th>Pagamento</th><th></th></tr>
+        ${p.quotes.map((q) => `<tr${q.chosen ? ' style="background:rgba(46,160,67,.12)"' : ''}><td>${q.chosen ? '✅ ' : ''}<b>${esc(q.supplier_name)}</b>${q.supplier_doc ? `<br><small class="muted">${esc(q.supplier_doc)}</small>` : ''}</td>
+          ${p.items.map((i) => `<td>${q.prices[i.id] != null ? brl(q.prices[i.id]) : '<small class="muted">—</small>'}</td>`).join('')}
+          <td><b>${brl(q.total_cents)}</b></td><td>${q.delivery_days != null ? `${q.delivery_days} dia(s)` : '—'}</td><td><small>${esc(q.payment_terms || '—')}${q.valid_until ? `<br>válida até ${brDate(q.valid_until)}` : ''}</small></td>
+          <td>${quoting ? `${q.chosen ? '' : `<button type="button" class="btn small" data-ce-escolher="${q.id}">Escolher</button>`} <button type="button" class="btn small" data-ce-retirar="${q.id}">✕</button>` : ''}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhuma cotação lançada.</p>'}
+      ${quoting && p.items.length ? `<details class="fr-box"><summary>➕ Lançar cotação de um fornecedor</summary><form class="pt-new" data-ce-form="cotacao">
+        <div class="rep-filters"><label>Fornecedor cadastrado <select name="supplier_id">${supOpts()}</select></label>
+          <label data-ce-free>Nome <input name="supplier_name" maxlength="160" /></label><label data-ce-free>CNPJ <input name="supplier_doc" inputmode="numeric" maxlength="18" placeholder="para a conta a pagar" /></label></div>
+        <div class="rep-filters">${p.items.map((i) => `<label>${esc(i.description.slice(0, 40))} (${qt(i.qty)} ${esc(i.unit)}) · R$/un * <input name="price_${i.id}" inputmode="decimal" style="width:100px" required /></label>`).join('')}</div>
+        <div class="rep-filters"><label>Entrega (dias) <input name="delivery_days" inputmode="numeric" style="width:70px" /></label>
+          <label>Pagamento <input name="payment_terms" maxlength="120" placeholder="ex.: 28 dias boleto" /></label>
+          <label>Válida até <input type="date" name="valid_until" /></label>
+          <label style="flex:1">Observação <input name="notes" maxlength="1000" /></label></div>
+        <p><button class="btn primary">Salvar cotação</button> <small class="muted">O PDF da proposta pode ser anexado abaixo, ligado à cotação.</small></p></form></details>` : ''}
+      ${p.can_buy && editable && !p.quotes.length ? `<details class="fr-box"><summary>Sem cotação: informar o fornecedor direto</summary><form class="pt-new rep-filters" data-ce-form="fornecedor">
+        <label>Fornecedor cadastrado <select name="supplier_id">${supOpts()}</select></label>
+        <label data-ce-free>Nome <input name="supplier_name" maxlength="160" value="${esc(p.supplier_id ? '' : p.supplier_name || '')}" /></label><label data-ce-free>CNPJ <input name="supplier_doc" inputmode="numeric" maxlength="18" value="${esc(p.supplier_id ? '' : p.supplier_doc || '')}" /></label>
+        <button class="btn">Salvar fornecedor</button><small class="muted">Os valores ficam os dos itens.</small></form></details>` : ''}
+
+      <div class="row wrap" style="gap:6px;margin:10px 0">
+        ${p.can_edit && p.status === 'aberta' ? '<button type="button" class="btn primary" data-ce="enviar">📨 Enviar para aprovação</button>' : ''}
+        ${p.status === 'aguardando_aprovacao' && p.can_approve ? `<button type="button" class="btn primary" data-ce="aprovar">✅ Aprovar compra (${brl(p.total_cents)})</button> <button type="button" class="btn" data-ce="reprovar">❌ Reprovar</button>` : ''}
+        ${p.status === 'aguardando_aprovacao' && !p.can_approve ? '<span class="muted">Aguardando quem tem a permissão "Aprova compras".</span>' : ''}
+        ${p.open && (p.can_buy || (p.can_edit && p.status === 'aberta')) ? `<button type="button" class="btn" data-ce="cancelar">${p.status === 'parcial' ? '⏹️ Encerrar com saldo' : '🚫 Cancelar'}</button>` : ''}
+      </div>
+      ${p.can_buy && p.status === 'aprovada' ? `<form class="pt-new rep-filters" data-ce-form="emitir"><strong>📄 Emitir pedido de compra</strong>
+        <label>Data <input type="date" name="po_date" value="${m.today}" /></label><label>Entrega prevista <input type="date" name="expected_date" /></label>
+        <button class="btn primary">Emitir pedido</button></form>` : ''}
+      ${receiving ? `<form class="pt-new" data-ce-form="receber"><strong>📦 Receber mercadoria</strong>
+        <div class="table-wrap"><table class="table com-table"><tr><th>Item</th><th>Falta</th><th>Recebido agora</th></tr>
+        ${p.items.filter((i) => i.pending > 0).map((i) => `<tr><td>${esc(i.description)}</td><td>${qt(i.pending)} ${esc(i.unit)}</td><td><input name="rq_${i.id}" inputmode="decimal" style="width:80px" value="${qt(i.pending)}" /></td></tr>`).join('')}</table></div>
+        <div class="rep-filters"><label>Local de estoque <select name="location_id">${locOpts(p.location_id, '—')}</select></label>
+          <label>Data <input type="date" name="date" value="${m.today}" /></label><label>Nº da nota <input name="invoice_number" maxlength="60" /></label>
+          <label>Ler o XML da NF-e (opcional) <input type="file" name="xml" accept=".xml,text/xml,application/xml" data-ce-xml /></label></div>
+        <div data-ce-xmlinfo class="small-note"></div>
+        ${p.can_fin ? `<div class="rep-filters"><label class="check"><input type="checkbox" name="conta_pagar" value="1" /> Lançar conta a pagar no 💰 Financeiro (fica em aberto)</label><label>Vencimento <input type="date" name="due_date" /></label></div>`
+          : '<p class="muted small-note">A conta a pagar só pode ser lançada por quem tem acesso ao financeiro.</p>'}
+        <label>Observação <input name="notes" maxlength="1000" /></label>
+        <p><button class="btn primary">Registrar recebimento</button></p></form>` : ''}
+
+      ${p.receipts.length ? `<h4 class="dash-h">Recebimentos</h4><ul class="fr-links">${p.receipts.map((r) => `<li>${brDate(r.date)} · ${brl(r.total_cents)}${r.invoice_number ? ` · NF ${esc(r.invoice_number)}` : ''}${r.location_name ? ` · ${esc(r.location_name)}` : ''} · ${esc(r.user_name || '')}
+        <br><small class="muted">${r.lines.map((l) => `${qt(l.qty_milli / 1000)} × ${esc(l.description)}`).join(' · ')}</small>
+        ${r.fin_entry_id ? `<br><small>💰 Conta a pagar: ${brl(r.fin_amount_cents)} · ${r.fin_status === 'pago' ? 'paga' : r.fin_status === 'cancelado' ? 'cancelada' : `em aberto${r.fin_due_date ? `, vence ${brDate(r.fin_due_date)}` : ''}`}</small>` : ''}</li>`).join('')}</ul>` : ''}
+
+      <h4 class="dash-h">📎 Anexos <small class="muted">(propostas, notas fiscais, XML)</small></h4>
+      <div>${p.files.map((f) => `<a href="/api/compras/pedidos/${p.id}/anexos/${f.id}?view=1" target="_blank" rel="noopener">📎 ${esc(f.name)}</a> <small class="muted">${esc(f.kind_label)}${f.quote_id ? ` · cotação de ${esc(p.quotes.find((q) => q.id === f.quote_id)?.supplier_name || '(retirada)')}` : ''} · ${esc(f.user_name || '')} · ${brDT(f.at)}</small>`).join('<br>') || '<span class="muted">Nenhum anexo.</span>'}</div>
+      ${p.can_buy || p.can_receive || p.can_edit ? `<form class="rep-filters" data-ce-form="anexo"><label>Tipo <select name="kind">${opt(m.file_kinds, 'cotacao')}</select></label>
+        ${p.quotes.length ? `<label>Cotação <select name="quote_id"><option value="">—</option>${p.quotes.map((q) => `<option value="${q.id}">${esc(q.supplier_name)}</option>`).join('')}</select></label>` : ''}
+        <label>Arquivo <input type="file" name="file" accept="application/pdf,image/jpeg,image/png,image/webp,.xml,text/xml" required /></label><button class="btn">Enviar</button></form>` : ''}
+
+      <h4 class="dash-h">Histórico</h4>
+      <ul class="fr-links">${p.history.map((h) => `<li><small class="muted">${brDT(h.at)} · ${esc(h.user_name || 'sistema')}</small><br>${esc(h.body)}</li>`).join('')}</ul>`;
+    $$('[data-ce-form="cotacao"], [data-ce-form="fornecedor"]', el('cePed')).forEach(bindSupplier);
+  }
+  function bindSupplier(f) {
+    const sync = () => $$('[data-ce-free]', f).forEach((x) => x.classList.toggle('hidden', !!f.supplier_id.value));
+    f.supplier_id.addEventListener('change', sync); sync();
+  }
+
+  // ======================================================== ações
+  const actP = async (fn, msg) => { try { const p = await fn(); if (msg) toast(msg); renderPurchase(p); refreshBadge(); } catch (err) { fail(err); } };
+  const actI = async (fn, msg) => { try { await fn(); if (msg) toast(msg); await loadMeta(); openItem(ce.item.id); refreshBadge(); } catch (err) { fail(err); } };
+
+  $('#ceDlg').addEventListener('click', (e) => {
+    const t = e.target;
+    const g = t.closest('[data-ce-go]'); if (g) return go(g.dataset.ceGo);
+    const it = t.closest('[data-ce-item]'); if (it) return openItem(Number(it.dataset.ceItem));
+    const il = t.closest('[data-ce-item-link]'); if (il) { e.preventDefault(); pane('ceItens'); return openItem(Number(il.dataset.ceItemLink)); }
+    const pr = t.closest('[data-ce-p]'); if (pr) return openPurchase(Number(pr.dataset.ceP));
+    const rq = t.closest('[data-ce-req]'); if (rq) { const i = ce.meta.items.find((x) => x.id === Number(rq.dataset.ceReq)); return reqForm({ title: `Reposição de ${i?.description || 'item'}`, lines: [{ item_id: i?.id, qty: Number(rq.dataset.qty) || 1 }] }); }
+    const dv = t.closest('[data-ce-devolver]');
+    if (dv) {
+      const qty = prompt(`Quantidade devolvida ao estoque (máximo ${qt(dv.dataset.left)}):`, qt(dv.dataset.left)); if (!qty) return;
+      const reason = prompt('Motivo da devolução (ex.: peça não usada, lançada errado):'); if (!reason) return;
+      return (async () => { try { await api('/api/compras/movimentos/devolucao', { method: 'POST', body: { movement_id: dv.dataset.ceDevolver, qty, reason } }); toast('Devolvido ao estoque'); await loadMeta(); if (ce.item && !$('#ceItens').classList.contains('hidden')) openItem(ce.item.id); else loadMovs(); } catch (err) { fail(err); } })();
+    }
+    const lc = t.closest('[data-ce-loc]');
+    if (lc) return (async () => { try { await api(`/api/compras/locais/${lc.dataset.ceLoc}/${lc.dataset.on === '1' ? 'desativar' : 'reativar'}`, { method: 'POST' }); await loadMeta(); renderLocations(); } catch (err) { fail(err); } })();
+    const es = t.closest('[data-ce-escolher]'); if (es) return actP(() => api(`/api/compras/pedidos/${ce.cur.id}/cotacoes/${es.dataset.ceEscolher}/escolher`, { method: 'POST' }), 'Cotação escolhida');
+    const rt = t.closest('[data-ce-retirar]');
+    if (rt) { const reason = prompt('Retirar esta cotação? Motivo (opcional; nada é apagado):'); if (reason === null) return; return actP(() => api(`/api/compras/pedidos/${ce.cur.id}/cotacoes/${rt.dataset.ceRetirar}/retirar`, { method: 'POST', body: { reason } }), 'Cotação retirada'); }
+    const b = t.closest('[data-ce]'); if (!b) return;
+    const a = b.dataset.ce; const p = ce.cur; const i = ce.item;
+    if (a === 'itens') return renderItems();
+    if (a === 'novo-item') return itemForm({});
+    if (a === 'editar-item') return itemForm(i);
+    if (a === 'locais') return renderLocations();
+    if (a === 'arquivar-item') { if (!confirm(`Arquivar ${i.code}? O histórico continua.`)) return; return actI(() => api(`/api/compras/itens/${i.id}/arquivar`, { method: 'POST' }), 'Item arquivado'); }
+    if (a === 'reativar-item') return actI(() => api(`/api/compras/itens/${i.id}/reativar`, { method: 'POST' }), 'Item reativado');
+    if (a === 'req-item') return reqForm({ title: `Compra de ${i.description}`, lines: [{ item_id: i.id, qty: Math.max(1, (i.min || 0) - (i.qty || 0)) }] });
+    if (a === 'pedidos') return renderPurchases();
+    if (a === 'nova-req') return reqForm({});
+    if (a === 'mais-linha') { $('#ceReqLines').insertAdjacentHTML('beforeend', lineRow({})); return; }
+    if (a === 'mais-linha-p') { $('#cePLines').insertAdjacentHTML('beforeend', lineRow({})); return; }
+    if (a === 'tirar-linha') { b.closest('[data-ce-line]').remove(); return; }
+    if (a === 'enviar') return actP(() => api(`/api/compras/pedidos/${p.id}/enviar`, { method: 'POST' }), 'Enviada para aprovação');
+    if (a === 'aprovar') {
+      if (!confirm(`Aprovar a compra ${p.code} de ${brl(p.total_cents)} com ${p.supplier_name}? Fica registrado que você aprovou.`)) return;
+      return actP(() => api(`/api/compras/pedidos/${p.id}/aprovar`, { method: 'POST', body: { rev: p.rev, total_cents: p.total_cents } }), 'Compra aprovada');
+    }
+    if (a === 'reprovar') { const reason = prompt('Motivo da reprovação (vai para o histórico):'); if (!reason) return; return actP(() => api(`/api/compras/pedidos/${p.id}/reprovar`, { method: 'POST', body: { reason } }), 'Reprovada'); }
+    if (a === 'cancelar') { const reason = prompt(`${p.status === 'parcial' ? 'Encerrar com saldo a receber' : 'Cancelar'} a ${p.code}? Diga o motivo (nada é apagado):`); if (!reason) return; return actP(() => api(`/api/compras/pedidos/${p.id}/cancelar`, { method: 'POST', body: { reason } }), 'Feito'); }
+  });
+
+  $('#ceDlg').addEventListener('change', async (e) => {
+    const x = e.target.closest('[data-ce-xml]'); if (!x || !x.files[0]) return;
+    const f = x.closest('form'); const box = $('[data-ce-xmlinfo]', f);
+    const fd = new FormData(); fd.append('file', x.files[0]);
+    try {
+      const n = await api('/api/compras/nfe-xml', { method: 'POST', body: fd });
+      if (n.numero && !f.invoice_number.value) f.invoice_number.value = n.numero;
+      if (n.data) f.date.value = n.data;
+      box.innerHTML = `📄 NF-e ${esc(n.numero || '?')}${n.serie ? `/${esc(n.serie)}` : ''} de ${esc(n.emitente_nome || '?')} (${esc(n.emitente_cnpj || '')}) · total ${brl(n.total_cents)}${ce.cur?.supplier_doc && n.emitente_cnpj && n.emitente_cnpj !== ce.cur.supplier_doc ? ' <span class="fr-al fr-al-late">CNPJ diferente do fornecedor do pedido</span>' : ''}
+        <br><small class="muted">${(n.itens || []).map((it) => `${qt(it.qty)} ${esc(it.unit || '')} ${esc(it.description || '')} a ${brl(it.unit_cents)}`).join(' · ')}</small><br><small class="muted">Confira as quantidades acima. O XML não é gravado aqui: anexe-o abaixo se quiser guardar.</small>`;
+    } catch (err) { box.textContent = err.message; }
+  });
+
+  $('#ceDlg').addEventListener('submit', (e) => {
+    const f = e.target.closest('[data-ce-form]'); if (!f) return;
+    e.preventDefault();
+    const k = f.dataset.ceForm; const p = ce.cur; const i = ce.item;
+    const body = Object.fromEntries(new FormData(f));
+    if (k === 'local') return (async () => { try { await api('/api/compras/locais', { method: 'POST', body }); toast('Local cadastrado'); await loadMeta(); renderLocations(); } catch (err) { fail(err); } })();
+    if (['entrada', 'saida', 'ajuste'].includes(k)) {
+      body.item_id = i.id;
+      if (k === 'saida') body.allow_negative = f.allow_negative?.checked ? '1' : '';
+      return actI(() => api(`/api/compras/movimentos/${k}`, { method: 'POST', body }), { entrada: 'Entrada lançada', saida: 'Saída lançada', ajuste: 'Inventário ajustado' }[k]);
+    }
+    if (k === 'transferencia') { body.item_id = i.id; return actI(() => api('/api/compras/movimentos/transferencia', { method: 'POST', body }), 'Transferido'); }
+    if (k === 'linhas') return actP(() => api(`/api/compras/pedidos/${p.id}/itens`, { method: 'PUT', body: { items: readLines(f) } }), 'Itens salvos');
+    if (k === 'cotacao') {
+      const prices = Object.fromEntries(p.items.map((it) => [it.id, f[`price_${it.id}`].value]));
+      const sup = f.supplier_id.value ? { supplier_id: f.supplier_id.value } : { supplier_name: f.supplier_name.value, supplier_doc: f.supplier_doc.value };
+      return actP(() => api(`/api/compras/pedidos/${p.id}/cotacoes`, { method: 'POST', body: { ...sup, prices, delivery_days: f.delivery_days.value, payment_terms: f.payment_terms.value, valid_until: f.valid_until.value, notes: f.notes.value } }), 'Cotação lançada');
+    }
+    if (k === 'fornecedor') {
+      const sup = f.supplier_id.value ? { supplier_id: f.supplier_id.value } : { supplier_id: '', supplier_name: f.supplier_name.value, supplier_doc: f.supplier_doc.value };
+      return actP(() => api(`/api/compras/pedidos/${p.id}`, { method: 'PUT', body: sup }), 'Fornecedor salvo');
+    }
+    if (k === 'emitir') return actP(() => api(`/api/compras/pedidos/${p.id}/emitir`, { method: 'POST', body }), 'Pedido de compra emitido');
+    if (k === 'receber') {
+      const lines = p.items.filter((it) => it.pending > 0).map((it) => ({ purchase_item_id: it.id, qty: f[`rq_${it.id}`].value }));
+      const payload = { lines, location_id: f.location_id.value, date: f.date.value, invoice_number: f.invoice_number.value, notes: f.notes.value, conta_pagar: f.conta_pagar?.checked ? '1' : '0', due_date: f.due_date?.value || '' };
+      if (!confirm(`Registrar o recebimento?${payload.conta_pagar === '1' ? ' Será lançada uma conta a pagar EM ABERTO no Financeiro.' : ''}`)) return;
+      return actP(() => api(`/api/compras/pedidos/${p.id}/receber`, { method: 'POST', body: payload }), 'Recebimento registrado');
+    }
+    if (k === 'anexo') return actP(() => api(`/api/compras/pedidos/${p.id}/anexos`, { method: 'POST', body: new FormData(f) }), 'Anexo enviado');
+  });
+
+  // ======================================================== peças do estoque na OS (Frota › Ordens de serviço)
+  window.estoqueOsBox = async (w, box) => {
+    if (!box) return;
+    try {
+      const d = await api(`/api/compras/os/${w.id}/pecas`);
+      const locs = d.locations;
+      box.innerHTML = `<h4 class="dash-h">📦 Peças do estoque${d.list.length ? ` <small class="muted">${brl(d.total_cents)} (custo médio)</small>` : ''}</h4>
+        ${d.list.length ? `<table class="table com-table"><tr><th>Data</th><th>Item</th><th>Qtd</th><th>Custo</th><th></th></tr>${d.list.map((x) => `<tr><td>${brDate(x.date)}</td><td>${esc(x.code)} <small class="muted">${esc(x.description)}</small></td>
+          <td>${x.kind === 'devolucao' ? 'devolvido ' : ''}${qt(Math.abs(x.qty))} ${esc(x.unit)}</td><td>${x.kind === 'devolucao' ? '−' : ''}${brl(Math.abs(x.total_cents))}</td>
+          <td>${d.can_use && x.kind === 'saida' && -x.qty_milli > x.returned_milli ? `<button type="button" class="btn small" data-os-dev="${x.id}" data-left="${(-x.qty_milli - x.returned_milli) / 1000}">↩️ Devolver</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma peça do estoque lançada nesta OS.</p>'}
+        ${d.can_use && d.items.length ? `<form class="rep-filters" data-os-stock><label>Peça do estoque <select name="item_id">${d.items.map((it) => `<option value="${it.id}" data-loc="${it.location_id || ''}">${esc(it.code)} — ${esc(it.description)} (saldo ${qt(it.qty)} ${esc(it.unit)})</option>`).join('')}</select></label>
+          <label>Qtd <input name="qty" inputmode="decimal" style="width:70px" value="1" /></label>
+          <label>Local <select name="location_id">${locs.map((l) => `<option value="${l.id}">${esc(l.name)}</option>`).join('')}</select></label>
+          <button class="btn">📦 Usar peça do estoque</button></form>` : d.can_use ? '<p class="muted small-note">Nenhum item com saldo no estoque (📦 Compras).</p>' : ''}
+        <p class="muted small-note">A peça do estoque entra na 📈 Rentabilidade do carro pelo custo médio, separada do custo final da oficina (não some nem conta duas vezes). Não inclua no orçamento da oficina as peças que saem do estoque.</p>`;
+      const f = $('[data-os-stock]', box);
+      if (f) {
+        const syncLoc = () => { const l = f.item_id.selectedOptions[0]?.dataset.loc; if (l) f.location_id.value = l; };
+        f.item_id.onchange = syncLoc; syncLoc();
+        f.onsubmit = async (e) => {
+          e.preventDefault();
+          try { await api(`/api/compras/os/${w.id}/pecas`, { method: 'POST', body: Object.fromEntries(new FormData(f)) }); toast('Peça lançada na OS'); window.osOpen?.(w.id); }
+          catch (err) { fail(err); }
+        };
+      }
+      box.onclick = async (e) => {
+        const b = e.target.closest('[data-os-dev]'); if (!b) return;
+        const qty = prompt(`Quantidade devolvida ao estoque (máximo ${qt(b.dataset.left)}):`, qt(b.dataset.left)); if (!qty) return;
+        const reason = prompt('Motivo (ex.: peça não usada):'); if (!reason) return;
+        try { await api('/api/compras/movimentos/devolucao', { method: 'POST', body: { movement_id: b.dataset.osDev, qty, reason } }); toast('Devolvido ao estoque'); window.osOpen?.(w.id); } catch (err) { fail(err); }
+      };
+    } catch { box.innerHTML = ''; }
+  };
+
+  async function refreshBadge() {
+    try {
+      if (!state.me) return;
+      if (!ce.meta) ce.meta = await api('/api/compras/meta');
+      const s = await api('/api/compras/resumo');
+      $('#btnCompras').classList.remove('hidden');
+      setCounts(s);
+    } catch { $('#btnCompras').classList.add('hidden'); } // sem permissão: esconde o botão
+  }
+  $('#btnCompras').onclick = () => open();
+  $('#ceTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-cepane]'); if (b) go(b.dataset.cepane); });
+  setTimeout(refreshBadge, 4500);
+  setInterval(refreshBadge, 600000);
+  window.openCompras = open;
+})();

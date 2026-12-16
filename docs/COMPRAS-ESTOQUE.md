@@ -1,0 +1,115 @@
+# 📦 Compras e estoque
+
+Missão M11. Fica no botão **📦 Compras** da barra lateral (aparece só para quem tem alguma permissão de estoque ou compras). Código: `src/compras.js` (migração `049_compras_estoque`), tela: `public/compras.js`, testes: `test/compras-estoque.test.js`.
+
+Abas: **📦 Itens**, **🔁 Movimentações**, **🛒 Requisições e pedidos** e **⚠️ Alertas**. Na ordem de serviço de manutenção (Frota › Ordens de serviço) há a caixa **📦 Peças do estoque**, com o botão **Usar peça do estoque**.
+
+Nada é apagado: item e local são **arquivados/desativados**, item retirado de uma requisição fica marcado, cotação retirada fica marcada, compra é **cancelada** ou **encerrada**. Erro de movimentação se corrige com **devolução** ou **ajuste de inventário**, e as duas linhas ficam no histórico.
+
+## Permissões
+
+| Permissão | O que libera | Coluna em Ajustes › Usuários |
+|---|---|---|
+| `estoque.ver` | Ver itens, saldos, custo médio, movimentações e alertas | (vem junto com as de baixo) |
+| `estoque.movimentar` | Cadastrar itens e locais, lançar entrada, saída (inclusive em OS), devolução e transferência, receber compras | **Estoque** |
+| `estoque.ajustar` | **Ajuste de inventário** (com motivo) e **autorizar saldo negativo** | **Ajusta estoque** |
+| `compras.solicitar` | Abrir requisições de compra (e editar/cancelar a própria enquanto está em cotação) | **Pede compras** |
+| `compras.gerenciar` | Comprador: lançar cotações, escolher a cotação, enviar para aprovação, emitir pedido de compra, cancelar/encerrar, receber | **Comprador** |
+| `compras.aprovar` | **Aprovar ou reprovar compras** | **Aprova compras** |
+
+Todas são **só de pessoas** (`HUMAN_ONLY`): o **Lion (IA) nunca** vê o estoque, movimenta, pede, cota ou aprova. O administrador tem todas. Lançar a conta a pagar no recebimento exige também **`financeiro.editar`**. Usar peça numa OS exige também **`manutencao.editar`**.
+
+## Estoque
+
+### Locais
+
+Cada empresa cadastra seus locais (ex.: "Almoxarifado da matriz", "Loja aeroporto"), opcionalmente ligados a uma **unidade** (Ajustes › 🏢 Empresas e unidades). O sistema não cria local sozinho. Um local só é desativado sem saldo (transfira antes).
+
+### Itens
+
+Código (único por empresa), descrição, **unidade de medida** (unidade, par, jogo, litro, quilo, metro, caixa, pacote), **categoria** (peça, pneu, óleo/fluido, acessório, material de limpeza, material de escritório, outro), **estoque mínimo** (soma de todos os locais), **local padrão** e **custo médio**. Quantidades aceitam decimais (ex.: 1,5 L).
+
+### Saldo e custo médio ponderado
+
+- O saldo é guardado por **item e local**; o saldo do item é a soma.
+- A cada **entrada** (compra, recebimento, devolução): `novo custo médio = (saldo × custo atual + quantidade × custo da entrada) ÷ (saldo + quantidade)`. Se o saldo estava zerado ou negativo, o custo médio passa a ser o da entrada.
+- **Saída, ajuste e transferência** usam o custo médio do momento e não o alteram.
+- Exemplo: 10 L a R$ 10 + 10 L a R$ 20 → custo médio R$ 15; sai 5 L (R$ 75); entram 5 L a R$ 30 → (15 × 15 + 5 × 30) ÷ 20 = R$ 18,75.
+
+### Movimentações
+
+| Tipo | Quem | Observação |
+|---|---|---|
+| **Entrada** | Estoque | Compra sem pedido, sobra. Custo unitário obrigatório; fornecedor e nº da nota opcionais. |
+| **Saída** | Estoque | Para onde vai (motivo) ou **veículo** ou **OS de manutenção** (o carro vem da OS). |
+| **Devolução** | Estoque | Volta ao estoque parte ou tudo de uma saída, ao mesmo custo, com motivo. Desconta do carro/OS. |
+| **Ajuste de inventário** | Ajusta estoque | Informe a **contagem real** do local; o sistema lança a diferença. Motivo obrigatório. Não deixa saldo negativo. |
+| **Transferência** | Estoque | Duas linhas ligadas (sai de um local, entra no outro), custo médio igual. |
+
+**Saldo negativo:** saída ou transferência maior que o saldo do local é **recusada**. Só quem tem **Ajusta estoque** pode marcar "autorizar saldo negativo", com motivo (ex.: "nota ainda não lançada"); fica registrado quem autorizou e por quê.
+
+### Alerta de estoque mínimo
+
+A aba **⚠️ Alertas** lista os itens com saldo abaixo do mínimo, mostra se já há compra em andamento e tem o botão **🛒 Pedir compra** (abre a requisição já com o item e a quantidade que falta). O contador aparece no botão 📦 Compras e no **📊 Painel do gestor** (cartão "Compras e estoque", só para empresas que já cadastraram item ou compra).
+
+## Compras
+
+```
+requisição (aberta, em cotação) ──(enviar)──▶ aguardando aprovação ──(aprovar)──▶ aprovada ──(emitir pedido)──▶ pedido de compra (PC)
+        ▲                                     │                                                                        │
+        └──────────(reprovar, com motivo)─────┘                                                     (receber) ▼        ▼
+                                                                                                    recebido em parte ──▶ recebida
+qualquer situação em aberto ──(cancelar, com motivo)──▶ cancelada        recebido em parte ──(encerrar, com motivo)──▶ encerrada com saldo
+```
+
+1. **Requisição** (RQ-00001, por empresa): o que precisa e por quê, itens do estoque ou itens livres (fora do estoque), quantidade, valor estimado opcional, onde receber, "preciso até".
+2. **Cotações:** o comprador lança a proposta de cada fornecedor (cadastrado no portal do fornecedor ou só nome + CNPJ), com o preço unitário de cada item, prazo de entrega, condição de pagamento e validade, e pode anexar o PDF ligado à cotação. **Três cotações são o recomendado, não obrigatório.** A tela compara lado a lado.
+3. **Escolher a cotação:** os preços dela vão para os itens e o fornecedor passa a ser o dela. Sem cotação, o comprador pode informar o fornecedor e usar os valores dos itens. Mudar os itens desmarca a cotação escolhida.
+4. **Enviar para aprovação:** precisa de fornecedor e de preço em todos os itens.
+5. **Aprovação humana** (`compras.aprovar`): o **Lion nunca aprova**. A tela manda a **versão** (`rev`) e o total que a pessoa viu; se a requisição mudou depois que ela abriu (outra cotação, itens, fornecedor), a aprovação é **recusada** ("a requisição mudou, confira e aprove de novo"). Fica registrado **quem aprovou, quando e o valor**. A reprovação volta para cotação, com motivo.
+6. **Pedido de compra** (PC-00001, numeração própria por empresa): emitido pelo comprador depois da aprovação, com data e entrega prevista.
+7. **Recebimento** (quem tem Estoque ou Comprador): total ou **parcial**, por item, no local escolhido, com nº da nota. Itens do estoque viram **entrada** ao preço do pedido (recalcula o custo médio). Itens fora do estoque só ficam registrados como recebidos. Não deixa receber mais do que falta.
+8. **Conta a pagar (opcional):** no recebimento, quem tem `financeiro.editar` pode marcar "lançar conta a pagar". Cria um lançamento **a pagar, EM ABERTO**, no 💰 Financeiro, com `source = 'compras'`, valor do recebimento, vencimento informado, sem placa e oculto na Minha conta do fornecedor. **Nunca é pago sozinho**: a baixa é manual (ou pela conciliação). Exige CNPJ do fornecedor.
+
+### Ler o XML da NF-e (opcional)
+
+No recebimento dá para escolher o **arquivo XML da NF-e** que o fornecedor mandou: o sistema lê nº, série, data, emitente (CNPJ e nome), total e itens, preenche o nº da nota e a data e avisa se o CNPJ é diferente do fornecedor do pedido. As quantidades **não** são preenchidas sozinhas (os códigos do fornecedor não são os nossos): a pessoa confere. O XML não é gravado nessa leitura; para guardar, anexe-o (fica cifrado). **Consulta/importação automática na SEFAZ não existe** (exige certificado digital A1 da empresa; ver o item de certificado em `sal/PENDENCIAS.md`, P-11).
+
+## Peças do estoque na ordem de serviço (M09) e na rentabilidade
+
+- Na OS (aberta, orçamento, aprovada ou em execução), a caixa **📦 Peças do estoque** lança a **saída** da peça ligada à OS e ao carro, pelo custo médio, e registra no histórico da OS. Dá para **devolver** a peça não usada. OS concluída ou cancelada não recebe peças.
+- Também dá para dar saída direto para um **veículo**, sem OS (ex.: acessório).
+- **Um caminho só para o custo da peça no carro:** a 📈 Rentabilidade soma em "manutenção" o custo das **saídas do estoque com veículo, menos as devoluções** (campo `stock_parts_cents`). Por isso:
+  - a conta a pagar da compra (`source = 'compras'`) **não entra** na rentabilidade (não tem placa e, mesmo que alguém coloque, `compras` é ignorado, como `manutencao` e `seguro`);
+  - o **custo final da OS** continua sendo só a conta da oficina; **não inclua no orçamento da oficina as peças que saem do estoque** (elas já contam pela saída).
+
+## Anexos e backup
+
+Cotações/propostas, notas fiscais (PDF ou imagem) e **XML da NF-e**, até 10 MB cada e 40 por compra, gravados **cifrados** em `DATA_DIR/compras` (mesma chave dos documentos). A pasta `compras` entra no backup de arquivos para o Dropbox (docs/BACKUP.md). O download sai com `Content-Security-Policy: sandbox`; XML sempre como arquivo baixado.
+
+## Histórico e auditoria
+
+Cada compra tem histórico (quem, quando, o quê). Toda movimentação guarda quem lançou, data, saldo depois e custo médio depois. Ações importantes vão para o `audit_log` (`estoque.*`, `compras.*`). Tudo isolado por empresa (`company_id`): itens, locais, compras, fornecedores e OS de outra empresa não aparecem nem servem.
+
+## API (`/api/compras`, equipe logada)
+
+| Método e rota | O quê |
+|---|---|
+| `GET /meta`, `GET /resumo` | Listas para a tela e contadores |
+| `GET/POST /locais`, `PUT /locais/:id`, `POST /locais/:id/desativar` e `/reativar` | Locais |
+| `GET/POST /itens`, `GET/PUT /itens/:id`, `POST /itens/:id/arquivar` e `/reativar` | Itens (filtros `q`, `category`, `location_id`, `alerta`, `arquivados`) |
+| `GET /movimentos`, `POST /movimentos/entrada`, `/saida`, `/devolucao`, `/ajuste`, `/transferencia` | Movimentações |
+| `GET /alertas` | Itens abaixo do mínimo |
+| `GET/POST /os/:id/pecas` | Peças do estoque numa OS |
+| `GET/POST /pedidos`, `GET/PUT /pedidos/:id`, `PUT /pedidos/:id/itens` | Requisições |
+| `POST /pedidos/:id/cotacoes`, `/cotacoes/:qid/escolher`, `/cotacoes/:qid/retirar` | Cotações |
+| `POST /pedidos/:id/enviar`, `/aprovar` (`rev`, `total_cents`), `/reprovar`, `/emitir`, `/receber`, `/cancelar` | Fluxo |
+| `POST /pedidos/:id/anexos`, `GET /pedidos/:id/anexos/:fileId` | Anexos |
+| `POST /nfe-xml` | Lê um XML de NF-e enviado (não grava) |
+
+## Não faz (ainda)
+
+- Consulta/manifestação de NF-e na SEFAZ e importação automática das notas (precisa de certificado digital; ver P-11).
+- Pedido de compra em PDF para enviar ao fornecedor e envio pelo portal do fornecedor.
+- Avaliação de fornecedores, inventário cíclico agendado, lote/validade/número de série, código de barras.
+- Custo médio por local (o custo médio é um só por item na empresa).

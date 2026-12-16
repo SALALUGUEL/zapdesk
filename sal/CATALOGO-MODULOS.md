@@ -77,8 +77,15 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Manutenção | Alerta de revisão por km/data com atalho para abrir a OS; histórico de OS no veículo; cartão no Painel | ✅ | revisionAlerts (src/frota/ordens.js), public/manutencao.js, src/lion/dashboard.js (ordens_servico); Playwright |
 | Manutenção | Assistência 24h (fluxo de atendimento) | 🟡 | solicitação do site com prazo de 2 h; sem despacho/guincho |
 | Vistoria | Vistoria com fotos, comparação e envio ao cliente | ✅ | src/frota (migração 033) |
-| Compras | Pedido de compra, cotação de fornecedores e aprovação | ⬜ | |
-| Estoque | Itens, entradas e saídas, estoque mínimo | ⬜ | |
+| Compras | Pedido de compra, cotação de fornecedores e aprovação | ✅ | src/compras.js (migração 049): requisição RQ-00001 → cotações (anexos) → escolha → aprovação → pedido PC-00001 por empresa → recebimento; test/compras-estoque.test.js; Playwright |
+| Compras | Aprovação só humana, com quem/quando/valor e recusa se a requisição mudou | ✅ | permissão compras.aprovar (HUMAN_ONLY, Lion bloqueado); approved_by/approved_at/approved_total_cents; confere rev + total; test/compras-estoque.test.js |
+| Compras | Recebimento total/parcial com entrada no estoque e conta a pagar em aberto | ✅ | purchase_receipts; fin_entries source=compras em aberto (nunca paga sozinha, exige financeiro.editar, fora da rentabilidade); test/compras-estoque.test.js |
+| Compras | Leitura do XML da NF-e enviado pela pessoa para conferir o recebimento | ✅ | parseNfeXml (sem SEFAZ); test/compras-estoque.test.js |
+| Compras | Importação/manifestação de NF-e direto da SEFAZ | ⛔ | precisa de certificado digital (P-11) |
+| Estoque | Itens, entradas e saídas, estoque mínimo | ✅ | src/compras.js: itens, locais (unidades), saldo por local, entrada/saída/devolução/ajuste/transferência, alerta de mínimo (aba + Painel); test/compras-estoque.test.js; Playwright |
+| Estoque | Custo médio ponderado e saldo nunca negativo sem autorização humana | ✅ | estoque.ajustar com motivo (negative_ok_by); test/compras-estoque.test.js |
+| Estoque | Peça do estoque usada na OS com custo no carro (rentabilidade sem contar duas vezes) | ✅ | stock_movements work_order_id/vehicle_id; src/frota/rentabilidade.js (stock_parts_cents); public/compras.js na OS; test/compras-estoque.test.js; Playwright |
+| Estoque | Anexos de compras cifrados e no backup | ✅ | DATA_DIR/compras + backup-arquivos.js; test/compras-estoque.test.js |
 | Fornecedores | Cadastro, análise, aprovação e bloqueio | ✅ | src/portal |
 | Fornecedores | Portal do fornecedor (pedidos, documentos, financeiro) | ✅ | site Minha conta |
 | Fornecedores | Avaliação de fornecedores | ⬜ | |

@@ -36,10 +36,16 @@ export const PERMISSIONS = {
   'sinistros.ver': 'Ver sinistros e apólices de seguro (valores, terceiros, anexos)',
   'sinistros.editar': 'Registrar e editar sinistros e apólices, anexos, andamento, imobilizar o carro e abrir OS do conserto',
   'sinistros.decidir': 'Decisões com dinheiro em sinistros: registrar aprovação/negativa e indenização da seguradora e cobrar o cliente',
+  'estoque.ver': 'Ver o estoque: itens, saldos, custo médio, movimentações e alertas de estoque mínimo',
+  'estoque.movimentar': 'Cadastrar itens e locais, lançar entradas, saídas (inclusive em OS), devoluções e transferências, receber compras',
+  'estoque.ajustar': 'Ajustar o inventário (com motivo) e autorizar saldo negativo',
+  'compras.solicitar': 'Abrir requisições de compra',
+  'compras.gerenciar': 'Cotar com fornecedores, escolher a cotação, emitir e cancelar pedidos de compra',
+  'compras.aprovar': 'Aprovar ou reprovar compras (requisições com cotação escolhida)',
 };
 
 /** Só pessoas podem ter estas permissões — nunca o Lion ou automações. */
-export const HUMAN_ONLY = new Set(['sinistros.ver', 'sinistros.editar', 'sinistros.decidir', 'manutencao.ver', 'manutencao.editar', 'manutencao.aprovar', 'faturamento.ver', 'faturamento.emitir', 'empresas.gerenciar', 'licitacoes.ver', 'licitacoes.editar', 'financeiro.ver', 'financeiro.editar', 'reservas.aprovar', 'pagamentos.liberar', 'precos.gerenciar', 'docs.validar', 'contratos.emitir', 'painel.ver', 'fornecedores.aprovar']);
+export const HUMAN_ONLY = new Set(['estoque.ver', 'estoque.movimentar', 'estoque.ajustar', 'compras.solicitar', 'compras.gerenciar', 'compras.aprovar', 'sinistros.ver', 'sinistros.editar', 'sinistros.decidir', 'manutencao.ver', 'manutencao.editar', 'manutencao.aprovar', 'faturamento.ver', 'faturamento.emitir', 'empresas.gerenciar', 'licitacoes.ver', 'licitacoes.editar', 'financeiro.ver', 'financeiro.editar', 'reservas.aprovar', 'pagamentos.liberar', 'precos.gerenciar', 'docs.validar', 'contratos.emitir', 'painel.ver', 'fornecedores.aprovar']);
 
 /** Permissões que todo atendente tem. */
 const AGENT_DEFAULT = ['reservas.ver', 'reservas.criar', 'crm.ver', 'crm.editar', 'docs.ver', 'contratos.ver', 'solicitacoes.ver', 'solicitacoes.atender', 'frota.ver'];
