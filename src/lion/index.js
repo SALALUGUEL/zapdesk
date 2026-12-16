@@ -40,6 +40,7 @@ import '../contabilidade.js'; // 052 (contabilidade)
 import '../fiscal.js'; // 053 (fiscal e tributário)
 import '../orcamento.js'; // 055 (orçamento e BI)
 import '../precificacao.js'; // 056 (precificação inteligente)
+import '../compliance.js'; // 057 (compliance e riscos, 2FA da equipe)
 import { sweepExpired } from './reservations.js';
 
 try {

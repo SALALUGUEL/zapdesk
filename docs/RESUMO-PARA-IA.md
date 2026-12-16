@@ -377,6 +377,25 @@ Detalhes em docs/PRECIFICACAO.md.
 - **Ocupação:** 30/90 dias, mês a mês, mesmo mês do ano passado e futura (pedidos confirmados). **Impacto** na receita é estimativa.
 - Sem preço de concorrente (precisa de fonte externa). Faixas, temporadas e percentuais começam vazios. Cartão no Painel e relatório no hub.
 
+### 4.8.8 Compliance e riscos (🛡️ Compliance) e verificação em duas etapas
+
+Detalhes em docs/COMPLIANCE.md.
+- **Riscos:** probabilidade 1–5 × impacto 1–5 = pontuação. Nível: baixo 1–4, médio 5–9, alto 10–19, crítico 20–25.
+  - Cada risco tem responsável, controles, situação, revisão a cada N meses (vencida = alerta) e tarefa de mitigação em 📋 Tarefas.
+  - Mapa de calor 5×5 e histórico. Nada se apaga (encerrar/descartar).
+  - Nenhum risco vem pronto: as sugestões genéricas entram como rascunho, sem avaliação, e só contam depois de aceitas por uma pessoa.
+- **Retenção:** prazo, base legal e ação ao vencer por categoria de dado (clientes, conversas, documentos, financeiro/fiscal, RH, jurídico, logs, anexos).
+  - Começa **vazia** (P-17: o contador e o jurídico confirmam).
+  - O relatório **só conta e lista** o que passou do prazo. Nunca apaga, anonimiza nem arquiva sozinho.
+  - Anonimizar cliente continua a ser a ação do CRM, um por vez, com confirmação.
+- **Incidentes de segurança/LGPD:** registro com dados afetados, titulares, medidas e comunicação à ANPD/titulares (sim/não/data). Só registro: nada é enviado.
+- **Verificação em duas etapas:** opcional por pessoa e **desligada por padrão**. Cada pessoa liga em seu nome › 🔐 Segurança, com um aplicativo autenticador (código de 6 dígitos, TOTP).
+  - Recebe 10 códigos de recuperação, cada um vale uma vez.
+  - Quem **não** ligou entra só com usuário e senha, como sempre. O login do site (Minha conta) não muda.
+  - O administrador vê quem tem e pode **zerar** a de quem perdeu o celular (com a própria senha, fica na auditoria).
+  - A regra "exigir 2FA" vem desligada; ligada, só convida a configurar, sem trancar ninguém.
+- **Painel:** riscos críticos/altos, revisões vencidas, incidentes abertos e % da equipe com 2FA.
+
 ### 4.9 Automações (🔔 Ajustes › Avisos automáticos)
 
 - **Regras gerais:**
@@ -501,8 +520,12 @@ Detalhes em docs/PRECIFICACAO.md.
 | Relatórios: hub de BI e exportação CSV/XLSX (cada relatório exige também a permissão do módulo dele) | Admin e quem for marcado (só pessoas, nunca robô) |
 | Precificação (ver): custo por categoria, equilíbrio, ocupação, sugestões de preço, simulador e histórico; gerar sugestões (não muda preço) | Admin e quem for marcado (só pessoas, nunca robô) |
 | Aprova preços: alterar regras e temporadas da precificação e aceitar/rejeitar sugestões (o aceite muda a diária publicada) | Admin e quem for marcado (só pessoas, nunca robô) |
+| Compliance (ver): matriz de riscos, políticas e relatório de retenção, incidentes e quem da equipe tem verificação em duas etapas | Admin e quem for marcado (só pessoas, nunca robô) |
+| Compliance (gerenciar): cadastrar e revisar riscos, aceitar sugestões, tarefa de mitigação, salvar políticas de retenção (só relata), registrar incidentes (nada é enviado) | Admin e quem for marcado (só pessoas, nunca robô) |
+| Verificação em duas etapas da própria conta (ligar, desligar, novos códigos) | Cada pessoa, para si (opcional) |
+| Zerar a verificação em duas etapas de outra pessoa; regra "exigir 2FA" | Só administrador (com a própria senha; auditado) |
 
-O robô (Lion) **nunca** aprova reserva, nunca emite contrato, nunca aprova orçamento de manutenção, nunca decide nada em sinistros, nunca aprova compra nem movimenta estoque, nunca vê dados de colaboradores nem aprova férias, nunca vê processos do Jurídico, nunca vê nem lança na Contabilidade, nunca vê nem confere nada do Fiscal (nem aprova operação contábil/fiscal), nunca vê combustível, pedágio ou a agenda de entregas (nem cobra pedágio), nunca vê nem aprova orçamento nem abre os relatórios, nunca vê nem aceita sugestões de preço e nunca mexe em licitação ou financeiro.
+O robô (Lion) **nunca** aprova reserva, nunca emite contrato, nunca aprova orçamento de manutenção, nunca decide nada em sinistros, nunca aprova compra nem movimenta estoque, nunca vê dados de colaboradores nem aprova férias, nunca vê processos do Jurídico, nunca vê nem lança na Contabilidade, nunca vê nem confere nada do Fiscal (nem aprova operação contábil/fiscal), nunca vê combustível, pedágio ou a agenda de entregas (nem cobra pedágio), nunca vê nem aprova orçamento nem abre os relatórios, nunca vê nem aceita sugestões de preço, nunca vê nem altera o Compliance (riscos, retenção, incidentes, 2FA) e nunca mexe em licitação ou financeiro.
 
 ---
 

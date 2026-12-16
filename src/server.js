@@ -68,6 +68,8 @@ import { contabilRouter } from './contabilidade.js';
 import { fiscalRouter } from './fiscal.js';
 import { orcamentoRouter } from './orcamento.js';
 import { precificacaoRouter } from './precificacao.js';
+import { complianceRouter } from './compliance.js';
+import { loginSecondFactor } from './core/twofa.js';
 import * as avisos from './avisos.js';
 import { phoneVariants } from './core/validate.js';
 import * as portal from './portal/store.js';
@@ -193,9 +195,21 @@ function newSession(userId) {
   return token;
 }
 
+/**
+ * Verificação em duas etapas (M20, src/core/twofa.js). Quem NÃO ligou a 2FA passa direto (login de sempre).
+ * Quem ligou precisa mandar `code` (6 dígitos do aplicativo ou um código de recuperação) junto com usuário e senha.
+ */
+function secondFactor(req, res, user) {
+  const r = loginSecondFactor(user, req.body || {}, { ip: clientIp(req) });
+  if (r.ok) return true;
+  res.status(r.status).json(r.body);
+  return false;
+}
+
 app.post('/api/login', (req, res) => {
   const user = checkLogin(req, res);
   if (!user) return;
+  if (!secondFactor(req, res, user)) return;
   // Se esta pessoa já tinha entrado neste navegador, troca a sessão antiga pela nova
   const others = accountList(req).filter((a) => a.user.id !== user.id);
   setAccounts(req, res, newSession(user.id), others);
@@ -208,6 +222,7 @@ app.get('/api/accounts', auth, (req, res) => {
 app.post('/api/accounts/add', auth, (req, res) => {
   const user = checkLogin(req, res);
   if (!user) return;
+  if (!secondFactor(req, res, user)) return;
   const list = accountList(req);
   if (list.length >= MAX_ACCOUNTS && !list.some((a) => a.user.id === user.id)) return res.status(400).json({ error: `Dá para guardar até ${MAX_ACCOUNTS} contas neste aparelho` });
   setAccounts(req, res, newSession(user.id), list.filter((a) => a.user.id !== user.id));
@@ -900,6 +915,7 @@ app.use('/api/contabil', contabilRouter({ auth }));
 app.use('/api/fiscal', fiscalRouter({ auth }));
 app.use('/api/orcamento', orcamentoRouter({ auth }));
 app.use('/api/precificacao', precificacaoRouter({ auth }));
+app.use('/api/compliance', complianceRouter({ auth }));
 setTaskNotifier((ids, payload) => push.notifyUsers(ids, payload));
 /** Manda um arquivo (boleto, nota) no WhatsApp e registra na conversa. */
 const sendFileWa = (author) => async (jid, buffer, mime, name) => {
@@ -1390,6 +1406,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/fiscal.js"', `src="/fiscal.js?v=${BUILD}"`)
   .replace('src="/orcamento.js"', `src="/orcamento.js?v=${BUILD}"`)
   .replace('src="/precificacao.js"', `src="/precificacao.js?v=${BUILD}"`)
+  .replace('src="/compliance.js"', `src="/compliance.js?v=${BUILD}"`)
   .replace('src="/app.js"', `src="/app.js?v=${BUILD}"`);
 app.get(['/', '/index.html'], (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');

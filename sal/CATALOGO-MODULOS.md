@@ -174,13 +174,16 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Jurídico | Cálculo automático de prazos processuais (dias úteis, feriados forenses) | ⬜ | hoje a data do prazo é informada por quem lança |
 | Compliance/LGPD | Consentimento, relatório do titular e anonimização | ✅ | src/privacy.js, src/crm/lgpd.js |
 | Compliance/LGPD | Registro de auditoria das ações | ✅ | audit() em src/core/tenancy.js |
-| Compliance/LGPD | Matriz de riscos e políticas de retenção configuráveis | ⬜ | |
+| Compliance/LGPD | Matriz de riscos (probabilidade × impacto, nível, mapa de calor 5×5, revisão periódica, tarefa de mitigação, histórico) | ✅ | src/compliance.js (migração 057); riskLevel/heatmap/reviewRisk/createRiskTask; sugestões só como rascunho; test/compliance.test.js; Playwright |
+| Compliance/LGPD | Políticas de retenção configuráveis por categoria de dado com relatório do que passou do prazo (sem apagar nada) | ✅ | compliance_retention; retentionReport só lê (teste confere que nenhuma linha some e ninguém é anonimizado); test/compliance.test.js; Playwright |
+| Compliance/LGPD | Prazos de guarda definidos e confirmados (contador/jurídico) | ⛔ | P-17: os prazos começam vazios; o dono, o contador e o jurídico preenchem na tela |
+| Compliance/LGPD | Registro de incidentes de segurança/LGPD (comunicação à ANPD só registrada) | ✅ | compliance_incidents com histórico; nada é enviado; test/compliance.test.js; Playwright |
 | Tecnologia/Segurança | Login com bloqueio por tentativas e sessões | ✅ | src/core/sessions.js |
 | Tecnologia/Segurança | Permissões por função e por pessoa | ✅ | src/core/permissions.js |
 | Tecnologia/Segurança | Permissões por setor e unidade | 🟡 | setor já limita a visibilidade das tarefas (src/tarefas.js); unidade cadastrada com usuários (src/empresas.js), mas ainda não limita dados |
 | Tecnologia/Segurança | Criptografia de documentos e segredos | ✅ | src/crm/documents.js, src/core/segredos.js |
 | Tecnologia/Segurança | Backup do banco e dos arquivos com chaves de recuperação | ✅ | src/backup.js, src/backup-arquivos.js |
-| Tecnologia/Segurança | Autenticação em dois fatores para a equipe | ⬜ | |
+| Tecnologia/Segurança | Autenticação em dois fatores para a equipe | ✅ | src/core/twofa.js: TOTP RFC 6238 (vetores da RFC testados), opcional por pessoa e desligada por padrão, segredo cifrado, 10 códigos de recuperação com hash, bloqueio de código repetido e de tentativas, o administrador zera com a própria senha e auditoria; o login de quem não tem 2FA não muda (test/compliance-login.test.js sobe o servidor); test/compliance.test.js; Playwright |
 | Tarefas e setores | Tarefas internas com responsável, prazo, prioridade e setor | ✅ | src/tarefas.js; test/tarefas.test.js; docs/TAREFAS.md |
 | Tarefas e setores | Visibilidade por setor e histórico/comentários | ✅ | test/tarefas.test.js |
 | Tarefas e setores | Vínculo da tarefa com cliente/placa/contrato e atalhos a partir dessas telas | ✅ | botões data-tk-new em Frota, Clientes e Contratos; testado com Playwright |

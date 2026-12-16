@@ -24,6 +24,7 @@
       <p class="muted">Atendimento WhatsApp da equipe</p>
       <input name="username" placeholder="Usuário" autocomplete="username" required />
       <input name="password" type="password" placeholder="Senha" autocomplete="current-password" required />
+      <input name="code" id="loginCode" class="hidden" placeholder="Código de 6 dígitos do aplicativo (ou de recuperação)" autocomplete="one-time-code" inputmode="numeric" maxlength="14" />
       <button class="btn primary" type="submit">Entrar</button>
       <p id="loginError" class="error"></p>
     </form>
@@ -56,6 +57,7 @@
       <button class="rail-btn desk-only hidden" id="btnCtb" title="Contabilidade gerencial: plano de contas, lançamentos, rascunhos do Financeiro, balancete, DRE e fechamento do mês"><span class="ri">📒</span><span class="rl">Contabilidade</span><span class="rc hidden" id="ctbBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnFis" title="Fiscal: apuração ESTIMADA de tributos por CNPJ, guias pagas, tabelas tributárias, simulação IBS/CBS e calendário de obrigações (conferência com o contador; nada é transmitido)"><span class="ri">🧾</span><span class="rl">Fiscal</span><span class="rc hidden" id="fisBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnOrc" title="Orçamento e BI: orçamento anual por categoria e centro de custo, orçado × realizado e relatórios exportáveis de todos os módulos"><span class="ri">📊</span><span class="rl">Orçamento e BI</span><span class="rc hidden" id="orcBadge"></span></button>
+      <button class="rail-btn desk-only hidden" id="btnCmp" title="Compliance e riscos: matriz de riscos, políticas de retenção, incidentes de segurança/LGPD e verificação em duas etapas da equipe"><span class="ri">🛡️</span><span class="rl">Compliance</span><span class="rc hidden" id="cmpBadge"></span></button>
       <button class="rail-btn desk-only" id="btnTask" title="Tarefas da equipe: o que fazer, de quem é, até quando"><span class="ri">📋</span><span class="rl">Tarefas</span><span class="rc hidden" id="taskBadge"></span></button>
       <button class="rail-btn desk-only admin-only" id="btnBroadcast" title="Disparos: mensagens automáticas para todos os clientes (Feliz Natal, Ano Novo...)"><span class="ri">📣</span><span class="rl">Disparos</span></button>
       <div class="rail-spacer"></div>
@@ -92,6 +94,7 @@
         <hr>
         <button type="button" data-menu="team">💬 Chat interno</button>
         <button type="button" data-menu="wall">🎨 Fundo, cores e modo escuro</button>
+        <button type="button" data-menu="seguranca">🔐 Segurança (verificação em duas etapas)</button>
         <button type="button" data-menu="logout">🚪 Sair desta conta</button>
         <button type="button" data-menu="logoutall" class="muted-btn">🚪 Sair de todas as contas</button>
       </div>
@@ -671,6 +674,7 @@
       <p class="muted" style="margin:0">A conta atual continua guardada. Depois é só trocar pelo menu, sem digitar a senha de novo.</p>
       <label>Usuário<input id="accUser" autocomplete="username" required autocapitalize="none"></label>
       <label>Senha<input id="accPass" type="password" autocomplete="current-password" required></label>
+      <input id="accCode" class="hidden" placeholder="Código de 6 dígitos do aplicativo (ou de recuperação)" autocomplete="one-time-code" inputmode="numeric" maxlength="14">
       <p id="accError" class="error" style="margin:0;color:var(--danger)"></p>
       <div class="row" style="justify-content:flex-end"><button class="btn primary" type="submit">Entrar</button></div>
     </form>
@@ -1110,6 +1114,23 @@
     <div id="jurCustos" class="jur-pane com-pane hidden"></div>
     <div id="jurModelos" class="jur-pane com-pane hidden"></div>
   </dialog>
+  <dialog id="cmpDlg" class="dlg com-dlg">
+    <header class="dlg-head"><strong>🛡️ Compliance e riscos</strong><button class="icon" data-close>✕</button></header>
+    <nav class="tabs" id="cmpTabs">
+      <button data-cmppane="cmpRiscos" class="active">⚠️ Riscos</button>
+      <button data-cmppane="cmpRet">🗄️ Retenção</button>
+      <button data-cmppane="cmpInc">🚨 Incidentes</button>
+      <button data-cmppane="cmpSeg">🔐 Segurança da equipe</button>
+    </nav>
+    <div id="cmpRiscos" class="cmp-pane com-pane"></div>
+    <div id="cmpRet" class="cmp-pane com-pane hidden"></div>
+    <div id="cmpInc" class="cmp-pane com-pane hidden"></div>
+    <div id="cmpSeg" class="cmp-pane com-pane hidden"></div>
+  </dialog>
+  <dialog id="segDlg" class="dlg small">
+    <header class="dlg-head"><strong>🔐 Segurança da sua conta</strong><button class="icon" data-close>✕</button></header>
+    <div id="segBody" class="grid"></div>
+  </dialog>
   <dialog id="orcDlg" class="dlg com-dlg">
     <header class="dlg-head"><strong>📊 Orçamento e BI</strong><button class="icon" data-close>✕</button></header>
     <nav class="tabs" id="orcTabs">
@@ -1469,6 +1490,7 @@
   <script src="/fiscal.js"></script>
   <script src="/orcamento.js"></script>
   <script src="/precificacao.js"></script>
+  <script src="/compliance.js"></script>
   <script src="/flow-editor.js"></script>
 </body>
 </html>
