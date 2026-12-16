@@ -23,7 +23,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 |---|---|---|---|
 | Governança | Pasta do projeto, LEIA-ME, missões e pendências | ✅ | sal/ |
 | Governança | Relatório automático a cada 2 dias | ✅ | sal/relatorios/, tarefa agendada |
-| Governança | Integração contínua (testes em todo push) | 🟡 | .github/workflows/testes.yml (depende da permissão de workflow no GitHub); testes já rodam no build do Docker |
+| Governança | Integração contínua (testes em todo push) | ✅ | .github/workflows/testes.yml; execuções de 16/12 com sucesso |
 | Governança | Janela de publicação (horário de Cuiabá) com verificação | ✅ | sal/infra/janela-publicacao.mjs |
 | Governança | Painel da diretoria (indicadores consolidados) | 🟡 | src/lion/dashboard.js (Painel do gestor) |
 | Governança | Aprovação em alçadas (diretoria/controladoria) | ⬜ | |

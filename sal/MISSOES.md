@@ -9,7 +9,7 @@ Situação: `concluída` · `em andamento` · `próxima` · `fila` · `bloqueada
 | Nº | Missão | Objetivo / critério de conclusão | Depende de | Situação |
 |---|---|---|---|---|
 | M01 | Governança do projeto | Pasta `sal/`, LEIA-ME, catálogo, missões, pendências, política de publicação | — | concluída (16/12/2026) |
-| M02 | Qualidade contínua | Workflow de testes no GitHub; verificador da janela; relatório a cada 2 dias agendado | P-02 (CI) | em andamento |
+| M02 | Qualidade contínua | Workflow de testes no GitHub; verificador da janela; relatório a cada 2 dias agendado | — | concluída (16/12/2026) |
 | M03 | Contratos: numeração base/renovação | 3218/1 → 3218/2; continuação da sequência; tela de configuração; testes | P-03 e P-04 (ajuste fino) | concluída (16/12/2026) |
 | M04 | Tarefas e setores | Tarefas internas: responsável, setor, prazo, prioridade, comentários, anexos, "minhas tarefas", atrasadas no painel, aviso no WhatsApp da equipe, ligação com cliente/placa/contrato | — | em andamento — 1ª entrega pronta em 16/12/2026 (tarefas, setores, prazos, comentários, avisos); falta: anexos, contagem no Painel do gestor, atalhos "criar tarefa" nas telas de cliente/veículo/contrato, tarefas recorrentes e checklists |
 | M05 | Contratos a vencer e renovação | Lista de locações terminando, ação "renovar" (nova reserva já ligada ao contrato anterior), aditivo contratual como documento próprio | M03 | próxima |

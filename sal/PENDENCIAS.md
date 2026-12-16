@@ -5,7 +5,7 @@ Tudo o que está bloqueado por algo externo. O resto do projeto segue em paralel
 | ID | O que falta | Quem resolve | Bloqueia | Situação |
 |---|---|---|---|---|
 | P-01 | Documento detalhado do **escopo SAL** "previamente definido" (subsetores e funcionalidades de cada módulo). Hoje o catálogo usa a lista da Missão Mestra. | Dono: colocar o arquivo em `sal/escopo/` ou colar no chat | Detalhamento do catálogo; o % real | aberta |
-| P-02 | Habilitar a integração contínua no GitHub. O token desta sessão pode não ter permissão para criar workflows; se o push do `.github/workflows` falhar, o dono adiciona o arquivo pelo site do GitHub. | Dono | CI no GitHub (os testes já rodam no build do Docker) | ver relatório |
+| P-02 | Habilitar a integração contínua no GitHub. O token desta sessão pode não ter permissão para criar workflows; se o push do `.github/workflows` falhar, o dono adiciona o arquivo pelo site do GitHub. | Dono | CI no GitHub | **resolvida em 16/12/2026**: o workflow foi aceito e roda com sucesso |
 | P-03 | Formato da numeração SAL: o **primeiro** contrato de uma base é `3218/1` (implementado assim) ou `3218` sem sufixo? | Dono | Ajuste fino da numeração | aberta |
 | P-04 | Inventário do **LOCAVIA**: último número de contrato e de fatura por CNPJ, e forma de exportação (planilha/API). | Dono | Continuação das sequências; migração | aberta |
 | P-05 | Escolha do banco ou gateway (Pix e boleto com baixa automática): Asaas, Efí, Mercado Pago, banco próprio… Envolve contratação. | Dono (decisão comercial) | Baixa automática, reserva paga no site | aberta |
