@@ -132,7 +132,7 @@ public/           painel web (HTML/CSS/JS puro)
 - **🪪 Documentos (LION DOCS)**: na ficha do cliente no CRM e no botão 🪪 dos arquivos da conversa. Guardados criptografados, conferidos por um funcionário autorizado. Ver `docs/LION-DOCS.md`.
 - **🦁 Lion cotando no WhatsApp** (desligado por padrão): Comercial › Tabela de preços › Configurações. Ver `docs/LION-COTACAO.md`.
 - **🤖 LION FLOW**: editor visual do robô (Ajustes › Robô). Ver `docs/LION-FLOW.md`.
-- **📄 Contratos**: emitidos a partir da reserva aprovada, com aceite por link ou papel assinado (Comercial › Contratos). Ver `docs/CONTRATOS.md`.
+- **📄 Contratos**: emitidos a partir da reserva aprovada, com aceite por link ou papel assinado (Comercial › Contratos). Numeração base/renovação (3218/1 → 3218/2), lista **⏰ A vencer** com o botão **Renovar** (novo pedido de reserva, com aprovação normal) e **aditivos contratuais** como documento próprio, com aceite por link ou papel. Ver `docs/CONTRATOS.md`.
 - **📥 Solicitações do site**: Área do cliente e página de fornecedores no site enviam pedidos com protocolo; a equipe atende na aba 📥. Ver `docs/PORTAL.md`.
 - **Tabela de preços** (administrador): categorias, veículos, pacotes de km, proteções Bronze/Prata/Ouro e adicionais.
 - **📊 Painel** (Comercial): vendas, contratos, CRM, atendimento do WhatsApp e **Site e operação** (solicitações do site sem resposta e atrasadas, pré-cadastros, pedidos de acesso, fornecedores em análise, manutenção e convites para avaliar no Google).

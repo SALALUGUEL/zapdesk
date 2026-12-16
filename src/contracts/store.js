@@ -501,17 +501,22 @@ function protectionDetails(companyId, code) {
   return p ? { coverages: p.coverages || '', deductible: p.deductible || '', exclusions: p.exclusions || '' } : null;
 }
 
-/** Emite o contrato (pessoa com contratos.emitir). Pendências exigem justificativa. */
-export function issueContract(companyId, actor, reservationId, { override_reason, renews_contract_id = null } = {}) {
+/**
+ * Emite o contrato (pessoa com contratos.emitir). Pendências exigem justificativa.
+ * renews_contract_id: id do contrato renovado; null = contrato novo; omitido (undefined) = usa o
+ * contrato indicado no pedido de renovação (reservation_requests.renews_contract_id, M05).
+ */
+export function issueContract(companyId, actor, reservationId, { override_reason, renews_contract_id } = {}) {
   humanOnly(actor);
   const { reservation: r, customer: c, blockers, pending } = precheck(companyId, reservationId);
   if (blockers.length) throw new ValidationError('NAO_PODE_EMITIR', blockers.join('. '));
   const reason = txt(override_reason, 500);
   if (pending.length && reason.length < 5) throw Object.assign(new ValidationError('PENDENCIAS', `Pendências: ${pending.join('. ')}. Para emitir mesmo assim, escreva a justificativa.`), { pending });
   let renews = null;
-  if (renews_contract_id) {
-    renews = getContractRow(companyId, renews_contract_id);
-    if (!renewalCandidates(companyId, r.id).some((x) => x.id === renews.id)) throw new ValidationError('NAO_RENOVAVEL', 'Só dá para renovar o último contrato aceito ou assinado do mesmo cliente');
+  const renewsId = renews_contract_id === undefined ? (r.renews_contract_id || null) : renews_contract_id;
+  if (renewsId) {
+    renews = getContractRow(companyId, renewsId);
+    if (!renewalCandidates(companyId, r.id).some((x) => x.id === renews.id)) throw new ValidationError('NAO_RENOVAVEL', `Só dá para renovar o último contrato aceito ou assinado do mesmo cliente${renews_contract_id === undefined ? ` (este pedido foi preparado como renovação do contrato ${renews.number}; para emitir como contrato novo, informe que não é renovação)` : ''}`);
   }
   const tpl = getTemplate(companyId);
   const t = now();
@@ -653,7 +658,7 @@ export function cancelContract(companyId, actor, id, reason) {
 }
 
 // ---------- página do contrato (impressão / link do cliente) ----------
-const PAGE_CSS = `
+export const PAGE_CSS = `
   :root { color-scheme: light; }
   body { font-family: Georgia, 'Times New Roman', serif; color: #111; background: #f3f3f3; margin: 0; }
   .ct-page { max-width: 800px; margin: 24px auto; background: #fff; padding: 48px 56px; box-shadow: 0 1px 4px rgba(0,0,0,.12); line-height: 1.55; font-size: 15px; }

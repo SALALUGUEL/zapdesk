@@ -191,12 +191,15 @@ Login por usuário e senha. Perfis: **Administrador** e **Atendente**, mais perm
 3. **Aprovação humana obrigatória:** só quem tem a permissão "Aprova reservas". É preciso justificar, e o valor fica congelado. A disponibilidade é conferida por categoria.
 4. **Pagamento:** o funcionário libera o link de pagamento, e só a confirmação do gateway confirma a reserva. Comprovante enviado pelo cliente não confirma nada. A aprovação vence no prazo da proposta (padrão 48 h).
 5. **Contrato:** emitido a partir da reserva aprovada, com texto congelado. O aceite é eletrônico por link (o cliente confirma o CPF) ou por papel assinado. Numeração configurável: padrão SAL número-base/renovação (3218/1, 3218/2…; renovação é contrato novo, não aditivo).
+   - **⏰ A vencer** (Comercial › Contratos): contratos aceitos/assinados, últimos da série, terminando em 7/15/30/60 dias ou vencidos há até 30 dias sem renovação. **🔁 Renovar** cria um pedido de reserva novo copiado do anterior (do fim do período, mesma duração, preço recalculado), que passa pela aprovação normal; o contrato desse pedido já sai como renovação (3218/2).
+   - **📎 Aditivos** (no cartão do contrato): documento próprio que altera o contrato vigente (troca de veículo, condutor, valor, prazo, outro), numerado por contrato ("3218/2 — Aditivo nº 1"), texto congelado, aceite por link com CPF/CNPJ ou papel assinado, cancelamento com motivo (nada é apagado). Só funcionário com permissão de emitir contratos; o Lion nunca.
 6. **📊 Painel do gestor:**
    - Vendas, contratos, CRM e atendimento.
    - "Site e operação": solicitações atrasadas, pré-cadastros, pedidos de acesso, fornecedores em análise, avaliações no Google.
    - Frota (disponíveis, pendências, multas com prazo).
    - Licitações (pendências, pagamento atrasado de órgão).
    - Financeiro (a receber, a pagar, vencidos).
+   - Contratos terminando em até 15 dias e vencidos sem renovação.
 
 ### 4.4 Clientes (CRM) e documentos
 
@@ -290,6 +293,7 @@ Login por usuário e senha. Perfis: **Administrador** e **Atendente**, mais perm
   - Solicitação do site esperando o cliente (ligado).
   - **Cobrança 3 dias antes do vencimento** (ligado), com Pix, link e boleto anexado.
   - **Cobrança vencida**, 1 dia depois (ligado).
+  - Contrato terminando: oferecer renovação (5 dias antes do fim; vem desligado).
 
 ### 4.10 Backup e segurança
 

@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // Avisos automáticos por WhatsApp: devolução amanhã, devolução atrasada, revisão do carro
 // que está com o cliente, CNH vencendo, aniversário, solicitação do site esperando o cliente e lembrete de cobrança
-// (Financeiro: antes de vencer e depois de vencido, com Pix, link e o boleto anexado).
+// (Financeiro: antes de vencer e depois de vencido, com Pix, link e o boleto anexado) e contrato terminando (oferta de renovação).
 // Cada aviso liga/desliga e tem texto próprio; cada um vai no máximo uma vez para o mesmo caso.
 // Só envia no horário configurado e com o WhatsApp conectado. Documentação: docs/AVISOS.md
 // ---------------------------------------------------------------------------
@@ -64,6 +64,11 @@ export const KINDS = {
     label: 'Cobrança: vencida', icon: '🔔', days: 1, daysLabel: 'Avisar quantos dias depois do vencimento', on: '1',
     help: 'Uma vez só, quando a cobrança passou do vencimento e ainda não teve baixa no 💰 Financeiro.',
     msg: 'Olá, {nome}! Aqui é da SAL Locadora. Não identificamos o pagamento de *{descricao}* no valor de *{valor}*, vencido em *{data}*.{pix}{link}{minhaconta}\nSe já pagou, responda esta mensagem com o comprovante que damos baixa. Obrigado!',
+  },
+  contrato_vencendo: {
+    label: 'Contrato terminando: oferecer renovação', icon: '📄', days: 5, daysLabel: 'Avisar quantos dias antes do fim', on: '0',
+    help: 'Contratos aceitos ou assinados (Comercial › Contratos) cuja locação termina em breve e ainda sem pedido de renovação. Vai uma vez por contrato.',
+    msg: 'Olá, {nome}! Aqui é da SAL Locadora. A locação do veículo *{veiculo}* (contrato {contrato}) termina em *{data}*.\nQuer renovar? É só responder esta mensagem que preparamos a renovação para você. 🚗',
   },
   solicitacao_aguardando: {
     label: 'Solicitação do site esperando o cliente', icon: '📥', days: 3, daysLabel: 'Depois de quantos dias sem resposta', on: '1',
@@ -184,16 +189,27 @@ function candidates(kind, cfg, day) {
         file: e.has_file ? { fin_entry: e.id } : null, vars: { nome: first(e.name), ...e.vars } });
     }
   }
+  if (kind === 'contrato_vencendo' && has('contracts')) {
+    // do início do dia de hoje até o fim do dia "hoje + N" (horário de Cuiabá)
+    const from = Math.floor(Date.parse(`${day}T00:00:00-04:00`) / 1000);
+    const to = Math.floor(Date.parse(`${addDays(day, cfg.days)}T23:59:59-04:00`) / 1000);
+    for (const k of renov.expiringForNotice(1, from, to)) {
+      const fim = today(k.end_at);
+      out.push({ ref: `ctv:${k.id}:${fim}`, phone: k.phone, name: k.customer_name,
+        vars: { nome: first(k.customer_name), veiculo: k.vehicle || 'locado', contrato: k.number, data: br(fim) } });
+    }
+  }
   return out;
 }
 
 // módulos opcionais (carregados sob demanda para não criar dependência circular)
-let frota = null, portal = null, multas = null, fin = null;
+let frota = null, portal = null, multas = null, fin = null, renov = null;
 async function loadDeps() {
   frota ||= await import('./frota/store.js');
   portal ||= await import('./portal/store.js');
   multas ||= await import('./frota/multas.js');
   fin ||= await import('./financeiro.js');
+  renov ||= await import('./contracts/renovacao.js');
 }
 
 /** O que seria enviado agora: casos válidos, com texto pronto, que ainda não foram mandados. */

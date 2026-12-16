@@ -16,6 +16,7 @@ Em **Ajustes › 🔔 Avisos automáticos** (só administrador). O sistema manda
 | 📥 Solicitação do site esperando o cliente | solicitação em "Aguardando sua resposta" há N dias (padrão: 3); vai uma vez por resposta da equipe, com o link de acompanhamento | ligado |
 | 💰 Cobrança: lembrete antes do vencimento | cobrança de cliente em aberto no Financeiro (visível no site) vencendo em N dias (padrão: 3); vai com Pix, link e o boleto/nota anexado | ligado |
 | 🔔 Cobrança: vencida | uma vez, N dias depois do vencimento (padrão: 1) sem baixa no Financeiro | ligado |
+| 📄 Contrato terminando: oferecer renovação | cliente com contrato aceito ou assinado (último da série) cuja locação termina em até N dias (padrão: 5), sem pedido de renovação; uma vez por contrato e data de fim (docs/CONTRATOS.md) | desligado |
 
 ## Regras de envio
 
@@ -43,6 +44,7 @@ Cada aviso tem um texto próprio, que pode ser editado. Apague o texto para volt
 | `{protocolo}` e `{tipo}` | protocolo e tipo da solicitação |
 | `{dias}` | dias sem resposta |
 | `{link}` | link de acompanhamento da solicitação |
+| `{contrato}` | número do contrato (aviso de contrato terminando) |
 
 ## Tela
 

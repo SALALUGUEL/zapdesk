@@ -3053,6 +3053,7 @@ async function loadDash() {
       ${o?.frota?.multas_prazo ? dashKpi('Multas com prazo de indicação em até 7 dias', o.frota.multas_prazo, '', 'alert') : ''}
       ${o?.tarefas ? dashKpi('Tarefas da equipe', o.tarefas.abertas, `<small class="kpi-sub">${o.tarefas.atrasadas} atrasada(s) · ${o.tarefas.sem_responsavel} sem responsável · ${o.tarefas.concluidas_periodo} concluída(s) no período</small>`, o.tarefas.atrasadas ? 'alert' : '') : ''}
       ${o?.empresas ? dashKpi('Documentos da empresa vencendo', o.empresas.documentos_vencendo, `<small class="kpi-sub">${o.empresas.documentos_vencidos} vencido(s) · em até 30 dias · ${o.empresas.empresas} CNPJ(s) · ${o.empresas.unidades} unidade(s)</small>`, o.empresas.documentos_vencendo ? 'alert' : '') : ''}
+      ${o?.contratos_vencendo ? dashKpi('Contratos terminando em até 15 dias', o.contratos_vencendo.a_vencer, `<small class="kpi-sub">${o.contratos_vencendo.vencidos_sem_renovacao} vencido(s) sem renovação · ${o.contratos_vencendo.sem_pedido_renovacao} sem pedido de renovação · Comercial › Contratos › A vencer</small>`, o.contratos_vencendo.vencidos_sem_renovacao ? 'alert' : '') : ''}
       ${o?.faturamento ? dashKpi('Faturas a receber', o.faturamento.a_receber, `<small class="kpi-sub">${o.faturamento.vencidas} vencida(s) · ${(o.faturamento.a_receber_cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} a receber · ${(o.faturamento.recebido_mes_cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} recebido no mês</small>`, o.faturamento.vencidas ? 'alert' : '') : ''}
       ${o?.frota ? dashKpi('Frota: pendências', o.frota.pendencias, `<small class="kpi-sub">${o.frota.revisoes} revisões · ${o.frota.documentos} IPVA/licenc./seguro · ${o.frota.devolucoes_atrasadas} devoluções atrasadas</small>`, o.frota.pendencias ? 'alert' : '') : ''}
     </div>
@@ -3345,6 +3346,7 @@ async function loadResvContract(d) {
         ${can && k.status !== 'cancelado' ? `<button type="button" class="btn small danger" data-ct-cancel="${k.id}">Cancelar</button>` : ''}
       </div>
       ${k.link_active ? `<small class="muted">🔗 Link de aceite ativo até ${fmtDT2(k.link_expires_at)}</small>` : ''}
+      ${k.status !== 'emitido' ? `<div data-ctx-adit="${k.id}"></div>` : ''}
     </div>`).join('')}
     ${!active && can && okStatus ? '<div class="com-dec"><button type="button" class="btn small primary" id="ctIssue">📄 Emitir contrato</button></div>' : ''}
     ${!active && !okStatus ? '<p class="muted small-note">O contrato pode ser emitido depois que o pedido for aprovado.</p>' : ''}
@@ -3363,7 +3365,7 @@ async function loadResvContract(d) {
     try {
       const { list: ren } = await api(`/api/contracts/renewals/${d.id}`);
       if (ren.length) {
-        const pick = prompt(`Este contrato é RENOVAÇÃO de um contrato anterior do cliente?\n\n0 — Não, é um contrato novo\n${ren.map((x, i) => `${i + 1} — Renovar ${x.number} (reserva ${x.reservation_code}, ${x.status_label.toLowerCase()})`).join('\n')}\n\nDigite o número da opção:`, '0');
+        const pick = prompt(`Este contrato é RENOVAÇÃO de um contrato anterior do cliente?\n\n0 — Não, é um contrato novo\n${ren.map((x, i) => `${i + 1} — Renovar ${x.number} (reserva ${x.reservation_code}, ${x.status_label.toLowerCase()})`).join('\n')}\n\nDigite o número da opção:`, String(ren.findIndex((x) => x.id === d.renews_contract_id) + 1));
         if (pick === null) return;
         const i = Number(pick);
         if (!Number.isInteger(i) || i < 0 || i > ren.length) return alert('Opção inválida');
@@ -3373,6 +3375,7 @@ async function loadResvContract(d) {
     try { const k = await api('/api/contracts', { method: 'POST', body: { reservation_id: d.id, override_reason, renews_contract_id } }); toast(`Contrato ${k.number} emitido`); loadResvContract(d); }
     catch (err) { alert(err.message); }
   });
+  box.querySelectorAll('[data-ctx-adit]').forEach((el) => window.ctxAditivos?.(el, list.find((k) => k.id === Number(el.dataset.ctxAdit)), d)); // aditivos (contratos-extra.js)
   box.querySelectorAll('[data-ct-open]').forEach((b) => b.onclick = () => ctOpen(b.dataset.ctOpen));
   box.querySelectorAll('[data-ct-send]').forEach((b) => b.onclick = async () => {
     if (!confirm('Enviar o link do contrato para o cliente pelo WhatsApp? Um link enviado antes deixa de valer.')) return;
@@ -3408,9 +3411,10 @@ $('#ctTabs').addEventListener('click', (e) => { const b = e.target.closest('[dat
 async function renderContracts() {
   const isAdmin = state.me?.role === 'admin';
   $$('#ctTabs .ct-admin').forEach((el) => el.classList.toggle('hidden', !isAdmin));
-  if (!isAdmin && com.ct !== 'list') com.ct = 'list';
+  if (!isAdmin && !['list', 'vencer'].includes(com.ct)) com.ct = 'list';
   $$('#ctTabs button').forEach((x) => x.classList.toggle('active', x.dataset.ct === com.ct));
   const body = $('#ctBody');
+  if (com.ct === 'vencer') { window.ctxRenderVencer?.(body); return; } // contratos a vencer e renovação (contratos-extra.js)
   let meta;
   try { meta = await api('/api/contracts/meta'); } catch (err) { body.innerHTML = `<p class="error">${esc(err.message)}</p>`; return; }
   if (com.ct === 'list') {

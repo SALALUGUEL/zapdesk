@@ -5,6 +5,8 @@ import { companyOf, audit } from '../core/tenancy.js';
 import { requirePerm } from '../core/permissions.js';
 import { saveDocument, MAX_BYTES } from '../crm/documents.js';
 import * as k from './store.js';
+import * as rn from './renovacao.js';
+import * as ad from './aditivos.js';
 
 const memUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BYTES, files: 1 } });
 
@@ -76,7 +78,14 @@ export function contractsRouter({ auth, sendText, recordOutgoing }) {
   r.get('/', auth, ver, wrap((req) => ({
     list: k.listContracts(cid(req), { reservation_id: req.query.reservation_id ? Number(req.query.reservation_id) : null, status: String(req.query.status || ''), q: String(req.query.q || '') }),
   })));
-  r.post('/', auth, wrap((req) => k.issueContract(cid(req), actor(req), req.body?.reservation_id, { override_reason: req.body?.override_reason, renews_contract_id: req.body?.renews_contract_id ? Number(req.body.renews_contract_id) : null })));
+  // renews_contract_id omitido: usa o contrato indicado no pedido de renovação; null/0: contrato novo
+  r.post('/', auth, wrap((req) => k.issueContract(cid(req), actor(req), req.body?.reservation_id, {
+    override_reason: req.body?.override_reason,
+    renews_contract_id: req.body && Object.hasOwn(req.body, 'renews_contract_id') ? (Number(req.body.renews_contract_id) || null) : undefined,
+  })));
+  // M05: contratos a vencer (?dias=7|15|30|60) e renovação (novo pedido de reserva, com aprovação humana normal)
+  r.get('/vencendo', auth, ver, wrap((req) => ({ dias: Math.max(1, Math.min(365, Number(req.query.dias) || 15)), vencidos_dias: rn.VENCIDOS_DIAS, filtros: rn.FILTROS_DIAS, list: rn.expiringContracts(cid(req), { dias: req.query.dias }) })));
+  r.get('/aditivos/meta', auth, ver, wrap(() => ({ types: ad.AMENDMENT_TYPES, status: ad.AMENDMENT_STATUS })));
   r.get('/:id', auth, ver, wrap((req) => k.contractDetail(cid(req), req.params.id)));
   r.get('/:id/series', auth, ver, wrap((req) => ({ list: k.contractSeries(cid(req), req.params.id) })));
 
@@ -116,6 +125,45 @@ export function contractsRouter({ auth, sendText, recordOutgoing }) {
     return k.markSigned(cid(req), actor(req), c.id, doc.id);
   }));
   r.post('/:id/cancel', auth, wrap((req) => k.cancelContract(cid(req), actor(req), req.params.id, req.body?.reason)));
+  r.post('/:id/renovar', auth, wrap((req) => rn.renewContract(cid(req), actor(req), req.params.id, { start_at: req.body?.start_at, end_at: req.body?.end_at })));
+
+  // ---------- aditivos (documento próprio que altera o contrato vigente; não é renovação) ----------
+  r.get('/:id/aditivos', auth, ver, wrap((req) => ({ list: ad.listAmendments(cid(req), req.params.id), types: ad.AMENDMENT_TYPES })));
+  r.post('/:id/aditivos', auth, wrap((req) => ad.issueAmendment(cid(req), actor(req), req.params.id, req.body || {})));
+  r.get('/:id/aditivos/:aid', auth, ver, wrap((req) => ad.amendmentDetail(cid(req), req.params.id, req.params.aid)));
+  r.get('/:id/aditivos/:aid/print', auth, ver, (req, res) => {
+    try {
+      const row = ad.amendmentRowForPage(cid(req), req.params.id, req.params.aid);
+      audit(cid(req), { type: 'user', id: req.user.id }, 'contrato.aditivo_visualizado', 'contract_amendment', row.id, { number: row.number });
+      const warn = row.status === 'cancelado' ? `CANCELADO — ${k.escHtml(row.cancel_reason || '')}` : '';
+      res.setHeader('Cache-Control', 'no-store');
+      res.type('html').send(ad.amendmentPage(row, {
+        banner: `<div class="ct-bar"><button onclick="print()">🖨️ Imprimir / salvar PDF</button><span>${k.escHtml(ad.AMENDMENT_STATUS[row.status])}</span>${warn ? `<span class="ct-warn">${warn}</span>` : ''}</div>`,
+      }));
+    } catch (err) { res.status(err.status || 404).type('text').send(err.message); }
+  });
+  r.post('/:id/aditivos/:aid/link', auth, wrap((req) => {
+    const { token, expires_at } = ad.createAmendmentLink(cid(req), actor(req), req.params.id, req.params.aid);
+    return { url: `${baseUrl(req)}/aditivo/${token}`, expires_at };
+  }));
+  r.post('/:id/aditivos/:aid/send', auth, wrap(async (req) => {
+    const a = ad.amendmentDetail(cid(req), req.params.id, req.params.aid);
+    const c = k.contractDetail(cid(req), a.contract_id);
+    const resv = db.prepare('SELECT chat_id FROM reservation_requests WHERE id = ? AND company_id = ?').get(c.reservation_id, cid(req));
+    if (!resv?.chat_id) throw Object.assign(new Error('Esta reserva não tem conversa no WhatsApp. Use "Copiar link".'), { code: 'SEM_CONVERSA' });
+    const { token } = ad.createAmendmentLink(cid(req), actor(req), c.id, a.id);
+    const text = ad.amendmentLinkMessage(a, `${baseUrl(req)}/aditivo/${token}`);
+    const sent = await sendText(resv.chat_id, text);
+    recordOutgoing(resv.chat_id, sent, text, req.user);
+    return { ok: true };
+  }));
+  r.post('/:id/aditivos/:aid/signed', auth, memUpload.single('file'), wrap((req) => {
+    const { amendment: a, contract: c } = ad.assertCanSign(cid(req), actor(req), req.params.id, req.params.aid);
+    if (!req.file) throw Object.assign(new Error('Anexe a foto ou o PDF do aditivo assinado'), { code: 'ARQUIVO_OBRIGATORIO' });
+    const doc = saveDocument(cid(req), actor(req), c.customer_id, { type: 'contrato_assinado', buffer: req.file.buffer, originalName: `${a.number} assinado` });
+    return ad.markAmendmentSigned(cid(req), actor(req), c.id, a.id, doc.id);
+  }));
+  r.post('/:id/aditivos/:aid/cancel', auth, wrap((req) => ad.cancelAmendment(cid(req), actor(req), req.params.id, req.params.aid, req.body?.reason)));
   return r;
 }
 
@@ -131,18 +179,11 @@ export function mountPublicContracts(app, { note }) {
 <style>body{font-family:system-ui,sans-serif;background:#f3f3f3;color:#111;margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:16px}div{background:#fff;padding:28px;border-radius:12px;max-width:440px;box-shadow:0 1px 4px rgba(0,0,0,.12)}</style></head>
 <body><div><h2>${k.escHtml(title)}</h2><p>${k.escHtml(msg)}</p></div></body></html>`;
 
-  app.get('/contrato/:token', (req, res) => {
-    const v = k.publicView(req.params.token);
-    if (v.state === 'invalido') return page(res, simple('Link inválido', 'Confira se o link foi copiado inteiro ou peça um novo à locadora.'), 404);
-    if (v.state === 'expirado') return page(res, simple('Link vencido', `O link do contrato ${v.number} venceu. Peça um novo à locadora.`), 410);
-    if (v.state === 'bloqueado') return page(res, simple('Link bloqueado', 'Houve tentativas com documento diferente do contrato. Fale com a locadora.'), 423);
-    if (v.state === 'indisponivel') return page(res, simple('Contrato indisponível', `O contrato ${v.number} não está mais disponível para aceite. Fale com a locadora.`), 410);
-    const row = { number: v.number, html: v.html, sha256: v.sha256, status: 'emitido' };
-    const form = `<form id="acc" class="no-print" style="margin-top:28px;padding:16px;border:2px solid #111;border-radius:10px;font-family:system-ui,sans-serif">
-  <h2 style="margin-top:0">Aceite do contrato</h2>
+  const acceptForm = (v, { what = 'contrato', from = '/contrato/', to = '/api/public/contracts/' } = {}) => `<form id="acc" class="no-print" style="margin-top:28px;padding:16px;border:2px solid #111;border-radius:10px;font-family:system-ui,sans-serif">
+  <h2 style="margin-top:0">Aceite do ${what}</h2>
   <label style="display:block;margin-bottom:10px">Seu ${v.doc_kind}<br><input name="doc" inputmode="numeric" autocomplete="off" required style="font-size:17px;padding:8px;width:100%;max-width:260px;box-sizing:border-box"></label>
-  <label style="display:flex;gap:8px;align-items:flex-start;margin-bottom:14px"><input type="checkbox" name="agree" required style="width:20px;height:20px"> <span>Li todo o contrato acima e <b>aceito</b> as condições.</span></label>
-  <button style="font-size:17px;padding:10px 18px;border-radius:8px;border:0;background:#111;color:#fff;cursor:pointer">Aceitar contrato</button>
+  <label style="display:flex;gap:8px;align-items:flex-start;margin-bottom:14px"><input type="checkbox" name="agree" required style="width:20px;height:20px"> <span>Li todo o ${what} acima e <b>aceito</b> as condições.</span></label>
+  <button style="font-size:17px;padding:10px 18px;border-radius:8px;border:0;background:#111;color:#fff;cursor:pointer">Aceitar ${what}</button>
   <p id="msg" role="status" style="margin:12px 0 0"></p>
   <p style="font-size:12px;color:#555">Ao aceitar, registramos data, hora, endereço IP, navegador e o código do texto, como prova do aceite.</p>
 </form>
@@ -152,13 +193,22 @@ document.getElementById('acc').addEventListener('submit', async (e) => {
   const f = e.target, msg = document.getElementById('msg'), b = f.querySelector('button');
   b.disabled = true; msg.textContent = 'Enviando…';
   try {
-    const r = await fetch(location.pathname.replace('/contrato/', '/api/public/contracts/') + '/accept', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ doc: f.doc.value, agree: f.agree.checked }) });
+    const r = await fetch(location.pathname.replace('${from}', '${to}') + '/accept', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ doc: f.doc.value, agree: f.agree.checked }) });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || 'Erro');
     location.reload();
   } catch (err) { msg.textContent = err.message; msg.style.color = '#a40000'; b.disabled = false; }
 });
 </script>`;
+
+  app.get('/contrato/:token', (req, res) => {
+    const v = k.publicView(req.params.token);
+    if (v.state === 'invalido') return page(res, simple('Link inválido', 'Confira se o link foi copiado inteiro ou peça um novo à locadora.'), 404);
+    if (v.state === 'expirado') return page(res, simple('Link vencido', `O link do contrato ${v.number} venceu. Peça um novo à locadora.`), 410);
+    if (v.state === 'bloqueado') return page(res, simple('Link bloqueado', 'Houve tentativas com documento diferente do contrato. Fale com a locadora.'), 423);
+    if (v.state === 'indisponivel') return page(res, simple('Contrato indisponível', `O contrato ${v.number} não está mais disponível para aceite. Fale com a locadora.`), 410);
+    const row = { number: v.number, html: v.html, sha256: v.sha256, status: 'emitido' };
+    const form = acceptForm(v);
     if (v.state === 'aceito') {
       return page(res, k.contractPage({ ...row, status: 'aceito_publico' }, {
         banner: '<div class="ct-bar"><b>✅ Contrato aceito.</b> Obrigado! <button onclick="print()">Salvar/Imprimir</button></div>', signatures: false,
@@ -166,6 +216,30 @@ document.getElementById('acc').addEventListener('submit', async (e) => {
       }));
     }
     return page(res, k.contractPage(row, { title: `Contrato ${v.number} — ${v.company}`, extra: form, signatures: false }));
+  });
+
+  // M05: aditivo contratual — mesma página e mesmas regras do aceite do contrato
+  app.get('/aditivo/:token', (req, res) => {
+    const v = ad.publicAmendmentView(req.params.token);
+    if (v.state === 'invalido') return page(res, simple('Link inválido', 'Confira se o link foi copiado inteiro ou peça um novo à locadora.'), 404);
+    if (v.state === 'expirado') return page(res, simple('Link vencido', `O link do ${v.number} venceu. Peça um novo à locadora.`), 410);
+    if (v.state === 'bloqueado') return page(res, simple('Link bloqueado', 'Houve tentativas com documento diferente do contrato. Fale com a locadora.'), 423);
+    if (v.state === 'indisponivel') return page(res, simple('Aditivo indisponível', `O ${v.number} não está mais disponível para aceite. Fale com a locadora.`), 410);
+    const row = { number: v.number, html: v.html, sha256: v.sha256, status: 'emitido' };
+    if (v.state === 'aceito') {
+      return page(res, ad.amendmentPage(row, {
+        banner: '<div class="ct-bar"><b>✅ Aditivo aceito.</b> Obrigado! <button onclick="print()">Salvar/Imprimir</button></div>', signatures: false,
+        extra: `<p class="ct-foot">Aceito em ${k.escHtml(k.fmtDateTime(v.accepted_at))} (horário de Cuiabá).</p>`,
+      }));
+    }
+    return page(res, ad.amendmentPage(row, { title: `${v.number} — ${v.company}`, extra: acceptForm(v, { what: 'aditivo', from: '/aditivo/', to: '/api/public/aditivos/' }), signatures: false }));
+  });
+  app.post('/api/public/aditivos/:token/accept', (req, res) => {
+    try {
+      const out = ad.acceptAmendmentByToken(req.params.token, { doc: req.body?.doc, agree: req.body?.agree === true, ip: clientIp(req), ua: req.headers['user-agent'] });
+      if (out.chat_id) { try { note(out.chat_id, `📄 ${out.number} aceito pelo cliente pelo link (${k.fmtDateTime(out.accepted_at)}).`); } catch { /* conversa apagada */ } }
+      res.json({ ok: true });
+    } catch (err) { res.status(err.status || 400).json({ error: err.message, code: err.code || null }); }
   });
 
   app.post('/api/public/contracts/:token/accept', (req, res) => {

@@ -107,7 +107,7 @@ Fica em **Comercial › Contratos › Dados da empresa e valores › Numeração
 
 - **CT-AAAA-00001:** formato antigo, que continua como padrão.
 - **Número-base/renovação:** o primeiro contrato de uma locação sai como `3218/1`. Cada renovação é um **contrato novo** (novo período, nova reserva) com a mesma base e o próximo sufixo: `3218/2`, `3218/3`…
-  - Renovação **não é aditivo contratual**: o aditivo altera o contrato vigente e será um documento próprio.
+  - Renovação **não é aditivo contratual**: o aditivo altera o contrato vigente e é um documento próprio (veja "Aditivos" abaixo).
 - "Próximo número-base": para continuar a sequência do sistema anterior. Não aceita número já usado.
 - Ao emitir, se o cliente tiver contrato **aceito ou assinado**, o sistema pergunta se é renovação. Só o último contrato de cada série pode ser renovado.
 - O modelo de contrato pode usar `{{contrato.renova}}` (número do contrato renovado).
@@ -116,3 +116,55 @@ Fica em **Comercial › Contratos › Dados da empresa e valores › Numeração
   - `GET /api/contracts/renewals/:reservationId`
   - `POST /api/contracts` com `renews_contract_id`
   - `GET /api/contracts/:id/series`
+
+## Contratos a vencer e renovação (Missão M05)
+
+Fica em **Comercial › 📄 Contratos › ⏰ A vencer** (todos que veem contratos).
+
+- **Quem aparece:** contratos **aceitos ou assinados**, não cancelados e que são o **último da série** (se já existe um contrato mais novo com a mesma base, por exemplo 3218/2 emitido, o 3218/1 sai da lista).
+  - Locação terminando em até **7, 15 (padrão), 30 ou 60 dias**.
+  - Locação que **já terminou há até 30 dias** sem renovação aparece marcada como "venceu há N dias".
+  - O fim da locação vem do texto congelado do contrato (período da proposta aprovada).
+- **Colunas:** contrato e reserva, cliente e telefone, veículo, fim da locação, dias que faltam e se já existe pedido de renovação (com o link para ele).
+- **🔁 Renovar:** cria um **pedido de reserva novo** copiado do anterior:
+  - mesmo cliente (ligado ao mesmo cadastro do CRM e à mesma conversa), mesmo modelo, pacote de km, proteção e adicionais;
+  - retirada no fim do período atual e devolução pela **mesma duração**;
+  - **o preço é recalculado** pela tabela atual no servidor;
+  - o pedido entra como "Aguardando análise" e passa pela **aprovação humana normal** (nada é aprovado sozinho). A equipe pode alterar a proposta antes de aprovar;
+  - o pedido guarda o contrato que está renovando. Ao emitir o contrato desse pedido, a opção "renovar o contrato X" já vem escolhida e o número sai com a mesma base e o próximo sufixo (3218/1 → 3218/2). Dá para escolher "0 — contrato novo" se não for renovação;
+  - não deixa criar dois pedidos de renovação para o mesmo contrato (a não ser que o anterior tenha sido cancelado, rejeitado ou expirado).
+  - Quem pode: funcionário que cria pedidos de reserva. O Lion não prepara renovação.
+- **Painel:** o cartão "Contratos terminando em até 15 dias" mostra quantos estão terminando, quantos já venceram sem renovação e quantos não têm pedido de renovação (só para empresas que já têm contratos).
+- **Aviso automático (opcional, vem desligado):** em 🔔 Ajustes › Avisos automáticos, "Contrato terminando: oferecer renovação" manda ao cliente, N dias antes do fim (padrão 5), uma mensagem oferecendo a renovação. Vai uma vez por contrato e data de fim, e não vai se já houver pedido de renovação.
+
+## Aditivos contratuais (Missão M05)
+
+O aditivo é um **documento próprio que altera o contrato vigente**. Não confunda com renovação (contrato novo para um novo período).
+
+- **Onde:** Comercial › Pedidos › (pedido) › cartão **📄 Contrato** › seção **📎 Aditivos** (aparece quando o contrato está aceito ou assinado).
+- **Tipos:** troca de veículo, inclusão de condutor, exclusão de condutor, alteração de valor, alteração de prazo, outro assunto.
+- **➕ Aditivo:** tipo, data em que passa a valer, **texto do aditivo** (obrigatório: o que muda no contrato) e, se houver, a diferença de valor (positiva para acréscimo, negativa para redução; obrigatória em "alteração de valor").
+- **Numeração por contrato:** "3218/2 — Aditivo nº 1", "3218/2 — Aditivo nº 2"… O número nunca é reaproveitado: aditivo cancelado mantém o número.
+- **Só de contrato vigente:** aceito ou assinado e não cancelado.
+- **Texto congelado:** HTML e código SHA-256 gravados na emissão, com as partes (locadora e locatário) iguais às do contrato. Todo texto digitado é escapado.
+- **Aceite:** igual ao do contrato.
+  - **📲 Enviar para aceite** (pela conversa da reserva) ou **🔗 Copiar link de aceite**. Link pessoal, guardado só como hash, vale 7 dias; gerar outro invalida o anterior.
+  - Na página `/aditivo/…` o cliente lê, confirma o **CPF/CNPJ** do contrato e marca "li e aceito". Depois de 5 tentativas com documento diferente, o link é bloqueado.
+  - Prova registrada: data e hora, IP, navegador, documento mascarado, código do texto e código da prova.
+  - **✍️ Assinado em papel:** o arquivo vai para os documentos do cliente (tipo "Contrato assinado"), criptografado.
+- **Cancelar:** exige motivo. O registro (texto, código e prova de aceite) fica guardado; nada é apagado. Se o contrato for cancelado, o link de um aditivo pendente deixa de funcionar.
+- **Histórico:** emissão, link, aceite, tentativas erradas, papel assinado e cancelamento entram no histórico do contrato e na auditoria.
+- **Quem pode:** só funcionário com `contratos.emitir` emite, envia, registra papel ou cancela. O Lion nunca. Quem vê contratos vê os aditivos.
+- **LGPD:** na anonimização, aditivos não aceitos/assinados têm o texto apagado; aceitos ou assinados ficam guardados (mesma regra do contrato).
+
+## API (Missão M05)
+
+- `GET /api/contracts/vencendo?dias=15` — contratos a vencer (`dias` de 1 a 365; a tela usa 7, 15, 30 ou 60).
+- `POST /api/contracts/:id/renovar` — cria o pedido de reserva de renovação (opcional `{start_at, end_at}` em segundos). Erro `RENOVACAO_EXISTE` traz `reservation_id` do pedido que já existe.
+- `POST /api/contracts` — sem o campo `renews_contract_id`, usa o contrato indicado no pedido de renovação; com `renews_contract_id: null`, emite como contrato novo.
+- `GET /api/contracts/aditivos/meta` — tipos e situações.
+- `GET /api/contracts/:id/aditivos` · `POST /api/contracts/:id/aditivos` `{type, effective_date: 'AAAA-MM-DD', description, value_delta_cents}`
+- `GET /api/contracts/:id/aditivos/:aid` · `GET /api/contracts/:id/aditivos/:aid/print`
+- `POST /api/contracts/:id/aditivos/:aid/link` · `POST …/send` · `POST …/signed` (arquivo `file`) · `POST …/cancel` `{reason}`
+- Página pública: `GET /aditivo/:token` e `POST /api/public/aditivos/:token/accept` `{doc, agree: true}`.
+- Migrações: `044_contratos_renovacao` (coluna `reservation_requests.renews_contract_id`) e `045_contratos_aditivos` (tabela `contract_amendments`).

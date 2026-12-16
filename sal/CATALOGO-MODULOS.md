@@ -57,8 +57,8 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Contratos | Emissão com texto congelado e hash | ✅ | src/contracts/store.js |
 | Contratos | Aceite eletrônico por link e upload do contrato assinado em papel | ✅ | test/contracts.test.js |
 | Contratos | Numeração base/renovação (3218/1, 3218/2) | ✅ | migração 038; test/contratos-numeracao.test.js |
-| Contratos | Renovação ≠ aditivo: aditivo contratual como documento próprio | ⬜ | |
-| Contratos | Alerta de contratos a vencer e fluxo de renovação | ⬜ | |
+| Contratos | Renovação ≠ aditivo: aditivo contratual como documento próprio | ✅ | src/contracts/aditivos.js (migração 045): numeração por contrato, texto congelado com SHA-256, aceite por link com CPF/CNPJ e limite de tentativas, papel assinado, cancelamento sem apagar; test/contratos-vencimento.test.js; Playwright (emissão pela tela e aceite na página pública) |
+| Contratos | Alerta de contratos a vencer e fluxo de renovação | ✅ | src/contracts/renovacao.js (migração 044): aba "⏰ A vencer" (7/15/30/60 dias), "Renovar" cria pedido de reserva com aprovação normal e o contrato sai base/2; cartão no Painel; aviso automático opcional (desligado); test/contratos-vencimento.test.js; Playwright |
 | Contratos | Assinatura digital (Clicksign) | ⛔ | falta conta/token Clicksign |
 | Contratos | Continuação da numeração do LOCAVIA por CNPJ | ⛔ | modo base pronto; falta o último número de cada CNPJ (P-04) |
 | Frota | Cadastro de veículos, situação e filial | ✅ | src/frota/store.js |
