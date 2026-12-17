@@ -427,7 +427,7 @@
   }
 
   // ======================================================== ações
-  const actP = async (fn, msg) => { try { const p = await fn(); if (msg) toast(msg); renderPurchase(p); refreshBadge(); } catch (err) { fail(err); } };
+  const actP = async (fn, msg) => { try { const p = await fn(); if (p?.alcada && !p.alcada.concluida) { toast(`✍️ ${p.alcada.mensagem}`); window.refreshAlcadasBadge?.(); } else if (msg) toast(msg); renderPurchase(p); refreshBadge(); } catch (err) { fail(err); } };
   const actI = async (fn, msg) => { try { await fn(); if (msg) toast(msg); await loadMeta(); openItem(ce.item.id); refreshBadge(); } catch (err) { fail(err); } };
 
   $('#ceDlg').addEventListener('click', (e) => {

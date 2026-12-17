@@ -22,7 +22,7 @@
   const ST = { rascunho: 'fr-al-soon', aprovado: 'fr-al-info', substituido: '', descartado: '' };
   const tag = (k, label) => `<span class="fr-al ${ST[k] || ''}">${esc(label)}</span>`;
   const cents = (v) => { const s = String(v || '').replace(/[R$\s]/g, ''); if (!s) return 0; const n = s.includes(',') ? Number(s.replace(/\./g, '').replace(',', '.')) : Number(s); return Number.isFinite(n) ? Math.round(n * 100) : NaN; };
-  const act = async (fn, msg, after) => { try { const r = await fn(); if (msg) toast(msg); refreshBadge(); if (after) await after(r); } catch (err) { fail(err); } };
+  const act = async (fn, msg, after) => { try { const r = await fn(); if (r?.alcada && !r.alcada.concluida) { toast(`✍️ ${r.alcada.mensagem}`); window.refreshAlcadasBadge?.(); } else if (msg) toast(msg); refreshBadge(); if (after) await after(r); } catch (err) { fail(err); } };
   const year = () => Number(ox.meta.today.slice(0, 4));
 
   function pane(id) {

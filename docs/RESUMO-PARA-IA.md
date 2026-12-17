@@ -422,6 +422,10 @@ Bens não veiculares (equipamentos, móveis, informática, imóveis/benfeitorias
 
 Campanhas (canal, período, investido informado, código, link com UTM e `?cupom=` para copiar), cupons (% ou valor, validade, limite, categorias; uso registrado e desconto só SUGERIDO, a equipe aplica onde couber) e origem dos leads (automática pelo endereço da página do chat/formulários do site e pelo código na 1ª mensagem do WhatsApp, ou marcada pela equipe), com relatório de leads, pedidos, contratos e receita por origem/campanha e custo por lead = investido ÷ leads; `marketing.ver/gerenciar` (gerenciar só pessoas), Lion só consulta. Detalhes em `docs/MARKETING.md`.
 
+### 4.8.14 Alçadas de aprovação (✍️ Alçadas)
+
+Regras por empresa (migração 067, `governanca.alcadas`, só pessoas) para OS de manutenção, compras, orçamento anual e aceite de preço: faixa de valor, 1 ou 2 aprovações por níveis (usuários ou permissão) e autoaprovação proibida por padrão; `checkAlcada` no ponto de aprovação de cada módulo só conclui quando as etapas forem cumpridas, com histórico (quem, nível, quando, decisão, comentário) e fila "Aguardando minha aprovação"; sem regra nada muda e o Lion nunca aprova (docs/ALCADAS.md).
+
 ### 4.9 Automações (🔔 Ajustes › Avisos automáticos)
 
 - **Regras gerais:**

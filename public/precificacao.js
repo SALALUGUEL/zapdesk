@@ -206,7 +206,7 @@
           const reason = prompt('Motivo (opcional, fica no histórico):', '') ?? '';
           const applyModels = confirm('Gravar também as tarifas semanal e mensal de REFERÊNCIA nos veículos ativos desta categoria?\n\nOK = sim · Cancelar = só a diária da categoria');
           const r = await api(`/api/precificacao/sugestoes/${acc.dataset.pxAccept}/aceitar`, { method: 'POST', body: { reason, expected_cents: v, apply_models: applyModels } });
-          toast(`Diária atualizada: ${brl(r.old_cents)} → ${brl(r.new_cents)}`);
+          if (r.pendente && r.alcada) { toast(`✍️ ${r.alcada.mensagem}`); window.refreshAlcadasBadge?.(); } else toast(`Diária atualizada: ${brl(r.old_cents)} → ${brl(r.new_cents)}`);
         } else if (rej) {
           const reason = prompt('Motivo da rejeição:', '');
           if (!reason) return;

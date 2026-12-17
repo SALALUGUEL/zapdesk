@@ -1,11 +1,12 @@
 // 📒 Contabilidade gerencial (Missão M15): plano de contas (sugerido só por clique; importar/exportar CSV),
 // lançamentos em partidas dobradas (rascunho → lançado; estorno, nunca apagar), geração assistida de RASCUNHOS a
 // partir de faturas, Financeiro e caixa com de-para configurável (uma pessoa revisa e lança), balancete, DRE,
-// razão, fechamento do mês por CNPJ e exportação genérica ao contador. Não substitui o contador nem transmite nada.
+// razão, fechamento do mês por CNPJ (com depreciação dos veículos, provisões e encerramento do resultado como
+// rascunhos) e exportação genérica ao contador. Não substitui o contador nem transmite nada.
 // Botão "📒 Contabilidade" na barra lateral (só para quem tem permissão). Usa os utilitários globais de app.js:
 // $, $$, api, esc, toast, state. Documentação: docs/CONTABILIDADE.md
 (() => {
-  const cx = { meta: null, accounts: [], cur: null, lastGen: null };
+  const cx = { meta: null, accounts: [], cur: null, lastGen: null, fm: null };
   const brl = (c) => (c == null ? '—' : (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
   const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '—');
   const money2 = (c) => (c ? (c / 100).toFixed(2).replace('.', ',') : '');
@@ -284,6 +285,10 @@
         <label>Mês <input type="month" id="ctbFM" value="${prev}" /></label>
         ${m.can_close ? '<button type="button" class="btn primary" data-ctb="fechar">🔒 Fechar o mês</button>' : ''}
       </div>
+      <h3>🗓️ Fechamento do mês</h3>
+      <p class="muted small-note">Depreciação, provisões e encerramento do resultado viram <b>rascunhos</b>: uma pessoa revisa e lança na aba 📝 Lançamentos. Percentuais, vida útil, residual e contas são os informados pela empresa (nada vem pré-preenchido) — conferir com o contador (P-18).</p>
+      <div id="ctbFMOut"></div>
+      <h3>🔒 Bloqueio do mês</h3>
       <p class="muted small-note">Mês fechado não aceita lançar, estornar nem gerar rascunho com data nele. Antes de fechar, lance ou descarte os rascunhos do mês. Reabrir: só o administrador, com motivo (fica registrado).</p>
       <div id="ctbFOut"></div>
       <h3>📤 Exportação ao contador</h3>
@@ -297,10 +302,10 @@
       const p = { entity_id: $('#ctbFE').value, from: $('#ctbXF').value, to: $('#ctbXT').value };
       $('#ctbXL').innerHTML = `<a class="btn" href="/api/contabil/exportar/lancamentos.csv?${qs(p)}">⬇️ Lançamentos (CSV)</a> <a class="btn" href="/api/contabil/exportar/lancamentos.xlsx?${qs(p)}">⬇️ Lançamentos (Excel)</a> <a class="btn" href="/api/contabil/contas/exportar.csv">⬇️ Plano de contas (CSV)</a>`;
     };
-    $('#ctbFE').onchange = () => { loadClose(); links(); };
+    $('#ctbFE').onchange = () => { loadClose(); links(); loadFechamento(); };
     ['#ctbXF', '#ctbXT'].forEach((s) => { $(s).onchange = links; });
     $('#ctbFM').onchange = () => { const v = $('#ctbFM').value; if (v) { $('#ctbXF').value = `${v}-01`; const [y, mo] = v.split('-').map(Number); $('#ctbXT').value = new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10); links(); } };
-    links(); loadClose();
+    links(); loadClose(); loadFechamento();
   }
   async function loadClose() {
     try {
@@ -315,6 +320,171 @@
     } catch (err) { el('ctbFOut').innerHTML = `<p>${esc(err.message)}</p>`; }
   }
 
+  // ======================================================== FECHAMENTO DO MÊS (depreciação, provisões, encerramento)
+  const fmEnt = () => $('#ctbFE')?.value || '';
+  const fmMonth = () => $('#ctbFM')?.value || cx.meta.today.slice(0, 7);
+  const brM = (p) => (p ? p.split('-').reverse().join('/') : '—');
+  const linesTxt = (ls) => (ls || []).map((l) => `${l.debit_cents ? 'D' : 'C'} ${esc(l.account_label || '')} ${brl(l.debit_cents || l.credit_cents)}`).join('<br>');
+  async function loadFechamento() {
+    const box = el('ctbFMOut'); if (!box) return;
+    try {
+      const r = await api(`/api/contabil/fechamento?${qs({ entity_id: fmEnt() })}`);
+      cx.fm = r;
+      if (!r.entity) { box.innerHTML = '<p class="muted">Cadastre a empresa do grupo (CNPJ) em Ajustes › 🏢 Empresas e unidades.</p>'; return; }
+      const s = r.settings; const P = r.can_post;
+      const encTag = (mo) => `<span class="fr-al ${mo.encerramento === 'encerrado' ? 'fr-al-info' : mo.encerramento === 'aberto' ? '' : 'fr-al-soon'}">${esc(mo.encerramento_label)}</span>`;
+      const models = r.models.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Modelo</th><th>Tipo</th><th>Débito / Crédito</th><th>% ou valor</th><th>Reverte no mês seguinte?</th><th>Falta</th><th></th></tr>${r.models.map((m) => `
+        <tr class="${m.active ? '' : 'inactive'}"><td><b>${esc(m.name)}</b>${m.legal_ref ? `<br><small class="muted">${esc(m.legal_ref)} — conferir com o contador (P-18)</small>` : ''}</td><td><small>${esc(m.kind_label)}</small></td>
+        <td><small>D ${esc(m.debit_label || '—')}<br>C ${esc(m.credit_label || '—')}</small></td>
+        <td>${m.kind === 'valor_fixo' ? brl(m.amount_cents) : m.rate_pct != null ? `${esc(m.rate_pct)}%` : '—'}${m.kind === 'recebiveis_vencidos' ? `<br><small>vencidos há mais de ${m.overdue_days ?? '—'} dia(s)</small>` : ''}</td>
+        <td>${m.reverse_next ? 'Sim' : 'Não'}</td><td><small>${m.missing.length ? `⚠️ ${esc(m.missing.join(', '))}` : '✅'}</small></td>
+        <td>${P ? `<button type="button" class="btn small" data-cfm-model="${m.id}">✏️</button>` : ''}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhum modelo de provisão para este CNPJ.</p>';
+      const folhaInputs = r.models.filter((m) => m.active && m.kind === 'folha').map((m) => `<label>Folha de ${esc(fmMonth().split('-').reverse().join('/'))} — ${esc(m.name)} <input data-cfm-base="${m.id}" inputmode="decimal" placeholder="R$ 0,00" style="width:120px" /></label>`).join('');
+      box.innerHTML = `
+        <div class="table-wrap"><table class="table com-table"><tr><th>Mês</th><th>Depreciação (veículos)</th><th>Provisões</th><th>Encerramento</th><th>Bloqueio</th><th>Rascunhos</th></tr>
+        ${r.months.map((mo) => `<tr><td>${brM(mo.period)}</td><td>${mo.veiculos_depreciados ? `${mo.veiculos_depreciados} carro(s)` : '—'}</td><td>${mo.provisoes_modelos ? `${mo.provisoes_geradas}/${mo.provisoes_modelos}` : '—'}</td>
+          <td>${encTag(mo)}</td><td>${mo.bloqueado ? '🔒 Encerrado/fechado' : mo.reaberto ? 'Reaberto' : 'Aberto'}</td><td>${mo.rascunhos || ''}</td></tr>`).join('')}</table></div>
+
+        <h4>🚗 Depreciação</h4>
+        <p>Bens não veiculares (móveis, equipamentos, informática): no módulo <button type="button" class="btn small" data-cfm="patrimonio">🏷️ Patrimônio › Depreciação</button>, que gera o rascunho mensal por CNPJ.</p>
+        ${r.vehicles.ready ? `<p>Veículos da frota: ${r.vehicles.com_dados} de ${r.vehicles.total} com valor e data de compra (Frota › carro › Rentabilidade)${r.vehicles.vendidos ? ` · ${r.vehicles.vendidos} vendido(s): a Frota não guarda a data da venda, então eles ficam pendentes` : ''}. O CNPJ do carro vem da unidade dele (senão, o CNPJ padrão).</p>
+        <form id="ctbVeicForm" class="rep-filters" novalidate>
+          <label>Despesa/custo de depreciação <select name="veic_expense_account_id" ${P ? '' : 'disabled'}>${accOpts(s.veic_expense_account_id, '— escolha —')}</select></label>
+          <label>Depreciação acumulada <select name="veic_accum_account_id" ${P ? '' : 'disabled'}>${accOpts(s.veic_accum_account_id, '— escolha —')}</select></label>
+          <label>Vida útil (meses) <input name="veic_life_months" inputmode="numeric" style="width:80px" value="${s.veic_life_months ?? ''}" placeholder="informe" ${P ? '' : 'disabled'} /></label>
+          <label>Residual (% da compra) <input name="veic_residual_pct" inputmode="decimal" style="width:80px" value="${esc(s.veic_residual_pct ?? '')}" placeholder="informe" ${P ? '' : 'disabled'} /></label>
+          <label>Começa <select name="veic_start" ${P ? '' : 'disabled'}>${opt(r.vehicle_start, s.veic_start, '— escolha —')}</select></label>
+          ${P ? '<button class="btn small">💾 Salvar ajustes</button> <button type="button" class="btn small" data-cfm="veic-previa">🔎 Prévia do mês</button>' : ''}
+        </form>
+        <p class="muted small-note">Vida útil, residual e início: a empresa informa e confere com o contador (P-18). Nenhum prazo ou taxa fiscal vem pré-preenchido.</p>
+        <div id="ctbVeicOut"></div>` : '<p class="muted">A frota ainda não tem valor e data de compra dos carros; a depreciação dos veículos fica para depois.</p>'}
+
+        <h4>🧮 Provisões do mês</h4>
+        ${models}
+        ${P ? '<p class="row"><button type="button" class="btn small" data-cfm="novo-modelo">➕ Novo modelo de provisão</button></p>' : ''}
+        <div id="ctbModelForm"></div>
+        ${P && r.models.some((m) => m.active) ? `<div class="rep-filters">${folhaInputs}<button type="button" class="btn" data-cfm="prov-previa">🔎 Gerar provisões do mês (prévia)</button></div>` : ''}
+        <div id="ctbProvOut"></div>
+
+        <h4>📕 Encerramento do resultado</h4>
+        <form id="ctbEncForm" class="rep-filters" novalidate>
+          <label>De <input type="month" name="from" value="${fmMonth()}" /></label>
+          <label>Até <input type="month" name="to" value="${fmMonth()}" /></label>
+          <label>Conta de apuração / lucros ou prejuízos <select name="account_id" ${P ? '' : 'disabled'}>${accOpts(s.apuracao_account_id, '— escolha —')}</select></label>
+          <label><input type="checkbox" name="bloquear" value="1" /> bloquear os meses quando o encerramento for lançado</label>
+          ${P ? '<button type="button" class="btn" data-cfm="enc-previa">🔎 Prévia</button>' : ''}
+        </form>
+        <p class="muted small-note">Apura receitas, custos e despesas (DRE) e propõe o lançamento que zera as contas de resultado contra a conta escolhida. Para um mês, use De = Até; para o exercício, de janeiro a dezembro. A DRE continua mostrando o resultado apurado depois do encerramento. Reabrir mês bloqueado: só o administrador, com motivo.</p>
+        <div id="ctbEncOut"></div>
+        ${r.closings.length ? `<details><summary>Encerramentos gerados (${r.closings.length})</summary><div class="table-wrap"><table class="table com-table"><tr><th>Período</th><th>Lançamento</th><th>Resultado</th><th>Situação</th><th>Bloqueio</th></tr>${r.closings.map((c) => `
+          <tr><td>${brM(c.from)}${c.from === c.to ? '' : ` a ${brM(c.to)}`}</td><td><button type="button" class="link" data-ctb-entry-open="${c.entry_id}">${esc(c.code)}</button></td><td>${brl(c.result_cents)}</td><td>${esc(c.status_label || '')}</td>
+          <td>${c.locked_at ? '🔒 bloqueado' : c.status === 'lancado' && r.can_close ? `<button type="button" class="btn small" data-cfm-lock="${c.id}">🔒 Bloquear meses</button>` : c.lock_on_post ? '<small>ao lançar</small>' : ''}</td></tr>`).join('')}</table></div></details>` : ''}`;
+    } catch (err) { box.innerHTML = `<p>${esc(err.message)}</p>`; }
+  }
+  function modelForm(m = null) {
+    const r = cx.fm;
+    el('ctbModelForm').innerHTML = `<form class="pt-new" id="ctbModelEdit" novalidate data-id="${m?.id || ''}">
+      <h4 style="margin:0 0 6px">${m ? `✏️ ${esc(m.name)}` : '➕ Novo modelo de provisão'}</h4>
+      <div class="rep-filters">
+        <label style="flex:1">Nome * <input name="name" maxlength="120" value="${esc(m?.name || '')}" placeholder="ex.: Provisão de férias e 13º" required /></label>
+        <label>Tipo * <select name="kind">${opt(r.provision_kinds, m?.kind, m ? null : '— escolha —')}</select></label>
+        <label>Débito <select name="debit_account_id">${accOpts(m?.debit_account_id, '— escolha —')}</select></label>
+        <label>Crédito <select name="credit_account_id">${accOpts(m?.credit_account_id, '— escolha —')}</select></label>
+        <label>Percentual (%) <input name="rate_pct" inputmode="decimal" style="width:90px" value="${esc(m?.rate_pct ?? '')}" placeholder="informe" /></label>
+        <label>Valor mensal (fixo) <input name="amount" inputmode="decimal" style="width:110px" value="${m?.amount_cents ? money2(m.amount_cents) : ''}" placeholder="R$ 0,00" /></label>
+        <label>Vencidos há mais de (dias) <input name="overdue_days" inputmode="numeric" style="width:80px" value="${m?.overdue_days ?? ''}" placeholder="informe" /></label>
+        <label><input type="checkbox" name="reverse_next" value="1"${m?.reverse_next ? ' checked' : ''} /> reverter no mês seguinte</label>
+        <label style="flex:1">Referência (lei/norma, se houver) <input name="legal_ref" maxlength="300" value="${esc(m?.legal_ref || '')}" placeholder="conferir com o contador (P-18)" /></label>
+        ${m ? `<label>Situação <select name="active"><option value="1"${m.active ? ' selected' : ''}>Ativo</option><option value="0"${m.active ? '' : ' selected'}>Inativo</option></select></label>` : ''}
+      </div>
+      <p class="row"><button class="btn primary">💾 Salvar</button> <button type="button" class="btn" data-cfm="fecha-modelo">Cancelar</button></p>
+      <p class="muted small-note">Nada vem preenchido: percentual, valor, dias e contas são decisão da empresa com o contador. O CNPJ é o escolhido acima.</p></form>`;
+  }
+  const provTable = (r) => `<div class="table-wrap"><table class="table com-table"><tr><th>Modelo</th><th>Tipo</th><th>Base</th><th>Valor</th><th>Partidas</th><th>Situação</th></tr>${r.items.map((it) => `
+    <tr><td>${esc(it.model_name)}</td><td><small>${it.type === 'reversao' ? 'Reversão do mês anterior' : 'Provisão do mês'}</small></td>
+    <td>${it.base_cents != null ? brl(it.base_cents) : '—'}${it.rate_pct ? ` × ${esc(it.rate_pct)}%` : ''}${it.base_detail ? `<br><small class="muted">${esc(it.base_detail)}</small>` : ''}</td>
+    <td>${it.amount_cents ? brl(it.amount_cents) : '—'}</td><td><small>${linesTxt(it.lines)}</small></td>
+    <td>${{ novo: '🆕 será gerado', criado: `✅ ${esc(it.entry_code || '')}`, ja_gerado: '✔️ já gerado', pendente: `⏸️ ${esc(it.reason || '')}`, zero: esc(it.reason || '') }[it.status] || esc(it.status)}</td></tr>`).join('')}</table></div>`;
+  async function provRun(dry) {
+    const bases = Object.fromEntries($$('[data-cfm-base]').map((i) => [i.dataset.cfmBase, i.value]).filter(([, v]) => v));
+    try {
+      const r = await api('/api/contabil/fechamento/provisoes/gerar', { method: 'POST', body: { entity_id: fmEnt(), period: fmMonth(), bases, dry: dry ? '1' : '' } });
+      const novos = r.items.filter((i) => i.status === 'novo').length;
+      el('ctbProvOut').innerHTML = `<div class="pt-new"><b>${dry ? `Prévia de ${brM(r.period)}: ${novos} rascunho(s) seriam criados.` : `✅ ${r.created} rascunho(s) criado(s). Revise e lance na aba 📝 Lançamentos.`}</b>
+        ${r.items.length ? provTable(r) : '<p class="muted">Nenhum modelo ativo para este CNPJ.</p>'}
+        ${dry && novos ? '<p class="row"><button type="button" class="btn primary" data-cfm="prov-gerar">✅ Confirmar e gerar os rascunhos</button></p>' : ''}
+        <p class="muted small-note">${esc(r.note)}</p></div>`;
+      if (!dry) { refreshBadge(); loadFechamentoKeep('ctbProvOut'); }
+    } catch (err) { fail(err); }
+  }
+  async function veicRun(dry) {
+    try {
+      const r = await api('/api/contabil/fechamento/depreciacao-veiculos/gerar', { method: 'POST', body: { entity_id: fmEnt(), period: fmMonth(), dry: dry ? '1' : '' } });
+      el('ctbVeicOut').innerHTML = `<div class="pt-new">
+        ${r.missing.length ? `<p>⚠️ Falta nos ajustes: ${esc(r.missing.join(', '))}.</p>` : `<b>${dry ? `Prévia de ${brM(r.period)}: ${r.groups.length} rascunho(s) (um por CNPJ).` : `✅ ${r.created} rascunho(s) criado(s).`}</b>`}
+        ${r.already ? ` ${r.already} carro(s) já tinham depreciação deste mês.` : ''}
+        ${r.groups.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>CNPJ</th><th>Carros</th><th>Total</th><th>Partidas</th></tr>${r.groups.map((g) => `<tr><td><small>${esc(g.entity_name || '')}</small></td><td><small>${g.items.map((i) => `${esc(i.plate)} ${brl(i.amount_cents)}`).join('<br>')}</small></td><td>${brl(g.total_cents)}</td><td><small>${linesTxt(g.lines)}</small></td></tr>`).join('')}</table></div>` : ''}
+        ${r.pending.length ? `<details><summary>⏸️ Pendentes (${r.pending.length})</summary><ul>${r.pending.map((p) => `<li>${esc(p.plate)}${p.amount_cents ? ` (${brl(p.amount_cents)})` : ''}: ${esc(p.reason)}</li>`).join('')}</ul></details>` : ''}
+        ${dry && r.groups.length && !r.missing.length ? '<p class="row"><button type="button" class="btn primary" data-cfm="veic-gerar">✅ Confirmar e gerar os rascunhos</button></p>' : ''}
+        <p class="muted small-note">${esc(r.note)}</p></div>`;
+      if (!dry) { refreshBadge(); loadFechamentoKeep('ctbVeicOut'); }
+    } catch (err) { fail(err); }
+  }
+  const encBody = (dry) => { const f = $('#ctbEncForm'); return { entity_id: fmEnt(), from: f.from.value, to: f.to.value, account_id: f.account_id.value, bloquear: f.bloquear.checked ? '1' : '', dry: dry ? '1' : '' }; };
+  async function encRun(dry) {
+    try {
+      const r = await api('/api/contabil/fechamento/encerramento/gerar', { method: 'POST', body: encBody(dry) });
+      const st = { novo: '🆕 será gerado', recalcular: '♻️ o rascunho existente será recalculado', rascunho_existente: `✔️ o rascunho ${esc(r.draft?.code || '')} já está certo`, encerrado: '✔️ resultado já zerado (encerrado)', sem_resultado: 'Sem receitas, custos ou despesas lançados no período', pendente: '⏸️ pendente' }[r.status] || esc(r.status);
+      el('ctbEncOut').innerHTML = `<div class="pt-new">
+        <p><b>${esc(r.entity.name)} · ${brM(r.from)}${r.from === r.to ? '' : ` a ${brM(r.to)}`}</b> — receitas ${brl(r.dre.receitas_cents)} · custos ${brl(r.dre.custos_cents)} · despesas ${brl(r.dre.despesas_cents)} · <b>resultado ${brl(r.dre.resultado_cents)}</b></p>
+        <p>${r.created ? `✅ Rascunho ${esc(r.entry_code)} criado. Revise e lance na aba 📝 Lançamentos.` : r.updated ? `♻️ Rascunho ${esc(r.entry_code)} recalculado.` : st}</p>
+        ${r.warnings.length ? `<ul>${r.warnings.map((w) => `<li>⚠️ ${esc(w)}</li>`).join('')}</ul>` : ''}
+        ${r.lines.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Conta</th><th>Débito</th><th>Crédito</th></tr>${r.lines.map((l) => `<tr><td>${esc(l.account_label)}</td><td>${l.debit_cents ? brl(l.debit_cents) : ''}</td><td>${l.credit_cents ? brl(l.credit_cents) : ''}</td></tr>`).join('')}</table></div><p>A zerar: ${r.result_cents >= 0 ? 'lucro' : 'prejuízo'} de <b>${brl(Math.abs(r.result_cents))}</b> (data ${brDate(r.date)}).</p>` : ''}
+        ${dry && ['novo', 'recalcular'].includes(r.status) ? '<p class="row"><button type="button" class="btn primary" data-cfm="enc-gerar">✅ Confirmar e gerar o rascunho</button></p>' : ''}</div>`;
+      if (!dry) { refreshBadge(); loadFechamentoKeep('ctbEncOut'); }
+    } catch (err) { fail(err); }
+  }
+  /** Recarrega o quadro mantendo o resultado mostrado numa das caixas. */
+  async function loadFechamentoKeep(id) { const keep = el(id)?.innerHTML || ''; await loadFechamento(); if (el(id)) el(id).innerHTML = keep; }
+  $('#ctbDlg').addEventListener('click', (ev) => {
+    const t = ev.target;
+    const md = t.closest('[data-cfm-model]'); if (md) return modelForm(cx.fm.models.find((m) => m.id === Number(md.dataset.cfmModel)));
+    const lk = t.closest('[data-cfm-lock]'); if (lk) {
+      if (!confirm('Bloquear (fechar) os meses deste encerramento? Depois, só o administrador reabre, com motivo.')) return;
+      return act(() => api(`/api/contabil/fechamento/encerramento/${lk.dataset.cfmLock}/bloquear`, { method: 'POST', body: {} }), null, (r) => { toast(`${r.locked.length} mês(es) bloqueado(s)`); if (r.skipped.length) alert(`Ficaram de fora:\n${r.skipped.map((x) => `${brM(x.period)}: ${x.reason}`).join('\n')}`); loadClose(); loadFechamento(); });
+    }
+    const b = t.closest('[data-cfm]'); if (!b) return;
+    const a = b.dataset.cfm;
+    if (a === 'patrimonio') return window.openPatrimonio ? window.openPatrimonio('patDep') : alert('Sem acesso ao módulo Patrimônio.');
+    if (a === 'novo-modelo') return modelForm();
+    if (a === 'fecha-modelo') { el('ctbModelForm').innerHTML = ''; return; }
+    if (a === 'prov-previa') return provRun(true);
+    if (a === 'prov-gerar') { if (!confirm('Gerar os RASCUNHOS das provisões? Nada é lançado: você revisa depois.')) return; return provRun(false); }
+    if (a === 'veic-previa') return veicRun(true);
+    if (a === 'veic-gerar') { if (!confirm('Gerar os RASCUNHOS da depreciação dos veículos? Nada é lançado: você revisa depois.')) return; return veicRun(false); }
+    if (a === 'enc-previa') return encRun(true);
+    if (a === 'enc-gerar') { if (!confirm('Gerar o RASCUNHO do encerramento do resultado? Nada é lançado: você revisa depois.')) return; return encRun(false); }
+  });
+  $('#ctbDlg').addEventListener('submit', (ev) => {
+    const f = ev.target;
+    if (f.id === 'ctbVeicForm') {
+      ev.preventDefault();
+      return act(() => api('/api/contabil/fechamento/ajustes', { method: 'PUT', body: Object.fromEntries(new FormData(f)) }), 'Ajustes salvos', loadFechamento);
+    }
+    if (f.id === 'ctbModelEdit') {
+      ev.preventDefault();
+      const body = { ...Object.fromEntries(new FormData(f)), entity_id: fmEnt(), reverse_next: f.reverse_next.checked ? '1' : '' };
+      const id = f.dataset.id;
+      if (id) delete body.entity_id;
+      return act(() => (id ? api(`/api/contabil/fechamento/provisoes/modelos/${id}`, { method: 'PUT', body }) : api('/api/contabil/fechamento/provisoes/modelos', { method: 'POST', body })), 'Modelo salvo', loadFechamento);
+    }
+    return null;
+  });
+  $('#ctbDlg').addEventListener('change', (ev) => {
+    const s = ev.target.closest('#ctbEncForm [name=account_id]'); if (!s || !cx.meta.can_post) return;
+    act(() => api('/api/contabil/fechamento/ajustes', { method: 'PUT', body: { apuracao_account_id: s.value } }), 'Conta de apuração salva');
+  });
+
   // ======================================================== AÇÕES
   const act = async (fn, msg, after) => { try { const r = await fn(); if (msg) toast(msg); refreshBadge(); if (after) await after(r); } catch (err) { fail(err); } };
   $('#ctbDlg').addEventListener('click', (ev) => {
@@ -326,9 +496,9 @@
     const ea = t.closest('[data-ctb-edacc]'); if (ea) return accForm(cx.accounts.find((a) => a.id === Number(ea.dataset.ctbEdacc)));
     const ro = t.closest('[data-ctb-reabrir]'); if (ro) {
       const reason = prompt(`Reabrir ${ro.dataset.ctbReabrir.split('-').reverse().join('/')}? Explique o motivo (fica registrado):`); if (!reason) return;
-      return act(() => api('/api/contabil/periodos/reabrir', { method: 'POST', body: { entity_id: $('#ctbFE').value, period: ro.dataset.ctbReabrir, reason } }), 'Mês reaberto', loadClose);
+      return act(() => api('/api/contabil/periodos/reabrir', { method: 'POST', body: { entity_id: $('#ctbFE').value, period: ro.dataset.ctbReabrir, reason } }), 'Mês reaberto', () => { loadClose(); loadFechamento(); });
     }
-    const fc = t.closest('[data-ctb-fechar]'); if (fc) return act(() => api('/api/contabil/periodos/fechar', { method: 'POST', body: { entity_id: $('#ctbFE').value, period: fc.dataset.ctbFechar } }), 'Mês fechado', loadClose);
+    const fc = t.closest('[data-ctb-fechar]'); if (fc) return act(() => api('/api/contabil/periodos/fechar', { method: 'POST', body: { entity_id: $('#ctbFE').value, period: fc.dataset.ctbFechar } }), 'Mês fechado', () => { loadClose(); loadFechamento(); });
     const b = t.closest('[data-ctb]'); if (!b) return;
     const a = b.dataset.ctb; const e = cx.cur;
     if (a === 'lista') return renderEntries();
@@ -362,7 +532,7 @@
     if (a === 'fechar') {
       const period = $('#ctbFM').value; if (!period) return alert('Escolha o mês');
       if (!confirm(`Fechar ${period.split('-').reverse().join('/')} para este CNPJ? Depois, só o administrador reabre (com motivo).`)) return;
-      return act(() => api('/api/contabil/periodos/fechar', { method: 'POST', body: { entity_id: $('#ctbFE').value, period } }), 'Mês fechado', loadClose);
+      return act(() => api('/api/contabil/periodos/fechar', { method: 'POST', body: { entity_id: $('#ctbFE').value, period } }), 'Mês fechado', () => { loadClose(); loadFechamento(); });
     }
   });
   $('#ctbDlg').addEventListener('change', (ev) => {

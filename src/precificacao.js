@@ -34,6 +34,7 @@ import { categoryCapacity } from './lion/reservations.js';
 import { profitability } from './frota/rentabilidade.js';
 import { REPORTS } from './orcamento.js';
 import './frota/combustivel.js';
+import { checkAlcada, registrarReprovacao } from './alcadas.js'; // 067: alçadas de aprovação (sem regra = como antes)
 
 migration('056_precificacao', (d) => {
   d.exec(`
@@ -584,6 +585,9 @@ export function acceptSuggestion(cid, actor, id, b = {}) {
   if ((cat.daily_cents || null) !== (s.current_daily_cents || null)) throw fail('PRECO_MUDOU', 'A diária da categoria mudou depois desta sugestão. Gere as sugestões de novo antes de aceitar.', 409);
   if (b.expected_cents != null && Number(b.expected_cents) !== s.suggested_daily_cents) throw fail('VALOR_DIVERGENTE', 'O valor conferido não é o da sugestão. Recarregue a tela.', 409);
   const reason = txt(b.reason, 500);
+  // Governança (067): alçada de aprovação sobre a variação da diária. Sem regra cadastrada, passa direto (como antes).
+  const alc = checkAlcada(cid, 'preco', Math.abs((s.suggested_daily_cents || 0) - (cat.daily_cents || 0)), actor, { requesterId: s.created_by, refId: s.id, comentario: reason });
+  if (!alc.concluida) return { ok: true, pendente: true, category_id: cat.id, old_cents: cat.daily_cents ?? null, new_cents: s.suggested_daily_cents, alcada: alc };
   const applyModels = !!b.apply_models;
   const t = now();
   let models = 0;
@@ -605,7 +609,7 @@ export function acceptSuggestion(cid, actor, id, b = {}) {
       .run(u.id, t, reason, s.suggested_daily_cents, models, s.id);
   })();
   audit(cid, { type: 'user', id: u.id }, 'precificacao.sugestao_aceita', 'category', cat.id, { sugestao: s.id, de: cat.daily_cents ?? null, para: s.suggested_daily_cents, veiculos: models, motivo: reason });
-  return { ok: true, category_id: cat.id, old_cents: cat.daily_cents ?? null, new_cents: s.suggested_daily_cents, models };
+  return { ok: true, category_id: cat.id, old_cents: cat.daily_cents ?? null, new_cents: s.suggested_daily_cents, models, ...(alc.regra ? { alcada: alc } : {}) };
 }
 
 /** Rejeitar (com motivo) ou ignorar: a sugestão fica guardada, nenhum preço muda. */
@@ -618,6 +622,7 @@ export function rejectSuggestion(cid, actor, id, b = {}) {
   const reason = txt(b.reason, 500);
   if (!ignore && !reason) throw fail('MOTIVO_OBRIGATORIO', 'Informe o motivo da rejeição');
   db.prepare('UPDATE price_suggestions SET status = ?, decided_by = ?, decided_at = ?, decision_reason = ? WHERE id = ?').run(ignore ? 'ignorada' : 'rejeitada', u.id, now(), reason, s.id);
+  registrarReprovacao(cid, 'preco', s.id, actor, { valorCents: Math.abs((s.suggested_daily_cents || 0) - (s.current_daily_cents || 0)), comentario: reason || (ignore ? 'Ignorada' : '') });
   audit(cid, { type: 'user', id: u.id }, ignore ? 'precificacao.sugestao_ignorada' : 'precificacao.sugestao_rejeitada', 'category', s.category_id, { sugestao: s.id, motivo: reason });
   return { ok: true };
 }

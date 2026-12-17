@@ -224,7 +224,7 @@
     show();
   }
 
-  const act = async (fn, msg) => { try { const w = await fn(); if (msg) toast(msg); renderDetail(w); window.refreshFrotaBadge?.(); } catch (err) { alert(err.message); } };
+  const act = async (fn, msg) => { try { const w = await fn(); if (w?.alcada && !w.alcada.concluida) { toast(`✍️ ${w.alcada.mensagem}`); window.refreshAlcadasBadge?.(); } else if (msg) toast(msg); renderDetail(w); window.refreshFrotaBadge?.(); } catch (err) { alert(err.message); } };
   document.addEventListener('click', (e) => {
     const root = el(); if (!root || !root.contains(e.target)) return;
     const t = e.target;

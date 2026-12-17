@@ -43,6 +43,7 @@ import './portal/store.js';                 // fornecedores (022)
 import { createEntry, docOf } from './financeiro.js'; // contas a pagar (035)
 import './empresas.js';                     // unidades (042)
 import './frota/ordens.js';                 // ordens de serviço (047)
+import { checkAlcada, registrarReprovacao } from './alcadas.js'; // 067: alçadas de aprovação (sem regra = como antes)
 
 migration('049_compras_estoque', (d) => {
   d.exec(`
@@ -897,12 +898,19 @@ export function approve(cid, actor, id, b = {}) {
     throw fail('REQUISICAO_MUDOU', `A requisição mudou depois que você abriu (agora ${brl(total)} com ${p.supplier_name || '—'}). Confira e aprove de novo.`, 409);
   }
   if (total <= 0) throw fail('SEM_PRECO', 'Requisição sem valor');
+  // Governança (067): alçada de aprovação. Sem regra cadastrada, passa direto (como antes). A versão (rev) não
+  // muda numa aprovação parcial; qualquer alteração da requisição muda a rev e as aprovações anteriores deixam de contar.
+  const alc = checkAlcada(cid, 'compra', total, actor, { requesterId: [p.created_by, p.submitted_by], refId: p.id, versao: String(p.rev), comentario: b.note });
+  if (!alc.concluida) {
+    log(p.id, u.id, `✍️ ${alc.mensagem} — etapa ${alc.etapa} aprovada por ${u.name || `usuário ${u.id}`}: ${brl(total)}`);
+    return { ...purchaseDetail(cid, actor, p.id), alcada: alc };
+  }
   const t = now();
   db.prepare("UPDATE purchases SET status = 'aprovada', approved_by = ?, approved_at = ?, approved_total_cents = ?, total_cents = ?, rev = rev + 1, updated_at = ? WHERE id = ?").run(u.id, t, total, total, t, p.id);
   const note = txt(b.note, 300);
   log(p.id, u.id, `✅ Compra aprovada por ${u.name || `usuário ${u.id}`}: ${brl(total)} com ${p.supplier_name}${note ? ` · ${note}` : ''}`);
   audit(cid, who(u), 'compras.aprovada', 'purchase', p.id, { total_cents: total, supplier: p.supplier_name });
-  return purchaseDetail(cid, actor, p.id);
+  return alc.regra ? { ...purchaseDetail(cid, actor, p.id), alcada: alc } : purchaseDetail(cid, actor, p.id);
 }
 export function reject(cid, actor, id, b = {}) {
   const u = approver(actor);
@@ -912,6 +920,7 @@ export function reject(cid, actor, id, b = {}) {
   if (!reason) throw fail('SEM_MOTIVO', 'Diga o motivo da reprovação');
   const t = now();
   db.prepare("UPDATE purchases SET status = 'aberta', rejected_by = ?, rejected_at = ?, reject_reason = ?, rev = rev + 1, updated_at = ? WHERE id = ?").run(u.id, t, reason, t, p.id);
+  registrarReprovacao(cid, 'compra', p.id, actor, { valorCents: p.total_cents, comentario: reason });
   log(p.id, u.id, `❌ Reprovada: ${reason}`);
   audit(cid, who(u), 'compras.reprovada', 'purchase', p.id, { reason });
   return purchaseDetail(cid, actor, p.id);

@@ -48,6 +48,7 @@ import '../qualidade.js'; // 061 (qualidade e treinamento: materiais, trilhas, c
 import '../licenciamento.js'; // 062 (licenciamento: licenciados, planos, territórios e indicadores)
 import '../patrimonio.js'; // 064 (patrimônio: bens não veiculares, depreciação, baixa/venda e inventário)
 import '../marketing.js'; // 065 (marketing: campanhas, cupons e origem dos leads)
+import '../alcadas.js'; // 067 (governança: alçadas de aprovação; já carregado pelos módulos que aprovam)
 import { sweepExpired } from './reservations.js';
 
 try {

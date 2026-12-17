@@ -31,6 +31,7 @@ import * as frota from './store.js';           // veículos e manutenções (030
 import { createEntry, docOf } from '../financeiro.js'; // contas a pagar (035)
 import './rentabilidade.js';                   // fin_entries.plate (037)
 import { scopeOf, scopeGuard, keepInScope, vehicleInScope, outOfScope } from '../core/escopo.js'; // M07: restrito às suas unidades
+import { checkAlcada, registrarReprovacao } from '../alcadas.js'; // 067: alçadas de aprovação (sem regra = como antes)
 
 migration('047_manutencao', (d) => {
   d.exec(`
@@ -348,12 +349,18 @@ export function approve(cid, actor, id, b = {}) {
   if (total <= 0) throw fail('SEM_ITENS', 'Orçamento sem valor');
   // confirmação do valor que a pessoa viu na tela (evita aprovar um orçamento que mudou no meio do caminho)
   if (b.total_cents !== undefined && b.total_cents !== null && Number(b.total_cents) !== total) throw fail('ORCAMENTO_MUDOU', `O orçamento mudou (agora ${brl(total)}). Confira e aprove de novo.`, 409);
+  // Governança (067): alçada de aprovação. Sem regra cadastrada, passa direto (como antes).
+  const alc = checkAlcada(cid, 'os', total, actor, { requesterId: w.created_by, refId: w.id, comentario: b.note });
+  if (!alc.concluida) {
+    log(w.id, u.id, `✍️ ${alc.mensagem} — etapa ${alc.etapa} aprovada por ${u.name || `usuário ${u.id}`}: ${brl(total)}`);
+    return { ...orderDetail(cid, actor, w.id), alcada: alc };
+  }
   const t = now();
   db.prepare("UPDATE fleet_work_orders SET status = 'aprovada', approved_by = ?, approved_at = ?, approved_total_cents = ?, updated_at = ? WHERE id = ?").run(u.id, t, total, t, w.id);
   const note = txt(b.note, 300);
   log(w.id, u.id, `✅ Orçamento aprovado por ${u.name || `usuário ${u.id}`}: ${brl(total)}${note ? ` · ${note}` : ''}`);
   audit(cid, who(u), 'manutencao.orcamento_aprovado', 'fleet_work_order', w.id, { total_cents: total });
-  return orderDetail(cid, actor, w.id);
+  return alc.regra ? { ...orderDetail(cid, actor, w.id), alcada: alc } : orderDetail(cid, actor, w.id);
 }
 
 /** Reprovação: volta para "aberta" com o motivo (a oficina refaz o orçamento). */
@@ -365,6 +372,7 @@ export function reject(cid, actor, id, b = {}) {
   if (!reason) throw fail('SEM_MOTIVO', 'Diga o motivo da reprovação');
   const t = now();
   db.prepare("UPDATE fleet_work_orders SET status = 'aberta', rejected_by = ?, rejected_at = ?, reject_reason = ?, updated_at = ? WHERE id = ?").run(u.id, t, reason, t, w.id);
+  registrarReprovacao(cid, 'os', w.id, actor, { valorCents: w.total_cents, comentario: reason });
   log(w.id, u.id, `❌ Orçamento reprovado: ${reason}`);
   audit(cid, who(u), 'manutencao.orcamento_reprovado', 'fleet_work_order', w.id, { reason });
   return orderDetail(cid, actor, w.id);

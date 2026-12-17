@@ -16,6 +16,9 @@
 //    ou em lote). Nada é lançado automaticamente.
 //  FECHAMENTO: mês fechado por CNPJ não aceita lançar, estornar nem gerar rascunho com data nele. Reabrir só
 //    o administrador, com motivo (fica no histórico e na auditoria).
+//  FECHAMENTO DO MÊS (068): depreciação dos veículos da frota, provisões mensais por modelo configurável e
+//    encerramento do resultado (zera receitas/custos/despesas contra a conta de apuração; bloqueio opcional dos
+//    meses ao lançar). Tudo RASCUNHO e idempotente; números informados pela empresa (conferir com o contador, P-18).
 //  RELATÓRIOS: balancete de verificação (saldo anterior, débitos, créditos, saldo atual; sintéticas somadas),
 //    DRE gerencial e razão por conta; tela, impressão (HTML), CSV e XLSX. Exportação genérica ao contador
 //    (lançamentos + plano, CSV/XLSX, layout em docs/CONTABILIDADE.md).
@@ -118,11 +121,84 @@ migration('052_contabilidade', (d) => {
   CREATE INDEX IF NOT EXISTS idx_acc_period_log ON acc_period_log(company_id, entity_id, period);`);
 });
 
+// Fechamento do mês: provisões configuráveis, depreciação dos veículos da frota e encerramento do resultado.
+// Só ADICIONA tabelas. Tudo nasce RASCUNHO em acc_entries; as tabelas abaixo só ligam a origem ao rascunho
+// (idempotência) e guardam a configuração escolhida pela empresa (nada vem pré-preenchido).
+migration('068_contabilidade_provisoes_encerramento', (d) => {
+  d.exec(`
+  CREATE TABLE IF NOT EXISTS acc_settings (
+    company_id INTEGER NOT NULL,
+    key TEXT NOT NULL,                          -- apuracao_account_id | veic_* (ver CLOSING_SETTINGS)
+    value TEXT,
+    updated_by INTEGER, updated_at INTEGER NOT NULL,
+    PRIMARY KEY (company_id, key)
+  );
+  CREATE TABLE IF NOT EXISTS acc_provision_models (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    entity_id INTEGER NOT NULL,                 -- CNPJ do grupo (legal_entities)
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL,                         -- folha | recebiveis_vencidos | valor_fixo
+    debit_account_id INTEGER REFERENCES acc_accounts(id),
+    credit_account_id INTEGER REFERENCES acc_accounts(id),
+    rate_ppm INTEGER,                           -- percentual informado pela empresa, em partes por milhão (8,3333% = 83333)
+    amount_cents INTEGER,                       -- valor fixo mensal (kind = valor_fixo)
+    overdue_days INTEGER,                       -- recebíveis vencidos há mais de N dias (kind = recebiveis_vencidos)
+    reverse_next INTEGER NOT NULL DEFAULT 0,    -- 1: no mês seguinte gera o rascunho de reversão
+    legal_ref TEXT,                             -- referência informada pela empresa (conferir com o contador, P-18)
+    notes TEXT,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_by INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_acc_prov_models ON acc_provision_models(company_id, entity_id, active);
+  CREATE TABLE IF NOT EXISTS acc_provision_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    model_id INTEGER NOT NULL REFERENCES acc_provision_models(id),
+    entity_id INTEGER NOT NULL,
+    period TEXT NOT NULL,                       -- AAAA-MM do rascunho
+    kind TEXT NOT NULL,                         -- provisao | reversao (reversão da provisão do mês anterior)
+    ref_run_id INTEGER,                         -- reversão: a provisão revertida
+    base_cents INTEGER, rate_ppm INTEGER, amount_cents INTEGER NOT NULL,
+    entry_id INTEGER NOT NULL REFERENCES acc_entries(id),
+    created_by INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+    UNIQUE (company_id, model_id, period, kind)
+  );
+  CREATE TABLE IF NOT EXISTS acc_vehicle_depr (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    vehicle_id INTEGER NOT NULL,                -- fleet_vehicles.id
+    period TEXT NOT NULL,
+    entity_id INTEGER NOT NULL,
+    amount_cents INTEGER NOT NULL,
+    entry_id INTEGER NOT NULL REFERENCES acc_entries(id),
+    created_by INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+    UNIQUE (company_id, vehicle_id, period)
+  );
+  CREATE TABLE IF NOT EXISTS acc_closings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    entity_id INTEGER NOT NULL,
+    period_from TEXT NOT NULL,                  -- AAAA-MM
+    period_to TEXT NOT NULL,                    -- AAAA-MM (o rascunho tem a data do último dia deste mês)
+    apuracao_account_id INTEGER NOT NULL REFERENCES acc_accounts(id),
+    result_cents INTEGER NOT NULL,              -- lucro (+) ou prejuízo (−) zerado por este lançamento
+    entry_id INTEGER NOT NULL REFERENCES acc_entries(id),
+    lock_on_post INTEGER NOT NULL DEFAULT 0,    -- bloquear os meses quando o rascunho for lançado
+    locked_at INTEGER, locked_by INTEGER,
+    created_by INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_acc_closings ON acc_closings(company_id, entity_id, period_from, period_to);`);
+});
+
 // ========================================================================== CONSTANTES
 export const TYPES = { ativo: 'Ativo', passivo: 'Passivo', pl: 'Patrimônio líquido', receita: 'Receita', custo: 'Custo', despesa: 'Despesa' };
 export const NATURES = { devedora: 'Devedora', credora: 'Credora' };
 export const DEFAULT_NATURE = { ativo: 'devedora', custo: 'devedora', despesa: 'devedora', passivo: 'credora', pl: 'credora', receita: 'credora' };
-export const ORIGINS = { manual: 'Manual', financeiro: 'Financeiro', caixa: 'Caixa', faturamento: 'Faturamento', estorno: 'Estorno' };
+export const ORIGINS = {
+  manual: 'Manual', financeiro: 'Financeiro', caixa: 'Caixa', faturamento: 'Faturamento', estorno: 'Estorno',
+  provisao: 'Provisão do mês', depreciacao: 'Depreciação (veículos da frota)', encerramento: 'Encerramento do resultado',
+};
 export const STATUS = { rascunho: 'Rascunho', lancado: 'Lançado', descartado: 'Descartado' };
 export const SOURCE_TYPES = {
   fatura: 'Fatura emitida (M06)', fin_lancamento: 'Cobrança/pagamento do Financeiro', fin_baixa: 'Baixa sem conta bancária', caixa_mov: 'Movimentação de caixa (M08)',
@@ -645,19 +721,21 @@ export function updateDraft(cid, actor, id, b = {}) {
   return shapeEntry(cid, entryRow(cid, e.id));
 }
 
-function postOne(cid, u, e) {
+function postOne(cid, u, e, actor = null) {
   if (e.status !== 'rascunho') throw fail('NAO_RASCUNHO', e.status === 'lancado' ? `${code(e.number)} já está lançado` : `${code(e.number)} foi descartado`);
   assertOpen(cid, e.entity_id, e.date);
   const lines = linesOf(e.id).map((l) => ({ account_id: l.account_id, debit_cents: l.debit_cents, credit_cents: l.credit_cents, memo: l.memo }));
   const { total } = cleanLines(cid, lines); // confere de novo (conta pode ter sido desativada)
+  const closing = e.origin === 'encerramento' ? beforePostClosing(cid, e, lines) : null;
   db.prepare("UPDATE acc_entries SET status = 'lancado', total_cents = ?, posted_at = ?, posted_by = ?, updated_at = ? WHERE id = ? AND status = 'rascunho'").run(total, now(), u.id, now(), e.id);
   audit(cid, who(u), 'contabil.lancado', 'acc_entry', e.id, { total_cents: total, data: e.date, origem: e.origin });
+  if (closing?.lock_on_post && actor && can(actor, 'contabil.fechar')) lockClosingMonths(cid, u, closing);
 }
 /** Lança um rascunho (decisão de uma pessoa). */
 export function postEntry(cid, actor, id) {
   const u = launcher(actor);
   const e = entryRow(cid, id);
-  db.transaction(() => postOne(cid, u, e))();
+  db.transaction(() => postOne(cid, u, e, actor))();
   return shapeEntry(cid, entryRow(cid, e.id));
 }
 /** Lança vários rascunhos (cada um confere sozinho; os que falham ficam rascunho, com o motivo). */
@@ -667,7 +745,7 @@ export function postBatch(cid, actor, b = {}) {
   if (!ids.length) throw fail('NADA_SELECIONADO', 'Selecione os rascunhos para lançar');
   const posted = []; const errors = [];
   for (const id of ids) {
-    try { const e = entryRow(cid, id); db.transaction(() => postOne(cid, u, e))(); posted.push(id); } catch (err) { errors.push({ id, error: err.message }); }
+    try { const e = entryRow(cid, id); db.transaction(() => postOne(cid, u, e, actor))(); posted.push(id); } catch (err) { errors.push({ id, error: err.message }); }
   }
   return { posted: posted.length, errors };
 }
@@ -688,6 +766,7 @@ export function restoreDraft(cid, actor, id) {
   const e = entryRow(cid, id);
   if (e.status !== 'descartado') throw fail('NAO_DESCARTADO', 'Este lançamento não está descartado');
   assertOpen(cid, e.entity_id, e.date, 'restaurar rascunho');
+  if (CLOSING_ORIGINS.has(e.origin) && !closingLinkActive(cid, e)) throw fail('JA_GERADO_DE_NOVO', 'Este rascunho do fechamento do mês já foi gerado de novo (outro rascunho ocupa o lugar dele): use o novo');
   db.prepare("UPDATE acc_entries SET status = 'rascunho', discarded_at = NULL, discarded_by = NULL, discard_reason = NULL, updated_at = ? WHERE id = ?").run(now(), e.id);
   audit(cid, who(u), 'contabil.rascunho_restaurado', 'acc_entry', e.id, null);
   return shapeEntry(cid, entryRow(cid, e.id));
@@ -907,13 +986,14 @@ function periodArgs(cid, b) {
   return { from, to, ent };
 }
 /** Somas por conta analítica: prev (antes de from, D−C), deb e cre (no período). Só lançados. */
-function sums(cid, from, to, entityId) {
+function sums(cid, from, to, entityId, { semEncerramento = false } = {}) {
   const rows = db.prepare(`SELECT l.account_id,
       COALESCE(SUM(CASE WHEN e.date < @from THEN l.debit_cents - l.credit_cents END), 0) AS prev,
       COALESCE(SUM(CASE WHEN e.date >= @from THEN l.debit_cents END), 0) AS deb,
       COALESCE(SUM(CASE WHEN e.date >= @from THEN l.credit_cents END), 0) AS cre
     FROM acc_lines l JOIN acc_entries e ON e.id = l.entry_id
     WHERE e.company_id = @cid AND e.status = 'lancado' AND l.removed_at IS NULL AND e.date <= @to ${entityId ? 'AND e.entity_id = @ent' : ''}
+      ${semEncerramento ? "AND e.origin <> 'encerramento'" : ''}
     GROUP BY l.account_id`).all({ cid, from, to, ...(entityId ? { ent: entityId } : {}) });
   return new Map(rows.map((r) => [r.account_id, r]));
 }
@@ -951,10 +1031,14 @@ export function dre(cid, actor, b = {}) {
   viewer(actor);
   return dreData(cid, b);
 }
-/** DRE sem checar permissão (uso interno: estimativa do Lucro Real no Fiscal, M16). */
+/**
+ * DRE sem checar permissão (uso interno: estimativa do Lucro Real no Fiscal, M16; Orçamento). O lançamento de
+ * ENCERRAMENTO do resultado (que zera as contas de resultado contra a apuração) não entra: a DRE mostra o
+ * resultado apurado do período mesmo depois do encerramento. O balancete e o razão mostram o encerramento.
+ */
 export function dreData(cid, b = {}) {
   const { from, to, ent } = periodArgs(cid, b);
-  const s = sums(cid, from, to, ent?.id);
+  const s = sums(cid, from, to, ent?.id, { semEncerramento: true });
   const accounts = db.prepare("SELECT * FROM acc_accounts WHERE company_id = ? AND type IN ('receita','custo','despesa')").all(cid).sort((x, y) => codeSort(x.code, y.code));
   const groups = DRE_GROUPS.map((g) => {
     const contas = accounts.filter((a) => a.type === g.key && a.analytic).map((a) => { const r = s.get(a.id); const v = r ? (g.sign < 0 ? r.cre - r.deb : r.deb - r.cre) : 0; return { id: a.id, code: a.code, name: a.name, valor_cents: v }; }).filter((x) => x.valor_cents);
@@ -1069,6 +1153,557 @@ export function exportEntries(cid, actor, b = {}, fmt = 'csv') {
   return { mime: 'text/csv; charset=utf-8', name: `${base}.csv`, body: toCsv(data) };
 }
 
+// ========================================================================== FECHAMENTO DO MÊS
+// Depreciação dos veículos da frota, provisões mensais configuráveis e encerramento do resultado. Tudo nasce
+// RASCUNHO (uma pessoa revisa e lança). Nenhum percentual, vida útil ou regra fiscal vem pré-preenchido: a
+// empresa informa, e a referência legal de cada número deve ser conferida com o contador (PENDENCIAS P-18).
+export const PROVISION_KINDS = {
+  folha: 'Percentual sobre a folha do mês (informada na geração) — ex.: férias e 13º',
+  recebiveis_vencidos: 'Percentual sobre recebíveis vencidos há mais de N dias — ex.: devedores duvidosos',
+  valor_fixo: 'Valor fixo mensal — outras provisões',
+};
+export const VEHICLE_START = { mes_compra: 'No mês da compra', mes_seguinte: 'No mês seguinte ao da compra' };
+/** Ajustes do fechamento (acc_settings). Vazios por padrão: a empresa escolhe. */
+export const CLOSING_SETTINGS = {
+  apuracao_account_id: 'Conta de apuração / lucros ou prejuízos (contrapartida do encerramento)',
+  veic_expense_account_id: 'Veículos: conta de despesa/custo de depreciação',
+  veic_accum_account_id: 'Veículos: conta de depreciação acumulada',
+  veic_life_months: 'Veículos: vida útil em meses',
+  veic_residual_ppm: 'Veículos: valor residual (% do valor de compra)',
+  veic_start: 'Veículos: quando começa a depreciar',
+};
+const CLOSING_ORIGINS = new Set(['provisao', 'depreciacao', 'encerramento']);
+const RESULT_TYPES = ['receita', 'custo', 'despesa'];
+const P18 = 'conferir com o contador (P-18)';
+const brMonth = (p) => String(p).split('-').reverse().join('/');
+const addMonths = (p, n) => { const [y, m] = p.split('-').map(Number); return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); };
+const monthsDiff = (a, b) => { const [ya, ma] = a.split('-').map(Number); const [yb, mb] = b.split('-').map(Number); return (yb - ya) * 12 + (mb - ma); };
+const periodArg = (v, label) => { const p = String(v || '').trim(); if (!validPeriod(p)) throw fail('PERIODO_INVALIDO', `${label}: informe o mês (AAAA-MM)`); return p; };
+const pctOf = (ppm) => (ppm == null ? null : (ppm / 10000).toLocaleString('pt-BR', { maximumFractionDigits: 4 }));
+/** "8,3333" → 83333 (partes por milhão). Vazio → null. 0 a 100, até 4 casas. */
+export function parsePct(v, label = 'Percentual') {
+  if (v === '' || v == null) return null;
+  const s = String(v).trim().replace('%', '').replace(/\s/g, '').replace(',', '.');
+  if (!/^\d{1,3}(\.\d{1,4})?$/.test(s)) throw fail('PERCENTUAL_INVALIDO', `${label}: use um número de 0 a 100 (até 4 casas decimais)`);
+  const n = Number(s);
+  if (n < 0 || n > 100) throw fail('PERCENTUAL_INVALIDO', `${label}: use um número de 0 a 100`);
+  return Math.round(n * 10000);
+}
+const intOrNull = (v, label, min, max) => {
+  if (v === '' || v == null) return null;
+  const n = Number(String(v).trim());
+  if (!Number.isInteger(n) || n < min || n > max) throw fail('NUMERO_INVALIDO', `${label}: use um número inteiro de ${min} a ${max}`);
+  return n;
+};
+function resultAccountRef(cid, id, label, { allowResult = true } = {}) {
+  if (id === '' || id == null) return null;
+  const a = accountRow(cid, id);
+  if (!a.analytic) throw fail('CONTA_SINTETICA', `${label}: escolha uma conta analítica`);
+  if (!a.active) throw fail('CONTA_INATIVA', `${label}: a conta ${a.code} está inativa`);
+  if (!allowResult && RESULT_TYPES.includes(a.type)) throw fail('CONTA_RESULTADO', `${label}: escolha uma conta patrimonial (PL, passivo ou ativo), não de receita, custo ou despesa`);
+  return a.id;
+}
+
+// ---------- ajustes ----------
+function settingsOf(cid) {
+  const raw = Object.fromEntries(db.prepare('SELECT key, value FROM acc_settings WHERE company_id = ?').all(cid).map((r) => [r.key, r.value]));
+  const num = (k) => (raw[k] == null || raw[k] === '' ? null : Number(raw[k]));
+  const acc = (k) => { const id = num(k); if (!id) return null; const a = db.prepare('SELECT id, code, name, active, analytic FROM acc_accounts WHERE id = ? AND company_id = ?').get(id, cid); return a ? { ...a, label: `${a.code} ${a.name}` } : null; };
+  return {
+    apuracao_account_id: num('apuracao_account_id'), apuracao_account: acc('apuracao_account_id'),
+    veic_expense_account_id: num('veic_expense_account_id'), veic_expense_account: acc('veic_expense_account_id'),
+    veic_accum_account_id: num('veic_accum_account_id'), veic_accum_account: acc('veic_accum_account_id'),
+    veic_life_months: num('veic_life_months'), veic_residual_ppm: num('veic_residual_ppm'), veic_residual_pct: pctOf(num('veic_residual_ppm')),
+    veic_start: raw.veic_start || null,
+  };
+}
+const putSetting = (cid, uid, key, value) => db.prepare(`INSERT INTO acc_settings (company_id, key, value, updated_by, updated_at) VALUES (?, ?, ?, ?, ?)
+  ON CONFLICT(company_id, key) DO UPDATE SET value = excluded.value, updated_by = excluded.updated_by, updated_at = excluded.updated_at`).run(cid, key, value == null ? null : String(value), uid, now());
+
+/** Grava os ajustes do fechamento (só os campos enviados; vazio limpa). */
+export function saveClosingSettings(cid, actor, b = {}) {
+  const u = launcher(actor);
+  const v = {};
+  if (b.apuracao_account_id !== undefined) v.apuracao_account_id = resultAccountRef(cid, b.apuracao_account_id, 'Conta de apuração', { allowResult: false });
+  if (b.veic_expense_account_id !== undefined) v.veic_expense_account_id = resultAccountRef(cid, b.veic_expense_account_id, 'Despesa de depreciação dos veículos');
+  if (b.veic_accum_account_id !== undefined) v.veic_accum_account_id = resultAccountRef(cid, b.veic_accum_account_id, 'Depreciação acumulada dos veículos', { allowResult: false });
+  if (b.veic_life_months !== undefined) v.veic_life_months = intOrNull(b.veic_life_months, 'Vida útil (meses)', 1, 600);
+  if (b.veic_residual_pct !== undefined) v.veic_residual_ppm = parsePct(b.veic_residual_pct, 'Valor residual');
+  if (b.veic_start !== undefined) { if (b.veic_start && !VEHICLE_START[b.veic_start]) throw fail('INICIO_INVALIDO', 'Início da depreciação: no mês da compra ou no mês seguinte'); v.veic_start = b.veic_start || null; }
+  const cur = settingsOf(cid);
+  const e = v.veic_expense_account_id === undefined ? cur.veic_expense_account_id : v.veic_expense_account_id;
+  const a = v.veic_accum_account_id === undefined ? cur.veic_accum_account_id : v.veic_accum_account_id;
+  if (e && a && e === a) throw fail('CONTAS_IGUAIS', 'A conta de despesa e a de depreciação acumulada precisam ser diferentes');
+  db.transaction(() => {
+    for (const [k, val] of Object.entries(v)) putSetting(cid, u.id, k, val);
+    audit(cid, who(u), 'contabil.fechamento_ajustes', 'acc_settings', null, { campos: Object.keys(v) });
+  })();
+  return settingsOf(cid);
+}
+
+// ---------- modelos de provisão ----------
+const modelRow = (cid, id) => {
+  const m = db.prepare('SELECT * FROM acc_provision_models WHERE id = ? AND company_id = ?').get(Number(id), cid);
+  if (!m) throw fail('MODELO_NAO_ENCONTRADO', 'Modelo de provisão não encontrado', 404);
+  return m;
+};
+function shapeModel(cid, m) {
+  const acc = (id) => (id ? db.prepare('SELECT code, name FROM acc_accounts WHERE id = ?').get(id) : null);
+  const d = acc(m.debit_account_id); const c = acc(m.credit_account_id);
+  const ent = db.prepare('SELECT razao, fantasia, cnpj FROM legal_entities WHERE id = ?').get(m.entity_id);
+  return {
+    ...m, kind_label: PROVISION_KINDS[m.kind] || m.kind, rate_pct: pctOf(m.rate_ppm), entity_name: ent ? entityName(ent) : null,
+    debit_label: d ? `${d.code} ${d.name}` : null, credit_label: c ? `${c.code} ${c.name}` : null, missing: modelMissing(m),
+  };
+}
+/** O que falta no modelo para gerar (a base da folha é informada na geração). */
+function modelMissing(m) {
+  const out = [];
+  if (!m.debit_account_id) out.push('conta de débito');
+  if (!m.credit_account_id) out.push('conta de crédito');
+  if (m.kind === 'valor_fixo' && !m.amount_cents) out.push('valor mensal');
+  if (m.kind !== 'valor_fixo' && m.rate_ppm == null) out.push('percentual');
+  if (m.kind === 'recebiveis_vencidos' && m.overdue_days == null) out.push('dias de atraso');
+  return out;
+}
+function cleanModel(cid, b, cur = null) {
+  const v = {};
+  if (!cur || b.name !== undefined) { const n = txt(b.name, 120); if (!n || n.length < 3) throw fail('SEM_NOME', 'Dê um nome ao modelo (ex.: Provisão de férias)'); v.name = n; }
+  if (!cur || b.kind !== undefined) { if (!PROVISION_KINDS[b.kind]) throw fail('TIPO_INVALIDO', 'Escolha o tipo de provisão'); v.kind = b.kind; }
+  if (!cur || b.entity_id !== undefined) v.entity_id = entityRow(cid, b.entity_id).id;
+  if (b.debit_account_id !== undefined) v.debit_account_id = resultAccountRef(cid, b.debit_account_id, 'Conta de débito');
+  if (b.credit_account_id !== undefined) v.credit_account_id = resultAccountRef(cid, b.credit_account_id, 'Conta de crédito');
+  if (b.rate_pct !== undefined) v.rate_ppm = parsePct(b.rate_pct);
+  if (b.amount !== undefined) v.amount_cents = parseCents(b.amount, { label: 'Valor mensal' }) || null;
+  if (b.overdue_days !== undefined) v.overdue_days = intOrNull(b.overdue_days, 'Dias de atraso', 0, 3650);
+  if (b.reverse_next !== undefined) v.reverse_next = truthy(b.reverse_next) ? 1 : 0;
+  if (b.legal_ref !== undefined) v.legal_ref = txt(b.legal_ref, 300);
+  if (b.notes !== undefined) v.notes = txt(b.notes, 500);
+  if (b.active !== undefined) v.active = truthy(b.active) ? 1 : 0;
+  const d = v.debit_account_id === undefined ? cur?.debit_account_id : v.debit_account_id;
+  const c = v.credit_account_id === undefined ? cur?.credit_account_id : v.credit_account_id;
+  if (d && c && d === c) throw fail('CONTAS_IGUAIS', 'Débito e crédito precisam ser contas diferentes');
+  return v;
+}
+export function listProvisionModels(cid, actor, { entity_id = '' } = {}) {
+  viewer(actor);
+  const rows = db.prepare(`SELECT * FROM acc_provision_models WHERE company_id = ? ${entity_id ? 'AND entity_id = ?' : ''} ORDER BY active DESC, name`).all(cid, ...(entity_id ? [Number(entity_id)] : []));
+  return rows.map((m) => shapeModel(cid, m));
+}
+/** Cria um modelo. Percentual, valor, dias e contas começam VAZIOS: a empresa informa (conferir com o contador). */
+export function createProvisionModel(cid, actor, b = {}) {
+  const u = launcher(actor);
+  const v = cleanModel(cid, b);
+  const t = now();
+  const cols = Object.keys(v);
+  const id = Number(db.prepare(`INSERT INTO acc_provision_models (company_id, ${cols.join(', ')}, created_by, created_at, updated_at) VALUES (?, ${cols.map(() => '?').join(', ')}, ?, ?, ?)`)
+    .run(cid, ...cols.map((k) => v[k]), u.id, t, t).lastInsertRowid);
+  audit(cid, who(u), 'contabil.provisao_modelo_criado', 'acc_provision_model', id, { nome: v.name, tipo: v.kind });
+  return shapeModel(cid, modelRow(cid, id));
+}
+export function updateProvisionModel(cid, actor, id, b = {}) {
+  const u = launcher(actor);
+  const cur = modelRow(cid, id);
+  const v = cleanModel(cid, b, cur);
+  const keys = Object.keys(v).filter((k) => v[k] !== cur[k]);
+  if (keys.length) {
+    db.prepare(`UPDATE acc_provision_models SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...keys.map((k) => v[k]), now(), cur.id);
+    audit(cid, who(u), 'contabil.provisao_modelo_alterado', 'acc_provision_model', cur.id, { campos: keys });
+  }
+  return shapeModel(cid, modelRow(cid, cur.id));
+}
+
+// ---------- ligação origem → rascunho (idempotência) ----------
+const entryStatus = (id) => db.prepare('SELECT status, reversed_at FROM acc_entries WHERE id = ?').get(id);
+/** O rascunho/lançamento ligado ainda vale? (descartado ou estornado libera a geração de novo) */
+const linkAlive = (entryId) => { const e = entryStatus(entryId); return !!e && (e.status === 'rascunho' || (e.status === 'lancado' && !e.reversed_at)); };
+function closingLinkActive(cid, e) {
+  if (e.origin === 'provisao') return !!db.prepare('SELECT 1 FROM acc_provision_runs WHERE company_id = ? AND entry_id = ?').get(cid, e.id);
+  if (e.origin === 'depreciacao') return !!db.prepare('SELECT 1 FROM acc_vehicle_depr WHERE company_id = ? AND entry_id = ?').get(cid, e.id);
+  if (e.origin === 'encerramento') {
+    const c = db.prepare('SELECT * FROM acc_closings WHERE company_id = ? AND entry_id = ?').get(cid, e.id);
+    if (!c) return false;
+    return !db.prepare(`SELECT 1 FROM acc_closings c JOIN acc_entries e ON e.id = c.entry_id WHERE c.company_id = ? AND c.entity_id = ? AND c.period_from = ? AND c.period_to = ? AND c.id <> ? AND e.status = 'rascunho'`)
+      .get(cid, c.entity_id, c.period_from, c.period_to, c.id);
+  }
+  return true;
+}
+const twoLines = (debitId, creditId, amount, memo) => [
+  { account_id: debitId, debit_cents: amount, credit_cents: 0, memo },
+  { account_id: creditId, debit_cents: 0, credit_cents: amount, memo },
+];
+const accLabel = (cid, id) => { const a = db.prepare('SELECT code, name FROM acc_accounts WHERE id = ? AND company_id = ?').get(id, cid); return a ? `${a.code} ${a.name}` : '?'; };
+
+// ---------- provisões ----------
+/** Recebíveis (a receber, em aberto) vencidos há mais de N dias no fim do mês, por CNPJ (fatura → CNPJ dela; senão o padrão). */
+function overdueReceivables(cid, entityId, period, days) {
+  const cutoff = new Date(Date.parse(`${monthEnd(period)}T00:00:00Z`) - days * 86400000).toISOString().slice(0, 10);
+  const defEnt = defaultEntityId(cid);
+  const rows = db.prepare(`SELECT f.id, f.amount_cents, f.due_date, (SELECT i.entity_id FROM invoices i WHERE i.fin_entry_id = f.id AND i.company_id = f.company_id LIMIT 1) AS inv_entity
+    FROM fin_entries f WHERE f.company_id = ? AND f.audience = 'cliente' AND f.status = 'aberto' AND f.due_date IS NOT NULL AND f.due_date < ?`).all(cid, cutoff);
+  const mine = rows.filter((r) => (r.inv_entity || defEnt) === entityId);
+  return { cutoff, count: mine.length, base_cents: mine.reduce((s, r) => s + Math.max(0, r.amount_cents), 0) };
+}
+function provisionProposals(cid, period, entityFilter, bases = {}) {
+  const items = [];
+  const models = db.prepare(`SELECT * FROM acc_provision_models WHERE company_id = ? AND active = 1 ${entityFilter ? 'AND entity_id = ?' : ''} ORDER BY entity_id, name`).all(cid, ...(entityFilter ? [entityFilter] : []));
+  const runOf = db.prepare('SELECT * FROM acc_provision_runs WHERE company_id = ? AND model_id = ? AND period = ? AND kind = ?');
+  for (const m of models) {
+    const head = { model_id: m.id, model_name: m.name, kind_label: PROVISION_KINDS[m.kind], entity_id: m.entity_id, period };
+    const closed = isClosed(cid, m.entity_id, `${period}-01`);
+    // 1) reversão da provisão do mês anterior (se o modelo pede)
+    if (m.reverse_next) {
+      const prev = runOf.get(cid, m.id, addMonths(period, -1), 'provisao');
+      if (prev && linkAlive(prev.entry_id)) {
+        const r = runOf.get(cid, m.id, period, 'reversao');
+        const base = { ...head, type: 'reversao', ref_run_id: prev.id, amount_cents: prev.amount_cents, date: `${period}-01`, history: `Reversão da provisão de ${brMonth(addMonths(period, -1))} — ${m.name}`.slice(0, 300) };
+        const lines = linesOf(prev.entry_id).map((l) => ({ account_id: l.account_id, debit_cents: l.credit_cents, credit_cents: l.debit_cents, memo: 'Reversão' }));
+        if (r && linkAlive(r.entry_id)) items.push({ ...base, status: 'ja_gerado', entry_id: r.entry_id });
+        else if (closed) items.push({ ...base, status: 'pendente', reason: 'Mês fechado para este CNPJ' });
+        else items.push({ ...base, status: 'novo', run_id: r?.id || null, lines: lines.map((l) => ({ ...l, account_label: accLabel(cid, l.account_id) })) });
+      }
+    }
+    // 2) provisão do mês
+    const r = runOf.get(cid, m.id, period, 'provisao');
+    const base = { ...head, type: 'provisao', date: monthEnd(period), history: `Provisão de ${brMonth(period)} — ${m.name}`.slice(0, 300), rate_ppm: m.rate_ppm, rate_pct: pctOf(m.rate_ppm) };
+    if (r && linkAlive(r.entry_id)) { items.push({ ...base, status: 'ja_gerado', entry_id: r.entry_id, base_cents: r.base_cents, amount_cents: r.amount_cents }); continue; }
+    const missing = modelMissing(m);
+    let baseCents = null; let detail = null;
+    if (m.kind === 'folha') {
+      baseCents = parseCents(bases?.[m.id] ?? bases?.[String(m.id)], { label: `Folha de ${m.name}` });
+      if (baseCents == null) missing.push('folha do mês (informe na geração)');
+      detail = 'Folha informada';
+    } else if (m.kind === 'recebiveis_vencidos' && m.overdue_days != null) {
+      const o = overdueReceivables(cid, m.entity_id, period, m.overdue_days);
+      baseCents = o.base_cents; detail = `${o.count} recebível(is) em aberto vencido(s) antes de ${brDate(o.cutoff)}`;
+    }
+    if (missing.length) { items.push({ ...base, status: 'pendente', reason: `Falta no modelo: ${missing.join(', ')}`, base_cents: baseCents, base_detail: detail }); continue; }
+    const amount = m.kind === 'valor_fixo' ? m.amount_cents : Math.round((baseCents * m.rate_ppm) / 1000000);
+    if (!amount) { items.push({ ...base, status: 'zero', reason: 'Valor calculado é zero: nada a provisionar', base_cents: baseCents, base_detail: detail, amount_cents: 0 }); continue; }
+    if (closed) { items.push({ ...base, status: 'pendente', reason: 'Mês fechado para este CNPJ', base_cents: baseCents, amount_cents: amount }); continue; }
+    const lines = twoLines(m.debit_account_id, m.credit_account_id, amount, m.name.slice(0, 200));
+    items.push({ ...base, status: 'novo', run_id: r?.id || null, base_cents: baseCents, base_detail: detail, amount_cents: amount, lines: lines.map((l) => ({ ...l, account_label: accLabel(cid, l.account_id) })) });
+  }
+  return items;
+}
+/**
+ * GERAR PROVISÕES DO MÊS: dry=1 mostra a prévia; sem dry cria os RASCUNHOS (data: último dia do mês; reversão:
+ * dia 1). Idempotente por modelo/mês: rascunho ou lançamento válido não é gerado de novo (descartado ou estornado
+ * libera). bases = { [model_id]: valor da folha do mês } para os modelos sobre a folha. Nada é lançado.
+ */
+export function generateProvisions(cid, actor, b = {}) {
+  const u = launcher(actor);
+  const period = periodArg(b.period, 'Mês');
+  if (period > periodOf(today())) throw fail('PERIODO_FUTURO', 'Não dá para gerar provisão de mês futuro');
+  const ent = b.entity_id ? entityRow(cid, b.entity_id).id : null;
+  const dry = truthy(b.dry);
+  const created = [];
+  const items = db.transaction(() => {
+    const list = provisionProposals(cid, period, ent, b.bases || {});
+    if (dry) return list;
+    for (const it of list.filter((x) => x.status === 'novo')) {
+      const total = it.lines.reduce((s, l) => s + l.debit_cents, 0);
+      const eid = insertEntry(cid, u.id, { entity_id: it.entity_id, date: it.date, history: it.history, doc_ref: `PROV-${period}-${it.model_id}`, origin: 'provisao', lines: it.lines, total });
+      const t = now();
+      if (it.run_id) db.prepare('UPDATE acc_provision_runs SET base_cents = ?, rate_ppm = ?, amount_cents = ?, entry_id = ?, ref_run_id = ?, updated_at = ? WHERE id = ?').run(it.base_cents ?? null, it.rate_ppm ?? null, total, eid, it.ref_run_id ?? null, t, it.run_id);
+      else db.prepare('INSERT INTO acc_provision_runs (company_id, model_id, entity_id, period, kind, ref_run_id, base_cents, rate_ppm, amount_cents, entry_id, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(cid, it.model_id, it.entity_id, period, it.type, it.ref_run_id ?? null, it.base_cents ?? null, it.rate_ppm ?? null, total, eid, u.id, t, t);
+      it.status = 'criado'; it.entry_id = eid; it.entry_code = code(db.prepare('SELECT number FROM acc_entries WHERE id = ?').pluck().get(eid));
+      created.push(eid);
+    }
+    audit(cid, who(u), 'contabil.provisoes_geradas', 'acc_entry', null, { periodo: period, entity_id: ent, criados: created.length });
+    return list;
+  })();
+  return { period, entity_id: ent, dry, created: created.length, ids: created, items, note: `Percentuais e valores são os informados pela empresa: ${P18}.` };
+}
+
+// ---------- depreciação dos veículos da frota ----------
+const tableHas = (t, col) => { try { return db.prepare(`PRAGMA table_info(${t})`).all().some((c) => c.name === col); } catch { return false; } };
+/** A frota tem valor e data de compra (rentabilidade, 037)? */
+const fleetReady = () => tableHas('fleet_vehicles', 'purchase_cents') && tableHas('fleet_vehicles', 'purchase_date');
+function vehicleEntity(cid, v, defEnt) {
+  if (v.unit_id && tableHas('units', 'entity_id')) {
+    const e = db.prepare('SELECT entity_id FROM units WHERE id = ? AND company_id = ?').pluck().get(v.unit_id, cid);
+    if (e) return e;
+  }
+  return defEnt;
+}
+/** Quota do mês: (compra − residual) ÷ vida útil; a última ajusta o arredondamento. 0 fora da vida útil. */
+export function vehicleQuota({ purchase_cents, purchase_date, life, residual_ppm, start }, period) {
+  if (!purchase_cents || !purchase_date || !life) return 0;
+  const first = start === 'mes_seguinte' ? addMonths(periodOf(purchase_date), 1) : periodOf(purchase_date);
+  const k = monthsDiff(first, period);
+  if (k < 0 || k >= life) return 0;
+  const depreciable = purchase_cents - Math.round((purchase_cents * (residual_ppm || 0)) / 1000000);
+  if (depreciable <= 0) return 0;
+  const monthly = Math.floor(depreciable / life);
+  return k === life - 1 ? depreciable - monthly * (life - 1) : monthly;
+}
+function vehicleProposals(cid, period, entityFilter) {
+  const st = settingsOf(cid);
+  const missing = [];
+  if (!st.veic_expense_account_id) missing.push('conta de despesa de depreciação');
+  if (!st.veic_accum_account_id) missing.push('conta de depreciação acumulada');
+  if (!st.veic_life_months) missing.push('vida útil (meses)');
+  if (st.veic_residual_ppm == null) missing.push('valor residual (%; pode ser 0)');
+  if (!st.veic_start) missing.push('início da depreciação');
+  const out = { ready: fleetReady(), missing, groups: [], pending: [], already: 0 };
+  if (!out.ready) return out;
+  const defEnt = defaultEntityId(cid);
+  const hasUnit = tableHas('fleet_vehicles', 'unit_id');
+  const vehicles = db.prepare(`SELECT id, plate, brand, model, status, purchase_cents, purchase_date${hasUnit ? ', unit_id' : ''} FROM fleet_vehicles WHERE company_id = ? ORDER BY plate`).all(cid);
+  const linkOf = db.prepare('SELECT * FROM acc_vehicle_depr WHERE company_id = ? AND vehicle_id = ? AND period = ?');
+  const groups = new Map();
+  for (const v of vehicles) {
+    const entity_id = vehicleEntity(cid, v, defEnt);
+    if (entityFilter && entity_id !== entityFilter) continue;
+    const base = { vehicle_id: v.id, plate: v.plate, description: [v.brand, v.model].filter(Boolean).join(' '), entity_id };
+    if (!v.purchase_cents || !v.purchase_date) { out.pending.push({ ...base, reason: 'Sem valor ou data de compra na Frota (aba Rentabilidade do carro)' }); continue; }
+    if (periodOf(v.purchase_date) > period) continue;
+    const link = linkOf.get(cid, v.id, period);
+    if (link && linkAlive(link.entry_id)) { out.already++; continue; }
+    if (missing.length) continue;
+    const amount = vehicleQuota({ purchase_cents: v.purchase_cents, purchase_date: v.purchase_date, life: st.veic_life_months, residual_ppm: st.veic_residual_ppm, start: st.veic_start }, period);
+    if (!amount) continue;
+    if (v.status === 'vendido') { out.pending.push({ ...base, amount_cents: amount, reason: 'Carro marcado como vendido e a Frota não guarda a data da venda: confira com o contador e lance à mão se for o caso' }); continue; }
+    if (!entity_id) { out.pending.push({ ...base, amount_cents: amount, reason: 'Sem empresa do grupo (CNPJ) padrão cadastrada' }); continue; }
+    if (isClosed(cid, entity_id, `${period}-01`)) { out.pending.push({ ...base, amount_cents: amount, reason: 'Mês fechado para este CNPJ' }); continue; }
+    const g = groups.get(entity_id) || { entity_id, items: [], total_cents: 0 };
+    g.items.push({ ...base, amount_cents: amount, link_id: link?.id || null });
+    g.total_cents += amount;
+    groups.set(entity_id, g);
+  }
+  out.groups = [...groups.values()].map((g) => {
+    const e = db.prepare('SELECT razao, fantasia, cnpj FROM legal_entities WHERE id = ?').get(g.entity_id);
+    return { ...g, entity_name: e ? entityName(e) : null, lines: twoLines(st.veic_expense_account_id, st.veic_accum_account_id, g.total_cents, 'Depreciação de veículos').map((l) => ({ ...l, account_label: accLabel(cid, l.account_id) })) };
+  });
+  return out;
+}
+/**
+ * DEPRECIAÇÃO DOS VEÍCULOS DA FROTA (valor e data de compra da Frota; vida útil, residual, início e contas nos
+ * ajustes do fechamento, escolhidos pela empresa). Um RASCUNHO por CNPJ e mês (D despesa / C depreciação
+ * acumulada). Idempotente por carro e mês. Bens não veiculares: módulo Patrimônio.
+ */
+export function generateVehicleDepreciation(cid, actor, b = {}) {
+  const u = launcher(actor);
+  const period = periodArg(b.period, 'Mês');
+  if (period > periodOf(today())) throw fail('PERIODO_FUTURO', 'Não dá para gerar depreciação de mês futuro');
+  const ent = b.entity_id ? entityRow(cid, b.entity_id).id : null;
+  const dry = truthy(b.dry);
+  const created = [];
+  const r = db.transaction(() => {
+    const p = vehicleProposals(cid, period, ent);
+    if (dry || !p.ready || p.missing.length) return p;
+    for (const g of p.groups) {
+      const eid = insertEntry(cid, u.id, {
+        entity_id: g.entity_id, date: monthEnd(period), origin: 'depreciacao', lines: g.lines, total: g.total_cents, doc_ref: `VEIC-DEP-${period}`,
+        history: `Depreciação de ${brMonth(period)} — veículos da frota (${g.items.length}: ${g.items.map((i) => i.plate).join(', ')})`.slice(0, 300),
+      });
+      const t = now();
+      for (const it of g.items) {
+        if (it.link_id) db.prepare('UPDATE acc_vehicle_depr SET entity_id = ?, amount_cents = ?, entry_id = ?, updated_at = ? WHERE id = ?').run(g.entity_id, it.amount_cents, eid, t, it.link_id);
+        else db.prepare('INSERT INTO acc_vehicle_depr (company_id, vehicle_id, period, entity_id, amount_cents, entry_id, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(cid, it.vehicle_id, period, g.entity_id, it.amount_cents, eid, u.id, t, t);
+      }
+      g.entry_id = eid; created.push(eid);
+    }
+    audit(cid, who(u), 'contabil.depreciacao_veiculos_gerada', 'acc_entry', null, { periodo: period, entity_id: ent, criados: created.length });
+    return p;
+  })();
+  return { period, entity_id: ent, dry, created: created.length, ids: created, ready: r.ready, missing: r.missing, groups: r.groups, pending: r.pending, already: r.already, note: `Vida útil, residual e início são os informados pela empresa: ${P18}.` };
+}
+
+// ---------- encerramento do resultado ----------
+/** Saldos (D−C) das contas de resultado no intervalo, só lançados (inclui encerramentos anteriores). */
+function resultBalances(cid, entityId, from, to) {
+  return db.prepare(`SELECT a.id AS account_id, a.code, a.name, a.type, a.active, SUM(l.debit_cents - l.credit_cents) AS bal
+    FROM acc_lines l JOIN acc_entries e ON e.id = l.entry_id JOIN acc_accounts a ON a.id = l.account_id
+    WHERE e.company_id = ? AND e.entity_id = ? AND e.status = 'lancado' AND l.removed_at IS NULL AND e.date BETWEEN ? AND ? AND a.type IN ('receita','custo','despesa')
+    GROUP BY a.id HAVING bal <> 0`).all(cid, entityId, from, to).sort((x, y) => codeSort(x.code, y.code));
+}
+/** Partidas do zeramento: cada conta de resultado contra a conta de apuração. */
+function closingLinesFor(balances, apuracaoId) {
+  const lines = balances.map((r) => ({ account_id: r.account_id, debit_cents: r.bal < 0 ? -r.bal : 0, credit_cents: r.bal > 0 ? r.bal : 0, memo: 'Encerramento do resultado' }));
+  const net = balances.reduce((s, r) => s + r.bal, 0); // > 0: prejuízo (débitos maiores); < 0: lucro
+  if (net) lines.push({ account_id: apuracaoId, debit_cents: net > 0 ? net : 0, credit_cents: net < 0 ? -net : 0, memo: net < 0 ? 'Lucro do período' : 'Prejuízo do período' });
+  return { lines, result_cents: -net };
+}
+const lineKey = (lines) => lines.map((l) => `${l.account_id}:${l.debit_cents - l.credit_cents}`).sort().join('|');
+const rangeDates = (pf, pt) => ({ from: `${pf}-01`, to: monthEnd(pt) });
+function closingsOf(cid, entityId, pf, pt) {
+  return db.prepare(`SELECT c.*, e.status AS entry_status, e.reversed_at, e.number FROM acc_closings c JOIN acc_entries e ON e.id = c.entry_id
+    WHERE c.company_id = ? AND c.entity_id = ? AND c.period_from = ? AND c.period_to = ? ORDER BY c.id`).all(cid, entityId, pf, pt);
+}
+/** Confere, na hora de lançar, que o rascunho de encerramento ainda zera o resultado (nada mudou desde a geração). */
+function beforePostClosing(cid, e, lines) {
+  const c = db.prepare('SELECT * FROM acc_closings WHERE company_id = ? AND entry_id = ?').get(cid, e.id);
+  if (!c) return null;
+  const { from, to } = rangeDates(c.period_from, c.period_to);
+  const fresh = closingLinesFor(resultBalances(cid, c.entity_id, from, to), c.apuracao_account_id);
+  if (lineKey(fresh.lines) !== lineKey(lines)) throw fail('RESULTADO_MUDOU', 'O resultado do período mudou depois que este rascunho de encerramento foi gerado: gere o encerramento de novo (o rascunho é recalculado) antes de lançar');
+  return c;
+}
+/** Bloqueia (fecha) os meses do encerramento que ainda estão abertos. Mês com rascunho pendente ou futuro fica de fora. */
+function lockClosingMonths(cid, u, c) {
+  const done = []; const skipped = [];
+  const t = now();
+  for (let p = c.period_from; p <= c.period_to; p = addMonths(p, 1)) {
+    if (p > periodOf(today())) { skipped.push({ period: p, reason: 'mês futuro' }); continue; }
+    const cur = db.prepare('SELECT * FROM acc_periods WHERE company_id = ? AND entity_id = ? AND period = ?').get(cid, c.entity_id, p);
+    if (cur?.status === 'fechado') continue;
+    const drafts = db.prepare("SELECT COUNT(*) FROM acc_entries WHERE company_id = ? AND entity_id = ? AND status = 'rascunho' AND substr(date, 1, 7) = ?").pluck().get(cid, c.entity_id, p);
+    if (drafts) { skipped.push({ period: p, reason: `${drafts} rascunho(s) pendente(s)` }); continue; }
+    if (cur) db.prepare("UPDATE acc_periods SET status = 'fechado', closed_by = ?, closed_at = ? WHERE id = ?").run(u.id, t, cur.id);
+    else db.prepare("INSERT INTO acc_periods (company_id, entity_id, period, status, closed_by, closed_at) VALUES (?, ?, ?, 'fechado', ?, ?)").run(cid, c.entity_id, p, u.id, t);
+    db.prepare("INSERT INTO acc_period_log (company_id, entity_id, period, action, reason, user_id, at) VALUES (?, ?, ?, 'fechado', ?, ?, ?)").run(cid, c.entity_id, p, `Bloqueado pelo encerramento do resultado ${brMonth(c.period_from)} a ${brMonth(c.period_to)}`, u.id, t);
+    done.push(p);
+  }
+  if (!skipped.length) db.prepare('UPDATE acc_closings SET locked_at = ?, locked_by = ?, updated_at = ? WHERE id = ?').run(t, u.id, t, c.id);
+  audit(cid, who(u), 'contabil.encerramento_bloqueio', 'acc_closing', c.id, { meses: done, fora: skipped });
+  return { locked: done, skipped };
+}
+/**
+ * ENCERRAMENTO DO RESULTADO de um período (from..to em AAAA-MM; um mês ou o exercício): apura receitas, custos e
+ * despesas (DRE) e gera o RASCUNHO que zera as contas de resultado contra a conta de apuração/lucros ou prejuízos
+ * escolhida pela empresa. Idempotente: com o resultado já zerado, nada é gerado; com rascunho aberto, ele é
+ * recalculado (nunca duplica). bloquear=1: ao LANÇAR o rascunho, os meses são fechados (precisa de "Contabilidade:
+ * fechar"; reabrir continua só com o administrador, com motivo). dry=1 só mostra a prévia.
+ */
+export function generateClosing(cid, actor, b = {}) {
+  const u = launcher(actor);
+  const ent = entityRow(cid, b.entity_id);
+  const pf = periodArg(b.from || b.period, 'Mês inicial');
+  const pt = periodArg(b.to || b.period || b.from, 'Mês final');
+  if (pt < pf) throw fail('PERIODO_INVALIDO', 'O mês final é antes do inicial');
+  if (pt > periodOf(today())) throw fail('PERIODO_FUTURO', 'Não dá para encerrar um mês que ainda não começou');
+  const dry = truthy(b.dry);
+  const lock = truthy(b.bloquear);
+  const st = settingsOf(cid);
+  let apuracaoId = st.apuracao_account_id;
+  if (b.account_id !== undefined && b.account_id !== '') apuracaoId = resultAccountRef(cid, b.account_id, 'Conta de apuração', { allowResult: false });
+  const { from, to } = rangeDates(pf, pt);
+  const dreR = dreData(cid, { from, to, entity_id: ent.id });
+  const balances = resultBalances(cid, ent.id, from, to);
+  const list = closingsOf(cid, ent.id, pf, pt);
+  const draft = list.find((c) => c.entry_status === 'rascunho');
+  const posted = list.filter((c) => c.entry_status === 'lancado' && !c.reversed_at);
+  const otherDrafts = db.prepare("SELECT COUNT(*) FROM acc_entries WHERE company_id = ? AND entity_id = ? AND status = 'rascunho' AND origin <> 'encerramento' AND date BETWEEN ? AND ?").pluck().get(cid, ent.id, from, to);
+  const closedMonths = db.prepare("SELECT period FROM acc_periods WHERE company_id = ? AND entity_id = ? AND status = 'fechado' AND period BETWEEN ? AND ?").pluck().all(cid, ent.id, pf, pt);
+  const out = {
+    entity: { id: ent.id, name: entityName(ent) }, from: pf, to: pt, date: to, dry, bloquear: lock,
+    dre: { receitas_cents: dreR.receitas_cents, custos_cents: dreR.custos_cents, despesas_cents: dreR.despesas_cents, resultado_cents: dreR.resultado_cents },
+    apuracao_account: apuracaoId ? { id: apuracaoId, label: accLabel(cid, apuracaoId) } : null,
+    already_closed: posted.map((c) => ({ id: c.id, entry_id: c.entry_id, code: code(c.number), result_cents: c.result_cents })),
+    draft: draft ? { id: draft.id, entry_id: draft.entry_id, code: code(draft.number) } : null,
+    status: null, lines: [], result_cents: 0, warnings: [], created: false, updated: false,
+  };
+  if (!balances.length) {
+    out.status = otherDrafts ? 'pendente' : posted.length ? 'encerrado' : 'sem_resultado';
+    if (otherDrafts) out.warnings.push(`Há ${otherDrafts} rascunho(s) no período: lance ou descarte antes de encerrar (senão o resultado fica incompleto)`);
+    if (draft) out.warnings.push(`Há o rascunho ${code(draft.number)} de encerramento, mas o resultado já está zerado: descarte-o`);
+    return out;
+  }
+  const inactive = balances.filter((r) => !r.active);
+  if (!apuracaoId) { out.status = 'pendente'; out.warnings.push('Escolha a conta de apuração / lucros ou prejuízos (ajustes do fechamento)'); }
+  if (inactive.length) { out.status = 'pendente'; out.warnings.push(`Conta(s) de resultado inativa(s) com saldo: ${inactive.map((r) => r.code).join(', ')} — reative para encerrar`); }
+  if (otherDrafts) { out.status = 'pendente'; out.warnings.push(`Há ${otherDrafts} rascunho(s) no período: lance ou descarte antes de encerrar (senão o resultado fica incompleto)`); }
+  if (isClosed(cid, ent.id, to)) { out.status = 'pendente'; out.warnings.push(`O mês ${brMonth(pt)} está fechado para este CNPJ (o encerramento tem data ${brDate(to)})`); }
+  if (closedMonths.length && closedMonths.length < monthsDiff(pf, pt) + 1) out.warnings.push(`Meses já fechados no período: ${closedMonths.map(brMonth).join(', ')}`);
+  if (posted.length) out.warnings.push('Já existe encerramento lançado para este período, mas houve lançamentos depois: este é um encerramento complementar');
+  const calc = apuracaoId ? closingLinesFor(balances, apuracaoId) : closingLinesFor(balances, 0);
+  out.result_cents = calc.result_cents;
+  out.lines = calc.lines.map((l) => ({ ...l, account_label: l.account_id ? accLabel(cid, l.account_id) : '(conta de apuração a escolher)' }));
+  if (out.status === 'pendente') return out;
+  if (draft && lineKey(calc.lines) === lineKey(linesOf(draft.entry_id))) {
+    if (!dry && lock !== !!draft.lock_on_post) db.prepare('UPDATE acc_closings SET lock_on_post = ?, updated_at = ? WHERE id = ?').run(lock ? 1 : 0, now(), draft.id);
+    out.status = 'rascunho_existente'; return out;
+  }
+  out.status = draft ? 'recalcular' : 'novo';
+  if (dry) return out;
+  const total = calc.lines.reduce((s, l) => s + l.debit_cents, 0);
+  const history = `Encerramento do resultado ${pf === pt ? `de ${brMonth(pf)}` : `de ${brMonth(pf)} a ${brMonth(pt)}`} — ${calc.result_cents >= 0 ? 'lucro' : 'prejuízo'} de ${brl(Math.abs(calc.result_cents))}`.slice(0, 300);
+  db.transaction(() => {
+    const t = now();
+    if (draft) {
+      db.prepare('UPDATE acc_lines SET removed_at = ? WHERE entry_id = ? AND removed_at IS NULL').run(t, draft.entry_id);
+      const ins = db.prepare('INSERT INTO acc_lines (company_id, entry_id, position, account_id, debit_cents, credit_cents, memo) VALUES (?, ?, ?, ?, ?, ?, ?)');
+      calc.lines.forEach((l, i) => ins.run(cid, draft.entry_id, i + 1, l.account_id, l.debit_cents, l.credit_cents, l.memo));
+      db.prepare('UPDATE acc_entries SET total_cents = ?, history = ?, updated_at = ? WHERE id = ?').run(total, history, t, draft.entry_id);
+      db.prepare('UPDATE acc_closings SET apuracao_account_id = ?, result_cents = ?, lock_on_post = ?, updated_at = ? WHERE id = ?').run(apuracaoId, calc.result_cents, lock ? 1 : 0, t, draft.id);
+      audit(cid, who(u), 'contabil.encerramento_recalculado', 'acc_entry', draft.entry_id, { de: pf, ate: pt, resultado_cents: calc.result_cents });
+      out.updated = true; out.entry_id = draft.entry_id;
+    } else {
+      const eid = insertEntry(cid, u.id, { entity_id: ent.id, date: to, history, doc_ref: `ENC-${pf}${pf === pt ? '' : `-${pt}`}`, origin: 'encerramento', lines: calc.lines, total });
+      const id = Number(db.prepare('INSERT INTO acc_closings (company_id, entity_id, period_from, period_to, apuracao_account_id, result_cents, entry_id, lock_on_post, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(cid, ent.id, pf, pt, apuracaoId, calc.result_cents, eid, lock ? 1 : 0, u.id, t, t).lastInsertRowid);
+      audit(cid, who(u), 'contabil.encerramento_gerado', 'acc_closing', id, { de: pf, ate: pt, resultado_cents: calc.result_cents, entry_id: eid, bloquear: lock });
+      out.created = true; out.entry_id = eid; out.closing_id = id;
+    }
+  })();
+  out.entry_code = code(db.prepare('SELECT number FROM acc_entries WHERE id = ?').pluck().get(out.entry_id));
+  return out;
+}
+/** Bloqueia os meses de um encerramento já LANÇADO (quem tem "Contabilidade: fechar"). */
+export function lockClosing(cid, actor, id) {
+  const u = closer(actor);
+  const c = db.prepare('SELECT * FROM acc_closings WHERE id = ? AND company_id = ?').get(Number(id), cid);
+  if (!c) throw fail('NAO_ENCONTRADO', 'Encerramento não encontrado', 404);
+  const e = entryStatus(c.entry_id);
+  if (e?.status !== 'lancado' || e.reversed_at) throw fail('NAO_LANCADO', 'Lance o rascunho do encerramento antes de bloquear o período');
+  return db.transaction(() => lockClosingMonths(cid, u, c))();
+}
+
+// ---------- visão do fechamento do mês ----------
+/** Status por mês (últimos 12 até o atual) de um CNPJ + ajustes, modelos, veículos e encerramentos. */
+export function closingOverview(cid, actor, { entity_id = '', months = '' } = {}) {
+  const u = viewer(actor);
+  const ent = entityRow(cid, entity_id, { required: false });
+  const st = settingsOf(cid);
+  const base = {
+    settings: st, provision_kinds: PROVISION_KINDS, vehicle_start: VEHICLE_START, settings_labels: CLOSING_SETTINGS, note: P18,
+    can_post: can(actor, 'contabil.lancar'), can_close: can(actor, 'contabil.fechar'), is_admin: isAdmin(u),
+  };
+  if (!ent) return { ...base, entity: null, months: [], models: [], closings: [], vehicles: { ready: fleetReady() } };
+  const n = Math.min(Math.max(Number(months) || 12, 1), 36);
+  const cur = periodOf(today());
+  const closings = db.prepare(`SELECT c.*, e.status AS entry_status, e.reversed_at, e.number FROM acc_closings c JOIN acc_entries e ON e.id = c.entry_id
+    WHERE c.company_id = ? AND c.entity_id = ? ORDER BY c.id DESC LIMIT 60`).all(cid, ent.id);
+  const residualCache = new Map();
+  const residual = (pf, pt) => { const k = `${pf}|${pt}`; if (!residualCache.has(k)) { const { from, to } = rangeDates(pf, pt); residualCache.set(k, resultBalances(cid, ent.id, from, to).length); } return residualCache.get(k); };
+  const activeModels = db.prepare('SELECT COUNT(*) FROM acc_provision_models WHERE company_id = ? AND entity_id = ? AND active = 1').pluck().get(cid, ent.id);
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const p = addMonths(cur, -i);
+    const { from, to } = rangeDates(p, p);
+    const covering = closings.filter((c) => c.period_from <= p && c.period_to >= p);
+    const postedOk = covering.some((c) => c.entry_status === 'lancado' && !c.reversed_at && !residual(c.period_from, c.period_to));
+    const postedStale = covering.some((c) => c.entry_status === 'lancado' && !c.reversed_at && residual(c.period_from, c.period_to));
+    const hasDraft = covering.some((c) => c.entry_status === 'rascunho');
+    const period = db.prepare('SELECT status FROM acc_periods WHERE company_id = ? AND entity_id = ? AND period = ?').pluck().get(cid, ent.id, p);
+    const runs = db.prepare(`SELECT COUNT(*) FROM acc_provision_runs r JOIN acc_entries e ON e.id = r.entry_id WHERE r.company_id = ? AND r.entity_id = ? AND r.period = ? AND r.kind = 'provisao' AND (e.status = 'rascunho' OR (e.status = 'lancado' AND e.reversed_at IS NULL))`).pluck().get(cid, ent.id, p);
+    const veic = db.prepare(`SELECT COUNT(*) FROM acc_vehicle_depr v JOIN acc_entries e ON e.id = v.entry_id WHERE v.company_id = ? AND v.entity_id = ? AND v.period = ? AND (e.status = 'rascunho' OR (e.status = 'lancado' AND e.reversed_at IS NULL))`).pluck().get(cid, ent.id, p);
+    const drafts = db.prepare("SELECT COUNT(*) FROM acc_entries WHERE company_id = ? AND entity_id = ? AND status = 'rascunho' AND date BETWEEN ? AND ?").pluck().get(cid, ent.id, from, to);
+    const enc = postedStale ? 'movimento_posterior' : postedOk ? 'encerrado' : hasDraft ? 'rascunho' : 'aberto';
+    out.push({
+      period: p, bloqueado: period === 'fechado', reaberto: period === 'reaberto', encerramento: enc,
+      encerramento_label: { encerrado: 'Encerrado', movimento_posterior: 'Encerrado, com lançamento depois', rascunho: 'Encerramento em rascunho', aberto: 'Aberto' }[enc],
+      provisoes_geradas: runs, provisoes_modelos: activeModels, veiculos_depreciados: veic, rascunhos: drafts,
+    });
+  }
+  let vehicles = { ready: fleetReady() };
+  if (vehicles.ready) {
+    const v = db.prepare(`SELECT COUNT(*) AS total, SUM(purchase_cents > 0 AND purchase_date IS NOT NULL) AS com_dados, SUM(status = 'vendido') AS vendidos FROM fleet_vehicles WHERE company_id = ?`).get(cid);
+    vehicles = { ready: true, total: v.total || 0, com_dados: v.com_dados || 0, vendidos: v.vendidos || 0 };
+  }
+  return {
+    ...base, entity: { id: ent.id, name: entityName(ent) }, months: out, vehicles,
+    models: listProvisionModels(cid, actor, { entity_id: ent.id }),
+    closings: closings.slice(0, 20).map((c) => ({
+      id: c.id, from: c.period_from, to: c.period_to, entry_id: c.entry_id, code: code(c.number), result_cents: c.result_cents, lock_on_post: !!c.lock_on_post, locked_at: c.locked_at,
+      status: c.reversed_at ? 'estornado' : c.entry_status, status_label: c.reversed_at ? 'Estornado' : STATUS[c.entry_status],
+    })),
+  };
+}
+
 // ========================================================================== RESUMO, META E ROTAS
 /** Contadores para o Painel (sem checar permissão: uso interno). */
 export function companySummary(cid) {
@@ -1146,5 +1781,15 @@ export function contabilRouter({ auth }) {
   r.get('/razao', auth, wrap((req) => razao(cid(req), actor(req), qs(req))));
   r.get('/relatorios/:kind.:fmt', auth, file((req) => reportFile(cid(req), actor(req), req.params.kind, req.params.fmt, qs(req))));
   r.get('/exportar/lancamentos.:fmt', auth, file((req) => exportEntries(cid(req), actor(req), qs(req), req.params.fmt === 'xlsx' ? 'xlsx' : 'csv')));
+  // fechamento do mês: depreciação dos veículos, provisões e encerramento do resultado (tudo rascunho)
+  r.get('/fechamento', auth, wrap((req) => closingOverview(cid(req), actor(req), qs(req))));
+  r.put('/fechamento/ajustes', auth, wrap((req) => saveClosingSettings(cid(req), actor(req), b(req))));
+  r.get('/fechamento/provisoes/modelos', auth, wrap((req) => ({ list: listProvisionModels(cid(req), actor(req), qs(req)) })));
+  r.post('/fechamento/provisoes/modelos', auth, wrap((req) => createProvisionModel(cid(req), actor(req), b(req))));
+  r.put('/fechamento/provisoes/modelos/:id', auth, wrap((req) => updateProvisionModel(cid(req), actor(req), req.params.id, b(req))));
+  r.post('/fechamento/provisoes/gerar', auth, wrap((req) => generateProvisions(cid(req), actor(req), b(req))));
+  r.post('/fechamento/depreciacao-veiculos/gerar', auth, wrap((req) => generateVehicleDepreciation(cid(req), actor(req), b(req))));
+  r.post('/fechamento/encerramento/gerar', auth, wrap((req) => generateClosing(cid(req), actor(req), b(req))));
+  r.post('/fechamento/encerramento/:id/bloquear', auth, wrap((req) => lockClosing(cid(req), actor(req), req.params.id)));
   return r;
 }

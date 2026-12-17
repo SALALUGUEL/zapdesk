@@ -43,6 +43,7 @@ import { DEADLINE_STATUS, code as jurCode } from './juridico.js';
 import { INVOICE_STATUS } from './faturamento.js';
 import './frota/combustivel.js';                                   // fleet_fuelings, fleet_tolls (054)
 import './empresas.js';                                            // legal_entities, units (042)
+import { checkAlcada } from './alcadas.js';                          // 067: alçadas de aprovação (sem regra = como antes)
 
 migration('055_orcamento_bi', (d) => {
   d.exec(`
@@ -415,6 +416,9 @@ export function approveBudget(cid, actor, id, b = {}) {
   if (b.confirm_total_cents === undefined || b.confirm_total_cents === '' || Number(b.confirm_total_cents) !== tot.total_cents) {
     throw fail('TOTAL_DIVERGENTE', 'O orçamento mudou desde que você abriu: confira os valores e aprove de novo', 409);
   }
+  // Governança (067): alçada de aprovação. Sem regra cadastrada, passa direto (como antes).
+  const alc = checkAlcada(cid, 'orcamento', tot.total_cents, actor, { requesterId: cur.created_by, refId: cur.id, comentario: b.note });
+  if (!alc.concluida) return { ...budgetDetail(cid, actor, cur.id), alcada: alc };
   const t = now();
   db.transaction(() => {
     const prev = db.prepare("SELECT id FROM budgets WHERE company_id = ? AND year = ? AND IFNULL(entity_id, 0) = ? AND status = 'aprovado' AND id != ?").pluck().all(cid, cur.year, cur.entity_id || 0, cur.id);
@@ -425,7 +429,7 @@ export function approveBudget(cid, actor, id, b = {}) {
     db.prepare("UPDATE budgets SET status = 'aprovado', approved_by = ?, approved_at = ?, approved_total_cents = ?, updated_at = ? WHERE id = ?").run(u.id, t, tot.total_cents, t, cur.id);
   })();
   audit(cid, who(u), 'orcamento.aprovado', 'budget', cur.id, { ano: cur.year, versao: cur.version, ...tot });
-  return budgetDetail(cid, actor, cur.id);
+  return alc.regra ? { ...budgetDetail(cid, actor, cur.id), alcada: alc } : budgetDetail(cid, actor, cur.id);
 }
 /** REVISÃO: nova versão (rascunho) copiando a aprovada (ou a substituída). A aprovada continua valendo até a revisão ser aprovada. */
 export function reviseBudget(cid, actor, id, b = {}) {

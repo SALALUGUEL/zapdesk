@@ -1,8 +1,8 @@
 # 📒 Contabilidade gerencial
 
-Missão M15. O módulo fica no botão **📒 Contabilidade** da barra lateral, que só aparece para quem tem permissão da Contabilidade. Código: `src/contabilidade.js` (migração `052_contabilidade`). Tela: `public/contabilidade.js`. Testes: `test/contabilidade.test.js`.
+Missão M15. O módulo fica no botão **📒 Contabilidade** da barra lateral, que só aparece para quem tem permissão da Contabilidade. Código: `src/contabilidade.js` (migrações `052_contabilidade` e `068_contabilidade_provisoes_encerramento`). Tela: `public/contabilidade.js`. Testes: `test/contabilidade.test.js` e `test/contabilidade-encerramento.test.js` (fechamento do mês).
 
-A janela tem seis abas: **📝 Lançamentos**, **⚙️ Gerar do Financeiro** (com o de-para), **🗂️ Plano de contas**, **⚖️ Balancete** (com o razão), **📈 DRE** e **🔒 Fechamento** (com a exportação ao contador).
+A janela tem seis abas: **📝 Lançamentos**, **⚙️ Gerar do Financeiro** (com o de-para), **🗂️ Plano de contas**, **⚖️ Balancete** (com o razão), **📈 DRE** e **🔒 Fechamento** (com o **🗓️ Fechamento do mês** — depreciação, provisões e encerramento do resultado —, o bloqueio do mês e a exportação ao contador).
 
 **É contabilidade gerencial.** O sistema organiza os números e gera arquivos para o contador. Ele **não substitui o contador** e **não transmite nada**: não gera nem envia SPED, ECD ou ECF e não apura tributos. O plano de contas oficial e o layout de exportação dependem do contador (pendência **P-18**).
 
@@ -22,8 +22,8 @@ A janela tem seis abas: **📝 Lançamentos**, **⚙️ Gerar do Financeiro** (c
 | Permissão | O que libera | Coluna em Ajustes › Usuários |
 |---|---|---|
 | `contabil.ver` | Ver o plano de contas, os lançamentos, o de-para, a prévia da geração, o balancete, a DRE, o razão e o fechamento. Baixar relatórios e a exportação ao contador | **Contabilidade (ver)** |
-| `contabil.lancar` | Criar, editar, lançar (um a um ou em lote), descartar e estornar lançamentos. Gerar rascunhos do Financeiro. Mexer no plano de contas (incluindo o sugerido e a importação) e no de-para | **Contabilidade (lançar)** |
-| `contabil.fechar` | Fechar o mês contábil de cada CNPJ | **Fecha mês contábil** |
+| `contabil.lancar` | Criar, editar, lançar (um a um ou em lote), descartar e estornar lançamentos. Gerar rascunhos do Financeiro. Mexer no plano de contas (incluindo o sugerido e a importação) e no de-para. No fechamento do mês: ajustes, modelos de provisão e gerar os rascunhos de depreciação dos veículos, provisões e encerramento do resultado | **Contabilidade (lançar)** |
+| `contabil.fechar` | Fechar o mês contábil de cada CNPJ (inclusive o bloqueio dos meses de um encerramento lançado) | **Fecha mês contábil** |
 | (administrador) | Reabrir um mês fechado, com motivo | — |
 
 - As três permissões são **só de pessoas** (`HUMAN_ONLY`). O Lion não recebe nenhuma delas.
@@ -146,6 +146,41 @@ Cada linha liga uma origem a uma conta analítica. Sem regra, o item fica penden
 - **Reabrir:** só o administrador, com motivo de pelo menos 10 letras. Cada fechamento e cada reabertura ficam no histórico (`acc_period_log`) e na auditoria.
 - O Painel mostra o último mês fechado.
 
+### 🗓️ Fechamento do mês (depreciação, provisões e encerramento do resultado)
+
+Fica no alto da aba 🔒 Fechamento, para o CNPJ e o mês escolhidos. Tudo vira **rascunho** (nada é lançado sozinho): uma pessoa revisa e lança na aba 📝 Lançamentos. **Nenhum percentual, vida útil, residual ou regra fiscal vem pré-preenchido**: a empresa informa, e cada número deve ser **conferido com o contador (P-18)**. Quem gera precisa de `contabil.lancar`; o Lion não gera nada.
+
+O quadro mostra os últimos 12 meses com: carros depreciados, provisões geradas/modelos ativos, situação do encerramento (Aberto, Encerramento em rascunho, Encerrado, Encerrado com lançamento depois), bloqueio (Aberto, 🔒, Reaberto) e rascunhos pendentes.
+
+**Depreciação**
+
+- **Bens não veiculares** (móveis, equipamentos, informática): continuam no módulo 🏷️ Patrimônio › Depreciação (o botão abre direto), que gera o rascunho mensal por CNPJ.
+- **Veículos da frota:** usa o **valor e a data de compra** que a Frota já guarda (carro › Rentabilidade). Nos ajustes do fechamento a empresa escolhe: conta de despesa/custo de depreciação, conta de depreciação acumulada (patrimonial), **vida útil em meses**, **residual em % do valor de compra** (pode ser 0) e se começa **no mês da compra** ou **no mês seguinte**. Sem esses ajustes nada é gerado.
+  - Quota do mês = (compra − residual) ÷ vida útil; a última parcela ajusta o arredondamento; fora da vida útil é zero.
+  - Um rascunho **por CNPJ e mês** (D despesa / C depreciação acumulada). O CNPJ do carro é o da unidade dele; sem unidade, o CNPJ padrão.
+  - **Idempotente por carro e mês** (`acc_vehicle_depr`). Rascunho descartado ou lançamento estornado libera a geração de novo.
+  - Pendentes (não geram): carro sem valor/data de compra; carro **vendido** (a Frota não guarda a data da venda — confira com o contador e lance à mão se for o caso); mês fechado.
+  - Só gera o mês escolhido: meses anteriores (saldo de depreciação acumulada antes de começar a usar o sistema) são gerados mês a mês ou lançados à mão com o contador.
+
+**Provisões do mês (modelos configuráveis)**
+
+- Cada modelo é de um CNPJ e tem nome, tipo, conta de débito e de crédito, e (conforme o tipo) percentual, valor fixo ou dias de atraso — **todos vazios ao criar**. Há um campo livre de referência (lei/norma), exibido com "conferir com o contador (P-18)".
+- Tipos:
+  - **Percentual sobre a folha do mês** (ex.: férias e 13º): a folha do mês é **informada na geração** (não vem do RH).
+  - **Percentual sobre recebíveis vencidos há mais de N dias** (ex.: devedores duvidosos): soma das cobranças a receber **em aberto** do Financeiro com vencimento anterior a (último dia do mês − N dias). O CNPJ é o da fatura ligada; sem fatura, o CNPJ padrão.
+  - **Valor fixo mensal** (outras provisões).
+- **Reverter no mês seguinte** (opcional por modelo): ao gerar o mês M, cria também o rascunho de reversão da provisão de M−1 (dia 1º, partidas invertidas). Combinado com a provisão cheia do mês, mantém o saldo igual ao calculado.
+- Botão **"Gerar provisões do mês (prévia)"** → mostra base, percentual, valor, partidas e situação de cada modelo → **"Confirmar e gerar os rascunhos"**. Data: último dia do mês.
+- **Idempotente por modelo, mês e tipo** (provisão/reversão; `acc_provision_runs`). Modelo incompleto fica pendente dizendo o que falta. Descartar o rascunho libera gerar de novo (e o descartado não pode mais ser restaurado, para não duplicar).
+
+**Encerramento do resultado**
+
+- Período de um mês (De = Até) ou de vários (o exercício, de janeiro a dezembro). Apura receitas, custos e despesas pela DRE e propõe o rascunho que **zera cada conta de resultado** (receita, custo, despesa) contra a **conta de apuração / lucros ou prejuízos escolhida pela empresa** (precisa ser patrimonial; fica salva nos ajustes). Data: último dia do mês final.
+- **Prévia → confirmação.** Fica pendente (não gera) se: falta a conta de apuração; há rascunhos no período (lance ou descarte antes, senão o resultado fica incompleto); conta de resultado inativa com saldo; o mês final está fechado.
+- **Idempotente:** com o resultado já zerado, nada é gerado; se já existe o rascunho e algo mudou, o **mesmo rascunho é recalculado** (nunca duplica). Na hora de lançar, o sistema confere de novo: se o resultado mudou depois da geração, recusa (`RESULTADO_MUDOU`) e pede para gerar de novo. Lançamento lançado depois de um encerramento lançado gera um **encerramento complementar** só com a diferença.
+- A **DRE continua mostrando o resultado apurado** depois do encerramento (o lançamento de origem "Encerramento do resultado" fica fora da DRE, e por isso também da estimativa do Lucro Real no Fiscal e do realizado no Orçamento). O balancete e o razão mostram as contas de resultado zeradas e o resultado na conta de apuração.
+- **Bloqueio opcional:** marcando "bloquear os meses quando o encerramento for lançado", ao lançar o rascunho os meses do período são **fechados** (o mesmo fechamento por CNPJ acima), se quem lança tem `contabil.fechar`; senão, quem tem `contabil.fechar` usa **🔒 Bloquear meses** na lista de encerramentos. Mês com rascunho pendente ou futuro fica de fora (avisado). **Reabrir:** só o administrador, com motivo (histórico e auditoria), como qualquer mês fechado.
+
 ## Relatórios
 
 Todos os relatórios usam **só lançamentos lançados**. Podem ser por CNPJ ou de todas as empresas do grupo, que é uma soma simples, sem eliminar operações entre as empresas.
@@ -190,13 +225,30 @@ data;lancamento;cnpj;empresa;conta_codigo;conta_nome;conta_referencial;debito;cr
 | `acc_mappings` | De-para (chave → conta) |
 | `acc_periods` / `acc_period_log` | Meses fechados/reabertos por CNPJ e o histórico com motivo |
 
+Migração `068_contabilidade_provisoes_encerramento` (só adiciona):
+
+| Tabela | Conteúdo |
+|---|---|
+| `acc_settings` | Ajustes do fechamento por empresa: conta de apuração e, para os veículos, contas, vida útil, residual e início (vazios por padrão) |
+| `acc_provision_models` | Modelos de provisão (CNPJ, tipo, contas, percentual em partes por milhão, valor fixo, dias de atraso, reverter no mês seguinte, referência, ativo) |
+| `acc_provision_runs` | Provisão/reversão gerada por modelo e mês → rascunho (idempotência; base, percentual e valor usados) |
+| `acc_vehicle_depr` | Depreciação gerada por carro e mês → rascunho (idempotência) |
+| `acc_closings` | Encerramentos do resultado (CNPJ, mês inicial e final, conta de apuração, resultado, rascunho, bloquear ao lançar, quando foi bloqueado) |
+
+Origens novas em `acc_entries.origin`: `provisao`, `depreciacao` (veículos) e `encerramento`.
+
 ## API (`/api/contabil`, login obrigatório)
 
 `GET /meta`, `GET /resumo`, `GET|POST /contas`, `PUT /contas/:id`, `POST /contas/sugerido`, `POST /contas/importar` (`{csv, dry}`), `GET /contas/exportar.csv`, `GET|POST /lancamentos`, `GET|PUT /lancamentos/:id`, `POST /lancamentos/:id/lancar|descartar|restaurar|estornar`, `POST /lancamentos/lancar-lote` (`{ids}`), `GET|PUT /de-para`, `POST /gerar` (`{from, to, entity_id, dry}`), `GET /periodos`, `POST /periodos/fechar|reabrir`, `GET /balancete`, `GET /dre`, `GET /razao`, `GET /relatorios/{balancete|dre|razao}.{html|csv|xlsx}`, `GET /exportar/lancamentos.{csv|xlsx}`.
+
+Fechamento do mês: `GET /fechamento` (`?entity_id`), `PUT /fechamento/ajustes`, `GET|POST /fechamento/provisoes/modelos`, `PUT /fechamento/provisoes/modelos/:id`, `POST /fechamento/provisoes/gerar` (`{entity_id, period, bases: {id_do_modelo: valor_da_folha}, dry}`), `POST /fechamento/depreciacao-veiculos/gerar` (`{entity_id, period, dry}`), `POST /fechamento/encerramento/gerar` (`{entity_id, from, to, account_id, bloquear, dry}`), `POST /fechamento/encerramento/:id/bloquear`.
 
 ## Limitações conhecidas (para confirmar com o contador)
 
 - **Data de reconhecimento** das cobranças e pagamentos do Financeiro: hoje é a data do registro, porque o Financeiro não guarda a competência. As faturas usam a data de emissão.
 - **Diferença entre o valor cobrado e o pago** (juros, desconto) não é lançada automaticamente: fica no saldo de Clientes ou de Fornecedores, e quem quiser acerta com um lançamento manual.
-- **Depreciação, provisões, apuração de impostos e encerramento do resultado** não são automáticos. Por enquanto, são lançamentos manuais.
+- **Depreciação, provisões e encerramento do resultado** são gerados como rascunho (seção acima), mas os **números** (vida útil, residual, percentuais, dias, contas) são os informados pela empresa e precisam ser conferidos com o contador (P-18). Não há regra fiscal embutida.
+- **Veículos vendidos:** a Frota não guarda a data da venda, então a depreciação do carro vendido não é gerada (fica pendente) e a baixa do veículo (custo, depreciação acumulada, ganho/perda) é lançamento manual.
+- **Folha para provisões:** informada na geração; não vem do RH.
+- **Apuração de impostos** (IRPJ/CSLL, PIS/COFINS etc.) não é lançada automaticamente: lançamento manual (o Fiscal só estima).
 - **Consolidado do grupo** é uma soma simples, sem eliminar operações entre as empresas.
