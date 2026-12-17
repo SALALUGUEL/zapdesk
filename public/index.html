@@ -59,6 +59,7 @@
       <button class="rail-btn desk-only hidden" id="btnOrc" title="Orçamento e BI: orçamento anual por categoria e centro de custo, orçado × realizado e relatórios exportáveis de todos os módulos"><span class="ri">📊</span><span class="rl">Orçamento e BI</span><span class="rc hidden" id="orcBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnCmp" title="Compliance e riscos: matriz de riscos, políticas de retenção, incidentes de segurança/LGPD e verificação em duas etapas da equipe"><span class="ri">🛡️</span><span class="rl">Compliance</span><span class="rc hidden" id="cmpBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnInt" title="Central de integrações: status, credenciais (cofre) e logs de todas as integrações (WhatsApp, Dropbox, IA, e-mail, site… e as que aguardam pendências)"><span class="ri">🔌</span><span class="rl">Integrações</span><span class="rc hidden" id="intBadge"></span></button>
+      <button class="rail-btn desk-only" id="btnQual" title="Qualidade e treinamento: minhas trilhas, materiais, registros de capacitação, POPs e não conformidades"><span class="ri">🏅</span><span class="rl">Qualidade</span><span class="rc hidden" id="qualBadge"></span></button>
       <button class="rail-btn desk-only" id="btnTask" title="Tarefas da equipe: o que fazer, de quem é, até quando"><span class="ri">📋</span><span class="rl">Tarefas</span><span class="rc hidden" id="taskBadge"></span></button>
       <button class="rail-btn desk-only admin-only" id="btnBroadcast" title="Disparos: mensagens automáticas para todos os clientes (Feliz Natal, Ano Novo...)"><span class="ri">📣</span><span class="rl">Disparos</span></button>
       <div class="rail-spacer"></div>
@@ -1137,6 +1138,25 @@
     <div id="intLista" class="int-pane com-pane"></div>
     <div id="intLogs" class="int-pane com-pane hidden"></div>
   </dialog>
+  <dialog id="qualDlg" class="dlg com-dlg">
+    <header class="dlg-head"><strong>🏅 Qualidade e treinamento</strong><button class="icon" data-close>✕</button></header>
+    <nav class="tabs" id="qualTabs">
+      <button data-qualpane="qualMine" class="active">🧭 Minhas trilhas</button>
+      <button data-qualpane="qualMat">📚 Materiais</button>
+      <button data-qualpane="qualTrl" data-team class="hidden">🛤️ Trilhas</button>
+      <button data-qualpane="qualReg" data-team class="hidden">🎓 Registros</button>
+      <button data-qualpane="qualPop">📘 POPs</button>
+      <button data-qualpane="qualNc" data-team class="hidden">⚠️ Não conformidades</button>
+      <button data-qualpane="qualInd" data-team class="hidden">📈 Indicadores</button>
+    </nav>
+    <div id="qualMine" class="qual-pane com-pane"></div>
+    <div id="qualMat" class="qual-pane com-pane hidden"></div>
+    <div id="qualTrl" class="qual-pane com-pane hidden"></div>
+    <div id="qualReg" class="qual-pane com-pane hidden"></div>
+    <div id="qualPop" class="qual-pane com-pane hidden"></div>
+    <div id="qualNc" class="qual-pane com-pane hidden"></div>
+    <div id="qualInd" class="qual-pane com-pane hidden"></div>
+  </dialog>
   <dialog id="segDlg" class="dlg small">
     <header class="dlg-head"><strong>🔐 Segurança da sua conta</strong><button class="icon" data-close>✕</button></header>
     <div id="segBody" class="grid"></div>
@@ -1503,6 +1523,7 @@
   <script src="/compliance.js"></script>
   <script src="/integracoes.js"></script>
   <script src="/portais.js"></script>
+  <script src="/qualidade.js"></script>
   <script src="/flow-editor.js"></script>
 </body>
 </html>

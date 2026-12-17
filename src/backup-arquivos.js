@@ -42,6 +42,7 @@ export const FOLDERS = [
   { dir: 'rh', label: 'Documentos dos colaboradores (ASO, CNH, contratos) e anexos de atestados e afastamentos', cifrado: true },
   { dir: 'juridico', label: 'Peças, decisões, procurações e comprovantes dos processos do Jurídico', cifrado: true },
   { dir: 'portais', label: 'CNH dos motoristas enviadas pelos clientes de frota no site (Portais)', cifrado: true },
+  { dir: 'qualidade', label: 'Materiais de treinamento (PDF e vídeos), certificados de treinamentos externos e PDFs dos POPs (Qualidade)', cifrado: true },
   { dir: 'fiscal', label: 'Comprovantes das guias de tributos pagas (Fiscal)', cifrado: true },
   { dir: 'media', label: 'Fotos, áudios e documentos das conversas do WhatsApp', cifrado: false },
 ];
