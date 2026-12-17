@@ -70,6 +70,7 @@ import { orcamentoRouter } from './orcamento.js';
 import { precificacaoRouter } from './precificacao.js';
 import { complianceRouter } from './compliance.js';
 import { qualidadeRouter } from './qualidade.js';
+import { patrimonioRouter } from './patrimonio.js';
 import { licenciamentoRouter } from './licenciamento.js';
 import { integracoesRouter, setProbe as setIntegrationProbe, logIntegration } from './integracoes.js';
 import { loginSecondFactor } from './core/twofa.js';
@@ -935,6 +936,7 @@ setIntegrationProbe('canal_oficial', () => canalStatus());
 app.use('/api/integracoes', integracoesRouter({ auth }));
 app.use('/api/qualidade', qualidadeRouter({ auth }));
 app.use('/api/licenciamento', licenciamentoRouter({ auth }));
+app.use('/api/patrimonio', patrimonioRouter({ auth }));
 setTaskNotifier((ids, payload) => push.notifyUsers(ids, payload));
 /** Manda um arquivo (boleto, nota) no WhatsApp e registra na conversa. */
 const sendFileWa = (author) => async (jid, buffer, mime, name) => {
@@ -1429,6 +1431,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/integracoes.js"', `src="/integracoes.js?v=${BUILD}"`)
   .replace('src="/qualidade.js"', `src="/qualidade.js?v=${BUILD}"`)
   .replace('src="/licenciamento.js"', `src="/licenciamento.js?v=${BUILD}"`)
+  .replace('src="/patrimonio.js"', `src="/patrimonio.js?v=${BUILD}"`)
   .replace('src="/app.js"', `src="/app.js?v=${BUILD}"`);
 app.get(['/', '/index.html'], (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');

@@ -235,6 +235,8 @@ let sender = null;
 /** check(phone) → jid | null; send(jid, text) → envia e registra na conversa; optedOut(jid) → bool; connected() → bool;
  *  sendFile(jid, buffer, mime, name) → anexo (opcional; usado pelo lembrete de cobrança) */
 export function setSender(s) { sender = s; }
+/** O mesmo envio de WhatsApp, para ações humanas de outros módulos (ex.: enviar a fatura ao cliente). null = não configurado. */
+export const getSender = () => sender;
 
 let busy = false;
 /** Envia os avisos pendentes (no horário e com o WhatsApp conectado). force: ignora o horário (botão "enviar agora"). */

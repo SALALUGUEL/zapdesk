@@ -11,6 +11,9 @@ import { ValidationError, isoDate, isEmail } from './core/validate.js';
 import { PermissionError, requirePerm, can } from './core/permissions.js';
 import { entityById, listEntities, defaultEntity } from './empresas.js';
 import { createEntry, updateEntry, docOf, whoIs, cents, METHODS } from './financeiro.js';
+import { reverseMovement } from './caixa.js';               // estorno de baixa com conta (046)
+import { mailConfigured, sendMail } from './core/mailer.js';
+import { hasColumn } from './core/migrate.js';
 
 // ---------------------------------------------------------------------------
 // Faturamento (Missão M06).
@@ -27,6 +30,13 @@ import { createEntry, updateEntry, docOf, whoIs, cents, METHODS } from './financ
 // Ao emitir a fatura, o sistema pode criar a cobrança no Financeiro (aparece na Minha conta
 // do site); cancelar ou dar baixa na fatura acompanha a cobrança.
 // Só pessoas com faturamento.ver / faturamento.emitir. O Lion (IA) nunca emite nem cancela.
+// ESTORNO DE BAIXA (063): desfaz o "paga" com motivo. Nada é apagado: o recibo da baixa fica "estornado"
+// (o número continua dele), a fatura volta a "a receber", a cobrança do Financeiro volta a ficar em aberto e,
+// se a baixa tinha entrado numa conta do Caixa, a movimentação recebe o estorno (contrapartida) pelo próprio
+// Caixa. Lançamento contábil já feito aparece como divergência na Contabilidade (estorno por uma pessoa).
+// ENVIO AO CLIENTE (063): ação humana, por WhatsApp (o mesmo envio dos avisos) ou e-mail (SMTP do sistema),
+// com um link próprio e com validade para a página da fatura. Sem WhatsApp/e-mail configurado, nada é
+// enviado (e nada é registrado como enviado). Boleto/Pix continua fora (P-05).
 // Documentação: docs/FATURAMENTO.md
 // ---------------------------------------------------------------------------
 
@@ -105,8 +115,51 @@ migration('043_faturamento', (d) => {
   );`);
 });
 
+// Estorno de baixa e envio ao cliente (as tabelas antigas não mudam de forma; só ganham colunas).
+migration('063_faturamento_estorno_envio', (d) => {
+  if (!hasColumn('invoices', 'paid_receipt_id')) d.exec('ALTER TABLE invoices ADD COLUMN paid_receipt_id INTEGER');
+  if (!hasColumn('receipts', 'reversal_id')) d.exec('ALTER TABLE receipts ADD COLUMN reversal_id INTEGER');
+  d.exec(`
+  CREATE TABLE IF NOT EXISTS invoice_reversals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+    paid_at TEXT, paid_method TEXT, paid_by INTEGER,   -- a baixa que foi desfeita
+    reason TEXT NOT NULL,
+    receipts_json TEXT,                                -- ids dos recibos estornados
+    fin_entry_id INTEGER, fin_action TEXT,             -- reaberta | ja_aberta | sem_cobranca
+    movements_json TEXT,                               -- estornos criados no Caixa ([{original, estorno}])
+    user_id INTEGER NOT NULL, created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_invoice_reversals ON invoice_reversals(invoice_id);
+  CREATE TABLE IF NOT EXISTS invoice_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+    kind TEXT NOT NULL,                                -- envio | estorno
+    channel TEXT,                                      -- whatsapp | email
+    destination TEXT,                                  -- telefone ou e-mail usado (só a equipe vê)
+    ok INTEGER NOT NULL DEFAULT 1,
+    detail TEXT,
+    user_id INTEGER, created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_invoice_events ON invoice_events(invoice_id, created_at);
+  CREATE TABLE IF NOT EXISTS invoice_links (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+    token_hash TEXT NOT NULL UNIQUE,                   -- SHA-256 do token (o token em si não fica no banco)
+    expires_at INTEGER NOT NULL,
+    revoked_at INTEGER,
+    views INTEGER NOT NULL DEFAULT 0, last_view_at INTEGER,
+    created_by INTEGER, created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_invoice_links ON invoice_links(invoice_id);`);
+});
+
 export const INVOICE_STATUS = { emitida: 'Emitida (a receber)', paga: 'Paga', cancelada: 'Cancelada' };
-export const RECEIPT_STATUS = { emitido: 'Emitido', cancelado: 'Cancelado' };
+export const RECEIPT_STATUS = { emitido: 'Emitido', cancelado: 'Cancelado', estornado: 'Estornado (baixa desfeita)' };
+export const LINK_DAYS = 90;                // validade do link da fatura enviado ao cliente
 const DIR = path.join(DATA_DIR, 'faturamento');
 const MAX_FILE = 5 * 1024 * 1024;
 const MAX_ITEMS = 100;
@@ -454,7 +507,11 @@ export function invoiceDetail(cid, actor, id) {
   return {
     ...decorate(x),
     items: db.prepare('SELECT position, description, qty_milli, unit_cents, total_cents FROM invoice_items WHERE invoice_id = ? ORDER BY position').all(x.id),
-    receipts: db.prepare('SELECT id, number, amount_cents, paid_at, method, status, cancel_reason FROM receipts WHERE invoice_id = ? ORDER BY number').all(x.id),
+    receipts: db.prepare('SELECT id, number, amount_cents, paid_at, method, status, cancel_reason, reversal_id FROM receipts WHERE invoice_id = ? ORDER BY number').all(x.id),
+    reversals: db.prepare('SELECT r.id, r.paid_at, r.paid_method, r.reason, r.receipts_json, r.fin_entry_id, r.fin_action, r.movements_json, r.created_at, u.name AS user_name FROM invoice_reversals r LEFT JOIN users u ON u.id = r.user_id WHERE r.invoice_id = ? ORDER BY r.id').all(x.id)
+      .map((r) => ({ ...r, receipts: JSON.parse(r.receipts_json || '[]'), movements: JSON.parse(r.movements_json || '[]'), receipts_json: undefined, movements_json: undefined })),
+    history: invoiceHistory(cid, x.id),
+    links: db.prepare('SELECT id, expires_at, revoked_at, views, last_view_at, created_at FROM invoice_links WHERE invoice_id = ? ORDER BY id DESC LIMIT 20').all(x.id),
     nfs: db.prepare('SELECT id, number, serie, issued_at, verification_code, amount_cents, file_name, mime, size, (file IS NOT NULL) AS has_file, voided_at, void_reason, created_at FROM invoice_nfs WHERE invoice_id = ? ORDER BY id').all(x.id),
     fin_entry: fin,
     intact: sha(x.html) === x.sha256,
@@ -522,7 +579,7 @@ export function markPaid(cid, actor, id, b = {}) {
         description: `pagamento da Fatura nº ${x.number}`,
       });
     }
-    db.prepare("UPDATE invoices SET status = 'paga', paid_at = ?, paid_method = ?, paid_by = ?, updated_at = ? WHERE id = ?").run(paidAt, method, u.id, now(), x.id);
+    db.prepare("UPDATE invoices SET status = 'paga', paid_at = ?, paid_method = ?, paid_by = ?, paid_receipt_id = ?, updated_at = ? WHERE id = ?").run(paidAt, method, u.id, receiptId, now(), x.id);
     if (x.fin_entry_id) {
       const fin = db.prepare('SELECT status FROM fin_entries WHERE id = ? AND company_id = ?').get(x.fin_entry_id, cid);
       if (fin?.status === 'aberto') updateEntry(cid, actor, x.fin_entry_id, { status: 'pago', paid_at: paidAt, paid: (x.total_cents / 100).toFixed(2), method: method || undefined });
@@ -530,6 +587,89 @@ export function markPaid(cid, actor, id, b = {}) {
     audit(cid, who(u), 'faturamento.fatura_paga', 'invoice', x.id, { numero: x.number, pago_em: paidAt, forma: method, recibo: receiptId });
   })();
   return { ...invoiceDetail(cid, actor, x.id), receipt_id: receiptId };
+}
+
+// ---------- estorno de baixa ----------
+const tableExists = (name) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
+/** Recibo emitido junto com a baixa (coluna nova; para baixas antigas, o registro de auditoria da baixa). */
+function baixaReceiptId(cid, x) {
+  if (x.paid_receipt_id) return x.paid_receipt_id;
+  const a = db.prepare("SELECT detail FROM audit_log WHERE company_id = ? AND action = 'faturamento.fatura_paga' AND entity = 'invoice' AND entity_id = ? ORDER BY id DESC LIMIT 1").get(cid, String(x.id));
+  try { return Number(JSON.parse(a?.detail || '{}').recibo) || null; } catch { return null; }
+}
+/** Movimentações do Caixa (não estornadas) que deram baixa na cobrança ligada à fatura. */
+function baixaMovements(cid, finId) {
+  if (!finId || !tableExists('fin_movements')) return [];
+  return db.prepare("SELECT id, account_id, amount_cents, date FROM fin_movements WHERE company_id = ? AND fin_entry_id = ? AND kind <> 'estorno' AND reversed_at IS NULL ORDER BY id").all(cid, finId);
+}
+/** Lançamentos contábeis (não estornados) da baixa da cobrança: a Contabilidade mostra como divergência. */
+function contabilPendente(cid, finId, movementIds = []) {
+  if (!finId || !tableExists('acc_entries')) return [];
+  const keys = [`fin_baixa:${finId}`, ...movementIds.map((m) => `caixa_mov:${m}`)];
+  return db.prepare(`SELECT id, number, status FROM acc_entries WHERE company_id = ? AND source_key IN (${keys.map(() => '?').join(',')}) AND status IN ('rascunho','lancado') AND reversed_at IS NULL`).all(cid, ...keys)
+    .map((e) => ({ id: e.id, code: `LC-${String(e.number).padStart(6, '0')}`, status: e.status, action: e.status === 'rascunho' ? 'Descarte o rascunho na Contabilidade' : 'Estorne o lançamento na Contabilidade' }));
+}
+
+/**
+ * ESTORNO DA BAIXA: desfaz o "paga" de uma fatura, com motivo. Nada é apagado nem editado para trás:
+ *  - o recibo emitido na baixa fica "estornado" (o número continua dele e não volta para a fila); com
+ *    b.todos_recibos, os recibos parciais ativos também;
+ *  - a fatura volta a "emitida" (a receber); a baixa desfeita fica guardada em invoice_reversals;
+ *  - a cobrança do Financeiro volta a ficar em aberto. Se a baixa tinha entrado numa conta do Caixa, cada
+ *    movimentação recebe o ESTORNO (movimentação inversa) pelo próprio Caixa (reverseMovement), o que exige
+ *    também financeiro.editar;
+ *  - lançamento contábil já gerado da baixa aparece na Contabilidade como divergência (estorno humano).
+ */
+export function reverseBaixa(cid, actor, id, b = {}) {
+  const u = issuer(actor);
+  const x = invoiceRow(cid, id);
+  const why = txt(b.reason, 500);
+  if (why.length < 5) throw new ValidationError('MOTIVO', 'Informe o motivo do estorno (pelo menos 5 letras)');
+  if (x.status !== 'paga') throw new ValidationError('SITUACAO', x.status === 'cancelada' ? 'Fatura cancelada não tem baixa para estornar' : 'Só se estorna a baixa de uma fatura paga');
+  const fin = x.fin_entry_id ? db.prepare('SELECT id, status FROM fin_entries WHERE id = ? AND company_id = ?').get(x.fin_entry_id, cid) : null;
+  const movs = baixaMovements(cid, fin?.id);
+  if (movs.length && !can(actor, 'financeiro.editar')) {
+    throw new PermissionError('A baixa desta fatura entrou numa conta do Caixa: o estorno também lança a contrapartida no Caixa e precisa da permissão "financeiro.editar". Peça a quem cuida do financeiro.');
+  }
+  const recIds = new Set();
+  const baixaRec = baixaReceiptId(cid, x);
+  if (baixaRec) recIds.add(baixaRec);
+  if (truthy(b.todos_recibos)) for (const r of db.prepare("SELECT id FROM receipts WHERE invoice_id = ? AND status = 'emitido'").all(x.id)) recIds.add(r.id);
+  const receipts = [...recIds].map((rid) => db.prepare("SELECT id, number, status FROM receipts WHERE id = ? AND invoice_id = ? AND company_id = ?").get(rid, x.id, cid)).filter((r) => r && r.status === 'emitido');
+  const t = now();
+  let revId;
+  const created = [];
+  let finAction = fin ? 'ja_aberta' : 'sem_cobranca';
+  db.transaction(() => {
+    revId = Number(db.prepare(`INSERT INTO invoice_reversals (company_id, invoice_id, paid_at, paid_method, paid_by, reason, receipts_json, fin_entry_id, fin_action, movements_json, user_id, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?)`).run(cid, x.id, x.paid_at, x.paid_method, x.paid_by, why, JSON.stringify(receipts.map((r) => r.id)), fin?.id ?? null, u.id, t).lastInsertRowid);
+    for (const r of receipts) {
+      db.prepare("UPDATE receipts SET status = 'estornado', cancel_reason = ?, cancelled_by = ?, cancelled_at = ?, reversal_id = ? WHERE id = ?")
+        .run(`Estorno da baixa da Fatura nº ${x.number}: ${why}`.slice(0, 500), u.id, t, revId, r.id);
+      audit(cid, who(u), 'faturamento.recibo_estornado', 'receipt', r.id, { numero: r.number, entity_id: x.entity_id, fatura: x.id, estorno: revId });
+    }
+    db.prepare("UPDATE invoices SET status = 'emitida', paid_at = NULL, paid_method = NULL, paid_by = NULL, paid_receipt_id = NULL, updated_at = ? WHERE id = ?").run(t, x.id);
+    if (fin) {
+      for (const m of movs) {
+        const res = reverseMovement(cid, actor, m.id, { reason: `Estorno da baixa da Fatura nº ${x.number}: ${why}`.slice(0, 300) });
+        created.push({ original: m.id, estorno: res.reversals[0]?.id ?? null, valor_cents: m.amount_cents });
+      }
+      const now2 = db.prepare('SELECT status FROM fin_entries WHERE id = ?').get(fin.id);
+      if (now2?.status === 'pago') updateEntry(cid, actor, fin.id, { status: 'aberto' });
+      if (fin.status === 'pago') finAction = 'reaberta';
+    }
+    db.prepare('UPDATE invoice_reversals SET fin_action = ?, movements_json = ? WHERE id = ?').run(finAction, JSON.stringify(created), revId);
+    db.prepare("INSERT INTO invoice_events (company_id, invoice_id, kind, channel, destination, ok, detail, user_id, created_at) VALUES (?, ?, 'estorno', NULL, NULL, 1, ?, ?, ?)")
+      .run(cid, x.id, `Baixa de ${brDate(x.paid_at)} estornada: ${why}`.slice(0, 600), u.id, t);
+    audit(cid, who(u), 'faturamento.baixa_estornada', 'invoice', x.id, {
+      numero: x.number, entity_id: x.entity_id, motivo: why, baixa_de: x.paid_at, recibos: receipts.map((r) => r.number), cobranca: fin?.id ?? null, cobranca_situacao: finAction, caixa_estornos: created.map((c) => c.estorno),
+    });
+  })();
+  return {
+    ...invoiceDetail(cid, actor, x.id),
+    reversal_id: revId, receipts_reversed: receipts.map((r) => r.number), fin_action: finAction, caixa_reversals: created,
+    contabil_pendente: contabilPendente(cid, fin?.id, movs.map((m) => m.id)),
+  };
 }
 
 // ---------- recibos ----------
@@ -613,6 +753,7 @@ export function cancelReceipt(cid, actor, id, reason) {
   const why = txt(reason, 500);
   if (why.length < 5) throw new ValidationError('MOTIVO', 'Informe o motivo do cancelamento (pelo menos 5 letras)');
   if (r.status === 'cancelado') throw new ValidationError('JA_CANCELADO', 'Este recibo já está cancelado');
+  if (r.status === 'estornado') throw new ValidationError('JA_ESTORNADO', 'Este recibo foi estornado junto com a baixa da fatura');
   db.prepare("UPDATE receipts SET status = 'cancelado', cancel_reason = ?, cancelled_by = ?, cancelled_at = ? WHERE id = ?").run(why, u.id, now(), r.id);
   audit(cid, who(u), 'faturamento.recibo_cancelado', 'receipt', r.id, { numero: r.number, entity_id: r.entity_id, motivo: why });
   return receiptDetail(cid, actor, r.id);
@@ -714,6 +855,132 @@ export function publicPrintPage(cid, kind, id) {
   return page('recibo', r, { banner: `<div class="ft-bar"><button onclick="print()">🖨️ Imprimir / salvar PDF</button><span>Recibo nº ${esc(r.number)}</span></div>` });
 }
 
+// ---------- histórico da fatura ----------
+const HISTORY_ACTIONS = {
+  'faturamento.fatura_emitida': () => 'Fatura emitida',
+  'faturamento.fatura_paga': (d) => `Baixa: paga em ${brDate(d.pago_em)}${d.forma ? ` (${METHODS[d.forma] || d.forma})` : ''}${d.recibo ? ' · recibo emitido' : ''}`,
+  'faturamento.fatura_cancelada': (d) => `Fatura cancelada: ${d.motivo || ''}`,
+  'faturamento.fatura_vista_link': () => 'O cliente abriu o link da fatura',
+};
+/** Linha do tempo: emissão, baixa e cancelamento (registro de auditoria) + envios e estornos (invoice_events). */
+export function invoiceHistory(cid, invoiceId) {
+  const fromAudit = db.prepare(`SELECT a.action, a.detail, a.at, a.actor_type, u.name AS user_name FROM audit_log a LEFT JOIN users u ON a.actor_type = 'user' AND u.id = CAST(a.actor_id AS INTEGER)
+    WHERE a.company_id = ? AND a.entity = 'invoice' AND a.entity_id = ? AND a.action IN (${Object.keys(HISTORY_ACTIONS).map(() => '?').join(',')}) ORDER BY a.id`).all(cid, String(invoiceId), ...Object.keys(HISTORY_ACTIONS))
+    .map((a) => { let d = {}; try { d = JSON.parse(a.detail || '{}'); } catch { /* segue */ } return { at: a.at, kind: a.action.replace('faturamento.', ''), text: HISTORY_ACTIONS[a.action](d), user_name: a.user_name || (a.actor_type === 'user' ? null : 'cliente'), ok: 1 }; });
+  const evs = db.prepare('SELECT e.*, u.name AS user_name FROM invoice_events e LEFT JOIN users u ON u.id = e.user_id WHERE e.invoice_id = ? AND e.company_id = ? ORDER BY e.id').all(invoiceId, cid)
+    .map((e) => ({ at: e.created_at, kind: e.kind === 'envio' ? `envio_${e.channel}` : e.kind, text: e.kind === 'envio' ? `${e.ok ? 'Enviada' : 'Envio FALHOU'} por ${e.channel === 'email' ? 'e-mail' : 'WhatsApp'} para ${e.destination}${e.detail ? ` — ${e.detail}` : ''}` : e.detail, user_name: e.user_name, ok: e.ok, channel: e.channel }));
+  return [...fromAudit, ...evs].sort((p, q) => p.at - q.at);
+}
+
+// ---------- envio da fatura ao cliente (WhatsApp / e-mail) ----------
+const hashToken = (t) => sha(`fatura-link:${t}`);
+/** Cria o link próprio da fatura para o cliente (o token só existe na mensagem; no banco fica o hash). */
+function createLink(cid, u, invoiceId, days = LINK_DAYS) {
+  const token = crypto.randomBytes(24).toString('base64url');
+  const t = now();
+  const id = Number(db.prepare('INSERT INTO invoice_links (company_id, invoice_id, token_hash, expires_at, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(cid, invoiceId, hashToken(token), t + days * 86400, u.id, t).lastInsertRowid);
+  return { id, token, expires_at: t + days * 86400 };
+}
+const brDay = (ts) => today(ts * 1000).split('-').reverse().join('/');
+/** Texto da mensagem (WhatsApp e e-mail). Sem Pix nem boleto (P-05). */
+export function invoiceMessage(x, url, expiresAt) {
+  const emp = x.entity_fantasia || x.entity_razao;
+  const situacao = x.status === 'paga' ? `Situação: *paga* em ${brDate(x.paid_at)}.` : `Valor: *${brl(x.total_cents)}* · vencimento *${brDate(x.due_date)}*.`;
+  return [
+    `Olá, ${x.customer_name}! Segue a *Fatura nº ${x.number}* da ${emp}.`,
+    situacao,
+    `Para ver, imprimir ou salvar em PDF: ${url}`,
+    `(Link válido até ${brDay(expiresAt)}.)`,
+    'Esta fatura é um documento de cobrança: não é nota fiscal nem recibo. Dúvidas? É só responder esta mensagem.',
+  ].join('\n');
+}
+const maskPhone = (p) => { const d = onlyDigits(p); return d.length > 4 ? `…${d.slice(-4)}` : '…'; };
+const maskEmail = (e) => { const [a, dom] = String(e).split('@'); return `${a.slice(0, 1)}…@${dom || ''}`; };
+function customerPhone(cid, x) {
+  if (x.customer_phone) return x.customer_phone;
+  if (x.customer_id) return db.prepare('SELECT phone FROM customers WHERE id = ? AND company_id = ?').get(x.customer_id, cid)?.phone || null;
+  return null;
+}
+/** Sem envio configurado: erro claro, nada registrado como enviado. */
+const notConfigured = (code, msg) => Object.assign(new ValidationError(code, msg), { status: 503 });
+
+/**
+ * ENVIO DA FATURA AO CLIENTE (ação humana, faturamento.emitir). channel: 'whatsapp' | 'email'.
+ * Manda o link da página da fatura (a mesma página para imprimir, com validade). Usa o WhatsApp do sistema
+ * (o mesmo envio dos avisos automáticos) ou o e-mail de saída (SMTP de Ajustes). Se o canal não estiver
+ * configurado/conectado, devolve o erro e NÃO registra envio. Falha do provedor fica registrada como falha.
+ * opts.sender: { connected(), check(phone), sendText|send(jid, text) }; opts.baseUrl: endereço público do painel.
+ */
+export async function sendInvoice(cid, actor, id, b = {}, opts = {}) {
+  const u = issuer(actor);
+  const x = invoiceRow(cid, id);
+  if (x.status === 'cancelada') throw new ValidationError('SITUACAO', 'Fatura cancelada não é enviada ao cliente');
+  const channel = b.channel === 'email' ? 'email' : b.channel === 'whatsapp' ? 'whatsapp' : null;
+  if (!channel) throw new ValidationError('CANAL', 'Escolha WhatsApp ou e-mail');
+  const base = String(opts.baseUrl || process.env.PUBLIC_URL || '').replace(/\/+$/, '');
+  if (!base) throw new ValidationError('SEM_ENDERECO', 'Endereço público do sistema desconhecido');
+  let dest, send;
+  if (channel === 'whatsapp') {
+    const sender = opts.sender;
+    if (!sender || !sender.connected?.()) throw notConfigured('WHATSAPP_DESCONECTADO', 'O WhatsApp do sistema não está conectado. A fatura NÃO foi enviada.');
+    const phone = onlyDigits(b.to || customerPhone(cid, x));
+    if (!phone || phone.length < 10) throw new ValidationError('SEM_WHATSAPP', 'Não achei o WhatsApp do cliente na fatura nem no cadastro. Informe o número.');
+    const jid = await sender.check(phone);
+    if (!jid) throw new ValidationError('SEM_WHATSAPP', 'Esse número não tem WhatsApp. A fatura NÃO foi enviada.');
+    dest = phone;
+    send = (text) => (sender.sendText || sender.send).call(sender, jid, text);
+  } else {
+    if (!mailConfigured()) throw notConfigured('EMAIL_DESLIGADO', 'O envio de e-mail não está configurado (Ajustes › Portal do site › E-mail). A fatura NÃO foi enviada.');
+    const to = String(b.to || x.customer_email || '').trim().toLowerCase();
+    if (!to) throw new ValidationError('SEM_EMAIL', 'A fatura não tem e-mail do cliente. Informe o e-mail.');
+    if (!isEmail(to)) throw new ValidationError('EMAIL', 'E-mail inválido');
+    dest = to;
+    send = (text) => sendMail({ to, subject: `Fatura nº ${x.number} — ${x.entity_fantasia || x.entity_razao}`, text: text.replace(/\*/g, '') });
+  }
+  const link = createLink(cid, u, x.id);
+  const url = `${base}/api/faturamento/publica/${link.token}`;
+  const text = invoiceMessage(x, url, link.expires_at);
+  const t = now();
+  try {
+    await send(text);
+  } catch (err) {
+    db.prepare('UPDATE invoice_links SET revoked_at = ? WHERE id = ?').run(now(), link.id);
+    const msg = String(err?.message || err).slice(0, 300);
+    db.prepare("INSERT INTO invoice_events (company_id, invoice_id, kind, channel, destination, ok, detail, user_id, created_at) VALUES (?, ?, 'envio', ?, ?, 0, ?, ?, ?)").run(cid, x.id, channel, dest, msg, u.id, t);
+    audit(cid, who(u), 'faturamento.fatura_envio_falhou', 'invoice', x.id, { numero: x.number, canal: channel, destino: channel === 'email' ? maskEmail(dest) : maskPhone(dest) });
+    throw Object.assign(new ValidationError(channel === 'email' ? 'EMAIL_FALHOU' : 'WHATSAPP_FALHOU', `A fatura NÃO foi enviada: ${msg}`), { status: 502 });
+  }
+  db.prepare("INSERT INTO invoice_events (company_id, invoice_id, kind, channel, destination, ok, detail, user_id, created_at) VALUES (?, ?, 'envio', ?, ?, 1, ?, ?, ?)")
+    .run(cid, x.id, channel, dest, `link válido até ${brDay(link.expires_at)}`, u.id, t);
+  audit(cid, who(u), 'faturamento.fatura_enviada', 'invoice', x.id, { numero: x.number, canal: channel, destino: channel === 'email' ? maskEmail(dest) : maskPhone(dest), link: link.id });
+  return { ok: true, channel, to: dest, expires_at: link.expires_at, invoice: invoiceDetail(cid, actor, x.id) };
+}
+
+/** Revoga os links ativos da fatura (ex.: mandou para o número errado). */
+export function revokeLinks(cid, actor, id) {
+  const u = issuer(actor);
+  const x = invoiceRow(cid, id);
+  const n = db.prepare('UPDATE invoice_links SET revoked_at = ? WHERE invoice_id = ? AND company_id = ? AND revoked_at IS NULL AND expires_at > ?').run(now(), x.id, cid, now()).changes;
+  audit(cid, who(u), 'faturamento.links_revogados', 'invoice', x.id, { numero: x.number, links: n });
+  return { revoked: n, invoice: invoiceDetail(cid, actor, x.id) };
+}
+
+/** Página pública do link enviado ao cliente: a mesma página para imprimir. Link vencido, revogado ou fatura cancelada → aviso. */
+export function linkPage(token) {
+  const tk = String(token || '');
+  const l = /^[A-Za-z0-9_-]{20,64}$/.test(tk) ? db.prepare('SELECT * FROM invoice_links WHERE token_hash = ?').get(hashToken(tk)) : null;
+  const msgPage = (m) => Object.assign(new Error(m), { status: 404, page: `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Fatura</title><style>${PAGE_CSS}</style></head><body><main class="ft-page"><p>${esc(m)}</p></main></body></html>` });
+  if (!l || l.revoked_at || l.expires_at < now()) throw msgPage('Este link de fatura não é válido ou venceu. Peça um novo link à empresa.');
+  const x = invoiceRow(l.company_id, l.invoice_id);
+  if (x.status === 'cancelada') throw msgPage(`A Fatura nº ${x.number} foi cancelada. Em caso de dúvida, fale com a empresa.`);
+  const first = !l.views;
+  db.prepare('UPDATE invoice_links SET views = views + 1, last_view_at = ? WHERE id = ?').run(now(), l.id);
+  if (first) audit(l.company_id, { type: 'cliente_link', id: l.id }, 'faturamento.fatura_vista_link', 'invoice', x.id, { numero: x.number, link: l.id });
+  const st = x.status === 'paga' ? `PAGA em ${esc(brDate(x.paid_at))}` : decorate(x).overdue ? 'VENCIDA' : 'A RECEBER';
+  return page('fatura', x, { banner: `<div class="ft-bar"><button onclick="print()">🖨️ Imprimir / salvar PDF</button><span>Fatura nº ${esc(x.number)}</span><span>${st}</span></div>` });
+}
+
 // ---------- resumo ----------
 function totals(cid, entityId = null) {
   const t = today();
@@ -762,11 +1029,20 @@ export function meta(cid, actor) {
     statuses: INVOICE_STATUS, receipt_statuses: RECEIPT_STATUS, methods: METHODS,
     entities: listEntities(cid).map((e) => ({ id: e.id, razao: e.razao, fantasia: e.fantasia, cnpj: e.cnpj, is_default: e.is_default })),
     can_emit: can(actor, 'faturamento.emitir'), is_admin: isAdmin(u), today: today(),
+    can_fin: can(actor, 'financeiro.editar'), email_ok: mailConfigured(), link_days: LINK_DAYS,
   };
 }
 
 // ---------- rotas ----------
-export function faturamentoRouter({ auth }) {
+/** Endereço público do painel (para o link do cliente): PUBLIC_URL ou o endereço do pedido. */
+function baseUrl(req) {
+  if (process.env.PUBLIC_URL) return process.env.PUBLIC_URL.replace(/\/+$/, '');
+  const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+  return `${proto}://${req.headers.host}`;
+}
+
+/** sender (opcional): envio de WhatsApp; sem ele, usa o mesmo envio dos avisos automáticos (src/avisos.js). */
+export function faturamentoRouter({ auth, sender = null }) {
   const r = express.Router();
   const actor = (req) => ({ type: 'user', user: req.user });
   const cid = (req) => companyOf(req.user);
@@ -786,7 +1062,8 @@ export function faturamentoRouter({ auth }) {
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_FILE, files: 1 } });
   const q = (req) => req.query || {};
 
-  r.get('/meta', auth, wrap((req) => meta(cid(req), actor(req))));
+  const waSender = async () => sender || (await import('./avisos.js')).getSender();
+  r.get('/meta', auth, wrap(async (req) => { const m = meta(cid(req), actor(req)); const wa = await waSender(); return { ...m, whatsapp_ok: !!wa?.connected?.() }; }));
   r.get('/resumo', auth, wrap((req) => summary(cid(req), actor(req))));
   r.get('/busca', auth, wrap((req) => lookupCustomer(cid(req), actor(req), String(q(req).doc || ''))));
   r.get('/numeracao', auth, wrap((req) => numbering(cid(req), actor(req))));
@@ -797,6 +1074,17 @@ export function faturamentoRouter({ auth }) {
   r.get('/faturas/:id/imprimir', auth, html((req) => invoicePrintPage(cid(req), actor(req), req.params.id)));
   r.post('/faturas/:id/cancelar', auth, wrap((req) => cancelInvoice(cid(req), actor(req), req.params.id, req.body?.reason)));
   r.post('/faturas/:id/pagar', auth, wrap((req) => markPaid(cid(req), actor(req), req.params.id, req.body || {})));
+  r.post('/faturas/:id/estornar-baixa', auth, wrap((req) => reverseBaixa(cid(req), actor(req), req.params.id, req.body || {})));
+  r.post('/faturas/:id/enviar', auth, wrap(async (req) => {
+    return sendInvoice(cid(req), actor(req), req.params.id, req.body || {}, { sender: await waSender(), baseUrl: baseUrl(req) });
+  }));
+  r.post('/faturas/:id/links/revogar', auth, wrap((req) => revokeLinks(cid(req), actor(req), req.params.id)));
+  // Link enviado ao cliente: público (sem login), protegido pelo token aleatório com validade.
+  r.get('/publica/:token', (req, res) => {
+    res.set({ 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:" });
+    try { res.type('html').send(linkPage(req.params.token)); } catch (err) { res.status(err.status || 404).type('html').send(err.page || 'Link inválido'); }
+  });
   r.post('/faturas/:id/recibos', auth, wrap((req) => issueReceipt(cid(req), actor(req), { ...(req.body || {}), invoice_id: req.params.id })));
   r.post('/faturas/:id/notas', auth, upload.single('file'), wrap((req) => registerNf(cid(req), actor(req), req.params.id, req.body || {}, req.file)));
   r.post('/notas/:nfId/anular', auth, wrap((req) => voidNf(cid(req), actor(req), req.params.nfId, req.body?.reason)));

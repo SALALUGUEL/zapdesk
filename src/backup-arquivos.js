@@ -44,6 +44,7 @@ export const FOLDERS = [
   { dir: 'portais', label: 'CNH dos motoristas enviadas pelos clientes de frota no site (Portais)', cifrado: true },
   { dir: 'qualidade', label: 'Materiais de treinamento (PDF e vídeos), certificados de treinamentos externos e PDFs dos POPs (Qualidade)', cifrado: true },
   { dir: 'licenciamento', label: 'Contratos e documentos dos licenciados/franqueados (Licenciamento)', cifrado: true },
+  { dir: 'patrimonio', label: 'Fotos, notas fiscais, termos assinados e comprovantes de baixa/venda dos bens (Patrimônio)', cifrado: true },
   { dir: 'fiscal', label: 'Comprovantes das guias de tributos pagas (Fiscal)', cifrado: true },
   { dir: 'media', label: 'Fotos, áudios e documentos das conversas do WhatsApp', cifrado: false },
 ];

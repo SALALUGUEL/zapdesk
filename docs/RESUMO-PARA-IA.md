@@ -414,6 +414,10 @@ Materiais (texto, link, PDF ou vídeo curto) por setor/cargo com versão e quest
 
 Cada licenciado/franqueado ganha uma **empresa própria e isolada** no modelo de multiempresa, criada sem usuários (a empresa 1 nunca muda). Cadastro com CNPJ, contato, responsável **cifrado** (fora do audit e dos logs), situação (prospecção, ativo, suspenso, encerrado) com histórico, contrato e documentos cifrados. Planos com módulos incluídos e limites (usuários, carros, unidades). Os **valores** (adesão, mensalidade, royalty) ficam **vazios, "definir (P-22)"**: nada é inventado. Territórios por cidade/UF com **aviso de conflito** entre licenças ativas, indicadores de uso × limites (somente leitura) e relatório do que seria devido, **sem gerar cobrança**. O licenciado ainda não tem login: o núcleo do atendimento antigo não é separado por empresa. Por isso os módulos fora do plano ficam registrados (`moduleAllowed`), mas ainda não são bloqueados. Só a matriz (empresa 1) ou o superadministrador, com "Licenciamento: ver/gerenciar"; o administrador de outra empresa não vê. Detalhes em docs/LICENCIAMENTO.md.
 
+### 4.8.12 Patrimônio (🗄️ Patrimônio)
+
+Bens não veiculares (equipamentos, móveis, informática, imóveis/benfeitorias, ferramentas) com código PAT-00001 por empresa, CNPJ dono, unidade, responsável e anexos cifrados; depreciação linear mensal (vida útil e residual por bem, padrão por categoria; taxas da IN RFB 1.700/2017 só como referência, P-18) com tabela mês a mês e lançamentos de depreciação criados como **rascunho** na Contabilidade só quando uma pessoa clica (idempotente por bem/mês); baixa/venda com ganho/perda de capital, sem apagar; transferência com termo de responsabilidade; inventário por unidade e etiquetas com QR; "Patrimônio: ver/gerenciar" (gerenciar só de pessoas; o Lion só consulta). Detalhes em docs/PATRIMONIO.md.
+
 ### 4.9 Automações (🔔 Ajustes › Avisos automáticos)
 
 - **Regras gerais:**
@@ -594,3 +598,5 @@ A evolução para a Plataforma SAL é controlada na pasta `sal/` do repositório
 2. Se for nova: avalie impacto e esforço, aponte riscos (LGPD, bloqueio do WhatsApp, segurança) e escreva o **PEDIDO DE MELHORIA** no formato da seção 0.
 3. Quando eu trouxer a resposta do Claude Code: confira com o pedido e me diga o que testar (passo a passo, como usuário) e o que ficou faltando.
 4. Mantenha uma lista de prioridades atualizada sempre que eu pedir ("qual o próximo passo?").
+
+- **Ajustes de 17/12/2026:** fatura com estorno de baixa (motivo obrigatório, recibo estornado mantém o número) e envio ao cliente por WhatsApp/e-mail com link da página (90 dias, revogável); Jurídico calcula o prazo em dias úteis (feriados nacionais, recesso, prazo em dobro, feriados locais cadastrados) — sempre conferir no tribunal; Compras avalia fornecedores (notas por critério ao receber pedido ou concluir OS).

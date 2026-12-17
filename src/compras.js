@@ -22,6 +22,10 @@
 //  - Peça do estoque usada num carro entra na 📈 Rentabilidade SÓ pela saída do estoque (stock_movements com
 //    vehicle_id; devolução desconta). A conta a pagar da compra (source='compras') não tem placa e, mesmo que
 //    tenha, a rentabilidade ignora source='compras'. O custo final da OS (M09) é só a conta da oficina.
+//  AVALIAÇÃO DE FORNECEDORES (063)
+//  - Nota de 1 a 5 em prazo, qualidade, preço e atendimento, dada por uma pessoa ao receber o pedido de compra
+//    (recebimento parcial ou total) ou ao concluir a OS de manutenção (oficina). Uma avaliação válida por
+//    pedido/OS; errou, ANULA com motivo (fica guardada) e avalia de novo. Média e histórico por fornecedor.
 // Documentação: docs/COMPRAS-ESTOQUE.md
 // ---------------------------------------------------------------------------
 import express from 'express';
@@ -185,6 +189,26 @@ migration('049_compras_estoque', (d) => {
   );
   CREATE INDEX IF NOT EXISTS idx_purchase_events ON purchase_events(purchase_id);`);
 });
+// Avaliação de fornecedores (063): nota por critério ao receber o pedido de compra ou ao concluir a OS.
+migration('063_compras_avaliacao_fornecedores', (d) => {
+  d.exec(`
+  CREATE TABLE IF NOT EXISTS supplier_ratings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    supplier_id INTEGER,                        -- fornecedor do cadastro (suppliers); sem cadastro, nome + CNPJ
+    supplier_name TEXT, supplier_doc TEXT,
+    source_type TEXT NOT NULL,                  -- compra | os
+    source_id INTEGER NOT NULL,                 -- purchases.id | fleet_work_orders.id
+    prazo INTEGER NOT NULL, qualidade INTEGER NOT NULL, preco INTEGER NOT NULL, atendimento INTEGER NOT NULL,  -- 1 a 5
+    score_x100 INTEGER NOT NULL,                -- média dos 4 critérios × 100
+    comment TEXT,
+    user_id INTEGER NOT NULL, created_at INTEGER NOT NULL,
+    voided_at INTEGER, voided_by INTEGER, void_reason TEXT   -- anulada (não apaga)
+  );
+  CREATE INDEX IF NOT EXISTS idx_supplier_ratings_company ON supplier_ratings(company_id, supplier_id);
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_supplier_ratings_source ON supplier_ratings(company_id, source_type, source_id) WHERE voided_at IS NULL;`);
+});
+
 
 export const CATEGORIES = { peca: 'Peça', pneu: 'Pneu', oleo: 'Óleo / fluido', acessorio: 'Acessório', limpeza: 'Material de limpeza', escritorio: 'Material de escritório', outro: 'Outro' };
 export const UNITS = { un: 'unidade', par: 'par', jogo: 'jogo', L: 'litro', kg: 'quilo', m: 'metro', cx: 'caixa', pct: 'pacote' };
@@ -690,6 +714,9 @@ export function purchaseDetail(cid, actor, id) {
     can_edit: can(actor, 'compras.gerenciar') || (can(actor, 'compras.solicitar') && p.created_by === actor.user.id && p.status === 'aberta'),
     can_buy: can(actor, 'compras.gerenciar'), can_approve: can(actor, 'compras.aprovar'), can_receive: can(actor, 'estoque.movimentar') || can(actor, 'compras.gerenciar'),
     can_fin: can(actor, 'financeiro.editar'),
+    rating: activeRating(cid, 'compra', p.id), ratings: ratingsOf(cid, 'compra', p.id),
+    can_rate: RATABLE_PURCHASE.includes(p.status) && receipts.length > 0 && !!(p.supplier_id || p.supplier_name) && (can(actor, 'estoque.movimentar') || can(actor, 'compras.gerenciar')),
+    supplier_rating: p.supplier_id ? supplierSummary(cid, p.supplier_id) : null,
   };
 }
 
@@ -1082,13 +1109,162 @@ export function meta(cid, actor) {
     categories: CATEGORIES, units: UNITS, mov_kinds: MOV_KINDS, status: STATUS, file_kinds: FILE_KINDS, today: today(),
     can_view_stock: sv, can_move: can(actor, 'estoque.movimentar'), can_adjust: can(actor, 'estoque.ajustar'),
     can_request: can(actor, 'compras.solicitar'), can_buy: can(actor, 'compras.gerenciar'), can_approve: can(actor, 'compras.aprovar'), can_fin: can(actor, 'financeiro.editar'),
-    can_os: can(actor, 'manutencao.editar'),
+    can_os: can(actor, 'manutencao.editar'), rating_criteria: RATING_CRITERIA,
     locations: sv || can(actor, 'compras.solicitar') || can(actor, 'compras.gerenciar') ? db.prepare('SELECT id, name, unit_id FROM stock_locations WHERE company_id = ? AND archived_at IS NULL ORDER BY name').all(cid) : [],
     items: db.prepare('SELECT id, code, description, unit, category, location_id, avg_cost_cents FROM stock_items WHERE company_id = ? AND archived_at IS NULL ORDER BY description LIMIT 3000').all(cid),
     units_company: db.prepare('SELECT id, name, code FROM units WHERE company_id = ? AND active = 1 ORDER BY name').all(cid),
     suppliers: db.prepare("SELECT id, name, cnpj, status FROM suppliers WHERE company_id = ? AND status <> 'bloqueado' ORDER BY name LIMIT 2000").all(cid),
     vehicles: db.prepare("SELECT id, plate, brand, model FROM fleet_vehicles WHERE company_id = ? AND status <> 'vendido' ORDER BY plate").all(cid),
     work_orders: can(actor, 'manutencao.ver') ? db.prepare("SELECT id, number, plate, status FROM fleet_work_orders WHERE company_id = ? AND status IN ('aberta','orcamento','aprovada','em_execucao') ORDER BY number DESC LIMIT 500").all(cid).map((w) => ({ ...w, code: osCode(w.number) })) : [],
+  };
+}
+
+// ========================================================================== AVALIAÇÃO DE FORNECEDORES
+export const RATING_CRITERIA = { prazo: 'Prazo', qualidade: 'Qualidade', preco: 'Preço', atendimento: 'Atendimento' };
+const RATABLE_PURCHASE = ['parcial', 'recebida', 'encerrada'];
+function ratingViewer(a) {
+  const u = human(a);
+  if (!['compras.solicitar', 'compras.gerenciar', 'compras.aprovar', 'estoque.ver', 'manutencao.ver'].some((p) => can(a, p))) throw new PermissionError('Sem permissão: ver as avaliações de fornecedores');
+  return u;
+}
+function osRater(a) {
+  const u = human(a);
+  if (!can(a, 'manutencao.editar') && !can(a, 'compras.gerenciar')) throw new PermissionError('Sem permissão: avaliar a oficina (precisa de "Manutenção: editar" ou "Compras")');
+  return u;
+}
+/** Nota inteira de 1 a 5 (aceita "4", 4, "4,0"). */
+function grade(v, label) {
+  const n = Number(String(v ?? '').replace(',', '.'));
+  if (!Number.isInteger(n) || n < 1 || n > 5) throw fail('NOTA_INVALIDA', `${label}: dê uma nota de 1 a 5`);
+  return n;
+}
+const ratingKey = (r) => (r.supplier_id ? `s:${r.supplier_id}` : r.supplier_doc ? `d:${r.supplier_doc}` : `n:${String(r.supplier_name || '').toLowerCase()}`);
+const avg2 = (x100) => (x100 == null ? null : Math.round(x100) / 100);
+const RATING_SELECT = `SELECT r.*, u.name AS user_name, uv.name AS voided_by_name,
+    CASE r.source_type WHEN 'compra' THEN (SELECT p.po_number FROM purchases p WHERE p.id = r.source_id) END AS po_number,
+    CASE r.source_type WHEN 'compra' THEN (SELECT p.number FROM purchases p WHERE p.id = r.source_id) END AS rq_number,
+    CASE r.source_type WHEN 'os' THEN (SELECT w.number FROM fleet_work_orders w WHERE w.id = r.source_id) END AS os_number,
+    CASE r.source_type WHEN 'os' THEN (SELECT w.plate FROM fleet_work_orders w WHERE w.id = r.source_id) END AS os_plate
+  FROM supplier_ratings r LEFT JOIN users u ON u.id = r.user_id LEFT JOIN users uv ON uv.id = r.voided_by`;
+const ratingShape = (r) => ({
+  ...r, media: avg2(r.score_x100), voided: !!r.voided_at,
+  source_code: r.source_type === 'compra' ? (r.po_number ? pcNumber(r.po_number) : rqNumber(r.rq_number)) : osCode(r.os_number),
+  source_label: r.source_type === 'compra' ? 'Pedido de compra' : `OS de manutenção${r.os_plate ? ` · ${r.os_plate}` : ''}`,
+});
+const activeRating = (cid, type, id) => {
+  const r = db.prepare(`${RATING_SELECT} WHERE r.company_id = ? AND r.source_type = ? AND r.source_id = ? AND r.voided_at IS NULL`).get(cid, type, id);
+  return r ? ratingShape(r) : null;
+};
+const ratingsOf = (cid, type, id) => db.prepare(`${RATING_SELECT} WHERE r.company_id = ? AND r.source_type = ? AND r.source_id = ? ORDER BY r.id DESC`).all(cid, type, id).map(ratingShape);
+
+function insertRating(cid, u, src, b) {
+  const g = Object.fromEntries(Object.entries(RATING_CRITERIA).map(([k, label]) => [k, grade(b[k], label)]));
+  if (activeRating(cid, src.type, src.id)) throw fail('JA_AVALIADO', 'Este fornecedor já foi avaliado aqui. Para corrigir, anule a avaliação (com motivo) e avalie de novo.', 409);
+  if (!src.supplier_id && !src.supplier_name) throw fail('SEM_FORNECEDOR', 'Informe o fornecedor antes de avaliar');
+  const score = Math.round(((g.prazo + g.qualidade + g.preco + g.atendimento) / 4) * 100);
+  const id = Number(db.prepare(`INSERT INTO supplier_ratings (company_id, supplier_id, supplier_name, supplier_doc, source_type, source_id, prazo, qualidade, preco, atendimento, score_x100, comment, user_id, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(cid, src.supplier_id || null, src.supplier_name || null, src.supplier_doc || null, src.type, src.id, g.prazo, g.qualidade, g.preco, g.atendimento, score, longTxt(b.comment, 1000), u.id, now()).lastInsertRowid);
+  audit(cid, who(u), 'compras.fornecedor_avaliado', 'supplier_rating', id, { origem: src.type, origem_id: src.id, fornecedor: src.supplier_id || null, ...g });
+  return { id, score };
+}
+
+/** Avalia o fornecedor do pedido de compra (depois de receber, total ou em parte). Quem recebe ou o comprador. */
+export function ratePurchase(cid, actor, id, b = {}) {
+  const u = receiver(actor);
+  const p = purchaseOf(cid, id);
+  if (!RATABLE_PURCHASE.includes(p.status) || !db.prepare('SELECT 1 FROM purchase_receipts WHERE purchase_id = ?').get(p.id)) throw fail('SITUACAO_INVALIDA', 'Avalie o fornecedor depois de receber o pedido (total ou em parte)', 409);
+  db.transaction(() => {
+    const r = insertRating(cid, u, { type: 'compra', id: p.id, supplier_id: p.supplier_id, supplier_name: p.supplier_name, supplier_doc: p.supplier_doc }, b);
+    log(p.id, u.id, `⭐ Fornecedor avaliado: média ${(r.score / 100).toFixed(2).replace('.', ',')} (prazo ${b.prazo}, qualidade ${b.qualidade}, preço ${b.preco}, atendimento ${b.atendimento})`);
+  })();
+  return purchaseDetail(cid, actor, p.id);
+}
+
+/** Avalia a oficina (fornecedor) da OS concluída. Quem edita a manutenção ou o comprador. */
+export function rateWorkOrder(cid, actor, id, b = {}) {
+  const u = osRater(actor);
+  const w = db.prepare('SELECT * FROM fleet_work_orders WHERE id = ? AND company_id = ?').get(Number(id), cid);
+  if (!w) throw fail('OS_INVALIDA', 'Ordem de serviço não encontrada', 404);
+  if (w.status !== 'concluida') throw fail('SITUACAO_INVALIDA', 'Avalie a oficina depois de concluir a OS', 409);
+  db.transaction(() => {
+    const r = insertRating(cid, u, { type: 'os', id: w.id, supplier_id: w.supplier_id, supplier_name: w.supplier_name, supplier_doc: w.supplier_doc }, b);
+    db.prepare('INSERT INTO fleet_work_order_events (work_order_id, user_id, body, at) VALUES (?, ?, ?, ?)').run(w.id, u.id, `⭐ Oficina avaliada: média ${(r.score / 100).toFixed(2).replace('.', ',')}`, now());
+  })();
+  return workOrderRating(cid, actor, w.id);
+}
+/** Avaliação da OS (para a ficha da OS na Manutenção). */
+export function workOrderRating(cid, actor, id) {
+  ratingViewer(actor);
+  const w = db.prepare('SELECT id, number, status, supplier_id, supplier_name FROM fleet_work_orders WHERE id = ? AND company_id = ?').get(Number(id), cid);
+  if (!w) throw fail('OS_INVALIDA', 'Ordem de serviço não encontrada', 404);
+  return {
+    work_order_id: w.id, code: osCode(w.number), status: w.status, supplier_name: w.supplier_name, rating: activeRating(cid, 'os', w.id), history: ratingsOf(cid, 'os', w.id),
+    can_rate: w.status === 'concluida' && !!(w.supplier_id || w.supplier_name) && (can(actor, 'manutencao.editar') || can(actor, 'compras.gerenciar')),
+    summary: w.supplier_id ? supplierSummary(cid, w.supplier_id) : null,
+  };
+}
+
+/** Anula uma avaliação (não apaga): o autor ou o comprador, com motivo. Deixa de contar na média. */
+export function voidRating(cid, actor, id, b = {}) {
+  const u = human(actor);
+  const r = db.prepare('SELECT * FROM supplier_ratings WHERE id = ? AND company_id = ?').get(Number(id), cid);
+  if (!r) throw fail('NAO_ENCONTRADO', 'Avaliação não encontrada', 404);
+  if (r.user_id !== u.id && !can(actor, 'compras.gerenciar')) throw new PermissionError('Só quem avaliou ou o comprador anula a avaliação');
+  if (r.voided_at) throw fail('JA_ANULADA', 'Esta avaliação já foi anulada', 409);
+  const reason = txt(b.reason, 300); if (!reason || reason.length < 4) throw fail('SEM_MOTIVO', 'Diga o motivo de anular a avaliação');
+  db.transaction(() => {
+    db.prepare('UPDATE supplier_ratings SET voided_at = ?, voided_by = ?, void_reason = ? WHERE id = ?').run(now(), u.id, reason, r.id);
+    if (r.source_type === 'compra') log(r.source_id, u.id, `⭐ Avaliação do fornecedor anulada: ${reason}`);
+    else db.prepare('INSERT INTO fleet_work_order_events (work_order_id, user_id, body, at) VALUES (?, ?, ?, ?)').run(r.source_id, u.id, `⭐ Avaliação da oficina anulada: ${reason}`, now());
+    audit(cid, who(u), 'compras.avaliacao_anulada', 'supplier_rating', r.id, { motivo: reason });
+  })();
+  return ratingShape(db.prepare(`${RATING_SELECT} WHERE r.id = ?`).get(r.id));
+}
+
+const AGG = `COUNT(*) AS n, AVG(prazo) * 100 AS prazo_x100, AVG(qualidade) * 100 AS qualidade_x100, AVG(preco) * 100 AS preco_x100, AVG(atendimento) * 100 AS atendimento_x100,
+  AVG(score_x100) AS media_x100, MAX(created_at) AS last_at`;
+const aggShape = (a) => (a && a.n ? { avaliacoes: a.n, media: avg2(a.media_x100), prazo: avg2(a.prazo_x100), qualidade: avg2(a.qualidade_x100), preco: avg2(a.preco_x100), atendimento: avg2(a.atendimento_x100), last_at: a.last_at } : { avaliacoes: 0, media: null });
+/** Média por critério de um fornecedor do cadastro (só avaliações válidas). */
+export function supplierSummary(cid, supplierId) {
+  return aggShape(db.prepare(`SELECT ${AGG} FROM supplier_ratings WHERE company_id = ? AND supplier_id = ? AND voided_at IS NULL`).get(cid, Number(supplierId)));
+}
+
+/** Lista de fornecedores com a média (cadastrados, com ou sem avaliação, e os sem cadastro que já foram avaliados). */
+export function listSupplierRatings(cid, actor, { q = '' } = {}) {
+  ratingViewer(actor);
+  const rows = db.prepare(`SELECT supplier_id, supplier_doc, MAX(supplier_name) AS supplier_name, ${AGG},
+      CASE WHEN supplier_id IS NOT NULL THEN 's:' || supplier_id WHEN supplier_doc IS NOT NULL THEN 'd:' || supplier_doc ELSE 'n:' || lower(supplier_name) END AS k
+    FROM supplier_ratings WHERE company_id = ? AND voided_at IS NULL GROUP BY k`).all(cid);
+  const byKey = new Map(rows.map((r) => [r.k, r]));
+  const out = db.prepare('SELECT id, name, cnpj, status FROM suppliers WHERE company_id = ? ORDER BY name LIMIT 3000').all(cid).map((s) => {
+    const a = byKey.get(`s:${s.id}`); byKey.delete(`s:${s.id}`);
+    return { key: `s:${s.id}`, supplier_id: s.id, name: s.name, doc: s.cnpj, status: s.status, registered: true, ...aggShape(a) };
+  });
+  for (const a of byKey.values()) out.push({ key: a.k, supplier_id: a.supplier_id || null, name: a.supplier_name || '(sem nome)', doc: a.supplier_doc, status: null, registered: false, ...aggShape(a) });
+  const s = String(q || '').trim().toLowerCase();
+  const digitsQ = s.replace(/\D/g, '');
+  return out.filter((x) => !s || String(x.name).toLowerCase().includes(s) || (digitsQ.length >= 3 && String(x.doc || '').includes(digitsQ)))
+    .sort((x, y) => (y.media ?? -1) - (x.media ?? -1) || String(x.name).localeCompare(String(y.name), 'pt-BR'));
+}
+
+/** Ficha de avaliações de um fornecedor: médias por critério e histórico (inclusive as anuladas, marcadas). key: s:<id> | d:<cnpj> | n:<nome> */
+export function supplierRatings(cid, actor, key) {
+  ratingViewer(actor);
+  const k = String(key || '');
+  let where, arg, name = null, doc = null;
+  if (/^s:\d+$/.test(k) || /^\d+$/.test(k)) {
+    const sid = Number(k.replace('s:', ''));
+    const s = db.prepare('SELECT id, name, cnpj FROM suppliers WHERE id = ? AND company_id = ?').get(sid, cid);
+    if (!s) throw fail('NAO_ENCONTRADO', 'Fornecedor não encontrado', 404);
+    where = 'r.supplier_id = ?'; arg = s.id; name = s.name; doc = s.cnpj;
+  } else if (k.startsWith('d:')) { where = 'r.supplier_id IS NULL AND r.supplier_doc = ?'; arg = k.slice(2); doc = arg; } else if (k.startsWith('n:')) { where = 'r.supplier_id IS NULL AND r.supplier_doc IS NULL AND lower(r.supplier_name) = ?'; arg = k.slice(2); } else throw fail('NAO_ENCONTRADO', 'Fornecedor não encontrado', 404);
+  const history = db.prepare(`${RATING_SELECT} WHERE r.company_id = ? AND ${where} ORDER BY r.id DESC LIMIT 500`).all(cid, arg).map(ratingShape);
+  const valid = history.filter((h) => !h.voided);
+  const avg = (f) => (valid.length ? Math.round((valid.reduce((s2, h) => s2 + h[f], 0) / valid.length) * 100) / 100 : null);
+  return {
+    key: k, name: name || history[0]?.supplier_name || null, doc: doc || history[0]?.supplier_doc || null,
+    summary: valid.length ? { avaliacoes: valid.length, media: Math.round(valid.reduce((s2, h) => s2 + h.score_x100, 0) / valid.length) / 100, prazo: avg('prazo'), qualidade: avg('qualidade'), preco: avg('preco'), atendimento: avg('atendimento') } : { avaliacoes: 0, media: null },
+    history, criteria: RATING_CRITERIA,
   };
 }
 
@@ -1144,6 +1320,12 @@ export function comprasRouter({ auth }) {
   r.post('/pedidos/:id/reprovar', auth, wrap((req) => reject(cid(req), actor(req), req.params.id, b(req))));
   r.post('/pedidos/:id/emitir', auth, wrap((req) => issueOrder(cid(req), actor(req), req.params.id, b(req))));
   r.post('/pedidos/:id/receber', auth, wrap((req) => receive(cid(req), actor(req), req.params.id, b(req))));
+  r.post('/pedidos/:id/avaliacao', auth, wrap((req) => ratePurchase(cid(req), actor(req), req.params.id, b(req))));
+  r.get('/os/:id/avaliacao', auth, wrap((req) => workOrderRating(cid(req), actor(req), req.params.id)));
+  r.post('/os/:id/avaliacao', auth, wrap((req) => rateWorkOrder(cid(req), actor(req), req.params.id, b(req))));
+  r.post('/avaliacoes/:id/anular', auth, wrap((req) => voidRating(cid(req), actor(req), req.params.id, b(req))));
+  r.get('/fornecedores', auth, wrap((req) => ({ list: listSupplierRatings(cid(req), actor(req), qs(req)), criteria: RATING_CRITERIA })));
+  r.get('/fornecedores/avaliacoes', auth, wrap((req) => supplierRatings(cid(req), actor(req), String(req.query.key || ''))));
   r.post('/pedidos/:id/cancelar', auth, wrap((req) => cancel(cid(req), actor(req), req.params.id, b(req))));
   r.post('/pedidos/:id/anexos', auth, upload.single('file'), wrap((req) => addFile(cid(req), actor(req), req.params.id, req.file, b(req))));
   r.get('/pedidos/:id/anexos/:fileId', auth, (req, res) => {

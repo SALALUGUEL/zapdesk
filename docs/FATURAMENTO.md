@@ -28,6 +28,20 @@ Três documentos diferentes, que o sistema não mistura:
 - **✅ Dar baixa (paga):** data e forma do pagamento. Com "Emitir recibo do saldo" marcado, já sai o recibo do que faltava receber. A cobrança ligada no Financeiro também fica **paga**.
 - **🧾 Recibo parcial:** recibo de parte do valor. Nunca acima do saldo. Recibo parcial **não** dá baixa sozinho: quando terminar de receber, use "Dar baixa".
 - **📄 Registrar nota fiscal:** número, série, data de emissão, código de verificação/chave, valor (vazio = total da fatura) e o arquivo da nota (**PDF ou XML**, até 5 MB). O arquivo fica **cifrado** no servidor (pasta `faturamento`, entra no backup do Dropbox). A mesma nota (número + série) não pode ser registrada duas vezes no mesmo CNPJ. Registro feito por engano: **Anular registro** (com motivo; nada é apagado). A nota em si se cancela na prefeitura.
+- **↩️ Estornar baixa** (só fatura **paga**, quem tem `faturamento.emitir`): desfaz o "paga", com **motivo** (pelo menos 5 letras). **Nada é apagado:**
+  - o recibo emitido na baixa fica **estornado** (situação própria, com o motivo e a referência ao estorno). O **número continua dele** e não volta para a fila: a próxima baixa sai com o número seguinte. Marcando "estornar também os recibos parciais", os parciais ativos também ficam estornados;
+  - a fatura volta a **emitida (a receber)**, com o saldo de novo. A baixa desfeita (data, forma, quem deu) fica guardada no estorno;
+  - a cobrança ligada no Financeiro volta a ficar **em aberto**;
+  - se a baixa tinha entrado numa **conta do 🏦 Caixa** (baixa com conta), o estorno lança a **movimentação inversa** pelo próprio Caixa (a original fica marcada como estornada, sem mudar o valor) e o saldo da conta volta. Nesse caso é preciso **também** a permissão `financeiro.editar`; sem ela, o sistema recusa e nada muda;
+  - **Contabilidade:** a baixa do faturamento não gera lançamento contábil sozinha. Se o lançamento da baixa (ou da movimentação do Caixa) já tinha sido gerado na Contabilidade, o sistema avisa e ele aparece lá como **divergência** ("a baixa foi desfeita"): quem cuida da contabilidade estorna (ou descarta o rascunho). Lançamento antigo nunca é editado.
+  - Fica no histórico da fatura e no registro de auditoria (`faturamento.baixa_estornada`, `faturamento.recibo_estornado`).
+- **📲 Enviar por WhatsApp · 📧 Enviar por e-mail** (quem tem `faturamento.emitir`; fatura não cancelada): manda ao cliente uma mensagem com número, valor, vencimento (ou "paga em") e um **link da fatura**, que abre a **mesma página para imprimir/salvar PDF**, sem login. O destino vem preenchido com o telefone/e-mail da fatura (ou do cadastro do cliente) e pode ser trocado na hora.
+  - **WhatsApp:** usa o mesmo envio do sistema (o dos avisos automáticos). Se o WhatsApp não estiver conectado, ou o número não tiver WhatsApp, aparece a mensagem e **nada é enviado nem registrado como enviado**.
+  - **E-mail:** usa o e-mail de saída do sistema (Ajustes › Portal do site › e-mail SMTP). Sem SMTP configurado, aparece a mensagem e nada é enviado.
+  - Se o provedor falhar no envio, fica registrado como **falha** (e o link criado é revogado).
+  - **Link:** aleatório, **válido por 90 dias**; no banco fica só o código de conferência (hash), não o link. Mostra "paga", "a receber" ou "vencida". Fatura cancelada depois do envio: o link mostra só o aviso de cancelamento. **Revogar links** (no detalhe) invalida os links já enviados (ex.: mandou para o número errado). A primeira abertura pelo cliente entra no histórico.
+  - **Boleto e Pix não vão na mensagem** (dependem do gateway de pagamento, P-05).
+- **Histórico:** emissão, baixa, cancelamento, estornos, envios (canal, destino, ok/falha) e "o cliente abriu o link", com data e quem fez.
 - **✖ Cancelar fatura:** pede o motivo (pelo menos 5 letras). Só fatura em aberto e sem recibo ativo (cancele os recibos antes). O **número continua da fatura cancelada** e não volta para a fila. A cobrança do Financeiro, se ainda estiver em aberto, é cancelada junto.
 
 ### Recibos
@@ -52,7 +66,7 @@ Três documentos diferentes, que o sistema não mistura:
 | Permissão | O que libera |
 |---|---|
 | `faturamento.ver` | Ver faturas, recibos e notas fiscais registradas |
-| `faturamento.emitir` | Emitir e cancelar faturas e recibos, registrar notas fiscais, dar baixa |
+| `faturamento.emitir` | Emitir e cancelar faturas e recibos, registrar notas fiscais, dar baixa, estornar baixa e enviar a fatura ao cliente (o estorno de baixa que entrou numa conta do Caixa pede também `financeiro.editar`) |
 
 - O administrador tem as duas. Para um atendente: **Ajustes › Usuários › coluna Faturamento** (liga as duas de uma vez).
 - A numeração só o **administrador** altera.
@@ -62,18 +76,20 @@ Três documentos diferentes, que o sistema não mistura:
 ## Regras importantes
 - Fatura sempre ligada a um CNPJ do grupo (ativo). Sem CNPJ cadastrado, o sistema pede para cadastrar em Ajustes › 🏢 Empresas e unidades.
 - Situações da fatura: **emitida** (a receber; "vencida" quando passa do vencimento), **paga**, **cancelada**. Fatura paga não é cancelada.
-- Recibo: **emitido** ou **cancelado**.
+- Recibo: **emitido**, **cancelado** ou **estornado** (baixa desfeita). Recibo estornado não se cancela de novo.
 - Dar baixa no Financeiro direto (fora do faturamento) **não** dá baixa na fatura: use o faturamento para manter os dois iguais.
 - Tudo fica no registro de auditoria: emissão, cancelamento, baixa, recibos, notas (registro, anulação e download), impressão e numeração.
 
 ## O que ainda não existe
 - **Emissão eletrônica de NFS-e** (P-11: certificado digital e prefeitura). Não é simulada.
 - **Números finais do LOCAVIA** por CNPJ (P-04).
-- Envio da fatura por WhatsApp/e-mail e boleto/Pix com baixa automática (depende do gateway, P-05).
-- Estorno de baixa (desfazer "paga").
+- Boleto/Pix na fatura e baixa automática pelo pagamento (depende do gateway, P-05).
 
 ## Técnico
-- Código: `src/faturamento.js` (migração `043_faturamento`, regras e rotas `/api/faturamento`), tela `public/faturamento.js`, testes `test/faturamento.test.js`.
+- Código: `src/faturamento.js` (migrações `043_faturamento` e `063_faturamento_estorno_envio`, regras e rotas `/api/faturamento`), tela `public/faturamento.js`, testes `test/faturamento.test.js` e `test/faturamento-estorno-envio.test.js`.
+- Migração 063: `invoices.paid_receipt_id` (recibo emitido na baixa), `receipts.reversal_id`, `invoice_reversals` (baixa desfeita, motivo, recibos, ação na cobrança e estornos do Caixa), `invoice_events` (envios e estornos: canal, destino, ok/falha), `invoice_links` (hash do token, validade, revogação, aberturas). Baixa antiga (antes da 063): o recibo da baixa é achado no registro de auditoria da baixa.
+- Estorno no Caixa: `reverseMovement` de `src/caixa.js` (movimentação `kind = 'estorno'`, `reversal_of` = original). Cobrança: `updateEntry(... { status: 'aberto' })`.
+- WhatsApp: `faturamentoRouter({ auth, sender })`; sem `sender`, usa `getSender()` de `src/avisos.js` (o mesmo envio dos avisos). E-mail: `sendMail` de `src/core/mailer.js`. Endereço do link: `PUBLIC_URL` ou o endereço do pedido.
 - Tabelas: `invoices` (`UNIQUE(entity_id, number)`, `data_json` + `html` congelados + `sha256`), `invoice_items` (quantidade em milésimos, `qty_milli`), `receipts` (`UNIQUE(entity_id, number)`, `html` + `sha256`), `invoice_nfs` (arquivo cifrado, índice único por CNPJ + número + série entre os não anulados), `entity_numbering` (próximo número de fatura e de recibo por CNPJ).
 - O próximo número é sempre o maior entre o configurado e (maior já usado + 1), dentro de uma transação.
 - Cobrança no Financeiro: `fin_entries` criada por `createEntry` com `source = 'faturamento'` e `source_ref = 'fatura:<id>'`; cancelamento e baixa por `updateEntry`.
@@ -90,6 +106,10 @@ Três documentos diferentes, que o sistema não mistura:
 | `GET /api/faturamento/faturas/:id/imprimir` | Página para imprimir |
 | `POST /api/faturamento/faturas/:id/cancelar` | `{ reason }` |
 | `POST /api/faturamento/faturas/:id/pagar` | `{ paid_at, method, receipt }` |
+| `POST /api/faturamento/faturas/:id/estornar-baixa` | `{ reason, todos_recibos }` → detalhe + `receipts_reversed`, `fin_action`, `caixa_reversals`, `contabil_pendente` |
+| `POST /api/faturamento/faturas/:id/enviar` | `{ channel: 'whatsapp' \| 'email', to }` (503 se o canal não estiver configurado; 502 se o provedor falhar) |
+| `POST /api/faturamento/faturas/:id/links/revogar` | Revoga os links válidos já enviados |
+| `GET /api/faturamento/publica/:token` | **Público (sem login):** página da fatura do link enviado ao cliente |
 | `POST /api/faturamento/faturas/:id/recibos` | Recibo da fatura `{ amount, paid_at, method, description }` |
 | `POST /api/faturamento/faturas/:id/notas` | Registrar nota (multipart: `number`, `serie`, `issued_at`, `verification_code`, `amount`, `file`) |
 | `POST /api/faturamento/notas/:nfId/anular` | `{ reason }` |

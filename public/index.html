@@ -52,6 +52,7 @@
       <button class="rail-btn desk-only hidden" id="btnFin" title="Financeiro: cobranças de clientes e pagamentos a fornecedores (aparecem na Minha conta do site)"><span class="ri">💰</span><span class="rl">Financeiro</span><span class="rc hidden" id="finBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnFat" title="Faturamento: faturas numeradas por CNPJ, recibos e notas fiscais registradas"><span class="ri">🧾</span><span class="rl">Faturamento</span><span class="rc hidden" id="fatBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnCompras" title="Compras e estoque: itens, saldos, movimentações, requisições, cotações, pedidos de compra e recebimento"><span class="ri">📦</span><span class="rl">Compras</span><span class="rc hidden" id="ceBadge"></span></button>
+      <button class="rail-btn desk-only hidden" id="btnPat" title="Patrimônio: bens não veiculares (equipamentos, móveis, informática, imóveis, ferramentas), depreciação, transferências, baixa/venda e inventário"><span class="ri">🗄️</span><span class="rl">Patrimônio</span><span class="rc hidden" id="patBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnRh" title="RH: colaboradores, documentos (CNH, ASO), férias, afastamentos e ponto"><span class="ri">👥</span><span class="rl">RH</span><span class="rc hidden" id="rhBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnJur" title="Jurídico: processos, prazos, audiências, custos, documentos e modelos"><span class="ri">⚖️</span><span class="rl">Jurídico</span><span class="rc hidden" id="jurBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnCtb" title="Contabilidade gerencial: plano de contas, lançamentos, rascunhos do Financeiro, balancete, DRE e fechamento do mês"><span class="ri">📒</span><span class="rl">Contabilidade</span><span class="rc hidden" id="ctbBadge"></span></button>
@@ -1171,6 +1172,21 @@
     <div id="licenTerr" class="licen-pane com-pane hidden"></div>
     <div id="licenInd" class="licen-pane com-pane hidden"></div>
   </dialog>
+  <dialog id="patDlg" class="dlg com-dlg">
+    <header class="dlg-head"><strong>🗄️ Patrimônio</strong><button class="icon" data-close>✕</button></header>
+    <nav class="tabs" id="patTabs">
+      <button data-patpane="patBens" class="active">🗄️ Bens</button>
+      <button data-patpane="patDep">📉 Depreciação</button>
+      <button data-patpane="patMov">🔁 Movimentações</button>
+      <button data-patpane="patInv">📋 Inventário</button>
+      <button data-patpane="patRel">⬇️ Relatórios</button>
+    </nav>
+    <div id="patBens" class="pat-pane com-pane"></div>
+    <div id="patDep" class="pat-pane com-pane hidden"></div>
+    <div id="patMov" class="pat-pane com-pane hidden"></div>
+    <div id="patInv" class="pat-pane com-pane hidden"></div>
+    <div id="patRel" class="pat-pane com-pane hidden"></div>
+  </dialog>
   <dialog id="segDlg" class="dlg small">
     <header class="dlg-head"><strong>🔐 Segurança da sua conta</strong><button class="icon" data-close>✕</button></header>
     <div id="segBody" class="grid"></div>
@@ -1539,6 +1555,7 @@
   <script src="/portais.js"></script>
   <script src="/qualidade.js"></script>
   <script src="/licenciamento.js"></script>
+  <script src="/patrimonio.js"></script>
   <script src="/flow-editor.js"></script>
 </body>
 </html>

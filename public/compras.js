@@ -12,6 +12,18 @@
   const money2 = (c) => (c == null || c === 0 ? '' : (c / 100).toFixed(2).replace('.', ','));
   const opt = (obj, cur) => Object.entries(obj).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(v)}</option>`).join('');
   const locOpts = (cur, empty) => (empty ? `<option value="">${esc(empty)}</option>` : '') + ce.meta.locations.map((l) => `<option value="${l.id}"${Number(cur) === l.id ? ' selected' : ''}>${esc(l.name)}</option>`).join('');
+  const stars = (v) => (v == null ? '<span class="muted">sem avaliação</span>' : `<b>${String(v.toFixed ? v.toFixed(1) : v).replace('.', ',')}</b> ${'★'.repeat(Math.round(v))}${'☆'.repeat(5 - Math.round(v))}`);
+  const CRIT = { prazo: 'Prazo', qualidade: 'Qualidade', preco: 'Preço', atendimento: 'Atendimento' };
+  const gradeSel = (name) => `<label>${CRIT[name]} <select name="${name}" required><option value="">—</option>${[5, 4, 3, 2, 1].map((n) => `<option value="${n}">${n} ${'★'.repeat(n)}</option>`).join('')}</select></label>`;
+  /** Bloco de avaliação (pedido de compra ou OS): a avaliação válida, as anuladas e o formulário. */
+  const ratingBlock = (r, ratings, canRate, kind) => `<h4 class="dash-h">⭐ Avaliação do fornecedor</h4>
+      ${r ? `<p>Média ${stars(r.media)} · prazo ${r.prazo} · qualidade ${r.qualidade} · preço ${r.preco} · atendimento ${r.atendimento}${r.comment ? `<br><small>${esc(r.comment)}</small>` : ''}<br><small class="muted">por ${esc(r.user_name || '?')} em ${brDT(r.created_at)}</small>
+        <button type="button" class="btn small" data-ce-anular-aval="${r.id}" data-kind="${kind}">Anular</button></p>` : ''}
+      ${(ratings || []).filter((x) => x.voided).map((x) => `<p class="muted"><small>Anulada: média ${String(x.media).replace('.', ',')} por ${esc(x.user_name || '?')} — ${esc(x.void_reason || '')}</small></p>`).join('')}
+      ${!r && canRate ? `<form class="rep-filters" data-ce-form="avaliar" data-kind="${kind}">${['prazo', 'qualidade', 'preco', 'atendimento'].map(gradeSel).join('')}
+        <label style="flex:1">Comentário <input name="comment" maxlength="1000" /></label><button class="btn">⭐ Avaliar</button></form>
+        <p class="muted small-note">Notas de 1 (ruim) a 5 (ótimo). A média entra na ficha do fornecedor. Avaliação não se apaga: se errar, anule com motivo e avalie de novo.</p>` : ''}
+      ${!r && !canRate ? '<p class="muted">Sem avaliação.</p>' : ''}`;
   const supOpts = () => `<option value="">— outro / não cadastrado —</option>${ce.meta.suppliers.map((s) => `<option value="${s.id}">${esc(s.name)}${s.status !== 'aprovado' ? ' (em análise)' : ''}</option>`).join('')}`;
   const itemOpts = (cur, empty = '— item fora do estoque —') => `<option value="">${esc(empty)}</option>${ce.meta.items.map((i) => `<option value="${i.id}"${Number(cur) === i.id ? ' selected' : ''}>${esc(i.code)} — ${esc(i.description)}</option>`).join('')}`;
   const ST_CLASS = { aberta: 'fr-al-info', aguardando_aprovacao: 'fr-al-soon', aprovada: 'fr-al-soon', pedido: 'fr-al-info', parcial: 'fr-al-soon', recebida: '', encerrada: '', cancelada: '' };
@@ -237,6 +249,7 @@
         <label>Situação <select id="cePStatus"><option value="abertas">Em andamento</option>${opt(m.status, '')}<option value="">Todas</option></select></label>
         <label>Procurar <input type="search" id="cePQ" placeholder="Nº RQ/PC, fornecedor ou descrição" /></label>
         ${m.can_request ? '<button type="button" class="btn primary" data-ce="nova-req">➕ Nova requisição</button>' : ''}
+        <button type="button" class="btn" data-ce="fornecedores">⭐ Avaliação de fornecedores</button>
       </div>
       <div class="table-wrap"><table class="table com-table" id="cePTable"></table></div>
       <p class="muted small-note">Fluxo: <b>requisição</b> → <b>cotações</b> com fornecedores (3 é o recomendado, não obrigatório) → escolha da cotação → <b>aprovação</b> (só quem tem "Aprova compras"; o Lion nunca aprova) → <b>pedido de compra</b> (PC) → <b>recebimento</b> total ou parcial, que dá entrada no estoque. A conta a pagar, se gerada, fica <b>em aberto</b> no 💰 Financeiro até alguém dar baixa.</p>`;
@@ -253,6 +266,38 @@
         <td>${brl(p.approved_total_cents ?? p.total_cents)}</td><td>${p.quotes}</td><td>${badge(p)}</td><td><small>${brDT(p.created_at)}<br>${esc(p.created_by_name || '')}</small></td></tr>`).join('')}`
         : '<tr><td class="muted">Nenhuma compra com esse filtro.</td></tr>';
     } catch (err) { $('#cePTable').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
+  }
+
+  // ======================================================== avaliação de fornecedores
+  async function renderSuppliers() {
+    el('cePed').innerHTML = `<p><button type="button" class="link" data-ce="pedidos">← Voltar às compras</button></p>
+      <h3 style="margin:4px 0">⭐ Avaliação de fornecedores</h3>
+      <div class="rep-filters"><label>Procurar <input type="search" id="ceSupQ" placeholder="Nome ou CNPJ" /></label></div>
+      <div class="table-wrap"><table class="table com-table" id="ceSupTable"></table></div><div id="ceSupDetail"></div>
+      <p class="muted small-note">Notas de 1 a 5 dadas ao receber pedidos de compra e ao concluir OS de manutenção (oficina). A média só conta as avaliações válidas (as anuladas ficam no histórico).</p>`;
+    const load = async () => {
+      try {
+        const { list } = await api(`/api/compras/fornecedores?q=${encodeURIComponent($('#ceSupQ').value)}`);
+        $('#ceSupTable').innerHTML = list.length ? `<tr><th>Fornecedor</th><th>Média</th><th>Prazo</th><th>Qualidade</th><th>Preço</th><th>Atendimento</th><th>Avaliações</th></tr>${list.map((x) => `
+          <tr class="fr-row" data-ce-sup="${esc(x.key)}"><td><b>${esc(x.name)}</b>${x.doc ? `<br><small class="muted">${esc(x.doc)}</small>` : ''}${x.registered ? '' : ' <small class="muted">(sem cadastro)</small>'}${x.status === 'bloqueado' ? ' <small class="muted">(bloqueado)</small>' : ''}</td>
+          <td>${stars(x.media)}</td><td>${x.prazo ?? '—'}</td><td>${x.qualidade ?? '—'}</td><td>${x.preco ?? '—'}</td><td>${x.atendimento ?? '—'}</td><td>${x.avaliacoes}</td></tr>`).join('')}` : '<tr><td class="muted">Nenhum fornecedor.</td></tr>';
+      } catch (err) { $('#ceSupTable').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
+    };
+    $('#ceSupQ').oninput = debounce(load);
+    load();
+  }
+  async function openSupplier(key) {
+    const box = $('#ceSupDetail'); if (!box) return;
+    try {
+      const d = await api(`/api/compras/fornecedores/avaliacoes?key=${encodeURIComponent(key)}`);
+      const s = d.summary;
+      box.innerHTML = `<h4 class="dash-h">${esc(d.name || '')}${d.doc ? ` <small class="muted">${esc(d.doc)}</small>` : ''}</h4>
+        <p>Média ${stars(s.media)}${s.avaliacoes ? ` · prazo ${s.prazo} · qualidade ${s.qualidade} · preço ${s.preco} · atendimento ${s.atendimento} · ${s.avaliacoes} avaliação(ões)` : ''}</p>
+        ${d.history.length ? `<table class="table com-table"><tr><th>Quando</th><th>Origem</th><th>Média</th><th>Prazo</th><th>Qual.</th><th>Preço</th><th>Atend.</th><th>Comentário</th><th>Quem</th></tr>${d.history.map((h) => `<tr class="${h.voided ? 'inactive' : ''}">
+          <td><small>${brDT(h.created_at)}</small></td><td>${esc(h.source_code || '')}<br><small class="muted">${esc(h.source_label)}</small></td><td>${String(h.media).replace('.', ',')}</td><td>${h.prazo}</td><td>${h.qualidade}</td><td>${h.preco}</td><td>${h.atendimento}</td>
+          <td><small>${esc(h.comment || '')}${h.voided ? `<br>anulada: ${esc(h.void_reason || '')}` : ''}</small></td><td><small>${esc(h.user_name || '')}</small></td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma avaliação ainda.</p>'}`;
+      box.scrollIntoView({ block: 'start' });
+    } catch (err) { box.innerHTML = `<p>${esc(err.message)}</p>`; }
   }
 
   function lineRow(l = {}) {
@@ -301,7 +346,7 @@
       <p><button type="button" class="link" data-ce="pedidos">← Voltar às compras</button></p>
       <h3 style="margin:4px 0">🛒 ${esc(p.code)}${p.po_code ? ` · ${esc(p.po_code)}` : ''} · ${esc(p.title)} ${badge(p)}</h3>
       <div class="fr-info">
-        ${info('Fornecedor', `${esc(p.supplier_name || '—')}${p.supplier_doc ? `<br><small class="muted">${esc(p.supplier_doc)}</small>` : ''}`)}${info('Total', brl(p.total_cents))}
+        ${info('Fornecedor', `${esc(p.supplier_name || '—')}${p.supplier_doc ? `<br><small class="muted">${esc(p.supplier_doc)}</small>` : ''}${p.supplier_rating ? `<br><small>${stars(p.supplier_rating.media)} ${p.supplier_rating.avaliacoes ? `(${p.supplier_rating.avaliacoes})` : ''}</small>` : ''}`)}${info('Total', brl(p.total_cents))}
         ${info('Aprovado', p.approved_at ? `${brl(p.approved_total_cents)}<br><small class="muted">por ${esc(p.approved_by_name || '?')} em ${brDT(p.approved_at)}</small>` : '—')}
         ${info('Preciso até', brDate(p.needed_by))}${info('Receber em', esc(p.location_name || '—'))}${info('Pedido', p.po_code ? `${esc(p.po_code)} em ${brDate(p.po_date)}${p.expected_date ? `<br><small class="muted">entrega prevista ${brDate(p.expected_date)}</small>` : ''}` : '—')}
         ${info('Aberta por', `${esc(p.created_by_name || '—')}<br><small class="muted">${brDT(p.created_at)}</small>`)}
@@ -364,6 +409,8 @@
         <br><small class="muted">${r.lines.map((l) => `${qt(l.qty_milli / 1000)} × ${esc(l.description)}`).join(' · ')}</small>
         ${r.fin_entry_id ? `<br><small>💰 Conta a pagar: ${brl(r.fin_amount_cents)} · ${r.fin_status === 'pago' ? 'paga' : r.fin_status === 'cancelado' ? 'cancelada' : `em aberto${r.fin_due_date ? `, vence ${brDate(r.fin_due_date)}` : ''}`}</small>` : ''}</li>`).join('')}</ul>` : ''}
 
+      ${p.receipts.length ? ratingBlock(p.rating, p.ratings, p.can_rate, 'compra') : ''}
+
       <h4 class="dash-h">📎 Anexos <small class="muted">(propostas, notas fiscais, XML)</small></h4>
       <div>${p.files.map((f) => `<a href="/api/compras/pedidos/${p.id}/anexos/${f.id}?view=1" target="_blank" rel="noopener">📎 ${esc(f.name)}</a> <small class="muted">${esc(f.kind_label)}${f.quote_id ? ` · cotação de ${esc(p.quotes.find((q) => q.id === f.quote_id)?.supplier_name || '(retirada)')}` : ''} · ${esc(f.user_name || '')} · ${brDT(f.at)}</small>`).join('<br>') || '<span class="muted">Nenhum anexo.</span>'}</div>
       ${p.can_buy || p.can_receive || p.can_edit ? `<form class="rep-filters" data-ce-form="anexo"><label>Tipo <select name="kind">${opt(m.file_kinds, 'cotacao')}</select></label>
@@ -389,6 +436,9 @@
     const it = t.closest('[data-ce-item]'); if (it) return openItem(Number(it.dataset.ceItem));
     const il = t.closest('[data-ce-item-link]'); if (il) { e.preventDefault(); pane('ceItens'); return openItem(Number(il.dataset.ceItemLink)); }
     const pr = t.closest('[data-ce-p]'); if (pr) return openPurchase(Number(pr.dataset.ceP));
+    const sp = t.closest('[data-ce-sup]'); if (sp) return openSupplier(sp.dataset.ceSup);
+    const av = t.closest('[data-ce-anular-aval]');
+    if (av && av.dataset.kind === 'compra') { const reason = prompt('Anular esta avaliação? Ela fica guardada e deixa de contar na média. Motivo:'); if (!reason) return; return actP(async () => { await api(`/api/compras/avaliacoes/${av.dataset.ceAnularAval}/anular`, { method: 'POST', body: { reason } }); return api(`/api/compras/pedidos/${ce.cur.id}`); }, 'Avaliação anulada'); }
     const rq = t.closest('[data-ce-req]'); if (rq) { const i = ce.meta.items.find((x) => x.id === Number(rq.dataset.ceReq)); return reqForm({ title: `Reposição de ${i?.description || 'item'}`, lines: [{ item_id: i?.id, qty: Number(rq.dataset.qty) || 1 }] }); }
     const dv = t.closest('[data-ce-devolver]');
     if (dv) {
@@ -411,6 +461,7 @@
     if (a === 'reativar-item') return actI(() => api(`/api/compras/itens/${i.id}/reativar`, { method: 'POST' }), 'Item reativado');
     if (a === 'req-item') return reqForm({ title: `Compra de ${i.description}`, lines: [{ item_id: i.id, qty: Math.max(1, (i.min || 0) - (i.qty || 0)) }] });
     if (a === 'pedidos') return renderPurchases();
+    if (a === 'fornecedores') return renderSuppliers();
     if (a === 'nova-req') return reqForm({});
     if (a === 'mais-linha') { $('#ceReqLines').insertAdjacentHTML('beforeend', lineRow({})); return; }
     if (a === 'mais-linha-p') { $('#cePLines').insertAdjacentHTML('beforeend', lineRow({})); return; }
@@ -466,6 +517,7 @@
       if (!confirm(`Registrar o recebimento?${payload.conta_pagar === '1' ? ' Será lançada uma conta a pagar EM ABERTO no Financeiro.' : ''}`)) return;
       return actP(() => api(`/api/compras/pedidos/${p.id}/receber`, { method: 'POST', body: payload }), 'Recebimento registrado');
     }
+    if (k === 'avaliar' && f.dataset.kind === 'compra') return actP(() => api(`/api/compras/pedidos/${p.id}/avaliacao`, { method: 'POST', body }), 'Fornecedor avaliado');
     if (k === 'anexo') return actP(() => api(`/api/compras/pedidos/${p.id}/anexos`, { method: 'POST', body: new FormData(f) }), 'Anexo enviado');
   });
 
@@ -499,6 +551,29 @@
         const qty = prompt(`Quantidade devolvida ao estoque (máximo ${qt(b.dataset.left)}):`, qt(b.dataset.left)); if (!qty) return;
         const reason = prompt('Motivo (ex.: peça não usada):'); if (!reason) return;
         try { await api('/api/compras/movimentos/devolucao', { method: 'POST', body: { movement_id: b.dataset.osDev, qty, reason } }); toast('Devolvido ao estoque'); window.osOpen?.(w.id); } catch (err) { fail(err); }
+      };
+    } catch { box.innerHTML = ''; }
+  };
+
+  // ======================================================== avaliação da oficina na OS concluída (Frota › Ordens de serviço)
+  window.avaliacaoOsBox = async (w, box) => {
+    if (!box) return;
+    try {
+      const d = await api(`/api/compras/os/${w.id}/avaliacao`);
+      if (d.status !== 'concluida' && !d.history.length) { box.innerHTML = ''; return; }
+      box.innerHTML = `${ratingBlock(d.rating, d.history, d.can_rate, 'os')}${d.summary ? `<p class="muted small-note">Média geral da oficina: ${stars(d.summary.media)} ${d.summary.avaliacoes ? `(${d.summary.avaliacoes} avaliação(ões))` : ''}</p>` : ''}`;
+      const f = $('[data-ce-form="avaliar"]', box);
+      if (f) {
+        f.removeAttribute('data-ce-form');
+        f.onsubmit = async (e) => {
+          e.preventDefault();
+          try { await api(`/api/compras/os/${w.id}/avaliacao`, { method: 'POST', body: Object.fromEntries(new FormData(f)) }); toast('Oficina avaliada'); window.avaliacaoOsBox(w, box); } catch (err) { fail(err); }
+        };
+      }
+      box.onclick = async (e) => {
+        const b = e.target.closest('[data-ce-anular-aval]'); if (!b) return;
+        const reason = prompt('Anular esta avaliação? Ela fica guardada e deixa de contar na média. Motivo:'); if (!reason) return;
+        try { await api(`/api/compras/avaliacoes/${b.dataset.ceAnularAval}/anular`, { method: 'POST', body: { reason } }); toast('Avaliação anulada'); window.avaliacaoOsBox(w, box); } catch (err) { fail(err); }
       };
     } catch { box.innerHTML = ''; }
   };

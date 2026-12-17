@@ -66,7 +66,16 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Frota | Pendências e agenda (revisão, IPVA, licenciamento, seguro) | ✅ | src/frota |
 | Frota | Importação de planilha | ✅ | src/frota |
 | Frota | Rentabilidade por carro | ✅ | src/frota/rentabilidade.js |
-| Patrimônio | Ativos não veiculares, depreciação e baixa/venda | ⬜ | |
+| Patrimônio | Ativos não veiculares, depreciação e baixa/venda | ✅ | src/patrimonio.js (migração 064_patrimonio), tela public/patrimonio.js (botão 🗄️ Patrimônio), docs/PATRIMONIO.md; test/patrimonio.test.js; Playwright |
+| Patrimônio | Cadastro de bens não veiculares: código patrimonial sequencial por empresa, categoria, CNPJ dono, unidade, responsável, localização, aquisição, fornecedor/nota, série, vínculo opcional com pedido de compra, situação | ✅ | pat_assets, pat_categories; referências sempre da mesma empresa (CNPJ, unidade, usuário, pedido); test/patrimonio.test.js |
+| Patrimônio | Foto, nota fiscal, termo assinado e comprovante de baixa anexados cifrados (pasta no backup dos arquivos) | ✅ | pat_files + DATA_DIR/patrimonio (encrypt de src/crm/documents.js); src/backup-arquivos.js; test/patrimonio.test.js (conteúdo ilegível no disco; outra empresa não abre) |
+| Patrimônio | Depreciação linear mensal com vida útil e residual por bem, padrão por categoria editável, taxas da IN RFB 1.700/2017 só como referência (P-18), valor contábil e tabela mês a mês | ✅ | monthlyAmounts/amountFor/accumulatedThrough/bookValueAt/schedule; categorias sugeridas só por clique; test/patrimonio.test.js (R$ 12.000/120 meses = R$ 100; 333,33+333,33+333,34; residual) |
+| Patrimônio | Lançamento contábil mensal da depreciação só por ação humana, como rascunho na Contabilidade, idempotente por bem/mês | ✅ | generateEntries → createEntry (src/contabilidade.js), pat_depr_postings; exige patrimonio.gerenciar + contabil.lancar; rascunho descartado/estornado libera gerar de novo; test/patrimonio.test.js |
+| Patrimônio | Baixa e venda (venda, perda, furto, doação, sucata) com ganho/perda de capital, anexo e sem apagar | ✅ | disposeAsset (valor de venda − valor contábil na data; depreciação para no mês anterior); test/patrimonio.test.js (perda de R$ 500, ganho de R$ 600, furto) |
+| Patrimônio | Transferência entre unidades/responsáveis/locais com histórico e termo de responsabilidade imprimível | ✅ | pat_movements, transferAsset, responsibilityTerm (HTML para imprimir/PDF); test/patrimonio.test.js; Playwright |
+| Patrimônio | Inventário conferível por unidade (conferido/não encontrado com data) e etiqueta imprimível com código em texto grande e QR | ✅ | pat_inventories + pat_inventory_items; labels (pacote qrcode já existente, SVG); test/patrimonio.test.js; Playwright |
+| Patrimônio | Permissões patrimonio.ver e patrimonio.gerenciar (só pessoas), audit(), isolamento por empresa, Lion só consulta; relatórios CSV e cartão no Painel | ✅ | src/core/permissions.js (patrimonio.gerenciar em HUMAN_ONLY); colunas em Ajustes › Usuários; reportCsv; src/lion/dashboard.js (patrimonio); test/patrimonio.test.js |
+| Patrimônio | Lançamento contábil da baixa/venda (ganho/perda) e escopo por unidade para funcionário restrito | ⬜ | hoje o ganho/perda fica registrado e o lançamento da baixa é feito pelo contador; ver docs/PATRIMONIO.md |
 | Manutenção | Lançamento de manutenção com custo e próxima revisão | ✅ | src/frota |
 | Manutenção | Agendamento pelo robô (MNT-) | ✅ | src/manutencao.js |
 | Manutenção | Ordem de serviço com oficina, orçamento e aprovação | ✅ | src/frota/ordens.js (migração 047); OS por veículo com tipo, km, oficina = fornecedor, previsão de retorno; fluxo aberta → orçamento → aprovada → em execução → concluída/cancelada; test/manutencao-os.test.js; Playwright |
@@ -88,7 +97,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Estoque | Anexos de compras cifrados e no backup | ✅ | DATA_DIR/compras + backup-arquivos.js; test/compras-estoque.test.js |
 | Fornecedores | Cadastro, análise, aprovação e bloqueio | ✅ | src/portal |
 | Fornecedores | Portal do fornecedor (pedidos, documentos, financeiro) | ✅ | site Minha conta |
-| Fornecedores | Avaliação de fornecedores | ⬜ | |
+| Fornecedores | Avaliação de fornecedores | ✅ | src/compras.js (migração 063_compras_avaliacao_fornecedores): notas 1–5 (prazo, qualidade, preço, atendimento) ao receber pedido ou concluir OS, média e histórico, anular com motivo; Compras › ⭐ Avaliação de fornecedores, fichas do pedido/OS/fornecedor; test/compras-avaliacao.test.js; docs/COMPRAS-ESTOQUE.md |
 | Multas | Lançamento, identificação do condutor e prazo | ✅ | migração 032 |
 | Multas | Repasse ao cliente | ✅ | src/frota |
 | Multas | Consulta automática SENATRAN/DETRAN | ⛔ | depende de credencial/convênio |
@@ -135,8 +144,9 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Faturamento | Permissões próprias (só pessoas; Lion nunca emite/cancela) e isolamento entre empresas | ✅ | faturamento.ver/faturamento.emitir em HUMAN_ONLY; toggle em Ajustes › Usuários; test/faturamento.test.js |
 | Faturamento | Migração da sequência de faturas do LOCAVIA | ⛔ | o mecanismo existe (aba Numeração); faltam os números finais de cada CNPJ (P-04) |
 | Faturamento | Emissão eletrônica de NFS-e a partir da fatura | ⛔ | depende do certificado digital e da prefeitura (P-11); não é simulada, só se registra a nota emitida fora |
-| Faturamento | Envio da fatura ao cliente (WhatsApp/e-mail) e boleto/Pix com baixa automática | ⬜ | envio ainda não feito; boleto/Pix depende do gateway (P-05) |
-| Faturamento | Estorno de baixa (desfazer fatura paga) | ⬜ | |
+| Faturamento | Envio da fatura ao cliente (WhatsApp/e-mail) | ✅ | src/faturamento.js sendInvoice: link próprio da página para imprimir (90 dias, hash, revogável), WhatsApp do sistema (avisos) e SMTP; sem configuração recusa e não registra; histórico da fatura e audit; test/faturamento-estorno-envio.test.js; docs/FATURAMENTO.md |
+| Faturamento | Boleto/Pix na fatura com baixa automática | ⛔ | depende do gateway (P-05) |
+| Faturamento | Estorno de baixa (desfazer fatura paga) | ✅ | src/faturamento.js reverseBaixa (migração 063_faturamento_estorno_envio): motivo obrigatório, recibo "estornado" mantém o número, fatura volta a receber, cobrança reaberta, baixa com conta recebe estorno pelo Caixa (reverseMovement), divergência na Contabilidade; test/faturamento-estorno-envio.test.js; docs/FATURAMENTO.md |
 | Contabilidade | Plano de contas e lançamentos contábeis | ✅ | src/contabilidade.js (migração 052): plano hierárquico (tipo, natureza, analítica/sintética, ativa, código do contador; nada se apaga), plano sugerido para locadora só por clique (não automático), importar/exportar CSV; partidas dobradas com débitos = créditos conferido, rascunho → lançado, estorno sem apagar; test/contabilidade.test.js; Playwright |
 | Contabilidade | Geração assistida de lançamentos a partir do Financeiro, caixa e faturamento | ✅ | de-para configurável (categoria, conta bancária, origem da cobrança, regras gerais); generate() cria só RASCUNHOS, idempotente (source_key única), pendências e divergências; lançamento humano um a um ou em lote; test/contabilidade.test.js |
 | Contabilidade | Fechamento do mês por CNPJ | ✅ | closePeriod/reopenPeriod: mês fechado trava lançar, estornar e gerar; recusa com rascunhos; reabrir só o administrador com motivo (acc_period_log + auditoria); test/contabilidade.test.js; Playwright |
@@ -171,7 +181,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Jurídico | Modelos de documentos jurídicos | ✅ | legal_templates com campos {{...}} no mesmo motor do contrato (renderMarkup, valores escapados), documento gerado congelado com SHA-256 para imprimir; nada é enviado; test/juridico.test.js; Playwright |
 | Jurídico | Permissões só humanas e isolamento por empresa | ✅ | juridico.ver/juridico.gerenciar (HUMAN_ONLY; Lion bloqueado); company_id em todas as consultas; test/juridico.test.js |
 | Jurídico | Integração com tribunais (PJe, intimações, Diário Oficial) | ⛔ | não há API/credencial disponível; andamentos e prazos são lançados à mão |
-| Jurídico | Cálculo automático de prazos processuais (dias úteis, feriados forenses) | ⬜ | hoje a data do prazo é informada por quem lança |
+| Jurídico | Cálculo automático de prazos processuais (dias úteis, feriados forenses) | ✅ | src/juridico.js countDeadline/suggestDeadline (migração 063_juridico_prazos_feriados): CPC arts. 219/224, feriados nacionais fixos e móveis, recesso 20/12–20/01 (art. 220), prazo em dobro, feriados locais por comarca cadastrados pela empresa; data sugerida editável e "conferir no tribunal"; test/juridico-prazos.test.js; docs/JURIDICO.md |
 | Compliance/LGPD | Consentimento, relatório do titular e anonimização | ✅ | src/privacy.js, src/crm/lgpd.js |
 | Compliance/LGPD | Registro de auditoria das ações | ✅ | audit() em src/core/tenancy.js |
 | Compliance/LGPD | Matriz de riscos (probabilidade × impacto, nível, mapa de calor 5×5, revisão periódica, tarefa de mitigação, histórico) | ✅ | src/compliance.js (migração 057); riskLevel/heatmap/reviewRisk/createRiskTask; sugestões só como rascunho; test/compliance.test.js; Playwright |

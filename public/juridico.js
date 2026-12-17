@@ -220,16 +220,20 @@ Referência: {{processo.codigo}} — {{processo.objeto}}.
         <button class="btn">➕ Incluir parte</button></form>` : ''}
 
       <h4 class="dash-h">⏳ Prazos</h4>
-      ${c.deadlines.length ? `<table class="table com-table"><tr><th>Prazo</th><th>Vencimento</th><th>Responsável</th><th>Situação</th><th></th></tr>${c.deadlines.map((d) => `<tr><td>${esc(d.title)}${d.note ? `<br><small class="muted">${esc(d.note)}</small>` : ''}${d.task_id ? ' <small class="muted">📋 tarefa</small>' : ''}</td><td>${brDate(d.due_date)}</td><td>${esc(d.responsible_name || '—')}</td>
+      ${c.deadlines.length ? `<table class="table com-table"><tr><th>Prazo</th><th>Vencimento</th><th>Responsável</th><th>Situação</th><th></th></tr>${c.deadlines.map((d) => `<tr><td>${esc(d.title)}${d.note ? `<br><small class="muted">${esc(d.note)}</small>` : ''}${d.task_id ? ' <small class="muted">📋 tarefa</small>' : ''}${d.suggested_due ? `<br><small class="muted">${d.business_days} dias úteis${d.doubled ? ' em dobro' : ''} da intimação de ${brDate(d.intimation_date)} · sugestão ${brDate(d.suggested_due)}${d.suggested_due !== d.due_date ? ' (data alterada)' : ''}</small>` : ''}</td><td>${brDate(d.due_date)}</td><td>${esc(d.responsible_name || '—')}</td>
         <td>${d.alert ? tag(d.alert, d.alert === 'vencido' ? 'Vencido' : 'Vencendo') : tag(d.status, d.status_label)}${d.cancel_reason ? `<br><small>${esc(d.cancel_reason)}</small>` : ''}</td>
         <td>${full ? (d.status === 'aberto' ? `<button type="button" class="btn small" data-jur-cumprir="${d.id}">✅ Cumprido</button> <button type="button" class="btn small" data-jur-cancprazo="${d.id}">Cancelar</button>` : `<button type="button" class="btn small" data-jur-reabrir="${d.id}">↩️ Reabrir</button>`) : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum prazo.</p>'}
       ${full ? `<form class="rep-filters" data-jur-form="prazo">
         <label style="flex:1">Prazo <input name="title" maxlength="200" required placeholder="ex.: Contestação" /></label>
+        <label title="Data da intimação ou da publicação (não a da disponibilização no DJe)">Intimação em <input type="date" name="intimation_date" data-jur-calc /></label>
+        <label>Dias úteis <input type="number" name="business_days" min="1" max="${m.max_prazo_dias || 365}" style="width:80px" placeholder="ex.: 15" data-jur-calc /></label>
+        <label class="check"><input type="checkbox" name="doubled" value="1" data-jur-calc /> contar em dobro</label>
         <label>Vencimento <input type="date" name="due_date" required /></label>
         <label>Responsável <select name="responsible_id">${list(m.users, '', '—')}</select></label>
         <label class="check"><input type="checkbox" name="criar_tarefa" value="1" checked /> criar tarefa para o responsável</label>
         <button class="btn">➕ Prazo</button></form>
-        <p class="muted small-note">Confira a contagem do prazo (dias úteis, feriados e suspensões) no tribunal: o sistema só guarda a data informada. A tarefa leva só o título do prazo e o código ${esc(c.code)}.</p>` : ''}
+        <div data-jur-calcout class="small-note"></div>
+        <p class="muted small-note">Informando a intimação e os dias úteis, o sistema <b>sugere</b> o vencimento (CPC arts. 219 e 224: exclui o dia do começo e inclui o do vencimento; sem sábados, domingos, feriados nacionais, recesso de 20/12 a 20/01 e os feriados/suspensões locais cadastrados na aba ⏳ Prazos e audiências). A data continua editável: <b>confira no tribunal</b>. A tarefa leva só o título do prazo e o código ${esc(c.code)}.</p>` : ''}
 
       <h4 class="dash-h">📅 Audiências</h4>
       ${c.hearings.length ? `<table class="table com-table"><tr><th>Data</th><th>Tipo</th><th>Local / link</th><th>Situação</th><th></th></tr>${c.hearings.map((h) => `<tr><td>${brDate(h.date)} ${esc(h.time || '')}</td><td>${esc(h.kind_label)}</td>
@@ -313,8 +317,29 @@ Referência: {{processo.codigo}} — {{processo.objeto}}.
         <h4 class="dash-h">📅 Audiências agendadas</h4>
         ${a.hearings.length ? `<table class="table com-table"><tr><th>Data</th><th>Tipo</th><th>Processo</th><th>Local / link</th><th>Alerta</th></tr>${a.hearings.map((h) => `<tr class="fr-row" data-jur-case="${h.case_id}">
           <td>${brDate(h.date)} ${esc(h.time || '')}</td><td>${esc(h.kind_label)}</td><td><b>${esc(h.case_code)}</b> <small>${esc(h.case_display || '')}</small></td><td><small>${esc(h.place || '')}${h.link ? ' · tem link' : ''}</small></td>
-          <td>${h.past ? tag('vencido', 'Passou: registre o resultado') : h.date <= addDaysIso(a.today, a.alert_days) ? tag('vencendo', `Em até ${a.alert_days} dias`) : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma audiência agendada.</p>'}`;
+          <td>${h.past ? tag('vencido', 'Passou: registre o resultado') : h.date <= addDaysIso(a.today, a.alert_days) ? tag('vencendo', `Em até ${a.alert_days} dias`) : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma audiência agendada.</p>'}
+        <div id="jurFeriados"></div>`;
+      renderHolidays();
     } catch (err) { el('jurAgenda').innerHTML = `<p>${esc(err.message)}</p>`; }
+  }
+  async function renderHolidays() {
+    const box = el('jurFeriados'); if (!box) return;
+    const m = jr.meta;
+    try {
+      const { list: hs } = await api('/api/juridico/feriados');
+      box.innerHTML = `<h4 class="dash-h">🗓️ Feriados e suspensões locais (para o cálculo de prazos)</h4>
+        <p class="muted small-note">Os feriados nacionais (inclusive Carnaval, Sexta-feira Santa e Corpus Christi), sábados, domingos e o recesso de 20/12 a 20/01 já entram sozinhos no cálculo. Aqui se cadastram só os dias do <b>tribunal/comarca</b> (feriado estadual ou municipal, portaria de suspensão, indisponibilidade do sistema), conforme o ato do tribunal. Com comarca preenchida, vale só para os processos daquela comarca/tribunal; vazia, vale para todos.</p>
+        ${hs.length ? `<table class="table com-table"><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Comarca / tribunal</th><th>Ato</th><th></th></tr>${hs.map((h) => `<tr><td>${brDate(h.date)}${h.end_date ? ` a ${brDate(h.end_date)}` : ''}</td><td>${esc(h.kind_label)}</td><td>${esc(h.description)}</td><td>${esc(h.comarca || 'todas')}</td><td><small>${esc(h.source || '')}</small></td>
+          <td>${m.can_manage ? `<button type="button" class="btn small" data-jur-arqferiado="${h.id}">🗄️ Arquivar</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum feriado local cadastrado.</p>'}
+        ${m.can_manage ? `<form class="rep-filters" data-jur-form="feriado">
+          <label>Data <input type="date" name="date" required /></label>
+          <label>Até (opcional) <input type="date" name="end_date" /></label>
+          <label>Tipo <select name="kind">${opt(m.holiday_kinds || { feriado: 'Feriado local', suspensao: 'Suspensão' }, 'feriado')}</select></label>
+          <label style="flex:1">Descrição <input name="description" maxlength="160" required placeholder="ex.: feriado municipal, portaria de suspensão" /></label>
+          <label>Comarca / tribunal <input name="comarca" maxlength="120" placeholder="vazio = todas" /></label>
+          <label>Ato / portaria <input name="source" maxlength="200" /></label>
+          <button class="btn">➕ Cadastrar</button></form>` : ''}`;
+    } catch (err) { box.innerHTML = `<p>${esc(err.message)}</p>`; }
   }
   const addDaysIso = (iso, n) => { const dt = new Date(`${iso}T12:00:00Z`); dt.setUTCDate(dt.getUTCDate() + n); return dt.toISOString().slice(0, 10); };
 
@@ -404,6 +429,7 @@ Referência: {{processo.codigo}} — {{processo.objeto}}.
     const ri = t.closest('[data-jur-riscar]'); if (ri) { const reason = prompt('Riscar este andamento (lançado por engano)? Ele continua visível, riscado. Motivo:'); if (!reason) return; return act(() => api(`/api/juridico/andamentos/${ri.dataset.jurRiscar}/riscar`, { method: 'POST', body: { reason } }), 'Andamento riscado'); }
     const cc = t.closest('[data-jur-canccusto]'); if (cc) { const reason = prompt('Cancelar este custo? Ele fica guardado. Se foi lançado no Financeiro, trate o lançamento lá. Motivo:'); if (!reason) return; return act(() => api(`/api/juridico/custos/${cc.dataset.jurCanccusto}/cancelar`, { method: 'POST', body: { reason } }), 'Custo cancelado'); }
     const ad = t.closest('[data-jur-arqdoc]'); if (ad) { const reason = prompt('Arquivar este documento? Ele continua guardado. Motivo (opcional):'); if (reason === null) return; return act(() => api(`/api/juridico/documentos/${ad.dataset.jurArqdoc}/arquivar`, { method: 'POST', body: { reason } }), 'Documento arquivado'); }
+    const af = t.closest('[data-jur-arqferiado]'); if (af) { const reason = prompt('Arquivar este feriado/suspensão? Ele deixa de valer nos próximos cálculos (fica guardado). Motivo:'); if (!reason) return; return act(() => api(`/api/juridico/feriados/${af.dataset.jurArqferiado}/arquivar`, { method: 'POST', body: { reason } }), 'Arquivado', renderHolidays); }
     const ag = t.closest('[data-jur-arqgen]'); if (ag) { if (!confirm('Arquivar este documento gerado? Ele continua guardado.')) return; return act(() => api(`/api/juridico/gerados/${ag.dataset.jurArqgen}/arquivar`, { method: 'POST', body: {} }), 'Arquivado'); }
     const et = t.closest('[data-jur-edtpl]'); if (et) return tplForm(jr.tpls.find((x) => x.id === Number(et.dataset.jurEdtpl)));
     const at = t.closest('[data-jur-arqtpl]'); if (at) { if (!confirm('Arquivar este modelo? Os documentos já gerados continuam guardados.')) return; return act(() => api(`/api/juridico/modelos/${at.dataset.jurArqtpl}/arquivar`, { method: 'POST', body: {} }), 'Modelo arquivado', renderTemplates); }
@@ -423,13 +449,33 @@ Referência: {{processo.codigo}} — {{processo.objeto}}.
     }
   });
 
+  // sugestão de vencimento: intimação + dias úteis (+ em dobro) → preenche o vencimento (continua editável)
+  let calcSeq = 0;
+  $('#jurDlg').addEventListener('change', async (ev) => {
+    const inp = ev.target.closest('[data-jur-calc]'); if (!inp) return;
+    const f = inp.form; const out = f.parentElement.querySelector('[data-jur-calcout]');
+    const dias = f.business_days.value; const ini = f.intimation_date.value;
+    if (!ini || !dias) { if (out) out.innerHTML = ''; return; }
+    const seq = ++calcSeq;
+    try {
+      const q = new URLSearchParams({ intimacao: ini, dias, dobro: f.doubled.checked ? '1' : '', case_id: jr.cur?.id || '' });
+      const r = await api(`/api/juridico/prazos/calcular?${q}`);
+      if (seq !== calcSeq) return;
+      f.due_date.value = r.due_date;
+      if (out) out.innerHTML = `📅 Sugestão: <b>${brDate(r.due_date)}</b> — ${r.days} dias úteis${r.doubled ? ` (${r.base_days} em dobro)` : ''}, contando a partir de ${brDate(r.first_day)}.
+        ${r.skipped.length ? `<details><summary>${r.skipped.length} dia(s) não contado(s)</summary>${r.skipped.map((x) => `${brDate(x.date)}: ${esc(x.reason)}`).join('<br>')}</details>` : ''}
+        <b class="error">⚠️ Conferir no tribunal</b> <span class="muted">${esc(r.warning)}</span>`;
+    } catch (err) { if (out) out.innerHTML = `<span class="error">${esc(err.message)}</span>`; }
+  });
+
   $('#jurDlg').addEventListener('submit', (ev) => {
     const f = ev.target.closest('[data-jur-form]'); if (!f) return;
     ev.preventDefault();
     const k = f.dataset.jurForm; const c = jr.cur;
     const body = Object.fromEntries(new FormData(f));
     if (k === 'parte') { delete body.link; return act(() => api(`/api/juridico/processos/${c.id}/partes`, { method: 'POST', body }), 'Parte incluída'); }
-    if (k === 'prazo') { body.criar_tarefa = f.criar_tarefa.checked ? '1' : ''; return act(() => api(`/api/juridico/processos/${c.id}/prazos`, { method: 'POST', body }), body.criar_tarefa ? 'Prazo incluído e tarefa criada' : 'Prazo incluído'); }
+    if (k === 'feriado') return act(() => api('/api/juridico/feriados', { method: 'POST', body }), 'Feriado/suspensão cadastrado', renderAgenda);
+    if (k === 'prazo') { body.criar_tarefa = f.criar_tarefa.checked ? '1' : ''; body.doubled = f.doubled.checked ? '1' : ''; return act(() => api(`/api/juridico/processos/${c.id}/prazos`, { method: 'POST', body }), body.criar_tarefa ? 'Prazo incluído e tarefa criada' : 'Prazo incluído'); }
     if (k === 'audiencia') return act(() => api(`/api/juridico/processos/${c.id}/audiencias`, { method: 'POST', body }), 'Audiência incluída');
     if (k === 'andamento') return act(() => api(`/api/juridico/processos/${c.id}/andamentos`, { method: 'POST', body }), 'Andamento incluído');
     if (k === 'documento') return act(() => api(`/api/juridico/processos/${c.id}/documentos`, { method: 'POST', body: new FormData(f) }), 'Documento incluído');

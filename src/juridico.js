@@ -20,6 +20,10 @@
 //    fica congelado (HTML + SHA-256) para imprimir/salvar em PDF. Nada é enviado automaticamente.
 //  PERMISSÕES: juridico.ver e juridico.gerenciar, só de pessoas (HUMAN_ONLY). O Lion não vê processos.
 //  SEM INTEGRAÇÃO com PJe, e-SAJ, Projudi ou qualquer tribunal: andamentos e prazos são lançados à mão.
+//  CÁLCULO DE PRAZOS (063): sugere o vencimento contando N dias úteis da intimação (CPC arts. 219 e 224: exclui o
+//    dia do começo, inclui o do vencimento, só dias úteis), sem sábados, domingos, feriados nacionais (fixos e os
+//    móveis pela Páscoa), recesso de 20/12 a 20/01 (CPC art. 220) e os feriados/suspensões LOCAIS cadastrados pela
+//    empresa. Prazo em dobro opcional. A data sugerida continua editável e a tela pede "conferir no tribunal".
 // Documentação: docs/JURIDICO.md
 // ---------------------------------------------------------------------------
 import express from 'express';
@@ -28,7 +32,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, DATA_DIR } from './db.js';
-import { migration } from './core/migrate.js';
+import { migration, hasColumn } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { isoDate, digits, fmtDoc, ValidationError } from './core/validate.js';
 import { PermissionError, requirePerm, can } from './core/permissions.js';
@@ -166,6 +170,28 @@ migration('051_juridico', (d) => {
   );
   CREATE INDEX IF NOT EXISTS idx_lg_case ON legal_generated(case_id);`);
 });
+// Cálculo de prazos processuais (063): o prazo guarda a base da conta (intimação, dias úteis, em dobro e a data
+// sugerida) e a empresa cadastra os feriados/suspensões LOCAIS do tribunal/comarca (os nacionais são calculados).
+migration('063_juridico_prazos_feriados', (d) => {
+  for (const [col, type] of [['intimation_date', 'TEXT'], ['business_days', 'INTEGER'], ['doubled', 'INTEGER NOT NULL DEFAULT 0'], ['suggested_due', 'TEXT']]) {
+    if (!hasColumn('legal_deadlines', col)) d.exec(`ALTER TABLE legal_deadlines ADD COLUMN ${col} ${type}`);
+  }
+  d.exec(`
+  CREATE TABLE IF NOT EXISTS legal_holidays (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    date TEXT NOT NULL,                         -- primeiro dia (AAAA-MM-DD)
+    end_date TEXT,                              -- último dia (suspensão de vários dias); vazio = só um dia
+    kind TEXT NOT NULL DEFAULT 'feriado',       -- feriado | suspensao
+    description TEXT NOT NULL,
+    comarca TEXT,                               -- tribunal/comarca a que vale; vazio = todos os processos da empresa
+    source TEXT,                                -- ato/portaria do tribunal (referência para conferência)
+    created_by INTEGER, created_at INTEGER NOT NULL,
+    archived_at INTEGER, archived_by INTEGER, archive_reason TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_legal_holidays ON legal_holidays(company_id, date);`);
+});
+
 
 export const KINDS = {
   civel: 'Cível', trabalhista: 'Trabalhista', criminal: 'Criminal', administrativo: 'Administrativo', juizado: 'Juizado especial',
@@ -576,6 +602,134 @@ export function updateHearing(cid, actor, hearingId, b = {}) {
   return hearingShape(db.prepare('SELECT * FROM legal_hearings WHERE id = ?').get(h.id));
 }
 
+// ---------- cálculo de prazos processuais (CPC arts. 219, 220, 224 e 229) ----------
+/** Domingo de Páscoa (algoritmo de Meeus/Jones/Butcher, calendário gregoriano). → AAAA-MM-DD */
+export function easterSunday(year) {
+  const a = year % 19, b = Math.floor(year / 100), c = year % 100, d = Math.floor(b / 4), e = b % 4;
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+/**
+ * Feriados NACIONAIS e os dias sem expediente forense em todo o país usados na contagem. Fixos: Lei 662/1949
+ * (01/01, 21/04, 01/05, 07/09, 15/11, 25/12), Lei 6.802/1980 (12/10), Lei 10.607/2002 (02/11), Lei 14.759/2023
+ * (20/11, a partir de 2024). Móveis, pela Páscoa: Carnaval (segunda e terça), Sexta-feira Santa e Corpus Christi.
+ * Feriados estaduais e municipais NÃO entram aqui: a empresa cadastra os do seu tribunal/comarca.
+ */
+export function nationalHolidays(year) {
+  const out = new Map();
+  const fixed = [['01-01', 'Confraternização Universal'], ['04-21', 'Tiradentes'], ['05-01', 'Dia do Trabalho'], ['09-07', 'Independência do Brasil'],
+    ['10-12', 'Nossa Senhora Aparecida'], ['11-02', 'Finados'], ['11-15', 'Proclamação da República'], ['12-25', 'Natal']];
+  if (year >= 2024) fixed.push(['11-20', 'Dia Nacional de Zumbi e da Consciência Negra']);
+  for (const [md, name] of fixed) out.set(`${year}-${md}`, name);
+  const e = easterSunday(year);
+  for (const [n, name] of [[-48, 'Carnaval (segunda-feira)'], [-47, 'Carnaval (terça-feira)'], [-2, 'Sexta-feira Santa'], [60, 'Corpus Christi']]) out.set(addDays(e, n), name);
+  return out;
+}
+/** Recesso forense: 20/12 a 20/01, inclusive (CPC art. 220: suspende o curso dos prazos). */
+export const inRecess = (iso) => { const md = iso.slice(5); return md >= '12-20' || md <= '01-20'; };
+const WEEKDAY = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+const weekday = (iso) => new Date(`${iso}T12:00:00Z`).getUTCDay();
+export const MAX_PRAZO_DIAS = 365;
+
+/**
+ * Conta N dias ÚTEIS a partir da intimação (CPC art. 224: exclui o dia do começo e inclui o do vencimento;
+ * art. 219: só dias úteis). Pula sábados, domingos, feriados nacionais, o recesso de 20/12 a 20/01 e os dias
+ * do mapa `local` (AAAA-MM-DD → descrição). double: prazo em dobro (arts. 180, 183, 186 e 229).
+ * Devolve { start, days, base_days, doubled, first_day, due_date, skipped: [{date, reason}] }.
+ */
+export function countDeadline({ start, days, double = false, local = new Map() }) {
+  const s = isoDate(start);
+  if (!s) throw fail('DATA_INVALIDA', 'Informe a data da intimação');
+  const base = Number(String(days ?? '').trim());
+  if (!Number.isInteger(base) || base < 1 || base > MAX_PRAZO_DIAS) throw fail('DIAS_INVALIDOS', `Informe os dias úteis do prazo (1 a ${MAX_PRAZO_DIAS})`);
+  const n = double ? base * 2 : base;
+  const years = new Map();
+  const holiday = (iso) => { const y = Number(iso.slice(0, 4)); if (!years.has(y)) years.set(y, nationalHolidays(y)); return years.get(y).get(iso); };
+  const reason = (iso) => {
+    const w = weekday(iso);
+    if (w === 0 || w === 6) return WEEKDAY[w];
+    if (inRecess(iso)) return 'recesso forense de 20/12 a 20/01 (CPC art. 220)';
+    const h = holiday(iso); if (h) return `feriado nacional: ${h}`;
+    const l = local.get(iso); if (l) return `local: ${l}`;
+    return null;
+  };
+  const skipped = [];
+  let d = s, counted = 0, first = null;
+  for (let guard = 0; counted < n; guard++) {
+    if (guard > 5000) throw fail('PRAZO_LONGO', 'Prazo longo demais para calcular');
+    d = addDays(d, 1);
+    const r = reason(d);
+    if (r) { skipped.push({ date: d, reason: r }); continue; }
+    counted++;
+    if (!first) first = d;
+  }
+  return { start: s, days: n, base_days: base, doubled: !!double, first_day: first, due_date: d, skipped };
+}
+
+const norm = (v) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+/** Feriados/suspensões locais ativos que valem para o processo (comarca vazia = todos; senão igual à comarca ou ao tribunal). */
+function localDays(cid, caseRowOrNull, from, to) {
+  const keys = caseRowOrNull ? [norm(caseRowOrNull.district), norm(caseRowOrNull.court)].filter(Boolean) : [];
+  const out = new Map();
+  for (const h of db.prepare("SELECT * FROM legal_holidays WHERE company_id = ? AND archived_at IS NULL AND date <= ? AND COALESCE(end_date, date) >= ?").all(cid, to, from)) {
+    const scope = norm(h.comarca);
+    if (scope && !keys.includes(scope)) continue;
+    const label = `${h.description}${h.comarca ? ` (${h.comarca})` : ''}`;
+    for (let d = h.date, i = 0; d <= (h.end_date || h.date) && i < 400; d = addDays(d, 1), i++) if (!out.has(d)) out.set(d, label);
+  }
+  return out;
+}
+/** Sugestão de vencimento para a tela do prazo (o resultado é só sugestão: a data continua editável). */
+export function suggestDeadline(cid, { intimacao, dias, dobro, case_id } = {}) {
+  const c = case_id ? caseRow(cid, case_id) : null;
+  const s = isoDate(intimacao);
+  if (!s) throw fail('DATA_INVALIDA', 'Informe a data da intimação');
+  const local = localDays(cid, c, s, addDays(s, 3 * MAX_PRAZO_DIAS));
+  const r = countDeadline({ start: s, days: dias, double: truthy(dobro), local });
+  return { ...r, local_considered: [...new Set(r.skipped.filter((x) => x.reason.startsWith('local:')).map((x) => x.reason.slice(7)))],
+    warning: 'Sugestão do sistema: confira no tribunal (feriados locais, suspensões, indisponibilidade do sistema e regras próprias do rito).' };
+}
+export function calcDeadline(cid, actor, q = {}) { viewer(actor); return suggestDeadline(cid, q); }
+
+// ---------- feriados e suspensões locais (cadastro da empresa) ----------
+export const HOLIDAY_KINDS = { feriado: 'Feriado local', suspensao: 'Suspensão de prazos / expediente' };
+const holidayShape = (h) => ({ ...h, kind_label: HOLIDAY_KINDS[h.kind] || h.kind });
+export function listHolidays(cid, actor, { arquivados = '', ano = '' } = {}) {
+  viewer(actor);
+  const where = ['company_id = ?']; const args = [cid];
+  if (!truthy(arquivados)) where.push('archived_at IS NULL');
+  if (/^\d{4}$/.test(String(ano))) { where.push("(substr(date, 1, 4) = ? OR substr(COALESCE(end_date, date), 1, 4) = ?)"); args.push(String(ano), String(ano)); }
+  return db.prepare(`SELECT * FROM legal_holidays WHERE ${where.join(' AND ')} ORDER BY date, id LIMIT 1000`).all(...args).map(holidayShape);
+}
+/** Cadastra um feriado ou suspensão local (o tribunal/comarca informa; o sistema não inventa feriados locais). */
+export function createHoliday(cid, actor, b = {}) {
+  const u = manager(actor);
+  const date = dateOr(b.date, 'Data'); if (!date) throw fail('SEM_DATA', 'Informe a data');
+  const end = dateOr(b.end_date, 'Último dia');
+  if (end && end < date) throw fail('DATA_INVALIDA', 'O último dia é antes do primeiro');
+  if (end && addDays(date, 366) < end) throw fail('DATA_INVALIDA', 'Período longo demais (até um ano)');
+  const kind = HOLIDAY_KINDS[b.kind] ? b.kind : 'feriado';
+  const description = txt(b.description, 160);
+  if (!description || description.length < 3) throw fail('SEM_DESCRICAO', 'Descreva o feriado ou a suspensão (ex.: "Aniversário de Cuiabá")');
+  const id = Number(db.prepare('INSERT INTO legal_holidays (company_id, date, end_date, kind, description, comarca, source, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(cid, date, end && end !== date ? end : null, kind, description, txt(b.comarca, 120), txt(b.source, 200), u.id, now()).lastInsertRowid);
+  audit(cid, who(u), 'juridico.feriado', 'legal_holiday', id, { data: date, ate: end || null, tipo: kind, comarca: txt(b.comarca, 120) });
+  return holidayShape(db.prepare('SELECT * FROM legal_holidays WHERE id = ?').get(id));
+}
+/** Arquiva (não apaga): deixa de valer para os próximos cálculos. */
+export function archiveHoliday(cid, actor, id, b = {}) {
+  const u = manager(actor);
+  const h = db.prepare('SELECT * FROM legal_holidays WHERE id = ? AND company_id = ?').get(Number(id), cid);
+  if (!h) throw fail('NAO_ENCONTRADO', 'Feriado não encontrado', 404);
+  if (h.archived_at) return holidayShape(h);
+  const reason = txt(b.reason, 300); if (!reason) throw fail('SEM_MOTIVO', 'Diga o motivo (ex.: cadastrado com a data errada)');
+  db.prepare('UPDATE legal_holidays SET archived_at = ?, archived_by = ?, archive_reason = ? WHERE id = ?').run(now(), u.id, reason, h.id);
+  audit(cid, who(u), 'juridico.feriado_arquivado', 'legal_holiday', h.id, { motivo: reason });
+  return holidayShape(db.prepare('SELECT * FROM legal_holidays WHERE id = ?').get(h.id));
+}
+
 // ---------- prazos ----------
 function deadlineShape(d, day = today(), lim = addDays(day, ALERT_DAYS)) {
   const alert = d.status !== 'aberto' ? null : d.due_date < day ? 'vencido' : d.due_date <= lim ? 'vencendo' : null;
@@ -595,7 +749,12 @@ export function addDeadline(cid, actor, caseId, b = {}) {
   const c = caseRow(cid, caseId);
   const title = txt(b.title, 200);
   if (!title || title.length < 3) throw fail('SEM_TITULO', 'Descreva o prazo (ex.: "Contestação", "Recurso inominado")');
-  const due = dateOr(b.due_date, 'Vencimento'); if (!due) throw fail('SEM_DATA', 'Informe o vencimento do prazo');
+  // base da conta (opcional): intimação + dias úteis (+ em dobro) → data sugerida; o vencimento informado prevalece
+  let calc = null;
+  if (b.intimation_date || b.business_days) {
+    calc = suggestDeadline(cid, { intimacao: b.intimation_date, dias: b.business_days, dobro: b.doubled, case_id: c.id });
+  }
+  const due = dateOr(b.due_date, 'Vencimento') || calc?.due_date; if (!due) throw fail('SEM_DATA', 'Informe o vencimento do prazo');
   let resp = null;
   if (b.responsible_id) {
     const r = db.prepare('SELECT id FROM users WHERE id = ? AND company_id = ? AND active = 1').get(Number(b.responsible_id), cid);
@@ -603,8 +762,8 @@ export function addDeadline(cid, actor, caseId, b = {}) {
     resp = r.id;
   }
   const t = now();
-  const id = Number(db.prepare('INSERT INTO legal_deadlines (company_id, case_id, title, due_date, responsible_id, note, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(cid, c.id, title, due, resp, longTxt(b.note, 1000), u.id, t, t).lastInsertRowid);
+  const id = Number(db.prepare('INSERT INTO legal_deadlines (company_id, case_id, title, due_date, responsible_id, note, intimation_date, business_days, doubled, suggested_due, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(cid, c.id, title, due, resp, longTxt(b.note, 1000), calc?.start ?? null, calc?.base_days ?? null, calc?.doubled ? 1 : 0, calc?.due_date ?? null, u.id, t, t).lastInsertRowid);
   let taskId = null;
   if (truthy(b.criar_tarefa)) {
     const task = createTask(cid, actor, {
@@ -615,8 +774,9 @@ export function addDeadline(cid, actor, caseId, b = {}) {
     taskId = task.id;
     db.prepare('UPDATE legal_deadlines SET task_id = ? WHERE id = ?').run(taskId, id);
   }
-  log(cid, c.id, u.id, `⏳ Prazo: ${title} · vence ${brDate(due)}${taskId ? ' · tarefa criada' : ''}`);
-  audit(cid, who(u), 'juridico.prazo', 'legal_case', c.id, { deadline_id: id, vencimento: due, tarefa: taskId });
+  const calcTxt = calc ? ` · ${calc.base_days} dias úteis${calc.doubled ? ' em dobro' : ''} da intimação de ${brDate(calc.start)} (sugestão ${brDate(calc.due_date)}${calc.due_date !== due ? ', data alterada por quem lançou' : ''})` : '';
+  log(cid, c.id, u.id, `⏳ Prazo: ${title} · vence ${brDate(due)}${calcTxt}${taskId ? ' · tarefa criada' : ''}`);
+  audit(cid, who(u), 'juridico.prazo', 'legal_case', c.id, { deadline_id: id, vencimento: due, tarefa: taskId, sugestao: calc?.due_date ?? null });
   return deadlineShape(db.prepare('SELECT * FROM legal_deadlines WHERE id = ?').get(id));
 }
 function closeTask(cid, actor, taskId, status) {
@@ -954,7 +1114,7 @@ export function meta(cid, actor) {
   return {
     kinds: KINDS, sides: SIDES, status: STATUS, outcomes: OUTCOMES, risks: RISKS, roles: ROLES, hearing_kinds: HEARING_KINDS, hearing_status: HEARING_STATUS,
     deadline_status: DEADLINE_STATUS, cost_kinds: COST_KINDS, decision_kinds: DECISION_KINDS, directions: DIRECTIONS, file_kinds: FILE_KINDS, template_fields: TEMPLATE_FIELDS,
-    alert_days: ALERT_DAYS, today: today(), can_manage: full, can_fin: can(actor, 'financeiro.editar'),
+    alert_days: ALERT_DAYS, today: today(), can_manage: full, can_fin: can(actor, 'financeiro.editar'), holiday_kinds: HOLIDAY_KINDS, max_prazo_dias: MAX_PRAZO_DIAS,
     entities: db.prepare('SELECT id, razao, fantasia FROM legal_entities WHERE company_id = ? AND active = 1 ORDER BY is_default DESC, razao').all(cid),
     users: db.prepare('SELECT id, name, username FROM users WHERE company_id = ? AND active = 1 ORDER BY name').all(cid),
   };
@@ -1021,6 +1181,10 @@ export function juridicoRouter({ auth }) {
   r.post('/prazos/:id/reabrir', auth, wrap((req) => reopenDeadline(cid(req), actor(req), req.params.id, b(req))));
   r.post('/prazos/:id/cancelar', auth, wrap((req) => cancelDeadline(cid(req), actor(req), req.params.id, b(req))));
   r.get('/agenda', auth, wrap((req) => agenda(cid(req), actor(req), qs(req))));
+  r.get('/prazos/calcular', auth, wrap((req) => calcDeadline(cid(req), actor(req), qs(req))));
+  r.get('/feriados', auth, wrap((req) => ({ list: listHolidays(cid(req), actor(req), qs(req)) })));
+  r.post('/feriados', auth, wrap((req) => createHoliday(cid(req), actor(req), b(req))));
+  r.post('/feriados/:id/arquivar', auth, wrap((req) => archiveHoliday(cid(req), actor(req), req.params.id, b(req))));
   r.get('/custos', auth, wrap((req) => listCosts(cid(req), actor(req), qs(req))));
   r.post('/custos/:id/cancelar', auth, wrap((req) => cancelCost(cid(req), actor(req), req.params.id, b(req))));
   r.get('/documentos/:id/arquivo', auth, send((req) => readFile(cid(req), actor(req), req.params.id)));

@@ -51,6 +51,10 @@ qualquer situação em aberto ──(cancelar, com motivo)──▶ cancelada
 
 No detalhe da OS (enquanto em aberto) há a caixa **📦 Peças do estoque**: lança a saída da peça do estoque ligada à OS e ao carro, pelo custo médio, e registra no histórico da OS; dá para devolver a peça não usada. Exige `estoque.movimentar` + `manutencao.editar`. Esse custo entra na rentabilidade **pela saída do estoque**, separado do custo final da OS (que é só a conta da oficina): não inclua no orçamento da oficina as peças que saem do estoque. Veja docs/COMPRAS-ESTOQUE.md.
 
+## Avaliação da oficina
+
+Com a OS **concluída**, o detalhe mostra **⭐ Avaliação do fornecedor**: notas de 1 a 5 em prazo, qualidade, preço e atendimento (quem tem `manutencao.editar` ou o comprador). Uma avaliação válida por OS; anular exige motivo e não apaga. A média da oficina aparece em 📦 Compras › ⭐ Avaliação de fornecedores e na ficha do fornecedor. Veja docs/COMPRAS-ESTOQUE.md (Avaliação de fornecedores).
+
 ## Anexos
 
 Orçamento em PDF, nota fiscal/recibo, fotos (PDF, JPG, PNG ou WEBP; até 10 MB cada, 30 por OS). Gravados **cifrados** em `DATA_DIR/manutencao` (mesma chave dos documentos) e incluídos no **backup dos arquivos** para o Dropbox (pasta `manutencao`). Anexo não se apaga.

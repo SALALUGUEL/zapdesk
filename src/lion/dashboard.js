@@ -36,6 +36,7 @@ import { companySummary as precoSummary, hasData as precoHasData } from '../prec
 import { companySummary as complianceSummary } from '../compliance.js';
 import { companySummary as integracoesSummary, hasData as integracoesHasData } from '../integracoes.js';
 import { companySummary as qualidadeSummary, hasData as qualidadeHasData } from '../qualidade.js';
+import { companySummary as patrimonioSummary, hasData as patrimonioHasData } from '../patrimonio.js';
 
 const TZ = -4 * 3600;
 const DAY = 86400;
@@ -227,7 +228,7 @@ function operation(cid, r, nowS) {
     FROM suppliers WHERE company_id = @cid`);
   const logins = one(`SELECT COUNT(DISTINCT s.account_id) AS contas FROM portal_sessions s JOIN portal_accounts a ON a.id = s.account_id
     WHERE a.company_id = @cid AND s.created_at >= @from AND s.created_at < @to`);
-  let manutencao = null, google = null, frota = null, licitacoes = null, financeiro = null, tarefas = null, empresas = null, faturamento = null, contratos_vencendo = null, caixa = null, ordens_servico = null, seguros = null, compras_estoque = null, rh = null, juridico = null, contabilidade = null, fiscal = null, combustivel_logistica = null, orcamento = null, precificacao = null, compliance = null, integracoes = null, qualidade = null;
+  let manutencao = null, google = null, frota = null, licitacoes = null, financeiro = null, tarefas = null, empresas = null, faturamento = null, contratos_vencendo = null, caixa = null, ordens_servico = null, seguros = null, compras_estoque = null, rh = null, juridico = null, contabilidade = null, fiscal = null, combustivel_logistica = null, orcamento = null, precificacao = null, compliance = null, integracoes = null, qualidade = null, patrimonio = null;
   const hasTable = (n) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(n);
   if (cid === 1) {
     if (hasTable('maintenance_requests')) manutencao = one('SELECT COUNT(*) AS n FROM maintenance_requests WHERE created_at >= @from AND created_at < @to').n || 0;
@@ -269,9 +270,11 @@ function operation(cid, r, nowS) {
   if (hasTable('integration_logs') && integracoesHasData(cid)) { try { integracoes = integracoesSummary(cid); } catch (err) { console.error('Painel: integrações:', err.message); } }
   // M21: treinamentos externos vencendo em 30 dias/vencidos e não conformidades abertas/atrasadas (só quem já cadastrou algo na Qualidade)
   if (hasTable('qa_materials') && qualidadeHasData(cid)) { try { qualidade = qualidadeSummary(cid); } catch (err) { console.error('Painel: qualidade:', err.message); } }
+  // Patrimônio: bens ativos, valor contábil, inventário e depreciação do mês anterior sem lançamento (só quem já cadastrou bens)
+  if (hasTable('pat_assets') && patrimonioHasData(cid)) { try { patrimonio = patrimonioSummary(cid); } catch (err) { console.error('Painel: patrimônio:', err.message); } }
   return {
     site: zeroNulls(site), tipos, cadastros: zeroNulls(cad), fornecedores: zeroNulls(forn),
-    contas_que_entraram: logins.contas || 0, manutencao, google, frota, licitacoes, financeiro, tarefas, empresas, faturamento, contratos_vencendo, caixa, ordens_servico, seguros, compras_estoque, rh, juridico, contabilidade, fiscal, combustivel_logistica, orcamento, precificacao, compliance, integracoes, qualidade,
+    contas_que_entraram: logins.contas || 0, manutencao, google, frota, licitacoes, financeiro, tarefas, empresas, faturamento, contratos_vencendo, caixa, ordens_servico, seguros, compras_estoque, rh, juridico, contabilidade, fiscal, combustivel_logistica, orcamento, precificacao, compliance, integracoes, qualidade, patrimonio,
   };
 }
 

@@ -15,7 +15,9 @@
     emitida: '<span class="badge">a receber</span>', vencida: '<span class="badge" style="background:#c0392b;color:#fff">vencida</span>',
     paga: '<span class="badge ok">paga</span>', cancelada: '<span class="muted">cancelada</span>',
     emitido: '<span class="badge ok">emitido</span>', cancelado: '<span class="muted">cancelado</span>',
+    estornado: '<span class="muted">estornado</span>',
   };
+  const brDT = (ts) => (ts ? new Date(ts * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
   const parseMoney = (v) => { const s = String(v ?? '').replace(/[R$\s]/g, ''); const n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s); return Number.isFinite(n) ? Math.round(n * 100) : 0; };
   const parseQty = (v) => { const s = String(v ?? '').trim(); if (!s) return 1000; const n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s); return Number.isFinite(n) && n > 0 ? Math.round(n * 1000) : 0; };
 
@@ -30,6 +32,8 @@
     $('#ftEntity').innerHTML = entOpts('', 'Todas');
     $('#ftRecEntity').innerHTML = entOpts('', 'Todas');
     $$('#ftDlg .ft-emit-only').forEach((b) => b.classList.toggle('hidden', !ft.meta.can_emit));
+    const rs = $('#ftRecStatus');
+    if (rs && !rs.querySelector('option[value="estornado"]')) rs.insertAdjacentHTML('beforeend', '<option value="estornado">Estornados (baixa desfeita)</option>');
     return ft.meta;
   }
   async function open() {
@@ -175,7 +179,19 @@
         ${can && open && x.balance_cents > 0 ? '<button type="button" class="btn" id="ftRecBtn">🧾 Recibo parcial</button>' : ''}
         ${can && open ? '<button type="button" class="btn" id="ftNfBtn">📄 Registrar nota fiscal</button>' : ''}
         ${can && x.status === 'emitida' ? '<button type="button" class="btn danger" id="ftCancelBtn">✖ Cancelar fatura</button>' : ''}
+        ${can && x.status === 'paga' ? '<button type="button" class="btn danger" id="ftRevBtn">↩️ Estornar baixa</button>' : ''}
+        ${can && open ? '<button type="button" class="btn" id="ftWaBtn">📲 Enviar por WhatsApp</button> <button type="button" class="btn" id="ftMailBtn">📧 Enviar por e-mail</button>' : ''}
       </div>
+      <form id="ftRevForm" class="pt-new hidden"><h4>↩️ Estornar a baixa (desfazer "paga")</h4>
+        <p class="muted small-note">Nada é apagado: o recibo da baixa fica <b>estornado</b> (o número continua dele e não é reaproveitado), a fatura volta a <b>a receber</b> e a cobrança do Financeiro volta a ficar em aberto. Se a baixa entrou numa conta do Caixa, o Caixa recebe a movimentação de estorno (precisa também da permissão do financeiro). Lançamento contábil já feito deve ser estornado na Contabilidade.</p>
+        <div class="lc-grid">
+        <label class="lc-wide">Motivo do estorno <input name="reason" maxlength="500" required minlength="5" placeholder="ex.: cheque devolvido, baixa lançada na fatura errada"></label>
+        ${x.receipts.filter((r) => r.status === 'emitido').length > 1 ? '<label class="lc-wide"><span><input type="checkbox" name="todos_recibos"> Estornar também os recibos parciais desta fatura</span></label>' : ''}</div>
+        <div class="pt-new-actions"><button class="btn danger">Confirmar estorno</button></div></form>
+      <form id="ftSendForm" class="pt-new hidden"><h4 id="ftSendTitle"></h4>
+        <p class="muted small-note" id="ftSendNote"></p>
+        <div class="lc-grid"><label class="lc-wide"><span id="ftSendLabel"></span> <input name="to" maxlength="200"></label></div>
+        <div class="pt-new-actions"><button class="btn primary">Enviar agora</button></div></form>
       <form id="ftPayForm" class="pt-new hidden"><h4>Dar baixa</h4><div class="lc-grid">
         <label>Data do pagamento <input type="date" name="paid_at" value="${ft.meta.today}"></label>
         <label>Forma <select name="method">${methodOpts('')}</select></label>
@@ -199,14 +215,56 @@
         <div class="pt-new-actions"><button class="btn primary">Registrar nota</button></div></form>
       <h4>Recibos</h4>
       <div class="table-wrap"><table class="table com-table"><tr><th>Nº</th><th>Data</th><th>Valor</th><th>Situação</th><th></th></tr>
-        ${x.receipts.map((r) => `<tr class="${r.status === 'cancelado' ? 'inactive' : ''}"><td>${r.number}</td><td>${brDate(r.paid_at)}</td><td>${brl(r.amount_cents)}</td><td>${BADGE[r.status]}</td>
+        ${x.receipts.map((r) => `<tr class="${r.status !== 'emitido' ? 'inactive' : ''}"><td>${r.number}</td><td>${brDate(r.paid_at)}</td><td>${brl(r.amount_cents)}</td><td>${BADGE[r.status] || esc(r.status)}${r.status !== 'emitido' && r.cancel_reason ? `<br><small class="muted">${esc(r.cancel_reason)}</small>` : ''}</td>
           <td><a class="btn small" href="/api/faturamento/recibos/${r.id}/imprimir" target="_blank" rel="noopener">🖨️</a>${can && r.status === 'emitido' ? ` <button type="button" class="btn small" data-ft-rcancel="${r.id}">Cancelar</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nenhum recibo.</td></tr>'}</table></div>
       <h4>Notas fiscais registradas</h4>
       <div class="table-wrap"><table class="table com-table"><tr><th>Número/série</th><th>Emissão</th><th>Código</th><th>Valor</th><th></th></tr>
         ${x.nfs.map((n) => `<tr class="${n.voided_at ? 'inactive' : ''}"><td>${esc(n.number)}${n.serie ? ` / ${esc(n.serie)}` : ''}${n.voided_at ? ` <small class="muted">anulado: ${esc(n.void_reason || '')}</small>` : ''}</td><td>${brDate(n.issued_at)}</td><td>${esc(n.verification_code || '—')}</td><td>${brl(n.amount_cents)}</td>
-          <td>${n.has_file ? `<a class="btn small" href="/api/faturamento/notas/${n.id}/arquivo" target="_blank" rel="noopener">⬇️ ${esc(n.mime === 'application/xml' ? 'XML' : 'PDF')}</a>` : ''}${can && !n.voided_at ? ` <button type="button" class="btn small" data-ft-nfvoid="${n.id}">Anular registro</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nenhuma nota registrada.</td></tr>'}</table></div>`;
+          <td>${n.has_file ? `<a class="btn small" href="/api/faturamento/notas/${n.id}/arquivo" target="_blank" rel="noopener">⬇️ ${esc(n.mime === 'application/xml' ? 'XML' : 'PDF')}</a>` : ''}${can && !n.voided_at ? ` <button type="button" class="btn small" data-ft-nfvoid="${n.id}">Anular registro</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nenhuma nota registrada.</td></tr>'}</table></div>
+      <h4>Histórico</h4>
+      <div class="table-wrap"><table class="table com-table"><tr><th>Quando</th><th>O quê</th><th>Quem</th></tr>
+        ${(x.history || []).map((h) => `<tr class="${h.ok ? '' : 'inactive'}"><td><small>${brDT(h.at)}</small></td><td>${esc(h.text || '')}</td><td>${esc(h.user_name || '—')}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">Sem registros.</td></tr>'}</table></div>
+      ${can && (x.links || []).some((l) => !l.revoked_at && l.expires_at * 1000 > Date.now()) ? `<p class="muted small-note">Há ${(x.links || []).filter((l) => !l.revoked_at && l.expires_at * 1000 > Date.now()).length} link(s) da fatura válido(s) enviado(s) ao cliente. <button type="button" class="btn small" id="ftRevokeLinks">Revogar links</button></p>` : ''}`;
     pane('ftDetail');
-    const toggle = (id) => ['#ftPayForm', '#ftPartForm', '#ftNfForm'].forEach((s) => $(s).classList.toggle('hidden', s !== id || !$(s).classList.contains('hidden')));
+    const toggle = (id) => ['#ftPayForm', '#ftPartForm', '#ftNfForm', '#ftRevForm', '#ftSendForm'].forEach((s) => $(s).classList.toggle('hidden', s !== id || !$(s).classList.contains('hidden')));
+    $('#ftRevBtn')?.addEventListener('click', () => toggle('#ftRevForm'));
+    const sendForm = (channel) => {
+      const f = $('#ftSendForm');
+      f.dataset.channel = channel;
+      const wa = channel === 'whatsapp';
+      $('#ftSendTitle').textContent = wa ? '📲 Enviar a fatura por WhatsApp' : '📧 Enviar a fatura por e-mail';
+      $('#ftSendLabel').textContent = wa ? 'WhatsApp do cliente (com DDD)' : 'E-mail do cliente';
+      f.to.value = (wa ? x.customer_phone : x.customer_email) || '';
+      f.to.type = wa ? 'tel' : 'email';
+      const off = wa ? !ft.meta.whatsapp_ok : !ft.meta.email_ok;
+      $('#ftSendNote').innerHTML = `Vai uma mensagem com o número, o valor, o vencimento e um <b>link da fatura</b> (a mesma página para imprimir), válido por ${ft.meta.link_days || 90} dias. Boleto e Pix ainda não saem por aqui.${off ? ` <b class="error">${wa ? 'O WhatsApp do sistema não está conectado agora: o envio vai ser recusado.' : 'O e-mail de saída não está configurado (Ajustes › Portal do site): o envio vai ser recusado.'}</b>` : ''}`;
+      toggle('#ftSendForm');
+    };
+    $('#ftWaBtn')?.addEventListener('click', () => sendForm('whatsapp'));
+    $('#ftMailBtn')?.addEventListener('click', () => sendForm('email'));
+    $('#ftSendForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const f = e.target; const btn = f.querySelector('button'); btn.disabled = true;
+      try {
+        const r = await api(`/api/faturamento/faturas/${x.id}/enviar`, { method: 'POST', body: { channel: f.dataset.channel, to: f.to.value } });
+        toast(`Fatura enviada por ${r.channel === 'email' ? 'e-mail' : 'WhatsApp'} para ${r.to}`); renderDetail(r.invoice);
+      } catch (err) { fail(err); openDetail(x.id).catch(() => {}); } finally { btn.disabled = false; }
+    };
+    $('#ftRevokeLinks')?.addEventListener('click', async () => {
+      if (!confirm('Revogar os links desta fatura já enviados? Quem tiver o link não consegue mais abrir.')) return;
+      try { const r = await api(`/api/faturamento/faturas/${x.id}/links/revogar`, { method: 'POST', body: {} }); toast(`${r.revoked} link(s) revogado(s)`); renderDetail(r.invoice); } catch (err) { fail(err); }
+    });
+    $('#ftRevForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      if (!confirm(`Estornar a baixa da fatura nº ${x.number}? A fatura volta a ficar a receber.`)) return;
+      try {
+        const r = await api(`/api/faturamento/faturas/${x.id}/estornar-baixa`, { method: 'POST', body: { reason: fd.get('reason'), todos_recibos: fd.get('todos_recibos') === 'on' } });
+        toast(`Baixa estornada${r.receipts_reversed.length ? ` · recibo(s) nº ${r.receipts_reversed.join(', ')} estornado(s)` : ''}${r.caixa_reversals.length ? ' · estorno lançado no Caixa' : ''}`);
+        if (r.contabil_pendente?.length) alert(`Atenção: a baixa já estava na Contabilidade (${r.contabil_pendente.map((c) => `${c.code}: ${c.action}`).join('; ')}).`);
+        refreshBadge(); renderDetail(r);
+      } catch (err) { fail(err); }
+    };
     $('#ftBack').onclick = () => { pane('ftList'); load(); };
     $('#ftPayBtn')?.addEventListener('click', () => toggle('#ftPayForm'));
     $('#ftRecBtn')?.addEventListener('click', () => toggle('#ftPartForm'));

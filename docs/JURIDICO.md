@@ -47,7 +47,16 @@ Nada é apagado:
 
 - **Prazos:** descrição, vencimento, responsável (usuário) e observação. Situação em aberto, cumprido (registra quem e quando), cancelado (com motivo); dá para reabrir com motivo.
   - **Tarefa opcional:** marcando "criar tarefa para o responsável", nasce uma tarefa em 📋 Tarefas com o mesmo vencimento, prioridade alta, título "⚖️ Prazo jurídico: …" e o código do processo (sem nomes das partes). Cumprir, cancelar ou reabrir o prazo atualiza a tarefa.
-  - **A contagem do prazo é de quem lança.** O sistema guarda a data informada; não calcula dias úteis, feriados nem suspensões.
+  - **Cálculo do vencimento (sugestão):** no formulário do prazo, informe **Intimação em** (data da intimação ou da publicação, não a da disponibilização no DJe), **Dias úteis** e, se for o caso, **contar em dobro**. O sistema sugere o vencimento e preenche o campo, que **continua editável**; a tela mostra os dias não contados e o aviso **"conferir no tribunal"**. Regras:
+    - **CPC art. 224:** exclui o dia do começo e inclui o do vencimento (a contagem começa no primeiro dia útil depois da intimação; intimação no sábado conta a partir de segunda);
+    - **CPC art. 219:** só dias úteis — não contam **sábados, domingos e feriados**;
+    - **feriados nacionais:** 01/01, 21/04, 01/05, 07/09, 12/10, 02/11, 15/11, 20/11 (desde 2024, Lei 14.759/2023) e 25/12; móveis, calculados pela Páscoa: **Carnaval (segunda e terça), Sexta-feira Santa e Corpus Christi**;
+    - **CPC art. 220:** recesso de **20/12 a 20/01** (inclusive) suspende a contagem;
+    - **em dobro** (ex.: arts. 180, 183, 186 e 229 do CPC): dobra os dias úteis — quem lança decide se é o caso;
+    - **feriados e suspensões locais** cadastrados pela empresa (abaixo).
+    - Quarta-feira de Cinzas, feriados estaduais/municipais e pontos facultativos **não** entram sozinhos: cadastre-os se o tribunal suspender o expediente. Ritos com regras próprias (juizados, processo penal, prazos em horas/meses) devem ser conferidos à mão.
+    - O prazo guarda a base da conta (intimação, dias úteis, em dobro e a data sugerida). Se a data for alterada, a ficha mostra "(data alterada)" e a linha do tempo registra.
+  - **🗓️ Feriados e suspensões locais** (aba ⏳ Prazos e audiências, no fim): data (ou período, até um ano), tipo (feriado local ou suspensão de prazos/expediente), descrição, **comarca/tribunal** e o ato/portaria. Com comarca preenchida, vale só para os processos cuja comarca ou tribunal tenham esse nome (sem diferença de acento e maiúsculas); vazia, vale para todos os processos da empresa. O sistema **não inventa** feriados locais: quem cadastra é a equipe, conforme o ato do tribunal. Cadastrado errado? **Arquivar** com motivo (deixa de valer, continua guardado). Cada empresa só vê os seus.
 - **Audiências:** tipo (conciliação, instrução, una, julgamento, outra), data, hora, local e link (só `https://`). Depois: realizada (com resumo), redesignada (nova data) ou cancelada (com motivo).
 - **Alertas** (aba Prazos e audiências, número no botão e Painel do gestor):
   - prazos **vencidos**;
@@ -95,7 +104,9 @@ O cartão **Jurídico** aparece quando a empresa tem algum processo. Mostra proc
 | `POST /processos/:id/partes`, `/partes/:id/retirar` | partes |
 | `POST /processos/:id/andamentos`, `/andamentos/:id/riscar` | andamentos |
 | `POST /processos/:id/audiencias`, `PUT /audiencias/:id` | audiências |
-| `POST /processos/:id/prazos`, `/prazos/:id/cumprir`, `/reabrir`, `/cancelar`, `GET /agenda` | prazos e agenda |
+| `POST /processos/:id/prazos`, `/prazos/:id/cumprir`, `/reabrir`, `/cancelar`, `GET /agenda` | prazos e agenda (o prazo aceita também `intimation_date`, `business_days`, `doubled`; sem `due_date`, vale a sugestão) |
+| `GET /prazos/calcular?intimacao=&dias=&dobro=&case_id=` | sugestão de vencimento: `due_date`, `first_day`, `skipped` (dia e motivo), `warning` (quem vê) |
+| `GET /feriados?ano=&arquivados=`, `POST /feriados`, `POST /feriados/:id/arquivar` | feriados/suspensões locais (cadastrar e arquivar: quem gerencia) |
 | `POST /processos/:id/custos`, `/custos/:id/cancelar`, `GET /custos` | custos |
 | `POST /processos/:id/documentos`, `GET /documentos/:id/arquivo`, `POST /documentos/:id/arquivar` | anexos cifrados |
 | `GET/POST /modelos`, `PUT /modelos/:id`, `POST /modelos/:id/arquivar` | modelos |
@@ -105,7 +116,12 @@ O cartão **Jurídico** aparece quando a empresa tem algum processo. Mostra proc
 ## O que fica de fora
 
 - Integração com tribunais (consulta de andamentos, intimações, Diário Oficial, protocolo eletrônico): não há API disponível. Hoje é tudo manual.
-- Cálculo automático de prazos processuais (dias úteis, feriados forenses, suspensões).
+- Feriados estaduais e municipais já prontos: a empresa cadastra os do seu tribunal/comarca (o sistema só traz os nacionais).
 - Anexos em Word (DOCX): só PDF e imagem.
 - Provisão contábil: o risco é só informativo; a contabilização é da missão de Contabilidade (M15).
 - Guarda dos dados (LGPD): processos e partes não são anonimizados (exercício de direitos em processo, LGPD art. 7º, VI). O prazo de guarda depende de P-17.
+
+## Técnico (cálculo de prazos)
+
+- `src/juridico.js`: `easterSunday(ano)`, `nationalHolidays(ano)`, `inRecess(data)`, `countDeadline({ start, days, double, local })` (função pura), `suggestDeadline` (junta os feriados locais do processo). Migração `063_juridico_prazos_feriados`: colunas `intimation_date`, `business_days`, `doubled`, `suggested_due` em `legal_deadlines` e a tabela `legal_holidays` (arquivar, nunca apagar).
+- Testes: `test/juridico-prazos.test.js` (Páscoa 2024–2027 e 2038, Carnaval 2025, Semana Santa e Corpus Christi 2026, 20/11 em 2023 e 2026, recesso 2026/2027, prazo em dobro, feriados locais por comarca, rotas).

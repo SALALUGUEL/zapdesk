@@ -1,6 +1,6 @@
 # 📦 Compras e estoque
 
-Missão M11. Fica no botão **📦 Compras** da barra lateral (aparece só para quem tem alguma permissão de estoque ou compras). Código: `src/compras.js` (migração `049_compras_estoque`), tela: `public/compras.js`, testes: `test/compras-estoque.test.js`.
+Missão M11. Fica no botão **📦 Compras** da barra lateral (aparece só para quem tem alguma permissão de estoque ou compras). Código: `src/compras.js` (migrações `049_compras_estoque` e `063_compras_avaliacao_fornecedores`), tela: `public/compras.js`, testes: `test/compras-estoque.test.js` e `test/compras-avaliacao.test.js`.
 
 Abas: **📦 Itens**, **🔁 Movimentações**, **🛒 Requisições e pedidos** e **⚠️ Alertas**. Na ordem de serviço de manutenção (Frota › Ordens de serviço) há a caixa **📦 Peças do estoque**, com o botão **Usar peça do estoque**.
 
@@ -83,6 +83,20 @@ No recebimento dá para escolher o **arquivo XML da NF-e** que o fornecedor mand
   - a conta a pagar da compra (`source = 'compras'`) **não entra** na rentabilidade (não tem placa e, mesmo que alguém coloque, `compras` é ignorado, como `manutencao` e `seguro`);
   - o **custo final da OS** continua sendo só a conta da oficina; **não inclua no orçamento da oficina as peças que saem do estoque** (elas já contam pela saída).
 
+## Avaliação de fornecedores
+
+- **Quando:** ao **receber o pedido de compra** (depois do primeiro recebimento, parcial ou total, ou de encerrar com saldo) e ao **concluir a OS** de manutenção (a oficina é o fornecedor da OS).
+- **Como:** nota de **1 a 5** em quatro critérios — **prazo, qualidade, preço e atendimento** — e um comentário opcional. A média da avaliação é a média dos quatro.
+- **Quem:** no pedido, quem recebe (`estoque.movimentar`) ou o comprador (`compras.gerenciar`); na OS, quem edita a manutenção (`manutencao.editar`) ou o comprador. Só pessoas: o Lion não avalia. (Nenhuma permissão nova: são as que já existiam.)
+- **Uma avaliação válida por pedido/OS.** Errou? **Anular** com motivo (o autor ou o comprador): a avaliação **fica guardada**, marcada como anulada, deixa de contar na média, e dá para avaliar de novo. **Nada se apaga.**
+- **Onde aparece:**
+  - na ficha do pedido (bloco ⭐ Avaliação do fornecedor, com a média geral do fornecedor ao lado do nome);
+  - na ficha da OS concluída (Frota › Ordens de serviço);
+  - em **📦 Compras › 🛒 Compras › ⭐ Avaliação de fornecedores**: lista de todos os fornecedores com a média geral e por critério e o número de avaliações (ordenada pela média), com busca; clicando, o **histórico** (data, pedido/OS de origem, notas, comentário, quem avaliou e as anuladas, marcadas);
+  - na ficha e na lista de fornecedores do 🌐 Portal (para quem também vê compras ou manutenção).
+- Fornecedor digitado sem cadastro (só nome/CNPJ) também pode ser avaliado; aparece na lista como "sem cadastro", agrupado pelo CNPJ (ou pelo nome).
+- Entra no histórico do pedido/OS e no `audit_log` (`compras.fornecedor_avaliado`, `compras.avaliacao_anulada`). Cada empresa só vê as suas avaliações.
+
 ## Anexos e backup
 
 Cotações/propostas, notas fiscais (PDF ou imagem) e **XML da NF-e**, até 10 MB cada e 40 por compra, gravados **cifrados** em `DATA_DIR/compras` (mesma chave dos documentos). A pasta `compras` entra no backup de arquivos para o Dropbox (docs/BACKUP.md). O download sai com `Content-Security-Policy: sandbox`; XML sempre como arquivo baixado.
@@ -106,10 +120,13 @@ Cada compra tem histórico (quem, quando, o quê). Toda movimentação guarda qu
 | `POST /pedidos/:id/enviar`, `/aprovar` (`rev`, `total_cents`), `/reprovar`, `/emitir`, `/receber`, `/cancelar` | Fluxo |
 | `POST /pedidos/:id/anexos`, `GET /pedidos/:id/anexos/:fileId` | Anexos |
 | `POST /nfe-xml` | Lê um XML de NF-e enviado (não grava) |
+| `POST /pedidos/:id/avaliacao` · `GET/POST /os/:id/avaliacao` | Avaliar o fornecedor do pedido / a oficina da OS (`prazo`, `qualidade`, `preco`, `atendimento` de 1 a 5, `comment`) |
+| `POST /avaliacoes/:id/anular` | Anular uma avaliação (`reason`) |
+| `GET /fornecedores?q=` · `GET /fornecedores/avaliacoes?key=s:<id>` | Lista com médias · histórico de um fornecedor (`key` também `d:<cnpj>` ou `n:<nome>` para os sem cadastro) |
 
 ## Não faz (ainda)
 
 - Consulta/manifestação de NF-e na SEFAZ e importação automática das notas (precisa de certificado digital; ver P-11).
 - Pedido de compra em PDF para enviar ao fornecedor e envio pelo portal do fornecedor.
-- Avaliação de fornecedores, inventário cíclico agendado, lote/validade/número de série, código de barras.
+- Inventário cíclico agendado, lote/validade/número de série, código de barras.
 - Custo médio por local (o custo médio é um só por item na empresa).
