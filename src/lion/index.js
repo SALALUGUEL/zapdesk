@@ -52,6 +52,8 @@ import '../alcadas.js'; // 067 (governança: alçadas de aprovação; já carreg
 import '../crm/segmentos.js'; // 069 (CRM: segmentos salvos; a ficha 360º só lê)
 import '../frota/checkout.js'; // 070 (CNPJ emissor no contrato; saída/devolução ligada à reserva e ao contrato)
 import '../frota/assistencia.js'; // 073 (assistência 24h; contas e lançamento da baixa no Patrimônio)
+import '../email.js'; // 076 (e-mail de cada pessoa dentro da plataforma: contas IMAP/SMTP, mensagens e anexos)
+import '../pagamentos/index.js'; // 077 (gateway de pagamento Asaas: cobrança Pix/boleto/link da fatura e baixa automática)
 import { sweepExpired } from './reservations.js';
 
 try {

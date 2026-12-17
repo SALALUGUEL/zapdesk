@@ -192,6 +192,7 @@
         ${can && x.status === 'paga' ? '<button type="button" class="btn danger" id="ftRevBtn">↩️ Estornar baixa</button>' : ''}
         ${can && open ? '<button type="button" class="btn" id="ftWaBtn">📲 Enviar por WhatsApp</button> <button type="button" class="btn" id="ftMailBtn">📧 Enviar por e-mail</button>' : ''}
       </div>
+      <div id="ftCobranca"></div>
       <form id="ftRevForm" class="pt-new hidden"><h4>↩️ Estornar a baixa (desfazer "paga")</h4>
         <p class="muted small-note">Nada é apagado: o recibo da baixa fica <b>estornado</b> (o número continua dele e não é reaproveitado), a fatura volta a <b>a receber</b> e a cobrança do Financeiro volta a ficar em aberto. Se a baixa entrou numa conta do Caixa, o Caixa recebe a movimentação de estorno (precisa também da permissão do financeiro). Lançamento contábil já feito deve ser estornado na Contabilidade.</p>
         <div class="lc-grid">
@@ -247,7 +248,7 @@
       f.to.value = (wa ? x.customer_phone : x.customer_email) || '';
       f.to.type = wa ? 'tel' : 'email';
       const off = wa ? !ft.meta.whatsapp_ok : !ft.meta.email_ok;
-      $('#ftSendNote').innerHTML = `Vai uma mensagem com o número, o valor, o vencimento e um <b>link da fatura</b> (a mesma página para imprimir), válido por ${ft.meta.link_days || 90} dias. Boleto e Pix ainda não saem por aqui.${off ? ` <b class="error">${wa ? 'O WhatsApp do sistema não está conectado agora: o envio vai ser recusado.' : 'O e-mail de saída não está configurado (Ajustes › Portal do site): o envio vai ser recusado.'}</b>` : ''}`;
+      $('#ftSendNote').innerHTML = `Vai uma mensagem com o número, o valor, o vencimento e um <b>link da fatura</b> (a mesma página para imprimir), válido por ${ft.meta.link_days || 90} dias. Se houver cobrança Pix/boleto em aberto (💳 abaixo), ela aparece na página do link.${off ? ` <b class="error">${wa ? 'O WhatsApp do sistema não está conectado agora: o envio vai ser recusado.' : 'O e-mail de saída não está configurado (Ajustes › Portal do site): o envio vai ser recusado.'}</b>` : ''}`;
       toggle('#ftSendForm');
     };
     $('#ftWaBtn')?.addEventListener('click', () => sendForm('whatsapp'));
@@ -275,6 +276,7 @@
         refreshBadge(); renderDetail(r);
       } catch (err) { fail(err); }
     };
+    loadCobranca(x); // 077: cobrança Pix/boleto/link pelo gateway
     $('#ftBack').onclick = () => { pane('ftList'); load(); };
     $('#ftPayBtn')?.addEventListener('click', () => toggle('#ftPayForm'));
     $('#ftRecBtn')?.addEventListener('click', () => toggle('#ftPartForm'));
@@ -311,6 +313,54 @@
       try {
         if (rc) { await api(`/api/faturamento/recibos/${rc.dataset.ftRcancel}/cancelar`, { method: 'POST', body: { reason } }); toast('Recibo cancelado'); openDetail(x.id); } else { renderDetail(await api(`/api/faturamento/notas/${nv.dataset.ftNfvoid}/anular`, { method: 'POST', body: { reason } })); toast('Registro anulado'); }
       } catch (err) { fail(err); }
+    };
+  }
+
+  // ---------- cobrança pelo gateway (077: Asaas; src/pagamentos) ----------
+  // Gerar/atualizar/cancelar: só quem emite faturas. A baixa chega sozinha pelo webhook do gateway.
+  async function loadCobranca(x) {
+    const box = $('#ftCobranca');
+    if (!box) return;
+    let r;
+    try { r = await api(`/api/pagamentos/faturas/${x.id}/cobrancas`); } catch (err) { box.innerHTML = `<p class="muted small-note">Cobrança: ${esc(err.message)}</p>`; return; }
+    if (ft.cur?.id !== x.id) return;
+    const g = r.gateway;
+    const aberta = r.list.find((c) => c.status === 'pendente');
+    const podeGerar = r.can_emit && x.status === 'emitida' && x.balance_cents > 0 && !aberta;
+    const linha = (c) => `<tr class="${['cancelada', 'falhou'].includes(c.status) ? 'inactive' : ''}"><td><small>${brDT(c.created_at)}</small></td><td>${esc(c.kind_label)}${c.environment === 'sandbox' ? ' <small class="error">(sandbox)</small>' : ''}</td><td>${brl(c.amount_cents)}<br><small class="muted">venc. ${brDate(c.due_date)}</small></td>
+      <td>${esc(c.status_label)}${c.note ? `<br><small class="muted">${esc(c.note)}</small>` : ''}${c.cancel_reason ? `<br><small class="muted">${esc(c.cancel_reason)}</small>` : ''}</td>
+      <td>${c.status === 'pendente' ? `${c.link_url ? `<a class="btn small" href="${esc(c.link_url)}" target="_blank" rel="noopener noreferrer">Abrir</a> ` : ''}${c.pix_payload ? `<button type="button" class="btn small" data-pg-copy="${c.id}">Copiar Pix</button> ` : ''}${r.can_emit ? `<button type="button" class="btn small" data-pg-upd="${c.id}">↻ Atualizar</button> <button type="button" class="btn small danger" data-pg-cancel="${c.id}">Cancelar</button>` : ''}` : ''}</td></tr>`;
+    box.innerHTML = `<h4>💳 Cobrança pelo gateway (${esc(g.label)})</h4>
+      ${g.aviso ? `<p class="${g.situacao === 'bloqueada' ? 'error' : 'muted'} small-note">${esc(g.aviso)}</p>` : ''}
+      ${podeGerar && g.pronto ? `<p class="row wrap" style="gap:6px">Gerar cobrança de <b>${brl(x.balance_cents)}</b>: ${Object.entries(g.tipos).map(([k, v]) => `<button type="button" class="btn small" data-pg-gerar="${k}" title="${esc(v)}">${k === 'pix' ? 'Pix' : k === 'boleto' ? 'Boleto' : 'Link (Pix, boleto ou cartão)'}</button>`).join(' ')}</p>
+        <p class="muted small-note">O cliente vê o Pix/boleto no link da fatura e na Minha conta do site. Quando ele pagar, a baixa e o recibo são feitos sozinhos.</p>` : ''}
+      ${aberta?.boleto_line ? `<p><small class="muted">Linha digitável:</small> <code>${esc(aberta.boleto_line)}</code></p>` : ''}
+      ${r.list.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Gerada</th><th>Tipo</th><th>Valor</th><th>Situação</th><th></th></tr>${r.list.map(linha).join('')}</table></div>` : ''}`;
+    box.onclick = async (e) => {
+      const gerar = e.target.closest('[data-pg-gerar]');
+      const upd = e.target.closest('[data-pg-upd]');
+      const canc = e.target.closest('[data-pg-cancel]');
+      const cp = e.target.closest('[data-pg-copy]');
+      try {
+        if (cp) { const c = r.list.find((y) => String(y.id) === cp.dataset.pgCopy); await navigator.clipboard.writeText(c.pix_payload); toast('Código Pix copiado'); return; }
+        if (gerar) {
+          if (!confirm(`Gerar cobrança (${g.tipos[gerar.dataset.pgGerar]}) de ${brl(x.balance_cents)} no ${g.label}${g.ambiente === 'sandbox' ? ' — AMBIENTE DE TESTES' : ''}?`)) return;
+          gerar.disabled = true;
+          await api(`/api/pagamentos/faturas/${x.id}/cobrancas`, { method: 'POST', body: { tipo: gerar.dataset.pgGerar } });
+          toast('Cobrança gerada'); return loadCobranca(x);
+        }
+        if (upd) {
+          const u = await api(`/api/pagamentos/cobrancas/${upd.dataset.pgUpd}/atualizar`, { method: 'POST', body: {} });
+          toast(u.consulta?.resultado === 'baixa_registrada' ? 'Pagamento encontrado: baixa feita' : `Situação no gateway: ${u.consulta?.situacao || '—'}`);
+          return u.consulta?.resultado === 'baixa_registrada' ? openDetail(x.id) : loadCobranca(x);
+        }
+        if (canc) {
+          const motivo = prompt('Motivo do cancelamento da cobrança (a fatura continua a receber):');
+          if (!motivo) return;
+          await api(`/api/pagamentos/cobrancas/${canc.dataset.pgCancel}/cancelar`, { method: 'POST', body: { motivo } });
+          toast('Cobrança cancelada'); return loadCobranca(x);
+        }
+      } catch (err) { fail(err); loadCobranca(x); }
     };
   }
 

@@ -616,6 +616,37 @@ export function markPaid(cid, actor, id, b = {}) {
   return { ...invoiceDetail(cid, actor, x.id), receipt_id: receiptId };
 }
 
+/**
+ * BAIXA AUTOMÁTICA PELO GATEWAY (077, src/pagamentos): registro de um fato bancário (o webhook autenticado do
+ * gateway avisou que o dinheiro chegou), não uma aprovação. Faz o mesmo que a baixa manual: emite o recibo do saldo
+ * (numeração normal do CNPJ), marca a fatura paga e a cobrança do Financeiro como paga. Quem chama já está numa
+ * transação e já conferiu o token do webhook. Só baixa se a fatura ainda estiver "emitida" e o valor pago for o saldo;
+ * senão devolve { ok: false, motivo } e nada muda (o módulo de pagamentos manda para conciliação humana).
+ * gw = { provider: 'asaas', charge_id }.
+ */
+export function registrarPagamentoGateway(cid, invoiceId, { paidAt, method, amountCents, gw }) {
+  const x = db.prepare('SELECT * FROM invoices WHERE id = ? AND company_id = ?').get(Number(invoiceId), cid);
+  if (!x) return { ok: false, motivo: 'fatura_nao_encontrada' };
+  if (x.status !== 'emitida') return { ok: false, motivo: x.status === 'paga' ? 'fatura_ja_paga' : 'fatura_cancelada' };
+  const balance = Math.max(0, x.total_cents - receivedOf(x.id));
+  if (Number(amountCents) !== balance) return { ok: false, motivo: 'valor_diferente_do_saldo', saldo_cents: balance };
+  const actor = { type: 'gateway', id: String(gw?.provider || 'gateway').slice(0, 30) };
+  const paid = isoDate(paidAt) || today();
+  const m = METHODS[method] ? method : null;
+  const receiptId = balance > 0 ? insertReceipt(cid, actor, {
+    entity: entityById(cid, x.entity_id), invoice: x, payer_name: x.customer_name, payer_doc: x.customer_doc, amount: balance, paid_at: paid, method: m,
+    description: `pagamento da Fatura nº ${x.number}`, unit: x.unit_id ?? null,
+  }) : null;
+  db.prepare("UPDATE invoices SET status = 'paga', paid_at = ?, paid_method = ?, paid_by = NULL, paid_receipt_id = ?, updated_at = ? WHERE id = ?").run(paid, m, receiptId, now(), x.id);
+  if (x.fin_entry_id) {
+    const r = db.prepare("UPDATE fin_entries SET status = 'pago', paid_at = ?, paid_cents = ?, method = COALESCE(?, method), updated_at = ? WHERE id = ? AND company_id = ? AND status = 'aberto'")
+      .run(paid, x.total_cents, m, now(), x.fin_entry_id, cid);
+    if (r.changes) audit(cid, actor, 'financeiro.alterado', 'fin_entry', x.fin_entry_id, { fields: ['status', 'paid_at', 'paid_cents'], status: 'pago', origem: 'gateway' });
+  }
+  audit(cid, actor, 'faturamento.fatura_paga', 'invoice', x.id, { numero: x.number, pago_em: paid, forma: m, recibo: receiptId, gateway: actor.id, cobranca: gw?.charge_id ?? null });
+  return { ok: true, receipt_id: receiptId };
+}
+
 // ---------- estorno de baixa ----------
 const tableExists = (name) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
 /** Recibo emitido junto com a baixa (coluna nova; para baixas antigas, o registro de auditoria da baixa). */
@@ -709,9 +740,10 @@ function insertReceipt(cid, u, { entity, invoice = null, payer_name, payer_doc, 
   const html = receiptHtml(data);
   const id = Number(db.prepare(`INSERT INTO receipts (company_id, entity_id, number, invoice_id, payer_name, payer_doc, amount_cents, paid_at, method, description, status, html, sha256, created_by, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'emitido', ?, ?, ?, ?)`)
-    .run(cid, entity.id, number, invoice?.id || null, payer_name, payer_doc || null, amount, paid_at, method || null, description, html, sha(html), u.id, now()).lastInsertRowid);
+    .run(cid, entity.id, number, invoice?.id || null, payer_name, payer_doc || null, amount, paid_at, method || null, description, html, sha(html), u.type === 'gateway' ? null : u.id, now()).lastInsertRowid);
   setUnit('receipts', id, unit);
-  audit(cid, who(u), 'faturamento.recibo_emitido', 'receipt', id, { entity_id: entity.id, numero: number, valor_cents: amount, fatura: invoice?.id || null });
+  // 077: na baixa automática pelo gateway (src/pagamentos) quem "emite" é o gateway, não uma pessoa
+  audit(cid, u.type === 'gateway' ? u : who(u), 'faturamento.recibo_emitido', 'receipt', id, { entity_id: entity.id, numero: number, valor_cents: amount, fatura: invoice?.id || null });
   return id;
 }
 
@@ -899,7 +931,7 @@ const HISTORY_ACTIONS = {
 export function invoiceHistory(cid, invoiceId) {
   const fromAudit = db.prepare(`SELECT a.action, a.detail, a.at, a.actor_type, u.name AS user_name FROM audit_log a LEFT JOIN users u ON a.actor_type = 'user' AND u.id = CAST(a.actor_id AS INTEGER)
     WHERE a.company_id = ? AND a.entity = 'invoice' AND a.entity_id = ? AND a.action IN (${Object.keys(HISTORY_ACTIONS).map(() => '?').join(',')}) ORDER BY a.id`).all(cid, String(invoiceId), ...Object.keys(HISTORY_ACTIONS))
-    .map((a) => { let d = {}; try { d = JSON.parse(a.detail || '{}'); } catch { /* segue */ } return { at: a.at, kind: a.action.replace('faturamento.', ''), text: HISTORY_ACTIONS[a.action](d), user_name: a.user_name || (a.actor_type === 'user' ? null : 'cliente'), ok: 1 }; });
+    .map((a) => { let d = {}; try { d = JSON.parse(a.detail || '{}'); } catch { /* segue */ } return { at: a.at, kind: a.action.replace('faturamento.', ''), text: HISTORY_ACTIONS[a.action](d), user_name: a.user_name || (a.actor_type === 'user' ? null : a.actor_type === 'gateway' ? 'baixa automática (gateway)' : 'cliente'), ok: 1 }; });
   const evs = db.prepare('SELECT e.*, u.name AS user_name FROM invoice_events e LEFT JOIN users u ON u.id = e.user_id WHERE e.invoice_id = ? AND e.company_id = ? ORDER BY e.id').all(invoiceId, cid)
     .map((e) => ({ at: e.created_at, kind: e.kind === 'envio' ? `envio_${e.channel}` : e.kind, text: e.kind === 'envio' ? `${e.ok ? 'Enviada' : 'Envio FALHOU'} por ${e.channel === 'email' ? 'e-mail' : 'WhatsApp'} para ${e.destination}${e.detail ? ` — ${e.detail}` : ''}` : e.detail, user_name: e.user_name, ok: e.ok, channel: e.channel }));
   return [...fromAudit, ...evs].sort((p, q) => p.at - q.at);
@@ -1011,8 +1043,13 @@ export function linkPage(token) {
   db.prepare('UPDATE invoice_links SET views = views + 1, last_view_at = ? WHERE id = ?').run(now(), l.id);
   if (first) audit(l.company_id, { type: 'cliente_link', id: l.id }, 'faturamento.fatura_vista_link', 'invoice', x.id, { numero: x.number, link: l.id });
   const st = x.status === 'paga' ? `PAGA em ${esc(brDate(x.paid_at))}` : decorate(x).overdue ? 'VENCIDA' : 'A RECEBER';
-  return page('fatura', x, { banner: `<div class="ft-bar"><button onclick="print()">🖨️ Imprimir / salvar PDF</button><span>Fatura nº ${esc(x.number)}</span><span>${st}</span></div>` });
+  let pay = '';
+  if (x.status === 'emitida') { try { pay = paymentBlock(l.company_id, x.id) || ''; } catch { pay = ''; } }
+  return page('fatura', x, { banner: `<div class="ft-bar"><button onclick="print()">🖨️ Imprimir / salvar PDF</button><span>Fatura nº ${esc(x.number)}</span><span>${st}</span></div>${pay}` });
 }
+/** 077: o módulo de pagamentos (src/pagamentos) informa o bloco "Pague com Pix/boleto" da página pública da fatura. */
+let paymentBlock = () => '';
+export function setPaymentBlock(fn) { paymentBlock = typeof fn === 'function' ? fn : () => ''; }
 
 // ---------- resumo ----------
 function totals(cid, entityId = null, scope = null) {

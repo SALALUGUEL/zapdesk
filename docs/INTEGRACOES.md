@@ -42,7 +42,7 @@ A situação fica **vermelha ("com erro")** em dois casos: houve erro registrado
 | Importação de extratos (OFX/CSV) | `fin_statement_imports` da empresa. | 💰 Financeiro › Caixa |
 | Importação de combustível e pedágio | `fleet_cost_imports` da empresa. | Frota |
 | Outras importações de planilhas | Histórico de auditoria da empresa: cadastros do sistema de locação, frota, ponto, plano de contas e orçamento. | Em cada módulo |
-| Gateway de pagamento — **P-05** | Ajuste `payment_provider` da empresa. "Demo" aparece como inativa (só testes, não cobra). Sem gateway: **bloqueada — aguardando P-05**. | Comercial (checkout), quando contratado |
+| Gateway de pagamento — Asaas — **P-05** | Chave de API e token do webhook no cofre (077, `src/pagamentos`). Sem chave: **bloqueada — aguardando P-05**; chave sem token: pendente; as duas: ativa (sandbox ou produção). "Demo" do checkout aparece como inativa. Passo a passo: docs/PAGAMENTOS.md | Faturamento › fatura › 💳 Cobrança |
 | Rastreamento — **P-06**, Clicksign — **P-07**, NFS-e — **P-11**, SENATRAN/DETRAN — **P-12**, Plataformas de reserva | Sempre **bloqueadas** (integrações da M24, que ainda não existem). As plataformas de reserva não têm pendência numerada: falta o dono decidir quais. | — |
 
 As integrações **da instalação** (WhatsApp, Dropbox, API do Claude, e-mail, avaliação no Google, chat do site, MCP e Web Push) usam ajustes globais e pertencem à **empresa 1**. Nas outras empresas, aparecem como inativas, com a explicação "da instalação principal". Portal, importações, gateway e as integrações da M24 são **por empresa**.

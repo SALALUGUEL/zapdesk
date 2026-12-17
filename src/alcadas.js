@@ -9,12 +9,21 @@
 //  APLICAÇÃO: checkAlcada(companyId, tipo, valorCents, actor, { requesterId, refId, versao, comentario }) é chamado
 //    no ponto de aprovação que já existe em cada módulo, depois das validações do módulo e antes de gravar a
 //    aprovação. SEM REGRA para o tipo/valor → devolve { regra: null, concluida: true } e nada muda (comportamento
-//    idêntico ao de antes). COM REGRA → confere a etapa, registra a decisão (alc_decisions: quem, nível, quando,
+//    de antes), EXCETO a segregação de funções abaixo (o solicitante não administrador não aprova o próprio). COM REGRA → confere a etapa, registra a decisão (alc_decisions: quem, nível, quando,
 //    decisão, comentário) e só devolve concluida = true quando todas as etapas foram cumpridas; até lá o módulo
 //    NÃO conclui a aprovação. Recusa autoaprovação quando a regra proíbe, pessoa fora do nível da etapa e a mesma
 //    pessoa aprovando duas etapas. Aprovações de uma versão/valor anterior (o item mudou) deixam de contar.
 //    Reprovação no módulo (registrarReprovacao) encerra a rodada; a próxima submissão recomeça da etapa 1.
 //  O LION NUNCA APROVA: checkAlcada recusa o Lion sempre, com ou sem regra.
+//  SEGREGAÇÃO DE FUNÇÕES (decisão do dono, dez/2026; migração 078):
+//    - Quem NÃO é administrador nunca aprova a própria solicitação, em todos os tipos, MESMO SEM REGRA cadastrada
+//      para a faixa. Sem regra, a aprovação passa para outra pessoa com a permissão do módulo; se não houver
+//      nenhuma outra pessoa ativa com a permissão, vai para um administrador (aparece na fila dele).
+//    - allow_self de uma regra continua liberando explicitamente (para não administradores) quando cadastrado
+//      assim; o padrão é 0.
+//    - ADMINISTRADOR pode aprovar a própria solicitação (o dono pode ser o único aprovador), mas a decisão fica
+//      marcada "autoaprovada" (alc_decisions.autoaprovada + auditoria alcadas.autoaprovada) e aparece na lista
+//      "Autoaprovações" do painel da Diretoria para conferência posterior (marcar como conferida).
 //  PERMISSÃO: governanca.alcadas (cadastrar níveis e regras; HUMAN_ONLY). A fila "Aguardando minha aprovação"
 //    e o histórico aparecem para quem tem a permissão de aprovar/ver do módulo. audit() em toda mudança.
 // Documentação: docs/ALCADAS.md
@@ -71,6 +80,16 @@ migration('067_alcadas', (d) => {
   );
   CREATE INDEX IF NOT EXISTS idx_alc_dec ON alc_decisions(company_id, tipo, ref_id);
   CREATE INDEX IF NOT EXISTS idx_alc_dec_user ON alc_decisions(company_id, user_id);`);
+});
+
+// 078 — segregação de funções: marca de autoaprovação nas decisões e conferência posterior pela Diretoria.
+migration('078_alcadas_autoaprovacao', (d) => {
+  const cols = d.prepare('PRAGMA table_info(alc_decisions)').all().map((c) => c.name);
+  if (!cols.includes('autoaprovada')) d.exec('ALTER TABLE alc_decisions ADD COLUMN autoaprovada INTEGER NOT NULL DEFAULT 0');
+  if (!cols.includes('auto_motivo')) d.exec('ALTER TABLE alc_decisions ADD COLUMN auto_motivo TEXT'); // administrador | regra_permite
+  if (!cols.includes('conferida_by')) d.exec('ALTER TABLE alc_decisions ADD COLUMN conferida_by INTEGER');
+  if (!cols.includes('conferida_at')) d.exec('ALTER TABLE alc_decisions ADD COLUMN conferida_at INTEGER');
+  d.exec('CREATE INDEX IF NOT EXISTS idx_alc_dec_auto ON alc_decisions(company_id, autoaprovada, conferida_at)');
 });
 
 /** Tipos de operação que já têm passo de aprovação no código. Pagamentos/despesas e aditivos ainda não têm. */
@@ -261,6 +280,45 @@ const msgOf = (rule, st, concluida) => (concluida
   ? `Alçada cumprida (${st.steps.length} de ${st.steps.length} aprovação(ões))`
   : `Aprovação registrada (${st.done.length} de ${st.steps.length}). Falta: ${st.steps.slice(st.done.length).map((s) => s.level.name).join(' → ')}`);
 
+// ---------- segregação de funções ----------
+/** Administrador (perfil admin ou superadministrador). */
+export const isAdmin = (u) => !!u && (u.role === 'admin' || !!u.is_superadmin);
+/**
+ * Quem mais (ativo, da empresa, fora os solicitantes) pode aprovar este tipo: { pessoas, admins }.
+ * pessoas = não administradores com a permissão do módulo; admins = administradores.
+ */
+export function outrosAprovadores(cid, tipo, requesterId) {
+  const fora = new Set(requestersOf(requesterId));
+  const perm = TIPOS[tipo].perm;
+  const rows = db.prepare('SELECT * FROM users WHERE COALESCE(company_id, 1) = ? AND COALESCE(active, 1) = 1 ORDER BY name').all(cid).filter((x) => !fora.has(Number(x.id)));
+  const pessoas = []; const admins = [];
+  for (const x of rows) {
+    if (isAdmin(x)) admins.push({ id: x.id, name: x.name });
+    else if (can({ type: 'user', user: x }, perm)) pessoas.push({ id: x.id, name: x.name });
+  }
+  return { pessoas, admins };
+}
+const nomes = (l) => l.slice(0, 5).map((x) => x.name).join(', ') + (l.length > 5 ? ` e mais ${l.length - 5}` : '');
+function segregacaoError(cid, tipo, requesterId, rule) {
+  const o = outrosAprovadores(cid, tipo, requesterId);
+  const faixa = rule ? ` (faixa ${brl(rule.min_cents)} a ${brl(rule.max_cents)})` : '';
+  const base = `Segregação de funções: quem pediu não aprova a própria solicitação (${TIPOS[tipo].label}${faixa}).`;
+  let msg;
+  if (rule) msg = `${base} Peça a outra pessoa do nível da alçada.`;
+  else if (o.pessoas.length) msg = `${base} Peça a outra pessoa com a permissão "${PERMISSIONS[TIPOS[tipo].perm] || TIPOS[tipo].perm}": ${nomes(o.pessoas)}.`;
+  else if (o.admins.length) msg = `${base} Não há outra pessoa com a permissão "${PERMISSIONS[TIPOS[tipo].perm] || TIPOS[tipo].perm}": a aprovação vai para um administrador (${nomes(o.admins)}) — já aparece em "Aguardando minha aprovação" para ele.`;
+  else msg = `${base} Não há outra pessoa ativa que possa aprovar: peça ao administrador para dar a permissão "${PERMISSIONS[TIPOS[tipo].perm] || TIPOS[tipo].perm}" a alguém.`;
+  return Object.assign(new PermissionError(msg), { code: 'AUTOAPROVACAO', outros: { pessoas: o.pessoas.length, admins: o.admins.length } });
+}
+/** Autoaprovação sem regra (administrador): grava a decisão já encerrada (não conta para rodadas) e audita. */
+function registrarAutoaprovacao(cid, tipo, refId, valorCents, versao, u, rule, step, comentario, motivo) {
+  const t = now();
+  const id = Number(db.prepare(`INSERT INTO alc_decisions (company_id, tipo, ref_id, versao, valor_cents, rule_id, step, level_id, level_name, user_id, decision, comment, at, closed_at, closed_reason, autoaprovada, auto_motivo)
+    VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, 'aprovado', ?, ?, ?, 'concluida', 1, ?)`).run(cid, tipo, Number(refId) || 0, keyOf(valorCents, versao), Math.abs(Number(valorCents) || 0), rule?.id ?? null, step, 'Administrador (sem regra)', u.id, txt(comentario, 500), t, t, motivo).lastInsertRowid);
+  audit(cid, who(u), 'alcadas.autoaprovada', tipo, refId, { regra: rule?.id ?? null, motivo, valor_cents: Math.abs(Number(valorCents) || 0), decisao: id });
+  return id;
+}
+
 /**
  * Helper único das alçadas. Chame no ponto de aprovação do módulo, depois das validações do módulo e antes de gravar.
  *  - Sem regra para tipo/valor → { regra: null, concluida: true } (nada é gravado; comportamento de antes).
@@ -274,14 +332,20 @@ export function checkAlcada(companyId, tipo, valorCents, actor, { requesterId = 
   if (!TIPOS[tipo]) throw new Error(`Alçada: tipo desconhecido ${tipo}`);
   const cid = Number(companyId);
   const rule = ruleFor(cid, tipo, valorCents);
-  if (!rule) return { regra: null, concluida: true };
+  const self = actor?.type === 'user' && actor.user?.id && requestersOf(requesterId).includes(Number(actor.user.id));
+  if (!rule) {
+    if (!self) return { regra: null, concluida: true };
+    // Segregação de funções sem regra: administrador pode (marcado e listado); os demais não.
+    const u = human(actor);
+    if (!isAdmin(u)) throw segregacaoError(cid, tipo, requesterId, null);
+    const dec = registrarAutoaprovacao(cid, tipo, refId, valorCents, versao, u, null, null, comentario, 'administrador');
+    return { regra: null, concluida: true, autoaprovada: true, decisao: dec, mensagem: 'Autoaprovada por administrador (fica na lista "Autoaprovações" da Diretoria para conferência)' };
+  }
   const u = human(actor);
   if (refId == null) throw new Error('Alçada: refId obrigatório quando há regra');
   const key = keyOf(valorCents, versao);
   closeRound(cid, tipo, refId, 'item_mudou', key); // aprovações de outra versão/valor deixam de contar
-  if (!rule.allow_self && requestersOf(requesterId).includes(Number(u.id))) {
-    throw Object.assign(new PermissionError(`Pela alçada desta empresa, quem pediu não aprova a própria solicitação (${TIPOS[tipo].label}, faixa ${brl(rule.min_cents)} a ${brl(rule.max_cents)}). Peça a outra pessoa do nível.`), { code: 'AUTOAPROVACAO' });
-  }
+  if (self && !isAdmin(u) && !rule.allow_self) throw segregacaoError(cid, tipo, requesterId, rule);
   const st = statusOf(cid, tipo, refId, rule, key);
   if (!st.next) return { regra: ruleOut(rule), concluida: true, etapa: st.steps.length, etapas: st.steps.length, faltam: [], aprovacoes: st.done, mensagem: msgOf(rule, st, true) };
   if (st.done.some((a) => Number(a.user_id) === Number(u.id))) throw fail('JA_APROVOU', 'Você já aprovou uma etapa desta alçada: a próxima precisa ser de outra pessoa', 409);
@@ -290,14 +354,16 @@ export function checkAlcada(companyId, tipo, valorCents, actor, { requesterId = 
   }
   const t = now();
   const comment = txt(comentario, 500);
-  const decId = Number(db.prepare(`INSERT INTO alc_decisions (company_id, tipo, ref_id, versao, valor_cents, rule_id, step, level_id, level_name, user_id, decision, comment, at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'aprovado', ?, ?)`).run(cid, tipo, Number(refId), key, Math.abs(Number(valorCents) || 0), rule.id, st.next.step, st.next.level.id, st.next.level.name, u.id, comment, t).lastInsertRowid);
+  const autoMotivo = self ? (isAdmin(u) ? 'administrador' : 'regra_permite') : null;
+  const decId = Number(db.prepare(`INSERT INTO alc_decisions (company_id, tipo, ref_id, versao, valor_cents, rule_id, step, level_id, level_name, user_id, decision, comment, at, autoaprovada, auto_motivo)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'aprovado', ?, ?, ?, ?)`).run(cid, tipo, Number(refId), key, Math.abs(Number(valorCents) || 0), rule.id, st.next.step, st.next.level.id, st.next.level.name, u.id, comment, t, self ? 1 : 0, autoMotivo).lastInsertRowid);
   const after = statusOf(cid, tipo, refId, rule, key);
   const concluida = !after.next;
-  audit(cid, who(u), concluida ? 'alcadas.concluida' : 'alcadas.etapa_aprovada', tipo, refId, { regra: rule.id, etapa: st.next.step, de: after.steps.length, nivel: st.next.level.name, valor_cents: Math.abs(Number(valorCents) || 0), decisao: decId });
+  audit(cid, who(u), concluida ? 'alcadas.concluida' : 'alcadas.etapa_aprovada', tipo, refId, { regra: rule.id, etapa: st.next.step, de: after.steps.length, nivel: st.next.level.name, valor_cents: Math.abs(Number(valorCents) || 0), decisao: decId, ...(self ? { autoaprovada: true, motivo: autoMotivo } : {}) });
+  if (self) audit(cid, who(u), 'alcadas.autoaprovada', tipo, refId, { regra: rule.id, etapa: st.next.step, motivo: autoMotivo, valor_cents: Math.abs(Number(valorCents) || 0), decisao: decId });
   if (concluida) closeRound(cid, tipo, refId, 'concluida');
   return {
-    regra: ruleOut(rule), concluida, etapa: st.next.step, etapas: after.steps.length,
+    regra: ruleOut(rule), concluida, etapa: st.next.step, etapas: after.steps.length, ...(self ? { autoaprovada: true } : {}),
     faltam: after.steps.slice(after.done.length).map((s) => ({ step: s.step, level_id: s.level.id, level_name: s.level.name })),
     aprovacoes: after.done.map((a) => ({ step: a.step, level_name: a.level_name, user_id: a.user_id, user_name: userName(a.user_id), at: a.at })),
     mensagem: msgOf(rule, after, concluida),
@@ -360,12 +426,24 @@ export function myQueue(cid, actor) {
     if (!can(actor, TIPOS[tipo].perm)) continue;
     for (const it of fn(cid)) {
       const rule = ruleFor(cid, tipo, it.valor_cents);
-      if (!rule) continue;
+      if (!rule) {
+        // Segregação sem regra: o solicitante não administrador é o único com a permissão → vai para o administrador.
+        if (!isAdmin(u)) continue;
+        const reqs = requestersOf(it.requesters);
+        if (!reqs.length || reqs.includes(Number(u.id))) continue;
+        const reqUsers = reqs.map((id) => db.prepare('SELECT id, role, is_superadmin FROM users WHERE id = ?').get(id)).filter(Boolean);
+        if (!reqUsers.length || reqUsers.some(isAdmin)) continue;
+        if (!reqUsers.some((x) => can({ type: 'user', user: db.prepare('SELECT * FROM users WHERE id = ?').get(x.id) }, TIPOS[tipo].perm))) continue; // quem pediu nem aprova: fluxo normal do módulo
+        if (outrosAprovadores(cid, tipo, reqs).pessoas.length) continue;
+        out.push({ tipo, tipo_label: TIPOS[tipo].label, onde: TIPOS[tipo].onde, ref_id: it.ref_id, label: it.label, valor_cents: it.valor_cents,
+          etapa: 1, etapas: 1, nivel: 'Administrador (segregação: só quem pediu tem a permissão)', regra_id: null, faixa: 'sem regra', aprovacoes: [], segregacao: true });
+        continue;
+      }
       const st = statusOf(cid, tipo, it.ref_id, rule, keyOf(it.valor_cents, it.versao));
       if (!st.next || !st.next.level.active || !inLevel(st.next.level, actor)) continue;
       if (st.done.some((a) => Number(a.user_id) === Number(u.id))) continue;
       const self = requestersOf(it.requesters).includes(Number(u.id));
-      if (self && !rule.allow_self) continue;
+      if (self && !rule.allow_self && !isAdmin(u)) continue;
       out.push({ tipo, tipo_label: TIPOS[tipo].label, onde: TIPOS[tipo].onde, ref_id: it.ref_id, label: it.label, valor_cents: it.valor_cents,
         etapa: st.next.step, etapas: st.steps.length, nivel: st.next.level.name, regra_id: rule.id, faixa: `${brl(rule.min_cents)} a ${brl(rule.max_cents)}`,
         aprovacoes: st.done.map((a) => ({ step: a.step, level_name: a.level_name, user_name: userName(a.user_id), at: a.at })) });
@@ -385,6 +463,47 @@ export function history(cid, actor, { tipo = '', ref_id = '' } = {}) {
   if (ref_id) { where.push('d.ref_id = ?'); args.push(Number(ref_id)); }
   return db.prepare(`SELECT d.*, u.name AS user_name FROM alc_decisions d LEFT JOIN users u ON u.id = d.user_id WHERE ${where.join(' AND ')} ORDER BY d.id DESC LIMIT 500`).all(...args)
     .map((d) => ({ ...d, tipo_label: TIPOS[d.tipo]?.label || d.tipo, valido: d.closed_reason !== 'item_mudou' }));
+}
+
+// ---------- autoaprovações (conferência posterior pela Diretoria) ----------
+const ITEM_LABEL = {
+  os: (id) => (tableExists('fleet_work_orders') ? (({ number, plate } = {}) => (number ? `OS-${String(number).padStart(5, '0')}${plate ? ` · ${plate}` : ''}` : null))(db.prepare('SELECT number, plate FROM fleet_work_orders WHERE id = ?').get(id)) : null),
+  compra: (id) => (tableExists('purchases') ? (({ number, title } = {}) => (number ? `RQ-${String(number).padStart(5, '0')} · ${title}` : null))(db.prepare('SELECT number, title FROM purchases WHERE id = ?').get(id)) : null),
+  orcamento: (id) => (tableExists('budgets') ? (({ year, version, name } = {}) => (year ? `Orçamento ${year} v${version} · ${name}` : null))(db.prepare('SELECT year, version, name FROM budgets WHERE id = ?').get(id)) : null),
+  preco: (id) => (tableExists('price_suggestions') ? (({ name } = {}) => (name ? `Sugestão de diária · ${name}` : null))(db.prepare('SELECT c.name FROM price_suggestions s JOIN vehicle_categories c ON c.id = s.category_id WHERE s.id = ?').get(id)) : null),
+};
+const labelOf = (tipo, id) => { try { return ITEM_LABEL[tipo]?.(Number(id)) || `${TIPOS[tipo]?.label || tipo} #${id}`; } catch { return `${tipo} #${id}`; } };
+const canReview = (actor) => can(actor, 'diretoria.ver') || can(actor, 'governanca.alcadas');
+/** Lista "Autoaprovações" (Diretoria): quem aprovou a própria solicitação, por quê, e se já foi conferida. */
+export function listAutoaprovacoes(cid, actor, { pendentes = false, limit = 200 } = {}) {
+  human(actor);
+  if (!canReview(actor)) throw new PermissionError('Sem permissão: conferir autoaprovações (Diretoria ou alçadas)');
+  const where = ['d.company_id = ?', 'd.autoaprovada = 1']; const args = [cid];
+  if (pendentes) where.push('d.conferida_at IS NULL');
+  return db.prepare(`SELECT d.*, u.name AS user_name, c.name AS conferida_name FROM alc_decisions d LEFT JOIN users u ON u.id = d.user_id LEFT JOIN users c ON c.id = d.conferida_by
+    WHERE ${where.join(' AND ')} ORDER BY d.id DESC LIMIT ?`).all(...args, Math.min(500, Number(limit) || 200))
+    .map((d) => ({ id: d.id, tipo: d.tipo, tipo_label: TIPOS[d.tipo]?.label || d.tipo, onde: TIPOS[d.tipo]?.onde || '', ref_id: d.ref_id, label: labelOf(d.tipo, d.ref_id), valor_cents: d.valor_cents,
+      user_id: d.user_id, user_name: d.user_name, at: d.at, motivo: d.auto_motivo, motivo_label: d.auto_motivo === 'regra_permite' ? 'A regra da alçada permite' : 'Administrador',
+      regra_id: d.rule_id, etapa: d.step, comment: d.comment, valido: d.closed_reason !== 'item_mudou', conferida_at: d.conferida_at, conferida_by: d.conferida_by, conferida_name: d.conferida_name }));
+}
+export function countAutoaprovacoesPendentes(cid) {
+  try { return db.prepare('SELECT COUNT(*) FROM alc_decisions WHERE company_id = ? AND autoaprovada = 1 AND conferida_at IS NULL').pluck().get(cid); } catch { return 0; }
+}
+/** Marcar uma autoaprovação como conferida. Quem se autoaprovou não confere a própria (exceto se for o único administrador). */
+export function conferirAutoaprovacao(cid, actor, id, { nota = '' } = {}) {
+  const u = human(actor);
+  if (!canReview(actor)) throw new PermissionError('Sem permissão: conferir autoaprovações (Diretoria ou alçadas)');
+  const d = db.prepare('SELECT * FROM alc_decisions WHERE id = ? AND company_id = ? AND autoaprovada = 1').get(Number(id), cid);
+  if (!d) throw fail('NAO_ENCONTRADO', 'Autoaprovação não encontrada', 404);
+  if (d.conferida_at) throw fail('JA_CONFERIDA', 'Esta autoaprovação já foi conferida', 409);
+  if (Number(d.user_id) === Number(u.id)) {
+    const outrosAdmins = db.prepare("SELECT COUNT(*) FROM users WHERE COALESCE(company_id, 1) = ? AND COALESCE(active, 1) = 1 AND id != ? AND (role = 'admin' OR is_superadmin = 1)").pluck().get(cid, u.id);
+    if (outrosAdmins) throw fail('CONFERIR_PROPRIA', 'Quem se autoaprovou não confere a própria autoaprovação: peça a outro administrador/diretor', 403);
+  }
+  const t = now();
+  db.prepare('UPDATE alc_decisions SET conferida_by = ?, conferida_at = ? WHERE id = ?').run(u.id, t, d.id);
+  audit(cid, who(u), 'alcadas.autoaprovacao_conferida', d.tipo, d.ref_id, { decisao: d.id, nota: txt(nota, 300) });
+  return { ok: true, id: d.id, conferida_at: t };
 }
 
 export function meta(cid, actor) {
@@ -425,6 +544,8 @@ export function alcadasRouter({ auth }) {
   r.post('/regras', auth, wrap((req) => createRule(cid(req), actor(req), b(req))));
   r.put('/regras/:id', auth, wrap((req) => updateRule(cid(req), actor(req), req.params.id, b(req))));
   r.get('/fila', auth, wrap((req) => ({ list: myQueue(cid(req), actor(req)) })));
+  r.get('/autoaprovacoes', auth, wrap((req) => ({ list: listAutoaprovacoes(cid(req), actor(req), { pendentes: req.query.pendentes === '1' }) })));
+  r.post('/autoaprovacoes/:id/conferir', auth, wrap((req) => conferirAutoaprovacao(cid(req), actor(req), req.params.id, b(req))));
   r.get('/historico', auth, wrap((req) => ({ list: history(cid(req), actor(req), { tipo: String(req.query.tipo || ''), ref_id: String(req.query.ref_id || '') }) })));
   return r;
 }

@@ -31,7 +31,7 @@ import { db, DATA_DIR } from '../db.js';
 import { migration, hasColumn } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { requirePerm } from '../core/permissions.js';
-import { isoDate, digits, normPhone, isCpf, isCnpj } from '../core/validate.js';
+import { isoDate, digits, normPhone, phoneVariants, isCpf, isCnpj } from '../core/validate.js';
 import '../crm/customers.js'; // 004: customers, customer_drivers (antes da 058)
 import { anonymizeHooks } from '../crm/hooks.js';
 import { encrypt, decrypt, sniffMime } from '../crm/documents.js';
@@ -413,6 +413,10 @@ function setDriverAccess(companyId, d, grant, by, actor) {
     if (!d.active) throw fail('MOTORISTA_INATIVO', 'Reative o motorista antes de liberar o acesso');
     if (!d.cpf || !isCpf(d.cpf)) throw fail('CPF_INVALIDO', 'O motorista precisa ter CPF válido para entrar no site');
     if (!d.phone) throw fail('SEM_WHATSAPP', 'Informe o WhatsApp do motorista: o código de acesso vai para ele');
+    // decisão do dono (dez/2026): o código vai para o celular DO MOTORISTA, nunca para o do cliente de frota
+    const fleetPhone = normPhone(db.prepare('SELECT phone FROM customers WHERE id = ?').pluck().get(d.customer_id));
+    const mine = normPhone(d.phone);
+    if (fleetPhone && mine && phoneVariants(fleetPhone).some((v) => phoneVariants(mine).includes(v))) throw fail('WHATSAPP_DO_CLIENTE', 'Este WhatsApp é o da empresa (cliente de frota). Informe o celular do próprio motorista: o código de acesso vai para ele.');
     db.prepare('UPDATE customer_drivers SET portal_access = 1, portal_granted_at = ?, portal_granted_by = ?, portal_revoked_at = NULL, updated_at = ? WHERE id = ?').run(t, by, t, d.id);
   } else {
     db.prepare('UPDATE customer_drivers SET portal_access = 0, portal_revoked_at = ?, updated_at = ? WHERE id = ?').run(t, t, d.id);

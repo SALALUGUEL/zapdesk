@@ -317,9 +317,9 @@
     let s;
     try { s = await api('/api/compliance/2fa'); } catch (err) { $('#segBody').innerHTML = `<p>${esc(err.message)}</p>`; return; }
     seg.status = s;
-    $('#segBody').innerHTML = `${s.setup_required ? `<p class="pt-new" style="border-left:4px solid #b8860b">A empresa pede que ${s.policy === 'admins' ? 'os administradores liguem' : 'todos liguem'} a verificação em duas etapas. Leva 2 minutos.</p>` : ''}
+    $('#segBody').innerHTML = `${s.setup_required ? `<p class="pt-new" style="border-left:4px solid #b8860b">A empresa <b>exige</b> que ${s.policy === 'admins' ? 'os administradores liguem' : 'todos liguem'} a verificação em duas etapas. Leva 2 minutos.${s.adiar ? ` ${s.adiar.restantes ? `No login, ainda dá para adiar ${s.adiar.restantes} vez(es)${s.adiar.ate ? ` até ${new Date(s.adiar.ate * 1000).toLocaleDateString('pt-BR')}` : ''}; depois disso, só entra configurando.` : 'Os adiamentos acabaram: no próximo login, só entra configurando.'}` : ''}${s.emergencia ? ' <b>(exigência suspensa agora pela válvula de emergência do servidor)</b>' : ''}</p>` : ''}
       <p><b>Verificação em duas etapas:</b> ${s.enabled ? `<span class="fr-al" style="background:#e8f5e9;color:#2e7d32">✅ ligada</span> desde ${dt(s.enabled_at)} · ${s.recovery_left} código(s) de recuperação sobrando` : '<span class="fr-al fr-al-info">desligada</span>'}</p>
-      <p class="muted small-note">Com ela ligada, além da senha você digita um código de 6 dígitos que muda a cada 30 segundos no aplicativo do celular (Google Authenticator, Microsoft Authenticator, Authy, 2FAS, 1Password…). É opcional.</p>
+      <p class="muted small-note">Com ela ligada, além da senha você digita um código de 6 dígitos que muda a cada 30 segundos no aplicativo do celular (Google Authenticator, Microsoft Authenticator, Authy, 2FAS, 1Password…). ${s.policy === 'todos' || (s.policy === 'admins' && state.me?.role === 'admin') ? 'Obrigatória para você pela regra da empresa.' : 'Para você, é opcional.'}</p>
       ${extra}
       ${!s.enabled && !seg.setup ? `<form id="segStartF" class="grid" novalidate><label>Sua senha <input type="password" name="password" autocomplete="current-password" required /></label><button class="btn primary">Ligar a verificação em duas etapas</button></form>` : ''}
       ${!s.enabled && seg.setup ? `<form id="segConfF" class="grid" novalidate>
@@ -367,7 +367,8 @@
       return segAct(() => api('/api/compliance/2fa/desligar', { method: 'POST', body }), () => { toast('Verificação em duas etapas desligada'); renderSeg(); });
     }
   });
-  // Regra da empresa "exigir 2FA": só CONVIDA (uma vez por sessão do navegador); nunca bloqueia o uso.
+  // Regra da empresa "exigir 2FA": a exigência de verdade acontece no LOGIN (login2faSetup, abaixo). Aqui, dentro do
+  // sistema (sessão já aberta, p.ex. depois de um adiamento), só lembra uma vez por sessão do navegador.
   async function checkRequired() {
     try {
       if (!state.me || sessionStorage.getItem('seg2faAdiado')) return;
@@ -380,4 +381,71 @@
   setInterval(refreshBadge, 600000);
   window.openCompliance = open;
   window.openSeguranca = openSeguranca;
+
+  // ======================================================== 2FA OBRIGATÓRIA NO LOGIN (migração 082)
+  // Quem a regra alcança e ainda não tem 2FA: QR/segredo → confirmar código → códigos de recuperação → entra.
+  // Carência curta: "Adiar" (contado e auditado no servidor). Sem sessão até terminar ou adiar.
+  window.login2faSetup = (creds, data) => {
+    let box = document.getElementById('login2fa');
+    if (!box) { box = document.createElement('div'); box.id = 'login2fa'; box.className = 'card'; box.style.width = 'min(460px, 92vw)'; box.style.gridTemplateColumns = 'minmax(0, 1fr)'; box.style.overflowWrap = 'anywhere'; $('#loginForm').after(box); }
+    $('#loginForm').classList.add('hidden');
+    box.classList.remove('hidden');
+    const st = { setup: null, adiar: data.adiar || null };
+    const adiarTxt = () => (st.adiar?.restantes
+      ? `<button type="button" class="btn" data-l2="adiar">Adiar desta vez</button> <small class="muted">restam ${st.adiar.restantes} adiamento(s)${st.adiar.ate ? ` até ${new Date(st.adiar.ate * 1000).toLocaleDateString('pt-BR')}` : ` (por até ${st.adiar.dias || 7} dias a partir do 1º)`}</small>`
+      : '<small class="muted">Os adiamentos acabaram: para entrar, configure agora.</small>');
+    const err = (m) => { const e = box.querySelector('.error'); if (e) e.textContent = m || ''; };
+    const post = (extra) => api('/api/login', { method: 'POST', body: { ...creds, ...extra } });
+    function render(html) { box.innerHTML = `<h2>🔐 Verificação em duas etapas</h2>${html}<p class="error"></p><p><button type="button" class="btn small" data-l2="voltar">← Voltar ao login</button></p>`; }
+    function intro() {
+      render(`<p>${esc(data.error || 'A empresa exige a verificação em duas etapas para a sua conta.')}</p>
+        <p class="muted small-note">Instale no celular um aplicativo autenticador (Google Authenticator, Microsoft Authenticator, Authy, 2FAS…). Depois de ligar, além da senha você digita o código de 6 dígitos que o aplicativo mostra.</p>
+        <p class="row" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn primary" data-l2="iniciar">Configurar agora</button> ${adiarTxt()}</p>`);
+    }
+    function qrStep() {
+      const s = st.setup;
+      render(`<form id="l2ConfF" class="grid" novalidate>
+        <p><b>1.</b> No aplicativo, toque em "adicionar" e leia o QR code${s.qr ? '' : ' (não foi possível gerar a imagem)'} — ou digite a chave:</p>
+        ${s.qr ? `<img src="${s.qr}" alt="QR code para o aplicativo autenticador" width="200" height="200" style="image-rendering:pixelated;background:#fff;padding:6px;border-radius:8px" />` : ''}
+        <p>Chave: <code style="font-size:15px;user-select:all">${esc(s.secret_grouped)}</code><br><small class="muted">Conta: ${esc(s.issuer)} (${esc(s.account)}) · baseado em tempo · 6 dígitos · 30 s</small></p>
+        <label><b>2.</b> Digite o código de 6 dígitos que apareceu <input name="code" id="l2Code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required /></label>
+        <p class="row"><button class="btn primary">Confirmar e entrar</button></p></form>`);
+      $('#l2Code')?.focus();
+    }
+    function codesStep(codes) {
+      render(`<p>✅ Verificação em duas etapas ligada.</p>
+        <div class="pt-new"><b>🔑 Códigos de recuperação</b> — guarde num lugar seguro (fora do celular). Cada um vale <b>uma vez</b> e serve para entrar se você perder o celular. <b>Eles não aparecem de novo.</b>
+        <pre id="l2Codes" style="font-size:15px;line-height:1.6;user-select:all">${codes.map(esc).join('\n')}</pre>
+        <p class="row"><button type="button" class="btn small" data-l2="copiar">📋 Copiar</button> <button type="button" class="btn small" data-l2="baixar">⬇️ Baixar .txt</button></p></div>
+        <p class="row"><button type="button" class="btn primary" data-l2="entrar">Já guardei — entrar</button></p>`);
+    }
+    box.onclick = async (ev) => {
+      const b = ev.target.closest('[data-l2]'); if (!b) return;
+      const a = b.dataset.l2;
+      try {
+        if (a === 'voltar') { box.classList.add('hidden'); $('#loginForm').classList.remove('hidden'); $('#loginError').textContent = ''; return; }
+        if (a === 'iniciar') { const r = await post({ setup: 'iniciar' }); st.setup = r.setup; if (r.adiar) st.adiar = r.adiar; return qrStep(); }
+        if (a === 'adiar') {
+          if (!confirm('Adiar a configuração desta vez? O adiamento fica registrado e é limitado.')) return;
+          await post({ adiar: true }); location.reload(); return;
+        }
+        if (a === 'copiar') { navigator.clipboard?.writeText($('#l2Codes').textContent).catch(() => {}); return; }
+        if (a === 'baixar') {
+          const blob = new Blob([`Códigos de recuperação — ZapDesk SAL (${creds.username || ''})\nCada código vale uma vez.\n\n${$('#l2Codes').textContent}\n`], { type: 'text/plain' });
+          const u = URL.createObjectURL(blob); const l = document.createElement('a'); l.href = u; l.download = 'zapdesk-codigos-de-recuperacao.txt'; l.click(); setTimeout(() => URL.revokeObjectURL(u), 1000);
+          return;
+        }
+        if (a === 'entrar') { location.reload(); }
+      } catch (e) { if (e.data?.adiar) st.adiar = e.data.adiar; err(e.message); }
+    };
+    box.onsubmit = async (ev) => {
+      ev.preventDefault();
+      try {
+        const r = await post({ setup_code: new FormData(ev.target).get('code') });
+        creds.password = ''; // a senha não fica guardada na tela depois de entrar
+        codesStep(r.recovery_codes || []);
+      } catch (e) { err(e.message); }
+    };
+    intro();
+  };
 })();

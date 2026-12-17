@@ -86,7 +86,7 @@ export const CATEGORIES = {
 export const SCOPES = { instalacao: 'Da instalação (vale para o sistema todo)', empresa: 'Da empresa' };
 /** Pendências do dono (sal/PENDENCIAS.md) que travam integrações. Texto curto para a tela. */
 export const PENDENCIAS = {
-  'P-05': 'escolha e contratação do banco ou gateway (Pix e boleto com baixa automática)',
+  'P-05': 'falta a chave de API do Asaas (gateway escolhido; o dono abre a conta e cola a chave aqui)',
   'P-06': 'fornecedor da API de rastreamento e acesso à documentação/credencial',
   'P-07': 'conta e token de API da Clicksign (sandbox primeiro)',
   'P-09': 'WhatsApp API oficial (Meta): conta empresarial verificada e número',
@@ -212,6 +212,16 @@ export const CATALOG = [
     },
   },
   {
+    key: 'email_contas', name: 'E-mail de cada pessoa (caixas IMAP/SMTP dentro da plataforma)', category: 'email', scope: 'empresa', where: 'Botão 📧 E-mail de cada pessoa (Configurar)',
+    detect(cid) {
+      const total = scalar('SELECT COUNT(*) FROM email_accounts WHERE company_id = ? AND active = 1', cid);
+      if (!total) return { situation: 'inativa', detail: 'Nenhuma pessoa cadastrou a própria caixa de e-mail ainda (cada uma cadastra a sua no botão 📧 E-mail).' };
+      const errors = scalar("SELECT COUNT(*) FROM email_accounts WHERE company_id = ? AND active = 1 AND sync_state = 'erro'", cid) || 0;
+      const last_at = scalar('SELECT MAX(last_ok_at) FROM email_accounts WHERE company_id = ? AND active = 1', cid);
+      return { situation: 'ativa', detail: `${total} caixa(s) ligada(s)${errors ? `, ${errors} com erro na última sincronização` : ', sincronizando sem erro'}. Senhas cifradas; o administrador não lê as caixas.`, last_at, ...(errors ? { warning: `${errors} caixa(s) de e-mail com erro` } : {}) };
+    },
+  },
+  {
     key: 'google_review', name: 'Avaliação no Google (convite com link depois de nota alta)', category: 'site', scope: 'instalacao', where: 'Ajustes › Setores e robô › Avaliação no Google',
     detect() {
       const last_at = scalar('SELECT MAX(sent_at) FROM google_review_invites');
@@ -287,12 +297,18 @@ export const CATALOG = [
     },
   },
   {
-    key: 'gateway_pagamento', name: 'Gateway de pagamento (Pix e boleto com baixa automática)', category: 'pagamentos', scope: 'empresa', pending: 'P-05', future: true, where: 'Comercial (checkout) — quando contratado',
-    fields: [{ field: 'api_key', label: 'Chave de API do gateway' }, { field: 'webhook_secret', label: 'Segredo do webhook (assinatura)' }],
+    // 077: gateway escolhido = Asaas (sal/GATEWAY-PAGAMENTO.md); código em src/pagamentos, passo a passo em docs/PAGAMENTOS.md
+    key: 'gateway_pagamento', name: 'Gateway de pagamento — Asaas (Pix, boleto e link com baixa automática)', category: 'pagamentos', scope: 'empresa', pending: 'P-05', where: 'Faturamento › abrir a fatura › 💳 Cobrança',
+    fields: [{ field: 'api_key', label: 'Chave de API do Asaas' }, { field: 'webhook_secret', label: 'Token do webhook (o mesmo colado no painel do Asaas)' }],
     detect(cid) {
       const prov = companySetting(cid, 'payment_provider', 'desativado');
       if (prov === 'demo') return { situation: 'inativa', detail: 'Modo DEMONSTRAÇÃO ligado (só testes: não cobra ninguém). Nenhum gateway real contratado (P-05).' };
-      return blocked('P-05', `O checkout fica desligado; o webhook de pagamento já confere assinatura e repetição. ${credNote(cid, 'gateway_pagamento')}`.trim());
+      const tem = (f) => !!scalar('SELECT 1 FROM integration_credentials WHERE company_id = ? AND integration_key = ? AND field = ? AND value_enc IS NOT NULL', cid, 'gateway_pagamento', f);
+      if (!tem('api_key')) return blocked('P-05', 'Cole a chave em "Chave de API do Asaas" abaixo (passo a passo em docs/PAGAMENTOS.md).');
+      const amb = companySetting(cid, 'pagamentos_ambiente', 'sandbox') === 'producao' ? 'PRODUÇÃO' : 'SANDBOX (testes, não cobra de verdade)';
+      const last_at = scalar('SELECT MAX(received_at) FROM gateway_events WHERE company_id = ?', cid);
+      if (!tem('webhook_secret')) return { situation: 'pendente', detail: `Chave do Asaas guardada; ambiente ${amb}. Falta o token do webhook: sem ele a baixa automática não acontece.`, last_at };
+      return { situation: 'ativa', detail: `Asaas ligado no ambiente ${amb}. Cobrança Pix/boleto/link pela fatura; baixa automática pelo webhook.`, last_at };
     },
   },
   // ---------------------------------------------------------------- futuras (M24): só catálogo, sem conexão

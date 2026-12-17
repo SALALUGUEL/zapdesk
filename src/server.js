@@ -76,10 +76,12 @@ import { qualidadeRouter } from './qualidade.js';
 import { patrimonioRouter } from './patrimonio.js';
 import { marketingRouter } from './marketing.js';
 import { alcadasRouter } from './alcadas.js';
+import { emailRouter } from './email.js';
 import { diretoriaRouter } from './diretoria.js';
 import { licenciamentoRouter } from './licenciamento.js';
 import { integracoesRouter, setProbe as setIntegrationProbe, logIntegration } from './integracoes.js';
-import { loginSecondFactor } from './core/twofa.js';
+import { pagamentosRouter, pagamentosWebhookRouter } from './pagamentos/index.js'; // 077
+import { loginSecondFactor, qrDataUrl } from './core/twofa.js';
 import * as avisos from './avisos.js';
 import { phoneVariants } from './core/validate.js';
 import * as portal from './portal/store.js';
@@ -103,6 +105,8 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '1mb', verify: (req, res, buf) => { if (req.url.startsWith('/api/payments/webhook/') || req.url.startsWith('/webhooks/whatsapp')) req.rawBody = Buffer.from(buf); } }));
 // WhatsApp oficial (Meta): público, conferido por assinatura, desligado enquanto o provedor ativo for o Baileys
 app.use('/webhooks/whatsapp', createWebhookRouter());
+// Gateway de pagamento (077): público, conferido pelo token do gateway guardado no cofre da empresa
+app.use('/webhooks/pagamentos', pagamentosWebhookRouter());
 app.use('/mcp', createMcpRouter()); // desligado (404) até existir uma chave ZAPDESK_MCP_*_TOKEN
 
 // ---------- proteção contra pedidos vindos de outros sites (CSRF) ----------
@@ -206,33 +210,37 @@ function newSession(userId) {
 }
 
 /**
- * Verificação em duas etapas (M20, src/core/twofa.js). Quem NÃO ligou a 2FA passa direto (login de sempre).
+ * Verificação em duas etapas (M20, src/core/twofa.js). Quem NÃO ligou a 2FA e a regra não alcança passa direto.
  * Quem ligou precisa mandar `code` (6 dígitos do aplicativo ou um código de recuperação) junto com usuário e senha.
+ * Administrador sem 2FA (regra padrão desde a migração 082): configuração obrigatória na própria tela de login.
+ * Devolve o resultado (com `extra` para a resposta) ou null quando já respondeu sem abrir sessão.
  */
-function secondFactor(req, res, user) {
-  const r = loginSecondFactor(user, req.body || {}, { ip: clientIp(req) });
-  if (r.ok) return true;
+async function secondFactor(req, res, user, context = 'login') {
+  const r = loginSecondFactor(user, req.body || {}, { ip: clientIp(req), context });
+  if (r.ok) return r;
+  if (r.body?.setup?.uri) r.body.setup.qr = await qrDataUrl(r.body.setup.uri);
   res.status(r.status).json(r.body);
-  return false;
+  return null;
 }
 
-app.post('/api/login', (req, res) => {
+app.post('/api/login', async (req, res) => {
   const user = checkLogin(req, res);
   if (!user) return;
-  if (!secondFactor(req, res, user)) return;
+  const f = await secondFactor(req, res, user);
+  if (!f) return;
   // Se esta pessoa já tinha entrado neste navegador, troca a sessão antiga pela nova
   const others = accountList(req).filter((a) => a.user.id !== user.id);
   setAccounts(req, res, newSession(user.id), others);
-  res.json({ ok: true });
+  res.json({ ok: true, ...(f.extra || {}) });
 });
 
 app.get('/api/accounts', auth, (req, res) => {
   res.json(accountList(req).map((a) => ({ id: a.user.id, name: a.user.name, username: a.user.username, role: a.user.role, current: a.user.id === req.user.id })));
 });
-app.post('/api/accounts/add', auth, (req, res) => {
+app.post('/api/accounts/add', auth, async (req, res) => {
   const user = checkLogin(req, res);
   if (!user) return;
-  if (!secondFactor(req, res, user)) return;
+  if (!(await secondFactor(req, res, user, 'add'))) return;
   const list = accountList(req);
   if (list.length >= MAX_ACCOUNTS && !list.some((a) => a.user.id === user.id)) return res.status(400).json({ error: `Dá para guardar até ${MAX_ACCOUNTS} contas neste aparelho` });
   setAccounts(req, res, newSession(user.id), list.filter((a) => a.user.id !== user.id));
@@ -950,11 +958,13 @@ app.use('/api/compliance', complianceRouter({ auth }));
 setIntegrationProbe('whatsapp', () => wa.getState());
 setIntegrationProbe('canal_oficial', () => canalStatus());
 app.use('/api/integracoes', integracoesRouter({ auth }));
+app.use('/api/pagamentos', pagamentosRouter({ auth })); // 077: cobrança Pix/boleto/link da fatura
 app.use('/api/qualidade', qualidadeRouter({ auth }));
 app.use('/api/licenciamento', licenciamentoRouter({ auth }));
 app.use('/api/patrimonio', patrimonioRouter({ auth }));
 app.use('/api/marketing', marketingRouter({ auth }));
 app.use('/api/alcadas', alcadasRouter({ auth }));
+app.use('/api/email', emailRouter({ auth })); // 📧 E-mail de cada pessoa dentro da plataforma (076)
 app.use('/api/diretoria', diretoriaRouter({ auth })); // Painel da diretoria (indicadores consolidados, só leitura)
 setTaskNotifier((ids, payload) => push.notifyUsers(ids, payload));
 setAssistNotifier((ids, payload) => push.notifyUsers(ids, payload)); // Assistência 24h: chamado novo, plantão e prazo estourado
@@ -1456,6 +1466,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/patrimonio.js"', `src="/patrimonio.js?v=${BUILD}"`)
   .replace('src="/marketing.js"', `src="/marketing.js?v=${BUILD}"`)
   .replace('src="/alcadas.js"', `src="/alcadas.js?v=${BUILD}"`)
+  .replace('src="/email.js"', `src="/email.js?v=${BUILD}"`)
   .replace('src="/crm360.js"', `src="/crm360.js?v=${BUILD}"`)
   .replace('src="/reserva-local.js"', `src="/reserva-local.js?v=${BUILD}"`)
   .replace('src="/app.js"', `src="/app.js?v=${BUILD}"`);

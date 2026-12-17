@@ -12,6 +12,12 @@
 //  FÉRIAS: períodos aquisitivos de 12 meses contados da admissão (CLT e estágio — recesso da Lei 11.788),
 //    direito pelo art. 130 da CLT (faltas não justificadas reduzem os 30 dias), período concessivo de 12 meses,
 //    saldo, programação (rh.gerenciar) e APROVAÇÃO SÓ HUMANA (rh.aprovar_ferias; o Lion nunca aprova).
+//    079 — conforme a lei: faltas não justificadas informadas por período (art. 130), avisos do art. 133 (sem
+//    automatizar), fracionamento em até 3 partes com concordância (art. 134 §1º), início vedado nos 2 dias antes de
+//    feriado/DSR (art. 134 §3º), aviso de 30 dias com justificativa (art. 135), dobra (art. 137), abono de 1/3
+//    (art. 143), prazo de pagamento e ESTIMATIVA com 1/3 (art. 145; CF art. 7º XVII). Estágio: recesso da Lei
+//    11.788 art. 13 (proporcional, sem 1/3 e sem abono). PJ/autônomo/temporário: a tela explica, não calcula.
+//    Férias coletivas: ainda não. Pontos para a contabilidade: docs/RH-FERIAS.md.
 //    Afastamentos, atestados, licenças e faltas com período e anexo cifrado (sem CID: dado de saúde).
 //  PONTO: importação de arquivo CSV/XLSX simples (CPF ou matrícula, data, entradas/saídas) → marcações do dia e
 //    resumo mensal de horas. Importar de novo não duplica (as marcações do dia são unidas). NÃO é REP nem AFD
@@ -174,6 +180,28 @@ migration('075_rh_banco_horas', (d) => {
   CREATE INDEX IF NOT EXISTS idx_hr_bank_company ON hr_hour_bank(company_id, ref_month);`);
 });
 
+// 079: férias conforme a legislação (CLT arts. 130–145; estágio: Lei 11.788/2008 art. 13). Abono pecuniário e
+// aviso por pedido de férias; faltas não justificadas informadas e data do requerimento do abono por período
+// aquisitivo; término previsto do contrato (estágio: o TCE, para o recesso proporcional).
+migration('079_rh_ferias_legais', (d) => {
+  if (!hasColumn('hr_employees', 'contract_end_date')) d.exec('ALTER TABLE hr_employees ADD COLUMN contract_end_date TEXT');      // término previsto (estágio/temporário)
+  for (const [col, type] of [['abono_days', 'INTEGER NOT NULL DEFAULT 0'], ['notice_date', 'TEXT'], ['notice_justification', 'TEXT'], ['employee_agreed', 'INTEGER NOT NULL DEFAULT 0'], ['legal_warnings', 'TEXT']]) {
+    if (!hasColumn('hr_leaves', col)) d.exec(`ALTER TABLE hr_leaves ADD COLUMN ${col} ${type}`);
+  }
+  d.exec(`
+  CREATE TABLE IF NOT EXISTS hr_vacation_periods (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    employee_id INTEGER NOT NULL REFERENCES hr_employees(id),
+    period_start TEXT NOT NULL,                 -- início do período aquisitivo
+    absences INTEGER,                           -- faltas NÃO justificadas informadas pelo RH (vazio = conta as faltas lançadas)
+    abono_requested_on TEXT,                    -- data em que o empregado requereu o abono (CLT art. 143 §1º)
+    note TEXT,
+    updated_by INTEGER, updated_at INTEGER NOT NULL,
+    UNIQUE (employee_id, period_start)
+  );`);
+});
+
 export const BONDS = { clt: 'CLT', pj: 'PJ', estagio: 'Estágio', temporario: 'Temporário', autonomo: 'Autônomo' };
 export const DOC_TYPES = {
   aso: 'ASO (atestado de saúde ocupacional)', cnh: 'CNH', contrato: 'Contrato de trabalho / prestação de serviço', certificado: 'Certificado / curso / treinamento',
@@ -185,11 +213,38 @@ export const LEAVE_KINDS = {
   falta: 'Falta não justificada', falta_justificada: 'Falta justificada',
 };
 export const LEAVE_STATUS = { solicitada: 'Aguardando aprovação', aprovada: 'Aprovada', recusada: 'Recusada', registrado: 'Registrado', cancelada: 'Cancelada' };
-export const PERIOD_STATUS = { em_aquisicao: 'Em aquisição', disponivel: 'Disponível', vencendo: 'Vencendo', vencida: 'Vencida (pagar em dobro)', gozada: 'Gozada', interrompido: 'Interrompido (desligamento)' };
+export const PERIOD_STATUS = { em_aquisicao: 'Em aquisição', disponivel: 'Disponível', vencendo: 'Vencendo', vencida: 'Vencida (pagar em dobro)', gozada: 'Gozada', interrompido: 'Interrompido (desligamento)', sem_direito: 'Sem direito (mais de 32 faltas — art. 130)', nao_gozado: 'Recesso não gozado até o fim do estágio' };
 const VACATION_BONDS = ['clt', 'estagio'];
+/** Vínculos sem férias calculadas pelo sistema: o que a tela diz em vez de calcular (079). */
+export const NO_VACATION_TEXT = {
+  pj: 'Prestador PJ: não tem férias pela CLT (não é empregado). Descanso, se houver, é o que estiver no contrato de prestação de serviço.',
+  autonomo: 'Autônomo: não tem férias pela CLT (não é empregado). Vale o que estiver no contrato.',
+  temporario: 'Trabalho temporário (Lei 6.019/1974, art. 12, alínea c): férias proporcionais, pagas ao fim do contrato. O sistema não calcula — conferir com a contabilidade.',
+};
+/** Referências legais das férias (079), conferidas no texto compilado do planalto.gov.br. */
+export const VACATION_REFS = {
+  art130: 'CLT art. 130: 30 dias com até 5 faltas não justificadas no período aquisitivo; 24 dias com 6 a 14; 18 com 15 a 23; 12 com 24 a 32; mais de 32 faltas, sem direito',
+  art133: 'CLT art. 133: perde o direito quem, no período aquisitivo, (I) sair e não for readmitido em 60 dias; (II) tiver licença remunerada por mais de 30 dias; (III) ficar mais de 30 dias sem trabalhar, com salário, por paralisação da empresa; (IV) receber do INSS auxílio por acidente ou doença por mais de 6 meses, ainda que descontínuos. O sistema só avisa: quem decide é o RH com a contabilidade',
+  art134: 'CLT art. 134: férias concedidas nos 12 meses seguintes ao período aquisitivo (período concessivo)',
+  art134p1: 'CLT art. 134 §1º: com a concordância do empregado, até 3 períodos — um com no mínimo 14 dias corridos e os demais com no mínimo 5 dias corridos cada',
+  art134p3: 'CLT art. 134 §3º: é vedado o início das férias no período de dois dias que antecede feriado ou dia de repouso semanal remunerado',
+  art135: 'CLT art. 135: aviso por escrito ao empregado com no mínimo 30 dias de antecedência',
+  art137: 'CLT art. 137: férias concedidas depois do período concessivo são pagas em dobro (Súmula 81 do TST: os dias gozados depois do prazo)',
+  art143: 'CLT art. 143: o empregado pode converter 1/3 dos dias de férias a que tem direito em abono pecuniário; §1º: requerido até 15 dias antes do fim do período aquisitivo',
+  art145: 'CLT art. 145: pagamento das férias (e do abono) até 2 dias antes do início',
+  cf7: 'CF art. 7º XVII: férias com remuneração de, pelo menos, 1/3 a mais que o salário normal',
+  estagio: 'Lei 11.788/2008 art. 13: recesso de 30 dias a cada 1 ano de estágio, preferencialmente nas férias escolares; remunerado quando houver bolsa (§1º); proporcional se o estágio durar menos de 1 ano (§2º). Sem 1/3 e sem abono',
+  coletivas: 'Férias coletivas (CLT arts. 139 a 141): ainda não estão no sistema',
+};
+export const ESTIMATE_NOTE = 'ESTIMATIVA — valor bruto pelo salário cadastrado (salário ÷ 30 × dias), sem médias de horas extras, comissões e adicionais e sem descontos (INSS, IRRF). O cálculo oficial é da contabilidade.';
+export const VACATION_NOTICE_DAYS = 30;     // CLT art. 135
+export const VACATION_PAY_DAYS_BEFORE = 2;  // CLT art. 145
+export const ABONO_REQUEST_DAYS = 15;       // CLT art. 143 §1º
+const CLT_MIN_PIECE = 5;                    // CLT art. 134 §1º
+const CLT_MAIN_PIECE = 14;                  // CLT art. 134 §1º
+const CLT_MAX_PIECES = 3;                   // CLT art. 134 §1º
 export const EXPIRING_DAYS = 30;
 export const VACATION_WARN_DAYS = 60;
-const MIN_VACATION_DAYS = 5;
 const DIR = path.join(DATA_DIR, 'rh');
 const MAX_FILE = 10 * 1024 * 1024;
 const MAX_IMPORT = 5 * 1024 * 1024;
@@ -340,6 +395,8 @@ function cleanEmployee(cid, b, cur = {}) {
   if (b.daily_hours !== undefined) v.daily_minutes = hoursIn(b.daily_hours, 'Jornada diária', 12 * 60);
   if (b.weekly_hours !== undefined) v.weekly_minutes = hoursIn(b.weekly_hours, 'Jornada semanal', 60 * 60);
   if (b.work_days !== undefined) v.work_days = workDaysIn(b.work_days);
+  // 079: término previsto do contrato (estágio: o do TCE — recesso proporcional, Lei 11.788 art. 13 §2º)
+  if (b.contract_end_date !== undefined) v.contract_end_date = dateOr(b.contract_end_date, 'Término previsto do contrato');
   if (v.cpf && db.prepare('SELECT 1 FROM hr_employees WHERE company_id = ? AND cpf = ? AND id <> ?').get(cid, v.cpf, cur.id || 0)) throw fail('CPF_REPETIDO', 'Já existe um colaborador com este CPF (se foi readmitido, reative o cadastro)', 409);
   if (v.registration && db.prepare('SELECT 1 FROM hr_employees WHERE company_id = ? AND registration = ? AND id <> ?').get(cid, v.registration, cur.id || 0)) throw fail('MATRICULA_REPETIDA', 'Já existe um colaborador com esta matrícula', 409);
   return v;
@@ -394,7 +451,7 @@ export function updateEmployee(cid, actor, id, b = {}) {
   const changed = Object.keys(v).filter((k) => cur[k] !== v[k] && !(cur[k] == null && v[k] == null));
   if (changed.length) {
     db.prepare(`UPDATE hr_employees SET ${changed.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...changed.map((k) => v[k]), now(), cur.id);
-    const label = { salary_cents: 'salário', bank_enc: 'dados bancários', cpf: 'CPF', pis: 'PIS', birth_date: 'nascimento', role_title: 'cargo', department_id: 'setor', entity_id: 'empresa', unit_id: 'unidade', bond: 'vínculo', admission_date: 'admissão', phone: 'WhatsApp', email: 'e-mail', user_id: 'usuário do sistema', notify_tasks: 'aviso de tarefas', notes: 'observações', name: 'nome', registration: 'matrícula', daily_minutes: 'jornada diária', weekly_minutes: 'jornada semanal', work_days: 'dias de trabalho' };
+    const label = { salary_cents: 'salário', bank_enc: 'dados bancários', cpf: 'CPF', pis: 'PIS', birth_date: 'nascimento', role_title: 'cargo', department_id: 'setor', entity_id: 'empresa', unit_id: 'unidade', bond: 'vínculo', admission_date: 'admissão', phone: 'WhatsApp', email: 'e-mail', user_id: 'usuário do sistema', notify_tasks: 'aviso de tarefas', notes: 'observações', name: 'nome', registration: 'matrícula', daily_minutes: 'jornada diária', weekly_minutes: 'jornada semanal', work_days: 'dias de trabalho', contract_end_date: 'término previsto do contrato' };
     log(cur.id, u.id, `Alterado: ${changed.map((k) => label[k] || k).join(', ')}`);
     audit(cid, who(u), 'rh.colaborador_editado', 'hr_employee', cur.id, { campos: changed });
   }
@@ -436,10 +493,20 @@ export function employeeDetail(cid, actor, id) {
   const e0 = empRow(cid, id, sc(actor, cid));
   const e = shape(db.prepare(`${EMP_SELECT} WHERE e.id = ?`).get(e0.id), actor);
   const full = can(actor, 'rh.gerenciar');
-  const leaves = leavesOf(e0.id).map((l) => leaveShape(l, actor));
-  const periods = vacationPeriods(e0, leavesOf(e0.id));
+  const leaves = leavesOf(e0.id).map((l) => {
+    const x = leaveShape(l, actor);
+    // 079: prazo de pagamento (art. 145) e ESTIMATIVA (só para quem vê o salário)
+    if (l.kind === 'ferias' && ['solicitada', 'aprovada'].includes(l.status)) {
+      const est = vacationEstimate(e0, { start: l.start_date, days: l.days, abono: l.abono_days || 0 });
+      x.pay_by = est.pay_by; if (full) x.estimate = est;
+    }
+    return x;
+  });
+  const periods = periodsOf(e0);
   return {
     ...e, periods, leaves,
+    vacation: vacationInfo(cid, e0), // 079: regras de férias do vínculo
+
     documents: full ? db.prepare('SELECT * FROM hr_documents WHERE employee_id = ? AND archived_at IS NULL ORDER BY COALESCE(expires_at, \'9999-12-31\'), id').all(e0.id).map((x) => docShape(x)) : null,
     history: full ? db.prepare('SELECT h.body, h.at, u.name AS user_name FROM hr_events h LEFT JOIN users u ON u.id = h.user_id WHERE h.employee_id = ? ORDER BY h.at, h.id').all(e0.id) : null,
     can_manage: full, can_approve: can(actor, 'rh.aprovar_ferias'),
@@ -550,6 +617,7 @@ const leavesOf = (empId) => db.prepare('SELECT * FROM hr_leaves WHERE employee_i
 function leaveShape(l, actor) {
   const out = { ...l, kind_label: LEAVE_KINDS[l.kind] || l.kind, status_label: LEAVE_STATUS[l.status] || l.status, has_file: !!l.file };
   delete out.file;
+  if (l.legal_warnings) { try { out.legal_warnings = JSON.parse(l.legal_warnings); } catch { out.legal_warnings = []; } } // 079
   // atestado/afastamento: o motivo e o anexo podem ter dado de saúde — só para quem gerencia o RH
   if (!can(actor, 'rh.gerenciar') && l.kind !== 'ferias') { out.note = null; out.file_name = null; out.has_file = false; }
   return out;
@@ -567,35 +635,79 @@ const overlapDays = (a1, a2, b1, b2) => { const s = a1 > b1 ? a1 : b1; const e =
 
 /**
  * Períodos aquisitivos (12 meses a partir da admissão). Função pura, exportada para os testes.
- * emp: { bond, admission_date, termination_date }, leaves: linhas de hr_leaves.
+ * emp: { bond, admission_date, termination_date, contract_end_date }, leaves: linhas de hr_leaves,
+ * info (079): linhas de hr_vacation_periods (faltas informadas e requerimento do abono por período).
+ *  CLT: direito pelo art. 130 (faltas NÃO justificadas: as lançadas como "falta" ou, se o RH informar, o número
+ *    informado); concessivo de 12 meses (art. 134); vencida = pagamento em dobro (art. 137); abono de até 1/3 dos
+ *    dias de direito (art. 143), requerido até 15 dias antes do fim do aquisitivo (§1º); avisos do art. 133.
+ *  Estágio (Lei 11.788/2008 art. 13): recesso de 30 dias por ano; proporcional quando o estágio dura menos de
+ *    1 ano (§2º: término previsto do TCE ou desligamento antes de completar o ano); sem 1/3, sem abono, sem dobra.
  */
-export function vacationPeriods(emp, leaves = [], day = today()) {
+export function vacationPeriods(emp, leaves = [], day = today(), info = []) {
   if (!VACATION_BONDS.includes(emp.bond) || !emp.admission_date) return [];
+  const clt = emp.bond === 'clt';
   const stop = emp.termination_date || null;
+  const cap = clt ? null : [stop, emp.contract_end_date || null].filter(Boolean).sort()[0] || null; // estágio: fim do contrato
   const out = [];
   for (let i = 0; i < 80; i++) {
     const start = addYears(emp.admission_date, i);
-    if (start > day || (stop && start > stop)) break;
+    if (start > day || (stop && start > stop) || (cap && start > cap)) break;
     const end = addDays(addYears(emp.admission_date, i + 1), -1);
-    const deadline = addDays(addYears(emp.admission_date, i + 2), -1); // fim do período concessivo
-    const complete = end < day && (!stop || stop >= end);
-    const absences = emp.bond === 'clt'
-      ? leaves.filter((l) => l.kind === 'falta' && l.status === 'registrado').reduce((s, l) => s + overlapDays(l.start_date, l.end_date, start, end), 0)
-      : 0;
-    const entitled = entitlementFor(absences);
+    const inf = info.find((x) => x.period_start === start) || {};
+    const partial = !clt && cap && cap < end;                    // estágio que termina antes de completar o ano
+    let complete = end < day && (!stop || stop >= end);
+    let entitled; let absences = 0; let absencesRegistered = 0;
+    if (clt) {
+      absencesRegistered = leaves.filter((l) => l.kind === 'falta' && l.status === 'registrado').reduce((s, l) => s + overlapDays(l.start_date, l.end_date, start, end), 0);
+      absences = inf.absences != null ? Number(inf.absences) : absencesRegistered;
+      entitled = entitlementFor(absences);
+    } else if (partial) {
+      entitled = internProportional(start, cap);
+    } else entitled = 30;
+    // estágio com término previsto: o recesso proporcional é gozado ANTES do fim do contrato
+    const schedulable = clt ? complete : (complete || (partial && !stop));
+    const deadline = clt ? addDays(addYears(emp.admission_date, i + 2), -1) : (cap || null);
     const mine = leaves.filter((l) => l.kind === 'ferias' && l.period_start === start);
-    const used = mine.filter((l) => l.status === 'aprovada').reduce((s, l) => s + l.days, 0);
-    const scheduled = mine.filter((l) => l.status === 'solicitada').reduce((s, l) => s + l.days, 0);
+    const take = (l) => l.days + (Number(l.abono_days) || 0);
+    const used = mine.filter((l) => l.status === 'aprovada').reduce((s, l) => s + take(l), 0);
+    const scheduled = mine.filter((l) => l.status === 'solicitada').reduce((s, l) => s + take(l), 0);
+    const pieces = mine.filter((l) => ['aprovada', 'solicitada'].includes(l.status));
     const remaining = Math.max(0, entitled - used);
     let status;
-    if (!complete) status = stop && stop < end ? 'interrompido' : 'em_aquisicao';
+    if (!schedulable) status = stop && stop < end ? 'interrompido' : 'em_aquisicao';
+    else if (entitled === 0) status = 'sem_direito';
     else if (remaining <= 0) status = 'gozada';
-    else if (deadline < day) status = 'vencida';
-    else if (deadline <= addDays(day, VACATION_WARN_DAYS)) status = 'vencendo';
+    else if (deadline && deadline < day) status = clt ? 'vencida' : 'nao_gozado';
+    else if (deadline && deadline <= addDays(day, VACATION_WARN_DAYS)) status = 'vencendo';
     else status = 'disponivel';
-    out.push({ start, end, deadline, complete, absences, entitled, used, scheduled, balance: Math.max(0, entitled - used - scheduled), remaining, status, status_label: PERIOD_STATUS[status] });
+    const warnings = [];
+    if (clt) {
+      // art. 133: só aviso (quem decide é o RH com a contabilidade)
+      const afast = leaves.filter((l) => l.kind === 'afastamento' && l.status === 'registrado').reduce((s, l) => s + overlapDays(l.start_date, l.end_date, start, end), 0);
+      const lic = leaves.filter((l) => l.kind === 'licenca' && l.status === 'registrado').reduce((s, l) => s + overlapDays(l.start_date, l.end_date, start, end), 0);
+      if (afast > 180) warnings.push(`${afast} dias de afastamento neste período: se foram auxílio do INSS por acidente ou doença por mais de 6 meses, o empregado pode ter perdido o direito a estas férias (CLT art. 133, IV). Confirme com a contabilidade — o sistema não aplica sozinho.`);
+      if (lic > 30) warnings.push(`${lic} dias de licença neste período: licença remunerada por mais de 30 dias pode tirar o direito a estas férias (CLT art. 133, II; licença-maternidade não entra). Confirme com a contabilidade.`);
+      if (status === 'vencida') warnings.push(`Período concessivo terminou em ${brDate(deadline)} com ${remaining} dia(s) sem gozar: pagamento em dobro (CLT art. 137).`);
+      if (absences > 32) warnings.push(`${absences} faltas não justificadas: sem direito a férias deste período (CLT art. 130).`);
+    } else if (status === 'nao_gozado') warnings.push('O estágio terminou com recesso não gozado. A Lei 11.788 não prevê pagamento em dobro; confirme com a contabilidade como acertar.');
+    if (!clt && partial) warnings.push(`Recesso proporcional: o estágio termina em ${brDate(cap)}, antes de completar 1 ano (Lei 11.788 art. 13 §2º).`);
+    out.push({
+      start, end, deadline, complete, schedulable, legal: clt ? 'clt' : 'estagio', partial: !!partial,
+      absences, absences_registered: absencesRegistered, absences_informed: inf.absences ?? null,
+      entitled, used, scheduled, balance: Math.max(0, entitled - used - scheduled), remaining, status, status_label: PERIOD_STATUS[status],
+      pieces: pieces.length, has_main_piece: pieces.some((l) => l.days >= CLT_MAIN_PIECE),
+      abono_max: clt ? Math.floor(entitled / 3) : 0, abono_used: pieces.reduce((s, l) => s + (Number(l.abono_days) || 0), 0),
+      abono_request_deadline: clt ? addDays(end, -ABONO_REQUEST_DAYS) : null, abono_requested_on: inf.abono_requested_on || null,
+      info_note: inf.note || null, warnings,
+    });
   }
   return out;
+}
+/** Recesso proporcional do estágio (Lei 11.788 art. 13 §2º): 30 dias × meses completos ÷ 12 (2,5 dias por mês, arredondado). */
+export function internProportional(start, last) {
+  let m = 0;
+  while (m < 12 && addMonths(start, m + 1) <= addDays(last, 1)) m++;
+  return Math.round((30 * m) / 12);
 }
 
 function leaveRow(cid, id, scope = null) {
@@ -615,28 +727,201 @@ function range(b) {
   return { start, end, days };
 }
 
+const WEEKDAY_NAMES = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+/** Feriados para as férias (art. 134 §3º): os nacionais do ponto + os estaduais/municipais cadastrados nas regras de jornada. */
+function holidayLookup(cid) {
+  const local = new Map((hourRules(cid).holidays || []).map((h) => [h.date, h.name]));
+  const years = new Map();
+  return (iso) => {
+    const y = Number(iso.slice(0, 4));
+    if (!years.has(y)) years.set(y, laborHolidays(y));
+    return years.get(y).get(iso) || local.get(iso) || null;
+  };
+}
+/**
+ * CLT art. 134 §3º: é vedado o início das férias nos 2 dias que antecedem feriado ou dia de repouso semanal
+ * remunerado (DSR; domingo por padrão, ajustável nas regras de jornada). Devolve o motivo ou null.
+ */
+export function startBlockReason(start, holiday = () => null, dsrWeekday = 0) {
+  for (const k of [1, 2]) {
+    const d = addDays(start, k);
+    if (weekday(d) === Number(dsrWeekday)) return `${brDate(d)} é dia de repouso semanal remunerado (${WEEKDAY_NAMES[weekday(d)]})`;
+    const h = holiday(d);
+    if (h) return `${brDate(d)} é feriado (${h})`;
+  }
+  return null;
+}
+/** Estimativa do pagamento (CLT art. 145 e CF art. 7º XVII). Só para quem vê o salário. NÃO é o cálculo oficial. */
+export function vacationEstimate(emp, { start, days, abono = 0 }) {
+  const clt = emp.bond === 'clt';
+  const out = { pay_by: clt ? addDays(start, -VACATION_PAY_DAYS_BEFORE) : null, note: ESTIMATE_NOTE, estimate: true };
+  if (!emp.salary_cents) return { ...out, sem_salario: true };
+  const daily = emp.salary_cents / 30;
+  const ferias = Math.round(daily * days);
+  const terco = clt ? Math.round(ferias / 3) : 0;                 // estágio: sem 1/3
+  const abonoV = clt ? Math.round(daily * abono) : 0;
+  const abonoTerco = clt ? Math.round(abonoV / 3) : 0;            // 1/3 sobre o abono: praxe — conferir com a contabilidade
+  return { ...out, base_cents: emp.salary_cents, ferias_cents: ferias, terco_cents: terco, abono_cents: abonoV, abono_terco_cents: abonoTerco, total_cents: ferias + terco + abonoV + abonoTerco };
+}
+
+/**
+ * Confere um pedido de férias contra a lei. Função pura (exportada para os testes).
+ * Devolve { errors: [{code, message, soft}], warnings: [texto], late_days, pay_by }.
+ * soft = pode seguir com justificativa registrada (aviso de 30 dias, art. 135).
+ */
+export function checkVacation({ emp, period: p, prior = [], start, end, days, abono = 0, noticeDate, agreed = false, justification = null, holiday = () => null, dsrWeekday = 0, day = today() }) {
+  const errors = []; const warnings = [];
+  const err = (code, message, soft = false) => errors.push({ code, message, soft });
+  const clt = emp.bond === 'clt';
+  if (!clt) {
+    // ESTÁGIO — Lei 11.788/2008 art. 13 (as regras de fracionamento, aviso e abono da CLT não se aplicam)
+    if (abono > 0) err('SEM_ABONO', 'Estágio não tem abono pecuniário nem 1/3: o recesso é da Lei 11.788/2008 (art. 13), não da CLT.');
+    if (days + abono > p.balance) err('SEM_SALDO', `Saldo do período ${brDate(p.start)}–${brDate(p.end)}: ${p.balance} dia(s)`);
+    if (p.deadline && end > p.deadline) err('FORA_DO_CONTRATO', `O recesso precisa terminar até ${brDate(p.deadline)}, fim previsto do estágio (Lei 11.788 art. 13).`);
+    warnings.push('Recesso do estágio: preferencialmente nas férias escolares; remunerado quando houver bolsa (Lei 11.788 art. 13 e §1º). Sem 1/3 e sem abono.');
+    return { errors, warnings, late_days: 0, pay_by: null };
+  }
+  // ---- CLT
+  if (days < CLT_MIN_PIECE) err('DIAS_INVALIDOS', `Cada período de férias tem no mínimo ${CLT_MIN_PIECE} dias corridos (CLT art. 134 §1º)`);
+  if (!Number.isInteger(abono) || abono < 0) err('ABONO_INVALIDO', 'Abono: informe um número inteiro de dias');
+  const abonoFree = p.abono_max - p.abono_used;
+  if (abono > 0 && abono > abonoFree) err('ABONO_MAXIMO', `Abono pecuniário de no máximo 1/3 dos dias de direito (CLT art. 143): ${p.abono_max} dia(s) neste período${p.abono_used ? `, ${p.abono_used} já usado(s)` : ''}.`);
+  if (days + abono > p.balance) err('SEM_SALDO', `Saldo do período ${brDate(p.start)}–${brDate(p.end)}: ${p.balance} dia(s)${abono ? ` (pedido: ${days} de férias + ${abono} de abono)` : ''}`);
+  if (abono > 0) {
+    const req = p.abono_requested_on;
+    if (!req) warnings.push(`Abono: registre a data em que o empregado o requereu. Pela CLT (art. 143 §1º) o pedido é feito até ${brDate(p.abono_request_deadline)}; depois disso, a conversão depende da concordância da empresa.`);
+    else if (req > p.abono_request_deadline) warnings.push(`Abono requerido em ${brDate(req)}, depois do prazo de ${brDate(p.abono_request_deadline)} (CLT art. 143 §1º): a conversão depende da concordância da empresa.`);
+  }
+  // fracionamento (art. 134 §1º): até 3 períodos, um ≥ 14 dias e os demais ≥ 5, com a concordância do empregado
+  const rest = p.balance - days - abono;
+  const count = prior.length + 1;
+  const split = prior.length > 0 || rest > 0;
+  if (split && errors.every((x) => x.code !== 'SEM_SALDO')) {
+    const has14 = prior.some((l) => l.days >= CLT_MAIN_PIECE) || days >= CLT_MAIN_PIECE;
+    if (count > CLT_MAX_PIECES) err('FRACIONAMENTO', `As férias de um período aquisitivo podem ser divididas em no máximo ${CLT_MAX_PIECES} partes (CLT art. 134 §1º); este período já tem ${prior.length}.`);
+    else if (rest > 0 && count >= CLT_MAX_PIECES) err('FRACIONAMENTO', `Esta seria a ${count}ª parte e ainda sobrariam ${rest} dia(s): no máximo ${CLT_MAX_PIECES} partes (CLT art. 134 §1º). Use todo o saldo nesta parte (ou converta em abono, se couber).`);
+    else if (rest > 0 && rest < CLT_MIN_PIECE) err('FRACIONAMENTO', `Sobrariam ${rest} dia(s): cada parte tem no mínimo ${CLT_MIN_PIECE} dias corridos (CLT art. 134 §1º).`);
+    else if (!has14 && rest < CLT_MAIN_PIECE) err('FRACIONAMENTO', `Ao dividir as férias, uma das partes precisa ter no mínimo ${CLT_MAIN_PIECE} dias corridos (CLT art. 134 §1º).`);
+    if (!agreed) err('CONCORDANCIA', 'Férias divididas: marque que o empregado concordou com o fracionamento (CLT art. 134 §1º).');
+  }
+  // início vedado (art. 134 §3º)
+  const block = startBlockReason(start, holiday, dsrWeekday);
+  if (block) err('INICIO_VEDADO', `As férias não podem começar nos 2 dias que antecedem feriado ou dia de repouso semanal remunerado (CLT art. 134 §3º): ${block}. Escolha outro dia de início.`);
+  // aviso com 30 dias (art. 135) — bloqueio suave: segue com justificativa registrada
+  const notice = noticeDate || day;
+  if (notice > start) err('AVISO_DATA', 'A data do aviso ao empregado não pode ser depois do início das férias');
+  else {
+    const ahead = daysBetween(notice, start) - 1;
+    if (ahead < VACATION_NOTICE_DAYS) {
+      if (!justification) err('AVISO_30_DIAS', `O empregado deve ser avisado por escrito com no mínimo ${VACATION_NOTICE_DAYS} dias de antecedência (CLT art. 135): o aviso de ${brDate(notice)} dá só ${ahead} dia(s). Para seguir mesmo assim, registre a justificativa (ex.: pedido do próprio empregado).`, true);
+      else warnings.push(`Aviso com ${ahead} dia(s) de antecedência, menos que os ${VACATION_NOTICE_DAYS} do art. 135 da CLT. Justificativa registrada: ${justification}`);
+    }
+  }
+  // concessivo (arts. 134 e 137)
+  const lateDays = p.deadline && end > p.deadline ? daysBetween(start > p.deadline ? start : addDays(p.deadline, 1), end) : 0;
+  if (lateDays) warnings.push(`${lateDays} dia(s) depois do fim do período concessivo (${brDate(p.deadline)}): pagamento em dobro desses dias (CLT art. 137; Súmula 81 do TST).`);
+  const payBy = addDays(start, -VACATION_PAY_DAYS_BEFORE);
+  warnings.push(`Pagamento das férias${abono ? ' e do abono' : ''}, com 1/3 constitucional, até ${brDate(payBy)} (CLT art. 145; CF art. 7º XVII).`);
+  for (const w of p.warnings || []) if (/art\. 133/.test(w)) warnings.push(w);
+  return { errors, warnings, late_days: lateDays, pay_by: payBy };
+}
+
+/** O que a tela mostra sobre as férias do vínculo (079). PJ, autônomo e temporário: texto em vez de cálculo. */
+export function vacationInfo(cid, e) {
+  const dsr = hourRules(cid).dsr_weekday ?? 0;
+  if (e.bond === 'clt') return { applies: true, legal: 'clt', dsr_weekday: dsr, dsr_label: WEEKDAY_NAMES[dsr], refs: ['art130', 'art133', 'art134', 'art134p1', 'art134p3', 'art135', 'art137', 'art143', 'art145', 'cf7', 'coletivas'].map((k) => VACATION_REFS[k]), estimate_note: ESTIMATE_NOTE };
+  if (e.bond === 'estagio') return { applies: true, legal: 'estagio', refs: [VACATION_REFS.estagio], contract_end_date: e.contract_end_date || null, estimate_note: ESTIMATE_NOTE };
+  return { applies: false, legal: null, text: NO_VACATION_TEXT[e.bond] || `Vínculo ${BONDS[e.bond] || e.bond}: sem férias no sistema.` };
+}
+
+const periodInfo = (empId) => db.prepare('SELECT * FROM hr_vacation_periods WHERE employee_id = ?').all(empId);
+const periodsOf = (e, leaves = leavesOf(e.id)) => vacationPeriods(e, leaves, today(), periodInfo(e.id));
+
+/** Lê e confere um pedido de férias (sem gravar). Usado pela programação e pela conferência na tela. */
+function prepareVacation(cid, actor, e, b) {
+  if (!VACATION_BONDS.includes(e.bond)) throw fail('SEM_FERIAS', NO_VACATION_TEXT[e.bond] || `Vínculo ${BONDS[e.bond]}: sem férias no sistema (só CLT e estágio)`);
+  const { start, end, days } = range(b);
+  if (e.bond === 'clt' && days < CLT_MIN_PIECE) throw fail('DIAS_INVALIDOS', `Cada período de férias tem no mínimo ${CLT_MIN_PIECE} dias corridos (CLT art. 134 §1º)`);
+  const abono = b.abono_days === undefined || b.abono_days === '' || b.abono_days == null ? 0 : Number(b.abono_days);
+  if (!Number.isInteger(abono) || abono < 0 || abono > 30) throw fail('ABONO_INVALIDO', 'Abono: informe um número inteiro de dias');
+  const abonoReq = dateOr(b.abono_requested_on, 'Data do requerimento do abono');
+  const noticeDate = dateOr(b.notice_date, 'Data do aviso ao empregado');
+  const leaves = leavesOf(e.id);
+  const periods = periodsOf(e, leaves);
+  const p0 = b.period_start ? periods.find((x) => x.start === b.period_start) : periods.find((x) => x.schedulable && x.balance > 0);
+  if (!p0) throw fail('SEM_PERIODO', b.period_start ? 'Período aquisitivo não encontrado' : 'Não há período aquisitivo completo com saldo de férias');
+  if (!p0.schedulable) throw fail('PERIODO_INCOMPLETO', `O período aquisitivo ${brDate(p0.start)}–${brDate(p0.end)} ainda não terminou`);
+  const p = abonoReq ? { ...p0, abono_requested_on: abonoReq } : p0;
+  if (days + abono > p.balance) throw fail('SEM_SALDO', `Saldo do período ${brDate(p.start)}–${brDate(p.end)}: ${p.balance} dia(s)${abono ? ` (pedido: ${days} de férias + ${abono} de abono)` : ''}`);
+  const clash = db.prepare("SELECT start_date, end_date FROM hr_leaves WHERE employee_id = ? AND kind = 'ferias' AND status IN ('solicitada','aprovada') AND start_date <= ? AND end_date >= ?").get(e.id, end, start);
+  if (clash) throw fail('CONFLITO', `Já há férias de ${brDate(clash.start_date)} a ${brDate(clash.end_date)} neste intervalo`, 409);
+  const prior = leaves.filter((l) => l.kind === 'ferias' && l.period_start === p.start && ['solicitada', 'aprovada'].includes(l.status));
+  const justification = txt(b.notice_justification, 500);
+  const chk = checkVacation({ emp: e, period: p, prior, start, end, days, abono, noticeDate, agreed: truthy(b.employee_agreed), justification, holiday: holidayLookup(cid), dsrWeekday: hourRules(cid).dsr_weekday ?? 0 });
+  const estimate = can(actor, 'rh.gerenciar') ? vacationEstimate(e, { start, days, abono }) : null;
+  return { start, end, days, abono, abonoReq, noticeDate: noticeDate || today(), justification, p, chk, estimate };
+}
+
+/** Conferir um pedido de férias sem gravar (para a tela mostrar erros, alertas, prazos e a estimativa). */
+export function checkVacationRequest(cid, actor, empId, b = {}) {
+  manager(actor);
+  const e = empRow(cid, empId, sc(actor, cid));
+  const r = prepareVacation(cid, actor, e, b);
+  return { ok: !r.chk.errors.length, errors: r.chk.errors, warnings: r.chk.warnings, late_days: r.chk.late_days, pay_by: r.chk.pay_by, end_date: r.end, days: r.days, abono_days: r.abono, period: r.p, estimate: r.estimate };
+}
+
 /** Programar férias (rh.gerenciar). Fica "aguardando aprovação" até uma pessoa com rh.aprovar_ferias aprovar. */
 export function requestVacation(cid, actor, empId, b = {}) {
   const u = manager(actor);
   const e = empRow(cid, empId, sc(actor, cid));
   if (e.status !== 'ativo') throw fail('SITUACAO_INVALIDA', 'Colaborador desligado', 409);
-  if (!VACATION_BONDS.includes(e.bond)) throw fail('SEM_FERIAS', `Vínculo ${BONDS[e.bond]}: sem controle de férias no sistema (só CLT e estágio)`);
-  const { start, end, days } = range(b);
-  if (days < MIN_VACATION_DAYS) throw fail('DIAS_INVALIDOS', `Cada período de férias tem no mínimo ${MIN_VACATION_DAYS} dias corridos (CLT art. 134)`);
-  const periods = vacationPeriods(e, leavesOf(e.id));
-  const p = b.period_start ? periods.find((x) => x.start === b.period_start) : periods.find((x) => x.complete && x.balance > 0);
-  if (!p) throw fail('SEM_PERIODO', b.period_start ? 'Período aquisitivo não encontrado' : 'Não há período aquisitivo completo com saldo de férias');
-  if (!p.complete) throw fail('PERIODO_INCOMPLETO', `O período aquisitivo ${brDate(p.start)}–${brDate(p.end)} ainda não terminou`);
-  if (days > p.balance) throw fail('SEM_SALDO', `Saldo do período ${brDate(p.start)}–${brDate(p.end)}: ${p.balance} dia(s)`);
-  const clash = db.prepare("SELECT start_date, end_date FROM hr_leaves WHERE employee_id = ? AND kind = 'ferias' AND status IN ('solicitada','aprovada') AND start_date <= ? AND end_date >= ?").get(e.id, end, start);
-  if (clash) throw fail('CONFLITO', `Já há férias de ${brDate(clash.start_date)} a ${brDate(clash.end_date)} neste intervalo`, 409);
+  const r = prepareVacation(cid, actor, e, b);
+  const first = r.chk.errors[0];
+  if (first) throw Object.assign(fail(first.code, first.message), { soft: first.soft });
+  const { start, end, days, abono, p } = r;
   const t = now();
-  const id = Number(db.prepare(`INSERT INTO hr_leaves (company_id, employee_id, kind, start_date, end_date, days, period_start, status, note, created_by, created_at, updated_at)
-    VALUES (?, ?, 'ferias', ?, ?, ?, ?, 'solicitada', ?, ?, ?, ?)`).run(cid, e.id, start, end, days, p.start, longTxt(b.note, 1000), u.id, t, t).lastInsertRowid);
-  const late = start > p.deadline;
-  log(e.id, u.id, `🏖️ Férias programadas: ${brDate(start)} a ${brDate(end)} (${days} dias) do período ${brDate(p.start)}–${brDate(p.end)} · aguardando aprovação${late ? ' · ATENÇÃO: fora do período concessivo (art. 137 da CLT: pagamento em dobro)' : ''}`);
-  audit(cid, who(u), 'rh.ferias_programadas', 'hr_leave', id, { employee_id: e.id, dias: days, periodo: p.start });
-  return { ...leaveShape(leaveRow(cid, id), actor), late };
+  if (r.abonoReq) savePeriodRow(cid, e.id, p.start, { abono_requested_on: r.abonoReq }, u.id);
+  const id = Number(db.prepare(`INSERT INTO hr_leaves (company_id, employee_id, kind, start_date, end_date, days, period_start, status, note, abono_days, notice_date, notice_justification, employee_agreed, legal_warnings, created_by, created_at, updated_at)
+    VALUES (?, ?, 'ferias', ?, ?, ?, ?, 'solicitada', ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(cid, e.id, start, end, days, p.start, longTxt(b.note, 1000), abono, r.noticeDate, r.justification,
+    truthy(b.employee_agreed) ? 1 : 0, JSON.stringify(r.chk.warnings), u.id, t, t).lastInsertRowid);
+  const late = r.chk.late_days > 0;
+  const kind = e.bond === 'estagio' ? 'Recesso de estágio programado' : 'Férias programadas';
+  log(e.id, u.id, `🏖️ ${kind}: ${brDate(start)} a ${brDate(end)} (${days} dias${abono ? ` + ${abono} de abono pecuniário` : ''}) do período ${brDate(p.start)}–${brDate(p.end)} · aviso em ${brDate(r.noticeDate)}${r.justification ? ` (menos de 30 dias — justificativa: ${r.justification})` : ''} · aguardando aprovação${late ? ` · ATENÇÃO: ${r.chk.late_days} dia(s) fora do período concessivo (art. 137 da CLT: pagamento em dobro)` : ''}`);
+  audit(cid, who(u), 'rh.ferias_programadas', 'hr_leave', id, { employee_id: e.id, dias: days, abono, periodo: p.start, aviso_curto: !!r.justification });
+  return { ...leaveShape(leaveRow(cid, id), actor), late, late_days: r.chk.late_days, warnings: r.chk.warnings, pay_by: r.chk.pay_by, estimate: r.estimate };
+}
+
+function savePeriodRow(cid, empId, start, v, userId) {
+  const cur = db.prepare('SELECT * FROM hr_vacation_periods WHERE employee_id = ? AND period_start = ?').get(empId, start);
+  const row = { absences: cur?.absences ?? null, abono_requested_on: cur?.abono_requested_on ?? null, note: cur?.note ?? null, ...v };
+  db.prepare(`INSERT INTO hr_vacation_periods (company_id, employee_id, period_start, absences, abono_requested_on, note, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(employee_id, period_start) DO UPDATE SET absences = excluded.absences, abono_requested_on = excluded.abono_requested_on, note = excluded.note, updated_by = excluded.updated_by, updated_at = excluded.updated_at`)
+    .run(cid, empId, start, row.absences, row.abono_requested_on, row.note, userId, now());
+}
+/**
+ * Dados do período aquisitivo informados pelo RH (rh.gerenciar): faltas NÃO justificadas do período (art. 130;
+ * vazio = usar as faltas lançadas), data do requerimento do abono (art. 143 §1º) e observação.
+ */
+export function savePeriodInfo(cid, actor, empId, b = {}) {
+  const u = manager(actor);
+  const e = empRow(cid, empId, sc(actor, cid));
+  if (e.bond !== 'clt') throw fail('SEM_FERIAS', e.bond === 'estagio' ? 'Estágio: o recesso não depende de faltas e não tem abono (Lei 11.788 art. 13)' : (NO_VACATION_TEXT[e.bond] || 'Sem férias no sistema'));
+  const p = periodsOf(e).find((x) => x.start === b.period_start);
+  if (!p) throw fail('SEM_PERIODO', 'Período aquisitivo não encontrado');
+  const v = {};
+  if (b.absences !== undefined) {
+    if (b.absences === '' || b.absences == null) v.absences = null;
+    else { const n = Number(b.absences); if (!Number.isInteger(n) || n < 0 || n > 366) throw fail('FALTAS_INVALIDAS', 'Faltas: número inteiro de 0 a 366'); v.absences = n; }
+  }
+  if (b.abono_requested_on !== undefined) v.abono_requested_on = dateOr(b.abono_requested_on, 'Data do requerimento do abono');
+  if (b.note !== undefined) v.note = longTxt(b.note, 500);
+  savePeriodRow(cid, e.id, p.start, v, u.id);
+  const parts = [];
+  if ('absences' in v) parts.push(v.absences == null ? 'faltas: usar as lançadas' : `faltas não justificadas informadas: ${v.absences}`);
+  if ('abono_requested_on' in v) parts.push(v.abono_requested_on ? `abono requerido em ${brDate(v.abono_requested_on)}` : 'sem requerimento de abono');
+  log(e.id, u.id, `🏖️ Período ${brDate(p.start)}–${brDate(p.end)}: ${parts.join(' · ') || 'observação atualizada'}`);
+  audit(cid, who(u), 'rh.ferias_periodo', 'hr_employee', e.id, { periodo: p.start, campos: Object.keys(v) });
+  return employeeDetail(cid, actor, e.id);
 }
 
 /** Aprovar férias: só pessoa com rh.aprovar_ferias (nunca o Lion). Guarda quem e quando. Confere o saldo de novo. */
@@ -646,8 +931,8 @@ export function approveVacation(cid, actor, leaveId, b = {}) {
   if (l.kind !== 'ferias' || l.status !== 'solicitada') throw fail('SITUACAO_INVALIDA', 'Só férias aguardando aprovação podem ser aprovadas', 409);
   if (b.updated_at !== undefined && b.updated_at !== null && b.updated_at !== '' && Number(b.updated_at) !== l.updated_at) throw fail('MUDOU', 'O pedido mudou depois que você abriu. Confira e aprove de novo.', 409);
   const e = empRow(cid, l.employee_id);
-  const p = vacationPeriods(e, leavesOf(e.id).filter((x) => x.id !== l.id)).find((x) => x.start === l.period_start);
-  if (!p || l.days > p.balance) throw fail('SEM_SALDO', 'O período não tem mais saldo para estas férias', 409);
+  const p = periodsOf(e, leavesOf(e.id).filter((x) => x.id !== l.id)).find((x) => x.start === l.period_start);
+  if (!p || l.days + (l.abono_days || 0) > p.balance) throw fail('SEM_SALDO', 'O período não tem mais saldo para estas férias', 409);
   const t = now();
   db.prepare("UPDATE hr_leaves SET status = 'aprovada', approved_by = ?, approved_at = ?, updated_at = ? WHERE id = ?").run(u.id, t, t, l.id);
   log(e.id, u.id, `✅ Férias aprovadas por ${u.name || `usuário ${u.id}`}: ${brDate(l.start_date)} a ${brDate(l.end_date)} (${l.days} dias)${txt(b.note, 200) ? ` · ${txt(b.note, 200)}` : ''}`);
@@ -728,7 +1013,7 @@ export function vacationAlerts(cid, scope = null) {
   const out = [];
   const uc = unitClause(scope, 'unit_id');
   for (const e of db.prepare(`SELECT * FROM hr_employees WHERE company_id = ? AND status = 'ativo' AND bond IN (${VACATION_BONDS.map(() => '?').join(',')})${uc.sql} ORDER BY name`).all(cid, ...VACATION_BONDS, ...uc.args)) {
-    for (const p of vacationPeriods(e, leavesOf(e.id))) if (p.status === 'vencendo' || p.status === 'vencida') out.push({ employee_id: e.id, employee_name: e.name, role_title: e.role_title, ...p });
+    for (const p of periodsOf(e)) if (['vencendo', 'vencida', 'nao_gozado'].includes(p.status)) out.push({ employee_id: e.id, employee_name: e.name, role_title: e.role_title, ...p });
   }
   return out.sort((a, b) => a.deadline.localeCompare(b.deadline));
 }
@@ -934,6 +1219,7 @@ const RULE_DEFAULTS = {
   overtime_pct_weekday: null, overtime_pct_sunday: null, night_pct: null, night_reduced: false,
   tolerance_mark_minutes: null, tolerance_day_minutes: null, max_overtime_daily_minutes: null,
   bank_enabled: false, bank_months: null, bank_sunday: false, holidays: [], updated_by: null, updated_at: null,
+  dsr_weekday: 0, // 079: dia do repouso semanal remunerado (0 = domingo) — férias não começam nos 2 dias antes (CLT art. 134 §3º)
 };
 /** Referências legais mostradas na tela (só referência: o número vale o que a empresa preencher). */
 export const RULE_REFS = {
@@ -999,6 +1285,7 @@ export function saveHourRules(cid, actor, b = {}) {
   if (b.bank_months !== undefined) r.bank_months = intOr(b.bank_months, 'Prazo de compensação (meses)', 1, 24);
   if (b.bank_sunday !== undefined) r.bank_sunday = truthy(b.bank_sunday);
   if (b.holidays !== undefined) r.holidays = holidaysIn(b.holidays);
+  if (b.dsr_weekday !== undefined && b.dsr_weekday !== '') r.dsr_weekday = intOr(b.dsr_weekday, 'Dia do repouso semanal (0 = domingo … 6 = sábado)', 0, 6); // 079
   r.updated_by = u.id; r.updated_at = now();
   setCompanySetting(cid, RULES_SETTING, JSON.stringify(r));
   const changed = Object.keys(RULE_DEFAULTS).filter((k) => !['updated_by', 'updated_at'].includes(k) && JSON.stringify(cur[k]) !== JSON.stringify(r[k]));
@@ -1408,6 +1695,7 @@ export function meta(cid, actor) {
     users: full ? db.prepare('SELECT id, name, username FROM users WHERE company_id = ? AND active = 1 ORDER BY name').all(cid) : [],
     notices: isAdmin(actor) || full ? noticeSettings(cid) : null,
     hour_rules: full ? hourRules(cid) : null, rule_refs: RULE_REFS, day_status: DAY_STATUS, bank_kinds: BANK_KINDS, // 075
+    vacation_refs: VACATION_REFS, no_vacation_text: NO_VACATION_TEXT, estimate_note: ESTIMATE_NOTE, notice_days: VACATION_NOTICE_DAYS, // 079
   };
 }
 
@@ -1442,6 +1730,8 @@ export function rhRouter({ auth }) {
   r.post('/colaboradores/:id/reativar', auth, wrap((req) => reactivate(cid(req), actor(req), req.params.id, b(req))));
   r.post('/colaboradores/:id/documentos', auth, upload.single('file'), wrap((req) => addDocument(cid(req), actor(req), req.params.id, b(req), req.file)));
   r.post('/colaboradores/:id/ferias', auth, wrap((req) => requestVacation(cid(req), actor(req), req.params.id, b(req))));
+  r.post('/colaboradores/:id/ferias/conferir', auth, wrap((req) => checkVacationRequest(cid(req), actor(req), req.params.id, b(req)))); // 079
+  r.put('/colaboradores/:id/ferias/periodo', auth, wrap((req) => savePeriodInfo(cid(req), actor(req), req.params.id, b(req)))); // 079
   r.post('/colaboradores/:id/afastamentos', auth, upload.single('file'), wrap((req) => addLeave(cid(req), actor(req), req.params.id, b(req), req.file)));
   r.get('/documentos/vencendo', auth, wrap((req) => ({ list: expiringDocuments(cid(req), actor(req), req.query.dias ? Number(req.query.dias) : EXPIRING_DAYS) })));
   r.put('/documentos/:docId', auth, upload.single('file'), wrap((req) => updateDocument(cid(req), actor(req), req.params.docId, b(req), req.file)));

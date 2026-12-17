@@ -2,7 +2,7 @@
 
 Botão **🛡️ Compliance** na barra lateral (aparece para o administrador e para quem tem "Compliance: ver"). Quatro abas: **Riscos**, **Retenção**, **Incidentes** e **Segurança da equipe**. Cada pessoa também tem **🔐 Segurança** no menu do próprio nome (canto de cima), para ligar a verificação em duas etapas.
 
-Código: `src/compliance.js` (riscos, retenção, incidentes, rotas `/api/compliance`), `src/core/twofa.js` (verificação em duas etapas), `public/compliance.js` (telas). Migração **057_compliance**. Testes: `test/compliance.test.js` e `test/compliance-login.test.js` (sobe o servidor de verdade e confere o login).
+Código: `src/compliance.js` (riscos, retenção, incidentes, rotas `/api/compliance`), `src/core/twofa.js` (verificação em duas etapas), `public/compliance.js` (telas). Migrações **057_compliance** e **082_2fa_admins_obrigatoria** (2FA obrigatória para administradores). Testes: `test/compliance.test.js` e `test/compliance-login.test.js` (sobe o servidor de verdade e confere o login).
 
 ## 1. Matriz de riscos
 
@@ -62,8 +62,26 @@ Código: `src/compliance.js` (riscos, retenção, incidentes, rotas `/api/compli
 
 ### Regra da empresa "exigir 2FA" (Segurança da equipe)
 
-- Opções: não exigir (padrão), exigir dos administradores, exigir de toda a equipe. Só o administrador muda, e fica na auditoria.
-- Quando ligada, quem ainda não tem a 2FA é **convidado** ao entrar a configurar, com o botão "Agora não". **Ninguém fica trancado do lado de fora.**
+- Opções: não exigir, **exigir dos administradores (padrão)**, exigir de toda a equipe. Só o administrador muda, e fica na auditoria.
+- **Decisão do dono (dez/2026), migração `082_2fa_admins_obrigatoria`:** a 2FA passou a ser **obrigatória para administradores**. A migração gravou "exigir dos administradores" nas empresas que ainda não tinham escolhido nada (sem registro, ou registro vazio nunca gravado pela tela), com auditoria `seguranca.2fa_regra` (ator: sistema). Quem tinha escolhido explicitamente pela tela mantém a escolha. Empresa nova, sem registro, também fica em "exigir dos administradores".
+- **Como funciona no login** para quem a regra alcança e ainda não tem a 2FA (administrador = perfil admin ou superadministrador):
+  1. Usuário e senha certos → a tela de login abre **"🔐 Verificação em duas etapas"** em vez de entrar. **Nenhuma sessão é aberta** ainda.
+  2. **Configurar agora:** mostra o QR code e a chave → a pessoa digita o código de 6 dígitos do aplicativo → a 2FA é ligada, os **10 códigos de recuperação aparecem uma única vez** (copiar / baixar .txt) e só então a sessão é aberta.
+  3. **Carência curta (adiar):** se não der para configurar naquele momento, dá para **adiar no máximo 3 vezes**, todas dentro de **7 dias a partir do 1º adiamento**. Cada adiamento abre a sessão daquela vez, é contado e fica na auditoria (`seguranca.2fa_adiada`, com quantos restam e até quando). Esgotado (3 vezes ou 7 dias), **só entra configurando**.
+  - Por que é seguro e não tranca ninguém: a configuração acontece na própria tela de login, com usuário e senha, então quem tem a senha e um celular sempre consegue entrar; e ninguém pula a exigência por mais de 7 dias.
+  - "Entrar com outra conta" (menu do perfil) não configura nem adia: pede para entrar por aquela conta na tela de login.
+  - Dentro do sistema (sessão já aberta, por exemplo depois de um adiamento), 🔐 Segurança mostra o aviso e quantos adiamentos restam.
+  - **Sessões já abertas antes da mudança continuam valendo** até sair ou expirar (30 dias); a exigência vale no próximo login.
+- **Não muda:** o login do Lion/automações (chaves MCP), o login do portal de clientes, fornecedores e motoristas (Minha conta, com CPF/CNPJ e código) e quem não é alcançado pela regra (atendentes, com a regra "administradores").
+
+### Válvula de emergência (para não trancar o dono)
+
+Se, numa emergência, um administrador não conseguir configurar (ex.: sem celular nenhum) e não houver outro administrador para ajudar:
+
+1. No servidor, coloque a variável de ambiente **`ZAPDESK_2FA_EMERGENCIA_OFF=1`** e reinicie o ZapDesk.
+2. Enquanto ela estiver ligada, a **exigência** fica suspensa: quem não tem a 2FA entra só com a senha. **Quem já tem a 2FA continua precisando do código** (a válvula não desliga a 2FA de ninguém).
+3. O servidor avisa no log ao subir (`⚠️ ZAPDESK_2FA_EMERGENCIA_OFF=1 ...`) e a cada login que passou por causa dela, e grava na auditoria `seguranca.2fa_exigencia_suspensa` (quem, IP). A tela 🔐 Segurança mostra que a exigência está suspensa.
+4. **Tire a variável e reinicie** assim que resolver. Para quem perdeu o celular e tem 2FA, o caminho continua sendo o código de recuperação ou "Zerar 2FA" por outro administrador (seção abaixo).
 
 ### Lista da equipe
 
@@ -114,5 +132,10 @@ O cartão **"Compliance e segurança"** mostra:
 - Retenção: `GET /retencao`, `PUT /retencao/:categoria`, `GET /retencao/relatorio`.
 - Incidentes: `GET|POST /incidentes`, `GET|PUT /incidentes/:id`.
 - Login (src/server.js): `POST /api/login` e `POST /api/accounts/add` aceitam o campo opcional `code`.
-  - Quem não tem 2FA: resposta igual à de antes.
+  - Quem não tem 2FA e a regra não alcança: resposta igual à de antes.
   - Quem tem 2FA e não mandou o código: `401 { need_2fa: true }`, sem criar sessão.
+  - Quem a regra alcança e ainda não tem 2FA (082): `403 { need_2fa_setup: true, code: '2FA_CONFIGURAR', adiar: { restantes, ate } }`, sem sessão. Em seguida, sempre com usuário e senha:
+    - `setup: 'iniciar'` → `200 { need_2fa_setup: true, setup: { secret, uri, qr, ... } }`, **sem sessão**;
+    - `setup_code: '123456'` → liga a 2FA, abre a sessão e devolve `{ ok: true, twofa_ligada: true, recovery_codes: [...] }` (uma vez só);
+    - `adiar: true` → consome 1 adiamento, abre a sessão e devolve `{ ok: true, twofa_adiada: true, adiar: { restantes, ate } }`; esgotado: `403 ADIAMENTO_ESGOTADO`.
+    - Em `/api/accounts/add` só a mensagem (configurar pela tela de login).

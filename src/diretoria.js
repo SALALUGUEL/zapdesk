@@ -36,7 +36,7 @@ import { companySummary as integracoesSummary, hasData as integracoesHasData } f
 import { companySummary as juridicoSummary, hasData as juridicoHasData } from './juridico.js';
 import { companySummary as qualidadeSummary, hasData as qualidadeHasData } from './qualidade.js';
 import { companySummary as fiscalSummary, hasData as fiscalHasData } from './fiscal.js';
-import { myQueue } from './alcadas.js';
+import { myQueue, listAutoaprovacoes, countAutoaprovacoesPendentes } from './alcadas.js';
 
 const DAY = 86400;
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -306,6 +306,10 @@ function pendencias(cid, actor, F) {
   if (has('alc_rules') && db.prepare('SELECT 1 FROM alc_rules WHERE company_id = ? AND active = 1 LIMIT 1').get(cid)) {
     try { const q = myQueue(cid, actor); if (q.length) itens.push({ key: 'alcadas_minhas', grupo: 'Aprovações', label: 'Aguardando a SUA aprovação (alçadas)', n: q.length, valor_cents: sum(q, (x) => x.valor_cents), nivel: 'alto', onde: '✍️ Alçadas' }); } catch (err) { console.error('Diretoria (alçadas):', err.message); }
   }
+  // 078: autoaprovações (administrador aprovou a própria solicitação) aguardando conferência
+  if (has('alc_decisions')) {
+    try { const n = countAutoaprovacoesPendentes(cid); if (n) itens.push({ key: 'autoaprovacoes', grupo: 'Aprovações', label: 'Autoaprovações para conferir', n, nivel: 'medio', onde: '🏛️ Diretoria › Autoaprovações' }); } catch (err) { console.error('Diretoria (autoaprovações):', err.message); }
+  }
   add(['integracoes.gerenciar'], 'Integrações', () => (has('integration_logs') && integracoesHasData(cid) ? [((s) => ({ key: 'integracoes_erro', grupo: 'Integrações', label: 'Integrações com erro nas últimas 24 h', n: s.com_erro_24h, detalhe: s.integracoes_com_erro.slice(0, 5).join(', '), nivel: 'alto', onde: '🔌 Integrações' }))(integracoesSummary(cid))] : []));
   add(['compliance.ver', 'compliance.gerenciar'], 'Compliance', () => (has('compliance_risks') ? ((s) => [
     { key: 'riscos_criticos', grupo: 'Compliance', label: 'Riscos CRÍTICOS ativos', n: s.riscos_criticos, nivel: 'alto', onde: '🛡️ Compliance' },
@@ -348,6 +352,7 @@ export function painel(cid, actor, f = {}) {
       orcamento: safe('orcamento', () => blocoOrcamento(cid, actor, p, F)),
     },
     pendencias: pendencias(cid, actor, F),
+    autoaprovacoes: safe('autoaprovacoes', () => (has('alc_decisions') ? { permitido: true, pendentes: countAutoaprovacoesPendentes(cid), list: listAutoaprovacoes(cid, actor, { limit: 30 }) } : { permitido: true, pendentes: 0, list: [] })),
     usuario: u.name || null,
     gerado_em: Math.floor(Date.now() / 1000),
   };

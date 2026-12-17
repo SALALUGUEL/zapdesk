@@ -54,10 +54,19 @@ Só o **administrador** liga ou desliga o aviso de tarefa por WhatsApp.
 
 ## Férias
 
-Controladas só para os vínculos **CLT** e **estágio** (no estágio, é o recesso de 30 dias da Lei 11.788). PJ, temporário e autônomo não têm férias no sistema.
+Conforme a legislação vigente (migração 079; texto conferido no planalto.gov.br). O que depende de convenção coletiva ou da contabilidade está em [RH-FERIAS.md](RH-FERIAS.md) ("Pontos a confirmar com a contabilidade").
+
+**Por vínculo:**
+
+- **CLT:** férias da CLT (arts. 129 a 145), abaixo.
+- **Estágio:** recesso da Lei 11.788/2008, art. 13 (abaixo).
+- **PJ e autônomo:** não têm férias pela CLT. A tela mostra esse aviso e não calcula nada.
+- **Temporário:** férias proporcionais, pagas no fim do contrato (Lei 6.019/1974, art. 12, alínea c). A tela mostra esse aviso; o cálculo é da contabilidade.
+
+### CLT
 
 - **Período aquisitivo:** 12 meses contados da admissão. Quem foi admitido em 29/02 tem o aniversário em 28/02 nos anos que não são bissextos.
-- **Direito (art. 130 da CLT):** depende das **faltas não justificadas** registradas no período:
+- **Direito (art. 130):** depende das **faltas não justificadas** no período:
 
   | Faltas no período | Dias de férias |
   |---|---|
@@ -65,25 +74,67 @@ Controladas só para os vínculos **CLT** e **estágio** (no estágio, é o rece
   | de 6 a 14 | 24 dias |
   | de 15 a 23 | 18 dias |
   | de 24 a 32 | 12 dias |
-  | mais de 32 | 0 |
+  | mais de 32 | sem direito |
 
-  No estágio, o direito é sempre de 30 dias.
-- **Período concessivo:** os 12 meses depois do aquisitivo. O "limite para gozar" é o último dia desse prazo.
+  O sistema conta as faltas lançadas como "falta não justificada". Se as faltas não estão lançadas, quem gerencia o RH informa o número do período (botão 📝 na linha do período). O número informado substitui o contado.
+- **Perda do direito (art. 133):** o sistema só **avisa**, não aplica. O aviso aparece quando há mais de 180 dias de afastamento no período (inciso IV) ou mais de 30 dias de licença (inciso II). Quem decide é o RH com a contabilidade.
+- **Período concessivo (art. 134):** os 12 meses depois do aquisitivo. O "limite para gozar" é o último dia desse prazo.
+- **Dias depois do limite:** pagamento em dobro (art. 137; Súmula 81 do TST). O sistema conta quantos dias passam do limite e avisa ao programar.
 - **Situação de cada período:**
   - **Em aquisição**;
   - **Disponível**;
   - **Vencendo**: faltam até 60 dias para o limite e ainda há saldo;
-  - **Vencida**: passou do limite com saldo (CLT art. 137, pagamento em dobro);
+  - **Vencida**: passou do limite com saldo (pagamento em dobro);
   - **Gozada**;
+  - **Sem direito**: mais de 32 faltas;
   - **Interrompido**: desligamento antes de completar o período.
-- **Saldo** = direito − férias aprovadas − férias programadas (aguardando aprovação).
+- **Saldo** = direito − (férias + abono) aprovados − (férias + abono) aguardando aprovação.
 - **Programar** (`rh.gerenciar`):
-  - escolher o período e informar o início e os dias, ou o fim;
-  - mínimo de **5 dias corridos** por período (art. 134);
-  - não pode passar do saldo nem coincidir com outras férias;
-  - se começar depois do limite, o sistema avisa (pagamento em dobro).
-- **Aprovar ou recusar:** só quem tem `rh.aprovar_ferias`. O sistema guarda quem aprovou e quando, e confere o saldo de novo. Se o pedido mudou depois de aberto na tela, a aprovação é recusada. Recusar exige motivo. Férias aprovadas só são canceladas por quem aprova.
-- **Fora do cálculo:** abono pecuniário, férias coletivas, a regra de um período de 14 dias ou mais quando as férias são divididas, a perda do direito por afastamento acima de 6 meses (art. 133) e o início vedado nos 2 dias antes de feriado ou DSR (art. 134 §3). Essas regras ficam na conferência do RH.
+  - **🔎 Conferir** mostra os impedimentos, os avisos, a data-limite do pagamento e a estimativa, sem gravar.
+  - **🏖️ Programar** grava, se não houver impedimento.
+- **O que o sistema confere ao programar:**
+  - **Fracionamento (art. 134 §1º):**
+    - no máximo **3 partes**;
+    - uma parte com **14 dias corridos ou mais**, e as outras com **5 ou mais**;
+    - o sistema recusa uma parte que deixe uma sobra impossível (menos de 5 dias, ou sem espaço para a parte de 14);
+    - dividir exige marcar que **o empregado concordou**.
+  - **Início vedado (art. 134 §3º):** as férias não começam nos **2 dias antes de um feriado ou do repouso semanal remunerado**.
+    - Feriados: os nacionais e os estaduais/municipais cadastrados nas regras de jornada (aba Ponto → ⚙️ Regras).
+    - Repouso: domingo por padrão; dá para mudar nas mesmas regras.
+  - **Aviso de 30 dias (art. 135):** informe a data do aviso por escrito ao empregado (padrão: hoje).
+    - Com menos de 30 dias, o sistema pede uma justificativa (ex.: pedido do próprio empregado).
+    - Com a justificativa, segue: fica registrada no pedido e no histórico.
+  - **Abono pecuniário (art. 143):**
+    - converte até **1/3 dos dias de direito** (30 → 10; 24 → 8; 18 → 6; 12 → 4);
+    - o abono entra no saldo do período;
+    - o empregado requer até **15 dias antes do fim do aquisitivo** (§1º). Registre a data do requerimento.
+    - Requerimento fora do prazo ou sem data registrada: só um aviso, porque a conversão depende de a empresa concordar.
+  - **Pagamento (art. 145; CF art. 7º XVII):**
+    - data-limite = **2 dias antes do início**;
+    - **ESTIMATIVA** = salário ÷ 30 × dias + 1/3, mais abono ÷ 30 × dias + 1/3 do abono;
+    - valor bruto, sem médias de variáveis e sem descontos;
+    - só quem vê o salário vê a estimativa;
+    - **o cálculo oficial é da contabilidade**.
+  - **Outras conferências:** saldo e conflito com outras férias. Os avisos ficam gravados no pedido.
+- **Aprovar ou recusar:**
+  - só quem tem `rh.aprovar_ferias` (`HUMAN_ONLY`: o Lion nunca aprova);
+  - o sistema guarda quem aprovou e quando, e confere o saldo de novo (férias + abono);
+  - se o pedido mudou depois de aberto na tela, a aprovação é recusada;
+  - recusar exige motivo;
+  - férias aprovadas só são canceladas por quem aprova.
+- **Férias coletivas (arts. 139 a 141):** ainda não estão no sistema.
+
+### Estágio (Lei 11.788/2008, art. 13)
+
+- **Recesso:** 30 dias a cada 1 ano de estágio.
+- **Estágio de menos de 1 ano:** recesso **proporcional** (§2º).
+  - A conta é 2,5 dias por mês completo, arredondada.
+  - Vale quando o **término previsto** (campo novo do cadastro, o do TCE) ou o desligamento cai antes de completar o ano.
+  - Com término previsto, o recesso pode ser programado durante o estágio e precisa acabar até o término.
+- **Remuneração:** remunerado quando houver bolsa (§1º). Sem 1/3 e sem abono.
+- **Quando gozar:** preferencialmente nas férias escolares.
+- **Regras da CLT que não valem para o estágio:** fracionamento, aviso de 30 dias, início vedado e dobra.
+- **Recesso não gozado até o fim do estágio:** o período fica como **"Recesso não gozado"**, com um aviso para acertar com a contabilidade.
 
 ## Afastamentos, atestados, licenças e faltas
 
@@ -217,6 +268,8 @@ O cartão só aparece depois do primeiro colaborador cadastrado.
 - Férias e afastamentos:
   - `GET /ferias` (lista e alertas)
   - `POST /colaboradores/:id/ferias`
+  - `POST /colaboradores/:id/ferias/conferir` (079: confere sem gravar; devolve impedimentos, avisos, data-limite do pagamento e estimativa)
+  - `PUT /colaboradores/:id/ferias/periodo` (079: faltas não justificadas informadas e data do requerimento do abono do período)
   - `POST /afastamentos/:id/aprovar`, `POST /afastamentos/:id/recusar` e `POST /afastamentos/:id/cancelar`
   - `POST /colaboradores/:id/afastamentos` (multipart)
   - `GET /afastamentos/:id/arquivo`

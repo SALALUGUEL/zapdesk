@@ -120,6 +120,26 @@ migration('057_compliance', (d) => {
   CREATE INDEX IF NOT EXISTS idx_2fa_rec ON user_2fa_recovery(user_id);`);
 });
 
+// 082 — decisão do dono (dez/2026): 2FA OBRIGATÓRIA para administradores. Grava "admins" na regra das empresas que
+// ainda NÃO escolheram (sem registro, ou registro vazio que nunca foi gravado pela tela — sem auditoria
+// seguranca.2fa_regra). Quem escolheu explicitamente mantém. Colunas da carência (adiar a configuração no login).
+migration('082_2fa_admins_obrigatoria', (d) => {
+  const cols = d.prepare('PRAGMA table_info(user_2fa)').all().map((c) => c.name);
+  if (!cols.includes('grace_used')) d.exec('ALTER TABLE user_2fa ADD COLUMN grace_used INTEGER NOT NULL DEFAULT 0');
+  if (!cols.includes('grace_first_at')) d.exec('ALTER TABLE user_2fa ADD COLUMN grace_first_at INTEGER');
+  const chose = d.prepare("SELECT 1 FROM audit_log WHERE company_id = ? AND action = 'seguranca.2fa_regra' LIMIT 1");
+  const cur = d.prepare("SELECT value FROM company_settings WHERE company_id = ? AND key = 'seguranca_2fa_exigir'");
+  const put = d.prepare("INSERT INTO company_settings (company_id, key, value) VALUES (?, 'seguranca_2fa_exigir', 'admins') ON CONFLICT(company_id, key) DO UPDATE SET value = excluded.value");
+  for (const { id } of d.prepare('SELECT id FROM companies').all()) {
+    const r = cur.get(id);
+    if (r && String(r.value ?? '') !== '') continue;           // já escolheu "admins" ou "todos"
+    if (r && chose.get(id)) continue;                           // escolheu "Não exigir" pela tela: respeita
+    put.run(id);
+    d.prepare("INSERT INTO audit_log (company_id, actor_type, actor_id, action, entity, entity_id, detail, at) VALUES (?, 'system', NULL, 'seguranca.2fa_regra', 'company', ?, ?, ?)")
+      .run(id, String(id), JSON.stringify({ exigir: 'admins', origem: 'migração 082 (decisão do dono: 2FA obrigatória para administradores)' }), Math.floor(Date.now() / 1000));
+  }
+});
+
 // ========================================================================== CONSTANTES
 export const CATEGORIES = { operacional: 'Operacional', financeiro: 'Financeiro', legal: 'Legal / regulatório', lgpd: 'LGPD / segurança da informação', frota: 'Frota', reputacional: 'Reputacional' };
 export const RISK_STATUS = { sugestao: 'Sugestão (rascunho, avaliar)', aberto: 'Identificado', em_tratamento: 'Em tratamento', mitigado: 'Mitigado / controlado', aceito: 'Aceito', encerrado: 'Encerrado', descartado: 'Descartado' };

@@ -41,15 +41,26 @@ before(async () => {
 });
 after(() => { if (child && child.exitCode == null) child.kill('SIGTERM'); });
 
-let adminCookie, secret, recovery;
-test('quem NÃO tem 2FA entra exatamente como antes (admin/admin123)', async () => {
+let adminCookie, secret, recovery, adminSecret;
+test('administrador sem 2FA (regra padrão 082): sem sessão até configurar; QR → código → códigos de recuperação → entra', async () => {
   const bad = await post('/api/login', { username: 'admin', password: 'errada' });
   assert.equal(bad.status, 401);
   assert.match(bad.body.error, /^Usuário ou senha incorretos/);
   assert.equal(bad.body.need_2fa, undefined);
-  const r = await post('/api/login', { username: 'admin', password: 'admin123' });
-  assert.equal(r.status, 200);
-  assert.deepEqual(r.body, { ok: true }, 'mesma resposta de sempre');
+  assert.equal(bad.body.need_2fa_setup, undefined, 'senha errada não revela nada da 2FA');
+  const r0 = await post('/api/login', { username: 'admin', password: 'admin123' });
+  assert.equal(r0.status, 403);
+  assert.equal(r0.body.need_2fa_setup, true);
+  assert.equal(r0.setCookie.length, 0, 'nenhuma sessão antes de configurar');
+  const st = await post('/api/login', { username: 'admin', password: 'admin123', setup: 'iniciar' });
+  assert.equal(st.status, 200, JSON.stringify(st.body));
+  assert.equal(st.setCookie.length, 0, 'iniciar não abre sessão');
+  assert.match(st.body.setup.qr || '', /^data:image\/png;base64,/, 'QR code gerado');
+  adminSecret = st.body.setup.secret;
+  const r = await post('/api/login', { username: 'admin', password: 'admin123', setup_code: totp(b32dec(adminSecret), Date.now()) });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.ok, true);
+  assert.equal(r.body.recovery_codes.length, 10, 'códigos de recuperação mostrados uma vez');
   assert.ok(r.setCookie.some((c) => c.startsWith('zapdesk_session=') && /HttpOnly/.test(c)));
   adminCookie = r.cookie;
   const me = await fetch(`${base}/api/me`, { headers: { cookie: adminCookie } });
@@ -85,13 +96,27 @@ test('quem ligou a 2FA: sem código não entra (nenhuma sessão); com o código 
   assert.equal(again.status, 401, 'o mesmo código não vale duas vezes');
 });
 
-test('"Entrar com outra conta" segue a mesma regra; admin sem 2FA continua sem código', async () => {
+test('"Entrar com outra conta" segue a mesma regra; admin agora entra com o código', async () => {
   const add0 = await post('/api/accounts/add', { username: 'bia', password: 'bia-senha-1' }, adminCookie);
   assert.equal(add0.status, 401); assert.equal(add0.body.need_2fa, true);
   const add = await post('/api/accounts/add', { username: 'bia', password: 'bia-senha-1', code: recovery[0] }, adminCookie);
   assert.equal(add.status, 200, JSON.stringify(add.body)); assert.equal(add.body.name, 'Bia Teste');
-  const adm = await post('/api/login', { username: 'admin', password: 'admin123' });
-  assert.equal(adm.status, 200); assert.deepEqual(adm.body, { ok: true });
+  const adm0 = await post('/api/login', { username: 'admin', password: 'admin123' });
+  assert.equal(adm0.status, 401); assert.equal(adm0.body.need_2fa, true);
+  const adm = await post('/api/login', { username: 'admin', password: 'admin123', code: totp(b32dec(adminSecret), Date.now() + 30000) });
+  assert.equal(adm.status, 200, JSON.stringify(adm.body)); assert.deepEqual(adm.body, { ok: true });
+});
+
+test('outro administrador sem 2FA: pode ADIAR (contado), sessão aberta; "Entrar com outra conta" manda para a tela de login', async () => {
+  const u = await post('/api/users', { name: 'Gerente', username: 'gerente', password: 'gerente-senha-1', role: 'admin' }, adminCookie);
+  assert.equal(u.status, 200, JSON.stringify(u.body));
+  const add = await post('/api/accounts/add', { username: 'gerente', password: 'gerente-senha-1', adiar: true }, adminCookie);
+  assert.equal(add.status, 403); assert.equal(add.body.need_2fa_setup, true);
+  const ad = await post('/api/login', { username: 'gerente', password: 'gerente-senha-1', adiar: true });
+  assert.equal(ad.status, 200, JSON.stringify(ad.body));
+  assert.equal(ad.body.twofa_adiada, true);
+  assert.equal(ad.body.adiar.restantes, 2);
+  assert.ok(ad.setCookie.some((c) => c.startsWith('zapdesk_session=')));
 });
 
 test('login do portal (Minha conta no site, CPF/CNPJ) não mudou', async () => {

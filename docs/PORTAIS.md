@@ -9,7 +9,7 @@ Código: `src/portal/portais.js` (regras), rotas em `src/portal/routes.js`, tela
 | Perfil | Quem é | Como é liberado | Aba no site |
 |---|---|---|---|
 | **Cliente de frota** (SAL FLEET CLIENT) | Empresa (ou pessoa) com frota terceirizada ou locação mensal. É o **cadastro do CRM com o mesmo CPF/CNPJ** da conta do site. | A equipe liga o perfil "Cliente de frota" no cadastro do CRM (bloco 🌐 Portais do site). | 🚚 Minha frota |
-| **Motorista** (SAL DRIVER) | Motorista autorizado de um cliente de frota (os "condutores autorizados" do CRM). | O cliente de frota libera o acesso pelo CPF na aba 🚚 Minha frota › Motoristas, ou a equipe libera no CRM. O motorista precisa de CPF válido e WhatsApp: o código de entrada vai para esse WhatsApp (se o CPF já tem cadastro no CRM ou solicitações no site, vale o WhatsApp desse cadastro, como em qualquer login). | 🪪 Motorista |
+| **Motorista** (SAL DRIVER) | Motorista autorizado de um cliente de frota (os "condutores autorizados" do CRM). | O cliente de frota libera o acesso pelo CPF na aba 🚚 Minha frota › Motoristas, ou a equipe libera no CRM. O motorista precisa de CPF válido e WhatsApp **dele** (não pode ser o WhatsApp da empresa cliente de frota: `WHATSAPP_DO_CLIENTE`). O código de entrada vai **só para o celular cadastrado do motorista** (ver "Código de acesso do motorista" abaixo). | 🪪 Motorista |
 | **Proprietário / investidor** (SAL OWNER) | Dono de carro que está na frota da SAL em parceria. É um cadastro do CRM (CPF ou CNPJ). | A equipe liga o carro ao proprietário na Frota (detalhe do veículo › 🤝 Proprietário / investidor) **e** liga o perfil "Proprietário / investidor" no CRM. As duas coisas são necessárias. | 📈 Meus carros |
 
 Uma mesma conta pode ter mais de um perfil: por exemplo, cliente comum e motorista de uma empresa.
@@ -25,6 +25,15 @@ Uma mesma conta pode ter mais de um perfil: por exemplo, cliente comum e motoris
 - **Ocorrências:** ocorrências comunicadas pelos motoristas do cliente, com protocolo e situação.
 - **Relatório de uso (CSV):** saídas do período (padrão: 12 meses), com placa, veículo, saída, devolução, km e dias. O arquivo abre direto no Excel.
 - **+ Abrir solicitação:** usa os formulários já existentes da Área do cliente.
+
+### Código de acesso do motorista (decisão do dono, dez/2026)
+
+- O motorista entra com **CPF + código**. O código vai **só para o celular CADASTRADO do motorista**: o WhatsApp do cadastro de motoristas (que o cliente de frota ou a equipe informou) ou, se ele não tiver, o WhatsApp do cadastro do CRM com o **mesmo CPF** (mantido pela equipe).
+- **Nunca** vai para um número digitado na hora (por exemplo, o de uma solicitação aberta no site com aquele CPF) e **nunca** para o cliente de frota (um celular igual ao da empresa não vale).
+- E-mail como alternativa só se já existir esse caminho: o e-mail do cadastro do CRM do próprio CPF (e o envio de e-mail configurado).
+- Sem celular cadastrado: a tela mostra **"Não há um celular cadastrado para você como motorista… Peça à empresa (cliente de frota) ou à equipe da SAL para atualizar o seu celular"** (`MOTORISTA_SEM_CELULAR`) e **nada é enviado**.
+- O número aparece mascarado na tela: "Enviamos o código para o WhatsApp (65) •••••-1234".
+- Código: `driverContact()` e `contactOptions()` em `src/portal/accounts.js`; teste em `test/portais.test.js`.
 
 ### 🪪 Motorista
 - Só leitura: o carro que a empresa atribuiu a ele, **enquanto o carro está com a empresa**. Mostra as vistorias desse carro na locação atual (tipo, km, combustível e número de observações, sem fotos) e a agenda do carro.

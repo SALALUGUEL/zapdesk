@@ -130,6 +130,7 @@ test('períodos: mês com anterior e mesmo mês do ano anterior; mês corrente a
 
 test('números do grupo em junho/2025 com comparações (faturamento, caixa realizado, DRE, frota, comercial)', () => {
   const d = dir.painel(1, admin, JUN);
+  assert.deepEqual(d.autoaprovacoes, { permitido: true, pendentes: 0, list: [] }, 'lista "Autoaprovações" (078) presente e vazia');
   const F = d.blocos.faturamento;
   assert.equal(F.permitido, true); assert.equal(F.sem_dados, false);
   assert.equal(F.atual.faturado_cents, 170000, 'cancelada não entra');

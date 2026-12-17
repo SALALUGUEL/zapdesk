@@ -2,7 +2,7 @@
 
 Botão **✍️ Alçadas** na barra lateral (computador). Aparece para quem tem "Governança: alçadas" (o administrador sempre) e, quando a empresa já tem regras, para quem aprova ou vê algum dos módulos abaixo. Cadastrar níveis e regras exige **"Governança: alçadas"** (`governanca.alcadas`, só de pessoas). Em **Ajustes › Usuários** há a coluna **Alçadas (gerenciar)**.
 
-Código: `src/alcadas.js` (migração `067_alcadas`), tela `public/alcadas.js`, rotas `/api/alcadas`, testes `test/alcadas.test.js`.
+Código: `src/alcadas.js` (migrações `067_alcadas` e `078_alcadas_autoaprovacao`), tela `public/alcadas.js`, rotas `/api/alcadas`, testes `test/alcadas.test.js`.
 
 **Sem regra cadastrada nada muda.** Enquanto a empresa não cadastrar uma regra para um tipo e um valor, a aprovação continua como sempre foi: uma pessoa com a permissão de aprovar do módulo aprova, inclusive quem pediu. Nada vem pré-cadastrado.
 
@@ -42,7 +42,7 @@ Cada regra tem:
   - no preço, quem gerou a sugestão;
 - observação.
 
-Desativar uma regra devolve aquela faixa ao comportamento antigo.
+Desativar uma regra devolve aquela faixa ao comportamento sem regra (uma pessoa com a permissão aprova; a segregação da seção 4-A continua valendo).
 
 Exemplo para OS:
 
@@ -55,7 +55,7 @@ Exemplo para OS:
 A pessoa continua clicando em **Aprovar** na tela do módulo, como sempre. O servidor chama `checkAlcada(empresa, tipo, valor, quem, { requesterId, refId, versao })`, depois das conferências do próprio módulo (permissão, situação, valor que a pessoa viu) e antes de gravar a aprovação. Então:
 
 1. **O Lion (IA) nunca aprova**, com ou sem regra.
-2. Se a regra proíbe autoaprovação e a pessoa é quem pediu, a aprovação é recusada (`AUTOAPROVACAO`).
+2. Segregação de funções (seção 4-A): quem pediu e **não é administrador** não aprova (`AUTOAPROVACAO`), salvo se a regra liberar (`allow_self`). Administrador pode, marcado como autoaprovada.
 3. A pessoa precisa pertencer ao nível da **etapa da vez**. Se não pertence, a aprovação é recusada (`FORA_DA_ALCADA`). A permissão de aprovar do módulo continua obrigatória.
 4. A mesma pessoa não cumpre duas etapas (`JA_APROVOU`).
 5. A decisão da etapa fica registrada. Enquanto faltar etapa, o item **continua aguardando aprovação** no módulo: a OS fica "Aguardando aprovação do orçamento", a requisição fica "Aguardando aprovação", a versão do orçamento fica em rascunho e a sugestão de preço fica pendente. A tela mostra "Aprovação registrada (1 de 2). Falta: Diretoria". Na OS e na compra, a etapa também entra no histórico do item.
@@ -65,12 +65,28 @@ A pessoa continua clicando em **Aprovar** na tela do módulo, como sempre. O ser
 
 **Reprovação** no módulo (OS, compra, rejeitar sugestão de preço) entra no histórico e encerra a rodada. A próxima submissão recomeça da 1ª etapa.
 
+## 4-A. Segregação de funções: quem pediu não aprova o próprio (decisão do dono, dez/2026)
+
+Vale para **todos os tipos** (OS, compras, orçamento, preços), **com ou sem regra cadastrada**. Migração `078_alcadas_autoaprovacao`.
+
+- **Quem não é administrador** nunca aprova a própria solicitação:
+  - **com regra**: recusado (`AUTOAPROVACAO`), a não ser que a regra libere explicitamente ("Quem pediu pode aprovar", `allow_self = 1`; o padrão é 0). A liberação pela regra também fica marcada como autoaprovada ("a regra permite");
+  - **sem regra**: o fluxo segue como antes para todo mundo, menos para o próprio solicitante. Se ele tenta aprovar, a mensagem diz quem mais pode: **outra pessoa ativa com a permissão de aprovar do módulo** (lista os nomes). Se **não existe nenhuma outra pessoa ativa com a permissão**, a aprovação **vai para um administrador**: o item aparece em "⏳ Aguardando minha aprovação" dos administradores (nível "Administrador (segregação…)").
+- **Administrador pode** aprovar a própria solicitação (o dono é administrador e pode ser o único aprovador). A decisão fica:
+  - marcada `autoaprovada` no histórico (`alc_decisions.autoaprovada = 1`, motivo "administrador");
+  - na auditoria (`alcadas.autoaprovada`);
+  - na lista **✍️ Autoaprovações** do **🏛️ Painel da diretoria**, e como pendência "Autoaprovações para conferir" até alguém marcar **Conferida**.
+- **Conferência**: quem tem "Diretoria: ver" ou "Governança: alçadas" marca como conferida (`alcadas.autoaprovacao_conferida`). Quem se autoaprovou não confere a própria, a não ser que seja o único administrador ativo (para não travar o dono).
+- **O Lion nunca aprova**, nem sem regra.
+- Na regra com 2 etapas, o administrador que pediu pode cumprir uma etapa (marcada); a outra continua sendo de outra pessoa (`JA_APROVOU`).
+
 ## 5. Fila e histórico
 
 - **⏳ Aguardando minha aprovação**: itens com regra cuja etapa da vez é de um nível seu e que você pode aprovar, ou seja:
   - você tem a permissão do módulo;
   - ainda não aprovou outra etapa do item;
-  - você não é quem pediu, se a regra proíbe autoaprovação.
+  - você não é quem pediu, se a regra proíbe autoaprovação (administrador vê mesmo assim);
+  - e, sem regra, os itens em que só quem pediu tem a permissão (para os administradores, seção 4-A).
 
   Mostra o tipo, o item, o valor, a sua etapa, quem já aprovou e onde abrir. O número no botão ✍️ é o tamanho dessa fila.
 - **📜 Histórico**: cada decisão, com quando, item, decisão (aprovado ou reprovado), etapa e nível, quem, valor, comentário e o destino da rodada (alçada cumprida, reprovada, não conta mais, em andamento). Cada pessoa vê os tipos dos módulos que pode ver; quem tem "Governança: alçadas" vê todos.
@@ -91,7 +107,8 @@ A pessoa continua clicando em **Aprovar** na tela do módulo, como sempre. O ser
 ## 7. Para quem programa
 
 - Helper único: `checkAlcada(companyId, tipo, valorCents, actor, { requesterId, refId, versao, comentario })` em `src/alcadas.js`.
-  - Sem regra, devolve `{ regra: null, concluida: true }` e não grava nada.
+  - Sem regra, devolve `{ regra: null, concluida: true }` e não grava nada — exceto a segregação (4-A): solicitante não administrador → erro `AUTOAPROVACAO`; administrador → grava a decisão marcada e devolve `autoaprovada: true`.
+- Rotas novas: `GET /api/alcadas/autoaprovacoes[?pendentes=1]` e `POST /api/alcadas/autoaprovacoes/:id/conferir`.
   - Com regra, devolve `{ concluida, etapa, etapas, faltam, aprovacoes, mensagem }`. O módulo só conclui quando `concluida` é verdadeiro e, até lá, devolve o detalhe com `alcada`.
 - `registrarReprovacao(companyId, tipo, refId, actor, { valorCents, comentario })`, na reprovação do módulo.
 - Pontos de chamada:
@@ -101,6 +118,6 @@ A pessoa continua clicando em **Aprovar** na tela do módulo, como sempre. O ser
   - `src/precificacao.js`: `acceptSuggestion` e `rejectSuggestion`.
 - Um tipo novo entra em `TIPOS` e em `PENDENTES` (para a fila) no `src/alcadas.js`, com a chamada no ponto de aprovação do módulo.
 
-## 8. Pendente de decisão do dono
+## 8. Decisão do dono (dez/2026)
 
-A **autoaprovação** (OS, compras, orçamento, preços) continua como **decisão pendente do dono**. Sem regra cadastrada, quem pede pode aprovar, como hoje. O padrão "quem pediu NÃO aprova" só vale quando a empresa cadastrar uma regra, e pode ser trocado regra a regra.
+O dono delegou a regra de autoaprovação. Implementado: segregação de funções da seção 4-A (não administrador nunca aprova o próprio, com ou sem regra; administrador pode, marcado e conferido pela Diretoria; `allow_self` continua liberando por regra).

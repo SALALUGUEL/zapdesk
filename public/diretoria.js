@@ -75,6 +75,10 @@
       </div>`;
     document.body.appendChild(d);
     d.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) d.close(); });
+    d.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-dir-conferir]'); if (!b) return;
+      try { await api(`/api/alcadas/autoaprovacoes/${b.dataset.dirConferir}/conferir`, { method: 'POST', body: {} }); toast('Autoaprovação conferida'); load(); } catch (err) { alert(err.message); }
+    });
     d.addEventListener('close', () => { if (location.hash === '#diretoria') history.replaceState(null, '', location.pathname + location.search); });
     const f = $('#dirF');
     f.addEventListener('change', () => { readForm(); syncForm(); load(); });
@@ -162,6 +166,15 @@
     else if (!pend.itens.length) h += '<div class="dir-empty">Nenhuma pendência crítica nos módulos que você vê. ✅</div>';
     else h += list(pend.itens.map((x) => [`${x.nivel === 'alto' ? '🔴' : '🟠'} ${esc(x.label)}<br><small class="muted">${esc(x.onde)}${x.detalhe ? ` · ${esc(x.detalhe)}` : ''}${x.valor_cents ? ` · ${brl(x.valor_cents)}` : ''}</small>`, int(x.n), x.nivel === 'alto']));
     if (pend.sem_permissao?.length) h += `<p class="dir-src">Sem permissão para ver as pendências de: ${esc(pend.sem_permissao.join(', '))}.</p>`;
+
+    // 078: autoaprovações (segregação de funções) — conferência posterior
+    const A = d.autoaprovacoes;
+    if (A && A.permitido !== false && A.list?.length) {
+      h += sec('✍️ Autoaprovações', `${int(A.pendentes)} para conferir`);
+      h += '<p class="dir-src">Aprovações em que quem pediu também aprovou (administrador, ou regra de alçada que permite). Confira e marque como conferida.</p>';
+      h += list(A.list.map((x) => [`${x.conferida_at ? '✅' : '🟠'} ${esc(x.label)}<br><small class="muted">${esc(x.tipo_label)} · ${esc(x.user_name || '')} · ${new Date(x.at * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${esc(x.motivo_label)}${x.valido ? '' : ' · item mudou depois'}${x.conferida_at ? ` · conferida por ${esc(x.conferida_name || '')}` : ''}</small>`,
+        `${brl(x.valor_cents)}${x.conferida_at ? '' : ` <button type="button" class="btn small" data-dir-conferir="${x.id}">Conferida</button>`}`, !x.conferida_at]));
+    }
 
     h += sec('💵 Receita e despesas', esc(P.atual.label));
     const g1 = gate(B.faturamento); const g2 = gate(B.caixa_realizado);

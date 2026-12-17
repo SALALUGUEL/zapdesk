@@ -260,6 +260,48 @@ test('ocorrência do motorista vira solicitação para a equipe analisar (não c
   assert.ok(db.prepare('SELECT 1 FROM customer_drivers WHERE id = ? AND active = 0 AND portal_access = 0').get(ids.drv));
 });
 
+test('código do motorista vai SÓ para o celular cadastrado dele (nunca digitado na hora nem do cliente de frota); sem celular, nada é enviado', async () => {
+  const CPF_E = '11144477735';
+  routes._resetLimits();
+  let r = await api('/portal/api/me/frota/motoristas', { token: tk.A, body: { name: 'Edu Motorista', cpf: CPF_E, phone: '(65) 91111-0000' } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const drv = r.body.list.find((d) => d.cpf === CPF_E);
+  // o WhatsApp informado é o da própria empresa: não libera
+  r = await api(`/portal/api/me/frota/motoristas/${drv.id}/acesso`, { token: tk.A, body: { grant: true } });
+  assert.equal(r.body.code, 'WHATSAPP_DO_CLIENTE');
+  r = await api(`/portal/api/me/frota/motoristas/${drv.id}`, { token: tk.A, body: { phone: '(65) 97777-1234' } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  r = await api(`/portal/api/me/frota/motoristas/${drv.id}/acesso`, { token: tk.A, body: { grant: true } });
+  assert.equal(r.body.list.find((d) => d.id === drv.id).portal_access, true);
+  // alguém abriu uma solicitação no site com este CPF e OUTRO número (digitado na hora): não vale para o código
+  const t = Math.floor(Date.now() / 1000);
+  db.prepare("INSERT INTO portal_requests (company_id, audience, type, name, phone, doc, access_key_hash, created_at, updated_at) VALUES (1, 'cliente', 'outro', 'Edu', '5565966665555', ?, 'x', ?, ?)").run(CPF_E, t, t);
+  routes._resetLimits();
+  const st = await api('/portal/api/login/start', { body: { audience: 'cliente', doc: CPF_E } });
+  assert.equal(st.status, 200, JSON.stringify(st.body));
+  assert.deepEqual(st.body.options, [{ channel: 'whatsapp', hint: '(65) •••••-1234' }], 'número mascarado, sem o número inteiro');
+  assert.doesNotMatch(JSON.stringify(st.body), /977771234|5565977771234/);
+  sent.length = 0;
+  const c = await api('/portal/api/login/code', { body: { audience: 'cliente', doc: CPF_E, channel: 'whatsapp' } });
+  assert.equal(c.status, 200, JSON.stringify(c.body));
+  assert.equal(c.body.hint, '(65) •••••-1234');
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].phone, '5565977771234', 'vai para o celular cadastrado do motorista');
+  // sem celular cadastrado (ou só o da empresa): mensagem clara e NADA é enviado
+  for (const phone of [null, '5565911110000']) {
+    db.prepare('UPDATE customer_drivers SET phone = ? WHERE id = ?').run(phone, drv.id);
+    routes._resetLimits();
+    sent.length = 0;
+    const s0 = await api('/portal/api/login/start', { body: { audience: 'cliente', doc: CPF_E } });
+    assert.equal(s0.body.code, 'MOTORISTA_SEM_CELULAR', JSON.stringify(s0.body));
+    assert.match(s0.body.error || s0.body.message || '', /atualizar o seu celular/);
+    const c0 = await api('/portal/api/login/code', { body: { audience: 'cliente', doc: CPF_E, channel: 'whatsapp' } });
+    assert.equal(c0.body.code, 'MOTORISTA_SEM_CELULAR');
+    assert.equal(sent.length, 0, 'nada enviado (nem para o número digitado no site, nem para a empresa)');
+  }
+  db.prepare('UPDATE customer_drivers SET phone = ? WHERE id = ?').run('5565977771234', drv.id);
+});
+
 test('proprietário vê só os próprios carros (rentabilidade) e o repasse fica "a definir"', async () => {
   // a equipe liga o carro ao proprietário (frota.editar) e o perfil (crm.editar)
   assert.throws(() => portais.staffSetVehicleOwner(1, AGENTE, ids.V3, { doc: CPF_O }), /Sem permissão/);

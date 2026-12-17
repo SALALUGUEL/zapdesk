@@ -78,12 +78,44 @@
       ${d.pending ? `<p><b>Pendência ${esc(d.pending)}:</b> ${esc(d.pending_label || '')} <small class="muted">(sal/PENDENCIAS.md)</small></p>` : ''}
       ${d.where ? `<p class="muted small-note">Onde se configura: ${esc(d.where)}</p>` : ''}
       ${creds}
+      ${d.key === 'gateway_pagamento' ? '<div id="intGw"></div>' : ''}
       <h4 style="margin:10px 0 4px">Observação</h4>
       <form id="intNotesF" class="row wrap" style="gap:6px"><textarea name="notes" rows="2" style="flex:1;min-width:260px" maxlength="2000" placeholder="Ex.: contrato com o fornecedor X em negociação">${esc(d.notes || '')}</textarea><button class="btn small">Salvar observação</button></form>
       <h4 style="margin:10px 0 4px">Últimos eventos (30 dias)</h4>
       ${d.logs.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Quando</th><th></th><th>Mensagem</th></tr>${d.logs.slice(0, 15).map((l) => `<tr><td><small>${dt(l.at)}</small></td><td>${l.ok ? '✅' : '❌'}</td><td><small>${esc(l.message)}</small></td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhum evento registrado.</p>'}
     </div>`;
     $('#intDetail').scrollIntoView({ block: 'nearest' });
+    if (d.key === 'gateway_pagamento') gwConfig(); // 077
+  }
+
+  // 077: gateway de pagamento (Asaas) — ambiente, endereço do webhook, token gerado uma vez e teste da chave
+  async function gwConfig() {
+    const box = $('#intGw'); if (!box) return;
+    let g;
+    try { g = await api('/api/pagamentos/config'); } catch (err) { box.innerHTML = `<p class="muted">${esc(err.message)}</p>`; return; }
+    box.innerHTML = `<h4 style="margin:10px 0 4px">💳 Asaas: ambiente e webhook</h4>
+      <p class="row wrap" style="gap:6px;align-items:center">Ambiente: <select id="intGwAmb">${opt(g.ambientes, g.ambiente)}</select>
+        ${g.chave_configurada ? '<button type="button" class="btn small" data-gw="testar">Testar a chave</button>' : ''}</p>
+      <p class="muted small-note">A chave de API tem que ser do MESMO ambiente (a do sandbox não vale em produção, e vice-versa).</p>
+      <p>Endereço do webhook para colar no Asaas: <code style="user-select:all">${esc(g.webhook_url)}</code></p>
+      <p class="row wrap" style="gap:6px;align-items:center"><button type="button" class="btn small" data-gw="token">${g.token_configurado ? '🔄 Gerar token novo do webhook' : '🔑 Gerar token do webhook'}</button>
+        <small class="muted">O token aparece uma única vez: cole no Asaas (Integrações › Webhooks › Token de autenticação). Ou cole um token seu no campo do cofre acima.</small></p>
+      <div id="intGwTok"></div>`;
+    $('#intGwAmb').onchange = async (e) => {
+      if (e.target.value === 'producao' && !confirm('Mudar para PRODUÇÃO? As cobranças passam a valer de verdade. Cole a chave de produção no cofre.')) { e.target.value = g.ambiente; return; }
+      try { await api('/api/pagamentos/config', { method: 'PUT', body: { ambiente: e.target.value } }); toast('Ambiente alterado'); renderList(); } catch (err) { fail(err); }
+    };
+    box.onclick = async (e) => {
+      const b = e.target.closest('[data-gw]'); if (!b) return;
+      try {
+        if (b.dataset.gw === 'testar') { await api('/api/pagamentos/config/testar', { method: 'POST', body: {} }); toast('Chave conferida: o Asaas respondeu'); return; }
+        if (b.dataset.gw === 'token') {
+          if (g.token_configurado && !confirm('Gerar um token novo? O antigo deixa de valer: atualize no painel do Asaas logo em seguida.')) return;
+          const r = await api('/api/pagamentos/config/token-webhook', { method: 'POST', body: {} });
+          $('#intGwTok').innerHTML = `<p><b>Token (copie agora):</b> <code style="user-select:all">${esc(r.token)}</code></p><p class="muted small-note">${esc(r.aviso)}</p>`;
+        }
+      } catch (err) { fail(err); }
+    };
   }
 
   // ======================================================== LOGS

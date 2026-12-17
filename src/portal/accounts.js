@@ -152,9 +152,10 @@ export function recordsFor(audience, doc) {
   const cust = db.prepare('SELECT id, name, phone, email FROM customers WHERE company_id = ? AND doc = ? AND anonymized_at IS NULL').get(COMPANY, doc);
   const reqs = db.prepare("SELECT name, phone, email, customer_id FROM portal_requests WHERE company_id = ? AND audience = 'cliente' AND doc = ? ORDER BY created_at DESC LIMIT 20").all(COMPANY, doc);
   if (!cust && !reqs.length) {
-    // M19: motorista autorizado por um cliente de frota (acesso liberado, com WhatsApp) entra com o próprio CPF
-    const drv = driverGrant(doc);
-    return drv ? { name: drv.name, phone: normPhone(drv.phone), email: null, customer_id: null, supplier_id: null } : null;
+    // M19: motorista autorizado por um cliente de frota (acesso liberado) entra com o próprio CPF. Sem celular
+    // cadastrado a conta existe mesmo assim, para o login explicar "peça para atualizar seu celular".
+    const drv = driverContact(doc);
+    return drv ? { name: drv.name, phone: drv.phone, email: null, customer_id: null, supplier_id: null } : null;
   }
   const fromReqs = (k) => reqs.find((r) => r[k])?.[k] || null;
   return {
@@ -163,15 +164,31 @@ export function recordsFor(audience, doc) {
   };
 }
 
-/** Liberação ativa de motorista (portais M19, migração 058) para este CPF: o cliente de frota liberou e o perfil "frota" está ativo. */
-function driverGrant(doc) {
+const samePhone = (a, b) => !!(a && b) && phoneVariants(a).some((v) => phoneVariants(b).includes(v));
+/**
+ * Motorista com liberação ativa (portais M19, migração 058) para este CPF: o cliente de frota liberou e o perfil
+ * "frota" está ativo. DECISÃO DO DONO (dez/2026): o código de acesso do motorista vai SÓ para o celular CADASTRADO
+ * dele — o WhatsApp do cadastro de motoristas (customer_drivers.phone) ou, na falta, o do cadastro do CRM com o
+ * MESMO CPF (mantido pela equipe). Nunca para um número digitado na hora (solicitações do site) e nunca para o
+ * cliente de frota (um celular igual ao do cliente de frota não vale). E-mail só o do CRM do próprio CPF.
+ * Devolve null (não é motorista) ou { name, phone (ou null), email, fonte }.
+ */
+export function driverContact(doc) {
   if (!isCpf(doc) || !hasColumn('customer_drivers', 'portal_access')) return null;
-  return db.prepare(`SELECT d.name, d.phone FROM customer_drivers d
+  const rows = db.prepare(`SELECT d.name, d.phone, c.phone AS fleet_phone FROM customer_drivers d
       JOIN customers c ON c.id = d.customer_id AND c.company_id = d.company_id AND c.anonymized_at IS NULL
       JOIN portal_profiles p ON p.company_id = d.company_id AND p.kind = 'frota' AND p.customer_id = d.customer_id AND p.active = 1
-    WHERE d.company_id = ? AND d.cpf = ? AND d.active = 1 AND d.portal_access = 1 AND d.phone IS NOT NULL
-    ORDER BY d.portal_granted_at DESC LIMIT 1`).get(COMPANY, doc) || null;
+    WHERE d.company_id = ? AND d.cpf = ? AND d.active = 1 AND d.portal_access = 1
+    ORDER BY d.portal_granted_at DESC`).all(COMPANY, doc);
+  if (!rows.length) return null;
+  const fleetPhones = rows.map((r) => normPhone(r.fleet_phone)).filter(Boolean);
+  const own = (p) => { const n = normPhone(p); return n && !fleetPhones.some((f) => samePhone(f, n)) ? n : null; };
+  const fromDriver = rows.map((r) => own(r.phone)).find(Boolean) || null;
+  const crm = db.prepare('SELECT phone, email FROM customers WHERE company_id = ? AND doc = ? AND anonymized_at IS NULL').get(COMPANY, doc);
+  const fromCrm = fromDriver ? null : own(crm?.phone);
+  return { name: rows[0].name, phone: fromDriver || fromCrm || null, email: crm?.email || null, fonte: fromDriver ? 'motorista' : fromCrm ? 'crm' : null };
 }
+const driverNoPhone = () => fail('MOTORISTA_SEM_CELULAR', 'Não há um celular cadastrado para você como motorista, então nenhum código foi enviado. Peça à empresa (cliente de frota) ou à equipe da SAL para atualizar o seu celular no cadastro de motoristas e tente de novo.', 400);
 
 /**
  * Acha a conta do CPF/CNPJ; se ainda não existe e a pessoa tem relação com a SAL, cria. Senão, null.
@@ -260,13 +277,21 @@ export function contactTrusted(channel, value, companyId = COMPANY) {
   return false;
 }
 
-/** Para onde dá para mandar o código: o WhatsApp e o e-mail do cadastro (mascarados). */
+/**
+ * Para onde dá para mandar o código: o WhatsApp e o e-mail do cadastro (mascarados). `to` é interno (nunca vai para a
+ * tela). Motorista (M19): só o celular cadastrado dele (driverContact), nunca o da conta vindo de solicitação do site.
+ */
 function contactOptions(a) {
   const o = [];
-  if (a.phone && contactTrusted('whatsapp', a.phone)) o.push({ channel: 'whatsapp', hint: phoneHint(a.phone) });
-  if (a.email && mailConfigured() && contactTrusted('email', a.email)) o.push({ channel: 'email', hint: emailHint(a.email) });
+  const drv = a.audience === 'cliente' && a.doc ? driverContact(a.doc) : null;
+  const phone = drv ? drv.phone : a.phone;
+  const email = drv ? drv.email : a.email;
+  if (phone && contactTrusted('whatsapp', phone)) o.push({ channel: 'whatsapp', hint: phoneHint(phone), to: phone });
+  if (email && mailConfigured() && contactTrusted('email', email)) o.push({ channel: 'email', hint: emailHint(email), to: email });
+  if (drv) o.driver = true;
   return o;
 }
+const publicOptions = (o) => o.map(({ to: _to, ...x }) => x);
 
 function loginAccount(audience, doc) {
   if (!store.settings().login_enabled) checkAllowed({ active: 1 });
@@ -283,10 +308,11 @@ export function loginStart(audienceIn, docIn) {
   const audience = throwIf(audienceOf(audienceIn));
   const a = loginAccount(audience, docOrFail(audience, docIn));
   const options = contactOptions(a);
+  if (options.driver && !options.length && !a.password_hash) throw driverNoPhone(); // nada é enviado
   if (!options.length && !a.password_hash) {
     throw fail('SEM_CONTATO', 'Não temos um WhatsApp ou e-mail confirmado no seu cadastro para enviar o código. Peça a liberação do acesso: é rapidinho.', 400);
   }
-  return { options, has_password: !!a.password_hash };
+  return { options: publicOptions(options), has_password: !!a.password_hash, ...(options.driver && !options.length ? { aviso: driverNoPhone().message } : {}) };
 }
 
 /** Passo 2: envia o código pelo canal escolhido (whatsapp | email). */
@@ -295,6 +321,7 @@ export async function requestCode(audienceIn, docIn, channelIn) {
   const a = loginAccount(audience, docOrFail(audience, docIn));
   const options = contactOptions(a);
   const opt = options.find((o) => o.channel === channelIn) || (channelIn ? null : options[0]);
+  if (!opt && options.driver && !options.length) throw driverNoPhone();
   if (!opt) {
     throw fail('CANAL_INDISPONIVEL', options.length ? 'Escolha onde receber o código.' : 'Seu cadastro não tem WhatsApp nem e-mail para enviarmos o código. Fale conosco pelo WhatsApp.', 400);
   }
@@ -307,11 +334,11 @@ export async function requestCode(audienceIn, docIn, channelIn) {
   try {
     if (opt.channel === 'email') {
       await sendMail({
-        to: a.email, subject: `${code} é o seu código de acesso à SAL`,
+        to: opt.to, subject: `${code} é o seu código de acesso à SAL`,
         text: `Olá${a.name ? `, ${String(a.name).split(' ')[0]}` : ''}!\n\nSeu código de acesso à ${area} da SAL é: ${code}\n\nEle vale por ${CODE_MINUTES} minutos. Não passe este código para ninguém: a SAL nunca pede o código por telefone.\n\nSe não foi você que pediu, ignore este e-mail.\n\nSAL Aluguel de Carros`,
       });
     } else {
-      await store.sendWhatsapp(a.phone, `*${code}* é o seu código de acesso à ${area} da SAL.\n\nVale por ${CODE_MINUTES} minutos. Não passe este código para ninguém: a SAL nunca pede o código por telefone.`);
+      await store.sendWhatsapp(opt.to, `*${code}* é o seu código de acesso à ${area} da SAL.\n\nVale por ${CODE_MINUTES} minutos. Não passe este código para ninguém: a SAL nunca pede o código por telefone.`);
     }
   } catch (err) {
     db.prepare('DELETE FROM portal_login_codes WHERE id = ?').run(id);

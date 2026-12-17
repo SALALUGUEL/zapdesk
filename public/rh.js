@@ -15,7 +15,7 @@
   const opt = (obj, cur, empty) => (empty != null ? `<option value="">${esc(empty)}</option>` : '') + Object.entries(obj).map(([k, v]) => `<option value="${k}"${String(k) === String(cur ?? '') ? ' selected' : ''}>${esc(v)}</option>`).join('');
   const list = (arr, cur, empty, label = (x) => x.name) => `<option value="">${esc(empty)}</option>${arr.map((x) => `<option value="${x.id}"${Number(cur) === x.id ? ' selected' : ''}>${esc(label(x))}</option>`).join('')}`;
   const info = (l, x) => `<div><small class="muted">${l}</small><br>${x ?? '—'}</div>`;
-  const ST = { vencido: 'fr-al-late', vencida: 'fr-al-late', vencendo: 'fr-al-soon', solicitada: 'fr-al-soon', aprovada: 'fr-al-info', disponivel: 'fr-al-info', em_aquisicao: '', ok: '', sem_validade: '' };
+  const ST = { vencido: 'fr-al-late', vencida: 'fr-al-late', sem_direito: 'fr-al-late', nao_gozado: 'fr-al-late', vencendo: 'fr-al-soon', solicitada: 'fr-al-soon', aprovada: 'fr-al-info', disponivel: 'fr-al-info', em_aquisicao: '', ok: '', sem_validade: '' };
   const tag = (k, label) => `<span class="fr-al ${ST[k] || ''}">${esc(label)}</span>`;
   const fail = (err) => alert(err.message);
   const el = (id) => $(`#${id}`);
@@ -115,6 +115,7 @@
       <div class="rep-filters">
         <label>Vínculo * <select name="bond">${opt(m.bonds, e.bond || 'clt')}</select></label>
         <label>Admissão / início * <input type="date" name="admission_date" required value="${esc(e.admission_date || '')}" /></label>
+        <label>Término previsto (estágio/temporário) <input type="date" name="contract_end_date" value="${esc(e.contract_end_date || '')}" /></label>
         <label>WhatsApp <input name="phone" inputmode="tel" maxlength="20" value="${esc(e.phone ? phoneTxt(e.phone) : '')}" placeholder="(65) 99999-0000" /></label>
         <label>E-mail <input type="email" name="email" maxlength="160" value="${esc(e.email || '')}" /></label>
         <label>Usuário do sistema <select name="user_id">${list(m.users, e.user_id, '— nenhum —', (x) => `${x.name} (${x.username})`)}</select></label>
@@ -187,17 +188,8 @@
       </form>
       <p class="muted small-note">CNH e ASO exigem a validade (é ela que gera o alerta de vencendo, ${m.expiring_days} dias antes). Arquivos guardados cifrados. Arquivar tira das listas e dos alertas, mas nada é apagado.</p>` : ''}
 
-      <h4 class="dash-h">🏖️ Férias</h4>
-      ${e.periods.length ? `<table class="table com-table"><tr><th>Período aquisitivo</th><th>Limite para gozar</th><th>Direito</th><th>Gozadas</th><th>Programadas</th><th>Saldo</th><th>Situação</th></tr>${e.periods.map((p) => `<tr>
-        <td>${brDate(p.start)} a ${brDate(p.end)}</td><td>${p.complete ? brDate(p.deadline) : '—'}</td><td>${p.entitled} dias${p.absences ? ` <small class="muted">(${p.absences} falta(s))</small>` : ''}</td><td>${p.used}</td><td>${p.scheduled}</td><td><b>${p.complete ? p.balance : "—"}</b></td><td>${tag(p.status, p.status_label)}</td></tr>`).join('')}</table>`
-        : `<p class="muted">${['clt', 'estagio'].includes(e.bond) ? 'Sem período aquisitivo ainda.' : `Vínculo ${esc(e.bond_label)}: sem controle de férias no sistema.`}</p>`}
-      ${full && e.status === 'ativo' && e.periods.some((p) => p.complete && p.balance > 0) ? `<form class="rep-filters" data-rh-form="ferias">
-        <label>Período <select name="period_start">${e.periods.filter((p) => p.complete && p.balance > 0).map((p) => `<option value="${p.start}">${brDate(p.start)}–${brDate(p.end)} (saldo ${p.balance})</option>`).join('')}</select></label>
-        <label>Início <input type="date" name="start_date" required /></label>
-        <label>Dias <input name="days" inputmode="numeric" style="width:60px" value="30" /></label>
-        <label style="flex:1">Observação <input name="note" maxlength="1000" /></label>
-        <button class="btn">🏖️ Programar férias</button></form>
-        <p class="muted small-note">Mínimo de 5 dias corridos por período; se dividir, um deles precisa ter 14 dias ou mais (CLT art. 134). A programação fica aguardando aprovação de quem tem "Aprova férias".</p>` : ''}
+      <h4 class="dash-h">🏖️ ${e.bond === 'estagio' ? 'Recesso do estágio' : 'Férias'}</h4>
+      ${vacationSection(e, full)}
 
       <h4 class="dash-h">🩺 Afastamentos, atestados, licenças, faltas e férias</h4>
       ${activeLeaves.length || e.leaves.length ? `<table class="table com-table"><tr><th>Tipo</th><th>Período</th><th>Dias</th><th>Situação</th><th></th></tr>${e.leaves.map((l) => leaveRow(l, false)).join('')}</table>` : '<p class="muted">Nenhum registro.</p>'}
@@ -211,6 +203,93 @@
 
       ${full ? `<h4 class="dash-h">🕑 Histórico</h4><ul class="small-note">${e.history.map((h) => `<li>${brDT(h.at)} · ${esc(h.user_name || '')}: ${esc(h.body)}</li>`).join('')}</ul>` : ''}`;
   }
+  // ---------- férias conforme a lei (079)
+  const WDL = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+  const ul = (arr, cls = 'small-note') => (arr && arr.length ? `<ul class="${cls}" style="margin:2px 0 6px 18px">${arr.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : '');
+  function estimateTxt(x) {
+    if (!x) return '';
+    if (x.sem_salario) return '<br><small class="muted">Estimativa: cadastre o salário/bolsa para ver.</small>';
+    return `<br><small><b>ESTIMATIVA</b>: férias ${brl(x.ferias_cents)}${x.terco_cents ? ` + 1/3 ${brl(x.terco_cents)}` : ''}${x.abono_cents ? ` + abono ${brl(x.abono_cents)} + 1/3 do abono ${brl(x.abono_terco_cents)}` : ''} = <b>${brl(x.total_cents)}</b></small><br><small class="muted">${esc(x.note)}</small>`;
+  }
+  function leaveVacExtra(l) {
+    const out = [];
+    if (l.pay_by && !['cancelada', 'recusada'].includes(l.status)) out.push(`<br><small>💰 Pagar até <b>${brDate(l.pay_by)}</b> (CLT art. 145)</small>`);
+    if (l.notice_date) out.push(`<br><small class="muted">Aviso ao empregado: ${brDate(l.notice_date)}${l.notice_justification ? ` · menos de 30 dias — ${esc(l.notice_justification)}` : ''}</small>`);
+    if (l.employee_agreed) out.push('<br><small class="muted">Fracionamento com concordância do empregado</small>');
+    if (l.estimate && !['cancelada', 'recusada'].includes(l.status)) out.push(estimateTxt(l.estimate));
+    if (l.legal_warnings && l.legal_warnings.length) out.push(`<details><summary class="small-note">Avisos legais (${l.legal_warnings.length})</summary>${ul(l.legal_warnings)}</details>`);
+    return out.join('');
+  }
+  function vacationSection(e, full) {
+    const v = e.vacation || {};
+    if (!v.applies) return `<p class="muted">${esc(v.text || `Vínculo ${e.bond_label}: sem controle de férias no sistema.`)}</p>`;
+    const clt = v.legal === 'clt';
+    const refs = `<details><summary class="small-note">📜 Regras aplicadas (${clt ? 'CLT' : 'Lei 11.788/2008'})</summary>${ul(v.refs)}</details>`;
+    if (!e.periods.length) return `<p class="muted">Sem período aquisitivo ainda.</p>${refs}`;
+    const rows = e.periods.map((p) => `<tr>
+        <td>${brDate(p.start)} a ${brDate(p.end)}${p.partial ? ' <small class="muted">(proporcional)</small>' : ''}</td>
+        <td>${p.schedulable && p.deadline ? brDate(p.deadline) : '—'}</td>
+        <td>${p.entitled} dias${clt ? `<br><small class="muted">${p.absences} falta(s) não justificada(s)${p.absences_informed != null ? ' (informadas)' : ''}</small>` : ''}</td>
+        ${clt ? `<td>${p.abono_used}/${p.abono_max}<br><small class="muted">requerer até ${brDate(p.abono_request_deadline)}${p.abono_requested_on ? ` · requerido ${brDate(p.abono_requested_on)}` : ''}</small></td>` : ''}
+        <td>${p.used}</td><td>${p.scheduled}</td><td><b>${p.schedulable ? p.balance : '—'}</b>${clt && p.pieces ? `<br><small class="muted">${p.pieces}/3 parte(s)</small>` : ''}</td>
+        <td>${tag(p.status, p.status_label)}${full && clt ? ` <button type="button" class="btn small" data-rh-periodo="${p.start}" title="Informar faltas não justificadas e o requerimento do abono">📝</button>` : ''}</td></tr>
+        ${p.warnings.length ? `<tr><td colspan="${clt ? 8 : 7}">${ul(p.warnings)}</td></tr>` : ''}`).join('');
+    const table = `<table class="table com-table"><tr><th>Período aquisitivo</th><th>${clt ? 'Limite para gozar (concessivo)' : 'Gozar até'}</th><th>Direito</th>${clt ? '<th>Abono (usado/máx.)</th>' : ''}<th>Gozadas</th><th>Programadas</th><th>Saldo</th><th>Situação</th></tr>${rows}</table>`;
+    const open = e.periods.filter((p) => p.schedulable && p.balance > 0);
+    const form = full && e.status === 'ativo' && open.length ? `<form class="pt-new" data-rh-form="ferias">
+        <div class="rep-filters">
+          <label>Período <select name="period_start">${open.map((p) => `<option value="${p.start}">${brDate(p.start)}–${brDate(p.end)} (saldo ${p.balance})</option>`).join('')}</select></label>
+          <label>Início <input type="date" name="start_date" required /></label>
+          <label>Dias ${clt ? 'de descanso' : 'de recesso'} <input name="days" inputmode="numeric" style="width:60px" value="${clt ? 30 : Math.min(30, open[0].balance)}" /></label>
+          ${clt ? `<label>Abono (dias vendidos) <input name="abono_days" inputmode="numeric" style="width:60px" placeholder="0" /></label>
+          <label>Abono requerido em <input type="date" name="abono_requested_on" /></label>
+          <label>Aviso ao empregado em <input type="date" name="notice_date" value="${esc(m0().today || '')}" /></label>` : ''}
+        </div>
+        ${clt ? `<div class="rep-filters">
+          <label class="check"><input type="checkbox" name="employee_agreed" value="1" /> O empregado concordou em dividir as férias (art. 134 §1º)</label>
+          <label style="flex:1">Justificativa se o aviso tiver menos de 30 dias (art. 135) <input name="notice_justification" maxlength="500" placeholder="ex.: pedido do próprio empregado" /></label>
+        </div>` : ''}
+        <div class="rep-filters"><label style="flex:1">Observação <input name="note" maxlength="1000" /></label>
+          <button class="btn" name="acao" value="conferir">🔎 Conferir</button> <button class="btn primary" name="acao" value="programar">🏖️ Programar</button></div>
+        <div data-rh-vacchk></div>
+        <p class="muted small-note">${clt
+          ? 'Até 3 partes (uma com 14 dias ou mais, as outras com 5 ou mais), com a concordância do empregado; não começar nos 2 dias antes de feriado ou do repouso semanal; aviso por escrito com 30 dias; pagamento com 1/3 até 2 dias antes. A programação fica aguardando aprovação de quem tem "Aprova férias" (o Lion nunca aprova).'
+          : 'Recesso de 30 dias por ano de estágio (proporcional se durar menos), preferencialmente nas férias escolares, remunerado se houver bolsa; sem 1/3 e sem abono. Fica aguardando aprovação de quem tem "Aprova férias".'}</p>
+      </form>` : '';
+    return table + form + refs;
+  }
+  const m0 = () => rh.meta || {};
+  function showCheck(f, c) {
+    const box = $('[data-rh-vacchk]', f); if (!box) return;
+    box.innerHTML = `${c.errors.length ? `<div class="fr-al fr-al-late" style="display:block;padding:6px">${c.errors.map((x) => `❌ ${esc(x.message)}`).join('<br>')}</div>` : '<div class="fr-al fr-al-info" style="display:block;padding:6px">✅ Nenhum impedimento legal encontrado.</div>'}
+      ${ul(c.warnings)}${c.pay_by ? `<small>💰 Pagar até <b>${brDate(c.pay_by)}</b>. Fim: ${brDate(c.end_date)}.</small>` : `<small>Fim: ${brDate(c.end_date)}.</small>`}${estimateTxt(c.estimate)}`;
+  }
+  async function submitVacation(f, e, onlyCheck) {
+    const body = Object.fromEntries(new FormData(f)); delete body.acao;
+    if (f.employee_agreed) body.employee_agreed = f.employee_agreed.checked ? '1' : '0';
+    try {
+      if (onlyCheck) { showCheck(f, await api(`/api/rh/colaboradores/${e.id}/ferias/conferir`, { method: 'POST', body })); return; }
+      let r;
+      try { r = await api(`/api/rh/colaboradores/${e.id}/ferias`, { method: 'POST', body }); } catch (err) {
+        if (err.data?.code !== 'AVISO_30_DIAS') throw err;
+        const just = prompt(`${err.message}\n\nJustificativa (fica registrada):`); if (!just) return;
+        body.notice_justification = just;
+        r = await api(`/api/rh/colaboradores/${e.id}/ferias`, { method: 'POST', body });
+      }
+      toast(e.bond === 'estagio' ? 'Recesso programado: aguardando aprovação' : 'Férias programadas: aguardando aprovação');
+      if (r.late_days) alert(`Atenção: ${r.late_days} dia(s) depois do fim do período concessivo — pagamento em dobro desses dias (CLT art. 137).`);
+      refreshBadge(); reload();
+    } catch (err) { fail(err); }
+  }
+  async function editPeriod(start) {
+    const p = rh.cur?.periods.find((x) => x.start === start); if (!p) return;
+    const abs = prompt(`Período ${brDate(p.start)} a ${brDate(p.end)}\nFaltas NÃO justificadas no período (CLT art. 130). Lançadas no sistema: ${p.absences_registered}.\nDeixe vazio para usar as lançadas:`, p.absences_informed ?? '');
+    if (abs === null) return;
+    const req = prompt(`Data em que o empregado requereu o abono pecuniário (DD/MM/AAAA; prazo: até ${brDate(p.abono_request_deadline)} — art. 143 §1º). Vazio = não requereu:`, p.abono_requested_on ? brDate(p.abono_requested_on) : '');
+    if (req === null) return;
+    try { await api(`/api/rh/colaboradores/${rh.cur.id}/ferias/periodo`, { method: 'PUT', body: { period_start: start, absences: abs.trim(), abono_requested_on: req.trim() } }); toast('Período atualizado'); reload(); } catch (err) { fail(err); }
+  }
+
   function leaveRow(l, withName) {
     const m = rh.meta;
     const acts = [];
@@ -220,7 +299,7 @@
     if (l.has_file) acts.push(`<a class="btn small" href="/api/rh/afastamentos/${l.id}/arquivo?view=1" target="_blank" rel="noopener">📎 Anexo</a>`);
     return `<tr class="${['cancelada', 'recusada'].includes(l.status) ? 'inactive' : ''}">${withName ? `<td><a href="#" data-rh-emp-link="${l.employee_id}">${esc(l.employee_name)}</a></td>` : ''}
       <td>${esc(l.kind_label)}${l.note ? `<br><small class="muted">${esc(l.note)}</small>` : ''}${l.reject_reason ? `<br><small class="muted">Recusa: ${esc(l.reject_reason)}</small>` : ''}${l.cancel_reason ? `<br><small class="muted">Cancelamento: ${esc(l.cancel_reason)}</small>` : ''}</td>
-      <td>${brDate(l.start_date)}${l.end_date !== l.start_date ? ` a ${brDate(l.end_date)}` : ''}</td><td>${l.days}</td>
+      <td>${brDate(l.start_date)}${l.end_date !== l.start_date ? ` a ${brDate(l.end_date)}` : ''}${l.kind === 'ferias' ? leaveVacExtra(l) : ''}</td><td>${l.days}${l.abono_days ? ` <small class="muted">+ ${l.abono_days} abono</small>` : ''}</td>
       <td>${tag(l.status, l.status_label)}${l.approved_by_name ? `<br><small class="muted">por ${esc(l.approved_by_name)}</small>` : ''}</td><td>${acts.join(' ')}</td></tr>`;
   }
 
@@ -402,7 +481,8 @@
           <label>Prazo de compensação (meses) <input name="bank_months" inputmode="numeric" style="width:60px" value="${num(r.bank_months)}" />${ref('bank')}</label>
           <label class="check"><input type="checkbox" name="bank_sunday" ${r.bank_sunday ? 'checked' : ''} /> Extras de domingo/feriado também vão para o banco</label>
         </div>
-        <label>Feriados estaduais e municipais (um por linha: DD/MM/AAAA nome). Os nacionais já são considerados; Carnaval e Corpus Christi só se a empresa cadastrar.
+        <label>Dia do repouso semanal remunerado (férias não começam nos 2 dias antes — CLT art. 134 §3º) <select name="dsr_weekday">${WDL.map((n, i) => `<option value="${i}"${Number(r.dsr_weekday ?? 0) === i ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label>Feriados estaduais e municipais (um por linha: DD/MM/AAAA nome). Valem também para o início das férias. Os nacionais já são considerados; Carnaval e Corpus Christi só se a empresa cadastrar.
           <textarea name="holidays" rows="3">${esc((r.holidays || []).map((h) => `${brDate(h.date)} ${h.name}`).join('\n'))}</textarea></label>
         <p class="pt-new-actions"><button class="btn primary">Salvar regras</button> <span class="muted" data-rh-msg></span>${r.updated_at ? ` <small class="muted">alteradas em ${brDT(r.updated_at)}</small>` : ''}</p>
       </form>`;
@@ -465,6 +545,7 @@
       const reason = prompt('Cancelar este lançamento do banco de horas? Diga o motivo (nada é apagado):'); if (!reason) return;
       return (async () => { try { await api(`/api/rh/banco-horas/lancamentos/${bkc.dataset.rhBkcancel}/cancelar`, { method: 'POST', body: { reason } }); toast('Lançamento cancelado'); showBanco(rh.bk); } catch (err) { fail(err); } })();
     }
+    const pe = t.closest('[data-rh-periodo]'); if (pe) return editPeriod(pe.dataset.rhPeriodo);
     const ap = t.closest('[data-rh-aprovar]');
     if (ap) { if (!confirm('Aprovar estas férias? Fica registrado que você aprovou.')) return; return act(() => api(`/api/rh/afastamentos/${ap.dataset.rhAprovar}/aprovar`, { method: 'POST', body: { updated_at: ap.dataset.upd } }), 'Férias aprovadas'); }
     const rc = t.closest('[data-rh-recusar]');
@@ -515,7 +596,7 @@
     const k = f.dataset.rhForm; const e = rh.cur;
     if (k === 'doc') return act(() => api(`/api/rh/colaboradores/${e.id}/documentos`, { method: 'POST', body: new FormData(f) }), 'Documento incluído', reload);
     if (k === 'afast') return act(() => api(`/api/rh/colaboradores/${e.id}/afastamentos`, { method: 'POST', body: new FormData(f) }), 'Registrado', reload);
-    if (k === 'ferias') return act(async () => { const r = await api(`/api/rh/colaboradores/${e.id}/ferias`, { method: 'POST', body: Object.fromEntries(new FormData(f)) }); if (r.late) alert('Atenção: estas férias começam depois do limite do período concessivo (CLT art. 137: pagamento em dobro).'); }, 'Férias programadas: aguardando aprovação', reload);
+    if (k === 'ferias') return submitVacation(f, e, ev.submitter?.value === 'conferir');
     if (k === 'regras') {
       const body = Object.fromEntries(new FormData(f));
       for (const c of ['night_reduced', 'bank_enabled', 'bank_sunday']) body[c] = f[c].checked ? '1' : '0';

@@ -71,6 +71,8 @@ const cpf = (nine) => {
 const today = () => new Date(Date.now() - 4 * 3600 * 1000).toISOString().slice(0, 10);
 const addDays = (iso, n) => { const dt = new Date(`${iso}T12:00:00Z`); dt.setUTCDate(dt.getUTCDate() + n); return dt.toISOString().slice(0, 10); };
 let seq = 100000000;
+/** Primeiro dia a partir de hoje + n em que as férias podem começar (CLT art. 134 §3º: não nos 2 dias antes de feriado/domingo). */
+const okStart = (n, from = today()) => { let d = addDays(from, n); while (rh.startBlockReason(d, (x) => rh.laborHolidays(Number(x.slice(0, 4))).get(x) || null, 0)) d = addDays(d, 1); return d; };
 const novo = (actor = gestorRh, b = {}) => { seq += 7; return rh.createEmployee(1, actor, { name: `Colaborador ${seq}`, cpf: cpf(seq), admission_date: '2024-03-10', bond: 'clt', ...b }); };
 
 before(async () => {
@@ -236,12 +238,12 @@ test('férias: programação (rh.gerenciar), mínimo de dias, saldo, conflito e 
   const e = novo(gestorRh, { admission_date: adm });
   const per = rh.employeeDetail(1, gestorRh, e.id).periods;
   assert.equal(per[0].complete, true);
-  const start = addDays(today(), 10);
+  const start = okStart(35); // aviso de 30 dias (art. 135) e início permitido (art. 134 §3º)
   assert.throws(() => rh.requestVacation(1, aprovador, e.id, { start_date: start, days: 10 }), { code: 'SEM_PERMISSAO' });
   assert.throws(() => rh.requestVacation(1, gestorRh, e.id, { start_date: start, days: 4 }), { code: 'DIAS_INVALIDOS' });
   assert.throws(() => rh.requestVacation(1, gestorRh, e.id, { start_date: start, days: 31 }), { code: 'SEM_SALDO' });
   assert.throws(() => rh.requestVacation(1, gestorRh, e.id, { start_date: start, days: 10, period_start: per[1].start }), { code: 'PERIODO_INCOMPLETO' });
-  const v = rh.requestVacation(1, gestorRh, e.id, { start_date: start, days: 20 });
+  const v = rh.requestVacation(1, gestorRh, e.id, { start_date: start, days: 20, employee_agreed: '1' });
   assert.equal(v.status, 'solicitada'); assert.equal(v.days, 20); assert.equal(v.period_start, per[0].start);
   assert.throws(() => rh.requestVacation(1, gestorRh, e.id, { start_date: addDays(start, 5), days: 5 }), { code: 'CONFLITO' });
   assert.throws(() => rh.requestVacation(1, gestorRh, e.id, { start_date: addDays(start, 30), days: 15 }), { code: 'SEM_SALDO' }); // sobram 10
@@ -256,7 +258,7 @@ test('férias: programação (rh.gerenciar), mínimo de dias, saldo, conflito e 
   const p0 = rh.employeeDetail(1, gestorRh, e.id).periods[0];
   assert.equal(p0.used, 20); assert.equal(p0.balance, 10);
   // recusa exige motivo; cancelar férias aprovadas só quem aprova
-  const w = rh.requestVacation(1, gestorRh, e.id, { start_date: addDays(start, 40), days: 10 });
+  const w = rh.requestVacation(1, gestorRh, e.id, { start_date: okStart(40, start), days: 10, employee_agreed: '1' });
   assert.throws(() => rh.rejectVacation(1, aprovador, w.id, {}), { code: 'SEM_MOTIVO' });
   assert.equal(rh.rejectVacation(1, aprovador, w.id, { reason: 'Período de alta temporada' }).status, 'recusada');
   assert.throws(() => rh.cancelLeave(1, gestorRh, v.id, { reason: 'x' }), { code: 'SEM_PERMISSAO' });

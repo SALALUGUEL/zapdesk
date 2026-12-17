@@ -46,6 +46,7 @@ export const FOLDERS = [
   { dir: 'licenciamento', label: 'Contratos e documentos dos licenciados/franqueados (Licenciamento)', cifrado: true },
   { dir: 'patrimonio', label: 'Fotos, notas fiscais, termos assinados e comprovantes de baixa/venda dos bens (Patrimônio)', cifrado: true },
   { dir: 'fiscal', label: 'Comprovantes das guias de tributos pagas (Fiscal)', cifrado: true },
+  { dir: 'email', label: 'Anexos dos e-mails de cada pessoa da equipe (📧 E-mail)', cifrado: true },
   { dir: 'media', label: 'Fotos, áudios e documentos das conversas do WhatsApp', cifrado: false },
 ];
 const MAX_FILE = 140 * 1024 * 1024;            // limite de um envio simples ao Dropbox (150 MB)

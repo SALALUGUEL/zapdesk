@@ -37,6 +37,7 @@ before(async () => {
   db.prepare("INSERT OR IGNORE INTO companies (id, name, slug, created_at) VALUES (2, 'Outra', 'outra', 0)").run();
   for (const a of [admin, mecanico, gestorOS, controller, diretor, comprador, outra, governanca, outroOutra]) {
     db.prepare("INSERT OR IGNORE INTO users (id, name, username, password_hash, role, company_id) VALUES (?, ?, ?, 'x', ?, ?)").run(a.user.id, a.user.name, `u${a.user.id}`, a.user.role, a.user.company_id);
+    db.prepare('UPDATE users SET name = ?, role = ?, company_id = ?, permissions = ? WHERE id = ?').run(a.user.name, a.user.role, a.user.company_id, a.user.permissions, a.user.id); // segregação lê quem mais aprova do banco
   }
   const express = (await import('express')).default;
   const app = express();
@@ -55,7 +56,7 @@ const call = async (method, url, user, body) => {
   return { status: r.status, data: await r.json().catch(() => null) };
 };
 let seq = 0;
-const carro = (cid = 1) => { seq += 1; return f.createVehicle(cid, cid === 1 ? admin : outra, { plate: `ALC${seq}A${String(seq).padStart(2, '0')}`, brand: 'Fiat', model: 'Argo', km: 10000 }); };
+const carro = (cid = 1) => { seq += 1; return f.createVehicle(cid, cid === 1 ? admin : outra, { plate: `ALC${seq % 10}${String.fromCharCode(65 + Math.floor(seq / 10))}${String(seq % 100).padStart(2, '0')}`, brand: 'Fiat', model: 'Argo', km: 10000 }); };
 const oficina = (cid = 1) => {
   const ex = db.prepare('SELECT id FROM suppliers WHERE company_id = ? AND cnpj = ?').pluck().get(cid, CNPJ);
   const t = Math.floor(Date.now() / 1000);
@@ -85,15 +86,20 @@ test('migração 067, permissão governanca.alcadas só de pessoas; tipos só do
   assert.deepEqual(Object.keys(A.TIPOS).sort(), ['compra', 'orcamento', 'os', 'preco']);
 });
 
-test('SEM REGRA nada muda: OS e compra aprovadas por uma pessoa, inclusive quem pediu; nada gravado nas alçadas', () => {
-  assert.deepEqual(A.checkAlcada(1, 'os', 999999, gestorOS, { requesterId: 3, refId: 1 }), { regra: null, concluida: true });
-  const w = osAguardando(500, 1, gestorOS); // gestor abriu e aprova a própria (comportamento atual)
-  const x = m.approve(1, gestorOS, w.id, { total_cents: w.total_cents });
+test('SEM REGRA: outra pessoa aprova como antes; quem pediu (não admin) NÃO aprova o próprio (segregação); nada gravado', () => {
+  assert.deepEqual(A.checkAlcada(1, 'os', 999999, gestorOS, { requesterId: 2, refId: 1 }), { regra: null, concluida: true });
+  const w = osAguardando(500, 1, gestorOS); // gestor abriu a OS e tenta aprovar a própria
+  assert.throws(() => m.approve(1, gestorOS, w.id, { total_cents: w.total_cents }), (e) => e.status === 403 && e.code === 'AUTOAPROVACAO' && /U4/.test(e.message) && /U5/.test(e.message), 'indica as outras pessoas com a permissão');
+  const x = m.approve(1, controller, w.id, { total_cents: w.total_cents });
   assert.equal(x.status, 'aprovada');
   assert.equal(x.alcada, undefined);
   const p = compraAguardando(300, gestorOS);
-  const y = c.approve(1, gestorOS, p.id, { rev: p.rev, total_cents: p.total_cents });
+  assert.throws(() => c.approve(1, gestorOS, p.id, { rev: p.rev, total_cents: p.total_cents }), { code: 'AUTOAPROVACAO' });
+  const y = c.approve(1, controller, p.id, { rev: p.rev, total_cents: p.total_cents });
   assert.equal(y.status, 'aprovada');
+  // quem não pediu aprova direto, sem nada nas alçadas (fluxo de antes)
+  const w2 = osAguardando(200, 1, mecanico);
+  assert.equal(m.approve(1, gestorOS, w2.id, { total_cents: w2.total_cents }).status, 'aprovada');
   assert.equal(db.prepare('SELECT COUNT(*) FROM alc_decisions').pluck().get(), 0);
   // o Lion nunca aprova, com ou sem regra
   deny(() => A.checkAlcada(1, 'os', 100, lion, { refId: 1 }));
@@ -222,10 +228,13 @@ test('Lion nunca aprova; isolamento entre empresas (regras, fila, histórico)', 
   deny(() => A.checkAlcada(1, 'os', 30000, lion, { refId: w.id }));
   deny(() => A.myQueue(1, lion));
   deny(() => A.listRules(1, lion));
-  // empresa 2 não tem regra: lá nada muda (o admin dela aprova a própria OS)
+  // empresa 2 não tem regra; quem pediu é o ÚNICO não administrador com a permissão → vai para o administrador
   assert.equal(A.ruleFor(2, 'os', 30000), null);
   const w2 = osAguardando(300, 2, outroOutra);
-  assert.equal(m.approve(2, outroOutra, w2.id, { total_cents: w2.total_cents }).status, 'aprovada');
+  assert.throws(() => m.approve(2, outroOutra, w2.id, { total_cents: w2.total_cents }), (e) => e.code === 'AUTOAPROVACAO' && /vai para um administrador \(U7\)/.test(e.message));
+  assert.ok(A.myQueue(2, outra).some((q) => q.tipo === 'os' && q.ref_id === w2.id && q.segregacao), 'aparece na fila do administrador');
+  assert.equal(A.myQueue(1, admin).some((q) => q.ref_id === w2.id), false, 'isolamento: não aparece na outra empresa');
+  assert.equal(m.approve(2, outra, w2.id, { total_cents: w2.total_cents }).status, 'aprovada');
   assert.equal(A.listRules(2, outra).length, 0);
   assert.equal(A.history(2, outra).length, 0);
   assert.equal(A.myQueue(2, outra).length, 0);
@@ -264,5 +273,45 @@ test('rotas HTTP: gerenciar exige governanca.alcadas; fila e resumo para quem ap
   // desativar a regra devolve o comportamento antigo
   for (const r of A.listRules(1, admin).filter((x) => x.tipo === 'os')) A.updateRule(1, governanca, r.id, { active: false });
   const w3 = osAguardando(5000, 1, gestorOS);
-  assert.equal(m.approve(1, gestorOS, w3.id, { total_cents: w3.total_cents }).status, 'aprovada');
+  assert.equal(m.approve(1, controller, w3.id, { total_cents: w3.total_cents }).status, 'aprovada');
+});
+
+test('administrador PODE aprovar a própria (com e sem regra): marcada "autoaprovada", auditada, listada para a Diretoria conferir', async () => {
+  const antes = A.listAutoaprovacoes(1, admin).length;
+  // sem regra (as regras de OS foram desativadas no teste anterior)
+  const w = osAguardando(700, 1, admin);
+  const x = m.approve(1, admin, w.id, { total_cents: w.total_cents });
+  assert.equal(x.status, 'aprovada');
+  // com regra de compra que não permite autoaprovação: o administrador passa, marcado
+  const p = compraAguardando(100, admin);
+  assert.ok(A.ruleFor(1, 'compra', 10000), 'há regra de compra');
+  const y = c.approve(1, admin, p.id, { rev: p.rev, total_cents: p.total_cents });
+  assert.ok(y.alcada?.autoaprovada, 'decisão marcada');
+  const list = A.listAutoaprovacoes(1, admin);
+  assert.equal(list.length, antes + 2);
+  assert.ok(list.some((d) => d.tipo === 'os' && d.ref_id === w.id && d.motivo === 'administrador' && /^OS-/.test(d.label)));
+  assert.ok(list.some((d) => d.tipo === 'compra' && d.ref_id === p.id));
+  assert.ok(db.prepare("SELECT 1 FROM audit_log WHERE action = 'alcadas.autoaprovada' AND entity = 'os' AND entity_id = ?").get(String(w.id)));
+  // allow_self (regra de OS liberada no teste de autoaprovação) também é listada, como "a regra permite"
+  assert.ok(list.every((d) => ['administrador', 'regra_permite'].includes(d.motivo)));
+  // conferência: quem não tem diretoria.ver/governanca.alcadas não vê; quem se autoaprovou não confere a própria havendo outro admin
+  deny(() => A.listAutoaprovacoes(1, mecanico));
+  deny(() => A.listAutoaprovacoes(1, lion));
+  const dec = list.find((d) => d.tipo === 'os' && d.ref_id === w.id);
+  db.prepare("INSERT OR IGNORE INTO users (id, name, username, password_hash, role, company_id) VALUES (10, 'Socio', 'u10', 'x', 'admin', 1)").run();
+  assert.throws(() => A.conferirAutoaprovacao(1, admin, dec.id), { code: 'CONFERIR_PROPRIA' });
+  const socio = U(10, 'admin');
+  assert.equal(A.conferirAutoaprovacao(1, socio, dec.id).ok, true);
+  assert.throws(() => A.conferirAutoaprovacao(1, socio, dec.id), { code: 'JA_CONFERIDA' });
+  assert.equal(A.listAutoaprovacoes(1, socio, { pendentes: true }).some((d) => d.id === dec.id), false);
+  db.prepare('UPDATE users SET active = 0 WHERE id = 10').run();
+  // único administrador pode conferir a própria (não tranca o dono)
+  const outra2 = A.listAutoaprovacoes(1, admin, { pendentes: true })[0];
+  assert.equal(A.conferirAutoaprovacao(1, admin, outra2.id).ok, true);
+  // rotas
+  const r = await call('GET', '/api/alcadas/autoaprovacoes?pendentes=1', 1);
+  assert.equal(r.status, 200); assert.ok(Array.isArray(r.data.list));
+  assert.equal((await call('GET', '/api/alcadas/autoaprovacoes', 2)).status, 403);
+  // o Lion nunca aprova, nem a própria nem sem regra
+  deny(() => A.checkAlcada(1, 'os', 100, lion, { refId: 1, requesterId: 1 }));
 });

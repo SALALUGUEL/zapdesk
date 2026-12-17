@@ -8,8 +8,16 @@
 //    src/crm/documents.js). Os 10 códigos de recuperação ficam só como hash (SHA-256 com sal), cada um vale 1 vez.
 //  - Tentativas erradas: 5 em 15 min bloqueiam a verificação por 15 min (só a da pessoa, não a senha).
 //  - O administrador pode ZERAR a 2FA de outra pessoa (perdeu o celular), digitando a PRÓPRIA senha e confirmando;
-//    fica na auditoria. A empresa pode passar a EXIGIR 2FA (dos administradores ou de todos): vem desligado e,
-//    quando ligado, quem ainda não tem é CONVIDADO a configurar ao entrar — ninguém fica trancado do lado de fora.
+//    fica na auditoria. A empresa pode EXIGIR 2FA (dos administradores ou de todos).
+//  DECISÃO DO DONO (dez/2026, migração 082): a regra PADRÃO passou a ser "Exigir dos administradores" para quem
+//    ainda não tinha escolhido (quem escolheu explicitamente mantém). Quem a regra alcança e ainda não tem 2FA:
+//    o LOGIN leva à CONFIGURAÇÃO OBRIGATÓRIA (QR/segredo → confirmar código → códigos de recuperação) e só então
+//    abre a sessão. Carência curta, contada e auditada: dá para ADIAR no máximo GRACE_MAX vezes, todas dentro de
+//    GRACE_DAYS dias desde o 1º adiamento; esgotado, só entra configurando. Ninguém fica trancado (a configuração
+//    acontece na própria tela de login), mas também ninguém pula para sempre.
+//  VÁLVULA DE EMERGÊNCIA: ZAPDESK_2FA_EMERGENCIA_OFF=1 no ambiente SUSPENDE a exigência (não desliga a 2FA de
+//    quem já tem): aviso no log ao subir e a cada login que passou por causa dela, com registro na auditoria.
+//  O login do Lion/automações (tokens) e o do portal de clientes/motoristas não passam por aqui: nada muda neles.
 // Documentação: docs/COMPLIANCE.md
 // ---------------------------------------------------------------------------
 import crypto from 'node:crypto';
@@ -27,6 +35,15 @@ export const LOCK_SECONDS = 15 * 60;
 export const RECOVERY_COUNT = 10;
 export const ISSUER = 'ZapDesk SAL';
 export const POLICIES = { '': 'Não exigir (cada pessoa decide)', admins: 'Exigir dos administradores', todos: 'Exigir de toda a equipe' };
+/** Regra para a empresa que nunca escolheu (decisão do dono, dez/2026). */
+export const DEFAULT_POLICY = 'admins';
+/** Carência: adiar a configuração obrigatória no máximo 3 vezes, dentro de 7 dias desde o 1º adiamento. */
+export const GRACE_MAX = 3;
+export const GRACE_DAYS = 7;
+export const EMERGENCY_ENV = 'ZAPDESK_2FA_EMERGENCIA_OFF';
+/** Válvula de emergência ligada? (suspende só a EXIGÊNCIA; quem tem 2FA continua precisando do código) */
+export const emergencyOff = () => String(process.env[EMERGENCY_ENV] || '').trim() === '1';
+if (emergencyOff()) console.warn(`⚠️  ${EMERGENCY_ENV}=1: a EXIGÊNCIA de verificação em duas etapas está SUSPENSA (válvula de emergência). Quem já tem 2FA continua usando. Tire a variável assim que resolver.`);
 
 const now = () => Math.floor(Date.now() / 1000);
 const fail = (code, msg, status = 400) => Object.assign(new ValidationError(code, msg), { status });
@@ -186,12 +203,76 @@ export function checkCode(userId, code, ms = Date.now()) {
   throw fail('CODIGO_2FA_ERRADO', 'Código incorreto (use os 6 dígitos do aplicativo ou um código de recuperação ainda não usado)', 401);
 }
 
+// ---------- carência (adiar a configuração obrigatória) ----------
+const hasGraceCols = () => { try { return db.prepare('PRAGMA table_info(user_2fa)').all().some((c) => c.name === 'grace_used'); } catch { return false; } };
+/** Quantos adiamentos ainda restam e até quando valem. */
+export function graceInfo(userId, t = now()) {
+  const r = hasGraceCols() ? row(userId) : null;
+  const used = Number(r?.grace_used || 0);
+  const first = r?.grace_first_at || null;
+  const until = first ? first + GRACE_DAYS * 86400 : null;
+  const expired = !!(until && t > until);
+  return { max: GRACE_MAX, dias: GRACE_DAYS, usados: used, restantes: expired ? 0 : Math.max(0, GRACE_MAX - used), ate: until, expirou: expired };
+}
+function useGrace(user, meta) {
+  const g = graceInfo(user.id);
+  if (!g.restantes) throw fail('ADIAMENTO_ESGOTADO', `Os adiamentos acabaram (${GRACE_MAX} vezes ou ${GRACE_DAYS} dias). Configure a verificação em duas etapas agora para entrar — leva 2 minutos.`, 403);
+  ensureRow(user);
+  const t = now();
+  db.prepare('UPDATE user_2fa SET grace_used = grace_used + 1, grace_first_at = COALESCE(grace_first_at, ?), updated_at = ? WHERE user_id = ?').run(t, t, user.id);
+  const after = graceInfo(user.id);
+  audit(cidOf(user), who(user), 'seguranca.2fa_adiada', 'user', user.id, { usados: after.usados, restantes: after.restantes, ate: after.ate, ip: meta.ip || null });
+  return after;
+}
+const setupMessage = (user, g, meta) => {
+  const quem = getPolicy(cidOf(user)) === 'todos' ? 'de toda a equipe' : 'dos administradores';
+  const base = `A empresa exige a verificação em duas etapas ${quem}. Configure agora (leva 2 minutos, com o aplicativo autenticador do celular).`;
+  if (meta.context === 'add') return `${base} Entre por esta conta na tela de login para configurar.`;
+  return g.restantes ? `${base} Se não der agora, você pode adiar mais ${g.restantes} vez(es)${g.ate ? ' até ' + new Date(g.ate * 1000).toLocaleDateString('pt-BR') : ` (por até ${GRACE_DAYS} dias)`}.` : `${base} Os adiamentos acabaram.`;
+};
+
 /**
- * Passo do login (POST /api/login e "Entrar com outra conta"). Para quem NÃO tem 2FA devolve { ok: true } sem
- * olhar mais nada (o login é exatamente o de sempre). Para quem tem, exige `body.code`.
+ * Passo do login (POST /api/login e "Entrar com outra conta").
+ *  - Quem NÃO tem 2FA e a regra da empresa não alcança → { ok: true } (o login é exatamente o de sempre).
+ *  - Quem tem 2FA → exige `body.code` (6 dígitos ou código de recuperação).
+ *  - Quem a regra alcança e ainda não tem 2FA → CONFIGURAÇÃO OBRIGATÓRIA na própria tela de login, sem sessão até
+ *    terminar: body.setup = 'iniciar' (gera o segredo; resposta 200 SEM sessão), body.setup_code (confirma, liga e
+ *    abre a sessão, devolvendo os códigos de recuperação uma única vez) ou body.adiar (consome 1 adiamento da carência).
+ *    Válvula de emergência ligada → entra sem configurar, com aviso no log e na auditoria.
+ * Devolve { ok: true, extra? } (abre a sessão) ou { ok: false, status, body } (não abre).
  */
 export function loginSecondFactor(user, body = {}, meta = {}) {
-  if (!user || !isEnabled(user.id)) return { ok: true };
+  if (!user) return { ok: true };
+  if (!isEnabled(user.id)) {
+    let required = false;
+    try { required = setupRequired(user); } catch { required = false; }
+    if (!required) return { ok: true };
+    if (emergencyOff()) {
+      console.warn(`⚠️  ${EMERGENCY_ENV}=1: ${user.username || `usuário ${user.id}`} entrou sem a verificação em duas etapas exigida pela empresa.`);
+      try { audit(cidOf(user), who(user), 'seguranca.2fa_exigencia_suspensa', 'user', user.id, { motivo: `${EMERGENCY_ENV}=1`, ip: meta.ip || null }); } catch { /* auditoria nunca derruba o login */ }
+      return { ok: true };
+    }
+    const actor = { type: 'user', user };
+    const g = graceInfo(user.id);
+    const setupFail = (err) => ({ ok: false, status: err.status || 400, body: { error: err.message, code: err.code, need_2fa_setup: true, adiar: graceInfo(user.id) } });
+    if (meta.context !== 'add') {
+      try {
+        if (body.setup_code != null && body.setup_code !== '') {
+          const r = confirmEnrollment(actor, body.setup_code);
+          return { ok: true, extra: { twofa_ligada: true, recovery_codes: r.recovery_codes } };
+        }
+        if (body.setup === 'iniciar') {
+          const s = startEnrollment(actor, body.password);
+          return { ok: false, status: 200, body: { need_2fa_setup: true, setup: s, adiar: g } };
+        }
+        if (body.adiar === true || body.adiar === 'true' || body.adiar === 1 || body.adiar === '1') {
+          const after = useGrace(user, meta);
+          return { ok: true, extra: { twofa_adiada: true, adiar: after } };
+        }
+      } catch (err) { return setupFail(err); }
+    }
+    return { ok: false, status: 403, body: { error: setupMessage(user, g, meta), code: '2FA_CONFIGURAR', need_2fa_setup: true, adiar: g, policy: getPolicy(cidOf(user)) } };
+  }
   const code = body.code ?? body.totp ?? '';
   try {
     const r = checkCode(user.id, code);
@@ -216,9 +297,11 @@ function human(actor) {
   return actor.user;
 }
 
+/** Regra da empresa. Nunca escolheu (sem registro) → DEFAULT_POLICY; escolheu "Não exigir" ('') → mantém. */
 export function getPolicy(companyId) {
-  const v = companySetting(companyId, 'seguranca_2fa_exigir', '') || '';
-  return POLICIES[v] != null ? v : '';
+  const raw = companySetting(companyId, 'seguranca_2fa_exigir', null);
+  const v = raw == null ? DEFAULT_POLICY : String(raw);
+  return POLICIES[v] != null ? v : DEFAULT_POLICY;
 }
 export function setPolicy(companyId, actor, value) {
   const u = human(actor);
@@ -229,11 +312,20 @@ export function setPolicy(companyId, actor, value) {
   audit(companyId, who(u), 'seguranca.2fa_regra', 'company', companyId, { exigir: v || 'nao' });
   return { policy: v, label: POLICIES[v] };
 }
-/** A regra da empresa pede 2FA desta pessoa e ela ainda não ligou? (só CONVIDA a configurar; não bloqueia) */
-export function setupRequired(user) {
+/** A regra da empresa alcança esta pessoa? (administrador = role admin ou superadministrador) */
+export function policyApplies(user) {
   const p = getPolicy(cidOf(user));
-  if (!p || isEnabled(user.id)) return false;
-  return p === 'todos' || (p === 'admins' && user.role === 'admin');
+  return p === 'todos' || (p === 'admins' && (user.role === 'admin' || !!user.is_superadmin));
+}
+/** A regra da empresa pede 2FA desta pessoa e ela ainda não ligou? (o login leva à configuração obrigatória) */
+export function setupRequired(user) {
+  if (isEnabled(user.id)) return false;
+  return policyApplies(user);
+}
+
+/** Imagem do QR code (data URL) para o otpauth:// — null se não der para gerar (a chave em texto continua). */
+export async function qrDataUrl(uri) {
+  try { const QRCode = (await import('qrcode')).default; return await QRCode.toDataURL(uri, { margin: 1, width: 220 }); } catch { return null; }
 }
 
 export function status(actor) {
@@ -243,6 +335,7 @@ export function status(actor) {
     enabled: !!r?.enabled, enabled_at: r?.enabled_at || null, pending: !!(r && !r.enabled && r.pending_enc),
     recovery_left: r?.enabled ? recoveryLeft(u.id) : 0, policy: getPolicy(cidOf(u)), policy_label: POLICIES[getPolicy(cidOf(u))],
     setup_required: setupRequired(u), locked_seconds: lockedFor(r),
+    adiar: setupRequired(u) ? graceInfo(u.id) : null, emergencia: emergencyOff(),
   };
 }
 

@@ -94,8 +94,9 @@ test('2FA vem DESLIGADA para todos; quem não liga entra como sempre (login sem 
   for (const id of [1, 2, 3, 4, 6]) assert.equal(tf.isEnabled(id), false);
   assert.deepEqual(tf.loginSecondFactor({ id: 4, company_id: 1 }, {}), { ok: true });
   assert.deepEqual(tf.loginSecondFactor({ id: 4, company_id: 1 }, { code: 'qualquer coisa' }), { ok: true }, 'código ignorado para quem não tem 2FA');
-  assert.equal(tf.getPolicy(1), '', 'regra "exigir" desligada por padrão');
-  assert.equal(tf.setupRequired(admin.user), false);
+  assert.equal(tf.getPolicy(1), 'admins', 'decisão do dono (082): regra padrão = exigir dos administradores');
+  assert.equal(tf.setupRequired(admin.user), true, 'administrador sem 2FA precisa configurar');
+  assert.equal(tf.setupRequired(atendente.user), false, 'atendente segue opcional');
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM user_2fa').get().n, 0, 'nada criado para ninguém');
 });
 
@@ -202,18 +203,91 @@ test('administrador zera a 2FA de outra pessoa: precisa da própria senha e conf
   assert.ok(!/password|senha/i.test(a.detail.replace('perdeu o celular', '')), 'senha nunca vai para a auditoria');
 });
 
-test('regra "exigir 2FA": vem desligada; ligada só CONVIDA quem não tem (não tranca o login)', () => {
+test('regra "exigir 2FA": padrão "admins"; admin sem 2FA não abre sessão sem configurar (ou adiar)', () => {
   assert.throws(() => tf.setPolicy(1, gestor, 'todos'), { code: 'SEM_PERMISSAO' });
   tf.setPolicy(1, admin, 'admins');
   assert.equal(tf.setupRequired(admin.user), true);
   assert.equal(tf.setupRequired(atendente.user), false);
-  assert.deepEqual(tf.loginSecondFactor(admin.user, {}), { ok: true }, 'admin sem 2FA continua entrando');
+  const r = tf.loginSecondFactor(admin.user, {});
+  assert.equal(r.ok, false, 'sem sessão');
+  assert.equal(r.status, 403);
+  assert.equal(r.body.need_2fa_setup, true);
+  assert.equal(r.body.code, '2FA_CONFIGURAR');
+  assert.equal(r.body.adiar.restantes, tf.GRACE_MAX);
+  assert.deepEqual(tf.loginSecondFactor(atendente.user, {}), { ok: true }, 'atendente sem 2FA entra como sempre');
   tf.setPolicy(1, admin, 'todos');
   assert.equal(tf.setupRequired(atendente.user), true);
   assert.equal(tf.status(atendente).setup_required, true);
   tf.setPolicy(1, admin, '');
   assert.equal(tf.setupRequired(atendente.user), false);
+  assert.equal(tf.getPolicy(1), '', 'quem escolheu "Não exigir" explicitamente mantém');
+  assert.equal(tf.setupRequired(admin.user), false);
   assert.ok(db.prepare("SELECT 1 FROM audit_log WHERE action = 'seguranca.2fa_regra'").get());
+  tf.setPolicy(1, admin, 'admins');
+});
+
+test('082: migração grava "admins" só onde a empresa não escolheu; empresa nova sem registro também é "admins"', () => {
+  assert.ok(db.prepare("SELECT 1 FROM schema_migrations WHERE id = '082_2fa_admins_obrigatoria'").get());
+  assert.ok(db.prepare("SELECT 1 FROM audit_log WHERE action = 'seguranca.2fa_regra' AND actor_type = 'system' AND detail LIKE '%082%'").get(), 'mudança da migração auditada');
+  db.prepare("INSERT OR IGNORE INTO companies (id, name, slug, created_at) VALUES (9, 'Nova', 'nova', 0)").run();
+  assert.equal(tf.getPolicy(9), 'admins');
+  db.prepare("INSERT INTO company_settings (company_id, key, value) VALUES (9, 'seguranca_2fa_exigir', 'todos')").run();
+  assert.equal(tf.getPolicy(9), 'todos');
+});
+
+test('2FA obrigatória no login: QR/segredo → confirmar → códigos de recuperação → sessão; adiamento limitado e auditado', () => {
+  const PW = 'chefe-senha';
+  db.prepare('INSERT OR IGNORE INTO users (id, name, username, password_hash, role, company_id) VALUES (7, ?, ?, ?, ?, 1)').run('Chefe', 'chefe', bcrypt.hashSync(PW, 4), 'admin');
+  const chefe = { id: 7, name: 'Chefe', username: 'chefe', role: 'admin', company_id: 1 };
+  // adiar: no máximo GRACE_MAX vezes, contado e auditado
+  for (let i = 1; i <= tf.GRACE_MAX; i++) {
+    const a = tf.loginSecondFactor(chefe, { adiar: true });
+    assert.equal(a.ok, true, `adiamento ${i}`);
+    assert.equal(a.extra.adiar.restantes, tf.GRACE_MAX - i);
+  }
+  assert.equal(db.prepare("SELECT COUNT(*) FROM audit_log WHERE action = 'seguranca.2fa_adiada' AND entity_id = '7'").pluck().get(), tf.GRACE_MAX);
+  const esgotado = tf.loginSecondFactor(chefe, { adiar: true });
+  assert.equal(esgotado.ok, false); assert.equal(esgotado.body.code, 'ADIAMENTO_ESGOTADO');
+  assert.equal(tf.loginSecondFactor(chefe, {}).body.adiar.restantes, 0);
+  // janela de dias: depois de GRACE_DAYS do 1º adiamento não sobra nenhum
+  db.prepare('UPDATE user_2fa SET grace_used = 1, grace_first_at = ? WHERE user_id = 7').run(Math.floor(Date.now() / 1000) - (tf.GRACE_DAYS * 86400 + 60));
+  assert.equal(tf.graceInfo(7).restantes, 0);
+  assert.equal(tf.graceInfo(7).expirou, true);
+  // configurar: senha errada não inicia; certa devolve segredo (sem sessão: ok=false, status 200)
+  assert.equal(tf.loginSecondFactor(chefe, { setup: 'iniciar', password: 'errada' }).body.code, 'SENHA_ERRADA');
+  const ini = tf.loginSecondFactor(chefe, { setup: 'iniciar', password: PW });
+  assert.equal(ini.ok, false); assert.equal(ini.status, 200);
+  assert.match(ini.body.setup.secret, /^[A-Z2-7]{32}$/);
+  assert.match(ini.body.setup.uri, /^otpauth:/);
+  const key = tf.base32Decode(ini.body.setup.secret);
+  assert.equal(tf.loginSecondFactor(chefe, { setup_code: '000000' === refTotp(key, Date.now()) ? '111111' : '000000' }).ok, false, 'código errado não abre sessão');
+  const ok = tf.loginSecondFactor(chefe, { setup_code: refTotp(key, Date.now()) });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.extra.twofa_ligada, true);
+  assert.equal(ok.extra.recovery_codes.length, 10);
+  assert.equal(tf.isEnabled(7), true);
+  assert.equal(tf.setupRequired(chefe), false);
+  // dali em diante: login normal com código
+  assert.equal(tf.loginSecondFactor(chefe, {}).body.need_2fa, true);
+  // "Entrar com outra conta" não configura nem adia (manda para a tela de login)
+  const other = { id: 8, name: 'Outro', username: 'outro', role: 'admin', company_id: 1 };
+  db.prepare('INSERT OR IGNORE INTO users (id, name, username, password_hash, role, company_id) VALUES (8, ?, ?, ?, ?, 1)').run('Outro', 'outro', bcrypt.hashSync('x', 4), 'admin');
+  const add = tf.loginSecondFactor(other, { adiar: true }, { context: 'add' });
+  assert.equal(add.ok, false); assert.match(add.body.error, /tela de login/);
+});
+
+test('válvula de emergência ZAPDESK_2FA_EMERGENCIA_OFF=1: suspende a exigência (com auditoria), não desliga a 2FA de quem tem', () => {
+  const other = { id: 8, name: 'Outro', username: 'outro', role: 'admin', company_id: 1 };
+  process.env.ZAPDESK_2FA_EMERGENCIA_OFF = '1';
+  try {
+    assert.equal(tf.emergencyOff(), true);
+    assert.deepEqual(tf.loginSecondFactor(other, {}), { ok: true });
+    assert.ok(db.prepare("SELECT 1 FROM audit_log WHERE action = 'seguranca.2fa_exigencia_suspensa' AND entity_id = '8'").get());
+    const chefe = { id: 7, role: 'admin', company_id: 1 };
+    assert.equal(tf.loginSecondFactor(chefe, {}).body.need_2fa, true, 'quem tem 2FA continua precisando do código');
+  } finally { delete process.env.ZAPDESK_2FA_EMERGENCIA_OFF; }
+  assert.equal(tf.loginSecondFactor(other, {}).ok, false, 'sem a variável, volta a exigir');
+  db.prepare('UPDATE users SET active = 0 WHERE id IN (7, 8)').run(); // não entram nas contagens dos testes seguintes
 });
 
 // ------------------------------------------------------------------ RISCOS
