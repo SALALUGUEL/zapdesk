@@ -47,6 +47,7 @@ import '../integracoes.js'; // 060 (central de integrações: status, cofre de c
 import '../qualidade.js'; // 061 (qualidade e treinamento: materiais, trilhas, capacitação, POPs e não conformidades)
 import '../licenciamento.js'; // 062 (licenciamento: licenciados, planos, territórios e indicadores)
 import '../patrimonio.js'; // 064 (patrimônio: bens não veiculares, depreciação, baixa/venda e inventário)
+import '../marketing.js'; // 065 (marketing: campanhas, cupons e origem dos leads)
 import { sweepExpired } from './reservations.js';
 
 try {

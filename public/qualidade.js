@@ -2,7 +2,8 @@
 // e questionário opcional), materiais (texto, link, PDF ou vídeo curto, com versão e data de revisão), trilhas por
 // setor/cargo com prazo, registros de capacitação (conclusões e treinamentos externos/presenciais com certificado e
 // validade), POPs versionados com aceite obrigatório de cada versão nova, não conformidades (com tarefa e verificação
-// de eficácia) e indicadores. Nada vem pré-cadastrado: a equipe cadastra o conteúdo.
+// de eficácia), indicadores, aviso ativo (ajustes em Indicadores, "Meus avisos" em Minhas trilhas) e certificado dos
+// treinamentos internos (página imprimível + verificação do código em Registros). Nada vem pré-cadastrado.
 // Todo usuário logado vê o botão; as abas da equipe exigem "Qualidade: ver"; cadastrar exige "Qualidade: gerenciar".
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast, state. Documentação: docs/QUALIDADE.md
 (() => {
@@ -25,6 +26,9 @@
   const bar = (pct) => `<span style="display:inline-block;width:110px;height:8px;background:#eee;border-radius:4px;vertical-align:middle"><span style="display:block;width:${Math.max(0, Math.min(100, pct))}%;height:8px;background:#2e7d32;border-radius:4px"></span></span> <small>${pct}%</small>`;
   const act = async (fn, msg, after) => { try { const r = await fn(); if (msg) toast(msg); refreshBadge(); if (after) await after(r); return r; } catch (err) { fail(err); return null; } };
   const form = (f) => Object.fromEntries(new FormData(f).entries());
+  // Certificado (página imprimível; o navegador salva em PDF). Só a própria pessoa ou quem gerencia emite.
+  const certLink = (kind, id, userId) => `<a class="btn small" href="/api/qualidade/certificados/${kind}/${id}${userId ? `?user_id=${userId}` : ''}" target="_blank" rel="noopener" title="Certificado (imprimir ou salvar em PDF)">🎓 Certificado</a>`;
+  const hoursTxt = (h) => (h != null ? `${String(h).replace('.', ',')} h` : '');
 
   function pane(id) {
     $$('#qualTabs button').forEach((b) => b.classList.toggle('active', b.dataset.qualpane === id));
@@ -71,7 +75,7 @@
     const p = r.profile;
     const tracks = r.tracks.length ? r.tracks.map((t) => `<div class="int-card" style="border:1px solid var(--line,#ddd);border-radius:10px;padding:10px;margin:8px 0">
         <div class="row wrap" style="justify-content:space-between;gap:6px"><span><b>${esc(t.name)}</b> ${t.mandatory ? tag('info', 'Obrigatória') : tag('off', 'Opcional')} ${tag(TRACK_KIND[t.progress.status], t.progress.status_label)}</span>
-          <span>${bar(t.progress.pct)} <small class="muted">${t.progress.done} de ${t.progress.total}${t.progress.due ? ` · prazo ${brDate(t.progress.due)}` : ''}</small></span></div>
+          <span>${bar(t.progress.pct)} <small class="muted">${t.progress.done} de ${t.progress.total}${t.progress.due ? ` · prazo ${brDate(t.progress.due)}` : ''}${t.hours != null ? ` · ${hoursTxt(t.hours)}` : ''}</small>${t.progress.status === 'concluida' ? ` ${certLink('trilha', t.id)}` : ''}</span></div>
         ${t.description ? `<p class="muted small-note">${paras(t.description)}</p>` : ''}
         <ol style="margin:6px 0 0 18px;padding:0">${t.progress.materials.map((m) => `<li style="margin:3px 0">${m.done ? '✅' : m.outdated ? '🔄' : '⬜'} ${esc(m.title)} <small class="muted">v${m.version}${m.questions ? ' · questionário' : ''}${m.outdated ? ' · versão nova para rever' : ''}</small> <button type="button" class="btn small" data-qa="abrir-mat" data-id="${m.id}" data-track="${t.id}">${m.done ? 'Rever' : 'Abrir'}</button></li>`).join('')}</ol>
       </div>`).join('') : '<p class="muted">Nenhuma trilha para você ainda. Quando a equipe cadastrar trilhas para o seu setor ou cargo, elas aparecem aqui.</p>';
@@ -79,10 +83,17 @@
       <div class="table-wrap"><table class="table com-table"><tr><th>POP</th><th>Versão</th><th>Vigência</th><th></th></tr>${r.pops_pending.map((x) => `<tr><td><b>${esc(x.code)}</b> ${esc(x.title)}</td><td>v${x.current_version}</td><td>${brDate(x.version?.effective_at)}</td><td><button type="button" class="btn small primary" data-qa="abrir-pop" data-id="${x.id}">Ler e aceitar</button></td></tr>`).join('')}</table></div>` : '';
     const ext = r.external.length ? `<h4 class="pane-title">🎓 Meus treinamentos externos e presenciais</h4>
       <div class="table-wrap"><table class="table com-table"><tr><th>Treinamento</th><th>Realizado</th><th>Validade</th><th></th></tr>${r.external.map((x) => `<tr><td>${esc(x.title)}${x.provider ? `<br><small class="muted">${esc(x.provider)}</small>` : ''}</td><td>${brDate(x.done_at)}</td><td>${x.expires_at ? brDate(x.expires_at) : '—'} ${tag(...VALIDITY[x.validity])}</td><td>${x.has_file ? `<a class="btn small" href="/api/qualidade/externos/${x.id}/certificado?view=1" target="_blank" rel="noopener">📎 Certificado</a>` : ''}</td></tr>`).join('')}</table></div>` : '';
-    const hist = r.history.length ? `<h4 class="pane-title">🕘 Meu histórico</h4><div class="table-wrap"><table class="table com-table"><tr><th>Quando</th><th>Material</th><th>Versão</th><th>Resultado</th></tr>${r.history.slice(0, 30).map((h) => `<tr><td><small>${dt(h.completed_at)}</small></td><td>${esc(h.title)}</td><td>v${h.material_version}</td><td>${h.passed ? tag('ok', h.score != null ? `Concluído · nota ${h.score}%` : 'Concluído') : tag('bad', `Reprovado · nota ${h.score}%`)}</td></tr>`).join('')}</table></div>` : '';
+    const certSeen = new Set();
+    const hist = r.history.length ? `<h4 class="pane-title">🕘 Meu histórico</h4><div class="table-wrap"><table class="table com-table"><tr><th>Quando</th><th>Material</th><th>Versão</th><th>Resultado</th><th></th></tr>${r.history.slice(0, 30).map((h) => {
+      const cert = h.passed && !certSeen.has(h.material_id) ? (certSeen.add(h.material_id), certLink('material', h.material_id)) : '';
+      return `<tr><td><small>${dt(h.completed_at)}</small></td><td>${esc(h.title)}</td><td>v${h.material_version}</td><td>${h.passed ? tag('ok', h.score != null ? `Concluído · nota ${h.score}%` : 'Concluído') : tag('bad', `Reprovado · nota ${h.score}%`)}</td><td>${cert}</td></tr>`;
+    }).join('')}</table></div>` : '';
+    let notices = [];
+    try { notices = (await api('/api/qualidade/avisos/meus')).list; } catch { /* sem avisos */ }
+    const avisos = notices.length ? `<details><summary>🔔 Meus avisos (${notices.length})</summary><ul style="margin:6px 0 0 18px;padding:0">${notices.slice(0, 15).map((n) => `<li><small class="muted">${dt(n.created_at)}</small> — ${esc(n.body)}</li>`).join('')}</ul></details>` : '';
     el('qualMine').innerHTML = `<p class="muted small-note">${p.linked ? `Seu cadastro no RH: ${esc(p.department_names.join(', ') || 'sem setor')}${p.role_title ? ` · cargo ${esc(p.role_title)}` : ''}${p.admission_date ? ` · admissão ${brDate(p.admission_date)} (os prazos contam dela)` : ''}.` : `Setores: ${esc(p.department_names.join(', ') || 'nenhum')}. Seu usuário não está ligado a um colaborador do RH: os prazos contam da criação de cada trilha.`}
       ${r.late ? ` ${tag('bad', `${r.late} trilha(s) obrigatória(s) atrasada(s)`)}` : ''}</p>
-      <div id="qualMineView"></div>${pops}
+      ${avisos}<div id="qualMineView"></div>${pops}
       <h4 class="pane-title">🧭 Minhas trilhas</h4>${tracks}${ext}${hist}`;
   }
 
@@ -117,7 +128,7 @@
       qx.materials = list;
       const man = qx.meta.can_manage;
       $('#qualMatT').innerHTML = list.length ? `<tr><th>Material</th><th>Tipo</th><th>Setor / cargo</th><th>Versão</th><th>Revisão</th><th></th></tr>${list.map((m) => `<tr>
-        <td><b>${esc(m.title)}</b>${m.questions ? ` <small class="muted">· questionário (${m.questions}, mín. ${m.min_score}%)</small>` : ''}</td><td><small>${esc(m.kind_label)}</small></td>
+        <td><b>${esc(m.title)}</b>${m.questions ? ` <small class="muted">· questionário (${m.questions}, mín. ${m.min_score}%)</small>` : ''}${m.hours != null ? ` <small class="muted">· ${hoursTxt(m.hours)}</small>` : ''}</td><td><small>${esc(m.kind_label)}</small></td>
         <td><small>${esc(m.department_name || 'Todos')}${m.role_title ? ` · ${esc(m.role_title)}` : ''}</small></td><td>v${m.version}</td><td><small>${brDate(m.revised_at)}</small></td>
         <td class="row wrap" style="gap:4px">${m.status === 'ativo' ? `<button type="button" class="btn small" data-qa="abrir-mat" data-id="${m.id}">Abrir</button>` : ''}${man ? (m.status === 'ativo' ? `<button type="button" class="btn small" data-qa="editar-mat" data-id="${m.id}">✏️ Editar</button><button type="button" class="btn small" data-qa="arquivar-mat" data-id="${m.id}">🗄️ Arquivar</button>` : `<button type="button" class="btn small" data-qa="reativar-mat" data-id="${m.id}">Reativar</button>`) : ''}</td></tr>`).join('')}`
         : '<tr><td class="muted">Nenhum material cadastrado. A equipe cadastra os materiais (nada vem pronto).</td></tr>';
@@ -134,6 +145,7 @@
         <label>Setor <select name="department_id">${deps(m?.department_id)}</select></label>
         <label>Cargo <input name="role_title" list="qualRoles" maxlength="120" value="${esc(m?.role_title || '')}" placeholder="todos" />${roles}</label>
         <label>Data de revisão <input type="date" name="revised_at" value="${esc(m?.revised_at || qx.meta.today)}" /></label>
+        <label>Carga horária (h) <input name="hours" inputmode="decimal" value="${m?.hours != null ? String(m.hours).replace('.', ',') : ''}" placeholder="opcional" style="width:90px" title="Vai no certificado. Vazio = não informada" /></label>
       </div>
       <label>Conteúdo (texto) ou descrição <textarea name="body" rows="5" style="width:100%">${esc(m?.body || '')}</textarea></label>
       <div class="rep-filters">
@@ -166,7 +178,7 @@
         <div class="row wrap" style="justify-content:space-between;gap:6px"><span><b>${esc(t.name)}</b> ${t.mandatory ? tag('info', 'Obrigatória') : tag('off', 'Opcional')} <small class="muted">${esc(t.department_name || 'Todos os setores')}${t.role_title ? ` · cargo ${esc(t.role_title)}` : ''}${t.deadline_days ? ` · prazo ${t.deadline_days} dia(s)` : ' · sem prazo'}</small></span>
           <span><small>${t.people_done} de ${t.people_total} concluíram${t.people_late ? ` · ${tag('bad', `${t.people_late} atrasado(s)`)}` : ''}</small> ${man ? `<button type="button" class="btn small" data-qa="editar-trl" data-id="${t.id}">✏️</button> <button type="button" class="btn small" data-qa="arquivar-trl" data-id="${t.id}">🗄️</button>` : ''}</span></div>
         <small class="muted">${t.materials.length ? t.materials.map((m, i) => `${i + 1}. ${esc(m.title)}${m.status !== 'ativo' ? ' (arquivado)' : ''}`).join(' → ') : 'Nenhum material'}</small>
-        ${t.people.length ? `<details><summary>Pessoas (${t.people.length})</summary><div class="table-wrap"><table class="table com-table"><tr><th>Pessoa</th><th>Progresso</th><th>Prazo</th><th>Situação</th></tr>${t.people.map((p) => `<tr><td>${esc(p.name)}</td><td>${bar(p.pct)}</td><td>${p.due ? brDate(p.due) : '—'}</td><td>${tag(TRACK_KIND[p.status], p.status_label)}</td></tr>`).join('')}</table></div></details>` : ''}
+        ${t.people.length ? `<details><summary>Pessoas (${t.people.length})</summary><div class="table-wrap"><table class="table com-table"><tr><th>Pessoa</th><th>Progresso</th><th>Prazo</th><th>Situação</th></tr>${t.people.map((p) => `<tr><td>${esc(p.name)}</td><td>${bar(p.pct)}</td><td>${p.due ? brDate(p.due) : '—'}</td><td>${tag(TRACK_KIND[p.status], p.status_label)}${p.status === 'concluida' && man ? ` ${certLink('trilha', t.id, p.user_id)}` : ''}</td></tr>`).join('')}</table></div></details>` : ''}
       </div>`).join('') : '<p class="muted">Nenhuma trilha cadastrada.</p>';
     } catch (err) { el('qualTrlList').innerHTML = `<p>${esc(err.message)}</p>`; }
   }
@@ -182,6 +194,7 @@
         <label>Cargo <input name="role_title" list="qualRoles2" maxlength="120" value="${esc(t?.role_title || '')}" placeholder="todos" /><datalist id="qualRoles2">${qx.meta.role_titles.map((r) => `<option value="${esc(r)}">`).join('')}</datalist></label>
         <label><input type="checkbox" name="mandatory" ${!t || t.mandatory ? 'checked' : ''} /> Obrigatória</label>
         <label>Prazo (dias) <input type="number" name="deadline_days" min="1" max="730" value="${t?.deadline_days ?? ''}" style="width:90px" /></label>
+        <label>Carga horária (h) <input name="hours" inputmode="decimal" value="${t?.hours != null ? String(t.hours).replace('.', ',') : ''}" placeholder="opcional" style="width:90px" title="Vai no certificado da trilha. Vazio = não informada" /></label>
       </div>
       <label>Descrição <textarea name="description" rows="2" style="width:100%">${esc(t?.description || '')}</textarea></label>
       <p class="muted small-note">Marque os materiais e informe a ordem (1, 2, 3…).</p>
@@ -207,6 +220,9 @@
         <label>Material <select id="qualRfM">${listOpt(mats, g.material_id, 'Todos', (m) => m.title)}</select></label>
       </div>
       <div class="table-wrap"><table class="table com-table" id="qualRegT"><tr><td class="muted">Carregando…</td></tr></table></div>
+      <h4 class="pane-title" style="margin-top:16px">🎓 Verificar certificado</h4>
+      <form id="qualVerF" class="rep-filters" novalidate><label>Código de verificação <input name="code" maxlength="24" placeholder="1A2B-3C4D-5E6F-7A8B" style="font-family:monospace" /></label><button class="btn small">Verificar</button></form>
+      <div id="qualVerOut"></div>
       <p class="muted small-note">Cada pessoa conclui por si mesma ("li e entendi" e, se houver, o questionário). Tentativas reprovadas também ficam registradas. Nada é apagado.</p>`;
     $('#qualEfV').onchange = () => { f.validity = $('#qualEfV').value; loadExternal(); };
     $('#qualEfQ').onchange = () => { f.q = $('#qualEfQ').value.trim(); loadExternal(); };
@@ -230,7 +246,7 @@
     try {
       const { list } = await api(`/api/qualidade/registros?${qs(qx.regFilter)}`);
       $('#qualRegT').innerHTML = list.length ? `<tr><th>Quando</th><th>Pessoa</th><th>Material</th><th>Versão</th><th>Resultado</th></tr>${list.slice(0, 300).map((c) => `<tr><td><small>${dt(c.completed_at)}</small></td><td>${esc(c.user_name || '?')}</td><td>${esc(c.material_title)}</td><td>v${c.material_version}${c.outdated ? ` <small class="muted">(atual v${c.material_current_version})</small>` : ''}</td>
-        <td>${c.passed ? tag('ok', c.score != null ? `Concluído · ${c.score}%` : 'Li e entendi') : tag('bad', `Reprovado · ${c.score}%`)}</td></tr>`).join('')}`
+        <td>${c.passed ? tag('ok', c.score != null ? `Concluído · ${c.score}%` : 'Li e entendi') : tag('bad', `Reprovado · ${c.score}%`)}${c.passed && qx.meta.can_manage ? ` ${certLink('material', c.material_id, c.user_id)}` : ''}</td></tr>`).join('')}`
         : '<tr><td class="muted">Nenhuma conclusão neste filtro.</td></tr>';
     } catch (err) { $('#qualRegT').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
   }
@@ -374,7 +390,31 @@
       <h4 class="pane-title">Treinamentos vencidos ou vencendo em 30 dias</h4>
       ${r.vencendo.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Pessoa</th><th>Treinamento</th><th>Validade</th></tr>${r.vencendo.map((x) => `<tr><td>${esc(x.person_name)}</td><td>${esc(x.title)}</td><td>${brDate(x.expires_at)} ${tag(...VALIDITY[x.validity])}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhum.</p>'}
       <h4 class="pane-title">Não conformidades atrasadas</h4>
-      ${r.nc_atrasadas_lista.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Código</th><th>Título</th><th>Responsável</th><th>Prazo</th></tr>${r.nc_atrasadas_lista.map((n) => `<tr><td>${esc(n.code)}</td><td>${esc(n.title)}</td><td>${esc(n.responsible_name || '—')}</td><td>${brDate(n.due_date)}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhuma.</p>'}`;
+      ${r.nc_atrasadas_lista.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Código</th><th>Título</th><th>Responsável</th><th>Prazo</th></tr>${r.nc_atrasadas_lista.map((n) => `<tr><td>${esc(n.code)}</td><td>${esc(n.title)}</td><td>${esc(n.responsible_name || '—')}</td><td>${brDate(n.due_date)}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhuma.</p>'}
+      ${qx.meta.can_manage ? '<div id="qualAvisos"></div>' : ''}`;
+    if (qx.meta.can_manage) renderNotices();
+  }
+
+  // ======================================================== AVISO ATIVO (quem gerencia)
+  const NSTATUS = { registrado: ['ok', 'Registrado'], enviado: ['ok', 'Enviado'], enviando: ['info', 'Enviando'], falhou: ['bad', 'Falhou'], pulado: ['off', 'Pulado'] };
+  const CHANNEL = { app: 'Interno', whatsapp: 'WhatsApp', email: 'E-mail' };
+  async function renderNotices() {
+    const box = $('#qualAvisos'); if (!box) return;
+    let r;
+    try { r = await api('/api/qualidade/avisos'); } catch (err) { box.innerHTML = `<p>${esc(err.message)}</p>`; return; }
+    const s = r.settings; const h = r.business_hours;
+    box.innerHTML = `<h4 class="pane-title">🔔 Avisos ativos</h4>
+      <form id="qualAvF" class="pt-new" novalidate>
+        <label style="display:block"><input type="checkbox" name="enabled" ${s.enabled ? 'checked' : ''} /> <b>Ligar o aviso ativo</b> (desligado por padrão)</label>
+        <p class="muted small-note">Avisa cada pessoa: treinamento vencendo (30 e 7 dias e no dia), treinamento vencido, trilha obrigatória atrasada, POP com versão nova para aceitar e não conformidade atrasada (para o responsável). Vai como notificação interna (em "Minhas trilhas") e no celular/computador de quem ativou as notificações. Cada caso é avisado uma vez. Só de ${h.start}h às ${h.end}h, de segunda a sexta (Cuiabá). A mensagem leva só o nome do treinamento e a data.</p>
+        <label style="display:block"><input type="checkbox" name="resumo" ${s.resumo ? 'checked' : ''} /> Resumo diário para quem tem "Qualidade: gerenciar"</label>
+        <label style="display:block"><input type="checkbox" name="whatsapp" ${s.whatsapp ? 'checked' : ''} /> Também por WhatsApp ${r.whatsapp_conectado ? tag('ok', 'WhatsApp conectado') : tag('bad', 'WhatsApp desconectado: não envia')}</label>
+        <p class="muted small-note">Para o WhatsApp cadastrado no RH (colaborador ligado ao usuário, que aceita avisos). Sem número ou sem WhatsApp conectado, nada é enviado.</p>
+        <label style="display:block"><input type="checkbox" name="email" ${s.email ? 'checked' : ''} /> Também por e-mail ${r.email_configurado ? tag('ok', 'E-mail configurado') : tag('bad', 'E-mail não configurado (Ajustes › Portal do site): não envia')}</label>
+        <p class="muted small-note">Para o e-mail cadastrado no RH.</p>
+        <p><button class="btn primary">💾 Salvar avisos</button> <button type="button" class="btn" data-qa="rodar-avisos">▶️ Verificar agora</button> ${r.em_horario ? '' : '<small class="muted">(fora do horário comercial: a verificação espera)</small>'}</p>
+      </form>
+      ${r.recent.length ? `<details><summary>Registro dos avisos (${r.recent.length})</summary><div class="table-wrap"><table class="table com-table"><tr><th>Quando</th><th>Pessoa</th><th>Aviso</th><th>Canal</th><th>Situação</th></tr>${r.recent.map((n) => `<tr><td><small>${dt(n.created_at)}</small></td><td>${esc(n.user_name || '?')}</td><td>${esc(n.kind_label)}</td><td>${CHANNEL[n.channel] || esc(n.channel)}${n.channel === 'app' && n.pushed ? ' <small class="muted">+ push</small>' : ''}</td><td>${tag(...(NSTATUS[n.status] || ['off', n.status]))}${n.error ? ` <small class="muted">${esc(n.error)}</small>` : ''}</td></tr>`).join('')}</table></div></details>` : '<p class="muted small-note">Nenhum aviso enviado ainda.</p>'}`;
   }
 
   // ======================================================== EVENTOS
@@ -406,6 +446,12 @@
     if (a === 'versao-pop') return popForm($('#qualPopSub'), { id, version: true });
     if (a === 'editar-pop') return popForm($('#qualPopSub'), { id, title: b.dataset.title, code: b.dataset.code, dep: b.dataset.dep });
     if (a === 'arquivar-pop') { if (!confirm('Arquivar este POP? Ele deixa de pedir aceite (versões e aceites ficam guardados).')) return; return act(() => api(`/api/qualidade/pops/${id}/arquivar`, { method: 'POST', body: {} }), 'POP arquivado', renderPops); }
+    if (a === 'rodar-avisos') {
+      return act(() => api('/api/qualidade/avisos/rodar', { method: 'POST', body: {} }), null, (r) => {
+        toast(r.skipped === 'horario' ? 'Fora do horário comercial: os avisos esperam' : r.skipped === 'desligado' ? 'O aviso ativo está desligado' : r.skipped ? 'Verificação já em andamento' : `Avisos: ${r.app} interno(s), ${r.whatsapp} WhatsApp, ${r.email} e-mail`);
+        return renderNotices();
+      });
+    }
     if (a === 'nova-nc') return ncNewForm();
     if (a === 'tarefa-nc') return act(() => api(`/api/qualidade/ncs/${id}/tarefa`, { method: 'POST', body: {} }), 'Tarefa criada em 📋 Tarefas', () => { loadNcs(); return showNc(id); });
     if (a === 'cancelar-nc') { const reason = prompt('Motivo do cancelamento (o registro fica guardado):'); if (!reason) return; return act(() => api(`/api/qualidade/ncs/${id}/cancelar`, { method: 'POST', body: { reason } }), 'Não conformidade cancelada', () => { loadNcs(); return showNc(id); }); }
@@ -420,6 +466,20 @@
   $('#qualDlg').addEventListener('submit', async (ev) => {
     const f = ev.target; ev.preventDefault();
     const id = f.dataset.id;
+    if (f.id === 'qualAvF') {
+      const body = Object.fromEntries(['enabled', 'resumo', 'whatsapp', 'email'].map((k) => [k, f.elements[k].checked]));
+      return act(() => api('/api/qualidade/avisos', { method: 'PUT', body }), 'Avisos salvos', renderNotices);
+    }
+    if (f.id === 'qualVerF') {
+      const out = $('#qualVerOut');
+      try {
+        const r = await api(`/api/qualidade/verificar-certificado/${encodeURIComponent(f.elements.code.value.trim())}`);
+        const c = r.certificate;
+        out.innerHTML = r.valid ? `<p>${tag('ok', '✅ Certificado válido')} <b>${esc(c.person_name)}</b> · ${esc(c.kind_label)} "${esc(c.title)}" · concluído em ${brDate(c.completed_date)}${c.hours != null ? ` · ${hoursTxt(c.hours)}` : ''} · ${esc(c.version_label || '')}${c.entity_razao ? ` · ${esc(c.entity_razao)}${c.entity_cnpj ? ` (CNPJ ${esc(c.entity_cnpj)})` : ''}` : ''}</p>`
+          : `<p>${tag('bad', '❌ Não confere')} ${esc(r.message)}</p>`;
+      } catch (err) { out.innerHTML = `<p>${tag('bad', err.message)}</p>`; }
+      return;
+    }
     if (f.id === 'qualDoneF') {
       const n = Number(f.dataset.n);
       const answers = [];

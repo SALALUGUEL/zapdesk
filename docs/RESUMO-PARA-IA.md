@@ -418,6 +418,10 @@ Cada licenciado/franqueado ganha uma **empresa própria e isolada** no modelo de
 
 Bens não veiculares (equipamentos, móveis, informática, imóveis/benfeitorias, ferramentas) com código PAT-00001 por empresa, CNPJ dono, unidade, responsável e anexos cifrados; depreciação linear mensal (vida útil e residual por bem, padrão por categoria; taxas da IN RFB 1.700/2017 só como referência, P-18) com tabela mês a mês e lançamentos de depreciação criados como **rascunho** na Contabilidade só quando uma pessoa clica (idempotente por bem/mês); baixa/venda com ganho/perda de capital, sem apagar; transferência com termo de responsabilidade; inventário por unidade e etiquetas com QR; "Patrimônio: ver/gerenciar" (gerenciar só de pessoas; o Lion só consulta). Detalhes em docs/PATRIMONIO.md.
 
+### 4.8.13 Marketing (📣 Marketing)
+
+Campanhas (canal, período, investido informado, código, link com UTM e `?cupom=` para copiar), cupons (% ou valor, validade, limite, categorias; uso registrado e desconto só SUGERIDO, a equipe aplica onde couber) e origem dos leads (automática pelo endereço da página do chat/formulários do site e pelo código na 1ª mensagem do WhatsApp, ou marcada pela equipe), com relatório de leads, pedidos, contratos e receita por origem/campanha e custo por lead = investido ÷ leads; `marketing.ver/gerenciar` (gerenciar só pessoas), Lion só consulta. Detalhes em `docs/MARKETING.md`.
+
 ### 4.9 Automações (🔔 Ajustes › Avisos automáticos)
 
 - **Regras gerais:**

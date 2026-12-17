@@ -22,6 +22,11 @@
 //    Todo usuário logado vê os materiais ativos, as próprias trilhas e registros, conclui os próprios treinamentos
 //    e aceita os POPs. O Lion só CONSULTA (lista de materiais e contadores); nunca conclui, aceita nem altera.
 //  Nada é apagado: material, trilha, registro externo e POP são ARQUIVADOS; não conformidade é cancelada.
+//  AVISO ATIVO (066, qa_notices): treinamento vencendo/vencido, trilha atrasada, POP pendente e NC atrasada, mais resumo
+//    diário para quem gerencia. Desligado por padrão; notificação interna/Web Push e, à parte, WhatsApp/e-mail. Uma vez
+//    por caso e canal, só em horário comercial de Cuiabá, nunca "enviado" sem canal configurado.
+//  CERTIFICADO (066, qa_certificates): material concluído ou trilha completa, página imprimível com código de
+//    verificação (hash); só a própria pessoa ou quem gerencia emite.
 // Documentação: docs/QUALIDADE.md
 // ---------------------------------------------------------------------------
 import express from 'express';
@@ -31,11 +36,13 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, DATA_DIR } from './db.js';
 import { migration } from './core/migrate.js';
-import { audit, companyOf } from './core/tenancy.js';
-import { isoDate, ValidationError } from './core/validate.js';
+import { audit, companyOf, companySetting, setCompanySetting } from './core/tenancy.js';
+import { isoDate, isEmail, normPhone, ValidationError } from './core/validate.js';
 import { PermissionError, can } from './core/permissions.js';
 import { encrypt, decrypt, sniffMime } from './crm/documents.js';
 import { createTask } from './tarefas.js';
+import { getSender as getWhatsappSender } from './avisos.js';
+import { mailConfigured, sendMail } from './core/mailer.js';
 
 migration('061_qualidade_treinamento', (d) => {
   d.exec(`
@@ -178,6 +185,46 @@ migration('061_qualidade_treinamento', (d) => {
   CREATE INDEX IF NOT EXISTS idx_qa_nc_events ON qa_nc_events(nc_id);`);
 });
 
+// Aviso ativo (notificação interna/Web Push, WhatsApp e e-mail opcionais) e certificado dos treinamentos internos.
+migration('066_qualidade_avisos', (d) => {
+  const hasCol = (t, c) => d.prepare(`PRAGMA table_info(${t})`).all().some((x) => x.name === c);
+  if (!hasCol('qa_materials', 'hours')) d.exec('ALTER TABLE qa_materials ADD COLUMN hours REAL');   // carga horária (opcional)
+  if (!hasCol('qa_tracks', 'hours')) d.exec('ALTER TABLE qa_tracks ADD COLUMN hours REAL');         // carga horária (opcional)
+  d.exec(`
+  CREATE TABLE IF NOT EXISTS qa_notices (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,                   -- quem recebe
+    kind TEXT NOT NULL,                         -- treinamento_vence_30 | _7 | _hoje | treinamento_vencido | trilha_atrasada | pop_pendente | nc_atrasada | resumo_diario
+    ref TEXT NOT NULL,                          -- o caso (ex.: ext:12:2027-01-15): impede avisar de novo
+    channel TEXT NOT NULL,                      -- app (notificação interna + Web Push) | whatsapp | email
+    title TEXT, body TEXT,
+    status TEXT NOT NULL DEFAULT 'enviando',    -- enviando | enviado | registrado | falhou | pulado
+    pushed INTEGER NOT NULL DEFAULT 0,          -- app: 1 = foi para o Web Push de algum aparelho da pessoa
+    error TEXT,
+    created_at INTEGER NOT NULL, sent_at INTEGER,
+    UNIQUE (company_id, user_id, kind, ref, channel)
+  );
+  CREATE INDEX IF NOT EXISTS idx_qa_notices_user ON qa_notices(company_id, user_id, channel, id);
+  CREATE TABLE IF NOT EXISTS qa_certificates (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    code TEXT NOT NULL UNIQUE,                  -- código de verificação (início do hash, em grupos)
+    hash TEXT NOT NULL,                         -- sha256 dos dados do certificado + salt
+    salt TEXT NOT NULL,
+    user_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,                         -- material | trilha
+    ref_id INTEGER NOT NULL,                    -- qa_materials.id ou qa_tracks.id
+    version_key TEXT NOT NULL,                  -- versão concluída (material) ou assinatura das versões (trilha)
+    version_label TEXT,
+    person_name TEXT NOT NULL, title TEXT NOT NULL, hours REAL,
+    completed_at INTEGER NOT NULL,
+    entity_razao TEXT, entity_cnpj TEXT,
+    issued_by INTEGER, issued_at INTEGER NOT NULL,
+    UNIQUE (company_id, user_id, kind, ref_id, version_key)
+  );`);
+});
+
 // ========================================================================== CONSTANTES
 export const KINDS = { texto: 'Texto', link: 'Link', arquivo: 'Arquivo (PDF ou vídeo curto)' };
 export const MODALITIES = { presencial: 'Presencial', externo: 'Externo (outra instituição)', online: 'On-line (fora do sistema)' };
@@ -295,6 +342,13 @@ function parseQuiz(v) {
     return { q, options, answer };
   });
 }
+/** Carga horária opcional (horas, aceita vírgula). Vazio = não informada. */
+function cleanHours(v) {
+  if (v === '' || v == null) return null;
+  const h = Number(String(v).replace(',', '.'));
+  if (!Number.isFinite(h) || h <= 0 || h > 2000) throw fail('CARGA', 'Carga horária inválida (em horas, ex.: 2 ou 1,5)');
+  return Math.round(h * 100) / 100;
+}
 function cleanDept(v) {
   if (v === '' || v == null) return null;
   const id = Number(v);
@@ -322,7 +376,7 @@ function matShape(m, actor) {
     id: m.id, title: m.title, kind: m.kind, kind_label: KINDS[m.kind], body: m.body, url: m.url,
     has_file: !!m.file, file_name: m.file_name, mime: m.mime, size: m.size, is_video: VIDEO_MIMES.includes(m.mime),
     department_id: m.department_id, department_name: deptName(m.department_id), role_title: m.role_title,
-    version: m.version, revised_at: m.revised_at, status: m.status, min_score: m.min_score,
+    version: m.version, revised_at: m.revised_at, status: m.status, min_score: m.min_score, hours: m.hours ?? null,
     questions: quiz ? quiz.length : 0,
     quiz: quiz ? quiz.map((x) => (full ? x : { q: x.q, options: x.options })) : null,
     created_at: m.created_at, updated_at: m.updated_at,
@@ -342,6 +396,7 @@ function cleanMaterial(b, cur = {}) {
   if (b.url !== undefined) v.url = cleanUrl(b.url);
   if (b.department_id !== undefined) v.department_id = cleanDept(b.department_id);
   if (b.role_title !== undefined) v.role_title = txt(b.role_title, 120);
+  if (b.hours !== undefined) v.hours = cleanHours(b.hours); // carga horária não muda a versão
   if (b.quiz !== undefined) v.quiz = parseQuiz(b.quiz);
   if (b.min_score !== undefined) v.min_score = b.min_score === '' || b.min_score == null ? null : Number(b.min_score);
   if (v.quiz !== undefined) v.quiz = v.quiz ? JSON.stringify(v.quiz) : null;
@@ -471,6 +526,7 @@ function cleanTrack(cid, b, cur = {}) {
   if (b.description !== undefined) v.description = longTxt(b.description, 3000);
   if (b.department_id !== undefined) v.department_id = cleanDept(b.department_id);
   if (b.role_title !== undefined) v.role_title = txt(b.role_title, 120);
+  if (b.hours !== undefined) v.hours = cleanHours(b.hours);
   if (b.mandatory !== undefined || !cur.id) v.mandatory = b.mandatory === undefined ? 1 : truthy(b.mandatory) ? 1 : 0;
   if (b.deadline_days !== undefined) {
     v.deadline_days = b.deadline_days === '' || b.deadline_days == null ? null : Number(b.deadline_days);
@@ -518,7 +574,7 @@ export function trackProgress(cid, t, p, doneMap, day = today()) {
 }
 const trackShape = (t) => ({
   id: t.id, name: t.name, description: t.description, department_id: t.department_id, department_name: deptName(t.department_id), role_title: t.role_title,
-  mandatory: !!t.mandatory, deadline_days: t.deadline_days, items: json(t.items, []), status: t.status, created_at: t.created_at, updated_at: t.updated_at,
+  mandatory: !!t.mandatory, deadline_days: t.deadline_days, hours: t.hours ?? null, items: json(t.items, []), status: t.status, created_at: t.created_at, updated_at: t.updated_at,
 });
 /** Trilhas que valem para a pessoa, com o progresso. */
 function tracksFor(cid, p, day = today()) {
@@ -1056,8 +1112,361 @@ export function meta(cid, actor) {
   };
 }
 
+// ========================================================================== AVISO ATIVO
+// Treinamento externo vencendo (30 e 7 dias e no dia) e vencido, trilha obrigatória atrasada, POP com versão nova
+// pendente de aceite e não conformidade atrasada (para o responsável), mais um RESUMO DIÁRIO para quem tem
+// "Qualidade: gerenciar". Tudo DESLIGADO por padrão: quem gerencia liga em 🏅 Qualidade › Indicadores › Avisos.
+// Canais: notificação interna (fica em "Minhas trilhas" e vai para o Web Push dos aparelhos inscritos), e, se ligados
+// à parte, WhatsApp (o mesmo envio dos avisos automáticos) e e-mail (SMTP de Ajustes). Cada caso é avisado UMA vez
+// por canal (qa_notices, UNIQUE). Só roda em horário comercial de Cuiabá. Canal não configurado = nada é gravado
+// como enviado (o caso fica para a próxima rodada). A mensagem leva só o nome do treinamento/trilha/POP (ou o código
+// da NC) e a data.
+export const NOTICE_KEY = 'qualidade_avisos';
+export const NOTICE_KINDS = {
+  treinamento_vence_30: 'Treinamento vencendo (até 30 dias)',
+  treinamento_vence_7: 'Treinamento vencendo (até 7 dias)',
+  treinamento_vence_hoje: 'Treinamento vence hoje',
+  treinamento_vencido: 'Treinamento vencido',
+  trilha_atrasada: 'Trilha obrigatória atrasada',
+  pop_pendente: 'POP aguardando aceite',
+  nc_atrasada: 'Não conformidade atrasada',
+  resumo_diario: 'Resumo diário (gestores)',
+};
+export const BUSINESS_HOURS = { start: 8, end: 18, days: [1, 2, 3, 4, 5] }; // seg a sex, 8h às 18h (Cuiabá, UTC−4)
+const EXPIRED_NOTICE_DAYS = 30; // "vencido" só é avisado até 30 dias depois do vencimento (os antigos ficam no resumo)
+const NOTICE_DEFAULTS = { enabled: false, resumo: true, whatsapp: false, email: false };
+
+/** Horário comercial de Cuiabá (UTC−4, sem horário de verão). */
+export function isBusinessHours(t = Date.now()) {
+  const d = new Date(t - 4 * 3600 * 1000);
+  const h = d.getUTCHours();
+  return BUSINESS_HOURS.days.includes(d.getUTCDay()) && h >= BUSINESS_HOURS.start && h < BUSINESS_HOURS.end;
+}
+
+// Canais. Padrão: Web Push do sistema (src/push.js, carregado só quando há aparelho inscrito), o WhatsApp dos avisos
+// automáticos (src/avisos.js › getSender, ligado pelo servidor) e o SMTP de src/core/mailer.js. Os testes trocam por falsos.
+const defaultChannels = {
+  push: async (userIds, payload) => { const m = await import('./push.js'); return m.notifyUsers(userIds, payload); },
+  pushReady: (userId) => has('push_subscriptions') && !!db.prepare('SELECT 1 FROM push_subscriptions WHERE user_id = ? LIMIT 1').get(userId),
+  whatsapp: () => getWhatsappSender(),
+  mailReady: () => mailConfigured(),
+  mail: (msg) => sendMail(msg),
+};
+let channels = { ...defaultChannels };
+let noticeOpts = { delayMs: 3000, maxWhatsappPerRun: 20 };
+/** Testes: troca os canais (push, pushReady, whatsapp, mailReady, mail) e o ritmo. Sem argumento volta ao padrão. */
+export function _setNoticeChannels(c = null, o = {}) { channels = c ? { ...defaultChannels, ...c } : { ...defaultChannels }; noticeOpts = { delayMs: 3000, maxWhatsappPerRun: 20, ...o }; }
+
+export function noticeSettings(cid) {
+  const s = { ...NOTICE_DEFAULTS, ...json(companySetting(cid, NOTICE_KEY, null), {}) };
+  return { enabled: !!s.enabled, resumo: !!s.resumo, whatsapp: !!s.whatsapp, email: !!s.email };
+}
+function channelStatus() {
+  const wa = channels.whatsapp();
+  let waOn = false; try { waOn = !!wa && !!wa.connected(); } catch { waOn = false; }
+  let mailOn = false; try { mailOn = !!channels.mailReady(); } catch { mailOn = false; }
+  return { whatsapp_conectado: waOn, email_configurado: mailOn };
+}
+/** Ajustes do aviso ativo (quem gerencia). */
+export function noticeAdmin(cid, actor) {
+  manager(actor);
+  const recent = db.prepare(`SELECT n.id, n.user_id, us.name AS user_name, n.kind, n.channel, n.title, n.status, n.pushed, n.error, n.created_at, n.sent_at
+    FROM qa_notices n LEFT JOIN users us ON us.id = n.user_id WHERE n.company_id = ? ORDER BY n.id DESC LIMIT 100`).all(cid)
+    .map((n) => ({ ...n, kind_label: NOTICE_KINDS[n.kind] || n.kind, pushed: !!n.pushed }));
+  return { settings: noticeSettings(cid), ...channelStatus(), business_hours: BUSINESS_HOURS, em_horario: isBusinessHours(), kinds: NOTICE_KINDS, recent };
+}
+export function saveNoticeSettings(cid, actor, b = {}) {
+  const u = manager(actor);
+  const cur = noticeSettings(cid);
+  const next = { ...cur };
+  for (const k of ['enabled', 'resumo', 'whatsapp', 'email']) if (b[k] !== undefined) next[k] = truthy(b[k]);
+  setCompanySetting(cid, NOTICE_KEY, JSON.stringify(next));
+  const changed = Object.keys(next).filter((k) => next[k] !== cur[k]);
+  if (changed.length) audit(cid, who(u), 'qualidade.avisos_ajustados', 'company_setting', NOTICE_KEY, Object.fromEntries(changed.map((k) => [k, next[k]])));
+  return noticeAdmin(cid, actor);
+}
+/** Meus avisos (notificação interna): o que o sistema já avisou para a própria pessoa. */
+export function myNotices(cid, actor, limit = 30) {
+  const u = human(actor);
+  return db.prepare("SELECT id, kind, title, body, created_at FROM qa_notices WHERE company_id = ? AND user_id = ? AND channel = 'app' ORDER BY id DESC LIMIT ?")
+    .all(cid, u.id, Math.min(100, Number(limit) || 30)).map((n) => ({ ...n, kind_label: NOTICE_KINDS[n.kind] || n.kind }));
+}
+
+const daysBetween = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000);
+const userOfEmployee = (cid, employeeId) => (employeeId && has('hr_employees') ? db.prepare("SELECT user_id FROM hr_employees WHERE id = ? AND company_id = ? AND status = 'ativo'").pluck().get(employeeId, cid) || null : null);
+/** Usuários ativos da empresa que têm "Qualidade: gerenciar" (inclui administradores). */
+function managersOf(cid) {
+  return db.prepare('SELECT * FROM users WHERE company_id = ? AND active = 1').all(cid).filter((u) => can({ type: 'user', user: u }, 'qualidade.gerenciar')).map((u) => u.id);
+}
+
+/** Os avisos devidos hoje para cada pessoa (sem olhar o que já foi avisado). */
+export function dueNotices(cid, day = today()) {
+  const out = [];
+  const active = new Set(db.prepare('SELECT id FROM users WHERE company_id = ? AND active = 1').pluck().all(cid));
+  const add = (userId, kind, ref, title, body) => { if (userId && active.has(userId)) out.push({ user_id: userId, kind, ref, title, body }); };
+  // treinamentos externos/presenciais com validade
+  const exp = { vencendo: 0, vencidos: 0 };
+  for (const x of db.prepare("SELECT * FROM qa_external WHERE company_id = ? AND status = 'ativo' AND expires_at IS NOT NULL").all(cid)) {
+    const left = daysBetween(day, x.expires_at);
+    if (left > EXPIRING_DAYS) continue;
+    if (left < 0) exp.vencidos += 1; else exp.vencendo += 1;
+    const uid = x.user_id || userOfEmployee(cid, x.employee_id);
+    const ref = `ext:${x.id}:${x.expires_at}`;
+    const d = brDate(x.expires_at);
+    if (left < 0) { if (-left <= EXPIRED_NOTICE_DAYS) add(uid, 'treinamento_vencido', ref, 'Treinamento vencido', `O treinamento "${x.title}" venceu em ${d}. Providencie a renovação.`); }
+    else if (left === 0) add(uid, 'treinamento_vence_hoje', ref, 'Treinamento vence hoje', `O treinamento "${x.title}" vence hoje (${d}).`);
+    else if (left <= 7) add(uid, 'treinamento_vence_7', ref, 'Treinamento vencendo', `O treinamento "${x.title}" vence em ${d}.`);
+    else add(uid, 'treinamento_vence_30', ref, 'Treinamento vencendo', `O treinamento "${x.title}" vence em ${d}.`);
+  }
+  // trilhas obrigatórias atrasadas e POPs pendentes (por pessoa)
+  let late = 0; let popsPend = 0;
+  for (const p of activeProfiles(cid)) {
+    for (const t of tracksFor(cid, p, day)) {
+      if (!t.mandatory || t.progress.status !== 'atrasada') continue;
+      late += 1;
+      add(p.user_id, 'trilha_atrasada', `trl:${t.id}:${t.progress.due}`, 'Trilha atrasada', `A trilha "${t.name}" está atrasada (prazo ${brDate(t.progress.due)}).`);
+    }
+    for (const x of popsPendingFor(cid, p)) {
+      popsPend += 1;
+      add(p.user_id, 'pop_pendente', `pop:${x.id}:v${x.current_version}`, 'POP aguardando aceite', `O POP "${x.code} ${x.title}" (versão ${x.current_version}, vigência ${brDate(x.version?.effective_at)}) aguarda sua leitura e aceite.`);
+    }
+  }
+  // não conformidades atrasadas: só o código e o prazo (sem a descrição)
+  const ncs = db.prepare(`SELECT id, responsible_id, due_date FROM qa_nonconformities WHERE company_id = ? AND status IN (${NC_OPEN.map(() => '?').join(',')}) AND due_date IS NOT NULL AND due_date < ?`).all(cid, ...NC_OPEN, day);
+  for (const n of ncs) add(n.responsible_id, 'nc_atrasada', `nc:${n.id}:${n.due_date}`, 'Não conformidade atrasada', `A não conformidade ${ncCode(n.id)} sob sua responsabilidade passou do prazo (${brDate(n.due_date)}).`);
+  return { list: out, totals: { treinamentos_vencendo: exp.vencendo, treinamentos_vencidos: exp.vencidos, trilhas_atrasadas: late, pops_pendentes: popsPend, nc_atrasadas: ncs.length } };
+}
+
+const firstName = (cid, userId) => String(userName(userId) || '').split(' ')[0];
+function contactOf(cid, userId) {
+  const e = has('hr_employees') ? db.prepare("SELECT phone, email, notify_tasks FROM hr_employees WHERE company_id = ? AND user_id = ? AND status = 'ativo'").get(cid, userId) : null;
+  return { phone: e && e.notify_tasks ? normPhone(e.phone) : null, email: e?.email && isEmail(e.email) ? String(e.email).trim().toLowerCase() : null };
+}
+const claim = (cid, n, channel) => {
+  const r = db.prepare('INSERT OR IGNORE INTO qa_notices (company_id, user_id, kind, ref, channel, title, body, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(cid, n.user_id, n.kind, n.ref, channel, n.title, n.body, 'enviando', now());
+  return r.changes ? Number(r.lastInsertRowid) : null;
+};
+const mark = (id, status, extra = {}) => db.prepare('UPDATE qa_notices SET status = ?, error = ?, pushed = ?, sent_at = ? WHERE id = ?')
+  .run(status, extra.error ? String(extra.error).slice(0, 200) : null, extra.pushed ? 1 : 0, ['enviado', 'registrado'].includes(status) ? now() : null, id);
+const sleep = (ms) => (ms > 0 ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve());
+
+let running = false;
+/**
+ * Uma rodada do aviso ativo para uma empresa (ou todas com o aviso ligado). Só em horário comercial (force: ignora o
+ * horário — uso dos testes). Devolve o que fez por canal. Nunca grava "enviado" num canal que não está configurado.
+ */
+export async function runQualityNotices({ cid = null, t = Date.now(), force = false } = {}) {
+  if (!force && !isBusinessHours(t)) return { skipped: 'horario' };
+  if (running) return { skipped: 'ocupado' };
+  running = true;
+  const res = { app: 0, push: 0, whatsapp: 0, email: 0, falhas: 0, sem_canal: { whatsapp: 0, email: 0 } };
+  try {
+    const ids = cid ? [cid] : db.prepare('SELECT company_id FROM company_settings WHERE key = ?').pluck().all(NOTICE_KEY);
+    for (const c of ids) {
+      const s = noticeSettings(c);
+      if (!s.enabled) { if (cid) return { skipped: 'desligado' }; continue; }
+      const day = today(t);
+      const { list, totals } = dueNotices(c, day);
+      if (s.resumo) {
+        const parts = [
+          totals.treinamentos_vencendo && `${totals.treinamentos_vencendo} treinamento(s) vencendo em até ${EXPIRING_DAYS} dias`,
+          totals.treinamentos_vencidos && `${totals.treinamentos_vencidos} vencido(s)`,
+          totals.trilhas_atrasadas && `${totals.trilhas_atrasadas} trilha(s) obrigatória(s) atrasada(s)`,
+          totals.pops_pendentes && `${totals.pops_pendentes} aceite(s) de POP pendente(s)`,
+          totals.nc_atrasadas && `${totals.nc_atrasadas} não conformidade(s) atrasada(s)`,
+        ].filter(Boolean);
+        if (parts.length) for (const m of managersOf(c)) list.push({ user_id: m, kind: 'resumo_diario', ref: `resumo:${day}`, title: 'Resumo da Qualidade', body: `Hoje (${brDate(day)}): ${parts.join(' · ')}.` });
+      }
+      const wa = s.whatsapp ? channels.whatsapp() : null;
+      let waOn = false; try { waOn = !!wa && !!wa.connected(); } catch { waOn = false; }
+      let mailOn = false; if (s.email) { try { mailOn = !!channels.mailReady(); } catch { mailOn = false; } }
+      let waSent = 0;
+      for (const n of list) {
+        // 1) notificação interna (sempre que o aviso está ligado) + Web Push se a pessoa tem aparelho inscrito
+        const appId = claim(c, n, 'app');
+        if (appId) {
+          let pushed = false;
+          try {
+            if (channels.pushReady(n.user_id)) { await channels.push([n.user_id], { title: `🏅 ${n.title}`, body: n.body.slice(0, 180), qualidade: true }); pushed = true; }
+          } catch (err) { console.error('Qualidade — Web Push:', err.message); }
+          mark(appId, 'registrado', { pushed });
+          res.app += 1; if (pushed) res.push += 1;
+        }
+        // 2) WhatsApp (opcional)
+        if (s.whatsapp) {
+          const phone = contactOf(c, n.user_id).phone;
+          if (!waOn || !phone) res.sem_canal.whatsapp += 1;
+          else if (waSent < noticeOpts.maxWhatsappPerRun) {
+            const id = claim(c, n, 'whatsapp');
+            if (id) {
+              try {
+                const jid = await wa.check(phone);
+                if (!jid) mark(id, 'pulado', { error: 'número sem WhatsApp' });
+                else if (wa.optedOut?.(jid)) mark(id, 'pulado', { error: 'pediu para não receber mensagens' });
+                else {
+                  if (waSent) await sleep(noticeOpts.delayMs);
+                  await wa.send(jid, `🏅 Olá, ${firstName(c, n.user_id)}! ${n.body}\nAbra o sistema em 🏅 Qualidade para ver.`);
+                  mark(id, 'enviado'); res.whatsapp += 1; waSent += 1;
+                }
+              } catch (err) { mark(id, 'falhou', { error: err.message || err }); res.falhas += 1; }
+            }
+          }
+        }
+        // 3) e-mail (opcional)
+        if (s.email) {
+          const email = contactOf(c, n.user_id).email;
+          if (!mailOn || !email) res.sem_canal.email += 1;
+          else {
+            const id = claim(c, n, 'email');
+            if (id) {
+              try {
+                await channels.mail({ to: email, subject: `Qualidade e treinamento: ${n.title}`, text: `Olá, ${firstName(c, n.user_id)}!\n\n${n.body}\n\nAbra o sistema em 🏅 Qualidade para ver os detalhes.` });
+                mark(id, 'enviado'); res.email += 1;
+              } catch (err) { mark(id, 'falhou', { error: err.message || err }); res.falhas += 1; }
+            }
+          }
+        }
+      }
+    }
+  } finally { running = false; }
+  return res;
+}
+/** Rodada pedida por quem gerencia (só a própria empresa; respeita o horário comercial). */
+export async function runNoticesNow(cid, actor) {
+  manager(actor);
+  return runQualityNotices({ cid });
+}
+let noticeTimer = null;
+/** Confere a cada 15 minutos (o primeiro, 3 minutos depois de subir). Chamado ao montar as rotas do módulo. */
+export function startQualityNotices() {
+  if (noticeTimer) return;
+  const tick = () => runQualityNotices().catch((err) => console.error('Qualidade — aviso ativo:', err.message));
+  noticeTimer = setInterval(tick, 15 * 60 * 1000);
+  noticeTimer.unref?.();
+  setTimeout(tick, 3 * 60 * 1000).unref?.();
+}
+
+// ========================================================================== CERTIFICADO (treinamento interno)
+// Gerado pelo sistema para material concluído (aprovado) ou trilha completa. Só a própria pessoa ou quem gerencia
+// emite. Mesmo treinamento, pessoa e versão = mesmo certificado e mesmo código. O código é o início do sha256 dos
+// dados do certificado + um salt; a verificação confere se o código existe e se os dados guardados batem com o hash.
+const certPayload = (c) => JSON.stringify([c.company_id, c.user_id, c.kind, c.ref_id, c.version_key, c.version_label, c.person_name, c.title, c.hours ?? null, c.completed_at, c.entity_razao ?? null, c.entity_cnpj ?? null, c.salt]);
+const certHash = (c) => crypto.createHash('sha256').update(certPayload(c)).digest('hex');
+const fmtCode = (h) => h.slice(0, 16).toUpperCase().match(/.{4}/g).join('-');
+const cleanCode = (v) => String(v || '').toUpperCase().replace(/[^0-9A-F]/g, '').slice(0, 16);
+const fmtCnpj = (c) => { const d = String(c || '').replace(/\D/g, ''); return d.length === 14 ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : d; };
+
+/** Empresa do grupo da pessoa: a empregadora no RH; senão a empresa padrão cadastrada; senão nenhuma. */
+function entityFor(cid, userId) {
+  if (!has('legal_entities')) return null;
+  const empEntity = has('hr_employees') ? db.prepare("SELECT entity_id FROM hr_employees WHERE company_id = ? AND user_id = ? AND status = 'ativo'").pluck().get(cid, userId) : null;
+  const e = (empEntity && db.prepare('SELECT razao, cnpj FROM legal_entities WHERE id = ? AND company_id = ?').get(empEntity, cid))
+    || db.prepare('SELECT razao, cnpj FROM legal_entities WHERE company_id = ? AND active = 1 ORDER BY is_default DESC, id LIMIT 1').get(cid);
+  return e || null;
+}
+function personName(cid, userId) {
+  const emp = has('hr_employees') ? db.prepare("SELECT name FROM hr_employees WHERE company_id = ? AND user_id = ? AND status = 'ativo'").pluck().get(cid, userId) : null;
+  return emp || userName(userId);
+}
+/** O que a pessoa concluiu (para o certificado). Lança erro se não concluiu. */
+function completionFor(cid, kind, refId, userId) {
+  if (kind === 'material') {
+    const m = matRow(cid, refId);
+    const c = db.prepare('SELECT material_version, completed_at FROM qa_completions WHERE company_id = ? AND user_id = ? AND material_id = ? AND passed = 1 ORDER BY material_version DESC, completed_at DESC LIMIT 1').get(cid, userId, m.id);
+    if (!c) throw fail('NAO_CONCLUIDO', 'Certificado só para treinamento concluído: este material ainda não foi concluído (com aprovação) por esta pessoa', 409);
+    const rev = db.prepare('SELECT revised_at FROM qa_material_versions WHERE material_id = ? AND version = ?').pluck().get(m.id, c.material_version);
+    return { title: m.title, hours: m.hours ?? null, version_key: `v${c.material_version}`, version_label: `Versão ${c.material_version}${rev ? ` (revisão de ${brDate(rev)})` : ''}`, completed_at: c.completed_at };
+  }
+  if (kind === 'trilha') {
+    const t = trackRow(cid, refId);
+    const p = profileOf(cid, userId);
+    if (!p) throw notFound('Pessoa não encontrada');
+    const prog = trackProgress(cid, t, p, doneMapOf(cid, userId));
+    if (prog.status !== 'concluida') throw fail('NAO_CONCLUIDO', 'Certificado só para trilha completa: ainda há materiais desta trilha a concluir', 409);
+    const parts = prog.materials.map((m) => `${m.title} (v${m.version})`);
+    return { title: t.name, hours: t.hours ?? null, version_key: prog.materials.map((m) => `${m.id}:${m.version}`).join(','), version_label: `Trilha com ${parts.length} material(is): ${parts.join('; ')}`.slice(0, 1500), completed_at: prog.completed_at };
+  }
+  throw fail('TIPO', 'Tipo de certificado inválido');
+}
+const certShape = (c) => ({
+  code: c.code, kind: c.kind, kind_label: c.kind === 'trilha' ? 'Trilha' : 'Material', ref_id: c.ref_id, user_id: c.user_id,
+  person_name: c.person_name, title: c.title, hours: c.hours, completed_at: c.completed_at, completed_date: tsDate(c.completed_at), version_label: c.version_label,
+  entity_razao: c.entity_razao, entity_cnpj: c.entity_cnpj ? fmtCnpj(c.entity_cnpj) : null, issued_at: c.issued_at, issued_by_name: userName(c.issued_by),
+});
+/**
+ * Emite (ou devolve o já emitido) o certificado de um treinamento interno concluído. kind = material | trilha.
+ * Só a própria pessoa ou quem tem "Qualidade: gerenciar" (que pode emitir para user_id).
+ */
+export function issueCertificate(cid, actor, kind, refId, userId = null) {
+  const u = human(actor);
+  const target = userId ? Number(userId) : u.id;
+  if (target !== u.id && !isManager(actor)) throw new PermissionError('Só a própria pessoa ou quem tem "Qualidade: gerenciar" emite este certificado');
+  if (!db.prepare('SELECT 1 FROM users WHERE id = ? AND company_id = ?').get(target, cid)) throw notFound('Pessoa não encontrada nesta empresa');
+  const done = completionFor(cid, kind, refId, target);
+  const refN = Number(refId);
+  const existing = db.prepare('SELECT * FROM qa_certificates WHERE company_id = ? AND user_id = ? AND kind = ? AND ref_id = ? AND version_key = ?').get(cid, target, kind, refN, done.version_key);
+  if (existing) { audit(cid, who(u), 'qualidade.certificado_emitido', 'qa_certificate', existing.id, { tipo: kind, ref: refN, reemissao: true }); return certShape(existing); }
+  const ent = entityFor(cid, target);
+  const c = { company_id: cid, user_id: target, kind, ref_id: refN, version_key: done.version_key, version_label: done.version_label, person_name: personName(cid, target) || `Usuário ${target}`, title: done.title, hours: done.hours, completed_at: done.completed_at, entity_razao: ent?.razao || null, entity_cnpj: ent?.cnpj || null, salt: crypto.randomBytes(16).toString('hex') };
+  c.hash = certHash(c);
+  c.code = fmtCode(c.hash);
+  c.issued_by = u.id; c.issued_at = now();
+  const keys = Object.keys(c);
+  const id = Number(db.prepare(`INSERT INTO qa_certificates (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`).run(...Object.values(c)).lastInsertRowid);
+  audit(cid, who(u), 'qualidade.certificado_emitido', 'qa_certificate', id, { tipo: kind, ref: refN });
+  return certShape({ ...c, id });
+}
+/** Verificação do código: quem tem "Qualidade: ver"/"gerenciar" ou a própria pessoa do certificado. */
+export function verifyCertificate(cid, actor, code) {
+  const u = human(actor);
+  const k = cleanCode(code);
+  if (k.length !== 16) throw fail('CODIGO', 'Código de verificação inválido (16 letras/números, ex.: 1A2B-3C4D-5E6F-7A8B)');
+  const c = db.prepare('SELECT * FROM qa_certificates WHERE company_id = ? AND code = ?').get(cid, fmtCode(k.toLowerCase()));
+  if (!c) return { valid: false, message: 'Nenhum certificado com este código nesta empresa' };
+  if (c.user_id !== u.id && !isViewer(actor)) throw new PermissionError('Sem permissão para verificar certificados de outras pessoas (precisa de "Qualidade: ver")');
+  const intact = certHash(c) === c.hash && fmtCode(c.hash) === c.code;
+  audit(cid, who(u), 'qualidade.certificado_verificado', 'qa_certificate', c.id, { integro: intact });
+  return intact ? { valid: true, certificate: certShape(c) } : { valid: false, message: 'Os dados guardados deste certificado não batem com o código (registro alterado)' };
+}
+const escH = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+/** Página imprimível (o navegador salva em PDF). */
+export function certificateHtml(c, nonce) {
+  const hours = c.hours != null ? `${String(c.hours).replace('.', ',')} hora(s)` : '';
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Certificado · ${escH(c.title)}</title>
+<style>
+  @page { size: A4 landscape; margin: 14mm; }
+  body { font-family: Georgia, 'Times New Roman', serif; color: #1f2937; margin: 0; background: #f3f4f6; }
+  .page { max-width: 1000px; margin: 20px auto; background: #fff; border: 10px double #1e3a8a; padding: 40px 56px; text-align: center; }
+  h1 { font-size: 40px; letter-spacing: 4px; margin: 0 0 4px; color: #1e3a8a; }
+  .sub { color: #6b7280; margin-bottom: 30px; }
+  .name { font-size: 30px; font-weight: bold; margin: 12px 0; border-bottom: 1px solid #9ca3af; display: inline-block; padding: 0 30px 6px; }
+  .course { font-size: 24px; font-weight: bold; margin: 10px 0; }
+  .meta { margin: 18px 0; line-height: 1.7; }
+  .ent { margin-top: 26px; font-size: 15px; }
+  .code { margin-top: 26px; font-family: 'Courier New', monospace; font-size: 14px; color: #374151; }
+  .tools { text-align: center; margin: 12px; font-family: sans-serif; }
+  .tools button { font-size: 15px; padding: 8px 18px; cursor: pointer; }
+  @media print { body { background: #fff; } .page { margin: 0; } .tools { display: none; } }
+</style></head><body>
+<div class="tools"><button id="print">🖨️ Imprimir / salvar em PDF</button></div>
+<div class="page">
+  <h1>CERTIFICADO</h1><div class="sub">de conclusão de treinamento interno</div>
+  <div>Certificamos que</div>
+  <div class="name">${escH(c.person_name)}</div>
+  <div>concluiu ${c.kind === 'trilha' ? 'a trilha de treinamento' : 'o treinamento'}</div>
+  <div class="course">${escH(c.title)}</div>
+  <div class="meta">${hours ? `Carga horária: <b>${escH(hours)}</b><br>` : ''}Concluído em <b>${escH(brDate(c.completed_date))}</b><br><small>${escH(c.version_label || '')}</small></div>
+  ${c.entity_razao ? `<div class="ent"><b>${escH(c.entity_razao)}</b>${c.entity_cnpj ? `<br>CNPJ ${escH(c.entity_cnpj)}` : ''}</div>` : ''}
+  <div class="code">Código de verificação: <b>${escH(c.code)}</b><br><small>Emitido pelo sistema em ${escH(brDate(tsDate(c.issued_at)))}. Verificação: 🏅 Qualidade › Registros › Verificar certificado.</small></div>
+</div>
+<script nonce="${nonce}">document.getElementById('print').addEventListener('click', () => window.print());</script>
+</body></html>`;
+}
+
 // ========================================================================== ROTAS
 export function qualidadeRouter({ auth }) {
+  startQualityNotices(); // aviso ativo: confere a cada 15 min (só envia se a empresa ligou, em horário comercial)
   const r = express.Router();
   const actor = (req) => ({ type: 'user', user: req.user });
   const cid = (req) => companyOf(req.user);
@@ -1088,6 +1497,22 @@ export function qualidadeRouter({ auth }) {
       res.send(f.buffer);
     } catch (err) { res.status(err.status || 404).json({ error: err.message, code: err.code || null }); }
   };
+  // aviso ativo e certificado
+  r.get('/avisos', auth, wrap((req) => noticeAdmin(cid(req), actor(req))));
+  r.put('/avisos', auth, wrap((req) => saveNoticeSettings(cid(req), actor(req), b(req))));
+  r.post('/avisos/rodar', auth, wrap((req) => runNoticesNow(cid(req), actor(req))));
+  r.get('/avisos/meus', auth, wrap((req) => ({ list: myNotices(cid(req), actor(req)) })));
+  r.get('/verificar-certificado/:code', auth, wrap((req) => verifyCertificate(cid(req), actor(req), req.params.code)));
+  r.get('/certificados/:kind/:id', auth, (req, res) => {
+    const nonce = crypto.randomBytes(12).toString('base64');
+    res.set({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'` });
+    try {
+      const c = issueCertificate(cid(req), actor(req), req.params.kind, req.params.id, req.query.user_id || null);
+      res.type('html').send(certificateHtml(c, nonce));
+    } catch (err) {
+      res.status(err.status || 400).type('html').send(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Certificado</title></head><body style="font-family:sans-serif;padding:30px"><h2>Certificado não emitido</h2><p>${escH(err.message || 'Erro')}</p></body></html>`);
+    }
+  });
   r.get('/meta', auth, wrap((req) => meta(cid(req), actor(req))));
   r.get('/selo', auth, wrap((req) => badge(cid(req), actor(req))));
   r.get('/minhas', auth, wrap((req) => myOverview(cid(req), actor(req))));
