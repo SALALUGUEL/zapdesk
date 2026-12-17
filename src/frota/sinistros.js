@@ -35,6 +35,7 @@ import * as frota from './store.js';                       // veículos (030)
 import { createOrder, osNumber } from './ordens.js';        // OS de manutenção (047)
 import { createEntry, docOf } from '../financeiro.js';      // contas a pagar/receber (035)
 import './rentabilidade.js';                                // fin_entries.plate (037)
+import { scopeOf, scopeGuard, keepInScope, visibleVehicleIds, vehicleInScope, outOfScope } from '../core/escopo.js'; // M07: restrito às suas unidades
 
 migration('048_sinistros', (d) => {
   d.exec(`
@@ -254,14 +255,22 @@ function policyData(cid, b, cur = {}) {
   if (b.notes !== undefined) out.notes = longTxt(b.notes, 2000);
   return out;
 }
-function vehicleIdsOf(cid, b, scope) {
+function vehicleIdsOf(cid, b, scope, actor = null) {
   const raw = Array.isArray(b.vehicle_ids) ? b.vehicle_ids : b.vehicle_ids != null && b.vehicle_ids !== '' ? String(b.vehicle_ids).split(',') : b.vehicle_id ? [b.vehicle_id] : [];
   const ids = [...new Set(raw.map(Number).filter((n) => Number.isInteger(n) && n > 0))];
   if (!ids.length) throw fail('SEM_VEICULO', 'Escolha o(s) veículo(s) cobertos pela apólice');
   if (scope === 'veiculo' && ids.length > 1) throw fail('VEICULOS_DEMAIS', 'Apólice de um veículo: escolha só um carro (ou mude para apólice de frota)');
   if (ids.length > 500) throw fail('VEICULOS_DEMAIS', 'Limite de 500 veículos por apólice');
   for (const id of ids) vehicleOf(cid, id);
+  const sc = scopeOf(actor, cid);
+  if (sc && !ids.every((id) => vehicleInScope(cid, sc, id))) throw outOfScope('A apólice só pode cobrir carros das suas unidades');
   return ids;
+}
+
+/** M07: para o restrito, só apólices que cobrem ao menos um carro das suas unidades. */
+function policiesInScope(cid, actor, list) {
+  const vis = visibleVehicleIds(cid, scopeOf(actor, cid));
+  return vis ? list.filter((p) => p.vehicles.some((v) => vis.has(v.id))) : list;
 }
 
 export function listPolicies(cid, actor, { vigencia = 'ativas', vehicle_id = '', q = '' } = {}) {
@@ -279,17 +288,22 @@ export function listPolicies(cid, actor, { vigencia = 'ativas', vehicle_id = '',
       WHERE pv.policy_id = p.id AND pv.removed_at IS NULL AND v.plate LIKE ?))`);
     args.push(`%${s}%`, `%${s}%`, `%${s}%`, `%${s.toUpperCase().replace(/[^A-Z0-9]/g, '')}%`);
   }
-  return db.prepare(`SELECT p.* FROM fleet_insurance_policies p WHERE ${where.join(' AND ')} ORDER BY p.status = 'cancelada', p.end_date LIMIT 500`).all(...args).map((p) => decoratePolicy(p, day));
+  return policiesInScope(cid, actor, db.prepare(`SELECT p.* FROM fleet_insurance_policies p WHERE ${where.join(' AND ')} ORDER BY p.status = 'cancelada', p.end_date LIMIT 500`).all(...args).map((p) => decoratePolicy(p, day)));
 }
 
 export function policyDetail(cid, actor, id) {
   viewer(actor);
   const p = policyRow(cid, id);
-  const claims = db.prepare('SELECT id, number, plate, kind, status, occurred_date FROM fleet_claims WHERE company_id = ? AND policy_id = ? ORDER BY number DESC').all(cid, p.id)
+  const claims = db.prepare('SELECT id, number, vehicle_id, plate, kind, status, occurred_date FROM fleet_claims WHERE company_id = ? AND policy_id = ? ORDER BY number DESC').all(cid, p.id)
     .map((c) => ({ ...c, code: sinNumber(c.number), kind_label: KINDS[c.kind] || c.kind, status_label: STATUS[c.status] || c.status }));
   const createdBy = db.prepare('SELECT name FROM users WHERE id = ?').pluck().get(p.created_by);
+  const d = decoratePolicy(p);
+  const sc = scopeOf(actor, cid);
+  if (sc) { // M07: o restrito vê só os carros (e sinistros) das suas unidades dentro da apólice
+    d.vehicles = keepInScope(cid, sc, d.vehicles, (v) => v.id); d.plates = d.vehicles.map((v) => v.plate).join(', ');
+  }
   return {
-    ...decoratePolicy(p), created_by_name: createdBy || null, files: filesOf(cid, 'apolice', p.id), history: history('apolice', p.id), claims,
+    ...d, created_by_name: createdBy || null, files: filesOf(cid, 'apolice', p.id), history: history('apolice', p.id), claims: sc ? keepInScope(cid, sc, claims, (c) => c.vehicle_id) : claims,
     fin_entry: finOf(cid, p.fin_entry_id), can_edit: can(actor, 'sinistros.editar'), can_fin: can(actor, 'financeiro.editar'),
   };
 }
@@ -297,7 +311,7 @@ export function policyDetail(cid, actor, id) {
 export function createPolicy(cid, actor, b = {}) {
   const u = editor(actor);
   const data = policyData(cid, b);
-  const ids = vehicleIdsOf(cid, b, data.scope);
+  const ids = vehicleIdsOf(cid, b, data.scope, actor);
   const t = now();
   const id = db.transaction(() => {
     const cols = Object.keys(data);
@@ -332,7 +346,7 @@ export function updatePolicy(cid, actor, id, b = {}) {
     if (keys.length) db.prepare(`UPDATE fleet_insurance_policies SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...Object.values(data), t, p.id);
     let touched = policyVehicles(p.id).map((v) => v.id);
     if (b.vehicle_ids !== undefined || b.vehicle_id !== undefined) {
-      const ids = vehicleIdsOf(cid, b, scope);
+      const ids = vehicleIdsOf(cid, b, scope, actor);
       const cur = new Set(touched);
       const out = touched.filter((x) => !ids.includes(x));
       const add = ids.filter((x) => !cur.has(x));
@@ -540,9 +554,9 @@ export function listClaims(cid, actor, { status = 'abertos', vehicle_id = '', q 
     where.push('(c.plate LIKE ? OR c.description LIKE ? OR c.customer_name LIKE ? OR c.police_report LIKE ? OR c.insurer_claim_number LIKE ? OR c.number = ?)');
     args.push(`%${s.toUpperCase().replace(/[^A-Z0-9]/g, '')}%`, `%${s}%`, `%${s}%`, `%${s}%`, `%${s}%`, Number.isFinite(n) && n ? n : -1);
   }
-  return db.prepare(`${SELECT} WHERE ${where.join(' AND ')}
-    ORDER BY CASE c.status WHEN 'aberto' THEN 0 WHEN 'em_analise' THEN 1 WHEN 'aguardando_seguradora' THEN 2 WHEN 'aprovado' THEN 3 WHEN 'negado' THEN 4 WHEN 'indenizado' THEN 5 ELSE 6 END, c.number DESC LIMIT 500`)
-    .all(...args).map(decorateClaim);
+  const rows = db.prepare(`${SELECT} WHERE ${where.join(' AND ')}
+    ORDER BY CASE c.status WHEN 'aberto' THEN 0 WHEN 'em_analise' THEN 1 WHEN 'aguardando_seguradora' THEN 2 WHEN 'aprovado' THEN 3 WHEN 'negado' THEN 4 WHEN 'indenizado' THEN 5 ELSE 6 END, c.number DESC LIMIT 500`).all(...args);
+  return keepInScope(cid, scopeOf(actor, cid), rows).map(decorateClaim);
 }
 
 export function claimDetail(cid, actor, id) {
@@ -586,6 +600,7 @@ function releaseVehicle(c, t) {
 export function createClaim(cid, actor, b = {}) {
   const u = editor(actor);
   const v = vehicleOf(cid, b.vehicle_id);
+  if (!vehicleInScope(cid, scopeOf(actor, cid), v.id)) throw outOfScope();
   if (v.status === 'vendido') throw fail('VEICULO_INVALIDO', 'Este veículo está marcado como vendido');
   const f = claimFields(b);
   const l = links(cid, b, v.id);
@@ -785,6 +800,7 @@ export function openWorkOrder(cid, actor, id, b = {}) {
 export function suggest(cid, actor, vehicleId, day) {
   viewer(actor);
   const v = vehicleOf(cid, vehicleId);
+  if (!vehicleInScope(cid, scopeOf(actor, cid), v.id)) throw fail('VEICULO_INVALIDO', 'Escolha um veículo da frota', 404);
   const d = isoDate(day) || today();
   const use = useAt(cid, v.id, d);
   const policy = activePolicyFor(cid, v.id, d);
@@ -858,7 +874,7 @@ export function meta(cid, actor) {
   return {
     kinds: KINDS, status: STATUS, scopes: SCOPES, vigencia: VIGENCIA, file_kinds: FILE_KINDS, flow: FLOW, decisions: DECISIONS, today: today(), warn_days: WARN_DAYS,
     can_edit: can(actor, 'sinistros.editar'), can_decide: can(actor, 'sinistros.decidir'), can_fin: can(actor, 'financeiro.editar'), can_os: can(actor, 'manutencao.editar'),
-    vehicles: db.prepare("SELECT id, plate, brand, model, year, status FROM fleet_vehicles WHERE company_id = ? AND status <> 'vendido' ORDER BY plate").all(cid),
+    vehicles: keepInScope(cid, scopeOf(actor, cid), db.prepare("SELECT id, plate, brand, model, year, status FROM fleet_vehicles WHERE company_id = ? AND status <> 'vendido' ORDER BY plate").all(cid), (v) => v.id),
   };
 }
 
@@ -883,9 +899,14 @@ export function sinistrosRouter({ auth }) {
       res.send(f.buffer);
     } catch (err) { res.status(err.status || 404).json({ error: err.message, code: err.code || null }); }
   };
+  // M07: funcionário restrito às suas unidades — apólice: ler basta um carro das suas unidades, alterar exige todos
+  const policyCars = (c, id) => (db.prepare('SELECT 1 FROM fleet_insurance_policies WHERE id = ? AND company_id = ?').get(id, c)
+    ? db.prepare('SELECT vehicle_id FROM fleet_insurance_policy_vehicles WHERE policy_id = ? AND removed_at IS NULL').pluck().all(id) : undefined);
+  r.use('/apolices/:id', scopeGuard(auth, policyCars));
+  r.use('/sinistros/:id', scopeGuard(auth, (c, id) => db.prepare('SELECT vehicle_id FROM fleet_claims WHERE id = ? AND company_id = ?').pluck().get(id, c) ?? undefined));
   r.get('/meta', auth, wrap((req) => meta(cid(req), actor(req))));
   r.get('/resumo', auth, wrap((req) => summary(cid(req), actor(req))));
-  r.get('/vencendo', auth, wrap((req) => { viewer(actor(req)); return { list: expiringPolicies(cid(req)) }; }));
+  r.get('/vencendo', auth, wrap((req) => { viewer(actor(req)); return { list: policiesInScope(cid(req), actor(req), expiringPolicies(cid(req))) }; }));
   r.get('/sugestao', auth, wrap((req) => suggest(cid(req), actor(req), req.query.vehicle_id, String(req.query.date || ''))));
   // apólices
   r.get('/apolices', auth, wrap((req) => ({ list: listPolicies(cid(req), actor(req), { vigencia: String(req.query.vigencia ?? 'ativas'), vehicle_id: String(req.query.vehicle_id || ''), q: String(req.query.q || '') }) })));

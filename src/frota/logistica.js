@@ -20,6 +20,7 @@ import { requirePerm, can, PermissionError } from '../core/permissions.js';
 import { normPlate, today, bumpKm } from './store.js';
 import './combustivel.js'; // migração 054 (fleet_logistics)
 import { createTask } from '../tarefas.js';
+import { scopeOf, scopeGuard, keepInScope, visibleVehicleIds, vehicleInScope, outOfScope } from '../core/escopo.js'; // M07: restrito às suas unidades
 
 export const KINDS = { entrega: 'Entrega ao cliente', retirada: 'Retirada com o cliente' };
 export const STATUS = { agendada: 'Agendada', em_rota: 'Em rota', concluida: 'Concluída', cancelada: 'Cancelada' };
@@ -110,9 +111,16 @@ function taskData(cid, b, cur = {}) {
 }
 
 /** Agenda uma entrega/retirada (manual ou a partir de uma sugestão). b.create_task = criar tarefa para o motorista-usuário. */
+/** M07: funcionário restrito só agenda com carro das suas unidades (sem carro, a tarefa sumiria da agenda dele). */
+const needScopedVehicle = (cid, actor, vehicleId) => {
+  const sc = scopeOf(actor, cid);
+  if (sc && !vehicleInScope(cid, sc, vehicleId)) throw outOfScope('Escolha um carro das suas unidades');
+};
+
 export function createLogTask(cid, actor, b = {}) {
   const u = manager(actor);
   const data = taskData(cid, b);
+  needScopedVehicle(cid, actor, data.vehicle_id);
   if (data.reservation_id && db.prepare("SELECT 1 FROM fleet_logistics WHERE company_id = ? AND reservation_id = ? AND kind = ? AND status <> 'cancelada'").get(cid, data.reservation_id, data.kind)) {
     throw fail('JA_AGENDADA', `Já existe ${data.kind === 'entrega' ? 'entrega' : 'retirada'} agendada para esta reserva`, 409);
   }
@@ -147,6 +155,7 @@ export function updateLogTask(cid, actor, id, b = {}) {
   const r = rowOf(cid, id);
   if (!OPEN.includes(r.status)) throw fail('SITUACAO_INVALIDA', 'Entrega/retirada já encerrada', 409);
   const data = taskData(cid, { ...b, kind: b.kind ?? r.kind }, r);
+  if ('vehicle_id' in data) needScopedVehicle(cid, actor, data.vehicle_id);
   delete data.reservation_id;
   if (!Object.keys(data).length) return getTask(cid, actor, r.id);
   const changes = [data.date && data.date !== r.date ? `nova data ${br(data.date)}` : null, data.driver_name !== undefined && data.driver_name !== r.driver_name ? `motorista ${data.driver_name || '—'}` : null].filter(Boolean);
@@ -203,6 +212,12 @@ export function moveLogTask(cid, actor, id, b = {}) {
   return getTask(cid, actor, r.id);
 }
 
+/** M07: o restrito vê as tarefas de carros das suas unidades e as em que ele é o motorista. */
+const visibleTo = (cid, actor) => {
+  const vis = visibleVehicleIds(cid, scopeOf(actor, cid));
+  return vis ? (r) => vis.has(r.vehicle_id) || (!!r.driver_user_id && r.driver_user_id === actor.user?.id) : () => true;
+};
+
 /** Agenda por dia: tarefas no período (padrão: hoje + 6 dias) e atrasadas em aberto. */
 export function listLog(cid, actor, { from = '', days = 7, status = '', driver = '' } = {}) {
   viewer(actor);
@@ -213,7 +228,8 @@ export function listLog(cid, actor, { from = '', days = 7, status = '', driver =
       AND ((date BETWEEN ? AND ?) OR (status IN ('agendada','em_rota') AND date < ?))
       AND (? = '' OR status = ? OR (? = 'abertas' AND status IN ('agendada','em_rota')))
       AND (? = '' OR driver_user_id = ?)
-    ORDER BY date, COALESCE(time, '99:99'), id`).all(cid, a, z, day, status, status, status, String(driver), Number(driver) || 0).map((r) => decorate(r, day));
+    ORDER BY date, COALESCE(time, '99:99'), id`).all(cid, a, z, day, status, status, status, String(driver), Number(driver) || 0)
+    .filter(visibleTo(cid, actor)).map((r) => decorate(r, day));
   const byDay = {};
   for (const r of rows) (byDay[r.late && r.date < a ? 'atrasadas' : r.date] ||= []).push(r);
   return { from: a, to: z, list: rows, by_day: byDay };
@@ -250,7 +266,10 @@ export function suggestions(cid, actor, { from = '', days = 7 } = {}) {
     if (takenUse.get(cid, u.vehicle_id, u.end_date)) continue;
     out.push({ source: 'frota', kind: 'retirada', kind_label: KINDS.retirada, date: u.end_date, time: null, vehicle_id: u.vehicle_id, plate: u.plate, customer_name: u.customer_name, customer_phone: u.phone, contract_number: u.contract_ref, place: null });
   }
-  return { from: a, to: z, list: out.sort((x, y) => (x.date + (x.time || '')).localeCompare(y.date + (y.time || ''))) };
+  // M07: restrito vê só as sugestões com carro das suas unidades (reserva ainda não tem carro)
+  const sc = scopeOf(actor, cid);
+  const list = sc ? keepInScope(cid, sc, out.filter((x) => x.vehicle_id)) : out;
+  return { from: a, to: z, list: list.sort((x, y) => (x.date + (x.time || '')).localeCompare(y.date + (y.time || ''))) };
 }
 
 /** Números do dia para o painel (sem checar permissão). */
@@ -272,7 +291,7 @@ export function meta(cid, actor) {
   return {
     kinds: KINDS, status: STATUS, driver: DRIVER, fuel: FUEL, today: today(),
     can_manage: can(actor, 'logistica.gerenciar'), me: actor.user?.id || null,
-    vehicles: db.prepare("SELECT id, plate, brand, model, year FROM fleet_vehicles WHERE company_id = ? AND status NOT IN ('vendido','inativo') ORDER BY plate").all(cid),
+    vehicles: keepInScope(cid, scopeOf(actor, cid), db.prepare("SELECT id, plate, brand, model, year FROM fleet_vehicles WHERE company_id = ? AND status NOT IN ('vendido','inativo') ORDER BY plate").all(cid), (v) => v.id),
     employees: has('hr_employees') ? db.prepare("SELECT id, name, user_id FROM hr_employees WHERE company_id = ? AND status = 'ativo' ORDER BY name").all(cid) : [],
     users: db.prepare('SELECT id, name FROM users WHERE company_id = ? AND active = 1 ORDER BY name').all(cid),
   };
@@ -290,6 +309,12 @@ export function logisticaRouter({ auth }) {
     }
   };
   const b = (req) => req.body || {};
+  // M07: restrito às suas unidades — carro das suas unidades, ou ele é o motorista
+  r.use('/tarefas/:id', scopeGuard(auth, (c, id, req) => {
+    const x = db.prepare('SELECT vehicle_id, driver_user_id FROM fleet_logistics WHERE id = ? AND company_id = ?').get(id, c);
+    if (!x) return undefined;
+    return x.driver_user_id && x.driver_user_id === req.user?.id ? true : (x.vehicle_id ?? []);
+  }));
   r.get('/meta', auth, wrap((req) => meta(cid(req), actor(req))));
   r.get('/resumo', auth, wrap((req) => { viewer(actor(req)); return companySummary(cid(req)); }));
   r.get('/agenda', auth, wrap((req) => listLog(cid(req), actor(req), { from: req.query.from, days: req.query.days, status: String(req.query.status || ''), driver: String(req.query.driver || '') })));

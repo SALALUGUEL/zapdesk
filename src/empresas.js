@@ -9,6 +9,10 @@ import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { ValidationError, isCnpj, isCpf, digits, isEmail, isoDate } from './core/validate.js';
 import { PermissionError, requirePerm } from './core/permissions.js';
+import { unitScope, isRestricted, userUnitIds } from './core/escopo.js';
+
+// Escopo por unidade (M07, migração 059): regra única em src/core/escopo.js, reexportada aqui.
+export { unitScope } from './core/escopo.js';
 
 // ---------------------------------------------------------------------------
 // Empresas do grupo (CNPJs) e unidades (Missão M07).
@@ -467,8 +471,17 @@ export function listUnits(cid, { all = true } = {}) {
   const rows = db.prepare(`SELECT un.*, e.razao AS entity_razao, e.fantasia AS entity_fantasia FROM units un LEFT JOIN legal_entities e ON e.id = un.entity_id
     WHERE un.company_id = ? ${all ? '' : 'AND un.active = 1'} ORDER BY un.active DESC, un.name`).all(cid);
   const links = db.prepare('SELECT uu.unit_id, uu.user_id FROM user_units uu JOIN units un ON un.id = uu.unit_id JOIN users u ON u.id = uu.user_id WHERE un.company_id = ? AND u.company_id = ?').all(cid, cid);
-  return rows.map((r) => ({ ...r, user_ids: links.filter((l) => l.unit_id === r.id).map((l) => l.user_id) }));
+  const cars = vehiclesPerUnit(cid);
+  return rows.map((r) => ({ ...r, user_ids: links.filter((l) => l.unit_id === r.id).map((l) => l.user_id), vehicles: cars.get(r.id) || 0 }));
 }
+/** Quantos carros da Frota há em cada unidade (fleet_vehicles.unit_id, migração 059). */
+function vehiclesPerUnit(cid) {
+  const ok = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'fleet_vehicles'").get()
+    && db.prepare('PRAGMA table_info(fleet_vehicles)').all().some((c) => c.name === 'unit_id');
+  if (!ok) return new Map();
+  return new Map(db.prepare("SELECT unit_id, COUNT(*) AS n FROM fleet_vehicles WHERE company_id = ? AND unit_id IS NOT NULL AND status <> 'vendido' GROUP BY unit_id").all(cid).map((r) => [r.unit_id, r.n]));
+}
+
 /** Unidades (ativas) às quais o usuário pertence. */
 export function unitsOf(userId) {
   return db.prepare(`SELECT un.id, un.name, un.code, un.entity_id, un.company_id FROM user_units uu JOIN units un ON un.id = uu.unit_id JOIN users u ON u.id = uu.user_id
@@ -519,6 +532,47 @@ export function setUnitUsers(cid, actor, unitId, userIds = []) {
   return listUnits(cid).find((x) => x.id === un.id);
 }
 
+// ---------- escopo por unidade: funcionário restrito às suas unidades (M07, migração 059) ----------
+/**
+ * Marca (ou desmarca) o funcionário como "restrito às suas unidades": passa a ver só os carros das unidades
+ * a que pertence e os registros deles (OS, sinistros, combustível, pedágios, logística, multas, vistorias).
+ * Administrador nunca é restrito.
+ */
+export function setUserRestricted(cid, actor, userId, restricted) {
+  const u = manager(actor);
+  const target = db.prepare('SELECT id, name, role, is_superadmin FROM users WHERE id = ? AND company_id = ?').get(Number(userId), cid);
+  if (!target) throw new ValidationError('USUARIO', 'Usuário não encontrado');
+  const on = truthy(restricted);
+  if (on && (target.role === 'admin' || target.is_superadmin)) throw new ValidationError('ADMINISTRADOR', 'Administrador vê todas as unidades: não pode ser restrito');
+  const before = isRestricted(target.id, cid);
+  if (before !== on) {
+    db.prepare(`INSERT INTO user_unit_scope (user_id, company_id, restricted, updated_by, updated_at) VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(user_id) DO UPDATE SET company_id = excluded.company_id, restricted = excluded.restricted, updated_by = excluded.updated_by, updated_at = excluded.updated_at`)
+      .run(target.id, cid, on ? 1 : 0, u.id, now());
+    audit(cid, who(u), on ? 'unidade.usuario_restrito' : 'unidade.usuario_liberado', 'user', target.id, { restrito: on, unidades: userUnitIds(target.id, cid) });
+  }
+  return { user_id: target.id, restricted: on, units: unitsOf(target.id).filter((x) => x.company_id === cid) };
+}
+
+/** Usuários da empresa com a marca de restrito (para a tela de unidades). */
+export function usersWithScope(cid) {
+  return db.prepare('SELECT id, name, username, role, active FROM users WHERE company_id = ? ORDER BY active DESC, name').all(cid)
+    .map((x) => ({ ...x, restricted: isRestricted(x.id, cid) }));
+}
+
+/** Escopo do funcionário logado: unidades dele e se está restrito a elas (qualquer funcionário logado). */
+export function scopeInfo(cid, actor) {
+  const u = human(actor);
+  const units = unitsOf(u.id).filter((x) => x.company_id === cid).map((x) => ({ id: x.id, name: x.name, code: x.code }));
+  const scope = unitScope(u, cid);
+  return {
+    restricted: !!scope, all: !scope, units, unit_ids: units.map((x) => x.id),
+    // unidades que ele pode escolher para um carro: as dele (restrito) ou todas as ativas
+    selectable: scope ? units : listUnits(cid, { all: false }).map((x) => ({ id: x.id, name: x.name, code: x.code })),
+    rule: 'Restrito vê só os carros das suas unidades e os registros deles; carro sem unidade não aparece para ele.',
+  };
+}
+
 /** Dados para escolher CNPJ/unidade em outras telas (qualquer funcionário logado). */
 export function meta(cid, actor) {
   const u = human(actor);
@@ -545,9 +599,11 @@ export function empresasRouter({ auth }) {
     }
   };
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_FILE, files: 1 } });
-  const users = (c) => db.prepare('SELECT id, name, username, role, active FROM users WHERE company_id = ? ORDER BY active DESC, name').all(c);
+  const users = (c) => usersWithScope(c);
 
   r.get('/meta', auth, wrap((req) => meta(cid(req), actor(req))));
+  r.get('/escopo', auth, wrap((req) => scopeInfo(cid(req), actor(req))));
+  r.put('/usuarios/:userId/restrito', auth, wrap((req) => setUserRestricted(cid(req), actor(req), req.params.userId, req.body?.restricted)));
   r.get('/', auth, wrap((req) => { manager(actor(req)); return { list: listEntities(cid(req), { all: true }) }; }));
   r.post('/', auth, wrap((req) => createEntity(cid(req), actor(req), req.body || {})));
   // rotas fixas antes de /:id

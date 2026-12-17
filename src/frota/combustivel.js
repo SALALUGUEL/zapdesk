@@ -30,6 +30,7 @@ import { normPlate, isPlate, today, bumpKm } from './store.js';
 import { whoHadIt } from './multas.js';
 import { createEntry, docOf } from '../financeiro.js';
 import './rentabilidade.js'; // fin_entries.plate (037)
+import { scopeOf, scopeGuard, denyRestricted, keepInScope, vehicleInScope, outOfScope, unitScope } from '../core/escopo.js'; // M07: restrito às suas unidades
 
 migration('054_combustivel_logistica', (d) => {
   if (!hasColumn('fleet_vehicles', 'tank_liters')) d.exec('ALTER TABLE fleet_vehicles ADD COLUMN tank_liters INTEGER'); // capacidade do tanque (opcional)
@@ -291,9 +292,12 @@ function insertFuel(cid, actor, v, data, { source = 'manual', importId = null, a
   return id;
 }
 
+/** M07: lançar só em carro das suas unidades (funcionário restrito). */
+const inScopeOrFail = (cid, actor, v) => { if (!vehicleInScope(cid, scopeOf(actor, cid), v.id)) throw outOfScope(); return v; };
+
 export function createFuel(cid, actor, b = {}) {
   editor(actor);
-  const v = vehicleOf(cid, b);
+  const v = inScopeOrFail(cid, actor, vehicleOf(cid, b));
   const data = fuelData(cid, b);
   const id = insertFuel(cid, actor, v, data, { allowDuplicate: b.allow_duplicate === true || b.allow_duplicate === '1' });
   audit(cid, who(actor), 'frota.abastecimento', 'fleet_fueling', id, { plate: v.plate, amount_cents: data.amount_cents, liters_milli: data.liters_milli });
@@ -317,9 +321,10 @@ export function listFuel(cid, actor, { from = '', to = '', q = '', alert = '' } 
   viewer(actor);
   const a = isoDate(from) || `${today().slice(0, 8)}01`; const z = isoDate(to) || today();
   const pq = normPlate(q);
-  const rows = db.prepare(`SELECT f.* FROM fleet_fuelings f WHERE f.company_id = ? AND f.date BETWEEN ? AND ?
+  const rows = keepInScope(cid, scopeOf(actor, cid), db.prepare(`SELECT f.* FROM fleet_fuelings f WHERE f.company_id = ? AND f.date BETWEEN ? AND ?
       AND (? = '' OR f.plate LIKE ? OR upper(COALESCE(f.station,'') || ' ' || COALESCE(f.who_name,'')) LIKE ?)
-    ORDER BY f.date DESC, COALESCE(f.time, '') DESC, f.id DESC LIMIT 1000`).all(cid, a, z, String(q).trim(), `%${pq || '#'}%`, `%${String(q).trim().toUpperCase()}%`);
+    ORDER BY f.date DESC, COALESCE(f.time, '') DESC, f.id DESC LIMIT 1000`).all(cid, a, z, String(q).trim(), `%${pq || '#'}%`, `%${String(q).trim().toUpperCase()}%`)
+  ); // M07: restrito vê só carros das suas unidades
   // consumo/alertas calculados com o histórico inteiro de cada carro envolvido
   const calc = new Map();
   for (const vid of new Set(rows.map((r) => r.vehicle_id))) {
@@ -371,7 +376,7 @@ export function getToll(cid, actor, id) {
 
 export function createToll(cid, actor, b = {}) {
   editor(actor);
-  const v = vehicleOf(cid, b);
+  const v = inScopeOrFail(cid, actor, vehicleOf(cid, b));
   const data = tollData(b);
   const id = insertToll(cid, actor, v, data, { allowDuplicate: b.allow_duplicate === true || b.allow_duplicate === '1' });
   audit(cid, who(actor), 'frota.pedagio', 'fleet_toll', id, { plate: v.plate, amount_cents: data.amount_cents });
@@ -416,6 +421,7 @@ export function chargeTolls(cid, actor, b = {}) {
   const ids = [...new Set((Array.isArray(b.ids) ? b.ids : [b.ids]).map(Number).filter(Boolean))];
   if (!ids.length) throw fail('SEM_PEDAGIO', 'Escolha os pedágios a repassar');
   const tolls = ids.map((id) => getToll(cid, actor, id));
+  if (keepInScope(cid, scopeOf(actor, cid), tolls).length !== tolls.length) throw outOfScope('Só pedágios de carros das suas unidades');
   for (const t of tolls) {
     if (t.status !== 'ativo') throw fail('CANCELADO', `O pedágio de ${br(t.date)} está cancelado`, 409);
     if (t.charge !== 'repassar') throw fail('NAO_REPASSAR', `O pedágio de ${br(t.date)} (${t.plate}) não está marcado para repassar`, 409);
@@ -449,10 +455,10 @@ export function listTolls(cid, actor, { from = '', to = '', q = '', charge = '' 
   const a = isoDate(from) || `${today().slice(0, 8)}01`; const z = isoDate(to) || today();
   const pq = normPlate(q);
   // "repassar" mostra todos os pendentes, de qualquer data
-  const rows = db.prepare(`SELECT * FROM fleet_tolls WHERE company_id = ?
+  const rows = keepInScope(cid, scopeOf(actor, cid), db.prepare(`SELECT * FROM fleet_tolls WHERE company_id = ?
       AND ((? = 'repassar' AND charge = 'repassar' AND status = 'ativo') OR (? <> 'repassar' AND date BETWEEN ? AND ? AND (? = '' OR charge = ?)))
       AND (? = '' OR plate LIKE ? OR upper(COALESCE(plaza,'') || ' ' || COALESCE(customer_name,'')) LIKE ?)
-    ORDER BY date DESC, COALESCE(time, '') DESC, id DESC LIMIT 1000`).all(cid, charge, charge, a, z, charge, charge, String(q).trim(), `%${pq || '#'}%`, `%${String(q).trim().toUpperCase()}%`).map(tollRow);
+    ORDER BY date DESC, COALESCE(time, '') DESC, id DESC LIMIT 1000`).all(cid, charge, charge, a, z, charge, charge, String(q).trim(), `%${pq || '#'}%`, `%${String(q).trim().toUpperCase()}%`)).map(tollRow);
   const act = rows.filter((t) => t.status === 'ativo');
   return {
     from: a, to: z, list: rows,
@@ -659,7 +665,7 @@ export function meta(cid, actor) {
     fuels: FUELS, payments: PAYMENTS, who: WHO, charge: CHARGE, today: today(),
     can_edit: can(actor, 'frota.editar'), can_charge: can(actor, 'frota.editar') && can(actor, 'financeiro.editar'),
     tolerance: CONSUMPTION_TOLERANCE, min_segments: MIN_SEGMENTS,
-    vehicles: db.prepare("SELECT id, plate, brand, model, year, km, tank_liters FROM fleet_vehicles WHERE company_id = ? AND status NOT IN ('vendido','inativo') ORDER BY plate").all(cid),
+    vehicles: keepInScope(cid, scopeOf(actor, cid), db.prepare("SELECT id, plate, brand, model, year, km, tank_liters FROM fleet_vehicles WHERE company_id = ? AND status NOT IN ('vendido','inativo') ORDER BY plate").all(cid), (v) => v.id),
     employees: hasHr ? db.prepare("SELECT id, name FROM hr_employees WHERE company_id = ? AND status = 'ativo' ORDER BY name").all(cid) : [],
     users: db.prepare('SELECT id, name FROM users WHERE company_id = ? AND active = 1 ORDER BY name').all(cid),
     fuel_columns: Object.fromEntries(Object.entries(FUEL_COLUMNS).map(([k, v]) => [k, v[0]])),
@@ -680,6 +686,11 @@ export function combustivelRouter({ auth }) {
   };
   const b = (req) => req.body || {};
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_IMPORT, files: 1 } });
+  // M07: funcionário restrito às suas unidades
+  const one = (sql) => (c, id) => db.prepare(sql).pluck().get(id, c) ?? undefined;
+  r.use('/abastecimentos/:id', scopeGuard(auth, one('SELECT vehicle_id FROM fleet_fuelings WHERE id = ? AND company_id = ?')));
+  r.use('/pedagios/:id', scopeGuard(auth, one('SELECT vehicle_id FROM fleet_tolls WHERE id = ? AND company_id = ?')));
+  r.use('/veiculos/:id', scopeGuard(auth, one('SELECT id FROM fleet_vehicles WHERE id = ? AND company_id = ?')));
   r.get('/meta', auth, wrap((req) => meta(cid(req), actor(req))));
   r.get('/resumo', auth, wrap((req) => { viewer(actor(req)); return companySummary(cid(req)); }));
   r.get('/abastecimentos', auth, wrap((req) => listFuel(cid(req), actor(req), { from: req.query.de, to: req.query.ate, q: String(req.query.q || ''), alert: String(req.query.alert || '') })));
@@ -692,8 +703,9 @@ export function combustivelRouter({ auth }) {
   r.put('/pedagios/:id/destino', auth, wrap((req) => setTollCharge(cid(req), actor(req), req.params.id, b(req))));
   r.post('/pedagios/:id/cancelar', auth, wrap((req) => cancelToll(cid(req), actor(req), req.params.id, b(req))));
   r.post('/pedagios/repassar', auth, wrap((req) => chargeTolls(cid(req), actor(req), b(req))));
-  r.get('/importacoes', auth, wrap((req) => ({ list: listImports(cid(req), actor(req)) })));
-  r.post('/importar', auth, upload.single('file'), wrap((req) => {
+  r.get('/importacoes', auth, wrap((req) => ({ list: unitScope(req.user, cid(req)) ? [] : listImports(cid(req), actor(req)) })));
+  // a planilha do cartão/tag mistura carros de todas as unidades: restrito não importa
+  r.post('/importar', auth, denyRestricted(auth, 'Funcionário restrito às suas unidades não importa planilhas (elas trazem carros de todas as unidades)'), upload.single('file'), wrap((req) => {
     if (!req.file) throw fail('SEM_ARQUIVO', 'Envie o arquivo (CSV ou XLSX)');
     return importFile(cid(req), actor(req), String(req.body?.kind || ''), req.file.buffer, req.file.originalname || '', { dryRun: req.body?.dry_run === '1', full_tank_default: req.body?.full_tank_default === '1' });
   }));

@@ -49,7 +49,7 @@ O km do veículo é atualizado na saída, na devolução, ao lançar uma manuten
 3. Clique em **🔍 Conferir antes**. O sistema mostra quantos veículos seriam cadastrados ou completados, sem gravar nada.
 4. Se estiver certo, clique em **📤 Importar**.
 
-As colunas são reconhecidas pelo título, em qualquer ordem: **Placa** (obrigatória), Marca, Modelo, Versão, Ano (de "2022/2023" fica 2023), Cor, Renavam, Chassi, KM / Hodômetro, Categoria / Grupo, Situação / Status, Filial / Unidade, Vencimento IPVA, Licenciamento.
+As colunas são reconhecidas pelo título, em qualquer ordem: **Placa** (obrigatória), Marca, Modelo, Versão, Ano (de "2022/2023" fica 2023), Cor, Renavam, Chassi, KM / Hodômetro, Categoria / Grupo, Situação / Status, Filial / Unidade, Vencimento IPVA, Licenciamento. A coluna Filial / Unidade vai para o campo de texto "Filial"; a **Unidade** do cadastro (usada para restringir funcionários às suas unidades, docs/EMPRESAS.md) é escolhida no formulário do carro.
 
 O que acontece com cada placa:
 

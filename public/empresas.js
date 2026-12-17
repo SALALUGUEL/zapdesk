@@ -26,6 +26,21 @@
     } catch (err) { root().innerHTML = `<p class="error">${esc(err.message)}</p>`; }
   }
 
+  // ---------- escopo por unidade (migração 059) ----------
+  /** Quem é "restrito às suas unidades": vê só os carros das unidades dele (e OS, sinistros, combustível, pedágios, logística e multas desses carros). */
+  function renderScope() {
+    const inUnit = new Set(em.units.flatMap((x) => (x.active ? x.user_ids : [])));
+    const people = em.users.filter((u) => u.role !== 'admin' && (u.active || u.restricted) && (inUnit.has(u.id) || u.restricted));
+    if (!people.length) return '';
+    const unitsOf = (id) => em.units.filter((x) => x.active && x.user_ids.includes(id)).map((x) => esc(x.name)).join(', ') || '<span class="muted">nenhuma unidade ativa: não verá carro nenhum</span>';
+    return `<h4>🔒 Restritos às suas unidades</h4>
+      <p class="muted small-note">Marcado, o funcionário só vê os carros das unidades dele e os registros desses carros (manutenção, sinistros, combustível, pedágios, entregas e multas). Carro sem unidade não aparece para ele. Administradores sempre veem tudo.</p>
+      <div class="table-wrap"><table class="table com-table"><tr><th>Funcionário</th><th>Unidades</th><th>Restrito</th></tr>
+        ${people.map((u) => `<tr><td>${esc(u.name)}${u.active ? '' : ' <span class="muted">inativo</span>'}</td><td>${unitsOf(u.id)}</td>
+          <td><label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" data-em-restrict="${u.id}" ${u.restricted ? 'checked' : ''}> só as suas unidades</label></td></tr>`).join('')}
+      </table></div>`;
+  }
+
   // ---------- lista ----------
   function renderList() {
     em.view = 'list'; em.cur = null;
@@ -42,16 +57,24 @@
       </table></div>
       <div class="pt-new-actions"><button type="button" class="btn primary" id="emNew">➕ Nova empresa (CNPJ)</button></div>
       <h4>Unidades / filiais</h4>
-      <div class="table-wrap"><table class="table com-table"><tr><th>Unidade</th><th>Empresa</th><th>Cidade</th><th>Funcionários</th><th></th></tr>
+      <div class="table-wrap"><table class="table com-table"><tr><th>Unidade</th><th>Empresa</th><th>Cidade</th><th>Carros</th><th>Funcionários</th><th></th></tr>
         ${em.units.map((x) => `<tr class="${x.active ? '' : 'inactive'}"><td><b>${esc(x.name)}</b>${x.code ? ` <small class="muted">${esc(x.code)}</small>` : ''}</td>
           <td>${esc(x.entity_fantasia || x.entity_razao || '—')}</td><td>${esc([x.cidade, x.uf].filter(Boolean).join('/') || '—')}</td>
-          <td>${x.user_ids.map((id) => esc(em.users.find((u) => u.id === id)?.name || '?')).join(', ') || '<span class="muted">ninguém</span>'}</td>
-          <td><button type="button" class="btn small" data-em-unit="${x.id}">✏️ Editar</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nenhuma unidade cadastrada.</td></tr>'}
+          <td>${x.vehicles || 0}</td>
+          <td>${x.user_ids.map((id) => { const u = em.users.find((y) => y.id === id); return u ? `${esc(u.name)}${u.restricted ? ' 🔒' : ''}` : '?'; }).join(', ') || '<span class="muted">ninguém</span>'}</td>
+          <td><button type="button" class="btn small" data-em-unit="${x.id}">✏️ Editar</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nenhuma unidade cadastrada.</td></tr>'}
       </table></div>
+      ${renderScope()}
       <form id="emUnitForm" class="pt-new"></form>`;
     renderUnitForm(em.unitEdit);
     $$('#emRoot [data-em-open]').forEach((tr) => tr.onclick = () => openEntity(Number(tr.dataset.emOpen)).catch(fail));
     $('#emNew').onclick = () => renderEntity(null);
+    $$('#emRoot [data-em-restrict]').forEach((c) => c.onchange = async () => {
+      try {
+        await api(`/api/empresas/usuarios/${c.dataset.emRestrict}/restrito`, { method: 'PUT', body: { restricted: c.checked } });
+        toast(c.checked ? 'Funcionário restrito às suas unidades' : 'Funcionário volta a ver todas as unidades'); await load();
+      } catch (err) { c.checked = !c.checked; fail(err); }
+    });
     $$('#emRoot [data-em-unit]').forEach((b) => b.onclick = () => { renderUnitForm(em.units.find((x) => x.id === Number(b.dataset.emUnit))); $('#emUnitForm [name=name]').focus(); });
   }
 

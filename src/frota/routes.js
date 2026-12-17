@@ -8,6 +8,8 @@ import * as vi from './vistoria.js';
 import * as rent from './rentabilidade.js';
 import './combustivel.js'; // M12: migração 054 (tanque, abastecimentos, pedágios, logística)
 import { staffCreateRequest } from '../portal/store.js';
+import { db } from '../db.js';
+import { unitScope, scopeGuard, denyRestricted, keepInScope, visibleVehicleIds, vehicleIdByPlate, vehicleInScope, outOfScope } from '../core/escopo.js';
 
 // ---------------------------------------------------------------------------
 // API da frota (/api/frota). Documentação: docs/FROTA.md
@@ -30,6 +32,21 @@ export function frotaRouter({ auth, inspectionSender = null }) {
   const perm = (p) => (req, res, next) => { try { requirePerm(actor(req), p); next(); } catch (err) { res.status(403).json({ error: err.message, code: err.code }); } };
   const ver = perm('frota.ver');
   const editar = perm('frota.editar');
+  // ---- escopo por unidade (M07): funcionário restrito só vê/edita carros das suas unidades (src/core/escopo.js)
+  const scope = (req) => unitScope(req.user, cid(req));
+  const one = (sql) => (c, id) => db.prepare(sql).pluck().get(id, c) ?? undefined;
+  const fineVehicle = (c, id) => { const x = db.prepare('SELECT vehicle_id, plate FROM fleet_fines WHERE id = ? AND company_id = ?').get(id, c); return x ? (x.vehicle_id ?? vehicleIdByPlate(c, x.plate) ?? []) : undefined; };
+  const unitChoices = (req) => {
+    const sc = scope(req);
+    const units = db.prepare('SELECT id, name, code FROM units WHERE company_id = ? AND active = 1 ORDER BY name').all(cid(req)).filter((u) => !sc || sc.includes(u.id));
+    return { units, restricted: !!sc };
+  };
+  r.use('/veiculos/:id', scopeGuard(auth, one('SELECT id FROM fleet_vehicles WHERE id = ? AND company_id = ?')));
+  r.use('/servicos/:id', scopeGuard(auth, one('SELECT vehicle_id FROM fleet_services WHERE id = ? AND company_id = ?')));
+  r.use('/usos/:id', scopeGuard(auth, one('SELECT vehicle_id FROM fleet_uses WHERE id = ? AND company_id = ?')));
+  r.use('/vistorias/:id', scopeGuard(auth, one('SELECT vehicle_id FROM fleet_inspections WHERE id = ? AND company_id = ?')));
+  r.use('/fotos/:id', scopeGuard(auth, one('SELECT i.vehicle_id FROM fleet_inspection_photos p JOIN fleet_inspections i ON i.id = p.inspection_id WHERE p.id = ? AND i.company_id = ?')));
+  r.use('/multas/:id', scopeGuard(auth, fineVehicle));
 
   r.get('/meta', auth, ver, wrap((req) => ({
     status: f.STATUS, service_kinds: f.SERVICE_KINDS, service_status: f.SERVICE_STATUS, use_kinds: f.USE_KINDS,
@@ -38,12 +55,13 @@ export function frotaRouter({ auth, inspectionSender = null }) {
     can_os: can(actor(req), 'manutencao.ver'), // aba 🔧 Ordens de serviço (M09)
     can_sin: can(actor(req), 'sinistros.ver'), // aba 🛡️ Sinistros e seguros (M10)
     can_log: can(actor(req), 'logistica.ver'), // aba 🚚 Entregas e retiradas (M12); ⛽ Combustível e pedágio usa frota.ver
+    ...unitChoices(req), // M07: unidades que pode escolher para o carro; restrito = só as dele
   })));
-  r.get('/resumo', auth, ver, wrap((req) => f.fleetSummary(cid(req))));
+  r.get('/resumo', auth, ver, wrap((req) => f.fleetSummary(cid(req), scope(req))));
   // receita e resultado por carro: só quem vê o painel executivo ou o financeiro (administrador sempre)
   const verRent = (req, res, next) => (['painel.ver', 'financeiro.ver'].some((p) => can(actor(req), p)) ? next() : res.status(403).json({ error: 'Sem permissão para ver a rentabilidade (precisa do painel executivo ou do financeiro)', code: 'SEM_PERMISSAO' }));
-  r.get('/rentabilidade', auth, ver, verRent, wrap((req) => rent.profitability(cid(req), { preset: String(req.query.periodo || '90'), from: req.query.de || undefined, to: req.query.ate || undefined })));
-  r.get('/veiculos', auth, ver, wrap((req) => ({ list: f.listVehicles(cid(req), { q: String(req.query.q || ''), status: String(req.query.status || ''), alert: String(req.query.alert || '') }) })));
+  r.get('/rentabilidade', auth, ver, verRent, wrap((req) => rent.profitability(cid(req), { preset: String(req.query.periodo || '90'), from: req.query.de || undefined, to: req.query.ate || undefined, only: visibleVehicleIds(cid(req), scope(req)) })));
+  r.get('/veiculos', auth, ver, wrap((req) => ({ list: f.listVehicles(cid(req), { q: String(req.query.q || ''), status: String(req.query.status || ''), alert: String(req.query.alert || ''), scope: scope(req) }) })));
   r.post('/veiculos', auth, editar, wrap((req) => f.createVehicle(cid(req), actor(req), req.body || {})));
   r.get('/veiculos/:id', auth, ver, wrap((req) => f.vehicleDetail(cid(req), req.params.id)));
   r.put('/veiculos/:id', auth, editar, wrap((req) => f.updateVehicle(cid(req), actor(req), req.params.id, req.body || {})));
@@ -51,8 +69,9 @@ export function frotaRouter({ auth, inspectionSender = null }) {
   r.put('/servicos/:id', auth, editar, wrap((req) => f.updateService(cid(req), actor(req), req.params.id, req.body || {})));
   r.post('/veiculos/:id/saida', auth, editar, wrap((req) => f.startUse(cid(req), actor(req), req.params.id, req.body || {})));
   r.post('/usos/:id/devolucao', auth, editar, wrap((req) => f.endUse(cid(req), actor(req), req.params.id, req.body || {})));
-  r.get('/agenda', auth, ver, wrap((req) => f.agenda(cid(req), { from: req.query.from, days: req.query.days })));
-  r.post('/importar', auth, editar, upload.single('file'), wrap((req) => {
+  r.get('/agenda', auth, ver, wrap((req) => { const a = f.agenda(cid(req), { from: req.query.from, days: req.query.days }); return { ...a, items: keepInScope(cid(req), scope(req), a.items) }; }));
+  // a planilha mexe na frota inteira: restrito não importa
+  r.post('/importar', auth, editar, denyRestricted(auth, 'Funcionário restrito às suas unidades não importa a planilha da frota inteira'), upload.single('file'), wrap((req) => {
     if (!req.file) throw Object.assign(new Error('Envie a planilha (.xlsx)'), { code: 'SEM_ARQUIVO' });
     return f.importVehicles(cid(req), actor(req), req.file.buffer, { dryRun: req.body?.dry_run === '1' });
   }));
@@ -75,12 +94,20 @@ export function frotaRouter({ auth, inspectionSender = null }) {
   });
 
   // ---- multas (docs/MULTAS.md)
-  r.get('/multas', auth, ver, wrap((req) => ({ list: m.listFines(cid(req), { q: String(req.query.q || ''), status: String(req.query.status || ''), alert: String(req.query.alert || '') }), summary: m.finesSummary(cid(req)), status: m.FINE_STATUS, charge: m.CHARGE, default_days: m.DEFAULT_DAYS })));
+  r.get('/multas', auth, ver, wrap((req) => {
+    const c = cid(req); const sc = scope(req);
+    const list = keepInScope(c, sc, m.listFines(c, { q: String(req.query.q || ''), status: String(req.query.status || ''), alert: String(req.query.alert || '') }), (x) => x.vehicle_id ?? vehicleIdByPlate(c, x.plate));
+    return { list, summary: m.finesSummary(c, sc ? new Set(f.listVehicles(c, { scope: sc }).map((v) => v.plate)) : null), status: m.FINE_STATUS, charge: m.CHARGE, default_days: m.DEFAULT_DAYS };
+  }));
   r.get('/multas/quem', auth, ver, wrap((req) => {
     const plate = f.normPlate(req.query.plate); const date = String(req.query.date || '');
+    if (!vehicleInScope(cid(req), scope(req), vehicleIdByPlate(cid(req), plate))) return { use: null };
     return { use: f.isPlate(plate) && /^\d{4}-\d{2}-\d{2}$/.test(date) ? m.whoHadIt(cid(req), plate, date) : null };
   }));
-  r.post('/multas', auth, editar, wrap((req) => m.createFine(cid(req), actor(req), req.body || {})));
+  r.post('/multas', auth, editar, wrap((req) => {
+    if (!vehicleInScope(cid(req), scope(req), vehicleIdByPlate(cid(req), f.normPlate(req.body?.plate)))) throw outOfScope('Esta placa não é de um carro das suas unidades');
+    return m.createFine(cid(req), actor(req), req.body || {});
+  }));
   r.get('/multas/:id', auth, ver, wrap((req) => m.getFine(cid(req), req.params.id)));
   r.put('/multas/:id', auth, editar, wrap((req) => m.updateFine(cid(req), actor(req), req.params.id, req.body || {})));
   r.post('/multas/:id/avisar', auth, editar, wrap((req) => m.askCustomer(cid(req), actor(req), req.params.id, staffCreateRequest, req.body || {})));

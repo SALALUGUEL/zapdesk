@@ -33,9 +33,9 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Societário | Cadastro dos demais CNPJs, sócios, regimes e documentos reais do grupo | ⛔ | dados que a empresa precisa informar na tela (P-16) |
 | Multiempresa | Isolamento de dados por empresa (company_id) | ✅ | src/core/tenancy.js; todas as rotas usam companyOf |
 | Multiempresa | Cadastro de unidades/filiais ligadas a um CNPJ, com usuários por unidade | ✅ | units e user_units (migração 042); unitsOf/listUnits; test/empresas.test.js; Playwright |
-| Multiempresa | Permissões por unidade aplicadas aos dados dos módulos (frota, financeiro, tarefas…) | ⬜ | o vínculo usuário × unidade existe; nenhum módulo filtra por unidade ainda (frota usa filial em texto) |
+| Multiempresa | Permissões por unidade aplicadas aos dados dos módulos (frota, financeiro, tarefas…) | 🟡 | M07 (migração 059): carro com unidade (fleet_vehicles.unit_id) e funcionário "restrito às suas unidades" (user_unit_scope); regra única em src/core/escopo.js aplicada em listagens e acessos por id de Frota, vistorias, OS, sinistros/apólices, combustível, pedágios, logística e multas; carro sem unidade não aparece ao restrito; test/isolamento.test.js. Financeiro, caixa, faturamento, RH, compras e tarefas ainda não filtram por unidade |
 | Multiempresa | Escolha do CNPJ emissor nos documentos (contrato, fatura) | 🟡 | fatura e recibo já escolhem o CNPJ (src/faturamento.js, test/faturamento.test.js); o contrato ainda usa os dados únicos de Ajustes do contrato |
-| Multiempresa | Teste automatizado de isolamento entre empresas | 🟡 | testes cobrem por módulo (empresas, unidades e documentos em test/empresas.test.js); falta uma suíte única de todos os módulos |
+| Multiempresa | Teste automatizado de isolamento entre empresas | ✅ | suíte única test/isolamento.test.js: empresa B não lista nem acessa por id os dados da A em frota, multas, OS, sinistros, apólices, combustível, pedágios, logística, caixa, compras/estoque, RH, jurídico, contabilidade, fiscal, orçamento, precificação, faturamento, tarefas e unidades (funções e rotas HTTP); mais os testes de cada módulo |
 | Multiempresa | Troca de empresa ativa pelo usuário (multi-CNPJ) | ⬜ | |
 | CRM | Cadastro único PF/PJ por CPF/CNPJ | ✅ | src/crm/customers.js |
 | CRM | Funil de vendas (leads) e lembretes | ✅ | src/crm |
@@ -180,7 +180,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Compliance/LGPD | Registro de incidentes de segurança/LGPD (comunicação à ANPD só registrada) | ✅ | compliance_incidents com histórico; nada é enviado; test/compliance.test.js; Playwright |
 | Tecnologia/Segurança | Login com bloqueio por tentativas e sessões | ✅ | src/core/sessions.js |
 | Tecnologia/Segurança | Permissões por função e por pessoa | ✅ | src/core/permissions.js |
-| Tecnologia/Segurança | Permissões por setor e unidade | 🟡 | setor já limita a visibilidade das tarefas (src/tarefas.js); unidade cadastrada com usuários (src/empresas.js), mas ainda não limita dados |
+| Tecnologia/Segurança | Permissões por setor e unidade | 🟡 | setor já limita a visibilidade das tarefas (src/tarefas.js); unidade limita os dados dos módulos ligados ao carro para o funcionário restrito (src/core/escopo.js, migração 059, test/isolamento.test.js); financeiro, RH e tarefas ainda não por unidade |
 | Tecnologia/Segurança | Criptografia de documentos e segredos | ✅ | src/crm/documents.js, src/core/segredos.js |
 | Tecnologia/Segurança | Backup do banco e dos arquivos com chaves de recuperação | ✅ | src/backup.js, src/backup-arquivos.js |
 | Tecnologia/Segurança | Autenticação em dois fatores para a equipe | ✅ | src/core/twofa.js: TOTP RFC 6238 (vetores da RFC testados), opcional por pessoa e desligada por padrão, segredo cifrado, 10 códigos de recuperação com hash, bloqueio de código repetido e de tentativas, o administrador zera com a própria senha e auditoria; o login de quem não tem 2FA não muda (test/compliance-login.test.js sobe o servidor); test/compliance.test.js; Playwright |

@@ -50,7 +50,8 @@ export function period({ preset = '90', from, to } = {}) {
 export function profitability(companyId, opts = {}) {
   const { from, to } = period(opts);
   const end = minD(to, today());
-  const vehicles = db.prepare('SELECT * FROM fleet_vehicles WHERE company_id = ? ORDER BY plate').all(companyId);
+  // opts.only (M07): Set de ids de carros visíveis ao funcionário restrito às suas unidades; null/ausente = todos
+  const vehicles = db.prepare('SELECT * FROM fleet_vehicles WHERE company_id = ? ORDER BY plate').all(companyId).filter((v) => !opts.only || opts.only.has(v.id));
   const uses = db.prepare(`SELECT * FROM fleet_uses WHERE company_id = ? AND kind IN ('locacao','substituto') AND start_date <= ?
     AND COALESCE(returned_at, '9999-12-31') >= ?`).all(companyId, end, from);
   const services = db.prepare("SELECT vehicle_id, kind, cost_cents FROM fleet_services WHERE company_id = ? AND status = 'feita' AND date BETWEEN ? AND ?").all(companyId, from, end);

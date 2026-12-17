@@ -4832,7 +4832,7 @@ async function loadFrotaList() {
     $('#frTable').innerHTML = list.length ? `<tr><th>Placa</th><th>Veículo</th><th>Situação</th><th>Com quem</th><th>Km</th><th>Próxima revisão</th><th>Pendências</th></tr>` + list.map((v) => `
       <tr class="fr-row" data-id="${v.id}">
         <td><b>${esc(v.plate)}</b></td>
-        <td>${esc([v.brand, v.model, v.version].filter(Boolean).join(' '))} ${v.year ? `<small class="muted">${v.year}</small>` : ''}${v.unit ? `<br><small class="muted">${esc(v.unit)}</small>` : ''}</td>
+        <td>${esc([v.brand, v.model, v.version].filter(Boolean).join(' '))} ${v.year ? `<small class="muted">${v.year}</small>` : ''}${v.unit_name || v.unit ? `<br><small class="muted">${esc(v.unit_name || v.unit)}</small>` : ''}</td>
         <td><span class="fr-st fr-st-${v.status}">${esc(v.status_label)}</span></td>
         <td>${v.with ? `${esc(v.with.customer_name || '—')}<br><small class="muted">${frD(v.with.start_date)}${v.with.end_date ? ` → ${frD(v.with.end_date)}` : ''}</small>` : '<span class="muted">—</span>'}</td>
         <td>${frKm(v.km)}</td>
@@ -4919,7 +4919,7 @@ function renderFrotaVehicle() {
       ${info('Próxima revisão', v.next_revision ? `${v.next_revision.km != null ? frKm(v.next_revision.km) : ''} ${v.next_revision.date ? `ou ${frD(v.next_revision.date)}` : ''}` : '—')}
       ${info('Revisão a cada', `${frKm(v.rev_every_km || m.default_rev.km)} ou ${v.rev_every_months || m.default_rev.months} meses`)}
       ${info('IPVA', frD(v.ipva_due))}${info('Licenciamento', frD(v.licensing_due))}${info('Seguro', frD(v.insurance_due))}
-      ${info('Cor', esc(v.color || '—'))}${info('Categoria', esc(v.category || '—'))}${info('Filial', esc(v.unit || '—'))}
+      ${info('Cor', esc(v.color || '—'))}${info('Categoria', esc(v.category || '—'))}${info('Unidade', esc(v.unit_name || '—'))}${v.unit ? info('Filial (planilha)', esc(v.unit)) : ''}
       ${info('Renavam', esc(v.renavam || '—'))}${info('Chassi', esc(v.chassis || '—'))}
       ${info('Gasto com manutenção', money(v.cost_total_cents))}
     </div>
@@ -5023,6 +5023,13 @@ $('#frDetail').addEventListener('submit', (e) => {
 });
 
 // ---------------------------------------------------------------- cadastrar / editar veículo
+/** Campo Unidade (M07): restrito escolhe só entre as suas unidades; os demais podem deixar sem unidade. */
+function frUnitSelect(m, x) {
+  const units = [...(m.units || [])];
+  if (x.unit_id && !units.some((u) => u.id === x.unit_id)) units.push({ id: x.unit_id, name: x.unit_name || `Unidade ${x.unit_id}` });
+  if (!units.length) return '';
+  return `<label>Unidade${m.restricted ? ' *' : ''} <select name="unit_id">${m.restricted ? '' : '<option value="">— sem unidade —</option>'}${units.map((u) => `<option value="${u.id}" ${u.id === x.unit_id ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select></label>`;
+}
 $('#frNew').onclick = () => frotaForm(null);
 function frotaForm(v) {
   const m = fr.meta; const x = v || {};
@@ -5032,7 +5039,7 @@ function frotaForm(v) {
     <p><button type="button" class="link" data-fr-cancelform>← Voltar</button></p>
     <h3 style="margin:4px 0">${v ? `✏️ Editar ${esc(v.plate)}` : '➕ Cadastrar veículo'}</h3>
     <div class="rep-filters">${inp('plate', 'Placa *', 'required placeholder="ABC1D23" style="text-transform:uppercase"')}${inp('brand', 'Marca')}${inp('model', 'Modelo')}${inp('version', 'Versão')}${inp('year', 'Ano', 'inputmode="numeric"')}${inp('color', 'Cor')}</div>
-    <div class="rep-filters">${inp('category', 'Categoria')}${inp('unit', 'Filial / unidade')}${inp('renavam', 'Renavam', 'inputmode="numeric"')}${inp('chassis', 'Chassi')}
+    <div class="rep-filters">${inp('category', 'Categoria')}${frUnitSelect(m, x)}${inp('unit', 'Filial (texto da planilha)')}${inp('renavam', 'Renavam', 'inputmode="numeric"')}${inp('chassis', 'Chassi')}
       <label>Situação <select name="status">${Object.entries(m.status).map(([k, l]) => `<option value="${k}" ${k === (x.status || 'disponivel') ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>
     <h4 class="dash-h">Quilometragem e revisão</h4>
     <div class="rep-filters">${inp('km', 'Km atual', 'inputmode="numeric"')}${inp('tank_liters', 'Tanque (litros)', 'inputmode="numeric" title="Capacidade do tanque: alerta de abastecimento acima do tanque"')}${inp('last_rev_km', 'Km da última revisão', 'inputmode="numeric"')}${dt('last_rev_date', 'Data da última revisão')}

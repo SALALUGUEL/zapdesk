@@ -1,0 +1,143 @@
+import { db } from '../db.js';
+import { companyOf } from './tenancy.js';
+
+// ---------------------------------------------------------------------------
+// Escopo por unidade (Missão M07, migração 059 em src/unidades.js).
+// Funcionário marcado como "restrito às suas unidades" só vê e altera os registros
+// de carros das unidades a que pertence (user_units, migração 042). Carro sem unidade
+// NÃO aparece para o restrito. Administrador e funcionários não restritos continuam
+// vendo tudo (o escopo é null). O Lion e as automações não têm escopo.
+//
+// Este arquivo não registra migração de propósito: é importado pelos módulos da Frota,
+// que são carregados antes das migrações 042/059 (ver src/lion/index.js).
+// Documentação: docs/EMPRESAS.md (seção "Unidades e escopo").
+// ---------------------------------------------------------------------------
+
+let ready = false;
+/** A migração 059 já rodou? (antes dela ninguém é restrito) */
+function hasScopeTables() {
+  if (ready) return true;
+  const t = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'user_unit_scope'").get();
+  const c = t && db.prepare('PRAGMA table_info(fleet_vehicles)').all().some((x) => x.name === 'unit_id');
+  ready = !!(t && c);
+  return ready;
+}
+
+const fail = (code, msg, status) => Object.assign(new Error(msg), { code, status });
+export const notFound = () => fail('NAO_ENCONTRADO', 'Não encontrado (ou fora das suas unidades)', 404);
+export const outOfScope = (msg = 'Este carro não é das suas unidades') => fail('FORA_DA_UNIDADE', msg, 403);
+
+/** O usuário está marcado como restrito às suas unidades nesta empresa? */
+export function isRestricted(userId, companyId) {
+  if (!userId || !hasScopeTables()) return false;
+  return !!db.prepare('SELECT restricted FROM user_unit_scope WHERE user_id = ? AND company_id = ?').pluck().get(Number(userId), Number(companyId));
+}
+
+/** Unidades ativas do usuário nesta empresa (ids). */
+export function userUnitIds(userId, companyId) {
+  return db.prepare(`SELECT un.id FROM user_units uu JOIN units un ON un.id = uu.unit_id
+    WHERE uu.user_id = ? AND un.company_id = ? AND un.active = 1 ORDER BY un.id`).pluck().all(Number(userId), Number(companyId));
+}
+
+/**
+ * Escopo do usuário: null = vê tudo (administrador, não restrito, Lion);
+ * lista de unit_ids = só carros dessas unidades (lista vazia = nenhum carro).
+ */
+export function unitScope(user, companyId = companyOf(user)) {
+  if (!user?.id) return null;
+  if (user.role === 'admin' || user.is_superadmin) return null;
+  if (!isRestricted(user.id, companyId)) return null;
+  return userUnitIds(user.id, companyId);
+}
+
+/** Escopo a partir do ator ({type:'user', user}); outros atores (Lion, sistema) não têm escopo. */
+export const scopeOf = (actor, companyId) => (actor?.type === 'user' ? unitScope(actor.user, companyId) : null);
+
+/** Ids dos carros visíveis no escopo (Set), ou null quando o escopo é "tudo". */
+export function visibleVehicleIds(companyId, scope) {
+  if (!scope) return null;
+  if (!scope.length) return new Set();
+  return new Set(db.prepare(`SELECT id FROM fleet_vehicles WHERE company_id = ? AND unit_id IN (${scope.map(() => '?').join(',')})`).pluck().all(Number(companyId), ...scope));
+}
+
+/** O carro está no escopo? (escopo null = sim) */
+export function vehicleInScope(companyId, scope, vehicleId) {
+  if (!scope) return true;
+  if (!vehicleId) return false;
+  const u = db.prepare('SELECT unit_id FROM fleet_vehicles WHERE id = ? AND company_id = ?').pluck().get(Number(vehicleId), Number(companyId));
+  return u != null && scope.includes(u);
+}
+
+/** Erro 404 se o carro estiver fora do escopo. */
+export function assertVehicleInScope(companyId, scope, vehicleId) {
+  if (!vehicleInScope(companyId, scope, vehicleId)) throw notFound();
+}
+
+/** Id do carro pela placa (ou null). */
+export const vehicleIdByPlate = (companyId, plate) => (plate
+  ? db.prepare("SELECT id FROM fleet_vehicles WHERE company_id = ? AND plate = upper(replace(replace(?, '-', ''), ' ', ''))").pluck().get(Number(companyId), String(plate)) ?? null
+  : null);
+
+/** Filtra uma lista pelo carro de cada item (vid(item) → id do carro). Escopo null devolve a lista como veio. */
+export function keepInScope(companyId, scope, list, vid = (x) => x.vehicle_id) {
+  if (!scope) return list;
+  const vis = visibleVehicleIds(companyId, scope);
+  return list.filter((x) => vis.has(Number(vid(x))));
+}
+
+/**
+ * Middleware para rotas com :id. `resolve(cid, id, req)` devolve o id do carro do registro (ou lista de ids;
+ * true = liberado; undefined = registro não existe, a própria rota responde). Para o restrito, fora do escopo = 404.
+ * Leitura (GET) basta um carro no escopo; alteração exige todos. Roda o `auth` antes (a rota roda de novo).
+ */
+export function scopeGuard(auth, resolve) {
+  return (req, res, next) => auth(req, res, () => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return next();
+    const cid = companyOf(req.user);
+    const scope = unitScope(req.user, cid);
+    if (!scope) return next();
+    let v;
+    try { v = resolve(cid, id, req); } catch { return next(); }
+    if (v === undefined || v === true) return next();
+    const ids = (Array.isArray(v) ? v : [v]).filter((x) => x != null).map(Number);
+    const vis = visibleVehicleIds(cid, scope);
+    const ok = req.method === 'GET' ? ids.some((x) => vis.has(x)) : ids.length > 0 && ids.every((x) => vis.has(x));
+    if (!ok) return res.status(404).json({ error: notFound().message, code: 'NAO_ENCONTRADO' });
+    return next();
+  });
+}
+
+/** Middleware: bloqueia a rota para o funcionário restrito (ex.: importação de planilha que mexe em toda a frota). */
+export function denyRestricted(auth, msg = 'Funcionário restrito às suas unidades não usa esta função') {
+  return (req, res, next) => auth(req, res, () => {
+    if (unitScope(req.user, companyOf(req.user))) return res.status(403).json({ error: msg, code: 'FORA_DA_UNIDADE' });
+    return next();
+  });
+}
+
+/**
+ * Valida a unidade escolhida para um carro. Restrito: só uma das suas unidades (obrigatória no cadastro;
+ * com uma só unidade, ela é usada). Demais: qualquer unidade ativa da empresa, ou nenhuma (null).
+ * Devolve undefined quando nada foi informado e nada precisa mudar.
+ */
+export function vehicleUnitFor(companyId, actor, raw, { creating = false } = {}) {
+  if (!hasScopeTables()) return undefined;
+  const scope = scopeOf(actor, companyId);
+  const given = raw !== undefined;
+  const id = raw === '' || raw == null ? null : Number(raw);
+  if (given && id !== null && !(Number.isInteger(id) && id > 0)) throw fail('UNIDADE_INVALIDA', 'Unidade inválida', 400);
+  if (scope) {
+    if (!given && !creating) return undefined;
+    if (id == null) {
+      if (creating && scope.length === 1) return scope[0];
+      throw fail('UNIDADE_OBRIGATORIA', scope.length ? 'Escolha uma das suas unidades para o carro' : 'Você ainda não está em nenhuma unidade: peça ao gestor', 400);
+    }
+    if (!scope.includes(id)) throw outOfScope('Escolha uma das suas unidades');
+    return id;
+  }
+  if (!given) return undefined;
+  if (id == null) return null;
+  if (!db.prepare('SELECT 1 FROM units WHERE id = ? AND company_id = ? AND active = 1').get(id, Number(companyId))) throw fail('UNIDADE_INVALIDA', 'Unidade não encontrada', 400);
+  return id;
+}

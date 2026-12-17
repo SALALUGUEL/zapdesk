@@ -30,6 +30,7 @@ import '../portal/store.js';                  // fornecedores (022)
 import * as frota from './store.js';           // veículos e manutenções (030)
 import { createEntry, docOf } from '../financeiro.js'; // contas a pagar (035)
 import './rentabilidade.js';                   // fin_entries.plate (037)
+import { scopeOf, scopeGuard, keepInScope, vehicleInScope, outOfScope } from '../core/escopo.js'; // M07: restrito às suas unidades
 
 migration('047_manutencao', (d) => {
   d.exec(`
@@ -211,9 +212,9 @@ export function listOrders(cid, actor, { status = 'abertas', vehicle_id = '', q 
     args.push(`%${s.toUpperCase().replace(/[^A-Z0-9]/g, '')}%`, `%${s}%`, `%${s}%`, Number.isFinite(n) && n ? n : -1);
   }
   const day = today();
-  return db.prepare(`${SELECT} WHERE ${where.join(' AND ')}
-    ORDER BY CASE w.status WHEN 'orcamento' THEN 0 WHEN 'em_execucao' THEN 1 WHEN 'aprovada' THEN 2 WHEN 'aberta' THEN 3 ELSE 4 END, w.number DESC LIMIT 500`)
-    .all(...args).map((w) => decorate(w, day));
+  const rows = db.prepare(`${SELECT} WHERE ${where.join(' AND ')}
+    ORDER BY CASE w.status WHEN 'orcamento' THEN 0 WHEN 'em_execucao' THEN 1 WHEN 'aprovada' THEN 2 WHEN 'aberta' THEN 3 ELSE 4 END, w.number DESC LIMIT 500`).all(...args);
+  return keepInScope(cid, scopeOf(actor, cid), rows).map((w) => decorate(w, day));
 }
 
 export function orderDetail(cid, actor, id) {
@@ -236,6 +237,7 @@ export function orderDetail(cid, actor, id) {
 export function createOrder(cid, actor, b = {}) {
   const u = editor(actor);
   const v = vehicleOf(cid, b.vehicle_id);
+  if (!vehicleInScope(cid, scopeOf(actor, cid), v.id)) throw outOfScope();
   if (['vendido'].includes(v.status)) throw fail('VEICULO_INVALIDO', 'Este veículo está marcado como vendido');
   const kind = KINDS[b.kind] ? b.kind : null;
   if (!kind) throw fail('TIPO_INVALIDO', 'Escolha o tipo: preventiva, corretiva, sinistro ou revisão');
@@ -527,7 +529,7 @@ export function revisionAlerts(cid) {
 
 export function summary(cid, actor) {
   viewer(actor);
-  const rev = revisionAlerts(cid);
+  const rev = keepInScope(cid, scopeOf(actor, cid), revisionAlerts(cid));
   return { ...companySummary(cid), revisoes: rev.length, revisoes_sem_os: rev.filter((r) => !r.has_open_os).length };
 }
 
@@ -537,7 +539,7 @@ export function meta(cid, actor) {
     kinds: KINDS, status: STATUS, item_kinds: ITEM_KINDS, file_kinds: FILE_KINDS, today: today(),
     can_edit: can(actor, 'manutencao.editar'), can_approve: can(actor, 'manutencao.aprovar'), can_fin: can(actor, 'financeiro.editar'),
     suppliers: db.prepare("SELECT id, name, cnpj, status FROM suppliers WHERE company_id = ? AND status <> 'bloqueado' ORDER BY name LIMIT 2000").all(cid),
-    vehicles: db.prepare("SELECT id, plate, brand, model, year, km, status FROM fleet_vehicles WHERE company_id = ? AND status <> 'vendido' ORDER BY plate").all(cid),
+    vehicles: keepInScope(cid, scopeOf(actor, cid), db.prepare("SELECT id, plate, brand, model, year, km, status FROM fleet_vehicles WHERE company_id = ? AND status <> 'vendido' ORDER BY plate").all(cid), (v) => v.id),
   };
 }
 
@@ -555,9 +557,11 @@ export function manutencaoRouter({ auth }) {
   };
   const b = (req) => req.body || {};
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_FILE, files: 1 } });
+  // M07: funcionário restrito às suas unidades só abre OS de carros das suas unidades
+  r.use('/os/:id', scopeGuard(auth, (c, id) => db.prepare('SELECT vehicle_id FROM fleet_work_orders WHERE id = ? AND company_id = ?').pluck().get(id, c) ?? undefined));
   r.get('/meta', auth, wrap((req) => meta(cid(req), actor(req))));
   r.get('/resumo', auth, wrap((req) => summary(cid(req), actor(req))));
-  r.get('/revisoes', auth, wrap((req) => { viewer(actor(req)); return { list: revisionAlerts(cid(req)) }; }));
+  r.get('/revisoes', auth, wrap((req) => { viewer(actor(req)); return { list: keepInScope(cid(req), scopeOf(actor(req), cid(req)), revisionAlerts(cid(req))) }; }));
   r.get('/os', auth, wrap((req) => ({ list: listOrders(cid(req), actor(req), { status: String(req.query.status ?? 'abertas'), vehicle_id: String(req.query.vehicle_id || ''), q: String(req.query.q || '') }) })));
   r.post('/os', auth, wrap((req) => createOrder(cid(req), actor(req), b(req))));
   r.get('/os/:id', auth, wrap((req) => orderDetail(cid(req), actor(req), req.params.id)));

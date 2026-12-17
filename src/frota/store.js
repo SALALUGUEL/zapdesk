@@ -8,6 +8,7 @@ import { migration } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { isoDate, normPhone, digits } from '../core/validate.js';
 import { readXlsx } from '../core/xlsx.js';
+import { scopeOf, assertVehicleInScope, vehicleUnitFor } from '../core/escopo.js'; // M07: unidade do carro e funcionário restrito
 
 migration('030_frota', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS fleet_vehicles (
@@ -129,11 +130,14 @@ export function alertsOf(v, day = today()) {
 
 // ---------------------------------------------------------------- veículos
 
+const unitName = (id) => db.prepare('SELECT name FROM units WHERE id = ?').pluck().get(id) || null;
+
 function vehicleRow(v, day = today()) {
   const use = openUse(v.id);
   const a = alertsOf({ ...v, _use: use || null }, day);
   return {
     id: v.id, plate: v.plate, brand: v.brand, model: v.model, version: v.version, year: v.year, color: v.color, category: v.category, unit: v.unit,
+    unit_id: v.unit_id ?? null, unit_name: v.unit_id ? unitName(v.unit_id) : null,
     km: v.km, km_at: v.km_at, status: v.status, status_label: STATUS[v.status] || v.status,
     with: use ? { id: use.id, kind: use.kind, customer_name: use.customer_name, start_date: use.start_date, end_date: use.end_date } : null,
     next_revision: a.next_revision, alerts: a.alerts,
@@ -141,26 +145,30 @@ function vehicleRow(v, day = today()) {
   };
 }
 
-export function listVehicles(companyId, { q = '', status = '', alert = '' } = {}) {
+/** scope (M07): null = todos; lista de unit_ids = só carros dessas unidades (src/core/escopo.js). */
+export function listVehicles(companyId, { q = '', status = '', alert = '', scope = null } = {}) {
   const like = `%${String(q).trim().toUpperCase()}%`;
   const plateQ = `%${normPlate(q)}%`;
   const rows = db.prepare(`SELECT * FROM fleet_vehicles WHERE company_id = ?
       AND (? = '' OR status = ?)
       AND (? = '%%' OR plate LIKE ? OR upper(COALESCE(brand,'') || ' ' || COALESCE(model,'') || ' ' || COALESCE(version,'')) LIKE ? OR upper(COALESCE(unit,'')) LIKE ? OR renavam LIKE ?)
     ORDER BY plate`).all(companyId, status, status, like, plateQ, like, like, like);
-  let list = rows.map((v) => vehicleRow(v));
+  let list = (scope ? rows.filter((v) => scope.includes(v.unit_id)) : rows).map((v) => vehicleRow(v));
   if (alert === 'sim') list = list.filter((v) => v.alerts.some((a) => a.level !== 'info'));
   return list;
 }
 
 /** Contagem para o painel e para o selo do menu. */
-export function fleetSummary(companyId) {
-  const list = listVehicles(companyId);
+export function fleetSummary(companyId, scope = null) {
+  const list = listVehicles(companyId, { scope });
+  const plates = new Set(list.map((v) => v.plate));
   const by = (s) => list.filter((v) => v.status === s).length;
   const flat = list.flatMap((v) => v.alerts.filter((a) => a.level !== 'info'));
-  const fines = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'fleet_fines'").get()
-    ? db.prepare("SELECT COUNT(*) FROM fleet_fines WHERE company_id = ? AND status IN ('recebida','aguardando_condutor','condutor_informado') AND indication_due IS NOT NULL AND indication_due <= ?").pluck().get(companyId, (() => { const d = new Date(`${today()}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 7); return d.toISOString().slice(0, 10); })())
-    : 0;
+  const finesSql = "FROM fleet_fines WHERE company_id = ? AND status IN ('recebida','aguardando_condutor','condutor_informado') AND indication_due IS NOT NULL AND indication_due <= ?";
+  const finesArgs = [companyId, (() => { const d = new Date(`${today()}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 7); return d.toISOString().slice(0, 10); })()];
+  const fines = !db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'fleet_fines'").get() ? 0
+    : scope ? db.prepare(`SELECT plate ${finesSql}`).pluck().all(...finesArgs).filter((p) => plates.has(p)).length
+      : db.prepare(`SELECT COUNT(*) ${finesSql}`).pluck().get(...finesArgs);
   return {
     multas_prazo: fines,
     total: list.filter((v) => !['vendido', 'inativo'].includes(v.status)).length,
@@ -200,17 +208,22 @@ export function createVehicle(companyId, actor, b = {}) {
   if (!isPlate(plate)) throw fail('PLACA_INVALIDA', 'Placa inválida (ex.: ABC1D23)');
   if (db.prepare('SELECT 1 FROM fleet_vehicles WHERE company_id = ? AND plate = ?').get(companyId, plate)) throw fail('PLACA_EXISTE', `A placa ${plate} já está cadastrada`, 409);
   const data = { status: 'disponivel', ...vehicleData(b) };
+  const unitId = vehicleUnitFor(companyId, actor, b.unit_id, { creating: true });
+  if (unitId !== undefined) data.unit_id = unitId;
   const t = now();
   const cols = Object.keys(data);
   const id = Number(db.prepare(`INSERT INTO fleet_vehicles (company_id, plate, ${cols.join(', ')}, created_at, updated_at) VALUES (?, ?, ${cols.map(() => '?').join(', ')}, ?, ?)`)
     .run(companyId, plate, ...cols.map((k) => data[k]), t, t).lastInsertRowid);
-  audit(companyId, { type: 'user', id: actor?.user?.id }, 'frota.veiculo_criado', 'fleet_vehicle', id, { plate });
+  audit(companyId, { type: 'user', id: actor?.user?.id }, 'frota.veiculo_criado', 'fleet_vehicle', id, { plate, unit_id: data.unit_id ?? null });
   return vehicleDetail(companyId, id);
 }
 
 export function updateVehicle(companyId, actor, id, b = {}) {
   const cur = getVehicleRaw(companyId, id);
+  assertVehicleInScope(companyId, scopeOf(actor, companyId), cur.id);
   const data = vehicleData(b, cur);
+  const unitId = vehicleUnitFor(companyId, actor, b.unit_id);
+  if (unitId !== undefined && unitId !== cur.unit_id) data.unit_id = unitId;
   if (b.plate !== undefined) {
     const p = normPlate(b.plate);
     if (!isPlate(p)) throw fail('PLACA_INVALIDA', 'Placa inválida (ex.: ABC1D23)');
@@ -219,7 +232,7 @@ export function updateVehicle(companyId, actor, id, b = {}) {
   }
   if (Object.keys(data).length) {
     db.prepare(`UPDATE fleet_vehicles SET ${Object.keys(data).map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...Object.values(data), now(), cur.id);
-    audit(companyId, { type: 'user', id: actor?.user?.id }, 'frota.veiculo_editado', 'fleet_vehicle', cur.id, { campos: Object.keys(data) });
+    audit(companyId, { type: 'user', id: actor?.user?.id }, 'frota.veiculo_editado', 'fleet_vehicle', cur.id, { campos: Object.keys(data), ...('unit_id' in data ? { unidade_antes: cur.unit_id ?? null, unidade: data.unit_id } : {}) });
   }
   return vehicleDetail(companyId, cur.id);
 }

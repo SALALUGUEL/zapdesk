@@ -92,8 +92,10 @@ export function listFines(companyId, { q = '', status = '', alert = '' } = {}) {
   return rows;
 }
 
-export function finesSummary(companyId) {
-  const all = db.prepare("SELECT * FROM fleet_fines WHERE company_id = ? AND (status IN ('recebida','aguardando_condutor','condutor_informado') OR charge IN ('cobrar','cobrada'))").all(companyId);
+/** plates (M07): Set de placas visíveis ao funcionário restrito às suas unidades; null = todas. */
+export function finesSummary(companyId, plates = null) {
+  let all = db.prepare("SELECT * FROM fleet_fines WHERE company_id = ? AND (status IN ('recebida','aguardando_condutor','condutor_informado') OR charge IN ('cobrar','cobrada'))").all(companyId);
+  if (plates) all = all.filter((f) => plates.has(f.plate));
   const open = all.filter((f) => OPEN.includes(f.status));
   return {
     abertas: open.length,
