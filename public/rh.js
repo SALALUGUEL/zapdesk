@@ -1,6 +1,7 @@
 // 👥 RH e departamento pessoal (Missão M13): colaboradores (dados sensíveis só para quem gerencia o RH),
 // documentos com validade (CNH, ASO...), férias com aprovação humana, afastamentos/atestados/faltas, importação do
-// ponto e o aviso de tarefas por WhatsApp (desligado por padrão; só o administrador liga).
+// ponto, espelho de ponto com horas extras e banco de horas (075; regras da empresa vazias por padrão) e o aviso de
+// tarefas por WhatsApp (desligado por padrão; só o administrador liga).
 // Botão "👥 RH" na barra lateral (só para quem tem alguma permissão de RH).
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast, state. Documentação: docs/RH.md
 (() => {
@@ -49,7 +50,8 @@
     target.innerHTML = c(s.colaboradores_ativos, 'Colaboradores ativos', 'rhCol')
       + (rh.meta.can_manage ? c(s.documentos_vencendo, `Documentos vencendo/vencidos (${s.cnh_aso_vencendo} CNH/ASO)`, 'rhDocs', true) : '')
       + c(s.ferias_vencendo, 'Férias vencendo', 'rhFer', true) + c(s.ferias_vencidas, 'Férias vencidas', 'rhFer', true)
-      + c(s.ferias_aguardando_aprovacao, 'Férias aguardando aprovação', 'rhFer', true);
+      + c(s.ferias_aguardando_aprovacao, 'Férias aguardando aprovação', 'rhFer', true)
+      + (rh.meta.can_manage && s.banco_horas_a_vencer ? c(s.banco_horas_a_vencer, 'Banco de horas com saldo a vencer (30 dias)', 'rhPonto', true) : '');
     setCounts(s);
   }
   function setCounts(s) {
@@ -119,6 +121,12 @@
         <label class="check"><input type="checkbox" name="notify_tasks" ${e.id && !e.notify_tasks ? '' : 'checked'} /> aceita aviso de tarefa no WhatsApp</label>
       </div>
       <div class="rep-filters">
+        <label>Jornada diária <input name="daily_hours" value="${hm(e.daily_minutes)}" placeholder="08:00" style="width:80px" /></label>
+        <label>Jornada semanal <input name="weekly_hours" value="${hm(e.weekly_minutes)}" placeholder="44:00" style="width:80px" /></label>
+        <span>Dias de trabalho: ${WD.map((n, i) => `<label class="check"><input type="checkbox" name="wd" value="${i}" ${(e.work_days || '12345').includes(String(i)) ? 'checked' : ''} /> ${n}</label>`).join(' ')}</span>
+      </div>
+      <p class="muted small-note">A jornada é usada no espelho de ponto (horas extras, atrasos, faltas e banco de horas). Com jornada semanal menor que a soma dos dias (ex.: 44 h com 8 h de segunda a sexta), o sábado fica com o que sobra.</p>
+      <div class="rep-filters">
         <label>Salário (R$) <input name="salary" inputmode="decimal" value="${money2(e.salary_cents)}" style="width:120px" /></label>
         <label style="flex:1">Dados bancários (guardados cifrados) <input name="bank_info" maxlength="500" value="${esc(e.bank_info || '')}" placeholder="Banco, agência, conta ou chave Pix" /></label>
       </div>
@@ -130,6 +138,9 @@
       ev.preventDefault();
       const body = Object.fromEntries(new FormData(ev.target));
       body.notify_tasks = ev.target.notify_tasks.checked ? '1' : '0';
+      delete body.wd;
+      const wd = $$('input[name="wd"]:checked', ev.target).map((c) => c.value).join('');
+      if (e.work_days || wd !== '12345') body.work_days = wd;
       try {
         const x = await api(e.id ? `/api/rh/colaboradores/${e.id}` : '/api/rh/colaboradores', { method: e.id ? 'PUT' : 'POST', body });
         toast(e.id ? 'Cadastro salvo' : 'Colaborador cadastrado'); renderEmployee(x);
@@ -151,7 +162,7 @@
       <div class="ce-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px">
         ${info('Cargo', esc(e.role_title || '—'))}${info('Setor', esc(e.department_name || '—'))}${info('Empresa empregadora', esc(e.entity_name || '—'))}${info('Unidade', esc(e.unit_name || '—'))}
         ${info('Vínculo', esc(e.bond_label))}${info('Admissão', brDate(e.admission_date))}${info('Matrícula', esc(e.registration || '—'))}${info('WhatsApp', esc(phoneTxt(e.phone)))}
-        ${info('E-mail', esc(e.email || '—'))}${info('Usuário do sistema', esc(e.user_name || '—'))}${info('Aviso de tarefa no WhatsApp', e.notify_tasks ? 'aceita' : 'não quer')}
+        ${info('Jornada', e.daily_minutes ? `${hhmm(e.daily_minutes)}/dia${e.weekly_minutes ? ` · ${hhmm(e.weekly_minutes)}/semana` : ''} · ${esc(daysTxt(e.work_days))}` : '—')}${info('E-mail', esc(e.email || '—'))}${info('Usuário do sistema', esc(e.user_name || '—'))}${info('Aviso de tarefa no WhatsApp', e.notify_tasks ? 'aceita' : 'não quer')}
         ${full ? `${info('CPF', esc(cpfTxt(e.cpf)))}${info('PIS/NIS', esc(e.pis || '—'))}${info('Nascimento', brDate(e.birth_date))}${info('Salário', brl(e.salary_cents))}${info('Dados bancários', esc(e.bank_info || '—'))}` : ''}
         ${full && e.status !== 'ativo' ? info('Motivo do desligamento', esc(e.termination_reason || '—')) : ''}
       </div>
@@ -272,10 +283,16 @@
   }
 
   // ======================================================== ponto
+  const hm = (m) => (m == null || m === '' ? '' : `${String(Math.floor(Math.abs(m) / 60)).padStart(2, '0')}:${String(Math.abs(m) % 60).padStart(2, '0')}`);
+  const hhmm = (m) => { if (m == null) return '—'; const s = m < 0 ? '−' : ''; const a = Math.abs(Math.round(m)); return `${s}${Math.floor(a / 60)}h${String(a % 60).padStart(2, '0')}`; };
+  const hz = (m) => (m ? hhmm(m) : '');
+  const WD = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const daysTxt = (w) => (w ? String(w).split('').map((d) => WD[Number(d)]).join(', ') : 'seg a sex');
+  const DS = { extra: 'fr-al-info', atraso: 'fr-al-soon', falta: 'fr-al-late', incompleto: 'fr-al-soon', abonado: '', pendente: '' };
   function renderPonto() {
     const mes = rh.meta.today.slice(0, 7);
     // M07: o restrito às suas unidades vê o ponto do mês dos colaboradores dele, mas não importa o arquivo
-    // nem vê o histórico das importações (o arquivo traz todos; o servidor recusa com 403)
+    // nem vê o histórico das importações (o arquivo traz todos; o servidor recusa com 403) nem muda as regras da empresa
     const imp = !rh.meta.restricted;
     el('rhPonto').innerHTML = `${imp ? `<form class="pt-new" data-rh-form="ponto">
         <h4 style="margin:0 0 6px">📥 Importar arquivo do ponto</h4>
@@ -283,27 +300,152 @@
         <div class="rep-filters"><label>Arquivo <input type="file" name="file" accept=".csv,.xlsx,text/csv" required /></label><button class="btn primary">Importar</button></div>
         <div data-rh-ponto-res></div>
       </form>` : ''}
-      <div class="rep-filters"><label>Mês <input type="month" id="rhMes" value="${mes}" /></label></div>
+      <div class="rep-filters"><label>Mês <input type="month" id="rhMes" value="${mes}" /></label>
+        <button type="button" class="btn" data-rh="banco">🏦 Banco de horas</button>
+        ${imp ? '<button type="button" class="btn" data-rh="regras">⚙️ Regras de jornada e banco de horas</button>' : ''}</div>
+      <div id="rhRegras"></div>
       <div class="table-wrap"><table class="table com-table" id="rhPontoTable"></table></div>
+      <p class="muted small-note">Clique num colaborador para ver o <b>espelho de ponto</b> do mês (imprimível). Extras, atrasos e faltas só são calculados para quem tem a <b>jornada</b> no cadastro.</p>
       <div id="rhPontoDia"></div>
+      <div id="rhBanco"></div>
       ${imp ? '<details><summary>Importações anteriores</summary><div id="rhImports"></div></details>' : ''}
-      <p class="muted small-note">⚠️ Controle interno de horas: <b>não é</b> REP nem arquivo AFD certificado (Portaria MTP 671/2021) e não calcula horas extras, adicional noturno ou banco de horas. Turno que vira a meia-noite não é tratado.</p>`;
-    $('#rhMes').onchange = loadPonto;
+      <p class="muted small-note">⚠️ Apuração interna para conferência do RH: <b>não é</b> ponto eletrônico certificado (REP/AFD, Portaria MTP 671/2021) e <b>nada vai para a folha de pagamento</b>. As regras (percentuais, tolerância, banco de horas) começam vazias: preencha conforme a convenção ou o acordo coletivo. Turno que vira a meia-noite não é tratado.</p>`;
+    $('#rhMes').onchange = () => { loadPonto(); if (rh.esp) showEspelho(rh.esp.employee.id); };
+    rh.esp = null;
     loadPonto();
   }
   async function loadPonto() {
     try {
       const [s, imp] = await Promise.all([api(`/api/rh/ponto/resumo?mes=${$('#rhMes').value}`), rh.meta.restricted ? null : api('/api/rh/ponto/importacoes')]);
-      $('#rhPontoTable').innerHTML = s.list.length ? `<tr><th>Colaborador</th><th>Dias com marcação</th><th>Horas</th><th>Dias incompletos</th><th>Faltas</th><th>Atestado/afast./licença</th><th>Férias</th></tr>${s.list.map((r) => `<tr class="fr-row" data-rh-dia="${r.employee_id}">
-        <td><b>${esc(r.name)}</b>${r.registration ? ` <small class="muted">${esc(r.registration)}</small>` : ''}</td><td>${r.dias_com_marcacao}</td><td><b>${r.horas}</b></td><td>${r.dias_incompletos ? tag('vencendo', String(r.dias_incompletos)) : '0'}</td>
-        <td>${r.faltas}${r.faltas_justificadas ? ` <small class="muted">+${r.faltas_justificadas} just.</small>` : ''}</td><td>${r.atestado + r.afastamento + r.licenca}</td><td>${r.ferias}</td></tr>`).join('')}` : '<tr><td class="muted">Nenhum colaborador ativo no mês.</td></tr>';
+      $('#rhPontoTable').innerHTML = s.list.length ? `<tr><th>Colaborador</th><th>Dias com marcação</th><th>Horas</th><th>Extras</th><th>Atrasos</th><th>Faltas</th><th>Noturnas</th><th>Saldo do mês</th><th>Incompletos</th><th>Atestado/afast./licença</th><th>Férias</th></tr>${s.list.map((r) => `<tr class="fr-row" data-rh-esp="${r.employee_id}">
+        <td><b>${esc(r.name)}</b>${r.registration ? ` <small class="muted">${esc(r.registration)}</small>` : ''}${r.sem_jornada ? ' <small class="muted">(sem jornada)</small>' : ''}</td><td>${r.dias_com_marcacao}</td><td><b>${r.horas}</b></td>
+        <td>${r.sem_jornada ? '—' : hz(r.extras_min)}${r.dias_acima_limite ? ` ${tag('vencido', 'acima do limite')}` : ''}</td><td>${r.sem_jornada ? '—' : hz(r.atrasos_min)}</td>
+        <td>${r.faltas}${r.faltas_justificadas ? ` <small class="muted">+${r.faltas_justificadas} just.</small>` : ''}${!r.sem_jornada && r.faltas_ponto > r.faltas ? ` <small class="muted">(${r.faltas_ponto} no ponto)</small>` : ''}</td>
+        <td>${hz(r.noturnas_min)}</td><td>${r.sem_jornada ? '—' : `<b>${hhmm(r.saldo_min)}</b>`}</td><td>${r.dias_incompletos ? tag('vencendo', String(r.dias_incompletos)) : '0'}</td><td>${r.atestado + r.afastamento + r.licenca}</td><td>${r.ferias}</td></tr>`).join('')}` : '<tr><td class="muted">Nenhum colaborador ativo no mês.</td></tr>';
       if (imp) $('#rhImports').innerHTML = imp.list.length ? `<table class="table com-table"><tr><th>Quando</th><th>Arquivo</th><th>Linhas</th><th>Novos</th><th>Alterados</th><th>Sem mudança</th><th>Avisos</th></tr>${imp.list.map((i) => `<tr><td>${brDT(i.created_at)} <small class="muted">${esc(i.user_name || '')}</small></td><td>${esc(i.file_name || '')}</td><td>${i.rows}</td><td>${i.created}</td><td>${i.updated}</td><td>${i.unchanged}</td><td>${i.errors.length ? `<small class="muted">${i.errors.slice(0, 5).map(esc).join('<br>')}</small>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma importação.</p>';
     } catch (err) { $('#rhPontoTable').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
   }
-  async function showDays(empId) {
+
+  // ---------- espelho de ponto do mês
+  function espelhoTable(t) {
+    return `<table class="table com-table esp"><tr><th>Dia</th><th>Marcações</th><th>Previsto</th><th>Trabalhado</th><th>Extras</th><th>Atraso / falta</th><th>Noturnas</th><th>Situação</th></tr>${t.dias.map((x) => `<tr class="${['fora', 'folga', 'pendente'].includes(x.status) ? 'inactive' : ''}">
+      <td>${brDate(x.date).slice(0, 5)} ${WD[x.weekday]}</td><td>${x.marks.map(esc).join(' · ') || '—'}</td><td>${hz(x.previsto)}</td><td>${hz(x.trabalhado)}</td>
+      <td>${x.extras ? `${hhmm(x.extras)}${x.extras_tipo === 'domingo_feriado' ? ' <small>(dom./fer.)</small>' : ''}${x.acima_limite ? ' ⚠️' : ''}` : ''}</td>
+      <td>${x.falta ? `falta ${hhmm(x.falta)}` : hz(x.atraso)}</td><td>${x.noturnas ? `${hhmm(x.noturnas)}${x.noturnas_reduzidas ? ` <small>(${hhmm(x.noturnas_reduzidas)} red.)</small>` : ''}` : ''}</td>
+      <td><span class="fr-al ${DS[x.status] || ''}">${esc(t.day_status[x.status] || x.status)}</span>${x.holiday ? ` <small>${esc(x.holiday)}</small>` : ''}${x.nota ? ` <small>${esc(x.nota)}</small>` : ''}${x.tolerancia ? ` <small>(tolerância ${x.tolerancia > 0 ? '+' : ''}${x.tolerancia} min)</small>` : ''}</td></tr>`).join('')}</table>`;
+  }
+  function espelhoTotals(t) {
+    const T = t.totais; const r = t.rules;
+    const pct = (p) => (p == null ? 'não configurado' : `${String(p).replace('.', ',')}%`);
+    return `<table class="table com-table"><tr><th>Previsto</th><th>Trabalhado</th><th>Extras dia útil</th><th>Extras dom./feriado</th><th>Atrasos</th><th>Faltas</th><th>Noturnas</th><th>Saldo do mês</th></tr>
+      <tr><td>${hhmm(T.previsto)}</td><td>${hhmm(T.trabalhado)}</td><td>${hhmm(T.extras_util)} <small>(${pct(r.overtime_pct_weekday)})</small></td><td>${hhmm(T.extras_domingo_feriado)} <small>(${pct(r.overtime_pct_sunday)})</small></td>
+      <td>${hhmm(T.atrasos)}</td><td>${T.faltas_dias} dia(s) · ${hhmm(T.faltas_min)}</td><td>${hhmm(T.noturnas)}${r.night_reduced ? ` <small>(${hhmm(T.noturnas_reduzidas)} reduzida)</small>` : ''}</td><td><b>${hhmm(T.saldo)}</b></td></tr></table>
+      <p class="small-note">${T.extras_equivalentes != null && T.extras ? `Extras com o percentual da empresa: <b>${hhmm(T.extras_equivalentes)}</b> (referência). ` : ''}${T.dias_acima_limite ? `⚠️ ${T.dias_acima_limite} dia(s) acima do limite diário de horas extras. ` : ''}${T.incompletos ? `${T.incompletos} dia(s) com marcação incompleta (conferir). ` : ''}${T.pendentes ? `${T.pendentes} dia(s) ainda sem importação. ` : ''}${T.abonados ? `${T.abonados} dia(s) abonado(s) (atestado, férias, licença...). ` : ''}
+      Tolerância: ${r.tolerance_mark_minutes == null && r.tolerance_day_minutes == null ? 'não configurada' : `${r.tolerance_mark_minutes ?? '—'} min por marcação, ${r.tolerance_day_minutes ?? '—'} min por dia`}.</p>`;
+  }
+  async function showEspelho(empId) {
     try {
-      const d = await api(`/api/rh/ponto/colaboradores/${empId}?mes=${$('#rhMes').value}`);
-      $('#rhPontoDia').innerHTML = `<h4 class="dash-h">🗓️ ${esc(d.name)} · ${esc(d.mes)}</h4>${d.list.length ? `<table class="table com-table"><tr><th>Dia</th><th>Marcações</th><th>Trabalhado</th></tr>${d.list.map((x) => `<tr><td>${brDate(x.date)}</td><td>${x.marks.map(esc).join(' · ')}${x.incomplete ? ` ${tag('vencendo', 'incompleto')}` : ''}</td><td>${Math.floor(x.worked_minutes / 60)}h${String(x.worked_minutes % 60).padStart(2, '0')}</td></tr>`).join('')}</table>` : '<p class="muted">Sem marcações no mês.</p>'}`;
+      const t = await api(`/api/rh/ponto/espelho/${empId}?mes=${$('#rhMes').value}`);
+      rh.esp = t;
+      const e = t.employee;
+      $('#rhPontoDia').innerHTML = `<div class="pt-new" style="margin-top:10px"><h4 class="dash-h" style="margin-top:0">🗓️ Espelho de ponto · ${esc(e.name)} · ${esc(t.mes.split('-').reverse().join('/'))}</h4>
+        <p class="small-note">Jornada: ${e.daily_minutes ? `<b>${hhmm(e.daily_minutes)}</b> por dia${e.weekly_minutes ? ` · ${hhmm(e.weekly_minutes)} por semana` : ''} · ${esc(daysTxt(e.work_days))}` : '<b>sem jornada no cadastro</b> (só horas e noturnas; cadastre em Colaboradores › Editar)'}${t.ultimo_dia_importado ? ` · último dia importado: ${brDate(t.ultimo_dia_importado)}` : ''}</p>
+        <p class="pt-new-actions"><button type="button" class="btn" data-rh="esp-print">🖨️ Imprimir</button>
+          ${t.rules.bank_enabled && e.daily_minutes ? '<button type="button" class="btn" data-rh="esp-lancar">🏦 Lançar este mês no banco de horas</button>' : ''}
+          ${t.bank ? `<button type="button" class="btn" data-rh-bk="${e.id}">🏦 Banco: saldo ${hhmm(t.bank.saldo)}</button>` : ''}
+          <button type="button" class="link" data-rh="esp-fechar">fechar</button></p>
+        ${espelhoTotals(t)}<div class="table-wrap">${espelhoTable(t)}</div><p class="muted small-note">${esc(t.aviso)}</p></div>`;
+      $('#rhPontoDia').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (err) { fail(err); }
+  }
+  function printEspelho() {
+    const t = rh.esp; if (!t) return;
+    const e = t.employee;
+    const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Espelho de ponto · ${esc(e.name)} · ${esc(t.mes)}</title><style>
+      body{font:11px/1.35 Arial,sans-serif;color:#000;margin:16px} h1{font-size:15px;margin:0 0 4px} table{border-collapse:collapse;width:100%;margin:6px 0} th,td{border:1px solid #999;padding:2px 4px;text-align:left;vertical-align:top}
+      th{background:#eee} .inactive{color:#777} small{color:#444} .fr-al{font-weight:bold} .sig{display:flex;gap:40px;margin-top:36px} .sig div{flex:1;border-top:1px solid #000;padding-top:3px;text-align:center} p{margin:4px 0}
+      @page{size:A4 portrait;margin:10mm}</style></head><body>
+      <h1>Espelho de ponto — ${esc(t.mes.split('-').reverse().join('/'))}</h1>
+      <p><b>${esc(e.name)}</b>${e.registration ? ` · matrícula ${esc(e.registration)}` : ''}${e.role_title ? ` · ${esc(e.role_title)}` : ''}${e.entity_name ? ` · ${esc(e.entity_name)}` : ''}${e.unit_name ? ` · ${esc(e.unit_name)}` : ''}</p>
+      <p>Jornada: ${e.daily_minutes ? `${hhmm(e.daily_minutes)} por dia${e.weekly_minutes ? ` · ${hhmm(e.weekly_minutes)} por semana` : ''} · ${esc(daysTxt(e.work_days))}` : 'sem jornada no cadastro'} · admissão ${brDate(e.admission_date)}</p>
+      ${espelhoTotals(t)}${espelhoTable(t)}
+      <p><small>${esc(t.aviso)}</small></p>
+      <div class="sig"><div>Colaborador(a)</div><div>Responsável pelo RH</div></div></body></html>`;
+    if (typeof printHtml === 'function') printHtml(html);
+    else { const w = window.open('', '_blank'); if (!w) return alert('Libere as janelas do navegador para imprimir.'); w.document.write(html); w.document.close(); w.print(); }
+  }
+
+  // ---------- regras da empresa
+  async function renderRegras() {
+    const box = $('#rhRegras');
+    if (box.innerHTML) { box.innerHTML = ''; return; }
+    try {
+      const { rules: r, refs } = await api('/api/rh/ponto/regras');
+      const ref = (k) => `<br><small class="muted">${esc(refs[k])}</small>`;
+      const num = (v) => (v == null ? '' : String(v).replace('.', ','));
+      box.innerHTML = `<form class="pt-new" data-rh-form="regras">
+        <h4 style="margin:0 0 6px">⚙️ Regras de jornada e banco de horas da empresa</h4>
+        <p class="muted small-note">Começam vazias e desligadas. Preencha conforme a <b>convenção ou o acordo coletivo</b> da categoria: o sistema mostra a referência legal, mas não impõe nenhum número. Campo vazio = não aplicado.</p>
+        <div class="rep-filters">
+          <label>Hora extra em dia útil (%) <input name="overtime_pct_weekday" inputmode="decimal" style="width:80px" value="${num(r.overtime_pct_weekday)}" />${ref('overtime_pct_weekday')}</label>
+          <label>Hora extra em domingo/feriado (%) <input name="overtime_pct_sunday" inputmode="decimal" style="width:80px" value="${num(r.overtime_pct_sunday)}" />${ref('overtime_pct_sunday')}</label>
+          <label>Limite de horas extras por dia <input name="max_overtime_hours" style="width:80px" placeholder="02:00" value="${hm(r.max_overtime_daily_minutes)}" />${ref('max_overtime')}</label>
+        </div>
+        <div class="rep-filters">
+          <label>Tolerância por marcação (min) <input name="tolerance_mark_minutes" inputmode="numeric" style="width:60px" value="${num(r.tolerance_mark_minutes)}" /></label>
+          <label>Tolerância por dia (min) <input name="tolerance_day_minutes" inputmode="numeric" style="width:60px" value="${num(r.tolerance_day_minutes)}" />${ref('tolerance')}</label>
+          <label>Adicional noturno (%) <input name="night_pct" inputmode="decimal" style="width:70px" value="${num(r.night_pct)}" />${ref('night_pct')}</label>
+          <label class="check"><input type="checkbox" name="night_reduced" ${r.night_reduced ? 'checked' : ''} /> Hora noturna reduzida${ref('night_reduced')}</label>
+        </div>
+        <div class="rep-filters">
+          <label class="check"><input type="checkbox" name="bank_enabled" ${r.bank_enabled ? 'checked' : ''} /> <b>Usar banco de horas</b></label>
+          <label>Prazo de compensação (meses) <input name="bank_months" inputmode="numeric" style="width:60px" value="${num(r.bank_months)}" />${ref('bank')}</label>
+          <label class="check"><input type="checkbox" name="bank_sunday" ${r.bank_sunday ? 'checked' : ''} /> Extras de domingo/feriado também vão para o banco</label>
+        </div>
+        <label>Feriados estaduais e municipais (um por linha: DD/MM/AAAA nome). Os nacionais já são considerados; Carnaval e Corpus Christi só se a empresa cadastrar.
+          <textarea name="holidays" rows="3">${esc((r.holidays || []).map((h) => `${brDate(h.date)} ${h.name}`).join('\n'))}</textarea></label>
+        <p class="pt-new-actions"><button class="btn primary">Salvar regras</button> <span class="muted" data-rh-msg></span>${r.updated_at ? ` <small class="muted">alteradas em ${brDT(r.updated_at)}</small>` : ''}</p>
+      </form>`;
+    } catch (err) { box.innerHTML = `<p>${esc(err.message)}</p>`; }
+  }
+
+  // ---------- banco de horas
+  async function renderBancoGeral() {
+    const box = $('#rhBanco');
+    try {
+      const d = await api('/api/rh/banco-horas');
+      box.innerHTML = `<div class="pt-new" style="margin-top:10px"><h4 class="dash-h" style="margin-top:0">🏦 Banco de horas <button type="button" class="link" data-rh="banco-fechar">fechar</button></h4>
+        ${d.bank_enabled ? `<p class="small-note">Prazo de compensação: <b>${d.bank_months ? `${d.bank_months} mes(es)` : 'sem prazo configurado'}</b>. Alerta de saldo a vencer: ${d.warn_days} dias antes.</p>` : '<p class="small-note">⚠️ O banco de horas está <b>desligado</b> nas regras da empresa. Os lançamentos antigos continuam aqui para consulta.</p>'}
+        ${d.list.length ? `<table class="table com-table"><tr><th>Colaborador</th><th>Saldo</th><th>A vencer (${d.warn_days} dias)</th><th>Próximo vencimento</th><th>Vencido</th></tr>${d.list.map((x) => `<tr class="fr-row" data-rh-bk="${x.employee_id}">
+          <td><b>${esc(x.name)}</b></td><td><b>${hhmm(x.saldo)}</b>${x.devedor ? ' <small class="muted">(devedor)</small>' : ''}</td><td>${x.a_vencer_min ? tag('vencendo', hhmm(x.a_vencer_min)) : '—'}</td><td>${brDate(x.proximo_vencimento)}</td><td>${x.vencido ? tag('vencido', hhmm(x.vencido)) : '—'}</td></tr>`).join('')}</table>`
+          : '<p class="muted">Nenhum lançamento ainda. Abra o espelho de um colaborador e use "Lançar este mês no banco de horas".</p>'}</div>`;
+      box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (err) { box.innerHTML = `<p>${esc(err.message)}</p>`; }
+  }
+  async function showBanco(empId) {
+    const box = $('#rhBanco');
+    try {
+      const d = await api(`/api/rh/banco-horas/${empId}`);
+      rh.bk = d.employee.id;
+      box.innerHTML = `<div class="pt-new" style="margin-top:10px"><h4 class="dash-h" style="margin-top:0">🏦 Banco de horas · ${esc(d.employee.name)} <button type="button" class="link" data-rh="banco">← todos</button></h4>
+        <div class="pt-cards"><div class="pt-card"><b>${hhmm(d.saldo)}</b><span>Saldo${d.devedor ? ' (devedor)' : ''}</span></div>
+          <div class="pt-card ${d.a_vencer_min ? 'pt-card-late' : ''}"><b>${hhmm(d.a_vencer_min)}</b><span>A vencer em ${d.warn_days} dias${d.proximo_vencimento ? ` (${brDate(d.proximo_vencimento)})` : ''}</span></div>
+          <div class="pt-card ${d.vencido ? 'pt-card-late' : ''}"><b>${hhmm(d.vencido)}</b><span>Vencido sem compensar</span></div></div>
+        ${d.vencido ? '<p class="small-note">⚠️ Crédito vencido sai do saldo: confira o acordo (em regra, pagar como hora extra). <b>Nada vai para a folha automaticamente.</b></p>' : ''}
+        ${d.lotes.length ? `<p class="small-note">Créditos em aberto: ${d.lotes.map((l) => `${hhmm(l.minutes)} até ${l.expires_on ? brDate(l.expires_on) : 'sem prazo'}`).join(' · ')}</p>` : ''}
+        ${d.entries.length ? `<table class="table com-table"><tr><th>Data</th><th>Tipo</th><th>Horas</th><th>Vence em</th><th>Motivo</th><th>Por</th><th></th></tr>${d.entries.map((x) => `<tr class="${x.canceled_at ? 'inactive' : ''}">
+          <td>${brDate(x.date)}${x.ref_month ? ` <small class="muted">(${esc(x.ref_month.split('-').reverse().join('/'))})</small>` : ''}</td><td>${esc(x.kind_label)}</td><td><b>${x.minutes > 0 ? '+' : ''}${hhmm(x.minutes)}</b></td><td>${x.expires_on ? brDate(x.expires_on) : ''}</td>
+          <td>${esc(x.reason || '')}${x.canceled_at ? `<br><small class="muted">Cancelado: ${esc(x.cancel_reason || '')}${x.canceled_by_name ? ` (${esc(x.canceled_by_name)})` : ''}</small>` : ''}</td><td><small>${esc(x.user_name || '')}</small></td>
+          <td>${x.canceled_at ? '' : `<button type="button" class="btn small" data-rh-bkcancel="${x.id}">🚫 Cancelar</button>`}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum lançamento.</p>'}
+        ${d.bank_enabled ? `<form class="rep-filters" data-rh-form="bank-entry">
+          <label>Lançamento <select name="kind"><option value="folga">Folga compensada (débito)</option><option value="ajuste">Ajuste manual</option></select></label>
+          <label>Ajuste é <select name="direction"><option value="credito">crédito (+)</option><option value="debito">débito (−)</option></select></label>
+          <label>Data <input type="date" name="date" value="${rh.meta.today}" max="${rh.meta.today}" /></label>
+          <label>Horas <input name="hours" placeholder="02:00" style="width:70px" required /></label>
+          <label style="flex:1">Motivo (obrigatório no ajuste) <input name="reason" maxlength="300" /></label>
+          <button class="btn">➕ Lançar</button></form>` : '<p class="muted small-note">Banco de horas desligado nas regras: sem novos lançamentos.</p>'}
+        <p class="muted small-note">O crédito que vence antes é compensado primeiro. Nada é apagado: lançamento errado é cancelado com motivo.</p></div>`;
+      box.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) { fail(err); }
   }
 
@@ -316,7 +458,13 @@
     const g = t.closest('[data-rh-go]'); if (g) return go(g.dataset.rhGo);
     const em = t.closest('[data-rh-emp]'); if (em) return openEmployee(Number(em.dataset.rhEmp));
     const eml = t.closest('[data-rh-emp-link]'); if (eml) { ev.preventDefault(); return openEmployee(Number(eml.dataset.rhEmpLink)); }
-    const dia = t.closest('[data-rh-dia]'); if (dia) return showDays(Number(dia.dataset.rhDia));
+    const esp = t.closest('[data-rh-esp]'); if (esp) return showEspelho(Number(esp.dataset.rhEsp));
+    const bk = t.closest('[data-rh-bk]'); if (bk) return showBanco(Number(bk.dataset.rhBk));
+    const bkc = t.closest('[data-rh-bkcancel]');
+    if (bkc) {
+      const reason = prompt('Cancelar este lançamento do banco de horas? Diga o motivo (nada é apagado):'); if (!reason) return;
+      return (async () => { try { await api(`/api/rh/banco-horas/lancamentos/${bkc.dataset.rhBkcancel}/cancelar`, { method: 'POST', body: { reason } }); toast('Lançamento cancelado'); showBanco(rh.bk); } catch (err) { fail(err); } })();
+    }
     const ap = t.closest('[data-rh-aprovar]');
     if (ap) { if (!confirm('Aprovar estas férias? Fica registrado que você aprovou.')) return; return act(() => api(`/api/rh/afastamentos/${ap.dataset.rhAprovar}/aprovar`, { method: 'POST', body: { updated_at: ap.dataset.upd } }), 'Férias aprovadas'); }
     const rc = t.closest('[data-rh-recusar]');
@@ -333,6 +481,23 @@
     const b = t.closest('[data-rh]'); if (!b) return;
     const a = b.dataset.rh; const e = rh.cur;
     if (a === 'lista') { rh.cur = null; return renderList(); }
+    if (a === 'regras') return renderRegras();
+    if (a === 'banco') return renderBancoGeral();
+    if (a === 'banco-fechar') { $('#rhBanco').innerHTML = ''; return null; }
+    if (a === 'esp-fechar') { rh.esp = null; $('#rhPontoDia').innerHTML = ''; return null; }
+    if (a === 'esp-print') return printEspelho();
+    if (a === 'esp-lancar') {
+      const t2 = rh.esp; if (!t2) return null;
+      if (!confirm(`Lançar no banco de horas a apuração de ${t2.mes.split('-').reverse().join('/')} de ${t2.employee.name}? Se este mês já foi lançado, o lançamento anterior é cancelado e refeito.`)) return null;
+      return (async () => {
+        try {
+          const r = await api(`/api/rh/banco-horas/${t2.employee.id}/apurar`, { method: 'POST', body: { mes: t2.mes } });
+          toast(`Banco: +${hhmm(r.lancado.credito)} / −${hhmm(r.lancado.debito)}`);
+          if (r.lancado.pendentes || r.lancado.incompletos) alert(`Atenção: ${r.lancado.pendentes} dia(s) ainda sem importação e ${r.lancado.incompletos} dia(s) com marcação incompleta ficaram fora da apuração. Depois de corrigir, lance de novo.`);
+          showBanco(t2.employee.id);
+        } catch (err) { fail(err); }
+      })();
+    }
     if (a === 'novo') return form({});
     if (a === 'editar') return form(e);
     if (a === 'voltar-detalhe') return renderEmployee(e);
@@ -351,6 +516,18 @@
     if (k === 'doc') return act(() => api(`/api/rh/colaboradores/${e.id}/documentos`, { method: 'POST', body: new FormData(f) }), 'Documento incluído', reload);
     if (k === 'afast') return act(() => api(`/api/rh/colaboradores/${e.id}/afastamentos`, { method: 'POST', body: new FormData(f) }), 'Registrado', reload);
     if (k === 'ferias') return act(async () => { const r = await api(`/api/rh/colaboradores/${e.id}/ferias`, { method: 'POST', body: Object.fromEntries(new FormData(f)) }); if (r.late) alert('Atenção: estas férias começam depois do limite do período concessivo (CLT art. 137: pagamento em dobro).'); }, 'Férias programadas: aguardando aprovação', reload);
+    if (k === 'regras') {
+      const body = Object.fromEntries(new FormData(f));
+      for (const c of ['night_reduced', 'bank_enabled', 'bank_sunday']) body[c] = f[c].checked ? '1' : '0';
+      return (async () => {
+        try { await api('/api/rh/ponto/regras', { method: 'PUT', body }); toast('Regras salvas'); $('#rhRegras').innerHTML = ''; rh.meta = await api('/api/rh/meta'); loadPonto(); if (rh.esp) showEspelho(rh.esp.employee.id); } catch (err) { $('[data-rh-msg]', f).textContent = err.message; }
+      })();
+    }
+    if (k === 'bank-entry') {
+      const body = Object.fromEntries(new FormData(f));
+      if (body.kind === 'folga') delete body.direction;
+      return (async () => { try { await api(`/api/rh/banco-horas/${rh.bk}/lancamentos`, { method: 'POST', body }); toast('Lançado no banco de horas'); showBanco(rh.bk); } catch (err) { fail(err); } })();
+    }
     if (k === 'ponto') {
       const box = $('[data-rh-ponto-res]', f);
       return (async () => {

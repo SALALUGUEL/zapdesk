@@ -56,6 +56,7 @@ before(async () => {
   const users = { 1: admin.user, 3: restrito.user, 4: livre.user };
   const auth = (req, res, next) => { const u = users[req.get('x-user')]; if (!u) return res.status(401).json({ error: 'login' }); req.user = u; return next(); };
   app.use('/api/lion', M.routes.lionRouter({ auth, sendText: async () => {}, recordOutgoing: () => {} }));
+  app.use('/api/logistica', M.log.logisticaRouter({ auth }));
   await new Promise((r) => { server = app.listen(0, r); });
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -220,4 +221,35 @@ test('restrito sem nenhuma unidade ativa: cartões com unidade zerados, etiqueta
   } finally {
     db.prepare('UPDATE units SET active = 1 WHERE id = ?').run(UA.id);
   }
+});
+
+test('restrito: o resumo da aba Entregas e retiradas conta por unidade (carros dele + entregas em que é o motorista)', async () => {
+  // uma atrasada de cada lado e uma em rota no carro B
+  M.log.createLogTask(1, admin, { kind: 'entrega', date: addDays(-2), vehicle_id: carA.id });
+  M.log.createLogTask(1, admin, { kind: 'entrega', date: addDays(-2), vehicle_id: carB.id });
+  const rota = M.log.createLogTask(1, admin, { kind: 'retirada', date: addDays(1), vehicle_id: carB.id });
+  M.log.moveLogTask(1, admin, rota.id, { status: 'em_rota' });
+  const resumo = async (user) => {
+    const r = await fetch(`${base}/api/logistica/resumo`, { headers: { 'x-user': String(user) } });
+    assert.equal(r.status, 200);
+    return r.json();
+  };
+  const empresa = M.log.companySummary(1);
+  assert.deepEqual(empresa, { entregas_hoje: 2, retiradas_hoje: 2, concluidas_hoje: 0, em_rota: 1, atrasadas: 2 });
+  assert.deepEqual(await resumo(1), empresa, 'administrador: a empresa toda, como antes');
+  assert.deepEqual(await resumo(4), empresa, 'não restrito: a empresa toda, como antes');
+  assert.deepEqual(M.log.companySummary(1, null, 3), empresa, 'escopo null ignora o motorista');
+  const dele = await resumo(3);
+  assert.deepEqual(dele, { entregas_hoje: 1, retiradas_hoje: 1, concluidas_hoje: 0, em_rota: 0, atrasadas: 1 });
+  assert.deepEqual(dele, M.log.companySummary(1, [UA.id], 3));
+  // a mesma regra da lista (agenda) dele
+  const ag = M.log.listLog(1, restrito, {});
+  assert.equal(ag.list.filter((x) => x.date === today() && x.status !== 'cancelada').length, dele.entregas_hoje + dele.retiradas_hoje);
+  assert.equal(ag.list.filter((x) => x.late).length, dele.atrasadas);
+  // o Painel usa a mesma função
+  const d = await painel(3);
+  for (const k of Object.keys(dele)) assert.equal(d.operacao.combustivel_logistica[k], dele[k], k);
+  // sem unidade ativa: só a tarefa em que é o motorista
+  assert.deepEqual(M.log.companySummary(1, [], 3), { entregas_hoje: 0, retiradas_hoje: 1, concluidas_hoje: 0, em_rota: 0, atrasadas: 0 });
+  assert.deepEqual(M.log.companySummary(1, [], null), { entregas_hoje: 0, retiradas_hoje: 0, concluidas_hoje: 0, em_rota: 0, atrasadas: 0 });
 });

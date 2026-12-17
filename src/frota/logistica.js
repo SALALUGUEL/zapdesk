@@ -319,10 +319,24 @@ export function suggestions(cid, actor, { from = '', days = 7 } = {}) {
   return { from: a, to: z, list: list.sort((x, y) => (x.date + (x.time || '')).localeCompare(y.date + (y.time || ''))) };
 }
 
-/** Números do dia para o painel (sem checar permissão). */
-export function companySummary(cid) {
+/**
+ * Números do dia para o painel e para a aba (sem checar permissão).
+ * scope/userId (M07): para o funcionário restrito, conta só o que ele vê na lista — carros das suas unidades
+ * OU as tarefas em que ele é o motorista (mesma regra de visibleTo). Escopo null: exatamente como antes.
+ */
+export function companySummary(cid, scope = null, userId = null) {
   const day = today();
-  const n = (sql, ...args) => db.prepare(sql).pluck().get(cid, ...args) || 0;
+  let where = '';
+  const extra = [];
+  if (scope) {
+    const ids = scope.map(Number).filter((x) => Number.isInteger(x) && x > 0);
+    const byCar = ids.length ? `vehicle_id IN (SELECT sv.id FROM fleet_vehicles sv WHERE sv.company_id = ? AND sv.unit_id IN (${ids.join(',')}))` : '0';
+    if (ids.length) extra.push(cid);
+    const uid = Number(userId) || 0;
+    where = ` AND (${byCar} OR (driver_user_id IS NOT NULL AND driver_user_id = ?))`;
+    extra.push(uid);
+  }
+  const n = (sql, ...args) => db.prepare(sql + where).pluck().get(cid, ...args, ...extra) || 0;
   return {
     entregas_hoje: n("SELECT COUNT(*) FROM fleet_logistics WHERE company_id = ? AND kind = 'entrega' AND date = ? AND status <> 'cancelada'", day),
     retiradas_hoje: n("SELECT COUNT(*) FROM fleet_logistics WHERE company_id = ? AND kind = 'retirada' AND date = ? AND status <> 'cancelada'", day),
@@ -363,7 +377,7 @@ export function logisticaRouter({ auth }) {
     return x.driver_user_id && x.driver_user_id === req.user?.id ? true : (x.vehicle_id ?? []);
   }));
   r.get('/meta', auth, wrap((req) => meta(cid(req), actor(req))));
-  r.get('/resumo', auth, wrap((req) => { viewer(actor(req)); return companySummary(cid(req)); }));
+  r.get('/resumo', auth, wrap((req) => { viewer(actor(req)); return companySummary(cid(req), scopeOf(actor(req), cid(req)), req.user?.id); }));
   r.get('/agenda', auth, wrap((req) => listLog(cid(req), actor(req), { from: req.query.from, days: req.query.days, status: String(req.query.status || ''), driver: String(req.query.driver || '') })));
   r.get('/sugestoes', auth, wrap((req) => suggestions(cid(req), actor(req), { from: req.query.from, days: req.query.days })));
   r.post('/tarefas', auth, wrap((req) => createLogTask(cid(req), actor(req), b(req))));

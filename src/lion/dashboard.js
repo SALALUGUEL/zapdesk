@@ -23,8 +23,7 @@ import { migration } from '../core/migrate.js';
 import { report } from '../reports.js';
 import { STATUS } from './reservations.js';
 import { TYPES as PORTAL_TYPES } from '../portal/store.js';
-import { fleetSummary, today as fleetToday } from '../frota/store.js';
-import { visibleVehicleIds } from '../core/escopo.js';
+import { fleetSummary } from '../frota/store.js';
 import { summary as govSummary } from '../licitacoes/store.js';
 import { companySummary as taskSummary } from '../tarefas.js';
 import { companySummary as empresasSummary } from '../empresas.js';
@@ -223,25 +222,6 @@ function scopeUnits(cid, scope) {
   return db.prepare(`SELECT id, name, code FROM units WHERE company_id = ? AND id IN (${scope.map(() => '?').join(',')}) ORDER BY name`).all(cid, ...scope);
 }
 
-/**
- * Entregas e retiradas do dia só do escopo (mesmas contas de companySummary em src/frota/logistica.js
- * e a mesma regra da lista: carro das unidades dele OU ele é o motorista). Só é usada para o restrito.
- */
-function logisticsScoped(cid, scope, userId) {
-  const day = fleetToday();
-  const vis = visibleVehicleIds(cid, scope);
-  const rows = db.prepare("SELECT kind, date, status, vehicle_id, driver_user_id FROM fleet_logistics WHERE company_id = ? AND (date = ? OR status IN ('agendada','em_rota'))").all(cid, day)
-    .filter((x) => vis.has(x.vehicle_id) || (!!userId && x.driver_user_id === userId));
-  const n = (fn) => rows.filter(fn).length;
-  return {
-    entregas_hoje: n((x) => x.kind === 'entrega' && x.date === day && x.status !== 'cancelada'),
-    retiradas_hoje: n((x) => x.kind === 'retirada' && x.date === day && x.status !== 'cancelada'),
-    concluidas_hoje: n((x) => x.date === day && x.status === 'concluida'),
-    em_rota: n((x) => x.status === 'em_rota'),
-    atrasadas: n((x) => ['agendada', 'em_rota'].includes(x.status) && x.date < day),
-  };
-}
-
 /** Site (solicitações, pré-cadastros, acessos), fornecedores, manutenção e avaliação no Google. scope/userId: ver dashboard(). */
 function operation(cid, r, nowS, scope = null, userId = null) {
   const p = { cid, from: r.from, to: r.to, now: nowS };
@@ -302,7 +282,7 @@ function operation(cid, r, nowS, scope = null, userId = null) {
   // M16: apurações fiscais estimadas a conferir e obrigações vencendo em 7 dias (só quem já carregou tabelas/obrigações)
   if (hasTable('fiscal_tables') && fiscalHasData(cid)) fiscal = fiscalSummary(cid);
   // M12: custo de combustível no mês, pedágios a repassar e entregas/retiradas de hoje (só quem já lançou algo)
-  if (hasTable('fleet_fuelings') && (clHasData(cid) || logHasData(cid))) combustivel_logistica = { ...clSummary(cid, scope), ...(scope ? logisticsScoped(cid, scope, userId) : logSummary(cid)) };
+  if (hasTable('fleet_fuelings') && (clHasData(cid) || logHasData(cid))) combustivel_logistica = { ...clSummary(cid, scope), ...logSummary(cid, scope, userId) };
   // M17: variação do mês contra o orçamento APROVADO do ano, regime de caixa (só quem já aprovou um orçamento)
   if (hasTable('budgets') && orcHasData(cid)) { const o = orcSummary(cid); if (o.tem_aprovado) orcamento = o; }
   // M18: sugestões de preço pendentes e categorias com diária abaixo do piso (só quem já configurou regras de precificação)

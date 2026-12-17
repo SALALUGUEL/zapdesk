@@ -16,6 +16,10 @@
 //  PONTO: importação de arquivo CSV/XLSX simples (CPF ou matrícula, data, entradas/saídas) → marcações do dia e
 //    resumo mensal de horas. Importar de novo não duplica (as marcações do dia são unidas). NÃO é REP nem AFD
 //    certificado (Portaria 671/2021): serve de controle interno.
+//  HORAS EXTRAS E BANCO DE HORAS (075): jornada contratual no cadastro (diária, semanal, dias da semana); espelho do
+//    mês por colaborador (trabalhadas, faltas/atrasos, extras em dia útil e domingo/feriado, noturnas 22h–5h com hora
+//    reduzida opcional) e banco de horas com vencimento. Regras por empresa, vazias/desligadas por padrão (conferir a
+//    convenção coletiva). Nada vai para a folha automaticamente.
 //  AVISO DE TAREFA POR WHATSAPP: quando uma tarefa (src/tarefas.js) é atribuída a um usuário ligado a um
 //    colaborador ativo com WhatsApp, entra na fila um aviso — só se o ajuste da empresa estiver LIGADO (padrão
 //    desligado). Envio pelo WhatsApp conectado (o mesmo dos avisos automáticos), com intervalo mínimo entre
@@ -32,7 +36,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, DATA_DIR } from './db.js';
-import { migration } from './core/migrate.js';
+import { migration, hasColumn } from './core/migrate.js';
 import { audit, companyOf, companySetting, setCompanySetting } from './core/tenancy.js';
 import { isoDate, isCpf, digits, isEmail, normPhone, ValidationError } from './core/validate.js';
 import { PermissionError, requirePerm, can } from './core/permissions.js';
@@ -145,6 +149,31 @@ migration('050_rh', (d) => {
   CREATE INDEX IF NOT EXISTS idx_hr_notices ON hr_task_notices(company_id, status, id);`);
 });
 
+// 075: jornada contratual do colaborador (diária, semanal e dias da semana) e banco de horas (lançamentos;
+// nada se apaga: lançamento errado é cancelado com motivo). As regras ficam em company_settings (rh_regras_jornada).
+migration('075_rh_banco_horas', (d) => {
+  if (!hasColumn('hr_employees', 'daily_minutes')) d.exec('ALTER TABLE hr_employees ADD COLUMN daily_minutes INTEGER');   // jornada diária (min)
+  if (!hasColumn('hr_employees', 'weekly_minutes')) d.exec('ALTER TABLE hr_employees ADD COLUMN weekly_minutes INTEGER'); // jornada semanal (min)
+  if (!hasColumn('hr_employees', 'work_days')) d.exec('ALTER TABLE hr_employees ADD COLUMN work_days TEXT');              // dias da semana: "12345" (0 = domingo)
+  d.exec(`
+  CREATE TABLE IF NOT EXISTS hr_hour_bank (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    employee_id INTEGER NOT NULL REFERENCES hr_employees(id),
+    kind TEXT NOT NULL,                         -- credito (extras) | debito (faltas/atrasos) | folga (folga compensada) | ajuste
+    source TEXT NOT NULL DEFAULT 'manual',      -- apuracao (do espelho do mês) | manual
+    ref_month TEXT,                             -- AAAA-MM (apuração)
+    date TEXT NOT NULL,                         -- data do lançamento (ordem do saldo)
+    minutes INTEGER NOT NULL,                   -- com sinal: crédito > 0, débito < 0
+    expires_on TEXT,                            -- crédito: último dia para compensar (prazo da empresa)
+    reason TEXT,
+    created_by INTEGER, created_at INTEGER NOT NULL,
+    canceled_at INTEGER, canceled_by INTEGER, cancel_reason TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_hr_bank_emp ON hr_hour_bank(employee_id, date);
+  CREATE INDEX IF NOT EXISTS idx_hr_bank_company ON hr_hour_bank(company_id, ref_month);`);
+});
+
 export const BONDS = { clt: 'CLT', pj: 'PJ', estagio: 'Estágio', temporario: 'Temporário', autonomo: 'Autônomo' };
 export const DOC_TYPES = {
   aso: 'ASO (atestado de saúde ocupacional)', cnh: 'CNH', contrato: 'Contrato de trabalho / prestação de serviço', certificado: 'Certificado / curso / treinamento',
@@ -195,6 +224,28 @@ export function parseCents(v, label = 'Valor') {
   const n = s.includes(',') ? Number(s.replace(/\./g, '').replace(',', '.')) : /^\d{1,3}(\.\d{3})+$/.test(s) ? Number(s.replace(/\./g, '')) : Number(s);
   if (!Number.isFinite(n) || n < 0 || n >= 1e8) throw fail('VALOR_INVALIDO', `${label} inválido`);
   return Math.round(n * 100);
+}
+
+/** Horas ("08:00", "8", "8,5", "7h20") → minutos (075). Vazio = null. */
+export function hoursIn(v, label = 'Horas', max = 24 * 60) {
+  if (v === '' || v == null) return null;
+  const s = String(v).trim().toLowerCase().replace(/\s+/g, '');
+  let m;
+  const hm = /^(\d{1,2})[:h](\d{2})?$/.exec(s);
+  if (hm) m = Number(hm[1]) * 60 + Number(hm[2] || 0);
+  else if (/^\d{1,2}([.,]\d{1,2})?$/.test(s)) m = Math.round(Number(s.replace(',', '.')) * 60);
+  else throw fail('HORAS_INVALIDAS', `${label}: use horas como 08:00, 8 ou 7h20`);
+  if (hm && Number(hm[2] || 0) > 59) throw fail('HORAS_INVALIDAS', `${label}: minutos inválidos`);
+  if (!(m > 0 && m <= max)) throw fail('HORAS_INVALIDAS', `${label}: entre 0h01 e ${Math.floor(max / 60)}h`);
+  return m;
+}
+/** Dias da semana ("1,2,3,4,5", "12345" ou lista; 0 = domingo … 6 = sábado) → "12345". Vazio = null (segunda a sexta). */
+export function workDaysIn(v) {
+  if (v === '' || v == null) return null;
+  const raw = Array.isArray(v) ? v.join('') : String(v);
+  const ds = [...new Set(raw.replace(/[^0-9]/g, '').split(''))].sort();
+  if (!ds.length || ds.some((x) => Number(x) > 6)) throw fail('DIAS_INVALIDOS', 'Dias de trabalho inválidos (0 = domingo … 6 = sábado)');
+  return ds.join('');
 }
 
 // ---------- quem pode ----------
@@ -285,6 +336,10 @@ function cleanEmployee(cid, b, cur = {}) {
   if (b.salary !== undefined) v.salary_cents = parseCents(b.salary, 'Salário');
   if (b.bank_info !== undefined) { const s = longTxt(b.bank_info, 500); v.bank_enc = s ? encrypt(Buffer.from(s, 'utf8'), `${BANK_AAD}:${cid}`).toString('base64') : null; }
   if (b.notes !== undefined) v.notes = longTxt(b.notes, 2000);
+  // 075: jornada contratual (horas "08:00", "8", "8,5" ou "7h20"; dias da semana 0 = domingo … 6 = sábado)
+  if (b.daily_hours !== undefined) v.daily_minutes = hoursIn(b.daily_hours, 'Jornada diária', 12 * 60);
+  if (b.weekly_hours !== undefined) v.weekly_minutes = hoursIn(b.weekly_hours, 'Jornada semanal', 60 * 60);
+  if (b.work_days !== undefined) v.work_days = workDaysIn(b.work_days);
   if (v.cpf && db.prepare('SELECT 1 FROM hr_employees WHERE company_id = ? AND cpf = ? AND id <> ?').get(cid, v.cpf, cur.id || 0)) throw fail('CPF_REPETIDO', 'Já existe um colaborador com este CPF (se foi readmitido, reative o cadastro)', 409);
   if (v.registration && db.prepare('SELECT 1 FROM hr_employees WHERE company_id = ? AND registration = ? AND id <> ?').get(cid, v.registration, cur.id || 0)) throw fail('MATRICULA_REPETIDA', 'Já existe um colaborador com esta matrícula', 409);
   return v;
@@ -339,7 +394,7 @@ export function updateEmployee(cid, actor, id, b = {}) {
   const changed = Object.keys(v).filter((k) => cur[k] !== v[k] && !(cur[k] == null && v[k] == null));
   if (changed.length) {
     db.prepare(`UPDATE hr_employees SET ${changed.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...changed.map((k) => v[k]), now(), cur.id);
-    const label = { salary_cents: 'salário', bank_enc: 'dados bancários', cpf: 'CPF', pis: 'PIS', birth_date: 'nascimento', role_title: 'cargo', department_id: 'setor', entity_id: 'empresa', unit_id: 'unidade', bond: 'vínculo', admission_date: 'admissão', phone: 'WhatsApp', email: 'e-mail', user_id: 'usuário do sistema', notify_tasks: 'aviso de tarefas', notes: 'observações', name: 'nome', registration: 'matrícula' };
+    const label = { salary_cents: 'salário', bank_enc: 'dados bancários', cpf: 'CPF', pis: 'PIS', birth_date: 'nascimento', role_title: 'cargo', department_id: 'setor', entity_id: 'empresa', unit_id: 'unidade', bond: 'vínculo', admission_date: 'admissão', phone: 'WhatsApp', email: 'e-mail', user_id: 'usuário do sistema', notify_tasks: 'aviso de tarefas', notes: 'observações', name: 'nome', registration: 'matrícula', daily_minutes: 'jornada diária', weekly_minutes: 'jornada semanal', work_days: 'dias de trabalho' };
     log(cur.id, u.id, `Alterado: ${changed.map((k) => label[k] || k).join(', ')}`);
     audit(cid, who(u), 'rh.colaborador_editado', 'hr_employee', cur.id, { campos: changed });
   }
@@ -830,18 +885,24 @@ export function monthSummary(cid, actor, { mes = '', employee_id = '' } = {}) {
   const uc = unitClause(sc(actor, cid), 'e.unit_id');
   if (uc.sql) { where.push(uc.sql.replace(/^ AND /, '')); args.push(...uc.args); }
   if (employee_id) { where.push('e.id = ?'); args.push(Number(employee_id)); }
-  const emps = db.prepare(`SELECT e.id, e.name, e.registration, e.role_title, e.status, e.admission_date, e.termination_date FROM hr_employees e WHERE ${where.join(' AND ')}
+  const emps = db.prepare(`SELECT e.id, e.company_id, e.name, e.registration, e.role_title, e.status, e.admission_date, e.termination_date, e.daily_minutes, e.weekly_minutes, e.work_days FROM hr_employees e WHERE ${where.join(' AND ')}
     AND e.admission_date <= ? AND (e.termination_date IS NULL OR e.termination_date >= ?) ORDER BY e.name`).all(...args, to, from);
   const marks = db.prepare('SELECT COUNT(*) AS dias, COALESCE(SUM(worked_minutes), 0) AS minutos, COALESCE(SUM(incomplete), 0) AS incompletos FROM hr_time_marks WHERE employee_id = ? AND date BETWEEN ? AND ?');
   const lv = db.prepare("SELECT kind, start_date, end_date FROM hr_leaves WHERE employee_id = ? AND status IN ('aprovada','registrado') AND start_date <= ? AND end_date >= ?");
+  const rules = hourRules(cid); // 075
+  const last = db.prepare('SELECT MAX(date) FROM hr_time_marks WHERE company_id = ?').pluck().get(cid);
   const list = emps.map((e) => {
     const x = marks.get(e.id, from, to);
+    const t = computeMonth(e, m, rules, { last }).totais;
     const by = {};
     for (const l of lv.all(e.id, to, from)) by[l.kind] = (by[l.kind] || 0) + overlapDays(l.start_date, l.end_date, from, to);
     return { employee_id: e.id, name: e.name, registration: e.registration, role_title: e.role_title, status: e.status, dias_com_marcacao: x.dias, minutos: x.minutos, horas: `${Math.floor(x.minutos / 60)}h${String(x.minutos % 60).padStart(2, '0')}`, dias_incompletos: x.incompletos,
-      faltas: by.falta || 0, faltas_justificadas: by.falta_justificada || 0, atestado: by.atestado || 0, afastamento: by.afastamento || 0, licenca: by.licenca || 0, ferias: by.ferias || 0 };
+      faltas: by.falta || 0, faltas_justificadas: by.falta_justificada || 0, atestado: by.atestado || 0, afastamento: by.afastamento || 0, licenca: by.licenca || 0, ferias: by.ferias || 0,
+      // 075: apuração pela jornada (sem jornada cadastrada, só horas e noturnas)
+      sem_jornada: !e.daily_minutes, previsto_min: t.previsto, extras_min: t.extras, extras_util_min: t.extras_util, extras_domingo_feriado_min: t.extras_domingo_feriado,
+      atrasos_min: t.atrasos, faltas_ponto: t.faltas_dias, faltas_min: t.faltas_min, noturnas_min: t.noturnas, saldo_min: t.saldo, dias_acima_limite: t.dias_acima_limite, pendentes: t.pendentes };
   });
-  return { mes: m, from, to, list, total_minutos: list.reduce((s, r) => s + r.minutos, 0) };
+  return { mes: m, from, to, list, total_minutos: list.reduce((s, r) => s + r.minutos, 0), ultimo_dia_importado: last || null, rules };
 }
 export function employeeMarks(cid, actor, empId, { mes = '' } = {}) {
   manager(actor);
@@ -854,6 +915,367 @@ export function listImports(cid, actor) {
   notRestricted(actor, cid); // 072
   return db.prepare('SELECT i.id, i.file_name, i.rows, i.created, i.updated, i.unchanged, i.errors, i.created_at, u.name AS user_name FROM hr_time_imports i LEFT JOIN users u ON u.id = i.user_id WHERE i.company_id = ? ORDER BY i.id DESC LIMIT 50')
     .all(cid).map((i) => ({ ...i, errors: i.errors ? JSON.parse(i.errors) : [] }));
+}
+
+// ========================================================================== HORAS EXTRAS E BANCO DE HORAS (075)
+// A partir das marcações importadas (hr_time_marks) e da jornada contratual do colaborador, o espelho do mês calcula
+// por dia: horas trabalhadas, faltas/atrasos, horas extras (dia útil × domingo/feriado) e horas noturnas (22h–5h,
+// hora reduzida opcional). As regras são da EMPRESA e começam vazias/desligadas: quem gerencia o RH preenche
+// conforme a convenção/acordo coletivo. O sistema mostra as referências legais, mas não impõe nenhum número.
+// Banco de horas (opcional): lançamentos por colaborador (crédito das extras, débito de faltas/atrasos e folgas
+// compensadas, ajuste manual com motivo), saldo com vencimento pelo prazo da empresa (o crédito mais antigo é
+// compensado primeiro) e alerta de saldo a vencer. NADA vai para folha/pagamento: é apuração para conferência.
+// NÃO é ponto eletrônico certificado (REP/AFD, Portaria MTP 671/2021).
+export const RULES_SETTING = 'rh_regras_jornada';
+export const BANK_WARN_DAYS = 30;
+export const NIGHT_START = 22 * 60;
+export const NIGHT_END = 5 * 60;
+const RULE_DEFAULTS = {
+  overtime_pct_weekday: null, overtime_pct_sunday: null, night_pct: null, night_reduced: false,
+  tolerance_mark_minutes: null, tolerance_day_minutes: null, max_overtime_daily_minutes: null,
+  bank_enabled: false, bank_months: null, bank_sunday: false, holidays: [], updated_by: null, updated_at: null,
+};
+/** Referências legais mostradas na tela (só referência: o número vale o que a empresa preencher). */
+export const RULE_REFS = {
+  overtime_pct_weekday: 'CF art. 7º XVI: no mínimo 50% — conferir convenção coletiva',
+  overtime_pct_sunday: 'CF art. 7º XVI: no mínimo 50% — conferir convenção coletiva',
+  night_pct: 'CLT art. 73: adicional noturno urbano de no mínimo 20% — conferir convenção coletiva',
+  night_reduced: 'CLT art. 73 §1º: hora noturna de 52min30s (22h às 5h)',
+  tolerance: 'CLT art. 58 §1º: 5 min por marcação, no máximo 10 min por dia',
+  bank: 'CLT art. 59 §§2º e 5º: compensação em até 1 ano (acordo/convenção coletiva) ou 6 meses (acordo individual escrito) — conferir o acordo',
+  max_overtime: 'CLT art. 59: em regra, até 2 horas extras por dia — conferir convenção coletiva',
+};
+export const DAY_STATUS = {
+  normal: 'Normal', extra: 'Hora extra', atraso: 'Atraso / saída antecipada', falta: 'Falta', abonado: 'Abonado', folga: 'Folga', feriado: 'Feriado',
+  incompleto: 'Marcação incompleta', pendente: 'Sem importação', fora: 'Fora do contrato', sem_jornada: 'Sem jornada cadastrada', sem_marcacao: 'Sem marcação',
+};
+export const BANK_KINDS = { credito: 'Crédito (horas extras)', debito: 'Débito (faltas e atrasos)', folga: 'Folga compensada', ajuste: 'Ajuste manual' };
+
+const numOr = (v, label, min, max) => {
+  if (v === '' || v == null) return null;
+  const n = Number(String(v).replace(',', '.'));
+  if (!Number.isFinite(n) || n < min || n > max) throw fail('REGRA_INVALIDA', `${label}: entre ${min} e ${max}`);
+  return Math.round(n * 100) / 100;
+};
+const intOr = (v, label, min, max) => { const n = numOr(v, label, min, max); return n == null ? null : Math.round(n); };
+
+/** Regras de jornada da empresa (vazias/desligadas por padrão). */
+export function hourRules(cid) {
+  let saved = {};
+  try { saved = JSON.parse(companySetting(cid, RULES_SETTING, '{}') || '{}') || {}; } catch { saved = {}; }
+  const r = { ...RULE_DEFAULTS, ...saved };
+  r.holidays = Array.isArray(r.holidays) ? r.holidays : [];
+  return r;
+}
+/** Feriados locais: lista [{date, name}] ou texto com uma linha por feriado ("20/11/2026 Consciência Negra"). */
+function holidaysIn(v) {
+  const lines = Array.isArray(v) ? v.map((x) => (typeof x === 'string' ? x : `${x?.date || ''} ${x?.name || ''}`)) : String(v ?? '').split(/\r?\n/);
+  const out = [];
+  for (const raw of lines) {
+    const l = String(raw).trim();
+    if (!l) continue;
+    const m = /^(\d{1,2}\/\d{1,2}\/\d{4}|\d{4}-\d{2}-\d{2})\s*[-–—;,]?\s*(.*)$/.exec(l);
+    const date = m && isoDate(m[1].includes('/') ? m[1].split('/').map((p, i) => (i < 2 ? p.padStart(2, '0') : p)).join('/') : m[1]);
+    if (!date) throw fail('FERIADO_INVALIDO', `Feriado local inválido: "${l.slice(0, 40)}" (use DD/MM/AAAA e o nome)`);
+    if (!out.some((h) => h.date === date)) out.push({ date, name: txt(m[2], 80) || 'Feriado local' });
+    if (out.length > 200) throw fail('FERIADO_INVALIDO', 'No máximo 200 feriados locais');
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+/** Salva as regras (quem gerencia o RH e não é restrito às suas unidades: a regra vale para a empresa toda). */
+export function saveHourRules(cid, actor, b = {}) {
+  const u = manager(actor);
+  notRestricted(actor, cid);
+  const cur = hourRules(cid);
+  const r = { ...cur };
+  if (b.overtime_pct_weekday !== undefined) r.overtime_pct_weekday = numOr(b.overtime_pct_weekday, 'Percentual de hora extra (dia útil)', 0, 300);
+  if (b.overtime_pct_sunday !== undefined) r.overtime_pct_sunday = numOr(b.overtime_pct_sunday, 'Percentual de hora extra (domingo/feriado)', 0, 300);
+  if (b.night_pct !== undefined) r.night_pct = numOr(b.night_pct, 'Adicional noturno', 0, 300);
+  if (b.night_reduced !== undefined) r.night_reduced = truthy(b.night_reduced);
+  if (b.tolerance_mark_minutes !== undefined) r.tolerance_mark_minutes = intOr(b.tolerance_mark_minutes, 'Tolerância por marcação (min)', 0, 30);
+  if (b.tolerance_day_minutes !== undefined) r.tolerance_day_minutes = intOr(b.tolerance_day_minutes, 'Tolerância por dia (min)', 0, 60);
+  if (b.max_overtime_hours !== undefined) r.max_overtime_daily_minutes = hoursIn(b.max_overtime_hours, 'Limite de horas extras por dia', 12 * 60);
+  if (b.bank_enabled !== undefined) r.bank_enabled = truthy(b.bank_enabled);
+  if (b.bank_months !== undefined) r.bank_months = intOr(b.bank_months, 'Prazo de compensação (meses)', 1, 24);
+  if (b.bank_sunday !== undefined) r.bank_sunday = truthy(b.bank_sunday);
+  if (b.holidays !== undefined) r.holidays = holidaysIn(b.holidays);
+  r.updated_by = u.id; r.updated_at = now();
+  setCompanySetting(cid, RULES_SETTING, JSON.stringify(r));
+  const changed = Object.keys(RULE_DEFAULTS).filter((k) => !['updated_by', 'updated_at'].includes(k) && JSON.stringify(cur[k]) !== JSON.stringify(r[k]));
+  audit(cid, who(u), 'rh.regras_jornada', 'company_setting', RULES_SETTING, { campos: changed });
+  return { rules: hourRules(cid), refs: RULE_REFS };
+}
+
+// ---------- feriados ----------
+function easter(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  return `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+/**
+ * Feriados nacionais para o ponto: Lei 662/1949 (01/01, 21/04, 01/05, 07/09, 15/11, 25/12), Lei 6.802/1980 (12/10),
+ * Lei 10.607/2002 (02/11), Lei 14.759/2023 (20/11, desde 2024) e a Sexta-feira Santa. Carnaval e Corpus Christi
+ * NÃO entram (ponto facultativo/feriado local): a empresa cadastra os feriados estaduais e municipais nas regras.
+ */
+export function laborHolidays(year) {
+  const out = new Map();
+  const fixed = [['01-01', 'Confraternização Universal'], ['04-21', 'Tiradentes'], ['05-01', 'Dia do Trabalho'], ['09-07', 'Independência do Brasil'],
+    ['10-12', 'Nossa Senhora Aparecida'], ['11-02', 'Finados'], ['11-15', 'Proclamação da República'], ['12-25', 'Natal']];
+  if (year >= 2024) fixed.push(['11-20', 'Dia Nacional de Zumbi e da Consciência Negra']);
+  for (const [md, name] of fixed) out.set(`${year}-${md}`, name);
+  out.set(addDays(easter(year), -2), 'Sexta-feira Santa');
+  return out;
+}
+const weekday = (iso) => new Date(`${iso}T12:00:00Z`).getUTCDay();
+/** Soma meses a uma data (31/01 + 1 mês = 28 ou 29/02). */
+export function addMonths(iso, n) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const t = y * 12 + (m - 1) + n; const ny = Math.floor(t / 12); const nm = (t % 12) + 1;
+  const last = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
+  return `${ny}-${String(nm).padStart(2, '0')}-${String(Math.min(d, last)).padStart(2, '0')}`;
+}
+/** Último dia para compensar um crédito lançado em `iso` (prazo em meses; sem prazo = null). */
+const expiryOf = (iso, months) => (months ? addDays(addMonths(iso, months), -1) : null);
+export const fmtMin = (m) => { if (m == null) return '—'; const s = m < 0 ? '-' : ''; const a = Math.abs(Math.round(m)); return `${s}${Math.floor(a / 60)}h${String(a % 60).padStart(2, '0')}`; };
+
+// ---------- cálculo do dia (funções puras, exportadas para os testes) ----------
+/**
+ * Jornada prevista para o dia (minutos): 0 fora dos dias de trabalho; null sem jornada cadastrada.
+ * Sábado com jornada semanal menor que a soma dos dias (ex.: 44 h = 8 h de segunda a sexta + 4 h no sábado):
+ * o sábado fica com o que sobra da semana.
+ */
+export function expectedMinutes(e, iso) {
+  if (!e?.daily_minutes) return null;
+  const days = e.work_days || '12345';
+  const wd = weekday(iso);
+  if (!days.includes(String(wd))) return 0;
+  if (wd === 6 && e.weekly_minutes && days.length > 1) {
+    const sat = e.weekly_minutes - (days.length - 1) * e.daily_minutes;
+    if (sat >= 0 && sat < e.daily_minutes) return sat;
+  }
+  return e.daily_minutes;
+}
+/** Minutos trabalhados e noturnos (22h–24h e 0h–5h) dos pares entrada/saída do dia. */
+export function dayClock(marks) {
+  let worked = 0; let night = 0;
+  const ov = (a, b, x, y) => Math.max(0, Math.min(b, y) - Math.max(a, x));
+  for (let i = 0; i + 1 < marks.length; i += 2) {
+    const a = toMin(marks[i]); const b = toMin(marks[i + 1]);
+    if (b <= a) continue;
+    worked += b - a;
+    night += ov(a, b, 0, NIGHT_END) + ov(a, b, NIGHT_START, 24 * 60);
+  }
+  return { worked, night, incomplete: marks.length % 2 === 1 };
+}
+/** Tolerância do dia (CLT art. 58 §1º como referência): por marcação × nº de marcações, limitada à do dia. */
+export function toleranceFor(rules, nMarks) {
+  const d = rules.tolerance_day_minutes; const mk = rules.tolerance_mark_minutes;
+  if (d == null && mk == null) return 0;
+  if (mk == null) return d;
+  if (d == null) return mk * nMarks;
+  return Math.min(d, mk * nMarks);
+}
+
+/** Espelho do mês de um colaborador (sem checar permissão). ctx: { last } = último dia com marcação importada na empresa. */
+export function computeMonth(e, m, rules, ctx = {}) {
+  const from = `${m}-01`; const to = monthEnd(m); const day = ctx.today || today();
+  const marks = new Map(db.prepare('SELECT date, marks FROM hr_time_marks WHERE employee_id = ? AND date BETWEEN ? AND ?').all(e.id, from, to).map((r) => [r.date, JSON.parse(r.marks)]));
+  const leaves = db.prepare("SELECT kind, start_date, end_date FROM hr_leaves WHERE employee_id = ? AND status IN ('aprovada','registrado') AND start_date <= ? AND end_date >= ?").all(e.id, to, from);
+  const hol = new Map([...laborHolidays(Number(m.slice(0, 4)))]);
+  for (const h of rules.holidays || []) if (h.date >= from && h.date <= to) hol.set(h.date, h.name);
+  const last = ctx.last === undefined ? db.prepare('SELECT MAX(date) FROM hr_time_marks WHERE company_id = ?').pluck().get(e.company_id) : ctx.last;
+  const T = { previsto: 0, trabalhado: 0, extras: 0, extras_util: 0, extras_domingo_feriado: 0, atrasos: 0, faltas_dias: 0, faltas_min: 0, noturnas: 0, noturnas_reduzidas: 0,
+    incompletos: 0, pendentes: 0, abonados: 0, dias_acima_limite: 0, dias_trabalhados: 0 };
+  const dias = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    const wd = weekday(d); const holiday = hol.get(d) || null;
+    const row = { date: d, weekday: wd, holiday, marks: marks.get(d) || [], previsto: 0, trabalhado: 0, noturnas: 0, noturnas_reduzidas: 0, extras: 0, extras_tipo: null, atraso: 0, falta: 0, tolerancia: 0, acima_limite: false, status: 'normal', nota: null };
+    dias.push(row);
+    if (d < e.admission_date || (e.termination_date && d > e.termination_date)) { row.status = 'fora'; continue; }
+    const clock = dayClock(row.marks);
+    row.trabalhado = clock.worked; row.noturnas = clock.night;
+    if (rules.night_reduced && clock.night) { row.noturnas_reduzidas = Math.round((clock.night * 60) / 52.5); row.trabalhado += row.noturnas_reduzidas - clock.night; }
+    const exp = holiday && e.daily_minutes ? 0 : expectedMinutes(e, d);
+    row.previsto = exp || 0;
+    if (row.marks.length && !clock.incomplete) { T.trabalhado += row.trabalhado; T.noturnas += row.noturnas; T.noturnas_reduzidas += row.noturnas_reduzidas; T.dias_trabalhados += 1; }
+    const lv = leaves.find((l) => l.start_date <= d && l.end_date >= d);
+    if (lv && lv.kind !== 'falta') { row.status = 'abonado'; row.nota = LEAVE_KINDS[lv.kind] || lv.kind; row.previsto = 0; T.abonados += 1; continue; }
+    T.previsto += row.previsto;
+    if (lv) { row.status = 'falta'; row.nota = LEAVE_KINDS.falta; row.falta = row.previsto; T.faltas_dias += 1; T.faltas_min += row.falta; continue; }
+    if (clock.incomplete) { row.status = 'incompleto'; row.nota = 'número ímpar de marcações: conferir'; T.incompletos += 1; continue; }
+    if (!row.marks.length) {
+      if (d > day || !last || d > last) { row.status = 'pendente'; T.pendentes += 1; T.previsto -= row.previsto; continue; }
+      if (exp == null) row.status = 'sem_marcacao';
+      else if (exp > 0) { row.status = 'falta'; row.falta = exp; T.faltas_dias += 1; T.faltas_min += exp; }
+      else row.status = holiday ? 'feriado' : 'folga';
+      continue;
+    }
+    if (exp == null) { row.status = 'sem_jornada'; continue; }
+    let diff = row.trabalhado - exp;
+    const allow = toleranceFor(rules, row.marks.length);
+    if (diff !== 0 && Math.abs(diff) <= allow) { row.tolerancia = diff; diff = 0; }
+    if (diff > 0) {
+      row.extras = diff; row.status = 'extra';
+      row.extras_tipo = holiday || (wd === 0 && exp === 0) ? 'domingo_feriado' : 'util';
+      T.extras += diff; T[row.extras_tipo === 'util' ? 'extras_util' : 'extras_domingo_feriado'] += diff;
+      if (rules.max_overtime_daily_minutes && diff > rules.max_overtime_daily_minutes) { row.acima_limite = true; T.dias_acima_limite += 1; }
+    } else if (diff < 0) { row.atraso = -diff; row.status = 'atraso'; T.atrasos += -diff; } else row.status = 'normal';
+    if (holiday && row.status === 'normal') row.status = 'feriado';
+  }
+  T.saldo = T.extras - T.atrasos - T.faltas_min;
+  // horas extras "equivalentes" com o percentual da empresa (só referência; nada vai para a folha)
+  const pu = rules.overtime_pct_weekday; const pd = rules.overtime_pct_sunday;
+  T.extras_equivalentes = (T.extras_util && pu == null) || (T.extras_domingo_feriado && pd == null) ? null
+    : Math.round(T.extras_util * (1 + (pu || 0) / 100) + T.extras_domingo_feriado * (1 + (pd || 0) / 100));
+  return { mes: m, from, to, ultimo_dia_importado: last || null, sem_jornada: !e.daily_minutes, dias, totais: T };
+}
+
+const empForCalc = (cid, empId, scope) => {
+  const e0 = empRow(cid, empId, scope);
+  return db.prepare(`${EMP_SELECT} WHERE e.id = ?`).get(e0.id);
+};
+/** Espelho de ponto do mês (rh.gerenciar; restrito: só colaboradores das suas unidades). */
+export function timesheet(cid, actor, empId, { mes = '' } = {}) {
+  manager(actor);
+  const e = empForCalc(cid, empId, sc(actor, cid));
+  const rules = hourRules(cid);
+  const out = computeMonth(e, monthOk(mes), rules);
+  return {
+    employee: { id: e.id, name: e.name, registration: e.registration, role_title: e.role_title, department_name: e.department_name, unit_name: e.unit_name,
+      entity_name: e.entity_fantasia || e.entity_razao || null, admission_date: e.admission_date, termination_date: e.termination_date,
+      daily_minutes: e.daily_minutes, weekly_minutes: e.weekly_minutes, work_days: e.work_days || (e.daily_minutes ? '12345' : null) },
+    ...out, rules, refs: RULE_REFS, day_status: DAY_STATUS,
+    bank: rules.bank_enabled || hasBank(e.id) ? bankSummaryOf(e.id) : null,
+    aviso: 'Apuração para conferência do RH: não é ponto eletrônico certificado (REP/AFD) e nada vai para a folha de pagamento.',
+  };
+}
+
+// ---------- banco de horas ----------
+const hasBank = (empId) => !!db.prepare('SELECT 1 FROM hr_hour_bank WHERE employee_id = ? AND canceled_at IS NULL LIMIT 1').get(empId);
+/**
+ * Saldo do banco (função pura): créditos viram "lotes" com vencimento; débitos compensam primeiro o lote que vence
+ * antes; débito sem crédito fica como saldo devedor e é coberto pelo próximo crédito. Crédito não compensado até o
+ * vencimento sai do saldo e aparece como VENCIDO (conferir o acordo: em regra, pagar como hora extra).
+ */
+export function bankState(entries, asOf = today(), warnDays = BANK_WARN_DAYS) {
+  const lots = []; let debt = 0; let expired = 0; const expiredLots = [];
+  const expire = (d) => { for (const l of lots) if (l.left > 0 && l.expires_on && l.expires_on < d) { expired += l.left; expiredLots.push({ entry_id: l.entry_id, date: l.date, expires_on: l.expires_on, minutes: l.left }); l.left = 0; } };
+  const list = entries.filter((x) => !x.canceled_at).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+  for (const x of list) {
+    expire(x.date);
+    if (x.minutes > 0) {
+      let v = x.minutes; const pay = Math.min(debt, v); debt -= pay; v -= pay;
+      if (v > 0) lots.push({ entry_id: x.id, date: x.date, expires_on: x.expires_on || null, minutes: x.minutes, left: v });
+    } else if (x.minutes < 0) {
+      let v = -x.minutes;
+      lots.sort((a, b) => (a.expires_on || '9999-12-31').localeCompare(b.expires_on || '9999-12-31') || a.date.localeCompare(b.date));
+      for (const l of lots) { if (!v) break; const take = Math.min(l.left, v); l.left -= take; v -= take; }
+      debt += v;
+    }
+  }
+  expire(asOf);
+  const open = lots.filter((l) => l.left > 0).map((l) => ({ entry_id: l.entry_id, date: l.date, expires_on: l.expires_on, minutes: l.left }));
+  const limit = addDays(asOf, warnDays);
+  const soon = open.filter((l) => l.expires_on && l.expires_on <= limit);
+  const credit = open.reduce((s, l) => s + l.minutes, 0);
+  return {
+    saldo: credit - debt, credito: credit, devedor: debt, vencido: expired, vencidos: expiredLots,
+    a_vencer: soon, a_vencer_min: soon.reduce((s, l) => s + l.minutes, 0), proximo_vencimento: soon.length ? soon.map((l) => l.expires_on).sort()[0] : null, lotes: open,
+  };
+}
+const bankRows = (empId) => db.prepare(`SELECT b.*, u.name AS user_name, cu.name AS canceled_by_name FROM hr_hour_bank b LEFT JOIN users u ON u.id = b.created_by
+  LEFT JOIN users cu ON cu.id = b.canceled_by WHERE b.employee_id = ? ORDER BY b.date, b.id`).all(empId);
+function bankSummaryOf(empId) { const st = bankState(bankRows(empId)); delete st.lotes; return st; }
+
+/** Banco de horas de um colaborador: saldo, vencimentos e lançamentos (inclusive os cancelados, para o histórico). */
+export function hourBank(cid, actor, empId) {
+  manager(actor);
+  const e = empRow(cid, empId, sc(actor, cid));
+  const rows = bankRows(e.id);
+  const rules = hourRules(cid);
+  return {
+    employee: { id: e.id, name: e.name, registration: e.registration, daily_minutes: e.daily_minutes },
+    bank_enabled: !!rules.bank_enabled, bank_months: rules.bank_months, bank_sunday: !!rules.bank_sunday, warn_days: BANK_WARN_DAYS,
+    ...bankState(rows), entries: rows.map((x) => ({ ...x, kind_label: BANK_KINDS[x.kind] || x.kind })), kinds: BANK_KINDS, refs: RULE_REFS,
+  };
+}
+/** Visão da empresa: saldo de cada colaborador ativo (no escopo) e quem tem crédito a vencer. */
+export function bankOverview(cid, actor) {
+  manager(actor);
+  const rules = hourRules(cid);
+  return { bank_enabled: !!rules.bank_enabled, bank_months: rules.bank_months, warn_days: BANK_WARN_DAYS, list: bankList(cid, sc(actor, cid)) };
+}
+function bankList(cid, scope) {
+  const uc = unitClause(scope, 'e.unit_id');
+  const emps = db.prepare(`SELECT e.id, e.name, e.registration, e.unit_id FROM hr_employees e WHERE e.company_id = ? AND e.status = 'ativo'${uc.sql}
+    AND EXISTS (SELECT 1 FROM hr_hour_bank b WHERE b.employee_id = e.id) ORDER BY e.name`).all(cid, ...uc.args);
+  return emps.map((e) => { const st = bankSummaryOf(e.id); delete st.vencidos; return { employee_id: e.id, name: e.name, registration: e.registration, ...st }; });
+}
+const bankOn = (cid) => { const r = hourRules(cid); if (!r.bank_enabled) throw fail('BANCO_DESLIGADO', 'O banco de horas está desligado nas regras da empresa (⏱️ Ponto › Regras)', 409); return r; };
+
+/**
+ * Lança no banco a apuração do mês: crédito = horas extras (as de domingo/feriado só se a regra mandar para o banco)
+ * e débito = atrasos + faltas. Refazer a apuração do mesmo mês cancela (não apaga) os lançamentos anteriores dela.
+ */
+export function launchBankMonth(cid, actor, empId, { mes = '' } = {}) {
+  const u = manager(actor);
+  const e = empForCalc(cid, empId, sc(actor, cid));
+  const rules = bankOn(cid);
+  if (!e.daily_minutes) throw fail('SEM_JORNADA', 'Cadastre a jornada do colaborador antes de lançar no banco');
+  if (!/^\d{4}-\d{2}$/.test(String(mes))) throw fail('MES_INVALIDO', 'Informe o mês (AAAA-MM)');
+  const day = today();
+  if (mes > day.slice(0, 7)) throw fail('MES_INVALIDO', 'Não dá para lançar um mês que ainda não começou');
+  const t = computeMonth(e, mes, rules).totais;
+  const credit = t.extras_util + (rules.bank_sunday ? t.extras_domingo_feriado : 0);
+  const debit = t.atrasos + t.faltas_min;
+  const date = monthEnd(mes) < day ? monthEnd(mes) : day;
+  const ts = now();
+  db.transaction(() => {
+    db.prepare("UPDATE hr_hour_bank SET canceled_at = ?, canceled_by = ?, cancel_reason = 'Apuração do mês refeita' WHERE employee_id = ? AND source = 'apuracao' AND ref_month = ? AND canceled_at IS NULL").run(ts, u.id, e.id, mes);
+    const ins = db.prepare("INSERT INTO hr_hour_bank (company_id, employee_id, kind, source, ref_month, date, minutes, expires_on, reason, created_by, created_at) VALUES (?, ?, ?, 'apuracao', ?, ?, ?, ?, ?, ?, ?)");
+    if (credit > 0) ins.run(cid, e.id, 'credito', mes, date, credit, expiryOf(`${mes}-01`, rules.bank_months), `Horas extras de ${mes.split('-').reverse().join('/')}`, u.id, ts);
+    if (debit > 0) ins.run(cid, e.id, 'debito', mes, date, -debit, null, `Faltas e atrasos de ${mes.split('-').reverse().join('/')}`, u.id, ts);
+  })();
+  log(e.id, u.id, `Banco de horas: apuração de ${mes.split('-').reverse().join('/')} lançada (+${fmtMin(credit)} / -${fmtMin(debit)})`);
+  audit(cid, who(u), 'rh.banco_apuracao', 'hr_employee', e.id, { mes, credito_min: credit, debito_min: debit });
+  return { ...hourBank(cid, actor, e.id), lancado: { mes, credito: credit, debito: debit, pendentes: t.pendentes, incompletos: t.incompletos } };
+}
+/** Lançamento manual: folga compensada (débito) ou ajuste (crédito ou débito, motivo obrigatório). */
+export function addBankEntry(cid, actor, empId, b = {}) {
+  const u = manager(actor);
+  const e = empRow(cid, empId, sc(actor, cid));
+  const rules = bankOn(cid);
+  const kind = b.kind;
+  if (!['folga', 'ajuste'].includes(kind)) throw fail('TIPO_INVALIDO', 'Escolha folga compensada ou ajuste');
+  const date = dateOr(b.date, 'Data') || today();
+  if (date > today()) throw fail('DATA_INVALIDA', 'Lance a folga/ajuste no dia em que aconteceu (não no futuro)');
+  if (date < e.admission_date) throw fail('DATA_INVALIDA', 'Data antes da admissão');
+  const mins = hoursIn(b.hours, kind === 'folga' ? 'Horas da folga' : 'Horas do ajuste', 24 * 60);
+  if (!mins) throw fail('HORAS_INVALIDAS', 'Informe as horas');
+  const reason = txt(b.reason, 300);
+  if (kind === 'ajuste' && !reason) throw fail('SEM_MOTIVO', 'Diga o motivo do ajuste');
+  const sign = kind === 'folga' || b.direction === 'debito' ? -1 : 1;
+  if (kind === 'ajuste' && !['credito', 'debito'].includes(b.direction)) throw fail('TIPO_INVALIDO', 'O ajuste é crédito ou débito?');
+  const id = Number(db.prepare("INSERT INTO hr_hour_bank (company_id, employee_id, kind, source, date, minutes, expires_on, reason, created_by, created_at) VALUES (?, ?, ?, 'manual', ?, ?, ?, ?, ?, ?)")
+    .run(cid, e.id, kind, date, sign * mins, sign > 0 ? expiryOf(date, rules.bank_months) : null, reason || (kind === 'folga' ? 'Folga compensada' : null), u.id, now()).lastInsertRowid);
+  log(e.id, u.id, `Banco de horas: ${BANK_KINDS[kind].toLowerCase()} ${sign > 0 ? '+' : '-'}${fmtMin(mins)} em ${brDate(date)}${reason ? ` — ${reason}` : ''}`);
+  audit(cid, who(u), 'rh.banco_lancamento', 'hr_hour_bank', id, { tipo: kind, minutos: sign * mins });
+  return hourBank(cid, actor, e.id);
+}
+/** Cancela um lançamento (não apaga): motivo obrigatório. */
+export function cancelBankEntry(cid, actor, entryId, b = {}) {
+  const u = manager(actor);
+  const x = db.prepare('SELECT * FROM hr_hour_bank WHERE id = ? AND company_id = ?').get(Number(entryId), cid);
+  const scope = sc(actor, cid);
+  if (!x || (scope && !unitInScope(scope, empUnit(x.employee_id)))) throw fail('NAO_ENCONTRADO', 'Lançamento não encontrado', 404);
+  if (x.canceled_at) throw fail('SITUACAO_INVALIDA', 'Este lançamento já foi cancelado', 409);
+  const reason = txt(b.reason, 300);
+  if (!reason) throw fail('SEM_MOTIVO', 'Diga o motivo do cancelamento');
+  db.prepare('UPDATE hr_hour_bank SET canceled_at = ?, canceled_by = ?, cancel_reason = ? WHERE id = ?').run(now(), u.id, reason, x.id);
+  log(x.employee_id, u.id, `Banco de horas: lançamento de ${brDate(x.date)} (${fmtMin(x.minutes)}) cancelado — ${reason}`);
+  audit(cid, who(u), 'rh.banco_cancelado', 'hr_hour_bank', x.id, null);
+  return hourBank(cid, actor, x.employee_id);
 }
 
 // ========================================================================== AVISO DE TAREFA POR WHATSAPP
@@ -966,6 +1388,7 @@ export function companySummary(cid, scope = null) {
     cnh_aso_vencendo: docs.filter((d) => EXPIRY_REQUIRED.includes(d.type)).length,
     ferias_vencendo: vac.filter((p) => p.status === 'vencendo').length, ferias_vencidas: vac.filter((p) => p.status === 'vencida').length,
     ferias_aguardando_aprovacao: db.prepare(`SELECT COUNT(*) FROM hr_leaves WHERE company_id = ? AND kind = 'ferias' AND status = 'solicitada'${ul.sql}`).pluck().get(cid, ...ul.args),
+    banco_horas_a_vencer: hourRules(cid).bank_enabled ? bankList(cid, scope).filter((x) => x.a_vencer_min > 0).length : 0, // 075
   };
 }
 export const hasData = (cid) => !!db.prepare('SELECT 1 FROM hr_employees WHERE company_id = ? LIMIT 1').get(cid);
@@ -984,6 +1407,7 @@ export function meta(cid, actor) {
     restricted: !!sc(actor, cid),
     users: full ? db.prepare('SELECT id, name, username FROM users WHERE company_id = ? AND active = 1 ORDER BY name').all(cid) : [],
     notices: isAdmin(actor) || full ? noticeSettings(cid) : null,
+    hour_rules: full ? hourRules(cid) : null, rule_refs: RULE_REFS, day_status: DAY_STATUS, bank_kinds: BANK_KINDS, // 075
   };
 }
 
@@ -1033,6 +1457,15 @@ export function rhRouter({ auth }) {
   r.get('/ponto/resumo', auth, wrap((req) => monthSummary(cid(req), actor(req), qs(req))));
   r.get('/ponto/importacoes', auth, wrap((req) => ({ list: listImports(cid(req), actor(req)) })));
   r.get('/ponto/colaboradores/:id', auth, wrap((req) => employeeMarks(cid(req), actor(req), req.params.id, qs(req))));
+  // 075: horas extras e banco de horas
+  r.get('/ponto/regras', auth, wrap((req) => { manager(actor(req)); return { rules: hourRules(cid(req)), refs: RULE_REFS }; }));
+  r.put('/ponto/regras', auth, wrap((req) => saveHourRules(cid(req), actor(req), b(req))));
+  r.get('/ponto/espelho/:id', auth, wrap((req) => timesheet(cid(req), actor(req), req.params.id, qs(req))));
+  r.get('/banco-horas', auth, wrap((req) => bankOverview(cid(req), actor(req))));
+  r.get('/banco-horas/:id', auth, wrap((req) => hourBank(cid(req), actor(req), req.params.id)));
+  r.post('/banco-horas/:id/apurar', auth, wrap((req) => launchBankMonth(cid(req), actor(req), req.params.id, b(req))));
+  r.post('/banco-horas/:id/lancamentos', auth, wrap((req) => addBankEntry(cid(req), actor(req), req.params.id, b(req))));
+  r.post('/banco-horas/lancamentos/:entryId/cancelar', auth, wrap((req) => cancelBankEntry(cid(req), actor(req), req.params.entryId, b(req))));
   r.get('/avisos-tarefas', auth, wrap((req) => ({ settings: noticeSettings(cid(req)), recent: recentNotices(cid(req), actor(req)), whatsapp_ligado: !!sender && sender.connected() })));
   r.put('/avisos-tarefas', auth, wrap((req) => saveNoticeSettings(cid(req), actor(req), b(req))));
   return r;

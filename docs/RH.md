@@ -1,6 +1,6 @@
 # 👥 RH e departamento pessoal
 
-Missão M13. O módulo fica no botão **👥 RH** da barra lateral, que só aparece para quem tem alguma permissão de RH. Código: `src/rh.js` (migração `050_rh`). Tela: `public/rh.js`. Testes: `test/rh.test.js`.
+Missão M13. O módulo fica no botão **👥 RH** da barra lateral, que só aparece para quem tem alguma permissão de RH. Código: `src/rh.js` (migrações `050_rh` e `075_rh_banco_horas`). Tela: `public/rh.js`. Testes: `test/rh.test.js` e `test/rh-banco-horas.test.js`.
 
 A janela tem quatro abas: **👥 Colaboradores**, **📄 Documentos a vencer**, **🏖️ Férias e afastamentos** e **⏱️ Ponto**. Clicar num colaborador abre o cadastro, com documentos, períodos de férias, afastamentos e histórico.
 
@@ -17,7 +17,7 @@ Nada é apagado:
 | Permissão | O que libera | Coluna em Ajustes › Usuários |
 |---|---|---|
 | `rh.ver` | Lista de colaboradores **sem dados sensíveis** (nome, matrícula, cargo, setor, empresa, unidade, vínculo, admissão, WhatsApp, e-mail). Também vê férias e afastamentos, mas sem a observação e o anexo dos atestados. | **RH (ver)** |
-| `rh.gerenciar` | **Dados sensíveis** (CPF, PIS, nascimento, salário, dados bancários, motivo do desligamento, observações), documentos, admissão, edição, desligamento e reativação. Também programa férias, registra afastamentos, atestados e faltas, importa o ponto e vê o resumo de horas. | **RH (gerenciar)** |
+| `rh.gerenciar` | **Dados sensíveis** (CPF, PIS, nascimento, salário, dados bancários, motivo do desligamento, observações), documentos, admissão, edição, desligamento e reativação. Também programa férias, registra afastamentos, atestados e faltas, importa o ponto, vê o resumo de horas, o espelho de ponto e o banco de horas, lança e ajusta o banco e (se não for restrito às suas unidades) altera as regras de jornada da empresa. | **RH (gerenciar)** |
 | `rh.aprovar_ferias` | **Aprovar ou recusar férias** e cancelar férias já aprovadas | **Aprova férias** |
 
 Todas as permissões são **só de pessoas** (`HUMAN_ONLY`): o **Lion (IA) nunca** vê dados de colaboradores nem aprova férias. O administrador tem todas. Quem gerencia o RH programa as férias, mas não as aprova (a menos que também tenha "Aprova férias").
@@ -35,7 +35,8 @@ Só o **administrador** liga ou desliga o aviso de tarefa por WhatsApp.
 - "aceita aviso de tarefa no WhatsApp";
 - **salário**, gravado em centavos;
 - **dados bancários**, gravados **cifrados** (AES-256-GCM, mesma chave dos documentos);
-- observações.
+- observações;
+- **jornada contratual** (075): horas por dia, horas por semana (opcional) e dias de trabalho (padrão: segunda a sexta). É a base do espelho de ponto, das horas extras e do banco de horas.
 
 **Como funciona:**
 - **Desligamento:** pede a data e o motivo. O cadastro continua, com a situação "inativo".
@@ -113,7 +114,55 @@ CPF;Data;Entrada 1;Saída 1;Entrada 2;Saída 2
 - **Linhas recusadas** (o motivo aparece no resultado): colaborador não encontrado, data inválida ou linha sem horários. O CPF aparece mascarado na mensagem.
 - **Resumo do mês, por colaborador:** dias com marcação, horas, dias incompletos, faltas, atestados, afastamentos, licenças e férias. Clicar num colaborador mostra as marcações de cada dia.
 
-⚠️ **Não é REP nem arquivo AFD certificado** (Portaria MTP 671/2021). É um controle interno. O módulo **não calcula** hora extra, adicional noturno, banco de horas nem DSR, e não trata turno que vira a meia-noite.
+⚠️ **Não é REP nem arquivo AFD certificado** (Portaria MTP 671/2021). É um controle interno. O cálculo de horas extras e o banco de horas estão na seção seguinte. DSR e reflexos não são calculados, e turno que vira a meia-noite não é tratado (as marcações de cada dia são ordenadas).
+
+## Horas extras e banco de horas (migração 075)
+
+Fica na aba **⏱️ Ponto** (quem tem `rh.gerenciar`). Usa as marcações já importadas e a **jornada contratual** do cadastro do colaborador. **Nada vai para a folha de pagamento** (que continua fora do sistema): é uma apuração para conferência do RH. **Não é ponto eletrônico certificado** (REP, AFD, Portaria MTP 671/2021): isso continua fora.
+
+### Regras da empresa (⚙️ Regras de jornada e banco de horas)
+
+Começam **vazias e desligadas**. Quem gerencia o RH preenche conforme a convenção ou o acordo coletivo da categoria. O sistema mostra a referência legal ao lado de cada campo, mas **não impõe** nenhum número. Campo vazio = regra não aplicada.
+
+| Regra | Referência mostrada na tela |
+|---|---|
+| Percentual de hora extra em dia útil | CF art. 7º XVI: no mínimo 50% — conferir convenção coletiva |
+| Percentual de hora extra em domingo/feriado | CF art. 7º XVI: no mínimo 50% — conferir convenção coletiva |
+| Limite de horas extras por dia (só alerta) | CLT art. 59: em regra, até 2 horas por dia — conferir convenção |
+| Tolerância por marcação e por dia (minutos) | CLT art. 58 §1º: 5 min por marcação, no máximo 10 min por dia |
+| Adicional noturno (%) (só referência) | CLT art. 73: no mínimo 20% (urbano) — conferir convenção |
+| Hora noturna reduzida (sim/não) | CLT art. 73 §1º: hora de 52min30s, das 22h às 5h |
+| Usar banco de horas (sim/não), prazo de compensação (meses) e se as extras de domingo/feriado vão para o banco | CLT art. 59 §§2º e 5º: até 1 ano por acordo/convenção coletiva ou 6 meses por acordo individual escrito — conferir o acordo |
+| Feriados estaduais e municipais | Os nacionais já entram (Lei 662/1949, 6.802/1980, 10.607/2002, 14.759/2023 e a Sexta-feira Santa). Carnaval e Corpus Christi só se a empresa cadastrar |
+
+As regras ficam em `company_settings` (chave `rh_regras_jornada`), valem para a empresa toda e só quem **não** é restrito às suas unidades altera. Cada alteração vai para a auditoria (só os nomes dos campos).
+
+### Espelho de ponto do mês (por colaborador, imprimível)
+
+Clicar num colaborador no resumo do mês abre o espelho. Para cada dia:
+- **Previsto:** a jornada diária nos dias de trabalho; 0 em folga e feriado. Com jornada semanal menor que a soma dos dias (ex.: 44 h com 8 h de segunda a sábado), o sábado fica com o que sobra (4 h).
+- **Trabalhado:** soma dos pares entrada→saída. Com hora noturna reduzida, os minutos entre 22h e 5h valem 60/52,5.
+- **Horas extras:** o que passa do previsto, separadas em **dia útil** e **domingo/feriado** (domingo fora dos dias de trabalho ou feriado). Acima do limite diário, aparece ⚠️.
+- **Atraso/saída antecipada:** o que falta para o previsto.
+- **Falta:** dia de trabalho sem marcação (ou falta não justificada registrada) conta a jornada inteira.
+- **Tolerância:** se a diferença do dia couber na tolerância (por marcação × número de marcações, limitada à do dia), ela é ignorada; se passar, conta inteira. Sem horário contratual de entrada e saída, a tolerância vale para a diferença do dia.
+- **Noturnas:** minutos entre 22h e 5h do mesmo dia (e as reduzidas, se a regra estiver ligada).
+- **Situações que não entram na conta:** **abonado** (atestado, afastamento, licença, férias ou falta justificada), **marcação incompleta** (número ímpar: conferir), **sem importação** (dias depois do último dia importado na empresa ou no futuro: não viram falta) e **fora do contrato** (antes da admissão ou depois do desligamento).
+- Sem jornada no cadastro, o espelho mostra só horas e noturnas.
+
+Totais do mês: previsto, trabalhado, extras em dia útil e em domingo/feriado (com o percentual configurado, só como referência), atrasos, faltas, noturnas e **saldo do mês** (extras − atrasos − faltas). O resumo do mês da aba Ponto mostra os mesmos números por colaborador. **🖨️ Imprimir** gera o espelho em A4 com espaço para a assinatura do colaborador e do RH.
+
+### Banco de horas
+
+Só funciona com **"Usar banco de horas"** ligado. Saldo por colaborador, com lançamentos:
+- **Crédito (horas extras)** e **débito (faltas e atrasos)**: botão **🏦 Lançar este mês no banco de horas** no espelho. As extras de domingo/feriado só entram se a regra mandar. Lançar de novo o mesmo mês **cancela** a apuração anterior (não apaga) e lança a nova. Dias sem importação ou incompletos ficam fora e o sistema avisa.
+- **Folga compensada** (débito): horas e data (não pode ser no futuro).
+- **Ajuste manual** (crédito ou débito): **motivo obrigatório**, só por quem gerencia o RH.
+- **Cancelar** um lançamento pede motivo. Nada é apagado; tudo fica no histórico do colaborador e na auditoria.
+
+**Vencimento:** cada crédito vence no fim do prazo configurado (crédito da apuração: contado do 1º dia do mês das horas; manual: da data do lançamento). Os débitos compensam primeiro o crédito que vence antes. Débito sem crédito fica como **saldo devedor**, coberto pelo próximo crédito. Crédito não compensado até o vencimento **sai do saldo** e aparece como **vencido** (conferir o acordo: em regra, pagar como hora extra; o sistema não paga nada). Mudar o prazo depois não altera o vencimento dos créditos já lançados.
+
+**Alerta:** créditos que vencem em até 30 dias aparecem como "a vencer" no banco do colaborador, na lista do banco e no cartão **"Banco de horas com saldo a vencer"** do RH (campo `banco_horas_a_vencer` do resumo).
 
 ## Aviso de tarefa por WhatsApp (desligado por padrão)
 
@@ -150,7 +199,7 @@ O cartão **RH** mostra:
 O cartão só aparece depois do primeiro colaborador cadastrado.
 
 ## Unidade (funcionário restrito às suas unidades)
-- A unidade é a do **colaborador** (campo que já existia). O funcionário marcado em Empresas como **"só as suas unidades"** vê só os colaboradores das unidades dele (colaborador sem unidade não aparece) e, com eles, documentos, férias, afastamentos, aprovações, ponto do mês, documentos vencendo, alertas de férias e o resumo. No cadastro ele só escolhe as unidades dele (com uma só, ela vem marcada); de fora responde 404 / 403 `FORA_DA_UNIDADE`. A importação do ponto e o histórico de importações ficam só para quem não é restrito (o arquivo traz todos). Os cartões do Painel do gestor continuam da empresa toda. Detalhes em [EMPRESAS.md](EMPRESAS.md).
+- A unidade é a do **colaborador** (campo que já existia). O funcionário marcado em Empresas como **"só as suas unidades"** vê só os colaboradores das unidades dele (colaborador sem unidade não aparece) e, com eles, documentos, férias, afastamentos, aprovações, ponto do mês, documentos vencendo, alertas de férias, o resumo, o espelho de ponto e o banco de horas (075). No cadastro ele só escolhe as unidades dele (com uma só, ela vem marcada); de fora responde 404 / 403 `FORA_DA_UNIDADE`. A importação do ponto, o histórico de importações e as regras de jornada da empresa ficam só para quem não é restrito (o arquivo e as regras valem para todos). Os cartões do Painel do gestor também contam só as unidades dele. Detalhes em [EMPRESAS.md](EMPRESAS.md).
 
 ## Rotas (`/api/rh`)
 
@@ -176,4 +225,11 @@ O cartão só aparece depois do primeiro colaborador cadastrado.
   - `GET /ponto/resumo?mes=AAAA-MM`
   - `GET /ponto/colaboradores/:id?mes=`
   - `GET /ponto/importacoes`
+  - `GET /ponto/regras` e `PUT /ponto/regras` (075)
+  - `GET /ponto/espelho/:id?mes=AAAA-MM` (075)
+- Banco de horas (075):
+  - `GET /banco-horas` (saldo de cada colaborador) e `GET /banco-horas/:id`
+  - `POST /banco-horas/:id/apurar` (`{ mes }`)
+  - `POST /banco-horas/:id/lancamentos` (`{ kind: folga|ajuste, direction: credito|debito, date, hours, reason }`)
+  - `POST /banco-horas/lancamentos/:entryId/cancelar` (`{ reason }`)
 - Aviso de tarefa por WhatsApp: `GET /avisos-tarefas` e `PUT /avisos-tarefas`
