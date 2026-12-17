@@ -1,4 +1,5 @@
-// Contratos a vencer, renovação e aditivos (Missão M05).
+// Contratos a vencer, renovação e aditivos (Missão M05); CNPJ emissor do contrato e
+// retirada/devolução ligadas à reserva (migração 070: ctxEscolherEmissor, ctxCheckout, ckSaidaBox).
 // - Comercial › Contratos › "⏰ A vencer": contratos ativos terminando, com o botão "Renovar"
 //   (cria um pedido de reserva novo, que passa pela aprovação normal).
 // - No cartão "📄 Contrato" do pedido: seção "Aditivos" (documento próprio que altera o contrato
@@ -153,6 +154,81 @@
     });
   }
 
+  // ------------------------------------------------------------- CNPJ emissor (Multiempresa)
+  const fmtCnpj = (c) => String(c || '').replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+  /** Pergunta qual empresa do grupo emite o contrato. null = padrão (Ajustes do contrato, como sempre); false = desistiu. */
+  async function escolherEmissor() {
+    let r;
+    try { r = await api('/api/contracts/emissores'); } catch (err) { fail(err); return false; }
+    const outras = r.list.filter((e) => !e.same_as_ajustes);
+    if (!outras.length) return null; // só existe a empresa de Ajustes do contrato: nada a escolher
+    const pick = prompt(`Qual empresa do grupo (CNPJ) emite este contrato?\n\n0 — ${r.ajustes.razao || 'Dados de Ajustes do contrato'}${r.ajustes.cnpj ? ` (CNPJ ${fmtCnpj(r.ajustes.cnpj)})` : ''} — padrão\n`
+      + `${outras.map((e, i) => `${i + 1} — ${e.razao} (CNPJ ${fmtCnpj(e.cnpj)})${e.complete ? '' : ` ⚠️ sem ${e.missing.join(', ')}`}`).join('\n')}\n\nA numeração do contrato é a mesma para todas. Digite o número da opção:`, '0');
+    if (pick === null) return false;
+    const i = Number(pick);
+    if (!Number.isInteger(i) || i < 0 || i > outras.length) { alert('Opção inválida'); return false; }
+    if (i === 0) return null;
+    const e = outras[i - 1];
+    if (!e.complete && !confirm(`${e.razao} está sem ${e.missing.join(', ')} em Ajustes › Empresas e unidades.\nO contrato vai sair com os dados de Ajustes do contrato. Continuar?`)) return false;
+    return e.id;
+  }
+
+  // ------------------------------------------------------------- retirada e devolução ligadas à reserva
+  const brDay = (s) => (s ? s.split('-').reverse().join('/') : '—');
+  const km = (n) => (n == null ? '—' : `${Number(n).toLocaleString('pt-BR')} km`);
+  const SIT = { aguardando: 'st-sched', em_andamento: 'st-pause', concluida: 'st-done' };
+  /** Cartão "🔑 Retirada e devolução" no detalhe do pedido de reserva. */
+  async function renderCheckout(box, d) {
+    let el = box.querySelector('[data-ck-resv]');
+    if (!el) { el = document.createElement('div'); el.dataset.ckResv = '1'; el.className = 'ct-item'; box.appendChild(el); }
+    let x;
+    try { x = await api(`/api/frota/checkout/reserva/${d.id}`); } catch { el.remove(); return; }
+    el.innerHTML = `<div><b>🔑 Retirada e devolução</b> <span class="bc-st ${SIT[x.situacao] || ''}">${esc(x.situacao_label)}</span></div>
+      ${x.uses.map((u) => `<div class="small-note">
+        <b>${esc(u.plate)}</b> ${esc([u.brand, u.model].filter(Boolean).join(' '))} · ${esc(u.kind_label)} · saída ${brDay(u.start_date)}
+        → ${u.returned_at ? `devolvido ${brDay(u.returned_at)}` : `<span class="muted">devolução prevista ${brDay(u.end_date)}</span>`}
+        · ${km(u.km_out)}${u.km_in != null ? ` → ${km(u.km_in)}` : ''}${u.km_rodados != null ? ` (<b>${km(u.km_rodados)}</b> rodados)` : ''}
+        ${u.inspections.length ? `<br>📸 ${u.inspections.map((i) => `${esc(i.kind_label)}: ${km(i.km)}${i.fuel_label ? ` · ${esc(i.fuel_label)}` : ''} · ${i.photos} foto(s)`).join(' | ')}` : '<br><small class="muted">Sem vistoria registrada.</small>'}
+      </div>`).join('') || '<p class="muted small-note">Ainda não saiu carro para este pedido. Na Frota, abra o carro › 🔑 Registrar saída e escolha este pedido.</p>'}`;
+  }
+
+  /** Campo "Pedido de reserva / contrato" no formulário de saída da Frota. */
+  async function saidaBox(v, form) {
+    const slot = form?.querySelector('[data-fr-ck]'); if (!slot) return;
+    let r;
+    try { r = await api(`/api/frota/checkout/candidatos?vehicle_id=${v.id}`); } catch (err) { slot.innerHTML = `<p class="muted small-note">${esc(err.message)}</p>`; return; }
+    const cfg = r.config;
+    const today = todayIso();
+    const auto = r.list.filter((c) => c.same_category && c.start_date === today);
+    const isAdmin = state.me?.role === 'admin';
+    slot.innerHTML = `<div class="rep-filters">
+        <label>Pedido de reserva / contrato${cfg.exige_reserva ? ' *' : ''} <select name="reservation_id"><option value="">— sem pedido de reserva —</option>
+          ${r.list.map((c) => `<option value="${c.id}" ${auto.length === 1 && auto[0].id === c.id ? 'selected' : ''}>${c.same_category ? '★ ' : ''}${esc(c.code)} · ${esc(c.customer_name)} · ${brDay(c.start_date)} a ${brDay(c.end_date)}${c.vehicle ? ` · ${esc(c.vehicle)}` : ''}${c.contract ? ` · contrato ${esc(c.contract.number)}` : ' · sem contrato'}</option>`).join('')}</select></label>
+      </div>
+      <label data-ck-just class="hidden">Justificativa da saída sem pedido de reserva (obrigatória nesta empresa) <input name="link_justification" minlength="${cfg.min_justificativa}" placeholder="Ex.: contrato em papel do LOCAVIA nº 3100" /></label>
+      <p class="muted small-note">★ = mesma categoria do carro. Escolhendo o pedido, o cliente, a devolução prevista e o nº do contrato são preenchidos, e a reserva e o contrato passam a mostrar a saída, a devolução, o km e as vistorias.${cfg.exige_reserva ? ' Nesta empresa a saída de locação sem pedido precisa de justificativa.' : ''}</p>
+      ${isAdmin ? `<label class="small-note"><input type="checkbox" data-ck-cfg ${cfg.exige_reserva ? 'checked' : ''}> Exigir pedido de reserva ou contrato na saída de locação (vale para toda a empresa)</label>` : ''}`;
+    const sel = slot.querySelector('[name=reservation_id]');
+    const just = slot.querySelector('[data-ck-just]');
+    const fill = () => {
+      const c = r.list.find((x) => x.id === Number(sel.value));
+      just.classList.toggle('hidden', !(cfg.exige_reserva && !c && form.elements.kind?.value === 'locacao'));
+      if (!c) return;
+      const set = (name, val) => { if (form.elements[name] && val) form.elements[name].value = val; };
+      set('customer_name', c.customer_name); set('doc', c.doc); set('phone', c.phone); set('end_date', c.end_date); set('contract_ref', c.contract?.number || c.code);
+    };
+    sel.onchange = fill;
+    form.elements.kind?.addEventListener('change', fill);
+    fill();
+    slot.querySelector('[data-ck-cfg]')?.addEventListener('change', async (e) => {
+      try { const n = await api('/api/frota/checkout/config', { method: 'PUT', body: { exige_reserva: e.target.checked } }); cfg.exige_reserva = n.exige_reserva; toast(n.exige_reserva ? 'Saída de locação passa a exigir pedido (ou justificativa)' : 'Pedido na saída deixou de ser obrigatório'); fill(); }
+      catch (err) { e.target.checked = !e.target.checked; fail(err); }
+    });
+  }
+
   window.ctxRenderVencer = renderVencer;
   window.ctxAditivos = renderAditivos;
+  window.ctxEscolherEmissor = escolherEmissor;
+  window.ctxCheckout = renderCheckout;
+  window.ckSaidaBox = saidaBox;
 })();

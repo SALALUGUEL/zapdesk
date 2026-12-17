@@ -72,15 +72,18 @@ export function contractsRouter({ auth, sendText, recordOutgoing }) {
     return { html: k.renderTemplate(body, data), errors: k.checkTemplate(body) };
   }));
   r.get('/precheck/:reservationId', auth, ver, wrap((req) => {
-    const { blockers, pending } = k.precheck(cid(req), req.params.reservationId);
-    return { blockers, pending };
+    const { blockers, pending, issuer_warning } = k.precheck(cid(req), req.params.reservationId, { entity_id: Number(req.query.entity_id) || null });
+    return { blockers, pending, issuer_warning };
   }));
+  // Multiempresa: empresas do grupo que podem emitir o contrato (sem escolha = dados de Ajustes do contrato, como sempre)
+  r.get('/emissores', auth, ver, wrap((req) => k.contractEntities(cid(req))));
   r.get('/', auth, ver, wrap((req) => ({
     list: k.listContracts(cid(req), { reservation_id: req.query.reservation_id ? Number(req.query.reservation_id) : null, status: String(req.query.status || ''), q: String(req.query.q || '') }),
   })));
   // renews_contract_id omitido: usa o contrato indicado no pedido de renovação; null/0: contrato novo
   r.post('/', auth, wrap((req) => k.issueContract(cid(req), actor(req), req.body?.reservation_id, {
     override_reason: req.body?.override_reason,
+    entity_id: Number(req.body?.entity_id) || null,
     renews_contract_id: req.body && Object.hasOwn(req.body, 'renews_contract_id') ? (Number(req.body.renews_contract_id) || null) : undefined,
   })));
   // M05: contratos a vencer (?dias=7|15|30|60) e renovação (novo pedido de reserva, com aprovação humana normal)

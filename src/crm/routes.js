@@ -8,6 +8,8 @@ import * as docs from './documents.js';
 import { aiEnabled, extractDocument } from '../ai.js';
 import { audit } from '../core/tenancy.js';
 import * as lgpd from './lgpd.js';
+import { customer360 } from './c360.js';
+import * as seg from './segmentos.js';
 
 const memUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: docs.MAX_BYTES, files: 1 } });
 
@@ -34,6 +36,21 @@ export function crmRouter({ auth, sendText, recordOutgoing }) {
   r.get('/customers', auth, ver, wrap((req) => ({ list: crm.listCustomers(cid(req), { q: String(req.query.q || ''), stage: String(req.query.stage || ''), type: String(req.query.type || '') }) })));
   r.post('/customers', auth, editar, wrap((req) => crm.createCustomer(cid(req), actor(req), req.body || {})));
   r.get('/customers/:id', auth, ver, wrap((req) => crm.customerDetail(cid(req), req.params.id)));
+  // ----- Ficha 360º (cada bloco conforme a permissão de quem pede) — docs/CRM.md
+  r.get('/customers/:id/360', auth, ver, wrap((req) => customer360(cid(req), actor(req), req.params.id)));
+  // ----- Segmentos (filtros salvos) — docs/CRM.md
+  r.get('/segmentos/meta', auth, ver, wrap((req) => seg.meta(cid(req), actor(req))));
+  r.get('/segmentos', auth, ver, wrap((req) => ({ list: seg.listSegments(cid(req), actor(req), { all: req.query.all ? '1' : '' }) })));
+  r.post('/segmentos/previa', auth, ver, wrap((req) => seg.preview(cid(req), actor(req), req.body || {})));
+  r.post('/segmentos', auth, editar, wrap((req) => seg.createSegment(cid(req), actor(req), req.body || {})));
+  r.put('/segmentos/:id', auth, editar, wrap((req) => seg.updateSegment(cid(req), actor(req), req.params.id, req.body || {})));
+  r.get('/segmentos/:id/clientes', auth, ver, wrap((req) => seg.segmentCustomers(cid(req), actor(req), req.params.id)));
+  r.get('/segmentos/:id/clientes.csv', auth, ver, (req, res) => {
+    try {
+      const { filename, csv } = seg.segmentCsv(cid(req), actor(req), req.params.id);
+      res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename="${filename}"` }).send(csv);
+    } catch (err) { res.status(err.status || 400).json({ error: err.message, code: err.code || null }); }
+  });
   r.put('/customers/:id', auth, editar, wrap((req) => crm.updateCustomer(cid(req), actor(req), req.params.id, req.body || {})));
   r.post('/customers/:id/merge', auth, editar, wrap((req) => crm.mergeCustomers(cid(req), actor(req), req.params.id, req.body?.from_id)));
   r.post('/customers/:id/anonymize', auth, wrap((req) => crm.anonymizeCustomer(cid(req), actor(req), req.params.id, req.body?.reason)));

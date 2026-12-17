@@ -6,6 +6,7 @@ import * as f from './store.js';
 import * as m from './multas.js';
 import * as vi from './vistoria.js';
 import * as rent from './rentabilidade.js';
+import * as ck from './checkout.js'; // 070: saída/devolução ligada à reserva e ao contrato
 import './combustivel.js'; // M12: migração 054 (tanque, abastecimentos, pedágios, logística)
 import { staffCreateRequest } from '../portal/store.js';
 import { db } from '../db.js';
@@ -67,7 +68,19 @@ export function frotaRouter({ auth, inspectionSender = null }) {
   r.put('/veiculos/:id', auth, editar, wrap((req) => f.updateVehicle(cid(req), actor(req), req.params.id, req.body || {})));
   r.post('/veiculos/:id/servicos', auth, editar, wrap((req) => f.addService(cid(req), actor(req), req.params.id, req.body || {})));
   r.put('/servicos/:id', auth, editar, wrap((req) => f.updateService(cid(req), actor(req), req.params.id, req.body || {})));
-  r.post('/veiculos/:id/saida', auth, editar, wrap((req) => f.startUse(cid(req), actor(req), req.params.id, req.body || {})));
+  r.post('/veiculos/:id/saida', auth, editar, wrap((req) => ck.startLinkedUse(cid(req), actor(req), req.params.id, req.body || {})));
+  // ---- saída ligada à reserva/contrato (docs/FROTA.md › "Saída ligada à reserva")
+  r.get('/checkout/config', auth, ver, wrap((req) => ck.checkoutConfig(cid(req))));
+  r.put('/checkout/config', auth, editar, wrap((req) => ck.saveCheckoutConfig(cid(req), actor(req), req.body || {})));
+  r.get('/checkout/candidatos', auth, editar, wrap((req) => {
+    const vid = Number(req.query.vehicle_id) || null;
+    if (vid && !vehicleInScope(cid(req), scope(req), vid)) throw outOfScope('Este carro não é das suas unidades');
+    return { list: ck.candidates(cid(req), { vehicleId: vid }), config: ck.checkoutConfig(cid(req)) };
+  }));
+  // da reserva / do contrato: quem vê o pedido ou o contrato vê a retirada e a devolução (carros fora das unidades do restrito ficam de fora)
+  const verLoc = (req, res, next) => (['frota.ver', 'reservas.ver', 'contratos.ver'].some((p) => can(actor(req), p)) ? next() : res.status(403).json({ error: 'Sem permissão', code: 'SEM_PERMISSAO' }));
+  r.get('/checkout/reserva/:id', auth, verLoc, wrap((req) => { const x = ck.reservationCheckouts(cid(req), req.params.id); return { ...x, uses: keepInScope(cid(req), scope(req), x.uses) }; }));
+  r.get('/checkout/contrato/:id', auth, verLoc, wrap((req) => { const x = ck.contractCheckouts(cid(req), req.params.id); return { ...x, uses: keepInScope(cid(req), scope(req), x.uses) }; }));
   r.post('/usos/:id/devolucao', auth, editar, wrap((req) => f.endUse(cid(req), actor(req), req.params.id, req.body || {})));
   r.get('/agenda', auth, ver, wrap((req) => { const a = f.agenda(cid(req), { from: req.query.from, days: req.query.days }); return { ...a, items: keepInScope(cid(req), scope(req), a.items) }; }));
   // a planilha mexe na frota inteira: restrito não importa

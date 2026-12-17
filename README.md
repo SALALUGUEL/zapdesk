@@ -130,6 +130,7 @@ public/           painel web (HTML/CSS/JS puro)
 
 - **🦁 Comercial** (barra lateral) e **💰 Cotar** (dentro da conversa): cotação calculada no servidor, pedido de reserva, aprovação humana obrigatória e liberação do pagamento.
 - **📇 Clientes (CRM)** (barra lateral; no celular em ☰ Mais): cadastro único PF/PJ sem duplicidade, funil de vendas, lembretes, condutores e LGPD. Na conversa: 🪪 Ficha › "Abrir cadastro no CRM".
+- **🔭 Ficha 360º e 🎯 Segmentos do CRM**: na ficha do cliente, conversas, reservas, contratos, faturas/saldo, multas, solicitações, tarefas e avaliações numa linha do tempo (cada bloco conforme a permissão); segmentos salvos com contagem, CSV e uso como público de um Disparo (sem quem respondeu SAIR). Veja [docs/CRM.md](docs/CRM.md).
 - **🪪 Documentos (LION DOCS)**: na ficha do cliente no CRM e no botão 🪪 dos arquivos da conversa. Guardados criptografados, conferidos por um funcionário autorizado. Ver `docs/LION-DOCS.md`.
 - **🦁 Lion cotando no WhatsApp** (desligado por padrão): Comercial › Tabela de preços › Configurações. Ver `docs/LION-COTACAO.md`.
 - **🤖 LION FLOW**: editor visual do robô (Ajustes › Robô). Ver `docs/LION-FLOW.md`.

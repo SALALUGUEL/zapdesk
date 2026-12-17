@@ -34,15 +34,15 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Multiempresa | Isolamento de dados por empresa (company_id) | ✅ | src/core/tenancy.js; todas as rotas usam companyOf |
 | Multiempresa | Cadastro de unidades/filiais ligadas a um CNPJ, com usuários por unidade | ✅ | units e user_units (migração 042); unitsOf/listUnits; test/empresas.test.js; Playwright |
 | Multiempresa | Permissões por unidade aplicadas aos dados dos módulos (frota, financeiro, tarefas…) | 🟡 | M07 (migração 059): carro com unidade (fleet_vehicles.unit_id) e funcionário "restrito às suas unidades" (user_unit_scope); regra única em src/core/escopo.js aplicada em listagens e acessos por id de Frota, vistorias, OS, sinistros/apólices, combustível, pedágios, logística e multas; carro sem unidade não aparece ao restrito; test/isolamento.test.js. Financeiro, caixa, faturamento, RH, compras e tarefas ainda não filtram por unidade |
-| Multiempresa | Escolha do CNPJ emissor nos documentos (contrato, fatura) | 🟡 | fatura e recibo já escolhem o CNPJ (src/faturamento.js, test/faturamento.test.js); o contrato ainda usa os dados únicos de Ajustes do contrato |
+| Multiempresa | Escolha do CNPJ emissor nos documentos (contrato, fatura) | ✅ | fatura e recibo (src/faturamento.js); contrato: issuerFor/contractEntities + contracts.entity_id (src/contracts/store.js, migração 070), padrão = Ajustes do contrato, renovação/aditivo herdam, numeração única inalterada, contratos emitidos intocados; test/contrato-emissor.test.js; Playwright |
 | Multiempresa | Teste automatizado de isolamento entre empresas | ✅ | suíte única test/isolamento.test.js: empresa B não lista nem acessa por id os dados da A em frota, multas, OS, sinistros, apólices, combustível, pedágios, logística, caixa, compras/estoque, RH, jurídico, contabilidade, fiscal, orçamento, precificação, faturamento, tarefas e unidades (funções e rotas HTTP); mais os testes de cada módulo |
 | Multiempresa | Troca de empresa ativa pelo usuário (multi-CNPJ) | ⬜ | |
 | CRM | Cadastro único PF/PJ por CPF/CNPJ | ✅ | src/crm/customers.js |
 | CRM | Funil de vendas (leads) e lembretes | ✅ | src/crm |
 | CRM | Condutores adicionais | ✅ | customer_drivers |
 | CRM | Documentos do cliente com aprovação (LION DOCS) | ✅ | src/crm/documents.js |
-| CRM | Histórico 360º (conversas, reservas, contratos, financeiro, multas) | 🟡 | partes em telas separadas |
-| CRM | Segmentação e campanhas | 🟡 | Disparos (src/broadcast.js) sem segmentação por CRM |
+| CRM | Histórico 360º (conversas, reservas, contratos, financeiro, multas) | ✅ | Ficha 360º (GET /api/crm/customers/:id/360, src/crm/c360.js, public/crm360.js): origem, conversas, reservas, contratos, faturas/recibos e saldo, multas, solicitações, tarefas, avaliações e linha do tempo; cada bloco só com a permissão do módulo; só leitura (test/crm-360.test.js, docs/CRM.md) |
+| CRM | Segmentação e campanhas | ✅ | Segmentos salvos (migração 069, src/crm/segmentos.js): PF/PJ, cidade/UF, origem/campanha, contrato ativo, dias sem locar, faturas em atraso, categoria, aceita mensagens; contagem, lista, CSV, audit; público de um Disparo existente (só administrador, mesmas travas, SAIR nunca entra, nada enviado sozinho) (test/crm-segmentos.test.js, docs/CRM.md) |
 | Atendimento | WhatsApp multiatendente com filas, setores e protocolos | ✅ | src/chats.js, src/bot.js |
 | Atendimento | IA: sugerir/resumir resposta | ✅ | src/ai.js |
 | Atendimento | Fiscalização da qualidade e relatórios | ✅ | src/supervisor.js, src/reports.js |
@@ -53,7 +53,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Comercial | Lion cotando no WhatsApp | ✅ | src/lion/agent.js (desligado por padrão) |
 | Comercial | Disponibilidade por categoria | ✅ | migração 013 |
 | Comercial | Reserva online pelo site com pagamento | 🟡 | site abre WhatsApp; pagamento depende de gateway |
-| Comercial | Check-out/check-in de locação ligados à reserva | 🟡 | frota registra saída/devolução, sem vínculo obrigatório com a reserva |
+| Comercial | Check-out/check-in de locação ligados à reserva | ✅ | saída da frota liga pedido/contrato (src/frota/checkout.js, migração 070), situação aguardando/em andamento/concluída com km e vistorias na reserva e no contrato, obrigatoriedade por empresa com justificativa (padrão desligado); test/checkout-reserva.test.js; Playwright |
 | Contratos | Emissão com texto congelado e hash | ✅ | src/contracts/store.js |
 | Contratos | Aceite eletrônico por link e upload do contrato assinado em papel | ✅ | test/contracts.test.js |
 | Contratos | Numeração base/renovação (3218/1, 3218/2) | ✅ | migração 038; test/contratos-numeracao.test.js |

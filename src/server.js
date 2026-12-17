@@ -42,6 +42,8 @@ import { setPaymentAlerts } from './lion/payments.js';
 // Avisos de pagamento sem pedido ativo (conciliação) vão para o celular de quem libera pagamentos
 setPaymentAlerts((ids, payload) => push.notifyUsers(ids, payload));
 import { crmRouter } from './crm/routes.js';
+import * as crmSeg from './crm/segmentos.js';
+broadcast.setSegmentResolver(crmSeg.segmentChatIds); // segmento do CRM como público de um Disparo (docs/CRM.md)
 import { flowRouter } from './flow/routes.js';
 import { contractsRouter, mountPublicContracts } from './contracts/routes.js';
 import { userPermissions } from './core/permissions.js';
@@ -726,7 +728,7 @@ const bcLocal = (s) => {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(s || ''))) throw new Error('Escolha a data e a hora do envio');
   return Math.floor(new Date(`${s}:00-04:00`).getTime() / 1000);
 };
-function bcFields(body) {
+function bcFields(body, user = null) {
   const bodies = (Array.isArray(body.bodies) ? body.bodies : [body.bodies]).map((x) => String(x || '').slice(0, 4000)).filter((x) => x.trim()).slice(0, 5);
   if (!bodies.length) throw new Error('Escreva a mensagem');
   const name = String(body.name || '').trim().slice(0, 80);
@@ -734,12 +736,14 @@ function bcFields(body) {
   const int = (v, lo, hi, def) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : def; };
   const aud = body.audience || {};
   const audience = {
-    type: ['all', 'tags', 'recent'].includes(aud.type) ? aud.type : 'all',
+    type: ['all', 'tags', 'recent', 'segment'].includes(aud.type) ? aud.type : 'all',
     tags: (aud.tags || []).map(Number).filter(Boolean),
     excludeTags: (aud.excludeTags || []).map(Number).filter(Boolean),
     days: int(aud.days, 1, 3650, 365),
   };
   if (audience.type === 'tags' && !audience.tags.length) throw new Error('Escolha pelo menos uma etiqueta');
+  // segmento do CRM: confere empresa, permissão e se está ativo (só alimenta a lista; o envio segue igual)
+  if (audience.type === 'segment') Object.assign(audience, crmSeg.broadcastAudience(companyOf(user), { type: 'user', user }, aud.segment_id));
   const f = {
     name, bodies: JSON.stringify(bodies), audience: JSON.stringify(audience), send_at: bcLocal(body.send_at),
     min_delay: int(body.min_delay, 10, 600, 25), max_delay: int(body.max_delay, 10, 900, 60),
@@ -760,27 +764,34 @@ app.get('/api/broadcasts', auth, admin, (req, res) => {
     ORDER BY CASE b.status WHEN 'enviando' THEN 0 WHEN 'pausado' THEN 1 WHEN 'agendado' THEN 2 ELSE 3 END, b.send_at DESC LIMIT 100`).all();
   res.json({ list: list.map(bcRow), engine: broadcast.engineInfo(), optouts: db.prepare('SELECT COUNT(*) AS n FROM broadcast_optout').get().n });
 });
-app.post('/api/broadcasts/count', auth, admin, (req, res) => res.json({ n: broadcast.audienceCount(req.body?.audience || {}) }));
+app.post('/api/broadcasts/count', auth, admin, wrap(async (req, res) => {
+  const aud = req.body?.audience || {};
+  res.json({ n: broadcast.audienceCount(aud.type === 'segment' ? { ...aud, ...crmSeg.broadcastAudience(companyOf(req.user), { type: 'user', user: req.user }, aud.segment_id) } : aud) });
+}));
 app.post('/api/broadcasts/media', auth, admin, upload.single('file'), (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Nenhum arquivo' });
   res.json({ media_file: req.file.filename, media_name: req.file.originalname, media_mime: req.file.mimetype });
 });
-app.post('/api/broadcasts', auth, admin, wrap((req, res) => {
-  const f = bcFields(req.body || {});
+app.post('/api/broadcasts', auth, admin, wrap(async (req, res) => {
+  const f = bcFields(req.body || {}, req.user);
   const id = db.prepare(`INSERT INTO broadcasts (name, bodies, audience, send_at, min_delay, max_delay, hour_start, hour_end, batch_size, batch_pause,
       daily_limit, optout_footer, repeat_yearly, media_file, media_name, media_mime, created_by, created_at)
     VALUES (@name, @bodies, @audience, @send_at, @min_delay, @max_delay, @hour_start, @hour_end, @batch_size, @batch_pause,
       @daily_limit, @optout_footer, @repeat_yearly, @media_file, @media_name, @media_mime, @created_by, @created_at)`)
     .run({ ...f, created_by: req.user.id, created_at: Math.floor(Date.now() / 1000) }).lastInsertRowid;
+  const segAud = JSON.parse(f.audience);
+  if (segAud.type === 'segment') crmSeg.markUsedInBroadcast(companyOf(req.user), { type: 'user', user: req.user }, segAud.segment_id, id);
   bus.emit('broadcast', { id });
   res.json(bcRow(db.prepare('SELECT * FROM broadcasts WHERE id = ?').get(id)));
 }));
-app.put('/api/broadcasts/:id', auth, admin, wrap((req, res) => {
+app.put('/api/broadcasts/:id', auth, admin, wrap(async (req, res) => {
   const b = db.prepare('SELECT * FROM broadcasts WHERE id = ?').get(req.params.id);
   if (!b) throw new Error('Disparo não encontrado');
   if (b.started_at) throw new Error('Este disparo já começou; não dá mais para editar. Cancele e crie outro.');
-  const f = bcFields(req.body || {});
+  const f = bcFields(req.body || {}, req.user);
   db.prepare(`UPDATE broadcasts SET ${Object.keys(f).map((k) => `${k} = @${k}`).join(', ')} WHERE id = @id`).run({ ...f, id: b.id });
+  const segAud = JSON.parse(f.audience);
+  if (segAud.type === 'segment') crmSeg.markUsedInBroadcast(companyOf(req.user), { type: 'user', user: req.user }, segAud.segment_id, b.id);
   bus.emit('broadcast', { id: b.id });
   res.json(bcRow(db.prepare('SELECT * FROM broadcasts WHERE id = ?').get(b.id)));
 }));
@@ -806,7 +817,7 @@ app.get('/api/broadcasts/:id/recipients', auth, admin, (req, res) => {
 });
 // Envia um teste para um número (o seu, por exemplo) antes de disparar para todos
 app.post('/api/broadcasts/test', auth, admin, wrap(async (req, res) => {
-  const f = bcFields({ ...req.body, send_at: req.body?.send_at || '2000-01-01T00:00' });
+  const f = bcFields({ ...req.body, send_at: req.body?.send_at || '2000-01-01T00:00' }, req.user);
   const digits = String(req.body.phone || '').replace(/\D/g, '');
   if (digits.length < 10) throw new Error('Digite o número com DDD para o teste');
   const full = digits.length <= 11 ? `55${digits}` : digits;
@@ -1438,6 +1449,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/patrimonio.js"', `src="/patrimonio.js?v=${BUILD}"`)
   .replace('src="/marketing.js"', `src="/marketing.js?v=${BUILD}"`)
   .replace('src="/alcadas.js"', `src="/alcadas.js?v=${BUILD}"`)
+  .replace('src="/crm360.js"', `src="/crm360.js?v=${BUILD}"`)
   .replace('src="/app.js"', `src="/app.js?v=${BUILD}"`);
 app.get(['/', '/index.html'], (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');

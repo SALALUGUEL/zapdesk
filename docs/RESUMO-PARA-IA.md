@@ -219,6 +219,7 @@ Login por usuário e senha. Perfis: **Administrador** e **Atendente**, mais perm
 - **LION DOCS:** documentos do cliente (CNH, comprovantes etc.) guardados criptografados. Um funcionário autorizado aprova ou recusa cada um.
 - **LGPD:** relatório do titular e anonimização. Ao anonimizar, as solicitações perdem os dados pessoais.
 - Clientes e fornecedores foram importados de planilhas.
+- **Ficha 360º e Segmentos** (`docs/CRM.md`): a ficha junta conversas, reservas, contratos, faturas/saldo, multas, solicitações, tarefas e avaliações numa linha do tempo, cada bloco conforme a permissão do módulo; segmentos (filtros salvos: PF/PJ, cidade/UF, origem, contrato ativo, dias sem locar, faturas em atraso, categoria, aceita mensagens) com contagem, CSV e uso como público de um Disparo — o envio continua humano e quem respondeu SAIR nunca entra.
 
 ### 4.5 Solicitações do site (aba 📥)
 

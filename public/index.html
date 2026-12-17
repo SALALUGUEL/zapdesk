@@ -811,6 +811,7 @@
       <fieldset class="bc-box"><legend>👥 Quem recebe</legend>
         <label class="bc-radio"><input type="radio" name="aud" value="all" checked /> Todos os clientes que já conversaram com a empresa</label>
         <label class="bc-radio"><input type="radio" name="aud" value="recent" /> Só quem conversou nos últimos <input type="number" name="days" value="365" min="1" max="3650" class="bc-num" /> dias</label>
+        <label class="bc-radio"><input type="radio" name="aud" value="segment" /> Só um segmento do CRM: <select name="segment_id" id="bcSegment"><option value="">Escolha um segmento…</option></select> <small class="muted">(só quem já conversou no WhatsApp; quem respondeu SAIR fica de fora)</small></label>
         <label class="bc-radio"><input type="radio" name="aud" value="tags" /> Só clientes com estas etiquetas:</label>
         <div id="bcTags" class="bc-tags"></div>
         <details><summary class="muted">Não enviar para quem tem estas etiquetas…</summary><div id="bcExTags" class="bc-tags"></div></details>
@@ -1581,6 +1582,7 @@
   <script src="/compliance.js"></script>
   <script src="/integracoes.js"></script>
   <script src="/portais.js"></script>
+  <script src="/crm360.js"></script>
   <script src="/qualidade.js"></script>
   <script src="/licenciamento.js"></script>
   <script src="/patrimonio.js"></script>

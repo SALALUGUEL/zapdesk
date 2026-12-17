@@ -60,7 +60,7 @@ Em **Ajustes › 🏢 Empresas e unidades** ficam as empresas (CNPJs) do grupo S
 ## O que ainda não faz
 - A unidade filtra só os módulos ligados ao carro (lista acima). Financeiro, caixa, faturamento, RH, compras e tarefas **não** filtram por unidade (as tarefas já se limitam por setor).
 - Os contadores dos resumos de OS, sinistros, combustível e logística não são por unidade.
-- Os outros módulos ainda não pedem para escolher o CNPJ. Isso entra no Faturamento (M06) e nos contratos.
+- Fatura, recibo e contrato já escolhem o CNPJ emissor (contrato: docs/CONTRATOS.md › "CNPJ emissor"). Os demais módulos ainda não pedem.
 - Não há troca de "empresa ativa" pelo usuário.
 
 ## Funções para os outros módulos (`src/empresas.js`)

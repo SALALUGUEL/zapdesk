@@ -702,6 +702,13 @@ function attribution(cid) {
   const ofReservation = (r) => bySubject.get(`reserva:${r.id}`) || (r.chat_id && bySubject.get(`conversa:${r.chat_id}`)) || (r.customer_id && byCustomer.get(r.customer_id)) || null;
   return { rows, bySubject, byCustomer, custOfRow, ofReservation };
 }
+/** CRM 360º/segmentos: mapa cliente → origem (primeiro toque; a manual vale mais). Só leitura, sem permissão própria (quem chama confere). */
+export function customerOriginMap(cid) { return attribution(cid).byCustomer; }
+/** Origem de um cliente, já com os nomes (canal, campanha, cupom), ou null. Só leitura. */
+export function customerOrigin(cid, customerId) {
+  const o = attribution(cid).byCustomer.get(Number(customerId));
+  return o ? originView(cid, o) : null;
+}
 const keyOf = (o) => (o ? o.channel : NONE);
 function bucket(map, key, label) {
   if (!map.has(key)) map.set(key, { key, label, leads: 0, pedidos: 0, confirmadas: 0, contratos: 0, conversoes: 0, valor_confirmadas_cents: 0, faturado_cents: 0, recebido_cents: 0 });

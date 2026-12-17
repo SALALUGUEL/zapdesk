@@ -2986,7 +2986,7 @@ function renderBcList() {
     acts.push(`<button class="btn small" data-bca="dup">📄 Duplicar</button>`);
     if (!['concluido', 'cancelado'].includes(b.status)) acts.push(`<button class="btn small danger" data-bca="cancel">✖️ Cancelar</button>`);
     if (b.status !== 'enviando') acts.push(`<button class="btn small danger" data-bca="del">🗑️</button>`);
-    const aud = b.audience.type === 'tags' ? `Etiquetas: ${b.audience.tags.map((id) => (state.tags || []).find((t) => t.id === id)?.name || '?').join(', ')}`
+    const aud = b.audience.type === 'segment' ? `Segmento do CRM: ${b.audience.segment_name || `#${b.audience.segment_id}`}` : b.audience.type === 'tags' ? `Etiquetas: ${b.audience.tags.map((id) => (state.tags || []).find((t) => t.id === id)?.name || '?').join(', ')}`
       : b.audience.type === 'recent' ? `Quem conversou nos últimos ${b.audience.days} dias` : 'Todos os clientes';
     return `<div class="bc-card" data-bc="${b.id}">
       <div class="bc-card-head"><b>${esc(b.name)}</b><span class="bc-st ${cls}">${label}</span>${b.repeat_yearly ? '<span class="bc-st">🔁 todo ano</span>' : ''}</div>
@@ -3080,7 +3080,7 @@ function bcData() {
   const f = $('#bcForm'); const v = (n) => f.elements[n].value;
   return {
     name: v('name').trim(), bodies: $$('#bcBodies textarea').map((x) => x.value),
-    audience: { type: f.querySelector('[name=aud]:checked').value, days: Number(v('days')),
+    audience: { type: f.querySelector('[name=aud]:checked').value, days: Number(v('days')), segment_id: Number(f.elements.segment_id?.value) || 0,
       tags: $$('#bcTags input:checked').map((x) => Number(x.value)), excludeTags: $$('#bcExTags input:checked').map((x) => Number(x.value)) },
     send_at: v('send_at'), repeat_yearly: f.elements.repeat_yearly.checked, optout_footer: f.elements.optout_footer.checked,
     min_delay: Number(v('min_delay')), max_delay: Number(v('max_delay')), hour_start: Number(v('hour_start')), hour_end: Number(v('hour_end')),
@@ -3133,6 +3133,7 @@ function bcEdit(b) {
   f.querySelector(`[name=aud][value=${aud.type}]`).checked = true;
   f.elements.days.value = aud.days || 365;
   bcTagBoxes('#bcTags', aud.tags || [], 'tag'); bcTagBoxes('#bcExTags', aud.excludeTags || [], 'extag');
+  window.crmSegFill?.(aud.segment_id); // segmentos do CRM como público (public/crm360.js)
   f.elements.send_at.value = b?.send_at ? bcInput(b.send_at) : bcInput(Math.floor(Date.now() / 1000) + 3600).slice(0, 14) + '00';
   if (b) {
     for (const k of ['min_delay', 'max_delay', 'hour_start', 'hour_end', 'batch_size', 'batch_pause', 'daily_limit']) if (b[k] != null) f.elements[k].value = b[k];
@@ -3615,7 +3616,7 @@ async function loadResvContract(d) {
   const okStatus = ['aprovada', 'aguardando_pagamento', 'confirmada'].includes(d.status);
   box.innerHTML = `<b>📄 Contrato</b>
     ${list.map((k) => `<div class="ct-item${k.status === 'cancelado' ? ' ct-old' : ''}">
-      <div><b>${esc(k.number)}</b> ${ctChip(k)} <small class="muted">${fmtDT2(k.created_at)}</small>${k.renewal_seq > 1 ? ` <small class="muted">· renovação nº ${k.renewal_seq - 1} do contrato ${esc(k.base_number)}</small>` : ''}</div>
+      <div><b>${esc(k.number)}</b> ${ctChip(k)} <small class="muted">${fmtDT2(k.created_at)}</small>${k.renewal_seq > 1 ? ` <small class="muted">· renovação nº ${k.renewal_seq - 1} do contrato ${esc(k.base_number)}</small>` : ''}${k.emissor_razao ? `<br><small class="muted">Emissor: ${esc(k.emissor_razao)}</small>` : ''}</div>
       ${k.pending?.length ? `<small class="muted">Emitido com pendências: ${esc(k.pending.join('; '))}</small>` : ''}
       ${k.status === 'aceito' ? `<small>Aceito em ${fmtDT2(k.accepted_at)} · ${esc(k.accepted_doc || '')}</small>` : ''}
       ${k.status === 'cancelado' ? `<small class="muted">Motivo: ${esc(k.cancel_reason || '')}</small>` : ''}
@@ -3656,10 +3657,14 @@ async function loadResvContract(d) {
         if (i > 0) renews_contract_id = ren[i - 1].id;
       }
     } catch (err) { return alert(err.message); }
-    try { const k = await api('/api/contracts', { method: 'POST', body: { reservation_id: d.id, override_reason, renews_contract_id } }); toast(`Contrato ${k.number} emitido`); loadResvContract(d); }
+    // CNPJ emissor (contratos-extra.js): renovação herda o do contrato renovado; sem escolha = Ajustes do contrato
+    let entity_id = null;
+    if (!renews_contract_id) { entity_id = await window.ctxEscolherEmissor?.() ?? null; if (entity_id === false) return; }
+    try { const k = await api('/api/contracts', { method: 'POST', body: { reservation_id: d.id, override_reason, renews_contract_id, entity_id } }); toast(`Contrato ${k.number} emitido`); if (k.issuer_warning) alert(k.issuer_warning); loadResvContract(d); }
     catch (err) { alert(err.message); }
   });
   box.querySelectorAll('[data-ctx-adit]').forEach((el) => window.ctxAditivos?.(el, list.find((k) => k.id === Number(el.dataset.ctxAdit)), d)); // aditivos (contratos-extra.js)
+  window.ctxCheckout?.(box, d); // retirada e devolução ligadas ao pedido (contratos-extra.js)
   box.querySelectorAll('[data-ct-open]').forEach((b) => b.onclick = () => ctOpen(b.dataset.ctOpen));
   box.querySelectorAll('[data-ct-send]').forEach((b) => b.onclick = async () => {
     if (!confirm('Enviar o link do contrato para o cliente pelo WhatsApp? Um link enviado antes deixa de valer.')) return;
@@ -4140,6 +4145,7 @@ async function openCrmDetail(id) {
   crmPane('crmDetail');
   loadCrmDocs(d);
   window.ptCrmBox?.(d, $('#cdcPortais'), reload); // perfis do portal: cliente de frota, motoristas, proprietário (public/portais.js)
+  window.crm360Box?.(d); // visão 360º do cliente (public/crm360.js)
 }
 
 function crmOppSelect(o) {
@@ -5043,6 +5049,7 @@ function renderFrotaVehicle() {
           <label>Contrato / reserva nº <input name="contract_ref" /></label>
           <label title="Total da locação (para a rentabilidade por carro)">Valor da locação (R$) <input name="amount" inputmode="decimal" placeholder="0,00" /></label>
         </div>
+        <div data-fr-ck></div>
         <label>Observação <input name="notes" /></label>
         <p><button class="btn primary">Registrar</button></p></form></details>` : ''}
 
@@ -5075,7 +5082,7 @@ function renderFrotaVehicle() {
 
     <h4 class="dash-h">Histórico de uso</h4>
     ${v.uses.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Tipo</th><th>Quem</th><th>Saída</th><th>Devolução</th><th>Km</th><th>Valor</th></tr>${v.uses.map((u) => `
-      <tr><td>${esc(u.kind_label)}</td><td>${esc(u.customer_name || '—')}${u.contract_ref ? `<br><small class="muted">${esc(u.contract_ref)}</small>` : ''}</td><td>${frD(u.start_date)}</td>
+      <tr><td>${esc(u.kind_label)}</td><td>${esc(u.customer_name || '—')}${u.contract_ref ? `<br><small class="muted">${esc(u.contract_ref)}</small>` : ''}${u.reservation_code ? `<br><small class="muted">🔗 ${esc(u.reservation_code)}</small>` : ''}${u.link_justification ? `<br><small class="muted" title="Saída sem pedido de reserva">⚠️ ${esc(u.link_justification)}</small>` : ''}</td><td>${frD(u.start_date)}</td>
       <td>${u.returned_at ? frD(u.returned_at) : `<span class="muted">prevista ${frD(u.end_date)}</span>`}</td><td>${frKm(u.km_out)}${u.km_in != null ? ` → ${frKm(u.km_in)}` : ''}</td><td>${u.amount_cents != null ? money(u.amount_cents) : '—'}</td></tr>`).join('')}</table></div>` : '<p class="muted">Sem registros.</p>'}
 
     ${v.fines?.length ? `<h4 class="dash-h">Multas</h4><ul class="fr-links">${v.fines.map((x) => `<li><button type="button" class="link" data-fr-fine="${x.id}">🧾 ${frD(x.infraction_date)}</button> ${esc(x.description || x.ait || '')} · ${money(x.amount_cents)} <small class="muted">${esc((fm.meta?.status || {})[x.status] || x.status)}</small></li>`).join('')}</ul>` : ''}
@@ -5087,6 +5094,7 @@ function renderFrotaVehicle() {
   if (fr.meta.can_sin) window.sinVehicleBox?.(v, $('[data-fr-sin]', $('#frDetail'))); // sinistros e apólices do carro (public/sinistros.js)
   window.ptOwnerBox?.(v, $('[data-fr-owner]', $('#frDetail')), fr.meta.can_edit); // proprietário/investidor do carro (public/portais.js)
   window.clVehicleBox?.(v, $('[data-fr-comb]', $('#frDetail'))); // últimos abastecimentos e consumo (public/combustivel.js)
+  window.ckSaidaBox?.(v, $('[data-fr-use]', $('#frDetail'))); // saída ligada ao pedido de reserva/contrato (public/contratos-extra.js)
   api(`/api/frota/veiculos/${v.id}/vistorias`).then(({ list }) => {
     const box = $('[data-fr-insps]', $('#frDetail')); if (!box) return;
     box.innerHTML = list.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Quando</th><th>Tipo</th><th>Km</th><th>Combustível</th><th>Fotos</th><th>Checklist</th></tr>${list.map((i) => `

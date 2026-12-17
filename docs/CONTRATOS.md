@@ -117,6 +117,25 @@ Fica em **Comercial › Contratos › Dados da empresa e valores › Numeração
   - `POST /api/contracts` com `renews_contract_id`
   - `GET /api/contracts/:id/series`
 
+## CNPJ emissor (Multiempresa)
+
+Ao emitir um contrato **novo**, o sistema pergunta qual empresa do grupo (CNPJ cadastrado em Ajustes › Empresas e unidades) é a LOCADORA.
+
+- **Padrão = como sempre:** a opção "0" (ou não escolher nada) usa os dados de **Ajustes do contrato** (Comercial › Contratos › Dados da empresa). Se só existe a empresa com o mesmo CNPJ de Ajustes, a pergunta nem aparece. Escolher a empresa com o mesmo CNPJ de Ajustes também dá o texto de sempre.
+- **Outra empresa:** razão social, CNPJ e endereço (endereço, cidade/UF e CEP) do texto vêm do cadastro dela; telefone e e-mail dela quando preenchidos (senão, os de Ajustes); site e foro continuam os de Ajustes do contrato.
+- **Dados incompletos:** se a empresa escolhida não tiver razão, CNPJ ou endereço, o sistema avisa e o contrato sai com os dados de Ajustes do contrato (o aviso fica no histórico do contrato).
+- O contrato grava a empresa em `contracts.entity_id` (a que de fato está no texto) e o histórico registra "Emissor: razão (CNPJ)". A lista e o cartão do contrato mostram o emissor (lido do texto congelado, vale também para contratos antigos).
+- **Renovação herda o CNPJ** do contrato renovado (não aceita outro). Renovação de contrato antigo, sem empresa gravada, sai com Ajustes do contrato, como antes.
+- **Aditivo** usa as partes congeladas do contrato, então sai sempre com o mesmo CNPJ.
+- **Numeração não muda:** é uma sequência só por empresa do sistema (CT-AAAA-00001 ou 3218/1, 3218/2…), qualquer que seja o CNPJ emissor. Sequência separada por CNPJ só com ordem do dono.
+- **Contratos já emitidos não mudam:** a migração `070_contrato_emissor_checkout` só acrescenta a coluna `entity_id` (vazia nos contratos antigos); texto, código SHA-256, número e dados congelados ficam como estavam. Mudar o cadastro da empresa ou os Ajustes depois só vale para contratos novos.
+- Inativa ou de outra empresa do sistema: recusada.
+- API: `GET /api/contracts/emissores` (empresas ativas, com `complete`/`missing` e qual tem o CNPJ de Ajustes); `GET /api/contracts/precheck/:reservationId?entity_id=` (traz `issuer_warning`); `POST /api/contracts` com `entity_id` (opcional; a resposta traz `issuer_warning`).
+
+## Retirada e devolução do carro
+
+No cartão do pedido de reserva aparece **🔑 Retirada e devolução**: a situação da locação (aguardando retirada, em andamento, concluída), as saídas ligadas ao pedido ou ao contrato, com placa, datas, km de saída e de devolução, km rodados e as vistorias. A saída é registrada na Frota (veja docs/FROTA.md › "Saída ligada à reserva"). API: `GET /api/frota/checkout/reserva/:id` e `GET /api/frota/checkout/contrato/:id`.
+
 ## Contratos a vencer e renovação (Missão M05)
 
 Fica em **Comercial › 📄 Contratos › ⏰ A vencer** (todos que veem contratos).

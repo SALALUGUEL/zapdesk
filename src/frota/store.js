@@ -241,7 +241,8 @@ export function vehicleDetail(companyId, id) {
   const v = getVehicleRaw(companyId, id);
   const services = db.prepare(`SELECT s.*, u.name AS created_by_name FROM fleet_services s LEFT JOIN users u ON u.id = s.created_by
     WHERE s.vehicle_id = ? ORDER BY s.date DESC, s.id DESC LIMIT 200`).all(v.id);
-  const uses = db.prepare(`SELECT f.*, u.name AS created_by_name FROM fleet_uses f LEFT JOIN users u ON u.id = f.created_by
+  const uses = db.prepare(`SELECT f.*, u.name AS created_by_name, rr.code AS reservation_code, ct.number AS contract_number FROM fleet_uses f LEFT JOIN users u ON u.id = f.created_by
+    LEFT JOIN reservation_requests rr ON rr.id = f.reservation_id LEFT JOIN contracts ct ON ct.id = f.contract_id
     WHERE f.vehicle_id = ? ORDER BY f.start_date DESC, f.id DESC LIMIT 100`).all(v.id);
   // o que chegou por outros caminhos com esta placa: solicitações do site e agendamentos do robô
   const has = (t) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t);
@@ -316,7 +317,7 @@ export function updateService(companyId, actor, serviceId, b = {}) {
 
 // ---------------------------------------------------------------- saída e devolução
 
-/** Registra com quem o carro está (saída). */
+/** Registra com quem o carro está (saída). A rota usa checkout.js (vínculo com reserva/contrato, migração 070), que chama esta. */
 export function startUse(companyId, actor, vehicleId, b = {}) {
   const v = getVehicleRaw(companyId, vehicleId);
   const kind = USE_KINDS[b.kind] ? b.kind : 'locacao';

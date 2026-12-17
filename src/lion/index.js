@@ -49,6 +49,8 @@ import '../licenciamento.js'; // 062 (licenciamento: licenciados, planos, territ
 import '../patrimonio.js'; // 064 (patrimônio: bens não veiculares, depreciação, baixa/venda e inventário)
 import '../marketing.js'; // 065 (marketing: campanhas, cupons e origem dos leads)
 import '../alcadas.js'; // 067 (governança: alçadas de aprovação; já carregado pelos módulos que aprovam)
+import '../crm/segmentos.js'; // 069 (CRM: segmentos salvos; a ficha 360º só lê)
+import '../frota/checkout.js'; // 070 (CNPJ emissor no contrato; saída/devolução ligada à reserva e ao contrato)
 import { sweepExpired } from './reservations.js';
 
 try {

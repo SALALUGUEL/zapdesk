@@ -42,6 +42,16 @@ O km do veículo é atualizado na saída, na devolução, ao lançar uma manuten
 - **Devolução**: informe o km (não pode ser menor que o da saída) e se o carro volta **Disponível** ou vai para **Manutenção**.
 - Se informar o CPF/CNPJ de um cliente que já está no CRM, o registro fica ligado ao cadastro dele.
 
+### Saída ligada à reserva (check-out / check-in)
+
+- No formulário **🔑 Registrar saída** há o campo **Pedido de reserva / contrato**, com os pedidos **aprovados, aguardando pagamento ou confirmados** que ainda não tiveram saída de locação. ★ marca os da mesma categoria do carro; se houver um só da categoria começando hoje, ele já vem escolhido.
+- Escolhido o pedido, o sistema preenche cliente, CPF/CNPJ, WhatsApp, devolução prevista e o nº do contrato (ou o código do pedido), e liga a saída ao pedido e ao contrato ativo dele. Dá também para ligar só pelo contrato (a API aceita `contract_id`; o pedido vem do contrato).
+- Um pedido não sai em dois carros de **locação** ao mesmo tempo (registre a devolução antes); **carro reserva / substituto** pode ser ligado ao mesmo pedido.
+- Uma **reserva de carro** (tipo "Reserva") ligada ao pedido passa o vínculo para a saída quando o carro sair.
+- **Situação da locação:** o pedido de reserva **não** ganha estados novos (o fluxo comercial termina em "confirmada" e as vagas por categoria dependem disso). A situação é calculada pelas saídas ligadas: **aguardando retirada** → **em andamento** (carro com o cliente) → **concluída** (carro devolvido). Aparece no cartão do pedido, com km e vistorias (as vistorias se ligam à saída como sempre).
+- **Obrigatório?** Por empresa, o administrador marca no próprio formulário "Exigir pedido de reserva ou contrato na saída de locação". **Padrão: não obrigatório** (a operação atual não trava). Ligado, a saída de **locação** sem pedido exige **justificativa** (mínimo 10 letras), que fica gravada na saída, aparece no histórico de uso e vai para a auditoria (`frota.saida_sem_reserva`). Uso interno, carro substituto e reserva de carro não exigem.
+- Só funcionário registra saída; o Lion não.
+
 ## Importar a planilha do sistema de locação
 
 1. No sistema de locação, exporte a listagem de veículos em **Excel (.xlsx)**.
@@ -86,6 +96,10 @@ O detalhe do veículo lista as solicitações do site (📥) e os pedidos de man
 | PUT | `/servicos/:id` | `frota.editar` |
 | POST | `/veiculos/:id/saida` | `frota.editar` |
 | POST | `/usos/:id/devolucao` | `frota.editar` |
+| GET | `/checkout/config` | `frota.ver` |
+| PUT | `/checkout/config` `{exige_reserva}` | administrador |
+| GET | `/checkout/candidatos?vehicle_id=` (pedidos para escolher na saída) | `frota.editar` |
+| GET | `/checkout/reserva/:id`, `/checkout/contrato/:id` (saídas, devoluções, km e vistorias) | `frota.ver`, `reservas.ver` ou `contratos.ver` |
 | POST | `/importar` (multipart `file`, `dry_run=1` só confere) | `frota.editar` |
 
-As tabelas são `fleet_vehicles`, `fleet_services` e `fleet_uses` (migração `030_frota`).
+As tabelas são `fleet_vehicles`, `fleet_services` e `fleet_uses` (migração `030_frota`). A saída ligada à reserva usa `POST /veiculos/:id/saida` com `reservation_id`, `contract_id` e `link_justification` (colunas de `fleet_uses` da migração `070_contrato_emissor_checkout`, em `src/frota/checkout.js`).

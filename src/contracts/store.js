@@ -121,6 +121,73 @@ export function saveContractCompany(companyId, actor, b) {
   return contractCompany(companyId);
 }
 
+// ---------- CNPJ emissor do contrato (Multiempresa; coluna contracts.entity_id, migração 070 em src/frota/checkout.js) ----------
+// Regras:
+//  - Quem não escolhe nada continua exatamente como antes: os dados da LOCADORA vêm de Ajustes do contrato
+//    (contractCompany) e o entity_id gravado é a empresa do grupo com o mesmo CNPJ (ou nulo).
+//  - Escolhendo a empresa do grupo com o MESMO CNPJ de Ajustes do contrato, o texto também sai como sempre.
+//  - Escolhendo outra empresa do grupo (legal_entities), razão, CNPJ e endereço do texto vêm dela; telefone e
+//    e-mail dela, quando houver; site e foro de Ajustes do contrato. Sem razão, CNPJ ou endereço completos,
+//    avisa e usa os dados de Ajustes do contrato (como hoje).
+//  - Renovação herda o CNPJ do contrato renovado; aditivo usa os dados congelados do contrato (aditivos.js).
+//  - A numeração NÃO muda: é uma sequência só por empresa do sistema (3218/1, 3218/2…), qualquer que seja o
+//    CNPJ emissor. Sequência por CNPJ só com ordem do dono.
+//  - Contratos já emitidos não mudam: a migração 070 só acrescenta a coluna (nula), sem preencher nada.
+// (Consultas diretas em legal_entities: importar ../empresas.js aqui mudaria a ordem das migrações 042/009/010.)
+const entityRow = (companyId, id) => db.prepare('SELECT * FROM legal_entities WHERE id = ? AND company_id = ?').get(Number(id), companyId) || null;
+const entityByCnpj = (companyId, cnpj) => (digits(cnpj) ? db.prepare('SELECT * FROM legal_entities WHERE company_id = ? AND cnpj = ?').get(companyId, digits(cnpj)) || null : null);
+const entityAddress = (e) => [e.endereco, e.cidade && `${e.cidade}${e.uf ? `/${e.uf}` : ''}`, e.cep && `CEP ${String(e.cep).replace(/^(\d{5})(\d{3})$/, '$1-$2')}`].filter(Boolean).join(', ');
+/** Falta algum dado da empresa do grupo para o texto do contrato? (razão, CNPJ, endereço) */
+export function entityMissing(e) {
+  const miss = [];
+  if (!txt(e?.razao)) miss.push('razão social');
+  if (!isCnpj(digits(e?.cnpj))) miss.push('CNPJ');
+  if (!txt(e?.endereco)) miss.push('endereço');
+  return miss;
+}
+/** Empresas do grupo que podem emitir contrato, com o aviso de dados incompletos. */
+export function contractEntities(companyId) {
+  const aj = contractCompany(companyId);
+  const same = entityByCnpj(companyId, aj.cnpj);
+  return {
+    ajustes: { razao: aj.razao, cnpj: aj.cnpj, entity_id: same?.id || null },
+    list: db.prepare('SELECT id, razao, fantasia, cnpj, endereco, cidade, uf, cep, telefone, email, is_default FROM legal_entities WHERE company_id = ? AND active = 1 ORDER BY is_default DESC, razao').all(companyId)
+      .map((e) => ({ ...e, missing: entityMissing(e), complete: !entityMissing(e).length, same_as_ajustes: !!same && same.id === e.id })),
+  };
+}
+/**
+ * Dados da LOCADORA para um contrato novo: { empresa, entity_id, warning }.
+ * entityId vazio = como sempre foi (Ajustes do contrato). renews = linha do contrato renovado (herda o CNPJ).
+ */
+export function issuerFor(companyId, entityId, renews = null) {
+  const aj = contractCompany(companyId);
+  const fromAjustes = (warning = null) => ({ empresa: aj, entity_id: entityByCnpj(companyId, aj.cnpj)?.id || null, warning });
+  if (renews) {
+    if (entityId && renews.entity_id && Number(entityId) !== renews.entity_id) throw new ValidationError('EMISSOR_RENOVACAO', `A renovação herda o CNPJ emissor do contrato ${renews.number}`);
+    if (!renews.entity_id) {
+      if (entityId) throw new ValidationError('EMISSOR_RENOVACAO', `A renovação herda o CNPJ emissor do contrato ${renews.number} (dados de Ajustes do contrato)`);
+      return fromAjustes();
+    }
+    const e = entityRow(companyId, renews.entity_id);
+    // mesmo CNPJ de Ajustes do contrato: texto igual ao de sempre
+    if (e && digits(e.cnpj) === digits(aj.cnpj)) return fromAjustes();
+    let prev = {}; try { prev = JSON.parse(renews.data_json || '{}').empresa || {}; } catch { prev = {}; }
+    if (e && !entityMissing(e).length) return { empresa: entityCompany(aj, e), entity_id: e.id, warning: null };
+    // sem os dados completos na empresa do grupo: repete os dados congelados do contrato renovado (mesmo CNPJ)
+    return { empresa: prev.cnpj ? prev : aj, entity_id: renews.entity_id, warning: prev.cnpj ? null : 'A empresa emissora do contrato renovado está sem dados completos: usados os dados de Ajustes do contrato' };
+  }
+  if (!entityId) return fromAjustes();
+  const e = entityRow(companyId, entityId);
+  if (!e) throw new ValidationError('NAO_ENCONTRADO', 'Empresa do grupo não encontrada');
+  if (!e.active) throw new ValidationError('EMPRESA_INATIVA', 'Esta empresa do grupo está inativa');
+  if (digits(e.cnpj) === digits(aj.cnpj)) return fromAjustes(); // mesmo CNPJ de Ajustes do contrato: texto igual ao de sempre
+  const miss = entityMissing(e);
+  if (miss.length) return fromAjustes(`A empresa ${e.razao || ''} está sem ${miss.join(', ')} em Ajustes › Empresas e unidades: o contrato sai com os dados de Ajustes do contrato`);
+  return { empresa: entityCompany(aj, e), entity_id: e.id, warning: null };
+}
+function entityCompany(aj, e) {
+  return { razao: txt(e.razao, 300), cnpj: digits(e.cnpj), endereco: entityAddress(e), foro: aj.foro, telefone: e.telefone || aj.telefone, email: e.email || aj.email, site: aj.site };
+}
 
 // ---------- regras e valores do contrato (editáveis pelo administrador) ----------
 // Valores sugeridos de mercado; a empresa ajusta em Comercial › Contratos › Dados da empresa.
@@ -478,13 +545,14 @@ function customerOf(companyId, r) {
 /**
  * Confere se dá para emitir: { blockers: [...] impedem, pending: [...] pedem justificativa }.
  */
-export function precheck(companyId, reservationId) {
+export function precheck(companyId, reservationId, { entity_id = null } = {}) {
   const r = loadReservation(companyId, reservationId);
   const blockers = []; const pending = [];
+  const issuer = issuerFor(companyId, entity_id || null);
   if (!RESERVATION_OK.has(r.status)) blockers.push('A reserva precisa estar aprovada por um funcionário');
   else if (!r.approved_version || r.approved_version !== r.version || r.approved_hash !== r.quote_hash) blockers.push('A proposta mudou depois da aprovação: aprove de novo antes de emitir o contrato');
   if (db.prepare("SELECT 1 FROM contracts WHERE reservation_id = ? AND status != 'cancelado'").get(r.id)) blockers.push('Já existe um contrato ativo para esta reserva (cancele-o para emitir outro)');
-  const e = contractCompany(companyId);
+  const e = issuer.empresa;
   if (!e.razao || !e.cnpj) blockers.push('Preencha a razão social e o CNPJ da locadora (Comercial › Contratos › Dados da empresa)');
   const c = customerOf(companyId, r);
   if (!c) blockers.push('Esta reserva não está ligada a um cliente do CRM');
@@ -501,7 +569,7 @@ export function precheck(companyId, reservationId) {
     const end = q.period?.end_at;
     if (c.type === 'pf' && c.cnh_expires && end && isoToTs(c.cnh_expires) < end) pending.push(`A CNH vence (${c.cnh_expires.split('-').reverse().join('/')}) antes do fim da locação`);
   }
-  return { reservation: r, customer: c, blockers, pending };
+  return { reservation: r, customer: c, blockers, pending, issuer_warning: issuer.warning };
 }
 
 function protectionDetails(companyId, code) {
@@ -515,7 +583,7 @@ function protectionDetails(companyId, code) {
  * renews_contract_id: id do contrato renovado; null = contrato novo; omitido (undefined) = usa o
  * contrato indicado no pedido de renovação (reservation_requests.renews_contract_id, M05).
  */
-export function issueContract(companyId, actor, reservationId, { override_reason, renews_contract_id } = {}) {
+export function issueContract(companyId, actor, reservationId, { override_reason, renews_contract_id, entity_id } = {}) {
   humanOnly(actor);
   const { reservation: r, customer: c, blockers, pending } = precheck(companyId, reservationId);
   if (blockers.length) throw new ValidationError('NAO_PODE_EMITIR', blockers.join('. '));
@@ -527,6 +595,9 @@ export function issueContract(companyId, actor, reservationId, { override_reason
     renews = getContractRow(companyId, renewsId);
     if (!renewalCandidates(companyId, r.id).some((x) => x.id === renews.id)) throw new ValidationError('NAO_RENOVAVEL', `Só dá para renovar o último contrato aceito ou assinado do mesmo cliente${renews_contract_id === undefined ? ` (este pedido foi preparado como renovação do contrato ${renews.number}; para emitir como contrato novo, informe que não é renovação)` : ''}`);
   }
+  // CNPJ emissor: escolhido (entity_id), herdado da renovação ou, sem escolha, os dados de Ajustes do contrato (como sempre)
+  const issuer = issuerFor(companyId, Number(entity_id) || null, renews);
+  if (!issuer.empresa.razao || !issuer.empresa.cnpj) throw new ValidationError('NAO_PODE_EMITIR', 'Preencha a razão social e o CNPJ da locadora (Comercial › Contratos › Dados da empresa)');
   const tpl = getTemplate(companyId);
   const t = now();
   const drivers = db.prepare('SELECT name, cpf, cnh_number, cnh_category, cnh_expires FROM customer_drivers WHERE customer_id = ?').all(c.id);
@@ -534,7 +605,7 @@ export function issueContract(companyId, actor, reservationId, { override_reason
     const { number, base, seq } = nextNumber(companyId, renews?.id);
     const data = {
       contrato: { numero: number, emitido_em: t, numero_base: base, renovacao: seq, renova: renews ? renews.number : null },
-      empresa: contractCompany(companyId),
+      empresa: issuer.empresa,
       cliente: { type: c.type, name: c.name, doc: c.doc, phone: c.phone || r.customer_phone, email: c.email || r.customer_email, cnh_number: c.cnh_number, cnh_category: c.cnh_category, cnh_expires: c.cnh_expires,
         legal_rep_name: c.legal_rep_name, legal_rep_doc: c.legal_rep_doc, cep: c.cep, street: c.street, number: c.number, complement: c.complement, district: c.district, city: c.city, state: c.state },
       condutores: drivers,
@@ -545,14 +616,15 @@ export function issueContract(companyId, actor, reservationId, { override_reason
     };
     const html = renderTemplate(tpl.body, data);
     const cid = Number(db.prepare(`INSERT INTO contracts (company_id, number, reservation_id, reservation_version, reservation_hash, customer_id, template_version, status, data_json, html, sha256,
-        total_cents, pending_json, override_reason, created_by, created_at, updated_at, base_number, renewal_seq, renews_contract_id) VALUES (?, ?, ?, ?, ?, ?, ?, 'emitido', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        total_cents, pending_json, override_reason, created_by, created_at, updated_at, base_number, renewal_seq, renews_contract_id, entity_id) VALUES (?, ?, ?, ?, ?, ?, ?, 'emitido', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(companyId, number, r.id, r.version, r.quote_hash, c.id, tpl.version, JSON.stringify(data), html, sha(html), r.total_cents,
-        pending.length ? JSON.stringify(pending) : null, pending.length ? reason : null, actor.user.id, t, t, base, seq, renews?.id || null).lastInsertRowid);
-    const notes = [renews ? `Renovação do contrato ${renews.number}` : null, pending.length ? `Emitido com pendências: ${pending.join('; ')} — justificativa: ${reason}` : null].filter(Boolean).join(' · ');
+        pending.length ? JSON.stringify(pending) : null, pending.length ? reason : null, actor.user.id, t, t, base, seq, renews?.id || null, issuer.entity_id).lastInsertRowid);
+    const notes = [renews ? `Renovação do contrato ${renews.number}` : null, `Emissor: ${issuer.empresa.razao} (CNPJ ${fmtDoc(issuer.empresa.cnpj)})`, issuer.warning,
+      pending.length ? `Emitido com pendências: ${pending.join('; ')} — justificativa: ${reason}` : null].filter(Boolean).join(' · ');
     logEvent(getContractRow(companyId, cid), actor, 'emitido', notes || null);
     return cid;
   })();
-  return contractDetail(companyId, id);
+  return { ...contractDetail(companyId, id), issuer_warning: issuer.warning };
 }
 
 function getContractRow(companyId, id) {
@@ -567,7 +639,9 @@ function isOutdated(k) {
 }
 const pub = (k) => {
   const { html, data_json, link_hash, accepted_evidence, pending_json, ...rest } = k;
+  let emp = {}; try { emp = JSON.parse(data_json || '{}').empresa || {}; } catch { emp = {}; }
   return { ...rest, status_label: CONTRACT_STATUS[k.status], pending: pending_json ? JSON.parse(pending_json) : [], intact: sha(html) === k.sha256,
+    emissor_razao: emp.razao || null, emissor_cnpj: emp.cnpj || null, // dados da LOCADORA congelados no texto (vale também para contratos antigos)
     outdated: k.status !== 'cancelado' && isOutdated(k), link_active: !!link_hash && k.link_expires_at > now() && k.status === 'emitido' };
 };
 export function contractDetail(companyId, id) {

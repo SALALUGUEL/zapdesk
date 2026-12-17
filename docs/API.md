@@ -53,6 +53,11 @@ Datas são em segundos (Unix). Valores são em centavos.
 | POST/PUT | `/api/crm/opportunities[/:id]` | crm.editar | `{customer_id, title, value_cents, stage, lost_reason}` |
 | GET/POST | `/api/crm/reminders` | crm.ver / crm.editar | Meus lembretes / criar `{customer_id, text, due_at}` |
 | POST | `/api/crm/reminders/:id/done` | crm.ver | Marca como feito |
+| GET | `/api/crm/customers/:id/360` | crm.ver (+ permissão de cada módulo por bloco) | Ficha 360º: origem, conversas, reservas, contratos, faturas/recibos/saldo, multas, solicitações, tarefas, avaliações e linha do tempo (docs/CRM.md) |
+| GET | `/api/crm/segmentos/meta` · `/api/crm/segmentos[?all=1]` | crm.ver | Opções dos filtros; segmentos salvos |
+| POST | `/api/crm/segmentos/previa` | crm.ver | `{filters}` contagem prévia e amostra (não salva) |
+| POST/PUT | `/api/crm/segmentos[/:id]` | crm.editar | Salvar/editar/arquivar `{name, description, filters, active}` (auditado) |
+| GET | `/api/crm/segmentos/:id/clientes[.csv]` | crm.ver (CSV: + relatorios.ver) | Lista recalculada / CSV (exportação auditada) |
 
 ## LION DOCS — `/api/crm/*`
 

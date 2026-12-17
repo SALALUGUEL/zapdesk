@@ -70,6 +70,11 @@ function localParts(d = new Date()) {
 }
 
 // ---------- público (quem recebe) ----------
+// Segmento do CRM como público (src/crm/segmentos.js): server.js liga o resolvedor. Ele devolve as conversas do
+// WhatsApp do segmento (já sem quem respondeu SAIR); as travas abaixo (SAIR, equipe) continuam valendo igual.
+let segmentResolver = null;
+/** fn(companyId, segmentId) → lista de chat_id (JIDs). Sem resolvedor, segmento = ninguém. */
+export function setSegmentResolver(fn) { segmentResolver = typeof fn === 'function' ? fn : null; }
 function audienceSql(aud) {
   const where = [
     "c.id LIKE '%@s.whatsapp.net'",
@@ -82,6 +87,12 @@ function audienceSql(aud) {
   if (aud?.type === 'tags' && aud.tags?.length) {
     const ids = aud.tags.map(Number).filter(Boolean);
     where.push(`c.id IN (SELECT chat_id FROM chat_tags WHERE tag_id IN (${ids.join(',') || 0}))`);
+  }
+  if (aud?.type === 'segment') {
+    let ids = [];
+    try { ids = segmentResolver ? segmentResolver(Number(aud.company_id) || 1, Number(aud.segment_id)) : []; } catch { ids = []; }
+    params.seg = JSON.stringify(ids);
+    where.push('c.id IN (SELECT value FROM json_each(@seg))');
   }
   if (aud?.type === 'recent') {
     params.since = now() - Math.max(1, Number(aud.days) || 365) * 86400;
