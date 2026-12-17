@@ -69,6 +69,7 @@ import { fiscalRouter } from './fiscal.js';
 import { orcamentoRouter } from './orcamento.js';
 import { precificacaoRouter } from './precificacao.js';
 import { complianceRouter } from './compliance.js';
+import { integracoesRouter, setProbe as setIntegrationProbe, logIntegration } from './integracoes.js';
 import { loginSecondFactor } from './core/twofa.js';
 import * as avisos from './avisos.js';
 import { phoneVariants } from './core/validate.js';
@@ -890,7 +891,17 @@ setInterval(() => { try { portalAccess.purgeOldAccessFiles(); } catch (err) { co
 // Relatório de saúde do WhatsApp para o Dropbox (ver src/saude-whatsapp.js)
 agendarRelatorio({
   gerar: () => relatorioSaude({ banco: db, estado: wa.getState(), fuso: getSetting('timezone') || 'America/Cuiaba' }),
-  enviar: backup.dropboxEnviarTexto,
+  // M23: o resultado vai para o log da Central de integrações (sucesso no máximo 1 vez por dia; erro sempre)
+  enviar: async (caminho, texto) => {
+    try {
+      const enviado = await backup.dropboxEnviarTexto(caminho, texto);
+      if (enviado !== false) logIntegration(1, 'dropbox_diagnostico', true, 'Relatório de saúde enviado ao Dropbox', { dedupe: 86400 });
+      return enviado;
+    } catch (err) {
+      logIntegration(1, 'dropbox_diagnostico', false, `Falha ao enviar o relatório: ${err.message}`);
+      throw err;
+    }
+  },
   caminho: caminhoRelatorio(process.env.DROPBOX_PASTA_DIAGNOSTICO),
 });
 
@@ -916,6 +927,10 @@ app.use('/api/fiscal', fiscalRouter({ auth }));
 app.use('/api/orcamento', orcamentoRouter({ auth }));
 app.use('/api/precificacao', precificacaoRouter({ auth }));
 app.use('/api/compliance', complianceRouter({ auth }));
+// M23: Central de integrações. O estado ao vivo do WhatsApp só existe aqui no servidor: a central só o LÊ.
+setIntegrationProbe('whatsapp', () => wa.getState());
+setIntegrationProbe('canal_oficial', () => canalStatus());
+app.use('/api/integracoes', integracoesRouter({ auth }));
 setTaskNotifier((ids, payload) => push.notifyUsers(ids, payload));
 /** Manda um arquivo (boleto, nota) no WhatsApp e registra na conversa. */
 const sendFileWa = (author) => async (jid, buffer, mime, name) => {
@@ -1407,6 +1422,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/orcamento.js"', `src="/orcamento.js?v=${BUILD}"`)
   .replace('src="/precificacao.js"', `src="/precificacao.js?v=${BUILD}"`)
   .replace('src="/compliance.js"', `src="/compliance.js?v=${BUILD}"`)
+  .replace('src="/integracoes.js"', `src="/integracoes.js?v=${BUILD}"`)
   .replace('src="/app.js"', `src="/app.js?v=${BUILD}"`);
 app.get(['/', '/index.html'], (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');

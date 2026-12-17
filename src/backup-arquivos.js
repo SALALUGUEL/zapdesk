@@ -16,6 +16,7 @@ import crypto from 'node:crypto';
 import { db, DATA_DIR, getSetting, setSetting } from './db.js';
 import { migration } from './core/migrate.js';
 import { encrypt } from './crm/documents.js';
+import { logIntegration } from './core/integracoes-log.js';
 
 migration('036_backup_arquivos', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS backup_files (
@@ -133,6 +134,8 @@ export async function syncFiles({ limit = RUN_LIMIT } = {}) {
   res.ok = res.errors === 0;
   setSetting('last_files_backup', JSON.stringify(res));
   if (res.errors) console.error('Backup dos arquivos:', res.errors, 'erro(s);', res.last_error);
+  // M23: Central de integrações (nunca derruba o backup)
+  logIntegration(1, 'dropbox_backup', res.ok, res.ok ? `Arquivos: ${res.sent} enviado(s)${res.remaining ? `, ${res.remaining} ficam para a próxima rodada` : ''}` : `Arquivos: ${res.errors} erro(s) — ${res.last_error || 'erro'}`);
   return res;
 }
 

@@ -5,6 +5,7 @@ import nodemailer from 'nodemailer';
 import { getSetting, setSetting } from '../db.js';
 import { encrypt, decrypt } from '../crm/documents.js';
 import { isEmail, ValidationError } from './validate.js';
+import { logIntegration } from './integracoes-log.js';
 
 const AAD = 'smtp_pass';
 let transport = null; // recriado quando os ajustes mudam
@@ -85,7 +86,9 @@ export async function sendMail({ to, subject, text }) {
       : /ENOTFOUND|EAI_AGAIN/i.test(m) ? 'Servidor SMTP não encontrado. Confira o endereço.'
         : /ETIMEDOUT|ECONNREFUSED|ECONNRESET|timeout/i.test(m) ? 'Não foi possível conectar ao servidor de e-mail (porta bloqueada ou servidor fora do ar).'
           : `Falha ao enviar e-mail: ${m.slice(0, 200)}`;
+    logIntegration(1, 'email_smtp', false, msg); // M23: Central de integrações (sem o destinatário)
     throw Object.assign(new Error(msg), { code: 'EMAIL_FALHOU', detail: m });
   }
+  logIntegration(1, 'email_smtp', true, 'E-mail enviado', { dedupe: 3600 });
   return { sent: true };
 }

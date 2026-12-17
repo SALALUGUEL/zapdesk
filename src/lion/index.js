@@ -43,6 +43,7 @@ import '../precificacao.js'; // 056 (precificação inteligente)
 import '../compliance.js'; // 057 (compliance e riscos, 2FA da equipe)
 import '../portal/portais.js'; // 058 (portais SAL FLEET CLIENT, DRIVER e OWNER)
 import '../unidades.js'; // 059 (unidade do carro e funcionário restrito às suas unidades)
+import '../integracoes.js'; // 060 (central de integrações: status, cofre de credenciais e logs)
 import { sweepExpired } from './reservations.js';
 
 try {

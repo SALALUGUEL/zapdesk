@@ -24,6 +24,7 @@ import { isWebChat, webSend } from './webchat.js';
 import { db } from './db.js';
 import { useSafeAuthState } from './wa-auth.js';
 import { registroSaude, hooksDeLog } from './saude-whatsapp.js';
+import { logIntegration } from './core/integracoes-log.js';
 
 const AUTH_DIR = path.join(DATA_DIR, 'whatsapp-auth');
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -167,6 +168,7 @@ export async function startWhatsApp() {
     if (u.connection === 'open') {
       setState({ status: 'conectado', qr: null, me: sock.user?.id?.split(':')[0] || null });
       registroSaude.abriu();
+      logIntegration(1, 'whatsapp', true, 'Conectado'); // M23: Central de integrações (nunca lança erro)
       authStore.backupCreds().catch((err) => logger.warn({ err }, 'falha ao copiar a sessão'));
       // Depois de reiniciar, manda a chave dos grupos de novo para todos (quem trocou de celular volta a receber).
       // A mesma lista de grupos vai para o painel e para Setores (sincronizarGrupos).
@@ -180,6 +182,8 @@ export async function startWhatsApp() {
       const code = u.lastDisconnect?.error?.output?.statusCode;
       const lastClose = { code: code || null, reason: CLOSE_REASON[code] || u.lastDisconnect?.error?.message || 'desconhecido', at: Math.floor(Date.now() / 1000) };
       registroSaude.queda(lastClose);
+      // M23: Central de integrações. O reinício normal pedido pelo WhatsApp (515) não é erro.
+      logIntegration(1, 'whatsapp', code === DisconnectReason.restartRequired, `Desconectou: ${lastClose.reason}${code ? ` (código ${code})` : ''}`);
       logger.warn({ code, err: u.lastDisconnect?.error?.message }, 'WhatsApp desconectou');
       await authStore.flush().catch(() => {});
       if (code === DisconnectReason.loggedOut) {

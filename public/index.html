@@ -58,6 +58,7 @@
       <button class="rail-btn desk-only hidden" id="btnFis" title="Fiscal: apuração ESTIMADA de tributos por CNPJ, guias pagas, tabelas tributárias, simulação IBS/CBS e calendário de obrigações (conferência com o contador; nada é transmitido)"><span class="ri">🧾</span><span class="rl">Fiscal</span><span class="rc hidden" id="fisBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnOrc" title="Orçamento e BI: orçamento anual por categoria e centro de custo, orçado × realizado e relatórios exportáveis de todos os módulos"><span class="ri">📊</span><span class="rl">Orçamento e BI</span><span class="rc hidden" id="orcBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnCmp" title="Compliance e riscos: matriz de riscos, políticas de retenção, incidentes de segurança/LGPD e verificação em duas etapas da equipe"><span class="ri">🛡️</span><span class="rl">Compliance</span><span class="rc hidden" id="cmpBadge"></span></button>
+      <button class="rail-btn desk-only hidden" id="btnInt" title="Central de integrações: status, credenciais (cofre) e logs de todas as integrações (WhatsApp, Dropbox, IA, e-mail, site… e as que aguardam pendências)"><span class="ri">🔌</span><span class="rl">Integrações</span><span class="rc hidden" id="intBadge"></span></button>
       <button class="rail-btn desk-only" id="btnTask" title="Tarefas da equipe: o que fazer, de quem é, até quando"><span class="ri">📋</span><span class="rl">Tarefas</span><span class="rc hidden" id="taskBadge"></span></button>
       <button class="rail-btn desk-only admin-only" id="btnBroadcast" title="Disparos: mensagens automáticas para todos os clientes (Feliz Natal, Ano Novo...)"><span class="ri">📣</span><span class="rl">Disparos</span></button>
       <div class="rail-spacer"></div>
@@ -1127,6 +1128,15 @@
     <div id="cmpInc" class="cmp-pane com-pane hidden"></div>
     <div id="cmpSeg" class="cmp-pane com-pane hidden"></div>
   </dialog>
+  <dialog id="intDlg" class="dlg com-dlg">
+    <header class="dlg-head"><strong>🔌 Central de integrações</strong><button class="icon" data-close>✕</button></header>
+    <nav class="tabs" id="intTabs">
+      <button data-intpane="intLista" class="active">🔌 Integrações</button>
+      <button data-intpane="intLogs">📜 Logs</button>
+    </nav>
+    <div id="intLista" class="int-pane com-pane"></div>
+    <div id="intLogs" class="int-pane com-pane hidden"></div>
+  </dialog>
   <dialog id="segDlg" class="dlg small">
     <header class="dlg-head"><strong>🔐 Segurança da sua conta</strong><button class="icon" data-close>✕</button></header>
     <div id="segBody" class="grid"></div>
@@ -1491,6 +1501,7 @@
   <script src="/orcamento.js"></script>
   <script src="/precificacao.js"></script>
   <script src="/compliance.js"></script>
+  <script src="/integracoes.js"></script>
   <script src="/portais.js"></script>
   <script src="/flow-editor.js"></script>
 </body>

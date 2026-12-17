@@ -4,6 +4,7 @@ import path from 'node:path';
 import Database from 'better-sqlite3';
 import { db, DATA_DIR, getSetting, setSetting } from './db.js';
 import * as arquivos from './backup-arquivos.js';
+import { logIntegration } from './core/integracoes-log.js';
 
 // Backup diário do banco (conversas, usuários, configurações):
 // cópia local dos últimos 14 dias + envio opcional para o Dropbox.
@@ -160,6 +161,9 @@ export async function runBackup() {
     running = false;
   }
   setSetting('last_backup', JSON.stringify({ ...result, at: new Date().toISOString() }));
+  // M23: resultado no log da Central de integrações (só quando o Dropbox entrou na jogada; nunca derruba o backup)
+  if (result.dropbox === 'ok') logIntegration(1, 'dropbox_backup', true, `Backup do banco de ${date} enviado ao Dropbox`);
+  else if (result.dropbox === 'erro' || (result.error && dropboxConnected())) logIntegration(1, 'dropbox_backup', false, `Backup do banco de ${date}: ${result.error || 'erro'}`);
   return result;
 }
 
