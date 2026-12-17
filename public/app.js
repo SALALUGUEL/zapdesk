@@ -3321,7 +3321,10 @@ async function loadDash() {
   let d;
   try { d = await api(`/api/lion/dashboard?${qs}`); } catch (err) { $('#dashBody').innerHTML = `<p style="color:var(--danger)">${esc(err.message)}</p>`; return; }
   const a = d.atual, p = d.anterior, n = d.agora;
-  $('#dashRange').textContent = `${d.periodo.label} · comparado com o período anterior de mesmo tamanho · atualizado ${fmtDT2(d.gerado_em)}`;
+  // M07: restrito às suas unidades — etiqueta com as unidades que os cartões de frota, OS, Financeiro, caixa, RH etc. estão contando
+  const suas = d.escopo ? ` · 🔒 suas unidades: ${d.escopo.unidades.map((u) => u.name).join(', ') || 'nenhuma'}` : '';
+  $('#dashRange').textContent = `${d.periodo.label} · comparado com o período anterior de mesmo tamanho · atualizado ${fmtDT2(d.gerado_em)}${suas}`;
+  $('#dashRange').title = d.escopo ? 'Os cartões com unidade (frota, multas, OS, sinistros, combustível, entregas, Financeiro, caixa, faturamento, RH, compras e patrimônio) contam só as suas unidades. Reservas, vendas, site, conversas e tarefas continuam sendo da empresa toda.' : '';
   const at = d.atendimento;
   const o = d.operacao;
   $('#dashBody').innerHTML = `
@@ -3526,7 +3529,7 @@ $('#clTable').addEventListener('click', (e) => { const tr = e.target.closest('[d
 $('#clConc').addEventListener('click', (e) => { const a = e.target.closest('[data-conc-resv]'); if (a) { e.preventDefault(); openComDetail(Number(a.dataset.concResv)); } });
 
 const DEC_BTNS = [['aprovar', '✅ Aprovar', 'primary'], ['pedir_documentos', '📄 Pedir documentos', ''], ['pedir_correcao', '✏️ Pedir correção', ''], ['devolver_revisao', '↩️ Devolver para revisão', ''], ['rejeitar', '✖️ Rejeitar', 'danger']];
-const ACTION_LABEL = { criado: 'Pedido criado', proposta_alterada: 'Proposta alterada (nova versão)', dados_cliente_alterados: 'Dados do cliente alterados', decisao_aprovar: '✅ Aprovou', decisao_rejeitar: '✖️ Rejeitou', decisao_pedir_documentos: '📄 Pediu documentos', decisao_pedir_correcao: '✏️ Pediu correção', decisao_devolver_revisao: '↩️ Devolveu para revisão', cancelado: 'Cancelou', checkout_liberado: '💳 Liberou o pagamento', pagamento_confirmado: '💰 Pagamento confirmado pelo gateway', reembolsado: '↩️ Estorno recebido do gateway', expirada: '⌛ Aprovação venceu', pagamento_a_conciliar: '⚠️ Pagamento chegou sem pedido ativo', pagamento_conciliado: '💰 Pagamento conciliado (com nota)' };
+const ACTION_LABEL = { criado: 'Pedido criado', proposta_alterada: 'Proposta alterada (nova versão)', dados_cliente_alterados: 'Dados do cliente alterados', decisao_aprovar: '✅ Aprovou', decisao_rejeitar: '✖️ Rejeitou', decisao_pedir_documentos: '📄 Pediu documentos', decisao_pedir_correcao: '✏️ Pediu correção', decisao_devolver_revisao: '↩️ Devolveu para revisão', cancelado: 'Cancelou', checkout_liberado: '💳 Liberou o pagamento', pagamento_confirmado: '💰 Pagamento confirmado pelo gateway', reembolsado: '↩️ Estorno recebido do gateway', expirada: '⌛ Aprovação venceu', pagamento_a_conciliar: '⚠️ Pagamento chegou sem pedido ativo', pagamento_conciliado: '💰 Pagamento conciliado (com nota)', local_alterado: '📍 Local de entrega/retirada' };
 async function openComDetail(id) {
   com.detail = id;
   const d = await api(`/api/lion/reservations/${id}`);
@@ -3559,6 +3562,7 @@ async function openComDetail(id) {
           ${d.notes ? `<p class="small-note"><b>Obs.:</b> ${esc(d.notes)}</p>` : ''}</div>
         <div class="com-card">${quoteHtml(d.quote)}</div>
         ${dispHtml}
+        <div class="com-card" id="cdLocal"></div>
         ${d.approved_version ? `<div class="com-card com-ok">✅ Aprovado por <b>${esc(d.approver_name || '?')}</b> em ${fmtDT2(d.approved_at)} — versão ${d.approved_version}, ${money(d.approved_total_cents)}.<br><small>Condições congeladas. Válido até ${fmtDT2(d.approval_expires_at)}.</small></div>` : ''}
       </div>
       <div>
@@ -3583,6 +3587,7 @@ async function openComDetail(id) {
     </div>`;
   $('#cdBack').onclick = () => { comPane('comList'); loadComList(); };
   loadResvContract(d);
+  window.resvLocalBox?.(d, () => openComDetail(d.id)); // local de entrega/retirada (public/reserva-local.js)
   $('#cdOpenChat')?.addEventListener('click', () => { $('#comDlg').close(); openChat(d.chat_id); });
   $$('#comDetail [data-dec]').forEach((b) => b.onclick = async () => {
     const just = $('#cdJust').value.trim();
@@ -4923,6 +4928,7 @@ async function frotaMeta() {
   $$('#frotaDlg .fr-ass-only').forEach((el) => el.classList.toggle('hidden', !fr.meta.can_ass)); // 🆘 Assistência 24h (public/assistencia.js)
   $('#frStatus').insertAdjacentHTML('beforeend', Object.entries(fr.meta.status).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join(''));
   $$('#frotaDlg .fr-edit-only').forEach((el) => el.classList.toggle('hidden', !fr.meta.can_edit));
+  if (fr.meta.restricted) $$('#frotaTabs [data-fpane="frImport"]').forEach((el) => el.classList.add('hidden')); // M07: restrito não importa a planilha da frota (o servidor recusa)
   return fr.meta;
 }
 async function openFrota() {
@@ -4962,7 +4968,7 @@ async function loadFrotaList() {
         <td>${frKm(v.km)}</td>
         <td>${v.next_revision ? `${v.next_revision.km != null ? frKm(v.next_revision.km) : ''}${v.next_revision.date ? `<br><small class="muted">até ${frD(v.next_revision.date)}</small>` : ''}` : '<span class="muted">—</span>'}</td>
         <td>${frAlerts(v.alerts.filter((a) => a.level !== 'info')) || '<span class="muted">—</span>'}</td>
-      </tr>`).join('') : `<tr><td class="muted">${$('#frSearch').value || $('#frStatus').value || $('#frAlert').checked ? 'Nenhum veículo com esse filtro.' : 'Nenhum veículo cadastrado ainda. Cadastre um a um ou importe a planilha do sistema de locação na aba 📤 Importar planilha.'}</td></tr>`;
+      </tr>`).join('') : `<tr><td class="muted">${$('#frSearch').value || $('#frStatus').value || $('#frAlert').checked ? 'Nenhum veículo com esse filtro.' : fr.meta?.restricted ? 'Nenhum carro das suas unidades ainda.' : 'Nenhum veículo cadastrado ainda. Cadastre um a um ou importe a planilha do sistema de locação na aba 📤 Importar planilha.'}</td></tr>`;
   } catch (err) { $('#frTable').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
 }
 $('#frCards').addEventListener('click', (e) => {
@@ -5795,6 +5801,7 @@ async function finMeta() {
   if (fin.meta) return fin.meta;
   fin.meta = await api('/api/financeiro/meta');
   $$('#finDlg .fin-edit-only').forEach((el) => el.classList.toggle('hidden', !fin.meta.can_edit));
+  if (fin.meta.restricted) $$('#finTabs [data-fpane="finImport"]').forEach((el) => el.classList.add('hidden')); // M07: restrito não importa planilha (o servidor recusa)
   return fin.meta;
 }
 async function openFinanceiro() {

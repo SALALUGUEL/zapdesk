@@ -4,7 +4,7 @@
 // retiradas com motorista e situação, e o bloco "Combustível" no detalhe do veículo.
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast, frPane. Documentação: docs/COMBUSTIVEL-LOGISTICA.md
 (() => {
-  const cl = { meta: null, tab: 'fuel', preVehicle: null, lastImport: null };
+  const cl = { meta: null, tab: 'fuel', preVehicle: null, lastImport: null, restricted: null };
   const lg = { meta: null, pre: null };
   const brl = (c) => (c == null ? '—' : (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
   const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '—');
@@ -21,6 +21,8 @@
 
   async function ensure(force = false) {
     if (!cl.meta || force) cl.meta = await api('/api/combustivel/meta');
+    // M07: restrito às suas unidades não importa arquivo (o servidor recusa com 403): a aba some para ele
+    if (cl.restricted == null) cl.restricted = await api('/api/empresas/escopo').then((x) => !!x.restricted).catch(() => false);
     return cl.meta;
   }
 
@@ -33,15 +35,17 @@
 
   function render() {
     const m = cl.meta;
+    const canImport = m.can_edit && !cl.restricted;
+    if (cl.tab === 'imp' && !canImport) cl.tab = 'fuel';
     el().innerHTML = `
       <div class="pt-cards" id="clCards"></div>
       <div class="row wrap" style="gap:6px;margin:6px 0">
         <button type="button" class="btn ${cl.tab === 'fuel' ? 'primary' : ''}" data-cl="tab-fuel">⛽ Abastecimentos</button>
         <button type="button" class="btn ${cl.tab === 'toll' ? 'primary' : ''}" data-cl="tab-toll">🛣️ Pedágios</button>
-        ${m.can_edit ? `<button type="button" class="btn ${cl.tab === 'imp' ? 'primary' : ''}" data-cl="tab-imp">📤 Importar arquivo</button>` : ''}
+        ${canImport ? `<button type="button" class="btn ${cl.tab === 'imp' ? 'primary' : ''}" data-cl="tab-imp">📤 Importar arquivo</button>` : ''}
       </div>
       <div id="clBody"></div>
-      <p class="muted small-note">Sem integração com as operadoras de cartão de combustível e de tag de pedágio (Sem Parar, ConectCar, Veloe, Ticket Log...): lance à mão ou importe o arquivo exportado por elas (CSV/XLSX). Nada é apagado: lançamento errado é <b>cancelado</b> com motivo. Pedágio de carro com cliente fica <b>"repassar ao cliente"</b>; a conta a receber só nasce quando uma pessoa lança (em aberto, oculta na Minha conta), nunca é cobrada sozinha.</p>`;
+      <p class="muted small-note">Sem integração com as operadoras de cartão de combustível e de tag de pedágio (Sem Parar, ConectCar, Veloe, Ticket Log...): lance à mão${canImport ? ' ou importe o arquivo exportado por elas (CSV/XLSX)' : ''}. Nada é apagado: lançamento errado é <b>cancelado</b> com motivo. Pedágio de carro com cliente fica <b>"repassar ao cliente"</b>; a conta a receber só nasce quando uma pessoa lança (em aberto, oculta na Minha conta), nunca é cobrada sozinha.</p>`;
     if (cl.tab === 'fuel') renderFuel();
     else if (cl.tab === 'toll') renderToll();
     else renderImport();
@@ -305,8 +309,8 @@
           <input type="hidden" name="reservation_id" value="${esc(p.reservation_id || '')}" />
         </div>
         <div class="rep-filters">${driverFields(m)}<label class="bc-radio"><input type="checkbox" name="create_task" value="1" /> Criar tarefa para o motorista (usuário)</label></div>
-        <label>Observação <input name="notes" /></label>
-        ${p.reservation_code ? `<p class="muted small-note">Da reserva ${esc(p.reservation_code)}. A reserva não guarda o local: preencha.</p>` : ''}
+        <label>Observação <input name="notes" value="${esc(p.notes || '')}" /></label>
+        ${p.reservation_code ? `<p class="muted small-note">Do pedido ${esc(p.reservation_code)}${p.unit_name ? ` · unidade ${esc(p.unit_name)}` : ''}${p.map_url ? ` · <a href="${esc(p.map_url)}" target="_blank" rel="noopener noreferrer">ver no mapa</a>` : ''}. ${p.place ? 'Local, horário e observação vieram do pedido: confira antes de agendar.' : 'O pedido ainda não tem o local: preencha (ou informe no pedido, 🦁 Comercial › Pedidos › 📍 Local de entrega e retirada).'} A tarefa fica ligada ao pedido.</p>` : ''}
         <p><button class="btn primary">Agendar</button> <span class="muted" data-lg-msg></span></p></form></details>` : ''}
       <div class="rep-filters">
         <label>A partir de <input type="date" id="lgFrom" value="${m.today}" /></label>
@@ -316,7 +320,7 @@
       </div>
       <div id="lgList"></div>
       <h4 class="dash-h">💡 Sugestões sem agendamento</h4>
-      <p class="muted small-note">Reservas aprovadas/confirmadas (início = entrega, fim = retirada) e saídas da Frota com devolução prevista no período. Nada é agendado sozinho.</p>
+      <p class="muted small-note">Reservas aprovadas/confirmadas (início = entrega, fim = retirada) e saídas da Frota com devolução prevista no período, com o endereço, o horário combinado e a unidade informados no pedido. Pedido com retirada/devolução "na loja" não aparece. Nada é agendado sozinho: clique em Agendar para aceitar.</p>
       <div id="lgSug"><p class="muted">Carregando…</p></div>`;
     const f = $('#lgForm');
     if (f) {
@@ -373,7 +377,7 @@
       const d = await api(`/api/logistica/sugestoes?${new URLSearchParams({ from: $('#lgFrom').value, days: $('#lgDays').value })}`);
       lg.sug = d.list;
       $('#lgSug').innerHTML = d.list.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Data</th><th>Tipo</th><th>Origem</th><th>Cliente</th><th></th></tr>${d.list.map((s, i) => `<tr><td>${brDate(s.date)} ${esc(s.time || '')}</td><td>${esc(s.kind_label)}</td>
-        <td>${s.source === 'reserva' ? `Reserva ${esc(s.reservation_code)}${s.contract_number ? ` · contrato ${esc(s.contract_number)}` : ''}` : `Frota ${esc(s.plate)}${s.contract_number ? ` · ${esc(s.contract_number)}` : ''}`}</td><td>${esc(s.customer_name || '—')}</td>
+        <td>${s.source === 'reserva' ? `Reserva ${esc(s.reservation_code)}${s.contract_number ? ` · contrato ${esc(s.contract_number)}` : ''}` : `Frota ${esc(s.plate)}${s.contract_number ? ` · ${esc(s.contract_number)}` : ''}${s.reservation_code ? ` · pedido ${esc(s.reservation_code)}` : ''}`}</td><td>${esc(s.customer_name || '—')}${s.place ? `<br><small>📍 ${esc(s.place)}</small>` : ''}${s.unit_name ? `<br><small class="muted">unidade ${esc(s.unit_name)}</small>` : ''}</td>
         <td>${lg.meta.can_manage ? `<button type="button" class="btn small" data-lg-sug="${i}">Agendar</button>` : ''}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhuma sugestão no período.</p>';
     } catch (err) { $('#lgSug').innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
   }

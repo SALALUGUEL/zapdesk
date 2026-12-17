@@ -91,7 +91,15 @@ A 📈 Rentabilidade (`src/frota/rentabilidade.js`) lê os custos **direto desta
 - **Sugestões sem agendamento** (nada é agendado sozinho):
   - reservas **aprovadas, aguardando pagamento ou confirmadas**: o início vira entrega e o fim vira retirada, no horário de Cuiabá;
   - saídas da Frota com devolução prevista no período viram retirada.
-  "Agendar" abre o formulário preenchido. A reserva **não guarda o local** de entrega/retirada, então o local é preenchido pela pessoa. Uma reserva tem no máximo uma entrega e uma retirada ativas.
+  "Agendar" abre o formulário preenchido; a pessoa confere e agenda (aceitar a sugestão). Uma reserva tem no máximo uma entrega e uma retirada ativas.
+- **Local do pedido de reserva** (Missão 074, ver `docs/APROVACAO-E-PAGAMENTOS.md`, seção "Local de entrega e retirada"):
+  - retirada "**entrega no endereço**" → a sugestão de entrega vem com o endereço e o ponto de referência no local, o **horário combinado** no lugar da hora da reserva, e na observação o link do mapa, a unidade, o horário combinado, a taxa de entrega informada e a observação do local;
+  - devolução "**retirada no endereço**" → o mesmo para a retirada;
+  - "**na loja/unidade**" → **não há sugestão** daquela ponta (o cliente vai até a loja);
+  - local ainda não informado → sugere como antes, sem local, e a pessoa preenche;
+  - a tarefa agendada a partir da sugestão fica **ligada ao pedido** (`reservation_id`) e aparece no cartão "📍 Local de entrega e retirada" do pedido;
+  - **saída ligada ao pedido** (migração 070): a retirada passa a vir da saída (com a placa e a devolução prevista da saída) e, se o pedido diz "retirada no endereço", com o endereço do pedido; se diz "na loja", não há sugestão. Enquanto o carro do pedido está na rua, a retirada não é sugerida duas vezes, e depois que o carro saiu não se sugere mais a entrega;
+  - nada é criado sozinho. Tarefa já agendada não muda quando o local do pedido muda.
 - **Tarefa para o motorista**: opcional, em 📋 Tarefas, com prazo no dia e vínculo com a placa. Só é criada quando o motorista é usuário do sistema, ou colaborador do RH ligado a um usuário.
 
 ## Permissões

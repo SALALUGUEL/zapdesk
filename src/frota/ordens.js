@@ -30,7 +30,7 @@ import '../portal/store.js';                  // fornecedores (022)
 import * as frota from './store.js';           // veículos e manutenções (030)
 import { createEntry, docOf } from '../financeiro.js'; // contas a pagar (035)
 import './rentabilidade.js';                   // fin_entries.plate (037)
-import { scopeOf, scopeGuard, keepInScope, vehicleInScope, outOfScope } from '../core/escopo.js'; // M07: restrito às suas unidades
+import { scopeOf, scopeGuard, keepInScope, vehicleInScope, outOfScope, vehicleScopeSql } from '../core/escopo.js'; // M07: restrito às suas unidades
 import { checkAlcada, registrarReprovacao } from '../alcadas.js'; // 067: alçadas de aprovação (sem regra = como antes)
 
 migration('047_manutencao', (d) => {
@@ -510,8 +510,8 @@ export function readFile(cid, actor, id, fileId) {
 }
 
 // ---------- resumo, revisões e painel ----------
-/** Contadores (sem checar permissão: uso interno do painel e do resumo). */
-export function companySummary(cid) {
+/** Contadores (sem checar permissão: uso interno do painel e do resumo). scope = unidades do restrito (null = todas, consulta igual). */
+export function companySummary(cid, scope = null) {
   const day = today();
   const c = db.prepare(`SELECT
       SUM(status IN ('aberta','orcamento','aprovada','em_execucao')) AS abertas,
@@ -523,7 +523,7 @@ export function companySummary(cid) {
       SUM(status = 'em_execucao' AND expected_return IS NOT NULL AND expected_return < @day) AS atrasadas,
       COALESCE(SUM(CASE WHEN status = 'concluida' AND substr(finished_date, 1, 7) = @month THEN final_cost_cents END), 0) AS custo_mes_cents,
       SUM(status = 'concluida' AND substr(finished_date, 1, 7) = @month) AS concluidas_mes
-    FROM fleet_work_orders WHERE company_id = @cid`).get({ cid, day, month: day.slice(0, 7) });
+    FROM fleet_work_orders WHERE company_id = @cid${vehicleScopeSql(scope)}`).get({ cid, day, month: day.slice(0, 7) });
   return Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v ?? 0]));
 }
 
@@ -538,7 +538,7 @@ export function revisionAlerts(cid) {
 export function summary(cid, actor) {
   viewer(actor);
   const rev = keepInScope(cid, scopeOf(actor, cid), revisionAlerts(cid));
-  return { ...companySummary(cid), revisoes: rev.length, revisoes_sem_os: rev.filter((r) => !r.has_open_os).length };
+  return { ...companySummary(cid, scopeOf(actor, cid)), revisoes: rev.length, revisoes_sem_os: rev.filter((r) => !r.has_open_os).length };
 }
 
 export function meta(cid, actor) {

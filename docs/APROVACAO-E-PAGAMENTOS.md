@@ -36,6 +36,32 @@ SOLICITAÇÃO ─► ANÁLISE HUMANA ─► APROVAÇÃO ─► LIBERAÇÃO DO CH
 8. **Validade.** A aprovação vale pela validade da proposta (`validity_hours` da cotação, padrão 48 h). Vencida, o pedido vira `expirada` e as cobranças abertas são canceladas. Isso roda a cada 5 minutos e também antes de decisões, cancelamentos, checkouts, webhooks e listagens. Depois disso, o checkout dá `APROVACAO_EXPIRADA`. Pedido `confirmada` não expira.
 9. **Dinheiro sem pedido ativo vai para conciliação.** Pagamento que chega para pedido que não está aguardando pagamento não confirma nada (ver "Conciliação").
 10. **Comprovante do cliente não confirma nada.** Não existe rota que confirme pagamento manualmente.
+11. **Local de entrega/retirada fica fora da proposta** (Missão 074). Ver a seção abaixo.
+
+## Local de entrega e retirada (Missão 074)
+
+No detalhe do pedido (🦁 Comercial › Pedidos), o cartão **📍 Local de entrega e retirada** guarda:
+
+| Campo | Valores |
+|---|---|
+| Retirada do carro | **na loja/unidade** ou **entrega no endereço do cliente** |
+| Devolução do carro | **na loja/unidade** ou **retirada no endereço do cliente** |
+| Unidade | uma das unidades ativas cadastradas em 🏢 Empresas › Unidades (M07); vale para a loja e, no endereço, como unidade responsável |
+| Endereço, ponto de referência, link do mapa | só quando o modo é "no endereço" (precisa do endereço **ou** do link do mapa; o link precisa começar com `http://` ou `https://`) |
+| Horário combinado | HH:MM, de cada ponta |
+| Taxa de entrega informada | valor que a equipe combinou com o cliente. **Nada é calculado**, e a taxa **não entra** no total da proposta nem na cobrança |
+| Observação do local | texto livre |
+
+Regras:
+
+- Os campos ficam em colunas próprias (migração `074_reserva_local_entrega`, só acrescenta colunas; pedidos antigos ficam sem local). **Não entram** no `input_json` nem no hash: salvar o local não cria versão, não derruba a aprovação e não muda o link de pagamento. Vale também para pedido aprovado, aguardando pagamento ou confirmado.
+- Cada alteração vai para o histórico do pedido (`local_alterado`, com nome de quem alterou e o resumo; em pedido aprovado, a nota "Fora da proposta aprovada") e para o `audit_log`.
+- Pedido rejeitado, cancelado ou expirado não aceita mais alteração (`PEDIDO_FECHADO`).
+- Só funcionário com `reservas.criar` altera (`PUT /api/lion/reservations/:id/local`); o atendente também pode mandar os campos ao criar o pedido. **O Lion não registra local:** ele não tem ferramenta de edição de pedido (o fluxo da conversa só cria o pedido), e campos de local enviados por ele são ignorados.
+- O formulário de reserva do site não envia local (manda a mensagem para o WhatsApp); a equipe preenche no pedido.
+- A logística usa estes dados para **sugerir** a entrega e a retirada (ver `docs/COMBUSTIVEL-LOGISTICA.md`). O cartão mostra as entregas/retiradas ligadas ao pedido. Tarefa já agendada **não muda sozinha** quando o local do pedido muda: edite a tarefa na agenda.
+
+Erros: `MODO_INVALIDO`, `UNIDADE_INVALIDA` (inexistente, inativa ou de outra empresa), `ENDERECO_OBRIGATORIO`, `MAPA_INVALIDO`, `HORARIO_INVALIDO`, `TAXA_INVALIDA` (todos 400).
 
 ## Webhook de pagamento
 

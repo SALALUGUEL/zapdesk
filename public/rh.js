@@ -274,27 +274,30 @@
   // ======================================================== ponto
   function renderPonto() {
     const mes = rh.meta.today.slice(0, 7);
-    el('rhPonto').innerHTML = `<form class="pt-new" data-rh-form="ponto">
+    // M07: o restrito às suas unidades vê o ponto do mês dos colaboradores dele, mas não importa o arquivo
+    // nem vê o histórico das importações (o arquivo traz todos; o servidor recusa com 403)
+    const imp = !rh.meta.restricted;
+    el('rhPonto').innerHTML = `${imp ? `<form class="pt-new" data-rh-form="ponto">
         <h4 style="margin:0 0 6px">📥 Importar arquivo do ponto</h4>
         <p class="muted small-note">CSV ou XLSX com a primeira linha de títulos: <b>CPF</b> (ou <b>Matrícula</b>), <b>Data</b> e as colunas de horário (<b>Entrada 1</b>, <b>Saída 1</b>, <b>Entrada 2</b>, <b>Saída 2</b>… ou uma coluna <b>Marcações</b> com "08:00 12:00 13:00 17:00"). Importar o mesmo arquivo de novo não duplica: as marcações do dia são unidas.</p>
         <div class="rep-filters"><label>Arquivo <input type="file" name="file" accept=".csv,.xlsx,text/csv" required /></label><button class="btn primary">Importar</button></div>
         <div data-rh-ponto-res></div>
-      </form>
+      </form>` : ''}
       <div class="rep-filters"><label>Mês <input type="month" id="rhMes" value="${mes}" /></label></div>
       <div class="table-wrap"><table class="table com-table" id="rhPontoTable"></table></div>
       <div id="rhPontoDia"></div>
-      <details><summary>Importações anteriores</summary><div id="rhImports"></div></details>
+      ${imp ? '<details><summary>Importações anteriores</summary><div id="rhImports"></div></details>' : ''}
       <p class="muted small-note">⚠️ Controle interno de horas: <b>não é</b> REP nem arquivo AFD certificado (Portaria MTP 671/2021) e não calcula horas extras, adicional noturno ou banco de horas. Turno que vira a meia-noite não é tratado.</p>`;
     $('#rhMes').onchange = loadPonto;
     loadPonto();
   }
   async function loadPonto() {
     try {
-      const [s, imp] = await Promise.all([api(`/api/rh/ponto/resumo?mes=${$('#rhMes').value}`), api('/api/rh/ponto/importacoes')]);
+      const [s, imp] = await Promise.all([api(`/api/rh/ponto/resumo?mes=${$('#rhMes').value}`), rh.meta.restricted ? null : api('/api/rh/ponto/importacoes')]);
       $('#rhPontoTable').innerHTML = s.list.length ? `<tr><th>Colaborador</th><th>Dias com marcação</th><th>Horas</th><th>Dias incompletos</th><th>Faltas</th><th>Atestado/afast./licença</th><th>Férias</th></tr>${s.list.map((r) => `<tr class="fr-row" data-rh-dia="${r.employee_id}">
         <td><b>${esc(r.name)}</b>${r.registration ? ` <small class="muted">${esc(r.registration)}</small>` : ''}</td><td>${r.dias_com_marcacao}</td><td><b>${r.horas}</b></td><td>${r.dias_incompletos ? tag('vencendo', String(r.dias_incompletos)) : '0'}</td>
         <td>${r.faltas}${r.faltas_justificadas ? ` <small class="muted">+${r.faltas_justificadas} just.</small>` : ''}</td><td>${r.atestado + r.afastamento + r.licenca}</td><td>${r.ferias}</td></tr>`).join('')}` : '<tr><td class="muted">Nenhum colaborador ativo no mês.</td></tr>';
-      $('#rhImports').innerHTML = imp.list.length ? `<table class="table com-table"><tr><th>Quando</th><th>Arquivo</th><th>Linhas</th><th>Novos</th><th>Alterados</th><th>Sem mudança</th><th>Avisos</th></tr>${imp.list.map((i) => `<tr><td>${brDT(i.created_at)} <small class="muted">${esc(i.user_name || '')}</small></td><td>${esc(i.file_name || '')}</td><td>${i.rows}</td><td>${i.created}</td><td>${i.updated}</td><td>${i.unchanged}</td><td>${i.errors.length ? `<small class="muted">${i.errors.slice(0, 5).map(esc).join('<br>')}</small>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma importação.</p>';
+      if (imp) $('#rhImports').innerHTML = imp.list.length ? `<table class="table com-table"><tr><th>Quando</th><th>Arquivo</th><th>Linhas</th><th>Novos</th><th>Alterados</th><th>Sem mudança</th><th>Avisos</th></tr>${imp.list.map((i) => `<tr><td>${brDT(i.created_at)} <small class="muted">${esc(i.user_name || '')}</small></td><td>${esc(i.file_name || '')}</td><td>${i.rows}</td><td>${i.created}</td><td>${i.updated}</td><td>${i.unchanged}</td><td>${i.errors.length ? `<small class="muted">${i.errors.slice(0, 5).map(esc).join('<br>')}</small>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma importação.</p>';
     } catch (err) { $('#rhPontoTable').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
   }
   async function showDays(empId) {

@@ -10,6 +10,7 @@ import { linkReservation } from '../crm/customers.js';
 import { lionSettings } from './agent.js';
 import { aiEnabled } from '../ai.js';
 import { dashboard } from './dashboard.js';
+import { unitScope } from '../core/escopo.js'; // M07: Painel do gestor por unidade para o restrito
 import { recordManualChange } from '../precificacao.js';
 
 // ---------------------------------------------------------------------------
@@ -32,7 +33,8 @@ export function lionRouter({ auth, sendText, recordOutgoing }) {
   const perm = (p) => (req, res, next) => { try { requirePerm(actor(req), p); next(); } catch (err) { res.status(403).json({ error: err.message, code: err.code }); } };
 
   // ----- painel executivo (só leitura) -----
-  r.get('/dashboard', auth, perm('painel.ver'), wrap((req) => dashboard(cid(req), { period: req.query.period, from: req.query.from, to: req.query.to })));
+  // M07: o restrito às suas unidades vê os cartões com unidade só das unidades dele (src/lion/dashboard.js)
+  r.get('/dashboard', auth, perm('painel.ver'), wrap((req) => dashboard(cid(req), { period: req.query.period, from: req.query.from, to: req.query.to, scope: unitScope(req.user, cid(req)), user_id: req.user.id })));
 
   // ----- catálogo e preços -----
   r.get('/catalog', auth, perm('reservas.ver'), wrap((req) => ({ ...catalogFor(cid(req), req.user), payments: pay.paymentStatus(cid(req)), lion: { ...lionSettings(cid(req)), ai: aiEnabled() }, my_permissions: [...userPermissions(req.user)] })));
@@ -96,6 +98,8 @@ export function lionRouter({ auth, sendText, recordOutgoing }) {
   r.get('/reservations/:id', auth, perm('reservas.ver'), wrap((req) => resv.requestDetail(cid(req), req.params.id)));
   r.put('/reservations/:id', auth, wrap((req) => resv.updateProposal(cid(req), actor(req), req.params.id, req.body || {})));
   r.post('/reservations/:id/decision', auth, wrap((req) => resv.decide(cid(req), actor(req), req.params.id, req.body?.decision, req.body?.justification)));
+  // local de entrega/retirada (Missão 074): fora da proposta travada, não muda versão nem aprovação
+  r.put('/reservations/:id/local', auth, perm('reservas.ver'), wrap((req) => resv.updateLocal(cid(req), actor(req), req.params.id, req.body || {})));
   r.post('/reservations/:id/cancel', auth, wrap((req) => resv.cancelRequest(cid(req), actor(req), req.params.id, req.body?.justification)));
   r.post('/reservations/:id/checkout', auth, wrap((req) => pay.createCheckout(cid(req), actor(req), req.params.id)));
 

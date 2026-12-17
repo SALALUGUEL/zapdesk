@@ -119,6 +119,17 @@ migration('013_disponibilidade_por_categoria', (d) => {
   d.exec("CREATE UNIQUE INDEX IF NOT EXISTS uq_payments_pendente ON payments(request_id) WHERE status = 'pendente'");
 });
 
+// 074: local de entrega/retirada do pedido (Missão 074). Só acrescenta colunas; nada é preenchido em pedidos antigos.
+// Fica FORA da proposta: não entra no input_json nem no hash, então não muda versão nem derruba aprovação.
+migration('074_reserva_local_entrega', (d) => {
+  const cols = [
+    ['pickup_mode', 'TEXT'], ['pickup_unit_id', 'INTEGER'], ['pickup_address', 'TEXT'], ['pickup_reference', 'TEXT'], ['pickup_map_url', 'TEXT'], ['pickup_time', 'TEXT'],
+    ['return_mode', 'TEXT'], ['return_unit_id', 'INTEGER'], ['return_address', 'TEXT'], ['return_reference', 'TEXT'], ['return_map_url', 'TEXT'], ['return_time', 'TEXT'],
+    ['delivery_fee_cents', 'INTEGER'], ['local_notes', 'TEXT'], ['local_updated_by', 'INTEGER'], ['local_updated_at', 'INTEGER'],
+  ];
+  for (const [c, t] of cols) if (!hasColumn('reservation_requests', c)) d.exec(`ALTER TABLE reservation_requests ADD COLUMN ${c} ${t}`);
+});
+
 const now = () => Math.floor(Date.now() / 1000);
 export class ReservationError extends Error {
   constructor(code, msg, status = 400) { super(msg); this.code = code; this.status = status; }
@@ -243,6 +254,7 @@ export function createRequest(companyId, actor, body) {
   if (!q.period.start_at || !q.period.end_at) throw new ReservationError('PERIODO_OBRIGATORIO', 'Informe a data e a hora de retirada e de devolução');
   const c = customer(body);
   const hash = quoteHash(input, q);
+  const loc = actor.type === 'user' ? cleanLocal(companyId, body) : {}; // local de entrega/retirada (fora da proposta)
   const a = actorFields(actor);
   const t = now();
   const id = db.transaction(() => {
@@ -257,6 +269,8 @@ export function createRequest(companyId, actor, body) {
     }).lastInsertRowid);
     db.prepare('INSERT INTO reservation_versions (request_id, version, input_json, quote_json, quote_hash, total_cents, created_by_type, created_by_id, created_at) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?)')
       .run(rid, JSON.stringify(input), JSON.stringify(q), hash, q.totalCents, a.type, a.id, t);
+    const lk = Object.keys(loc);
+    if (lk.length) db.prepare(`UPDATE reservation_requests SET ${lk.map((k) => `${k} = ?`).join(', ')}, local_updated_by = ?, local_updated_at = ? WHERE id = ?`).run(...lk.map((k) => loc[k]), actor.user.id, t, rid);
     logEvent(getRequest(companyId, rid), actor, 'criado', null, 'solicitada');
     return rid;
   })();
@@ -393,5 +407,140 @@ export function requestDetail(companyId, id) {
   const disponibilidade = OPEN_FOR_DECISION.has(r.status) && r.start_at && r.end_at
     ? availability(companyId, { categoryId: r.category_id, startAt: r.start_at, endAt: r.end_at, excludeId: r.id }) : null;
   return { ...r, input: JSON.parse(r.input_json), quote: JSON.parse(r.quote_json), input_json: undefined, quote_json: undefined,
-    approver_name: approver, versions, events, payments, chat_messages: counts, status_label: STATUS[r.status], disponibilidade };
+    approver_name: approver, versions, events, payments, chat_messages: counts, status_label: STATUS[r.status], disponibilidade,
+    local: localSummary(companyId, r), local_units: localUnits(companyId), local_modes: LOCAL_MODES, local_editable: !LOCAL_CLOSED.has(r.status),
+    logistica: localTasks(companyId, r.id) };
+}
+
+// ---------- local de entrega/retirada (Missão 074) ----------
+// Modo de retirada (na loja/unidade ou entrega no endereço) e de devolução (na loja/unidade ou retirada
+// no endereço), endereço, ponto de referência, link do mapa, horário combinado e a taxa de entrega
+// INFORMADA (nada é calculado). Fica fora da proposta travada: alterar não muda versão, hash nem aprovação,
+// e cada alteração fica no histórico do pedido. Só funcionário altera (o Lion não tem ferramenta para isso).
+export const LOCAL_MODES = {
+  pickup: { loja: 'Retirada na loja/unidade', endereco: 'Entrega no endereço do cliente' },
+  return: { loja: 'Devolução na loja/unidade', endereco: 'Retirada no endereço do cliente' },
+};
+const LOCAL_CLOSED = new Set(['rejeitada', 'cancelada', 'expirada']);
+const LEG_FIELDS = ['mode', 'unit_id', 'address', 'reference', 'map_url', 'time'];
+export const LOCAL_COLUMNS = [...['pickup', 'return'].flatMap((p) => LEG_FIELDS.map((f) => `${p}_${f}`)), 'delivery_fee_cents', 'local_notes'];
+const ltxt = (v, max) => { const s = String(v ?? '').replace(/\s+/g, ' ').trim(); return s ? s.slice(0, max) : null; };
+const hasUnits = () => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'units'").get();
+
+/** Unidades ativas da empresa (M07) para escolher a loja de retirada/devolução. */
+export function localUnits(companyId) {
+  return hasUnits() ? db.prepare('SELECT id, name, code, cidade, uf, endereco FROM units WHERE company_id = ? AND active = 1 ORDER BY name').all(companyId) : [];
+}
+
+/** Entregas/retiradas da logística ligadas ao pedido (Frota › Entregas e retiradas). */
+export function localTasks(companyId, requestId) {
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'fleet_logistics'").get()) return [];
+  return db.prepare(`SELECT id, kind, status, date, time, place, plate, driver_name FROM fleet_logistics WHERE company_id = ? AND reservation_id = ? ORDER BY date, id`).all(companyId, requestId);
+}
+
+/** Valor em reais ("50", "50,00", "R$ 1.234,56") ou em centavos (delivery_fee_cents) → centavos. */
+function feeCents(b) {
+  if (b.delivery_fee_cents !== undefined) {
+    if (b.delivery_fee_cents === null || b.delivery_fee_cents === '') return null;
+    const n = Number(b.delivery_fee_cents);
+    if (!Number.isInteger(n) || n < 0 || n > 10_000_000) throw new ReservationError('TAXA_INVALIDA', 'Taxa de entrega inválida');
+    return n;
+  }
+  const raw = String(b.delivery_fee ?? '').replace(/[R$\s]/g, '');
+  if (!raw) return null;
+  const norm = raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw;
+  const v = Number(norm);
+  if (!Number.isFinite(v) || v < 0 || v > 100_000) throw new ReservationError('TAXA_INVALIDA', 'Taxa de entrega inválida');
+  return Math.round(v * 100);
+}
+
+/** Confere os campos de local informados (só os presentes no corpo) e devolve as colunas a gravar. */
+export function cleanLocal(companyId, b = {}, cur = {}) {
+  const out = {};
+  for (const leg of ['pickup', 'return']) {
+    const k = (f) => `${leg}_${f}`;
+    if (b[k('mode')] !== undefined) {
+      const m = b[k('mode')] === '' || b[k('mode')] == null ? null : String(b[k('mode')]);
+      if (m && !Object.hasOwn(LOCAL_MODES[leg], m)) throw new ReservationError('MODO_INVALIDO', leg === 'pickup' ? 'Escolha retirada na loja ou entrega no endereço' : 'Escolha devolução na loja ou retirada no endereço');
+      out[k('mode')] = m;
+    }
+    if (b[k('unit_id')] !== undefined) {
+      const id = b[k('unit_id')] === '' || b[k('unit_id')] == null ? null : Number(b[k('unit_id')]);
+      if (id != null && !(Number.isInteger(id) && id > 0 && hasUnits() && db.prepare('SELECT 1 FROM units WHERE id = ? AND company_id = ? AND active = 1').get(id, companyId))) {
+        throw new ReservationError('UNIDADE_INVALIDA', 'Unidade não encontrada (use uma unidade cadastrada em 🏢 Empresas)');
+      }
+      out[k('unit_id')] = id;
+    }
+    if (b[k('address')] !== undefined) out[k('address')] = ltxt(b[k('address')], 300);
+    if (b[k('reference')] !== undefined) out[k('reference')] = ltxt(b[k('reference')], 200);
+    if (b[k('map_url')] !== undefined) {
+      const u = ltxt(b[k('map_url')], 500);
+      if (u && !/^https?:\/\/[^\s<>"']+$/i.test(u)) throw new ReservationError('MAPA_INVALIDO', 'O link do mapa precisa começar com http:// ou https://');
+      out[k('map_url')] = u;
+    }
+    if (b[k('time')] !== undefined) {
+      const raw = String(b[k('time')] ?? '').trim();
+      const m = /^(\d{1,2}):(\d{2})$/.exec(raw);
+      if (raw && !(m && Number(m[1]) < 24 && Number(m[2]) < 60)) throw new ReservationError('HORARIO_INVALIDO', 'Horário combinado inválido (use HH:MM)');
+      out[k('time')] = m ? `${m[1].padStart(2, '0')}:${m[2]}` : null;
+    }
+    // no endereço precisa de um endereço ou do link do mapa
+    const mode = k('mode') in out ? out[k('mode')] : cur[k('mode')];
+    const addr = k('address') in out ? out[k('address')] : cur[k('address')];
+    const map = k('map_url') in out ? out[k('map_url')] : cur[k('map_url')];
+    if (mode === 'endereco' && !addr && !map) {
+      throw new ReservationError('ENDERECO_OBRIGATORIO', leg === 'pickup' ? 'Informe o endereço (ou o link do mapa) da entrega' : 'Informe o endereço (ou o link do mapa) da retirada');
+    }
+  }
+  if (b.delivery_fee !== undefined || b.delivery_fee_cents !== undefined) out.delivery_fee_cents = feeCents(b);
+  if (b.local_notes !== undefined) out.local_notes = ltxt(b.local_notes, 500);
+  return out;
+}
+
+const brlCents = (c) => `R$ ${(c / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+/** Resumo legível do local (histórico, logística e tela). */
+export function localSummary(companyId, r) {
+  const unit = (id) => (id && hasUnits() ? db.prepare('SELECT name FROM units WHERE id = ? AND company_id = ?').pluck().get(id, companyId) : null);
+  const leg = (p) => {
+    const mode = r[`${p}_mode`] || null;
+    const unitName = unit(r[`${p}_unit_id`]);
+    return {
+      mode, mode_label: mode ? LOCAL_MODES[p][mode] : null, unit_id: r[`${p}_unit_id`] || null, unit_name: unitName,
+      address: r[`${p}_address`] || null, reference: r[`${p}_reference`] || null, map_url: r[`${p}_map_url`] || null, time: r[`${p}_time`] || null,
+      text: mode ? [LOCAL_MODES[p][mode], unitName ? `unidade ${unitName}` : null, mode === 'endereco' ? r[`${p}_address`] : null,
+        mode === 'endereco' && r[`${p}_reference`] ? `ref.: ${r[`${p}_reference`]}` : null, r[`${p}_time`] ? `às ${r[`${p}_time`]}` : null].filter(Boolean).join(' · ') : null,
+    };
+  };
+  return {
+    pickup: leg('pickup'), return: leg('return'),
+    delivery_fee_cents: r.delivery_fee_cents ?? null, delivery_fee_label: r.delivery_fee_cents != null ? brlCents(r.delivery_fee_cents) : null,
+    notes: r.local_notes || null, updated_at: r.local_updated_at || null,
+    filled: !!(r.pickup_mode || r.return_mode || r.delivery_fee_cents != null || r.local_notes),
+  };
+}
+
+/**
+ * Grava o local de entrega/retirada do pedido. NÃO mexe na proposta (input/quote/hash/versão/aprovação):
+ * vale também para pedido aprovado ou confirmado. Registra no histórico o que mudou.
+ */
+export function updateLocal(companyId, actor, id, body = {}) {
+  if (actor?.type !== 'user') throw new PermissionError('Somente um funcionário registra o local de entrega/retirada do pedido.');
+  requirePerm(actor, 'reservas.criar');
+  sweepExpired();
+  const r = getRequest(companyId, id);
+  if (LOCAL_CLOSED.has(r.status)) throw new ReservationError('PEDIDO_FECHADO', `Este pedido está "${STATUS[r.status]}": o local não pode mais ser alterado`);
+  const data = cleanLocal(companyId, body, r);
+  const changed = Object.keys(data).filter((k) => (data[k] ?? null) !== (r[k] ?? null));
+  if (!changed.length) return requestDetail(companyId, r.id);
+  db.transaction(() => {
+    const t = now();
+    db.prepare(`UPDATE reservation_requests SET ${changed.map((k) => `${k} = ?`).join(', ')}, local_updated_by = ?, local_updated_at = ?, updated_at = ? WHERE id = ? AND company_id = ?`)
+      .run(...changed.map((k) => data[k]), actor.user.id, t, t, r.id, companyId);
+    const s = localSummary(companyId, getRequest(companyId, r.id));
+    const parts = [s.pickup.text ? `Retirada: ${s.pickup.text}` : null, s.return.text ? `Devolução: ${s.return.text}` : null,
+      s.delivery_fee_label ? `Taxa de entrega informada: ${s.delivery_fee_label}` : null].filter(Boolean);
+    const locked = r.approved_hash ? ' Fora da proposta aprovada: versão e aprovação não mudam.' : '';
+    logEvent(getRequest(companyId, r.id), actor, 'local_alterado', r.status, r.status, `${parts.join(' | ') || 'Local apagado'}.${locked}`.slice(0, 1000));
+  })();
+  return requestDetail(companyId, r.id);
 }

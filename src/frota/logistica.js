@@ -6,7 +6,9 @@
 //  - Ao concluir: km (sobe o km do carro se for maior) e nível de combustível (oitavos, como a vistoria),
 //    opcionais; liga à vistoria do carro feita no dia (saída para entrega, devolução para retirada), se houver.
 //  - Sugestões: reservas aprovadas/confirmadas (início = entrega, fim = retirada) e saídas da Frota com
-//    devolução prevista que ainda não têm tarefa. A reserva não guarda local: o local é preenchido por pessoa.
+//    devolução prevista que ainda não têm tarefa. Com o local do pedido (Missão 074): "no endereço" traz
+//    endereço, referência, link do mapa, horário combinado e unidade; "na loja/unidade" não sugere nada.
+//    A saída ligada ao pedido sugere a retirada no endereço do pedido. A tarefa aceita fica ligada ao pedido.
 //  - Tarefa (📋 Tarefas) opcional para o motorista que é usuário do sistema.
 //  - Permissões: logistica.ver (ver a agenda) e logistica.gerenciar (agendar, atribuir, mudar situação),
 //    ambas só de pessoas (o Lion nunca). O motorista com logistica.ver pode iniciar/concluir a SUA tarefa.
@@ -236,35 +238,80 @@ export function listLog(cid, actor, { from = '', days = 7, status = '', driver =
 }
 
 /**
+ * Local do pedido de reserva para a sugestão (Missão 074, colunas da migração 074 em src/lion/reservations.js).
+ * Devolve null quando o pedido diz "na loja/unidade" (o cliente vem até a loja: não há entrega nem retirada);
+ * {} quando o local ainda não foi informado (sugere sem local, como antes).
+ */
+function resvLeg(cid, r, leg) {
+  const mode = r[`${leg}_mode`];
+  if (mode === 'loja') return null;
+  if (mode !== 'endereco') return {};
+  const unit = r[`${leg}_unit_id`] && has('units') ? db.prepare('SELECT name FROM units WHERE id = ? AND company_id = ?').pluck().get(r[`${leg}_unit_id`], cid) : null;
+  const place = [r[`${leg}_address`], r[`${leg}_reference`] ? `ref.: ${r[`${leg}_reference`]}` : null].filter(Boolean).join(' — ') || null;
+  const fee = leg === 'pickup' && r.delivery_fee_cents != null ? `Taxa de entrega informada: R$ ${(r.delivery_fee_cents / 100).toFixed(2).replace('.', ',')}` : null;
+  const notes = [r[`${leg}_map_url`] ? `Mapa: ${r[`${leg}_map_url`]}` : null, unit ? `Unidade: ${unit}` : null, r[`${leg}_time`] ? `Horário combinado: ${r[`${leg}_time`]}` : null, fee, r.local_notes].filter(Boolean).join(' · ') || null;
+  return { place, notes, map_url: r[`${leg}_map_url`] || null, unit_id: r[`${leg}_unit_id`] || null, unit_name: unit || null, agreed_time: r[`${leg}_time`] || null, local_mode: 'endereco' };
+}
+const RESV_LOCAL_COLS = ['pickup_mode', 'pickup_unit_id', 'pickup_address', 'pickup_reference', 'pickup_map_url', 'pickup_time',
+  'return_mode', 'return_unit_id', 'return_address', 'return_reference', 'return_map_url', 'return_time', 'delivery_fee_cents', 'local_notes'];
+
+/**
  * Sugestões ainda sem tarefa: reservas aprovadas/confirmadas com início (entrega) ou fim (retirada) no
- * período e saídas da Frota com devolução prevista no período. Nada é agendado sozinho.
+ * período e saídas da Frota com devolução prevista no período. Nada é agendado sozinho: a equipe aceita.
+ * Com o local do pedido (074): "entrega/retirada no endereço" traz endereço, horário combinado e unidade;
+ * "na loja/unidade" não gera sugestão. A saída ligada ao pedido (070) sugere a retirada no endereço do pedido.
  */
 export function suggestions(cid, actor, { from = '', days = 7 } = {}) {
   viewer(actor);
   const a = isoDate(from) || today();
   const z = addDays(a, Math.min(60, Math.max(1, Number(days) || 7)) - 1);
   const out = [];
-  if (has('reservation_requests')) {
+  const hasResv = has('reservation_requests');
+  const localCols = hasResv && db.prepare('PRAGMA table_info(reservation_requests)').all().some((c) => c.name === 'pickup_mode') ? RESV_LOCAL_COLS : [];
+  const resvById = (id) => (hasResv ? db.prepare(`SELECT id, code, status${localCols.map((c) => `, ${c}`).join('')} FROM reservation_requests WHERE id = ? AND company_id = ?`).get(id, cid) : null);
+  const takenResv = db.prepare("SELECT 1 FROM fleet_logistics WHERE company_id = ? AND reservation_id = ? AND kind = ? AND status <> 'cancelada'");
+  const contractOf = (rid) => (has('contracts') ? db.prepare("SELECT number FROM contracts WHERE reservation_id = ? AND company_id = ? AND status <> 'cancelado' ORDER BY id DESC LIMIT 1").pluck().get(rid, cid) : null);
+  const hasUseLink = db.prepare('PRAGMA table_info(fleet_uses)').all().some((c) => c.name === 'reservation_id');
+  if (hasResv) {
     const fromTs = Date.parse(`${a}T04:00:00Z`) / 1000; const toTs = Date.parse(`${addDays(z, 1)}T04:00:00Z`) / 1000;
-    const resv = db.prepare(`SELECT id, code, status, customer_name, customer_phone, start_at, end_at FROM reservation_requests WHERE company_id = ? AND status IN (${RESV_OK.map(() => '?').join(',')})
+    const resv = db.prepare(`SELECT id, code, status, customer_name, customer_phone, start_at, end_at${localCols.map((c) => `, ${c}`).join('')} FROM reservation_requests WHERE company_id = ? AND status IN (${RESV_OK.map(() => '?').join(',')})
       AND ((start_at >= ? AND start_at < ?) OR (end_at >= ? AND end_at < ?)) ORDER BY start_at LIMIT 200`).all(cid, ...RESV_OK, fromTs, toTs, fromTs, toTs);
-    const taken = db.prepare("SELECT 1 FROM fleet_logistics WHERE company_id = ? AND reservation_id = ? AND kind = ? AND status <> 'cancelada'");
+    // pedido com carro na rua: a retirada sai da saída ligada (com placa e devolução prevista da saída)
+    const openUse = hasUseLink ? db.prepare("SELECT 1 FROM fleet_uses WHERE company_id = ? AND reservation_id = ? AND returned_at IS NULL AND kind IN ('locacao','substituto') LIMIT 1") : null;
+    // carro já saiu para o pedido: não há mais entrega a sugerir
+    const anyUse = hasUseLink ? db.prepare("SELECT 1 FROM fleet_uses WHERE company_id = ? AND reservation_id = ? AND kind = 'locacao' LIMIT 1") : null;
     for (const r of resv) {
-      const c = has('contracts') ? db.prepare("SELECT number FROM contracts WHERE reservation_id = ? AND company_id = ? AND status <> 'cancelado' ORDER BY id DESC LIMIT 1").pluck().get(r.id, cid) : null;
-      for (const [kind, ts] of [['entrega', r.start_at], ['retirada', r.end_at]]) {
-        if (!ts || ts < fromTs || ts >= toTs || taken.get(cid, r.id, kind)) continue;
+      const c = contractOf(r.id);
+      for (const [kind, ts, leg] of [['entrega', r.start_at, 'pickup'], ['retirada', r.end_at, 'return']]) {
+        if (!ts || ts < fromTs || ts >= toTs || takenResv.get(cid, r.id, kind)) continue;
+        if (kind === 'retirada' && openUse?.get(cid, r.id)) continue;
+        if (kind === 'entrega' && anyUse?.get(cid, r.id)) continue;
+        const loc = resvLeg(cid, r, leg);
+        if (!loc) continue; // na loja/unidade: sem entrega/retirada
         const l = localOf(ts);
-        out.push({ source: 'reserva', kind, kind_label: KINDS[kind], date: l.date, time: l.time, reservation_id: r.id, reservation_code: r.code, contract_number: c || null, customer_name: r.customer_name, customer_phone: r.customer_phone, place: null });
+        out.push({ source: 'reserva', kind, kind_label: KINDS[kind], date: l.date, time: loc.agreed_time || l.time, reservation_id: r.id, reservation_code: r.code, contract_number: c || null,
+          customer_name: r.customer_name, customer_phone: r.customer_phone, place: null, ...loc });
       }
     }
   }
   // saídas da Frota com devolução prevista no período (retirada) — a entrega da saída já aconteceu
-  const uses = db.prepare(`SELECT u.id, u.end_date, u.customer_name, u.phone, u.contract_ref, v.id AS vehicle_id, v.plate FROM fleet_uses u JOIN fleet_vehicles v ON v.id = u.vehicle_id
+  const uses = db.prepare(`SELECT u.id, u.end_date, u.customer_name, u.phone, u.contract_ref, ${hasUseLink ? 'u.reservation_id' : 'NULL AS reservation_id'}, v.id AS vehicle_id, v.plate FROM fleet_uses u JOIN fleet_vehicles v ON v.id = u.vehicle_id
     WHERE u.company_id = ? AND u.returned_at IS NULL AND u.kind IN ('locacao','substituto') AND u.end_date BETWEEN ? AND ? ORDER BY u.end_date LIMIT 200`).all(cid, a, z);
   const takenUse = db.prepare("SELECT 1 FROM fleet_logistics WHERE company_id = ? AND vehicle_id = ? AND kind = 'retirada' AND date = ? AND status <> 'cancelada'");
+  const seenResv = new Set();
   for (const u of uses) {
     if (takenUse.get(cid, u.vehicle_id, u.end_date)) continue;
-    out.push({ source: 'frota', kind: 'retirada', kind_label: KINDS.retirada, date: u.end_date, time: null, vehicle_id: u.vehicle_id, plate: u.plate, customer_name: u.customer_name, customer_phone: u.phone, contract_number: u.contract_ref, place: null });
+    const r = u.reservation_id ? resvById(u.reservation_id) : null;
+    let link = {};
+    if (r) {
+      if (takenResv.get(cid, r.id, 'retirada') || seenResv.has(r.id)) continue; // já agendada para o pedido (ou já sugerida)
+      const loc = resvLeg(cid, r, 'return');
+      if (!loc) continue; // devolução na loja/unidade
+      seenResv.add(r.id);
+      link = { reservation_id: r.id, reservation_code: r.code, ...loc, time: loc.agreed_time || null };
+    }
+    out.push({ source: 'frota', kind: 'retirada', kind_label: KINDS.retirada, date: u.end_date, time: null, vehicle_id: u.vehicle_id, plate: u.plate, customer_name: u.customer_name, customer_phone: u.phone,
+      contract_number: u.contract_ref || (r ? contractOf(r.id) : null), place: null, ...link });
   }
   // M07: restrito vê só as sugestões com carro das suas unidades (reserva ainda não tem carro)
   const sc = scopeOf(actor, cid);

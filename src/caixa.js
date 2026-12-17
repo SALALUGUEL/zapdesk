@@ -863,11 +863,14 @@ function computeProjection(cid, f = {}) {
   };
 }
 
-/** Resumo para o Painel do gestor (sem checagem de ator: quem chama já checou o painel). */
-export function companySummary(cid) {
-  const p = computeProjection(cid, { dias: 30 });
-  const n = db.prepare('SELECT COUNT(*) AS n FROM fin_accounts WHERE company_id = ? AND active = 1').get(cid).n;
-  const pend = db.prepare("SELECT COUNT(*) AS n FROM fin_statement_lines WHERE company_id = ? AND status = 'pendente'").get(cid).n;
+/** Resumo para o Painel do gestor (sem checagem de ator: quem chama já checou o painel).
+ *  scope = unidades do restrito (null = todas, consultas iguais): contas, saldo, projeção e extrato só das contas dele (072). */
+export function companySummary(cid, scope = null) {
+  const p = computeProjection(cid, scope ? { dias: 30, scope } : { dias: 30 });
+  const ua = unitClause(scope, 'unit_id');
+  const n = db.prepare(`SELECT COUNT(*) AS n FROM fin_accounts WHERE company_id = ? AND active = 1${ua.sql}`).get(cid, ...ua.args).n;
+  const ul = unitClause(scope, '(SELECT a.unit_id FROM fin_accounts a WHERE a.id = fin_statement_lines.account_id)');
+  const pend = db.prepare(`SELECT COUNT(*) AS n FROM fin_statement_lines WHERE company_id = ? AND status = 'pendente'${ul.sql}`).get(cid, ...ul.args).n;
   return {
     contas: n, saldo_cents: p.resumo.saldo_atual_cents, extrato_pendente: pend,
     menor_saldo_30_cents: p.resumo.menor_saldo_cents, menor_saldo_30_data: p.resumo.menor_saldo_data, negativo_em: p.resumo.negativo?.data || null,

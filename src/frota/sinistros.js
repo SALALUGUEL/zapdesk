@@ -35,7 +35,7 @@ import * as frota from './store.js';                       // veículos (030)
 import { createOrder, osNumber } from './ordens.js';        // OS de manutenção (047)
 import { createEntry, docOf } from '../financeiro.js';      // contas a pagar/receber (035)
 import './rentabilidade.js';                                // fin_entries.plate (037)
-import { scopeOf, scopeGuard, keepInScope, visibleVehicleIds, vehicleInScope, outOfScope } from '../core/escopo.js'; // M07: restrito às suas unidades
+import { scopeOf, scopeGuard, keepInScope, visibleVehicleIds, vehicleInScope, outOfScope, vehicleScopeSql } from '../core/escopo.js'; // M07: restrito às suas unidades
 
 migration('048_sinistros', (d) => {
   d.exec(`
@@ -849,8 +849,9 @@ export function readFile(cid, actor, owner, id, fileId) {
 }
 
 // ======================================================================== RESUMO / PAINEL
-/** Contadores (sem checar permissão: uso interno do painel). */
-export function companySummary(cid) {
+/** Contadores (sem checar permissão: uso interno do painel). scope = unidades do restrito (null = todas, consulta igual):
+ *  sinistros pelo carro; apólices que cobrem ao menos um carro das unidades dele (mesma regra da lista). */
+export function companySummary(cid, scope = null) {
   const day = today();
   const c = db.prepare(`SELECT
       SUM(status IN ('aberto','em_analise','aguardando_seguradora','aprovado','indenizado','negado')) AS sinistros_abertos,
@@ -859,15 +860,17 @@ export function companySummary(cid) {
       COALESCE(SUM(CASE WHEN status IN ('aberto','em_analise','aguardando_seguradora') THEN estimated_cents END), 0) AS estimado_aberto_cents,
       COALESCE(SUM(CASE WHEN substr(indemnity_date, 1, 7) = @month THEN indemnity_cents END), 0) AS indenizado_mes_cents,
       SUM(vehicle_blocked = 1) AS carros_imobilizados
-    FROM fleet_claims WHERE company_id = @cid`).get({ cid, month: day.slice(0, 7) });
-  const p = db.prepare("SELECT SUM(start_date <= @day AND end_date >= @day) AS vigentes FROM fleet_insurance_policies WHERE company_id = @cid AND status = 'ativa'").get({ cid, day });
-  const exp = expiringPolicies(cid);
+    FROM fleet_claims WHERE company_id = @cid${vehicleScopeSql(scope)}`).get({ cid, month: day.slice(0, 7) });
+  const polScope = scope ? ` AND EXISTS (SELECT 1 FROM fleet_insurance_policy_vehicles pv WHERE pv.policy_id = fleet_insurance_policies.id AND pv.removed_at IS NULL${vehicleScopeSql(scope, 'pv.vehicle_id')})` : '';
+  const p = db.prepare(`SELECT SUM(start_date <= @day AND end_date >= @day) AS vigentes FROM fleet_insurance_policies WHERE company_id = @cid AND status = 'ativa'${polScope}`).get({ cid, day });
+  const vis = visibleVehicleIds(cid, scope);
+  const exp = vis ? expiringPolicies(cid).filter((x) => x.vehicles.some((v) => vis.has(v.id))) : expiringPolicies(cid);
   const out = { ...c, apolices_vigentes: p.vigentes, apolices_vencendo: exp.filter((x) => x.vigencia !== 'vencida').length, apolices_vencidas: exp.filter((x) => x.vigencia === 'vencida').length };
   return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v ?? 0]));
 }
 export const hasData = (cid) => !!(db.prepare('SELECT 1 FROM fleet_insurance_policies WHERE company_id = ? LIMIT 1').get(cid) || db.prepare('SELECT 1 FROM fleet_claims WHERE company_id = ? LIMIT 1').get(cid));
 
-export function summary(cid, actor) { viewer(actor); return companySummary(cid); }
+export function summary(cid, actor) { viewer(actor); return companySummary(cid, scopeOf(actor, cid)); }
 
 export function meta(cid, actor) {
   viewer(actor);

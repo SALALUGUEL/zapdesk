@@ -8,13 +8,23 @@
 //  - "Agora" = situação atual (não depende do período).
 //  - Dias contados no horário de Cuiabá (UTC−4, sem horário de verão).
 //  - Só leitura: o painel não altera nada.
+//  - M07 (escopo por unidade): para o funcionário restrito às suas unidades, os
+//    cartões que vêm de dados com unidade (frota e multas, OS, sinistros, combustível
+//    e pedágio, entregas e retiradas, Financeiro, caixa, faturamento, RH, compras e
+//    patrimônio) contam só as unidades dele, pelas mesmas funções de escopo de cada
+//    módulo (src/core/escopo.js). Os demais (reservas e vendas, contratos, clientes,
+//    site, conversas, tarefas por setor, licitações, jurídico, contabilidade, fiscal,
+//    orçamento, precificação, compliance, integrações, qualidade, marketing e
+//    documentos das empresas) não têm unidade e continuam somando a empresa.
+//    Administrador e não restritos: escopo null, números exatamente iguais.
 // ---------------------------------------------------------------------------
 import { db } from '../db.js';
 import { migration } from '../core/migrate.js';
 import { report } from '../reports.js';
 import { STATUS } from './reservations.js';
 import { TYPES as PORTAL_TYPES } from '../portal/store.js';
-import { fleetSummary } from '../frota/store.js';
+import { fleetSummary, today as fleetToday } from '../frota/store.js';
+import { visibleVehicleIds } from '../core/escopo.js';
 import { summary as govSummary } from '../licitacoes/store.js';
 import { companySummary as taskSummary } from '../tarefas.js';
 import { companySummary as empresasSummary } from '../empresas.js';
@@ -117,7 +127,12 @@ export function headline(cid, from, to) {
   };
 }
 
+/**
+ * opts.scope = escopo por unidade do usuário (unitScope; null = vê tudo) e opts.user_id = quem pede
+ * (na logística o restrito também vê as entregas em que é o motorista). Sem scope, tudo igual a antes.
+ */
 export function dashboard(cid, opts = {}, nowS = Math.floor(Date.now() / 1000)) {
+  const scope = Array.isArray(opts.scope) ? opts.scope : null;
   const r = periodRange(opts, nowS);
   const p = { cid, from: r.from, to: r.to };
   const atual = headline(cid, r.from, r.to);
@@ -189,19 +204,46 @@ export function dashboard(cid, opts = {}, nowS = Math.floor(Date.now() / 1000)) 
     atendimento = { ...rep.totals, agora: rep.agora };
   }
 
-  const operacao = operation(cid, r, nowS);
+  const operacao = operation(cid, r, nowS, scope, opts.user_id || null);
 
   return {
     periodo: { ...r, por_mes: byMonth },
     atual, anterior, agora,
     por_origem: porOrigem, por_categoria: porCategoria, top_veiculos: topVeiculos, por_status: porStatus,
     serie, contratos: zeroNulls(contratos), crm, atendimento, operacao,
+    // M07: etiqueta "suas unidades" no Painel do restrito (null = vê tudo)
+    escopo: scope ? { restrito: true, unidades: scopeUnits(cid, scope) } : null,
     gerado_em: nowS,
   };
 }
 
-/** Site (solicitações, pré-cadastros, acessos), fornecedores, manutenção e avaliação no Google. */
-function operation(cid, r, nowS) {
+/** Nomes das unidades do escopo (para a etiqueta do Painel). */
+function scopeUnits(cid, scope) {
+  if (!scope.length) return [];
+  return db.prepare(`SELECT id, name, code FROM units WHERE company_id = ? AND id IN (${scope.map(() => '?').join(',')}) ORDER BY name`).all(cid, ...scope);
+}
+
+/**
+ * Entregas e retiradas do dia só do escopo (mesmas contas de companySummary em src/frota/logistica.js
+ * e a mesma regra da lista: carro das unidades dele OU ele é o motorista). Só é usada para o restrito.
+ */
+function logisticsScoped(cid, scope, userId) {
+  const day = fleetToday();
+  const vis = visibleVehicleIds(cid, scope);
+  const rows = db.prepare("SELECT kind, date, status, vehicle_id, driver_user_id FROM fleet_logistics WHERE company_id = ? AND (date = ? OR status IN ('agendada','em_rota'))").all(cid, day)
+    .filter((x) => vis.has(x.vehicle_id) || (!!userId && x.driver_user_id === userId));
+  const n = (fn) => rows.filter(fn).length;
+  return {
+    entregas_hoje: n((x) => x.kind === 'entrega' && x.date === day && x.status !== 'cancelada'),
+    retiradas_hoje: n((x) => x.kind === 'retirada' && x.date === day && x.status !== 'cancelada'),
+    concluidas_hoje: n((x) => x.date === day && x.status === 'concluida'),
+    em_rota: n((x) => x.status === 'em_rota'),
+    atrasadas: n((x) => ['agendada', 'em_rota'].includes(x.status) && x.date < day),
+  };
+}
+
+/** Site (solicitações, pré-cadastros, acessos), fornecedores, manutenção e avaliação no Google. scope/userId: ver dashboard(). */
+function operation(cid, r, nowS, scope = null, userId = null) {
   const p = { cid, from: r.from, to: r.to, now: nowS };
   const one = (sql, params = p) => db.prepare(sql).get(params) || {};
   const open = "('nova','em_andamento','aguardando_cliente')";
@@ -236,23 +278,23 @@ function operation(cid, r, nowS) {
     if (hasTable('google_review_invites')) google = { convites: db.prepare('SELECT COUNT(*) FROM google_review_invites WHERE sent_at >= ? AND sent_at < ?').pluck().get(r.from, r.to) };
   }
   if (hasTable('gov_bids') && (db.prepare('SELECT 1 FROM gov_bids WHERE company_id = ? LIMIT 1').get(cid) || db.prepare('SELECT 1 FROM gov_contracts WHERE company_id = ? LIMIT 1').get(cid) || db.prepare('SELECT 1 FROM gov_certificates WHERE company_id = ? LIMIT 1').get(cid))) licitacoes = govSummary(cid);
-  if (hasTable('fin_entries') && db.prepare('SELECT 1 FROM fin_entries WHERE company_id = ? LIMIT 1').get(cid)) financeiro = finSummary(cid);
-  if (hasTable('fleet_vehicles') && db.prepare('SELECT 1 FROM fleet_vehicles WHERE company_id = ? LIMIT 1').get(cid)) frota = fleetSummary(cid);
+  if (hasTable('fin_entries') && db.prepare('SELECT 1 FROM fin_entries WHERE company_id = ? LIMIT 1').get(cid)) financeiro = finSummary(cid, { scope });
+  if (hasTable('fleet_vehicles') && db.prepare('SELECT 1 FROM fleet_vehicles WHERE company_id = ? LIMIT 1').get(cid)) frota = fleetSummary(cid, scope);
   if (hasTable('tasks') && db.prepare('SELECT 1 FROM tasks WHERE company_id = ? LIMIT 1').get(cid)) tarefas = taskSummary(cid, r.from, r.to);
   if (hasTable('legal_entities') && db.prepare('SELECT 1 FROM legal_entities WHERE company_id = ? LIMIT 1').get(cid)) empresas = empresasSummary(cid);
-  if (hasTable('invoices') && db.prepare('SELECT 1 FROM invoices WHERE company_id = ? LIMIT 1').get(cid)) faturamento = faturamentoSummary(cid);
+  if (hasTable('invoices') && db.prepare('SELECT 1 FROM invoices WHERE company_id = ? LIMIT 1').get(cid)) faturamento = faturamentoSummary(cid, scope);
   // M08: saldo das contas e menor saldo projetado em 30 dias (só quem já cadastrou contas)
-  if (hasTable('fin_accounts') && db.prepare('SELECT 1 FROM fin_accounts WHERE company_id = ? AND active = 1 LIMIT 1').get(cid)) caixa = caixaSummary(cid);
+  if (hasTable('fin_accounts') && db.prepare('SELECT 1 FROM fin_accounts WHERE company_id = ? AND active = 1 LIMIT 1').get(cid)) caixa = caixaSummary(cid, scope);
   // M05: contratos ativos terminando em até 15 dias ou vencidos sem renovação (só quem já tem contratos)
   if (hasTable('contracts') && db.prepare("SELECT 1 FROM contracts WHERE company_id = ? LIMIT 1").get(cid)) contratos_vencendo = expiringSummary(cid);
   // M09: ordens de serviço de manutenção abertas e aguardando aprovação (só quem já abriu alguma OS)
-  if (hasTable('fleet_work_orders') && db.prepare('SELECT 1 FROM fleet_work_orders WHERE company_id = ? LIMIT 1').get(cid)) ordens_servico = osSummary(cid);
+  if (hasTable('fleet_work_orders') && db.prepare('SELECT 1 FROM fleet_work_orders WHERE company_id = ? LIMIT 1').get(cid)) ordens_servico = osSummary(cid, scope);
   // M10: sinistros abertos e apólices vencendo (só quem já cadastrou apólice ou sinistro)
-  if (hasTable('fleet_claims') && sinHasData(cid)) seguros = sinSummary(cid);
+  if (hasTable('fleet_claims') && sinHasData(cid)) seguros = sinSummary(cid, scope);
   // M11: itens abaixo do estoque mínimo e compras aguardando aprovação (só quem já cadastrou item ou compra)
-  if (hasTable('stock_items') && comprasHasData(cid)) compras_estoque = comprasSummary(cid);
+  if (hasTable('stock_items') && comprasHasData(cid)) compras_estoque = comprasSummary(cid, scope);
   // M13: colaboradores ativos, documentos (CNH/ASO) vencendo e férias vencendo/vencidas (só quem já cadastrou colaborador)
-  if (hasTable('hr_employees') && rhHasData(cid)) rh = rhSummary(cid);
+  if (hasTable('hr_employees') && rhHasData(cid)) rh = rhSummary(cid, scope);
   // M14: processos ativos, prazos vencidos/vencendo em 7 dias e audiências da semana (só contadores)
   if (hasTable('legal_cases') && juridicoHasData(cid)) juridico = juridicoSummary(cid);
   // M15: rascunhos contábeis esperando revisão e último mês fechado (só quem já tem plano de contas)
@@ -260,7 +302,7 @@ function operation(cid, r, nowS) {
   // M16: apurações fiscais estimadas a conferir e obrigações vencendo em 7 dias (só quem já carregou tabelas/obrigações)
   if (hasTable('fiscal_tables') && fiscalHasData(cid)) fiscal = fiscalSummary(cid);
   // M12: custo de combustível no mês, pedágios a repassar e entregas/retiradas de hoje (só quem já lançou algo)
-  if (hasTable('fleet_fuelings') && (clHasData(cid) || logHasData(cid))) combustivel_logistica = { ...clSummary(cid), ...logSummary(cid) };
+  if (hasTable('fleet_fuelings') && (clHasData(cid) || logHasData(cid))) combustivel_logistica = { ...clSummary(cid, scope), ...(scope ? logisticsScoped(cid, scope, userId) : logSummary(cid)) };
   // M17: variação do mês contra o orçamento APROVADO do ano, regime de caixa (só quem já aprovou um orçamento)
   if (hasTable('budgets') && orcHasData(cid)) { const o = orcSummary(cid); if (o.tem_aprovado) orcamento = o; }
   // M18: sugestões de preço pendentes e categorias com diária abaixo do piso (só quem já configurou regras de precificação)
@@ -272,7 +314,7 @@ function operation(cid, r, nowS) {
   // M21: treinamentos externos vencendo em 30 dias/vencidos e não conformidades abertas/atrasadas (só quem já cadastrou algo na Qualidade)
   if (hasTable('qa_materials') && qualidadeHasData(cid)) { try { qualidade = qualidadeSummary(cid); } catch (err) { console.error('Painel: qualidade:', err.message); } }
   // Patrimônio: bens ativos, valor contábil, inventário e depreciação do mês anterior sem lançamento (só quem já cadastrou bens)
-  if (hasTable('pat_assets') && patrimonioHasData(cid)) { try { patrimonio = patrimonioSummary(cid); } catch (err) { console.error('Painel: patrimônio:', err.message); } }
+  if (hasTable('pat_assets') && patrimonioHasData(cid)) { try { patrimonio = patrimonioSummary(cid, scope); } catch (err) { console.error('Painel: patrimônio:', err.message); } }
   if (hasTable('mkt_campaigns') && marketingHasData(cid)) { try { marketing = marketingSummary(cid); } catch (err) { console.error('Painel: marketing:', err.message); } }
   return {
     site: zeroNulls(site), tipos, cadastros: zeroNulls(cad), fornecedores: zeroNulls(forn),

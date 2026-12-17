@@ -1043,10 +1043,12 @@ export function summary(cid, actor) {
   const sc = scopeOf(actor, cid); // restrito: só as faturas e recibos das suas unidades (072)
   return { ...totals(cid, null, sc), por_empresa: listEntities(cid, { all: true }).map((e) => ({ entity_id: e.id, razao: e.razao, fantasia: e.fantasia, cnpj: e.cnpj, ...totals(cid, e.id, sc) })) };
 }
-/** Resumo para o Painel do gestor (sem checagem de ator: quem chama já checou o painel). */
-export function companySummary(cid) {
-  const s = totals(cid);
-  return { ...s, faturas: db.prepare('SELECT COUNT(*) AS n FROM invoices WHERE company_id = ?').get(cid).n };
+/** Resumo para o Painel do gestor (sem checagem de ator: quem chama já checou o painel).
+ *  scope = unidades do restrito (null = todas, consultas iguais): só as faturas e recibos das unidades dele (072). */
+export function companySummary(cid, scope = null) {
+  const s = totals(cid, null, scope);
+  const ui = unitClause(scope, INVOICE_UNIT_SQL('i'));
+  return { ...s, faturas: db.prepare(`SELECT COUNT(*) AS n FROM invoices i WHERE i.company_id = ?${ui.sql}`).get(cid, ...ui.args).n };
 }
 
 /** Nome, e-mail e telefone do cliente pelo CPF/CNPJ (formulário da fatura). */

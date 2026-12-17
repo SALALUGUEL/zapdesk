@@ -68,6 +68,19 @@ export function vehicleInScope(companyId, scope, vehicleId) {
   return u != null && scope.includes(u);
 }
 
+/**
+ * Trecho SQL "o carro do registro está no escopo" para contadores (Painel do gestor e resumos).
+ * `col` = coluna com o id do carro. Escopo null devolve trecho vazio (a consulta fica exatamente como antes).
+ * Os ids de unidade vêm do banco (inteiros) e entram no texto já convertidos com Number, sem parâmetros:
+ * assim o trecho serve tanto em consultas com `?` quanto com `@nome`.
+ */
+export function vehicleScopeSql(scope, col = 'vehicle_id') {
+  if (!scope) return '';
+  const ids = scope.map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  if (!ids.length) return ' AND 0';
+  return ` AND ${col} IN (SELECT sv.id FROM fleet_vehicles sv WHERE sv.unit_id IN (${ids.join(',')}))`;
+}
+
 /** Erro 404 se o carro estiver fora do escopo. */
 export function assertVehicleInScope(companyId, scope, vehicleId) {
   if (!vehicleInScope(companyId, scope, vehicleId)) throw notFound();

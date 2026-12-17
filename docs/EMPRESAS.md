@@ -44,11 +44,12 @@ Em **Ajustes › 🏢 Empresas e unidades** ficam as empresas (CNPJs) do grupo S
 - O restrito também não vê carro de unidade **desativada**. Restrito sem nenhuma unidade ativa não vê carro nenhum.
 - Quem **não** está marcado continua vendo tudo, como antes. O **administrador** sempre vê tudo e não pode ser marcado.
 - Ao cadastrar carro, o restrito só escolhe entre as unidades dele (com uma unidade só, ela é usada automaticamente). Ele não tira nem troca o carro para unidade de outra pessoa. Quem não é restrito escolhe qualquer unidade ativa ou deixa sem unidade.
-- O restrito não importa planilhas que trazem a frota inteira (Frota › Importar, Combustível/pedágio › Importar) e não vê o histórico dessas importações.
+- O restrito não importa planilhas que trazem a frota inteira (Frota › Importar, Combustível/pedágio › Importar) e não vê o histórico dessas importações. Para ele, essas abas **somem da tela**, junto com Financeiro › 📥 Importar planilha e, no RH › Ponto, o formulário de importação e as importações anteriores (ele continua vendo o ponto do mês dos colaboradores dele). O servidor continua recusando (403) se alguém chamar a API direto.
 - **Apólice de frota** com carros de várias unidades: o restrito vê a apólice se ela cobre ao menos um carro dele, e dentro dela só os carros dele. Alterar ou cancelar a apólice exige que todos os carros sejam das unidades dele.
 - **Entregas e retiradas:** o restrito vê as dos carros das unidades dele e também aquelas em que ele é o motorista. Para agendar, ele precisa escolher um carro das unidades dele. As sugestões vindas de reservas (ainda sem carro) não aparecem para ele.
 - **Multas:** valem pelo carro da multa (ou pela placa, quando a multa não está ligada ao carro). Multa de placa que não está na Frota não aparece para o restrito.
-- Os números dos cartões de resumo de OS, sinistros, combustível e logística (e o Painel do gestor) continuam somando a empresa inteira; o resumo da Frota e o das multas já são por unidade. Os resumos do Financeiro, do Faturamento, do RH e de Compras e estoque também são por unidade para o restrito (072).
+- Os cartões de resumo da Frota, das multas, das OS, dos sinistros e do combustível/pedágio são por unidade para o restrito; os do Financeiro, do Faturamento, do RH e de Compras e estoque também (072). O resumo da aba Entregas e retiradas ainda soma a empresa inteira (no Painel do gestor ele já é por unidade).
+- **Painel do gestor:** para o restrito, os cartões que vêm de dados com unidade contam só as unidades dele: frota e multas, ordens de serviço, sinistros e apólices (a apólice conta se cobre ao menos um carro dele), combustível e pedágio, entregas e retiradas (as dos carros dele e aquelas em que ele é o motorista), Financeiro (a receber e a pagar), caixa (contas, saldo, projeção e extrato a conciliar), faturamento, RH, compras e estoque e patrimônio. Usa as mesmas funções de escopo de cada módulo. No topo aparece a etiqueta **"🔒 suas unidades: X, Y"**. Ficam iguais aos da empresa os cartões que não têm unidade: reservas e vendas do período, contratos e clientes, site e fornecedores, conversas do WhatsApp, tarefas (por setor), licitações, jurídico, contabilidade, fiscal, orçamento, precificação, compliance, integrações, qualidade, marketing e documentos das empresas. Para o administrador e os não restritos o Painel fica exatamente como antes.
 - Marcar, desmarcar e trocar a unidade de um carro fica no registro de auditoria (`unidade.usuario_restrito`, `unidade.usuario_liberado`, `frota.veiculo_editado` com a unidade antes e depois).
 
 #### Como cada módulo se liga a uma unidade
@@ -74,9 +75,9 @@ Ficam de fora de propósito (não são de uma unidade): as **categorias** do cai
 - Inclusões, alterações, downloads de arquivo e mudanças de unidade ficam no registro de auditoria (sem dados pessoais no detalhe).
 
 ## O que ainda não faz
-- Tarefas, jurídico, contabilidade, fiscal, orçamento, precificação, patrimônio e licitações **não** filtram por unidade (as tarefas já se limitam por setor). Na contabilidade e no fiscal a separação é por CNPJ.
-- Os contadores dos resumos de OS, sinistros, combustível e logística e os cartões do **Painel do gestor** (inclusive os de caixa, faturamento, RH e compras) não são por unidade.
-- A aba "Importar planilha" do Financeiro e a importação do ponto continuam aparecendo para o restrito, mas o servidor recusa (403) com a explicação.
+- Tarefas, jurídico, contabilidade, fiscal, orçamento, precificação e licitações **não** filtram por unidade (as tarefas já se limitam por setor). Na contabilidade e no fiscal a separação é por CNPJ. (O patrimônio filtra: docs/PATRIMONIO.md.)
+- O contador do resumo da aba **Entregas e retiradas** (`GET /api/logistica/resumo`) ainda soma a empresa inteira (no Painel do gestor já é por unidade). O alerta de estoque mínimo continua somando todos os locais.
+- A Assistência 24h não tem cartão no Painel do gestor.
 - O restrito não se limita também por **setor** fora das tarefas (a unidade é a única fronteira nos outros módulos).
 - Fatura, recibo e contrato já escolhem o CNPJ emissor (contrato: docs/CONTRATOS.md › "CNPJ emissor"). Os demais módulos ainda não pedem.
 - Não há troca de "empresa ativa" pelo usuário.
@@ -104,6 +105,8 @@ Um lugar só para a regra, usado por Frota, OS, sinistros, combustível, logíst
 Para os módulos que não são do carro (072):
 - `unitInScope(escopo, unit_id)` / `assertUnitInScope(...)`: o registro está no escopo? (sem unidade = não, para o restrito).
 - `unitClause(escopo, expressão)`: trecho SQL para as listagens (escopo null = trecho vazio, a consulta fica igual).
+- `vehicleScopeSql(escopo, coluna)`: trecho SQL "o carro do registro está no escopo" para os contadores (OS, sinistros, combustível e pedágio); escopo null = trecho vazio.
+- Contadores com escopo (`scope` = lista de unidades, null = empresa toda): `fleetSummary`, `financeiro.summary(cid, {scope})`, e `companySummary(cid, scope)` de caixa, faturamento, OS, sinistros, combustível, RH, compras e patrimônio. O Painel do gestor (`src/lion/dashboard.js`, `dashboard(cid, { scope, user_id })`) chama todos com o escopo de quem pede e devolve `escopo: { restrito, unidades }` (null para quem vê tudo).
 - `recordUnitFor(cid, actor, unit_id, { creating, inherit, label })`: valida a unidade escolhida para conta, lançamento, fatura, recibo, colaborador, local ou requisição (`inherit` = unidade herdada do carro da placa ou do local).
 - `selectableUnits(cid, actor)`: unidades que a pessoa pode escolher num cadastro.
 - `unitOfPlate(cid, placa)`: unidade do carro da placa.
@@ -152,4 +155,4 @@ Todas, menos `/meta` e `/escopo`, exigem `empresas.gerenciar`. Sem ela a respost
 ## Banco (migração 072, `src/unidades.js`)
 - Só adiciona a coluna `unit_id` (opcional, com índice por empresa) em `fin_accounts`, `fin_entries`, `invoices`, `receipts` e `purchases`. `hr_employees.unit_id` e `stock_locations.unit_id` já existiam. Nada é preenchido nos registros antigos: sem unidade, valem as regras de herança da tabela acima (placa, fatura, local).
 
-Testes: `test/empresas.test.js`, `test/isolamento.test.js` (suíte única de isolamento entre empresas de todos os módulos e do escopo por unidade nos módulos do carro) e `test/escopo-modulos.test.js` (escopo por unidade em contas e caixa, Financeiro, Faturamento, RH e Compras e estoque).
+Testes: `test/empresas.test.js`, `test/isolamento.test.js` (suíte única de isolamento entre empresas de todos os módulos e do escopo por unidade nos módulos do carro), `test/escopo-modulos.test.js` (escopo por unidade em contas e caixa, Financeiro, Faturamento, RH e Compras e estoque) e `test/painel-unidade.test.js` (Painel do gestor por unidade para o restrito; para o administrador e o não restrito, igual ao de antes).

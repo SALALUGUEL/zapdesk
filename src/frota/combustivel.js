@@ -30,7 +30,7 @@ import { normPlate, isPlate, today, bumpKm } from './store.js';
 import { whoHadIt } from './multas.js';
 import { createEntry, docOf } from '../financeiro.js';
 import './rentabilidade.js'; // fin_entries.plate (037)
-import { scopeOf, scopeGuard, denyRestricted, keepInScope, vehicleInScope, outOfScope, unitScope } from '../core/escopo.js'; // M07: restrito às suas unidades
+import { scopeOf, scopeGuard, denyRestricted, keepInScope, vehicleInScope, outOfScope, unitScope, vehicleScopeSql } from '../core/escopo.js'; // M07: restrito às suas unidades
 
 migration('054_combustivel_logistica', (d) => {
   if (!hasColumn('fleet_vehicles', 'tank_liters')) d.exec('ALTER TABLE fleet_vehicles ADD COLUMN tank_liters INTEGER'); // capacidade do tanque (opcional)
@@ -634,15 +634,16 @@ export function listImports(cid, actor) {
 
 // ======================================================================== resumo, meta e rotas
 
-/** Números do mês para o painel e a aba (sem checar permissão: o painel já filtra). */
-export function companySummary(cid) {
+/** Números do mês para o painel e a aba (sem checar permissão: o painel já filtra). scope = unidades do restrito (null = todas, consulta igual). */
+export function companySummary(cid, scope = null) {
   const month = today().slice(0, 7);
-  const f = db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(liters_milli), 0) AS l, COALESCE(SUM(CASE WHEN paid_by = 'empresa' THEN amount_cents ELSE 0 END), 0) AS c FROM fleet_fuelings WHERE company_id = ? AND status = 'ativo' AND substr(date, 1, 7) = ?").get(cid, month);
-  const tm = db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(amount_cents), 0) AS c FROM fleet_tolls WHERE company_id = ? AND status = 'ativo' AND substr(date, 1, 7) = ?").get(cid, month);
-  const tr = db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(amount_cents), 0) AS c FROM fleet_tolls WHERE company_id = ? AND status = 'ativo' AND charge = 'repassar'").get(cid);
+  const vs = vehicleScopeSql(scope);
+  const f = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(liters_milli), 0) AS l, COALESCE(SUM(CASE WHEN paid_by = 'empresa' THEN amount_cents ELSE 0 END), 0) AS c FROM fleet_fuelings WHERE company_id = ? AND status = 'ativo' AND substr(date, 1, 7) = ?${vs}`).get(cid, month);
+  const tm = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(amount_cents), 0) AS c FROM fleet_tolls WHERE company_id = ? AND status = 'ativo' AND substr(date, 1, 7) = ?${vs}`).get(cid, month);
+  const tr = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(amount_cents), 0) AS c FROM fleet_tolls WHERE company_id = ? AND status = 'ativo' AND charge = 'repassar'${vs}`).get(cid);
   // alertas de consumo/km/tanque dos abastecimentos do mês
   let anomalias = 0;
-  const vids = db.prepare("SELECT DISTINCT vehicle_id FROM fleet_fuelings WHERE company_id = ? AND status = 'ativo' AND substr(date, 1, 7) = ?").pluck().all(cid, month);
+  const vids = db.prepare(`SELECT DISTINCT vehicle_id FROM fleet_fuelings WHERE company_id = ? AND status = 'ativo' AND substr(date, 1, 7) = ?${vs}`).pluck().all(cid, month);
   for (const vid of vids) {
     const v = db.prepare('SELECT tank_liters FROM fleet_vehicles WHERE id = ?').get(vid);
     const fills = activeFills(vid);
@@ -692,7 +693,7 @@ export function combustivelRouter({ auth }) {
   r.use('/pedagios/:id', scopeGuard(auth, one('SELECT vehicle_id FROM fleet_tolls WHERE id = ? AND company_id = ?')));
   r.use('/veiculos/:id', scopeGuard(auth, one('SELECT id FROM fleet_vehicles WHERE id = ? AND company_id = ?')));
   r.get('/meta', auth, wrap((req) => meta(cid(req), actor(req))));
-  r.get('/resumo', auth, wrap((req) => { viewer(actor(req)); return companySummary(cid(req)); }));
+  r.get('/resumo', auth, wrap((req) => { viewer(actor(req)); return companySummary(cid(req), scopeOf(actor(req), cid(req))); }));
   r.get('/abastecimentos', auth, wrap((req) => listFuel(cid(req), actor(req), { from: req.query.de, to: req.query.ate, q: String(req.query.q || ''), alert: String(req.query.alert || '') })));
   r.post('/abastecimentos', auth, wrap((req) => createFuel(cid(req), actor(req), b(req))));
   r.post('/abastecimentos/:id/cancelar', auth, wrap((req) => cancelFuel(cid(req), actor(req), req.params.id, b(req))));
