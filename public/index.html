@@ -59,6 +59,7 @@
       <button class="rail-btn desk-only hidden" id="btnOrc" title="Orçamento e BI: orçamento anual por categoria e centro de custo, orçado × realizado e relatórios exportáveis de todos os módulos"><span class="ri">📊</span><span class="rl">Orçamento e BI</span><span class="rc hidden" id="orcBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnCmp" title="Compliance e riscos: matriz de riscos, políticas de retenção, incidentes de segurança/LGPD e verificação em duas etapas da equipe"><span class="ri">🛡️</span><span class="rl">Compliance</span><span class="rc hidden" id="cmpBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnInt" title="Central de integrações: status, credenciais (cofre) e logs de todas as integrações (WhatsApp, Dropbox, IA, e-mail, site… e as que aguardam pendências)"><span class="ri">🔌</span><span class="rl">Integrações</span><span class="rc hidden" id="intBadge"></span></button>
+      <button class="rail-btn desk-only hidden" id="btnLicenciados" title="Licenciados e franquias (só na matriz SAL): cadastro de licenciados, planos, territórios e indicadores de uso × limites"><span class="ri">🤝</span><span class="rl">Licenciados</span><span class="rc hidden" id="licenBadge"></span></button>
       <button class="rail-btn desk-only" id="btnQual" title="Qualidade e treinamento: minhas trilhas, materiais, registros de capacitação, POPs e não conformidades"><span class="ri">🏅</span><span class="rl">Qualidade</span><span class="rc hidden" id="qualBadge"></span></button>
       <button class="rail-btn desk-only" id="btnTask" title="Tarefas da equipe: o que fazer, de quem é, até quando"><span class="ri">📋</span><span class="rl">Tarefas</span><span class="rc hidden" id="taskBadge"></span></button>
       <button class="rail-btn desk-only admin-only" id="btnBroadcast" title="Disparos: mensagens automáticas para todos os clientes (Feliz Natal, Ano Novo...)"><span class="ri">📣</span><span class="rl">Disparos</span></button>
@@ -1157,6 +1158,19 @@
     <div id="qualNc" class="qual-pane com-pane hidden"></div>
     <div id="qualInd" class="qual-pane com-pane hidden"></div>
   </dialog>
+  <dialog id="licenDlg" class="dlg com-dlg">
+    <header class="dlg-head"><strong>🤝 Licenciados e franquias</strong><button class="icon" data-close>✕</button></header>
+    <nav class="tabs" id="licenTabs">
+      <button data-licenpane="licenLista" class="active">🤝 Licenciados</button>
+      <button data-licenpane="licenPlanos">📑 Planos</button>
+      <button data-licenpane="licenTerr">🗺️ Territórios</button>
+      <button data-licenpane="licenInd">📈 Indicadores</button>
+    </nav>
+    <div id="licenLista" class="licen-pane com-pane"></div>
+    <div id="licenPlanos" class="licen-pane com-pane hidden"></div>
+    <div id="licenTerr" class="licen-pane com-pane hidden"></div>
+    <div id="licenInd" class="licen-pane com-pane hidden"></div>
+  </dialog>
   <dialog id="segDlg" class="dlg small">
     <header class="dlg-head"><strong>🔐 Segurança da sua conta</strong><button class="icon" data-close>✕</button></header>
     <div id="segBody" class="grid"></div>
@@ -1524,6 +1538,7 @@
   <script src="/integracoes.js"></script>
   <script src="/portais.js"></script>
   <script src="/qualidade.js"></script>
+  <script src="/licenciamento.js"></script>
   <script src="/flow-editor.js"></script>
 </body>
 </html>

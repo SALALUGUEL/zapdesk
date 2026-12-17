@@ -410,6 +410,10 @@ Uma tela com o status, as credenciais (cofre cifrado; o valor nunca volta para a
 
 Materiais (texto, link, PDF ou vídeo curto) por setor/cargo com versão e questionário opcional, trilhas com prazo pela admissão do RH, registro de capacitação ("li e entendi", cada um conclui só por si), treinamentos externos com certificado e validade, POPs com aceite obrigatório de cada versão nova, não conformidades com tarefa e eficácia, e indicadores; nada vem pré-cadastrado. Detalhes em docs/QUALIDADE.md.
 
+### 4.8.11 Licenciados e franquias (🤝 Licenciados, só na matriz SAL)
+
+Cada licenciado/franqueado ganha uma **empresa própria e isolada** no modelo de multiempresa, criada sem usuários (a empresa 1 nunca muda). Cadastro com CNPJ, contato, responsável **cifrado** (fora do audit e dos logs), situação (prospecção, ativo, suspenso, encerrado) com histórico, contrato e documentos cifrados. Planos com módulos incluídos e limites (usuários, carros, unidades). Os **valores** (adesão, mensalidade, royalty) ficam **vazios, "definir (P-22)"**: nada é inventado. Territórios por cidade/UF com **aviso de conflito** entre licenças ativas, indicadores de uso × limites (somente leitura) e relatório do que seria devido, **sem gerar cobrança**. O licenciado ainda não tem login: o núcleo do atendimento antigo não é separado por empresa. Por isso os módulos fora do plano ficam registrados (`moduleAllowed`), mas ainda não são bloqueados. Só a matriz (empresa 1) ou o superadministrador, com "Licenciamento: ver/gerenciar"; o administrador de outra empresa não vê. Detalhes em docs/LICENCIAMENTO.md.
+
 ### 4.9 Automações (🔔 Ajustes › Avisos automáticos)
 
 - **Regras gerais:**
@@ -540,11 +544,13 @@ Materiais (texto, link, PDF ou vídeo curto) por setor/cargo com versão e quest
 | Integrações: ver status e logs de todas as integrações e gravar, rotacionar ou revogar credenciais do cofre (o valor nunca volta para a tela) | Admin e quem for marcado (só pessoas, nunca robô) |
 | Qualidade (ver): trilhas e progresso de todos, registros de capacitação e certificados, aceites dos POPs, não conformidades e indicadores | Admin e quem for marcado |
 | Qualidade (gerenciar): cadastrar materiais, trilhas e POPs, registrar treinamentos externos e tratar não conformidades | Admin e quem for marcado (só pessoas, nunca robô) |
+| Licenciamento (ver): licenciados (com o responsável), planos, territórios, indicadores, relatório do que seria devido e documentos | Admin da matriz (SAL) e quem da matriz for marcado (só pessoas, nunca robô; outra empresa nunca) |
+| Licenciamento (gerenciar): cadastrar e alterar licenciados, planos, territórios, situação e documentos (nenhuma cobrança é gerada) | Admin da matriz (SAL) e quem da matriz for marcado (só pessoas, nunca robô) |
 | Ver e concluir as próprias trilhas, aceitar POPs | Cada pessoa, para si |
 | Verificação em duas etapas da própria conta (ligar, desligar, novos códigos) | Cada pessoa, para si (opcional) |
 | Zerar a verificação em duas etapas de outra pessoa; regra "exigir 2FA" | Só administrador (com a própria senha; auditado) |
 
-O robô (Lion) **nunca** aprova reserva, nunca emite contrato, nunca aprova orçamento de manutenção, nunca decide nada em sinistros, nunca aprova compra nem movimenta estoque, nunca vê dados de colaboradores nem aprova férias, nunca vê processos do Jurídico, nunca vê nem lança na Contabilidade, nunca vê nem confere nada do Fiscal (nem aprova operação contábil/fiscal), nunca vê combustível, pedágio ou a agenda de entregas (nem cobra pedágio), nunca vê nem aprova orçamento nem abre os relatórios, nunca vê nem aceita sugestões de preço, nunca vê nem altera o Compliance (riscos, retenção, incidentes, 2FA), nunca lê o cofre de credenciais da Central de integrações, nunca conclui treinamento nem aceita POP por ninguém (na Qualidade só consulta materiais e contadores) e nunca mexe em licitação ou financeiro.
+O robô (Lion) **nunca** aprova reserva, nunca emite contrato, nunca aprova orçamento de manutenção, nunca decide nada em sinistros, nunca aprova compra nem movimenta estoque, nunca vê dados de colaboradores nem aprova férias, nunca vê processos do Jurídico, nunca vê nem lança na Contabilidade, nunca vê nem confere nada do Fiscal (nem aprova operação contábil/fiscal), nunca vê combustível, pedágio ou a agenda de entregas (nem cobra pedágio), nunca vê nem aprova orçamento nem abre os relatórios, nunca vê nem aceita sugestões de preço, nunca vê nem altera o Compliance (riscos, retenção, incidentes, 2FA), nunca lê o cofre de credenciais da Central de integrações, nunca conclui treinamento nem aceita POP por ninguém (na Qualidade só consulta materiais e contadores), nunca vê os dados dos licenciados nem altera planos ou territórios (no Licenciamento só consulta os contadores da matriz) e nunca mexe em licitação ou financeiro.
 
 ---
 
