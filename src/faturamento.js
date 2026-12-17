@@ -14,6 +14,7 @@ import { createEntry, updateEntry, docOf, whoIs, cents, METHODS } from './financ
 import { reverseMovement } from './caixa.js';               // estorno de baixa com conta (046)
 import { mailConfigured, sendMail } from './core/mailer.js';
 import { hasColumn } from './core/migrate.js';
+import { scopeOf, unitInScope, unitClause, recordUnitFor, unitOfPlate, selectableUnits } from './core/escopo.js'; // 072: restrito às suas unidades
 
 // ---------------------------------------------------------------------------
 // Faturamento (Missão M06).
@@ -37,6 +38,9 @@ import { hasColumn } from './core/migrate.js';
 // ENVIO AO CLIENTE (063): ação humana, por WhatsApp (o mesmo envio dos avisos) ou e-mail (SMTP do sistema),
 // com um link próprio e com validade para a página da fatura. Sem WhatsApp/e-mail configurado, nada é
 // enviado (e nada é registrado como enviado). Boleto/Pix continua fora (P-05).
+// UNIDADE (072): fatura e recibo podem ter unidade (invoices.unit_id, receipts.unit_id). Fatura sem unidade
+// vale pela unidade do carro da placa; recibo sem unidade, pela fatura. Funcionário "restrito às suas unidades"
+// só vê e mexe nas faturas e recibos das suas unidades (sem unidade = não aparece para ele). Regra em src/core/escopo.js.
 // Documentação: docs/FATURAMENTO.md
 // ---------------------------------------------------------------------------
 
@@ -395,10 +399,25 @@ ${banner}
 </main></body></html>`;
 }
 
+// ---------- unidade (072) ----------
+/** Expressões SQL da unidade (só usadas para o restrito, com a 059/072 aplicadas). */
+const CAR_UNIT = (t) => `(SELECT v.unit_id FROM fleet_vehicles v WHERE v.company_id = ${t}.company_id AND v.plate = ${t}.plate)`;
+const INVOICE_UNIT_SQL = (t = 'i') => `COALESCE(${t}.unit_id, ${CAR_UNIT(t)})`;
+const RECEIPT_UNIT_SQL = (t = 'r') => `COALESCE(${t}.unit_id, (SELECT ${INVOICE_UNIT_SQL('iu')} FROM invoices iu WHERE iu.id = ${t}.invoice_id))`;
+/** Unidade da fatura: a dela ou a do carro da placa. */
+export const invoiceUnitId = (cid, x) => x?.unit_id ?? (x?.plate ? unitOfPlate(cid, x.plate) : null);
+const receiptUnitId = (cid, r) => {
+  if (r?.unit_id != null) return r.unit_id;
+  if (!r?.invoice_id) return null;
+  const x = db.prepare('SELECT unit_id, plate FROM invoices WHERE id = ?').get(r.invoice_id);
+  return invoiceUnitId(cid, x);
+};
+const setUnit = (table, id, unit) => { if (unit != null) db.prepare(`UPDATE ${table} SET unit_id = ? WHERE id = ?`).run(unit, id); };
+
 // ---------- faturas ----------
-function invoiceRow(cid, id) {
+function invoiceRow(cid, id, scope = null) {
   const x = db.prepare('SELECT i.*, e.razao AS entity_razao, e.fantasia AS entity_fantasia, e.cnpj AS entity_cnpj FROM invoices i JOIN legal_entities e ON e.id = i.entity_id WHERE i.id = ? AND i.company_id = ?').get(Number(id), cid);
-  if (!x) throw notFound('Fatura não encontrada');
+  if (!x || (scope && !unitInScope(scope, invoiceUnitId(cid, x)))) throw notFound('Fatura não encontrada');
   return x;
 }
 const receivedOf = (invoiceId) => db.prepare("SELECT COALESCE(SUM(amount_cents), 0) AS s FROM receipts WHERE invoice_id = ? AND status = 'emitido'").get(invoiceId).s;
@@ -468,6 +487,8 @@ export function issueInvoice(cid, actor, b = {}) {
   const notes = longTxt(b.notes, 2000);
   const internal = longTxt(b.internal_notes, 2000);
   const withFin = b.create_fin === undefined ? true : truthy(b.create_fin);
+  // unidade (072): a escolhida; sem ela, a do carro da placa. Restrito: só as suas (com uma só, ela é usada).
+  const unit = recordUnitFor(cid, actor, b.unit_id, { creating: true, inherit: plate ? unitOfPlate(cid, plate) : null, label: 'a fatura' });
   const t = now();
 
   const id = db.transaction(() => {
@@ -487,14 +508,16 @@ export function issueInvoice(cid, actor, b = {}) {
         subtotal, discount, total, notes, internal, JSON.stringify(data), html, sha(html), u.id, t, t).lastInsertRowid);
     const ins = db.prepare('INSERT INTO invoice_items (invoice_id, position, description, qty_milli, unit_cents, total_cents) VALUES (?, ?, ?, ?, ?, ?)');
     for (const it of items) ins.run(nid, it.position, it.description, it.qty_milli, it.unit_cents, it.total_cents);
+    setUnit('invoices', nid, unit);
     if (withFin) {
       const fin = createEntry(cid, actor, {
         audience: 'cliente', doc, name: customerName, description: `Fatura nº ${number} — ${e.fantasia || e.razao}`, ref: `Fatura ${number}`,
         amount: (total / 100).toFixed(2), due_date: due, plate: plate || '', visible: 1, source: 'faturamento', source_ref: `fatura:${nid}`,
+        ...(unit != null ? { unit_id: unit } : {}),
       });
       db.prepare('UPDATE invoices SET fin_entry_id = ? WHERE id = ?').run(fin.id, nid);
     }
-    audit(cid, who(u), 'faturamento.fatura_emitida', 'invoice', nid, { entity_id: e.id, numero: number, total_cents: total, cobranca: withFin });
+    audit(cid, who(u), 'faturamento.fatura_emitida', 'invoice', nid, { entity_id: e.id, numero: number, total_cents: total, cobranca: withFin, ...(unit != null ? { unidade: unit } : {}) });
     return nid;
   })();
   return invoiceDetail(cid, actor, id);
@@ -502,10 +525,12 @@ export function issueInvoice(cid, actor, b = {}) {
 
 export function invoiceDetail(cid, actor, id) {
   viewer(actor);
-  const x = invoiceRow(cid, id);
+  const x = invoiceRow(cid, id, scopeOf(actor, cid));
   const fin = x.fin_entry_id ? db.prepare('SELECT id, status, paid_at, amount_cents, due_date FROM fin_entries WHERE id = ? AND company_id = ?').get(x.fin_entry_id, cid) : null;
   return {
     ...decorate(x),
+    unit_id: x.unit_id ?? null, unit_effective_id: invoiceUnitId(cid, x),
+    unit_name: (() => { const id2 = invoiceUnitId(cid, x); return id2 ? db.prepare('SELECT name FROM units WHERE id = ?').pluck().get(id2) ?? null : null; })(),
     items: db.prepare('SELECT position, description, qty_milli, unit_cents, total_cents FROM invoice_items WHERE invoice_id = ? ORDER BY position').all(x.id),
     receipts: db.prepare('SELECT id, number, amount_cents, paid_at, method, status, cancel_reason, reversal_id FROM receipts WHERE invoice_id = ? ORDER BY number').all(x.id),
     reversals: db.prepare('SELECT r.id, r.paid_at, r.paid_method, r.reason, r.receipts_json, r.fin_entry_id, r.fin_action, r.movements_json, r.created_at, u.name AS user_name FROM invoice_reversals r LEFT JOIN users u ON u.id = r.user_id WHERE r.invoice_id = ? ORDER BY r.id').all(x.id)
@@ -523,6 +548,8 @@ export function listInvoices(cid, actor, f = {}) {
   const t = today();
   const where = ['i.company_id = ?'];
   const args = [cid];
+  const uc = unitClause(scopeOf(actor, cid), INVOICE_UNIT_SQL('i'));
+  if (uc.sql) { where.push(uc.sql.replace(/^ AND /, '')); args.push(...uc.args); }
   if (f.entity_id) { where.push('i.entity_id = ?'); args.push(Number(f.entity_id)); }
   if (f.status === 'vencida') { where.push("i.status = 'emitida' AND i.due_date < ?"); args.push(t); } else if (INVOICE_STATUS[f.status]) { where.push('i.status = ?'); args.push(f.status); }
   if (f.from) { const d = isoDate(f.from); if (d) { where.push('i.issue_date >= ?'); args.push(d); } }
@@ -545,7 +572,7 @@ export function listInvoices(cid, actor, f = {}) {
 /** Cancela: o número continua da fatura (não volta para a fila). A cobrança ainda aberta no Financeiro é cancelada junto. */
 export function cancelInvoice(cid, actor, id, reason) {
   const u = issuer(actor);
-  const x = invoiceRow(cid, id);
+  const x = invoiceRow(cid, id, scopeOf(actor, cid));
   const why = txt(reason, 500);
   if (why.length < 5) throw new ValidationError('MOTIVO', 'Informe o motivo do cancelamento (pelo menos 5 letras)');
   if (x.status === 'cancelada') throw new ValidationError('JA_CANCELADA', 'Esta fatura já está cancelada');
@@ -565,7 +592,7 @@ export function cancelInvoice(cid, actor, id, reason) {
 /** Dá baixa (paga). Opcionalmente emite o recibo do saldo. A cobrança ligada no Financeiro também fica paga. */
 export function markPaid(cid, actor, id, b = {}) {
   const u = issuer(actor);
-  const x = invoiceRow(cid, id);
+  const x = invoiceRow(cid, id, scopeOf(actor, cid));
   if (x.status !== 'emitida') throw new ValidationError('SITUACAO', x.status === 'paga' ? 'Esta fatura já está paga' : 'Fatura cancelada não recebe baixa');
   const paidAt = dateField(b.paid_at, 'DATA', 'Data do pagamento') || today();
   const method = opt(b.method, 20);
@@ -576,7 +603,7 @@ export function markPaid(cid, actor, id, b = {}) {
     if (truthy(b.receipt) && balance > 0) {
       receiptId = insertReceipt(cid, u, {
         entity: entityById(cid, x.entity_id), invoice: x, payer_name: x.customer_name, payer_doc: x.customer_doc, amount: balance, paid_at: paidAt, method,
-        description: `pagamento da Fatura nº ${x.number}`,
+        description: `pagamento da Fatura nº ${x.number}`, unit: x.unit_id ?? null,
       });
     }
     db.prepare("UPDATE invoices SET status = 'paga', paid_at = ?, paid_method = ?, paid_by = ?, paid_receipt_id = ?, updated_at = ? WHERE id = ?").run(paidAt, method, u.id, receiptId, now(), x.id);
@@ -622,7 +649,7 @@ function contabilPendente(cid, finId, movementIds = []) {
  */
 export function reverseBaixa(cid, actor, id, b = {}) {
   const u = issuer(actor);
-  const x = invoiceRow(cid, id);
+  const x = invoiceRow(cid, id, scopeOf(actor, cid));
   const why = txt(b.reason, 500);
   if (why.length < 5) throw new ValidationError('MOTIVO', 'Informe o motivo do estorno (pelo menos 5 letras)');
   if (x.status !== 'paga') throw new ValidationError('SITUACAO', x.status === 'cancelada' ? 'Fatura cancelada não tem baixa para estornar' : 'Só se estorna a baixa de uma fatura paga');
@@ -673,7 +700,7 @@ export function reverseBaixa(cid, actor, id, b = {}) {
 }
 
 // ---------- recibos ----------
-function insertReceipt(cid, u, { entity, invoice = null, payer_name, payer_doc, amount, paid_at, method, description }) {
+function insertReceipt(cid, u, { entity, invoice = null, payer_name, payer_doc, amount, paid_at, method, description, unit = null }) {
   const number = takeNumber(cid, 'receipt', entity.id);
   const data = {
     empresa: entitySnap(entity),
@@ -683,6 +710,7 @@ function insertReceipt(cid, u, { entity, invoice = null, payer_name, payer_doc, 
   const id = Number(db.prepare(`INSERT INTO receipts (company_id, entity_id, number, invoice_id, payer_name, payer_doc, amount_cents, paid_at, method, description, status, html, sha256, created_by, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'emitido', ?, ?, ?, ?)`)
     .run(cid, entity.id, number, invoice?.id || null, payer_name, payer_doc || null, amount, paid_at, method || null, description, html, sha(html), u.id, now()).lastInsertRowid);
+  setUnit('receipts', id, unit);
   audit(cid, who(u), 'faturamento.recibo_emitido', 'receipt', id, { entity_id: entity.id, numero: number, valor_cents: amount, fatura: invoice?.id || null });
   return id;
 }
@@ -696,13 +724,14 @@ export function issueReceipt(cid, actor, b = {}) {
   const amount = money(b.amount, 'Valor');
   if (!amount || amount <= 0) throw new ValidationError('VALOR', 'Informe o valor recebido');
   let id;
+  const sc = scopeOf(actor, cid);
   if (b.invoice_id) {
-    const x = invoiceRow(cid, b.invoice_id);
+    const x = invoiceRow(cid, b.invoice_id, sc);
     if (x.status === 'cancelada') throw new ValidationError('SITUACAO', 'Fatura cancelada não recebe recibo');
     const balance = Math.max(0, x.total_cents - receivedOf(x.id));
     if (amount > balance) throw new ValidationError('VALOR_ACIMA', `O valor passa do saldo da fatura (${brl(balance)})`);
     const description = txt(b.description, 300) || `pagamento ${amount < balance ? 'parcial ' : ''}da Fatura nº ${x.number}`;
-    id = db.transaction(() => insertReceipt(cid, u, { entity: entityById(cid, x.entity_id), invoice: x, payer_name: txt(b.payer_name, 160) || x.customer_name, payer_doc: x.customer_doc, amount, paid_at: paidAt, method, description }))();
+    id = db.transaction(() => insertReceipt(cid, u, { entity: entityById(cid, x.entity_id), invoice: x, payer_name: txt(b.payer_name, 160) || x.customer_name, payer_doc: x.customer_doc, amount, paid_at: paidAt, method, description, unit: x.unit_id ?? null }))();
   } else {
     const e = issuingEntity(cid, b.entity_id);
     const payer = txt(b.payer_name, 160);
@@ -711,20 +740,21 @@ export function issueReceipt(cid, actor, b = {}) {
     if (onlyDigits(b.payer_doc)) { doc = docOf(b.payer_doc); if (!doc) throw new ValidationError('DOCUMENTO', 'CPF ou CNPJ do pagador inválido'); }
     const description = txt(b.description, 300);
     if (!description) throw new ValidationError('DESCRICAO', 'Informe a que se refere o pagamento');
-    id = db.transaction(() => insertReceipt(cid, u, { entity: e, payer_name: payer, payer_doc: doc, amount, paid_at: paidAt, method, description }))();
+    const unit = recordUnitFor(cid, actor, b.unit_id, { creating: true, label: 'o recibo' }); // 072
+    id = db.transaction(() => insertReceipt(cid, u, { entity: e, payer_name: payer, payer_doc: doc, amount, paid_at: paidAt, method, description, unit }))();
   }
   return receiptDetail(cid, actor, id);
 }
 
-function receiptRow(cid, id) {
+function receiptRow(cid, id, scope = null) {
   const r = db.prepare('SELECT r.*, e.razao AS entity_razao, e.fantasia AS entity_fantasia, e.cnpj AS entity_cnpj, i.number AS invoice_number FROM receipts r JOIN legal_entities e ON e.id = r.entity_id LEFT JOIN invoices i ON i.id = r.invoice_id WHERE r.id = ? AND r.company_id = ?').get(Number(id), cid);
-  if (!r) throw notFound('Recibo não encontrado');
+  if (!r || (scope && !unitInScope(scope, receiptUnitId(cid, r)))) throw notFound('Recibo não encontrado');
   return r;
 }
 const receiptOut = (r) => ({ ...r, html: undefined, status_label: RECEIPT_STATUS[r.status], method_label: r.method ? METHODS[r.method] || r.method : null });
 export function receiptDetail(cid, actor, id) {
   viewer(actor);
-  const r = receiptRow(cid, id);
+  const r = receiptRow(cid, id, scopeOf(actor, cid));
   return { ...receiptOut(r), intact: sha(r.html) === r.sha256 };
 }
 
@@ -732,6 +762,8 @@ export function listReceipts(cid, actor, f = {}) {
   viewer(actor);
   const where = ['r.company_id = ?'];
   const args = [cid];
+  const uc = unitClause(scopeOf(actor, cid), RECEIPT_UNIT_SQL('r'));
+  if (uc.sql) { where.push(uc.sql.replace(/^ AND /, '')); args.push(...uc.args); }
   if (f.entity_id) { where.push('r.entity_id = ?'); args.push(Number(f.entity_id)); }
   if (RECEIPT_STATUS[f.status]) { where.push('r.status = ?'); args.push(f.status); }
   if (f.from) { const d = isoDate(f.from); if (d) { where.push('r.paid_at >= ?'); args.push(d); } }
@@ -749,7 +781,7 @@ export function listReceipts(cid, actor, f = {}) {
 /** Cancela o recibo (o número continua dele). Não muda a situação da fatura: se ela já tinha baixa, confira a fatura. */
 export function cancelReceipt(cid, actor, id, reason) {
   const u = issuer(actor);
-  const r = receiptRow(cid, id);
+  const r = receiptRow(cid, id, scopeOf(actor, cid));
   const why = txt(reason, 500);
   if (why.length < 5) throw new ValidationError('MOTIVO', 'Informe o motivo do cancelamento (pelo menos 5 letras)');
   if (r.status === 'cancelado') throw new ValidationError('JA_CANCELADO', 'Este recibo já está cancelado');
@@ -782,7 +814,7 @@ function storeNfFile(file) {
 
 export function registerNf(cid, actor, invoiceId, b = {}, file = null) {
   const u = issuer(actor);
-  const x = invoiceRow(cid, invoiceId);
+  const x = invoiceRow(cid, invoiceId, scopeOf(actor, cid));
   if (x.status === 'cancelada') throw new ValidationError('SITUACAO', 'Fatura cancelada não recebe nota fiscal');
   const number = txt(b.number, 30);
   if (!number) throw new ValidationError('NUMERO', 'Informe o número da nota fiscal');
@@ -802,15 +834,16 @@ export function registerNf(cid, actor, invoiceId, b = {}, file = null) {
   return invoiceDetail(cid, actor, x.id);
 }
 
-function nfRow(cid, nfId) {
+function nfRow(cid, nfId, scope = null) {
   const n = db.prepare('SELECT * FROM invoice_nfs WHERE id = ? AND company_id = ?').get(Number(nfId), cid);
   if (!n) throw notFound('Nota fiscal não encontrada');
+  if (scope) { try { invoiceRow(cid, n.invoice_id, scope); } catch { throw notFound('Nota fiscal não encontrada'); } }
   return n;
 }
 /** Anula um registro feito por engano (não apaga; a nota em si é cancelada na prefeitura). */
 export function voidNf(cid, actor, nfId, reason) {
   const u = issuer(actor);
-  const n = nfRow(cid, nfId);
+  const n = nfRow(cid, nfId, scopeOf(actor, cid));
   const why = txt(reason, 500);
   if (why.length < 5) throw new ValidationError('MOTIVO', 'Informe o motivo (pelo menos 5 letras)');
   if (n.voided_at) throw new ValidationError('JA_ANULADA', 'Este registro já foi anulado');
@@ -820,7 +853,7 @@ export function voidNf(cid, actor, nfId, reason) {
 }
 export function readNfFile(cid, actor, nfId) {
   const u = viewer(actor);
-  const n = nfRow(cid, nfId);
+  const n = nfRow(cid, nfId, scopeOf(actor, cid));
   if (!n.file) throw notFound('Este registro não tem arquivo');
   const full = path.join(DIR, path.basename(n.file));
   if (!fs.existsSync(full)) throw notFound('Arquivo não encontrado');
@@ -831,7 +864,7 @@ export function readNfFile(cid, actor, nfId) {
 // ---------- páginas para imprimir ----------
 export function invoicePrintPage(cid, actor, id) {
   const u = viewer(actor);
-  const x = invoiceRow(cid, id);
+  const x = invoiceRow(cid, id, scopeOf(actor, cid));
   const d = decorate(x);
   audit(cid, who(u), 'faturamento.fatura_impressa', 'invoice', x.id, { numero: x.number });
   const warn = x.status === 'cancelada' ? `CANCELADA — ${esc(x.cancel_reason || '')}` : x.status === 'paga' ? `PAGA em ${esc(brDate(x.paid_at))}` : d.overdue ? 'VENCIDA' : 'A RECEBER';
@@ -839,7 +872,7 @@ export function invoicePrintPage(cid, actor, id) {
 }
 export function receiptPrintPage(cid, actor, id) {
   const u = viewer(actor);
-  const r = receiptRow(cid, id);
+  const r = receiptRow(cid, id, scopeOf(actor, cid));
   audit(cid, who(u), 'faturamento.recibo_impresso', 'receipt', r.id, { numero: r.number });
   const warn = r.status === 'cancelado' ? `<span class="ft-warn">CANCELADO — ${esc(r.cancel_reason || '')}</span>` : '';
   return page('recibo', r, { banner: `<div class="ft-bar"><button onclick="print()">🖨️ Imprimir / salvar PDF</button><span>Recibo nº ${esc(r.number)}</span>${warn}</div>` });
@@ -914,7 +947,7 @@ const notConfigured = (code, msg) => Object.assign(new ValidationError(code, msg
  */
 export async function sendInvoice(cid, actor, id, b = {}, opts = {}) {
   const u = issuer(actor);
-  const x = invoiceRow(cid, id);
+  const x = invoiceRow(cid, id, scopeOf(actor, cid));
   if (x.status === 'cancelada') throw new ValidationError('SITUACAO', 'Fatura cancelada não é enviada ao cliente');
   const channel = b.channel === 'email' ? 'email' : b.channel === 'whatsapp' ? 'whatsapp' : null;
   if (!channel) throw new ValidationError('CANAL', 'Escolha WhatsApp ou e-mail');
@@ -960,7 +993,7 @@ export async function sendInvoice(cid, actor, id, b = {}, opts = {}) {
 /** Revoga os links ativos da fatura (ex.: mandou para o número errado). */
 export function revokeLinks(cid, actor, id) {
   const u = issuer(actor);
-  const x = invoiceRow(cid, id);
+  const x = invoiceRow(cid, id, scopeOf(actor, cid));
   const n = db.prepare('UPDATE invoice_links SET revoked_at = ? WHERE invoice_id = ? AND company_id = ? AND revoked_at IS NULL AND expires_at > ?').run(now(), x.id, cid, now()).changes;
   audit(cid, who(u), 'faturamento.links_revogados', 'invoice', x.id, { numero: x.number, links: n });
   return { revoked: n, invoice: invoiceDetail(cid, actor, x.id) };
@@ -982,17 +1015,19 @@ export function linkPage(token) {
 }
 
 // ---------- resumo ----------
-function totals(cid, entityId = null) {
+function totals(cid, entityId = null, scope = null) {
   const t = today();
   const month = t.slice(0, 7);
-  const ent = entityId ? ' AND i.entity_id = ?' : '';
-  const a = entityId ? [entityId] : [];
+  const ui = unitClause(scope, INVOICE_UNIT_SQL('i'));
+  const ur = unitClause(scope, RECEIPT_UNIT_SQL('r'));
+  const ent = `${entityId ? ' AND i.entity_id = ?' : ''}${ui.sql}`;
+  const a = [...(entityId ? [entityId] : []), ...ui.args];
   const open = db.prepare(`SELECT i.total_cents - COALESCE((SELECT SUM(r.amount_cents) FROM receipts r WHERE r.invoice_id = i.id AND r.status = 'emitido'), 0) AS saldo, i.due_date
     FROM invoices i WHERE i.company_id = ? AND i.status = 'emitida'${ent}`).all(cid, ...a);
   const late = open.filter((x) => x.due_date < t);
   const sum = (l) => l.reduce((s, x) => s + Math.max(0, x.saldo), 0);
   const issued = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(total_cents), 0) AS s FROM invoices i WHERE i.company_id = ? AND i.status <> 'cancelada' AND substr(i.issue_date, 1, 7) = ?${ent}`).get(cid, month, ...a);
-  const rec = db.prepare(`SELECT COALESCE(SUM(r.amount_cents), 0) AS s FROM receipts r WHERE r.company_id = ? AND r.status = 'emitido' AND substr(r.paid_at, 1, 7) = ?${entityId ? ' AND r.entity_id = ?' : ''}`).get(cid, month, ...a).s;
+  const rec = db.prepare(`SELECT COALESCE(SUM(r.amount_cents), 0) AS s FROM receipts r WHERE r.company_id = ? AND r.status = 'emitido' AND substr(r.paid_at, 1, 7) = ?${entityId ? ' AND r.entity_id = ?' : ''}${ur.sql}`).get(cid, month, ...(entityId ? [entityId] : []), ...ur.args).s;
   // fatura com baixa no mês sem recibo cobrindo tudo: conta a parte sem recibo
   const paidNoReceipt = db.prepare(`SELECT COALESCE(SUM(MAX(0, i.total_cents - COALESCE((SELECT SUM(r.amount_cents) FROM receipts r WHERE r.invoice_id = i.id AND r.status = 'emitido'), 0))), 0) AS s
     FROM invoices i WHERE i.company_id = ? AND i.status = 'paga' AND substr(i.paid_at, 1, 7) = ?${ent}`).get(cid, month, ...a).s;
@@ -1005,7 +1040,8 @@ function totals(cid, entityId = null) {
 }
 export function summary(cid, actor) {
   viewer(actor);
-  return { ...totals(cid), por_empresa: listEntities(cid, { all: true }).map((e) => ({ entity_id: e.id, razao: e.razao, fantasia: e.fantasia, cnpj: e.cnpj, ...totals(cid, e.id) })) };
+  const sc = scopeOf(actor, cid); // restrito: só as faturas e recibos das suas unidades (072)
+  return { ...totals(cid, null, sc), por_empresa: listEntities(cid, { all: true }).map((e) => ({ entity_id: e.id, razao: e.razao, fantasia: e.fantasia, cnpj: e.cnpj, ...totals(cid, e.id, sc) })) };
 }
 /** Resumo para o Painel do gestor (sem checagem de ator: quem chama já checou o painel). */
 export function companySummary(cid) {
@@ -1030,6 +1066,7 @@ export function meta(cid, actor) {
     entities: listEntities(cid).map((e) => ({ id: e.id, razao: e.razao, fantasia: e.fantasia, cnpj: e.cnpj, is_default: e.is_default })),
     can_emit: can(actor, 'faturamento.emitir'), is_admin: isAdmin(u), today: today(),
     can_fin: can(actor, 'financeiro.editar'), email_ok: mailConfigured(), link_days: LINK_DAYS,
+    units: selectableUnits(cid, actor), restricted: !!scopeOf(actor, cid),
   };
 }
 

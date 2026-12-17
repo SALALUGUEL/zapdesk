@@ -63,6 +63,7 @@ import { manutencaoRouter } from './frota/ordens.js';
 import { sinistrosRouter } from './frota/sinistros.js';
 import { combustivelRouter } from './frota/combustivel.js';
 import { logisticaRouter } from './frota/logistica.js';
+import { assistenciaRouter, setNotifier as setAssistNotifier, startAssistencia } from './frota/assistencia.js'; // 073: Assistência 24h
 import { comprasRouter } from './compras.js';
 import * as rh from './rh.js';
 import { juridicoRouter } from './juridico.js';
@@ -75,6 +76,7 @@ import { qualidadeRouter } from './qualidade.js';
 import { patrimonioRouter } from './patrimonio.js';
 import { marketingRouter } from './marketing.js';
 import { alcadasRouter } from './alcadas.js';
+import { diretoriaRouter } from './diretoria.js';
 import { licenciamentoRouter } from './licenciamento.js';
 import { integracoesRouter, setProbe as setIntegrationProbe, logIntegration } from './integracoes.js';
 import { loginSecondFactor } from './core/twofa.js';
@@ -935,6 +937,7 @@ app.use('/api/manutencao', manutencaoRouter({ auth }));
 app.use('/api/sinistros', sinistrosRouter({ auth }));
 app.use('/api/combustivel', combustivelRouter({ auth }));
 app.use('/api/logistica', logisticaRouter({ auth }));
+app.use('/api/assistencia', assistenciaRouter({ auth })); // Assistência 24h (Frota › 🆘)
 app.use('/api/compras', comprasRouter({ auth }));
 app.use('/api/rh', rh.rhRouter({ auth }));
 app.use('/api/juridico', juridicoRouter({ auth }));
@@ -952,7 +955,10 @@ app.use('/api/licenciamento', licenciamentoRouter({ auth }));
 app.use('/api/patrimonio', patrimonioRouter({ auth }));
 app.use('/api/marketing', marketingRouter({ auth }));
 app.use('/api/alcadas', alcadasRouter({ auth }));
+app.use('/api/diretoria', diretoriaRouter({ auth })); // Painel da diretoria (indicadores consolidados, só leitura)
 setTaskNotifier((ids, payload) => push.notifyUsers(ids, payload));
+setAssistNotifier((ids, payload) => push.notifyUsers(ids, payload)); // Assistência 24h: chamado novo, plantão e prazo estourado
+startAssistencia();
 /** Manda um arquivo (boleto, nota) no WhatsApp e registra na conversa. */
 const sendFileWa = (author) => async (jid, buffer, mime, name) => {
   const ext = mime === 'application/pdf' ? 'pdf' : mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
@@ -1434,6 +1440,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/caixa.js"', `src="/caixa.js?v=${BUILD}"`)
   .replace('src="/manutencao.js"', `src="/manutencao.js?v=${BUILD}"`)
   .replace('src="/sinistros.js"', `src="/sinistros.js?v=${BUILD}"`)
+  .replace('src="/assistencia.js"', `src="/assistencia.js?v=${BUILD}"`)
   .replace('src="/combustivel.js"', `src="/combustivel.js?v=${BUILD}"`)
   .replace('src="/compras.js"', `src="/compras.js?v=${BUILD}"`)
   .replace('src="/rh.js"', `src="/rh.js?v=${BUILD}"`)

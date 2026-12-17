@@ -141,3 +141,74 @@ export function vehicleUnitFor(companyId, actor, raw, { creating = false } = {})
   if (!db.prepare('SELECT 1 FROM units WHERE id = ? AND company_id = ? AND active = 1').get(id, Number(companyId))) throw fail('UNIDADE_INVALIDA', 'Unidade não encontrada', 400);
   return id;
 }
+
+// ---------------------------------------------------------------------------
+// Escopo por unidade nos módulos que NÃO são do carro (migração 072 em src/unidades.js):
+// contas e caixa, cobranças/pagamentos do Financeiro, faturas e recibos, colaboradores do RH,
+// locais de estoque e requisições de compra. Mesma regra: escopo null = vê tudo e nada muda;
+// restrito vê só o que é das suas unidades; registro sem unidade não aparece para ele.
+// Documentação: docs/EMPRESAS.md (seção "Unidades e escopo").
+// ---------------------------------------------------------------------------
+
+/** A unidade está no escopo? (escopo null = sim; registro sem unidade = não, para o restrito) */
+export function unitInScope(scope, unitId) {
+  if (!scope) return true;
+  return unitId != null && scope.includes(Number(unitId));
+}
+
+/** Erro 404 se a unidade do registro estiver fora do escopo (não revela que existe). */
+export function assertUnitInScope(scope, unitId) {
+  if (!unitInScope(scope, unitId)) throw notFound();
+}
+
+/**
+ * Trecho SQL para filtrar listagens pela unidade (`expr` = coluna ou expressão da unidade do registro).
+ * Escopo null devolve trecho vazio (a consulta fica exatamente como antes).
+ */
+export function unitClause(scope, expr) {
+  if (!scope) return { sql: '', args: [] };
+  if (!scope.length) return { sql: ' AND 0', args: [] };
+  return { sql: ` AND ${expr} IN (${scope.map(() => '?').join(',')})`, args: [...scope] };
+}
+
+/** Unidade do carro pela placa (ou null). */
+export const unitOfPlate = (companyId, plate) => {
+  const id = vehicleIdByPlate(companyId, plate);
+  return id ? db.prepare('SELECT unit_id FROM fleet_vehicles WHERE id = ?').pluck().get(id) ?? null : null;
+};
+
+/** Unidades que o ator pode escolher num cadastro: as dele (restrito) ou todas as ativas. */
+export function selectableUnits(companyId, actor) {
+  const scope = scopeOf(actor, companyId);
+  if (scope && !scope.length) return [];
+  return db.prepare(`SELECT id, name, code FROM units WHERE company_id = ? AND active = 1 ${scope ? `AND id IN (${scope.map(() => '?').join(',')})` : ''} ORDER BY name`)
+    .all(Number(companyId), ...(scope || []));
+}
+
+/**
+ * Valida a unidade escolhida para um registro (conta, cobrança, fatura, recibo, colaborador, local, requisição).
+ * `inherit`: unidade herdada de algo ligado (carro da placa, local de estoque, fatura), usada quando nada foi informado.
+ * Restrito: só uma das suas unidades; no cadastro, com uma unidade só, ela é usada; sem unidade → 400; outra → 403.
+ * Demais: qualquer unidade ativa ou nenhuma (null). Devolve undefined quando nada precisa mudar.
+ */
+export function recordUnitFor(companyId, actor, raw, { creating = false, inherit = null, label = 'o registro' } = {}) {
+  if (!hasScopeTables()) return undefined;
+  const scope = scopeOf(actor, companyId);
+  const given = raw !== undefined;
+  const id = raw === '' || raw == null ? null : Number(raw);
+  if (given && id !== null && !(Number.isInteger(id) && id > 0)) throw fail('UNIDADE_INVALIDA', 'Unidade inválida', 400);
+  const eff = given ? id : (inherit ?? null);
+  if (scope) {
+    if (!given && !creating) return undefined;
+    if (eff == null) {
+      if (creating && scope.length === 1) return scope[0];
+      throw fail('UNIDADE_OBRIGATORIA', scope.length ? `Escolha uma das suas unidades para ${label}` : 'Você ainda não está em nenhuma unidade: peça ao gestor', 400);
+    }
+    if (!scope.includes(eff)) throw outOfScope('Escolha uma das suas unidades');
+    return eff;
+  }
+  if (!given) return creating && inherit != null ? inherit : undefined;
+  if (id == null) return null;
+  if (!db.prepare('SELECT 1 FROM units WHERE id = ? AND company_id = ? AND active = 1').get(id, Number(companyId))) throw fail('UNIDADE_INVALIDA', 'Unidade não encontrada', 400);
+  return id;
+}

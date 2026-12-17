@@ -11,6 +11,12 @@
   const sign = (c) => `<span class="${c < 0 ? 'cx-neg' : 'cx-pos'}">${brl(c)}</span>`;
   const accOpts = (cur, empty) => (empty ? `<option value="">${esc(empty)}</option>` : '') + cx.accounts.map((a) => `<option value="${a.id}"${Number(cur) === a.id ? ' selected' : ''}>${esc(a.name)}</option>`).join('');
   const catOpts = (cur, kind) => `<option value="">— sem categoria —</option>${['receita', 'despesa'].filter((k) => !kind || k === kind).map((k) => `<optgroup label="${k === 'receita' ? 'Receitas' : 'Despesas'}">${cx.cats.filter((c) => c.kind === k).map((c) => `<option value="${c.id}"${Number(cur) === c.id ? ' selected' : ''}>${esc(c.label)}</option>`).join('')}</optgroup>`).join('')}`;
+  // Unidade da conta (072): quem é restrito às suas unidades só escolhe entre as dele (com uma só, ela vem marcada).
+  const unitField = (cur) => {
+    const us = cx.meta?.units || [];
+    if (!us.length && !cx.meta?.restricted) return '';
+    return `<label>Unidade <select name="unit_id">${cx.meta.restricted ? '' : '<option value="">— sem unidade —</option>'}${us.map((u) => `<option value="${u.id}"${Number(cur) === u.id ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}</select></label>`;
+  };
   const entOpts = (cur, empty) => `<option value="">${esc(empty)}</option>${(cx.meta?.entities || []).map((e) => `<option value="${e.id}"${Number(cur) === e.id ? ' selected' : ''}>${esc(e.fantasia || e.razao)}</option>`).join('')}`;
 
   async function ensure() {
@@ -44,7 +50,7 @@
       <div id="cxForm"></div>
       <div class="table-wrap"><table class="table com-table" id="cxAccTable">
         <tr><th>Conta</th><th>Tipo</th><th>CNPJ</th><th>Banco · agência · conta</th><th>Saldo hoje</th><th></th></tr>
-        ${cx.accounts.map((a) => `<tr data-acc="${a.id}"><td><b>${esc(a.name)}</b>${a.extrato_pendente ? `<br><small class="muted">🔄 ${a.extrato_pendente} no extrato a conciliar</small>` : ''}</td><td>${esc(a.type_label)}</td><td>${esc(a.entity_name || '—')}</td>
+        ${cx.accounts.map((a) => `<tr data-acc="${a.id}"><td><b>${esc(a.name)}</b>${a.extrato_pendente ? `<br><small class="muted">🔄 ${a.extrato_pendente} no extrato a conciliar</small>` : ''}</td><td>${esc(a.type_label)}${a.unit_name ? `<br><small class="muted">📍 ${esc(a.unit_name)}</small>` : ''}</td><td>${esc(a.entity_name || '—')}</td>
           <td>${esc([a.bank, a.agency, a.number].filter(Boolean).join(' · ') || '—')}</td><td>${sign(a.balance_cents)}${a.balance_all_cents !== a.balance_cents ? `<br><small class="muted">com futuras: ${brl(a.balance_all_cents)}</small>` : ''}</td>
           <td class="row"><button class="btn small" data-cx="ver" title="Ver movimentações">📜</button>${canEdit() ? ' <button class="btn small" data-cx="edit-conta" title="Editar conta">✏️</button>' : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nenhuma conta cadastrada. Cadastre as contas bancárias, o caixa da loja e as aplicações com o saldo inicial.</td></tr>'}
       </table></div>
@@ -87,6 +93,7 @@
       <label>Nome <input name="name" required maxlength="80" value="${esc(a.name || '')}" placeholder="Ex.: Banco X — movimento" /></label>
       <label>Tipo <select name="type">${Object.entries(cx.meta.account_types).map(([k, v]) => `<option value="${k}"${a.type === k ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
       <label>CNPJ do grupo <select name="entity_id">${entOpts(a.entity_id, '— não informado —')}</select></label>
+      ${unitField(a.unit_id)}
       <label>Banco <input name="bank" maxlength="60" value="${esc(a.bank || '')}" /></label>
       <label>Agência <input name="agency" maxlength="60" value="${esc(a.agency || '')}" /></label>
       <label>Conta <input name="number" maxlength="60" value="${esc(a.number || '')}" /></label>

@@ -26,6 +26,11 @@
 //  - Nota de 1 a 5 em prazo, qualidade, preço e atendimento, dada por uma pessoa ao receber o pedido de compra
 //    (recebimento parcial ou total) ou ao concluir a OS de manutenção (oficina). Uma avaliação válida por
 //    pedido/OS; errou, ANULA com motivo (fica guardada) e avalia de novo. Média e histórico por fornecedor.
+//  UNIDADE (072): funcionário "restrito às suas unidades" só vê e movimenta os LOCAIS de estoque das suas
+//    unidades (stock_locations.unit_id; local sem unidade não aparece), o saldo e as movimentações desses locais
+//    e as REQUISIÇÕES/PEDIDOS das suas unidades (purchases.unit_id; sem ela, vale a unidade do local de entrega).
+//    O cadastro de itens é da empresa toda (o restrito vê o item, com o saldo só dos locais dele); o estoque
+//    mínimo e o alerta de mínimo continuam somando todos os locais. Regra em src/core/escopo.js.
 // Documentação: docs/COMPRAS-ESTOQUE.md
 // ---------------------------------------------------------------------------
 import express from 'express';
@@ -44,6 +49,7 @@ import { createEntry, docOf } from './financeiro.js'; // contas a pagar (035)
 import './empresas.js';                     // unidades (042)
 import './frota/ordens.js';                 // ordens de serviço (047)
 import { checkAlcada, registrarReprovacao } from './alcadas.js'; // 067: alçadas de aprovação (sem regra = como antes)
+import { scopeOf, unitInScope, unitClause, recordUnitFor, selectableUnits, vehicleInScope, keepInScope } from './core/escopo.js'; // 072
 
 migration('049_compras_estoque', (d) => {
   d.exec(`
@@ -284,9 +290,10 @@ function receiver(a) {
 const who = (u) => ({ type: 'user', id: u.id });
 
 // ========================================================================== ESTOQUE
-function locationOf(cid, id, { active = true } = {}) {
+const sc = (actor, cid) => scopeOf(actor, cid);
+function locationOf(cid, id, { active = true, scope = null } = {}) {
   const l = db.prepare('SELECT * FROM stock_locations WHERE id = ? AND company_id = ?').get(Number(id), cid);
-  if (!l) throw fail('LOCAL_INVALIDO', 'Escolha um local de estoque', 404);
+  if (!l || !unitInScope(scope, l.unit_id)) throw fail('LOCAL_INVALIDO', 'Escolha um local de estoque', 404);
   if (active && l.archived_at) throw fail('LOCAL_INVALIDO', `O local "${l.name}" está desativado`);
   return l;
 }
@@ -301,9 +308,10 @@ const totalOf = (itemId) => db.prepare('SELECT COALESCE(SUM(qty_milli), 0) FROM 
 // ---------- locais ----------
 export function listLocations(cid, actor, { all = false } = {}) {
   stockViewer(actor);
+  const uc = unitClause(sc(actor, cid), 'l.unit_id');
   return db.prepare(`SELECT l.*, un.name AS unit_name, (SELECT COUNT(*) FROM stock_balances b WHERE b.location_id = l.id AND b.qty_milli <> 0) AS items
     FROM stock_locations l LEFT JOIN units un ON un.id = l.unit_id AND un.company_id = l.company_id
-    WHERE l.company_id = ? ${all ? '' : 'AND l.archived_at IS NULL'} ORDER BY l.archived_at IS NOT NULL, l.name`).all(cid);
+    WHERE l.company_id = ? ${all ? '' : 'AND l.archived_at IS NULL'}${uc.sql} ORDER BY l.archived_at IS NOT NULL, l.name`).all(cid, ...uc.args);
 }
 function unitOrNull(cid, v) {
   if (v === '' || v == null) return null;
@@ -317,21 +325,22 @@ export function createLocation(cid, actor, b = {}) {
   if (!name) throw fail('SEM_NOME', 'Dê um nome ao local (ex.: Almoxarifado da matriz)');
   if (db.prepare('SELECT 1 FROM stock_locations WHERE company_id = ? AND name = ? AND archived_at IS NULL').get(cid, name)) throw fail('LOCAL_REPETIDO', 'Já existe um local com esse nome');
   const t = now();
+  const unit = sc(actor, cid) ? recordUnitFor(cid, actor, b.unit_id, { creating: true, label: 'o local' }) : unitOrNull(cid, b.unit_id); // 072
   const id = Number(db.prepare('INSERT INTO stock_locations (company_id, name, unit_id, notes, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(cid, name, unitOrNull(cid, b.unit_id), longTxt(b.notes, 500), u.id, t, t).lastInsertRowid);
+    .run(cid, name, unit, longTxt(b.notes, 500), u.id, t, t).lastInsertRowid);
   audit(cid, who(u), 'estoque.local_criado', 'stock_location', id, { name });
   return locationOf(cid, id);
 }
 export function updateLocation(cid, actor, id, b = {}) {
   const u = stockMover(actor);
-  const l = locationOf(cid, id, { active: false });
+  const l = locationOf(cid, id, { active: false, scope: sc(actor, cid) });
   const set = {};
   if (b.name !== undefined) {
     const name = txt(b.name, 100); if (!name) throw fail('SEM_NOME', 'Dê um nome ao local');
     if (db.prepare('SELECT 1 FROM stock_locations WHERE company_id = ? AND name = ? AND archived_at IS NULL AND id <> ?').get(cid, name, l.id)) throw fail('LOCAL_REPETIDO', 'Já existe um local com esse nome');
     set.name = name;
   }
-  if (b.unit_id !== undefined) set.unit_id = unitOrNull(cid, b.unit_id);
+  if (b.unit_id !== undefined) set.unit_id = sc(actor, cid) ? recordUnitFor(cid, actor, b.unit_id, { label: 'o local' }) : unitOrNull(cid, b.unit_id);
   if (b.notes !== undefined) set.notes = longTxt(b.notes, 500);
   const keys = Object.keys(set);
   if (keys.length) db.prepare(`UPDATE stock_locations SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...Object.values(set), now(), l.id);
@@ -341,7 +350,7 @@ export function updateLocation(cid, actor, id, b = {}) {
 /** Desativar (não apaga). Só sem saldo no local. Reativar: archived=false. */
 export function archiveLocation(cid, actor, id, archived = true) {
   const u = stockMover(actor);
-  const l = locationOf(cid, id, { active: false });
+  const l = locationOf(cid, id, { active: false, scope: sc(actor, cid) });
   if (archived && db.prepare('SELECT 1 FROM stock_balances WHERE location_id = ? AND qty_milli <> 0').get(l.id)) throw fail('LOCAL_COM_SALDO', 'Este local ainda tem itens com saldo: transfira antes de desativar', 409);
   db.prepare('UPDATE stock_locations SET archived_at = ?, archived_by = ?, updated_at = ? WHERE id = ?').run(archived ? now() : null, archived ? u.id : null, now(), l.id);
   audit(cid, who(u), archived ? 'estoque.local_desativado' : 'estoque.local_reativado', 'stock_location', l.id, null);
@@ -351,39 +360,47 @@ export function archiveLocation(cid, actor, id, archived = true) {
 // ---------- itens ----------
 const ITEM_SELECT = `SELECT i.*, l.name AS location_name, COALESCE((SELECT SUM(b.qty_milli) FROM stock_balances b WHERE b.item_id = i.id), 0) AS qty_milli
   FROM stock_items i LEFT JOIN stock_locations l ON l.id = i.location_id`;
+/** Restrito (072): qty_milli = saldo só dos locais das unidades dele; total_milli = de todos (o mínimo é da empresa). */
+const visibleLocSql = (scope) => (scope.length ? `AND b.location_id IN (SELECT id FROM stock_locations WHERE unit_id IN (${scope.map((x) => Number(x)).join(',')}))` : 'AND 0');
+const itemSelect = (scope) => (!scope ? ITEM_SELECT
+  : `SELECT i.*, l.name AS location_name, COALESCE((SELECT SUM(b.qty_milli) FROM stock_balances b WHERE b.item_id = i.id ${visibleLocSql(scope)}), 0) AS qty_milli,
+    COALESCE((SELECT SUM(b.qty_milli) FROM stock_balances b WHERE b.item_id = i.id), 0) AS total_milli
+  FROM stock_items i LEFT JOIN stock_locations l ON l.id = i.location_id`);
 const decorateItem = (i) => ({
   ...i, qty: i.qty_milli / 1000, min: i.min_milli / 1000, category_label: CATEGORIES[i.category] || i.category, unit_label: UNITS[i.unit] || i.unit,
-  value_cents: lineTotal(Math.max(0, i.qty_milli), i.avg_cost_cents), below_min: !i.archived_at && i.min_milli > 0 && i.qty_milli < i.min_milli,
+  value_cents: lineTotal(Math.max(0, i.qty_milli), i.avg_cost_cents), below_min: !i.archived_at && i.min_milli > 0 && (i.total_milli ?? i.qty_milli) < i.min_milli,
 });
 
 export function listItems(cid, actor, { q = '', category = '', location_id = '', alerta = '', arquivados = '' } = {}) {
   stockViewer(actor);
+  const scope = sc(actor, cid);
   const where = ['i.company_id = ?']; const args = [cid];
   if (!truthy(arquivados)) where.push('i.archived_at IS NULL');
   if (CATEGORIES[category]) { where.push('i.category = ?'); args.push(category); }
+  if (location_id && scope) locationOf(cid, location_id, { active: false, scope });
   if (location_id) { where.push('EXISTS (SELECT 1 FROM stock_balances b WHERE b.item_id = i.id AND b.location_id = ? AND b.qty_milli <> 0)'); args.push(Number(location_id)); }
   const s = txt(q, 80);
   if (s) { where.push('(i.code LIKE ? OR i.description LIKE ?)'); args.push(`%${s}%`, `%${s}%`); }
-  let list = db.prepare(`${ITEM_SELECT} WHERE ${where.join(' AND ')} ORDER BY i.description LIMIT 2000`).all(...args).map(decorateItem);
+  let list = db.prepare(`${itemSelect(scope)} WHERE ${where.join(' AND ')} ORDER BY i.description LIMIT 2000`).all(...args).map(decorateItem);
   if (truthy(alerta)) list = list.filter((i) => i.below_min);
   return list;
 }
 
-function itemData(cid, b, cur = {}) {
+function itemData(cid, b, cur = {}, scope = null) {
   const v = {};
   if (b.code !== undefined || !cur.id) { const c = txt(b.code, 40); if (!c) throw fail('SEM_CODIGO', 'Informe o código do item'); v.code = c.toUpperCase(); }
   if (b.description !== undefined || !cur.id) { const d = txt(b.description, 200); if (!d) throw fail('SEM_DESCRICAO', 'Descreva o item'); v.description = d; }
   if (b.unit !== undefined || !cur.id) v.unit = UNITS[b.unit] ? b.unit : (cur.unit || 'un');
   if (b.category !== undefined || !cur.id) { if (b.category && !CATEGORIES[b.category]) throw fail('CATEGORIA_INVALIDA', 'Categoria inválida'); v.category = b.category || cur.category || 'peca'; }
   if (b.min !== undefined || b.min_qty !== undefined) v.min_milli = parseQty(b.min ?? b.min_qty, 'Estoque mínimo', { allowZero: true, fallback: 0 });
-  if (b.location_id !== undefined) v.location_id = b.location_id === '' || b.location_id == null ? null : locationOf(cid, b.location_id).id;
+  if (b.location_id !== undefined) v.location_id = b.location_id === '' || b.location_id == null ? null : locationOf(cid, b.location_id, { scope }).id;
   if (b.notes !== undefined) v.notes = longTxt(b.notes, 1000);
   if (v.code && db.prepare('SELECT 1 FROM stock_items WHERE company_id = ? AND code = ? AND id <> ?').get(cid, v.code, cur.id || 0)) throw fail('CODIGO_REPETIDO', `Já existe um item com o código ${v.code}`);
   return v;
 }
 export function createItem(cid, actor, b = {}) {
   const u = stockMover(actor);
-  const v = itemData(cid, b);
+  const v = itemData(cid, b, {}, sc(actor, cid));
   const t = now();
   const id = Number(db.prepare(`INSERT INTO stock_items (company_id, code, description, unit, category, min_milli, location_id, notes, created_by, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(cid, v.code, v.description, v.unit, v.category, v.min_milli ?? 0, v.location_id ?? null, v.notes ?? null, u.id, t, t).lastInsertRowid);
@@ -393,7 +410,7 @@ export function createItem(cid, actor, b = {}) {
 export function updateItem(cid, actor, id, b = {}) {
   const u = stockMover(actor);
   const cur = itemOf(cid, id);
-  const v = itemData(cid, b, cur);
+  const v = itemData(cid, b, cur, sc(actor, cid));
   const keys = Object.keys(v);
   if (keys.length) db.prepare(`UPDATE stock_items SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...Object.values(v), now(), cur.id);
   audit(cid, who(u), 'estoque.item_editado', 'stock_item', cur.id, { campos: keys });
@@ -410,10 +427,12 @@ export function archiveItem(cid, actor, id, archived = true) {
 }
 export function itemDetail(cid, actor, id) {
   stockViewer(actor);
+  const scope = sc(actor, cid);
   const cur = itemOf(cid, id);
-  const i = decorateItem(db.prepare(`${ITEM_SELECT} WHERE i.id = ?`).get(cur.id));
+  const i = decorateItem(db.prepare(`${itemSelect(scope)} WHERE i.id = ?`).get(cur.id));
+  const ub = unitClause(scope, 'l.unit_id');
   const balances = db.prepare(`SELECT b.location_id, b.qty_milli, l.name AS location_name, l.archived_at FROM stock_balances b JOIN stock_locations l ON l.id = b.location_id
-    WHERE b.item_id = ? AND (b.qty_milli <> 0 OR l.archived_at IS NULL) ORDER BY l.name`).all(cur.id).map((x) => ({ ...x, qty: x.qty_milli / 1000 }));
+    WHERE b.item_id = ? AND (b.qty_milli <> 0 OR l.archived_at IS NULL)${ub.sql} ORDER BY l.name`).all(cur.id, ...ub.args).map((x) => ({ ...x, qty: x.qty_milli / 1000 }));
   const movements = listMovements(cid, actor, { item_id: cur.id, limit: 100 });
   return { ...i, balances, movements, can_move: can(actor, 'estoque.movimentar'), can_adjust: can(actor, 'estoque.ajustar') };
 }
@@ -473,14 +492,14 @@ function supplierOf(cid, b) {
   if (raw && !docOf(raw)) throw fail('DOC_INVALIDO', 'CNPJ/CPF do fornecedor inválido');
   return { supplier_id: null, supplier_name: name, supplier_doc: raw || null };
 }
-const movLocation = (cid, item, v) => locationOf(cid, v || item.location_id || (() => { throw fail('LOCAL_INVALIDO', 'Escolha o local de estoque'); })());
+const movLocation = (cid, item, v, scope = null) => locationOf(cid, v || item.location_id || (() => { throw fail('LOCAL_INVALIDO', 'Escolha o local de estoque'); })(), { scope });
 
 /** Entrada avulsa (compra sem pedido, doação, sobra). Recalcula o custo médio. */
 export function entry(cid, actor, b = {}) {
   const u = stockMover(actor);
   const item = itemOf(cid, b.item_id);
   if (item.archived_at) throw fail('ITEM_ARQUIVADO', 'Item arquivado: reative antes de movimentar');
-  const loc = movLocation(cid, item, b.location_id);
+  const loc = movLocation(cid, item, b.location_id, sc(actor, cid));
   const qty = parseQty(b.qty);
   const cost = parseCents(b.unit_cost, 'Custo unitário');
   if (cost == null) throw fail('VALOR_INVALIDO', 'Informe o custo unitário da entrada');
@@ -492,9 +511,9 @@ export function entry(cid, actor, b = {}) {
   return movementOf(cid, id);
 }
 
-function workOrderOf(cid, id) {
+function workOrderOf(cid, id, scope = null) {
   const w = db.prepare('SELECT id, number, status, vehicle_id, plate FROM fleet_work_orders WHERE id = ? AND company_id = ?').get(Number(id), cid);
-  if (!w) throw fail('OS_INVALIDA', 'Ordem de serviço não encontrada', 404);
+  if (!w || !vehicleInScope(cid, scope, w.vehicle_id)) throw fail('OS_INVALIDA', 'Ordem de serviço não encontrada', 404);
   return w;
 }
 const osCode = (n) => `OS-${String(n).padStart(5, '0')}`;
@@ -507,18 +526,19 @@ export function exit(cid, actor, b = {}) {
   const u = stockMover(actor);
   const item = itemOf(cid, b.item_id);
   if (item.archived_at) throw fail('ITEM_ARQUIVADO', 'Item arquivado: reative antes de movimentar');
-  const loc = movLocation(cid, item, b.location_id);
+  const scope = sc(actor, cid);
+  const loc = movLocation(cid, item, b.location_id, scope);
   const qty = parseQty(b.qty);
   const negative = negativeAuth(actor, b);
   let wo = null; let vehicle = null;
   if (b.work_order_id) {
     requirePerm(actor, 'manutencao.editar', 'Sem permissão: lançar peça numa ordem de serviço (precisa de "Manutenção (OS)")');
-    wo = workOrderOf(cid, b.work_order_id);
+    wo = workOrderOf(cid, b.work_order_id, scope);
     if (!['aberta', 'orcamento', 'aprovada', 'em_execucao'].includes(wo.status)) throw fail('SITUACAO_INVALIDA', 'A OS já foi concluída ou cancelada: não recebe mais peças', 409);
     vehicle = { id: wo.vehicle_id, plate: wo.plate };
   } else if (b.vehicle_id) {
     const v = db.prepare('SELECT id, plate FROM fleet_vehicles WHERE id = ? AND company_id = ?').get(Number(b.vehicle_id), cid);
-    if (!v) throw fail('VEICULO_INVALIDO', 'Veículo não encontrado na frota', 404);
+    if (!v || !vehicleInScope(cid, scope, v.id)) throw fail('VEICULO_INVALIDO', 'Veículo não encontrado na frota', 404);
     vehicle = v;
   }
   const reason = longTxt(b.reason, 500);
@@ -540,8 +560,9 @@ export function exit(cid, actor, b = {}) {
 /** Devolução ao estoque de uma saída (peça não usada / lançada errado), ao mesmo custo; desconta do carro. */
 export function giveBack(cid, actor, b = {}) {
   const u = stockMover(actor);
+  const scope = sc(actor, cid);
   const orig = db.prepare("SELECT * FROM stock_movements WHERE id = ? AND company_id = ? AND kind = 'saida'").get(Number(b.movement_id), cid);
-  if (!orig) throw fail('MOVIMENTO_INVALIDO', 'Escolha a saída que está sendo devolvida', 404);
+  if (!orig || (scope && !unitInScope(scope, db.prepare('SELECT unit_id FROM stock_locations WHERE id = ?').pluck().get(orig.location_id)))) throw fail('MOVIMENTO_INVALIDO', 'Escolha a saída que está sendo devolvida', 404);
   const returned = db.prepare("SELECT COALESCE(SUM(qty_milli), 0) FROM stock_movements WHERE reverses_id = ? AND kind = 'devolucao'").pluck().get(orig.id);
   const left = -orig.qty_milli - returned;
   const qty = b.qty === undefined || b.qty === '' ? left : parseQty(b.qty);
@@ -549,7 +570,7 @@ export function giveBack(cid, actor, b = {}) {
   const reason = txt(b.reason, 300);
   if (!reason) throw fail('SEM_MOTIVO', 'Diga o motivo da devolução');
   const item = itemOf(cid, orig.item_id);
-  const loc = locationOf(cid, b.location_id || orig.location_id);
+  const loc = locationOf(cid, b.location_id || orig.location_id, { scope });
   const id = db.transaction(() => {
     const mid = move(cid, u, item, loc, 'devolucao', qty, { cost: orig.unit_cost_cents, affectsAvg: true, date: dateOr(b.date, 'Data', today()), reason, reverses_id: orig.id,
       work_order_id: orig.work_order_id, vehicle_id: orig.vehicle_id, plate: orig.plate });
@@ -570,7 +591,7 @@ export function giveBack(cid, actor, b = {}) {
 export function adjust(cid, actor, b = {}) {
   const u = stockAdjuster(actor);
   const item = itemOf(cid, b.item_id);
-  const loc = movLocation(cid, item, b.location_id);
+  const loc = movLocation(cid, item, b.location_id, sc(actor, cid));
   const reason = txt(b.reason, 300);
   if (!reason) throw fail('SEM_MOTIVO', 'Diga o motivo do ajuste (ex.: contagem de inventário, avaria, perda)');
   const before = balanceOf(item.id, loc.id);
@@ -595,8 +616,8 @@ export function transfer(cid, actor, b = {}) {
   const u = stockMover(actor);
   const item = itemOf(cid, b.item_id);
   if (item.archived_at) throw fail('ITEM_ARQUIVADO', 'Item arquivado: reative antes de movimentar');
-  const from = locationOf(cid, b.from_location_id);
-  const to = locationOf(cid, b.to_location_id);
+  const from = locationOf(cid, b.from_location_id, { scope: sc(actor, cid) });
+  const to = locationOf(cid, b.to_location_id, { scope: sc(actor, cid) });
   if (from.id === to.id) throw fail('LOCAL_INVALIDO', 'Escolha locais diferentes');
   const qty = parseQty(b.qty);
   const negative = negativeAuth(actor, b);
@@ -625,6 +646,8 @@ function movementOf(cid, id) { return decorateMov(db.prepare(`${MOV_SELECT} WHER
 export function listMovements(cid, actor, { item_id = '', kind = '', from = '', to = '', work_order_id = '', vehicle_id = '', location_id = '', limit = 500 } = {}) {
   stockViewer(actor);
   const where = ['m.company_id = ?']; const args = [cid];
+  const uc = unitClause(sc(actor, cid), 'l.unit_id');
+  if (uc.sql) { where.push(uc.sql.replace(/^ AND /, '')); args.push(...uc.args); }
   if (item_id) { where.push('m.item_id = ?'); args.push(Number(item_id)); }
   if (MOV_KINDS[kind]) { where.push('m.kind = ?'); args.push(kind); }
   if (location_id) { where.push('m.location_id = ?'); args.push(Number(location_id)); }
@@ -648,7 +671,7 @@ export function alerts(cid, actor) { stockViewer(actor); return lowStock(cid); }
 export function workOrderParts(cid, actor, woId) {
   human(actor);
   if (!can(actor, 'manutencao.ver') && !can(actor, 'estoque.ver')) throw new PermissionError('Sem permissão: ver as peças da OS');
-  const w = workOrderOf(cid, woId);
+  const w = workOrderOf(cid, woId, sc(actor, cid));
   const list = db.prepare(`${MOV_SELECT} WHERE m.company_id = ? AND m.work_order_id = ? AND m.kind IN ('saida','devolucao') ORDER BY m.id`).all(cid, w.id).map(decorateMov);
   const total = -list.reduce((s, m) => s + m.total_cents, 0);
   return {
@@ -661,9 +684,12 @@ export function workOrderParts(cid, actor, woId) {
 
 // ========================================================================== COMPRAS
 function log(pid, userId, body) { db.prepare('INSERT INTO purchase_events (purchase_id, user_id, body, at) VALUES (?, ?, ?, ?)').run(pid, userId || null, body, now()); }
-function purchaseOf(cid, id) {
+/** Unidade da requisição: a dela ou a do local de entrega (072). */
+const PURCHASE_UNIT_SQL = 'COALESCE(p.unit_id, l.unit_id)';
+const purchaseUnitId = (p) => p?.unit_id ?? (p?.location_id ? db.prepare('SELECT unit_id FROM stock_locations WHERE id = ?').pluck().get(p.location_id) ?? null : null);
+function purchaseOf(cid, id, scope = null) {
   const p = db.prepare('SELECT * FROM purchases WHERE id = ? AND company_id = ?').get(Number(id), cid);
-  if (!p) throw fail('NAO_ENCONTRADO', 'Requisição de compra não encontrada', 404);
+  if (!p || (scope && !unitInScope(scope, purchaseUnitId(p)))) throw fail('NAO_ENCONTRADO', 'Requisição de compra não encontrada', 404);
   return p;
 }
 function needStatus(p, list, msg) { if (!list.includes(p.status)) throw fail('SITUACAO_INVALIDA', msg || `Não é possível nesta situação (${STATUS[p.status]})`, 409); }
@@ -684,6 +710,8 @@ const decorateP = (p) => ({ ...p, code: rqNumber(p.number), po_code: pcNumber(p.
 export function listPurchases(cid, actor, { status = 'abertas', q = '' } = {}) {
   purchaseViewer(actor);
   const where = ['p.company_id = ?']; const args = [cid];
+  const uc = unitClause(sc(actor, cid), PURCHASE_UNIT_SQL);
+  if (uc.sql) { where.push(uc.sql.replace(/^ AND /, '')); args.push(...uc.args); }
   if (status === 'abertas') { where.push(`p.status IN (${OPEN.map(() => '?').join(',')})`); args.push(...OPEN); }
   else if (STATUS[status]) { where.push('p.status = ?'); args.push(status); }
   const s = txt(q, 80);
@@ -699,7 +727,7 @@ export function listPurchases(cid, actor, { status = 'abertas', q = '' } = {}) {
 
 export function purchaseDetail(cid, actor, id) {
   purchaseViewer(actor);
-  const p0 = purchaseOf(cid, id);
+  const p0 = purchaseOf(cid, id, sc(actor, cid));
   const p = decorateP(db.prepare(`${P_SELECT} WHERE p.id = ?`).get(p0.id));
   const items = activeLines(p.id).map((i) => ({ ...i, qty: i.qty_milli / 1000, received: i.received_milli / 1000, pending: (i.qty_milli - i.received_milli) / 1000 }));
   const quotes = db.prepare('SELECT q.*, u.name AS created_by_name FROM purchase_quotes q LEFT JOIN users u ON u.id = q.created_by WHERE q.purchase_id = ? AND q.removed_at IS NULL ORDER BY q.total_cents, q.id')
@@ -710,8 +738,10 @@ export function purchaseDetail(cid, actor, id) {
   const files = db.prepare(`SELECT f.id, f.kind, f.name, f.mime, f.size, f.at, f.quote_id, f.receipt_id, u.name AS user_name FROM purchase_files f
     LEFT JOIN users u ON u.id = f.user_id WHERE f.purchase_id = ? ORDER BY f.at, f.id`).all(p.id).map((f) => ({ ...f, kind_label: FILE_KINDS[f.kind] || f.kind }));
   const history = db.prepare(`SELECT e.body, e.at, u.name AS user_name FROM purchase_events e LEFT JOIN users u ON u.id = e.user_id WHERE e.purchase_id = ? ORDER BY e.at, e.id`).all(p.id);
+  const unitId = purchaseUnitId(p);
   return {
     ...p, items, quotes, receipts, files, history,
+    unit_effective_id: unitId, unit_name: unitId ? db.prepare('SELECT name FROM units WHERE id = ?').pluck().get(unitId) ?? null : null,
     can_edit: can(actor, 'compras.gerenciar') || (can(actor, 'compras.solicitar') && p.created_by === actor.user.id && p.status === 'aberta'),
     can_buy: can(actor, 'compras.gerenciar'), can_approve: can(actor, 'compras.aprovar'), can_receive: can(actor, 'estoque.movimentar') || can(actor, 'compras.gerenciar'),
     can_fin: can(actor, 'financeiro.editar'),
@@ -753,14 +783,19 @@ export function createPurchase(cid, actor, b = {}) {
   const title = txt(b.title, 200);
   if (!title) throw fail('SEM_DESCRICAO', 'Diga o que precisa comprar e por quê');
   const lines = cleanLines(cid, b.items);
-  const loc = b.location_id ? locationOf(cid, b.location_id).id : null;
+  const scope = sc(actor, cid);
+  const locRow = b.location_id ? locationOf(cid, b.location_id, { scope }) : null;
+  const loc = locRow ? locRow.id : null;
   const needed = dateOr(b.needed_by, 'Preciso até');
+  // unidade (072): a escolhida; sem ela, a do local de entrega. Restrito: só as suas (com uma só, ela é usada).
+  const unit = recordUnitFor(cid, actor, b.unit_id, { creating: true, inherit: locRow?.unit_id ?? null, label: 'a requisição' });
   const t = now();
   const id = db.transaction(() => {
     const number = (db.prepare('SELECT MAX(number) FROM purchases WHERE company_id = ?').pluck().get(cid) || 0) + 1;
     const pid = Number(db.prepare(`INSERT INTO purchases (company_id, number, status, title, needed_by, location_id, notes, created_by, created_at, updated_at)
       VALUES (?, ?, 'aberta', ?, ?, ?, ?, ?, ?, ?)`).run(cid, number, title, needed, loc, longTxt(b.notes, 2000), u.id, t, t).lastInsertRowid);
     insertLines(pid, lines, u, t);
+    if (unit != null) db.prepare('UPDATE purchases SET unit_id = ? WHERE id = ?').run(unit, pid);
     bump(pid);
     log(pid, u.id, `${rqNumber(number)} aberta: ${title} (${lines.length} item(ns))`);
     audit(cid, who(u), 'compras.requisicao', 'purchase', pid, { itens: lines.length });
@@ -770,13 +805,14 @@ export function createPurchase(cid, actor, b = {}) {
 }
 
 export function updatePurchase(cid, actor, id, b = {}) {
-  const p = purchaseOf(cid, id);
+  const p = purchaseOf(cid, id, sc(actor, cid));
   const u = editorOf(cid, actor, p);
   needStatus(p, EDITABLE, 'Depois de aprovada, a requisição não muda (cancele e abra outra)');
   const set = {};
   if (b.title !== undefined) { const v = txt(b.title, 200); if (!v) throw fail('SEM_DESCRICAO', 'Diga o que precisa comprar'); set.title = v; }
   if (b.needed_by !== undefined) set.needed_by = dateOr(b.needed_by, 'Preciso até');
-  if (b.location_id !== undefined) set.location_id = b.location_id ? locationOf(cid, b.location_id).id : null;
+  if (b.location_id !== undefined) set.location_id = b.location_id ? locationOf(cid, b.location_id, { scope: sc(actor, cid) }).id : null;
+  if (b.unit_id !== undefined) { const unit = recordUnitFor(cid, actor, b.unit_id, { label: 'a requisição' }); if (unit !== undefined && unit !== (p.unit_id ?? null)) set.unit_id = unit; }
   if (b.notes !== undefined) set.notes = longTxt(b.notes, 2000);
   if (b.supplier_id !== undefined || b.supplier_name !== undefined || b.supplier_doc !== undefined) {
     if (!can(actor, 'compras.gerenciar')) throw new PermissionError('Só o comprador escolhe o fornecedor');
@@ -791,7 +827,7 @@ export function updatePurchase(cid, actor, id, b = {}) {
 
 /** Itens: a lista enviada passa a valer (os que saíram ficam marcados como retirados). Desfaz a escolha da cotação. */
 export function setLines(cid, actor, id, items) {
-  const p = purchaseOf(cid, id);
+  const p = purchaseOf(cid, id, sc(actor, cid));
   const u = editorOf(cid, actor, p);
   needStatus(p, EDITABLE, 'Depois de aprovada, a requisição não muda (cancele e abra outra)');
   const lines = cleanLines(cid, items);
@@ -810,7 +846,7 @@ export function setLines(cid, actor, id, items) {
 /** Cotação de um fornecedor: preço unitário por item da requisição (prices: {purchase_item_id: valor}). */
 export function addQuote(cid, actor, id, b = {}) {
   const u = buyer(actor);
-  const p = purchaseOf(cid, id);
+  const p = purchaseOf(cid, id, sc(actor, cid));
   needStatus(p, EDITABLE, 'Só se cota enquanto a requisição não foi aprovada');
   if (db.prepare('SELECT COUNT(*) FROM purchase_quotes WHERE purchase_id = ? AND removed_at IS NULL').pluck().get(p.id) >= MAX_QUOTES) throw fail('MUITAS_COTACOES', `Limite de ${MAX_QUOTES} cotações`);
   const sup = supplierOf(cid, b);
@@ -837,7 +873,7 @@ export function addQuote(cid, actor, id, b = {}) {
 }
 export function removeQuote(cid, actor, id, qid, b = {}) {
   const u = buyer(actor);
-  const p = purchaseOf(cid, id);
+  const p = purchaseOf(cid, id, sc(actor, cid));
   needStatus(p, EDITABLE, 'Depois de aprovada, as cotações ficam como estão');
   const q = db.prepare('SELECT * FROM purchase_quotes WHERE id = ? AND purchase_id = ? AND removed_at IS NULL').get(Number(qid), p.id);
   if (!q) throw fail('NAO_ENCONTRADO', 'Cotação não encontrada', 404);
@@ -850,7 +886,7 @@ export function removeQuote(cid, actor, id, qid, b = {}) {
 /** Escolher a cotação: os preços dela vão para os itens e o fornecedor passa a ser o da cotação. */
 export function chooseQuote(cid, actor, id, qid) {
   const u = buyer(actor);
-  const p = purchaseOf(cid, id);
+  const p = purchaseOf(cid, id, sc(actor, cid));
   needStatus(p, EDITABLE, 'Depois de aprovada, a cotação escolhida não muda');
   const q = db.prepare('SELECT * FROM purchase_quotes WHERE id = ? AND purchase_id = ? AND removed_at IS NULL').get(Number(qid), p.id);
   if (!q) throw fail('NAO_ENCONTRADO', 'Cotação não encontrada', 404);
@@ -871,7 +907,7 @@ export function chooseQuote(cid, actor, id, qid) {
 
 /** Enviar para aprovação: precisa de fornecedor e de valor em todos os itens. */
 export function submit(cid, actor, id) {
-  const p = purchaseOf(cid, id);
+  const p = purchaseOf(cid, id, sc(actor, cid));
   const u = editorOf(cid, actor, p);
   needStatus(p, ['aberta'], 'Só uma requisição aberta vai para aprovação');
   if (!p.supplier_name) throw fail('SEM_FORNECEDOR', 'Escolha uma cotação (ou o fornecedor) antes de pedir a aprovação');
@@ -890,7 +926,7 @@ export function submit(cid, actor, id) {
  */
 export function approve(cid, actor, id, b = {}) {
   const u = approver(actor);
-  const p = purchaseOf(cid, id);
+  const p = purchaseOf(cid, id, sc(actor, cid));
   needStatus(p, ['aguardando_aprovacao'], 'Só uma requisição aguardando aprovação pode ser aprovada');
   if (b.rev === undefined || b.rev === null || b.rev === '') throw fail('CONFIRMACAO', 'Abra a requisição e confira antes de aprovar (versão não informada)');
   const total = db.prepare('SELECT COALESCE(SUM(total_cents), 0) FROM purchase_items WHERE purchase_id = ? AND removed_at IS NULL').pluck().get(p.id);
@@ -914,7 +950,7 @@ export function approve(cid, actor, id, b = {}) {
 }
 export function reject(cid, actor, id, b = {}) {
   const u = approver(actor);
-  const p = purchaseOf(cid, id);
+  const p = purchaseOf(cid, id, sc(actor, cid));
   needStatus(p, ['aguardando_aprovacao'], 'Só uma requisição aguardando aprovação pode ser reprovada');
   const reason = txt(b.reason, 500);
   if (!reason) throw fail('SEM_MOTIVO', 'Diga o motivo da reprovação');
@@ -929,7 +965,7 @@ export function reject(cid, actor, id, b = {}) {
 /** Emitir o pedido de compra (PC-00001 por empresa) depois da aprovação. */
 export function issueOrder(cid, actor, id, b = {}) {
   const u = buyer(actor);
-  const p = purchaseOf(cid, id);
+  const p = purchaseOf(cid, id, sc(actor, cid));
   needStatus(p, ['aprovada'], 'O pedido de compra só sai depois da aprovação');
   const day = dateOr(b.po_date, 'Data do pedido', today());
   const expected = dateOr(b.expected_date, 'Previsão de entrega');
@@ -951,7 +987,7 @@ export function issueOrder(cid, actor, id, b = {}) {
  */
 export function receive(cid, actor, id, b = {}) {
   const u = receiver(actor);
-  const p = purchaseOf(cid, id);
+  const p = purchaseOf(cid, id, sc(actor, cid));
   needStatus(p, ['pedido', 'parcial'], 'Só se recebe um pedido de compra emitido');
   const lines = activeLines(p.id);
   const wanted = Array.isArray(b.lines) && b.lines.length
@@ -962,7 +998,7 @@ export function receive(cid, actor, id, b = {}) {
   if (!real.length) throw fail('SEM_ITENS', 'Informe a quantidade recebida de ao menos um item');
   for (const w of real) if (w.qty > w.line.qty_milli - w.line.received_milli) throw fail('QTD_INVALIDA', `"${w.line.description}": recebendo mais do que falta (${qtyTxt(w.line.qty_milli - w.line.received_milli)})`);
   const needsLoc = real.some((w) => w.line.item_id);
-  const loc = needsLoc ? locationOf(cid, b.location_id || p.location_id || (() => { throw fail('LOCAL_INVALIDO', 'Escolha o local de estoque onde a mercadoria entrou'); })()) : null;
+  const loc = needsLoc ? locationOf(cid, b.location_id || p.location_id || (() => { throw fail('LOCAL_INVALIDO', 'Escolha o local de estoque onde a mercadoria entrou'); })(), { scope: sc(actor, cid) }) : null;
   const day = dateOr(b.date, 'Data do recebimento', today());
   const invoice = txt(b.invoice_number, 60);
   const payable = truthy(b.conta_pagar);
@@ -995,6 +1031,7 @@ export function receive(cid, actor, id, b = {}) {
       finId = createEntry(cid, actor, {
         audience: 'fornecedor', doc, name: p.supplier_name || '', description: `Compra ${pcNumber(p.po_number)}${invoice ? ` · NF ${invoice}` : ''}`.slice(0, 200), ref: invoice || pcNumber(p.po_number),
         amount: (total / 100).toFixed(2), due_date: due || '', visible: 0, source: 'compras', source_ref: `rc:${r}`,
+        ...(purchaseUnitId(p) != null ? { unit_id: purchaseUnitId(p) } : {}),
         notes: `Gerada no recebimento da ${pcNumber(p.po_number)} (${rqNumber(p.number)}). Dar baixa só depois de pagar.`,
       }).id;
       db.prepare('UPDATE purchase_receipts SET fin_entry_id = ? WHERE id = ?').run(finId, r);
@@ -1009,7 +1046,7 @@ export function receive(cid, actor, id, b = {}) {
 
 /** Cancelar (antes de receber) ou encerrar com saldo (recebido em parte). Nada é apagado. */
 export function cancel(cid, actor, id, b = {}) {
-  const p = purchaseOf(cid, id);
+  const p = purchaseOf(cid, id, sc(actor, cid));
   const u = p.status === 'aberta' && !can(actor, 'compras.gerenciar') ? editorOf(cid, actor, p) : buyer(actor);
   needStatus(p, OPEN, 'Esta requisição já foi encerrada');
   const reason = txt(b.reason, 500);
@@ -1032,7 +1069,7 @@ function sniffFile(buf) {
   return s.startsWith('<?xml') || s.startsWith('<nfeProc') || s.startsWith('<NFe') ? 'application/xml' : null;
 }
 export function addFile(cid, actor, id, file, b = {}) {
-  const p = purchaseOf(cid, id);
+  const p = purchaseOf(cid, id, sc(actor, cid));
   const u = human(actor);
   if (!can(actor, 'compras.gerenciar') && !can(actor, 'estoque.movimentar') && !(can(actor, 'compras.solicitar') && p.created_by === u.id)) throw new PermissionError('Sem permissão: anexar arquivos nesta compra');
   if (!file?.buffer?.length) throw fail('SEM_ARQUIVO', 'Escolha o arquivo');
@@ -1058,7 +1095,7 @@ export function addFile(cid, actor, id, file, b = {}) {
 }
 export function readFile(cid, actor, id, fileId) {
   purchaseViewer(actor);
-  const p = purchaseOf(cid, id);
+  const p = purchaseOf(cid, id, sc(actor, cid));
   const f = db.prepare('SELECT * FROM purchase_files WHERE id = ? AND purchase_id = ?').get(Number(fileId), p.id);
   if (!f) throw fail('NAO_ENCONTRADO', 'Anexo não encontrado', 404);
   const full = path.join(DIR, path.basename(f.file));
@@ -1089,7 +1126,8 @@ export function parseNfeXml(buf) {
 
 // ---------- resumo e painel ----------
 /** Contadores (sem checar permissão: uso interno do painel). */
-export function companySummary(cid) {
+export function companySummary(cid, scope = null) {
+  const up = unitClause(scope, 'COALESCE(purchases.unit_id, (SELECT l.unit_id FROM stock_locations l WHERE l.id = purchases.location_id))');
   const p = db.prepare(`SELECT
       SUM(status = 'aberta') AS requisicoes_abertas,
       SUM(status = 'aguardando_aprovacao') AS aguardando_aprovacao,
@@ -1097,9 +1135,9 @@ export function companySummary(cid) {
       SUM(status = 'aprovada') AS aprovadas,
       SUM(status IN ('pedido','parcial')) AS pedidos_a_receber,
       COALESCE(SUM(CASE WHEN status IN ('pedido','parcial') THEN approved_total_cents END), 0) AS pedidos_a_receber_cents
-    FROM purchases WHERE company_id = ?`).get(cid);
+    FROM purchases WHERE company_id = ?${up.sql}`).get(cid, ...up.args);
   const s = db.prepare(`SELECT COUNT(*) AS itens, COALESCE(SUM(CASE WHEN q > 0 THEN q * avg_cost_cents / 1000 END), 0) AS valor
-    FROM (SELECT i.id, i.avg_cost_cents, COALESCE((SELECT SUM(b.qty_milli) FROM stock_balances b WHERE b.item_id = i.id), 0) AS q FROM stock_items i WHERE i.company_id = ? AND i.archived_at IS NULL)`).get(cid);
+    FROM (SELECT i.id, i.avg_cost_cents, COALESCE((SELECT SUM(b.qty_milli) FROM stock_balances b WHERE b.item_id = i.id ${scope ? visibleLocSql(scope) : ''}), 0) AS q FROM stock_items i WHERE i.company_id = ? AND i.archived_at IS NULL)`).get(cid);
   const out = Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v ?? 0]));
   return { ...out, itens: s.itens || 0, valor_estoque_cents: Math.round(s.valor || 0), abaixo_minimo: lowStock(cid).length };
 }
@@ -1108,23 +1146,25 @@ export const hasData = (cid) => !!(db.prepare('SELECT 1 FROM stock_items WHERE c
 export function summary(cid, actor) {
   human(actor);
   if (!['estoque.ver', 'compras.solicitar', 'compras.gerenciar', 'compras.aprovar'].some((p) => can(actor, p))) throw new PermissionError('Sem permissão: compras e estoque');
-  return companySummary(cid);
+  return companySummary(cid, sc(actor, cid));
 }
 
 export function meta(cid, actor) {
   summary(cid, actor);
   const sv = can(actor, 'estoque.ver');
+  const scope = sc(actor, cid);
   return {
     categories: CATEGORIES, units: UNITS, mov_kinds: MOV_KINDS, status: STATUS, file_kinds: FILE_KINDS, today: today(),
     can_view_stock: sv, can_move: can(actor, 'estoque.movimentar'), can_adjust: can(actor, 'estoque.ajustar'),
     can_request: can(actor, 'compras.solicitar'), can_buy: can(actor, 'compras.gerenciar'), can_approve: can(actor, 'compras.aprovar'), can_fin: can(actor, 'financeiro.editar'),
     can_os: can(actor, 'manutencao.editar'), rating_criteria: RATING_CRITERIA,
-    locations: sv || can(actor, 'compras.solicitar') || can(actor, 'compras.gerenciar') ? db.prepare('SELECT id, name, unit_id FROM stock_locations WHERE company_id = ? AND archived_at IS NULL ORDER BY name').all(cid) : [],
+    locations: sv || can(actor, 'compras.solicitar') || can(actor, 'compras.gerenciar') ? db.prepare('SELECT id, name, unit_id FROM stock_locations WHERE company_id = ? AND archived_at IS NULL ORDER BY name').all(cid).filter((l) => unitInScope(scope, l.unit_id)) : [],
     items: db.prepare('SELECT id, code, description, unit, category, location_id, avg_cost_cents FROM stock_items WHERE company_id = ? AND archived_at IS NULL ORDER BY description LIMIT 3000').all(cid),
-    units_company: db.prepare('SELECT id, name, code FROM units WHERE company_id = ? AND active = 1 ORDER BY name').all(cid),
+    units_company: scope ? selectableUnits(cid, actor) : db.prepare('SELECT id, name, code FROM units WHERE company_id = ? AND active = 1 ORDER BY name').all(cid),
+    restricted: !!scope,
     suppliers: db.prepare("SELECT id, name, cnpj, status FROM suppliers WHERE company_id = ? AND status <> 'bloqueado' ORDER BY name LIMIT 2000").all(cid),
-    vehicles: db.prepare("SELECT id, plate, brand, model FROM fleet_vehicles WHERE company_id = ? AND status <> 'vendido' ORDER BY plate").all(cid),
-    work_orders: can(actor, 'manutencao.ver') ? db.prepare("SELECT id, number, plate, status FROM fleet_work_orders WHERE company_id = ? AND status IN ('aberta','orcamento','aprovada','em_execucao') ORDER BY number DESC LIMIT 500").all(cid).map((w) => ({ ...w, code: osCode(w.number) })) : [],
+    vehicles: keepInScope(cid, scope, db.prepare("SELECT id, plate, brand, model FROM fleet_vehicles WHERE company_id = ? AND status <> 'vendido' ORDER BY plate").all(cid), (v) => v.id),
+    work_orders: can(actor, 'manutencao.ver') ? keepInScope(cid, scope, db.prepare("SELECT id, number, plate, status, vehicle_id FROM fleet_work_orders WHERE company_id = ? AND status IN ('aberta','orcamento','aprovada','em_execucao') ORDER BY number DESC LIMIT 500").all(cid)).map((w) => ({ ...w, code: osCode(w.number) })) : [],
   };
 }
 
@@ -1180,7 +1220,7 @@ function insertRating(cid, u, src, b) {
 /** Avalia o fornecedor do pedido de compra (depois de receber, total ou em parte). Quem recebe ou o comprador. */
 export function ratePurchase(cid, actor, id, b = {}) {
   const u = receiver(actor);
-  const p = purchaseOf(cid, id);
+  const p = purchaseOf(cid, id, sc(actor, cid));
   if (!RATABLE_PURCHASE.includes(p.status) || !db.prepare('SELECT 1 FROM purchase_receipts WHERE purchase_id = ?').get(p.id)) throw fail('SITUACAO_INVALIDA', 'Avalie o fornecedor depois de receber o pedido (total ou em parte)', 409);
   db.transaction(() => {
     const r = insertRating(cid, u, { type: 'compra', id: p.id, supplier_id: p.supplier_id, supplier_name: p.supplier_name, supplier_doc: p.supplier_doc }, b);

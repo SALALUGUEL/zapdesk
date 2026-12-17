@@ -204,7 +204,7 @@
       el('ceItens').innerHTML = `<p><button type="button" class="link" data-ce="itens">← Voltar aos itens</button></p>
         <h3 style="margin:4px 0">🏬 Locais de estoque</h3>
         <form class="pt-new rep-filters" data-ce-form="local"><label style="flex:1">Nome * <input name="name" maxlength="100" required placeholder="ex.: Almoxarifado da matriz" /></label>
-          <label>Unidade da empresa <select name="unit_id"><option value="">—</option>${m.units_company.map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select></label>
+          <label>Unidade da empresa <select name="unit_id">${m.restricted ? '' : '<option value="">—</option>'}${m.units_company.map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select></label>
           <button class="btn primary">➕ Cadastrar local</button></form>
         ${list.length ? `<table class="table com-table"><tr><th>Local</th><th>Unidade</th><th>Itens com saldo</th><th></th></tr>${list.map((l) => `<tr class="${l.archived_at ? 'inactive' : ''}"><td>${esc(l.name)}</td><td>${esc(l.unit_name || '—')}</td><td>${l.items}</td>
           <td><button type="button" class="btn small" data-ce-loc="${l.id}" data-on="${l.archived_at ? 0 : 1}">${l.archived_at ? '♻️ Reativar' : '🗄️ Desativar'}</button></td></tr>`).join('')}</table>` : '<p class="muted">Nenhum local cadastrado.</p>'}
@@ -320,6 +320,7 @@
         <label style="flex:1">O que precisa e por quê * <input name="title" maxlength="200" required value="${esc(pre.title || '')}" placeholder="ex.: Reposição de óleo para as revisões de janeiro" /></label>
         <label>Preciso até <input type="date" name="needed_by" /></label>
         <label>Receber em <select name="location_id">${locOpts('', '—')}</select></label>
+        ${m.units_company.length || m.restricted ? `<label>Unidade <select name="unit_id">${m.restricted ? '' : '<option value="">— a do local de entrega —</option>'}${m.units_company.map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select></label>` : ''}
       </div>
       <div class="table-wrap"><table class="table com-table" id="ceReqLines"><tr><th>Item do estoque</th><th>Descrição (fora do estoque)</th><th>Qtd</th><th>Valor unit. (R$)</th><th></th></tr>
         ${(pre.lines?.length ? pre.lines : [{}]).map(lineRow).join('')}</table></div>
@@ -330,6 +331,7 @@
       e.preventDefault();
       const f = e.target;
       const body = { title: f.title.value, needed_by: f.needed_by.value, location_id: f.location_id.value, notes: f.notes.value, items: readLines(f) };
+      if (f.unit_id?.value) body.unit_id = f.unit_id.value; // 072: vazio = a unidade do local de entrega
       try { const p = await api('/api/compras/pedidos', { method: 'POST', body }); toast(`${p.code} aberta`); renderPurchase(p); }
       catch (err) { $('[data-ce-msg]', f).textContent = err.message; }
     };
@@ -348,7 +350,7 @@
       <div class="fr-info">
         ${info('Fornecedor', `${esc(p.supplier_name || '—')}${p.supplier_doc ? `<br><small class="muted">${esc(p.supplier_doc)}</small>` : ''}${p.supplier_rating ? `<br><small>${stars(p.supplier_rating.media)} ${p.supplier_rating.avaliacoes ? `(${p.supplier_rating.avaliacoes})` : ''}</small>` : ''}`)}${info('Total', brl(p.total_cents))}
         ${info('Aprovado', p.approved_at ? `${brl(p.approved_total_cents)}<br><small class="muted">por ${esc(p.approved_by_name || '?')} em ${brDT(p.approved_at)}</small>` : '—')}
-        ${info('Preciso até', brDate(p.needed_by))}${info('Receber em', esc(p.location_name || '—'))}${info('Pedido', p.po_code ? `${esc(p.po_code)} em ${brDate(p.po_date)}${p.expected_date ? `<br><small class="muted">entrega prevista ${brDate(p.expected_date)}</small>` : ''}` : '—')}
+        ${info('Preciso até', brDate(p.needed_by))}${info('Receber em', esc(p.location_name || '—'))}${p.unit_name ? info('Unidade', `📍 ${esc(p.unit_name)}`) : ''}${info('Pedido', p.po_code ? `${esc(p.po_code)} em ${brDate(p.po_date)}${p.expected_date ? `<br><small class="muted">entrega prevista ${brDate(p.expected_date)}</small>` : ''}` : '—')}
         ${info('Aberta por', `${esc(p.created_by_name || '—')}<br><small class="muted">${brDT(p.created_at)}</small>`)}
       </div>
       ${p.notes ? `<p class="small-note">${esc(p.notes)}</p>` : ''}

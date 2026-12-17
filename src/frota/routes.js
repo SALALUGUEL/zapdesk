@@ -56,6 +56,7 @@ export function frotaRouter({ auth, inspectionSender = null }) {
     can_os: can(actor(req), 'manutencao.ver'), // aba 🔧 Ordens de serviço (M09)
     can_sin: can(actor(req), 'sinistros.ver'), // aba 🛡️ Sinistros e seguros (M10)
     can_log: can(actor(req), 'logistica.ver'), // aba 🚚 Entregas e retiradas (M12); ⛽ Combustível e pedágio usa frota.ver
+    can_ass: can(actor(req), 'assistencia.ver') || can(actor(req), 'assistencia.atender'), // aba 🆘 Assistência 24h (073)
     ...unitChoices(req), // M07: unidades que pode escolher para o carro; restrito = só as dele
   })));
   r.get('/resumo', auth, ver, wrap((req) => f.fleetSummary(cid(req), scope(req))));

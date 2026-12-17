@@ -149,6 +149,9 @@ O cartão **RH** mostra:
 
 O cartão só aparece depois do primeiro colaborador cadastrado.
 
+## Unidade (funcionário restrito às suas unidades)
+- A unidade é a do **colaborador** (campo que já existia). O funcionário marcado em Empresas como **"só as suas unidades"** vê só os colaboradores das unidades dele (colaborador sem unidade não aparece) e, com eles, documentos, férias, afastamentos, aprovações, ponto do mês, documentos vencendo, alertas de férias e o resumo. No cadastro ele só escolhe as unidades dele (com uma só, ela vem marcada); de fora responde 404 / 403 `FORA_DA_UNIDADE`. A importação do ponto e o histórico de importações ficam só para quem não é restrito (o arquivo traz todos). Os cartões do Painel do gestor continuam da empresa toda. Detalhes em [EMPRESAS.md](EMPRESAS.md).
+
 ## Rotas (`/api/rh`)
 
 - `GET /meta` e `GET /resumo`

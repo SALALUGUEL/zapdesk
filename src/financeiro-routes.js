@@ -4,9 +4,12 @@ import { companyOf } from './core/tenancy.js';
 import { requirePerm, can } from './core/permissions.js';
 import * as s from './financeiro.js';
 import { payEntry } from './caixa.js';
+import { scopeOf, denyRestricted, selectableUnits } from './core/escopo.js'; // 072: restrito às suas unidades
 
 // ---------------------------------------------------------------------------
 // API do financeiro (/api/financeiro). Documentação: docs/FINANCEIRO.md
+// Funcionário restrito às suas unidades (072): lista, resumo e lançamentos só das suas unidades; lançamento de
+// fora responde 404; não importa planilha (ela traz a empresa inteira).
 // ---------------------------------------------------------------------------
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
@@ -25,29 +28,43 @@ export function financeiroRouter({ auth, sender = null }) {
   const perm = (p) => (req, res, next) => { try { requirePerm(actor(req), p); next(); } catch (err) { res.status(403).json({ error: err.message, code: err.code }); } };
   const ver = perm('financeiro.ver');
   const editar = perm('financeiro.editar');
+  const scope = (req) => scopeOf(actor(req), cid(req));
+  // lançamento fora das unidades do restrito: 404 (não revela que existe)
+  const inScope = (req, res, next) => {
+    const sc = scope(req);
+    if (!sc) return next();
+    let e;
+    try { e = s.getEntry(cid(req), req.params.id); } catch { return next(); }
+    if (!s.entryInScope(cid(req), sc, e)) return res.status(404).json({ error: 'Lançamento não encontrado', code: 'NAO_ENCONTRADO' });
+    return next();
+  };
 
-  r.get('/meta', auth, ver, wrap((req) => ({ ...s.META(), can_edit: can(actor(req), 'financeiro.editar') })));
-  r.get('/resumo', auth, ver, wrap((req) => s.summary(cid(req))));
+  r.get('/meta', auth, ver, wrap((req) => ({ ...s.META(), can_edit: can(actor(req), 'financeiro.editar'), units: selectableUnits(cid(req), actor(req)), restricted: !!scope(req) })));
+  r.get('/resumo', auth, ver, wrap((req) => s.summary(cid(req), { scope: scope(req) })));
   r.get('/busca', auth, ver, wrap((req) => s.lookup(cid(req), String(req.query.audience || 'cliente'), String(req.query.doc || ''))));
   r.get('/lancamentos', auth, ver, wrap((req) => ({
-    list: s.listEntries(cid(req), { status: String(req.query.status ?? 'aberto'), audience: String(req.query.audience || ''), q: String(req.query.q || ''), doc: String(req.query.doc || '') }),
+    list: s.listEntries(cid(req), { status: String(req.query.status ?? 'aberto'), audience: String(req.query.audience || ''), q: String(req.query.q || ''), doc: String(req.query.doc || '') }, { scope: scope(req) }),
   })));
-  r.post('/lancamentos', auth, editar, upload.single('file'), wrap((req) => s.createEntry(cid(req), actor(req), req.body || {}, req.file || null)));
-  r.put('/lancamentos/:id', auth, editar, upload.single('file'), wrap((req) => {
+  r.post('/lancamentos', auth, editar, upload.single('file'), wrap((req) => {
+    const b = { ...(req.body || {}) };
+    if (scope(req) && b.unit_id === undefined) b.unit_id = ''; // restrito: a unidade é conferida (com uma só, ela é usada)
+    return s.createEntry(cid(req), actor(req), b, req.file || null);
+  }));
+  r.put('/lancamentos/:id', auth, editar, inScope, upload.single('file'), wrap((req) => {
     const b = req.body || {};
     // Baixa escolhendo a conta (Contas e caixa): baixa + movimentação na mesma transação. Sem conta, segue como antes.
     if (b.status === 'pago' && b.account_id && !req.file) return payEntry(cid(req), actor(req), req.params.id, b).entry;
     return s.updateEntry(cid(req), actor(req), req.params.id, b, req.file || null);
   }));
-  r.post('/lancamentos/:id/avisar', auth, editar, wrap((req) => s.notifyEntry(cid(req), actor(req), req.params.id, sender, req.body || {})));
-  r.get('/lancamentos/:id/arquivo', auth, ver, (req, res) => {
+  r.post('/lancamentos/:id/avisar', auth, editar, inScope, wrap((req) => s.notifyEntry(cid(req), actor(req), req.params.id, sender, req.body || {})));
+  r.get('/lancamentos/:id/arquivo', auth, ver, inScope, (req, res) => {
     try {
       const f = s.entryFile(cid(req), req.params.id);
       res.set({ 'Content-Type': f.mime, 'Content-Disposition': `${req.query.view === '1' ? 'inline' : 'attachment'}; filename="${encodeURIComponent(f.name)}"`, 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox" });
       res.send(f.buffer);
     } catch (err) { res.status(err.status || 400).json({ error: err.message }); }
   });
-  r.post('/importar', auth, editar, upload.single('file'), wrap((req) => {
+  r.post('/importar', auth, editar, denyRestricted(auth, 'Funcionário restrito às suas unidades não importa planilhas (elas trazem lançamentos de todas as unidades)'), upload.single('file'), wrap((req) => {
     if (!req.file) throw Object.assign(new Error('Envie a planilha (.xlsx)'), { code: 'SEM_ARQUIVO' });
     const b = req.body || {};
     return s.importEntries(cid(req), actor(req), req.file.buffer, { audience: b.audience, dryRun: b.dry_run === '1' || b.dry_run === 'true' });

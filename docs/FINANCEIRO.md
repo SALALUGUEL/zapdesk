@@ -28,6 +28,10 @@ A aba aparece quando há algo para a pessoa. Ela vê:
 
 Lançamentos cancelados ou marcados como "não aparece no site" nunca aparecem.
 
+## Unidade (funcionário restrito às suas unidades)
+- O lançamento tem o campo **Unidade** (opcional para quem não é restrito). Sem unidade escolhida, vale a do **carro da placa**.
+- O funcionário marcado em Empresas como **"só as suas unidades"** vê, no resumo e na lista, só as cobranças e pagamentos das unidades dele (sem unidade e sem placa de carro dele, não aparece); alterar, avisar ou baixar o arquivo de um lançamento de fora responde 404, lançar em unidade que não é dele responde 403 `FORA_DA_UNIDADE`, e com uma unidade só ela vem marcada. Ele não usa a importação de planilha (403). Quem não é restrito vê tudo, como antes. Detalhes em [EMPRESAS.md](EMPRESAS.md).
+
 ## Permissões e API
 
 `financeiro.ver` / `financeiro.editar`: só pessoas (o Lion nunca).

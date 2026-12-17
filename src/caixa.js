@@ -8,7 +8,8 @@ import { ValidationError, isoDate } from './core/validate.js';
 import { PermissionError, requirePerm, can } from './core/permissions.js';
 import { readXlsx } from './core/xlsx.js';
 import { entityById, listEntities } from './empresas.js';
-import { getEntry, updateEntry, METHODS, today as finToday } from './financeiro.js';
+import { getEntry, updateEntry, METHODS, today as finToday, entryInScope } from './financeiro.js';
+import { scopeOf, unitInScope, unitClause, recordUnitFor, selectableUnits } from './core/escopo.js'; // 072: restrito às suas unidades
 
 // ---------------------------------------------------------------------------
 // Financeiro: contas, caixa e fluxo projetado (Missão M08).
@@ -27,6 +28,9 @@ import { getEntry, updateEntry, METHODS, today as finToday } from './financeiro.
 //  - FLUXO DE CAIXA PROJETADO: saldo atual + cobranças e pagamentos em aberto por vencimento.
 // Integração com banco (API, busca automática do extrato, Pix/boleto) depende da pendência
 // P-05 e NÃO é simulada aqui. Só pessoas com financeiro.ver / financeiro.editar; o Lion nunca.
+// UNIDADE (072): a conta pode ter unidade (fin_accounts.unit_id). Funcionário "restrito às suas unidades"
+// só vê e movimenta as contas das suas unidades (e as movimentações e o extrato delas); conta sem unidade
+// não aparece para ele. Quem não é restrito vê tudo, como antes. Regra em src/core/escopo.js.
 // Documentação: docs/CAIXA.md
 // ---------------------------------------------------------------------------
 
@@ -260,9 +264,9 @@ function categoryId(cid, v) {
 }
 
 // ---------- contas ----------
-function accountRow(cid, id) {
+function accountRow(cid, id, scope = null) {
   const a = db.prepare('SELECT * FROM fin_accounts WHERE id = ? AND company_id = ?').get(Number(id), cid);
-  if (!a) throw notFound('Conta não encontrada');
+  if (!a || !unitInScope(scope, a.unit_id)) throw notFound('Conta não encontrada');
   return a;
 }
 /** Saldo da conta: saldo inicial + movimentações até a data (inclusive). Sem data: todas. */
@@ -279,15 +283,17 @@ function accountView(a, t = today()) {
   const pend = db.prepare("SELECT COUNT(*) AS n FROM fin_statement_lines WHERE account_id = ? AND status = 'pendente'").get(a.id).n;
   return {
     ...a, type_label: ACCOUNT_TYPES[a.type] || a.type,
+    unit_name: a.unit_id ? db.prepare('SELECT name FROM units WHERE id = ?').pluck().get(a.unit_id) ?? null : null,
     entity_name: e ? (e.fantasia || e.razao) : null, entity_cnpj: e?.cnpj || null,
     balance_cents: balanceOf(a.id, t), balance_all_cents: balanceOf(a.id), extrato_pendente: pend,
   };
 }
 export function listAccounts(cid, actor, { all = false } = {}) {
   viewer(actor);
-  return db.prepare(`SELECT * FROM fin_accounts WHERE company_id = ? ${all ? '' : 'AND active = 1'} ORDER BY active DESC, name`).all(cid).map((a) => accountView(a));
+  const uc = unitClause(scopeOf(actor, cid), 'unit_id');
+  return db.prepare(`SELECT * FROM fin_accounts WHERE company_id = ? ${all ? '' : 'AND active = 1'}${uc.sql} ORDER BY active DESC, name`).all(cid, ...uc.args).map((a) => accountView(a));
 }
-export function accountDetail(cid, actor, id) { viewer(actor); return accountView(accountRow(cid, id)); }
+export function accountDetail(cid, actor, id) { viewer(actor); return accountView(accountRow(cid, id, scopeOf(actor, cid))); }
 
 function cleanAccount(cid, b, cur = null) {
   const out = {};
@@ -304,30 +310,36 @@ function cleanAccount(cid, b, cur = null) {
 export function createAccount(cid, actor, b = {}) {
   const u = editor(actor);
   const v = cleanAccount(cid, b);
+  const unit = recordUnitFor(cid, actor, b.unit_id, { creating: true, label: 'a conta' });
   const t = now();
   const vals = { company_id: cid, entity_id: v.entity_id ?? null, name: v.name, type: v.type, bank: v.bank ?? null, agency: v.agency ?? null, number: v.number ?? null,
-    opening_balance_cents: v.opening_balance_cents, opening_date: v.opening_date, active: 1, notes: v.notes ?? null, created_by: u.id, created_at: t, updated_at: t };
+    opening_balance_cents: v.opening_balance_cents, opening_date: v.opening_date, active: 1, notes: v.notes ?? null, created_by: u.id, created_at: t, updated_at: t,
+    ...(unit != null ? { unit_id: unit } : {}) };
   const cols = Object.keys(vals);
   const id = Number(db.prepare(`INSERT INTO fin_accounts (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...Object.values(vals)).lastInsertRowid);
-  audit(cid, who(u), 'caixa.conta_criada', 'fin_account', id, { name: v.name, type: v.type, saldo_inicial_cents: v.opening_balance_cents, data: v.opening_date, entity_id: vals.entity_id });
+  audit(cid, who(u), 'caixa.conta_criada', 'fin_account', id, { name: v.name, type: v.type, saldo_inicial_cents: v.opening_balance_cents, data: v.opening_date, entity_id: vals.entity_id, ...(unit != null ? { unidade: unit } : {}) });
   return accountView(accountRow(cid, id));
 }
 export function updateAccount(cid, actor, id, b = {}) {
   const u = editor(actor);
-  const cur = accountRow(cid, id);
+  const cur = accountRow(cid, id, scopeOf(actor, cid));
   const v = cleanAccount(cid, b, cur);
+  const unit = recordUnitFor(cid, actor, b.unit_id, { label: 'a conta' });
+  if (unit !== undefined && unit !== (cur.unit_id ?? null)) v.unit_id = unit;
   const keys = Object.keys(v);
   if (keys.length) db.prepare(`UPDATE fin_accounts SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...Object.values(v), now(), cur.id);
   const detail = { campos: keys };
   if ('opening_balance_cents' in v && v.opening_balance_cents !== cur.opening_balance_cents) Object.assign(detail, { saldo_inicial_antes: cur.opening_balance_cents, saldo_inicial_depois: v.opening_balance_cents });
+  if ('unit_id' in v) Object.assign(detail, { unidade_antes: cur.unit_id ?? null, unidade: v.unit_id });
   audit(cid, who(u), 'caixa.conta_alterada', 'fin_account', cur.id, detail);
   return accountView(accountRow(cid, cur.id));
 }
 
 // ---------- movimentações ----------
-function movementRow(cid, id) {
+const accountUnit = (accountId) => db.prepare('SELECT unit_id FROM fin_accounts WHERE id = ?').pluck().get(accountId);
+function movementRow(cid, id, scope = null) {
   const m = db.prepare('SELECT * FROM fin_movements WHERE id = ? AND company_id = ?').get(Number(id), cid);
-  if (!m) throw notFound('Movimentação não encontrada');
+  if (!m || (scope && !unitInScope(scope, accountUnit(m.account_id)))) throw notFound('Movimentação não encontrada');
   return m;
 }
 function movementView(m) {
@@ -358,23 +370,25 @@ function directionAmount(b) {
 
 export function listMovements(cid, actor, f = {}) {
   viewer(actor);
+  const sc = scopeOf(actor, cid);
   const where = ['m.company_id = ?']; const args = [cid];
-  if (f.account_id) { where.push('m.account_id = ?'); args.push(accountRow(cid, f.account_id).id); }
+  if (f.account_id) { where.push('m.account_id = ?'); args.push(accountRow(cid, f.account_id, sc).id); }
   const from = f.from ? dateField(f.from, 'Data inicial') : null; const to = f.to ? dateField(f.to, 'Data final') : null;
   if (from) { where.push('m.date >= ?'); args.push(from); }
   if (to) { where.push('m.date <= ?'); args.push(to); }
   if (f.category_id) { where.push('(m.category_id = ? OR m.category_id IN (SELECT id FROM fin_categories WHERE parent_id = ?))'); args.push(Number(f.category_id), Number(f.category_id)); }
   if (f.reconciled === '0' || f.reconciled === '1') { where.push('m.reconciled = ?'); args.push(Number(f.reconciled)); }
   if (f.q) { where.push('(m.description LIKE ? OR m.cost_center LIKE ?)'); args.push(`%${f.q}%`, `%${f.q}%`); }
-  const list = db.prepare(`SELECT m.*, a.name AS account_name FROM fin_movements m JOIN fin_accounts a ON a.id = m.account_id WHERE ${where.join(' AND ')}
-    ORDER BY m.date DESC, m.id DESC LIMIT 1000`).all(...args).map(movementView);
+  const uc = unitClause(sc, 'a.unit_id');
+  const list = db.prepare(`SELECT m.*, a.name AS account_name FROM fin_movements m JOIN fin_accounts a ON a.id = m.account_id WHERE ${where.join(' AND ')}${uc.sql}
+    ORDER BY m.date DESC, m.id DESC LIMIT 1000`).all(...args, ...uc.args).map(movementView);
   return { list, entradas_cents: sum(list.filter((m) => m.amount_cents > 0), (m) => m.amount_cents), saidas_cents: sum(list.filter((m) => m.amount_cents < 0), (m) => -m.amount_cents) };
 }
 
 /** Lançamento manual de caixa: direction entrada|saida, amount positivo. */
 export function createMovement(cid, actor, b = {}) {
   const u = editor(actor);
-  const account = accountRow(cid, b.account_id);
+  const account = accountRow(cid, b.account_id, scopeOf(actor, cid));
   const amount = directionAmount(b);
   const description = txt(b.description, 200);
   if (!description) throw fail('SEM_DESCRICAO', 'Descreva a movimentação');
@@ -387,7 +401,7 @@ export function createMovement(cid, actor, b = {}) {
 /** Corrige só descrição, categoria e centro de custo. Valor, data e conta: estornar e lançar de novo. */
 export function updateMovement(cid, actor, id, b = {}) {
   const u = editor(actor);
-  const m = movementRow(cid, id);
+  const m = movementRow(cid, id, scopeOf(actor, cid));
   const set = {};
   if (b.description !== undefined) { set.description = txt(b.description, 200); if (!set.description) throw fail('SEM_DESCRICAO', 'Descreva a movimentação'); }
   if (b.category_id !== undefined) set.category_id = categoryId(cid, b.category_id);
@@ -402,8 +416,9 @@ export function updateMovement(cid, actor, id, b = {}) {
 /** Transferência entre contas da empresa: duas movimentações ligadas (saída na origem, entrada no destino). */
 export function transfer(cid, actor, b = {}) {
   const u = editor(actor);
-  const from = accountRow(cid, b.from_account_id);
-  const to = accountRow(cid, b.to_account_id);
+  const sc = scopeOf(actor, cid);
+  const from = accountRow(cid, b.from_account_id, sc);
+  const to = accountRow(cid, b.to_account_id, sc);
   if (from.id === to.id) throw fail('MESMA_CONTA', 'Escolha contas diferentes para a transferência');
   const amount = parseCents(b.amount, { label: 'Valor' });
   if (!amount) throw fail('VALOR_INVALIDO', 'Informe o valor');
@@ -428,7 +443,8 @@ export function transfer(cid, actor, b = {}) {
  */
 export function reverseMovement(cid, actor, id, b = {}) {
   const u = editor(actor);
-  const m = movementRow(cid, id);
+  const sc = scopeOf(actor, cid);
+  const m = movementRow(cid, id, sc);
   if (m.kind === 'estorno') throw fail('JA_ESTORNO', 'Esta movimentação já é um estorno');
   if (m.reversed_at) throw fail('JA_ESTORNADA', 'Esta movimentação já foi estornada');
   const reason = txt(b.reason, 300);
@@ -439,7 +455,7 @@ export function reverseMovement(cid, actor, id, b = {}) {
   let reopened = null;
   db.transaction(() => {
     for (const leg of legs) {
-      const account = accountRow(cid, leg.account_id);
+      const account = accountRow(cid, leg.account_id, sc); // transferência: as duas contas precisam estar no escopo
       const rid = insertMovement(cid, u, { account, date, amount_cents: -leg.amount_cents, description: `Estorno: ${leg.description}`.slice(0, 200), category_id: leg.category_id, cost_center: leg.cost_center, kind: 'estorno', transfer_group: leg.transfer_group, reversal_of: leg.id });
       db.prepare('UPDATE fin_movements SET reversed_at = ?, reversed_by = ?, reversal_reason = ? WHERE id = ?').run(now(), u.id, reason, leg.id);
       // linha de extrato conciliada com a movimentação estornada volta a ficar pendente
@@ -462,9 +478,11 @@ export function reverseMovement(cid, actor, id, b = {}) {
  */
 export function payEntry(cid, actor, entryId, b = {}) {
   const u = editor(actor);
+  const sc = scopeOf(actor, cid);
   const e = getEntry(cid, entryId);
+  if (!entryInScope(cid, sc, e)) throw notFound('Lançamento não encontrado');
   if (e.status !== 'aberto') throw fail('SITUACAO', e.status === 'pago' ? 'Este lançamento já está pago' : 'Lançamento cancelado não recebe baixa');
-  const account = b.account_id ? accountRow(cid, b.account_id) : null;
+  const account = b.account_id ? accountRow(cid, b.account_id, sc) : null;
   const paidAt = dateField(b.paid_at, 'Data do pagamento') || today();
   const paid = b.paid !== undefined && b.paid !== '' ? parseCents(b.paid, { label: 'Valor pago' }) : e.amount_cents;
   if (!paid) throw fail('VALOR_INVALIDO', 'Informe o valor pago');
@@ -594,7 +612,7 @@ function lineKey(l, occurrence) {
  */
 export function importStatement(cid, actor, accountId, buf, { fileName = '', dryRun = false } = {}) {
   const u = editor(actor);
-  const account = accountRow(cid, accountId);
+  const account = accountRow(cid, accountId, scopeOf(actor, cid));
   const parsed = parseStatement(buf, fileName);
   const seen = new Map();
   const items = parsed.lines.map((l) => {
@@ -617,14 +635,14 @@ export function importStatement(cid, actor, accountId, buf, { fileName = '', dry
   return res;
 }
 
-function lineRow(cid, id) {
+function lineRow(cid, id, scope = null) {
   const l = db.prepare('SELECT * FROM fin_statement_lines WHERE id = ? AND company_id = ?').get(Number(id), cid);
-  if (!l) throw notFound('Linha do extrato não encontrada');
+  if (!l || (scope && !unitInScope(scope, accountUnit(l.account_id)))) throw notFound('Linha do extrato não encontrada');
   return l;
 }
 
 /** Sugestões para uma linha: valor exato e data a até ±3 dias, contra movimentações não conciliadas e cobranças/pagamentos em aberto. */
-function suggestionsFor(cid, l) {
+function suggestionsFor(cid, l, scope = null) {
   const from = addDays(l.date, -MATCH_DAYS); const to = addDays(l.date, MATCH_DAYS);
   const movs = db.prepare(`SELECT * FROM fin_movements WHERE company_id = ? AND account_id = ? AND amount_cents = ? AND reconciled = 0 AND reversed_at IS NULL AND kind <> 'estorno'
     AND date BETWEEN ? AND ?`).all(cid, l.account_id, l.amount_cents, from, to)
@@ -632,21 +650,27 @@ function suggestionsFor(cid, l) {
   const audience = l.amount_cents > 0 ? 'cliente' : 'fornecedor';
   const entries = db.prepare(`SELECT * FROM fin_entries WHERE company_id = ? AND status = 'aberto' AND audience = ? AND amount_cents = ? AND due_date BETWEEN ? AND ?`)
     .all(cid, audience, Math.abs(l.amount_cents), from, to)
+    .filter((e) => entryInScope(cid, scope, e))
     .map((e) => ({ type: 'lancamento', id: e.id, date: e.due_date, amount_cents: l.amount_cents > 0 ? e.amount_cents : -e.amount_cents, description: `${e.description}${e.name ? ` · ${e.name}` : ''}`, audience: e.audience, days: Math.abs(daysBetween(l.date, e.due_date)) }));
   return [...movs, ...entries].sort((a, b) => a.days - b.days || (a.type === 'movimento' ? -1 : 1)).slice(0, 8);
 }
 
 export function listStatement(cid, actor, f = {}) {
   viewer(actor);
+  const sc = scopeOf(actor, cid);
   const where = ['l.company_id = ?']; const args = [cid];
-  if (f.account_id) { where.push('l.account_id = ?'); args.push(accountRow(cid, f.account_id).id); }
+  if (f.account_id) { where.push('l.account_id = ?'); args.push(accountRow(cid, f.account_id, sc).id); }
+  const uc = unitClause(sc, 'a.unit_id');
   const st = f.status === undefined ? 'pendente' : String(f.status);
   if (st && LINE_STATUS[st]) { where.push('l.status = ?'); args.push(st); }
-  const list = db.prepare(`SELECT l.*, a.name AS account_name FROM fin_statement_lines l JOIN fin_accounts a ON a.id = l.account_id WHERE ${where.join(' AND ')}
-    ORDER BY l.date DESC, l.id DESC LIMIT 500`).all(...args)
-    .map((l) => ({ ...l, status_label: LINE_STATUS[l.status], suggestions: l.status === 'pendente' ? suggestionsFor(cid, l) : [] }));
+  const list = db.prepare(`SELECT l.*, a.name AS account_name FROM fin_statement_lines l JOIN fin_accounts a ON a.id = l.account_id WHERE ${where.join(' AND ')}${uc.sql}
+    ORDER BY l.date DESC, l.id DESC LIMIT 500`).all(...args, ...uc.args)
+    .map((l) => ({ ...l, status_label: LINE_STATUS[l.status], suggestions: l.status === 'pendente' ? suggestionsFor(cid, l, sc) : [] }));
   const counts = Object.fromEntries(Object.keys(LINE_STATUS).map((k) => [k, 0]));
-  for (const r of db.prepare(`SELECT status, COUNT(*) AS n FROM fin_statement_lines WHERE company_id = ? ${f.account_id ? 'AND account_id = ?' : ''} GROUP BY status`).all(...(f.account_id ? [cid, Number(f.account_id)] : [cid]))) counts[r.status] = r.n;
+  const countSql = sc
+    ? `SELECT l.status, COUNT(*) AS n FROM fin_statement_lines l JOIN fin_accounts a ON a.id = l.account_id WHERE l.company_id = ? ${f.account_id ? 'AND l.account_id = ?' : ''}${uc.sql} GROUP BY l.status`
+    : `SELECT status, COUNT(*) AS n FROM fin_statement_lines WHERE company_id = ? ${f.account_id ? 'AND account_id = ?' : ''} GROUP BY status`;
+  for (const r of db.prepare(countSql).all(...(f.account_id ? [cid, Number(f.account_id)] : [cid]), ...(sc ? uc.args : []))) counts[r.status] = r.n;
   return { list, counts };
 }
 
@@ -658,13 +682,14 @@ export function listStatement(cid, actor, f = {}) {
  */
 export function reconcileLine(cid, actor, lineId, b = {}) {
   const u = editor(actor);
-  const l = lineRow(cid, lineId);
+  const sc = scopeOf(actor, cid);
+  const l = lineRow(cid, lineId, sc);
   if (l.status !== 'pendente') throw fail('SITUACAO', 'Esta linha do extrato já foi tratada');
   let movementId = null; let mode;
   db.transaction(() => {
     if (b.movement_id) {
       mode = 'movimento';
-      const m = movementRow(cid, b.movement_id);
+      const m = movementRow(cid, b.movement_id, sc);
       if (m.account_id !== l.account_id) throw fail('CONTA_DIFERENTE', 'A movimentação é de outra conta');
       if (m.reconciled) throw fail('JA_CONCILIADA', 'Esta movimentação já foi conciliada');
       if (m.reversed_at || m.kind === 'estorno') throw fail('ESTORNADA', 'Movimentação estornada não se concilia');
@@ -692,7 +717,7 @@ export function reconcileLine(cid, actor, lineId, b = {}) {
 
 export function ignoreLine(cid, actor, lineId, b = {}) {
   const u = editor(actor);
-  const l = lineRow(cid, lineId);
+  const l = lineRow(cid, lineId, scopeOf(actor, cid));
   if (l.status !== 'pendente') throw fail('SITUACAO', 'Esta linha do extrato já foi tratada');
   db.prepare("UPDATE fin_statement_lines SET status = 'ignorado', decided_by = ?, decided_at = ? WHERE id = ?").run(u.id, now(), l.id);
   audit(cid, who(u), 'caixa.extrato_ignorado', 'fin_statement_line', l.id, { motivo: txt(b.reason, 200) });
@@ -702,7 +727,7 @@ export function ignoreLine(cid, actor, lineId, b = {}) {
 /** Desfaz a conciliação (ou o "ignorar"): a linha volta a pendente. A movimentação criada continua (estorne se preciso). */
 export function undoLine(cid, actor, lineId) {
   const u = editor(actor);
-  const l = lineRow(cid, lineId);
+  const l = lineRow(cid, lineId, scopeOf(actor, cid));
   if (l.status === 'pendente') throw fail('SITUACAO', 'Esta linha já está pendente');
   db.transaction(() => {
     if (l.movement_id) db.prepare('UPDATE fin_movements SET reconciled = 0, statement_line_id = NULL WHERE id = ? AND statement_line_id = ?').run(l.movement_id, l.id);
@@ -715,13 +740,18 @@ export function undoLine(cid, actor, lineId) {
 // ---------- fluxo de caixa projetado ----------
 function scopeAccounts(cid, f) {
   let list = db.prepare('SELECT * FROM fin_accounts WHERE company_id = ? AND active = 1').all(cid);
-  if (f.account_id) { const a = accountRow(cid, f.account_id); list = [a]; }
+  if (f.scope) list = list.filter((a) => unitInScope(f.scope, a.unit_id));
+  if (f.account_id) { const a = accountRow(cid, f.account_id, f.scope || null); list = [a]; }
   if (f.entity_id) { const e = entityById(cid, f.entity_id); list = list.filter((a) => a.entity_id === e.id); }
   return list;
 }
 /** Cobranças/pagamentos em aberto no escopo. Com CNPJ escolhido: os da fatura daquele CNPJ e (sem_cnpj) os sem fatura. */
 function scopeEntries(cid, f) {
-  const all = db.prepare("SELECT id, audience, description, name, amount_cents, due_date FROM fin_entries WHERE company_id = ? AND status = 'aberto'").all(cid);
+  let all = db.prepare("SELECT id, audience, description, name, amount_cents, due_date FROM fin_entries WHERE company_id = ? AND status = 'aberto'").all(cid);
+  if (f.scope) { // restrito: só as cobranças/pagamentos das suas unidades (072)
+    const ok = new Set(db.prepare("SELECT * FROM fin_entries WHERE company_id = ? AND status = 'aberto'").all(cid).filter((e) => entryInScope(cid, f.scope, e)).map((e) => e.id));
+    all = all.filter((e) => ok.has(e.id));
+  }
   if (!f.entity_id) return all;
   const hasInv = !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'invoices'").get();
   const linked = hasInv ? db.prepare('SELECT fin_entry_id, entity_id FROM invoices WHERE company_id = ? AND fin_entry_id IS NOT NULL').all(cid) : [];
@@ -754,7 +784,8 @@ const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'o
  */
 export function projection(cid, actor, f = {}) {
   viewer(actor);
-  return computeProjection(cid, f);
+  const sc = scopeOf(actor, cid);
+  return computeProjection(cid, sc ? { ...f, scope: sc } : f);
 }
 function computeProjection(cid, f = {}) {
   const t = f.today || today();
@@ -850,6 +881,7 @@ export function meta(cid, actor) {
     horizons: HORIZONS, granularities: GRANULARITIES, match_days: MATCH_DAYS,
     entities: listEntities(cid).map((e) => ({ id: e.id, razao: e.razao, fantasia: e.fantasia, cnpj: e.cnpj, is_default: e.is_default })),
     can_edit: can(actor, 'financeiro.editar'), today: today(),
+    units: selectableUnits(cid, actor), restricted: !!scopeOf(actor, cid),
   };
 }
 

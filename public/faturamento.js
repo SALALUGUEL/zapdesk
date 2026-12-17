@@ -10,6 +10,13 @@
   const fail = (err) => alert(err.message);
   const entName = (e) => `${e.fantasia || e.razao} · ${fmtDoc(e.cnpj)}`;
   const entOpts = (cur, all) => (all ? `<option value="">${esc(all)}</option>` : '') + ft.meta.entities.map((e) => `<option value="${e.id}"${Number(cur) === e.id ? ' selected' : ''}>${esc(entName(e))}${e.is_default ? ' (padrão)' : ''}</option>`).join('');
+  // Unidade (072): restrito às suas unidades escolhe só entre as dele; os demais podem deixar vazio
+  // (fatura sem unidade vale pela unidade do carro da placa).
+  const unitField = (emptyLabel) => {
+    const us = ft.meta.units || [];
+    if (!us.length && !ft.meta.restricted) return '';
+    return `<label>Unidade <select name="unit_id">${ft.meta.restricted ? '' : `<option value="">${esc(emptyLabel)}</option>`}${us.map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select></label>`;
+  };
   const methodOpts = (cur) => `<option value="">—</option>${Object.entries(ft.meta.methods).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(v)}</option>`).join('')}`;
   const BADGE = {
     emitida: '<span class="badge">a receber</span>', vencida: '<span class="badge" style="background:#c0392b;color:#fff">vencida</span>',
@@ -98,6 +105,7 @@
         <label>Vencimento <input name="due_date" type="date" required value="${ft.meta.today}"></label>
         <label>Competência <input name="competence" type="month"></label>
         <label>Placa <input name="plate" maxlength="8" placeholder="ABC1D23"></label>
+        ${unitField('— a do carro da placa —')}
         <label>Nº do contrato <input name="contract_number" maxlength="40" placeholder="opcional, ex.: 3218/1"></label>
       </div>
       <h4>Itens</h4>
@@ -136,6 +144,7 @@
         .filter((it) => it.description.trim() || it.unit.trim());
       const body = {};
       for (const k of ['entity_id', 'customer_doc', 'customer_name', 'customer_email', 'customer_phone', 'issue_date', 'due_date', 'competence', 'plate', 'contract_number', 'discount', 'notes', 'internal_notes']) body[k] = fd.get(k);
+      if (fd.get('unit_id')) body.unit_id = fd.get('unit_id');
       body.create_fin = fd.get('create_fin') === 'on';
       body.items = items;
       const btn = $('#ftEmit'); btn.disabled = true;
@@ -163,6 +172,7 @@
         <div><small class="muted">Total · recebido · saldo</small><br><b>${brl(x.total_cents)}</b> · ${brl(x.received_cents)} · ${brl(x.balance_cents)}</div>
         ${x.contract_number ? `<div><small class="muted">Contrato</small><br>${esc(x.contract_number)}</div>` : ''}
         ${x.plate ? `<div><small class="muted">Placa</small><br>${esc(x.plate)}</div>` : ''}
+        ${x.unit_name ? `<div><small class="muted">Unidade</small><br>📍 ${esc(x.unit_name)}</div>` : ''}
         ${x.competence ? `<div><small class="muted">Competência</small><br>${esc(x.competence.split('-').reverse().join('/'))}</div>` : ''}
         <div><small class="muted">Cobrança no Financeiro</small><br>${x.fin_entry ? `nº ${x.fin_entry.id} · ${esc(x.fin_entry.status)}` : '—'}</div>
         ${x.status === 'paga' ? `<div><small class="muted">Paga em</small><br>${brDate(x.paid_at)}${x.paid_method ? ` · ${esc(ft.meta.methods[x.paid_method] || x.paid_method)}` : ''}</div>` : ''}
@@ -325,6 +335,7 @@
       <label>Valor (R$) <input name="amount" inputmode="decimal" required></label>
       <label>Data <input type="date" name="paid_at" value="${ft.meta.today}"></label>
       <label>Forma <select name="method">${methodOpts('')}</select></label>
+      ${unitField('— sem unidade —')}
       <label class="lc-wide">Referente a <input name="description" maxlength="300" required placeholder="ex.: caução, franquia de avaria, diária avulsa"></label></div>
       <div class="pt-new-actions"><button class="btn primary">🧾 Emitir recibo</button> <button type="button" class="btn" id="ftRecCancel">Fechar</button></div>`;
     f.classList.remove('hidden');

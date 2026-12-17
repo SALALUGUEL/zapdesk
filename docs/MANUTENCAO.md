@@ -93,3 +93,81 @@ Tudo é isolado por empresa (`company_id`): OS, veículo e fornecedor de outra e
 ## Tabelas (migração 047)
 
 `fleet_work_orders` (a OS), `fleet_work_order_items` (itens do orçamento, com `removed_at`), `fleet_work_order_files` (anexos), `fleet_work_order_events` (histórico) e a coluna `fleet_services.work_order_id`. O tipo de manutenção **sinistro** foi acrescentado às manutenções da Frota.
+
+---
+
+# 🆘 Assistência 24h (Frota)
+
+Fluxo de atendimento de **pane, acidente, chaveiro, pneu e bateria**. Fica no botão **🚗 Frota**, aba **🆘 Assistência 24h** (aparece para quem tem `assistencia.ver` ou `assistencia.atender`). Código: `src/frota/assistencia.js` (migração `073_assistencia_baixa_patrimonio`, só acrescenta), tela: `public/assistencia.js`, rotas `/api/assistencia`, testes: `test/assistencia24h.test.js`.
+
+## De onde vem o chamado
+
+- **Site:** a solicitação "Assistência 24h / guincho" (protocolo SOL-) continua chegando em Solicitações. Na aba da Assistência ela aparece em **📥 Pedidos de assistência ainda sem chamado**, com o prazo correndo desde o envio. Um clique em **Abrir chamado** (ou **🙋 Abrir e assumir**) cria o chamado com placa, local, problema, se o carro anda e os dados do cliente, e grava uma **nota interna** na solicitação (o cliente não recebe nada).
+- **WhatsApp:** os pedidos que o robô coletou (protocolo MNT-, últimas 72 h) aparecem na mesma lista; o chamado guarda a conversa de origem.
+- **Equipe:** **➕ Novo chamado** (telefone, balcão, conversa). O botão **🔎 Achar pelo contrato ativo** usa a placa ou o telefone do cliente para achar a **saída em aberto** na Frota (carro, cliente e contrato).
+- Nada é aberto sozinho: uma pessoa clica. O Lion não abre chamado nem decide despacho (não há ferramenta de chamado no Lion).
+
+## Prazo-alvo (SLA) da 1ª resposta
+
+- Padrão: **2 h** (o mesmo prazo das solicitações do site), configurável pelo administrador (link "alterar" na aba; 5 a 1440 min). Vale para os chamados abertos depois da mudança.
+- Conta a partir do **pedido do cliente**. **1ª resposta** = alguém assume o plantão, muda a situação ou despacha um prestador.
+- Indicador: **No prazo**, **Vence em breve** (últimos 30 min ou ¼ do prazo), **Prazo estourado**, **Respondido no prazo**, **Respondido fora do prazo**.
+- A cada minuto o servidor confere os chamados sem resposta que passaram do prazo e **avisa a equipe uma vez** (notificação no navegador/celular).
+
+## Situações
+
+**aberto** → **em atendimento** → **prestador a caminho** → **resolvido no local** / **carro rebocado** / **carro substituído** → **encerrado**. Cancelar exige motivo. Encerrar com prestador ainda sem conclusão pede confirmação. Nada é apagado.
+
+## Plantonista, prestadores, carro reserva e encaminhamentos
+
+- **Plantonista** responsável: qualquer pessoa com `assistencia.atender` (assumir ou escolher na lista). O escolhido recebe aviso.
+- **🛻 Despachar prestador:** serviço (guincho, chaveiro, borracharia, mecânico, outro) e fornecedor do **cadastro de fornecedores** (os das categorias "Guincho e reboque", "Pneus e alinhamento", "Oficina mecânica" vêm primeiro, com ⭐) ou nome + telefone (obrigatório). Registra **hora acionado**, previsão (min), **chegada** e **conclusão**, e o **custo informado** — só registro: nada vai para o 💰 Financeiro.
+- **🚚 Carro reserva:** escolhe um carro **disponível** e cria a **entrega** na aba 🚚 Entregas e retiradas (Logística), com o local do chamado, cliente, contrato e motorista. Exige também `logistica.gerenciar`.
+- **🔧 Abrir OS de manutenção** (exige `manutencao.editar`; tipo sinistro quando é acidente, senão corretiva) e **🛡️ Registrar sinistro** (exige `sinistros.editar`; colisão quando é acidente, senão avaria): abrem os fluxos existentes já ligados ao chamado. Orçamento, aprovação e decisões continuam nas abas de lá.
+
+## Avisos e mensagem ao cliente
+
+- **Equipe:** notificação pelo mecanismo existente (`push.notifyUsers`, o mesmo das tarefas e solicitações): chamado novo (para quem atende; o restrito às unidades só recebe dos carros das suas unidades), plantão atribuído e prazo estourado.
+- **Cliente:** **nunca** recebe mensagem automática. Em **💬 Mensagem ao cliente** a pessoa escolhe um modelo (recebemos o pedido, prestador a caminho, carro reserva, atendimento concluído), revisa o texto e: copia, abre no **próprio WhatsApp** (link wa.me) e clica **✅ Registrar que enviei**; ou, se o chamado veio do site, **📨 Enviar pela solicitação do site** (aparece no acompanhamento e vai pelo WhatsApp, como em Solicitações; exige `solicitacoes.atender`).
+
+## Linha do tempo, escopo e LGPD
+
+- Cada chamado tem a **linha do tempo** com horários (pedido, abertura, plantão, despachos, chegada, reserva, OS, sinistro, mensagens, mudanças de situação, prazo) e tudo vai para a auditoria (`assistencia.*`).
+- **Escopo por unidade (M07):** o funcionário restrito só vê e atende os chamados dos carros das suas unidades (chamado sem carro não aparece para ele).
+- **LGPD:** ao anonimizar o cliente, o chamado perde nome, telefone, local, link do mapa e textos livres (a placa fica, como histórico do carro).
+
+## Permissões
+
+| Permissão | O que libera |
+|---|---|
+| `assistencia.ver` | Ver chamados, prestadores, prazos e linha do tempo |
+| `assistencia.atender` | Abrir chamados, assumir o plantão, mudar a situação, despachar, pedir carro reserva, encaminhar para OS/sinistro (com as permissões de lá) e registrar mensagens ao cliente |
+
+As duas são só de pessoas (`HUMAN_ONLY`). O prazo-alvo só o administrador muda.
+
+## API (`/api/assistencia`, login da equipe)
+
+| Método e rota | O que faz |
+|---|---|
+| `GET /meta`, `GET /resumo` | listas, prazo, contadores (sem resposta, estourados, vencendo, a caminho, pedidos sem chamado) |
+| `PUT /config` | `{ sla_minutes }` (administrador) |
+| `GET /pendentes` | solicitações do site e pedidos do WhatsApp sem chamado |
+| `GET /sugestao?plate=&phone=&customer_id=&contract_id=` | carro, saída em aberto e contrato |
+| `GET /prestadores?service=` | fornecedores para despachar |
+| `POST /solicitacao/:id`, `POST /whatsapp/:id` | abre o chamado a partir do pedido (`assign_me`) |
+| `GET /chamados?status=&q=&mine=`, `POST /chamados` | lista e abertura pela equipe |
+| `GET/PUT /chamados/:id` | detalhe (com linha do tempo) e edição de carro/local/tipo |
+| `POST /chamados/:id/plantonista`, `/situacao`, `/encerrar`, `/cancelar`, `/nota` | atendimento |
+| `POST /chamados/:id/prestadores`, `/prestadores/:did` | despacho; `action`: chegou, concluido, cancelado; `cost`, `note` |
+| `POST /chamados/:id/carro-reserva`, `/os`, `/sinistro` | encaminhamentos |
+| `GET /chamados/:id/mensagem/:modelo`, `POST /chamados/:id/mensagem` | modelo de texto e registro (`via`: manual ou solicitacao) |
+
+## Tabelas (migração 073)
+
+`ass_calls` (chamado), `ass_dispatches` (prestadores) e `ass_events` (linha do tempo). A mesma migração acrescenta, para o Patrimônio, `pat_disposal_postings` e as contas da baixa em `pat_categories` (docs/PATRIMONIO.md).
+
+## O que ficou de fora (por enquanto)
+
+- Integração com plataformas de guincho/seguradoras (despacho é registrado à mão, por telefone).
+- Ferramenta do Lion para abrir chamado pela conversa: o Lion de hoje só faz cotação; a equipe abre pela aba.
+- Custo do prestador no Financeiro (a conta a pagar sai pela OS ou pelo fluxo de pagamentos, por pessoa).

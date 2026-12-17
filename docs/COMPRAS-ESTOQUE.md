@@ -124,6 +124,10 @@ Cada compra tem histórico (quem, quando, o quê). Toda movimentação guarda qu
 | `POST /avaliacoes/:id/anular` | Anular uma avaliação (`reason`) |
 | `GET /fornecedores?q=` · `GET /fornecedores/avaliacoes?key=s:<id>` | Lista com médias · histórico de um fornecedor (`key` também `d:<cnpj>` ou `n:<nome>` para os sem cadastro) |
 
+## Unidade (funcionário restrito às suas unidades)
+- O **local de estoque** tem unidade (já existia) e a **requisição/pedido** ganhou o campo **Unidade** (em branco = a do local de entrega).
+- O funcionário marcado em Empresas como **"só as suas unidades"** vê só os locais, saldos, movimentações e requisições/pedidos das unidades dele (sem unidade não aparece); saída para OS ou carro só de carro dele; o resto responde 404, e cadastrar em unidade que não é dele, 403 `FORA_DA_UNIDADE`. O **cadastro de itens é da empresa toda**: ele vê o item com o saldo só dos locais dele; o estoque mínimo e o alerta de mínimo somam todos os locais. A avaliação de fornecedores continua sendo a média da empresa. Quem não é restrito vê tudo, como antes. Detalhes em [EMPRESAS.md](EMPRESAS.md).
+
 ## Não faz (ainda)
 
 - Consulta/manifestação de NF-e na SEFAZ e importação automática das notas (precisa de certificado digital; ver P-11).

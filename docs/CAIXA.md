@@ -55,6 +55,10 @@ O **Painel do gestor** mostra "Caixa: saldo das contas" com o menor saldo projet
 
 Plano gerencial de **receitas** e **despesas**, com categoria-mãe e subcategorias. Começa com o padrão de locadora: Locação (diárias e mensalidades, franquia e avarias, taxas), Multas repassadas, Venda de veículos, Rendimentos, Manutenção (peças, mão de obra, pneus, lavagem), Combustível, Seguro, IPVA/Licenciamento, Multas de trânsito, Folha (salários, encargos, benefícios), Impostos, Aluguel, Marketing, Tarifas bancárias, Juros, Compra e financiamento de veículos e Outras. Quem edita pode criar, renomear e desativar (não se apaga: o histórico continua).
 
+## Unidade (funcionário restrito às suas unidades)
+- Cada conta pode ter uma **Unidade** (➕ Nova conta / ✏️ › Unidade; para quem não é restrito o campo é opcional). Quem não é restrito vê tudo, como antes.
+- O funcionário marcado em Empresas como **"só as suas unidades"** vê só as contas das unidades dele (conta sem unidade não aparece) e, com elas, as movimentações, o extrato, a conciliação e o fluxo de caixa (que soma só as contas e as cobranças do Financeiro das unidades dele). Transferência e estorno exigem as duas contas no escopo. Abrir algo de fora responde 404; criar conta em unidade que não é dele, 403 `FORA_DA_UNIDADE`; com uma unidade só, ela vem marcada. As categorias continuam da empresa toda. Detalhes em [EMPRESAS.md](EMPRESAS.md).
+
 ## API (`/api/caixa`)
 
 `GET /meta` · `GET|POST /contas` · `GET|PUT /contas/:id` · `GET|POST /movimentacoes` · `PUT /movimentacoes/:id` · `POST /movimentacoes/:id/estornar` · `POST /transferencias` · `POST /baixar/:entryId` · `GET|POST /categorias` · `PUT /categorias/:id` · `POST /contas/:id/extrato` (arquivo `file`, `dry_run=1` para conferir) · `GET /extrato?account_id&status` · `POST /extrato/:id/conciliar` (`movement_id`, `fin_entry_id` ou `create: {category_id, description}`) · `POST /extrato/:id/ignorar` · `POST /extrato/:id/desfazer` · `GET /fluxo?dias&granularidade&account_id&entity_id&incluir_vencidos&passado`.

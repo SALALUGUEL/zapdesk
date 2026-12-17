@@ -86,8 +86,8 @@ export function periodRange({ period = '30d', from, to } = {}, nowS = Math.floor
   return { period, label, from: a, to: b, prev_from: pa, prev_to: pb };
 }
 
-/** Indicadores principais de um intervalo (usados também para comparar). */
-function headline(cid, from, to) {
+/** Indicadores principais de um intervalo (usados também para comparar e pelo Painel da diretoria, src/diretoria.js). */
+export function headline(cid, from, to) {
   const p = { cid, from, to };
   const pedidos = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(total_cents), 0) AS valor,
       SUM(status = 'confirmada') AS confirmados

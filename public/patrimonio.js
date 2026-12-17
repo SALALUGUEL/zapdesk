@@ -120,6 +120,7 @@
       <p>Aquisição ${brDate(a.acquired_at)} por <b>${brl(a.acquisition_cents)}</b>${a.supplier ? ` · ${esc(a.supplier)}` : ''}${a.invoice_ref ? ` · NF ${esc(a.invoice_ref)}` : ''}${a.serial_number ? ` · série ${esc(a.serial_number)}` : ''}${a.purchase_label ? ` · pedido ${esc(a.purchase_label)}` : ''}</p>
       <p>Vida útil ${a.useful_life_months} meses (${brMonth(a.depr_start)} a ${brMonth(a.depr_end)}) · residual ${brl(a.residual_cents)} · <b>${brl(a.monthly_cents)}/mês</b> · acumulada ${brl(a.accumulated_cents)} · valor contábil <b>${brl(a.book_value_cents)}</b></p>
       ${a.disposed_at ? `<p>${tag('off', `${a.disposal_reason_label} em ${brDate(a.disposed_at)}`)} valor contábil na data ${brl(a.book_value_cents)} · venda ${brl(a.sale_cents)} · ${gain(a.gain_cents)}${a.buyer ? ` · comprador ${esc(a.buyer)}` : ''}${a.disposal_note ? ` · ${esc(a.disposal_note)}` : ''}</p>` : ''}
+      ${a.disposed_at ? `<p>📒 Lançamento contábil da baixa: ${a.disposal_entry ? tag(a.disposal_entry.entry_status === 'lancado' ? 'ok' : 'info', `${a.disposal_entry.entry_code} · ${a.disposal_entry.entry_status === 'lancado' ? 'lançado' : 'rascunho'}`) : a.can_post_disposal ? '<button type="button" class="btn small" data-pt="baixa-lanc">📒 Gerar lançamento da baixa</button>' : '<small class="muted">não gerado (precisa de "Patrimônio: gerenciar" e "Contabilidade: lançar")</small>'}</p>` : ''}
       ${a.notes ? `<p class="muted">${esc(a.notes)}</p>` : ''}
       <div class="row wrap" style="gap:6px">
         ${manage() && active ? '<button type="button" class="btn small" data-pt="editar">✏️ Editar</button> <button type="button" class="btn small" data-pt="transferir">🔁 Transferir</button>' : ''}
@@ -158,8 +159,25 @@
       <label>Comprador<input name="buyer" /></label>
       <label style="grid-column:1/-1">Observação <small class="muted">(obrigatória em perda e furto: o que houve, nº do B.O.)</small><textarea name="note" rows="2"></textarea></label>
       <label style="grid-column:1/-1">Comprovante (PDF ou imagem)<input type="file" name="file" accept="application/pdf,image/*" /></label>
-      <p class="muted small-note" style="grid-column:1/-1">A baixa é definitiva e não apaga nada: o bem fica com a situação "baixado" ou "vendido", com o ganho/perda de capital (valor de venda − valor contábil) registrado. O lançamento contábil da baixa é feito pelo contador.</p>
+      <p class="muted small-note" style="grid-column:1/-1">A baixa é definitiva e não apaga nada: o bem fica com a situação "baixado" ou "vendido", com o ganho/perda de capital (valor de venda − valor contábil) registrado. Depois da baixa, o botão "📒 Gerar lançamento da baixa" cria o rascunho contábil (custo, depreciação acumulada, valor recebido e ganho/perda) para o contador conferir.</p>
       <div style="grid-column:1/-1" class="row"><button class="btn danger">Confirmar baixa</button> <button type="button" class="btn" data-pt="cancelar-act">Cancelar</button></div></form>`);
+  }
+
+  async function disposalEntryForm(received = '') {
+    const a = px.cur; const m = px.meta;
+    let p;
+    try { p = await api(`/api/patrimonio/bens/${a.id}/baixa/lancamento`, { method: 'POST', body: { dry: '1', received_account_id: received } }); } catch (err) { return fail(err); }
+    const lines = p.lines.map((l) => `<tr><td>${esc(l.account_label || '— conta não definida —')}</td><td>${l.debit_cents ? brl(l.debit_cents) : ''}</td><td>${l.credit_cents ? brl(l.credit_cents) : ''}</td><td><small>${esc(l.memo)}</small></td></tr>`).join('');
+    el('patAct').innerHTML = card(`<form id="patBxLF"><b>📒 Lançamento contábil da baixa de ${esc(p.code)}</b> <small class="muted">(${esc(p.reason_label || '')} em ${brDate(p.date)})</small>
+      <p class="muted small-note">Custo ${brl(p.cost_cents)} · depreciação acumulada ${brl(p.accumulated_cents)} · valor contábil ${brl(p.book_value_cents)} · recebido ${brl(p.sale_cents)} · ${gain(p.gain_cents)}. As contas vêm da categoria do bem (📉 Depreciação › Categorias) — ${esc(p.p18)}. Vira um <b>rascunho</b> na Contabilidade: uma pessoa confere e lança lá.</p>
+      ${p.sale_cents ? `<label>Conta do valor recebido (caixa, banco ou cliente a receber)<select name="received_account_id" data-pt-recv>${optList(m.accounts, received, '— escolha —')}</select></label>` : ''}
+      <div class="table-wrap"><table class="table com-table"><tr><th>Conta</th><th>Débito</th><th>Crédito</th><th>Histórico</th></tr>${lines}</table></div>
+      ${p.existing ? `<p>Já existe: ${tag('info', p.existing.entry_code)}</p>` : ''}
+      ${p.pending.length ? `<p><b>Falta para gerar:</b></p><ul style="margin:4px 0 4px 18px">${p.pending.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      <div class="row">${!p.existing && !p.pending.length ? '<button class="btn primary">✅ Criar o rascunho na Contabilidade</button>' : ''} <button type="button" class="btn" data-pt="cancelar-act">Fechar</button></div></form>`);
+    const sel = el('patAct').querySelector('[data-pt-recv]');
+    if (sel) sel.onchange = () => disposalEntryForm(sel.value);
+    return null;
   }
 
   // ======================================================== DEPRECIAÇÃO e CATEGORIAS
@@ -172,7 +190,7 @@
     const rows = r.rows.map((x) => `<tr><td><b>${esc(x.code)}</b></td><td>${esc(x.description)}</td><td><small>${esc(x.category_name || '—')}</small></td><td><small>${esc(x.entity_name || '—')}</small></td><td>${brl(x.amount_cents)}</td><td>${brl(x.accumulated_cents)}</td><td>${brl(x.book_value_cents)}</td>
       <td>${x.entry_code ? tag(x.entry_status === 'lancado' ? 'ok' : 'info', `${x.entry_code} · ${x.entry_status === 'lancado' ? 'lançado' : 'rascunho'}`) : x.accounts_ok ? tag('warn', 'não gerado') : tag('bad', 'categoria sem contas')}</td></tr>`).join('');
     const cats = m.categories.map((c) => `<tr><td><b>${esc(c.name)}</b>${c.active ? '' : ` ${tag('off', 'inativa')}`}<br><small class="muted">${esc(c.kind_label)}</small></td><td>${c.useful_life_months} meses</td><td>${String(c.residual_pct).replace('.', ',')}%</td>
-      <td><small>${esc(c.reference_rate || '—')}</small>${c.reference_rate ? `<br>${tag('warn', m.p18)}` : ''}</td><td><small>${esc(c.expense_account_label || '—')}<br>${esc(c.accum_account_label || '—')}</small></td>
+      <td><small>${esc(c.reference_rate || '—')}</small>${c.reference_rate ? `<br>${tag('warn', m.p18)}` : ''}</td><td><small>${esc(c.expense_account_label || '—')}<br>${esc(c.accum_account_label || '—')}</small>${c.asset_account_id || c.gain_account_id || c.loss_account_id ? `<br><small class="muted">baixa: ${esc(c.asset_account_label || '—')} · ganho ${esc(c.gain_account_label || '—')} · perda ${esc(c.loss_account_label || '—')}</small>` : ''}</td>
       <td>${manage() ? `<button type="button" class="link" data-pt="editar-cat" data-id="${c.id}">editar</button>` : ''}</td></tr>`).join('');
     box.innerHTML = `<p class="muted small-note">Depreciação <b>linear mensal</b>: (custo − residual) ÷ vida útil, do mês de início até o fim da vida útil ou o mês anterior à baixa. A última parcela ajusta os centavos. Os lançamentos vão para a 📒 Contabilidade como <b>rascunho</b>, só quando uma pessoa clica, e uma pessoa os lança lá.</p>
       <div class="row wrap" style="gap:6px;margin:6px 0">
@@ -204,6 +222,10 @@
       <label style="grid-column:1/-1">Referência da taxa<input name="reference_rate" value="${esc(c?.reference_rate || '')}" placeholder="opcional — ex.: IN RFB 1.700/2017, anexo III: 10% a.a." /></label>
       <label>Conta de despesa de depreciação<select name="expense_account_id">${accOpts(c?.expense_account_id)}</select></label>
       <label>Conta de depreciação acumulada<select name="accum_account_id">${accOpts(c?.accum_account_id)}</select></label>
+      <p class="muted small-note" style="grid-column:1/-1">Contas do <b>lançamento da baixa/venda</b> (vazias por padrão — ${esc(m.p18)}):</p>
+      <label>Conta do bem (custo)<select name="asset_account_id">${accOpts(c?.asset_account_id)}</select></label>
+      <label>Ganho na baixa/venda<select name="gain_account_id">${accOpts(c?.gain_account_id)}</select></label>
+      <label>Perda na baixa/venda<select name="loss_account_id">${accOpts(c?.loss_account_id)}</select></label>
       ${c ? `<label>Ativa<select name="active"><option value="1"${c.active ? ' selected' : ''}>Sim</option><option value="0"${c.active ? '' : ' selected'}>Não</option></select></label>` : ''}
       <div style="grid-column:1/-1" class="row"><button class="btn primary">Salvar</button> <button type="button" class="btn" data-pt="cancelar-cat">Cancelar</button></div></form>`);
   }
@@ -249,7 +271,7 @@
     const rows = r.list.map((i) => `<tr data-inv="${i.id}" style="cursor:pointer"><td><b>${esc(i.title)}</b></td><td>${esc(i.unit_name)}</td><td><small>${brDate(i.started_at)}</small></td>
       <td>${i.status === 'aberto' ? tag('info', 'aberto') : tag('off', 'encerrado')}</td><td>${i.conferidos}/${i.total} ${i.nao_encontrados ? tag('bad', `${i.nao_encontrados} não encontrado(s)`) : ''}${i.pendentes ? ` <small class="muted">${i.pendentes} pendente(s)</small>` : ''}</td></tr>`).join('');
     box.innerHTML = `<p class="muted small-note">O inventário lista os bens ativos da unidade no momento da abertura. Marque cada um como conferido ou não encontrado (com data). Ao encerrar, o resultado vai para o histórico de cada bem.</p>
-      ${manage() ? `<form id="patInvNew" class="row wrap" style="gap:6px;margin:6px 0"><select name="unit_id">${optList(px.meta.units, '', 'Todas as unidades')}</select><input name="title" placeholder="Título (opcional)" style="max-width:240px" /><button class="btn primary">📋 Abrir inventário</button></form>` : ''}
+      ${manage() ? `<form id="patInvNew" class="row wrap" style="gap:6px;margin:6px 0"><select name="unit_id">${optList(px.meta.units, '', px.meta.restricted ? null : 'Todas as unidades')}</select><input name="title" placeholder="Título (opcional)" style="max-width:240px" /><button class="btn primary">📋 Abrir inventário</button></form>` : ''}
       <div id="patInvDetail"></div>
       <div class="table-wrap"><table class="table com-table"><tr><th>Inventário</th><th>Unidade</th><th>Início</th><th>Situação</th><th>Conferidos</th></tr>${rows || '<tr><td colspan="5" class="muted">Nenhum inventário.</td></tr>'}</table></div>`;
     if (px.inv) showInv(px.inv);
@@ -307,6 +329,7 @@
       if (a === 'editar') return assetForm(px.cur);
       if (a === 'transferir') return transferForm();
       if (a === 'baixa') return disposeForm();
+      if (a === 'baixa-lanc') return disposalEntryForm();
       if (a === 'cancelar-act') { el('patAct').innerHTML = ''; return null; }
       if (a === 'situacao') {
         const note = prompt(`Mudar para "${px.meta.status[b.dataset.st]}". Observação (opcional):`);
@@ -369,6 +392,11 @@
         if (!fd.get('file')?.size) fd.delete('file');
         const r = await api(`/api/patrimonio/bens/${px.open}/baixa`, { method: 'POST', body: fd });
         toast(`${r.status_label}: ${r.gain_cents >= 0 ? 'ganho' : 'perda'} de ${brl(Math.abs(r.gain_cents))}`); refreshBadge(); return renderAssets();
+      }
+      if (f.id === 'patBxLF') {
+        if (!confirm('Criar o RASCUNHO do lançamento da baixa na Contabilidade? Depois, uma pessoa confere e lança lá.')) return null;
+        const r = await api(`/api/patrimonio/bens/${px.open}/baixa/lancamento`, { method: 'POST', body: form(f) });
+        toast(`Rascunho ${r.created_entry.code} criado na Contabilidade`); el('patAct').innerHTML = ''; return showAsset(px.open);
       }
       if (f.id === 'patFileF') {
         await api(`/api/patrimonio/bens/${px.open}/arquivos`, { method: 'POST', body: new FormData(f) });

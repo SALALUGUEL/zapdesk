@@ -4,6 +4,9 @@
 // fornecedor vê tudo na "Minha conta" do site, com código Pix e link de pagamento.
 // Também aparecem lá, sem lançar nada: multas a cobrar (Frota › Multas) e reservas aguardando
 // pagamento (com o link do checkout). Documentação: docs/FINANCEIRO.md
+// UNIDADE (072): o lançamento pode ter unidade (fin_entries.unit_id); sem ela, vale a unidade do carro da
+// placa. Funcionário "restrito às suas unidades" só vê e altera os lançamentos das suas unidades (lançamento
+// sem unidade e sem carro com unidade não aparece para ele) e não importa planilhas. Regra em src/core/escopo.js.
 // ---------------------------------------------------------------------------
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,6 +17,7 @@ import { audit } from './core/tenancy.js';
 import { isoDate, isCpf, isCnpj } from './core/validate.js';
 import { readXlsx } from './core/xlsx.js';
 import { encrypt, decrypt, sniffMime } from './crm/documents.js';
+import { scopeOf, unitInScope, unitClause, unitOfPlate, recordUnitFor } from './core/escopo.js';
 
 migration('035_financeiro', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS fin_entries (
@@ -146,13 +150,24 @@ function clean(b) {
   return out;
 }
 
-export function listEntries(companyId, { status = 'aberto', audience = '', q = '', doc = '' } = {}) {
+// ---------------------------------------------------------------- unidade (072)
+/** Expressão SQL da unidade do lançamento: a própria ou a do carro da placa. Só usada para o restrito (com a 059/072 aplicadas). */
+export const ENTRY_UNIT_SQL = (t = 'fin_entries') => `COALESCE(${t}.unit_id, (SELECT v.unit_id FROM fleet_vehicles v WHERE v.company_id = ${t}.company_id AND v.plate = ${t}.plate))`;
+/** Unidade do lançamento (a dele ou a do carro da placa), ou null. */
+export const entryUnitId = (companyId, e) => e?.unit_id ?? (e?.plate ? unitOfPlate(companyId, e.plate) : null);
+/** O lançamento está no escopo? (escopo null = sim) */
+export const entryInScope = (companyId, scope, e) => !scope || unitInScope(scope, entryUnitId(companyId, e));
+/** Escopo do usuário (rotas): null = vê tudo. */
+export const entryScope = (actor, companyId) => scopeOf(actor, companyId);
+
+export function listEntries(companyId, { status = 'aberto', audience = '', q = '', doc = '' } = {}, { scope = null } = {}) {
   const d = onlyDigits(doc);
+  const uc = unitClause(scope, ENTRY_UNIT_SQL());
   const list = db.prepare(`SELECT * FROM fin_entries WHERE company_id = ?
       AND (? = '' OR (? = 'vencido' AND status = 'aberto' AND due_date < ?) OR status = ?)
-      AND (? = '' OR audience = ?) AND (? = '' OR doc = ?)
+      AND (? = '' OR audience = ?) AND (? = '' OR doc = ?)${uc.sql}
     ORDER BY CASE status WHEN 'aberto' THEN 0 ELSE 1 END, COALESCE(due_date, '9999') ASC, id DESC LIMIT 1000`)
-    .all(companyId, status, status, today(), status, audience, audience, d, d);
+    .all(companyId, status, status, today(), status, audience, audience, d, d, ...uc.args);
   const nq = norm(q), dq = onlyDigits(q);
   return (q ? list.filter((e) => norm(`${e.name} ${e.description} ${e.ref}`).includes(nq) || (dq.length >= 3 && e.doc.includes(dq))) : list).map(row);
 }
@@ -171,6 +186,12 @@ export function createEntry(companyId, actor, b = {}, file = null) {
   const data = clean(b);
   if (!data.description) throw fail('SEM_DESCRICAO', 'Descreva o lançamento (ex.: "Locação de março", "Franquia de avaria")');
   if (data.amount_cents == null || data.amount_cents <= 0) throw fail('VALOR_INVALIDO', 'Informe o valor');
+  // unidade (072): a informada (validada pelo escopo). Sem ela (lançamentos gerados por outros módulos), o
+  // restrito herda a do carro da placa, se for dele, ou a única unidade dele; senão fica sem unidade (sem erro).
+  const sc = scopeOf(actor, companyId);
+  let unit;
+  if (b.unit_id !== undefined) unit = recordUnitFor(companyId, actor, b.unit_id, { creating: true, label: 'o lançamento' });
+  else if (sc) { const pu = data.plate ? unitOfPlate(companyId, data.plate) : null; unit = pu != null && sc.includes(pu) ? pu : sc.length === 1 ? sc[0] : null; }
   const who = whoIs(companyId, audience, doc);
   const t = now();
   const vals = {
@@ -178,7 +199,7 @@ export function createEntry(companyId, actor, b = {}, file = null) {
     description: data.description, ref: data.ref ?? null, plate: data.plate ?? null, amount_cents: data.amount_cents, due_date: data.due_date ?? null,
     method: data.method ?? null, pix_code: data.pix_code ?? null, pay_link: data.pay_link ?? null,
     visible: data.visible ?? 1, notes: data.notes ?? null, source: txt(b.source, 20) || 'manual', source_ref: txt(b.source_ref, 80),
-    created_by: by(actor), created_at: t, updated_at: t, ...saveFile(file),
+    created_by: by(actor), created_at: t, updated_at: t, ...(unit != null ? { unit_id: unit } : {}), ...saveFile(file),
   };
   const cols = Object.keys(vals);
   const id = Number(db.prepare(`INSERT INTO fin_entries (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...Object.values(vals)).lastInsertRowid);
@@ -189,6 +210,7 @@ export function createEntry(companyId, actor, b = {}, file = null) {
 export function updateEntry(companyId, actor, id, b = {}, file = null) {
   const cur = getEntry(companyId, id);
   const set = clean(b);
+  if (b.unit_id !== undefined) { const unit = recordUnitFor(companyId, actor, b.unit_id, { label: 'o lançamento' }); if (unit !== undefined && unit !== (cur.unit_id ?? null)) set.unit_id = unit; }
   if (set.description === null) throw fail('SEM_DESCRICAO', 'Descreva o lançamento');
   if ('amount_cents' in set && !(set.amount_cents > 0)) throw fail('VALOR_INVALIDO', 'Informe o valor');
   if (b.status !== undefined) {
@@ -210,21 +232,22 @@ export function updateEntry(companyId, actor, id, b = {}, file = null) {
 
 export function entryFile(companyId, id) { return readFile(getEntry(companyId, id)); }
 
-export function summary(companyId) {
+export function summary(companyId, { scope = null } = {}) {
   const t = today();
-  const open = db.prepare("SELECT audience, amount_cents, due_date FROM fin_entries WHERE company_id = ? AND status = 'aberto'").all(companyId);
+  const uc = unitClause(scope, ENTRY_UNIT_SQL());
+  const open = db.prepare(`SELECT audience, amount_cents, due_date FROM fin_entries WHERE company_id = ? AND status = 'aberto'${uc.sql}`).all(companyId, ...uc.args);
   const sum = (l) => l.reduce((s, e) => s + e.amount_cents, 0);
   const rec = open.filter((e) => e.audience === 'cliente');
   const pay = open.filter((e) => e.audience === 'fornecedor');
   const late = (l) => l.filter((e) => e.due_date && e.due_date < t);
   const month = t.slice(0, 7);
-  const paidMonth = db.prepare("SELECT audience, COALESCE(paid_cents, amount_cents) AS v FROM fin_entries WHERE company_id = ? AND status = 'pago' AND substr(paid_at, 1, 7) = ?").all(companyId, month);
+  const paidMonth = db.prepare(`SELECT audience, COALESCE(paid_cents, amount_cents) AS v FROM fin_entries WHERE company_id = ? AND status = 'pago' AND substr(paid_at, 1, 7) = ?${uc.sql}`).all(companyId, month, ...uc.args);
   return {
     a_receber: rec.length, a_receber_cents: sum(rec), receber_vencido: late(rec).length, receber_vencido_cents: sum(late(rec)),
     a_pagar: pay.length, a_pagar_cents: sum(pay), pagar_vencido: late(pay).length, pagar_vencido_cents: sum(late(pay)),
     recebido_mes_cents: paidMonth.filter((e) => e.audience === 'cliente').reduce((s, e) => s + e.v, 0),
     pago_mes_cents: paidMonth.filter((e) => e.audience === 'fornecedor').reduce((s, e) => s + e.v, 0),
-    total: db.prepare('SELECT COUNT(*) n FROM fin_entries WHERE company_id = ?').get(companyId).n,
+    total: db.prepare(`SELECT COUNT(*) n FROM fin_entries WHERE company_id = ?${uc.sql}`).get(companyId, ...uc.args).n,
   };
 }
 

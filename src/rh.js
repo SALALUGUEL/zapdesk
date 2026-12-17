@@ -21,6 +21,9 @@
 //    desligado). Envio pelo WhatsApp conectado (o mesmo dos avisos automáticos), com intervalo mínimo entre
 //    mensagens e limite por hora; tudo registrado em hr_task_notices.
 //  FOLHA DE PAGAMENTO: fora desta missão (fase posterior).
+//  UNIDADE (072): funcionário "restrito às suas unidades" só vê e mexe nos colaboradores das suas unidades
+//    (hr_employees.unit_id) e no que é deles (documentos, férias, afastamentos, ponto, avisos); colaborador sem
+//    unidade não aparece para ele; não importa o ponto (o arquivo traz a empresa toda). Regra em src/core/escopo.js.
 // Documentação: docs/RH.md
 // ---------------------------------------------------------------------------
 import express from 'express';
@@ -37,6 +40,7 @@ import { encrypt, decrypt, sniffMime } from './crm/documents.js';
 import { readXlsx } from './core/xlsx.js';
 import './empresas.js';                       // legal_entities e units (042)
 import { onAssign } from './tarefas.js';      // tarefas (039)
+import { scopeOf, unitInScope, unitClause, recordUnitFor, selectableUnits, outOfScope } from './core/escopo.js'; // 072
 
 migration('050_rh', (d) => {
   d.exec(`
@@ -211,11 +215,14 @@ const who = (u) => ({ type: 'user', id: u.id });
 function log(empId, userId, body) { db.prepare('INSERT INTO hr_events (employee_id, user_id, body, at) VALUES (?, ?, ?, ?)').run(empId, userId || null, body, now()); }
 
 // ========================================================================== COLABORADORES
-function empRow(cid, id) {
+function empRow(cid, id, scope = null) {
   const e = db.prepare('SELECT * FROM hr_employees WHERE id = ? AND company_id = ?').get(Number(id), cid);
-  if (!e) throw fail('NAO_ENCONTRADO', 'Colaborador não encontrado', 404);
+  if (!e || !unitInScope(scope, e.unit_id)) throw fail('NAO_ENCONTRADO', 'Colaborador não encontrado', 404);
   return e;
 }
+const sc = (actor, cid) => scopeOf(actor, cid);
+/** Restrito às suas unidades não usa a função (importação do ponto da empresa inteira). */
+const notRestricted = (actor, cid) => { if (sc(actor, cid)) throw outOfScope('Funcionário restrito às suas unidades não usa esta função (ela traz colaboradores de todas as unidades)'); };
 const EMP_SELECT = `SELECT e.*, dp.name AS department_name, le.razao AS entity_razao, le.fantasia AS entity_fantasia, un.name AS unit_name, us.name AS user_name
   FROM hr_employees e LEFT JOIN departments dp ON dp.id = e.department_id
   LEFT JOIN legal_entities le ON le.id = e.entity_id AND le.company_id = e.company_id
@@ -286,6 +293,8 @@ function cleanEmployee(cid, b, cur = {}) {
 export function listEmployees(cid, actor, { q = '', status = 'ativo', department_id = '', unit_id = '', entity_id = '', bond = '' } = {}) {
   viewer(actor);
   const where = ['e.company_id = ?']; const args = [cid];
+  const uc = unitClause(sc(actor, cid), 'e.unit_id');
+  if (uc.sql) { where.push(uc.sql.replace(/^ AND /, '')); args.push(...uc.args); }
   if (status === 'ativo' || status === 'inativo') { where.push('e.status = ?'); args.push(status); }
   if (department_id) { where.push('e.department_id = ?'); args.push(Number(department_id)); }
   if (unit_id) { where.push('e.unit_id = ?'); args.push(Number(unit_id)); }
@@ -312,6 +321,7 @@ export function listEmployees(cid, actor, { q = '', status = 'ativo', department
 export function createEmployee(cid, actor, b = {}) {
   const u = manager(actor);
   const v = cleanEmployee(cid, b);
+  if (sc(actor, cid)) v.unit_id = recordUnitFor(cid, actor, b.unit_id, { creating: true, label: 'o colaborador' }); // 072
   const t = now();
   const cols = { company_id: cid, ...v, status: 'ativo', created_by: u.id, created_at: t, updated_at: t };
   const keys = Object.keys(cols);
@@ -323,8 +333,9 @@ export function createEmployee(cid, actor, b = {}) {
 
 export function updateEmployee(cid, actor, id, b = {}) {
   const u = manager(actor);
-  const cur = empRow(cid, id);
+  const cur = empRow(cid, id, sc(actor, cid));
   const v = cleanEmployee(cid, b, cur);
+  if (sc(actor, cid) && b.unit_id !== undefined) v.unit_id = recordUnitFor(cid, actor, b.unit_id, { label: 'o colaborador' }); // 072
   const changed = Object.keys(v).filter((k) => cur[k] !== v[k] && !(cur[k] == null && v[k] == null));
   if (changed.length) {
     db.prepare(`UPDATE hr_employees SET ${changed.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...changed.map((k) => v[k]), now(), cur.id);
@@ -338,7 +349,7 @@ export function updateEmployee(cid, actor, id, b = {}) {
 /** Desligamento: guarda data e motivo; o cadastro continua (situação inativo). */
 export function terminate(cid, actor, id, b = {}) {
   const u = manager(actor);
-  const e = empRow(cid, id);
+  const e = empRow(cid, id, sc(actor, cid));
   if (e.status !== 'ativo') throw fail('SITUACAO_INVALIDA', 'Este colaborador já está desligado', 409);
   const date = dateOr(b.date ?? b.termination_date, 'Data do desligamento');
   if (!date) throw fail('SEM_DATA', 'Informe a data do desligamento');
@@ -353,7 +364,7 @@ export function terminate(cid, actor, id, b = {}) {
 /** Reativar (readmissão ou desligamento lançado por engano): o desligamento anterior fica no histórico. */
 export function reactivate(cid, actor, id, b = {}) {
   const u = manager(actor);
-  const e = empRow(cid, id);
+  const e = empRow(cid, id, sc(actor, cid));
   if (e.status === 'ativo') throw fail('SITUACAO_INVALIDA', 'Este colaborador já está ativo', 409);
   const reason = txt(b.reason, 300);
   if (!reason) throw fail('SEM_MOTIVO', 'Diga o motivo da reativação (ex.: readmissão, desligamento lançado por engano)');
@@ -367,7 +378,7 @@ export function reactivate(cid, actor, id, b = {}) {
 
 export function employeeDetail(cid, actor, id) {
   viewer(actor);
-  const e0 = empRow(cid, id);
+  const e0 = empRow(cid, id, sc(actor, cid));
   const e = shape(db.prepare(`${EMP_SELECT} WHERE e.id = ?`).get(e0.id), actor);
   const full = can(actor, 'rh.gerenciar');
   const leaves = leavesOf(e0.id).map((l) => leaveShape(l, actor));
@@ -403,9 +414,10 @@ function readStored(name) {
   if (!fs.existsSync(full)) throw fail('NAO_ENCONTRADO', 'Arquivo não encontrado', 404);
   return decrypt(fs.readFileSync(full), `rh:${name}`);
 }
-function docRow(cid, docId) {
+const empUnit = (empId) => db.prepare('SELECT unit_id FROM hr_employees WHERE id = ?').pluck().get(empId);
+function docRow(cid, docId, scope = null) {
   const x = db.prepare('SELECT * FROM hr_documents WHERE id = ? AND company_id = ?').get(Number(docId), cid);
-  if (!x) throw fail('NAO_ENCONTRADO', 'Documento não encontrado', 404);
+  if (!x || (scope && !unitInScope(scope, empUnit(x.employee_id)))) throw fail('NAO_ENCONTRADO', 'Documento não encontrado', 404);
   return x;
 }
 function cleanDoc(b, cur = {}) {
@@ -423,7 +435,7 @@ function cleanDoc(b, cur = {}) {
 }
 export function addDocument(cid, actor, empId, b = {}, file = null) {
   const u = manager(actor);
-  const e = empRow(cid, empId);
+  const e = empRow(cid, empId, sc(actor, cid));
   const v = cleanDoc(b);
   const f = storeFile(file, 'doc');
   const t = now();
@@ -436,7 +448,7 @@ export function addDocument(cid, actor, empId, b = {}, file = null) {
 }
 export function updateDocument(cid, actor, docId, b = {}, file = null) {
   const u = manager(actor);
-  const x = docRow(cid, docId);
+  const x = docRow(cid, docId, sc(actor, cid));
   if (x.archived_at) throw fail('ARQUIVADO', 'Documento arquivado', 409);
   const v = cleanDoc(b, x);
   const f = storeFile(file, 'doc');
@@ -452,7 +464,7 @@ export function updateDocument(cid, actor, docId, b = {}, file = null) {
 /** Arquivar (não apaga: sai das listas e dos alertas; linha e arquivo continuam guardados). */
 export function archiveDocument(cid, actor, docId, b = {}) {
   const u = manager(actor);
-  const x = docRow(cid, docId);
+  const x = docRow(cid, docId, sc(actor, cid));
   if (x.archived_at) return docShape(x);
   db.prepare('UPDATE hr_documents SET archived_at = ?, archived_by = ?, updated_at = ? WHERE id = ?').run(now(), u.id, now(), x.id);
   log(x.employee_id, u.id, `🗄️ Documento arquivado: ${DOC_TYPES[x.type]}${txt(b.reason, 200) ? ` · ${txt(b.reason, 200)}` : ''}`);
@@ -461,21 +473,22 @@ export function archiveDocument(cid, actor, docId, b = {}) {
 }
 export function readDocumentFile(cid, actor, docId) {
   const u = manager(actor);
-  const x = docRow(cid, docId);
+  const x = docRow(cid, docId, sc(actor, cid));
   if (!x.file) throw fail('NAO_ENCONTRADO', 'Este documento não tem arquivo', 404);
   const buffer = readStored(x.file);
   audit(cid, who(u), 'rh.documento_baixado', 'hr_document', x.id, null);
   return { buffer, name: x.file_name, mime: x.mime };
 }
 /** Documentos de colaboradores ATIVOS vencidos ou vencendo em até `days` dias (sem checar permissão: uso interno). */
-export function documentsExpiring(cid, days = EXPIRING_DAYS) {
+export function documentsExpiring(cid, days = EXPIRING_DAYS, scope = null) {
   const day = today();
   const limit = addDays(day, Math.max(0, Math.min(365, Number(days) || 0)));
+  const uc = unitClause(scope, 'e.unit_id');
   return db.prepare(`SELECT d.*, e.name AS employee_name, e.role_title, e.phone FROM hr_documents d JOIN hr_employees e ON e.id = d.employee_id
-    WHERE d.company_id = ? AND e.company_id = d.company_id AND e.status = 'ativo' AND d.archived_at IS NULL AND d.expires_at IS NOT NULL AND d.expires_at <= ?
-    ORDER BY d.expires_at, d.id`).all(cid, limit).map((x) => ({ ...docShape(x, day), status: x.expires_at < day ? 'vencido' : 'vencendo' }));
+    WHERE d.company_id = ? AND e.company_id = d.company_id AND e.status = 'ativo' AND d.archived_at IS NULL AND d.expires_at IS NOT NULL AND d.expires_at <= ?${uc.sql}
+    ORDER BY d.expires_at, d.id`).all(cid, limit, ...uc.args).map((x) => ({ ...docShape(x, day), status: x.expires_at < day ? 'vencido' : 'vencendo' }));
 }
-export function expiringDocuments(cid, actor, days) { manager(actor); return documentsExpiring(cid, days); }
+export function expiringDocuments(cid, actor, days) { manager(actor); return documentsExpiring(cid, days, sc(actor, cid)); }
 
 // ========================================================================== FÉRIAS E AFASTAMENTOS
 const leavesOf = (empId) => db.prepare('SELECT * FROM hr_leaves WHERE employee_id = ? ORDER BY start_date, id').all(empId);
@@ -530,9 +543,9 @@ export function vacationPeriods(emp, leaves = [], day = today()) {
   return out;
 }
 
-function leaveRow(cid, id) {
+function leaveRow(cid, id, scope = null) {
   const l = db.prepare('SELECT * FROM hr_leaves WHERE id = ? AND company_id = ?').get(Number(id), cid);
-  if (!l) throw fail('NAO_ENCONTRADO', 'Registro não encontrado', 404);
+  if (!l || (scope && !unitInScope(scope, empUnit(l.employee_id)))) throw fail('NAO_ENCONTRADO', 'Registro não encontrado', 404);
   return l;
 }
 function range(b) {
@@ -550,7 +563,7 @@ function range(b) {
 /** Programar férias (rh.gerenciar). Fica "aguardando aprovação" até uma pessoa com rh.aprovar_ferias aprovar. */
 export function requestVacation(cid, actor, empId, b = {}) {
   const u = manager(actor);
-  const e = empRow(cid, empId);
+  const e = empRow(cid, empId, sc(actor, cid));
   if (e.status !== 'ativo') throw fail('SITUACAO_INVALIDA', 'Colaborador desligado', 409);
   if (!VACATION_BONDS.includes(e.bond)) throw fail('SEM_FERIAS', `Vínculo ${BONDS[e.bond]}: sem controle de férias no sistema (só CLT e estágio)`);
   const { start, end, days } = range(b);
@@ -574,7 +587,7 @@ export function requestVacation(cid, actor, empId, b = {}) {
 /** Aprovar férias: só pessoa com rh.aprovar_ferias (nunca o Lion). Guarda quem e quando. Confere o saldo de novo. */
 export function approveVacation(cid, actor, leaveId, b = {}) {
   const u = approver(actor);
-  const l = leaveRow(cid, leaveId);
+  const l = leaveRow(cid, leaveId, sc(actor, cid));
   if (l.kind !== 'ferias' || l.status !== 'solicitada') throw fail('SITUACAO_INVALIDA', 'Só férias aguardando aprovação podem ser aprovadas', 409);
   if (b.updated_at !== undefined && b.updated_at !== null && b.updated_at !== '' && Number(b.updated_at) !== l.updated_at) throw fail('MUDOU', 'O pedido mudou depois que você abriu. Confira e aprove de novo.', 409);
   const e = empRow(cid, l.employee_id);
@@ -588,7 +601,7 @@ export function approveVacation(cid, actor, leaveId, b = {}) {
 }
 export function rejectVacation(cid, actor, leaveId, b = {}) {
   const u = approver(actor);
-  const l = leaveRow(cid, leaveId);
+  const l = leaveRow(cid, leaveId, sc(actor, cid));
   if (l.kind !== 'ferias' || l.status !== 'solicitada') throw fail('SITUACAO_INVALIDA', 'Só férias aguardando aprovação podem ser recusadas', 409);
   const reason = txt(b.reason, 500);
   if (!reason) throw fail('SEM_MOTIVO', 'Diga o motivo da recusa');
@@ -600,7 +613,7 @@ export function rejectVacation(cid, actor, leaveId, b = {}) {
 }
 /** Cancelar (férias ou afastamento lançado errado). Nada é apagado: fica "cancelada" com motivo. */
 export function cancelLeave(cid, actor, leaveId, b = {}) {
-  const l = leaveRow(cid, leaveId);
+  const l = leaveRow(cid, leaveId, sc(actor, cid));
   // férias já aprovadas: só quem aprova cancela; o resto, quem gerencia o RH
   const u = l.kind === 'ferias' && l.status === 'aprovada' ? approver(actor) : manager(actor);
   if (['cancelada', 'recusada'].includes(l.status)) throw fail('SITUACAO_INVALIDA', 'Este registro já está encerrado', 409);
@@ -616,7 +629,7 @@ export function cancelLeave(cid, actor, leaveId, b = {}) {
 /** Afastamento, atestado, licença ou falta (rh.gerenciar), com anexo opcional cifrado. Não precisa de aprovação. */
 export function addLeave(cid, actor, empId, b = {}, file = null) {
   const u = manager(actor);
-  const e = empRow(cid, empId);
+  const e = empRow(cid, empId, sc(actor, cid));
   const kind = b.kind;
   if (!LEAVE_KINDS[kind] || kind === 'ferias') throw fail('TIPO', 'Escolha o tipo (atestado, afastamento, licença ou falta). Férias têm programação e aprovação próprias.');
   const { start, end, days } = range(b);
@@ -631,7 +644,7 @@ export function addLeave(cid, actor, empId, b = {}, file = null) {
 }
 export function readLeaveFile(cid, actor, leaveId) {
   const u = manager(actor);
-  const l = leaveRow(cid, leaveId);
+  const l = leaveRow(cid, leaveId, sc(actor, cid));
   if (!l.file) throw fail('NAO_ENCONTRADO', 'Sem anexo', 404);
   const buffer = readStored(l.file);
   audit(cid, who(u), 'rh.anexo_baixado', 'hr_leave', l.id, null);
@@ -641,6 +654,8 @@ export function readLeaveFile(cid, actor, leaveId) {
 export function listLeaves(cid, actor, { kind = '', status = '', from = '', to = '', employee_id = '' } = {}) {
   viewer(actor);
   const where = ['l.company_id = ?']; const args = [cid];
+  const uc = unitClause(sc(actor, cid), 'e.unit_id');
+  if (uc.sql) { where.push(uc.sql.replace(/^ AND /, '')); args.push(...uc.args); }
   if (LEAVE_KINDS[kind]) { where.push('l.kind = ?'); args.push(kind); }
   if (status === 'abertos') where.push("l.status IN ('solicitada','aprovada','registrado')");
   else if (LEAVE_STATUS[status]) { where.push('l.status = ?'); args.push(status); }
@@ -654,9 +669,10 @@ export function listLeaves(cid, actor, { kind = '', status = '', from = '', to =
 }
 
 /** Períodos de férias vencendo ou vencidos dos colaboradores ativos (sem checar permissão: uso interno). */
-export function vacationAlerts(cid) {
+export function vacationAlerts(cid, scope = null) {
   const out = [];
-  for (const e of db.prepare(`SELECT * FROM hr_employees WHERE company_id = ? AND status = 'ativo' AND bond IN (${VACATION_BONDS.map(() => '?').join(',')}) ORDER BY name`).all(cid, ...VACATION_BONDS)) {
+  const uc = unitClause(scope, 'unit_id');
+  for (const e of db.prepare(`SELECT * FROM hr_employees WHERE company_id = ? AND status = 'ativo' AND bond IN (${VACATION_BONDS.map(() => '?').join(',')})${uc.sql} ORDER BY name`).all(cid, ...VACATION_BONDS, ...uc.args)) {
     for (const p of vacationPeriods(e, leavesOf(e.id))) if (p.status === 'vencendo' || p.status === 'vencida') out.push({ employee_id: e.id, employee_name: e.name, role_title: e.role_title, ...p });
   }
   return out.sort((a, b) => a.deadline.localeCompare(b.deadline));
@@ -757,6 +773,7 @@ export function parsePontoRows(rows) {
  */
 export function importPonto(cid, actor, buffer, fileName = '') {
   const u = manager(actor);
+  notRestricted(actor, cid); // 072
   if (!buffer?.length) throw fail('SEM_ARQUIVO', 'Envie o arquivo do ponto (CSV ou XLSX)');
   if (buffer.length > MAX_IMPORT) throw fail('ARQUIVO_GRANDE', 'O arquivo passa de 5 MB');
   const isZip = buffer[0] === 0x50 && buffer[1] === 0x4b;
@@ -810,6 +827,8 @@ export function monthSummary(cid, actor, { mes = '', employee_id = '' } = {}) {
   manager(actor);
   const m = monthOk(mes); const from = `${m}-01`; const to = monthEnd(m);
   const where = ['e.company_id = ?']; const args = [cid];
+  const uc = unitClause(sc(actor, cid), 'e.unit_id');
+  if (uc.sql) { where.push(uc.sql.replace(/^ AND /, '')); args.push(...uc.args); }
   if (employee_id) { where.push('e.id = ?'); args.push(Number(employee_id)); }
   const emps = db.prepare(`SELECT e.id, e.name, e.registration, e.role_title, e.status, e.admission_date, e.termination_date FROM hr_employees e WHERE ${where.join(' AND ')}
     AND e.admission_date <= ? AND (e.termination_date IS NULL OR e.termination_date >= ?) ORDER BY e.name`).all(...args, to, from);
@@ -826,12 +845,13 @@ export function monthSummary(cid, actor, { mes = '', employee_id = '' } = {}) {
 }
 export function employeeMarks(cid, actor, empId, { mes = '' } = {}) {
   manager(actor);
-  const e = empRow(cid, empId);
+  const e = empRow(cid, empId, sc(actor, cid));
   const m = monthOk(mes);
   return { employee_id: e.id, name: e.name, mes: m, list: db.prepare('SELECT date, marks, worked_minutes, incomplete FROM hr_time_marks WHERE employee_id = ? AND date BETWEEN ? AND ? ORDER BY date').all(e.id, `${m}-01`, monthEnd(m)).map((r) => ({ ...r, marks: JSON.parse(r.marks) })) };
 }
 export function listImports(cid, actor) {
   manager(actor);
+  notRestricted(actor, cid); // 072
   return db.prepare('SELECT i.id, i.file_name, i.rows, i.created, i.updated, i.unchanged, i.errors, i.created_at, u.name AS user_name FROM hr_time_imports i LEFT JOIN users u ON u.id = i.user_id WHERE i.company_id = ? ORDER BY i.id DESC LIMIT 50')
     .all(cid).map((i) => ({ ...i, errors: i.errors ? JSON.parse(i.errors) : [] }));
 }
@@ -862,9 +882,10 @@ export function saveNoticeSettings(cid, actor, b = {}) {
 export function recentNotices(cid, actor, limit = 50) {
   human(actor);
   if (!isAdmin(actor) && !can(actor, 'rh.gerenciar')) throw new PermissionError('Sem permissão: registro dos avisos de tarefa');
+  const uc = unitClause(sc(actor, cid), 'e.unit_id');
   return db.prepare(`SELECT n.id, n.task_id, n.status, n.error, n.created_at, n.sent_at, n.phone, e.name AS employee_name, t.title AS task_title
     FROM hr_task_notices n LEFT JOIN hr_employees e ON e.id = n.employee_id LEFT JOIN tasks t ON t.id = n.task_id
-    WHERE n.company_id = ? ORDER BY n.id DESC LIMIT ?`).all(cid, Math.min(200, Number(limit) || 50))
+    WHERE n.company_id = ?${uc.sql} ORDER BY n.id DESC LIMIT ?`).all(cid, ...uc.args, Math.min(200, Number(limit) || 50))
     .map((n) => ({ ...n, phone: n.phone ? `•••${n.phone.slice(-4)}` : null }));
 }
 
@@ -934,19 +955,21 @@ export function startTaskNotices() {
 
 // ========================================================================== RESUMO, META E ROTAS
 /** Contadores (sem checar permissão: uso interno do Painel). */
-export function companySummary(cid) {
-  const docs = documentsExpiring(cid);
-  const vac = vacationAlerts(cid);
+export function companySummary(cid, scope = null) {
+  const docs = documentsExpiring(cid, EXPIRING_DAYS, scope);
+  const vac = vacationAlerts(cid, scope);
+  const uc = unitClause(scope, 'unit_id');
+  const ul = unitClause(scope, '(SELECT e.unit_id FROM hr_employees e WHERE e.id = hr_leaves.employee_id)');
   return {
-    colaboradores_ativos: db.prepare("SELECT COUNT(*) FROM hr_employees WHERE company_id = ? AND status = 'ativo'").pluck().get(cid),
+    colaboradores_ativos: db.prepare(`SELECT COUNT(*) FROM hr_employees WHERE company_id = ? AND status = 'ativo'${uc.sql}`).pluck().get(cid, ...uc.args),
     documentos_vencendo: docs.length, documentos_vencidos: docs.filter((d) => d.status === 'vencido').length,
     cnh_aso_vencendo: docs.filter((d) => EXPIRY_REQUIRED.includes(d.type)).length,
     ferias_vencendo: vac.filter((p) => p.status === 'vencendo').length, ferias_vencidas: vac.filter((p) => p.status === 'vencida').length,
-    ferias_aguardando_aprovacao: db.prepare("SELECT COUNT(*) FROM hr_leaves WHERE company_id = ? AND kind = 'ferias' AND status = 'solicitada'").pluck().get(cid),
+    ferias_aguardando_aprovacao: db.prepare(`SELECT COUNT(*) FROM hr_leaves WHERE company_id = ? AND kind = 'ferias' AND status = 'solicitada'${ul.sql}`).pluck().get(cid, ...ul.args),
   };
 }
 export const hasData = (cid) => !!db.prepare('SELECT 1 FROM hr_employees WHERE company_id = ? LIMIT 1').get(cid);
-export function summary(cid, actor) { viewer(actor); return companySummary(cid); }
+export function summary(cid, actor) { viewer(actor); return companySummary(cid, sc(actor, cid)); }
 
 export function meta(cid, actor) {
   viewer(actor);
@@ -957,7 +980,8 @@ export function meta(cid, actor) {
     can_manage: full, can_approve: can(actor, 'rh.aprovar_ferias'), is_admin: isAdmin(actor),
     departments: db.prepare('SELECT id, name FROM departments WHERE active = 1 ORDER BY position, id').all(),
     entities: db.prepare('SELECT id, razao, fantasia FROM legal_entities WHERE company_id = ? AND active = 1 ORDER BY is_default DESC, razao').all(cid),
-    units: db.prepare('SELECT id, name FROM units WHERE company_id = ? AND active = 1 ORDER BY name').all(cid),
+    units: sc(actor, cid) ? selectableUnits(cid, actor).map((x) => ({ id: x.id, name: x.name })) : db.prepare('SELECT id, name FROM units WHERE company_id = ? AND active = 1 ORDER BY name').all(cid),
+    restricted: !!sc(actor, cid),
     users: full ? db.prepare('SELECT id, name, username FROM users WHERE company_id = ? AND active = 1 ORDER BY name').all(cid) : [],
     notices: isAdmin(actor) || full ? noticeSettings(cid) : null,
   };
@@ -999,7 +1023,7 @@ export function rhRouter({ auth }) {
   r.put('/documentos/:docId', auth, upload.single('file'), wrap((req) => updateDocument(cid(req), actor(req), req.params.docId, b(req), req.file)));
   r.post('/documentos/:docId/arquivar', auth, wrap((req) => archiveDocument(cid(req), actor(req), req.params.docId, b(req))));
   r.get('/documentos/:docId/arquivo', auth, send((req) => readDocumentFile(cid(req), actor(req), req.params.docId)));
-  r.get('/ferias', auth, wrap((req) => ({ list: listLeaves(cid(req), actor(req), qs(req)), alerts: (viewer(actor(req)), vacationAlerts(cid(req))) })));
+  r.get('/ferias', auth, wrap((req) => ({ list: listLeaves(cid(req), actor(req), qs(req)), alerts: (viewer(actor(req)), vacationAlerts(cid(req), scopeOf(actor(req), cid(req)))) })));
   r.post('/afastamentos/:id/aprovar', auth, wrap((req) => approveVacation(cid(req), actor(req), req.params.id, b(req))));
   r.post('/afastamentos/:id/recusar', auth, wrap((req) => rejectVacation(cid(req), actor(req), req.params.id, b(req))));
   r.post('/afastamentos/:id/cancelar', auth, wrap((req) => cancelLeave(cid(req), actor(req), req.params.id, b(req))));

@@ -2,7 +2,7 @@
 
 Botão **🗄️ Patrimônio** na barra lateral (computador). Aparece para quem tem "Patrimônio: ver" (o administrador sempre). Cadastrar e alterar exige "Patrimônio: gerenciar". Os **veículos continuam na 🚗 Frota**: aqui ficam equipamentos, móveis, informática, imóveis/benfeitorias e ferramentas.
 
-Código: `src/patrimonio.js` (migração `064_patrimonio`), tela `public/patrimonio.js`, rotas `/api/patrimonio`, testes `test/patrimonio.test.js`.
+Código: `src/patrimonio.js` (migração `064_patrimonio`; a `073_assistencia_baixa_patrimonio`, registrada em `src/frota/assistencia.js`, só acrescenta as contas da baixa nas categorias e `pat_disposal_postings`), tela `public/patrimonio.js`, rotas `/api/patrimonio` (nova: `POST /bens/:id/baixa/lancamento`, com `dry=1` para a prévia e `received_account_id`), testes `test/patrimonio.test.js` e `test/patrimonio-baixa-escopo.test.js`.
 
 **Nada vem pré-cadastrado.** Nem bens, nem categorias. As categorias sugeridas só entram quando uma pessoa clica em "✨ Usar categorias sugeridas".
 
@@ -77,7 +77,26 @@ Código: `src/patrimonio.js` (migração `064_patrimonio`), tela `public/patrimo
   - o bem fica "vendido" (motivo venda) ou "baixado" (os demais motivos), com todo o histórico;
   - não pode mais ser editado, transferido ou baixado de novo;
   - sai da lista de ativos (filtro "Baixados e vendidos").
-- O **lançamento contábil da baixa** (baixa do custo, da depreciação acumulada e do ganho/perda) **não é gerado** pelo sistema: fica com o contador. O ganho/perda está no relatório "Baixas e vendas".
+- O ganho/perda está no relatório "Baixas e vendas". O lançamento contábil da baixa é gerado à parte, por uma pessoa (seção 3.1).
+
+### 3.1 Lançamento contábil da baixa/venda (só por ação humana)
+
+- No bem baixado ou vendido aparece **"📒 Gerar lançamento da baixa"**. Só para quem tem **"Patrimônio: gerenciar" E "Contabilidade: lançar"**; o Lion nunca gera.
+- Primeiro sai uma **prévia** com as partidas e o que falta; ao confirmar, vira **um RASCUNHO** na 📒 Contabilidade pela função pública `createEntry` (data = data da baixa, CNPJ = dono do bem, documento `PAT-BX-PAT-00001`). Uma pessoa confere e lança lá.
+- Partidas (linhas com valor zero não entram):
+
+| Partida | Valor | Conta |
+|---|---|---|
+| C baixa do custo do bem | valor de aquisição | **Conta do bem (custo)** da categoria |
+| D baixa da depreciação acumulada | custo − valor contábil na data | Depreciação acumulada da categoria |
+| D valor recebido | valor de venda | escolhida na hora (caixa, banco ou cliente a receber) |
+| D perda na baixa/venda | valor contábil − venda (se positivo) | **Perda** da categoria |
+| C ganho na baixa/venda | venda − valor contábil (se positivo) | **Ganho** da categoria |
+
+- As três contas novas da categoria (**conta do bem, ganho e perda**) ficam em 📉 Depreciação › Categorias, **vazias por padrão** — referência, **conferir com o contador (P-18)**. Sem elas (ou sem a conta do valor recebido, quando houve venda, ou sem CNPJ dono, ou com o mês fechado) a prévia lista o que falta e nada é criado.
+- **Idempotente por bem** (`pat_disposal_postings`): com rascunho ou lançamento válido não cria outro. Rascunho **descartado** ou lançamento **estornado** na Contabilidade libera gerar de novo.
+- A depreciação acumulada usada é a calculada até o mês anterior ao da baixa. Se os lançamentos mensais de depreciação não foram todos gerados, o contador ajusta (o histórico do rascunho avisa: P-18).
+- Fica no histórico do bem e na auditoria (`patrimonio.baixa_lancamento`).
 
 ## 4. Transferências e termo de responsabilidade
 
@@ -119,6 +138,18 @@ Aba **⬇️ Relatórios**. CSV com `;` e vírgula decimal, protegido contra fó
 - Toda mudança chama `audit()`, com ações `patrimonio.*`.
 - Tudo é isolado por `company_id`: outra empresa não vê, não altera e não referencia bens, categorias, CNPJs, unidades, usuários ou pedidos de compra que não sejam dela. A sequência do código também é por empresa.
 
+### Escopo por unidade (M07)
+
+Vale a mesma regra dos carros (`src/core/escopo.js`, docs/EMPRESAS.md): o funcionário marcado como **"restrito às suas unidades"**
+
+- só vê na lista, no detalhe, nas movimentações, nos relatórios CSV, nas etiquetas, no resumo e no selo os **bens das suas unidades** (bem **sem unidade** não aparece para ele);
+- bem de outra unidade responde "não encontrado" (não revela que existe), também para editar, transferir, dar baixa, anexar e gerar lançamentos;
+- cadastra e transfere **só para uma das suas unidades** (com uma unidade só, ela é usada no cadastro);
+- abre e confere inventário **só das suas unidades** (o inventário "todas as unidades" fica fora do alcance dele);
+- ao gerar os lançamentos de depreciação do mês, entram só os bens das suas unidades.
+
+Para quem não é restrito, para o administrador e para o Lion **nada muda**.
+
 ## 8. Painel
 
 Cartão "Patrimônio", que aparece só depois do primeiro bem cadastrado:
@@ -131,8 +162,7 @@ Cartão "Patrimônio", que aparece só depois do primeiro bem cadastrado:
 
 ## 9. O que ficou de fora (por enquanto)
 
-- **Lançamento contábil da baixa/venda** (ganho/perda de capital): fica com o contador.
-- **Escopo por unidade** para o funcionário "restrito às suas unidades" (M07): hoje o escopo vale para os carros. No Patrimônio, quem tem "Patrimônio: ver" vê todos os bens da empresa.
+- **Lançamento da baixa sem a conta escolhida por pessoa:** as contas de ganho, perda e do bem não têm padrão de propósito (P-18).
 - **Depreciação acelerada, por turnos ou com reavaliação/impairment:** só a linear.
 - **Leitura do QR pela câmera** para conferir o inventário: a etiqueta traz o código, e a conferência é feita na lista.
 - **Lançamento automático:** é proposital. Os lançamentos só são criados por uma pessoa e só são lançados por uma pessoa.

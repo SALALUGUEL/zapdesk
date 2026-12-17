@@ -73,6 +73,10 @@ Três documentos diferentes, que o sistema não mistura:
 - As duas são **só de pessoas**: o Lion (IA) nunca vê, emite, cancela nem dá baixa em nada do faturamento.
 - Cada empresa do sistema só vê as suas faturas, e só emite pelos seus próprios CNPJs.
 
+## Unidade (funcionário restrito às suas unidades)
+- A fatura tem o campo **Unidade**; deixando em branco, fica a do carro da placa (fatura antiga sem unidade vale pela placa). O recibo avulso também tem Unidade; o recibo de uma fatura segue a fatura. A cobrança que a fatura cria no Financeiro leva a mesma unidade.
+- O funcionário marcado em Empresas como **"só as suas unidades"** vê e mexe só nas faturas, recibos e notas das unidades dele (lista, detalhe, impressão, envio, baixa, estorno, cancelamento e totais do resumo); o resto responde 404, e emitir em unidade que não é dele responde 403 `FORA_DA_UNIDADE`. A página pública da fatura (link enviado ao cliente) não muda. Quem não é restrito vê tudo. Detalhes em [EMPRESAS.md](EMPRESAS.md).
+
 ## Regras importantes
 - Fatura sempre ligada a um CNPJ do grupo (ativo). Sem CNPJ cadastrado, o sistema pede para cadastrar em Ajustes › 🏢 Empresas e unidades.
 - Situações da fatura: **emitida** (a receber; "vencida" quando passa do vencimento), **paga**, **cancelada**. Fatura paga não é cancelada.

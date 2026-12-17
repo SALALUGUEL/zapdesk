@@ -53,6 +53,7 @@
       <button class="rail-btn desk-only hidden" id="btnFat" title="Faturamento: faturas numeradas por CNPJ, recibos e notas fiscais registradas"><span class="ri">🧾</span><span class="rl">Faturamento</span><span class="rc hidden" id="fatBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnCompras" title="Compras e estoque: itens, saldos, movimentações, requisições, cotações, pedidos de compra e recebimento"><span class="ri">📦</span><span class="rl">Compras</span><span class="rc hidden" id="ceBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnPat" title="Patrimônio: bens não veiculares (equipamentos, móveis, informática, imóveis, ferramentas), depreciação, transferências, baixa/venda e inventário"><span class="ri">🗄️</span><span class="rl">Patrimônio</span><span class="rc hidden" id="patBadge"></span></button>
+      <button class="rail-btn desk-only hidden" id="btnDir" title="Painel da diretoria: indicadores consolidados do grupo e por CNPJ/unidade (receita, caixa, DRE, inadimplência, frota, orçado × realizado e pendências críticas)"><span class="ri">🏛️</span><span class="rl">Diretoria</span></button>
       <button class="rail-btn desk-only hidden" id="btnAlc" title="Alçadas de aprovação (governança): fila do que aguarda a sua aprovação, histórico de decisões e as regras por tipo e faixa de valor (diretoria/controladoria)"><span class="ri">✍️</span><span class="rl">Alçadas</span><span class="rc hidden" id="alcBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnMkt" title="Marketing: campanhas (investido e link com UTM), cupons de desconto, origem dos leads e relatório por origem/campanha"><span class="ri">📣</span><span class="rl">Marketing</span><span class="rc hidden" id="mktBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnRh" title="RH: colaboradores, documentos (CNH, ASO), férias, afastamentos e ponto"><span class="ri">👥</span><span class="rl">RH</span><span class="rc hidden" id="rhBadge"></span></button>
@@ -754,6 +755,7 @@
       <button type="button" data-more="crm">📇 Clientes (CRM)</button>
       <button type="button" data-more="portal">📥 Solicitações do site</button>
       <button type="button" data-more="frota">🚗 Frota e vistoria</button>
+      <button type="button" data-more="diretoria" class="hidden">🏛️ Painel da diretoria</button>
       <button type="button" data-more="flow" class="admin-only">🤖 Robô (LION FLOW)</button>
       <button type="button" data-more="broadcast" class="admin-only">📣 Disparos (Feliz Natal...)</button>
       <button type="button" data-more="admin">⚙️ Configurações</button>
@@ -1311,6 +1313,7 @@
       <button data-fpane="frAgenda">📅 Agenda</button>
       <button data-fpane="frMultas">🧾 Multas <span id="fmCount" class="com-pend hidden"></span></button>
       <button data-fpane="frOS" class="fr-os-only hidden">🔧 Ordens de serviço <span id="osCount" class="com-pend hidden"></span></button>
+      <button data-fpane="frAss" class="fr-ass-only hidden">🆘 Assistência 24h <span id="assCount" class="com-pend hidden"></span></button>
       <button data-fpane="frSin" class="fr-sin-only hidden">🛡️ Sinistros e seguros <span id="sinCount" class="com-pend hidden"></span></button>
       <button data-fpane="frComb">⛽ Combustível e pedágio</button>
       <button data-fpane="frLog" class="fr-log-only hidden">🚚 Entregas e retiradas <span id="logCount" class="com-pend hidden"></span></button>
@@ -1373,6 +1376,7 @@
     <div id="frSin" class="fr-pane com-pane hidden"></div>
     <div id="frComb" class="fr-pane com-pane hidden"></div>
     <div id="frLog" class="fr-pane com-pane hidden"></div>
+    <div id="frAss" class="fr-pane com-pane hidden"></div>
     <div id="frDetail" class="fr-pane com-pane hidden"></div>
     <form id="frForm" class="fr-pane com-pane hidden pt-new" novalidate></form>
   </dialog>
@@ -1571,6 +1575,7 @@
   <script src="/caixa.js"></script>
   <script src="/manutencao.js"></script>
   <script src="/sinistros.js"></script>
+  <script src="/assistencia.js"></script>
   <script src="/combustivel.js"></script>
   <script src="/compras.js"></script>
   <script src="/rh.js"></script>
@@ -1588,6 +1593,7 @@
   <script src="/patrimonio.js"></script>
   <script src="/marketing.js"></script>
   <script src="/alcadas.js"></script>
+  <script src="/diretoria.js"></script>
   <script src="/flow-editor.js"></script>
 </body>
 </html>

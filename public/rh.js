@@ -108,7 +108,7 @@
         <label>Cargo <input name="role_title" maxlength="100" value="${esc(e.role_title || '')}" placeholder="ex.: Motorista" /></label>
         <label>Setor <select name="department_id">${list(m.departments, e.department_id, '—')}</select></label>
         <label>Empresa empregadora <select name="entity_id">${list(m.entities, e.entity_id, '—', (x) => x.fantasia || x.razao)}</select></label>
-        <label>Unidade <select name="unit_id">${list(m.units, e.unit_id, '—')}</select></label>
+        <label>Unidade <select name="unit_id">${m.restricted ? list(m.units, e.unit_id, '').replace('<option value=""></option>', '') : list(m.units, e.unit_id, '—')}</select></label>
       </div>
       <div class="rep-filters">
         <label>Vínculo * <select name="bond">${opt(m.bonds, e.bond || 'clt')}</select></label>

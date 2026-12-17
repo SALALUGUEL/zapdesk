@@ -51,6 +51,7 @@ import '../marketing.js'; // 065 (marketing: campanhas, cupons e origem dos lead
 import '../alcadas.js'; // 067 (governança: alçadas de aprovação; já carregado pelos módulos que aprovam)
 import '../crm/segmentos.js'; // 069 (CRM: segmentos salvos; a ficha 360º só lê)
 import '../frota/checkout.js'; // 070 (CNPJ emissor no contrato; saída/devolução ligada à reserva e ao contrato)
+import '../frota/assistencia.js'; // 073 (assistência 24h; contas e lançamento da baixa no Patrimônio)
 import { sweepExpired } from './reservations.js';
 
 try {
