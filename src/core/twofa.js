@@ -17,6 +17,14 @@
 //    acontece na própria tela de login), mas também ninguém pula para sempre.
 //  VÁLVULA DE EMERGÊNCIA: ZAPDESK_2FA_EMERGENCIA_OFF=1 no ambiente SUSPENDE a exigência (não desliga a 2FA de
 //    quem já tem): aviso no log ao subir e a cada login que passou por causa dela, com registro na auditoria.
+//  CÓDIGO PELO WHATSAPP (migração 080, decisão do dono dez/2026: "a autenticação deveria ser por mensagem do
+//    WhatsApp"): método 'whatsapp' por pessoa, RECOMENDADO e oferecido primeiro. Ao ligar, o celular é o de
+//    users.phone (cadastrado pelo administrador; não dá para trocar ali) ou, se não houver, o que a pessoa digitar —
+//    só liga depois que ela digita o código mandado para esse número (prova que é dela). No login: senha certa →
+//    código de 6 dígitos (crypto.randomInt), guardado só como HASH, vale 5 min, no máx. 5 tentativas, reenvio a cada
+//    60 s, um uso só. WhatsApp do ZapDesk desconectado/envio falhou → mensagem clara, código de recuperação continua
+//    valendo, falha registrada (logIntegration + auditoria). Quem já usa o aplicativo (TOTP) continua igual e pode
+//    trocar para WhatsApp em 🔐 Segurança. O envio é injetado (setWhatsappSender) pelo src/server.js.
 //  O login do Lion/automações (tokens) e o do portal de clientes/motoristas não passam por aqui: nada muda neles.
 // Documentação: docs/COMPLIANCE.md
 // ---------------------------------------------------------------------------
@@ -25,7 +33,8 @@ import bcrypt from 'bcryptjs';
 import { db } from '../db.js';
 import { encrypt, decrypt } from '../crm/documents.js';
 import { audit, companySetting, setCompanySetting } from './tenancy.js';
-import { ValidationError } from './validate.js';
+import { ValidationError, normPhone } from './validate.js';
+import { logIntegration } from './integracoes-log.js';
 
 export const STEP_SECONDS = 30;
 export const DIGITS = 6;
@@ -170,6 +179,205 @@ function useRecovery(userId, code) {
   return false;
 }
 
+// ---------- código pelo WhatsApp (migração 080) ----------
+export const WA_CODE_TTL = 5 * 60;      // vale 5 minutos
+export const WA_MAX_TRIES = 5;          // tentativas erradas por código
+export const WA_RESEND_SECONDS = 60;    // reenvio no mínimo a cada 60 s
+export const WA_SEND_TIMEOUT_MS = 15000;
+export const METHODS = { whatsapp: 'Código pelo WhatsApp', totp: 'Aplicativo autenticador' };
+/** Envio de verdade: injetado pelo src/server.js (testes injetam um falso). Sem injeção = "desconectado". */
+let waSender = { connected: () => false, send: async () => { throw new Error('WhatsApp do ZapDesk não configurado'); } };
+export function setWhatsappSender(s) { waSender = { ...waSender, ...(s || {}) }; }
+const hasWaCols = () => { try { return db.prepare('PRAGMA table_info(user_2fa)').all().some((c) => c.name === 'method'); } catch { return false; } };
+const hasWaTable = () => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'user_2fa_wa_codes'").get();
+const methodOf = (r) => (r?.method === 'whatsapp' ? 'whatsapp' : 'totp');
+/** Celular válido para receber o código (55 + DDD + número) ou null. */
+const validPhone = (p) => { const n = normPhone(p); return n && /^55\d{10,11}$/.test(n) ? n : null; };
+/** "(65) •••••-1234" — nunca mostra o número inteiro. */
+export function maskPhone(p) {
+  const d = String(p || '').replace(/\D/g, '');
+  const m = d.match(/^55(\d{2})(\d{4,5})(\d{4})$/);
+  if (m) return `(${m[1]}) ${'•'.repeat(m[2].length)}-${m[3]}`;
+  return d.length >= 4 ? `•••-${d.slice(-4)}` : '•••';
+}
+const registeredPhone = (userId) => validPhone(db.prepare('SELECT phone FROM users WHERE id = ?').get(Number(userId))?.phone);
+/** Para onde vai o código do login: o celular de users.phone (cadastro) ou, sem ele, o confirmado ao ligar. */
+const loginPhone = (userId, r) => registeredPhone(userId) || validPhone(r?.wa_phone);
+const hashWa = (salt, code) => crypto.createHash('sha256').update(`${salt}:${String(code)}`).digest('hex');
+const waError = (desconectado) => (desconectado
+  ? 'Não deu para enviar pelo WhatsApp agora (o WhatsApp do ZapDesk está desconectado). Use um código de recuperação ou peça a outro administrador.'
+  : 'Não deu para enviar pelo WhatsApp agora (o envio para o seu celular falhou). Use um código de recuperação ou peça a outro administrador.');
+
+/**
+ * Gera um código de 6 dígitos (só o hash fica no banco) para `purpose` ('login' | 'setup'). Reenvio limitado: se o
+ * último código ENVIADO tem menos de 60 s, lança REENVIO_CEDO (429) com `wait`. Os códigos anteriores deixam de valer.
+ * Devolve o objeto interno de envio (o código em texto só passa daqui para o WhatsApp, nunca para a resposta).
+ */
+function issueWaCode(user, purpose, phone) {
+  if (!hasWaTable()) throw fail('INDISPONIVEL', 'Atualização do banco pendente', 503);
+  const t = now();
+  const last = db.prepare('SELECT created_at FROM user_2fa_wa_codes WHERE user_id = ? AND purpose = ? AND (sent_ok IS NULL OR sent_ok = 1) ORDER BY id DESC LIMIT 1').get(user.id, purpose);
+  if (last && t - last.created_at < WA_RESEND_SECONDS) {
+    const wait = WA_RESEND_SECONDS - (t - last.created_at);
+    throw Object.assign(fail('REENVIO_CEDO', `Já mandamos um código agora há pouco. Confira o WhatsApp; para pedir outro, aguarde ${wait} s.`, 429), { wait });
+  }
+  db.prepare('UPDATE user_2fa_wa_codes SET revoked_at = ? WHERE user_id = ? AND purpose = ? AND used_at IS NULL AND revoked_at IS NULL').run(t, user.id, purpose);
+  const code = String(crypto.randomInt(0, 1000000)).padStart(DIGITS, '0');
+  const salt = crypto.randomBytes(8).toString('hex');
+  const id = Number(db.prepare('INSERT INTO user_2fa_wa_codes (user_id, company_id, purpose, phone, salt, code_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(user.id, cidOf(user), purpose, phone, salt, hashWa(salt, code), t, t + WA_CODE_TTL).lastInsertRowid);
+  return { id, user, purpose, phone, code };
+}
+
+/** Confere um código do WhatsApp: 'ok' | 'wrong' | 'expired' | 'exhausted' | 'reused' | 'none'. Um uso só. */
+function matchWaCode(userId, purpose, code) {
+  if (!hasWaTable()) return 'none';
+  const c = String(code || '').replace(/\D/g, '');
+  const t = now();
+  const cur = db.prepare('SELECT * FROM user_2fa_wa_codes WHERE user_id = ? AND purpose = ? AND used_at IS NULL AND revoked_at IS NULL ORDER BY id DESC LIMIT 1').get(userId, purpose);
+  const same = (r) => c.length === DIGITS && crypto.timingSafeEqual(Buffer.from(hashWa(r.salt, c)), Buffer.from(r.code_hash));
+  if (!cur) {
+    const used = db.prepare('SELECT * FROM user_2fa_wa_codes WHERE user_id = ? AND purpose = ? AND used_at IS NOT NULL ORDER BY id DESC LIMIT 1').get(userId, purpose);
+    return used && same(used) ? 'reused' : 'none';
+  }
+  if (cur.expires_at < t) return same(cur) ? 'expired' : 'wrong';
+  if (cur.attempts >= WA_MAX_TRIES) return 'exhausted';
+  if (same(cur)) {
+    return db.prepare('UPDATE user_2fa_wa_codes SET used_at = ? WHERE id = ? AND used_at IS NULL').run(t, cur.id).changes === 1 ? 'ok' : 'reused';
+  }
+  db.prepare('UPDATE user_2fa_wa_codes SET attempts = attempts + 1 WHERE id = ?').run(cur.id);
+  return cur.attempts + 1 >= WA_MAX_TRIES ? 'exhausted' : 'wrong';
+}
+const waMsg = {
+  expired: 'Este código venceu (vale 5 minutos). Clique em "Reenviar código" para receber outro.',
+  exhausted: 'Muitas tentativas com este código. Clique em "Reenviar código" para receber outro.',
+  reused: 'Este código já foi usado. Clique em "Reenviar código" para receber outro.',
+  none: 'Peça um código: clique em "Reenviar código" (ou use um código de recuperação).',
+};
+
+/**
+ * Manda o código pelo WhatsApp. Nunca lança: devolve { sent, desconectado, error }. Falha → o código deixa de valer,
+ * registro na Central de integrações (logIntegration) e na auditoria (sem o código).
+ */
+export async function deliverWaCode(w, meta = {}) {
+  if (!w) return { sent: false };
+  const text = w.purpose === 'setup'
+    ? `*${w.code}* é o código para confirmar o seu celular na verificação em duas etapas do ZapDesk. Vale por 5 minutos. Se não foi você, avise o administrador.`
+    : `*${w.code}* é o seu código para entrar no ZapDesk. Vale por 5 minutos. Se não foi você, avise o administrador.`;
+  let desconectado = false; let why = '';
+  try {
+    try { desconectado = !waSender.connected(); } catch { desconectado = true; }
+    if (desconectado) throw new Error('WhatsApp do ZapDesk desconectado');
+    let timer;
+    await Promise.race([
+      Promise.resolve().then(() => waSender.send(w.phone, text)),
+      new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('o WhatsApp não respondeu a tempo')), WA_SEND_TIMEOUT_MS); }),
+    ]).finally(() => clearTimeout(timer));
+  } catch (err) { why = String(err?.message || err || 'erro').slice(0, 120); }
+  const ok = !why;
+  const cid = cidOf(w.user);
+  try { db.prepare(`UPDATE user_2fa_wa_codes SET sent_ok = ?${ok ? '' : ', revoked_at = COALESCE(revoked_at, ?)'} WHERE id = ?`).run(...(ok ? [1, w.id] : [0, now(), w.id])); } catch { /* segue */ }
+  try {
+    if (ok) audit(cid, who(w.user), 'seguranca.2fa_codigo_enviado', 'user', w.user.id, { finalidade: w.purpose, para: maskPhone(w.phone), ip: meta.ip || null });
+    else audit(cid, who(w.user), 'seguranca.2fa_whatsapp_falhou', 'user', w.user.id, { finalidade: w.purpose, para: maskPhone(w.phone), motivo: why, ip: meta.ip || null });
+  } catch { /* auditoria nunca derruba o login */ }
+  if (!ok) logIntegration(cid, 'whatsapp', false, `Verificação em duas etapas: código não enviado (${desconectado ? 'WhatsApp desconectado' : why})`);
+  return ok ? { sent: true } : { sent: false, desconectado, error: waError(desconectado) };
+}
+
+/** Pede um código pelo WhatsApp a quem usa o método WhatsApp (login ou para confirmar desligar/novos códigos). */
+function requestLoginCode(user, r) {
+  if (methodOf(r) !== 'whatsapp' || !r?.enabled) throw fail('METODO_NAO_WHATSAPP', 'A sua verificação em duas etapas não é pelo WhatsApp', 400);
+  const lock = lockedFor(r);
+  if (lock) throw lockError(lock);
+  const phone = loginPhone(user.id, r);
+  if (!phone) throw fail('SEM_CELULAR', 'Não há celular cadastrado para receber o código. Use um código de recuperação ou peça ao administrador para cadastrar o seu WhatsApp em Ajustes › Usuários.', 400);
+  return issueWaCode(user, 'login', phone);
+}
+/** Envia (pelo perfil, já logado) um código para confirmar "desligar" ou "gerar novos códigos". */
+export async function sendActionCode(actor, meta = {}) {
+  const u = human(actor);
+  const w = requestLoginCode(u, row(u.id));
+  const d = await deliverWaCode(w, meta);
+  if (!d.sent) throw fail('2FA_WHATSAPP_FALHOU', d.error, 503);
+  return { sent: true, phone_masked: maskPhone(w.phone), expires_in: WA_CODE_TTL };
+}
+
+/** Ligar por WhatsApp, 1º passo: senha + celular (o de users.phone, se houver; senão o digitado). Não envia ainda. */
+function prepareWaEnrollment(u, password, typedPhone, currentCode) {
+  if (!hasTable() || !hasWaCols() || !hasWaTable()) throw fail('INDISPONIVEL', 'Atualização do banco pendente', 503);
+  const r0 = row(u.id);
+  if (r0?.enabled && methodOf(r0) === 'whatsapp') throw fail('2FA_JA_LIGADA', 'A verificação em duas etapas pelo WhatsApp já está ligada.', 409);
+  if (lockedFor(r0)) throw lockError(lockedFor(r0));
+  try { checkPassword(u.id, password); } catch (err) { if (r0) registerFail(u.id); throw err; }
+  // Trocar do aplicativo para o WhatsApp: além da senha, o código atual do aplicativo (ou de recuperação).
+  if (r0?.enabled) checkCode(u.id, currentCode);
+  const reg = registeredPhone(u.id);
+  let phone = reg;
+  if (!phone) {
+    if (!String(typedPhone || '').trim()) throw fail('CELULAR_OBRIGATORIO', 'Digite o seu celular com DDD (ex.: 65 99999-1234)', 400);
+    phone = validPhone(typedPhone);
+    if (!phone) throw fail('CELULAR_INVALIDO', 'Celular inválido: digite com DDD (ex.: 65 99999-1234)', 400);
+  }
+  ensureRow(u);
+  db.prepare('UPDATE user_2fa SET wa_pending_phone = ?, wa_pending_at = ?, updated_at = ? WHERE user_id = ?').run(phone, now(), now(), u.id);
+  return { phone, fixed: !!reg };
+}
+const waSetupInfo = (w, fixed, d) => ({ metodo: 'whatsapp', phone_masked: maskPhone(w.phone), phone_fixed: !!fixed, sent: !!d?.sent, expires_in: WA_CODE_TTL, reenviar_em: WA_RESEND_SECONDS });
+
+/** Ligar por WhatsApp (perfil): confere a senha, escolhe o celular e manda o código de confirmação. */
+export async function startWhatsappEnrollment(actor, { password, phone, code } = {}, meta = {}) {
+  const u = human(actor);
+  const p = prepareWaEnrollment(u, password, phone, code);
+  const w = issueWaCode(u, 'setup', p.phone);
+  const d = await deliverWaCode(w, meta);
+  if (!d.sent) throw fail('2FA_WHATSAPP_FALHOU', setupSendError(d), 503);
+  return waSetupInfo(w, p.fixed, d);
+}
+const setupSendError = (d) => `Não deu para enviar pelo WhatsApp agora (${d.desconectado ? 'o WhatsApp do ZapDesk está desconectado' : 'o envio para este celular falhou — confira o número'}). Tente de novo em instantes ou use o aplicativo autenticador.`;
+function prepareWaResend(u) {
+  const r = row(u.id);
+  if (!r?.wa_pending_phone) throw fail('SEM_CONFIGURACAO', 'Comece de novo: escolha "Receber código pelo WhatsApp" e digite a sua senha', 400);
+  if (lockedFor(r)) throw lockError(lockedFor(r));
+  return { w: issueWaCode(u, 'setup', r.wa_pending_phone), fixed: !!registeredPhone(u.id) };
+}
+/** Reenviar o código de confirmação do celular (no mínimo a cada 60 s). */
+export async function resendWhatsappEnrollment(actor, meta = {}) {
+  const u = human(actor);
+  const { w, fixed } = prepareWaResend(u);
+  const d = await deliverWaCode(w, meta);
+  if (!d.sent) throw fail('2FA_WHATSAPP_FALHOU', setupSendError(d), 503);
+  return waSetupInfo(w, fixed, d);
+}
+/** Ligar por WhatsApp, 2º passo: código certo → liga (troca do aplicativo, se era o caso), grava users.phone e devolve os códigos de recuperação. */
+export function confirmWhatsappEnrollment(actor, code) {
+  const u = human(actor);
+  const r = row(u.id);
+  if (!r?.wa_pending_phone) throw fail('SEM_CONFIGURACAO', 'Comece de novo: escolha "Receber código pelo WhatsApp" e digite a sua senha', 400);
+  if (lockedFor(r)) throw lockError(lockedFor(r));
+  if (r.wa_pending_at && now() - r.wa_pending_at > 30 * 60) throw fail('CONFIGURACAO_EXPIRADA', 'A configuração expirou (30 min). Comece de novo.', 400);
+  const m = matchWaCode(u.id, 'setup', code);
+  if (m !== 'ok') {
+    if (m === 'wrong' || m === 'exhausted') {
+      const f = registerFail(u.id);
+      if (f.locked) throw lockError(LOCK_SECONDS);
+    }
+    throw fail('CODIGO_2FA_ERRADO', m === 'wrong' ? 'Código incorreto. Confira a mensagem que chegou no WhatsApp.' : waMsg[m], 401);
+  }
+  const t = now();
+  const phone = r.wa_pending_phone;
+  const trocou = r.enabled && methodOf(r) === 'totp';
+  let codes;
+  db.transaction(() => {
+    db.prepare(`UPDATE user_2fa SET method = 'whatsapp', wa_phone = ?, wa_pending_phone = NULL, wa_pending_at = NULL, secret_enc = NULL, pending_enc = NULL, pending_at = NULL,
+      enabled = 1, enabled_at = ?, disabled_at = NULL, last_step = 0, fail_count = 0, fail_first_at = NULL, locked_until = NULL, updated_at = ? WHERE user_id = ?`).run(phone, t, t, u.id);
+    db.prepare("UPDATE users SET phone = ? WHERE id = ? AND (phone IS NULL OR phone = '')").run(phone, u.id);
+    codes = newRecoveryCodes(u.id);
+  })();
+  audit(cidOf(u), who(u), 'seguranca.2fa_whatsapp_ligada', 'user', u.id, { celular: maskPhone(phone), trocou_do_aplicativo: trocou || undefined });
+  return { enabled: true, method: 'whatsapp', phone_masked: maskPhone(phone), recovery_codes: codes };
+}
+
 /**
  * Confere o segundo fator de quem tem a 2FA ligada: código de 6 dígitos do aplicativo OU um código de recuperação
  * (XXXXX-XXXXX, vale uma vez). Devolve { method: 'totp' | 'recovery' } ou lança erro (com status 401/429).
@@ -180,8 +388,19 @@ export function checkCode(userId, code, ms = Date.now()) {
   const lock = lockedFor(r);
   if (lock) throw lockError(lock);
   const raw = String(code || '').trim();
-  if (!raw) throw fail('CODIGO_2FA_OBRIGATORIO', 'Digite o código de 6 dígitos do aplicativo autenticador', 401);
+  const wa = methodOf(r) === 'whatsapp';
+  if (!raw) throw fail('CODIGO_2FA_OBRIGATORIO', wa ? 'Digite o código de 6 dígitos que chegou no seu WhatsApp' : 'Digite o código de 6 dígitos do aplicativo autenticador', 401);
   const digits = raw.replace(/\s/g, '');
+  if (wa && /^\d{6}$/.test(digits)) {
+    const m = matchWaCode(userId, 'login', digits);
+    if (m === 'ok') { resetFails(userId); return { method: 'whatsapp' }; }
+    if (m === 'wrong' || m === 'exhausted') {
+      const f = registerFail(userId);
+      if (f.locked) throw lockError(LOCK_SECONDS);
+      if (m === 'wrong') throw fail('CODIGO_2FA_ERRADO', `Código incorreto. Confira a última mensagem que chegou no WhatsApp.${f.left && f.left <= 2 ? ` Restam ${f.left} tentativa(s) antes do bloqueio temporário.` : ''}`, 401);
+    }
+    throw fail(m === 'reused' ? 'CODIGO_2FA_REUSADO' : m === 'expired' ? 'CODIGO_2FA_VENCIDO' : 'CODIGO_2FA_ERRADO', waMsg[m], 401);
+  }
   if (/^\d{6}$/.test(digits)) {
     const m = matchTotp(unseal(userId, r.secret_enc), digits, { ms, lastStep: r.last_step });
     if (m?.step) {
@@ -200,7 +419,7 @@ export function checkCode(userId, code, ms = Date.now()) {
   }
   const f = registerFail(userId);
   if (f.locked) throw lockError(LOCK_SECONDS);
-  throw fail('CODIGO_2FA_ERRADO', 'Código incorreto (use os 6 dígitos do aplicativo ou um código de recuperação ainda não usado)', 401);
+  throw fail('CODIGO_2FA_ERRADO', `Código incorreto (use os 6 dígitos ${wa ? 'que chegaram no WhatsApp' : 'do aplicativo'} ou um código de recuperação ainda não usado)`, 401);
 }
 
 // ---------- carência (adiar a configuração obrigatória) ----------
@@ -226,7 +445,7 @@ function useGrace(user, meta) {
 }
 const setupMessage = (user, g, meta) => {
   const quem = getPolicy(cidOf(user)) === 'todos' ? 'de toda a equipe' : 'dos administradores';
-  const base = `A empresa exige a verificação em duas etapas ${quem}. Configure agora (leva 2 minutos, com o aplicativo autenticador do celular).`;
+  const base = `A empresa exige a verificação em duas etapas ${quem}. Configure agora: leva 1 minuto, recebendo um código pelo WhatsApp.`;
   if (meta.context === 'add') return `${base} Entre por esta conta na tela de login para configurar.`;
   return g.restantes ? `${base} Se não der agora, você pode adiar mais ${g.restantes} vez(es)${g.ate ? ' até ' + new Date(g.ate * 1000).toLocaleDateString('pt-BR') : ` (por até ${GRACE_DAYS} dias)`}.` : `${base} Os adiamentos acabaram.`;
 };
@@ -254,9 +473,21 @@ export function loginSecondFactor(user, body = {}, meta = {}) {
     }
     const actor = { type: 'user', user };
     const g = graceInfo(user.id);
-    const setupFail = (err) => ({ ok: false, status: err.status || 400, body: { error: err.message, code: err.code, need_2fa_setup: true, adiar: graceInfo(user.id) } });
+    const setupFail = (err) => ({ ok: false, status: err.status || 400, body: { error: err.message, code: err.code, need_2fa_setup: true, adiar: graceInfo(user.id), ...(err.wait ? { reenviar_em: err.wait } : {}) } });
     if (meta.context !== 'add') {
       try {
+        if (body.setup_wa_code != null && body.setup_wa_code !== '') {
+          const r = confirmWhatsappEnrollment(actor, body.setup_wa_code);
+          return { ok: true, extra: { twofa_ligada: true, metodo: 'whatsapp', recovery_codes: r.recovery_codes } };
+        }
+        if (body.setup === 'whatsapp' || body.setup === 'whatsapp_reenviar') {
+          let w; let fixed;
+          if (body.setup === 'whatsapp') {
+            const p = prepareWaEnrollment(user, body.password, body.setup_phone);
+            w = issueWaCode(user, 'setup', p.phone); fixed = p.fixed;
+          } else ({ w, fixed } = prepareWaResend(user));
+          return { ok: false, status: 200, body: { need_2fa_setup: true, setup_wa: waSetupInfo(w, fixed, null), adiar: g }, _wa: w };
+        }
         if (body.setup_code != null && body.setup_code !== '') {
           const r = confirmEnrollment(actor, body.setup_code);
           return { ok: true, extra: { twofa_ligada: true, recovery_codes: r.recovery_codes } };
@@ -271,9 +502,22 @@ export function loginSecondFactor(user, body = {}, meta = {}) {
         }
       } catch (err) { return setupFail(err); }
     }
-    return { ok: false, status: 403, body: { error: setupMessage(user, g, meta), code: '2FA_CONFIGURAR', need_2fa_setup: true, adiar: g, policy: getPolicy(cidOf(user)) } };
+    let reg = null; try { reg = registeredPhone(user.id); } catch { reg = null; }
+    return { ok: false, status: 403, body: { error: setupMessage(user, g, meta), code: '2FA_CONFIGURAR', need_2fa_setup: true, adiar: g, policy: getPolicy(cidOf(user)), metodos: METHODS, wa_phone_masked: reg ? maskPhone(reg) : null } };
   }
   const code = body.code ?? body.totp ?? '';
+  const r0 = row(user.id);
+  const wa = methodOf(r0) === 'whatsapp';
+  const waInfo = () => { const ph = loginPhone(user.id, r0); return { method: 'whatsapp', phone_masked: ph ? maskPhone(ph) : null }; };
+  if (wa && (!String(code).trim() || body.reenviar === true || body.reenviar === 'true' || body.reenviar === 1 || body.reenviar === '1')) {
+    // Senha certa e sem código: manda um código pelo WhatsApp (no mínimo a cada 60 s). Quem envia é o loginStep.
+    try {
+      const w = requestLoginCode(user, r0);
+      return { ok: false, status: 401, _wa: w, body: { error: `Mandamos um código de 6 dígitos pelo WhatsApp para ${maskPhone(w.phone)}. Digite-o abaixo.`, code: 'CODIGO_WHATSAPP_ENVIADO', need_2fa: true, ...waInfo(), sent: true, expires_in: WA_CODE_TTL, reenviar_em: WA_RESEND_SECONDS } };
+    } catch (err) {
+      return { ok: false, status: err.status || 401, body: { error: err.message, code: err.code, need_2fa: true, ...waInfo(), ...(err.wait ? { reenviar_em: err.wait } : {}) } };
+    }
+  }
   try {
     const r = checkCode(user.id, code);
     if (r.method === 'recovery') {
@@ -281,8 +525,24 @@ export function loginSecondFactor(user, body = {}, meta = {}) {
     }
     return { ok: true, method: r.method };
   } catch (err) {
-    return { ok: false, status: err.status || 401, body: { error: err.message, code: err.code, need_2fa: true } };
+    return { ok: false, status: err.status || 401, body: { error: err.message, code: err.code, need_2fa: true, ...(wa ? waInfo() : {}) } };
   }
+}
+
+/**
+ * O passo do login que o src/server.js usa: loginSecondFactor + o ENVIO do código pelo WhatsApp quando é o caso.
+ * Envio falhou (WhatsApp desconectado/erro) → mensagem clara; o código de recuperação continua valendo.
+ */
+export async function loginStep(user, body = {}, meta = {}) {
+  const r = loginSecondFactor(user, body, meta);
+  if (!r._wa) return r;
+  const w = r._wa; delete r._wa;
+  const d = await deliverWaCode(w, meta);
+  if (d.sent) { if (r.body?.setup_wa) r.body.setup_wa.sent = true; return r; }
+  r.status = 503;
+  if (r.body?.setup_wa) r.body = { ...r.body, error: setupSendError(d), code: '2FA_WHATSAPP_FALHOU', setup_wa: { ...r.body.setup_wa, sent: false } };
+  else r.body = { ...r.body, error: d.error, code: '2FA_WHATSAPP_FALHOU', sent: false, wa_falhou: true, desconectado: !!d.desconectado };
+  return r;
 }
 
 // ============================================================== autoatendimento (perfil)
@@ -331,8 +591,12 @@ export async function qrDataUrl(uri) {
 export function status(actor) {
   const u = human(actor);
   const r = row(u.id);
+  let reg = null; try { reg = registeredPhone(u.id); } catch { reg = null; }
+  const waPhone = r?.enabled && methodOf(r) === 'whatsapp' ? loginPhone(u.id, r) : null;
   return {
     enabled: !!r?.enabled, enabled_at: r?.enabled_at || null, pending: !!(r && !r.enabled && r.pending_enc),
+    method: r?.enabled ? methodOf(r) : null, methods: METHODS, phone_masked: waPhone ? maskPhone(waPhone) : null,
+    registered_phone_masked: reg ? maskPhone(reg) : null, wa_disponivel: hasWaCols() && hasWaTable(),
     recovery_left: r?.enabled ? recoveryLeft(u.id) : 0, policy: getPolicy(cidOf(u)), policy_label: POLICIES[getPolicy(cidOf(u))],
     setup_required: setupRequired(u), locked_seconds: lockedFor(r),
     adiar: setupRequired(u) ? graceInfo(u.id) : null, emergencia: emergencyOff(),
@@ -375,6 +639,7 @@ export function confirmEnrollment(actor, code, ms = Date.now()) {
   db.transaction(() => {
     db.prepare('UPDATE user_2fa SET secret_enc = pending_enc, pending_enc = NULL, pending_at = NULL, enabled = 1, enabled_at = ?, disabled_at = NULL, last_step = ?, fail_count = 0, fail_first_at = NULL, locked_until = NULL, updated_at = ? WHERE user_id = ?')
       .run(t, m.step, t, u.id);
+    if (hasWaCols()) db.prepare("UPDATE user_2fa SET method = 'totp', wa_pending_phone = NULL, wa_pending_at = NULL WHERE user_id = ?").run(u.id);
     codes = newRecoveryCodes(u.id);
   })();
   audit(cidOf(u), who(u), 'seguranca.2fa_ligada', 'user', u.id, null);
@@ -384,6 +649,8 @@ export function confirmEnrollment(actor, code, ms = Date.now()) {
 function turnOff(userId, t = now()) {
   db.prepare('UPDATE user_2fa SET enabled = 0, secret_enc = NULL, pending_enc = NULL, pending_at = NULL, disabled_at = ?, last_step = 0, fail_count = 0, fail_first_at = NULL, locked_until = NULL, updated_at = ? WHERE user_id = ?').run(t, t, userId);
   db.prepare('UPDATE user_2fa_recovery SET revoked_at = ? WHERE user_id = ? AND used_at IS NULL AND revoked_at IS NULL').run(t, userId);
+  if (hasWaCols()) db.prepare('UPDATE user_2fa SET wa_pending_phone = NULL, wa_pending_at = NULL WHERE user_id = ?').run(userId);
+  if (hasWaTable()) db.prepare('UPDATE user_2fa_wa_codes SET revoked_at = ? WHERE user_id = ? AND used_at IS NULL AND revoked_at IS NULL').run(t, userId);
 }
 
 /** Desligar a própria 2FA: senha + código (do aplicativo ou de recuperação). */
@@ -416,9 +683,10 @@ export function regenerateCodes(actor, { password, code } = {}) {
 /** Quem da equipe tem 2FA ligada (sem segredo nenhum). */
 export function teamStatus(companyId) {
   const t = hasTable();
-  return db.prepare(`SELECT u.id, u.name, u.username, u.role${t ? ', f.enabled, f.enabled_at, f.locked_until' : ''} FROM users u
+  const wc = t && hasWaCols();
+  return db.prepare(`SELECT u.id, u.name, u.username, u.role${t ? ', f.enabled, f.enabled_at, f.locked_until' : ''}${wc ? ', f.method' : ''} FROM users u
     ${t ? 'LEFT JOIN user_2fa f ON f.user_id = u.id' : ''} WHERE u.active = 1 AND u.company_id = ? ORDER BY u.name`).all(companyId)
-    .map((x) => ({ id: x.id, name: x.name, username: x.username, role: x.role, enabled: !!x.enabled, enabled_at: x.enabled_at || null, locked: !!(x.locked_until && x.locked_until > now()), recovery_left: x.enabled ? recoveryLeft(x.id) : 0 }));
+    .map((x) => ({ id: x.id, name: x.name, username: x.username, role: x.role, enabled: !!x.enabled, enabled_at: x.enabled_at || null, locked: !!(x.locked_until && x.locked_until > now()), recovery_left: x.enabled ? recoveryLeft(x.id) : 0, method: x.enabled ? methodOf(x) : null }));
 }
 export function teamCounts(companyId) {
   const list = teamStatus(companyId);
@@ -439,7 +707,7 @@ export function adminReset(companyId, actor, targetId, { password, confirm, reas
   if (!target || (Number(target.company_id) || 1) !== companyId) throw fail('NAO_ENCONTRADO', 'Usuário não encontrado', 404);
   if (target.id === u.id) throw fail('USE_SEU_PERFIL', 'Para a sua própria conta, use 🔐 Segurança no seu perfil', 400);
   const r = row(target.id);
-  if (!r?.enabled && !r?.pending_enc && !r?.locked_until) throw fail('2FA_DESLIGADA', 'Esta pessoa não tem a verificação em duas etapas ligada', 409);
+  if (!r?.enabled && !r?.pending_enc && !r?.wa_pending_phone && !r?.locked_until) throw fail('2FA_DESLIGADA', 'Esta pessoa não tem a verificação em duas etapas ligada', 409);
   turnOff(target.id);
   audit(companyId, who(u), 'seguranca.2fa_zerada_pelo_admin', 'user', target.id, { alvo: target.name, motivo: String(reason || '').slice(0, 200) || null });
   return { ok: true, user_id: target.id, enabled: false };

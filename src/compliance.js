@@ -140,6 +140,33 @@ migration('082_2fa_admins_obrigatoria', (d) => {
   }
 });
 
+// 080 — decisão do dono (dez/2026): "a autenticação deveria ser por mensagem do WhatsApp". Método por pessoa
+// ('whatsapp' recomendado, 'totp' = aplicativo autenticador, que continua para quem já usa). Códigos de 6 dígitos
+// enviados pelo WhatsApp ficam só como HASH, valem 5 minutos e no máximo 5 tentativas. Só acrescenta.
+migration('080_2fa_whatsapp', (d) => {
+  const cols = d.prepare('PRAGMA table_info(user_2fa)').all().map((c) => c.name);
+  if (!cols.includes('method')) d.exec("ALTER TABLE user_2fa ADD COLUMN method TEXT NOT NULL DEFAULT 'totp'"); // 'totp' | 'whatsapp'
+  if (!cols.includes('wa_phone')) d.exec('ALTER TABLE user_2fa ADD COLUMN wa_phone TEXT');                       // celular confirmado (55DDDNÚMERO)
+  if (!cols.includes('wa_pending_phone')) d.exec('ALTER TABLE user_2fa ADD COLUMN wa_pending_phone TEXT');       // celular aguardando o código de confirmação
+  if (!cols.includes('wa_pending_at')) d.exec('ALTER TABLE user_2fa ADD COLUMN wa_pending_at INTEGER');
+  d.exec(`CREATE TABLE IF NOT EXISTS user_2fa_wa_codes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    company_id INTEGER NOT NULL,
+    purpose TEXT NOT NULL,                      -- 'login' (entrar/confirmar ação) | 'setup' (confirmar o celular ao ligar)
+    phone TEXT NOT NULL,                        -- para onde foi mandado
+    salt TEXT NOT NULL,
+    code_hash TEXT NOT NULL,                    -- SHA-256(sal:código); o código em si nunca é guardado
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,                -- 5 minutos
+    attempts INTEGER NOT NULL DEFAULT 0,        -- tentativas erradas com este código (máx. 5)
+    sent_ok INTEGER,                            -- 1 enviado, 0 falhou (WhatsApp desconectado/erro), NULL enviando
+    used_at INTEGER,                            -- usado (vale uma vez só)
+    revoked_at INTEGER                          -- substituído por um novo, falhou o envio ou 2FA desligada
+  );
+  CREATE INDEX IF NOT EXISTS idx_2fa_wa ON user_2fa_wa_codes(user_id, purpose, created_at);`);
+});
+
 // ========================================================================== CONSTANTES
 export const CATEGORIES = { operacional: 'Operacional', financeiro: 'Financeiro', legal: 'Legal / regulatório', lgpd: 'LGPD / segurança da informação', frota: 'Frota', reputacional: 'Reputacional' };
 export const RISK_STATUS = { sugestao: 'Sugestão (rascunho, avaliar)', aberto: 'Identificado', em_tratamento: 'Em tratamento', mitigado: 'Mitigado / controlado', aceito: 'Aceito', encerrado: 'Encerrado', descartado: 'Descartado' };
@@ -670,8 +697,9 @@ export function complianceRouter({ auth }) {
   const cid = (req) => companyOf(req.user);
   const wrap = (fn) => async (req, res) => {
     try { res.json(await fn(req, res)); } catch (err) {
-      const status = err.status || 400;
-      if (status >= 500 || !err.code) console.error('Compliance:', err);
+      // 401 aqui é "senha/código errado" (a sessão já passou pelo auth): vira 400 para a tela não voltar ao login.
+      const status = err.status === 401 ? 400 : (err.status || 400);
+      if ((status >= 500 && err.code !== '2FA_WHATSAPP_FALHOU') || !err.code) console.error('Compliance:', err);
       res.status(status).json({ error: err.message || 'Erro', code: err.code || null });
     }
   };
@@ -688,6 +716,12 @@ export function complianceRouter({ auth }) {
   r.post('/2fa/confirmar', auth, wrap((req) => twofa.confirmEnrollment(actor(req), b(req).code)));
   r.post('/2fa/desligar', auth, wrap((req) => twofa.disable(actor(req), b(req))));
   r.post('/2fa/novos-codigos', auth, wrap((req) => twofa.regenerateCodes(actor(req), b(req))));
+  // 080: código pelo WhatsApp (recomendado). Ligar (ou trocar do aplicativo), reenviar, confirmar e pedir um código
+  // para confirmar "desligar"/"gerar novos códigos".
+  r.post('/2fa/whatsapp/iniciar', auth, wrap((req) => twofa.startWhatsappEnrollment(actor(req), b(req), { ip: req.ip })));
+  r.post('/2fa/whatsapp/reenviar', auth, wrap((req) => twofa.resendWhatsappEnrollment(actor(req), { ip: req.ip })));
+  r.post('/2fa/whatsapp/confirmar', auth, wrap((req) => twofa.confirmWhatsappEnrollment(actor(req), b(req).code)));
+  r.post('/2fa/whatsapp/enviar-codigo', auth, wrap((req) => twofa.sendActionCode(actor(req), { ip: req.ip })));
   // --- segurança da equipe ---
   r.get('/equipe', auth, wrap((req) => teamSecurity(cid(req), actor(req))));
   r.post('/equipe/:id/zerar-2fa', auth, wrap((req) => twofa.adminReset(cid(req), actor(req), req.params.id, b(req))));

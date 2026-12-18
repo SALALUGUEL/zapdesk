@@ -2,7 +2,8 @@
 // periódica, tarefa de mitigação, histórico, sugestões genéricas como rascunho), políticas de retenção (o sistema só
 // RELATA o que passou do prazo; nada é apagado nem anonimizado sozinho), registro de incidentes de segurança/LGPD
 // (nada é enviado à ANPD) e segurança da equipe (quem tem verificação em duas etapas, regra "exigir", zerar).
-// Também o 🔐 Segurança do próprio perfil (menu do seu nome): ligar/desligar a verificação em duas etapas (TOTP).
+// Também o 🔐 Segurança do próprio perfil (menu do seu nome): ligar/desligar a verificação em duas etapas — código pelo
+// WhatsApp (recomendado, migração 080) ou aplicativo autenticador (TOTP).
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast, state. Documentação: docs/COMPLIANCE.md
 (() => {
   const cx = { meta: null, risk: null, riskFilter: { status: 'ativos' }, inc: null };
@@ -216,12 +217,12 @@
     let d;
     try { d = await api('/api/compliance/equipe'); } catch (err) { el('cmpSeg').innerHTML = `<p>${esc(err.message)}</p>`; return; }
     el('cmpSeg').innerHTML = `<p><b>${d.counts.com_2fa} de ${d.counts.total}</b> pessoa(s) com verificação em duas etapas ligada (${d.counts.pct}%).${d.counts.admins_sem_2fa ? ` <span class="fr-al fr-al-soon">${d.counts.admins_sem_2fa} administrador(es) sem 2FA</span>` : ''}</p>
-      <p class="muted small-note">É opcional: cada pessoa liga para si em <b>seu nome (canto de cima) › 🔐 Segurança</b>. Quem não liga entra só com usuário e senha, como sempre.</p>
+      <p class="muted small-note">Cada pessoa liga para si em <b>seu nome (canto de cima) › 🔐 Segurança</b> — o recomendado é <b>📱 receber o código pelo WhatsApp</b>. Para isso, cadastre o celular de cada pessoa em <b>Ajustes › Usuários</b> (coluna WhatsApp). A regra da empresa abaixo diz de quem é obrigatória.</p>
       ${d.is_admin ? `<div class="pt-new"><b>Regra da empresa</b> <select id="cmpPol">${opt(d.policies, d.policy)}</select> <button type="button" class="btn small" data-cmp="salvar-regra">Salvar</button>
         <br><small class="muted">Quando ligada, quem ainda não tem a verificação é <b>convidado</b> a configurar ao entrar (pode adiar). Ninguém fica trancado do lado de fora.</small></div>` : ''}
       <div class="table-wrap"><table class="table com-table"><tr><th>Pessoa</th><th>Usuário</th><th>Perfil</th><th>2 etapas</th><th>Desde</th><th>Códigos de recuperação</th><th></th></tr>
       ${d.list.map((u) => `<tr><td>${esc(u.name)}</td><td><small>${esc(u.username)}</small></td><td><small>${u.role === 'admin' ? 'Administrador' : 'Operador'}</small></td>
-        <td>${u.enabled ? '<span class="fr-al" style="background:#e8f5e9;color:#2e7d32">✅ ligada</span>' : '<span class="fr-al fr-al-info">desligada</span>'}${u.locked ? ' <span class="fr-al fr-al-late">bloqueada por tentativas</span>' : ''}</td>
+        <td>${u.enabled ? `<span class="fr-al" style="background:#e8f5e9;color:#2e7d32">✅ ligada</span> <small>${u.method === 'whatsapp' ? '📱 WhatsApp' : '📲 aplicativo'}</small>` : '<span class="fr-al fr-al-info">desligada</span>'}${u.locked ? ' <span class="fr-al fr-al-late">bloqueada por tentativas</span>' : ''}</td>
         <td><small>${u.enabled_at ? dt(u.enabled_at) : '—'}</small></td><td><small>${u.enabled ? `${u.recovery_left} de 10` : '—'}</small></td>
         <td>${d.is_admin && (u.enabled || u.locked) && u.id !== state.me.id ? `<button type="button" class="btn small" data-reset="${u.id}" data-reset-name="${esc(u.name)}">Zerar 2FA…</button>` : ''}</td></tr>`).join('')}</table></div>
       <div id="cmpResetForm"></div>`;
@@ -313,15 +314,31 @@
     <pre id="segCodes" style="font-size:15px;line-height:1.6;user-select:all">${codes.map(esc).join('\n')}</pre>
     <p class="row"><button type="button" class="btn small" data-seg="copiar">📋 Copiar</button> <button type="button" class="btn small" data-seg="baixar">⬇️ Baixar .txt</button></p>
     <small class="muted">Eles não aparecem de novo. Se perder, gere novos aqui (os antigos deixam de valer).</small></div>`;
+  // Ligar por WhatsApp (recomendado): celular cadastrado pelo administrador (mascarado, não troca aqui) ou digitado.
+  const waStartForm = (s, trocar) => `<form id="segWaStartF" class="grid" novalidate>
+      ${s.registered_phone_masked ? `<p>O código vai para o seu celular cadastrado: <b>${esc(s.registered_phone_masked)}</b>.<br><small class="muted">Número errado? Peça ao administrador para corrigir em Ajustes › Usuários.</small></p>`
+        : '<label>Seu celular (WhatsApp) com DDD <input name="phone" inputmode="tel" autocomplete="tel" placeholder="65 99999-1234" required /></label>'}
+      <label>Sua senha <input type="password" name="password" autocomplete="current-password" required /></label>
+      ${trocar ? '<label>Código atual do aplicativo (ou de recuperação) <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="14" required /></label>' : ''}
+      <button class="btn primary">📱 Mandar código pelo WhatsApp</button></form>`;
   async function renderSeg(extra = '') {
     let s;
     try { s = await api('/api/compliance/2fa'); } catch (err) { $('#segBody').innerHTML = `<p>${esc(err.message)}</p>`; return; }
     seg.status = s;
-    $('#segBody').innerHTML = `${s.setup_required ? `<p class="pt-new" style="border-left:4px solid #b8860b">A empresa <b>exige</b> que ${s.policy === 'admins' ? 'os administradores liguem' : 'todos liguem'} a verificação em duas etapas. Leva 2 minutos.${s.adiar ? ` ${s.adiar.restantes ? `No login, ainda dá para adiar ${s.adiar.restantes} vez(es)${s.adiar.ate ? ` até ${new Date(s.adiar.ate * 1000).toLocaleDateString('pt-BR')}` : ''}; depois disso, só entra configurando.` : 'Os adiamentos acabaram: no próximo login, só entra configurando.'}` : ''}${s.emergencia ? ' <b>(exigência suspensa agora pela válvula de emergência do servidor)</b>' : ''}</p>` : ''}
-      <p><b>Verificação em duas etapas:</b> ${s.enabled ? `<span class="fr-al" style="background:#e8f5e9;color:#2e7d32">✅ ligada</span> desde ${dt(s.enabled_at)} · ${s.recovery_left} código(s) de recuperação sobrando` : '<span class="fr-al fr-al-info">desligada</span>'}</p>
-      <p class="muted small-note">Com ela ligada, além da senha você digita um código de 6 dígitos que muda a cada 30 segundos no aplicativo do celular (Google Authenticator, Microsoft Authenticator, Authy, 2FAS, 1Password…). ${s.policy === 'todos' || (s.policy === 'admins' && state.me?.role === 'admin') ? 'Obrigatória para você pela regra da empresa.' : 'Para você, é opcional.'}</p>
+    const wa = s.method === 'whatsapp';
+    $('#segBody').innerHTML = `${s.setup_required ? `<p class="pt-new" style="border-left:4px solid #b8860b">A empresa <b>exige</b> que ${s.policy === 'admins' ? 'os administradores liguem' : 'todos liguem'} a verificação em duas etapas. Leva 1 minuto.${s.adiar ? ` ${s.adiar.restantes ? `No login, ainda dá para adiar ${s.adiar.restantes} vez(es)${s.adiar.ate ? ` até ${new Date(s.adiar.ate * 1000).toLocaleDateString('pt-BR')}` : ''}; depois disso, só entra configurando.` : 'Os adiamentos acabaram: no próximo login, só entra configurando.'}` : ''}${s.emergencia ? ' <b>(exigência suspensa agora pela válvula de emergência do servidor)</b>' : ''}</p>` : ''}
+      <p><b>Verificação em duas etapas:</b> ${s.enabled ? `<span class="fr-al" style="background:#e8f5e9;color:#2e7d32">✅ ligada</span> ${wa ? `📱 pelo WhatsApp${s.phone_masked ? ` (${esc(s.phone_masked)})` : ''}` : '📲 pelo aplicativo autenticador'} · desde ${dt(s.enabled_at)} · ${s.recovery_left} código(s) de recuperação sobrando` : '<span class="fr-al fr-al-info">desligada</span>'}</p>
+      <p class="muted small-note">Com ela ligada, além da senha você digita um código de 6 dígitos que chega no seu WhatsApp na hora de entrar. ${s.policy === 'todos' || (s.policy === 'admins' && state.me?.role === 'admin') ? 'Obrigatória para você pela regra da empresa.' : 'Para você, é opcional.'}</p>
       ${extra}
-      ${!s.enabled && !seg.setup ? `<form id="segStartF" class="grid" novalidate><label>Sua senha <input type="password" name="password" autocomplete="current-password" required /></label><button class="btn primary">Ligar a verificação em duas etapas</button></form>` : ''}
+      ${!s.enabled && !seg.setup && !seg.wa ? `<p><b>Como você quer receber o código?</b></p>
+        <div class="pt-new"><b>📱 Receber código pelo WhatsApp (recomendado)</b>${s.wa_disponivel === false ? '<p class="muted">Indisponível até o servidor terminar a atualização.</p>' : waStartForm(s, false)}</div>
+        <details style="margin-top:10px"><summary class="small-note">Prefiro usar um aplicativo autenticador (Google Authenticator, Microsoft Authenticator, Authy…)</summary>
+        <form id="segStartF" class="grid" novalidate><label>Sua senha <input type="password" name="password" autocomplete="current-password" required /></label><button class="btn">Ligar com aplicativo autenticador</button></form></details>` : ''}
+      ${seg.wa ? `<form id="segWaConfF" class="grid" novalidate>
+        <p>📱 Mandamos um código de 6 dígitos pelo WhatsApp para <b>${esc(seg.wa.phone_masked)}</b>. Vale por 5 minutos.</p>
+        <label>Digite o código que chegou <input name="code" id="segWaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required /></label>
+        <p class="row"><button class="btn primary">Confirmar e ligar</button> <button type="button" class="btn" data-seg="wa-reenviar">Reenviar código</button> <button type="button" class="btn" data-seg="cancelar">Cancelar</button></p>
+        <small class="muted">Não chegou? Confira se o número está certo e espere 1 minuto para reenviar.</small></form>` : ''}
       ${!s.enabled && seg.setup ? `<form id="segConfF" class="grid" novalidate>
         <p><b>1.</b> No aplicativo autenticador, toque em "adicionar" e leia o QR code${seg.setup.qr ? '' : ' (não foi possível gerar a imagem)'} — ou digite a chave manualmente:</p>
         ${seg.setup.qr ? `<img src="${seg.setup.qr}" alt="QR code para o aplicativo autenticador" width="200" height="200" style="image-rendering:pixelated;background:#fff;padding:6px;border-radius:8px" />` : ''}
@@ -329,15 +346,17 @@
         <details><summary class="small-note">Link otpauth:// (para aplicativos que aceitam colar)</summary><code style="word-break:break-all;font-size:12px">${esc(seg.setup.uri)}</code></details>
         <label><b>2.</b> Digite o código de 6 dígitos que apareceu <input name="code" id="segCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required /></label>
         <p class="row"><button class="btn primary">Confirmar e ligar</button> <button type="button" class="btn" data-seg="cancelar">Cancelar</button></p></form>` : ''}
-      ${s.enabled ? `<form id="segOffF" class="grid" novalidate><b>Desligar ou gerar novos códigos de recuperação</b>
+      ${s.enabled && !wa && !seg.wa && s.wa_disponivel !== false ? `<details class="pt-new"><summary><b>📱 Trocar para código pelo WhatsApp (recomendado)</b></summary><p class="small-note">Mais simples: o código chega no WhatsApp, sem precisar abrir aplicativo.</p>${waStartForm(s, true)}</details>` : ''}
+      ${s.enabled && !seg.wa ? `<form id="segOffF" class="grid" novalidate><b>Desligar ou gerar novos códigos de recuperação</b>
         <label>Sua senha <input type="password" name="password" autocomplete="current-password" /></label>
-        <label>Código do aplicativo (ou de recuperação) <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="14" /></label>
+        <label>${wa ? 'Código que chegou no WhatsApp' : 'Código do aplicativo'} (ou de recuperação) <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="14" /></label>
+        ${wa ? '<p class="row"><button type="button" class="btn small" data-seg="wa-enviar">📱 Mandar código pelo WhatsApp</button></p>' : ''}
         <p class="row"><button type="button" class="btn" data-seg="novos">🔑 Gerar novos códigos</button> <button type="button" class="btn" data-seg="desligar">Desligar</button></p>
-        <small class="muted">Perdeu o celular? Entre com um código de recuperação e ligue de novo no celular novo. Sem os códigos, peça ao administrador para zerar a sua verificação.</small></form>` : ''}
+        <small class="muted">${wa ? 'Trocou de número? Peça ao administrador para atualizar o seu celular em Ajustes › Usuários.' : 'Perdeu o celular? Entre com um código de recuperação e ligue de novo no celular novo.'} Sem os códigos, peça ao administrador para zerar a sua verificação.</small></form>` : ''}
       ${s.setup_required ? '<p class="row"><button type="button" class="btn" data-seg="depois">Agora não</button></p>' : ''}`;
   }
   async function openSeguranca() {
-    seg.setup = null;
+    seg.setup = null; seg.wa = null;
     if (!$('#segDlg').open) $('#segDlg').showModal();
     renderSeg();
   }
@@ -347,11 +366,15 @@
     const body = Object.fromEntries(new FormData(f));
     if (f.id === 'segStartF') return segAct(() => api('/api/compliance/2fa/iniciar', { method: 'POST', body }), (r) => { seg.setup = r; renderSeg().then(() => $('#segCode')?.focus()); });
     if (f.id === 'segConfF') return segAct(() => api('/api/compliance/2fa/confirmar', { method: 'POST', body }), (r) => { seg.setup = null; toast('Verificação em duas etapas ligada'); refreshBadge(); renderSeg(codesBox(r.recovery_codes)); });
+    if (f.id === 'segWaStartF') return segAct(() => api('/api/compliance/2fa/whatsapp/iniciar', { method: 'POST', body }), (r) => { seg.wa = r; renderSeg().then(() => $('#segWaCode')?.focus()); });
+    if (f.id === 'segWaConfF') return segAct(() => api('/api/compliance/2fa/whatsapp/confirmar', { method: 'POST', body }), (r) => { seg.wa = null; toast('Verificação em duas etapas pelo WhatsApp ligada'); refreshBadge(); renderSeg(codesBox(r.recovery_codes)); });
   });
   $('#segDlg').addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-seg]'); if (!b) return;
     const a = b.dataset.seg;
-    if (a === 'cancelar') { seg.setup = null; return renderSeg(); }
+    if (a === 'cancelar') { seg.setup = null; seg.wa = null; return renderSeg(); }
+    if (a === 'wa-reenviar') return segAct(() => api('/api/compliance/2fa/whatsapp/reenviar', { method: 'POST', body: {} }), (r) => { seg.wa = r; toast('Código reenviado pelo WhatsApp'); });
+    if (a === 'wa-enviar') return segAct(() => api('/api/compliance/2fa/whatsapp/enviar-codigo', { method: 'POST', body: {} }), (r) => toast(`Código enviado pelo WhatsApp para ${r.phone_masked}`));
     if (a === 'depois') { sessionStorage.setItem('seg2faAdiado', '1'); return $('#segDlg').close(); }
     if (a === 'copiar') { navigator.clipboard?.writeText($('#segCodes').textContent).then(() => toast('Códigos copiados')).catch(() => {}); return; }
     if (a === 'baixar') {
@@ -383,14 +406,15 @@
   window.openSeguranca = openSeguranca;
 
   // ======================================================== 2FA OBRIGATÓRIA NO LOGIN (migração 082)
-  // Quem a regra alcança e ainda não tem 2FA: QR/segredo → confirmar código → códigos de recuperação → entra.
+  // Quem a regra alcança e ainda não tem 2FA: escolhe 📱 WhatsApp (recomendado: celular → código → confirmar) ou o
+  // aplicativo (QR/segredo → código) → códigos de recuperação → entra.
   // Carência curta: "Adiar" (contado e auditado no servidor). Sem sessão até terminar ou adiar.
   window.login2faSetup = (creds, data) => {
     let box = document.getElementById('login2fa');
     if (!box) { box = document.createElement('div'); box.id = 'login2fa'; box.className = 'card'; box.style.width = 'min(460px, 92vw)'; box.style.gridTemplateColumns = 'minmax(0, 1fr)'; box.style.overflowWrap = 'anywhere'; $('#loginForm').after(box); }
     $('#loginForm').classList.add('hidden');
     box.classList.remove('hidden');
-    const st = { setup: null, adiar: data.adiar || null };
+    const st = { setup: null, wa: null, adiar: data.adiar || null };
     const adiarTxt = () => (st.adiar?.restantes
       ? `<button type="button" class="btn" data-l2="adiar">Adiar desta vez</button> <small class="muted">restam ${st.adiar.restantes} adiamento(s)${st.adiar.ate ? ` até ${new Date(st.adiar.ate * 1000).toLocaleDateString('pt-BR')}` : ` (por até ${st.adiar.dias || 7} dias a partir do 1º)`}</small>`
       : '<small class="muted">Os adiamentos acabaram: para entrar, configure agora.</small>');
@@ -399,8 +423,26 @@
     function render(html) { box.innerHTML = `<h2>🔐 Verificação em duas etapas</h2>${html}<p class="error"></p><p><button type="button" class="btn small" data-l2="voltar">← Voltar ao login</button></p>`; }
     function intro() {
       render(`<p>${esc(data.error || 'A empresa exige a verificação em duas etapas para a sua conta.')}</p>
-        <p class="muted small-note">Instale no celular um aplicativo autenticador (Google Authenticator, Microsoft Authenticator, Authy, 2FAS…). Depois de ligar, além da senha você digita o código de 6 dígitos que o aplicativo mostra.</p>
-        <p class="row" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn primary" data-l2="iniciar">Configurar agora</button> ${adiarTxt()}</p>`);
+        <p><b>Como você quer receber o código?</b></p>
+        <p><button type="button" class="btn primary" data-l2="wa" style="width:100%">📱 Receber código pelo WhatsApp (recomendado)</button></p>
+        <p><button type="button" class="btn" data-l2="iniciar" style="width:100%">Aplicativo autenticador (Google Authenticator, Authy…)</button></p>
+        <p class="row" style="flex-wrap:wrap;gap:8px">${adiarTxt()}</p>`);
+    }
+    function waPhoneStep() {
+      render(`<form id="l2WaF" class="grid" novalidate>
+        <p>📱 Toda vez que entrar, você recebe um código de 6 dígitos no WhatsApp e digita aqui.</p>
+        ${data.wa_phone_masked ? `<p>O código vai para o seu celular cadastrado: <b>${esc(data.wa_phone_masked)}</b>.<br><small class="muted">Número errado? Peça ao administrador para corrigir em Ajustes › Usuários.</small></p>`
+          : '<label>Seu celular (WhatsApp) com DDD <input name="phone" id="l2Phone" inputmode="tel" autocomplete="tel" placeholder="65 99999-1234" required /></label>'}
+        <p class="row"><button class="btn primary">Mandar código pelo WhatsApp</button> <button type="button" class="btn" data-l2="inicio">Voltar</button></p></form>`);
+      $('#l2Phone')?.focus();
+    }
+    function waCodeStep() {
+      render(`<form id="l2WaConfF" class="grid" novalidate>
+        <p>📱 Mandamos um código de 6 dígitos pelo WhatsApp para <b>${esc(st.wa.phone_masked)}</b>. Vale por 5 minutos.</p>
+        <label>Digite o código que chegou <input name="code" id="l2WaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required /></label>
+        <p class="row"><button class="btn primary">Confirmar e entrar</button> <button type="button" class="btn" data-l2="wa-reenviar">Reenviar código</button></p>
+        <small class="muted">Não chegou? Espere 1 minuto e clique em Reenviar. Se o WhatsApp do ZapDesk estiver fora do ar, use o aplicativo autenticador ou adie.</small></form>`);
+      $('#l2WaCode')?.focus();
     }
     function qrStep() {
       const s = st.setup;
@@ -424,6 +466,9 @@
       const a = b.dataset.l2;
       try {
         if (a === 'voltar') { box.classList.add('hidden'); $('#loginForm').classList.remove('hidden'); $('#loginError').textContent = ''; return; }
+        if (a === 'inicio') return intro();
+        if (a === 'wa') return waPhoneStep();
+        if (a === 'wa-reenviar') { const r = await post({ setup: 'whatsapp_reenviar' }); st.wa = r.setup_wa; err('Código reenviado pelo WhatsApp.'); return; }
         if (a === 'iniciar') { const r = await post({ setup: 'iniciar' }); st.setup = r.setup; if (r.adiar) st.adiar = r.adiar; return qrStep(); }
         if (a === 'adiar') {
           if (!confirm('Adiar a configuração desta vez? O adiamento fica registrado e é limitado.')) return;
@@ -440,12 +485,52 @@
     };
     box.onsubmit = async (ev) => {
       ev.preventDefault();
+      const fd = new FormData(ev.target);
       try {
-        const r = await post({ setup_code: new FormData(ev.target).get('code') });
+        if (ev.target.id === 'l2WaF') { const r = await post({ setup: 'whatsapp', setup_phone: fd.get('phone') || '' }); st.wa = r.setup_wa; return waCodeStep(); }
+        const r = await post(ev.target.id === 'l2WaConfF' ? { setup_wa_code: fd.get('code') } : { setup_code: fd.get('code') });
         creds.password = ''; // a senha não fica guardada na tela depois de entrar
         codesStep(r.recovery_codes || []);
       } catch (e) { err(e.message); }
     };
     intro();
+  };
+
+  // ======================================================== LOGIN COM CÓDIGO PELO WHATSAPP (migração 080)
+  // Chamado pelo public/app.js quando o servidor pede o código: mostra para onde foi, "Reenviar código" e
+  // "Usar um código de recuperação". Para quem usa o aplicativo, só ajusta o texto da caixa.
+  window.login2faHint = (data) => {
+    const input = $('#loginCode');
+    let hint = document.getElementById('login2faHint');
+    if (!hint) { hint = document.createElement('div'); hint.id = 'login2faHint'; hint.className = 'small-note'; input.after(hint); }
+    if (data.method !== 'whatsapp') {
+      hint.classList.add('hidden');
+      input.placeholder = 'Código de 6 dígitos do aplicativo (ou de recuperação)';
+      return;
+    }
+    hint.classList.remove('hidden');
+    if (!input.dataset.recuperacao) input.placeholder = 'Código de 6 dígitos que chegou no WhatsApp';
+    hint.innerHTML = `${data.phone_masked ? `<p style="margin:4px 0">📱 Código ${data.wa_falhou ? 'não enviado' : 'enviado'} pelo WhatsApp para <b>${esc(data.phone_masked)}</b>.</p>` : ''}
+      <p class="row" style="flex-wrap:wrap;gap:8px;margin:4px 0"><button type="button" class="btn small" data-lh="reenviar">Reenviar código</button>
+      <a href="#" data-lh="recuperacao">Usar um código de recuperação</a></p>`;
+    hint.onclick = async (ev) => {
+      const b = ev.target.closest('[data-lh]'); if (!b) return;
+      ev.preventDefault();
+      if (b.dataset.lh === 'recuperacao') {
+        input.dataset.recuperacao = '1';
+        input.placeholder = 'Código de recuperação (XXXXX-XXXXX)'; input.value = ''; input.focus();
+        $('#loginError').textContent = 'Digite um dos códigos de recuperação que você guardou (cada um vale uma vez).';
+        return;
+      }
+      const f = $('#loginForm');
+      try {
+        await api('/api/login', { method: 'POST', body: { username: f.username.value, password: f.password.value, reenviar: true } });
+        location.reload(); // não acontece: sem código o servidor sempre pede o código
+      } catch (e) {
+        $('#loginError').textContent = e.message;
+        if (e.data?.need_2fa) window.login2faHint(e.data);
+        input.focus();
+      }
+    };
   };
 })();

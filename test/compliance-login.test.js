@@ -123,3 +123,34 @@ test('login do portal (Minha conta no site, CPF/CNPJ) não mudou', async () => {
   const r = await post('/portal/api/login/start', { audience: 'cliente', doc: '111.111.111-11' });
   assert.equal(r.body.code, 'DOCUMENTO_INVALIDO');
 });
+
+test('080: celular da pessoa só o administrador troca (auditado); ligar por WhatsApp com o WhatsApp desconectado explica e não liga', async () => {
+  const users = await (await fetch(`${base}/api/users`, { headers: { cookie: adminCookie } })).json();
+  const bia = users.find((u) => u.username === 'bia');
+  const ed = await fetch(`${base}/api/users/${bia.id}`, { method: 'PATCH', headers: { 'content-type': 'application/json', cookie: adminCookie }, body: JSON.stringify({ phone: '65 99999-1234' }) });
+  assert.equal(ed.status, 200);
+  const after = (await (await fetch(`${base}/api/users`, { headers: { cookie: adminCookie } })).json()).find((u) => u.id === bia.id);
+  assert.equal(after.phone, '5565999991234');
+  const Database = (await import('better-sqlite3')).default;
+  const ro = new Database(path.join(dataDir, 'zapdesk.db'), { readonly: true });
+  try {
+    const a = ro.prepare("SELECT detail FROM audit_log WHERE action = 'usuario.celular_alterado' AND entity_id = ?").pluck().get(String(bia.id));
+    assert.ok(a, 'troca do celular auditada'); assert.equal(a.includes('99999'), false, 'sem o número inteiro');
+  } finally { ro.close(); }
+  // pessoa comum não troca o próprio celular (é para onde vai o código)
+  const c = await post('/api/users', { name: 'Caio', username: 'caio', password: 'caio-senha-1', role: 'agent' }, adminCookie);
+  assert.equal(c.status, 200);
+  const lc = await post('/api/login', { username: 'caio', password: 'caio-senha-1' });
+  assert.equal(lc.status, 200);
+  const me = await (await fetch(`${base}/api/me`, { headers: { cookie: lc.cookie } })).json();
+  const self = await fetch(`${base}/api/users/${me.id}`, { method: 'PATCH', headers: { 'content-type': 'application/json', cookie: lc.cookie }, body: JSON.stringify({ phone: '65 98888-0000' }) });
+  assert.equal(self.status, 403);
+  // WhatsApp do ZapDesk não está conectado neste servidor de teste: não liga e explica (nada enviado de verdade)
+  const st = await (await fetch(`${base}/api/compliance/2fa`, { headers: { cookie: lc.cookie } })).json();
+  assert.equal(st.wa_disponivel, true); assert.equal(st.registered_phone_masked, null);
+  const w = await post('/api/compliance/2fa/whatsapp/iniciar', { password: 'caio-senha-1', phone: '65 98888-0000' }, lc.cookie);
+  assert.equal(w.status, 503, JSON.stringify(w.body));
+  assert.match(w.body.error, /WhatsApp do ZapDesk está desconectado/);
+  const wrong = await post('/api/compliance/2fa/whatsapp/iniciar', { password: 'errada', phone: '65 98888-0000' }, lc.cookie);
+  assert.equal(wrong.status, 400, 'senha errada no perfil não derruba para a tela de login');
+});

@@ -81,7 +81,7 @@ import { diretoriaRouter } from './diretoria.js';
 import { licenciamentoRouter } from './licenciamento.js';
 import { integracoesRouter, setProbe as setIntegrationProbe, logIntegration } from './integracoes.js';
 import { pagamentosRouter, pagamentosWebhookRouter } from './pagamentos/index.js'; // 077
-import { loginSecondFactor, qrDataUrl } from './core/twofa.js';
+import { loginStep, qrDataUrl, setWhatsappSender as set2faWhatsapp } from './core/twofa.js';
 import * as avisos from './avisos.js';
 import { phoneVariants } from './core/validate.js';
 import * as portal from './portal/store.js';
@@ -216,7 +216,7 @@ function newSession(userId) {
  * Devolve o resultado (com `extra` para a resposta) ou null quando já respondeu sem abrir sessão.
  */
 async function secondFactor(req, res, user, context = 'login') {
-  const r = loginSecondFactor(user, req.body || {}, { ip: clientIp(req), context });
+  const r = await loginStep(user, req.body || {}, { ip: clientIp(req), context }); // 080: envia o código pelo WhatsApp quando é o método
   if (r.ok) return r;
   if (r.body?.setup?.uri) r.body.setup.qr = await qrDataUrl(r.body.setup.uri);
   res.status(r.status).json(r.body);
@@ -1008,6 +1008,16 @@ app.use('/api/frota', frotaRouter({
     },
   },
 }));
+// 2FA por código no WhatsApp (080, src/core/twofa.js): só envia com o WhatsApp do ZapDesk conectado. A mensagem
+// NÃO entra no histórico de conversas (tem o código).
+set2faWhatsapp({
+  connected: () => wa.getState().status === 'conectado',
+  send: async (phone, text) => {
+    const jid = await wa.checkNumber(phone);
+    if (!jid) throw new Error('o número não tem WhatsApp');
+    await wa.sendText(jid, text);
+  },
+});
 portal.setNotifier({
   // Para o cliente: WhatsApp no número informado (resolve o 9º dígito). Se já existe conversa, a mensagem entra no histórico dela.
   whatsapp: async (phone, text) => {
@@ -1246,7 +1256,7 @@ app.post('/api/users', auth, admin, (req, res) => {
   const { name, username, password, role, phone } = req.body || {};
   if (!name || !username || !password) return res.status(400).json({ error: 'Preencha nome, usuário e senha' });
   const ph = normPhone(phone);
-  if (phone && ph.length < 12) return res.status(400).json({ error: 'WhatsApp do usuário: informe o número com DDD' });
+  if (phone && !(ph?.length >= 12)) return res.status(400).json({ error: 'WhatsApp do usuário: informe o número com DDD' });
   try {
     db.prepare('INSERT INTO users (name, username, password_hash, role, phone) VALUES (?, ?, ?, ?, ?)')
       .run(String(name).trim(), String(username).trim().toLowerCase(), bcrypt.hashSync(String(password), 10), role === 'admin' ? 'admin' : 'agent', ph || null);
@@ -1260,11 +1270,16 @@ app.patch('/api/users/:id', auth, (req, res) => {
   const isSelf = id === req.user.id;
   if (!isSelf && req.user.role !== 'admin') return res.status(403).json({ error: 'Apenas administradores' });
   const { name, password, role, active, phone } = req.body || {};
+  // 080: o celular recebe o código da verificação em duas etapas — só o administrador cadastra/troca (Ajustes › Usuários)
+  if (phone !== undefined && req.user.role !== 'admin') return res.status(403).json({ error: 'Só o administrador cadastra ou troca o celular (Ajustes › Usuários)' });
   if (name) db.prepare('UPDATE users SET name = ? WHERE id = ?').run(String(name).trim(), id);
   if (phone !== undefined) {
     const ph = normPhone(phone);
-    if (phone && ph.length < 12) return res.status(400).json({ error: 'Informe o WhatsApp com DDD' });
+    if (phone && !(ph?.length >= 12)) return res.status(400).json({ error: 'Informe o WhatsApp com DDD' });
+    const before = db.prepare('SELECT phone FROM users WHERE id = ?').get(id)?.phone || null;
     db.prepare('UPDATE users SET phone = ? WHERE id = ?').run(ph || null, id);
+    // 080: o celular recebe o código da verificação em duas etapas — troca fica na auditoria (sem o número inteiro)
+    if ((before || null) !== (ph || null)) auditLog(companyOf(req.user), { type: 'user', id: req.user.id }, 'usuario.celular_alterado', 'user', id, { antes: before ? `•••-${before.slice(-4)}` : null, depois: ph ? `•••-${ph.slice(-4)}` : null, por_admin: !isSelf || undefined });
   }
   if (password) {
     db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(bcrypt.hashSync(String(password), 10), id);

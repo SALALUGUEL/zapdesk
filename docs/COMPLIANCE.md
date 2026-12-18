@@ -2,7 +2,7 @@
 
 Botão **🛡️ Compliance** na barra lateral (aparece para o administrador e para quem tem "Compliance: ver"). Quatro abas: **Riscos**, **Retenção**, **Incidentes** e **Segurança da equipe**. Cada pessoa também tem **🔐 Segurança** no menu do próprio nome (canto de cima), para ligar a verificação em duas etapas.
 
-Código: `src/compliance.js` (riscos, retenção, incidentes, rotas `/api/compliance`), `src/core/twofa.js` (verificação em duas etapas), `public/compliance.js` (telas). Migrações **057_compliance** e **082_2fa_admins_obrigatoria** (2FA obrigatória para administradores). Testes: `test/compliance.test.js` e `test/compliance-login.test.js` (sobe o servidor de verdade e confere o login).
+Código: `src/compliance.js` (riscos, retenção, incidentes, rotas `/api/compliance`), `src/core/twofa.js` (verificação em duas etapas), `public/compliance.js` (telas). Migrações **057_compliance**, **082_2fa_admins_obrigatoria** (2FA obrigatória para administradores) e **080_2fa_whatsapp** (código pelo WhatsApp). Testes: `test/compliance.test.js`, `test/2fa-whatsapp.test.js` (envio de WhatsApp falso) e `test/compliance-login.test.js` (sobe o servidor de verdade e confere o login).
 
 ## 1. Matriz de riscos
 
@@ -44,7 +44,30 @@ Código: `src/compliance.js` (riscos, retenção, incidentes, rotas `/api/compli
 
 ## 4. Verificação em duas etapas (2FA) da equipe
 
-### Como funciona
+### 📱 Código pelo WhatsApp (recomendado) — passo a passo para a equipe
+
+Decisão do dono (dez/2026): **a verificação é por mensagem do WhatsApp**. Não precisa instalar nada.
+
+**Administrador, uma vez:** em **Ajustes › Usuários**, clique no botão da coluna **WhatsApp** de cada pessoa e cadastre o celular com DDD (ex.: `65 99999-1234`). É para esse número que o código vai. Só o administrador cadastra ou troca o celular; cada troca fica na auditoria (`usuario.celular_alterado`, sem o número inteiro).
+
+**Cada pessoa, para ligar** (no primeiro login, quando a empresa exige, ou em **seu nome › 🔐 Segurança**):
+1. Clique em **"📱 Receber código pelo WhatsApp (recomendado)"**.
+2. Se o administrador já cadastrou o seu celular, ele aparece escondido (ex.: `(65) •••••-1234`) — não dá para trocar ali. Se não cadastrou, digite o seu celular com DDD.
+3. Clique em **"Mandar código pelo WhatsApp"**. Chega uma mensagem do WhatsApp do ZapDesk com um código de 6 dígitos.
+4. Digite o código e clique em **"Confirmar e entrar"** (ou "Confirmar e ligar"). Só liga depois disso — é a prova de que o número é seu. Se você digitou o número, ele fica gravado no seu cadastro.
+5. Aparecem os **10 códigos de recuperação**, uma única vez: clique em **"⬇️ Baixar .txt"** e guarde fora do celular.
+
+**Para entrar dali em diante:** usuário e senha → chega no WhatsApp a mensagem *"123456 é o seu código para entrar no ZapDesk. Vale por 5 minutos. Se não foi você, avise o administrador."* → digite o código → entra.
+- Não chegou? Espere 1 minuto e clique em **"Reenviar código"**.
+- Sem o celular, ou com o WhatsApp do ZapDesk fora do ar? Clique em **"Usar um código de recuperação"** e digite um dos códigos que você guardou. Ou peça a outro administrador para zerar a sua verificação.
+
+**Regras (técnica):** código de 6 dígitos gerado com `crypto.randomInt`, guardado **só como hash** (SHA-256 com sal, tabela `user_2fa_wa_codes`); vale **5 minutos**; no máximo **5 tentativas** por código; **reenvio no mínimo a cada 60 s** (um envio que falhou não conta); cada código vale **uma vez** e o pedido de um novo invalida o anterior. O bloqueio de sempre (5 erros em 15 min → 15 min de espera) continua valendo. Ao ligar, a migração `080_2fa_whatsapp` guarda o método da pessoa (`user_2fa.method = 'whatsapp'`) e o celular confirmado.
+- **WhatsApp do ZapDesk desconectado ou envio falhou:** a tela mostra *"Não deu para enviar pelo WhatsApp agora (o WhatsApp do ZapDesk está desconectado). Use um código de recuperação ou peça a outro administrador."*; o código de recuperação continua funcionando; a falha vai para a **Central de integrações** (WhatsApp) e para a auditoria. Ninguém fica trancado: a válvula de emergência (abaixo) continua valendo.
+- A mensagem com o código **não** entra no histórico de conversas. Com o provedor oficial (API da Meta), mensagem de texto livre só chega a quem falou com a empresa nas últimas 24 h; fora disso o envio falha e vale o código de recuperação (um modelo aprovado para isso fica pendente).
+- **Quem já usa o aplicativo autenticador continua igual.** Para trocar: 🔐 Segurança › "📱 Trocar para código pelo WhatsApp" — senha + o código atual do aplicativo (ou de recuperação) + o código que chega no WhatsApp. Os códigos de recuperação são renovados.
+- **Auditoria:** `seguranca.2fa_whatsapp_ligada`, `seguranca.2fa_codigo_enviado` (para onde, mascarado; **nunca** o código), `seguranca.2fa_whatsapp_falhou`.
+
+### Como funciona (aplicativo autenticador — alternativa)
 
 - É **opcional** e vem **desligada para todos**. Quem não liga entra só com usuário e senha, exatamente como antes.
 - Para ligar, cada pessoa usa **o próprio nome (canto de cima) › 🔐 Segurança**:
@@ -66,7 +89,7 @@ Código: `src/compliance.js` (riscos, retenção, incidentes, rotas `/api/compli
 - **Decisão do dono (dez/2026), migração `082_2fa_admins_obrigatoria`:** a 2FA passou a ser **obrigatória para administradores**. A migração gravou "exigir dos administradores" nas empresas que ainda não tinham escolhido nada (sem registro, ou registro vazio nunca gravado pela tela), com auditoria `seguranca.2fa_regra` (ator: sistema). Quem tinha escolhido explicitamente pela tela mantém a escolha. Empresa nova, sem registro, também fica em "exigir dos administradores".
 - **Como funciona no login** para quem a regra alcança e ainda não tem a 2FA (administrador = perfil admin ou superadministrador):
   1. Usuário e senha certos → a tela de login abre **"🔐 Verificação em duas etapas"** em vez de entrar. **Nenhuma sessão é aberta** ainda.
-  2. **Configurar agora:** mostra o QR code e a chave → a pessoa digita o código de 6 dígitos do aplicativo → a 2FA é ligada, os **10 códigos de recuperação aparecem uma única vez** (copiar / baixar .txt) e só então a sessão é aberta.
+  2. **Configurar agora:** a tela oferece primeiro **📱 Receber código pelo WhatsApp (recomendado)** (passo a passo acima) e, como alternativa, o aplicativo autenticador, que mostra o QR code e a chave → a pessoa digita o código de 6 dígitos do aplicativo → a 2FA é ligada, os **10 códigos de recuperação aparecem uma única vez** (copiar / baixar .txt) e só então a sessão é aberta.
   3. **Carência curta (adiar):** se não der para configurar naquele momento, dá para **adiar no máximo 3 vezes**, todas dentro de **7 dias a partir do 1º adiamento**. Cada adiamento abre a sessão daquela vez, é contado e fica na auditoria (`seguranca.2fa_adiada`, com quantos restam e até quando). Esgotado (3 vezes ou 7 dias), **só entra configurando**.
   - Por que é seguro e não tranca ninguém: a configuração acontece na própria tela de login, com usuário e senha, então quem tem a senha e um celular sempre consegue entrar; e ninguém pula a exigência por mais de 7 dias.
   - "Entrar com outra conta" (menu do perfil) não configura nem adia: pede para entrar por aquela conta na tela de login.
@@ -127,6 +150,7 @@ O cartão **"Compliance e segurança"** mostra:
 ## 7. Rotas (`/api/compliance`)
 
 - 2FA do próprio perfil: `GET /2fa`, `POST /2fa/iniciar` (senha), `POST /2fa/confirmar` (código), `POST /2fa/desligar` (senha + código), `POST /2fa/novos-codigos` (senha + código).
+- 2FA pelo WhatsApp (080): `POST /2fa/whatsapp/iniciar` (senha + `phone` se não houver celular cadastrado; quem troca do aplicativo manda também `code`), `POST /2fa/whatsapp/reenviar`, `POST /2fa/whatsapp/confirmar` (código → liga e devolve os códigos de recuperação), `POST /2fa/whatsapp/enviar-codigo` (manda um código para confirmar desligar/novos códigos). Envio falhou: `503 2FA_WHATSAPP_FALHOU`; reenvio cedo: `429 REENVIO_CEDO`.
 - Equipe: `GET /equipe`, `POST /equipe/:id/zerar-2fa` (senha do admin + `confirm: true`), `PUT /equipe/regra-2fa`.
 - Riscos: `GET /meta`, `GET /resumo`, `GET|POST /riscos`, `GET /riscos/mapa`, `POST /riscos/sugestoes`, `GET|PUT /riscos/:id`, `POST /riscos/:id/revisar`, `POST /riscos/:id/tarefa`, `POST /riscos/:id/descartar`.
 - Retenção: `GET /retencao`, `PUT /retencao/:categoria`, `GET /retencao/relatorio`.
@@ -134,8 +158,10 @@ O cartão **"Compliance e segurança"** mostra:
 - Login (src/server.js): `POST /api/login` e `POST /api/accounts/add` aceitam o campo opcional `code`.
   - Quem não tem 2FA e a regra não alcança: resposta igual à de antes.
   - Quem tem 2FA e não mandou o código: `401 { need_2fa: true }`, sem criar sessão.
+  - Quem usa o WhatsApp (080): sem `code` (ou com `reenviar: true`) → manda o código e responde `401 { need_2fa: true, method: 'whatsapp', phone_masked, sent: true }`; reenvio antes de 60 s → `429 REENVIO_CEDO`; envio falhou → `503 { code: '2FA_WHATSAPP_FALHOU', need_2fa: true }` (o código de recuperação continua valendo).
   - Quem a regra alcança e ainda não tem 2FA (082): `403 { need_2fa_setup: true, code: '2FA_CONFIGURAR', adiar: { restantes, ate } }`, sem sessão. Em seguida, sempre com usuário e senha:
     - `setup: 'iniciar'` → `200 { need_2fa_setup: true, setup: { secret, uri, qr, ... } }`, **sem sessão**;
     - `setup_code: '123456'` → liga a 2FA, abre a sessão e devolve `{ ok: true, twofa_ligada: true, recovery_codes: [...] }` (uma vez só);
+    - WhatsApp (080): `setup: 'whatsapp'` (+ `setup_phone` se o `403` veio com `wa_phone_masked: null`) → `200 { setup_wa: { phone_masked, phone_fixed, sent } }` sem sessão; `setup: 'whatsapp_reenviar'`; `setup_wa_code: '123456'` → liga, abre a sessão e devolve os códigos de recuperação;
     - `adiar: true` → consome 1 adiamento, abre a sessão e devolve `{ ok: true, twofa_adiada: true, adiar: { restantes, ate } }`; esgotado: `403 ADIAMENTO_ESGOTADO`.
     - Em `/api/accounts/add` só a mensagem (configurar pela tela de login).
