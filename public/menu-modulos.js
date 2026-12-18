@@ -1,85 +1,137 @@
-// Menu lateral organizado por MÓDULOS (computador).
-// Os botões de sempre (#btnFrota, #btnFin…) continuam os mesmos, com os mesmos cliques, permissões e contadores:
-// este arquivo só os coloca dentro de grupos que abrem e fecham (um aberto por vez; o último aberto é lembrado).
-// Um módulo sem nenhum botão visível para a pessoa some. Com o grupo fechado, um ponto amarelo avisa que há
-// pendência lá dentro. No celular (até 800px) nada muda: a barra de baixo continua igual (CSS em style.css).
+// Painel por MÓDULOS no centro da tela (computador, a partir de 801px).
+//  - Sem conversa aberta, o centro mostra os módulos em cartões (Atendimento, Comercial, Operação, Financeiro,
+//    Pessoas, Gestão), cada um com as suas opções. O chat fica na lateral esquerda, com os filtros
+//    (Fila, Minhas, Todas…) em cima da lista. A barra de ícones da esquerda some no computador.
+//  - Os botões ORIGINAIS (#btnFrota, #btnFin…) continuam no HTML, com os mesmos cliques, permissões e contadores:
+//    aqui só criamos atalhos que clicam neles e copiam se estão visíveis e o número do contador.
+//  - Barra de cima: 🏠 Módulos (fecha a conversa e volta para os módulos) e ⚙️ Ajustes.
+//  - No celular (até 800px) nada muda: a barra de baixo continua igual.
 (() => {
   const MODULOS = [
-    { id: 'atendimento', icone: '💬', nome: 'Atendimento', itens: ['#tabs', '#btnTeam', '#btnNew', '#btnPortal', '#btnEmail'] },
-    { id: 'comercial', icone: '🦁', nome: 'Comercial', itens: ['#btnCom', '#btnCrm', '#btnMkt', '#btnBroadcast', '#btnLic'] },
-    { id: 'operacao', icone: '🚗', nome: 'Operação', itens: ['#btnFrota', '#btnCompras', '#btnPat'] },
-    { id: 'financeiro', icone: '💰', nome: 'Financeiro', itens: ['#btnFin', '#btnFat', '#btnCtb', '#btnFis', '#btnOrc'] },
-    { id: 'pessoas', icone: '👥', nome: 'Pessoas', itens: ['#btnRh', '#btnQual', '#btnTask'] },
-    { id: 'gestao', icone: '🏛️', nome: 'Gestão', itens: ['#btnDir', '#btnAlc', '#btnJur', '#btnCmp', '#btnInt', '#btnLicenciados'] },
+    { id: 'atendimento', icone: '💬', nome: 'Atendimento', desc: 'Conversas, solicitações do site e e-mail', itens: ['#btnTeam', '#btnNew', '#btnPortal', '#btnEmail'] },
+    { id: 'comercial', icone: '🦁', nome: 'Comercial', desc: 'Cotações, reservas, contratos e clientes', itens: ['#btnCom', '#btnCrm', '#btnMkt', '#btnBroadcast', '#btnLic'] },
+    { id: 'operacao', icone: '🚗', nome: 'Operação', desc: 'Frota, estoque e patrimônio', itens: ['#btnFrota', '#btnCompras', '#btnPat'] },
+    { id: 'financeiro', icone: '💰', nome: 'Financeiro', desc: 'Contas, faturas, contabilidade e fiscal', itens: ['#btnFin', '#btnFat', '#btnCtb', '#btnFis', '#btnOrc'] },
+    { id: 'pessoas', icone: '👥', nome: 'Pessoas', desc: 'RH, treinamento e tarefas', itens: ['#btnRh', '#btnQual', '#btnTask'] },
+    { id: 'gestao', icone: '🏛️', nome: 'Gestão', desc: 'Diretoria, aprovações, jurídico e controles', itens: ['#btnDir', '#btnAlc', '#btnJur', '#btnCmp', '#btnInt', '#btnLicenciados'] },
   ];
-  const CHAVE = 'zd_menu_modulo';
-  const rail = document.getElementById('rail');
-  if (!rail) return;
-  const brand = rail.querySelector('.rail-brand');
-  let anchor = brand;
-  const grupos = [];
+  const $ = (s, r = document) => r.querySelector(s);
+  const rail = $('#rail');
+  const host = $('#emptyState');
+  if (!rail || !host) return;
+  document.body.classList.add('modulos-centro');
 
-  for (const m of MODULOS) {
-    const itens = m.itens.map((s) => rail.querySelector(s)).filter(Boolean);
-    if (!itens.length) continue;
-    const wrap = document.createElement('div');
-    wrap.className = 'rail-mod';
-    wrap.dataset.mod = m.id;
-    const head = document.createElement('button');
-    head.type = 'button';
-    head.className = 'rail-btn rail-mod-btn';
-    head.title = `${m.nome}: mostrar ou esconder as opções deste módulo`;
-    head.setAttribute('aria-expanded', 'false');
-    head.innerHTML = `<span class="ri">${m.icone}</span><span class="rl">${m.nome} <span class="rail-caret" aria-hidden="true">▸</span></span><span class="rail-dot hidden" aria-label="há pendências"></span>`;
-    const box = document.createElement('div');
-    box.className = 'rail-mod-items';
-    box.id = `railMod-${m.id}`;
-    head.setAttribute('aria-controls', box.id);
-    for (const it of itens) box.appendChild(it);
-    wrap.append(head, box);
-    if (anchor) anchor.after(wrap); else rail.prepend(wrap);
-    anchor = wrap;
-    grupos.push({ m, wrap, head, box, itens });
-    head.addEventListener('click', () => abrir(wrap.classList.contains('open') ? null : m.id));
-  }
-
-  function abrir(id) {
-    for (const g of grupos) {
-      const on = g.m.id === id;
-      g.wrap.classList.toggle('open', on);
-      g.head.setAttribute('aria-expanded', on ? 'true' : 'false');
-    }
-    try { localStorage.setItem(CHAVE, id || ''); } catch { /* navegador sem armazenamento */ }
-    atualizar();
-  }
-
+  const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const textoDe = (el, sel) => (el.querySelector(sel)?.textContent || '').trim();
+  // "Frota: veículos, manutenções…" → "veículos, manutenções…"
+  const descricao = (el) => { const t = el.getAttribute('title') || ''; const i = t.indexOf(':'); return i > 0 ? t.slice(i + 1).trim() : ''; };
   const visivel = (el) => !el.classList.contains('hidden') && getComputedStyle(el).display !== 'none';
-  const temPendencia = (el) => [...el.querySelectorAll('.rc')].some((c) => !c.classList.contains('hidden') && c.textContent.trim() !== '' && c.textContent.trim() !== '0');
+  const contador = (el) => { const c = el.querySelector('.rc'); const n = c && !c.classList.contains('hidden') ? c.textContent.trim() : ''; return n && n !== '0' ? n : ''; };
 
+  // ------------------------------------------------------------ centro: cartões dos módulos
+  host.textContent = '';
+  host.classList.add('mod-host');
+  const painel = document.createElement('div');
+  painel.className = 'mod-painel';
+  painel.innerHTML = '<div class="mod-topo"><h1>Módulos</h1><p class="muted">Escolha o que quer abrir. As conversas ficam na lista à esquerda.</p></div><div class="mod-grade"></div>';
+  host.appendChild(painel);
+  const grade = $('.mod-grade', painel);
+  const atalhos = []; // { orig, tile, card }
+  const cards = [];
+  for (const m of MODULOS) {
+    const card = document.createElement('section');
+    card.className = 'mod-card';
+    card.dataset.mod = m.id;
+    card.innerHTML = `<header><span class="mod-ic">${m.icone}</span><div><h2>${esc(m.nome)}</h2><small>${esc(m.desc)}</small></div></header><div class="mod-itens"></div>`;
+    const lista = $('.mod-itens', card);
+    for (const sel of m.itens) {
+      const orig = $(sel, rail);
+      if (!orig) continue;
+      const tile = document.createElement('button');
+      tile.type = 'button';
+      tile.className = 'mod-item';
+      tile.innerHTML = `<span class="mi-ic">${esc(textoDe(orig, '.ri'))}</span><span class="mi-tx"><b>${esc(textoDe(orig, '.rl'))}</b><small>${esc(descricao(orig))}</small></span><span class="mi-n hidden"></span>`;
+      tile.addEventListener('click', () => orig.click());
+      lista.appendChild(tile);
+      atalhos.push({ orig, tile, card });
+    }
+    grade.appendChild(card);
+    cards.push(card);
+  }
+
+  // ------------------------------------------------------------ lateral: filtros do chat em cima da lista
+  const tabs = $('#tabs', rail);
+  const side = $('.sidebar .side-head');
+  const filtros = document.createElement('div');
+  filtros.className = 'chat-filtros';
+  filtros.setAttribute('role', 'tablist');
+  const filtroAtalhos = [];
+  if (tabs && side) {
+    for (const orig of tabs.querySelectorAll('.rail-btn')) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chat-filtro';
+      b.title = orig.getAttribute('title') || '';
+      b.innerHTML = `${esc(textoDe(orig, '.rl'))}<span class="cf-n hidden"></span>`;
+      b.addEventListener('click', () => orig.click());
+      filtros.appendChild(b);
+      filtroAtalhos.push({ orig, b });
+    }
+    side.after(filtros);
+  }
+
+  // ------------------------------------------------------------ barra de cima: 🏠 Módulos e ⚙️ Ajustes
+  const tbRight = $('#topbar .tb-right');
+  if (tbRight) {
+    const home = document.createElement('button');
+    home.type = 'button';
+    home.className = 'tb-pill desk-only';
+    home.id = 'tbModulos';
+    home.title = 'Voltar para os módulos (fecha a conversa aberta, sem finalizar)';
+    home.innerHTML = '🏠 <span class="tb-txt">Módulos</span>';
+    home.addEventListener('click', () => {
+      document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+      $('#btnBack')?.click();
+      $('#convView')?.classList.add('hidden');
+      host.classList.remove('hidden');
+    });
+    tbRight.prepend(home);
+    const adm = $('#btnAdmin', rail);
+    if (adm) {
+      const cfg = document.createElement('button');
+      cfg.type = 'button';
+      cfg.className = 'tb-icon desk-only';
+      cfg.title = 'Ajustes (configurações)';
+      cfg.textContent = '⚙️';
+      cfg.addEventListener('click', () => adm.click());
+      $('#tbMe')?.before(cfg);
+    }
+  }
+
+  // ------------------------------------------------------------ espelha visibilidade, contadores e filtro ativo
   let agendado = false;
   function atualizar() {
     agendado = false;
-    for (const g of grupos) {
-      const algum = g.itens.some((it) => (it.id === 'tabs' ? [...it.children].some(visivel) : visivel(it)));
-      g.wrap.classList.toggle('hidden', !algum);
-      g.head.querySelector('.rail-dot').classList.toggle('hidden', g.wrap.classList.contains('open') || !g.itens.some(temPendencia));
+    for (const a of atalhos) {
+      a.tile.classList.toggle('hidden', !visivel(a.orig));
+      const n = contador(a.orig);
+      const el = $('.mi-n', a.tile);
+      el.textContent = n;
+      el.classList.toggle('hidden', !n);
+    }
+    for (const c of cards) c.classList.toggle('hidden', ![...c.querySelectorAll('.mod-item')].some((t) => !t.classList.contains('hidden')));
+    for (const f of filtroAtalhos) {
+      f.b.classList.toggle('hidden', !visivel(f.orig));
+      f.b.classList.toggle('active', f.orig.classList.contains('active'));
+      f.b.setAttribute('aria-selected', f.orig.classList.contains('active') ? 'true' : 'false');
+      const n = contador(f.orig);
+      const el = $('.cf-n', f.b);
+      el.textContent = n;
+      el.classList.toggle('hidden', !n);
     }
   }
   const agendar = () => { if (!agendado) { agendado = true; requestAnimationFrame(atualizar); } };
-
-  // Permissões e contadores mudam depois do carregamento (classe hidden, texto do contador): acompanha.
   new MutationObserver(agendar).observe(rail, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true, characterData: true });
   new MutationObserver(agendar).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-
-  // Clique num botão de dentro: o módulo dele fica aberto.
-  rail.addEventListener('click', (ev) => {
-    const b = ev.target.closest('.rail-mod-items .rail-btn');
-    if (!b) return;
-    const w = b.closest('.rail-mod');
-    if (w && !w.classList.contains('open')) abrir(w.dataset.mod);
-  });
-
-  let inicial = 'atendimento';
-  try { const s = localStorage.getItem(CHAVE); if (s !== null) inicial = s; } catch { /* idem */ }
-  abrir(grupos.some((g) => g.m.id === inicial) ? inicial : (inicial === '' ? null : 'atendimento'));
+  atualizar();
 })();
