@@ -30,7 +30,8 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | SAL ACCOUNTING + TAX | 097 | concluída e integrada (19/12): corrige receita em dobro dos acordos, depreciação até a venda, baixa com ganho/perda, lote mensal, retenções, obrigações |
 | SAL MARKETING | 098 | concluída e integrada (19/12): consentimento, envios por segmento, indicação, NPS automático, cupom pela alçada, ROI, calendário |
 | SAL GOVERNANCE | 099 | concluída e integrada (19/12): minhas decisões, SLA, atas, 5W2H, obrigações societárias, canal de ética |
-| SAL CONNECT eventos + DOCS/BI (rodada 2) | 106 | em execução: eventos de webhook nos módulos, aviso de vencimento, XLSX no e-mail |
+| SAL CONNECT eventos + DOCS/BI (rodada 2) | 106 | concluída e integrada (19/12): eventos de negócio, aviso de vencimento, busca com licenciamento/qualidade, XLSX no e-mail, PNCP na central |
+| SAL BI + CORE (rodada 2) | 108 | em execução: BI por unidade, horas úteis, presença por empresa, DRE por unidade |
 | SAL CONNECT + atendimento | 100 | concluída e integrada (19/12): SLA e distribuição por fila, motivos, relatório, webhooks de saída |
 | SAL PEOPLE (rodada 2) | 104 | em execução: avaliação, escalas, férias coletivas, fechamento com trava, ASO |
 | SAL SECURITY (rodada 2) | 105 | concluída e integrada (19/12): senha atual, tempo real derrubado, usuários isolados por empresa (corrigiu 2 falhas de isolamento), portabilidade e comunicação LGPD |

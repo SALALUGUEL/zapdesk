@@ -363,8 +363,8 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | SAL DOCS | Vencimentos unificados | ✅ | expiringAll |
 | SAL DOCS | Modelos com campos gerando PDF | ✅ | src/ged/pdf.js |
 | SAL DOCS | Retenção ligada ao Compliance (só relata) | ✅ | retentionReport |
-| SAL DOCS | Aviso automático de vencimento | ⬜ | — |
-| SAL DOCS | Licenciamento e Qualidade na busca única | ⬜ | — |
+| SAL DOCS | Aviso automático de vencimento (tarefa ao responsável, desligado por padrão) | ✅ | src/ged/avisos.js (106); test/docs-bi-rodada2.test.js |
+| SAL DOCS | Licenciamento e certificados da Qualidade na busca única e nos vencimentos | ✅ | src/ged/indice.js (106) |
 | SAL DOCS | Assinatura eletrônica | ⛔ | fornecedor/credencial |
 | SAL DOCS | Certidões automáticas nos órgãos | ⛔ | integração externa |
 | SAL DOCS | OCR e busca no conteúdo | ⛔ | serviço de OCR |
@@ -388,7 +388,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | BI | Construtor de relatório salvo e compartilhável | ✅ | bi_saved_reports |
 | BI | Envio agendado só para pessoas autorizadas | 🟡 | envio real depende do SMTP/WhatsApp de produção |
 | BI | Filtro por unidade em comercial e faturamento | ⬜ | — |
-| BI | XLSX anexo ao e-mail agendado | ⬜ | — |
+| BI | XLSX anexo ao e-mail agendado | ✅ | src/bi.js channels.xlsx, mailer attachments (106) |
 | BI | Benchmark contra o mercado | ⛔ | fonte externa |
 | BI | Painéis em Power BI/Looker | ⛔ | decisão e credenciais |
 | Estoque | Inventário por local (contagem às cegas opcional) com ajuste só na aprovação humana e segregação de funções | ✅ | src/suprimentos.js (094); test/supply-inventario.test.js |
@@ -439,7 +439,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Atendimento | Etiquetas por equipe | ⬜ | — |
 | Atendimento | Instagram e Messenger | ⛔ | conta Meta |
 | SAL CONNECT | Webhooks de saída (HMAC, fila, reenvio, segredo cifrado) | ✅ | src/webhooks-saida.js (100); test/connect-webhooks.test.js; docs/WEBHOOKS.md |
-| SAL CONNECT | Catálogo de eventos para integrações | 🟡 | 6 eventos do atendimento; reserva/contrato/fatura/devolução a publicar |
+| SAL CONNECT | Eventos de negócio nos webhooks (reserva criada/aprovada, contrato emitido, fatura emitida/paga, cobrança paga, veículo devolvido) | ✅ | src/core/eventos.js (106); test/connect-eventos.test.js |
 | Marketing | Consentimento LGPD com histórico e evidência; SAIR revoga sozinho | ✅ | src/marketing-crescimento.js (098); test/marketing-crescimento.test.js; Playwright |
 | Marketing | Envio de campanha por segmento só para quem autorizou, com as travas do motor de Disparos | ✅ | createSend → broadcasts (require_consent) |
 | Marketing | Programa de indicação com benefício aprovado pela alçada | ✅ | mkt_referrals; vem desligado |
@@ -488,3 +488,6 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Compliance | Retenção: categoria "Documentos da empresa (SAL DOCS)" | ✅ | RETENTION_CATEGORIES.documentos_empresa (105) |
 | SAL Core | Presença (online/ausente) separada por empresa | ⬜ | — |
 | SAL Security | Comunicação automática aos operadores e portabilidade direta a outro fornecedor | ⛔ | integração com destinatários / ANPD |
+| SAL CONNECT | Eventos contrato.aceito, reserva.cancelada, veiculo.retirado, multa.registrada | ⬜ | — |
+| BI | Anexo no WhatsApp agendado | ⬜ | só texto |
+| Integrações | PNCP na Central de integrações | ✅ | src/integracoes.js (106) |
