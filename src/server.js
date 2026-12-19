@@ -105,7 +105,7 @@ import { diretoriaRouter } from './diretoria.js';
 import { biRouter } from './bi.js'; // 091: SAL BI (indicadores de locadora, metas, relatórios salvos e envio agendado)
 import { licenciamentoRouter } from './licenciamento.js';
 import { licRoyaltiesRouter } from './licenciamento-royalties.js'; // 119: relatório mensal do que seria devido
-import { licRegrasRouter, guardaLicenciado } from './licenciamento-regras.js'; // 126: limites do plano, exclusividade territorial e módulos fora do plano (opções desligadas)
+import { licRegrasRouter, guardaLicenciado, limiteUnitario } from './licenciamento-regras.js'; // 126: limites do plano, exclusividade territorial e módulos fora do plano (opções desligadas)
 import { integracoesRouter, setProbe as setIntegrationProbe, logIntegration } from './integracoes.js';
 import { pagamentosRouter, pagamentosWebhookRouter } from './pagamentos/index.js'; // 077
 import { rentRouter } from './rent/routes.js'; // 086: SAL RENT (Comercial › 🗓️ Locações)
@@ -1388,6 +1388,11 @@ app.patch('/api/users/:id', auth, (req, res) => {
   if (password) { try { seg.validatePassword(password, { username: db.prepare('SELECT username FROM users WHERE id = ?').get(id)?.username, companyId: companyOf(req.user) }); } catch (e) { return res.status(400).json({ error: e.message, code: e.code }); } } // 093
   // 105: trocar a PRÓPRIA senha exige a senha atual (o administrador trocando a de outra pessoa não precisa)
   if (password && isSelf) { const chk = seg.checkCurrentPassword(req.user, req.body?.current_password, bcrypt); if (!chk.ok) return res.status(chk.status).json({ error: chk.error, code: chk.code }); }
+  if (active && req.user.role === 'admin' && !isSelf && db.prepare('SELECT active FROM users WHERE id = ?').pluck().get(id) === 0) { // 127: reativar conta no limite de usuários do plano do licenciado (empresa 1 e não licenciadas: nada muda)
+    const lic = limiteUnitario(db.prepare('SELECT COALESCE(company_id, 1) FROM users WHERE id = ?').pluck().get(id), req.user, 'users', 'PATCH /api/users/:id');
+    if (lic?.status) return res.status(lic.status).json({ error: lic.error, code: lic.code });
+    if (lic?.aviso) res.set('X-Licenciamento-Aviso', encodeURIComponent(lic.aviso));
+  }
   if (name) db.prepare('UPDATE users SET name = ? WHERE id = ?').run(String(name).trim(), id);
   if (phone !== undefined) {
     const ph = normPhone(phone);

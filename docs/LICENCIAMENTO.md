@@ -83,7 +83,11 @@ O portão (`guardaLicenciado`) roda dentro de `auth()` (`src/server.js`). Para a
 - **Só avisar:** o cadastro segue; a resposta leva o cabeçalho `X-Licenciamento-Aviso` (a tela mostra o aviso) e fica no audit da matriz (`licenciamento.limite_aviso`).
 - **Bloquear:** 403 `LIMITE_DO_PLANO` com "Limite do plano atingido: X de Y …; peça à SAL a troca de plano ou uma exceção" (audit `licenciamento.limite_bloqueado`).
 - **Exceção:** o **administrador da SAL** (matriz, papel administrador ou superadmin, com "Licenciamento: gerenciar") libera N cadastros a mais de um recurso, com **motivo obrigatório** e validade opcional. Revogar também exige motivo. Fica no histórico do licenciado e no audit (`licenciamento.excecao_limite`, `licenciamento.excecao_revogada`). Limite efetivo = plano + exceções vigentes.
-- Fora do portão (seguem só no aviso dos indicadores): reativar um usuário inativo, a migração de dados (`/api/migracao`) e carros acima do limite criados numa mesma importação que começou abaixo dele.
+- **Desde a 127** o mesmo limite vale também fora das rotas de criação (`limiteDoPlano`, `limiteUnitario`, `mensagemLimiteLote` e `auditLimiteLote` em `src/licenciamento-regras.js`; testes `test/lic-limites-lote.test.js`):
+  - **Reativar um usuário inativo** (`PATCH /api/users/:id` com `active: true`): no limite, "bloquear" recusa com 403 `LIMITE_DO_PLANO` antes de gravar qualquer campo do pedido; "só avisar" reativa com o cabeçalho de aviso. Conta a empresa do usuário reativado.
+  - **Planilha da frota** (`POST /api/frota/importar`): cada carro que passa a operar (novo, ou vendido/inativo que volta a operar) é contado **linha a linha**. "Bloquear": cadastra só o que cabe; o resto fica de fora (a placa aparece em "Placas não reconhecidas" com "(limite do plano)"; carro vendido que voltaria a operar fica como estava) e o resultado diz quantos ficaram de fora. "Só avisar": cadastra tudo e avisa. A simulação mostra o mesmo texto, sem audit. Quando já está no limite, o portão da 126 continua recusando a importação inteira no modo "bloquear".
+  - **Migração de dados** (`/api/migracao`, lote de veículos): na simulação e na importação, a linha que passa do limite é **recusada** ("limite do plano: N carros") no modo "bloquear" ou entra **com aviso** no "só avisar"; o resumo do lote leva o texto (`summary.limite_plano`).
+  - Exceções vigentes contam (limite efetivo = plano + exceções). Audit na matriz: `licenciamento.limite_bloqueado` / `licenciamento.limite_aviso` com `lote: true`. Empresa principal, empresas que não são de licenciado e plano sem limite do recurso: nada muda.
 
 ### 2. Exclusividade territorial
 
@@ -96,7 +100,8 @@ O portão (`guardaLicenciado`) roda dentro de `auth()` (`src/server.js`). Para a
 - Opção **global** da matriz, **desligada**: "Bloquear os módulos fora do plano para a equipe dos licenciados".
 - Ligada, quem é da empresa licenciada recebe 403 `MODULO_FORA_DO_PLANO` ("O módulo … não está no plano do seu licenciamento") nas rotas dos módulos que o plano não inclui (`moduleAllowed`). Mapa rota → módulo em `ROTAS_MODULO` (ex.: `/api/rh` → RH, `/api/financeiro`, `/api/cobranca`, `/api/pagamentos` → Financeiro, `/api/lion/reservations`, `/api/rent` → Comercial). Em "Empresas do grupo e unidades" só as alterações são barradas (as outras telas leem as unidades).
 - **Nunca** afeta a empresa principal, as empresas que não são de licenciado, a equipe da matriz trabalhando na empresa do licenciado (empresa de origem = 1) nem o atendimento (que já é só da empresa principal, 111). Rotas gerais (login, `/api/me`, e-mail, avisos) nunca são barradas.
-- `GET /meu-plano` (qualquer usuário logado): diz se a empresa ativa é de licenciado, os módulos do plano, se o bloqueio está ligado e o uso × limite. Esconder os botões dos módulos fora do plano na tela do licenciado ainda não foi feito (o servidor já recusa).
+- `GET /meu-plano` (qualquer usuário logado): diz se a empresa ativa é de licenciado, os módulos do plano, se o bloqueio está ligado (`bloqueio_modulos`), se a tela deve esconder os módulos (`esconder_modulos`: opção ligada **e** pessoa da equipe do licenciado, a mesma regra do portão) e o uso × limite.
+- **Tela (127):** com `esconder_modulos`, o painel de módulos (`public/menu-modulos.js`, computador e celular) esconde os cartões dos módulos fora do plano (Comercial, Clientes, Solicitações, Frota, Licitações, Financeiro, Faturamento, Compras, RH, Jurídico, Contabilidade, Fiscal, Orçamento e BI, Compliance, Integrações, Qualidade, Tarefas, conforme o mapa `PLANO_BTN`, com as mesmas chaves de `ROTAS_MODULO`). O plano é lido uma vez, depois do login. Opção desligada, empresa principal ou equipe da matriz: nada muda.
 
 ## Permissões
 
@@ -116,6 +121,6 @@ As duas estão em `HUMAN_ONLY` e valem **só na matriz** (empresa 1) ou para o s
 - **Modelo comercial (P-22):** planos reais, valores, royalties e a base de cálculo, território e exclusividade, contrato padrão. Dono e jurídico.
 - **WhatsApp do licenciado:** o login já existe (migração 111), mas sem atendimento: falta decidir se cada licenciado terá número próprio (outra conexão por empresa e `company_id` nas conversas de `src/db.js`).
 - **Ligar as regras da 126** (limite por plano, exclusividade, módulos): decisão do dono no P-22; o sistema já está pronto e desligado.
-- Esconder na tela do licenciado os botões dos módulos fora do plano (hoje só o servidor recusa).
+- Abas internas de módulos fora do plano (ex.: Manutenção, Sinistros e Logística dentro da Frota; Contratos dentro do Comercial) continuam aparecendo na tela; o servidor recusa ao abrir (`MODULO_FORA_DO_PLANO`).
 - **Marketplace** (vitrine pública de licenciados/franquias): fora do escopo desta missão.
 - Cartão no Painel do gestor e aviso de contrato de licenciado vencendo.

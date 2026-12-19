@@ -462,7 +462,9 @@ function excelDate(v) {
 }
 
 /** Lê a planilha de veículos exportada do sistema (colunas pelo título) e cadastra/completa por placa. */
-export function importVehicles(companyId, actor, buf, { dryRun = false } = {}) {
+// 127: limite = limiteDoPlano(empresa, 'vehicles') de src/licenciamento-regras.js (null = sem limite: nada muda). Conta cada carro
+// que passa a operar (novo, ou vendido/inativo que volta) para não passar do limite no meio da planilha.
+export function importVehicles(companyId, actor, buf, { dryRun = false, limite = null } = {}) {
   const rows = readXlsx(buf);
   let start = -1, map = {};
   for (let i = 0; i < Math.min(rows.length, 15); i++) {
@@ -473,6 +475,9 @@ export function importVehicles(companyId, actor, buf, { dryRun = false } = {}) {
   }
   if (start < 0) throw fail('PLANILHA_SEM_PLACA', 'Não achei a coluna "Placa" na planilha. Exporte a listagem de veículos em Excel (.xlsx) com o título das colunas na primeira linha.');
   const res = { lidas: 0, novos: 0, atualizados: 0, sem_placa: 0, ignorados: [], colunas: Object.keys(map) };
+  const lim = { livres: limite ? limite.livres : Infinity, acima: 0, recusados: 0 }; // 127
+  const conta = (status) => !['vendido', 'inativo'].includes(status); // mesma regra de usage() do licenciamento
+  const cabe = () => { if (lim.livres > 0) { lim.livres -= 1; return true; } if (limite?.mode === 'bloquear') { lim.recusados += 1; return false; } lim.acima += 1; return true; };
   const t = now();
   const run = db.transaction(() => {
     for (const r of rows.slice(start)) {
@@ -492,6 +497,7 @@ export function importVehicles(companyId, actor, buf, { dryRun = false } = {}) {
       };
       const cur = db.prepare('SELECT * FROM fleet_vehicles WHERE company_id = ? AND plate = ?').get(companyId, plate);
       if (!cur) {
+        if (limite && conta(data.status || 'disponivel') && !cabe()) { if (res.ignorados.length < 20) res.ignorados.push(`${plate} (limite do plano)`); continue; } // 127
         res.novos += 1;
         if (dryRun) continue;
         db.prepare(`INSERT INTO fleet_vehicles (company_id, plate, brand, model, version, year, color, renavam, chassis, category, unit, km, km_at, status, ipva_due, licensing_due, notes, created_at, updated_at)
@@ -503,6 +509,7 @@ export function importVehicles(companyId, actor, buf, { dryRun = false } = {}) {
         for (const k of ['brand', 'model', 'version', 'year', 'color', 'renavam', 'chassis', 'category', 'unit', 'ipva_due', 'licensing_due']) if (data[k] != null && (cur[k] == null || cur[k] === '')) set[k] = data[k];
         if (data.km != null && (cur.km == null || data.km > cur.km)) { set.km = data.km; set.km_at = t; }
         if (data.status && data.status !== cur.status && !(cur.status === 'manutencao' && data.status === 'disponivel')) set.status = data.status;
+        if (limite && set.status && !conta(cur.status) && conta(set.status) && !cabe()) delete set.status; // 127: carro que voltaria a operar acima do limite fica como estava
         if (!Object.keys(set).length) continue;
         res.atualizados += 1;
         if (dryRun) continue;
@@ -511,6 +518,7 @@ export function importVehicles(companyId, actor, buf, { dryRun = false } = {}) {
     }
   });
   run();
+  if (limite && (lim.acima || lim.recusados)) Object.assign(res, { limite_acima: lim.acima, limite_recusados: lim.recusados }); // 127 (a rota monta o aviso)
   if (!dryRun) audit(companyId, { type: 'user', id: actor?.user?.id }, 'frota.importacao', 'fleet_vehicle', null, { novos: res.novos, atualizados: res.atualizados });
   return res;
 }

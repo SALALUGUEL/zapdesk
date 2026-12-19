@@ -98,7 +98,7 @@
       ${editable ? `<p class="rep-filters"><label>Salvar este mapeamento como <input name="save_as" maxlength="80" placeholder="opcional, ex.: clientes sistema antigo"></label> <button class="btn">Salvar mapeamento</button></p>` : ''}</form>
       <h4 class="dash-h">2. Simulação (obrigatória — nada é gravado)</h4>
       ${editable ? '<p><button class="btn" type="button" id="migSim">▶️ Simular</button></p>' : ''}
-      ${s ? `<p>Linhas: <b>${s.linhas}</b> · ✅ ${b.status === 'importado' ? 'importadas' : 'importaria'}: <b>${s.importaria}</b> · ❌ recusadas: <b>${s.recusada}</b> · ♻️ duplicadas: <b>${s.duplicada}</b>${s.avisos ? ` · ⚠️ com aviso: ${s.avisos}` : ''}${s.soma_cents ? ` · soma dos valores: <b>${money(s.soma_cents)}</b>` : ''}</p>
+      ${s ? `<p>Linhas: <b>${s.linhas}</b> · ✅ ${b.status === 'importado' ? 'importadas' : 'importaria'}: <b>${s.importaria}</b> · ❌ recusadas: <b>${s.recusada}</b> · ♻️ duplicadas: <b>${s.duplicada}</b>${s.avisos ? ` · ⚠️ com aviso: ${s.avisos}` : ''}${s.soma_cents ? ` · soma dos valores: <b>${money(s.soma_cents)}</b>` : ''}</p>${s.limite_plano ? `<p class="pt-late">${esc(s.limite_plano)}</p>` : ''}
         <p class="rep-filters"><label>Mostrar <select id="migFilt"><option value="">todas</option><option value="importaria">importaria</option><option value="importada">importadas</option><option value="recusada">recusadas</option><option value="duplicada">duplicadas</option></select></label>
         <a class="btn small" href="/api/migracao/lotes/${b.id}/relatorio.csv" target="_blank" rel="noopener">⬇️ Relatório por linha (CSV)</a></p>
         <div class="table-wrap"><table class="table com-table" id="migLines"></table></div>` : '<p class="muted">Ainda não simulado.</p>'}

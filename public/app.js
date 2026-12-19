@@ -5051,7 +5051,7 @@ $('#frImportForm').addEventListener('submit', async (e) => {
     const r = await api('/api/frota/importar', { method: 'POST', body: fd });
     $('#frImportRes').innerHTML = `<div class="kpis">${dashKpi('Linhas lidas', r.lidas)}${dashKpi(dry ? 'Seriam cadastrados' : 'Cadastrados', r.novos)}${dashKpi(dry ? 'Seriam completados' : 'Completados', r.atualizados)}${dashKpi('Sem placa válida', r.sem_placa, '', r.sem_placa ? 'alert' : '')}</div>
       <p class="muted small-note">Colunas reconhecidas: ${esc(r.colunas.join(', '))}.${r.ignorados.length ? ` Placas não reconhecidas: ${esc(r.ignorados.join(', '))}.` : ''}</p>
-      ${dry ? '<p>Se estiver certo, clique em <b>📤 Importar</b>.</p>' : '<p>✅ Importação concluída.</p>'}`;
+      ${r.limite_plano ? `<p class="pt-late">${esc(r.limite_plano)}</p>` : ''}${dry ? '<p>Se estiver certo, clique em <b>📤 Importar</b>.</p>' : '<p>✅ Importação concluída.</p>'}`; // 127: limite do plano do licenciado
     if (!dry) refreshFrotaBadge();
   } catch (err) { $('#frImportRes').innerHTML = `<p class="pt-late">${esc(err.message)}</p>`; }
 });

@@ -16,6 +16,7 @@ import { garantiaRouter } from './garantia.js'; // 101: garantia de peças/servi
 import './combustivel.js'; // M12: migração 054 (tanque, abastecimentos, pedágios, logística)
 import { staffCreateRequest } from '../portal/store.js';
 import { db } from '../db.js';
+import { limiteDoPlano, mensagemLimiteLote, auditLimiteLote } from '../licenciamento-regras.js'; // 127: limite do plano dentro da mesma planilha
 import { unitScope, scopeGuard, denyRestricted, keepInScope, visibleVehicleIds, vehicleIdByPlate, vehicleInScope, outOfScope } from '../core/escopo.js';
 
 // ---------------------------------------------------------------------------
@@ -97,9 +98,17 @@ export function frotaRouter({ auth, inspectionSender = null }) {
   r.use('/caucao', caucaoRouter({ auth })); // 085: permissões e escopo de unidade conferidos no próprio módulo
   r.get('/agenda', auth, ver, wrap((req) => { const a = f.agenda(cid(req), { from: req.query.from, days: req.query.days }); return { ...a, items: keepInScope(cid(req), scope(req), a.items) }; }));
   // a planilha mexe na frota inteira: restrito não importa
-  r.post('/importar', auth, editar, denyRestricted(auth, 'Funcionário restrito às suas unidades não importa a planilha da frota inteira'), upload.single('file'), wrap((req) => {
+  r.post('/importar', auth, editar, denyRestricted(auth, 'Funcionário restrito às suas unidades não importa a planilha da frota inteira'), upload.single('file'), wrap((req, res) => {
     if (!req.file) throw Object.assign(new Error('Envie a planilha (.xlsx)'), { code: 'SEM_ARQUIVO' });
-    return f.importVehicles(cid(req), actor(req), req.file.buffer, { dryRun: req.body?.dry_run === '1' });
+    const dry = req.body?.dry_run === '1';
+    const limite = limiteDoPlano(cid(req), 'vehicles'); // 127: null na empresa 1, nas não licenciadas e sem limite no plano (nada muda)
+    const out = f.importVehicles(cid(req), actor(req), req.file.buffer, { dryRun: dry, limite });
+    const msg = mensagemLimiteLote(limite, { acima: out.limite_acima, recusados: out.limite_recusados });
+    if (msg) {
+      out.limite_plano = msg;
+      if (!dry) { auditLimiteLote(limite, req.user, { rota: 'POST /api/frota/importar', acima: out.limite_acima, recusados: out.limite_recusados }); res.set('X-Licenciamento-Aviso', encodeURIComponent(msg)); }
+    }
+    return out;
   }));
   // ---- vistoria com fotos (docs/VISTORIA.md)
   r.get('/vistoria/meta', auth, ver, wrap((req) => ({ kinds: vi.KINDS, items: vi.activeItems(cid(req)), checklist: vi.checklistOf(cid(req)).items.filter((i) => i.active), item_status: vi.ITEM_STATUS, positions: vi.POSITIONS, fuel: vi.FUEL, max_photos: vi.MAX_PHOTOS }))); // 101: itens = checklist da empresa
