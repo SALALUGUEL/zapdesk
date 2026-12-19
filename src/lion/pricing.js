@@ -26,7 +26,7 @@ export const MAX_DISCOUNT_PCT = 62;
 export const MAX_DAYS = 365;
 
 export class PricingError extends Error {
-  constructor(code, msg) { super(msg); this.code = code; this.status = 400; }
+  constructor(code, msg) { super(msg); this.code = code; this.status = code === 'NAO_ENCONTRADO' ? 404 : 400; } // 122: categoria/veículo/proteção inexistente ou de outra empresa = 404
 }
 
 /** Desconto progressivo em % inteiro: 1 dia 0%, 2 dias 2%, ... até 62%. */

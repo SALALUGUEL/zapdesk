@@ -70,3 +70,7 @@ export function isoDate(v) {
 export class ValidationError extends Error {
   constructor(code, msg) { super(msg); this.code = code; this.status = 400; }
 }
+/** 122: registro inexistente ou de outra empresa — a rota responde 404 (não 400). Continua sendo um ValidationError. */
+export class NotFoundError extends ValidationError {
+  constructor(code = 'NAO_ENCONTRADO', msg = 'Não encontrado') { super(code, msg); this.status = 404; }
+}

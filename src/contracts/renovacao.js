@@ -16,7 +16,7 @@ import { db } from '../db.js';
 import { migration, hasColumn } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { requirePerm, PermissionError } from '../core/permissions.js';
-import { ValidationError } from '../core/validate.js';
+import { ValidationError, NotFoundError } from '../core/validate.js';
 import { createRequest, STATUS as RESV_STATUS } from '../lion/reservations.js';
 
 migration('044_contratos_renovacao', (d) => {
@@ -92,7 +92,7 @@ export function renewContract(companyId, actor, contractId, ajuste = {}) {
   if (actor?.type !== 'user') throw new PermissionError('Somente um funcionário pode preparar a renovação de um contrato.');
   requirePerm(actor, 'reservas.criar');
   const k = db.prepare('SELECT * FROM contracts WHERE id = ? AND company_id = ?').get(Number(contractId), companyId);
-  if (!k) throw new ValidationError('NAO_ENCONTRADO', 'Contrato não encontrado');
+  if (!k) throw new NotFoundError('NAO_ENCONTRADO', 'Contrato não encontrado');
   if (!['aceito', 'assinado'].includes(k.status)) throw new ValidationError('NAO_RENOVAVEL', 'Só dá para renovar contrato aceito ou assinado');
   const later = db.prepare("SELECT number FROM contracts WHERE company_id = ? AND base_number = ? AND status != 'cancelado' AND renewal_seq > ? ORDER BY renewal_seq DESC LIMIT 1")
     .get(companyId, k.base_number || k.number, k.renewal_seq || 1);
@@ -100,7 +100,7 @@ export function renewContract(companyId, actor, contractId, ajuste = {}) {
   const ja = renewalReservation(companyId, k.id);
   if (ja) throw Object.assign(new ValidationError('RENOVACAO_EXISTE', `Já existe o pedido de renovação ${ja.code} para este contrato.`), { reservation_id: ja.id });
   const prev = db.prepare('SELECT * FROM reservation_requests WHERE id = ? AND company_id = ?').get(k.reservation_id, companyId);
-  if (!prev) throw new ValidationError('NAO_ENCONTRADO', 'Reserva do contrato não encontrada');
+  if (!prev) throw new NotFoundError('NAO_ENCONTRADO', 'Reserva do contrato não encontrada');
   // o que foi pedido na versão que virou contrato
   const ver = db.prepare('SELECT input_json FROM reservation_versions WHERE request_id = ? AND version = ?').get(prev.id, k.reservation_version);
   const input = parseJson(ver?.input_json || prev.input_json);

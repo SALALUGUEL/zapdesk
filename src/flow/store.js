@@ -1,7 +1,7 @@
 import { db, getSetting } from '../db.js';
 import { migration, hasColumn } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
-import { ValidationError } from '../core/validate.js';
+import { ValidationError, NotFoundError } from '../core/validate.js';
 import { validateFlow, NODE_TYPES } from './engine.js';
 
 // ---------------------------------------------------------------------------
@@ -189,7 +189,7 @@ export function listVersions(companyId, channel) {
 export function restoreVersion(companyId, actor, channel, versionId) {
   const f = getFlow(companyId, channel);
   const v = db.prepare('SELECT * FROM bot_flow_versions WHERE id = ? AND flow_id = ?').get(Number(versionId), f.id);
-  if (!v) throw new ValidationError('NAO_ENCONTRADO', 'Versão não encontrada');
+  if (!v) throw new NotFoundError('NAO_ENCONTRADO', 'Versão não encontrada');
   db.prepare('UPDATE bot_flows SET draft_json = ?, updated_by = ?, updated_at = ? WHERE id = ?').run(v.json, actor.user.id, now(), f.id);
   return getFlow(companyId, channel);
 }

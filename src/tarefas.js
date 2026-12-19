@@ -7,7 +7,7 @@ import { db, DATA_DIR } from './db.js';
 import { encrypt, decrypt, sniffMime } from './crm/documents.js';
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
-import { ValidationError } from './core/validate.js';
+import { ValidationError, NotFoundError } from './core/validate.js';
 import { PermissionError } from './core/permissions.js';
 
 // ---------------------------------------------------------------------------
@@ -175,7 +175,7 @@ function clean(companyId, b, partial = false) {
 function row(companyId, u, id) {
   const v = visibility(u);
   const t = db.prepare(`SELECT t.* FROM tasks t WHERE t.id = ? AND t.company_id = ? AND ${v.sql}`).get(Number(id), companyId, ...v.args);
-  if (!t) throw new ValidationError('NAO_ENCONTRADO', 'Tarefa não encontrada');
+  if (!t) throw new NotFoundError('NAO_ENCONTRADO', 'Tarefa não encontrada');
   return t;
 }
 const canEdit = (u, t) => isAdmin(u) || t.created_by === u.id || t.assignee_id === u.id || (t.department_id && deptsOf(u.id).includes(t.department_id));
@@ -292,9 +292,9 @@ export function readTaskFile(companyId, actor, id, fileId) {
   const u = human(actor);
   const t = row(companyId, u, id);
   const f = db.prepare('SELECT * FROM task_files WHERE id = ? AND task_id = ?').get(Number(fileId), t.id);
-  if (!f) throw new ValidationError('NAO_ENCONTRADO', 'Anexo não encontrado');
+  if (!f) throw new NotFoundError('NAO_ENCONTRADO', 'Anexo não encontrado');
   const full = path.join(DIR, path.basename(f.file));
-  if (!fs.existsSync(full)) throw new ValidationError('NAO_ENCONTRADO', 'Arquivo não encontrado');
+  if (!fs.existsSync(full)) throw new NotFoundError('NAO_ENCONTRADO', 'Arquivo não encontrado');
   return { buffer: decrypt(fs.readFileSync(full), `tarefas:${f.file}`), name: f.name, mime: f.mime };
 }
 
@@ -318,7 +318,7 @@ export function addCheckItem(companyId, actor, id, text) {
 export function toggleCheckItem(companyId, actor, id, itemId, done) {
   const { u, t } = editable(companyId, actor, id);
   const it = db.prepare('SELECT * FROM task_checklist WHERE id = ? AND task_id = ?').get(Number(itemId), t.id);
-  if (!it) throw new ValidationError('NAO_ENCONTRADO', 'Item não encontrado');
+  if (!it) throw new NotFoundError('NAO_ENCONTRADO', 'Item não encontrado');
   const on = done === true || done === 1 || done === '1' || done === 'true';
   db.prepare('UPDATE task_checklist SET done = ?, done_by = ?, done_at = ? WHERE id = ?').run(on ? 1 : 0, on ? u.id : null, on ? now() : null, it.id);
   log(t.id, u.id, `${on ? '☑' : '☐'} ${it.text}`);
@@ -328,7 +328,7 @@ export function toggleCheckItem(companyId, actor, id, itemId, done) {
 export function removeCheckItem(companyId, actor, id, itemId) {
   const { u, t } = editable(companyId, actor, id);
   const it = db.prepare('SELECT * FROM task_checklist WHERE id = ? AND task_id = ?').get(Number(itemId), t.id);
-  if (!it) throw new ValidationError('NAO_ENCONTRADO', 'Item não encontrado');
+  if (!it) throw new NotFoundError('NAO_ENCONTRADO', 'Item não encontrado');
   db.prepare('DELETE FROM task_checklist WHERE id = ?').run(it.id);
   log(t.id, u.id, `Item retirado do checklist: ${it.text}`);
   return taskDetail(companyId, actor, t.id);

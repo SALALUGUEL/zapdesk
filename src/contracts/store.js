@@ -20,7 +20,7 @@ import { db } from '../db.js';
 import { migration } from '../core/migrate.js';
 import { audit, companySetting, setCompanySetting } from '../core/tenancy.js';
 import { requirePerm, PermissionError } from '../core/permissions.js';
-import { ValidationError, isCpf, isCnpj, fmtDoc, digits } from '../core/validate.js';
+import { ValidationError, NotFoundError, isCpf, isCnpj, fmtDoc, digits } from '../core/validate.js';
 import { anonymizeHooks } from '../crm/customers.js';
 import { DOC_TYPES, REQUIRED } from '../crm/documents.js';
 import { brl } from '../lion/pricing.js';
@@ -180,7 +180,7 @@ export function issuerFor(companyId, entityId, renews = null) {
   }
   if (!entityId) return fromAjustes();
   const e = entityRow(companyId, entityId);
-  if (!e) throw new ValidationError('NAO_ENCONTRADO', 'Empresa do grupo não encontrada');
+  if (!e) throw new NotFoundError('NAO_ENCONTRADO', 'Empresa do grupo não encontrada');
   if (!e.active) throw new ValidationError('EMPRESA_INATIVA', 'Esta empresa do grupo está inativa');
   if (digits(e.cnpj) === digits(aj.cnpj)) return fromAjustes(); // mesmo CNPJ de Ajustes do contrato: texto igual ao de sempre
   const miss = entityMissing(e);
@@ -347,7 +347,7 @@ export function listTemplateVersions(companyId) {
 export function templateVersion(companyId, version) {
   if (Number(version) === 0) return { version: 0, body: DEFAULT_TEMPLATE };
   const t = db.prepare('SELECT version, body, note, created_at FROM contract_templates WHERE company_id = ? AND version = ?').get(companyId, Number(version));
-  if (!t) throw new ValidationError('NAO_ENCONTRADO', 'Versão do modelo não encontrada');
+  if (!t) throw new NotFoundError('NAO_ENCONTRADO', 'Versão do modelo não encontrada');
   return t;
 }
 export function checkTemplate(body) {
@@ -500,7 +500,7 @@ export function saveNumbering(companyId, actor, b = {}) {
 function nextNumber(companyId, renewsId = null) {
   if (renewsId) {
     const prev = db.prepare('SELECT id, base_number, number FROM contracts WHERE id = ? AND company_id = ?').get(Number(renewsId), companyId);
-    if (!prev) throw new ValidationError('NAO_ENCONTRADO', 'Contrato a renovar não encontrado');
+    if (!prev) throw new NotFoundError('NAO_ENCONTRADO', 'Contrato a renovar não encontrado');
     const base = prev.base_number || prev.number;
     const seq = (db.prepare('SELECT MAX(renewal_seq) AS m FROM contracts WHERE company_id = ? AND base_number = ?').get(companyId, base).m || 1) + 1;
     return { number: `${base}/${seq}`, base, seq };
@@ -536,7 +536,7 @@ export function contractSeries(companyId, id) {
 }
 function loadReservation(companyId, id) {
   const r = db.prepare('SELECT * FROM reservation_requests WHERE id = ? AND company_id = ?').get(Number(id), companyId);
-  if (!r) throw new ValidationError('NAO_ENCONTRADO', 'Pedido de reserva não encontrado');
+  if (!r) throw new NotFoundError('NAO_ENCONTRADO', 'Pedido de reserva não encontrado');
   return r;
 }
 function customerOf(companyId, r) {
@@ -642,7 +642,7 @@ export function issueContract(companyId, actor, reservationId, { override_reason
 
 function getContractRow(companyId, id) {
   const k = db.prepare('SELECT * FROM contracts WHERE id = ? AND company_id = ?').get(Number(id), companyId);
-  if (!k) throw new ValidationError('NAO_ENCONTRADO', 'Contrato não encontrado');
+  if (!k) throw new NotFoundError('NAO_ENCONTRADO', 'Contrato não encontrado');
   return k;
 }
 /** O contrato ainda corresponde à reserva (mesma versão)? */

@@ -1,7 +1,7 @@
 import { db } from '../db.js';
 import { migration, hasColumn } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
-import { digits, isCpf, isCnpj, normPhone, isEmail, isoDate, ValidationError } from '../core/validate.js';
+import { digits, isCpf, isCnpj, normPhone, isEmail, isoDate, ValidationError, NotFoundError } from '../core/validate.js';
 import { anonymizeHooks } from './hooks.js';
 
 // ---------------------------------------------------------------------------
@@ -136,7 +136,7 @@ function docConflict(companyId, doc, exceptId) {
 
 export function getCustomer(companyId, id) {
   const c = db.prepare('SELECT * FROM customers WHERE id = ? AND company_id = ?').get(Number(id), companyId);
-  if (!c) throw new ValidationError('NAO_ENCONTRADO', 'Cliente não encontrado');
+  if (!c) throw new NotFoundError('NAO_ENCONTRADO', 'Cliente não encontrado');
   return c;
 }
 
@@ -328,7 +328,7 @@ export function saveDriver(companyId, customerId, driverId, b) {
   if (driverId) {
     const r = db.prepare('UPDATE customer_drivers SET name=@name, cpf=@cpf, cnh_number=@cnh_number, cnh_category=@cnh_category, cnh_expires=@cnh_expires, phone=@phone, active=@active WHERE id=@id AND customer_id=@cid AND company_id=@co')
       .run({ ...f, id: Number(driverId), cid: customerId, co: companyId });
-    if (!r.changes) throw new ValidationError('NAO_ENCONTRADO', 'Condutor não encontrado');
+    if (!r.changes) throw new NotFoundError('NAO_ENCONTRADO', 'Condutor não encontrado');
     return Number(driverId);
   }
   return Number(db.prepare('INSERT INTO customer_drivers (company_id, customer_id, name, cpf, cnh_number, cnh_category, cnh_expires, phone, active, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
@@ -342,7 +342,7 @@ export function saveOpportunity(companyId, actor, id, b) {
   if (value != null && (!Number.isFinite(value) || value < 0)) throw new ValidationError('VALOR_INVALIDO', 'Valor inválido');
   if (id) {
     const o = db.prepare('SELECT * FROM opportunities WHERE id = ? AND company_id = ?').get(Number(id), companyId);
-    if (!o) throw new ValidationError('NAO_ENCONTRADO', 'Oportunidade não encontrada');
+    if (!o) throw new NotFoundError('NAO_ENCONTRADO', 'Oportunidade não encontrada');
     const next = stage || o.stage;
     if (next === 'perdido' && !txt(b.lost_reason ?? o.lost_reason)) throw new ValidationError('MOTIVO_OBRIGATORIO', 'Informe o motivo da perda');
     db.prepare('UPDATE opportunities SET title = ?, stage = ?, value_cents = ?, expected_close = ?, lost_reason = ?, owner_id = ?, updated_at = ? WHERE id = ?')

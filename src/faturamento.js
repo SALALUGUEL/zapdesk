@@ -7,7 +7,7 @@ import { db, DATA_DIR } from './db.js';
 import { encrypt, decrypt, sniffMime } from './crm/documents.js';
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
-import { ValidationError, isoDate, isEmail } from './core/validate.js';
+import { ValidationError, NotFoundError, isoDate, isEmail } from './core/validate.js';
 import { PermissionError, requirePerm, can } from './core/permissions.js';
 import { entityById, listEntities, defaultEntity } from './empresas.js';
 import { createEntry, updateEntry, docOf, whoIs, cents, METHODS, publicarCobrancaPaga, addEntryHook } from './financeiro.js';
@@ -240,7 +240,7 @@ function adminOnly(actor) {
   return u;
 }
 const who = (u) => ({ type: 'user', id: u.id });
-const notFound = (msg) => Object.assign(new ValidationError('NAO_ENCONTRADO', msg), { status: 404 });
+const notFound = (msg) => Object.assign(new NotFoundError('NAO_ENCONTRADO', msg), { status: 404 });
 
 function dateField(v, code, label, required = false) {
   if (v === undefined || v === null || v === '') {
@@ -610,7 +610,7 @@ export function listInvoices(cid, actor, f = {}) {
 /** 120: conta a receber já existente que a fatura vai usar (conferida; nada é alterado aqui). */
 function existingReceivable(cid, finEntryId, doc, total) {
   const f = db.prepare('SELECT id, audience, status, source, doc, amount_cents FROM fin_entries WHERE id = ? AND company_id = ?').get(Number(finEntryId), cid);
-  if (!f) throw Object.assign(new ValidationError('NAO_ENCONTRADO', 'Cobrança do Financeiro não encontrada'), { status: 404 });
+  if (!f) throw Object.assign(new NotFoundError('NAO_ENCONTRADO', 'Cobrança do Financeiro não encontrada'), { status: 404 });
   if (f.audience !== 'cliente' || f.source === 'faturamento') throw new ValidationError('COBRANCA', 'Só uma cobrança de cliente que não veio de fatura pode ser faturada');
   if (f.status !== 'aberto') throw new ValidationError('COBRANCA', 'A cobrança não está em aberto');
   if (String(f.doc || '') !== String(doc)) throw new ValidationError('COBRANCA', 'A cobrança é de outro CPF/CNPJ');

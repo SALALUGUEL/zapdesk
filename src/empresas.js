@@ -7,7 +7,7 @@ import { db, DATA_DIR } from './db.js';
 import { encrypt, decrypt, sniffMime } from './crm/documents.js';
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
-import { ValidationError, isCnpj, isCpf, digits, isEmail, isoDate } from './core/validate.js';
+import { ValidationError, NotFoundError, isCnpj, isCpf, digits, isEmail, isoDate } from './core/validate.js';
 import { PermissionError, requirePerm } from './core/permissions.js';
 import { unitScope, isRestricted, userUnitIds } from './core/escopo.js';
 
@@ -170,7 +170,7 @@ function cleanEntity(b, partial) {
 /** Empresa do grupo pelo id; erro se não existir ou for de outra empresa do sistema. */
 export function entityById(cid, id) {
   const e = db.prepare('SELECT * FROM legal_entities WHERE id = ? AND company_id = ?').get(Number(id), cid);
-  if (!e) throw new ValidationError('NAO_ENCONTRADO', 'Empresa do grupo não encontrada');
+  if (!e) throw new NotFoundError('NAO_ENCONTRADO', 'Empresa do grupo não encontrada');
   return e;
 }
 /** Empresas do grupo (ativas, a padrão primeiro). all=true inclui as inativas. */
@@ -266,7 +266,7 @@ export function removeRegime(cid, actor, entityId, regimeId) {
   const u = manager(actor);
   const e = entityById(cid, entityId);
   const r = db.prepare('SELECT * FROM entity_tax_regimes WHERE id = ? AND entity_id = ?').get(Number(regimeId), e.id);
-  if (!r) throw new ValidationError('NAO_ENCONTRADO', 'Regime não encontrado');
+  if (!r) throw new NotFoundError('NAO_ENCONTRADO', 'Regime não encontrado');
   db.prepare('DELETE FROM entity_tax_regimes WHERE id = ?').run(r.id);
   audit(cid, who(u), 'empresa.regime_removido', 'legal_entity', e.id, { regime: r.regime, valid_from: r.valid_from });
   return entityDetail(cid, actor, e.id);
@@ -318,7 +318,7 @@ export function updatePartner(cid, actor, entityId, partnerId, b = {}) {
   const u = manager(actor);
   const e = entityById(cid, entityId);
   const p = db.prepare('SELECT * FROM entity_partners WHERE id = ? AND entity_id = ?').get(Number(partnerId), e.id);
-  if (!p) throw new ValidationError('NAO_ENCONTRADO', 'Sócio não encontrado');
+  if (!p) throw new NotFoundError('NAO_ENCONTRADO', 'Sócio não encontrado');
   const v = cleanPartner(b, true);
   const m = { ...p, ...v };
   if (m.since && m.until && m.until < m.since) throw new ValidationError('DATA', 'A saída não pode ser antes da entrada');
@@ -364,7 +364,7 @@ function storeFile(file) {
 
 function docRow(cid, docId) {
   const x = db.prepare('SELECT d.* FROM entity_documents d JOIN legal_entities e ON e.id = d.entity_id WHERE d.id = ? AND e.company_id = ?').get(Number(docId), cid);
-  if (!x) throw new ValidationError('NAO_ENCONTRADO', 'Documento não encontrado');
+  if (!x) throw new NotFoundError('NAO_ENCONTRADO', 'Documento não encontrado');
   return x;
 }
 
@@ -411,9 +411,9 @@ export function removeDocument(cid, actor, docId) {
 export function readDocumentFile(cid, actor, docId) {
   const u = manager(actor);
   const x = docRow(cid, docId);
-  if (!x.file) throw new ValidationError('NAO_ENCONTRADO', 'Este documento não tem arquivo');
+  if (!x.file) throw new NotFoundError('NAO_ENCONTRADO', 'Este documento não tem arquivo');
   const full = path.join(DIR, path.basename(x.file));
-  if (!fs.existsSync(full)) throw new ValidationError('NAO_ENCONTRADO', 'Arquivo não encontrado');
+  if (!fs.existsSync(full)) throw new NotFoundError('NAO_ENCONTRADO', 'Arquivo não encontrado');
   audit(cid, who(u), 'empresa.documento_baixado', 'entity_document', x.id, null);
   return { buffer: decrypt(fs.readFileSync(full), `empresas:${x.file}`), name: x.file_name, mime: x.mime };
 }
@@ -461,7 +461,7 @@ function cleanUnit(cid, b, partial) {
 }
 function unitRow(cid, id) {
   const un = db.prepare('SELECT * FROM units WHERE id = ? AND company_id = ?').get(Number(id), cid);
-  if (!un) throw new ValidationError('NAO_ENCONTRADO', 'Unidade não encontrada');
+  if (!un) throw new NotFoundError('NAO_ENCONTRADO', 'Unidade não encontrada');
   return un;
 }
 const codeTaken = (cid, code, exceptId = 0) => code && db.prepare('SELECT 1 FROM units WHERE company_id = ? AND code = ? AND id <> ?').get(cid, code, exceptId);
@@ -541,7 +541,7 @@ export function setUnitUsers(cid, actor, unitId, userIds = []) {
 export function setUserRestricted(cid, actor, userId, restricted) {
   const u = manager(actor);
   const target = db.prepare('SELECT id, name, role, is_superadmin FROM users WHERE id = ? AND company_id = ?').get(Number(userId), cid);
-  if (!target) throw new ValidationError('USUARIO', 'Usuário não encontrado');
+  if (!target) throw new NotFoundError('USUARIO', 'Usuário não encontrado'); // 122: usuário da rota (outra empresa ou inexistente) = 404
   const on = truthy(restricted);
   if (on && (target.role === 'admin' || target.is_superadmin)) throw new ValidationError('ADMINISTRADOR', 'Administrador vê todas as unidades: não pode ser restrito');
   const before = isRestricted(target.id, cid);
