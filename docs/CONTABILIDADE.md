@@ -113,6 +113,7 @@ A contrapartida da movimentação de caixa depende do que ela é:
 
 **Regras da geração:**
 - **Idempotente:** cada origem só pode estar em um lançamento ativo (`source_key`, índice único). Gerar de novo não duplica.
+- **Sem receita em dobro (120):** a cobrança que ganhou fatura (ex.: a do fechamento da locação faturada depois) entra só pela fatura; se a cobrança já tinha sido contabilizada antes de ser faturada, a fatura não gera receita de novo. O **saldo de uma baixa parcial** (114, origem `saldo`) não entra quando a cobrança de origem já foi contabilizada pelo valor cheio (de antes da baixa parcial); contabilizada depois, pelo valor recebido, o saldo entra. Teste: `test/e2e-faturamento-contabil.test.js`.
 - **Prévia** (🔎) mostra o que seria criado e não grava nada.
 - **Nada é lançado sozinho.** Uma pessoa revisa na aba Lançamentos e lança (um a um ou em lote).
 - **Pendentes:** a origem não é gerada e aparece com o motivo quando falta conta no de-para, falta o CNPJ padrão ou a data cai em mês fechado.

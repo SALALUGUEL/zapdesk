@@ -120,6 +120,7 @@
         <label class="lc-wide">Observações (saem na fatura impressa) <textarea name="notes" rows="2" maxlength="2000"></textarea></label>
         <label class="lc-wide">Observações internas (nunca saem na fatura nem vão para o cliente) <textarea name="internal_notes" rows="2" maxlength="2000"></textarea></label>
         <label class="lc-wide"><span><input type="checkbox" name="create_fin" checked> Criar a cobrança no Financeiro (aparece na Minha conta do cliente no site)</span></label>
+        <label class="lc-wide">Ou faturar uma cobrança que já está no Financeiro (nº do lançamento, ex.: a do fechamento da locação) <input name="fin_entry_id" inputmode="numeric" maxlength="12" placeholder="em branco = não"></label>
       </div>
       <p class="muted small-note">Os totais são conferidos e calculados pelo servidor. O número da fatura é dado na emissão, na sequência do CNPJ escolhido, e não pode ser alterado.</p>
       <div class="pt-new-actions"><button class="btn primary" id="ftEmit">🧾 Emitir fatura</button> <button type="button" class="btn" id="ftFormBack">Voltar</button></div>`;
@@ -160,6 +161,7 @@
       if (fd.get('unit_id')) body.unit_id = fd.get('unit_id');
       if (fd.get('beneficio')) body.beneficio = fd.get('beneficio'); // 109
       body.create_fin = fd.get('create_fin') === 'on';
+      if (String(fd.get('fin_entry_id') || '').trim()) body.fin_entry_id = String(fd.get('fin_entry_id')).trim(); // 120: usa a cobrança existente (não cria outra)
       body.items = items;
       const btn = $('#ftEmit'); btn.disabled = true;
       try {

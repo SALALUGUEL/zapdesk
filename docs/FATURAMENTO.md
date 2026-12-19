@@ -21,6 +21,7 @@ Três documentos diferentes, que o sistema não mistura:
 6. **Desconto** (não pode passar do subtotal). O total precisa ser maior que zero.
 7. **Observações:** saem na fatura impressa. **Observações internas:** só a equipe vê; nunca saem na impressão nem vão para o cliente.
 8. **Criar a cobrança no Financeiro** (marcado): cria a cobrança para o cliente, com o mesmo CPF/CNPJ, valor, vencimento e placa, descrição "Fatura nº X — nome da empresa", que aparece na **Minha conta** do site.
+   - **Faturar uma cobrança que já existe** (120): informe o nº do lançamento do Financeiro (ex.: a conta a receber do fechamento da locação ou da prorrogação). A fatura passa a usar essa cobrança e **não cria outra** (antes o cliente ficava cobrado duas vezes). Exige: mesma empresa, mesmo CPF/CNPJ, cobrança de cliente em aberto, que não veio de fatura, sem outra fatura ativa e com o **mesmo valor** do total da fatura. A baixa da fatura baixa essa cobrança; **cancelar a fatura não cancela a cobrança de origem** (ela volta a poder ser faturada). API: `fin_entry_id` no `POST /api/faturamento/faturas`.
 9. **🧾 Emitir fatura.** O número é dado nesse momento, na sequência do CNPJ escolhido.
 
 ### Detalhe da fatura

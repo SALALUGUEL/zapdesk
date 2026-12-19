@@ -37,7 +37,7 @@ Junta, num lugar só, os itens que aguardam a decisão **desta pessoa**:
 - **Só lista.** O botão "Abrir no módulo" abre o módulo; a decisão é feita lá, com as conferências e as alçadas de sempre. A fila não grava nada.
 - **Alçadas** (docs/ALCADAS.md): com regra para o valor, o item só aparece se a etapa da vez é de um nível seu (mesma conta da fila ✍️ Alçadas). Sem regra, aparece para quem tem a permissão de aprovar, **menos para quem pediu** (segregação, migração 078). O administrador vê o que ele mesmo pediu, marcado "você pediu" (a aprovação fica marcada como autoaprovada).
 - O orçamento em rascunho não tem "envio para aprovação" no sistema, por isso só entra na fila quando há regra de alçada.
-- Nos demais tipos, "você pediu" é só um aviso: vale a regra do módulo.
+- Nos demais tipos, "você pediu" é só um aviso: vale a regra do módulo. Exceção (120): as **próprias férias** não aparecem na fila de quem as tira (o RH recusa a aprovação delas, salvo o administrador).
 - Ordem: prazo estourado, vencendo, no prazo, sem SLA; dentro de cada grupo, o mais antigo primeiro.
 - O número do botão 🧭 soma: decisões que aguardam a pessoa, ações dela atrasadas, atas para dar ciência e, para quem tem as permissões, obrigações vencidas e relatos novos no canal de ética.
 
