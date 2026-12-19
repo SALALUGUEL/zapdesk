@@ -40,6 +40,7 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | SAL CORE multiempresa (rodada 2) | 111 | em execução: troca de empresa ativa, usuários do licenciado na própria empresa |
 | Atendimento + Jurídico + RH (rodada 3) | 112 | em execução: horário por canal, etiquetas por equipe, notificação por WhatsApp com PDF, ASO de mudança de função |
 | SAL BI + ACCOUNTING (rodada 3) | 113 | em execução: faturamento/clientes por unidade, depreciação por unidade, anexo no WhatsApp agendado |
+| Financeiro + Pagamentos + Marketing (rodada 3) | 114 | em execução: reserva.cancelada no estorno, benefício na cobrança avulsa, marcar origem no pedido |
 
 ## Publicações
 
@@ -52,3 +53,4 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | 19/12/2026 00h05 | 200be0f | celular: todos os módulos em tela cheia no botão "Módulos" da barra de baixo; CONNECT eventos + DOCS/BI r2 106; PEOPLE r2 104 |
 | 19/12/2026 00h20 | 8068d5c | FINANCE r2 103, ligações entre módulos r2 107 |
 | 19/12/2026 00h50 | 5d06af4 | BI + CORE r2 108 (horas úteis, BI/DRE por unidade, presença por empresa) |
+| 19/12/2026 ~01h10 | ae20ff8 | Marketing + CRM + Governança r2 109 |
