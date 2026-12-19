@@ -46,8 +46,8 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | QA visual celular e computador | 117 | em execução: todas as telas e abas no celular e no computador, cores da marca, modo escuro |
 | Migração de dados M25 — importador genérico | 118 | concluída e integrada (19/12): lotes XLSX/CSV com mapeamento salvo, simulação obrigatória por linha, importar/desfazer lote, histórico de contratos/faturas antigos, continuação da numeração, conferência lado a lado |
 | Comercial + Financeiro + Portais (rodada 4) | 119 | concluída e integrada (19/12): pagamento online lançado como recebido, pesquisa de satisfação por canal, repasse estimado e documentos do proprietário, royalties do mês |
-| Teste ponta a ponta (homologação interna) | 120 | em execução: locação completa, faturamento→financeiro→contábil, frota/estoque/jurídico, pessoas/governança, segurança transversal |
-| Últimas sobras internas (rodada 5) | 121 | em execução: temporada no atraso, conta do gateway no Caixa, reservas futuras na migração, página de ajuda por módulo |
+| Teste ponta a ponta (homologação interna) | 120 | concluída e integrada (19/12): 4 fluxos completos com servidor real; 5 defeitos corrigidos (cobrança em dobro ao faturar fechamento, receita em dobro na contabilidade, aprovar as próprias férias, 400→404 entre empresas) |
+| Últimas sobras internas (rodada 5) | 121 | concluída e integrada (19/12): temporada nas diárias de atraso, conta do gateway no Caixa, reservas futuras na migração, guia de ajuda por módulo (menu do usuário) |
 
 ## Publicações
 

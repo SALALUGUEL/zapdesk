@@ -514,7 +514,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Financeiro | Pagamento online de reserva lançado como recebido no Financeiro | ✅ | 119 (src/fin-reserva-online.js) |
 | Pagamentos | Estorno iniciado pelo sistema (devolver pelo Asaas) | ⛔ | P-05 (chave do Asaas) |
 
-| Locações | Temporada nas diárias extras por atraso (fechamento) | ⬜ | — |
+| Locações | Temporada nas diárias extras por atraso (fechamento) | ✅ | 121 (src/rent/fechamento.js) |
 | SAL Security | Envios por WhatsApp de outras empresas (financeiro, vistoria, avisos de governança/GED) pelo número da principal | ⛔ | decisão do dono (P-49) |
 
 | M25 Migração | Lotes de importação por entidade (XLSX/CSV) com mapeamento salvo; coluna sem par vira observação | ✅ | 118 src/migracao.js |
@@ -526,5 +526,17 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | M25 Migração | Conferência lado a lado por entidade e CNPJ | ✅ | 118 |
 | M25 Migração | Mapeamento real do LOCAVIA | ⛔ | aguarda formato de exportação do suporte |
 | M25 Migração | Importação de anexos (CNH, contratos assinados, fotos) | ⛔ | download em lote no LOCAVIA |
-| Financeiro | Baixa do gateway como movimentação na conta bancária/caixa | ⬜ | falta conta do gateway no Caixa |
+| Financeiro | Baixa do gateway como movimentação na conta bancária/caixa | ✅ | 121 (src/fin-gateway-conta.js) |
 | SAL OWNER | Regra padrão de repasse e repasse como conta a pagar | ⛔ | P-19 |
+
+| Testes | Testes de ponta a ponta com o servidor real (locação, faturamento/contabilidade, frota, pessoas/governança) | ✅ | 120 test/e2e-*.test.js |
+| Faturamento | Faturar cobrança já existente (fechamento/prorrogação) sem duplicar | ✅ | 120 fin_entry_id |
+| Contabilidade | Geração sem receita em dobro (cobrança faturada; saldo de baixa parcial) | ✅ | 120 balanceCovered |
+| RH | Segregação: ninguém aprova as próprias férias | ✅ | 120 PROPRIAS_FERIAS |
+| Faturamento | Baixa/conciliação no Financeiro refletir na fatura | ⬜ | FATURAMENTO.md (decisão) |
+| Governança | Despesa da equipe na fila única e no SLA | ⬜ | DEC_TIPOS sem despesa_equipe |
+| Frota | Origem própria para a conta a pagar da compra do carro (fora da rentabilidade/TCO) | ⬜ | decisão |
+| M25 Migração | Importação de reservas futuras do sistema antigo | ✅ | 121 entidade reservas_futuras |
+| M25 Migração | Importação de tarifas do sistema antigo | ⛔ | precificação é decisão do dono |
+| Financeiro | Tarifa do gateway lançada automaticamente | ⬜ | depende do extrato do Asaas e decisão contábil |
+| Plataforma | Guia de uso por módulo (ajuda) | ✅ | 121 src/ajuda.js → public/ajuda.html |
