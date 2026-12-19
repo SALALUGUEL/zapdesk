@@ -66,6 +66,7 @@ import '../ged/store.js'; // 090 (SAL DOCS: repositório central de documentos, 
 import '../frota/gestao.js'; // 087 (frota: plano preventivo por modelo, documentos do carro, chaves e linha do tempo)
 import '../frota/desmobilizacao.js'; // 087 (frota: TCO, renovação e desmobilização/venda do carro)
 import '../bi.js'; // 091 (SAL BI: indicadores de locadora, metas, relatórios salvos e envio agendado)
+import '../fin-despesas.js'; // 103 (SAL FINANCE: cenários, regras de conciliação, rateio, despesas da equipe e cartões corporativos; carrega fin-gestao.js)
 import { sweepExpired } from './reservations.js';
 
 try {

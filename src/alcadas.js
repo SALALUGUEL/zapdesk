@@ -100,6 +100,8 @@ export const TIPOS = {
   preco: { label: 'Alteração de preço (aceite de sugestão)', perm: 'precos.aprovar', ver: ['precos.ver', 'precos.aprovar'], onde: '🦁 Comercial › 💡 Precificação', valor: 'variação da diária (|nova − atual|)' },
   inventario: { label: 'Ajuste de inventário do estoque (contagem)', perm: 'estoque.ajustar', ver: ['estoque.ver', 'estoque.ajustar'], onde: '📦 Compras › 📋 Inventário', valor: 'sobras + faltas pelo custo médio' }, // 094
 };
+// 103: despesas da equipe (adiantamento, reembolso e prestação de contas) — src/fin-despesas.js
+TIPOS.despesa_equipe = { label: 'Despesa da equipe (adiantamento, reembolso, prestação de contas)', perm: 'financeiro.aprovar_despesas', ver: ['financeiro.ver', 'financeiro.aprovar_despesas'], onde: '🧾 Despesas da equipe › Para aprovar', valor: 'valor pedido (ou total gasto na prestação de contas)' };
 
 const now = () => Math.floor(Date.now() / 1000);
 const fail = (code, msg, status = 400) => Object.assign(new ValidationError(code, msg), { status });
@@ -420,6 +422,9 @@ const PENDENTES = {
   inventario: (cid) => (tableExists('stock_counts') ? db.prepare("SELECT id, number, rev, gain_cents, loss_cents, created_by, submitted_by FROM stock_counts WHERE company_id = ? AND status = 'aguardando_aprovacao' ORDER BY id LIMIT 200").all(cid)
     .map((x) => ({ ref_id: x.id, label: `INV-${String(x.number).padStart(5, '0')}`, valor_cents: x.gain_cents + x.loss_cents, versao: String(x.rev), requesters: [x.created_by, x.submitted_by] })) : []), // 094
 };
+// 103: despesas da equipe aguardando (pedido ou prestação de contas)
+PENDENTES.despesa_equipe = (cid) => (tableExists('fin_expense_requests') ? db.prepare("SELECT id, number, kind, purpose, status, rev, amount_cents, prestacao_cents, user_id, created_by FROM fin_expense_requests WHERE company_id = ? AND status IN ('solicitado','prestacao') ORDER BY id LIMIT 500").all(cid)
+  .map((x) => ({ ref_id: x.id, label: `${x.number} · ${x.status === 'prestacao' ? 'Prestação de contas' : x.kind === 'adiantamento' ? 'Adiantamento' : 'Reembolso'} · ${x.purpose}`.slice(0, 160), valor_cents: x.status === 'prestacao' ? x.prestacao_cents : x.amount_cents, versao: `${x.status === 'prestacao' ? 'pc' : 'sol'}:${x.rev}`, requesters: [x.user_id, x.created_by] })) : []);
 
 /** Fila "Aguardando minha aprovação": itens com regra em que a próxima etapa é de um nível meu e eu posso aprovar. */
 export function myQueue(cid, actor) {
@@ -476,6 +481,7 @@ const ITEM_LABEL = {
   inventario: (id) => (tableExists('stock_counts') ? (({ number } = {}) => (number ? `Inventário INV-${String(number).padStart(5, '0')}` : null))(db.prepare('SELECT number FROM stock_counts WHERE id = ?').get(id)) : null), // 094
   preco: (id) => (tableExists('price_suggestions') ? (({ name } = {}) => (name ? `Sugestão de diária · ${name}` : null))(db.prepare('SELECT c.name FROM price_suggestions s JOIN vehicle_categories c ON c.id = s.category_id WHERE s.id = ?').get(id)) : null),
 };
+ITEM_LABEL.despesa_equipe = (id) => (tableExists('fin_expense_requests') ? (({ number, purpose } = {}) => (number ? `${number} · ${purpose}` : null))(db.prepare('SELECT number, purpose FROM fin_expense_requests WHERE id = ?').get(id)) : null); // 103
 const labelOf = (tipo, id) => { try { return ITEM_LABEL[tipo]?.(Number(id)) || `${TIPOS[tipo]?.label || tipo} #${id}`; } catch { return `${tipo} #${id}`; } };
 const canReview = (actor) => can(actor, 'diretoria.ver') || can(actor, 'governanca.alcadas');
 /** Lista "Autoaprovações" (Diretoria): quem aprovou a própria solicitação, por quê, e se já foi conferida. */

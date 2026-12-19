@@ -44,6 +44,7 @@ import { INVOICE_STATUS } from './faturamento.js';
 import './frota/combustivel.js';                                   // fleet_fuelings, fleet_tolls (054)
 import './empresas.js';                                            // legal_entities, units (042)
 import { checkAlcada } from './alcadas.js';                          // 067: alçadas de aprovação (sem regra = como antes)
+import { splitsByMovement, expandMovement, splitLabel } from './fin-gestao.js'; // 103: rateio entre centros de custo
 
 migration('055_orcamento_bi', (d) => {
   d.exec(`
@@ -534,17 +535,22 @@ function caixaItems(cid, from, to, entityId = null) {
   if (!has('fin_movements')) return [];
   const { byId } = categories(cid);
   const match = ccMatcher(cid);
+  const splits = splitsByMovement(cid); // 103: rateio entre centros de custo (as partes substituem a movimentação inteira)
   return db.prepare(`SELECT m.id, m.date, m.amount_cents, m.description, m.category_id, m.cost_center, m.kind, m.reversal_of, m.reversed_at, a.name AS account_name,
-      (SELECT o.amount_cents FROM fin_movements o WHERE o.id = m.reversal_of) AS orig_amount
+      (SELECT o.amount_cents FROM fin_movements o WHERE o.id = m.reversal_of) AS orig_amount, (SELECT o.kind FROM fin_movements o WHERE o.id = m.reversal_of) AS orig_kind
     FROM fin_movements m JOIN fin_accounts a ON a.id = m.account_id
     WHERE m.company_id = ? AND m.date BETWEEN ? AND ? AND m.transfer_group IS NULL ${entityId ? 'AND a.entity_id = ?' : ''}
-    ORDER BY m.date, m.id`).all(cid, from, to, ...(entityId ? [entityId] : [])).map((m) => {
-    const c = m.category_id ? byId.get(m.category_id) : null;
-    const kind = c ? c.kind : ((m.orig_amount ?? m.amount_cents) >= 0 ? 'receita' : 'despesa');
-    return {
-      ref: { type: 'caixa', id: m.id, date: m.date, description: m.description, account: m.account_name, amount_cents: m.amount_cents, cost_center_text: m.cost_center || '', kind: m.kind, reversed: !!m.reversed_at, reversal_of: m.reversal_of },
-      month: Number(m.date.slice(5, 7)), category_id: c ? c.id : null, kind, cc_id: match(m.cost_center), value: kind === 'receita' ? m.amount_cents : -m.amount_cents,
+    ORDER BY m.date, m.id`).all(cid, from, to, ...(entityId ? [entityId] : [])).flatMap((m) => {
+    const item = (amount, categoryId, ccText, splitId = null) => {
+      const c = categoryId ? byId.get(categoryId) : null;
+      const kind = c ? c.kind : ((m.orig_amount ?? m.amount_cents) >= 0 ? 'receita' : 'despesa');
+      return {
+        ref: { type: 'caixa', id: m.id, date: m.date, description: m.description, account: m.account_name, amount_cents: amount, cost_center_text: ccText || '', kind: m.kind, reversed: !!m.reversed_at, reversal_of: m.reversal_of, ...(splitId ? { split_id: splitId, movement_amount_cents: m.amount_cents } : {}) },
+        month: Number(m.date.slice(5, 7)), category_id: c ? c.id : null, kind, cc_id: match(ccText), value: kind === 'receita' ? amount : -amount,
+      };
     };
+    const parts = expandMovement(m, splits);
+    return parts ? parts.map((p) => item(p.amount_cents, p.category_id, p.cost_center, p.split_id)) : [item(m.amount_cents, m.category_id, m.cost_center)];
   });
 }
 /**
@@ -770,9 +776,27 @@ export const REPORTS = [
     columns: [['Data', 'date'], ['Conta', 'text'], ['Descrição', 'text'], ['Categoria', 'text'], ['Centro de custo', 'text'], ['Entrada', 'money'], ['Saída', 'money']],
     run(cid, { from, to, entity_id }) {
       const { byId } = categories(cid);
+      const sp = splitsByMovement(cid); // 103: rateio aparece no centro de custo (o valor da movimentação não se repete)
       const rows = db.prepare(`SELECT m.*, a.name AS account_name FROM fin_movements m JOIN fin_accounts a ON a.id = m.account_id WHERE m.company_id = ? AND m.date BETWEEN ? AND ? ${entity_id ? 'AND a.entity_id = ?' : ''} ORDER BY m.date, m.id`)
-        .all(cid, from, to, ...(entity_id ? [Number(entity_id)] : [])).map((m) => [m.date, m.account_name, m.description, m.category_id ? byId.get(m.category_id)?.label || '' : '', m.cost_center || '', m.amount_cents > 0 ? m.amount_cents : 0, m.amount_cents < 0 ? -m.amount_cents : 0]);
+        .all(cid, from, to, ...(entity_id ? [Number(entity_id)] : [])).map((m) => [m.date, m.account_name, m.description, m.category_id ? byId.get(m.category_id)?.label || '' : '', sp.has(m.id) ? `Rateio: ${splitLabel(sp.get(m.id), m.amount_cents)}` : m.cost_center || '', m.amount_cents > 0 ? m.amount_cents : 0, m.amount_cents < 0 ? -m.amount_cents : 0]);
       return { rows, chart: chartBy(rows, 3, 6) };
+    },
+  },
+  {
+    key: 'centros_custo', module: 'Financeiro', title: 'Realizado por centro de custo (caixa, com rateio)', perms: ['financeiro.ver'], needs: 'fin_movements',
+    columns: [['Centro de custo', 'text'], ['Tipo', 'text'], ['Categoria', 'text'], ['Valor', 'money'], ['Lançamentos', 'int']],
+    run(cid, { from, to, entity_id }) { // 103: cada parte do rateio conta no seu centro; movimentação rateada não conta inteira
+      const { byId } = categories(cid);
+      const ccs = new Map(ccAll(cid).map((c) => [c.id, c]));
+      const agg = new Map();
+      for (const it of caixaItems(cid, from, to, entity_id ? Number(entity_id) : null)) {
+        const cc = it.cc_id ? ccs.get(it.cc_id) : null;
+        const k = `${cc ? cc.id : 0}|${it.kind}|${it.category_id || 0}`;
+        const g = agg.get(k) || { cc: cc ? ccLabel(cc) : (it.ref.cost_center_text ? `${it.ref.cost_center_text} (não cadastrado)` : 'Sem centro de custo'), kind: it.kind === 'receita' ? 'Receita' : 'Despesa', cat: it.category_id ? byId.get(it.category_id)?.label || '' : 'Sem categoria', v: 0, n: 0 };
+        g.v += it.value; g.n += 1; agg.set(k, g);
+      }
+      const rows = [...agg.values()].sort((a, b) => a.cc.localeCompare(b.cc, 'pt-BR') || a.kind.localeCompare(b.kind) || a.cat.localeCompare(b.cat, 'pt-BR')).map((g) => [g.cc, g.kind, g.cat, g.v, g.n]);
+      return { rows, chart: chartBy(rows, 0, 3), note: 'Base caixa, sem transferências; estornos anulam. Movimentação rateada entra pelas partes (uma vez só).' };
     },
   },
   {

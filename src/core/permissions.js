@@ -87,6 +87,7 @@ export const PERMISSIONS = {
   'seguranca.ver': 'Segurança (093): ver a auditoria da empresa (com filtros e exportação), a matriz de quem tem acesso a quê, os perfis de permissão, as sessões abertas da equipe e quem está bloqueado por tentativas',
   'lgpd.atender': 'LGPD (093): registrar e atender pedidos do titular (acesso, correção, eliminação/anonimização…) com prazo, conferência de identidade e resposta; anonimizar continua só com o administrador',
   'locacoes.gerenciar': 'Locações: BLOQUEAR e desbloquear vagas do calendário por categoria (manutenção programada, evento, carro separado); o bloqueio tira a vaga da aprovação de reservas',
+  'financeiro.aprovar_despesas': 'Financeiro: APROVAR adiantamentos, reembolsos e prestações de contas da equipe (pela alçada; ninguém aprova o próprio)',
   'locacoes.fechar': 'Locações: conferir e FECHAR a locação na devolução (atraso, devolução antecipada, km excedente, combustível, avarias, lavagem) e lançar a conta a receber em aberto no Financeiro; cancelar fechamento',
 };
 
@@ -95,6 +96,7 @@ export const HUMAN_ONLY = new Set(['relatorios.agendar', 'metas.gerenciar', 'fro
 
 // SAL DOCS (090): documentos da empresa só por pessoas.
 for (const p of ['ged.ver', 'ged.gerenciar', 'ged.confidencial']) HUMAN_ONLY.add(p);
+HUMAN_ONLY.add('financeiro.aprovar_despesas'); // 103: despesas da equipe (src/fin-despesas.js)
 
 /** Permissões que todo atendente tem. */
 const AGENT_DEFAULT = ['reservas.ver', 'reservas.criar', 'crm.ver', 'crm.editar', 'docs.ver', 'contratos.ver', 'solicitacoes.ver', 'solicitacoes.atender', 'frota.ver'];

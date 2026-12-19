@@ -61,6 +61,7 @@ import { faturamentoRouter } from './faturamento.js';
 import { caixaRouter } from './caixa.js';
 import { cobrancaRouter } from './cobranca-routes.js';
 import { runRegua } from './cobranca.js';
+import { finGestaoRouter } from './fin-gestao-routes.js'; // 103: cenários, regras de conciliação, rateio, despesas da equipe e cartões
 import { mailConfigured as reguaMailOk, sendMail as reguaSendMail } from './core/mailer.js';
 import { manutencaoRouter } from './frota/ordens.js';
 import { sinistrosRouter } from './frota/sinistros.js';
@@ -957,6 +958,7 @@ app.use('/api/empresas', empresasRouter({ auth }));
 app.use('/api/faturamento', faturamentoRouter({ auth }));
 app.use('/api/caixa', caixaRouter({ auth }));
 app.use('/api/cobranca', cobrancaRouter({ auth })); // 088: encargos, acordos, régua e aging (docs/COBRANCA.md)
+app.use('/api/financas', finGestaoRouter({ auth })); // 103: docs/FIN-GESTAO.md
 app.use('/api/manutencao', manutencaoRouter({ auth }));
 app.use('/api/sinistros', sinistrosRouter({ auth }));
 app.use('/api/combustivel', combustivelRouter({ auth }));
@@ -1495,6 +1497,8 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/contratos-extra.js"', `src="/contratos-extra.js?v=${BUILD}"`)
   .replace('src="/caixa.js"', `src="/caixa.js?v=${BUILD}"`)
   .replace('src="/cobranca.js"', `src="/cobranca.js?v=${BUILD}"`)
+  .replace('src="/fin-gestao.js"', `src="/fin-gestao.js?v=${BUILD}"`)
+  .replace('src="/despesas.js"', `src="/despesas.js?v=${BUILD}"`)
   .replace('src="/manutencao.js"', `src="/manutencao.js?v=${BUILD}"`)
   .replace('src="/sinistros.js"', `src="/sinistros.js?v=${BUILD}"`)
   .replace('src="/assistencia.js"', `src="/assistencia.js?v=${BUILD}"`)
