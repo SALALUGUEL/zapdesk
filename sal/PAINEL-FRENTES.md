@@ -74,3 +74,4 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | 19/12/2026 01h21 | 4b5085e | QA visual 117 (celular em tela cheia, nada estoura a largura, cores da marca) |
 | 19/12/2026 01h38 | b15325d | correções do e2e 122 (fatura paga pela baixa no Financeiro, despesa da equipe na governança, compra do carro fora da rentabilidade, 404) |
 | 19/12/2026 01h50 | a43588e | sobras 124 (acordo sobre o saldo, desfazer reclassificação da compra do carro) |
+| 19/12/2026 02h12 | 0ea3995 | QA visual r2 123 (telas novas, Configurações no celular, ajuda com a marca) |
