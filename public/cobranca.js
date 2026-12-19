@@ -48,7 +48,7 @@
       <div class="table-wrap"><table class="table com-table">
         <tr><th>Nº</th><th>Cliente</th><th>Total</th><th>Parcelas</th><th>Pago</th><th>Situação</th><th></th></tr>
         ${list.map((a) => `<tr><td><b>${esc(a.number)}</b></td><td>${esc(a.name || '')}<br><small class="muted">${esc(a.doc)}</small></td><td>${brl(a.total_cents)}</td>
-          <td>${a.entrada_cents ? `entrada ${brl(a.entrada_cents)} + ` : ''}${a.parcelas}×</td><td>${brl(a.pago_cents)}</td><td>${esc(a.status_label)}</td>
+          <td>${a.entrada_cents ? `entrada ${brl(a.entrada_cents)} + ` : ''}${a.parcelas}×</td><td>${brl(a.pago_cents)}</td><td>${esc(a.status_label)}${a.aviso_fatura ? `<br><small class="fr-al fr-al-soon" title="${esc(a.aviso_fatura)}">🧾 fatura emitida</small>` : ''}</td>
           <td class="row"><button class="btn small" data-agr="ver" data-id="${a.id}">📄</button>
           ${a.status === 'proposta' && cb.meta.can_negotiate ? `<button class="btn small primary" data-agr="aprovar" data-id="${a.id}">✅ Aprovar</button>` : ''}
           ${['proposta', 'ativo'].includes(a.status) && (cb.meta.can_negotiate || a.status === 'proposta') ? `<button class="btn small" data-agr="cancelar" data-id="${a.id}">✖ Cancelar</button>` : ''}
@@ -65,13 +65,17 @@
         const a = await api(`/api/cobranca/acordos/${id}`);
         $('#cbAgrForm').innerHTML = `<div class="pt-new"><pre style="white-space:pre-wrap">${esc(a.termo)}</pre>
           <p class="muted">Parcelas: ${a.installments.map((p) => `${p.n === 0 ? 'entrada' : p.n}: ${brl(p.amount_cents)} (${brDate(p.due_date)}) — ${esc(p.entry_status || 'proposta')}`).join(' · ')}</p>
+          ${a.aviso_fatura ? `<p class="fr-al fr-al-soon">🧾 ${esc(a.aviso_fatura)}</p>` : ''}
           ${a.reason ? `<p class="muted">Motivo: ${esc(a.reason)}</p>` : ''}<button type="button" class="btn" id="cbCopy">📋 Copiar termo</button></div>`;
         $('#cbCopy').onclick = () => navigator.clipboard?.writeText(a.termo).then(() => toast('Termo copiado'));
         return;
       }
       if (act === 'aprovar') {
-        if (!confirm('Aprovar o acordo? As cobranças originais serão canceladas (com a marca do acordo) e as parcelas criadas.')) return;
-        await api(`/api/cobranca/acordos/${id}/aprovar`, { method: 'POST', body: {} }); toast('Acordo aprovado');
+        let aviso = '';
+        try { aviso = (await api(`/api/cobranca/acordos/${id}`)).aviso_fatura || ''; } catch { /* segue sem o aviso */ } // 125
+        if (!confirm(`Aprovar o acordo? As cobranças originais serão canceladas (com a marca do acordo) e as parcelas criadas.${aviso ? `\n\n⚠️ ${aviso}` : ''}`)) return;
+        const r = await api(`/api/cobranca/acordos/${id}/aprovar`, { method: 'POST', body: {} }); toast('Acordo aprovado');
+        if (r.aviso_fatura) alert(r.aviso_fatura);
       }
       if (act === 'cancelar' || act === 'quebrar') {
         const reason = prompt(act === 'cancelar' ? 'Motivo do cancelamento (acordo ativo sem pagamento: as cobranças originais voltam a ficar em aberto):' : 'Motivo da quebra (as parcelas em aberto são canceladas e o saldo vira uma cobrança nova):');
@@ -120,7 +124,8 @@
         const s = await api('/api/cobranca/acordos/simular', { method: 'POST', body: body() });
         $('#cbAgrSimOut').innerHTML = `<p>Original ${brl(s.original_cents)}${s.encargos_cents ? ` + encargos ${brl(s.encargos_cents)}` : ''}${s.desconto_cents ? ` − desconto ${brl(s.desconto_cents)}` : ''} = <b>${brl(s.total_cents)}</b></p>
           <p class="muted">${s.installments.map((p) => `${p.n === 0 ? 'Entrada' : `${p.n}ª`}: ${brl(p.amount_cents)} em ${brDate(p.due_date)}`).join(' · ')}</p>
-          ${s.incluir_encargos && !s.regras.configured ? '<p class="muted">⚠️ Encargos não configurados: nada foi acrescentado.</p>' : ''}`;
+          ${s.incluir_encargos && !s.regras.configured ? '<p class="muted">⚠️ Encargos não configurados: nada foi acrescentado.</p>' : ''}
+          ${s.aviso_fatura ? `<p class="fr-al fr-al-soon">🧾 ${esc(s.aviso_fatura)}</p>` : ''}`;
       } catch (err) { fail(err); }
     };
     f.onsubmit = async (e) => {
@@ -160,6 +165,8 @@
         ${can ? '<button class="btn">Salvar encargos</button>' : ''}
       </form>
       ${rules.aviso_cdc ? `<p class="muted">⚠️ ${esc(rules.aviso_cdc)}</p>` : ''}
+      <h4 style="margin:14px 0 6px">🧾 Cobrança com fatura emitida que entra em acordo</h4>
+      <div id="cbAcFat"><p class="muted">Carregando…</p></div>
       ${cb.meta.is_admin ? '<h4 style="margin:14px 0 6px">👤 Quem pode negociar</h4><div id="cbNeg" class="row wrap" style="gap:6px"></div>' : ''}
       <h4 style="margin:14px 0 6px">📜 Histórico de envios</h4>
       <div class="table-wrap"><table class="table com-table"><tr><th>Quando</th><th>Cobrança</th><th>Etapa</th><th>Canal</th><th>Situação</th></tr>
@@ -176,6 +183,7 @@
         $('#cbRgForm').innerHTML = `<div class="pt-new">${list.map((p) => `<p><b>${esc(p.name || '')}</b> · ${esc(p.description)} · D${p.offset_days >= 0 ? '+' : ''}${p.offset_days} · ${esc(cb.meta.channels[p.channel])}<br><small style="white-space:pre-wrap">${esc(p.body)}</small></p>`).join('') || '<p class="muted">Nada a enviar hoje.</p>'}</div>`;
       } catch (err) { fail(err); }
     };
+    renderAcordoFatura(); // 125 (P-53)
     $('#cbEnc').onsubmit = async (e) => {
       e.preventDefault();
       try { await api('/api/cobranca/encargos', { method: 'PUT', body: Object.fromEntries(new FormData(e.target)) }); toast('Encargos salvos'); renderRegua(); } catch (err) { fail(err); }
@@ -199,6 +207,18 @@
     };
   }
 
+  // 125 (P-53): regra para cobrança com fatura emitida que entra em acordo (avisar | bloquear | cancelar)
+  async function renderAcordoFatura() {
+    const box = $('#cbAcFat'); if (!box) return;
+    try {
+      const c = await api('/api/cobranca/acordo-fatura');
+      box.innerHTML = `${Object.entries(c.modos).map(([k, v]) => `<label class="check"><input type="radio" name="cbAcFatModo" value="${k}" ${c.modo === k ? 'checked' : ''} ${c.can_change ? '' : 'disabled'} /> ${esc(v)}</label>`).join('<br>')}
+        <p class="muted small-note">O padrão é <b>avisar</b>. A mudança fica na auditoria. Quem muda: quem pode negociar acordos.</p>`;
+      box.querySelectorAll('[name=cbAcFatModo]').forEach((r) => r.addEventListener('change', async () => {
+        try { await api('/api/cobranca/acordo-fatura', { method: 'PUT', body: { modo: r.value } }); toast('Regra salva'); } catch (err) { fail(err); renderAcordoFatura(); }
+      }));
+    } catch (err) { box.innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
+  }
   async function renderNeg() {
     try {
       const { list } = await api('/api/cobranca/negociadores');

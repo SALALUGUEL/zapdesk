@@ -141,7 +141,7 @@ migration('063_faturamento_estorno_envio', (d) => {
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     company_id INTEGER NOT NULL,
     invoice_id INTEGER NOT NULL REFERENCES invoices(id),
-    kind TEXT NOT NULL,                                -- envio | estorno
+    kind TEXT NOT NULL,                                -- envio | estorno | acordo (125)
     channel TEXT,                                      -- whatsapp | email
     destination TEXT,                                  -- telefone ou e-mail usado (só a equipe vê)
     ok INTEGER NOT NULL DEFAULT 1,
@@ -639,6 +639,30 @@ export function cancelInvoice(cid, actor, id, reason) {
     audit(cid, who(u), 'faturamento.fatura_cancelada', 'invoice', x.id, { numero: x.number, entity_id: x.entity_id, motivo: why });
   })();
   return invoiceDetail(cid, actor, x.id);
+}
+
+/**
+ * 125 (P-53): cancela a fatura EMITIDA cuja cobrança entrou num acordo de dívida aprovado (modo "cancelar fatura" da
+ * Cobrança, src/cobranca.js). Chamado DENTRO da transação da aprovação; a cobrança é cancelada pelo próprio acordo.
+ * Nada é apagado: a fatura fica "cancelada" com o motivo, quem e quando; o número não volta para a fila.
+ * Fatura com recibo ativo não é cancelada (409): cancele os recibos antes, como no cancelamento manual.
+ */
+export function cancelInvoiceByAgreement(cid, actor, invoiceId, agreementNumber) {
+  const uid = actor?.type === 'user' ? actor.user?.id ?? null : null;
+  if (!uid) throw new PermissionError('Só uma pessoa aprova acordo que cancela fatura. O Lion não.');
+  const x = db.prepare('SELECT * FROM invoices WHERE id = ? AND company_id = ?').get(Number(invoiceId), cid);
+  if (!x || x.status !== 'emitida') return null;
+  if (receivedOf(x.id) > 0) throw Object.assign(new ValidationError('FATURA_COM_RECIBO', `A Fatura nº ${x.number} tem recibo emitido: cancele os recibos dela no 🧾 Faturamento antes de aprovar o acordo (ou mude a opção do acordo com fatura para "avisar")`), { status: 409 });
+  const why = `Cobrança renegociada no acordo ${agreementNumber}`;
+  db.prepare("UPDATE invoices SET status = 'cancelada', cancel_reason = ?, cancelled_by = ?, cancelled_at = ?, updated_at = ? WHERE id = ? AND status = 'emitida'").run(why, uid, now(), now(), x.id);
+  if (benefitHook) benefitHook.release(cid, actor, x.id, why); // 109: o benefício lançado volta a ficar disponível
+  audit(cid, { type: 'user', id: uid }, 'faturamento.fatura_cancelada', 'invoice', x.id, { numero: x.number, entity_id: x.entity_id, motivo: why, origem: 'acordo', acordo: agreementNumber });
+  return { id: x.id, number: x.number };
+}
+/** 125: anota um fato na linha do tempo da fatura (invoice_events kind 'acordo'). */
+export function invoiceNote(cid, invoiceId, text, userId = null) {
+  db.prepare("INSERT INTO invoice_events (company_id, invoice_id, kind, channel, destination, ok, detail, user_id, created_at) VALUES (?, ?, 'acordo', NULL, NULL, 1, ?, ?, ?)")
+    .run(cid, Number(invoiceId), String(text).slice(0, 600), userId, now());
 }
 
 /** Dá baixa (paga). Opcionalmente emite o recibo do saldo. A cobrança ligada no Financeiro também fica paga. */

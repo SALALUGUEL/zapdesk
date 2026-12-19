@@ -276,11 +276,25 @@
         <button type="button" class="btn" data-ce="fornecedores">⭐ Avaliação de fornecedores</button>
         <button type="button" class="btn" data-sx="divergencias">⚠️ Divergências no recebimento</button>
       </div>
+      ${m.can_options ? `<details class="small-note"><summary>⚙️ Opções de compras</summary><div id="ceOpts"><p class="muted">Carregando…</p></div></details>` : ''}
       <div class="table-wrap"><table class="table com-table" id="cePTable"></table></div>
       <p class="muted small-note">Fluxo: <b>requisição</b> → <b>cotações</b> com fornecedores (3 é o recomendado, não obrigatório) → escolha da cotação → <b>aprovação</b> (só quem tem "Aprova compras"; o Lion nunca aprova) → <b>pedido de compra</b> (PC) → <b>recebimento</b> total ou parcial, que dá entrada no estoque. A conta a pagar, se gerada, fica <b>em aberto</b> no 💰 Financeiro até alguém dar baixa.</p>`;
+    if (m.can_options) renderOptions();
     $('#cePStatus').onchange = loadPurchases;
     $('#cePQ').oninput = debounce(loadPurchases);
     loadPurchases();
+  }
+  // 125: opções da empresa (desligadas por padrão; quem tem "Aprova compras" muda)
+  async function renderOptions() {
+    const host = el('ceOpts'); if (!host) return;
+    try {
+      const r = await api('/api/compras/opcoes');
+      host.innerHTML = Object.entries(r.opcoes).map(([k, o]) => `<label class="check"><input type="checkbox" data-ce-opt="${k}" ${o.on ? 'checked' : ''} ${o.can_change ? '' : 'disabled'} /> ${esc(o.label)}</label>`).join('<br>')
+        + '<p class="muted">Desligada, a justificativa continua opcional. A mudança fica na auditoria.</p>';
+      host.querySelectorAll('[data-ce-opt]').forEach((c) => c.addEventListener('change', async () => {
+        try { await api('/api/compras/opcoes', { method: 'PUT', body: { key: c.dataset.ceOpt, on: c.checked } }); toast('Opção salva'); await loadMeta(); } catch (err) { c.checked = !c.checked; fail(err); }
+      }));
+    } catch (err) { host.innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
   }
   async function loadPurchases() {
     const q = new URLSearchParams({ status: $('#cePStatus').value, q: $('#cePQ').value });
@@ -490,7 +504,10 @@
       const full = ce.cur.quotes.filter((x) => ce.cur.items.every((it) => x.prices[it.id] != null));
       const min = full.length ? Math.min(...full.map((x) => x.total_cents)) : null;
       let reason = '';
-      if (q && min != null && q.total_cents > min) { reason = prompt(`Esta cotação (${brl(q.total_cents)}) não é a de menor total (${brl(min)}). Justifique a escolha (prazo, qualidade, garantia…):`); if (reason === null) return; }
+      if (q && min != null && q.total_cents > min) {
+        const must = !!ce.meta.justificativa_obrigatoria; // 125: opção da empresa
+        reason = prompt(`Esta cotação (${brl(q.total_cents)}) não é a de menor total (${brl(min)}). Justifique a escolha (prazo, qualidade, garantia…)${must ? ` — OBRIGATÓRIO, mínimo ${ce.meta.min_justificativa} letras` : ''}:`); if (reason === null) return;
+      }
       else if (ce.cur.quotes.length < 3) { reason = prompt('Menos de 3 cotações. Justificativa (opcional):', ''); if (reason === null) return; }
       return actP(() => api(`/api/compras/pedidos/${ce.cur.id}/cotacoes/${es.dataset.ceEscolher}/escolher`, { method: 'POST', body: { reason } }), 'Cotação escolhida');
     }

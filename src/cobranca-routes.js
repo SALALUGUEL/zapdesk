@@ -60,6 +60,9 @@ export function cobrancaRouter({ auth }) {
     if (!(can(actor(req), 'financeiro.negociar') || (a.status === 'proposta' && a.created_by === req.user.id))) throw Object.assign(new Error('Só quem pode negociar cancela este acordo'), { status: 403, code: 'SEM_PERMISSAO' });
     return c.cancelAgreement(cid(req), actor(req), req.params.id, req.body?.reason);
   }));
+  // 125 (P-53): cobrança com fatura emitida que entra em acordo — avisar (padrão) | bloquear | cancelar
+  r.get('/acordo-fatura', auth, ver, wrap((req) => ({ ...c.acordoFaturaConfig(cid(req)), can_change: can(actor(req), 'financeiro.negociar') })));
+  r.put('/acordo-fatura', auth, todaEmpresa, negociar, wrap((req) => c.setAcordoFaturaModo(cid(req), actor(req), req.body?.modo)));
   r.post('/acordos/:id/quebrar', auth, todaEmpresa, negociar, wrap((req) => c.breakAgreement(cid(req), actor(req), req.params.id, req.body?.reason)));
 
   // régua

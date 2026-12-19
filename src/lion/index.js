@@ -89,6 +89,7 @@ import '../atendimento-canais.js'; import '../juridico-notificacao-wa.js'; impor
 import '../fin-rotinas.js'; // 114 (Financeiro: baixa parcial com saldo em aberto e lançamentos recorrentes; benefício na cobrança avulsa em marketing-beneficios.js)
 import '../migracao.js'; // 118 (M25 migração de dados: lotes de planilha com mapeamento, simulação, importação/desfazer, numeração e conferência)
 import '../fin-reserva-online.js'; import '../atendimento-pesquisa-canal.js'; import '../portal/proprietario-repasse.js'; import '../licenciamento-royalties.js'; // 119 (Financeiro: pagamento online de reserva lançado como recebido, estorno revertendo; Atendimento: pesquisa de satisfação por canal; SAL OWNER: repasse "o que seria devido" e documentos; Franquias: relatório mensal do que seria devido)
+import '../fin-reajuste.js'; // 125 (Financeiro: reajuste de recorrentes por índice, opção desligada por padrão; acordo × fatura em cobranca.js; justificativa de cotação em compras.js)
 import { sweepExpired } from './reservations.js';
 
 try {

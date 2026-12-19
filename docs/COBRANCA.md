@@ -60,3 +60,13 @@ A receber (clientes) ou a pagar (fornecedores), por CPF/CNPJ, na data de referê
 ## Tabelas (088)
 
 `fin_late_rules`, `fin_agreements`, `fin_agreement_items`, `fin_agreement_installments`, `fin_dunning_config`, `fin_dunning_steps`, `fin_dunning_log`; colunas novas `fin_entries.agreement_id` e `fin_entries.dunning_paused`. Só acréscimos. 124: coluna `fin_agreement_items.received_cents` (já recebido em recibo parcial da fatura).
+
+## 🧾 Cobrança com fatura emitida que entra em acordo (125, P-53)
+
+Opção da empresa (`company_settings.cobranca_acordo_fatura`), configurável em 🤝 Cobrança › Régua (quem pode negociar acordos — financeiro.negociar; o Lion não). `GET/PUT /api/cobranca/acordo-fatura` { modo }.
+
+- **avisar** (padrão): a simulação, a proposta e a aprovação mostram o aviso; a proposta e a aprovação ficam anotadas no histórico da fatura (`invoice_events`, kind `acordo`). A fatura continua emitida.
+- **bloquear**: simulação/proposta e também a aprovação de proposta antiga são recusadas (409 `FATURA_EMITIDA`).
+- **cancelar**: na **aprovação** do acordo a fatura é cancelada (`faturamento.cancelInvoiceByAgreement`: motivo "Cobrança renegociada no acordo AC-…", quem e quando, auditoria `faturamento.fatura_cancelada` com `origem: 'acordo'`; nunca apagada; o número não volta para a fila). Fatura com recibo ativo: aprovação recusada (409 `FATURA_COM_RECIBO`) — cancele os recibos antes ou use "avisar". Cancelar o acordo depois reabre a cobrança, mas a fatura continua cancelada (anotado no histórico dela).
+- Vale para cobranças ligadas a fatura por `invoices.fin_entry_id` (a cobrança criada pela própria fatura, `source = 'faturamento'`, continua bloqueada como antes).
+- Testes: `test/frente125-opcoes.test.js`.

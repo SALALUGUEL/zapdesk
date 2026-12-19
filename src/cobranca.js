@@ -14,10 +14,17 @@
 //    cobrança. Desligada por padrão; ligada, substitui os lembretes de cobrança antigos dos Avisos.
 //    Cada etapa vai no máximo uma vez por cobrança e vencimento; cobrança pode ser pausada.
 // 4) Aging de recebíveis (e de contas a pagar) por cliente/fornecedor e faixa de atraso, com CSV.
+// 5) (125, P-53) Cobrança ligada a FATURA EMITIDA que entra em acordo: opção da empresa (company_settings
+//    'cobranca_acordo_fatura') com 3 modos — "avisar" (padrão: aviso na proposta e na aprovação + anotação no
+//    histórico da fatura; a fatura continua emitida), "bloquear" (proposta e aprovação recusadas, 409) e
+//    "cancelar" (na APROVAÇÃO a fatura é cancelada com motivo e auditoria; nunca apagada; recibo ativo = 409).
+//    Quem muda: financeiro.negociar (pessoa). A decisão da regra é do dono (P-53).
 // ---------------------------------------------------------------------------
 import { db } from './db.js';
 import { migration, hasColumn } from './core/migrate.js';
-import { audit } from './core/tenancy.js';
+import { audit, companySetting, setCompanySetting } from './core/tenancy.js';
+import { PermissionError, requirePerm } from './core/permissions.js';
+import { cancelInvoiceByAgreement, invoiceNote } from './faturamento.js'; // 125 (P-53): acordo × fatura emitida
 import { unitClause } from './core/escopo.js';
 import * as fin from './financeiro.js';
 
@@ -173,6 +180,51 @@ const BLOCKED_SOURCES = {
   acordo: 'Parcela de outro acordo: registre a quebra daquele acordo primeiro (o saldo vira uma cobrança nova, que pode ser negociada)',
 };
 
+// ======================================================================= 5) acordo × fatura emitida (125, P-53)
+export const ACORDO_FATURA_MODOS = {
+  avisar: 'Avisar (padrão): mostra o aviso na proposta e na aprovação e anota no histórico da fatura; a fatura continua emitida',
+  bloquear: 'Bloquear: cobrança com fatura emitida não entra em acordo (cancele a fatura antes)',
+  cancelar: 'Cancelar a fatura: na aprovação do acordo a fatura é cancelada (com motivo e auditoria; nada é apagado)',
+};
+const ACORDO_FATURA_KEY = 'cobranca_acordo_fatura';
+export function acordoFaturaModo(cid) {
+  const v = companySetting(cid, ACORDO_FATURA_KEY, 'avisar');
+  return Object.hasOwn(ACORDO_FATURA_MODOS, v) ? v : 'avisar';
+}
+export function acordoFaturaConfig(cid) { return { modo: acordoFaturaModo(cid), modos: ACORDO_FATURA_MODOS }; }
+/** Muda o modo (pessoa com financeiro.negociar; o Lion nunca). Auditado. */
+export function setAcordoFaturaModo(cid, actor, modo) {
+  if (actor?.type !== 'user' || !actor.user?.id) throw new PermissionError('Só uma pessoa muda esta opção. O Lion não.');
+  requirePerm(actor, 'financeiro.negociar', 'Sem permissão: mudar a regra de acordo com fatura (precisa de "negociar acordos")');
+  const m = String(modo || '');
+  if (!Object.hasOwn(ACORDO_FATURA_MODOS, m)) throw fail('MODO_INVALIDO', 'Modo inválido (avisar, bloquear ou cancelar)');
+  const antes = acordoFaturaModo(cid);
+  setCompanySetting(cid, ACORDO_FATURA_KEY, m);
+  if (antes !== m) audit(cid, who(actor), 'financeiro.acordo_fatura_opcao', 'company_setting', null, { de: antes, para: m });
+  return acordoFaturaConfig(cid);
+}
+/** Faturas EMITIDAS ligadas às cobranças (invoices.fin_entry_id). Sem o módulo de faturamento: []. */
+function emittedInvoices(cid, entryIds) {
+  const ids = [...new Set(entryIds.map(Number).filter((x) => x > 0))];
+  if (!ids.length) return [];
+  try {
+    return db.prepare(`SELECT id, number, fin_entry_id, total_cents FROM invoices WHERE company_id = ? AND status = 'emitida' AND fin_entry_id IN (${ids.map(() => '?').join(',')}) ORDER BY id`).all(cid, ...ids);
+  } catch { return []; }
+}
+function faturaAviso(faturas, modo) {
+  if (!faturas.length) return null;
+  const nums = faturas.map((x) => `nº ${x.number}`).join(', ');
+  if (modo === 'cancelar') return `Cobrança com fatura emitida (${nums}): na aprovação do acordo a fatura será CANCELADA (com motivo e auditoria).`;
+  if (modo === 'bloquear') return `Cobrança com fatura emitida (${nums}): pela regra da empresa, ela não pode entrar em acordo. Cancele a fatura no 🧾 Faturamento antes.`;
+  return `Atenção: cobrança com fatura emitida (${nums}). Aprovado o acordo, a cobrança é cancelada no Financeiro, mas a fatura continua emitida — confira no 🧾 Faturamento.`;
+}
+function checkFaturas(cid, entryIds) {
+  const modo = acordoFaturaModo(cid);
+  const faturas = emittedInvoices(cid, entryIds);
+  if (faturas.length && modo === 'bloquear') throw fail('FATURA_EMITIDA', faturaAviso(faturas, modo), 409);
+  return { modo_fatura: modo, faturas, aviso_fatura: faturaAviso(faturas, modo) };
+}
+
 /** Divide `total` em `n` parcelas iguais (centavos que sobram vão para a última) com vencimento mensal. */
 export function schedule(total, n, firstDue) {
   if (!(n >= 1)) return [];
@@ -236,7 +288,9 @@ export function simulate(cid, b = {}, day = today()) {
   }
   const parcelas = schedule(total - entrada, n, b.first_due);
   if (parcelas.some((p) => p.amount_cents <= 0)) throw fail('PARCELAS_INVALIDAS', 'Parcelas demais para esse valor');
+  const fat = checkFaturas(cid, ids); // 125 (P-53)
   return {
+    ...fat,
     doc, name: entries[0].name, customer_id: entries[0].customer_id, items, incluir_encargos: incluir,
     original_cents: original, encargos_cents: encargos, desconto_cents: desconto, total_cents: total, entrada_cents: entrada, entrada_due: entradaDue,
     parcelas: n, first_due: b.first_due,
@@ -251,7 +305,9 @@ function agrRow(a) {
   const inst = db.prepare(`SELECT p.*, e.status AS entry_status, e.paid_at FROM fin_agreement_installments p
     LEFT JOIN fin_entries e ON e.id = p.fin_entry_id WHERE p.agreement_id = ? ORDER BY p.n`).all(a.id);
   const pago = inst.filter((p) => p.entry_status === 'pago').reduce((s, p) => s + p.amount_cents, 0);
-  return { ...a, status_label: AGR_STATUS[a.status] || a.status, items, installments: inst, pago_cents: pago, saldo_cents: a.status === 'ativo' ? a.total_cents - pago : 0 };
+  // 125: faturas ainda emitidas ligadas às cobranças do acordo (aviso na tela da proposta/aprovação)
+  const fat = a.status === 'proposta' ? (() => { const modo = acordoFaturaModo(a.company_id); const f = emittedInvoices(a.company_id, items.map((i) => i.fin_entry_id)); return { modo_fatura: modo, faturas: f, aviso_fatura: faturaAviso(f, modo) }; })() : {};
+  return { ...a, ...fat, status_label: AGR_STATUS[a.status] || a.status, items, installments: inst, pago_cents: pago, saldo_cents: a.status === 'ativo' ? a.total_cents - pago : 0 };
 }
 
 /** Acordo ativo cujas parcelas foram todas pagas vira "quitado". */
@@ -287,7 +343,8 @@ export function proposeAgreement(cid, actor, b = {}) {
         sim.first_due, sim.entrada_due, txt(b.notes, 1000), by(actor), t, t).lastInsertRowid);
     for (const i of sim.items) db.prepare('INSERT INTO fin_agreement_items (agreement_id, fin_entry_id, amount_cents, encargos_cents, dias_atraso, received_cents) VALUES (?, ?, ?, ?, ?, ?)').run(id, i.fin_entry_id, i.amount_cents, i.encargos_cents, i.dias_atraso, i.received_cents || 0);
     for (const p of sim.installments) db.prepare('INSERT INTO fin_agreement_installments (agreement_id, n, due_date, amount_cents) VALUES (?, ?, ?, ?)').run(id, p.n, p.due_date, p.amount_cents);
-    audit(cid, who(actor), 'financeiro.acordo_proposto', 'fin_agreement', id, { numero: number, total_cents: sim.total_cents, parcelas: sim.parcelas, cobrancas: sim.items.map((i) => i.fin_entry_id) });
+    audit(cid, who(actor), 'financeiro.acordo_proposto', 'fin_agreement', id, { numero: number, total_cents: sim.total_cents, parcelas: sim.parcelas, cobrancas: sim.items.map((i) => i.fin_entry_id), ...(sim.faturas.length ? { faturas: sim.faturas.map((x) => x.id), modo_fatura: sim.modo_fatura } : {}) });
+    for (const x of sim.faturas) invoiceNote(cid, x.id, `A cobrança desta fatura entrou na proposta de acordo ${number}${sim.modo_fatura === 'cancelar' ? ' (aprovado o acordo, a fatura será cancelada)' : ' (a fatura continua emitida)'}`, by(actor)); // 125
     return id;
   });
   return getAgreement(cid, run());
@@ -297,6 +354,8 @@ export function proposeAgreement(cid, actor, b = {}) {
 export function approveAgreement(cid, actor, id) {
   const a = getAgreement(cid, id);
   if (a.status !== 'proposta') throw fail('SITUACAO', 'Só uma proposta pode ser aprovada', 409);
+  const fat = checkFaturas(cid, a.items.map((i) => i.fin_entry_id)); // 125 (P-53): bloquear = 409 aqui também
+  const canceladas = [];
   const run = db.transaction(() => {
     const units = new Set();
     for (const i of a.items) {
@@ -322,11 +381,18 @@ export function approveAgreement(cid, actor, id) {
       fin.updateEntry(cid, actor, i.fin_entry_id, { status: 'cancelado' });
       db.prepare("UPDATE fin_entries SET agreement_id = ?, notes = TRIM(COALESCE(notes, '') || ? ) WHERE id = ?").run(a.id, `\nRenegociado no acordo ${a.number}.`, i.fin_entry_id);
     }
+    // 125: fatura emitida ligada — cancelar (modo "cancelar") ou só anotar no histórico (modo "avisar")
+    for (const x of fat.faturas) {
+      if (fat.modo_fatura === 'cancelar') {
+        const c = cancelInvoiceByAgreement(cid, actor, x.id, a.number);
+        if (c) { canceladas.push(c); invoiceNote(cid, x.id, `Fatura cancelada na aprovação do acordo ${a.number} (a cobrança foi renegociada)`, by(actor)); }
+      } else invoiceNote(cid, x.id, `Acordo ${a.number} aprovado: a cobrança desta fatura foi cancelada no Financeiro (renegociada), mas a FATURA CONTINUA EMITIDA — confira`, by(actor));
+    }
     db.prepare("UPDATE fin_agreements SET status = 'ativo', approved_by = ?, approved_at = ?, updated_at = ? WHERE id = ?").run(by(actor), now(), now(), a.id);
-    audit(cid, who(actor), 'financeiro.acordo_aprovado', 'fin_agreement', a.id, { numero: a.number, total_cents: a.total_cents, parcelas: total });
+    audit(cid, who(actor), 'financeiro.acordo_aprovado', 'fin_agreement', a.id, { numero: a.number, total_cents: a.total_cents, parcelas: total, ...(fat.faturas.length ? { modo_fatura: fat.modo_fatura, faturas: fat.faturas.map((x) => x.id), faturas_canceladas: canceladas.map((x) => x.id) } : {}) });
   });
   run();
-  return getAgreement(cid, a.id);
+  return { ...getAgreement(cid, a.id), modo_fatura: fat.modo_fatura, faturas: fat.faturas, faturas_canceladas: canceladas, aviso_fatura: fat.faturas.length ? (fat.modo_fatura === 'cancelar' ? `Fatura(s) cancelada(s): ${canceladas.map((x) => `nº ${x.number}`).join(', ')}` : fat.aviso_fatura) : null };
 }
 
 /** Cancela: proposta (quem propôs ou negociador) ou acordo ativo sem parcela paga (reabre as originais). */
@@ -342,6 +408,10 @@ export function cancelAgreement(cid, actor, id, reason) {
       for (const i of a.items) {
         fin.updateEntry(cid, actor, i.fin_entry_id, { status: 'aberto' });
         db.prepare("UPDATE fin_entries SET notes = TRIM(COALESCE(notes, '') || ?) WHERE id = ?").run(`\nAcordo ${a.number} cancelado: cobrança reaberta.`, i.fin_entry_id);
+        // 125: anota na fatura ligada (a fatura cancelada pelo acordo NÃO volta sozinha: emita outra se precisar)
+        let invs = [];
+        try { invs = db.prepare('SELECT id, status FROM invoices WHERE company_id = ? AND fin_entry_id = ?').all(cid, i.fin_entry_id); } catch { /* sem faturamento */ }
+        for (const x of invs) invoiceNote(cid, x.id, `Acordo ${a.number} cancelado: a cobrança foi reaberta no Financeiro${x.status === 'cancelada' ? '; esta fatura continua cancelada (emita outra se precisar)' : ''}`, by(actor));
       }
     }
     db.prepare("UPDATE fin_agreements SET status = 'cancelado', reason = ?, closed_by = ?, closed_at = ?, updated_at = ? WHERE id = ?").run(why, by(actor), now(), now(), a.id);
