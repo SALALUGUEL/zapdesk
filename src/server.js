@@ -1495,6 +1495,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/sinistros.js"', `src="/sinistros.js?v=${BUILD}"`)
   .replace('src="/assistencia.js"', `src="/assistencia.js?v=${BUILD}"`)
   .replace('src="/combustivel.js"', `src="/combustivel.js?v=${BUILD}"`)
+  .replace('src="/frota-gestao.js"', `src="/frota-gestao.js?v=${BUILD}"`)
   .replace('src="/compras.js"', `src="/compras.js?v=${BUILD}"`)
   .replace('src="/rh.js"', `src="/rh.js?v=${BUILD}"`)
   .replace('src="/rh-pessoal.js"', `src="/rh-pessoal.js?v=${BUILD}"`)

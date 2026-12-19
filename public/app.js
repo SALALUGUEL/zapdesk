@@ -5106,6 +5106,7 @@ function renderFrotaVehicle() {
     <div data-fr-os></div>
     <div data-fr-sin></div>
     <div data-fr-comb></div>
+    <div data-fr-gestao></div>
 
     <h4 class="dash-h">Manutenções</h4>
     ${ed ? `<details class="fr-box"><summary>🔧 Lançar manutenção</summary><form class="pt-new fr-form" data-fr-serv>
@@ -5139,6 +5140,7 @@ function renderFrotaVehicle() {
   if (fr.meta.can_sin) window.sinVehicleBox?.(v, $('[data-fr-sin]', $('#frDetail'))); // sinistros e apólices do carro (public/sinistros.js)
   window.ptOwnerBox?.(v, $('[data-fr-owner]', $('#frDetail')), fr.meta.can_edit); // proprietário/investidor do carro (public/portais.js)
   window.clVehicleBox?.(v, $('[data-fr-comb]', $('#frDetail'))); // últimos abastecimentos e consumo (public/combustivel.js)
+  window.fgVehicleBox?.(v, $('[data-fr-gestao]', $('#frDetail'))); // 087: plano preventivo, documentos, chaves, TCO e linha do tempo (public/frota-gestao.js)
   window.ckSaidaBox?.(v, $('[data-fr-use]', $('#frDetail'))); // saída ligada ao pedido de reserva/contrato (public/contratos-extra.js)
   window.caucaoBox?.(v, open, $('[data-fr-caucao]', $('#frDetail'))); // 085: caução no cartão / manual da saída (public/contratos-extra.js)
   api(`/api/frota/veiculos/${v.id}/vistorias`).then(({ list }) => {

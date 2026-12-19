@@ -7,7 +7,8 @@ Menu lateral **🚗 Frota**. Mostra cada veículo da locadora: com quem está, q
 | Permissão | Quem tem | O que libera |
 |---|---|---|
 | `frota.ver` | todo atendente | ver veículos, pendências, agenda e detalhes |
-| `frota.editar` | administrador, ou quem tiver **Edita frota** ligado em Ajustes › Usuários | cadastrar e editar veículos, lançar manutenções, registrar saídas e devoluções, importar a planilha |
+| `frota.editar` | administrador, ou quem tiver **Edita frota** ligado em Ajustes › Usuários | cadastrar e editar veículos, lançar manutenções, registrar saídas e devoluções, importar a planilha, planos preventivos, documentos, chaves, valor de mercado, iniciar venda/baixa, anúncio e propostas |
+| `frota.vender` | administrador, ou quem for ligado em 🏷️ Renovação e venda › "Quem pode vender/baixar carro" | **só pessoas** (o Lion nunca): aceitar proposta de compra, concluir a venda ou outra baixa, cancelar com proposta aceita e mudar a política de renovação |
 
 ## Abas
 
@@ -19,6 +20,9 @@ Menu lateral **🚗 Frota**. Mostra cada veículo da locadora: com quem está, q
 - **Agenda**: saídas, devoluções previstas e manutenções agendadas dos próximos dias. Devoluções e manutenções atrasadas também aparecem.
 - **🔧 Ordens de serviço** (só quem tem a permissão): OS de manutenção com oficina, orçamento, aprovação, execução e custo. Veja [MANUTENCAO.md](MANUTENCAO.md). O detalhe de cada veículo mostra as OS dele e o botão **➕ Abrir OS**.
 - **🛡️ Sinistros e seguros** (só quem tem a permissão): apólices com alerta de vencimento e sinistros com andamento, decisões humanas e carro "Sinistrado". Veja [SINISTROS.md](SINISTROS.md). O detalhe de cada veículo mostra as apólices e os sinistros dele. O vencimento do seguro do carro acompanha a apólice ativa mais longa.
+- **🗓️ Preventiva**: agenda automática dos itens do plano de manutenção preventiva de cada modelo e os planos. Veja abaixo.
+- **📄 Documentos e chaves**: documentos vencendo/vencidos da frota inteira, carros sem data de IPVA/CRLV/seguro e chaves fora do quadro.
+- **🏷️ Renovação e venda**: desmobilizações em andamento (venda ou baixa), candidatos à renovação e a política de renovação.
 - **Importar planilha**: veja abaixo.
 
 O selo vermelho no botão 🚗 do menu conta as pendências. Elas também aparecem no **📊 Painel** (Comercial), no grupo "Agora".
@@ -88,6 +92,49 @@ O que acontece com cada placa:
 
 Veja [COMBUSTIVEL-LOGISTICA.md](COMBUSTIVEL-LOGISTICA.md).
 
+## Preventiva, documentos, chaves e linha do tempo (migração 087)
+
+Código: `src/frota/gestao.js`, tela: `public/frota-gestao.js`, testes: `test/frota-gestao.test.js`.
+
+### Plano de manutenção preventiva por modelo
+
+- Em **🗓️ Preventiva › ➕ Novo plano**: nome, **marca**, **modelo** (parte do nome, ex.: "argo") e, se quiser, **categoria**; e os itens do **manual do fabricante** (troca de óleo e filtro, correia, velas, fluido de freio, rodízio de pneus…), cada um com intervalo **em km e/ou meses** (vence pelo que chegar primeiro). O sistema **não traz intervalos prontos**: quem cadastra é a empresa.
+- O plano vale para os carros daquele modelo (o mais específico vence: modelo conta mais que marca/categoria). No detalhe do carro dá para **escolher outro plano** (ex.: "uso severo"); um plano sem marca/modelo só vale quando escolhido no carro.
+- Para cada item: último feito (data e km), vencimento, **data prevista** (pelo km médio do carro nos últimos 180 dias, a partir dos km de saídas, devoluções, manutenções e abastecimentos) e situação **em dia / chegando / vencido / sem registro anterior**. "Chegando" usa a antecedência da Frota (1.000 km ou 15 dias).
+- Item sem registro anterior não é calculado: **registre o último feito** (mesmo antigo, sem valor) para começar a contar. O item do tipo "revisão" usa a última revisão do carro enquanto não houver registro.
+- **Agendar** cria a manutenção "agendada" (aparece na 📅 Agenda). **Registrar feito** (marque os itens na tabela do carro) lança a manutenção feita ligada ao item (`fleet_services.pm_item_id`), fecha o agendamento e sobe o km; com vários itens, o **valor vai só no primeiro** (sem contar duas vezes na rentabilidade). Pela API dá para só **ligar** um lançamento já feito (`service_id`) ou a manutenção de uma OS concluída (`work_order_id`).
+- Itens vencidos/chegando viram **pendência do carro** (aba ⚠️, selo do menu, `fleetSummary.preventivas`). O item "revisão" do plano não repete o aviso de revisão que a Frota já mostra.
+- Carro vendido ou inativo sai da agenda.
+
+### Documentos do veículo
+
+- No detalhe do carro, **📄 Documentos do carro › ➕ Lançar documento**: tipo (CRLV, IPVA, seguro, tacógrafo, GNV, vistoria/laudo, alienação, nota fiscal de compra, garantia, rastreador, outro), número, emissão, vencimento, valor e arquivo (PDF/JPG/PNG/WEBP até 10 MB), gravado **cifrado** em `DATA_DIR/frota-documentos` e incluído no backup dos arquivos.
+- O documento novo **substitui** o válido do mesmo tipo (o antigo fica "substituído", no histórico). Cancelar pede motivo; nada é apagado.
+- **CRLV, IPVA e seguro** atualizam os vencimentos do carro (licenciamento, IPVA, seguro), **só para frente**. Os demais tipos com vencimento em até 30 dias viram pendência do carro.
+- O sistema **não consulta Detran nem Sefaz**: as datas são as do documento.
+
+### Controle de chaves
+
+- No detalhe do carro, **🗝️ Chaves**: cadastre cada chave (Principal, Reserva, cartão…) com gancho e local. **Retirar** (com quem fica e devolução prevista), **devolver**, **extraviada** e **inativar** (estes dois pedem motivo). Tudo fica nas movimentações.
+- Chave retirada além da data prevista ou extraviada vira pendência do carro. Na venda/baixa, as chaves ficam inativas.
+
+### Linha do tempo
+
+Botão **🕓 Ver tudo o que aconteceu com o carro**: cadastro, compra, saídas e devoluções, manutenções, OS (só para quem vê OS), vistorias, abastecimentos, multas, sinistros (só para quem vê sinistros), chamados de assistência, documentos, chaves, venda e edições do cadastro, do mais novo para o mais antigo, com filtro por tipo. Só leitura.
+
+## TCO, renovação e venda do carro (migração 087)
+
+Código: `src/frota/desmobilizacao.js`.
+
+- **💰 Custo total de propriedade** (detalhe do carro, para quem vê a 📈 Rentabilidade): da data de compra (ou do cadastro) até hoje ou a venda. **TCO = depreciação + custos de operação**. A depreciação é *valor de compra − valor de venda* (carro vendido) ou *− valor de mercado* **informado** pela empresa com a **fonte e a data** ("✏️ Informar valor de mercado"; ex.: Tabela FIPE consultada em tal dia). Sem esse valor, a depreciação fica "não informada": o sistema não estima nem consulta nada fora. Os custos de operação são os mesmos da rentabilidade (manutenção, peças, fornecedores, multas não cobradas, custo fixo mensal, combustível e pedágios, sem contar duas vezes). Mostra por mês, por km rodado em locação, a receita e o resultado da vida do carro.
+- **Ponto de renovação**: série mensal do custo de operação (até 72 meses). Como o sistema não tem a curva de revenda, a depreciação é tratada como linear; nesse caso o menor custo médio por mês acontece quando o custo do mês passa a média acumulada. A tela mostra o **mês de vida com menor custo médio** (a partir do 6º mês) e se os **últimos 3 meses** já estão acima da média.
+- **♻️ Renovação da frota** (aba 🏷️): carros ativos com idade, km, custo de operação por mês (vida × últimos 90 dias), resultado dos últimos 6 meses e motivos. A **política de renovação** (idade máxima, km máximo, % do custo recente acima da média) é **opcional e vazia**; "deu prejuízo nos últimos 6 meses" sempre aparece.
+- **Desmobilização**: *planejada → anunciada → proposta aceita → concluída* (ou *cancelada*). Tipos: venda, perda total, furto/roubo, devolução (leasing) e sucata.
+  - **Anúncio**: preço pedido, onde foi anunciado (texto) e texto montado dos dados do carro (editável). O sistema **não publica** em portais.
+  - **Propostas** de compradores (nome, CPF/CNPJ, telefone, valor, validade, condições). **Aceitar** exige `frota.vender` e a **confirmação do valor**; recusar/retirada: `frota.editar`.
+  - **Concluir** (`frota.vender`, confirmando o valor): recusa se o carro está com cliente ou com OS em execução; grava **data e valor** no carro (`fleet_vehicles.sale_date`/`sale_cents`), deixa o carro **Vendido** (outras baixas: **Inativo**), inativa as chaves, cancela os agendamentos e recusa as propostas abertas. **Nenhum lançamento financeiro, nota fiscal ou comunicação de venda ao Detran** é feito pelo sistema (pendências da frente).
+  - Tudo no histórico da desmobilização, na linha do tempo do carro e na auditoria (`frota.desmobilizacao_*`).
+
 ## Ligação com o resto do ZapDesk
 
 O detalhe do veículo lista as solicitações do site (📥) e os pedidos de manutenção do robô do WhatsApp com a mesma placa.
@@ -110,5 +157,15 @@ O detalhe do veículo lista as solicitações do site (📥) e os pedidos de man
 | GET | `/checkout/candidatos?vehicle_id=` (pedidos para escolher na saída) | `frota.editar` |
 | GET | `/checkout/reserva/:id`, `/checkout/contrato/:id` (saídas, devoluções, km e vistorias) | `frota.ver`, `reservas.ver` ou `contratos.ver` |
 | POST | `/importar` (multipart `file`, `dry_run=1` só confere) | `frota.editar` |
+| GET | `/gestao/meta`, `/preventiva/planos`, `/preventiva/agenda?days=&level=`, `/veiculos/:id/preventiva` | `frota.ver` |
+| POST/PUT | `/preventiva/planos`, `/preventiva/planos/:pid`, `/veiculos/:id/preventiva/plano`, `/veiculos/:id/preventiva/agendar`, `/veiculos/:id/preventiva/feito` | `frota.editar` |
+| GET | `/documentos?days=`, `/veiculos/:id/documentos`, `/documentos/:id/arquivo`, `/chaves?status=`, `/veiculos/:id/chaves`, `/veiculos/:id/linha-do-tempo?kinds=&limit=` | `frota.ver` |
+| POST | `/veiculos/:id/documentos` (multipart `file` opcional), `/documentos/:id/cancelar`, `/veiculos/:id/chaves`, `/chaves/:id/retirada\|devolucao\|extravio\|inativada` | `frota.editar` |
+| GET | `/veiculos/:id/tco`, `/renovacao` | `frota.ver` + `painel.ver` ou `financeiro.ver` |
+| PUT | `/veiculos/:id/valor-mercado` | `frota.editar` |
+| PUT | `/renovacao/politica` | `frota.vender` |
+| GET | `/venda/meta`, `/desmobilizacao?status=`, `/desmobilizacao/:id` | `frota.ver` |
+| POST/PUT | `/desmobilizacao`, `/desmobilizacao/:id/anuncio`, `/desmobilizacao/:id/propostas`, `/desmobilizacao/:id/propostas/:oid/recusar\|retirada`, `/desmobilizacao/:id/cancelar` | `frota.editar` (cancelar com proposta aceita: `frota.vender`) |
+| POST | `/desmobilizacao/:id/propostas/:oid/aceitar`, `/desmobilizacao/:id/concluir` (`confirm_cents`) | `frota.vender` |
 
-As tabelas são `fleet_vehicles`, `fleet_services` e `fleet_uses` (migração `030_frota`). A saída ligada à reserva usa `POST /veiculos/:id/saida` com `reservation_id`, `contract_id` e `link_justification` (colunas de `fleet_uses` da migração `070_contrato_emissor_checkout`, em `src/frota/checkout.js`).
+As tabelas são `fleet_vehicles`, `fleet_services` e `fleet_uses` (migração `030_frota`); preventiva, documentos e chaves em `fleet_pm_plans`, `fleet_pm_items`, `fleet_vehicle_docs`, `fleet_keys`, `fleet_key_moves` (migração `087_frota_gestao`); venda em `fleet_disposals`, `fleet_disposal_offers`, `fleet_disposal_log`, `fleet_renewal_policy` e as colunas `sale_date`, `sale_cents`, `market_cents`, `market_date`, `market_source` de `fleet_vehicles` (migração `087_frota_venda`). A saída ligada à reserva usa `POST /veiculos/:id/saida` com `reservation_id`, `contract_id` e `link_justification` (colunas de `fleet_uses` da migração `070_contrato_emissor_checkout`, em `src/frota/checkout.js`).

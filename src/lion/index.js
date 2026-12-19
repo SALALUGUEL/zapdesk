@@ -62,6 +62,8 @@ import '../seguranca.js'; // 093 (segurança: sessões, política de senha, perf
 import '../crm/relacionamento.js'; // 092 (CRM: classificação interna, restrições, NPS, fidelidade e mesclagens auditadas)
 import '../rent/fechamento.js'; // 086 (SAL RENT: regras de devolução, bloqueios, prorrogação, lista de espera e fechamento da locação)
 import '../ged/store.js'; // 090 (SAL DOCS: repositório central de documentos, versões, trilha de acesso e modelos → PDF)
+import '../frota/gestao.js'; // 087 (frota: plano preventivo por modelo, documentos do carro, chaves e linha do tempo)
+import '../frota/desmobilizacao.js'; // 087 (frota: TCO, renovação e desmobilização/venda do carro)
 import { sweepExpired } from './reservations.js';
 
 try {
