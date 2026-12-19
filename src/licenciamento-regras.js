@@ -167,6 +167,59 @@ export function guardaLicenciado(user, method, url) {
   }
 }
 
+// ========================================================================== 127: LIMITE FORA DAS ROTAS DE CRIAÇÃO
+// O portão acima só olha o pedido (POST de criação) e o uso de ANTES dele. A 127 aplica o mesmo limite onde um cadastro
+// passa a contar sem ser um POST de criação: reativar um usuário inativo (PATCH /api/users/:id), a migração de dados
+// (/api/migracao, lotes de veículos) e as linhas de uma mesma importação (POST /api/frota/importar), para não passar do
+// limite no meio do lote. Mesmas regras: 'avisar' segue com aviso; 'bloquear' recusa só o que excede e informa; exceções
+// vigentes contam (limitState). Empresa 1, empresa que não é de licenciado e plano sem limite: null (nada muda).
+
+/** Limite de um recurso na empresa (ou null se não se aplica). livres = quantos cadastros ainda cabem (>= 0). */
+export function limiteDoPlano(companyId, resource) {
+  try {
+    const cid = Number(companyId);
+    if (!cid || cid === MATRIZ || !RESOURCES[resource] || !isLicenseeCompany(cid)) return null;
+    const l = licenseeOfCompany(cid);
+    if (!l) return null;
+    const st = limitState(l, resource);
+    if (st.max == null) return null;
+    return { ...st, licensee_id: l.id, livres: Math.max(0, st.max - st.used) };
+  } catch (err) {
+    console.error('Licenciamento (limite do plano):', err.message);
+    return null;
+  }
+}
+/** Texto para o resultado de um lote que passou do limite (null se não passou). Não grava nada. */
+export function mensagemLimiteLote(lim, { acima = 0, recusados = 0 } = {}) {
+  if (!lim || (!acima && !recusados)) return null;
+  const base = `Limite do plano: ${lim.max} ${lim.label}${lim.extra ? ` (inclui ${lim.extra} liberado(s) por exceção)` : ''}; já havia ${lim.used}.`;
+  if (recusados) return `${base} ${recusados} ${lim.label} acima do limite ficaram de fora (modo "bloquear"). Peça à SAL a troca de plano ou uma exceção.`;
+  return `${base} ${acima} cadastro(s) passam do limite. No modo "só avisar" o cadastro é aceito e a SAL é avisada.`;
+}
+/** Audit na matriz do lote que passou do limite (mesmas ações do portão). */
+export function auditLimiteLote(lim, user, { rota, acima = 0, recusados = 0 } = {}) {
+  if (!lim || (!acima && !recusados)) return;
+  try {
+    audit(MATRIZ, { type: 'user', id: user?.id ?? null }, recusados ? 'licenciamento.limite_bloqueado' : 'licenciamento.limite_aviso', 'lic_licensee', lim.licensee_id,
+      { licensee_id: lim.licensee_id, recurso: lim.resource, usado: lim.used, limite: lim.max, modo: lim.mode, rota, acima: acima || undefined, recusados: recusados || undefined, lote: true });
+  } catch (err) { console.error('Licenciamento (audit do limite):', err.message); }
+}
+/**
+ * Um cadastro que volta a contar (ex.: reativar usuário). null (segue), { aviso } (segue com aviso) ou
+ * { status, code, error } (recusa) — igual ao portão.
+ */
+export function limiteUnitario(companyId, user, resource, rota) {
+  const lim = limiteDoPlano(companyId, resource);
+  if (!lim || lim.livres > 0) return null;
+  const base = `Limite do plano atingido: ${lim.used} de ${lim.max} ${lim.label}${lim.extra ? ` (inclui ${lim.extra} liberado(s) por exceção)` : ''}.`;
+  const detail = { licensee_id: lim.licensee_id, recurso: resource, usado: lim.used, limite: lim.max, modo: lim.mode, rota };
+  try {
+    audit(MATRIZ, { type: 'user', id: user?.id ?? null }, lim.mode === 'bloquear' ? 'licenciamento.limite_bloqueado' : 'licenciamento.limite_aviso', 'lic_licensee', lim.licensee_id, detail);
+  } catch (err) { console.error('Licenciamento (audit do limite):', err.message); }
+  if (lim.mode === 'bloquear') return { status: 403, code: 'LIMITE_DO_PLANO', recurso: resource, error: `${base} Não dá para reativar: peça à SAL a troca de plano ou uma exceção (ou desative outro cadastro).` };
+  return { aviso: `${base} A reativação foi aceita; a SAL foi avisada.` };
+}
+
 // ========================================================================== QUEM PODE
 function pessoa(actor, nivel) {
   if (actor?.type !== 'user' || !actor.user?.id) throw new PermissionError('Só pessoas da matriz fazem isto. O Lion apenas consulta os contadores do licenciamento.');
@@ -333,6 +386,7 @@ export function myPlan(user) {
     licenciado: true,
     plano: plan?.name || null,
     bloqueio_modulos: modulesBlockOn(),
+    esconder_modulos: modulesBlockOn() && Number(user.home_company_id ?? user.company_id) !== MATRIZ, // 127: a tela esconde os módulos fora do plano (mesma regra do portão)
     modulos: Object.keys(MODULES).filter((m) => moduleAllowed(cid, m)),
     limites: l ? Object.fromEntries(Object.keys(RESOURCES).map((r) => { const s = limitState(l, r); return [r, { usado: s.used, limite: s.max, modo: s.mode, no_limite: s.at_limit, texto: s.max == null ? P22 : `${s.used} / ${s.max}` }]; })) : {},
   };

@@ -553,6 +553,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Financeiro | Fatura emitida cuja cobrança ligada vai para acordo (P-53) | 🟡 | 125 modo "avisar" ativo; "bloquear"/"cancelar fatura" disponíveis até decisão do dono |
 | Plataforma | Ajuda (/ajuda.html) com a identidade visual SAL (logomarca, cores, celular e modo escuro) | ✅ | 123 src/ajuda.js, public/ajuda.html |
 | Plataforma | Configurações no celular e tabela de Usuários rolando no computador | ✅ | 123 QA visual r2 (400 telas sem erro) |
-| Marketplace/Franquias | Esconder na tela do licenciado os botões dos módulos fora do plano | ⬜ | servidor já recusa; GET /api/licenciamento/meu-plano pronto |
-| Marketplace/Franquias | Limite do plano na migração, na reativação de usuário e dentro de uma importação | ⬜ | hoje só aviso |
+| Marketplace/Franquias | Esconder na tela do licenciado os módulos fora do plano (opção global; desligada = nada muda) | ✅ | 127 public/menu-modulos.js PLANO_BTN, meu-plano.esconder_modulos; Playwright |
+| Marketplace/Franquias | Limite do plano na migração, na reativação de usuário e linha a linha na planilha da frota | ✅ | 127 test/lic-limites-lote.test.js |
 | Financeiro | Busca automática do índice (IBGE/FGV) | ⛔ | de propósito: o % é informado por pessoa |
+| Marketplace/Franquias | Esconder abas internas fora do plano (Manutenção/Sinistros/Logística na Frota, Contratos no Comercial) | ⬜ | servidor já recusa (MODULO_FORA_DO_PLANO) |

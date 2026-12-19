@@ -32,6 +32,23 @@
   // No celular os botões do rail têm .desk-only (escondidos pelo CSS), então ali só contam .hidden e .admin-only.
   const visivelMob = (el) => !el.classList.contains('hidden') && !(el.classList.contains('admin-only') && !document.body.classList.contains('is-admin'));
   const atalhos = []; // { orig, tile, card, mob }
+  // 127: licenciado com a opção global "bloquear módulos" ligada — os cartões dos módulos fora do plano somem (o servidor já
+  // recusa com MODULO_FORA_DO_PLANO). Botão do rail → módulo do plano (mesmas chaves de ROTAS_MODULO, src/licenciamento-regras.js).
+  // Opção desligada, empresa principal ou equipe da matriz: GET /api/licenciamento/meu-plano diz esconder_modulos=false e nada muda.
+  const PLANO_BTN = { btnCom: 'comercial', btnCrm: 'crm', btnPortal: 'solicitacoes', btnFrota: 'frota', btnLic: 'licitacoes', btnFin: 'financeiro', btnFat: 'faturamento', btnCompras: 'compras', btnRh: 'rh', btnJur: 'juridico', btnCtb: 'contabilidade', btnFis: 'fiscal', btnOrc: 'orcamento', btnCmp: 'compliance', btnInt: 'integracoes', btnQual: 'qualidade', btnTask: 'tarefas' };
+  let foraDoPlano = new Set();
+  let planoPedido = false;
+  async function carregarPlano() {
+    if (planoPedido) return;
+    planoPedido = true;
+    try {
+      const r = await fetch('/api/licenciamento/meu-plano', { credentials: 'same-origin' });
+      if (r.status === 401) { planoPedido = false; return; } // ainda sem login: tenta de novo quando o app abrir
+      const p = r.ok ? await r.json() : null;
+      if (p?.esconder_modulos && Array.isArray(p.modulos)) foraDoPlano = new Set(Object.keys(PLANO_BTN).filter((id) => !p.modulos.includes(PLANO_BTN[id])));
+      if (foraDoPlano.size) agendar();
+    } catch { planoPedido = false; }
+  }
   const cards = [];
   function montarGrade(grade, mob, aoAbrir) {
     for (const m of MODULOS) {
@@ -158,7 +175,7 @@
   function atualizar() {
     agendado = false;
     for (const a of atalhos) {
-      a.tile.classList.toggle('hidden', !(a.mob ? visivelMob(a.orig) : visivel(a.orig)));
+      a.tile.classList.toggle('hidden', foraDoPlano.has(a.orig.id) || !(a.mob ? visivelMob(a.orig) : visivel(a.orig))); // 127: fora do plano
       const n = contador(a.orig);
       const el = $('.mi-n', a.tile);
       el.textContent = n;
@@ -187,4 +204,7 @@
   new MutationObserver(agendar).observe(rail, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true, characterData: true });
   new MutationObserver(agendar).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   atualizar();
+  const appEl = $('#app'); // 127: o plano é lido depois do login (o #app aparece)
+  if (appEl) new MutationObserver(() => { if (!appEl.classList.contains('hidden')) carregarPlano(); }).observe(appEl, { attributes: true, attributeFilter: ['class'] });
+  if (!appEl || !appEl.classList.contains('hidden')) carregarPlano();
 })();

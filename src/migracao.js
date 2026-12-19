@@ -55,6 +55,7 @@ import { numberingConfig, saveNumbering } from './contracts/store.js';
 import { setNumbering as setInvoiceNumbering } from './faturamento.js';
 import { createRequest } from './lion/reservations.js'; // 121: reservas futuras entram como pedido aguardando análise
 import { KM_PACKAGES } from './lion/pricing.js';
+import { limiteDoPlano, mensagemLimiteLote, auditLimiteLote } from './licenciamento-regras.js'; // 127: limite de carros do plano do licenciado no lote de veículos
 
 export const MAX_FILE = 25 * 1024 * 1024;
 export const MAX_ROWS = 20000;
@@ -658,12 +659,17 @@ const RUN = {
     let status = 'disponivel';
     if (v.situacao) { const s = pickWord(v.situacao, VEHICLE_STATUS); if (!s) throw new Refuse(`situação do carro não reconhecida (${v.situacao})`); status = s; }
     const unitId = v.unidade ? db.prepare('SELECT id, name FROM units WHERE company_id = ?').all(ctx.cid).find((u) => norm(u.name) === norm(v.unidade))?.id || null : null;
+    // 127: limite de carros do plano do licenciado (ctx.lic = null na empresa 1, nas não licenciadas e sem limite: nada muda)
+    const conta = ctx.lic && !['vendido', 'inativo'].includes(status);
+    const cabe = conta && ctx.lic.livres > ctx.licUsados;
+    if (conta && !cabe && ctx.lic.mode === 'bloquear') { ctx.licRecusados += 1; throw new Refuse(`limite do plano: ${ctx.lic.max} carros (peça à SAL a troca de plano ou uma exceção)`); }
     const t = ctx.t;
     const id = Number(db.prepare(`INSERT INTO fleet_vehicles (company_id, plate, brand, model, version, year, color, renavam, chassis, category, unit, unit_id, km, km_at, status, ipva_due, licensing_due,
       purchase_cents, purchase_date, notes, created_at, updated_at, migr_batch_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(ctx.cid, v.placa, v.marca || null, v.modelo || null, v.versao || null, v.ano || null, v.cor || null, digits(v.renavam) || null, chassis, v.categoria || null, v.unidade || null, unitId,
         v.km ?? null, v.km != null ? t : null, status, v.venc_ipva || null, v.venc_licenciamento || null, v.valor_compra ?? null, v.data_compra || null, obs(v.observacoes), t, t, ctx.batch.id).lastInsertRowid);
-    return { table: 'fleet_vehicles', id, stamp: t, amount: v.valor_compra ?? null };
+    if (conta) { if (cabe) ctx.licUsados += 1; else ctx.licAcima += 1; }
+    return { table: 'fleet_vehicles', id, stamp: t, amount: v.valor_compra ?? null, warn: conta && !cabe ? `passa do limite do plano (${ctx.lic.max} carros): aceito no modo "só avisar"` : null };
   },
   legacy(ctx, v, obs, kind) {
     const entityId = entityFor(ctx.cid, v);
@@ -826,7 +832,7 @@ function runBatch(cid, actor, b, { commit }) {
   if (missing.length) throw fail('CAMPO_OBRIGATORIO', `Falta ligar uma coluna a: ${missing.join(', ')}`);
   if (spec.extraPerm) requirePerm(actor, spec.extraPerm, `Para importar "${spec.label}" você precisa também da permissão "${spec.extraPerm}"`); // 121
   const rows = db.prepare('SELECT id, line, cells_json FROM migr_rows WHERE batch_id = ? ORDER BY line').all(b.id);
-  const ctx = { cid, actor, batch: b, t: now(), created: new Map(), line: 0 };
+  const ctx = { cid, actor, batch: b, t: now(), created: new Map(), line: 0, lic: b.entity === 'veiculos' ? limiteDoPlano(cid, 'vehicles') : null, licUsados: 0, licAcima: 0, licRecusados: 0 }; // 127
   const results = [];
   const summary = { linhas: rows.length, importaria: 0, recusada: 0, duplicada: 0, avisos: 0, soma_cents: 0 };
   const run = db.transaction(() => {
@@ -851,6 +857,8 @@ function runBatch(cid, actor, b, { commit }) {
         results.push({ id: r.id, result: err.kind, reason: err.message.slice(0, 500), out: null });
       }
     }
+    const limMsg = mensagemLimiteLote(ctx.lic, { acima: ctx.licAcima, recusados: ctx.licRecusados }); // 127
+    if (limMsg) Object.assign(summary, { limite_plano: limMsg, limite_acima: ctx.licAcima, limite_recusados: ctx.licRecusados });
     if (commit) {
       const upd = db.prepare('UPDATE migr_rows SET result = ?, reason = ?, target_table = ?, target_id = ?, target_stamp = ?, amount_cents = ?, entity_id = ? WHERE id = ?');
       for (const x of results) upd.run(x.result === 'importaria' ? 'importada' : x.result, x.reason, x.out?.table || null, x.out?.id || null, x.out?.stamp || null, x.out?.amount ?? null, x.out?.entity_id ?? null, x.id);
@@ -859,7 +867,7 @@ function runBatch(cid, actor, b, { commit }) {
     throw ROLLBACK;
   });
   try { run(); } catch (err) { if (err !== ROLLBACK) throw err; }
-  return { summary, results };
+  return { summary, results, lic: ctx.lic };
 }
 const simHash = (b) => crypto.createHash('sha256').update(`${b.file_sha256}|${b.mapping_json}|${b.entity}`).digest('hex');
 
@@ -887,11 +895,11 @@ export function importBatch(cid, actor, id, body = {}) {
   if (String(body.confirmacao || '').trim().toUpperCase() !== 'IMPORTAR') throw fail('CONFIRMACAO', 'Para gravar, digite IMPORTAR na confirmação');
   const before = JSON.parse(b.summary_json || '{}');
   if (!before.importaria) throw fail('NADA_A_IMPORTAR', 'A simulação não tem nenhuma linha para importar');
-  let summary;
+  let summary, lic;
   const t = now();
   const go = db.transaction(() => {
     const r = runBatch(cid, actor, b, { commit: true });
-    summary = r.summary;
+    summary = r.summary; lic = r.lic;
     for (const k of ['importaria', 'recusada', 'duplicada']) {
       if (summary[k] !== before[k]) throw fail('BASE_MUDOU', `A base mudou desde a simulação (${k}: ${before[k]} na simulação, ${summary[k]} agora). Nada foi gravado: simule de novo.`, 409);
     }
@@ -899,6 +907,7 @@ export function importBatch(cid, actor, id, body = {}) {
     audit(cid, who(actor), 'migracao.importacao', 'migr_batch', b.id, { entidade: b.entity, ...summary });
   });
   go();
+  if (summary.limite_plano) auditLimiteLote(lic, actor?.user, { rota: `POST /api/migracao/lotes/${b.id}/importar`, acima: summary.limite_acima, recusados: summary.limite_recusados }); // 127
   return { ...getBatch(cid, actor, b.id), summary };
 }
 
@@ -1125,7 +1134,7 @@ export function migracaoRouter({ auth }) {
   r.put('/lotes/:id/mapeamento', auth, wrap((req) => setMapping(cid(req), actor(req), req.params.id, b(req))));
   r.post('/lotes/:id/mapeamento/:mid', auth, wrap((req) => applySavedMapping(cid(req), actor(req), req.params.id, req.params.mid)));
   r.post('/lotes/:id/simular', auth, wrap((req) => simulate(cid(req), actor(req), req.params.id)));
-  r.post('/lotes/:id/importar', auth, wrap((req) => importBatch(cid(req), actor(req), req.params.id, b(req))));
+  r.post('/lotes/:id/importar', auth, wrap((req, res) => { const out = importBatch(cid(req), actor(req), req.params.id, b(req)); if (out.summary?.limite_plano) res.set('X-Licenciamento-Aviso', encodeURIComponent(out.summary.limite_plano)); return out; })); // 127: aviso do limite do plano
   r.get('/lotes/:id/desfazer', auth, wrap((req) => undoPreview(cid(req), actor(req), req.params.id)));
   r.post('/lotes/:id/desfazer', auth, wrap((req) => undoBatch(cid(req), actor(req), req.params.id, b(req))));
   r.get('/mapeamentos', auth, wrap((req) => ({ list: listMappings(cid(req), actor(req), String(req.query.entidade || '')) })));
