@@ -16,6 +16,7 @@ Só nas operações que já têm passo de aprovação no sistema:
 | Compra (requisição com cotação escolhida) | 📦 Compras › Requisições | `compras.aprovar` | total da requisição |
 | Orçamento anual (versão) | 📊 Orçamento e BI › Versões | `orcamento.aprovar` | receitas + despesas orçadas |
 | Alteração de preço (aceite de sugestão) | 🦁 Comercial › 💡 Precificação | `precos.aprovar` | variação da diária, \|nova − atual\| |
+| Ajuste de inventário do estoque (contagem) — 094 | 📦 Compras › 📋 Inventário | `estoque.ajustar` | sobras + faltas pelo custo médio |
 
 **Pagamentos/despesas** (Financeiro e Caixa) e **aditivos contratuais** ainda não têm passo de aprovação no sistema: a baixa e a emissão são diretas. Entram nas alçadas quando ganharem esse passo.
 
@@ -67,7 +68,7 @@ A pessoa continua clicando em **Aprovar** na tela do módulo, como sempre. O ser
 
 ## 4-A. Segregação de funções: quem pediu não aprova o próprio (decisão do dono, dez/2026)
 
-Vale para **todos os tipos** (OS, compras, orçamento, preços), **com ou sem regra cadastrada**. Migração `078_alcadas_autoaprovacao`.
+Vale para **todos os tipos** (OS, compras, orçamento, preços, inventário), **com ou sem regra cadastrada**. Migração `078_alcadas_autoaprovacao`.
 
 - **Quem não é administrador** nunca aprova a própria solicitação:
   - **com regra**: recusado (`AUTOAPROVACAO`), a não ser que a regra libere explicitamente ("Quem pediu pode aprovar", `allow_self = 1`; o padrão é 0). A liberação pela regra também fica marcada como autoaprovada ("a regra permite");

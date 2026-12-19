@@ -65,6 +65,7 @@ import { combustivelRouter } from './frota/combustivel.js';
 import { logisticaRouter } from './frota/logistica.js';
 import { assistenciaRouter, setNotifier as setAssistNotifier, startAssistencia } from './frota/assistencia.js'; // 073: Assistência 24h
 import { comprasRouter } from './compras.js';
+import { suprimentosRouter } from './suprimentos.js'; // 094: inventário, divergências, reposição, mapa/pedido imprimível
 import * as rh from './rh.js';
 import { juridicoRouter } from './juridico.js';
 import { contabilRouter } from './contabilidade.js';
@@ -947,6 +948,7 @@ app.use('/api/combustivel', combustivelRouter({ auth }));
 app.use('/api/logistica', logisticaRouter({ auth }));
 app.use('/api/assistencia', assistenciaRouter({ auth })); // Assistência 24h (Frota › 🆘)
 app.use('/api/compras', comprasRouter({ auth }));
+app.use('/api/compras', suprimentosRouter({ auth })); // 094
 app.use('/api/rh', rh.rhRouter({ auth }));
 app.use('/api/juridico', juridicoRouter({ auth }));
 app.use('/api/contabil', contabilRouter({ auth }));
@@ -1468,6 +1470,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/assistencia.js"', `src="/assistencia.js?v=${BUILD}"`)
   .replace('src="/combustivel.js"', `src="/combustivel.js?v=${BUILD}"`)
   .replace('src="/compras.js"', `src="/compras.js?v=${BUILD}"`)
+  .replace('src="/suprimentos.js"', `src="/suprimentos.js?v=${BUILD}"`)
   .replace('src="/rh.js"', `src="/rh.js?v=${BUILD}"`)
   .replace('src="/juridico.js"', `src="/juridico.js?v=${BUILD}"`)
   .replace('src="/contabilidade.js"', `src="/contabilidade.js?v=${BUILD}"`)

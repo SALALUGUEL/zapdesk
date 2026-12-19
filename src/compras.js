@@ -216,6 +216,63 @@ migration('063_compras_avaliacao_fornecedores', (d) => {
   CREATE UNIQUE INDEX IF NOT EXISTS idx_supplier_ratings_source ON supplier_ratings(company_id, source_type, source_id) WHERE voided_at IS NULL;`);
 });
 
+// SAL SUPPLY/STOCK (094): inventário com aprovação, divergências no recebimento, prazo de reposição do item e
+// justificativa da escolha da cotação. Lógica em src/suprimentos.js (a migração fica aqui para rodar junto com a 049).
+migration('094_suprimentos', (d) => {
+  d.exec(`
+  CREATE TABLE IF NOT EXISTS stock_counts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    number INTEGER NOT NULL,                    -- INV-00001 (por empresa)
+    location_id INTEGER NOT NULL REFERENCES stock_locations(id),
+    category TEXT,                              -- só itens desta categoria (opcional)
+    blind INTEGER NOT NULL DEFAULT 0,           -- contagem às cegas: quem conta não vê o saldo do sistema
+    status TEXT NOT NULL DEFAULT 'contando',    -- contando | aguardando_aprovacao | aprovado | cancelado
+    notes TEXT,
+    rev INTEGER NOT NULL DEFAULT 1,             -- muda a cada alteração (a aprovação confere)
+    gain_cents INTEGER NOT NULL DEFAULT 0, loss_cents INTEGER NOT NULL DEFAULT 0, -- sobras / faltas (custo médio)
+    submitted_by INTEGER, submitted_at INTEGER,
+    approved_by INTEGER, approved_at INTEGER,
+    rejected_by INTEGER, rejected_at INTEGER, reject_reason TEXT,
+    canceled_by INTEGER, canceled_at INTEGER, cancel_reason TEXT,
+    created_by INTEGER NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+    UNIQUE (company_id, number)
+  );
+  CREATE INDEX IF NOT EXISTS idx_stock_counts_company ON stock_counts(company_id, status);
+  CREATE TABLE IF NOT EXISTS stock_count_lines (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    count_id INTEGER NOT NULL REFERENCES stock_counts(id),
+    item_id INTEGER NOT NULL REFERENCES stock_items(id),
+    system_milli INTEGER NOT NULL DEFAULT 0,    -- saldo do sistema no local (na abertura; refeito ao enviar)
+    counted_milli INTEGER,                      -- contagem física (NULL = não contado)
+    avg_cost_cents INTEGER NOT NULL DEFAULT 0,  -- custo médio ao enviar
+    note TEXT,
+    counted_by INTEGER, counted_at INTEGER,
+    movement_id INTEGER,                        -- ajuste lançado na aprovação
+    UNIQUE (count_id, item_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_stock_count_lines ON stock_count_lines(count_id);
+  CREATE TABLE IF NOT EXISTS purchase_divergences (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    purchase_id INTEGER NOT NULL REFERENCES purchases(id),
+    receipt_id INTEGER,                         -- recebimento em que apareceu (opcional)
+    purchase_item_id INTEGER,                   -- item do pedido (opcional)
+    kind TEXT NOT NULL,                         -- falta | avaria | item_errado | preco | qualidade | atraso | outro
+    qty_milli INTEGER, amount_cents INTEGER,
+    description TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'aberta',      -- aberta | resolvida
+    resolution TEXT, resolution_note TEXT, resolved_by INTEGER, resolved_at INTEGER,
+    created_by INTEGER NOT NULL, created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_purchase_div ON purchase_divergences(company_id, status);
+  CREATE INDEX IF NOT EXISTS idx_purchase_div_p ON purchase_divergences(purchase_id);`);
+  const has = (t, c) => d.prepare(`PRAGMA table_info(${t})`).all().some((x) => x.name === c);
+  if (!has('stock_movements', 'count_id')) d.exec('ALTER TABLE stock_movements ADD COLUMN count_id INTEGER');
+  if (!has('stock_items', 'lead_days')) d.exec('ALTER TABLE stock_items ADD COLUMN lead_days INTEGER'); // prazo de reposição (dias)
+  if (!has('purchases', 'choice_reason')) d.exec('ALTER TABLE purchases ADD COLUMN choice_reason TEXT'); // por que esta cotação
+});
+
 
 export const CATEGORIES = { peca: 'Peça', pneu: 'Pneu', oleo: 'Óleo / fluido', acessorio: 'Acessório', limpeza: 'Material de limpeza', escritorio: 'Material de escritório', outro: 'Outro' };
 export const UNITS = { un: 'unidade', par: 'par', jogo: 'jogo', L: 'litro', kg: 'quilo', m: 'metro', cx: 'caixa', pct: 'pacote' };
@@ -395,6 +452,11 @@ function itemData(cid, b, cur = {}, scope = null) {
   if (b.min !== undefined || b.min_qty !== undefined) v.min_milli = parseQty(b.min ?? b.min_qty, 'Estoque mínimo', { allowZero: true, fallback: 0 });
   if (b.location_id !== undefined) v.location_id = b.location_id === '' || b.location_id == null ? null : locationOf(cid, b.location_id, { scope }).id;
   if (b.notes !== undefined) v.notes = longTxt(b.notes, 1000);
+  if (b.lead_days !== undefined) { // 094: prazo de reposição (dias) para a sugestão de compra
+    const n = b.lead_days === '' || b.lead_days == null ? null : Number(b.lead_days);
+    if (n != null && (!Number.isInteger(n) || n < 0 || n > 365)) throw fail('PRAZO_INVALIDO', 'Prazo de reposição: de 0 a 365 dias');
+    v.lead_days = n;
+  }
   if (v.code && db.prepare('SELECT 1 FROM stock_items WHERE company_id = ? AND code = ? AND id <> ?').get(cid, v.code, cur.id || 0)) throw fail('CODIGO_REPETIDO', `Já existe um item com o código ${v.code}`);
   return v;
 }
@@ -404,6 +466,7 @@ export function createItem(cid, actor, b = {}) {
   const t = now();
   const id = Number(db.prepare(`INSERT INTO stock_items (company_id, code, description, unit, category, min_milli, location_id, notes, created_by, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(cid, v.code, v.description, v.unit, v.category, v.min_milli ?? 0, v.location_id ?? null, v.notes ?? null, u.id, t, t).lastInsertRowid);
+  if (v.lead_days != null) db.prepare('UPDATE stock_items SET lead_days = ? WHERE id = ?').run(v.lead_days, id); // 094
   audit(cid, who(u), 'estoque.item_criado', 'stock_item', id, { code: v.code });
   return itemDetail(cid, actor, id);
 }
@@ -884,7 +947,7 @@ export function removeQuote(cid, actor, id, qid, b = {}) {
   return purchaseDetail(cid, actor, p.id);
 }
 /** Escolher a cotação: os preços dela vão para os itens e o fornecedor passa a ser o da cotação. */
-export function chooseQuote(cid, actor, id, qid) {
+export function chooseQuote(cid, actor, id, qid, b = {}) {
   const u = buyer(actor);
   const p = purchaseOf(cid, id, sc(actor, cid));
   needStatus(p, EDITABLE, 'Depois de aprovada, a cotação escolhida não muda');
@@ -897,10 +960,11 @@ export function chooseQuote(cid, actor, id, qid) {
   const total = db.transaction(() => {
     const upd = db.prepare('UPDATE purchase_items SET unit_cents = ?, total_cents = ? WHERE id = ?');
     for (const l of lines) upd.run(prices[l.id], lineTotal(l.qty_milli, prices[l.id]), l.id);
-    return bump(p.id, { quote_id: q.id, supplier_id: q.supplier_id, supplier_name: q.supplier_name, supplier_doc: q.supplier_doc });
+    return bump(p.id, { quote_id: q.id, supplier_id: q.supplier_id, supplier_name: q.supplier_name, supplier_doc: q.supplier_doc, choice_reason: longTxt(b.reason, 1000) });
   })();
   const n = db.prepare('SELECT COUNT(*) FROM purchase_quotes WHERE purchase_id = ? AND removed_at IS NULL').pluck().get(p.id);
-  log(p.id, u.id, `Cotação escolhida: ${q.supplier_name} · ${brl(total)} (${n} cotação(ões) no total)`);
+  const why = longTxt(b.reason, 1000);
+  log(p.id, u.id, `Cotação escolhida: ${q.supplier_name} · ${brl(total)} (${n} cotação(ões) no total)${why ? ` · justificativa: ${why}` : ''}`);
   audit(cid, who(u), 'compras.cotacao_escolhida', 'purchase', p.id, { quote_id: q.id, total_cents: total, cotacoes: n });
   return purchaseDetail(cid, actor, p.id);
 }
@@ -1318,6 +1382,9 @@ export function supplierRatings(cid, actor, key) {
 }
 
 // ---------- rotas (/api/compras) ----------
+/** Uso interno de src/suprimentos.js (094): mesmas regras de saldo, custo médio, escopo e permissões. */
+export const _interno = { human, need, move, itemOf, locationOf, purchaseOf, purchaseUnitId, balanceOf, log, sc, OPEN, fail, txt, longTxt, truthy, parseQty, parseCents, dateOr, qtyTxt, lineTotal, brl, brDate, today, now, who, decorateItem, ITEM_SELECT, activeLines };
+
 export function comprasRouter({ auth }) {
   const r = express.Router();
   const actor = (req) => ({ type: 'user', user: req.user });
@@ -1363,7 +1430,7 @@ export function comprasRouter({ auth }) {
   r.put('/pedidos/:id/itens', auth, wrap((req) => setLines(cid(req), actor(req), req.params.id, b(req).items)));
   r.post('/pedidos/:id/cotacoes', auth, wrap((req) => addQuote(cid(req), actor(req), req.params.id, b(req))));
   r.post('/pedidos/:id/cotacoes/:qid/retirar', auth, wrap((req) => removeQuote(cid(req), actor(req), req.params.id, req.params.qid, b(req))));
-  r.post('/pedidos/:id/cotacoes/:qid/escolher', auth, wrap((req) => chooseQuote(cid(req), actor(req), req.params.id, req.params.qid)));
+  r.post('/pedidos/:id/cotacoes/:qid/escolher', auth, wrap((req) => chooseQuote(cid(req), actor(req), req.params.id, req.params.qid, b(req))));
   r.post('/pedidos/:id/enviar', auth, wrap((req) => submit(cid(req), actor(req), req.params.id)));
   r.post('/pedidos/:id/aprovar', auth, wrap((req) => approve(cid(req), actor(req), req.params.id, b(req))));
   r.post('/pedidos/:id/reprovar', auth, wrap((req) => reject(cid(req), actor(req), req.params.id, b(req))));

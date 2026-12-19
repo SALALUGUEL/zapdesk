@@ -98,6 +98,7 @@ export const TIPOS = {
   compra: { label: 'Compra (requisição com cotação escolhida)', perm: 'compras.aprovar', ver: ['compras.aprovar', 'compras.gerenciar', 'compras.solicitar'], onde: '📦 Compras › Requisições', valor: 'total da requisição' },
   orcamento: { label: 'Orçamento anual (versão)', perm: 'orcamento.aprovar', ver: ['orcamento.ver', 'orcamento.aprovar'], onde: '📊 Orçamento e BI › Versões', valor: 'receitas + despesas orçadas' },
   preco: { label: 'Alteração de preço (aceite de sugestão)', perm: 'precos.aprovar', ver: ['precos.ver', 'precos.aprovar'], onde: '🦁 Comercial › 💡 Precificação', valor: 'variação da diária (|nova − atual|)' },
+  inventario: { label: 'Ajuste de inventário do estoque (contagem)', perm: 'estoque.ajustar', ver: ['estoque.ver', 'estoque.ajustar'], onde: '📦 Compras › 📋 Inventário', valor: 'sobras + faltas pelo custo médio' }, // 094
 };
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -416,6 +417,8 @@ const PENDENTES = {
   preco: (cid) => (tableExists('price_suggestions') ? db.prepare(`SELECT s.id, s.current_daily_cents, s.suggested_daily_cents, s.created_by, c.name FROM price_suggestions s JOIN vehicle_categories c ON c.id = s.category_id
     WHERE s.company_id = ? AND s.status = 'pendente' ORDER BY s.id LIMIT 200`).all(cid)
     .map((s) => ({ ref_id: s.id, label: `Diária de ${s.name}: ${brl(s.current_daily_cents)} → ${brl(s.suggested_daily_cents)}`, valor_cents: Math.abs((s.suggested_daily_cents || 0) - (s.current_daily_cents || 0)), versao: '', requesters: [s.created_by] })) : []),
+  inventario: (cid) => (tableExists('stock_counts') ? db.prepare("SELECT id, number, rev, gain_cents, loss_cents, created_by, submitted_by FROM stock_counts WHERE company_id = ? AND status = 'aguardando_aprovacao' ORDER BY id LIMIT 200").all(cid)
+    .map((x) => ({ ref_id: x.id, label: `INV-${String(x.number).padStart(5, '0')}`, valor_cents: x.gain_cents + x.loss_cents, versao: String(x.rev), requesters: [x.created_by, x.submitted_by] })) : []), // 094
 };
 
 /** Fila "Aguardando minha aprovação": itens com regra em que a próxima etapa é de um nível meu e eu posso aprovar. */
@@ -470,6 +473,7 @@ const ITEM_LABEL = {
   os: (id) => (tableExists('fleet_work_orders') ? (({ number, plate } = {}) => (number ? `OS-${String(number).padStart(5, '0')}${plate ? ` · ${plate}` : ''}` : null))(db.prepare('SELECT number, plate FROM fleet_work_orders WHERE id = ?').get(id)) : null),
   compra: (id) => (tableExists('purchases') ? (({ number, title } = {}) => (number ? `RQ-${String(number).padStart(5, '0')} · ${title}` : null))(db.prepare('SELECT number, title FROM purchases WHERE id = ?').get(id)) : null),
   orcamento: (id) => (tableExists('budgets') ? (({ year, version, name } = {}) => (year ? `Orçamento ${year} v${version} · ${name}` : null))(db.prepare('SELECT year, version, name FROM budgets WHERE id = ?').get(id)) : null),
+  inventario: (id) => (tableExists('stock_counts') ? (({ number } = {}) => (number ? `Inventário INV-${String(number).padStart(5, '0')}` : null))(db.prepare('SELECT number FROM stock_counts WHERE id = ?').get(id)) : null), // 094
   preco: (id) => (tableExists('price_suggestions') ? (({ name } = {}) => (name ? `Sugestão de diária · ${name}` : null))(db.prepare('SELECT c.name FROM price_suggestions s JOIN vehicle_categories c ON c.id = s.category_id WHERE s.id = ?').get(id)) : null),
 };
 const labelOf = (tipo, id) => { try { return ITEM_LABEL[tipo]?.(Number(id)) || `${TIPOS[tipo]?.label || tipo} #${id}`; } catch { return `${tipo} #${id}`; } };
