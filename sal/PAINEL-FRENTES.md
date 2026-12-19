@@ -76,3 +76,4 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | 19/12/2026 01h50 | a43588e | sobras 124 (acordo sobre o saldo, desfazer reclassificação da compra do carro) |
 | 19/12/2026 02h12 | 0ea3995 | QA visual r2 123 (telas novas, Configurações no celular, ajuda com a marca) |
 | 19/12/2026 18h32 | d1d7de7 | opções configuráveis 125 (cotação, reajuste por índice, acordo × fatura) e licenciados 126 (limites, território, módulos) — tudo desligado até decisão do dono |
+| 19/12/2026 18h44 | 600fbc5 | licenciados 127 (módulos escondidos na tela, limite na reativação/migração/planilha) — desligado até decisão do dono |
