@@ -23,7 +23,7 @@
 import { db, getSetting } from './db.js';
 import { companySetting } from './core/tenancy.js';
 import { mailConfigured, verifyMail } from './core/mailer.js';
-import { aiEnabled } from './ai.js';
+import { aiEnabled, apiKeyStatus } from './ai.js';
 import { cleanLogMessage } from './core/integracoes-log.js';
 import { call as asaasCall } from './pagamentos/asaas.js';
 
@@ -40,6 +40,7 @@ const real = {
   smtpVerify: (ms) => verifyMail(ms),
   mailConfigured: () => mailConfigured(),
   aiEnabled: () => aiEnabled(),
+  apiKeyOrigem: () => apiKeyStatus().origem, // 116
   now: () => Date.now(),
   timeoutMs: TIMEOUT_MS,
 };
@@ -88,7 +89,7 @@ const TESTERS = {
   },
   claude_api: async (cid) => {
     if (!deps.aiEnabled()) return { ok: false, message: 'Sem chave da API do Claude configurada (Ajustes › IA e geral).' };
-    const origem = getSetting('anthropic_api_key') ? 'cadastrada no painel' : 'do servidor (variável de ambiente)';
+    const origem = ({ cofre: 'guardada no cofre cifrado', antigo: 'no local antigo (ainda não levada ao cofre)', servidor: 'do servidor (variável de ambiente)' })[deps.apiKeyOrigem?.()] || 'do servidor (variável de ambiente)'; // 116
     let last = null;
     try { last = db.prepare("SELECT ok, message, at FROM integration_logs WHERE company_id = ? AND integration_key = 'claude_api' AND COALESCE(actor, '') <> 'teste' ORDER BY at DESC, id DESC LIMIT 1").get(cid); } catch { last = null; }
     const ult = last ? ` Última chamada registrada em ${fmtTs(last.at)}: ${last.ok ? 'sucesso' : 'erro'} — ${last.message}` : ' Nenhuma chamada registrada no log ainda.';

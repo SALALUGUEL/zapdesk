@@ -28,9 +28,10 @@ import { audit, companyOf, companySetting } from './core/tenancy.js';
 import { ValidationError } from './core/validate.js';
 import { PermissionError, can } from './core/permissions.js';
 import { encrypt, decrypt } from './crm/documents.js';
-import { mailConfigured, mailSettings } from './core/mailer.js';
-import { aiEnabled } from './ai.js';
-import { NOMES as WA_CRED_NOMES } from './core/segredos.js';
+import { mailConfigured, mailSettings, passStatus, legacyPass } from './core/mailer.js';
+import { aiEnabled, apiKeyStatus, legacyApiKey } from './ai.js';
+import { NOMES as WA_CRED_NOMES, SEGREDOS as WA_SEGREDOS, credStatus, legacyCred, listarCreds } from './core/segredos.js';
+import { copyLegacyToVault } from './core/cofre-instalacao.js';
 import { logIntegration } from './core/integracoes-log.js';
 import { runTest, testInfo } from './integracoes-testar.js';
 
@@ -76,6 +77,15 @@ migration('060_integracoes', (d) => {
   );
   CREATE INDEX IF NOT EXISTS idx_intlog_key ON integration_logs(company_id, integration_key, at);
   CREATE INDEX IF NOT EXISTS idx_intlog_at ON integration_logs(company_id, at);`);
+});
+// 116: leva para este cofre o valor ATUAL das credenciais antigas (chave do Claude, senha do SMTP, segredos do canal
+// oficial). Não apaga o lugar antigo (fallback de leitura), não lança e nunca registra o valor (src/core/cofre-instalacao.js).
+migration('116_cofre_integracoes_antigas', () => {
+  copyLegacyToVault([
+    ['claude_api', 'api_key', legacyApiKey],
+    ['email_smtp', 'password', legacyPass],
+    ...WA_SEGREDOS.map((n) => ['whatsapp_oficial', n, () => legacyCred(n)]),
+  ]);
 });
 
 // ========================================================================== CONSTANTES
@@ -130,6 +140,8 @@ const probe = (name) => { try { return probes[name] ? probes[name]() : null; } c
 const pendText = (p) => `aguardando ${p}${PENDENCIAS[p] ? ` (${PENDENCIAS[p]})` : ''}`;
 const blocked = (pending, extra = '') => ({ situation: 'bloqueada', detail: `Bloqueada — ${pending ? pendText(pending) : 'aguardando decisão do dono'}. Nada é enviado nem simulado.${extra ? ` ${extra}` : ''}` });
 const credCount = (cid, key) => scalar('SELECT COUNT(*) FROM integration_credentials WHERE company_id = ? AND integration_key = ? AND value_enc IS NOT NULL', cid, key) || 0;
+/** 116: de onde vem uma credencial antiga (sem o valor). */
+export const ORIGEM = { cofre: 'guardada no cofre cifrado', antigo: 'no local antigo (ainda não levada ao cofre)', servidor: 'do servidor (variável de ambiente)' };
 const credNote = (cid, key) => (credCount(cid, key) ? 'Já há credencial guardada no cofre: ela só será usada quando a integração for desenvolvida (M24).' : '');
 
 /**
@@ -156,24 +168,26 @@ export const CATALOG = [
   },
   {
     key: 'whatsapp_oficial', name: 'WhatsApp oficial (Meta Cloud API, 360dialog ou Telnyx)', category: 'mensageria', scope: 'instalacao', pending: 'P-09', where: 'Ajustes › Canal oficial',
+    fields: WA_SEGREDOS.map((n) => ({ field: n, label: n, readonly: true, status: () => credStatus(n) })), // 116
     detect() {
       const last_at = Number(getSetting('wa_webhook_last_at')) || null;
       const prov = getSetting('wa_provider');
-      const feitas = WA_CRED_NOMES.filter((n) => process.env[n] || getSetting(`cred_${n}`)).length;
+      const feitas = listarCreds().filter((c) => c.configurado).length;
       if (OFICIAL.includes(prov)) {
         const cs = probe('canal_oficial');
         if (!cs) return { situation: 'pendente', detail: `Provedor "${prov}" ligado; estado ao vivo indisponível nesta execução.`, last_at };
         if (cs.estado === 'conectado' || cs.estado === 'coexistence_ativo') return { situation: 'ativa', detail: `${cs.rotulo || cs.estado} (provedor ${prov}).`, last_at };
         return { situation: 'pendente', detail: `${cs.rotulo || cs.estado} (provedor ${prov}).`, last_at, warning: cs.rotulo || cs.estado };
       }
-      return { ...blocked('P-09', `O código já existe (webhook com assinatura conferida); ${feitas} de ${WA_CRED_NOMES.length} credenciais cadastradas em Ajustes › Canal oficial (guardadas cifradas, fora deste cofre).`), last_at };
+      return { ...blocked('P-09', `O código já existe (webhook com assinatura conferida); ${feitas} de ${WA_CRED_NOMES.length} credenciais cadastradas em Ajustes › Canal oficial (os segredos ficam neste cofre, cifrados).`), last_at };
     },
   },
   {
     key: 'claude_api', name: 'API do Claude (IA do atendimento, Lion e leitura de documentos)', category: 'ia', scope: 'instalacao', where: 'Ajustes › IA e geral',
+    fields: [{ field: 'api_key', label: 'Chave da API do Claude', readonly: true, status: () => apiKeyStatus() }], // 116
     detect() {
       if (!aiEnabled()) return { situation: 'pendente', detail: 'Sem chave da API: sugestões de resposta, Lion e leitura de documentos ficam desligados.' };
-      const origem = getSetting('anthropic_api_key') ? 'cadastrada no painel' : 'do servidor (variável de ambiente)';
+      const origem = ORIGEM[apiKeyStatus().origem] || 'do servidor (variável de ambiente)';
       return { situation: 'ativa', detail: `Chave ${origem}. Modelo: ${process.env.CLAUDE_MODEL || ({ economico: 'econômico', inteligente: 'inteligente' })[getSetting('ai_model')] || 'inteligente'}.` };
     },
   },
@@ -207,11 +221,12 @@ export const CATALOG = [
   },
   {
     key: 'email_smtp', name: 'E-mail de saída (SMTP) — códigos de acesso do site', category: 'email', scope: 'instalacao', pending: 'P-10', where: 'Solicitações › ⚙️ Ajustes › E-mail para os códigos de acesso',
+    fields: [{ field: 'password', label: 'Senha do SMTP', readonly: true, status: () => passStatus() }], // 116
     detect() {
       const last_at = scalar("SELECT MAX(created_at) FROM portal_login_codes WHERE channel = 'email'");
       if (!mailConfigured()) return { situation: 'pendente', detail: `Não configurado — ${pendText('P-10')}. O login do site continua pelo WhatsApp.`, last_at };
       const s = mailSettings();
-      return { situation: 'ativa', detail: `Servidor ${s.host}:${s.port}, remetente ${s.from}. Senha guardada cifrada (não aparece).`, last_at };
+      return { situation: 'ativa', detail: `Servidor ${s.host}:${s.port}, remetente ${s.from}. Senha guardada cifrada no cofre (não aparece).`, last_at };
     },
   },
   {
@@ -393,8 +408,21 @@ function detectOne(cid, e) {
     return { situation: 'pendente', detail: `Não foi possível ler o estado: ${String(err.message || err).slice(0, 120)}`, warning: 'Falha ao ler o estado' };
   }
 }
+/** 116: credenciais antigas (da instalação): só "configurada / não configurada", de onde e a data da troca. */
+function installCredential(f) {
+  let st;
+  try { st = f.status() || {}; } catch { st = {}; }
+  const troca = st.origem === 'cofre' && st.set_at ? ` — trocada em ${brDateTime(st.set_at)}${st.set_by ? ` por ${userName(st.set_by) || '—'}` : ' (copiada automaticamente da configuração antiga)'}` : '';
+  return {
+    field: f.field, label: f.label, readonly: true, configured: !!st.configured, origem: st.origem || null, version: st.version || 0, last4: null,
+    set_at: st.origem === 'cofre' ? st.set_at : null, set_by_name: st.origem === 'cofre' && st.set_by ? userName(st.set_by) : null,
+    revoked_at: !st.configured && st.revoked_at ? st.revoked_at : null, revoked_by_name: null,
+    status_text: st.configured ? `Configurada — ${ORIGEM[st.origem] || st.origem}${troca}` : st.revoked_at ? `Não configurada (apagada em ${brDateTime(st.revoked_at)})` : 'Não configurada',
+  };
+}
 function credentialsOf(cid, e) {
   if (!e.fields?.length) return [];
+  if (e.fields.some((f) => f.readonly)) return cid === 1 ? e.fields.map(installCredential) : [];
   const rows = Object.fromEntries(db.prepare('SELECT field, value_enc, last4, version, set_by, set_at, revoked_by, revoked_at FROM integration_credentials WHERE company_id = ? AND integration_key = ?')
     .all(cid, e.key).map((r) => [r.field, r]));
   return e.fields.map((f) => {
@@ -500,11 +528,17 @@ function fieldOf(e, field) {
   if (!f) throw fail('CAMPO_INVALIDO', e.fields?.length ? 'Campo de credencial inválido para esta integração' : `Esta integração não guarda credencial no cofre${e.where ? ` (configure em ${e.where})` : ''}`);
   return f;
 }
+/** 116: as credenciais antigas ficam no cofre, mas são trocadas/apagadas só na tela de sempre. */
+function writableField(e, field) {
+  const f = fieldOf(e, field);
+  if (f.readonly) throw fail('CONFIGURE_NA_TELA', `Esta credencial é trocada em ${e.where} (ela fica guardada neste cofre)`);
+  return f;
+}
 /** Grava ou rotaciona uma credencial. Devolve só o estado (nunca o valor). */
 export function saveCredential(cid, actor, key, field, b = {}) {
   const u = manager(actor);
   const e = entry(key);
-  const f = fieldOf(e, field);
+  const f = writableField(e, field);
   const value = String(b.value ?? '').trim();
   if (value.length < 4) throw fail('VALOR_CURTO', 'Cole o valor completo da credencial');
   if (value.length > 4000 || /[\r\n]/.test(value)) throw fail('VALOR_INVALIDO', 'Valor inválido (uma linha só, até 4000 caracteres)');
@@ -528,7 +562,7 @@ export function saveCredential(cid, actor, key, field, b = {}) {
 export function revokeCredential(cid, actor, key, field) {
   const u = manager(actor);
   const e = entry(key);
-  const f = fieldOf(e, field);
+  const f = writableField(e, field);
   const cur = db.prepare('SELECT id, value_enc, version FROM integration_credentials WHERE company_id = ? AND integration_key = ? AND field = ?').get(cid, e.key, f.field);
   if (!cur?.value_enc) throw fail('SEM_CREDENCIAL', 'Não há credencial guardada neste campo');
   db.prepare('UPDATE integration_credentials SET value_enc = NULL, last4 = NULL, revoked_by = ?, revoked_at = ? WHERE id = ?').run(u.id, now(), cur.id);

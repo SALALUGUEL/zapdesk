@@ -915,8 +915,8 @@ app.get('/healthz', (req, res) => {
 app.get('/api/canal-oficial/credenciais', auth, admin, (req, res) => res.json(listarCreds()));
 app.post('/api/canal-oficial/credenciais', auth, admin, wrap(async (req, res) => {
   const nome = String(req.body.nome || '');
-  if (req.body.acao === 'remover') { removerCred(nome); mcpAudit('painel', 'credencial', true, req.ip, `${nome} removida por ${req.user.name}`); }
-  else { salvarCred(nome, req.body.valor); mcpAudit('painel', 'credencial', true, req.ip, `${nome} cadastrada por ${req.user.name}`); }
+  if (req.body.acao === 'remover') { removerCred(nome, req.user.id); mcpAudit('painel', 'credencial', true, req.ip, `${nome} removida por ${req.user.name}`); }
+  else { salvarCred(nome, req.body.valor, req.user.id); mcpAudit('painel', 'credencial', true, req.ip, `${nome} cadastrada por ${req.user.name}`); }
   res.json(listarCreds());
 }));
 app.get('/api/mcp/chaves', auth, admin, (req, res) => res.json(keyStatus()));
@@ -1055,13 +1055,13 @@ atd.setAtendimentoDeps({
 atd.startAtendimento();
 startWebhooks();
 /** Manda um arquivo (boleto, nota) no WhatsApp e registra na conversa. */
-const sendFileWa = (author) => async (jid, buffer, mime, name) => {
+const sendFileWa = (author) => async (jid, buffer, mime, name, opts = {}) => { // 116: opts.semHistorico (relatório do BI) não grava na conversa
   const ext = mime === 'application/pdf' ? 'pdf' : mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
   const file = `financeiro-${crypto.randomBytes(8).toString('hex')}.${ext}`;
   fs.writeFileSync(path.join(DATA_DIR, 'media', file), buffer);
   const sent = await wa.sendMedia(jid, { file, mime, name: name || file });
   const type = mime === 'application/pdf' ? 'document' : 'image';
-  if (getChat(jid)) recordMessage({ chatId: jid, incoming: false, message: { id: sent.key.id, from_me: 1, type, body: '', media_file: file, media_name: name || file, author, ts: Math.floor(Date.now() / 1000) } });
+  if (!opts?.semHistorico && getChat(jid)) recordMessage({ chatId: jid, incoming: false, message: { id: sent.key.id, from_me: 1, type, body: '', media_file: file, media_name: name || file, author, ts: Math.floor(Date.now() / 1000) } });
 };
 app.use('/api/financeiro', financeiroRouter({
   auth,
@@ -1124,9 +1124,9 @@ avisos.setSender({
   check: (phone) => wa.checkNumber(phone),
   // quem mandou SAIR nos disparos não recebe (com ou sem o 9 da frente)
   optedOut: (jid) => { const [a, b] = phoneVariants(jid.split('@')[0]); return !!db.prepare('SELECT 1 FROM broadcast_optout WHERE chat_id IN (?, ?)').get(`${a}@s.whatsapp.net`, `${b}@s.whatsapp.net`); },
-  send: async (jid, text) => {
+  send: async (jid, text, opts = {}) => { // 116: opts.semHistorico (relatório do BI) não grava na conversa
     const sent = await wa.sendText(jid, text);
-    if (getChat(jid)) recordMessage({ chatId: jid, incoming: false, message: { id: sent.key.id, from_me: 1, type: 'text', body: text, author: 'Aviso automático', ts: Math.floor(Date.now() / 1000) } });
+    if (!opts?.semHistorico && getChat(jid)) recordMessage({ chatId: jid, incoming: false, message: { id: sent.key.id, from_me: 1, type: 'text', body: text, author: 'Aviso automático', ts: Math.floor(Date.now() / 1000) } });
   },
   sendFile: sendFileWa('Aviso automático'),
 });
@@ -1450,7 +1450,7 @@ app.put('/api/settings', auth, admin, (req, res) => {
   if (req.body?.maint_destination && !destinoJid(req.body.maint_destination)) return res.status(400).json({ error: 'Destino inválido: informe DDD + número (ex.: 67 99999-0000) ou o ID de um grupo do WhatsApp (termina em @g.us).' });
   if (req.body?.google_review_url !== undefined && validReviewUrl(req.body.google_review_url) === null) return res.status(400).json({ error: 'Link do Google inválido: cole o endereço que começa com https://' });
   if (['economico', 'inteligente'].includes(ai_model)) setSetting('ai_model', ai_model);
-  if (anthropic_api_key) setSetting('anthropic_api_key', String(anthropic_api_key).trim());
+  if (anthropic_api_key && String(anthropic_api_key).trim()) ai.saveApiKey(String(anthropic_api_key).trim(), req.user.id); // 116: cofre
   if (include_groups !== undefined) setSetting('include_groups', include_groups ? '1' : '0');
   if (req.body?.read_receipts !== undefined) setSetting('read_receipts', req.body.read_receipts ? '1' : '0');
   if (req.body?.privacy_mode !== undefined) setSetting('privacy_mode', req.body.privacy_mode ? '1' : '0');

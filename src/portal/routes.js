@@ -374,7 +374,7 @@ export function portalRouter({ auth }) {
   r.put('/suppliers/:id', auth, atender, wrap(async (req) => { const s = await store.updateSupplier(cid(req), actor(req), req.params.id, req.body || {}, { canApprove: can(actor(req), 'fornecedores.aprovar') }); return { ...s, portal_access: accounts.staffSupplierInfo(s) }; }));
   r.put('/settings', auth, admin, wrap((req) => {
     const b = req.body || {};
-    if (b.mail && typeof b.mail === 'object') mailer.saveMailSettings(b.mail);
+    if (b.mail && typeof b.mail === 'object') mailer.saveMailSettings(b.mail, req.user.id);
     const saved = store.saveSettings(b);
     accounts._clearRootCache();
     return { ...saved, mail: mailer.mailSettings(), mail_ready: mailer.mailConfigured(), dbx_company: dropbox.companyStatus() };

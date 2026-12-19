@@ -3,9 +3,10 @@
 // (mesma chave dos documentos do CRM) e nunca volta para a tela: o painel só sabe se ela existe.
 import nodemailer from 'nodemailer';
 import { getSetting, setSetting } from '../db.js';
-import { encrypt, decrypt } from '../crm/documents.js';
+import { encrypt, decrypt } from './docs-crypto.js'; // 116: mesma cifra de src/crm/documents.js, sem importar o CRM
 import { isEmail, ValidationError } from './validate.js';
 import { logIntegration } from './integracoes-log.js';
+import { vaultGet, vaultSet, vaultRevoke, vaultStatus } from './cofre-instalacao.js';
 
 const AAD = 'smtp_pass';
 let transport = null; // recriado quando os ajustes mudam
@@ -13,18 +14,28 @@ let fake = null;       // testes
 
 export function _setMailer(fn) { fake = fn; transport = null; }
 
-function readPass() {
+/** Senha no lugar antigo (ajuste `smtp_pass`, cifrado). Lida só como fallback e pela migração 116. */
+export function legacyPass() {
   const v = getSetting('smtp_pass');
   if (!v) return '';
   try { return decrypt(Buffer.from(v, 'base64'), AAD).toString('utf8'); } catch { return ''; }
 }
+// 116: a senha fica no cofre da Central de integrações; sem linha no cofre (ou ilegível), lê o lugar antigo.
+export function readPass() { // só módulos do servidor (nenhuma rota devolve)
+  const v = vaultGet('email_smtp', 'password');
+  if (v.estado === 'ok') return v.valor;
+  if (v.estado === 'revogada') return '';
+  return legacyPass();
+}
+/** Onde está a senha, sem o valor (Central de integrações). */
+export const passStatus = () => vaultStatus('email_smtp', 'password', { legacySet: !!getSetting('smtp_pass') });
 
 export function mailSettings() {
   const port = Number(getSetting('smtp_port') || 465);
   return {
     host: getSetting('smtp_host') || '', port, secure: (getSetting('smtp_secure') ?? (port === 465 ? '1' : '0')) === '1',
     user: getSetting('smtp_user') || '', from: getSetting('smtp_from') || '', from_name: getSetting('smtp_from_name') || 'SAL Aluguel de Carros',
-    has_password: !!getSetting('smtp_pass'),
+    has_password: passStatus().configured,
   };
 }
 
@@ -34,7 +45,7 @@ export const mailConfigured = () => {
   return !!(s.host && s.from && (!s.user || s.has_password));
 };
 
-export function saveMailSettings(b = {}) {
+export function saveMailSettings(b = {}, userId = null) {
   const host = b.host !== undefined ? String(b.host || '').trim().toLowerCase() : undefined;
   if (host !== undefined) {
     if (host && !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host)) throw new ValidationError('SMTP_HOST', 'Servidor SMTP inválido. Exemplo: email-ssl.com.br');
@@ -54,8 +65,12 @@ export function saveMailSettings(b = {}) {
   }
   if (b.from_name !== undefined) setSetting('smtp_from_name', String(b.from_name || '').replace(/[\r\n"<>]/g, '').trim().slice(0, 80));
   // senha: vazio = mantém a atual; clear_password = apaga
-  if (b.clear_password) setSetting('smtp_pass', '');
-  else if (b.password) setSetting('smtp_pass', encrypt(Buffer.from(String(b.password), 'utf8'), AAD).toString('base64'));
+  // 116: grava/apaga no cofre e limpa o lugar antigo.
+  if (b.clear_password) { vaultRevoke('email_smtp', 'password', userId, 'Senha do SMTP'); setSetting('smtp_pass', ''); }
+  else if (b.password) {
+    if (vaultSet('email_smtp', 'password', String(b.password), userId, 'Senha do SMTP')) setSetting('smtp_pass', '');
+    else setSetting('smtp_pass', encrypt(Buffer.from(String(b.password), 'utf8'), AAD).toString('base64')); // sem cofre: como antes
+  }
   transport = null;
   return mailSettings();
 }

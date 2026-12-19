@@ -65,12 +65,14 @@
     try { d = await api(`/api/integracoes/${encodeURIComponent(key)}`); } catch (err) { return fail(err); }
     const creds = d.credentials.length ? `<h4 style="margin:10px 0 4px">🔐 Credenciais (cofre)</h4>
       <p class="muted small-note">O valor fica cifrado no servidor e nunca volta para a tela nem para o Lion. Gravar de novo substitui (rotaciona) o anterior. Tudo fica no registro de auditoria.</p>
-      ${d.credentials.map((c) => `<form class="row wrap int-cred" data-field="${esc(c.field)}" autocomplete="off" style="gap:6px;align-items:center;margin:4px 0">
+      ${d.credentials.map((c) => (c.readonly ? `<div class="row wrap" style="gap:6px;align-items:center;margin:4px 0">
+        <span style="min-width:240px"><b>${esc(c.label)}</b><br><small class="${c.configured ? '' : 'muted'}">${c.configured ? '✅ ' : ''}${esc(c.status_text)}</small></span>
+        <small class="muted">Troca e exclusão: em <b>${esc(d.where || '—')}</b></small></div>` : `<form class="row wrap int-cred" data-field="${esc(c.field)}" autocomplete="off" style="gap:6px;align-items:center;margin:4px 0">
         <span style="min-width:240px"><b>${esc(c.label)}</b><br><small class="${c.configured ? '' : 'muted'}">${c.configured ? '✅ ' : ''}${esc(c.status_text)}${c.version ? ` · versão ${c.version}` : ''}</small></span>
         <input type="password" name="value" placeholder="${c.configured ? 'Cole o valor novo para rotacionar' : 'Cole o valor aqui'}" autocomplete="new-password" style="min-width:240px" />
         <button class="btn small primary">${c.configured ? '🔄 Rotacionar' : '💾 Guardar'}</button>
         ${c.configured ? '<button type="button" class="btn small" data-intact="revogar">Revogar</button>' : ''}
-      </form>`).join('')}` : `<p class="muted small-note">Esta integração não guarda credencial neste cofre${d.where ? `: configure em <b>${esc(d.where)}</b>` : ''}.</p>`;
+      </form>`)).join('')}` : `<p class="muted small-note">Esta integração não guarda credencial neste cofre${d.where ? `: configure em <b>${esc(d.where)}</b>` : ''}.</p>`;
     $('#intDetail').innerHTML = `<div class="int-card" style="border:1px solid var(--line,#ddd);border-radius:10px;padding:12px;margin:10px 0;width:100%;box-sizing:border-box">
       <div class="row" style="justify-content:space-between"><b>${esc(d.name)}</b><button type="button" class="link" data-intact="fechar">✕ fechar</button></div>
       <p>${d.health === 'erro' ? tag('erro', `● ${d.situation_label}, com erro`) : tag(d.situation === 'ativa' ? 'ok' : d.situation)} <small class="muted">${esc(d.category_label)} · ${esc(d.scope_label)}</small></p>

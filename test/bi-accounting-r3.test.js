@@ -189,8 +189,8 @@ test('depreciação dos veículos: um rascunho por CNPJ × unidade, com unit_id;
 // ------------------------------------------------------------------ 3. ANEXO NO WHATSAPP AGENDADO
 function fakeWa({ withFile = true, failFile = false } = {}) {
   const texts = []; const files = [];
-  const wa = { connected: () => true, check: async (p) => `${p}@s.whatsapp.net`, optedOut: () => false, send: async (jid, text) => { texts.push({ jid, text }); } };
-  if (withFile) wa.sendFile = async (jid, buf, mime, name) => { if (failFile) throw new Error('falha simulada'); files.push({ jid, buf, mime, name }); };
+  const wa = { connected: () => true, check: async (p) => `${p}@s.whatsapp.net`, optedOut: () => false, send: async (jid, text, opts) => { texts.push({ jid, text, opts }); } };
+  if (withFile) wa.sendFile = async (jid, buf, mime, name, opts) => { if (failFile) throw new Error('falha simulada'); files.push({ jid, buf, mime, name, opts }); };
   bi._setChannels({ whatsapp: () => wa, mailReady: () => false, contact: (cid, uid) => ({ phone: `55659990000${uid}`, email: null }) }, { delayMs: 0 });
   return { texts, files };
 }
@@ -220,6 +220,9 @@ test('WhatsApp agendado com PDF e com Excel: arquivo por destinatário, com as p
   assert.match(files[0].name, /^faturamento_por_unidade_2025-03-01_2025-03-31\.pdf$/);
   assert.match(files[0].buf.toString('latin1'), /Cuiab/);
   assert.ok(texts.length === 1 && files[0].jid === texts[0].jid, 'texto e arquivo para a mesma pessoa');
+  // 116 (auditoria de segurança): relatório não entra no histórico de conversas do atendimento
+  assert.equal(texts[0].opts?.semHistorico, true, 'texto do relatório fora do histórico de conversas');
+  assert.equal(files[0].opts?.semHistorico, true, 'anexo do relatório fora do histórico de conversas');
   const r2 = await bi.runScheduleNow(1, agendador, xl.id);
   assert.equal(r2.enviados, 2);
   assert.equal(r2.anexos, 2);

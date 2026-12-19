@@ -1161,13 +1161,15 @@ export async function runSchedules({ ms = Date.now(), cid = null, scheduleId = n
               if (!jid) { mark(id, 'sem_canal', { error: 'número sem WhatsApp' }); res.sem_canal += 1; continue; }
               if (wa.optedOut?.(jid)) { mark(id, 'pulado', { error: 'pediu para não receber mensagens' }); continue; }
               if (waSent) await sleep(sendOpts.delayMs);
-              await wa.send(jid, text); waSent += 1;
+              // 116 (auditoria): relatório interno não entra no histórico de conversas do atendimento (como a 2FA): quem
+              // atende o número da pessoa não tem, necessariamente, permissão para ver o relatório.
+              await wa.send(jid, text, { semHistorico: true }); waSent += 1;
               // 113: o anexo vai depois do texto, pelo mesmo remetente (sendFile). Se falhar, o texto já foi: fica "enviado" com a nota.
               let note = waFileErr;
               if (waFile) {
                 if (typeof wa.sendFile !== 'function') note = 'WhatsApp sem envio de arquivo: só o texto foi enviado';
                 else {
-                  try { await wa.sendFile(jid, waFile.content, waFile.contentType, waFile.filename); res.anexos += 1; } catch (err) { note = `anexo não enviado: ${err.message || err}`; }
+                  try { await wa.sendFile(jid, waFile.content, waFile.contentType, waFile.filename, { semHistorico: true }); res.anexos += 1; } catch (err) { note = `anexo não enviado: ${err.message || err}`; }
                 }
               }
               mark(id, 'enviado', { rows, ...(note ? { error: note } : {}) }); res.enviados += 1;

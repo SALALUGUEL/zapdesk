@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { db, getSetting } from './db.js';
+import { db, getSetting, setSetting } from './db.js';
+import { vaultGet, vaultSet, vaultStatus } from './core/cofre-instalacao.js';
 
 // Modelo escolhido no painel: 'economico' (Haiku) ou 'inteligente' (Opus). CLAUDE_MODEL no .env tem prioridade.
 const MODELS = { economico: 'claude-haiku-5-5', inteligente: 'claude-opus-5-5' };
@@ -8,8 +9,25 @@ const currentModel = () => process.env.CLAUDE_MODEL || MODELS[getSetting('ai_mod
 const SUPPORTS_FALLBACK = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2'];
 const EFFORT = process.env.CLAUDE_EFFORT || 'low'; // respostas de chat: rápido é melhor
 
-// A chave pode vir do painel (Configurações) ou da variável ANTHROPIC_API_KEY
-const apiKey = () => getSetting('anthropic_api_key') || process.env.ANTHROPIC_API_KEY || null;
+// A chave pode vir do painel (Configurações) ou da variável ANTHROPIC_API_KEY.
+// 116: a do painel fica no cofre cifrado da Central de integrações (src/core/cofre-instalacao.js). Ordem: cofre →
+// (sem linha no cofre ou ilegível) ajuste antigo `anthropic_api_key` → variável de ambiente. Apagada no cofre: só a variável.
+export function legacyApiKey() { return getSetting('anthropic_api_key') || ''; }
+export function apiKey() { // só módulos do servidor (nenhuma rota devolve)
+  const v = vaultGet('claude_api', 'api_key');
+  if (v.estado === 'ok') return v.valor;
+  if (v.estado === 'revogada') return process.env.ANTHROPIC_API_KEY || null;
+  return legacyApiKey() || process.env.ANTHROPIC_API_KEY || null;
+}
+/** Onde está a chave, sem o valor (Central de integrações). */
+export function apiKeyStatus() {
+  return vaultStatus('claude_api', 'api_key', { envSet: !!process.env.ANTHROPIC_API_KEY, legacySet: !!legacyApiKey() });
+}
+/** Grava/troca a chave pela tela Ajustes › IA e geral: vai para o cofre e o ajuste antigo (texto puro) é limpo. */
+export function saveApiKey(value, userId) {
+  if (vaultSet('claude_api', 'api_key', value, userId, 'Chave da API do Claude')) setSetting('anthropic_api_key', '');
+  else setSetting('anthropic_api_key', String(value)); // sem cofre nesta execução: lugar antigo, como antes
+}
 export const aiEnabled = () => !!(apiKey() || process.env.ANTHROPIC_AUTH_TOKEN);
 
 let client = null;
