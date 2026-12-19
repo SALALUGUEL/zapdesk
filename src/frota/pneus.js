@@ -220,6 +220,9 @@ function vehicleKmAt(v, b) {
   return val;
 }
 
+/** 107: funções chamadas depois de montar (cada uma em try/catch; nunca impedem a montagem). */
+export const mountHooks = [];
+
 export function mountTire(cid, actor, id, b = {}) {
   const u = editor(actor);
   const t = tireOf(cid, actor, id);
@@ -238,6 +241,7 @@ export function mountTire(cid, actor, id, b = {}) {
     f.bumpKm(v, km);
   })();
   audit(cid, who(u), 'frota.pneu_montado', 'fleet_tire', t.id, { vehicle_id: v.id, position: pos });
+  for (const h of mountHooks) { try { h(cid, actor, t.id, v, date); } catch (err) { console.error('Pneus: gancho da montagem:', err.message); } } // 107: saída do estoque do pneu que veio do Compras (src/ligacoes.js)
   return tireDetail(cid, actor, t.id);
 }
 

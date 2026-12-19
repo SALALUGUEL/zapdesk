@@ -253,7 +253,12 @@ export const TEMPLATE_FIELDS = {
   'empresa.cidade': 'Cidade/UF da empresa',
   'advogado.nome': 'Advogado responsável', 'advogado.oab': 'OAB do advogado', 'advogado.escritorio': 'Escritório externo',
   'contrato.numero': 'Número do contrato ligado', 'multa.ait': 'AIT da multa ligada', 'multa.placa': 'Placa da multa', 'multa.orgao': 'Órgão autuador',
-  'multa.data': 'Data da infração', 'sinistro.numero': 'Número do sinistro ligado', 'sinistro.placa': 'Placa do sinistro',
+  'multa.data': 'Data da infração',
+  // 107: mais dados da multa para os modelos de defesa/recurso (gerados direto da multa: src/ligacoes.js)
+  'multa.hora': 'Hora da infração', 'multa.local': 'Local da infração', 'multa.descricao': 'Descrição da infração', 'multa.codigo': 'Código da infração (enquadramento)',
+  'multa.valor': 'Valor da multa', 'multa.pontos': 'Pontos', 'multa.notificacao': 'Data da notificação de autuação', 'multa.condutor': 'Condutor indicado (nome)',
+  'multa.veiculo': 'Veículo (marca, modelo e ano)', 'multa.renavam': 'Renavam do veículo', 'multa.chassi': 'Chassi do veículo',
+  'sinistro.numero': 'Número do sinistro ligado', 'sinistro.placa': 'Placa do sinistro',
   'audiencia.proxima': 'Próxima audiência agendada', 'prazo.proximo': 'Próximo prazo em aberto',
   'data.hoje': 'Data de hoje (DD/MM/AAAA)', 'data.extenso': 'Data de hoje por extenso',
   // 096: só preenchidos na NOTIFICAÇÃO DE COBRANÇA (aba 📨 Notificações, a partir do Financeiro); no processo saem "—"
@@ -1045,7 +1050,8 @@ export function fieldValues(cid, caseId) {
   const emp = empParty ? db.prepare('SELECT name, role_title FROM hr_employees WHERE id = ? AND company_id = ?').get(empParty.employee_id, cid) : null;
   const ent = (c.entity_id && db.prepare('SELECT * FROM legal_entities WHERE id = ? AND company_id = ?').get(c.entity_id, cid))
     || db.prepare('SELECT * FROM legal_entities WHERE company_id = ? AND is_default = 1').get(cid) || {};
-  const fine = c.fine_id ? db.prepare('SELECT ait, plate, organ, infraction_date FROM fleet_fines WHERE id = ? AND company_id = ?').get(c.fine_id, cid) : null;
+  const fine = c.fine_id ? db.prepare('SELECT * FROM fleet_fines WHERE id = ? AND company_id = ?').get(c.fine_id, cid) : null;
+  const fineCar = fine ? db.prepare('SELECT brand, model, year, renavam, chassis FROM fleet_vehicles WHERE company_id = ? AND (id = ? OR plate = ?) ORDER BY id = ? DESC LIMIT 1').get(cid, fine.vehicle_id || 0, fine.plate, fine.vehicle_id || 0) : null;
   const day = today();
   const h = db.prepare("SELECT * FROM legal_hearings WHERE case_id = ? AND status = 'agendada' AND date >= ? ORDER BY date, time LIMIT 1").get(c.id, day);
   const d = db.prepare("SELECT * FROM legal_deadlines WHERE case_id = ? AND status = 'aberto' ORDER BY due_date LIMIT 1").get(c.id);
@@ -1066,6 +1072,10 @@ export function fieldValues(cid, caseId) {
     'empresa.cidade': [ent.cidade, ent.uf].filter(Boolean).join('/'),
     'advogado.nome': c.lawyer_kind === 'externo' ? c.lawyer_name || '' : c.lawyer_user_name || '', 'advogado.oab': c.lawyer_oab || '', 'advogado.escritorio': c.lawyer_office || '',
     'contrato.numero': c.contract_number || '', 'multa.ait': fine?.ait || '', 'multa.placa': fine?.plate || '', 'multa.orgao': fine?.organ || '', 'multa.data': brDate(fine?.infraction_date),
+    'multa.hora': fine?.infraction_time || '', 'multa.local': fine?.place || '', 'multa.descricao': fine?.description || '', 'multa.codigo': fine?.code || '',
+    'multa.valor': fine?.amount_cents != null ? brl(fine.amount_cents) : '', 'multa.pontos': fine?.points != null ? String(fine.points) : '', 'multa.notificacao': brDate(fine?.notified_at),
+    'multa.condutor': fine?.driver_name || '', 'multa.veiculo': fineCar ? [fineCar.brand, fineCar.model, fineCar.year].filter(Boolean).join(' ') : '',
+    'multa.renavam': fineCar?.renavam || '', 'multa.chassi': fineCar?.chassis || '',
     'sinistro.numero': s.claim_code || '', 'sinistro.placa': c.claim_plate || '',
     'audiencia.proxima': h ? `${HEARING_KINDS[h.kind]} em ${brDate(h.date)}${h.time ? ` às ${h.time}` : ''}${h.place ? ` — ${h.place}` : ''}` : '',
     'prazo.proximo': d ? `${d.title} — vence em ${brDate(d.due_date)}` : '',

@@ -5388,8 +5388,10 @@ function renderMulta() {
       ${!x.request && ['recebida', 'aguardando_condutor'].includes(x.status) ? '<button type="button" class="btn primary" data-fm-ask>📲 Avisar o cliente e pedir o condutor</button>' : ''}
       ${x.status === 'condutor_informado' ? '<button type="button" class="btn primary" data-fm-st="indicada">✅ Marcar como indicada ao órgão</button>' : ''}
       <button type="button" class="btn" data-fm-edit>✏️ Editar</button></p>
-      ${!x.request && ['recebida', 'aguardando_condutor'].includes(x.status) ? '<p class="muted small-note">Abre a solicitação "Multa e indicação de condutor" para o cliente, com os dados da multa, e manda o protocolo e a chave no WhatsApp dele. Ele responde pelo site com nome, CPF e foto da CNH do condutor.</p>' : ''}` : ''}`;
+      ${!x.request && ['recebida', 'aguardando_condutor'].includes(x.status) ? '<p class="muted small-note">Abre a solicitação "Multa e indicação de condutor" para o cliente, com os dados da multa, e manda o protocolo e a chave no WhatsApp dele. Ele responde pelo site com nome, CPF e foto da CNH do condutor.</p>' : ''}` : ''}
+    <div id="fmLig"></div>`;
   frPane('fmDetail');
+  window.ligMultaBox?.(x, $('#fmLig')); // 107: defesa/recurso com o modelo do Jurídico (public/ligacoes.js)
 }
 $('#fmDetail').addEventListener('click', async (e) => {
   const t = e.target; const x = fm.cur;
@@ -5766,9 +5768,10 @@ function renderLcCon() {
       <label>Descrição <textarea name="description" rows="2"></textarea></label><p class="muted small-note">Aditivo de prazo muda o fim da vigência. Reajuste muda o valor mensal e conta 12 meses para o próximo. Aditivo de valor muda o valor total.</p>
       <p><button class="btn primary">Registrar</button></p></form></details>` : ''}
     ${c.events.length ? `<ul class="fr-links">${c.events.map((e) => `<li><b>${frD(e.date)}</b> · ${esc(e.kind_label)}${e.new_end_date ? ` → vigência até ${frD(e.new_end_date)}` : ''}${e.value_cents != null ? ` · ${lcMoney(e.value_cents)}` : ''}${e.description ? ` <small class="muted">— ${esc(e.description)}</small>` : ''}</li>`).join('')}</ul>` : '<p class="muted">Nenhum registro.</p>'}
-    <div id="lcConExtra"></div>`;
+    <div id="lcConExtra"></div><div id="lcConLig"></div>`;
   lcPane('lcConDetail');
   window.lcTender?.con(c); // SAL TENDER: saldo, empenhos, medições e atestados (public/licitacoes-tender.js)
+  window.ligLcCon?.(c, $('#lcConLig')); // 107: carros do contrato (Frota) e notas → fatura (public/ligacoes.js)
 }
 $('#lcConDetail').addEventListener('click', async (e) => {
   const t = e.target; const c = lc.cur;

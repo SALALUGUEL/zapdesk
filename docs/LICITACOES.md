@@ -51,3 +51,7 @@ O painel do gestor mostra **Licitações: pendências** e **Órgãos públicos: 
 `/api/licitacoes`: `GET /calendario?dias=60` (ou `de`/`ate`), `GET /calendario.ics`; `GET /licitacoes/:id/prazos-sugeridos[?interposicao=]`; `GET|POST /licitacoes/:id/habilitacao`, `POST /licitacoes/:id/habilitacao/padrao`, `PUT|DELETE /habilitacao/:id`; `GET|POST /licitacoes/:id/composicao`, `POST /licitacoes/:id/composicao/aplicar`, `PUT|DELETE /composicao/:id`; `POST /contratos/:id/empenhos`, `PUT /empenhos/:id`; `POST /contratos/:id/medicoes`, `PUT /medicoes/:id`, `POST /medicoes/:id/nota`; `GET /pncp/buscar?uf=MT&q=`, `POST /pncp/importar {pncp_id}`. Leitura exige `licitacoes.ver`; o resto, `licitacoes.editar`.
 
 Mais: `GET /meta`, `/resumo`, `/pendencias`; `GET|POST /licitacoes`, `GET|PUT /licitacoes/:id`; `GET|POST /contratos`, `GET|PUT /contratos/:id`, `POST /contratos/:id/eventos`, `POST /contratos/:id/notas`, `PUT /notas/:id`; `GET|POST /certidoes`, `PUT /certidoes/:id`, `GET /certidoes/:id/arquivo`.
+
+## Ligações entre módulos (107)
+
+Ver [LIGACOES.md](LIGACOES.md): carros do contrato público, nota → fatura, requisição da OS, pneus pelo Compras, conta a receber da venda do carro e defesa/recurso de multa com modelo do Jurídico.

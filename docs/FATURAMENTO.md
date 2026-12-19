@@ -121,3 +121,7 @@ Três documentos diferentes, que o sistema não mistura:
 | `GET /api/faturamento/recibos` · `POST /api/faturamento/recibos` | Lista · recibo avulso |
 | `GET /api/faturamento/recibos/:id` · `/imprimir` · `POST …/cancelar` | Detalhe · impressão · cancelar |
 | `GET /api/faturamento/numeracao` · `PUT /api/faturamento/numeracao/:entityId` | Ver · definir `{ next_invoice, next_receipt }` (só admin) |
+
+## Ligações entre módulos (107)
+
+Ver [LIGACOES.md](LIGACOES.md): carros do contrato público, nota → fatura, requisição da OS, pneus pelo Compras, conta a receber da venda do carro e defesa/recurso de multa com modelo do Jurídico.

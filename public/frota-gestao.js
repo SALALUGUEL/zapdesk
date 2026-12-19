@@ -174,7 +174,9 @@
         <p class="muted small-note">O carro passa a "${d.reason === 'venda' ? 'Vendido' : 'Inativo'}", as chaves ficam inativas e os agendamentos são cancelados. Nenhum lançamento financeiro, nota fiscal ou comunicação de venda ao Detran é feito pelo sistema.</p>
         <p><button class="btn primary">Concluir</button></p></form></details>` : ''}
       ${open && d.can_edit ? '<p><button type="button" class="link" data-fg="disp-cancel">Cancelar desmobilização</button></p>' : ''}
+      <div data-lig-venda></div>
       <details class="fr-box"><summary>Histórico</summary><ul class="fr-links">${d.history.map((h) => `<li>${new Date(h.at * 1000).toLocaleString('pt-BR')} · ${esc(h.text)} <small class="muted">${esc(h.user_name || '')}</small></li>`).join('')}</ul></details></div>`;
+    window.ligVendaBox?.(d, $('[data-lig-venda]', box)); // 107: conta a receber da venda no Financeiro (public/ligacoes.js)
     box.scrollIntoView({ block: 'start' });
   }
   const dispAct = async (fn) => { try { g.disposal = await fn(); toast('Salvo'); renderDisposal(); loadDisposals(); } catch (err) { fail(err); } };

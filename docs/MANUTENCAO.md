@@ -185,3 +185,7 @@ As duas são só de pessoas (`HUMAN_ONLY`). O prazo-alvo só o administrador mud
 - Integração com plataformas de guincho/seguradoras (despacho é registrado à mão, por telefone).
 - Ferramenta do Lion para abrir chamado pela conversa: o Lion de hoje só faz cotação; a equipe abre pela aba.
 - Custo do prestador no Financeiro (a conta a pagar sai pela OS ou pelo fluxo de pagamentos, por pessoa).
+
+## Ligações entre módulos (107)
+
+Ver [LIGACOES.md](LIGACOES.md): carros do contrato público, nota → fatura, requisição da OS, pneus pelo Compras, conta a receber da venda do carro e defesa/recurso de multa com modelo do Jurídico.

@@ -431,6 +431,7 @@
       <ul class="fr-links">${p.history.map((h) => `<li><small class="muted">${brDT(h.at)} · ${esc(h.user_name || 'sistema')}</small><br>${esc(h.body)}</li>`).join('')}</ul>`;
     $$('[data-ce-form="cotacao"], [data-ce-form="fornecedor"]', el('cePed')).forEach(bindSupplier);
     window.supplyUi?.divBox(p);
+    window.ligCompraBox?.(p, el('cePed')); // 107: OS de origem e pneus recebidos → aba Pneus (public/ligacoes.js)
   }
   function bindSupplier(f) {
     const sync = () => $$('[data-ce-free]', f).forEach((x) => x.classList.toggle('hidden', !!f.supplier_id.value));

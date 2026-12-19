@@ -175,6 +175,7 @@
         ${x.unit_name ? `<div><small class="muted">Unidade</small><br>📍 ${esc(x.unit_name)}</div>` : ''}
         ${x.competence ? `<div><small class="muted">Competência</small><br>${esc(x.competence.split('-').reverse().join('/'))}</div>` : ''}
         <div><small class="muted">Cobrança no Financeiro</small><br>${x.fin_entry ? `nº ${x.fin_entry.id} · ${esc(x.fin_entry.status)}` : '—'}</div>
+        ${x.origin?.kind === 'contrato_publico' ? `<div><small class="muted">Origem</small><br>🏛️ ${esc(x.origin.organ)}${x.origin.contract_number ? ` · contrato ${esc(x.origin.contract_number)}` : ''}<br><small class="muted">nota da competência ${esc(x.origin.period.split('-').reverse().join('/'))}${x.origin.number ? ` · NF ${esc(x.origin.number)}` : ''}</small></div>` : ''}
         ${x.status === 'paga' ? `<div><small class="muted">Paga em</small><br>${brDate(x.paid_at)}${x.paid_method ? ` · ${esc(ft.meta.methods[x.paid_method] || x.paid_method)}` : ''}</div>` : ''}
         ${x.status === 'cancelada' ? `<div class="lc-wide"><small class="muted">Cancelada</small><br>${esc(x.cancel_reason || '')}</div>` : ''}
         ${x.notes ? `<div class="lc-wide"><small class="muted">Observações (impressas)</small><br>${esc(x.notes)}</div>` : ''}

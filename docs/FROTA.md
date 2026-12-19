@@ -203,3 +203,7 @@ O detalhe do veículo lista as solicitações do site (📥) e os pedidos de man
 | GET/POST | `/garantias?status=&vehicle_id=`, `/garantias-os/:os`, `/garantias`, `/garantias/:id/cancelar`, `/garantias/:id/acionamento`, `/garantias-acionamentos/:id/resposta` (101) | `manutencao.ver` / `manutencao.editar` |
 
 As tabelas são `fleet_vehicles`, `fleet_services` e `fleet_uses` (migração `030_frota`); preventiva, documentos e chaves em `fleet_pm_plans`, `fleet_pm_items`, `fleet_vehicle_docs`, `fleet_keys`, `fleet_key_moves` (migração `087_frota_gestao`); venda em `fleet_disposals`, `fleet_disposal_offers`, `fleet_disposal_log`, `fleet_renewal_policy` e as colunas `sale_date`, `sale_cents`, `market_cents`, `market_date`, `market_source` de `fleet_vehicles` (migração `087_frota_venda`). A saída ligada à reserva usa `POST /veiculos/:id/saida` com `reservation_id`, `contract_id` e `link_justification` (colunas de `fleet_uses` da migração `070_contrato_emissor_checkout`, em `src/frota/checkout.js`).
+
+## Ligações entre módulos (107)
+
+Ver [LIGACOES.md](LIGACOES.md): carros do contrato público, nota → fatura, requisição da OS, pneus pelo Compras, conta a receber da venda do carro e defesa/recurso de multa com modelo do Jurídico.

@@ -180,3 +180,7 @@ Cada compra tem histórico (quem, quando, o quê). Toda movimentação guarda qu
 - Justificativa obrigatória para escolher cotação que não é a de menor total (hoje é alerta; decisão do dono).
 - Requisição vinda direto da OS (peça que falta no estoque).
 - Custo médio por local (o custo médio é um só por item na empresa).
+
+## Ligações entre módulos (107)
+
+Ver [LIGACOES.md](LIGACOES.md): carros do contrato público, nota → fatura, requisição da OS, pneus pelo Compras, conta a receber da venda do carro e defesa/recurso de multa com modelo do Jurídico.

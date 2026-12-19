@@ -60,3 +60,7 @@ Rotas em `/api/frota`, com login:
 | POST | `/multas/:id/avisar` (abre a solicitação e avisa no WhatsApp) | `frota.editar` |
 
 Tabela: `fleet_fines` (migração `032_multas`).
+
+## Ligações entre módulos (107)
+
+Ver [LIGACOES.md](LIGACOES.md): carros do contrato público, nota → fatura, requisição da OS, pneus pelo Compras, conta a receber da venda do carro e defesa/recurso de multa com modelo do Jurídico.

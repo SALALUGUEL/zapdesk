@@ -80,6 +80,7 @@ import '../contabil-lotes.js'; // 097 (SAL ACCOUNTING: lote mensal ao escritóri
 import '../ged/avisos.js'; // 106 (SAL DOCS: aviso automático de vencimento; SAL CONNECT: eventos de negócio nos webhooks de saída)
 import '../rh-gestao.js'; // 104 (SAL PEOPLE: avaliação de desempenho, escalas, férias coletivas, fechamento mensal e ASO)
 import '../fin-despesas.js'; // 103 (SAL FINANCE: cenários, regras de conciliação, rateio, despesas da equipe e cartões corporativos; carrega fin-gestao.js)
+import '../ligacoes.js'; // 107 (ligações entre módulos: carros do contrato público, nota → fatura, requisição da OS, pneus do Compras, venda → conta a receber, defesa da multa)
 import { sweepExpired } from './reservations.js';
 
 try {
