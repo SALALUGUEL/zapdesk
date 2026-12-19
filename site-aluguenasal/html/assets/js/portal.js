@@ -577,9 +577,72 @@
             <span class="selo selo-${esc(r.status)}">${esc(r.status_label)}</span>
           </button></li>`).join("")}</ul>`
           : `<p class="vazio">Você ainda não tem solicitações. Quando abrir uma, ela aparece aqui.</p>`}
-        ${publico === "cliente" ? `<div class="minhas-reservas" data-reservas></div>` : ""}`;
+        ${publico === "cliente" ? `<div class="minhas-reservas" data-reservas></div><div class="minhas-reservas" data-locacoes></div>` : ""}`;
       alvo.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => abrirPedido(b.dataset.p)));
-      if (publico === "cliente") minhasReservas($("[data-reservas]", alvo));
+      if (publico === "cliente") { minhasReservas($("[data-reservas]", alvo)); minhasLocacoes($("[data-locacoes]", alvo)); }
+    }
+
+    // Minhas locações (contratos): 2ª via do contrato, pedir prorrogação e avaliar depois da devolução. Servidor: src/portal/cliente.js
+    async function minhasLocacoes(caixa) {
+      if (!caixa) return;
+      let d;
+      try { d = await chamar("/me/locacoes"); } catch { caixa.remove(); return; } // servidor antigo (sem a rota): não mostra nada
+      if (!d.list || !d.list.length) { caixa.remove(); return; }
+      const dia = (t) => (t ? new Date(t * 1000).toLocaleString("pt-BR", { timeZone: "America/Cuiaba", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
+      const nivel = d.loyalty ? `<p class="sub">🏅 ${d.loyalty.level ? `Seu nível: <b>${esc(d.loyalty.level.name)}</b>${d.loyalty.level.benefit ? ` · ${esc(d.loyalty.level.benefit)}` : ""}` : "Programa de fidelidade"} · ${d.loyalty.rentals} locação(ões) concluída(s)${d.loyalty.next ? ` · faltam ${d.loyalty.next.missing} para ${esc(d.loyalty.next.name)}` : ""}</p>` : "";
+      caixa.innerHTML = `
+        <h3>📄 Minhas locações</h3>${nivel}
+        <ul class="fin-lista">${d.list.map((k) => `
+          <li class="fin-item" data-k="${k.id}">
+            <div class="fin-linha">
+              <span class="fin-txt"><strong>Contrato ${esc(k.number)}</strong><small>${[k.vehicle ? esc(k.vehicle) : "", k.start_at ? `retirada ${dia(k.start_at)}` : "", k.end_at ? `devolução ${dia(k.end_at)}` : ""].filter(Boolean).join(" · ")}</small></span>
+              <span class="fin-valor"><b>${brlP(k.total_cents)}</b><span class="selo ${k.status === "cancelado" ? "selo-cancelada" : "selo-resolvida"}">${esc(k.status_label)}</span></span>
+            </div>
+            <div class="fin-acoes">
+              ${k.can_print ? `<button type="button" class="btn btn-contorno-escuro" data-k-via="${k.id}">2ª via do contrato</button>` : ""}
+              ${k.can_extend ? `<button type="button" class="btn btn-contorno-escuro" data-k-prorr="${k.id}">Prorrogar ou antecipar devolução</button>` : ""}
+              ${k.can_rate ? `<button type="button" class="btn btn-primario" data-k-nota="${k.id}">Avaliar esta locação</button>` : ""}
+              ${k.rated != null ? `<small>Sua avaliação: ${k.rated}/10. Obrigado!</small>` : ""}
+            </div>
+            <div data-k-form></div>
+          </li>`).join("")}</ul>`;
+      const formDe = (id) => $(`[data-k="${id}"] [data-k-form]`, caixa);
+      caixa.querySelectorAll("[data-k-via]").forEach((b) => (b.onclick = () => abrirComSessao(`/me/locacoes/${b.dataset.kVia}/contrato`).catch((e) => alert(e.message))));
+      caixa.querySelectorAll("[data-k-prorr]").forEach((b) => (b.onclick = () => {
+        const alvo = formDe(b.dataset.kProrr);
+        alvo.innerHTML = `<form class="form-card" style="margin-top:8px">
+          <label>O que deseja <select name="action"><option>Prorrogar (ficar mais tempo)</option><option>Antecipar a devolução</option><option>Trocar o local de devolução</option></select></label>
+          <label>Nova data e hora de devolução <input type="datetime-local" name="new_date" required></label>
+          <label>Observações <textarea name="details" maxlength="1000" rows="2"></textarea></label>
+          <p class="sub">A equipe confere a disponibilidade, informa o novo valor e responde em Meus pedidos. Nada muda no contrato até a confirmação.</p>
+          <button class="btn btn-primario">Enviar pedido</button> <div class="aviso"></div></form>`;
+        const f = $("form", alvo);
+        f.onsubmit = async (e) => {
+          e.preventDefault();
+          const aviso = $(".aviso", f);
+          try {
+            const r = await chamar(`/me/locacoes/${b.dataset.kProrr}/prorrogacao`, json(Object.fromEntries(new FormData(f))));
+            alvo.innerHTML = `<div class="aviso ok" style="display:block">Pedido enviado. Protocolo <b>${esc(r.protocol)}</b> — acompanhe em Meus pedidos.</div>`;
+          } catch (err) { aviso.className = "aviso erro"; aviso.style.display = "block"; aviso.innerHTML = err.message; }
+        };
+      }));
+      caixa.querySelectorAll("[data-k-nota]").forEach((b) => (b.onclick = () => {
+        const alvo = formDe(b.dataset.kNota);
+        alvo.innerHTML = `<form class="form-card" style="margin-top:8px">
+          <p><b>De 0 a 10, quanto você recomendaria a SAL a um amigo?</b></p>
+          <p class="nps-notas">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<label style="display:inline-block;margin:2px"><input type="radio" name="score" value="${n}" required> ${n}</label>`).join("")}</p>
+          <label>Quer contar mais? (opcional) <textarea name="comment" maxlength="1000" rows="2"></textarea></label>
+          <button class="btn btn-primario">Enviar avaliação</button> <div class="aviso"></div></form>`;
+        const f = $("form", alvo);
+        f.onsubmit = async (e) => {
+          e.preventDefault();
+          const aviso = $(".aviso", f);
+          try {
+            await chamar(`/me/locacoes/${b.dataset.kNota}/avaliar`, json(Object.fromEntries(new FormData(f))));
+            alvo.innerHTML = `<div class="aviso ok" style="display:block">Obrigado pela avaliação!</div>`; b.remove();
+          } catch (err) { aviso.className = "aviso erro"; aviso.style.display = "block"; aviso.innerHTML = err.message; }
+        };
+      }));
     }
 
     // Pedidos de reserva (pelo CPF/CNPJ da conta). Depois que a equipe aprova e libera, aparece o "Pagar" (Pix copia e cola + link).
@@ -911,8 +974,10 @@
           <td><b>${esc(v.plate)}</b><br><small>${esc(v.model)} ${v.year || ""} · ${esc(v.status_label)}${v.owner_since ? ` · parceria desde ${diaP(v.owner_since)}` : ""}</small></td>
           <td>${pct(v.occupancy)}<br><small>${v.rented_days} de ${v.active_days} dias</small></td><td>${brlP(v.revenue_cents)}</td><td>${brlP(v.costs.maintenance_cents)}</td>
           <td>${brlP(v.costs.fuel_cents + v.costs.tolls_cents)}</td><td>${brlP(v.costs.supplier_cents + v.costs.fines_cents + v.costs.fixed_cents)}</td><td><b>${brlP(v.result_cents)}</b></td></tr>`), "Nenhum dado no período.")}
-        <div class="aviso" style="display:block">ℹ️ ${esc(d.repasse.note)}</div>`;
+        <div class="aviso" style="display:block">ℹ️ ${esc(d.repasse.note)}</div>
+        <div class="aba-acoes"><label>Extrato mensal (planilha) <input type="month" data-mes value="${new Date(Date.now() - 4 * 3600 * 1000).toISOString().slice(0, 7)}"></label> <button type="button" class="btn btn-contorno-escuro" data-extrato>⬇️ Baixar extrato do mês</button></div>`;
       $("[data-periodo]", alvo).onchange = (e) => { periodoProp = e.target.value; abaProprietario(alvo); };
+      $("[data-extrato]", alvo).onclick = () => { const m = $("[data-mes]", alvo).value; if (m) baixarComSessao(`/me/proprietario/extrato.csv?mes=${encodeURIComponent(m)}`, `extrato-carros-${m}.csv`).catch((e) => alert(e.message)); };
     }
 
     function abaConta(alvo) {

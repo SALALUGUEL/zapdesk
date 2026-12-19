@@ -576,6 +576,33 @@ export function ownerView(a, { preset = '90', from, to } = {}) {
   };
 }
 
+/**
+ * Extrato mensal de uso (CSV) dos carros do proprietário, mês a mês (092): ocupação, locações, km, receita bruta e
+ * custos de cada carro no mês escolhido (AAAA-MM; mês corrente vai até hoje). Os números são os mesmos do extrato
+ * da tela (Rentabilidade da Frota). NÃO tem repasse: as regras da parceria não estão definidas (PENDENCIAS P-19).
+ */
+export function ownerMonthCsv(a, mes) {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(mes || ''));
+  if (!m || Number(m[2]) < 1 || Number(m[2]) > 12) throw fail('MES_INVALIDO', 'Escolha o mês (AAAA-MM)');
+  const from = `${m[1]}-${m[2]}-01`;
+  if (from > today()) throw fail('MES_INVALIDO', 'Mês ainda não começou');
+  const last = new Date(Date.UTC(Number(m[1]), Number(m[2]), 0)).toISOString().slice(0, 10);
+  const to = last < today() ? last : today();
+  const v = ownerView(a, { from, to });
+  const money = (c) => (Number(c || 0) / 100).toFixed(2).replace('.', ',');
+  const head = ['Placa', 'Veículo', 'Ano', 'Parceria desde', 'Período', 'Dias ativos', 'Dias alugado', 'Ocupação %', 'Locações', 'Km', 'Receita bruta (R$)',
+    'Manutenção (R$)', 'Fornecedores (R$)', 'Combustível (R$)', 'Pedágios (R$)', 'Multas (R$)', 'Custos fixos (R$)', 'Custos (R$)', 'Resultado (R$)'];
+  const lines = v.list.map((x) => [x.plate, x.model, x.year ?? '', br(x.owner_since), `${br(x.from)} a ${br(x.to)}`, x.active_days, x.rented_days, (x.occupancy * 100).toFixed(1).replace('.', ','),
+    x.rentals, x.km, money(x.revenue_cents), money(x.costs.maintenance_cents), money(x.costs.supplier_cents), money(x.costs.fuel_cents), money(x.costs.tolls_cents),
+    money(x.costs.fines_cents), money(x.costs.fixed_cents), money(x.costs_cents), money(x.result_cents)].map(csvCell).join(';'));
+  lines.push(['TOTAL', `${v.totals.vehicles} carro(s)`, '', '', `${br(from)} a ${br(to)}`, '', '', (v.totals.occupancy * 100).toFixed(1).replace('.', ','), '', '',
+    money(v.totals.revenue_cents), '', '', '', '', '', '', money(v.totals.costs_cents), money(v.totals.result_cents)].map(csvCell).join(';'));
+  lines.push(csvCell(v.repasse.note));
+  const c = customerOfAccount(a);
+  audit(COMPANY, { type: 'portal', id: a.id }, 'portal.proprietario_extrato', 'customer', c?.id ?? null, { mes: `${m[1]}-${m[2]}`, carros: v.list.length });
+  return { name: `extrato-carros-${m[1]}-${m[2]}.csv`, csv: `\ufeff${[head.join(';'), ...lines].join('\r\n')}\r\n` };
+}
+
 // ---------------------------------------------------------------- equipe (ZapDesk)
 
 const staffCustomer = (cid, id) => {

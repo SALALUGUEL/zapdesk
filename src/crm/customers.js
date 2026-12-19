@@ -234,26 +234,59 @@ function customerForWebChat(companyId, actor, chat) {
   return c;
 }
 
-/** Une o cadastro `fromId` dentro de `intoId` (contatos, notas, oportunidades, reservas, documentos). */
+/**
+ * Tabelas que apontam para um cliente: ao unir cadastros, os registros do cadastro que deixa de existir passam para o
+ * principal. Tabela ou coluna que ainda não existe (módulo não carregado) é pulada. Ver docs/CRM.md (Mesclagens).
+ */
+export const CUSTOMER_REFS = [
+  ['customer_drivers', 'customer_id'], ['customer_notes', 'customer_id'], ['opportunities', 'customer_id'], ['crm_reminders', 'customer_id'],
+  ['customer_documents', 'customer_id'], ['reservation_requests', 'customer_id'], ['contracts', 'customer_id'], ['invoices', 'customer_id'],
+  ['fin_entries', 'customer_id'], ['fleet_uses', 'customer_id'], ['fleet_fines', 'customer_id'], ['fleet_claims', 'customer_id'],
+  ['fleet_tolls', 'customer_id'], ['ass_calls', 'customer_id'], ['legal_parties', 'customer_id'], ['mkt_origins', 'customer_id'],
+  ['mkt_coupon_uses', 'customer_id'], ['portal_requests', 'customer_id'], ['portal_requests', 'fleet_customer_id'], ['portal_profiles', 'customer_id'],
+  ['email_messages', 'customer_id'], ['maintenance_requests', 'customer_id'], ['fleet_vehicles', 'owner_customer_id'],
+  ['crm_restrictions', 'customer_id'], ['crm_nps', 'customer_id'],
+];
+const tableCols = (t) => db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
+
+/**
+ * Une o cadastro `fromId` dentro de `intoId`: contatos e todos os registros ligados (CUSTOMER_REFS) vêm para o
+ * principal, os campos vazios do principal são completados e o outro cadastro deixa de existir. Antes de apagar, a
+ * cópia dele e a contagem do que foi transferido ficam em crm_merges (migração 092), para auditoria.
+ */
 export function mergeCustomers(companyId, actor, intoId, fromId) {
   const into = getCustomer(companyId, intoId); const from = getCustomer(companyId, fromId);
   if (into.id === from.id) throw new ValidationError('MESMO_CLIENTE', 'Escolha dois cadastros diferentes');
+  if (into.anonymized_at || from.anonymized_at) throw new ValidationError('ANONIMIZADO', 'Cadastro anonimizado (LGPD) não pode ser unido');
+  if (into.doc && from.doc && into.doc !== from.doc) throw new ValidationError('DOCS_DIFERENTES', 'Os dois cadastros têm CPF/CNPJ diferentes: não são a mesma pessoa/empresa');
+  const moved = {};
   db.transaction(() => {
+    const identities = db.prepare('SELECT channel, value FROM customer_identities WHERE customer_id = ?').all(from.id);
     db.prepare('UPDATE OR IGNORE customer_identities SET customer_id = ? WHERE customer_id = ?').run(into.id, from.id);
     db.prepare('DELETE FROM customer_identities WHERE customer_id = ?').run(from.id);
-    for (const t of ['customer_drivers', 'customer_notes', 'opportunities', 'crm_reminders']) db.prepare(`UPDATE ${t} SET customer_id = ? WHERE customer_id = ?`).run(into.id, from.id);
-    db.prepare('UPDATE reservation_requests SET customer_id = ? WHERE customer_id = ? AND company_id = ?').run(into.id, from.id, companyId);
-    if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'customer_documents'").get()) db.prepare('UPDATE customer_documents SET customer_id = ? WHERE customer_id = ?').run(into.id, from.id);
+    for (const [t, col] of CUSTOMER_REFS) {
+      if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t)) continue;
+      const cols = tableCols(t);
+      if (!cols.includes(col)) continue;
+      const byCompany = cols.includes('company_id') ? ' AND company_id = ?' : '';
+      const args = byCompany ? [into.id, from.id, companyId] : [into.id, from.id];
+      const n = db.prepare(`UPDATE OR IGNORE ${t} SET ${col} = ? WHERE ${col} = ?${byCompany}`).run(...args).changes;
+      if (n) moved[`${t}.${col}`] = n;
+    }
     // completa campos vazios do principal com os do outro
     const fill = {};
     for (const k of ['trade_name', 'email', 'phone', 'birth_date', 'cnh_number', 'cnh_category', 'cnh_expires', 'legal_rep_name', 'legal_rep_doc', 'cep', 'street', 'number', 'complement', 'district', 'city', 'state']) if (!into[k] && from[k]) fill[k] = from[k];
     const docFill = !into.doc && from.doc ? from.doc : null;
+    if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'crm_merges'").get()) {
+      db.prepare('INSERT INTO crm_merges (company_id, into_id, from_id, from_snapshot, moved_json, actor_type, actor_id, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(companyId, into.id, from.id, JSON.stringify({ ...from, identities }), JSON.stringify(moved), actor?.type || 'system', actor?.user?.id ?? null, now());
+    }
     db.prepare('DELETE FROM customers WHERE id = ?').run(from.id);
     if (docFill) fill.doc = docFill;
     if (Object.keys(fill).length) db.prepare(`UPDATE customers SET ${Object.keys(fill).map((k) => `${k} = @${k}`).join(', ')}, updated_at = @t WHERE id = @id`).run({ ...fill, t: now(), id: into.id });
     addNote(companyId, actor, into.id, `Cadastro "${from.name}" (#${from.id}) unido a este`, 'sistema');
   })();
-  audit(companyId, actor, 'crm.clientes_unidos', 'customer', into.id, { from: from.id });
+  audit(companyId, actor?.type === 'user' ? { type: 'user', id: actor.user.id } : actor, 'crm.clientes_unidos', 'customer', into.id, { from: from.id, moved });
   return getCustomer(companyId, into.id);
 }
 

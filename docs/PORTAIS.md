@@ -47,6 +47,17 @@ Uma mesma conta pode ter mais de um perfil: por exemplo, cliente comum e motoris
 - **Repasse:** ainda não existe regra de repasse cadastrada. O dono precisa definir os percentuais e os prazos da parceria (PENDENCIAS **P-19**). Por isso o portal mostra só o extrato de rentabilidade, com o aviso "Repasse a definir". Nenhum percentual foi inventado.
 - Hoje o proprietário precisa ser um cadastro do CRM. Fornecedor como proprietário não está previsto.
 
+### 📄 Minhas locações (cliente — SAL CLIENT, migração 092)
+Dentro de **Meus pedidos**, abaixo de "Minhas reservas" (`src/portal/cliente.js`):
+- Lista os contratos do cliente: os ligados ao cadastro do CRM com o mesmo CPF/CNPJ da conta e os cuja reserva foi feita com esse CPF/CNPJ. Período, carro (categoria/modelo ou similar), valor e situação.
+- **2ª via do contrato**: o mesmo texto congelado na emissão, com o código de verificação (HTML para imprimir/salvar PDF). Contrato cancelado não tem 2ª via; contrato de outra pessoa dá 404.
+- **Prorrogar ou antecipar devolução** (locação em andamento): vira uma solicitação "Prorrogar ou antecipar devolução" para a equipe, com o número do contrato e a placa da saída aberta. Nada muda no contrato: a equipe confere a disponibilidade, informa o valor e emite o aditivo.
+- **Avaliar** (NPS 0–10 + comentário): depois da devolução, uma vez por contrato. Vai para o CRM (aba Relacionamento › NPS).
+- Nível de fidelidade, se a SAL ligou o programa.
+
+### Extrato mensal do proprietário
+Em **📈 Meus carros**, "Baixar extrato do mês" gera um CSV (AAAA-MM) com ocupação, locações, km, receita bruta e custos de cada carro no mês (mesmos números da tela) e o aviso de que o **repasse está a definir (P-19)**. Fica no audit `portal.proprietario_extrato`.
+
 ## Isolamento (como é garantido)
 - Toda consulta parte da **conta logada**, nunca de um id enviado pelo navegador:
   - cliente de frota = cadastro do CRM com **o mesmo CPF/CNPJ** da conta, com o perfil "frota" ativo;
@@ -70,9 +81,11 @@ Uma mesma conta pode ter mais de um perfil: por exemplo, cliente comum e motoris
 - LGPD: ao anonimizar um cliente, o CRM já apaga os condutores. Junto, os arquivos de CNH enviados pelo site para esse cliente são removidos, os perfis são desligados e a ligação de proprietário é desfeita.
 
 ## Rotas
-Site (sessão `Authorization: Bearer`): `GET /portal/api/me` (campo `portais`), `GET /portal/api/me/frota` e `/frota/contratos|faturas|multas|pedagios|agenda|ocorrencias|motoristas`, `GET /frota/faturas/:id/imprimir`, `GET /frota/recibos/:id/imprimir`, `GET /frota/relatorio.csv?de=&ate=`, `POST /frota/motoristas[/:id]`, `POST /frota/motoristas/:id/acesso|carro|ativo|cnh`, `GET /frota/motoristas/:id/cnh`, `GET /portal/api/me/motorista`, `POST /portal/api/me/motorista/ocorrencia`, `GET /portal/api/me/proprietario?periodo=30|90|180|365|ano|mes`.
+Site (sessão `Authorization: Bearer`): `GET /portal/api/me` (campo `portais`), `GET /portal/api/me/frota` e `/frota/contratos|faturas|multas|pedagios|agenda|ocorrencias|motoristas`, `GET /frota/faturas/:id/imprimir`, `GET /frota/recibos/:id/imprimir`, `GET /frota/relatorio.csv?de=&ate=`, `POST /frota/motoristas[/:id]`, `POST /frota/motoristas/:id/acesso|carro|ativo|cnh`, `GET /frota/motoristas/:id/cnh`, `GET /portal/api/me/motorista`, `POST /portal/api/me/motorista/ocorrencia`, `GET /portal/api/me/proprietario?periodo=30|90|180|365|ano|mes`, `GET /portal/api/me/proprietario/extrato.csv?mes=AAAA-MM`, `GET /portal/api/me/locacoes`, `GET /portal/api/me/locacoes/:id/contrato`, `POST /portal/api/me/locacoes/:id/prorrogacao` (`action`, `new_date`, `details`), `POST /portal/api/me/locacoes/:id/avaliar` (`score`, `comment`).
 
 Equipe (login do ZapDesk): `GET/PUT /api/portal/perfis/clientes/:id[/:kind]`, `PUT /api/portal/perfis/clientes/:id/motoristas/:driver`, `GET /api/portal/perfis/motoristas/:driver/cnh`, `GET/PUT /api/portal/proprietario/veiculos/:id`.
 
 ## Publicação do site
+Atualização de 19/12/2026 (Minhas locações e extrato mensal): mudou só `assets/js/portal.js` (versão `?v=20261219crm` em `minha-conta.html`, `cliente.html`, `fornecedores.html` e `acompanhar.html`). O dono publica rodando no terminal do servidor o modo **arquivos** do `site-aluguenasal/deploy/no-servidor.sh` (o mesmo comando já usado: `... | bash -s arquivos`). Enquanto o ZapDesk não tiver a versão nova, o site simplesmente não mostra o quadro "Minhas locações" (a chamada falha em silêncio).
+
 O site é estático e publicado à parte: os arquivos novos são `assets/js/portal.js` e `assets/css/site.css` (versão `?v=20261216m19` em `minha-conta.html`). Ver P-13.

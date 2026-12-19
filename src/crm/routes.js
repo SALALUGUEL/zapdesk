@@ -10,6 +10,7 @@ import { audit } from '../core/tenancy.js';
 import * as lgpd from './lgpd.js';
 import { customer360 } from './c360.js';
 import * as seg from './segmentos.js';
+import * as rel from './relacionamento.js';
 
 const memUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: docs.MAX_BYTES, files: 1 } });
 
@@ -51,6 +52,21 @@ export function crmRouter({ auth, sendText, recordOutgoing }) {
       res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename="${filename}"` }).send(csv);
     } catch (err) { res.status(err.status || 400).json({ error: err.message, code: err.code || null }); }
   });
+  // ----- Relacionamento (092): classificação, restrições, NPS, fidelidade, duplicados e mesclagens — docs/CRM.md
+  // (cada função confere a permissão e que quem pede é uma pessoa; o Lion não propõe nem decide restrições)
+  r.get('/relacionamento/meta', auth, wrap((req) => rel.meta(cid(req), actor(req))));
+  r.put('/relacionamento/classificacao', auth, wrap((req) => rel.saveScoreConfig(cid(req), actor(req), req.body || {})));
+  r.put('/relacionamento/fidelidade', auth, wrap((req) => rel.saveLoyaltyConfig(cid(req), actor(req), req.body || {})));
+  r.get('/relacionamento/restricoes', auth, wrap((req) => ({ list: rel.listRestrictions(cid(req), actor(req), { status: String(req.query.status || '') }) })));
+  r.post('/relacionamento/restricoes/:id/decidir', auth, wrap((req) => rel.decideRestriction(cid(req), actor(req), req.params.id, req.body || {})));
+  r.post('/relacionamento/restricoes/:id/encerrar', auth, wrap((req) => rel.liftRestriction(cid(req), actor(req), req.params.id, req.body?.reason)));
+  r.get('/relacionamento/nps', auth, wrap((req) => rel.npsReport(cid(req), actor(req), { de: req.query.de, ate: req.query.ate })));
+  r.get('/relacionamento/duplicados', auth, wrap((req) => rel.duplicateGroups(cid(req), actor(req))));
+  r.get('/relacionamento/mesclagens', auth, wrap((req) => ({ list: rel.listMerges(cid(req), actor(req)) })));
+  r.get('/customers/:id/relacionamento', auth, wrap((req) => rel.customerPanel(cid(req), actor(req), req.params.id)));
+  r.get('/customers/:id/classificacao', auth, wrap((req) => rel.customerScore(cid(req), actor(req), req.params.id)));
+  r.post('/customers/:id/restricoes', auth, wrap((req) => rel.proposeRestriction(cid(req), actor(req), req.params.id, req.body || {})));
+  r.post('/customers/:id/nps', auth, wrap((req) => rel.staffRecordNps(cid(req), actor(req), req.params.id, req.body || {})));
   r.put('/customers/:id', auth, editar, wrap((req) => crm.updateCustomer(cid(req), actor(req), req.params.id, req.body || {})));
   r.post('/customers/:id/merge', auth, editar, wrap((req) => crm.mergeCustomers(cid(req), actor(req), req.params.id, req.body?.from_id)));
   r.post('/customers/:id/anonymize', auth, wrap((req) => crm.anonymizeCustomer(cid(req), actor(req), req.params.id, req.body?.reason)));
