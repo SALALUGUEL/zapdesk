@@ -84,8 +84,9 @@ export function changeCalc(companyId, r, toModelId, effectiveRaw) {
   try {
     nq = quoteFromCatalog(companyId, { ...input, model_id: to.id, start_at: r.start_at, end_at: r.end_at, days: null });
   } catch (e) { throw fail(e.code || 'PRECO_INDISPONIVEL', `Veículo novo sem preço completo na Tabela: ${e.message}`); }
-  const a = frozenTotal(companyId, q, totalDays);
-  const b = frozenTotal(companyId, nq, totalDays);
+  // 115: com a opção de temporada ligada, os dois lados usam a temporada (proposta: % congelado; veículo novo: o da cotação de agora)
+  const a = frozenTotal(companyId, q, totalDays, { startAt: r.start_at, categoryId: r.category_id });
+  const b = frozenTotal(companyId, nq, totalDays, { startAt: r.start_at, categoryId: to.category_id });
   const diff = Math.round(((b.totalCents - a.totalCents) * remaining) / totalDays);
   const kind = diff > 0 ? 'upgrade' : diff < 0 ? 'downgrade' : 'mesmo_valor';
   const av = resv.availability(companyId, { categoryId: to.category_id, startAt: eff, endAt: r.end_at });
@@ -99,6 +100,7 @@ export function changeCalc(companyId, r, toModelId, effectiveRaw) {
       old_daily_cents: q.rental?.dailyCents ?? null, new_daily_cents: nq.rental?.dailyCents ?? null,
       old_km_per_day_cents: q.km?.perDayCents ?? null, new_km_per_day_cents: nq.km?.perDayCents ?? null, km_label: q.km?.label || null,
       old_protection_cents: a.protectionCents, new_protection_cents: b.protectionCents, discount_pct: a.discountPct,
+      ...(a.season || b.season ? { old_season_cents: a.season?.cents || 0, new_season_cents: b.season?.cents || 0 } : {}), // 115: só com temporada aplicada
       new_quote: { rental: nq.rental, km: nq.km, protection: nq.protection, fees: (nq.fees || []).filter((f) => f.perDay), days: nq.days }, // preços do veículo novo congelados aqui
     },
     availability: av,

@@ -123,8 +123,13 @@ Nenhuma coluna nova nas tabelas existentes.
 - Fica em Locações › 🔧 Opções. Quem liga é `precos.aprovar`, e a mudança vai para a auditoria. O Lion nunca liga.
 - **Desligada:** a cotação, o total e o hash ficam **idênticos** aos de antes (há teste).
 - **Ligada:** para cada diária, soma os percentuais das temporadas ativas que valem naquele dia (dia de Cuiabá; da categoria ou de todas). O ajuste da locação é `diárias × média dos percentuais`, arredondado em centavos, e nunca deixa a locação negativa. A cotação mostra a locação base e a linha "Temporada/feriado", e o contrato também mostra essa linha. Entra na mesma conta da tarifa semanal/mensal (`rent_tarifa_periodo`), sobre a locação já calculada.
-- **Limite conhecido:** prorrogação, devolução antecipada e troca de categoria recalculam pelo preço congelado do contrato, **sem** temporada. Com a opção ligada, essas diferenças não incluem o ajuste da temporada.
-- Código: `seasonAdjustment`/`seasonDayPcts` em `src/lion/pricing.js`, `seasonFor` em `src/lion/catalog.js`.
+- **Prorrogação, devolução antecipada e troca de categoria (frente 115):** com a opção **ligada**, o cálculo pelo preço congelado (`frozenTotal` em `src/rent/locacoes.js`) também aplica a temporada:
+  - as diárias que **já estavam na proposta** usam o percentual **congelado** nela. Se a proposta não teve temporada, o percentual é 0. Mudar a temporada depois não muda essas diárias;
+  - as diárias **a mais** da prorrogação usam as temporadas cadastradas **agora**, pela data (retirada + n dias, dia de Cuiabá) e pela categoria do pedido;
+  - na troca de categoria, o veículo novo usa a cotação do momento, já com a temporada;
+  - o detalhe mostra `season_old_cents`/`season_new_cents` (prorrogação) ou `old_season_cents`/`new_season_cents` (troca).
+  Com a opção **desligada**, valores, detalhe gravado e hash da proposta ficam **idênticos** aos de antes (teste `test/sobras3-temporada.test.js`). As diárias extras por **atraso** no fechamento continuam pela diária da proposta, sem temporada.
+- Código: `seasonAdjustment`/`seasonDayPcts` em `src/lion/pricing.js`, `seasonFor`/`seasonDaysFor` em `src/lion/catalog.js`, `frozenTotal` em `src/rent/locacoes.js`.
 
 ## Pendências e decisões para o dono
 

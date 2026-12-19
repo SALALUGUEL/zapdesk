@@ -11,6 +11,7 @@
   const dia = (ts) => (ts ? new Date(Number(ts) * 1000).toLocaleDateString('pt-BR') : '—');
   const br = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '—');
   const form = (f) => Object.fromEntries(new FormData(f).entries());
+  const fxTxt = (fx) => fx.map((x) => `${x.ate_cents != null ? `até ${brl(x.ate_cents)}` : 'acima'}: ${x.horas} h`).join(' · '); // 115
   const card = (inner) => `<div style="border:1px solid var(--line,#ddd);border-radius:10px;padding:12px;margin:10px 0">${inner}</div>`;
   const grid = 'class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px"';
   const tag = (bg, fg, label) => `<span class="fr-al" style="background:${bg};color:${fg};font-weight:600;padding:1px 6px;border-radius:8px">${esc(label)}</span>`;
@@ -221,11 +222,15 @@
     const n = (v, suf = '') => (v == null ? '—' : `${String(v).replace('.', ',')}${suf}`);
     const rows = r.tipos.map((t) => (!t.aplica ? `<tr style="opacity:.6"><td>${esc(t.tipo_label)}</td><td colspan="7"><small>${esc(t.nota || '')}</small></td></tr>`
       : !t.permitido ? `<tr style="opacity:.6"><td>${esc(t.tipo_label)}</td><td colspan="7"><small>🔒 sem permissão do módulo</small></td></tr>`
-        : `<tr><td>${esc(t.tipo_label)}</td><td>${t.sla_horas ? `${t.sla_horas} h` : '<small class="muted">não definido</small>'}</td><td>${t.decididos}</td><td>${n(t.tempo_medio_horas, ' h')}</td><td>${n(t.mediana_horas, ' h')}</td>
+        : `<tr><td>${esc(t.tipo_label)}</td><td>${t.sla_faixas ? `<small>${fxTxt(t.sla_faixas)}</small>` : t.sla_horas ? `${t.sla_horas} h` : '<small class="muted">não definido</small>'}</td><td>${t.decididos}</td><td>${n(t.tempo_medio_horas, ' h')}</td><td>${n(t.mediana_horas, ' h')}</td>
           <td>${t.pct_no_prazo == null ? '—' : `${n(t.pct_no_prazo, '%')} <small class="muted">(${t.no_prazo}/${t.decididos})</small>`}</td><td>${t.pendentes}</td><td>${t.pendentes_fora_do_prazo == null ? '—' : t.pendentes_fora_do_prazo ? tag('#fdecea', '#b42318', String(t.pendentes_fora_do_prazo)) : '0'}</td></tr>`)).join('');
     const cfg = r.pode_configurar ? card(`<b>Prazos (SLA) por tipo, em horas</b> <small class="muted">(vazio = sem SLA; a empresa decide)</small><form id="govSlaF"><div ${grid}>
       ${Object.entries(gx.meta.tipos).filter(([, t]) => t.sla).map(([k, t]) => `<label>${esc(t.label)}<input name="${k}" type="number" min="1" max="2160" value="${r.sla[k] || ''}" /></label>`).join('')}</div>
-      <div class="row" style="margin-top:8px"><button class="btn primary">Salvar prazos</button></div></form>`) : '';
+      <div class="row" style="margin-top:8px"><button class="btn primary">Salvar prazos</button></div></form>`)
+      // 115: SLA por faixa de valor (opcional; sem faixas vale o prazo único acima)
+      + card(`<b>Prazos por faixa de valor</b> <small class="muted">(opcional: até 3 faixas por tipo; "até" vazio = acima da última; sem faixas = vale o prazo único)</small><form id="govSlaFxF">
+      ${(gx.meta.sla_faixa_tipos || []).map((k) => { const fx = (r.sla_faixas || {})[k] || []; return `<div class="row wrap" style="gap:6px;margin:4px 0"><b style="min-width:220px">${esc(gx.meta.tipos[k]?.label || k)}</b>${[0, 1, 2].map((i) => `<label>Até R$ <input name="${k}_ate_${i}" inputmode="decimal" style="width:100px" value="${fx[i]?.ate_cents != null ? (fx[i].ate_cents / 100).toFixed(2).replace('.', ',') : ''}" placeholder="${i ? 'acima' : ''}" /></label><label>h <input name="${k}_h_${i}" type="number" min="1" max="2160" style="width:70px" value="${fx[i]?.horas || ''}" /></label>`).join('')}</div>`; }).join('')}
+      <div class="row" style="margin-top:8px"><button class="btn primary">Salvar faixas</button></div></form>`) : '';
     box('govSla').innerHTML = `<form id="govSlaPer" class="row wrap" style="gap:6px;margin:6px 0"><label>De <input type="date" name="from" value="${esc(r.de)}" /></label><label>Até <input type="date" name="to" value="${esc(r.ate)}" /></label><button class="btn small">Ver</button></form>
       <p><b>Total:</b> ${r.total.decididos} decididos · ${r.total.pct_no_prazo == null ? 'sem SLA definido' : `${n(r.total.pct_no_prazo, '%')} no prazo`} · ${r.total.pendentes} pendentes (${r.total.pendentes_fora_do_prazo} fora do prazo)</p>
       <div class="table-wrap"><table class="table com-table"><tr><th>Tipo</th><th>SLA</th><th>Decididos</th><th>Tempo médio</th><th>Mediana</th><th>No prazo</th><th>Pendentes</th><th>Fora do prazo</th></tr>${rows}</table></div>
@@ -382,6 +387,7 @@
       if (f.id === 'govAvisosF') { await api('/api/governanca/avisos', { method: 'PUT', body: { ativo: v.ativo ? 1 : 0, obrigacoes: v.obrigacoes ? 1 : 0, acoes: v.acoes ? 1 : 0, whatsapp: v.whatsapp ? 1 : 0, dias_acoes: v.dias_acoes } }); toast('Avisos salvos'); return renderAvisos(); }
       if (f.id === 'govObrF') { await api('/api/governanca/obrigacoes', { method: 'POST', body: v }); toast('Obrigação cadastrada'); return renderObr(); }
       if (f.id === 'govSlaPer') return renderSla(v.from, v.to);
+      if (f.id === 'govSlaFxF') { const faixas = Object.fromEntries((gx.meta.sla_faixa_tipos || []).map((k) => [k, [0, 1, 2].map((i) => ({ ate: v[`${k}_ate_${i}`] || '', horas: v[`${k}_h_${i}`] || '' }))])); await api('/api/governanca/sla', { method: 'PUT', body: { faixas } }); toast('Faixas salvas'); return renderSla(); }
       if (f.id === 'govSlaF') { await api('/api/governanca/sla', { method: 'PUT', body: { sla: v } }); toast('Prazos salvos'); return renderSla(); }
       if (f.id === 'govEticaF') {
         if (!confirm(v.anonymous ? 'Enviar o relato ANONIMAMENTE? Guarde o protocolo e a chave que vão aparecer.' : 'Enviar o relato IDENTIFICADO (o comitê verá o seu nome)?')) return null;

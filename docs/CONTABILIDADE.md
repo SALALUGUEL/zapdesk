@@ -237,11 +237,29 @@ Todos os relatórios usam **só lançamentos lançados**. Podem ser por CNPJ ou 
   rascunhos gerados** de origens que já têm unidade: fatura (`invoices.unit_id`), cobrança/pagamento e baixa do
   Financeiro (`fin_entries.unit_id`), movimentação de caixa (unidade da conta, `fin_accounts.unit_id`) e baixa do carro
   vendido (`fleet_vehicles.unit_id`) e, desde a 113, depreciação dos veículos (unidade do carro). O estorno herda a
-  unidade. Lançamentos manuais, antigos, provisões, depreciação de carro sem unidade e encerramento ficam sem unidade.
+  unidade. Lançamentos manuais, antigos, depreciação de carro sem unidade ficam sem unidade. Provisões e encerramento
+  só têm unidade com as opções da frente 115 (abaixo).
 - Balancete, DRE e razão aceitam `unit_id` opcional (tela: filtro **Unidade**). Sem filtro, o resultado é o de
   sempre. Com filtro, entram só os lançamentos com aquela unidade (o balancete continua fechando: cada lançamento é
   balanceado), com a nota `unit_note`. A exportação ao contador não muda.
 - Testes: `test/core-presenca-contabil.test.js`.
+
+### Provisões e encerramento por unidade (frente 115)
+
+Migração `115_contabil_unidade` (só acrescenta colunas). **Os totais por CNPJ não mudam**: muda só como os lançamentos se dividem.
+
+- **Modelo de provisão com unidade (opcional):** campo **Unidade** no modelo (`acc_provision_models.unit_id`). Vazio = CNPJ inteiro, como antes.
+  - Com unidade, o rascunho da provisão leva `acc_entries.unit_id`, e a reversão do mês seguinte herda a unidade da provisão revertida.
+  - No modelo sobre **recebíveis vencidos**, a base passa a ser só os recebíveis daquela unidade. A unidade é a do lançamento do Financeiro ou, sem ela, a do carro da placa (`ENTRY_UNIT_SQL`). Se o mesmo CNPJ tiver também um modelo sem unidade sobre recebíveis, ele continua contando todos: a configuração é da empresa.
+  - A unidade precisa ser da empresa. Se a unidade tem CNPJ, precisa ser o do modelo; senão, o erro é `UNIDADE_OUTRO_CNPJ`.
+- **Encerramento dividido por unidade (opcional):** caixa "dividir por unidade" no encerramento (`por_unidade=1` em `POST /fechamento/encerramento/gerar`).
+  - Gera **um rascunho por unidade** com resultado, mais um para os lançamentos sem unidade. Cada um zera as contas de resultado daquela unidade contra a mesma conta de apuração, com `acc_entries.unit_id` e `acc_closings.unit_id` / `por_unidade = 1`.
+  - A soma das partidas por conta é igual à do encerramento único (a resposta traz `lines` somadas e `groups` por unidade).
+  - É idempotente por unidade: rascunho igual não muda, diferente é recalculado. Na hora de lançar, cada rascunho confere o resultado da **sua** unidade (`RESULTADO_MUDOU`).
+  - Não mistura os modos: com rascunho único aberto, o "por unidade" fica pendente, e vice-versa.
+  - Depois de lançado, o balancete filtrado pela unidade mostra as contas de resultado zeradas e o lucro ou prejuízo da unidade na apuração. A DRE do CNPJ não muda.
+  - Sem a caixa marcada, o encerramento é exatamente o de antes.
+- Permissões de sempre (`contabil.lancar` para gerar, `contabil.fechar` para o bloqueio); o Lion não gera nada. Teste: `test/sobras3-contabil.test.js`.
 
 ## Exportação ao contador (layout genérico)
 

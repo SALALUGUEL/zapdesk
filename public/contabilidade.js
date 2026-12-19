@@ -373,7 +373,7 @@
       const s = r.settings; const P = r.can_post;
       const encTag = (mo) => `<span class="fr-al ${mo.encerramento === 'encerrado' ? 'fr-al-info' : mo.encerramento === 'aberto' ? '' : 'fr-al-soon'}">${esc(mo.encerramento_label)}</span>`;
       const models = r.models.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Modelo</th><th>Tipo</th><th>Débito / Crédito</th><th>% ou valor</th><th>Reverte no mês seguinte?</th><th>Falta</th><th></th></tr>${r.models.map((m) => `
-        <tr class="${m.active ? '' : 'inactive'}"><td><b>${esc(m.name)}</b>${m.legal_ref ? `<br><small class="muted">${esc(m.legal_ref)} — conferir com o contador (P-18)</small>` : ''}</td><td><small>${esc(m.kind_label)}</small></td>
+        <tr class="${m.active ? '' : 'inactive'}"><td><b>${esc(m.name)}</b>${m.unit_name ? `<br><small>🏬 ${esc(m.unit_name)}</small>` : ''}${m.legal_ref ? `<br><small class="muted">${esc(m.legal_ref)} — conferir com o contador (P-18)</small>` : ''}</td><td><small>${esc(m.kind_label)}</small></td>
         <td><small>D ${esc(m.debit_label || '—')}<br>C ${esc(m.credit_label || '—')}</small></td>
         <td>${m.kind === 'valor_fixo' ? brl(m.amount_cents) : m.rate_pct != null ? `${esc(m.rate_pct)}%` : '—'}${m.kind === 'recebiveis_vencidos' ? `<br><small>vencidos há mais de ${m.overdue_days ?? '—'} dia(s)</small>` : ''}</td>
         <td>${m.reverse_next ? 'Sim' : 'Não'}</td><td><small>${m.missing.length ? `⚠️ ${esc(m.missing.join(', '))}` : '✅'}</small></td>
@@ -424,12 +424,13 @@
           <label>Até <input type="month" name="to" value="${fmMonth()}" /></label>
           <label>Conta de apuração / lucros ou prejuízos <select name="account_id" ${P ? '' : 'disabled'}>${accOpts(s.apuracao_account_id, '— escolha —')}</select></label>
           <label><input type="checkbox" name="bloquear" value="1" /> bloquear os meses quando o encerramento for lançado</label>
+          <label title="115: um rascunho por unidade (e um para os lançamentos sem unidade); a soma é igual ao encerramento único do CNPJ"><input type="checkbox" name="por_unidade" value="1" /> dividir por unidade</label>
           ${P ? '<button type="button" class="btn" data-cfm="enc-previa">🔎 Prévia</button>' : ''}
         </form>
         <p class="muted small-note">Apura receitas, custos e despesas (DRE) e propõe o lançamento que zera as contas de resultado contra a conta escolhida. Para um mês, use De = Até; para o exercício, de janeiro a dezembro. A DRE continua mostrando o resultado apurado depois do encerramento. Reabrir mês bloqueado: só o administrador, com motivo.</p>
         <div id="ctbEncOut"></div>
         ${r.closings.length ? `<details><summary>Encerramentos gerados (${r.closings.length})</summary><div class="table-wrap"><table class="table com-table"><tr><th>Período</th><th>Lançamento</th><th>Resultado</th><th>Situação</th><th>Bloqueio</th></tr>${r.closings.map((c) => `
-          <tr><td>${brM(c.from)}${c.from === c.to ? '' : ` a ${brM(c.to)}`}</td><td><button type="button" class="link" data-ctb-entry-open="${c.entry_id}">${esc(c.code)}</button></td><td>${brl(c.result_cents)}</td><td>${esc(c.status_label || '')}</td>
+          <tr><td>${brM(c.from)}${c.from === c.to ? '' : ` a ${brM(c.to)}`}${c.por_unidade ? `<br><small>🏬 ${esc(c.unit_name || '')}</small>` : ''}</td><td><button type="button" class="link" data-ctb-entry-open="${c.entry_id}">${esc(c.code)}</button></td><td>${brl(c.result_cents)}</td><td>${esc(c.status_label || '')}</td>
           <td>${c.locked_at ? '🔒 bloqueado' : c.status === 'lancado' && r.can_close ? `<button type="button" class="btn small" data-cfm-lock="${c.id}">🔒 Bloquear meses</button>` : c.lock_on_post ? '<small>ao lançar</small>' : ''}</td></tr>`).join('')}</table></div></details>` : ''}`;
     } catch (err) { box.innerHTML = `<p>${esc(err.message)}</p>`; }
   }
@@ -446,6 +447,7 @@
         <label>Valor mensal (fixo) <input name="amount" inputmode="decimal" style="width:110px" value="${m?.amount_cents ? money2(m.amount_cents) : ''}" placeholder="R$ 0,00" /></label>
         <label>Vencidos há mais de (dias) <input name="overdue_days" inputmode="numeric" style="width:80px" value="${m?.overdue_days ?? ''}" placeholder="informe" /></label>
         <label><input type="checkbox" name="reverse_next" value="1"${m?.reverse_next ? ' checked' : ''} /> reverter no mês seguinte</label>
+        ${(cx.meta.units || []).length ? `<label title="Opcional (115): o rascunho leva a unidade; em recebíveis vencidos, a base é só a da unidade">Unidade <select name="unit_id"><option value="">CNPJ inteiro (sem unidade)</option>${cx.meta.units.map((u) => `<option value="${u.id}"${m?.unit_id === u.id ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}</select></label>` : ''}
         <label style="flex:1">Referência (lei/norma, se houver) <input name="legal_ref" maxlength="300" value="${esc(m?.legal_ref || '')}" placeholder="conferir com o contador (P-18)" /></label>
         ${m ? `<label>Situação <select name="active"><option value="1"${m.active ? ' selected' : ''}>Ativo</option><option value="0"${m.active ? '' : ' selected'}>Inativo</option></select></label>` : ''}
       </div>
@@ -547,14 +549,15 @@
     const note = prompt('Observação (opcional — ex.: para quem, número do protocolo):', '') ?? '';
     act(() => api(`/api/contabil/lotes/${e.dataset.ctbLoteEnviado}/enviado`, { method: 'POST', body: { via: via.trim().toLowerCase(), note } }), 'Envio registrado', loadLotes);
   });
-  const encBody = (dry) => { const f = $('#ctbEncForm'); return { entity_id: fmEnt(), from: f.from.value, to: f.to.value, account_id: f.account_id.value, bloquear: f.bloquear.checked ? '1' : '', dry: dry ? '1' : '' }; };
+  const encBody = (dry) => { const f = $('#ctbEncForm'); return { entity_id: fmEnt(), from: f.from.value, to: f.to.value, account_id: f.account_id.value, bloquear: f.bloquear.checked ? '1' : '', por_unidade: f.por_unidade?.checked ? '1' : '', dry: dry ? '1' : '' }; };
   async function encRun(dry) {
     try {
       const r = await api('/api/contabil/fechamento/encerramento/gerar', { method: 'POST', body: encBody(dry) });
       const st = { novo: '🆕 será gerado', recalcular: '♻️ o rascunho existente será recalculado', rascunho_existente: `✔️ o rascunho ${esc(r.draft?.code || '')} já está certo`, encerrado: '✔️ resultado já zerado (encerrado)', sem_resultado: 'Sem receitas, custos ou despesas lançados no período', pendente: '⏸️ pendente' }[r.status] || esc(r.status);
       el('ctbEncOut').innerHTML = `<div class="pt-new">
         <p><b>${esc(r.entity.name)} · ${brM(r.from)}${r.from === r.to ? '' : ` a ${brM(r.to)}`}</b> — receitas ${brl(r.dre.receitas_cents)} · custos ${brl(r.dre.custos_cents)} · despesas ${brl(r.dre.despesas_cents)} · <b>resultado ${brl(r.dre.resultado_cents)}</b></p>
-        <p>${r.created ? `✅ Rascunho ${esc(r.entry_code)} criado. Revise e lance na aba 📝 Lançamentos.` : r.updated ? `♻️ Rascunho ${esc(r.entry_code)} recalculado.` : st}</p>
+        <p>${r.por_unidade && (r.created || r.updated) ? `✅ Rascunhos por unidade: ${r.groups.map((g) => `${esc(g.unit_name)} ${esc(g.entry_code || g.draft?.code || '')}`).join(' · ')}. Revise e lance na aba 📝 Lançamentos.` : r.created ? `✅ Rascunho ${esc(r.entry_code)} criado. Revise e lance na aba 📝 Lançamentos.` : r.updated ? `♻️ Rascunho ${esc(r.entry_code)} recalculado.` : st}</p>
+        ${r.por_unidade && r.groups?.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Unidade</th><th>Resultado a zerar</th><th>Situação</th></tr>${r.groups.map((g) => `<tr><td>${esc(g.unit_name)}</td><td>${brl(g.result_cents)}</td><td><small>${{ novo: '🆕 será gerado', recalcular: '♻️ será recalculado', rascunho_existente: `✔️ ${esc(g.draft?.code || '')} já está certo` }[g.status] || esc(g.status)}</small></td></tr>`).join('')}</table></div><p class="muted small-note">Partidas abaixo: a soma de todas as unidades (igual ao encerramento único do CNPJ).</p>` : ''}
         ${r.warnings.length ? `<ul>${r.warnings.map((w) => `<li>⚠️ ${esc(w)}</li>`).join('')}</ul>` : ''}
         ${r.lines.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Conta</th><th>Débito</th><th>Crédito</th></tr>${r.lines.map((l) => `<tr><td>${esc(l.account_label)}</td><td>${l.debit_cents ? brl(l.debit_cents) : ''}</td><td>${l.credit_cents ? brl(l.credit_cents) : ''}</td></tr>`).join('')}</table></div><p>A zerar: ${r.result_cents >= 0 ? 'lucro' : 'prejuízo'} de <b>${brl(Math.abs(r.result_cents))}</b> (data ${brDate(r.date)}).</p>` : ''}
         ${dry && ['novo', 'recalcular'].includes(r.status) ? '<p class="row"><button type="button" class="btn primary" data-cfm="enc-gerar">✅ Confirmar e gerar o rascunho</button></p>' : ''}</div>`;
