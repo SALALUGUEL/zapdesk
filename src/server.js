@@ -1525,6 +1525,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/crm-relacionamento.js"', `src="/crm-relacionamento.js?v=${BUILD}"`)
   .replace('src="/reserva-local.js"', `src="/reserva-local.js?v=${BUILD}"`)
   .replace('src="/rent.js"', `src="/rent.js?v=${BUILD}"`)
+  .replace('src="/licitacoes-tender.js"', `src="/licitacoes-tender.js?v=${BUILD}"`)
   .replace('src="/app.js"', `src="/app.js?v=${BUILD}"`);
 app.get(['/', '/index.html'], (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');

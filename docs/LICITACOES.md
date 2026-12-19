@@ -15,14 +15,39 @@ Botão **Licitações** na barra lateral. Aparece para quem tem a permissão (Aj
 - **📄 Contratos**: vigência, valor mensal e total, veículos, garantia, empenho/ata, fiscal, prazo de pagamento.
   - **Notas fiscais e pagamentos**: lance a nota por competência (MM/AAAA); o sistema calcula o vencimento e marca o atraso; clique **recebido** quando o órgão pagar.
   - **Aditivos, reajustes e ocorrências**: aditivo de prazo muda o fim da vigência; aditivo de valor muda o valor total; reajuste muda o valor mensal e a data-base; apostilamento e ocorrência ficam só no histórico.
-- **🗂️ Certidões**: CND federal, FGTS, CNDT, estadual, municipal, falência etc., com validade e o arquivo (PDF/imagem, guardado criptografado).
+- **🗂️ Certidões**: CND federal, FGTS, CNDT, estadual, municipal, falência etc., com validade e o arquivo (PDF/imagem, guardado criptografado). Opcional: **de qual CNPJ** (vazio = vale para todos os CNPJs do grupo). Atestado de capacidade técnica pode ficar ligado ao contrato.
+- **📅 Agenda**: num lugar só, por dia, as sessões e prazos das licitações em andamento (impugnação, esclarecimento, proposta, sessão, resultado, recurso, contrarrazões), fim de vigência, aniversário da data-base (reajuste) e garantia dos contratos, vencimento das notas em aberto e das certidões. **📥 Baixar agenda (.ics)** gera o arquivo para importar no Google Agenda/Outlook (sessão com hora vira evento de 1 h no horário de Cuiabá).
+- **🔎 PNCP**: busca na **API pública de consulta do PNCP** (sem login nem credencial) as contratações com **proposta em aberto** na UF (padrão MT), filtrando o objeto por palavras (vazio = veículo, automóvel, caminhonete, pick-up, frota, utilitário, ônibus, van). Lê no máximo 6 páginas de 50. **Importar** relê a contratação no portal e cria a licitação em **Prospecção** (órgão e unidade, modalidade, número, processo, objeto, valor estimado, link, prazo da proposta = encerramento informado no PNCP); importar de novo não duplica. Só lê, só quando a pessoa clica; cada consulta vai para o log das integrações (`pncp`). ComprasNet/Compras.gov.br, BLL, Licitanet etc. pedem cadastro: ficam como pendência.
+
+## SAL TENDER (migração 095)
+
+### Na licitação
+
+- **Campos novos**: prazo de esclarecimento, data do resultado/ata, prazo do recurso, prazo das contrarrazões, **CNPJ que participa** (empresas do grupo) e **duração do contrato em meses**. Os prazos novos entram nas pendências (até 7 dias) e na agenda.
+- **⏱️ Prazos sugeridos** (Lei 14.133/2021, planalto.gov.br): impugnação e esclarecimento até **3 dias úteis antes da abertura** (art. 164); recurso em **3 dias úteis** da intimação/lavratura da ata (art. 165, I) — a intenção de recorrer é manifestada na sessão (art. 165, §1º, I); contrarrazões no mesmo prazo, contado da intimação da interposição (art. 165, §4º); contagem com exclusão do dia do começo (art. 183). O sistema **só conta sábado e domingo** como não úteis (não conhece feriados nem o expediente de cada órgão): é sugestão, só grava quando a pessoa clica em "Usar a sugestão nos prazos vazios"; o edital prevalece.
+- **✅ Habilitação**: checklist por licitação. **📋 Acrescentar a lista-base** traz os itens dos arts. 62 a 69 da Lei 14.133 (ato constitutivo, CNPJ, inscrições, Fazendas federal/estadual/municipal, FGTS, CNDT, declaração do art. 7º, XXXIII, da Constituição, balanço, falência, atestados) e já liga cada item ao documento mais novo do tipo — **sem copiar nada**: 🗂️ certidões desta tela e 🏢 documentos societários de **Empresas** (o arquivo continua lá, com a permissão de Empresas). Para cada item o sistema mostra: conferido, pendente, **vence antes da sessão**, vencido, documento arquivado/inexistente ou não se aplica. Pendências: documento vencido/vencendo antes da sessão (sempre que a sessão está marcada) e item não conferido com a sessão a até 7 dias. O edital define o que vale: acrescente, marque "não se aplica" ou remova.
+- **🧮 Composição de preço**: a equipe lança os custos (o sistema **não sugere valor nenhum**): custo mensal por veículo, custo único por veículo (rateado nos meses), custo mensal do contrato (rateado pelos veículos), tributos (%) e margem (%). Cálculo: custo por veículo/mês = Σ mensais por veículo + Σ únicos ÷ meses + Σ do contrato ÷ veículos; **preço = custo ÷ (1 − tributos% − margem%)** (percentuais "por dentro", sobre o preço); mensal = preço × veículos; global = mensal × meses; e a diferença para o valor estimado. **Usar como nosso valor** grava o global em "Nosso valor" (auditado).
+
+### No contrato
+
+- **💰 Saldo**: valor total − notas lançadas = saldo contratual (e quantos meses de faturamento ainda cabem). Pendência quando sobra menos de 2 meses.
+- **🧾 Empenhos**: nº da nota de empenho, tipo (ordinário, estimativo, global), data, valor e anulação; reforço = alterar o valor total. A nota fiscal pode indicar o empenho; saldo do empenho = valor − anulado − notas. Pendência quando o saldo dos empenhos fica abaixo de um mês de faturamento ("peça reforço").
+- **📏 Medições mensais**: competência, veículos, veículos-dia à disposição, valor bruto (vazio = pró-rata: mensal × veículos-dia ÷ (veículos do contrato × dias do mês) — confira a regra do seu contrato), glosa com motivo obrigatório. Fluxo: rascunho → enviada ao fiscal → **atestada** (com o nome de quem atestou) → **lançar nota** (valor líquido = bruto − glosa; pode indicar o empenho). Medição atestada não muda de valor; cancelada libera a competência. Contratos que usam medição recebem a pendência "medição do mês passado não lançada".
+- **🏅 Atestados de capacidade técnica**: guardados como certidão do tipo atestado, ligados ao contrato (servem no checklist das próximas licitações). Pendência em contrato vigente com mais de 1 ano sem atestado.
 
 O painel do gestor mostra **Licitações: pendências** e **Órgãos públicos: pagamento atrasado**.
 
 ## Permissões
 
-- `licitacoes.ver` / `licitacoes.editar`: só pessoas (não entram no padrão de agentes). O botão "Licitações" na tabela de usuários concede as duas.
+- `licitacoes.ver` / `licitacoes.editar`: só pessoas (estão em HUMAN_ONLY: o Lion/IA nunca vê nem altera). O botão "Licitações" na tabela de usuários concede as duas. Quem só vê consulta agenda, checklist, composição e busca no PNCP, mas não altera nem importa.
+- Auditoria: situação da licitação, itens do checklist, lista-base, preço aplicado, importação do PNCP, empenhos, medições (cada mudança de situação) e nota gerada da medição.
+
+## Código e testes
+
+`src/licitacoes/store.js` (tabelas, migrações 034 e 095), `src/licitacoes/tender.js` (prazos, agenda, habilitação, composição, empenhos, medições), `src/licitacoes/pncp.js` (API pública do PNCP, fetch injetável), `src/licitacoes/routes.js`; tela em `public/app.js` e `public/licitacoes-tender.js`. Testes: `test/licitacoes.test.js` e `test/tender-licitacoes.test.js` (sem rede).
 
 ## API
 
-`/api/licitacoes`: `GET /meta`, `/resumo`, `/pendencias`; `GET|POST /licitacoes`, `GET|PUT /licitacoes/:id`; `GET|POST /contratos`, `GET|PUT /contratos/:id`, `POST /contratos/:id/eventos`, `POST /contratos/:id/notas`, `PUT /notas/:id`; `GET|POST /certidoes`, `PUT /certidoes/:id`, `GET /certidoes/:id/arquivo`.
+`/api/licitacoes`: `GET /calendario?dias=60` (ou `de`/`ate`), `GET /calendario.ics`; `GET /licitacoes/:id/prazos-sugeridos[?interposicao=]`; `GET|POST /licitacoes/:id/habilitacao`, `POST /licitacoes/:id/habilitacao/padrao`, `PUT|DELETE /habilitacao/:id`; `GET|POST /licitacoes/:id/composicao`, `POST /licitacoes/:id/composicao/aplicar`, `PUT|DELETE /composicao/:id`; `POST /contratos/:id/empenhos`, `PUT /empenhos/:id`; `POST /contratos/:id/medicoes`, `PUT /medicoes/:id`, `POST /medicoes/:id/nota`; `GET /pncp/buscar?uf=MT&q=`, `POST /pncp/importar {pncp_id}`. Leitura exige `licitacoes.ver`; o resto, `licitacoes.editar`.
+
+Mais: `GET /meta`, `/resumo`, `/pendencias`; `GET|POST /licitacoes`, `GET|PUT /licitacoes/:id`; `GET|POST /contratos`, `GET|PUT /contratos/:id`, `POST /contratos/:id/eventos`, `POST /contratos/:id/notas`, `PUT /notas/:id`; `GET|POST /certidoes`, `PUT /certidoes/:id`, `GET /certidoes/:id/arquivo`.

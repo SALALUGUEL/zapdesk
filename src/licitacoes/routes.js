@@ -3,6 +3,8 @@ import multer from 'multer';
 import { companyOf } from '../core/tenancy.js';
 import { requirePerm, can } from '../core/permissions.js';
 import * as s from './store.js';
+import * as t from './tender.js';
+import * as pncp from './pncp.js';
 
 // ---------------------------------------------------------------------------
 // API de licitações e contratos públicos (/api/licitacoes). Documentação: docs/LICITACOES.md
@@ -10,7 +12,7 @@ import * as s from './store.js';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
 
-export function licitacoesRouter({ auth }) {
+export function licitacoesRouter({ auth, fetchImpl = null }) {
   const r = express.Router();
   const actor = (req) => ({ type: 'user', user: req.user });
   const cid = (req) => companyOf(req.user);
@@ -25,7 +27,7 @@ export function licitacoesRouter({ auth }) {
   const ver = perm('licitacoes.ver');
   const editar = perm('licitacoes.editar');
 
-  r.get('/meta', auth, ver, wrap((req) => ({ ...s.META(), can_edit: can(actor(req), 'licitacoes.editar') })));
+  r.get('/meta', auth, ver, wrap((req) => ({ ...s.META(cid(req)), can_edit: can(actor(req), 'licitacoes.editar') })));
   r.get('/resumo', auth, ver, wrap((req) => s.summary(cid(req))));
   r.get('/pendencias', auth, ver, wrap((req) => ({ list: s.pendencias(cid(req)) })));
 
@@ -52,5 +54,37 @@ export function licitacoesRouter({ auth }) {
       res.send(f.buffer);
     } catch (err) { res.status(err.status || 400).json({ error: err.message }); }
   });
+
+  // ---- SAL TENDER (095): agenda, prazos sugeridos, habilitação, composição de preço, empenhos, medições, PNCP
+  r.get('/calendario', auth, ver, wrap((req) => t.calendar(cid(req), { from: req.query.de || null, to: req.query.ate || null, dias: req.query.dias })));
+  r.get('/calendario.ics', auth, ver, (req, res) => {
+    try {
+      res.set({ 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': 'attachment; filename="licitacoes.ics"', 'Cache-Control': 'private, no-store' });
+      res.send(t.calendarIcs(cid(req), { dias: req.query.dias || 180 }));
+    } catch (err) { res.status(err.status || 400).json({ error: err.message }); }
+  });
+  r.get('/licitacoes/:id/prazos-sugeridos', auth, ver, wrap((req) => t.suggestDeadlines(cid(req), req.params.id, { interposicao: req.query.interposicao || null })));
+
+  r.get('/licitacoes/:id/habilitacao', auth, ver, wrap((req) => t.checklist(cid(req), req.params.id)));
+  r.post('/licitacoes/:id/habilitacao', auth, editar, wrap((req) => t.addRequirement(cid(req), actor(req), req.params.id, req.body || {})));
+  r.post('/licitacoes/:id/habilitacao/padrao', auth, editar, wrap((req) => t.addDefaultChecklist(cid(req), actor(req), req.params.id)));
+  r.put('/habilitacao/:id', auth, editar, wrap((req) => t.updateRequirement(cid(req), actor(req), req.params.id, req.body || {})));
+  r.delete('/habilitacao/:id', auth, editar, wrap((req) => t.removeRequirement(cid(req), actor(req), req.params.id)));
+
+  r.get('/licitacoes/:id/composicao', auth, ver, wrap((req) => t.composition(cid(req), req.params.id)));
+  r.post('/licitacoes/:id/composicao', auth, editar, wrap((req) => t.addCost(cid(req), actor(req), req.params.id, req.body || {})));
+  r.post('/licitacoes/:id/composicao/aplicar', auth, editar, wrap((req) => t.applyComposition(cid(req), actor(req), req.params.id)));
+  r.put('/composicao/:id', auth, editar, wrap((req) => t.updateCost(cid(req), actor(req), req.params.id, req.body || {})));
+  r.delete('/composicao/:id', auth, editar, wrap((req) => t.removeCost(cid(req), actor(req), req.params.id)));
+
+  r.post('/contratos/:id/empenhos', auth, editar, wrap((req) => t.addCommitment(cid(req), actor(req), req.params.id, req.body || {})));
+  r.put('/empenhos/:id', auth, editar, wrap((req) => t.updateCommitment(cid(req), actor(req), req.params.id, req.body || {})));
+  r.post('/contratos/:id/medicoes', auth, editar, wrap((req) => t.addMeasurement(cid(req), actor(req), req.params.id, req.body || {})));
+  r.put('/medicoes/:id', auth, editar, wrap((req) => t.updateMeasurement(cid(req), actor(req), req.params.id, req.body || {})));
+  r.post('/medicoes/:id/nota', auth, editar, wrap((req) => t.invoiceFromMeasurement(cid(req), actor(req), req.params.id, req.body || {})));
+
+  const f = () => fetchImpl || globalThis.fetch;
+  r.get('/pncp/buscar', auth, ver, wrap((req) => pncp.search(cid(req), { uf: req.query.uf, q: req.query.q, dias: req.query.dias }, f())));
+  r.post('/pncp/importar', auth, editar, wrap((req) => pncp.importOne(cid(req), actor(req), (req.body || {}).pncp_id, f())));
   return r;
 }
