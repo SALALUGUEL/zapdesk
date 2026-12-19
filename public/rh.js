@@ -43,6 +43,7 @@
     if (tab === 'rhFer') renderLeaves();
     if (tab === 'rhPonto') renderPonto();
     window.rhPessoal?.go(tab); // 089: abas do departamento pessoal (public/rh-pessoal.js)
+    window.rhGestao?.go(tab); // 104: avaliações, escalas, férias coletivas, fechamento e ASO (public/rh-gestao.js)
   }
 
   // ======================================================== resumo
@@ -56,6 +57,7 @@
       + (rh.meta.can_manage && s.banco_horas_a_vencer ? c(s.banco_horas_a_vencer, 'Banco de horas com saldo a vencer (30 dias)', 'rhPonto', true) : '');
     setCounts(s);
     window.rhPessoal?.cards(target, c); // 089
+    window.rhGestao?.cards(target, c); // 104
   }
   function setCounts(s) {
     const d = $('#rhDocCount'); const nd = rh.meta?.can_manage ? s.documentos_vencendo : 0; d.textContent = nd; d.classList.toggle('hidden', !nd);
@@ -178,11 +180,12 @@
 
       ${full ? `<h4 class="dash-h">📄 Documentos</h4>
       ${e.documents.length ? `<table class="table com-table"><tr><th>Tipo</th><th>Número</th><th>Emissão</th><th>Validade</th><th>Situação</th><th></th></tr>${e.documents.map((d) => `<tr>
-        <td>${esc(d.type_label)}${d.category ? ` <small class="muted">cat. ${esc(d.category)}</small>` : ''}${d.note ? `<br><small class="muted">${esc(d.note)}</small>` : ''}</td><td>${esc(d.number || '—')}</td><td>${brDate(d.issued_at)}</td><td>${brDate(d.expires_at)}</td>
+        <td>${esc(d.type_label)}${d.aso_kind && m.aso_kinds ? ` <small class="muted">${esc(m.aso_kinds[d.aso_kind] || '')}</small>` : ''}${d.category ? ` <small class="muted">cat. ${esc(d.category)}</small>` : ''}${d.note ? `<br><small class="muted">${esc(d.note)}</small>` : ''}</td><td>${esc(d.number || '—')}</td><td>${brDate(d.issued_at)}</td><td>${brDate(d.expires_at)}</td>
         <td>${tag(d.status, { vencido: 'Vencido', vencendo: 'Vencendo', ok: 'Em dia', sem_validade: 'Sem validade' }[d.status])}</td>
         <td>${d.has_file ? `<a class="btn small" href="/api/rh/documentos/${d.id}/arquivo?view=1" target="_blank" rel="noopener">👁️ Ver</a>` : ''} <button type="button" class="btn small" data-rh-renovar="${d.id}">🔁 Renovar</button> <button type="button" class="btn small" data-rh-arquivar="${d.id}">🗄️ Arquivar</button></td></tr>`).join('')}</table>` : '<p class="muted">Nenhum documento.</p>'}
       <form class="rep-filters" data-rh-form="doc">
         <label>Tipo <select name="type">${opt(m.doc_types, 'cnh')}</select></label>
+        ${m.aso_kinds ? `<label>Tipo do ASO <select name="aso_kind">${opt(m.aso_kinds, '', '—')}</select></label>` : ''}
         <label>Número <input name="number" maxlength="60" style="width:120px" /></label>
         <label>Categoria (CNH) <input name="category" maxlength="10" style="width:60px" /></label>
         <label>Emissão <input type="date" name="issued_at" /></label>
@@ -191,7 +194,7 @@
         <label style="flex:1">Observação <input name="note" maxlength="1000" /></label>
         <button class="btn">📎 Incluir documento</button>
       </form>
-      <p class="muted small-note">CNH e ASO exigem a validade (é ela que gera o alerta de vencendo, ${m.expiring_days} dias antes). Arquivos guardados cifrados. Arquivar tira das listas e dos alertas, mas nada é apagado.</p>` : ''}
+      <p class="muted small-note">CNH e ASO exigem a validade (é ela que gera o alerta de vencendo, ${m.expiring_days} dias antes). ASO: sem validade digitada, ela sai da emissão + periodicidade do cargo (🏷️ Cargos); demissional não tem validade. Arquivos guardados cifrados. Arquivar tira das listas e dos alertas, mas nada é apagado.</p>` : ''}
 
       <h4 class="dash-h">🏖️ ${e.bond === 'estagio' ? 'Recesso do estágio' : 'Férias'}</h4>
       ${vacationSection(e, full)}

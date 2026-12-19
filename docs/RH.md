@@ -20,7 +20,8 @@ Departamento pessoal (089): checklists de admissão/desligamento, itens entregue
 |---|---|---|
 | `rh.ver` | Lista de colaboradores **sem dados sensíveis** (nome, matrícula, cargo, setor, empresa, unidade, vínculo, admissão, WhatsApp, e-mail). Também vê férias e afastamentos, mas sem a observação e o anexo dos atestados. | **RH (ver)** |
 | `rh.gerenciar` | **Dados sensíveis** (CPF, PIS, nascimento, salário, dados bancários, motivo do desligamento, observações), documentos, admissão, edição, desligamento e reativação. Também programa férias, registra afastamentos, atestados e faltas, importa o ponto, vê o resumo de horas, o espelho de ponto e o banco de horas, lança e ajusta o banco e (se não for restrito às suas unidades) altera as regras de jornada da empresa. | **RH (gerenciar)** |
-| `rh.aprovar_ferias` | **Aprovar ou recusar férias** e cancelar férias já aprovadas | **Aprova férias** |
+| `rh.aprovar_ferias` | **Aprovar ou recusar férias** e cancelar férias já aprovadas; **confirmar e cancelar férias coletivas** (104) | **Aprova férias** |
+| `rh.escalas` (104) | **Montar escalas de trabalho** (turnos, folgas e revezamento) das suas unidades. Inclui ver o RH sem dados sensíveis (como `rh.ver`). | **Montar escalas** |
 
 Todas as permissões são **só de pessoas** (`HUMAN_ONLY`): o **Lion (IA) nunca** vê dados de colaboradores nem aprova férias. O administrador tem todas. Quem gerencia o RH programa as férias, mas não as aprova (a menos que também tenha "Aprova férias").
 
@@ -124,7 +125,7 @@ Conforme a legislação vigente (migração 079; texto conferido no planalto.gov
   - se o pedido mudou depois de aberto na tela, a aprovação é recusada;
   - recusar exige motivo;
   - férias aprovadas só são canceladas por quem aprova.
-- **Férias coletivas (arts. 139 a 141):** ainda não estão no sistema.
+- **Férias coletivas (arts. 139 e 140; o 141 foi revogado pela Lei 13.874/2019):** aba 🏝️ Férias coletivas (migração 104) — veja a seção "Férias coletivas" abaixo.
 
 ### Estágio (Lei 11.788/2008, art. 13)
 
@@ -286,7 +287,52 @@ Código: `src/rh-pessoal.js` (migração `089_rh_pessoal`). Tela: `public/rh-pes
 - Restrito às suas unidades: só vê checklists, itens, solicitações e linhas da exportação dos colaboradores das suas unidades. Outra empresa: 404.
 
 ### Ainda não tem (lacunas)
-Avaliação de desempenho periódica, escalas de trabalho por unidade, exames ocupacionais com tipo (admissional/periódico/demissional) e periodicidade pelo PCMSO (hoje o ASO é documento com validade e alerta), férias coletivas, folha de pagamento e eSocial (com a contabilidade), ponto certificado REP/AFD.
+Folha de pagamento e eSocial (com a contabilidade), ponto certificado REP/AFD. Avaliação de desempenho, escalas, férias coletivas, fechamento mensal e ASO com tipo e periodicidade entraram na rodada 2 (abaixo).
+
+## SAL PEOPLE — rodada 2 (migração 104)
+
+Arquivos: `src/rh-gestao.js` (avaliação, escalas, férias coletivas, alertas de ASO e rotas), `src/rh-fechamento.js` (fechar/reabrir o mês), trava em `src/rh.js` (`assertMonthOpen`) e `src/rh-pessoal.js`; tela `public/rh-gestao.js` (abas ⭐ Avaliações, 🗓️ Escalas, 🏝️ Férias coletivas, 🩺 ASO e 🔒 Fechamento, mais "Minhas avaliações" e "Minha escala" na 🙋 Minha área). Testes: `test/people-gestao.test.js`.
+
+### ⭐ Avaliação de desempenho
+- **Formulários:** um padrão e, se a empresa quiser, um por cargo (🏷️ Cargos). Critérios editáveis (um por linha, `nome|descrição`) e escala de 1 a 3–10. Começa com sugestões (qualidade, atendimento, processos, equipe, iniciativa) — são exemplos, não regra.
+- **Ciclo:** nome, período avaliado e prazo; colaboradores por unidade/setor/cargo ou escolhidos; avaliador indicado pelo RH (nunca o próprio avaliado). Cada avaliação guarda uma cópia do formulário (mudar o formulário depois não altera as já abertas).
+- **Fluxo:** autoavaliação (o colaborador, pelo usuário ligado, na Minha área) → avaliação do gestor com feedback escrito obrigatório (o gestor vê a autoavaliação só depois de enviada) → o gestor ou o RH **compartilha** o feedback → o colaborador registra **"ciente"** e pode comentar. O plano de desenvolvimento (ações com apoio e prazo) é do avaliador ou do RH.
+- **Quem vê o quê:** `rh.ver` vê só a situação; `rh.gerenciar` vê tudo (no escopo de unidade); o colaborador vê as notas do gestor só depois do compartilhamento.
+- **O resultado nunca decide salário sozinho:** a média é só apoio para a conversa; nada aqui altera salário, cargo, promoção ou desligamento (o teste confere).
+- Encerrar o ciclo (RH, não restrito) impede novos envios.
+
+### 🗓️ Escalas de trabalho
+- **Turnos:** nome, código curto (M, T, N...), início, fim (pode virar a noite), intervalo; da empresa toda ou de uma unidade.
+- **Grade semanal ou mensal por unidade:** clique no dia para trocar (código do turno, F = folga, vazio = limpar). Trocar um dia cancela a linha anterior (histórico guardado).
+- **Revezamento:** padrão repetido (ex.: `M M M M M M F` para 6x1, `N F` para turnos alternados) de uma data a outra, com deslocamento por colaborador (ex.: a dupla do 12x36 começando em dias diferentes).
+- **Conflitos:** escalado com férias/afastamento/atestado/licença lançados (ou férias aguardando aprovação), antes da admissão ou depois do desligamento.
+- **Alertas só com parâmetro:** descanso mínimo entre turnos (horas) e máximo de dias seguidos de trabalho. **Vazio = sem alerta** — o sistema não presume regra (vale a CLT, a convenção coletiva e os acordos da empresa, que o RH confere).
+- Quem monta: `rh.escalas` ou `rh.gerenciar`; restrito às suas unidades só monta as das suas unidades. Quem vê: `rh.ver`, `rh.gerenciar` ou `rh.escalas`; o colaborador vê os próximos 31 dias na Minha área.
+
+### 🏝️ Férias coletivas (CLT arts. 139 e 140)
+Texto conferido no planalto.gov.br (CLT compilada e LC 123/2006) em 19/12/2026:
+- art. 139: para todos os empregados da empresa ou de estabelecimentos/setores; §1º até **2 períodos anuais**, nenhum com **menos de 10 dias corridos**; §2º comunicação ao órgão local do Ministério do Trabalho com **15 dias** de antecedência (datas e estabelecimentos/setores); §3º no mesmo prazo, cópia aos sindicatos e **aviso afixado**. ME e EPP são dispensadas da comunicação ao MTE (LC 123/2006 art. 51, V).
+- art. 140: quem tem **menos de 12 meses** de contrato goza **férias proporcionais** e começa **novo período aquisitivo**. O art. 141 foi revogado (Lei 13.874/2019).
+
+Como funciona:
+1. **Simular / rascunho** (`rh.gerenciar`, não restrito): início, dias (10 a 30), empresa empregadora, unidades e setores; tira pessoas da lista se precisar. Entram os CLT ativos admitidos antes do início; estágio, PJ, autônomo e temporário ficam fora (com o motivo); quem já tem férias/afastamento no período fica fora até o RH resolver.
+2. **Integral** (12 meses ou mais): desconta dos períodos com saldo (o mais antigo primeiro; período vencido avisa a dobra do art. 137); o que faltar sai, com aviso, do período em aquisição.
+3. **Proporcional** (menos de 12 meses): **estimativa** de 30 ÷ 12 por mês completo (2,5 dias/mês, arredondado), sem descontar faltas; os dias além do proporcional ficam como **licença** ligada às férias coletivas — tratamento e números finais com a contabilidade. Na confirmação, o período aquisitivo do colaborador passa a contar do início das coletivas (`hr_employees.vacation_anchor_date`).
+4. **Confirmar** só com `rh.aprovar_ferias` (pessoa): lança as férias de cada um como aprovadas em `hr_leaves`. **Cancelar** (motivo) cancela as férias geradas e devolve o período aquisitivo anterior.
+5. Avisos: início vedado nos 2 dias antes de feriado/DSR (art. 134 §3º) e antecedência menor que 15 dias. Datas de comunicação ao MTE, aos sindicatos e do aviso afixado ficam registradas; 🖨️ "Aviso para afixar" gera o texto para a empresa conferir e assinar.
+
+### 🔒 Fechamento mensal com trava
+- Fechar o mês (`rh.gerenciar`, não restrito): pela aba 🔒 Fechamento ou por **"Baixar e fechar o mês"** na 📤 Contabilidade (fecha e liga à exportação). Pode ser da empresa toda ou de uma empresa empregadora (vale para os colaboradores dela).
+- Com o mês fechado, **não mudam**: importação do ponto (as linhas do mês fechado são puladas e listadas nos erros), afastamentos/atestados/faltas, férias (programar, aprovar, recusar, cancelar, inclusive coletivas), banco de horas (apuração, lançamento e cancelamento) e solicitações do colaborador (criar atestado/ajuste daquele mês, cancelar, aprovar e recusar). Resposta 409 `MES_FECHADO`.
+- **Reabrir** só quem gerencia o RH, com justificativa (mínimo 10 caracteres); fica registrado quem, quando e por quê (auditoria `rh.mes_reaberto`). Fechar de novo cria outro fechamento (o histórico não se apaga).
+
+### 🩺 ASO com tipo e periodicidade
+- O documento ASO tem tipo: admissional, periódico, retorno ao trabalho, mudança de função ou demissional.
+- A periodicidade do periódico vem do **cargo** ("ASO a cada N meses", conforme o **PCMSO** da empresa; vazio = sem alerta de periódico). Sem validade digitada, ela é calculada (emissão + N meses − 1 dia). O demissional não tem validade.
+- Alertas (aba 🩺 ASO e cartão no painel do RH): sem ASO, ASO vencido/vencendo (30 dias), ASO sem validade e cargo sem periodicidade e — **só se a empresa informar a partir de quantos dias de afastamento** — ASO de retorno pendente depois de atestado/afastamento longo. O sistema não presume prazos do PCMSO/NR-7.
+
+### Permissões e Lion (rodada 2)
+Tudo é só de pessoas (`rh.*` e `rh.escalas` são `HUMAN_ONLY`; as funções exigem usuário). Restrito às suas unidades: vê e mexe só nos colaboradores das suas unidades; não cria férias coletivas, não fecha/reabre o mês e não muda as regras da empresa. Outra empresa: 404.
 
 ## Rotas (`/api/rh`)
 
@@ -331,4 +377,11 @@ Avaliação de desempenho periódica, escalas de trabalho por unidade, exames oc
   - `GET /eu`, `POST /eu/solicitacoes` (multipart), `POST /eu/solicitacoes/:id/cancelar`
   - `GET /solicitacoes?status=&kind=`, `POST /colaboradores/:id/solicitacoes` (multipart), `POST /solicitacoes/:id/aprovar` (multipart: `reply`, `file` da declaração), `POST /solicitacoes/:id/recusar` (`{ reply }`), `GET /solicitacoes/:id/arquivo?qual=resposta`
   - `GET /cargos`, `POST /cargos`, `PUT /cargos/:id`
-  - `GET /contabilidade/eventos?mes=AAAA-MM&entity_id=`, `GET /contabilidade/eventos.csv?mes=&entity_id=`, `GET /contabilidade/exportacoes`
+  - `GET /contabilidade/eventos?mes=AAAA-MM&entity_id=`, `GET /contabilidade/eventos.csv?mes=&entity_id=` (104: `&fechar=1` fecha o mês junto), `GET /contabilidade/exportacoes`
+- Rodada 2 (104, `src/rh-gestao.js`):
+  - `GET /gestao/resumo`
+  - Avaliação: `GET|POST /avaliacoes/formularios`, `PUT /avaliacoes/formularios/:id`, `GET|POST /avaliacoes/ciclos`, `GET /avaliacoes/ciclos/:id`, `POST /avaliacoes/ciclos/:id/colaboradores`, `POST /avaliacoes/ciclos/:id/encerrar`, `GET /avaliacoes/minhas`, `GET /avaliacoes/:id`, `POST /avaliacoes/:id/autoavaliacao`, `POST /avaliacoes/:id/gestor`, `POST /avaliacoes/:id/compartilhar`, `POST /avaliacoes/:id/ciente`, `PUT /avaliacoes/:id/avaliador`, `POST /avaliacoes/:id/acoes`, `POST /avaliacoes/acoes/:id`
+  - Escalas: `GET /escalas?unit_id=&from=&to=`, `POST /escalas` (`{ entries: [{ employee_id, date, kind: turno|folga|limpar, shift_id }] }`), `POST /escalas/revezamento`, `GET /escalas/minha`, `GET|POST /escalas/turnos`, `PUT /escalas/turnos/:id`, `GET|PUT /escalas/regras`
+  - Férias coletivas: `GET /ferias-coletivas`, `POST /ferias-coletivas/simular`, `POST /ferias-coletivas`, `GET|PUT /ferias-coletivas/:id`, `POST /ferias-coletivas/:id/confirmar`, `POST /ferias-coletivas/:id/cancelar`, `GET /ferias-coletivas/:id/aviso`
+  - Fechamento: `GET /fechamentos`, `GET /fechamentos/situacao?mes=&entity_id=`, `POST /fechamentos` (`{ mes, entity_id, note }`), `POST /fechamentos/:id/reabrir` (`{ reason }`)
+  - ASO: `GET /aso/alertas`, `GET|PUT /aso/regras` (`{ return_after_days }`)

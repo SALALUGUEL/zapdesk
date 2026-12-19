@@ -71,6 +71,7 @@ import { comprasRouter } from './compras.js';
 import { suprimentosRouter } from './suprimentos.js'; // 094: inventário, divergências, reposição, mapa/pedido imprimível
 import * as rh from './rh.js';
 import { rhPessoalRouter } from './rh-pessoal.js'; // 089: departamento pessoal
+import { rhGestaoRouter } from './rh-gestao.js'; // 104: avaliação, escalas, férias coletivas, fechamento, ASO
 import { juridicoRouter } from './juridico.js';
 import { contabilRouter } from './contabilidade.js';
 import { fiscalRouter } from './fiscal.js';
@@ -967,6 +968,7 @@ app.use('/api/compras', comprasRouter({ auth }));
 app.use('/api/compras', suprimentosRouter({ auth })); // 094
 app.use('/api/rh', rh.rhRouter({ auth }));
 app.use('/api/rh', rhPessoalRouter({ auth })); // 089
+app.use('/api/rh', rhGestaoRouter({ auth })); // 104
 app.use('/api/juridico', juridicoRouter({ auth }));
 app.use('/api/contabil', contabilRouter({ auth }));
 app.use('/api/fiscal', fiscalRouter({ auth }));
@@ -1504,6 +1506,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/suprimentos.js"', `src="/suprimentos.js?v=${BUILD}"`)
   .replace('src="/rh.js"', `src="/rh.js?v=${BUILD}"`)
   .replace('src="/rh-pessoal.js"', `src="/rh-pessoal.js?v=${BUILD}"`)
+  .replace('src="/rh-gestao.js"', `src="/rh-gestao.js?v=${BUILD}"`) // 104
   .replace('src="/juridico.js"', `src="/juridico.js?v=${BUILD}"`)
   .replace('src="/contabilidade.js"', `src="/contabilidade.js?v=${BUILD}"`)
   .replace('src="/fiscal.js"', `src="/fiscal.js?v=${BUILD}"`)

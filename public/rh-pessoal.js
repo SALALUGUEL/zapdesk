@@ -102,6 +102,7 @@
         <td>${r.status === 'pendente' ? `<button type="button" class="btn small" data-dp-eu-cancel="${r.id}">Cancelar</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma solicitação.</p>'}
       ${s.items.length ? `<h4 class="dash-h">🎒 Itens que estão comigo</h4><ul class="small-note">${s.items.map((x) => `<li>${x.quantity}× ${esc(x.description)} (${esc(x.kind_label)}) · entregue em ${brDate(x.issued_on)}${x.returned_on ? ` · devolvido em ${brDate(x.returned_on)}` : ''}</li>`).join('')}</ul>` : ''}`;
     kindFields($('[data-dp-form="eu"]', box));
+    window.rhGestao?.eu(box); // 104: minhas avaliações e minha escala
   }
   function kindFields(f) {
     const sel = $('[data-dp-kind]', f); if (!sel) return;
@@ -218,6 +219,7 @@
             <label>Setor <select name="department_id"><option value="">—</option>${(m.departments || []).map((d) => `<option value="${d.id}"${d.id === p.department_id ? ' selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>
             <label>Salário mínimo (R$) <input name="salary_min" inputmode="decimal" value="${money2(p.salary_min_cents)}" style="width:110px" /></label>
             <label>Salário máximo (R$) <input name="salary_max" inputmode="decimal" value="${money2(p.salary_max_cents)}" style="width:110px" /></label>
+            <label title="Conforme o PCMSO da empresa; vazio = sem alerta de periódico">ASO periódico a cada (meses) <input name="aso_months" type="number" min="1" max="60" value="${p.aso_months ?? ''}" style="width:70px" /></label>
             ${p.id ? `<label class="check"><input type="checkbox" name="active" value="1" ${p.active ? 'checked' : ''} /> ativo</label>` : ''}
           </div>
           <label>Descrição / atribuições <textarea name="description" rows="2" maxlength="3000">${esc(p.description || '')}</textarea></label>
@@ -239,6 +241,7 @@
           <label>Mês <input type="month" id="dpMes" value="${mes}" /></label>
           <label>Empresa empregadora <select id="dpEnt"><option value="">Todas</option>${(m.entities || []).map((x) => `<option value="${x.id}"${String(x.id) === ent ? ' selected' : ''}>${esc(x.fantasia || x.razao)}</option>`).join('')}</select></label>
           <a class="btn primary" href="/api/rh/contabilidade/eventos.csv?mes=${mes}&entity_id=${ent}">⬇️ Baixar CSV para a contabilidade</a>
+          <a class="btn" href="/api/rh/contabilidade/eventos.csv?mes=${mes}&entity_id=${ent}&fechar=1" title="Depois de fechado, ponto, afastamentos e solicitações do mês só mudam com reabertura justificada">🔒 Baixar e fechar o mês</a>
         </div>
         <p class="muted small-note">${esc(r.note)}${r.ultimo_dia_importado ? ` Último dia de ponto importado: ${brDate(r.ultimo_dia_importado)}.` : ' Nenhum ponto importado.'}</p>
         <div class="table-wrap"><table class="table com-table"><tr>${cols.map((c) => `<th>${esc(c.label)}</th>`).join('')}</tr>
