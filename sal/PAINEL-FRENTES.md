@@ -27,9 +27,11 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | SAL LEGAL | 096 | concluída e integrada (19/12): risco com histórico, provisão CPC 25, contratos com terceiros, notificações com aprovação, alertas |
 | SAL FINANCE (rodada 2) | 103 | em execução: cenários de caixa, regras de conciliação, rateio, reembolsos, cartões |
 | SAL ACCOUNTING + TAX | 097 | em execução |
-| SAL MARKETING | 098 | em execução |
+| SAL MARKETING | 098 | concluída e integrada (19/12): consentimento, envios por segmento, indicação, NPS automático, cupom pela alçada, ROI, calendário |
 | SAL GOVERNANCE | 099 | em execução |
-| SAL CONNECT + atendimento | 100 | em execução |
+| SAL CONNECT + atendimento | 100 | concluída e integrada (19/12): SLA e distribuição por fila, motivos, relatório, webhooks de saída |
+| SAL PEOPLE (rodada 2) | 104 | em execução: avaliação, escalas, férias coletivas, fechamento com trava, ASO |
+| SAL SECURITY (rodada 2) | 105 | em execução: senha atual, socket derrubado, usuários por empresa, portabilidade LGPD |
 
 ## Publicações
 

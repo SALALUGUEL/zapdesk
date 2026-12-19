@@ -428,3 +428,26 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Jurídico | Consulta automática ao Datajud (CNJ) | ⛔ | termo "não comercial": decisão do dono |
 | Jurídico | Envio da notificação por WhatsApp e PDF no servidor | ⬜ | — |
 | Jurídico | Defesa/recurso de multa gerados direto da multa | ⬜ | — |
+| Atendimento | SLA de 1ª resposta e resolução por fila com alerta ao gestor | ✅ | src/atendimento-avancado.js (100); test/connect-atendimento.test.js; Playwright |
+| Atendimento | Distribuição automática por fila (rodízio/menor carga), desligada por padrão | ✅ | src/atendimento-avancado.js; test/connect-atendimento.test.js |
+| Atendimento | Motivo de encerramento (opção obrigatório) | ✅ | atd_close_reasons; test/connect-atendimento.test.js |
+| Atendimento | Respostas rápidas por setor com variáveis | ✅ | quick_replies.department_id |
+| Atendimento | Relatório por atendente, canal, setor e motivo com SLA (CSV) | ✅ | /api/atendimento/relatorio |
+| Atendimento | Pesquisa de satisfação por canal | 🟡 | relatório separa por canal; ligar por canal mexe no robô |
+| Atendimento | Horário e mensagem fora do horário por canal | ⬜ | — |
+| Atendimento | SLA em horas úteis | ⬜ | — |
+| Atendimento | Etiquetas por equipe | ⬜ | — |
+| Atendimento | Instagram e Messenger | ⛔ | conta Meta |
+| SAL CONNECT | Webhooks de saída (HMAC, fila, reenvio, segredo cifrado) | ✅ | src/webhooks-saida.js (100); test/connect-webhooks.test.js; docs/WEBHOOKS.md |
+| SAL CONNECT | Catálogo de eventos para integrações | 🟡 | 6 eventos do atendimento; reserva/contrato/fatura/devolução a publicar |
+| Marketing | Consentimento LGPD com histórico e evidência; SAIR revoga sozinho | ✅ | src/marketing-crescimento.js (098); test/marketing-crescimento.test.js; Playwright |
+| Marketing | Envio de campanha por segmento só para quem autorizou, com as travas do motor de Disparos | ✅ | createSend → broadcasts (require_consent) |
+| Marketing | Programa de indicação com benefício aprovado pela alçada | ✅ | mkt_referrals; vem desligado |
+| Marketing | Convite automático de NPS depois da devolução | ✅ | npsTick; desligado por padrão |
+| Marketing | Desconto de cupom só com aprovação humana pelas alçadas | ✅ | marketing.desconto.aprovar (HUMAN_ONLY) |
+| Marketing | ROI por campanha | ✅ | report().campaigns.roi_pct |
+| Marketing | UTM e autorização de promoções no pré-cadastro do site | ✅ | acesso.js setSignupHook; republicar o site |
+| Marketing | Calendário editorial | ✅ | mkt_editorial |
+| Marketing | NPS respondido na própria conversa do WhatsApp | ⬜ | — |
+| Marketing | Benefício/cupom lançado direto na fatura | ⬜ | — |
+| Marketing | Google Ads/Meta, publicação automática e API oficial do WhatsApp | ⛔ | credenciais/contratação |

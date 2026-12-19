@@ -45,3 +45,5 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 | P-34 | Advogado redigir o modelo de notificação de cobrança (Jurídico › Modelos) | jurídico | sem modelo não há notificação |
 | P-35 | Decidir se a justificativa de cotação mais cara passa a bloquear o envio para aprovação; regra de alçada para ajuste de inventário | dono/controladoria | hoje só alerta |
 | P-36 | ComprasNet/plataformas de licitação e emissão de certidões/SICAF | dono (credenciais/certificado) | proposta e certidões seguem manuais |
+| P-37 | Marketing: definir benefício e regras da indicação; revisar e ligar o convite NPS; dar marketing.desconto.aprovar a quem aprova cupons (hoje só administrador aplica cupom) | dono/administrador | programa de indicação e NPS automático desligados |
+| P-38 | Atendimento: configurar prazos (SLA), distribuição e motivos de encerramento em Ajustes › SLA, filas e motivos | gestor do atendimento | sem configurar, nada muda no dia a dia |
