@@ -83,6 +83,7 @@ import { integracoesRouter, setProbe as setIntegrationProbe, logIntegration } fr
 import { pagamentosRouter, pagamentosWebhookRouter } from './pagamentos/index.js'; // 077
 import { loginStep, qrDataUrl, setWhatsappSender as set2faWhatsapp } from './core/twofa.js';
 import * as avisos from './avisos.js';
+import * as seg from './seguranca.js'; // 093: sessões (inatividade, aparelho), política de senha, alerta de login, pedidos LGPD
 import { phoneVariants } from './core/validate.js';
 import * as portal from './portal/store.js';
 import * as portalAccess from './portal/acesso.js';
@@ -130,9 +131,10 @@ function userFromCookie(header) {
   const token = parseCookies(header)[COOKIE];
   if (!token) return null;
   const minCreated = Date.now() - SESSION_DAYS * 864e5;
-  return db.prepare(`
+  const u = db.prepare(`
     SELECT u.id, u.name, u.username, u.role${USER_EXTRA} FROM sessions s JOIN users u ON u.id = s.user_id
     WHERE s.token = ? AND u.active = 1 AND s.created_at > ?`).get(hashToken(token), minCreated) || null;
+  return u && seg.sessionAlive(hashToken(token), u) ? u : null; // 093: inatividade (se a empresa ligou) e último uso
 }
 function auth(req, res, next) {
   req.user = userFromCookie(req.headers.cookie);
@@ -150,10 +152,10 @@ const wrap = (fn) => (req, res) => Promise.resolve(fn(req, res)).catch((err) => 
 
 const clientIp = (req) => String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '';
 const LOCK_MIN = 15;
-function failures(field, value) {
-  // Falhas nos últimos 15 min depois do último login certo
-  const since = Math.floor(Date.now() / 1000) - LOCK_MIN * 60;
-  const lastOk = db.prepare(`SELECT MAX(at) AS t FROM login_events WHERE ${field} = ? AND ok = 1`).get(value).t || 0;
+function failures(field, value, lockMin = LOCK_MIN) {
+  // Falhas nos últimos 15 min depois do último login certo (093: janela da empresa e desbloqueio pelo administrador)
+  const since = Math.floor(Date.now() / 1000) - lockMin * 60;
+  const lastOk = Math.max(db.prepare(`SELECT MAX(at) AS t FROM login_events WHERE ${field} = ? AND ok = 1`).get(value).t || 0, field === 'username' ? seg.lastUnlock(value) : 0);
   return db.prepare(`SELECT COUNT(*) AS n, MIN(at) AS first FROM login_events WHERE ${field} = ? AND ok = 0 AND at > ?`).get(value, Math.max(since, lastOk));
 }
 /** Confere usuário e senha (com bloqueio por tentativas). Devolve o usuário ou responde com o erro. */
@@ -161,11 +163,12 @@ function checkLogin(req, res) {
   const { username, password } = req.body || {};
   const uname = String(username || '').trim().toLowerCase().slice(0, 64);
   const ip = clientIp(req);
-  const byUser = failures('username', uname);
+  const lp = seg.lockPolicy(uname); // 093: padrão 5 tentativas em 15 min (como antes)
+  const byUser = failures('username', uname, lp.bloqueio_min);
   const byIp = failures('ip', ip);
-  if (byUser.n >= 5 || byIp.n >= 20) {
-    const first = byUser.n >= 5 ? byUser.first : byIp.first;
-    const wait = Math.max(1, Math.ceil((first + LOCK_MIN * 60 - Date.now() / 1000) / 60));
+  if (byUser.n >= lp.tentativas || byIp.n >= 20) {
+    const first = byUser.n >= lp.tentativas ? byUser.first : byIp.first;
+    const wait = Math.max(1, Math.ceil((first + (byUser.n >= lp.tentativas ? lp.bloqueio_min : LOCK_MIN) * 60 - Date.now() / 1000) / 60));
     res.status(429).json({ error: `Muitas tentativas com senha errada. Por segurança, aguarde ${wait} min e tente de novo (ou peça ao administrador para trocar sua senha).` });
     return null;
   }
@@ -174,7 +177,7 @@ function checkLogin(req, res) {
   db.prepare('INSERT INTO login_events (user_id, username, ip, user_agent, ok, at) VALUES (?, ?, ?, ?, ?, ?)')
     .run(user?.id || null, uname, ip, String(req.headers['user-agent'] || '').slice(0, 200), ok ? 1 : 0, Math.floor(Date.now() / 1000));
   if (!ok) {
-    const left = 5 - (byUser.n + 1);
+    const left = lp.tentativas - (byUser.n + 1);
     res.status(401).json({ error: `Usuário ou senha incorretos${left > 0 && left <= 2 ? `. Restam ${left} tentativa(s) antes do bloqueio temporário.` : ''}` });
     return null;
   }
@@ -188,8 +191,9 @@ const isSecure = (req) => req.secure || req.headers['x-forwarded-proto'] === 'ht
 const cookieStr = (req, name, value, maxAge) => `${name}=${value}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${maxAge}${isSecure(req) ? '; Secure' : ''}`;
 function sessionUser(token) {
   if (!token) return null;
-  return db.prepare(`SELECT u.id, u.name, u.username, u.role FROM sessions s JOIN users u ON u.id = s.user_id
+  const u = db.prepare(`SELECT u.id, u.name, u.username, u.role FROM sessions s JOIN users u ON u.id = s.user_id
     WHERE s.token = ? AND u.active = 1 AND s.created_at > ?`).get(hashToken(token), Date.now() - SESSION_DAYS * 864e5) || null;
+  return u && seg.sessionAlive(hashToken(token), { ...u, company_id: db.prepare('SELECT company_id FROM users WHERE id = ?').get(u.id)?.company_id }, { touch: false }) ? u : null;
 }
 /** Contas válidas guardadas neste navegador: [{ token, user }] (a atual entra mesmo se o cookie da lista não existir) */
 function accountList(req) {
@@ -203,9 +207,10 @@ function setAccounts(req, res, current, list) {
   res.append('Set-Cookie', current ? cookieStr(req, COOKIE, current, SESSION_DAYS * 86400) : `${COOKIE}=; Path=/; Max-Age=0`);
   res.append('Set-Cookie', tokens.length ? cookieStr(req, ACC_COOKIE, tokens.join('.'), SESSION_DAYS * 86400) : `${ACC_COOKIE}=; Path=/; Max-Age=0`);
 }
-function newSession(userId) {
+function newSession(userId, req) {
   const token = crypto.randomBytes(32).toString('hex');
   db.prepare('INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)').run(hashToken(token), userId, Date.now());
+  if (req) seg.recordSession(hashToken(token), req); // 093: IP e aparelho ("Minhas sessões")
   return token;
 }
 
@@ -230,7 +235,8 @@ app.post('/api/login', async (req, res) => {
   if (!f) return;
   // Se esta pessoa já tinha entrado neste navegador, troca a sessão antiga pela nova
   const others = accountList(req).filter((a) => a.user.id !== user.id);
-  setAccounts(req, res, newSession(user.id), others);
+  setAccounts(req, res, newSession(user.id, req), others);
+  seg.afterLogin(user, req); // 093: aparelho novo → auditoria e (se a empresa ligou) aviso no WhatsApp da pessoa; nunca atrasa
   res.json({ ok: true, ...(f.extra || {}) });
 });
 
@@ -243,7 +249,8 @@ app.post('/api/accounts/add', auth, async (req, res) => {
   if (!(await secondFactor(req, res, user, 'add'))) return;
   const list = accountList(req);
   if (list.length >= MAX_ACCOUNTS && !list.some((a) => a.user.id === user.id)) return res.status(400).json({ error: `Dá para guardar até ${MAX_ACCOUNTS} contas neste aparelho` });
-  setAccounts(req, res, newSession(user.id), list.filter((a) => a.user.id !== user.id));
+  setAccounts(req, res, newSession(user.id, req), list.filter((a) => a.user.id !== user.id));
+  seg.afterLogin(user, req); // 093
   res.json({ ok: true, name: user.name });
 });
 app.post('/api/accounts/switch', auth, (req, res) => {
@@ -954,6 +961,7 @@ app.use('/api/fiscal', fiscalRouter({ auth }));
 app.use('/api/orcamento', orcamentoRouter({ auth }));
 app.use('/api/precificacao', precificacaoRouter({ auth }));
 app.use('/api/compliance', complianceRouter({ auth }));
+app.use('/api/seguranca', seg.segurancaRouter({ auth })); // 093: sessões, política de senha, perfis, matriz, auditoria, pedidos LGPD
 // M23: Central de integrações. O estado ao vivo do WhatsApp só existe aqui no servidor: a central só o LÊ.
 setIntegrationProbe('whatsapp', () => wa.getState());
 setIntegrationProbe('canal_oficial', () => canalStatus());
@@ -1017,6 +1025,11 @@ set2faWhatsapp({
     if (!jid) throw new Error('o número não tem WhatsApp');
     await wa.sendText(jid, text);
   },
+});
+// 093: aviso de login em aparelho novo para a própria pessoa (mesmo caminho da 2FA; fora do histórico de conversas)
+seg.setWhatsappSender({
+  connected: () => wa.getState().status === 'conectado',
+  send: async (phone, text) => { const jid = await wa.checkNumber(phone); if (!jid) throw new Error('o número não tem WhatsApp'); await wa.sendText(jid, text); },
 });
 portal.setNotifier({
   // Para o cliente: WhatsApp no número informado (resolve o 9º dígito). Se já existe conversa, a mensagem entra no histórico dela.
@@ -1257,6 +1270,7 @@ app.post('/api/users', auth, admin, (req, res) => {
   if (!name || !username || !password) return res.status(400).json({ error: 'Preencha nome, usuário e senha' });
   const ph = normPhone(phone);
   if (phone && !(ph?.length >= 12)) return res.status(400).json({ error: 'WhatsApp do usuário: informe o número com DDD' });
+  try { seg.validatePassword(password, { username, companyId: companyOf(req.user) }); } catch (e) { return res.status(400).json({ error: e.message, code: e.code }); } // 093
   try {
     db.prepare('INSERT INTO users (name, username, password_hash, role, phone) VALUES (?, ?, ?, ?, ?)')
       .run(String(name).trim(), String(username).trim().toLowerCase(), bcrypt.hashSync(String(password), 10), role === 'admin' ? 'admin' : 'agent', ph || null);
@@ -1272,6 +1286,7 @@ app.patch('/api/users/:id', auth, (req, res) => {
   const { name, password, role, active, phone } = req.body || {};
   // 080: o celular recebe o código da verificação em duas etapas — só o administrador cadastra/troca (Ajustes › Usuários)
   if (phone !== undefined && req.user.role !== 'admin') return res.status(403).json({ error: 'Só o administrador cadastra ou troca o celular (Ajustes › Usuários)' });
+  if (password) { try { seg.validatePassword(password, { username: db.prepare('SELECT username FROM users WHERE id = ?').get(id)?.username, companyId: companyOf(req.user) }); } catch (e) { return res.status(400).json({ error: e.message, code: e.code }); } } // 093
   if (name) db.prepare('UPDATE users SET name = ? WHERE id = ?').run(String(name).trim(), id);
   if (phone !== undefined) {
     const ph = normPhone(phone);
@@ -1475,6 +1490,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/orcamento.js"', `src="/orcamento.js?v=${BUILD}"`)
   .replace('src="/precificacao.js"', `src="/precificacao.js?v=${BUILD}"`)
   .replace('src="/compliance.js"', `src="/compliance.js?v=${BUILD}"`)
+  .replace('src="/seguranca.js"', `src="/seguranca.js?v=${BUILD}"`)
   .replace('src="/integracoes.js"', `src="/integracoes.js?v=${BUILD}"`)
   .replace('src="/qualidade.js"', `src="/qualidade.js?v=${BUILD}"`)
   .replace('src="/licenciamento.js"', `src="/licenciamento.js?v=${BUILD}"`)

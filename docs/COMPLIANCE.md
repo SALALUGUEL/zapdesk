@@ -2,6 +2,8 @@
 
 Botão **🛡️ Compliance** na barra lateral (aparece para o administrador e para quem tem "Compliance: ver"). Quatro abas: **Riscos**, **Retenção**, **Incidentes** e **Segurança da equipe**. Cada pessoa também tem **🔐 Segurança** no menu do próprio nome (canto de cima), para ligar a verificação em duas etapas.
 
+**Novo (093):** abas 🖥️ Sessões e senhas, 👥 Perfis e acessos, 📜 Auditoria e 🧾 Pedidos LGPD, mais "Minhas sessões e aparelhos" no menu do nome — veja **docs/SEGURANCA.md**.
+
 Código: `src/compliance.js` (riscos, retenção, incidentes, rotas `/api/compliance`), `src/core/twofa.js` (verificação em duas etapas), `public/compliance.js` (telas). Migrações **057_compliance**, **082_2fa_admins_obrigatoria** (2FA obrigatória para administradores) e **080_2fa_whatsapp** (código pelo WhatsApp). Testes: `test/compliance.test.js`, `test/2fa-whatsapp.test.js` (envio de WhatsApp falso) e `test/compliance-login.test.js` (sobe o servidor de verdade e confere o login).
 
 ## 1. Matriz de riscos
