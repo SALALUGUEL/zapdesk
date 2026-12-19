@@ -1,0 +1,106 @@
+# 🎯 SAL BI — indicadores de locadora, metas, relatórios salvos e envio agendado
+
+Frente **SAL BI**. Fica dentro da janela **📊 Orçamento e BI** (mesmo botão da barra lateral), em três abas novas: **🎯 Indicadores**, **🏁 Metas** e **🧩 Relatórios salvos**. Os relatórios de indicadores também aparecem no hub **📈 Relatórios** (grupo "Indicadores da locadora"), com tela, gráfico e exportação CSV/XLSX.
+
+- Código: `src/bi.js` (migração `091_bi`, API `/api/bi`). Tela: `public/bi.js`. Testes: `test/bi-indicadores.test.js`.
+- **Nada é estimado nem inventado**: todos os números saem do que já está no sistema (frota, saídas e devoluções, OS, pedidos, pagamentos, contratos e faturas). Sem dado, o número aparece vazio (—) ou zero.
+- **O Lion (IA) não vê, não monta, não agenda e não altera nada daqui.** As permissões são só de pessoas.
+- Nada é apagado: meta, relatório salvo e agendamento são **desativados**.
+
+## Permissões
+
+| Permissão | O que libera |
+|---|---|
+| `relatorios.ver` (já existia) | Abas Indicadores e Relatórios salvos, relatórios "Indicadores da locadora" no hub. Cada bloco/relatório exige **também** a permissão do módulo de origem (tabela abaixo) |
+| `metas.gerenciar` (nova) | Cadastrar, alterar, copiar e desativar metas. Só cadastra meta de indicador que a pessoa pode ver |
+| `relatorios.agendar` (nova) | Agendar, alterar, desligar e "enviar agora" os envios de relatórios salvos |
+
+As duas novas são `HUMAN_ONLY`. O administrador tem todas. Para dar a outra pessoa: aba **🧩 Relatórios salvos › 👥 Quem pode** (só o administrador vê), que grava pelo mesmo cadastro de permissões de Ajustes › Usuários.
+
+**Funcionário restrito às suas unidades** (M07): vê só a frota das unidades dele (indicadores, relatórios de frota e metas de unidade). Funil, clientes, faturamento e inadimplência são do grupo todo e não aparecem para ele. Unidade fora do escopo responde 404.
+
+## Indicadores da locadora (hub 📈 Relatórios)
+
+| Relatório (chave) | O que mostra | Permissão do módulo |
+|---|---|---|
+| `kpi_ocupacao_categoria` | Por categoria do carro: carros, carro-dias na frota, dias locados, dias em oficina, **ocupação**, **ocupação sem oficina**, receita, **diária média**, **RevPAC**, km, custo operacional, **custo por km**, resultado; linha Total | Painel executivo ou Financeiro: ver |
+| `kpi_ocupacao_unidade` | O mesmo por unidade (a do cadastro do carro) | Painel executivo ou Financeiro: ver |
+| `kpi_ocupacao_mensal` | O mesmo mês a mês (até 36 meses) | Painel executivo ou Financeiro: ver |
+| `kpi_tempo_parado` | Por carro (sem vendidos/inativos): última devolução, **parado há N dias**, dias locados, em oficina, **ociosos** e % de ociosidade | Frota: ver |
+| `kpi_funil` | **Funil comercial** por canal/vendedor: pedidos (cotações registradas) → aprovados → confirmados (pagos) → contratos emitidos → aceitos/assinados, perdidos, conversões e valores | Painel executivo: ver |
+| `kpi_clientes_mensal` | Por mês: clientes faturados, **novos × recorrentes**, % de recorrência, faturado, ticket por cliente | Faturamento: ver |
+| `kpi_clientes` | Por cliente (CPF/CNPJ das faturas): primeira/última fatura, faturado no período, faturas e meses com fatura na história, **faturado na história (LTV realizado)**, ticket médio | Faturamento: ver |
+| `kpi_inadimplencia` | Por mês de vencimento: faturas vencidas, valor vencido, pago, em aberto, **% de inadimplência** | Faturamento: ver |
+
+Como cada número é calculado:
+
+- **Ocupação** = dias locados ÷ carro-dias na frota no período. Locação e carro substituto (🚗 Frota › com quem está o carro), dias distintos — a mesma base de 🚗 Frota › Rentabilidade (`src/frota/rentabilidade.js`). Carro entra na frota pela data de compra (ou do cadastro).
+- **Ocupação sem oficina** = dias locados ÷ (carro-dias − dias em oficina). Dias em oficina = OS de manutenção não canceladas, do início da execução (ou abertura) até a conclusão (ou hoje).
+- **Diária média** = receita ÷ dias locados. **RevPAC** (receita por carro disponível) = receita ÷ carro-dias na frota. Receita = valor da locação lançado na saída (rateado pelos dias do período) + contas a receber com a placa.
+- **Custo operacional** = manutenção feita + peças do estoque + combustível pago pela empresa + pedágios + pagamentos a fornecedores com a placa. **Custo por km** = custo operacional ÷ km rodados nas devoluções do período.
+- **Parado há** = dias desde a última devolução (ou desde a compra/cadastro) para carro disponível ou reservado sem saída em aberto. **Ociosos** = carro-dias − locados − em oficina.
+- **Funil**: pedidos criados no período, com a situação de hoje. Vendedor = quem criou o pedido; Site e Lion aparecem como canais. Perdidos = rejeitados, cancelados ou expirados.
+- **Clientes**: chave = CPF/CNPJ das faturas não canceladas. Novo = primeira fatura de toda a história caiu no período; recorrente = já tinha fatura antes.
+- **Inadimplência** = valor em aberto ÷ valor das faturas (não canceladas) com vencimento no período e até ontem. Fatura paga depois do vencimento conta como paga.
+
+## 🎯 Indicadores (comparativo período × período)
+
+Filtros: datas (padrão: do dia 1º até hoje), unidade (só frota) e empresa/CNPJ (só faturamento). Compara com:
+
+- **Período anterior**: se o período começa no dia 1º e fica dentro de um mês, o mês anterior até o mesmo dia (1 a 18/12 × 1 a 18/11); senão, o mesmo número de dias logo antes.
+- **Mesmo período do ano anterior** (29/02 vira 28/02).
+
+Blocos: **Frota** (frota média, ocupação, ocupação sem oficina, carro-dias em oficina e ociosos; com Painel ou Financeiro também receita, diária média, RevPAC e custo por km), **Comercial** (pedidos, confirmados, conversões, contratos, valor confirmado) e **Faturamento e clientes** (faturado, recebido, ticket por fatura, clientes, novos, recorrência, faturado por cliente, inadimplência). Variação em %; verde = melhor, vermelho = pior (para oficina, ociosidade, custo por km e inadimplência, menor é melhor). Exporta **⬇️ Excel / CSV** (auditado: `bi.indicadores_exportados`).
+
+## 🏁 Metas
+
+- Por **mês**, **indicador** e **escopo**:
+
+| Indicador | Unidade | Escopos | Realizado (fonte) | Permissão para ver |
+|---|---|---|---|---|
+| Faturamento emitido | R$ | empresa, CNPJ | faturas não canceladas pela data de emissão | Faturamento: ver |
+| Receita das reservas | R$ | empresa, vendedor | pagamentos `pago`/`conciliado` pela data do pagamento; vendedor = quem criou o pedido | Painel executivo |
+| Reservas confirmadas | quantidade | empresa, vendedor | pedidos com pagamento confirmado no mês | Painel executivo |
+| Contratos emitidos | quantidade | empresa, CNPJ, vendedor | contratos não cancelados pela data de emissão; vendedor = quem emitiu | Painel executivo ou Contratos: ver |
+| Ocupação da frota | % | empresa, unidade | igual ao relatório de ocupação | Frota: ver |
+| Receita da frota | R$ | empresa, unidade | igual ao relatório de ocupação | Painel executivo ou Financeiro |
+
+- Mostra meta, realizado, **% atingido** (com barra), **ritmo** (projeção do mês corrente mantendo a média diária até hoje; não vale para ocupação) e a situação: Atingida, No ritmo, Abaixo do ritmo, Não atingida ou Ainda não começou.
+- Uma meta ativa por mês × indicador × escopo (`META_REPETIDA`). **📋 Copiar do mês anterior** copia as ativas que ainda não existem no mês escolhido.
+- **Quem é vendedor vê as próprias metas** (escopo vendedor = ele mesmo), mesmo sem permissão de relatórios. Os demais veem as metas dos indicadores que podem ver.
+- Auditado: `bi.meta_criada`, `bi.meta_alterada`, `bi.meta_desativada`, `bi.metas_copiadas`.
+
+## 🧩 Relatórios salvos (construtor)
+
+- **➕ Montar relatório**: escolhe um relatório do hub (qualquer um que a pessoa pode ver), as **colunas**, até **5 filtros** (texto: contém/igual/diferente; número, R$, % e data: igual, diferente, maior, menor, maior ou igual, menor ou igual — dinheiro em reais, % de 0 a 100), a **ordenação**, o **limite de linhas**, o **período** (mês atual, mês anterior, últimos 7/30/90 dias, ano atual, ano anterior ou datas fixas) e a empresa. **👁️ Prévia** antes de salvar.
+- **Compartilhar**: outras pessoas que podem ver o relatório do hub também veem o salvo. Só o dono (ou o administrador) altera.
+- Ao abrir ou exportar, as **permissões são conferidas de novo** (relatorios.ver + a do módulo). Exportação CSV/XLSX auditada (`relatorios.exportado`).
+
+## ⏰ Envio agendado (e-mail / WhatsApp)
+
+- Sobre um relatório salvo: **diário**, **semanal** (dia da semana) ou **mensal** (dia 1 a 28), na hora escolhida (6h às 22h, Cuiabá); canais **e-mail** e/ou **WhatsApp**; destinatários = pessoas da empresa.
+- **Só pessoas autorizadas**: ao salvar, cada destinatário precisa poder ver o relatório (relatorios.ver + permissão do módulo); senão é recusado. **Na hora do envio** o relatório é gerado **com as permissões de cada destinatário**; quem perdeu a permissão não recebe (fica `sem_permissao`).
+- **Canais existentes**: e-mail = SMTP de Ajustes › Portal do site (`src/core/mailer.js`); WhatsApp = o mesmo remetente dos avisos automáticos (`src/avisos.js`), respeitando quem pediu para não receber. Contato: WhatsApp do cadastro do usuário (Ajustes › Usuários) ou, se vazio, o do RH com aviso ligado; e-mail do cadastro no RH.
+- **Conteúdo**: nome, período, número de linhas e totais; nos relatórios só com números agregados (frota, funil, mensais, DRE, orçado × realizado...) também as 5 primeiras linhas. Relatórios com CPF/CNPJ de cliente levam **só os totais**. O detalhe fica no sistema.
+- **Sem canal, nada é enviado** e o registro fica `sem_canal` (nunca "enviado"). Cada pessoa × canal × dia é gravado antes de enviar: **não envia duas vezes**. Se o servidor estava fora na hora, envia mais tarde no mesmo dia. Ritmo no WhatsApp: 3 s entre mensagens, até 30 por rodada.
+- O servidor confere a cada 5 minutos. **Enviar agora** manda a rodada fora do horário (quem agenda). Histórico dos últimos envios na tabela.
+- Auditado: `bi.envio_agendado`, `bi.envio_alterado`, `bi.envio_desligado`, `bi.envio_manual`.
+
+## API (prefixo `/api/bi`, login obrigatório)
+
+| Método e caminho | O quê |
+|---|---|
+| `GET /meta` | indicadores de meta que a pessoa vê, escopos, períodos, unidades (do escopo), CNPJs, pessoas (permissões só para o administrador) |
+| `GET /indicadores` (`.xlsx`/`.csv`) | comparativo (`from`, `to`, `unit_id`, `entity_id`) |
+| `GET/POST /metas`, `PUT /metas/:id`, `POST /metas/copiar` | metas (`month=AAAA-MM`, `all=1` inclui desativadas) |
+| `GET/POST /salvos`, `PUT /salvos/:id`, `GET /salvos/:id`, `POST /salvos/previa`, `GET /salvos/:id/exportar.xlsx` / `.csv` | relatórios salvos |
+| `GET/POST /agendamentos`, `PUT /agendamentos/:id`, `POST /agendamentos/:id/enviar` | envio agendado |
+
+Os relatórios `kpi_*` usam as rotas do hub: `GET /api/orcamento/relatorios/kpi_funil?from=&to=` etc.
+
+## Limites conhecidos
+
+- Reservas, contratos e faturas ainda não têm unidade: funil, clientes e inadimplência são do grupo todo (CNPJ filtra faturas e contratos).
+- "Cotação" = pedido de reserva registrado; cotação feita só na conversa, sem pedido, não entra no funil.
+- Custo por km depende dos km lançados na saída e na devolução; a receita da frota depende do valor da locação lançado na saída ou da conta a receber com a placa.
+- A mensagem agendada é texto (sem planilha anexa): o anexo depende de o canal de e-mail aceitar arquivos (hoje `sendMail` só envia texto).

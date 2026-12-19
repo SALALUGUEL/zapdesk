@@ -83,6 +83,7 @@ import { marketingRouter } from './marketing.js';
 import { alcadasRouter } from './alcadas.js';
 import { emailRouter } from './email.js';
 import { diretoriaRouter } from './diretoria.js';
+import { biRouter } from './bi.js'; // 091: SAL BI (indicadores de locadora, metas, relatórios salvos e envio agendado)
 import { licenciamentoRouter } from './licenciamento.js';
 import { integracoesRouter, setProbe as setIntegrationProbe, logIntegration } from './integracoes.js';
 import { pagamentosRouter, pagamentosWebhookRouter } from './pagamentos/index.js'; // 077
@@ -984,6 +985,7 @@ app.use('/api/marketing', marketingRouter({ auth }));
 app.use('/api/alcadas', alcadasRouter({ auth }));
 app.use('/api/email', emailRouter({ auth })); // 📧 E-mail de cada pessoa dentro da plataforma (076)
 app.use('/api/diretoria', diretoriaRouter({ auth })); // Painel da diretoria (indicadores consolidados, só leitura)
+app.use('/api/bi', biRouter({ auth })); // 091: SAL BI
 setTaskNotifier((ids, payload) => push.notifyUsers(ids, payload));
 setAssistNotifier((ids, payload) => push.notifyUsers(ids, payload)); // Assistência 24h: chamado novo, plantão e prazo estourado
 startAssistencia();
@@ -1503,6 +1505,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/contabilidade.js"', `src="/contabilidade.js?v=${BUILD}"`)
   .replace('src="/fiscal.js"', `src="/fiscal.js?v=${BUILD}"`)
   .replace('src="/orcamento.js"', `src="/orcamento.js?v=${BUILD}"`)
+  .replace('src="/bi.js"', `src="/bi.js?v=${BUILD}"`)
   .replace('src="/precificacao.js"', `src="/precificacao.js?v=${BUILD}"`)
   .replace('src="/compliance.js"', `src="/compliance.js?v=${BUILD}"`)
   .replace('src="/seguranca.js"', `src="/seguranca.js?v=${BUILD}"`)
