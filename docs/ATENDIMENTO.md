@@ -141,6 +141,7 @@ Em **Ajustes › Atendimento**, seção "Horário e mensagem fora do horário po
 - O atendente com setores vê e usa **as gerais e as dos seus setores**; sem setor, gestor e administrador veem todas. Ao criar uma etiqueta com setor, só gestor ou quem é do setor.
 - Ao marcar etiquetas numa conversa, as de **outras equipes continuam** (ninguém apaga a etiqueta de outra equipe sem ver).
 - **Filtro por etiqueta** na lista de conversas (caixa "🏷️ Todas as etiquetas" abaixo da busca): `GET /api/chats?tag=ID` (só etiquetas que a pessoa vê).
+- **Cartão da conversa (frente 115):** a etiqueta de outra equipe também fica **escondida** no cartão da lista, no cabeçalho da conversa e nas atualizações em tempo real. O servidor tira essas etiquetas de toda resposta de `/api/chats` (middleware `etiquetasDoCartao`) e dos eventos `chat`/`message` do Socket.io (`cartaoPara`), para quem é atendente com setor. A etiqueta continua gravada na conversa; gestor, administrador e atendente sem setor veem todas. Código: `src/atendimento-canais.js`.
 
 | Método e rota | O que faz | Quem |
 |---|---|---|

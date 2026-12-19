@@ -228,6 +228,50 @@ export function tagParaFiltro(user, raw) {
   return tagsVisiveis(user).some((t) => t.id === id) ? id : null;
 }
 
+/**
+ * 115: ids das etiquetas que a pessoa NÃO vê (de outra equipe), ou null quando ela vê todas (gestor, administrador,
+ * atendente sem setor). Mesma regra de tagsVisiveis.
+ */
+function tagsOcultas(user) {
+  if (vêTodas(user)) return null;
+  const mine = userDepts(user.id);
+  if (!mine.length) return null;
+  const ids = db.prepare(`SELECT id FROM tags WHERE department_id IS NOT NULL AND department_id NOT IN (${mine.map(() => '?').join(',')})`).pluck().all(...mine);
+  return ids.length ? new Set(ids) : null;
+}
+
+/**
+ * 115: a conversa como a pessoa deve ver no CARTÃO (lista, cabeçalho, tempo real): sem as etiquetas de outras equipes.
+ * Não muda nada no banco (setChatTags continua mantendo essas etiquetas) e não altera o objeto recebido (devolve cópia).
+ */
+export function cartaoPara(user, chat) {
+  if (!user || !chat || !Array.isArray(chat.tags) || !chat.tags.length) return chat;
+  const hide = tagsOcultas(user);
+  if (!hide) return chat;
+  const tags = chat.tags.filter((t) => !hide.has(t.id));
+  return tags.length === chat.tags.length ? chat : { ...chat, tags };
+}
+
+/**
+ * 115: middleware das rotas /api/chats: toda resposta que traz conversa(s) (lista, { chat }, a própria conversa)
+ * sai sem as etiquetas de outras equipes, para a pessoa logada (req.user, definido pelo auth da rota).
+ */
+export function etiquetasDoCartao(req, res, next) {
+  const json = res.json.bind(res);
+  const one = (c) => (c && typeof c === 'object' && typeof c.id === 'string' && Array.isArray(c.tags) ? cartaoPara(req.user, c) : c);
+  res.json = (body) => {
+    try {
+      if (req.user && body && typeof body === 'object') {
+        if (Array.isArray(body)) body = body.map(one);
+        else if (body.chat) body = { ...body, chat: one(body.chat) };
+        else body = one(body);
+      }
+    } catch { /* nunca derruba a resposta por causa do filtro */ }
+    return json(body);
+  };
+  next();
+}
+
 /** Marca as etiquetas visíveis da conversa; as de outras equipes que ela já tinha ficam. */
 export function setChatTags(user, chatId, ids) {
   const visiveis = new Set(tagsVisiveis(user).map((t) => t.id));

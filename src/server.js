@@ -364,6 +364,7 @@ app.get('/api/chats', auth, (req, res) => {
 });
 
 // Modo privado: bloqueia abrir/mexer em conversa de outra pessoa (exceto pedir acesso)
+app.use('/api/chats', atdc.etiquetasDoCartao); // 115: cartão da conversa sem as etiquetas de outras equipes
 app.use('/api/chats/:id', (req, res, next) => {
   if (req.params.id === 'new' || req.path === '/request') return next();
   const user = userFromCookie(req.headers.cookie);
@@ -1682,7 +1683,7 @@ io.on('connection', (socket) => {
 // Cada um recebe em tempo real só o que pode ver (modo privado)
 bus.on('message', (data) => {
   for (const s of io.sockets.sockets.values()) {
-    if (privacy.canSee(s.data.user, data.chat)) s.emit('message', data);
+    if (privacy.canSee(s.data.user, data.chat)) s.emit('message', { ...data, chat: atdc.cartaoPara(s.data.user, data.chat) }); // 115
     else s.emit('chat', privacy.lockedView(data.chat));
   }
 });
@@ -1702,7 +1703,7 @@ bus.on('reaction', (data) => {
   for (const s of io.sockets.sockets.values()) if (privacy.canSee(s.data.user, chat)) s.emit('reaction', data);
 });
 bus.on('chat', (chat) => {
-  for (const s of io.sockets.sockets.values()) s.emit('chat', privacy.viewFor(s.data.user, chat));
+  for (const s of io.sockets.sockets.values()) s.emit('chat', atdc.cartaoPara(s.data.user, privacy.viewFor(s.data.user, chat))); // 115
 });
 bus.on('chat-request', ({ request, recipients }) => {
   for (const s of io.sockets.sockets.values()) if (recipients.includes(s.data.user.id)) s.emit('chat-request', request);
