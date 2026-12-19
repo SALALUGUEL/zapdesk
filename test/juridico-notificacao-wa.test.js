@@ -189,3 +189,25 @@ test('falhas: desconectado, número sem WhatsApp, erro no envio (continua aprova
   db.prepare("UPDATE fin_entries SET status = 'pago' WHERE company_id = 1 AND doc = (SELECT doc FROM legal_notices WHERE id = ?)").run(n2.id);
   await assert.rejects(jw.sendNoticeWhatsapp(1, gestor, n2.id, { phone: '65999887766', confirmo: '1' }), { code: 'DEBITO_MUDOU' });
 });
+
+// 116 (auditoria de segurança): o WhatsApp do sistema é da empresa principal. Notificação de outra empresa não sai
+// pelo número da principal nem entra no histórico de conversas dela.
+test('outra empresa: não envia notificação pelo WhatsApp da principal (403) e a tela não oferece o envio', async () => {
+  const gestor2 = U(7, 'agent', 2, '["juridico.ver","juridico.gerenciar","financeiro.ver"]');
+  db.prepare("INSERT OR IGNORE INTO users (id, name, username, password_hash, role, company_id) VALUES (7, 'U7', 'uw7', 'x', 'agent', 2)").run();
+  const tpl2 = jur.saveTemplate(2, gestor2, null, { name: 'Notificação da outra', category: 'notificacao', body: MODELO });
+  const doc = cpf(100000000 + (++seq));
+  db.prepare(`INSERT INTO fin_entries (company_id, audience, doc, name, description, amount_cents, due_date, status, visible, source, created_at, updated_at)
+    VALUES (2, 'cliente', ?, 'Cliente da Outra', 'Locação', 15000, ?, 'aberto', 0, 'manual', 0, 0)`).run(doc, addDays(today(), -40));
+  const n = jg.createNotice(2, gestor2, { doc, template_id: tpl2.id, pay_by: addDays(today(), 10) });
+  jg.approveNotice(2, gestor2, n.id, { confirmo: '1' });
+  fake.connected = true; fake.falhar = null; fake.semWa = false;
+  const antes = fake.enviados.length;
+  await assert.rejects(jw.sendNoticeWhatsapp(2, gestor2, n.id, { phone: '65999887766', confirmo: '1' }), { code: 'WHATSAPP_DA_EMPRESA_PRINCIPAL', status: 403 });
+  assert.equal(fake.enviados.length, antes, 'nada foi enviado');
+  assert.equal(db.prepare('SELECT COUNT(*) FROM legal_notice_sends WHERE company_id = 2').pluck().get(), 0);
+  const info = jw.whatsappInfo(2, gestor2, n.id);
+  assert.equal(info.can_send, false);
+  assert.equal(info.connected, false);
+  assert.ok(info.aviso);
+});

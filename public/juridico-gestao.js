@@ -205,7 +205,7 @@
     try { w = await api(`/api/juridico/notificacoes/${id}/whatsapp`); } catch (err) { return fail(err); }
     const ST = { enviando: '⏳ enviando', enviado: '✅ enviado', falhou: '❌ falhou' };
     el('jgNForm').innerHTML = `<form class="pt-new" id="jgWa"><h4>📲 ${esc(w.code)} por WhatsApp — ${esc(w.name || '')} (${esc(w.doc_fmt)})</h4>
-      <p class="muted small-note">Vai o PDF gerado no servidor (<a href="/api/juridico/notificacoes/${id}/pdf?view=1" target="_blank" rel="noopener">conferir</a>), com o código NOT e o SHA-256 do texto. Confira o número com o cliente: o envio é seu, não do sistema. ${w.connected ? '' : '<b class="error">WhatsApp do ZapDesk desconectado.</b>'}</p>
+      <p class="muted small-note">Vai o PDF gerado no servidor (<a href="/api/juridico/notificacoes/${id}/pdf?view=1" target="_blank" rel="noopener">conferir</a>), com o código NOT e o SHA-256 do texto. Confira o número com o cliente: o envio é seu, não do sistema. ${w.aviso ? `<b class="error">${esc(w.aviso)}</b>` : w.connected ? '' : '<b class="error">WhatsApp do ZapDesk desconectado.</b>'}</p>
       ${w.can_send ? `<div class="rep-filters"><label>WhatsApp do notificado <input name="phone" value="${esc(w.phone_suggested || '')}" placeholder="DDD + número" required /></label>
         <label><input type="checkbox" name="confirmo" value="1" required /> Conferi o número e autorizo o envio</label>
         <button class="btn primary">Enviar agora</button></div>` : ''}

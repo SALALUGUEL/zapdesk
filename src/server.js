@@ -1054,13 +1054,13 @@ atd.setAtendimentoDeps({
 atd.startAtendimento();
 startWebhooks();
 /** Manda um arquivo (boleto, nota) no WhatsApp e registra na conversa. */
-const sendFileWa = (author) => async (jid, buffer, mime, name) => {
+const sendFileWa = (author) => async (jid, buffer, mime, name, opts = {}) => { // 116: opts.semHistorico (relatório do BI) não grava na conversa
   const ext = mime === 'application/pdf' ? 'pdf' : mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
   const file = `financeiro-${crypto.randomBytes(8).toString('hex')}.${ext}`;
   fs.writeFileSync(path.join(DATA_DIR, 'media', file), buffer);
   const sent = await wa.sendMedia(jid, { file, mime, name: name || file });
   const type = mime === 'application/pdf' ? 'document' : 'image';
-  if (getChat(jid)) recordMessage({ chatId: jid, incoming: false, message: { id: sent.key.id, from_me: 1, type, body: '', media_file: file, media_name: name || file, author, ts: Math.floor(Date.now() / 1000) } });
+  if (!opts?.semHistorico && getChat(jid)) recordMessage({ chatId: jid, incoming: false, message: { id: sent.key.id, from_me: 1, type, body: '', media_file: file, media_name: name || file, author, ts: Math.floor(Date.now() / 1000) } });
 };
 app.use('/api/financeiro', financeiroRouter({
   auth,
@@ -1123,9 +1123,9 @@ avisos.setSender({
   check: (phone) => wa.checkNumber(phone),
   // quem mandou SAIR nos disparos não recebe (com ou sem o 9 da frente)
   optedOut: (jid) => { const [a, b] = phoneVariants(jid.split('@')[0]); return !!db.prepare('SELECT 1 FROM broadcast_optout WHERE chat_id IN (?, ?)').get(`${a}@s.whatsapp.net`, `${b}@s.whatsapp.net`); },
-  send: async (jid, text) => {
+  send: async (jid, text, opts = {}) => { // 116: opts.semHistorico (relatório do BI) não grava na conversa
     const sent = await wa.sendText(jid, text);
-    if (getChat(jid)) recordMessage({ chatId: jid, incoming: false, message: { id: sent.key.id, from_me: 1, type: 'text', body: text, author: 'Aviso automático', ts: Math.floor(Date.now() / 1000) } });
+    if (!opts?.semHistorico && getChat(jid)) recordMessage({ chatId: jid, incoming: false, message: { id: sent.key.id, from_me: 1, type: 'text', body: text, author: 'Aviso automático', ts: Math.floor(Date.now() / 1000) } });
   },
   sendFile: sendFileWa('Aviso automático'),
 });

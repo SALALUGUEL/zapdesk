@@ -53,6 +53,11 @@ let wa = null;
 /** Servidor (e testes): { connected(), check(phone) → jid|null, sendPdf(jid, buffer, fileName, caption) → { id } }. */
 export function setNoticeWhatsapp(x) { wa = x || null; }
 
+// 116 (auditoria de segurança): o WhatsApp do sistema é o da empresa principal (ATD_COMPANY de src/core/empresa-ativa.js;
+// não importado aqui para não mudar a ordem das migrações). Notificação de outra empresa não sai pelo número da
+// principal nem entra no histórico de conversas dela (vazaria dados do licenciado para o atendimento da matriz).
+const WA_COMPANY = 1;
+const waDaEmpresa = (cid) => Number(cid) === WA_COMPANY;
 const DIR = path.join(DATA_DIR, 'juridico');
 const now = () => Math.floor(Date.now() / 1000);
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
@@ -123,7 +128,8 @@ export function whatsappInfo(cid, actor, id) {
     || db.prepare('SELECT phone FROM customers WHERE company_id = ? AND doc = ? AND anonymized_at IS NULL').get(cid, x.doc) || {};
   return {
     notice_id: x.id, code: noticeCode(x.number), status: x.status, name: x.name, doc_fmt: fmtDoc(x.doc),
-    phone_suggested: cu.phone || null, connected: !!(wa && wa.connected()), can_send: can(actor, 'juridico.gerenciar') && x.status === 'aprovada',
+    phone_suggested: cu.phone || null, connected: waDaEmpresa(cid) && !!(wa && wa.connected()), can_send: waDaEmpresa(cid) && can(actor, 'juridico.gerenciar') && x.status === 'aprovada',
+    ...(waDaEmpresa(cid) ? {} : { aviso: 'O WhatsApp do sistema é da empresa principal: envie esta notificação por outro meio (PDF).' }),
     sends: db.prepare('SELECT * FROM legal_notice_sends WHERE company_id = ? AND notice_id = ? ORDER BY id DESC').all(cid, x.id).map(sendShape),
   };
 }
@@ -132,6 +138,7 @@ export function whatsappInfo(cid, actor, id) {
 export async function sendNoticeWhatsapp(cid, actor, id, b = {}) {
   const u = manager(actor);
   const x = noticeRow(cid, id);
+  if (!waDaEmpresa(cid)) throw fail('WHATSAPP_DA_EMPRESA_PRINCIPAL', 'O WhatsApp do sistema é da empresa principal: esta empresa não envia notificação por ele (use o PDF)', 403);
   if (x.status !== 'aprovada') throw fail('NAO_APROVADA', x.status === 'rascunho' ? 'A notificação precisa ser aprovada por uma pessoa antes do envio' : 'Esta notificação não está pronta para envio', 409);
   if (!truthy(b.confirmo)) throw fail('CONFIRMAR', 'Confirme que confere o número e autoriza o envio desta notificação por WhatsApp (a decisão é sua)');
   if (sha(x.html) !== x.sha256) throw fail('TEXTO_ALTERADO', 'O texto não confere com o código SHA-256: gere outra notificação', 409);
