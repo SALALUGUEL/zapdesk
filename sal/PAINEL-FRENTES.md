@@ -39,6 +39,7 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | SAL SECURITY (rodada 2) | 105 | concluída e integrada (19/12): senha atual, tempo real derrubado, usuários isolados por empresa (corrigiu 2 falhas de isolamento), portabilidade e comunicação LGPD |
 | SAL CORE multiempresa (rodada 2) | 111 | em execução: troca de empresa ativa, usuários do licenciado na própria empresa |
 | Atendimento + Jurídico + RH (rodada 3) | 112 | em execução: horário por canal, etiquetas por equipe, notificação por WhatsApp com PDF, ASO de mudança de função |
+| SAL BI + ACCOUNTING (rodada 3) | 113 | em execução: faturamento/clientes por unidade, depreciação por unidade, anexo no WhatsApp agendado |
 
 ## Publicações
 
@@ -50,3 +51,4 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | 18/12/2026 23h53 (no ar ~00h04) | 9a2f88b | FLEET r2 101, SECURITY r2 105 |
 | 19/12/2026 00h05 | 200be0f | celular: todos os módulos em tela cheia no botão "Módulos" da barra de baixo; CONNECT eventos + DOCS/BI r2 106; PEOPLE r2 104 |
 | 19/12/2026 00h20 | 8068d5c | FINANCE r2 103, ligações entre módulos r2 107 |
+| 19/12/2026 00h50 | 5d06af4 | BI + CORE r2 108 (horas úteis, BI/DRE por unidade, presença por empresa) |
