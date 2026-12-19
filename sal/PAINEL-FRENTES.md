@@ -72,3 +72,4 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | 19/12/2026 01h02 | cc2e781 | migração M25 118 (importador), Comercial/Financeiro/Portais r4 119 (site: portal.js?v=20261219c — dono roda o comando "arquivos") |
 | 19/12/2026 01h18 | f828f1f | teste ponta a ponta 120 (5 correções), últimas sobras 121 (ajuda por módulo em /ajuda.html) |
 | 19/12/2026 01h21 | 4b5085e | QA visual 117 (celular em tela cheia, nada estoura a largura, cores da marca) |
+| 19/12/2026 01h38 | b15325d | correções do e2e 122 (fatura paga pela baixa no Financeiro, despesa da equipe na governança, compra do carro fora da rentabilidade, 404) |
