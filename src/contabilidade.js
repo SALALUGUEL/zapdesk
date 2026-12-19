@@ -858,7 +858,7 @@ export function listMappings(cid, actor) {
   const fins = new Map();
   for (const aud of ['cliente', 'fornecedor']) for (const s of ['manual']) fins.set(`fin:${aud}:${s}`, [aud, s]);
   for (const [k, v] of Object.entries(SUGGESTED_MAP)) if (k.startsWith('fin:') && v) { const [, aud, s] = k.split(':'); fins.set(k, [aud, s]); }
-  for (const r of seen) if (/^[a-z_]{1,20}$/.test(r.source)) fins.set(`fin:${r.audience}:${r.source}`, [r.audience, r.source]);
+  for (const r of seen) if (/^[a-z_]{1,20}$/.test(r.source) && !AGREEMENT_SOURCES.has(r.source)) fins.set(`fin:${r.audience}:${r.source}`, [r.audience, r.source]);
   const finRules = [...fins.entries()].map(([key, [aud, s]]) => ({ key, label: `${aud === 'cliente' ? 'A receber' : 'A pagar'} · origem ${FIN_SOURCES[s] || s}`, ...acc(key) }));
   return { fixed, categories: cats, banks, fin: finRules };
 }

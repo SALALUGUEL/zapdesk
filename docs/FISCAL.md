@@ -90,9 +90,23 @@ Cada tabela tem **"vale a partir de"** (`valid_from`). A apuração usa a versã
 
 📅 **Obrigações**: lista configurável por regime (Simples, Presumido, Real, MEI ou todos) com tributo ligado (opcional), periodicidade (mensal, trimestral, anual), dia do vencimento (ou último dia útil), meses depois do período, mês do vencimento anual e regra de dia não útil (antecipa / adia / não ajusta). **Só fins de semana** são considerados — feriados não. Obrigação sem prazo aparece como **"a definir com o contador"** e não gera alerta. O calendário mostra os próximos 60 dias para cada CNPJ ativo, conforme o regime de hoje; quando há guia paga registrada para o tributo e a competência, aparece "Guia paga registrada". **Nada é transmitido.**
 
+**Responsável, cumprida e avisos** (migração `097_fiscal_obrigacoes`):
+- Cada obrigação pode ter um **responsável** (pessoa com acesso ao Fiscal) e **quantos dias antes avisar** (0–60; padrão 5).
+- O calendário mostra também as **atrasadas** (até 45 dias) e a coluna Responsável. **✅ Cumprida** (data e protocolo/recibo opcionais) tira a competência dos avisos e aparece como "Cumprida"; pode marcar quem tem `fiscal.gerenciar` ou o próprio responsável. **Desfazer** só com `fiscal.gerenciar` e motivo (fica guardado no histórico "Cumpridas").
+- **Avisos** (verificação a cada hora no servidor): push ao responsável quando faltam N dias e quando atrasa — **uma vez por competência e tipo** (`fiscal_alerts_sent`). Só para quem ainda tem `fiscal.ver`. Retenções a recolher entram no mesmo calendário e aviso.
+
+## Retenções na fonte (serviços tomados)
+
+✂️ **Retenções** (migração `097_fiscal_retencoes`, `src/fiscal-retencoes.js`): quando a empresa **toma** um serviço (contabilidade, manutenção, vigilância etc.), pode ter de reter IRRF, CSRF, PIS, COFINS, CSLL, INSS ou ISS da nota e recolher a guia.
+- **Regras** cadastradas **pela empresa com o contador**: tributo, alíquota, base mínima, valor mínimo do retido (dispensa), competência pela **emissão** ou pelo **pagamento**, vencimento (dia ou último dia útil, meses depois, dia não útil), códigos de serviço a que se aplica, referência legal e responsável. **Nenhuma alíquota vem pronta** (as regras dependem do serviço, do prestador, do município e do regime — a confirmar). Regra incompleta não calcula; regra nova ou alterada fica "a conferir com o contador" até alguém marcar ✅.
+- **Nota de serviço tomado**: tomador (CNPJ do grupo), prestador, número/série, emissão, pagamento, código do serviço, bruto e deduções. 🔎 Calcular mostra as regras sugeridas (por código; regra sem código é sempre sugerida), base, alíquota, valor, competência e vencimento; a pessoa **escolhe** as regras e pode **ajustar** um valor com justificativa. Nota repetida (mesmo prestador, número e série) é recusada. Ligação opcional a um pagamento do Financeiro (contas a pagar).
+- **Retido a recolher**: por CNPJ, tributo e competência, comparado com as **guias pagas** registradas na aba 💳 Guias com o tributo "… retido (serviços tomados)": aguardando pagamento, a recolher, vencida, parcial, recolhida.
+- **CSV** das notas e retenções para o escritório (também entra no lote mensal da Contabilidade).
+- Nada é emitido nem transmitido (sem EFD-Reinf/DCTFWeb/DARF). O Lion não cadastra nem registra nada.
+
 ## Painel
 
-Cartão **Fiscal (estimativa)**: apurações em rascunho a conferir, obrigações vencendo em 7 dias (e a próxima), tabelas a conferir com o contador e o status da NFS-e (bloqueado — P-11). Só aparece para quem já carregou tabelas/obrigações ou salvou apuração.
+Cartão **Fiscal (estimativa)**: apurações em rascunho a conferir, obrigações vencendo em 7 dias (e a próxima), obrigações atrasadas, retenções vencidas/a recolher, tabelas a conferir com o contador e o status da NFS-e (bloqueado — P-11). Só aparece para quem já carregou tabelas/obrigações ou salvou apuração.
 
 ## Permissões
 
@@ -105,7 +119,11 @@ As duas são **só de pessoas** (`HUMAN_ONLY`): o Lion não tem acesso. Ligadas 
 
 ## API (`/api/fiscal`)
 
-`GET /meta`, `GET /resumo`, `POST /referencia`, `GET|PUT /tipos-receita`, `GET|POST /tabelas`, `POST /tabelas/:id/conferir`, `GET|PUT /empresas/:id/config`, `GET|POST /receita-historica`, `GET /apuracao?entity_id&period_type&period` (prévia), `GET|POST /apuracoes`, `GET /apuracoes/:id`, `POST /apuracoes/:id/conferir`, `GET /itens?entity_id&period`, `POST /itens/classificar`, `GET|POST /guias` (multipart com `file`), `POST /guias/:id/anular`, `GET /guias/:id/arquivo`, `GET /diferencas`, `GET|POST /obrigacoes`, `GET /calendario?days`, `GET /reforma?entity_id&ano&cbs&ibs`.
+`GET /meta`, `GET /resumo`, `POST /referencia`, `GET|PUT /tipos-receita`, `GET|POST /tabelas`, `POST /tabelas/:id/conferir`, `GET|PUT /empresas/:id/config`, `GET|POST /receita-historica`, `GET /apuracao?entity_id&period_type&period` (prévia), `GET|POST /apuracoes`, `GET /apuracoes/:id`, `POST /apuracoes/:id/conferir`, `GET /itens?entity_id&period`, `POST /itens/classificar`, `GET|POST /guias` (multipart com `file`), `POST /guias/:id/anular`, `GET /guias/:id/arquivo`, `GET /diferencas`, `GET|POST /obrigacoes`, `GET /calendario?days&atrasadas`, `GET /reforma?entity_id&ano&cbs&ibs`, `POST /obrigacoes/cumprir` (`{obligation_id, entity_id, competence, done_date, protocol, note}`), `GET /obrigacoes/cumpridas`, `POST /obrigacoes/cumpridas/:id/desfazer` (`{reason}`).
+
+Retenções (`/api/fiscal/retencoes`): `GET /meta`, `GET|POST /regras`, `POST /regras/:id/conferir`, `POST /notas/previa`, `GET|POST /notas`, `GET /notas/exportar.csv`, `GET /notas/:id`, `POST /notas/:id/pagamento`, `POST /notas/:id/cancelar`, `GET /a-recolher`.
+
+Tabelas novas (só adicionam): `fiscal_obligation_done`, `fiscal_alerts_sent`, colunas `responsible_user_id`/`alert_days` em `fiscal_obligations`; `fiscal_wh_rules`, `fiscal_service_notes`, `fiscal_service_note_wh`. Tributos novos para guias: `*_ret` (retidos de serviços tomados).
 
 ## O que o contador precisa confirmar (P-11 / P-18)
 
@@ -115,3 +133,4 @@ As duas são **só de pessoas** (`HUMAN_ONLY`): o Lion não tem acesso. Ligadas 
 4. **Tipos de receita**: o que compõe a receita bruta (venda de seminovos, reembolsos, multas repassadas, outras receitas) e o anexo de cada um.
 5. **Base da receita** (competência ou caixa) de cada CNPJ e o início de atividade, se recente; receita bruta dos meses anteriores ao sistema (para o RBT12).
 6. **Calendário de obrigações**: prazos do ISS municipal, EFD-Contribuições, DCTFWeb/EFD-Reinf, ECF e a opção do Lucro Real (trimestral ou estimativa mensal).
+7. **Retenções em serviços tomados**: quais tributos reter por tipo de serviço/prestador, alíquotas, mínimos, competência e prazo de cada guia (e o ISS de cada município).

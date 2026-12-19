@@ -291,21 +291,24 @@
       <h3>🔒 Bloqueio do mês</h3>
       <p class="muted small-note">Mês fechado não aceita lançar, estornar nem gerar rascunho com data nele. Antes de fechar, lance ou descarte os rascunhos do mês. Reabrir: só o administrador, com motivo (fica registrado).</p>
       <div id="ctbFOut"></div>
-      <h3>📤 Exportação ao contador</h3>
-      <p>Lançamentos <b>lançados</b> do período (uma linha por partida: data, lançamento, CNPJ, conta, código do contador, débito, crédito, histórico, documento, origem) e o plano de contas. Layout genérico (docs/CONTABILIDADE.md); o layout do sistema do contador ainda precisa ser confirmado.</p>
+      <h3>📦 Lote mensal ao escritório de contabilidade</h3>
+      <p>Um <b>.zip</b> por CNPJ e mês com os lançamentos <b>lançados</b> (CSV e Excel), o plano de contas, o balancete, a DRE, as retenções das notas de serviços tomados (se houver) e um LEIA-ME com os totais e o código de conferência (SHA-256) de cada arquivo. O lote fica registrado: dá para baixar igual de novo e marcar quando foi enviado. Layout genérico (docs/CONTABILIDADE.md); o layout do sistema do escritório ainda precisa ser confirmado (P-18). <b>O sistema não envia nada</b>: você baixa e envia.</p>
+      <div id="ctbLoteOut"></div>
+      <details><summary>📤 Arquivos avulsos (qualquer período)</summary>
+      <p>Lançamentos <b>lançados</b> do período (uma linha por partida: data, lançamento, CNPJ, conta, código do contador, débito, crédito, histórico, documento, origem) e o plano de contas.</p>
       <div class="rep-filters">
         <label>De <input type="date" id="ctbXF" value="${prev}-01" /></label>
         <label>Até <input type="date" id="ctbXT" value="" /></label>
         <span id="ctbXL"></span>
-      </div>${NOTE}`;
+      </div></details>${NOTE}`;
     const links = () => {
       const p = { entity_id: $('#ctbFE').value, from: $('#ctbXF').value, to: $('#ctbXT').value };
       $('#ctbXL').innerHTML = `<a class="btn" href="/api/contabil/exportar/lancamentos.csv?${qs(p)}">⬇️ Lançamentos (CSV)</a> <a class="btn" href="/api/contabil/exportar/lancamentos.xlsx?${qs(p)}">⬇️ Lançamentos (Excel)</a> <a class="btn" href="/api/contabil/contas/exportar.csv">⬇️ Plano de contas (CSV)</a>`;
     };
-    $('#ctbFE').onchange = () => { loadClose(); links(); loadFechamento(); };
+    $('#ctbFE').onchange = () => { loadClose(); links(); loadFechamento(); loadLotes(); };
     ['#ctbXF', '#ctbXT'].forEach((s) => { $(s).onchange = links; });
-    $('#ctbFM').onchange = () => { const v = $('#ctbFM').value; if (v) { $('#ctbXF').value = `${v}-01`; const [y, mo] = v.split('-').map(Number); $('#ctbXT').value = new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10); links(); } };
-    links(); loadClose(); loadFechamento();
+    $('#ctbFM').onchange = () => { const v = $('#ctbFM').value; if (v) { $('#ctbXF').value = `${v}-01`; const [y, mo] = v.split('-').map(Number); $('#ctbXT').value = new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10); links(); loadLotes(); } };
+    links(); loadClose(); loadFechamento(); loadLotes();
   }
   async function loadClose() {
     try {
@@ -347,17 +350,30 @@
 
         <h4>🚗 Depreciação</h4>
         <p>Bens não veiculares (móveis, equipamentos, informática): no módulo <button type="button" class="btn small" data-cfm="patrimonio">🏷️ Patrimônio › Depreciação</button>, que gera o rascunho mensal por CNPJ.</p>
-        ${r.vehicles.ready ? `<p>Veículos da frota: ${r.vehicles.com_dados} de ${r.vehicles.total} com valor e data de compra (Frota › carro › Rentabilidade)${r.vehicles.vendidos ? ` · ${r.vehicles.vendidos} vendido(s): a Frota não guarda a data da venda, então eles ficam pendentes` : ''}. O CNPJ do carro vem da unidade dele (senão, o CNPJ padrão).</p>
+        ${r.vehicles.ready ? `<p>Veículos da frota: ${r.vehicles.com_dados} de ${r.vehicles.total} com valor e data de compra (Frota › carro › Rentabilidade)${r.vehicles.com_venda ? ` · ${r.vehicles.com_venda} vendido(s)/baixado(s) com data: a depreciação para na data da venda (o mês da venda é proporcional aos dias)` : ''}${r.vehicles.vendidos_sem_data ? ` · ⚠️ ${r.vehicles.vendidos_sem_data} marcado(s) como vendido sem a data da venda (registre em Frota › carro › Venda/baixa)` : ''}. O CNPJ do carro vem da unidade dele (senão, o CNPJ padrão).</p>
         <form id="ctbVeicForm" class="rep-filters" novalidate>
           <label>Despesa/custo de depreciação <select name="veic_expense_account_id" ${P ? '' : 'disabled'}>${accOpts(s.veic_expense_account_id, '— escolha —')}</select></label>
           <label>Depreciação acumulada <select name="veic_accum_account_id" ${P ? '' : 'disabled'}>${accOpts(s.veic_accum_account_id, '— escolha —')}</select></label>
           <label>Vida útil (meses) <input name="veic_life_months" inputmode="numeric" style="width:80px" value="${s.veic_life_months ?? ''}" placeholder="informe" ${P ? '' : 'disabled'} /></label>
+          <label title="Método linear: 20% ao ano = 60 meses. Se preencher a taxa, a vida útil é calculada por ela.">ou taxa anual (%) <input name="veic_rate_pct" inputmode="decimal" style="width:70px" value="" placeholder="${esc(s.veic_rate_pct ?? 'informe')}" ${P ? '' : 'disabled'} /></label>
           <label>Residual (% da compra) <input name="veic_residual_pct" inputmode="decimal" style="width:80px" value="${esc(s.veic_residual_pct ?? '')}" placeholder="informe" ${P ? '' : 'disabled'} /></label>
           <label>Começa <select name="veic_start" ${P ? '' : 'disabled'}>${opt(r.vehicle_start, s.veic_start, '— escolha —')}</select></label>
           ${P ? '<button class="btn small">💾 Salvar ajustes</button> <button type="button" class="btn small" data-cfm="veic-previa">🔎 Prévia do mês</button>' : ''}
         </form>
         <p class="muted small-note">Vida útil, residual e início: a empresa informa e confere com o contador (P-18). Nenhum prazo ou taxa fiscal vem pré-preenchido.</p>
-        <div id="ctbVeicOut"></div>` : '<p class="muted">A frota ainda não tem valor e data de compra dos carros; a depreciação dos veículos fica para depois.</p>'}
+        <div id="ctbVeicOut"></div>
+        <h4>🏷️ Baixa dos carros vendidos/baixados</h4>
+        <p class="muted small-note">Com a data e o valor da venda registrados na Frota, o sistema propõe o rascunho da baixa: tira o custo do carro do imobilizado e a depreciação acumulada até a venda; a diferença vai para o custo dos veículos vendidos (o valor da venda entra como receita pelo Financeiro/caixa) <b>ou</b> para ganho/perda de capital — o modo é escolha da empresa com o contador (P-18). Gere antes a depreciação do mês da venda.</p>
+        <form id="ctbBaixaForm" class="rep-filters" novalidate>
+          <label>Imobilizado — veículos <select name="veic_asset_account_id" ${P ? '' : 'disabled'}>${accOpts(s.veic_asset_account_id, '— escolha —')}</select></label>
+          <label>Modo da baixa <select name="veic_baixa_modo" ${P ? '' : 'disabled'}>${opt(r.disposal_modes || {}, s.veic_baixa_modo, '— escolha —')}</select></label>
+          <label>Custo dos veículos vendidos (modo custo) <select name="veic_cost_sold_account_id" ${P ? '' : 'disabled'}>${accOpts(s.veic_cost_sold_account_id, '— escolha —')}</select></label>
+          <label>Contrapartida da venda (modo ganho/perda) <select name="veic_sale_account_id" ${P ? '' : 'disabled'}>${accOpts(s.veic_sale_account_id, '— escolha —')}</select></label>
+          <label>Ganho na venda <select name="veic_gain_account_id" ${P ? '' : 'disabled'}>${accOpts(s.veic_gain_account_id, '— escolha —')}</select></label>
+          <label>Perda na venda/baixa <select name="veic_loss_account_id" ${P ? '' : 'disabled'}>${accOpts(s.veic_loss_account_id, '— escolha —')}</select></label>
+          ${P ? '<button class="btn small">💾 Salvar</button> <button type="button" class="btn small" data-cfm="baixa-previa">🔎 Prévia das baixas</button>' : ''}
+        </form>
+        <div id="ctbBaixaOut"></div>` : '<p class="muted">A frota ainda não tem valor e data de compra dos carros; a depreciação dos veículos fica para depois.</p>'}
 
         <h4>🧮 Provisões do mês</h4>
         ${models}
@@ -430,6 +446,71 @@
       if (!dry) { refreshBadge(); loadFechamentoKeep('ctbVeicOut'); }
     } catch (err) { fail(err); }
   }
+  async function baixaRun(dry) {
+    try {
+      const r = await api('/api/contabil/fechamento/baixa-veiculos/gerar', { method: 'POST', body: { entity_id: fmEnt(), dry: dry ? '1' : '' } });
+      const it = (x) => `<tr><td><b>${esc(x.plate)}</b><br><small>${esc(x.description || '')}</small></td><td>${brDate(x.sale_date)}<br><small>${x.sale_cents == null ? 'sem valor' : brl(x.sale_cents)}</small></td>
+        <td><small>custo ${brl(x.cost_cents)}<br>depreciação ${brl(x.accum_cents)}<br>valor contábil ${brl(x.book_cents)}</small></td><td><b>${x.result_cents >= 0 ? 'ganho' : 'perda'} ${brl(Math.abs(x.result_cents))}</b></td>
+        <td><small>${linesTxt(x.lines)}</small>${x.warnings?.length ? `<br><small>⚠️ ${x.warnings.map(esc).join('<br>⚠️ ')}</small>` : ''}</td></tr>`;
+      el('ctbBaixaOut').innerHTML = `<div class="pt-new">
+        ${r.missing.length ? `<p>⚠️ Falta nos ajustes: ${esc(r.missing.join(', '))}.</p>` : `<b>${dry ? `Prévia: ${r.items.length} baixa(s) a gerar (um rascunho por carro, na data da venda).` : `✅ ${r.created} rascunho(s) criado(s). Revise e lance na aba 📝 Lançamentos.`}</b>`}
+        ${r.already ? ` ${r.already} carro(s) já têm a baixa gerada.` : ''}
+        ${r.items.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Carro</th><th>Venda</th><th>Valores</th><th>Resultado</th><th>Partidas</th></tr>${r.items.map(it).join('')}</table></div>` : ''}
+        ${r.divergences.length ? `<p><b>⚠️ Divergências</b></p><ul>${r.divergences.map((d) => `<li>${esc(d.plate)} — ${esc(d.reason)} (<button type="button" class="link" data-ctb-entry-open="${d.entry_id}">${esc(d.code)}</button>): ${esc(d.action)}</li>`).join('')}</ul>` : ''}
+        ${r.pending.length ? `<details><summary>⏸️ Pendentes (${r.pending.length})</summary><ul>${r.pending.map((p) => `<li>${esc(p.plate)}: ${esc(p.reason)}</li>`).join('')}</ul></details>` : ''}
+        ${dry && r.items.length && !r.missing.length ? '<p class="row"><button type="button" class="btn primary" data-cfm="baixa-gerar">✅ Confirmar e gerar os rascunhos</button></p>' : ''}
+        <p class="muted small-note">${esc(r.note)}</p></div>`;
+      if (!dry) { refreshBadge(); loadFechamentoKeep('ctbBaixaOut'); }
+    } catch (err) { fail(err); }
+  }
+  // ======================================================== LOTE MENSAL AO ESCRITÓRIO
+  async function loadLotes() {
+    const box = el('ctbLoteOut'); if (!box) return;
+    const period = fmMonth(); const ent = fmEnt();
+    if (!ent) { box.innerHTML = '<p class="muted">Escolha o CNPJ.</p>'; return; }
+    try {
+      const [m, c] = await Promise.all([api('/api/contabil/lotes/meta'), api(`/api/contabil/lotes/conferir?${qs({ entity_id: ent, period })}`)]);
+      cx.lotes = { meta: m, check: c };
+      const S = m.can_send;
+      const fmt = (u) => (u ? new Date(u * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba' }) : '');
+      box.innerHTML = `
+        <form id="ctbOfficeForm" class="rep-filters" novalidate>
+          <label>Escritório de contabilidade <input name="office" maxlength="120" value="${esc(m.office || '')}" placeholder="ex.: Agilize" ${S ? '' : 'disabled'} /></label>
+          ${S ? '<button class="btn small">💾 Salvar</button>' : ''}
+        </form>
+        <p><b>${esc(c.entity.name)} · ${brM(period)}</b> — ${c.readiness.lancados} lançamento(s) lançado(s)${c.readiness.fechado ? ' · 🔒 mês fechado' : ''}</p>
+        ${c.warnings.length ? `<ul>${c.warnings.map((w) => `<li>⚠️ ${esc(w)}</li>`).join('')}</ul><p class="muted small-note">Com avisos, o lote sai marcado <b>PROVISÓRIO</b>. O ideal é resolver e fechar o mês antes.</p>` : '<p>✅ Mês pronto para enviar.</p>'}
+        ${S ? '<p class="row"><button type="button" class="btn primary" data-ctb-lote="gerar">📦 Gerar o lote do mês</button></p>' : ''}
+        ${c.batches.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Versão</th><th>Gerado</th><th>Partidas</th><th>Débitos = créditos</th><th>Situação</th><th></th></tr>${c.batches.map((b) => `
+          <tr class="${b.status === 'substituido' ? 'inactive' : ''}"><td><b>v${b.version}</b>${b.provisional ? ' <small>(provisório)</small>' : ''}${b.reason ? `<br><small class="muted">${esc(b.reason)}</small>` : ''}</td>
+          <td><small>${fmt(b.created_at)}<br>${esc(b.created_by_name || '')}</small></td><td>${b.lines}</td><td>${brl(b.debit_cents)}${b.debit_cents === b.credit_cents ? ' ✅' : ' ⚠️'}</td>
+          <td>${esc(b.status_label)}${b.status === 'enviado' ? `<br><small>${brDate(b.sent_date)} · ${esc(b.sent_via_label || '')} · ${esc(b.sent_by_name || '')}${b.sent_note ? ` — ${esc(b.sent_note)}` : ''}</small>` : ''}</td>
+          <td><a class="btn small" href="/api/contabil/lotes/${b.id}/arquivo.zip">⬇️ Baixar</a>${S && b.status === 'gerado' ? ` <button type="button" class="btn small" data-ctb-lote-enviado="${b.id}">📨 Marcar enviado</button>` : ''}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhum lote gerado para este mês.</p>'}
+        <p class="muted small-note">${esc(c.note)}</p>`;
+    } catch (err) { box.innerHTML = `<p>${esc(err.message)}</p>`; }
+  }
+  async function gerarLote(extra = {}) {
+    const body = { entity_id: fmEnt(), period: fmMonth(), ...extra };
+    try {
+      const r = await api('/api/contabil/lotes', { method: 'POST', body });
+      toast(r.unchanged ? `Nada mudou desde a versão ${r.batch.version}: é o mesmo lote` : `Lote v${r.batch.version} gerado${r.batch.provisional ? ' (provisório)' : ''}`);
+      loadLotes();
+    } catch (err) {
+      if (err.data?.code === 'MOTIVO_NOVA_VERSAO' || /explique por que/.test(err.message)) {
+        const motivo = prompt(`${err.message}\n\nMotivo:`); if (!motivo) return;
+        return gerarLote({ ...extra, motivo });
+      }
+      fail(err);
+    }
+  }
+  $('#ctbDlg').addEventListener('click', (ev) => {
+    const g = ev.target.closest('[data-ctb-lote]'); if (g) return gerarLote();
+    const e = ev.target.closest('[data-ctb-lote-enviado]'); if (!e) return;
+    const ch = cx.lotes.meta.channels;
+    const via = prompt(`Por onde foi enviado? Digite: ${Object.keys(ch).join(', ')}`, 'email'); if (!via) return;
+    const note = prompt('Observação (opcional — ex.: para quem, número do protocolo):', '') ?? '';
+    act(() => api(`/api/contabil/lotes/${e.dataset.ctbLoteEnviado}/enviado`, { method: 'POST', body: { via: via.trim().toLowerCase(), note } }), 'Envio registrado', loadLotes);
+  });
   const encBody = (dry) => { const f = $('#ctbEncForm'); return { entity_id: fmEnt(), from: f.from.value, to: f.to.value, account_id: f.account_id.value, bloquear: f.bloquear.checked ? '1' : '', dry: dry ? '1' : '' }; };
   async function encRun(dry) {
     try {
@@ -462,14 +543,22 @@
     if (a === 'prov-gerar') { if (!confirm('Gerar os RASCUNHOS das provisões? Nada é lançado: você revisa depois.')) return; return provRun(false); }
     if (a === 'veic-previa') return veicRun(true);
     if (a === 'veic-gerar') { if (!confirm('Gerar os RASCUNHOS da depreciação dos veículos? Nada é lançado: você revisa depois.')) return; return veicRun(false); }
+    if (a === 'baixa-previa') return baixaRun(true);
+    if (a === 'baixa-gerar') { if (!confirm('Gerar os RASCUNHOS da baixa dos carros vendidos? Nada é lançado: você revisa depois.')) return; return baixaRun(false); }
     if (a === 'enc-previa') return encRun(true);
     if (a === 'enc-gerar') { if (!confirm('Gerar o RASCUNHO do encerramento do resultado? Nada é lançado: você revisa depois.')) return; return encRun(false); }
   });
   $('#ctbDlg').addEventListener('submit', (ev) => {
     const f = ev.target;
-    if (f.id === 'ctbVeicForm') {
+    if (f.id === 'ctbVeicForm' || f.id === 'ctbBaixaForm') {
       ev.preventDefault();
-      return act(() => api('/api/contabil/fechamento/ajustes', { method: 'PUT', body: Object.fromEntries(new FormData(f)) }), 'Ajustes salvos', loadFechamento);
+      const body = Object.fromEntries(new FormData(f));
+      if (body.veic_rate_pct) delete body.veic_life_months; else delete body.veic_rate_pct;
+      return act(() => api('/api/contabil/fechamento/ajustes', { method: 'PUT', body }), 'Ajustes salvos', loadFechamento);
+    }
+    if (f.id === 'ctbOfficeForm') {
+      ev.preventDefault();
+      return act(() => api('/api/contabil/lotes/escritorio', { method: 'PUT', body: Object.fromEntries(new FormData(f)) }), 'Escritório salvo', loadLotes);
     }
     if (f.id === 'ctbModelEdit') {
       ev.preventDefault();
