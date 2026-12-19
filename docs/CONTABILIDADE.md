@@ -216,6 +216,18 @@ Todos os relatórios usam **só lançamentos lançados**. Podem ser por CNPJ ou 
   - = Resultado do período.
 - **Formatos:** tela, 🖨️ Imprimir (página HTML para imprimir ou salvar em PDF), CSV (`;`, vírgula decimal, UTF-8 com BOM, abre no Excel) e Excel (.xlsx, gerado sem biblioteca externa por `writeXlsx` em `src/core/xlsx.js`).
 
+### Unidade nos lançamentos e filtro por unidade (108)
+
+- Coluna opcional `acc_entries.unit_id` (migração `108_contabil_unidade`, só acrescenta). Preenchida **só nos
+  rascunhos gerados** de origens que já têm unidade: fatura (`invoices.unit_id`), cobrança/pagamento e baixa do
+  Financeiro (`fin_entries.unit_id`), movimentação de caixa (unidade da conta, `fin_accounts.unit_id`) e baixa do carro
+  vendido (`fleet_vehicles.unit_id`). O estorno herda a unidade. Lançamentos manuais, antigos, provisões, depreciação
+  (agrupada por CNPJ) e encerramento ficam sem unidade.
+- Balancete, DRE e razão aceitam `unit_id` opcional (tela: filtro **Unidade**). Sem filtro, o resultado é o de
+  sempre. Com filtro, entram só os lançamentos com aquela unidade (o balancete continua fechando: cada lançamento é
+  balanceado), com a nota `unit_note`. A exportação ao contador não muda.
+- Testes: `test/core-presenca-contabil.test.js`.
+
 ## Exportação ao contador (layout genérico)
 
 Fica na aba 🔒 Fechamento. Exporta os **lançamentos lançados** do período, com uma linha por partida, em CSV ou XLSX:

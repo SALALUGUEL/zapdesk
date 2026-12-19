@@ -86,6 +86,20 @@ Blocos: **Frota** (frota média, ocupação, ocupação sem oficina, carro-dias 
 - O servidor confere a cada 5 minutos. **Enviar agora** manda a rodada fora do horário (quem agenda). Histórico dos últimos envios na tabela.
 - Auditado: `bi.envio_agendado`, `bi.envio_alterado`, `bi.envio_desligado`, `bi.envio_manual`.
 
+## 🏬 BI por unidade (rodada 2, 108)
+
+- Funil comercial, indicadores comerciais e contratos filtram pela **unidade efetiva**: do pedido =
+  `COALESCE(unit_id, pickup_unit_id)` (`RESV_UNIT_SQL`) e do contrato = `COALESCE(k.unit_id, r.unit_id, r.pickup_unit_id)`
+  (`CONTRACT_UNIT_SQL`), ambos de `src/rent/config.js`. No funil por unidade, o contrato só conta se a unidade do
+  **contrato** também estiver no filtro.
+- Sem unidade escolhida e sem funcionário restrito, as consultas ficam **exatamente como antes**.
+- Funcionário restrito às suas unidades passa a ver o bloco Comercial **só das suas unidades** (antes ficava oculto);
+  pedido/contrato sem unidade não aparece para ele. Faturamento e clientes continuam do grupo todo (ocultos para ele).
+- Relatórios novos no hub: `kpi_funil_unidade` (funil por unidade do pedido) e `kpi_contratos_unidade` (contratos
+  emitidos, aceitos, cancelados, valor e ticket por unidade). O hub ganhou o filtro **Unidade** (o restrito só vê as dele).
+- Metas por unidade também para `contratos`, `reservas_confirmadas` e `receita_reservas`.
+- Testes: `test/core-bi-unidade.test.js`.
+
 ## API (prefixo `/api/bi`, login obrigatório)
 
 | Método e caminho | O quê |

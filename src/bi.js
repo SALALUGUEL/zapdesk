@@ -20,6 +20,10 @@
 //    (e destaques nos relatórios agregados, sem CPF). Nunca grava "enviado" sem canal configurado; não envia duas vezes.
 //  PERMISSÕES: ver = relatorios.ver (como o hub); metas.gerenciar e relatorios.agendar são novas e HUMAN_ONLY.
 //    O Lion (IA) não vê nem altera nada daqui.
+//  BI POR UNIDADE (rodada 2, migração 108 — sem tabela nova): funil, comercial e contratos filtram pela unidade efetiva
+//    do pedido (RESV_UNIT_SQL) e do contrato (CONTRACT_UNIT_SQL) de src/rent/config.js. Sem unidade escolhida e sem
+//    funcionário restrito, as consultas ficam exatamente como antes. O restrito vê só as suas unidades (pedido sem unidade
+//    não aparece para ele). Relatórios novos: kpi_funil_unidade e kpi_contratos_unidade. Metas de reservas/contratos por unidade.
 // Documentação: docs/BI.md
 // ---------------------------------------------------------------------------
 import express from 'express';
@@ -36,6 +40,7 @@ import { mailConfigured, sendMail } from './core/mailer.js';
 import { getSender as getWhatsappSender } from './avisos.js';
 import './empresas.js';    // legal_entities, units (042)
 import './unidades.js';    // fleet_vehicles.unit_id (059)
+import { RESV_UNIT_SQL, CONTRACT_UNIT_SQL } from './rent/config.js'; // unidade efetiva do pedido/contrato (102)
 
 migration('091_bi', (d) => {
   d.exec(`
@@ -175,6 +180,26 @@ function vehicleFilter(cid, actor, unitId) {
   return { scope, only };
 }
 /**
+ * Unidades do comercial (pedidos/contratos): escopo do restrito ∩ unidade escolhida.
+ * null = sem filtro (a consulta fica exatamente como antes); [] = nenhuma unidade (nada aparece).
+ */
+export function commercialUnits(cid, actor, unitId) {
+  const scope = scopeOf(actor, cid);
+  if (unitId) {
+    const u = db.prepare('SELECT id FROM units WHERE id = ? AND company_id = ?').get(Number(unitId), cid);
+    if (!u) throw notFound('Unidade não encontrada');
+    if (scope && !scope.includes(u.id)) throw notFound('Unidade não encontrada (ou fora das suas unidades)');
+    return [u.id];
+  }
+  return scope ? [...scope] : null;
+}
+/** Trecho SQL "a unidade efetiva está na lista" (ids inteiros vindos do banco). Lista null = trecho vazio. */
+const unitIn = (expr, units) => {
+  if (!units) return '';
+  const ids = units.map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  return ids.length ? ` AND ${expr} IN (${ids.join(',')})` : ' AND 0';
+};
+/**
  * Dias de oficina por carro no período: OS de manutenção não canceladas, do início da execução (ou da abertura) até a
  * conclusão (ou hoje). Dias distintos por carro.
  */
@@ -226,18 +251,43 @@ function groupBy(list, keyFn) {
   return [...m.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'pt-BR'));
 }
 const restrictedNote = 'Indicador do grupo todo: não aparece para funcionário restrito às suas unidades.';
+const UNIT_NOTE = 'Unidade do pedido = a informada no pedido ou, sem ela, a unidade de retirada; unidade do contrato = a do contrato, senão a do pedido. Pedido/contrato sem unidade não aparece no filtro por unidade nem para funcionário restrito.';
+const unitNames = (cid) => new Map(db.prepare('SELECT id, name FROM units WHERE company_id = ?').all(cid).map((u) => [u.id, u.name]));
+const FUNNEL_COLS = (first) => [[first, 'text'], ['Pedidos (cotações registradas)', 'int'], ['Aprovados', 'int'], ['Confirmados (pagos)', 'int'], ['Perdidos', 'int'], ['Contratos emitidos', 'int'], ['Contratos aceitos/assinados', 'int'],
+  ['Pedido → confirmado', 'pct'], ['Pedido → contrato', 'pct'], ['Valor cotado', 'money'], ['Valor confirmado', 'money']];
+const funnelLine = (label, g) => [label, g.pedidos, g.aprovados, g.confirmados, g.perdidos, g.contratos, g.contratos_aceitos, g.conv_confirmado, g.conv_contrato, g.valor_cotado, g.valor_confirmado];
+/** Contratos emitidos no período por unidade efetiva do contrato (CONTRACT_UNIT_SQL). */
+export function contractsByUnit(cid, { from, to }, units = null) {
+  if (!has('contracts')) return [];
+  const names = unitNames(cid);
+  const rows = db.prepare(`SELECT ${CONTRACT_UNIT_SQL} AS unit_id, COUNT(*) AS n,
+      SUM(k.status != 'cancelado' AND (k.accepted_at IS NOT NULL OR k.signed_at IS NOT NULL OR k.status IN ('aceito', 'assinado'))) AS aceitos,
+      SUM(k.status = 'cancelado') AS cancelados, COALESCE(SUM(CASE WHEN k.status != 'cancelado' THEN k.total_cents END), 0) AS valor
+    FROM contracts k LEFT JOIN reservation_requests r ON r.id = k.reservation_id AND r.company_id = k.company_id
+    WHERE k.company_id = ? AND k.created_at >= ? AND k.created_at < ?${unitIn(CONTRACT_UNIT_SQL, units)}
+    GROUP BY 1`).all(cid, startTs(from), endTs(to));
+  return rows.map((x) => {
+    const valid = x.n - (x.cancelados || 0);
+    return [x.unit_id ? names.get(x.unit_id) || `Unidade ${x.unit_id}` : 'Sem unidade', x.n, x.aceitos || 0, x.cancelados || 0, x.valor, valid > 0 ? Math.round(x.valor / valid) : null];
+  }).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])));
+}
 const monthsBetween = (from, to) => { const out = []; let [y, m] = from.slice(0, 7).split('-').map(Number); const [ty, tm] = to.slice(0, 7).split('-').map(Number); while (y < ty || (y === ty && m <= tm)) { out.push(`${y}-${String(m).padStart(2, '0')}`); m += 1; if (m > 12) { m = 1; y += 1; } } return out; };
 
 // ========================================================================== COMERCIAL (funil) E CLIENTES
 const sellerLabel = (r) => (r.origin === 'site' ? 'Site' : r.origin === 'lion' || r.created_by_type === 'lion' ? 'Lion (IA)' : r.user_name || 'Atendente (sem usuário)');
 /** Funil dos pedidos criados no período (pela data de criação), por canal/vendedor. */
-export function funnel(cid, { from, to }) {
-  const reqs = db.prepare(`SELECT r.id, r.origin, r.status, r.approved_at, r.total_cents, r.created_by_type, r.created_by_id, u.name AS user_name
+export function funnel(cid, { from, to }, units = null, groupFn = sellerLabel) {
+  const reqs = db.prepare(`SELECT r.id, r.origin, r.status, r.approved_at, r.total_cents, r.created_by_type, r.created_by_id, u.name AS user_name${units || groupFn !== sellerLabel ? `, ${RESV_UNIT_SQL} AS unit_id` : ''}
     FROM reservation_requests r LEFT JOIN users u ON r.created_by_type = 'user' AND u.id = CAST(r.created_by_id AS INTEGER) AND u.company_id = r.company_id
-    WHERE r.company_id = ? AND r.created_at >= ? AND r.created_at < ?`).all(cid, startTs(from), endTs(to));
+    WHERE r.company_id = ? AND r.created_at >= ? AND r.created_at < ?${unitIn(RESV_UNIT_SQL, units)}`).all(cid, startTs(from), endTs(to));
   const ctr = new Map();
   if (has('contracts') && reqs.length) {
-    for (const c of db.prepare("SELECT reservation_id, status, accepted_at, signed_at FROM contracts WHERE company_id = ? AND status != 'cancelado' AND reservation_id IN (SELECT id FROM reservation_requests WHERE company_id = ? AND created_at >= ? AND created_at < ?)").all(cid, cid, startTs(from), endTs(to))) {
+    const sql = units
+      // por unidade: contrato do pedido filtrado, contado só se a unidade efetiva do CONTRATO também estiver no filtro
+      ? `SELECT k.reservation_id, k.status, k.accepted_at, k.signed_at FROM contracts k JOIN reservation_requests r ON r.id = k.reservation_id
+          WHERE k.company_id = ? AND k.status != 'cancelado' AND r.company_id = ? AND r.created_at >= ? AND r.created_at < ?${unitIn(CONTRACT_UNIT_SQL, units)}`
+      : "SELECT reservation_id, status, accepted_at, signed_at FROM contracts WHERE company_id = ? AND status != 'cancelado' AND reservation_id IN (SELECT id FROM reservation_requests WHERE company_id = ? AND created_at >= ? AND created_at < ?)";
+    for (const c of db.prepare(sql).all(cid, cid, startTs(from), endTs(to))) {
       ctr.set(c.reservation_id, { aceito: !!(c.accepted_at || c.signed_at || ['aceito', 'assinado'].includes(c.status)) });
     }
   }
@@ -250,7 +300,7 @@ export function funnel(cid, { from, to }) {
     const c = ctr.get(r.id); if (c) { g.contratos += 1; if (c.aceito) g.contratos_aceitos += 1; }
   };
   const total = blank(); const by = new Map();
-  for (const r of reqs) { add(total, r); const k = sellerLabel(r); if (!by.has(k)) by.set(k, blank()); add(by.get(k), r); }
+  for (const r of reqs) { add(total, r); const k = groupFn(r); if (!by.has(k)) by.set(k, blank()); add(by.get(k), r); }
   const fin = (g) => ({ ...g, conv_confirmado: ratio(g.confirmados, g.pedidos), conv_contrato: ratio(g.contratos, g.pedidos) });
   return { total: fin(total), por: [...by.entries()].map(([k, g]) => ({ label: k, ...fin(g) })).sort((a, b) => b.pedidos - a.pedidos) };
 }
@@ -345,14 +395,34 @@ const kpiReports = [
   },
   {
     key: 'kpi_funil', module: KPI_MODULE, title: 'Funil comercial: pedido → aprovado → pago → contrato, por canal e vendedor', perms: ['painel.ver'], needs: 'reservation_requests',
-    columns: [['Canal / vendedor', 'text'], ['Pedidos (cotações registradas)', 'int'], ['Aprovados', 'int'], ['Confirmados (pagos)', 'int'], ['Perdidos', 'int'], ['Contratos emitidos', 'int'], ['Contratos aceitos/assinados', 'int'],
-      ['Pedido → confirmado', 'pct'], ['Pedido → contrato', 'pct'], ['Valor cotado', 'money'], ['Valor confirmado', 'money']],
+    columns: FUNNEL_COLS('Canal / vendedor'),
     run(cid, p, actor) {
-      if (scopeOf(actor, cid)) return { rows: [], note: restrictedNote };
-      const r = funnel(cid, p);
-      const line = (label, g) => [label, g.pedidos, g.aprovados, g.confirmados, g.perdidos, g.contratos, g.contratos_aceitos, g.conv_confirmado, g.conv_contrato, g.valor_cotado, g.valor_confirmado];
-      const rows = [...r.por.map((g) => line(g.label, g)), ...(r.por.length > 1 ? [line('Total', r.total)] : [])];
-      return { rows, chart: r.por.map((g) => ({ label: g.label, value: g.pedidos })), chart_unit: 'pedidos', note: 'Pedidos criados no período (pela data do pedido); situação atual de cada um. Vendedor = quem criou o pedido; Site e Lion são canais. "Perdidos" = rejeitados, cancelados ou expirados.' };
+      const units = commercialUnits(cid, actor, p.unit_id || null);
+      const r = funnel(cid, p, units);
+      const rows = [...r.por.map((g) => funnelLine(g.label, g)), ...(r.por.length > 1 ? [funnelLine('Total', r.total)] : [])];
+      return { rows, chart: r.por.map((g) => ({ label: g.label, value: g.pedidos })), chart_unit: 'pedidos', note: `Pedidos criados no período (pela data do pedido); situação atual de cada um. Vendedor = quem criou o pedido; Site e Lion são canais. "Perdidos" = rejeitados, cancelados ou expirados.${units ? ` ${UNIT_NOTE}` : ''}` };
+    },
+  },
+  {
+    key: 'kpi_funil_unidade', module: KPI_MODULE, title: 'Funil comercial por unidade (unidade do pedido)', perms: ['painel.ver'], needs: 'reservation_requests',
+    columns: FUNNEL_COLS('Unidade'),
+    run(cid, p, actor) {
+      const units = commercialUnits(cid, actor, p.unit_id || null);
+      const names = unitNames(cid);
+      const r = funnel(cid, p, units, (x) => names.get(x.unit_id) || 'Sem unidade');
+      const rows = [...r.por.map((g) => funnelLine(g.label, g)), ...(r.por.length > 1 ? [funnelLine('Total', r.total)] : [])];
+      return { rows, chart: r.por.map((g) => ({ label: g.label, value: g.pedidos })), chart_unit: 'pedidos', note: `Pedidos criados no período, agrupados pela unidade do pedido. ${UNIT_NOTE}` };
+    },
+  },
+  {
+    key: 'kpi_contratos_unidade', module: KPI_MODULE, title: 'Contratos emitidos por unidade', perms: ['contratos.ver', 'painel.ver'], needs: 'contracts',
+    columns: [['Unidade', 'text'], ['Contratos emitidos', 'int'], ['Aceitos/assinados', 'int'], ['Cancelados', 'int'], ['Valor (não cancelados)', 'money'], ['Ticket médio', 'money']],
+    run(cid, p, actor) {
+      const units = commercialUnits(cid, actor, p.unit_id || null);
+      const rows = contractsByUnit(cid, p, units);
+      const tot = rows.reduce((a, r) => [a[0] + r[1], a[1] + r[2], a[2] + r[3], a[3] + r[4]], [0, 0, 0, 0]);
+      if (rows.length > 1) rows.push(['Total', tot[0], tot[1], tot[2], tot[3], tot[0] - tot[2] > 0 ? Math.round(tot[3] / (tot[0] - tot[2])) : null]);
+      return { rows, chart: rows.filter((r) => r[0] !== 'Total').map((r) => ({ label: r[0], value: r[1] })), chart_unit: 'contratos', note: `Contratos pela data de emissão. ${UNIT_NOTE} Aceito/assinado = aceite eletrônico ou contrato assinado anexado.` };
     },
   },
   {
@@ -407,7 +477,7 @@ export const KPI_KEYS = kpiReports.map((r) => r.key);
 
 // ========================================================================== COMPARATIVO PERÍODO × PERÍODO
 /** Indicadores principais de um intervalo (só os blocos que a pessoa pode ver). */
-function snapshot(cid, actor, range, { only, restricted, entityId }) {
+function snapshot(cid, actor, range, { only, restricted, entityId, units = null }) {
   const out = [];
   const add = (bloco, key, label, type, value, better = 'up') => out.push({ bloco, key, label, type, value, better });
   if (can(actor, 'frota.ver') && has('fleet_vehicles')) {
@@ -424,8 +494,8 @@ function snapshot(cid, actor, range, { only, restricted, entityId }) {
       add('Frota', 'custo_km', 'Custo operacional por km', 'money', a.custo_km_cents, 'down');
     }
   }
-  if (!restricted && can(actor, 'painel.ver') && has('reservation_requests')) {
-    const g = funnel(cid, range).total;
+  if (can(actor, 'painel.ver') && has('reservation_requests')) {
+    const g = funnel(cid, range, units).total;
     add('Comercial', 'pedidos', 'Pedidos de reserva', 'int', g.pedidos);
     add('Comercial', 'confirmados', 'Reservas confirmadas (pagas)', 'int', g.confirmados);
     add('Comercial', 'conv_confirmado', 'Conversão pedido → confirmado', 'pct', g.conv_confirmado);
@@ -457,7 +527,8 @@ export function indicators(cid, actor, f = {}) {
   const range = rangeOf(f);
   const { scope, only } = vehicleFilter(cid, actor, f.unit_id || null);
   if (f.entity_id && !db.prepare('SELECT 1 FROM legal_entities WHERE id = ? AND company_id = ?').get(Number(f.entity_id), cid)) throw notFound('Empresa (CNPJ) não encontrada');
-  const opts = { only, restricted: !!scope, entityId: f.entity_id || null };
+  const units = commercialUnits(cid, actor, f.unit_id || null);
+  const opts = { only, restricted: !!scope, entityId: f.entity_id || null, units };
   const cmp = compareRanges(range);
   const cur = snapshot(cid, actor, range, opts);
   const prev = new Map(snapshot(cid, actor, cmp.anterior, opts).map((x) => [x.key, x.value]));
@@ -471,11 +542,10 @@ export function indicators(cid, actor, f = {}) {
   const missing = [];
   if (!can(actor, 'frota.ver')) missing.push('Frota (precisa de "Frota: ver")');
   else if (!anyOf(actor, FLEET_MONEY)) missing.push('valores da frota (precisa de "Painel executivo" ou "Financeiro: ver")');
-  if (scope) missing.push('Comercial e Faturamento (são do grupo todo: não aparecem para funcionário restrito)');
-  else {
-    if (!can(actor, 'painel.ver')) missing.push('Comercial (precisa de "Painel executivo: ver")');
-    if (!can(actor, 'faturamento.ver')) missing.push('Faturamento e clientes (precisa de "Faturamento: ver")');
-  }
+  if (!can(actor, 'painel.ver')) missing.push('Comercial (precisa de "Painel executivo: ver")');
+  if (scope) missing.push('Faturamento (é do grupo todo: não aparece para funcionário restrito)');
+  else if (!can(actor, 'faturamento.ver')) missing.push('Faturamento e clientes (precisa de "Faturamento: ver")');
+  else if (f.unit_id) missing.push('Faturamento e clientes não filtram por unidade (mostram o grupo todo ou o CNPJ escolhido)');
   return { ...range, anterior: cmp.anterior, ano_anterior: cmp.ano_anterior, unit_id: f.unit_id ? Number(f.unit_id) : null, entity_id: f.entity_id ? Number(f.entity_id) : null, items, sem_acesso: missing, user: u.name };
 }
 const fmtVal = (v, t, numeric) => {
@@ -504,9 +574,9 @@ export function indicatorsFile(cid, actor, fmt, f = {}) {
 export const GOAL_SCOPES = { empresa: 'Empresa (grupo todo)', cnpj: 'CNPJ do grupo', unidade: 'Unidade', vendedor: 'Vendedor (usuário)' };
 export const GOAL_INDICATORS = {
   faturamento: { label: 'Faturamento emitido', type: 'money', scopes: ['empresa', 'cnpj'], perms: ['faturamento.ver'] },
-  receita_reservas: { label: 'Receita das reservas (pagamentos confirmados)', type: 'money', scopes: ['empresa', 'vendedor'], perms: ['painel.ver'] },
-  reservas_confirmadas: { label: 'Reservas confirmadas (pagas)', type: 'int', scopes: ['empresa', 'vendedor'], perms: ['painel.ver'] },
-  contratos: { label: 'Contratos emitidos', type: 'int', scopes: ['empresa', 'cnpj', 'vendedor'], perms: ['painel.ver', 'contratos.ver'] },
+  receita_reservas: { label: 'Receita das reservas (pagamentos confirmados)', type: 'money', scopes: ['empresa', 'vendedor', 'unidade'], perms: ['painel.ver'] },
+  reservas_confirmadas: { label: 'Reservas confirmadas (pagas)', type: 'int', scopes: ['empresa', 'vendedor', 'unidade'], perms: ['painel.ver'] },
+  contratos: { label: 'Contratos emitidos', type: 'int', scopes: ['empresa', 'cnpj', 'vendedor', 'unidade'], perms: ['painel.ver', 'contratos.ver'] },
   ocupacao: { label: 'Ocupação da frota', type: 'pct', scopes: ['empresa', 'unidade'], perms: ['frota.ver'] },
   receita_frota: { label: 'Receita da frota', type: 'money', scopes: ['empresa', 'unidade'], perms: FLEET_MONEY },
 };
@@ -553,10 +623,14 @@ export function goalActual(cid, g, { from, to }) {
       if (!has('payments')) return 0;
       const sel = g.indicator === 'receita_reservas' ? 'COALESCE(SUM(p.amount_cents), 0)' : 'COUNT(DISTINCT p.request_id)';
       return db.prepare(`SELECT ${sel} FROM payments p JOIN reservation_requests r ON r.id = p.request_id WHERE p.company_id = ? AND p.status IN ('pago', 'conciliado') AND p.paid_at >= ? AND p.paid_at < ?
-        ${g.scope === 'vendedor' ? "AND r.created_by_type = 'user' AND r.created_by_id = ?" : ''}`).pluck().get(cid, a, b, ...(g.scope === 'vendedor' ? [String(g.scope_id)] : []));
+        ${g.scope === 'vendedor' ? "AND r.created_by_type = 'user' AND r.created_by_id = ?" : ''}${g.scope === 'unidade' ? unitIn(RESV_UNIT_SQL, [g.scope_id]) : ''}`).pluck().get(cid, a, b, ...(g.scope === 'vendedor' ? [String(g.scope_id)] : []));
     }
     case 'contratos': {
       if (!has('contracts')) return 0;
+      if (g.scope === 'unidade') {
+        return db.prepare(`SELECT COUNT(*) FROM contracts k LEFT JOIN reservation_requests r ON r.id = k.reservation_id AND r.company_id = k.company_id
+          WHERE k.company_id = ? AND k.status != 'cancelado' AND k.created_at >= ? AND k.created_at < ?${unitIn(CONTRACT_UNIT_SQL, [g.scope_id])}`).pluck().get(cid, a, b);
+      }
       const cond = g.scope === 'vendedor' ? 'AND created_by = ?' : g.scope === 'cnpj' ? 'AND entity_id = ?' : '';
       return db.prepare(`SELECT COUNT(*) FROM contracts WHERE company_id = ? AND status != 'cancelado' AND created_at >= ? AND created_at < ? ${cond}`).pluck().get(cid, a, b, ...(cond ? [g.scope_id] : []));
     }

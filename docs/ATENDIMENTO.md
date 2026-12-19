@@ -40,6 +40,13 @@ Cada setor pode ter dois prazos, em **minutos corridos** (0 quer dizer sem prazo
 
 **Limitação:** o prazo conta tempo corrido. Uma conversa que entra às 17h50 com prazo de 30 minutos estoura à noite, e o alerta sai quando o atendimento abre no dia seguinte. Prazo em "horas úteis" não foi feito (veja a seção 8).
 
+**Horas úteis (opção, 108):** com `horas_uteis_atendimento_sla` ligada e o expediente salvo em Ajustes › Empresas e
+unidades › ⏰ Calendário de horas úteis, o prazo conta só os minutos dentro do expediente (sem fins de semana e
+feriados). Desligada (padrão), minutos corridos como sempre. O relatório continua em tempo corrido. Ver `docs/HORAS-UTEIS.md`.
+
+**Presença por empresa (108):** a lista online/ausente/offline (`GET /api/presence` e o evento `presence`) mostra só as
+pessoas da empresa de quem está logado (`src/core/presenca.js`). O evento e o formato não mudaram.
+
 ## 3. Distribuição automática
 
 Cada fila tem um modo de distribuição:

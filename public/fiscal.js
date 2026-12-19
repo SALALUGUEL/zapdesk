@@ -312,7 +312,7 @@
       $('#fisCalNote').textContent = cal.aviso;
       fx.cal = cal.list;
       const canDone = (c) => c.kind === 'obrigacao' && c.competence && ['vencendo', 'futura', 'atrasada', 'guia_registrada'].includes(c.status) && (can() || c.responsible_user_id === fx.meta.me);
-      $('#fisCal').innerHTML = cal.list.length ? `<tr><th>Vencimento</th><th>Obrigação</th><th>CNPJ</th><th>Competência</th><th>Responsável</th><th>Situação</th><th></th></tr>${cal.list.map((c, i) => `<tr><td>${c.due ? brDate(c.due) : '—'}</td><td>${esc(c.name)}${c.kind === 'retencao' ? ' <small class="muted">(retenção)</small>' : ''}</td><td><small>${esc(c.entity_name)}</small></td><td>${esc(c.competence || '—')}</td>
+      $('#fisCal').innerHTML = cal.list.length ? `<tr><th>Vencimento</th><th>Obrigação</th><th>CNPJ</th><th>Competência</th><th>Responsável</th><th>Situação</th><th></th></tr>${cal.list.map((c, i) => `<tr><td>${c.due ? brDate(c.due) : '—'}${c.due_sugestao_nota ? `<br><small class="muted" title="${esc(c.due_sugestao_nota)}">🗓️ ${c.due_sugerido ? `sugestão ${brDate(c.due_sugerido)}` : 'feriado'}</small>` : ''}</td><td>${esc(c.name)}${c.kind === 'retencao' ? ' <small class="muted">(retenção)</small>' : ''}</td><td><small>${esc(c.entity_name)}</small></td><td>${esc(c.competence || '—')}</td>
         <td><small>${esc(c.responsible_name || '—')}</small></td>
         <td>${tag(c.status_label, c.status === 'atrasada' ? 'fr-al-late' : c.status === 'vencendo' ? 'fr-al-soon' : ['guia_registrada', 'cumprida'].includes(c.status) ? 'fr-al-info' : '')}${c.protocol ? `<br><small>protocolo ${esc(c.protocol)}</small>` : ''}</td>
         <td>${canDone(c) ? `<button type="button" class="btn small" data-fis-cumprir="${i}">✅ Cumprida</button>` : ''}</td></tr>`).join('')}`

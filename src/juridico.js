@@ -704,12 +704,15 @@ export function countDeadline({ start, days, double = false, local = new Map() }
   return { start: s, days: n, base_days: base, doubled: !!double, first_day: first, due_date: d, skipped };
 }
 
+// 108_horas_uteis (src/horas-uteis.js): feriado cadastrado "só para o expediente" (expediente = 2) não conta nos prazos.
+let expCol = false;
+const notExpOnly = () => { if (!expCol) expCol = db.prepare('PRAGMA table_info(legal_holidays)').all().some((c) => c.name === 'expediente'); return expCol ? ' AND expediente != 2' : ''; };
 const norm = (v) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 /** Feriados/suspensões locais ativos que valem para o processo (comarca vazia = todos; senão igual à comarca ou ao tribunal). */
 function localDays(cid, caseRowOrNull, from, to) {
   const keys = caseRowOrNull ? [norm(caseRowOrNull.district), norm(caseRowOrNull.court)].filter(Boolean) : [];
   const out = new Map();
-  for (const h of db.prepare("SELECT * FROM legal_holidays WHERE company_id = ? AND archived_at IS NULL AND date <= ? AND COALESCE(end_date, date) >= ?").all(cid, to, from)) {
+  for (const h of db.prepare(`SELECT * FROM legal_holidays WHERE company_id = ? AND archived_at IS NULL AND date <= ? AND COALESCE(end_date, date) >= ?${notExpOnly()}`).all(cid, to, from)) {
     const scope = norm(h.comarca);
     if (scope && !keys.includes(scope)) continue;
     const label = `${h.description}${h.comarca ? ` (${h.comarca})` : ''}`;
@@ -734,7 +737,7 @@ export const HOLIDAY_KINDS = { feriado: 'Feriado local', suspensao: 'Suspensão 
 const holidayShape = (h) => ({ ...h, kind_label: HOLIDAY_KINDS[h.kind] || h.kind });
 export function listHolidays(cid, actor, { arquivados = '', ano = '' } = {}) {
   viewer(actor);
-  const where = ['company_id = ?']; const args = [cid];
+  const where = [`company_id = ?${notExpOnly()}`]; const args = [cid];
   if (!truthy(arquivados)) where.push('archived_at IS NULL');
   if (/^\d{4}$/.test(String(ano))) { where.push("(substr(date, 1, 4) = ? OR substr(COALESCE(end_date, date), 1, 4) = ?)"); args.push(String(ano), String(ano)); }
   return db.prepare(`SELECT * FROM legal_holidays WHERE ${where.join(' AND ')} ORDER BY date, id LIMIT 1000`).all(...args).map(holidayShape);

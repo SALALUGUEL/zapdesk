@@ -87,6 +87,8 @@ import { marketingRouter } from './marketing.js';
 import { marketingCrescimentoRouter } from './marketing-crescimento.js'; // 098
 import { alcadasRouter } from './alcadas.js';
 import { governancaRouter } from './governanca.js'; // 099 SAL GOVERNANCE
+import { presenceFor, emitPresenceByCompany } from './core/presenca.js'; // 108 presença separada por empresa
+import { horasUteisRouter } from './horas-uteis.js'; // 108 calendário de horas úteis
 import { emailRouter } from './email.js';
 import { diretoriaRouter } from './diretoria.js';
 import { biRouter } from './bi.js'; // 091: SAL BI (indicadores de locadora, metas, relatórios salvos e envio agendado)
@@ -1003,6 +1005,7 @@ app.use('/api/email', emailRouter({ auth })); // 📧 E-mail de cada pessoa dent
 app.use('/api/diretoria', diretoriaRouter({ auth })); // Painel da diretoria (indicadores consolidados, só leitura)
 app.use('/api/bi', biRouter({ auth })); // 091: SAL BI
 app.use('/api/governanca', governancaRouter({ auth })); // 099: fila única de decisões, SLA, atas, 5W2H, obrigações societárias, canal de ética
+app.use('/api/horas-uteis', horasUteisRouter({ auth })); // 108: expediente, feriados da empresa e opções de horas úteis
 setTaskNotifier((ids, payload) => push.notifyUsers(ids, payload));
 setAssistNotifier((ids, payload) => push.notifyUsers(ids, payload)); // Assistência 24h: chamado novo, plantão e prazo estourado
 startAssistencia();
@@ -1581,14 +1584,13 @@ io.use((socket, next) => {
 // ---------- online / ausente / offline ----------
 // Cada um escolhe o seu status; quem está com o ZapDesk fechado aparece como offline.
 const PRESENCES = ['online', 'ausente', 'offline'];
-function presenceList() {
-  const connected = new Set([...io.sockets.sockets.values()].map((s) => s.data.user.id));
-  return db.prepare('SELECT id, name, presence FROM users WHERE active = 1 ORDER BY name').all()
-    .map((u) => ({ id: u.id, name: u.name, status: connected.has(u.id) ? (PRESENCES.includes(u.presence) ? u.presence : 'online') : 'offline', chosen: u.presence }));
+// 108: separada por empresa (src/core/presenca.js) — mesmo evento e mesmo formato, só a lista da empresa de cada um.
+function presenceList(companyId = null) {
+  return presenceFor(new Set([...io.sockets.sockets.values()].map((s) => s.data.user.id)), companyId);
 }
 let presenceTimer;
-const broadcastPresence = () => { clearTimeout(presenceTimer); presenceTimer = setTimeout(() => io.emit('presence', presenceList()), 300); };
-app.get('/api/presence', auth, (req, res) => res.json(presenceList()));
+const broadcastPresence = () => { clearTimeout(presenceTimer); presenceTimer = setTimeout(() => emitPresenceByCompany(io.sockets.sockets.values()), 300); };
+app.get('/api/presence', auth, (req, res) => res.json(presenceList(companyOf(req.user))));
 app.put('/api/me/presence', auth, (req, res) => {
   const status = String(req.body?.status || '');
   if (!PRESENCES.includes(status)) return res.status(400).json({ error: 'Status inválido' });

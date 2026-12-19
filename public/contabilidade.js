@@ -224,13 +224,15 @@
       <label>Empresa <select id="${pre}E">${ents(cx.meta.entities[0]?.id)}</select></label>
       <label>De <input type="date" id="${pre}F" value="${firstOfMonth()}" /></label>
       <label>Até <input type="date" id="${pre}T" value="${cx.meta.today}" /></label>
+      ${(cx.meta.units || []).length ? `<label>Unidade <select id="${pre}U"><option value="">Todas (sem filtro)</option>${cx.meta.units.map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select></label>` : ''}
       ${pre === 'ctbB' ? '<label><input type="checkbox" id="ctbBAll" /> todas as contas</label>' : ''}
       <span id="${pre}X"></span></div>`;
-  const fval = (pre) => ({ entity_id: $(`#${pre}E`).value, from: $(`#${pre}F`).value, to: $(`#${pre}T`).value });
+  const fval = (pre) => ({ entity_id: $(`#${pre}E`).value, from: $(`#${pre}F`).value, to: $(`#${pre}T`).value, unit_id: $(`#${pre}U`)?.value || '' });
+  const unitNote = (r) => (r.unit_note ? `<p class="muted small-note">🏬 ${esc(r.unit.name)}: ${esc(r.unit_note)}</p>` : '');
   const exportBtns = (kind, params) => `<a class="btn small" target="_blank" rel="noopener" href="/api/contabil/relatorios/${kind}.html?${qs(params)}">🖨️ Imprimir</a> <a class="btn small" href="/api/contabil/relatorios/${kind}.csv?${qs(params)}">⬇️ CSV</a> <a class="btn small" href="/api/contabil/relatorios/${kind}.xlsx?${qs(params)}">⬇️ Excel</a>`;
   function renderBal() {
     el('ctbBal').innerHTML = `${noPlan()}${filters('ctbB')}<div id="ctbBOut"></div><div id="ctbROut"></div>${NOTE}`;
-    ['#ctbBE', '#ctbBF', '#ctbBT', '#ctbBAll'].forEach((s) => { $(s).onchange = loadBal; });
+    ['#ctbBE', '#ctbBF', '#ctbBT', '#ctbBAll', '#ctbBU'].forEach((s) => { if ($(s)) $(s).onchange = loadBal; });
     loadBal();
   }
   async function loadBal() {
@@ -239,11 +241,11 @@
       const r = await api(`/api/contabil/balancete?${qs(p)}`);
       $('#ctbBX').innerHTML = exportBtns('balancete', p);
       el('ctbROut').innerHTML = '';
-      el('ctbBOut').innerHTML = r.rows.length ? `<p class="muted">Clique numa conta para ver o razão.</p><div class="table-wrap"><table class="table com-table"><tr><th>Código</th><th>Conta</th><th>Saldo anterior</th><th>Débitos</th><th>Créditos</th><th>Saldo atual</th></tr>${r.rows.map((x) => `
+      el('ctbBOut').innerHTML = unitNote(r) + (r.rows.length ? `<p class="muted">Clique numa conta para ver o razão.</p><div class="table-wrap"><table class="table com-table"><tr><th>Código</th><th>Conta</th><th>Saldo anterior</th><th>Débitos</th><th>Créditos</th><th>Saldo atual</th></tr>${r.rows.map((x) => `
         <tr class="fr-row" data-ctb-razao="${x.id}"><td>${x.analytic ? esc(x.code) : `<b>${esc(x.code)}</b>`}</td><td style="padding-left:${(x.level - 1) * 14 + 6}px">${x.analytic ? esc(x.name) : `<b>${esc(x.name)}</b>`}</td>
         <td>${dc(x.saldo_anterior_cents)}</td><td>${brl(x.debitos_cents)}</td><td>${brl(x.creditos_cents)}</td><td>${dc(x.saldo_atual_cents)}</td></tr>`).join('')}
         <tr><td></td><td><b>Totais (contas analíticas)</b></td><td></td><td><b>${brl(r.totals.debitos_cents)}</b></td><td><b>${brl(r.totals.creditos_cents)}</b></td><td>${r.totals.ok ? '✅ débitos = créditos' : '⚠️ não fecha'}</td></tr></table></div>`
-        : '<p class="muted">Nenhum lançamento lançado no período.</p>';
+        : '<p class="muted">Nenhum lançamento lançado no período.</p>');
     } catch (err) { el('ctbBOut').innerHTML = `<p>${esc(err.message)}</p>`; }
   }
   async function loadRazao(accountId) {
@@ -260,7 +262,7 @@
   }
   function renderDre() {
     el('ctbDre').innerHTML = `${noPlan()}${filters('ctbD')}<div id="ctbDOut"></div>${NOTE}`;
-    ['#ctbDE', '#ctbDF', '#ctbDT'].forEach((s) => { $(s).onchange = loadDre; });
+    ['#ctbDE', '#ctbDF', '#ctbDT', '#ctbDU'].forEach((s) => { if ($(s)) $(s).onchange = loadDre; });
     loadDre();
   }
   async function loadDre() {
@@ -269,7 +271,7 @@
       const r = await api(`/api/contabil/dre?${qs(p)}`);
       $('#ctbDX').innerHTML = exportBtns('dre', p);
       const grp = (g) => `<tr><td colspan="2"><b>${esc(g.label)}</b></td><td><b>${brl(g.total_cents)}</b></td></tr>${g.contas.map((c) => `<tr><td><small>${esc(c.code)}</small></td><td style="padding-left:20px">${esc(c.name)}</td><td>${brl(c.valor_cents)}</td></tr>`).join('')}`;
-      el('ctbDOut').innerHTML = `<div class="table-wrap"><table class="table com-table"><tr><th>Código</th><th>Descrição</th><th>Valor</th></tr>
+      el('ctbDOut').innerHTML = `${unitNote(r)}<div class="table-wrap"><table class="table com-table"><tr><th>Código</th><th>Descrição</th><th>Valor</th></tr>
         ${grp(r.groups[0])}${grp(r.groups[1])}<tr><td></td><td><b>= Resultado bruto</b></td><td><b>${brl(r.resultado_bruto_cents)}</b></td></tr>
         ${grp(r.groups[2])}<tr><td></td><td><b>= Resultado do período</b></td><td><b class="${r.resultado_cents < 0 ? 'error' : ''}">${brl(r.resultado_cents)}</b></td></tr></table></div>`;
     } catch (err) { el('ctbDOut').innerHTML = `<p>${esc(err.message)}</p>`; }

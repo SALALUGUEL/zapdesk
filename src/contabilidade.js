@@ -218,6 +218,14 @@ migration('097_contabil_baixa_veiculos', (d) => {
   );`);
 });
 
+// Unidade nos lançamentos (rodada 2 do SAL CORE, 108): coluna OPCIONAL acc_entries.unit_id, preenchida só nos rascunhos
+// gerados de origens que já têm unidade (fatura e cobrança/pagamento com unidade, conta do caixa com unidade, carro
+// da baixa). Lançamentos antigos e manuais ficam sem unidade. Relatórios sem filtro de unidade: exatamente como antes.
+migration('108_contabil_unidade', (d) => {
+  if (!d.prepare('PRAGMA table_info(acc_entries)').all().some((c) => c.name === 'unit_id')) d.exec('ALTER TABLE acc_entries ADD COLUMN unit_id INTEGER');
+  d.exec('CREATE INDEX IF NOT EXISTS idx_acc_entries_unit ON acc_entries(company_id, unit_id, date)');
+});
+
 // ========================================================================== CONSTANTES
 export const TYPES = { ativo: 'Ativo', passivo: 'Passivo', pl: 'Patrimônio líquido', receita: 'Receita', custo: 'Custo', despesa: 'Despesa' };
 export const NATURES = { devedora: 'Devedora', credora: 'Credora' };
@@ -655,6 +663,7 @@ function shapeEntry(cid, e, withLines = true) {
     ...e, code: code(e.number), status_label: STATUS[e.status] || e.status, origin_label: ORIGINS[e.origin] || e.origin,
     source_label: e.source_type ? `${SOURCE_TYPES[e.source_type] || e.source_type} #${e.source_id}` : null,
     entity_name: ent ? entityName(ent) : null, closed: isClosed(cid, e.entity_id, e.date),
+    unit_name: e.unit_id ? db.prepare('SELECT name FROM units WHERE id = ? AND company_id = ?').pluck().get(e.unit_id, cid) || null : null, // 108
     ...(withLines ? { lines: linesOf(e.id) } : {}),
   };
 }
@@ -684,7 +693,7 @@ function cleanLines(cid, list) {
   return { lines: out, total: deb };
 }
 
-function insertEntry(cid, uid, { entity_id, date, history, doc_ref = null, origin = 'manual', source_type = null, source_id = null, lines, total, status = 'rascunho', reversal_of = null }) {
+function insertEntry(cid, uid, { entity_id, date, history, doc_ref = null, origin = 'manual', source_type = null, source_id = null, lines, total, status = 'rascunho', reversal_of = null, unit_id = null }) {
   const t = now();
   const number = (db.prepare('SELECT MAX(number) FROM acc_entries WHERE company_id = ?').pluck().get(cid) || 0) + 1;
   const id = Number(db.prepare(`INSERT INTO acc_entries (company_id, entity_id, number, date, history, doc_ref, origin, source_type, source_id, source_key, status, total_cents, posted_at, posted_by, reversal_of, created_by, created_at, updated_at)
@@ -692,6 +701,7 @@ function insertEntry(cid, uid, { entity_id, date, history, doc_ref = null, origi
     status, total, status === 'lancado' ? t : null, status === 'lancado' ? uid : null, reversal_of, uid, t, t).lastInsertRowid);
   const ins = db.prepare('INSERT INTO acc_lines (company_id, entry_id, position, account_id, debit_cents, credit_cents, memo) VALUES (?, ?, ?, ?, ?, ?, ?)');
   lines.forEach((l, i) => ins.run(cid, id, i + 1, l.account_id, l.debit_cents, l.credit_cents, l.memo ?? null));
+  if (unit_id != null) db.prepare('UPDATE acc_entries SET unit_id = ? WHERE id = ?').run(Number(unit_id), id); // 108
   return id;
 }
 
@@ -828,7 +838,7 @@ export function reverseEntry(cid, actor, id, b = {}) {
   const lines = linesOf(e.id).map((l) => ({ account_id: l.account_id, debit_cents: l.credit_cents, credit_cents: l.debit_cents, memo: l.memo }));
   let rid;
   db.transaction(() => {
-    rid = insertEntry(cid, u.id, { entity_id: e.entity_id, date, history: `Estorno de ${code(e.number)}: ${e.history}`.slice(0, 300), doc_ref: e.doc_ref, origin: 'estorno', lines, total: e.total_cents, status: 'lancado', reversal_of: e.id });
+    rid = insertEntry(cid, u.id, { entity_id: e.entity_id, date, history: `Estorno de ${code(e.number)}: ${e.history}`.slice(0, 300), doc_ref: e.doc_ref, origin: 'estorno', lines, total: e.total_cents, status: 'lancado', reversal_of: e.id, unit_id: e.unit_id ?? null });
     db.prepare(`UPDATE acc_entries SET reversed_by_entry = ?, reversed_at = ?, reversed_by = ?, reversal_reason = ?, ${truthy(b.manter_origem) ? '' : 'source_key = NULL, '}updated_at = ? WHERE id = ?`)
       .run(rid, now(), u.id, reason, now(), e.id);
     audit(cid, who(u), 'contabil.estorno', 'acc_entry', e.id, { estorno_id: rid, motivo: reason, data: date, origem_liberada: !!e.source_key && !truthy(b.manter_origem) });
@@ -910,7 +920,7 @@ function proposals(cid, from, to, entityFilter) {
   // 1) FATURAS emitidas (competência = data de emissão): D clientes / C receita das faturas
   for (const x of db.prepare("SELECT * FROM invoices WHERE company_id = ? AND status <> 'cancelada' AND issue_date BETWEEN ? AND ? ORDER BY issue_date, id").all(cid, from, to)) {
     if (seenOrLinked('fatura', x.id) || x.total_cents <= 0) continue;
-    push({ source_type: 'fatura', source_id: x.id, entity_id: x.entity_id, date: x.issue_date, amount: x.total_cents, history: `Fatura nº ${x.number} — ${x.customer_name}`.slice(0, 300), doc_ref: `Fatura ${x.number}` },
+    push({ source_type: 'fatura', source_id: x.id, entity_id: x.entity_id, unit_id: x.unit_id ?? null, date: x.issue_date, amount: x.total_cents, history: `Fatura nº ${x.number} — ${x.customer_name}`.slice(0, 300), doc_ref: `Fatura ${x.number}` },
       [['clientes', map.get('clientes')], ['fatura_receita', map.get('fatura_receita')]]);
   }
   // 2) COBRANÇAS e PAGAMENTOS do Financeiro (reconhecidos na data do registro); os da fatura já entraram em (1)
@@ -918,7 +928,7 @@ function proposals(cid, from, to, entityFilter) {
     const date = dayOf(f.created_at);
     if (date < from || date > to || AGREEMENT_SOURCES.has(f.source) || seenOrLinked('fin_lancamento', f.id) || f.amount_cents <= 0) continue;
     const ruleKey = `fin:${f.audience}:${f.source}`;
-    const p = { source_type: 'fin_lancamento', source_id: f.id, entity_id: defEnt, date, amount: f.amount_cents, history: `${f.audience === 'cliente' ? 'A receber' : 'A pagar'}: ${f.description}${f.name ? ` · ${f.name}` : ''}`.slice(0, 300), doc_ref: f.ref || `Fin ${f.id}` };
+    const p = { source_type: 'fin_lancamento', source_id: f.id, entity_id: defEnt, unit_id: f.unit_id ?? null, date, amount: f.amount_cents, history: `${f.audience === 'cliente' ? 'A receber' : 'A pagar'}: ${f.description}${f.name ? ` · ${f.name}` : ''}`.slice(0, 300), doc_ref: f.ref || `Fin ${f.id}` };
     if (f.audience === 'cliente') {
       const rk = map.get(ruleKey) ? ruleKey : 'receita_padrao';
       push(p, [['clientes', map.get('clientes')], [rk, map.get(rk)]]);
@@ -934,12 +944,12 @@ function proposals(cid, from, to, entityFilter) {
     if (seenOrLinked('fin_baixa', f.id)) continue;
     const amount = f.paid_cents || f.amount_cents;
     if (amount <= 0) continue;
-    const p = { source_type: 'fin_baixa', source_id: f.id, entity_id: f.inv_entity || defEnt, date: f.paid_at, amount, history: `${f.audience === 'cliente' ? 'Recebimento' : 'Pagamento'}: ${f.description}${f.name ? ` · ${f.name}` : ''}`.slice(0, 300), doc_ref: f.ref || `Fin ${f.id}` };
+    const p = { source_type: 'fin_baixa', source_id: f.id, entity_id: f.inv_entity || defEnt, unit_id: f.unit_id ?? null, date: f.paid_at, amount, history: `${f.audience === 'cliente' ? 'Recebimento' : 'Pagamento'}: ${f.description}${f.name ? ` · ${f.name}` : ''}`.slice(0, 300), doc_ref: f.ref || `Fin ${f.id}` };
     if (f.audience === 'cliente') push(p, [['baixa_sem_conta', map.get('baixa_sem_conta')], ['clientes', map.get('clientes')]]);
     else push(p, [['fornecedores', map.get('fornecedores')], ['baixa_sem_conta', map.get('baixa_sem_conta')]]);
   }
   // 4) MOVIMENTAÇÕES DE CAIXA: entrada D banco / C contrapartida; saída D contrapartida / C banco
-  const movs = db.prepare(`SELECT m.*, a.entity_id AS acc_entity, a.type AS acc_type, a.name AS acc_name FROM fin_movements m JOIN fin_accounts a ON a.id = m.account_id
+  const movs = db.prepare(`SELECT m.*, a.entity_id AS acc_entity, a.type AS acc_type, a.name AS acc_name${tableHas('fin_accounts', 'unit_id') ? ', a.unit_id AS acc_unit' : ''} FROM fin_movements m JOIN fin_accounts a ON a.id = m.account_id
     WHERE m.company_id = ? AND m.date BETWEEN ? AND ? ORDER BY m.date, m.id`).all(cid, from, to);
   const movRow = db.prepare('SELECT * FROM fin_movements WHERE id = ? AND company_id = ?');
   const finAud = db.prepare('SELECT audience FROM fin_entries WHERE id = ? AND company_id = ?');
@@ -959,7 +969,7 @@ function proposals(cid, from, to, entityFilter) {
       if (!cpKey) cpKey = eff.amount_cents > 0 ? 'receita_padrao' : 'despesa_padrao';
     }
     const amount = Math.abs(m.amount_cents);
-    const p = { source_type: 'caixa_mov', source_id: m.id, entity_id: m.acc_entity || defEnt, date: m.date, amount, history: `${m.acc_name}: ${m.description}`.slice(0, 300), doc_ref: `Caixa ${m.id}` };
+    const p = { source_type: 'caixa_mov', source_id: m.id, entity_id: m.acc_entity || defEnt, unit_id: m.acc_unit ?? null, date: m.date, amount, history: `${m.acc_name}: ${m.description}`.slice(0, 300), doc_ref: `Caixa ${m.id}` };
     const bank = [bankKey, map.get(bankKey)]; const cp = [cpKey, map.get(cpKey)];
     push(p, m.amount_cents > 0 ? [bank, cp] : [cp, bank]);
   }
@@ -1023,7 +1033,7 @@ export function generate(cid, actor, b = {}) {
     if (!dry) {
       for (const p of out) {
         if (linked(cid, p.source_type, p.source_id)) continue; // corrida: outra geração já pegou
-        ids.push(insertEntry(cid, u.id, { entity_id: p.entity_id, date: p.date, history: p.history, doc_ref: p.doc_ref, origin: SOURCE_ORIGIN[p.source_type], source_type: p.source_type, source_id: p.source_id, lines: p.lines, total: p.amount }));
+        ids.push(insertEntry(cid, u.id, { entity_id: p.entity_id, date: p.date, history: p.history, doc_ref: p.doc_ref, origin: SOURCE_ORIGIN[p.source_type], source_type: p.source_type, source_id: p.source_id, lines: p.lines, total: p.amount, unit_id: p.unit_id ?? null }));
         created++;
       }
       audit(cid, who(u), 'contabil.rascunhos_gerados', 'acc_entry', null, { de: from, ate: to, entity_id: ent, criados: created, pendentes: pend.length });
@@ -1057,18 +1067,26 @@ function periodArgs(cid, b) {
   const to = dateOr(b.to, 'Fim', today() < monthEnd(periodOf(from)) ? today() : monthEnd(periodOf(from)));
   if (to < from) throw fail('PERIODO_INVALIDO', 'O fim do período é antes do início');
   const ent = b.entity_id ? entityRow(cid, b.entity_id) : null;
-  return { from, to, ent };
+  return { from, to, ent, unit: unitArg(cid, b.unit_id) };
 }
+/** 108: filtro OPCIONAL por unidade nos relatórios (só lançamentos com essa unidade). Vazio = sem filtro (como antes). */
+function unitArg(cid, raw) {
+  if (raw === undefined || raw === null || raw === '') return null;
+  const u = db.prepare('SELECT id, name FROM units WHERE id = ? AND company_id = ?').get(Number(raw), cid);
+  if (!u) throw fail('UNIDADE_INVALIDA', 'Unidade não encontrada', 404);
+  return u;
+}
+const UNIT_REPORT_NOTE = 'Filtro por unidade: só os lançamentos com unidade (gerados de faturas, cobranças, contas do caixa e baixas de carros que têm unidade). Lançamentos manuais e antigos ficam sem unidade e só aparecem sem o filtro.';
 /** Somas por conta analítica: prev (antes de from, D−C), deb e cre (no período). Só lançados. */
-function sums(cid, from, to, entityId, { semEncerramento = false } = {}) {
+function sums(cid, from, to, entityId, { semEncerramento = false, unitId = null } = {}) {
   const rows = db.prepare(`SELECT l.account_id,
       COALESCE(SUM(CASE WHEN e.date < @from THEN l.debit_cents - l.credit_cents END), 0) AS prev,
       COALESCE(SUM(CASE WHEN e.date >= @from THEN l.debit_cents END), 0) AS deb,
       COALESCE(SUM(CASE WHEN e.date >= @from THEN l.credit_cents END), 0) AS cre
     FROM acc_lines l JOIN acc_entries e ON e.id = l.entry_id
     WHERE e.company_id = @cid AND e.status = 'lancado' AND l.removed_at IS NULL AND e.date <= @to ${entityId ? 'AND e.entity_id = @ent' : ''}
-      ${semEncerramento ? "AND e.origin <> 'encerramento'" : ''}
-    GROUP BY l.account_id`).all({ cid, from, to, ...(entityId ? { ent: entityId } : {}) });
+      ${semEncerramento ? "AND e.origin <> 'encerramento'" : ''}${unitId ? ' AND e.unit_id = @unit' : ''}
+    GROUP BY l.account_id`).all({ cid, from, to, ...(entityId ? { ent: entityId } : {}), ...(unitId ? { unit: unitId } : {}) });
   return new Map(rows.map((r) => [r.account_id, r]));
 }
 const sideOf = (c) => (c > 0 ? 'D' : c < 0 ? 'C' : '');
@@ -1076,8 +1094,8 @@ const sideOf = (c) => (c > 0 ? 'D' : c < 0 ? 'C' : '');
 /** BALANCETE DE VERIFICAÇÃO: por conta, saldo anterior, débitos, créditos e saldo atual; sintéticas somam as filhas. */
 export function balancete(cid, actor, b = {}) {
   viewer(actor);
-  const { from, to, ent } = periodArgs(cid, b);
-  const s = sums(cid, from, to, ent?.id);
+  const { from, to, ent, unit } = periodArgs(cid, b);
+  const s = sums(cid, from, to, ent?.id, { unitId: unit?.id });
   const accounts = db.prepare('SELECT * FROM acc_accounts WHERE company_id = ?').all(cid).sort((x, y) => codeSort(x.code, y.code));
   const byId = new Map(accounts.map((a) => [a.id, { ...a, prev: 0, deb: 0, cre: 0 }]));
   for (const [id, r] of s) {
@@ -1092,7 +1110,7 @@ export function balancete(cid, actor, b = {}) {
   const totals = { debitos_cents: an.reduce((x, r) => x + r.deb, 0), creditos_cents: an.reduce((x, r) => x + r.cre, 0), saldo_anterior_cents: an.reduce((x, r) => x + r.prev, 0) };
   totals.saldo_atual_cents = totals.saldo_anterior_cents + totals.debitos_cents - totals.creditos_cents;
   totals.ok = totals.debitos_cents === totals.creditos_cents && totals.saldo_atual_cents === 0;
-  return { from, to, entity: ent ? { id: ent.id, name: entityName(ent) } : null, rows, totals };
+  return { from, to, entity: ent ? { id: ent.id, name: entityName(ent) } : null, rows, totals, ...(unit ? { unit, unit_note: UNIT_REPORT_NOTE } : {}) };
 }
 
 export const DRE_GROUPS = [
@@ -1111,36 +1129,38 @@ export function dre(cid, actor, b = {}) {
  * resultado apurado do período mesmo depois do encerramento. O balancete e o razão mostram o encerramento.
  */
 export function dreData(cid, b = {}) {
-  const { from, to, ent } = periodArgs(cid, b);
-  const s = sums(cid, from, to, ent?.id, { semEncerramento: true });
+  const { from, to, ent, unit } = periodArgs(cid, b);
+  const s = sums(cid, from, to, ent?.id, { semEncerramento: true, unitId: unit?.id });
   const accounts = db.prepare("SELECT * FROM acc_accounts WHERE company_id = ? AND type IN ('receita','custo','despesa')").all(cid).sort((x, y) => codeSort(x.code, y.code));
   const groups = DRE_GROUPS.map((g) => {
     const contas = accounts.filter((a) => a.type === g.key && a.analytic).map((a) => { const r = s.get(a.id); const v = r ? (g.sign < 0 ? r.cre - r.deb : r.deb - r.cre) : 0; return { id: a.id, code: a.code, name: a.name, valor_cents: v }; }).filter((x) => x.valor_cents);
     return { key: g.key, label: g.label, total_cents: contas.reduce((x, c) => x + c.valor_cents, 0), contas };
   });
   const [rec, cus, des] = groups.map((g) => g.total_cents);
-  return { from, to, entity: ent ? { id: ent.id, name: entityName(ent) } : null, groups, receitas_cents: rec, custos_cents: cus, resultado_bruto_cents: rec - cus, despesas_cents: des, resultado_cents: rec - cus - des };
+  return { from, to, entity: ent ? { id: ent.id, name: entityName(ent) } : null, groups, receitas_cents: rec, custos_cents: cus, resultado_bruto_cents: rec - cus, despesas_cents: des, resultado_cents: rec - cus - des, ...(unit ? { unit, unit_note: UNIT_REPORT_NOTE } : {}) };
 }
 
 /** RAZÃO de uma conta (sintética: soma as filhas): saldo anterior, cada partida com saldo corrido, saldo final. */
 export function razao(cid, actor, b = {}) {
   viewer(actor);
-  const { from, to, ent } = periodArgs(cid, b);
+  const { from, to, ent, unit } = periodArgs(cid, b);
   const a = accountRow(cid, b.account_id);
   const ids = db.prepare('SELECT id FROM acc_accounts WHERE company_id = ? AND (id = ? OR code LIKE ?)').pluck().all(cid, a.id, `${a.code}.%`);
   const ph = ids.map(() => '?').join(',');
-  const entArgs = ent ? [ent.id] : [];
+  const entArgs = [...(ent ? [ent.id] : []), ...(unit ? [unit.id] : [])];
+  const unitSql = unit ? ' AND e.unit_id = ?' : ''; // 108
   const prev = db.prepare(`SELECT COALESCE(SUM(l.debit_cents - l.credit_cents), 0) FROM acc_lines l JOIN acc_entries e ON e.id = l.entry_id
-    WHERE e.company_id = ? AND e.status = 'lancado' AND l.removed_at IS NULL AND e.date < ? AND l.account_id IN (${ph}) ${ent ? 'AND e.entity_id = ?' : ''}`).pluck().get(cid, from, ...ids, ...entArgs);
+    WHERE e.company_id = ? AND e.status = 'lancado' AND l.removed_at IS NULL AND e.date < ? AND l.account_id IN (${ph}) ${ent ? 'AND e.entity_id = ?' : ''}${unitSql}`).pluck().get(cid, from, ...ids, ...entArgs);
   let bal = prev;
   const lines = db.prepare(`SELECT e.id AS entry_id, e.number, e.date, e.history, e.doc_ref, e.origin, l.debit_cents, l.credit_cents, l.memo, ac.code AS account_code, ac.name AS account_name
     FROM acc_lines l JOIN acc_entries e ON e.id = l.entry_id JOIN acc_accounts ac ON ac.id = l.account_id
-    WHERE e.company_id = ? AND e.status = 'lancado' AND l.removed_at IS NULL AND e.date BETWEEN ? AND ? AND l.account_id IN (${ph}) ${ent ? 'AND e.entity_id = ?' : ''}
+    WHERE e.company_id = ? AND e.status = 'lancado' AND l.removed_at IS NULL AND e.date BETWEEN ? AND ? AND l.account_id IN (${ph}) ${ent ? 'AND e.entity_id = ?' : ''}${unitSql}
     ORDER BY e.date, e.number, l.position`).all(cid, from, to, ...ids, ...entArgs)
     .map((l) => { bal += l.debit_cents - l.credit_cents; return { ...l, code: code(l.number), saldo_cents: bal }; });
   return {
     from, to, entity: ent ? { id: ent.id, name: entityName(ent) } : null, account: shapeAccount(a), saldo_anterior_cents: prev, lines,
     debitos_cents: lines.reduce((x, l) => x + l.debit_cents, 0), creditos_cents: lines.reduce((x, l) => x + l.credit_cents, 0), saldo_final_cents: bal,
+    ...(unit ? { unit, unit_note: UNIT_REPORT_NOTE } : {}),
   };
 }
 
@@ -1183,7 +1203,7 @@ export function reportFile(cid, actor, kind, fmt, b = {}) {
   const u = viewer(actor);
   const r = compute(cid, actor, kind, b);
   const base = `${kind}_${r.from}_${r.to}`;
-  audit(cid, who(u), 'contabil.relatorio', 'acc_report', null, { relatorio: kind, formato: fmt, de: r.from, ate: r.to, entity_id: r.entity?.id || null });
+  audit(cid, who(u), 'contabil.relatorio', 'acc_report', null, { relatorio: kind, formato: fmt, de: r.from, ate: r.to, entity_id: r.entity?.id || null, ...(r.unit ? { unit_id: r.unit.id } : {}) });
   if (fmt === 'csv') return { mime: 'text/csv; charset=utf-8', name: `${base}.csv`, body: toCsv(table(kind, r)) };
   if (fmt === 'xlsx') return { mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', name: `${base}.xlsx`, body: writeXlsx(table(kind, r, true), TITLES[kind]) };
   if (fmt !== 'html') throw fail('FORMATO_INVALIDO', 'Formato inválido');
@@ -1196,7 +1216,7 @@ td.n,th.n{text-align:right}tr.tot td{font-weight:bold;border-top:2px solid #333}
 @media print{button{display:none}body{margin:8mm}}</style></head><body>
 <button onclick="print()">🖨️ Imprimir / salvar em PDF</button>
 <h1>${esc(title)}</h1>
-<p>${esc(r.entity ? r.entity.name : 'Todas as empresas do grupo (consolidado simples)')} · período ${brDate(r.from)} a ${brDate(r.to)} · contabilidade GERENCIAL (não substitui a escrituração do contador)</p>
+<p>${esc(r.entity ? r.entity.name : 'Todas as empresas do grupo (consolidado simples)')}${r.unit ? ` · unidade ${esc(r.unit.name)}` : ''} · período ${brDate(r.from)} a ${brDate(r.to)} · contabilidade GERENCIAL (não substitui a escrituração do contador)</p>
 ${kind === 'balancete' && !r.totals.ok ? '<p class="warn">Atenção: débitos e créditos não fecham.</p>' : ''}
 <table><thead><tr>${t[0].map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>
 ${t.slice(1).map((row, i, all) => `<tr class="${i === all.length - 1 ? 'tot' : ''}">${row.map((c) => `<td class="${/^-?[\d.]+,\d{2}$/.test(String(c)) ? 'n' : ''}">${esc(c)}</td>`).join('')}</tr>`).join('\n')}
@@ -1692,7 +1712,7 @@ function vehicleDisposalProposals(cid, entityFilter, { period = null } = {}) {
   for (const v of vehicles) {
     const entity_id = vehicleEntity(cid, v, defEnt);
     if (entityFilter && entity_id !== entityFilter) continue;
-    const base = { vehicle_id: v.id, plate: v.plate, description: [v.brand, v.model].filter(Boolean).join(' '), entity_id, sale_date: v.sale_date, sale_cents: v.sale_cents ?? null, status: v.status };
+    const base = { vehicle_id: v.id, plate: v.plate, description: [v.brand, v.model].filter(Boolean).join(' '), entity_id, sale_date: v.sale_date, sale_cents: v.sale_cents ?? null, status: v.status, unit_id: v.unit_id ?? null };
     const link = linkOf.get(cid, v.id);
     if (link && linkAlive(link.entry_id)) {
       out.already++;
@@ -1747,7 +1767,7 @@ export function generateVehicleDisposals(cid, actor, b = {}) {
     for (const it of p.items) {
       const total = it.lines.reduce((s2, l) => s2 + l.debit_cents, 0);
       const eid = insertEntry(cid, u.id, {
-        entity_id: it.entity_id, date: it.sale_date, origin: 'baixa_veiculo', total, doc_ref: `VEIC-BAIXA-${it.plate}`,
+        entity_id: it.entity_id, date: it.sale_date, origin: 'baixa_veiculo', total, doc_ref: `VEIC-BAIXA-${it.plate}`, unit_id: it.unit_id ?? null,
         lines: it.lines.map(({ account_id, debit_cents, credit_cents, memo }) => ({ account_id, debit_cents, credit_cents, memo })),
         history: `Baixa do veículo ${it.plate}${it.description ? ` (${it.description})` : ''} em ${brDate(it.sale_date)} — custo ${brl(it.cost_cents)}, depreciação ${brl(it.accum_cents)}, venda ${brl(it.sale_used_cents)}: ${it.result_cents >= 0 ? 'ganho' : 'perda'} de ${brl(Math.abs(it.result_cents))}`.slice(0, 300),
       });
@@ -1983,6 +2003,7 @@ export function meta(cid, actor) {
     entities: db.prepare('SELECT id, razao, fantasia, cnpj, is_default FROM legal_entities WHERE company_id = ? AND active = 1 ORDER BY is_default DESC, razao').all(cid)
       .map((e) => ({ ...e, label: entityName(e) })),
     has_plan: hasData(cid),
+    units: db.prepare('SELECT id, name FROM units WHERE company_id = ? AND active = 1 ORDER BY name').all(cid), // 108: filtro por unidade nos relatórios
   };
 }
 
