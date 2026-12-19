@@ -1,0 +1,105 @@
+# 🔐 Segurança, acessos e pedidos LGPD (SAL SECURITY + SAL CORE, migração 093)
+
+Código: `src/seguranca.js` (regras e rotas `/api/seguranca`), `public/seguranca.js` (telas). Ganchos pequenos em `src/server.js` (login e sessão). Testes: `test/seguranca-login.test.js` (sobe o servidor de verdade) e `test/seguranca-lgpd.test.js`.
+
+Onde fica:
+- **Seu nome (canto de cima) › 🖥️ Minhas sessões e aparelhos**: para todo mundo.
+- **🛡️ Compliance**, abas novas: **🖥️ Sessões e senhas**, **👥 Perfis e acessos**, **📜 Auditoria** (precisam de "Segurança: ver") e **🧾 Pedidos LGPD** (precisa de "LGPD: atender"). O administrador vê tudo.
+
+## 1. Minhas sessões e aparelhos
+
+- Mostra cada aparelho em que a conta está aberta: navegador e sistema (ex.: "Chrome no Android"), IP, quando entrou e o último uso. O aparelho atual aparece marcado.
+- **Encerrar** derruba aquele aparelho na hora: no próximo clique, ele pede login. **Encerrar todas as outras sessões** mantém só o aparelho atual.
+- A sessão atual não se encerra por aqui: use "Sair desta conta".
+- Sessões abertas antes da atualização aparecem como "Aberta antes da atualização (sem detalhes)".
+
+## 2. Sessões e senhas (Compliance)
+
+### Política (só o administrador muda; tudo fica na auditoria `seguranca.politica`)
+
+| Regra | Padrão | Faixa |
+|---|---|---|
+| Tamanho mínimo da senha | 8 | 6 a 64 |
+| Tentativas erradas antes do bloqueio | 5 (como antes) | 3 a 10 |
+| Minutos de bloqueio | 15 (como antes) | 5 a 60 |
+| Encerrar sessão parada há | **Desligado** (30 dias desde o login, como antes) | 15 min, 30 min, 1 h, 2 h, 4 h, 8 h ou 24 h |
+| Avisar no WhatsApp ao entrar por um aparelho novo | **Desligado** | liga/desliga |
+| Prazo interno dos pedidos LGPD (dias) | 15 | 1 a 90 |
+
+- **A política de senha vale só quando a senha é criada ou trocada** (Ajustes › Usuários e troca da própria senha). Nunca no login: ninguém é trancado por ter uma senha antiga curta.
+- Além do tamanho, a senha nova não pode ser igual ao usuário, nem uma senha muito comum (ex.: `12345678`, `senha123`), nem um caractere repetido. Máximo de 72 caracteres.
+- **Não há troca obrigatória periódica** (de propósito).
+- **Inatividade:** ligada, a sessão parada há mais tempo que o limite cai no próximo uso (auditoria `seguranca.sessao_expirada_inatividade`). O "último uso" é anotado no máximo uma vez por minuto. Sessão aberta antes da atualização começa a contar no primeiro uso, sem cair de cara. Se algo falhar nessa conferência, a sessão continua valendo (não tranca ninguém).
+
+### Bloqueados agora e desbloquear
+- Lista quem passou do limite de tentativas erradas e quando libera sozinho.
+- **Desbloquear** (administrador) zera a contagem daquela pessoa na hora (`login_unlocks`, auditoria `seguranca.login_desbloqueado`). O limite por IP (20 em 15 min) continua igual.
+
+### Sessões abertas da equipe
+- Quem tem "Segurança: ver" vê todas as sessões da empresa. O administrador **encerra** uma sessão ou **todas as sessões de uma pessoa** (auditoria `seguranca.sessao_encerrada` / `seguranca.sessoes_encerradas`). A sessão do próprio administrador não cai junto.
+- Desativar um usuário ou trocar a senha dele já derrubava as sessões (continua igual).
+
+### Aviso de login em aparelho novo
+- "Aparelho" = navegador + sistema. O IP vai só na mensagem (celular troca de IP o tempo todo; alertar por IP seria spam).
+- Todo login por aparelho novo fica na auditoria (`seguranca.login_aparelho_novo`), com ou sem aviso. O primeiro login de uma pessoa não conta.
+- Os aparelhos conhecidos foram preenchidos com o histórico de logins na migração, para ninguém receber aviso à toa depois da atualização.
+- Com o aviso ligado, a pessoa recebe no **próprio celular cadastrado em Ajustes › Usuários** (o mesmo da verificação em duas etapas): *"🔐 Novo acesso à sua conta do ZapDesk: Chrome no Android, IP …, em 19/12/2026 14:30 (horário de Cuiabá). Se foi você, pode ignorar. Se NÃO foi, troque sua senha agora e avise o administrador."*
+- Precisa do WhatsApp do ZapDesk conectado. O envio acontece em segundo plano: se falhar, o login segue normal e a falha fica na auditoria (`seguranca.alerta_login_falhou`). A mensagem não entra no histórico de conversas. Com o provedor oficial (Meta), texto livre só chega a quem falou com a empresa nas últimas 24 h.
+
+## 3. Perfis e acessos
+
+- **Modelos prontos:** Atendente (só o padrão), Comercial, Financeiro, Frota e Gestor (vê todos os módulos e aprova reservas, OS, compras e férias; sem administrar empresas, integrações, alçadas, segurança e RH sensível). Abra cada um para ver a lista. **São pontos de partida: confira antes de aplicar.**
+- **Perfis da empresa:** o administrador cria do zero ou copia um modelo, escolhe as permissões, edita e arquiva.
+- **Aplicar** (administrador): as permissões avulsas da pessoa passam a ser **exatamente** as do perfil. O nome do perfil aparece na matriz. Fica na auditoria `usuario.perfil_aplicado`, com o antes e o depois. Administrador não recebe perfil (já tem todas). Depois de aplicar, dá para ajustar nas colunas de Ajustes › Usuários, como sempre.
+- **Quem tem acesso a quê:** matriz pessoa × permissão (👑 administrador, ✅ avulsa, ☑️ padrão de todo atendente; 🔒 = só pessoas, o Lion nunca recebe), com filtro e exportação em **CSV** e **Excel (XLSX)** (auditoria `seguranca.matriz_exportada`).
+
+## 4. Auditoria
+
+- Mostra o registro de auditoria **da empresa**, com filtros: período (horário de Cuiabá), pessoa, tipo de ator (pessoa, Lion, sistema, gateway), "ação contém", entidade e ID. São 100 por página.
+- **Exportar** em CSV ou Excel: até 10.000 linhas com os filtros escolhidos. A exportação também fica registrada (`seguranca.auditoria_exportada`).
+- Senhas, códigos e documentos nunca são gravados na auditoria.
+
+## 5. Pedidos LGPD do titular
+
+Base: Lei 13.709/2018, art. 18 (direitos do titular) e art. 19 (confirmação e acesso). Fonte: https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm
+
+- **Registrar pedido:** tipo (os incisos do art. 18 e a oposição do § 2º), nome do titular, CPF/CNPJ (**só os 4 últimos dígitos ficam guardados**; o documento inteiro fica no CRM), contato para resposta, por onde chegou, data de recebimento, nº do cliente no CRM (opcional), responsável e o que foi pedido. Recebe o protocolo `LGPD-0001`.
+- **Prazo:**
+  - **Confirmação e acesso:** prazo **legal** de até 15 dias do requerimento (art. 19, II).
+  - **Demais tipos:** a lei remete a regulamento (art. 18, § 5º). O prazo mostrado é **interno da empresa** (padrão 15 dias, ajustável), e a tela diz isso.
+  - Vencidos aparecem em destaque e no contador da aba.
+- **Andamento:** responsável, ligação ao cliente, **conferência de identidade** (obrigatório dizer como foi conferida), resposta, situação (recebido, em andamento, atendido, indeferido, cancelado) e notas. Tudo vai para o histórico do pedido e para a auditoria (`lgpd.pedido_registrado`, `lgpd.pedido_atualizado`).
+  - **Atendido** exige identidade conferida e a resposta dada.
+  - **Indeferido** exige as razões de fato ou de direito (art. 18, § 4º).
+  - Pedido encerrado só aceita nota.
+- **Ações:**
+  - **📄 Relatório do titular:** é o relatório do CRM (administrador).
+  - **🧹 Anonimizar o cliente:** usa a mesma anonimização do CRM. Só o administrador, só em pedidos de anonimização, eliminação, revogação ou oposição, com o cliente ligado, a identidade conferida e confirmação. Não pode ser desfeita. Faturas, recibos e lançamentos contábeis continuam guardados (guarda legal, P-17).
+- **O sistema não envia nada ao titular nem à ANPD:** a resposta é dada pelo canal combinado e registrada aqui. O atendimento é gratuito (art. 18, § 5º).
+
+## 6. Permissões
+
+| Permissão | O que libera |
+|---|---|
+| `seguranca.ver` | Auditoria (ver e exportar), matriz de acesso, perfis (ver), sessões da equipe (ver) e bloqueados (ver) |
+| `lgpd.atender` | Registrar e atender pedidos LGPD do titular |
+| administrador | Política, desbloquear, encerrar sessões de outra pessoa, criar/editar/aplicar perfis, anonimizar pelo pedido |
+| (nenhuma) | Minhas sessões |
+
+As duas permissões são **só de pessoas** (HUMAN_ONLY): o Lion nunca recebe. Para ver as abas, a pessoa precisa também abrir o 🛡️ Compliance (administrador ou "Compliance: ver").
+
+## 7. Rotas (`/api/seguranca`)
+
+- `GET /minhas-sessoes` e `POST /minhas-sessoes/:id/encerrar` (`:id` = número da sessão ou `outras`).
+- `GET /meta`, `PUT /politica`, `GET /bloqueados`, `POST /bloqueados/:userId/desbloquear`.
+- `GET /sessoes`, `POST /sessoes/:id/encerrar`, `POST /usuarios/:id/encerrar-sessoes`.
+- `GET|POST /perfis`, `PUT /perfis/:id`, `POST /perfis/:id/arquivar`, `POST /usuarios/:id/aplicar-perfil` (`{ perfil: 'financeiro' | 'p12' }`).
+- `GET /matriz`, `GET /matriz/exportar?formato=csv|xlsx`.
+- `GET /auditoria?de=&ate=&user_id=&actor_type=&acao=&entidade=&entidade_id=&limit=&offset=`, `GET /auditoria/filtros`, `GET /auditoria/exportar?…&formato=csv|xlsx`.
+- `GET /lgpd/meta`, `GET|POST /lgpd/pedidos`, `GET|PUT /lgpd/pedidos/:id`, `POST /lgpd/pedidos/:id/anonimizar` (`{ confirm: true }`).
+
+## 8. Banco (migração 093_seguranca, só acrescenta)
+
+- `sessions`: colunas novas `ip`, `user_agent`, `last_seen`. As sessões continuam guardadas só como hash.
+- `users.perm_profile`: nome do último perfil aplicado.
+- Tabelas novas: `login_unlocks`, `known_devices`, `perm_profiles`, `lgpd_requests` e `lgpd_request_events`.

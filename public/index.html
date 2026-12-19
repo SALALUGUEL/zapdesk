@@ -103,6 +103,7 @@
         <button type="button" data-menu="team">💬 Chat interno</button>
         <button type="button" data-menu="wall">🎨 Fundo, cores e modo escuro</button>
         <button type="button" data-menu="seguranca">🔐 Segurança (verificação em duas etapas)</button>
+        <button type="button" id="meSessoes">🖥️ Minhas sessões e aparelhos</button>
         <button type="button" data-menu="logout">🚪 Sair desta conta</button>
         <button type="button" data-menu="logoutall" class="muted-btn">🚪 Sair de todas as contas</button>
       </div>
@@ -1131,11 +1132,19 @@
       <button data-cmppane="cmpRet">🗄️ Retenção</button>
       <button data-cmppane="cmpInc">🚨 Incidentes</button>
       <button data-cmppane="cmpSeg">🔐 Segurança da equipe</button>
+      <button data-cmppane="cmpSess" class="seg93-tab hidden">🖥️ Sessões e senhas</button>
+      <button data-cmppane="cmpAcessos" class="seg93-tab hidden">👥 Perfis e acessos</button>
+      <button data-cmppane="cmpAud" class="seg93-tab hidden">📜 Auditoria</button>
+      <button data-cmppane="cmpLgpd" class="seg93-tab hidden">🧾 Pedidos LGPD <span id="cmpLgpdBadge" class="com-pend hidden"></span></button>
     </nav>
     <div id="cmpRiscos" class="cmp-pane com-pane"></div>
     <div id="cmpRet" class="cmp-pane com-pane hidden"></div>
     <div id="cmpInc" class="cmp-pane com-pane hidden"></div>
     <div id="cmpSeg" class="cmp-pane com-pane hidden"></div>
+    <div id="cmpSess" class="cmp-pane com-pane hidden"></div>
+    <div id="cmpAcessos" class="cmp-pane com-pane hidden"></div>
+    <div id="cmpAud" class="cmp-pane com-pane hidden"></div>
+    <div id="cmpLgpd" class="cmp-pane com-pane hidden"></div>
   </dialog>
   <dialog id="intDlg" class="dlg com-dlg">
     <header class="dlg-head"><strong>🔌 Central de integrações</strong><button class="icon" data-close>✕</button></header>
@@ -1218,6 +1227,10 @@
     <div id="mktCup" class="mkt-pane com-pane hidden"></div>
     <div id="mktOrig" class="mkt-pane com-pane hidden"></div>
     <div id="mktRel" class="mkt-pane com-pane hidden"></div>
+  </dialog>
+  <dialog id="sesDlg" class="dlg small">
+    <header class="dlg-head"><strong>🖥️ Minhas sessões e aparelhos</strong><button class="icon" data-close>✕</button></header>
+    <div id="sesBody" class="grid"></div>
   </dialog>
   <dialog id="segDlg" class="dlg small">
     <header class="dlg-head"><strong>🔐 Segurança da sua conta</strong><button class="icon" data-close>✕</button></header>
@@ -1589,6 +1602,7 @@
   <script src="/orcamento.js"></script>
   <script src="/precificacao.js"></script>
   <script src="/compliance.js"></script>
+  <script src="/seguranca.js"></script>
   <script src="/integracoes.js"></script>
   <script src="/portais.js"></script>
   <script src="/crm360.js"></script>
