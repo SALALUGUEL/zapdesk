@@ -18,8 +18,8 @@
 //  TERRITÓRIOS (lic_territories): cidade/UF por licenciado; duas licenças ATIVAS na mesma cidade geram AVISO de
 //    conflito (não bloqueia: exclusividade depende do contrato, P-22). Remover = marcar removido, sem apagar.
 //  ISOLAMENTO COMERCIAL: o plano e os módulos ficam gravados nas configurações da empresa do licenciado
-//    (company_settings 'licenciamento.modulos'); moduleAllowed() responde se um módulo está no plano. Hoje é
-//    RELATÓRIO: o bloqueio efetivo dos módulos fora do plano só faz sentido quando o licenciado tiver login.
+//    (company_settings 'licenciamento.modulos'); moduleAllowed() responde se um módulo está no plano. O bloqueio nas
+//    rotas, o bloqueio por limite e a exclusividade territorial são OPÇÕES desligadas (126, src/licenciamento-regras.js).
 //    INDICADORES (somente leitura): usuários, carros e unidades em uso na empresa do licenciado × limites do plano.
 //  ROYALTIES: nenhuma cobrança é gerada (operação financeira é humana). Há só o relatório "o que seria devido",
 //    que fica vazio enquanto os valores não forem definidos.
@@ -141,6 +141,17 @@ export const MODULES = {
   empresas: 'Empresas do grupo e unidades',
 };
 export const P22 = 'definir (P-22)';
+// 126 (src/licenciamento-regras.js): opções configuráveis, DESLIGADAS por padrão (o modelo comercial é decisão do dono, P-22).
+/** Ao passar do limite do plano: 'avisar' (padrão, como antes) ou 'bloquear' novos cadastros. Gravado em lic_plans.limit_mode. */
+export const LIMIT_MODES = { avisar: 'Só avisar (padrão)', bloquear: 'Bloquear novos cadastros' };
+/** Sobreposição de território com licenciado ATIVO: 'avisar' (padrão, como antes) ou 'bloquear'. Opção da matriz. */
+export const TERR_MODES = { avisar: 'Só avisar (padrão)', bloquear: 'Bloquear (exclusividade territorial)' };
+export const OPT_TERR_MODE = 'licenciamento.territorio_modo';
+export const OPT_BLOCK_MODULES = 'licenciamento.bloquear_modulos';
+/** Território que cobre a UF inteira (cidade_norm = '*'). */
+export const WHOLE_UF = '*';
+export const WHOLE_UF_LABEL = 'Todo o estado';
+export const territoryMode = () => (companySetting(MATRIZ, OPT_TERR_MODE) === 'bloquear' ? 'bloquear' : 'avisar');
 export const UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
 const DIR = path.join(DATA_DIR, 'licenciamento');
 const MAX_DOC = 10 * 1024 * 1024;
@@ -252,6 +263,7 @@ export function planShape(p) {
     id: p.id, name: p.name, description: p.description, status: p.status, modules,
     modules_labels: modules.map((m) => MODULES[m]),
     max_users: p.max_users, max_vehicles: p.max_vehicles, max_units: p.max_units,
+    limit_mode: p.limit_mode === 'bloquear' ? 'bloquear' : 'avisar', limit_mode_label: LIMIT_MODES[p.limit_mode === 'bloquear' ? 'bloquear' : 'avisar'],
     adhesion_fee_cents: p.adhesion_fee_cents, monthly_fee_cents: p.monthly_fee_cents, royalty_pct: p.royalty_pct, royalty_base: p.royalty_base, terms_note: p.terms_note,
     adhesion_fee_text: money(p.adhesion_fee_cents) || P22,
     monthly_fee_text: money(p.monthly_fee_cents) || P22,
@@ -278,6 +290,7 @@ function cleanPlan(b, cur = {}) {
     max_users: pick('max_users', intOrNull, 'Limite de usuários'),
     max_vehicles: pick('max_vehicles', intOrNull, 'Limite de carros'),
     max_units: pick('max_units', intOrNull, 'Limite de unidades'),
+    limit_mode: (() => { const m = b.limit_mode !== undefined ? String(b.limit_mode || 'avisar') : cur.limit_mode || 'avisar'; if (!LIMIT_MODES[m]) throw fail('MODO_INVALIDO', 'Ao passar do limite: escolha "só avisar" ou "bloquear"'); return m; })(),
     adhesion_fee_cents: b.adhesion_fee !== undefined ? centsOrNull(b.adhesion_fee, 'Taxa de adesão') : cur.adhesion_fee_cents ?? null,
     monthly_fee_cents: b.monthly_fee !== undefined ? centsOrNull(b.monthly_fee, 'Mensalidade') : cur.monthly_fee_cents ?? null,
     royalty_pct: b.royalty_pct !== undefined ? pctOrNull(b.royalty_pct, 'Royalty') : cur.royalty_pct ?? null,
@@ -293,8 +306,8 @@ export function createPlan(cid, actor, b = {}) {
   const u = manager(actor);
   const p = cleanPlan(b);
   const t = now();
-  const id = db.prepare(`INSERT INTO lic_plans (company_id, name, description, modules, max_users, max_vehicles, max_units, adhesion_fee_cents, monthly_fee_cents, royalty_pct, royalty_base, terms_note, created_by, created_at, updated_at)
-    VALUES (@cid, @name, @description, @modules, @max_users, @max_vehicles, @max_units, @adhesion_fee_cents, @monthly_fee_cents, @royalty_pct, @royalty_base, @terms_note, @u, @t, @t)`).run({ ...p, cid, u: u.id, t }).lastInsertRowid;
+  const id = db.prepare(`INSERT INTO lic_plans (company_id, name, description, modules, max_users, max_vehicles, max_units, limit_mode, adhesion_fee_cents, monthly_fee_cents, royalty_pct, royalty_base, terms_note, created_by, created_at, updated_at)
+    VALUES (@cid, @name, @description, @modules, @max_users, @max_vehicles, @max_units, @limit_mode, @adhesion_fee_cents, @monthly_fee_cents, @royalty_pct, @royalty_base, @terms_note, @u, @t, @t)`).run({ ...p, cid, u: u.id, t }).lastInsertRowid;
   audit(cid, who(u), 'licenciamento.plano_criado', 'lic_plan', id, { name: p.name, modules: json(p.modules, []).length });
   return planShape(planRow(cid, id));
 }
@@ -303,7 +316,7 @@ export function updatePlan(cid, actor, id, b = {}) {
   const cur = planRow(cid, id);
   if (cur.status !== 'ativo') throw fail('PLANO_ARQUIVADO', 'Plano arquivado não pode ser alterado');
   const p = cleanPlan(b, cur);
-  db.prepare(`UPDATE lic_plans SET name=@name, description=@description, modules=@modules, max_users=@max_users, max_vehicles=@max_vehicles, max_units=@max_units,
+  db.prepare(`UPDATE lic_plans SET name=@name, description=@description, modules=@modules, max_users=@max_users, max_vehicles=@max_vehicles, max_units=@max_units, limit_mode=@limit_mode,
     adhesion_fee_cents=@adhesion_fee_cents, monthly_fee_cents=@monthly_fee_cents, royalty_pct=@royalty_pct, royalty_base=@royalty_base, terms_note=@terms_note, updated_at=@t WHERE id=@id`).run({ ...p, id: cur.id, t: now() });
   const changed = Object.keys(p).filter((k) => String(p[k] ?? '') !== String(cur[k] ?? ''));
   audit(cid, who(u), 'licenciamento.plano_alterado', 'lic_plan', cur.id, { campos: changed });
@@ -358,7 +371,8 @@ function licRow(cid, id) {
   return l;
 }
 const logEvent = (id, userId, body) => db.prepare('INSERT INTO lic_events (licensee_id, user_id, body, at) VALUES (?, ?, ?, ?)').run(id, userId || null, body, now());
-const terrOf = (l) => db.prepare("SELECT id, cidade, uf FROM lic_territories WHERE licensee_id = ? AND status = 'ativo' ORDER BY uf, cidade").all(l.id);
+const terrOf = (l) => db.prepare("SELECT id, cidade, uf, cidade_norm FROM lic_territories WHERE licensee_id = ? AND status = 'ativo' ORDER BY uf, cidade").all(l.id)
+  .map((t) => ({ id: t.id, cidade: t.cidade_norm === WHOLE_UF ? WHOLE_UF_LABEL : t.cidade, uf: t.uf, todo_estado: t.cidade_norm === WHOLE_UF }));
 
 /** Uso na empresa do licenciado (somente leitura): usuários ativos, carros em operação e unidades ativas. */
 export function usage(tenantId) {
@@ -492,6 +506,11 @@ export function setStatus(cid, actor, id, b = {}) {
   if (status === 'ativo') {
     const p = db.prepare('SELECT status FROM lic_plans WHERE id = ?').get(cur.plan_id);
     if (p?.status !== 'ativo') throw fail('PLANO_ARQUIVADO', 'O plano deste licenciado está arquivado: escolha outro');
+    // 126: exclusividade territorial ligada: não ativa por cima do território de outro licenciado ativo
+    if (territoryMode() === 'bloquear') {
+      const c = territoryConflictsFor(cid, cur.id);
+      if (c.length) throw fail('TERRITORIO_EXCLUSIVO', `Exclusividade territorial ligada: ${[...new Set(c.map((x) => `${x.cidade}/${x.uf} sobrepõe ${x.other_cidade}/${x.uf} de ${x.other_name}`))].join('; ')}. Remova a sobreposição do território antes de ativar (ou volte a opção para "só avisar").`, 409);
+    }
   }
   db.prepare('UPDATE lic_licensees SET status = ?, updated_at = ? WHERE id = ?').run(status, now(), cur.id);
   logEvent(cur.id, u.id, `Situação: ${STATUS[cur.status]} → ${STATUS[status]}${reason ? ` · ${reason}` : ''}`);
@@ -503,53 +522,96 @@ export function setStatus(cid, actor, id, b = {}) {
 }
 
 // ========================================================================== TERRITÓRIOS
-/** Conflitos de um licenciado: cidades dele que outro licenciado ATIVO também tem. */
+// Território = cidade/UF ou a UF inteira (126: cidade_norm = '*', "Todo o estado"). Duas entradas se SOBREPÕEM quando são
+// da mesma UF e têm a mesma cidade, ou quando uma delas é a UF inteira.
+const terrLabel = (t) => (t.cidade_norm === WHOLE_UF ? WHOLE_UF_LABEL : t.cidade);
+const OVERLAP = (a, b) => `${b}.company_id = ${a}.company_id AND ${b}.uf = ${a}.uf AND ${b}.status = 'ativo' AND ${b}.licensee_id <> ${a}.licensee_id AND (${b}.cidade_norm = ${a}.cidade_norm OR ${b}.cidade_norm = '${WHOLE_UF}' OR ${a}.cidade_norm = '${WHOLE_UF}')`;
+/** Conflitos de um licenciado: cidades dele que outro licenciado ATIVO também tem (inclui a UF inteira). */
 export function territoryConflictsFor(cid, licenseeId) {
-  return db.prepare(`SELECT t.cidade, t.uf, o.licensee_id AS other_id, COALESCE(l2.nome_fantasia, l2.razao_social) AS other_name
+  return db.prepare(`SELECT t.cidade, t.uf, t.cidade_norm, o.cidade AS other_cidade, o.cidade_norm AS other_norm, o.licensee_id AS other_id, COALESCE(l2.nome_fantasia, l2.razao_social) AS other_name
     FROM lic_territories t
-    JOIN lic_territories o ON o.company_id = t.company_id AND o.cidade_norm = t.cidade_norm AND o.uf = t.uf AND o.status = 'ativo' AND o.licensee_id <> t.licensee_id
+    JOIN lic_territories o ON ${OVERLAP('t', 'o')}
     JOIN lic_licensees l2 ON l2.id = o.licensee_id AND l2.status = 'ativo'
-    WHERE t.company_id = ? AND t.licensee_id = ? AND t.status = 'ativo' ORDER BY t.uf, t.cidade`).all(cid, Number(licenseeId));
+    WHERE t.company_id = ? AND t.licensee_id = ? AND t.status = 'ativo' ORDER BY t.uf, t.cidade`).all(cid, Number(licenseeId))
+    .map((r) => ({ cidade: terrLabel(r), uf: r.uf, other_id: r.other_id, other_name: r.other_name, other_cidade: r.other_norm === WHOLE_UF ? WHOLE_UF_LABEL : r.other_cidade }));
 }
-/** Todos os territórios, com quem tem cada cidade e o aviso de conflito (2+ licenças ativas na mesma cidade). */
-export function listTerritories(cid, actor, { uf = '' } = {}) {
-  viewer(actor);
+/** Linhas do quadro de territórios (sem conferir permissão): cada cidade/UF com quem a tem e o conflito. */
+function territoryRows(cid, uf = '') {
   const rows = db.prepare(`SELECT t.id, t.cidade, t.uf, t.cidade_norm, t.licensee_id, l.status, COALESCE(l.nome_fantasia, l.razao_social) AS licensee_name
     FROM lic_territories t JOIN lic_licensees l ON l.id = t.licensee_id
-    WHERE t.company_id = ? AND t.status = 'ativo' AND (? = '' OR t.uf = ?) ORDER BY t.uf, t.cidade_norm, l.razao_social`).all(cid, uf, uf);
+    WHERE t.company_id = ? AND t.status = 'ativo' AND (? = '' OR t.uf = ?) ORDER BY t.uf, CASE WHEN t.cidade_norm = '*' THEN 0 ELSE 1 END, t.cidade_norm, l.razao_social`).all(cid, uf, uf);
   const map = new Map();
   for (const r of rows) {
     const k = `${r.uf}|${r.cidade_norm}`;
-    if (!map.has(k)) map.set(k, { cidade: r.cidade, uf: r.uf, licensees: [] });
+    if (!map.has(k)) map.set(k, { cidade: terrLabel(r), uf: r.uf, todo_estado: r.cidade_norm === WHOLE_UF, norm: r.cidade_norm, licensees: [] });
     map.get(k).licensees.push({ territory_id: r.id, id: r.licensee_id, name: r.licensee_name, status: r.status, status_label: STATUS[r.status] });
   }
-  const list = [...map.values()].map((c) => { const ativos = c.licensees.filter((x) => x.status === 'ativo').length; return { ...c, ativos, conflict: ativos > 1 }; });
-  return { list, conflicts: list.filter((c) => c.conflict).length };
+  const all = [...map.values()];
+  return all.map((c) => {
+    const ativos = new Set(c.licensees.filter((x) => x.status === 'ativo').map((x) => x.id));
+    // quem tem a UF inteira sobrepõe todas as cidades da UF (e vice-versa)
+    const cobre = new Set(ativos);
+    for (const o of all) if (o !== c && o.uf === c.uf && (o.todo_estado || c.todo_estado)) o.licensees.filter((x) => x.status === 'ativo').forEach((x) => cobre.add(x.id));
+    const { norm: _n, ...out } = c;
+    return { ...out, ativos: ativos.size, conflict: cobre.size > 1 && ativos.size > 0 };
+  });
 }
+/** Todos os territórios, com quem tem cada cidade e o aviso de conflito (2+ licenças ativas na mesma cidade ou na UF inteira). */
+export function listTerritories(cid, actor, { uf = '' } = {}) {
+  viewer(actor);
+  const list = territoryRows(cid, uf);
+  return { list, conflicts: list.filter((c) => c.conflict).length, mode: territoryMode() };
+}
+/** Licenciados (fora o próprio) cujo território sobrepõe cidade/UF. Só os ativos e em prospecção interessam ao aviso. */
+export function overlapsAt(cid, licenseeId, uf, cidadeNorm) {
+  return db.prepare(`SELECT COALESCE(l2.nome_fantasia, l2.razao_social) AS name, l2.status, t.cidade, t.cidade_norm FROM lic_territories t JOIN lic_licensees l2 ON l2.id = t.licensee_id
+    WHERE t.company_id = ? AND t.uf = ? AND t.status = 'ativo' AND t.licensee_id <> ? AND (t.cidade_norm = ? OR t.cidade_norm = '${WHOLE_UF}' OR ? = '${WHOLE_UF}') AND l2.status = 'ativo'`).all(cid, uf, Number(licenseeId) || 0, cidadeNorm, cidadeNorm);
+}
+/**
+ * Inclui cidade(s) no território. Aceita uma cidade, várias (separadas por ";" ou quebra de linha) ou a UF inteira
+ * (todo_estado = true). Exclusividade (opção 126) desligada: só avisa a sobreposição; ligada: recusa (409) quando outro
+ * licenciado ATIVO já tem a cidade (ou a UF inteira), e nada é gravado.
+ */
 export function addTerritory(cid, actor, licenseeId, b = {}) {
   const u = manager(actor);
   const l = licRow(cid, licenseeId);
-  const cidade = txt(b.cidade, 120);
   const uf = String(b.uf || '').trim().toUpperCase();
-  if (!cidade) throw fail('CIDADE_OBRIGATORIA', 'Informe a cidade');
   if (!UFS.includes(uf)) throw fail('UF_INVALIDA', 'UF inválida');
-  const cn = norm(cidade);
-  if (db.prepare("SELECT 1 FROM lic_territories WHERE licensee_id = ? AND cidade_norm = ? AND uf = ? AND status = 'ativo'").get(l.id, cn, uf)) throw fail('TERRITORIO_REPETIDO', 'Esta cidade já está no território deste licenciado');
-  const id = db.prepare('INSERT INTO lic_territories (company_id, licensee_id, cidade, uf, cidade_norm, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(cid, l.id, cidade, uf, cn, u.id, now()).lastInsertRowid;
-  logEvent(l.id, u.id, `Território: + ${cidade}/${uf}`);
-  audit(cid, who(u), 'licenciamento.territorio_incluido', 'lic_territory', id, { licensee_id: l.id, cidade, uf });
-  // aviso: outro licenciado ATIVO na mesma cidade (só conta quando este também estiver ativo, mas já avisamos)
-  const others = db.prepare(`SELECT COALESCE(l2.nome_fantasia, l2.razao_social) AS name, l2.status FROM lic_territories t JOIN lic_licensees l2 ON l2.id = t.licensee_id
-    WHERE t.company_id = ? AND t.cidade_norm = ? AND t.uf = ? AND t.status = 'ativo' AND t.licensee_id <> ? AND l2.status = 'ativo'`).all(cid, cn, uf, l.id);
-  const warnings = others.map((o) => `Conflito de território: ${cidade}/${uf} já é de ${o.name} (ativo)${l.status === 'ativo' ? '' : ' — vale quando este licenciado for ativado'}`);
-  return { id, cidade, uf, warnings, conflict: others.length > 0 && l.status === 'ativo' };
+  const whole = b.todo_estado === true || b.todo_estado === 1 || ['1', 'true', 'on', 'sim'].includes(String(b.todo_estado || '').toLowerCase());
+  const raw = Array.isArray(b.cidades) ? b.cidades : String(b.cidades ?? b.cidade ?? '').split(/[;\n]+/);
+  const cidades = whole ? [WHOLE_UF_LABEL] : [...new Map(raw.map((c) => txt(c, 120)).filter(Boolean).map((c) => [norm(c), c])).values()];
+  if (!cidades.length) throw fail('CIDADE_OBRIGATORIA', 'Informe a cidade');
+  if (cidades.length > 200) throw fail('CIDADES_DEMAIS', 'Inclua no máximo 200 cidades por vez');
+  const items = cidades.map((cidade) => ({ cidade, cn: whole ? WHOLE_UF : norm(cidade) }));
+  for (const it of items) {
+    if (db.prepare("SELECT 1 FROM lic_territories WHERE licensee_id = ? AND cidade_norm = ? AND uf = ? AND status = 'ativo'").get(l.id, it.cn, uf)) {
+      throw fail('TERRITORIO_REPETIDO', whole ? 'A UF inteira já está no território deste licenciado' : `${it.cidade}/${uf} já está no território deste licenciado`);
+    }
+    it.others = overlapsAt(cid, l.id, uf, it.cn);
+  }
+  const mode = territoryMode();
+  const blocked = items.filter((it) => it.others.length);
+  if (mode === 'bloquear' && blocked.length) {
+    audit(cid, who(u), 'licenciamento.territorio_bloqueado', 'lic_licensee', l.id, { uf, cidades: blocked.map((it) => it.cidade).slice(0, 20) });
+    throw fail('TERRITORIO_EXCLUSIVO', `Exclusividade territorial ligada: ${blocked.map((it) => `${it.cidade}/${uf} sobrepõe o território de ${[...new Set(it.others.map((o) => o.name))].join(', ')} (ativo)`).join('; ')}. Nada foi incluído.`, 409);
+  }
+  const ins = db.prepare('INSERT INTO lic_territories (company_id, licensee_id, cidade, uf, cidade_norm, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
+  const out = db.transaction(() => items.map((it) => {
+    const id = Number(ins.run(cid, l.id, it.cidade, uf, it.cn, u.id, now()).lastInsertRowid);
+    logEvent(l.id, u.id, `Território: + ${it.cidade}/${uf}`);
+    audit(cid, who(u), 'licenciamento.territorio_incluido', 'lic_territory', id, { licensee_id: l.id, cidade: it.cidade, uf });
+    const warnings = it.others.map((o) => `Conflito de território: ${it.cidade}/${uf} já é de ${o.name} (ativo${o.cidade_norm === WHOLE_UF ? ', UF inteira' : ''})${l.status === 'ativo' ? '' : ' — vale quando este licenciado for ativado'}`);
+    return { id, cidade: it.cidade, uf, todo_estado: whole, warnings, conflict: it.others.length > 0 && l.status === 'ativo' };
+  }))();
+  const first = out[0];
+  return { ...first, itens: out, warnings: out.flatMap((x) => x.warnings), conflict: out.some((x) => x.conflict) };
 }
 export function removeTerritory(cid, actor, territoryId) {
   const u = manager(actor);
   const t = db.prepare("SELECT * FROM lic_territories WHERE id = ? AND company_id = ? AND status = 'ativo'").get(Number(territoryId), cid);
   if (!t) throw notFound('Território não encontrado');
   db.prepare("UPDATE lic_territories SET status = 'removido', removed_by = ?, removed_at = ? WHERE id = ?").run(u.id, now(), t.id);
-  logEvent(t.licensee_id, u.id, `Território: − ${t.cidade}/${t.uf}`);
+  logEvent(t.licensee_id, u.id, `Território: − ${terrLabel(t)}/${t.uf}`);
   audit(cid, who(u), 'licenciamento.territorio_removido', 'lic_territory', t.id, { licensee_id: t.licensee_id, cidade: t.cidade, uf: t.uf });
   return { ok: true };
 }
@@ -624,8 +686,7 @@ export function companySummary(cid) {
   const c = (sql, ...a) => db.prepare(sql).pluck().get(cid, ...a);
   const base = { licenciados: 0, ativos: 0, prospeccao: 0, suspensos: 0, encerrados: 0, planos: 0, conflitos_territorio: 0, acima_do_limite: 0, contratos_vencidos: 0 };
   if (!has('lic_licensees')) return base;
-  const conflitos = db.prepare(`SELECT COUNT(*) FROM (SELECT t.cidade_norm, t.uf FROM lic_territories t JOIN lic_licensees l ON l.id = t.licensee_id
-    WHERE t.company_id = ? AND t.status = 'ativo' AND l.status = 'ativo' GROUP BY t.cidade_norm, t.uf HAVING COUNT(DISTINCT t.licensee_id) > 1)`).pluck().get(cid);
+  const conflitos = territoryRows(cid).filter((r) => r.conflict).length; // 126: inclui a UF inteira
   const over = db.prepare("SELECT * FROM lic_licensees WHERE company_id = ? AND status IN ('ativo','suspenso')").all(cid)
     .filter((l) => limitsOf(l, l.plan_id ? db.prepare('SELECT * FROM lic_plans WHERE id = ?').get(l.plan_id) : null).any_over).length;
   return {
@@ -652,6 +713,7 @@ export function meta(cid, actor) {
   viewer(actor);
   return {
     status: STATUS, modules: MODULES, ufs: UFS, p22: P22, today: today(),
+    limit_modes: LIMIT_MODES, terr_modes: TERR_MODES, territory_mode: territoryMode(), whole_uf_label: WHOLE_UF_LABEL, // 126
     can_manage: isManager(actor),
     plans: db.prepare("SELECT id, name, status FROM lic_plans WHERE company_id = ? ORDER BY status, name").all(cid),
   };

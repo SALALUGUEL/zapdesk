@@ -29,7 +29,7 @@ O núcleo antigo do atendimento (conversas, mensagens, respostas rápidas, etiqu
 - **Usuários do licenciado:** o administrador da matriz libera a si mesmo o acesso à empresa do licenciado como administrador (menu do usuário › **🏢 Acessos a outras empresas**), troca a empresa ativa no topo e cadastra a equipe em Configurações › Usuários. Os usuários ficam **presos à empresa do licenciado** (empresa de origem = a dele); o administrador do licenciado também cadastra a própria equipe.
 - **Sem conversas da SAL:** quem está com a empresa do licenciado ativa recebe **403** em todas as rotas do atendimento (conversas, mensagens, arquivos, setores, respostas rápidas, etiquetas, chat interno, relatórios, configurações gerais, backup, WhatsApp), o tempo real recusa a conexão, a fila e o chat interno não o avisam e o CRM dele não puxa conversa nem arquivo pelo número. A tela mostra só os módulos.
 - **Licenciado suspenso ou encerrado** (empresa inativa): a equipe dele não entra (login 403 `EMPRESA_INATIVA`) e as sessões abertas caem.
-- **Ainda não:** WhatsApp próprio do licenciado (outra conexão por empresa e `company_id` nas conversas) e o bloqueio dos módulos fora do plano e dos limites (dependem de P-22). Veja "O que falta".
+- **Ainda não:** WhatsApp próprio do licenciado (outra conexão por empresa e `company_id` nas conversas). O bloqueio dos módulos fora do plano e dos limites existe desde a 126 como **opção desligada** (veja "Regras do plano (126)").
 
 ## 1. Licenciados
 
@@ -51,16 +51,16 @@ O núcleo antigo do atendimento (conversas, mensagens, respostas rápidas, etiqu
 
 ## 3. Territórios
 
-- Cidade e UF por licenciado. A comparação ignora acentos, maiúsculas e espaços ("Cuiabá" = "cuiaba").
-- **Conflito:** duas licenças **ativas** na mesma cidade e UF. O sistema **avisa** (ao incluir a cidade, ao ativar o licenciado, na aba Territórios, no detalhe do licenciado e no selo do botão), mas **não bloqueia**: a exclusividade depende do contrato (P-22). Um licenciado em prospecção na mesma cidade gera aviso "vale quando este licenciado for ativado".
+- Cidade e UF por licenciado. Desde a 126: **vários municípios de uma vez** (separados por `;` ou quebra de linha) ou a **UF inteira** ("Todo o estado"), que sobrepõe todas as cidades daquela UF. A comparação ignora acentos, maiúsculas e espaços ("Cuiabá" = "cuiaba").
+- **Conflito:** duas licenças **ativas** na mesma cidade e UF (ou uma delas com a UF inteira). Com a opção padrão o sistema **avisa** (ao incluir a cidade, ao ativar o licenciado, na aba Territórios, no detalhe do licenciado e no selo do botão), mas **não bloqueia**: a exclusividade depende do contrato (P-22). Um licenciado em prospecção na mesma cidade gera aviso "vale quando este licenciado for ativado".
 - Remover uma cidade a marca como removida (fica no histórico).
 
 ## 4. Isolamento comercial e indicadores
 
 - **Um licenciado não vê dados de outro nem da SAL:** cada um tem a sua empresa, e todo módulo novo filtra por empresa (provado em `test/isolamento.test.js` e em `test/licenciamento.test.js`).
 - **O licenciamento é exclusivo da matriz:** qualquer usuário de outra empresa recebe 403, mesmo sendo administrador. O Lion consulta só os contadores da matriz.
-- **Módulos do plano:** `moduleAllowed(empresa, módulo)` diz se o módulo está no plano da empresa. A matriz e as empresas que não são de licenciado têm tudo. Licenciado suspenso, encerrado ou sem plano não tem nenhum. **Hoje isso é relatório.** O bloqueio efetivo nas rotas e o botão oculto só fazem sentido quando o licenciado tiver login.
-- **Indicadores** (aba 📈, somente leitura): por licenciado ativo ou suspenso, usuários ativos, carros em operação (sem vendidos e inativos) e unidades ativas na empresa dele × limites do plano, com "no limite" e "acima do limite". Contadores gerais: ativos, prospecção, suspensos, encerrados, planos, conflitos, acima do limite e contratos vencidos. **Nada é bloqueado automaticamente.**
+- **Módulos do plano:** `moduleAllowed(empresa, módulo)` diz se o módulo está no plano da empresa. A matriz e as empresas que não são de licenciado têm tudo. Licenciado suspenso, encerrado ou sem plano não tem nenhum. O bloqueio nas rotas existe desde a 126 como opção global **desligada** ("Regras do plano (126)").
+- **Indicadores** (aba 📈, somente leitura; o bloqueio é opção da 126): por licenciado ativo ou suspenso, usuários ativos, carros em operação (sem vendidos e inativos) e unidades ativas na empresa dele × limites do plano, com "no limite" e "acima do limite". Contadores gerais: ativos, prospecção, suspensos, encerrados, planos, conflitos, acima do limite e contratos vencidos. **Nada é bloqueado automaticamente.**
 
 ## 5. Royalties
 
@@ -69,6 +69,34 @@ O núcleo antigo do atendimento (conversas, mensagens, respostas rápidas, etiqu
 ### Relatório mensal do que seria devido (119)
 
 Logo abaixo, **📅 Por mês** (`src/licenciamento-royalties.js`, migração `119_lic_royalty_bases`): escolha o mês e veja, por licenciado ativo, a **mensalidade** do plano, a **taxa de adesão** (só no mês do início do contrato) e o **royalty = % do plano × base do mês**. A base do mês (ex.: o faturamento que o licenciado declarou, conforme a base escrita no plano) é **informada pela equipe** na própria tabela (`licenciamento.gerenciar`; auditado `licenciamento.royalty_base`); o sistema não estima base nenhuma. Sem percentual aparece "definir (P-22)"; sem base, "informe a base do mês". "Total calculável" soma só o que tem valor, e a linha fica marcada "incompleto". **⬇️ CSV** para conferência (auditado `licenciamento.royalties_csv`). Continua **sem gerar cobrança** nem lançamento. Testes: `test/com-fin-portais-royalties.test.js`.
+
+## Regras do plano (126) — opções configuráveis, desligadas por padrão
+
+Código `src/licenciamento-regras.js` (migração `126_lic_regras`: coluna `lic_plans.limit_mode` e tabela `lic_limit_exceptions`), aba **🛡️ Regras** no 🤝 Licenciados, testes `test/lic-regras.test.js` e `test/lic-regras-servidor.test.js`. O modelo comercial é decisão do dono (**P-22**): nenhuma regra vem ligada e nenhum valor é sugerido. **Sem mexer nas opções, tudo funciona exatamente como antes.**
+
+O portão (`guardaLicenciado`) roda dentro de `auth()` (`src/server.js`). Para a **empresa principal (1)** e para empresas que não são de licenciado ele sai na primeira linha; erro interno do portão nunca recusa o pedido (só registra no log).
+
+### 1. Limites do plano (usuários, carros, unidades)
+
+- **Por plano**, campo "Ao passar do limite": **Só avisar** (padrão) ou **Bloquear novos cadastros**. Fica no formulário do plano e em `PUT /planos/:id/limite-modo`.
+- Vale para a **equipe da empresa licenciada** nas rotas de criação: `POST /api/users`, `POST /api/frota/veiculos`, `POST /api/frota/importar` (recusada quando já está no limite) e `POST /api/empresas/unidades`. Limite vazio no plano = sem limite.
+- **Só avisar:** o cadastro segue; a resposta leva o cabeçalho `X-Licenciamento-Aviso` (a tela mostra o aviso) e fica no audit da matriz (`licenciamento.limite_aviso`).
+- **Bloquear:** 403 `LIMITE_DO_PLANO` com "Limite do plano atingido: X de Y …; peça à SAL a troca de plano ou uma exceção" (audit `licenciamento.limite_bloqueado`).
+- **Exceção:** o **administrador da SAL** (matriz, papel administrador ou superadmin, com "Licenciamento: gerenciar") libera N cadastros a mais de um recurso, com **motivo obrigatório** e validade opcional. Revogar também exige motivo. Fica no histórico do licenciado e no audit (`licenciamento.excecao_limite`, `licenciamento.excecao_revogada`). Limite efetivo = plano + exceções vigentes.
+- Fora do portão (seguem só no aviso dos indicadores): reativar um usuário inativo, a migração de dados (`/api/migracao`) e carros acima do limite criados numa mesma importação que começou abaixo dele.
+
+### 2. Exclusividade territorial
+
+- Opção da matriz **"Sobreposição de território com licenciado ativo"**: **Só avisar** (padrão, como antes) ou **Bloquear**.
+- **Bloquear:** incluir cidade (ou a UF inteira) que sobrepõe o território de outro licenciado **ativo** é recusado (409 `TERRITORIO_EXCLUSIVO`, nada do pedido é gravado, audit `licenciamento.territorio_bloqueado`), e **ativar** um licenciado cujo território sobrepõe o de um ativo também é recusado.
+- **Relatório de sobreposições** (aba 🛡️ Regras, `GET /sobreposicoes`, `GET /sobreposicoes.csv` auditado): cada par de licenciados não encerrados com área em comum; **conflito** (os dois ativos) ou **potencial** (um em prospecção ou suspenso).
+
+### 3. Módulos fora do plano
+
+- Opção **global** da matriz, **desligada**: "Bloquear os módulos fora do plano para a equipe dos licenciados".
+- Ligada, quem é da empresa licenciada recebe 403 `MODULO_FORA_DO_PLANO` ("O módulo … não está no plano do seu licenciamento") nas rotas dos módulos que o plano não inclui (`moduleAllowed`). Mapa rota → módulo em `ROTAS_MODULO` (ex.: `/api/rh` → RH, `/api/financeiro`, `/api/cobranca`, `/api/pagamentos` → Financeiro, `/api/lion/reservations`, `/api/rent` → Comercial). Em "Empresas do grupo e unidades" só as alterações são barradas (as outras telas leem as unidades).
+- **Nunca** afeta a empresa principal, as empresas que não são de licenciado, a equipe da matriz trabalhando na empresa do licenciado (empresa de origem = 1) nem o atendimento (que já é só da empresa principal, 111). Rotas gerais (login, `/api/me`, e-mail, avisos) nunca são barradas.
+- `GET /meu-plano` (qualquer usuário logado): diz se a empresa ativa é de licenciado, os módulos do plano, se o bloqueio está ligado e o uso × limite. Esconder os botões dos módulos fora do plano na tela do licenciado ainda não foi feito (o servidor já recusa).
 
 ## Permissões
 
@@ -81,11 +109,13 @@ As duas estão em `HUMAN_ONLY` e valem **só na matriz** (empresa 1) ou para o s
 
 ## Rotas (`/api/licenciamento`)
 
-`GET /meta`, `GET /resumo`, `GET /indicadores`, `GET /royalties`, `GET /devido?mes=AAAA-MM`, `GET /devido.csv?mes=`, `PUT /devido/:id/base` (`{ mes, base, note }`; base vazia limpa) · `GET|POST /planos`, `PUT /planos/:id`, `POST /planos/:id/arquivar` · `GET|POST /licenciados`, `GET|PUT /licenciados/:id`, `POST /licenciados/:id/situacao`, `POST /licenciados/:id/territorios`, `POST /licenciados/:id/documentos` (multipart, campo `file`) · `GET /territorios`, `POST /territorios/:id/remover` · `POST /documentos/:id/arquivar`, `GET /documentos/:id/arquivo`.
+`GET /meta`, `GET /resumo`, `GET /indicadores`, `GET /royalties`, `GET /devido?mes=AAAA-MM`, `GET /devido.csv?mes=`, `PUT /devido/:id/base` (`{ mes, base, note }`; base vazia limpa) · `GET|POST /planos`, `PUT /planos/:id`, `POST /planos/:id/arquivar` · `GET|POST /licenciados`, `GET|PUT /licenciados/:id`, `POST /licenciados/:id/situacao`, `POST /licenciados/:id/territorios`, `POST /licenciados/:id/documentos` (multipart, campo `file`) · `GET /territorios`, `POST /territorios/:id/remover` · `POST /documentos/:id/arquivar`, `GET /documentos/:id/arquivo` · 126: `GET /meu-plano`, `GET|PUT /opcoes` (`{ territorio_modo, bloquear_modulos }`), `PUT /planos/:id/limite-modo` (`{ limit_mode }`), `GET /limites`, `GET|POST /excecoes` (`{ licensee_id, resource, extra, valid_until, reason }`), `POST /excecoes/:id/revogar` (`{ reason }`), `GET /sobreposicoes`, `GET /sobreposicoes.csv`. `POST /licenciados/:id/territorios` aceita `{ cidade: "A; B", uf }` ou `{ todo_estado: true, uf }`.
 
 ## O que falta
 
 - **Modelo comercial (P-22):** planos reais, valores, royalties e a base de cálculo, território e exclusividade, contrato padrão. Dono e jurídico.
-- **WhatsApp do licenciado:** o login já existe (migração 111), mas sem atendimento: falta decidir se cada licenciado terá número próprio (outra conexão por empresa e `company_id` nas conversas de `src/db.js`). O **bloqueio dos módulos fora do plano** nas rotas (o `moduleAllowed` já existe) e o **bloqueio por limite** ao criar usuário, carro ou unidade dependem das regras de suspensão do P-22.
+- **WhatsApp do licenciado:** o login já existe (migração 111), mas sem atendimento: falta decidir se cada licenciado terá número próprio (outra conexão por empresa e `company_id` nas conversas de `src/db.js`).
+- **Ligar as regras da 126** (limite por plano, exclusividade, módulos): decisão do dono no P-22; o sistema já está pronto e desligado.
+- Esconder na tela do licenciado os botões dos módulos fora do plano (hoje só o servidor recusa).
 - **Marketplace** (vitrine pública de licenciados/franquias): fora do escopo desta missão.
 - Cartão no Painel do gestor e aviso de contrato de licenciado vencendo.

@@ -31,7 +31,7 @@
     if (!$('#licenDlg').open) $('#licenDlg').showModal();
     go(tab || 'licenLista');
   }
-  function go(tab) { pane(tab); ({ licenLista: renderList, licenPlanos: renderPlans, licenTerr: renderTerritories, licenInd: renderIndicators })[tab]?.(); }
+  function go(tab) { pane(tab); ({ licenLista: renderList, licenPlanos: renderPlans, licenTerr: renderTerritories, licenInd: renderIndicators, licenRegras: renderRules })[tab]?.(); }
   const planOpts = (cur) => `<option value="">— sem plano —</option>${lx.meta.plans.filter((p) => p.status === 'ativo' || p.id === Number(cur)).map((p) => `<option value="${p.id}"${p.id === Number(cur) ? ' selected' : ''}>${esc(p.name)}${p.status !== 'ativo' ? ' (arquivado)' : ''}</option>`).join('')}`;
 
   // ======================================================== LICENCIADOS
@@ -105,7 +105,8 @@
       <p>Uso × limite: usuários ${limit(l.limits.users)} · carros ${limit(l.limits.vehicles)} · unidades ${limit(l.limits.units)}</p>
       <h4 class="pane-title">🗺️ Território</h4>
       <ul style="margin:4px 0 4px 18px">${terr || '<li class="muted">nenhuma cidade</li>'}</ul>
-      ${manage() ? `<form id="licenTerrF" class="row wrap" style="gap:6px"><input name="cidade" placeholder="Cidade" required style="max-width:200px" /><select name="uf" required>${lx.meta.ufs.map((u) => `<option>${u}</option>`).join('')}</select><button class="btn small">➕ Incluir cidade</button></form>` : ''}
+      ${manage() ? `<form id="licenTerrF" class="row wrap" style="gap:6px"><input name="cidade" placeholder="Cidade (várias: separe com ;)" style="max-width:260px" /><select name="uf" required>${lx.meta.ufs.map((u) => `<option>${u}</option>`).join('')}</select><label class="small-note"><input type="checkbox" name="todo_estado" value="1" /> ${esc(lx.meta.whole_uf_label || 'Todo o estado')}</label><button class="btn small">➕ Incluir</button></form>
+        <p class="muted small-note">Exclusividade territorial: ${esc(lx.meta.terr_modes?.[lx.meta.territory_mode] || 'Só avisar')} (aba 🛡️ Regras).</p>` : ''}
       <h4 class="pane-title">📎 Documentos <small class="muted">(cifrados)</small></h4>
       ${docs ? `<div class="table-wrap"><table class="table com-table">${docs}</table></div>` : '<p class="muted">Nenhum documento.</p>'}
       ${manage() ? `<form id="licenDocF" class="row wrap" style="gap:6px"><input name="title" placeholder="Título (ex.: contrato assinado)" required style="max-width:240px" /><input type="file" name="file" accept="application/pdf,image/*" required /><button class="btn small">📎 Anexar</button></form>` : ''}
@@ -127,7 +128,7 @@
       ${manage() ? '<button type="button" class="btn primary" data-lc="novo-plano">➕ Novo plano</button>' : ''}
       <div id="licenPlanF"></div>
       <div class="table-wrap"><table class="table com-table"><tr><th>Plano</th><th>Módulos</th><th>Usuários</th><th>Carros</th><th>Unidades</th><th>Adesão</th><th>Mensalidade</th><th>Royalty</th><th>Licenciados</th><th></th></tr>
-      ${r.list.map((p) => `<tr><td><b>${esc(p.name)}</b> ${p.status !== 'ativo' ? tag('off', 'arquivado') : ''}${p.description ? `<br><small class="muted">${esc(p.description)}</small>` : ''}</td>
+      ${r.list.map((p) => `<tr><td><b>${esc(p.name)}</b> ${p.status !== 'ativo' ? tag('off', 'arquivado') : ''}${p.limit_mode === 'bloquear' ? ` ${tag('warn', 'bloqueia acima do limite')}` : ''}${p.description ? `<br><small class="muted">${esc(p.description)}</small>` : ''}</td>
         <td><small title="${esc(p.modules_labels.join(', '))}">${p.modules.length}</small></td><td>${lim(p.max_users)}</td><td>${lim(p.max_vehicles)}</td><td>${lim(p.max_units)}</td>
         <td>${p22(p.adhesion_fee_text)}</td><td>${p22(p.monthly_fee_text)}</td><td>${p22(p.royalty_text)}</td><td>${p.licensees}</td>
         <td>${manage() && p.status === 'ativo' ? `<button type="button" class="btn small" data-lc="editar-plano" data-id="${p.id}">Editar</button> <button type="button" class="link" data-lc="arq-plano" data-id="${p.id}">arquivar</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="10" class="muted">Nenhum plano cadastrado.</td></tr>'}</table></div>
@@ -176,6 +177,7 @@
       <label>Limite de usuários<input name="max_users" inputmode="numeric" placeholder="${esc(lx.meta.p22)}" value="${p?.max_users ?? ''}" /></label>
       <label>Limite de carros<input name="max_vehicles" inputmode="numeric" placeholder="${esc(lx.meta.p22)}" value="${p?.max_vehicles ?? ''}" /></label>
       <label>Limite de unidades<input name="max_units" inputmode="numeric" placeholder="${esc(lx.meta.p22)}" value="${p?.max_units ?? ''}" /></label>
+      <label>Ao passar do limite<select name="limit_mode">${opt(lx.meta.limit_modes || { avisar: 'Só avisar (padrão)' }, p?.limit_mode || 'avisar')}</select></label>
       <b style="grid-column:1/-1">Valores <small class="muted">(a SAL preenche; vazio = ${esc(lx.meta.p22)})</small></b>
       <label>Taxa de adesão (R$)<input name="adhesion_fee" inputmode="decimal" placeholder="${esc(lx.meta.p22)}" value="${val(p?.adhesion_fee_cents)}" /></label>
       <label>Mensalidade (R$)<input name="monthly_fee" inputmode="decimal" placeholder="${esc(lx.meta.p22)}" value="${val(p?.monthly_fee_cents)}" /></label>
@@ -192,7 +194,7 @@
     box.innerHTML = '<p class="muted">Carregando…</p>';
     let r;
     try { r = await api('/api/licenciamento/territorios'); } catch (err) { box.innerHTML = `<p>${esc(err.message)}</p>`; return; }
-    box.innerHTML = `<p class="muted small-note">Cada cidade com quem a tem. Duas licenças <b>ativas</b> na mesma cidade geram aviso de conflito (a exclusividade depende do contrato, P-22). Para incluir ou remover cidades, abra o licenciado.</p>
+    box.innerHTML = `<p class="muted small-note">Cada cidade com quem a tem. Duas licenças <b>ativas</b> na mesma cidade (ou uma com a UF inteira) geram conflito. Exclusividade: <b>${esc(lx.meta.terr_modes?.[r.mode] || 'Só avisar')}</b> (mude na aba 🛡️ Regras; o modelo comercial é P-22). Para incluir ou remover cidades, abra o licenciado.</p>
       ${r.conflicts ? `<p>${tag('bad', `⚠️ ${r.conflicts} cidade(s) com conflito`)}</p>` : `<p>${tag('ok', 'Nenhum conflito de território')}</p>`}
       <div class="table-wrap"><table class="table com-table"><tr><th>Cidade</th><th>UF</th><th>Licenciados</th><th></th></tr>
       ${r.list.map((c) => `<tr><td>${esc(c.cidade)}</td><td>${esc(c.uf)}</td><td>${c.licensees.map((x) => `${esc(x.name)} ${tag(ST_KIND[x.status], x.status_label)}`).join('<br>')}</td><td>${c.conflict ? tag('bad', 'conflito') : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nenhuma cidade cadastrada.</td></tr>'}</table></div>`;
@@ -206,9 +208,45 @@
     try { r = await api('/api/licenciamento/indicadores'); } catch (err) { box.innerHTML = `<p>${esc(err.message)}</p>`; return; }
     const kpi = (label, v, kind = '') => `<div class="int-card" style="border:1px solid var(--line,#ddd);border-radius:10px;padding:8px 12px;min-width:130px"><small class="muted">${esc(label)}</small><div style="font-size:1.4em;font-weight:700${kind === 'bad' && v ? ';color:#b42318' : ''}">${v}</div></div>`;
     box.innerHTML = `<div class="row wrap" style="gap:8px">${kpi('Ativos', r.ativos)}${kpi('Prospecção', r.prospeccao)}${kpi('Suspensos', r.suspensos)}${kpi('Encerrados', r.encerrados)}${kpi('Planos ativos', r.planos)}${kpi('Conflitos de território', r.conflitos_territorio, 'bad')}${kpi('Acima do limite', r.acima_do_limite, 'bad')}${kpi('Contratos vencidos', r.contratos_vencidos, 'bad')}</div>
-      <p class="muted small-note">Somente leitura: usuários ativos, carros em operação e unidades ativas na empresa de cada licenciado, comparados com os limites do plano. Nada é bloqueado automaticamente.</p>
+      <p class="muted small-note">Somente leitura: usuários ativos, carros em operação e unidades ativas na empresa de cada licenciado, comparados com os limites do plano. O bloqueio ao passar do limite é opção de cada plano (padrão: só avisar) — veja a aba 🛡️ Regras.</p>
       <div class="table-wrap"><table class="table com-table"><tr><th>Licenciado</th><th>Situação</th><th>Plano</th><th>Módulos</th><th>Usuários</th><th>Carros</th><th>Unidades</th></tr>
       ${r.list.map((x) => `<tr><td>${esc(x.name)}</td><td>${tag(ST_KIND[x.status], x.status_label)}</td><td>${esc(x.plan_name || '—')}</td><td>${x.modules}</td><td>${limit(x.limits.users)}</td><td>${limit(x.limits.vehicles)}</td><td>${limit(x.limits.units)}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">Nenhum licenciado ativo ou suspenso.</td></tr>'}</table></div>`;
+  }
+
+  // ======================================================== REGRAS (126): opções desligadas por padrão
+  async function renderRules() {
+    const box = el('licenRegras');
+    box.innerHTML = '<p class="muted">Carregando…</p>';
+    let o, lim, exc, ov;
+    try {
+      [o, lim, exc, ov] = await Promise.all([api('/api/licenciamento/opcoes'), api('/api/licenciamento/limites'), api('/api/licenciamento/excecoes'), api('/api/licenciamento/sobreposicoes')]);
+    } catch (err) { box.innerHTML = `<p>${esc(err.message)}</p>`; return; }
+    lx.rules = o;
+    const dis = o.can_manage ? '' : ' disabled';
+    const limCell = (s) => (s.max == null ? `${s.used} <small class="muted">/ ${esc(lx.meta.p22)}</small>` : `${s.used} / ${s.max}${s.extra ? ` <small class="muted">(+${s.extra} exceção)</small>` : ''} ${s.at_limit ? tag(s.mode === 'bloquear' ? 'bad' : 'warn', s.mode === 'bloquear' ? 'bloqueado' : 'no limite') : ''}`);
+    box.innerHTML = `<p class="muted small-note">${esc(o.note)}</p>
+      ${card(`<form id="licenOptF" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px">
+        <label>Sobreposição de território com licenciado ativo<select name="territorio_modo"${dis}>${opt(o.territorio_modos, o.territorio_modo)}</select></label>
+        <label style="align-self:end"><input type="checkbox" name="bloquear_modulos" value="1"${o.bloquear_modulos ? ' checked' : ''}${dis} /> Bloquear os módulos fora do plano para a equipe dos licenciados <small class="muted">(nunca afeta a SAL nem o atendimento)</small></label>
+        ${o.can_manage ? '<div style="grid-column:1/-1"><button class="btn primary">Salvar opções</button></div>' : ''}
+      </form>
+      <details><summary class="small-note">Rotas afetadas</summary><p class="small-note muted">Limites: ${o.rotas_limite.map((x) => `${esc(x.rota)} (${esc(x.recurso)})`).join(' · ')}</p>
+        <p class="small-note muted">Módulos: ${o.rotas_modulo.map((x) => `${esc(x.rota)} → ${esc(x.modulo_label)}${x.so_alteracoes ? ' (só alterações)' : ''}`).join(' · ')}</p></details>`)}
+      <h4 class="pane-title">📏 Limites do plano (plano + exceções)</h4>
+      <p class="muted small-note">"Ao passar do limite" é escolhido em cada plano (aba 📑 Planos). Só avisar = o cadastro segue e a SAL é avisada no audit; bloquear = a equipe do licenciado recebe a mensagem e não cadastra.</p>
+      <div class="table-wrap"><table class="table com-table"><tr><th>Licenciado</th><th>Plano</th><th>Usuários</th><th>Carros</th><th>Unidades</th><th>Ao passar</th></tr>
+      ${lim.list.map((x) => `<tr><td>${esc(x.name)} ${tag(ST_KIND[x.status], x.status_label)}</td><td>${esc(x.plan_name || '—')}</td>${x.limits.map((s) => `<td>${limCell(s)}</td>`).join('')}<td>${esc(o.limit_modes[x.limits[0].mode])}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nenhum licenciado ativo ou suspenso.</td></tr>'}</table></div>
+      <h4 class="pane-title">🔓 Exceções ao limite</h4>
+      ${o.can_except ? `<form id="licenExcF" class="row wrap" style="gap:6px"><select name="licensee_id" required>${lim.list.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>
+        <select name="resource">${opt(o.resources, 'users')}</select><input name="extra" inputmode="numeric" placeholder="Quantos a mais" required style="max-width:120px" />
+        <label class="small-note">Válida até <input type="date" name="valid_until" /></label><input name="reason" placeholder="Motivo (obrigatório)" required style="min-width:240px" /><button class="btn small">Liberar exceção</button></form>` : '<p class="muted small-note">Só o administrador da SAL libera exceção.</p>'}
+      <div class="table-wrap"><table class="table com-table"><tr><th>Licenciado</th><th>Recurso</th><th>A mais</th><th>Validade</th><th>Motivo</th><th>Quem</th><th></th></tr>
+      ${exc.list.map((e) => `<tr><td>${esc(e.licensee_name)}</td><td>${esc(e.resource_label)}</td><td>+${e.extra}</td><td>${e.valid_until ? brDate(e.valid_until) : 'até revogar'}</td><td>${esc(e.reason)}${e.revoked_at ? `<br><small class="muted">revogada: ${esc(e.revoke_reason || '')}</small>` : ''}</td>
+        <td><small>${esc(e.created_by_name || '')} · ${dt(e.created_at)}</small></td><td>${e.vigente ? tag('ok', 'vigente') : tag('off', e.revoked_at ? 'revogada' : 'vencida')} ${e.vigente && o.can_except ? `<button type="button" class="link" data-lc="revogar-exc" data-id="${e.id}">revogar</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">Nenhuma exceção.</td></tr>'}</table></div>
+      <h4 class="pane-title">🗺️ Sobreposições de território</h4>
+      <p>${ov.conflitos ? tag('bad', `${ov.conflitos} conflito(s) entre ativos`) : tag('ok', 'Nenhum conflito entre ativos')} ${ov.potenciais ? tag('warn', `${ov.potenciais} potencial(is)`) : ''} · modo: <b>${esc(ov.modo_label)}</b> · <a href="/api/licenciamento/sobreposicoes.csv">⬇️ CSV</a></p>
+      <div class="table-wrap"><table class="table com-table"><tr><th>UF</th><th>Área</th><th>Licenciado A</th><th>Licenciado B</th><th>Tipo</th></tr>
+      ${ov.list.map((x) => `<tr><td>${esc(x.uf)}</td><td>${esc(x.area)}</td><td>${esc(x.a.name)} <small class="muted">(${esc(x.a.territorio)})</small> ${tag(ST_KIND[x.a.status], x.a.status_label)}</td><td>${esc(x.b.name)} <small class="muted">(${esc(x.b.territorio)})</small> ${tag(ST_KIND[x.b.status], x.b.status_label)}</td><td>${x.tipo === 'conflito' ? tag('bad', 'conflito') : tag('warn', 'potencial')}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nenhuma sobreposição.</td></tr>'}</table></div>`;
   }
 
   // ======================================================== EVENTOS
@@ -239,6 +277,11 @@
       if (!confirm('Arquivar este documento? (o arquivo é mantido)')) return;
       try { await api(`/api/licenciamento/documentos/${b.dataset.id}/arquivar`, { method: 'POST', body: {} }); toast('Documento arquivado'); return showDetail(lx.open); } catch (err) { return fail(err); }
     }
+    if (a === 'revogar-exc') {
+      const reason = prompt('Motivo da revogação:') || '';
+      if (!reason.trim()) return;
+      try { await api(`/api/licenciamento/excecoes/${b.dataset.id}/revogar`, { method: 'POST', body: { reason } }); toast('Exceção revogada'); return renderRules(); } catch (err) { return fail(err); }
+    }
     if (a === 'novo-plano') return planForm();
     if (a === 'cancelar-plano') { el('licenPlanF').innerHTML = ''; return; }
     if (a === 'editar-plano') return planForm(lx.plans.find((p) => p.id === Number(b.dataset.id)));
@@ -256,9 +299,18 @@
         const r = await api(id ? `/api/licenciamento/licenciados/${id}` : '/api/licenciamento/licenciados', { method: id ? 'PUT' : 'POST', body });
         toast(id ? 'Licenciado salvo' : 'Licenciado cadastrado'); el('licenForm').innerHTML = ''; lx.open = r.id; refreshBadge(); return renderList();
       }
+      if (f.id === 'licenOptF') {
+        const raw = form(f);
+        await api('/api/licenciamento/opcoes', { method: 'PUT', body: { territorio_modo: raw.territorio_modo, bloquear_modulos: raw.bloquear_modulos === '1' } });
+        toast('Opções salvas'); lx.meta = await api('/api/licenciamento/meta'); return renderRules();
+      }
+      if (f.id === 'licenExcF') {
+        await api('/api/licenciamento/excecoes', { method: 'POST', body: form(f) });
+        toast('Exceção liberada (registrada no histórico e na auditoria)'); return renderRules();
+      }
       if (f.id === 'licenTerrF') {
         const r = await api(`/api/licenciamento/licenciados/${lx.open}/territorios`, { method: 'POST', body: form(f) });
-        toast('Cidade incluída'); if (r.warnings?.length) alert(r.warnings.join('\n')); refreshBadge(); return showDetail(lx.open);
+        toast(r.itens?.length > 1 ? `${r.itens.length} cidades incluídas` : 'Território incluído'); if (r.warnings?.length) alert(r.warnings.join('\n')); refreshBadge(); return showDetail(lx.open);
       }
       if (f.id === 'licenDocF') {
         const fd = new FormData(f);

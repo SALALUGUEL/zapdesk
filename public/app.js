@@ -13,6 +13,7 @@ async function api(url, opts = {}) {
   if (res.status === 401 && url !== '/api/login' && url !== '/api/accounts/add') { showLogin(); throw new Error('Faça login'); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.error || 'Erro'), { data });
+  const licAviso = res.headers.get('X-Licenciamento-Aviso'); if (licAviso) setTimeout(() => alert(decodeURIComponent(licAviso)), 0); // 126: limite do plano do licenciado (modo "só avisar")
   return data;
 }
 

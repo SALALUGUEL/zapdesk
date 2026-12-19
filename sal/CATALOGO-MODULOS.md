@@ -258,12 +258,12 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Marketplace/Franquias | Planos: módulos incluídos (lista dos módulos existentes) e limites de usuários, carros e unidades | ✅ | lic_plans; aba 📑 Planos; test/licenciamento.test.js (módulo inexistente recusado; mudança no plano propaga à empresa do licenciado) |
 | Marketplace/Franquias | Valores dos planos: taxa de adesão, mensalidade, royalty e base | ⛔ | campos prontos e vazios ("definir (P-22)"), nada inventado; test/licenciamento.test.js. Falta a SAL definir o modelo comercial (P-22) |
 | Marketplace/Franquias | Territórios por cidade/UF com aviso de conflito entre licenças ativas (acento e caixa ignorados; não bloqueia) | ✅ | lic_territories, territoryConflictsFor/listTerritories; aba 🗺️ Territórios e selo do botão; test/licenciamento.test.js; Playwright |
-| Marketplace/Franquias | Exclusividade territorial e regras de território no contrato | ⬜ | depende de P-22 (hoje só aviso) |
+| Marketplace/Franquias | Exclusividade territorial: território por UF + municípios ou UF inteira; "avisar" (padrão) ou "bloquear"; relatório de sobreposições | ✅ | 126 src/licenciamento.js, GET /api/licenciamento/sobreposicoes; test/lic-regras.test.js |
 | Marketplace/Franquias | Isolamento comercial: licenciado não vê dados de outro nem da SAL; licenciamento só na matriz (admin de outra empresa recebe 403) | ✅ | company_id por licenciado + test/isolamento.test.js; isMatriz em src/licenciamento.js; test/licenciamento.test.js (frota isolada entre matriz e licenciados; rotas 403) |
 | Marketplace/Franquias | Indicadores por licenciado: usuários, carros e unidades em uso × limites do plano (somente leitura) | ✅ | usage/limitsOf/indicators; aba 📈 Indicadores; test/licenciamento.test.js; Playwright |
-| Marketplace/Franquias | Módulos fora do plano ocultos/bloqueados para o licenciado | 🟡 | moduleAllowed() e company_settings 'licenciamento.modulos' prontos (relatório); o bloqueio nas rotas depende do login do licenciado, que exige isolar o núcleo do atendimento (docs/LICENCIAMENTO.md) |
+| Marketplace/Franquias | Módulos fora do plano bloqueados nas rotas para a equipe do licenciado (opção global desligada; nunca a empresa principal nem o atendimento) | ✅ | 126 ROTAS_MODULO + moduleAllowed; test/lic-regras-servidor.test.js |
 | Marketplace/Franquias | Login e usuários do licenciado na própria empresa | ✅ | 111: equipe na empresa do licenciado, sem acesso às conversas da SAL |
-| Marketplace/Franquias | Bloqueio automático ao passar dos limites do plano | ⬜ | hoje só aviso nos indicadores; depende do login do licenciado e de P-22 |
+| Marketplace/Franquias | Bloqueio automático ao passar dos limites do plano ("só avisar" padrão ou "bloquear"; exceção do admin da SAL com motivo) | ✅ | 126 src/licenciamento-regras.js; test/lic-regras.test.js |
 | Marketplace/Franquias | Relatório de royalties/mensalidades "o que seria devido" sem gerar cobrança | ✅ | 119 (src/licenciamento-royalties.js); valores dependem de P-22 |
 | Marketplace/Franquias | Permissões licenciamento.ver/gerenciar (só pessoas, só matriz), audit() em tudo, Lion só consulta contadores | ✅ | src/core/permissions.js (HUMAN_ONLY); colunas em Ajustes › Usuários; summary() para o Lion; test/licenciamento.test.js |
 | Marketplace/Franquias | Contrato padrão de licenciamento/franquia | ⛔ | depende do jurídico (P-22) |
@@ -397,7 +397,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Compras | Mapa comparativo das cotações com justificativa da escolha | ✅ | comparativeMap; test/supply-compras.test.js |
 | Compras | Pedido de compra imprimível/PDF | ✅ | /api/compras/pedidos/:id/impressao |
 | Governança | Alçada para ajuste de inventário | ✅ | src/alcadas.js TIPOS.inventario |
-| Compras | Justificativa obrigatória para cotação mais cara | ⬜ | decisão do dono |
+| Compras | Justificativa obrigatória (mín. 10 letras) ao escolher cotação que não é a mais barata | 🟡 | 125 pronto, desligado até decisão do dono — opção compras_justificativa_cotacao; test/frente125-opcoes.test.js |
 | Estoque | Inventário cíclico (curva ABC) | ✅ | 110 (src/estoque-avancado.js) |
 | Estoque | Lote/validade/série e código de barras | ✅ | 110 (src/estoque-rastreio.js; etiqueta Code128/QR) |
 | Compras | Requisição direto da OS quando falta peça | ✅ | 107 |
@@ -510,7 +510,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Marketing | Marcar a origem direto no pedido e na ficha | ✅ | 114: ✏️ no cartão #cdMkt e na ficha 360º, audit antes→depois |
 | Financeiro | Baixa parcial com saldo em nova cobrança em aberto | ✅ | 114: src/fin-rotinas.js, botão 💵 Parcial |
 | Financeiro | Lançamentos recorrentes (contas fixas e mensalidades) | ✅ | 114: aba 🔁 Recorrentes |
-| Financeiro | Reajuste automático de recorrente/contrato por índice | ⬜ | índice e data-base por contrato (decisão do dono) |
+| Financeiro | Reajuste de recorrente/contrato por índice (% informado por pessoa, aprovação humana, histórico) | 🟡 | 125 pronto, desligado até decisão do dono — src/fin-reajuste.js, perm financeiro.reajustar |
 | Financeiro | Pagamento online de reserva lançado como recebido no Financeiro | ✅ | 119 (src/fin-reserva-online.js) |
 | Pagamentos | Estorno iniciado pelo sistema (devolver pelo Asaas) | ⛔ | P-05 (chave do Asaas) |
 
@@ -550,6 +550,9 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Financeiro | Recibo parcial da fatura gerar movimentação/lançamento contábil do valor recebido | ⬜ | P-52 (dono + contador) |
 | Financeiro | Acordo de dívida considerar o saldo da cobrança de fatura | ✅ | 124 src/cobranca.js (openCents; migração 124_acordo_saldo), test/frente124-acordo-saldo.test.js |
 | Frota | Desfazer a reclassificação de compra do carro | ✅ | 124 POST /api/frota/veiculos/:id/conta-compra/desfazer-reclassificacao/:entryId, test/frente124-frota-desfazer-reclass.test.js |
-| Financeiro | Fatura emitida cuja cobrança ligada vai para acordo | ⬜ | P-53 (decisão do dono) |
+| Financeiro | Fatura emitida cuja cobrança ligada vai para acordo (P-53) | 🟡 | 125 modo "avisar" ativo; "bloquear"/"cancelar fatura" disponíveis até decisão do dono |
 | Plataforma | Ajuda (/ajuda.html) com a identidade visual SAL (logomarca, cores, celular e modo escuro) | ✅ | 123 src/ajuda.js, public/ajuda.html |
 | Plataforma | Configurações no celular e tabela de Usuários rolando no computador | ✅ | 123 QA visual r2 (400 telas sem erro) |
+| Marketplace/Franquias | Esconder na tela do licenciado os botões dos módulos fora do plano | ⬜ | servidor já recusa; GET /api/licenciamento/meu-plano pronto |
+| Marketplace/Franquias | Limite do plano na migração, na reativação de usuário e dentro de uma importação | ⬜ | hoje só aviso |
+| Financeiro | Busca automática do índice (IBGE/FGV) | ⛔ | de propósito: o % é informado por pessoa |
