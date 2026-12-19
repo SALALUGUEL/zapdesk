@@ -18,6 +18,7 @@ import { isoDate, isCpf, isCnpj } from './core/validate.js';
 import { readXlsx } from './core/xlsx.js';
 import { encrypt, decrypt, sniffMime } from './crm/documents.js';
 import { scopeOf, unitInScope, unitClause, unitOfPlate, recordUnitFor } from './core/escopo.js';
+import { publicar, contatoDe } from './core/eventos.js'; // 106: webhooks de saída (nunca atrasa nem quebra)
 
 migration('035_financeiro', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS fin_entries (
@@ -227,7 +228,21 @@ export function updateEntry(companyId, actor, id, b = {}, file = null) {
   const keys = Object.keys(set);
   if (keys.length) db.prepare(`UPDATE fin_entries SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...Object.values(set), now(), cur.id);
   audit(companyId, { type: 'user', id: by(actor) }, 'financeiro.alterado', 'fin_entry', cur.id, { fields: keys.filter((k) => !k.startsWith('file')), status: set.status });
+  if (set.status === 'pago' && cur.status !== 'pago') publicarCobrancaPaga(companyId, cur.id);
   return row(getEntry(companyId, cur.id));
+}
+
+/** 106: evento cobranca.paga — só cobranças a receber (cliente). Sem CPF/CNPJ; nome e telefone só em `contato`. */
+export function publicarCobrancaPaga(companyId, id) {
+  return publicar(companyId, 'cobranca.paga', () => {
+    const e = db.prepare('SELECT * FROM fin_entries WHERE id = ? AND company_id = ?').get(Number(id), companyId);
+    if (!e || e.audience !== 'cliente' || e.status !== 'pago') return null;
+    return {
+      dados: { cobranca_id: e.id, descricao: e.description, referencia: e.ref || null, valor_centavos: e.amount_cents, pago_centavos: e.paid_cents ?? e.amount_cents,
+        pago_em: e.paid_at, forma: e.method || null, origem: e.source || 'manual' },
+      contato: contatoDe(e.name, phoneOf(e)),
+    };
+  });
 }
 
 export function entryFile(companyId, id) { return readFile(getEntry(companyId, id)); }

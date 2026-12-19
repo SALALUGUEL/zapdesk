@@ -9,6 +9,7 @@ import { audit } from '../core/tenancy.js';
 import { isoDate, normPhone, digits } from '../core/validate.js';
 import { readXlsx } from '../core/xlsx.js';
 import { scopeOf, assertVehicleInScope, vehicleUnitFor } from '../core/escopo.js'; // M07: unidade do carro e funcionário restrito
+import { publicar, contatoDe } from '../core/eventos.js'; // 106: webhooks de saída (nunca atrasa nem quebra)
 
 migration('030_frota', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS fleet_vehicles (
@@ -387,6 +388,11 @@ export function endUse(companyId, actor, useId, b = {}) {
   const next = ['manutencao', 'disponivel'].includes(b.set_status) ? b.set_status : 'disponivel';
   db.prepare('UPDATE fleet_vehicles SET status = ?, updated_at = ? WHERE id = ?').run(next, t, v.id);
   audit(companyId, { type: 'user', id: actor?.user?.id }, 'frota.devolucao', 'fleet_vehicle', v.id, { use: u.id });
+  publicar(companyId, 'veiculo.devolvido', () => ({
+    dados: { veiculo_id: v.id, placa: v.plate, saida_id: u.id, tipo: u.kind, saida_em: u.start_date, devolvido_em: day, km_saida: u.km_out ?? null, km_devolucao: kmIn ?? null,
+      reserva_id: u.reservation_id ?? null, contrato_id: u.contract_id ?? null, situacao_carro: next },
+    contato: u.kind === 'uso_interno' ? null : contatoDe(u.customer_name, u.phone),
+  }));
   return vehicleDetail(companyId, v.id);
 }
 

@@ -5,6 +5,7 @@ import { audit } from '../core/tenancy.js';
 import { requirePerm, can, PermissionError } from '../core/permissions.js';
 import { quoteFromCatalog } from './catalog.js';
 import { customerAlerts, alertsText } from '../core/avisos-cliente.js'; // 102: aviso de restrição interna (só informa)
+import { publicar, isoS, contatoDe } from '../core/eventos.js'; // 106: webhooks de saída (nunca atrasa nem quebra)
 
 // ---------------------------------------------------------------------------
 // LION SALES — pedidos de reserva com APROVAÇÃO HUMANA OBRIGATÓRIA.
@@ -287,7 +288,13 @@ export function createRequest(companyId, actor, body) {
     logEvent(getRequest(companyId, rid), actor, 'criado', null, 'solicitada');
     return rid;
   })();
-  return getRequest(companyId, id);
+  const criado = getRequest(companyId, id);
+  publicar(companyId, 'reserva.criada', () => ({
+    dados: { reserva_id: criado.id, codigo: criado.code, origem: criado.origin, categoria_id: criado.category_id, modelo_id: criado.model_id,
+      retirada_em: isoS(criado.start_at), devolucao_em: isoS(criado.end_at), total_centavos: criado.total_cents },
+    contato: contatoDe(criado.customer_name, criado.customer_phone),
+  }));
+  return criado;
 }
 
 /**
@@ -362,7 +369,15 @@ export function decide(companyId, actor, id, decision, justification) {
     // 102: aprovou com restrição interna ativa do cliente → fica no histórico que a pessoa estava ciente (não bloqueia)
     if (decision === 'aprovar' && alerts.length) logEvent(getRequest(companyId, r.id), actor, 'aprovado_ciente_aviso', d.to, d.to, `Aprovado ciente: ${alertsText(alerts)}`.slice(0, 1000));
   })();
-  return { ...getRequest(companyId, r.id), avisos_cliente: alerts };
+  const atual = getRequest(companyId, r.id);
+  if (decision === 'aprovar') {
+    publicar(companyId, 'reserva.aprovada', () => ({
+      dados: { reserva_id: atual.id, codigo: atual.code, versao: atual.approved_version, total_centavos: atual.approved_total_cents,
+        aprovada_em: isoS(atual.approved_at), validade_ate: isoS(atual.approval_expires_at), retirada_em: isoS(atual.start_at), devolucao_em: isoS(atual.end_at) },
+      contato: contatoDe(atual.customer_name, atual.customer_phone),
+    }));
+  }
+  return { ...atual, avisos_cliente: alerts };
 }
 
 /** Cancela um pedido. Quem criou o pedido ou quem aprova reservas pode cancelar. */
