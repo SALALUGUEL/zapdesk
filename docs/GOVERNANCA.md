@@ -33,6 +33,7 @@ Junta, num lugar só, os itens que aguardam a decisão **desta pessoa**:
 | Documento de cliente para conferir | `docs.validar` | 📇 Clientes |
 | Fornecedor em análise | `fornecedores.aprovar` | 📥 Solicitações |
 | Autoaprovação para conferir | `diretoria.ver` ou `governanca.alcadas` | 🏛️ Diretoria |
+| Despesa da equipe (adiantamento, reembolso, prestação de contas) (122) | `financeiro.aprovar_despesas`, pela alçada `despesa_equipe` (1 ou 2 etapas); quem pediu nunca vê a própria (salvo o administrador) | 🧾 Despesas › Para aprovar |
 
 - **Só lista.** O botão "Abrir no módulo" abre o módulo; a decisão é feita lá, com as conferências e as alçadas de sempre. A fila não grava nada.
 - **Alçadas** (docs/ALCADAS.md): com regra para o valor, o item só aparece se a etapa da vez é de um nível seu (mesma conta da fila ✍️ Alçadas). Sem regra, aparece para quem tem a permissão de aprovar, **menos para quem pediu** (segregação, migração 078). O administrador vê o que ele mesmo pediu, marcado "você pediu" (a aprovação fica marcada como autoaprovada).
@@ -40,6 +41,8 @@ Junta, num lugar só, os itens que aguardam a decisão **desta pessoa**:
 - Nos demais tipos, "você pediu" é só um aviso: vale a regra do módulo. Exceção (120): as **próprias férias** não aparecem na fila de quem as tira (o RH recusa a aprovação delas, salvo o administrador).
 - Ordem: prazo estourado, vencendo, no prazo, sem SLA; dentro de cada grupo, o mais antigo primeiro.
 - O número do botão 🧭 soma: decisões que aguardam a pessoa, ações dela atrasadas, atas para dar ciência e, para quem tem as permissões, obrigações vencidas e relatos novos no canal de ética.
+
+- Despesa da equipe (122): conta do último **envio** do pedido (ou do envio da prestação de contas) até a decisão (aprovada, reprovada ou devolvida); aceita prazo único e faixas de valor.
 
 ## 2. SLA das aprovações
 

@@ -157,3 +157,26 @@ test('segurança: o Lion não emite, não baixa e não lança; atendente 403; ou
   assert.throws(() => R.partialPay(1, LION, E.multa.id, { paid: '1,00' }), /pessoa|funcion|permiss|Lion/i);
   assert.equal(db.prepare('SELECT status FROM invoices WHERE id = ?').pluck().get(E.f2.id), 'emitida');
 });
+
+test('122: recibo parcial abate o saldo da cobrança; conciliação do extrato deixa a fatura paga; estorno no Caixa volta a fatura a receber', async () => {
+  const f = ok(await S.post('/api/faturamento/faturas', { entity_id: E.a, customer_doc: L.doc, due_date: hoje, items: [{ description: 'Diária extra', qty: 1, unit: '120,00' }] }, fat));
+  const r0 = ok(await S.get('/api/financeiro/resumo', fat)).a_receber_cents;
+  ok(await S.post(`/api/faturamento/faturas/${f.id}/recibos`, { amount: '20,00', paid_at: hoje, method: 'pix' }, fat));
+  assert.equal(ok(await S.get('/api/financeiro/resumo', fat)).a_receber_cents, r0 - 2000, 'o recibo parcial abate o saldo a receber');
+  const fe = (await lanc()).find((x) => x.source_ref === `fatura:${f.id}`);
+  assert.deepEqual([fe.amount_cents, fe.saldo_cents, fe.status], [12000, 10000, 'aberto'], 'sem cobrança nova: o valor não muda, o saldo sim');
+  const fd = new FormData();
+  fd.append('file', new Blob([`Data;Descrição;Valor\n${hoje.split('-').reverse().join('/')};PIX FATURA ${f.number};100,00\n`], { type: 'text/csv' }), 'extrato122.csv');
+  ok(await S.call('POST', `/api/caixa/contas/${E.conta.id}/extrato`, fd, fat));
+  const linhas = ok(await S.get(`/api/caixa/extrato?account_id=${E.conta.id}`, fat));
+  const linha = (linhas.list || linhas.lines || linhas).find((x) => x.amount_cents === 10000 && x.status === 'pendente');
+  assert.ok(linha.suggestions.some((s) => s.type === 'lancamento' && s.id === fe.id), 'a sugestão usa o saldo');
+  const rc = ok(await S.post(`/api/caixa/extrato/${linha.id}/conciliar`, { fin_entry_id: fe.id }, fat));
+  let x = ok(await S.get(`/api/faturamento/faturas/${f.id}`, fat));
+  assert.deepEqual([x.status, x.paid_at], ['paga', hoje], 'a conciliação deixa a fatura paga');
+  assert.equal((await S.post(`/api/faturamento/faturas/${f.id}/pagar`, { paid_at: hoje }, fat)).status, 400, 'não dá baixa duas vezes');
+  ok(await S.post(`/api/caixa/movimentacoes/${rc.movement.id}/estornar`, { reason: 'Pix devolvido' }, fat));
+  x = ok(await S.get(`/api/faturamento/faturas/${f.id}`, fat));
+  assert.equal(x.status, 'emitida', 'estorno no Caixa volta a fatura a receber');
+  assert.equal((await lanc()).find((y) => y.id === fe.id).saldo_cents, 10000);
+});

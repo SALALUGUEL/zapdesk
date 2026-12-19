@@ -276,7 +276,7 @@ export const MAP_KEYS = {
   acordo_descontos: 'Acordos de dívida: desconto concedido na renegociação',
 };
 /** Origens conhecidas das cobranças/pagamentos (fin_entries.source). */
-export const FIN_SOURCES = { manual: 'Manual', planilha: 'Planilha importada', manutencao: 'Manutenção (OS)', seguro: 'Seguro (apólice)', sinistro: 'Sinistro', compras: 'Compras', juridico: 'Jurídico', frota_venda: 'Venda de carro (Frota)' };
+export const FIN_SOURCES = { manual: 'Manual', planilha: 'Planilha importada', manutencao: 'Manutenção (OS)', seguro: 'Seguro (apólice)', sinistro: 'Sinistro', compras: 'Compras', juridico: 'Jurídico', frota_venda: 'Venda de carro (Frota)', frota_compra: 'Compra de carro (Frota)' };
 
 /** PLANO SUGERIDO para locadora de veículos — SUGESTÃO para revisar com o contador; não é o plano oficial. */
 export const SUGGESTED_PLAN = [
@@ -320,7 +320,7 @@ export const SUGGESTED_PLAN = [
 const SUGGESTED_MAP = {
   clientes: '1.1.2.01', fornecedores: '2.1.1.01', fatura_receita: '3.1.01', receita_padrao: '3.3.02', despesa_padrao: '5.1.09',
   banco_padrao: '1.1.1.02', caixa_padrao: '1.1.1.01', transferencias: '1.1.1.09', baixa_sem_conta: '1.1.1.02',
-  'fin:fornecedor:manutencao': '4.1.01', 'fin:fornecedor:seguro': '4.1.04', 'fin:fornecedor:juridico': '5.1.07', 'fin:fornecedor:compras': '1.1.4.01',
+  'fin:fornecedor:manutencao': '4.1.01', 'fin:fornecedor:seguro': '4.1.04', 'fin:fornecedor:juridico': '5.1.07', 'fin:fornecedor:compras': '1.1.4.01', 'fin:fornecedor:frota_compra': '1.2.2.01', // 122: compra do carro = imobilizado (veículos)
   'fin:cliente:sinistro': '3.1.02', 'fin:cliente:juridico': '3.3.02',
   acordo_encargos: '3.3.01', acordo_descontos: '3.2.02',
 };
@@ -972,7 +972,8 @@ function proposals(cid, from, to, entityFilter) {
       const rk = map.get(ruleKey) ? ruleKey : 'receita_padrao';
       push(p, [['clientes', map.get('clientes')], [rk, map.get(rk)]]);
     } else {
-      const rk = map.get(ruleKey) ? ruleKey : 'despesa_padrao';
+      // 122: a compra do carro é imobilizado, nunca despesa: sem regra própria no de-para fica pendente (não cai na despesa padrão)
+      const rk = map.get(ruleKey) || f.source === 'frota_compra' ? ruleKey : 'despesa_padrao';
       push(p, [[rk, map.get(rk)], ['fornecedores', map.get('fornecedores')]]);
     }
   }

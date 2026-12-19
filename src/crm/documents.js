@@ -5,7 +5,7 @@ import { db, DATA_DIR } from '../db.js';
 import { migration } from '../core/migrate.js';
 import { audit, companySetting } from '../core/tenancy.js';
 import { requirePerm } from '../core/permissions.js';
-import { ValidationError, isoDate, digits } from '../core/validate.js';
+import { ValidationError, NotFoundError, isoDate, digits } from '../core/validate.js';
 import { getCustomer, anonymizeHooks } from './customers.js';
 
 // ---------------------------------------------------------------------------
@@ -109,18 +109,18 @@ export function saveDocument(companyId, actor, customerId, { type, buffer, origi
 
 /** Salva um arquivo recebido na conversa do WhatsApp como documento do cliente. */
 export function saveFromMessage(companyId, actor, customerId, messageId, type, expires_at) {
-  if (Number(companyId) !== 1) throw new ValidationError('NAO_ENCONTRADO', 'Arquivo da mensagem não encontrado'); // 111: conversas só na empresa principal
+  if (Number(companyId) !== 1) throw new NotFoundError('NAO_ENCONTRADO', 'Arquivo da mensagem não encontrado'); // 111: conversas só na empresa principal
   const m = db.prepare('SELECT id, chat_id, media_file, media_name, type FROM messages WHERE id = ?').get(String(messageId || ''));
-  if (!m?.media_file) throw new ValidationError('NAO_ENCONTRADO', 'Arquivo da mensagem não encontrado');
+  if (!m?.media_file) throw new NotFoundError('NAO_ENCONTRADO', 'Arquivo da mensagem não encontrado');
   const full = path.join(DATA_DIR, 'media', path.basename(m.media_file));
-  if (!fs.existsSync(full)) throw new ValidationError('NAO_ENCONTRADO', 'O arquivo não está mais no servidor');
+  if (!fs.existsSync(full)) throw new NotFoundError('NAO_ENCONTRADO', 'O arquivo não está mais no servidor');
   return saveDocument(companyId, actor, customerId, { type, buffer: fs.readFileSync(full), originalName: m.media_name || m.media_file, expires_at, source: 'whatsapp', source_message_id: m.id });
 }
 
 export function getDocument(companyId, id) {
   const d = db.prepare(`SELECT d.*, u.name AS reviewer_name, up.name AS uploader_name FROM customer_documents d
     LEFT JOIN users u ON u.id = d.reviewed_by LEFT JOIN users up ON up.id = d.uploaded_by WHERE d.id = ? AND d.company_id = ?`).get(Number(id), companyId);
-  if (!d) throw new ValidationError('NAO_ENCONTRADO', 'Documento não encontrado');
+  if (!d) throw new NotFoundError('NAO_ENCONTRADO', 'Documento não encontrado');
   const { file, sha256, key_id, ...pub } = d;
   return { ...pub, has_file: !!file, extracted: d.extracted_json ? JSON.parse(d.extracted_json) : null, divergences: d.divergences ? JSON.parse(d.divergences) : [] };
 }
@@ -142,7 +142,7 @@ export function missingDocs(customer, docs) {
 export function readDocumentFile(companyId, actor, id) {
   requirePerm(actor, 'docs.ver');
   const row = db.prepare('SELECT * FROM customer_documents WHERE id = ? AND company_id = ?').get(Number(id), companyId);
-  if (!row) throw new ValidationError('NAO_ENCONTRADO', 'Documento não encontrado');
+  if (!row) throw new NotFoundError('NAO_ENCONTRADO', 'Documento não encontrado');
   if (!row.file) throw new ValidationError('ARQUIVO_APAGADO', 'O arquivo deste documento já foi apagado (prazo de guarda ou LGPD)');
   if (row.key_id !== docsKey().id) throw Object.assign(new ValidationError('CHAVE_DIFERENTE', 'O documento foi guardado com outra chave de criptografia'), { status: 500 });
   const buf = decrypt(fs.readFileSync(path.join(DOCS_DIR, row.file)), row.file);
@@ -182,7 +182,7 @@ export function deleteDocumentFile(companyId, actor, id, reason) {
   if (actor?.type !== 'user' || actor.user.role !== 'admin') throw new ValidationError('SEM_PERMISSAO', 'Apenas administradores');
   if (String(reason || '').trim().length < 3) throw new ValidationError('MOTIVO_OBRIGATORIO', 'Informe o motivo');
   const row = db.prepare('SELECT * FROM customer_documents WHERE id = ? AND company_id = ?').get(Number(id), companyId);
-  if (!row) throw new ValidationError('NAO_ENCONTRADO', 'Documento não encontrado');
+  if (!row) throw new NotFoundError('NAO_ENCONTRADO', 'Documento não encontrado');
   purgeFile(row);
   audit(companyId, actor, 'docs.arquivo_apagado', 'document', row.id, { reason: String(reason).slice(0, 200) });
   return { ok: true };

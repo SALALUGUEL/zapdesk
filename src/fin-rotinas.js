@@ -88,7 +88,10 @@ export function partialPay(cid, actor, entryId, b = {}) {
   try { e = fin.getEntry(cid, entryId); } catch { throw notFound('Lançamento não encontrado'); }
   if (!fin.entryInScope(cid, sc, e)) throw notFound('Lançamento não encontrado');
   if (e.status !== 'aberto') throw fail('SITUACAO', 'Só lançamento em aberto recebe baixa parcial', 409);
-  if (e.source === 'faturamento') throw fail('E_DE_FATURA', 'Cobrança de fatura: registre o recebimento parcial na própria fatura (🧾 Faturamento)', 409);
+  // 122: também a cobrança que já existia e ganhou fatura (ou que já tem recibo parcial da fatura)
+  let temFatura = e.received_cents > 0;
+  try { temFatura ||= !!db.prepare("SELECT 1 FROM invoices WHERE company_id = ? AND fin_entry_id = ? AND status <> 'cancelada'").get(cid, e.id); } catch { /* sem o módulo de faturamento */ }
+  if (e.source === 'faturamento' || temFatura) throw fail('E_DE_FATURA', 'Cobrança de fatura: registre o recebimento parcial na própria fatura (🧾 Faturamento)', 409);
   if (e.source === 'acordo') throw fail('E_DE_ACORDO', 'Parcela de acordo: receba a parcela inteira ou registre a quebra do acordo (🤝 Acordos)', 409);
   const paid = fin.cents(b.paid, 'Valor recebido');
   if (!(paid > 0)) throw fail('VALOR_INVALIDO', 'Informe o valor recebido');

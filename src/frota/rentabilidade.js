@@ -67,7 +67,8 @@ export function profitability(companyId, opts = {}) {
     // compra de estoque (M11, source 'compras') também não: a peça entra quando sai do estoque para o carro.
     // combustível/pedágio (M12): conta a pagar com source 'combustivel'/'pedagio' também não (o custo entra pelos lançamentos
     // da aba ⛽); a conta a RECEBER do repasse de pedágio (source 'pedagio', audience 'cliente') entra como receita normalmente.
-    ? db.prepare(`SELECT plate, audience, amount_cents FROM fin_entries WHERE company_id = ? AND plate IS NOT NULL AND status != 'cancelado' AND source NOT IN ('manutencao', 'seguro', 'compras', 'frota_venda')
+    // 122: a conta a pagar da COMPRA do carro (source 'frota_compra') também não: a depreciação (compra − venda/mercado) já é esse custo.
+    ? db.prepare(`SELECT plate, audience, amount_cents FROM fin_entries WHERE company_id = ? AND plate IS NOT NULL AND status != 'cancelado' AND source NOT IN ('manutencao', 'seguro', 'compras', 'frota_venda', 'frota_compra')
       AND NOT (audience = 'fornecedor' AND source IN ('combustivel', 'pedagio'))
       AND COALESCE(due_date, date(created_at, 'unixepoch', '-4 hours')) BETWEEN ? AND ?`).all(companyId, from, end)
     : [];

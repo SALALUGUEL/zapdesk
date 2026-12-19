@@ -21,7 +21,7 @@ import { db } from '../db.js';
 import { migration } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { requirePerm, PermissionError } from '../core/permissions.js';
-import { ValidationError, fmtDoc, digits } from '../core/validate.js';
+import { ValidationError, NotFoundError, fmtDoc, digits } from '../core/validate.js';
 import { anonymizeHooks } from '../crm/customers.js';
 import { brl } from '../lion/pricing.js';
 import { escHtml as esc, fmtDate, fmtDateTime, maskDoc, evidenceHtml, PAGE_CSS } from './store.js';
@@ -84,12 +84,12 @@ function logEvent(a, actor, action, detail = null) {
 
 function contractRow(companyId, contractId) {
   const k = db.prepare('SELECT * FROM contracts WHERE id = ? AND company_id = ?').get(Number(contractId), companyId);
-  if (!k) throw new ValidationError('NAO_ENCONTRADO', 'Contrato não encontrado');
+  if (!k) throw new NotFoundError('NAO_ENCONTRADO', 'Contrato não encontrado');
   return k;
 }
 function getRow(companyId, contractId, id) {
   const a = db.prepare('SELECT * FROM contract_amendments WHERE id = ? AND company_id = ? AND contract_id = ?').get(Number(id), companyId, Number(contractId));
-  if (!a) throw new ValidationError('NAO_ENCONTRADO', 'Aditivo não encontrado');
+  if (!a) throw new NotFoundError('NAO_ENCONTRADO', 'Aditivo não encontrado');
   return a;
 }
 const pub = (a) => {

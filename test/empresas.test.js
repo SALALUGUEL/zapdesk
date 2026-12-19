@@ -248,7 +248,7 @@ test('API HTTP: permissões, download do arquivo original e isolamento', async (
   r = await call(3, `/documentos/${doc.id}/arquivo`);
   assert.equal(r.status, 403);
   r = await call(5, `/documentos/${doc.id}/arquivo`);
-  assert.equal(r.status, 400);
+  assert.equal(r.status, 404); // 122: documento de outra empresa = não encontrado (antes respondia 400)
   r = await call(5, `/${nova.id}`);
   assert.equal((await r.json()).code, 'NAO_ENCONTRADO');
   r = await call(1, '/documentos/vencendo');

@@ -44,6 +44,17 @@ migration('035_financeiro', (d) => {
   CREATE UNIQUE INDEX IF NOT EXISTS idx_fin_source ON fin_entries(company_id, source, source_ref) WHERE source_ref IS NOT NULL;`);
 });
 
+// 122: recibo parcial de FATURA (Faturamento) reflete na cobrança ligada: received_cents = soma dos recibos ativos da
+// fatura enquanto a cobrança está em aberto. O valor da cobrança (amount_cents) não muda (nenhuma receita nova na
+// Contabilidade); o saldo em aberto (resumo, aging, projeção, sugestões do extrato) passa a ser amount − received.
+migration('122_fin_recebido_fatura', (d) => {
+  if (!d.prepare('PRAGMA table_info(fin_entries)').all().some((c) => c.name === 'received_cents')) d.exec('ALTER TABLE fin_entries ADD COLUMN received_cents INTEGER');
+});
+/** 122: saldo em aberto da cobrança (valor − recebido por recibo parcial da fatura). */
+export const openCents = (e) => Math.max(0, Number(e?.amount_cents || 0) - Number(e?.received_cents || 0));
+/** 122: mesma conta em SQL (coluna com alias opcional da tabela). */
+export const OPEN_SQL = (a = '') => `MAX(0, ${a}amount_cents - COALESCE(${a}received_cents, 0))`;
+
 export const AUDIENCES = { cliente: 'Cliente (a receber)', fornecedor: 'Fornecedor (a pagar)' };
 export const STATUS = { aberto: 'Em aberto', pago: 'Pago', cancelado: 'Cancelado' };
 export const METHODS = { pix: 'Pix', boleto: 'Boleto', cartao: 'Cartão', transferencia: 'Transferência', dinheiro: 'Dinheiro', desconto: 'Desconto em caução/repasse', outro: 'Outro' };
@@ -109,6 +120,7 @@ const row = (e) => ({
   ...e, file: undefined, has_file: !!e.file,
   audience_label: AUDIENCES[e.audience] || e.audience, status_label: STATUS[e.status] || e.status, method_label: e.method ? (METHODS[e.method] || e.method) : null,
   alert: alertOf(e),
+  saldo_cents: e.status === 'aberto' ? openCents(e) : 0, // 122: recibo parcial da fatura abate o saldo
 });
 
 // ---------------------------------------------------------------- arquivos
@@ -224,7 +236,10 @@ export function updateEntry(companyId, actor, id, b = {}, file = null) {
     set.status = b.status;
     if (b.status === 'pago') {
       set.paid_at = date(b.paid_at, 'Data do pagamento') || cur.paid_at || today();
-      set.paid_cents = cents(b.paid) ?? cur.paid_cents ?? cur.amount_cents;
+      // 122: cobrança de fatura com recibo parcial: o valor informado é o que chegou agora; o pago total soma o já recebido
+      const informed = cents(b.paid);
+      const rec = cur.status !== 'pago' ? Number(cur.received_cents || 0) : 0;
+      set.paid_cents = informed != null ? informed + rec : (cur.paid_cents ?? cur.amount_cents);
     } else { set.paid_at = null; set.paid_cents = null; }
   }
   const f = saveFile(file);
@@ -259,7 +274,7 @@ export function entryFile(companyId, id) { return readFile(getEntry(companyId, i
 export function summary(companyId, { scope = null } = {}) {
   const t = today();
   const uc = unitClause(scope, ENTRY_UNIT_SQL());
-  const open = db.prepare(`SELECT audience, amount_cents, due_date FROM fin_entries WHERE company_id = ? AND status = 'aberto'${uc.sql}`).all(companyId, ...uc.args);
+  const open = db.prepare(`SELECT audience, ${OPEN_SQL()} AS amount_cents, due_date FROM fin_entries WHERE company_id = ? AND status = 'aberto'${uc.sql}`).all(companyId, ...uc.args); // 122: saldo
   const sum = (l) => l.reduce((s, e) => s + e.amount_cents, 0);
   const rec = open.filter((e) => e.audience === 'cliente');
   const pay = open.filter((e) => e.audience === 'fornecedor');
@@ -364,6 +379,7 @@ export function myFinance(companyId, a, supplier = null) {
       id: `l${e.id}`, kind: 'lancamento', description: e.description, ref: e.ref, amount_cents: e.amount_cents, due_date: e.due_date,
       status: e.status, status_label: STATUS[e.status], paid_at: e.paid_at, method_label: r.method_label, pix_code: e.status === 'aberto' ? e.pix_code : null,
       pay_link: e.status === 'aberto' ? e.pay_link : null, has_file: !!e.file, file_name: e.file ? e.file_name : null, alert: r.alert,
+      ...(e.status === 'aberto' && e.received_cents ? { saldo_cents: openCents(e) } : {}), // 122: recibo parcial da fatura
     };
   });
   if (a.audience === 'cliente') {
@@ -400,8 +416,8 @@ export function myFinance(companyId, a, supplier = null) {
     audience: a.audience,
     items,
     totals: {
-      aberto_cents: open.reduce((s, i) => s + i.amount_cents, 0),
-      vencido_cents: open.filter((i) => i.alert?.level === 'vencido').reduce((s, i) => s + i.amount_cents, 0),
+      aberto_cents: open.reduce((s, i) => s + (i.saldo_cents ?? i.amount_cents), 0),
+      vencido_cents: open.filter((i) => i.alert?.level === 'vencido').reduce((s, i) => s + (i.saldo_cents ?? i.amount_cents), 0),
       pago_cents: items.filter((i) => i.status === 'pago').reduce((s, i) => s + i.amount_cents, 0),
     },
   };

@@ -383,7 +383,7 @@
       const d = document.createElement('dialog');
       d.className = 'dlg'; d.id = 'cxBaixaDlg';
       const verb = x.audience === 'cliente' ? 'recebimento' : 'pagamento';
-      d.innerHTML = `<form method="dialog" class="pt-new" style="min-width:300px"><h4 style="margin:0 0 8px">✅ Baixa: ${esc(x.description)} · ${brl(x.amount_cents)}</h4><div class="lc-grid">
+      d.innerHTML = `<form method="dialog" class="pt-new" style="min-width:300px"><h4 style="margin:0 0 8px">✅ Baixa: ${esc(x.description)} · ${brl(x.saldo_cents ?? x.amount_cents)}${x.received_cents ? ` <small class="muted">(saldo; já recebido ${brl(x.received_cents)} por recibo da fatura)</small>` : ''}</h4><div class="lc-grid">
         <label>Data do ${verb} <input type="date" name="paid_at" value="${cx.meta?.today || new Date().toISOString().slice(0, 10)}" required /></label>
         ${cx.accounts.length ? `<label>Conta (entra no caixa) <select name="account_id"><option value="">— só dar baixa, sem conta —</option>${accOpts(cx.accounts[0].id)}</select></label>
         <label>Categoria <select name="category_id">${catOpts('', x.audience === 'cliente' ? 'receita' : 'despesa')}</select></label>` : ''}

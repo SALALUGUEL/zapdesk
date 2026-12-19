@@ -207,6 +207,8 @@ export const DEC_TIPOS = {
   reserva: { label: 'Pedido de reserva', perm: 'reservas.aprovar', ver: ['reservas.aprovar'], onde: '🦁 Comercial › Pedidos de reserva', btn: '#btnCom', sla: true },
   documento: { label: 'Documento de cliente para conferir', perm: 'docs.validar', ver: ['docs.validar'], onde: '📇 Clientes › ficha do cliente › Documentos', btn: '#btnCrm', sla: true },
   fornecedor: { label: 'Fornecedor em análise', perm: 'fornecedores.aprovar', ver: ['fornecedores.aprovar'], onde: '📥 Solicitações › Fornecedores', btn: '#btnPortal', sla: true },
+  // 122: adiantamento, reembolso e prestação de contas da equipe (src/fin-despesas.js, alçada despesa_equipe: 1 ou 2 etapas)
+  despesa_equipe: { label: 'Despesa da equipe (adiantamento, reembolso, prestação de contas)', perm: 'financeiro.aprovar_despesas', ver: ['financeiro.ver', 'financeiro.aprovar_despesas'], onde: '🧾 Despesas › Para aprovar', btn: '#btnDesp', alcada: true, sla: true },
   autoaprovacao: { label: 'Autoaprovação para conferir', perm: ['diretoria.ver', 'governanca.alcadas'], ver: ['diretoria.ver', 'governanca.alcadas'], onde: '🏛️ Diretoria › Autoaprovações', btn: '#btnDir', sla: true },
 };
 const permOk = (actor, p) => (Array.isArray(p) ? p.some((x) => can(actor, x)) : can(actor, p));
@@ -244,6 +246,13 @@ const PENDENTES = {
     .map((x) => ({ ref_id: x.id, label: `${x.type} · ${x.name}`, valor_cents: null, desde: x.created_at, requesters: reqs([x.uploaded_by]) })) : []),
   fornecedor: (cid) => (has('suppliers') ? db.prepare("SELECT id, name, created_at FROM suppliers WHERE company_id = ? AND status = 'em_analise' ORDER BY id LIMIT 500").all(cid)
     .map((s) => ({ ref_id: s.id, label: s.name, valor_cents: null, desde: s.created_at, requesters: [] })) : []),
+  // 122: chegou para decisão no último envio (pedido) ou no envio da prestação de contas
+  despesa_equipe: (cid) => (has('fin_expense_requests') ? db.prepare(`SELECT r.id, r.number, r.kind, r.purpose, r.status, r.amount_cents, r.prestacao_cents, r.user_id, r.created_by, r.updated_at, r.prestacao_sent_at,
+    (SELECT MAX(a.at) FROM audit_log a WHERE a.company_id = r.company_id AND a.entity = 'fin_expense_request' AND a.entity_id = CAST(r.id AS TEXT) AND a.action = 'despesas.enviada') AS enviada_at
+    FROM fin_expense_requests r WHERE r.company_id = ? AND r.status IN ('solicitado','prestacao') ORDER BY r.id LIMIT 500`).all(cid)
+    .map((x) => ({ ref_id: x.id, label: `${x.number} · ${x.status === 'prestacao' ? 'Prestação de contas' : x.kind === 'adiantamento' ? 'Adiantamento' : 'Reembolso'} · ${x.purpose}`.slice(0, 160),
+      valor_cents: x.status === 'prestacao' ? x.prestacao_cents : x.amount_cents, desde: x.status === 'prestacao' ? x.prestacao_sent_at || x.updated_at : x.enviada_at || x.updated_at,
+      requesters: reqs([x.user_id, x.created_by]), own_user: x.user_id })) : []),
   autoaprovacao: (cid, actor) => (has('alc_decisions') ? listAutoaprovacoes(cid, actor, { pendentes: true, limit: 500 })
     .map((a) => ({ ref_id: a.id, label: `${a.tipo_label}: ${a.label || `#${a.ref_id}`} (${a.user_name || '—'})`, valor_cents: a.valor_cents, desde: a.at, requesters: reqs([a.user_id]) })) : []),
 };
@@ -253,7 +262,7 @@ function slaConfig(cid) {
   try { const o = JSON.parse(row?.sla_json || '{}') || {}; return Object.fromEntries(Object.entries(o).filter(([k, v]) => DEC_TIPOS[k]?.sla && Number(v) > 0).map(([k, v]) => [k, Number(v)])); } catch { return {}; }
 }
 /** 115: tipos em que a faixa de valor faz sentido (o pedido tem valor). */
-export const SLA_FAIXA_TIPOS = ['os', 'compra', 'preco', 'reserva', 'autoaprovacao'];
+export const SLA_FAIXA_TIPOS = ['os', 'compra', 'preco', 'reserva', 'autoaprovacao', 'despesa_equipe']; // 122: despesa da equipe
 /** 115: faixas salvas { tipo: [{ ate_cents | null (acima), horas }] }, em ordem crescente. Vazio = sem faixas. */
 function slaFaixas(cid) {
   let o = {};
@@ -317,7 +326,7 @@ export function minhasDecisoes(cid, actor, { tipo = '' } = {}) {
         else if (voce && !admin) continue;
       }
       if (k === 'autoaprovacao' && voce && !soleActiveAdmin(cid)) continue; // quem se autoaprovou não confere a própria
-      if (it.own_user && Number(it.own_user) === Number(u.id) && !admin) continue; // 120: as próprias férias não são decisão sua
+      if (it.own_user && Number(it.own_user) === Number(u.id) && !admin) continue; // 120/122: as próprias férias e a própria despesa não são decisão sua
       const horas = slaHorasPara(sla, faixas, k, it.valor_cents ?? null); // 115: faixa de valor (sem faixas = prazo do tipo)
       out.push({ tipo: k, tipo_label: T.label, onde: T.onde, btn: T.btn, ref_id: it.ref_id, label: it.label, valor_cents: it.valor_cents ?? null,
         desde: it.desde || null, idade_horas: it.desde ? Math.max(0, Math.round((ageSec(cal, it.desde, t) / 3600) * 10) / 10) : null,
@@ -344,6 +353,13 @@ const DECIDIDOS = {
     WHERE r.company_id = ? AND e.to_status IN ('aprovada','rejeitada') GROUP BY r.id HAVING MIN(e.at) BETWEEN ? AND ?`).all(cid, f, t) : []),
   documento: (cid, f, t) => (has('customer_documents') ? db.prepare("SELECT created_at AS a, reviewed_at AS b FROM customer_documents WHERE company_id = ? AND status IN ('aprovado','recusado') AND reviewed_at BETWEEN ? AND ?").all(cid, f, t) : []),
   fornecedor: (cid, f, t) => (has('suppliers') ? db.prepare("SELECT created_at AS a, reviewed_at AS b FROM suppliers WHERE company_id = ? AND status IN ('aprovado','reprovado','bloqueado') AND reviewed_at BETWEEN ? AND ?").all(cid, f, t) : []),
+  // 122: cada decisão (aprovada/reprovada, pedido ou prestação), contada do envio imediatamente anterior
+  despesa_equipe: (cid, f, t) => (has('fin_expense_requests') ? db.prepare(`SELECT d.at AS b,
+    (SELECT MAX(s.at) FROM audit_log s WHERE s.company_id = d.company_id AND s.entity = 'fin_expense_request' AND s.entity_id = d.entity_id
+      AND s.action = CASE WHEN d.action LIKE 'despesas.prestacao%' THEN 'despesas.prestacao_enviada' ELSE 'despesas.enviada' END AND s.at <= d.at) AS a,
+    CASE WHEN d.action LIKE 'despesas.prestacao%' THEN r.prestacao_cents ELSE r.amount_cents END AS v
+    FROM audit_log d LEFT JOIN fin_expense_requests r ON r.id = CAST(d.entity_id AS INTEGER) AND r.company_id = d.company_id
+    WHERE d.company_id = ? AND d.entity = 'fin_expense_request' AND d.action IN ('despesas.aprovada','despesas.reprovada','despesas.prestacao_aprovada','despesas.prestacao_devolvida') AND d.at BETWEEN ? AND ?`).all(cid, f, t) : []),
   autoaprovacao: (cid, f, t) => (has('alc_decisions') ? db.prepare('SELECT at AS a, conferida_at AS b, valor_cents AS v FROM alc_decisions WHERE company_id = ? AND autoaprovada = 1 AND conferida_at BETWEEN ? AND ?').all(cid, f, t) : []),
 };
 const dayStart = (iso) => Math.floor(Date.parse(`${iso}T00:00:00-04:00`) / 1000); // Cuiabá (UTC−4)

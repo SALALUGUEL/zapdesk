@@ -540,3 +540,13 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | M25 Migração | Importação de tarifas do sistema antigo | ⛔ | precificação é decisão do dono |
 | Financeiro | Tarifa do gateway lançada automaticamente | ⬜ | depende do extrato do Asaas e decisão contábil |
 | Plataforma | Guia de uso por módulo (ajuda) | ✅ | 121 src/ajuda.js → public/ajuda.html |
+| Faturamento | Baixa/conciliação no Financeiro refletir na fatura | ✅ | 122 src/faturamento.js (addEntryHook), test/correcoes122-fatura-baixa.test.js |
+| Faturamento | Recibo parcial abate o saldo da cobrança (resumo, aging, projeção, conciliação) sem receita nova | ✅ | 122 migração 122_fin_recebido_fatura, fin_entries.received_cents |
+| Governança | Despesa da equipe na fila única e no SLA | ✅ | 122 DEC_TIPOS.despesa_equipe, test/correcoes122-governanca-despesa.test.js |
+| Frota | Origem própria para a conta a pagar da compra do carro (fora da rentabilidade/TCO) | ✅ | 122 /api/frota/veiculos/:id/conta-compra, test/correcoes122-frota-compra.test.js |
+| Frota | Reclassificar lançamento antigo com a placa como compra do carro (com auditoria) | ✅ | 122 frota.conta_compra_reclassificada |
+| Contabilidade | Compra do carro vai ao imobilizado pelo de-para (nunca despesa padrão) | ✅ | 122 fin:fornecedor:frota_compra → 1.2.2.01 |
+| Plataforma | Registro inexistente/de outra empresa = 404 | ✅ | 122 NotFoundError, test/correcoes122-nao-encontrado.test.js |
+| Financeiro | Recibo parcial da fatura gerar movimentação/lançamento contábil do valor recebido | ⬜ | P-52 (dono + contador) |
+| Financeiro | Acordo de dívida considerar o saldo da cobrança de fatura | ⬜ | src/cobranca.js usa amount_cents |
+| Frota | Desfazer a reclassificação de compra do carro | ⬜ | hoje só pela auditoria/observação |

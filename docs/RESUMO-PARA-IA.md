@@ -61,6 +61,7 @@ Prioridade: alta / média / baixa
 | Dropbox | Backup diário, pasta de documentos de cada cliente e fornecedor, e as pastas da empresa 7-CLIENTES e 5-FORNECEDORES (cada pasta nomeada "CPF/CNPJ - NOME"). |
 | DNS e e-mail | O domínio fica no painel DNS da Locaweb; o e-mail continua na Locaweb. **Nada na Locaweb deve ser cancelado.** |
 | Código | Repositório GitHub privado (SALALUGUEL/zapdesk). O site fica na pasta `site-aluguenasal/`. |
+| Erros da API | Validação = 400 (`ValidationError`); registro inexistente ou de outra empresa = **404** (`NotFoundError` de `src/core/validate.js`, 122); sem permissão = 403. |
 
 **Como uma mudança entra no ar:**
 - **ZapDesk:** o Claude Code publica no GitHub (branch `main`). O servidor confere a cada 10 minutos, **roda os testes automáticos** (são mais de 300) e só atualiza se todos passarem. Se algum falhar, a versão anterior continua no ar. Leva de 10 a 25 minutos.

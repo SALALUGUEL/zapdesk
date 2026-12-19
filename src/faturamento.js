@@ -7,10 +7,10 @@ import { db, DATA_DIR } from './db.js';
 import { encrypt, decrypt, sniffMime } from './crm/documents.js';
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
-import { ValidationError, isoDate, isEmail } from './core/validate.js';
+import { ValidationError, NotFoundError, isoDate, isEmail } from './core/validate.js';
 import { PermissionError, requirePerm, can } from './core/permissions.js';
 import { entityById, listEntities, defaultEntity } from './empresas.js';
-import { createEntry, updateEntry, docOf, whoIs, cents, METHODS, publicarCobrancaPaga } from './financeiro.js';
+import { createEntry, updateEntry, docOf, whoIs, cents, METHODS, publicarCobrancaPaga, addEntryHook } from './financeiro.js';
 import { reverseMovement } from './caixa.js';               // estorno de baixa com conta (046)
 import { mailConfigured, sendMail } from './core/mailer.js';
 import { hasColumn } from './core/migrate.js';
@@ -240,7 +240,7 @@ function adminOnly(actor) {
   return u;
 }
 const who = (u) => ({ type: 'user', id: u.id });
-const notFound = (msg) => Object.assign(new ValidationError('NAO_ENCONTRADO', msg), { status: 404 });
+const notFound = (msg) => Object.assign(new NotFoundError('NAO_ENCONTRADO', msg), { status: 404 });
 
 function dateField(v, code, label, required = false) {
   if (v === undefined || v === null || v === '') {
@@ -610,7 +610,7 @@ export function listInvoices(cid, actor, f = {}) {
 /** 120: conta a receber já existente que a fatura vai usar (conferida; nada é alterado aqui). */
 function existingReceivable(cid, finEntryId, doc, total) {
   const f = db.prepare('SELECT id, audience, status, source, doc, amount_cents FROM fin_entries WHERE id = ? AND company_id = ?').get(Number(finEntryId), cid);
-  if (!f) throw Object.assign(new ValidationError('NAO_ENCONTRADO', 'Cobrança do Financeiro não encontrada'), { status: 404 });
+  if (!f) throw Object.assign(new NotFoundError('NAO_ENCONTRADO', 'Cobrança do Financeiro não encontrada'), { status: 404 });
   if (f.audience !== 'cliente' || f.source === 'faturamento') throw new ValidationError('COBRANCA', 'Só uma cobrança de cliente que não veio de fatura pode ser faturada');
   if (f.status !== 'aberto') throw new ValidationError('COBRANCA', 'A cobrança não está em aberto');
   if (String(f.doc || '') !== String(doc)) throw new ValidationError('COBRANCA', 'A cobrança é de outro CPF/CNPJ');
@@ -660,8 +660,9 @@ export function markPaid(cid, actor, id, b = {}) {
     }
     db.prepare("UPDATE invoices SET status = 'paga', paid_at = ?, paid_method = ?, paid_by = ?, paid_receipt_id = ?, updated_at = ? WHERE id = ?").run(paidAt, method, u.id, receiptId, now(), x.id);
     if (x.fin_entry_id) {
-      const fin = db.prepare('SELECT status FROM fin_entries WHERE id = ? AND company_id = ?').get(x.fin_entry_id, cid);
-      if (fin?.status === 'aberto') updateEntry(cid, actor, x.fin_entry_id, { status: 'pago', paid_at: paidAt, paid: (x.total_cents / 100).toFixed(2), method: method || undefined });
+      const fin = db.prepare('SELECT status, received_cents FROM fin_entries WHERE id = ? AND company_id = ?').get(x.fin_entry_id, cid);
+      // 122: o recibo parcial já está em received_cents; o "pago agora" é o resto (o pago total fica = total da fatura)
+      if (fin?.status === 'aberto') updateEntry(cid, actor, x.fin_entry_id, { status: 'pago', paid_at: paidAt, paid: (Math.max(0, x.total_cents - Number(fin.received_cents || 0)) / 100).toFixed(2), method: method || undefined });
     }
     audit(cid, who(u), 'faturamento.fatura_paga', 'invoice', x.id, { numero: x.number, pago_em: paidAt, forma: method, recibo: receiptId });
   })();
@@ -785,6 +786,7 @@ export function reverseBaixa(cid, actor, id, b = {}) {
       if (fin.status === 'pago') finAction = 'reaberta';
     }
     db.prepare('UPDATE invoice_reversals SET fin_action = ?, movements_json = ? WHERE id = ?').run(finAction, JSON.stringify(created), revId);
+    syncFinReceived(cid, x, u); // 122: recibos parciais que continuam ativos voltam a abater o saldo da cobrança
     db.prepare("INSERT INTO invoice_events (company_id, invoice_id, kind, channel, destination, ok, detail, user_id, created_at) VALUES (?, ?, 'estorno', NULL, NULL, 1, ?, ?, ?)")
       .run(cid, x.id, `Baixa de ${brDate(x.paid_at)} estornada: ${why}`.slice(0, 600), u.id, t);
     audit(cid, who(u), 'faturamento.baixa_estornada', 'invoice', x.id, {
@@ -797,6 +799,64 @@ export function reverseBaixa(cid, actor, id, b = {}) {
     contabil_pendente: contabilPendente(cid, fin?.id, movs.map((m) => m.id)),
   };
 }
+
+// ---------- 122: baixa / estorno feitos no Financeiro, na conciliação do extrato ou no Caixa refletem na fatura ----------
+/** Recibos ativos da fatura → received_cents da cobrança ligada (só enquanto ela está em aberto). */
+function syncFinReceived(cid, x, u = null) {
+  if (!x?.fin_entry_id) return;
+  const fin = db.prepare('SELECT id, status, amount_cents, received_cents FROM fin_entries WHERE id = ? AND company_id = ?').get(x.fin_entry_id, cid);
+  if (!fin || fin.status !== 'aberto') return;
+  const rec = Math.min(receivedOf(x.id), fin.amount_cents) || null;
+  if ((fin.received_cents || null) === rec) return;
+  db.prepare('UPDATE fin_entries SET received_cents = ?, updated_at = ? WHERE id = ?').run(rec, now(), fin.id);
+  audit(cid, u ? who(u) : { type: 'system', id: 'faturamento' }, 'financeiro.alterado', 'fin_entry', fin.id, { fields: ['received_cents'], recebido_cents: rec ?? 0, origem: 'faturamento', fatura: x.id });
+}
+const actorOf = (actor) => { const uid = actor?.type === 'user' ? actor.user?.id ?? null : null; return { uid, who: uid ? { type: 'user', id: uid } : { type: 'system', id: 'financeiro' } }; };
+addEntryHook({
+  // a cobrança de fatura só se baixa INTEIRA fora do faturamento; parte do valor = recibo parcial na fatura
+  before(cid, actor, cur, set) {
+    if (set.status !== 'pago' || cur.status === 'pago') return;
+    const x = db.prepare("SELECT id, number, total_cents FROM invoices WHERE company_id = ? AND fin_entry_id = ? AND status = 'emitida'").get(cid, cur.id);
+    if (x && Number(set.paid_cents || 0) < x.total_cents) {
+      throw Object.assign(new Error(`Esta cobrança é da Fatura nº ${x.number}: para receber só uma parte, emita o recibo parcial no 🧾 Faturamento (saldo ${brl(x.total_cents - Number(cur.received_cents || 0))})`), { code: 'E_DE_FATURA', status: 409 });
+    }
+  },
+  after(cid, actor, cur, set) {
+    if (set.status === 'pago' && cur.status !== 'pago') {
+      const x = db.prepare("SELECT * FROM invoices WHERE company_id = ? AND fin_entry_id = ? AND status = 'emitida'").get(cid, cur.id);
+      if (!x) return; // sem fatura, ou a própria baixa da fatura (já "paga") chamou o Financeiro: nada a fazer (uma vez só)
+      const paidAt = set.paid_at || today();
+      const m = METHODS[set.method] ? set.method : METHODS[cur.method] ? cur.method : null;
+      const a = actorOf(actor);
+      const r = db.prepare("UPDATE invoices SET status = 'paga', paid_at = ?, paid_method = ?, paid_by = ?, paid_receipt_id = NULL, updated_at = ? WHERE id = ? AND status = 'emitida'").run(paidAt, m, a.uid, now(), x.id);
+      if (!r.changes) return;
+      audit(cid, a.who, 'faturamento.fatura_paga', 'invoice', x.id, { numero: x.number, pago_em: paidAt, forma: m, recibo: null, origem: 'financeiro', cobranca: cur.id });
+      publicarFaturaPaga(cid, x.id, 'financeiro');
+      return;
+    }
+    if (cur.status === 'pago' && set.status === 'aberto') {
+      const x = db.prepare("SELECT * FROM invoices WHERE company_id = ? AND fin_entry_id = ? AND status = 'paga'").get(cid, cur.id);
+      if (!x) return; // o estorno da baixa pelo Faturamento já devolveu a fatura a "emitida"
+      const a = actorOf(actor);
+      const t = now();
+      const why = 'Baixa da cobrança desfeita no Financeiro/Caixa';
+      const recId = baixaReceiptId(cid, x);
+      const rec = recId ? db.prepare("SELECT id, number FROM receipts WHERE id = ? AND invoice_id = ? AND company_id = ? AND status = 'emitido'").get(recId, x.id, cid) : null;
+      const revId = Number(db.prepare(`INSERT INTO invoice_reversals (company_id, invoice_id, paid_at, paid_method, paid_by, reason, receipts_json, fin_entry_id, fin_action, movements_json, user_id, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'reaberta', '[]', ?, ?)`).run(cid, x.id, x.paid_at, x.paid_method, x.paid_by, why, JSON.stringify(rec ? [rec.id] : []), cur.id, a.uid, t).lastInsertRowid);
+      if (rec) {
+        db.prepare("UPDATE receipts SET status = 'estornado', cancel_reason = ?, cancelled_by = ?, cancelled_at = ?, reversal_id = ? WHERE id = ?").run(`${why} (Fatura nº ${x.number})`.slice(0, 500), a.uid, t, revId, rec.id);
+        audit(cid, a.who, 'faturamento.recibo_estornado', 'receipt', rec.id, { numero: rec.number, entity_id: x.entity_id, fatura: x.id, estorno: revId });
+      }
+      db.prepare("UPDATE invoices SET status = 'emitida', paid_at = NULL, paid_method = NULL, paid_by = NULL, paid_receipt_id = NULL, updated_at = ? WHERE id = ?").run(t, x.id);
+      db.prepare("INSERT INTO invoice_events (company_id, invoice_id, kind, channel, destination, ok, detail, user_id, created_at) VALUES (?, ?, 'estorno', NULL, NULL, 1, ?, ?, ?)")
+        .run(cid, x.id, `Baixa de ${brDate(x.paid_at)} estornada: ${why}`.slice(0, 600), a.uid, t);
+      audit(cid, a.who, 'faturamento.baixa_estornada', 'invoice', x.id, { numero: x.number, entity_id: x.entity_id, motivo: why, baixa_de: x.paid_at, recibos: rec ? [rec.number] : [], cobranca: cur.id, cobranca_situacao: 'reaberta', origem: 'financeiro' });
+      // a cobrança já está "aberto" neste ponto (mesma transação): recibos parciais ativos voltam a abater o saldo
+      db.prepare('UPDATE fin_entries SET received_cents = ? WHERE id = ?').run(Math.min(receivedOf(x.id), cur.amount_cents) || null, cur.id);
+    }
+  },
+});
 
 // ---------- recibos ----------
 function insertReceipt(cid, u, { entity, invoice = null, payer_name, payer_doc, amount, paid_at, method, description, unit = null }) {
@@ -831,7 +891,11 @@ export function issueReceipt(cid, actor, b = {}) {
     const balance = Math.max(0, x.total_cents - receivedOf(x.id));
     if (amount > balance) throw new ValidationError('VALOR_ACIMA', `O valor passa do saldo da fatura (${brl(balance)})`);
     const description = txt(b.description, 300) || `pagamento ${amount < balance ? 'parcial ' : ''}da Fatura nº ${x.number}`;
-    id = db.transaction(() => insertReceipt(cid, u, { entity: entityById(cid, x.entity_id), invoice: x, payer_name: txt(b.payer_name, 160) || x.customer_name, payer_doc: x.customer_doc, amount, paid_at: paidAt, method, description, unit: x.unit_id ?? null }))();
+    id = db.transaction(() => {
+      const rid = insertReceipt(cid, u, { entity: entityById(cid, x.entity_id), invoice: x, payer_name: txt(b.payer_name, 160) || x.customer_name, payer_doc: x.customer_doc, amount, paid_at: paidAt, method, description, unit: x.unit_id ?? null });
+      syncFinReceived(cid, x, u); // 122: o recibo parcial abate o saldo da cobrança ligada no Financeiro
+      return rid;
+    })();
   } else {
     const e = issuingEntity(cid, b.entity_id);
     const payer = txt(b.payer_name, 160);
@@ -886,7 +950,10 @@ export function cancelReceipt(cid, actor, id, reason) {
   if (why.length < 5) throw new ValidationError('MOTIVO', 'Informe o motivo do cancelamento (pelo menos 5 letras)');
   if (r.status === 'cancelado') throw new ValidationError('JA_CANCELADO', 'Este recibo já está cancelado');
   if (r.status === 'estornado') throw new ValidationError('JA_ESTORNADO', 'Este recibo foi estornado junto com a baixa da fatura');
-  db.prepare("UPDATE receipts SET status = 'cancelado', cancel_reason = ?, cancelled_by = ?, cancelled_at = ? WHERE id = ?").run(why, u.id, now(), r.id);
+  db.transaction(() => {
+    db.prepare("UPDATE receipts SET status = 'cancelado', cancel_reason = ?, cancelled_by = ?, cancelled_at = ? WHERE id = ?").run(why, u.id, now(), r.id);
+    if (r.invoice_id) syncFinReceived(cid, db.prepare('SELECT * FROM invoices WHERE id = ? AND company_id = ?').get(r.invoice_id, cid), u); // 122
+  })();
   audit(cid, who(u), 'faturamento.recibo_cancelado', 'receipt', r.id, { numero: r.number, entity_id: r.entity_id, motivo: why });
   return receiptDetail(cid, actor, r.id);
 }
@@ -991,7 +1058,7 @@ export function publicPrintPage(cid, kind, id) {
 // ---------- histórico da fatura ----------
 const HISTORY_ACTIONS = {
   'faturamento.fatura_emitida': () => 'Fatura emitida',
-  'faturamento.fatura_paga': (d) => `Baixa: paga em ${brDate(d.pago_em)}${d.forma ? ` (${METHODS[d.forma] || d.forma})` : ''}${d.recibo ? ' · recibo emitido' : ''}`,
+  'faturamento.fatura_paga': (d) => `Baixa: paga em ${brDate(d.pago_em)}${d.forma ? ` (${METHODS[d.forma] || d.forma})` : ''}${d.recibo ? ' · recibo emitido' : ''}${d.origem === 'financeiro' ? ' · pela baixa da cobrança no Financeiro/Caixa' : ''}`,
   'faturamento.fatura_cancelada': (d) => `Fatura cancelada: ${d.motivo || ''}`,
   'faturamento.fatura_vista_link': () => 'O cliente abriu o link da fatura',
 };
