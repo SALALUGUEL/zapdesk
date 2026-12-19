@@ -298,11 +298,11 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | RH | Solicitações do colaborador (atestado, ajuste de ponto, declaração) com aprovação | ✅ | hr_requests (089), aba 🙋 Minha área; test/people-pessoal.test.js |
 | RH | Cargos e salários (CBO, faixa informada pela empresa) | ✅ | hr_positions (089); test/people-pessoal.test.js |
 | RH | Exportação dos eventos do mês para a contabilidade (CSV) | ✅ | accountingCsv (089); test/people-pessoal.test.js |
-| RH | ASO com tipo e periodicidade do PCMSO | 🟡 | hoje documento com validade; depende do PCMSO |
-| RH | Avaliação de desempenho periódica | ⬜ | — |
-| RH | Escalas de trabalho por unidade | ⬜ | — |
-| RH | Férias coletivas (CLT 139–141) | ⬜ | — |
-| RH | Fechamento mensal com trava após exportação | ⬜ | — |
+| RH | ASO com tipo e periodicidade por cargo, alertas de vencendo/sem ASO/retorno | ✅ | hr_documents.aso_kind, hr_positions.aso_months (104); test/people-gestao.test.js |
+| RH | Avaliação de desempenho periódica (autoavaliação + gestor, feedback, plano; não decide salário) | ✅ | src/rh-gestao.js (104); test/people-gestao.test.js; Playwright |
+| RH | Escalas de trabalho por unidade (turnos, revezamento, conflitos; alertas só com parâmetro) | ✅ | src/rh-gestao.js (104), rh.escalas |
+| RH | Férias coletivas (CLT 139–140) com proporcional, aviso e confirmação humana | ✅ | src/rh-gestao.js (104); cálculo a confirmar com a contabilidade |
+| RH | Fechamento mensal com trava e reabertura justificada auditada | ✅ | src/rh-fechamento.js (104) |
 | RH | Folha de pagamento / eSocial | ⛔ | contabilidade |
 | RH | Ponto certificado REP/AFD | ⛔ | equipamento certificado |
 | Financeiro | Régua de cobrança configurável (etapas, canais, pausa, prévia, histórico) | ✅ | src/cobranca.js (088); test/finance-cobranca.test.js; Playwright |
@@ -491,3 +491,4 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | SAL CONNECT | Eventos contrato.aceito, reserva.cancelada, veiculo.retirado, multa.registrada | ⬜ | — |
 | BI | Anexo no WhatsApp agendado | ⬜ | só texto |
 | Integrações | PNCP na Central de integrações | ✅ | src/integracoes.js (106) |
+| RH | Alerta automático de ASO de mudança de função | ⬜ | falta registrar a data da troca de cargo |

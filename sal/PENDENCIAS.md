@@ -50,3 +50,4 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 | P-39 | Governança: compor o comitê de ética, decidir canal de ética público, cadastrar obrigações societárias com data e fonte | dono + contador + jurídico | só o administrador usa; obrigações vazias |
 | P-40 | Contabilidade/fiscal: regras de retenção, taxas de depreciação e modo de baixa do carro vendido (com P-18) | contador (Agilize) | rascunhos sem taxa até informar |
 | P-41 | Locações: decidir ligar a tarifa semanal/mensal e o mapa pela Frota (ambos desligados) | dono | preço de locações longas / mapa por unidade |
+| P-42 | RH: periodicidade do ASO por cargo (PCMSO), descanso mínimo nas escalas (convenção), dar rh.escalas aos líderes; Agilize confirmar cálculo das férias coletivas | RH/dono + médico do trabalho + contabilidade | alertas de ASO limitados; coletivas são estimativa |
