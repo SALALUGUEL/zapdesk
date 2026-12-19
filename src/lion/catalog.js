@@ -145,6 +145,8 @@ export function quoteFromCatalog(companyId, input) {
     protection, fees,
     extraKmCents: category?.extra_km_cents,
     maxDiscountPct: settings.max_discount_pct,
+    // 102 SAL RENT: tarifa semanal/mensal só com a opção ligada pela empresa (padrão: desligada = cálculo de sempre)
+    periodRates: companySetting(companyId, 'rent_tarifa_periodo', '0') === '1' ? { weeklyCents: model.weekly_cents, monthlyCents: model.monthly_cents } : undefined,
   });
   return {
     ...q,

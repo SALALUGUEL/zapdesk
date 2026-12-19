@@ -57,6 +57,14 @@ A taxa é guardada em ppm (partes por milhão): 0,10% = 1000. O sistema recusa t
 
 Ficam no cadastro do veículo **como referência** e não entram no cálculo. **Decisão:** usar diária × n com o desconto progressivo, que já reduz o preço em períodos longos. Aplicar também uma tarifa semanal ou mensal daria dois descontos sobre o mesmo período. Para usar as tarifas no cálculo no futuro, a regra precisa ser definida (por exemplo, "o menor entre os dois") e testada.
 
+**Opção (migração 102, desligada por padrão):** em 🦁 Comercial › 🗓️ Locações › 🔧 Opções, "Usar a tarifa semanal/mensal do veículo na cotação" (`rent_tarifa_periodo`). Desligada, o cálculo é exatamente o de cima (o teste `test/rent-rodada2.test.js` prova que nada muda). Ligada, para veículo com a tarifa cadastrada:
+- 30 diárias ou mais e tarifa mensal → locação = mensal ÷ 30 × diárias;
+- 7 diárias ou mais e tarifa semanal → locação = semanal ÷ 7 × diárias;
+- a locação **sai do desconto progressivo** (para não dar dois descontos); o desconto continua sobre a quilometragem;
+- proteção e adicionais não mudam.
+
+A regra fica em `periodTier()` (`src/lion/pricing.js`) e é congelada na proposta (`rental.periodRates`), então prorrogação e fechamento usam a mesma tarifa. Ligar ou desligar não mexe em propostas já aprovadas, mas uma proposta re-cotada depois disso gera nova versão (e pede nova aprovação). **Antes de ligar**, o dono deve conferir se as tarifas semanais e mensais cadastradas ficam abaixo do que a diária com desconto já dá. Outra regra, como "o menor entre os dois", ainda não existe.
+
 ## Exemplo verificado (teste de navegador)
 
 Fiat Mobi, diária R$ 150, 300 km/dia a R$ 40/dia, 5 diárias, Prata 0,115%, valor de mercado R$ 70.000, taxa administrativa R$ 50:

@@ -27,7 +27,7 @@ import { countDays, KM_PACKAGES } from '../lion/pricing.js';
 import * as resv from '../lion/reservations.js';
 import { compare, FUEL } from '../frota/vistoria.js';
 import { createEntry } from '../financeiro.js';
-import { fail, now, parseTs, isoDay, todayIso, brl, fmt, parse, ruleFor, frozenTotal, resvEvent, customerDoc, plateOf, activeContract, EXT_OK } from './locacoes.js';
+import { fail, now, parseTs, isoDay, todayIso, brl, fmt, parse, ruleFor, frozenTotal, effectiveQuote, resvEvent, customerDoc, plateOf, activeContract, EXT_OK } from './locacoes.js';
 
 migration('086_rent_fechamento', (d) => {
   d.exec(`
@@ -78,7 +78,7 @@ function centsOrNull(v, label) {
 export function previewClosing(companyId, reservationId, input = {}) {
   const r = resv.getRequest(companyId, reservationId);
   if (!EXT_OK.includes(r.status)) throw fail('RESERVA_NAO_ATIVA', 'Só dá para fechar locação de pedido aprovado ou confirmado');
-  const q = parse(r.quote_json);
+  const q = effectiveQuote(r); // 102: com troca de categoria aprovada, os preços congelados da troca
   const cat = db.prepare('SELECT id, name, extra_km_cents FROM vehicle_categories WHERE id = ? AND company_id = ?').get(r.category_id, companyId) || {};
   const rules = ruleFor(companyId, r.category_id);
   const uses = usesOf(companyId, r);
@@ -185,7 +185,10 @@ export function previewClosing(companyId, reservationId, input = {}) {
   const charges = lines.filter((l) => l.kind === 'cobranca').reduce((s, l) => s + (l.amount_cents || 0), 0);
   const credits = lines.filter((l) => l.kind === 'credito').reduce((s, l) => s + (l.amount_cents || 0), 0);
   const exts = db.prepare("SELECT COALESCE(SUM(amount_cents), 0) AS s FROM rent_extensions WHERE reservation_id = ? AND status = 'aprovada'").get(r.id).s;
-  const contracted = (r.approved_total_cents ?? r.total_cents) + exts;
+  // 102: trocas de categoria aprovadas (+ acréscimo, − crédito decidido) entram no contratado
+  const changes = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='rent_category_changes'").get()
+    ? db.prepare("SELECT COALESCE(SUM(CASE WHEN kind = 'downgrade' THEN -agreed_cents ELSE agreed_cents END), 0) FROM rent_category_changes WHERE reservation_id = ? AND status = 'aprovada'").pluck().get(r.id) : 0;
+  const contracted = (r.approved_total_cents ?? r.total_cents) + exts + changes;
   const paid = db.prepare(`SELECT COALESCE(SUM(amount_cents), 0) FROM payments WHERE request_id = ? AND status IN (${PAID.map(() => '?').join(',')})`).pluck().get(r.id, ...PAID);
   const k = activeContract(companyId, r.id);
   const existing = db.prepare("SELECT id, closed_at, net_cents FROM rent_closings WHERE reservation_id = ? AND status = 'fechado'").get(r.id) || null;
@@ -197,7 +200,7 @@ export function previewClosing(companyId, reservationId, input = {}) {
     fuel: { missing_eighths: missingEighths, scale: FUEL },
     uses: uses.map((u) => ({ id: u.id, plate: u.plate, kind: u.kind, start_date: u.start_date, returned_at: u.returned_at, km_out: u.km_out, km_in: u.km_in })),
     lines, charges_cents: charges, credits_cents: credits, net_cents: charges - credits,
-    contracted_cents: contracted, extensions_cents: exts, paid_cents: paid, balance_cents: contracted + charges - credits - paid,
+    contracted_cents: contracted, extensions_cents: exts, changes_cents: changes, paid_cents: paid, balance_cents: contracted + charges - credits - paid,
     missing: lines.filter((l) => l.amount_cents == null).map((l) => l.label), changed: lines.filter((l) => l.changed).map((l) => l.label),
     blocking, warnings,
   };

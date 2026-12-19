@@ -5,6 +5,8 @@ import { companyOf } from '../core/tenancy.js';
 import { requirePerm, can } from '../core/permissions.js';
 import * as L from './locacoes.js';
 import * as F from './fechamento.js';
+import * as T from './troca.js'; // 102: troca de categoria
+import * as C from './config.js'; // 102: opções, mapa pela Frota/unidade, unidade do pedido
 
 export function rentRouter({ auth }) {
   const r = express.Router();
@@ -28,9 +30,27 @@ export function rentRouter({ auth }) {
         regras: can(a, 'precos.gerenciar'), contratos: can(a, 'contratos.emitir'), financeiro: can(a, 'financeiro.editar') },
       ext_status: L.EXT_STATUS, wait_status: L.WAIT_STATUS, rule_fields: L.RULE_FIELDS,
       categories: L.listRules(cid(req)).categories.map((c) => ({ id: c.id, name: c.name })),
+      change_status: T.CHANGE_STATUS, change_kind: T.CHANGE_KIND, options: C.getOptions(cid(req)), units: C.selectableUnits(cid(req), a),
     };
   }));
-  r.get('/disponibilidade', auth, ver, wrap((req) => L.availabilityMap(cid(req), { from: req.query.from, days: req.query.days })));
+  // 102: opção "Mapa pela Frota" desligada (padrão) = mapa de sempre; ligada, aceita ?unit_id=
+  r.get('/disponibilidade', auth, ver, wrap((req) => C.mapFor(cid(req), actor(req), { from: req.query.from, days: req.query.days, unit_id: req.query.unit_id })));
+
+  // 102: opções da empresa (todas desligadas por padrão; a decisão de ligar é do dono)
+  r.get('/opcoes', auth, ver, wrap((req) => C.getOptions(cid(req))));
+  r.put('/opcoes/:key', auth, wrap((req) => C.setOption(cid(req), actor(req), req.params.key, b(req).on)));
+
+  // 102: troca de categoria (upgrade/downgrade) com decisão humana
+  r.get('/trocas', auth, ver, wrap((req) => ({ list: T.listChanges(cid(req), { status: String(req.query.status || '') }) })));
+  r.get('/reservas/:id/trocas', auth, ver, wrap((req) => ({ list: T.listChanges(cid(req), { reservationId: Number(req.params.id) }) })));
+  r.post('/reservas/:id/trocas/simular', auth, wrap((req) => T.requestChange(cid(req), actor(req), req.params.id, b(req), { simulate: true })));
+  r.post('/reservas/:id/trocas', auth, wrap((req) => T.requestChange(cid(req), actor(req), req.params.id, b(req))));
+  r.post('/trocas/:id/decidir', auth, wrap((req) => T.decideChange(cid(req), actor(req), req.params.id, b(req))));
+  r.post('/trocas/:id/cancelar', auth, wrap((req) => T.cancelChange(cid(req), actor(req), req.params.id, b(req).reason)));
+
+  // 102: unidade do pedido (e do contrato ativo), para os filtros por unidade
+  r.get('/reservas/:id/unidade', auth, ver, wrap((req) => C.reservationUnit(cid(req), req.params.id)));
+  r.put('/reservas/:id/unidade', auth, wrap((req) => C.setReservationUnit(cid(req), actor(req), req.params.id, b(req).unit_id)));
 
   r.get('/regras', auth, ver, wrap((req) => L.listRules(cid(req))));
   r.put('/regras/:categoryId', auth, wrap((req) => L.saveRule(cid(req), actor(req), req.params.categoryId, b(req))));

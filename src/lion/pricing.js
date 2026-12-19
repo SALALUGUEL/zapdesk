@@ -59,6 +59,9 @@ const int = (v) => (Number.isInteger(v) ? v : NaN);
  * @param {Array}  [p.fees]               [{ code, name, cents, perDay, qty }]
  * @param {number} [p.extraKmCents]       preço do km excedente (só informativo)
  * @param {number} [p.maxDiscountPct]     teto de desconto da empresa (≤ 62)
+ * @param {object} [p.periodRates]        OPCIONAL (migração 102, SAL RENT; desligado por padrão): { weeklyCents, monthlyCents }
+ *                                        do veículo. Só vem preenchido quando a empresa liga a tarifa semanal/mensal
+ *                                        (src/rent/tarifas.js). Sem ele, o cálculo é exatamente o de sempre.
  */
 export function calculateQuote(p) {
   const days = Number(p.days);
@@ -79,10 +82,13 @@ export function calculateQuote(p) {
     throw new PricingError('PACOTE_KM_NAO_CONFIGURADO', `Preço do pacote "${KM_PACKAGES[priceKey].label}" não cadastrado para este veículo`);
   }
 
-  const rentalCents = daily * days;
+  const period = periodTier(p.periodRates, days);                  // null = regra de sempre (diária × dias)
+  const rentalCents = period?.cents ?? daily * days;
   const kmCents = kmPerDayCents * days;
   const discountPct = progressiveDiscountPct(days, p.maxDiscountPct ?? MAX_DISCOUNT_PCT);
-  const discountBase = rentalCents + kmCents;                       // ÚNICA base do desconto
+  // ÚNICA base do desconto. Com tarifa semanal/mensal (opção da empresa), a locação já tem preço próprio
+  // de período e fica FORA do desconto progressivo (que continua valendo para a quilometragem).
+  const discountBase = period && period.tier !== 'diaria' ? kmCents : rentalCents + kmCents;
   const discountCents = roundHalfUp((discountBase * discountPct) / 100);
 
   let protection = null;
@@ -105,7 +111,7 @@ export function calculateQuote(p) {
   });
   const feesCents = fees.reduce((s, f) => s + f.cents, 0);
 
-  const total = discountBase - discountCents + (protection?.cents || 0) + feesCents;
+  const total = rentalCents + kmCents - discountCents + (protection?.cents || 0) + feesCents;
   return {
     days,
     km: {
@@ -114,14 +120,32 @@ export function calculateQuote(p) {
       referencePackage: pkgKey === 'livre' ? '1000' : null,
       extraKmCents: int(p.extraKmCents) >= 0 ? p.extraKmCents : null,
     },
-    rental: { dailyCents: daily, cents: rentalCents },
+    rental: period ? { dailyCents: daily, cents: rentalCents, tier: period.tier, periodRates: period.rates } : { dailyCents: daily, cents: rentalCents },
     discount: { pct: discountPct, baseCents: discountBase, cents: discountCents },
-    subtotalCents: discountBase - discountCents,   // locação + km já com desconto
+    subtotalCents: rentalCents + kmCents - discountCents,   // locação + km já com desconto
     protection,
     fees,
     feesCents,
     totalCents: total,
   };
+}
+
+/**
+ * Tarifa semanal/mensal (migração 102, SAL RENT — OPÇÃO desligada por padrão, ver docs/LOCACOES.md):
+ *  - 30 diárias ou mais e tarifa mensal cadastrada → locação = mensal ÷ 30 × diárias (tier "mensal");
+ *  - 7 diárias ou mais e tarifa semanal cadastrada → locação = semanal ÷ 7 × diárias (tier "semanal");
+ *  - senão, diária × dias (tier "diaria").
+ * Sem tarifa semanal nem mensal cadastrada (ou sem a opção ligada), devolve null e nada muda.
+ */
+export function periodTier(rates, days) {
+  if (!rates) return null;
+  const w = Number.isInteger(rates.weeklyCents) && rates.weeklyCents > 0 ? rates.weeklyCents : null;
+  const m = Number.isInteger(rates.monthlyCents) && rates.monthlyCents > 0 ? rates.monthlyCents : null;
+  if (!w && !m) return null;
+  const out = { rates: { weeklyCents: w, monthlyCents: m } };
+  if (m && days >= 30) return { ...out, tier: 'mensal', cents: roundHalfUp((m * days) / 30) };
+  if (w && days >= 7) return { ...out, tier: 'semanal', cents: roundHalfUp((w * days) / 7) };
+  return { ...out, tier: 'diaria', cents: null };
 }
 
 export const brl = (cents) => (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });

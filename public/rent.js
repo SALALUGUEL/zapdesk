@@ -3,10 +3,12 @@
 //  - 🧾 Fechamento: fila "A fechar" (carro devolvido, sem fechamento), conferência e fechamentos feitos;
 //  - ⏩ Prorrogações: pedidos aguardando decisão (quem aprova reservas decide);
 //  - ⏳ Lista de espera, ⛔ Bloqueios, ⚙️ Regras de devolução e 👥 Quem pode (administrador).
+//  - 102: 🔁 Trocas de categoria (upgrade/downgrade, decisão humana), 🔧 Opções (desligadas por padrão),
+//    mapa pela Frota com filtro de unidade (se ligado) e unidade do pedido no cartão "🗓️ Locação".
 // Nada é cobrado nem enviado ao cliente: o fechamento lança uma conta a receber EM ABERTO no Financeiro.
 // Usa os utilitários globais de app.js: $, api, esc, toast, money, fmtDT2, com, openComDetail.
 (() => {
-  const st = { sub: 'mapa', meta: null, from: null, days: 14 };
+  const st = { sub: 'mapa', meta: null, from: null, days: 14, unit: '' };
   const fail = (err) => alert(err.message);
   const toLocal = (ts) => (ts ? new Date((ts - 4 * 3600) * 1000).toISOString().slice(0, 16) : ''); // Cuiabá
   const todayIso = () => new Date(Date.now() - 4 * 3600000).toISOString().slice(0, 10);
@@ -19,7 +21,7 @@
     return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : NaN;
   };
   const catOpts = (cur) => (st.meta?.categories || []).map((c) => `<option value="${c.id}"${String(c.id) === String(cur ?? '') ? ' selected' : ''}>${esc(c.name)}</option>`).join('');
-  const SUBS = [['mapa', '🗺️ Disponibilidade'], ['fechar', '🧾 Fechamento'], ['prorr', '⏩ Prorrogações'], ['espera', '⏳ Lista de espera'], ['bloq', '⛔ Bloqueios'], ['regras', '⚙️ Regras'], ['quem', '👥 Quem pode']];
+  const SUBS = [['mapa', '🗺️ Disponibilidade'], ['fechar', '🧾 Fechamento'], ['prorr', '⏩ Prorrogações'], ['trocas', '🔁 Trocas'], ['espera', '⏳ Lista de espera'], ['bloq', '⛔ Bloqueios'], ['regras', '⚙️ Regras'], ['opcoes', '🔧 Opções'], ['quem', '👥 Quem pode']];
 
   async function meta() { if (!st.meta) st.meta = await api('/api/rent/meta'); return st.meta; }
 
@@ -30,19 +32,21 @@
     pane.innerHTML = `<nav class="tabs" id="rentTabs">${SUBS.filter(([k]) => k !== 'quem' || admin).map(([k, v]) => `<button type="button" data-rsub="${k}" class="${st.sub === k ? 'active' : ''}">${v}</button>`).join('')}</nav><div id="rentBody"></div>`;
     $('#rentTabs').onclick = (e) => { const b = e.target.closest('[data-rsub]'); if (!b) return; st.sub = b.dataset.rsub; open(); };
     const body = $('#rentBody');
-    ({ mapa: renderMapa, fechar: renderFechar, prorr: renderProrr, espera: renderEspera, bloq: renderBloq, regras: renderRegras, quem: renderQuem }[st.sub] || renderMapa)(body);
+    ({ mapa: renderMapa, fechar: renderFechar, prorr: renderProrr, trocas: renderTrocas, espera: renderEspera, bloq: renderBloq, regras: renderRegras, opcoes: renderOpcoes, quem: renderQuem }[st.sub] || renderMapa)(body);
   }
 
   // ------------------------------------------------------------------ mapa
   async function renderMapa(body) {
     st.from = st.from || todayIso();
     body.innerHTML = `<div class="rep-filters"><label>A partir de <input type="date" id="rmFrom" value="${st.from}"></label>
-      <label>Dias <select id="rmDays">${[7, 14, 30, 60].map((n) => `<option${n === st.days ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
+      <label>Dias <select id="rmDays">${[7, 14, 30, 60].map((n) => `<option${n === st.days ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+      ${st.meta?.options?.rent_capacidade_frota?.on ? `<label>Unidade <select id="rmUnit"><option value="">Todas</option>${(st.meta.units || []).map((u) => `<option value="${u.id}"${String(u.id) === st.unit ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}</select></label>` : ''}</div>
       <div id="rmOut"><p class="muted">Carregando…</p></div>`;
     $('#rmFrom').onchange = (e) => { st.from = e.target.value; renderMapa(body); };
     $('#rmDays').onchange = (e) => { st.days = Number(e.target.value); renderMapa(body); };
+    if ($('#rmUnit')) $('#rmUnit').onchange = (e) => { st.unit = e.target.value; renderMapa(body); };
     let m;
-    try { m = await api(`/api/rent/disponibilidade?from=${st.from}&days=${st.days}`); } catch (err) { $('#rmOut').innerHTML = `<p class="error">${esc(err.message)}</p>`; return; }
+    try { m = await api(`/api/rent/disponibilidade?from=${st.from}&days=${st.days}${st.unit && st.meta?.options?.rent_capacidade_frota?.on ? `&unit_id=${st.unit}` : ''}`); } catch (err) { $('#rmOut').innerHTML = `<p class="error">${esc(err.message)}</p>`; return; }
     const cell = (c) => {
       const cls = c.free < 0 ? 'error' : c.free === 0 ? 'muted' : '';
       const tip = `Frota ${c.capacity} · bloqueados ${c.blocked} · reservados ${c.reserved} · em análise ${c.pending} · lista de espera ${c.waiting}`;
@@ -50,8 +54,9 @@
     };
     $('#rmOut').innerHTML = `${m.alerts.length ? `<div class="small-note error"><b>⚠️ Overbooking</b> (mais reservas aprovadas do que carros livres):<ul>${m.alerts.slice(0, 30).map((a) => `<li>${esc(a.category)} em ${brDay(a.date)}: faltam ${a.over_by} carro(s) — ${esc(a.reservations.join(', '))}</li>`).join('')}</ul></div>` : ''}
       <p class="muted small-note">Número = carros livres no dia. <b>+N?</b> = pedidos em análise (ainda não ocupam), ⏳ = lista de espera, ⛔ = há bloqueio. ${esc(m.note)}</p>
-      <div class="table-wrap"><table class="table com-table"><tr><th>Categoria</th><th>Frota</th>${m.dates.map((d) => `<th class="nowrap">${brDay(d).slice(0, 5)}</th>`).join('')}</tr>
-      ${m.rows.map((r) => `<tr><td>${esc(r.category)}</td><td>${r.capacity}</td>${r.cells.map(cell).join('')}</tr>`).join('') || '<tr><td class="muted">Nenhuma categoria ativa.</td></tr>'}</table></div>`;
+      ${m.capacity_source === 'frota' && (m.unmatched || []).length ? `<p class="small-note">⚠️ Carros da Frota sem categoria reconhecida (acerte a categoria do carro ou os apelidos na Precificação): ${esc(m.unmatched.map((v) => `${v.plate}${v.category ? ` (${v.category})` : ''}`).join(', '))}</p>` : ''}
+      <div class="table-wrap"><table class="table com-table"><tr><th>Categoria</th><th>Frota</th>${m.capacity_source === 'frota' ? '<th title="Unidades da Tabela de preços (usadas na aprovação)">Tabela</th>' : ''}${m.dates.map((d) => `<th class="nowrap">${brDay(d).slice(0, 5)}</th>`).join('')}</tr>
+      ${m.rows.map((r) => `<tr><td>${esc(r.category)}</td><td>${r.capacity}${r.in_maintenance ? ` <small class="muted" title="em manutenção">🔧${r.in_maintenance}</small>` : ''}</td>${m.capacity_source === 'frota' ? `<td class="muted">${r.capacity_table}</td>` : ''}${r.cells.map(cell).join('')}</tr>`).join('') || '<tr><td class="muted">Nenhuma categoria ativa.</td></tr>'}</table></div>`;
   }
 
   // ------------------------------------------------------------------ fechamento
@@ -172,6 +177,64 @@
     };
   }
 
+  // ------------------------------------------------------------------ trocas de categoria (102)
+  async function decideTroca(c, done) {
+    const m = await meta();
+    const abs = Math.abs(c.diff_cents);
+    const what = c.kind === 'upgrade' ? `acréscimo de ${money(abs)}` : c.kind === 'downgrade' ? `redução de ${money(abs)}` : 'sem diferença de valor';
+    const dec = prompt(`Troca de categoria do pedido ${c.reservation_code || ''}: ${c.from_category} → ${c.to_category} a partir de ${fmtDT2(c.effective_at)}.\nCalculado pelos preços congelados: ${what} (${c.remaining_days} de ${c.total_days} diárias).\n\n1 — Aprovar\n2 — Rejeitar\n\nDigite 1 ou 2:`);
+    if (dec !== '1' && dec !== '2') return;
+    const justification = prompt('Justificativa da decisão (obrigatória; se mudar o valor, explique):'); if (!justification) return;
+    const body = { decision: dec === '1' ? 'aprovar' : 'rejeitar', justification };
+    if (dec === '1') {
+      if (abs > 0) {
+        const v = prompt(`Valor decidido em R$ (${c.kind === 'upgrade' ? 'a cobrar; 0 = cortesia' : 'crédito ao cliente; 0 = não devolve'}):`, reais(abs));
+        if (v === null) return;
+        const cents = parseMoney(v); if (cents == null || Number.isNaN(cents)) return alert('Valor inválido');
+        body.amount_cents = cents;
+      }
+      if (m.perms.contratos && c.contract_id) body.issue_amendment = confirm('Emitir também o ADITIVO de troca de veículo (texto congelado, para aceite do cliente)?');
+      if (m.perms.financeiro && c.kind === 'upgrade' && (body.amount_cents ?? abs) > 0) body.generate_charge = confirm(`Lançar a cobrança de ${money(body.amount_cents ?? abs)} EM ABERTO no Financeiro?`);
+    }
+    try { const out = await api(`/api/rent/trocas/${c.id}/decidir`, { method: 'POST', body }); toast('Decisão registrada'); if (out.car_out) alert('O carro está com o cliente: registre a troca do carro na Frota (devolução e nova saída).'); done(); }
+    catch (err) {
+      if (err.data?.code !== 'SEM_DISPONIBILIDADE') return fail(err);
+      if (!confirm(`${err.message}\n\nAprovar com OVERBOOKING consciente?`)) return;
+      const r = prompt('Como a vaga será resolvida? (mínimo 10 letras)'); if (!r) return;
+      try { await api(`/api/rent/trocas/${c.id}/decidir`, { method: 'POST', body: { ...body, overbooking: true, overbooking_reason: r } }); toast('Troca aprovada com overbooking'); done(); } catch (e2) { fail(e2); }
+    }
+  }
+  async function renderTrocas(body) {
+    let r;
+    try { r = await api('/api/rent/trocas?status=pendente'); } catch (err) { body.innerHTML = `<p class="error">${esc(err.message)}</p>`; return; }
+    body.innerHTML = `<p class="muted small-note">Trocas de categoria pedidas no cartão "🗓️ Locação" do pedido. A diferença usa os preços congelados da proposta e os da Tabela para o veículo novo, proporcional às diárias que faltam. Quem aprova reservas decide o valor (0 = cortesia); nada é cobrado nem devolvido sozinho.</p>
+      <div class="table-wrap"><table class="table com-table"><tr><th>Pedido</th><th>Cliente</th><th>Troca</th><th>Diferença</th><th>Pedido por</th><th></th></tr>
+      ${r.list.map((c) => `<tr><td><a href="#" data-ro="${c.reservation_id}">${esc(c.reservation_code)}</a></td><td>${esc(c.customer_name)}</td><td>${esc(c.from_category)} → <b>${esc(c.to_category)}</b><br><small class="muted">a partir de ${fmtDT2(c.effective_at)} · ${c.remaining_days}/${c.total_days} diárias</small></td>
+        <td>${esc(c.kind_label)}<br>${money(Math.abs(c.diff_cents))}</td><td>${esc(c.requested_by_name || '')}${c.reason ? `<br><small class="muted">${esc(c.reason)}</small>` : ''}</td>
+        <td>${st.meta.perms.aprovar ? `<button type="button" class="btn small primary" data-rt="${c.id}">Decidir</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nenhuma troca aguardando decisão.</td></tr>'}</table></div>`;
+    body.onclick = (ev) => {
+      const o = ev.target.closest('[data-ro]'); if (o) { ev.preventDefault(); comPane('comDetail'); openComDetail(Number(o.dataset.ro)); return; }
+      const d = ev.target.closest('[data-rt]'); if (d) decideTroca(r.list.find((x) => x.id === Number(d.dataset.rt)), () => renderTrocas(body));
+    };
+  }
+
+  // ------------------------------------------------------------------ opções (102)
+  async function renderOpcoes(body) {
+    let o;
+    try { o = await api('/api/rent/opcoes'); } catch (err) { body.innerHTML = `<p class="error">${esc(err.message)}</p>`; return; }
+    const perms = new Set(com.perms || []);
+    body.innerHTML = `<p class="muted small-note">Opções da empresa. <b>Todas vêm desligadas</b>: desligadas, nada muda. Ligar é decisão do dono (veja docs/LOCACOES.md). Toda mudança fica na auditoria.</p>
+      <div class="table-wrap"><table class="table com-table"><tr><th>Opção</th><th>Situação</th><th></th></tr>
+      ${Object.entries(o).map(([k, x]) => `<tr><td>${esc(x.label)}</td><td>${x.on ? '<b>Ligada</b>' : 'Desligada'}</td>
+        <td>${perms.has(x.perm) || state.me?.role === 'admin' ? `<button type="button" class="btn small${x.on ? ' danger' : ' primary'}" data-ro-k="${k}" data-ro-v="${x.on ? '0' : '1'}">${x.on ? 'Desligar' : 'Ligar'}</button>` : '<small class="muted">sem permissão</small>'}</td></tr>`).join('')}</table></div>`;
+    body.onclick = async (e) => {
+      const b = e.target.closest('[data-ro-k]'); if (!b) return;
+      const ligar = b.dataset.roV === '1';
+      if (!confirm(`${ligar ? 'LIGAR' : 'Desligar'} a opção?\n\n${o[b.dataset.roK].label}`)) return;
+      try { await api(`/api/rent/opcoes/${b.dataset.roK}`, { method: 'PUT', body: { on: ligar } }); st.meta = null; await meta(); toast('Opção salva'); renderOpcoes(body); } catch (err) { fail(err); }
+    };
+  }
+
   // ------------------------------------------------------------------ lista de espera
   async function renderEspera(body) {
     let r;
@@ -287,16 +350,49 @@
     let ext = []; let pv = null;
     try { ext = (await api(`/api/rent/reservas/${d.id}/prorrogacoes`)).list; } catch { /* segue */ }
     try { pv = await api(`/api/rent/reservas/${d.id}/fechamento/simular`, { method: 'POST', body: {} }); } catch { /* segue */ }
+    let trocas = []; let un = null;
+    try { trocas = (await api(`/api/rent/reservas/${d.id}/trocas`)).list; } catch { /* segue */ }
+    try { un = await api(`/api/rent/reservas/${d.id}/unidade`); } catch { /* segue */ }
     const closed = pv?.existing;
     box.innerHTML = `<b>🗓️ Locação</b> <small class="muted">devolução prevista ${fmtDT2(d.end_at)}</small>
       ${ext.length ? `<ul class="com-hist">${ext.map((e) => `<li>⏩ ${fmtDT2(e.old_end_at)} → <b>${fmtDT2(e.new_end_at)}</b> · ${money(e.amount_cents)} · ${esc(e.status_label)}${e.overbooking ? ' · <span class="error">overbooking</span>' : ''}${e.decision_note ? ` <small class="muted">“${esc(e.decision_note)}”</small>` : ''}
         ${e.status === 'pendente' && m.perms.aprovar ? ` <button type="button" class="btn small primary" data-rx-dec="${e.id}">Decidir</button>` : ''}</li>`).join('')}</ul>` : ''}
+      ${trocas.length ? `<ul class="com-hist">${trocas.map((c) => `<li>🔁 ${esc(c.from_category)} → <b>${esc(c.to_category)}</b> · ${esc(c.kind_label)} ${money(c.status === 'aprovada' ? c.agreed_cents : Math.abs(c.diff_cents))} · ${esc(c.status_label)}${c.overbooking ? ' · <span class="error">overbooking</span>' : ''}${c.decision_note ? ` <small class="muted">“${esc(c.decision_note)}”</small>` : ''}
+        ${c.status === 'pendente' && m.perms.aprovar ? ` <button type="button" class="btn small primary" data-rx-tdec="${c.id}">Decidir</button>` : ''}</li>`).join('')}</ul>` : ''}
+      ${un ? `<p class="small-note">🏢 Unidade: <b>${esc(un.unit_name || 'não informada')}</b>${un.from_pickup ? ' <small class="muted">(a de retirada)</small>' : ''}${m.perms.criar && !closed ? ' <button type="button" class="btn small" data-rx-unit>Alterar</button>' : ''}</p>` : ''}
       ${closed ? `<p class="small-note">✅ Locação fechada em ${fmtDT2(closed.closed_at)} · ${money(closed.net_cents)}</p>` : ''}
-      <div class="com-dec">${!closed && m.perms.criar ? '<button type="button" class="btn small" data-rx-ext>⏩ Prorrogar</button>' : ''}
+      <div class="com-dec">${!closed && m.perms.criar ? '<button type="button" class="btn small" data-rx-ext>⏩ Prorrogar</button> <button type="button" class="btn small" data-rx-troca>🔁 Trocar categoria</button>' : ''}
         ${!closed && pv && !pv.blocking.length && pv.uses.length ? '<button type="button" class="btn small primary" data-rx-close>🧾 Conferir e fechar</button>' : ''}</div>
       <div data-rx-form></div>`;
     box.querySelector('[data-rx-close]')?.addEventListener('click', () => closingForm(box.querySelector('[data-rx-form]'), d.id, reload));
     box.querySelectorAll('[data-rx-dec]').forEach((b) => b.onclick = () => decideExt({ ...ext.find((x) => x.id === Number(b.dataset.rxDec)), reservation_code: d.code }, reload));
+    box.querySelectorAll('[data-rx-tdec]').forEach((b) => b.onclick = () => decideTroca({ ...trocas.find((x) => x.id === Number(b.dataset.rxTdec)), reservation_code: d.code }, reload));
+    box.querySelector('[data-rx-unit]')?.addEventListener('click', async () => {
+      const us = m.units || [];
+      if (!us.length) return alert('Nenhuma unidade cadastrada (Empresas › Unidades).');
+      const pick = prompt(`Unidade do pedido (vale também para o contrato ativo):\n0 — sem unidade (vale a de retirada)\n${us.map((u, i) => `${i + 1} — ${u.name}`).join('\n')}`, '1');
+      if (pick === null) return;
+      const i = Number(pick); if (!Number.isInteger(i) || i < 0 || i > us.length) return alert('Opção inválida');
+      try { await api(`/api/rent/reservas/${d.id}/unidade`, { method: 'PUT', body: { unit_id: i ? us[i - 1].id : null } }); toast('Unidade salva'); reload?.(); } catch (err) { fail(err); }
+    });
+    box.querySelector('[data-rx-troca]')?.addEventListener('click', async () => {
+      const models = (com.cat?.models || []).filter((x) => x.active && x.category_id !== d.category_id);
+      if (!models.length) return alert('Nenhum veículo ativo de outra categoria na Tabela de preços.');
+      const catOf = (id) => (com.cat?.categories || []).find((c) => c.id === id)?.name || '';
+      const i = Number(prompt(`Trocar para qual veículo (outra categoria)?\n${models.map((x, k) => `${k + 1} — ${catOf(x.category_id)}: ${x.brand} ${x.model}${x.year ? ` ${x.year}` : ''}`).join('\n')}`, '1'));
+      const to = models[i - 1]; if (!to) return;
+      const when = prompt('A partir de quando? (AAAA-MM-DD HH:MM, horário de Cuiabá; em branco = agora ou a retirada)', '');
+      if (when === null) return;
+      const effective_at = when.trim() ? when.trim().replace(' ', 'T') : undefined;
+      try {
+        const sim = await api(`/api/rent/reservas/${d.id}/trocas/simular`, { method: 'POST', body: { model_id: to.id, effective_at } });
+        const vaga = sim.availability.ok ? 'há carro livre da categoria nova' : `SEM carro livre da categoria nova (${sim.availability.occupied} reservado(s), ${sim.availability.blocked} bloqueado(s) de ${sim.availability.capacity})`;
+        if (!confirm(`${sim.from.category} → ${sim.to.category} (${sim.to.model}) a partir de ${fmtDT2(sim.effective_at)}.\n${sim.kind_label}: ${money(Math.abs(sim.diff_cents))} (${sim.remaining_days} de ${sim.total_days} diárias; preços congelados da proposta × Tabela do veículo novo).\nDisponibilidade: ${vaga}.\n\nPedir a troca? Quem aprova reservas decide.`)) return;
+        const reason = prompt('Motivo / observação (opcional):') || '';
+        await api(`/api/rent/reservas/${d.id}/trocas`, { method: 'POST', body: { model_id: to.id, effective_at, reason } });
+        toast('Troca de categoria pedida'); reload?.();
+      } catch (err) { fail(err); }
+    });
     box.querySelector('[data-rx-ext]')?.addEventListener('click', async () => {
       const v = prompt('Nova data e hora de devolução (AAAA-MM-DD HH:MM, horário de Cuiabá):', toLocal(d.end_at + 86400).replace('T', ' '));
       if (!v) return;

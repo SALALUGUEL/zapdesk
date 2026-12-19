@@ -1,20 +1,24 @@
-# Locações — SAL RENT (migração 086)
+# Locações — SAL RENT (migrações 086 e 102)
 
 Operação da locação depois da reserva aprovada: disponibilidade, bloqueios, prorrogação, lista de espera e fechamento na devolução.
-Código: `src/rent/locacoes.js`, `src/rent/fechamento.js`, `src/rent/routes.js` (API `/api/rent`), tela `public/rent.js`. Testes: `test/rent-locacoes.test.js`.
+Código: `src/rent/locacoes.js`, `src/rent/fechamento.js`, `src/rent/troca.js` e `src/rent/config.js` (102), `src/rent/routes.js` (API `/api/rent`), tela `public/rent.js`. Avisos do cliente: `src/core/avisos-cliente.js`. Testes: `test/rent-locacoes.test.js` e `test/rent-rodada2.test.js`.
 
 ## Onde fica
-- **🦁 Comercial › 🗓️ Locações**, com as abas 🗺️ Disponibilidade, 🧾 Fechamento, ⏩ Prorrogações, ⏳ Lista de espera, ⛔ Bloqueios, ⚙️ Regras e 👥 Quem pode (só administrador).
-- **Comercial › Pedidos › (pedido aprovado ou confirmado)**: cartão **🗓️ Locação**, com os botões ⏩ Prorrogar e 🧾 Conferir e fechar.
+- **🦁 Comercial › 🗓️ Locações**, com as abas 🗺️ Disponibilidade, 🧾 Fechamento, ⏩ Prorrogações, 🔁 Trocas, ⏳ Lista de espera, ⛔ Bloqueios, ⚙️ Regras, 🔧 Opções e 👥 Quem pode (só administrador).
+- **Comercial › Pedidos › (pedido aprovado ou confirmado)**: cartão **🗓️ Locação**, com os botões ⏩ Prorrogar, 🔁 Trocar categoria e 🧾 Conferir e fechar, e a 🏢 unidade do pedido.
+- **Comercial › Pedidos › (qualquer pedido)**: cartão ⚠️ quando o cliente tem restrição interna ativa no CRM.
 
 ## Permissões
 | Ação | Permissão |
 |---|---|
 | Ver mapa, bloqueios, prorrogações, fechamentos e lista de espera | `reservas.ver` |
 | Pedir prorrogação, lista de espera (incluir, avisado, desistiu, converter) | `reservas.criar` |
-| Decidir prorrogação | `reservas.aprovar` |
-| Emitir o aditivo de prazo junto com a aprovação | `contratos.emitir` |
-| Lançar a cobrança da prorrogação no Financeiro | `financeiro.editar` |
+| Decidir prorrogação e troca de categoria | `reservas.aprovar` |
+| Pedir troca de categoria; informar a unidade do pedido | `reservas.criar` |
+| Opção "tarifa semanal/mensal" | `precos.gerenciar` |
+| Opção "mapa pela Frota" | `locacoes.gerenciar` |
+| Emitir o aditivo de prazo/troca de veículo junto com a aprovação | `contratos.emitir` |
+| Lançar a cobrança da prorrogação ou da troca no Financeiro | `financeiro.editar` |
 | Bloquear e desbloquear vagas | `locacoes.gerenciar` (nova) |
 | Fechar e cancelar fechamento | `locacoes.fechar` (nova) |
 | Regras de devolução | `precos.gerenciar` |
@@ -29,7 +33,7 @@ Código: `src/rent/locacoes.js`, `src/rent/fechamento.js`, `src/rent/routes.js` 
   - Pedidos em análise aparecem como `+N?`, mas ainda não ocupam vaga.
   - ⏳ = clientes na lista de espera.
 - Livre negativo é **overbooking** e entra na lista de alertas, com os códigos dos pedidos.
-- Limitação: a frota é contada por empresa, não por unidade, porque os veículos da Tabela de preços não têm unidade. O bloqueio pode guardar a unidade só como informação.
+- Por padrão a frota é contada por empresa, pela Tabela de preços (que não tem unidade). Para contar pela Frota e ver por unidade, veja "Mapa pela Frota e por unidade" abaixo.
 
 ## Bloqueios
 - O bloqueio tira N carros de uma categoria num período. Exemplos: revisão programada, evento, carro separado para contrato público.
@@ -99,16 +103,67 @@ O sistema monta a conferência a partir do que já está registrado:
 - Mostra **✅ vaga** quando abre lugar (pela mesma conta da aprovação). Ninguém é avisado sozinho: a pessoa avisa e marca "Avisado".
 - **Converter** cria um pedido de reserva com o veículo e o pacote escolhidos. O pedido segue o fluxo normal (aguardando análise humana) e o registro fica "convertido".
 
+## Opções (🔧, migração 102) — todas DESLIGADAS por padrão
+Guardadas por empresa em `company_settings`. Desligadas, nada muda (há teste provando). A decisão de ligar é do dono; toda mudança vai para a auditoria (`locacao.opcao`).
+
+| Chave | O que faz quando ligada | Quem liga |
+|---|---|---|
+| `rent_tarifa_periodo` | Cotação usa a tarifa semanal/mensal do veículo (regra em `docs/REGRAS-DE-PRECIFICACAO.md`) | `precos.gerenciar` |
+| `rent_capacidade_frota` | Mapa de disponibilidade conta os carros da Frota e permite filtrar por unidade | `locacoes.gerenciar` |
+
+## Aviso de restrição do cliente (102)
+- Quando o cliente tem restrição **ativa** no CRM (`restrictionAlert()` de `src/crm/relacionamento.js`, pelo cadastro ou pelo CPF/CNPJ), aparece um aviso com a categoria da restrição:
+  - no detalhe do pedido e na confirmação de **Aprovar**;
+  - na emissão do contrato (`GET /api/contracts/precheck/:id` devolve `avisos_cliente`).
+- **Só avisa: nunca bloqueia.** Não entra em `blockers` nem em `pending` do contrato.
+- Fica registrado que a pessoa decidiu ciente: evento `aprovado_ciente_aviso` no histórico do pedido e "Emitido ciente: …" no histórico do contrato.
+- O motivo detalhado da restrição continua só na ficha do cliente (CRM).
+- Ligação sem import cruzado: o CRM entra como "fornecedor" em `src/core/avisos-cliente.js` (registrado por `src/rent/config.js`); reservas e contratos só leem.
+
+## Troca de categoria (🔁, migração 102)
+1. No cartão do pedido aprovado/confirmado (com ou sem carro na rua), o funcionário escolhe um veículo de **outra** categoria e a partir de quando. O sistema simula sem gravar.
+2. **Valor:** total do período inteiro com o veículo novo − total com os **preços congelados** (mesmo pacote de km, proteção, adicionais por dia e desconto progressivo), × diárias que faltam ÷ diárias totais.
+   - O veículo novo usa a Tabela de preços do momento do pedido de troca; esses preços ficam congelados no registro (`calc_json.detail.new_quote`).
+   - Positivo = **upgrade** (acréscimo); negativo = **downgrade** (redução).
+3. Uma troca pendente por pedido. Quem aprova reservas decide, com justificativa:
+   - escolhe o **valor final** (0 = cortesia / não devolve); mudar o valor calculado pede justificativa de pelo menos 10 letras;
+   - sem carro livre na categoria nova no período restante, só com **overbooking consciente** (explicação de pelo menos 10 letras);
+   - opcional: **aditivo** "Troca de veículo" (`contratos.emitir`, contrato aceito/assinado) e, em upgrade, **conta a receber em aberto** (`source = rent_troca`, `financeiro.editar`);
+   - downgrade: o crédito decidido fica registrado para o Financeiro acertar (nada é devolvido sozinho).
+4. Aprovada: o pedido passa a ocupar a categoria nova (`category_id`/`model_id`). A proposta aprovada, a versão, o hash e o contrato **não mudam**. Se o carro está com o cliente, o sistema lembra de registrar a troca do carro na Frota.
+5. Depois de uma troca aprovada, **prorrogação, fechamento e nova troca** usam os preços congelados na troca (`effectiveQuote()`). O fechamento soma as trocas aprovadas no contratado (`changes_cents`).
+
+## Mapa pela Frota e por unidade (102, opção `rent_capacidade_frota`)
+- **Desligada (padrão):** o mapa é exatamente o de sempre (Tabela de preços); pedir `unit_id` responde `OPCAO_DESLIGADA`.
+- **Ligada:**
+  - frota de cada categoria = carros da Frota fora de inativo, vendido e sinistrado, ligados à categoria pelo código, nome ou apelidos da Precificação (`fleetMatches`). Em manutenção contam, e aparecem com 🔧;
+  - a coluna "Tabela" mostra as unidades da Tabela de preços, para comparar;
+  - carros cuja categoria não casa com nenhuma aparecem num aviso, para acertar o cadastro ou os apelidos;
+  - filtro **Unidade**: só os carros, os pedidos e os bloqueios daquela unidade. Pedido conta pela unidade informada ou, sem ela, pela unidade de retirada. A lista de espera não tem unidade e não entra no filtro;
+  - funcionário restrito às suas unidades só vê as dele (outra → 404).
+- **A aprovação de pedidos continua usando a Tabela de preços** nos dois casos. Mudar isso é outra decisão do dono.
+
+## Unidade do pedido e do contrato (102)
+- Colunas novas e opcionais: `reservation_requests.unit_id` e `contracts.unit_id`.
+- No cartão 🗓️ Locação, 🏢 Unidade › Alterar (`reservas.criar`) grava no pedido e no contrato ativo. Fica no histórico e na auditoria (`locacao.unidade_informada`). Restrito só escolhe as suas unidades.
+- Unidade efetiva = a informada; sem ela, a de retirada (`pickup_unit_id`). Para filtros (BI), use as expressões exportadas por `src/rent/config.js`:
+  - `RESV_UNIT_SQL` = `COALESCE(r.unit_id, r.pickup_unit_id)`;
+  - `CONTRACT_UNIT_SQL` = `COALESCE(k.unit_id, r.unit_id, r.pickup_unit_id)`.
+
 ## Banco (086, só acrescenta)
 - `rent_rules`
 - `rent_blocks`
 - `rent_extensions`
 - `rent_waitlist` (`086_rent_locacoes`)
 - `rent_closings` (`086_rent_fechamento`)
+- 102: `rent_category_changes` (`102_rent_troca`); `reservation_requests.unit_id` e `contracts.unit_id` (`102_rent_unidade`)
 
 ## API (`/api/rent`)
 - `GET /meta`
-- `GET /disponibilidade?from=AAAA-MM-DD&days=N`
+- `GET /disponibilidade?from=AAAA-MM-DD&days=N[&unit_id=]` (`unit_id` só com a opção do mapa pela Frota ligada)
+- `GET /opcoes`, `PUT /opcoes/:key` `{ on }` (102)
+- `GET /trocas?status=`, `GET /reservas/:id/trocas`, `POST /reservas/:id/trocas[/simular]`, `POST /trocas/:id/decidir|cancelar` (102)
+- `GET|PUT /reservas/:id/unidade` (102)
 - `GET|PUT /regras[/:categoryId]`
 - `GET|POST /bloqueios`
 - `POST /bloqueios/:id/remover`
@@ -124,6 +179,8 @@ O sistema monta a conferência a partir do que já está registrado:
 - `POST /espera/:id/situacao|converter`
 
 ## Fora deste módulo (pendências)
-- **Tarifa semanal/mensal e temporada aplicadas na cotação:** hoje a cotação usa diária × dias com desconto progressivo (`docs/REGRAS-DE-PRECIFICACAO.md`). As temporadas da Precificação geram só sugestão. Aplicar automaticamente depende de decisão do dono sobre a regra de preço.
-- **Disponibilidade por unidade:** depende de ligar os carros da Frota (que têm unidade) à capacidade da categoria.
+- **Ligar a tarifa semanal/mensal** (opção pronta, desligada) e definir se a regra é esta ou outra ("o menor entre os dois"): decisão do dono. **Temporadas** da Precificação aplicadas na cotação: ainda só sugestão.
+- **Ligar o mapa pela Frota** (opção pronta, desligada) e decidir se a **aprovação** também passa a contar os carros da Frota/unidade: decisão do dono.
+- **Unidade preenchida sozinha** na criação do pedido (pela unidade do atendente ou do carro): hoje vem da retirada ou é informada no cartão.
+- **Uso da unidade nos indicadores do BI** (pedidos/contratos por unidade): as expressões SQL estão prontas; ligar nos relatórios é da frente BI.
 - **Política de devolução antecipada** e **franquia de avaria por proteção:** dependem do jurídico/dono. Hoje a pessoa informa o valor.

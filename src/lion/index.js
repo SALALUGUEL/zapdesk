@@ -65,6 +65,7 @@ import '../ged/store.js'; // 090 (SAL DOCS: repositório central de documentos, 
 import '../frota/gestao.js'; // 087 (frota: plano preventivo por modelo, documentos do carro, chaves e linha do tempo)
 import '../frota/desmobilizacao.js'; // 087 (frota: TCO, renovação e desmobilização/venda do carro)
 import '../bi.js'; // 091 (SAL BI: indicadores de locadora, metas, relatórios salvos e envio agendado)
+import '../rent/troca.js'; import '../rent/config.js'; // 102 (SAL RENT rodada 2: troca de categoria, opções, mapa pela Frota/unidade, unidade do pedido, aviso de restrição)
 import { sweepExpired } from './reservations.js';
 
 try {
