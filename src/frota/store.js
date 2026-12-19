@@ -94,6 +94,9 @@ const openUse = (vehicleId) => db.prepare('SELECT * FROM fleet_uses WHERE vehicl
 
 // ---------------------------------------------------------------- pendências
 
+/** 087 (src/frota/gestao.js): outras pendências do carro (preventiva por plano, documentos, chaves). fn(v, day, out) → lista de alertas. */
+export const extraAlerts = [];
+
 let depositTable = false;
 const hasDepositTable = () => depositTable || (depositTable = !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'fleet_deposits'").get());
 
@@ -134,6 +137,7 @@ export function alertsOf(v, day = today()) {
     const d = db.prepare("SELECT status, expires_at FROM fleet_deposits WHERE use_id = ? AND method = 'cartao' AND (status = 'expirada' OR (status = 'autorizada' AND expires_at IS NOT NULL AND expires_at <= ?)) ORDER BY id DESC LIMIT 1").get(use.id, t + 48 * 3600);
     if (d) out.push({ kind: 'caucao', level: d.status === 'expirada' || d.expires_at < t ? 'vencido' : 'proximo', text: d.status === 'expirada' || d.expires_at < t ? 'Caução no cartão expirou com o carro fora' : 'Caução no cartão expira em menos de 48 h com o carro fora' });
   }
+  for (const fn of extraAlerts) { try { out.push(...(fn(v, day, out) || [])); } catch (err) { console.error('Frota: alerta extra', err.message); } }
   return { next_revision: next, alerts: out };
 }
 
@@ -184,7 +188,9 @@ export function fleetSummary(companyId, scope = null) {
     disponivel: by('disponivel'), locado: by('locado'), manutencao: by('manutencao'), reservado: by('reservado'), sinistrado: by('sinistrado'),
     pendencias: flat.length,
     revisoes: flat.filter((a) => a.kind === 'revisao').length,
-    documentos: flat.filter((a) => ['ipva_due', 'licensing_due', 'insurance_due'].includes(a.kind)).length,
+    documentos: flat.filter((a) => ['ipva_due', 'licensing_due', 'insurance_due', 'documento'].includes(a.kind)).length,
+    preventivas: flat.filter((a) => a.kind === 'preventiva').length, // 087: itens do plano de manutenção preventiva
+    chaves: flat.filter((a) => a.kind === 'chave').length, // 087: chave retirada além do previsto
     devolucoes_atrasadas: flat.filter((a) => a.kind === 'devolucao').length,
   };
 }
@@ -292,7 +298,7 @@ function serviceData(b, cur = {}) {
 }
 
 /** Revisão feita = passa a ser a "última revisão" do veículo (se for mais nova que a registrada). */
-function applyRevision(v, s) {
+export function applyRevision(v, s) {
   if (s.kind !== 'revisao' || s.status !== 'feita') return;
   if (v.last_rev_date && s.date < v.last_rev_date) return;
   db.prepare('UPDATE fleet_vehicles SET last_rev_date = ?, last_rev_km = COALESCE(?, last_rev_km), updated_at = ? WHERE id = ?').run(s.date, s.km, now(), v.id);

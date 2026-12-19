@@ -59,6 +59,10 @@ Com a OS **concluída**, o detalhe mostra **⭐ Avaliação do fornecedor**: not
 
 Orçamento em PDF, nota fiscal/recibo, fotos (PDF, JPG, PNG ou WEBP; até 10 MB cada, 30 por OS). Gravados **cifrados** em `DATA_DIR/manutencao` (mesma chave dos documentos) e incluídos no **backup dos arquivos** para o Dropbox (pasta `manutencao`). Anexo não se apaga.
 
+## Plano preventivo por modelo (087)
+
+Além da revisão do carro, a Frota tem **planos de manutenção preventiva por modelo** (🚗 Frota › 🗓️ Preventiva): itens do manual do fabricante com intervalo em km/meses, agenda automática com data prevista pelo km médio do carro, "Agendar" e "Registrar feito". Um item pode ser ligado à manutenção gerada pela conclusão de uma OS (`work_order_id`), sem lançar o custo de novo. Veja docs/FROTA.md › "Preventiva, documentos, chaves e linha do tempo".
+
 ## Revisões chegando
 
 A aba mostra os carros com revisão chegando (faltando 1.000 km ou 15 dias) ou vencida, pelo mesmo cálculo da Frota (última revisão + intervalo de km/meses do carro), e se o carro já tem OS em aberto. O botão **➕ Abrir OS de revisão** já abre a OS com o tipo revisão.

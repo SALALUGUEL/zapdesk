@@ -37,6 +37,7 @@ export const FOLDERS = [
   { dir: 'empresas', label: 'Documentos societários e licenças das empresas do grupo', cifrado: true },
   { dir: 'faturamento', label: 'Notas fiscais (PDF/XML) registradas no faturamento', cifrado: true },
   { dir: 'manutencao', label: 'Orçamentos, notas e fotos das ordens de serviço de manutenção', cifrado: true },
+  { dir: 'frota-documentos', label: 'Documentos dos veículos (CRLV, IPVA, seguro, laudos)', cifrado: true },
   { dir: 'sinistros', label: 'Fotos, B.O., laudos dos sinistros e PDFs das apólices de seguro', cifrado: true },
   { dir: 'compras', label: 'Cotações, notas fiscais (PDF/XML) e anexos de compras e estoque', cifrado: true },
   { dir: 'rh', label: 'Documentos dos colaboradores (ASO, CNH, contratos) e anexos de atestados e afastamentos', cifrado: true },

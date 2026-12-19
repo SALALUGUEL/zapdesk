@@ -1,0 +1,376 @@
+// Frota › 🗓️ Preventiva, 📄 Documentos e chaves, 🏷️ Renovação e venda, e os blocos do detalhe do veículo
+// (plano preventivo, documentos, chaves, custo total de propriedade e linha do tempo). Migração 087.
+// Usa os utilitários globais de app.js: $, $$, api, esc, toast, frPane, openFrotaVehicle.
+// Documentação: docs/FROTA.md › "Preventiva, documentos, chaves e linha do tempo" e "TCO, renovação e venda do carro".
+(() => {
+  const g = { meta: null, vmeta: null, plans: null, editingPlan: null, disposal: null };
+  const brl = (c) => (c == null ? '—' : (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
+  const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '—');
+  const km = (n) => (n == null ? '—' : `${Number(n).toLocaleString('pt-BR')} km`);
+  const opt = (obj, cur) => Object.entries(obj).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(v)}</option>`).join('');
+  const card = (n, label, alert) => `<div class="pt-card ${alert && n ? 'pt-card-late' : ''}" style="cursor:default"><b>${n}</b><span>${label}</span></div>`;
+  const lvl = { vencido: 'fr-al fr-al-late', proximo: 'fr-al fr-al-soon', ok: 'fr-al fr-al-info', sem_base: 'fr-al fr-al-info' };
+  const reais = (c) => (c == null ? '' : (c / 100).toFixed(2).replace('.', ','));
+  const toCents = (s) => { const t = String(s || '').replace(/[R$\s]/g, ''); const n = t.includes(',') ? Number(t.replace(/\./g, '').replace(',', '.')) : Number(t); return Number.isFinite(n) ? Math.round(n * 100) : 0; };
+  const form = (f) => Object.fromEntries(new FormData(f));
+  const fail = (err) => alert(err.message);
+  const vehLink = (id, plate) => `<button type="button" class="link" data-fg-veh="${id}">${esc(plate)}</button>`;
+
+  async function meta() {
+    if (!g.meta) g.meta = await api('/api/frota/gestao/meta');
+    if (!g.vmeta) g.vmeta = await api('/api/frota/venda/meta');
+    return g.meta;
+  }
+
+  // ===================================================================== aba 🗓️ Preventiva
+  async function prevPane() {
+    const el = $('#frPrev');
+    try { await meta(); } catch (err) { el.innerHTML = `<p class="muted">${esc(err.message)}</p>`; return; }
+    el.innerHTML = `<div class="pt-cards" id="fgPrevCards"></div>
+      <div class="rep-filters"><label>Próximos <select id="fgPrevDays"><option value="30">30 dias</option><option value="60" selected>60 dias</option><option value="90">90 dias</option><option value="180">6 meses</option></select></label>
+        <label>Situação <select id="fgPrevLevel"><option value="">Todas</option>${opt(g.meta.pm_levels)}</select></label></div>
+      <div id="fgPrevList"><p class="muted">Carregando…</p></div>
+      <h4 class="dash-h">📋 Planos de manutenção por modelo</h4>
+      ${g.meta.can_edit ? '<p><button type="button" class="btn primary" data-fg="plan-new">➕ Novo plano</button></p>' : ''}
+      <div id="fgPlanForm"></div><div id="fgPlans"></div>
+      <p class="muted small-note">Cadastre os itens do <b>manual do fabricante</b> de cada modelo (troca de óleo, filtros, correia, velas, fluido de freio, rodízio de pneus…) com o intervalo em km e/ou meses. O plano vale para os carros daquele modelo (marca + parte do nome do modelo e, se quiser, a categoria) ou para os carros escolhidos no detalhe do veículo. A <b>data prevista</b> usa o km médio do carro nos últimos 180 dias. Sem o último registro de um item, ele aparece como "sem registro anterior": registre o último feito para o sistema começar a contar.</p>`;
+    $('#fgPrevDays').onchange = loadAgenda; $('#fgPrevLevel').onchange = loadAgenda;
+    loadAgenda(); loadPlans();
+  }
+  window.fgPrevPane = prevPane;
+
+  async function loadAgenda() {
+    try {
+      const a = await api(`/api/frota/preventiva/agenda?days=${$('#fgPrevDays').value}&level=${$('#fgPrevLevel').value}`);
+      $('#fgPrevCards').innerHTML = card(a.summary.vencidos, 'Vencidos', true) + card(a.summary.chegando, 'Chegando', true) + card(a.summary.previstos, 'Previstos no período') + card(a.summary.sem_base, 'Itens sem registro anterior') + card(a.summary.sem_plano, 'Carros sem plano', true);
+      $('#fgPrevList').innerHTML = a.list.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Carro</th><th>Item</th><th>Último</th><th>Vence</th><th>Previsto</th><th>Situação</th><th></th></tr>${a.list.map((i) => `
+        <tr><td>${vehLink(i.vehicle_id, i.plate)}<br><small class="muted">${esc([i.brand, i.model].filter(Boolean).join(' '))} · ${km(i.km)}</small></td><td>${esc(i.name)}<br><small class="muted">${esc(i.plan)}</small></td>
+        <td>${i.last ? `${brDate(i.last.date)}<br><small class="muted">${km(i.last.km)}</small>` : '—'}</td>
+        <td>${i.due_km != null ? km(i.due_km) : ''}${i.due_date ? `<br><small>${brDate(i.due_date)}</small>` : ''}</td>
+        <td>${brDate(i.predicted_date)}${i.scheduled ? `<br><small>📅 agendado ${brDate(i.scheduled.date)}</small>` : ''}</td>
+        <td><span class="${lvl[i.level]}">${esc(i.level_label)}</span></td>
+        <td>${g.meta.can_edit ? `<button type="button" class="link" data-fg-open-prev="${i.vehicle_id}">abrir carro</button>` : ''}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nada vencendo nem previsto no período.</p>';
+    } catch (err) { $('#fgPrevList').innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
+  }
+
+  async function loadPlans() {
+    try {
+      g.plans = await api('/api/frota/preventiva/planos');
+      $('#fgPlans').innerHTML = (g.plans.list.length ? g.plans.list.map((p) => `<details class="fr-box"><summary><b>${esc(p.name)}</b> ${p.active ? '' : '<small class="muted">(inativo)</small>'} <small class="muted">${esc([p.brand, p.model, p.category].filter(Boolean).join(' · ') || 'só carros escolhidos')} · ${p.vehicles.length} carro(s)</small></summary>
+          <table class="table com-table"><tr><th>Item</th><th>Tipo</th><th>A cada</th></tr>${p.items.filter((i) => i.active).map((i) => `<tr><td>${esc(i.name)}</td><td>${esc(i.kind_label)}</td><td>${[i.every_km ? km(i.every_km) : null, i.every_months ? `${i.every_months} meses` : null].filter(Boolean).join(' ou ')}</td></tr>`).join('')}</table>
+          <p class="small-note">${p.vehicles.map((v) => `${vehLink(v.id, v.plate)}${v.explicit ? '*' : ''}`).join(' ') || '<span class="muted">Nenhum carro.</span>'}</p>
+          ${g.meta.can_edit ? `<p><button type="button" class="btn" data-fg-plan-edit="${p.id}">✏️ Editar plano</button></p>` : ''}</details>`).join('') : '<p class="muted">Nenhum plano cadastrado.</p>')
+        + (g.plans.sem_plano.length ? `<p class="small-note"><b>Carros sem plano (${g.plans.sem_plano.length}):</b> ${g.plans.sem_plano.map((v) => vehLink(v.id, v.plate)).join(' ')}</p>` : '');
+    } catch (err) { $('#fgPlans').innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
+  }
+
+  const itemRow = (i = {}) => `<div class="rep-filters" data-fg-item="${i.id || ''}">
+      <label>Item <input name="name" value="${esc(i.name || '')}" placeholder="Troca de óleo e filtro" /></label>
+      <label>Tipo <select name="kind">${opt(g.meta.pm_kinds, i.kind || 'preventiva')}</select></label>
+      <label>A cada (km) <input name="every_km" inputmode="numeric" value="${i.every_km ?? ''}" /></label>
+      <label>ou (meses) <input name="every_months" inputmode="numeric" value="${i.every_months ?? ''}" /></label>
+      <button type="button" class="link" data-fg="item-del">retirar</button></div>`;
+  function planForm(p = null) {
+    g.editingPlan = p;
+    $('#fgPlanForm').innerHTML = `<form class="pt-new fr-form" data-fg-form="plan">
+      <div class="rep-filters"><label>Nome do plano <input name="name" value="${esc(p?.name || '')}" placeholder="Fiat Argo 1.0" required /></label>
+        <label>Marca <input name="brand" value="${esc(p?.brand || '')}" /></label><label>Modelo (parte do nome) <input name="model" value="${esc(p?.model || '')}" /></label>
+        <label>Categoria <input name="category" value="${esc(p?.category || '')}" /></label>
+        ${p ? `<label class="bc-radio"><input type="checkbox" name="active" ${p.active ? 'checked' : ''} /> Ativo</label>` : ''}</div>
+      <div data-fg-items>${(p?.items.filter((i) => i.active) || [{}]).map(itemRow).join('')}</div>
+      <p><button type="button" class="btn" data-fg="item-add">➕ Item</button> <button class="btn primary">Salvar plano</button> <button type="button" class="link" data-fg="plan-cancel">cancelar</button></p></form>`;
+  }
+
+  // ===================================================================== aba 📄 Documentos e chaves
+  async function docsPane() {
+    const el = $('#frDocs');
+    try { await meta(); } catch (err) { el.innerHTML = `<p class="muted">${esc(err.message)}</p>`; return; }
+    el.innerHTML = '<div class="pt-cards" id="fgDocCards"></div><h4 class="dash-h">📄 Documentos vencendo (60 dias) ou vencidos</h4><div id="fgDocList"><p class="muted">Carregando…</p></div><h4 class="dash-h">🗝️ Chaves fora do quadro</h4><div id="fgKeyList"></div><p class="muted small-note">Os documentos e as chaves de cada carro ficam no detalhe do veículo. CRLV, IPVA e seguro lançados aqui atualizam os vencimentos do carro (o sistema não consulta o Detran nem a Sefaz: as datas são as do documento).</p>';
+    try {
+      const [d, k] = await Promise.all([api('/api/frota/documentos?days=60'), api('/api/frota/chaves')]);
+      $('#fgDocCards').innerHTML = card(d.summary.vencidos, 'Documentos vencidos', true) + card(d.summary.vencendo, 'Vencendo em 60 dias') + card(d.summary.sem_data, 'Carros sem data de IPVA/CRLV/seguro', true)
+        + card(k.summary.retiradas, 'Chaves retiradas') + card(k.summary.atrasadas, 'Chaves atrasadas', true) + card(k.summary.extraviadas, 'Chaves extraviadas', true);
+      $('#fgDocList').innerHTML = (d.list.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Carro</th><th>Documento</th><th>Vencimento</th><th>Origem</th></tr>${d.list.map((x) => `
+        <tr><td>${vehLink(x.vehicle_id, x.plate)}</td><td>${esc(x.kind_label)}${x.number ? ` <small class="muted">${esc(x.number)}</small>` : ''}</td><td><span class="fr-al ${x.days_left < 0 ? 'fr-al-late' : 'fr-al-soon'}">${brDate(x.due_date)} (${x.days_left < 0 ? `venceu há ${-x.days_left} dia(s)` : `${x.days_left} dia(s)`})</span></td><td>${x.source === 'cadastro' ? 'cadastro do carro' : x.has_file ? '📎 documento' : 'documento'}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nada vencendo.</p>')
+        + (d.missing.length ? `<details class="fr-box"><summary>Carros sem data (${d.missing.length})</summary><ul class="fr-links">${d.missing.map((x) => `<li>${vehLink(x.vehicle_id, x.plate)}: falta ${esc(x.faltando.join(', '))}</li>`).join('')}</ul></details>` : '');
+      const out = k.list.filter((x) => x.status !== 'no_quadro');
+      $('#fgKeyList').innerHTML = out.length ? `<table class="table com-table"><tr><th>Carro</th><th>Chave</th><th>Situação</th><th>Com quem</th><th>Volta</th></tr>${out.map((x) => `<tr><td>${vehLink(x.vehicle_id, x.plate)}</td><td>${esc(x.label)}${x.hook ? ` <small class="muted">gancho ${esc(x.hook)}</small>` : ''}</td><td>${esc(x.status_label)}</td><td>${esc(x.holder_name || '—')}</td><td>${x.late ? `<span class="fr-al fr-al-late">${brDate(x.expected_back)}</span>` : brDate(x.expected_back)}</td></tr>`).join('')}</table>` : '<p class="muted">Todas as chaves cadastradas estão no quadro.</p>';
+    } catch (err) { $('#fgDocList').innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
+  }
+
+  // ===================================================================== aba 🏷️ Renovação e venda
+  async function vendaPane() {
+    const el = $('#frVenda');
+    try { await meta(); } catch (err) { el.innerHTML = `<p class="muted">${esc(err.message)}</p>`; return; }
+    const vm = g.vmeta;
+    el.innerHTML = `<div id="fgDispDetail"></div>
+      <h4 class="dash-h">🏷️ Desmobilização e venda em andamento</h4>
+      ${vm.can_edit ? '<details class="fr-box"><summary>➕ Iniciar venda ou baixa de um carro</summary><form class="pt-new fr-form" data-fg-form="disp-new"><div class="rep-filters"><label>Carro <select name="vehicle_id" id="fgDispVeh"><option value="">Carregando…</option></select></label><label>Tipo <select name="reason">' + opt(vm.reasons, 'venda') + '</select></label><label>Preço pedido (R$) <input name="asking" inputmode="decimal" /></label></div><label>Por que sai da frota <input name="motive" placeholder="Idade, km, custo de manutenção, perda total…" /></label><p><button class="btn primary">Iniciar</button></p></form></details>' : ''}
+      <div id="fgDispList"><p class="muted">Carregando…</p></div>
+      ${vm.can_money ? '<h4 class="dash-h">♻️ Renovação da frota</h4><div id="fgRenewal"><p class="muted">Carregando…</p></div>' : ''}
+      ${vm.can_sell ? `<details class="fr-box"><summary>⚙️ Política de renovação (opcional)</summary><form class="pt-new fr-form" data-fg-form="policy"><div class="rep-filters">
+        <label>Idade máxima (meses) <input name="max_months" inputmode="numeric" value="${vm.policy.max_months ?? ''}" /></label>
+        <label>Km máximo <input name="max_km" inputmode="numeric" value="${vm.policy.max_km ?? ''}" /></label>
+        <label title="Marca o carro quando o custo de operação dos últimos 90 dias passa a média da vida dele nesta porcentagem">Custo recente acima da média (%) <input name="recent_over_avg_pct" inputmode="numeric" value="${vm.policy.recent_over_avg_pct ?? ''}" /></label></div>
+        <p class="muted small-note">Vazio = critério não usado. A política é da empresa: o sistema não sugere números.</p><p><button class="btn primary">Salvar política</button></p></form></details><div id="fgSellers"></div>` : ''}`;
+    if (vm.can_edit) api('/api/frota/veiculos').then(({ list }) => { const s = $('#fgDispVeh'); if (s) s.innerHTML = '<option value="">Escolha…</option>' + list.filter((v) => !['vendido', 'inativo'].includes(v.status)).map((v) => `<option value="${v.id}">${esc(v.plate)} · ${esc([v.brand, v.model, v.year].filter(Boolean).join(' '))}</option>`).join(''); }).catch(() => {});
+    loadDisposals();
+    if (vm.can_money) loadRenewal();
+    if (vm.can_sell) loadSellers();
+  }
+
+  async function loadDisposals() {
+    try {
+      const { list } = await api('/api/frota/desmobilizacao?status=abertas');
+      $('#fgDispList').innerHTML = list.length ? `<table class="table com-table"><tr><th>Carro</th><th>Tipo</th><th>Situação</th><th>Pedido</th><th>Melhor proposta</th></tr>${list.map((d) => `
+        <tr class="fr-row" data-fg-disp="${d.id}"><td><b>${esc(d.plate)}</b> <small class="muted">${esc([d.brand, d.model, d.year].filter(Boolean).join(' '))}</small></td><td>${esc(d.reason_label)}</td><td>${esc(d.status_label)}${d.offers_open ? ` <small>(${d.offers_open} proposta(s))</small>` : ''}</td><td>${brl(d.asking_cents)}</td><td>${brl(d.best_offer_cents)}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma em andamento.</p>';
+    } catch (err) { $('#fgDispList').innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
+  }
+  async function loadRenewal() {
+    try {
+      const r = await api('/api/frota/renovacao');
+      $('#fgRenewal').innerHTML = `<div class="pt-cards">${card(r.summary?.candidatos || 0, 'Candidatos (pela política e prejuízo)', true)}${card(r.summary?.em_venda || 0, 'Já em venda')}${card(r.summary?.sem_compra || 0, 'Sem data de compra', true)}</div>`
+        + (r.list.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Carro</th><th>Idade</th><th>Km</th><th>Custo/mês (vida)</th><th>Custo/mês (90 dias)</th><th>Resultado 6 meses</th><th>Motivos</th></tr>${r.list.map((v) => `
+          <tr><td>${vehLink(v.id, v.plate)}<br><small class="muted">${esc([v.brand, v.model, v.year].filter(Boolean).join(' '))}</small></td><td>${v.age_months != null ? `${v.age_months} meses` : '—'}</td><td>${km(v.km)}</td><td>${brl(v.life_operating_month_cents)}</td><td>${brl(v.recent_operating_month_cents)}</td><td>${brl(v.result_180_cents)}</td>
+          <td>${v.reasons.map((x) => `<span class="fr-al fr-al-soon">${esc(x)}</span>`).join(' ') || '<span class="muted">—</span>'}${v.disposal ? ' <small>🏷️ em venda</small>' : ''}</td></tr>`).join('')}</table></div>` : '<p class="muted">Sem carros ativos.</p>')
+        + '<p class="muted small-note">Custo de operação = custos da 📈 Rentabilidade (manutenção, peças, fornecedores, multas não cobradas, custo fixo, combustível e pedágios). O detalhe de cada carro mostra o custo total de propriedade (com a depreciação, quando o valor de mercado é informado) e o mês de menor custo médio.</p>';
+    } catch (err) { $('#fgRenewal').innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
+  }
+  async function loadSellers() {
+    try {
+      const users = await api('/api/users');
+      $('#fgSellers').innerHTML = `<details class="fr-box"><summary>👤 Quem pode vender/baixar carro</summary><p class="muted small-note">Aceitar proposta, concluir venda ou baixa e mudar a política. Administrador sempre pode; o Lion nunca.</p><p>${users.filter((u) => u.active && u.role !== 'admin').map((u) => { const on = JSON.parse(u.permissions || '[]').includes('frota.vender'); return `<button type="button" class="dept-toggle ${on ? 'on' : ''}" data-fg-seller="${u.id}">${esc(u.name)} ${on ? '✅' : ''}</button>`; }).join(' ') || '<span class="muted">Sem outros usuários.</span>'}</p></details>`;
+      g.users = users;
+    } catch { $('#fgSellers').innerHTML = ''; }
+  }
+
+  async function openDisposal(id) {
+    try { g.disposal = await api(`/api/frota/desmobilizacao/${id}`); } catch (err) { return fail(err); }
+    renderDisposal();
+  }
+  function renderDisposal() {
+    const d = g.disposal; const box = $('#fgDispDetail'); if (!box) return;
+    const open = ['planejada', 'anunciada', 'proposta_aceita'].includes(d.status);
+    const accepted = d.offers.find((o) => o.status === 'aceita');
+    box.innerHTML = `<div class="fr-box" style="border:1px solid var(--line,#ccc);padding:8px;border-radius:8px">
+      <p><button type="button" class="link" data-fg="disp-close">✕ fechar</button></p>
+      <h3 style="margin:4px 0">🏷️ ${esc(d.plate)} · ${esc(d.reason_label)} <span class="fr-st">${esc(d.status_label)}</span></h3>
+      <p class="small-note">${esc([d.vehicle.brand, d.vehicle.model, d.vehicle.version, d.vehicle.year].filter(Boolean).join(' '))} · ${km(d.vehicle.km)}${d.motive ? ` · ${esc(d.motive)}` : ''}${d.vehicle.market_cents ? ` · valor de mercado informado ${brl(d.vehicle.market_cents)} (${esc(d.vehicle.market_source || '')}, ${brDate(d.vehicle.market_date)})` : ''}</p>
+      ${d.status === 'concluida' ? `<p>🏁 Concluída em ${brDate(d.done_date)} · ${brl(d.done_cents)}${d.buyer_name ? ` · ${esc(d.buyer_name)}` : ''}</p>` : ''}
+      ${d.reason === 'venda' && d.can_edit && ['planejada', 'anunciada'].includes(d.status) ? `<details class="fr-box" ${d.status === 'planejada' ? 'open' : ''}><summary>📣 Anúncio</summary><form class="pt-new fr-form" data-fg-form="announce">
+        <div class="rep-filters"><label>Preço pedido (R$) <input name="asking" inputmode="decimal" value="${reais(d.asking_cents)}" /></label><label>Onde foi anunciado <input name="channel" value="${esc(d.channel || '')}" placeholder="Site, OLX, Webmotors, lojistas…" /></label></div>
+        <label>Texto <textarea name="listing_text" rows="5">${esc(d.listing_text || '')}</textarea></label>
+        <p class="muted small-note">O texto é montado com os dados do carro; revise antes de publicar. O sistema não publica em portais.</p><p><button class="btn primary">${d.status === 'anunciada' ? 'Salvar anúncio' : 'Marcar como anunciado'}</button></p></form></details>` : (d.listing_text ? `<details class="fr-box"><summary>📣 Anúncio</summary><pre style="white-space:pre-wrap">${esc(d.listing_text)}</pre></details>` : '')}
+      ${d.reason === 'venda' ? `<h4 class="dash-h">Propostas</h4>${d.offers.length ? `<table class="table com-table"><tr><th>Comprador</th><th>Valor</th><th>Validade</th><th>Situação</th><th></th></tr>${d.offers.map((o) => `
+        <tr><td>${esc(o.buyer_name)}${o.buyer_phone ? `<br><small class="muted">${esc(o.buyer_phone)}</small>` : ''}${o.terms ? `<br><small class="muted">${esc(o.terms)}</small>` : ''}</td><td>${brl(o.amount_cents)}</td><td>${brDate(o.valid_until)}${o.expired ? ' <small class="pt-late">vencida</small>' : ''}</td><td>${esc(o.status_label)}${o.decided_by_name ? `<br><small class="muted">${esc(o.decided_by_name)}</small>` : ''}</td>
+        <td>${o.status === 'aberta' && ['planejada', 'anunciada'].includes(d.status) ? `${d.can_sell ? `<button type="button" class="link" data-fg-offer="aceitar" data-id="${o.id}" data-cents="${o.amount_cents}">✅ aceitar</button> · ` : ''}${d.can_edit ? `<button type="button" class="link" data-fg-offer="recusar" data-id="${o.id}">recusar</button> · <button type="button" class="link" data-fg-offer="retirada" data-id="${o.id}">retirada</button>` : ''}` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma proposta.</p>'}
+        ${d.can_edit && ['planejada', 'anunciada'].includes(d.status) ? `<details class="fr-box"><summary>➕ Registrar proposta</summary><form class="pt-new fr-form" data-fg-form="offer"><div class="rep-filters"><label>Comprador <input name="buyer_name" required /></label><label>CPF/CNPJ <input name="buyer_doc" inputmode="numeric" /></label><label>Telefone <input name="buyer_phone" /></label><label>Valor (R$) <input name="amount" inputmode="decimal" required /></label><label>Válida até <input type="date" name="valid_until" /></label></div><label>Condições <input name="terms" placeholder="À vista, troca, financiamento…" /></label><p><button class="btn primary">Registrar</button></p></form></details>` : ''}` : ''}
+      ${open && d.can_sell ? `<details class="fr-box"><summary>🏁 Concluir ${d.reason === 'venda' ? 'a venda' : 'a baixa'}</summary><form class="pt-new fr-form" data-fg-form="complete"><div class="rep-filters">
+        <label>Data <input type="date" name="date" value="${g.meta.today}" /></label>
+        ${d.reason === 'venda' && !accepted ? '<label>Comprador <input name="buyer_name" /></label><label>CPF/CNPJ <input name="buyer_doc" inputmode="numeric" /></label>' : ''}
+        <label>${d.reason === 'venda' ? 'Valor da venda' : 'Valor recebido (se houver)'} (R$) <input name="amount" inputmode="decimal" value="${reais(accepted?.amount_cents)}" /></label>
+        <label>Km na entrega <input name="km" inputmode="numeric" placeholder="${d.vehicle.km ?? ''}" /></label></div>
+        <label>Observação <input name="note" /></label>
+        <p class="muted small-note">O carro passa a "${d.reason === 'venda' ? 'Vendido' : 'Inativo'}", as chaves ficam inativas e os agendamentos são cancelados. Nenhum lançamento financeiro, nota fiscal ou comunicação de venda ao Detran é feito pelo sistema.</p>
+        <p><button class="btn primary">Concluir</button></p></form></details>` : ''}
+      ${open && d.can_edit ? '<p><button type="button" class="link" data-fg="disp-cancel">Cancelar desmobilização</button></p>' : ''}
+      <details class="fr-box"><summary>Histórico</summary><ul class="fr-links">${d.history.map((h) => `<li>${new Date(h.at * 1000).toLocaleString('pt-BR')} · ${esc(h.text)} <small class="muted">${esc(h.user_name || '')}</small></li>`).join('')}</ul></details></div>`;
+    box.scrollIntoView({ block: 'start' });
+  }
+  const dispAct = async (fn) => { try { g.disposal = await fn(); toast('Salvo'); renderDisposal(); loadDisposals(); } catch (err) { fail(err); } };
+
+  // ===================================================================== blocos no detalhe do veículo
+  window.fgVehicleBox = async (v, el) => {
+    if (!el) return;
+    try { await meta(); } catch { return; }
+    const ed = g.meta.can_edit;
+    el.innerHTML = `<h4 class="dash-h">🗓️ Plano preventivo</h4><div data-fg-pm><p class="muted">Carregando…</p></div>
+      <h4 class="dash-h">📄 Documentos do carro</h4><div data-fg-docs></div>
+      ${ed ? `<details class="fr-box"><summary>➕ Lançar documento</summary><form class="pt-new fr-form" data-fg-form="doc" data-vid="${v.id}"><div class="rep-filters">
+        <label>Tipo <select name="kind">${opt(g.meta.doc_kinds, 'crlv')}</select></label><label>Número <input name="number" /></label><label>Emissão <input type="date" name="issued_date" /></label><label>Vencimento <input type="date" name="due_date" /></label><label>Valor (R$) <input name="amount" inputmode="decimal" /></label></div>
+        <div class="rep-filters"><label>Arquivo (PDF ou imagem, até 10 MB) <input type="file" name="file" accept="application/pdf,image/*" /></label><label>Observação <input name="notes" /></label></div>
+        <p class="muted small-note">O documento novo substitui o válido do mesmo tipo (o antigo fica no histórico).</p><p><button class="btn primary">Lançar</button></p></form></details>` : ''}
+      <h4 class="dash-h">🗝️ Chaves</h4><div data-fg-keys></div>
+      ${ed ? `<details class="fr-box"><summary>➕ Cadastrar chave</summary><form class="pt-new fr-form" data-fg-form="key" data-vid="${v.id}"><div class="rep-filters"><label>Chave <input name="label" placeholder="Principal, Reserva…" required /></label><label>Gancho <input name="hook" /></label><label>Local <input name="location" placeholder="Unidade / cofre" /></label></div><p><button class="btn primary">Cadastrar</button></p></form></details>` : ''}
+      ${g.vmeta.can_money ? '<h4 class="dash-h">💰 Custo total de propriedade</h4><div data-fg-tco><p class="muted">Carregando…</p></div>' : ''}
+      <h4 class="dash-h">🕓 Linha do tempo</h4><p><button type="button" class="btn" data-fg-tl="${v.id}">Ver tudo o que aconteceu com o carro</button></p><div data-fg-timeline></div>`;
+    el.dataset.vid = v.id;
+    loadVehPm(el, v.id); loadVehDocs(el, v.id); loadVehKeys(el, v.id);
+    if (g.vmeta.can_money) loadVehTco(el, v);
+  };
+
+  async function loadVehPm(el, id) {
+    const box = $('[data-fg-pm]', el); if (!box) return;
+    try {
+      const r = await api(`/api/frota/veiculos/${id}/preventiva`);
+      const ed = g.meta.can_edit;
+      box.innerHTML = `${ed ? `<p class="small-note">Plano: <select data-fg-setplan="${id}"><option value="">${r.plan && !r.plan.explicit ? `Pelo modelo (${esc(r.plan.name)})` : 'Pelo modelo'}</option>${r.plans.map((p) => `<option value="${p.id}" ${r.plan?.explicit && r.plan.id === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>${r.km_per_day ? ` · média ${Math.round(r.km_per_day)} km/dia` : ''}</p>` : `<p class="small-note">Plano: ${esc(r.plan?.name || '—')}</p>`}
+        ${r.items.length ? `<table class="table com-table"><tr>${ed ? '<th></th>' : ''}<th>Item</th><th>Último</th><th>Vence</th><th>Previsto</th><th>Situação</th>${ed ? '<th></th>' : ''}</tr>${r.items.map((i) => `
+          <tr>${ed ? `<td><input type="checkbox" data-fg-pick="${i.item_id}" /></td>` : ''}<td>${esc(i.name)}</td><td>${i.last ? `${brDate(i.last.date)} · ${km(i.last.km)}` : '—'}</td><td>${[i.due_km != null ? km(i.due_km) : null, i.due_date ? brDate(i.due_date) : null].filter(Boolean).join(' ou ') || '—'}</td>
+          <td>${brDate(i.predicted_date)}${i.scheduled ? `<br><small>📅 ${brDate(i.scheduled.date)}</small>` : ''}</td><td><span class="${lvl[i.level]}">${esc(g.meta.pm_levels[i.level])}</span></td>
+          ${ed ? `<td>${i.scheduled ? '' : `<button type="button" class="link" data-fg-sched="${i.item_id}">agendar</button>`}</td>` : ''}</tr>`).join('')}</table>
+          ${ed ? `<details class="fr-box"><summary>✅ Registrar os itens marcados como feitos</summary><form class="pt-new fr-form" data-fg-form="pm-done" data-vid="${id}"><div class="rep-filters">
+            <label>Data <input type="date" name="date" value="${g.meta.today}" /></label><label>Km <input name="km" inputmode="numeric" /></label><label>Valor total (R$) <input name="cost" inputmode="decimal" /></label><label>Oficina <input name="supplier_name" /></label></div>
+            <p class="muted small-note">Sem custo duplicado: o valor vai no primeiro item marcado. Para registrar um serviço antigo (só para o sistema começar a contar), deixe o valor vazio.</p><p><button class="btn primary">Registrar</button></p></form></details>` : ''}`
+        : `<p class="muted">${r.plan ? 'O plano não tem itens.' : 'Sem plano para este modelo. Cadastre em 🗓️ Preventiva ou escolha um plano acima.'}</p>`}`;
+    } catch (err) { box.innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
+  }
+  async function loadVehDocs(el, id) {
+    const box = $('[data-fg-docs]', el); if (!box) return;
+    try {
+      const { list } = await api(`/api/frota/veiculos/${id}/documentos`);
+      box.innerHTML = list.length ? `<table class="table com-table"><tr><th>Documento</th><th>Número</th><th>Vencimento</th><th>Situação</th><th></th></tr>${list.map((d) => `
+        <tr class="${d.status === 'ativo' ? '' : 'inactive'}"><td>${esc(d.kind_label)}</td><td>${esc(d.number || '—')}</td><td>${d.due_date ? `<span class="${d.status === 'ativo' && d.days_left < 0 ? 'fr-al fr-al-late' : d.status === 'ativo' && d.days_left <= 30 ? 'fr-al fr-al-soon' : ''}">${brDate(d.due_date)}</span>` : '—'}</td><td>${esc(d.status_label)}${d.cancel_reason ? `<br><small class="muted">${esc(d.cancel_reason)}</small>` : ''}</td>
+        <td>${d.has_file ? `<a href="/api/frota/documentos/${d.id}/arquivo?view=1" target="_blank" rel="noopener">📎 ver</a>` : ''}${g.meta.can_edit && d.status === 'ativo' ? ` <button type="button" class="link" data-fg-doc-cancel="${d.id}">cancelar</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum documento lançado.</p>';
+    } catch (err) { box.innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
+  }
+  async function loadVehKeys(el, id) {
+    const box = $('[data-fg-keys]', el); if (!box) return;
+    try {
+      const { list, moves } = await api(`/api/frota/veiculos/${id}/chaves`);
+      const ed = g.meta.can_edit;
+      box.innerHTML = (list.length ? `<table class="table com-table"><tr><th>Chave</th><th>Situação</th><th>Com quem / onde</th><th></th></tr>${list.map((k) => `
+        <tr class="${k.status === 'inativa' ? 'inactive' : ''}"><td>${esc(k.label)}${k.hook ? ` <small class="muted">gancho ${esc(k.hook)}</small>` : ''}</td><td>${k.late ? `<span class="fr-al fr-al-late">${esc(k.status_label)} (atrasada)</span>` : esc(k.status_label)}</td>
+        <td>${k.status === 'retirada' ? `${esc(k.holder_name || '—')}${k.expected_back ? ` · volta ${brDate(k.expected_back)}` : ''}` : esc(k.location || '—')}</td>
+        <td>${ed && k.status !== 'inativa' ? (k.status === 'no_quadro' ? `<button type="button" class="link" data-fg-key="retirada" data-id="${k.id}">retirar</button> · <button type="button" class="link" data-fg-key="extravio" data-id="${k.id}">extraviada</button> · <button type="button" class="link" data-fg-key="inativada" data-id="${k.id}">inativar</button>` : `<button type="button" class="link" data-fg-key="devolucao" data-id="${k.id}">devolver</button>`) : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma chave cadastrada.</p>')
+        + (moves.length ? `<details class="fr-box"><summary>Movimentações</summary><ul class="fr-links">${moves.map((m) => `<li>${new Date(m.at * 1000).toLocaleString('pt-BR')} · ${esc(m.label)}: ${esc(m.action_label)}${m.holder_name ? ` (${esc(m.holder_name)})` : ''}${m.note ? ` — ${esc(m.note)}` : ''} <small class="muted">${esc(m.user_name || '')}</small></li>`).join('')}</ul></details>` : '');
+    } catch (err) { box.innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
+  }
+  async function loadVehTco(el, v) {
+    const box = $('[data-fg-tco]', el); if (!box) return;
+    try {
+      const t = await api(`/api/frota/veiculos/${v.id}/tco`);
+      const e = t.economic_life || {};
+      const info = (l, x) => `<div><small class="muted">${l}</small><br>${x}</div>`;
+      box.innerHTML = `<div class="fr-info">
+          ${info('Período', `${brDate(t.from)} a ${brDate(t.to)} (${t.months} meses)`)}${info('Compra', brl(t.purchase_cents))}
+          ${info(t.residual_source === 'venda' ? 'Venda' : 'Valor de mercado informado', t.residual_cents != null ? `${brl(t.residual_cents)}${t.residual_source === 'mercado' ? `<br><small class="muted">${esc(t.market_source || '')} · ${brDate(t.market_date)}</small>` : ''}` : '—')}
+          ${info('Depreciação', brl(t.depreciation_cents))}${info('Custos de operação', brl(t.operating_cents))}${info('<b>Custo total (TCO)</b>', `<b>${brl(t.tco_cents)}</b>`)}
+          ${info('TCO por mês', brl(t.tco_month_cents))}${info('TCO por km', t.tco_km_cents != null ? `${brl(t.tco_km_cents)} <small class="muted">(${km(t.km_driven)} em locação)</small>` : '—')}
+          ${info('Receita na vida', brl(t.revenue_cents))}${info('Resultado na vida', brl(t.result_cents))}</div>
+        ${t.missing.length ? `<p class="small-note">Falta: ${esc(t.missing.join(', '))}.</p>` : ''}
+        ${e.best_month ? `<p class="small-note">📉 Menor custo médio de operação: mês ${e.best_month.index} de vida (${esc(e.best_month.month)}), ${brl(e.best_month.avg_operating_cents)}/mês. Últimos 3 meses: ${brl(e.recent_month_cents)}/mês × média da vida ${brl(e.lifetime_avg_month_cents)}/mês${e.past_best ? ' — <b>já está acima: passou do ponto de menor custo médio</b>' : ''}.</p><p class="muted small-note">${esc(e.note)}</p>` : '<p class="muted small-note">A análise do ponto de renovação aparece a partir de 6 meses de dados.</p>'}
+        ${g.meta.can_edit ? `<details class="fr-box"><summary>✏️ Informar valor de mercado</summary><form class="pt-new fr-form" data-fg-form="market" data-vid="${v.id}"><div class="rep-filters"><label>Valor (R$) <input name="value" inputmode="decimal" required /></label><label>Fonte <input name="source" placeholder="Tabela FIPE de dez/2026, avaliação…" required /></label><label>Data <input type="date" name="date" value="${g.meta.today}" /></label></div><p><button class="btn primary">Salvar</button></p></form></details>` : ''}
+        ${g.vmeta.can_edit && !['vendido', 'inativo'].includes(v.status) ? `<p><button type="button" class="btn" data-fg-sell="${v.id}">🏷️ Iniciar venda ou baixa</button></p>` : ''}`;
+    } catch (err) { box.innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
+  }
+  async function loadTimeline(el, id, kinds = '') {
+    const box = $('[data-fg-timeline]', el); if (!box) return;
+    try {
+      const t = await api(`/api/frota/veiculos/${id}/linha-do-tempo?kinds=${encodeURIComponent(kinds)}&limit=500`);
+      const det = (d) => (d ? Object.entries(d).filter(([, x]) => x != null && x !== '').map(([k, x]) => (k.endsWith('_cents') ? `${k.replace('_cents', '')}: ${brl(x)}` : k === 'km' ? km(x) : `${k}: ${x}`)).join(' · ') : '');
+      box.innerHTML = `<p class="small-note">Filtrar: <button type="button" class="link" data-fg-tlk="">tudo (${Object.values(t.counts).reduce((a, b) => a + b, 0)})</button> ${Object.entries(t.counts).map(([k, n]) => `· <button type="button" class="link" data-fg-tlk="${k}">${esc(t.kinds[k])} (${n})</button>`).join(' ')}</p>
+        <ul class="fr-links">${t.list.map((e) => `<li><b>${brDate(e.date)}</b> ${esc(e.kind_label)} — ${esc(e.title)} <small class="muted">${esc(det(e.detail))}</small></li>`).join('') || '<li class="muted">Nada registrado.</li>'}</ul>${t.total > t.list.length ? `<p class="muted small-note">Mostrando ${t.list.length} de ${t.total}.</p>` : ''}`;
+    } catch (err) { box.innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
+  }
+  const vehEl = (node) => node.closest('[data-fr-gestao]');
+  const reloadVeh = (el) => { const id = Number(el.dataset.vid); loadVehPm(el, id); loadVehDocs(el, id); loadVehKeys(el, id); if (typeof refreshFrotaBadge === 'function') refreshFrotaBadge(); };
+
+  // ===================================================================== eventos
+  document.addEventListener('click', async (e) => {
+    const t = e.target;
+    if (!t.closest('#frotaDlg')) return;
+    const veh = t.closest('[data-fg-veh],[data-fg-open-prev]');
+    if (veh) return openFrotaVehicle(Number(veh.dataset.fgVeh || veh.dataset.fgOpenPrev));
+    const b = t.closest('[data-fg]');
+    if (b?.dataset.fg === 'plan-new') return planForm();
+    if (b?.dataset.fg === 'plan-cancel') { $('#fgPlanForm').innerHTML = ''; return; }
+    if (b?.dataset.fg === 'item-add') { $('[data-fg-items]').insertAdjacentHTML('beforeend', itemRow()); return; }
+    if (b?.dataset.fg === 'item-del') { b.closest('[data-fg-item]').remove(); return; }
+    if (b?.dataset.fg === 'disp-close') { $('#fgDispDetail').innerHTML = ''; return; }
+    if (b?.dataset.fg === 'disp-cancel') {
+      const reason = prompt('Motivo do cancelamento:'); if (!reason) return;
+      return dispAct(() => api(`/api/frota/desmobilizacao/${g.disposal.id}/cancelar`, { method: 'POST', body: { reason } }));
+    }
+    const pe = t.closest('[data-fg-plan-edit]');
+    if (pe) { planForm(g.plans.list.find((p) => p.id === Number(pe.dataset.fgPlanEdit))); $('#fgPlanForm').scrollIntoView(); return; }
+    const dr = t.closest('[data-fg-disp]');
+    if (dr) return openDisposal(Number(dr.dataset.fgDisp));
+    const of = t.closest('[data-fg-offer]');
+    if (of) {
+      const act = of.dataset.fgOffer; const body = {};
+      if (act === 'aceitar') { if (!confirm(`Aceitar a proposta de ${brl(Number(of.dataset.cents))}? Os outros compradores não podem mais ser aceitos.`)) return; body.confirm_cents = Number(of.dataset.cents); }
+      else body.note = prompt('Observação (opcional):') || '';
+      return dispAct(() => api(`/api/frota/desmobilizacao/${g.disposal.id}/propostas/${of.dataset.id}/${act}`, { method: 'POST', body }));
+    }
+    const sl = t.closest('[data-fg-seller]');
+    if (sl) {
+      const u = g.users.find((x) => x.id === Number(sl.dataset.fgSeller)); const cur = JSON.parse(u.permissions || '[]'); const on = cur.includes('frota.vender');
+      if (!on && !confirm(`Permitir que ${u.name} aceite propostas e conclua a venda ou baixa de carros?`)) return;
+      try { await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: on ? cur.filter((p) => p !== 'frota.vender') : [...cur, 'frota.vender'] } }); loadSellers(); } catch (err) { fail(err); }
+      return;
+    }
+    const el = vehEl(t); if (!el) return;
+    const sc = t.closest('[data-fg-sched]');
+    if (sc) {
+      const date = prompt('Agendar para (dd/mm/aaaa):', brDate(g.meta.today)); if (!date) return;
+      const iso = date.split('/').reverse().join('-');
+      try { await api(`/api/frota/veiculos/${el.dataset.vid}/preventiva/agendar`, { method: 'POST', body: { item_id: Number(sc.dataset.fgSched), date: iso } }); toast('Agendado (aparece na 📅 Agenda)'); reloadVeh(el); } catch (err) { fail(err); }
+      return;
+    }
+    const dc = t.closest('[data-fg-doc-cancel]');
+    if (dc) {
+      const reason = prompt('Motivo do cancelamento do documento:'); if (!reason) return;
+      try { await api(`/api/frota/documentos/${dc.dataset.fgDocCancel}/cancelar`, { method: 'POST', body: { reason } }); reloadVeh(el); } catch (err) { fail(err); }
+      return;
+    }
+    const k = t.closest('[data-fg-key]');
+    if (k) {
+      const act = k.dataset.fgKey; const body = {};
+      if (act === 'retirada') { body.holder_name = prompt('Com quem a chave vai ficar?'); if (!body.holder_name) return; const back = prompt('Devolução prevista (dd/mm/aaaa, opcional):') || ''; if (back) body.expected_back = back.split('/').reverse().join('-'); }
+      if (act === 'extravio' || act === 'inativada') { body.note = prompt(act === 'extravio' ? 'O que aconteceu com a chave?' : 'Por que inativar?'); if (!body.note) return; }
+      try { await api(`/api/frota/chaves/${k.dataset.id}/${act}`, { method: 'POST', body }); reloadVeh(el); } catch (err) { fail(err); }
+      return;
+    }
+    const tl = t.closest('[data-fg-tl]');
+    if (tl) return loadTimeline(el, Number(tl.dataset.fgTl));
+    const tk = t.closest('[data-fg-tlk]');
+    if (tk) return loadTimeline(el, Number(el.dataset.vid), tk.dataset.fgTlk);
+    const sell = t.closest('[data-fg-sell]');
+    if (sell) {
+      const reason = confirm('É uma VENDA? (OK = venda; Cancelar = outra baixa: perda total, furto, devolução ou sucata)') ? 'venda' : prompt('Tipo de baixa: perda_total, furto_roubo, devolucao ou sucata', 'perda_total');
+      if (!reason) return;
+      try { const d = await api('/api/frota/desmobilizacao', { method: 'POST', body: { vehicle_id: Number(sell.dataset.fgSell), reason } }); toast('Desmobilização iniciada'); frPane('frVenda'); await vendaPane(); openDisposal(d.id); } catch (err) { fail(err); }
+    }
+  });
+  document.addEventListener('change', async (e) => {
+    const s = e.target.closest('[data-fg-setplan]'); if (!s) return;
+    const el = vehEl(s);
+    try { await api(`/api/frota/veiculos/${s.dataset.fgSetplan}/preventiva/plano`, { method: 'PUT', body: { plan_id: s.value || null } }); toast('Plano do carro salvo'); if (el) reloadVeh(el); } catch (err) { fail(err); }
+  });
+  document.addEventListener('submit', async (e) => {
+    const f = e.target.closest('[data-fg-form]'); if (!f || !f.closest('#frotaDlg')) return;
+    e.preventDefault();
+    const kind = f.dataset.fgForm; const el = vehEl(f);
+    try {
+      if (kind === 'plan') {
+        const body = { ...form(f), active: f.active ? f.active.checked : true, items: $$('[data-fg-item]', f).map((r) => ({ id: Number(r.dataset.fgItem) || null, name: $('[name=name]', r).value, kind: $('[name=kind]', r).value, every_km: $('[name=every_km]', r).value, every_months: $('[name=every_months]', r).value })) };
+        await api(g.editingPlan ? `/api/frota/preventiva/planos/${g.editingPlan.id}` : '/api/frota/preventiva/planos', { method: g.editingPlan ? 'PUT' : 'POST', body });
+        toast('Plano salvo'); $('#fgPlanForm').innerHTML = ''; loadPlans(); loadAgenda(); return;
+      }
+      if (kind === 'pm-done') {
+        const ids = $$('[data-fg-pick]', el).filter((c) => c.checked).map((c) => Number(c.dataset.fgPick));
+        if (!ids.length) return alert('Marque os itens feitos na tabela');
+        const body = { ...form(f), item_ids: ids };
+        await api(`/api/frota/veiculos/${f.dataset.vid}/preventiva/feito`, { method: 'POST', body }); toast('Registrado'); return reloadVeh(el);
+      }
+      if (kind === 'doc') { await api(`/api/frota/veiculos/${f.dataset.vid}/documentos`, { method: 'POST', body: new FormData(f) }); toast('Documento lançado'); f.reset(); return reloadVeh(el); }
+      if (kind === 'key') { await api(`/api/frota/veiculos/${f.dataset.vid}/chaves`, { method: 'POST', body: form(f) }); toast('Chave cadastrada'); f.reset(); return reloadVeh(el); }
+      if (kind === 'market') { await api(`/api/frota/veiculos/${f.dataset.vid}/valor-mercado`, { method: 'PUT', body: form(f) }); toast('Valor de mercado salvo'); return loadVehTco(el, { id: Number(f.dataset.vid), status: '' }); }
+      if (kind === 'policy') { g.vmeta.policy = await api('/api/frota/renovacao/politica', { method: 'PUT', body: form(f) }); toast('Política salva'); return loadRenewal(); }
+      if (kind === 'disp-new') { const d = await api('/api/frota/desmobilizacao', { method: 'POST', body: form(f) }); toast('Desmobilização iniciada'); f.reset(); loadDisposals(); g.disposal = d; return renderDisposal(); }
+      if (kind === 'announce') return dispAct(() => api(`/api/frota/desmobilizacao/${g.disposal.id}/anuncio`, { method: 'PUT', body: form(f) }));
+      if (kind === 'offer') return dispAct(() => api(`/api/frota/desmobilizacao/${g.disposal.id}/propostas`, { method: 'POST', body: form(f) }));
+      if (kind === 'complete') {
+        const body = form(f); const c = toCents(body.amount);
+        if (!confirm(`Concluir ${g.disposal.reason === 'venda' ? 'a venda' : 'a baixa'} de ${g.disposal.plate}${c ? ` por ${brl(c)}` : ''}? O carro sai da frota.`)) return;
+        return dispAct(() => api(`/api/frota/desmobilizacao/${g.disposal.id}/concluir`, { method: 'POST', body: { ...body, confirm_cents: c } }));
+      }
+    } catch (err) { fail(err); }
+  });
+  // as abas novas (o app.js troca o painel; aqui carregamos o conteúdo)
+  $('#frotaTabs')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-fpane]'); if (!b) return;
+    ({ frPrev: prevPane, frDocs: docsPane, frVenda: vendaPane })[b.dataset.fpane]?.();
+  });
+})();
