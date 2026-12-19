@@ -21,7 +21,8 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | Frente | Migração | Situação |
 |---|---|---|
 | SAL SUPPLY + STOCK | 094 | concluída e integrada (19/12): inventário com aprovação, divergências, reposição, mapa de cotações, pedido imprimível |
-| SAL FLEET + DRIVER (rodada 2) | 101 | em execução: pneus, vistoria configurável, recall, checklist do motorista, garantia |
+| SAL FLEET + DRIVER (rodada 2) | 101 | concluída e integrada (19/12): pneus, checklist configurável, recall, checklist do motorista no site, garantia |
+| Integrações entre módulos (rodada 2) | 107 | em execução: licitações × frota/faturamento, compras × OS/pneus, venda do carro × financeiro, defesa de multa |
 | SAL TENDER | 095 | concluída e integrada (19/12): prazos Lei 14.133, agenda, habilitação, composição de preço, empenhos, medições, PNCP |
 | SAL RENT (rodada 2) | 102 | concluída e integrada (19/12): aviso de restrição, troca de categoria, mapa pela Frota/unidade, tarifa semanal/mensal opcional |
 | SAL LEGAL | 096 | concluída e integrada (19/12): risco com histórico, provisão CPC 25, contratos com terceiros, notificações com aprovação, alertas |

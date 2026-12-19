@@ -342,7 +342,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | CRM | Aviso de restrição na aprovação de reserva/emissão de contrato | ⬜ | restrictionAlert() pronto |
 | CRM | Consulta de crédito externa | ⛔ | birôs |
 | SAL CLIENT | Minhas locações: histórico, 2ª via, pedido de prorrogação e avaliação | ✅ | src/portal/cliente.js; test/crm-relacionamento.test.js |
-| SAL DRIVER | Checklist de retirada pelo celular | ⬜ | depende da vistoria |
+| SAL DRIVER | Checklist de retirada pelo celular | ✅ | POST /portal/api/me/motorista/checklist → vistoria de saída aguardando conferência (101); test/frota-cuidados.test.js |
 | SAL OWNER | Extrato mensal de uso (CSV, sem repasse) | ✅ | ownerMonthCsv; test/crm-relacionamento.test.js |
 | Comercial | Bloqueios de calendário por categoria/período | ✅ | src/rent/locacoes.js (086); test/rent-locacoes.test.js |
 | Comercial | Mapa de disponibilidade categoria × dia com alerta de overbooking | ✅ | /api/rent/disponibilidade; Playwright |
@@ -374,9 +374,9 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Frota | Linha do tempo completa do veículo | ✅ | /api/frota/veiculos/:id/linha-do-tempo |
 | Frota | TCO, mês de menor custo médio e candidatos à renovação | ✅ | src/frota/desmobilizacao.js |
 | Frota | Desmobilização/venda com frota.vender (HUMAN_ONLY) | ✅ | fleet_disposals; test/frota-gestao.test.js |
-| Frota | Pneus (vida útil, rodízio, sulco) | ⬜ | — |
-| Vistoria | Checklist de vistoria configurável por empresa | ⬜ | — |
-| Frota | Recall manual por carro | ⬜ | — |
+| Frota | Pneus: posição, sulco, rodízio, recapagem e custo por km | ✅ | src/frota/pneus.js (101); limite 1,6 mm CONTRAN 913/2022 art. 4º; test/frota-cuidados.test.js |
+| Vistoria | Checklist de vistoria configurável por empresa | ✅ | src/frota/vistoria.js (101_frota_checklist), frota.checklist; compatível com vistorias antigas |
+| Frota | Recall: campanha manual, situação por carro e pendência | ✅ | src/frota/recall.js (101) |
 | Frota | Conta a receber da venda do carro | ⬜ | — |
 | Frota | Detran/Sefaz-MT, FIPE, recall, portais, ATPV-e, NF de venda | ⛔ | terceiros |
 | BI | Ocupação, diária média, RevPAC e custo por km por categoria/unidade/mês | ✅ | src/bi.js (091); test/bi-indicadores.test.js; Playwright |
@@ -481,3 +481,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Fiscal | Obrigações com responsável, aviso, atraso e cumprida com protocolo | ✅ | runObligationAlerts |
 | Fiscal | Alíquotas e regras de retenção pré-cadastradas | ⛔ | contador (P-18) |
 | Fiscal | Feriados no vencimento das obrigações | ⬜ | — |
+| Manutenção | Garantia de peças/serviços por OS com alerta de defeito que volta | ✅ | src/frota/garantia.js (101); test/frota-cuidados.test.js |
+| Frota | Estoque de pneus no Compras e custo de pneu na Rentabilidade/TCO | ⬜ | frente de integrações (107) |
+| Frota | Consulta automática de recall | ⛔ | sem fonte com API |
+| Frota | Sulco/pressão por telemetria (TPMS) | ⛔ | fornecedor e credencial |
