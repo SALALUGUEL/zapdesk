@@ -451,3 +451,33 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Marketing | NPS respondido na própria conversa do WhatsApp | ⬜ | — |
 | Marketing | Benefício/cupom lançado direto na fatura | ⬜ | — |
 | Marketing | Google Ads/Meta, publicação automática e API oficial do WhatsApp | ⛔ | credenciais/contratação |
+| Governança | Fila única "aguardando minha decisão" de todos os módulos (só lista e leva ao módulo) | ✅ | src/governanca.js (099); test/governanca-gestao.test.js; Playwright |
+| Governança | SLA das aprovações por tipo | ✅ | slaIndicadores; test/governanca-gestao.test.js |
+| Governança | Reuniões e atas (ata aprovada travada com SHA-256, retificação, ciência) | ✅ | gov_meetings; test/governanca-gestao.test.js |
+| Governança | Plano de ação 5W2H com tarefa e acompanhamento | ✅ | gov_actions |
+| Governança | Calendário de obrigações societárias | ✅ | gov_obligations |
+| Governança | Canal de ética interno (anônimo, cifrado, protocolo + chave, impedidos) | ✅ | src/etica.js (099); test/governanca-etica.test.js |
+| Governança | Políticas internas com versão e ciência | ✅ | POPs versionados (src/qualidade.js) |
+| Governança | SLA em horas úteis e por faixa de valor | ⬜ | — |
+| Governança | Avisos ativos de obrigações e ações vencendo | ⬜ | — |
+| Governança | Canal de ética público (sem login) | ⛔ | decisão do dono |
+| Governança | Assinatura ICP-Brasil da ata | ⛔ | certificado/fornecedor |
+| Governança | Prazos legais das obrigações societárias | ⛔ | contador/jurídico |
+| Comercial | Aviso de restrição do cliente na aprovação do pedido e na emissão do contrato | ✅ | src/core/avisos-cliente.js (102); test/rent-rodada2.test.js |
+| Comercial | Troca de categoria com preço congelado, decisão humana, aditivo e cobrança opcionais | ✅ | src/rent/troca.js (102) |
+| Comercial | Mapa de disponibilidade pela Frota e por unidade (opção desligada) | ✅ | src/rent/config.js |
+| Comercial | Unidade do pedido/contrato | ✅ | 102_rent_unidade |
+| Precificação | Tarifa semanal/mensal na cotação (opção desligada) | 🟡 | periodTier; ligar é decisão do dono |
+| Comercial | Aprovação contando carros da Frota/unidade | ⛔ | decisão do dono |
+| Comercial | Temporadas aplicadas na cotação | ⬜ | — |
+| Contabilidade | Acordos de cobrança sem receita em dobro (corrige contagem dupla) | ✅ | src/contabilidade.js (097); test/accounting-tax-contabil.test.js |
+| Contabilidade | Depreciação até a data da venda + taxa anual | ✅ | vehicleQuota |
+| Contabilidade | Baixa do carro vendido com ganho/perda de capital | ✅ | acc_vehicle_disposals (097) |
+| Contabilidade | Lote mensal ao escritório (zip com lançamentos, plano, balancete, DRE, retenções; versões e envio) | ✅ | src/contabil-lotes.js |
+| Contabilidade | Layout específico do Agilize / plano oficial | ⛔ | P-18 |
+| Contabilidade | DRE/balancete por unidade | ⬜ | — |
+| Contabilidade | Lançamento automático das retenções | ⬜ | — |
+| Fiscal | Retenções na fonte em serviços tomados | ✅ | src/fiscal-retencoes.js (097); test/accounting-tax-fiscal.test.js; Playwright |
+| Fiscal | Obrigações com responsável, aviso, atraso e cumprida com protocolo | ✅ | runObligationAlerts |
+| Fiscal | Alíquotas e regras de retenção pré-cadastradas | ⛔ | contador (P-18) |
+| Fiscal | Feriados no vencimento das obrigações | ⬜ | — |

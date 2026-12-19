@@ -47,3 +47,6 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 | P-36 | ComprasNet/plataformas de licitação e emissão de certidões/SICAF | dono (credenciais/certificado) | proposta e certidões seguem manuais |
 | P-37 | Marketing: definir benefício e regras da indicação; revisar e ligar o convite NPS; dar marketing.desconto.aprovar a quem aprova cupons (hoje só administrador aplica cupom) | dono/administrador | programa de indicação e NPS automático desligados |
 | P-38 | Atendimento: configurar prazos (SLA), distribuição e motivos de encerramento em Ajustes › SLA, filas e motivos | gestor do atendimento | sem configurar, nada muda no dia a dia |
+| P-39 | Governança: compor o comitê de ética, decidir canal de ética público, cadastrar obrigações societárias com data e fonte | dono + contador + jurídico | só o administrador usa; obrigações vazias |
+| P-40 | Contabilidade/fiscal: regras de retenção, taxas de depreciação e modo de baixa do carro vendido (com P-18) | contador (Agilize) | rascunhos sem taxa até informar |
+| P-41 | Locações: decidir ligar a tarifa semanal/mensal e o mapa pela Frota (ambos desligados) | dono | preço de locações longas / mapa por unidade |

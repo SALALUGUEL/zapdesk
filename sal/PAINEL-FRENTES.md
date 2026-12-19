@@ -23,12 +23,13 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | SAL SUPPLY + STOCK | 094 | concluída e integrada (19/12): inventário com aprovação, divergências, reposição, mapa de cotações, pedido imprimível |
 | SAL FLEET + DRIVER (rodada 2) | 101 | em execução: pneus, vistoria configurável, recall, checklist do motorista, garantia |
 | SAL TENDER | 095 | concluída e integrada (19/12): prazos Lei 14.133, agenda, habilitação, composição de preço, empenhos, medições, PNCP |
-| SAL RENT (rodada 2) | 102 | em execução: aviso de restrição, troca de categoria, frota × capacidade, tarifa semanal/mensal opcional |
+| SAL RENT (rodada 2) | 102 | concluída e integrada (19/12): aviso de restrição, troca de categoria, mapa pela Frota/unidade, tarifa semanal/mensal opcional |
 | SAL LEGAL | 096 | concluída e integrada (19/12): risco com histórico, provisão CPC 25, contratos com terceiros, notificações com aprovação, alertas |
 | SAL FINANCE (rodada 2) | 103 | em execução: cenários de caixa, regras de conciliação, rateio, reembolsos, cartões |
-| SAL ACCOUNTING + TAX | 097 | em execução |
+| SAL ACCOUNTING + TAX | 097 | concluída e integrada (19/12): corrige receita em dobro dos acordos, depreciação até a venda, baixa com ganho/perda, lote mensal, retenções, obrigações |
 | SAL MARKETING | 098 | concluída e integrada (19/12): consentimento, envios por segmento, indicação, NPS automático, cupom pela alçada, ROI, calendário |
-| SAL GOVERNANCE | 099 | em execução |
+| SAL GOVERNANCE | 099 | concluída e integrada (19/12): minhas decisões, SLA, atas, 5W2H, obrigações societárias, canal de ética |
+| SAL CONNECT eventos + DOCS/BI (rodada 2) | 106 | em execução: eventos de webhook nos módulos, aviso de vencimento, XLSX no e-mail |
 | SAL CONNECT + atendimento | 100 | concluída e integrada (19/12): SLA e distribuição por fila, motivos, relatório, webhooks de saída |
 | SAL PEOPLE (rodada 2) | 104 | em execução: avaliação, escalas, férias coletivas, fechamento com trava, ASO |
 | SAL SECURITY (rodada 2) | 105 | em execução: senha atual, socket derrubado, usuários por empresa, portabilidade LGPD |
