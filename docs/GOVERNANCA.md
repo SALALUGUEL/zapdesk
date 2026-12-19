@@ -53,6 +53,16 @@ Junta, num lugar só, os itens que aguardam a decisão **desta pessoa**:
 situação do prazo e os indicadores contam só horas úteis; a nota da tela avisa. Desligada (padrão), tempo corrido.
 Ver `docs/HORAS-UTEIS.md`.
 
+**SLA por faixa de valor (opcional, frente 115):** quem tem `governanca.gerenciar` pode definir até 3 faixas por tipo, na caixa "Prazos por faixa de valor" (a API aceita até 6). Ex.: compra até R$ 5.000,00 em 24 h; acima, em 72 h.
+- Vale só para os tipos que têm valor: OS, compra, sugestão de preço (diferença da diária), reserva e autoaprovação.
+- Cada pedido recebe o prazo da **primeira faixa em que o valor cabe** (o "até" inclui o limite; a faixa sem "até" pega o resto).
+- Sem faixa que sirva, ou pedido sem valor: vale o prazo único do tipo.
+- **Tipo sem faixas = exatamente como antes.**
+- A fila e os indicadores usam o prazo da faixa. Nos indicadores, o "% no prazo" conta só os pedidos que têm prazo, e a coluna SLA mostra as faixas.
+- Coluna nova `gov_settings.sla_faixas_json` (migração `115_governanca_sla_faixas`, só acrescenta).
+- API: `PUT /api/governanca/sla` com `{ faixas: { compra: [{ ate: "5.000,00", horas: 24 }, { ate: "", horas: 72 }] } }`. Enviar só `{ sla }` mantém as faixas, e enviar só `{ faixas }` mantém os prazos únicos.
+- Na auditoria, `governanca.sla_ajustado` registra as faixas antes e depois. Teste: `test/sobras3-governanca.test.js`.
+
 ## 3. Reuniões e atas
 
 - Código RE-0001 por empresa, tipo (diretoria, sócios, conselho, comitê, outra), título, data e horário, local, CNPJ (opcional), **participantes** (usuários da empresa), convidados de fora (nomes), pauta e ata.
@@ -150,6 +160,5 @@ Pendências críticas novas (grupo **Governança**), para quem tem `governanca.v
 
 - **Canal de ética público** (sem login, para clientes, fornecedores e ex-colaboradores): depende de decisão do dono sobre publicar o link no site e de quem compõe o comitê.
 - **Políticas internas com ciência:** já atendidas pelos **POPs versionados com aceite** da 🏅 Qualidade (POP sem setor = vale para todos). Não foi criado um cadastro paralelo.
-- SLA em horas úteis (descontando noites, fins de semana e feriados) e SLA por faixa de valor.
 - Assinatura eletrônica da ata (ICP-Brasil): a ata aprovada tem código de integridade e a ciência dos participantes, mas não é assinada digitalmente.
 - Prazos legais das obrigações societárias: a empresa informa, com o contador e o jurídico.

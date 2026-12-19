@@ -189,6 +189,13 @@ function viewer(actor) {
   return u;
 }
 
+// Frente 115 (sobras r3): SLA POR FAIXA DE VALOR, configurado pelo gestor (governanca.gerenciar). Só nos tipos que têm
+// valor (OS, compra, preço, reserva, autoaprovação). Ex.: compra até R$ 5.000 → 24 h; acima → 72 h. Sem faixa para o
+// tipo (padrão), vale o prazo único do tipo, como antes. Coluna nova gov_settings.sla_faixas_json (só acrescenta).
+migration('115_governanca_sla_faixas', (d) => {
+  if (!d.prepare('PRAGMA table_info(gov_settings)').all().some((c) => c.name === 'sla_faixas_json')) d.exec("ALTER TABLE gov_settings ADD COLUMN sla_faixas_json TEXT NOT NULL DEFAULT '{}'");
+});
+
 // ========================================================================== 1) MINHAS DECISÕES (fila única)
 /** Tipos de decisão que já existem nos módulos. `btn` = botão da barra que abre o módulo (a decisão é feita lá). */
 export const DEC_TIPOS = {
@@ -245,6 +252,26 @@ function slaConfig(cid) {
   const row = db.prepare('SELECT sla_json FROM gov_settings WHERE company_id = ?').get(cid);
   try { const o = JSON.parse(row?.sla_json || '{}') || {}; return Object.fromEntries(Object.entries(o).filter(([k, v]) => DEC_TIPOS[k]?.sla && Number(v) > 0).map(([k, v]) => [k, Number(v)])); } catch { return {}; }
 }
+/** 115: tipos em que a faixa de valor faz sentido (o pedido tem valor). */
+export const SLA_FAIXA_TIPOS = ['os', 'compra', 'preco', 'reserva', 'autoaprovacao'];
+/** 115: faixas salvas { tipo: [{ ate_cents | null (acima), horas }] }, em ordem crescente. Vazio = sem faixas. */
+function slaFaixas(cid) {
+  let o = {};
+  try { o = JSON.parse(db.prepare('SELECT sla_faixas_json FROM gov_settings WHERE company_id = ?').pluck().get(cid) || '{}') || {}; } catch { o = {}; }
+  return Object.fromEntries(Object.entries(o).filter(([k, v]) => SLA_FAIXA_TIPOS.includes(k) && Array.isArray(v) && v.length));
+}
+/**
+ * 115: prazo (horas) do pedido: com faixas no tipo e valor conhecido, a primeira faixa em que o valor cabe (≤ "até";
+ * a faixa sem "até" pega o resto); sem faixa que sirva ou sem valor, o prazo único do tipo (como antes).
+ */
+export function slaHorasPara(sla, faixas, tipo, valorCents) {
+  const fx = faixas?.[tipo];
+  if (fx?.length && valorCents != null) {
+    const hit = fx.find((f) => f.ate_cents == null || Number(valorCents) <= f.ate_cents);
+    if (hit) return hit.horas;
+  }
+  return sla?.[tipo] || null;
+}
 /** Situação do prazo de um pedido: sem_sla | no_prazo | vencendo (75% do prazo) | estourado. */
 export function slaStatus(desde, horas, t = now(), cal = null) {
   if (!horas || !desde) return 'sem_sla';
@@ -269,7 +296,8 @@ const soleActiveAdmin = (cid) => db.prepare("SELECT COUNT(*) FROM users WHERE co
 export function minhasDecisoes(cid, actor, { tipo = '' } = {}) {
   const u = human(actor);
   const sla = slaConfig(cid);
-  const cal = Object.keys(sla).length ? slaCal(cid) : null;
+  const faixas = slaFaixas(cid); // 115
+  const cal = Object.keys(sla).length || Object.keys(faixas).length ? slaCal(cid) : null;
   const admin = isAdmin(u);
   let fila = null; // myQueue das alçadas, calculada uma vez
   const queueKeys = () => { if (!fila) { try { fila = new Set(myQueue(cid, actor).map((q) => `${q.tipo}:${q.ref_id}`)); } catch { fila = new Set(); } } return fila; };
@@ -289,7 +317,7 @@ export function minhasDecisoes(cid, actor, { tipo = '' } = {}) {
         else if (voce && !admin) continue;
       }
       if (k === 'autoaprovacao' && voce && !soleActiveAdmin(cid)) continue; // quem se autoaprovou não confere a própria
-      const horas = sla[k] || null;
+      const horas = slaHorasPara(sla, faixas, k, it.valor_cents ?? null); // 115: faixa de valor (sem faixas = prazo do tipo)
       out.push({ tipo: k, tipo_label: T.label, onde: T.onde, btn: T.btn, ref_id: it.ref_id, label: it.label, valor_cents: it.valor_cents ?? null,
         desde: it.desde || null, idade_horas: it.desde ? Math.max(0, Math.round((ageSec(cal, it.desde, t) / 3600) * 10) / 10) : null,
         sla_horas: horas, sla_status: slaStatus(it.desde, horas, t, cal), voce_pediu: voce, ...(cal ? { horas_uteis: true } : {}) });
@@ -303,18 +331,19 @@ export function minhasDecisoes(cid, actor, { tipo = '' } = {}) {
 // ========================================================================== 2) SLA DAS APROVAÇÕES
 /** Pedidos DECIDIDOS no período: { a: quando chegou, b: quando foi decidido }. */
 const DECIDIDOS = {
-  os: (cid, f, t) => (has('fleet_work_orders') ? db.prepare(`SELECT submitted_at AS a, COALESCE(approved_at, rejected_at) AS b FROM fleet_work_orders
+  os: (cid, f, t) => (has('fleet_work_orders') ? db.prepare(`SELECT submitted_at AS a, COALESCE(approved_at, rejected_at) AS b, total_cents AS v FROM fleet_work_orders
     WHERE company_id = ? AND submitted_at IS NOT NULL AND COALESCE(approved_at, rejected_at) BETWEEN ? AND ?`).all(cid, f, t) : []),
-  compra: (cid, f, t) => (has('purchases') ? db.prepare(`SELECT submitted_at AS a, COALESCE(approved_at, rejected_at) AS b FROM purchases
+  compra: (cid, f, t) => (has('purchases') ? db.prepare(`SELECT submitted_at AS a, COALESCE(approved_at, rejected_at) AS b,
+    (SELECT COALESCE(SUM(total_cents), 0) FROM purchase_items i WHERE i.purchase_id = purchases.id AND i.removed_at IS NULL) AS v FROM purchases
     WHERE company_id = ? AND submitted_at IS NOT NULL AND COALESCE(approved_at, rejected_at) BETWEEN ? AND ?`).all(cid, f, t) : []),
-  preco: (cid, f, t) => (has('price_suggestions') ? db.prepare("SELECT created_at AS a, decided_at AS b FROM price_suggestions WHERE company_id = ? AND status IN ('aceita','rejeitada') AND decided_at BETWEEN ? AND ?").all(cid, f, t) : []),
+  preco: (cid, f, t) => (has('price_suggestions') ? db.prepare("SELECT created_at AS a, decided_at AS b, ABS(COALESCE(suggested_daily_cents, 0) - COALESCE(current_daily_cents, 0)) AS v FROM price_suggestions WHERE company_id = ? AND status IN ('aceita','rejeitada') AND decided_at BETWEEN ? AND ?").all(cid, f, t) : []),
   ferias: (cid, f, t) => (has('hr_leaves') ? db.prepare(`SELECT created_at AS a, COALESCE(approved_at, rejected_at) AS b FROM hr_leaves
     WHERE company_id = ? AND kind = 'ferias' AND COALESCE(approved_at, rejected_at) BETWEEN ? AND ?`).all(cid, f, t) : []),
-  reserva: (cid, f, t) => (has('reservation_events') ? db.prepare(`SELECT r.created_at AS a, MIN(e.at) AS b FROM reservation_requests r JOIN reservation_events e ON e.request_id = r.id
+  reserva: (cid, f, t) => (has('reservation_events') ? db.prepare(`SELECT r.created_at AS a, MIN(e.at) AS b, r.total_cents AS v FROM reservation_requests r JOIN reservation_events e ON e.request_id = r.id
     WHERE r.company_id = ? AND e.to_status IN ('aprovada','rejeitada') GROUP BY r.id HAVING MIN(e.at) BETWEEN ? AND ?`).all(cid, f, t) : []),
   documento: (cid, f, t) => (has('customer_documents') ? db.prepare("SELECT created_at AS a, reviewed_at AS b FROM customer_documents WHERE company_id = ? AND status IN ('aprovado','recusado') AND reviewed_at BETWEEN ? AND ?").all(cid, f, t) : []),
   fornecedor: (cid, f, t) => (has('suppliers') ? db.prepare("SELECT created_at AS a, reviewed_at AS b FROM suppliers WHERE company_id = ? AND status IN ('aprovado','reprovado','bloqueado') AND reviewed_at BETWEEN ? AND ?").all(cid, f, t) : []),
-  autoaprovacao: (cid, f, t) => (has('alc_decisions') ? db.prepare('SELECT at AS a, conferida_at AS b FROM alc_decisions WHERE company_id = ? AND autoaprovada = 1 AND conferida_at BETWEEN ? AND ?').all(cid, f, t) : []),
+  autoaprovacao: (cid, f, t) => (has('alc_decisions') ? db.prepare('SELECT at AS a, conferida_at AS b, valor_cents AS v FROM alc_decisions WHERE company_id = ? AND autoaprovada = 1 AND conferida_at BETWEEN ? AND ?').all(cid, f, t) : []),
 };
 const dayStart = (iso) => Math.floor(Date.parse(`${iso}T00:00:00-04:00`) / 1000); // Cuiabá (UTC−4)
 
@@ -327,6 +356,7 @@ export function slaIndicadores(cid, actor, { from = '', to = '' } = {}) {
   if (addDays(de, 366) < ate) throw fail('PERIODO_INVALIDO', 'Período de no máximo 1 ano');
   const f = dayStart(de); const t = dayStart(addDays(ate, 1)) - 1;
   const sla = slaConfig(cid);
+  const faixas = slaFaixas(cid); // 115
   const cal = slaCal(cid);
   const agora = now();
   const tipos = [];
@@ -335,22 +365,32 @@ export function slaIndicadores(cid, actor, { from = '', to = '' } = {}) {
     if (!T.ver.some((p) => can(actor, p))) { tipos.push({ tipo: k, tipo_label: T.label, permitido: false, aplica: true }); continue; }
     let dec = []; let pend = [];
     try { dec = DECIDIDOS[k](cid, f, t).filter((r) => r.a && r.b && r.b >= r.a); } catch (err) { console.error(`Governança (SLA/${k}):`, err.message); }
-    try { pend = k === 'autoaprovacao' ? (has('alc_decisions') ? db.prepare('SELECT at AS desde FROM alc_decisions WHERE company_id = ? AND autoaprovada = 1 AND conferida_at IS NULL').all(cid) : []) : PENDENTES[k](cid, actor); } catch (err) { console.error(`Governança (SLA pend/${k}):`, err.message); }
+    try { pend = k === 'autoaprovacao' ? (has('alc_decisions') ? db.prepare('SELECT at AS desde, valor_cents FROM alc_decisions WHERE company_id = ? AND autoaprovada = 1 AND conferida_at IS NULL').all(cid) : []) : PENDENTES[k](cid, actor); } catch (err) { console.error(`Governança (SLA pend/${k}):`, err.message); }
     const horas = sla[k] || null;
+    const fx = faixas[k] || null; // 115: com faixas, cada pedido tem o prazo da sua faixa de valor
     const dur = dec.map((r) => ageSec(cal, r.a, r.b) / 3600).sort((x, y) => x - y);
     const med = dur.length ? dur.reduce((s, x) => s + x, 0) / dur.length : null;
     const mediana = dur.length ? (dur.length % 2 ? dur[(dur.length - 1) / 2] : (dur[dur.length / 2 - 1] + dur[dur.length / 2]) / 2) : null;
-    const noPrazo = horas ? dur.filter((x) => x <= horas).length : null;
     const r1 = (x) => (x == null ? null : Math.round(x * 10) / 10);
     const idades = pend.filter((p) => p.desde).map((p) => ageSec(cal, p.desde, agora) / 3600);
+    if (fx) {
+      const decH = dec.map((r) => ({ d: ageSec(cal, r.a, r.b) / 3600, h: slaHorasPara(sla, faixas, k, r.v ?? null) })).filter((x) => x.h);
+      const pendH = pend.filter((p) => p.desde).map((p) => ({ i: ageSec(cal, p.desde, agora) / 3600, h: slaHorasPara(sla, faixas, k, p.valor_cents ?? null) })).filter((x) => x.h);
+      const noP = decH.filter((x) => x.d <= x.h).length;
+      tipos.push({ tipo: k, tipo_label: T.label, permitido: true, aplica: true, sla_horas: horas, sla_faixas: fx, decididos_com_prazo: decH.length,
+        decididos: dur.length, tempo_medio_horas: r1(med), mediana_horas: r1(mediana), no_prazo: noP, pct_no_prazo: decH.length ? Math.round((noP / decH.length) * 1000) / 10 : null,
+        pendentes: pend.length, pendentes_fora_do_prazo: pendH.filter((x) => x.i > x.h).length, mais_antigo_horas: idades.length ? r1(Math.max(...idades)) : null });
+      continue;
+    }
+    const noPrazo = horas ? dur.filter((x) => x <= horas).length : null;
     tipos.push({ tipo: k, tipo_label: T.label, permitido: true, aplica: true, sla_horas: horas,
       decididos: dur.length, tempo_medio_horas: r1(med), mediana_horas: r1(mediana), no_prazo: noPrazo, pct_no_prazo: horas && dur.length ? Math.round((noPrazo / dur.length) * 1000) / 10 : null,
       pendentes: pend.length, pendentes_fora_do_prazo: horas ? idades.filter((x) => x > horas).length : null, mais_antigo_horas: idades.length ? r1(Math.max(...idades)) : null });
   }
   const vis = tipos.filter((x) => x.permitido && x.aplica);
-  const comSla = vis.filter((x) => x.sla_horas && x.decididos);
-  const totDec = comSla.reduce((s, x) => s + x.decididos, 0);
-  return { de, ate, tipos, sla: sla, pode_configurar: canManage(actor),
+  const comSla = vis.filter((x) => (x.sla_faixas ? x.decididos_com_prazo : x.sla_horas && x.decididos)); // 115: com faixas, só os pedidos com prazo
+  const totDec = comSla.reduce((s, x) => s + (x.sla_faixas ? x.decididos_com_prazo : x.decididos), 0);
+  return { de, ate, tipos, sla: sla, pode_configurar: canManage(actor), ...(Object.keys(faixas).length ? { sla_faixas: faixas } : {}),
     total: { decididos: vis.reduce((s, x) => s + x.decididos, 0), pendentes: vis.reduce((s, x) => s + x.pendentes, 0), pendentes_fora_do_prazo: vis.reduce((s, x) => s + (x.pendentes_fora_do_prazo || 0), 0),
       pct_no_prazo: totDec ? Math.round((comSla.reduce((s, x) => s + x.no_prazo, 0) / totDec) * 1000) / 10 : null },
     horas_uteis: !!cal,
@@ -360,18 +400,59 @@ export function slaIndicadores(cid, actor, { from = '', to = '' } = {}) {
 export function salvarSla(cid, actor, b = {}) {
   const u = manager(actor);
   const antes = slaConfig(cid);
+  const faixasAntes = slaFaixas(cid);
   const novo = {};
-  for (const [k, v] of Object.entries(b.sla || b || {})) {
+  // 115: { faixas } sozinho muda só as faixas; { sla } sozinho (tela de sempre) muda só os prazos únicos
+  const slaIn = b.sla !== undefined ? b.sla : b.faixas !== undefined ? null : b;
+  if (slaIn === null) Object.assign(novo, antes);
+  for (const [k, v] of Object.entries(slaIn || {})) {
     if (!DEC_TIPOS[k]?.sla) continue;
     if (v === '' || v == null || Number(v) === 0) continue;
     const n = Number(String(v).replace(',', '.'));
     if (!Number.isFinite(n) || n < 1 || n > 2160) throw fail('SLA_INVALIDO', `${DEC_TIPOS[k].label}: prazo entre 1 e 2160 horas (90 dias)`);
     novo[k] = Math.round(n);
   }
-  db.prepare(`INSERT INTO gov_settings (company_id, sla_json, updated_by, updated_at) VALUES (?, ?, ?, ?)
-    ON CONFLICT(company_id) DO UPDATE SET sla_json = excluded.sla_json, updated_by = excluded.updated_by, updated_at = excluded.updated_at`).run(cid, JSON.stringify(novo), u.id, now());
-  audit(cid, who(u), 'governanca.sla_ajustado', 'gov_settings', cid, { antes, depois: novo });
-  return { sla: novo };
+  const faixas = b.faixas !== undefined ? limparFaixas(b.faixas) : faixasAntes;
+  db.prepare(`INSERT INTO gov_settings (company_id, sla_json, sla_faixas_json, updated_by, updated_at) VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(company_id) DO UPDATE SET sla_json = excluded.sla_json, sla_faixas_json = excluded.sla_faixas_json, updated_by = excluded.updated_by, updated_at = excluded.updated_at`).run(cid, JSON.stringify(novo), JSON.stringify(faixas), u.id, now());
+  audit(cid, who(u), 'governanca.sla_ajustado', 'gov_settings', cid, { antes, depois: novo, ...(b.faixas !== undefined ? { faixas_antes: faixasAntes, faixas_depois: faixas } : {}) });
+  return { sla: novo, sla_faixas: faixas };
+}
+/** Valor em reais ("5.000,00", "5000", 5000) → centavos; vazio → null (faixa "acima"). */
+function reaisCents(v, label) {
+  if (v === '' || v == null) return null;
+  let s = String(v).trim().replace(/[R$\s]/g, '');
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  const n = Number(s);
+  if (!Number.isFinite(n) || n <= 0 || n > 1e9) throw fail('FAIXA_INVALIDA', `${label}: valor "até" inválido`);
+  return Math.round(n * 100);
+}
+/**
+ * 115: valida as faixas { tipo: [{ ate (R$) | ate_cents, horas }] }: só tipos com valor; até 6 faixas; horas de 1 a 2160;
+ * "até" crescente e sem repetir; no máximo uma faixa sem "até" (a de cima, vai para o fim). Tipo sem faixas = sai.
+ */
+function limparFaixas(raw) {
+  const out = {};
+  for (const [k, list] of Object.entries(raw && typeof raw === 'object' ? raw : {})) {
+    if (!SLA_FAIXA_TIPOS.includes(k) || !Array.isArray(list)) continue;
+    const label = DEC_TIPOS[k].label;
+    const fx = [];
+    for (const f of list) {
+      const hv = f?.horas;
+      const ateRaw = f?.ate_cents !== undefined && f?.ate_cents !== null && f?.ate_cents !== '' ? Number(f.ate_cents) / 100 : f?.ate;
+      if ((hv === '' || hv == null) && (ateRaw === '' || ateRaw == null)) continue; // linha vazia da tela
+      const h = Number(String(hv ?? '').replace(',', '.'));
+      if (!Number.isFinite(h) || h < 1 || h > 2160) throw fail('FAIXA_INVALIDA', `${label}: prazo da faixa entre 1 e 2160 horas`);
+      fx.push({ ate_cents: reaisCents(ateRaw, label), horas: Math.round(h) });
+    }
+    if (!fx.length) continue;
+    if (fx.length > 6) throw fail('FAIXA_INVALIDA', `${label}: no máximo 6 faixas`);
+    if (fx.filter((f) => f.ate_cents == null).length > 1) throw fail('FAIXA_INVALIDA', `${label}: só uma faixa pode ficar sem "até" (a de cima)`);
+    fx.sort((a, b) => (a.ate_cents ?? Infinity) - (b.ate_cents ?? Infinity));
+    for (let i = 1; i < fx.length; i++) if (fx[i].ate_cents != null && fx[i].ate_cents === fx[i - 1].ate_cents) throw fail('FAIXA_INVALIDA', `${label}: duas faixas com o mesmo "até"`);
+    out[k] = fx;
+  }
+  return out;
 }
 
 // ========================================================================== 3) REUNIÕES E ATAS
@@ -863,6 +944,7 @@ export function meta(cid, actor) {
     pode_ver: canSee(actor), pode_gerenciar: canManage(actor), pode_etica: can(actor, 'governanca.etica'), admin: isAdmin(u),
     kinds: KINDS, origens: ORIGENS, categorias: CATEGORIAS, recorrencias: RECORRENCIAS,
     tipos: Object.fromEntries(Object.entries(DEC_TIPOS).map(([k, T]) => [k, { label: T.label, onde: T.onde, btn: T.btn, sla: T.sla }])),
+    sla_faixa_tipos: SLA_FAIXA_TIPOS, // 115: tipos que aceitam SLA por faixa de valor
     usuarios: db.prepare('SELECT id, name FROM users WHERE company_id = ? AND active = 1 ORDER BY name').all(cid),
     entities: has('legal_entities') ? db.prepare('SELECT id, COALESCE(fantasia, razao) AS name FROM legal_entities WHERE company_id = ? AND active = 1 ORDER BY is_default DESC, razao').all(cid) : [],
     riscos: canSee(actor) && has('compliance_risks') ? db.prepare("SELECT id, title FROM compliance_risks WHERE company_id = ? AND status NOT IN ('encerrado','descartado','sugestao') ORDER BY id").all(cid).map((r) => ({ id: r.id, label: `R-${String(r.id).padStart(3, '0')} · ${r.title}` })) : [],
