@@ -81,6 +81,7 @@ import { diretoriaRouter } from './diretoria.js';
 import { licenciamentoRouter } from './licenciamento.js';
 import { integracoesRouter, setProbe as setIntegrationProbe, logIntegration } from './integracoes.js';
 import { pagamentosRouter, pagamentosWebhookRouter } from './pagamentos/index.js'; // 077
+import { rentRouter } from './rent/routes.js'; // 086: SAL RENT (Comercial › 🗓️ Locações)
 import { loginStep, qrDataUrl, setWhatsappSender as set2faWhatsapp } from './core/twofa.js';
 import * as avisos from './avisos.js';
 import { phoneVariants } from './core/validate.js';
@@ -946,6 +947,7 @@ app.use('/api/sinistros', sinistrosRouter({ auth }));
 app.use('/api/combustivel', combustivelRouter({ auth }));
 app.use('/api/logistica', logisticaRouter({ auth }));
 app.use('/api/assistencia', assistenciaRouter({ auth })); // Assistência 24h (Frota › 🆘)
+app.use('/api/rent', rentRouter({ auth })); // 086: SAL RENT — disponibilidade, bloqueios, prorrogação, fechamento, lista de espera
 app.use('/api/compras', comprasRouter({ auth }));
 app.use('/api/rh', rh.rhRouter({ auth }));
 app.use('/api/juridico', juridicoRouter({ auth }));
@@ -1485,6 +1487,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/menu-modulos.js"', `src="/menu-modulos.js?v=${BUILD}"`)
   .replace('src="/crm360.js"', `src="/crm360.js?v=${BUILD}"`)
   .replace('src="/reserva-local.js"', `src="/reserva-local.js?v=${BUILD}"`)
+  .replace('src="/rent.js"', `src="/rent.js?v=${BUILD}"`)
   .replace('src="/app.js"', `src="/app.js?v=${BUILD}"`);
 app.get(['/', '/index.html'], (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');

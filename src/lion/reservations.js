@@ -211,11 +211,23 @@ export function categoryOccupancy(companyId, categoryId, startAt, endAt, exclude
       AND start_at < ? AND end_at > ?`).get(companyId, Number(categoryId), Number(excludeId), now(), endAt, startAt).n;
 }
 
+/**
+ * Carros bloqueados da categoria no período (SAL RENT, migração 086, src/rent/locacoes.js): manutenção
+ * programada, evento, carro separado… Soma dos bloqueios ativos que tocam o período (conta conservadora,
+ * a mesma da ocupação). Sem a tabela (antes da 086), zero.
+ */
+export function categoryBlocked(companyId, categoryId, startAt, endAt) {
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'rent_blocks'").get()) return 0;
+  return db.prepare(`SELECT COALESCE(SUM(qty), 0) AS n FROM rent_blocks WHERE company_id = ? AND category_id = ? AND status = 'ativo'
+    AND start_at < ? AND end_at > ?`).get(companyId, Number(categoryId), endAt, startAt).n;
+}
+
 /** Há carro livre da categoria no período? Devolve os números para mostrar à equipe. */
 export function availability(companyId, { categoryId, startAt, endAt, excludeId = 0 }) {
   const capacity = categoryCapacity(companyId, categoryId);
   const occupied = categoryOccupancy(companyId, categoryId, startAt, endAt, excludeId);
-  return { capacity, occupied, free: Math.max(0, capacity - occupied), ok: capacity - occupied > 0 };
+  const blocked = categoryBlocked(companyId, categoryId, startAt, endAt);
+  return { capacity, occupied, blocked, free: Math.max(0, capacity - blocked - occupied), ok: capacity - blocked - occupied > 0 };
 }
 
 /** Confere a vaga do próprio pedido (ele não conta contra si mesmo). */
@@ -224,7 +236,7 @@ export function checkRoom(companyId, r) {
   if (!av.ok) {
     const msg = av.capacity === 0
       ? 'Esta categoria não tem nenhum carro ativo cadastrado.'
-      : `Não há carro livre nessa categoria no período (${av.occupied} de ${av.capacity} já reservados). Ajuste as datas ou a categoria.`;
+      : `Não há carro livre nessa categoria no período (${av.occupied} de ${av.capacity} já reservados${av.blocked ? `, ${av.blocked} bloqueado(s)` : ''}). Ajuste as datas ou a categoria.`;
     throw new ReservationError('SEM_DISPONIBILIDADE', msg, 409);
   }
   return av;
