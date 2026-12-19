@@ -64,3 +64,7 @@ Plano gerencial de **receitas** e **despesas**, com categoria-mãe e subcategori
 `GET /meta` · `GET|POST /contas` · `GET|PUT /contas/:id` · `GET|POST /movimentacoes` · `PUT /movimentacoes/:id` · `POST /movimentacoes/:id/estornar` · `POST /transferencias` · `POST /baixar/:entryId` · `GET|POST /categorias` · `PUT /categorias/:id` · `POST /contas/:id/extrato` (arquivo `file`, `dry_run=1` para conferir) · `GET /extrato?account_id&status` · `POST /extrato/:id/conciliar` (`movement_id`, `fin_entry_id` ou `create: {category_id, description}`) · `POST /extrato/:id/ignorar` · `POST /extrato/:id/desfazer` · `GET /fluxo?dias&granularidade&account_id&entity_id&incluir_vencidos&passado`.
 
 Tabelas: `fin_accounts`, `fin_movements`, `fin_categories`, `fin_statement_imports`, `fin_statement_lines`.
+
+## Rodada 2 (103)
+
+Cenários do fluxo (13 semanas/12 meses), regras de conciliação (sempre sugestão), rateio de movimentação entre centros de custo, adiantamentos/reembolsos da equipe e cartões corporativos: **docs/FIN-GESTAO.md**. No Caixa: `MOVEMENT_KINDS` ganhou `adiantamento`, `reembolso` e `devolucao_adiantamento`; `payEntry` chama `afterPayHooks` (rateio automático da fatura do cartão).

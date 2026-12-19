@@ -17,8 +17,9 @@ Só nas operações que já têm passo de aprovação no sistema:
 | Orçamento anual (versão) | 📊 Orçamento e BI › Versões | `orcamento.aprovar` | receitas + despesas orçadas |
 | Alteração de preço (aceite de sugestão) | 🦁 Comercial › 💡 Precificação | `precos.aprovar` | variação da diária, \|nova − atual\| |
 | Ajuste de inventário do estoque (contagem) — 094 | 📦 Compras › 📋 Inventário | `estoque.ajustar` | sobras + faltas pelo custo médio |
+| Despesa da equipe (adiantamento, reembolso, prestação de contas) — 103 | 🧾 Despesas › Para aprovar | `financeiro.aprovar_despesas` | valor pedido (ou total gasto na prestação de contas) — docs/FIN-GESTAO.md |
 
-**Pagamentos/despesas** (Financeiro e Caixa) e **aditivos contratuais** ainda não têm passo de aprovação no sistema: a baixa e a emissão são diretas. Entram nas alçadas quando ganharem esse passo.
+**Pagamentos/despesas** do Financeiro e Caixa (fora as despesas da equipe, 103) e **aditivos contratuais** ainda não têm passo de aprovação no sistema: a baixa e a emissão são diretas. Entram nas alçadas quando ganharem esse passo.
 
 ## 2. Níveis
 

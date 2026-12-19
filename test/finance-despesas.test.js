@@ -268,3 +268,16 @@ test('cartões: importação da fatura (OFX) sem duplicar; API 403 para quem nã
   assert.equal((await call(3, `/api/financas/cartoes/${card.id}/faturas`)).status, 200);
   assert.equal((await call(5, `/api/financas/cartoes/${card.id}/faturas`)).status, 404);
 });
+
+test('restrito às suas unidades: não gerencia cartões nem regras/premissas; continua pedindo a própria despesa', async () => {
+  db.prepare("INSERT OR IGNORE INTO users (id, name, username, password_hash, role, company_id, permissions) VALUES (9, 'U9', 'u9', 'x', 'agent', 1, '[\"financeiro.ver\",\"financeiro.editar\"]')").run();
+  db.prepare("INSERT OR REPLACE INTO user_unit_scope (user_id, company_id, restricted, updated_at) VALUES (9, 1, 1, datetime('now'))").run();
+  const rest = U(9, 'agent', 1, '["financeiro.ver","financeiro.editar"]');
+  assert.throws(() => d.createCard(1, rest, { name: 'X', closing_day: 5, due_day: 15 }), { code: 'SEM_PERMISSAO' });
+  assert.equal(d.listCards(1, rest).meus, true);
+  assert.equal(d.listRequests(1, rest, { todas: '1' }).todas, false);
+  const r = d.createRequest(1, rest, { kind: 'adiantamento', purpose: 'Própria', amount: '10' });
+  assert.equal(r.user_id, 9);
+  const g = await import('../src/fin-gestao.js');
+  assert.ok(g.scenarioFlow(1, rest, {}).cenarios.length === 3);
+});
