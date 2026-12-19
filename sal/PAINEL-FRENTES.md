@@ -46,6 +46,7 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | QA visual celular e computador | 117 | em execução: todas as telas e abas no celular e no computador, cores da marca, modo escuro |
 | Migração de dados M25 — importador genérico | 118 | em execução: lotes por planilha, mapeamento de colunas, simulação obrigatória, importar/desfazer lote, continuação da numeração, conferência lado a lado |
 | Comercial + Financeiro + Portais (rodada 4) | 119 | em execução: pagamento online → recebido no Financeiro, pesquisa por canal, portal do proprietário, royalties |
+| Teste ponta a ponta (homologação interna) | 120 | em execução: locação completa, faturamento→financeiro→contábil, frota/estoque/jurídico, pessoas/governança, segurança transversal |
 
 ## Publicações
 
@@ -64,3 +65,4 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | 19/12/2026 ~00h45 | 458e677 | segurança P-47: QR do WhatsApp só para administrador |
 | 19/12/2026 00h34 | 126f22e | visual: logomarca de fundo também na lista de conversas (tela principal do celular) |
 | 19/12/2026 ~00h45 | 4299a1e | Financeiro + Pagamentos + Marketing r3 114 |
+| 19/12/2026 00h53 | 40c513f | sobras operacionais 115, SECURITY r3 116 (cofre + 3 correções) |
