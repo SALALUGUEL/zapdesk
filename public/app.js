@@ -1749,11 +1749,11 @@ function renderDepts() {
   $('#deptList').innerHTML = deps.map((d) => `
     <li><span class="num">${d.position}</span><input type="text" value="${esc(d.name)}" data-dept-name="${d.id}" />
       <label class="check"><input type="checkbox" data-dept-active="${d.id}" ${d.active ? 'checked' : ''}/> ativo</label>
-      <select data-dept-intake="${d.id}" title="O que acontece quando o cliente escolhe este setor"><option value="">Atendimento normal</option><option value="manutencao" ${d.intake === 'manutencao' ? 'selected' : ''}>Agendar manutenção</option></select>
+      <span class="dept-sel"><select data-dept-intake="${d.id}" title="O que acontece quando o cliente escolhe este setor"><option value="">Atendimento normal</option><option value="manutencao" ${d.intake === 'manutencao' ? 'selected' : ''}>Agendar manutenção</option></select>
       <select data-dept-parent="${d.id}" title="Em que tela do robô este setor aparece">
         <option value="">Na primeira tela</option>
         ${deps.filter((p) => p.id !== d.id && !p.parent_id).map((p) => `<option value="${p.id}" ${d.parent_id === p.id ? 'selected' : ''}>Dentro de ${esc(p.name)}</option>`).join('')}
-      </select></li>`).join('');
+      </select></span></li>`).join('');
   updateMenuPreview();
 }
 function updateMenuPreview() {

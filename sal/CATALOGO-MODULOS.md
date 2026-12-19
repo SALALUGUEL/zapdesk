@@ -551,3 +551,5 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Financeiro | Acordo de dívida considerar o saldo da cobrança de fatura | ✅ | 124 src/cobranca.js (openCents; migração 124_acordo_saldo), test/frente124-acordo-saldo.test.js |
 | Frota | Desfazer a reclassificação de compra do carro | ✅ | 124 POST /api/frota/veiculos/:id/conta-compra/desfazer-reclassificacao/:entryId, test/frente124-frota-desfazer-reclass.test.js |
 | Financeiro | Fatura emitida cuja cobrança ligada vai para acordo | ⬜ | P-53 (decisão do dono) |
+| Plataforma | Ajuda (/ajuda.html) com a identidade visual SAL (logomarca, cores, celular e modo escuro) | ✅ | 123 src/ajuda.js, public/ajuda.html |
+| Plataforma | Configurações no celular e tabela de Usuários rolando no computador | ✅ | 123 QA visual r2 (400 telas sem erro) |
