@@ -331,6 +331,13 @@ Como funciona:
 - A periodicidade do periódico vem do **cargo** ("ASO a cada N meses", conforme o **PCMSO** da empresa; vazio = sem alerta de periódico). Sem validade digitada, ela é calculada (emissão + N meses − 1 dia). O demissional não tem validade.
 - Alertas (aba 🩺 ASO e cartão no painel do RH): sem ASO, ASO vencido/vencendo (30 dias), ASO sem validade e cargo sem periodicidade e — **só se a empresa informar a partir de quantos dias de afastamento** — ASO de retorno pendente depois de atestado/afastamento longo. O sistema não presume prazos do PCMSO/NR-7.
 
+### 🔁 ASO de mudança de função (migração 112, `src/rh-mudanca-funcao.js`)
+- Ao mudar o **Cargo** ou o **Cargo da tabela** na ficha, a troca fica registrada com a **data** (campo "Data da troca"; vazio = hoje; pode ser futura), o cargo de antes e o novo. Aparece na ficha em "🔁 Trocas de cargo" (corrigir data ou cancelar o registro, com motivo; tudo auditado).
+- **Quem decide se a troca muda o risco ocupacional é o RH com o PCMSO** ("Muda o risco ocupacional?": a definir, sim, não). A NR-7 pede o exame de mudança de **risco**, não de qualquer troca de cargo; o sistema não presume.
+- Alerta automático na aba 🩺 ASO (e no contador do painel do RH): **a definir** → "definir com o PCMSO"; **sim** sem ASO do tipo "Mudança de função" emitido depois da troca anterior (ou da admissão) → alerta alto com a data da troca como prazo. Botões "Muda o risco" / "Não muda" no próprio alerta.
+- Fonte: NR-7 (texto consolidado no gov.br), item 7.5.6 d) (exame de mudança de riscos ocupacionais) e item 7.5.10: "O exame de mudança de risco ocupacional deve, obrigatoriamente, ser realizado antes da data da mudança, adequando-se o controle médico aos novos riscos."
+- Rotas: `GET /colaboradores/:id/trocas-cargo`, `PUT /trocas-cargo/:id/risco` `{ risk_change: sim|nao, note }`, `PUT /trocas-cargo/:id/data` `{ change_date }`, `POST /trocas-cargo/:id/cancelar` `{ reason }` — todas `rh.gerenciar`, com o escopo de unidade. `PUT /colaboradores/:id` aceita `role_change_date`, `risk_change` e `role_change_note`.
+
 ### Permissões e Lion (rodada 2)
 Tudo é só de pessoas (`rh.*` e `rh.escalas` são `HUMAN_ONLY`; as funções exigem usuário). Restrito às suas unidades: vê e mexe só nos colaboradores das suas unidades; não cria férias coletivas, não fecha/reabre o mês e não muda as regras da empresa. Outra empresa: 404.
 

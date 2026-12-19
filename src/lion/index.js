@@ -81,6 +81,7 @@ import '../ged/avisos.js'; // 106 (SAL DOCS: aviso automático de vencimento; SA
 import '../rh-gestao.js'; // 104 (SAL PEOPLE: avaliação de desempenho, escalas, férias coletivas, fechamento mensal e ASO)
 import '../fin-despesas.js'; // 103 (SAL FINANCE: cenários, regras de conciliação, rateio, despesas da equipe e cartões corporativos; carrega fin-gestao.js)
 import '../ligacoes.js'; // 107 (ligações entre módulos: carros do contrato público, nota → fatura, requisição da OS, pneus do Compras, venda → conta a receber, defesa da multa)
+import '../atendimento-canais.js'; import '../juridico-notificacao-wa.js'; import '../rh-mudanca-funcao.js'; // 112 (atendimento: horário/mensagem fora do horário por canal e etiquetas por equipe; jurídico: notificação por WhatsApp com PDF; RH: troca de cargo com data e ASO de mudança de função)
 import { sweepExpired } from './reservations.js';
 
 try {

@@ -169,6 +169,9 @@
         <td>${tag(x.status, x.status_label)}${x.sent_channel_label ? `<br><small>${esc(x.sent_channel_label)} ${brDT(x.sent_at)}${x.tracking ? ` · ${esc(x.tracking)}` : ''}</small>` : ''}${x.send_error ? `<br><small class="error">${esc(x.send_error)}</small>` : ''}${x.cancel_reason ? `<br><small>${esc(x.cancel_reason)}</small>` : ''}</td>
         <td>${x.all_still_open ? 'em aberto' : `<small>em aberto: ${brl(x.open_now_cents)}</small>`}</td>
         <td><a class="btn small" href="/api/juridico/notificacoes/${x.id}/pagina" target="_blank" rel="noopener">Abrir</a>
+          <a class="btn small" href="/api/juridico/notificacoes/${x.id}/pdf?view=1" target="_blank" rel="noopener" title="PDF gerado no servidor">📄 PDF</a>
+          ${m.can_manage && x.status === 'aprovada' ? `<button type="button" class="btn small" data-jg-nwa="${x.id}">📲 WhatsApp</button>` : ''}
+          ${x.sent_channel === 'whatsapp' ? `<button type="button" class="btn small" data-jg-nwa="${x.id}">Comprovante</button>` : ''}
           ${m.can_manage && x.status === 'rascunho' ? `<button type="button" class="btn small" data-jg-naprovar="${x.id}">✅ Aprovar</button>` : ''}
           ${m.can_manage && x.status === 'aprovada' ? `<button type="button" class="btn small" data-jg-nenviar="${x.id}" data-email="${esc(x.email || '')}">📨 Enviar / registrar envio</button>` : ''}
           ${m.can_manage && ['rascunho', 'aprovada'].includes(x.status) ? `<button type="button" class="btn small" data-jg-ncanc="${x.id}">Cancelar</button>` : ''}</td></tr>`).join('')}`
@@ -192,6 +195,30 @@
       const body = Object.fromEntries(new FormData(f));
       if (body.channel === 'email' && !confirm(`Enviar agora a notificação para ${body.email}?`)) return;
       act(() => api(`/api/juridico/notificacoes/${id}/enviar`, { method: 'POST', body }), body.channel === 'email' ? 'Notificação enviada por e-mail' : 'Envio registrado', () => { el('jgNForm').innerHTML = ''; loadNotices(); });
+    };
+    f.scrollIntoView({ block: 'nearest' });
+  }
+
+  // 112: envio por WhatsApp com o PDF gerado no servidor (ato humano, com confirmação) e comprovantes
+  async function waDialog(id) {
+    let w;
+    try { w = await api(`/api/juridico/notificacoes/${id}/whatsapp`); } catch (err) { return fail(err); }
+    const ST = { enviando: '⏳ enviando', enviado: '✅ enviado', falhou: '❌ falhou' };
+    el('jgNForm').innerHTML = `<form class="pt-new" id="jgWa"><h4>📲 ${esc(w.code)} por WhatsApp — ${esc(w.name || '')} (${esc(w.doc_fmt)})</h4>
+      <p class="muted small-note">Vai o PDF gerado no servidor (<a href="/api/juridico/notificacoes/${id}/pdf?view=1" target="_blank" rel="noopener">conferir</a>), com o código NOT e o SHA-256 do texto. Confira o número com o cliente: o envio é seu, não do sistema. ${w.connected ? '' : '<b class="error">WhatsApp do ZapDesk desconectado.</b>'}</p>
+      ${w.can_send ? `<div class="rep-filters"><label>WhatsApp do notificado <input name="phone" value="${esc(w.phone_suggested || '')}" placeholder="DDD + número" required /></label>
+        <label><input type="checkbox" name="confirmo" value="1" required /> Conferi o número e autorizo o envio</label>
+        <button class="btn primary">Enviar agora</button></div>` : ''}
+      <table class="table"><tr><th>Quando</th><th>Número</th><th>Situação</th><th>Id da mensagem</th><th>PDF (SHA-256)</th><th></th></tr>
+        ${w.sends.map((s) => `<tr><td>${brDT(s.sent_at || s.created_at)}</td><td>+${esc(s.phone)}</td><td>${ST[s.status] || esc(s.status)}${s.error ? `<br><small class="error">${esc(s.error)}</small>` : ''}<br><small>${esc(s.sent_by_name || '')}</small></td>
+          <td><small>${esc(s.message_id || '—')}</small></td><td><small>${esc(String(s.pdf_sha256).slice(0, 16))}…</small></td>
+          <td>${s.has_pdf ? `<a class="btn small" href="/api/juridico/notificacoes-envios/${s.id}/pdf?view=1" target="_blank" rel="noopener">PDF enviado</a>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nenhum envio por WhatsApp.</td></tr>'}</table>
+      <button type="button" class="btn" data-jg="n-fechar">Fechar</button></form>`;
+    const f = el('jgWa');
+    f.onsubmit = (ev) => {
+      ev.preventDefault();
+      if (!f.phone || !confirm(`Enviar agora a notificação ${w.code} por WhatsApp para ${f.phone.value}?`)) return;
+      act(() => api(`/api/juridico/notificacoes/${id}/whatsapp`, { method: 'POST', body: { phone: f.phone.value, confirmo: f.confirmo.checked ? '1' : '' } }), 'Notificação enviada por WhatsApp', () => { loadNotices(); waDialog(id); });
     };
     f.scrollIntoView({ block: 'nearest' });
   }
@@ -260,6 +287,7 @@
       return act(() => api(`/api/juridico/notificacoes/${ap.dataset.jgNaprovar}/aprovar`, { method: 'POST', body: { confirmo: '1' } }), 'Notificação aprovada', loadNotices);
     }
     const se = t.closest('[data-jg-nenviar]'); if (se) return sendDialog(se.dataset.jgNenviar, se.dataset.email);
+    const nw = t.closest('[data-jg-nwa]'); if (nw) return waDialog(nw.dataset.jgNwa); // 112
     const nc = t.closest('[data-jg-ncanc]');
     if (nc) { const reason = prompt('Motivo do cancelamento:'); if (!reason) return; return act(() => api(`/api/juridico/notificacoes/${nc.dataset.jgNcanc}/cancelar`, { method: 'POST', body: { reason } }), 'Notificação cancelada', loadNotices); }
     const ss = t.closest('[data-jg-subsave]');

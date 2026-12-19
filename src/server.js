@@ -73,8 +73,10 @@ import { suprimentosRouter } from './suprimentos.js'; // 094: inventário, diver
 import * as rh from './rh.js';
 import { rhPessoalRouter } from './rh-pessoal.js'; // 089: departamento pessoal
 import { rhGestaoRouter } from './rh-gestao.js'; // 104: avaliação, escalas, férias coletivas, fechamento, ASO
+import { rhMudancaFuncaoRouter } from './rh-mudanca-funcao.js'; // 112: troca de cargo com data e ASO de mudança de função
 import { juridicoRouter } from './juridico.js';
 import { juridicoGestaoRouter, startJuridicoAlertas } from './juridico-gestao.js';
+import { juridicoNotificacaoWaRouter, setNoticeWhatsapp } from './juridico-notificacao-wa.js'; // 112: notificação por WhatsApp com PDF
 import { contabilRouter } from './contabilidade.js';
 import { fiscalRouter, runObligationAlerts } from './fiscal.js';
 import { retencoesRouter } from './fiscal-retencoes.js'; // 097: retenções em notas de serviços tomados
@@ -99,6 +101,7 @@ import { pagamentosRouter, pagamentosWebhookRouter } from './pagamentos/index.js
 import { rentRouter } from './rent/routes.js'; // 086: SAL RENT (Comercial › 🗓️ Locações)
 import { webhooksRouter, startWebhooks } from './webhooks-saida.js'; // 100: webhooks de saída
 import * as atd from './atendimento-avancado.js'; // 100: SLA, distribuição, motivos e relatório do atendimento
+import * as atdc from './atendimento-canais.js'; // 112: horário por canal e etiquetas por equipe
 import { ligacoesRouter } from './ligacoes.js'; // 107: ligações entre módulos (contrato público ↔ frota/faturamento, OS → compras, pneus, venda → financeiro, multa → jurídico)
 import { loginStep, qrDataUrl, setWhatsappSender as set2faWhatsapp } from './core/twofa.js';
 import * as avisos from './avisos.js';
@@ -332,6 +335,8 @@ app.get('/api/chats', auth, (req, res) => {
   const mineOrQueue = `((c.status = 'atendimento' AND c.assigned_to = @me) OR ${isMember} OR (c.status = 'fila' AND c.bot_state IS NULL AND ${deptFilter} AND NOT ${hasMembers}))`;
   if (filter === 'todas') where.push(priv && !q ? mineOrQueue : `(c.status != 'fechada' OR ${isMember})`);
   if (filter === 'fechadas') where.push(priv && !q ? "c.status = 'fechada' AND c.assigned_to = @me" : "c.status = 'fechada'");
+  const tagId = atdc.tagParaFiltro(req.user, req.query.tag); // 112: filtro por etiqueta (só as que a pessoa vê)
+  if (tagId) where.push(`EXISTS (SELECT 1 FROM chat_tags ft WHERE ft.chat_id = c.id AND ft.tag_id = ${tagId})`);
   if (q) where.push(`(c.name LIKE @q OR c.phone LIKE @q OR c.last_message LIKE @q OR c.doc LIKE @q OR c.contract LIKE @q
     OR c.company LIKE @q OR c.email LIKE @q OR EXISTS (SELECT 1 FROM chat_tags ct JOIN tags t ON t.id = ct.tag_id WHERE ct.chat_id = c.id AND t.name LIKE @q))`);
   const rows = db.prepare(`
@@ -723,13 +728,9 @@ app.get('/api/logins', auth, admin, (req, res) => {
 });
 
 // ---------- ficha do cliente e etiquetas ----------
-app.get('/api/tags', auth, (req, res) => res.json(db.prepare('SELECT * FROM tags ORDER BY name').all()));
+app.get('/api/tags', auth, (req, res) => res.json(atdc.tagsVisiveis(req.user))); // 112: etiquetas gerais + as da equipe
 app.post('/api/tags', auth, (req, res) => {
-  const name = String(req.body?.name || '').trim().slice(0, 40);
-  const color = /^#[0-9a-f]{6}$/i.test(req.body?.color || '') ? req.body.color : '#128c7e';
-  if (!name) return res.status(400).json({ error: 'Informe o nome da etiqueta' });
-  db.prepare('INSERT OR IGNORE INTO tags (name, color) VALUES (?, ?)').run(name, color);
-  res.json(db.prepare('SELECT * FROM tags ORDER BY name').all());
+  try { res.json(atdc.createTag(req.user, req.body || {})); } catch (err) { res.status(err.status || 400).json({ error: err.message }); }
 });
 app.delete('/api/tags/:id', auth, admin, (req, res) => {
   db.prepare('DELETE FROM tags WHERE id = ?').run(req.params.id);
@@ -752,11 +753,7 @@ app.patch('/api/chats/:id/profile', auth, (req, res) => {
 app.put('/api/chats/:id/tags', auth, (req, res) => {
   const chat = getChat(req.params.id);
   if (!chat) return res.status(404).json({ error: 'Conversa não encontrada' });
-  const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(Number).filter(Number.isInteger);
-  db.transaction(() => {
-    db.prepare('DELETE FROM chat_tags WHERE chat_id = ?').run(chat.id);
-    for (const t of ids) db.prepare('INSERT OR IGNORE INTO chat_tags (chat_id, tag_id) VALUES (?, ?)').run(chat.id, t);
-  })();
+  atdc.setChatTags(req.user, chat.id, req.body?.ids); // 112: mantém as etiquetas de outras equipes
   const updated = getChat(chat.id);
   bus.emit('chat', updated);
   res.json(updated);
@@ -984,8 +981,21 @@ app.use('/api/compras', suprimentosRouter({ auth })); // 094
 app.use('/api/rh', rh.rhRouter({ auth }));
 app.use('/api/rh', rhPessoalRouter({ auth })); // 089
 app.use('/api/rh', rhGestaoRouter({ auth })); // 104
+app.use('/api/rh', rhMudancaFuncaoRouter({ auth })); // 112
 app.use('/api/juridico', juridicoRouter({ auth }));
 app.use('/api/juridico', juridicoGestaoRouter({ auth })); // contratos com terceiros, notificações, carteira/provisão, alertas (096)
+app.use('/api/juridico', juridicoNotificacaoWaRouter({ auth })); // 112: PDF no servidor e envio por WhatsApp (ato humano)
+setNoticeWhatsapp({
+  connected: () => wa.getState().status === 'conectado',
+  check: (phone) => wa.checkNumber(phone),
+  sendPdf: async (jid, buffer, name, caption) => {
+    const file = `juridico-${crypto.randomBytes(8).toString('hex')}.pdf`;
+    fs.writeFileSync(path.join(DATA_DIR, 'media', file), buffer);
+    const sent = await wa.sendMedia(jid, { file, mime: 'application/pdf', name, caption });
+    if (getChat(jid)) recordMessage({ chatId: jid, incoming: false, message: { id: sent.key.id, from_me: 1, type: 'document', body: caption, media_file: file, media_name: name, author: 'Jurídico', ts: Math.floor(Date.now() / 1000) } });
+    return { id: sent.key.id };
+  },
+});
 app.use('/api/contabil/lotes', lotesRouter({ auth })); // 097
 app.use('/api/contabil', contabilRouter({ auth }));
 app.use('/api/fiscal/retencoes', retencoesRouter({ auth })); // 097
@@ -1016,6 +1026,7 @@ setAssistNotifier((ids, payload) => push.notifyUsers(ids, payload)); // Assistê
 startAssistencia();
 app.use('/api/webhooks-saida', webhooksRouter({ auth })); // 100: webhooks de saída (HMAC, fila e reenvio)
 app.use('/api/atendimento', atd.atendimentoRouter({ auth })); // 100: SLA e distribuição por fila, motivos, relatório
+app.use('/api/atendimento', atdc.atendimentoCanaisRouter({ auth })); // 112: horário por canal e etiquetas por equipe
 app.use('/api/ligacoes', ligacoesRouter({ auth })); // 107: ligações entre módulos (docs/LIGACOES.md)
 atd.setAtendimentoDeps({
   isOpen: () => getSetting('hours_enabled') !== '1' || bot.isOpenNow(),

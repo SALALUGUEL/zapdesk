@@ -132,6 +132,13 @@ Contratos em que a SAL contrata alguém: **fornecimento**, **prestação de serv
 
 Nada é enviado sem aprovação humana. O texto do modelo deve ser revisado pelo advogado; nenhum modelo vem pronto e o sistema não acrescenta rol de documentos.
 
+### 📲 Envio por WhatsApp com PDF (migração 112, `src/juridico-notificacao-wa.js`)
+
+- **📄 PDF** (qualquer notificação, quem vê o Jurídico): gerado no servidor pelo gerador do SAL DOCS (`src/ged/pdf.js`), A4, com o código NOT e o SHA-256 do texto no rodapé. O mesmo texto gera sempre o mesmo PDF. Rascunho sai com "RASCUNHO — NÃO APROVADA: NÃO ENVIE".
+- **📲 WhatsApp** (só notificação **aprovada**, só quem tem "Jurídico: gerenciar", que é `HUMAN_ONLY` — o Lion nunca envia): a pessoa confere o número (sugestão: telefone da ficha do cliente) e marca "Conferi o número e autorizo o envio". Antes de enviar, o sistema confere de novo o SHA-256 e se as contas continuam em aberto. Vai o PDF com a legenda "Notificação extrajudicial NOT-… — empresa. Código de conferência (SHA-256 do texto)". Uma tentativa por vez.
+- **Comprovante:** cada tentativa fica registrada (data e hora, número, id da mensagem devolvido pelo WhatsApp, SHA-256 do PDF e **cópia cifrada do PDF enviado**, que pode ser baixada em "Comprovante"). Deu certo: a notificação vira **enviada** (canal "WhatsApp pelo sistema", id da mensagem no rastreio) e, se ligada a um processo, o comprovante entra nos andamentos do processo. Falhou (desconectado, número sem WhatsApp, erro): continua aprovada, com o erro.
+- O envio só confirma que o WhatsApp aceitou a mensagem (id); entrega e leitura dependem do aparelho do destinatário. O valor jurídico do envio por WhatsApp é avaliação do advogado.
+
 ## 🔔 Alertas diários por e-mail / WhatsApp
 
 Na aba 📊 Carteira e provisão (quem gerencia): para cada pessoa **com permissão do Jurídico**, ligar **por e-mail** (informar o e-mail) e/ou **por WhatsApp** (telefone do usuário em Ajustes › Usuários; precisa do WhatsApp conectado) e a antecedência (1 a 30 dias, padrão 7).
@@ -168,6 +175,9 @@ O cartão **Jurídico** aparece quando a empresa tem algum processo. Mostra proc
 | `GET /notificacoes/candidatos?dias=`, `GET/POST /notificacoes`, `GET /notificacoes/:id`, `/:id/pagina`, `POST /:id/aprovar`, `/:id/enviar`, `/:id/cancelar` | notificações de cobrança (candidatos e gerar: também ver o Financeiro) |
 | `GET /carteira`, `GET /relatorio-diretoria?de=&ate=` | carteira com provisão sugerida e relatório |
 | `GET/POST /alertas` | alertas diários (quem gerencia) |
+| `GET /notificacoes/:id/pdf` | PDF gerado no servidor (quem vê) — 112 |
+| `GET/POST /notificacoes/:id/whatsapp` | envios por WhatsApp / enviar `{ phone, confirmo }` (quem gerencia) — 112 |
+| `GET /notificacoes-envios/:id/pdf` | PDF enviado (comprovante) — 112 |
 
 ## O que fica de fora
 
@@ -176,7 +186,7 @@ O cartão **Jurídico** aparece quando a empresa tem algum processo. Mostra proc
 - Anexos em Word (DOCX): só PDF e imagem.
 - Provisão contábil: o sistema sugere (CPC 25), mas não lança; a contabilização é do contador em 📒 Contabilidade.
 - **Datajud (CNJ):** a API pública existe (chave pública divulgada na wiki do CNJ, que pode trocá-la a qualquer momento; limite de 120 requisições por minuto), mas o termo de uso restringe o uso a fins "não comerciais" e o CNJ não garante a atualidade dos dados. Usar exige decisão do dono (pendência); não foi implementado.
-- Envio automático da notificação por WhatsApp e geração de PDF no servidor: a notificação sai por e-mail ou é impressa/salva em PDF pelo navegador.
+- Envio da notificação por WhatsApp **automático** (sem pessoa): não existe e não deve existir; o envio por WhatsApp (112) é sempre ato humano.
 - Guarda dos dados (LGPD): processos e partes não são anonimizados (exercício de direitos em processo, LGPD art. 7º, VI). O prazo de guarda depende de P-17.
 
 ## Técnico (cálculo de prazos)

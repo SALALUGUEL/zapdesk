@@ -36,6 +36,7 @@ import { unitInScope, unitClause, outOfScope } from './core/escopo.js';
 import { _rh, today, addDays, addYears, addMonths, daysBetween, startBlockReason, hourRules, assertMonthOpen, ASO_KINDS, LEAVE_KINDS, BONDS } from './rh.js';
 import './rh-pessoal.js'; // hr_positions (089) e aso_months (104_rh_cargos_aso)
 import { closeMonth, reopenMonth, listClosings, monthStatus } from './rh-fechamento.js';
+import { roleChangeAsoAlerts } from './rh-mudanca-funcao.js'; // 112: ASO de mudança de função pela data da troca de cargo
 
 const { human, viewer, manager, approver, empRow, sc, fail, txt, longTxt, dateOr, truthy, log, who, brDate, now, leavesOf, periodsOf, holidayLookup } = _rh;
 
@@ -928,6 +929,7 @@ export function asoAlertsFor(cid, scope = null) {
       }
     }
   }
+  out.push(...roleChangeAsoAlerts(cid, emps)); // 112
   return out;
 }
 export function asoAlerts(cid, actor) { manager(actor); return { list: asoAlertsFor(cid, sc(actor, cid)), rules: asoRules(cid), kinds: ASO_KINDS, note: ASO_NOTE }; }

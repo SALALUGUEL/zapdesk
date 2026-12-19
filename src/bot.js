@@ -8,6 +8,7 @@ import { activeFlow, recordVisits } from './flow/store.js';
 import { startFlow, stepFlow, ofertarOut } from './flow/engine.js';
 import { createManutencao, INTAKE_MANUTENCAO } from './manutencao.js';
 import { reviewInvite } from './avaliacao.js';
+import { abertoNoCanal, avisarForaDoHorario } from './atendimento-canais.js'; // 112: horário e mensagem fora do horário por canal
 
 // Robô de atendimento: menu de setores, aviso fora do horário e mensagem de encerramento.
 // Toda opção abre o robô. A conversa só vai para a equipe quando o robô não tem mais opções e o cliente
@@ -49,6 +50,16 @@ export function isLunchNow(date = new Date()) {
   return hm >= (getSetting('lunch_start') || '12:00') && hm < (getSetting('lunch_end') || '13:00');
 }
 
+/** 112: fechado agora para esta conversa? Canal com horário próprio ligado usa o dele; senão, o horário geral. */
+export function fechadoAgora(chatId) {
+  const c = chatId ? abertoNoCanal(chatId) : null;
+  return c === null ? getSetting('hours_enabled') === '1' && !isOpenNow() : !c;
+}
+/** 112: aviso fora do horário — a mensagem do canal (com intervalo) ou, sem regra no canal, a geral uma vez por dia. */
+async function avisoFora(chatId) {
+  if (await avisarForaDoHorario(chatId, sendAuto) === null) await oncePerDay(chatId, 'ah_day', getSetting('msg_after_hours'));
+}
+
 /** Manda uma mensagem automática no máximo uma vez por dia por conversa (coluna = lunch_day | warn_day | ah_day). */
 async function oncePerDay(chatId, column, text) {
   const today = localNow().ymd;
@@ -87,7 +98,7 @@ export const manutencao = createManutencao({
   update: (chatId, fields) => updateChat(chatId, fields),
   queue: (chatId, deptId) => queue(chatId, deptId),
   // cancelar devolve o menu do robô, e a conversa segue a partir dele
-  menu: (chatId) => { const af = flowAtivo(); return applyFlow(getChat(chatId), af, startFlow(af.flow, flowCtx())); },
+  menu: (chatId) => { const af = flowAtivo(); return applyFlow(getChat(chatId), af, startFlow(af.flow, flowCtx(chatId))); },
   forward: (jid, text) => wa.sendText(jid, text),
   // ficha do cliente no CRM (a conversa do WhatsApp ou do site vira cliente, como já acontece no atendimento).
   // Importado só na hora de usar: o módulo de clientes registra migrações e não pode carregar antes do módulo comercial.
@@ -123,7 +134,7 @@ export const lion = createLion({
     setImmediate(async () => {
       try {
         const af = flowAtivo();
-        await applyFlow(getChat(chatId), af, startFlow(af.flow, flowCtx()));
+        await applyFlow(getChat(chatId), af, startFlow(af.flow, flowCtx(chatId)));
       } catch (err) { console.error('Robô: falha ao voltar ao menu:', err); }
     });
   },
@@ -131,8 +142,8 @@ export const lion = createLion({
 
 // ---------------- robô: LION FLOW publicado, ou o menu clássico (um setor por opção) ----------------
 const CLASSICO = 'classico'; // versão do menu clássico: não é publicada, então não tem número
-const flowCtx = () => ({
-  isOpen: getSetting('hours_enabled') !== '1' || isOpenNow(),
+const flowCtx = (chatId) => ({
+  isOpen: !fechadoAgora(chatId), // 112: horário do canal da conversa, se houver
   isLunch: isLunchNow(),
   // o setor de agendamento (ex.: manutenção) tem robô próprio: começa direto, sem a oferta de atendente
   direto: (deptId) => departments(false).find((d) => d.id === deptId)?.intake === INTAKE_MANUTENCAO,
@@ -198,7 +209,7 @@ async function applyFlow(chat, af, out) {
     return;
   }
   // o cliente pediu um atendente: a conversa vai para a fila. Fora do horário, avisa que será respondida no próximo dia útil
-  const foraDoHorario = getSetting('hours_enabled') === '1' && !isOpenNow();
+  const foraDoHorario = fechadoAgora(chat.id);
   queue(chat.id, dept?.id ?? null);
   systemNote(chat.id, `${dept ? `Robô encaminhou para o setor ${dept.name}` : 'Robô encaminhou para a fila geral'}${foraDoHorario ? ' (fora do horário)' : ''}`);
   if (foraDoHorario) await sendAuto(chat.id, getSetting('msg_handoff_closed'));
@@ -225,21 +236,21 @@ bus.on('incoming', async ({ chat, message, opened, ratingReply }) => {
     }
     if (!opened && !chat.ai_paused && await lion.handle(chat, message)) return; // conversa com o Lion
     if (!opened && await manutencao.handle(chat, message)) return; // agendamento de manutenção em andamento
-    const closedNow = getSetting('hours_enabled') === '1' && !isOpenNow();
+    const closedNow = fechadoAgora(chat.id);
     const lunch = isLunchNow();
     if (opened) {
-      if (closedNow) await oncePerDay(chat.id, 'ah_day', getSetting('msg_after_hours'));
+      if (closedNow) await avisoFora(chat.id);
       else if (lunch) await oncePerDay(chat.id, 'lunch_day', getSetting('msg_lunch'));
       if (chat.bot_state === 'awaiting') {
         const af = flowAtivo();
-        await applyFlow(chat, af, startFlow(af.flow, flowCtx()));
+        await applyFlow(chat, af, startFlow(af.flow, flowCtx(chat.id)));
       }
       else if (!closedNow && !lunch && getSetting('welcome_enabled') === '1') await sendAuto(chat.id, getSetting('msg_welcome'));
       return;
     }
     // Conversa já aberta (com o robô ou com a equipe): o robô não abre de novo. Fora do horário ou no almoço, avisa uma vez
     if (chat.bot_state !== 'awaiting') {
-      if (closedNow) await oncePerDay(chat.id, 'ah_day', getSetting('msg_after_hours'));
+      if (closedNow) await avisoFora(chat.id);
       else if (lunch) await oncePerDay(chat.id, 'lunch_day', getSetting('msg_lunch'));
       return;
     }
@@ -248,12 +259,12 @@ bus.on('incoming', async ({ chat, message, opened, ratingReply }) => {
     const af = flowAtivo();
     const fstate = chat.flow_state ? (() => { try { return JSON.parse(chat.flow_state); } catch { return null; } })() : null;
     if (fstate && fstate.v === af.versionId) {
-      await applyFlow(chat, af, stepFlow(af.flow, fstate, message.type === 'text' ? message.body : '', flowCtx()));
+      await applyFlow(chat, af, stepFlow(af.flow, fstate, message.type === 'text' ? message.body : '', flowCtx(chat.id)));
       return;
     }
     // sem passo em andamento, ou fluxo trocado de versão enquanto o cliente estava nele: recomeça pela versão no ar,
     // para que o robô siga sempre exatamente o fluxo publicado
-    await applyFlow(chat, af, startFlow(af.flow, flowCtx()));
+    await applyFlow(chat, af, startFlow(af.flow, flowCtx(chat.id)));
   } catch (err) {
     console.error('Erro no robô:', err);
   }
