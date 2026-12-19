@@ -997,6 +997,8 @@ export function approveVacation(cid, actor, leaveId, b = {}) {
   assertMonthOpen(cid, l.employee_id, l.start_date, l.end_date, 'as férias'); // 104
   if (b.updated_at !== undefined && b.updated_at !== null && b.updated_at !== '' && Number(b.updated_at) !== l.updated_at) throw fail('MUDOU', 'O pedido mudou depois que você abriu. Confira e aprove de novo.', 409);
   const e = empRow(cid, l.employee_id);
+  // 120 (teste ponta a ponta): segregação — o colaborador ligado a este usuário não aprova as próprias férias (o administrador pode)
+  if (e.user_id && Number(e.user_id) === Number(u.id) && !isAdmin(actor)) throw fail('PROPRIAS_FERIAS', 'Ninguém aprova as próprias férias: peça a outra pessoa com "Aprova férias"', 403);
   const p = periodsOf(e, leavesOf(e.id).filter((x) => x.id !== l.id)).find((x) => x.start === l.period_start);
   if (!p || l.days + (l.abono_days || 0) > p.balance) throw fail('SEM_SALDO', 'O período não tem mais saldo para estas férias', 409);
   const t = now();

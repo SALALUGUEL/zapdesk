@@ -234,7 +234,7 @@ const PENDENTES = {
     const unitSql = scope ? (scope.length ? ` AND e.unit_id IN (${scope.map(Number).filter(Boolean).join(',') || 0})` : ' AND 0') : '';
     return db.prepare(`SELECT l.id, l.start_date, l.end_date, l.days, l.created_by, l.created_at, e.name, e.user_id FROM hr_leaves l JOIN hr_employees e ON e.id = l.employee_id
       WHERE l.company_id = ? AND l.kind = 'ferias' AND l.status = 'solicitada'${unitSql} ORDER BY l.id LIMIT 500`).all(cid)
-      .map((l) => ({ ref_id: l.id, label: `Férias de ${l.name}: ${brDate(l.start_date)} a ${brDate(l.end_date)} (${l.days} dias)`, valor_cents: null, desde: l.created_at, requesters: reqs([l.created_by, l.user_id]) }));
+      .map((l) => ({ ref_id: l.id, label: `Férias de ${l.name}: ${brDate(l.start_date)} a ${brDate(l.end_date)} (${l.days} dias)`, valor_cents: null, desde: l.created_at, requesters: reqs([l.created_by, l.user_id]), own_user: l.user_id || null }));
   },
   reserva: (cid) => (has('reservation_requests') ? db.prepare(`SELECT id, code, customer_name, total_cents, created_by_type, created_by_id, created_at FROM reservation_requests
     WHERE company_id = ? AND status IN ('solicitada','em_analise') ORDER BY id LIMIT 500`).all(cid)
@@ -317,6 +317,7 @@ export function minhasDecisoes(cid, actor, { tipo = '' } = {}) {
         else if (voce && !admin) continue;
       }
       if (k === 'autoaprovacao' && voce && !soleActiveAdmin(cid)) continue; // quem se autoaprovou não confere a própria
+      if (it.own_user && Number(it.own_user) === Number(u.id) && !admin) continue; // 120: as próprias férias não são decisão sua
       const horas = slaHorasPara(sla, faixas, k, it.valor_cents ?? null); // 115: faixa de valor (sem faixas = prazo do tipo)
       out.push({ tipo: k, tipo_label: T.label, onde: T.onde, btn: T.btn, ref_id: it.ref_id, label: it.label, valor_cents: it.valor_cents ?? null,
         desde: it.desde || null, idade_horas: it.desde ? Math.max(0, Math.round((ageSec(cal, it.desde, t) / 3600) * 10) / 10) : null,

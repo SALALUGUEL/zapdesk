@@ -121,6 +121,7 @@ Conforme a legislação vigente (migração 079; texto conferido no planalto.gov
   - **Outras conferências:** saldo e conflito com outras férias. Os avisos ficam gravados no pedido.
 - **Aprovar ou recusar:**
   - só quem tem `rh.aprovar_ferias` (`HUMAN_ONLY`: o Lion nunca aprova);
+  - **ninguém aprova as próprias férias** (120): o colaborador ligado ao usuário recebe 403 `PROPRIAS_FERIAS` (o administrador pode); na fila 🧭 Governança as próprias férias não aparecem como decisão da pessoa;
   - o sistema guarda quem aprovou e quando, e confere o saldo de novo (férias + abono);
   - se o pedido mudou depois de aberto na tela, a aprovação é recusada;
   - recusar exige motivo;

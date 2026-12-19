@@ -48,3 +48,5 @@ npm test            # 59 testes (contratos, segurança de sessão/CSRF, preço, 
 ```
 
 Os testes criam um banco temporário próprio e não tocam no `data/` real.
+
+**Testes de ponta a ponta (homologação interna, 120):** `test/e2e-*.test.js` sobem o servidor de verdade (`src/server.js`) num `DATA_DIR` temporário, sem rede (WhatsApp, IA, gateway, e-mail e Dropbox sem credencial), e percorrem pelas rotas, com o cookie de sessão, os fluxos inteiros: locação (`e2e-locacao`), faturamento → financeiro → contabilidade (`e2e-faturamento-contabil`), frota (`e2e-frota`) e pessoas/governança (`e2e-pessoas-governanca`). Em cada fluxo conferem que os números batem entre os módulos, que o Lion não executa a etapa humana, que outra empresa recebe 404 e que quem não tem a permissão recebe 403. Apoio comum em `test/e2e-servidor.js` (não é teste).
