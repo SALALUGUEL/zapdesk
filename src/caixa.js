@@ -8,7 +8,7 @@ import { ValidationError, isoDate } from './core/validate.js';
 import { PermissionError, requirePerm, can } from './core/permissions.js';
 import { readXlsx } from './core/xlsx.js';
 import { entityById, listEntities } from './empresas.js';
-import { getEntry, updateEntry, METHODS, today as finToday, entryInScope } from './financeiro.js';
+import { getEntry, updateEntry, METHODS, today as finToday, entryInScope, openCents, OPEN_SQL } from './financeiro.js';
 import { scopeOf, unitInScope, unitClause, recordUnitFor, selectableUnits } from './core/escopo.js'; // 072: restrito às suas unidades
 
 // ---------------------------------------------------------------------------
@@ -488,7 +488,7 @@ export function payEntry(cid, actor, entryId, b = {}) {
   if (e.status !== 'aberto') throw fail('SITUACAO', e.status === 'pago' ? 'Este lançamento já está pago' : 'Lançamento cancelado não recebe baixa');
   const account = b.account_id ? accountRow(cid, b.account_id, sc) : null;
   const paidAt = dateField(b.paid_at, 'Data do pagamento') || today();
-  const paid = b.paid !== undefined && b.paid !== '' ? parseCents(b.paid, { label: 'Valor pago' }) : e.amount_cents;
+  const paid = b.paid !== undefined && b.paid !== '' ? parseCents(b.paid, { label: 'Valor pago' }) : openCents(e); // 122: saldo (recibo parcial da fatura)
   if (!paid) throw fail('VALOR_INVALIDO', 'Informe o valor pago');
   if (b.method && !METHODS[b.method]) throw fail('FORMA_INVALIDA', 'Forma de pagamento inválida');
   const category = categoryId(cid, b.category_id);
@@ -653,10 +653,10 @@ function suggestionsFor(cid, l, scope = null) {
     AND date BETWEEN ? AND ?`).all(cid, l.account_id, l.amount_cents, from, to)
     .map((m) => ({ type: 'movimento', id: m.id, date: m.date, amount_cents: m.amount_cents, description: m.description, days: Math.abs(daysBetween(l.date, m.date)) }));
   const audience = l.amount_cents > 0 ? 'cliente' : 'fornecedor';
-  const entries = db.prepare(`SELECT * FROM fin_entries WHERE company_id = ? AND status = 'aberto' AND audience = ? AND amount_cents = ? AND due_date BETWEEN ? AND ?`)
+  const entries = db.prepare(`SELECT * FROM fin_entries WHERE company_id = ? AND status = 'aberto' AND audience = ? AND ${OPEN_SQL()} = ? AND due_date BETWEEN ? AND ?`)
     .all(cid, audience, Math.abs(l.amount_cents), from, to)
     .filter((e) => entryInScope(cid, scope, e))
-    .map((e) => ({ type: 'lancamento', id: e.id, date: e.due_date, amount_cents: l.amount_cents > 0 ? e.amount_cents : -e.amount_cents, description: `${e.description}${e.name ? ` · ${e.name}` : ''}`, audience: e.audience, days: Math.abs(daysBetween(l.date, e.due_date)) }));
+    .map((e) => ({ type: 'lancamento', id: e.id, date: e.due_date, amount_cents: l.amount_cents > 0 ? openCents(e) : -openCents(e), description: `${e.description}${e.name ? ` · ${e.name}` : ''}`, audience: e.audience, days: Math.abs(daysBetween(l.date, e.due_date)) }));
   return [...movs, ...entries].sort((a, b) => a.days - b.days || (a.type === 'movimento' ? -1 : 1)).slice(0, 8);
 }
 
@@ -752,7 +752,7 @@ export function scopeAccounts(cid, f) {
 }
 /** Cobranças/pagamentos em aberto no escopo. Com CNPJ escolhido: os da fatura daquele CNPJ e (sem_cnpj) os sem fatura. */
 export function scopeEntries(cid, f) {
-  let all = db.prepare("SELECT id, audience, description, name, amount_cents, due_date FROM fin_entries WHERE company_id = ? AND status = 'aberto'").all(cid);
+  let all = db.prepare(`SELECT id, audience, description, name, ${OPEN_SQL()} AS amount_cents, due_date FROM fin_entries WHERE company_id = ? AND status = 'aberto'`).all(cid); // 122: saldo
   if (f.scope) { // restrito: só as cobranças/pagamentos das suas unidades (072)
     const ok = new Set(db.prepare("SELECT * FROM fin_entries WHERE company_id = ? AND status = 'aberto'").all(cid).filter((e) => entryInScope(cid, f.scope, e)).map((e) => e.id));
     all = all.filter((e) => ok.has(e.id));

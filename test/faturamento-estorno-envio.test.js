@@ -115,7 +115,9 @@ test('baixa que entrou numa conta do Caixa: estorno pelo Caixa (contrapartida), 
   const f = nova();
   const acc = caixa.createAccount(1, emissorFin, { name: 'Banco Teste', type: 'conta_corrente', opening_balance: '0,00', opening_date: '2026-01-01' });
   caixa.payEntry(1, emissorFin, f.fin_entry_id, { account_id: acc.id, paid_at: '2026-04-01' });
-  m.markPaid(1, emissor, f.id, { paid_at: '2026-04-01' }); // a cobrança já estava paga pelo Caixa
+  // 122: a baixa da cobrança pelo Caixa já deixa a fatura paga (antes era preciso dar baixa também no faturamento)
+  assert.equal(m.invoiceDetail(1, emissor, f.id).status, 'paga');
+  assert.throws(() => m.markPaid(1, emissor, f.id, { paid_at: '2026-04-01' }), { code: 'SITUACAO' });
   const mov = db.prepare("SELECT * FROM fin_movements WHERE fin_entry_id = ? AND kind = 'baixa'").get(f.fin_entry_id);
   assert.equal(caixa.balanceOf(acc.id), 30000);
   // lançamento contábil da movimentação já existia

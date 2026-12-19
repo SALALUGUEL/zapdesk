@@ -577,7 +577,8 @@ export function aging(cid, { audience = 'cliente', ref = today(), scope = null }
   const aud = audience === 'fornecedor' ? 'fornecedor' : 'cliente';
   const day = isoOk(ref) ? ref : today();
   const uc = unitClause(scope, fin.ENTRY_UNIT_SQL());
-  const rows = db.prepare(`SELECT * FROM fin_entries WHERE company_id = ? AND audience = ? AND status = 'aberto'${uc.sql}`).all(cid, aud, ...uc.args);
+  // 122: saldo em aberto (o recibo parcial da fatura abate o valor da cobrança ligada)
+  const rows = db.prepare(`SELECT * FROM fin_entries WHERE company_id = ? AND audience = ? AND status = 'aberto'${uc.sql}`).all(cid, aud, ...uc.args).map((e) => ({ ...e, amount_cents: fin.openCents(e) }));
   const rules = db.prepare('SELECT * FROM fin_late_rules WHERE company_id = ?').get(cid) || {};
   const empty = () => Object.fromEntries(FAIXAS.map((f) => [f.key, 0]));
   const byDoc = new Map();
