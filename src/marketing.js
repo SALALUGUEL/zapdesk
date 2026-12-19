@@ -572,7 +572,8 @@ function writeOrigin(cid, o, userId = null, firstAt = null) {
   db.prepare(`INSERT INTO mkt_origins (company_id, subject_type, subject_id, channel, campaign_id, coupon_id, utm_source, utm_medium, utm_campaign, utm_content, utm_term, detail, method, evidence, customer_id, first_at, created_by, created_at, updated_by, updated_at)
     VALUES (@cid, @subject_type, @subject_id, @channel, @campaign_id, @coupon_id, @utm_source, @utm_medium, @utm_campaign, @utm_content, @utm_term, @detail, @method, @evidence, @customer_id, @first_at, @u, @t, @u, @t)
     ON CONFLICT(company_id, subject_type, subject_id) DO UPDATE SET channel = excluded.channel, campaign_id = excluded.campaign_id, coupon_id = excluded.coupon_id,
-      detail = excluded.detail, method = 'manual', evidence = excluded.evidence, customer_id = COALESCE(excluded.customer_id, mkt_origins.customer_id), updated_by = excluded.updated_by, updated_at = excluded.updated_at`).run(row);
+      detail = excluded.detail, method = 'manual', evidence = excluded.evidence,
+      utm_source = excluded.utm_source, utm_medium = excluded.utm_medium, utm_campaign = excluded.utm_campaign, utm_content = excluded.utm_content, utm_term = excluded.utm_term, customer_id = COALESCE(excluded.customer_id, mkt_origins.customer_id), updated_by = excluded.updated_by, updated_at = excluded.updated_at`).run(row);
   return true;
 }
 
@@ -650,6 +651,24 @@ function chatCustomer(cid, chatId, phone = null) {
   const p = normPhone(phone || (chatId.endsWith('@s.whatsapp.net') ? chatId.split('@')[0] : ''));
   return p ? db.prepare("SELECT customer_id FROM customer_identities WHERE company_id = ? AND channel = 'whatsapp' AND value = ?").pluck().get(cid, p) || null : null;
 }
+const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
+/** 114: opções para marcar a origem fora da tela do Marketing (cartão do pedido e ficha 360º). Quem marca: marketing.gerenciar ou crm.editar. */
+export function originOptions(cid, actor) {
+  marker(actor);
+  return {
+    channels: CHANNELS, can_mark: true,
+    campaigns: db.prepare('SELECT id, name, code, channel FROM mkt_campaigns WHERE company_id = ? AND active = 1 ORDER BY name').all(cid),
+    coupons: db.prepare('SELECT id, code FROM mkt_coupons WHERE company_id = ? AND active = 1 ORDER BY code').all(cid),
+  };
+}
+/** 114: a origem PRÓPRIA de um alvo (sem herdar), para preencher o formulário de correção. */
+export function ownOrigin(cid, actor, { subject_type = '', subject_id = '' } = {}) {
+  marker(actor);
+  if (!SUBJECTS[subject_type]) throw fail('ALVO_INVALIDO', 'Alvo inválido');
+  if (!subjectInfo(cid, subject_type, subject_id)) throw notFound(`${SUBJECTS[subject_type]} não encontrado nesta empresa`);
+  const o = originOf(cid, subject_type, subject_id);
+  return { origem: o ? originView(cid, o) : null };
+}
 /** Marcação manual (sobrescreve a automática; antes → depois no audit). */
 export function setOrigin(cid, actor, b = {}) {
   const u = marker(actor);
@@ -664,9 +683,15 @@ export function setOrigin(cid, actor, b = {}) {
   const detail = txt(b.detail, 300);
   if (['indicacao', 'parceiro'].includes(channel) && !detail) throw fail('DETALHE_OBRIGATORIO', channel === 'indicacao' ? 'Indicação: informe quem indicou' : 'Parceiro: informe qual');
   const before = originOf(cid, type, b.subject_id);
-  writeOrigin(cid, { subject_type: type, subject_id: String(b.subject_id), channel, campaign_id, coupon_id, detail, method: 'manual', evidence: 'marcada pela equipe', customer_id: info.customer_id }, u.id, before?.first_at || info.at);
+  // 114: UTM também na marcação/correção manual. Campo não enviado = mantém o que já estava (a correção do canal não
+  // apaga o utm capturado do site); enviado vazio = apaga.
+  const utm = {};
+  for (const k of UTM_KEYS) utm[k] = Object.hasOwn(b, k) ? txt(b[k], 120) : before?.[k] ?? null;
+  const tela = ['pedido', 'ficha', 'marketing'].includes(String(b.tela || '')) ? String(b.tela) : 'marketing';
+  writeOrigin(cid, { subject_type: type, subject_id: String(b.subject_id), channel, campaign_id, coupon_id, detail, ...utm, method: 'manual', evidence: tela === 'marketing' ? 'marcada pela equipe' : `marcada pela equipe (${tela === 'pedido' ? 'no pedido' : 'na ficha do cliente'})`, customer_id: info.customer_id }, u.id, before?.first_at || info.at);
+  const utmTxt = (o) => UTM_KEYS.map((k) => o?.[k] || '').join('|').replace(/^\|+$/, '') || null;
   audit(cid, who(u), 'marketing.origem_marcada', 'mkt_origin', `${type}:${b.subject_id}`, {
-    antes: before ? { canal: before.channel, campanha: before.campaign_id, metodo: before.method } : null, depois: { canal: channel, campanha: campaign_id, cupom: coupon_id },
+    antes: before ? { canal: before.channel, campanha: before.campaign_id, metodo: before.method, utm: utmTxt(before) } : null, depois: { canal: channel, campanha: campaign_id, cupom: coupon_id, utm: utmTxt(utm) }, tela,
   });
   return originView(cid, originOf(cid, type, b.subject_id));
 }
@@ -723,7 +748,9 @@ function attribution(cid) {
   const resvCust = new Map(db.prepare('SELECT id, customer_id FROM reservation_requests WHERE company_id = ?').all(cid).map((r) => [String(r.id), r.customer_id]));
   const reqCust = hasTable('portal_requests') ? new Map(db.prepare('SELECT id, customer_id FROM portal_requests WHERE company_id = ?').all(cid).map((r) => [String(r.id), r.customer_id])) : new Map();
   const custOf = (o) => o.customer_id || (o.subject_type === 'cliente' ? Number(o.subject_id) : o.subject_type === 'reserva' ? resvCust.get(o.subject_id) : o.subject_type === 'solicitacao' ? reqCust.get(o.subject_id) : o.subject_type === 'conversa' && cid === SITE_COMPANY ? chatCustomer(cid, o.subject_id) : null) || null;
-  // origem do cliente: a marcada pela equipe vale mais que a automática; entre iguais, a primeira (primeiro toque)
+  // origem do cliente: a marcada pela equipe vale mais que a automática; entre iguais, a primeira (primeiro toque).
+  // 114: a marcada pela equipe NO PRÓPRIO CLIENTE (ficha 360º/Marketing) vale mais que a marcada num pedido/conversa dele.
+  const rank = (o) => (o.method === 'manual' ? (o.subject_type === 'cliente' ? 2 : 1) : 0);
   const byCustomer = new Map();
   const custOfRow = new Map();
   for (const o of rows) {
@@ -731,7 +758,7 @@ function attribution(cid) {
     custOfRow.set(o.id, c);
     if (!c) continue;
     const cur = byCustomer.get(c);
-    if (!cur || (o.method === 'manual' && cur.method !== 'manual')) byCustomer.set(c, o);
+    if (!cur || rank(o) > rank(cur)) byCustomer.set(c, o);
   }
   const ofReservation = (r) => bySubject.get(`reserva:${r.id}`) || (r.chat_id && bySubject.get(`conversa:${r.chat_id}`)) || (r.customer_id && byCustomer.get(r.customer_id)) || null;
   return { rows, bySubject, byCustomer, custOfRow, ofReservation };
@@ -917,6 +944,8 @@ export function marketingRouter({ auth }) {
   r.get('/usos/:id/alcada', auth, wrap((req) => useApproval(cid(req), actor(req), req.params.id)));
   r.get('/origens', auth, wrap((req) => listOrigins(cid(req), actor(req), qs(req))));
   r.post('/origens', auth, wrap((req) => setOrigin(cid(req), actor(req), b(req))));
+  r.get('/origens/opcoes', auth, wrap((req) => originOptions(cid(req), actor(req)))); // 114
+  r.get('/origens/propria', auth, wrap((req) => ownOrigin(cid(req), actor(req), qs(req)))); // 114
   r.get('/origens/buscar', auth, wrap((req) => searchSubjects(cid(req), actor(req), qs(req))));
   r.get('/relatorio', auth, wrap((req) => report(cid(req), actor(req), qs(req))));
   r.get('/relatorio.csv', auth, async (req, res) => {

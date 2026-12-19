@@ -93,6 +93,7 @@ import { governancaRouter } from './governanca.js'; // 099 SAL GOVERNANCE
 import { presenceFor, emitPresenceByCompany } from './core/presenca.js'; // 108 presença separada por empresa
 import { horasUteisRouter } from './horas-uteis.js'; // 108 calendário de horas úteis
 import { marketingBeneficiosRouter } from './marketing-beneficios.js'; // 109: benefício na fatura, origem/cupom no pedido
+import { startRecurring } from './fin-rotinas.js'; // 114: lançamentos recorrentes do Financeiro
 import { startGovAvisos } from './governanca-avisos.js'; // 109: avisos ativos da Governança (desligado por padrão)
 import { emailRouter } from './email.js';
 import { diretoriaRouter } from './diretoria.js';
@@ -1114,6 +1115,7 @@ avisos.startAvisos();
 setInterval(() => runRegua({ deps: { whatsapp: avisos.getSender(), mail: { configured: reguaMailOk, send: reguaSendMail } } }).catch((err) => console.error('Régua de cobrança:', err.message)), 10 * 60 * 1000).unref();
 startJuridicoAlertas(); // resumo diário do Jurídico por e-mail/WhatsApp (desligado até alguém ativar)
 startGedAvisos(); // 106: tarefas de vencimento de documentos (SAL DOCS), só nas empresas que ligarem
+startRecurring(); // 114: lançamentos recorrentes do Financeiro (só os modelos com "gerar sozinho")
 startGovAvisos(); // 109: avisos de obrigações societárias e ações 5W2H vencendo (só nas empresas que ligarem)
 // ---------- aviso de tarefa por WhatsApp para o colaborador (RH, docs/RH.md) — desligado por padrão ----------
 rh.setWhatsappSender({
@@ -1551,6 +1553,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/caixa.js"', `src="/caixa.js?v=${BUILD}"`)
   .replace('src="/cobranca.js"', `src="/cobranca.js?v=${BUILD}"`)
   .replace('src="/fin-gestao.js"', `src="/fin-gestao.js?v=${BUILD}"`)
+  .replace('src="/fin-rotinas.js"', `src="/fin-rotinas.js?v=${BUILD}"`) // 114
   .replace('src="/despesas.js"', `src="/despesas.js?v=${BUILD}"`)
   .replace('src="/manutencao.js"', `src="/manutencao.js?v=${BUILD}"`)
   .replace('src="/sinistros.js"', `src="/sinistros.js?v=${BUILD}"`)

@@ -7,6 +7,7 @@ import { getRequest, assertCheckoutAllowed, checkRoom, sweepExpired, Reservation
 import { brl } from './pricing.js';
 import { estado as gatewayEstado, cobrancaReserva, setReservaHandler } from '../pagamentos/index.js';
 import { GatewayError } from '../pagamentos/erros.js';
+import { publicar, isoS, contatoDe } from '../core/eventos.js';
 
 // ---------------------------------------------------------------------------
 // LION CHECKOUT — arquitetura de adaptadores de pagamento.
@@ -245,15 +246,35 @@ function applyPaymentEvent(providerName, p, ev) {
     // Só o pagamento que confirmou a reserva a cancela (e libera a vaga).
     // Devolver dinheiro que estava em conciliação só fecha essa pendência.
     if (p.status === 'pago' && r.status === 'confirmada') {
-      db.prepare("UPDATE reservation_requests SET status = 'cancelada', updated_at = ? WHERE id = ?").run(now(), r.id);
-      db.prepare(`INSERT INTO reservation_events (request_id, company_id, actor_type, actor_name, action, from_status, to_status, version, justification, at)
-        VALUES (?, ?, 'gateway', ?, 'reembolsado', 'confirmada', 'cancelada', ?, 'Estorno recebido do gateway', ?)`).run(r.id, r.company_id, providerName, p.version, now());
+      // 114: só quem muda de "confirmada" para "cancelada" publica (reserva já cancelada por outra via não repete o evento)
+      const mudou = db.prepare("UPDATE reservation_requests SET status = 'cancelada', updated_at = ? WHERE id = ? AND status = 'confirmada'").run(now(), r.id).changes === 1;
+      if (mudou) {
+        db.prepare(`INSERT INTO reservation_events (request_id, company_id, actor_type, actor_name, action, from_status, to_status, version, justification, at)
+          VALUES (?, ?, 'gateway', ?, 'reembolsado', 'confirmada', 'cancelada', ?, 'Estorno recebido do gateway', ?)`).run(r.id, r.company_id, providerName, p.version, now());
+        publicarCancelamentoPorEstorno(r);
+      }
     }
     result = 'reembolsado';
   }
   audit(p.company_id, { type: 'gateway', id: providerName }, `pagamento.webhook_${result}`, 'payment', p.id, { event: String(ev.eventId || '').slice(0, 80) });
   if (aviso) setImmediate(() => alertFinance(p.company_id, aviso.title, aviso.body));
   return result;
+}
+
+/**
+ * 114: webhooks de saída — `reserva.cancelada` também quando o ESTORNO do gateway cancela a reserva confirmada.
+ * Roda dentro da transação do webhook (se ela for desfeita, a entrega enfileirada some junto; publicar() nunca lança).
+ * Mesmos campos do cancelamento pela equipe (src/lion/reservations.js) + origem 'estorno_gateway'. Sem dado pessoal.
+ */
+function publicarCancelamentoPorEstorno(r) {
+  publicar(r.company_id, 'reserva.cancelada', () => {
+    const c = db.prepare('SELECT * FROM reservation_requests WHERE id = ?').get(r.id);
+    return {
+      dados: { reserva_id: c.id, codigo: c.code, situacao_anterior: 'confirmada', total_centavos: c.total_cents,
+        retirada_em: isoS(c.start_at), devolucao_em: isoS(c.end_at), cancelada_em: isoS(c.updated_at), origem: 'estorno_gateway' },
+      contato: contatoDe(c.customer_name, c.customer_phone),
+    };
+  });
 }
 
 /**

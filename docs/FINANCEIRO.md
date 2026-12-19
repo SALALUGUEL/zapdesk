@@ -15,6 +15,13 @@ O painel do gestor mostra **Clientes: a receber** e **Fornecedores: a pagar**, c
 - **Placa** (opcional): o lançamento entra na rentabilidade daquele carro (docs/RENTABILIDADE.md).
 - **Lembrete automático**: com os Avisos automáticos ligados, o cliente recebe a cobrança no WhatsApp N dias antes do vencimento e, se não houver baixa, depois de vencida (docs/AVISOS.md).
 
+## Baixa parcial e lançamentos recorrentes (114)
+
+- **💵 Parcial** (lista de lançamentos, em aberto): o cliente pagou (ou a SAL pagou) só uma parte. Informe o valor, a data, o vencimento do **saldo** e, se quiser, a conta. A cobrança original fica **paga com o valor recebido** (o valor original fica nas observações) e o saldo vira uma **cobrança nova em aberto** ("Saldo de: …", mesmo CPF/CNPJ, nome, nº, placa e unidade; aparece na Minha conta igual à original e entra na régua e no aging). Com conta, a baixa entra no caixa (movimentação do valor recebido). O saldo também pode receber baixa parcial. Antes, baixa com valor menor fechava a cobrança inteira e a diferença sumia. Não vale para cobrança de fatura (registre na fatura) nem para parcela de acordo (receba inteira ou registre a quebra). Auditoria `financeiro.baixa_parcial`.
+- **🔁 Recorrentes** (aba): contas fixas a pagar e mensalidades a receber (aluguel do pátio, internet, locação mensal para empresa). Cadastre quem, descrição, valor, **dia do vencimento** (31 em mês curto = último dia), mês de início e de fim (opcional). O sistema cria a cobrança **em aberto** de cada mês **sem duplicar**: pelo botão **⚙️ Gerar o mês** (um modelo ou todos) ou **sozinho**, N dias antes do vencimento, nos marcados "gerar sozinho" (de hora em hora; padrão 10 dias). Nada é pago sozinho e o valor **não** é reajustado sozinho (índice e data-base dependem de cada contrato). **Desativar** para as próximas; as já criadas continuam; nada é apagado. Auditoria `financeiro.recorrente_criado/alterado/gerado/gerado_auto`.
+- **🎁 Benefício do Marketing** na cobrança avulsa: veja [MARKETING.md](MARKETING.md#benefício-na-cobrança-avulsa-do-financeiro-114).
+- Código: `src/fin-rotinas.js` (migração `114_fin_rotinas`, tabela `fin_recurring`), `public/fin-rotinas.js`. Testes: `test/fin-pag-mkt-rotinas.test.js`. Restrito às suas unidades: só as dele (fora = 404).
+
 ## Contas, caixa, conciliação e fluxo de caixa
 
 Abas 🏦 Contas e caixa, 🔄 Conciliação, 📈 Fluxo de caixa e 🏷️ Categorias: veja **docs/CAIXA.md**. O **✅ Recebido/Pago** agora pergunta a conta (opcional): com conta, a baixa entra no caixa na mesma hora.
@@ -39,5 +46,5 @@ Lançamentos cancelados ou marcados como "não aparece no site" nunca aparecem.
 
 `financeiro.ver` / `financeiro.editar` / `financeiro.negociar` (acordos, encargos e régua): só pessoas (o Lion nunca).
 
-`/api/financeiro`: `GET /meta`, `/resumo`, `/busca?audience&doc`, `GET|POST /lancamentos`, `PUT /lancamentos/:id`, `POST /lancamentos/:id/avisar`, `GET /lancamentos/:id/arquivo`, `POST /importar`.
+`/api/financeiro`: `GET /meta`, `/resumo`, `/busca?audience&doc`, `GET|POST /lancamentos`, `PUT /lancamentos/:id`, `POST /lancamentos/:id/avisar`, `GET /lancamentos/:id/arquivo`, `POST /importar`; 114: `POST /lancamentos/:id/parcial` (`paid`, `paid_at`, `saldo_due`, `method`, `account_id`), `GET|POST /recorrentes`, `PUT /recorrentes/:id`, `POST /recorrentes/gerar` (`month`, `id`).
 Site: `GET /portal/api/me/finance`, `GET /portal/api/me/finance/:id/file`.

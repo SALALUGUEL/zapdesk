@@ -94,7 +94,7 @@ Os campos de `dados` não trazem dado pessoal. Com "incluir contato" ligado, che
 | `fatura.paga` | Fatura baixada (manual ou confirmação do gateway) | `fatura_id`, `numero`, `emissor_id`, `total_centavos`, `pago_em`, `forma`, `origem` (`manual`/`gateway`) |
 | `cobranca.paga` | Cobrança a receber do Financeiro marcada como paga (inclui a cobrança ligada a uma fatura) | `cobranca_id`, `descricao`, `referencia`, `valor_centavos`, `pago_centavos`, `pago_em`, `forma`, `origem` (módulo que criou) |
 | `veiculo.devolvido` | Fim de uma saída da frota (devolução) | `veiculo_id`, `placa`, `saida_id`, `tipo`, `saida_em`, `devolvido_em`, `km_saida`, `km_devolucao`, `reserva_id`, `contrato_id`, `situacao_carro` |
-| `reserva.cancelada` | Pedido de reserva cancelado pela equipe (109) | `reserva_id`, `codigo`, `situacao_anterior`, `total_centavos`, `retirada_em`, `devolucao_em`, `cancelada_em` |
+| `reserva.cancelada` | Pedido de reserva cancelado pela equipe (109) ou pelo estorno do pagamento no gateway (114) | `reserva_id`, `codigo`, `situacao_anterior`, `total_centavos`, `retirada_em`, `devolucao_em`, `cancelada_em`, `origem` (`equipe`/`estorno_gateway`) |
 | `contrato.aceito` | Cliente aceitou o contrato pelo link ou a equipe marcou como assinado em papel (109) | `contrato_id`, `numero`, `reserva_id`, `codigo_reserva`, `total_centavos`, `forma` (`link`/`papel`), `aceito_em` |
 | `veiculo.retirado` | Saída do carro registrada na Frota: locação, uso interno ou substituto (109; a "reserva de carro" não publica) | `veiculo_id`, `placa`, `saida_id`, `tipo`, `saida_em`, `devolucao_prevista`, `km_saida`, `reserva_id`, `contrato_id` |
 | `multa.registrada` | Multa cadastrada na frota (109) | `multa_id`, `placa`, `veiculo_id`, `ait`, `orgao`, `data_infracao`, `codigo_infracao`, `valor_centavos`, `prazo_indicacao`, `vencimento`, `saida_id`, `cliente_identificado` |
@@ -110,7 +110,7 @@ Eventos de negócio (106): datas com hora em ISO 8601 (UTC) e datas simples em `
 2. No módulo, chame `publicar(companyId, 'modulo.acao', () => ({ dados, contato }))` de `src/core/eventos.js` (sem importar o `webhooks-saida.js`, para não mexer na ordem de carga). Os dados só são montados se algum destino ligado quiser o evento. A função nunca lança erro e não espera a entrega, por isso não atrapalha o fluxo de quem chama. (O atendimento usa `emitEvent` direto, como antes.)
 3. Não coloque em `dados` CPF, documento, valor de cartão, token ou senha. Dado pessoal do cliente vai só em `contato`.
 
-Os quatro eventos da migração 109 (`reserva.cancelada`, `contrato.aceito`, `veiculo.retirado`, `multa.registrada`) seguem as mesmas regras; testes em `test/mkt-crm-gov-eventos.test.js`. Limite conhecido: o cancelamento automático por estorno do gateway (`src/lion/payments.js`) ainda **não** publica `reserva.cancelada`.
+Os quatro eventos da migração 109 (`reserva.cancelada`, `contrato.aceito`, `veiculo.retirado`, `multa.registrada`) seguem as mesmas regras; testes em `test/mkt-crm-gov-eventos.test.js`. Desde a 114, o cancelamento automático por **estorno do gateway** (`src/lion/payments.js`, Asaas ou demo) também publica `reserva.cancelada`, com `origem: "estorno_gateway"`, dentro da transação do webhook e só quando a reserva muda de "confirmada" para "cancelada" — evento repetido do gateway ou reserva já cancelada por outra via não publicam de novo. Testes em `test/fin-pag-mkt-estorno-evento.test.js`.
 
 ## 5. Rotas (`/api/webhooks-saida`, todas com "Webhooks de saída: gerenciar")
 

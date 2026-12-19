@@ -101,7 +101,8 @@
     if (r.origem !== undefined) { // 109: origem do lead (com utm e evidência) e cupons do cliente
       const o = r.origem; const utm = o ? [o.utm_source, o.utm_medium, o.utm_campaign].filter(Boolean).join(' / ') : '';
       cards.push(card('🎯 Origem e cupons', `${o ? `<p style="margin:4px 0">${esc(o.channel_label)}${o.campaign_name ? ` · campanha <b>${esc(o.campaign_name)}</b>` : ''}${o.coupon_code ? ` · cupom <b>${esc(o.coupon_code)}</b>` : ''}${o.detail ? ` · ${esc(o.detail)}` : ''}<br><small class="muted">${esc(o.method_label || '')}${utm ? ` · utm ${esc(utm)}` : ''}${o.evidence ? ` · ${esc(o.evidence)}` : ''}</small></p>` : '<p class="muted">Origem não registrada.</p>'}
-        ${list(r.cupons || [], (c) => `<li>🎟️ <b>${esc(c.coupon_code)}</b> · ${esc(c.status_label)}${c.discount_cents != null ? ` · ${money(c.discount_cents)}` : ''}${c.reservation_code ? ` · pedido ${esc(c.reservation_code)}` : ''} <small class="muted">${dDate(c.created_at)}</small></li>`, 'Nenhum cupom')}`));
+        ${list(r.cupons || [], (c) => `<li>🎟️ <b>${esc(c.coupon_code)}</b> · ${esc(c.status_label)}${c.discount_cents != null ? ` · ${money(c.discount_cents)}` : ''}${c.reservation_code ? ` · pedido ${esc(c.reservation_code)}` : ''} <small class="muted">${dDate(c.created_at)}</small></li>`, 'Nenhum cupom')}
+        <div data-c360-orig-host><button type="button" class="btn small hidden" data-c360-orig>✏️ ${o ? 'Corrigir origem' : 'Marcar origem'}</button></div>`)); // 114
     }
     if (r.multas) cards.push(card('🚨 Multas', list(r.multas, (m) => `<li><b>${esc(m.plate)}</b> · ${brDate(m.infraction_date)} · ${money(m.amount_cents)} · ${esc(m.status_label)} <small class="muted">${esc(m.charge_label)}</small></li>`, 'Nenhuma')));
     if (r.solicitacoes) cards.push(card('🌐 Solicitações do site', list(r.solicitacoes, (s) => `<li><a href="#" data-c360-sol="${s.id}">${esc(s.protocol || s.id)}</a> · ${esc(s.type_label)} · ${esc(s.status_label)} <small class="muted">${dDate(s.created_at)}</small></li>`, 'Nenhuma')));
@@ -111,6 +112,8 @@
     parts.push(card('🕒 Linha do tempo', `<ul class="com-hist c360-tl">${r.timeline.map((e) => `<li><small class="muted">${fmtDT2(e.at)}</small> ${e.icon} ${e.ref?.chat ? `<a href="#" data-c360-chat="${esc(e.ref.chat)}">${esc(e.title)}</a>` : e.ref?.reserva ? `<a href="#" data-c360-res="${e.ref.reserva}">${esc(e.title)}</a>` : e.ref?.email ? `<a href="#" data-c360-email="${e.ref.email}" data-c360-conta="${e.ref.conta}">${esc(e.title)}</a>` : esc(e.title)}</li>`).join('') || '<li class="muted">Nada ainda</li>'}</ul>`));
     box.innerHTML = `<div class="row wrap" style="justify-content:space-between"><b>🔭 Visão 360º</b> <button type="button" class="btn small" id="cdc360Reload">↻ Atualizar</button></div>${parts.join('')}`;
     $('#cdc360Reload', box).onclick = () => load360(id, box);
+    const ob = $('[data-c360-orig]', box); // 114: marcar/corrigir a origem do cliente (public/marketing.js)
+    if (ob && window.mktOriginCanMark) window.mktOriginCanMark().then((ok) => { if (!ok) return; ob.classList.remove('hidden'); ob.onclick = () => window.mktOriginForm(ob.parentElement, { subject_type: 'cliente', subject_id: String(id), tela: 'ficha', onSaved: () => load360(id, box) }); });
     $$('[data-c360-chat]', box).forEach((a) => a.onclick = (e) => { e.preventDefault(); $('#crmDlg').close(); openChat(a.dataset.c360Chat); });
     $$('[data-c360-res]', box).forEach((a) => a.onclick = async (e) => { e.preventDefault(); $('#crmDlg').close(); await openCom({ pane: 'comList' }); openComDetail(a.dataset.c360Res); });
     $$('[data-c360-email]', box).forEach((a) => a.onclick = (e) => { e.preventDefault(); $('#crmDlg').close(); window.openEmailThread?.(a.dataset.c360Email, a.dataset.c360Conta); });
