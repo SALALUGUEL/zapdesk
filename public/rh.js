@@ -27,11 +27,12 @@
   }
   async function loadMeta() {
     rh.meta = await api('/api/rh/meta');
+    window.rhMetaCache = rh.meta; // 089: lido por public/rh-pessoal.js
     $$('#rhDlg .rh-manage-only').forEach((b) => b.classList.toggle('hidden', !rh.meta.can_manage));
     return rh.meta;
   }
   async function open(tab) {
-    try { await loadMeta(); } catch (err) { return alert(err.message); }
+    try { await loadMeta(); } catch (err) { if (window.rhPessoal && await window.rhPessoal.openSelf()) return null; return alert(err.message); } // 089: autoatendimento
     if (!$('#rhDlg').open) $('#rhDlg').showModal();
     go(tab || 'rhCol');
   }
@@ -41,6 +42,7 @@
     if (tab === 'rhDocs') renderDocs();
     if (tab === 'rhFer') renderLeaves();
     if (tab === 'rhPonto') renderPonto();
+    window.rhPessoal?.go(tab); // 089: abas do departamento pessoal (public/rh-pessoal.js)
   }
 
   // ======================================================== resumo
@@ -53,6 +55,7 @@
       + c(s.ferias_aguardando_aprovacao, 'Férias aguardando aprovação', 'rhFer', true)
       + (rh.meta.can_manage && s.banco_horas_a_vencer ? c(s.banco_horas_a_vencer, 'Banco de horas com saldo a vencer (30 dias)', 'rhPonto', true) : '');
     setCounts(s);
+    window.rhPessoal?.cards(target, c); // 089
   }
   function setCounts(s) {
     const d = $('#rhDocCount'); const nd = rh.meta?.can_manage ? s.documentos_vencendo : 0; d.textContent = nd; d.classList.toggle('hidden', !nd);
@@ -108,6 +111,7 @@
       </div>
       <div class="rep-filters">
         <label>Cargo <input name="role_title" maxlength="100" value="${esc(e.role_title || '')}" placeholder="ex.: Motorista" /></label>
+        <label>Cargo da tabela <select name="position_id" data-rh-pos="${e.position_id || ''}"><option value="">—</option></select></label>
         <label>Setor <select name="department_id">${list(m.departments, e.department_id, '—')}</select></label>
         <label>Empresa empregadora <select name="entity_id">${list(m.entities, e.entity_id, '—', (x) => x.fantasia || x.razao)}</select></label>
         <label>Unidade <select name="unit_id">${m.restricted ? list(m.units, e.unit_id, '').replace('<option value=""></option>', '') : list(m.units, e.unit_id, '—')}</select></label>
@@ -135,6 +139,7 @@
       <p class="muted small-note">CPF, PIS, nascimento, salário, dados bancários e observações só aparecem para quem tem "RH: gerenciar". Não registre aqui dados de saúde (CID, diagnóstico).</p>
       <p class="pt-new-actions"><button class="btn primary">Salvar</button> <span class="muted" data-rh-msg></span></p>
     </form>`;
+    window.rhPessoal?.fillPositions($('#rhEmpForm [data-rh-pos]')); // 089
     $('#rhEmpForm').onsubmit = async (ev) => {
       ev.preventDefault();
       const body = Object.fromEntries(new FormData(ev.target));
@@ -201,7 +206,9 @@
         <label style="flex:1">Observação (sem CID/diagnóstico) <input name="note" maxlength="1000" /></label>
         <button class="btn">➕ Registrar</button></form>` : ''}
 
+      <div id="rhDpEmp"></div>
       ${full ? `<h4 class="dash-h">🕑 Histórico</h4><ul class="small-note">${e.history.map((h) => `<li>${brDT(h.at)} · ${esc(h.user_name || '')}: ${esc(h.body)}</li>`).join('')}</ul>` : ''}`;
+    window.rhPessoal?.employee(e, $('#rhDpEmp')); // 089: checklists e itens entregues
   }
   // ---------- férias conforme a lei (079)
   const WDL = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
@@ -629,7 +636,7 @@
       const s = await api('/api/rh/resumo');
       $('#btnRh').classList.remove('hidden');
       setCounts(s);
-    } catch { $('#btnRh').classList.add('hidden'); } // sem permissão: esconde o botão
+    } catch { $('#btnRh').classList.toggle('hidden', !(window.rhPessoal && await window.rhPessoal.hasSelf())); } // sem permissão: esconde o botão (089: aparece para quem tem cadastro ligado — Minha área)
   }
   $('#btnRh').onclick = () => open();
   $('#rhTabs').addEventListener('click', (ev) => { const b = ev.target.closest('[data-rhpane]'); if (b) go(b.dataset.rhpane); });

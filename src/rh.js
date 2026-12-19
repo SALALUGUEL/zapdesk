@@ -395,6 +395,16 @@ function cleanEmployee(cid, b, cur = {}) {
   if (b.daily_hours !== undefined) v.daily_minutes = hoursIn(b.daily_hours, 'Jornada diária', 12 * 60);
   if (b.weekly_hours !== undefined) v.weekly_minutes = hoursIn(b.weekly_hours, 'Jornada semanal', 60 * 60);
   if (b.work_days !== undefined) v.work_days = workDaysIn(b.work_days);
+  // 089: cargo da tabela de cargos e salários (src/rh-pessoal.js); sem cargo digitado, usa o nome do cargo da tabela
+  if (b.position_id !== undefined) {
+    if (b.position_id === '' || b.position_id == null) v.position_id = null;
+    else {
+      const p = db.prepare('SELECT id, title FROM hr_positions WHERE id = ? AND company_id = ? AND active = 1').get(Number(b.position_id), cid);
+      if (!p) throw fail('REFERENCIA_INVALIDA', 'Cargo não encontrado na tabela de cargos');
+      v.position_id = p.id;
+      if (!txt(b.role_title, 100)) v.role_title = p.title;
+    }
+  }
   // 079: término previsto do contrato (estágio: o do TCE — recesso proporcional, Lei 11.788 art. 13 §2º)
   if (b.contract_end_date !== undefined) v.contract_end_date = dateOr(b.contract_end_date, 'Término previsto do contrato');
   if (v.cpf && db.prepare('SELECT 1 FROM hr_employees WHERE company_id = ? AND cpf = ? AND id <> ?').get(cid, v.cpf, cur.id || 0)) throw fail('CPF_REPETIDO', 'Já existe um colaborador com este CPF (se foi readmitido, reative o cadastro)', 409);
@@ -451,7 +461,7 @@ export function updateEmployee(cid, actor, id, b = {}) {
   const changed = Object.keys(v).filter((k) => cur[k] !== v[k] && !(cur[k] == null && v[k] == null));
   if (changed.length) {
     db.prepare(`UPDATE hr_employees SET ${changed.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...changed.map((k) => v[k]), now(), cur.id);
-    const label = { salary_cents: 'salário', bank_enc: 'dados bancários', cpf: 'CPF', pis: 'PIS', birth_date: 'nascimento', role_title: 'cargo', department_id: 'setor', entity_id: 'empresa', unit_id: 'unidade', bond: 'vínculo', admission_date: 'admissão', phone: 'WhatsApp', email: 'e-mail', user_id: 'usuário do sistema', notify_tasks: 'aviso de tarefas', notes: 'observações', name: 'nome', registration: 'matrícula', daily_minutes: 'jornada diária', weekly_minutes: 'jornada semanal', work_days: 'dias de trabalho', contract_end_date: 'término previsto do contrato' };
+    const label = { salary_cents: 'salário', bank_enc: 'dados bancários', cpf: 'CPF', pis: 'PIS', birth_date: 'nascimento', role_title: 'cargo', department_id: 'setor', entity_id: 'empresa', unit_id: 'unidade', bond: 'vínculo', admission_date: 'admissão', phone: 'WhatsApp', email: 'e-mail', user_id: 'usuário do sistema', notify_tasks: 'aviso de tarefas', notes: 'observações', name: 'nome', registration: 'matrícula', daily_minutes: 'jornada diária', weekly_minutes: 'jornada semanal', work_days: 'dias de trabalho', contract_end_date: 'término previsto do contrato', position_id: 'cargo (tabela)' };
     log(cur.id, u.id, `Alterado: ${changed.map((k) => label[k] || k).join(', ')}`);
     audit(cid, who(u), 'rh.colaborador_editado', 'hr_employee', cur.id, { campos: changed });
   }
@@ -1760,3 +1770,7 @@ export function rhRouter({ auth }) {
   r.put('/avisos-tarefas', auth, wrap((req) => saveNoticeSettings(cid(req), actor(req), b(req))));
   return r;
 }
+
+// 089: utilitários usados pelo departamento pessoal (src/rh-pessoal.js: checklists de admissão/desligamento, itens
+// entregues, solicitações do colaborador, cargos e salários e exportação para a contabilidade).
+export const _rh = { human, viewer, manager, empRow, sc, fail, txt, longTxt, dateOr, truthy, log, storeFile, readStored, who, isAdmin, brDate, now, range, monthOk, monthEnd, bankSummaryOf, MAX_FILE };

@@ -10,6 +10,8 @@ Nada é apagado:
 - férias e afastamentos lançados por engano são **cancelados**, com motivo;
 - quando um documento recebe um arquivo novo, o anterior continua no disco.
 
+Departamento pessoal (089): checklists de admissão/desligamento, itens entregues, solicitações do colaborador, cargos e salários e exportação dos eventos do mês para a contabilidade — seção [Departamento pessoal](#departamento-pessoal-migração-089--sal-people).
+
 **Folha de pagamento não faz parte desta missão.** Fica para uma fase posterior: cálculo de salário, INSS, IRRF, FGTS, eSocial e holerite.
 
 ## Permissões
@@ -252,6 +254,40 @@ O cartão só aparece depois do primeiro colaborador cadastrado.
 ## Unidade (funcionário restrito às suas unidades)
 - A unidade é a do **colaborador** (campo que já existia). O funcionário marcado em Empresas como **"só as suas unidades"** vê só os colaboradores das unidades dele (colaborador sem unidade não aparece) e, com eles, documentos, férias, afastamentos, aprovações, ponto do mês, documentos vencendo, alertas de férias, o resumo, o espelho de ponto e o banco de horas (075). No cadastro ele só escolhe as unidades dele (com uma só, ela vem marcada); de fora responde 404 / 403 `FORA_DA_UNIDADE`. A importação do ponto, o histórico de importações e as regras de jornada da empresa ficam só para quem não é restrito (o arquivo e as regras valem para todos). Os cartões do Painel do gestor também contam só as unidades dele. Detalhes em [EMPRESAS.md](EMPRESAS.md).
 
+## Departamento pessoal (migração 089 — SAL PEOPLE)
+
+Código: `src/rh-pessoal.js` (migração `089_rh_pessoal`). Tela: `public/rh-pessoal.js` (abas novas no mesmo diálogo do RH e blocos novos na ficha do colaborador). Testes: `test/people-pessoal.test.js`. Nada é apagado: item, solicitação e modelo trocado ficam no histórico.
+
+### 📋 Checklists de admissão e de desligamento
+- Cada empresa tem um **modelo** por tipo (aba **📋 Admissão e desligamento**, um item por linha). Começa com **sugestões de processo** (documentos recebidos, contrato, ASO, CNH, dados bancários, envio à contabilidade, usuário do ZapDesk, uniforme/EPI, integração, trilha de treinamento; no desligamento: devolução de itens, acesso revogado, outros acessos, ASO demissional, envio à contabilidade, entrevista). **Não são exigência legal**: ajuste ao processo da empresa. Trocar o modelo vale para os próximos checklists.
+- Na ficha do colaborador, quem gerencia o RH **inicia** o checklist e marca cada item como **feito** ou **não se aplica** (com motivo); fica quem marcou e quando. Item pode ser reaberto.
+- Dois itens do desligamento são **conferidos pelo sistema**: *devolução* só fecha sem itens pendentes de devolução; *acesso ao ZapDesk revogado* só fecha com o usuário ligado desativado.
+- **🔒 Revogar acesso** (só o **administrador**, pessoa): desativa o usuário ligado ao colaborador, encerra as sessões abertas e fecha o item. Colaborador ativo sem checklist de desligamento pede confirmação. Ninguém revoga o próprio acesso. Fica na auditoria (`rh.acesso_revogado`).
+
+### 🎒 Itens entregues (EPI, uniforme, chaves, equipamentos, crachá)
+- Entrega com tipo, descrição, quantidade, tamanho, **nº do CA** (EPI), data e **ficha/termo assinado** (PDF/imagem, cifrado). "Devolve no desligamento" vem marcado (desmarque para o que fica com o colaborador, como uniforme de uso pessoal).
+- **Devolução** com data e estado; lançamento errado é **cancelado** com motivo. O painel avisa itens ainda com colaboradores desligados.
+
+### 📨 Solicitações do colaborador (autoatendimento)
+- Quem tem **usuário ligado a um colaborador ativo** vê a aba **🙋 Minha área**, mesmo **sem nenhuma permissão de RH** (o botão 👥 RH aparece só com essa aba). Pede **atestado** (início, dias e anexo obrigatório — sem CID), **declaração**, **ajuste de ponto** (dia, marcações corretas e motivo) ou **outro assunto**; acompanha a resposta, baixa a declaração e pode cancelar enquanto aguarda. Também vê os itens que estão com ele.
+- O RH (`rh.gerenciar`) decide na aba **📨 Solicitações**: aprovar **atestado** lança o afastamento "Atestado médico" com o mesmo anexo; aprovar **ajuste de ponto** troca as marcações do dia (as anteriores ficam guardadas na solicitação e no histórico); **declaração** é atendida com resposta e arquivo opcional; recusar exige motivo (o colaborador vê). **Ninguém decide a própria solicitação.** O RH também registra uma solicitação em nome do colaborador.
+- O texto e o anexo de atestado só aparecem para o próprio colaborador e para quem gerencia o RH.
+
+### 🏷️ Cargos e salários
+- Tabela de cargos da empresa: nome, **CBO** (6 dígitos), setor, descrição/atribuições e **faixa salarial mínima/máxima informada pela empresa** (o sistema não sugere valores; use o piso da convenção coletiva e a política interna). Cargo desativado sai da escolha, mas fica guardado.
+- No cadastro do colaborador, **Cargo da tabela** liga o colaborador ao cargo (sem cargo digitado, usa o nome do cargo). Quem gerencia o RH vê quem está **abaixo ou acima da faixa** e quem está sem salário; `rh.ver` vê só nome, CBO, setor e quantos colaboradores.
+
+### 📤 Exportação para a contabilidade
+- Aba **📤 Contabilidade**: escolha o mês (e, se quiser, a empresa empregadora), confira na tela e **baixe o CSV** (separado por `;`, UTF-8 com BOM, abre no Excel). Uma linha por colaborador ativo no mês: CNPJ, empresa, matrícula, nome, CPF, PIS, cargo, CBO, vínculo, admissão, desligamento, faltas não justificadas e justificadas, atestado, afastamento, licença, férias no mês, férias que começam no mês, abono pecuniário, horas extras (dia útil e domingo/feriado), noturnas, atrasos, faltas pelo ponto, saldo do banco de horas (se ligado) e observações (sem jornada, marcação ímpar, dias sem ponto, admitido/desligado no mês).
+- **Não é a folha de pagamento**: não calcula salário, INSS, IRRF, FGTS nem eSocial; os percentuais de horas extras e o adicional noturno ficam com a contabilidade. Texto que começa com `=`, `+`, `-` ou `@` ganha apóstrofo (evita fórmula no Excel). Cada exportação fica registrada (quem, quando, mês, linhas e hash do arquivo) e na auditoria (`rh.exportacao_contabil`).
+
+### Permissões e escopo
+- Tudo usa as permissões que já existiam: `rh.ver` vê checklists e a tabela de cargos (sem faixa); `rh.gerenciar` faz o resto; revogar acesso é só do administrador. Todas são `HUMAN_ONLY`: o **Lion nunca** executa nada disto.
+- Restrito às suas unidades: só vê checklists, itens, solicitações e linhas da exportação dos colaboradores das suas unidades. Outra empresa: 404.
+
+### Ainda não tem (lacunas)
+Avaliação de desempenho periódica, escalas de trabalho por unidade, exames ocupacionais com tipo (admissional/periódico/demissional) e periodicidade pelo PCMSO (hoje o ASO é documento com validade e alerta), férias coletivas, folha de pagamento e eSocial (com a contabilidade), ponto certificado REP/AFD.
+
 ## Rotas (`/api/rh`)
 
 - `GET /meta` e `GET /resumo`
@@ -286,3 +322,13 @@ O cartão só aparece depois do primeiro colaborador cadastrado.
   - `POST /banco-horas/:id/lancamentos` (`{ kind: folga|ajuste, direction: credito|debito, date, hours, reason }`)
   - `POST /banco-horas/lancamentos/:entryId/cancelar` (`{ reason }`)
 - Aviso de tarefa por WhatsApp: `GET /avisos-tarefas` e `PUT /avisos-tarefas`
+- Departamento pessoal (089, `src/rh-pessoal.js`):
+  - `GET /pessoal/resumo`
+  - `GET /checklists/modelos`, `PUT /checklists/modelos/:kind` (`{ items: [{ label, item_key }] }`), `GET /checklists/abertos`
+  - `GET /colaboradores/:id/checklists`, `POST /colaboradores/:id/checklists/:kind` (admissao | desligamento), `POST /checklists/itens/:itemId` (`{ status: feito|nao_se_aplica|pendente, note }`)
+  - `POST /colaboradores/:id/revogar-acesso` (administrador)
+  - `GET /colaboradores/:id/itens`, `POST /colaboradores/:id/itens` (multipart), `POST /itens/:itemId/devolver`, `POST /itens/:itemId/cancelar`, `GET /itens/:itemId/arquivo`
+  - `GET /eu`, `POST /eu/solicitacoes` (multipart), `POST /eu/solicitacoes/:id/cancelar`
+  - `GET /solicitacoes?status=&kind=`, `POST /colaboradores/:id/solicitacoes` (multipart), `POST /solicitacoes/:id/aprovar` (multipart: `reply`, `file` da declaração), `POST /solicitacoes/:id/recusar` (`{ reply }`), `GET /solicitacoes/:id/arquivo?qual=resposta`
+  - `GET /cargos`, `POST /cargos`, `PUT /cargos/:id`
+  - `GET /contabilidade/eventos?mes=AAAA-MM&entity_id=`, `GET /contabilidade/eventos.csv?mes=&entity_id=`, `GET /contabilidade/exportacoes`
