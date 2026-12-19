@@ -28,7 +28,42 @@
   const visivel = (el) => !el.classList.contains('hidden') && getComputedStyle(el).display !== 'none';
   const contador = (el) => { const c = el.querySelector('.rc'); const n = c && !c.classList.contains('hidden') ? c.textContent.trim() : ''; return n && n !== '0' ? n : ''; };
 
-  // ------------------------------------------------------------ centro: cartões dos módulos
+  // ------------------------------------------------------------ cartões dos módulos (centro no computador; tela cheia no celular)
+  // No celular os botões do rail têm .desk-only (escondidos pelo CSS), então ali só contam .hidden e .admin-only.
+  const visivelMob = (el) => !el.classList.contains('hidden') && !(el.classList.contains('admin-only') && !document.body.classList.contains('is-admin'));
+  const atalhos = []; // { orig, tile, card, mob }
+  const cards = [];
+  function montarGrade(grade, mob, aoAbrir) {
+    for (const m of MODULOS) {
+      const card = document.createElement('section');
+      card.className = 'mod-card';
+      card.dataset.mod = m.id;
+      card.innerHTML = `<header><span class="mod-ic">${m.icone}</span><div><h2>${esc(m.nome)}</h2><small>${esc(m.desc)}</small></div></header><div class="mod-itens"></div>`;
+      const lista = $('.mod-itens', card);
+      for (const sel of m.itens) {
+        const orig = $(sel, rail);
+        if (!orig) continue;
+        const tile = document.createElement('button');
+        tile.type = 'button';
+        tile.className = 'mod-item';
+        tile.innerHTML = `<span class="mi-ic">${esc(textoDe(orig, '.ri'))}</span><span class="mi-tx"><b>${esc(textoDe(orig, '.rl'))}</b><small>${esc(descricao(orig))}</small></span><span class="mi-n hidden"></span>`;
+        tile.addEventListener('click', () => { aoAbrir?.(); orig.click(); });
+        lista.appendChild(tile);
+        atalhos.push({ orig, tile, card, mob });
+      }
+      if (m.id === 'atendimento') { // e-mails não lidos (contador .rc do #btnEmail) também no cabeçalho do cartão
+        const em = document.createElement('button');
+        em.type = 'button';
+        em.className = 'mod-email hidden';
+        em.style.cssText = 'margin-left:auto;border:0;border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:600;cursor:pointer;background:#e8f0fe;color:#1a56db';
+        em.addEventListener('click', () => { aoAbrir?.(); $('#btnEmail', rail)?.click(); });
+        $('header', card).appendChild(em);
+      }
+      grade.appendChild(card);
+      cards.push(card);
+    }
+  }
+
   host.textContent = '';
   host.classList.add('mod-host');
   const painel = document.createElement('div');
@@ -36,35 +71,37 @@
   painel.innerHTML = '<div class="mod-topo"><h1>Módulos</h1><p class="muted">Escolha o que quer abrir. As conversas ficam na lista à esquerda.</p></div><div class="mod-grade"></div>';
   host.appendChild(painel);
   const grade = $('.mod-grade', painel);
-  const atalhos = []; // { orig, tile, card }
-  const cards = [];
-  for (const m of MODULOS) {
-    const card = document.createElement('section');
-    card.className = 'mod-card';
-    card.dataset.mod = m.id;
-    card.innerHTML = `<header><span class="mod-ic">${m.icone}</span><div><h2>${esc(m.nome)}</h2><small>${esc(m.desc)}</small></div></header><div class="mod-itens"></div>`;
-    const lista = $('.mod-itens', card);
-    for (const sel of m.itens) {
-      const orig = $(sel, rail);
-      if (!orig) continue;
-      const tile = document.createElement('button');
-      tile.type = 'button';
-      tile.className = 'mod-item';
-      tile.innerHTML = `<span class="mi-ic">${esc(textoDe(orig, '.ri'))}</span><span class="mi-tx"><b>${esc(textoDe(orig, '.rl'))}</b><small>${esc(descricao(orig))}</small></span><span class="mi-n hidden"></span>`;
-      tile.addEventListener('click', () => orig.click());
-      lista.appendChild(tile);
-      atalhos.push({ orig, tile, card });
+  montarGrade(grade, false);
+
+  // Celular: o botão "Mais" da barra de baixo abre os módulos em tela cheia, com as opções antigas no fim.
+  const modDlg = document.createElement('dialog');
+  modDlg.id = 'modDlg';
+  modDlg.className = 'dlg mod-dlg';
+  modDlg.innerHTML = '<header class="dlg-head"><strong>☰ Módulos</strong><button class="icon" type="button" data-close>✕</button></header><div class="mod-dlg-body"><div class="mod-grade"></div><section class="mod-card mod-opcoes"><header><span class="mod-ic">⚙️</span><div><h2>Opções</h2><small>conversas fechadas, notificações, aparência, ajustes e sair</small></div></header><div class="mod-itens"></div></section></div>';
+  document.body.appendChild(modDlg);
+  const fecharMod = () => { if (modDlg.open) modDlg.close(); };
+  modDlg.querySelector('[data-close]').addEventListener('click', fecharMod);
+  montarGrade($('.mod-grade', modDlg), true, fecharMod);
+  const opcoes = $('.mod-opcoes .mod-itens', modDlg);
+  const moreDlg = $('#moreDlg');
+  const opcaoAtalhos = [];
+  if (moreDlg) {
+    for (const orig of moreDlg.querySelectorAll('[data-more]')) {
+      if (['crm', 'portal', 'frota', 'diretoria', 'broadcast'].includes(orig.dataset.more)) continue; // já estão nos cartões
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mod-item';
+      b.innerHTML = `<span class="mi-tx"><b>${esc(orig.textContent.trim())}</b></span>`;
+      b.addEventListener('click', () => { fecharMod(); orig.click(); }); // o clique sobe até o #moreDlg, que executa a ação
+      opcoes.appendChild(b);
+      opcaoAtalhos.push({ orig, b });
     }
-    if (m.id === 'atendimento') { // e-mails não lidos (contador .rc do #btnEmail) também no cabeçalho do cartão
-      const em = document.createElement('button');
-      em.type = 'button';
-      em.className = 'mod-email hidden';
-      em.style.cssText = 'margin-left:auto;border:0;border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:600;cursor:pointer;background:#e8f0fe;color:#1a56db';
-      em.addEventListener('click', () => $('#btnEmail', rail)?.click());
-      $('header', card).appendChild(em);
-    }
-    grade.appendChild(card);
-    cards.push(card);
+  }
+  const btnMore = $('#btnMore');
+  if (btnMore) {
+    btnMore.querySelector('.rl') && (btnMore.querySelector('.rl').textContent = 'Módulos');
+    btnMore.title = 'Módulos e opções';
+    btnMore.onclick = () => { atualizar(); modDlg.showModal(); modDlg.scrollTop = 0; };
   }
 
   // ------------------------------------------------------------ lateral: filtros do chat em cima da lista
@@ -121,19 +158,20 @@
   function atualizar() {
     agendado = false;
     for (const a of atalhos) {
-      a.tile.classList.toggle('hidden', !visivel(a.orig));
+      a.tile.classList.toggle('hidden', !(a.mob ? visivelMob(a.orig) : visivel(a.orig)));
       const n = contador(a.orig);
       const el = $('.mi-n', a.tile);
       el.textContent = n;
       el.classList.toggle('hidden', !n);
     }
     const emBtn = $('#btnEmail', rail);
-    const emTag = $('.mod-email', grade);
-    if (emBtn && emTag) {
-      const n = visivel(emBtn) ? contador(emBtn) : '';
+    for (const emTag of document.querySelectorAll('.mod-email')) {
+      if (!emBtn) break;
+      const n = visivelMob(emBtn) ? contador(emBtn) : '';
       emTag.textContent = n ? `📧 ${n} e-mail${n === '1' ? '' : 's'} não lido${n === '1' ? '' : 's'}` : '';
       emTag.classList.toggle('hidden', !n);
     }
+    for (const o of opcaoAtalhos) o.b.classList.toggle('hidden', o.orig.classList.contains('hidden') || (o.orig.classList.contains('admin-only') && !document.body.classList.contains('is-admin')));
     for (const c of cards) c.classList.toggle('hidden', ![...c.querySelectorAll('.mod-item')].some((t) => !t.classList.contains('hidden')));
     for (const f of filtroAtalhos) {
       f.b.classList.toggle('hidden', !visivel(f.orig));
