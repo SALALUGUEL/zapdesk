@@ -556,4 +556,6 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Marketplace/Franquias | Esconder na tela do licenciado os módulos fora do plano (opção global; desligada = nada muda) | ✅ | 127 public/menu-modulos.js PLANO_BTN, meu-plano.esconder_modulos; Playwright |
 | Marketplace/Franquias | Limite do plano na migração, na reativação de usuário e linha a linha na planilha da frota | ✅ | 127 test/lic-limites-lote.test.js |
 | Financeiro | Busca automática do índice (IBGE/FGV) | ⛔ | de propósito: o % é informado por pessoa |
-| Marketplace/Franquias | Esconder abas internas fora do plano (Manutenção/Sinistros/Logística na Frota, Contratos no Comercial) | ⬜ | servidor já recusa (MODULO_FORA_DO_PLANO) |
+| Marketplace/Franquias | Abas internas fora do plano escondidas (Frota: OS/Sinistros/Combustível/Entregas; Comercial: Contratos/Precificação; Financeiro: abas do Caixa) | ✅ | 128 public/menu-modulos.js ABAS_PLANO; test/lic-abas-plano.test.js |
+| Multiempresa | Atalhos do atendimento (Equipe, Nova, Disparos; no celular fechadas/web/nova/robô) escondidos quando a empresa ativa está sem atendimento | ✅ | 128 SO_ATD/SO_ATD_MAIS |
+| Multiempresa | Tela "sem atendimento" aplicada mesmo quando /api/me volta antes do empresa-ativa.js, sem apagar os cartões | ✅ | 128 public/empresa-ativa.js |
