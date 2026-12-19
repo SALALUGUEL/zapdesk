@@ -41,8 +41,8 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | Atendimento + Jurídico + RH (rodada 3) | 112 | concluída e integrada (19/12): horário e mensagem fora do horário por canal, etiquetas por equipe, notificação jurídica por WhatsApp com PDF e comprovante, ASO de mudança de função |
 | SAL BI + ACCOUNTING (rodada 3) | 113 | concluída e integrada (19/12): faturamento/clientes/inadimplência por unidade, depreciação por unidade, anexo XLSX/PDF no WhatsApp agendado |
 | Financeiro + Pagamentos + Marketing (rodada 3) | 114 | concluída e integrada (19/12): reserva.cancelada no estorno do gateway, benefício na cobrança avulsa, marcar origem no pedido/ficha, baixa parcial com saldo, lançamentos recorrentes |
-| Sobras operacionais (rodada 3) | 115 | em execução: temporada em prorrogação/troca, lote na tela de recebimento, etiqueta no cartão, provisões por unidade, SLA por faixa de valor |
-| SAL SECURITY (rodada 3) | 116 | em execução: credenciais antigas no cofre, auditoria de segurança das rotas 100–114 |
+| Sobras operacionais (rodada 3) | 115 | concluída e integrada (19/12): temporada em prorrogação/devolução/troca (desligada), lote/série no recebimento, etiqueta de outra equipe escondida no cartão, provisões e encerramento por unidade, SLA por faixa de valor |
+| SAL SECURITY (rodada 3) | 116 | concluída e integrada (19/12): chave do Claude, senha do SMTP e canal oficial no cofre (com leitura de reserva), auditoria 100–113 com 3 correções (LION FLOW no portão, notificação jurídica só pela principal, relatório do BI fora do histórico) |
 | QA visual celular e computador | 117 | em execução: todas as telas e abas no celular e no computador, cores da marca, modo escuro |
 | Migração de dados M25 — importador genérico | 118 | em execução: lotes por planilha, mapeamento de colunas, simulação obrigatória, importar/desfazer lote, continuação da numeração, conferência lado a lado |
 | Comercial + Financeiro + Portais (rodada 4) | 119 | em execução: pagamento online → recebido no Financeiro, pesquisa por canal, portal do proprietário, royalties |

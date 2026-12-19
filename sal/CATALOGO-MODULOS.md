@@ -275,7 +275,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Central de integrações | Integrações futuras (M24) no catálogo como "bloqueada — aguardando P-xx", sem simular conexão (gateway P-05, rastreamento P-06, Clicksign P-07, WhatsApp oficial P-09, e-mail P-10, NFS-e P-11, SENATRAN/DETRAN P-12, plataformas de reserva) | ✅ | CATALOG (future); test/integracoes.test.js (todas bloqueadas, credencial guardada não "liga" nada) |
 | Central de integrações | Permissão só humana (integracoes.gerenciar, HUMAN_ONLY; administrador por padrão), isolamento por empresa e Lion sem acesso ao cofre | ✅ | src/core/permissions.js; test/integracoes.test.js |
 | Central de integrações | Cartão no Painel: integrações com erro nas últimas 24 h | ✅ | companySummary (src/integracoes.js), src/lion/dashboard.js (integracoes); test/integracoes.test.js |
-| Central de integrações | Credenciais das integrações antigas (chave do Claude, senha do SMTP, canal oficial) no mesmo cofre | ⬜ | continuam nas telas e no armazenamento de sempre (já cifradas, exceto a chave do Claude, guardada nos ajustes); a central só mostra se estão configuradas e onde |
+| Central de integrações | Credenciais das integrações antigas (chave do Claude, senha do SMTP, canal oficial) no mesmo cofre | ✅ | 116 (src/core/cofre-instalacao.js) |
 | Central de integrações | Botão "testar conexão agora" por integração | ✅ | src/integracoes-testar.js: só leitura (WhatsApp, Dropbox, SMTP verify, Asaas saldo), 10 s de prazo, 1 teste/30 s, auditado; test/integracoes-testar.test.js |
 | SAL DOCS | Documentos criptografados com aprovação e Dropbox | ✅ | LION DOCS + pastas do Dropbox |
 | SAL CONNECT | Hub de mensagens (WhatsApp, site, e-mail) | ✅ | WhatsApp, chat do site e e-mail (caixas pessoais e compartilhadas, migração 084), e-mails na ficha do CRM e na linha do tempo 360; test/email-compartilhada.test.js |
@@ -458,7 +458,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Governança | Calendário de obrigações societárias | ✅ | gov_obligations |
 | Governança | Canal de ética interno (anônimo, cifrado, protocolo + chave, impedidos) | ✅ | src/etica.js (099); test/governanca-etica.test.js |
 | Governança | Políticas internas com versão e ciência | ✅ | POPs versionados (src/qualidade.js) |
-| Governança | SLA em horas úteis e por faixa de valor | 🟡 | 108: horas úteis (opção); faixa de valor não |
+| Governança | SLA em horas úteis e por faixa de valor | ✅ | 108 horas úteis; 115 faixas por valor |
 | Governança | Avisos ativos de obrigações e ações vencendo | ✅ | 109 (src/governanca-avisos.js, desligado por padrão) |
 | Governança | Canal de ética público (sem login) | ⛔ | decisão do dono |
 | Governança | Assinatura ICP-Brasil da ata | ⛔ | certificado/fornecedor |
@@ -469,7 +469,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Comercial | Unidade do pedido/contrato | ✅ | 102_rent_unidade |
 | Precificação | Tarifa semanal/mensal na cotação (opção desligada) | 🟡 | periodTier; ligar é decisão do dono |
 | Comercial | Aprovação contando carros da Frota/unidade | ⛔ | decisão do dono |
-| Comercial | Temporadas aplicadas na cotação | 🟡 | 110: opção desligada; falta em prorrogação/troca |
+| Comercial | Temporadas aplicadas na cotação | ✅ | 110 cotação; 115 prorrogação/devolução/troca (opção desligada) |
 | Contabilidade | Acordos de cobrança sem receita em dobro (corrige contagem dupla) | ✅ | src/contabilidade.js (097); test/accounting-tax-contabil.test.js |
 | Contabilidade | Depreciação até a data da venda + taxa anual | ✅ | vehicleQuota |
 | Contabilidade | Baixa do carro vendido com ganho/perda de capital | ✅ | acc_vehicle_disposals (097) |
@@ -502,9 +502,9 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Marketing | Benefício na cobrança avulsa do Financeiro (sem fatura) | ✅ | 114 (botão 🎁 no Financeiro) |
 
 | Multiempresa | WhatsApp próprio por empresa (company_id nas conversas) | ⬜ | decisão do dono (número por licenciado) |
-| Atendimento | Etiqueta de outra equipe escondida também no cartão da conversa | ⬜ | — |
-| Estoque | Lote/série na tela de recebimento do pedido | 🟡 | só API; entrada avulsa tem tela |
-| Contabilidade | Provisões e encerramento por unidade | ⬜ | — |
+| Atendimento | Etiqueta de outra equipe escondida também no cartão da conversa | ✅ | 115 (cartaoPara) |
+| Estoque | Lote/série na tela de recebimento do pedido | ✅ | 115 (public/compras.js) |
+| Contabilidade | Provisões e encerramento por unidade | ✅ | 115_contabil_unidade |
 - **Estoque/Contábil/Precificação r2 (110), multiempresa r2 (111), atendimento/jurídico/RH r3 (112), BI/contábil r3 (113)** — integradas em 19/12; detalhes em sal/PAINEL-FRENTES.md.
 
 | Marketing | Marcar a origem direto no pedido e na ficha | ✅ | 114: ✏️ no cartão #cdMkt e na ficha 360º, audit antes→depois |
@@ -513,3 +513,6 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Financeiro | Reajuste automático de recorrente/contrato por índice | ⬜ | índice e data-base por contrato (decisão do dono) |
 | Financeiro | Pagamento online de reserva lançado como recebido no Financeiro | ⬜ | hoje só na Minha conta |
 | Pagamentos | Estorno iniciado pelo sistema (devolver pelo Asaas) | ⛔ | P-05 (chave do Asaas) |
+
+| Locações | Temporada nas diárias extras por atraso (fechamento) | ⬜ | — |
+| SAL Security | Envios por WhatsApp de outras empresas (financeiro, vistoria, avisos de governança/GED) pelo número da principal | ⛔ | decisão do dono (P-49) |
