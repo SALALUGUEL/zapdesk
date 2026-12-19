@@ -454,6 +454,11 @@ function contractOf(cid, number) {
   return k;
 }
 
+// 109: benefício aprovado (cupom ou indicação, Marketing) lançado como desconto na emissão, por escolha de quem emite.
+// src/marketing-beneficios.js se registra aqui (prepare/link/release); sem ele, a fatura recusa "beneficio".
+let benefitHook = null;
+export function setBenefitHook(h) { benefitHook = h && typeof h.prepare === 'function' ? h : null; }
+
 /** Emite a fatura: numera no CNPJ, calcula os totais, congela o documento e (opcional) cria a cobrança no Financeiro. */
 export function issueInvoice(cid, actor, b = {}) {
   const u = issuer(actor);
@@ -468,7 +473,14 @@ export function issueInvoice(cid, actor, b = {}) {
   const phone = opt(b.customer_phone, 40);
   const items = cleanItems(b.items);
   const subtotal = items.reduce((s, it) => s + it.total_cents, 0);
-  const discount = money(b.discount, 'Desconto') || 0;
+  const manualDiscount = money(b.discount, 'Desconto') || 0;
+  if (manualDiscount > subtotal) throw new ValidationError('DESCONTO', 'O desconto não pode passar do subtotal');
+  let benefit = null; // 109: benefício aprovado escolhido por quem emite (soma ao desconto)
+  if (b.beneficio) {
+    if (!benefitHook) throw new ValidationError('BENEFICIO', 'Lançamento de benefício indisponível');
+    benefit = benefitHook.prepare(cid, actor, { ref: String(b.beneficio), customerId: found?.customer_id || null, doc, subtotal, discount: manualDiscount });
+  }
+  const discount = manualDiscount + (benefit?.discount_cents || 0);
   if (discount > subtotal) throw new ValidationError('DESCONTO', 'O desconto não pode passar do subtotal');
   const total = subtotal - discount;
   if (total <= 0) throw new ValidationError('VALOR', 'O total da fatura precisa ser maior que zero');
@@ -486,7 +498,7 @@ export function issueInvoice(cid, actor, b = {}) {
     reservationId = r.id;
   }
   const notes = longTxt(b.notes, 2000);
-  const internal = longTxt(b.internal_notes, 2000);
+  const internal = longTxt([longTxt(b.internal_notes, 1800), benefit ? `Benefício lançado: ${benefit.label}` : null].filter(Boolean).join('\n'), 2000);
   const withFin = b.create_fin === undefined ? true : truthy(b.create_fin);
   // unidade (072): a escolhida; sem ela, a do carro da placa. Restrito: só as suas (com uma só, ela é usada).
   const unit = recordUnitFor(cid, actor, b.unit_id, { creating: true, inherit: plate ? unitOfPlate(cid, plate) : null, label: 'a fatura' });
@@ -510,6 +522,7 @@ export function issueInvoice(cid, actor, b = {}) {
     const ins = db.prepare('INSERT INTO invoice_items (invoice_id, position, description, qty_milli, unit_cents, total_cents) VALUES (?, ?, ?, ?, ?, ?)');
     for (const it of items) ins.run(nid, it.position, it.description, it.qty_milli, it.unit_cents, it.total_cents);
     setUnit('invoices', nid, unit);
+    if (benefit) benefitHook.link(cid, actor, benefit, nid, number); // 109: vincula (sem duplicar: falhou, desfaz a emissão)
     if (withFin) {
       const fin = createEntry(cid, actor, {
         audience: 'cliente', doc, name: customerName, description: `Fatura nº ${number} — ${e.fantasia || e.razao}`, ref: `Fatura ${number}`,
@@ -518,7 +531,7 @@ export function issueInvoice(cid, actor, b = {}) {
       });
       db.prepare('UPDATE invoices SET fin_entry_id = ? WHERE id = ?').run(fin.id, nid);
     }
-    audit(cid, who(u), 'faturamento.fatura_emitida', 'invoice', nid, { entity_id: e.id, numero: number, total_cents: total, cobranca: withFin, ...(unit != null ? { unidade: unit } : {}) });
+    audit(cid, who(u), 'faturamento.fatura_emitida', 'invoice', nid, { entity_id: e.id, numero: number, total_cents: total, cobranca: withFin, ...(unit != null ? { unidade: unit } : {}), ...(benefit ? { beneficio: benefit.ref, beneficio_cents: benefit.discount_cents } : {}) });
     return nid;
   })();
   publicar(cid, 'fatura.emitida', () => {
@@ -589,6 +602,7 @@ export function cancelInvoice(cid, actor, id, reason) {
   if (x.status === 'paga') throw new ValidationError('PAGA', 'Fatura paga não pode ser cancelada');
   db.transaction(() => {
     db.prepare("UPDATE invoices SET status = 'cancelada', cancel_reason = ?, cancelled_by = ?, cancelled_at = ?, updated_at = ? WHERE id = ?").run(why, u.id, now(), now(), x.id);
+    if (benefitHook) benefitHook.release(cid, actor, x.id, why); // 109: o benefício lançado volta a ficar disponível
     if (x.fin_entry_id) {
       const fin = db.prepare('SELECT status FROM fin_entries WHERE id = ? AND company_id = ?').get(x.fin_entry_id, cid);
       if (fin?.status === 'aberto') updateEntry(cid, actor, x.fin_entry_id, { status: 'cancelado' });

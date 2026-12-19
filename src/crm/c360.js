@@ -25,7 +25,7 @@ import { INVOICE_STATUS, RECEIPT_STATUS } from '../faturamento.js';
 import { FINE_STATUS, CHARGE as FINE_CHARGE } from '../frota/multas.js';
 import { STATUSES as REQ_STATUS, TYPES as REQ_TYPES } from '../portal/store.js';
 import { listTasks, STATUS as TASK_STATUS } from '../tarefas.js';
-import { customerOrigin } from '../marketing.js';
+import { customerOrigin, couponUsesOf } from '../marketing.js'; // 109: cupons do cliente na ficha 360º
 import { unitScope, keepInScope, vehicleIdByPlate } from '../core/escopo.js';
 import { customerEmailEvents } from '../email.js';
 
@@ -79,6 +79,13 @@ export function customer360(cid, actor, customerId) {
     const o = hasTable('mkt_origins') ? customerOrigin(cid, c.id) : null;
     out.origem = o ? { channel: o.channel, channel_label: o.channel_label, campaign_name: o.campaign_name, coupon_code: o.coupon_code, method_label: o.method_label, evidence: o.evidence, detail: o.detail, first_at: o.first_at } : null;
     if (o) ev(o.first_at, 'origem', '🎯', `Chegou por ${o.channel_label}${o.campaign_name ? ` (campanha ${o.campaign_name})` : ''}`);
+    // 109: cupons registrados para o cliente (ou nos pedidos dele) e o utm da origem
+    if (out.origem) Object.assign(out.origem, { utm_source: o.utm_source || null, utm_medium: o.utm_medium || null, utm_campaign: o.utm_campaign || null });
+    const resvIds = db.prepare('SELECT id FROM reservation_requests WHERE company_id = ? AND customer_id = ?').pluck().all(cid, c.id);
+    const seen = new Set();
+    out.cupons = [c.id, ...resvIds].flatMap((x, i) => (hasTable('mkt_coupon_uses') ? couponUsesOf(cid, i === 0 ? { customerId: x } : { reservationId: x }) : []))
+      .filter((u) => (seen.has(u.id) ? false : seen.add(u.id))).slice(0, 30);
+    for (const u of out.cupons) ev(u.created_at, 'origem', '🎟️', `Cupom ${u.coupon_code} — ${u.status_label}`);
   }
 
   // ---- conversas e avaliações (WhatsApp/chat do site = empresa 1)

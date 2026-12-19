@@ -31,6 +31,7 @@ import { scopeOf, vehicleScopeSql } from './core/escopo.js';
 import { createTask, today as hoje } from './tarefas.js';
 import { myQueue, ruleFor, isAdmin, listAutoaprovacoes } from './alcadas.js';
 import { eticaRoutes, eticaResumo, companySummary as eticaSummary } from './etica.js';
+import { govAvisosRoutes } from './governanca-avisos.js'; // 109: avisos ativos de obrigações e ações vencendo
 
 migration('099_governanca', (d) => {
   d.exec(`
@@ -916,5 +917,6 @@ export function governancaRouter({ auth }) {
   r.post('/obrigacoes/:id/tarefa', auth, wrap((req) => obligationTask(cid(req), actor(req), req.params.id)));
   r.get('/permissoes', auth, wrap((req) => permissoes(cid(req), actor(req))));
   eticaRoutes(r, { auth, wrap, actor, cid, b });
+  govAvisosRoutes(r, { auth, actor, cid, b }); // 109
   return r;
 }
