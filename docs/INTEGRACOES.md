@@ -29,7 +29,7 @@ A situação fica **vermelha ("com erro")** em dois casos: houve erro registrado
 | Integração | Como o status é obtido | Onde se configura |
 |---|---|---|
 | WhatsApp (conexão por QR Code) | Estado ao vivo da conexão, que o servidor informa (`setProbe('whatsapp')` em `src/server.js`). Última atividade: última conversa do WhatsApp. Sem o servidor (testes, scripts), mostra "estado ao vivo indisponível" e **nunca** "conectado". Fica inativa quando o canal oficial está ligado. | Ajustes › WhatsApp |
-| WhatsApp oficial (Meta, 360dialog, Telnyx) — **P-09** | `wa_provider` e o estado do canal (`canalStatus()`, informado pelo servidor). Desligado: **bloqueada — aguardando P-09**, com quantas credenciais já estão cadastradas. Essas credenciais continuam em `src/core/segredos.js`, fora deste cofre. | Ajustes › Canal oficial |
+| WhatsApp oficial (Meta, 360dialog, Telnyx) — **P-09** | `wa_provider` e o estado do canal (`canalStatus()`, informado pelo servidor). Desligado: **bloqueada — aguardando P-09**, com quantas credenciais já estão cadastradas. Desde a 116 os segredos ficam neste cofre (seção 2-A); números e endereço público continuam em `src/core/segredos.js`. | Ajustes › Canal oficial |
 | API do Claude | Existe chave no painel ou no servidor (`aiEnabled()`). O valor nunca aparece. | Ajustes › IA e geral |
 | Dropbox: backup do banco e dos arquivos | Conexão do backup (`dropbox_refresh_token`), resultado do último backup do banco (`last_backup`) e dos arquivos (`last_files_backup`). | Ajustes › Backup |
 | Dropbox: pastas da empresa | Conexão separada das pastas de clientes e fornecedores (`portal_dbx_refresh_token`). Sem ela, o portal usa a pasta do app do backup. | Solicitações › ⚙️ Ajustes |
@@ -61,7 +61,7 @@ A última situação vista de cada integração fica guardada em `integrations`,
   - SENATRAN/DETRAN: credencial;
   - plataformas de reserva: chave de API.
 
-  As integrações antigas continuam com a tela delas (veja a seção 5).
+  As integrações antigas (chave do Claude, senha do SMTP, segredos do canal oficial) também ficam aqui desde a 116, mas continuam sendo trocadas na tela delas (seção 2-A).
 - **Cifra AES-256-GCM** com a chave dos documentos (`src/crm/documents.js`), amarrada a **empresa + integração + campo**. Um valor cifrado copiado para outra empresa não abre (há teste).
 - **O valor nunca volta pela API**, nem em parte. A tela mostra só:
   - "Configurada em DD/MM/AAAA por Fulano";
@@ -77,6 +77,30 @@ A última situação vista de cada integração fica guardada em `integrations`,
 - **Guardar a credencial não liga nada:** a integração continua bloqueada até a pendência ser resolvida e o código da M24 ser escrito.
 - O valor em claro só sai por `readCredential(empresa, integração, campo, { type: 'system' })`, para os módulos do servidor que forem usar a credencial no futuro. **Não existe rota que chame essa função.** O Lion, as pessoas e qualquer outro ator são recusados.
 - Nunca cole credenciais no chat nem no repositório. A tela é o único caminho.
+
+## 2-A. Cofre das integrações antigas (migração 116)
+
+A chave da API do Claude, a senha do SMTP (e-mail dos códigos de acesso) e os **segredos** do canal oficial
+(`TELNYX_API_KEY`, `TELNYX_PUBLIC_KEY`, `TELNYX_WABA_ID`, `WA_META_*`, `WA_D360_*`) ficam no mesmo cofre, na empresa 1
+(`src/core/cofre-instalacao.js`). O número do WhatsApp e o endereço público não são segredos e continuam onde estavam.
+
+- **Migração 116_cofre_integracoes_antigas:** copia para o cofre o valor que estava gravado. Não apaga o lugar antigo,
+  não para o servidor se algo falhar (aquela credencial fica no lugar antigo) e registra na auditoria só
+  `integracoes.credencial_migrada` com o campo, nunca o valor. Variáveis de ambiente do servidor não são copiadas nem
+  alteradas.
+- **Leitura com reserva:** valor no cofre → usa o cofre. Apagado no cofre → fica apagado (não volta para o valor
+  antigo). Sem linha no cofre, ou valor que não decifra (por exemplo, banco restaurado em outro servidor sem a chave
+  dos documentos) → lê o lugar antigo, como antes.
+- **Prioridade das variáveis de ambiente, igual a antes:** canal oficial — a variável vence o painel; Claude — o
+  painel vence `ANTHROPIC_API_KEY`, e a variável vale quando não há chave no painel.
+- **Trocar ou apagar continua na tela de sempre** (Ajustes › IA e geral; Solicitações › ⚙️ Ajustes › E-mail; Ajustes ›
+  Canal oficial). A tela grava no cofre (nova versão, auditoria e log sem o valor) e limpa o ajuste antigo — a chave
+  do Claude deixa de ficar em texto puro nos ajustes. Na Central, essas credenciais aparecem só como "Configurada /
+  Não configurada", de onde vêm (cofre, local antigo ou servidor) e a data da troca, sem os 4 últimos caracteres; os
+  botões de gravar e revogar da Central respondem `CONFIGURE_NA_TELA`.
+- **Chave dos documentos:** os segredos do canal oficial passaram a usar a chave dos documentos (antes, a chave de
+  `src/core/segredos.js`). Guarde `DOCS_ENCRYPTION_KEY`/`data/docs.key` junto com as chaves de recuperação (P-14).
+- Testes: `test/seguranca-cofre-antigas.test.js`.
 
 ## 3. Logs
 
@@ -152,6 +176,6 @@ A integração `webhooks_saida` aparece na lista com os destinos ligados e um av
 
 ## 6. O que ficou de fora
 
-- **Mover as credenciais antigas para o cofre.** A chave do Claude, a senha do SMTP e as credenciais do canal oficial continuam onde sempre estiveram. A senha do SMTP e as do canal oficial já ficam cifradas; a chave do Claude fica nos ajustes. A central mostra se estão configuradas e onde mudar. Migrar exige mexer nesses fluxos, por isso foi deixado para uma decisão do dono.
+- ~~Mover as credenciais antigas para o cofre~~ — feito na 116 (seção 2-A). O ajuste antigo só é limpo quando a pessoa troca a credencial na tela; até lá fica como reserva.
 - **Teste das pastas da empresa no Dropbox** (`dropbox_pastas`): o botão fica desabilitado; use o teste do Dropbox do backup. As pastas são conferidas ao abrir uma pasta em Solicitações.
 - **As integrações da M24 em si** continuam bloqueadas pelas pendências P-05, P-06, P-07, P-09, P-10, P-11 e P-12.

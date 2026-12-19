@@ -914,8 +914,8 @@ app.get('/healthz', (req, res) => {
 app.get('/api/canal-oficial/credenciais', auth, admin, (req, res) => res.json(listarCreds()));
 app.post('/api/canal-oficial/credenciais', auth, admin, wrap(async (req, res) => {
   const nome = String(req.body.nome || '');
-  if (req.body.acao === 'remover') { removerCred(nome); mcpAudit('painel', 'credencial', true, req.ip, `${nome} removida por ${req.user.name}`); }
-  else { salvarCred(nome, req.body.valor); mcpAudit('painel', 'credencial', true, req.ip, `${nome} cadastrada por ${req.user.name}`); }
+  if (req.body.acao === 'remover') { removerCred(nome, req.user.id); mcpAudit('painel', 'credencial', true, req.ip, `${nome} removida por ${req.user.name}`); }
+  else { salvarCred(nome, req.body.valor, req.user.id); mcpAudit('painel', 'credencial', true, req.ip, `${nome} cadastrada por ${req.user.name}`); }
   res.json(listarCreds());
 }));
 app.get('/api/mcp/chaves', auth, admin, (req, res) => res.json(keyStatus()));
@@ -1448,7 +1448,7 @@ app.put('/api/settings', auth, admin, (req, res) => {
   if (req.body?.maint_destination && !destinoJid(req.body.maint_destination)) return res.status(400).json({ error: 'Destino inválido: informe DDD + número (ex.: 67 99999-0000) ou o ID de um grupo do WhatsApp (termina em @g.us).' });
   if (req.body?.google_review_url !== undefined && validReviewUrl(req.body.google_review_url) === null) return res.status(400).json({ error: 'Link do Google inválido: cole o endereço que começa com https://' });
   if (['economico', 'inteligente'].includes(ai_model)) setSetting('ai_model', ai_model);
-  if (anthropic_api_key) setSetting('anthropic_api_key', String(anthropic_api_key).trim());
+  if (anthropic_api_key && String(anthropic_api_key).trim()) ai.saveApiKey(String(anthropic_api_key).trim(), req.user.id); // 116: cofre
   if (include_groups !== undefined) setSetting('include_groups', include_groups ? '1' : '0');
   if (req.body?.read_receipts !== undefined) setSetting('read_receipts', req.body.read_receipts ? '1' : '0');
   if (req.body?.privacy_mode !== undefined) setSetting('privacy_mode', req.body.privacy_mode ? '1' : '0');
