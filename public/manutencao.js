@@ -187,6 +187,7 @@
           <tr><td colspan="4" style="text-align:right"><b>Total</b></td><td><b>${brl(w.total_cents)}</b></td></tr></table></div>` : '<p class="muted">Sem itens no orçamento.</p>'}
       <div id="osStockBox"></div>
       <div id="osRatingBox"></div>
+      <div id="osWarrantyBox"></div>
 
       <div class="row wrap" style="gap:6px;margin:10px 0">
         ${ed && w.status === 'aberta' ? '<button type="button" class="btn primary" data-os="enviar">📨 Enviar orçamento para aprovação</button>' : ''}
@@ -221,6 +222,7 @@
     const f = $('[data-os-form="editar"]', el()); if (f && f.supplier_id) bindSupplier(f);
     window.estoqueOsBox?.(w, $('#osStockBox')); // M11: peças do estoque usadas nesta OS (public/compras.js)
     window.avaliacaoOsBox?.(w, $('#osRatingBox')); // avaliação da oficina na OS concluída (public/compras.js)
+    window.garantiaOsBox?.(w, $('#osWarrantyBox')); // 101: garantia registrada nesta OS e alerta de defeito que voltou (public/frota-cuidados.js)
     show();
   }
 

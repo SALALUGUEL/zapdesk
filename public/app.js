@@ -5111,6 +5111,7 @@ function renderFrotaVehicle() {
     <div data-fr-sin></div>
     <div data-fr-comb></div>
     <div data-fr-gestao></div>
+    <div data-fr-cuidados></div>
 
     <h4 class="dash-h">Manutenções</h4>
     ${ed ? `<details class="fr-box"><summary>🔧 Lançar manutenção</summary><form class="pt-new fr-form" data-fr-serv>
@@ -5145,6 +5146,7 @@ function renderFrotaVehicle() {
   window.ptOwnerBox?.(v, $('[data-fr-owner]', $('#frDetail')), fr.meta.can_edit); // proprietário/investidor do carro (public/portais.js)
   window.clVehicleBox?.(v, $('[data-fr-comb]', $('#frDetail'))); // últimos abastecimentos e consumo (public/combustivel.js)
   window.fgVehicleBox?.(v, $('[data-fr-gestao]', $('#frDetail'))); // 087: plano preventivo, documentos, chaves, TCO e linha do tempo (public/frota-gestao.js)
+  window.fcVehicleBox?.(v, $('[data-fr-cuidados]', $('#frDetail'))); // 101: pneus, recall e garantias do carro (public/frota-cuidados.js)
   window.ckSaidaBox?.(v, $('[data-fr-use]', $('#frDetail'))); // saída ligada ao pedido de reserva/contrato (public/contratos-extra.js)
   window.caucaoBox?.(v, open, $('[data-fr-caucao]', $('#frDetail'))); // 085: caução no cartão / manual da saída (public/contratos-extra.js)
   api(`/api/frota/veiculos/${v.id}/vistorias`).then(({ list }) => {
@@ -5505,6 +5507,7 @@ function renderVistoria() {
     <p><button type="button" class="link" data-vi-car="${x.vehicle_id}">← Voltar ao veículo</button></p>
     <h3 style="margin:4px 0">📸 Vistoria de ${esc(x.kind_label.toLowerCase())} · ${esc(x.vehicle.plate)} ${esc([x.vehicle.brand, x.vehicle.model].filter(Boolean).join(' '))}</h3>
     <p class="muted">${fmtDT2(x.created_at)}${x.created_by_name ? ` · por ${esc(x.created_by_name)}` : ''}${x.customer_name ? ` · acompanhada por ${esc(x.customer_name)}` : ''}${x.sent_at ? ` · ✅ enviada ao cliente em ${fmtDT2(x.sent_at)}` : ''}</p>
+    <div data-vi-review></div>
     <div class="fr-info">
       <div><small class="muted">Km</small><br>${frKm(x.km)}</div>
       <div><small class="muted">Combustível</small><br>${esc(x.fuel_label || '—')}</div>
@@ -5525,6 +5528,7 @@ function renderVistoria() {
       <label class="btn">📷 Adicionar fotos<input type="file" accept="image/*" capture="environment" multiple data-vi-add hidden /></label>
       <button type="button" class="btn primary" data-vi-send>📲 Enviar ao cliente no WhatsApp</button></p>
       <p class="muted small-note">Manda o resumo e até 10 fotos no WhatsApp ${x.use?.phone ? `de ${esc(x.use.customer_name || '')} (${esc(fmtPhone(x.use.phone))})` : 'do cliente (pergunta o número)'}. Fica guardado na conversa.</p>` : ''}`;
+  window.fcVistoriaReview?.(x, $('[data-vi-review]', $('#viDetail')), ed, (nx) => { vi.cur = nx; renderVistoria(); }); // 101: checklist enviado pelo motorista → conferência (public/frota-cuidados.js)
   frPane('viDetail');
 }
 $('#viDetail').addEventListener('click', async (e) => {

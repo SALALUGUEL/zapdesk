@@ -10,6 +10,9 @@ import * as ck from './checkout.js'; // 070: saída/devolução ligada à reserv
 import { caucaoRouter } from './caucao.js'; // 085: caução no cartão (pré-autorização Asaas) e manual
 import { gestaoRouter } from './gestao.js'; // 087: plano preventivo, documentos do carro, chaves e linha do tempo
 import { vendaRouter } from './desmobilizacao.js'; // 087: TCO, renovação e desmobilização/venda
+import { pneusRouter } from './pneus.js'; // 101: pneus por posição, sulco, rodízio, recapagem e custo por km
+import { recallRouter } from './recall.js'; // 101: campanhas de recall e situação por carro
+import { garantiaRouter } from './garantia.js'; // 101: garantia de peças/serviços por OS e defeito que volta
 import './combustivel.js'; // M12: migração 054 (tanque, abastecimentos, pedágios, logística)
 import { staffCreateRequest } from '../portal/store.js';
 import { db } from '../db.js';
@@ -88,6 +91,9 @@ export function frotaRouter({ auth, inspectionSender = null }) {
   r.post('/usos/:id/devolucao', auth, editar, wrap((req) => f.endUse(cid(req), actor(req), req.params.id, req.body || {})));
   r.use(gestaoRouter({ auth })); // 087: permissões e escopo de unidade conferidos no próprio módulo
   r.use(vendaRouter({ auth })); // 087
+  r.use(pneusRouter({ auth })); // 101: permissões e escopo de unidade conferidos no próprio módulo
+  r.use(recallRouter({ auth })); // 101
+  r.use(garantiaRouter({ auth })); // 101 (manutencao.ver / manutencao.editar)
   r.use('/caucao', caucaoRouter({ auth })); // 085: permissões e escopo de unidade conferidos no próprio módulo
   r.get('/agenda', auth, ver, wrap((req) => { const a = f.agenda(cid(req), { from: req.query.from, days: req.query.days }); return { ...a, items: keepInScope(cid(req), scope(req), a.items) }; }));
   // a planilha mexe na frota inteira: restrito não importa
@@ -96,7 +102,12 @@ export function frotaRouter({ auth, inspectionSender = null }) {
     return f.importVehicles(cid(req), actor(req), req.file.buffer, { dryRun: req.body?.dry_run === '1' });
   }));
   // ---- vistoria com fotos (docs/VISTORIA.md)
-  r.get('/vistoria/meta', auth, ver, wrap(() => ({ kinds: vi.KINDS, items: vi.ITEMS, item_status: vi.ITEM_STATUS, positions: vi.POSITIONS, fuel: vi.FUEL, max_photos: vi.MAX_PHOTOS })));
+  r.get('/vistoria/meta', auth, ver, wrap((req) => ({ kinds: vi.KINDS, items: vi.activeItems(cid(req)), checklist: vi.checklistOf(cid(req)).items.filter((i) => i.active), item_status: vi.ITEM_STATUS, positions: vi.POSITIONS, fuel: vi.FUEL, max_photos: vi.MAX_PHOTOS }))); // 101: itens = checklist da empresa
+  // 101: checklist configurável por empresa e conferência do checklist de retirada enviado pelo motorista (docs/VISTORIA.md)
+  r.get('/checklist', auth, ver, wrap((req) => ({ ...vi.checklistOf(cid(req)), can_config: can(actor(req), 'frota.checklist'), can_review: can(actor(req), 'frota.editar') })));
+  r.put('/checklist', auth, wrap((req) => vi.saveChecklist(cid(req), actor(req), req.body?.items)));
+  r.get('/checklist/pendentes', auth, ver, wrap((req) => ({ list: keepInScope(cid(req), scope(req), vi.pendingDriverInspections(cid(req))) })));
+  r.post('/vistorias/:id/conferir', auth, editar, wrap((req) => vi.reviewDriverInspection(cid(req), actor(req), req.params.id, req.body || {})));
   r.get('/veiculos/:id/vistorias', auth, ver, wrap((req) => ({ list: vi.listInspections(cid(req), req.params.id) })));
   r.post('/veiculos/:id/vistorias', auth, editar, photos.array('photos', vi.MAX_PHOTOS), wrap((req) => vi.createInspection(cid(req), actor(req), req.params.id, req.body || {}, req.files || [])));
   r.get('/vistorias/:id', auth, ver, wrap((req) => vi.getInspection(cid(req), req.params.id)));

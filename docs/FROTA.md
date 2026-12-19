@@ -135,6 +135,32 @@ Código: `src/frota/desmobilizacao.js`.
   - **Concluir** (`frota.vender`, confirmando o valor): recusa se o carro está com cliente ou com OS em execução; grava **data e valor** no carro (`fleet_vehicles.sale_date`/`sale_cents`), deixa o carro **Vendido** (outras baixas: **Inativo**), inativa as chaves, cancela os agendamentos e recusa as propostas abertas. **Nenhum lançamento financeiro, nota fiscal ou comunicação de venda ao Detran** é feito pelo sistema (pendências da frente).
   - Tudo no histórico da desmobilização, na linha do tempo do carro e na auditoria (`frota.desmobilizacao_*`).
 
+## Pneus (migração 101)
+
+Código: `src/frota/pneus.js`, tela `public/frota-cuidados.js` (aba **🛞 Pneus** e bloco no detalhe do carro).
+
+- **Cadastro** pela identificação (número de fogo ou marcação da empresa; não repete entre pneus ativos), marca, modelo, medida, DOT, compra (data, valor, fornecedor), **sulco novo** e **vida útil esperada em km** (informada pela empresa, opcional).
+- **Posições**: dianteiro esquerdo/direito, traseiro esquerdo/direito, traseiros internos (rodado duplo) e estepe. Uma posição só tem um pneu montado.
+- **Montar** (só pneu do estoque, com o km do carro), **desmontar** para o estoque, a **recapagem** ou o **descarte** (com motivo), **rodízio** entre as posições do mesmo carro (detalhe do carro › 🔄 Rodízio), **medir sulco**, **conserto** (custo e descrição), **voltar da recapagem** (custo e sulco novo; abre uma "vida" nova) e **descartar**. Nada é apagado: tudo fica no histórico do pneu e na 🕓 linha do tempo do carro.
+- **Km do pneu** = km rodados nas montagens anteriores + km do carro desde a montagem atual. **Desgaste** = mm por 1.000 km desde o sulco novo (ou a primeira medição da vida atual); **km restante** até o limite pela última medição.
+- **Custo por km** = (compra + recapagens + consertos) ÷ km rodados; quadro por marca · modelo · medida (o mais barato por km primeiro).
+- **Limite de troca**: 1,6 mm por padrão — **Resolução CONTRAN nº 913/2022, art. 4º** (proíbe circular com pneu de profundidade remanescente inferior a 1,6 mm; fonte: gov.br/transportes, resolução nº 913 de 28/03/2022). A empresa pode usar um limite **maior** por pneu; menor é recusado.
+- **Pendências do carro** (⚠️): pneu montado com sulco no limite (vencido), a menos de 1 mm do limite ou além da vida útil esperada (chegando).
+- Permissões: `frota.ver` vê, `frota.editar` altera; o Lion não altera. Funcionário restrito só mexe em pneus dos carros das suas unidades (pneu fora de carro é da empresa toda).
+
+## Recall (migração 101)
+
+Código: `src/frota/recall.js`, aba **📢 Recall**.
+
+- **Cadastro manual** da campanha (copiado do aviso oficial do fabricante): título, código, fabricante (marca), modelo (parte do nome), ano de/até, **lista de chassis ou começo deles**, defeito, risco, solução, fonte (link) e início. Nenhuma consulta automática a fabricante ou governo é feita.
+- Ao salvar, entram como **pendente** os carros ativos que se encaixam: com lista de chassis, só os da lista (igual ou começando pelo prefixo); sem lista, marca + modelo + ano. **🔎 Procurar carros de novo** acrescenta os novos (nunca tira); dá para **incluir um carro à mão**.
+- Situação por carro: **pendente → agendado** (data, concessionária) **→ feito** (data obrigatória, km, protocolo) ou **não se aplica** (motivo obrigatório). Campanha **encerrada** para de gerar pendência.
+- **Pendências do carro**: recall pendente (vencido) ou agendado (chegando) em campanha ativa. Aparece também no detalhe e na linha do tempo do carro.
+
+## Garantia de peças e serviços (migração 101)
+
+Veja docs/MANUTENCAO.md › "Garantia de peças e serviços por OS". A aba **🔰 Garantias** da Frota aparece para quem vê as ordens de serviço.
+
 ## Ligação com o resto do ZapDesk
 
 O detalhe do veículo lista as solicitações do site (📥) e os pedidos de manutenção do robô do WhatsApp com a mesma placa.
@@ -167,5 +193,13 @@ O detalhe do veículo lista as solicitações do site (📥) e os pedidos de man
 | GET | `/venda/meta`, `/desmobilizacao?status=`, `/desmobilizacao/:id` | `frota.ver` |
 | POST/PUT | `/desmobilizacao`, `/desmobilizacao/:id/anuncio`, `/desmobilizacao/:id/propostas`, `/desmobilizacao/:id/propostas/:oid/recusar\|retirada`, `/desmobilizacao/:id/cancelar` | `frota.editar` (cancelar com proposta aceita: `frota.vender`) |
 | POST | `/desmobilizacao/:id/propostas/:oid/aceitar`, `/desmobilizacao/:id/concluir` (`confirm_cents`) | `frota.vender` |
+| GET | `/pneus-meta`, `/pneus?status=&q=`, `/pneus/:id`, `/pneus-custo`, `/veiculos/:id/pneus` (101) | `frota.ver` |
+| POST/PUT | `/pneus`, `/pneus/:id`, `/pneus/:id/montar\|desmontar\|medir\|recapagem\|recapagem-retorno\|conserto\|descartar`, `/veiculos/:id/pneus/rodizio` `{moves:[{tire_id, position}], km}` (101) | `frota.editar` |
+| GET | `/recalls?status=`, `/recalls/:rid`, `/veiculos/:id/recalls` (101) | `frota.ver` |
+| POST/PUT | `/recalls`, `/recalls/:rid`, `/recalls/:rid/procurar`, `/recalls/:rid/carros` `{vehicle_id}`, `/recall-carros/:id` `{status, scheduled_date, done_date, done_km, dealer, protocol, note}` (101) | `frota.editar` |
+| GET | `/checklist`, `/checklist/pendentes` (101) | `frota.ver` |
+| PUT | `/checklist` `{items:[{k?, label, active, required, for_driver}]}` (101) | `frota.checklist` |
+| POST | `/vistorias/:id/conferir` `{result: conferida\|divergente, note}` (101) | `frota.editar` |
+| GET/POST | `/garantias?status=&vehicle_id=`, `/garantias-os/:os`, `/garantias`, `/garantias/:id/cancelar`, `/garantias/:id/acionamento`, `/garantias-acionamentos/:id/resposta` (101) | `manutencao.ver` / `manutencao.editar` |
 
 As tabelas são `fleet_vehicles`, `fleet_services` e `fleet_uses` (migração `030_frota`); preventiva, documentos e chaves em `fleet_pm_plans`, `fleet_pm_items`, `fleet_vehicle_docs`, `fleet_keys`, `fleet_key_moves` (migração `087_frota_gestao`); venda em `fleet_disposals`, `fleet_disposal_offers`, `fleet_disposal_log`, `fleet_renewal_policy` e as colunas `sale_date`, `sale_cents`, `market_cents`, `market_date`, `market_source` de `fleet_vehicles` (migração `087_frota_venda`). A saída ligada à reserva usa `POST /veiculos/:id/saida` com `reservation_id`, `contract_id` e `link_justification` (colunas de `fleet_uses` da migração `070_contrato_emissor_checkout`, em `src/frota/checkout.js`).

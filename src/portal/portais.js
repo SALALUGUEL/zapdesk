@@ -38,6 +38,7 @@ import { encrypt, decrypt, sniffMime } from '../crm/documents.js';
 import { STATUS as VEHICLE_STATUS, USE_KINDS, alertsOf, today } from '../frota/store.js'; // 030
 import { FINE_STATUS, CHARGE as FINE_CHARGE } from '../frota/multas.js';
 import { profitability } from '../frota/rentabilidade.js';
+import { activeItems as checklistItems, createDriverInspection, ITEM_STATUS as CHECK_STATUS, FUEL as FUEL_LEVELS, POSITIONS as PHOTO_POSITIONS, DRIVER_MAX_PHOTOS, REVIEW_STATUS } from '../frota/vistoria.js'; // 101: checklist de retirada pelo celular
 import * as store from './store.js';
 
 migration('058_portais', (d) => {
@@ -498,13 +499,14 @@ export function driverView(a) {
       const u = assignedUse(g);
       let inspections = [];
       if (u && has('fleet_inspections')) {
-        inspections = db.prepare(`SELECT i.id, i.kind, i.km, i.fuel, i.items, i.created_at FROM fleet_inspections i WHERE i.company_id = ? AND i.vehicle_id = ? AND (i.use_id = ? OR i.created_at >= ?) ORDER BY i.created_at DESC LIMIT 10`)
+        inspections = db.prepare(`SELECT i.id, i.kind, i.km, i.fuel, i.items, i.created_at, i.source, i.driver_id, i.review_status FROM fleet_inspections i WHERE i.company_id = ? AND i.vehicle_id = ? AND (i.use_id = ? OR i.created_at >= ?) ORDER BY i.created_at DESC LIMIT 10`)
           .all(COMPANY, u.vehicle_id, u.id, Math.floor(Date.parse(`${u.start_date}T00:00:00-04:00`) / 1000))
           .map((i) => {
             const items = json(i.items);
             const notes = Object.values(items).filter((x) => x && x.s && x.s !== 'ok').length;
             const FUEL = ['Vazio', '1/8', '1/4', '3/8', '1/2', '5/8', '3/4', '7/8', 'Cheio'];
-            return { kind: { saida: 'Saída', devolucao: 'Devolução', avulsa: 'Vistoria avulsa' }[i.kind] || i.kind, km: i.km, fuel: i.fuel != null ? FUEL[i.fuel] || null : null, observations: notes, created_at: i.created_at };
+            return { kind: { saida: 'Saída', devolucao: 'Devolução', avulsa: 'Vistoria avulsa' }[i.kind] || i.kind, km: i.km, fuel: i.fuel != null ? FUEL[i.fuel] || null : null, observations: notes, created_at: i.created_at,
+              by_driver: i.source === 'motorista', review: i.source === 'motorista' && i.review_status ? REVIEW_STATUS[i.review_status] : null, mine: i.source === 'motorista' && i.driver_id === g.id };
           });
       }
       return {
@@ -514,10 +516,29 @@ export function driverView(a) {
           next_revision: alertsOf({ id: u.vehicle_id, km: u.km, status: u.vehicle_status, rev_every_km: u.rev_every_km, rev_every_months: u.rev_every_months, last_rev_km: u.last_rev_km, last_rev_date: u.last_rev_date, _use: u }).next_revision } : null,
         inspections,
         agenda: u ? agendaFor({ id: g.customer_id, doc: g.client_doc }, { vehicleId: u.vehicle_id }).items : [],
+        // 101: checklist de retirada pelo celular (só com carro atribuído; um envio pendente por retirada)
+        checkout_pending: !!(u && has('fleet_inspections') && db.prepare("SELECT 1 FROM fleet_inspections WHERE company_id = ? AND use_id = ? AND driver_id = ? AND source = 'motorista' AND review_status = 'pendente'").get(COMPANY, u.id, g.id)),
       };
     }),
     incident_types: store.TYPES.avaria.fields.find((f) => f.k === 'kind')?.opts || [],
+    checklist: { items: checklistItems(COMPANY, { forDriver: true }), status: CHECK_STATUS, fuel: FUEL_LEVELS, positions: PHOTO_POSITIONS, max_photos: DRIVER_MAX_PHOTOS },
   };
+}
+
+/**
+ * 101 — Checklist de retirada pelo celular: o motorista marca o checklist da empresa (itens "do motorista"), km,
+ * combustível e fotos do carro que está com ele. Grava uma vistoria de SAÍDA "aguardando conferência" para a equipe
+ * (src/frota/vistoria.js). Nada é fechado aqui: não muda o km do carro, não abre nem fecha saída, não cobra nada.
+ */
+export function driverChecklist(a, b = {}, files = []) {
+  const grants = driverCtx(a);
+  const g = grants.find((x) => x.id === Number(b.driver_id)) || (grants.length === 1 ? grants[0] : null);
+  if (!g) throw fail('ESCOLHA_EMPRESA', 'Escolha a empresa do carro');
+  const u = assignedUse(g);
+  if (!u) throw fail('SEM_CARRO', 'Nenhum carro atribuído a você agora. Fale com a sua empresa ou com a SAL pelo WhatsApp.', 400);
+  const x = createDriverInspection(COMPANY, { vehicleId: u.vehicle_id, useId: u.id, driverId: g.id, name: g.name }, b, files);
+  audit(COMPANY, portalActor(a), 'portal.motorista_checklist', 'fleet_inspection', x.id, { plate: u.plate, driver: g.id, fotos: x.photos.length });
+  return { ok: true, plate: u.plate, photos: x.photos.length, status: REVIEW_STATUS.pendente };
 }
 
 /**

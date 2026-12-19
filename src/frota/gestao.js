@@ -622,6 +622,7 @@ export const TIMELINE_KINDS = {
   cadastro: '🆕 Cadastro', compra: '🛒 Compra', saida: '🔑 Saída', devolucao: '↩️ Devolução', manutencao: '🔧 Manutenção', os: '🧰 Ordem de serviço',
   vistoria: '📸 Vistoria', abastecimento: '⛽ Abastecimento', multa: '🧾 Multa', sinistro: '🛡️ Sinistro', assistencia: '🆘 Assistência', documento: '📄 Documento',
   chave: '🗝️ Chave', venda: '🏷️ Venda', edicao: '✏️ Dados editados',
+  pneu: '🛞 Pneu', recall: '📢 Recall', // 101
 };
 const dOf = (unix) => f.today(unix);
 
@@ -668,6 +669,18 @@ export function timeline(cid, actor, vehicleId, { kinds = '', limit = 300 } = {}
   }
   for (const d of db.prepare('SELECT * FROM fleet_vehicle_docs WHERE vehicle_id = ?').all(v.id)) push(dOf(d.created_at), 'documento', `${DOC_KINDS[d.kind] || d.kind}${d.status === 'cancelado' ? ' (cancelado)' : ''}`, { vencimento: d.due_date, numero: d.number }, { type: 'documento', id: d.id }, d.created_at);
   for (const m of db.prepare('SELECT m.*, k.label FROM fleet_key_moves m JOIN fleet_keys k ON k.id = m.key_id WHERE k.vehicle_id = ?').all(v.id)) push(dOf(m.at), 'chave', `Chave ${m.label}: ${KEY_ACTIONS[m.action] || m.action}`, { com: m.holder_name, obs: m.note }, null, m.at);
+  if (has('fleet_tire_moves')) { // 101: pneus montados, desmontados, rodízio e medições neste carro
+    const ACT = { montagem: 'montado', desmontagem: 'desmontado', rodizio: 'rodízio', medicao: 'sulco medido', conserto: 'conserto' };
+    for (const m of db.prepare('SELECT m.*, t.code FROM fleet_tire_moves m JOIN fleet_tires t ON t.id = m.tire_id WHERE m.vehicle_id = ? AND m.company_id = ?').all(v.id, cid)) {
+      push(m.date, 'pneu', `Pneu ${m.code}: ${ACT[m.action] || m.action}`, { km: m.vehicle_km, sulco_mm: m.tread_um != null ? m.tread_um / 1000 : null, custo_cents: m.cost_cents, obs: m.note }, null, m.at);
+    }
+  }
+  if (has('fleet_recall_vehicles')) {
+    for (const x of db.prepare('SELECT rv.*, r.title FROM fleet_recall_vehicles rv JOIN fleet_recalls r ON r.id = rv.recall_id WHERE rv.vehicle_id = ? AND rv.company_id = ?').all(v.id, cid)) {
+      push(dOf(x.created_at), 'recall', `Recall: ${x.title}`, null, { type: 'recall', id: x.recall_id }, x.created_at);
+      if (x.done_date) push(x.done_date, 'recall', `Recall feito: ${x.title}`, { km: x.done_km, protocolo: x.protocol }, { type: 'recall', id: x.recall_id });
+    }
+  }
   if (has('fleet_disposal_log')) {
     for (const x of db.prepare('SELECT l.*, d.id AS disposal_id FROM fleet_disposal_log l JOIN fleet_disposals d ON d.id = l.disposal_id WHERE d.vehicle_id = ?').all(v.id)) push(dOf(x.at), 'venda', x.text, null, { type: 'venda', id: x.disposal_id }, x.at);
   }
