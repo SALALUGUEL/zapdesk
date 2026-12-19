@@ -222,12 +222,13 @@
         <label>De <input type="date" id="orcRF" value="${ox.meta.today.slice(0, 4)}-01-01" /></label>
         <label>Até <input type="date" id="orcRT" value="${ox.meta.today}" /></label>
         <label>Empresa <select id="orcRE">${ents('', 'Todas')}</select></label>
+        <label>Unidade <select id="orcRU"><option value="">Todas</option>${(ox.meta.report_units || []).map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select></label>
         <button type="button" class="btn primary" data-orc="ver-rel">Ver</button>
       </div><div id="orcROut"></div>
-      <p class="muted small-note">Aparecem só os relatórios dos módulos que você pode ver. "Empresa" filtra os relatórios por CNPJ (faturamento, caixa, DRE e orçamento); os demais ignoram. Exportação em CSV (separador ;) ou Excel.</p>`;
+      <p class="muted small-note">Aparecem só os relatórios dos módulos que você pode ver. "Empresa" filtra os relatórios por CNPJ (faturamento, caixa, DRE e orçamento); os demais ignoram. "Unidade" filtra o funil comercial e os contratos (unidade do pedido/contrato); os demais ignoram. Exportação em CSV (separador ;) ou Excel.</p>`;
     if (!list.length) $('#orcROut').innerHTML = '<p class="muted">Nenhum relatório disponível para as suas permissões.</p>';
   }
-  const relParams = () => ({ from: $('#orcRF').value, to: $('#orcRT').value, entity_id: $('#orcRE').value });
+  const relParams = () => ({ from: $('#orcRF').value, to: $('#orcRT').value, entity_id: $('#orcRE').value, unit_id: $('#orcRU')?.value || '' });
   const fmtCell = (v, t) => (t === 'money' ? brl(v) : t === 'pct' ? (v == null ? '—' : `${(Math.round(v * 1000) / 10).toString().replace('.', ',')}%`) : t === 'date' ? brDate(v) : esc(v ?? ''));
   async function loadReport() {
     const key = $('#orcRK').value; if (!key) return;

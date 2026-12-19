@@ -28,7 +28,8 @@
       const r = await api(`/api/licitacoes/licitacoes/${x.id}/prazos-sugeridos`);
       const lab = { impugnation_due: 'Impugnação', clarification_due: 'Esclarecimento', appeal_due: 'Recurso', counter_appeal_due: 'Contrarrazões' };
       const keys = Object.keys(r.suggested);
-      el.innerHTML = `${keys.length ? `<table class="table com-table"><tr><th>Prazo</th><th>Cadastrado</th><th>Sugestão</th></tr>${keys.map((k) => `<tr><td>${lab[k]}</td><td>${frD(r.current[k])}</td><td>${frD(r.suggested[k])}</td></tr>`).join('')}</table>` : ''}
+      el.innerHTML = `${keys.length ? `<table class="table com-table"><tr><th>Prazo</th><th>Cadastrado</th><th>Sugestão</th></tr>${keys.map((k) => `<tr><td>${lab[k]}</td><td>${frD(r.current[k])}</td><td>${frD(r.suggested[k])}${r.suggested_feriados?.[k] && r.suggested_feriados[k] !== r.suggested[k] ? `<br><small class="muted">com feriados: ${frD(r.suggested_feriados[k])}</small>` : ''}</td></tr>`).join('')}</table>` : ''}
+        ${r.aviso_feriados ? `<p class="muted small-note">${esc(r.aviso_feriados)}</p>` : ''}
         <p class="muted small-note">${esc(r.aviso)} Fonte: ${esc(r.source)}. A intenção de recorrer é manifestada na própria sessão.</p>
         <p class="fr-actions">${ed() && keys.some((k) => !r.current[k]) ? '<button type="button" class="btn" data-tz-apply>Usar a sugestão nos prazos vazios</button>' : ''}
         ${ed() ? '<button type="button" class="btn" data-tz-counter>Calcular contrarrazões…</button>' : ''}</p>`;

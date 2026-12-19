@@ -55,3 +55,6 @@ Mais: `GET /meta`, `/resumo`, `/pendencias`; `GET|POST /licitacoes`, `GET|PUT /l
 ## Ligações entre módulos (107)
 
 Ver [LIGACOES.md](LIGACOES.md): carros do contrato público, nota → fatura, requisição da OS, pneus pelo Compras, conta a receber da venda do carro e defesa/recurso de multa com modelo do Jurídico.
+## Prazos sugeridos com feriados (opção, 108)
+
+Com `horas_uteis_licitacoes_sugestao` ligada, `GET /api/licitacoes/licitacoes/:id/prazos-sugeridos` devolve também `suggested_feriados`, contando como não úteis os feriados do calendário de horas úteis da empresa. A sugestão de sempre (só fins de semana) não muda; o edital e o calendário do órgão prevalecem. Ver `docs/HORAS-UTEIS.md`.

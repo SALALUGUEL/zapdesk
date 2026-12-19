@@ -134,3 +134,7 @@ Tabelas novas (só adicionam): `fiscal_obligation_done`, `fiscal_alerts_sent`, c
 5. **Base da receita** (competência ou caixa) de cada CNPJ e o início de atividade, se recente; receita bruta dos meses anteriores ao sistema (para o RBT12).
 6. **Calendário de obrigações**: prazos do ISS municipal, EFD-Contribuições, DCTFWeb/EFD-Reinf, ECF e a opção do Lucro Real (trimestral ou estimativa mensal).
 7. **Retenções em serviços tomados**: quais tributos reter por tipo de serviço/prestador, alíquotas, mínimos, competência e prazo de cada guia (e o ISS de cada município).
+
+## Sugestão de dia útil em feriado (opção, 108)
+
+Com `horas_uteis_fiscal_sugestao` ligada, o calendário de obrigações mostra uma **sugestão** quando o vencimento cai em feriado do calendário de horas úteis (nacional fixo ou cadastrado pela empresa): dia útil anterior (regra *antecipa* ou *último dia útil*) ou seguinte (*posterga*); nas demais regras só avisa. O vencimento calculado não muda — confira com o contador. Ver `docs/HORAS-UTEIS.md`.

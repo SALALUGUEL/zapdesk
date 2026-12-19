@@ -16,6 +16,7 @@ import { db } from '../db.js';
 import { audit } from '../core/tenancy.js';
 import { isoDate } from '../core/validate.js';
 import { getBid, getContract, today, CERT_KINDS } from './store.js';
+import { optionOn, holidayAwareWeekend } from '../core/horas-uteis.js'; // 108: sugestão com feriados (opção, desligada por padrão)
 
 // ------------------------------------------------------------------ utilitários
 const now = () => Math.floor(Date.now() / 1000);
@@ -85,6 +86,12 @@ export function shiftBusinessDays(iso, n) {
   while (left > 0) { d = addDays(d, step); if (!weekend(d)) left -= 1; }
   return d;
 }
+/** Igual a shiftBusinessDays, com uma função própria de "dia não útil" (108: fim de semana + feriados do calendário de horas úteis). */
+function shiftWith(iso, n, off) {
+  let d = iso.slice(0, 10); let left = Math.abs(n); const step = n < 0 ? -1 : 1;
+  for (let i = 0; left > 0 && i < 5000; i++) { d = addDays(d, step); if (!off(d)) left -= 1; }
+  return d;
+}
 export function suggestDeadlines(companyId, bidId, { interposicao = null } = {}) {
   const b = getBid(companyId, bidId);
   const out = { source: LEGAL_SOURCE, aviso: 'Sugestão contando só sábados e domingos como não úteis. Confira feriados, o expediente do órgão e o edital, que prevalece.', current: {}, suggested: {} };
@@ -97,6 +104,17 @@ export function suggestDeadlines(companyId, bidId, { interposicao = null } = {})
   const ip = date(interposicao, 'Data da interposição do recurso');
   if (ip) out.suggested.counter_appeal_due = shiftBusinessDays(ip, 3);
   if (!b.session_at && !b.result_at && !ip) out.aviso = 'Informe a data da sessão (ou do resultado/ata) para o sistema sugerir os prazos.';
+  // 108 (opção "horas_uteis_licitacoes_sugestao", desligada por padrão): segunda sugestão que também pula os feriados do
+  // calendário de horas úteis da empresa (nacionais fixos e os cadastrados). Os campos de sempre não mudam.
+  if (optionOn(companyId, 'horas_uteis_licitacoes_sugestao') && (b.session_at || b.result_at || ip)) {
+    const off = holidayAwareWeekend(companyId);
+    const s2 = {};
+    if (b.session_at) { const lim = shiftWith(b.session_at.slice(0, 10), -3, off); s2.impugnation_due = lim; s2.clarification_due = lim; }
+    if (b.result_at) s2.appeal_due = shiftWith(b.result_at, 3, off);
+    if (ip) s2.counter_appeal_due = shiftWith(ip, 3, off);
+    out.suggested_feriados = s2;
+    out.aviso_feriados = 'Segunda sugestão: além de sábados e domingos, pula os feriados do calendário de horas úteis da empresa. Os feriados do órgão podem ser outros: o edital e o calendário do órgão prevalecem.';
+  }
   return out;
 }
 

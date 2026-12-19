@@ -43,6 +43,7 @@ import { DEADLINE_STATUS, code as jurCode } from './juridico.js';
 import { INVOICE_STATUS } from './faturamento.js';
 import './frota/combustivel.js';                                   // fleet_fuelings, fleet_tolls (054)
 import './empresas.js';                                            // legal_entities, units (042)
+import { scopeOf } from './core/escopo.js';                          // filtro de unidade dos relatórios (108)
 import { checkAlcada } from './alcadas.js';                          // 067: alçadas de aprovação (sem regra = como antes)
 import { splitsByMovement, expandMovement, splitLabel } from './fin-gestao.js'; // 103: rateio entre centros de custo
 
@@ -935,7 +936,7 @@ export function runReport(cid, actor, key, f = {}) {
   if (!any(actor, def.perms)) throw new PermissionError(`Sem permissão para o relatório "${def.title}" (é do módulo ${def.module})`);
   const p = periodArgs(f);
   if (f.entity_id) entityRow(cid, f.entity_id);
-  const out = has(def.needs) ? def.run(cid, { ...p, entity_id: f.entity_id || '' }, actor) : { rows: [], note: 'Módulo ainda sem dados.' };
+  const out = has(def.needs) ? def.run(cid, { ...p, entity_id: f.entity_id || '', unit_id: f.unit_id || '' }, actor) : { rows: [], note: 'Módulo ainda sem dados.' };
   return { key: def.key, module: def.module, title: def.title, ...p, columns: def.columns.map(([l, t]) => ({ label: l, type: t })), rows: out.rows, chart: out.chart || [], chart_unit: out.chart_unit || 'R$', note: out.note || null, user: u.name || null };
 }
 export function reportFile(cid, actor, key, fmt, f = {}) {
@@ -984,6 +985,8 @@ export function meta(cid, actor) {
     categories: cats,
     cost_centers: canSee ? ccAll(cid).filter((c) => c.active).map((c) => ({ id: c.id, code: c.code, name: c.name, label: ccLabel(c), parent_id: c.parent_id })) : [],
     units: canSee ? db.prepare('SELECT id, name FROM units WHERE company_id = ? AND active = 1 ORDER BY name').all(cid) : [],
+    // filtro "Unidade" do hub de relatórios (funil e contratos por unidade, 108): o restrito só vê as suas
+    report_units: canReports ? (() => { const sc = scopeOf(actor, cid); return db.prepare('SELECT id, name FROM units WHERE company_id = ? AND active = 1 ORDER BY name').all(cid).filter((x) => !sc || sc.includes(x.id)); })() : [],
     entities: db.prepare('SELECT id, razao, fantasia, cnpj FROM legal_entities WHERE company_id = ? AND active = 1 ORDER BY is_default DESC, razao').all(cid).map((e) => ({ id: e.id, label: entityName(e) })),
   };
 }

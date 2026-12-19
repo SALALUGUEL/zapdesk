@@ -28,6 +28,7 @@ import { audit, companyOf } from './core/tenancy.js';
 import { ValidationError, isoDate } from './core/validate.js';
 import { PERMISSIONS, PermissionError, can } from './core/permissions.js';
 import { scopeOf, vehicleScopeSql } from './core/escopo.js';
+import { calendarIfOn } from './core/horas-uteis.js'; // 108: SLA das aprovações em horas úteis (opção, desligada por padrão)
 import { createTask, today as hoje } from './tarefas.js';
 import { myQueue, ruleFor, isAdmin, listAutoaprovacoes } from './alcadas.js';
 import { eticaRoutes, eticaResumo, companySummary as eticaSummary } from './etica.js';
@@ -244,13 +245,16 @@ function slaConfig(cid) {
   try { const o = JSON.parse(row?.sla_json || '{}') || {}; return Object.fromEntries(Object.entries(o).filter(([k, v]) => DEC_TIPOS[k]?.sla && Number(v) > 0).map(([k, v]) => [k, Number(v)])); } catch { return {}; }
 }
 /** Situação do prazo de um pedido: sem_sla | no_prazo | vencendo (75% do prazo) | estourado. */
-export function slaStatus(desde, horas, t = now()) {
+export function slaStatus(desde, horas, t = now(), cal = null) {
   if (!horas || !desde) return 'sem_sla';
-  const idade = t - desde;
+  const idade = cal ? cal.minutesBetween(desde, t) * 60 : t - desde;
   if (idade > horas * 3600) return 'estourado';
   if (idade >= horas * 3600 * 0.75) return 'vencendo';
   return 'no_prazo';
 }
+/** 108: calendário de horas úteis quando a opção da Governança está ligada e o expediente salvo; senão null (tempo corrido). */
+const slaCal = (cid) => calendarIfOn(cid, 'horas_uteis_governanca_sla');
+const ageSec = (cal, a, b) => (cal ? cal.minutesBetween(a, b) * 60 : b - a);
 const soleActiveAdmin = (cid) => db.prepare("SELECT COUNT(*) FROM users WHERE company_id = ? AND active = 1 AND (role = 'admin' OR is_superadmin = 1)").pluck().get(cid) <= 1;
 
 /**
@@ -264,6 +268,7 @@ const soleActiveAdmin = (cid) => db.prepare("SELECT COUNT(*) FROM users WHERE co
 export function minhasDecisoes(cid, actor, { tipo = '' } = {}) {
   const u = human(actor);
   const sla = slaConfig(cid);
+  const cal = Object.keys(sla).length ? slaCal(cid) : null;
   const admin = isAdmin(u);
   let fila = null; // myQueue das alçadas, calculada uma vez
   const queueKeys = () => { if (!fila) { try { fila = new Set(myQueue(cid, actor).map((q) => `${q.tipo}:${q.ref_id}`)); } catch { fila = new Set(); } } return fila; };
@@ -285,8 +290,8 @@ export function minhasDecisoes(cid, actor, { tipo = '' } = {}) {
       if (k === 'autoaprovacao' && voce && !soleActiveAdmin(cid)) continue; // quem se autoaprovou não confere a própria
       const horas = sla[k] || null;
       out.push({ tipo: k, tipo_label: T.label, onde: T.onde, btn: T.btn, ref_id: it.ref_id, label: it.label, valor_cents: it.valor_cents ?? null,
-        desde: it.desde || null, idade_horas: it.desde ? Math.max(0, Math.round(((t - it.desde) / 3600) * 10) / 10) : null,
-        sla_horas: horas, sla_status: slaStatus(it.desde, horas, t), voce_pediu: voce });
+        desde: it.desde || null, idade_horas: it.desde ? Math.max(0, Math.round((ageSec(cal, it.desde, t) / 3600) * 10) / 10) : null,
+        sla_horas: horas, sla_status: slaStatus(it.desde, horas, t, cal), voce_pediu: voce, ...(cal ? { horas_uteis: true } : {}) });
     }
   }
   const ord = { estourado: 0, vencendo: 1, no_prazo: 2, sem_sla: 3 };
@@ -321,6 +326,7 @@ export function slaIndicadores(cid, actor, { from = '', to = '' } = {}) {
   if (addDays(de, 366) < ate) throw fail('PERIODO_INVALIDO', 'Período de no máximo 1 ano');
   const f = dayStart(de); const t = dayStart(addDays(ate, 1)) - 1;
   const sla = slaConfig(cid);
+  const cal = slaCal(cid);
   const agora = now();
   const tipos = [];
   for (const [k, T] of Object.entries(DEC_TIPOS)) {
@@ -330,12 +336,12 @@ export function slaIndicadores(cid, actor, { from = '', to = '' } = {}) {
     try { dec = DECIDIDOS[k](cid, f, t).filter((r) => r.a && r.b && r.b >= r.a); } catch (err) { console.error(`Governança (SLA/${k}):`, err.message); }
     try { pend = k === 'autoaprovacao' ? (has('alc_decisions') ? db.prepare('SELECT at AS desde FROM alc_decisions WHERE company_id = ? AND autoaprovada = 1 AND conferida_at IS NULL').all(cid) : []) : PENDENTES[k](cid, actor); } catch (err) { console.error(`Governança (SLA pend/${k}):`, err.message); }
     const horas = sla[k] || null;
-    const dur = dec.map((r) => (r.b - r.a) / 3600).sort((x, y) => x - y);
+    const dur = dec.map((r) => ageSec(cal, r.a, r.b) / 3600).sort((x, y) => x - y);
     const med = dur.length ? dur.reduce((s, x) => s + x, 0) / dur.length : null;
     const mediana = dur.length ? (dur.length % 2 ? dur[(dur.length - 1) / 2] : (dur[dur.length / 2 - 1] + dur[dur.length / 2]) / 2) : null;
     const noPrazo = horas ? dur.filter((x) => x <= horas).length : null;
     const r1 = (x) => (x == null ? null : Math.round(x * 10) / 10);
-    const idades = pend.filter((p) => p.desde).map((p) => (agora - p.desde) / 3600);
+    const idades = pend.filter((p) => p.desde).map((p) => ageSec(cal, p.desde, agora) / 3600);
     tipos.push({ tipo: k, tipo_label: T.label, permitido: true, aplica: true, sla_horas: horas,
       decididos: dur.length, tempo_medio_horas: r1(med), mediana_horas: r1(mediana), no_prazo: noPrazo, pct_no_prazo: horas && dur.length ? Math.round((noPrazo / dur.length) * 1000) / 10 : null,
       pendentes: pend.length, pendentes_fora_do_prazo: horas ? idades.filter((x) => x > horas).length : null, mais_antigo_horas: idades.length ? r1(Math.max(...idades)) : null });
@@ -346,7 +352,9 @@ export function slaIndicadores(cid, actor, { from = '', to = '' } = {}) {
   return { de, ate, tipos, sla: sla, pode_configurar: canManage(actor),
     total: { decididos: vis.reduce((s, x) => s + x.decididos, 0), pendentes: vis.reduce((s, x) => s + x.pendentes, 0), pendentes_fora_do_prazo: vis.reduce((s, x) => s + (x.pendentes_fora_do_prazo || 0), 0),
       pct_no_prazo: totDec ? Math.round((comSla.reduce((s, x) => s + x.no_prazo, 0) / totDec) * 1000) / 10 : null },
-    nota: 'Tempo corrido (24 h por dia, sem descontar noites, fins de semana e feriados). Na OS e na compra conta do último envio para aprovação até a decisão; nos demais, da chegada do pedido até a decisão.' };
+    horas_uteis: !!cal,
+    nota: cal ? 'Horas ÚTEIS (só o expediente da empresa, sem fins de semana nem feriados cadastrados — opção ligada em Empresas › Horas úteis). Na OS e na compra conta do último envio para aprovação até a decisão; nos demais, da chegada do pedido até a decisão.'
+      : 'Tempo corrido (24 h por dia, sem descontar noites, fins de semana e feriados). Na OS e na compra conta do último envio para aprovação até a decisão; nos demais, da chegada do pedido até a decisão.' };
 }
 export function salvarSla(cid, actor, b = {}) {
   const u = manager(actor);

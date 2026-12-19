@@ -65,8 +65,10 @@
           <td><button type="button" class="btn small" data-em-unit="${x.id}">✏️ Editar</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nenhuma unidade cadastrada.</td></tr>'}
       </table></div>
       ${renderScope()}
-      <form id="emUnitForm" class="pt-new"></form>`;
+      <form id="emUnitForm" class="pt-new"></form>
+      <div id="emHoras"></div>`;
     renderUnitForm(em.unitEdit);
+    loadHoras();
     $$('#emRoot [data-em-open]').forEach((tr) => tr.onclick = () => openEntity(Number(tr.dataset.emOpen)).catch(fail));
     $('#emNew').onclick = () => renderEntity(null);
     $$('#emRoot [data-em-restrict]').forEach((c) => c.onchange = async () => {
@@ -220,6 +222,54 @@
       act(api(`/api/empresas/${e.id}/documentos`, { method: 'POST', body: fd }), 'Documento incluído');
     };
     $$('#emRoot [data-em-ddel]').forEach((b) => b.onclick = () => { if (confirm('Arquivar este documento? Ele sai da lista e dos alertas, mas fica guardado (com o arquivo) e registrado na auditoria.')) act(api(`/api/empresas/documentos/${b.dataset.emDdel}`, { method: 'DELETE' })); });
+  }
+
+  // ---------- ⏰ calendário de horas úteis (migração 108, src/horas-uteis.js) ----------
+  async function loadHoras() {
+    const box = $('#emHoras'); if (!box) return;
+    let h;
+    try { h = await api('/api/horas-uteis'); } catch (err) { box.innerHTML = `<p class="muted">${esc(err.message)}</p>`; return; }
+    const ro = h.pode_alterar ? '' : ' disabled';
+    const fx = (w) => (h.expediente?.dias?.[w] || []).map(([a, b]) => `${a}-${b}`).join(', ');
+    box.innerHTML = `<h4>⏰ Calendário de horas úteis</h4>
+      <p class="muted small-note">Usado só pelas opções abaixo (todas desligadas por padrão). Sem expediente salvo, nada muda: os prazos continuam em tempo corrido. Faixas por dia, separadas por vírgula (ex.: <code>08:00-12:00, 13:00-18:00</code>); vazio = sem expediente. Fuso de Cuiabá.</p>
+      <form id="emHorasForm" class="pt-new"><div class="rep-filters">
+        ${h.weekdays.map((d, w) => `<label>${esc(d)} <input name="d${w}" value="${esc(fx(w))}" placeholder="sem expediente" style="width:170px"${ro}></label>`).join('')}
+        <label><input type="checkbox" name="nac"${!h.expediente || h.expediente.feriados_nacionais ? ' checked' : ''}${ro}> considerar feriados nacionais de data fixa</label>
+      </div>${h.pode_alterar ? '<div class="pt-new-actions"><button class="btn primary">💾 Salvar expediente</button></div>' : ''}</form>
+      <p class="small-note">${h.configured ? '✅ Expediente salvo.' : '⚠️ Expediente ainda não salvo.'} Nacionais considerados: ${h.nacionais.map((x) => `${brDate(x.date).slice(0, 5)} ${esc(x.name)}`).join(' · ')}.</p>
+      <h5>Opções</h5>
+      ${Object.entries(h.opcoes).map(([k, o]) => `<label style="display:block"><input type="checkbox" data-hu-opt="${k}"${o.ligada ? ' checked' : ''}${ro || (!h.configured ? ' disabled' : '')}> ${esc(o.label)}</label>`).join('')}
+      <h5>Feriados da empresa (estaduais/municipais e dias sem expediente)</h5>
+      <div class="table-wrap"><table class="table com-table"><tr><th>Data</th><th>Descrição</th><th>Vale para</th><th></th></tr>
+        ${h.feriados.map((f) => `<tr><td>${brDate(f.date)}${f.end_date ? ` a ${brDate(f.end_date)}` : ''}</td><td>${esc(f.description)}${f.source ? ` <small class="muted">${esc(f.source)}</small>` : ''}</td><td>${esc(f.vale_para)}</td>
+          <td>${h.pode_alterar ? `<button type="button" class="btn small" data-hu-arq="${f.id}">Arquivar</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nenhum feriado cadastrado.</td></tr>'}
+      </table></div>
+      ${h.pode_alterar ? `<form id="emHorasFer" class="pt-new"><div class="rep-filters">
+        <label>Data <input type="date" name="date" required></label><label>Até (opcional) <input type="date" name="end_date"></label>
+        <label style="flex:1">Descrição <input name="description" maxlength="200" required placeholder="ex.: Aniversário de Cuiabá"></label>
+        <label>Fonte (lei/decreto) <input name="source" maxlength="200"></label>
+        <label><input type="checkbox" name="juridico"> vale também para os prazos do Jurídico</label>
+      </div><div class="pt-new-actions"><button class="btn">➕ Incluir feriado</button></div></form>` : ''}`;
+    if (!h.pode_alterar) return;
+    $('#emHorasForm').onsubmit = async (ev) => {
+      ev.preventDefault();
+      const f = ev.target; const dias = {};
+      for (let w = 0; w < 7; w++) dias[w] = String(f[`d${w}`].value || '').split(',').map((x) => x.trim()).filter(Boolean).map((x) => x.split('-').map((y) => y.trim()));
+      try { await api('/api/horas-uteis/expediente', { method: 'PUT', body: { dias, feriados_nacionais: f.nac.checked } }); toast('Expediente salvo'); loadHoras(); } catch (err) { fail(err); }
+    };
+    $$('#emHoras [data-hu-opt]').forEach((c) => c.onchange = async () => {
+      try { await api('/api/horas-uteis/opcoes', { method: 'PUT', body: { [c.dataset.huOpt]: c.checked } }); toast('Opção salva'); } catch (err) { c.checked = !c.checked; fail(err); }
+    });
+    $('#emHorasFer').onsubmit = async (ev) => {
+      ev.preventDefault();
+      const body = formBody(ev.target); body.juridico = ev.target.juridico.checked;
+      try { await api('/api/horas-uteis/feriados', { method: 'POST', body }); toast('Feriado incluído'); loadHoras(); } catch (err) { fail(err); }
+    };
+    $$('#emHoras [data-hu-arq]').forEach((b) => b.onclick = async () => {
+      const reason = prompt('Motivo do arquivamento (fica na auditoria):'); if (reason === null) return;
+      try { await api(`/api/horas-uteis/feriados/${b.dataset.huArq}/arquivar`, { method: 'POST', body: { reason } }); loadHoras(); } catch (err) { fail(err); }
+    });
   }
 
   const tab = document.querySelector('#adminTabs [data-pane="paneEmpresas"]');

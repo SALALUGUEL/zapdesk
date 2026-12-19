@@ -40,6 +40,7 @@ import { parseCents } from './caixa.js';
 import { REGIMES, regimeAt } from './empresas.js';   // legal_entities, entity_tax_regimes (042)
 import './faturamento.js';                            // invoices, invoice_items (043)
 import { dreData } from './contabilidade.js';         // acc_* (052)
+import { calendarIfOn } from './core/horas-uteis.js'; // 108: sugestão de dia útil quando o vencimento cai em feriado (opção)
 
 migration('053_fiscal', (d) => {
   d.exec(`
@@ -1024,7 +1025,24 @@ const doneOf = (cid, obId, entId, comp) => db.prepare(`SELECT d.*, u.name AS don
  * Próximos vencimentos por CNPJ ativo, conforme o regime de hoje. Liga às guias pagas quando há tributo e ao
  * registro de "cumprida". overdue_days > 0 inclui também o que venceu nesses dias e não foi cumprido (atrasada).
  */
+/**
+ * 108 (opção "horas_uteis_fiscal_sugestao", desligada por padrão): quando o vencimento cai num FERIADO do calendário de
+ * horas úteis (nacional fixo ou cadastrado pela empresa), acrescenta uma SUGESTÃO — dia útil anterior (regra "antecipa")
+ * ou seguinte ("posterga"); nas demais regras só avisa. O vencimento calculado (`due`) NÃO muda: confira com o contador.
+ */
+function holidaySuggestion(cal, ob, due) {
+  if (!cal || !due) return {};
+  const h = cal.isHoliday(due);
+  if (!h) return {};
+  const off = (iso) => isWeekend(iso) || !!cal.isHoliday(iso);
+  let d = due;
+  if (ob.business_rule === 'antecipa' || ob.last_business_day) { for (let i = 0; i < 15 && off(d); i++) d = shiftDay(d, -1); }
+  else if (ob.business_rule === 'posterga') { for (let i = 0; i < 15 && off(d); i++) d = shiftDay(d, 1); }
+  else return { due_feriado: h, due_sugestao_nota: `Vence em feriado (${h}): confira com o contador se o prazo muda.` };
+  return { due_feriado: h, due_sugerido: d, due_sugestao_nota: `Vence em feriado (${h}): sugestão ${d.split('-').reverse().join('/')} (${ob.last_business_day || ob.business_rule === 'antecipa' ? 'antecipa' : 'posterga'}). Confira com o contador.` };
+}
 export function calendarData(cid, { days = 60, from = today(), overdue_days = 0 } = {}) {
+  const cal = calendarIfOn(cid, 'horas_uteis_fiscal_sugestao');
   const limit = shiftDay(from, days);
   const start = overdue_days > 0 ? shiftDay(from, -overdue_days) : from;
   const obs = db.prepare('SELECT * FROM fiscal_obligations WHERE company_id = ? AND active = 1').all(cid);
@@ -1046,14 +1064,14 @@ export function calendarData(cid, { days = 60, from = today(), overdue_days = 0 
         const done = doneOf(cid, o.id, e.id, comp);
         const dd = daysBetween(from, due);
         if (dd < 0 && !done && !paid) {
-          out.push({ ref: `ob:${o.id}`, kind: 'obrigacao', entity_id: e.id, entity_name: entityName(e), obligation_id: o.id, name: o.name, tributo: o.tributo, competence: comp, due, days: dd, paid_cents: 0, status: 'atrasada', status_label: `Atrasada há ${-dd} dia(s)`, ...responsible });
+          out.push({ ref: `ob:${o.id}`, kind: 'obrigacao', entity_id: e.id, entity_name: entityName(e), obligation_id: o.id, name: o.name, tributo: o.tributo, competence: comp, due, days: dd, paid_cents: 0, status: 'atrasada', status_label: `Atrasada há ${-dd} dia(s)`, ...responsible, ...holidaySuggestion(cal, o, due) });
           continue;
         }
         if (dd < 0) continue; // já cumprida/paga e vencida: sai do calendário
         out.push({ ref: `ob:${o.id}`, kind: 'obrigacao', entity_id: e.id, entity_name: entityName(e), obligation_id: o.id, name: o.name, tributo: o.tributo, competence: comp, due, days: dd, paid_cents: paid,
           ...(done ? { done_id: done.id, done_date: done.done_date, done_by_name: done.done_by_name, protocol: done.protocol } : {}),
           status: done ? 'cumprida' : paid ? 'guia_registrada' : dd <= 7 ? 'vencendo' : 'futura',
-          status_label: done ? `Cumprida em ${String(done.done_date).split('-').reverse().join('/')}${done.done_by_name ? ` por ${done.done_by_name}` : ''}` : paid ? 'Guia paga registrada' : dd <= 7 ? `Vence em ${dd} dia(s)` : `Em ${dd} dias`, ...responsible });
+          status_label: done ? `Cumprida em ${String(done.done_date).split('-').reverse().join('/')}${done.done_by_name ? ` por ${done.done_by_name}` : ''}` : paid ? 'Guia paga registrada' : dd <= 7 ? `Vence em ${dd} dia(s)` : `Em ${dd} dias`, ...responsible, ...holidaySuggestion(cal, o, due) });
       }
     }
   }

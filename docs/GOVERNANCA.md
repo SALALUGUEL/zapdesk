@@ -49,6 +49,10 @@ Junta, num lugar só, os itens que aguardam a decisão **desta pessoa**:
 - **Como o tempo é contado:** tempo corrido (24 h por dia, sem descontar noites, fins de semana e feriados). OS e compra: do último envio para aprovação até a aprovação ou reprovação. Demais: da chegada do pedido até a decisão (reserva: primeira aprovação ou rejeição; documento e fornecedor: a conferência; autoaprovação: a conferência na Diretoria).
 - Mudança de prazo fica na auditoria (`governanca.sla_ajustado`, antes e depois).
 
+**Horas úteis (opção, 108):** com `horas_uteis_governanca_sla` ligada (e o expediente salvo), a idade dos pedidos, a
+situação do prazo e os indicadores contam só horas úteis; a nota da tela avisa. Desligada (padrão), tempo corrido.
+Ver `docs/HORAS-UTEIS.md`.
+
 ## 3. Reuniões e atas
 
 - Código RE-0001 por empresa, tipo (diretoria, sócios, conselho, comitê, outra), título, data e horário, local, CNPJ (opcional), **participantes** (usuários da empresa), convidados de fora (nomes), pauta e ata.

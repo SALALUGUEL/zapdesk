@@ -187,3 +187,6 @@ O cartão **Jurídico** aparece quando a empresa tem algum processo. Mostra proc
 ## Ligações entre módulos (107)
 
 Ver [LIGACOES.md](LIGACOES.md): carros do contrato público, nota → fatura, requisição da OS, pneus pelo Compras, conta a receber da venda do carro e defesa/recurso de multa com modelo do Jurídico.
+## Feriados compartilhados com o calendário de horas úteis (108)
+
+A tabela `legal_holidays` ganhou a coluna `expediente` (0 = só Jurídico, padrão de tudo que já existia; 1 = Jurídico e expediente; 2 = só expediente). Linhas `2` não entram na contagem dos prazos nem aparecem nesta lista. Ver `docs/HORAS-UTEIS.md`.
