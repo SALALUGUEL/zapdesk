@@ -75,6 +75,7 @@ export const PERMISSIONS = {
   'patrimonio.gerenciar': 'Patrimônio: cadastrar e alterar bens e categorias, transferir, anexar, inventariar, dar BAIXA/VENDER e gerar os lançamentos de depreciação (com "Contabilidade: lançar")',
   'marketing.ver': 'Ver o Marketing: campanhas (investido, link com UTM), cupons e usos, origem dos leads e o relatório de leads, reservas, contratos e receita por origem/campanha',
   'marketing.gerenciar': 'Marketing: cadastrar e alterar campanhas e CUPONS DE DESCONTO, registrar e decidir o uso de cupom (o desconto é só sugerido; a equipe aplica onde couber) e marcar a origem dos leads',
+  'marketing.desconto.aprovar': 'Marketing: APROVAR o desconto de cupom e o benefício de indicação (conforme as alçadas; quem registrou não aprova o próprio)',
   'governanca.alcadas': 'Governança: cadastrar os níveis e as REGRAS DE ALÇADA de aprovação (faixa de valor, 1 ou 2 aprovações, autoaprovação) e ver todo o histórico',
   'diretoria.ver': 'Diretoria: ver o painel consolidado (grupo e por CNPJ/unidade) e exportar; cada bloco exige também a permissão do módulo de origem',
   'email.usar': 'E-mail na plataforma: cadastrar a PRÓPRIA caixa de e-mail (IMAP/SMTP), receber, ler e enviar por ela (cada pessoa só vê a própria caixa e as caixas compartilhadas em que o administrador a incluiu)',
@@ -93,6 +94,7 @@ export const HUMAN_ONLY = new Set(['frota.vender', 'locacoes.gerenciar', 'locaco
 
 // SAL DOCS (090): documentos da empresa só por pessoas.
 for (const p of ['ged.ver', 'ged.gerenciar', 'ged.confidencial']) HUMAN_ONLY.add(p);
+HUMAN_ONLY.add('marketing.desconto.aprovar'); // 098 (Marketing: aprovar desconto de cupom e benefício de indicação)
 
 /** Permissões que todo atendente tem. */
 const AGENT_DEFAULT = ['reservas.ver', 'reservas.criar', 'crm.ver', 'crm.editar', 'docs.ver', 'contratos.ver', 'solicitacoes.ver', 'solicitacoes.atender', 'frota.ver'];

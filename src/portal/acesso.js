@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { db } from '../db.js';
-import { migration } from '../core/migrate.js';
+import { migration, hasColumn } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { normPhone, digits, isEmail, phoneVariants } from '../core/validate.js';
 import { encrypt, decrypt } from '../crm/documents.js';
@@ -159,6 +159,11 @@ function removeFiles(r) {
 // (cliente: CRM como "lead", origem portal; fornecedor: cadastro "em análise" para Compras aprovar)
 // e a pessoa já entra na área dela. Não há o que vazar: o documento não tinha nada registrado.
 
+// 098: o Marketing registra a origem do cliente pela página do pré-cadastro (utm_*, ?cupom=) e a autorização
+// opcional de promoções (src/marketing-crescimento.js liga o gancho). Sem gancho, nada muda.
+let signupHook = null;
+export function setSignupHook(fn) { signupHook = typeof fn === 'function' ? fn : null; }
+
 export async function startSignup(b = {}, meta = {}) {
   const audience = ['cliente', 'fornecedor'].includes(b.audience) ? b.audience : null;
   if (!audience) throw fail('PUBLICO_INVALIDO', 'Escolha: cliente ou fornecedor');
@@ -180,6 +185,10 @@ export async function startSignup(b = {}, meta = {}) {
   const t = now();
   const id = Number(db.prepare(`INSERT INTO portal_access_requests (company_id, kind, audience, doc, name, phone, email, channel, note, token_hash, code_hash, code_expires_at, ip, created_at)
     VALUES (?, 'precadastro', ?, ?, ?, ?, ?, 'whatsapp', ?, ?, ?, ?, ?, ?)`).run(COMPANY, audience, doc, name, phone, email, note, sha(`acesso:${token}`), sha(`acesso:${token}:${code}`), t + CODE_MINUTES * 60, String(meta.ip || '').slice(0, 64) || null, t).lastInsertRowid);
+  if (hasColumn('portal_access_requests', 'page')) { // 098: página do site (utm_*) e caixa opcional de promoções (só cliente)
+    const page = /^https?:\/\//i.test(String(b.page || '')) ? String(b.page).slice(0, 1000) : null;
+    db.prepare('UPDATE portal_access_requests SET page = ?, mkt_optin = ? WHERE id = ?').run(page, audience === 'cliente' && ['1', 'true', 'on', 'sim'].includes(String(b.mkt_optin || '').toLowerCase()) ? 1 : 0, id);
+  }
   try {
     await store.sendWhatsapp(phone, `*${code}* é o código para confirmar seu pré-cadastro no site da SAL.\n\nVale por ${CODE_MINUTES} minutos. Se não foi você, ignore esta mensagem.`);
   } catch (err) {
@@ -214,6 +223,7 @@ export function verifySignup(b = {}, meta = {}) {
   })();
   audit(COMPANY, { type: 'system' }, 'portal.precadastro', r.audience === 'fornecedor' ? 'supplier' : 'customer', created, { audience: r.audience });
   store.notifyStaff({ event: 'precadastro', request: null, signup: { audience: r.audience, name: r.name, id: created } });
+  try { signupHook?.({ companyId: COMPANY, audience: r.audience, customerId: r.audience === 'cliente' ? created : null, page: r.page || null, optin: !!r.mkt_optin }); } catch (err) { console.error('Portal: marketing do pré-cadastro:', err.message); }
   const a = accounts.findOrCreateAccount(r.audience, r.doc);
   if (!a) throw fail('ERRO', 'Não conseguimos concluir o cadastro. Tente entrar de novo em instantes.', 500);
   return { ...accounts.openSession(a, 'precadastro', { ...meta, channel: 'whatsapp' }), created: true };

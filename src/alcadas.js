@@ -549,3 +549,11 @@ export function alcadasRouter({ auth }) {
   r.get('/historico', auth, wrap((req) => ({ list: history(cid(req), actor(req), { tipo: String(req.query.tipo || ''), ref_id: String(req.query.ref_id || '') }) })));
   return r;
 }
+
+// ---------- tipos registrados por outros módulos (098: Marketing — desconto de cupom e benefício de indicação) ----------
+/** Acrescenta um tipo de operação com passo de aprovação, com a fila de pendentes e o rótulo do item (opcionais). */
+export function registrarTipo(tipo, def, { pendentes = null, label = null } = {}) {
+  TIPOS[tipo] = def;
+  if (pendentes) PENDENTES[tipo] = pendentes;
+  if (label) ITEM_LABEL[tipo] = label;
+}

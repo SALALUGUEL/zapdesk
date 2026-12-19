@@ -64,6 +64,7 @@ import '../rent/fechamento.js'; // 086 (SAL RENT: regras de devolução, bloquei
 import '../ged/store.js'; // 090 (SAL DOCS: repositório central de documentos, versões, trilha de acesso e modelos → PDF)
 import '../frota/gestao.js'; // 087 (frota: plano preventivo por modelo, documentos do carro, chaves e linha do tempo)
 import '../frota/desmobilizacao.js'; // 087 (frota: TCO, renovação e desmobilização/venda do carro)
+import '../marketing-crescimento.js'; // 098 (marketing: consentimento, envios de campanha, indicação, NPS automático e calendário editorial)
 import { sweepExpired } from './reservations.js';
 
 try {

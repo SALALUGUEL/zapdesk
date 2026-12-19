@@ -1,6 +1,6 @@
 # Marketing: campanhas, cupons e origem dos leads
 
-Botão **📣 Marketing** (aparece para quem tem "Marketing: ver"). Código: `src/marketing.js` (migração `065_marketing_campanhas`), tela `public/marketing.js`, testes `test/marketing.test.js`.
+Botão **📣 Marketing** (aparece para quem tem "Marketing: ver"). Código: `src/marketing.js` (migração `065_marketing_campanhas`) e `src/marketing-crescimento.js` (migração `098_marketing_crescimento`: consentimento, envios de campanha, indicação, NPS automático, calendário editorial), telas `public/marketing.js` e `public/marketing-crescimento.js`, testes `test/marketing.test.js` e `test/marketing-crescimento.test.js`.
 
 ## Abas
 
@@ -64,6 +64,61 @@ Período (padrão: últimos 30 dias), por origem e por campanha, com exportaçã
 
 **Até onde a ligação vai:** lead → pedido (por `chat_id` ou `customer_id`) → contrato (`contracts.reservation_id`) → fatura (`invoices.reservation_id`/`contract_id`/`customer_id`). Locação fechada fora do sistema, ou fatura sem esses vínculos, não tem como ser atribuída. Lançamentos avulsos do Financeiro não entram.
 
+### ✅ Consentimento (migração 098, `src/marketing-crescimento.js`)
+
+- Só recebe **envio de marketing** quem **autorizou** e não respondeu SAIR. Base legal: consentimento (LGPD, Lei 13.709/2018, art. 7º, I, e art. 8º: livre, informado, demonstrável e revogável a qualquer momento; https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm).
+- A fonte da verdade continua sendo o campo do CRM (`customers.consent_marketing`). O Marketing guarda o **histórico com a evidência** (`mkt_consents`): concedido/revogado, de onde veio (equipe, pré-cadastro do site, SAIR no WhatsApp, pedido do titular), o texto da evidência, quem e quando. Também vai uma nota "lgpd" na ficha do cliente.
+- A equipe só registra a autorização **escrevendo a evidência** ("pediu pelo WhatsApp em 10/12 para receber promoções"). Retirar não exige texto.
+- **SAIR** no WhatsApp (resposta a um Disparo ou ao convite do NPS) retira a autorização sozinho (evento `optout` de `src/broadcast.js`).
+- Autorizar de novo **não** tira ninguém da lista de SAIR; isso continua só com o administrador em 📣 Disparos. Quem saiu nunca recebe envio.
+- Contadores: autorizaram, sem autorização, retiraram, responderam SAIR. Filtro por situação e busca.
+
+### 📤 Envios (campanha + segmento → Disparo)
+
+- Uma **campanha** e um **segmento do CRM** viram um Disparo do motor que já existe (`src/broadcast.js`). Não há motor novo: o envio aparece em 📣 Disparos, onde se pausa, continua ou cancela.
+- O público sai do segmento com a trava **"só quem autorizou marketing, tem conversa no WhatsApp e não respondeu SAIR"** (`require_consent`), conferida de novo pelo motor antes de cada mensagem.
+- As travas nunca passam dos padrões seguros do motor: intervalo de 25 a 60 s ou mais, lotes de até 40 com pausa de pelo menos 10 min, até 400 por dia, das 8h às 20h, rodapé SAIR obrigatório. Valores maiores enviados pela tela ou pela API são reduzidos a esses limites. O motivo é o risco de banimento do número no WhatsApp não oficial.
+- **Só administrador** agenda, como nos Disparos. "Quantos recebem?" mostra quantos estão no segmento, quantos estão sem autorização, quantos responderam SAIR e quantos recebem.
+- Resultado por envio, dentro da janela escolhida (padrão 30 dias depois de cada mensagem): enviadas/entregues/lidas, quem respondeu, quem respondeu SAIR, **pedidos** criados nessas conversas, **contratos** desses pedidos e **faturado** (faturas ligadas ao pedido ou ao contrato).
+
+### 🤝 Indicações
+
+- **Programa:** a SAL define o benefício (desconto em %, em R$ ou outro, descrito) e escreve as regras. **Nada vem pronto.** O programa fica desligado até ter benefício.
+- **Código do indicador:** cada cliente tem um código fixo `IND-XXXXX` (busque o cliente na aba e clique em "ver código"). Há um texto sugerido para ele repassar.
+- **Captura automática:** quem chama no WhatsApp ou no chat do site com o código na 1ª mensagem vira indicação. A origem genérica da conversa (WhatsApp/site sem campanha) passa a ser **Indicação**. Autoindicação (mesmo telefone ou mesmo cliente) é ignorada. Vale a primeira indicação de cada pessoa.
+- **Registro manual:** código do indicador + nome e WhatsApp do indicado (`crm.editar` ou `marketing.gerenciar`).
+- **Conversão:** quando o indicado (achado pelo telefone) tem **contrato emitido, não cancelado, depois da indicação**, a indicação vira "convertida", com o benefício do programa congelado naquele momento.
+- **Benefício:** só é **aprovado** por quem tem `marketing.desconto.aprovar`, conforme as **alçadas** (tipo "Benefício de indicação"; valor = benefício em R$, percentual conta como R$ 0). Quem registrou a indicação não aprova a própria (exceto administrador, marcado como autoaprovação). Depois, quem lançou o benefício (ex.: desconto na próxima fatura) marca **concedido** dizendo onde. Cancelar exige motivo. **Nada é lançado no financeiro automaticamente.**
+- Ranking de quem mais indica (convertidas/indicações).
+
+### ⭐ NPS automático
+
+- Depois da **devolução** (fim da locação de contrato aceito ou assinado), o cliente recebe pelo WhatsApp o link da **Minha conta**, onde dá a nota de 0 a 10. A nota entra no NPS do CRM (`crm_nps`, `src/crm/relacionamento.js`).
+- **Desligado por padrão.** Um convite por contrato. Só locações que terminaram **depois de ligar** (sem disparo do passado) e há no máximo N dias (padrão 7). Espera configurável depois do fim (padrão 24 h).
+- Só no horário escolhido (padrão 9h–19h, entre 8h e 20h, horário de Cuiabá). Limite por dia de 1 a 50 (padrão 20). Intervalo aleatório de 1,5 a 4 min entre convites. **Nunca enquanto um Disparo está enviando** (mesmo número). Só com o WhatsApp conectado.
+- Pula e registra o motivo: sem conversa no WhatsApp, respondeu SAIR, retirou a autorização. Já avaliado na Minha conta não recebe.
+- A mensagem precisa ter `{link}` (também `{primeiro_nome}` e `{contrato}`) e sempre leva o rodapé SAIR. Responder SAIR ao convite vale como nos Disparos.
+- Só na empresa principal: a Minha conta e o WhatsApp atendem a empresa 1.
+- Indicadores: convites enviados, respondidos, taxa de resposta, aguardando a vez, pulados.
+
+### 🗓️ Calendário editorial
+
+- Publicações do mês: data, canal (Instagram, Facebook, perfil no Google, site/blog, WhatsApp, e-mail, outro), título, briefing, situação (ideia, em produção, agendado, publicado, cancelado), campanha, responsável e link publicado.
+- Mostra as publicações com a data passada que ainda não foram publicadas. Não publica nada nas redes: é planejamento.
+
+### Pré-cadastro do site
+
+- O formulário de pré-cadastro (Minha conta) manda a página (`utm_*`, `?cupom=`) e uma caixa **opcional e desmarcada**: "Quero receber promoções e novidades da SAL pelo WhatsApp". Isso só vale para clientes, não para fornecedores.
+- Quando o código é confirmado, o cliente criado ganha a **origem** pela página (ou "site") e, se marcou a caixa, a **autorização** com a evidência "caixa marcada no pré-cadastro em DD/MM, WhatsApp confirmado por código".
+
+### Cupom: aprovação pelas alçadas (098)
+
+- Marcar o uso como **aplicado** agora exige `marketing.desconto.aprovar` e passa pelas **alçadas** (tipo "Desconto de cupom", valor = desconto sugerido). Com regra de 2 etapas, o uso continua "sugerido" até a última aprovação. Quem registrou o uso não aprova o próprio (exceto administrador, marcado como autoaprovação). Cancelar continua com `marketing.gerenciar`. O uso pendente aparece na fila "Aguardando minha aprovação" das alçadas.
+
+### ROI por campanha (098)
+
+- O relatório traz, por campanha, os **descontos de cupom aplicados** e o **ROI = (faturado atribuído − investido informado − descontos aplicados) ÷ investido**. Sem investido aparece "—". É receita faturada, não lucro. Também vai para o CSV.
+
 ## Permissões
 
 | Permissão | O que libera |
@@ -71,8 +126,12 @@ Período (padrão: últimos 30 dias), por origem e por campanha, com exportaçã
 | `marketing.ver` | Ver campanhas, cupons, usos, origem e relatório; conferir cupom |
 | `marketing.gerenciar` | Campanhas, cupons, registrar e decidir uso de cupom, marcar origem. **Só pessoas** (`HUMAN_ONLY`): mexe com preço |
 | `crm.editar` (padrão do atendente) | Marcar a origem do lead |
+| `marketing.desconto.aprovar` | Aprovar o desconto de cupom e o benefício de indicação, conforme as alçadas. **Só pessoas** (`HUMAN_ONLY`) |
+| `crm.editar` | Também: registrar ou retirar a autorização de marketing (com evidência), registrar indicação e ver o código do indicador |
+| administrador | Agendar envio de campanha (como nos Disparos) |
 
 - Administrador tem tudo. As colunas "Marketing (ver/gerenciar)" estão em Ajustes › Usuários.
+- Consentimento, envios, indicações, NPS automático e calendário (098): o Lion não faz nada; todas as funções recusam o Lion.
 - O **Lion só consulta** os contadores (`GET /api/marketing/resumo` / `summary`). Nunca cria campanha nem cupom e nunca marca origem. Não foi criada ferramenta nova para o Lion.
 - Tudo é isolado por `company_id`: campanha, cupom, categoria, pedido e cliente de outra empresa não são aceitos. O mesmo código de cupom pode existir em empresas diferentes.
 - `audit()` em toda mudança (campanha criada/alterada/arquivada, cupom criado/alterado/desativado, uso registrado/aplicado/cancelado, origem marcada, relatório exportado). Nomes, telefones e o detalhe livre ficam fora do audit e dos logs.
@@ -94,8 +153,22 @@ O cartão "Marketing" aparece no Painel quando há campanha ou cupom cadastrado.
 | GET/POST | `/origens` | Lista do período (`from`, `to`, `channel`, `campaign_id`, `method`) com pedidos sem origem; marcar (`subject_type`, `subject_id`, `channel`, `campaign_id`, `coupon_id`, `detail`) |
 | GET | `/origens/buscar?q=` | Busca o que marcar |
 | GET | `/relatorio`, `/relatorio.csv` | Relatório do período |
+| GET | `/usos/:id/alcada` | Situação da alçada do uso de cupom |
+| GET | `/crescimento` | Contadores e o que a pessoa pode fazer (098) |
+| GET/POST | `/consentimentos`, `/consentimentos/:customerId` | Situação e histórico; registrar (`customer_id`, `granted`, `evidence`) |
+| GET/POST | `/envios`, `/envios/previa` | Envios de campanha; prévia; agendar (`campaign_id`, `segment_id`, `bodies`, `send_at`, travas, `window_days`) |
+| GET/POST | `/indicacoes` | Lista com ranking; registrar (`code` ou `referrer_customer_id`, `referred_customer_id` ou `referred_name` + `referred_phone`) |
+| GET/PUT | `/indicacoes/programa` | Programa (benefício e regras) |
+| POST | `/indicacoes/codigo` | Código do cliente (`customer_id`) |
+| POST | `/indicacoes/:id/aprovar`, `/indicacoes/:id/decidir` | Aprovar benefício (alçada); `action`: `conceder` ou `cancelar` + `note` |
+| GET/PUT | `/nps-automatico` | Convites e indicadores; configuração |
+| GET/POST/PUT | `/calendario`, `/calendario/:id` | Calendário editorial (`?month=AAAA-MM`) |
 
 ## Fica para depois
+
+- Resposta do NPS pelo próprio WhatsApp (nota digitada na conversa): hoje a nota é dada na Minha conta, pelo link do convite.
+- Benefício de indicação lançado direto na fatura: hoje a equipe lança e marca "concedido".
+- Publicação automática nas redes a partir do calendário: depende das APIs da Meta e do Google (credenciais do dono).
 
 - Mostrar e marcar a origem direto na ficha do cliente (CRM) e no pedido de reserva (hoje é feito na aba 🧭 do Marketing).
 - Campo de cupom no próprio pedido de reserva com desconto aplicado na cotação: exige um ponto de desconto manual na precificação e na aprovação, que hoje não existe.

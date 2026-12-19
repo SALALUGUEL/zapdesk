@@ -73,7 +73,7 @@ function localParts(d = new Date()) {
 // Segmento do CRM como público (src/crm/segmentos.js): server.js liga o resolvedor. Ele devolve as conversas do
 // WhatsApp do segmento (já sem quem respondeu SAIR); as travas abaixo (SAIR, equipe) continuam valendo igual.
 let segmentResolver = null;
-/** fn(companyId, segmentId) → lista de chat_id (JIDs). Sem resolvedor, segmento = ninguém. */
+/** fn(companyId, segmentId, audience) → lista de chat_id (JIDs). Sem resolvedor, segmento = ninguém. audience.require_consent (098, envio de campanha do Marketing) = só quem autorizou marketing. */
 export function setSegmentResolver(fn) { segmentResolver = typeof fn === 'function' ? fn : null; }
 function audienceSql(aud) {
   const where = [
@@ -90,7 +90,7 @@ function audienceSql(aud) {
   }
   if (aud?.type === 'segment') {
     let ids = [];
-    try { ids = segmentResolver ? segmentResolver(Number(aud.company_id) || 1, Number(aud.segment_id)) : []; } catch { ids = []; }
+    try { ids = segmentResolver ? segmentResolver(Number(aud.company_id) || 1, Number(aud.segment_id), aud) : []; } catch { ids = []; }
     params.seg = JSON.stringify(ids);
     where.push('c.id IN (SELECT value FROM json_each(@seg))');
   }
@@ -338,10 +338,14 @@ export async function sendTest(b, chatId, name) {
 export async function handleOptOut(chat, message, opened) {
   if (!OPTOUT_WORDS.test(message.body || '')) return false;
   // Só vale para quem recebeu disparo nos últimos 60 dias (não confunde com outras conversas)
-  const got = db.prepare("SELECT 1 FROM broadcast_recipients WHERE chat_id = ? AND status = 'enviada' AND sent_at >= ?").get(chat.id, now() - 60 * 86400);
+  const got = db.prepare("SELECT 1 FROM broadcast_recipients WHERE chat_id = ? AND status = 'enviada' AND sent_at >= ?").get(chat.id, now() - 60 * 86400)
+    // 098: quem recebeu o convite automático da pesquisa NPS (Marketing) também pode responder SAIR
+    || (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'mkt_nps_invites'").get()
+      && db.prepare("SELECT 1 FROM mkt_nps_invites WHERE chat_id = ? AND status = 'enviado' AND sent_at >= ?").get(chat.id, now() - 60 * 86400));
   if (!got) return false;
   db.prepare('INSERT OR REPLACE INTO broadcast_optout (chat_id, at) VALUES (?, ?)').run(chat.id, now());
   systemNote(chat.id, '📣 Cliente pediu para não receber mais disparos (respondeu SAIR).');
+  bus.emit('optout', { chatId: chat.id }); // 098: o Marketing registra a revogação do consentimento do cliente
   if (opened) {
     // Não deixa a conversa parada na fila só por causa do "SAIR"
     db.prepare('DELETE FROM tickets WHERE chat_id = ? AND closed_at IS NULL AND first_response_at IS NULL').run(chat.id);

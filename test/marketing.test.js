@@ -169,7 +169,9 @@ test('Marketing: cupom com validade, categoria e limite de usos; desconto só su
   mkt.decideUse(1, gestor, use.id, { status: 'cancelado', note: 'cliente desistiu' });
   assert.equal(mkt.registerUse(1, gestor, { code: 'SUV50', reservation_id: rSuv2 }).discount_cents, 3000);
   const u2 = mkt.listUses(1, leitor, {}).find((x) => x.reservation_id === rSuv2);
-  assert.equal(mkt.decideUse(1, gestor, u2.id, { status: 'aplicado' }).status, 'aplicado');
+  // 098: aplicar exige "Marketing: aprovar desconto" (alçada); quem só gerencia não aprova
+  deny(() => mkt.decideUse(1, gestor, u2.id, { status: 'aplicado' }), /aprovar desconto/);
+  assert.equal(mkt.decideUse(1, admin, u2.id, { status: 'aplicado' }).status, 'aplicado');
   assert.throws(() => mkt.decideUse(1, gestor, u2.id, { status: 'cancelado', note: 'x' }), { code: 'JA_DECIDIDO' });
   // validade
   const venc = mkt.createCoupon(1, gestor, { code: 'VELHO10', kind: 'pct', value: '10', valid_from: past, valid_until: '2020-12-31' });
