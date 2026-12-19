@@ -82,6 +82,8 @@ Vale para **todos os tipos** (OS, compras, orçamento, preços), **com ou sem re
 
 ## 5. Fila e histórico
 
+> A fila **🧭 Governança › ⏳ Minhas decisões** (docs/GOVERNANCA.md, migração 099) junta esta fila com as decisões dos outros módulos (férias, reservas, documentos, fornecedores, autoaprovações e os itens sem regra) e mostra o SLA de cada pedido. Ela só lista: a aprovação continua no módulo.
+
 - **⏳ Aguardando minha aprovação**: itens com regra cuja etapa da vez é de um nível seu e que você pode aprovar, ou seja:
   - você tem a permissão do módulo;
   - ainda não aprovou outra etapa do item;

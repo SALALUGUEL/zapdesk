@@ -428,6 +428,10 @@ Campanhas (canal, período, investido informado, código, link com UTM e `?cupom
 
 Regras por empresa (migração 067, `governanca.alcadas`, só pessoas) para OS de manutenção, compras, orçamento anual e aceite de preço: faixa de valor, 1 ou 2 aprovações por níveis (usuários ou permissão) e autoaprovação proibida por padrão; `checkAlcada` no ponto de aprovação de cada módulo só conclui quando as etapas forem cumpridas, com histórico (quem, nível, quando, decisão, comentário) e fila "Aguardando minha aprovação"; sem regra nada muda e o Lion nunca aprova (docs/ALCADAS.md).
 
+### 4.8.15 Governança (🧭 Governança, SAL GOVERNANCE)
+
+Migração 099 (`src/governanca.js`, `src/etica.js`): fila única "aguardando minha decisão" de todos os módulos (só lista e leva ao módulo; respeita permissões, alçadas, segregação e unidade), SLA das aprovações (prazo por tipo definido pela empresa; indicadores de tempo médio, mediana e % no prazo), reuniões e atas (aprovação trava o texto com hash SHA-256, retificação, ciência dos participantes), plano de ação 5W2H com tarefa (origem reunião, risco ou avulsa), calendário de obrigações societárias cadastradas pela empresa (sem prazo legal presumido; repetição e alerta) e canal de ética (anônimo sem autor, sem horário exato e sem auditoria do envio; conteúdo cifrado; impedidos por caso). Permissões `governanca.ver`, `governanca.gerenciar` e `governanca.etica`, todas só de pessoas; o Lion nunca acessa (docs/GOVERNANCA.md).
+
 ### 4.9 Automações (🔔 Ajustes › Avisos automáticos)
 
 - **Regras gerais:**

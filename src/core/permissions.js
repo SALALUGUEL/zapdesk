@@ -76,10 +76,14 @@ export const PERMISSIONS = {
   'diretoria.ver': 'Diretoria: ver o painel consolidado (grupo e por CNPJ/unidade) e exportar; cada bloco exige também a permissão do módulo de origem',
   'email.usar': 'E-mail na plataforma: cadastrar a PRÓPRIA caixa de e-mail (IMAP/SMTP), receber, ler e enviar por ela (cada pessoa só vê a própria caixa e as caixas compartilhadas em que o administrador a incluiu)',
   'fiscal.gerenciar': 'Fiscal: alterar tabelas tributárias e tipos de receita, salvar e CONFERIR apurações estimadas, registrar guias pagas e obrigações (nada é transmitido)',
+  'governanca.ver': 'Governança: ver reuniões e atas, todo o plano de ação 5W2H, o calendário de obrigações societárias e os indicadores de SLA das aprovações',
+  'governanca.gerenciar': 'Governança: registrar reuniões, escrever e APROVAR atas, criar deliberações/ações 5W2H, cadastrar obrigações societárias e definir o SLA das aprovações',
+  'governanca.etica': 'Governança: TRATAR os relatos do canal de ética (ler, responder, concluir e marcar impedidos); o conteúdo é confidencial',
 };
 
 /** Só pessoas podem ter estas permissões — nunca o Lion ou automações. */
 export const HUMAN_ONLY = new Set(['email.usar', 'diretoria.ver', 'governanca.alcadas','marketing.gerenciar', 'patrimonio.gerenciar', 'licenciamento.ver', 'licenciamento.gerenciar', 'qualidade.gerenciar', 'integracoes.gerenciar', 'compliance.ver', 'compliance.gerenciar', 'precos.ver', 'precos.aprovar', 'orcamento.ver', 'orcamento.editar', 'orcamento.aprovar', 'relatorios.ver', 'assistencia.ver', 'assistencia.atender', 'logistica.ver', 'logistica.gerenciar', 'fiscal.ver', 'fiscal.gerenciar', 'contabil.ver', 'contabil.lancar', 'contabil.fechar', 'juridico.ver', 'juridico.gerenciar', 'rh.ver', 'rh.gerenciar', 'rh.aprovar_ferias', 'estoque.ver', 'estoque.movimentar', 'estoque.ajustar', 'compras.solicitar', 'compras.gerenciar', 'compras.aprovar', 'sinistros.ver', 'sinistros.editar', 'sinistros.decidir', 'manutencao.ver', 'manutencao.editar', 'manutencao.aprovar', 'faturamento.ver', 'faturamento.emitir', 'empresas.gerenciar', 'licitacoes.ver', 'licitacoes.editar', 'financeiro.ver', 'financeiro.editar', 'reservas.aprovar', 'pagamentos.liberar', 'precos.gerenciar', 'docs.validar', 'contratos.emitir', 'painel.ver', 'fornecedores.aprovar']);
+HUMAN_ONLY.add('governanca.ver'); HUMAN_ONLY.add('governanca.gerenciar'); HUMAN_ONLY.add('governanca.etica'); // 099_governanca (SAL GOVERNANCE)
 
 /** Permissões que todo atendente tem. */
 const AGENT_DEFAULT = ['reservas.ver', 'reservas.criar', 'crm.ver', 'crm.editar', 'docs.ver', 'contratos.ver', 'solicitacoes.ver', 'solicitacoes.atender', 'frota.ver'];
