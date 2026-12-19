@@ -414,6 +414,20 @@ Detalhes em docs/COMPLIANCE.md.
 
 Uma tela com o status, as credenciais (cofre cifrado; o valor nunca volta para a tela nem para o Lion) e os logs de todas as integrações; as da M24 aparecem como "bloqueada — aguardando P-xx", sem simular nada. Só administrador (ou "Integrações: gerenciar"). Detalhes em docs/INTEGRACOES.md.
 
+Os **webhooks de saída** (Ajustes › 🔗 Webhooks de saída, permissão "Webhooks de saída: gerenciar") enviam os eventos da plataforma (por enquanto, os do atendimento) para URLs https cadastradas pela empresa. Cada envio vai assinado com HMAC-SHA256 e passa por uma fila com reenvio automático. Catálogo de eventos em docs/WEBHOOKS.md.
+
+### 4.8.9.1 Atendimento: SLA, distribuição, motivos e relatório (Ajustes › ⏱️ SLA, filas e motivos)
+
+O que foi acrescentado ao atendimento do WhatsApp e do chat do site. Tudo começa desligado, e o recebimento e o envio de mensagens não mudaram:
+
+- **Prazos (SLA) por setor:** 1ª resposta e resolução, contados da entrada na fila. Quando estouram, avisam por push quem tem "Atendimento: gerir" e o WhatsApp do supervisor.
+- **Distribuição automática:** por rodízio ou por menor carga, só para atendentes online do setor, com limite de conversas por pessoa.
+- **Motivo de encerramento:** pode ser obrigatório.
+- **Respostas rápidas por setor,** com variáveis como {nome} e {saudacao}.
+- **Relatório** por atendente, canal, setor e motivo, exportável em CSV.
+
+Detalhes em docs/ATENDIMENTO.md.
+
 ### 4.8.10 Qualidade e treinamento (🏅 Qualidade)
 
 Materiais (texto, link, PDF ou vídeo curto) por setor/cargo com versão e questionário opcional, trilhas com prazo pela admissão do RH, registro de capacitação ("li e entendi", cada um conclui só por si), treinamentos externos com certificado e validade, POPs com aceite obrigatório de cada versão nova, não conformidades com tarefa e eficácia, e indicadores; nada vem pré-cadastrado. Detalhes em docs/QUALIDADE.md.

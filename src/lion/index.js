@@ -67,6 +67,8 @@ import '../ged/store.js'; // 090 (SAL DOCS: repositório central de documentos, 
 import '../frota/gestao.js'; // 087 (frota: plano preventivo por modelo, documentos do carro, chaves e linha do tempo)
 import '../frota/desmobilizacao.js'; // 087 (frota: TCO, renovação e desmobilização/venda do carro)
 import '../bi.js'; // 091 (SAL BI: indicadores de locadora, metas, relatórios salvos e envio agendado)
+import '../webhooks-saida.js'; // 100 (webhooks de saída: eventos assinados com HMAC, fila e reenvio)
+import '../atendimento-avancado.js'; // 100 (atendimento: SLA e distribuição por fila, motivos de encerramento, relatório)
 import { sweepExpired } from './reservations.js';
 
 try {

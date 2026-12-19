@@ -83,6 +83,8 @@ export const PERMISSIONS = {
   'ged.ver': 'Documentos da empresa (SAL DOCS): ver o repositório central (contratos com fornecedores, licenças, apólices, laudos, políticas), versões, vencimentos, modelos e a busca única (cada módulo continua exigindo a própria permissão)',
   'ged.gerenciar': 'Documentos da empresa (SAL DOCS): cadastrar documentos e versões novas, pastas, etiquetas de confidencialidade, arquivar, modelos e gerar PDF, tarefa de renovação e ver a trilha de acesso',
   'ged.confidencial': 'Documentos da empresa (SAL DOCS): ver e baixar os documentos com etiqueta CONFIDENCIAL',
+  'atendimento.gerir': 'Atendimento (WhatsApp e chat do site): prazos (SLA) e distribuição automática por fila, motivos de encerramento, respostas rápidas por setor e relatório de atendimento',
+  'webhooks.gerenciar': 'Webhooks de saída: cadastrar URLs que recebem os eventos da plataforma (assinados com HMAC), ver as entregas e reenviar',
   'fiscal.gerenciar': 'Fiscal: alterar tabelas tributárias e tipos de receita, salvar e CONFERIR apurações estimadas, registrar guias pagas e obrigações (nada é transmitido)',
   'seguranca.ver': 'Segurança (093): ver a auditoria da empresa (com filtros e exportação), a matriz de quem tem acesso a quê, os perfis de permissão, as sessões abertas da equipe e quem está bloqueado por tentativas',
   'lgpd.atender': 'LGPD (093): registrar e atender pedidos do titular (acesso, correção, eliminação/anonimização…) com prazo, conferência de identidade e resposta; anonimizar continua só com o administrador',

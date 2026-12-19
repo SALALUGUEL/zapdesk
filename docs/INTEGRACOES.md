@@ -145,6 +145,10 @@ Todas as rotas exigem "Integrações: gerenciar" e usam a empresa do login:
 | `POST /api/integracoes/:key/credenciais/:campo/revogar` | Revoga |
 | `POST /api/integracoes/:key/testar` | Teste ao vivo, só leitura: `{ key, ok, ms, message, at }`. 409 se a integração não tem teste; 429 se testou há menos de 30 s |
 
+## 5.1 Webhooks de saída
+
+A integração `webhooks_saida` aparece na lista com os destinos ligados e um aviso quando alguma entrega desistiu nas últimas 24 h. As falhas de entrega vão para os logs desta central, sem segredos. O cadastro fica em Ajustes › 🔗 Webhooks de saída e o catálogo de eventos em docs/WEBHOOKS.md.
+
 ## 6. O que ficou de fora
 
 - **Mover as credenciais antigas para o cofre.** A chave do Claude, a senha do SMTP e as credenciais do canal oficial continuam onde sempre estiveram. A senha do SMTP e as do canal oficial já ficam cifradas; a chave do Claude fica nos ajustes. A central mostra se estão configuradas e onde mudar. Migrar exige mexer nesses fluxos, por isso foi deixado para uma decisão do dono.

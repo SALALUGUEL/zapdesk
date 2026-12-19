@@ -640,8 +640,10 @@ $('#btnUnread').onclick = () => action(async () => {
   upsertChat(await api(`/api/chats/${encodeURIComponent(id)}/unread`, { method: 'POST' }));
 });
 $('#btnClose').onclick = () => action(async () => {
-  if (!confirm('Finalizar este atendimento? O cliente recebe a mensagem de encerramento, se estiver ligada.')) return;
-  await api(chatUrl('close'), { method: 'POST' });
+  // 100: motivo de encerramento (public/atendimento-avancado.js); null = cancelou
+  const closeBody = window.atdCloseBody ? await window.atdCloseBody() : (confirm('Finalizar este atendimento? O cliente recebe a mensagem de encerramento, se estiver ligada.') ? {} : null);
+  if (!closeBody) return;
+  await api(chatUrl('close'), { method: 'POST', body: closeBody });
   $('#btnBack').click();
 });
 $('#transferSel').onchange = (e) => action(async () => {
@@ -678,11 +680,11 @@ $('#btnSummary').onclick = () => action(async () => {
 
 // Envio
 function renderQuick() {
-  $('#quickSel').innerHTML = '<option value="">Respostas rápidas</option>' + state.quick.map((q) => `<option value="${q.id}">${esc(q.shortcut)}</option>`).join('');
+  $('#quickSel').innerHTML = '<option value="">Respostas rápidas</option>' + (window.atdQuick ? window.atdQuick(state.quick) : state.quick).map((q) => `<option value="${q.id}">${esc(q.shortcut)}</option>`).join('');
 }
 $('#quickSel').onchange = (e) => {
   const q = state.quick.find((x) => String(x.id) === e.target.value);
-  if (q) { $('#text').value = q.text; $('#text').focus(); }
+  if (q) { $('#text').value = window.atdFill ? window.atdFill(q.text) : q.text; $('#text').focus(); }
   e.target.value = '';
 };
 // Vários anexos de uma vez: ficam na fila e são enviados um atrás do outro
@@ -915,7 +917,7 @@ function slashMatches() {
   const v = $('#text').value;
   if (!v.startsWith('/') || v.includes('\n')) return null;
   const q = v.slice(1).toLowerCase();
-  return state.quick.filter((r) => r.shortcut.toLowerCase().includes(q) || r.text.toLowerCase().includes(q)).slice(0, 8);
+  return (window.atdQuick ? window.atdQuick(state.quick) : state.quick).filter((r) => r.shortcut.toLowerCase().includes(q) || r.text.toLowerCase().includes(q)).slice(0, 8);
 }
 function renderSlash() {
   const list = slashMatches();
@@ -930,7 +932,7 @@ function renderSlash() {
 function pickSlash(id) {
   const r = state.quick.find((x) => String(x.id) === String(id));
   if (!r) return;
-  $('#text').value = r.text;
+  $('#text').value = window.atdFill ? window.atdFill(r.text) : r.text;
   $('#slashMenu').classList.add('hidden');
   $('#text').focus();
 }

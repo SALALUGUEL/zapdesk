@@ -90,6 +90,8 @@ import { licenciamentoRouter } from './licenciamento.js';
 import { integracoesRouter, setProbe as setIntegrationProbe, logIntegration } from './integracoes.js';
 import { pagamentosRouter, pagamentosWebhookRouter } from './pagamentos/index.js'; // 077
 import { rentRouter } from './rent/routes.js'; // 086: SAL RENT (Comercial › 🗓️ Locações)
+import { webhooksRouter, startWebhooks } from './webhooks-saida.js'; // 100: webhooks de saída
+import * as atd from './atendimento-avancado.js'; // 100: SLA, distribuição, motivos e relatório do atendimento
 import { loginStep, qrDataUrl, setWhatsappSender as set2faWhatsapp } from './core/twofa.js';
 import * as avisos from './avisos.js';
 import * as seg from './seguranca.js'; // 093: sessões (inatividade, aparelho), política de senha, alerta de login, pedidos LGPD
@@ -645,12 +647,14 @@ app.post('/api/chats/:id/assign', auth, (req, res) => {
 app.post('/api/chats/:id/close', auth, wrap(async (req, res) => {
   const chat = getChat(req.params.id);
   if (!chat) throw new Error('Conversa não encontrada');
+  const motivo = atd.checkCloseReason(req.body); // 100: motivo de encerramento (obrigatório só se ligado)
   updateChat(chat.id, { status: 'fechada', unread: 0, bot_state: null });
   db.prepare('UPDATE chats SET waiting_since = NULL, wait_alerted = 0 WHERE id = ?').run(chat.id);
   const ticketId = ensureTicket(chat.id);
   db.prepare('UPDATE tickets SET closed_at = ?, closed_by = ?, assigned_to = COALESCE(?, ?), department_id = ? WHERE id = ?')
     .run(Math.floor(Date.now() / 1000), req.user.id, chat.assigned_to, req.user.id, chat.department_id, ticketId);
-  systemNote(chat.id, `${req.user.name} finalizou o atendimento`);
+  atd.saveCloseReason(ticketId, motivo);
+  systemNote(chat.id, `${req.user.name} finalizou o atendimento${motivo ? ` (motivo: ${motivo.name})` : ''}`);
   bus.emit('ticket-closed', { ticketId });
   if (req.body?.silent !== true) await bot.onClose(chat.id);
   res.json(getChat(chat.id));
@@ -993,6 +997,18 @@ app.use('/api/bi', biRouter({ auth })); // 091: SAL BI
 setTaskNotifier((ids, payload) => push.notifyUsers(ids, payload));
 setAssistNotifier((ids, payload) => push.notifyUsers(ids, payload)); // Assistência 24h: chamado novo, plantão e prazo estourado
 startAssistencia();
+app.use('/api/webhooks-saida', webhooksRouter({ auth })); // 100: webhooks de saída (HMAC, fila e reenvio)
+app.use('/api/atendimento', atd.atendimentoRouter({ auth })); // 100: SLA e distribuição por fila, motivos, relatório
+atd.setAtendimentoDeps({
+  isOpen: () => getSetting('hours_enabled') !== '1' || bot.isOpenNow(),
+  isConnected: (id) => [...io.sockets.sockets.values()].some((s) => s.data.user?.id === id), // "online" só com o ZapDesk aberto
+  notify: async ({ userIds, title, body, chatId, text }) => {
+    push.notifyUsers(userIds, { title, body, chatId }).catch(() => {});
+    await supervisor.notifySupervisor(text).catch(() => {}); // só se a Fiscalização estiver ligada
+  },
+});
+atd.startAtendimento();
+startWebhooks();
 /** Manda um arquivo (boleto, nota) no WhatsApp e registra na conversa. */
 const sendFileWa = (author) => async (jid, buffer, mime, name) => {
   const ext = mime === 'application/pdf' ? 'pdf' : mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
@@ -1524,6 +1540,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/marketing.js"', `src="/marketing.js?v=${BUILD}"`)
   .replace('src="/alcadas.js"', `src="/alcadas.js?v=${BUILD}"`)
   .replace('src="/email.js"', `src="/email.js?v=${BUILD}"`)
+  .replace('src="/atendimento-avancado.js"', `src="/atendimento-avancado.js?v=${BUILD}"`)
   .replace('src="/menu-modulos.js"', `src="/menu-modulos.js?v=${BUILD}"`)
   .replace('src="/crm360.js"', `src="/crm360.js?v=${BUILD}"`)
   .replace('src="/crm-relacionamento.js"', `src="/crm-relacionamento.js?v=${BUILD}"`)
