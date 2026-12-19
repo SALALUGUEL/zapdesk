@@ -61,6 +61,7 @@ import '../cobranca.js'; // 088 (cobrança: encargos, acordos com parcelamento, 
 import '../seguranca.js'; // 093 (segurança: sessões, política de senha, perfis de permissão, pedidos LGPD do titular)
 import '../crm/relacionamento.js'; // 092 (CRM: classificação interna, restrições, NPS, fidelidade e mesclagens auditadas)
 import '../rent/fechamento.js'; // 086 (SAL RENT: regras de devolução, bloqueios, prorrogação, lista de espera e fechamento da locação)
+import '../ged/store.js'; // 090 (SAL DOCS: repositório central de documentos, versões, trilha de acesso e modelos → PDF)
 import { sweepExpired } from './reservations.js';
 
 try {

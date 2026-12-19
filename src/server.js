@@ -77,6 +77,7 @@ import { orcamentoRouter } from './orcamento.js';
 import { precificacaoRouter } from './precificacao.js';
 import { complianceRouter } from './compliance.js';
 import { qualidadeRouter } from './qualidade.js';
+import { gedRouter } from './ged/routes.js';
 import { patrimonioRouter } from './patrimonio.js';
 import { marketingRouter } from './marketing.js';
 import { alcadasRouter } from './alcadas.js';
@@ -976,6 +977,7 @@ setIntegrationProbe('canal_oficial', () => canalStatus());
 app.use('/api/integracoes', integracoesRouter({ auth }));
 app.use('/api/pagamentos', pagamentosRouter({ auth })); // 077: cobrança Pix/boleto/link da fatura
 app.use('/api/qualidade', qualidadeRouter({ auth }));
+app.use('/api/ged', gedRouter({ auth })); // SAL DOCS (090): repositório central, busca única e vencimentos
 app.use('/api/licenciamento', licenciamentoRouter({ auth }));
 app.use('/api/patrimonio', patrimonioRouter({ auth }));
 app.use('/api/marketing', marketingRouter({ auth }));
@@ -1505,6 +1507,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/seguranca.js"', `src="/seguranca.js?v=${BUILD}"`)
   .replace('src="/integracoes.js"', `src="/integracoes.js?v=${BUILD}"`)
   .replace('src="/qualidade.js"', `src="/qualidade.js?v=${BUILD}"`)
+  .replace('src="/ged.js"', `src="/ged.js?v=${BUILD}"`)
   .replace('src="/licenciamento.js"', `src="/licenciamento.js?v=${BUILD}"`)
   .replace('src="/patrimonio.js"', `src="/patrimonio.js?v=${BUILD}"`)
   .replace('src="/marketing.js"', `src="/marketing.js?v=${BUILD}"`)

@@ -1,5 +1,7 @@
 # LION DOCS — documentos dos clientes
 
+> Documentos da **empresa** (contratos com fornecedores, licenças, apólices, laudos, modelos em PDF) e a busca única em todos os módulos ficam em **🗂️ Documentos (SAL DOCS)**: veja `docs/SAL-DOCS.md`.
+
 ## Como funciona
 1. O documento chega de duas formas:
    - **pelo WhatsApp**: na conversa, 🪪 Ficha › 📁 arquivos › botão **🪪** no arquivo. O cliente do CRM é achado ou criado automaticamente;
