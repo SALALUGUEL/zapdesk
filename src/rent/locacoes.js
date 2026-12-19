@@ -22,7 +22,8 @@ import { migration } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { requirePerm, can, PermissionError } from '../core/permissions.js';
 import { calculateQuote, countDays, KM_PACKAGES } from '../lion/pricing.js';
-import { pricingSettings } from '../lion/catalog.js';
+import { pricingSettings, seasonDaysFor } from '../lion/catalog.js';
+import { companySetting } from '../core/tenancy.js';
 import * as resv from '../lion/reservations.js';
 import { createEntry } from '../financeiro.js';
 import { issueAmendment } from '../contracts/aditivos.js';
@@ -260,17 +261,40 @@ const hasClosing = (rid) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type
  * Total da proposta para `days` diárias com os preços CONGELADOS da proposta aprovada (quote_json):
  * locação + km do pacote com o desconto progressivo do motor de preços, adicionais por dia × dias,
  * proteção proporcional por dia. Adicionais únicos (não por dia) ficam de fora: não mudam com os dias.
+ * 115: com a opção rent_temporada_cotacao LIGADA, aplica também a temporada (ver frozenSeason). Desligada,
+ * o cálculo e o resultado são exatamente os de sempre (nem chave nova).
+ * ctx = { startAt, categoryId } — retirada do pedido e categoria, para as diárias além das da proposta.
  */
-export function frozenTotal(companyId, q, days) {
+export function frozenTotal(companyId, q, days, ctx = {}) {
   const pkg = String(q.km?.package ?? '');
   const priceKey = pkg === 'livre' ? '1000' : pkg;
+  const season = companySetting(companyId, 'rent_temporada_cotacao', '0') === '1' ? frozenSeason(companyId, q, days, ctx) : undefined;
   const base = { dailyCents: q.rental?.dailyCents, kmPackage: pkg, kmPrices: { [priceKey]: q.km?.perDayCents }, maxDiscountPct: pricingSettings(companyId).max_discount_pct,
     fees: (q.fees || []).filter((f) => f.perDay).map((f) => ({ code: f.code, name: f.name, cents: f.unitCents, perDay: true, qty: f.qty })),
-    periodRates: q.rental?.periodRates || undefined }; // 102: tarifa semanal/mensal congelada na proposta (só existe se a opção estava ligada)
+    periodRates: q.rental?.periodRates || undefined, // 102: tarifa semanal/mensal congelada na proposta (só existe se a opção estava ligada)
+    ...(season ? { season } : {}) };
   // km livre exige 3 diárias no motor; para a conta proporcional usamos o preço de referência (1.000 km/dia)
   const calc = calculateQuote({ ...base, kmPackage: pkg === 'livre' && days < 3 ? '1000' : pkg, days });
   const prot = q.protection?.cents && q.days ? Math.round((q.protection.cents * days) / q.days) : 0;
-  return { totalCents: calc.totalCents + prot, subtotalCents: calc.subtotalCents, feesCents: calc.feesCents, protectionCents: prot, discountPct: calc.discount.pct };
+  const out = { totalCents: calc.totalCents + prot, subtotalCents: calc.subtotalCents, feesCents: calc.feesCents, protectionCents: prot, discountPct: calc.discount.pct };
+  if (calc.rental.season) out.season = { cents: calc.rental.season.cents, dayPcts: calc.rental.season.dayPcts, hits: calc.rental.season.hits };
+  return out;
+}
+
+/**
+ * 115: % de temporada de cada diária para o cálculo congelado. As diárias JÁ cobertas pela proposta (q.days) usam o %
+ * congelado nela (q.rental.season.dayPcts; sem temporada na proposta = 0). As diárias A MAIS (prorrogação) usam as
+ * temporadas cadastradas agora, pela data (retirada + i dias, horário de Cuiabá) e categoria do pedido.
+ * Nenhuma diária com % → undefined (nada muda).
+ */
+function frozenSeason(companyId, q, days, { startAt = null, categoryId = null } = {}) {
+  const frozen = Array.isArray(q.rental?.season?.dayPcts) ? q.rental.season.dayPcts : [];
+  const qDays = Number.isInteger(q.days) && q.days > 0 ? q.days : 0;
+  const extra = days > qDays && startAt ? seasonDaysFor(companyId, categoryId ?? q.vehicle?.category_id, startAt + qDays * 86400, days - qDays) : undefined;
+  const dayPcts = Array.from({ length: days }, (_, i) => (i < qDays ? Number(frozen[i]) || 0 : Number(extra?.dayPcts?.[i - qDays]) || 0));
+  if (!dayPcts.some((x) => x)) return undefined;
+  const hits = [...(qDays && days > 0 ? (q.rental?.season?.hits || []).map((h) => ({ ...h, frozen: true })) : []), ...(extra?.hits || [])];
+  return { dayPcts, hits };
 }
 
 /**
@@ -293,13 +317,16 @@ export function extensionCalc(companyId, r, newEnd) {
   const oldDays = countDays(r.start_at * 1000, r.end_at * 1000);
   const newDays = countDays(r.start_at * 1000, newEnd * 1000);
   const pkg = String(q.km?.package ?? '');
-  const a = frozenTotal(companyId, q, oldDays);
-  const b = frozenTotal(companyId, q, newDays);
+  const ctx = { startAt: r.start_at, categoryId: r.category_id };
+  const a = frozenTotal(companyId, q, oldDays, ctx);
+  const b = frozenTotal(companyId, q, newDays, ctx);
   return {
     old_days: oldDays, new_days: newDays, added_days: newDays - oldDays, amount_cents: b.totalCents - a.totalCents,
     detail: { daily_cents: q.rental?.dailyCents, km_per_day_cents: q.km?.perDayCents, km_label: q.km?.label, discount_old_pct: a.discountPct, discount_new_pct: b.discountPct,
       rental_km_delta_cents: b.subtotalCents - a.subtotalCents, fees_delta_cents: b.feesCents - a.feesCents, protection_delta_cents: b.protectionCents - a.protectionCents,
-      franchise_km_new: KM_PACKAGES[pkg]?.perDay != null ? KM_PACKAGES[pkg].perDay * newDays : null },
+      franchise_km_new: KM_PACKAGES[pkg]?.perDay != null ? KM_PACKAGES[pkg].perDay * newDays : null,
+      // 115: só com a opção de temporada ligada E alguma diária numa temporada (desligada = detalhe idêntico ao de sempre)
+      ...(a.season || b.season ? { season_old_cents: a.season?.cents || 0, season_new_cents: b.season?.cents || 0, season_new_day_pcts: b.season?.dayPcts || [], season_hits: b.season?.hits || [] } : {}) },
   };
 }
 

@@ -118,7 +118,8 @@ export function previewClosing(companyId, reservationId, input = {}) {
   }
   if (daysCharged < daysContracted) {
     let diff = null;
-    try { diff = frozenTotal(companyId, q, daysContracted).totalCents - frozenTotal(companyId, q, daysCharged).totalCents; } catch (e) { warnings.push(`Diferença da devolução antecipada não calculada: ${e.message}`); }
+    const ctx = { startAt: r.start_at, categoryId: r.category_id }; // 115: temporada congelada da proposta, com a opção ligada
+    try { diff = frozenTotal(companyId, q, daysContracted, ctx).totalCents - frozenTotal(companyId, q, daysCharged, ctx).totalCents; } catch (e) { warnings.push(`Diferença da devolução antecipada não calculada: ${e.message}`); }
     add({ key: 'credito_antecipada', kind: 'credito', label: `Devolução antecipada (${daysContracted - daysCharged} diária(s) a menos)`, suggested_cents: null, reference_cents: diff,
       note: `Usou ${daysCharged} de ${daysContracted} diárias. ${diff != null ? `Diferença pelo preço congelado: ${brl(diff)}. ` : ''}Quanto devolver depende do contrato/política da empresa: informe o valor (0 = não devolve).` });
   }

@@ -115,13 +115,23 @@ export function kmPricesFor(companyId, model) {
  * diária i = data (horário de Cuiabá) da retirada + i dias. Sem opção, sem data ou sem temporada que bata → undefined.
  */
 function seasonFor(companyId, categoryId, startAt, days) {
-  if (companySetting(companyId, 'rent_temporada_cotacao', '0') !== '1' || !startAt || !Number.isInteger(days) || days < 1 || days > MAX_DAYS) return undefined;
+  if (companySetting(companyId, 'rent_temporada_cotacao', '0') !== '1') return undefined;
+  const s = seasonDaysFor(companyId, categoryId, startAt, days);
+  return s && s.dayPcts.some((x) => x) ? s : undefined;
+}
+
+/**
+ * 110/115: % de temporada de cada diária a partir de `startAt` (diária i = data em Cuiabá de startAt + i dias), pelas
+ * temporadas ATIVAS cadastradas agora. Não olha a opção (quem chama decide). Sem tabela/temporada/data → undefined.
+ * Usada também pela prorrogação/troca/devolução antecipada (src/rent/locacoes.js frozenTotal) para as diárias novas.
+ */
+export function seasonDaysFor(companyId, categoryId, startAt, days) {
+  if (!startAt || !Number.isInteger(days) || days < 1 || days > MAX_DAYS) return undefined;
   if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'price_seasons'").get()) return undefined;
   const seasons = db.prepare('SELECT id, category_id, name, start_date, end_date, recurring, pct, active FROM price_seasons WHERE company_id = ? AND active = 1').all(companyId);
   if (!seasons.length) return undefined;
   const dates = Array.from({ length: days }, (_, i) => new Date((startAt + i * 86400 - 4 * 3600) * 1000).toISOString().slice(0, 10));
-  const s = seasonDayPcts(seasons, dates, categoryId);
-  return s.dayPcts.some((x) => x) ? s : undefined;
+  return seasonDayPcts(seasons, dates, categoryId);
 }
 
 /**

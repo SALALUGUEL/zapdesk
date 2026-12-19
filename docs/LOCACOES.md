@@ -110,7 +110,7 @@ Guardadas por empresa em `company_settings`. Desligadas, nada muda (há teste pr
 |---|---|---|
 | `rent_tarifa_periodo` | Cotação usa a tarifa semanal/mensal do veículo (regra em `docs/REGRAS-DE-PRECIFICACAO.md`) | `precos.gerenciar` |
 | `rent_capacidade_frota` | Mapa de disponibilidade conta os carros da Frota e permite filtrar por unidade | `locacoes.gerenciar` |
-| `rent_temporada_cotacao` (110) | Cotação aplica as temporadas/feriados da Precificação (ver `docs/PRECIFICACAO.md`) | `precos.aprovar` |
+| `rent_temporada_cotacao` (110) | Cotação aplica as temporadas/feriados da Precificação (ver `docs/PRECIFICACAO.md`). Desde a 115, vale também na prorrogação, na devolução antecipada e na troca de categoria. | `precos.aprovar` |
 
 ## Aviso de restrição do cliente (102)
 - Quando o cliente tem restrição **ativa** no CRM (`restrictionAlert()` de `src/crm/relacionamento.js`, pelo cadastro ou pelo CPF/CNPJ), aparece um aviso com a categoria da restrição:
@@ -180,7 +180,7 @@ Guardadas por empresa em `company_settings`. Desligadas, nada muda (há teste pr
 - `POST /espera/:id/situacao|converter`
 
 ## Fora deste módulo (pendências)
-- **Ligar a tarifa semanal/mensal** (opção pronta, desligada) e definir se a regra é esta ou outra ("o menor entre os dois"): decisão do dono. **Temporadas** da Precificação aplicadas na cotação: ainda só sugestão.
+- **Ligar a tarifa semanal/mensal** (opção pronta, desligada) e definir se a regra é esta ou outra ("o menor entre os dois"): decisão do dono. **Temporadas** da Precificação na cotação, prorrogação, devolução antecipada e troca: opção pronta (desligada); ligar é decisão do dono.
 - **Ligar o mapa pela Frota** (opção pronta, desligada) e decidir se a **aprovação** também passa a contar os carros da Frota/unidade: decisão do dono.
 - **Unidade preenchida sozinha** na criação do pedido (pela unidade do atendente ou do carro): hoje vem da retirada ou é informada no cartão.
 - **Uso da unidade nos indicadores do BI** (pedidos/contratos por unidade): as expressões SQL estão prontas; ligar nos relatórios é da frente BI.
