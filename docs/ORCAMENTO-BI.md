@@ -4,6 +4,8 @@ Missão M17. O módulo fica no botão **📊 Orçamento e BI** da barra lateral,
 
 A janela tem quatro abas: **📋 Orçamento** (versões), **⚖️ Orçado × realizado**, **🏷️ Centros de custo** e **📈 Relatórios**.
 
+A frente **SAL BI** acrescentou três abas — **🎯 Indicadores** (comparativo período × período), **🏁 Metas** e **🧩 Relatórios salvos** (construtor e envio agendado por e-mail/WhatsApp) — e os relatórios "Indicadores da locadora" (`kpi_*`) no hub: ver **docs/BI.md**.
+
 **O Lion (IA) não vê, não monta e não aprova nada** do orçamento nem dos relatórios. A aprovação é sempre de uma pessoa.
 
 ## Regras que não mudam

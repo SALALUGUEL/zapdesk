@@ -1230,11 +1230,17 @@
       <button data-orcpane="orcCmp">⚖️ Orçado × realizado</button>
       <button data-orcpane="orcCc">🏷️ Centros de custo</button>
       <button data-orcpane="orcRel">📈 Relatórios</button>
+      <button data-orcpane="biInd" data-bi="1">🎯 Indicadores</button>
+      <button data-orcpane="biMetas" data-bi="1">🏁 Metas</button>
+      <button data-orcpane="biSalvos" data-bi="1">🧩 Relatórios salvos</button>
     </nav>
     <div id="orcOrc" class="orc-pane com-pane"></div>
     <div id="orcCmp" class="orc-pane com-pane hidden"></div>
     <div id="orcCc" class="orc-pane com-pane hidden"></div>
     <div id="orcRel" class="orc-pane com-pane hidden"></div>
+    <div id="biInd" class="orc-pane com-pane hidden"></div>
+    <div id="biMetas" class="orc-pane com-pane hidden"></div>
+    <div id="biSalvos" class="orc-pane com-pane hidden"></div>
   </dialog>
   <dialog id="ctbDlg" class="dlg com-dlg">
     <header class="dlg-head"><strong>📒 Contabilidade</strong><button class="icon" data-close>✕</button></header>
@@ -1585,6 +1591,7 @@
   <script src="/contabilidade.js"></script>
   <script src="/fiscal.js"></script>
   <script src="/orcamento.js"></script>
+  <script src="/bi.js"></script>
   <script src="/precificacao.js"></script>
   <script src="/compliance.js"></script>
   <script src="/integracoes.js"></script>

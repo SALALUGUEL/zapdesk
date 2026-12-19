@@ -33,7 +33,7 @@
   async function loadMeta() { ox.meta = await api('/api/orcamento/meta'); return ox.meta; }
   async function open(tab) {
     try { await loadMeta(); } catch (err) { return alert(err.message); }
-    $$('#orcTabs button').forEach((b) => b.classList.toggle('hidden', b.dataset.orcpane === 'orcRel' ? !ox.meta.can_reports : !ox.meta.can_view));
+    $$('#orcTabs button').forEach((b) => b.classList.toggle('hidden', (b.dataset.orcpane === 'orcRel' || b.dataset.bi) ? !ox.meta.can_reports : !ox.meta.can_view)); // data-bi: abas do SAL BI (public/bi.js)
     if (!$('#orcDlg').open) $('#orcDlg').showModal();
     go(tab || (ox.meta.can_view ? 'orcOrc' : 'orcRel'));
   }
