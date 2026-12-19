@@ -100,6 +100,7 @@ import { marketingBeneficiosRouter } from './marketing-beneficios.js'; // 109: b
 import { startRecurring } from './fin-rotinas.js'; // 114: lançamentos recorrentes do Financeiro
 import { startGovAvisos } from './governanca-avisos.js'; // 109: avisos ativos da Governança (desligado por padrão)
 import { emailRouter } from './email.js';
+import { migracaoRouter } from './migracao.js'; // 118: migração de dados (M25)
 import { diretoriaRouter } from './diretoria.js';
 import { biRouter } from './bi.js'; // 091: SAL BI (indicadores de locadora, metas, relatórios salvos e envio agendado)
 import { licenciamentoRouter } from './licenciamento.js';
@@ -1025,6 +1026,7 @@ app.use('/api/integracoes', integracoesRouter({ auth }));
 app.use('/api/pagamentos', pagamentosRouter({ auth })); // 077: cobrança Pix/boleto/link da fatura
 app.use('/api/qualidade', qualidadeRouter({ auth }));
 app.use('/api/ged', gedRouter({ auth })); // SAL DOCS (090): repositório central, busca única e vencimentos
+app.use('/api/migracao', migracaoRouter({ auth })); // 118: migração de dados (lotes, simulação, importação, numeração, conferência)
 app.use('/api/licenciamento', licenciamentoRouter({ auth }));
 app.use('/api/patrimonio', patrimonioRouter({ auth }));
 app.use('/api/marketing', marketingRouter({ auth }));
@@ -1615,6 +1617,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/reserva-local.js"', `src="/reserva-local.js?v=${BUILD}"`)
   .replace('src="/rent.js"', `src="/rent.js?v=${BUILD}"`)
   .replace('src="/licitacoes-tender.js"', `src="/licitacoes-tender.js?v=${BUILD}"`)
+  .replace('src="/migracao.js"', `src="/migracao.js?v=${BUILD}"`) // 118
   .replace('src="/app.js"', `src="/app.js?v=${BUILD}"`);
 app.get(['/', '/index.html'], (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
