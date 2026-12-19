@@ -29,6 +29,11 @@
 // importar, desfazer e numeração) — as duas só pessoas (HUMAN_ONLY), nunca o Lion. Funcionário restrito às
 // suas unidades não usa (403). Isolamento por company_id em tudo. Auditoria em cada passo.
 // Recomendação: fazer primeiro numa BASE DE TESTE (cópia), nunca direto em produção.
+// 121: entidade "reservas futuras" → reservation_requests pelo createRequest de sempre: cada linha vira um PEDIDO DE
+// RESERVA "Aguardando análise" (status solicitada), com a cotação da tabela ATUAL da SAL; o valor combinado no sistema
+// antigo e o código antigo ficam nas observações para a equipe conferir. Nunca aprova nem confirma sozinho; não confere
+// vaga (a equipe confere ao analisar). Exige também a permissão reservas.criar. Desfazer apaga o pedido, as versões e o
+// histórico dele, só enquanto nada mudou (mesma trava dos outros lotes).
 // ---------------------------------------------------------------------------
 import crypto from 'node:crypto';
 import express from 'express';
@@ -48,10 +53,12 @@ import './financeiro.js';
 import './portal/store.js';
 import { numberingConfig, saveNumbering } from './contracts/store.js';
 import { setNumbering as setInvoiceNumbering } from './faturamento.js';
+import { createRequest } from './lion/reservations.js'; // 121: reservas futuras entram como pedido aguardando análise
+import { KM_PACKAGES } from './lion/pricing.js';
 
 export const MAX_FILE = 25 * 1024 * 1024;
 export const MAX_ROWS = 20000;
-const TARGETS = ['customers', 'fleet_vehicles', 'fin_entries', 'fleet_fines', 'fleet_services'];
+const TARGETS = ['customers', 'fleet_vehicles', 'fin_entries', 'fleet_fines', 'fleet_services', 'reservation_requests']; // 121: reservation_requests (coluna pela 121_migracao_reservas)
 
 migration('118_migracao', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS migr_batches (
@@ -116,6 +123,11 @@ migration('118_migracao', (d) => {
   for (const t of TARGETS) {
     if (!hasColumn(t, 'migr_batch_id')) d.exec(`ALTER TABLE ${t} ADD COLUMN migr_batch_id INTEGER`);
   }
+});
+
+// 121: reservas futuras do sistema antigo (pedido de reserva aguardando conferência). Só acrescenta a coluna.
+migration('121_migracao_reservas', (d) => {
+  if (!hasColumn('reservation_requests', 'migr_batch_id')) d.exec('ALTER TABLE reservation_requests ADD COLUMN migr_batch_id INTEGER');
 });
 
 // ---------------------------------------------------------------------------- utilidades
@@ -183,6 +195,19 @@ const T = {
   email: (v) => { const s = txt(v, 120)?.toLowerCase(); if (!s) return null; if (!isEmail(s)) throw new Refuse(`e-mail inválido (${String(v).trim()})`); return s; },
   phone: (v) => { const s = String(v ?? '').trim(); if (!s) return null; const p = normPhone(s); if (!p) throw new Refuse(`telefone inválido (${s})`); return p; },
   year: (v, label) => { const s = String(v ?? '').trim(); if (!s) return null; const m = /(19|20)\d{2}(?!.*(19|20)\d{2})/.exec(s); if (!m) throw new Refuse(`${label}: ano inválido (${s})`); return Number(m[0]); },
+  // 121: data com hora opcional ("20/01/2027 10:00", "2027-01-20T10:00") → { date, time|null }
+  datetime: (v, label) => {
+    const s = String(v ?? '').trim();
+    if (!s) return null;
+    const date = parseDate(s);
+    if (!date) throw new Refuse(`${label}: data inválida (${s})`);
+    const serial = /^\d+\.\d+$/.test(s) ? Math.round((Number(s) % 1) * 1440) : null;
+    const m = /(?:^|[\sT])(\d{1,2})[:h](\d{2})/.exec(s);
+    const time = m ? `${m[1].padStart(2, '0')}:${m[2]}` : serial != null ? `${String(Math.floor(serial / 60)).padStart(2, '0')}:${String(serial % 60).padStart(2, '0')}` : null;
+    if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Refuse(`${label}: hora inválida (${s})`);
+    return { date, time };
+  },
+  time: (v, label) => { const s = String(v ?? '').trim(); if (!s) return null; const m = /^(\d{1,2})[:h](\d{2})/.exec(s); const t = m ? `${m[1].padStart(2, '0')}:${m[2]}` : null; if (!t || !/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) throw new Refuse(`${label}: hora inválida (${s})`); return t; },
   uf: (v) => { const s = txt(v, 10)?.toUpperCase(); if (!s) return null; if (!/^[A-Z]{2}$/.test(s)) throw new Refuse(`UF inválida (${s})`); return s; },
 };
 const F = (key, label, type, { req = false, syn = [], help = '' } = {}) => ({ key, label, type, req, syn: [norm(label), ...syn.map(norm)], help });
@@ -358,8 +383,25 @@ export const ENTITIES = {
       F('fornecedor', 'Fornecedor / oficina', T.text(160), { syn: ['fornecedor', 'oficina'] }),
     ],
   },
+  reservas_futuras: {
+    label: 'Reservas futuras (entram como pedido aguardando análise)', target: 'reservation_requests', amount: null, extraPerm: 'reservas.criar',
+    fields: [
+      { ...DOC_FIELDS[0], req: true },
+      F('retirada', 'Data da retirada (com ou sem hora)', T.datetime, { req: true, syn: ['retirada', 'data retirada', 'inicio', 'data inicio', 'saida', 'data saida'] }),
+      F('hora_retirada', 'Hora da retirada', T.time, { syn: ['hora retirada', 'hora saida', 'hora inicio'], help: 'Só se a hora vier numa coluna separada. Sem hora nenhuma, a linha é recusada (nada é inventado).' }),
+      F('devolucao', 'Data da devolução (com ou sem hora)', T.datetime, { req: true, syn: ['devolucao', 'data devolucao', 'fim', 'data fim', 'retorno', 'data retorno'] }),
+      F('hora_devolucao', 'Hora da devolução', T.time, { syn: ['hora devolucao', 'hora retorno', 'hora fim'] }),
+      F('modelo', 'Modelo do carro (como cadastrado na SAL)', T.text(120), { syn: ['modelo', 'veiculo', 'carro'], help: 'Comparado com "marca modelo" ou "modelo" da Tabela de preços. Sem modelo, vale a categoria se ela tiver um modelo ativo só.' }),
+      F('categoria', 'Categoria / grupo', T.text(60), { syn: ['categoria', 'grupo', 'classe'] }),
+      F('km_pacote', 'Pacote de km (1, 100, 300, 1000 ou livre)', T.text(20), { req: true, syn: ['km', 'pacote km', 'franquia', 'km dia', 'pacote'] }),
+      F('valor_combinado', 'Valor combinado no sistema antigo', T.money, { syn: ['valor', 'valor total', 'total', 'valor combinado'], help: 'Só para conferência: vai para as observações. A cotação do pedido é a da tabela atual da SAL.' }),
+      F('codigo_antigo', 'Código/nº da reserva no sistema antigo', T.text(40), { syn: ['codigo', 'reserva', 'numero reserva', 'n reserva', 'nº reserva', 'id'] }),
+      F('telefone', 'Telefone do cliente', T.phone, { syn: ['telefone', 'celular', 'fone', 'whatsapp'] }),
+      F('observacoes', 'Observações', T.text(2000), { syn: ['observacao', 'observacoes', 'obs'] }),
+    ],
+  },
 };
-const ORDER_HINT = 'Ordem recomendada: clientes → veículos → contratos → faturas → recibos → contas a receber/pagar → multas → manutenções (contratos, faturas, contas a receber e multas procuram o cliente e o carro já importados).';
+const ORDER_HINT = 'Ordem recomendada: clientes → veículos → contratos → faturas → recibos → contas a receber/pagar → multas → manutenções → reservas futuras (contratos, faturas, contas a receber, multas e reservas procuram o cliente e o carro já importados).';
 
 // ---------------------------------------------------------------------------- leitura do arquivo
 export function readSheet(buf, fileName = '') {
@@ -709,6 +751,57 @@ const RUN = {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(ctx.cid, veh.id, kind, status, v.data, v.km ?? null, description, v.custo ?? null, v.fornecedor || null, ctx.actor.user.id, t, t, ctx.batch.id).lastInsertRowid);
     return { table: 'fleet_services', id, stamp: t, amount: v.custo ?? null };
   },
+  /** 121: reserva futura → pedido de reserva "Aguardando análise" (createRequest de sempre, cotação da tabela atual). */
+  reservas_futuras(ctx, v, obs) {
+    const c = customerByDoc(ctx.cid, v.cpf_cnpj_cliente);
+    const ts = (dt, hour, label) => {
+      const time = dt.time || hour;
+      if (!time) throw new Refuse(`${label}: hora não informada (ligue a coluna da hora ou use data com hora)`);
+      return Math.floor(Date.parse(`${dt.date}T${time}:00-04:00`) / 1000); // horário de Cuiabá
+    };
+    const startAt = ts(v.retirada, v.hora_retirada, 'Retirada');
+    const endAt = ts(v.devolucao, v.hora_devolucao, 'Devolução');
+    if (endAt <= startAt) throw new Refuse('devolução antes (ou na mesma hora) da retirada');
+    if (startAt <= now()) throw new Refuse('a retirada já passou: não é reserva futura (contratos antigos entram como histórico)');
+    const pkg = String(v.km_pacote).toLowerCase().replace(/\s*km.*$/, '').replace(/\./g, '').trim();
+    if (!Object.hasOwn(KM_PACKAGES, pkg)) throw new Refuse(`pacote de km não reconhecido (${v.km_pacote}): use 1, 100, 300, 1000 ou livre`);
+    const models = db.prepare('SELECT m.id, m.brand, m.model, m.category_id, c.name AS cat_name, c.code AS cat_code FROM vehicle_models m LEFT JOIN vehicle_categories c ON c.id = m.category_id WHERE m.company_id = ? AND m.active = 1').all(ctx.cid);
+    let model = null;
+    if (v.modelo) {
+      const n = norm(v.modelo);
+      const hits = models.filter((m) => norm(`${m.brand} ${m.model}`) === n || norm(m.model) === n);
+      if (hits.length > 1) throw new Refuse(`modelo "${v.modelo}" bate com mais de um modelo ativo na SAL: use "marca modelo"`);
+      model = hits[0] || null;
+      if (!model) throw new Refuse(`modelo "${v.modelo}" não está ativo na Tabela de preços da SAL`);
+    } else if (v.categoria) {
+      const n = norm(v.categoria);
+      const hits = models.filter((m) => norm(m.cat_name) === n || norm(m.cat_code) === n);
+      if (!hits.length) throw new Refuse(`categoria "${v.categoria}" sem modelo ativo na SAL`);
+      if (hits.length > 1) throw new Refuse(`a categoria "${v.categoria}" tem ${hits.length} modelos ativos: informe o modelo`);
+      model = hits[0];
+    } else throw new Refuse('informe o modelo ou a categoria do carro');
+    const same = db.prepare("SELECT id, code FROM reservation_requests WHERE company_id = ? AND customer_doc = ? AND start_at = ? AND end_at = ? AND status NOT IN ('cancelada','recusada','expirada')").get(ctx.cid, c.doc, startAt, endAt);
+    if (same) seen(ctx, 'reservation_requests', same.id, `pedido ${same.code} do mesmo cliente e período`);
+    const own = [
+      'IMPORTADO DO SISTEMA ANTIGO — conferir vaga, preço e condições antes de aprovar.',
+      v.codigo_antigo ? `Código no sistema antigo: ${v.codigo_antigo}.` : null,
+      v.valor_combinado != null ? `Valor combinado no sistema antigo: ${(v.valor_combinado / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} (a cotação abaixo é a da tabela atual da SAL).` : null,
+      v.observacoes,
+    ].filter(Boolean).join('\n');
+    let r;
+    try {
+      r = createRequest(ctx.cid, ctx.actor, { customer_name: c.name, customer_doc: c.doc, customer_phone: v.telefone || db.prepare('SELECT phone FROM customers WHERE id = ?').pluck().get(c.id) || null,
+        model_id: model.id, start_at: startAt, end_at: endAt, km_package: pkg, notes: obs(own) });
+    } catch (err) {
+      if (err instanceof PermissionError) throw err;
+      throw new Refuse(`cotação não montada: ${err.message}`);
+    }
+    db.prepare('UPDATE reservation_requests SET customer_id = ?, migr_batch_id = ? WHERE id = ?').run(c.id, ctx.batch.id, r.id);
+    db.prepare(`INSERT INTO reservation_events (request_id, company_id, actor_type, actor_id, actor_name, action, from_status, to_status, version, justification, at)
+      VALUES (?, ?, 'user', ?, ?, 'importado_migracao', 'solicitada', 'solicitada', 1, ?, ?)`).run(r.id, ctx.cid, String(ctx.actor.user.id), ctx.actor.user.name || null, `Migração lote #${ctx.batch.id}, linha ${ctx.line}`, now());
+    const stamp = db.prepare('SELECT updated_at FROM reservation_requests WHERE id = ?').pluck().get(r.id);
+    return { table: 'reservation_requests', id: r.id, stamp, amount: null }; // valor antigo só nas observações (a conferência compara quantidades)
+  },
 };
 function runOne(entity, ctx, v, obs) {
   if (entity === 'contratos') return RUN.legacy(ctx, v, obs, 'contrato');
@@ -731,6 +824,7 @@ function runBatch(cid, actor, b, { commit }) {
   if (!mapping.some(Boolean)) throw fail('SEM_MAPEAMENTO', 'Ligue as colunas da planilha aos campos da SAL antes de simular');
   const missing = spec.fields.filter((f) => f.req && !mapping.includes(f.key)).map((f) => f.label);
   if (missing.length) throw fail('CAMPO_OBRIGATORIO', `Falta ligar uma coluna a: ${missing.join(', ')}`);
+  if (spec.extraPerm) requirePerm(actor, spec.extraPerm, `Para importar "${spec.label}" você precisa também da permissão "${spec.extraPerm}"`); // 121
   const rows = db.prepare('SELECT id, line, cells_json FROM migr_rows WHERE batch_id = ? ORDER BY line').all(b.id);
   const ctx = { cid, actor, batch: b, t: now(), created: new Map(), line: 0 };
   const results = [];
@@ -809,8 +903,8 @@ export function importBatch(cid, actor, id, body = {}) {
 }
 
 // ---------------------------------------------------------------------------- desfazer
-const REF_COLS = { customers: ['customer_id', 'owner_customer_id'], fleet_vehicles: ['vehicle_id'], fin_entries: ['fin_entry_id'], fleet_fines: ['fine_id'], fleet_services: ['service_id'], migr_legacy_docs: [] };
-const REF_SKIP = { customers: ['customer_identities'] };
+const REF_COLS = { customers: ['customer_id', 'owner_customer_id'], fleet_vehicles: ['vehicle_id'], fin_entries: ['fin_entry_id'], fleet_fines: ['fine_id'], fleet_services: ['service_id'], migr_legacy_docs: [], reservation_requests: ['request_id', 'reservation_id'] };
+const REF_SKIP = { customers: ['customer_identities'], reservation_requests: ['reservation_versions', 'reservation_events'] }; // 121: versões/histórico do próprio pedido
 function allTables() { return db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all().map((r) => r.name); }
 const colsOf = (t) => db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
 
@@ -867,6 +961,10 @@ export function undoBatch(cid, actor, id, body = {}) {
     for (const r of rows) {
       if (!TARGETS.includes(r.target_table) && r.target_table !== 'migr_legacy_docs') continue;
       if (r.target_table === 'customers') db.prepare('DELETE FROM customer_identities WHERE company_id = ? AND customer_id = ?').run(cid, r.target_id);
+      if (r.target_table === 'reservation_requests' && db.prepare('SELECT 1 FROM reservation_requests WHERE id = ? AND company_id = ? AND migr_batch_id = ?').get(r.target_id, cid, b.id)) { // 121
+        db.prepare('DELETE FROM reservation_events WHERE request_id = ? AND company_id = ?').run(r.target_id, cid);
+        db.prepare('DELETE FROM reservation_versions WHERE request_id = ?').run(r.target_id);
+      }
       removed += db.prepare(`DELETE FROM ${r.target_table} WHERE id = ? AND company_id = ? AND migr_batch_id = ?`).run(r.target_id, cid, b.id).changes;
     }
     db.prepare("UPDATE migr_rows SET result = 'desfeita' WHERE batch_id = ? AND result = 'importada'").run(b.id);
@@ -934,7 +1032,7 @@ export function setEntityNumbering(cid, actor, entityId, body = {}) {
 }
 
 // ---------------------------------------------------------------------------- conferência lado a lado
-const AMOUNT_COL = { customers: null, fleet_vehicles: 'purchase_cents', fin_entries: 'amount_cents', fleet_fines: 'amount_cents', fleet_services: 'cost_cents', migr_legacy_docs: 'amount_cents' };
+const AMOUNT_COL = { customers: null, fleet_vehicles: 'purchase_cents', fin_entries: 'amount_cents', fleet_fines: 'amount_cents', fleet_services: 'cost_cents', migr_legacy_docs: 'amount_cents', reservation_requests: null };
 export function reconciliation(cid, actor) {
   viewer(actor, cid);
   const batches = db.prepare("SELECT * FROM migr_batches WHERE company_id = ? AND status IN ('simulado', 'importado') ORDER BY id").all(cid);
