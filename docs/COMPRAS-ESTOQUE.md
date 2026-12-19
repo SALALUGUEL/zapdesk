@@ -1,8 +1,8 @@
 # 📦 Compras e estoque
 
-Missão M11. Fica no botão **📦 Compras** da barra lateral (aparece só para quem tem alguma permissão de estoque ou compras). Código: `src/compras.js` (migrações `049_compras_estoque` e `063_compras_avaliacao_fornecedores`), tela: `public/compras.js`, testes: `test/compras-estoque.test.js` e `test/compras-avaliacao.test.js`.
+Missão M11. Fica no botão **📦 Compras** da barra lateral (aparece só para quem tem alguma permissão de estoque ou compras). Código: `src/compras.js` (migrações `049_compras_estoque`, `063_compras_avaliacao_fornecedores` e `094_suprimentos`) e `src/suprimentos.js` (inventário com aprovação, divergências, reposição, mapa e pedido imprimíveis — SAL SUPPLY/STOCK), telas: `public/compras.js` e `public/suprimentos.js`, testes: `test/compras-estoque.test.js`, `test/compras-avaliacao.test.js`, `test/supply-inventario.test.js` e `test/supply-compras.test.js`.
 
-Abas: **📦 Itens**, **🔁 Movimentações**, **🛒 Requisições e pedidos** e **⚠️ Alertas**. Na ordem de serviço de manutenção (Frota › Ordens de serviço) há a caixa **📦 Peças do estoque**, com o botão **Usar peça do estoque**.
+Abas: **📦 Itens**, **🔁 Movimentações**, **🛒 Requisições e pedidos**, **⚠️ Alertas**, **📋 Inventário** e **🔄 Reposição**. Na ordem de serviço de manutenção (Frota › Ordens de serviço) há a caixa **📦 Peças do estoque**, com o botão **Usar peça do estoque**.
 
 Nada é apagado: item e local são **arquivados/desativados**, item retirado de uma requisição fica marcado, cotação retirada fica marcada, compra é **cancelada** ou **encerrada**. Erro de movimentação se corrige com **devolução** ou **ajuste de inventário**, e as duas linhas ficam no histórico.
 
@@ -97,6 +97,45 @@ No recebimento dá para escolher o **arquivo XML da NF-e** que o fornecedor mand
 - Fornecedor digitado sem cadastro (só nome/CNPJ) também pode ser avaliado; aparece na lista como "sem cadastro", agrupado pelo CNPJ (ou pelo nome).
 - Entra no histórico do pedido/OS e no `audit_log` (`compras.fornecedor_avaliado`, `compras.avaliacao_anulada`). Cada empresa só vê as suas avaliações.
 
+
+## 📋 Inventário com aprovação (094)
+
+Aba **📋 Inventário**. Substitui o "acerto na mão" por uma contagem conferida, com o ajuste aprovado por outra pessoa.
+
+1. **Abrir** (`estoque.movimentar`): escolha o **local**; opcionalmente **só uma categoria** e **contagem às cegas** (quem conta não vê o saldo do sistema; quem tem "Ajusta estoque" vê). Entram os itens ativos com saldo no local e os que têm o local como padrão. Um inventário aberto por local (INV-00001, numeração por empresa). Botão **🖨️ Folha de contagem** para levar ao almoxarifado (sem o saldo quando é às cegas).
+2. **Contar**: lance a quantidade física de cada item (e uma observação). Item achado que não estava na lista: **➕ Incluir**. Salvar quantas vezes quiser.
+3. **Enviar para aprovação**: todos os itens precisam de contagem (zero é contagem). O **saldo do sistema é refeito nesse momento**; a diferença (contado − sistema) é valorada pelo **custo médio** do envio: **sobras** e **faltas** em R$.
+4. **Aprovar** (`estoque.ajustar`; o **Lion nunca**): confere a versão vista na tela; passa pela **alçada** do tipo **"Ajuste de inventário do estoque"** (valor = sobras + faltas; docs/ALCADAS.md). **Segregação de funções:** quem abriu ou enviou (não administrador) não aprova o próprio. Só então o estoque muda: um movimento **ajuste** por item com diferença, motivo "Inventário INV-…", ligado ao inventário (`count_id`). Se houve movimentação no local depois do envio, a aprovação é **recusada** (`SALDO_MUDOU`): reprove, confira e envie de novo.
+5. **Reprovar** (volta para contagem, com motivo) ou **cancelar** (com motivo). Nada se apaga; tudo no `audit_log` (`estoque.inventario_*`).
+
+O **ajuste avulso** (item › Ajuste de inventário) continua existindo para correções pontuais por quem tem "Ajusta estoque".
+
+## ⚠️ Divergências no recebimento (094)
+
+No pedido de compra emitido (pedido, recebido em parte, recebido ou encerrado), o bloco **⚠️ Divergências no recebimento**:
+
+- **Registrar** (quem recebe: `estoque.movimentar` ou `compras.gerenciar`): tipo — **falta, avaria/defeito, item errado, preço diferente, qualidade, atraso, outro** —, item do pedido, recebimento, quantidade, valor e descrição.
+- **Resolver** (comprador, `compras.gerenciar`): **reposto, abatimento, devolvido ao fornecedor, aceito, saldo cancelado, outro** (outro exige descrição).
+- Entra no histórico do pedido e no `audit_log` (`compras.divergencia`, `compras.divergencia_resolvida`). Lista geral em **🛒 Compras › ⚠️ Divergências no recebimento**, com a **contagem por fornecedor** (total e abertas) para apoiar a avaliação.
+- **Não mexe no estoque nem no Financeiro sozinha**: receba só o que chegou (o saldo do pedido fica em aberto); devolução física = saída do estoque; abatimento = ajuste da conta a pagar no 💰 Financeiro por quem tem a permissão.
+
+## 🔄 Sugestão de reposição (094)
+
+Aba **🔄 Reposição** (`estoque.ver`). Para cada item ativo:
+
+- **consumo diário** = (saídas − devoluções dos últimos N dias, todos os locais) ÷ N (N = 30, 60, 90 ou 180);
+- **ponto de pedido** = estoque mínimo + consumo diário × **prazo de reposição** do item (campo novo no cadastro do item, em dias; vazio = 0);
+- sugere quando **saldo + o que já está em compra em aberto ≤ ponto de pedido**, a quantidade para chegar a ponto de pedido + consumo diário × **dias de cobertura** (15 a 90), arredondada para cima (inteiro para unidade/par/jogo/caixa/pacote; 0,1 para litro/quilo/metro);
+- mostra custo estimado (custo médio) e o último fornecedor que entregou.
+
+É só sugestão: a pessoa confere, marca os itens e clica **🛒 Gerar requisição** (`compras.solicitar`) — sai **uma** requisição comum, que segue cotação, aprovação humana e pedido.
+
+## 🖨️ Mapa comparativo e pedido de compra imprimíveis (094)
+
+- **📊 Mapa comparativo** (no detalhe da requisição, com cotações): tabela item × fornecedor com o **menor preço de cada item em verde**, total (marca o menor), prazo, pagamento, validade, **média de avaliação** do fornecedor e observação. Alertas: **menos de 3 cotações**; **a escolhida não é a de menor total** (com a diferença); **sem justificativa**. O sistema não escolhe.
+- **Justificativa da escolha:** ao escolher uma cotação que não é a de menor total, a tela pede a justificativa (prazo, qualidade, garantia…); com menos de 3 cotações, é opcional. Fica na requisição (`choice_reason`), no histórico e no mapa. Hoje **não bloqueia** o envio (ver pendências).
+- **🖨️ Pedido de compra** (depois de emitido): comprador (CNPJ da unidade da requisição; sem ela, o CNPJ padrão), fornecedor (CNPJ, endereço, contato), itens, total, pagamento, prazo, local de entrega, aprovação (quem, quando, valor) e assinaturas. Abre em nova aba para imprimir ou salvar em PDF; o envio ao fornecedor é pela pessoa (e-mail/WhatsApp). Auditado (`compras.pedido_impresso`).
+
 ## Anexos e backup
 
 Cotações/propostas, notas fiscais (PDF ou imagem) e **XML da NF-e**, até 10 MB cada e 40 por compra, gravados **cifrados** em `DATA_DIR/compras` (mesma chave dos documentos). A pasta `compras` entra no backup de arquivos para o Dropbox (docs/BACKUP.md). O download sai com `Content-Security-Policy: sandbox`; XML sempre como arquivo baixado.
@@ -123,6 +162,11 @@ Cada compra tem histórico (quem, quando, o quê). Toda movimentação guarda qu
 | `POST /pedidos/:id/avaliacao` · `GET/POST /os/:id/avaliacao` | Avaliar o fornecedor do pedido / a oficina da OS (`prazo`, `qualidade`, `preco`, `atendimento` de 1 a 5, `comment`) |
 | `POST /avaliacoes/:id/anular` | Anular uma avaliação (`reason`) |
 | `GET /fornecedores?q=` · `GET /fornecedores/avaliacoes?key=s:<id>` | Lista com médias · histórico de um fornecedor (`key` também `d:<cnpj>` ou `n:<nome>` para os sem cadastro) |
+| `GET/POST /inventarios`, `GET /inventarios/:id`, `GET /inventarios/:id/folha` | Inventários (094): lista (`status=abertos`), abrir (`location_id`, `category`, `blind`), detalhe, folha de contagem (HTML) |
+| `POST /inventarios/:id/itens`, `PUT /inventarios/:id/contagem`, `POST /inventarios/:id/enviar`, `/aprovar` (`rev`), `/reprovar`, `/cancelar` | Fluxo do inventário |
+| `GET /divergencias?status=`, `GET/POST /pedidos/:id/divergencias`, `POST /divergencias/:id/resolver` | Divergências no recebimento (094) |
+| `GET /reposicao?dias=&cobertura=`, `POST /reposicao/requisicao` | Sugestão de reposição e geração da requisição (094) |
+| `GET /pedidos/:id/mapa` (JSON), `GET /pedidos/:id/mapa.html`, `GET /pedidos/:id/impressao` | Mapa comparativo e pedido de compra imprimível (094) |
 
 ## Unidade (funcionário restrito às suas unidades)
 - O **local de estoque** tem unidade (já existia) e a **requisição/pedido** ganhou o campo **Unidade** (em branco = a do local de entrega).
@@ -131,6 +175,8 @@ Cada compra tem histórico (quem, quando, o quê). Toda movimentação guarda qu
 ## Não faz (ainda)
 
 - Consulta/manifestação de NF-e na SEFAZ e importação automática das notas (precisa de certificado digital; ver P-11).
-- Pedido de compra em PDF para enviar ao fornecedor e envio pelo portal do fornecedor.
-- Inventário cíclico agendado, lote/validade/número de série, código de barras.
+- Envio do pedido de compra pelo portal do fornecedor ou por e-mail automático (hoje: imprimir/PDF e a pessoa envia).
+- Inventário cíclico agendado (curva ABC), lote/validade/número de série, código de barras/QR na etiqueta do item.
+- Justificativa obrigatória para escolher cotação que não é a de menor total (hoje é alerta; decisão do dono).
+- Requisição vinda direto da OS (peça que falta no estoque).
 - Custo médio por local (o custo médio é um só por item na empresa).

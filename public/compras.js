@@ -53,6 +53,8 @@
     if (tab === 'ceMov') renderMovs();
     if (tab === 'cePed') renderPurchases();
     if (tab === 'ceAlert') renderAlerts();
+    if (tab === 'ceInv') window.supplyUi?.renderCounts();
+    if (tab === 'ceRep') window.supplyUi?.renderReplenish();
   }
 
   // ======================================================== resumo
@@ -116,6 +118,7 @@
         <label>Unidade <select name="unit">${opt(m.units, i.unit || 'un')}</select></label>
         <label>Estoque mínimo <input name="min" inputmode="decimal" style="width:90px" value="${i.min ? qt(i.min) : ''}" placeholder="0" /></label>
         <label>Local padrão <select name="location_id">${locOpts(i.location_id, '—')}</select></label>
+        <label title="Dias entre pedir e receber; usado na sugestão de reposição">Prazo de reposição (dias) <input name="lead_days" inputmode="numeric" style="width:70px" value="${i.lead_days ?? ''}" /></label>
       </div>
       <label>Observação <input name="notes" maxlength="1000" value="${esc(i.notes || '')}" /></label>
       <p class="pt-new-actions"><button class="btn primary">Salvar</button> <span class="muted" data-ce-msg></span></p>
@@ -250,6 +253,7 @@
         <label>Procurar <input type="search" id="cePQ" placeholder="Nº RQ/PC, fornecedor ou descrição" /></label>
         ${m.can_request ? '<button type="button" class="btn primary" data-ce="nova-req">➕ Nova requisição</button>' : ''}
         <button type="button" class="btn" data-ce="fornecedores">⭐ Avaliação de fornecedores</button>
+        <button type="button" class="btn" data-sx="divergencias">⚠️ Divergências no recebimento</button>
       </div>
       <div class="table-wrap"><table class="table com-table" id="cePTable"></table></div>
       <p class="muted small-note">Fluxo: <b>requisição</b> → <b>cotações</b> com fornecedores (3 é o recomendado, não obrigatório) → escolha da cotação → <b>aprovação</b> (só quem tem "Aprova compras"; o Lion nunca aprova) → <b>pedido de compra</b> (PC) → <b>recebimento</b> total ou parcial, que dá entrada no estoque. A conta a pagar, se gerada, fica <b>em aberto</b> no 💰 Financeiro até alguém dar baixa.</p>`;
@@ -413,6 +417,10 @@
 
       ${p.receipts.length ? ratingBlock(p.rating, p.ratings, p.can_rate, 'compra') : ''}
 
+      <div id="ceDivBox"></div>
+      <p class="row wrap" style="gap:6px">${p.quotes.length ? `<a class="btn" href="/api/compras/pedidos/${p.id}/mapa.html" target="_blank" rel="noopener">📊 Mapa comparativo</a>` : ''}
+        ${p.po_code ? `<a class="btn" href="/api/compras/pedidos/${p.id}/impressao" target="_blank" rel="noopener">🖨️ Pedido de compra (imprimir/PDF)</a>` : ''}</p>
+      ${p.choice_reason && p.quote_id ? `<p class="small-note">Justificativa da escolha: ${esc(p.choice_reason)}</p>` : ''}
       <h4 class="dash-h">📎 Anexos <small class="muted">(propostas, notas fiscais, XML)</small></h4>
       <div>${p.files.map((f) => `<a href="/api/compras/pedidos/${p.id}/anexos/${f.id}?view=1" target="_blank" rel="noopener">📎 ${esc(f.name)}</a> <small class="muted">${esc(f.kind_label)}${f.quote_id ? ` · cotação de ${esc(p.quotes.find((q) => q.id === f.quote_id)?.supplier_name || '(retirada)')}` : ''} · ${esc(f.user_name || '')} · ${brDT(f.at)}</small>`).join('<br>') || '<span class="muted">Nenhum anexo.</span>'}</div>
       ${p.can_buy || p.can_receive || p.can_edit ? `<form class="rep-filters" data-ce-form="anexo"><label>Tipo <select name="kind">${opt(m.file_kinds, 'cotacao')}</select></label>
@@ -422,6 +430,7 @@
       <h4 class="dash-h">Histórico</h4>
       <ul class="fr-links">${p.history.map((h) => `<li><small class="muted">${brDT(h.at)} · ${esc(h.user_name || 'sistema')}</small><br>${esc(h.body)}</li>`).join('')}</ul>`;
     $$('[data-ce-form="cotacao"], [data-ce-form="fornecedor"]', el('cePed')).forEach(bindSupplier);
+    window.supplyUi?.divBox(p);
   }
   function bindSupplier(f) {
     const sync = () => $$('[data-ce-free]', f).forEach((x) => x.classList.toggle('hidden', !!f.supplier_id.value));
@@ -450,7 +459,16 @@
     }
     const lc = t.closest('[data-ce-loc]');
     if (lc) return (async () => { try { await api(`/api/compras/locais/${lc.dataset.ceLoc}/${lc.dataset.on === '1' ? 'desativar' : 'reativar'}`, { method: 'POST' }); await loadMeta(); renderLocations(); } catch (err) { fail(err); } })();
-    const es = t.closest('[data-ce-escolher]'); if (es) return actP(() => api(`/api/compras/pedidos/${ce.cur.id}/cotacoes/${es.dataset.ceEscolher}/escolher`, { method: 'POST' }), 'Cotação escolhida');
+    const es = t.closest('[data-ce-escolher]');
+    if (es) {
+      const q = ce.cur.quotes.find((x) => x.id === Number(es.dataset.ceEscolher));
+      const full = ce.cur.quotes.filter((x) => ce.cur.items.every((it) => x.prices[it.id] != null));
+      const min = full.length ? Math.min(...full.map((x) => x.total_cents)) : null;
+      let reason = '';
+      if (q && min != null && q.total_cents > min) { reason = prompt(`Esta cotação (${brl(q.total_cents)}) não é a de menor total (${brl(min)}). Justifique a escolha (prazo, qualidade, garantia…):`); if (reason === null) return; }
+      else if (ce.cur.quotes.length < 3) { reason = prompt('Menos de 3 cotações. Justificativa (opcional):', ''); if (reason === null) return; }
+      return actP(() => api(`/api/compras/pedidos/${ce.cur.id}/cotacoes/${es.dataset.ceEscolher}/escolher`, { method: 'POST', body: { reason } }), 'Cotação escolhida');
+    }
     const rt = t.closest('[data-ce-retirar]');
     if (rt) { const reason = prompt('Retirar esta cotação? Motivo (opcional; nada é apagado):'); if (reason === null) return; return actP(() => api(`/api/compras/pedidos/${ce.cur.id}/cotacoes/${rt.dataset.ceRetirar}/retirar`, { method: 'POST', body: { reason } }), 'Cotação retirada'); }
     const b = t.closest('[data-ce]'); if (!b) return;
@@ -594,4 +612,5 @@
   setTimeout(refreshBadge, 4500);
   setInterval(refreshBadge, 600000);
   window.openCompras = open;
+  window.comprasCtx = { ce, brl, brDate, brDT, qt, opt, locOpts, el, fail, openPurchase, loadMeta, refreshBadge, info };
 })();
