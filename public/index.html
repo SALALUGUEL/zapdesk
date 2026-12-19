@@ -210,6 +210,8 @@
       <button data-pane="paneBackup">Backup</button>
       <button data-pane="paneSup">Fiscalização</button>
       <button data-pane="paneReports">Relatórios</button>
+      <button data-pane="paneAtend">⏱️ SLA, filas e motivos</button>
+      <button data-pane="paneWebhooks">🔗 Webhooks de saída</button>
       <button data-pane="paneLogins">Acessos</button>
       <button data-pane="paneWebchat">Chat do site</button>
       <button data-pane="paneAvisos">🔔 Avisos automáticos</button>
@@ -240,6 +242,8 @@
         <button class="btn primary">Adicionar usuário</button>
       </form>
     </div>
+    <div class="pane hidden" id="paneAtend"><div id="atdBox" class="muted">Carregando…</div></div>
+    <div class="pane hidden" id="paneWebhooks"><div id="whBox" class="muted">Carregando…</div></div>
     <div class="pane hidden" id="paneQuick">
       <ul id="quickList" class="plain"></ul>
       <form id="quickForm" class="grid">
@@ -1597,6 +1601,7 @@
   <script src="/alcadas.js"></script>
   <script src="/email.js"></script>
   <script src="/diretoria.js"></script>
+  <script src="/atendimento-avancado.js"></script>
   <script src="/menu-modulos.js"></script>
   <script src="/flow-editor.js"></script>
 </body>

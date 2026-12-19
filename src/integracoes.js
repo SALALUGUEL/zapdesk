@@ -262,6 +262,16 @@ export const CATALOG = [
       return { situation: 'ativa', detail: `Chave(s) ativa(s); o servidor guarda só a impressão digital.${erros ? ` ${erros} chamada(s) recusada(s) nas últimas 24 h.` : ''}`, last_at, warning: erros ? `${erros} chamada(s) MCP recusada(s) em 24 h` : null };
     },
   },
+  { // 100_webhooks_saida (src/webhooks-saida.js, docs/WEBHOOKS.md)
+    key: 'webhooks_saida', name: 'Webhooks de saída (eventos da plataforma para outros sistemas, assinados com HMAC)', category: 'acesso', scope: 'empresa', where: 'Ajustes › 🔗 Webhooks de saída',
+    detect(cid) {
+      const total = scalar('SELECT COUNT(*) FROM wh_endpoints WHERE company_id = ? AND active = 1', cid) || 0;
+      const last_at = scalar("SELECT MAX(delivered_at) FROM wh_deliveries WHERE company_id = ? AND status = 'entregue'", cid);
+      if (!total) return { situation: 'inativa', detail: 'Nenhum destino cadastrado.', last_at };
+      const desistiu = scalar("SELECT COUNT(*) FROM wh_deliveries WHERE company_id = ? AND status = 'desistiu' AND created_at >= ?", cid, now() - DAY) || 0;
+      return { situation: 'ativa', detail: `${total} destino(s) ligado(s).`, last_at, warning: desistiu ? `${desistiu} entrega(s) sem sucesso após 7 tentativas em 24 h` : null };
+    },
+  },
   {
     key: 'web_push', name: 'Notificações no celular e no computador (Web Push)', category: 'notificacoes', scope: 'instalacao', where: 'Botão 🔔 Avisos de cada pessoa',
     detect() {
