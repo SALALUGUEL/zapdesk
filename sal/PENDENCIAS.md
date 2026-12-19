@@ -27,3 +27,17 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 | P-21 | Quais **plataformas de reserva** a SAL usa ou quer usar (M24) e o acesso à documentação/credencial de cada uma. Hoje aparecem como "bloqueada" na Central de integrações (M23), sem conexão simulada. | Dono | Reservas vindas de plataformas externas | adiada pelo dono em 17/12/2026 ("veremos depois") |
 | P-22 | **Modelo comercial do licenciamento/franquia** (M22): planos reais (nome e módulos de cada um), limites (usuários, carros, unidades), taxa de adesão, mensalidade, royalty (percentual e **base de cálculo**: faturamento bruto, receita de locação…), periodicidade e forma de cobrança, território e **exclusividade** (cidade, região, raio), regras de suspensão e encerramento e o **contrato padrão**. Hoje a tela 🤝 Licenciados tem os campos prontos e vazios ("definir (P-22)"); nenhum valor, percentual ou cláusula foi inventado e nenhuma cobrança é gerada (ver docs/LICENCIAMENTO.md). | Dono e jurídico | Valores dos planos, relatório de royalties com números, exclusividade territorial, contrato padrão | adiada pelo dono em 17/12/2026: foco em uso próprio da plataforma |
 | P-23 | Conversas pelo WhatsApp com o **suporte do LOCAVIA** e com a **contabilidade (Agilize)**: números de WhatsApp de cada um; o dono envia a primeira mensagem pelo ZapDesk (abre a conversa) e gera a chave de ação do MCP (Configurações) para o Claude ler a conversa e propor respostas. Cada mensagem do Claude só sai depois que um administrador aprova no painel. | Dono | Inventário do LOCAVIA (P-04) e ajustes de férias com a contabilidade | aberta |
+
+## Novas pendências da onda 1 das frentes (19/12/2026)
+
+| ID | O que falta | Quem resolve | Impacto |
+|---|---|---|---|
+| P-24 | Cadastrar regras de devolução (valor por 1/8 de tanque, lavagem, tolerância de atraso) em Comercial › Locações › Regras | dono/gerente | sem isso o fechamento pede os valores à mão |
+| P-25 | Informar multa, juros e cláusula do contrato em Financeiro › Régua › Encargos; decidir se liga a régua (ao ligar, os lembretes antigos param) | dono/financeiro | sem isso nenhum encargo é calculado e a régua fica desligada |
+| P-26 | Dar permissões novas às pessoas (financeiro.negociar, crm.restricao.aprovar para 2+ pessoas, locacoes.gerenciar/fechar, frota.vender, ged.*, metas/relatórios) — cada módulo tem a aba "Quem pode/Quem acessa" | administrador | hoje só o administrador usa as funções novas |
+| P-27 | Validar pontos e faixas da classificação de clientes e definir níveis da fidelidade | dono | classificação segue como "sugestão inicial"; fidelidade desligada |
+| P-28 | Faixas salariais dos cargos; Agilize confirmar o layout do CSV mensal do RH | RH/dono + contabilidade | alerta de fora da faixa e uso real da exportação |
+| P-29 | Prazo interno dos pedidos LGPD, nomear o encarregado (DPO) e canal do titular no site | dono/jurídico | conformidade LGPD |
+| P-30 | Política de devolução antecipada e franquia de avaria por plano de proteção | jurídico/dono | valores informados à mão no fechamento |
+| P-31 | Tarifa semanal/mensal e temporada na cotação (regra de preço) | dono | preço de locações longas |
+| P-32 | Planos preventivos (intervalos por modelo) e política de renovação da frota | gestor da frota | agenda preventiva vazia até cadastrar |

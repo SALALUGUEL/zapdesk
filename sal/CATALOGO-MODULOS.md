@@ -287,3 +287,107 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | SAL OWNER | Portal do proprietário/investidor do veículo | 🟡 | aba 📈 Meus carros: rentabilidade só dos próprios carros desde o início da parceria (test/portais.test.js, Playwright). Falta o repasse: regras da parceria não definidas (P-19) |
 | SAL PARTNER | Portal do fornecedor/parceiro | ✅ | site Minha conta (fornecedor) |
 | SAL EXECUTIVE | Visão executiva no celular | ✅ | Painel da diretoria em /#diretoria: cartões grandes, sem tabelas, tela cheia até 600 px (Playwright 390x844), "Instalar como app" e "Enviar resumo" pelo compartilhamento do aparelho; além do Painel do gestor e do resumo diário no WhatsApp |
+
+## Onda 1 das frentes paralelas (integrada em 19/12/2026)
+
+| Módulo | Funcionalidade | Situação | Evidência |
+|---|---|---|---|
+| RH | Checklist de admissão e integração (modelo por empresa, quem/quando) | ✅ | src/rh-pessoal.js (089); test/people-pessoal.test.js; Playwright |
+| RH | Checklist de desligamento com devolução conferida e revogação do acesso ao ZapDesk | ✅ | revokeAccess (089); test/people-pessoal.test.js |
+| RH | EPI, uniformes, chaves e equipamentos entregues/devolvidos | ✅ | hr_issued_items (089); test/people-pessoal.test.js |
+| RH | Solicitações do colaborador (atestado, ajuste de ponto, declaração) com aprovação | ✅ | hr_requests (089), aba 🙋 Minha área; test/people-pessoal.test.js |
+| RH | Cargos e salários (CBO, faixa informada pela empresa) | ✅ | hr_positions (089); test/people-pessoal.test.js |
+| RH | Exportação dos eventos do mês para a contabilidade (CSV) | ✅ | accountingCsv (089); test/people-pessoal.test.js |
+| RH | ASO com tipo e periodicidade do PCMSO | 🟡 | hoje documento com validade; depende do PCMSO |
+| RH | Avaliação de desempenho periódica | ⬜ | — |
+| RH | Escalas de trabalho por unidade | ⬜ | — |
+| RH | Férias coletivas (CLT 139–141) | ⬜ | — |
+| RH | Fechamento mensal com trava após exportação | ⬜ | — |
+| RH | Folha de pagamento / eSocial | ⛔ | contabilidade |
+| RH | Ponto certificado REP/AFD | ⛔ | equipamento certificado |
+| Financeiro | Régua de cobrança configurável (etapas, canais, pausa, prévia, histórico) | ✅ | src/cobranca.js (088); test/finance-cobranca.test.js; Playwright |
+| Financeiro | Acordo de dívida com parcelamento e aprovação humana (financeiro.negociar) | ✅ | src/cobranca.js; test/finance-cobranca.test.js |
+| Financeiro | Multa e juros por atraso conforme contrato (sem padrão; CDC art. 52 §1º para CPF) | ✅ | lateRules; test/finance-cobranca.test.js |
+| Financeiro | Aging de recebíveis e contas a pagar (CSV, escopo de unidade) | ✅ | aging; test/finance-cobranca.test.js |
+| Financeiro | Acordo/régua sobre cobrança de fatura | ⬜ | recusado de propósito |
+| Financeiro | Fluxo de caixa com cenários | ⬜ | — |
+| Financeiro | Conciliação por regras configuráveis | ⬜ | — |
+| Financeiro | Rateio entre centros de custo | ⬜ | — |
+| Financeiro | Adiantamentos e reembolsos da equipe | ⬜ | — |
+| Financeiro | Cartões corporativos | ⬜ | — |
+| Financeiro | Boleto/Pix nas parcelas do acordo | ⛔ | P-05 |
+| Financeiro | Negativação e protesto | ⛔ | birô/cartório |
+| SAL Security | Minhas sessões e aparelhos (encerrar uma ou as outras) | ✅ | src/seguranca.js (093); test/seguranca-login.test.js |
+| SAL Security | Administrador vê e encerra sessões da equipe | ✅ | /api/seguranca/sessoes; test/seguranca-login.test.js |
+| SAL Security | Expiração por inatividade configurável (desligada por padrão) | ✅ | sessionAlive; test/seguranca-login.test.js |
+| SAL Security | Política de senha (só ao criar/trocar) | ✅ | validatePassword; testes |
+| SAL Security | Bloqueio por tentativas configurável + desbloqueio pelo administrador | ✅ | login_unlocks; test/seguranca-login.test.js |
+| SAL Security | Alerta de login em aparelho novo (auditoria; WhatsApp opcional) | ✅ | known_devices; test/seguranca-lgpd.test.js |
+| SAL Security | Visualizador da auditoria com filtros e exportação | ✅ | /api/seguranca/auditoria; Playwright |
+| SAL Security | LGPD: pedidos do titular com protocolo, prazo, identidade e resposta | ✅ | lgpd_requests; test/seguranca-lgpd.test.js |
+| SAL Security | Troca da própria senha pedir a senha atual | ⬜ | — |
+| SAL Security | Encerrar sessão derruba o socket na hora | ⬜ | — |
+| SAL Security | LGPD: portabilidade estruturada e aviso a quem recebeu os dados | ⬜ | — |
+| SAL Security | Prazos regulamentares dos demais pedidos LGPD | ⛔ | ANPD |
+| SAL Security | Encarregado (DPO) e canal público do titular | ⛔ | decisão do dono/jurídico |
+| SAL Core | Perfis de permissão prontos aplicáveis | ✅ | perm_profiles (093); testes |
+| SAL Core | Matriz usuário × permissão exportável | ✅ | /api/seguranca/matriz; testes |
+| SAL Core | GET /api/users filtrar por empresa | ⬜ | — |
+| CRM | Classificação interna do cliente com critérios configuráveis (só informativa) | ✅ | src/crm/relacionamento.js (092); test/crm-relacionamento.test.js |
+| CRM | Lista de restrição interna com aprovação humana (quem propõe não decide) | ✅ | crm_restrictions; test/crm-relacionamento.test.js |
+| CRM | Duplicados e mesclagem auditada (25 referências, cópia guardada) | ✅ | crm_merges; test/crm-relacionamento.test.js |
+| CRM | NPS pós-locação | ✅ | crm_nps; test/crm-relacionamento.test.js |
+| CRM | Programa de fidelidade | 🟡 | configurável, desligado até a SAL definir níveis |
+| CRM | Convite automático de NPS após a devolução | ⬜ | frente Marketing |
+| CRM | Aviso de restrição na aprovação de reserva/emissão de contrato | ⬜ | restrictionAlert() pronto |
+| CRM | Consulta de crédito externa | ⛔ | birôs |
+| SAL CLIENT | Minhas locações: histórico, 2ª via, pedido de prorrogação e avaliação | ✅ | src/portal/cliente.js; test/crm-relacionamento.test.js |
+| SAL DRIVER | Checklist de retirada pelo celular | ⬜ | depende da vistoria |
+| SAL OWNER | Extrato mensal de uso (CSV, sem repasse) | ✅ | ownerMonthCsv; test/crm-relacionamento.test.js |
+| Comercial | Bloqueios de calendário por categoria/período | ✅ | src/rent/locacoes.js (086); test/rent-locacoes.test.js |
+| Comercial | Mapa de disponibilidade categoria × dia com alerta de overbooking | ✅ | /api/rent/disponibilidade; Playwright |
+| Comercial | Prorrogação com preço congelado e decisão humana | ✅ | rent_extensions; test/rent-locacoes.test.js |
+| Comercial | Fechamento da locação (atraso, antecipação, km, combustível, avarias, lavagem) com conta a receber | ✅ | src/rent/fechamento.js; test/rent-locacoes.test.js |
+| Comercial | Regras de devolução por categoria | ✅ | rent_rules |
+| Comercial | Lista de espera com conversão em pedido | ✅ | rent_waitlist; test/rent-locacoes.test.js |
+| Comercial | Tarifa semanal/mensal e temporada na cotação | ⬜ | decisão do dono sobre a regra |
+| Comercial | Disponibilidade por unidade | ⬜ | — |
+| Comercial | Troca de categoria com diferença de valor | ⬜ | — |
+| Comercial | Política de devolução antecipada e franquia por proteção | ⛔ | jurídico/dono |
+| SAL DOCS | Repositório central de documentos da empresa (pastas, DOC-00001) | ✅ | src/ged/store.js (090); test/sal-docs.test.js; Playwright |
+| SAL DOCS | Versões de documento com SHA-256 | ✅ | ged_versions |
+| SAL DOCS | Validade, aviso e tarefa de renovação | ✅ | createRenewalTask |
+| SAL DOCS | Etiqueta de confidencialidade | ✅ | canSeeDoc |
+| SAL DOCS | Trilha de acesso (viu/baixou/negado) | ✅ | ged_access |
+| SAL DOCS | Busca única em todos os módulos com a permissão de cada um | ✅ | src/ged/indice.js |
+| SAL DOCS | Vencimentos unificados | ✅ | expiringAll |
+| SAL DOCS | Modelos com campos gerando PDF | ✅ | src/ged/pdf.js |
+| SAL DOCS | Retenção ligada ao Compliance (só relata) | ✅ | retentionReport |
+| SAL DOCS | Aviso automático de vencimento | ⬜ | — |
+| SAL DOCS | Licenciamento e Qualidade na busca única | ⬜ | — |
+| SAL DOCS | Assinatura eletrônica | ⛔ | fornecedor/credencial |
+| SAL DOCS | Certidões automáticas nos órgãos | ⛔ | integração externa |
+| SAL DOCS | OCR e busca no conteúdo | ⛔ | serviço de OCR |
+| Manutenção | Plano preventivo por modelo com agenda automática | ✅ | src/frota/gestao.js (087); test/frota-gestao.test.js; Playwright |
+| Frota | Documentos do veículo com vencimento e arquivo cifrado | ✅ | fleet_vehicle_docs; test/frota-gestao.test.js |
+| Frota | Controle de chaves com histórico e alerta | ✅ | fleet_keys; test/frota-gestao.test.js |
+| Frota | Linha do tempo completa do veículo | ✅ | /api/frota/veiculos/:id/linha-do-tempo |
+| Frota | TCO, mês de menor custo médio e candidatos à renovação | ✅ | src/frota/desmobilizacao.js |
+| Frota | Desmobilização/venda com frota.vender (HUMAN_ONLY) | ✅ | fleet_disposals; test/frota-gestao.test.js |
+| Frota | Pneus (vida útil, rodízio, sulco) | ⬜ | — |
+| Vistoria | Checklist de vistoria configurável por empresa | ⬜ | — |
+| Frota | Recall manual por carro | ⬜ | — |
+| Frota | Conta a receber da venda do carro | ⬜ | — |
+| Frota | Detran/Sefaz-MT, FIPE, recall, portais, ATPV-e, NF de venda | ⛔ | terceiros |
+| BI | Ocupação, diária média, RevPAC e custo por km por categoria/unidade/mês | ✅ | src/bi.js (091); test/bi-indicadores.test.js; Playwright |
+| BI | Tempo parado e ociosidade por carro | ✅ | kpi_tempo_parado |
+| BI | Funil pedido → aprovado → pago → contrato por canal e vendedor | ✅ | kpi_funil |
+| BI | Clientes novos × recorrentes, LTV e inadimplência | ✅ | kpi_clientes, kpi_inadimplencia |
+| BI | Comparativo período × anterior × ano anterior (XLSX/CSV) | ✅ | /api/bi/indicadores; Playwright |
+| BI | Metas por empresa/CNPJ/unidade/vendedor | ✅ | bi_goals; Playwright |
+| BI | Construtor de relatório salvo e compartilhável | ✅ | bi_saved_reports |
+| BI | Envio agendado só para pessoas autorizadas | 🟡 | envio real depende do SMTP/WhatsApp de produção |
+| BI | Filtro por unidade em comercial e faturamento | ⬜ | — |
+| BI | XLSX anexo ao e-mail agendado | ⬜ | — |
+| BI | Benchmark contra o mercado | ⛔ | fonte externa |
+| BI | Painéis em Power BI/Looker | ⛔ | decisão e credenciais |

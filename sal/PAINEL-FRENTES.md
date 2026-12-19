@@ -7,18 +7,26 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 
 | Frente | Escopo | Migração | Situação | Entregas integradas | Testes |
 |---|---|---|---|---|---|
-| SAL RENT | reservas, locações, tarifas, contratos | 086 | em execução | — | — |
-| SAL FLEET + SERVICE | veículos, vistoria, manutenção | 087 | em execução | — | — |
-| SAL FINANCE | financeiro, tesouraria, faturamento, cobrança | 088 | em execução | — | — |
-| SAL PEOPLE | RH e departamento pessoal | 089 | em execução | — | — |
-| SAL DOCS | gestão documental | 090 | em execução | — | — |
-| SAL BI | indicadores, dashboards, relatórios | 091 | em execução | — | — |
-| SAL CRM + portais | clientes, fornecedores, CLIENT/DRIVER/OWNER | 092 | em execução | — | — |
-| SAL SECURITY + CORE | autenticação, sessões, permissões, auditoria, LGPD | 093 | em execução | — | — |
+| SAL RENT | reservas, locações, tarifas, contratos | 086 | concluída e integrada (19/12) | bloqueios, mapa de disponibilidade, prorrogação, fechamento, lista de espera | 6 novos (suíte 850/850) |
+| SAL FLEET + SERVICE | veículos, vistoria, manutenção | 087 | concluída e integrada (19/12) | preventiva por modelo, documentos do carro, chaves, linha do tempo, TCO, venda/baixa | 11 novos (suíte 850/850) |
+| SAL FINANCE | financeiro, tesouraria, faturamento, cobrança | 088 | concluída e integrada (19/12) | régua de cobrança, acordos, encargos, aging | 11 novos (suíte 850/850) |
+| SAL PEOPLE | RH e departamento pessoal | 089 | concluída e integrada (19/12) | admissão/desligamento, itens entregues, solicitações, cargos, CSV contábil | 7 novos (suíte 850/850) |
+| SAL DOCS | gestão documental | 090 | concluída e integrada (19/12) | repositório central, versões, trilha, busca única, vencimentos, modelos em PDF | 13 novos (suíte 850/850) |
+| SAL BI | indicadores, dashboards, relatórios | 091 | concluída e integrada (19/12) | indicadores de locadora, comparativos, metas, relatórios salvos, envio agendado | 12 novos (suíte 850/850) |
+| SAL CRM + portais | clientes, fornecedores, CLIENT/DRIVER/OWNER | 092 | concluída e integrada (19/12) | classificação, restrições, mesclagem, NPS, Minhas locações, extrato do proprietário | 9 novos (suíte 850/850) |
+| SAL SECURITY + CORE | autenticação, sessões, permissões, auditoria, LGPD | 093 | concluída e integrada (19/12) | sessões, inatividade, senha, perfis, matriz, auditoria, pedidos LGPD | 15 novos (suíte 850/850) |
 
-## Onda 2 — próxima (assim que houver frente livre)
+## Onda 2 — iniciada em 18–19/12/2026
 
-SAL SUPPLY + STOCK (094), SAL TENDER (095), SAL LEGAL (096), SAL ACCOUNTING + TAX (097), SAL MARKETING (098), SAL GOVERNANCE (099).
+| Frente | Migração | Situação |
+|---|---|---|
+| SAL SUPPLY + STOCK | 094 | em execução |
+| SAL TENDER | 095 | em execução |
+| SAL LEGAL | 096 | em execução |
+| SAL ACCOUNTING + TAX | 097 | em execução |
+| SAL MARKETING | 098 | em execução |
+| SAL GOVERNANCE | 099 | em execução |
+| SAL CONNECT + atendimento | 100 | em execução |
 
 ## Publicações
 
