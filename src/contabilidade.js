@@ -39,7 +39,7 @@ import { isoDate, fmtDoc, ValidationError } from './core/validate.js';
 import { PermissionError, requirePerm, can } from './core/permissions.js';
 import { writeXlsx } from './core/xlsx.js';
 import { parseCents } from './caixa.js';       // fin_accounts, fin_movements, fin_categories (046)
-import './financeiro.js';                       // fin_entries
+import { ENTRY_UNIT_SQL } from './financeiro.js'; // fin_entries (115: unidade do recebível)
 import './faturamento.js';                      // invoices (043)
 import './empresas.js';                         // legal_entities (042)
 
@@ -226,6 +226,20 @@ migration('097_contabil_baixa_veiculos', (d) => {
 migration('108_contabil_unidade', (d) => {
   if (!d.prepare('PRAGMA table_info(acc_entries)').all().some((c) => c.name === 'unit_id')) d.exec('ALTER TABLE acc_entries ADD COLUMN unit_id INTEGER');
   d.exec('CREATE INDEX IF NOT EXISTS idx_acc_entries_unit ON acc_entries(company_id, unit_id, date)');
+});
+
+// Frente 115 (sobras r3): PROVISÕES e ENCERRAMENTO por unidade, sem mudar os totais por CNPJ. Só ADICIONA colunas:
+//  - acc_provision_models.unit_id (opcional): o rascunho da provisão leva acc_entries.unit_id; no modelo sobre
+//    recebíveis vencidos, a base passa a ser só os recebíveis daquela unidade (unidade do lançamento ou do carro).
+//    Vazio = como antes (CNPJ inteiro, rascunho sem unidade).
+//  - acc_closings.unit_id + por_unidade: encerramento OPCIONALMENTE dividido em um rascunho por unidade (e um sem
+//    unidade), cada um zerando o resultado daquela unidade contra a mesma conta de apuração. A soma das partidas por
+//    conta é igual à do encerramento único do CNPJ. Sem por_unidade = exatamente como antes.
+migration('115_contabil_unidade', (d) => {
+  const has = (t, c) => d.prepare(`PRAGMA table_info(${t})`).all().some((x) => x.name === c);
+  if (!has('acc_provision_models', 'unit_id')) d.exec('ALTER TABLE acc_provision_models ADD COLUMN unit_id INTEGER');
+  if (!has('acc_closings', 'unit_id')) d.exec('ALTER TABLE acc_closings ADD COLUMN unit_id INTEGER');
+  if (!has('acc_closings', 'por_unidade')) d.exec('ALTER TABLE acc_closings ADD COLUMN por_unidade INTEGER NOT NULL DEFAULT 0');
 });
 
 // ========================================================================== CONSTANTES
@@ -1388,6 +1402,7 @@ function shapeModel(cid, m) {
   return {
     ...m, kind_label: PROVISION_KINDS[m.kind] || m.kind, rate_pct: pctOf(m.rate_ppm), entity_name: ent ? entityName(ent) : null,
     debit_label: d ? `${d.code} ${d.name}` : null, credit_label: c ? `${c.code} ${c.name}` : null, missing: modelMissing(m),
+    unit_name: m.unit_id ? db.prepare('SELECT name FROM units WHERE id = ? AND company_id = ?').pluck().get(m.unit_id, cid) || null : null, // 115
   };
 }
 /** O que falta no modelo para gerar (a base da folha é informada na geração). */
@@ -1414,10 +1429,20 @@ function cleanModel(cid, b, cur = null) {
   if (b.legal_ref !== undefined) v.legal_ref = txt(b.legal_ref, 300);
   if (b.notes !== undefined) v.notes = txt(b.notes, 500);
   if (b.active !== undefined) v.active = truthy(b.active) ? 1 : 0;
+  if (b.unit_id !== undefined) v.unit_id = modelUnit(cid, b.unit_id, v.entity_id ?? cur?.entity_id); // 115: vazio = CNPJ inteiro
+  else if (cur?.unit_id && v.entity_id !== undefined && v.entity_id !== cur.entity_id) modelUnit(cid, cur.unit_id, v.entity_id); // trocou o CNPJ: a unidade precisa ser dele
   const d = v.debit_account_id === undefined ? cur?.debit_account_id : v.debit_account_id;
   const c = v.credit_account_id === undefined ? cur?.credit_account_id : v.credit_account_id;
   if (d && c && d === c) throw fail('CONTAS_IGUAIS', 'Débito e crédito precisam ser contas diferentes');
   return v;
+}
+/** 115: unidade do modelo de provisão (da empresa; se a unidade tem CNPJ, precisa ser o do modelo). Vazio = null. */
+function modelUnit(cid, raw, entityId) {
+  if (raw === null || raw === '' || raw === undefined) return null;
+  const u = db.prepare('SELECT * FROM units WHERE id = ? AND company_id = ?').get(Number(raw), cid);
+  if (!u) throw fail('UNIDADE_INVALIDA', 'Unidade não encontrada', 404);
+  if (u.entity_id && entityId && u.entity_id !== entityId) throw fail('UNIDADE_OUTRO_CNPJ', `A unidade ${u.name} é de outro CNPJ do grupo`);
+  return u.id;
 }
 export function listProvisionModels(cid, actor, { entity_id = '' } = {}) {
   viewer(actor);
@@ -1458,8 +1483,9 @@ function closingLinkActive(cid, e) {
   if (e.origin === 'encerramento') {
     const c = db.prepare('SELECT * FROM acc_closings WHERE company_id = ? AND entry_id = ?').get(cid, e.id);
     if (!c) return false;
-    return !db.prepare(`SELECT 1 FROM acc_closings c JOIN acc_entries e ON e.id = c.entry_id WHERE c.company_id = ? AND c.entity_id = ? AND c.period_from = ? AND c.period_to = ? AND c.id <> ? AND e.status = 'rascunho'`)
-      .get(cid, c.entity_id, c.period_from, c.period_to, c.id);
+    return !db.prepare(`SELECT 1 FROM acc_closings c JOIN acc_entries e ON e.id = c.entry_id WHERE c.company_id = ? AND c.entity_id = ? AND c.period_from = ? AND c.period_to = ? AND c.id <> ? AND e.status = 'rascunho'
+        AND c.por_unidade = ? AND COALESCE(c.unit_id, 0) = ?`) // 115: o lugar é por modo (único/por unidade) e unidade
+      .get(cid, c.entity_id, c.period_from, c.period_to, c.id, c.por_unidade ? 1 : 0, c.unit_id ?? 0);
   }
   return true;
 }
@@ -1471,11 +1497,12 @@ const accLabel = (cid, id) => { const a = db.prepare('SELECT code, name FROM acc
 
 // ---------- provisões ----------
 /** Recebíveis (a receber, em aberto) vencidos há mais de N dias no fim do mês, por CNPJ (fatura → CNPJ dela; senão o padrão). */
-function overdueReceivables(cid, entityId, period, days) {
+function overdueReceivables(cid, entityId, period, days, unitId = null) {
   const cutoff = new Date(Date.parse(`${monthEnd(period)}T00:00:00Z`) - days * 86400000).toISOString().slice(0, 10);
   const defEnt = defaultEntityId(cid);
+  // 115: modelo com unidade → só os recebíveis dessa unidade (a do lançamento ou, sem ela, a do carro da placa)
   const rows = db.prepare(`SELECT f.id, f.amount_cents, f.due_date, (SELECT i.entity_id FROM invoices i WHERE i.fin_entry_id = f.id AND i.company_id = f.company_id LIMIT 1) AS inv_entity
-    FROM fin_entries f WHERE f.company_id = ? AND f.audience = 'cliente' AND f.status = 'aberto' AND f.due_date IS NOT NULL AND f.due_date < ?`).all(cid, cutoff);
+    FROM fin_entries f WHERE f.company_id = ? AND f.audience = 'cliente' AND f.status = 'aberto' AND f.due_date IS NOT NULL AND f.due_date < ?${unitId ? ` AND ${ENTRY_UNIT_SQL('f')} = ?` : ''}`).all(cid, cutoff, ...(unitId ? [unitId] : []));
   const mine = rows.filter((r) => (r.inv_entity || defEnt) === entityId);
   return { cutoff, count: mine.length, base_cents: mine.reduce((s, r) => s + Math.max(0, r.amount_cents), 0) };
 }
@@ -1484,14 +1511,14 @@ function provisionProposals(cid, period, entityFilter, bases = {}) {
   const models = db.prepare(`SELECT * FROM acc_provision_models WHERE company_id = ? AND active = 1 ${entityFilter ? 'AND entity_id = ?' : ''} ORDER BY entity_id, name`).all(cid, ...(entityFilter ? [entityFilter] : []));
   const runOf = db.prepare('SELECT * FROM acc_provision_runs WHERE company_id = ? AND model_id = ? AND period = ? AND kind = ?');
   for (const m of models) {
-    const head = { model_id: m.id, model_name: m.name, kind_label: PROVISION_KINDS[m.kind], entity_id: m.entity_id, period };
+    const head = { model_id: m.id, model_name: m.name, kind_label: PROVISION_KINDS[m.kind], entity_id: m.entity_id, period, unit_id: m.unit_id ?? null }; // 115: unidade do modelo
     const closed = isClosed(cid, m.entity_id, `${period}-01`);
     // 1) reversão da provisão do mês anterior (se o modelo pede)
     if (m.reverse_next) {
       const prev = runOf.get(cid, m.id, addMonths(period, -1), 'provisao');
       if (prev && linkAlive(prev.entry_id)) {
         const r = runOf.get(cid, m.id, period, 'reversao');
-        const base = { ...head, type: 'reversao', ref_run_id: prev.id, amount_cents: prev.amount_cents, date: `${period}-01`, history: `Reversão da provisão de ${brMonth(addMonths(period, -1))} — ${m.name}`.slice(0, 300) };
+        const base = { ...head, unit_id: db.prepare('SELECT unit_id FROM acc_entries WHERE id = ?').pluck().get(prev.entry_id) ?? null, type: 'reversao', ref_run_id: prev.id, amount_cents: prev.amount_cents, date: `${period}-01`, history: `Reversão da provisão de ${brMonth(addMonths(period, -1))} — ${m.name}`.slice(0, 300) }; // 115: a reversão herda a unidade da provisão revertida
         const lines = linesOf(prev.entry_id).map((l) => ({ account_id: l.account_id, debit_cents: l.credit_cents, credit_cents: l.debit_cents, memo: 'Reversão' }));
         if (r && linkAlive(r.entry_id)) items.push({ ...base, status: 'ja_gerado', entry_id: r.entry_id });
         else if (closed) items.push({ ...base, status: 'pendente', reason: 'Mês fechado para este CNPJ' });
@@ -1509,7 +1536,7 @@ function provisionProposals(cid, period, entityFilter, bases = {}) {
       if (baseCents == null) missing.push('folha do mês (informe na geração)');
       detail = 'Folha informada';
     } else if (m.kind === 'recebiveis_vencidos' && m.overdue_days != null) {
-      const o = overdueReceivables(cid, m.entity_id, period, m.overdue_days);
+      const o = overdueReceivables(cid, m.entity_id, period, m.overdue_days, m.unit_id || null);
       baseCents = o.base_cents; detail = `${o.count} recebível(is) em aberto vencido(s) antes de ${brDate(o.cutoff)}`;
     }
     if (missing.length) { items.push({ ...base, status: 'pendente', reason: `Falta no modelo: ${missing.join(', ')}`, base_cents: baseCents, base_detail: detail }); continue; }
@@ -1538,7 +1565,7 @@ export function generateProvisions(cid, actor, b = {}) {
     if (dry) return list;
     for (const it of list.filter((x) => x.status === 'novo')) {
       const total = it.lines.reduce((s, l) => s + l.debit_cents, 0);
-      const eid = insertEntry(cid, u.id, { entity_id: it.entity_id, date: it.date, history: it.history, doc_ref: `PROV-${period}-${it.model_id}`, origin: 'provisao', lines: it.lines, total });
+      const eid = insertEntry(cid, u.id, { entity_id: it.entity_id, date: it.date, history: it.history, doc_ref: `PROV-${period}-${it.model_id}`, origin: 'provisao', lines: it.lines, total, unit_id: it.unit_id ?? null }); // 115
       const t = now();
       if (it.run_id) db.prepare('UPDATE acc_provision_runs SET base_cents = ?, rate_ppm = ?, amount_cents = ?, entry_id = ?, ref_run_id = ?, updated_at = ? WHERE id = ?').run(it.base_cents ?? null, it.rate_ppm ?? null, total, eid, it.ref_run_id ?? null, t, it.run_id);
       else db.prepare('INSERT INTO acc_provision_runs (company_id, model_id, entity_id, period, kind, ref_run_id, base_cents, rate_ppm, amount_cents, entry_id, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
@@ -1793,11 +1820,19 @@ export function generateVehicleDisposals(cid, actor, b = {}) {
 
 // ---------- encerramento do resultado ----------
 /** Saldos (D−C) das contas de resultado no intervalo, só lançados (inclui encerramentos anteriores). */
-function resultBalances(cid, entityId, from, to) {
+function resultBalances(cid, entityId, from, to, unit = undefined) {
+  // 115: unit === undefined → CNPJ inteiro (como antes); null → só lançamentos sem unidade; número → só os dessa unidade
+  const uf = unit === undefined ? '' : unit === null ? ' AND e.unit_id IS NULL' : ' AND e.unit_id = ?';
   return db.prepare(`SELECT a.id AS account_id, a.code, a.name, a.type, a.active, SUM(l.debit_cents - l.credit_cents) AS bal
     FROM acc_lines l JOIN acc_entries e ON e.id = l.entry_id JOIN acc_accounts a ON a.id = l.account_id
-    WHERE e.company_id = ? AND e.entity_id = ? AND e.status = 'lancado' AND l.removed_at IS NULL AND e.date BETWEEN ? AND ? AND a.type IN ('receita','custo','despesa')
-    GROUP BY a.id HAVING bal <> 0`).all(cid, entityId, from, to).sort((x, y) => codeSort(x.code, y.code));
+    WHERE e.company_id = ? AND e.entity_id = ? AND e.status = 'lancado' AND l.removed_at IS NULL AND e.date BETWEEN ? AND ? AND a.type IN ('receita','custo','despesa')${uf}
+    GROUP BY a.id HAVING bal <> 0`).all(cid, entityId, from, to, ...(unit != null ? [Number(unit)] : [])).sort((x, y) => codeSort(x.code, y.code));
+}
+/** 115: unidades (e "sem unidade" = null) com saldo de resultado no período, cada uma com os seus saldos por conta. */
+function resultBalancesByUnit(cid, entityId, from, to) {
+  const units = db.prepare(`SELECT DISTINCT e.unit_id FROM acc_entries e WHERE e.company_id = ? AND e.entity_id = ? AND e.status = 'lancado' AND e.date BETWEEN ? AND ?`).pluck().all(cid, entityId, from, to);
+  return units.map((unit_id) => ({ unit_id: unit_id ?? null, balances: resultBalances(cid, entityId, from, to, unit_id ?? null) }))
+    .filter((g) => g.balances.length).sort((a, b) => (a.unit_id ?? 1e12) - (b.unit_id ?? 1e12));
 }
 /** Partidas do zeramento: cada conta de resultado contra a conta de apuração. */
 function closingLinesFor(balances, apuracaoId) {
@@ -1817,7 +1852,7 @@ function beforePostClosing(cid, e, lines) {
   const c = db.prepare('SELECT * FROM acc_closings WHERE company_id = ? AND entry_id = ?').get(cid, e.id);
   if (!c) return null;
   const { from, to } = rangeDates(c.period_from, c.period_to);
-  const fresh = closingLinesFor(resultBalances(cid, c.entity_id, from, to), c.apuracao_account_id);
+  const fresh = closingLinesFor(resultBalances(cid, c.entity_id, from, to, c.por_unidade ? (c.unit_id ?? null) : undefined), c.apuracao_account_id); // 115
   if (lineKey(fresh.lines) !== lineKey(lines)) throw fail('RESULTADO_MUDOU', 'O resultado do período mudou depois que este rascunho de encerramento foi gerado: gere o encerramento de novo (o rascunho é recalculado) antes de lançar');
   return c;
 }
@@ -1862,7 +1897,9 @@ export function generateClosing(cid, actor, b = {}) {
   const { from, to } = rangeDates(pf, pt);
   const dreR = dreData(cid, { from, to, entity_id: ent.id });
   const balances = resultBalances(cid, ent.id, from, to);
-  const list = closingsOf(cid, ent.id, pf, pt);
+  const porUnidade = truthy(b.por_unidade); // 115: dividir o encerramento por unidade (opcional; vazio = como antes)
+  const listAll = closingsOf(cid, ent.id, pf, pt);
+  const list = listAll.filter((c) => !!c.por_unidade === porUnidade);
   const draft = list.find((c) => c.entry_status === 'rascunho');
   const posted = list.filter((c) => c.entry_status === 'lancado' && !c.reversed_at);
   const otherDrafts = db.prepare("SELECT COUNT(*) FROM acc_entries WHERE company_id = ? AND entity_id = ? AND status = 'rascunho' AND origin <> 'encerramento' AND date BETWEEN ? AND ?").pluck().get(cid, ent.id, from, to);
@@ -1888,6 +1925,12 @@ export function generateClosing(cid, actor, b = {}) {
   if (isClosed(cid, ent.id, to)) { out.status = 'pendente'; out.warnings.push(`O mês ${brMonth(pt)} está fechado para este CNPJ (o encerramento tem data ${brDate(to)})`); }
   if (closedMonths.length && closedMonths.length < monthsDiff(pf, pt) + 1) out.warnings.push(`Meses já fechados no período: ${closedMonths.map(brMonth).join(', ')}`);
   if (posted.length) out.warnings.push('Já existe encerramento lançado para este período, mas houve lançamentos depois: este é um encerramento complementar');
+  if (listAll.some((c) => c.entry_status === 'rascunho' && !!c.por_unidade !== porUnidade)) { // 115: não mistura os dois modos em rascunho
+    out.status = 'pendente';
+    out.warnings.push(porUnidade ? 'Há rascunho de encerramento do CNPJ inteiro neste período: descarte-o antes de dividir por unidade'
+      : 'Há rascunho(s) de encerramento por unidade neste período: lance ou descarte antes de gerar o encerramento único');
+  }
+  if (porUnidade) return closingByUnit(cid, u, { ent, pf, pt, from, to, apuracaoId, lock, dry, out, list, balances });
   const calc = apuracaoId ? closingLinesFor(balances, apuracaoId) : closingLinesFor(balances, 0);
   out.result_cents = calc.result_cents;
   out.lines = calc.lines.map((l) => ({ ...l, account_label: l.account_id ? accLabel(cid, l.account_id) : '(conta de apuração a escolher)' }));
@@ -1920,6 +1963,62 @@ export function generateClosing(cid, actor, b = {}) {
   })();
   out.entry_code = code(db.prepare('SELECT number FROM acc_entries WHERE id = ?').pluck().get(out.entry_id));
   return out;
+}
+/**
+ * 115: ENCERRAMENTO POR UNIDADE — um rascunho por unidade com resultado (e um para os lançamentos sem unidade), cada
+ * um zerando as contas de resultado daquela unidade contra a mesma conta de apuração (acc_entries.unit_id). A soma das
+ * partidas por conta é a do encerramento único do CNPJ (out.lines). Idempotente por unidade (rascunho igual não muda;
+ * diferente é recalculado). As checagens do CNPJ (apuração, rascunhos, mês fechado) já foram feitas em generateClosing.
+ */
+function closingByUnit(cid, u, { ent, pf, pt, from, to, apuracaoId, lock, dry, out, list, balances }) {
+  out.por_unidade = true;
+  const total = closingLinesFor(balances, apuracaoId || 0);
+  out.result_cents = total.result_cents;
+  out.lines = total.lines.map((l) => ({ ...l, account_label: l.account_id ? accLabel(cid, l.account_id) : '(conta de apuração a escolher)' }));
+  const unitName = (id) => (id ? db.prepare('SELECT name FROM units WHERE id = ? AND company_id = ?').pluck().get(id, cid) || `#${id}` : 'Sem unidade');
+  out.groups = resultBalancesByUnit(cid, ent.id, from, to).map((g) => {
+    const calc = closingLinesFor(g.balances, apuracaoId || 0);
+    const draft = list.find((c) => c.entry_status === 'rascunho' && (c.unit_id ?? null) === g.unit_id);
+    const same = draft && lineKey(calc.lines) === lineKey(linesOf(draft.entry_id));
+    return { unit_id: g.unit_id, unit_name: unitName(g.unit_id), result_cents: calc.result_cents, calc, draft: draft ? { id: draft.id, entry_id: draft.entry_id, code: code(draft.number), lock_on_post: draft.lock_on_post } : null,
+      status: same ? 'rascunho_existente' : draft ? 'recalcular' : 'novo',
+      lines: calc.lines.map((l) => ({ ...l, account_label: l.account_id ? accLabel(cid, l.account_id) : '(conta de apuração a escolher)' })) };
+  });
+  const stale = list.filter((c) => c.entry_status === 'rascunho' && !out.groups.some((g) => (c.unit_id ?? null) === g.unit_id));
+  for (const c of stale) out.warnings.push(`O rascunho ${code(c.number)} de encerramento (${unitName(c.unit_id)}) não tem mais resultado a zerar: descarte-o`);
+  const shape = () => { out.groups = out.groups.map(({ calc, ...g }) => g); return out; };
+  if (out.status === 'pendente') return shape();
+  out.status = out.groups.some((g) => g.status !== 'rascunho_existente') ? (out.groups.some((g) => g.status === 'recalcular') ? 'recalcular' : 'novo') : 'rascunho_existente';
+  if (dry) return shape();
+  const period = pf === pt ? `de ${brMonth(pf)}` : `de ${brMonth(pf)} a ${brMonth(pt)}`;
+  db.transaction(() => {
+    const t = now();
+    for (const g of out.groups) {
+      if (g.status === 'rascunho_existente') {
+        if (lock !== !!g.draft.lock_on_post) db.prepare('UPDATE acc_closings SET lock_on_post = ?, updated_at = ? WHERE id = ?').run(lock ? 1 : 0, t, g.draft.id);
+        continue;
+      }
+      const sum = g.calc.lines.reduce((x, l) => x + l.debit_cents, 0);
+      const history = `Encerramento do resultado ${period} · ${g.unit_name} — ${g.calc.result_cents >= 0 ? 'lucro' : 'prejuízo'} de ${brl(Math.abs(g.calc.result_cents))}`.slice(0, 300);
+      if (g.draft) {
+        db.prepare('UPDATE acc_lines SET removed_at = ? WHERE entry_id = ? AND removed_at IS NULL').run(t, g.draft.entry_id);
+        const ins = db.prepare('INSERT INTO acc_lines (company_id, entry_id, position, account_id, debit_cents, credit_cents, memo) VALUES (?, ?, ?, ?, ?, ?, ?)');
+        g.calc.lines.forEach((l, i) => ins.run(cid, g.draft.entry_id, i + 1, l.account_id, l.debit_cents, l.credit_cents, l.memo));
+        db.prepare('UPDATE acc_entries SET total_cents = ?, history = ?, updated_at = ? WHERE id = ?').run(sum, history, t, g.draft.entry_id);
+        db.prepare('UPDATE acc_closings SET apuracao_account_id = ?, result_cents = ?, lock_on_post = ?, updated_at = ? WHERE id = ?').run(apuracaoId, g.calc.result_cents, lock ? 1 : 0, t, g.draft.id);
+        audit(cid, who(u), 'contabil.encerramento_recalculado', 'acc_entry', g.draft.entry_id, { de: pf, ate: pt, unit_id: g.unit_id, resultado_cents: g.calc.result_cents });
+        g.entry_id = g.draft.entry_id; out.updated = true;
+      } else {
+        const eid = insertEntry(cid, u.id, { entity_id: ent.id, date: to, history, doc_ref: `ENC-${pf}${pf === pt ? '' : `-${pt}`}-U${g.unit_id ?? 0}`, origin: 'encerramento', lines: g.calc.lines, total: sum, unit_id: g.unit_id });
+        const id = Number(db.prepare('INSERT INTO acc_closings (company_id, entity_id, period_from, period_to, apuracao_account_id, result_cents, entry_id, lock_on_post, unit_id, por_unidade, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)')
+          .run(cid, ent.id, pf, pt, apuracaoId, g.calc.result_cents, eid, lock ? 1 : 0, g.unit_id, u.id, t, t).lastInsertRowid);
+        audit(cid, who(u), 'contabil.encerramento_gerado', 'acc_closing', id, { de: pf, ate: pt, unit_id: g.unit_id, por_unidade: true, resultado_cents: g.calc.result_cents, entry_id: eid, bloquear: lock });
+        g.entry_id = eid; g.closing_id = id; out.created = true;
+      }
+      g.entry_code = code(db.prepare('SELECT number FROM acc_entries WHERE id = ?').pluck().get(g.entry_id));
+    }
+  })();
+  return shape();
 }
 /** Bloqueia os meses de um encerramento já LANÇADO (quem tem "Contabilidade: fechar"). */
 export function lockClosing(cid, actor, id) {
@@ -1981,6 +2080,7 @@ export function closingOverview(cid, actor, { entity_id = '', months = '' } = {}
     models: listProvisionModels(cid, actor, { entity_id: ent.id }),
     closings: closings.slice(0, 20).map((c) => ({
       id: c.id, from: c.period_from, to: c.period_to, entry_id: c.entry_id, code: code(c.number), result_cents: c.result_cents, lock_on_post: !!c.lock_on_post, locked_at: c.locked_at,
+      ...(c.por_unidade ? { por_unidade: true, unit_id: c.unit_id ?? null, unit_name: c.unit_id ? db.prepare('SELECT name FROM units WHERE id = ? AND company_id = ?').pluck().get(c.unit_id, cid) || null : 'Sem unidade' } : {}), // 115
       status: c.reversed_at ? 'estornado' : c.entry_status, status_label: c.reversed_at ? 'Estornado' : STATUS[c.entry_status],
     })),
   };
