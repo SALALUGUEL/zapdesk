@@ -172,11 +172,46 @@ Cada compra tem histórico (quem, quando, o quê). Toda movimentação guarda qu
 - O **local de estoque** tem unidade (já existia) e a **requisição/pedido** ganhou o campo **Unidade** (em branco = a do local de entrega).
 - O funcionário marcado em Empresas como **"só as suas unidades"** vê só os locais, saldos, movimentações e requisições/pedidos das unidades dele (sem unidade não aparece); saída para OS ou carro só de carro dele; o resto responde 404, e cadastrar em unidade que não é dele, 403 `FORA_DA_UNIDADE`. O **cadastro de itens é da empresa toda**: ele vê o item com o saldo só dos locais dele; o estoque mínimo e o alerta de mínimo somam todos os locais. A avaliação de fornecedores continua sendo a média da empresa. Quem não é restrito vê tudo, como antes. Detalhes em [EMPRESAS.md](EMPRESAS.md).
 
+## 🏷️ Estoque avançado (migração 110) — aba "🏷️ Estoque avançado"
+Tudo opcional. Item sem rastreio e empresa com a opção desligada funcionam exatamente como antes (há teste provando). Arquivos: `src/estoque-avancado.js` (rotas, curva ABC, etiquetas), `src/estoque-rastreio.js` (lote/série/custo por local usados pelas movimentações de `src/compras.js`), tela `public/estoque-avancado.js`.
+
+### 🔁 Inventário cíclico (curva ABC)
+- **Curva ABC pelo valor consumido:** soma das saídas (quantidade × custo da movimentação) na janela configurada (padrão 180 dias). Classe A até 80% do valor acumulado, B até 95%, o resto C. Item sem consumo é C. Os percentuais e a janela são da empresa.
+- **Frequência de contagem por classe** (dias entre contagens de A, B e C; em branco = não agenda) e **dias de aviso de validade** (padrão 30). Ninguém começa com frequência: a empresa decide.
+- **Agenda:** mostra, por local, os itens de cada classe que já passaram do prazo desde a última contagem aprovada (ou nunca contados).
+- **"Abrir contagem"** cria o **inventário normal** (094) só com os itens escolhidos (pode ser às cegas). A contagem segue o fluxo de sempre: contar → enviar → aprovar. **Nada é ajustado sozinho**; o ajuste só acontece quando uma pessoa aprova a contagem.
+- Permissões: ver = `estoque.ver`; mudar as regras = `estoque.ajustar`; abrir a contagem = `estoque.movimentar`. O Lion não acessa.
+
+### 🏷️ Lote, validade, número de série e etiquetas
+- No cadastro do item: **controla lote**, **controla validade**, **controla número de série** (só para unidade inteira: un, pç, jogo…) e **código de barras** (opcional, único na empresa; em branco usa o código do item).
+- **Entrada / recebimento / devolução / ajuste:** o item rastreado exige o lote (e a validade) e uma série por unidade. A série não pode já estar em estoque nem ter sido usada. No recebimento do pedido, cada linha aceita `lot`, `expiry` e `serials` pela API (a tela de recebimento ainda não pede: ver "Não faz").
+- **Saída:** escolhe o lote (lista com saldo e validade). **Lote vencido é bloqueado**; para usar mesmo assim, marca "usar vencido", e isso exige `estoque.ajustar` e vai para a auditoria. Com série, escolhe quais séries saem.
+- **Transferência** leva o lote e as séries para o local de destino.
+- **Rastreio da série:** cada série guarda o histórico (entrada, transferência, saída para carro/OS, devolução, baixa). A aba "Séries" busca pelo número e mostra em qual carro/OS ela foi instalada.
+- **Aviso de validade:** lotes vencidos e que vencem nos próximos N dias, com saldo.
+- **Etiquetas para imprimir:** `GET /api/compras/etiquetas?ids=1,2&tipo=barras|qr&copias=N`. Código de barras **Code128** gerado no servidor (SVG, sem biblioteca nova); QR pela biblioteca `qrcode`, que já estava instalada. A pessoa imprime pelo navegador (não há integração com leitor ou impressora de etiquetas).
+- Saldos e ajustes antigos **sem lote** ficam como "sem lote". Uma aprovação de inventário sem lote mexe só nesse resto.
+
+### 💲 Custo médio por local (opção, DESLIGADA por padrão)
+- A chave é `estoque_custo_por_local` (company_settings) e quem liga ou desliga é `estoque.ajustar`. A mudança vai para a auditoria.
+- **Desligada:** o custo médio continua um só por item na empresa, exatamente como antes (há teste).
+- **Ligada:** cada local passa a ter o seu custo médio (`stock_loc_costs`). Ao ligar, todos os locais começam com o custo médio atual do item. Na entrada, o custo médio do local é recalculado. A saída e o inventário usam o custo do local. Na transferência, o destino recebe pelo custo da origem. O custo médio geral do item continua sendo calculado, para os relatórios de sempre.
+- Ver os custos por local: aba "Custo por local" ou `GET /api/compras/itens/:id/custos-locais`.
+
+### Rotas (todas em `/api/compras`)
+| Rota | Para quê |
+|---|---|
+| `GET /estoque-avancado/meta` | Opções, regras e permissões da tela |
+| `GET /abc`, `PUT /abc/config`, `GET /abc/agenda`, `POST /abc/agenda/inventario` | Curva ABC, regras, agenda e abrir a contagem cíclica |
+| `GET /itens/:id/lotes`, `GET /validade`, `GET /series?q=` | Lotes do item, aviso de validade, rastreio de série |
+| `GET /etiquetas` (HTML) | Etiquetas com código de barras/QR |
+| `GET /opcoes-estoque`, `PUT /opcoes-estoque/custo-por-local`, `GET /itens/:id/custos-locais` | Opção do custo por local |
+
 ## Não faz (ainda)
 
 - Consulta/manifestação de NF-e na SEFAZ e importação automática das notas (precisa de certificado digital; ver P-11).
 - Envio do pedido de compra pelo portal do fornecedor ou por e-mail automático (hoje: imprimir/PDF e a pessoa envia).
-- Inventário cíclico agendado (curva ABC), lote/validade/número de série, código de barras/QR na etiqueta do item.
+- Leitura do código de barras por leitor/celular (as etiquetas são impressas; buscar pelo código é digitando). Tela de recebimento do pedido pedindo lote/série (hoje só pela API; a entrada avulsa pede).
 - Justificativa obrigatória para escolher cotação que não é a de menor total (hoje é alerta; decisão do dono).
 - Requisição vinda direto da OS (peça que falta no estoque).
 - Custo médio por local (o custo médio é um só por item na empresa).

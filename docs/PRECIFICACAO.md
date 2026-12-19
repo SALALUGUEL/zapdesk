@@ -118,6 +118,14 @@ Veículos com **diária própria** na Tabela de preços não mudam com a diária
 
 Nenhuma coluna nova nas tabelas existentes.
 
+
+## Temporadas na cotação (opção `rent_temporada_cotacao`, migração 110) — DESLIGADA por padrão
+- Fica em Locações › 🔧 Opções. Quem liga é `precos.aprovar`, e a mudança vai para a auditoria. O Lion nunca liga.
+- **Desligada:** a cotação, o total e o hash ficam **idênticos** aos de antes (há teste).
+- **Ligada:** para cada diária, soma os percentuais das temporadas ativas que valem naquele dia (dia de Cuiabá; da categoria ou de todas). O ajuste da locação é `diárias × média dos percentuais`, arredondado em centavos, e nunca deixa a locação negativa. A cotação mostra a locação base e a linha "Temporada/feriado", e o contrato também mostra essa linha. Entra na mesma conta da tarifa semanal/mensal (`rent_tarifa_periodo`), sobre a locação já calculada.
+- **Limite conhecido:** prorrogação, devolução antecipada e troca de categoria recalculam pelo preço congelado do contrato, **sem** temporada. Com a opção ligada, essas diferenças não incluem o ajuste da temporada.
+- Código: `seasonAdjustment`/`seasonDayPcts` em `src/lion/pricing.js`, `seasonFor` em `src/lion/catalog.js`.
+
 ## Pendências e decisões para o dono
 
 - ⛔ **Preço de mercado/concorrentes:** depende de uma fonte externa de dados. Nada é inventado.
@@ -126,3 +134,4 @@ Nenhuma coluna nova nas tabelas existentes.
 - **Quem gera sugestões:** quem tem `precos.ver` pode gerar, porque gerar não muda preço. Aceitar exige `precos.aprovar`.
 - Sem "quatro olhos": quem gera pode aceitar se também tiver `precos.aprovar`.
 - As faixas, temporadas e percentuais começam **vazios**. A empresa cadastra tudo.
+- **Temporadas na cotação:** prontas, mas desligadas. Ligar é decisão do dono (Locações › Opções).

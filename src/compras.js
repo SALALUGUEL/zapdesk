@@ -50,6 +50,7 @@ import './empresas.js';                     // unidades (042)
 import './frota/ordens.js';                 // ordens de serviço (047)
 import { checkAlcada, registrarReprovacao } from './alcadas.js'; // 067: alçadas de aprovação (sem regra = como antes)
 import { scopeOf, unitInScope, unitClause, recordUnitFor, selectableUnits, vehicleInScope, keepInScope } from './core/escopo.js'; // 072
+import * as RT from './estoque-rastreio.js'; // 110: lote/validade/série e custo médio por local (opção desligada por padrão)
 
 migration('049_compras_estoque', (d) => {
   d.exec(`
@@ -457,6 +458,15 @@ function itemData(cid, b, cur = {}, scope = null) {
     if (n != null && (!Number.isInteger(n) || n < 0 || n > 365)) throw fail('PRAZO_INVALIDO', 'Prazo de reposição: de 0 a 365 dias');
     v.lead_days = n;
   }
+  // 110: lote/validade/série opcionais por item (desligados = como sempre) e código de barras próprio (vazio = o código)
+  for (const k of ['track_lot', 'track_expiry', 'track_serial']) if (b[k] !== undefined) v[k] = truthy(b[k]) ? 1 : 0;
+  if ((v.track_serial ?? cur.track_serial) && !['un', 'par', 'jogo', 'cx', 'pct'].includes(v.unit || cur.unit)) throw fail('SERIE_UNIDADE', 'Número de série só para itens contados por unidade (un, par, jogo, caixa, pacote)');
+  if (b.barcode !== undefined) {
+    const bc = txt(b.barcode, 48);
+    if (bc && !/^[\x20-\x7e]+$/.test(bc)) throw fail('CODIGO_BARRAS_INVALIDO', 'Código de barras: só letras sem acento, números e símbolos simples');
+    if (bc && db.prepare('SELECT 1 FROM stock_items WHERE company_id = ? AND (barcode = ? OR (barcode IS NULL AND code = ?)) AND id <> ?').get(cid, bc, bc, cur.id || 0)) throw fail('CODIGO_BARRAS_REPETIDO', `Outro item já usa o código de barras ${bc}`);
+    v.barcode = bc;
+  }
   if (v.code && db.prepare('SELECT 1 FROM stock_items WHERE company_id = ? AND code = ? AND id <> ?').get(cid, v.code, cur.id || 0)) throw fail('CODIGO_REPETIDO', `Já existe um item com o código ${v.code}`);
   return v;
 }
@@ -467,6 +477,7 @@ export function createItem(cid, actor, b = {}) {
   const id = Number(db.prepare(`INSERT INTO stock_items (company_id, code, description, unit, category, min_milli, location_id, notes, created_by, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(cid, v.code, v.description, v.unit, v.category, v.min_milli ?? 0, v.location_id ?? null, v.notes ?? null, u.id, t, t).lastInsertRowid);
   if (v.lead_days != null) db.prepare('UPDATE stock_items SET lead_days = ? WHERE id = ?').run(v.lead_days, id); // 094
+  for (const k of ['track_lot', 'track_expiry', 'track_serial', 'barcode']) if (v[k] != null) db.prepare(`UPDATE stock_items SET ${k} = ? WHERE id = ?`).run(v[k], id); // 110
   audit(cid, who(u), 'estoque.item_criado', 'stock_item', id, { code: v.code });
   return itemDetail(cid, actor, id);
 }
@@ -510,7 +521,7 @@ function setBalance(itemId, locId, qty, t) {
  * qty com sinal. cost: custo unitário (só usado em entradas/devoluções que mudam o custo médio).
  * negative: { by, reason } quando uma pessoa autorizada permitiu saldo negativo.
  */
-function move(cid, u, item, loc, kind, qty, { cost = null, affectsAvg = false, date, negative = null, ...extra } = {}) {
+function move(cid, u, item, loc, kind, qty, { cost = null, affectsAvg = false, date, negative = null, locCostIn = null, ...extra } = {}) {
   const t = now();
   const before = balanceOf(item.id, loc.id);
   const after = before + qty;
@@ -519,11 +530,18 @@ function move(cid, u, item, loc, kind, qty, { cost = null, affectsAvg = false, d
   }
   const fresh = db.prepare('SELECT avg_cost_cents FROM stock_items WHERE id = ?').get(item.id);
   let avg = fresh.avg_cost_cents;
-  let unit = avg;
+  // 110: custo médio por local (opção desligada por padrão; desligada = exatamente o cálculo de sempre)
+  const lc = RT.locCostOn(cid) ? RT.locAvg(item.id, loc.id, avg) : null;
+  let unit = lc ?? avg;
   if (affectsAvg && qty > 0) {
-    unit = cost ?? avg;
+    unit = cost ?? unit;
     const totalBefore = totalOf(item.id);
     avg = totalBefore <= 0 ? unit : Math.round((totalBefore * avg + qty * unit) / (totalBefore + qty));
+  }
+  if (lc != null) {
+    if (locCostIn != null && qty > 0) unit = locCostIn; // transferência: chega pelo custo da origem
+    const weigh = qty > 0 && (affectsAvg || locCostIn != null);
+    RT.setLocAvg(item.id, loc.id, weigh ? (before <= 0 ? unit : Math.round((before * lc + qty * unit) / (before + qty))) : lc, t);
   }
   setBalance(item.id, loc.id, after, t);
   db.prepare('UPDATE stock_items SET avg_cost_cents = ?, updated_at = ? WHERE id = ?').run(avg, t, item.id);
@@ -567,10 +585,15 @@ export function entry(cid, actor, b = {}) {
   const cost = parseCents(b.unit_cost, 'Custo unitário');
   if (cost == null) throw fail('VALOR_INVALIDO', 'Informe o custo unitário da entrada');
   const sup = supplierOf(cid, b);
-  const id = db.transaction(() => move(cid, u, item, loc, 'entrada', qty, {
-    cost, affectsAvg: true, date: dateOr(b.date, 'Data', today()), reason: longTxt(b.reason, 500), doc_ref: txt(b.doc_ref, 60), supplier_id: sup.supplier_id, supplier_name: sup.supplier_name,
-  }))();
-  audit(cid, who(u), 'estoque.entrada', 'stock_movement', id, { item_id: item.id, qty_milli: qty, unit_cost_cents: cost });
+  const tr = RT.prepareIn(cid, item, qty, b, { required: true }); // 110: lote/validade/série (só item rastreado)
+  const id = db.transaction(() => {
+    const mid = move(cid, u, item, loc, 'entrada', qty, {
+      cost, affectsAvg: true, date: dateOr(b.date, 'Data', today()), reason: longTxt(b.reason, 500), doc_ref: txt(b.doc_ref, 60), supplier_id: sup.supplier_id, supplier_name: sup.supplier_name, ...tr.extra,
+    });
+    if (tr.serials.length) RT.serialsIn(cid, item, loc.id, tr.serials, mid, now());
+    return mid;
+  })();
+  audit(cid, who(u), 'estoque.entrada', 'stock_movement', id, { item_id: item.id, qty_milli: qty, unit_cost_cents: cost, ...(tr.extra.lot ? { lote: tr.extra.lot } : {}), ...(tr.serials.length ? { series: tr.serials.length } : {}) });
   return movementOf(cid, id);
 }
 
@@ -607,8 +630,11 @@ export function exit(cid, actor, b = {}) {
   const reason = longTxt(b.reason, 500);
   if (!reason && !wo && !vehicle) throw fail('SEM_MOTIVO', 'Diga para onde vai (ex.: limpeza da loja, uso no escritório) ou escolha o veículo/OS');
   const date = dateOr(b.date, 'Data', today());
+  const allowExpired = truthy(b.allow_expired) ? !!stockAdjuster(actor) : false; // 110: lote vencido só com "Ajusta estoque"
+  const tr = RT.prepareOut(cid, item, loc, qty, b, { allowExpired });
   const id = db.transaction(() => {
-    const mid = move(cid, u, item, loc, 'saida', -qty, { date, negative, reason, work_order_id: wo?.id ?? null, vehicle_id: vehicle?.id ?? null, plate: vehicle?.plate ?? null });
+    const mid = move(cid, u, item, loc, 'saida', -qty, { date, negative, reason, work_order_id: wo?.id ?? null, vehicle_id: vehicle?.id ?? null, plate: vehicle?.plate ?? null, ...tr.extra });
+    if (tr.serials.length) RT.serialsOut(cid, item, tr.serials, mid, now(), { vehicle_id: vehicle?.id ?? null, plate: vehicle?.plate ?? null, work_order_id: wo?.id ?? null });
     if (wo) {
       const m = db.prepare('SELECT total_cents FROM stock_movements WHERE id = ?').get(mid);
       db.prepare('INSERT INTO fleet_work_order_events (work_order_id, user_id, body, at) VALUES (?, ?, ?, ?)')
@@ -616,7 +642,8 @@ export function exit(cid, actor, b = {}) {
     }
     return mid;
   })();
-  audit(cid, who(u), 'estoque.saida', 'stock_movement', id, { item_id: item.id, qty_milli: qty, work_order_id: wo?.id ?? null, vehicle_id: vehicle?.id ?? null, negativo: !!negative });
+  audit(cid, who(u), 'estoque.saida', 'stock_movement', id, { item_id: item.id, qty_milli: qty, work_order_id: wo?.id ?? null, vehicle_id: vehicle?.id ?? null, negativo: !!negative,
+    ...(tr.extra.lot ? { lote: tr.extra.lot } : {}), ...(tr.serials.length ? { series: tr.serials } : {}), ...(tr.expired ? { lote_vencido_autorizado: true } : {}) });
   return movementOf(cid, id);
 }
 
@@ -634,9 +661,11 @@ export function giveBack(cid, actor, b = {}) {
   if (!reason) throw fail('SEM_MOTIVO', 'Diga o motivo da devolução');
   const item = itemOf(cid, orig.item_id);
   const loc = locationOf(cid, b.location_id || orig.location_id, { scope });
+  const tr = RT.prepareGiveBack(cid, item, orig, qty, b); // 110: o lote da saída; as séries que voltam
   const id = db.transaction(() => {
     const mid = move(cid, u, item, loc, 'devolucao', qty, { cost: orig.unit_cost_cents, affectsAvg: true, date: dateOr(b.date, 'Data', today()), reason, reverses_id: orig.id,
-      work_order_id: orig.work_order_id, vehicle_id: orig.vehicle_id, plate: orig.plate });
+      work_order_id: orig.work_order_id, vehicle_id: orig.vehicle_id, plate: orig.plate, ...tr.extra });
+    if (tr.serials.length) RT.serialsIn(cid, item, loc.id, tr.serials, mid, now());
     if (orig.work_order_id) {
       db.prepare('INSERT INTO fleet_work_order_events (work_order_id, user_id, body, at) VALUES (?, ?, ?, ?)')
         .run(orig.work_order_id, u.id, `📦 Peça devolvida ao estoque: ${qtyTxt(qty)} ${item.unit} de ${item.code} · ${reason}`, now());
@@ -669,7 +698,15 @@ export function adjust(cid, actor, b = {}) {
   if (before + delta < 0) throw fail('SALDO_INSUFICIENTE', 'O ajuste deixaria o saldo negativo: informe a contagem real (zero ou mais)', 409);
   const cost = parseCents(b.unit_cost, 'Custo unitário');
   const affectsAvg = delta > 0 && item.avg_cost_cents === 0 && cost != null;
-  const id = db.transaction(() => move(cid, u, item, loc, 'ajuste', delta, { cost, affectsAvg, date: dateOr(b.date, 'Data', today()), reason }))();
+  // 110: item rastreado — lote/séries opcionais no ajuste (sem informar, mexe no saldo "sem lote"/"sem série")
+  const tr = !RT.isTracked(item) ? { extra: {}, serials: [] } : delta > 0 ? RT.prepareIn(cid, item, delta, b)
+    : (b.lot || (b.serials && String(b.serials).trim()) ? RT.prepareOut(cid, item, loc, -delta, b, { allowExpired: true }) : { extra: {}, serials: [] });
+  const id = db.transaction(() => {
+    const mid = move(cid, u, item, loc, 'ajuste', delta, { cost, affectsAvg, date: dateOr(b.date, 'Data', today()), reason, ...tr.extra });
+    if (tr.serials.length && delta > 0) RT.serialsIn(cid, item, loc.id, tr.serials, mid, now());
+    if (tr.serials.length && delta < 0) RT.serialsOut(cid, item, tr.serials, mid, now(), { status: 'baixado' });
+    return mid;
+  })();
   audit(cid, who(u), 'estoque.ajuste', 'stock_movement', id, { item_id: item.id, antes_milli: before, delta_milli: delta, reason });
   return movementOf(cid, id);
 }
@@ -687,10 +724,15 @@ export function transfer(cid, actor, b = {}) {
   const group = crypto.randomBytes(8).toString('hex');
   const date = dateOr(b.date, 'Data', today());
   const reason = longTxt(b.reason, 500);
-  const ids = db.transaction(() => [
-    move(cid, u, item, from, 'transferencia', -qty, { date, negative, reason: reason || `Para ${to.name}`, transfer_group: group }),
-    move(cid, u, item, to, 'transferencia', qty, { date, reason: reason || `De ${from.name}`, transfer_group: group }),
-  ])();
+  const allowExpired = truthy(b.allow_expired) ? !!stockAdjuster(actor) : false; // 110
+  const tr = RT.prepareOut(cid, item, from, qty, b, { allowExpired });
+  const ids = db.transaction(() => {
+    const out = move(cid, u, item, from, 'transferencia', -qty, { date, negative, reason: reason || `Para ${to.name}`, transfer_group: group, ...tr.extra });
+    const outUnit = db.prepare('SELECT unit_cost_cents FROM stock_movements WHERE id = ?').pluck().get(out);
+    const inn = move(cid, u, item, to, 'transferencia', qty, { date, reason: reason || `De ${from.name}`, transfer_group: group, locCostIn: outUnit, ...tr.extra });
+    if (tr.serials.length) RT.serialsOut(cid, item, tr.serials, inn, now(), { toLocationId: to.id });
+    return [out, inn];
+  })();
   audit(cid, who(u), 'estoque.transferencia', 'stock_movement', ids[0], { item_id: item.id, qty_milli: qty, de: from.id, para: to.id });
   return { out: movementOf(cid, ids[0]), in: movementOf(cid, ids[1]) };
 }
@@ -1055,7 +1097,7 @@ export function receive(cid, actor, id, b = {}) {
   needStatus(p, ['pedido', 'parcial'], 'Só se recebe um pedido de compra emitido');
   const lines = activeLines(p.id);
   const wanted = Array.isArray(b.lines) && b.lines.length
-    ? b.lines.map((x) => ({ line: lines.find((l) => l.id === Number(x.purchase_item_id)), qty: x.qty === '' || x.qty == null || Number(String(x.qty).replace(',', '.')) === 0 ? 0 : parseQty(x.qty, 'Quantidade recebida') }))
+    ? b.lines.map((x) => ({ line: lines.find((l) => l.id === Number(x.purchase_item_id)), qty: x.qty === '' || x.qty == null || Number(String(x.qty).replace(',', '.')) === 0 ? 0 : parseQty(x.qty, 'Quantidade recebida'), raw: x }))
     : lines.map((l) => ({ line: l, qty: l.qty_milli - l.received_milli }));
   if (wanted.some((w) => !w.line)) throw fail('ITEM_INVALIDO', 'Item que não é deste pedido');
   const real = wanted.filter((w) => w.qty > 0);
@@ -1083,8 +1125,10 @@ export function receive(cid, actor, id, b = {}) {
       let mid = null;
       if (w.line.item_id) {
         const item = itemOf(cid, w.line.item_id);
+        const tr = RT.prepareIn(cid, item, w.qty, w.raw || {}); // 110: lote/validade/série opcionais no recebimento
         mid = move(cid, u, item, loc, 'entrada', w.qty, { cost: w.line.unit_cents, affectsAvg: true, date: day, reason: `Recebimento ${pcNumber(p.po_number)}`, doc_ref: invoice,
-          supplier_id: p.supplier_id, supplier_name: p.supplier_name, purchase_id: p.id, receipt_id: r });
+          supplier_id: p.supplier_id, supplier_name: p.supplier_name, purchase_id: p.id, receipt_id: r, ...tr.extra });
+        if (tr.serials.length) RT.serialsIn(cid, item, loc.id, tr.serials, mid, now());
       }
       insLine.run(r, w.line.id, w.qty, w.line.unit_cents, lineTotal(w.qty, w.line.unit_cents), mid);
       db.prepare('UPDATE purchase_items SET received_milli = received_milli + ? WHERE id = ?').run(w.qty, w.line.id);

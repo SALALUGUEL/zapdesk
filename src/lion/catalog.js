@@ -1,7 +1,7 @@
 import { db } from '../db.js';
 import { migration } from '../core/migrate.js';
 import { companySetting } from '../core/tenancy.js';
-import { calculateQuote, countDays, KM_PACKAGES, PricingError, MAX_DISCOUNT_PCT } from './pricing.js';
+import { calculateQuote, countDays, KM_PACKAGES, PricingError, MAX_DISCOUNT_PCT, MAX_DAYS, seasonDayPcts } from './pricing.js';
 
 // ---------------------------------------------------------------------------
 // Catálogo comercial por empresa: categorias, veículos (modelos), preços dos
@@ -111,6 +111,20 @@ export function kmPricesFor(companyId, model) {
 }
 
 /**
+ * 110: % de temporada de cada diária (opção rent_temporada_cotacao, desligada por padrão). Precisa da data de retirada;
+ * diária i = data (horário de Cuiabá) da retirada + i dias. Sem opção, sem data ou sem temporada que bata → undefined.
+ */
+function seasonFor(companyId, categoryId, startAt, days) {
+  if (companySetting(companyId, 'rent_temporada_cotacao', '0') !== '1' || !startAt || !Number.isInteger(days) || days < 1 || days > MAX_DAYS) return undefined;
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'price_seasons'").get()) return undefined;
+  const seasons = db.prepare('SELECT id, category_id, name, start_date, end_date, recurring, pct, active FROM price_seasons WHERE company_id = ? AND active = 1').all(companyId);
+  if (!seasons.length) return undefined;
+  const dates = Array.from({ length: days }, (_, i) => new Date((startAt + i * 86400 - 4 * 3600) * 1000).toISOString().slice(0, 10));
+  const s = seasonDayPcts(seasons, dates, categoryId);
+  return s.dayPcts.some((x) => x) ? s : undefined;
+}
+
+/**
  * Monta a cotação a partir do que está CADASTRADO (nunca de valores vindos do navegador).
  * input = { model_id, start_at, end_at | days, km_package, protection, fees: [{code, qty}] }
  */
@@ -147,6 +161,8 @@ export function quoteFromCatalog(companyId, input) {
     maxDiscountPct: settings.max_discount_pct,
     // 102 SAL RENT: tarifa semanal/mensal só com a opção ligada pela empresa (padrão: desligada = cálculo de sempre)
     periodRates: companySetting(companyId, 'rent_tarifa_periodo', '0') === '1' ? { weeklyCents: model.weekly_cents, monthlyCents: model.monthly_cents } : undefined,
+    // 110: temporadas/feriados da Precificação só com a opção ligada (padrão: desligada = cálculo e hash de sempre)
+    season: seasonFor(companyId, model.category_id, startAt, days),
   });
   return {
     ...q,

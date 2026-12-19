@@ -376,7 +376,8 @@ export function saveTemplate(companyId, actor, body, note) {
 // ---------- texto ----------
 function valuesTable(q) {
   const rows = [];
-  rows.push([`Locação — ${q.days} diária(s) × ${brl(q.rental.dailyCents)}`, q.rental.cents]);
+  rows.push([`Locação — ${q.days} diária(s) × ${brl(q.rental.dailyCents)}`, q.rental.season ? q.rental.baseCents : q.rental.cents]);
+  if (q.rental.season) rows.push([`Temporada/feriado (${(q.rental.season.hits || []).map((h) => h.name).join(', ') || 'ajuste'}; média ${String(q.rental.season.avgPct).replace('.', ',')}%)`, q.rental.season.cents]); // 110
   if (q.km?.cents) rows.push([`Pacote de km (${q.km.label})`, q.km.cents]);
   if (q.discount?.cents) rows.push([`Desconto (${q.discount.pct}%)`, -q.discount.cents]);
   if (q.protection?.cents) rows.push([/^prote/i.test(q.protection.name) ? q.protection.name : `Proteção ${q.protection.name}`, q.protection.cents]);

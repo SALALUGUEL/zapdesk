@@ -28,6 +28,7 @@ import { audit, companyOf } from './core/tenancy.js';
 import { PermissionError, can } from './core/permissions.js';
 import { unitInScope, unitClause } from './core/escopo.js';
 import { checkAlcada, registrarReprovacao, alcadaStatus } from './alcadas.js';
+import { costAt } from './estoque-rastreio.js'; // 110: custo médio por local (opção desligada = custo médio do item)
 import { _interno as K, CATEGORIES, UNITS, STATUS, rqNumber, pcNumber, purchaseDetail, createPurchase, supplierSummary } from './compras.js';
 
 const { need, human, move, itemOf, locationOf, purchaseOf, purchaseUnitId, balanceOf, log, sc, OPEN, fail, txt, longTxt, truthy, parseQty, parseCents, qtyTxt, lineTotal, brl, brDate, today, now, who } = K;
@@ -114,11 +115,19 @@ export function createCount(cid, actor, b = {}) {
   const scope = sc(actor, cid);
   const loc = locationOf(cid, b.location_id || (() => { throw fail('LOCAL_INVALIDO', 'Escolha o local de estoque a contar'); })(), { scope });
   if (b.category && !CATEGORIES[b.category]) throw fail('CATEGORIA_INVALIDA', 'Categoria inválida');
+  // 110: inventário cíclico (curva ABC) — só os itens escolhidos pela agenda (src/estoque-avancado.js)
+  const only = Array.isArray(b.item_ids) ? [...new Set(b.item_ids.map(Number).filter((n) => Number.isInteger(n) && n > 0))] : null;
+  if (only && !only.length) throw fail('SEM_ITENS', 'Escolha ao menos um item para contar');
+  const cycle = b.abc_class && ['A', 'B', 'C'].includes(String(b.abc_class)) ? String(b.abc_class) : null;
   const open = db.prepare("SELECT number FROM stock_counts WHERE company_id = ? AND location_id = ? AND status IN ('contando','aguardando_aprovacao')").get(cid, loc.id);
   if (open) throw fail('INVENTARIO_ABERTO', `Já existe o inventário ${invCode(open.number)} aberto para ${loc.name}: conclua ou cancele antes`, 409);
   const items = db.prepare(`SELECT i.id, i.avg_cost_cents FROM stock_items i WHERE i.company_id = ? AND i.archived_at IS NULL${b.category ? ' AND i.category = ?' : ''}
     AND (i.location_id = ? OR EXISTS (SELECT 1 FROM stock_balances x WHERE x.item_id = i.id AND x.location_id = ? AND x.qty_milli <> 0)) ORDER BY i.description`)
-    .all(...[cid, ...(b.category ? [b.category] : []), loc.id, loc.id]);
+    .all(...[cid, ...(b.category ? [b.category] : []), loc.id, loc.id]).filter((i) => !only || only.includes(i.id));
+  if (only) { // item escolhido que não está no local entra assim mesmo (contar zero também é contar)
+    for (const iid of only) if (!items.some((i) => i.id === iid)) { const it = itemOf(cid, iid); if (!it.archived_at) items.push({ id: it.id, avg_cost_cents: it.avg_cost_cents }); }
+    if (!items.length) throw fail('SEM_ITENS', 'Nenhum dos itens escolhidos pode ser contado (arquivados?)');
+  }
   const t = now();
   const id = db.transaction(() => {
     const number = (db.prepare('SELECT MAX(number) FROM stock_counts WHERE company_id = ?').pluck().get(cid) || 0) + 1;
@@ -126,9 +135,10 @@ export function createCount(cid, actor, b = {}) {
       .run(cid, number, loc.id, b.category || null, truthy(b.blind) ? 1 : 0, longTxt(b.notes, 1000), u.id, t, t).lastInsertRowid);
     const ins = db.prepare('INSERT INTO stock_count_lines (count_id, item_id, system_milli, avg_cost_cents) VALUES (?, ?, ?, ?)');
     for (const i of items) ins.run(cId, i.id, balanceOf(i.id, loc.id), i.avg_cost_cents);
+    if (only) db.prepare('UPDATE stock_counts SET cycle_class = ? WHERE id = ?').run(cycle || '-', cId); // 110
     return cId;
   })();
-  audit(cid, who(u), 'estoque.inventario_aberto', 'stock_count', id, { location_id: loc.id, itens: items.length, cego: truthy(b.blind) });
+  audit(cid, who(u), 'estoque.inventario_aberto', 'stock_count', id, { location_id: loc.id, itens: items.length, cego: truthy(b.blind), ...(only ? { ciclico: cycle || true } : {}) });
   return countDetail(cid, actor, id);
 }
 
@@ -185,7 +195,7 @@ export function submitCount(cid, actor, id) {
     for (const l of lines) {
       const sys = balanceOf(l.item_id, c.location_id);
       if (sys !== l.system_milli) changed.push(l.code);
-      const avg = db.prepare('SELECT avg_cost_cents FROM stock_items WHERE id = ?').pluck().get(l.item_id);
+      const avg = costAt(cid, l.item_id, c.location_id);
       upd.run(sys, avg, l.id);
       const v = lineTotal(l.counted_milli - sys, avg);
       if (v > 0) gain += v; else loss -= v;

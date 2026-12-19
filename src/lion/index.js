@@ -83,6 +83,7 @@ import '../fin-despesas.js'; // 103 (SAL FINANCE: cenários, regras de concilia�
 import '../ligacoes.js'; // 107 (ligações entre módulos: carros do contrato público, nota → fatura, requisição da OS, pneus do Compras, venda → conta a receber, defesa da multa)
 import '../horas-uteis.js'; // 108 (SAL CORE: calendário de horas úteis — expediente, feriados da empresa na tabela do Jurídico, opções)
 import '../marketing-beneficios.js'; import '../governanca-avisos.js'; // 109 (Marketing: benefício na fatura e origem no pedido; NPS no WhatsApp; Governança: avisos ativos)
+import '../estoque-avancado.js'; import '../contabil-retencoes.js'; // 110 (SAL STOCK rodada 2: ABC, lote/validade/série, custo por local; SAL ACCOUNTING: rascunho das retenções)
 import { sweepExpired } from './reservations.js';
 
 try {
