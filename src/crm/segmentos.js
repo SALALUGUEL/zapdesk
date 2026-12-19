@@ -367,9 +367,10 @@ export function markUsedInBroadcast(cid, actor, segmentId, broadcastId) {
  * Quem respondeu SAIR já fica de fora aqui (e o broadcast confere de novo antes de cada envio).
  * Segmento arquivado ou inexistente → ninguém.
  */
-export function segmentChatIds(companyId, segmentId) {
+export function segmentChatIds(companyId, segmentId, aud = null) {
   const s = segRow(Number(companyId), segmentId);
   if (!s || !s.active) return [];
-  const r = evaluate(Number(companyId), parse(s.filters));
+  // 098: envio de campanha do Marketing (aud.require_consent) = só quem autorizou marketing e não respondeu SAIR
+  const r = evaluate(Number(companyId), { ...parse(s.filters), ...(aud?.require_consent ? { aceita_mensagens: true } : {}) });
   return [...new Set(r.list.filter((x) => x.pode_receber).flatMap((x) => x.jids))];
 }

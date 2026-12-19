@@ -37,6 +37,7 @@ import { audit, companyOf } from './core/tenancy.js';
 import { isoDate, normPhone, ValidationError } from './core/validate.js';
 import { PermissionError, can } from './core/permissions.js';
 import { bus } from './chats.js';
+import { checkAlcada, registrarReprovacao, registrarTipo, alcadaStatus } from './alcadas.js'; // 098: desconto de cupom só com aprovação humana conforme as alçadas
 
 migration('065_marketing_campanhas', (d) => {
   d.exec(`
@@ -435,19 +436,50 @@ export function listUses(cid, actor, { coupon_id = '' } = {}) {
     : db.prepare('SELECT * FROM mkt_coupon_uses WHERE company_id = ? ORDER BY id DESC LIMIT 500').all(cid);
   return rows.map((x) => useView(cid, x));
 }
-/** A equipe marca o uso como aplicado (lançou o desconto onde couber) ou cancelado (libera o limite). Nada muda o preço. */
+/**
+ * A equipe decide o uso: "aplicado" (desconto aprovado e lançado onde couber) ou "cancelado" (libera o limite).
+ * 098: APLICAR passa pela aprovação humana conforme as alçadas (tipo "desconto", valor = desconto sugerido): exige
+ * "Marketing: aprovar desconto"; quem registrou o uso não aprova o próprio (exceto administrador, marcado como
+ * autoaprovação); com regra de 2 etapas o uso continua "sugerido" até a última aprovação. Cancelar segue com
+ * "Marketing: gerenciar". O Lion nunca decide. Nada muda o preço do pedido, do contrato nem da fatura.
+ */
 export function decideUse(cid, actor, id, b = {}) {
-  const u = manager(actor);
+  const u = human(actor);
   const x = db.prepare('SELECT * FROM mkt_coupon_uses WHERE id = ? AND company_id = ?').get(Number(id), cid);
   if (!x) throw notFound('Uso de cupom não encontrado');
   const status = String(b.status || '');
   if (!['aplicado', 'cancelado'].includes(status)) throw fail('SITUACAO_INVALIDA', 'Escolha: aplicado ou cancelado');
+  if (status === 'aplicado' && !can(actor, 'marketing.desconto.aprovar')) throw new PermissionError('Sem permissão: aprovar o desconto do cupom (precisa de "Marketing: aprovar desconto")');
+  if (status === 'cancelado') manager(actor);
   if (x.status !== 'sugerido') throw fail('JA_DECIDIDO', `Este uso já está ${USE_STATUS[x.status].toLowerCase()}`);
   if (status === 'cancelado' && !txt(b.note)) throw fail('MOTIVO_OBRIGATORIO', 'Informe o motivo do cancelamento');
+  let alcada = null;
+  if (status === 'aplicado') {
+    alcada = checkAlcada(cid, 'desconto', x.discount_cents || 0, actor, { requesterId: x.created_by, refId: x.id, comentario: b.note });
+    if (!alcada.concluida) {
+      audit(cid, who(u), 'marketing.cupom_aprovacao_etapa', 'mkt_coupon_use', x.id, { cupom_id: x.coupon_id, desconto_sugerido_cents: x.discount_cents, etapa: alcada.etapa, de: alcada.etapas });
+      return { ...useView(cid, x), alcada };
+    }
+  } else registrarReprovacao(cid, 'desconto', x.id, actor, { valorCents: x.discount_cents || 0, comentario: b.note });
   db.prepare('UPDATE mkt_coupon_uses SET status = ?, note = COALESCE(?, note), decided_by = ?, decided_at = ? WHERE id = ?').run(status, longTxt(b.note, 500), u.id, now(), x.id);
-  audit(cid, who(u), status === 'aplicado' ? 'marketing.cupom_aplicado' : 'marketing.cupom_uso_cancelado', 'mkt_coupon_use', x.id, { cupom_id: x.coupon_id, desconto_sugerido_cents: x.discount_cents });
-  return useView(cid, db.prepare('SELECT * FROM mkt_coupon_uses WHERE id = ?').get(x.id));
+  audit(cid, who(u), status === 'aplicado' ? 'marketing.cupom_aplicado' : 'marketing.cupom_uso_cancelado', 'mkt_coupon_use', x.id, { cupom_id: x.coupon_id, desconto_sugerido_cents: x.discount_cents, ...(alcada?.autoaprovada ? { autoaprovada: true } : {}) });
+  return { ...useView(cid, db.prepare('SELECT * FROM mkt_coupon_uses WHERE id = ?').get(x.id)), alcada };
 }
+/** Situação da alçada de um uso de cupom ainda sugerido (para a tela). */
+export function useApproval(cid, actor, id) {
+  viewer(actor);
+  const x = db.prepare('SELECT * FROM mkt_coupon_uses WHERE id = ? AND company_id = ?').get(Number(id), cid);
+  if (!x) throw notFound('Uso de cupom não encontrado');
+  return alcadaStatus(cid, 'desconto', x.id, x.discount_cents || 0);
+}
+
+// Alçadas (098): o desconto de cupom entra como tipo de operação com aprovação (regras em 🏛️ Governança › Alçadas).
+registrarTipo('desconto', { label: 'Desconto de cupom (Marketing)', perm: 'marketing.desconto.aprovar', ver: ['marketing.ver', 'marketing.gerenciar', 'marketing.desconto.aprovar'], onde: '📣 Marketing › 🎟️ Cupons', valor: 'desconto sugerido' }, {
+  pendentes: (cid) => db.prepare(`SELECT u.id, u.discount_cents, u.created_by, c.code FROM mkt_coupon_uses u JOIN mkt_coupons c ON c.id = u.coupon_id
+    WHERE u.company_id = ? AND u.status = 'sugerido' ORDER BY u.id LIMIT 500`).all(cid)
+    .map((u) => ({ ref_id: u.id, label: `Cupom ${u.code} · uso #${u.id}`, valor_cents: u.discount_cents || 0, versao: '', requesters: [u.created_by] })),
+  label: (id) => { const r = db.prepare('SELECT c.code FROM mkt_coupon_uses u JOIN mkt_coupons c ON c.id = u.coupon_id WHERE u.id = ?').get(id); return r ? `Cupom ${r.code} · uso #${id}` : null; },
+});
 
 // ========================================================================== ORIGEM: CAPTURA AUTOMÁTICA
 const HOSTS = [[/(^|\.)google\./, 'google'], [/(^|\.)instagram\.com$/, 'instagram'], [/(^|\.)(facebook\.com|fb\.com|fb\.me|m\.facebook\.com)$/, 'facebook'], [/(^|\.)(whatsapp\.com|wa\.me)$/, 'whatsapp'], [/(^|\.)bing\.com$/, 'outro']];
@@ -544,6 +576,8 @@ function writeOrigin(cid, o, userId = null, firstAt = null) {
   return true;
 }
 
+/** 098: grava uma origem AUTOMÁTICA (nunca sobrescreve) — usado pelo pré-cadastro do site e pela indicação. */
+export function recordAutoOrigin(cid, o, firstAt = null) { return writeOrigin(cid, { ...o, method: 'automatico' }, null, firstAt); }
 /** Origem automática de uma conversa (WhatsApp ou chat do site), na primeira mensagem dela. Idempotente. */
 export function captureChat(chatId, text, ts = now()) {
   const cid = SITE_COMPANY;
@@ -764,12 +798,17 @@ export function report(cid, actor, b = {}) {
   }
   const channels = [...byChannel.values()].sort((a, b2) => (a.key === NONE) - (b2.key === NONE) || b2.leads - a.leads || b2.pedidos - a.pedidos);
   // CAMPANHAS: indicadores com o investido informado (custo por lead = investido ÷ leads)
+  const discByCampaign = new Map(db.prepare(`SELECT c.campaign_id AS id, COALESCE(SUM(u.discount_cents), 0) AS s FROM mkt_coupon_uses u JOIN mkt_coupons c ON c.id = u.coupon_id
+    WHERE u.company_id = ? AND u.status = 'aplicado' AND c.campaign_id IS NOT NULL AND u.created_at >= ? AND u.created_at < ? GROUP BY c.campaign_id`).all(cid, p.fromTs, p.toTs).map((r) => [r.id, r.s]));
   const camps = campaigns.filter((c) => c.active || byCampaign.has(c.id)).map((c) => {
     const x = byCampaign.get(c.id) || bucket(new Map(), c.id, c.name);
     return {
       ...x, id: c.id, name: c.name, channel: c.channel, channel_label: CHANNELS[c.channel] || c.channel, starts_at: c.starts_at, ends_at: c.ends_at, code: c.code, active: c.active,
       investido_cents: c.budget_cents, cpl_cents: c.budget_cents != null && x.leads ? Math.round(c.budget_cents / x.leads) : null,
       custo_conversao_cents: c.budget_cents != null && x.conversoes ? Math.round(c.budget_cents / x.conversoes) : null,
+      // 098: descontos de cupom aplicados da campanha e ROI = (faturado − investido − descontos aplicados) ÷ investido
+      desconto_aplicado_cents: discByCampaign.get(c.id) || 0,
+      roi_pct: c.budget_cents ? Math.round(((x.faturado_cents - c.budget_cents - (discByCampaign.get(c.id) || 0)) / c.budget_cents) * 100) : null,
     };
   });
   const total = channels.reduce((s, x) => { for (const k of Object.keys(s)) s[k] += x[k]; return s; }, { leads: 0, pedidos: 0, confirmadas: 0, contratos: 0, conversoes: 0, valor_confirmadas_cents: 0, faturado_cents: 0, recebido_cents: 0 });
@@ -782,6 +821,7 @@ export function report(cid, actor, b = {}) {
       'Pedidos, confirmadas, contratos e conversões: pedidos de reserva criados no período. Conversão = pedido com contrato emitido (não cancelado) ou reserva confirmada.',
       'Receita: faturas emitidas no período (não canceladas) ligadas ao pedido, ao contrato ou ao cliente; recebida = fatura paga. Locação faturada sem ligação com pedido/cliente fica em "Sem origem registrada".',
       'Custo por lead = orçamento investido informado ÷ leads da campanha. Sem investido ou sem leads: "—".',
+      'ROI da campanha = (faturado atribuído − investido informado − descontos de cupom aplicados) ÷ investido. Sem investido: "—". É receita faturada, não lucro.',
     ],
   };
 }
@@ -789,9 +829,9 @@ export function reportCsv(cid, actor, b = {}) {
   const u = viewer(actor);
   const r = report(cid, actor, b);
   const money = (c) => (c == null ? '' : (c / 100).toFixed(2).replace('.', ','));
-  const head = ['tipo', 'origem_ou_campanha', 'leads', 'pedidos', 'confirmadas', 'contratos', 'conversoes', 'valor_confirmadas', 'faturado', 'recebido', 'investido', 'custo_por_lead'];
-  const lines = [head, ...r.channels.map((x) => ['origem', x.label, x.leads, x.pedidos, x.confirmadas, x.contratos, x.conversoes, money(x.valor_confirmadas_cents), money(x.faturado_cents), money(x.recebido_cents), '', '']),
-    ...r.campaigns.map((x) => ['campanha', x.name, x.leads, x.pedidos, x.confirmadas, x.contratos, x.conversoes, money(x.valor_confirmadas_cents), money(x.faturado_cents), money(x.recebido_cents), money(x.investido_cents), money(x.cpl_cents)])];
+  const head = ['tipo', 'origem_ou_campanha', 'leads', 'pedidos', 'confirmadas', 'contratos', 'conversoes', 'valor_confirmadas', 'faturado', 'recebido', 'investido', 'custo_por_lead', 'desconto_aplicado', 'roi_pct'];
+  const lines = [head, ...r.channels.map((x) => ['origem', x.label, x.leads, x.pedidos, x.confirmadas, x.contratos, x.conversoes, money(x.valor_confirmadas_cents), money(x.faturado_cents), money(x.recebido_cents), '', '', '', '']),
+    ...r.campaigns.map((x) => ['campanha', x.name, x.leads, x.pedidos, x.confirmadas, x.contratos, x.conversoes, money(x.valor_confirmadas_cents), money(x.faturado_cents), money(x.recebido_cents), money(x.investido_cents), money(x.cpl_cents), money(x.desconto_aplicado_cents), x.roi_pct ?? ''])];
   const cell = (v) => { const s = String(v ?? ''); return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   audit(cid, who(u), 'marketing.relatorio', 'mkt_report', null, { de: r.from, ate: r.to });
   return { mime: 'text/csv; charset=utf-8', name: `marketing-${r.from}-a-${r.to}.csv`, body: `\ufeff${lines.map((l) => l.map(cell).join(';')).join('\n')}\n` };
@@ -821,7 +861,7 @@ export function meta(cid, actor) {
   viewer(actor);
   return {
     channels: CHANNELS, subjects: SUBJECTS, coupon_kinds: COUPON_KINDS, use_status: USE_STATUS, methods: METHODS, today: today(), default_landing: DEFAULT_LANDING,
-    can_manage: isManager(actor), can_mark: canMark(actor),
+    can_manage: isManager(actor), can_mark: canMark(actor), can_approve: actor?.type === 'user' && can(actor, 'marketing.desconto.aprovar'),
     campaigns: db.prepare('SELECT id, name, code, channel, active FROM mkt_campaigns WHERE company_id = ? ORDER BY active DESC, id DESC').all(cid),
     coupons: db.prepare('SELECT id, code, active FROM mkt_coupons WHERE company_id = ? ORDER BY active DESC, id DESC').all(cid),
     categories: db.prepare('SELECT id, name FROM vehicle_categories WHERE company_id = ? AND active = 1 ORDER BY position, name').all(cid),
@@ -854,6 +894,7 @@ export function marketingRouter({ auth }) {
   r.get('/usos', auth, wrap((req) => ({ list: listUses(cid(req), actor(req), qs(req)) })));
   r.post('/usos', auth, wrap((req) => registerUse(cid(req), actor(req), b(req))));
   r.post('/usos/:id/decidir', auth, wrap((req) => decideUse(cid(req), actor(req), req.params.id, b(req))));
+  r.get('/usos/:id/alcada', auth, wrap((req) => useApproval(cid(req), actor(req), req.params.id)));
   r.get('/origens', auth, wrap((req) => listOrigins(cid(req), actor(req), qs(req))));
   r.post('/origens', auth, wrap((req) => setOrigin(cid(req), actor(req), b(req))));
   r.get('/origens/buscar', auth, wrap((req) => searchSubjects(cid(req), actor(req), qs(req))));

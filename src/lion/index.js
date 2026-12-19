@@ -69,6 +69,7 @@ import '../frota/desmobilizacao.js'; // 087 (frota: TCO, renovação e desmobili
 import '../bi.js'; // 091 (SAL BI: indicadores de locadora, metas, relatórios salvos e envio agendado)
 import '../webhooks-saida.js'; // 100 (webhooks de saída: eventos assinados com HMAC, fila e reenvio)
 import '../atendimento-avancado.js'; // 100 (atendimento: SLA e distribuição por fila, motivos de encerramento, relatório)
+import '../marketing-crescimento.js'; // 098 (marketing: consentimento, envios de campanha, indicação, NPS automático e calendário editorial)
 import { sweepExpired } from './reservations.js';
 
 try {

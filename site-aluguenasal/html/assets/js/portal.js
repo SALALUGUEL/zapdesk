@@ -351,6 +351,7 @@
             ${fornecedor ? `<label for="g-nota" style="margin-top:10px">O que você fornece ou qual serviço presta?</label>
             <textarea id="g-nota" name="note" rows="2" maxlength="300" placeholder="Ex.: peças automotivas, pneus, funilaria, lavagem…" required>${esc(dados.note || "")}</textarea>` : ""}
             <label class="consentimento"><input type="checkbox" name="consent" required${dados.consent ? " checked" : ""}> <span>Autorizo a SAL a usar estes dados para o meu cadastro e para falar comigo, conforme a LGPD.</span></label>
+            ${fornecedor ? "" : `<label class="consentimento"><input type="checkbox" name="mkt_optin"${dados.mkt_optin ? " checked" : ""}> <span>Quero receber promoções e novidades da SAL pelo WhatsApp (opcional; para cancelar, é só responder SAIR).</span></label>`}
             <button class="btn btn-primario btn-bloco" type="submit">Enviar código para o meu WhatsApp</button>
             <p class="sub alternar"><button type="button" class="voltar" data-ir="documento">← Já tenho cadastro: entrar</button></p>
             <div class="aviso" role="status" aria-live="polite"></div>
@@ -453,7 +454,7 @@
         botao.disabled = true;
         try {
           if (etapa === "precadastro") {
-            const pre = { doc: f.doc.value, name: f.elements.name.value, phone: f.elements.phone.value, email: f.elements.email.value, note: f.elements.note?.value || "", consent: true };
+            const pre = { doc: f.doc.value, name: f.elements.name.value, phone: f.elements.phone.value, email: f.elements.email.value, note: f.elements.note?.value || "", consent: true, mkt_optin: f.elements.mkt_optin?.checked ? "1" : "", page: location.href };
             let r;
             try { r = await chamar("/signup/start", json({ audience: publico, ...pre })); } catch (e) {
               if (e.dados?.code !== "JA_CADASTRADO") throw e;

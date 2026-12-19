@@ -230,7 +230,8 @@
       if (a === 'editar-cup') { const r = await api('/api/marketing/cupons?all=1'); return cupForm(r.list.find((c) => c.id === Number(b.dataset.id))); }
       if (a === 'uso-aplicado') {
         if (!confirm('Confirma que o desconto já foi lançado onde cabe (proposta, fatura)? O sistema não muda nenhum preço.')) return null;
-        await api(`/api/marketing/usos/${b.dataset.id}/decidir`, { method: 'POST', body: { status: 'aplicado' } }); toast('Uso marcado como aplicado'); refreshBadge(); return renderCup();
+        const r = await api(`/api/marketing/usos/${b.dataset.id}/decidir`, { method: 'POST', body: { status: 'aplicado' } }); // 098: aprovação pela alçada
+        toast(r.status === 'aplicado' ? 'Desconto aprovado: uso marcado como aplicado' : (r.alcada?.mensagem || 'Aprovação registrada; falta outra etapa da alçada')); refreshBadge(); return renderCup();
       }
       if (a === 'uso-cancelar') {
         const note = prompt('Motivo do cancelamento (libera o limite de usos):');

@@ -83,7 +83,7 @@ test('migração 067, permissão governanca.alcadas só de pessoas; tipos só do
   assert.equal(perms.can(lion, 'governanca.alcadas'), false);
   assert.equal(perms.can(admin, 'governanca.alcadas'), true);
   assert.equal(perms.can(mecanico, 'governanca.alcadas'), false);
-  assert.deepEqual(Object.keys(A.TIPOS).sort(), ['compra', 'inventario', 'orcamento', 'os', 'preco'], 'inventario: ajuste de inventário do estoque (094)');
+  assert.deepEqual(Object.keys(A.TIPOS).sort(), ['compra', 'desconto', 'indicacao', 'inventario', 'orcamento', 'os', 'preco']); // 094: inventário; 098: desconto de cupom e indicação
 });
 
 test('SEM REGRA: outra pessoa aprova como antes; quem pediu (não admin) NÃO aprova o próprio (segregação); nada gravado', () => {

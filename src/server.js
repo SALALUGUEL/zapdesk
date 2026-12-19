@@ -82,6 +82,7 @@ import { qualidadeRouter } from './qualidade.js';
 import { gedRouter } from './ged/routes.js';
 import { patrimonioRouter } from './patrimonio.js';
 import { marketingRouter } from './marketing.js';
+import { marketingCrescimentoRouter } from './marketing-crescimento.js'; // 098
 import { alcadasRouter } from './alcadas.js';
 import { emailRouter } from './email.js';
 import { diretoriaRouter } from './diretoria.js';
@@ -990,6 +991,7 @@ app.use('/api/ged', gedRouter({ auth })); // SAL DOCS (090): repositório centra
 app.use('/api/licenciamento', licenciamentoRouter({ auth }));
 app.use('/api/patrimonio', patrimonioRouter({ auth }));
 app.use('/api/marketing', marketingRouter({ auth }));
+app.use('/api/marketing', marketingCrescimentoRouter({ auth })); // 098: consentimento, envios, indicação, NPS automático, calendário
 app.use('/api/alcadas', alcadasRouter({ auth }));
 app.use('/api/email', emailRouter({ auth })); // 📧 E-mail de cada pessoa dentro da plataforma (076)
 app.use('/api/diretoria', diretoriaRouter({ auth })); // Painel da diretoria (indicadores consolidados, só leitura)
@@ -1538,6 +1540,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/licenciamento.js"', `src="/licenciamento.js?v=${BUILD}"`)
   .replace('src="/patrimonio.js"', `src="/patrimonio.js?v=${BUILD}"`)
   .replace('src="/marketing.js"', `src="/marketing.js?v=${BUILD}"`)
+  .replace('src="/marketing-crescimento.js"', `src="/marketing-crescimento.js?v=${BUILD}"`)
   .replace('src="/alcadas.js"', `src="/alcadas.js?v=${BUILD}"`)
   .replace('src="/email.js"', `src="/email.js?v=${BUILD}"`)
   .replace('src="/atendimento-avancado.js"', `src="/atendimento-avancado.js?v=${BUILD}"`)
