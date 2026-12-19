@@ -156,3 +156,18 @@ test('encerramento único continua igual (sem a opção) e outra empresa não v�
   assert.equal(split.status, 'pendente', 'não mistura com o rascunho único');
   assert.throws(() => ct.balancete(2, outra, { from: `${P3}-01`, to: monthEnd(P3), unit_id: UF }), { code: 'UNIDADE_INVALIDA' });
 });
+
+test('provisão sobre recebíveis vencidos com unidade: base só da unidade; sem unidade: todos (como antes)', () => {
+  const old = `${addMonths(P2, -2)}-10`;
+  const ins = (cents, unit) => db.prepare("INSERT INTO fin_entries (company_id, audience, doc, description, amount_cents, due_date, status, unit_id, created_at, updated_at) VALUES (1, 'cliente', '52998224725', 'Locação 115', ?, ?, 'aberto', ?, 0, 0)").run(cents, old, unit);
+  ins(100000, UA); ins(40000, UB); ins(10000, null);
+  const base = { kind: 'recebiveis_vencidos', entity_id: salId, debit_account_id: acc('5.1.02'), credit_account_id: acc('2.1.5.03'), rate_pct: '10', overdue_days: '30' };
+  const mU = ct.createProvisionModel(1, contador, { ...base, name: 'PDD Cuiabá', unit_id: UA });
+  const mT = ct.createProvisionModel(1, contador, { ...base, name: 'PDD geral' });
+  const r = ct.generateProvisions(1, contador, { period: P2, entity_id: salId, dry: '1' });
+  const iU = r.items.find((i) => i.model_id === mU.id && i.type === 'provisao');
+  const iT = r.items.find((i) => i.model_id === mT.id && i.type === 'provisao');
+  assert.equal(iU.base_cents, 100000);
+  assert.equal(iU.amount_cents, 10000);
+  assert.equal(iT.base_cents, 150000, 'sem unidade: todos os recebíveis do CNPJ');
+});
