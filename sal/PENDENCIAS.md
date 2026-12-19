@@ -41,3 +41,7 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 | P-30 | Política de devolução antecipada e franquia de avaria por plano de proteção | jurídico/dono | valores informados à mão no fechamento |
 | P-31 | Tarifa semanal/mensal e temporada na cotação (regra de preço) | dono | preço de locações longas |
 | P-32 | Planos preventivos (intervalos por modelo) e política de renovação da frota | gestor da frota | agenda preventiva vazia até cadastrar |
+| P-33 | Decidir se usa o Datajud do CNJ (termo de uso "não comercial") para andamentos automáticos | dono/jurídico | andamentos continuam manuais |
+| P-34 | Advogado redigir o modelo de notificação de cobrança (Jurídico › Modelos) | jurídico | sem modelo não há notificação |
+| P-35 | Decidir se a justificativa de cotação mais cara passa a bloquear o envio para aprovação; regra de alçada para ajuste de inventário | dono/controladoria | hoje só alerta |
+| P-36 | ComprasNet/plataformas de licitação e emissão de certidões/SICAF | dono (credenciais/certificado) | proposta e certidões seguem manuais |

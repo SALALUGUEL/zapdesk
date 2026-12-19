@@ -419,3 +419,12 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Licitações | Feriados do órgão na contagem de dias úteis | ⬜ | hoje só fim de semana |
 | Licitações | Proposta/lances no ComprasNet, BLL, Licitanet | ⛔ | credencial do licitante |
 | Licitações | Emissão automática de certidões e SICAF | ⛔ | captcha/certificado/gov.br |
+| Jurídico | Classificação de risco por pessoa com histórico e fundamento | ✅ | src/juridico.js (096); test/juridico-gestao.test.js |
+| Jurídico | Provisão sugerida e contingências pelo CPC 25 | ✅ | src/juridico-gestao.js portfolio(); Playwright |
+| Jurídico | Relatório jurídico para a diretoria | ✅ | /api/juridico/relatorio-diretoria |
+| Jurídico | Contratos com terceiros com vencimento, aviso prévio, reajuste e renovação | ✅ | legal_third_contracts (096); Playwright |
+| Jurídico | Notificação extrajudicial de cobrança com aprovação humana | ✅ | legal_notices; test/juridico-gestao.test.js |
+| Jurídico | Alertas diários de prazos/audiências/contratos por e-mail e WhatsApp | ✅ | runDigests (desligado por padrão) |
+| Jurídico | Consulta automática ao Datajud (CNJ) | ⛔ | termo "não comercial": decisão do dono |
+| Jurídico | Envio da notificação por WhatsApp e PDF no servidor | ⬜ | — |
+| Jurídico | Defesa/recurso de multa gerados direto da multa | ⬜ | — |

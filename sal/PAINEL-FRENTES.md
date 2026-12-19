@@ -24,7 +24,8 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | SAL FLEET + DRIVER (rodada 2) | 101 | em execução: pneus, vistoria configurável, recall, checklist do motorista, garantia |
 | SAL TENDER | 095 | concluída e integrada (19/12): prazos Lei 14.133, agenda, habilitação, composição de preço, empenhos, medições, PNCP |
 | SAL RENT (rodada 2) | 102 | em execução: aviso de restrição, troca de categoria, frota × capacidade, tarifa semanal/mensal opcional |
-| SAL LEGAL | 096 | em execução |
+| SAL LEGAL | 096 | concluída e integrada (19/12): risco com histórico, provisão CPC 25, contratos com terceiros, notificações com aprovação, alertas |
+| SAL FINANCE (rodada 2) | 103 | em execução: cenários de caixa, regras de conciliação, rateio, reembolsos, cartões |
 | SAL ACCOUNTING + TAX | 097 | em execução |
 | SAL MARKETING | 098 | em execução |
 | SAL GOVERNANCE | 099 | em execução |
