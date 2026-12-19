@@ -72,8 +72,8 @@ export function contractsRouter({ auth, sendText, recordOutgoing }) {
     return { html: k.renderTemplate(body, data), errors: k.checkTemplate(body) };
   }));
   r.get('/precheck/:reservationId', auth, ver, wrap((req) => {
-    const { blockers, pending, issuer_warning } = k.precheck(cid(req), req.params.reservationId, { entity_id: Number(req.query.entity_id) || null });
-    return { blockers, pending, issuer_warning };
+    const { blockers, pending, issuer_warning, avisos_cliente } = k.precheck(cid(req), req.params.reservationId, { entity_id: Number(req.query.entity_id) || null });
+    return { blockers, pending, issuer_warning, avisos_cliente }; // avisos_cliente (102): só aviso, não impede
   }));
   // Multiempresa: empresas do grupo que podem emitir o contrato (sem escolha = dados de Ajustes do contrato, como sempre)
   r.get('/emissores', auth, ver, wrap((req) => k.contractEntities(cid(req))));

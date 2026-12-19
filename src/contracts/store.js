@@ -24,6 +24,7 @@ import { ValidationError, isCpf, isCnpj, fmtDoc, digits } from '../core/validate
 import { anonymizeHooks } from '../crm/customers.js';
 import { DOC_TYPES, REQUIRED } from '../crm/documents.js';
 import { brl } from '../lion/pricing.js';
+import { customerAlerts, alertsText } from '../core/avisos-cliente.js'; // 102: aviso de restrição interna (só informa)
 
 export const CONTRACT_STATUS = { emitido: 'Emitido — aguardando aceite/assinatura', aceito: 'Aceito eletronicamente', assinado: 'Assinado (papel)', cancelado: 'Cancelado' };
 const RESERVATION_OK = new Set(['aprovada', 'aguardando_pagamento', 'confirmada']);
@@ -569,7 +570,9 @@ export function precheck(companyId, reservationId, { entity_id = null } = {}) {
     const end = q.period?.end_at;
     if (c.type === 'pf' && c.cnh_expires && end && isoToTs(c.cnh_expires) < end) pending.push(`A CNH vence (${c.cnh_expires.split('-').reverse().join('/')}) antes do fim da locação`);
   }
-  return { reservation: r, customer: c, blockers, pending, issuer_warning: issuer.warning };
+  // 102: restrição interna ativa do cliente — só AVISO (não entra em blockers nem em pending)
+  const avisos_cliente = customerAlerts(companyId, { customerId: c?.id || r.customer_id, doc: c?.doc || r.customer_doc });
+  return { reservation: r, customer: c, blockers, pending, issuer_warning: issuer.warning, avisos_cliente };
 }
 
 function protectionDetails(companyId, code) {
@@ -585,7 +588,7 @@ function protectionDetails(companyId, code) {
  */
 export function issueContract(companyId, actor, reservationId, { override_reason, renews_contract_id, entity_id } = {}) {
   humanOnly(actor);
-  const { reservation: r, customer: c, blockers, pending } = precheck(companyId, reservationId);
+  const { reservation: r, customer: c, blockers, pending, avisos_cliente } = precheck(companyId, reservationId);
   if (blockers.length) throw new ValidationError('NAO_PODE_EMITIR', blockers.join('. '));
   const reason = txt(override_reason, 500);
   if (pending.length && reason.length < 5) throw Object.assign(new ValidationError('PENDENCIAS', `Pendências: ${pending.join('. ')}. Para emitir mesmo assim, escreva a justificativa.`), { pending });
@@ -620,11 +623,12 @@ export function issueContract(companyId, actor, reservationId, { override_reason
       .run(companyId, number, r.id, r.version, r.quote_hash, c.id, tpl.version, JSON.stringify(data), html, sha(html), r.total_cents,
         pending.length ? JSON.stringify(pending) : null, pending.length ? reason : null, actor.user.id, t, t, base, seq, renews?.id || null, issuer.entity_id).lastInsertRowid);
     const notes = [renews ? `Renovação do contrato ${renews.number}` : null, `Emissor: ${issuer.empresa.razao} (CNPJ ${fmtDoc(issuer.empresa.cnpj)})`, issuer.warning,
-      pending.length ? `Emitido com pendências: ${pending.join('; ')} — justificativa: ${reason}` : null].filter(Boolean).join(' · ');
+      pending.length ? `Emitido com pendências: ${pending.join('; ')} — justificativa: ${reason}` : null,
+      avisos_cliente.length ? `Emitido ciente: ${alertsText(avisos_cliente)}` : null].filter(Boolean).join(' · ');
     logEvent(getContractRow(companyId, cid), actor, 'emitido', notes || null);
     return cid;
   })();
-  return { ...contractDetail(companyId, id), issuer_warning: issuer.warning };
+  return { ...contractDetail(companyId, id), issuer_warning: issuer.warning, avisos_cliente };
 }
 
 function getContractRow(companyId, id) {

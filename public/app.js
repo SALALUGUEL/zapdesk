@@ -3569,6 +3569,7 @@ async function openComDetail(id) {
   $('#comDetail').innerHTML = `
     <div class="com-d-head"><button type="button" class="btn small" id="cdBack">← Pedidos</button><h3>${esc(d.code)} ${comStatusChip(d.status, d.status_label)}</h3><span class="muted">versão ${d.version}${d.origin === 'lion' ? ' · criado pelo 🦁 Lion' : ''}</span></div>
     ${concHtml}
+    ${(d.avisos_cliente || []).length ? `<div class="com-card com-warn"><b>⚠️ Atenção — cliente com aviso interno</b><ul>${d.avisos_cliente.map((a) => `<li>${esc(a.message)}</li>`).join('')}</ul><small class="muted">Só aviso: não impede aprovar nem emitir o contrato. Veja os detalhes na ficha do cliente (CRM). A decisão é de quem está atendendo.</small></div>` : ''}
     <div class="com-d-grid">
       <div>
         <div class="com-card"><b>${esc(d.customer_name)}</b><br><span class="muted">${esc(d.customer_phone || 'sem telefone')}${d.customer_doc ? ` · ${esc(d.customer_doc)}` : ''}${d.customer_email ? ` · ${esc(d.customer_email)}` : ''}</span>
@@ -3607,7 +3608,7 @@ async function openComDetail(id) {
   $$('#comDetail [data-dec]').forEach((b) => b.onclick = async () => {
     const just = $('#cdJust').value.trim();
     if (just.length < 3) { $('#cdJust').focus(); return alert('Escreva a justificativa da decisão.'); }
-    if (b.dataset.dec === 'aprovar' && !confirm(`Aprovar o pedido ${d.code} no valor de ${money(d.total_cents)}?\nAs condições ficam congeladas.`)) return;
+    if (b.dataset.dec === 'aprovar' && !confirm(`Aprovar o pedido ${d.code} no valor de ${money(d.total_cents)}?\nAs condições ficam congeladas.${(d.avisos_cliente || []).length ? `\n\n⚠️ ${d.avisos_cliente.map((a) => a.message).join('\n⚠️ ')}\n(só aviso; fica registrado que você aprovou ciente)` : ''}`)) return;
     try { await api(`/api/lion/reservations/${d.id}/decision`, { method: 'POST', body: { decision: b.dataset.dec, justification: just } }); toast('Decisão registrada'); openComDetail(d.id); refreshComBadge(); }
     catch (err) { alert(err.message); }
   });
@@ -3684,6 +3685,7 @@ async function loadResvContract(d) {
     let pre;
     try { pre = await api(`/api/contracts/precheck/${d.id}`); } catch (err) { return alert(err.message); }
     if (pre.blockers.length) return alert(`Ainda não dá para emitir:\n\n• ${pre.blockers.join('\n• ')}`);
+    if ((pre.avisos_cliente || []).length && !confirm(`⚠️ ${pre.avisos_cliente.map((a) => a.message).join('\n⚠️ ')}\n\nSó aviso: não impede a emissão (fica registrado que você emitiu ciente). Continuar?`)) return;
     let override_reason = '';
     if (pre.pending.length) {
       override_reason = prompt(`Pendências:\n\n• ${pre.pending.join('\n• ')}\n\nPara emitir mesmo assim, escreva a justificativa (fica registrada com seu nome):`);

@@ -206,22 +206,26 @@ const PENDING = "status IN ('solicitada','em_analise','docs_pendentes','correcao
  * reservados (aprovados/confirmados, como na aprovação), pedidos em análise, lista de espera e livres.
  * Livre negativo = overbooking (aparece em alerts).
  */
-export function availabilityMap(companyId, { from, days = 14 } = {}) {
+export function availabilityMap(companyId, { from, days = 14, capacities = null, unitId = null } = {}) {
   resv.sweepExpired();
   const n = Math.min(62, Math.max(1, Number(days) || 14));
   const start = parseTs(from || todayIso(), 'Data inicial');
   const end = start + n * 86400;
   const t = now();
   const cats = db.prepare('SELECT id, name, code FROM vehicle_categories WHERE company_id = ? AND active = 1 ORDER BY position, name').all(companyId);
-  const p = { cid: companyId, a: start, b: end, t };
-  const res = db.prepare(`SELECT id, code, category_id, start_at, end_at, status, customer_name FROM reservation_requests WHERE company_id = @cid AND start_at < @b AND end_at > @a AND (${OCCUPYING} OR ${PENDING})`).all(p);
-  const blocks = db.prepare("SELECT category_id, start_at, end_at, qty FROM rent_blocks WHERE company_id = @cid AND status = 'ativo' AND start_at < @b AND end_at > @a").all(p);
-  const waits = db.prepare("SELECT category_id, start_at, end_at FROM rent_waitlist WHERE company_id = @cid AND status IN ('aguardando','avisado') AND start_at < @b AND end_at > @a").all(p);
+  const p = { cid: companyId, a: start, b: end, t, u: unitId };
+  // 102: com unidade escolhida (mapa pela Frota), só pedidos e bloqueios daquela unidade; lista de espera não tem unidade
+  const uRes = unitId ? ' AND COALESCE(unit_id, pickup_unit_id) = @u' : '';
+  const uBlk = unitId ? ' AND unit_id = @u' : '';
+  const res = db.prepare(`SELECT id, code, category_id, start_at, end_at, status, customer_name FROM reservation_requests WHERE company_id = @cid AND start_at < @b AND end_at > @a AND (${OCCUPYING} OR ${PENDING})${uRes}`).all(p);
+  const blocks = db.prepare(`SELECT category_id, start_at, end_at, qty FROM rent_blocks WHERE company_id = @cid AND status = 'ativo' AND start_at < @b AND end_at > @a${uBlk}`).all(p);
+  const waits = unitId ? [] : db.prepare("SELECT category_id, start_at, end_at FROM rent_waitlist WHERE company_id = @cid AND status IN ('aguardando','avisado') AND start_at < @b AND end_at > @a").all(p);
   const occ = (s) => s === 'confirmada' || ['aprovada', 'aguardando_pagamento'].includes(s);
   const dayList = Array.from({ length: n }, (_, i) => ({ date: isoDay(start + i * 86400 + 3600), a: start + i * 86400, b: start + (i + 1) * 86400 }));
   const alerts = [];
   const rows = cats.map((c) => {
-    const capacity = resv.categoryCapacity(companyId, c.id);
+    const tableCap = resv.categoryCapacity(companyId, c.id);
+    const capacity = capacities ? (capacities.get(c.id)?.total ?? 0) : tableCap;
     const cells = dayList.map((d) => {
       const over = (x) => x.category_id === c.id && x.start_at < d.b && x.end_at > d.a;
       const rs = res.filter(over);
@@ -234,10 +238,14 @@ export function availabilityMap(companyId, { from, days = 14 } = {}) {
       if (free < 0) alerts.push({ category_id: c.id, category: c.name, date: d.date, capacity, blocked, reserved, over_by: -free, reservations: valid.map((x) => x.code) });
       return { date: d.date, capacity, blocked, reserved, pending, waiting, free };
     });
-    return { category_id: c.id, category: c.name, capacity, cells };
+    const row = { category_id: c.id, category: c.name, capacity, cells };
+    if (capacities) Object.assign(row, { capacity_table: tableCap, in_maintenance: capacities.get(c.id)?.manutencao ?? 0 });
+    return row;
   });
   return { from: dayList[0].date, days: n, dates: dayList.map((d) => d.date), rows, alerts,
-    note: 'A frota de cada categoria é a soma das unidades dos veículos ativos da Tabela de preços (a mesma conta da aprovação). Reservados = pedidos aprovados dentro da validade e confirmados.' };
+    note: capacities
+      ? `A frota de cada categoria é o número de carros da Frota${unitId ? ' desta unidade' : ''} (fora inativos, vendidos e sinistrados), ligados à categoria pelo código, nome ou apelidos da Precificação. A aprovação de pedidos continua contando as unidades da Tabela de preços.${unitId ? ' Pedidos contam pela unidade informada ou, sem ela, pela unidade de retirada; bloqueios, pela unidade do bloqueio.' : ''}`
+      : 'A frota de cada categoria é a soma das unidades dos veículos ativos da Tabela de preços (a mesma conta da aprovação). Reservados = pedidos aprovados dentro da validade e confirmados.' };
 }
 
 // ======================================================================= prorrogação
@@ -257,16 +265,31 @@ export function frozenTotal(companyId, q, days) {
   const pkg = String(q.km?.package ?? '');
   const priceKey = pkg === 'livre' ? '1000' : pkg;
   const base = { dailyCents: q.rental?.dailyCents, kmPackage: pkg, kmPrices: { [priceKey]: q.km?.perDayCents }, maxDiscountPct: pricingSettings(companyId).max_discount_pct,
-    fees: (q.fees || []).filter((f) => f.perDay).map((f) => ({ code: f.code, name: f.name, cents: f.unitCents, perDay: true, qty: f.qty })) };
+    fees: (q.fees || []).filter((f) => f.perDay).map((f) => ({ code: f.code, name: f.name, cents: f.unitCents, perDay: true, qty: f.qty })),
+    periodRates: q.rental?.periodRates || undefined }; // 102: tarifa semanal/mensal congelada na proposta (só existe se a opção estava ligada)
   // km livre exige 3 diárias no motor; para a conta proporcional usamos o preço de referência (1.000 km/dia)
   const calc = calculateQuote({ ...base, kmPackage: pkg === 'livre' && days < 3 ? '1000' : pkg, days });
   const prot = q.protection?.cents && q.days ? Math.round((q.protection.cents * days) / q.days) : 0;
   return { totalCents: calc.totalCents + prot, subtotalCents: calc.subtotalCents, feesCents: calc.feesCents, protectionCents: prot, discountPct: calc.discount.pct };
 }
 
+/**
+ * 102: proposta congelada EFETIVA do pedido. Sem troca de categoria aprovada, é a proposta aprovada (quote_json).
+ * Com troca aprovada, os preços do veículo novo congelados na última troca (diária, km, proteção, adicionais por dia);
+ * adicionais únicos continuam os da proposta. Usada na prorrogação, no fechamento e numa nova troca.
+ */
+export function effectiveQuote(r) {
+  const q = parse(r.quote_json);
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='rent_category_changes'").get()) return q;
+  const c = db.prepare("SELECT calc_json FROM rent_category_changes WHERE reservation_id = ? AND status = 'aprovada' ORDER BY decided_at DESC, id DESC LIMIT 1").get(r.id);
+  const nq = c ? parse(c.calc_json).detail?.new_quote : null;
+  if (!nq) return q;
+  return { ...q, rental: nq.rental, km: nq.km, protection: nq.protection, days: nq.days, fees: [...(nq.fees || []), ...(q.fees || []).filter((f) => !f.perDay)] };
+}
+
 /** Valor dos dias a mais da prorrogação: total(novos dias) − total(dias atuais), com os preços congelados. */
 export function extensionCalc(companyId, r, newEnd) {
-  const q = parse(r.quote_json);
+  const q = effectiveQuote(r); // 102: com troca de categoria aprovada, os preços congelados da troca
   const oldDays = countDays(r.start_at * 1000, r.end_at * 1000);
   const newDays = countDays(r.start_at * 1000, newEnd * 1000);
   const pkg = String(q.km?.package ?? '');

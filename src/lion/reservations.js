@@ -4,6 +4,7 @@ import { migration, hasColumn } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { requirePerm, can, PermissionError } from '../core/permissions.js';
 import { quoteFromCatalog } from './catalog.js';
+import { customerAlerts, alertsText } from '../core/avisos-cliente.js'; // 102: aviso de restrição interna (só informa)
 
 // ---------------------------------------------------------------------------
 // LION SALES — pedidos de reserva com APROVAÇÃO HUMANA OBRIGATÓRIA.
@@ -346,6 +347,7 @@ export function decide(companyId, actor, id, decision, justification) {
   const r = getRequest(companyId, id);
   if (!OPEN_FOR_DECISION.has(r.status)) throw new ReservationError('STATUS_INVALIDO', `Este pedido está "${STATUS[r.status]}" e não aceita essa decisão agora`);
   if (decision === 'aprovar') checkRoom(companyId, r); // aprovar reserva uma vaga da categoria no período
+  const alerts = customerAlerts(companyId, { customerId: r.customer_id, doc: r.customer_doc });
   const t = now();
   db.transaction(() => {
     if (decision === 'aprovar') {
@@ -357,8 +359,10 @@ export function decide(companyId, actor, id, decision, justification) {
       db.prepare('UPDATE reservation_requests SET status = ?, reviewer_id = ?, updated_at = ? WHERE id = ?').run(d.to, actor.user.id, t, r.id);
     }
     logEvent(getRequest(companyId, r.id), actor, `decisao_${decision}`, r.status, d.to, just);
+    // 102: aprovou com restrição interna ativa do cliente → fica no histórico que a pessoa estava ciente (não bloqueia)
+    if (decision === 'aprovar' && alerts.length) logEvent(getRequest(companyId, r.id), actor, 'aprovado_ciente_aviso', d.to, d.to, `Aprovado ciente: ${alertsText(alerts)}`.slice(0, 1000));
   })();
-  return getRequest(companyId, r.id);
+  return { ...getRequest(companyId, r.id), avisos_cliente: alerts };
 }
 
 /** Cancela um pedido. Quem criou o pedido ou quem aprova reservas pode cancelar. */
@@ -420,6 +424,7 @@ export function requestDetail(companyId, id) {
     ? availability(companyId, { categoryId: r.category_id, startAt: r.start_at, endAt: r.end_at, excludeId: r.id }) : null;
   return { ...r, input: JSON.parse(r.input_json), quote: JSON.parse(r.quote_json), input_json: undefined, quote_json: undefined,
     approver_name: approver, versions, events, payments, chat_messages: counts, status_label: STATUS[r.status], disponibilidade,
+    avisos_cliente: customerAlerts(companyId, { customerId: r.customer_id, doc: r.customer_doc }), // 102: só aviso, nunca bloqueia
     local: localSummary(companyId, r), local_units: localUnits(companyId), local_modes: LOCAL_MODES, local_editable: !LOCAL_CLOSED.has(r.status),
     logistica: localTasks(companyId, r.id) };
 }
