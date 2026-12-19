@@ -34,3 +34,4 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 
 | Data/hora | Commit | O que entrou |
 |---|---|---|
+| 18/12/2026 23h21 (no ar 23h29) | ef6f9b3 | onda 1 inteira: RENT 086, FLEET+SERVICE 087, FINANCE 088, PEOPLE 089, DOCS 090, BI 091, CRM+portais 092, SECURITY+CORE 093 (7 rotas novas conferidas: 401 sem login) |
