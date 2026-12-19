@@ -19,6 +19,11 @@
 //  FECHAMENTO DO MÊS (068): depreciação dos veículos da frota, provisões mensais por modelo configurável e
 //    encerramento do resultado (zera receitas/custos/despesas contra a conta de apuração; bloqueio opcional dos
 //    meses ao lançar). Tudo RASCUNHO e idempotente; números informados pela empresa (conferir com o contador, P-18).
+//  FRENTE SAL ACCOUNTING (097): ACORDOS de dívida (Cobrança, 088) — as cobranças renegociadas não viram
+//    "divergência" e as parcelas não contam receita de novo; só a diferença do acordo (encargos − desconto) vira
+//    rascunho. CARRO VENDIDO (Frota, 087: fleet_vehicles.sale_date/sale_cents) — a depreciação para na data da venda
+//    (mês da venda proporcional aos dias) e a BAIXA do veículo (custo, depreciação acumulada, ganho/perda) vira
+//    rascunho, no modo escolhido pela empresa. Lote mensal ao escritório de contabilidade: src/contabil-lotes.js.
 //  RELATÓRIOS: balancete de verificação (saldo anterior, débitos, créditos, saldo atual; sintéticas somadas),
 //    DRE gerencial e razão por conta; tela, impressão (HTML), CSV e XLSX. Exportação genérica ao contador
 //    (lançamentos + plano, CSV/XLSX, layout em docs/CONTABILIDADE.md).
@@ -191,6 +196,28 @@ migration('068_contabilidade_provisoes_encerramento', (d) => {
   CREATE INDEX IF NOT EXISTS idx_acc_closings ON acc_closings(company_id, entity_id, period_from, period_to);`);
 });
 
+// Frente SAL ACCOUNTING: baixa contábil do carro vendido/baixado na Frota (fleet_vehicles.sale_date/sale_cents, 087).
+// Só ADICIONA: liga o carro ao rascunho da baixa (idempotência; um vivo por carro).
+migration('097_contabil_baixa_veiculos', (d) => {
+  d.exec(`
+  CREATE TABLE IF NOT EXISTS acc_vehicle_disposals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    vehicle_id INTEGER NOT NULL,                -- fleet_vehicles.id
+    entity_id INTEGER NOT NULL,
+    sale_date TEXT NOT NULL,                    -- data da venda/baixa usada no rascunho
+    sale_cents INTEGER NOT NULL DEFAULT 0,      -- valor de venda usado (0 em perda/furto sem valor)
+    cost_cents INTEGER NOT NULL,                -- valor de compra (custo do bem)
+    accum_cents INTEGER NOT NULL,               -- depreciação acumulada calculada até a data da venda
+    book_cents INTEGER NOT NULL,                -- valor contábil = custo − depreciação acumulada
+    result_cents INTEGER NOT NULL,              -- ganho (+) ou perda (−) = venda − valor contábil
+    mode TEXT NOT NULL,                         -- custo | ganho_perda
+    entry_id INTEGER NOT NULL REFERENCES acc_entries(id),
+    created_by INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+    UNIQUE (company_id, vehicle_id)
+  );`);
+});
+
 // ========================================================================== CONSTANTES
 export const TYPES = { ativo: 'Ativo', passivo: 'Passivo', pl: 'Patrimônio líquido', receita: 'Receita', custo: 'Custo', despesa: 'Despesa' };
 export const NATURES = { devedora: 'Devedora', credora: 'Credora' };
@@ -198,12 +225,18 @@ export const DEFAULT_NATURE = { ativo: 'devedora', custo: 'devedora', despesa: '
 export const ORIGINS = {
   manual: 'Manual', financeiro: 'Financeiro', caixa: 'Caixa', faturamento: 'Faturamento', estorno: 'Estorno',
   provisao: 'Provisão do mês', depreciacao: 'Depreciação (veículos da frota)', encerramento: 'Encerramento do resultado',
+  baixa_veiculo: 'Baixa de veículo vendido/baixado',
 };
 export const STATUS = { rascunho: 'Rascunho', lancado: 'Lançado', descartado: 'Descartado' };
 export const SOURCE_TYPES = {
   fatura: 'Fatura emitida (M06)', fin_lancamento: 'Cobrança/pagamento do Financeiro', fin_baixa: 'Baixa sem conta bancária', caixa_mov: 'Movimentação de caixa (M08)',
+  acordo: 'Acordo de dívida aprovado (Cobrança)',
 };
-const SOURCE_ORIGIN = { fatura: 'faturamento', fin_lancamento: 'financeiro', fin_baixa: 'financeiro', caixa_mov: 'caixa' };
+const SOURCE_ORIGIN = { fatura: 'faturamento', fin_lancamento: 'financeiro', fin_baixa: 'financeiro', caixa_mov: 'caixa', acordo: 'financeiro' };
+/** Cobranças criadas pelos acordos (parcelas e saldo da quebra): a dívida já estava em Clientes; não é receita nova. */
+const AGREEMENT_SOURCES = new Set(['acordo', 'acordo_saldo']);
+/** Acordo aprovado cujas cobranças originais continuam renegociadas (não canceladas de verdade). */
+const AGREEMENT_LIVE = new Set(['ativo', 'quitado', 'quebrado']);
 /** Regras fixas do de-para (as outras são por categoria, por conta bancária e por origem da cobrança). */
 export const MAP_KEYS = {
   clientes: 'Clientes a receber (contrapartida das faturas e cobranças)',
@@ -215,6 +248,8 @@ export const MAP_KEYS = {
   caixa_padrao: 'Caixa (dinheiro) sem regra própria',
   transferencias: 'Transferências entre contas (transitória)',
   baixa_sem_conta: 'Baixa dada no Financeiro sem escolher a conta',
+  acordo_encargos: 'Acordos de dívida: encargos (multa/juros) acrescentados na renegociação',
+  acordo_descontos: 'Acordos de dívida: desconto concedido na renegociação',
 };
 /** Origens conhecidas das cobranças/pagamentos (fin_entries.source). */
 export const FIN_SOURCES = { manual: 'Manual', planilha: 'Planilha importada', manutencao: 'Manutenção (OS)', seguro: 'Seguro (apólice)', sinistro: 'Sinistro', compras: 'Compras', juridico: 'Jurídico' };
@@ -263,6 +298,7 @@ const SUGGESTED_MAP = {
   banco_padrao: '1.1.1.02', caixa_padrao: '1.1.1.01', transferencias: '1.1.1.09', baixa_sem_conta: '1.1.1.02',
   'fin:fornecedor:manutencao': '4.1.01', 'fin:fornecedor:seguro': '4.1.04', 'fin:fornecedor:juridico': '5.1.07', 'fin:fornecedor:compras': '1.1.4.01',
   'fin:cliente:sinistro': '3.1.02', 'fin:cliente:juridico': '3.3.02',
+  acordo_encargos: '3.3.01', acordo_descontos: '3.2.02',
 };
 /** Categorias do caixa (plano gerencial inicial do M08, pelo nome) → conta sugerida. */
 const SUGGESTED_CATEGORY = {
@@ -880,7 +916,7 @@ function proposals(cid, from, to, entityFilter) {
   // 2) COBRANÇAS e PAGAMENTOS do Financeiro (reconhecidos na data do registro); os da fatura já entraram em (1)
   for (const f of db.prepare("SELECT * FROM fin_entries WHERE company_id = ? AND status <> 'cancelado' AND source <> 'faturamento' ORDER BY id").all(cid)) {
     const date = dayOf(f.created_at);
-    if (date < from || date > to || seenOrLinked('fin_lancamento', f.id) || f.amount_cents <= 0) continue;
+    if (date < from || date > to || AGREEMENT_SOURCES.has(f.source) || seenOrLinked('fin_lancamento', f.id) || f.amount_cents <= 0) continue;
     const ruleKey = `fin:${f.audience}:${f.source}`;
     const p = { source_type: 'fin_lancamento', source_id: f.id, entity_id: defEnt, date, amount: f.amount_cents, history: `${f.audience === 'cliente' ? 'A receber' : 'A pagar'}: ${f.description}${f.name ? ` · ${f.name}` : ''}`.slice(0, 300), doc_ref: f.ref || `Fin ${f.id}` };
     if (f.audience === 'cliente') {
@@ -927,7 +963,31 @@ function proposals(cid, from, to, entityFilter) {
     const bank = [bankKey, map.get(bankKey)]; const cp = [cpKey, map.get(cpKey)];
     push(p, m.amount_cents > 0 ? [bank, cp] : [cp, bank]);
   }
+  // 5) ACORDOS de dívida aprovados (Cobrança, 088): as cobranças originais já estão em Clientes e as parcelas não
+  //    são receita nova; só a DIFERENÇA do acordo (total − original = encargos − desconto) vira lançamento, na data
+  //    da aprovação. Encargos: D Clientes / C encargos. Desconto: D descontos / C Clientes. CNPJ: o da fatura das
+  //    cobranças renegociadas, se for um só; senão o padrão.
+  if (tableExists('fin_agreements')) {
+    for (const a of db.prepare("SELECT * FROM fin_agreements WHERE company_id = ? AND approved_at IS NOT NULL AND status IN ('ativo','quitado','quebrado') ORDER BY approved_at, id").all(cid)) {
+      const date = dayOf(a.approved_at);
+      if (date < from || date > to || seenOrLinked('acordo', a.id)) continue;
+      const diff = a.total_cents - a.original_cents;
+      if (!diff) continue;
+      const ents = db.prepare(`SELECT DISTINCT i.entity_id FROM fin_agreement_items it JOIN invoices i ON i.fin_entry_id = it.fin_entry_id AND i.company_id = ? WHERE it.agreement_id = ?`).pluck().all(cid, a.id);
+      const p = { source_type: 'acordo', source_id: a.id, entity_id: ents.length === 1 ? ents[0] : defEnt, date, amount: Math.abs(diff),
+        history: `Acordo ${a.number} — ${diff > 0 ? 'encargos da renegociação' : 'desconto concedido na renegociação'}${a.name ? ` · ${a.name}` : ''}`.slice(0, 300), doc_ref: `Acordo ${a.number}` };
+      if (diff > 0) push(p, [['clientes', map.get('clientes')], ['acordo_encargos', map.get('acordo_encargos')]]);
+      else push(p, [['acordo_descontos', map.get('acordo_descontos')], ['clientes', map.get('clientes')]]);
+    }
+  }
   return { out, pend, already };
+}
+const tableExists = (t) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t);
+/** A cobrança cancelada foi renegociada num acordo que continua valendo? (então não é divergência) */
+function renegotiated(cid, finEntryId) {
+  if (!tableExists('fin_agreement_items')) return false;
+  return !!db.prepare(`SELECT 1 FROM fin_agreement_items it JOIN fin_agreements a ON a.id = it.agreement_id
+    WHERE it.fin_entry_id = ? AND a.company_id = ? AND a.status IN ('ativo','quitado','quebrado') LIMIT 1`).get(finEntryId, cid);
 }
 
 /** Lançamentos (não estornados) cuja origem foi cancelada ou desfeita depois: precisam de estorno/descarte. */
@@ -937,7 +997,8 @@ function divergences(cid, entityFilter) {
   for (const e of rows) {
     let why = null;
     if (e.source_type === 'fatura') { const x = db.prepare('SELECT status FROM invoices WHERE id = ? AND company_id = ?').get(e.source_id, cid); if (!x || x.status === 'cancelada') why = 'A fatura foi cancelada'; }
-    if (e.source_type === 'fin_lancamento') { const f = db.prepare('SELECT status FROM fin_entries WHERE id = ? AND company_id = ?').get(e.source_id, cid); if (!f || f.status === 'cancelado') why = 'A cobrança/pagamento foi cancelada no Financeiro'; }
+    if (e.source_type === 'fin_lancamento') { const f = db.prepare('SELECT status FROM fin_entries WHERE id = ? AND company_id = ?').get(e.source_id, cid); if (!f || (f.status === 'cancelado' && !renegotiated(cid, e.source_id))) why = 'A cobrança/pagamento foi cancelada no Financeiro'; }
+    if (e.source_type === 'acordo') { const a = tableExists('fin_agreements') ? db.prepare('SELECT status FROM fin_agreements WHERE id = ? AND company_id = ?').get(e.source_id, cid) : null; if (!a || !AGREEMENT_LIVE.has(a.status)) why = 'O acordo foi cancelado na Cobrança (as cobranças originais voltaram)'; }
     if (e.source_type === 'fin_baixa') { const f = db.prepare('SELECT status FROM fin_entries WHERE id = ? AND company_id = ?').get(e.source_id, cid); if (!f || f.status !== 'pago') why = 'A baixa foi desfeita no Financeiro'; }
     if (why) out.push({ id: e.id, code: code(e.number), date: e.date, history: e.history, status: e.status, status_label: STATUS[e.status], reason: why, action: e.status === 'rascunho' ? 'Descarte o rascunho' : 'Estorne o lançamento' });
   }
@@ -976,6 +1037,19 @@ export function generate(cid, actor, b = {}) {
     divergences: divergences(cid, ent),
   };
 }
+
+/** Situação de um período para conferência (lote ao escritório): rascunhos, origens ainda não geradas, pendências e divergências. Sem checar permissão: uso interno. */
+export function periodReadiness(cid, from, to, entityId) {
+  const { out, pend } = proposals(cid, from, to, entityId || null);
+  return {
+    rascunhos: db.prepare(`SELECT COUNT(*) FROM acc_entries WHERE company_id = ? AND status = 'rascunho' AND date BETWEEN ? AND ? ${entityId ? 'AND entity_id = ?' : ''}`).pluck().get(cid, from, to, ...(entityId ? [entityId] : [])),
+    lancados: db.prepare(`SELECT COUNT(*) FROM acc_entries WHERE company_id = ? AND status = 'lancado' AND date BETWEEN ? AND ? ${entityId ? 'AND entity_id = ?' : ''}`).pluck().get(cid, from, to, ...(entityId ? [entityId] : [])),
+    nao_gerados: out.length, pendentes: pend.length, divergencias: divergences(cid, entityId || null).length,
+    fechado: entityId ? isClosed(cid, entityId, from) : false,
+  };
+}
+/** CSV de um relatório (balancete, dre ou razao) sem registrar auditoria (quem chama audita) — usado pelo lote mensal. */
+export function reportCsv(cid, actor, kind, b = {}) { viewer(actor); return toCsv(table(kind, compute(cid, actor, kind, b))); }
 
 // ========================================================================== RELATÓRIOS
 function periodArgs(cid, b) {
@@ -1139,18 +1213,23 @@ export const EXPORT_COLUMNS = ['data', 'lancamento', 'cnpj', 'empresa', 'conta_c
 export function exportEntries(cid, actor, b = {}, fmt = 'csv') {
   const u = viewer(actor);
   const { from, to, ent } = periodArgs(cid, b);
+  const { rows, data } = exportData(cid, from, to, ent?.id || null, fmt === 'xlsx');
+  audit(cid, who(u), 'contabil.exportado_contador', 'acc_entry', null, { de: from, ate: to, entity_id: ent?.id || null, partidas: rows.length, formato: fmt });
+  const base = `lancamentos_${ent ? ent.cnpj : 'grupo'}_${from}_${to}`;
+  if (fmt === 'xlsx') return { mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', name: `${base}.xlsx`, body: writeXlsx(data, 'Lancamentos') };
+  return { mime: 'text/csv; charset=utf-8', name: `${base}.csv`, body: toCsv(data) };
+}
+/** Linhas da exportação (uma por partida dos lançamentos LANÇADOS) — usado também pelo lote mensal (contabil-lotes.js). */
+export function exportData(cid, from, to, entityId = null, numeric = false) {
+  const ent = entityId ? { id: entityId } : null;
   const rows = db.prepare(`SELECT e.date, e.number, e.history, e.doc_ref, e.origin, e.reversal_of, le.cnpj, le.razao, a.code, a.name, a.referential_code, l.debit_cents, l.credit_cents,
       (SELECT number FROM acc_entries r WHERE r.id = e.reversal_of) AS rev_number
     FROM acc_lines l JOIN acc_entries e ON e.id = l.entry_id JOIN acc_accounts a ON a.id = l.account_id JOIN legal_entities le ON le.id = e.entity_id
     WHERE e.company_id = ? AND e.status = 'lancado' AND l.removed_at IS NULL AND e.date BETWEEN ? AND ? ${ent ? 'AND e.entity_id = ?' : ''}
     ORDER BY e.date, e.number, l.position`).all(cid, from, to, ...(ent ? [ent.id] : []));
-  const numeric = fmt === 'xlsx';
   const n = (c) => (c ? (numeric ? Number((c / 100).toFixed(2)) : dec(c)) : (numeric ? 0 : '0,00'));
   const data = [EXPORT_COLUMNS, ...rows.map((r) => [brDate(r.date), code(r.number), fmtDoc(r.cnpj), r.razao, r.code, r.name, r.referential_code || '', n(r.debit_cents), n(r.credit_cents), r.history, r.doc_ref || '', ORIGINS[r.origin] || r.origin, r.rev_number ? code(r.rev_number) : ''])];
-  audit(cid, who(u), 'contabil.exportado_contador', 'acc_entry', null, { de: from, ate: to, entity_id: ent?.id || null, partidas: rows.length, formato: fmt });
-  const base = `lancamentos_${ent ? ent.cnpj : 'grupo'}_${from}_${to}`;
-  if (fmt === 'xlsx') return { mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', name: `${base}.xlsx`, body: writeXlsx(data, 'Lancamentos') };
-  return { mime: 'text/csv; charset=utf-8', name: `${base}.csv`, body: toCsv(data) };
+  return { rows, data };
 }
 
 // ========================================================================== FECHAMENTO DO MÊS
@@ -1171,8 +1250,19 @@ export const CLOSING_SETTINGS = {
   veic_life_months: 'Veículos: vida útil em meses',
   veic_residual_ppm: 'Veículos: valor residual (% do valor de compra)',
   veic_start: 'Veículos: quando começa a depreciar',
+  veic_asset_account_id: 'Veículos: conta do imobilizado (custo dos veículos da frota)',
+  veic_baixa_modo: 'Veículos: como lançar a baixa do carro vendido',
+  veic_cost_sold_account_id: 'Veículos (baixa, modo custo): custo dos veículos vendidos',
+  veic_sale_account_id: 'Veículos (baixa, modo ganho/perda): contrapartida do valor de venda (a receber ou transitória)',
+  veic_gain_account_id: 'Veículos (baixa, modo ganho/perda): ganho na venda',
+  veic_loss_account_id: 'Veículos (baixa, modo ganho/perda): perda na venda/baixa',
 };
-const CLOSING_ORIGINS = new Set(['provisao', 'depreciacao', 'encerramento']);
+/** Como a BAIXA do carro vendido vira lançamento (a empresa escolhe com o contador). */
+export const VEHICLE_DISPOSAL_MODES = {
+  custo: 'Valor contábil como custo dos veículos vendidos (o valor da venda entra como receita pelo Financeiro/caixa)',
+  ganho_perda: 'Ganho ou perda de capital (o valor da venda é baixado contra a conta de contrapartida escolhida)',
+};
+const CLOSING_ORIGINS = new Set(['provisao', 'depreciacao', 'encerramento', 'baixa_veiculo']);
 const RESULT_TYPES = ['receita', 'custo', 'despesa'];
 const P18 = 'conferir com o contador (P-18)';
 const brMonth = (p) => String(p).split('-').reverse().join('/');
@@ -1215,6 +1305,13 @@ function settingsOf(cid) {
     veic_accum_account_id: num('veic_accum_account_id'), veic_accum_account: acc('veic_accum_account_id'),
     veic_life_months: num('veic_life_months'), veic_residual_ppm: num('veic_residual_ppm'), veic_residual_pct: pctOf(num('veic_residual_ppm')),
     veic_start: raw.veic_start || null,
+    veic_rate_pct: num('veic_life_months') ? (1200 / num('veic_life_months')).toLocaleString('pt-BR', { maximumFractionDigits: 4 }) : null,
+    veic_asset_account_id: num('veic_asset_account_id'), veic_asset_account: acc('veic_asset_account_id'),
+    veic_baixa_modo: raw.veic_baixa_modo || null,
+    veic_cost_sold_account_id: num('veic_cost_sold_account_id'), veic_cost_sold_account: acc('veic_cost_sold_account_id'),
+    veic_sale_account_id: num('veic_sale_account_id'), veic_sale_account: acc('veic_sale_account_id'),
+    veic_gain_account_id: num('veic_gain_account_id'), veic_gain_account: acc('veic_gain_account_id'),
+    veic_loss_account_id: num('veic_loss_account_id'), veic_loss_account: acc('veic_loss_account_id'),
   };
 }
 const putSetting = (cid, uid, key, value) => db.prepare(`INSERT INTO acc_settings (company_id, key, value, updated_by, updated_at) VALUES (?, ?, ?, ?, ?)
@@ -1228,6 +1325,20 @@ export function saveClosingSettings(cid, actor, b = {}) {
   if (b.veic_expense_account_id !== undefined) v.veic_expense_account_id = resultAccountRef(cid, b.veic_expense_account_id, 'Despesa de depreciação dos veículos');
   if (b.veic_accum_account_id !== undefined) v.veic_accum_account_id = resultAccountRef(cid, b.veic_accum_account_id, 'Depreciação acumulada dos veículos', { allowResult: false });
   if (b.veic_life_months !== undefined) v.veic_life_months = intOrNull(b.veic_life_months, 'Vida útil (meses)', 1, 600);
+  // taxa anual linear (%) → vida útil em meses (100% ÷ taxa × 12); precisa dar um número inteiro de meses
+  if (b.veic_rate_pct !== undefined && b.veic_rate_pct !== '' && b.veic_life_months === undefined) {
+    const ppm = parsePct(b.veic_rate_pct, 'Taxa anual de depreciação');
+    if (!ppm) throw fail('TAXA_INVALIDA', 'Taxa anual de depreciação: informe um percentual maior que zero');
+    const months = (1200 * 10000) / ppm;
+    if (Math.abs(months - Math.round(months)) > 1e-9) throw fail('TAXA_MESES', `Com ${(ppm / 10000).toLocaleString('pt-BR')}% ao ano a vida útil não fecha em meses inteiros (${months.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}): informe a vida útil em meses`);
+    v.veic_life_months = intOrNull(Math.round(months), 'Vida útil (meses)', 1, 600);
+  }
+  if (b.veic_asset_account_id !== undefined) v.veic_asset_account_id = resultAccountRef(cid, b.veic_asset_account_id, 'Imobilizado — veículos', { allowResult: false });
+  if (b.veic_baixa_modo !== undefined) { if (b.veic_baixa_modo && !VEHICLE_DISPOSAL_MODES[b.veic_baixa_modo]) throw fail('MODO_INVALIDO', 'Modo da baixa: custo ou ganho/perda'); v.veic_baixa_modo = b.veic_baixa_modo || null; }
+  if (b.veic_cost_sold_account_id !== undefined) v.veic_cost_sold_account_id = resultAccountRef(cid, b.veic_cost_sold_account_id, 'Custo dos veículos vendidos');
+  if (b.veic_sale_account_id !== undefined) v.veic_sale_account_id = resultAccountRef(cid, b.veic_sale_account_id, 'Contrapartida do valor de venda', { allowResult: false });
+  if (b.veic_gain_account_id !== undefined) v.veic_gain_account_id = resultAccountRef(cid, b.veic_gain_account_id, 'Ganho na venda');
+  if (b.veic_loss_account_id !== undefined) v.veic_loss_account_id = resultAccountRef(cid, b.veic_loss_account_id, 'Perda na venda/baixa');
   if (b.veic_residual_pct !== undefined) v.veic_residual_ppm = parsePct(b.veic_residual_pct, 'Valor residual');
   if (b.veic_start !== undefined) { if (b.veic_start && !VEHICLE_START[b.veic_start]) throw fail('INICIO_INVALIDO', 'Início da depreciação: no mês da compra ou no mês seguinte'); v.veic_start = b.veic_start || null; }
   const cur = settingsOf(cid);
@@ -1320,6 +1431,7 @@ const linkAlive = (entryId) => { const e = entryStatus(entryId); return !!e && (
 function closingLinkActive(cid, e) {
   if (e.origin === 'provisao') return !!db.prepare('SELECT 1 FROM acc_provision_runs WHERE company_id = ? AND entry_id = ?').get(cid, e.id);
   if (e.origin === 'depreciacao') return !!db.prepare('SELECT 1 FROM acc_vehicle_depr WHERE company_id = ? AND entry_id = ?').get(cid, e.id);
+  if (e.origin === 'baixa_veiculo') return !!db.prepare('SELECT 1 FROM acc_vehicle_disposals WHERE company_id = ? AND entry_id = ?').get(cid, e.id);
   if (e.origin === 'encerramento') {
     const c = db.prepare('SELECT * FROM acc_closings WHERE company_id = ? AND entry_id = ?').get(cid, e.id);
     if (!c) return false;
@@ -1428,8 +1540,12 @@ function vehicleEntity(cid, v, defEnt) {
   }
   return defEnt;
 }
-/** Quota do mês: (compra − residual) ÷ vida útil; a última ajusta o arredondamento. 0 fora da vida útil. */
-export function vehicleQuota({ purchase_cents, purchase_date, life, residual_ppm, start }, period) {
+/**
+ * Quota do mês: (compra − residual) ÷ vida útil; a última ajusta o arredondamento. 0 fora da vida útil.
+ * Carro VENDIDO/baixado (sale_date): a depreciação para na data da venda — no mês da venda a quota é proporcional
+ * aos dias até a venda (dia da venda ÷ dias do mês, arredondado ao centavo) e depois dele é zero.
+ */
+export function vehicleQuota({ purchase_cents, purchase_date, life, residual_ppm, start, sale_date = null }, period) {
   if (!purchase_cents || !purchase_date || !life) return 0;
   const first = start === 'mes_seguinte' ? addMonths(periodOf(purchase_date), 1) : periodOf(purchase_date);
   const k = monthsDiff(first, period);
@@ -1437,7 +1553,21 @@ export function vehicleQuota({ purchase_cents, purchase_date, life, residual_ppm
   const depreciable = purchase_cents - Math.round((purchase_cents * (residual_ppm || 0)) / 1000000);
   if (depreciable <= 0) return 0;
   const monthly = Math.floor(depreciable / life);
-  return k === life - 1 ? depreciable - monthly * (life - 1) : monthly;
+  const full = k === life - 1 ? depreciable - monthly * (life - 1) : monthly;
+  if (sale_date) {
+    const sp = periodOf(sale_date);
+    if (period > sp) return 0;
+    if (period === sp) { const day = Number(String(sale_date).slice(8, 10)); const dim = Number(monthEnd(sp).slice(8, 10)); return Math.round((full * day) / dim); }
+  }
+  return full;
+}
+/** Depreciação acumulada do carro do primeiro mês até `period` (inclusive), com o corte na venda. */
+export function vehicleAccumulated(params, period) {
+  if (!params.purchase_cents || !params.purchase_date || !params.life) return 0;
+  const first = params.start === 'mes_seguinte' ? addMonths(periodOf(params.purchase_date), 1) : periodOf(params.purchase_date);
+  let total = 0;
+  for (let i = 0, p = first; i < params.life && p <= period; i++, p = addMonths(p, 1)) total += vehicleQuota(params, p);
+  return total;
 }
 function vehicleProposals(cid, period, entityFilter) {
   const st = settingsOf(cid);
@@ -1451,7 +1581,8 @@ function vehicleProposals(cid, period, entityFilter) {
   if (!out.ready) return out;
   const defEnt = defaultEntityId(cid);
   const hasUnit = tableHas('fleet_vehicles', 'unit_id');
-  const vehicles = db.prepare(`SELECT id, plate, brand, model, status, purchase_cents, purchase_date${hasUnit ? ', unit_id' : ''} FROM fleet_vehicles WHERE company_id = ? ORDER BY plate`).all(cid);
+  const hasSale = tableHas('fleet_vehicles', 'sale_date');
+  const vehicles = db.prepare(`SELECT id, plate, brand, model, status, purchase_cents, purchase_date${hasUnit ? ', unit_id' : ''}${hasSale ? ', sale_date' : ''} FROM fleet_vehicles WHERE company_id = ? ORDER BY plate`).all(cid);
   const linkOf = db.prepare('SELECT * FROM acc_vehicle_depr WHERE company_id = ? AND vehicle_id = ? AND period = ?');
   const groups = new Map();
   for (const v of vehicles) {
@@ -1463,9 +1594,11 @@ function vehicleProposals(cid, period, entityFilter) {
     const link = linkOf.get(cid, v.id, period);
     if (link && linkAlive(link.entry_id)) { out.already++; continue; }
     if (missing.length) continue;
-    const amount = vehicleQuota({ purchase_cents: v.purchase_cents, purchase_date: v.purchase_date, life: st.veic_life_months, residual_ppm: st.veic_residual_ppm, start: st.veic_start }, period);
+    const sale = v.sale_date || null;
+    const amount = vehicleQuota({ purchase_cents: v.purchase_cents, purchase_date: v.purchase_date, life: st.veic_life_months, residual_ppm: st.veic_residual_ppm, start: st.veic_start, sale_date: sale }, period);
     if (!amount) continue;
-    if (v.status === 'vendido') { out.pending.push({ ...base, amount_cents: amount, reason: 'Carro marcado como vendido e a Frota não guarda a data da venda: confira com o contador e lance à mão se for o caso' }); continue; }
+    if (v.status === 'vendido' && !sale) { out.pending.push({ ...base, amount_cents: amount, reason: 'Carro marcado como vendido sem a data da venda: registre a venda em Frota › carro › Venda/baixa (a depreciação para na data da venda)' }); continue; }
+    if (sale && periodOf(sale) === period) { base.sale_date = sale; base.pro_rata = true; }
     if (!entity_id) { out.pending.push({ ...base, amount_cents: amount, reason: 'Sem empresa do grupo (CNPJ) padrão cadastrada' }); continue; }
     if (isClosed(cid, entity_id, `${period}-01`)) { out.pending.push({ ...base, amount_cents: amount, reason: 'Mês fechado para este CNPJ' }); continue; }
     const g = groups.get(entity_id) || { entity_id, items: [], total_cents: 0 };
@@ -1497,7 +1630,7 @@ export function generateVehicleDepreciation(cid, actor, b = {}) {
     for (const g of p.groups) {
       const eid = insertEntry(cid, u.id, {
         entity_id: g.entity_id, date: monthEnd(period), origin: 'depreciacao', lines: g.lines, total: g.total_cents, doc_ref: `VEIC-DEP-${period}`,
-        history: `Depreciação de ${brMonth(period)} — veículos da frota (${g.items.length}: ${g.items.map((i) => i.plate).join(', ')})`.slice(0, 300),
+        history: `Depreciação de ${brMonth(period)} — veículos da frota (${g.items.length}: ${g.items.map((i) => `${i.plate}${i.pro_rata ? ` até a venda em ${brDate(i.sale_date)}` : ''}`).join(', ')})`.slice(0, 300),
       });
       const t = now();
       for (const it of g.items) {
@@ -1510,6 +1643,125 @@ export function generateVehicleDepreciation(cid, actor, b = {}) {
     return p;
   })();
   return { period, entity_id: ent, dry, created: created.length, ids: created, ready: r.ready, missing: r.missing, groups: r.groups, pending: r.pending, already: r.already, note: `Vida útil, residual e início são os informados pela empresa: ${P18}.` };
+}
+
+// ---------- baixa do carro vendido/baixado (frente SAL ACCOUNTING, 097) ----------
+/** O que falta nos ajustes para gerar a baixa contábil dos carros vendidos. */
+function disposalMissing(st) {
+  const m = [];
+  if (!st.veic_life_months) m.push('vida útil (meses)');
+  if (st.veic_residual_ppm == null) m.push('valor residual (%; pode ser 0)');
+  if (!st.veic_start) m.push('início da depreciação');
+  if (!st.veic_accum_account_id) m.push('conta de depreciação acumulada');
+  if (!st.veic_asset_account_id) m.push('conta do imobilizado (veículos)');
+  if (!st.veic_baixa_modo) m.push('modo da baixa (custo ou ganho/perda)');
+  if (st.veic_baixa_modo === 'custo' && !st.veic_cost_sold_account_id) m.push('conta de custo dos veículos vendidos');
+  if (st.veic_baixa_modo === 'ganho_perda') {
+    if (!st.veic_sale_account_id) m.push('contrapartida do valor de venda');
+    if (!st.veic_gain_account_id) m.push('conta de ganho na venda');
+    if (!st.veic_loss_account_id) m.push('conta de perda na venda/baixa');
+  }
+  return m;
+}
+/** Partidas da baixa: custo − depreciação acumulada = valor contábil; venda − valor contábil = ganho (+) / perda (−). */
+export function disposalLines(st, { cost, accum, book, sale, result }) {
+  const L = (account_id, d, c, memo) => ({ account_id, debit_cents: d, credit_cents: c, memo });
+  const out = [];
+  if (accum > 0) out.push(L(st.veic_accum_account_id, accum, 0, 'Baixa da depreciação acumulada'));
+  if (st.veic_baixa_modo === 'custo') {
+    if (book > 0) out.push(L(st.veic_cost_sold_account_id, book, 0, 'Valor contábil do veículo baixado'));
+  } else {
+    if (sale > 0) out.push(L(st.veic_sale_account_id, sale, 0, 'Valor da venda'));
+    if (result < 0) out.push(L(st.veic_loss_account_id, -result, 0, 'Perda na venda/baixa'));
+  }
+  out.push(L(st.veic_asset_account_id, 0, cost, 'Baixa do custo do veículo'));
+  if (st.veic_baixa_modo === 'ganho_perda' && result > 0) out.push(L(st.veic_gain_account_id, 0, result, 'Ganho na venda'));
+  return out;
+}
+function vehicleDisposalProposals(cid, entityFilter, { period = null } = {}) {
+  const st = settingsOf(cid);
+  const out = { ready: fleetReady() && tableHas('fleet_vehicles', 'sale_date'), mode: st.veic_baixa_modo, missing: disposalMissing(st), items: [], pending: [], already: 0, divergences: [] };
+  if (!out.ready) return out;
+  const defEnt = defaultEntityId(cid);
+  const hasUnit = tableHas('fleet_vehicles', 'unit_id');
+  const linkOf = db.prepare('SELECT * FROM acc_vehicle_disposals WHERE company_id = ? AND vehicle_id = ?');
+  const postedOf = db.prepare(`SELECT COALESCE(SUM(v.amount_cents), 0) FROM acc_vehicle_depr v JOIN acc_entries e ON e.id = v.entry_id
+    WHERE v.company_id = ? AND v.vehicle_id = ? AND (e.status = 'rascunho' OR (e.status = 'lancado' AND e.reversed_at IS NULL))`).pluck();
+  const vehicles = db.prepare(`SELECT id, plate, brand, model, status, purchase_cents, purchase_date, sale_date, sale_cents${hasUnit ? ', unit_id' : ''}
+    FROM fleet_vehicles WHERE company_id = ? AND sale_date IS NOT NULL ${period ? 'AND substr(sale_date, 1, 7) = ?' : ''} ORDER BY sale_date, plate`).all(cid, ...(period ? [period] : []));
+  for (const v of vehicles) {
+    const entity_id = vehicleEntity(cid, v, defEnt);
+    if (entityFilter && entity_id !== entityFilter) continue;
+    const base = { vehicle_id: v.id, plate: v.plate, description: [v.brand, v.model].filter(Boolean).join(' '), entity_id, sale_date: v.sale_date, sale_cents: v.sale_cents ?? null, status: v.status };
+    const link = linkOf.get(cid, v.id);
+    if (link && linkAlive(link.entry_id)) {
+      out.already++;
+      if (link.sale_date !== v.sale_date || link.sale_cents !== (v.sale_cents || 0)) {
+        const e = entryRow(cid, link.entry_id);
+        out.divergences.push({ ...base, entry_id: e.id, code: code(e.number), reason: `A venda mudou na Frota depois da baixa (${brDate(link.sale_date)} ${brl(link.sale_cents)} → ${brDate(v.sale_date)} ${brl(v.sale_cents || 0)})`, action: e.status === 'rascunho' ? 'Descarte o rascunho e gere de novo' : 'Estorne o lançamento e gere de novo' });
+      }
+      continue;
+    }
+    if (!v.purchase_cents || !v.purchase_date) { out.pending.push({ ...base, reason: 'Sem valor ou data de compra na Frota (aba Rentabilidade do carro)' }); continue; }
+    if (v.sale_date < v.purchase_date) { out.pending.push({ ...base, reason: 'A data da venda é anterior à da compra: corrija na Frota' }); continue; }
+    if (out.missing.length) { out.pending.push({ ...base, reason: `Falta nos ajustes: ${out.missing.join(', ')}` }); continue; }
+    const params = { purchase_cents: v.purchase_cents, purchase_date: v.purchase_date, life: st.veic_life_months, residual_ppm: st.veic_residual_ppm, start: st.veic_start, sale_date: v.sale_date };
+    const cost = v.purchase_cents;
+    const accum = vehicleAccumulated(params, periodOf(v.sale_date));
+    const posted = postedOf.get(cid, v.id);
+    const book = cost - accum;
+    const sale = v.sale_cents || 0;
+    const result = sale - book;
+    const warnings = [];
+    if (posted !== accum) warnings.push(`A depreciação gerada pelo sistema para este carro (${brl(posted)}) é diferente da calculada até a venda (${brl(accum)}): confira se os meses anteriores (ou o mês da venda) foram lançados, à mão ou pelo fechamento`);
+    if (v.sale_cents == null) warnings.push('Sem valor de venda na Frota (perda, furto ou sucata?): a baixa sai com venda R$ 0,00');
+    const lines = disposalLines(st, { cost, accum, book, sale, result }).map((l) => ({ ...l, account_label: accLabel(cid, l.account_id) }));
+    const item = { ...base, cost_cents: cost, accum_cents: accum, posted_cents: posted, book_cents: book, sale_used_cents: sale, result_cents: result, lines, warnings, link_id: link?.id || null };
+    if (!entity_id) { out.pending.push({ ...item, reason: 'Sem empresa do grupo (CNPJ) padrão cadastrada' }); continue; }
+    if (isClosed(cid, entity_id, v.sale_date)) { out.pending.push({ ...item, reason: 'Mês da venda fechado para este CNPJ' }); continue; }
+    out.items.push(item);
+  }
+  // baixa ainda valendo de carro cuja venda foi desfeita na Frota
+  for (const l of db.prepare('SELECT d.*, f.plate, f.sale_date AS cur_sale FROM acc_vehicle_disposals d JOIN fleet_vehicles f ON f.id = d.vehicle_id WHERE d.company_id = ?').all(cid)) {
+    if (l.cur_sale || !linkAlive(l.entry_id) || (entityFilter && l.entity_id !== entityFilter)) continue;
+    const e = entryRow(cid, l.entry_id);
+    out.divergences.push({ vehicle_id: l.vehicle_id, plate: l.plate, entity_id: l.entity_id, entry_id: e.id, code: code(e.number), reason: 'A venda foi desfeita na Frota', action: e.status === 'rascunho' ? 'Descarte o rascunho' : 'Estorne o lançamento' });
+  }
+  return out;
+}
+/**
+ * BAIXA DO CARRO VENDIDO/BAIXADO (data e valor da venda da Frota, 087). Um RASCUNHO por carro, na data da venda:
+ * baixa o custo (imobilizado) e a depreciação acumulada calculada até a venda; a diferença vai para o custo dos
+ * veículos vendidos (modo "custo") ou para ganho/perda de capital contra a contrapartida do valor de venda (modo
+ * "ganho_perda"). Idempotente por carro (descartar/estornar libera gerar de novo). Nada é lançado sozinho.
+ */
+export function generateVehicleDisposals(cid, actor, b = {}) {
+  const u = launcher(actor);
+  const period = b.period ? periodArg(b.period, 'Mês da venda') : null;
+  const ent = b.entity_id ? entityRow(cid, b.entity_id).id : null;
+  const dry = truthy(b.dry);
+  const created = [];
+  const r = db.transaction(() => {
+    const p = vehicleDisposalProposals(cid, ent, { period });
+    if (dry || !p.ready || p.missing.length) return p;
+    for (const it of p.items) {
+      const total = it.lines.reduce((s2, l) => s2 + l.debit_cents, 0);
+      const eid = insertEntry(cid, u.id, {
+        entity_id: it.entity_id, date: it.sale_date, origin: 'baixa_veiculo', total, doc_ref: `VEIC-BAIXA-${it.plate}`,
+        lines: it.lines.map(({ account_id, debit_cents, credit_cents, memo }) => ({ account_id, debit_cents, credit_cents, memo })),
+        history: `Baixa do veículo ${it.plate}${it.description ? ` (${it.description})` : ''} em ${brDate(it.sale_date)} — custo ${brl(it.cost_cents)}, depreciação ${brl(it.accum_cents)}, venda ${brl(it.sale_used_cents)}: ${it.result_cents >= 0 ? 'ganho' : 'perda'} de ${brl(Math.abs(it.result_cents))}`.slice(0, 300),
+      });
+      const t = now();
+      const vals = [it.entity_id, it.sale_date, it.sale_used_cents, it.cost_cents, it.accum_cents, it.book_cents, it.result_cents, p.mode, eid];
+      if (it.link_id) db.prepare('UPDATE acc_vehicle_disposals SET entity_id = ?, sale_date = ?, sale_cents = ?, cost_cents = ?, accum_cents = ?, book_cents = ?, result_cents = ?, mode = ?, entry_id = ?, updated_at = ? WHERE id = ?').run(...vals, t, it.link_id);
+      else db.prepare('INSERT INTO acc_vehicle_disposals (company_id, vehicle_id, entity_id, sale_date, sale_cents, cost_cents, accum_cents, book_cents, result_cents, mode, entry_id, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(cid, it.vehicle_id, ...vals, u.id, t, t);
+      it.entry_id = eid; created.push(eid);
+    }
+    audit(cid, who(u), 'contabil.baixa_veiculos_gerada', 'acc_entry', null, { periodo: period, entity_id: ent, criados: created.length });
+    return p;
+  })();
+  return { period, entity_id: ent, dry, created: created.length, ids: created, ready: r.ready, mode: r.mode, missing: r.missing, items: r.items, pending: r.pending, already: r.already, divergences: r.divergences,
+    note: `Vida útil, residual, contas e o modo da baixa são os informados pela empresa: ${P18}. Gere antes a depreciação do mês da venda (proporcional aos dias).` };
 }
 
 // ---------- encerramento do resultado ----------
@@ -1659,7 +1911,7 @@ export function closingOverview(cid, actor, { entity_id = '', months = '' } = {}
   const ent = entityRow(cid, entity_id, { required: false });
   const st = settingsOf(cid);
   const base = {
-    settings: st, provision_kinds: PROVISION_KINDS, vehicle_start: VEHICLE_START, settings_labels: CLOSING_SETTINGS, note: P18,
+    settings: st, provision_kinds: PROVISION_KINDS, vehicle_start: VEHICLE_START, disposal_modes: VEHICLE_DISPOSAL_MODES, settings_labels: CLOSING_SETTINGS, note: P18,
     can_post: can(actor, 'contabil.lancar'), can_close: can(actor, 'contabil.fechar'), is_admin: isAdmin(u),
   };
   if (!ent) return { ...base, entity: null, months: [], models: [], closings: [], vehicles: { ready: fleetReady() } };
@@ -1691,8 +1943,11 @@ export function closingOverview(cid, actor, { entity_id = '', months = '' } = {}
   }
   let vehicles = { ready: fleetReady() };
   if (vehicles.ready) {
-    const v = db.prepare(`SELECT COUNT(*) AS total, SUM(purchase_cents > 0 AND purchase_date IS NOT NULL) AS com_dados, SUM(status = 'vendido') AS vendidos FROM fleet_vehicles WHERE company_id = ?`).get(cid);
-    vehicles = { ready: true, total: v.total || 0, com_dados: v.com_dados || 0, vendidos: v.vendidos || 0 };
+    const hasSale = tableHas('fleet_vehicles', 'sale_date');
+    const v = db.prepare(`SELECT COUNT(*) AS total, SUM(purchase_cents > 0 AND purchase_date IS NOT NULL) AS com_dados, SUM(status = 'vendido') AS vendidos,
+      ${hasSale ? "SUM(status = 'vendido' AND sale_date IS NULL) AS sem_data, SUM(sale_date IS NOT NULL) AS com_venda" : '0 AS sem_data, 0 AS com_venda'} FROM fleet_vehicles WHERE company_id = ?`).get(cid);
+    const baixas = hasSale ? db.prepare(`SELECT COUNT(*) FROM acc_vehicle_disposals d JOIN acc_entries e ON e.id = d.entry_id WHERE d.company_id = ? AND (e.status = 'rascunho' OR (e.status = 'lancado' AND e.reversed_at IS NULL))`).pluck().get(cid) : 0;
+    vehicles = { ready: true, total: v.total || 0, com_dados: v.com_dados || 0, vendidos: v.vendidos || 0, vendidos_sem_data: v.sem_data || 0, com_venda: v.com_venda || 0, baixas_geradas: baixas, sale_ready: hasSale };
   }
   return {
     ...base, entity: { id: ent.id, name: entityName(ent) }, months: out, vehicles,
@@ -1789,6 +2044,7 @@ export function contabilRouter({ auth }) {
   r.put('/fechamento/provisoes/modelos/:id', auth, wrap((req) => updateProvisionModel(cid(req), actor(req), req.params.id, b(req))));
   r.post('/fechamento/provisoes/gerar', auth, wrap((req) => generateProvisions(cid(req), actor(req), b(req))));
   r.post('/fechamento/depreciacao-veiculos/gerar', auth, wrap((req) => generateVehicleDepreciation(cid(req), actor(req), b(req))));
+  r.post('/fechamento/baixa-veiculos/gerar', auth, wrap((req) => generateVehicleDisposals(cid(req), actor(req), b(req)))); // 097
   r.post('/fechamento/encerramento/gerar', auth, wrap((req) => generateClosing(cid(req), actor(req), b(req))));
   r.post('/fechamento/encerramento/:id/bloquear', auth, wrap((req) => lockClosing(cid(req), actor(req), req.params.id)));
   return r;

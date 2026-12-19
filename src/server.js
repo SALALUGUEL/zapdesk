@@ -72,7 +72,9 @@ import * as rh from './rh.js';
 import { rhPessoalRouter } from './rh-pessoal.js'; // 089: departamento pessoal
 import { juridicoRouter } from './juridico.js';
 import { contabilRouter } from './contabilidade.js';
-import { fiscalRouter } from './fiscal.js';
+import { fiscalRouter, runObligationAlerts } from './fiscal.js';
+import { retencoesRouter } from './fiscal-retencoes.js'; // 097: retenções em notas de serviços tomados
+import { lotesRouter } from './contabil-lotes.js'; // 097: lote mensal ao escritório de contabilidade
 import { orcamentoRouter } from './orcamento.js';
 import { precificacaoRouter } from './precificacao.js';
 import { complianceRouter } from './compliance.js';
@@ -965,8 +967,11 @@ app.use('/api/compras', comprasRouter({ auth }));
 app.use('/api/rh', rh.rhRouter({ auth }));
 app.use('/api/rh', rhPessoalRouter({ auth })); // 089
 app.use('/api/juridico', juridicoRouter({ auth }));
+app.use('/api/contabil/lotes', lotesRouter({ auth })); // 097
 app.use('/api/contabil', contabilRouter({ auth }));
+app.use('/api/fiscal/retencoes', retencoesRouter({ auth })); // 097
 app.use('/api/fiscal', fiscalRouter({ auth }));
+setInterval(() => runObligationAlerts({ notify: (ids, payload) => push.notifyUsers(ids, payload) }).catch((err) => console.error('Fiscal (avisos):', err.message)), 60 * 60 * 1000).unref(); // 097: aviso ao responsável pela obrigação
 app.use('/api/orcamento', orcamentoRouter({ auth }));
 app.use('/api/precificacao', precificacaoRouter({ auth }));
 app.use('/api/compliance', complianceRouter({ auth }));

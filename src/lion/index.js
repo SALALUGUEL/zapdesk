@@ -64,6 +64,8 @@ import '../rent/fechamento.js'; // 086 (SAL RENT: regras de devolução, bloquei
 import '../ged/store.js'; // 090 (SAL DOCS: repositório central de documentos, versões, trilha de acesso e modelos → PDF)
 import '../frota/gestao.js'; // 087 (frota: plano preventivo por modelo, documentos do carro, chaves e linha do tempo)
 import '../frota/desmobilizacao.js'; // 087 (frota: TCO, renovação e desmobilização/venda do carro)
+import '../fiscal-retencoes.js'; // 097 (SAL TAX: retenções na fonte em notas de serviços tomados)
+import '../contabil-lotes.js'; // 097 (SAL ACCOUNTING: lote mensal ao escritório de contabilidade)
 import { sweepExpired } from './reservations.js';
 
 try {

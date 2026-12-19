@@ -18,6 +18,10 @@
 //    configurável). Fotografia da apuração: rascunho → conferido (por pessoa com permissão). Nunca "pago".
 //    GUIAS PAGAS registradas à mão (tributo, competência, valor, data, comprovante cifrado) → diferença.
 //  OBRIGAÇÕES: calendário configurável por regime, com alerta no Painel. Sem transmissão.
+//    Frente SAL TAX (097): RESPONSÁVEL por obrigação, antecedência do alerta, "cumprida" por competência e CNPJ
+//    (com protocolo; desfazer só com motivo), atrasadas no calendário e AVISO (notificação no celular/navegador)
+//    ao responsável antes do vencimento e quando atrasa — uma vez por competência. Retenções em notas de serviços
+//    tomados: src/fiscal-retencoes.js (entram no mesmo calendário pelos ganchos calendarExtras/summaryExtras).
 //  PERMISSÕES fiscal.ver e fiscal.gerenciar só de pessoas (HUMAN_ONLY): o Lion não vê nem confere.
 // Documentação: docs/FISCAL.md
 // ---------------------------------------------------------------------------
@@ -140,10 +144,46 @@ migration('053_fiscal', (d) => {
   if (!d.prepare('PRAGMA table_info(invoice_items)').all().some((c) => c.name === 'fiscal_revenue_type')) d.exec('ALTER TABLE invoice_items ADD COLUMN fiscal_revenue_type TEXT');
 });
 
+// Frente SAL TAX: responsável e alerta por obrigação, cumprimento por competência/CNPJ e registro dos avisos enviados.
+// Só ADICIONA (colunas novas e tabelas novas).
+migration('097_fiscal_obrigacoes', (d) => {
+  const cols = d.prepare('PRAGMA table_info(fiscal_obligations)').all().map((c) => c.name);
+  if (!cols.includes('responsible_user_id')) d.exec('ALTER TABLE fiscal_obligations ADD COLUMN responsible_user_id INTEGER');
+  if (!cols.includes('alert_days')) d.exec('ALTER TABLE fiscal_obligations ADD COLUMN alert_days INTEGER');
+  d.exec(`
+  CREATE TABLE IF NOT EXISTS fiscal_obligation_done (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    obligation_id INTEGER NOT NULL REFERENCES fiscal_obligations(id),
+    entity_id INTEGER NOT NULL,
+    competence TEXT NOT NULL,                    -- AAAA-MM | AAAA-Tn | AAAA
+    done_date TEXT NOT NULL,                     -- quando foi cumprida (entregue/paga)
+    protocol TEXT, note TEXT,
+    done_by INTEGER NOT NULL, created_at INTEGER NOT NULL,
+    undone_at INTEGER, undone_by INTEGER, undo_reason TEXT  -- desfeito (fica guardado)
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS uq_fiscal_ob_done ON fiscal_obligation_done(company_id, obligation_id, entity_id, competence) WHERE undone_at IS NULL;
+  CREATE TABLE IF NOT EXISTS fiscal_alerts_sent (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    ref TEXT NOT NULL,                           -- ob:<id> (obrigação) | ret:<regra> (retenção a recolher)
+    entity_id INTEGER NOT NULL,
+    competence TEXT NOT NULL,
+    kind TEXT NOT NULL,                          -- antes | atrasada
+    user_id INTEGER NOT NULL,
+    sent_at INTEGER NOT NULL,
+    UNIQUE (company_id, ref, entity_id, competence, kind, user_id)
+  );`);
+});
+
 // ========================================================================== CONSTANTES
 export const DISCLAIMER = 'ESTIMATIVA gerencial para conferência com o contador. Não é guia, não é declaração e não substitui a apuração do contador. O sistema não emite NFS-e, não gera DAS/DARF e não transmite nada ao governo.';
 export const TRIBUTOS = {
   das: 'DAS — Simples Nacional', irpj: 'IRPJ', csll: 'CSLL', pis: 'PIS', cofins: 'COFINS', iss: 'ISS', ibs: 'IBS', cbs: 'CBS', outro: 'Outro',
+  // retenções na fonte em notas de serviços tomados (097, src/fiscal-retencoes.js): a guia do que a SAL reteve do fornecedor
+  irrf_ret: 'IRRF retido (serviços tomados)', csrf_ret: 'PIS/COFINS/CSLL retidos (serviços tomados)', pis_ret: 'PIS retido (serviços tomados)',
+  cofins_ret: 'COFINS retido (serviços tomados)', csll_ret: 'CSLL retida (serviços tomados)', inss_ret: 'INSS retido (serviços tomados)',
+  iss_ret: 'ISS retido (serviços tomados)', outro_ret: 'Outra retenção (serviços tomados)',
 };
 export const TABLE_KINDS = {
   simples: 'Simples Nacional (anexo)', presumido: 'Lucro Presumido', real: 'Lucro Real (referência)', iss: 'ISS por município', ibs_cbs: 'Reforma tributária — IBS/CBS (simulação)',
@@ -921,7 +961,18 @@ export function dueDate(ob, competence) {
   if (ob.business_rule === 'posterga') while (isWeekend(d)) d = shiftDay(d, 1);
   return d;
 }
-const shapeOb = (o) => ({ ...o, regime_label: OBLIG_REGIMES[o.regime] || o.regime, periodicity_label: PERIODICITIES[o.periodicity], tributo_label: o.tributo ? TRIBUTOS[o.tributo] : null, business_rule_label: BUSINESS_RULES[o.business_rule] });
+/** Antecedência padrão do aviso ao responsável quando a obrigação não diz (dias antes do vencimento). */
+export const DEFAULT_ALERT_DAYS = 5;
+const userName = (id) => (id ? db.prepare('SELECT name FROM users WHERE id = ?').pluck().get(id) || null : null);
+const shapeOb = (o) => ({ ...o, regime_label: OBLIG_REGIMES[o.regime] || o.regime, periodicity_label: PERIODICITIES[o.periodicity], tributo_label: o.tributo ? TRIBUTOS[o.tributo] : null, business_rule_label: BUSINESS_RULES[o.business_rule],
+  responsible_name: userName(o.responsible_user_id), alert_days_eff: o.alert_days ?? DEFAULT_ALERT_DAYS });
+/** Responsável: pessoa ativa da mesma empresa (o aviso só chega se ela puder ver o Fiscal). */
+export function responsibleRef(cid, v) {
+  if (v === '' || v == null) return null;
+  const u = db.prepare('SELECT id FROM users WHERE id = ? AND active = 1 AND COALESCE(company_id, 1) = ?').get(Number(v), cid);
+  if (!u) throw fail('RESPONSAVEL_INVALIDO', 'Responsável: escolha uma pessoa ativa da equipe');
+  return u.id;
+}
 export function listObligations(cid, actor, { all = '' } = {}) {
   viewer(actor);
   return db.prepare(`SELECT * FROM fiscal_obligations WHERE company_id = ? ${truthy(all) ? '' : 'AND active = 1'} ORDER BY regime, periodicity, name`).all(cid).map(shapeOb);
@@ -937,7 +988,10 @@ export function saveObligation(cid, actor, b = {}) {
     month_offset: pick('month_offset', (x) => (x === '' || x == null ? 1 : Number(x))) ?? 1, annual_month: pick('annual_month', (x) => (x === '' || x == null ? null : Number(x))),
     business_rule: pick('business_rule', (x) => x || 'nenhuma') || 'nenhuma', note: pick('note', (x) => txt(x, 500)), source: pick('source', (x) => txt(x, 500)),
     active: pick('active', (x) => (truthy(x) ? 1 : 0)) ?? 1,
+    responsible_user_id: pick('responsible_user_id', (x) => responsibleRef(cid, x)) ?? null,
+    alert_days: pick('alert_days', (x) => (x === '' || x == null ? null : Number(x))) ?? null,
   };
+  if (v.alert_days != null && (!Number.isInteger(v.alert_days) || v.alert_days < 0 || v.alert_days > 60)) throw fail('ALERTA_INVALIDO', 'Avisar quantos dias antes: 0 a 60');
   if (!OBLIG_REGIMES[v.regime]) throw fail('REGIME_INVALIDO', 'Regime inválido');
   if (!v.name) throw fail('SEM_NOME', 'Informe o nome da obrigação');
   if (v.tributo && !TRIBUTOS[v.tributo]) throw fail('TRIBUTO_INVALIDO', 'Tributo inválido');
@@ -949,46 +1003,132 @@ export function saveObligation(cid, actor, b = {}) {
   const t = now();
   let id = cur?.id;
   if (cur) {
-    db.prepare(`UPDATE fiscal_obligations SET regime = ?, name = ?, tributo = ?, periodicity = ?, due_day = ?, last_business_day = ?, month_offset = ?, annual_month = ?, business_rule = ?, note = ?, source = ?, active = ?, updated_by = ?, updated_at = ? WHERE id = ?`)
-      .run(v.regime, v.name, v.tributo, v.periodicity, v.due_day, v.last_business_day, v.month_offset, v.annual_month, v.business_rule, v.note, v.source, v.active, u.id, t, cur.id);
+    db.prepare(`UPDATE fiscal_obligations SET regime = ?, name = ?, tributo = ?, periodicity = ?, due_day = ?, last_business_day = ?, month_offset = ?, annual_month = ?, business_rule = ?, note = ?, source = ?, active = ?, responsible_user_id = ?, alert_days = ?, updated_by = ?, updated_at = ? WHERE id = ?`)
+      .run(v.regime, v.name, v.tributo, v.periodicity, v.due_day, v.last_business_day, v.month_offset, v.annual_month, v.business_rule, v.note, v.source, v.active, v.responsible_user_id, v.alert_days, u.id, t, cur.id);
     const antes = Object.fromEntries(Object.keys(v).filter((x) => cur[x] !== v[x]).map((x) => [x, cur[x]]));
     audit(cid, who(u), 'fiscal.obrigacao_alterada', 'fiscal_obligation', cur.id, { antes });
   } else {
-    id = Number(db.prepare(`INSERT INTO fiscal_obligations (company_id, regime, name, tributo, periodicity, due_day, last_business_day, month_offset, annual_month, business_rule, note, source, active, created_by, created_at, updated_by, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(cid, v.regime, v.name, v.tributo, v.periodicity, v.due_day, v.last_business_day, v.month_offset, v.annual_month, v.business_rule, v.note, v.source, v.active, u.id, t, u.id, t).lastInsertRowid);
+    id = Number(db.prepare(`INSERT INTO fiscal_obligations (company_id, regime, name, tributo, periodicity, due_day, last_business_day, month_offset, annual_month, business_rule, note, source, active, responsible_user_id, alert_days, created_by, created_at, updated_by, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(cid, v.regime, v.name, v.tributo, v.periodicity, v.due_day, v.last_business_day, v.month_offset, v.annual_month, v.business_rule, v.note, v.source, v.active, v.responsible_user_id, v.alert_days, u.id, t, u.id, t).lastInsertRowid);
     audit(cid, who(u), 'fiscal.obrigacao_criada', 'fiscal_obligation', id, { nome: v.name });
   }
   return shapeOb(db.prepare('SELECT * FROM fiscal_obligations WHERE id = ?').get(id));
 }
-/** Próximos vencimentos por CNPJ ativo, conforme o regime de hoje. Liga às guias pagas quando há tributo. */
-export function calendarData(cid, { days = 60, from = today() } = {}) {
+/** Ganchos de outros módulos fiscais (retenções): itens extras do calendário e contadores do Painel. */
+export const calendarExtras = [];
+export const summaryExtras = [];
+const daysBetween = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000);
+const doneOf = (cid, obId, entId, comp) => db.prepare(`SELECT d.*, u.name AS done_by_name FROM fiscal_obligation_done d LEFT JOIN users u ON u.id = d.done_by
+  WHERE d.company_id = ? AND d.obligation_id = ? AND d.entity_id = ? AND d.competence = ? AND d.undone_at IS NULL`).get(cid, obId, entId, comp);
+/**
+ * Próximos vencimentos por CNPJ ativo, conforme o regime de hoje. Liga às guias pagas quando há tributo e ao
+ * registro de "cumprida". overdue_days > 0 inclui também o que venceu nesses dias e não foi cumprido (atrasada).
+ */
+export function calendarData(cid, { days = 60, from = today(), overdue_days = 0 } = {}) {
   const limit = shiftDay(from, days);
+  const start = overdue_days > 0 ? shiftDay(from, -overdue_days) : from;
   const obs = db.prepare('SELECT * FROM fiscal_obligations WHERE company_id = ? AND active = 1').all(cid);
   const out = [];
-  if (!obs.length) return out;
   const curM = from.slice(0, 7);
-  for (const e of db.prepare('SELECT * FROM legal_entities WHERE company_id = ? AND active = 1').all(cid)) {
+  for (const e of obs.length ? db.prepare('SELECT * FROM legal_entities WHERE company_id = ? AND active = 1').all(cid) : []) {
     const regime = regimeAt(e.id, from);
     if (!regime) continue;
     for (const o of obs.filter((x) => x.regime === 'todos' || x.regime === regime)) {
-      const comps = o.periodicity === 'mensal' ? [addMonths(curM, -2), addMonths(curM, -1), curM]
-        : o.periodicity === 'trimestral' ? [quarterOf(addMonths(curM, -3)), quarterOf(curM)] : [String(Number(from.slice(0, 4)) - 1)];
+      const back = overdue_days > 0 ? Math.ceil(overdue_days / 28) + 1 : 0;
+      const comps = o.periodicity === 'mensal' ? [...Array(3 + back).keys()].map((i) => addMonths(curM, i - 2 - back))
+        : o.periodicity === 'trimestral' ? [quarterOf(addMonths(curM, -3 - 3 * Math.ceil(back / 3))), quarterOf(addMonths(curM, -3)), quarterOf(curM)] : [String(Number(from.slice(0, 4)) - 1)];
+      const responsible = { responsible_user_id: o.responsible_user_id || null, responsible_name: userName(o.responsible_user_id), alert_days: o.alert_days ?? DEFAULT_ALERT_DAYS };
       for (const comp of [...new Set(comps)]) {
         const due = dueDate(o, comp);
-        if (!due) { if (comp === comps[0]) out.push({ entity_id: e.id, entity_name: entityName(e), obligation_id: o.id, name: o.name, tributo: o.tributo, competence: null, due: null, days: null, status: 'a_definir', status_label: 'Vencimento a definir com o contador' }); continue; }
-        if (due < from || due > limit) continue;
+        if (!due) { if (comp === comps[0]) { out.push({ ref: `ob:${o.id}`, kind: 'obrigacao', entity_id: e.id, entity_name: entityName(e), obligation_id: o.id, name: o.name, tributo: o.tributo, competence: null, due: null, days: null, status: 'a_definir', status_label: 'Vencimento a definir com o contador', ...responsible }); } continue; }
+        if (due < start || due > limit) continue;
         const paid = o.tributo ? db.prepare('SELECT COALESCE(SUM(amount_cents), 0) FROM fiscal_payments WHERE company_id = ? AND entity_id = ? AND tributo = ? AND competence = ? AND voided_at IS NULL').pluck().get(cid, e.id, o.tributo, comp) : 0;
-        const dd = Math.round((Date.parse(`${due}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86400000);
-        out.push({ entity_id: e.id, entity_name: entityName(e), obligation_id: o.id, name: o.name, tributo: o.tributo, competence: comp, due, days: dd,
-          paid_cents: paid, status: paid ? 'guia_registrada' : dd <= 7 ? 'vencendo' : 'futura', status_label: paid ? 'Guia paga registrada' : dd <= 7 ? `Vence em ${dd} dia(s)` : `Em ${dd} dias` });
+        const done = doneOf(cid, o.id, e.id, comp);
+        const dd = daysBetween(from, due);
+        if (dd < 0 && !done && !paid) {
+          out.push({ ref: `ob:${o.id}`, kind: 'obrigacao', entity_id: e.id, entity_name: entityName(e), obligation_id: o.id, name: o.name, tributo: o.tributo, competence: comp, due, days: dd, paid_cents: 0, status: 'atrasada', status_label: `Atrasada há ${-dd} dia(s)`, ...responsible });
+          continue;
+        }
+        if (dd < 0) continue; // já cumprida/paga e vencida: sai do calendário
+        out.push({ ref: `ob:${o.id}`, kind: 'obrigacao', entity_id: e.id, entity_name: entityName(e), obligation_id: o.id, name: o.name, tributo: o.tributo, competence: comp, due, days: dd, paid_cents: paid,
+          ...(done ? { done_id: done.id, done_date: done.done_date, done_by_name: done.done_by_name, protocol: done.protocol } : {}),
+          status: done ? 'cumprida' : paid ? 'guia_registrada' : dd <= 7 ? 'vencendo' : 'futura',
+          status_label: done ? `Cumprida em ${String(done.done_date).split('-').reverse().join('/')}${done.done_by_name ? ` por ${done.done_by_name}` : ''}` : paid ? 'Guia paga registrada' : dd <= 7 ? `Vence em ${dd} dia(s)` : `Em ${dd} dias`, ...responsible });
       }
     }
   }
+  for (const fn of calendarExtras) { try { out.push(...fn(cid, { from, limit, start })); } catch (err) { console.error('Fiscal (calendário extra):', err.message); } }
   return out.sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
+}
+/** Registra que a obrigação foi cumprida (entregue/paga) na competência e CNPJ. Quem gerencia o Fiscal ou o responsável pela obrigação. */
+export function markObligationDone(cid, actor, b = {}) {
+  const u = human(actor);
+  const o = db.prepare('SELECT * FROM fiscal_obligations WHERE id = ? AND company_id = ?').get(Number(b.obligation_id), cid);
+  if (!o) throw fail('NAO_ENCONTRADO', 'Obrigação não encontrada', 404);
+  const isResp = o.responsible_user_id === u.id && can(actor, 'fiscal.ver');
+  if (!isResp) manager(actor);
+  const e = entityRow(cid, b.entity_id);
+  const comp = String(b.competence || '').trim().toUpperCase();
+  if (!validCompetence(comp)) throw fail('COMPETENCIA', 'Competência: AAAA-MM (mês), AAAA-T1 a T4 (trimestre) ou AAAA (ano)');
+  const date = isoDate(b.done_date) || today();
+  if (date > today()) throw fail('DATA_FUTURA', 'A data de cumprimento não pode ser no futuro');
+  if (doneOf(cid, o.id, e.id, comp)) throw fail('JA_CUMPRIDA', 'Esta obrigação já está marcada como cumprida nesta competência');
+  const id = Number(db.prepare(`INSERT INTO fiscal_obligation_done (company_id, obligation_id, entity_id, competence, done_date, protocol, note, done_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(cid, o.id, e.id, comp, date, txt(b.protocol, 120), txt(b.note, 500), u.id, now()).lastInsertRowid);
+  audit(cid, who(u), 'fiscal.obrigacao_cumprida', 'fiscal_obligation', o.id, { entity_id: e.id, competencia: comp, data: date, protocolo: txt(b.protocol, 120), como_responsavel: isResp });
+  return { ok: true, id };
+}
+/** Desfaz o "cumprida" (marcado errado). Fica guardado, com motivo. */
+export function undoObligationDone(cid, actor, id, b = {}) {
+  const u = manager(actor);
+  const d = db.prepare('SELECT * FROM fiscal_obligation_done WHERE id = ? AND company_id = ?').get(Number(id), cid);
+  if (!d) throw fail('NAO_ENCONTRADO', 'Registro não encontrado', 404);
+  if (d.undone_at) throw fail('JA_DESFEITO', 'Este registro já foi desfeito');
+  const reason = txt(b.reason, 300);
+  if (!reason || reason.length < 5) throw fail('SEM_MOTIVO', 'Explique o motivo');
+  db.prepare('UPDATE fiscal_obligation_done SET undone_at = ?, undone_by = ?, undo_reason = ? WHERE id = ?').run(now(), u.id, reason, d.id);
+  audit(cid, who(u), 'fiscal.obrigacao_cumprida_desfeita', 'fiscal_obligation', d.obligation_id, { entity_id: d.entity_id, competencia: d.competence, motivo: reason });
+  return { ok: true };
+}
+/** Histórico do que foi cumprido (últimos 200). */
+export function listDone(cid, actor, { entity_id = '' } = {}) {
+  viewer(actor);
+  return db.prepare(`SELECT d.*, o.name, u.name AS done_by_name, x.name AS undone_by_name, le.razao, le.fantasia, le.cnpj FROM fiscal_obligation_done d
+    JOIN fiscal_obligations o ON o.id = d.obligation_id LEFT JOIN users u ON u.id = d.done_by LEFT JOIN users x ON x.id = d.undone_by JOIN legal_entities le ON le.id = d.entity_id
+    WHERE d.company_id = ? ${entity_id ? 'AND d.entity_id = ?' : ''} ORDER BY d.id DESC LIMIT 200`).all(cid, ...(entity_id ? [Number(entity_id)] : []))
+    .map((d) => ({ ...d, entity_name: entityName(d) }));
+}
+/**
+ * AVISOS AO RESPONSÁVEL (rodado de hora em hora pelo servidor): obrigação/retenção que vence dentro da antecedência
+ * escolhida (padrão DEFAULT_ALERT_DAYS) ou que atrasou, sem cumprimento nem guia registrada. Cada aviso vai uma vez
+ * por item, competência, tipo (antes/atrasada) e pessoa. Só para quem pode ver o Fiscal. Não muda nada no Fiscal.
+ */
+export async function runObligationAlerts({ from = today(), notify = null } = {}) {
+  if (typeof notify !== 'function') return { sent: 0 };
+  let sent = 0;
+  const ins = db.prepare('INSERT OR IGNORE INTO fiscal_alerts_sent (company_id, ref, entity_id, competence, kind, user_id, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
+  const hasRules = !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'fiscal_wh_rules'").get();
+  const companies = db.prepare(`SELECT DISTINCT company_id FROM fiscal_obligations WHERE active = 1 AND responsible_user_id IS NOT NULL
+    ${hasRules ? 'UNION SELECT DISTINCT company_id FROM fiscal_wh_rules WHERE active = 1 AND responsible_user_id IS NOT NULL' : ''}`).pluck().all();
+  for (const cid of companies) {
+    let items;
+    try { items = calendarData(cid, { from, days: 60, overdue_days: 30 }); } catch (err) { console.error('Fiscal (avisos):', err.message); continue; }
+    for (const it of items) {
+      if (!it.responsible_user_id || !it.due || !['vencendo', 'futura', 'atrasada', 'a_recolher'].includes(it.status)) continue;
+      const kind = it.days < 0 ? 'atrasada' : it.days <= (it.alert_days ?? DEFAULT_ALERT_DAYS) ? 'antes' : null;
+      if (!kind) continue;
+      const user = db.prepare('SELECT * FROM users WHERE id = ? AND active = 1').get(it.responsible_user_id);
+      if (!user || !can({ type: 'user', user }, 'fiscal.ver')) continue;
+      if (!ins.run(cid, it.ref, it.entity_id, it.competence || '', kind, user.id, now()).changes) continue;
+      const when = kind === 'atrasada' ? `venceu em ${it.due.split('-').reverse().join('/')} (há ${-it.days} dia(s))` : it.days === 0 ? 'vence HOJE' : `vence em ${it.days} dia(s) (${it.due.split('-').reverse().join('/')})`;
+      try { await notify([user.id], { title: `${kind === 'atrasada' ? '⚠️' : '🧾'} ${it.name}`, body: `${it.entity_name} · competência ${it.competence} · ${when}. Marque como cumprida no 🧾 Fiscal › Obrigações.`.slice(0, 180) }); sent++; } catch (err) { console.error('Fiscal (aviso):', err.message); }
+    }
+  }
+  return { sent };
 }
 export function calendar(cid, actor, b = {}) {
   viewer(actor);
-  return { list: calendarData(cid, { days: Math.min(366, Math.max(1, Number(b.days) || 60)) }), hoje: today(), aviso: 'Calendário de apoio: confira os prazos com o contador. Feriados não são considerados. Nada é transmitido pelo sistema.' };
+  return { list: calendarData(cid, { days: Math.min(366, Math.max(1, Number(b.days) || 60)), overdue_days: b.atrasadas === '0' ? 0 : 45 }), hoje: today(), aviso: 'Calendário de apoio: confira os prazos com o contador. Feriados não são considerados. Nada é transmitido pelo sistema.' };
 }
 
 // ========================================================================== REFORMA TRIBUTÁRIA (simulação IBS/CBS)
@@ -1038,10 +1178,13 @@ export function simulateReform(cid, actor, b = {}) {
 // ========================================================================== RESUMO, META E ROTAS
 /** Contadores para o Painel (sem checar permissão: uso interno). */
 export function companySummary(cid) {
-  const cal = calendarData(cid, { days: 7 });
+  const cal = calendarData(cid, { days: 7, overdue_days: 45 });
+  const extras = Object.assign({}, ...summaryExtras.map((fn) => { try { return fn(cid) || {}; } catch { return {}; } }));
   return {
+    ...extras,
     a_conferir: db.prepare("SELECT COUNT(*) FROM fiscal_assessments WHERE company_id = ? AND status = 'rascunho'").pluck().get(cid),
     obrigacoes_vencendo: cal.filter((x) => x.status === 'vencendo').length,
+    obrigacoes_atrasadas: cal.filter((x) => x.status === 'atrasada').length,
     proxima: cal.find((x) => x.status === 'vencendo') || null,
     tabelas_a_conferir: db.prepare("SELECT COUNT(*) FROM fiscal_tables WHERE company_id = ? AND status = 'conferir' AND replaced_at IS NULL").pluck().get(cid),
     nfse: NFSE.label, hoje: today(),
@@ -1055,7 +1198,9 @@ export function meta(cid, actor) {
   return {
     tributos: TRIBUTOS, table_kinds: TABLE_KINDS, status: ASSESS_STATUS, period_types: PERIOD_TYPES, periodicities: PERIODICITIES, business_rules: BUSINESS_RULES,
     bases: BASES, regimes: REGIMES, oblig_regimes: OBLIG_REGIMES, nfse: NFSE, disclaimer: DISCLAIMER, today: today(),
-    can_manage: can(actor, 'fiscal.gerenciar'),
+    can_manage: can(actor, 'fiscal.gerenciar'), me: actor.user.id, default_alert_days: DEFAULT_ALERT_DAYS,
+    users: db.prepare('SELECT id, name, role, permissions, is_superadmin FROM users WHERE active = 1 AND COALESCE(company_id, 1) = ? ORDER BY name').all(cid)
+      .filter((x) => can({ type: 'user', user: x }, 'fiscal.ver')).map((x) => ({ id: x.id, name: x.name })),
     entities: db.prepare('SELECT id, razao, fantasia, cnpj, cidade, uf, is_default FROM legal_entities WHERE company_id = ? AND active = 1 ORDER BY is_default DESC, razao').all(cid)
       .map((e) => ({ id: e.id, cnpj: e.cnpj, is_default: e.is_default, label: entityName(e), cidade: e.cidade, uf: e.uf, regime: regimeAt(e.id, today()), regime_label: REGIMES[regimeAt(e.id, today())] || 'sem regime' })),
     revenue_types: db.prepare('SELECT key, name, active FROM fiscal_revenue_types WHERE company_id = ? ORDER BY id').all(cid),
@@ -1110,6 +1255,9 @@ export function fiscalRouter({ auth }) {
   r.get('/obrigacoes', auth, wrap((req) => ({ list: listObligations(cid(req), actor(req), qs(req)) })));
   r.post('/obrigacoes', auth, wrap((req) => saveObligation(cid(req), actor(req), b(req))));
   r.get('/calendario', auth, wrap((req) => calendar(cid(req), actor(req), qs(req))));
+  r.post('/obrigacoes/cumprir', auth, wrap((req) => markObligationDone(cid(req), actor(req), b(req)))); // 097
+  r.get('/obrigacoes/cumpridas', auth, wrap((req) => ({ list: listDone(cid(req), actor(req), qs(req)) }))); // 097
+  r.post('/obrigacoes/cumpridas/:id/desfazer', auth, wrap((req) => undoObligationDone(cid(req), actor(req), req.params.id, b(req)))); // 097
   r.get('/reforma', auth, wrap((req) => simulateReform(cid(req), actor(req), qs(req))));
   return r;
 }
