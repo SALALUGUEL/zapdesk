@@ -1170,6 +1170,9 @@ td.n, th.n { text-align: right; white-space: nowrap; }
 /* Financeiro › Lançamentos: a célula de ações era "display:flex" e quebrava a linha da tabela (borda cortada); volta a ser célula, botões em linha */
 #finTable td.row { display: table-cell; vertical-align: middle; }
 #finTable td.row > .btn { margin: 2px 0; }
+/* Configurações › Usuários: a tabela de permissões tem dezenas de colunas; no computador ela era cortada na borda do diálogo
+   sem barra de rolagem (as colunas da direita ficavam inalcançáveis). Agora rola dentro dela mesma. */
+#usersTable { display: block; max-width: 100%; overflow-x: auto; }
 /* link com cara de botão (⬇️ CSV, Baixar cópia, 📄 arquivo): sem sublinhado azul de link */
 a.btn { text-decoration: none; }
 a.btn:not(.primary):not(.danger):not(.ai) { color: var(--text); }
