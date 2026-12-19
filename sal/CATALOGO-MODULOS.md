@@ -37,7 +37,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Multiempresa | Permissões por unidade aplicadas aos dados dos módulos (frota, financeiro, tarefas…) | ✅ | Restrito "só as suas unidades" nos módulos do carro (059) e em Contas e caixa, Financeiro, Faturamento, RH e Compras/estoque (migração 072); fora do escopo = 404, cadastro em outra unidade = 403, sem unidade = oculto; tarefas por setor. Painel do gestor por unidade para o restrito (etiqueta "suas unidades") e abas de importação escondidas para ele (test/painel-unidade.test.js). Resumo da aba Entregas e retiradas também por unidade. docs/EMPRESAS.md, src/core/escopo.js, test/escopo-modulos.test.js |
 | Multiempresa | Escolha do CNPJ emissor nos documentos (contrato, fatura) | ✅ | fatura e recibo (src/faturamento.js); contrato: issuerFor/contractEntities + contracts.entity_id (src/contracts/store.js, migração 070), padrão = Ajustes do contrato, renovação/aditivo herdam, numeração única inalterada, contratos emitidos intocados; test/contrato-emissor.test.js; Playwright |
 | Multiempresa | Teste automatizado de isolamento entre empresas | ✅ | suíte única test/isolamento.test.js: empresa B não lista nem acessa por id os dados da A em frota, multas, OS, sinistros, apólices, combustível, pedágios, logística, caixa, compras/estoque, RH, jurídico, contabilidade, fiscal, orçamento, precificação, faturamento, tarefas e unidades (funções e rotas HTTP); mais os testes de cada módulo |
-| Multiempresa | Troca de empresa ativa pelo usuário (multi-CNPJ) | ⬜ | |
+| Multiempresa | Troca de empresa ativa pelo usuário (multi-CNPJ) | ✅ | 111 (src/core/empresa-ativa.js) |
 | CRM | Cadastro único PF/PJ por CPF/CNPJ | ✅ | src/crm/customers.js |
 | CRM | Funil de vendas (leads) e lembretes | ✅ | src/crm |
 | CRM | Condutores adicionais | ✅ | customer_drivers |
@@ -262,7 +262,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Marketplace/Franquias | Isolamento comercial: licenciado não vê dados de outro nem da SAL; licenciamento só na matriz (admin de outra empresa recebe 403) | ✅ | company_id por licenciado + test/isolamento.test.js; isMatriz em src/licenciamento.js; test/licenciamento.test.js (frota isolada entre matriz e licenciados; rotas 403) |
 | Marketplace/Franquias | Indicadores por licenciado: usuários, carros e unidades em uso × limites do plano (somente leitura) | ✅ | usage/limitsOf/indicators; aba 📈 Indicadores; test/licenciamento.test.js; Playwright |
 | Marketplace/Franquias | Módulos fora do plano ocultos/bloqueados para o licenciado | 🟡 | moduleAllowed() e company_settings 'licenciamento.modulos' prontos (relatório); o bloqueio nas rotas depende do login do licenciado, que exige isolar o núcleo do atendimento (docs/LICENCIAMENTO.md) |
-| Marketplace/Franquias | Login e usuários do licenciado na própria empresa | ⬜ | conversas/mensagens do WhatsApp (src/db.js) ainda sem company_id; criação de usuários grava sempre a empresa 1 |
+| Marketplace/Franquias | Login e usuários do licenciado na própria empresa | ✅ | 111: equipe na empresa do licenciado, sem acesso às conversas da SAL |
 | Marketplace/Franquias | Bloqueio automático ao passar dos limites do plano | ⬜ | hoje só aviso nos indicadores; depende do login do licenciado e de P-22 |
 | Marketplace/Franquias | Relatório de royalties/mensalidades "o que seria devido" sem gerar cobrança | 🟡 | royaltiesReport (nenhuma tabela fora do licenciamento recebe linhas: test/licenciamento.test.js); vazio até P-22; royalty em % não calculado (base indefinida) |
 | Marketplace/Franquias | Permissões licenciamento.ver/gerenciar (só pessoas, só matriz), audit() em tudo, Lion só consulta contadores | ✅ | src/core/permissions.js (HUMAN_ONLY); colunas em Ajustes › Usuários; summary() para o Lion; test/licenciamento.test.js |
@@ -387,7 +387,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | BI | Metas por empresa/CNPJ/unidade/vendedor | ✅ | bi_goals; Playwright |
 | BI | Construtor de relatório salvo e compartilhável | ✅ | bi_saved_reports |
 | BI | Envio agendado só para pessoas autorizadas | 🟡 | envio real depende do SMTP/WhatsApp de produção |
-| BI | Filtro por unidade em comercial e faturamento | 🟡 | 108: comercial/funil/contratos por unidade; faturamento ainda não |
+| BI | Filtro por unidade em comercial e faturamento | ✅ | 108 comercial; 113 faturamento/clientes/inadimplência |
 | BI | XLSX anexo ao e-mail agendado | ✅ | src/bi.js channels.xlsx, mailer attachments (106) |
 | BI | Benchmark contra o mercado | ⛔ | fonte externa |
 | BI | Painéis em Power BI/Looker | ⛔ | decisão e credenciais |
@@ -398,10 +398,10 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Compras | Pedido de compra imprimível/PDF | ✅ | /api/compras/pedidos/:id/impressao |
 | Governança | Alçada para ajuste de inventário | ✅ | src/alcadas.js TIPOS.inventario |
 | Compras | Justificativa obrigatória para cotação mais cara | ⬜ | decisão do dono |
-| Estoque | Inventário cíclico (curva ABC) | ⬜ | — |
-| Estoque | Lote/validade/série e código de barras | ⬜ | — |
+| Estoque | Inventário cíclico (curva ABC) | ✅ | 110 (src/estoque-avancado.js) |
+| Estoque | Lote/validade/série e código de barras | ✅ | 110 (src/estoque-rastreio.js; etiqueta Code128/QR) |
 | Compras | Requisição direto da OS quando falta peça | ✅ | 107 |
-| Estoque | Custo médio por local | ⬜ | — |
+| Estoque | Custo médio por local | ✅ | 110 (opção desligada) |
 | Compras | Envio automático do pedido ao fornecedor | ⛔ | canal/remetente |
 | Compras | Importação/manifestação de NF-e na SEFAZ | ⛔ | certificado (P-11) |
 | Licitações | Prazos de impugnação/esclarecimento/recurso/contrarrazões sugeridos pela Lei 14.133 | ✅ | src/licitacoes/tender.js (095); test/tender-licitacoes.test.js |
@@ -426,7 +426,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Jurídico | Notificação extrajudicial de cobrança com aprovação humana | ✅ | legal_notices; test/juridico-gestao.test.js |
 | Jurídico | Alertas diários de prazos/audiências/contratos por e-mail e WhatsApp | ✅ | runDigests (desligado por padrão) |
 | Jurídico | Consulta automática ao Datajud (CNJ) | ⛔ | termo "não comercial": decisão do dono |
-| Jurídico | Envio da notificação por WhatsApp e PDF no servidor | ⬜ | — |
+| Jurídico | Envio da notificação por WhatsApp e PDF no servidor | ✅ | 112 (src/juridico-notificacao-wa.js) |
 | Jurídico | Defesa/recurso de multa gerados direto da multa | ✅ | 107 |
 | Atendimento | SLA de 1ª resposta e resolução por fila com alerta ao gestor | ✅ | src/atendimento-avancado.js (100); test/connect-atendimento.test.js; Playwright |
 | Atendimento | Distribuição automática por fila (rodízio/menor carga), desligada por padrão | ✅ | src/atendimento-avancado.js; test/connect-atendimento.test.js |
@@ -434,9 +434,9 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Atendimento | Respostas rápidas por setor com variáveis | ✅ | quick_replies.department_id |
 | Atendimento | Relatório por atendente, canal, setor e motivo com SLA (CSV) | ✅ | /api/atendimento/relatorio |
 | Atendimento | Pesquisa de satisfação por canal | 🟡 | relatório separa por canal; ligar por canal mexe no robô |
-| Atendimento | Horário e mensagem fora do horário por canal | ⬜ | — |
+| Atendimento | Horário e mensagem fora do horário por canal | ✅ | 112 (src/atendimento-canais.js) |
 | Atendimento | SLA em horas úteis | ✅ | 108 (opção desligada; src/core/horas-uteis.js) |
-| Atendimento | Etiquetas por equipe | ⬜ | — |
+| Atendimento | Etiquetas por equipe | ✅ | 112 (tags.department_id) |
 | Atendimento | Instagram e Messenger | ⛔ | conta Meta |
 | SAL CONNECT | Webhooks de saída (HMAC, fila, reenvio, segredo cifrado) | ✅ | src/webhooks-saida.js (100); test/connect-webhooks.test.js; docs/WEBHOOKS.md |
 | SAL CONNECT | Eventos de negócio nos webhooks (reserva criada/aprovada, contrato emitido, fatura emitida/paga, cobrança paga, veículo devolvido) | ✅ | src/core/eventos.js (106); test/connect-eventos.test.js |
@@ -469,14 +469,14 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Comercial | Unidade do pedido/contrato | ✅ | 102_rent_unidade |
 | Precificação | Tarifa semanal/mensal na cotação (opção desligada) | 🟡 | periodTier; ligar é decisão do dono |
 | Comercial | Aprovação contando carros da Frota/unidade | ⛔ | decisão do dono |
-| Comercial | Temporadas aplicadas na cotação | ⬜ | — |
+| Comercial | Temporadas aplicadas na cotação | 🟡 | 110: opção desligada; falta em prorrogação/troca |
 | Contabilidade | Acordos de cobrança sem receita em dobro (corrige contagem dupla) | ✅ | src/contabilidade.js (097); test/accounting-tax-contabil.test.js |
 | Contabilidade | Depreciação até a data da venda + taxa anual | ✅ | vehicleQuota |
 | Contabilidade | Baixa do carro vendido com ganho/perda de capital | ✅ | acc_vehicle_disposals (097) |
 | Contabilidade | Lote mensal ao escritório (zip com lançamentos, plano, balancete, DRE, retenções; versões e envio) | ✅ | src/contabil-lotes.js |
 | Contabilidade | Layout específico do Agilize / plano oficial | ⛔ | P-18 |
 | Contabilidade | DRE/balancete por unidade | ✅ | 108 (acc_entries.unit_id) |
-| Contabilidade | Lançamento automático das retenções | ⬜ | — |
+| Contabilidade | Lançamento automático das retenções | ✅ | 110: rascunho (src/contabil-retencoes.js); contas com o contador |
 | Fiscal | Retenções na fonte em serviços tomados | ✅ | src/fiscal-retencoes.js (097); test/accounting-tax-fiscal.test.js; Playwright |
 | Fiscal | Obrigações com responsável, aviso, atraso e cumprida com protocolo | ✅ | runObligationAlerts |
 | Fiscal | Alíquotas e regras de retenção pré-cadastradas | ⛔ | contador (P-18) |
@@ -489,9 +489,9 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | SAL Core | Presença (online/ausente) separada por empresa | ✅ | 108 (src/core/presenca.js) |
 | SAL Security | Comunicação automática aos operadores e portabilidade direta a outro fornecedor | ⛔ | integração com destinatários / ANPD |
 | SAL CONNECT | Eventos contrato.aceito, reserva.cancelada, veiculo.retirado, multa.registrada | ✅ | 109 (src/webhooks-saida.js) |
-| BI | Anexo no WhatsApp agendado | ⬜ | só texto |
+| BI | Anexo no WhatsApp agendado | ✅ | 113 (wa_anexo xlsx/pdf) |
 | Integrações | PNCP na Central de integrações | ✅ | src/integracoes.js (106) |
-| RH | Alerta automático de ASO de mudança de função | ⬜ | falta registrar a data da troca de cargo |
+| RH | Alerta automático de ASO de mudança de função | ✅ | 112 (src/rh-mudanca-funcao.js, NR-7) |
 - **FINANCE r2 (103)** — cenários de caixa, regras automáticas de conciliação, rateio por centro de custo, despesas da equipe (adiantamento, reembolso, prestação de contas pela alçada; ninguém aprova o próprio), cartões corporativos. Telas: Financeiro (abas novas) e 🧾 Despesas.
 - **Ligações entre módulos r2 (107)** — carros do contrato público na Frota, nota → fatura, requisição de peças da OS no Compras, pneus comprados vão para o carro, venda do carro gera conta a receber, defesa da multa ligada ao Jurídico.
 - **Celular** — o botão "Módulos" da barra de baixo abre todos os módulos em tela cheia (mesmos grupos do computador) e as opções antigas do "Mais".
@@ -500,3 +500,9 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 
 | Webhooks | reserva.cancelada no cancelamento por estorno do gateway | ⬜ | src/lion/payments.js não publica |
 | Marketing | Benefício na cobrança avulsa do Financeiro (sem fatura) | ⬜ | só na fatura |
+
+| Multiempresa | WhatsApp próprio por empresa (company_id nas conversas) | ⬜ | decisão do dono (número por licenciado) |
+| Atendimento | Etiqueta de outra equipe escondida também no cartão da conversa | ⬜ | — |
+| Estoque | Lote/série na tela de recebimento do pedido | 🟡 | só API; entrada avulsa tem tela |
+| Contabilidade | Provisões e encerramento por unidade | ⬜ | — |
+- **Estoque/Contábil/Precificação r2 (110), multiempresa r2 (111), atendimento/jurídico/RH r3 (112), BI/contábil r3 (113)** — integradas em 19/12; detalhes em sal/PAINEL-FRENTES.md.

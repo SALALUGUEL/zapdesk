@@ -33,13 +33,13 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | SAL CONNECT eventos + DOCS/BI (rodada 2) | 106 | concluída e integrada (19/12): eventos de negócio, aviso de vencimento, busca com licenciamento/qualidade, XLSX no e-mail, PNCP na central |
 | SAL BI + CORE (rodada 2) | 108 | concluída e integrada (19/12): BI por unidade, calendário de horas úteis (opções desligadas), presença por empresa, DRE/balancete por unidade |
 | Marketing + CRM + Governança (rodada 2) | 109 | concluída e integrada (19/12): NPS respondido no WhatsApp, benefício na fatura, origem/cupom no pedido e na ficha, avisos ativos da governança (desligados), 4 eventos de webhook |
-| Estoque + Contabilidade + Precificação (rodada 2) | 110 | em execução: curva ABC, lote/validade/série/etiqueta, custo por local, retenções contábeis, temporadas opcionais |
+| Estoque + Contabilidade + Precificação (rodada 2) | 110 | concluída e integrada (19/12): curva ABC, lote/validade/série, etiqueta com código de barras e QR, custo por local (desligado), rascunho das retenções, temporadas na cotação (desligado) |
 | SAL CONNECT + atendimento | 100 | concluída e integrada (19/12): SLA e distribuição por fila, motivos, relatório, webhooks de saída |
 | SAL PEOPLE (rodada 2) | 104 | concluída e integrada (19/12): avaliação, escalas, férias coletivas, fechamento com trava, ASO por cargo |
 | SAL SECURITY (rodada 2) | 105 | concluída e integrada (19/12): senha atual, tempo real derrubado, usuários isolados por empresa (corrigiu 2 falhas de isolamento), portabilidade e comunicação LGPD |
-| SAL CORE multiempresa (rodada 2) | 111 | em execução: troca de empresa ativa, usuários do licenciado na própria empresa |
-| Atendimento + Jurídico + RH (rodada 3) | 112 | em execução: horário por canal, etiquetas por equipe, notificação por WhatsApp com PDF, ASO de mudança de função |
-| SAL BI + ACCOUNTING (rodada 3) | 113 | em execução: faturamento/clientes por unidade, depreciação por unidade, anexo no WhatsApp agendado |
+| SAL CORE multiempresa (rodada 2) | 111 | concluída e integrada (19/12): troca de empresa ativa, usuários do licenciado na própria empresa, empresa inativa não entra, atendimento isolado da outra empresa |
+| Atendimento + Jurídico + RH (rodada 3) | 112 | concluída e integrada (19/12): horário e mensagem fora do horário por canal, etiquetas por equipe, notificação jurídica por WhatsApp com PDF e comprovante, ASO de mudança de função |
+| SAL BI + ACCOUNTING (rodada 3) | 113 | concluída e integrada (19/12): faturamento/clientes/inadimplência por unidade, depreciação por unidade, anexo XLSX/PDF no WhatsApp agendado |
 | Financeiro + Pagamentos + Marketing (rodada 3) | 114 | em execução: reserva.cancelada no estorno, benefício na cobrança avulsa, marcar origem no pedido |
 
 ## Publicações
@@ -54,3 +54,4 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | 19/12/2026 00h20 | 8068d5c | FINANCE r2 103, ligações entre módulos r2 107 |
 | 19/12/2026 00h50 | 5d06af4 | BI + CORE r2 108 (horas úteis, BI/DRE por unidade, presença por empresa) |
 | 19/12/2026 ~01h10 | ae20ff8 | Marketing + CRM + Governança r2 109 |
+| 19/12/2026 00h24 | 70b9411 | visual: cores da logomarca SAL (vermelho e amarelo) e logomarca de fundo na tela principal |
