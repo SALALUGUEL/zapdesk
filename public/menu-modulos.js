@@ -37,6 +37,24 @@
   // Opção desligada, empresa principal ou equipe da matriz: GET /api/licenciamento/meu-plano diz esconder_modulos=false e nada muda.
   const PLANO_BTN = { btnCom: 'comercial', btnCrm: 'crm', btnPortal: 'solicitacoes', btnFrota: 'frota', btnLic: 'licitacoes', btnFin: 'financeiro', btnFat: 'faturamento', btnCompras: 'compras', btnRh: 'rh', btnJur: 'juridico', btnCtb: 'contabilidade', btnFis: 'fiscal', btnOrc: 'orcamento', btnCmp: 'compliance', btnInt: 'integracoes', btnQual: 'qualidade', btnTask: 'tarefas' };
   let foraDoPlano = new Set();
+  // 128: abas internas que usam rota de OUTRO módulo do plano (prefixo em ROTAS_MODULO) — somem com o mesmo meu-plano já lido.
+  // [abas, data-atributo, valor, módulo, rota]; a rota fica só para o teste conferir com moduloDaRota (test/lic-abas-plano.test.js).
+  const ABAS_PLANO = [
+    ['#comTabs', 'cpane', 'comContracts', 'contratos', '/api/contracts'], ['#comTabs', 'cpane', 'comPricing', 'precificacao', '/api/precificacao'],
+    ['#frotaTabs', 'fpane', 'frOS', 'manutencao', '/api/manutencao'], ['#frotaTabs', 'fpane', 'frSin', 'sinistros', '/api/sinistros'],
+    ['#frotaTabs', 'fpane', 'frComb', 'logistica', '/api/combustivel'], ['#frotaTabs', 'fpane', 'frLog', 'logistica', '/api/logistica'],
+    ['#finTabs', 'fpane', 'cxContas', 'caixa', '/api/caixa'], ['#finTabs', 'fpane', 'cxConc', 'caixa', '/api/caixa'], ['#finTabs', 'fpane', 'cxFluxo', 'caixa', '/api/caixa'], ['#finTabs', 'fpane', 'cxCats', 'caixa', '/api/caixa'],
+    ['#finTabs', 'fpane', 'fgCen', 'caixa', '/api/financas'], ['#finTabs', 'fpane', 'fgReg', 'caixa', '/api/financas'], ['#finTabs', 'fpane', 'fgRat', 'caixa', '/api/financas'], ['#finTabs', 'fpane', 'fgCart', 'caixa', '/api/financas'],
+  ];
+  let modsFora = new Set();
+  let esconde = false; // meu-plano.esconder_modulos (opção ligada e pessoa da equipe do licenciado)
+  function esconderAbas() { // display:none !important resiste aos .hidden que cada módulo liga e desliga nas suas abas
+    if (!modsFora.size) return;
+    for (const [nav, attr, val, mod] of ABAS_PLANO) {
+      const b = modsFora.has(mod) && document.querySelector(`${nav} [data-${attr}="${val}"]`);
+      if (b && !b.dataset.foraDoPlano) { b.dataset.foraDoPlano = mod; b.style.setProperty('display', 'none', 'important'); }
+    }
+  }
   let planoPedido = false;
   async function carregarPlano() {
     if (planoPedido) return;
@@ -45,8 +63,12 @@
       const r = await fetch('/api/licenciamento/meu-plano', { credentials: 'same-origin' });
       if (r.status === 401) { planoPedido = false; return; } // ainda sem login: tenta de novo quando o app abrir
       const p = r.ok ? await r.json() : null;
-      if (p?.esconder_modulos && Array.isArray(p.modulos)) foraDoPlano = new Set(Object.keys(PLANO_BTN).filter((id) => !p.modulos.includes(PLANO_BTN[id])));
-      if (foraDoPlano.size) agendar();
+      if (p?.esconder_modulos && Array.isArray(p.modulos)) {
+        esconde = true;
+        foraDoPlano = new Set(Object.keys(PLANO_BTN).filter((id) => !p.modulos.includes(PLANO_BTN[id])));
+        modsFora = new Set(ABAS_PLANO.map((a) => a[3]).filter((m) => !p.modulos.includes(m))); // 128
+      }
+      if (esconde) agendar();
     } catch { planoPedido = false; }
   }
   const cards = [];
@@ -171,11 +193,18 @@
   }
 
   // ------------------------------------------------------------ espelha visibilidade, contadores e filtro ativo
+  // 128: Equipe e Nova conversa são do atendimento, que o servidor recusa fora da empresa principal (111). No computador o
+  // empresa-ativa.js já os esconde (display:none); no celular o cartão só olhava .hidden e os mostrava. Só com esconder_modulos.
+  // Disparos (/api/broadcasts) e, nas opções do celular, conversas fechadas, web, nova conversa e robô (/api/chats, /api/flow) idem.
+  const SO_ATD = new Set(['btnTeam', 'btnNew', 'btnBroadcast']);
+  const SO_ATD_MAIS = new Set(['fechadas', 'web', 'new', 'flow']);
   let agendado = false;
   function atualizar() {
     agendado = false;
+    esconderAbas(); // 128
+    const semAtd = esconde && typeof state === 'object' && state?.me?.atendimento === false; // 128: /api/me já lido pelo app.js
     for (const a of atalhos) {
-      a.tile.classList.toggle('hidden', foraDoPlano.has(a.orig.id) || !(a.mob ? visivelMob(a.orig) : visivel(a.orig))); // 127: fora do plano
+      a.tile.classList.toggle('hidden', foraDoPlano.has(a.orig.id) || (semAtd && SO_ATD.has(a.orig.id)) || !(a.mob ? visivelMob(a.orig) : visivel(a.orig))); // 127: fora do plano; 128: sem atendimento
       const n = contador(a.orig);
       const el = $('.mi-n', a.tile);
       el.textContent = n;
@@ -188,7 +217,7 @@
       emTag.textContent = n ? `📧 ${n} e-mail${n === '1' ? '' : 's'} não lido${n === '1' ? '' : 's'}` : '';
       emTag.classList.toggle('hidden', !n);
     }
-    for (const o of opcaoAtalhos) o.b.classList.toggle('hidden', o.orig.classList.contains('hidden') || (o.orig.classList.contains('admin-only') && !document.body.classList.contains('is-admin')));
+    for (const o of opcaoAtalhos) o.b.classList.toggle('hidden', (semAtd && SO_ATD_MAIS.has(o.orig.dataset.more)) || o.orig.classList.contains('hidden') || (o.orig.classList.contains('admin-only') && !document.body.classList.contains('is-admin')));
     for (const c of cards) c.classList.toggle('hidden', ![...c.querySelectorAll('.mod-item')].some((t) => !t.classList.contains('hidden')));
     for (const f of filtroAtalhos) {
       f.b.classList.toggle('hidden', !visivel(f.orig));

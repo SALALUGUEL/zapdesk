@@ -49,7 +49,9 @@
     const empty = ea$('#emptyState');
     if (empty) {
       const nome = estado?.ativa?.name || 'esta empresa';
-      empty.innerHTML = `<div style="max-width:460px;text-align:center;line-height:1.5"><div style="font-size:40px">🏢</div><strong>${h(nome)}</strong><p>O atendimento do WhatsApp e do chat do site é da empresa principal e não aparece aqui.</p><p class="muted">Use o botão <b>Módulos</b> para abrir Frota, Financeiro, Clientes e os demais módulos desta empresa.${estado?.empresas?.length > 1 ? ' Para voltar ao atendimento, troque a empresa no topo.' : ''}</p></div>`;
+      const painel = ea$('.mod-painel .mod-topo', empty); // 128: com o painel de módulos (menu-modulos.js) o aviso entra no topo, sem apagar os cartões
+      if (painel) { const p = painel.querySelector('p'); if (p) p.innerHTML = `<b>${h(nome)}</b>: o atendimento do WhatsApp e do chat do site é da empresa principal e não aparece aqui.${estado?.empresas?.length > 1 ? ' Para voltar ao atendimento, troque a empresa no topo.' : ''}`; }
+      else empty.innerHTML = `<div style="max-width:460px;text-align:center;line-height:1.5"><div style="font-size:40px">🏢</div><strong>${h(nome)}</strong><p>O atendimento do WhatsApp e do chat do site é da empresa principal e não aparece aqui.</p><p class="muted">Use o botão <b>Módulos</b> para abrir Frota, Financeiro, Clientes e os demais módulos desta empresa.${estado?.empresas?.length > 1 ? ' Para voltar ao atendimento, troque a empresa no topo.' : ''}</p></div>`;
     }
   }
 
@@ -120,4 +122,9 @@
 
   window.empresaAtivaInit = init;
   window.empresaAtivaSemAtendimento = semAtendimento;
+  // 128: este script carrega depois do app.js; se o /api/me já voltou, o start() do app.js chamou os dois ganchos acima
+  // ainda indefinidos (?.() não faz nada) e a lista de conversas ficava na tela de quem não tem o atendimento. Aplica agora.
+  if (typeof state === 'object' && state?.me && !ea$('#app')?.classList.contains('hidden')) {
+    init().finally(() => { if (state.me.atendimento === false && !document.body.classList.contains('sem-atendimento')) semAtendimento(); });
+  }
 })();
