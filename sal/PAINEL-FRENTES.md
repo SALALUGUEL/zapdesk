@@ -22,11 +22,11 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 |---|---|---|
 | SAL SUPPLY + STOCK | 094 | concluída e integrada (19/12): inventário com aprovação, divergências, reposição, mapa de cotações, pedido imprimível |
 | SAL FLEET + DRIVER (rodada 2) | 101 | concluída e integrada (19/12): pneus, checklist configurável, recall, checklist do motorista no site, garantia |
-| Integrações entre módulos (rodada 2) | 107 | em execução: licitações × frota/faturamento, compras × OS/pneus, venda do carro × financeiro, defesa de multa |
+| Integrações entre módulos (rodada 2) | 107 | concluída e integrada (19/12): carros do contrato público, nota → fatura, requisição da OS, pneus do Compras, venda → conta a receber, defesa da multa |
 | SAL TENDER | 095 | concluída e integrada (19/12): prazos Lei 14.133, agenda, habilitação, composição de preço, empenhos, medições, PNCP |
 | SAL RENT (rodada 2) | 102 | concluída e integrada (19/12): aviso de restrição, troca de categoria, mapa pela Frota/unidade, tarifa semanal/mensal opcional |
 | SAL LEGAL | 096 | concluída e integrada (19/12): risco com histórico, provisão CPC 25, contratos com terceiros, notificações com aprovação, alertas |
-| SAL FINANCE (rodada 2) | 103 | em execução: cenários de caixa, regras de conciliação, rateio, reembolsos, cartões |
+| SAL FINANCE (rodada 2) | 103 | concluída e integrada (19/12): cenários de caixa, regras de conciliação, rateio por centro de custo, despesas da equipe (adiantamento/reembolso/prestação de contas pela alçada), cartões corporativos |
 | SAL ACCOUNTING + TAX | 097 | concluída e integrada (19/12): corrige receita em dobro dos acordos, depreciação até a venda, baixa com ganho/perda, lote mensal, retenções, obrigações |
 | SAL MARKETING | 098 | concluída e integrada (19/12): consentimento, envios por segmento, indicação, NPS automático, cupom pela alçada, ROI, calendário |
 | SAL GOVERNANCE | 099 | concluída e integrada (19/12): minhas decisões, SLA, atas, 5W2H, obrigações societárias, canal de ética |
@@ -45,3 +45,6 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | 18/12/2026 23h21 (no ar 23h29) | ef6f9b3 | onda 1 inteira: RENT 086, FLEET+SERVICE 087, FINANCE 088, PEOPLE 089, DOCS 090, BI 091, CRM+portais 092, SECURITY+CORE 093 (7 rotas novas conferidas: 401 sem login) |
 | 18/12/2026 23h28 (no ar 23h41) | 91336c7 | SUPPLY+STOCK 094, TENDER 095 |
 | 18/12/2026 23h44 (no ar ~23h55) | 957b6a0 | LEGAL 096, ACCOUNTING+TAX 097, MARKETING 098, GOVERNANCE 099, CONNECT 100, RENT r2 102 |
+| 18/12/2026 23h53 (no ar ~00h04) | 9a2f88b | FLEET r2 101, SECURITY r2 105 |
+| 19/12/2026 00h05 | 200be0f | celular: todos os módulos em tela cheia no botão "Módulos" da barra de baixo; CONNECT eventos + DOCS/BI r2 106; PEOPLE r2 104 |
+| 19/12/2026 00h20 | 8068d5c | FINANCE r2 103, ligações entre módulos r2 107 |

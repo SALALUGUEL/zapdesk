@@ -492,3 +492,6 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | BI | Anexo no WhatsApp agendado | ⬜ | só texto |
 | Integrações | PNCP na Central de integrações | ✅ | src/integracoes.js (106) |
 | RH | Alerta automático de ASO de mudança de função | ⬜ | falta registrar a data da troca de cargo |
+- **FINANCE r2 (103)** — cenários de caixa, regras automáticas de conciliação, rateio por centro de custo, despesas da equipe (adiantamento, reembolso, prestação de contas pela alçada; ninguém aprova o próprio), cartões corporativos. Telas: Financeiro (abas novas) e 🧾 Despesas.
+- **Ligações entre módulos r2 (107)** — carros do contrato público na Frota, nota → fatura, requisição de peças da OS no Compras, pneus comprados vão para o carro, venda do carro gera conta a receber, defesa da multa ligada ao Jurídico.
+- **Celular** — o botão "Módulos" da barra de baixo abre todos os módulos em tela cheia (mesmos grupos do computador) e as opções antigas do "Mais".
