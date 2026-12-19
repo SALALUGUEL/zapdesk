@@ -67,6 +67,7 @@ import { assistenciaRouter, setNotifier as setAssistNotifier, startAssistencia }
 import { comprasRouter } from './compras.js';
 import * as rh from './rh.js';
 import { juridicoRouter } from './juridico.js';
+import { juridicoGestaoRouter, startJuridicoAlertas } from './juridico-gestao.js';
 import { contabilRouter } from './contabilidade.js';
 import { fiscalRouter } from './fiscal.js';
 import { orcamentoRouter } from './orcamento.js';
@@ -949,6 +950,7 @@ app.use('/api/assistencia', assistenciaRouter({ auth })); // Assistência 24h (F
 app.use('/api/compras', comprasRouter({ auth }));
 app.use('/api/rh', rh.rhRouter({ auth }));
 app.use('/api/juridico', juridicoRouter({ auth }));
+app.use('/api/juridico', juridicoGestaoRouter({ auth })); // contratos com terceiros, notificações, carteira/provisão, alertas (096)
 app.use('/api/contabil', contabilRouter({ auth }));
 app.use('/api/fiscal', fiscalRouter({ auth }));
 app.use('/api/orcamento', orcamentoRouter({ auth }));
@@ -1041,6 +1043,7 @@ avisos.setSender({
   sendFile: sendFileWa('Aviso automático'),
 });
 avisos.startAvisos();
+startJuridicoAlertas(); // resumo diário do Jurídico por e-mail/WhatsApp (desligado até alguém ativar)
 // ---------- aviso de tarefa por WhatsApp para o colaborador (RH, docs/RH.md) — desligado por padrão ----------
 rh.setWhatsappSender({
   connected: () => wa.getState().status === 'conectado',
@@ -1470,6 +1473,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/compras.js"', `src="/compras.js?v=${BUILD}"`)
   .replace('src="/rh.js"', `src="/rh.js?v=${BUILD}"`)
   .replace('src="/juridico.js"', `src="/juridico.js?v=${BUILD}"`)
+  .replace('src="/juridico-gestao.js"', `src="/juridico-gestao.js?v=${BUILD}"`)
   .replace('src="/contabilidade.js"', `src="/contabilidade.js?v=${BUILD}"`)
   .replace('src="/fiscal.js"', `src="/fiscal.js?v=${BUILD}"`)
   .replace('src="/orcamento.js"', `src="/orcamento.js?v=${BUILD}"`)

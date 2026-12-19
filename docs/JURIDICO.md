@@ -2,7 +2,7 @@
 
 Missão M14. O módulo fica no botão **⚖️ Jurídico** da barra lateral, que só aparece para quem tem permissão do Jurídico. Código: `src/juridico.js` (migração `051_juridico`). Tela: `public/juridico.js`. Testes: `test/juridico.test.js`.
 
-A janela tem quatro abas: **📁 Processos**, **⏳ Prazos e audiências**, **💲 Custos** e **📝 Modelos**. Clicar num processo abre a ficha, com partes, prazos, audiências, andamentos, custos, documentos e geração de documentos.
+A janela tem sete abas: **📁 Processos**, **⏳ Prazos e audiências**, **💲 Custos**, **📝 Modelos**, **📑 Contratos** (com terceiros), **📨 Notificações** (cobrança extrajudicial) e **📊 Carteira e provisão**. As três últimas estão em `src/juridico-gestao.js` (migração `096_juridico_gestao`), tela `public/juridico-gestao.js`, testes `test/juridico-gestao.test.js`. Clicar num processo abre a ficha, com partes, prazos, audiências, andamentos, custos, documentos e geração de documentos.
 
 **Não há integração com tribunais** (PJe, e-SAJ, Projudi, eproc, Diário Oficial). Andamentos, audiências e prazos são lançados à mão por quem acompanha o processo. O sistema não consulta, não protocola e não envia nada.
 
@@ -90,6 +90,57 @@ Petição, decisão/sentença, procuração, contrato/acordo, comprovante/guia, 
 - **Gerar:** na ficha do processo, escolha o modelo → **Prévia** (não grava) ou **Gerar e abrir para imprimir**. O documento gerado fica **congelado** (HTML + código SHA-256) e abre numa página para imprimir ou salvar em PDF. **Nada é enviado automaticamente.**
 - Editar o modelo não muda documentos já gerados. Modelo arquivado não gera mais, e os documentos dele continuam guardados.
 
+## Classificação de risco (quem, quando e por quê)
+
+O risco (provável, possível, remoto) e a estimativa de perda são **sempre classificados por uma pessoa** com "Jurídico: gerenciar" (o Lion nunca). Ao cadastrar ou mudar o risco ou a estimativa, o formulário pede o **fundamento** (opcional) e o sistema guarda **quem classificou e quando** (`risk_by`, `risk_at`, `risk_note`) e uma linha no **histórico** (`legal_risk_history`, migração `096_juridico_risco`), mostrado na ficha do processo ("🎯 Histórico da classificação de risco"). Alterar outros campos não mexe no histórico.
+
+## 📊 Carteira e provisão (CPC 25)
+
+Aba **📊 Carteira e provisão**: todos os processos ativos e suspensos, com o tratamento contábil **sugerido** a partir da classificação feita pela pessoa. Fonte: Pronunciamento Técnico **CPC 25** (cpc.org.br):
+
+| Classificação | Polo da empresa | Tratamento sugerido | CPC 25 |
+|---|---|---|---|
+| Provável | réu / outro | **provisão** (reconhecer no passivo) | item 14 |
+| Possível | réu / outro | **passivo contingente**: não reconhecer, divulgar em nota explicativa | itens 27/28 e 86 |
+| Remoto | réu / outro | nem provisão nem divulgação | itens 28 e 86 |
+| qualquer | autor | **ativo contingente**: não reconhecer | item 31 |
+| sem classificação | — | "classificar" (o advogado precisa classificar) | — |
+
+- O valor usado é a **estimativa de perda** informada pela pessoa; sem estimativa, o **valor da causa**, com aviso.
+- Avisos: sem classificação, sem estimativa, ou classificação com mais de **180 dias** (sugestão interna de revisão; o CPC 25 item 59 pede reavaliar a cada data de balanço).
+- O sistema **não contabiliza**: o contador lança em 📒 Contabilidade (conta sugerida 2.2.1.02 Provisão para contingências).
+- **🖨️ Relatório para a diretoria** (período De/Até): carteira por tipo, novos e encerrados, provisão sugerida e contingências, prazos vencidos e dos próximos 30 dias, audiências dos próximos 30 dias, custos do período, contratos que pedem atenção e notificações geradas. Página para imprimir/salvar em PDF, **sem nomes de partes**. Rota `GET /api/juridico/relatorio-diretoria?de=&ate=` (quem vê o Jurídico).
+
+## 📑 Contratos com terceiros
+
+Contratos em que a SAL contrata alguém: **fornecimento**, **prestação de serviços**, **locação de imóvel** (loja, pátio, escritório), **software/telefonia**, comodato, parceria, outro. (Os contratos de locação de veículos com clientes continuam em 📄 Contratos.)
+
+- **Campos:** código CT-00001, outra parte (nome e CPF/CNPJ conferido), objeto, empresa do grupo, início, fim (vazio = prazo indeterminado), **renovação automática**, **aviso prévio** em dias (o sistema calcula o último dia para avisar), valor e período (mensal, anual, total), **índice e próxima data-base do reajuste** (como estão no contrato: o sistema não inventa índice nem calcula reajuste), responsável e observações.
+- **Alertas** (lista, número na aba e relatório): termina em até 60 dias; último dia do aviso prévio em até 30 dias; reajuste em até 30 dias ou vencido sem registro; terminou e continua "vigente". As janelas são escolha de uso interno, não regra legal.
+- **🔁 Renovação, aditivo ou reajuste:** novo fim, novo valor, próxima data-base e observação; o histórico guarda o **antes e o depois**.
+- **Situação:** vigente → encerrado ou rescindido (com motivo) → reativar (com motivo). Nada é apagado.
+- **Tarefa opcional** para o responsável no último dia do aviso prévio (ou no fim).
+- **Documentos:** PDF/imagem cifrados na mesma pasta do Jurídico (entram no backup dos arquivos); arquivar sem apagar.
+
+## 📨 Notificações extrajudiciais de cobrança
+
+1. **Clientes com contas vencidas:** lista, a partir do 💰 Financeiro, quem tem ao menos uma conta de cliente **em aberto vencida há N dias** (padrão 15), com o total vencido, a conta mais antiga e a última notificação. Exige também permissão para **ver o Financeiro**.
+2. **Gerar rascunho:** escolha o **modelo** (aba 📝 Modelos) e o **prazo para pagar** (data futura). Entram todas as contas vencidas e em aberto daquele CPF/CNPJ. Campos próprios: `{{notificado.nome}}`, `{{notificado.documento}}`, `{{notificado.endereco}}` (do CRM), `{{debito.total}}`, `{{debito.lista}}` (uma conta por linha: descrição, vencimento, valor), `{{debito.vencimento_mais_antigo}}`, `{{debito.prazo_pagamento}}`, além dos de empresa e data. O texto fica **congelado** (HTML + SHA-256) e abre para imprimir/salvar em PDF com a marca **RASCUNHO**.
+3. **Aprovar:** quem tem "Jurídico: gerenciar" lê e confirma expressamente. O sistema registra quem aprovou e **confere de novo** se as contas continuam em aberto (se alguma foi paga ou cancelada, bloqueia: cancele e gere outra).
+4. **Enviar:** só notificação **aprovada**. **E-mail pelo sistema** (servidor de e-mail configurado; o texto vai no corpo, com o código SHA-256) ou **registro manual** do envio feito por fora: Correios com AR (código de rastreio obrigatório), cartório de títulos e documentos, em mãos, WhatsApp ou e-mail enviados à mão. Se o e-mail falhar, a notificação continua aprovada, com o erro. Se estiver ligada a um processo, o envio entra na linha do tempo.
+5. **Cancelar** (rascunho ou aprovada) exige motivo. Enviada não se cancela: fica no histórico. A lista mostra, ao vivo, quanto continua em aberto no Financeiro.
+
+Nada é enviado sem aprovação humana. O texto do modelo deve ser revisado pelo advogado; nenhum modelo vem pronto e o sistema não acrescenta rol de documentos.
+
+## 🔔 Alertas diários por e-mail / WhatsApp
+
+Na aba 📊 Carteira e provisão (quem gerencia): para cada pessoa **com permissão do Jurídico**, ligar **por e-mail** (informar o e-mail) e/ou **por WhatsApp** (telefone do usuário em Ajustes › Usuários; precisa do WhatsApp conectado) e a antecedência (1 a 30 dias, padrão 7).
+
+- Entre **7h e 19h** (Cuiabá), no máximo **um resumo por dia e por canal**; só sai quando há algo.
+- Conteúdo: prazos de que a pessoa é **responsável** (vencidos e próximos), audiências dos processos em que ela é a **advogada interna** e contratos com terceiros de que é **responsável** com alerta. Só códigos (JUR-00001, CT-00001), título do prazo e datas — sem nomes de partes.
+- Quem perde a permissão do Jurídico deixa de receber. Últimos envios (enviado, vazio, falhou com o motivo) aparecem em "Últimos envios".
+- Desligado por padrão: nada sai até alguém ativar.
+
 ## Painel do gestor
 
 O cartão **Jurídico** aparece quando a empresa tem algum processo. Mostra processos ativos e suspensos, prazos vencidos, prazos em 7 dias, audiências em 7 dias e audiências sem resultado. Fica em alerta quando há prazo vencido ou audiência sem resultado. São só contadores (sem nomes nem números de processo).
@@ -112,13 +163,20 @@ O cartão **Jurídico** aparece quando a empresa tem algum processo. Mostra proc
 | `GET/POST /modelos`, `PUT /modelos/:id`, `POST /modelos/:id/arquivar` | modelos |
 | `POST /processos/:id/previa`, `/processos/:id/gerar`, `GET /gerados/:id`, `POST /gerados/:id/arquivar` | gerar documento e página para imprimir |
 | `GET /buscar?tipo=cliente|colaborador|contrato|multa|sinistro&q=` | busca para ligar (só quem gerencia) |
+| `GET /gestao/meta` | listas e contadores das abas de gestão |
+| `GET/POST /contratos-terceiros`, `GET/PUT /contratos-terceiros/:id`, `POST /:id/alteracao`, `/:id/situacao`, `/:id/documentos`; `GET /contratos-terceiros-documentos/:id/arquivo`, `POST .../arquivar` | contratos com terceiros |
+| `GET /notificacoes/candidatos?dias=`, `GET/POST /notificacoes`, `GET /notificacoes/:id`, `/:id/pagina`, `POST /:id/aprovar`, `/:id/enviar`, `/:id/cancelar` | notificações de cobrança (candidatos e gerar: também ver o Financeiro) |
+| `GET /carteira`, `GET /relatorio-diretoria?de=&ate=` | carteira com provisão sugerida e relatório |
+| `GET/POST /alertas` | alertas diários (quem gerencia) |
 
 ## O que fica de fora
 
 - Integração com tribunais (consulta de andamentos, intimações, Diário Oficial, protocolo eletrônico): não há API disponível. Hoje é tudo manual.
 - Feriados estaduais e municipais já prontos: a empresa cadastra os do seu tribunal/comarca (o sistema só traz os nacionais).
 - Anexos em Word (DOCX): só PDF e imagem.
-- Provisão contábil: o risco é só informativo; a contabilização é da missão de Contabilidade (M15).
+- Provisão contábil: o sistema sugere (CPC 25), mas não lança; a contabilização é do contador em 📒 Contabilidade.
+- **Datajud (CNJ):** a API pública existe (chave pública divulgada na wiki do CNJ, que pode trocá-la a qualquer momento; limite de 120 requisições por minuto), mas o termo de uso restringe o uso a fins "não comerciais" e o CNJ não garante a atualidade dos dados. Usar exige decisão do dono (pendência); não foi implementado.
+- Envio automático da notificação por WhatsApp e geração de PDF no servidor: a notificação sai por e-mail ou é impressa/salva em PDF pelo navegador.
 - Guarda dos dados (LGPD): processos e partes não são anonimizados (exercício de direitos em processo, LGPD art. 7º, VI). O prazo de guarda depende de P-17.
 
 ## Técnico (cálculo de prazos)

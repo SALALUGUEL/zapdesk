@@ -151,6 +151,7 @@ Referência: {{processo.codigo}} — {{processo.objeto}}.
         <label>Valor da causa (R$) <input name="claim_value" inputmode="decimal" style="width:130px" value="${money2(c.claim_cents)}" /></label>
         <label>Risco (informativo) <select name="risk">${opt(m.risks, c.risk, '—')}</select></label>
         <label>Estimativa de perda (R$) <input name="risk_value" inputmode="decimal" style="width:130px" value="${money2(c.risk_cents)}" /></label>
+        <label style="flex:1" title="Entra no histórico da classificação, com seu nome e a data">Fundamento da classificação <input name="risk_note" maxlength="1000" placeholder="ex.: jurisprudência do TJMT desfavorável; perícia contrária" /></label>
       </div>
       <div class="rep-filters">
         ${linkField('contrato', 'contract_id', 'Contrato', c.contract_id, c.contract_number)}
@@ -198,12 +199,13 @@ Referência: {{processo.codigo}} — {{processo.objeto}}.
         ${info('Tipo', esc(c.kind_label))}${info('Polo da empresa', esc(c.side_label))}${info('Empresa do grupo', esc(c.entity_name || '—'))}
         ${info('Tribunal / órgão', esc(c.court || '—'))}${info('Vara', esc(c.court_division || '—'))}${info('Comarca', esc(c.district || '—'))}${info('Distribuição', brDate(c.filed_date))}
         ${info('Advogado', `${esc(c.lawyer_label || '—')}${c.lawyer_oab ? ` <small>OAB ${esc(c.lawyer_oab)}</small>` : ''}`)}
-        ${info('Valor da causa', brl(c.claim_cents))}${info('Risco (informativo)', c.risk_label ? `${esc(c.risk_label)}${c.risk_cents != null ? ` · ${brl(c.risk_cents)}` : ''}` : '—')}
+        ${info('Valor da causa', brl(c.claim_cents))}${info('Risco (informativo)', c.risk_label ? `${esc(c.risk_label)}${c.risk_cents != null ? ` · ${brl(c.risk_cents)}` : ''}${c.risk_by_name ? `<br><small class="muted">por ${esc(c.risk_by_name)} em ${brDT(c.risk_at)}</small>` : ''}` : '—')}
         ${info('Contrato', esc(c.contract_number || '—'))}${info('Sinistro', esc(c.claim_code || '—'))}${info('Multa', esc(c.fine_ait || c.fine_plate || '—'))}
         ${c.outcome_label ? info('Resultado', `${esc(c.outcome_label)}${c.outcome_note ? `<br><small>${esc(c.outcome_note)}</small>` : ''}`) : ''}
         ${c.status_reason ? info('Motivo da situação', esc(c.status_reason)) : ''}
       </div>
       ${c.notes ? `<p><small class="muted">Observações</small><br>${esc(c.notes)}</p>` : ''}
+      ${(c.risk_history || []).length ? `<details><summary>🎯 Histórico da classificação de risco (${c.risk_history.length})</summary><table class="table com-table"><tr><th>Quando</th><th>Quem</th><th>Risco</th><th>Estimativa</th><th>Fundamento</th></tr>${c.risk_history.map((h) => `<tr><td>${brDT(h.created_at)}</td><td>${esc(h.user_name || '—')}</td><td>${esc(h.risk_label)}</td><td>${h.risk_cents != null ? brl(h.risk_cents) : '—'}</td><td><small>${esc(h.note || '—')}</small></td></tr>`).join('')}</table></details>` : ''}
       ${full ? `<p class="pt-new-actions"><button type="button" class="btn" data-jur="editar">✏️ Editar</button>
         ${c.status === 'ativo' ? '<button type="button" class="btn" data-jur-st="suspenso">⏸️ Suspender</button> <button type="button" class="btn" data-jur-st="arquivado">🗄️ Arquivar</button> <button type="button" class="btn" data-jur-st="encerrado">⏹️ Encerrar</button>' : '<button type="button" class="btn" data-jur-st="ativo">▶️ Reativar</button>'}
         ${c.status === 'suspenso' ? '<button type="button" class="btn" data-jur-st="encerrado">⏹️ Encerrar</button>' : ''}</p>` : ''}
