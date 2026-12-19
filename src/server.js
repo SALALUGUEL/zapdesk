@@ -69,6 +69,7 @@ import { logisticaRouter } from './frota/logistica.js';
 import { assistenciaRouter, setNotifier as setAssistNotifier, startAssistencia } from './frota/assistencia.js'; // 073: Assistência 24h
 import { comprasRouter } from './compras.js';
 import { suprimentosRouter } from './suprimentos.js'; // 094: inventário, divergências, reposição, mapa/pedido imprimível
+import { estoqueAvancadoRouter } from './estoque-avancado.js'; // 110: inventário cíclico ABC, lote/validade/série, etiquetas, custo por local
 import * as rh from './rh.js';
 import { rhPessoalRouter } from './rh-pessoal.js'; // 089: departamento pessoal
 import { juridicoRouter } from './juridico.js';
@@ -77,6 +78,7 @@ import { contabilRouter } from './contabilidade.js';
 import { fiscalRouter, runObligationAlerts } from './fiscal.js';
 import { retencoesRouter } from './fiscal-retencoes.js'; // 097: retenções em notas de serviços tomados
 import { lotesRouter } from './contabil-lotes.js'; // 097: lote mensal ao escritório de contabilidade
+import { contabilRetencoesRouter } from './contabil-retencoes.js'; // 110: rascunho contábil das retenções dos serviços tomados
 import { orcamentoRouter } from './orcamento.js';
 import { precificacaoRouter } from './precificacao.js';
 import { complianceRouter } from './compliance.js';
@@ -976,11 +978,13 @@ app.use('/api/assistencia', assistenciaRouter({ auth })); // Assistência 24h (F
 app.use('/api/rent', rentRouter({ auth })); // 086: SAL RENT — disponibilidade, bloqueios, prorrogação, fechamento, lista de espera
 app.use('/api/compras', comprasRouter({ auth }));
 app.use('/api/compras', suprimentosRouter({ auth })); // 094
+app.use('/api/compras', estoqueAvancadoRouter({ auth })); // 110
 app.use('/api/rh', rh.rhRouter({ auth }));
 app.use('/api/rh', rhPessoalRouter({ auth })); // 089
 app.use('/api/juridico', juridicoRouter({ auth }));
 app.use('/api/juridico', juridicoGestaoRouter({ auth })); // contratos com terceiros, notificações, carteira/provisão, alertas (096)
 app.use('/api/contabil/lotes', lotesRouter({ auth })); // 097
+app.use('/api/contabil/retencoes', contabilRetencoesRouter({ auth })); // 110
 app.use('/api/contabil', contabilRouter({ auth }));
 app.use('/api/fiscal/retencoes', retencoesRouter({ auth })); // 097
 app.use('/api/fiscal', fiscalRouter({ auth }));
@@ -1543,6 +1547,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/frota-cuidados.js"', `src="/frota-cuidados.js?v=${BUILD}"`)
   .replace('src="/compras.js"', `src="/compras.js?v=${BUILD}"`)
   .replace('src="/suprimentos.js"', `src="/suprimentos.js?v=${BUILD}"`)
+  .replace('src="/estoque-avancado.js"', `src="/estoque-avancado.js?v=${BUILD}"`)
   .replace('src="/rh.js"', `src="/rh.js?v=${BUILD}"`)
   .replace('src="/rh-pessoal.js"', `src="/rh-pessoal.js?v=${BUILD}"`)
   .replace('src="/juridico.js"', `src="/juridico.js?v=${BUILD}"`)

@@ -110,6 +110,7 @@ Guardadas por empresa em `company_settings`. Desligadas, nada muda (há teste pr
 |---|---|---|
 | `rent_tarifa_periodo` | Cotação usa a tarifa semanal/mensal do veículo (regra em `docs/REGRAS-DE-PRECIFICACAO.md`) | `precos.gerenciar` |
 | `rent_capacidade_frota` | Mapa de disponibilidade conta os carros da Frota e permite filtrar por unidade | `locacoes.gerenciar` |
+| `rent_temporada_cotacao` (110) | Cotação aplica as temporadas/feriados da Precificação (ver `docs/PRECIFICACAO.md`) | `precos.aprovar` |
 
 ## Aviso de restrição do cliente (102)
 - Quando o cliente tem restrição **ativa** no CRM (`restrictionAlert()` de `src/crm/relacionamento.js`, pelo cadastro ou pelo CPF/CNPJ), aparece um aviso com a categoria da restrição:

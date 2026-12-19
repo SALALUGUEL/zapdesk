@@ -55,6 +55,7 @@
     if (tab === 'ceAlert') renderAlerts();
     if (tab === 'ceInv') window.supplyUi?.renderCounts();
     if (tab === 'ceRep') window.supplyUi?.renderReplenish();
+    if (tab === 'ceAdv') window.stockAdvUi?.render(); // 110
   }
 
   // ======================================================== resumo
@@ -121,11 +122,18 @@
         <label title="Dias entre pedir e receber; usado na sugestão de reposição">Prazo de reposição (dias) <input name="lead_days" inputmode="numeric" style="width:70px" value="${i.lead_days ?? ''}" /></label>
       </div>
       <label>Observação <input name="notes" maxlength="1000" value="${esc(i.notes || '')}" /></label>
+      <div class="rep-filters" title="Opcional (110). Desligado, o item se movimenta como sempre.">
+        <label class="check"><input type="checkbox" name="track_lot" ${i.track_lot ? 'checked' : ''} /> controla lote</label>
+        <label class="check"><input type="checkbox" name="track_expiry" ${i.track_expiry ? 'checked' : ''} /> controla validade</label>
+        <label class="check"><input type="checkbox" name="track_serial" ${i.track_serial ? 'checked' : ''} /> controla número de série (uma por unidade)</label>
+        <label>Código de barras <input name="barcode" maxlength="48" value="${esc(i.barcode || '')}" placeholder="vazio = o código do item" /></label>
+      </div>
       <p class="pt-new-actions"><button class="btn primary">Salvar</button> <span class="muted" data-ce-msg></span></p>
     </form>`;
     $('#ceItemForm').onsubmit = async (e) => {
       e.preventDefault();
       const body = Object.fromEntries(new FormData(e.target));
+      for (const k of ['track_lot', 'track_expiry', 'track_serial']) body[k] = e.target[k].checked ? '1' : '0'; // 110
       try {
         const x = await api(i.id ? `/api/compras/itens/${i.id}` : '/api/compras/itens', { method: i.id ? 'PUT' : 'POST', body });
         toast(i.id ? 'Item salvo' : `Item ${x.code} cadastrado`); await loadMeta(); renderItem(x);
@@ -138,6 +146,9 @@
     ce.item = i;
     const m = ce.meta;
     const mv = i.can_move && !i.archived_at && m.locations.length;
+    // 110: lote/validade/série (só aparecem para item rastreado)
+    const trIn = (req) => `${i.track_lot ? `<label>Lote${req ? ' *' : ''} <input name="lot" maxlength="40" style="width:110px" ${req ? 'required' : ''} /></label>` : ''}${i.track_expiry ? `<label>Validade${req ? ' *' : ''} <input type="date" name="expiry" ${req ? 'required' : ''} /></label>` : ''}${i.track_serial ? `<label style="flex:1">Nº de série${req ? ' *' : ''} (um por unidade, separados por vírgula ou linha) <textarea name="serials" rows="2"></textarea></label>` : ''}`;
+    const trOut = () => `${i.track_lot ? '<label>Lote <input name="lot" maxlength="40" style="width:110px" list="ceLotList" placeholder="o que vence antes" /></label>' : ''}${i.track_serial ? '<label style="flex:1">Nº de série que saem <textarea name="serials" rows="2"></textarea></label>' : ''}${i.track_lot && i.can_adjust ? '<label class="check"><input type="checkbox" name="allow_expired" value="1" /> autorizar lote vencido</label>' : ''}`;
     el('ceItens').innerHTML = `
       <p><button type="button" class="link" data-ce="itens">← Voltar aos itens</button></p>
       <h3 style="margin:4px 0">📦 ${esc(i.code)} · ${esc(i.description)} ${i.archived_at ? '<span class="fr-al">arquivado</span>' : ''}${i.below_min ? ' <span class="fr-al fr-al-late">abaixo do mínimo</span>' : ''}</h3>
@@ -159,6 +170,7 @@
         <label>Data <input type="date" name="date" value="${m.today}" /></label>
         <label>Fornecedor <select name="supplier_id">${supOpts()}</select></label>
         <label>Nº da nota <input name="doc_ref" maxlength="60" style="width:110px" /></label>
+        ${trIn(true)}
         <label style="flex:1">Observação <input name="reason" maxlength="500" /></label>
         <button class="btn primary">Lançar entrada</button></form></details>
       <details class="fr-box"><summary>⬆️ Saída (consumo, uso num carro ou numa OS)</summary><form class="pt-new rep-filters" data-ce-form="saida">
@@ -168,6 +180,7 @@
         <label>Veículo <select name="vehicle_id"><option value="">—</option>${m.vehicles.map((v) => `<option value="${v.id}">${esc(v.plate)} · ${esc([v.brand, v.model].filter(Boolean).join(' '))}</option>`).join('')}</select></label>
         <label>Data <input type="date" name="date" value="${m.today}" /></label>
         <label style="flex:1">Destino / motivo <input name="reason" maxlength="500" placeholder="ex.: limpeza da loja" /></label>
+        ${trOut()}
         ${i.can_adjust ? '<label class="check"><input type="checkbox" name="allow_negative" value="1" /> autorizar saldo negativo</label><label>Motivo do negativo <input name="negative_reason" maxlength="300" /></label>' : ''}
         <button class="btn primary">Lançar saída</button></form>
         <p class="muted small-note">Peça usada num carro (ou numa OS, que já diz o carro) entra na 📈 Rentabilidade do carro pelo custo médio. A conta da compra não conta de novo.</p></details>
@@ -175,6 +188,7 @@
         <label>De <select name="from_location_id">${locOpts(i.location_id)}</select></label>
         <label>Para <select name="to_location_id">${locOpts('')}</select></label>
         <label>Quantidade * <input name="qty" inputmode="decimal" style="width:80px" required /></label>
+        ${trOut()}
         <label>Data <input type="date" name="date" value="${m.today}" /></label>
         <label style="flex:1">Observação <input name="reason" maxlength="500" /></label>
         <button class="btn primary">Transferir</button></form></details>` : ''}` : ''}
@@ -184,9 +198,13 @@
         ${i.avg_cost_cents ? '' : '<label>Custo unitário da sobra (R$) <input name="unit_cost" inputmode="decimal" style="width:100px" /></label>'}
         <label>Data <input type="date" name="date" value="${m.today}" /></label>
         <label style="flex:1">Motivo * <input name="reason" maxlength="300" required placeholder="ex.: inventário de dezembro, avaria, perda" /></label>
+        ${trIn(false)}
         <button class="btn primary">Ajustar</button></form></details>` : ''}
+      <div class="row wrap" style="gap:6px;margin:6px 0"><a class="btn" href="/api/compras/etiquetas?ids=${i.id}" target="_blank" rel="noopener">🏷️ Etiqueta (código de barras)</a> <a class="btn" href="/api/compras/etiquetas?ids=${i.id}&tipo=qr" target="_blank" rel="noopener">🔳 Etiqueta QR</a></div>
+      <div id="ceAdvItem"></div>
       <h4 class="dash-h">Movimentações recentes</h4>
       ${movTable(i.movements, { item: false, giveBack: i.can_move })}`;
+    window.stockAdvUi?.itemBox(i, $('#ceAdvItem')); // 110: lotes, séries e custo por local
   }
 
   function movTable(list, { item = true, giveBack = false } = {}) {
@@ -195,7 +213,7 @@
       ${list.map((x) => `<tr><td>${brDate(x.date)}</td>${item ? `<td><a href="#" data-ce-item-link="${x.item_id}">${esc(x.code)}</a> <small class="muted">${esc(x.description)}</small></td>` : ''}
         <td>${esc(x.kind_label)}</td><td>${esc(x.location_name)}</td><td>${x.qty > 0 ? '+' : ''}${qt(x.qty)} ${esc(x.unit)}</td><td>${brl(Math.abs(x.total_cents))}<br><small class="muted">${brl(x.unit_cost_cents)}/${esc(x.unit)}</small></td>
         <td>${qt(x.balance_after_milli / 1000)}${x.negative_ok_by ? `<br><span class="fr-al fr-al-late">negativo autorizado por ${esc(x.negative_ok_name || '?')}: ${esc(x.negative_reason || '')}</span>` : ''}</td>
-        <td><small>${[x.wo_code ? `🔧 ${esc(x.wo_code)}` : '', x.plate ? `🚗 ${esc(x.plate)}` : '', x.po_code ? `🛒 ${esc(x.po_code)}` : '', x.doc_ref ? `NF ${esc(x.doc_ref)}` : '', x.supplier_name ? esc(x.supplier_name) : '', esc(x.reason || '')].filter(Boolean).join(' · ')}${x.kind === 'saida' && x.returned_milli ? `<br>devolvido ${qt(x.returned_milli / 1000)}` : ''}</small></td>
+        <td><small>${[x.wo_code ? `🔧 ${esc(x.wo_code)}` : '', x.plate ? `🚗 ${esc(x.plate)}` : '', x.po_code ? `🛒 ${esc(x.po_code)}` : '', x.doc_ref ? `NF ${esc(x.doc_ref)}` : '', x.supplier_name ? esc(x.supplier_name) : '', x.lot ? `🏷️ lote ${esc(x.lot)}${x.expiry ? ` (val. ${brDate(x.expiry)})` : ''}` : '', esc(x.reason || '')].filter(Boolean).join(' · ')}${x.kind === 'saida' && x.returned_milli ? `<br>devolvido ${qt(x.returned_milli / 1000)}` : ''}</small></td>
         <td><small>${esc(x.user_name || '')}</small></td>
         ${giveBack ? `<td>${x.kind === 'saida' && -x.qty_milli > x.returned_milli ? `<button type="button" class="btn small" data-ce-devolver="${x.id}" data-left="${(-x.qty_milli - x.returned_milli) / 1000}">↩️ Devolver</button>` : ''}</td>` : ''}</tr>`).join('')}</table></div>`;
   }
@@ -455,7 +473,9 @@
     if (dv) {
       const qty = prompt(`Quantidade devolvida ao estoque (máximo ${qt(dv.dataset.left)}):`, qt(dv.dataset.left)); if (!qty) return;
       const reason = prompt('Motivo da devolução (ex.: peça não usada, lançada errado):'); if (!reason) return;
-      return (async () => { try { await api('/api/compras/movimentos/devolucao', { method: 'POST', body: { movement_id: dv.dataset.ceDevolver, qty, reason } }); toast('Devolvido ao estoque'); await loadMeta(); if (ce.item && !$('#ceItens').classList.contains('hidden')) openItem(ce.item.id); else loadMovs(); } catch (err) { fail(err); } })();
+      const serials = ce.item?.track_serial && !$('#ceItens').classList.contains('hidden') ? prompt('Números de série que voltam (separados por vírgula; vazio se a saída não levou série):', '') : undefined; // 110
+      if (serials === null) return;
+      return (async () => { try { await api('/api/compras/movimentos/devolucao', { method: 'POST', body: { movement_id: dv.dataset.ceDevolver, qty, reason, ...(serials ? { serials } : {}) } }); toast('Devolvido ao estoque'); await loadMeta(); if (ce.item && !$('#ceItens').classList.contains('hidden')) openItem(ce.item.id); else loadMovs(); } catch (err) { fail(err); } })();
     }
     const lc = t.closest('[data-ce-loc]');
     if (lc) return (async () => { try { await api(`/api/compras/locais/${lc.dataset.ceLoc}/${lc.dataset.on === '1' ? 'desativar' : 'reativar'}`, { method: 'POST' }); await loadMeta(); renderLocations(); } catch (err) { fail(err); } })();

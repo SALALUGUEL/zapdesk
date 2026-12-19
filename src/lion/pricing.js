@@ -62,6 +62,10 @@ const int = (v) => (Number.isInteger(v) ? v : NaN);
  * @param {object} [p.periodRates]        OPCIONAL (migração 102, SAL RENT; desligado por padrão): { weeklyCents, monthlyCents }
  *                                        do veículo. Só vem preenchido quando a empresa liga a tarifa semanal/mensal
  *                                        (src/rent/tarifas.js). Sem ele, o cálculo é exatamente o de sempre.
+ * @param {object} [p.season]             OPCIONAL (migração 110; desligado por padrão): { dayPcts: [% de cada diária], hits }
+ *                                        das temporadas/feriados da Precificação. Só vem quando a empresa liga a opção
+ *                                        rent_temporada_cotacao (src/rent/config.js) E alguma diária cai numa temporada.
+ *                                        Sem ele (ou tudo zero), o cálculo e o resultado são exatamente os de sempre.
  */
 export function calculateQuote(p) {
   const days = Number(p.days);
@@ -83,7 +87,9 @@ export function calculateQuote(p) {
   }
 
   const period = periodTier(p.periodRates, days);                  // null = regra de sempre (diária × dias)
-  const rentalCents = period?.cents ?? daily * days;
+  const rentalBase = period?.cents ?? daily * days;
+  const season = seasonAdjustment(p.season, rentalBase, days);     // null = sem temporada (regra de sempre)
+  const rentalCents = rentalBase + (season?.cents || 0);
   const kmCents = kmPerDayCents * days;
   const discountPct = progressiveDiscountPct(days, p.maxDiscountPct ?? MAX_DISCOUNT_PCT);
   // ÚNICA base do desconto. Com tarifa semanal/mensal (opção da empresa), a locação já tem preço próprio
@@ -120,7 +126,10 @@ export function calculateQuote(p) {
       referencePackage: pkgKey === 'livre' ? '1000' : null,
       extraKmCents: int(p.extraKmCents) >= 0 ? p.extraKmCents : null,
     },
-    rental: period ? { dailyCents: daily, cents: rentalCents, tier: period.tier, periodRates: period.rates } : { dailyCents: daily, cents: rentalCents },
+    rental: {
+      ...(period ? { dailyCents: daily, cents: rentalCents, tier: period.tier, periodRates: period.rates } : { dailyCents: daily, cents: rentalCents }),
+      ...(season ? { baseCents: rentalBase, season } : {}), // 110: só existe com temporada aplicada
+    },
     discount: { pct: discountPct, baseCents: discountBase, cents: discountCents },
     subtotalCents: rentalCents + kmCents - discountCents,   // locação + km já com desconto
     protection,
@@ -146,6 +155,38 @@ export function periodTier(rates, days) {
   if (m && days >= 30) return { ...out, tier: 'mensal', cents: roundHalfUp((m * days) / 30) };
   if (w && days >= 7) return { ...out, tier: 'semanal', cents: roundHalfUp((w * days) / 7) };
   return { ...out, tier: 'diaria', cents: null };
+}
+
+/**
+ * Temporadas/feriados da Precificação na cotação (migração 110 — OPÇÃO desligada por padrão, ver docs/PRECIFICACAO.md):
+ * cada diária recebe o ajuste % das temporadas em que cai (somado, como na Precificação); a locação (diária × dias ou
+ * a tarifa de período) é ajustada pela MÉDIA desses percentuais: ajuste = locação × Σ% ÷ (100 × diárias), arredondado,
+ * nunca deixando a locação negativa. Sem season, sem dayPcts ou com soma zero → null (nada muda).
+ */
+export function seasonAdjustment(season, rentalCents, days) {
+  if (!season || !Array.isArray(season.dayPcts)) return null;
+  const pcts = season.dayPcts.slice(0, days).map((x) => Number(x) || 0);
+  const sum = Math.round(pcts.reduce((s, x) => s + x, 0) * 100) / 100;
+  if (!sum) return null;
+  const cents = Math.max(-rentalCents, Math.round((rentalCents * sum) / (100 * days)));
+  return { dayPcts: pcts, avgPct: Math.round((sum / days) * 100) / 100, cents, hits: Array.isArray(season.hits) ? season.hits : [] };
+}
+
+/** A data (AAAA-MM-DD) cai na temporada? Igual a seasonHits da Precificação (src/precificacao.js; teste confere). */
+export function seasonHitsDay(s, iso) {
+  if (!s.recurring) return iso >= s.start_date && iso <= s.end_date;
+  const md = iso.slice(5), a = s.start_date.slice(5), b = s.end_date.slice(5);
+  return a <= b ? md >= a && md <= b : md >= a || md <= b;
+}
+/** % de cada data (soma das temporadas ativas da categoria ou de todas) e as temporadas que bateram. */
+export function seasonDayPcts(seasons, dates, categoryId) {
+  const valid = (seasons || []).filter((s) => (s.active === undefined || s.active) && (s.category_id == null || Number(s.category_id) === Number(categoryId)));
+  const hits = new Map();
+  const dayPcts = dates.map((iso) => valid.filter((s) => seasonHitsDay(s, iso)).reduce((sum, s) => {
+    const h = hits.get(s.id) || { id: s.id, name: s.name, pct: Number(s.pct) || 0, days: 0 }; h.days += 1; hits.set(s.id, h);
+    return sum + (Number(s.pct) || 0);
+  }, 0));
+  return { dayPcts, hits: [...hits.values()] };
 }
 
 export const brl = (cents) => (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });

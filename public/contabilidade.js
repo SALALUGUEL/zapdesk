@@ -138,8 +138,42 @@
       <div id="ctbGenOut"></div>
       <h3>🔁 De-para (de onde vem → qual conta)</h3>
       <p class="muted">Cada origem precisa de uma conta. Sem regra, o item fica pendente (não é gerado). O plano sugerido preenche as regras vazias; ajuste com o contador.</p>
-      <div id="ctbMap"></div>`;
+      <div id="ctbMap"></div>
+      <h3>🧾 Retenções dos serviços tomados (Fiscal › Retenções)</h3>
+      <div id="ctbRet"></div>`;
     loadMap();
+    renderRet(); // 110
+  }
+
+  // ======================================================== RETENÇÕES DOS SERVIÇOS TOMADOS (110)
+  async function renderRet(period) {
+    const box = el('ctbRet'); if (!box) return;
+    const per = period || cx.meta.today.slice(0, 7);
+    let c; let pv;
+    try { [c, pv] = await Promise.all([api('/api/contabil/retencoes/contas'), api(`/api/contabil/retencoes/previa?period=${per}`)]); }
+    catch (err) { box.innerHTML = `<p class="muted">${esc(err.message)}</p>`; return; }
+    const can = c.can_post;
+    const modeSel = (p) => `<select data-ctr-mode="${p.note_id}"><option value="">— como o pagamento foi lançado? —</option>${Object.entries(pv.modes).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>`;
+    const rowsOf = (list, extra) => list.map((p) => `<tr><td>${brDate(p.date)}</td><td>NFS ${esc(p.number)} · ${esc(p.supplier_name)}<br><small class="muted">${esc(p.entity_name)}</small></td><td>${brl(p.gross_cents)}</td><td>${brl(p.withheld_cents)}</td><td>${extra(p)}</td></tr>`).join('');
+    box.innerHTML = `<p class="muted small-note">${esc(pv.aviso)}</p>
+      <div class="rep-filters"><label>Mês <input type="month" id="ctrPer" value="${per}" /></label>
+        ${can ? '<button type="button" class="btn primary" id="ctrGen">⚙️ Gerar rascunhos das retenções</button>' : ''}</div>
+      ${pv.proposals.length ? `<h4>A gerar (${pv.proposals.length})</h4><div class="table-wrap"><table class="table com-table"><tr><th>Emissão</th><th>Nota</th><th>Bruto</th><th>Retido</th><th>Partidas</th></tr>${rowsOf(pv.proposals, (p) => `<small>${esc(pv.modes[p.mode])}${p.auto_mode ? '' : ' (escolhido)'}<br>${p.lines.map((l) => `${l.debit_cents ? 'D' : 'C'} ${esc(l.account_code || '')} ${esc(l.account_name || '')} ${brl(l.debit_cents || l.credit_cents)}`).join('<br>')}</small>`)}</table></div>` : ''}
+      ${pv.pending.length ? `<h4>⏸️ Pendentes (${pv.pending.length})</h4><div class="table-wrap"><table class="table com-table"><tr><th>Emissão</th><th>Nota</th><th>Bruto</th><th>Retido</th><th>Motivo</th></tr>${rowsOf(pv.pending, (p) => `${esc(p.reason)}${can && /modo/.test(p.reason) ? `<br>${modeSel(p)}` : ''}`)}</table></div>` : ''}
+      ${pv.generated.length ? `<h4>✅ Já geradas (${pv.generated.length})</h4><div class="table-wrap"><table class="table com-table"><tr><th>Emissão</th><th>Nota</th><th>Bruto</th><th>Retido</th><th>Lançamento</th></tr>${rowsOf(pv.generated, (p) => `<button type="button" class="link" data-ctb-entry-open="${p.entry_id}">${esc(p.entry_code)}</button> ${esc(p.entry_status)}`)}</table></div>` : ''}
+      ${pv.divergences.length ? `<h4>⚠️ Divergências (${pv.divergences.length})</h4><div class="table-wrap"><table class="table com-table"><tr><th>Emissão</th><th>Nota</th><th>Bruto</th><th>Retido</th><th>O que fazer</th></tr>${rowsOf(pv.divergences, (p) => `${esc(p.reason)} · <button type="button" class="link" data-ctb-entry-open="${p.entry_id}">${esc(p.entry_code)}</button>: ${esc(p.action)}`)}</table></div>` : ''}
+      ${!pv.proposals.length && !pv.pending.length && !pv.generated.length && !pv.divergences.length ? '<p class="muted">Nenhuma nota com retenção neste mês.</p>' : ''}
+      <details class="fr-box"><summary>Contas das retenções</summary><div class="table-wrap"><table class="table com-table">
+        <tr><td>Fornecedores a pagar (vem do de-para "fornecedores")</td><td>${esc(c.fornecedores?.account_label || 'sem regra no de-para')}</td></tr>
+        ${c.list.map((r) => `<tr><td>${esc(r.label)}</td><td>${can ? `<select data-ctr-acc="${esc(r.key)}">${accOpts(r.account_id, 'sem conta')}</select>` : esc(r.account_label || 'sem conta')}</td></tr>`).join('')}</table></div></details>`;
+    $('#ctrPer').onchange = (e) => renderRet(e.target.value);
+    $$('[data-ctr-acc]', box).forEach((s) => { s.onchange = async () => { try { await api('/api/contabil/retencoes/contas', { method: 'PUT', body: { key: s.dataset.ctrAcc, account_id: s.value } }); toast('Conta salva'); renderRet(per); } catch (err) { fail(err); renderRet(per); } }; });
+    const g = $('#ctrGen');
+    if (g) g.onclick = async () => {
+      const modes = Object.fromEntries($$('[data-ctr-mode]', box).filter((x) => x.value).map((x) => [x.dataset.ctrMode, x.value]));
+      if (!confirm('Gerar os RASCUNHOS das retenções deste mês? Nada é lançado: revise e lance na aba 📝 Lançamentos.')) return;
+      try { const r = await api('/api/contabil/retencoes/gerar', { method: 'POST', body: { period: per, modes } }); toast(`${r.created} rascunho(s) criado(s)`); refreshBadge(); renderRet(per); } catch (err) { fail(err); }
+    };
   }
   async function loadMap() {
     try {

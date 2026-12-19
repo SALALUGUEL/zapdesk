@@ -145,6 +145,21 @@ Cada linha liga uma origem a uma conta analítica. Sem regra, o item fica penden
 - **Contas bancárias:** uma conta contábil para cada conta do caixa.
 - **Categorias do caixa.**
 
+
+## 🧾 Retenções dos serviços tomados (migração 110)
+Fica em **📒 Contabilidade › Gerar**. Para cada nota de serviço tomado com retenção (Fiscal, `src/fiscal-retencoes.js`) do mês, monta um lançamento em **rascunho**. Uma pessoa confere e lança, como nos outros rascunhos. Arquivo: `src/contabil-retencoes.js`.
+
+- **Contas:** a empresa escolhe uma conta de **passivo** para cada tributo (`ret:ISS`, `ret:IRRF`, `ret:INSS`, `ret:PIS`, `ret:COFINS`, `ret:CSLL`) e, para o modo "complementa", a conta de **despesa/custo** dos serviços. Nada vem preenchido: a escolha é com o contador (P-18).
+- **Sem contar duas vezes:**
+  - **Reclassifica** (padrão quando a conta a pagar do Financeiro tem o valor **bruto**): o lançamento de Financeiro já lançou despesa e fornecedor pelo bruto. O rascunho só faz **D Fornecedores / C Tributo retido**, e o fornecedor fica com o líquido.
+  - **Complementa** (quando a conta a pagar tem o valor **líquido**): o Financeiro lançou só o líquido. O rascunho faz **D Despesa de serviços / C Tributo retido**, e a despesa fica pelo bruto.
+  - Quando não dá para saber o modo (nota sem conta a pagar ligada, ou valor diferente), a nota fica **pendente** e a pessoa escolhe o modo.
+- **Uma vez por nota:** gerar de novo não duplica. Se o rascunho for descartado ou o lançamento estornado, a nota volta a ficar disponível.
+- **Pendências:** falta a conta, o mês está fechado, ou a soma não bate. **Divergência:** a nota foi cancelada no Fiscal, mas o lançamento continua valendo. A tela diz o que fazer, e nada é estornado sozinho.
+- ⚠️ **Pagamento da guia:** para o tributo retido sair do passivo, a categoria do Financeiro usada para pagar a guia (DAM/DARF/GPS) precisa estar mapeada para a **mesma conta de passivo**.
+- Permissões: ver a prévia = `contabil.ver` **e** `fiscal.ver`; mudar as contas e gerar = `contabil.lancar` (mais `fiscal.ver`). O Lion não acessa.
+- Rotas: `GET/PUT /api/contabil/retencoes/contas`, `GET /api/contabil/retencoes/previa?periodo=AAAA-MM`, `POST /api/contabil/retencoes/gerar`.
+
 ## Fechamento do mês
 
 - O fechamento é feito **por CNPJ e por mês** (AAAA-MM), por quem tem `contabil.fechar`.
@@ -291,7 +306,7 @@ Lote mensal (`/api/contabil/lotes`): `GET /meta`, `PUT /escritorio`, `GET /confe
 - **Depreciação, provisões e encerramento do resultado** são gerados como rascunho (seção acima), mas os **números** (vida útil, residual, percentuais, dias, contas) são os informados pela empresa e precisam ser conferidos com o contador (P-18). Não há regra fiscal embutida.
 - **Veículos vendidos:** depreciação até a venda e baixa (custo/ganho/perda) são geradas como rascunho; a depreciação de meses anteriores ao sistema precisa estar lançada (com o contador) para a baixa bater.
 - **DRE e balancete por unidade (filial):** ainda não — os lançamentos guardam o CNPJ, não a unidade. Por CNPJ funciona.
-- **Retenções de serviços tomados** (Fiscal) não geram lançamento contábil automático: saem no lote (CSV) para o escritório.
+- **Retenções de serviços tomados:** geram lançamento em **rascunho** (seção "🧾 Retenções dos serviços tomados"); a conta de cada tributo é escolhida pela empresa (com o contador, P-18).
 - **Folha para provisões:** informada na geração; não vem do RH.
 - **Apuração de impostos** (IRPJ/CSLL, PIS/COFINS etc.) não é lançada automaticamente: lançamento manual (o Fiscal só estima).
 - **Consolidado do grupo** é uma soma simples, sem eliminar operações entre as empresas.

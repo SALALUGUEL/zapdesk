@@ -41,10 +41,13 @@ registerCustomerAlert('crm_restricao', (companyId, { customerId, doc }) => restr
 export const OPTIONS = {
   rent_tarifa_periodo: { label: 'Usar a tarifa semanal/mensal do veículo na cotação (7+ diárias: semanal ÷ 7; 30+: mensal ÷ 30; a locação sai do desconto progressivo)', perm: 'precos.gerenciar' },
   rent_capacidade_frota: { label: 'Mapa de disponibilidade pela Frota (carros ativos com unidade) e filtro por unidade', perm: 'locacoes.gerenciar' },
+  // 110: temporadas/feriados da Precificação aplicados na cotação (src/lion/pricing.js seasonAdjustment; src/lion/catalog.js)
+  rent_temporada_cotacao: { label: 'Aplicar as temporadas/feriados da Precificação na cotação (cada diária que cai numa temporada recebe o ajuste % cadastrado; a locação muda pela média)', perm: 'precos.aprovar' },
 };
 const on = (companyId, key) => companySetting(companyId, key, '0') === '1';
 export const tarifaPeriodoOn = (companyId) => on(companyId, 'rent_tarifa_periodo');
 export const capacidadeFrotaOn = (companyId) => on(companyId, 'rent_capacidade_frota');
+export const temporadaCotacaoOn = (companyId) => on(companyId, 'rent_temporada_cotacao'); // 110
 
 export function getOptions(companyId) {
   return Object.fromEntries(Object.entries(OPTIONS).map(([k, o]) => [k, { on: on(companyId, k), label: o.label, perm: o.perm }]));
