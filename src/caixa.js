@@ -108,6 +108,10 @@ migration('046_caixa', (d) => {
 export const ACCOUNT_TYPES = { conta_corrente: 'Conta corrente', poupanca: 'Poupança', caixa: 'Caixa (dinheiro)', aplicacao: 'Aplicação', cartao: 'Cartão' };
 export const CATEGORY_KINDS = { receita: 'Receita', despesa: 'Despesa' };
 export const MOVEMENT_KINDS = { manual: 'Lançamento', transferencia: 'Transferência', baixa: 'Baixa de cobrança/pagamento', conciliacao: 'Do extrato', estorno: 'Estorno' };
+// 103 (src/fin-despesas.js): adiantamentos e reembolsos da equipe
+Object.assign(MOVEMENT_KINDS, { adiantamento: 'Adiantamento à equipe', reembolso: 'Reembolso à equipe', devolucao_adiantamento: 'Devolução de adiantamento' });
+/** 103: chamados dentro da transação da baixa com conta (payEntry): (cid, user, entry, movementId, paidCents). Ex.: rateio da fatura do cartão. */
+export const afterPayHooks = [];
 export const LINE_STATUS = { pendente: 'Pendente', conciliado: 'Conciliado', ignorado: 'Ignorado' };
 export const MATCH_DAYS = 3;
 export const HORIZONS = [30, 60, 90, 180];
@@ -264,7 +268,7 @@ function categoryId(cid, v) {
 }
 
 // ---------- contas ----------
-function accountRow(cid, id, scope = null) {
+export function accountRow(cid, id, scope = null) {
   const a = db.prepare('SELECT * FROM fin_accounts WHERE id = ? AND company_id = ?').get(Number(id), cid);
   if (!a || !unitInScope(scope, a.unit_id)) throw notFound('Conta não encontrada');
   return a;
@@ -353,7 +357,7 @@ function movementView(m) {
   };
 }
 /** Insere uma movimentação (chamar já com permissão checada; dentro de transação quando fizer parte de algo maior). */
-function insertMovement(cid, u, { account, date, amount_cents, description, category_id = null, cost_center = null, kind = 'manual', fin_entry_id = null, transfer_group = null, reversal_of = null, reconciled = 0, statement_line_id = null }) {
+export function insertMovement(cid, u, { account, date, amount_cents, description, category_id = null, cost_center = null, kind = 'manual', fin_entry_id = null, transfer_group = null, reversal_of = null, reconciled = 0, statement_line_id = null }) {
   if (!account.active && kind !== 'estorno') throw fail('CONTA_INATIVA', `A conta "${account.name}" está inativa`);
   if (!Number.isInteger(amount_cents) || amount_cents === 0) throw fail('VALOR_INVALIDO', 'Informe o valor');
   return Number(db.prepare(`INSERT INTO fin_movements (company_id, account_id, date, amount_cents, description, category_id, cost_center, kind, fin_entry_id, transfer_group, reversal_of, reconciled, statement_line_id, created_by, created_at)
@@ -495,6 +499,7 @@ export function payEntry(cid, actor, entryId, b = {}) {
       const desc = `${e.audience === 'cliente' ? 'Recebimento' : 'Pagamento'}: ${e.description}${e.name ? ` · ${e.name}` : ''}`.slice(0, 200);
       movementId = insertMovement(cid, u, { account, date: paidAt, amount_cents: e.audience === 'cliente' ? paid : -paid, description: desc, category_id: category, cost_center: txt(b.cost_center, 80) || (e.plate || null), kind: b._kind || 'baixa', fin_entry_id: e.id, reconciled: b._line ? 1 : 0, statement_line_id: b._line || null });
       audit(cid, who(u), 'caixa.baixa_com_conta', 'fin_entry', e.id, { account_id: account.id, movement_id: movementId, valor_cents: paid, data: paidAt });
+      for (const h of afterPayHooks) h(cid, u, e, movementId, paid); // 103
     }
   })();
   return { entry: getEntry(cid, e.id), movement: movementId ? movementView(movementRow(cid, movementId)) : null };
@@ -738,7 +743,7 @@ export function undoLine(cid, actor, lineId) {
 }
 
 // ---------- fluxo de caixa projetado ----------
-function scopeAccounts(cid, f) {
+export function scopeAccounts(cid, f) {
   let list = db.prepare('SELECT * FROM fin_accounts WHERE company_id = ? AND active = 1').all(cid);
   if (f.scope) list = list.filter((a) => unitInScope(f.scope, a.unit_id));
   if (f.account_id) { const a = accountRow(cid, f.account_id, f.scope || null); list = [a]; }
@@ -746,7 +751,7 @@ function scopeAccounts(cid, f) {
   return list;
 }
 /** Cobranças/pagamentos em aberto no escopo. Com CNPJ escolhido: os da fatura daquele CNPJ e (sem_cnpj) os sem fatura. */
-function scopeEntries(cid, f) {
+export function scopeEntries(cid, f) {
   let all = db.prepare("SELECT id, audience, description, name, amount_cents, due_date FROM fin_entries WHERE company_id = ? AND status = 'aberto'").all(cid);
   if (f.scope) { // restrito: só as cobranças/pagamentos das suas unidades (072)
     const ok = new Set(db.prepare("SELECT * FROM fin_entries WHERE company_id = ? AND status = 'aberto'").all(cid).filter((e) => entryInScope(cid, f.scope, e)).map((e) => e.id));
@@ -760,7 +765,7 @@ function scopeEntries(cid, f) {
   return all.filter((e) => (ent.has(e.id) ? ent.get(e.id) === eid : f.sem_cnpj !== false));
 }
 
-function bucketsFor(start, end, gran) {
+export function bucketsFor(start, end, gran) {
   const out = [];
   let d = start;
   while (d <= end) {

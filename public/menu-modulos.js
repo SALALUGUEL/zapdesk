@@ -11,7 +11,7 @@
     { id: 'atendimento', icone: '💬', nome: 'Atendimento', desc: 'Conversas, solicitações do site e e-mail', itens: ['#btnTeam', '#btnNew', '#btnPortal', '#btnEmail'] },
     { id: 'comercial', icone: '🦁', nome: 'Comercial', desc: 'Cotações, reservas, contratos e clientes', itens: ['#btnCom', '#btnCrm', '#btnMkt', '#btnBroadcast', '#btnLic'] },
     { id: 'operacao', icone: '🚗', nome: 'Operação', desc: 'Frota, estoque e patrimônio', itens: ['#btnFrota', '#btnCompras', '#btnPat'] },
-    { id: 'financeiro', icone: '💰', nome: 'Financeiro', desc: 'Contas, faturas, contabilidade e fiscal', itens: ['#btnFin', '#btnFat', '#btnCtb', '#btnFis', '#btnOrc'] },
+    { id: 'financeiro', icone: '💰', nome: 'Financeiro', desc: 'Contas, faturas, contabilidade e fiscal', itens: ['#btnFin', '#btnFat', '#btnDesp', '#btnCtb', '#btnFis', '#btnOrc'] },
     { id: 'pessoas', icone: '👥', nome: 'Pessoas', desc: 'RH, treinamento e tarefas', itens: ['#btnRh', '#btnQual', '#btnTask'] },
     { id: 'gestao', icone: '🏛️', nome: 'Gestão', desc: 'Diretoria, aprovações, jurídico e controles', itens: ['#btnDir', '#btnAlc', '#btnGov', '#btnJur', '#btnCmp', '#btnInt', '#btnLicenciados', '#btnGed'] },
   ];

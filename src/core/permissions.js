@@ -92,6 +92,7 @@ export const PERMISSIONS = {
   'seguranca.ver': 'Segurança (093): ver a auditoria da empresa (com filtros e exportação), a matriz de quem tem acesso a quê, os perfis de permissão, as sessões abertas da equipe e quem está bloqueado por tentativas',
   'lgpd.atender': 'LGPD (093): registrar e atender pedidos do titular (acesso, correção, eliminação/anonimização…) com prazo, conferência de identidade e resposta; anonimizar continua só com o administrador',
   'locacoes.gerenciar': 'Locações: BLOQUEAR e desbloquear vagas do calendário por categoria (manutenção programada, evento, carro separado); o bloqueio tira a vaga da aprovação de reservas',
+  'financeiro.aprovar_despesas': 'Financeiro: APROVAR adiantamentos, reembolsos e prestações de contas da equipe (pela alçada; ninguém aprova o próprio)',
   'locacoes.fechar': 'Locações: conferir e FECHAR a locação na devolução (atraso, devolução antecipada, km excedente, combustível, avarias, lavagem) e lançar a conta a receber em aberto no Financeiro; cancelar fechamento',
   'governanca.ver': 'Governança: ver reuniões e atas, todo o plano de ação 5W2H, o calendário de obrigações societárias e os indicadores de SLA das aprovações',
   'governanca.gerenciar': 'Governança: registrar reuniões, escrever e APROVAR atas, criar deliberações/ações 5W2H, cadastrar obrigações societárias e definir o SLA das aprovações',
@@ -110,6 +111,7 @@ HUMAN_ONLY.add('webhooks.gerenciar'); // 100_webhooks_saida
 HUMAN_ONLY.add('marketing.desconto.aprovar'); // 098 (Marketing: aprovar desconto de cupom e benefício de indicação)
 HUMAN_ONLY.add('governanca.ver'); HUMAN_ONLY.add('governanca.gerenciar'); HUMAN_ONLY.add('governanca.etica'); // 099_governanca (SAL GOVERNANCE)
 HUMAN_ONLY.add('rh.escalas'); // 104 (SAL PEOPLE rodada 2: escalas de trabalho)
+HUMAN_ONLY.add('financeiro.aprovar_despesas'); // 103: despesas da equipe (src/fin-despesas.js)
 
 /** Permissões que todo atendente tem. */
 const AGENT_DEFAULT = ['reservas.ver', 'reservas.criar', 'crm.ver', 'crm.editar', 'docs.ver', 'contratos.ver', 'solicitacoes.ver', 'solicitacoes.atender', 'frota.ver'];

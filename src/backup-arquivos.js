@@ -33,6 +33,7 @@ export const FOLDERS = [
   { dir: 'vistorias', label: 'Fotos das vistorias', cifrado: true },
   { dir: 'licitacoes', label: 'Certidões e arquivos das licitações', cifrado: true },
   { dir: 'financeiro', label: 'Boletos, notas e recibos do financeiro', cifrado: true },
+  { dir: 'despesas', label: 'Comprovantes de reembolsos, prestações de contas e cartões corporativos (103)', cifrado: true },
   { dir: 'tarefas', label: 'Anexos das tarefas da equipe', cifrado: true },
   { dir: 'empresas', label: 'Documentos societários e licenças das empresas do grupo', cifrado: true },
   { dir: 'faturamento', label: 'Notas fiscais (PDF/XML) registradas no faturamento', cifrado: true },
