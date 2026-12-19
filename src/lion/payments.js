@@ -257,9 +257,18 @@ function applyPaymentEvent(providerName, p, ev) {
     result = 'reembolsado';
   }
   audit(p.company_id, { type: 'gateway', id: providerName }, `pagamento.webhook_${result}`, 'payment', p.id, { event: String(ev.eventId || '').slice(0, 80) });
+  if (financeiroHook && FIN_RESULTADOS.includes(result)) financeiroHook({ providerName, payment: p, request: r, result, ev }); // 119: lançamento no Financeiro
   if (aviso) setImmediate(() => alertFinance(p.company_id, aviso.title, aviso.body));
   return result;
 }
+
+/**
+ * 119: lançamento do pagamento online no Financeiro (src/fin-reserva-online.js). Chamado DENTRO da transação do
+ * webhook, só quando o evento mudou a cobrança (confirmado, pago a conciliar ou reembolsado). O gancho nunca lança.
+ */
+const FIN_RESULTADOS = ['confirmado', 'pago_a_conciliar', 'reembolsado'];
+let financeiroHook = null;
+export function setFinanceiroHook(fn) { financeiroHook = typeof fn === 'function' ? fn : null; }
 
 /**
  * 114: webhooks de saída — `reserva.cancelada` também quando o ESTORNO do gateway cancela a reserva confirmada.
@@ -289,7 +298,7 @@ export function confirmarPeloGateway(companyId, provider, ev) {
   if (!status) return `reserva_${ev.acao || 'ignorado'}`; // vencida: Pix/cartão ainda podem ser pagos; nada muda
   sweepExpired(); // validade vencida vale antes de decidir: pagamento que chega depois vai para conciliação
   const atual = db.prepare('SELECT * FROM payments WHERE id = ?').get(p.id);
-  return `reserva_${applyPaymentEvent(provider, atual, { eventId: ev.eventoId, status, amountCents: ev.valorCents })}`;
+  return `reserva_${applyPaymentEvent(provider, atual, { eventId: ev.eventoId, status, amountCents: ev.valorCents, forma: ev.forma || null, pagoEm: ev.pagoEm || null })}`;
 }
 setReservaHandler(confirmarPeloGateway);
 

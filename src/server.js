@@ -109,6 +109,7 @@ import { rentRouter } from './rent/routes.js'; // 086: SAL RENT (Comercial › �
 import { webhooksRouter, startWebhooks } from './webhooks-saida.js'; // 100: webhooks de saída
 import * as atd from './atendimento-avancado.js'; // 100: SLA, distribuição, motivos e relatório do atendimento
 import * as atdc from './atendimento-canais.js'; // 112: horário por canal e etiquetas por equipe
+import * as atdp from './atendimento-pesquisa-canal.js'; // 119: pesquisa de satisfação por canal
 import { ligacoesRouter } from './ligacoes.js'; // 107: ligações entre módulos (contrato público ↔ frota/faturamento, OS → compras, pneus, venda → financeiro, multa → jurídico)
 import { loginStep, qrDataUrl, setWhatsappSender as set2faWhatsapp } from './core/twofa.js';
 import * as avisos from './avisos.js';
@@ -1042,6 +1043,7 @@ startAssistencia();
 app.use('/api/webhooks-saida', webhooksRouter({ auth })); // 100: webhooks de saída (HMAC, fila e reenvio)
 app.use('/api/atendimento', atd.atendimentoRouter({ auth })); // 100: SLA e distribuição por fila, motivos, relatório
 app.use('/api/atendimento', atdc.atendimentoCanaisRouter({ auth })); // 112: horário por canal e etiquetas por equipe
+app.use('/api/atendimento', atdp.atendimentoPesquisaRouter({ auth })); // 119: pesquisa de satisfação por canal
 app.use('/api/ligacoes', ligacoesRouter({ auth })); // 107: ligações entre módulos (docs/LIGACOES.md)
 app.use('/api/empresa-ativa', ativa.empresaAtivaRouter({ auth, sessionOf: (req) => hashToken(parseCookies(req.headers.cookie)[COOKIE] || '') })); // 111: troca de empresa ativa e acessos
 atd.setAtendimentoDeps({
@@ -1609,6 +1611,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/governanca.js"', `src="/governanca.js?v=${BUILD}"`)
   .replace('src="/email.js"', `src="/email.js?v=${BUILD}"`)
   .replace('src="/atendimento-avancado.js"', `src="/atendimento-avancado.js?v=${BUILD}"`)
+  .replace('src="/atendimento-pesquisa-canal.js"', `src="/atendimento-pesquisa-canal.js?v=${BUILD}"`) // 119
   .replace('src="/menu-modulos.js"', `src="/menu-modulos.js?v=${BUILD}"`)
   .replace('src="/crm360.js"', `src="/crm360.js?v=${BUILD}"`)
   .replace('src="/crm-relacionamento.js"', `src="/crm-relacionamento.js?v=${BUILD}"`)

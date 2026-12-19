@@ -39,6 +39,7 @@ Migração `083_reserva_pagamento_online`. Código: provedor `asaas` em `src/lio
 - O pedido precisa ter **CPF ou CNPJ** do cliente (o Asaas exige). O Lion (IA) nunca aprova nem libera pagamento.
 - Teste no sandbox: aprove um pedido de teste com o seu CPF, libere o pagamento, abra a Minha conta e use
   **"Confirmar pagamento"** na cobrança dentro do painel do sandbox do Asaas: o pedido deve virar **Confirmada**.
+- Pagamento confirmado vira **lançamento recebido no Financeiro** (uma vez só; estorno cancela o lançamento): ver docs/FINANCEIRO.md, seção "Pagamento online de reserva (119)".
 - Caução no cartão (pré-autorização): ver a seção **Caução no cartão** logo abaixo.
 
 ## Caução no cartão (pré-autorização ligada à saída do carro)
