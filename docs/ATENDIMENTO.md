@@ -151,6 +151,17 @@ Em **Ajustes › Atendimento**, seção "Horário e mensagem fora do horário po
 | `GET /etiquetas` | Etiquetas com setor e número de conversas | atendimento.gerir |
 | `PUT /etiquetas/:id/setor` | `{ department_id }` (null = todas; auditado) | atendimento.gerir |
 
+## 7c. Pesquisa de satisfação por canal (migração 119, `src/atendimento-pesquisa-canal.js`)
+
+- Em Ajustes › Atendimento, logo abaixo do horário por canal: cada canal (WhatsApp, chat do site) escolhe **Segue o ajuste geral do robô** (padrão, igual a antes), **Ligada neste canal** ou **Desligada neste canal**.
+- A mensagem e o agradecimento são os do ajuste geral (Ajustes › Robô); ligar exige a mensagem preenchida (sem texto padrão). Grupos nunca recebem. As notas já aparecem separadas por canal no relatório.
+- Mudança no robô: só a condição de `onClose()` em `src/bot.js` (`pesquisaNoCanal`). Auditoria `atendimento.pesquisa_canal`. Testes: `test/com-fin-portais-pesquisa-canal.test.js`.
+
+| Método e rota | O que faz | Quem |
+|---|---|---|
+| `GET /pesquisa-canal` | Escolha de cada canal, ajuste geral e se pede a nota de fato | atendimento.gerir |
+| `PUT /pesquisa-canal/:canal` | `{ mode: "geral" \| "ligada" \| "desligada" }` (auditado) | atendimento.gerir |
+
 ## 8. O que ficou de fora
 
 - **Vários números de WhatsApp:** o ZapDesk tem uma conexão; o horário "por número" é o do canal WhatsApp. Com mais números (API oficial), cada um vira um canal.

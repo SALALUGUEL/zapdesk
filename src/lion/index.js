@@ -88,6 +88,7 @@ import '../estoque-avancado.js'; import '../contabil-retencoes.js'; // 110 (SAL 
 import '../atendimento-canais.js'; import '../juridico-notificacao-wa.js'; import '../rh-mudanca-funcao.js'; // 112 (atendimento: horário/mensagem fora do horário por canal e etiquetas por equipe; jurídico: notificação por WhatsApp com PDF; RH: troca de cargo com data e ASO de mudança de função)
 import '../fin-rotinas.js'; // 114 (Financeiro: baixa parcial com saldo em aberto e lançamentos recorrentes; benefício na cobrança avulsa em marketing-beneficios.js)
 import '../migracao.js'; // 118 (M25 migração de dados: lotes de planilha com mapeamento, simulação, importação/desfazer, numeração e conferência)
+import '../fin-reserva-online.js'; import '../atendimento-pesquisa-canal.js'; import '../portal/proprietario-repasse.js'; import '../licenciamento-royalties.js'; // 119 (Financeiro: pagamento online de reserva lançado como recebido, estorno revertendo; Atendimento: pesquisa de satisfação por canal; SAL OWNER: repasse "o que seria devido" e documentos; Franquias: relatório mensal do que seria devido)
 import { sweepExpired } from './reservations.js';
 
 try {

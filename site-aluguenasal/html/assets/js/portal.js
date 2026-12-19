@@ -1025,9 +1025,34 @@
           <td>${pct(v.occupancy)}<br><small>${v.rented_days} de ${v.active_days} dias</small></td><td>${brlP(v.revenue_cents)}</td><td>${brlP(v.costs.maintenance_cents)}</td>
           <td>${brlP(v.costs.fuel_cents + v.costs.tolls_cents)}</td><td>${brlP(v.costs.supplier_cents + v.costs.fines_cents + v.costs.fixed_cents)}</td><td><b>${brlP(v.result_cents)}</b></td></tr>`), "Nenhum dado no período.")}
         <div class="aviso" style="display:block">ℹ️ ${esc(d.repasse.note)}</div>
-        <div class="aba-acoes"><label>Extrato mensal (planilha) <input type="month" data-mes value="${new Date(Date.now() - 4 * 3600 * 1000).toISOString().slice(0, 7)}"></label> <button type="button" class="btn btn-contorno-escuro" data-extrato>⬇️ Baixar extrato do mês</button></div>`;
+        <div class="aba-acoes"><label>Extrato mensal (planilha) <input type="month" data-mes value="${new Date(Date.now() - 4 * 3600 * 1000).toISOString().slice(0, 7)}"></label> <button type="button" class="btn btn-contorno-escuro" data-extrato>⬇️ Baixar extrato do mês</button> <button type="button" class="btn btn-contorno-escuro" data-repasse>💰 O que seria devido no mês</button></div>
+        <div data-repasse-box></div>
+        <h3>Documentos dos seus carros</h3><div data-docs-box><p class="sub">Carregando…</p></div>`;
       $("[data-periodo]", alvo).onchange = (e) => { periodoProp = e.target.value; abaProprietario(alvo); };
       $("[data-extrato]", alvo).onclick = () => { const m = $("[data-mes]", alvo).value; if (m) baixarComSessao(`/me/proprietario/extrato.csv?mes=${encodeURIComponent(m)}`, `extrato-carros-${m}.csv`).catch((e) => alert(e.message)); };
+      // 119: o que seria devido (estimativa pela regra de cada carro; não é pagamento) e documentos liberados pela SAL
+      $("[data-repasse]", alvo).onclick = async () => {
+        const box = $("[data-repasse-box]", alvo); const m = $("[data-mes]", alvo).value;
+        if (!m) return;
+        box.innerHTML = `<p class="sub">Carregando…</p>`;
+        let r;
+        try { r = await chamar(`/me/proprietario/repasse?mes=${encodeURIComponent(m)}`); } catch (e) { erroEm(box, e); return; }
+        box.innerHTML = `<h3>O que seria devido — ${esc(m.split("-").reverse().join("/"))}</h3>
+          ${tabela(["Carro", "Regra da parceria", "Base", "Seria devido"], r.list.map((x) => `<tr><td><b>${esc(x.plate)}</b><br><small>${esc(x.model)}</small></td>
+            <td>${x.regra ? `${String(x.regra.owner_percent).replace(".", ",")}% da ${esc(x.regra.base_label.toLowerCase())}` : `<small>${esc(x.observacao)}</small>`}</td>
+            <td>${x.base_cents == null ? "—" : brlP(x.base_cents)}${x.regra && x.observacao ? `<br><small>${esc(x.observacao)}</small>` : ""}</td><td><b>${x.devido_cents == null ? "a definir" : brlP(x.devido_cents)}</b></td></tr>`), "Nenhum carro.")}
+          ${r.total_devido_cents != null ? `<p><b>Total estimado: ${brlP(r.total_devido_cents)}</b>${r.sem_regra ? ` <small>(${r.sem_regra} carro(s) ainda a definir)</small>` : ""}</p>` : ""}
+          <div class="aviso" style="display:block">ℹ️ ${esc(r.aviso)}</div>`;
+      };
+      (async () => {
+        const box = $("[data-docs-box]", alvo);
+        let r;
+        try { r = await chamar("/me/proprietario/documentos"); } catch (e) { erroEm(box, e); return; }
+        box.innerHTML = r.list.length ? tabela(["Carro", "Documento", "Vencimento", ""], r.list.map((d) => `<tr><td>${esc(d.plate)}</td><td>${esc(d.kind_label)}${d.number ? ` <small>nº ${esc(d.number)}</small>` : ""}</td>
+          <td>${diaP(d.due_date)}</td><td><button type="button" class="btn btn-contorno-escuro" data-doc="${d.id}" data-nome="${esc(d.file_name || "documento")}">⬇️ Baixar</button></td></tr>`), "")
+          : `<p class="sub">Nenhum documento liberado pela SAL até agora.</p>`;
+        box.querySelectorAll("[data-doc]").forEach((b) => { b.onclick = () => baixarComSessao(`/me/proprietario/documentos/${b.dataset.doc}`, b.dataset.nome).catch((e) => alert(e.message)); });
+      })();
     }
 
     function abaConta(alvo) {

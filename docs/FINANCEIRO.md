@@ -22,6 +22,15 @@ O painel do gestor mostra **Clientes: a receber** e **Fornecedores: a pagar**, c
 - **🎁 Benefício do Marketing** na cobrança avulsa: veja [MARKETING.md](MARKETING.md#benefício-na-cobrança-avulsa-do-financeiro-114).
 - Código: `src/fin-rotinas.js` (migração `114_fin_rotinas`, tabela `fin_recurring`), `public/fin-rotinas.js`. Testes: `test/fin-pag-mkt-rotinas.test.js`. Restrito às suas unidades: só as dele (fora = 404).
 
+## Pagamento online de reserva (119)
+
+- Quando o **gateway confirma** o pagamento de um pedido de reserva (Asaas pelo webhook; "demo" nos testes), o Financeiro ganha **um lançamento a receber já pago**: "Reserva <código> — pagamento online", com o valor recebido, a data e a forma (Pix/cartão…) informadas pelo gateway, o CPF/CNPJ e o nome do pedido, a unidade do pedido. Fica "🔒 não aparece no site" (a Minha conta já mostra a reserva paga). Entra no "Recebido no mês".
+- **Uma vez só** por pagamento (origem `reserva_online`, referência `pagamento:<id>`, índice único), mesmo com eventos repetidos do gateway.
+- **Estorno no gateway**: o lançamento vira **cancelado** com a anotação "Estornado no gateway em …". Se a equipe já tinha mudado o lançamento à mão, nada é desfeito: só anota para conferir.
+- Dinheiro que chega para pedido que **não aguardava mais pagamento** (vai para a conciliação das Reservas): também é lançado como recebido, com a observação "A CONCILIAR". Pagamento com **valor diferente**, falha ou cobrança cancelada **não** lançam nada (a equipe confere, como antes).
+- É registro de fato bancário do gateway (como a baixa automática da fatura): ninguém (nem o Lion) lança por aqui e nenhuma cobrança é criada. Erro ao lançar nunca desfaz a confirmação da reserva (fica na auditoria `financeiro.reserva_online_falhou`). Pagamentos confirmados antes desta versão entram uma vez na migração (estornados não).
+- Código: `src/fin-reserva-online.js` (migração `119_fin_reserva_online`; gancho `setFinanceiroHook` em `src/lion/payments.js`). Auditoria `financeiro.reserva_online_recebida/estornada`. Testes: `test/com-fin-portais-reserva-financeiro.test.js`.
+
 ## Contas, caixa, conciliação e fluxo de caixa
 
 Abas 🏦 Contas e caixa, 🔄 Conciliação, 📈 Fluxo de caixa e 🏷️ Categorias: veja **docs/CAIXA.md**. O **✅ Recebido/Pago** agora pergunta a conta (opcional): com conta, a baixa entra no caixa na mesma hora.

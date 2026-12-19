@@ -9,6 +9,7 @@ import { startFlow, stepFlow, ofertarOut } from './flow/engine.js';
 import { createManutencao, INTAKE_MANUTENCAO } from './manutencao.js';
 import { reviewInvite } from './avaliacao.js';
 import { abertoNoCanal, avisarForaDoHorario } from './atendimento-canais.js'; // 112: horário e mensagem fora do horário por canal
+import { pesquisaNoCanal } from './atendimento-pesquisa-canal.js'; // 119: pesquisa de satisfação ligada/desligada por canal
 
 // Robô de atendimento: menu de setores, aviso fora do horário e mensagem de encerramento.
 // Toda opção abre o robô. A conversa só vai para a equipe quando o robô não tem mais opções e o cliente
@@ -275,7 +276,7 @@ export async function onClose(chatId) {
   lion.end(chatId);
   if (chatId.endsWith('@g.us')) return;
   if (getSetting('closing_enabled') === '1') await sendAuto(chatId, getSetting('msg_closing'));
-  if (getSetting('rating_enabled') === '1') {
+  if (pesquisaNoCanal(chatId, getSetting('rating_enabled') === '1')) { // 119: sem escolha no canal = o ajuste geral
     await sendAuto(chatId, getSetting('msg_rating'));
     updateChat(chatId, { bot_state: 'rating' }); // a próxima resposta (1 a 5) vira a nota
   }

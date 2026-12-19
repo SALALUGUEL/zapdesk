@@ -138,6 +138,31 @@
         ${roy.list.map((x) => `<tr><td>${esc(x.name)}</td><td>${esc(x.plan_name || '—')}</td><td>${p22(x.monthly_fee_text)}</td><td>${p22(x.royalty_text)}</td></tr>`).join('')}</table></div>
         <p>${roy.total_monthly_cents == null ? tag('warn', `Total: ${lx.meta.p22}`) : `Total das mensalidades definidas: <b>${(roy.total_monthly_cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</b>`}${roy.pending_values ? ` · ${roy.pending_values} sem valor definido` : ''}</p>` : '<p class="muted">Nenhum licenciado ativo.</p>'}`;
     } catch (err) { el('licenRoy').innerHTML = `<p>${esc(err.message)}</p>`; }
+    royMensal(); // 119
+  }
+  // 119: relatório MENSAL do que seria devido (mensalidade, adesão no mês do início, royalty sobre a base informada)
+  async function royMensal(mes) {
+    const host = el('licenRoy');
+    if (!host) return;
+    let box = el('licenRoyMes');
+    if (!box) { box = document.createElement('div'); box.id = 'licenRoyMes'; host.after(box); }
+    const m = mes || new Date(Date.now() - 4 * 3600 * 1000).toISOString().slice(0, 7);
+    let r;
+    try { r = await api(`/api/licenciamento/devido?mes=${encodeURIComponent(m)}`); } catch (err) { box.innerHTML = `<p>${esc(err.message)}</p>`; return; }
+    const brl = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    box.innerHTML = `<h4 class="pane-title">📅 Por mês</h4>
+      <div class="rep-filters"><label>Mês <input type="month" id="licenRoyM" value="${esc(r.month)}" /></label> <a class="btn small" href="/api/licenciamento/devido.csv?mes=${encodeURIComponent(r.month)}">⬇️ CSV</a></div>
+      <p class="muted small-note">${esc(r.note)}</p>
+      ${r.list.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Licenciado</th><th>Mensalidade</th><th>Adesão</th><th>Royalty</th><th>Base do mês</th><th>Total calculável</th></tr>
+      ${r.list.map((x) => `<tr><td><b>${esc(x.name)}</b><br><small class="muted">${esc(x.plan_name || '—')}</small></td><td>${p22(x.monthly_fee_text)}</td><td>${p22(x.adhesion_fee_text)}</td>
+        <td>${p22(x.royalty_text)}${x.royalty_pct != null ? `<br><small class="muted">${String(x.royalty_pct).replace('.', ',')}%${x.royalty_base_label ? ` sobre ${esc(x.royalty_base_label)}` : ''}</small>` : ''}</td>
+        <td>${manage() ? `<input data-roybase="${x.id}" inputmode="decimal" style="width:110px" value="${x.base_cents == null ? '' : (x.base_cents / 100).toFixed(2).replace('.', ',')}" placeholder="informar" title="${esc(x.base_note || 'Base do royalty no mês (ex.: faturamento declarado)')}" />` : (x.base_cents == null ? '—' : brl(x.base_cents))}</td>
+        <td>${brl(x.total_cents)}${x.complete ? '' : ` ${tag('warn', 'incompleto')}`}</td></tr>`).join('')}</table></div>
+      <p>Total calculável: <b>${brl(r.total_cents)}</b>${r.incompletos ? ` · ${r.incompletos} com valor a definir/informar` : ''}</p>` : '<p class="muted">Nenhum licenciado ativo.</p>'}`;
+    el('licenRoyM').onchange = (e) => royMensal(e.target.value);
+    box.querySelectorAll('[data-roybase]').forEach((i) => i.onchange = async () => {
+      try { await api(`/api/licenciamento/devido/${i.dataset.roybase}/base`, { method: 'PUT', body: { mes: r.month, base: i.value } }); royMensal(r.month); } catch (err) { alert(err.message); }
+    });
   }
   function planForm(p = null) {
     const mods = new Set(p?.modules || []);

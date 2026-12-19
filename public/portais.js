@@ -48,7 +48,7 @@
     try { o = await api(`/api/portal/proprietario/veiculos/${v.id}`); } catch { box.innerHTML = ''; return; }
     box.innerHTML = `<h4 class="dash-h">🤝 Proprietário / investidor</h4>
       <p>${o.owner ? `<b>${esc(o.owner.name)}</b> ${esc(fmtDocJs(o.owner.doc))} · parceria desde ${brDate(o.owner_since)} · portal do proprietário ${o.portal_active ? '✅ ligado' : '⚪ desligado (ligue no cadastro do CRM)'}` : '<span class="muted">Carro próprio da SAL (sem proprietário/investidor).</span>'}</p>
-      <p class="small-note muted">O proprietário vê no site só a rentabilidade dos carros dele. Regras de repasse ainda não definidas (P-19).</p>
+      <p class="small-note muted">O proprietário vê no site a rentabilidade dos carros dele, "o que seria devido" pela regra cadastrada abaixo (estimativa, não gera pagamento; sem regra = a definir, P-19) e os documentos que você liberar.</p>
       ${canEdit ? `<form class="rep-filters fr-form" data-pt-owner>
         <label>CPF/CNPJ do proprietário (cadastro do CRM) <input name="doc" inputmode="numeric" value="${o.owner ? esc(fmtDocJs(o.owner.doc)) : ''}" placeholder="vazio = sem proprietário" /></label>
         <label>Início da parceria <input type="date" name="since" value="${esc(o.owner_since || '')}" /></label>
@@ -60,5 +60,42 @@
       if (!body.doc && o.owner && !confirm('Tirar o proprietário deste carro? Ele deixa de ver o carro no site.')) return;
       try { await api(`/api/portal/proprietario/veiculos/${v.id}`, { method: 'PUT', body }); toast('Proprietário salvo'); window.ptOwnerBox(v, box, canEdit); } catch (err) { alert(err.message); }
     };
+    if (o.owner) ownerExtras(v, box, canEdit); // 119
   };
+
+  // 119: regra da parceria do carro (do contrato; sem padrão), documentos que o proprietário vê e relatório do mês
+  async function ownerExtras(v, box, canEdit) {
+    const div = document.createElement('div');
+    box.appendChild(div);
+    let r; let d;
+    try { [r, d] = await Promise.all([api(`/api/portal/proprietario/veiculos/${v.id}/repasse`), api(`/api/portal/proprietario/veiculos/${v.id}/documentos`)]); } catch { return; }
+    const g = r.regra;
+    div.innerHTML = `<p><b>Regra da parceria:</b> ${g ? `${String(g.owner_percent).replace('.', ',')}% da ${esc(g.base_label.toLowerCase())}${g.notes ? ` · ${esc(g.notes)}` : ''}` : '<span class="muted">a definir (P-19) — cadastre conforme o contrato deste carro</span>'}</p>
+      ${canEdit ? `<form class="rep-filters fr-form" data-pt-regra>
+        <label>Base <select name="base"><option value="">— sem regra —</option>${Object.entries(r.bases).map(([k, l]) => `<option value="${k}"${g?.base === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+        <label>% do proprietário <input name="owner_percent" inputmode="decimal" value="${g ? String(g.owner_percent).replace('.', ',') : ''}" style="width:80px" /></label>
+        <label>Contrato / observação <input name="notes" maxlength="500" value="${esc(g?.notes || '')}" /></label>
+        <button class="btn">Salvar regra</button></form>` : ''}
+      <p><b>Documentos que o proprietário vê no site</b></p>
+      <ul class="plain">${d.list.map((x) => `<li><label><input type="checkbox" data-pt-docvis="${x.id}" ${x.owner_visible ? 'checked' : ''} ${canEdit ? '' : 'disabled'}> ${esc(x.kind_label)}${x.number ? ` nº ${esc(x.number)}` : ''}${x.due_date ? ` · vence ${brDate(x.due_date)}` : ''}${x.file_name ? '' : ' <small class="muted">(sem arquivo: não aparece)</small>'}</label></li>`).join('') || '<li class="muted">Nenhum documento válido cadastrado neste carro.</li>'}</ul>
+      <p><label>Relatório do que seria devido (todos os proprietários) <input type="month" data-pt-mes value="${new Date(Date.now() - 4 * 3600 * 1000).toISOString().slice(0, 7)}"></label> <button type="button" class="btn small" data-pt-rel>Ver</button></p>
+      <div data-pt-relbox></div>`;
+    const f = div.querySelector('[data-pt-regra]');
+    if (f) f.onsubmit = async (e) => {
+      e.preventDefault();
+      try { await api(`/api/portal/proprietario/veiculos/${v.id}/repasse`, { method: 'PUT', body: Object.fromEntries(new FormData(f)) }); toast('Regra salva'); window.ptOwnerBox(v, box, canEdit); } catch (err) { alert(err.message); }
+    };
+    div.querySelectorAll('[data-pt-docvis]').forEach((c) => c.onchange = async () => {
+      try { await api(`/api/portal/proprietario/documentos/${c.dataset.ptDocvis}`, { method: 'PUT', body: { visivel: c.checked } }); toast(c.checked ? 'Liberado ao proprietário' : 'Oculto do proprietário'); } catch (err) { c.checked = !c.checked; alert(err.message); }
+    });
+    div.querySelector('[data-pt-rel]').onclick = async () => {
+      const out = div.querySelector('[data-pt-relbox]');
+      const money = (c) => (c == null ? 'a definir' : (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
+      try {
+        const rel = await api(`/api/portal/proprietario/repasse?mes=${encodeURIComponent(div.querySelector('[data-pt-mes]').value)}`);
+        out.innerHTML = `<p class="small-note muted">${esc(rel.aviso)}</p><div class="table-wrap"><table class="table com-table"><tr><th>Proprietário</th><th>Carro</th><th>Base</th><th>Seria devido</th></tr>
+          ${rel.owners.flatMap((o) => o.list.map((x, i) => `<tr><td>${i ? '' : `<b>${esc(o.name)}</b><br><small class="muted">total ${money(o.total_devido_cents)}</small>`}</td><td>${esc(x.plate)}</td><td>${x.base_cents == null ? '—' : money(x.base_cents)}</td><td>${money(x.devido_cents)}</td></tr>`)).join('') || '<tr><td colspan="4" class="muted">Nenhum proprietário com portal ligado.</td></tr>'}</table></div>`;
+      } catch (err) { out.innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
+    };
+  }
 })();

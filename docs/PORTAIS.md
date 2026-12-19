@@ -45,7 +45,7 @@ Uma mesma conta pode ter mais de um perfil: por exemplo, cliente comum e motoris
 ### 📈 Meus carros (proprietário)
 - Só os carros ligados a ele. Por carro: ocupação (dias locado ÷ dias na frota), número de locações, km, **receita bruta** e **custos** (manutenção e peças, combustível e pedágio, fornecedores, multas não cobradas e custo fixo), e resultado. Os números vêm da Rentabilidade da Frota (`src/frota/rentabilidade.js`) e contam **a partir do início da parceria** (`owner_since`).
 - Não mostra quem alugou o carro.
-- **Repasse:** ainda não existe regra de repasse cadastrada. O dono precisa definir os percentuais e os prazos da parceria (PENDENCIAS **P-19**). Por isso o portal mostra só o extrato de rentabilidade, com o aviso "Repasse a definir". Nenhum percentual foi inventado.
+- **Repasse:** não há regra padrão. A equipe cadastra a regra de cada carro conforme o contrato (seção "Repasse 'o que seria devido'" abaixo, 119); sem ela o carro fica "Repasse a definir" (PENDENCIAS **P-19**). Nenhum percentual foi inventado e nenhum pagamento é gerado.
 - Hoje o proprietário precisa ser um cadastro do CRM. Fornecedor como proprietário não está previsto.
 
 ### 📄 Minhas locações (cliente — SAL CLIENT, migração 092)
@@ -58,6 +58,14 @@ Dentro de **Meus pedidos**, abaixo de "Minhas reservas" (`src/portal/cliente.js`
 
 ### Extrato mensal do proprietário
 Em **📈 Meus carros**, "Baixar extrato do mês" gera um CSV (AAAA-MM) com ocupação, locações, km, receita bruta e custos de cada carro no mês (mesmos números da tela) e o aviso de que o **repasse está a definir (P-19)**. Fica no audit `portal.proprietario_extrato`.
+
+### Repasse "o que seria devido" e documentos do carro (migração 119)
+Código: `src/portal/proprietario-repasse.js`. Testes: `test/com-fin-portais-proprietario.test.js`.
+- **Regra da parceria por carro** (Frota › veículo › 🤝 Proprietário / investidor): a equipe cadastra, conforme o contrato daquele carro, a **base** (receita bruta do carro, ou resultado = receita − custos da Rentabilidade) e o **% do proprietário**, com a referência do contrato. **Não há padrão**: sem regra o carro aparece "Repasse a definir (P-19)". Alterar = `frota.editar`, só pessoa; auditado `frota.repasse_regra` / `frota.repasse_regra_removida`.
+- **O que seria devido no mês** (site › 📈 Meus carros › "💰 O que seria devido no mês", `GET /portal/api/me/proprietario/repasse?mes=AAAA-MM`): base × percentual, carro a carro, e o total dos carros com regra. Resultado negativo dá base zero. É **estimativa**: não cria conta a pagar, não paga, não agenda (se vira conta a pagar, a periodicidade e a data são decisão do dono — P-19). Auditado `portal.proprietario_repasse`.
+- **Relatório da equipe** (`GET /api/portal/proprietario/repasse?mes=`, permissão `financeiro.ver`): por proprietário (com o portal ligado) e carro, o que seria devido; também no bloco do proprietário do veículo.
+- **Documentos do carro**: na mesma tela, a equipe marca quais documentos válidos (CRLV, IPVA, seguro…) o proprietário vê e baixa no site (padrão: nenhum). `PUT /api/portal/proprietario/documentos/:id { visivel }` (`frota.editar`, só pessoa; auditado `frota.documento_proprietario`). Site: `GET /portal/api/me/proprietario/documentos` e `/documentos/:id` (download auditado `portal.proprietario_documento`); só os carros dele, só os liberados.
+- Equipe: `GET/PUT /api/portal/proprietario/veiculos/:id/repasse` (`{ base, owner_percent, notes }`; `base` vazio tira a regra), `GET /api/portal/proprietario/veiculos/:id/documentos`.
 
 ## Isolamento (como é garantido)
 - Toda consulta parte da **conta logada**, nunca de um id enviado pelo navegador:
