@@ -96,6 +96,7 @@ export const PERMISSIONS = {
   'locacoes.fechar': 'Locações: conferir e FECHAR a locação na devolução (atraso, devolução antecipada, km excedente, combustível, avarias, lavagem) e lançar a conta a receber em aberto no Financeiro; cancelar fechamento',
   'governanca.ver': 'Governança: ver reuniões e atas, todo o plano de ação 5W2H, o calendário de obrigações societárias e os indicadores de SLA das aprovações',
   'governanca.gerenciar': 'Governança: registrar reuniões, escrever e APROVAR atas, criar deliberações/ações 5W2H, cadastrar obrigações societárias e definir o SLA das aprovações',
+  'empresas.acessos': 'Empresas: LIBERAR a um usuário o acesso a outra empresa do sistema (troca de empresa ativa no topo) e retirar o acesso; só na empresa principal',
   'governanca.etica': 'Governança: TRATAR os relatos do canal de ética (ler, responder, concluir e marcar impedidos); o conteúdo é confidencial',
 };
 
@@ -111,6 +112,7 @@ HUMAN_ONLY.add('webhooks.gerenciar'); // 100_webhooks_saida
 HUMAN_ONLY.add('marketing.desconto.aprovar'); // 098 (Marketing: aprovar desconto de cupom e benefício de indicação)
 HUMAN_ONLY.add('governanca.ver'); HUMAN_ONLY.add('governanca.gerenciar'); HUMAN_ONLY.add('governanca.etica'); // 099_governanca (SAL GOVERNANCE)
 HUMAN_ONLY.add('rh.escalas'); // 104 (SAL PEOPLE rodada 2: escalas de trabalho)
+HUMAN_ONLY.add('empresas.acessos'); // 111_empresa_ativa (liberar a um usuário o acesso a outra empresa do sistema)
 HUMAN_ONLY.add('financeiro.aprovar_despesas'); // 103: despesas da equipe (src/fin-despesas.js)
 
 /** Permissões que todo atendente tem. */

@@ -393,9 +393,10 @@ export function customerDetail(companyId, id) {
   const identities = db.prepare('SELECT channel, value, created_at FROM customer_identities WHERE customer_id = ? ORDER BY channel').all(c.id);
   const waIds = identities.filter((i) => i.channel === 'whatsapp').map((i) => i.value);
   const ph = waIds.map(() => '?').join(',');
-  const chats = waIds.length ? db.prepare(`SELECT id, name, status, last_at FROM chats WHERE (phone IN (${ph}) OR id IN (${ph})) AND id NOT LIKE '%@g.us' ORDER BY last_at DESC`).all(...waIds, ...waIds.map((w) => `${w}@s.whatsapp.net`)) : [];
+  const waCo = Number(companyId) === 1; // 111: as conversas (sem company_id) são da empresa principal; outra empresa não vê
+  const chats = waCo && waIds.length ? db.prepare(`SELECT id, name, status, last_at FROM chats WHERE (phone IN (${ph}) OR id IN (${ph})) AND id NOT LIKE '%@g.us' ORDER BY last_at DESC`).all(...waIds, ...waIds.map((w) => `${w}@s.whatsapp.net`)) : [];
   // conversas do chat do site ligadas a este cliente
-  for (const i of identities.filter((x) => x.channel === 'site')) {
+  for (const i of identities.filter((x) => waCo && x.channel === 'site')) {
     const ch = db.prepare('SELECT id, name, status, last_at FROM chats WHERE id = ?').get(i.value);
     if (ch && !chats.some((x) => x.id === ch.id)) chats.push(ch);
   }
@@ -412,6 +413,7 @@ export function customerDetail(companyId, id) {
 
 /** Importa as conversas do WhatsApp como clientes (sem duplicar). Devolve quantos foram criados. */
 export function importFromChats(companyId, actor) {
+  if (Number(companyId) !== 1) return 0; // 111: as conversas são da empresa principal
   const rows = db.prepare("SELECT * FROM chats WHERE id NOT LIKE '%@g.us' AND id NOT LIKE '%@broadcast' AND id NOT LIKE '%@newsletter' AND (phone IS NOT NULL OR id LIKE '%@s.whatsapp.net')").all();
   let created;
   const before = db.prepare('SELECT COUNT(*) AS n FROM customers WHERE company_id = ?').get(companyId).n;

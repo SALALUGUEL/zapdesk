@@ -141,6 +141,7 @@ export function saveDocument(companyId, actor, customerId, { type, buffer, origi
 
 /** Salva um arquivo recebido na conversa do WhatsApp como documento do cliente. */
 export function saveFromMessage(companyId, actor, customerId, messageId, type, expires_at) {
+  if (Number(companyId) !== 1) throw new ValidationError('NAO_ENCONTRADO', 'Arquivo da mensagem não encontrado'); // 111: conversas só na empresa principal
   const m = db.prepare('SELECT id, chat_id, media_file, media_name, type FROM messages WHERE id = ?').get(String(messageId || ''));
   if (!m?.media_file) throw new ValidationError('NAO_ENCONTRADO', 'Arquivo da mensagem não encontrado');
   const full = path.join(DATA_DIR, 'media', path.basename(m.media_file));

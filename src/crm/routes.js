@@ -91,7 +91,7 @@ export function crmRouter({ auth, sendText, recordOutgoing }) {
 
   // Cliente da conversa (acha ou cria, sem duplicar)
   r.post('/from-chat', auth, editar, wrap((req) => {
-    const chat = db.prepare('SELECT * FROM chats WHERE id = ?').get(String(req.body?.chat_id || ''));
+    const chat = cid(req) === 1 ? db.prepare('SELECT * FROM chats WHERE id = ?').get(String(req.body?.chat_id || '')) : null; // 111: conversas só na empresa principal
     if (!chat) throw Object.assign(new Error('Conversa não encontrada'), { code: 'NAO_ENCONTRADO' });
     return crm.customerForChat(cid(req), actor(req), chat);
   }));

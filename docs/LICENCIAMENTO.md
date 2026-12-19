@@ -20,11 +20,16 @@ O cadastro comercial (`lic_*`) pertence à **matriz** (empresa 1). A empresa do 
 - fica **inativa** (`companies.active = 0`) fora da situação "ativo" e ativa quando o licenciado é ativado (hoje esse campo é só informativo);
 - recebe `licenciamento.licenciado_id`, `licenciamento.situacao`, `licenciamento.plano_id` e `licenciamento.modulos` em `company_settings`.
 
-A empresa 1 **nunca** é alterada. Este módulo não cria login nem mexe em autenticação ou 2FA.
+A empresa 1 **nunca** é alterada. Este módulo não cria login nem mexe em autenticação ou 2FA (o login do licenciado é da migração 111, abaixo).
 
-### Por que o licenciado ainda não tem login
+### Login do licenciado (migração 111)
 
-O núcleo antigo do atendimento (conversas, mensagens, respostas rápidas, etiquetas e agendamentos do WhatsApp, em `src/db.js`) **não tem `company_id`**. Além disso, a criação de usuários em Ajustes sempre grava a empresa 1. Se um usuário fosse criado na empresa de um licenciado hoje, ele veria as conversas da SAL. Por isso o login do licenciado fica para uma missão própria (veja "O que falta").
+O núcleo antigo do atendimento (conversas, mensagens, respostas rápidas, etiquetas e agendamentos do WhatsApp, em `src/db.js`) **não tem `company_id`**: ele é da empresa principal (há um WhatsApp só). Desde a migração 111 (`src/core/empresa-ativa.js`) o licenciado pode ter login com segurança:
+
+- **Usuários do licenciado:** o administrador da matriz libera a si mesmo o acesso à empresa do licenciado como administrador (menu do usuário › **🏢 Acessos a outras empresas**), troca a empresa ativa no topo e cadastra a equipe em Configurações › Usuários. Os usuários ficam **presos à empresa do licenciado** (empresa de origem = a dele); o administrador do licenciado também cadastra a própria equipe.
+- **Sem conversas da SAL:** quem está com a empresa do licenciado ativa recebe **403** em todas as rotas do atendimento (conversas, mensagens, arquivos, setores, respostas rápidas, etiquetas, chat interno, relatórios, configurações gerais, backup, WhatsApp), o tempo real recusa a conexão, a fila e o chat interno não o avisam e o CRM dele não puxa conversa nem arquivo pelo número. A tela mostra só os módulos.
+- **Licenciado suspenso ou encerrado** (empresa inativa): a equipe dele não entra (login 403 `EMPRESA_INATIVA`) e as sessões abertas caem.
+- **Ainda não:** WhatsApp próprio do licenciado (outra conexão por empresa e `company_id` nas conversas) e o bloqueio dos módulos fora do plano e dos limites (dependem de P-22). Veja "O que falta".
 
 ## 1. Licenciados
 
@@ -77,6 +82,6 @@ As duas estão em `HUMAN_ONLY` e valem **só na matriz** (empresa 1) ou para o s
 ## O que falta
 
 - **Modelo comercial (P-22):** planos reais, valores, royalties e a base de cálculo, território e exclusividade, contrato padrão. Dono e jurídico.
-- **Login do licenciado:** antes, isolar por empresa o núcleo do atendimento (conversas e mensagens em `src/db.js`), permitir criar usuários na empresa do licenciado e decidir o número de WhatsApp de cada um. Só depois disso vale ligar o **bloqueio dos módulos fora do plano** nas rotas (o `moduleAllowed` já existe) e o **bloqueio por limite** ao criar usuário, carro ou unidade.
+- **WhatsApp do licenciado:** o login já existe (migração 111), mas sem atendimento: falta decidir se cada licenciado terá número próprio (outra conexão por empresa e `company_id` nas conversas de `src/db.js`). O **bloqueio dos módulos fora do plano** nas rotas (o `moduleAllowed` já existe) e o **bloqueio por limite** ao criar usuário, carro ou unidade dependem das regras de suspensão do P-22.
 - **Marketplace** (vitrine pública de licenciados/franquias): fora do escopo desta missão.
 - Cartão no Painel do gestor e aviso de contrato de licenciado vencendo.
