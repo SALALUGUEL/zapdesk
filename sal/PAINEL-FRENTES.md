@@ -41,6 +41,9 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | Atendimento + Jurídico + RH (rodada 3) | 112 | concluída e integrada (19/12): horário e mensagem fora do horário por canal, etiquetas por equipe, notificação jurídica por WhatsApp com PDF e comprovante, ASO de mudança de função |
 | SAL BI + ACCOUNTING (rodada 3) | 113 | concluída e integrada (19/12): faturamento/clientes/inadimplência por unidade, depreciação por unidade, anexo XLSX/PDF no WhatsApp agendado |
 | Financeiro + Pagamentos + Marketing (rodada 3) | 114 | em execução: reserva.cancelada no estorno, benefício na cobrança avulsa, marcar origem no pedido |
+| Sobras operacionais (rodada 3) | 115 | em execução: temporada em prorrogação/troca, lote na tela de recebimento, etiqueta no cartão, provisões por unidade, SLA por faixa de valor |
+| SAL SECURITY (rodada 3) | 116 | em execução: credenciais antigas no cofre, auditoria de segurança das rotas 100–114 |
+| QA visual celular e computador | 117 | em execução: todas as telas e abas no celular e no computador, cores da marca, modo escuro |
 
 ## Publicações
 
@@ -55,3 +58,5 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | 19/12/2026 00h50 | 5d06af4 | BI + CORE r2 108 (horas úteis, BI/DRE por unidade, presença por empresa) |
 | 19/12/2026 ~01h10 | ae20ff8 | Marketing + CRM + Governança r2 109 |
 | 19/12/2026 00h24 | 70b9411 | visual: cores da logomarca SAL (vermelho e amarelo) e logomarca de fundo na tela principal |
+| 19/12/2026 ~00h40 | 18bdf3e | STOCK+ACCOUNTING+PRICING r2 110, multiempresa r2 111, atendimento/jurídico/RH r3 112, BI/contábil r3 113 |
+| 19/12/2026 ~00h45 | 458e677 | segurança P-47: QR do WhatsApp só para administrador |
