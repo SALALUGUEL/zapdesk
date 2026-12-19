@@ -37,6 +37,8 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | SAL CONNECT + atendimento | 100 | concluída e integrada (19/12): SLA e distribuição por fila, motivos, relatório, webhooks de saída |
 | SAL PEOPLE (rodada 2) | 104 | concluída e integrada (19/12): avaliação, escalas, férias coletivas, fechamento com trava, ASO por cargo |
 | SAL SECURITY (rodada 2) | 105 | concluída e integrada (19/12): senha atual, tempo real derrubado, usuários isolados por empresa (corrigiu 2 falhas de isolamento), portabilidade e comunicação LGPD |
+| SAL CORE multiempresa (rodada 2) | 111 | em execução: troca de empresa ativa, usuários do licenciado na própria empresa |
+| Atendimento + Jurídico + RH (rodada 3) | 112 | em execução: horário por canal, etiquetas por equipe, notificação por WhatsApp com PDF, ASO de mudança de função |
 
 ## Publicações
 
