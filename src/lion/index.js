@@ -70,6 +70,7 @@ import '../bi.js'; // 091 (SAL BI: indicadores de locadora, metas, relatórios s
 import '../webhooks-saida.js'; // 100 (webhooks de saída: eventos assinados com HMAC, fila e reenvio)
 import '../atendimento-avancado.js'; // 100 (atendimento: SLA e distribuição por fila, motivos de encerramento, relatório)
 import '../marketing-crescimento.js'; // 098 (marketing: consentimento, envios de campanha, indicação, NPS automático e calendário editorial)
+import '../governanca.js'; // 099 (SAL GOVERNANCE: fila única de decisões, SLA, reuniões e atas, plano de ação 5W2H, obrigações societárias e canal de ética)
 import { sweepExpired } from './reservations.js';
 
 try {

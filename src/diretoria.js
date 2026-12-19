@@ -37,6 +37,7 @@ import { companySummary as juridicoSummary, hasData as juridicoHasData } from '.
 import { companySummary as qualidadeSummary, hasData as qualidadeHasData } from './qualidade.js';
 import { companySummary as fiscalSummary, hasData as fiscalHasData } from './fiscal.js';
 import { myQueue, listAutoaprovacoes, countAutoaprovacoesPendentes } from './alcadas.js';
+import { companySummary as govSummary, hasData as govHasData, eticaResumo } from './governanca.js';
 
 const DAY = 86400;
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -328,6 +329,16 @@ function pendencias(cid, actor, F) {
     { key: 'nc_atrasadas', grupo: 'Qualidade', label: 'Não conformidades atrasadas', n: s.nc_atrasadas, nivel: 'alto', onde: '🏅 Qualidade' },
   ])(qualidadeSummary(cid)) : []));
   add(['fiscal.ver', 'fiscal.gerenciar'], 'Fiscal', () => (has('fiscal_tables') && fiscalHasData(cid) ? [{ key: 'obrigacoes_7', grupo: 'Fiscal', label: 'Obrigações fiscais vencendo em 7 dias', n: fiscalSummary(cid).obrigacoes_vencendo, nivel: 'alto', onde: '🧾 Fiscal' }] : []));
+  // 099 SAL GOVERNANCE: deliberações/ações atrasadas, obrigações societárias, atas a aprovar e relatos de ética (só contagem, só para quem trata)
+  add(['governanca.ver', 'governanca.gerenciar'], 'Governança', () => (has('gov_actions') && govHasData(cid) ? ((s) => [
+    { key: 'gov_acoes_atrasadas', grupo: 'Governança', label: 'Ações do plano de ação (5W2H) atrasadas', n: s.acoes_atrasadas, nivel: 'alto', onde: '🧭 Governança › Plano de ação' },
+    { key: 'gov_obrigacoes_vencidas', grupo: 'Governança', label: 'Obrigações societárias VENCIDAS', n: s.obrigacoes_vencidas, nivel: 'alto', onde: '🧭 Governança › Obrigações societárias' },
+    { key: 'gov_obrigacoes_7', grupo: 'Governança', label: 'Obrigações societárias em até 7 dias', n: s.obrigacoes_7_dias, nivel: 'medio', onde: '🧭 Governança › Obrigações societárias' },
+    { key: 'gov_atas', grupo: 'Governança', label: 'Reuniões realizadas com ata ainda não aprovada', n: s.atas_pendentes, nivel: 'medio', onde: '🧭 Governança › Reuniões e atas' },
+  ])(govSummary(cid)) : []));
+  if (can(actor, 'governanca.etica') && has('gov_ethics_cases')) {
+    try { const n = eticaResumo(cid, actor).etica_abertos; if (n) itens.push({ key: 'etica_abertos', grupo: 'Governança', label: 'Relatos do canal de ética em aberto', n, nivel: 'alto', onde: '🧭 Governança › Canal de ética' }); } catch (err) { console.error('Diretoria (ética):', err.message); }
+  }
   itens.sort((a, b) => (a.nivel === b.nivel ? 0 : a.nivel === 'alto' ? -1 : 1));
   return { permitido: true, itens, total: sum(itens, (x) => x.n), altos: sum(itens.filter((x) => x.nivel === 'alto'), (x) => x.n), sem_permissao: semPermissao };
 }

@@ -91,6 +91,9 @@ export const PERMISSIONS = {
   'lgpd.atender': 'LGPD (093): registrar e atender pedidos do titular (acesso, correção, eliminação/anonimização…) com prazo, conferência de identidade e resposta; anonimizar continua só com o administrador',
   'locacoes.gerenciar': 'Locações: BLOQUEAR e desbloquear vagas do calendário por categoria (manutenção programada, evento, carro separado); o bloqueio tira a vaga da aprovação de reservas',
   'locacoes.fechar': 'Locações: conferir e FECHAR a locação na devolução (atraso, devolução antecipada, km excedente, combustível, avarias, lavagem) e lançar a conta a receber em aberto no Financeiro; cancelar fechamento',
+  'governanca.ver': 'Governança: ver reuniões e atas, todo o plano de ação 5W2H, o calendário de obrigações societárias e os indicadores de SLA das aprovações',
+  'governanca.gerenciar': 'Governança: registrar reuniões, escrever e APROVAR atas, criar deliberações/ações 5W2H, cadastrar obrigações societárias e definir o SLA das aprovações',
+  'governanca.etica': 'Governança: TRATAR os relatos do canal de ética (ler, responder, concluir e marcar impedidos); o conteúdo é confidencial',
 };
 
 /** Só pessoas podem ter estas permissões — nunca o Lion ou automações. */
@@ -101,6 +104,7 @@ for (const p of ['ged.ver', 'ged.gerenciar', 'ged.confidencial']) HUMAN_ONLY.add
 HUMAN_ONLY.add('atendimento.gerir'); // 100_atendimento_avancado (SLA, distribuição, motivos, relatório)
 HUMAN_ONLY.add('webhooks.gerenciar'); // 100_webhooks_saida
 HUMAN_ONLY.add('marketing.desconto.aprovar'); // 098 (Marketing: aprovar desconto de cupom e benefício de indicação)
+HUMAN_ONLY.add('governanca.ver'); HUMAN_ONLY.add('governanca.gerenciar'); HUMAN_ONLY.add('governanca.etica'); // 099_governanca (SAL GOVERNANCE)
 
 /** Permissões que todo atendente tem. */
 const AGENT_DEFAULT = ['reservas.ver', 'reservas.criar', 'crm.ver', 'crm.editar', 'docs.ver', 'contratos.ver', 'solicitacoes.ver', 'solicitacoes.atender', 'frota.ver'];

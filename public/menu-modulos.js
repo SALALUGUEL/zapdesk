@@ -13,7 +13,7 @@
     { id: 'operacao', icone: '🚗', nome: 'Operação', desc: 'Frota, estoque e patrimônio', itens: ['#btnFrota', '#btnCompras', '#btnPat'] },
     { id: 'financeiro', icone: '💰', nome: 'Financeiro', desc: 'Contas, faturas, contabilidade e fiscal', itens: ['#btnFin', '#btnFat', '#btnCtb', '#btnFis', '#btnOrc'] },
     { id: 'pessoas', icone: '👥', nome: 'Pessoas', desc: 'RH, treinamento e tarefas', itens: ['#btnRh', '#btnQual', '#btnTask'] },
-    { id: 'gestao', icone: '🏛️', nome: 'Gestão', desc: 'Diretoria, aprovações, jurídico e controles', itens: ['#btnDir', '#btnAlc', '#btnJur', '#btnCmp', '#btnInt', '#btnLicenciados', '#btnGed'] },
+    { id: 'gestao', icone: '🏛️', nome: 'Gestão', desc: 'Diretoria, aprovações, jurídico e controles', itens: ['#btnDir', '#btnAlc', '#btnGov', '#btnJur', '#btnCmp', '#btnInt', '#btnLicenciados', '#btnGed'] },
   ];
   const $ = (s, r = document) => r.querySelector(s);
   const rail = $('#rail');

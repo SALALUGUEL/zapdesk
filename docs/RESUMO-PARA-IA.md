@@ -451,6 +451,9 @@ Regras por empresa (migração 067, `governanca.alcadas`, só pessoas) para OS d
 ### 4.8.15 Documentos da empresa (🗂️ Documentos · SAL DOCS)
 
 Repositório central (migração 090) para os documentos que não moram em outro módulo (contratos com fornecedores, imóveis, licenças, apólices não veiculares, laudos, políticas, atas): pastas, número DOC-00001, versões (a anterior fica guardada), validade com aviso por documento e tarefa de renovação, etiqueta de confidencialidade (público, interno, confidencial, restrito), trilha de quem viu/baixou/teve acesso negado, arquivar com motivo (nada é apagado), modelos com campos que geram PDF guardado com SHA-256 (nenhum modelo vem pronto) e relatório de retenção pela política do Compliance (só relata). A **busca única** e os **vencimentos** consultam também Empresas, RH, Licitações, Sinistros/apólices, Jurídico, clientes, Patrimônio, OS e Compras sem copiar nada, cada um com a permissão do próprio módulo. `ged.ver/gerenciar/confidencial`, só pessoas. Detalhes em `docs/SAL-DOCS.md`.
+### 4.8.15 Governança (🧭 Governança, SAL GOVERNANCE)
+
+Migração 099 (`src/governanca.js`, `src/etica.js`): fila única "aguardando minha decisão" de todos os módulos (só lista e leva ao módulo; respeita permissões, alçadas, segregação e unidade), SLA das aprovações (prazo por tipo definido pela empresa; indicadores de tempo médio, mediana e % no prazo), reuniões e atas (aprovação trava o texto com hash SHA-256, retificação, ciência dos participantes), plano de ação 5W2H com tarefa (origem reunião, risco ou avulsa), calendário de obrigações societárias cadastradas pela empresa (sem prazo legal presumido; repetição e alerta) e canal de ética (anônimo sem autor, sem horário exato e sem auditoria do envio; conteúdo cifrado; impedidos por caso). Permissões `governanca.ver`, `governanca.gerenciar` e `governanca.etica`, todas só de pessoas; o Lion nunca acessa (docs/GOVERNANCA.md).
 
 ### 4.9 Automações (🔔 Ajustes › Avisos automáticos)
 
