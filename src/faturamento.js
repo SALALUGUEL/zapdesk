@@ -10,11 +10,12 @@ import { audit, companyOf } from './core/tenancy.js';
 import { ValidationError, isoDate, isEmail } from './core/validate.js';
 import { PermissionError, requirePerm, can } from './core/permissions.js';
 import { entityById, listEntities, defaultEntity } from './empresas.js';
-import { createEntry, updateEntry, docOf, whoIs, cents, METHODS } from './financeiro.js';
+import { createEntry, updateEntry, docOf, whoIs, cents, METHODS, publicarCobrancaPaga } from './financeiro.js';
 import { reverseMovement } from './caixa.js';               // estorno de baixa com conta (046)
 import { mailConfigured, sendMail } from './core/mailer.js';
 import { hasColumn } from './core/migrate.js';
 import { scopeOf, unitInScope, unitClause, recordUnitFor, unitOfPlate, selectableUnits } from './core/escopo.js'; // 072: restrito às suas unidades
+import { publicar, contatoDe } from './core/eventos.js'; // 106: webhooks de saída (nunca atrasa nem quebra)
 
 // ---------------------------------------------------------------------------
 // Faturamento (Missão M06).
@@ -520,6 +521,14 @@ export function issueInvoice(cid, actor, b = {}) {
     audit(cid, who(u), 'faturamento.fatura_emitida', 'invoice', nid, { entity_id: e.id, numero: number, total_cents: total, cobranca: withFin, ...(unit != null ? { unidade: unit } : {}) });
     return nid;
   })();
+  publicar(cid, 'fatura.emitida', () => {
+    const f = db.prepare('SELECT * FROM invoices WHERE id = ?').get(id);
+    return {
+      dados: { fatura_id: f.id, numero: f.number, emissor_id: f.entity_id, emissao: f.issue_date, vencimento: f.due_date, competencia: f.competence || null,
+        total_centavos: f.total_cents, contrato: f.contract_number || null, placa: f.plate || null },
+      contato: contatoDe(f.customer_name, f.customer_phone),
+    };
+  });
   return invoiceDetail(cid, actor, id);
 }
 
@@ -613,6 +622,7 @@ export function markPaid(cid, actor, id, b = {}) {
     }
     audit(cid, who(u), 'faturamento.fatura_paga', 'invoice', x.id, { numero: x.number, pago_em: paidAt, forma: method, recibo: receiptId });
   })();
+  publicarFaturaPaga(cid, x.id, 'manual');
   return { ...invoiceDetail(cid, actor, x.id), receipt_id: receiptId };
 }
 
@@ -644,7 +654,22 @@ export function registrarPagamentoGateway(cid, invoiceId, { paidAt, method, amou
     if (r.changes) audit(cid, actor, 'financeiro.alterado', 'fin_entry', x.fin_entry_id, { fields: ['status', 'paid_at', 'paid_cents'], status: 'pago', origem: 'gateway' });
   }
   audit(cid, actor, 'faturamento.fatura_paga', 'invoice', x.id, { numero: x.number, pago_em: paid, forma: m, recibo: receiptId, gateway: actor.id, cobranca: gw?.charge_id ?? null });
+  // 106: quem chama está numa transação; se ela for desfeita, os eventos (enfileirados no mesmo banco) também são
+  publicarFaturaPaga(cid, x.id, 'gateway');
+  if (x.fin_entry_id) publicarCobrancaPaga(cid, x.fin_entry_id);
   return { ok: true, receipt_id: receiptId };
+}
+
+/** 106: evento fatura.paga (sem dado pessoal nos dados; contato só para destinos com "incluir contato"). */
+function publicarFaturaPaga(cid, invoiceId, origem) {
+  publicar(cid, 'fatura.paga', () => {
+    const f = db.prepare('SELECT * FROM invoices WHERE id = ? AND company_id = ?').get(invoiceId, cid);
+    if (!f) return null;
+    return {
+      dados: { fatura_id: f.id, numero: f.number, emissor_id: f.entity_id, total_centavos: f.total_cents, pago_em: f.paid_at, forma: f.paid_method || null, origem },
+      contato: contatoDe(f.customer_name, f.customer_phone),
+    };
+  });
 }
 
 // ---------- estorno de baixa ----------

@@ -30,6 +30,7 @@ import { audit, companyOf } from './core/tenancy.js';
 import { can } from './core/permissions.js';
 import { encrypt, decrypt } from './crm/documents.js';
 import { logIntegration } from './core/integracoes-log.js';
+import { setPublicador } from './core/eventos.js'; // 106: eventos de reservas, contratos, faturas, cobranças e frota
 
 migration('100_webhooks_saida', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS wh_endpoints (
@@ -92,6 +93,35 @@ export const EVENTOS = {
   'atendimento.sla_violado': {
     descricao: 'Atendimento passou do prazo (SLA) de primeira resposta ou de resolução da fila.',
     campos: { atendimento_id: 'número', canal: 'whatsapp | site', setor: 'nome', tipo: 'primeira_resposta | resolucao', limite_min: 'minutos', atendente: 'nome ou vazio' },
+  },
+  // 106: eventos dos módulos de negócio (publicados por src/core/eventos.js; só identificadores e valores).
+  'reserva.criada': {
+    descricao: 'Pedido de reserva criado (atendente, site ou Lion). Ainda depende de aprovação humana.',
+    campos: { reserva_id: 'id do pedido', codigo: 'RES-AAAA-NNNNN', origem: 'atendente | site | lion', categoria_id: 'id da categoria', modelo_id: 'id do modelo', retirada_em: 'ISO', devolucao_em: 'ISO', total_centavos: 'valor da proposta em centavos' },
+  },
+  'reserva.aprovada': {
+    descricao: 'Uma pessoa aprovou o pedido de reserva (a vaga da categoria fica ocupada no período).',
+    campos: { reserva_id: 'id', codigo: 'código', versao: 'versão aprovada', total_centavos: 'valor aprovado', aprovada_em: 'ISO', validade_ate: 'ISO (prazo do checkout)', retirada_em: 'ISO', devolucao_em: 'ISO' },
+  },
+  'contrato.emitido': {
+    descricao: 'Contrato de locação emitido (aguarda aceite pelo link ou assinatura no papel).',
+    campos: { contrato_id: 'id', numero: 'número do contrato', reserva_id: 'id do pedido', codigo_reserva: 'código', total_centavos: 'valor', renovacao_de: 'número do contrato renovado ou vazio', emitido_em: 'ISO' },
+  },
+  'fatura.emitida': {
+    descricao: 'Fatura emitida no Faturamento.',
+    campos: { fatura_id: 'id', numero: 'número da fatura no CNPJ emissor', emissor_id: 'id do CNPJ emissor', emissao: 'AAAA-MM-DD', vencimento: 'AAAA-MM-DD', competencia: 'AAAA-MM ou vazio', total_centavos: 'valor', contrato: 'número do contrato ou vazio', placa: 'placa ou vazio' },
+  },
+  'fatura.paga': {
+    descricao: 'Fatura baixada como paga (baixa manual ou confirmação do gateway).',
+    campos: { fatura_id: 'id', numero: 'número', emissor_id: 'id do CNPJ', total_centavos: 'valor', pago_em: 'AAAA-MM-DD', forma: 'pix | boleto | cartao | … ou vazio', origem: 'manual | gateway' },
+  },
+  'cobranca.paga': {
+    descricao: 'Cobrança a receber do Financeiro marcada como paga.',
+    campos: { cobranca_id: 'id do lançamento', descricao: 'descrição', referencia: 'referência ou vazio', valor_centavos: 'valor', pago_centavos: 'valor pago', pago_em: 'AAAA-MM-DD', forma: 'forma ou vazio', origem: 'manual | faturamento | … (módulo que criou)' },
+  },
+  'veiculo.devolvido': {
+    descricao: 'Carro devolvido (fim de uma saída da frota: locação, uso interno ou substituto).',
+    campos: { veiculo_id: 'id', placa: 'placa', saida_id: 'id da saída', tipo: 'locacao | uso_interno | substituto | reserva', saida_em: 'AAAA-MM-DD', devolvido_em: 'AAAA-MM-DD', km_saida: 'km ou vazio', km_devolucao: 'km ou vazio', reserva_id: 'id do pedido ou vazio', contrato_id: 'id do contrato ou vazio', situacao_carro: 'disponivel | manutencao' },
   },
   'webhook.teste': {
     descricao: 'Evento de teste enviado pelo botão "Enviar teste" (só para o destino escolhido).',
@@ -387,6 +417,13 @@ export function startWebhooks() {
   worker = setInterval(() => processQueue().catch((err) => console.error('Webhooks de saída:', err.message)), 30000);
   worker.unref();
 }
+
+/** 106: algum destino ativo da empresa quer este evento? (para não montar dados à toa) */
+export function temInscrito(cid, event) {
+  return db.prepare('SELECT events FROM wh_endpoints WHERE company_id = ? AND active = 1').all(Number(cid) || 1)
+    .some((e) => parseEvents(e.events).includes(event));
+}
+setPublicador(emitEvent, temInscrito); // 106: os módulos publicam por src/core/eventos.js
 
 export function catalogo() {
   return Object.entries(EVENTOS).map(([nome, e]) => ({ nome, ...e }));

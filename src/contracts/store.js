@@ -25,6 +25,7 @@ import { anonymizeHooks } from '../crm/customers.js';
 import { DOC_TYPES, REQUIRED } from '../crm/documents.js';
 import { brl } from '../lion/pricing.js';
 import { customerAlerts, alertsText } from '../core/avisos-cliente.js'; // 102: aviso de restrição interna (só informa)
+import { publicar, isoS, contatoDe } from '../core/eventos.js'; // 106: webhooks de saída (nunca atrasa nem quebra)
 
 export const CONTRACT_STATUS = { emitido: 'Emitido — aguardando aceite/assinatura', aceito: 'Aceito eletronicamente', assinado: 'Assinado (papel)', cancelado: 'Cancelado' };
 const RESERVATION_OK = new Set(['aprovada', 'aguardando_pagamento', 'confirmada']);
@@ -628,6 +629,13 @@ export function issueContract(companyId, actor, reservationId, { override_reason
     logEvent(getContractRow(companyId, cid), actor, 'emitido', notes || null);
     return cid;
   })();
+  publicar(companyId, 'contrato.emitido', () => {
+    const k = getContractRow(companyId, id);
+    return {
+      dados: { contrato_id: k.id, numero: k.number, reserva_id: r.id, codigo_reserva: r.code, total_centavos: k.total_cents, renovacao_de: renews ? renews.number : null, emitido_em: isoS(k.created_at) },
+      contato: contatoDe(c.name, c.phone || r.customer_phone),
+    };
+  });
   return { ...contractDetail(companyId, id), issuer_warning: issuer.warning, avisos_cliente };
 }
 

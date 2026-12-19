@@ -83,6 +83,7 @@ Blocos: **Frota** (frota média, ocupação, ocupação sem oficina, carro-dias 
 - **Canais existentes**: e-mail = SMTP de Ajustes › Portal do site (`src/core/mailer.js`); WhatsApp = o mesmo remetente dos avisos automáticos (`src/avisos.js`), respeitando quem pediu para não receber. Contato: WhatsApp do cadastro do usuário (Ajustes › Usuários) ou, se vazio, o do RH com aviso ligado; e-mail do cadastro no RH.
 - **Conteúdo**: nome, período, número de linhas e totais; nos relatórios só com números agregados (frota, funil, mensais, DRE, orçado × realizado...) também as 5 primeiras linhas. Relatórios com CPF/CNPJ de cliente levam **só os totais**. O detalhe fica no sistema.
 - **Sem canal, nada é enviado** e o registro fica `sem_canal` (nunca "enviado"). Cada pessoa × canal × dia é gravado antes de enviar: **não envia duas vezes**. Se o servidor estava fora na hora, envia mais tarde no mesmo dia. Ritmo no WhatsApp: 3 s entre mensagens, até 30 por rodada.
+- **Anexar Excel (.xlsx) no e-mail** (opção do agendamento, desligada por padrão; desde a 106): o e-mail leva também a planilha do relatório salvo com as **linhas que aquela pessoa pode ver** (gerada com as permissões dela, como o texto). Nome do arquivo: `<relatório>_<de>_<até>.xlsx`. Vale só para o e-mail (o WhatsApp continua só com o texto). Se a planilha não puder ser gerada, o texto vai do mesmo jeito. O e-mail aceita até 5 anexos e 10 MB no total (`src/core/mailer.js`, campo `attachments` opcional: quem não o usa manda o mesmo e-mail de antes).
 - O servidor confere a cada 5 minutos. **Enviar agora** manda a rodada fora do horário (quem agenda). Histórico dos últimos envios na tabela.
 - Auditado: `bi.envio_agendado`, `bi.envio_alterado`, `bi.envio_desligado`, `bi.envio_manual`.
 
@@ -103,4 +104,4 @@ Os relatórios `kpi_*` usam as rotas do hub: `GET /api/orcamento/relatorios/kpi_
 - Reservas, contratos e faturas ainda não têm unidade: funil, clientes e inadimplência são do grupo todo (CNPJ filtra faturas e contratos).
 - "Cotação" = pedido de reserva registrado; cotação feita só na conversa, sem pedido, não entra no funil.
 - Custo por km depende dos km lançados na saída e na devolução; a receita da frota depende do valor da locação lançado na saída ou da conta a receber com a placa.
-- A mensagem agendada é texto (sem planilha anexa): o anexo depende de o canal de e-mail aceitar arquivos (hoje `sendMail` só envia texto).
+- O WhatsApp agendado leva só o texto (a planilha .xlsx vai apenas no e-mail, quando a opção está ligada). Testes do anexo: `test/docs-bi-rodada2.test.js`.

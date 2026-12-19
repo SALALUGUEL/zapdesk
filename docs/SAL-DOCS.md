@@ -2,7 +2,7 @@
 
 Botão **🗂️ Documentos** (cartão **Gestão** no centro da tela). Aparece para o administrador e para quem tem "Documentos da empresa: ver". Seis abas: **Repositório**, **Busca única**, **Vencimentos**, **Modelos**, **Retenção** (quem gerencia ou vê o Compliance) e **Quem acessa** (só o administrador).
 
-Código: `src/ged/store.js` (repositório, versões, trilha, modelos, retenção, acesso), `src/ged/indice.js` (busca única e vencimentos de todos os módulos), `src/ged/pdf.js` (gerador de PDF sem biblioteca nova), `src/ged/routes.js` (rotas `/api/ged`), `public/ged.js` (telas). Migração **090_ged**. Testes: `test/sal-docs.test.js`.
+Código: `src/ged/store.js` (repositório, versões, trilha, modelos, retenção, acesso), `src/ged/indice.js` (busca única e vencimentos de todos os módulos), `src/ged/pdf.js` (gerador de PDF sem biblioteca nova), `src/ged/routes.js` (rotas `/api/ged`), `public/ged.js` (telas). Migração **090_ged**; aviso automático de vencimento em `src/ged/avisos.js` (migração **106_ged_avisos**). Testes: `test/sal-docs.test.js` e `test/docs-bi-rodada2.test.js`.
 
 Os documentos de clientes (CNH, comprovantes, contrato assinado) continuam no **LION DOCS** (`docs/LION-DOCS.md`).
 
@@ -23,6 +23,8 @@ Vai aqui o que **não tem casa em outro módulo**: contratos com fornecedores e 
 | Patrimônio | fotos, notas, termos dos bens | `patrimonio.ver` |
 | Frota › Ordens de serviço | orçamentos, notas, fotos das OS | `manutencao.ver` |
 | Compras | cotações, notas e XML | `compras.gerenciar` |
+| 🤝 Licenciados (só na matriz SAL, empresa 1) | documentos dos licenciados e vigência dos contratos de licença (licenciados ativos ou suspensos) | `licenciamento.ver` ou `licenciamento.gerenciar` |
+| 🏅 Qualidade | certificados de treinamentos externos/presenciais (com validade) e certificados internos emitidos (pelo código) | `qualidade.ver` ou `qualidade.gerenciar` |
 
 Quem não tem a permissão de um módulo **não recebe nada dele** (nem a contagem). Funcionário **restrito às suas unidades** não recebe OS nem sinistros/apólices na busca (fontes ligadas a carros): consulta pelo próprio módulo, que aplica o escopo. A busca devolve só os dados de identificação (tipo, de quem, número, validade) e onde abrir; o arquivo é aberto pelo módulo de origem, que registra o download na auditoria dele. Cada busca fica na auditoria (`ged.busca_unica`, sem o termo).
 
@@ -56,7 +58,20 @@ Cada abertura grava **quem**, **quando**, **o quê** (👁️ viu no navegador, 
 - Situação: **vencido**, **vence em breve** (dentro da antecedência do documento), **em dia**, **sem validade**.
 - O contador do botão 🗂️ mostra vencidos + vencendo que a pessoa pode ver.
 - A aba **⏰ Vencimentos** junta, em ordem de data, os documentos do repositório e os dos módulos com validade (Empresas, RH, certidões das Licitações, apólices ativas da frota), conforme a permissão de cada um. Período: 15 a 180 dias (padrão 60).
-- **📋 Tarefa de renovação**: cria uma tarefa em 📋 Tarefas para o responsável, com prazo na validade (ou hoje, se já venceu, com prioridade alta). Só uma em aberto por vez; ao anexar a versão nova com validade nova, o documento libera uma tarefa nova. A tarefa **não é criada sozinha**: uma pessoa clica.
+- A aba **⏰ Vencimentos** também traz a vigência dos contratos de licença (Licenciados) e a validade dos certificados externos da Qualidade, com as mesmas permissões da busca.
+- **📋 Tarefa de renovação**: cria uma tarefa em 📋 Tarefas para o responsável, com prazo na validade (ou hoje, se já venceu, com prioridade alta). Só uma em aberto por vez; ao anexar a versão nova com validade nova, o documento libera uma tarefa nova.
+
+### 5.1 Aviso automático de vencimento (106)
+
+Fica na aba **⏰ Vencimentos**, no quadro **🔔 Aviso automático de vencimento** (só para quem tem `ged.gerenciar`).
+
+- **Vem desligado.** Ligado, o servidor confere **a cada hora** e cria **uma tarefa** em 📋 Tarefas para o responsável quando o documento entra na antecedência, com prazo na validade. É **uma vez por documento e vencimento** (fica gravado em `ged_expiry_notices`): renovou com validade nova, o próximo vencimento gera um aviso novo.
+- **Repositório:** usa o "aviso com N dias de antecedência" de cada documento e o **responsável do documento**; sem responsável, o **responsável padrão**. Se já houver tarefa de renovação aberta, não cria outra; a tarefa criada vira a tarefa de renovação do documento.
+- **Módulos** (Empresas, RH, certidões das Licitações, apólices, contratos de licença e certificados da Qualidade): só com **"Incluir os módulos"** ligado. Usam a **antecedência configurada** (1 a 180 dias, padrão 30) e o **responsável padrão**, e só se ele tiver a permissão daquele módulo. Sem a permissão, o aviso não é criado e conta como "sem permissão", para não mostrar dado do módulo a quem não pode ver.
+- Documento que **já venceu** quando o aviso é ligado não gera tarefa (evita uma enxurrada de tarefas). Ele continua na lista de vencidos; use o botão "📋 Tarefa de renovação".
+- As tarefas saem **em nome de quem salvou a configuração**. Se essa pessoa for desativada, os avisos param até alguém salvar de novo.
+- **▶️ Conferir agora** roda na hora e mostra o resumo: criadas, já avisados, sem responsável, sem permissão e com tarefa aberta.
+- O Lion não configura nem roda. Fica na auditoria: `ged.aviso_vencimento_config`, `ged.aviso_vencimento` (um por tarefa) e `ged.aviso_vencimento_rodar`.
 
 ## 6. Modelos que geram PDF
 
@@ -88,6 +103,7 @@ As três são **só de pessoas** (HUMAN_ONLY): o Lion (IA) não vê, não busca 
 - Pastas: `GET /pastas`, `POST /pastas`, `POST /pastas/sugeridas`, `PUT /pastas/:id`, `POST /pastas/:id/arquivar`
 - Documentos: `GET /documentos`, `POST /documentos` (multipart, campo `file`), `GET /documentos/:id`, `PUT /documentos/:id`, `POST /documentos/:id/versoes` (multipart), `POST /documentos/:id/arquivar`, `POST /documentos/:id/reativar`, `POST /documentos/:id/tarefa-renovacao`, `GET /documentos/:id/arquivo?versao=N&view=1`
 - Busca e vencimentos: `GET /busca?q=`, `GET /vencimentos?dias=`, `GET /fontes`
+- Aviso automático de vencimento (`ged.gerenciar`): `GET /aviso-vencimento`, `PUT /aviso-vencimento` (`{ ativo, dias, responsavel_id, incluir_modulos }`), `POST /aviso-vencimento/rodar`
 - Retenção: `GET /retencao`
 - Modelos: `GET /modelos`, `POST /modelos`, `PUT /modelos/:id`, `POST /modelos/:id/arquivar`, `POST /modelos/:id/previa`, `POST /modelos/:id/gerar`
 - Acesso: `GET /acesso`, `PUT /acesso/:userId`
@@ -101,5 +117,4 @@ A pasta `data/ged` entra no backup dos arquivos no Dropbox (`src/backup-arquivos
 - Assinatura eletrônica (ICP-Brasil ou plataforma de assinatura) — depende de contratação e credencial.
 - Emissão/consulta automática de certidões nos órgãos (Receita/PGFN, FGTS, TST, SEFAZ, prefeitura) — depende de integração.
 - OCR e busca dentro do texto dos arquivos — depende de serviço de OCR.
-- Aviso automático (WhatsApp/e-mail/tarefa criada sozinha) do vencimento — hoje é contador, aba de vencimentos e tarefa criada por uma pessoa.
-- Licenciamento e Qualidade (certificados) ainda não entram na busca única.
+- Aviso de vencimento por WhatsApp ou e-mail direto: o aviso automático cria a tarefa, e a tarefa notifica o responsável pelos canais das 📋 Tarefas.

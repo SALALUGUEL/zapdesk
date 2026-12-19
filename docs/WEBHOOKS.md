@@ -87,17 +87,26 @@ Os campos de `dados` não trazem dado pessoal. Com "incluir contato" ligado, che
 | `atendimento.finalizado` | A equipe finalizou o atendimento | `atendimento_id`, `canal`, `setor`, `atendente`, `aberto_em`, `finalizado_em`, `primeira_resposta_s`, `duracao_s`, `motivo` |
 | `atendimento.avaliado` | O cliente respondeu a pesquisa de satisfação | `atendimento_id`, `canal`, `nota` (1 a 5), `atendente` |
 | `atendimento.sla_violado` | O atendimento passou do prazo da fila | `atendimento_id`, `canal`, `setor`, `tipo` (`primeira_resposta`/`resolucao`), `limite_min`, `atendente` |
+| `reserva.criada` | Pedido de reserva criado (atendente, site ou Lion); ainda depende de aprovação humana | `reserva_id`, `codigo`, `origem` (`atendente`/`site`/`lion`), `categoria_id`, `modelo_id`, `retirada_em`, `devolucao_em`, `total_centavos` |
+| `reserva.aprovada` | Uma pessoa aprovou o pedido | `reserva_id`, `codigo`, `versao`, `total_centavos`, `aprovada_em`, `validade_ate`, `retirada_em`, `devolucao_em` |
+| `contrato.emitido` | Contrato de locação emitido | `contrato_id`, `numero`, `reserva_id`, `codigo_reserva`, `total_centavos`, `renovacao_de`, `emitido_em` |
+| `fatura.emitida` | Fatura emitida no Faturamento | `fatura_id`, `numero`, `emissor_id`, `emissao`, `vencimento`, `competencia`, `total_centavos`, `contrato`, `placa` |
+| `fatura.paga` | Fatura baixada (manual ou confirmação do gateway) | `fatura_id`, `numero`, `emissor_id`, `total_centavos`, `pago_em`, `forma`, `origem` (`manual`/`gateway`) |
+| `cobranca.paga` | Cobrança a receber do Financeiro marcada como paga (inclui a cobrança ligada a uma fatura) | `cobranca_id`, `descricao`, `referencia`, `valor_centavos`, `pago_centavos`, `pago_em`, `forma`, `origem` (módulo que criou) |
+| `veiculo.devolvido` | Fim de uma saída da frota (devolução) | `veiculo_id`, `placa`, `saida_id`, `tipo`, `saida_em`, `devolvido_em`, `km_saida`, `km_devolucao`, `reserva_id`, `contrato_id`, `situacao_carro` |
 | `webhook.teste` | Botão "Enviar teste" (vai só para o destino escolhido) | `mensagem` |
 
 Os eventos de grupos do WhatsApp não são publicados.
 
+Eventos de negócio (106): datas com hora em ISO 8601 (UTC) e datas simples em `AAAA-MM-DD`; valores em centavos. Os dados nunca levam CPF/CNPJ, e-mail ou endereço. Com "incluir contato", `contato` traz só o nome e o telefone do cliente (no `veiculo.devolvido` de uso interno, nada). Os eventos de reservas, contratos, faturas, cobranças e frota são da empresa onde a operação aconteceu. Uma falha na publicação nunca atrasa nem desfaz a operação: a fatura é emitida, a reserva aprovada etc. do mesmo jeito. Quando a operação está dentro de uma transação que é desfeita (ex.: baixa pelo gateway que falhou), o evento também é desfeito. Testes: `test/connect-eventos.test.js`.
+
 ### Acrescentar um evento novo (para quem desenvolve)
 
 1. Acrescente o nome, a descrição e os campos em `EVENTOS` (`src/webhooks-saida.js`) e nesta tabela.
-2. No módulo, chame `emitEvent(companyId, 'modulo.acao', dados, { contato })`. A função nunca lança erro e não espera a entrega, por isso não atrapalha o fluxo de quem chama.
+2. No módulo, chame `publicar(companyId, 'modulo.acao', () => ({ dados, contato }))` de `src/core/eventos.js` (sem importar o `webhooks-saida.js`, para não mexer na ordem de carga). Os dados só são montados se algum destino ligado quiser o evento. A função nunca lança erro e não espera a entrega, por isso não atrapalha o fluxo de quem chama. (O atendimento usa `emitEvent` direto, como antes.)
 3. Não coloque em `dados` CPF, documento, valor de cartão, token ou senha. Dado pessoal do cliente vai só em `contato`.
 
-Eventos sugeridos para as próximas frentes (ainda **não** publicados): `reserva.criada`, `reserva.aprovada`, `contrato.emitido`, `fatura.paga`, `veiculo.devolvido`.
+Ainda **não** publicados (ideias): `contrato.aceito`, `reserva.cancelada`, `veiculo.retirado`, `multa.registrada`.
 
 ## 5. Rotas (`/api/webhooks-saida`, todas com "Webhooks de saída: gerenciar")
 

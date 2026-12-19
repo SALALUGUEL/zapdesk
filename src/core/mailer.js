@@ -98,14 +98,37 @@ export async function verifyMail(timeoutMs = 10000) {
   }
 }
 
-/** Envia um e-mail de texto simples. Lança erro com mensagem em português se não der. */
-export async function sendMail({ to, subject, text }) {
+// 106: anexos opcionais (retrocompatível: quem não passa `attachments` manda o mesmo e-mail de antes).
+export const MAX_ATTACHMENTS = 5;
+export const MAX_ATTACHMENTS_BYTES = 10 * 1024 * 1024; // soma dos anexos (servidores costumam recusar acima de ~10-25 MB)
+/** Confere e normaliza os anexos: [{ filename, content: Buffer, contentType? }]. Lança ValidationError em português. */
+export function cleanAttachments(list) {
+  if (list == null) return null;
+  if (!Array.isArray(list)) throw new ValidationError('ANEXO_INVALIDO', 'Anexos inválidos');
+  if (!list.length) return null;
+  if (list.length > MAX_ATTACHMENTS) throw new ValidationError('ANEXO_INVALIDO', `No máximo ${MAX_ATTACHMENTS} anexos por e-mail`);
+  let total = 0;
+  const out = list.map((a) => {
+    const content = Buffer.isBuffer(a?.content) ? a.content : (typeof a?.content === 'string' ? Buffer.from(a.content, 'utf8') : null);
+    if (!content) throw new ValidationError('ANEXO_INVALIDO', 'Anexo sem conteúdo');
+    const filename = String(a.filename || 'anexo').replace(/[\r\n"\\/<>:*?|]+/g, '_').trim().slice(0, 120) || 'anexo';
+    const contentType = /^[a-z]+\/[a-z0-9.+-]+$/i.test(String(a.contentType || '')) ? String(a.contentType) : 'application/octet-stream';
+    total += content.length;
+    return { filename, content, contentType };
+  });
+  if (total > MAX_ATTACHMENTS_BYTES) throw new ValidationError('ANEXO_GRANDE', 'Os anexos passam de 10 MB');
+  return out;
+}
+
+/** Envia um e-mail de texto simples (com anexos opcionais). Lança erro com mensagem em português se não der. */
+export async function sendMail({ to, subject, text, attachments }) {
   if (!isEmail(to)) throw new ValidationError('EMAIL_INVALIDO', 'E-mail de destino inválido');
-  if (fake) return fake({ to, subject, text });
+  const files = cleanAttachments(attachments);
+  if (fake) return fake(files ? { to, subject, text, attachments: files } : { to, subject, text });
   if (!mailConfigured()) throw Object.assign(new Error('O envio de e-mail não está configurado (Ajustes › Portal do site).'), { code: 'EMAIL_DESLIGADO' });
   const s = mailSettings();
   try {
-    await getTransport().sendMail({ from: { name: s.from_name, address: s.from }, to, subject, text });
+    await getTransport().sendMail({ from: { name: s.from_name, address: s.from }, to, subject, text, ...(files ? { attachments: files } : {}) });
   } catch (err) {
     transport = null;
     const m = String(err?.message || err);

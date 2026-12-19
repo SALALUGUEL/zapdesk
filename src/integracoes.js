@@ -84,6 +84,7 @@ export const CATEGORIES = {
   mensageria: 'Mensagens (WhatsApp)', ia: 'Inteligência artificial', armazenamento: 'Armazenamento e backup', email: 'E-mail',
   site: 'Site e portal', acesso: 'Acesso externo', notificacoes: 'Notificações', importacao: 'Importações de arquivos',
   pagamentos: 'Pagamentos', frota: 'Frota e trânsito', documentos: 'Documentos e assinatura', fiscal: 'Fiscal', reservas: 'Reservas',
+  governo: 'Governo e licitações', // 106 (PNCP)
 };
 export const SCOPES = { instalacao: 'Da instalação (vale para o sistema todo)', empresa: 'Da empresa' };
 /** Pendências do dono (sal/PENDENCIAS.md) que travam integrações. Texto curto para a tela. */
@@ -270,6 +271,19 @@ export const CATALOG = [
       if (!total) return { situation: 'inativa', detail: 'Nenhum destino cadastrado.', last_at };
       const desistiu = scalar("SELECT COUNT(*) FROM wh_deliveries WHERE company_id = ? AND status = 'desistiu' AND created_at >= ?", cid, now() - DAY) || 0;
       return { situation: 'ativa', detail: `${total} destino(s) ligado(s).`, last_at, warning: desistiu ? `${desistiu} entrega(s) sem sucesso após 7 tentativas em 24 h` : null };
+    },
+  },
+  // 106: PNCP — API pública de consulta (sem credencial), usada só quando a pessoa clica em "Buscar" nas Licitações
+  // (src/licitacoes/pncp.js, que já registra cada consulta com a chave 'pncp'). Situação pelas consultas reais.
+  {
+    key: 'pncp', name: 'PNCP — Portal Nacional de Contratações Públicas (busca de licitações)', category: 'governo', scope: 'empresa', where: '🏛️ Licitações › Buscar no PNCP',
+    detect(cid) {
+      const last = db.prepare("SELECT ok, at FROM integration_logs WHERE company_id = ? AND integration_key = 'pncp' AND actor <> 'verificacao' ORDER BY at DESC, id DESC LIMIT 1").get(cid) || null;
+      const importadas = scalar('SELECT COUNT(*) FROM gov_bids WHERE company_id = ? AND pncp_id IS NOT NULL', cid) || 0;
+      const imp = importadas ? ` ${importadas} licitação(ões) importada(s) do portal.` : '';
+      if (!last) return { situation: 'inativa', detail: `Disponível: API pública de consulta, sem login nem credencial. Nada é automático: só consulta quando alguém clica em Buscar.${imp}` };
+      if (!last.ok) return { situation: 'ativa', detail: `A última consulta ao portal falhou (o PNCP pode estar fora do ar).${imp}`, last_at: last.at, warning: 'Última consulta ao PNCP falhou' };
+      return { situation: 'ativa', detail: `Última consulta ao portal funcionou.${imp}`, last_at: last.at };
     },
   },
   {

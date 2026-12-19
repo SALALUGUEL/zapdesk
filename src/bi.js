@@ -815,9 +815,8 @@ export function runSaved(cid, actor, id) {
   if (!s.active || !canOpenSaved(actor, s)) throw notFound('Relatório salvo não encontrado');
   return { saved: shapeSaved(cid, s), ...runConfig(cid, actor, json(s.config_json, {})) };
 }
-export function savedFile(cid, actor, id, fmt) {
-  const r = runSaved(cid, actor, id);
-  const numeric = fmt === 'xlsx';
+/** Linhas da planilha de um relatório já rodado (cabeçalho + dados). numeric = valores como número (XLSX). */
+function savedData(r, numeric) {
   const cell = (v, t) => {
     if (t === 'money') return numeric ? Number(((Number(v) || 0) / 100).toFixed(2)) : (v == null ? '' : dec(v));
     if (t === 'pct') return v == null ? '' : (numeric ? Math.round(v * 10000) / 100 : `${(Math.round(v * 1000) / 10).toString().replace('.', ',')}%`);
@@ -825,10 +824,14 @@ export function savedFile(cid, actor, id, fmt) {
     if (t === 'int') return numeric ? Number(v) || 0 : String(v ?? 0);
     return v ?? '';
   };
-  const data = [r.columns.map((c) => (c.type === 'pct' && numeric ? `${c.label} (%)` : c.label)), ...r.rows.map((row) => row.map((v, i) => cell(v, r.columns[i].type)))];
+  return [r.columns.map((c) => (c.type === 'pct' && numeric ? `${c.label} (%)` : c.label)), ...r.rows.map((row) => row.map((v, i) => cell(v, r.columns[i].type)))];
+}
+const savedSlug = (name) => norm(name).replace(/[^a-z0-9]+/g, '_').slice(0, 40) || 'relatorio';
+export function savedFile(cid, actor, id, fmt) {
+  const r = runSaved(cid, actor, id);
+  const data = savedData(r, fmt === 'xlsx');
   audit(cid, who(actor.user), 'relatorios.exportado', 'bi_saved_report', r.saved.id, { relatorio: r.key, salvo: r.saved.name, formato: fmt, de: r.from, ate: r.to, linhas: r.rows.length });
-  const slug = norm(r.saved.name).replace(/[^a-z0-9]+/g, '_').slice(0, 40) || 'relatorio';
-  return fileOut(`${slug}_${r.from}_${r.to}`, fmt, data, r.saved.name.slice(0, 31));
+  return fileOut(`${savedSlug(r.saved.name)}_${r.from}_${r.to}`, fmt, data, r.saved.name.slice(0, 31));
 }
 
 // ========================================================================== ENVIO AGENDADO
@@ -873,6 +876,7 @@ function cleanSchedule(cid, actor, b, cur = null) {
   const ch = b.channels ?? json(cur?.channels_json, {});
   const chans = { email: truthy(ch.email), whatsapp: truthy(ch.whatsapp) };
   if (!chans.email && !chans.whatsapp) throw fail('SEM_CANAL', 'Escolha e-mail e/ou WhatsApp');
+  if (chans.email && truthy(ch.xlsx)) chans.xlsx = true; // 106: planilha .xlsx anexa no e-mail (desligado por padrão)
   const raw = b.recipients ?? json(cur?.recipients_json, []);
   const ids = [...new Set((Array.isArray(raw) ? raw : []).map(Number).filter(Boolean))].slice(0, 30);
   if (!ids.length) throw fail('SEM_DESTINATARIO', 'Escolha ao menos uma pessoa');
@@ -978,9 +982,15 @@ export async function runSchedules({ ms = Date.now(), cid = null, scheduleId = n
       let waSent = 0;
       for (const uid of json(s.recipients_json, [])) {
         const u = userRow(s.company_id, uid);
-        let text = null; let rows = 0; let denied = !u || !mayReceive(u, saved.report_key);
+        let text = null; let rows = 0; let denied = !u || !mayReceive(u, saved.report_key); let attach = null;
         if (!denied) {
-          try { const r = runConfig(s.company_id, asActor(u), cfg, today(ms)); rows = r.total_rows; text = messageFor(saved, r, byName); } catch (err) { if (err.code === 'SEM_PERMISSAO' || err.status === 403 || err.status === 404) denied = true; else text = null; }
+          try {
+            const r = runConfig(s.company_id, asActor(u), cfg, today(ms)); rows = r.total_rows; text = messageFor(saved, r, byName);
+            // 106: anexo XLSX com as linhas que ESTA pessoa pode ver (rodado com as permissões dela). Falha no anexo não impede o texto.
+            if (chans.email && chans.xlsx) {
+              try { attach = [{ filename: `${savedSlug(saved.name)}_${r.from}_${r.to}.xlsx`, content: writeXlsx(savedData(r, true), saved.name.slice(0, 31)), contentType: XLSX_MIME }]; } catch { attach = null; }
+            }
+          } catch (err) { if (err.code === 'SEM_PERMISSAO' || err.status === 403 || err.status === 404) denied = true; else text = null; }
         }
         const contact = u ? channels.contact(s.company_id, u.id) : {};
         for (const ch of ['email', 'whatsapp']) {
@@ -991,7 +1001,8 @@ export async function runSchedules({ ms = Date.now(), cid = null, scheduleId = n
           if (text == null) { mark(id, 'falhou', { error: 'não foi possível gerar o relatório' }); res.falhas += 1; continue; }
           if (ch === 'email') {
             if (!mailOn || !contact.email) { mark(id, 'sem_canal', { error: !mailOn ? 'e-mail (SMTP) não configurado' : 'pessoa sem e-mail no RH' }); res.sem_canal += 1; continue; }
-            try { await channels.mail({ to: contact.email, subject: `Relatório: ${saved.name}`, text: text.replace(/\*/g, '') }); mark(id, 'enviado', { rows }); res.enviados += 1; } catch (err) { mark(id, 'falhou', { error: err.message || err }); res.falhas += 1; }
+            const mailText = text.replace(/\*/g, '') + (attach ? '\n\nAnexo: planilha .xlsx com as linhas do relatório.' : '');
+            try { await channels.mail({ to: contact.email, subject: `Relatório: ${saved.name}`, text: mailText, ...(attach ? { attachments: attach } : {}) }); mark(id, 'enviado', { rows }); res.enviados += 1; } catch (err) { mark(id, 'falhou', { error: err.message || err }); res.falhas += 1; }
           } else {
             if (!waOn || !contact.phone) { mark(id, 'sem_canal', { error: !waOn ? 'WhatsApp não conectado' : 'pessoa sem WhatsApp cadastrado' }); res.sem_canal += 1; continue; }
             if (waSent >= sendOpts.maxWhatsappPerRun) { mark(id, 'pulado', { error: 'limite de envios por rodada' }); continue; }
