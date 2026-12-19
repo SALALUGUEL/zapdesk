@@ -33,6 +33,7 @@ import * as importar from './importar.js';
 import * as acesso from './acesso.js';
 import * as dropbox from './dropbox.js';
 import * as portais from './portais.js';
+import * as cliente from './cliente.js';
 import * as fin from '../financeiro.js';
 import { minhasReservas } from '../lion/payments.js';
 import { allowedOrigins } from '../webchat.js';
@@ -252,6 +253,23 @@ export function mountPortal(app) {
   r.post('/api/me/motorista/ocorrencia', logged, (req, res, next) => (limited(`ocor:${req.account.id}`, 10, 3600) ? tooMany(res, 'Muitas ocorrências seguidas. Fale conosco pelo WhatsApp.') : next()),
     withFiles, send((req) => portais.driverIncident(req.account, fb(req), req.files || [], meta(req))));
   r.get('/api/me/proprietario', logged, send((req) => portais.ownerView(req.account, { preset: String(req.query.periodo || '90') })));
+  r.get('/api/me/proprietario/extrato.csv', logged, (req, res) => {
+    try {
+      const f = portais.ownerMonthCsv(req.account, String(req.query.mes || ''));
+      res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${f.name}"`, 'Cache-Control': 'private, no-store' });
+      res.send(f.csv);
+    } catch (err) { sendError(res, err); }
+  });
+
+  // ---------------- SAL CLIENT: Minhas locações (092) — ./cliente.js, docs/PORTAIS.md
+  //  GET  /portal/api/me/locacoes  ·  GET .../locacoes/:id/contrato (2ª via, HTML)
+  //  POST .../locacoes/:id/prorrogacao { action, new_date, details }  ·  POST .../locacoes/:id/avaliar { score, comment }
+  r.get('/api/me/locacoes', logged, send((req) => cliente.myRentals(req.account)));
+  r.get('/api/me/locacoes/:id/contrato', logged, html((req) => cliente.myContractPage(req.account, req.params.id)));
+  r.post('/api/me/locacoes/:id/prorrogacao', logged, fields, (req, res, next) => (limited(`prorr:${req.account.id}`, 5, 3600) ? tooMany(res, 'Muitos pedidos seguidos. Fale conosco pelo WhatsApp.') : next()),
+    send((req) => cliente.requestExtension(req.account, req.params.id, fb(req), meta(req))));
+  r.post('/api/me/locacoes/:id/avaliar', logged, fields, (req, res, next) => (limited(`nps:${req.account.id}`, 20, 3600) ? tooMany(res) : next()),
+    send((req) => cliente.rateRental(req.account, req.params.id, fb(req))));
 
   app.use('/portal', r);
 }

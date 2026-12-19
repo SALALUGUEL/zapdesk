@@ -97,6 +97,11 @@ export function subjectReport(companyId, actor, customerId) {
     })),
     oportunidades: c.opportunities.map((o) => ({ titulo: o.title, etapa: o.stage, valor_cents: o.value_cents, atualizado_em: o.updated_at })),
     anotacoes_internas: c.history.map((n) => ({ em: n.at, tipo: n.kind, texto: n.text })),
+    // 092: restrições internas e avaliações (NPS) também são dados do titular (LGPD art. 18, II)
+    restricoes_internas: hasTbl('crm_restrictions') ? db.prepare('SELECT category, reason, status, proposed_at, decided_at, lifted_at, lift_reason FROM crm_restrictions WHERE company_id = ? AND customer_id = ? ORDER BY id').all(companyId, c.id)
+      .map((x) => ({ categoria: x.category, motivo: x.reason, situacao: x.status, proposta_em: x.proposed_at, decidida_em: x.decided_at, encerrada_em: x.lifted_at, motivo_encerramento: x.lift_reason })) : [],
+    avaliacoes_nps: hasTbl('crm_nps') ? db.prepare('SELECT score, comment, channel, answered_at FROM crm_nps WHERE company_id = ? AND customer_id = ? ORDER BY id').all(companyId, c.id)
+      .map((x) => ({ nota: x.score, comentario: x.comment, canal: x.channel, em: x.answered_at })) : [],
     operadores,
     retencao_meses: months,
     registro_lgpd: lgpdLog.map((l) => ({ acao: l.action, por: l.actor_type, em: l.at })),
@@ -115,6 +120,7 @@ const fmtDoc = (d) => { const x = String(d || '').replace(/\D/g, ''); if (x.leng
 const table = (head, rows) => (rows.length
   ? `<table><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((x) => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>`
   : '<p class="none">Nenhum registro.</p>');
+const hasTbl = (n) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(n);
 const PAY_STATUS = { pendente: 'Aguardando pagamento', pago: 'Pago', falhou: 'Falhou', cancelado: 'Cancelado', reembolsado: 'Reembolsado' };
 const fmtPhone = (p) => { const x = String(p || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''); if (x.length === 11) return x.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3'); if (x.length === 10) return x.replace(/(\d{2})(\d{4})(\d{4})/, '($1) $2-$3'); return p || ''; };
 const ACTIONS = { 'lgpd.relatorio_titular': 'Relatório do titular gerado', 'lgpd.cliente_anonimizado': 'Dados pessoais anonimizados' };
@@ -190,6 +196,8 @@ export function subjectReportHtml(r) {
   ${r.oportunidades.length ? `<h2>Negociações</h2>${table(['Assunto', 'Etapa', 'Valor', 'Atualizado'], r.oportunidades.map((o) => [esc(o.titulo), esc(o.etapa), brl(o.valor_cents), dd(o.atualizado_em)]))}` : ''}
 
   ${r.anotacoes_internas.length ? `<h2>Anotações da equipe</h2>${table(['Data', 'Anotação'], r.anotacoes_internas.map((n) => [dt(n.em), esc(n.texto)]))}` : ''}
+  ${r.restricoes_internas?.length ? `<h2>Restrições internas</h2>${table(['Categoria', 'Motivo', 'Situação', 'Proposta', 'Decidida', 'Encerrada'], r.restricoes_internas.map((x) => [esc(x.categoria), esc(x.motivo), esc(x.situacao), dd(x.proposta_em), dd(x.decidida_em), x.encerrada_em ? `${dd(x.encerrada_em)} — ${esc(x.motivo_encerramento)}` : '—']))}` : ''}
+  ${r.avaliacoes_nps?.length ? `<h2>Avaliações (NPS)</h2>${table(['Data', 'Nota', 'Comentário'], r.avaliacoes_nps.map((x) => [dt(x.em), String(x.nota), esc(x.comentario || '')]))}` : ''}
 
   <h2>Para que usamos os dados</h2>
   <ul>

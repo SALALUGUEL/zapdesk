@@ -39,8 +39,9 @@ Datas são em segundos (Unix). Valores são em centavos.
 | GET | `/api/crm/customers?q=&stage=&type=` | crm.ver | Lista/procura (nome, CPF/CNPJ, telefone, e-mail) |
 | POST | `/api/crm/customers` | crm.editar | Cria cliente (`type` pf/pj, `name`, `doc`, `phone`, `email`, CNH, endereço, `consent_marketing`...) |
 | GET | `/api/crm/customers/:id` | crm.ver | Ficha completa: contatos, conversas, condutores, oportunidades, reservas, lembretes, histórico, possíveis duplicados |
+| GET | `/api/crm/customers/:id/relacionamento` | crm.ver | Classificação interna (conta aberta), restrições, NPS, fidelidade e mesclagens — demais rotas de Relacionamento em docs/CRM.md §4 |
 | PUT | `/api/crm/customers/:id` | crm.editar | Altera |
-| POST | `/api/crm/customers/:id/merge` | crm.editar | `{from_id}` une o outro cadastro a este |
+| POST | `/api/crm/customers/:id/merge` | crm.editar | `{from_id}` une o outro cadastro a este: transfere todos os registros ligados e guarda a cópia do outro em `crm_merges` (CPF/CNPJ diferentes são recusados) |
 | POST | `/api/crm/customers/:id/anonymize` | admin | `{reason}` LGPD, sem volta |
 | GET | `/api/crm/customers/:id/lgpd-report[?format=json]` | admin | Relatório do titular (página para imprimir ou JSON). Registrado na auditoria |
 | GET | `/api/crm/lgpd/retention` | admin | Prazo de guarda, última execução e registro das ações LGPD |

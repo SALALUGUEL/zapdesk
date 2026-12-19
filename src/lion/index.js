@@ -59,6 +59,7 @@ import './payments.js'; // 083 (pagamento online do pedido de reserva pelo Asaas
 import '../frota/caucao.js'; // 085 (caução da locação: pré-autorização no cartão pelo Asaas e caução manual)
 import '../cobranca.js'; // 088 (cobrança: encargos, acordos com parcelamento, régua configurável e aging)
 import '../seguranca.js'; // 093 (segurança: sessões, política de senha, perfis de permissão, pedidos LGPD do titular)
+import '../crm/relacionamento.js'; // 092 (CRM: classificação interna, restrições, NPS, fidelidade e mesclagens auditadas)
 import { sweepExpired } from './reservations.js';
 
 try {

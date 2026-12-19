@@ -1,4 +1,4 @@
-# CRM — Ficha 360º e Segmentos
+# CRM — Ficha 360º, Segmentos e Relacionamento
 
 O CRM (📇 Clientes) é o cadastro único de clientes PF/PJ, com funil, lembretes, condutores, documentos (LION DOCS, ver `docs/LION-DOCS.md`) e LGPD. Este documento cobre duas partes: a **ficha 360º** e os **segmentos** (filtros salvos usados como público de um Disparo).
 
@@ -97,3 +97,50 @@ Na tela **📣 Disparos**, em "Quem recebe", há a opção **"Só um segmento do
 - Quem respondeu **SAIR** (com ou sem o 9 da frente) nunca entra, com qualquer filtro, e o motor confere de novo antes de cada envio. Números da própria equipe também ficam de fora, como em qualquer disparo.
 - Como os demais públicos, só alcança quem **já tem conversa** no WhatsApp.
 - Só administradores (a mesma regra dos Disparos). O segmento precisa ser da empresa do administrador e estar ativo. Ao agendar ou editar o disparo, fica na auditoria `crm.segmento_usado_disparo` com o número do disparo.
+
+## 4. Relacionamento (migração 092) — `src/crm/relacionamento.js`, `public/crm-relacionamento.js`
+
+Na ficha do cliente aparece o bloco **🤝 Relacionamento** e, no CRM, a aba **🤝 Relacionamento** (Restrições, NPS, Possíveis duplicados, Mesclagens e, para o administrador, Configurar). Classificação e restrição são **avisos internos**: nada no sistema nega, bloqueia ou muda preço sozinho por causa delas. Quem decide atender é sempre uma pessoa.
+
+### Classificação interna (score 0–100)
+- Calculada na hora, na empresa de quem pede, dentro da janela configurada (padrão sugerido: 24 meses). A ficha mostra a **conta inteira**: pontuação inicial, cada critério, quantas ocorrências, pontos de cada uma e total.
+- Critérios: fatura paga depois do vencimento (−), fatura/cobrança vencida em aberto hoje (−), multa atribuída ao cliente (exceto cancelada) (−), sinistro/avaria ligado ao cliente (exceto cancelado) (−), locação concluída — contrato aceito ou assinado (+, até um limite).
+- **Os pontos são uma sugestão inicial** (base 100; −5, −15, −3, −10; +2 por locação até +20; faixas A ≥ 90 Excelente, B ≥ 70 Bom, C ≥ 50 Atenção, D < 50 Crítico). A SAL deve revisar e salvar os seus em Configurar (só administrador; fica no audit `crm.classificacao_configurada`). Enquanto não salvar, a tela avisa "pontos da sugestão inicial".
+- Cliente sem nenhuma ocorrência aparece como "Sem histórico".
+- Só contagens: a classificação não mostra valores em R$.
+
+### Restrição interna (com aprovação humana)
+- **Propor** (`crm.editar`): categoria (inadimplência, avaria/sinistro, multas, documentação, conduta, outro) e motivo com fatos (mín. 10 caracteres). Não pode haver duas da mesma categoria propostas/ativas para o mesmo cliente.
+- **Aprovar ou recusar** (permissão nova `crm.restricao.aprovar`, só pessoas — está em `HUMAN_ONLY`): quem propôs **não decide a própria proposta**; recusa exige motivo.
+- **Encerrar** (mesma permissão): exige motivo (ex.: dívida quitada).
+- Restrição ativa aparece em vermelho na ficha do cliente. Para outros módulos (reservas, contratos, balcão) existe `restrictionAlert(cid, { customerId, doc })`, que só devolve o aviso e nunca bloqueia.
+- Audit: `crm.restricao_proposta`, `crm.restricao_aprovada`, `crm.restricao_recusada`, `crm.restricao_encerrada`.
+- LGPD: restrições e respostas de NPS entram no relatório do titular (art. 18); ao anonimizar o cliente, o motivo e as observações viram "[apagado na anonimização (LGPD)]" e o comentário do NPS é apagado.
+
+### NPS pós-locação
+- Nota de 0 a 10 (uma por contrato). O cliente responde na **Minha conta** do site (contratos aceitos/assinados depois da devolução) ou a equipe registra (ex.: por telefone; `crm.editar`).
+- Relatório do período: promotores (9–10), neutros (7–8), detratores (0–6) e NPS = % promotores − % detratores.
+- O convite automático por WhatsApp não foi ligado (fica para os Avisos/Disparos; pendência).
+
+### Fidelidade
+- Níveis por número de locações concluídas, com benefício em **texto**. Não existe nível nem benefício padrão: sem níveis cadastrados pelo administrador, o programa fica desligado. Nenhum desconto é aplicado automaticamente.
+- O nível aparece na ficha e na Minha conta do cliente.
+
+### Duplicados e mesclagens
+- **Possíveis duplicados** da empresa inteira: mesmo telefone (últimos 10 dígitos), mesmo e-mail ou mesmo nome sem acento (nome igual com CPF/CNPJ diferentes não conta). Escolhe-se o principal e une-se os outros.
+- **Unir cadastros** (`POST /api/crm/customers/:id/merge`) agora transfere **todos** os registros ligados (reservas, contratos, faturas, cobranças, saídas da frota, multas, sinistros, pedágios, assistência, jurídico, origem/cupons do Marketing, solicitações do site, perfis do portal, e-mails, manutenção, carros do proprietário, restrições e NPS — lista em `CUSTOMER_REFS`), recusa cadastros com CPF/CNPJ diferentes e anonimizados, e grava em `crm_merges` a cópia completa do cadastro que deixou de existir e quantos registros de cada tabela foram transferidos.
+
+### Rotas (`/api/crm`)
+| Método | Rota | Quem |
+|---|---|---|
+| GET | `/relacionamento/meta` | crm.ver |
+| PUT | `/relacionamento/classificacao` · `/relacionamento/fidelidade` | administrador |
+| GET | `/relacionamento/restricoes?status=` | crm.ver |
+| POST | `/customers/:id/restricoes` | crm.editar |
+| POST | `/relacionamento/restricoes/:id/decidir` (`approve`, `note`) · `/relacionamento/restricoes/:id/encerrar` (`reason`) | crm.restricao.aprovar |
+| GET | `/relacionamento/nps?de=&ate=` | crm.ver |
+| POST | `/customers/:id/nps` (`score`, `comment`, `contract_id`) | crm.editar |
+| GET | `/relacionamento/duplicados` · `/relacionamento/mesclagens` | crm.ver |
+| GET | `/customers/:id/relacionamento` · `/customers/:id/classificacao` | crm.ver |
+
+Dados: `crm_settings`, `crm_restrictions`, `crm_nps`, `crm_merges`. Testes: `test/crm-relacionamento.test.js`.
