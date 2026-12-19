@@ -85,6 +85,7 @@ import '../ligacoes.js'; // 107 (ligações entre módulos: carros do contrato p
 import '../horas-uteis.js'; // 108 (SAL CORE: calendário de horas úteis — expediente, feriados da empresa na tabela do Jurídico, opções)
 import '../marketing-beneficios.js'; import '../governanca-avisos.js'; // 109 (Marketing: benefício na fatura e origem no pedido; NPS no WhatsApp; Governança: avisos ativos)
 import '../estoque-avancado.js'; import '../contabil-retencoes.js'; // 110 (SAL STOCK rodada 2: ABC, lote/validade/série, custo por local; SAL ACCOUNTING: rascunho das retenções)
+import '../atendimento-canais.js'; import '../juridico-notificacao-wa.js'; import '../rh-mudanca-funcao.js'; // 112 (atendimento: horário/mensagem fora do horário por canal e etiquetas por equipe; jurídico: notificação por WhatsApp com PDF; RH: troca de cargo com data e ASO de mudança de função)
 import { sweepExpired } from './reservations.js';
 
 try {

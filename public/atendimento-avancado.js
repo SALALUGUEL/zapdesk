@@ -120,7 +120,9 @@
 
       <h3>Respostas rápidas por setor</h3>
       <p class="muted small-note">Cadastre as respostas em Ajustes › Respostas rápidas. Aqui você escolhe o setor (vazio = todos). Variáveis preenchidas ao usar: ${Object.entries(meta.variaveis).map(([k, v]) => `<code>${esc(k)}</code> ${esc(v)}`).join(' · ')}.</p>
-      <ul class="plain">${quick.map((q) => `<li><span><b>${esc(q.shortcut)}</b></span> <select data-qdep="${q.id}">${depOpt(q.department_id)}</select></li>`).join('') || '<li class="muted">Nenhuma resposta cadastrada.</li>'}</ul>`;
+      <ul class="plain">${quick.map((q) => `<li><span><b>${esc(q.shortcut)}</b></span> <select data-qdep="${q.id}">${depOpt(q.department_id)}</select></li>`).join('') || '<li class="muted">Nenhuma resposta cadastrada.</li>'}</ul>
+      <div id="atdCanaisBox"><p class="muted">Carregando horários por canal…</p></div>`;
+    loadCanais(filas.list); // 112
 
     box('atdRel').onclick = () => { atd.from = box('atdFrom').value || atd.from; atd.to = box('atdTo').value || atd.to; loadAtd(); };
     el.querySelectorAll('[data-savefila]').forEach((b) => b.onclick = async () => {
@@ -148,6 +150,75 @@
       } catch (err) { alert(err.message); }
     });
   }
+
+  // ======================================================== 112: horário por canal e etiquetas por equipe
+  async function loadCanais(setores) {
+    const el = box('atdCanaisBox');
+    if (!el) return;
+    let h; let tg; let env;
+    try { [h, tg, env] = await Promise.all([api('/api/atendimento/horarios'), api('/api/atendimento/etiquetas'), api('/api/atendimento/horarios/envios')]); } catch (err) { el.innerHTML = `<p>${esc(err.message)}</p>`; return; }
+    const enviados = Object.fromEntries(env.list.map((x) => [x.canal, x.enviadas]));
+    const ordem = [1, 2, 3, 4, 5, 6, 0];
+    const geral = h.geral.enabled ? `${h.geral.days.map((d) => h.dias[d].slice(0, 3)).join(', ')} ${h.geral.start || ''}–${h.geral.end || ''}` : 'desligado';
+    const canalForm = (c) => `<form class="card" data-canal="${c.canal}" style="padding:10px;margin:8px 0">
+        <b>${esc(c.nome)}</b> ${c.enabled ? '🟢 regra ligada' : '⚪ desligada (vale o horário geral)'} <small class="muted">· ${enviados[c.canal] || 0} aviso(s) nos últimos 30 dias</small>
+        <div class="table-wrap"><table class="table com-table"><tr><th>Dia</th><th>Abre</th><th>Fecha</th></tr>
+          ${ordem.map((d) => { const v = c.days[d]; return `<tr><td><label><input type="checkbox" name="on${d}" ${v ? 'checked' : ''}> ${esc(h.dias[d])}</label></td>
+            <td><input type="time" name="ini${d}" value="${v ? v[0] : '08:00'}"></td><td><input type="time" name="fim${d}" value="${v ? v[1] : '18:00'}"></td></tr>`; }).join('')}</table></div>
+        <label>Mensagem fora do horário (escrita por você; <code>{horario}</code> vira os horários acima)
+          <textarea name="message" rows="3" maxlength="1000" style="width:100%">${esc(c.message)}</textarea></label>
+        <div class="row wrap"><button type="button" class="btn small" data-rascunho>Usar rascunho editável</button>
+          <label>Não repetir para o mesmo cliente antes de <input type="number" name="repeat_min" min="30" max="4320" value="${c.repeat_min}" style="width:80px"> min</label></div>
+        <label class="row"><input type="checkbox" name="enabled" ${c.enabled ? 'checked' : ''}> Ligar o horário e a mensagem deste canal</label>
+        <button class="btn small primary">Salvar</button></form>`;
+    const depOpt = (cur) => `<option value="">Todas as equipes</option>${setores.map((f) => `<option value="${f.department_id}"${f.department_id === cur ? ' selected' : ''}>${esc(f.department)}</option>`).join('')}`;
+    el.innerHTML = `
+      <h3>Horário e mensagem fora do horário por canal</h3>
+      <p class="muted small-note">Canal sem regra ligada segue o horário geral do robô (Ajustes › Robô: ${esc(geral)}). Com a regra ligada, o canal usa o próprio horário e manda a SUA mensagem fora dele, sem repetir para o mesmo cliente antes do intervalo. O sistema não tem texto padrão: o rascunho vem marcado "[RASCUNHO…]" e só pode ser ligado depois de revisado. Grupos nunca recebem mensagem automática.</p>
+      ${h.list.map(canalForm).join('')}
+      <h3>Etiquetas por equipe</h3>
+      <p class="muted small-note">Etiqueta com equipe aparece só para quem é do setor (gestores e administradores veem todas). Ao marcar etiquetas numa conversa, as de outras equipes continuam nela. Filtro por etiqueta: na lista de conversas.</p>
+      <ul class="plain">${tg.list.map((t) => `<li><span class="tag-toggle on" style="--c:${esc(t.color)}">${esc(t.name)}</span> <small class="muted">${t.conversas} conversa(s)</small> <select data-tagdep="${t.id}">${depOpt(t.department_id)}</select></li>`).join('') || '<li class="muted">Nenhuma etiqueta.</li>'}</ul>`;
+    el.querySelectorAll('[data-rascunho]').forEach((b) => b.onclick = () => {
+      const ta = b.closest('form').querySelector('[name=message]');
+      if (ta.value.trim() && !confirm('Trocar o texto atual pelo rascunho?')) return;
+      ta.value = h.rascunho; ta.focus();
+    });
+    el.querySelectorAll('form[data-canal]').forEach((f) => f.onsubmit = async (e) => {
+      e.preventDefault();
+      const days = {};
+      for (const d of ordem) if (f[`on${d}`].checked) days[d] = [f[`ini${d}`].value, f[`fim${d}`].value];
+      try {
+        await api(`/api/atendimento/horarios/${f.dataset.canal}`, { method: 'PUT', body: { days, message: f.message.value, repeat_min: Number(f.repeat_min.value), enabled: f.enabled.checked } });
+        loadCanais(setores);
+      } catch (err) { alert(err.message); }
+    });
+    el.querySelectorAll('[data-tagdep]').forEach((s) => s.onchange = async () => {
+      try { await api(`/api/atendimento/etiquetas/${s.dataset.tagdep}/setor`, { method: 'PUT', body: { department_id: s.value || null } }); state.tags = null; window.atdTagFilterRefresh?.(); } catch (err) { alert(err.message); }
+    });
+  }
+
+  // 112: filtro por etiqueta na lista de conversas (só as etiquetas que a pessoa vê)
+  (() => {
+    const search = document.getElementById('search');
+    if (!search || document.getElementById('tagFilter')) return;
+    const sel = document.createElement('select');
+    sel.id = 'tagFilter'; sel.className = 'search'; sel.title = 'Filtrar por etiqueta';
+    sel.innerHTML = '<option value="">🏷️ Todas as etiquetas</option>';
+    search.insertAdjacentElement('afterend', sel);
+    window.atdTagFilter = () => sel.value;
+    window.atdTagFilterRefresh = async () => {
+      try {
+        const list = await api('/api/tags');
+        const cur = sel.value;
+        sel.innerHTML = `<option value="">🏷️ Todas as etiquetas</option>${list.map((t) => `<option value="${t.id}">${esc(t.name)}${t.department_name ? ` (${esc(t.department_name)})` : ''}</option>`).join('')}`;
+        if (list.some((t) => String(t.id) === cur)) sel.value = cur;
+      } catch { /* sem login ainda */ }
+    };
+    setTimeout(() => window.atdTagFilterRefresh(), 2000);
+    sel.addEventListener('focus', () => window.atdTagFilterRefresh());
+    sel.addEventListener('change', () => search.dispatchEvent(new Event('input')));
+  })();
 
   // ======================================================== Ajustes › Webhooks de saída
   async function loadWh() {

@@ -194,7 +194,7 @@
     try {
       const r = await api('/api/rh/aso/alertas');
       box.innerHTML = `<p class="muted small-note">${esc(r.note)}</p>
-        ${r.list.length ? `<table class="table com-table"><tr><th>Colaborador</th><th>Cargo</th><th>Periodicidade</th><th>Alerta</th></tr>${r.list.map((x) => `<tr><td>${esc(x.name)}</td><td>${esc(x.role_title || '—')}</td><td>${x.aso_months ? `${x.aso_months} meses` : '—'}</td><td>${tag(SEV[x.severity], x.message)}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum alerta de ASO.</p>'}
+        ${r.list.length ? `<table class="table com-table"><tr><th>Colaborador</th><th>Cargo</th><th>Periodicidade</th><th>Alerta</th></tr>${r.list.map((x) => `<tr><td>${esc(x.name)}</td><td>${esc(x.role_title || '—')}</td><td>${x.aso_months ? `${x.aso_months} meses` : '—'}</td><td>${tag(SEV[x.severity], x.message)}${x.role_change_id ? ` <button type="button" class="btn small" data-g-risco="${x.role_change_id}" data-v="sim">Muda o risco</button> <button type="button" class="btn small" data-g-risco="${x.role_change_id}" data-v="nao">Não muda</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum alerta de ASO.</p>'}
         ${meta().restricted ? '' : `<form class="rep-filters" data-g-form="asorules"><label>ASO de retorno depois de afastamento de (dias) <input name="return_after_days" type="number" min="1" max="365" value="${r.rules.return_after_days ?? ''}" style="width:70px" placeholder="vazio" /></label><button class="btn">Salvar</button></form>`}
         <p class="muted small-note">Tipos: ${Object.values(r.kinds).map(esc).join(', ')}. O ASO é incluído na ficha do colaborador (📄 Documentos).</p>`;
     } catch (err) { box.textContent = err.message; }
@@ -265,6 +265,7 @@
     const cx = t.closest('[data-g-coll-x]'); if (cx) { const reason = prompt('Motivo do cancelamento (as férias geradas são canceladas, nada é apagado):'); if (!reason) return null; return act(() => api(`/api/rh/ferias-coletivas/${cx.dataset.gCollX}/cancelar`, { method: 'POST', body: { reason } }), 'Cancelada', renderColet); }
     const av = t.closest('[data-g-coll-aviso]');
     if (av) return act(() => api(`/api/rh/ferias-coletivas/${av.dataset.gCollAviso}/aviso`), null, (a) => { const w = window.open('', '_blank'); if (!w) return; w.document.write(`<title>${esc(a.title)}</title><body style="font-family:sans-serif;max-width:720px;margin:40px auto"><h2>${esc(a.title)}</h2><p>${esc(a.body)}</p><p style="margin-top:60px">______________________________<br>Responsável</p><hr><small>${a.refs.map(esc).join('<br>')}</small></body>`); w.document.close(); w.print(); });
+    const rk = t.closest('[data-g-risco]'); if (rk) { if (rk.dataset.v === 'nao' && !confirm('Confirmar que esta troca de cargo NÃO muda o risco ocupacional (conforme o PCMSO)? O alerta some.')) return null; return act(() => api(`/api/rh/trocas-cargo/${rk.dataset.gRisco}/risco`, { method: 'PUT', body: { risk_change: rk.dataset.v } }), 'Decisão registrada', renderAso); } // 112
     const ro = t.closest('[data-g-reopen]'); if (ro) { const reason = prompt('Justifique a reabertura (o que precisa ser corrigido e por quê):'); if (!reason) return null; return act(() => api(`/api/rh/fechamentos/${ro.dataset.gReopen}/reabrir`, { method: 'POST', body: { reason } }), 'Mês reaberto', renderFech); }
     return null;
   });

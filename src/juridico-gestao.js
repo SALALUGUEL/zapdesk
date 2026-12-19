@@ -427,6 +427,8 @@ export const SEND_CHANNELS = {
   email: 'E-mail pelo sistema (servidor configurado)', correios_ar: 'Correios com AR (registrado à mão)', cartorio: 'Cartório de Títulos e Documentos (registrado à mão)',
   em_maos: 'Entregue em mãos (registrado à mão)', whatsapp_manual: 'WhatsApp enviado à mão (registrado)', email_manual: 'E-mail enviado à mão (registrado)',
 };
+/** Canais enviados por outros módulos (não entram no registro manual). 112: src/juridico-notificacao-wa.js */
+export const SENT_BY_SYSTEM = { whatsapp: 'WhatsApp pelo sistema (PDF gerado no servidor)' };
 export const MIN_OVERDUE_DAYS = 15;   // padrão da lista de candidatos (a pessoa muda na tela)
 
 function custAddr(c) {
@@ -467,7 +469,7 @@ function liveEntries(cid, x) {
 function noticeShape(cid, x, withHtml = false) {
   const entries = liveEntries(cid, x);
   const o = {
-    ...x, code: noticeCode(x.number), status_label: NOTICE_STATUS[x.status] || x.status, doc_fmt: fmtDoc(x.doc), sent_channel_label: x.sent_channel ? SEND_CHANNELS[x.sent_channel] : null,
+    ...x, code: noticeCode(x.number), status_label: NOTICE_STATUS[x.status] || x.status, doc_fmt: fmtDoc(x.doc), sent_channel_label: x.sent_channel ? SEND_CHANNELS[x.sent_channel] || SENT_BY_SYSTEM[x.sent_channel] || x.sent_channel : null,
     entries, open_now_cents: entries.filter((e) => e.status_now === 'aberto').reduce((s, e) => s + e.amount_cents, 0), all_still_open: entries.every((e) => e.status_now === 'aberto'),
   };
   delete o.entries_json; if (!withHtml) delete o.html;
@@ -540,7 +542,7 @@ export function listNotices(cid, actor, { status = '' } = {}) {
 }
 export function noticeDetail(cid, actor, id) { viewer(actor); return noticeShape(cid, noticeRow(cid, id), true); }
 
-function assertStillOpen(cid, x) {
+export function assertStillOpen(cid, x) {
   const changed = liveEntries(cid, x).filter((e) => e.status_now !== 'aberto');
   if (changed.length) throw fail('DEBITO_MUDOU', `${changed.length} conta(s) desta notificação já não estão em aberto no Financeiro (pagas ou canceladas). Cancele esta notificação e gere outra.`, 409);
 }

@@ -118,6 +118,9 @@
         <label>Empresa empregadora <select name="entity_id">${list(m.entities, e.entity_id, '—', (x) => x.fantasia || x.razao)}</select></label>
         <label>Unidade <select name="unit_id">${m.restricted ? list(m.units, e.unit_id, '').replace('<option value=""></option>', '') : list(m.units, e.unit_id, '—')}</select></label>
       </div>
+      ${e.id ? `<div class="rep-filters"><span class="muted">Se o cargo mudou (112):</span>
+        <label>Data da troca <input type="date" name="role_change_date" title="Vazio = hoje; pode ser futura" /></label>
+        <label>Muda o risco ocupacional (PCMSO)? <select name="risk_change"><option value="a_definir">A definir</option><option value="sim">Sim (precisa de ASO de mudança)</option><option value="nao">Não</option></select></label></div>` : ''}
       <div class="rep-filters">
         <label>Vínculo * <select name="bond">${opt(m.bonds, e.bond || 'clt')}</select></label>
         <label>Admissão / início * <input type="date" name="admission_date" required value="${esc(e.admission_date || '')}" /></label>
@@ -177,6 +180,7 @@
       ${full && e.notes ? `<p><small class="muted">Observações</small><br>${esc(e.notes)}</p>` : ''}
       ${full ? `<p class="pt-new-actions"><button type="button" class="btn" data-rh="editar">✏️ Editar</button>
         ${e.status === 'ativo' ? '<button type="button" class="btn" data-rh="desligar">🚪 Desligar</button>' : '<button type="button" class="btn" data-rh="reativar">↩️ Reativar (readmissão)</button>'}</p>` : ''}
+      ${full ? '<div id="rhTrocas"></div>' : ''}
 
       ${full ? `<h4 class="dash-h">📄 Documentos</h4>
       ${e.documents.length ? `<table class="table com-table"><tr><th>Tipo</th><th>Número</th><th>Emissão</th><th>Validade</th><th>Situação</th><th></th></tr>${e.documents.map((d) => `<tr>
@@ -212,6 +216,29 @@
       <div id="rhDpEmp"></div>
       ${full ? `<h4 class="dash-h">🕑 Histórico</h4><ul class="small-note">${e.history.map((h) => `<li>${brDT(h.at)} · ${esc(h.user_name || '')}: ${esc(h.body)}</li>`).join('')}</ul>` : ''}`;
     window.rhPessoal?.employee(e, $('#rhDpEmp')); // 089: checklists e itens entregues
+    if (full) trocasCargo(e.id); // 112
+  }
+  // 112: trocas de cargo com data e decisão do risco ocupacional (ASO de mudança de função — NR-7 7.5.10)
+  async function trocasCargo(id) {
+    const box = $('#rhTrocas'); if (!box) return;
+    try {
+      const r = await api(`/api/rh/colaboradores/${id}/trocas-cargo`);
+      if (!r.list.length) { box.innerHTML = ''; return; }
+      box.innerHTML = `<h4 class="dash-h">🔁 Trocas de cargo</h4><table class="table com-table"><tr><th>Data</th><th>De → para</th><th>Risco ocupacional</th><th></th></tr>${r.list.map((c) => `<tr>
+        <td>${brDate(c.change_date)}</td><td>${esc(c.from_title || '—')} → ${esc(c.to_title || '—')}${c.canceled ? `<br><small class="muted">cancelada: ${esc(c.cancel_reason)}</small>` : ''}</td>
+        <td>${esc(c.risk_label)}${c.risk_decided_by_name ? `<br><small class="muted">${esc(c.risk_decided_by_name)}</small>` : ''}</td>
+        <td>${c.canceled ? '' : `<button type="button" class="btn small" data-rh-troca="${c.id}" data-v="sim">Muda o risco</button> <button type="button" class="btn small" data-rh-troca="${c.id}" data-v="nao">Não muda</button>
+          <button type="button" class="btn small" data-rh-troca-data="${c.id}">Corrigir data</button> <button type="button" class="btn small" data-rh-troca-x="${c.id}">Cancelar</button>`}</td></tr>`).join('')}</table>
+        <p class="muted small-note">${esc(r.note)}</p>`;
+      box.onclick = async (ev) => {
+        const t = ev.target; let call = null;
+        const d = t.closest('[data-rh-troca]'); if (d) call = [`/api/rh/trocas-cargo/${d.dataset.rhTroca}/risco`, 'PUT', { risk_change: d.dataset.v, note: prompt('Observação (opcional, ex.: conforme PCMSO):') || '' }];
+        const dt = t.closest('[data-rh-troca-data]'); if (dt) { const v = prompt('Data da troca (AAAA-MM-DD):'); if (!v) return; call = [`/api/rh/trocas-cargo/${dt.dataset.rhTrocaData}/data`, 'PUT', { change_date: v }]; }
+        const x = t.closest('[data-rh-troca-x]'); if (x) { const reason = prompt('Motivo do cancelamento do registro:'); if (!reason) return; call = [`/api/rh/trocas-cargo/${x.dataset.rhTrocaX}/cancelar`, 'POST', { reason }]; }
+        if (!call) return;
+        try { await api(call[0], { method: call[1], body: call[2] }); toast('Salvo'); trocasCargo(id); } catch (err) { fail(err); }
+      };
+    } catch (err) { box.textContent = err.message; }
   }
   // ---------- férias conforme a lei (079)
   const WDL = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];

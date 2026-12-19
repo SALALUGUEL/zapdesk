@@ -188,7 +188,8 @@ export function retirar(actor, userId, companyId) {
 const ATENDIMENTO = ['/api/chats', '/api/requests', '/api/contacts', '/api/groups', '/api/wa-groups', '/api/supervisor', '/api/reports',
   '/api/logins', '/api/tags', '/api/broadcasts', '/api/canal-oficial', '/api/mcp', '/api/system', '/api/avisos', '/api/webchat',
   '/api/scheduled', '/api/backup', '/api/departments', '/api/team', '/api/team-groups', '/api/quick-replies', '/api/encaminhamento',
-  '/api/settings', '/api/whatsapp', '/api/media-key', '/api/presence', '/api/me/presence'];
+  '/api/settings', '/api/whatsapp', '/api/media-key', '/api/presence', '/api/me/presence',
+  '/api/atendimento']; // /api/atendimento: SLA, filas, motivos (100), horários por canal e etiquetas por equipe (112)
 
 export function rotaDoAtendimento(url) {
   const p = String(url || '').split('?')[0].replace(/\/+$/, '');

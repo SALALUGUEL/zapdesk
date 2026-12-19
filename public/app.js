@@ -415,7 +415,7 @@ function closeTools() {
 }
 
 async function loadChats() {
-  const { chats, counts } = await api(`/api/chats?filter=${state.filter}&q=${encodeURIComponent($('#search').value)}`);
+  const { chats, counts } = await api(`/api/chats?filter=${state.filter}&q=${encodeURIComponent($('#search').value)}${window.atdTagFilter?.() ? `&tag=${window.atdTagFilter()}` : ''}`); // 112: filtro por etiqueta
   state.chats = chats;
   for (const [k, v] of Object.entries(counts)) {
     const el = $(`[data-count="${k}"]`);
@@ -1186,7 +1186,7 @@ function renderTeamList() {
 function showTeamSide(on) {
   state.mode = on ? 'team' : 'chats';
   $('#teamSide').classList.toggle('hidden', !on);
-  ['#search', '#chatList'].forEach((s) => $(s).classList.toggle('hidden', on));
+  ['#search', '#chatList', '#tagFilter'].forEach((s) => $(s)?.classList.toggle('hidden', on)); // 112: #tagFilter
   $('#btnTeam').classList.toggle('active', on);
   $$('#tabs button').forEach((x) => x.classList.toggle('active', !on && x.dataset.filter === state.filter));
   $('#listTitle').textContent = on ? 'Equipe' : FILTER_TITLES[state.filter];

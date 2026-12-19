@@ -490,14 +490,19 @@ export function createEmployee(cid, actor, b = {}) {
   return employeeDetail(cid, actor, id);
 }
 
+/** 112: módulos que reagem à alteração do cadastro ({ validate, after } com { cid, user, before, changed, values, body }). */
+export const employeeUpdateHooks = [];
 export function updateEmployee(cid, actor, id, b = {}) {
   const u = manager(actor);
   const cur = empRow(cid, id, sc(actor, cid));
   const v = cleanEmployee(cid, b, cur);
   if (sc(actor, cid) && b.unit_id !== undefined) v.unit_id = recordUnitFor(cid, actor, b.unit_id, { label: 'o colaborador' }); // 072
   const changed = Object.keys(v).filter((k) => cur[k] !== v[k] && !(cur[k] == null && v[k] == null));
+  const hookArg = { cid, user: u, before: cur, changed, values: v, body: b };
+  for (const h of employeeUpdateHooks) h.validate?.(hookArg); // 112: ex.: data da troca de cargo inválida recusa antes de gravar
   if (changed.length) {
     db.prepare(`UPDATE hr_employees SET ${changed.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...changed.map((k) => v[k]), now(), cur.id);
+    for (const h of employeeUpdateHooks) h.after?.(hookArg); // 112: ex.: registra a troca de cargo
     const label = { salary_cents: 'salário', bank_enc: 'dados bancários', cpf: 'CPF', pis: 'PIS', birth_date: 'nascimento', role_title: 'cargo', department_id: 'setor', entity_id: 'empresa', unit_id: 'unidade', bond: 'vínculo', admission_date: 'admissão', phone: 'WhatsApp', email: 'e-mail', user_id: 'usuário do sistema', notify_tasks: 'aviso de tarefas', notes: 'observações', name: 'nome', registration: 'matrícula', daily_minutes: 'jornada diária', weekly_minutes: 'jornada semanal', work_days: 'dias de trabalho', contract_end_date: 'término previsto do contrato', position_id: 'cargo (tabela)' };
     log(cur.id, u.id, `Alterado: ${changed.map((k) => label[k] || k).join(', ')}`);
     audit(cid, who(u), 'rh.colaborador_editado', 'hr_employee', cur.id, { campos: changed });

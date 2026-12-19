@@ -124,10 +124,35 @@ O botão **⬇️ Exportar CSV** gera uma planilha que abre no Excel (separador 
 
 A rota antiga `POST /api/chats/:id/close` aceita também `{ reason_id, reason_note }`.
 
+## 7a. Horário por canal (migração 112, `src/atendimento-canais.js`)
+
+Em **Ajustes › Atendimento**, seção "Horário e mensagem fora do horário por canal". Canais: **WhatsApp** (o número conectado ao ZapDesk — hoje há um só) e **Chat do site**. Grupos nunca recebem mensagem automática.
+
+- Cada canal tem os seus **dias e horários** (por dia da semana; sábado pode ter horário diferente) e a sua **mensagem fora do horário**, escrita pelo gestor. `{horario}` no texto vira os horários do canal ("seg a sex 08:00–18:00, sáb 08:00–12:00").
+- **Sem texto padrão:** o botão "Usar rascunho editável" põe um texto que começa com `[RASCUNHO — revise…]`. Com essa marca, a regra **não liga** (erro `RASCUNHO`); também não liga sem mensagem ou sem nenhum dia.
+- **Sem repetir:** o mesmo cliente não recebe a mensagem de novo antes do intervalo escolhido (30 min a 72 h; a tela começa com 240 min). Cada envio fica registrado (`atd_offhours_log`) e a seção mostra quantos avisos saíram em 30 dias.
+- **Canal sem regra ligada** segue o horário geral do robô (Ajustes › Robô) e a mensagem geral, uma vez por dia — exatamente como antes. O almoço e o SLA continuam usando o horário geral.
+- Com a regra ligada, o robô também usa o horário do canal para decidir "fora do horário" no menu e ao passar para a fila (mensagem `msg_handoff_closed`).
+- As regras são gravadas por empresa (`company_id`); as rotas respondem só para a empresa 1 (núcleo do atendimento).
+
+## 7b. Etiquetas por equipe (migração 112)
+
+- A etiqueta pode ter um **setor** (Ajustes › Atendimento › "Etiquetas por equipe"; só quem tem "Atendimento: gerir"). Vazio = todas as equipes.
+- O atendente com setores vê e usa **as gerais e as dos seus setores**; sem setor, gestor e administrador veem todas. Ao criar uma etiqueta com setor, só gestor ou quem é do setor.
+- Ao marcar etiquetas numa conversa, as de **outras equipes continuam** (ninguém apaga a etiqueta de outra equipe sem ver).
+- **Filtro por etiqueta** na lista de conversas (caixa "🏷️ Todas as etiquetas" abaixo da busca): `GET /api/chats?tag=ID` (só etiquetas que a pessoa vê).
+
+| Método e rota | O que faz | Quem |
+|---|---|---|
+| `GET /horarios` | Regras por canal, rascunho e horário geral | atendimento.gerir |
+| `PUT /horarios/:canal` | `{ enabled, days: { "1": ["08:00","18:00"] }, message, repeat_min }` (auditado) | atendimento.gerir |
+| `GET /horarios/envios?from=` | Avisos fora do horário enviados por canal | atendimento.gerir |
+| `GET /etiquetas` | Etiquetas com setor e número de conversas | atendimento.gerir |
+| `PUT /etiquetas/:id/setor` | `{ department_id }` (null = todas; auditado) | atendimento.gerir |
+
 ## 8. O que ficou de fora
 
-- **Horário de atendimento e mensagem fora do horário diferentes por canal** (WhatsApp × site): hoje são os mesmos para todos os canais (Ajustes › Setores e robô). Fazer separado exige mexer no robô, que está em produção. Fica como próxima etapa.
+- **Vários números de WhatsApp:** o ZapDesk tem uma conexão; o horário "por número" é o do canal WhatsApp. Com mais números (API oficial), cada um vira um canal.
 - **Pesquisa de satisfação ligada ou desligada por canal:** a pesquisa vale para o WhatsApp e o chat do site juntos. O relatório já separa a nota por canal.
 - **SLA em horas úteis** (descontando noites e fins de semana): hoje conta em minutos corridos e só alerta no horário de atendimento.
-- **Etiquetas por equipe:** as etiquetas continuam globais.
 - **Canal oficial do WhatsApp (Meta), Instagram e Messenger:** dependem de conta e credenciais (P-09). As conversas do canal oficial, quando ligado, entram como "WhatsApp" no relatório.
