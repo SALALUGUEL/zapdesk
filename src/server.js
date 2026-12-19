@@ -274,6 +274,7 @@ app.post('/api/accounts/remove', auth, (req, res) => {
   if (!target) return res.json({ ok: true });
   if (target.user.id === req.user.id) return res.status(400).json({ error: 'Para tirar a conta em uso, clique em Sair' });
   db.prepare('DELETE FROM sessions WHERE token = ?').run(hashToken(target.token));
+  kickDeadSockets(); // 105
   setAccounts(req, res, parseCookies(req.headers.cookie)[COOKIE], list.filter((a) => a !== target));
   res.json({ ok: true });
 });
@@ -286,6 +287,7 @@ app.post('/api/logout', (req, res) => {
   const leaving = all ? list : list.filter((a) => a.token === current);
   if (current && !leaving.some((a) => a.token === current)) leaving.push({ token: current });
   for (const a of leaving) db.prepare('DELETE FROM sessions WHERE token = ?').run(hashToken(a.token));
+  kickDeadSockets(); // 105
   const rest = list.filter((a) => !leaving.some((l) => l.token === a.token));
   setAccounts(req, res, rest[0]?.token || null, rest);
   res.json({ ok: true, switched_to: rest[0]?.user.name || null });
@@ -1174,6 +1176,7 @@ app.patch('/api/departments/:id', auth, admin, (req, res) => {
   res.json(bot.departments(false));
 });
 app.put('/api/users/:id/departments', auth, admin, (req, res) => {
+  if (!req.user.is_superadmin && !db.prepare('SELECT 1 FROM users WHERE id = ? AND COALESCE(company_id, 1) = ?').get(Number(req.params.id), companyOf(req.user))) return res.status(404).json({ error: 'Usuário não encontrado' }); // 105
   const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(Number).filter(Number.isInteger);
   db.transaction(() => {
     db.prepare('DELETE FROM user_departments WHERE user_id = ?').run(req.params.id);
@@ -1278,7 +1281,8 @@ app.delete('/api/quick-replies/:id', auth, admin, (req, res) => {
 
 // ---------- usuários ----------
 app.get('/api/users', auth, (req, res) => {
-  res.json(db.prepare('SELECT id, name, username, role, active, phone, permissions FROM users ORDER BY name').all()
+  // 105: só a equipe da empresa de quem pede (a empresa vem do login, nunca do navegador)
+  res.json(db.prepare('SELECT id, name, username, role, active, phone, permissions FROM users WHERE COALESCE(company_id, 1) = ? ORDER BY name').all(companyOf(req.user))
     .map((u) => ({ ...u, departments: userDepartments(u.id) })));
 });
 app.post('/api/users', auth, admin, (req, res) => {
@@ -1288,8 +1292,8 @@ app.post('/api/users', auth, admin, (req, res) => {
   if (phone && !(ph?.length >= 12)) return res.status(400).json({ error: 'WhatsApp do usuário: informe o número com DDD' });
   try { seg.validatePassword(password, { username, companyId: companyOf(req.user) }); } catch (e) { return res.status(400).json({ error: e.message, code: e.code }); } // 093
   try {
-    db.prepare('INSERT INTO users (name, username, password_hash, role, phone) VALUES (?, ?, ?, ?, ?)')
-      .run(String(name).trim(), String(username).trim().toLowerCase(), bcrypt.hashSync(String(password), 10), role === 'admin' ? 'admin' : 'agent', ph || null);
+    db.prepare('INSERT INTO users (name, username, password_hash, role, phone, company_id) VALUES (?, ?, ?, ?, ?, ?)') // 105: na empresa de quem cria
+      .run(String(name).trim(), String(username).trim().toLowerCase(), bcrypt.hashSync(String(password), 10), role === 'admin' ? 'admin' : 'agent', ph || null, companyOf(req.user));
     res.json({ ok: true });
   } catch {
     res.status(400).json({ error: 'Esse usuário já existe' });
@@ -1299,10 +1303,14 @@ app.patch('/api/users/:id', auth, (req, res) => {
   const id = Number(req.params.id);
   const isSelf = id === req.user.id;
   if (!isSelf && req.user.role !== 'admin') return res.status(403).json({ error: 'Apenas administradores' });
+  // 105: administrador só mexe na equipe da própria empresa
+  if (!isSelf && !req.user.is_superadmin && !db.prepare('SELECT 1 FROM users WHERE id = ? AND COALESCE(company_id, 1) = ?').get(id, companyOf(req.user))) return res.status(404).json({ error: 'Usuário não encontrado' });
   const { name, password, role, active, phone } = req.body || {};
   // 080: o celular recebe o código da verificação em duas etapas — só o administrador cadastra/troca (Ajustes › Usuários)
   if (phone !== undefined && req.user.role !== 'admin') return res.status(403).json({ error: 'Só o administrador cadastra ou troca o celular (Ajustes › Usuários)' });
   if (password) { try { seg.validatePassword(password, { username: db.prepare('SELECT username FROM users WHERE id = ?').get(id)?.username, companyId: companyOf(req.user) }); } catch (e) { return res.status(400).json({ error: e.message, code: e.code }); } } // 093
+  // 105: trocar a PRÓPRIA senha exige a senha atual (o administrador trocando a de outra pessoa não precisa)
+  if (password && isSelf) { const chk = seg.checkCurrentPassword(req.user, req.body?.current_password, bcrypt); if (!chk.ok) return res.status(chk.status).json({ error: chk.error, code: chk.code }); }
   if (name) db.prepare('UPDATE users SET name = ? WHERE id = ?').run(String(name).trim(), id);
   if (phone !== undefined) {
     const ph = normPhone(phone);
@@ -1315,6 +1323,9 @@ app.patch('/api/users/:id', auth, (req, res) => {
   if (password) {
     db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(bcrypt.hashSync(String(password), 10), id);
     db.prepare('DELETE FROM sessions WHERE user_id = ? AND ? = 0').run(id, isSelf ? 1 : 0);
+    // 105: quem troca a própria senha sai dos OUTROS aparelhos (este continua)
+    if (isSelf) seg.afterOwnPasswordChange(req);
+    else auditLog(companyOf(req.user), { type: 'user', id: req.user.id }, 'usuario.senha_trocada_admin', 'user', id, {});
   }
   if (req.user.role === 'admin' && !isSelf) {
     if (role) db.prepare('UPDATE users SET role = ? WHERE id = ?').run(role === 'admin' ? 'admin' : 'agent', id);
@@ -1323,6 +1334,7 @@ app.patch('/api/users/:id', auth, (req, res) => {
       if (!active) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
     }
   }
+  kickDeadSockets(); // 105: senha trocada ou pessoa desativada cai na hora do tempo real
   res.json({ ok: true });
 });
 
@@ -1544,8 +1556,29 @@ io.use((socket, next) => {
   const user = userFromCookie(socket.request.headers.cookie);
   if (!user) return next(new Error('unauthorized'));
   socket.data.user = user;
+  socket.data.tokenHash = hashToken(parseCookies(socket.request.headers.cookie)[COOKIE]); // 105: para derrubar quando a sessão acabar
   next();
 });
+// 105: sessão encerrada (por ela mesma, pelo administrador, por senha trocada, inatividade ou pessoa desativada) derruba na hora
+// o tempo real daquela sessão. Só desconecta quem já não tem sessão válida; erro aqui nunca derruba ninguém.
+function kickDeadSockets() {
+  try {
+    const minCreated = Date.now() - SESSION_DAYS * 864e5;
+    const q = db.prepare('SELECT u.id, u.company_id FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND u.active = 1 AND s.created_at > ?');
+    let n = 0;
+    for (const s of io.sockets.sockets.values()) {
+      if (!s.data.tokenHash) continue;
+      const u = q.get(s.data.tokenHash, minCreated);
+      if (u && seg.sessionAlive(s.data.tokenHash, u, { touch: false })) continue;
+      s.emit('session:ended', { motivo: 'sessao_encerrada' });
+      s.disconnect(true);
+      n++;
+    }
+    return n;
+  } catch (e) { console.error('Tempo real: conferência de sessões', e.message); return 0; }
+}
+seg.setSessionKicker(kickDeadSockets);
+setInterval(kickDeadSockets, 60_000).unref(); // pega também a inatividade (se a empresa ligou) e o vencimento de 30 dias
 // ---------- online / ausente / offline ----------
 // Cada um escolhe o seu status; quem está com o ZapDesk fechado aparece como offline.
 const PRESENCES = ['online', 'ausente', 'offline'];

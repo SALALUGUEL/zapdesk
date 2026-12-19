@@ -31,6 +31,9 @@
 //    identidade conferida e confirmação). Nada é enviado ao titular pelo sistema.
 //  PERMISSÕES: seguranca.ver (auditoria, matriz, sessões da equipe) e lgpd.atender — só pessoas (HUMAN_ONLY).
 //    Política, perfis, encerrar sessão de outra pessoa e desbloquear: administrador.
+//  RODADA 2 (migração 105): trocar a própria senha exige a senha atual (erro não conta como tentativa de login) e
+//    derruba os outros aparelhos; sessão encerrada derruba na hora o socket.io daquela sessão (setSessionKicker);
+//    LGPD: portabilidade estruturada (JSON/CSV) e registro de comunicação a quem recebeu os dados (art. 18, § 6º).
 // Documentação: docs/SEGURANCA.md
 // ---------------------------------------------------------------------------
 import express from 'express';
@@ -142,6 +145,26 @@ migration('093_seguranca', (d) => {
   }
 });
 
+// 105: registro de comunicação aos agentes de tratamento que receberam os dados (LGPD art. 18, § 6º)
+migration('105_seguranca_r2', (d) => {
+  d.exec(`
+  CREATE TABLE IF NOT EXISTS lgpd_request_communications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    request_id INTEGER NOT NULL,
+    destinatario TEXT NOT NULL,         -- quem recebeu os dados (operador, parceiro, seguradora…)
+    procedimento TEXT NOT NULL,         -- correcao | eliminacao | anonimizacao | bloqueio
+    situacao TEXT NOT NULL,             -- comunicado | impossivel | esforco_desproporcional
+    meio TEXT,                          -- whatsapp | email | carta | telefone | sistema | outro
+    comunicado_em TEXT,                 -- AAAA-MM-DD (quando situacao = comunicado)
+    justificativa TEXT,                 -- obrigatória quando impossível / esforço desproporcional
+    nota TEXT,
+    created_by INTEGER,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_lgpd_req_comm ON lgpd_request_communications(company_id, request_id);`);
+});
+
 // ------------------------------------------------------------------ política (por empresa)
 export const INATIVIDADE_OPCOES = [0, 15, 30, 60, 120, 240, 480, 1440];
 const intSetting = (cid, key, def, min, max) => {
@@ -230,6 +253,39 @@ export function unlockUser(companyId, actor, userId) {
   return { ok: true };
 }
 
+// ------------------------------------------------------------------ 105: trocar a própria senha
+// Errar a senha ATUAL aqui não conta como tentativa de login (não bloqueia a entrada de ninguém): tem um limite
+// próprio, só em memória, de 5 erros em 15 minutos por pessoa; depois disso, espera ou pede ao administrador.
+const curFails = new Map(); // user_id → [timestamps ms]
+const CUR_MAX = 5; const CUR_WIN = 15 * 60000;
+export function checkCurrentPassword(user, current, bcrypt) {
+  const cid = companyOf(user);
+  const list = (curFails.get(user.id) || []).filter((t) => Date.now() - t < CUR_WIN);
+  if (list.length >= CUR_MAX) return { ok: false, status: 429, code: 'SENHA_ATUAL_MUITAS', error: 'Muitas tentativas com a senha atual errada. Aguarde 15 minutos ou peça ao administrador para trocar sua senha.' };
+  if (!current) return { ok: false, status: 400, code: 'SENHA_ATUAL_OBRIGATORIA', error: 'Para trocar a sua senha, digite também a senha atual' };
+  const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(user.id);
+  if (row && bcrypt.compareSync(String(current), row.password_hash)) { curFails.delete(user.id); return { ok: true }; }
+  list.push(Date.now()); curFails.set(user.id, list);
+  try { audit(cid, { type: 'user', id: user.id }, 'usuario.senha_atual_incorreta', 'user', user.id, { tentativas: list.length }); } catch { /* ignora */ }
+  return { ok: false, status: 400, code: 'SENHA_ATUAL_INCORRETA', error: `A senha atual não confere${CUR_MAX - list.length <= 2 ? ` (restam ${CUR_MAX - list.length} tentativa(s))` : ''}` };
+}
+/** Depois de trocar a própria senha: encerra as OUTRAS sessões (este aparelho continua) e audita. Nunca lança erro. */
+export function afterOwnPasswordChange(req) {
+  try {
+    const cur = currentHash(req) || '';
+    const n = db.prepare('DELETE FROM sessions WHERE user_id = ? AND token != ?').run(req.user.id, cur).changes;
+    audit(companyOf(req.user), { type: 'user', id: req.user.id }, 'usuario.senha_trocada', 'user', req.user.id, { outras_sessoes_encerradas: n });
+    kick();
+    return n;
+  } catch { return 0; }
+}
+
+// ------------------------------------------------------------------ 105: tempo real derrubado junto com a sessão
+// O servidor registra aqui a função que desconecta os sockets cuja sessão deixou de valer (src/server.js).
+let sessionKicker = () => 0;
+export function setSessionKicker(fn) { sessionKicker = typeof fn === 'function' ? fn : () => 0; }
+const kick = () => { try { return sessionKicker(); } catch { return 0; } };
+
 // ------------------------------------------------------------------ sessões
 /**
  * A sessão continua valendo? Confere a inatividade (se a empresa ligou) e anota o último uso (no máximo 1 vez por
@@ -279,6 +335,7 @@ export function revokeMine(req, id) {
   if (id === 'outras') {
     const n = db.prepare('DELETE FROM sessions WHERE user_id = ? AND token != ?').run(req.user.id, cur || '').changes;
     audit(cid, { type: 'user', id: req.user.id }, 'seguranca.sessoes_encerradas', 'user', req.user.id, { quantas: n, proprias: true });
+    kick();
     return { ok: true, encerradas: n };
   }
   const s = db.prepare('SELECT rowid AS id, token FROM sessions WHERE rowid = ? AND user_id = ?').get(Number(id), req.user.id);
@@ -286,6 +343,7 @@ export function revokeMine(req, id) {
   if (s.token === cur) throw err(400, 'SESSAO_ATUAL', 'Esta é a sessão que você está usando agora. Para sair dela, use "Sair desta conta"');
   db.prepare('DELETE FROM sessions WHERE rowid = ?').run(s.id);
   audit(cid, { type: 'user', id: req.user.id }, 'seguranca.sessao_encerrada', 'user', req.user.id, { sessao: s.id, propria: true });
+  kick();
   return { ok: true };
 }
 export function teamSessions(companyId, actor, req) {
@@ -302,6 +360,7 @@ export function revokeTeam(companyId, actor, req, { session_id, user_id } = {}) 
     const u = companyUser(companyId, user_id);
     const n = db.prepare('DELETE FROM sessions WHERE user_id = ? AND token != ?').run(u.id, cur).changes;
     audit(companyId, { type: 'user', id: actor.user.id }, 'seguranca.sessoes_encerradas', 'user', u.id, { quantas: n, por_admin: true });
+    kick();
     return { ok: true, encerradas: n };
   }
   const s = db.prepare('SELECT s.rowid AS id, s.token, s.user_id FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.rowid = ? AND u.company_id = ?').get(Number(session_id), companyId);
@@ -309,6 +368,7 @@ export function revokeTeam(companyId, actor, req, { session_id, user_id } = {}) 
   if (s.token === cur) throw err(400, 'SESSAO_ATUAL', 'Esta é a sua sessão atual. Para sair dela, use "Sair desta conta"');
   db.prepare('DELETE FROM sessions WHERE rowid = ?').run(s.id);
   audit(companyId, { type: 'user', id: actor.user.id }, 'seguranca.sessao_encerrada', 'user', s.user_id, { sessao: s.id, por_admin: true });
+  kick();
   return { ok: true };
 }
 
@@ -547,6 +607,7 @@ export function lgpdMeta(companyId, actor) {
   needPerm(actor, 'lgpd.atender');
   return { tipos: LGPD_TIPOS, prazo_legal: [...LGPD_PRAZO_LEGAL], canais: LGPD_CANAIS, status: LGPD_STATUS, prazo_interno_dias: policy(companyId).lgpd_prazo_interno_dias,
     usuarios: db.prepare('SELECT id, name FROM users WHERE company_id = ? AND active = 1 ORDER BY name').all(companyId), pode_executar: isAdmin(actor),
+    procedimentos: LGPD_PROCEDIMENTOS, com_situacao: LGPD_COM_SITUACAO, com_meios: LGPD_COM_MEIOS, // 105
     fonte: 'https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm' };
 }
 export function lgpdList(companyId, actor, q = {}) {
@@ -599,6 +660,11 @@ export function lgpdGet(companyId, actor, id) {
   needPerm(actor, 'lgpd.atender');
   const r = lgpdView(getLgpd(companyId, id));
   r.eventos = db.prepare('SELECT e.kind, e.note, e.at, u.name AS user_name FROM lgpd_request_events e LEFT JOIN users u ON u.id = e.user_id WHERE e.request_id = ? ORDER BY e.id').all(r.id);
+  // 105: comunicação a quem recebeu os dados (art. 18, § 6º) e exportação estruturada (portabilidade)
+  r.comunicacoes = LGPD_COMUNICACAO_TIPOS.has(r.tipo) ? comunicacoes(companyId, r.id) : [];
+  r.pede_comunicacao = LGPD_COMUNICACAO_TIPOS.has(r.tipo);
+  r.comunicacao_pendente = r.pede_comunicacao && !r.comunicacoes.length;
+  r.pode_portabilidade = PORTABILIDADE_TIPOS.has(r.tipo);
   return r;
 }
 export function lgpdUpdate(companyId, actor, id, b = {}) {
@@ -646,6 +712,133 @@ export async function lgpdAnonymize(companyId, actor, id, b = {}) {
   const r = crm.anonymizeCustomer(companyId, actor, cur.customer_id, `Pedido do titular ${cur.code}`);
   lgpdEvent(cur.id, actor.user.id, 'anonimizado', r.already ? 'cliente já estava anonimizado' : `cliente #${cur.customer_id} anonimizado (faturas, recibos e lançamentos contábeis continuam guardados — guarda legal)`);
   audit(companyId, { type: 'user', id: actor.user.id }, 'lgpd.pedido_anonimizacao', 'lgpd_request', cur.id, { customer_id: cur.customer_id });
+  return lgpdGet(companyId, actor, cur.id);
+}
+
+// ------------------------------------------------------------------ 105: LGPD — portabilidade (art. 18, V; art. 19, § 3º)
+// "portabilidade dos dados a outro fornecedor de serviço ou produto, mediante requisição expressa" (art. 18, V) e cópia
+// eletrônica integral "em formato que permita a sua utilização subsequente" (art. 19, § 3º — fonte:
+// https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm). Entregamos JSON (estruturado) ou CSV
+// (seção;item;campo;valor). Parte do relatório do titular do CRM (src/crm/lgpd.js subjectReport) e acrescenta as faturas.
+// NÃO entram (segredo comercial, art. 19, § 3º, e avaliações internas da empresa): anotações e observações internas do
+// cadastro, restrições internas, oportunidades de venda e observações internas das faturas. Nada é enviado ao titular pelo sistema.
+export const PORTABILIDADE_TIPOS = new Set(['portabilidade', 'acesso']);
+const isoTs = (t) => (t ? new Date(Number(t) * 1000).toISOString() : null);
+function invoicesOf(companyId, customerId, doc) {
+  if (!hasTable('invoices')) return [];
+  const digits = String(doc || '').replace(/\D/g, '');
+  const byDoc = digits.length >= 11;
+  return db.prepare(`SELECT number, issue_date, due_date, status, total_cents, paid_at, paid_method, contract_number, plate, competence, notes, cancelled_at
+    FROM invoices WHERE company_id = ? AND (customer_id = ?${byDoc ? " OR REPLACE(REPLACE(REPLACE(REPLACE(customer_doc, '.', ''), '-', ''), '/', ''), ' ', '') = ?" : ''}) ORDER BY issue_date, number`)
+    .all(companyId, customerId, ...(byDoc ? [digits] : []))
+    .map((f) => ({ numero: f.number, emissao: f.issue_date, vencimento: f.due_date, situacao: f.status, valor_cents: f.total_cents, pago_em: f.paid_at || null,
+      forma_pagamento: f.paid_method || null, contrato: f.contract_number || null, placa: f.plate || null, competencia: f.competence || null, observacoes: f.notes || null,
+      cancelada_em: isoTs(f.cancelled_at) }));
+}
+export async function lgpdPortability(companyId, actor, id) {
+  needPerm(actor, 'lgpd.atender');
+  needAdmin(actor); // o relatório do titular do CRM é só do administrador
+  const cur = getLgpd(companyId, id);
+  if (!PORTABILIDADE_TIPOS.has(cur.tipo)) throw err(400, 'TIPO', 'A exportação estruturada vale para pedidos de portabilidade ou de acesso');
+  if (FECHADOS.has(cur.status) && cur.status !== 'atendido') throw err(400, 'PEDIDO_ENCERRADO', 'Pedido encerrado');
+  if (!cur.customer_id) throw err(400, 'SEM_CLIENTE', 'Ligue o pedido ao cadastro do cliente antes');
+  if (!cur.identidade_conferida) throw err(400, 'IDENTIDADE', 'Confira a identidade do titular antes');
+  const lg = await import('./crm/lgpd.js');
+  const r = lg.subjectReport(companyId, actor, cur.customer_id);
+  const ts = (o, keys) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, keys.includes(k) ? isoTs(v) : v]));
+  const out = {
+    formato: 'zapdesk-portabilidade-lgpd/1',
+    base_legal: 'Lei 13.709/2018, art. 18, V, e art. 19, § 3º',
+    pedido: cur.code,
+    gerado_em: new Date().toISOString(),
+    controlador: r.controlador ? { razao_social: r.controlador.razao || null, cnpj: r.controlador.cnpj || null, email: r.controlador.email || null, telefone: r.controlador.telefone || null } : null,
+    titular: ts(r.titular, ['cadastrado_em', 'atualizado_em', 'anonimizado_em']),
+    consentimento_marketing: r.titular.marketing?.autorizado ? { autorizado: true, em: isoTs(r.titular.marketing.em) } : { autorizado: false },
+    contatos: r.contatos.map((x) => ts(x, ['desde'])),
+    condutores: r.condutores,
+    documentos: r.documentos.map((x) => ts(x, ['enviado_em'])),
+    reservas: r.reservas.map((x) => ts(x, ['created_at'])),
+    pagamentos: r.pagamentos.map((x) => ts(x, ['criado_em', 'pago_em'])),
+    contratos: r.contratos.map((x) => ts(x, ['emitido_em', 'aceito_em', 'assinado_em', 'cancelado_em'])),
+    faturas: invoicesOf(companyId, cur.customer_id, r.titular.documento),
+    conversas_resumo: r.conversas.map((c) => ({ conversa: c.name || null, mensagens: c.messages, midias: c.media, primeira: isoTs(c.first_at), ultima: isoTs(c.last_at) })),
+    solicitacoes_manutencao: r.solicitacoes_manutencao.map((x) => ts(x, ['aberta_em', 'encaminhada_em'])),
+    avaliacoes_nps: r.avaliacoes_nps.map((x) => ts(x, ['em'])),
+  };
+  delete out.titular.marketing;
+  delete out.titular.observacoes; // observação interna da equipe (não é dado fornecido pelo titular)
+  lgpdEvent(cur.id, actor.user.id, 'portabilidade', 'cópia estruturada dos dados gerada (JSON/CSV) para entregar ao titular');
+  audit(companyId, { type: 'user', id: actor.user.id }, 'lgpd.portabilidade_gerada', 'lgpd_request', cur.id, { customer_id: cur.customer_id });
+  return out;
+}
+/** Achata a exportação em linhas seção;item;campo;valor (CSV que qualquer planilha ou sistema lê). */
+export function portabilityRows(p) {
+  const rows = [['secao', 'item', 'campo', 'valor']];
+  const flat = (secao, item, obj, prefix = '') => {
+    for (const [k, v] of Object.entries(obj || {})) {
+      if (v == null || v === '') continue;
+      if (typeof v === 'object' && !Array.isArray(v)) flat(secao, item, v, `${prefix}${k}.`);
+      else rows.push([secao, item, `${prefix}${k}`, Array.isArray(v) ? JSON.stringify(v) : String(v)]);
+    }
+  };
+  for (const [k, v] of Object.entries(p)) {
+    if (Array.isArray(v)) v.forEach((x, i) => (x && typeof x === 'object' ? flat(k, i + 1, x) : rows.push([k, i + 1, 'valor', String(x)])));
+    else if (v && typeof v === 'object') flat(k, '', v);
+    else if (v != null) rows.push(['pedido', '', k, String(v)]);
+  }
+  return rows;
+}
+
+// ------------------------------------------------------------------ 105: LGPD — comunicação a quem recebeu os dados (art. 18, § 6º)
+// "O responsável deverá informar, de maneira imediata, aos agentes de tratamento com os quais tenha realizado uso
+// compartilhado de dados a correção, a eliminação, a anonimização ou o bloqueio dos dados, para que repitam idêntico
+// procedimento, exceto nos casos em que esta comunicação seja comprovadamente impossível ou implique esforço
+// desproporcional" (art. 18, § 6º — fonte acima). O sistema só REGISTRA a comunicação feita pela equipe; nada é enviado.
+export const LGPD_COMUNICACAO_TIPOS = new Set(['correcao', 'anonimizacao', 'eliminacao', 'revogacao', 'oposicao']);
+export const LGPD_PROCEDIMENTOS = { correcao: 'Correção', eliminacao: 'Eliminação', anonimizacao: 'Anonimização', bloqueio: 'Bloqueio' };
+export const LGPD_COM_SITUACAO = { comunicado: 'Comunicado', impossivel: 'Comunicação comprovadamente impossível', esforco_desproporcional: 'Comunicação implicaria esforço desproporcional' };
+export const LGPD_COM_MEIOS = { whatsapp: 'WhatsApp', email: 'E-mail', carta: 'Carta', telefone: 'Telefone', sistema: 'Sistema do destinatário', outro: 'Outro' };
+const PROC_PADRAO = { correcao: 'correcao', anonimizacao: 'anonimizacao', eliminacao: 'eliminacao', revogacao: 'eliminacao', oposicao: 'bloqueio' };
+function comunicacoes(companyId, reqId) {
+  return db.prepare(`SELECT c.*, u.name AS created_by_name FROM lgpd_request_communications c LEFT JOIN users u ON u.id = c.created_by
+    WHERE c.company_id = ? AND c.request_id = ? ORDER BY c.id`).all(companyId, reqId)
+    .map((c) => ({ ...c, procedimento_label: LGPD_PROCEDIMENTOS[c.procedimento] || c.procedimento, situacao_label: LGPD_COM_SITUACAO[c.situacao] || c.situacao, meio_label: LGPD_COM_MEIOS[c.meio] || c.meio || null }));
+}
+/** Quem costuma receber dados, conforme o que está ligado no sistema (sugestões; a equipe confere e completa). */
+export async function lgpdRecipientSuggestions(companyId) {
+  const list = ['WhatsApp (Meta Platforms)'];
+  try { const { aiEnabled } = await import('./ai.js'); if (aiEnabled()) list.push('Anthropic (IA Claude)'); } catch { /* ignora */ }
+  try { const { getSetting } = await import('./db.js'); if (getSetting('dropbox_refresh_token')) list.push('Dropbox (backup)'); } catch { /* ignora */ }
+  const { companySetting: cs } = await import('./core/tenancy.js');
+  const prov = cs(companyId, 'payment_provider', 'desativado');
+  if (prov && prov !== 'desativado' && prov !== 'demo') list.push(`Gateway de pagamento (${prov})`);
+  return list;
+}
+export function lgpdCommunicate(companyId, actor, id, b = {}) {
+  needPerm(actor, 'lgpd.atender');
+  const cur = getLgpd(companyId, id);
+  if (!LGPD_COMUNICACAO_TIPOS.has(cur.tipo)) throw err(400, 'TIPO', 'A comunicação a quem recebeu os dados vale para pedidos de correção, anonimização, eliminação, revogação ou oposição');
+  const destinatario = txt(b.destinatario, 160);
+  if (!destinatario) throw err(400, 'DESTINATARIO_OBRIGATORIO', 'Informe quem recebeu os dados (ex.: seguradora, contador, gateway de pagamento)');
+  const procedimento = b.procedimento || PROC_PADRAO[cur.tipo];
+  if (!LGPD_PROCEDIMENTOS[procedimento]) throw err(400, 'PROCEDIMENTO_INVALIDO', 'Procedimento inválido');
+  const situacao = String(b.situacao || 'comunicado');
+  if (!LGPD_COM_SITUACAO[situacao]) throw err(400, 'SITUACAO_INVALIDA', 'Situação inválida');
+  let meio = null; let em = null; let just = null;
+  if (situacao === 'comunicado') {
+    meio = LGPD_COM_MEIOS[b.meio] ? b.meio : null;
+    if (!meio) throw err(400, 'MEIO_OBRIGATORIO', 'Informe por onde a comunicação foi feita');
+    em = b.comunicado_em ? isoDate(b.comunicado_em) : todayCuiaba();
+    if (!em) throw err(400, 'DATA_INVALIDA', 'Data da comunicação inválida');
+    if (em > todayCuiaba()) throw err(400, 'DATA_INVALIDA', 'A data da comunicação não pode ser no futuro');
+  } else {
+    just = txt(b.justificativa, 1000);
+    if (!just || just.length < 15) throw err(400, 'JUSTIFICATIVA_OBRIGATORIA', 'Explique por que a comunicação é impossível ou desproporcional (a lei exige que isso seja comprovado — art. 18, § 6º)');
+  }
+  const r = db.prepare(`INSERT INTO lgpd_request_communications (company_id, request_id, destinatario, procedimento, situacao, meio, comunicado_em, justificativa, nota, created_by, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(companyId, cur.id, destinatario, procedimento, situacao, meio, em, just, txt(b.nota, 500) || null, actor.user.id, nowS());
+  lgpdEvent(cur.id, actor.user.id, 'comunicacao', `${LGPD_PROCEDIMENTOS[procedimento]} → ${destinatario}: ${LGPD_COM_SITUACAO[situacao]}${em ? ` em ${em}` : ''}`);
+  audit(companyId, { type: 'user', id: actor.user.id }, 'lgpd.comunicacao_registrada', 'lgpd_request', cur.id, { comunicacao: Number(r.lastInsertRowid), procedimento, situacao });
   return lgpdGet(companyId, actor, cur.id);
 }
 
@@ -721,5 +914,16 @@ export function segurancaRouter({ auth }) {
   r.get('/lgpd/pedidos/:id', auth, wrap((req) => lgpdGet(cid(req), actor(req), req.params.id)));
   r.put('/lgpd/pedidos/:id', auth, wrap((req) => lgpdUpdate(cid(req), actor(req), req.params.id, b(req))));
   r.post('/lgpd/pedidos/:id/anonimizar', auth, wrap((req) => lgpdAnonymize(cid(req), actor(req), req.params.id, b(req))));
+  // 105: portabilidade estruturada (JSON/CSV) e comunicação a quem recebeu os dados (art. 18, § 6º)
+  r.get('/lgpd/pedidos/:id/portabilidade', auth, wrap(async (req, res) => {
+    const p = await lgpdPortability(cid(req), actor(req), req.params.id);
+    const nome = `portabilidade-${p.pedido}`;
+    res.set('Cache-Control', 'no-store');
+    if (req.query.formato === 'csv') { res.attachment(`${nome}.csv`); return res.type('text/csv; charset=utf-8').send(csv(portabilityRows(p))); }
+    res.attachment(`${nome}.json`);
+    return res.type('application/json; charset=utf-8').send(JSON.stringify(p, null, 2));
+  }));
+  r.get('/lgpd/destinatarios', auth, wrap(async (req) => { needPerm(actor(req), 'lgpd.atender'); return { list: await lgpdRecipientSuggestions(cid(req)) }; }));
+  r.post('/lgpd/pedidos/:id/comunicacoes', auth, wrap((req) => lgpdCommunicate(cid(req), actor(req), req.params.id, b(req))));
   return r;
 }

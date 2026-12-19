@@ -181,6 +181,8 @@ export const RETENTION_CATEGORIES = {
   juridico: { label: 'Jurídico', basis: 'processos encerrados ou arquivados antes da data de corte' },
   logs: { label: 'Logs e auditoria', basis: 'registros de auditoria e de login anteriores à data de corte' },
   anexos: { label: 'Anexos (tarefas e solicitações do site)', basis: 'anexos enviados antes da data de corte e ainda guardados' },
+  // 105: ligada ao SAL DOCS (src/ged/store.js): vale para os documentos que a equipe marcar com esta categoria
+  documentos_empresa: { label: 'Documentos da empresa (SAL DOCS)', basis: 'documentos do SAL DOCS marcados com esta categoria cuja validade terminou (ou, sem validade, que foram arquivados) antes da data de corte' },
 };
 export const RETENTION_ACTIONS = { revisar: 'Revisar (uma pessoa decide caso a caso)', anonimizar: 'Anonimizar (pela ação de cada registro, com confirmação)', arquivar: 'Arquivar' };
 /** Referências que mostramos SÓ como ponto de partida ("referência, confirmar"); nunca são gravadas sozinhas. */
@@ -535,6 +537,11 @@ function sources(cid, months, cut) {
       ...(one ? [s('Registros de login', 'login_events', 'SELECT COUNT(*) FROM login_events WHERE at < ?', 'SELECT id, username, at FROM login_events WHERE at < ? ORDER BY at LIMIT ?', [ts],
         (r) => ({ kind: 'login', id: r.id, ref: `Login #${r.id}`, label: r.username || '', date: r.at }))] : []),
     ],
+    // 105: mesma referência do relatório do SAL DOCS (retentionReport): fim da validade; sem validade, a data do arquivamento
+    documentos_empresa: [s('Documentos do SAL DOCS', 'ged_documents',
+      "SELECT COUNT(*) FROM ged_documents WHERE company_id = ? AND retention_category = 'documentos_empresa' AND COALESCE(expires_at, CASE WHEN archived_at IS NOT NULL THEN date(archived_at - 14400, 'unixepoch') END) < ?",
+      "SELECT id, number, title, COALESCE(expires_at, CASE WHEN archived_at IS NOT NULL THEN date(archived_at - 14400, 'unixepoch') END) AS ref FROM ged_documents WHERE company_id = ? AND retention_category = 'documentos_empresa' AND COALESCE(expires_at, CASE WHEN archived_at IS NOT NULL THEN date(archived_at - 14400, 'unixepoch') END) < ? ORDER BY ref LIMIT ?", [cid, date],
+      (r) => ({ kind: 'documento_empresa', id: r.id, ref: `DOC-${String(r.number).padStart(5, '0')}`, label: r.title, date: r.ref }))],
     anexos: [
       s('Anexos de tarefas', 'task_files', 'SELECT COUNT(*) FROM task_files f JOIN tasks t ON t.id = f.task_id WHERE t.company_id = ? AND f.at < ?',
         'SELECT f.id, f.name, f.at FROM task_files f JOIN tasks t ON t.id = f.task_id WHERE t.company_id = ? AND f.at < ? ORDER BY f.at LIMIT ?', [cid, ts],

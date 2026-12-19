@@ -109,6 +109,7 @@ async function start() {
 
   socket = io();
   socket.on('wa:status', renderWa);
+  socket.on('session:ended', () => { socket.disconnect(); showLogin(); }); // 105: sessão encerrada em outro lugar
   socket.on('broadcast', () => { if ($('#bcDlg').open) bcRefresh(); });
   socket.on('presence', (list) => { state.presence = new Map(list.map((p) => [p.id, p.status])); renderTeamList(); if (state.current && !state.current.locked) renderHeader(); });
   socket.on('message', ({ chat, message }) => {
@@ -2289,8 +2290,10 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
     const phone = prompt('Celular/WhatsApp desta pessoa, com DDD (ex.: 65 99999-1234).\nÉ para onde vai o código da verificação em duas etapas (e serve para adicionar em grupos). Deixe vazio para apagar.', b.dataset.phone ? fmtPhone(b.dataset.phone) : '');
     if (phone !== null) await api(`/api/users/${b.dataset.id}`, { method: 'PATCH', body: { phone: phone.trim() } });
   } else if (b.dataset.act === 'pass') {
-    const password = prompt('Nova senha:');
-    if (password) await api(`/api/users/${b.dataset.id}`, { method: 'PATCH', body: { password } });
+    const self = Number(b.dataset.id) === state.me.id; // 105: a própria senha pede a atual
+    const current_password = self ? prompt('Sua senha atual:') : undefined;
+    const password = (!self || current_password) ? prompt('Nova senha:') : null;
+    if (password) await api(`/api/users/${b.dataset.id}`, { method: 'PATCH', body: { password, current_password } });
   } else {
     await api(`/api/users/${b.dataset.id}`, { method: 'PATCH', body: { active: b.dataset.active !== '1' } });
   }
@@ -2337,9 +2340,10 @@ $('#settingsForm').addEventListener('submit', (e) => action(async () => {
 }));
 $('#passForm').addEventListener('submit', (e) => action(async () => {
   e.preventDefault();
-  await api(`/api/users/${state.me.id}`, { method: 'PATCH', body: { password: e.target.password.value } });
+  // 105: trocar a própria senha exige a senha atual; os outros aparelhos saem
+  await api(`/api/users/${state.me.id}`, { method: 'PATCH', body: { password: e.target.password.value, current_password: e.target.current_password.value } });
   e.target.reset();
-  $('#passMsg').textContent = 'Senha alterada!';
+  $('#passMsg').textContent = 'Senha alterada! Os outros aparelhos conectados nesta conta saíram.';
 }));
 
 start();

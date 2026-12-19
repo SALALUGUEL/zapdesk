@@ -578,7 +578,8 @@
     </div>
     <div class="pane hidden" id="panePass">
       <form id="passForm" class="grid">
-        <input name="password" type="password" placeholder="Nova senha" minlength="6" required />
+        <input name="current_password" type="password" placeholder="Senha atual" autocomplete="current-password" required />
+        <input name="password" type="password" placeholder="Nova senha" minlength="6" autocomplete="new-password" required />
         <button class="btn primary">Trocar senha</button>
         <p id="passMsg" class="muted"></p>
       </form>
