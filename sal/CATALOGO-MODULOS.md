@@ -387,7 +387,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | BI | Metas por empresa/CNPJ/unidade/vendedor | ✅ | bi_goals; Playwright |
 | BI | Construtor de relatório salvo e compartilhável | ✅ | bi_saved_reports |
 | BI | Envio agendado só para pessoas autorizadas | 🟡 | envio real depende do SMTP/WhatsApp de produção |
-| BI | Filtro por unidade em comercial e faturamento | ⬜ | — |
+| BI | Filtro por unidade em comercial e faturamento | 🟡 | 108: comercial/funil/contratos por unidade; faturamento ainda não |
 | BI | XLSX anexo ao e-mail agendado | ✅ | src/bi.js channels.xlsx, mailer attachments (106) |
 | BI | Benchmark contra o mercado | ⛔ | fonte externa |
 | BI | Painéis em Power BI/Looker | ⛔ | decisão e credenciais |
@@ -416,7 +416,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Licitações | Busca e importação no PNCP (API pública) | ✅ | src/licitacoes/pncp.js |
 | Licitações | Veículos do contrato público ligados à Frota | ✅ | 107 |
 | Licitações | Notas de contrato público no Faturamento/Financeiro | ✅ | 107 |
-| Licitações | Feriados do órgão na contagem de dias úteis | ⬜ | hoje só fim de semana |
+| Licitações | Feriados do órgão na contagem de dias úteis | ✅ | 108: suggested_feriados (opção) |
 | Licitações | Proposta/lances no ComprasNet, BLL, Licitanet | ⛔ | credencial do licitante |
 | Licitações | Emissão automática de certidões e SICAF | ⛔ | captcha/certificado/gov.br |
 | Jurídico | Classificação de risco por pessoa com histórico e fundamento | ✅ | src/juridico.js (096); test/juridico-gestao.test.js |
@@ -435,7 +435,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Atendimento | Relatório por atendente, canal, setor e motivo com SLA (CSV) | ✅ | /api/atendimento/relatorio |
 | Atendimento | Pesquisa de satisfação por canal | 🟡 | relatório separa por canal; ligar por canal mexe no robô |
 | Atendimento | Horário e mensagem fora do horário por canal | ⬜ | — |
-| Atendimento | SLA em horas úteis | ⬜ | — |
+| Atendimento | SLA em horas úteis | ✅ | 108 (opção desligada; src/core/horas-uteis.js) |
 | Atendimento | Etiquetas por equipe | ⬜ | — |
 | Atendimento | Instagram e Messenger | ⛔ | conta Meta |
 | SAL CONNECT | Webhooks de saída (HMAC, fila, reenvio, segredo cifrado) | ✅ | src/webhooks-saida.js (100); test/connect-webhooks.test.js; docs/WEBHOOKS.md |
@@ -458,7 +458,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Governança | Calendário de obrigações societárias | ✅ | gov_obligations |
 | Governança | Canal de ética interno (anônimo, cifrado, protocolo + chave, impedidos) | ✅ | src/etica.js (099); test/governanca-etica.test.js |
 | Governança | Políticas internas com versão e ciência | ✅ | POPs versionados (src/qualidade.js) |
-| Governança | SLA em horas úteis e por faixa de valor | ⬜ | — |
+| Governança | SLA em horas úteis e por faixa de valor | 🟡 | 108: horas úteis (opção); faixa de valor não |
 | Governança | Avisos ativos de obrigações e ações vencendo | ⬜ | — |
 | Governança | Canal de ética público (sem login) | ⛔ | decisão do dono |
 | Governança | Assinatura ICP-Brasil da ata | ⛔ | certificado/fornecedor |
@@ -475,18 +475,18 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Contabilidade | Baixa do carro vendido com ganho/perda de capital | ✅ | acc_vehicle_disposals (097) |
 | Contabilidade | Lote mensal ao escritório (zip com lançamentos, plano, balancete, DRE, retenções; versões e envio) | ✅ | src/contabil-lotes.js |
 | Contabilidade | Layout específico do Agilize / plano oficial | ⛔ | P-18 |
-| Contabilidade | DRE/balancete por unidade | ⬜ | — |
+| Contabilidade | DRE/balancete por unidade | ✅ | 108 (acc_entries.unit_id) |
 | Contabilidade | Lançamento automático das retenções | ⬜ | — |
 | Fiscal | Retenções na fonte em serviços tomados | ✅ | src/fiscal-retencoes.js (097); test/accounting-tax-fiscal.test.js; Playwright |
 | Fiscal | Obrigações com responsável, aviso, atraso e cumprida com protocolo | ✅ | runObligationAlerts |
 | Fiscal | Alíquotas e regras de retenção pré-cadastradas | ⛔ | contador (P-18) |
-| Fiscal | Feriados no vencimento das obrigações | ⬜ | — |
+| Fiscal | Feriados no vencimento das obrigações | ✅ | 108: sugestão de dia útil (opção) |
 | Manutenção | Garantia de peças/serviços por OS com alerta de defeito que volta | ✅ | src/frota/garantia.js (101); test/frota-cuidados.test.js |
 | Frota | Estoque de pneus no Compras e custo de pneu na Rentabilidade/TCO | ✅ | 107 |
 | Frota | Consulta automática de recall | ⛔ | sem fonte com API |
 | Frota | Sulco/pressão por telemetria (TPMS) | ⛔ | fornecedor e credencial |
 | Compliance | Retenção: categoria "Documentos da empresa (SAL DOCS)" | ✅ | RETENTION_CATEGORIES.documentos_empresa (105) |
-| SAL Core | Presença (online/ausente) separada por empresa | ⬜ | — |
+| SAL Core | Presença (online/ausente) separada por empresa | ✅ | 108 (src/core/presenca.js) |
 | SAL Security | Comunicação automática aos operadores e portabilidade direta a outro fornecedor | ⛔ | integração com destinatários / ANPD |
 | SAL CONNECT | Eventos contrato.aceito, reserva.cancelada, veiculo.retirado, multa.registrada | ⬜ | — |
 | BI | Anexo no WhatsApp agendado | ⬜ | só texto |
@@ -495,3 +495,5 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 - **FINANCE r2 (103)** — cenários de caixa, regras automáticas de conciliação, rateio por centro de custo, despesas da equipe (adiantamento, reembolso, prestação de contas pela alçada; ninguém aprova o próprio), cartões corporativos. Telas: Financeiro (abas novas) e 🧾 Despesas.
 - **Ligações entre módulos r2 (107)** — carros do contrato público na Frota, nota → fatura, requisição de peças da OS no Compras, pneus comprados vão para o carro, venda do carro gera conta a receber, defesa da multa ligada ao Jurídico.
 - **Celular** — o botão "Módulos" da barra de baixo abre todos os módulos em tela cheia (mesmos grupos do computador) e as opções antigas do "Mais".
+
+- **BI + CORE r2 (108)** — BI comercial/funil/contratos por unidade, calendário de horas úteis (expediente por empresa, feriados nacionais fixos com fonte + feriados da empresa; 4 opções desligadas), presença por empresa, DRE/balancete/razão por unidade. Pendente: relatório de atendimento em horas úteis, faturamento e depreciação por unidade.
