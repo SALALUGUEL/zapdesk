@@ -2929,7 +2929,7 @@ function applyTheme() {
   const t = localStorageGet('theme') || 'auto';
   const dark = t === 'dark' || (t === 'auto' && darkMq && darkMq.matches);
   if (dark) document.documentElement.dataset.theme = 'dark'; else delete document.documentElement.dataset.theme;
-  const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = dark ? '#0c2a27' : '#0b7d6f';
+  const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = dark ? '#4a1714' : '#a8291f';
   document.querySelectorAll('[data-theme-opt]').forEach((b) => b.classList.toggle('on', b.dataset.themeOpt === t));
 }
 darkMq?.addEventListener?.('change', applyTheme);
