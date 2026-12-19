@@ -17,7 +17,7 @@
 //    feriado/DSR (art. 134 §3º), aviso de 30 dias com justificativa (art. 135), dobra (art. 137), abono de 1/3
 //    (art. 143), prazo de pagamento e ESTIMATIVA com 1/3 (art. 145; CF art. 7º XVII). Estágio: recesso da Lei
 //    11.788 art. 13 (proporcional, sem 1/3 e sem abono). PJ/autônomo/temporário: a tela explica, não calcula.
-//    Férias coletivas: ainda não. Pontos para a contabilidade: docs/RH-FERIAS.md.
+//    Férias coletivas (104): src/rh-gestao.js (CLT arts. 139 e 140). Pontos para a contabilidade: docs/RH-FERIAS.md.
 //    Afastamentos, atestados, licenças e faltas com período e anexo cifrado (sem CID: dado de saúde).
 //  PONTO: importação de arquivo CSV/XLSX simples (CPF ou matrícula, data, entradas/saídas) → marcações do dia e
 //    resumo mensal de horas. Importar de novo não duplica (as marcações do dia são unidas). NÃO é REP nem AFD
@@ -202,12 +202,35 @@ migration('079_rh_ferias_legais', (d) => {
   );`);
 });
 
+// 104 (SAL PEOPLE rodada 2): fechamento mensal do RH com trava (hr_month_closings: depois de fechado, ponto,
+// afastamentos e solicitações do mês só mudam com reabertura justificada — src/rh-fechamento.js), início do período
+// aquisitivo depois de férias coletivas (CLT art. 140: quem tem menos de 12 meses começa período novo) e tipo do ASO.
+migration('104_rh_fechamento', (d) => {
+  if (!hasColumn('hr_employees', 'vacation_anchor_date')) d.exec('ALTER TABLE hr_employees ADD COLUMN vacation_anchor_date TEXT'); // CLT art. 140
+  if (!hasColumn('hr_documents', 'aso_kind')) d.exec('ALTER TABLE hr_documents ADD COLUMN aso_kind TEXT'); // admissional | periodico | retorno | mudanca_funcao | demissional
+  d.exec(`
+  CREATE TABLE IF NOT EXISTS hr_month_closings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    ref_month TEXT NOT NULL,                    -- AAAA-MM
+    entity_id INTEGER,                          -- empresa empregadora (vazio = todas)
+    status TEXT NOT NULL DEFAULT 'fechado',     -- fechado | reaberto (a linha fica: fechar de novo cria outra)
+    export_id INTEGER,                          -- exportação para a contabilidade ligada ao fechamento (hr_exports)
+    note TEXT,
+    closed_by INTEGER, closed_at INTEGER NOT NULL,
+    reopened_by INTEGER, reopened_at INTEGER, reopen_reason TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_hr_closings ON hr_month_closings(company_id, ref_month, status);`);
+});
+
 export const BONDS = { clt: 'CLT', pj: 'PJ', estagio: 'Estágio', temporario: 'Temporário', autonomo: 'Autônomo' };
 export const DOC_TYPES = {
   aso: 'ASO (atestado de saúde ocupacional)', cnh: 'CNH', contrato: 'Contrato de trabalho / prestação de serviço', certificado: 'Certificado / curso / treinamento',
   ctps: 'CTPS', rg_cpf: 'RG / CPF', comprovante_endereco: 'Comprovante de endereço', outro: 'Outro',
 };
 export const EXPIRY_REQUIRED = ['aso', 'cnh'];
+/** 104: tipo do ASO. A periodicidade vem do cargo (🏷️ Cargos, "ASO a cada N meses", conforme o PCMSO da empresa). */
+export const ASO_KINDS = { admissional: 'Admissional', periodico: 'Periódico', retorno: 'Retorno ao trabalho', mudanca_funcao: 'Mudança de função', demissional: 'Demissional' };
 export const LEAVE_KINDS = {
   ferias: 'Férias', atestado: 'Atestado médico', afastamento: 'Afastamento (INSS, acidente)', licenca: 'Licença (maternidade, paternidade, outras)',
   falta: 'Falta não justificada', falta_justificada: 'Falta justificada',
@@ -234,7 +257,7 @@ export const VACATION_REFS = {
   art145: 'CLT art. 145: pagamento das férias (e do abono) até 2 dias antes do início',
   cf7: 'CF art. 7º XVII: férias com remuneração de, pelo menos, 1/3 a mais que o salário normal',
   estagio: 'Lei 11.788/2008 art. 13: recesso de 30 dias a cada 1 ano de estágio, preferencialmente nas férias escolares; remunerado quando houver bolsa (§1º); proporcional se o estágio durar menos de 1 ano (§2º). Sem 1/3 e sem abono',
-  coletivas: 'Férias coletivas (CLT arts. 139 a 141): ainda não estão no sistema',
+  coletivas: 'Férias coletivas (CLT arts. 139 e 140; art. 141 revogado pela Lei 13.874/2019): aba 🏝️ Férias coletivas — até 2 períodos no ano, nenhum com menos de 10 dias; quem tem menos de 12 meses goza férias proporcionais e começa período aquisitivo novo',
 };
 export const ESTIMATE_NOTE = 'ESTIMATIVA — valor bruto pelo salário cadastrado (salário ÷ 30 × dias), sem médias de horas extras, comissões e adicionais e sem descontos (INSS, IRRF). O cálculo oficial é da contabilidade.';
 export const VACATION_NOTICE_DAYS = 30;     // CLT art. 135
@@ -311,7 +334,7 @@ function human(actor) {
 const need = (actor, perm, msg) => { const u = human(actor); requirePerm(actor, perm, msg); return u; };
 function viewer(actor) {
   const u = human(actor);
-  if (!['rh.ver', 'rh.gerenciar', 'rh.aprovar_ferias'].some((p) => can(actor, p))) throw new PermissionError('Sem permissão: ver o RH');
+  if (!['rh.ver', 'rh.gerenciar', 'rh.aprovar_ferias', 'rh.escalas'].some((p) => can(actor, p))) throw new PermissionError('Sem permissão: ver o RH'); // 104: quem monta escalas vê o RH sem dados sensíveis
   return u;
 }
 const manager = (a) => need(a, 'rh.gerenciar', 'Sem permissão: dados sensíveis, documentos, admissão e desligamento (precisa de "RH: gerenciar")');
@@ -319,6 +342,20 @@ const approver = (a) => need(a, 'rh.aprovar_ferias', 'Sem permissão: aprovar f�
 const isAdmin = (a) => a?.type === 'user' && (a.user?.role === 'admin' || a.user?.is_superadmin);
 const who = (u) => ({ type: 'user', id: u.id });
 function log(empId, userId, body) { db.prepare('INSERT INTO hr_events (employee_id, user_id, body, at) VALUES (?, ?, ?, ?)').run(empId, userId || null, body, now()); }
+
+// ---------- 104: trava do mês fechado ----------
+/** Meses fechados (AAAA-MM) que alcançam o colaborador (fechamento da empresa toda ou da empresa empregadora dele). */
+export function closedMonthsFor(cid, empId, from, to) {
+  const ent = db.prepare('SELECT entity_id FROM hr_employees WHERE id = ? AND company_id = ?').pluck().get(Number(empId), cid) ?? null;
+  return db.prepare(`SELECT DISTINCT ref_month FROM hr_month_closings WHERE company_id = ? AND status = 'fechado' AND (entity_id IS NULL OR entity_id = ?)
+    AND ref_month BETWEEN ? AND ? ORDER BY ref_month`).pluck().all(cid, ent, String(from).slice(0, 7), String(to || from).slice(0, 7));
+}
+/** Barra a mudança (409 MES_FECHADO) se o intervalo pega um mês do RH já fechado. */
+export function assertMonthOpen(cid, empId, from, to, what = 'este lançamento') {
+  if (!from) return;
+  const m = closedMonthsFor(cid, empId, from, to);
+  if (m.length) throw fail('MES_FECHADO', `O mês ${m.map((x) => x.split('-').reverse().join('/')).join(', ')} do RH está fechado (enviado à contabilidade). Para mudar ${what}, quem gerencia o RH reabre o mês com justificativa (📤 Contabilidade › Fechamento).`, 409);
+}
 
 // ========================================================================== COLABORADORES
 function empRow(cid, id, scope = null) {
@@ -546,13 +583,18 @@ function readStored(name) {
   if (!fs.existsSync(full)) throw fail('NAO_ENCONTRADO', 'Arquivo não encontrado', 404);
   return decrypt(fs.readFileSync(full), `rh:${name}`);
 }
+/** 104: periodicidade do ASO do cargo do colaborador (coluna criada pela migração 104_rh_gestao; sem ela, null). */
+function asoMonthsOf(e) {
+  if (!e?.position_id) return null;
+  try { return db.prepare('SELECT aso_months FROM hr_positions WHERE id = ? AND company_id = ?').pluck().get(e.position_id, e.company_id) || null; } catch { return null; }
+}
 const empUnit = (empId) => db.prepare('SELECT unit_id FROM hr_employees WHERE id = ?').pluck().get(empId);
 function docRow(cid, docId, scope = null) {
   const x = db.prepare('SELECT * FROM hr_documents WHERE id = ? AND company_id = ?').get(Number(docId), cid);
   if (!x || (scope && !unitInScope(scope, empUnit(x.employee_id)))) throw fail('NAO_ENCONTRADO', 'Documento não encontrado', 404);
   return x;
 }
-function cleanDoc(b, cur = {}) {
+function cleanDoc(b, cur = {}, asoMonths = null) {
   const v = {};
   if (!cur.id || b.type !== undefined) { if (!DOC_TYPES[b.type]) throw fail('TIPO', 'Escolha o tipo de documento'); v.type = b.type; }
   if (b.number !== undefined) v.number = txt(b.number, 60);
@@ -560,15 +602,20 @@ function cleanDoc(b, cur = {}) {
   if (b.issued_at !== undefined) v.issued_at = dateOr(b.issued_at, 'Emissão');
   if (b.expires_at !== undefined) v.expires_at = dateOr(b.expires_at, 'Validade');
   if (b.note !== undefined) v.note = longTxt(b.note, 1000);
+  // 104: tipo do ASO; sem validade digitada, ela sai da periodicidade do cargo (emissão + N meses − 1 dia)
+  if (b.aso_kind !== undefined) { if (b.aso_kind && !ASO_KINDS[b.aso_kind]) throw fail('TIPO_ASO', 'Tipo de ASO inválido'); v.aso_kind = b.aso_kind || null; }
+  if ((v.type || cur.type) !== 'aso' && (v.aso_kind || cur.aso_kind)) v.aso_kind = null;
+  const m0 = { ...cur, ...v };
+  if (m0.type === 'aso' && !m0.expires_at && m0.issued_at && m0.aso_kind !== 'demissional' && asoMonths) v.expires_at = addDays(addMonths(m0.issued_at, asoMonths), -1);
   const m = { ...cur, ...v };
-  if (EXPIRY_REQUIRED.includes(m.type) && !m.expires_at) throw fail('SEM_VALIDADE', `${DOC_TYPES[m.type]}: informe a validade (é ela que gera o alerta)`);
+  if (m.type === 'aso' && m.aso_kind === 'demissional') { /* demissional: não tem validade (é o último) */ } else if (EXPIRY_REQUIRED.includes(m.type) && !m.expires_at) throw fail('SEM_VALIDADE', `${DOC_TYPES[m.type]}: informe a validade (é ela que gera o alerta)${m.type === 'aso' ? ' — ou a data de emissão e a periodicidade do ASO no cargo do colaborador' : ''}`);
   if (m.issued_at && m.expires_at && m.expires_at < m.issued_at) throw fail('VALIDADE', 'A validade não pode ser antes da emissão');
   return v;
 }
 export function addDocument(cid, actor, empId, b = {}, file = null) {
   const u = manager(actor);
   const e = empRow(cid, empId, sc(actor, cid));
-  const v = cleanDoc(b);
+  const v = cleanDoc(b, {}, asoMonthsOf(e));
   const f = storeFile(file, 'doc');
   const t = now();
   const cols = { company_id: cid, employee_id: e.id, ...v, ...(f || {}), created_by: u.id, created_at: t, updated_at: t };
@@ -582,7 +629,7 @@ export function updateDocument(cid, actor, docId, b = {}, file = null) {
   const u = manager(actor);
   const x = docRow(cid, docId, sc(actor, cid));
   if (x.archived_at) throw fail('ARQUIVADO', 'Documento arquivado', 409);
-  const v = cleanDoc(b, x);
+  const v = cleanDoc(b, x, asoMonthsOf(db.prepare('SELECT * FROM hr_employees WHERE id = ?').get(x.employee_id)));
   const f = storeFile(file, 'doc');
   if (f) Object.assign(v, f); // o arquivo anterior fica guardado no disco (nada é apagado)
   const changed = Object.keys(v).filter((k) => x[k] !== v[k]);
@@ -659,10 +706,12 @@ export function vacationPeriods(emp, leaves = [], day = today(), info = []) {
   const stop = emp.termination_date || null;
   const cap = clt ? null : [stop, emp.contract_end_date || null].filter(Boolean).sort()[0] || null; // estágio: fim do contrato
   const out = [];
+  // 104: depois de férias coletivas de quem tinha menos de 12 meses, o período aquisitivo recomeça (CLT art. 140)
+  const anchor = clt && emp.vacation_anchor_date && emp.vacation_anchor_date > emp.admission_date ? emp.vacation_anchor_date : emp.admission_date;
   for (let i = 0; i < 80; i++) {
-    const start = addYears(emp.admission_date, i);
+    const start = addYears(anchor, i);
     if (start > day || (stop && start > stop) || (cap && start > cap)) break;
-    const end = addDays(addYears(emp.admission_date, i + 1), -1);
+    const end = addDays(addYears(anchor, i + 1), -1);
     const inf = info.find((x) => x.period_start === start) || {};
     const partial = !clt && cap && cap < end;                    // estágio que termina antes de completar o ano
     let complete = end < day && (!stop || stop >= end);
@@ -676,7 +725,7 @@ export function vacationPeriods(emp, leaves = [], day = today(), info = []) {
     } else entitled = 30;
     // estágio com término previsto: o recesso proporcional é gozado ANTES do fim do contrato
     const schedulable = clt ? complete : (complete || (partial && !stop));
-    const deadline = clt ? addDays(addYears(emp.admission_date, i + 2), -1) : (cap || null);
+    const deadline = clt ? addDays(addYears(anchor, i + 2), -1) : (cap || null);
     const mine = leaves.filter((l) => l.kind === 'ferias' && l.period_start === start);
     const take = (l) => l.days + (Number(l.abono_days) || 0);
     const used = mine.filter((l) => l.status === 'aprovada').reduce((s, l) => s + take(l), 0);
@@ -886,6 +935,7 @@ export function requestVacation(cid, actor, empId, b = {}) {
   const e = empRow(cid, empId, sc(actor, cid));
   if (e.status !== 'ativo') throw fail('SITUACAO_INVALIDA', 'Colaborador desligado', 409);
   const r = prepareVacation(cid, actor, e, b);
+  assertMonthOpen(cid, e.id, r.start, r.end, 'as férias'); // 104
   const first = r.chk.errors[0];
   if (first) throw Object.assign(fail(first.code, first.message), { soft: first.soft });
   const { start, end, days, abono, p } = r;
@@ -939,6 +989,7 @@ export function approveVacation(cid, actor, leaveId, b = {}) {
   const u = approver(actor);
   const l = leaveRow(cid, leaveId, sc(actor, cid));
   if (l.kind !== 'ferias' || l.status !== 'solicitada') throw fail('SITUACAO_INVALIDA', 'Só férias aguardando aprovação podem ser aprovadas', 409);
+  assertMonthOpen(cid, l.employee_id, l.start_date, l.end_date, 'as férias'); // 104
   if (b.updated_at !== undefined && b.updated_at !== null && b.updated_at !== '' && Number(b.updated_at) !== l.updated_at) throw fail('MUDOU', 'O pedido mudou depois que você abriu. Confira e aprove de novo.', 409);
   const e = empRow(cid, l.employee_id);
   const p = periodsOf(e, leavesOf(e.id).filter((x) => x.id !== l.id)).find((x) => x.start === l.period_start);
@@ -953,6 +1004,7 @@ export function rejectVacation(cid, actor, leaveId, b = {}) {
   const u = approver(actor);
   const l = leaveRow(cid, leaveId, sc(actor, cid));
   if (l.kind !== 'ferias' || l.status !== 'solicitada') throw fail('SITUACAO_INVALIDA', 'Só férias aguardando aprovação podem ser recusadas', 409);
+  assertMonthOpen(cid, l.employee_id, l.start_date, l.end_date, 'as férias'); // 104
   const reason = txt(b.reason, 500);
   if (!reason) throw fail('SEM_MOTIVO', 'Diga o motivo da recusa');
   const t = now();
@@ -967,6 +1019,7 @@ export function cancelLeave(cid, actor, leaveId, b = {}) {
   // férias já aprovadas: só quem aprova cancela; o resto, quem gerencia o RH
   const u = l.kind === 'ferias' && l.status === 'aprovada' ? approver(actor) : manager(actor);
   if (['cancelada', 'recusada'].includes(l.status)) throw fail('SITUACAO_INVALIDA', 'Este registro já está encerrado', 409);
+  assertMonthOpen(cid, l.employee_id, l.start_date, l.end_date, 'este afastamento'); // 104
   const reason = txt(b.reason, 500);
   if (!reason) throw fail('SEM_MOTIVO', 'Diga o motivo do cancelamento');
   const t = now();
@@ -984,6 +1037,7 @@ export function addLeave(cid, actor, empId, b = {}, file = null) {
   if (!LEAVE_KINDS[kind] || kind === 'ferias') throw fail('TIPO', 'Escolha o tipo (atestado, afastamento, licença ou falta). Férias têm programação e aprovação próprias.');
   const { start, end, days } = range(b);
   if (start < e.admission_date) throw fail('DATA_INVALIDA', 'Data antes da admissão');
+  assertMonthOpen(cid, e.id, start, end, 'os afastamentos'); // 104
   const f = storeFile(file, 'af');
   const t = now();
   const id = Number(db.prepare(`INSERT INTO hr_leaves (company_id, employee_id, kind, start_date, end_date, days, status, note, file, file_name, mime, size, created_by, created_at, updated_at)
@@ -1138,6 +1192,7 @@ export function importPonto(cid, actor, buffer, fileName = '') {
   for (const en of entries) {
     const e = (en.cpf && byCpf.get(cid, en.cpf)) || (en.registration && byReg.get(cid, en.registration));
     if (!e) { if (errors.length < 50) errors.push(`linha ${en.line}: colaborador não encontrado (${en.cpf ? 'CPF' : 'matrícula'} ${en.cpf ? `***${en.cpf.slice(-4)}` : en.registration})`); continue; }
+    if (closedMonthsFor(cid, e.id, en.date, en.date).length) { if (errors.length < 50) errors.push(`linha ${en.line}: ${en.date.split('-').reverse().join('/')} está em mês do RH fechado (${e.name}) — não importado; reabra o mês para corrigir`); continue; } // 104
     const k = `${e.id}|${en.date}`;
     if (!groups.has(k)) groups.set(k, { employee_id: e.id, date: en.date, marks: new Set() });
     for (const m of en.marks) groups.get(k).marks.add(m);
@@ -1523,6 +1578,7 @@ export function launchBankMonth(cid, actor, empId, { mes = '' } = {}) {
   if (!/^\d{4}-\d{2}$/.test(String(mes))) throw fail('MES_INVALIDO', 'Informe o mês (AAAA-MM)');
   const day = today();
   if (mes > day.slice(0, 7)) throw fail('MES_INVALIDO', 'Não dá para lançar um mês que ainda não começou');
+  assertMonthOpen(cid, e.id, `${mes}-01`, `${mes}-01`, 'a apuração do banco de horas'); // 104
   const t = computeMonth(e, mes, rules).totais;
   const credit = t.extras_util + (rules.bank_sunday ? t.extras_domingo_feriado : 0);
   const debit = t.atrasos + t.faltas_min;
@@ -1548,6 +1604,7 @@ export function addBankEntry(cid, actor, empId, b = {}) {
   const date = dateOr(b.date, 'Data') || today();
   if (date > today()) throw fail('DATA_INVALIDA', 'Lance a folga/ajuste no dia em que aconteceu (não no futuro)');
   if (date < e.admission_date) throw fail('DATA_INVALIDA', 'Data antes da admissão');
+  assertMonthOpen(cid, e.id, date, date, 'o banco de horas'); // 104
   const mins = hoursIn(b.hours, kind === 'folga' ? 'Horas da folga' : 'Horas do ajuste', 24 * 60);
   if (!mins) throw fail('HORAS_INVALIDAS', 'Informe as horas');
   const reason = txt(b.reason, 300);
@@ -1567,6 +1624,7 @@ export function cancelBankEntry(cid, actor, entryId, b = {}) {
   const scope = sc(actor, cid);
   if (!x || (scope && !unitInScope(scope, empUnit(x.employee_id)))) throw fail('NAO_ENCONTRADO', 'Lançamento não encontrado', 404);
   if (x.canceled_at) throw fail('SITUACAO_INVALIDA', 'Este lançamento já foi cancelado', 409);
+  assertMonthOpen(cid, x.employee_id, x.date, x.date, 'o banco de horas'); // 104
   const reason = txt(b.reason, 300);
   if (!reason) throw fail('SEM_MOTIVO', 'Diga o motivo do cancelamento');
   db.prepare('UPDATE hr_hour_bank SET canceled_at = ?, canceled_by = ?, cancel_reason = ? WHERE id = ?').run(now(), u.id, reason, x.id);
@@ -1706,6 +1764,7 @@ export function meta(cid, actor) {
     notices: isAdmin(actor) || full ? noticeSettings(cid) : null,
     hour_rules: full ? hourRules(cid) : null, rule_refs: RULE_REFS, day_status: DAY_STATUS, bank_kinds: BANK_KINDS, // 075
     vacation_refs: VACATION_REFS, no_vacation_text: NO_VACATION_TEXT, estimate_note: ESTIMATE_NOTE, notice_days: VACATION_NOTICE_DAYS, // 079
+    aso_kinds: ASO_KINDS, // 104
   };
 }
 
@@ -1773,4 +1832,5 @@ export function rhRouter({ auth }) {
 
 // 089: utilitários usados pelo departamento pessoal (src/rh-pessoal.js: checklists de admissão/desligamento, itens
 // entregues, solicitações do colaborador, cargos e salários e exportação para a contabilidade).
-export const _rh = { human, viewer, manager, empRow, sc, fail, txt, longTxt, dateOr, truthy, log, storeFile, readStored, who, isAdmin, brDate, now, range, monthOk, monthEnd, bankSummaryOf, MAX_FILE };
+export const _rh = { human, viewer, manager, empRow, sc, fail, txt, longTxt, dateOr, truthy, log, storeFile, readStored, who, isAdmin, brDate, now, range, monthOk, monthEnd, bankSummaryOf, MAX_FILE,
+  approver, leavesOf, periodsOf, holidayLookup, overlapDays, CLT_MAIN_PIECE }; // 104: usados por src/rh-gestao.js (férias coletivas)

@@ -78,6 +78,7 @@ import '../rent/troca.js'; import '../rent/config.js'; // 102 (SAL RENT rodada 2
 import '../fiscal-retencoes.js'; // 097 (SAL TAX: retenções na fonte em notas de serviços tomados)
 import '../contabil-lotes.js'; // 097 (SAL ACCOUNTING: lote mensal ao escritório de contabilidade)
 import '../ged/avisos.js'; // 106 (SAL DOCS: aviso automático de vencimento; SAL CONNECT: eventos de negócio nos webhooks de saída)
+import '../rh-gestao.js'; // 104 (SAL PEOPLE: avaliação de desempenho, escalas, férias coletivas, fechamento mensal e ASO)
 import { sweepExpired } from './reservations.js';
 
 try {

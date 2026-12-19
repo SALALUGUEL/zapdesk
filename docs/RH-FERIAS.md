@@ -73,7 +73,11 @@ Os pontos abaixo dependem de convenção coletiva, de prática contábil ou de d
 
 ## 6. Ainda fora do sistema
 
-20. **Férias coletivas (arts. 139 a 141):** a empresa costuma dar férias coletivas (ex.: fim de ano)?
-    - Se sim, precisamos das regras de comunicação ao Ministério do Trabalho e ao sindicato para incluir depois.
+20. **Férias coletivas (arts. 139 e 140; o 141 foi revogado pela Lei 13.874/2019):** já estão no sistema (migração 104, aba 🏝️ Férias coletivas). Confirmar com a contabilidade:
+    - Cálculo do proporcional de quem tem menos de 12 meses: o sistema estima 30 ÷ 12 por mês completo (2,5 dias/mês, arredondado), sem descontar faltas do art. 130 e sem a regra da fração de 15 dias. Está certo para vocês?
+    - Os dias além do proporcional: o sistema lança como licença ligada às férias coletivas. Como devem ser pagos/lançados?
+    - Quem tem 12 meses ou mais e não tem saldo suficiente: o sistema adianta do período em aquisição (com aviso). Concordam?
+    - Algum CNPJ do grupo é ME/EPP (dispensado de comunicar ao MTE, LC 123 art. 51, V)? Como a comunicação ao MTE é feita hoje (canal)?
+    - A convenção coletiva tem regra própria de férias coletivas ou de aviso ao sindicato?
 21. **Férias proporcionais na rescisão (arts. 146 e 147):** ficam com a contabilidade. O sistema não calcula rescisão.
 22. **Empregado com menos de 18 anos ou estudante (art. 136):** há algum caso? A lei garante coincidir as férias com as escolares.

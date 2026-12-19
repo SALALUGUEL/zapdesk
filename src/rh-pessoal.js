@@ -31,7 +31,8 @@ import { audit, companyOf } from './core/tenancy.js';
 import { digits } from './core/validate.js';
 import { PermissionError, can } from './core/permissions.js';
 import { unitInScope, unitClause } from './core/escopo.js';
-import { _rh, monthSummary, workedMinutes, BONDS, fmtMin, hourRules } from './rh.js';
+import { _rh, monthSummary, workedMinutes, BONDS, fmtMin, hourRules, assertMonthOpen } from './rh.js';
+import { closeMonth } from './rh-fechamento.js'; // 104: "exportar e fechar o mês"
 
 const { human, viewer, manager, empRow, sc, fail, txt, longTxt, dateOr, truthy, log, storeFile, readStored, who, isAdmin, brDate, now, range, monthOk, bankSummaryOf, MAX_FILE } = _rh;
 
@@ -108,6 +109,11 @@ migration('089_rh_pessoal', (d) => {
     user_id INTEGER, created_at INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_hr_exports ON hr_exports(company_id, ref_month);`);
+});
+
+// 104: periodicidade do ASO por cargo (meses; vazio = sem alerta de periódico), conforme o PCMSO da empresa.
+migration('104_rh_cargos_aso', (d) => {
+  if (!hasColumn('hr_positions', 'aso_months')) d.exec('ALTER TABLE hr_positions ADD COLUMN aso_months INTEGER');
 });
 
 // ========================================================================== CONSTANTES
@@ -361,6 +367,8 @@ function requestShape(r, { self = false, manage = false } = {}) {
   if (!self && !manage) { out.body = null; out.file_name = null; out.has_file = false; }
   return out;
 }
+/** 104: mês da solicitação (atestado: período; ajuste: o dia; demais: quando foi pedida). */
+const requestRange = (r) => (r.kind === 'atestado' ? [r.start_date, r.end_date] : r.kind === 'ajuste_ponto' ? [r.date, r.date] : [null, null]);
 const REQ_SELECT = `SELECT r.*, e.name AS employee_name, e.registration, e.unit_id, ud.name AS decided_by_name FROM hr_requests r JOIN hr_employees e ON e.id = r.employee_id
   LEFT JOIN users ud ON ud.id = r.decided_by`;
 function requestRow(cid, id) {
@@ -377,12 +385,14 @@ function cleanRequest(cid, e, b, file) {
     const r = range(b);
     if (r.start < e.admission_date) throw fail('DATA_INVALIDA', 'Data antes da admissão');
     Object.assign(v, { start_date: r.start, end_date: r.end, days: r.days });
+    assertMonthOpen(cid, e.id, r.start, r.end, 'as solicitações'); // 104
     if (!file?.buffer?.length) throw fail('SEM_ANEXO', 'Anexe a foto ou o PDF do atestado');
   } else if (kind === 'ajuste_ponto') {
     const date = dateOr(b.date, 'Dia do ajuste');
     if (!date) throw fail('SEM_DATA', 'Informe o dia do ponto a ajustar');
     if (date < e.admission_date) throw fail('DATA_INVALIDA', 'Data antes da admissão');
     if (!v.body) throw fail('SEM_MOTIVO', 'Explique o motivo do ajuste (ex.: esqueci de marcar a saída)');
+    assertMonthOpen(cid, e.id, date, date, 'o ponto'); // 104
     Object.assign(v, { date, marks: JSON.stringify(parseMarks(b.marks)) });
   } else if (!v.body) throw fail('SEM_TEXTO', kind === 'declaracao' ? 'Diga qual declaração precisa e para quê (ex.: vínculo empregatício para o banco)' : 'Descreva o pedido');
   return v;
@@ -419,6 +429,7 @@ export function cancelMyRequest(cid, actor, reqId) {
   const r = requestRow(cid, reqId);
   if (!e || r.employee_id !== e.id) throw fail('NAO_ENCONTRADO', 'Solicitação não encontrada', 404);
   if (r.status !== 'pendente') throw fail('SITUACAO_INVALIDA', 'Só dá para cancelar solicitação que ainda aguarda o RH', 409);
+  assertMonthOpen(cid, r.employee_id, ...requestRange(r), 'as solicitações'); // 104
   db.prepare("UPDATE hr_requests SET status = 'cancelada', canceled_at = ? WHERE id = ?").run(now(), r.id);
   log(e.id, u.id, `📨 Solicitação cancelada pelo colaborador: ${REQUEST_KINDS[r.kind]}`);
   audit(cid, who(u), 'rh.solicitacao_cancelada', 'hr_request', r.id, null);
@@ -463,6 +474,7 @@ function decidable(cid, actor, reqId) {
   if (r.status !== 'pendente') throw fail('SITUACAO_INVALIDA', 'Esta solicitação já foi decidida', 409);
   const own = db.prepare('SELECT user_id FROM hr_employees WHERE id = ?').pluck().get(r.employee_id);
   if (own && own === u.id) throw new PermissionError('Você não pode decidir uma solicitação sua: outra pessoa do RH decide.');
+  assertMonthOpen(cid, r.employee_id, ...requestRange(r), 'as solicitações'); // 104
   return { u, r };
 }
 export function approveRequest(cid, actor, reqId, b = {}, file = null) {
@@ -544,6 +556,10 @@ function cleanPosition(cid, b, cur = {}) {
   if (b.salary_min !== undefined) v.salary_min_cents = parseCentsIn(b.salary_min, 'Salário mínimo da faixa');
   if (b.salary_max !== undefined) v.salary_max_cents = parseCentsIn(b.salary_max, 'Salário máximo da faixa');
   if (b.active !== undefined) v.active = truthy(b.active) ? 1 : 0;
+  if (b.aso_months !== undefined) { // 104: periodicidade do ASO (PCMSO da empresa); o sistema não sugere
+    if (b.aso_months === '' || b.aso_months == null) v.aso_months = null;
+    else { const n = Number(b.aso_months); if (!Number.isInteger(n) || n < 1 || n > 60) throw fail('ASO_PERIODO', 'Periodicidade do ASO: meses inteiros de 1 a 60 (ou vazio)'); v.aso_months = n; }
+  }
   const m = { ...cur, ...v };
   if (m.salary_min_cents != null && m.salary_max_cents != null && m.salary_max_cents < m.salary_min_cents) throw fail('FAIXA_INVALIDA', 'O máximo da faixa não pode ser menor que o mínimo');
   if (v.title && db.prepare('SELECT 1 FROM hr_positions WHERE company_id = ? AND title = ? AND id <> ?').get(cid, v.title, cur.id || 0)) throw fail('CARGO_REPETIDO', 'Já existe um cargo com este nome', 409);
@@ -631,6 +647,7 @@ export function accountingCsv(cid, actor, q = {}) {
   const entity = q.entity_id ? Number(q.entity_id) : null;
   const id = Number(db.prepare('INSERT INTO hr_exports (company_id, ref_month, entity_id, rows, file_hash, user_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(cid, r.mes, entity, r.rows.length, hash, u.id, now()).lastInsertRowid);
   audit(cid, who(u), 'rh.exportacao_contabil', 'hr_export', id, { mes: r.mes, linhas: r.rows.length, empresa: entity });
+  if (truthy(q.fechar)) closeMonth(cid, actor, { mes: r.mes, entity_id: entity, export_id: id, note: 'Fechado ao exportar para a contabilidade' }, { ifOpen: true }); // 104
   return { body, name: `eventos-rh-${r.mes}${entity ? `-empresa${entity}` : ''}.csv`, rows: r.rows.length };
 }
 export function listExports(cid, actor) {

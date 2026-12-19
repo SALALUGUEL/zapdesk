@@ -71,6 +71,7 @@ import { comprasRouter } from './compras.js';
 import { suprimentosRouter } from './suprimentos.js'; // 094: inventário, divergências, reposição, mapa/pedido imprimível
 import * as rh from './rh.js';
 import { rhPessoalRouter } from './rh-pessoal.js'; // 089: departamento pessoal
+import { rhGestaoRouter } from './rh-gestao.js'; // 104: avaliação, escalas, férias coletivas, fechamento, ASO
 import { juridicoRouter } from './juridico.js';
 import { juridicoGestaoRouter, startJuridicoAlertas } from './juridico-gestao.js';
 import { contabilRouter } from './contabilidade.js';
@@ -979,6 +980,7 @@ app.use('/api/compras', comprasRouter({ auth }));
 app.use('/api/compras', suprimentosRouter({ auth })); // 094
 app.use('/api/rh', rh.rhRouter({ auth }));
 app.use('/api/rh', rhPessoalRouter({ auth })); // 089
+app.use('/api/rh', rhGestaoRouter({ auth })); // 104
 app.use('/api/juridico', juridicoRouter({ auth }));
 app.use('/api/juridico', juridicoGestaoRouter({ auth })); // contratos com terceiros, notificações, carteira/provisão, alertas (096)
 app.use('/api/contabil/lotes', lotesRouter({ auth })); // 097
@@ -1547,6 +1549,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/suprimentos.js"', `src="/suprimentos.js?v=${BUILD}"`)
   .replace('src="/rh.js"', `src="/rh.js?v=${BUILD}"`)
   .replace('src="/rh-pessoal.js"', `src="/rh-pessoal.js?v=${BUILD}"`)
+  .replace('src="/rh-gestao.js"', `src="/rh-gestao.js?v=${BUILD}"`) // 104
   .replace('src="/juridico.js"', `src="/juridico.js?v=${BUILD}"`)
   .replace('src="/juridico-gestao.js"', `src="/juridico-gestao.js?v=${BUILD}"`)
   .replace('src="/contabilidade.js"', `src="/contabilidade.js?v=${BUILD}"`)

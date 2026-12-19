@@ -49,6 +49,7 @@ export const PERMISSIONS = {
   'rh.ver': 'Ver o RH: lista de colaboradores (sem CPF, salário e dados bancários), férias e afastamentos',
   'rh.gerenciar': 'RH: dados sensíveis (CPF, salário, dados bancários), documentos, admissão, desligamento, programar férias, afastamentos e ponto',
   'rh.aprovar_ferias': 'Aprovar ou recusar férias dos colaboradores',
+  'rh.escalas': 'Montar as escalas de trabalho (turnos e folgas); inclui ver o RH sem dados sensíveis', // 104
   'juridico.ver': 'Ver o Jurídico: processos, partes, andamentos, audiências, prazos, custos, documentos e modelos',
   'juridico.gerenciar': 'Jurídico: cadastrar e alterar processos, partes, andamentos, audiências, prazos, custos (acordos e condenações), documentos e modelos',
   'contabil.ver': 'Ver a Contabilidade: plano de contas, lançamentos, de-para, balancete, DRE, razão e exportação ao contador',
@@ -108,6 +109,7 @@ HUMAN_ONLY.add('atendimento.gerir'); // 100_atendimento_avancado (SLA, distribui
 HUMAN_ONLY.add('webhooks.gerenciar'); // 100_webhooks_saida
 HUMAN_ONLY.add('marketing.desconto.aprovar'); // 098 (Marketing: aprovar desconto de cupom e benefício de indicação)
 HUMAN_ONLY.add('governanca.ver'); HUMAN_ONLY.add('governanca.gerenciar'); HUMAN_ONLY.add('governanca.etica'); // 099_governanca (SAL GOVERNANCE)
+HUMAN_ONLY.add('rh.escalas'); // 104 (SAL PEOPLE rodada 2: escalas de trabalho)
 
 /** Permissões que todo atendente tem. */
 const AGENT_DEFAULT = ['reservas.ver', 'reservas.criar', 'crm.ver', 'crm.editar', 'docs.ver', 'contratos.ver', 'solicitacoes.ver', 'solicitacoes.atender', 'frota.ver'];
