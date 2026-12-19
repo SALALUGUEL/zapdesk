@@ -314,4 +314,19 @@
   setTimeout(refreshBadge, 7000);
   setInterval(refreshBadge, 600000);
   window.openMarketing = open;
+  // 109: cartão "🎯 Origem e cupom" no detalhe do pedido de reserva (🦁 Comercial › Pedidos). Só leitura.
+  window.mktResvBox = async (d) => {
+    const box = $('#cdMkt');
+    if (!box || !d?.id) return;
+    let r;
+    try { r = await api(`/api/marketing/pedidos/${d.id}/marketing`); } catch { box.remove(); return; }
+    if (!box.isConnected) return;
+    const HER = { pedido: 'do pedido', conversa: 'da conversa', cliente: 'do cliente' };
+    const o = r.origem;
+    const utm = o ? [o.utm_source, o.utm_medium, o.utm_campaign].filter(Boolean).join(' / ') : '';
+    box.innerHTML = `<b>🎯 Origem e cupom</b> <span class="muted small-note">(📣 Marketing)</span>
+      <p style="margin:4px 0">${o ? `Chegou por <b>${esc(o.channel_label)}</b>${o.campaign_name ? ` · campanha <b>${esc(o.campaign_name)}</b>` : ''}${o.coupon_code ? ` · cupom <b>${esc(o.coupon_code)}</b>` : ''}${o.detail ? ` · ${esc(o.detail)}` : ''}
+        <br><small class="muted">Origem ${esc(HER[o.herdada_de] || '')} · ${esc(o.method_label || '')}${utm ? ` · utm ${esc(utm)}` : ''}${o.evidence ? ` · ${esc(o.evidence)}` : ''}</small>` : '<span class="muted">Origem não registrada.</span>'}</p>
+      ${r.cupons.length ? `<ul class="com-hist">${r.cupons.map((c) => `<li>🎟️ <b>${esc(c.coupon_code)}</b> — ${esc(c.status_label)}${c.discount_cents != null ? ` · desconto ${brl(c.discount_cents)}` : ''}</li>`).join('')}</ul>` : '<small class="muted">Nenhum cupom registrado neste pedido.</small>'}`;
+  };
 })();

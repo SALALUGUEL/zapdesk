@@ -82,6 +82,15 @@ Ver `docs/HORAS-UTEIS.md`.
 - **Tarefa** em 📋 Tarefas para o responsável (uma por vez).
 - **Do cadastro de 🏢 Empresas (só leitura):** as validades dos documentos societários (procuração, alvará, certificado digital…) e o "até" de sócios/administradores ativos entram no calendário, para quem tem `governanca.ver` ou `empresas.gerenciar`.
 
+### Avisos ativos (109)
+
+- Aba **🔔 Avisos** (só quem tem `governanca.gerenciar`). **Desligado por padrão.**
+- Quando ligado, de 30 em 30 minutos, entre 7h e 19h (Cuiabá), avisa o **responsável** de cada obrigação societária em alerta ou vencida e de cada ação 5W2H em aberto com prazo em até N dias (padrão 3) ou atrasada.
+- Canal: **notificação no aparelho** (push) sempre; **WhatsApp da própria pessoa** só se a empresa ligar a opção (usa o telefone do cadastro do usuário e o WhatsApp conectado). Sem push ativado no aparelho, o registro mostra "sem aparelho".
+- **Uma vez por item, por pessoa, por canal, por dia** (tabela `gov_alert_log`, única). Botão "Rodar agora" (só com os avisos ligados; ignora o horário; auditoria `governanca.avisos_rodar`) respeita a mesma regra de uma vez por dia.
+- A aba mostra o registro dos últimos 100 avisos (enviado, falhou, sem aparelho). Mudança da configuração fica na auditoria. O Lion não acessa.
+- Código: `src/governanca-avisos.js` (migração `109_gov_avisos`). Testes: `test/mkt-crm-gov-avisos.test.js`.
+
 ## 6. Canal de ética
 
 - **Relatar:** qualquer pessoa logada. Assunto (assédio moral, assédio sexual, discriminação, fraude/furto/desvio, corrupção/suborno, conflito de interesses, segurança e saúde no trabalho, mau uso ou vazamento de dados, outro), resumo opcional, relato (mínimo 20 caracteres) e envolvidos (opcional).
@@ -135,12 +144,12 @@ Pendências críticas novas (grupo **Governança**), para quem tem `governanca.v
 | `GET /etica/meus`, `POST /etica/meus/:protocolo/mensagens` | Relatos identificados da pessoa |
 | `POST /etica/acompanhar`, `POST /etica/acompanhar/mensagem` | Acompanhar por protocolo + chave |
 | `GET /etica/casos`, `GET/PUT /etica/casos/:id`, `POST /etica/casos/:id/mensagens` | Tratar (comitê) |
+| `GET/PUT /avisos`, `POST /avisos/rodar` | Avisos ativos: configuração e registro; rodar agora (109) |
 
 ## 10. O que ficou de fora
 
 - **Canal de ética público** (sem login, para clientes, fornecedores e ex-colaboradores): depende de decisão do dono sobre publicar o link no site e de quem compõe o comitê.
 - **Políticas internas com ciência:** já atendidas pelos **POPs versionados com aceite** da 🏅 Qualidade (POP sem setor = vale para todos). Não foi criado um cadastro paralelo.
-- Avisos ativos (Web Push/WhatsApp) de obrigações e ações vencendo: hoje ficam no número do botão, na fila e no Painel da diretoria.
 - SLA em horas úteis (descontando noites, fins de semana e feriados) e SLA por faixa de valor.
 - Assinatura eletrônica da ata (ICP-Brasil): a ata aprovada tem código de integridade e a ciência dos participantes, mas não é assinada digitalmente.
 - Prazos legais das obrigações societárias: a empresa informa, com o contador e o jurídico.

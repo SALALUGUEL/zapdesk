@@ -743,6 +743,26 @@ export function customerOrigin(cid, customerId) {
   const o = attribution(cid).byCustomer.get(Number(customerId));
   return o ? originView(cid, o) : null;
 }
+/**
+ * 109: origem de um pedido de reserva (a do pedido; senão a da conversa; senão a do cliente), com os nomes, e de onde
+ * veio (pedido | conversa | cliente). Só leitura, sem permissão própria (quem chama confere). null = não registrada.
+ */
+export function reservationOrigin(cid, reservationId) {
+  const r = db.prepare('SELECT id, chat_id, customer_id FROM reservation_requests WHERE id = ? AND company_id = ?').get(Number(reservationId), cid);
+  if (!r) return null;
+  const a = attribution(cid);
+  const o = a.ofReservation(r);
+  if (!o) return null;
+  const herdada = o.subject_type === 'reserva' ? 'pedido' : o.subject_type === 'conversa' ? 'conversa' : 'cliente';
+  return { ...originView(cid, o), herdada_de: herdada };
+}
+/** 109: usos de cupom de um pedido e/ou cliente (com o código e a situação). Só leitura; quem chama confere a permissão. */
+export function couponUsesOf(cid, { reservationId = null, customerId = null } = {}) {
+  if (!reservationId && !customerId) return [];
+  const rows = db.prepare(`SELECT * FROM mkt_coupon_uses WHERE company_id = ? AND (reservation_id = ? OR customer_id = ?) ORDER BY id DESC LIMIT 50`)
+    .all(cid, reservationId ? Number(reservationId) : -1, customerId ? Number(customerId) : -1);
+  return rows.map((x) => { const v = useView(cid, x); return { id: v.id, coupon_code: v.coupon_code, status: v.status, status_label: v.status_label, discount_cents: v.discount_cents, reservation_id: v.reservation_id, reservation_code: v.reservation_code, created_at: v.created_at }; });
+}
 const keyOf = (o) => (o ? o.channel : NONE);
 function bucket(map, key, label) {
   if (!map.has(key)) map.set(key, { key, label, leads: 0, pedidos: 0, confirmadas: 0, contratos: 0, conversoes: 0, valor_confirmadas_cents: 0, faturado_cents: 0, recebido_cents: 0 });

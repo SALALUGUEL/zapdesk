@@ -107,8 +107,8 @@
     try { await sum(); r = await api('/api/marketing/nps-automatico'); } catch (err) { box.innerHTML = `<p>${esc(err.message)}</p>`; return; }
     const s = r.settings;
     const S = { enviado: 'ok', enviando: 'info', pulado: 'off', falhou: 'bad' };
-    const rows = r.list.map((x) => `<tr><td>${esc(x.contract_number || `#${x.contract_id}`)}</td><td>${esc(x.customer_name || '—')}</td><td>${tag(S[x.status] || 'off', x.status)}${x.reason ? `<br><small class="muted">${esc(x.reason)}</small>` : ''}</td><td><small>${dt(x.sent_at || x.created_at)}</small></td><td>${x.nota ?? '—'}</td></tr>`).join('');
-    box.innerHTML = `<p class="muted small-note">Depois da devolução (fim da locação de contrato aceito/assinado), o cliente recebe pelo WhatsApp o link da <b>Minha conta</b>, onde dá a nota de 0 a 10 (o resultado entra no NPS do CRM). Um convite por contrato, só para locações que terminaram depois de ligar, só no horário escolhido, com limite por dia e intervalo entre mensagens, nunca enquanto um Disparo está enviando. Quem respondeu SAIR ou retirou a autorização é pulado; o convite leva o rodapé SAIR.</p>
+    const rows = r.list.map((x) => `<tr><td>${esc(x.contract_number || `#${x.contract_id}`)}</td><td>${esc(x.customer_name || '—')}</td><td>${tag(S[x.status] || 'off', x.status)}${x.reason ? `<br><small class="muted">${esc(x.reason)}</small>` : ''}</td><td><small>${dt(x.sent_at || x.created_at)}</small></td><td>${x.nota ?? '—'}${x.respondido_no_whatsapp ? ' <small class="muted" title="Respondida na conversa do WhatsApp">💬</small>' : ''}</td></tr>`).join('');
+    box.innerHTML = `<p class="muted small-note">Depois da devolução (fim da locação de contrato aceito/assinado), o cliente recebe pelo WhatsApp o link da <b>Minha conta</b>, onde dá a nota de 0 a 10 (o resultado entra no NPS do CRM). O cliente também pode responder a mensagem só com o número: a nota é gravada quando não há dúvida (um único convite pendente, o número veio logo depois do convite e sem o robô/menu no meio); a conversa segue normalmente. Um convite por contrato, só para locações que terminaram depois de ligar, só no horário escolhido, com limite por dia e intervalo entre mensagens, nunca enquanto um Disparo está enviando. Quem respondeu SAIR ou retirou a autorização é pulado; o convite leva o rodapé SAIR.</p>
       <div class="row wrap" style="gap:8px;margin:6px 0">${stat(r.count.enviados, 'convites enviados')}${stat(r.count.respondidos, 'responderam')}${stat(r.count.taxa_resposta_pct == null ? '—' : `${r.count.taxa_resposta_pct}%`, 'taxa de resposta')}${stat(r.count.aguardando, 'aguardando a vez')}${stat(r.count.pulados, 'pulados')}</div>
       ${s.so_empresa_do_site ? '<p class="muted">Disponível só na empresa principal (a do site e do WhatsApp).</p>' : ''}
       ${st.sum.can_manage && !s.so_empresa_do_site ? card(`<form id="mnF" ${grid}><label><input type="checkbox" name="enabled" value="1"${s.enabled ? ' checked' : ''}/> <b>Convite automático ligado</b></label>
@@ -116,6 +116,7 @@
         <label>Não convidar depois de (dias)<input name="max_age_days" type="number" min="1" max="30" value="${s.max_age_days}" /></label>
         <label>Das (hora)<input name="hour_start" type="number" min="8" max="19" value="${s.hour_start}" /></label><label>Até (hora)<input name="hour_end" type="number" min="9" max="20" value="${s.hour_end}" /></label>
         <label>Limite por dia<input name="daily_limit" type="number" min="1" max="50" value="${s.daily_limit}" /></label>
+        <label style="grid-column:1/-1"><input type="checkbox" name="capture_reply" value="1"${s.capture_reply ? ' checked' : ''}/> Gravar a nota respondida na conversa do WhatsApp <small class="muted">(até ${s.janela_resposta_h || 72} h depois do convite)</small></label>
         <label style="grid-column:1/-1">Mensagem <small class="muted">({primeiro_nome}, {link} obrigatório, {contrato})</small><textarea name="message" rows="3">${esc(s.message)}</textarea></label>
         <div><button class="btn primary">Salvar</button></div></form>`) : ''}
       <div class="table-wrap"><table class="table com-table"><tr><th>Contrato</th><th>Cliente</th><th>Convite</th><th>Quando</th><th>Nota</th></tr>${rows || '<tr><td colspan="5" class="muted">Nenhum convite ainda.</td></tr>'}</table></div>`;
@@ -202,7 +203,7 @@
         return null;
       }
       if (f.id === 'miNew') { await api('/api/marketing/indicacoes', { method: 'POST', body: v }); toast('Indicação registrada'); return renderInd(); }
-      if (f.id === 'mnF') { await api('/api/marketing/nps-automatico', { method: 'PUT', body: { ...v, enabled: v.enabled ? 1 : 0 } }); toast('Convite automático salvo'); return renderNps(); }
+      if (f.id === 'mnF') { await api('/api/marketing/nps-automatico', { method: 'PUT', body: { ...v, enabled: v.enabled ? 1 : 0, capture_reply: v.capture_reply ? 1 : 0 } }); toast('Convite automático salvo'); return renderNps(); }
       if (f.id === 'mkCalF') {
         const id = f.dataset.id;
         await api(id ? `/api/marketing/calendario/${id}` : '/api/marketing/calendario', { method: id ? 'PUT' : 'POST', body: v });

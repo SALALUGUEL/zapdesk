@@ -9,6 +9,7 @@ import { migration } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { isoDate, digits, normPhone, isCpf } from '../core/validate.js';
 import { normPlate, isPlate, today } from './store.js';
+import { publicar, contatoDe } from '../core/eventos.js'; // 109: webhooks de saída (nunca atrasa nem quebra)
 
 migration('032_multas', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS fleet_fines (
@@ -163,6 +164,14 @@ export function createFine(companyId, actor, b = {}) {
   const id = Number(db.prepare(`INSERT INTO fleet_fines (company_id, plate, vehicle_id, infraction_date, ${cols.join(', ')}${cols.length ? ', ' : ''}created_by, created_at, updated_at)
     VALUES (?, ?, ?, ?, ${cols.map(() => '?').join(', ')}${cols.length ? ', ' : ''}?, ?, ?)`).run(companyId, plate, vehicle?.id || null, date, ...cols.map((k) => data[k]), actor?.user?.id || null, t, t).lastInsertRowid);
   audit(companyId, { type: 'user', id: actor?.user?.id }, 'frota.multa_lancada', 'fleet_fine', id, { plate, ait: data.ait || null });
+  publicar(companyId, 'multa.registrada', () => {
+    const x = db.prepare('SELECT * FROM fleet_fines WHERE id = ?').get(id);
+    return {
+      dados: { multa_id: x.id, placa: x.plate, veiculo_id: x.vehicle_id ?? null, ait: x.ait || null, orgao: x.organ || null, data_infracao: x.infraction_date, codigo_infracao: x.code || null,
+        valor_centavos: x.amount_cents ?? null, prazo_indicacao: x.indication_due || null, vencimento: x.payment_due || null, saida_id: x.use_id ?? null, cliente_identificado: !!(x.customer_id || x.customer_name) },
+      contato: contatoDe(x.customer_name, x.phone),
+    };
+  });
   return getFine(companyId, id);
 }
 

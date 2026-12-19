@@ -334,7 +334,22 @@ export function updateService(companyId, actor, serviceId, b = {}) {
 // ---------------------------------------------------------------- saída e devolução
 
 /** Registra com quem o carro está (saída). A rota usa checkout.js (vínculo com reserva/contrato, migração 070), que chama esta. */
-export function startUse(companyId, actor, vehicleId, b = {}) {
+/** 109: evento veiculo.retirado de uma saída (não vale para a "reserva de carro"). Nunca lança. */
+export function publicarRetirada(companyId, useId) {
+  publicar(companyId, 'veiculo.retirado', () => {
+    const u = db.prepare('SELECT * FROM fleet_uses WHERE id = ? AND company_id = ?').get(Number(useId), companyId);
+    if (!u || u.kind === 'reserva') return null;
+    const v = db.prepare('SELECT id, plate FROM fleet_vehicles WHERE id = ?').get(u.vehicle_id);
+    return {
+      dados: { veiculo_id: u.vehicle_id, placa: v?.plate || null, saida_id: u.id, tipo: u.kind, saida_em: u.start_date, devolucao_prevista: u.end_date || null, km_saida: u.km_out ?? null,
+        reserva_id: u.reservation_id ?? null, contrato_id: u.contract_id ?? null },
+      contato: u.kind === 'uso_interno' ? null : contatoDe(u.customer_name, u.phone),
+    };
+  });
+}
+
+/** Saída do carro. opts.semEvento: quem chama publica o veiculo.retirado depois (ex.: saída ligada à reserva). */
+export function startUse(companyId, actor, vehicleId, b = {}, opts = {}) {
   const v = getVehicleRaw(companyId, vehicleId);
   const kind = USE_KINDS[b.kind] ? b.kind : 'locacao';
   const start = isoDate(b.start_date) || today();
@@ -363,6 +378,7 @@ export function startUse(companyId, actor, vehicleId, b = {}) {
   const nextStatus = kind === 'reserva' || start > today() ? (fresh.status === 'disponivel' ? 'reservado' : fresh.status) : st;
   db.prepare('UPDATE fleet_vehicles SET status = ?, updated_at = ? WHERE id = ?').run(nextStatus, t, v.id);
   audit(companyId, { type: 'user', id: actor?.user?.id }, 'frota.saida', 'fleet_vehicle', v.id, { use: id, kind });
+  if (!opts.semEvento) publicarRetirada(companyId, id); // 109: webhooks de saída
   return vehicleDetail(companyId, v.id);
 }
 

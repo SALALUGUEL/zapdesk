@@ -79,7 +79,8 @@
     const f = r.financeiro;
     // resumo no topo
     const chips = [];
-    if (r.origem !== undefined) chips.push(`🎯 Origem: <b>${r.origem ? esc(r.origem.channel_label) + (r.origem.campaign_name ? ` · ${esc(r.origem.campaign_name)}` : '') : 'não registrada'}</b>`);
+    if (r.origem !== undefined) chips.push(`🎯 Origem: <b>${r.origem ? esc(r.origem.channel_label) + (r.origem.campaign_name ? ` · ${esc(r.origem.campaign_name)}` : '') + (r.origem.coupon_code ? ` · cupom ${esc(r.origem.coupon_code)}` : '') : 'não registrada'}</b>`);
+    if (r.cupons?.length) chips.push(`🎟️ ${r.cupons.length} cupom(ns)`);
     if (r.reservas) chips.push(`🚗 ${r.reservas_total} reserva(s)`);
     if (r.contratos) chips.push(`📄 ${r.contratos_total} contrato(s)`);
     if (f) chips.push(`💰 Em aberto: <b>${money(f.saldo_aberto_cents)}</b>${f.vencido_cents ? ` <span class="bc-st st-cancel">${money(f.vencido_cents)} vencido</span>` : ''}`);
@@ -96,6 +97,11 @@
       cards.push(card('🧾 Faturas e recibos', `${f.faturas ? list(f.faturas, (i) => `<li>Fatura nº <b>${esc(i.number)}</b> · ${money(i.total_cents)} · ${esc(i.status_label)}${i.saldo_cents ? ` · saldo ${money(i.saldo_cents)}` : ''}${i.vencida ? ' <span class="bc-st st-cancel">vencida</span>' : ''} <small class="muted">venc. ${brDate(i.due_date)}</small></li>`, 'Nenhuma fatura') : ''}
         ${f.recibos?.length ? list(f.recibos, (x) => `<li>Recibo nº ${esc(x.number)} · ${money(x.amount_cents)} · ${esc(x.status_label)} <small class="muted">${brDate(x.paid_at)}</small></li>`) : ''}
         ${f.cobrancas ? `<small class="muted">Cobranças do Financeiro (fora das faturas)</small>${list(f.cobrancas, (e) => `<li>${esc(e.description)} · ${money(e.amount_cents)} · ${esc(e.status)}${e.vencida ? ' <span class="bc-st st-cancel">vencida</span>' : ''} <small class="muted">venc. ${brDate(e.due_date)}</small></li>`)}` : ''}`));
+    }
+    if (r.origem !== undefined) { // 109: origem do lead (com utm e evidência) e cupons do cliente
+      const o = r.origem; const utm = o ? [o.utm_source, o.utm_medium, o.utm_campaign].filter(Boolean).join(' / ') : '';
+      cards.push(card('🎯 Origem e cupons', `${o ? `<p style="margin:4px 0">${esc(o.channel_label)}${o.campaign_name ? ` · campanha <b>${esc(o.campaign_name)}</b>` : ''}${o.coupon_code ? ` · cupom <b>${esc(o.coupon_code)}</b>` : ''}${o.detail ? ` · ${esc(o.detail)}` : ''}<br><small class="muted">${esc(o.method_label || '')}${utm ? ` · utm ${esc(utm)}` : ''}${o.evidence ? ` · ${esc(o.evidence)}` : ''}</small></p>` : '<p class="muted">Origem não registrada.</p>'}
+        ${list(r.cupons || [], (c) => `<li>🎟️ <b>${esc(c.coupon_code)}</b> · ${esc(c.status_label)}${c.discount_cents != null ? ` · ${money(c.discount_cents)}` : ''}${c.reservation_code ? ` · pedido ${esc(c.reservation_code)}` : ''} <small class="muted">${dDate(c.created_at)}</small></li>`, 'Nenhum cupom')}`));
     }
     if (r.multas) cards.push(card('🚨 Multas', list(r.multas, (m) => `<li><b>${esc(m.plate)}</b> · ${brDate(m.infraction_date)} · ${money(m.amount_cents)} · ${esc(m.status_label)} <small class="muted">${esc(m.charge_label)}</small></li>`, 'Nenhuma')));
     if (r.solicitacoes) cards.push(card('🌐 Solicitações do site', list(r.solicitacoes, (s) => `<li><a href="#" data-c360-sol="${s.id}">${esc(s.protocol || s.id)}</a> · ${esc(s.type_label)} · ${esc(s.status_label)} <small class="muted">${dDate(s.created_at)}</small></li>`, 'Nenhuma')));

@@ -92,6 +92,8 @@ import { alcadasRouter } from './alcadas.js';
 import { governancaRouter } from './governanca.js'; // 099 SAL GOVERNANCE
 import { presenceFor, emitPresenceByCompany } from './core/presenca.js'; // 108 presença separada por empresa
 import { horasUteisRouter } from './horas-uteis.js'; // 108 calendário de horas úteis
+import { marketingBeneficiosRouter } from './marketing-beneficios.js'; // 109: benefício na fatura, origem/cupom no pedido
+import { startGovAvisos } from './governanca-avisos.js'; // 109: avisos ativos da Governança (desligado por padrão)
 import { emailRouter } from './email.js';
 import { diretoriaRouter } from './diretoria.js';
 import { biRouter } from './bi.js'; // 091: SAL BI (indicadores de locadora, metas, relatórios salvos e envio agendado)
@@ -1008,6 +1010,7 @@ app.use('/api/licenciamento', licenciamentoRouter({ auth }));
 app.use('/api/patrimonio', patrimonioRouter({ auth }));
 app.use('/api/marketing', marketingRouter({ auth }));
 app.use('/api/marketing', marketingCrescimentoRouter({ auth })); // 098: consentimento, envios, indicação, NPS automático, calendário
+app.use('/api/marketing', marketingBeneficiosRouter({ auth })); // 109: benefício na fatura, origem e cupom no pedido
 app.use('/api/alcadas', alcadasRouter({ auth }));
 app.use('/api/email', emailRouter({ auth })); // 📧 E-mail de cada pessoa dentro da plataforma (076)
 app.use('/api/diretoria', diretoriaRouter({ auth })); // Painel da diretoria (indicadores consolidados, só leitura)
@@ -1111,6 +1114,7 @@ avisos.startAvisos();
 setInterval(() => runRegua({ deps: { whatsapp: avisos.getSender(), mail: { configured: reguaMailOk, send: reguaSendMail } } }).catch((err) => console.error('Régua de cobrança:', err.message)), 10 * 60 * 1000).unref();
 startJuridicoAlertas(); // resumo diário do Jurídico por e-mail/WhatsApp (desligado até alguém ativar)
 startGedAvisos(); // 106: tarefas de vencimento de documentos (SAL DOCS), só nas empresas que ligarem
+startGovAvisos(); // 109: avisos de obrigações societárias e ações 5W2H vencendo (só nas empresas que ligarem)
 // ---------- aviso de tarefa por WhatsApp para o colaborador (RH, docs/RH.md) — desligado por padrão ----------
 rh.setWhatsappSender({
   connected: () => wa.getState().status === 'conectado',

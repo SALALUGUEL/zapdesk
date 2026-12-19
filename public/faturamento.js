@@ -113,6 +113,8 @@
       <p><button type="button" class="btn small" id="ftAddItem">➕ Adicionar item</button></p>
       <div class="lc-grid">
         <label>Desconto (R$) <input name="discount" inputmode="decimal" placeholder="0,00"></label>
+        <label class="lc-wide hidden" id="ftBenefBox">🎟️ Benefício aprovado do cliente (Marketing) <select name="beneficio"><option value="">— não lançar —</option></select>
+          <small class="muted">Cupom ou indicação já aprovados pelas alçadas. O desconto entra na fatura e na cobrança, até o valor aprovado; cada benefício só vale em uma fatura (cancelando a fatura, ele volta a ficar disponível).</small></label>
         <div><small class="muted">Subtotal</small><br><b id="ftSub">R$ 0,00</b></div>
         <div><small class="muted">Total da fatura</small><br><b id="ftTotal" style="font-size:20px">R$ 0,00</b></div>
         <label class="lc-wide">Observações (saem na fatura impressa) <textarea name="notes" rows="2" maxlength="2000"></textarea></label>
@@ -136,6 +138,17 @@
           toast(`Cliente encontrado: ${r.name}`);
         }
       } catch (err) { fail(err); }
+      // 109: benefícios aprovados (cupom/indicação) do cliente deste CPF/CNPJ
+      const box = $('#ftBenefBox'); const sel = box?.querySelector('select');
+      if (!sel) return;
+      sel.innerHTML = '<option value="">— não lançar —</option>'; box.classList.add('hidden');
+      try {
+        const b = await api(`/api/marketing/beneficios/disponiveis?doc=${encodeURIComponent(e.target.value)}`);
+        const list = b.list || [];
+        if (!list.length) return;
+        sel.insertAdjacentHTML('beforeend', list.map((x) => `<option value="${esc(x.ref)}"${x.disponivel ? '' : ' disabled'}>${esc(x.label)}${x.disponivel ? '' : ` — ${esc(x.motivo || 'indisponível')}`}</option>`).join(''));
+        box.classList.remove('hidden');
+      } catch { /* sem acesso ao Marketing: o campo fica escondido */ }
     });
     f.onsubmit = async (e) => {
       e.preventDefault();
@@ -145,6 +158,7 @@
       const body = {};
       for (const k of ['entity_id', 'customer_doc', 'customer_name', 'customer_email', 'customer_phone', 'issue_date', 'due_date', 'competence', 'plate', 'contract_number', 'discount', 'notes', 'internal_notes']) body[k] = fd.get(k);
       if (fd.get('unit_id')) body.unit_id = fd.get('unit_id');
+      if (fd.get('beneficio')) body.beneficio = fd.get('beneficio'); // 109
       body.create_fin = fd.get('create_fin') === 'on';
       body.items = items;
       const btn = $('#ftEmit'); btn.disabled = true;

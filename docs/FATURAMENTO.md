@@ -82,6 +82,7 @@ Três documentos diferentes, que o sistema não mistura:
 - Situações da fatura: **emitida** (a receber; "vencida" quando passa do vencimento), **paga**, **cancelada**. Fatura paga não é cancelada.
 - Recibo: **emitido**, **cancelado** ou **estornado** (baixa desfeita). Recibo estornado não se cancela de novo.
 - Dar baixa no Financeiro direto (fora do faturamento) **não** dá baixa na fatura: use o faturamento para manter os dois iguais.
+- **Benefício de marketing (109):** ao emitir, quem emite pode escolher um benefício já aprovado do cliente (cupom ou indicação). O desconto soma ao manual, nunca passa do aprovado, não é lançado duas vezes e volta a ficar disponível se a fatura for cancelada. Detalhes em `docs/MARKETING.md`.
 - Tudo fica no registro de auditoria: emissão, cancelamento, baixa, recibos, notas (registro, anulação e download), impressão e numeração.
 
 ## O que ainda não existe
@@ -105,7 +106,7 @@ Três documentos diferentes, que o sistema não mistura:
 | `GET /api/faturamento/resumo` | Cartões (geral e por CNPJ) |
 | `GET /api/faturamento/busca?doc=` | Nome, e-mail e telefone do cliente pelo CPF/CNPJ |
 | `GET /api/faturamento/faturas?entity_id=&status=&q=&from=&to=&doc=` | Lista (status: emitida, vencida, paga, cancelada) |
-| `POST /api/faturamento/faturas` | Emitir (`entity_id`, `customer_doc`, `customer_name`, `items[{description, qty, unit}]`, `discount`, `issue_date`, `due_date`, `competence`, `plate`, `contract_number`, `notes`, `internal_notes`, `create_fin`) |
+| `POST /api/faturamento/faturas` | Emitir (`entity_id`, `customer_doc`, `customer_name`, `items[{description, qty, unit}]`, `discount`, `issue_date`, `due_date`, `competence`, `plate`, `contract_number`, `notes`, `internal_notes`, `create_fin`, `beneficio` — `cupom:<id>` ou `indicacao:<id>`, ver `docs/MARKETING.md`) |
 | `GET /api/faturamento/faturas/:id` | Detalhe com itens, recibos, notas e cobrança |
 | `GET /api/faturamento/faturas/:id/imprimir` | Página para imprimir |
 | `POST /api/faturamento/faturas/:id/cancelar` | `{ reason }` |
