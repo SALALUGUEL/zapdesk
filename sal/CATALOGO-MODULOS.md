@@ -498,11 +498,18 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 
 - **BI + CORE r2 (108)** — BI comercial/funil/contratos por unidade, calendário de horas úteis (expediente por empresa, feriados nacionais fixos com fonte + feriados da empresa; 4 opções desligadas), presença por empresa, DRE/balancete/razão por unidade. Pendente: relatório de atendimento em horas úteis, faturamento e depreciação por unidade.
 
-| Webhooks | reserva.cancelada no cancelamento por estorno do gateway | ⬜ | src/lion/payments.js não publica |
-| Marketing | Benefício na cobrança avulsa do Financeiro (sem fatura) | ⬜ | só na fatura |
+| Webhooks | reserva.cancelada no cancelamento por estorno do gateway | ✅ | 114 (src/lion/payments.js) |
+| Marketing | Benefício na cobrança avulsa do Financeiro (sem fatura) | ✅ | 114 (botão 🎁 no Financeiro) |
 
 | Multiempresa | WhatsApp próprio por empresa (company_id nas conversas) | ⬜ | decisão do dono (número por licenciado) |
 | Atendimento | Etiqueta de outra equipe escondida também no cartão da conversa | ⬜ | — |
 | Estoque | Lote/série na tela de recebimento do pedido | 🟡 | só API; entrada avulsa tem tela |
 | Contabilidade | Provisões e encerramento por unidade | ⬜ | — |
 - **Estoque/Contábil/Precificação r2 (110), multiempresa r2 (111), atendimento/jurídico/RH r3 (112), BI/contábil r3 (113)** — integradas em 19/12; detalhes em sal/PAINEL-FRENTES.md.
+
+| Marketing | Marcar a origem direto no pedido e na ficha | ✅ | 114: ✏️ no cartão #cdMkt e na ficha 360º, audit antes→depois |
+| Financeiro | Baixa parcial com saldo em nova cobrança em aberto | ✅ | 114: src/fin-rotinas.js, botão 💵 Parcial |
+| Financeiro | Lançamentos recorrentes (contas fixas e mensalidades) | ✅ | 114: aba 🔁 Recorrentes |
+| Financeiro | Reajuste automático de recorrente/contrato por índice | ⬜ | índice e data-base por contrato (decisão do dono) |
+| Financeiro | Pagamento online de reserva lançado como recebido no Financeiro | ⬜ | hoje só na Minha conta |
+| Pagamentos | Estorno iniciado pelo sistema (devolver pelo Asaas) | ⛔ | P-05 (chave do Asaas) |
