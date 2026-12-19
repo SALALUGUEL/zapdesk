@@ -208,6 +208,11 @@ export function createEntry(companyId, actor, b = {}, file = null) {
   return row(getEntry(companyId, id));
 }
 
+// 114: ganchos de outros módulos na alteração de um lançamento (src/marketing-beneficios.js: benefício na cobrança
+// avulsa). before(companyId, actor, atual, mudanças) pode lançar para recusar; after(...) roda na mesma transação do UPDATE.
+const entryHooks = [];
+export function addEntryHook(h) { if (h && (typeof h.before === 'function' || typeof h.after === 'function')) entryHooks.push(h); }
+
 export function updateEntry(companyId, actor, id, b = {}, file = null) {
   const cur = getEntry(companyId, id);
   const set = clean(b);
@@ -225,8 +230,12 @@ export function updateEntry(companyId, actor, id, b = {}, file = null) {
   const f = saveFile(file);
   if (f.file && cur.file) { try { fs.rmSync(path.join(DIR, path.basename(cur.file)), { force: true }); } catch { /* segue */ } }
   Object.assign(set, f);
+  for (const h of entryHooks) h.before?.(companyId, actor, cur, set); // 114: pode recusar (ex.: valor com benefício lançado)
   const keys = Object.keys(set);
-  if (keys.length) db.prepare(`UPDATE fin_entries SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...Object.values(set), now(), cur.id);
+  db.transaction(() => {
+    if (keys.length) db.prepare(`UPDATE fin_entries SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...Object.values(set), now(), cur.id);
+    for (const h of entryHooks) h.after?.(companyId, actor, cur, set); // 114: ex.: cancelou → libera o benefício
+  })();
   audit(companyId, { type: 'user', id: by(actor) }, 'financeiro.alterado', 'fin_entry', cur.id, { fields: keys.filter((k) => !k.startsWith('file')), status: set.status });
   if (set.status === 'pago' && cur.status !== 'pago') publicarCobrancaPaga(companyId, cur.id);
   return row(getEntry(companyId, cur.id));

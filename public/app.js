@@ -5896,7 +5896,7 @@ async function loadFin() {
       <td>${frD(x.due_date)}${x.alert ? `<br>${frAlerts([x.alert])}` : ''}</td>
       <td>${esc(x.status_label)}${x.paid_at ? `<br><small class="muted">em ${frD(x.paid_at)}</small>` : ''}</td>
       <td class="row">${x.has_file ? `<a class="btn small" href="/api/financeiro/lancamentos/${x.id}/arquivo?view=1" target="_blank" rel="noopener">📄</a>` : ''}
-        ${ed && x.status === 'aberto' ? `<button class="btn small" data-fin-act="pago">✅ ${x.audience === 'cliente' ? 'Recebido' : 'Pago'}</button> <button class="btn small" data-fin-act="avisar" title="Manda no WhatsApp com o boleto/nota">📲 Avisar</button>` : ''}
+        ${ed && x.status === 'aberto' && x.audience === 'cliente' && x.source !== 'faturamento' && window.mktBenefitDialog ? '<button class="btn small" data-fin-act="beneficio" title="Benefício do Marketing (cupom/indicação aprovados)">🎁</button> ' : ''}${ed && x.status === 'aberto' ? `<button class="btn small" data-fin-act="pago">✅ ${x.audience === 'cliente' ? 'Recebido' : 'Pago'}</button> <button class="btn small" data-fin-act="avisar" title="Manda no WhatsApp com o boleto/nota">📲 Avisar</button>${!['faturamento', 'acordo'].includes(x.source) && window.finParcialDialog ? ' <button class="btn small" data-fin-act="parcial" title="Recebeu/pagou só uma parte: o saldo vira uma cobrança nova">💵 Parcial</button>' : ''}` : ''}
         ${ed ? `<button class="btn small" data-fin-act="editar">✏️</button>` : ''}</td></tr>`).join('')}`
       : '<tr><td class="muted">Nenhum lançamento com esse filtro.</td></tr>';
     fin.list = list;
@@ -5907,6 +5907,8 @@ $('#finTable').addEventListener('click', async (e) => {
   const x = fin.list.find((i) => i.id === Number(b.closest('[data-fin]').dataset.fin));
   try {
     if (b.dataset.finAct === 'editar') return finForm(x);
+    if (b.dataset.finAct === 'parcial') { if (await window.finParcialDialog(x)) loadFin(); return; } // 114 (public/fin-rotinas.js)
+    if (b.dataset.finAct === 'beneficio') { if (await window.mktBenefitDialog(x)) loadFin(); return; } // 114 (public/marketing.js)
     if (b.dataset.finAct === 'pago') {
       if (window.cxBaixaDialog) { // escolhe a conta (opcional): baixa + movimentação no caixa
         const r = await window.cxBaixaDialog(x); if (!r) return;

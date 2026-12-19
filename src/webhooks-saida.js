@@ -125,8 +125,8 @@ export const EVENTOS = {
   },
   // 109: mais eventos de negócio (mesmas regras: só identificadores e valores; contato só com "incluir contato").
   'reserva.cancelada': {
-    descricao: 'Pedido de reserva cancelado por uma pessoa da equipe (a vaga da categoria é liberada).',
-    campos: { reserva_id: 'id do pedido', codigo: 'código', situacao_anterior: 'situação antes do cancelamento', total_centavos: 'valor da proposta', retirada_em: 'ISO', devolucao_em: 'ISO', cancelada_em: 'ISO' },
+    descricao: 'Pedido de reserva cancelado por uma pessoa da equipe ou pelo estorno do pagamento no gateway (114) — a vaga da categoria é liberada.',
+    campos: { reserva_id: 'id do pedido', codigo: 'código', situacao_anterior: 'situação antes do cancelamento', total_centavos: 'valor da proposta', retirada_em: 'ISO', devolucao_em: 'ISO', cancelada_em: 'ISO', origem: 'equipe | estorno_gateway' },
   },
   'contrato.aceito': {
     descricao: 'Contrato aceito pelo cliente no link ou assinado em papel (registrado pela equipe).',

@@ -314,7 +314,65 @@
   setTimeout(refreshBadge, 7000);
   setInterval(refreshBadge, 600000);
   window.openMarketing = open;
-  // 109: cartão "🎯 Origem e cupom" no detalhe do pedido de reserva (🦁 Comercial › Pedidos). Só leitura.
+  // 114: marcar/corrigir a origem (canal, campanha, cupom, detalhe e UTM) fora da tela do Marketing — no cartão do pedido
+  // e na ficha 360º. Quem pode: "Marketing: gerenciar" ou "CRM: editar" (o servidor confere e audita antes → depois).
+  let optsP = null;
+  window.mktOriginCanMark = () => { optsP = optsP || api('/api/marketing/origens/opcoes').catch(() => null); return optsP; };
+  window.mktOriginForm = async (host, { subject_type, subject_id, tela, onSaved }) => {
+    const o = await window.mktOriginCanMark();
+    if (!o) { alert('Sem permissão para marcar a origem (precisa de "Marketing: gerenciar" ou "CRM: editar").'); return; }
+    let cur = null;
+    try { cur = (await api(`/api/marketing/origens/propria?${qs({ subject_type, subject_id })}`)).origem; } catch (err) { return fail(err); }
+    const wrap = document.createElement('form');
+    wrap.className = 'mkt-orig-form';
+    wrap.style.cssText = 'border:1px dashed var(--line,#ccc);border-radius:8px;padding:8px;margin:6px 0';
+    const v = (k) => esc(cur?.[k] ?? '');
+    wrap.innerHTML = `<small class="muted">${cur ? `Corrigir a origem ${subject_type === 'reserva' ? 'deste pedido' : 'deste cliente'} (hoje: ${esc(cur.channel_label)} · ${esc(cur.method_label)})` : `Marcar a origem ${subject_type === 'reserva' ? 'deste pedido' : 'deste cliente'}`}. Fica registrado quem mudou e o antes → depois.</small>
+      <div ${grid}>
+        <label>Canal * <select name="channel" required>${opt(o.channels, cur?.channel, 'Escolha…')}</select></label>
+        <label>Campanha <select name="campaign_id">${optList(o.campaigns, cur?.campaign_id, '—', (x) => x.name)}</select></label>
+        <label>Cupom <select name="coupon_id">${optList(o.coupons, cur?.coupon_id, '—', (x) => x.code)}</select></label>
+        <label>Detalhe <input name="detail" maxlength="300" value="${v('detail')}" placeholder="quem indicou, qual parceiro…" /></label>
+        <label>utm_source <input name="utm_source" maxlength="120" value="${v('utm_source')}" /></label>
+        <label>utm_medium <input name="utm_medium" maxlength="120" value="${v('utm_medium')}" /></label>
+        <label>utm_campaign <input name="utm_campaign" maxlength="120" value="${v('utm_campaign')}" /></label>
+      </div>
+      <div class="row" style="gap:6px;margin-top:6px"><button class="btn small primary" type="submit">💾 Salvar origem</button> <button class="btn small" type="button" data-mkt-orig-cancel>Cancelar</button></div>`;
+    host.querySelector('.mkt-orig-form')?.remove();
+    host.append(wrap);
+    wrap.querySelector('[data-mkt-orig-cancel]').onclick = () => wrap.remove();
+    wrap.onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        await api('/api/marketing/origens', { method: 'POST', body: { ...form(wrap), subject_type, subject_id, tela } });
+        toast('Origem salva'); wrap.remove(); onSaved?.();
+      } catch (err) { fail(err); }
+    };
+  };
+
+  // 114: 🎁 benefício do Marketing (cupom ou indicação aprovados) na cobrança avulsa do Financeiro (sem fatura).
+  window.mktBenefitDialog = async (x) => {
+    let r;
+    try { r = await api(`/api/marketing/beneficios/cobranca/${x.id}`); } catch (err) { fail(err); return false; }
+    if (r.lancado) {
+      if (!confirm(`${r.lancado.label}\n\nDesfazer o benefício? A cobrança volta a ${brl(r.lancado.original_cents)} e o benefício fica disponível de novo.`)) return false;
+      try { await api(`/api/marketing/beneficios/cobranca/${x.id}/desfazer`, { method: 'POST', body: {} }); toast('Benefício desfeito'); return true; } catch (err) { fail(err); return false; }
+    }
+    if (r.bloqueio) { alert(r.bloqueio); return false; }
+    const ok = r.list.filter((b) => b.disponivel);
+    if (!ok.length) { alert(`${r.customer?.name || 'Este cliente'} não tem benefício aprovado e disponível (cupom aplicado com valor ou indicação com benefício aprovado em 📣 Marketing).`); return false; }
+    const txt = ok.map((b, i) => `${i + 1}) ${b.label}`).join('\n');
+    const n = prompt(`Cobrança: ${r.entry.description} · ${brl(r.entry.amount_cents)}\nBenefícios aprovados de ${r.customer.name}:\n${txt}\n\nNúmero do benefício a lançar (o valor da cobrança diminui; nunca acima do aprovado):`);
+    if (n === null) return false;
+    const b = ok[Number(n) - 1];
+    if (!b) { alert('Número inválido'); return false; }
+    try {
+      const d = await api(`/api/marketing/beneficios/cobranca/${x.id}`, { method: 'POST', body: { ref: b.ref } });
+      toast(`Benefício lançado: cobrança agora em ${brl(d.entry.amount_cents)}`); return true;
+    } catch (err) { fail(err); return false; }
+  };
+
+  // 109: cartão "🎯 Origem e cupom" no detalhe do pedido de reserva (🦁 Comercial › Pedidos). 114: marcar/corrigir a origem.
   window.mktResvBox = async (d) => {
     const box = $('#cdMkt');
     if (!box || !d?.id) return;
@@ -327,6 +385,9 @@
     box.innerHTML = `<b>🎯 Origem e cupom</b> <span class="muted small-note">(📣 Marketing)</span>
       <p style="margin:4px 0">${o ? `Chegou por <b>${esc(o.channel_label)}</b>${o.campaign_name ? ` · campanha <b>${esc(o.campaign_name)}</b>` : ''}${o.coupon_code ? ` · cupom <b>${esc(o.coupon_code)}</b>` : ''}${o.detail ? ` · ${esc(o.detail)}` : ''}
         <br><small class="muted">Origem ${esc(HER[o.herdada_de] || '')} · ${esc(o.method_label || '')}${utm ? ` · utm ${esc(utm)}` : ''}${o.evidence ? ` · ${esc(o.evidence)}` : ''}</small>` : '<span class="muted">Origem não registrada.</span>'}</p>
-      ${r.cupons.length ? `<ul class="com-hist">${r.cupons.map((c) => `<li>🎟️ <b>${esc(c.coupon_code)}</b> — ${esc(c.status_label)}${c.discount_cents != null ? ` · desconto ${brl(c.discount_cents)}` : ''}</li>`).join('')}</ul>` : '<small class="muted">Nenhum cupom registrado neste pedido.</small>'}`;
+      ${r.cupons.length ? `<ul class="com-hist">${r.cupons.map((c) => `<li>🎟️ <b>${esc(c.coupon_code)}</b> — ${esc(c.status_label)}${c.discount_cents != null ? ` · desconto ${brl(c.discount_cents)}` : ''}</li>`).join('')}</ul>` : '<small class="muted">Nenhum cupom registrado neste pedido.</small>'}
+      ${r.pode_marcar ? `<div><button type="button" class="btn small" data-mkt-orig-edit>✏️ ${o ? 'Corrigir origem' : 'Marcar origem'}</button></div>` : ''}`;
+    const bt = box.querySelector('[data-mkt-orig-edit]');
+    if (bt) bt.onclick = () => window.mktOriginForm(box, { subject_type: 'reserva', subject_id: String(d.id), tela: 'pedido', onSaved: () => window.mktResvBox(d) });
   };
 })();

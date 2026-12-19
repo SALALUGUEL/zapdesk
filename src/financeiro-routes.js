@@ -4,6 +4,7 @@ import { companyOf } from './core/tenancy.js';
 import { requirePerm, can } from './core/permissions.js';
 import * as s from './financeiro.js';
 import { payEntry } from './caixa.js';
+import * as rot from './fin-rotinas.js'; // 114: baixa parcial e recorrentes
 import { scopeOf, denyRestricted, selectableUnits } from './core/escopo.js'; // 072: restrito às suas unidades
 
 // ---------------------------------------------------------------------------
@@ -56,6 +57,12 @@ export function financeiroRouter({ auth, sender = null }) {
     if (b.status === 'pago' && b.account_id && !req.file) return payEntry(cid(req), actor(req), req.params.id, b).entry;
     return s.updateEntry(cid(req), actor(req), req.params.id, b, req.file || null);
   }));
+  // 114: baixa parcial (saldo vira cobrança nova) e lançamentos recorrentes (contas fixas e mensalidades)
+  r.post('/lancamentos/:id/parcial', auth, editar, inScope, wrap((req) => rot.partialPay(cid(req), actor(req), req.params.id, req.body || {})));
+  r.get('/recorrentes', auth, ver, wrap((req) => rot.listRecurring(cid(req), actor(req), { all: String(req.query.all || '') })));
+  r.post('/recorrentes', auth, editar, wrap((req) => rot.createRecurring(cid(req), actor(req), req.body || {})));
+  r.post('/recorrentes/gerar', auth, editar, wrap((req) => rot.generateRecurring(cid(req), actor(req), req.body || {})));
+  r.put('/recorrentes/:id', auth, editar, wrap((req) => rot.updateRecurring(cid(req), actor(req), req.params.id, req.body || {})));
   r.post('/lancamentos/:id/avisar', auth, editar, inScope, wrap((req) => s.notifyEntry(cid(req), actor(req), req.params.id, sender, req.body || {})));
   r.get('/lancamentos/:id/arquivo', auth, ver, inScope, (req, res) => {
     try {

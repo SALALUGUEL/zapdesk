@@ -128,12 +128,22 @@ Período (padrão: últimos 30 dias), por origem e por campanha, com exportaçã
 - O desconto do benefício soma ao desconto manual e fica escrito nas observações internas da fatura. Nunca passa do valor aprovado (percentual é calculado sobre o subtotal da fatura) e não pode zerar a fatura.
 - **Sem duplicar:** cada benefício só pode estar lançado em uma fatura ativa (índice único). A indicação passa a "concedida" com a nota "Desconto … lançado na fatura nº N". Se a fatura for **cancelada**, o benefício volta a ficar disponível (a indicação volta a "aprovada").
 - Exige `faturamento.emitir` (só pessoas). Auditoria `marketing.beneficio_lancado_fatura` e `marketing.beneficio_liberado`. Código: `src/marketing-beneficios.js` (migração `109_mkt_beneficios`, tabela `mkt_benefit_launches`), ligado ao faturamento por `setBenefitHook`. Testes: `test/mkt-crm-gov-beneficios.test.js`.
-- Ainda não vale para a cobrança avulsa do Financeiro (sem fatura).
+- Também vale para a cobrança avulsa do Financeiro (114, abaixo).
+
+### Benefício na cobrança avulsa do Financeiro (114)
+
+- Na lista do 💰 Financeiro, a cobrança **a receber, em aberto, criada direto no Financeiro** (sem fatura) ganha o botão **🎁**: mostra os benefícios aprovados do cliente da cobrança (mesmo CPF/CNPJ do cadastro) e quem tem `financeiro.editar` escolhe um. O valor em aberto da cobrança diminui e a observação interna registra "de R$ X para R$ Y". **Nada é lançado sozinho.**
+- Mesmas travas da fatura: nunca acima do valor aprovado pela alçada (percentual sobre o valor da cobrança), não zera a cobrança, um benefício só fica lançado em **uma** fatura **ou** cobrança (o mesmo índice único; na cobrança `invoice_id = 0` e `fin_entry_id` = a cobrança) e cada cobrança recebe no máximo um benefício.
+- **Cancelou a cobrança** → o benefício volta a ficar disponível e o valor original volta. **🎁 de novo** numa cobrança com benefício → "Desfazer" (só em aberto). Cobrança **paga** = benefício usado (para devolver, estorne a baixa antes).
+- Recusado: cobrança de fatura (o benefício vai na emissão da fatura), de fornecedor, paga/cancelada, com Pix ou link já gravados (tire, lance o benefício e gere de novo: o valor muda) ou com cobrança aberta no gateway. Mudar o valor da cobrança com benefício lançado é recusado (`COBRANCA_COM_BENEFICIO`): desfaça antes.
+- **Acordo de dívida** (🤝): a cobrança renegociada mantém o benefício usado (o acordo foi feito sobre o valor já descontado); se o acordo for cancelado, ela reabre com o desconto e o benefício continua lançado nela.
+- Funcionário restrito às suas unidades: cobrança de fora = 404. Auditoria `marketing.beneficio_lancado_cobranca` e `marketing.beneficio_liberado`. Migração `114_mkt_beneficio_cobranca` (colunas `fin_entry_id` e `original_cents`). Testes: `test/fin-pag-mkt-beneficio-cobranca.test.js`.
 
 ### Origem e cupom no pedido de reserva e na ficha 360º (109)
 
 - O pedido de reserva mostra o cartão **🎯 Marketing**: origem do pedido (ou herdada da conversa/cliente), campanha, UTM e os cupons usados, com a situação. Precisa de `reservas.ver` ou `marketing.ver`.
 - A ficha 360º do CRM mostra a origem com UTM e o bloco "Origem e cupons" (ver `docs/CRM.md`).
+- **Marcar/corrigir ali mesmo (114):** o cartão do pedido tem **✏️ Marcar origem / Corrigir origem** e o bloco da ficha 360º também. O formulário traz canal, campanha, cupom, detalhe e **utm_source / utm_medium / utm_campaign**, já preenchido com a origem própria. No pedido grava a origem **do pedido** (deixa de herdar da conversa/cliente); na ficha, a **do cliente** — que passa a valer mais que a marcada num pedido ou conversa dele. Corrigir só o canal mantém o UTM capturado; apagar o UTM é deixar o campo vazio. Quem pode: `marketing.gerenciar` ou `crm.editar` (padrão da equipe); o Lion nunca. Auditoria `marketing.origem_marcada` com antes → depois (canal, campanha, utm) e a tela (`pedido`/`ficha`). Testes: `test/fin-pag-mkt-origem.test.js`.
 
 ### ROI por campanha (098)
 
@@ -170,7 +180,8 @@ O cartão "Marketing" aparece no Painel quando há campanha ou cupom cadastrado.
 | POST | `/cupons/validar` | Confere `code` com `reservation_id` ou `category_id` + `base` |
 | GET/POST | `/usos` | Usos de cupom (registrar: `code` + `reservation_id` ou `customer_id`) |
 | POST | `/usos/:id/decidir` | `status`: `aplicado` ou `cancelado` (+ `note`) |
-| GET/POST | `/origens` | Lista do período (`from`, `to`, `channel`, `campaign_id`, `method`) com pedidos sem origem; marcar (`subject_type`, `subject_id`, `channel`, `campaign_id`, `coupon_id`, `detail`) |
+| GET/POST | `/origens` | Lista do período (`from`, `to`, `channel`, `campaign_id`, `method`) com pedidos sem origem; marcar (`subject_type`, `subject_id`, `channel`, `campaign_id`, `coupon_id`, `detail`, 114: `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term`, `tela`) |
+| GET | `/origens/opcoes`, `/origens/propria?subject_type&subject_id` | Canais, campanhas e cupons ativos para marcar; a origem própria do alvo (114; quem marca) |
 | GET | `/origens/buscar?q=` | Busca o que marcar |
 | GET | `/relatorio`, `/relatorio.csv` | Relatório do período |
 | GET | `/usos/:id/alcada` | Situação da alçada do uso de cupom |
@@ -185,14 +196,13 @@ O cartão "Marketing" aparece no Painel quando há campanha ou cupom cadastrado.
 | GET/POST/PUT | `/calendario`, `/calendario/:id` | Calendário editorial (`?month=AAAA-MM`) |
 | GET | `/beneficios/disponiveis?doc=` | Benefícios aprovados do cliente para lançar na fatura (109; `faturamento.emitir`) |
 | GET | `/beneficios/lancamentos?invoice_id=` | Benefícios lançados (109) |
-| GET | `/pedidos/:id/marketing` | Origem e cupons do pedido de reserva (109) |
+| GET | `/pedidos/:id/marketing` | Origem e cupons do pedido de reserva (109) e `pode_marcar` (114) |
+| GET/POST | `/beneficios/cobranca/:id`, `/beneficios/cobranca/:id/desfazer` | Benefício na cobrança avulsa do Financeiro: ver/lançar (`ref`)/desfazer (114; `financeiro.editar`) |
 
 ## Fica para depois
 
 - Publicação automática nas redes a partir do calendário: depende das APIs da Meta e do Google (credenciais do dono).
 
-- **Marcar** a origem direto na ficha do cliente (CRM) e no pedido de reserva: hoje elas só **mostram** (109); marcar continua na aba 🧭 do Marketing.
-- Benefício na cobrança avulsa do Financeiro (sem fatura).
 - Campo de cupom no próprio pedido de reserva com desconto aplicado na cotação: exige um ponto de desconto manual na precificação e na aprovação, que hoje não existe.
 - Página de destino por campanha no site, e captura de UTM no clique do botão flutuante do WhatsApp (o site manda só o texto fixo "Vim pelo site da SAL"; para levar a campanha, o anúncio deve usar o texto `CUPOM <código>`).
 - Investimento puxado das plataformas de anúncio (Google Ads, Meta): sem integração; o valor é informado.

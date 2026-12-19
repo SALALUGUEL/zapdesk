@@ -116,7 +116,7 @@ Depois, o resultado depende do evento e da situação atual da cobrança e do pe
 | pago | já pago, reembolsado, em conciliação ou conciliado | qualquer | `pagamento_<situação>` | nada muda |
 | falhou | pendente | qualquer | `falhou` | cobrança `falhou` |
 | cancelado (só Asaas: removida no painel) | pendente | qualquer | `cancelado` | cobrança `cancelado`; pedido não muda |
-| reembolsado | pago | confirmada | `reembolsado` | cobrança `reembolsado`; pedido vira `cancelada` e a vaga volta |
+| reembolsado | pago | confirmada | `reembolsado` | cobrança `reembolsado`; pedido vira `cancelada` e a vaga volta; publica `reserva.cancelada` (origem `estorno_gateway`) nos webhooks de saída — uma vez só (114, docs/WEBHOOKS.md) |
 | reembolsado | pago | outra | `reembolsado` | só a cobrança muda |
 | reembolsado | pago_a_conciliar ou conciliado | qualquer | `reembolsado` | fecha a pendência ou a conciliação; pedido não muda |
 | outro | qualquer | qualquer | `ignorado` | nada muda |
