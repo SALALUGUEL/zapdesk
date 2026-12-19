@@ -221,6 +221,8 @@ migration('097_contabil_baixa_veiculos', (d) => {
 // Unidade nos lançamentos (rodada 2 do SAL CORE, 108): coluna OPCIONAL acc_entries.unit_id, preenchida só nos rascunhos
 // gerados de origens que já têm unidade (fatura e cobrança/pagamento com unidade, conta do caixa com unidade, carro
 // da baixa). Lançamentos antigos e manuais ficam sem unidade. Relatórios sem filtro de unidade: exatamente como antes.
+// 113 (SAL BI + ACCOUNTING r3): a depreciação dos veículos também leva a unidade do carro (um rascunho por CNPJ × unidade;
+// carro sem unidade segue no rascunho sem unidade). Sem coluna nova: a soma por CNPJ é a mesma de antes.
 migration('108_contabil_unidade', (d) => {
   if (!d.prepare('PRAGMA table_info(acc_entries)').all().some((c) => c.name === 'unit_id')) d.exec('ALTER TABLE acc_entries ADD COLUMN unit_id INTEGER');
   d.exec('CREATE INDEX IF NOT EXISTS idx_acc_entries_unit ON acc_entries(company_id, unit_id, date)');
@@ -1077,7 +1079,7 @@ function unitArg(cid, raw) {
   if (!u) throw fail('UNIDADE_INVALIDA', 'Unidade não encontrada', 404);
   return u;
 }
-const UNIT_REPORT_NOTE = 'Filtro por unidade: só os lançamentos com unidade (gerados de faturas, cobranças, contas do caixa e baixas de carros que têm unidade). Lançamentos manuais e antigos ficam sem unidade e só aparecem sem o filtro.';
+const UNIT_REPORT_NOTE = 'Filtro por unidade: só os lançamentos com unidade (gerados de faturas, cobranças, contas do caixa e baixas e depreciação de carros que têm unidade). Lançamentos manuais e antigos ficam sem unidade e só aparecem sem o filtro.';
 /** Somas por conta analítica: prev (antes de from, D−C), deb e cre (no período). Só lançados. */
 function sums(cid, from, to, entityId, { semEncerramento = false, unitId = null } = {}) {
   const rows = db.prepare(`SELECT l.account_id,
@@ -1622,21 +1624,25 @@ function vehicleProposals(cid, period, entityFilter) {
     if (sale && periodOf(sale) === period) { base.sale_date = sale; base.pro_rata = true; }
     if (!entity_id) { out.pending.push({ ...base, amount_cents: amount, reason: 'Sem empresa do grupo (CNPJ) padrão cadastrada' }); continue; }
     if (isClosed(cid, entity_id, `${period}-01`)) { out.pending.push({ ...base, amount_cents: amount, reason: 'Mês fechado para este CNPJ' }); continue; }
-    const g = groups.get(entity_id) || { entity_id, items: [], total_cents: 0 };
+    // 113: um grupo por CNPJ × unidade do carro (carro sem unidade = grupo sem unidade). A soma por CNPJ não muda.
+    const unit_id = v.unit_id ?? null;
+    const gk = `${entity_id}:${unit_id ?? ''}`;
+    const g = groups.get(gk) || { entity_id, unit_id, items: [], total_cents: 0 };
     g.items.push({ ...base, amount_cents: amount, link_id: link?.id || null });
     g.total_cents += amount;
-    groups.set(entity_id, g);
+    groups.set(gk, g);
   }
   out.groups = [...groups.values()].map((g) => {
     const e = db.prepare('SELECT razao, fantasia, cnpj FROM legal_entities WHERE id = ?').get(g.entity_id);
-    return { ...g, entity_name: e ? entityName(e) : null, lines: twoLines(st.veic_expense_account_id, st.veic_accum_account_id, g.total_cents, 'Depreciação de veículos').map((l) => ({ ...l, account_label: accLabel(cid, l.account_id) })) };
+    const unit_name = g.unit_id ? db.prepare('SELECT name FROM units WHERE id = ? AND company_id = ?').pluck().get(g.unit_id, cid) || null : null;
+    return { ...g, entity_name: e ? entityName(e) : null, unit_name, lines: twoLines(st.veic_expense_account_id, st.veic_accum_account_id, g.total_cents, 'Depreciação de veículos').map((l) => ({ ...l, account_label: accLabel(cid, l.account_id) })) };
   });
   return out;
 }
 /**
  * DEPRECIAÇÃO DOS VEÍCULOS DA FROTA (valor e data de compra da Frota; vida útil, residual, início e contas nos
- * ajustes do fechamento, escolhidos pela empresa). Um RASCUNHO por CNPJ e mês (D despesa / C depreciação
- * acumulada). Idempotente por carro e mês. Bens não veiculares: módulo Patrimônio.
+ * ajustes do fechamento, escolhidos pela empresa). Um RASCUNHO por CNPJ, unidade do carro e mês (D despesa / C depreciação
+ * acumulada; 113: com acc_entries.unit_id quando o carro tem unidade; carros sem unidade no rascunho sem unidade). Idempotente por carro e mês. Bens não veiculares: módulo Patrimônio.
  */
 export function generateVehicleDepreciation(cid, actor, b = {}) {
   const u = launcher(actor);
@@ -1650,8 +1656,8 @@ export function generateVehicleDepreciation(cid, actor, b = {}) {
     if (dry || !p.ready || p.missing.length) return p;
     for (const g of p.groups) {
       const eid = insertEntry(cid, u.id, {
-        entity_id: g.entity_id, date: monthEnd(period), origin: 'depreciacao', lines: g.lines, total: g.total_cents, doc_ref: `VEIC-DEP-${period}`,
-        history: `Depreciação de ${brMonth(period)} — veículos da frota (${g.items.length}: ${g.items.map((i) => `${i.plate}${i.pro_rata ? ` até a venda em ${brDate(i.sale_date)}` : ''}`).join(', ')})`.slice(0, 300),
+        entity_id: g.entity_id, date: monthEnd(period), origin: 'depreciacao', lines: g.lines, total: g.total_cents, doc_ref: `VEIC-DEP-${period}`, unit_id: g.unit_id ?? null,
+        history: `Depreciação de ${brMonth(period)} — veículos da frota${g.unit_name ? ` · ${g.unit_name}` : ''} (${g.items.length}: ${g.items.map((i) => `${i.plate}${i.pro_rata ? ` até a venda em ${brDate(i.sale_date)}` : ''}`).join(', ')})`.slice(0, 300),
       });
       const t = now();
       for (const it of g.items) {

@@ -170,12 +170,13 @@ test('comparativo período × período: mês × mês anterior até o mesmo dia �
   assert.ok(db.prepare("SELECT 1 FROM audit_log WHERE action = 'bi.indicadores_exportados'").get());
 });
 
-test('funcionário restrito às suas unidades: só a frota das unidades dele; faturamento do grupo some; comercial só das unidades dele (108)', () => {
+test('funcionário restrito às suas unidades: só a frota das unidades dele; faturamento só das unidades dele (113); comercial só das unidades dele (108)', () => {
   db.prepare('INSERT OR REPLACE INTO user_unit_scope (user_id, company_id, restricted, updated_at) VALUES (2, 1, 1, 0)').run();
   db.prepare('INSERT OR IGNORE INTO user_units (user_id, unit_id) VALUES (2, ?)').run(u1);
   try {
     const r = bi.indicators(1, leitor, M);
-    assert.equal(r.items.some((x) => !['Frota', 'Comercial'].includes(x.bloco)), false);
+    // 113: o bloco Faturamento aparece, mas só com as faturas das unidades dele (aqui as faturas não têm unidade nem placa)
+    assert.equal(r.items.find((x) => x.key === 'faturado').atual, 0, 'faturas sem unidade não aparecem para o restrito (113)');
     assert.equal(r.items.find((x) => x.key === 'pedidos').atual, 0, 'pedidos sem unidade não aparecem para o restrito (108)');
     assert.equal(r.items.find((x) => x.key === 'receita_frota').atual, 100000, 'só Cuiabá');
     assert.throws(() => bi.indicators(1, leitor, { ...M, unit_id: u2 }), { code: 'NAO_ENCONTRADO' });
