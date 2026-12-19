@@ -32,7 +32,7 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | SAL GOVERNANCE | 099 | concluída e integrada (19/12): minhas decisões, SLA, atas, 5W2H, obrigações societárias, canal de ética |
 | SAL CONNECT eventos + DOCS/BI (rodada 2) | 106 | concluída e integrada (19/12): eventos de negócio, aviso de vencimento, busca com licenciamento/qualidade, XLSX no e-mail, PNCP na central |
 | SAL BI + CORE (rodada 2) | 108 | concluída e integrada (19/12): BI por unidade, calendário de horas úteis (opções desligadas), presença por empresa, DRE/balancete por unidade |
-| Marketing + CRM + Governança (rodada 2) | 109 | em execução: NPS pelo WhatsApp, desconto na fatura, origem na ficha, avisos de governança, mais eventos |
+| Marketing + CRM + Governança (rodada 2) | 109 | concluída e integrada (19/12): NPS respondido no WhatsApp, benefício na fatura, origem/cupom no pedido e na ficha, avisos ativos da governança (desligados), 4 eventos de webhook |
 | Estoque + Contabilidade + Precificação (rodada 2) | 110 | em execução: curva ABC, lote/validade/série/etiqueta, custo por local, retenções contábeis, temporadas opcionais |
 | SAL CONNECT + atendimento | 100 | concluída e integrada (19/12): SLA e distribuição por fila, motivos, relatório, webhooks de saída |
 | SAL PEOPLE (rodada 2) | 104 | concluída e integrada (19/12): avaliação, escalas, férias coletivas, fechamento com trava, ASO por cargo |

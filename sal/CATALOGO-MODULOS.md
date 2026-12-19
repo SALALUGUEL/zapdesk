@@ -338,7 +338,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | CRM | Duplicados e mesclagem auditada (25 referências, cópia guardada) | ✅ | crm_merges; test/crm-relacionamento.test.js |
 | CRM | NPS pós-locação | ✅ | crm_nps; test/crm-relacionamento.test.js |
 | CRM | Programa de fidelidade | 🟡 | configurável, desligado até a SAL definir níveis |
-| CRM | Convite automático de NPS após a devolução | ⬜ | frente Marketing |
+| CRM | Convite automático de NPS após a devolução | ✅ | 098/109 |
 | CRM | Aviso de restrição na aprovação de reserva/emissão de contrato | ✅ | 102 |
 | CRM | Consulta de crédito externa | ⛔ | birôs |
 | SAL CLIENT | Minhas locações: histórico, 2ª via, pedido de prorrogação e avaliação | ✅ | src/portal/cliente.js; test/crm-relacionamento.test.js |
@@ -448,8 +448,8 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Marketing | ROI por campanha | ✅ | report().campaigns.roi_pct |
 | Marketing | UTM e autorização de promoções no pré-cadastro do site | ✅ | acesso.js setSignupHook; republicar o site |
 | Marketing | Calendário editorial | ✅ | mkt_editorial |
-| Marketing | NPS respondido na própria conversa do WhatsApp | ⬜ | — |
-| Marketing | Benefício/cupom lançado direto na fatura | ⬜ | — |
+| Marketing | NPS respondido na própria conversa do WhatsApp | ✅ | 109 (captureNpsReply) |
+| Marketing | Benefício/cupom lançado direto na fatura | ✅ | 109 (src/marketing-beneficios.js) |
 | Marketing | Google Ads/Meta, publicação automática e API oficial do WhatsApp | ⛔ | credenciais/contratação |
 | Governança | Fila única "aguardando minha decisão" de todos os módulos (só lista e leva ao módulo) | ✅ | src/governanca.js (099); test/governanca-gestao.test.js; Playwright |
 | Governança | SLA das aprovações por tipo | ✅ | slaIndicadores; test/governanca-gestao.test.js |
@@ -459,7 +459,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Governança | Canal de ética interno (anônimo, cifrado, protocolo + chave, impedidos) | ✅ | src/etica.js (099); test/governanca-etica.test.js |
 | Governança | Políticas internas com versão e ciência | ✅ | POPs versionados (src/qualidade.js) |
 | Governança | SLA em horas úteis e por faixa de valor | 🟡 | 108: horas úteis (opção); faixa de valor não |
-| Governança | Avisos ativos de obrigações e ações vencendo | ⬜ | — |
+| Governança | Avisos ativos de obrigações e ações vencendo | ✅ | 109 (src/governanca-avisos.js, desligado por padrão) |
 | Governança | Canal de ética público (sem login) | ⛔ | decisão do dono |
 | Governança | Assinatura ICP-Brasil da ata | ⛔ | certificado/fornecedor |
 | Governança | Prazos legais das obrigações societárias | ⛔ | contador/jurídico |
@@ -488,7 +488,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Compliance | Retenção: categoria "Documentos da empresa (SAL DOCS)" | ✅ | RETENTION_CATEGORIES.documentos_empresa (105) |
 | SAL Core | Presença (online/ausente) separada por empresa | ✅ | 108 (src/core/presenca.js) |
 | SAL Security | Comunicação automática aos operadores e portabilidade direta a outro fornecedor | ⛔ | integração com destinatários / ANPD |
-| SAL CONNECT | Eventos contrato.aceito, reserva.cancelada, veiculo.retirado, multa.registrada | ⬜ | — |
+| SAL CONNECT | Eventos contrato.aceito, reserva.cancelada, veiculo.retirado, multa.registrada | ✅ | 109 (src/webhooks-saida.js) |
 | BI | Anexo no WhatsApp agendado | ⬜ | só texto |
 | Integrações | PNCP na Central de integrações | ✅ | src/integracoes.js (106) |
 | RH | Alerta automático de ASO de mudança de função | ⬜ | falta registrar a data da troca de cargo |
@@ -497,3 +497,6 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 - **Celular** — o botão "Módulos" da barra de baixo abre todos os módulos em tela cheia (mesmos grupos do computador) e as opções antigas do "Mais".
 
 - **BI + CORE r2 (108)** — BI comercial/funil/contratos por unidade, calendário de horas úteis (expediente por empresa, feriados nacionais fixos com fonte + feriados da empresa; 4 opções desligadas), presença por empresa, DRE/balancete/razão por unidade. Pendente: relatório de atendimento em horas úteis, faturamento e depreciação por unidade.
+
+| Webhooks | reserva.cancelada no cancelamento por estorno do gateway | ⬜ | src/lion/payments.js não publica |
+| Marketing | Benefício na cobrança avulsa do Financeiro (sem fatura) | ⬜ | só na fatura |
