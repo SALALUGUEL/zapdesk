@@ -706,6 +706,21 @@ export function publicView(token) {
   return { ...base, state: 'pendente', doc_kind: doc.length === 14 ? 'CNPJ' : 'CPF', expires_at: k.link_expires_at };
 }
 
+/** 109: evento contrato.aceito (aceite no link ou assinatura em papel); sem dado pessoal nos dados. */
+function publicarAceite(companyId, contractId, forma) {
+  publicar(companyId, 'contrato.aceito', () => {
+    const k = db.prepare('SELECT * FROM contracts WHERE id = ? AND company_id = ?').get(contractId, companyId);
+    if (!k) return null;
+    const r = k.reservation_id ? db.prepare('SELECT code, customer_name, customer_phone FROM reservation_requests WHERE id = ?').get(k.reservation_id) : null;
+    const c = k.customer_id ? db.prepare('SELECT name, phone FROM customers WHERE id = ? AND company_id = ?').get(k.customer_id, companyId) : null;
+    return {
+      dados: { contrato_id: k.id, numero: k.number, reserva_id: k.reservation_id || null, codigo_reserva: r?.code || null, total_centavos: k.total_cents, forma,
+        aceito_em: isoS(forma === 'link' ? k.accepted_at : k.signed_at) },
+      contato: contatoDe(c?.name || r?.customer_name, c?.phone || r?.customer_phone),
+    };
+  });
+}
+
 /** Aceite pelo cliente (link público). */
 export function acceptByToken(token, { doc, agree, ip, ua }) {
   const k = byToken(token);
@@ -722,9 +737,10 @@ export function acceptByToken(token, { doc, agree, ip, ua }) {
   const t = now();
   const cleanIp = txt(ip, 64); const cleanUa = txt(ua, 300);
   const evidence = sha(JSON.stringify({ contract: k.number, sha256: k.sha256, at: t, ip: cleanIp, ua: cleanUa, doc: maskDoc(expected) }));
-  db.prepare(`UPDATE contracts SET status = 'aceito', accepted_at = ?, accepted_ip = ?, accepted_ua = ?, accepted_doc = ?, accepted_evidence = ?, updated_at = ? WHERE id = ? AND status = 'emitido'`)
-    .run(t, cleanIp, cleanUa, maskDoc(expected), evidence, t, k.id);
+  const aceitou = db.prepare(`UPDATE contracts SET status = 'aceito', accepted_at = ?, accepted_ip = ?, accepted_ua = ?, accepted_doc = ?, accepted_evidence = ?, updated_at = ? WHERE id = ? AND status = 'emitido'`)
+    .run(t, cleanIp, cleanUa, maskDoc(expected), evidence, t, k.id).changes;
   logEvent(k, { type: 'public' }, 'aceito', `IP ${cleanIp}`);
+  if (aceitou) publicarAceite(k.company_id, k.id, 'link'); // 109: webhooks de saída (nunca atrasa nem quebra)
   return { ok: true, number: k.number, accepted_at: t, chat_id: db.prepare('SELECT chat_id FROM reservation_requests WHERE id = ?').get(k.reservation_id)?.chat_id || null, company_id: k.company_id };
 }
 
@@ -738,6 +754,7 @@ export function markSigned(companyId, actor, id, documentId) {
   if (!d) throw new ValidationError('ARQUIVO_OBRIGATORIO', 'Anexe a foto ou o PDF do contrato assinado');
   db.prepare("UPDATE contracts SET status = 'assinado', signed_document_id = ?, signed_at = ?, signed_by = ?, link_hash = NULL, updated_at = ? WHERE id = ?").run(d.id, now(), actor.user.id, now(), k.id);
   logEvent(k, actor, 'assinado_papel', `Documento #${d.id}`);
+  publicarAceite(companyId, k.id, 'papel'); // 109: webhooks de saída (nunca atrasa nem quebra)
   return contractDetail(companyId, k.id);
 }
 

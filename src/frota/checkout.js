@@ -143,9 +143,10 @@ export function startLinkedUse(companyId, actor, vehicleId, b = {}) {
     if (!body.end_date && reservation.end_at) body.end_date = isoOf(reservation.end_at);
     if (!txt(body.contract_ref)) body.contract_ref = contract?.number || reservation.code;
   }
+  let useId = null;
   const result = db.transaction(() => {
-    f.startUse(companyId, actor, v.id, body);
-    const useId = db.prepare('SELECT MAX(id) FROM fleet_uses WHERE vehicle_id = ? AND company_id = ?').pluck().get(v.id, companyId);
+    f.startUse(companyId, actor, v.id, body, { semEvento: true }); // 109: o evento sai abaixo, já com a reserva/contrato
+    useId = db.prepare('SELECT MAX(id) FROM fleet_uses WHERE vehicle_id = ? AND company_id = ?').pluck().get(v.id, companyId);
     const justSaved = !reservation && just ? just : null;
     db.prepare('UPDATE fleet_uses SET reservation_id = ?, contract_id = ?, link_justification = ? WHERE id = ?').run(reservation?.id || null, contract?.id || null, justSaved, useId);
     if (reservation || justSaved) {
@@ -154,6 +155,7 @@ export function startLinkedUse(companyId, actor, vehicleId, b = {}) {
     }
     return f.vehicleDetail(companyId, v.id);
   })();
+  if (useId) f.publicarRetirada(companyId, useId); // 109: webhooks de saída (nunca atrasa nem quebra)
   return result;
 }
 

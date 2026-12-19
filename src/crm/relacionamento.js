@@ -304,7 +304,7 @@ export function restrictionAlert(cid, { customerId = null, doc = null } = {}) {
 
 // ===================================================================== NPS
 
-export const NPS_CHANNELS = { portal: 'Minha conta do site', equipe: 'Registrada pela equipe' };
+export const NPS_CHANNELS = { portal: 'Minha conta do site', equipe: 'Registrada pela equipe', whatsapp: 'Resposta no WhatsApp ao convite automático' }; // 109: whatsapp (src/marketing-crescimento.js)
 export const npsGroup = (s) => (s >= 9 ? 'promotor' : s >= 7 ? 'neutro' : 'detrator');
 
 /** Grava uma resposta. Usado pela equipe (channel equipe) e pelo portal (channel portal, já com a posse conferida). */

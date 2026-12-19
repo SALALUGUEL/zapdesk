@@ -123,6 +123,23 @@ export const EVENTOS = {
     descricao: 'Carro devolvido (fim de uma saída da frota: locação, uso interno ou substituto).',
     campos: { veiculo_id: 'id', placa: 'placa', saida_id: 'id da saída', tipo: 'locacao | uso_interno | substituto | reserva', saida_em: 'AAAA-MM-DD', devolvido_em: 'AAAA-MM-DD', km_saida: 'km ou vazio', km_devolucao: 'km ou vazio', reserva_id: 'id do pedido ou vazio', contrato_id: 'id do contrato ou vazio', situacao_carro: 'disponivel | manutencao' },
   },
+  // 109: mais eventos de negócio (mesmas regras: só identificadores e valores; contato só com "incluir contato").
+  'reserva.cancelada': {
+    descricao: 'Pedido de reserva cancelado por uma pessoa da equipe (a vaga da categoria é liberada).',
+    campos: { reserva_id: 'id do pedido', codigo: 'código', situacao_anterior: 'situação antes do cancelamento', total_centavos: 'valor da proposta', retirada_em: 'ISO', devolucao_em: 'ISO', cancelada_em: 'ISO' },
+  },
+  'contrato.aceito': {
+    descricao: 'Contrato aceito pelo cliente no link ou assinado em papel (registrado pela equipe).',
+    campos: { contrato_id: 'id', numero: 'número do contrato', reserva_id: 'id do pedido', codigo_reserva: 'código', total_centavos: 'valor', forma: 'link | papel', aceito_em: 'ISO' },
+  },
+  'veiculo.retirado': {
+    descricao: 'Saída do carro registrada na Frota (locação, uso interno ou substituto; não vale para a "reserva de carro").',
+    campos: { veiculo_id: 'id', placa: 'placa', saida_id: 'id da saída', tipo: 'locacao | uso_interno | substituto', saida_em: 'AAAA-MM-DD', devolucao_prevista: 'AAAA-MM-DD ou vazio', km_saida: 'km ou vazio', reserva_id: 'id do pedido ou vazio', contrato_id: 'id do contrato ou vazio' },
+  },
+  'multa.registrada': {
+    descricao: 'Multa de trânsito lançada na Frota (pela placa e data da infração).',
+    campos: { multa_id: 'id', placa: 'placa', veiculo_id: 'id ou vazio', ait: 'número do auto de infração ou vazio', orgao: 'órgão autuador ou vazio', data_infracao: 'AAAA-MM-DD', codigo_infracao: 'código ou vazio', valor_centavos: 'valor ou vazio', prazo_indicacao: 'AAAA-MM-DD ou vazio', vencimento: 'AAAA-MM-DD ou vazio', saida_id: 'saída da frota em que ocorreu ou vazio', cliente_identificado: 'true | false' },
+  },
   'webhook.teste': {
     descricao: 'Evento de teste enviado pelo botão "Enviar teste" (só para o destino escolhido).',
     campos: { mensagem: 'texto fixo' },

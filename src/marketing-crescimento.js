@@ -147,6 +147,16 @@ migration('098_marketing_crescimento', (d) => {
   }
 });
 
+// 109: nota do NPS respondida na própria conversa do WhatsApp (resposta ao convite automático).
+migration('109_mkt_nps_whatsapp', (d) => {
+  const inv = d.prepare('PRAGMA table_info(mkt_nps_invites)').all().map((c) => c.name);
+  if (!inv.includes('answered_at')) d.exec('ALTER TABLE mkt_nps_invites ADD COLUMN answered_at INTEGER');
+  if (!inv.includes('answer_score')) d.exec('ALTER TABLE mkt_nps_invites ADD COLUMN answer_score INTEGER');
+  if (!inv.includes('answer_message_id')) d.exec('ALTER TABLE mkt_nps_invites ADD COLUMN answer_message_id TEXT');
+  const st = d.prepare('PRAGMA table_info(mkt_nps_settings)').all().map((c) => c.name);
+  if (!st.includes('capture_reply')) d.exec('ALTER TABLE mkt_nps_settings ADD COLUMN capture_reply INTEGER NOT NULL DEFAULT 1');
+});
+
 // ========================================================================== BASE
 const SITE_COMPANY = 1;
 const now = () => Math.floor(Date.now() / 1000);
@@ -635,16 +645,16 @@ registrarTipo('indicacao', { label: 'Benefício de indicação (Marketing)', per
 });
 
 // ========================================================================== NPS AUTOMÁTICO
-export const NPS_DEFAULT_MESSAGE = 'Olá, {primeiro_nome}! Obrigado por alugar com a SAL. 🚗 Como foi a sua locação? Dê sua nota de 0 a 10 em menos de 1 minuto, na sua Minha conta: {link}';
+export const NPS_DEFAULT_MESSAGE = 'Olá, {primeiro_nome}! Obrigado por alugar com a SAL. 🚗 Como foi a sua locação? Responda esta mensagem só com uma nota de 0 a 10, ou dê a nota na sua Minha conta: {link}';
 export const NPS_FOOTER = '\n\n_Para não receber mais mensagens automáticas, responda SAIR._';
 function npsSettings(cid) {
   return db.prepare('SELECT * FROM mkt_nps_settings WHERE company_id = ?').get(cid)
-    || { company_id: cid, enabled: 0, enabled_at: null, delay_hours: 24, max_age_days: 7, hour_start: 9, hour_end: 19, daily_limit: 20, message: null };
+    || { company_id: cid, enabled: 0, enabled_at: null, delay_hours: 24, max_age_days: 7, hour_start: 9, hour_end: 19, daily_limit: 20, message: null, capture_reply: 1 };
 }
 export function getNpsSettings(cid, actor) {
   viewer(actor);
   const s = npsSettings(cid);
-  return { ...s, message: s.message || NPS_DEFAULT_MESSAGE, default_message: NPS_DEFAULT_MESSAGE, so_empresa_do_site: cid !== SITE_COMPANY };
+  return { ...s, capture_reply: s.capture_reply == null ? 1 : s.capture_reply, message: s.message || NPS_DEFAULT_MESSAGE, default_message: NPS_DEFAULT_MESSAGE, so_empresa_do_site: cid !== SITE_COMPANY, janela_resposta_h: NPS_REPLY_WINDOW_H };
 }
 export function saveNpsSettings(cid, actor, b = {}) {
   const u = manager(actor);
@@ -657,14 +667,16 @@ export function saveNpsSettings(cid, actor, b = {}) {
     enabled, enabled_at: enabled ? (cur.enabled ? cur.enabled_at : now()) : cur.enabled_at,
     delay_hours: int(b.delay_hours, 1, 168, cur.delay_hours), max_age_days: int(b.max_age_days, 1, 30, cur.max_age_days),
     hour_start: int(b.hour_start, 8, 19, cur.hour_start), hour_end: int(b.hour_end, 9, 20, cur.hour_end), daily_limit: int(b.daily_limit, 1, 50, cur.daily_limit),
+    capture_reply: b.capture_reply === undefined ? (cur.capture_reply == null ? 1 : cur.capture_reply) : (truthy(b.capture_reply) ? 1 : 0),
   };
   if (v.hour_end <= v.hour_start) throw fail('HORARIO_INVALIDO', 'O horário final precisa ser depois do inicial');
-  db.prepare(`INSERT INTO mkt_nps_settings (company_id, enabled, enabled_at, delay_hours, max_age_days, hour_start, hour_end, daily_limit, message, updated_by, updated_at)
-    VALUES (@cid, @enabled, @enabled_at, @delay_hours, @max_age_days, @hour_start, @hour_end, @daily_limit, @message, @u, @t)
+  db.prepare(`INSERT INTO mkt_nps_settings (company_id, enabled, enabled_at, delay_hours, max_age_days, hour_start, hour_end, daily_limit, message, capture_reply, updated_by, updated_at)
+    VALUES (@cid, @enabled, @enabled_at, @delay_hours, @max_age_days, @hour_start, @hour_end, @daily_limit, @message, @capture_reply, @u, @t)
     ON CONFLICT(company_id) DO UPDATE SET enabled = excluded.enabled, enabled_at = excluded.enabled_at, delay_hours = excluded.delay_hours, max_age_days = excluded.max_age_days,
-      hour_start = excluded.hour_start, hour_end = excluded.hour_end, daily_limit = excluded.daily_limit, message = excluded.message, updated_by = excluded.updated_by, updated_at = excluded.updated_at`)
+      hour_start = excluded.hour_start, hour_end = excluded.hour_end, daily_limit = excluded.daily_limit, message = excluded.message, capture_reply = excluded.capture_reply,
+      updated_by = excluded.updated_by, updated_at = excluded.updated_at`)
     .run({ cid, ...v, message, u: u.id, t: now() });
-  audit(cid, who(u), 'marketing.nps_configurado', 'mkt_nps_settings', cid, { ligado: enabled, espera_h: v.delay_hours, limite_dia: v.daily_limit, horario: `${v.hour_start}-${v.hour_end}` });
+  audit(cid, who(u), 'marketing.nps_configurado', 'mkt_nps_settings', cid, { ligado: enabled, espera_h: v.delay_hours, limite_dia: v.daily_limit, horario: `${v.hour_start}-${v.hour_end}`, resposta_no_whatsapp: v.capture_reply });
   return getNpsSettings(cid, actor);
 }
 const endExpr = () => (hasCol('reservation_requests', 'end_at') ? "COALESCE(r.end_at, CAST(json_extract(r.input_json, '$.end_at') AS INTEGER))" : "CAST(json_extract(r.input_json, '$.end_at') AS INTEGER)");
@@ -769,11 +781,78 @@ export function listNpsInvites(cid, actor) {
   const rows = db.prepare(`SELECT i.*, k.number AS contract_number FROM mkt_nps_invites i LEFT JOIN contracts k ON k.id = i.contract_id
     WHERE i.company_id = ? ORDER BY i.id DESC LIMIT 300`).all(cid);
   const answered = hasTable('crm_nps') ? new Map(db.prepare('SELECT contract_id, score FROM crm_nps WHERE company_id = ? AND contract_id IS NOT NULL').all(cid).map((r) => [r.contract_id, r.score])) : new Map();
-  const list = rows.map((r) => ({ id: r.id, contract_id: r.contract_id, contract_number: r.contract_number, customer_name: custName(cid, r.customer_id), status: r.status, reason: r.reason, sent_at: r.sent_at, created_at: r.created_at, nota: answered.has(r.contract_id) ? answered.get(r.contract_id) : null }));
+  const list = rows.map((r) => ({ id: r.id, contract_id: r.contract_id, contract_number: r.contract_number, customer_name: custName(cid, r.customer_id), status: r.status, reason: r.reason, sent_at: r.sent_at, created_at: r.created_at, nota: answered.has(r.contract_id) ? answered.get(r.contract_id) : null, respondido_no_whatsapp: !!r.answered_at, respondido_em: r.answered_at || null }));
   const enviados = list.filter((x) => x.status === 'enviado');
   const respondidos = enviados.filter((x) => x.nota != null).length;
   return { list, count: { enviados: enviados.length, respondidos, taxa_resposta_pct: enviados.length ? Math.round((respondidos / enviados.length) * 100) : null, pulados: list.filter((x) => x.status === 'pulado').length, falhas: list.filter((x) => x.status === 'falhou').length, aguardando: npsCandidates(cid).length }, settings: getNpsSettings(cid, actor) };
 }
+
+// ========================================================================== NPS: NOTA RESPONDIDA NO WHATSAPP (109)
+// O cliente responde o convite automático só com a nota ("9"). Gancho ADITIVO na chegada da mensagem:
+//  - nunca lança erro, roda depois (setImmediate) e NÃO muda nada no fluxo da mensagem: o robô, os menus, a fila e
+//    a pesquisa de satisfação do atendimento (1 a 5) seguem exatamente como antes; aqui só se GRAVA a nota;
+//  - só captura quando NÃO há ambiguidade. Todas as condições abaixo precisam valer, senão não captura:
+//      1) conversa individual de WhatsApp (…@s.whatsapp.net), mensagem de texto que é SÓ um número de 0 a 10;
+//      2) não é a resposta da pesquisa de satisfação do atendimento (ratingReply) e a conversa não está com o robô
+//         no meio de um menu/fluxo, com o Lion ou num agendamento (conversa já aberta com bot_state/flow_state);
+//      3) existe EXATAMENTE UM convite NPS "enviado", não respondido, para esta conversa, enviado há no máximo
+//         NPS_REPLY_WINDOW_H horas, de um contrato ainda sem nota (crm_nps);
+//      4) a última mensagem visível da conversa ANTES desta resposta (ignorando notas internas do sistema) é o
+//         próprio convite — se a equipe, o robô ou o cliente escreveram algo entre o convite e o número, o número
+//         pode ser resposta a outra coisa, e não é capturado;
+//      5) a captura está ligada na configuração do NPS automático (vem ligada; só age onde houve convite).
+//  - grava em crm_nps (canal "whatsapp") ligada ao contrato do convite, marca o convite como respondido e deixa uma
+//    nota interna na conversa (não vai ao cliente). Sem resposta automática ao cliente.
+export const NPS_REPLY_WINDOW_H = 72;
+const NPS_ONLY_NUMBER = /^\s*(10|[0-9])\s*$/;
+/** Tenta gravar a nota NPS de uma mensagem recebida. Devolve { captured, motivo }. Nunca lança. */
+export function captureNpsReply(ev, t = now()) {
+  try {
+    const { chat, message, opened = false, ratingReply = false } = ev || {};
+    const chatId = String(chat?.id || '');
+    if (!chatId.endsWith('@s.whatsapp.net')) return { captured: false, motivo: 'nao_e_conversa_individual' };
+    if (!message || message.from_me || message.type !== 'text') return { captured: false, motivo: 'nao_e_texto_do_cliente' };
+    const m = String(message.body ?? '').match(NPS_ONLY_NUMBER);
+    if (!m) return { captured: false, motivo: 'nao_e_so_um_numero' };
+    if (ratingReply) return { captured: false, motivo: 'pesquisa_do_atendimento' };
+    if (!hasTable('mkt_nps_invites') || !hasCol('mkt_nps_invites', 'answered_at')) return { captured: false, motivo: 'sem_tabela' };
+    if (!opened && (chat.bot_state || chat.flow_state || chat.manut_state)) return { captured: false, motivo: 'conversa_com_o_robo' };
+    const cid = SITE_COMPANY;
+    const s = npsSettings(cid);
+    if (s.capture_reply === 0) return { captured: false, motivo: 'captura_desligada' };
+    const invites = db.prepare(`SELECT * FROM mkt_nps_invites WHERE company_id = ? AND chat_id = ? AND status IN ('enviado', 'enviando') AND answered_at IS NULL
+      AND sent_at >= ? ORDER BY id DESC LIMIT 3`).all(cid, chatId, t - NPS_REPLY_WINDOW_H * 3600);
+    if (!invites.length) return { captured: false, motivo: 'sem_convite_pendente' };
+    if (invites.length > 1 || invites[0].status !== 'enviado') return { captured: false, motivo: 'convite_ambiguo' };
+    const inv = invites[0];
+    if (hasTable('crm_nps') && db.prepare('SELECT 1 FROM crm_nps WHERE company_id = ? AND contract_id = ?').get(cid, inv.contract_id)) return { captured: false, motivo: 'contrato_ja_avaliado' };
+    const cur = db.prepare('SELECT rowid AS rid FROM messages WHERE id = ? AND chat_id = ?').get(String(message.id), chatId);
+    if (!cur) return { captured: false, motivo: 'mensagem_nao_gravada' };
+    const prev = db.prepare(`SELECT id, from_me FROM messages WHERE chat_id = ? AND rowid < ? AND type NOT IN ('system', 'note') ORDER BY rowid DESC LIMIT 1`).get(chatId, cur.rid);
+    const inviteMsgIds = [inv.message_id, `nps-${inv.id}`].filter(Boolean).map(String);
+    if (!prev || !prev.from_me || !inviteMsgIds.includes(String(prev.id))) return { captured: false, motivo: 'convite_nao_e_a_ultima_mensagem' };
+    const score = Number(m[1]);
+    const done = db.transaction(() => {
+      const upd = db.prepare('UPDATE mkt_nps_invites SET answered_at = ?, answer_score = ?, answer_message_id = ? WHERE id = ? AND answered_at IS NULL').run(t, score, String(message.id), inv.id);
+      if (!upd.changes) return false;
+      db.prepare(`INSERT INTO crm_nps (company_id, customer_id, contract_id, score, comment, channel, account_id, created_by, answered_at) VALUES (?, ?, ?, ?, NULL, 'whatsapp', NULL, NULL, ?)`)
+        .run(cid, inv.customer_id || null, inv.contract_id, score, t);
+      audit(cid, { type: 'system', id: 'nps.whatsapp' }, 'marketing.nps_respondido_whatsapp', 'contract', inv.contract_id, { convite: inv.id, nota: score });
+      return true;
+    })();
+    if (!done) return { captured: false, motivo: 'ja_respondido' };
+    const number = hasTable('contracts') ? db.prepare('SELECT number FROM contracts WHERE id = ?').pluck().get(inv.contract_id) : null;
+    try { systemNote(chatId, `⭐ Nota ${score} da pesquisa NPS registrada pela resposta no WhatsApp${number ? ` (contrato ${number})` : ''}`); } catch { /* nota interna é só informativa */ }
+    return { captured: true, score, invite_id: inv.id, contract_id: inv.contract_id };
+  } catch (err) {
+    try { console.error('Marketing (NPS pelo WhatsApp):', err?.message || err); } catch { /* nada */ }
+    return { captured: false, motivo: 'erro' };
+  }
+}
+bus.on('incoming', (ev) => {
+  // depois do fluxo normal da mensagem e fora dele: nada aqui pode atrasar nem interromper o robô/atendimento
+  try { setImmediate(() => { try { captureNpsReply(ev); } catch { /* nunca propaga */ } }); } catch { /* nunca propaga */ }
+});
 
 // ========================================================================== CALENDÁRIO EDITORIAL
 export const EDITORIAL_STATUS = { ideia: 'Ideia', producao: 'Em produção', agendado: 'Agendado', publicado: 'Publicado', cancelado: 'Cancelado' };

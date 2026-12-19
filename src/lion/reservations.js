@@ -396,7 +396,13 @@ export function cancelRequest(companyId, actor, id, justification) {
     db.prepare("UPDATE payments SET status = 'cancelado' WHERE request_id = ? AND status = 'pendente'").run(r.id);
     logEvent(getRequest(companyId, r.id), actor, 'cancelado', r.status, 'cancelada', just);
   })();
-  return getRequest(companyId, r.id);
+  const cancelado = getRequest(companyId, r.id);
+  publicar(companyId, 'reserva.cancelada', () => ({ // 109: webhooks de saída (nunca atrasa nem quebra)
+    dados: { reserva_id: cancelado.id, codigo: cancelado.code, situacao_anterior: r.status, total_centavos: cancelado.total_cents,
+      retirada_em: isoS(cancelado.start_at), devolucao_em: isoS(cancelado.end_at), cancelada_em: isoS(cancelado.updated_at) },
+    contato: contatoDe(cancelado.customer_name, cancelado.customer_phone),
+  }));
+  return cancelado;
 }
 
 const hasPaidPayment = (requestId) => !!db.prepare("SELECT 1 FROM payments WHERE request_id = ? AND status = 'pago'").get(requestId);
