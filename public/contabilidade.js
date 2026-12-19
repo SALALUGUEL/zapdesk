@@ -439,9 +439,9 @@
     try {
       const r = await api('/api/contabil/fechamento/depreciacao-veiculos/gerar', { method: 'POST', body: { entity_id: fmEnt(), period: fmMonth(), dry: dry ? '1' : '' } });
       el('ctbVeicOut').innerHTML = `<div class="pt-new">
-        ${r.missing.length ? `<p>⚠️ Falta nos ajustes: ${esc(r.missing.join(', '))}.</p>` : `<b>${dry ? `Prévia de ${brM(r.period)}: ${r.groups.length} rascunho(s) (um por CNPJ).` : `✅ ${r.created} rascunho(s) criado(s).`}</b>`}
+        ${r.missing.length ? `<p>⚠️ Falta nos ajustes: ${esc(r.missing.join(', '))}.</p>` : `<b>${dry ? `Prévia de ${brM(r.period)}: ${r.groups.length} rascunho(s) (um por CNPJ e unidade do carro).` : `✅ ${r.created} rascunho(s) criado(s).`}</b>`}
         ${r.already ? ` ${r.already} carro(s) já tinham depreciação deste mês.` : ''}
-        ${r.groups.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>CNPJ</th><th>Carros</th><th>Total</th><th>Partidas</th></tr>${r.groups.map((g) => `<tr><td><small>${esc(g.entity_name || '')}</small></td><td><small>${g.items.map((i) => `${esc(i.plate)} ${brl(i.amount_cents)}`).join('<br>')}</small></td><td>${brl(g.total_cents)}</td><td><small>${linesTxt(g.lines)}</small></td></tr>`).join('')}</table></div>` : ''}
+        ${r.groups.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>CNPJ / unidade</th><th>Carros</th><th>Total</th><th>Partidas</th></tr>${r.groups.map((g) => `<tr><td><small>${esc(g.entity_name || '')}${g.unit_name ? `<br>🏬 ${esc(g.unit_name)}` : ''}</small></td><td><small>${g.items.map((i) => `${esc(i.plate)} ${brl(i.amount_cents)}`).join('<br>')}</small></td><td>${brl(g.total_cents)}</td><td><small>${linesTxt(g.lines)}</small></td></tr>`).join('')}</table></div>` : ''}
         ${r.pending.length ? `<details><summary>⏸️ Pendentes (${r.pending.length})</summary><ul>${r.pending.map((p) => `<li>${esc(p.plate)}${p.amount_cents ? ` (${brl(p.amount_cents)})` : ''}: ${esc(p.reason)}</li>`).join('')}</ul></details>` : ''}
         ${dry && r.groups.length && !r.missing.length ? '<p class="row"><button type="button" class="btn primary" data-cfm="veic-gerar">✅ Confirmar e gerar os rascunhos</button></p>' : ''}
         <p class="muted small-note">${esc(r.note)}</p></div>`;

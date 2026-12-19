@@ -24,6 +24,11 @@
 //    do pedido (RESV_UNIT_SQL) e do contrato (CONTRACT_UNIT_SQL) de src/rent/config.js. Sem unidade escolhida e sem
 //    funcionário restrito, as consultas ficam exatamente como antes. O restrito vê só as suas unidades (pedido sem unidade
 //    não aparece para ele). Relatórios novos: kpi_funil_unidade e kpi_contratos_unidade. Metas de reservas/contratos por unidade.
+//  RODADA 3 (113 — sem tabela nova): faturamento, clientes e inadimplência também por unidade — unidade da fatura =
+//    invoices.unit_id ou, sem ela, a do carro da placa (mesma regra de src/faturamento.js, 072). Sem unidade escolhida e
+//    sem restrito: exatamente como antes. O restrito passa a ver o bloco Faturamento só das suas unidades. Relatório novo
+//    kpi_faturamento_unidade; meta de faturamento por unidade. WhatsApp agendado pode levar anexo (.xlsx ou .pdf) gerado
+//    com as permissões de cada destinatário, pelo sendFile do remetente dos avisos (injetável nos testes).
 // Documentação: docs/BI.md
 // ---------------------------------------------------------------------------
 import express from 'express';
@@ -38,6 +43,7 @@ import { profitability } from './frota/rentabilidade.js';
 import { REPORTS, runReport, toCsv } from './orcamento.js';
 import { mailConfigured, sendMail } from './core/mailer.js';
 import { getSender as getWhatsappSender } from './avisos.js';
+import { buildPdf } from './ged/pdf.js'; // 113: PDF de texto sem biblioteca nova (anexo do WhatsApp agendado)
 import './empresas.js';    // legal_entities, units (042)
 import './unidades.js';    // fleet_vehicles.unit_id (059)
 import { RESV_UNIT_SQL, CONTRACT_UNIT_SQL } from './rent/config.js'; // unidade efetiva do pedido/contrato (102)
@@ -193,6 +199,8 @@ export function commercialUnits(cid, actor, unitId) {
   }
   return scope ? [...scope] : null;
 }
+/** 113: unidade efetiva da fatura = a dela; sem ela, a do carro da placa (mesma regra de src/faturamento.js, 072). */
+export const INVOICE_UNIT_SQL = '(COALESCE(invoices.unit_id, (SELECT fv.unit_id FROM fleet_vehicles fv WHERE fv.company_id = invoices.company_id AND fv.plate = invoices.plate)))';
 /** Trecho SQL "a unidade efetiva está na lista" (ids inteiros vindos do banco). Lista null = trecho vazio. */
 const unitIn = (expr, units) => {
   if (!units) return '';
@@ -250,7 +258,7 @@ function groupBy(list, keyFn) {
   for (const v of list) { const k = keyFn(v); if (!m.has(k)) m.set(k, []); m.get(k).push(v); }
   return [...m.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'pt-BR'));
 }
-const restrictedNote = 'Indicador do grupo todo: não aparece para funcionário restrito às suas unidades.';
+const INVOICE_UNIT_NOTE = 'Unidade da fatura = a informada na fatura ou, sem ela, a do carro da placa. Fatura sem unidade e sem carro com unidade não aparece no filtro por unidade nem para funcionário restrito. Com o filtro, "novo" e "história" contam só as faturas dessas unidades.';
 const UNIT_NOTE = 'Unidade do pedido = a informada no pedido ou, sem ela, a unidade de retirada; unidade do contrato = a do contrato, senão a do pedido. Pedido/contrato sem unidade não aparece no filtro por unidade nem para funcionário restrito.';
 const unitNames = (cid) => new Map(db.prepare('SELECT id, name FROM units WHERE company_id = ?').all(cid).map((u) => [u.id, u.name]));
 const FUNNEL_COLS = (first) => [[first, 'text'], ['Pedidos (cotações registradas)', 'int'], ['Aprovados', 'int'], ['Confirmados (pagos)', 'int'], ['Perdidos', 'int'], ['Contratos emitidos', 'int'], ['Contratos aceitos/assinados', 'int'],
@@ -306,15 +314,15 @@ export function funnel(cid, { from, to }, units = null, groupFn = sellerLabel) {
 }
 const docKey = (d) => String(d || '').replace(/\D/g, '') || null;
 /** Faturas não canceladas com o CPF/CNPJ do cliente (base de clientes, recorrência e LTV realizado). */
-function invoiceRows(cid, entityId = null) {
+function invoiceRows(cid, entityId = null, units = null) {
   if (!has('invoices')) return [];
-  return db.prepare(`SELECT customer_doc, customer_name, issue_date, total_cents, entity_id FROM invoices WHERE company_id = ? AND status != 'cancelada' ${entityId ? 'AND entity_id = ?' : ''}`)
+  return db.prepare(`SELECT customer_doc, customer_name, issue_date, total_cents, entity_id FROM invoices WHERE company_id = ? AND status != 'cancelada' ${entityId ? 'AND entity_id = ?' : ''}${unitIn(INVOICE_UNIT_SQL, units)}`)
     .all(cid, ...(entityId ? [Number(entityId)] : [])).filter((i) => docKey(i.customer_doc));
 }
 /** Clientes faturados no período: novos (primeira fatura no período), recorrentes, ticket por cliente. */
-export function clientStats(cid, { from, to }, entityId = null) {
+export function clientStats(cid, { from, to }, entityId = null, units = null) {
   const first = new Map(); const inP = new Map();
-  for (const i of invoiceRows(cid, entityId)) {
+  for (const i of invoiceRows(cid, entityId, units)) {
     const k = docKey(i.customer_doc);
     if (!first.has(k) || i.issue_date < first.get(k)) first.set(k, i.issue_date);
     if (i.issue_date >= from && i.issue_date <= to) inP.set(k, (inP.get(k) || 0) + i.total_cents);
@@ -324,14 +332,41 @@ export function clientStats(cid, { from, to }, entityId = null) {
   return { clientes, novos, recorrentes: clientes - novos, recorrencia: ratio(clientes - novos, clientes), faturado_cents: fat, ticket_cliente_cents: clientes ? Math.round(fat / clientes) : null };
 }
 /** Faturas com vencimento no período (já vencidas): em aberto ÷ total = inadimplência. */
-export function overdueStats(cid, { from, to }, entityId = null) {
+export function overdueStats(cid, { from, to }, entityId = null, units = null) {
   if (!has('invoices')) return { vencidas_cents: 0, aberto_cents: 0, pago_cents: 0, inadimplencia: null, faturas: 0, faturas_abertas: 0 };
   const t = today(); const end = to < t ? to : addDays(t, -1);
   if (end < from) return { vencidas_cents: 0, aberto_cents: 0, pago_cents: 0, inadimplencia: null, faturas: 0, faturas_abertas: 0 };
   const r = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(total_cents), 0) AS v, COALESCE(SUM(CASE WHEN status = 'emitida' THEN total_cents END), 0) AS ab,
       SUM(status = 'emitida') AS nab, COALESCE(SUM(CASE WHEN status = 'paga' THEN total_cents END), 0) AS pg
-    FROM invoices WHERE company_id = ? AND status != 'cancelada' AND due_date BETWEEN ? AND ? ${entityId ? 'AND entity_id = ?' : ''}`).get(cid, from, end, ...(entityId ? [Number(entityId)] : []));
+    FROM invoices WHERE company_id = ? AND status != 'cancelada' AND due_date BETWEEN ? AND ? ${entityId ? 'AND entity_id = ?' : ''}${unitIn(INVOICE_UNIT_SQL, units)}`).get(cid, from, end, ...(entityId ? [Number(entityId)] : []));
   return { vencidas_cents: r.v, aberto_cents: r.ab, pago_cents: r.pg, inadimplencia: ratio(r.ab, r.v), faturas: r.n, faturas_abertas: r.nab || 0 };
+}
+
+/** 113: faturamento, clientes e inadimplência agrupados pela unidade efetiva da fatura (linha Total quando há mais de uma). */
+export function invoicesByUnit(cid, { from, to }, entityId = null, units = null) {
+  if (!has('invoices')) return [];
+  const list = db.prepare(`SELECT ${INVOICE_UNIT_SQL} AS unit_eff, customer_doc, issue_date, due_date, status, paid_at, total_cents FROM invoices
+    WHERE company_id = ? AND status != 'cancelada' ${entityId ? 'AND entity_id = ?' : ''}${unitIn(INVOICE_UNIT_SQL, units)}`).all(cid, ...(entityId ? [Number(entityId)] : []));
+  const t = today(); const end = to < t ? to : addDays(t, -1);
+  const names = unitNames(cid);
+  const calc = (rows) => {
+    const first = new Map(); const inP = new Set(); let n = 0; let fat = 0; let rec = 0; let venc = 0; let ab = 0;
+    for (const i of rows) {
+      const k = docKey(i.customer_doc);
+      if (k && (!first.has(k) || i.issue_date < first.get(k))) first.set(k, i.issue_date);
+      if (i.issue_date >= from && i.issue_date <= to) { n += 1; fat += i.total_cents; if (k) inP.add(k); }
+      if (i.status === 'paga' && i.paid_at && i.paid_at >= from && i.paid_at <= to) rec += i.total_cents;
+      if (end >= from && i.due_date >= from && i.due_date <= end) { venc += i.total_cents; if (i.status === 'emitida') ab += i.total_cents; }
+    }
+    const novos = [...inP].filter((k) => first.get(k) >= from).length;
+    return [n, fat, n ? Math.round(fat / n) : null, inP.size, novos, rec, venc, ab, ratio(ab, venc)];
+  };
+  const by = new Map();
+  for (const i of list) { const k = i.unit_eff ?? 0; if (!by.has(k)) by.set(k, []); by.get(k).push(i); }
+  const rows = [...by.entries()].map(([k, l]) => [k ? names.get(k) || `Unidade ${k}` : 'Sem unidade', ...calc(l)])
+    .filter((r) => r[1] || r[6] || r[7]).sort((a, b) => b[2] - a[2] || a[0].localeCompare(b[0]));
+  if (rows.length > 1) rows.push(['Total', ...calc(list)]);
+  return rows;
 }
 
 // ========================================================================== RELATÓRIOS NO HUB (REPORTS)
@@ -429,22 +464,22 @@ const kpiReports = [
     key: 'kpi_clientes_mensal', module: KPI_MODULE, title: 'Clientes por mês: novos × recorrentes e ticket por cliente (faturas)', perms: ['faturamento.ver'], needs: 'invoices',
     columns: [['Mês', 'text'], ['Clientes faturados', 'int'], ['Novos', 'int'], ['Recorrentes', 'int'], ['Recorrência', 'pct'], ['Faturado', 'money'], ['Ticket por cliente', 'money']],
     run(cid, p, actor) {
-      if (scopeOf(actor, cid)) return { rows: [], note: restrictedNote };
+      const units = commercialUnits(cid, actor, p.unit_id || null); // 113
       const rows = monthsBetween(p.from, p.to).slice(-36).map((m) => {
         const a = `${m}-01` < p.from ? p.from : `${m}-01`; const b = monthEnd(m) > p.to ? p.to : monthEnd(m);
-        const s = clientStats(cid, { from: a, to: b }, p.entity_id || null);
+        const s = clientStats(cid, { from: a, to: b }, p.entity_id || null, units);
         return [m, s.clientes, s.novos, s.recorrentes, s.recorrencia, s.faturado_cents, s.ticket_cliente_cents];
       });
-      return { rows, chart: rows.map((r) => ({ label: r[0], value: r[1] })), chart_unit: 'clientes', note: 'Cliente = CPF/CNPJ das faturas não canceladas. Novo = primeira fatura de toda a história no mês; recorrente = já tinha fatura antes.' };
+      return { rows, chart: rows.map((r) => ({ label: r[0], value: r[1] })), chart_unit: 'clientes', note: `Cliente = CPF/CNPJ das faturas não canceladas. Novo = primeira fatura de toda a história no mês; recorrente = já tinha fatura antes.${units ? ` ${INVOICE_UNIT_NOTE}` : ''}` };
     },
   },
   {
     key: 'kpi_clientes', module: KPI_MODULE, title: 'Clientes: faturado no período, histórico (LTV realizado) e recorrência', perms: ['faturamento.ver'], needs: 'invoices',
     columns: [['Cliente', 'text'], ['CPF/CNPJ', 'text'], ['Primeira fatura', 'date'], ['Última fatura', 'date'], ['Faturas no período', 'int'], ['Faturado no período', 'money'], ['Faturas na história', 'int'], ['Meses com fatura', 'int'], ['Faturado na história (LTV)', 'money'], ['Ticket médio por fatura', 'money']],
     run(cid, p, actor) {
-      if (scopeOf(actor, cid)) return { rows: [], note: restrictedNote };
+      const units = commercialUnits(cid, actor, p.unit_id || null); // 113
       const m = new Map();
-      for (const i of invoiceRows(cid, p.entity_id || null)) {
+      for (const i of invoiceRows(cid, p.entity_id || null, units)) {
         const k = docKey(i.customer_doc);
         if (!m.has(k)) m.set(k, { name: i.customer_name, doc: i.customer_doc, first: i.issue_date, last: i.issue_date, n: 0, tot: 0, np: 0, totp: 0, months: new Set() });
         const c = m.get(k);
@@ -455,20 +490,30 @@ const kpiReports = [
       }
       const rows = [...m.values()].filter((c) => c.np).sort((a, b) => b.totp - a.totp)
         .map((c) => [c.name, fmtDoc(c.doc), c.first, c.last, c.np, c.totp, c.n, c.months.size, c.tot, Math.round(c.tot / c.n)]);
-      return { rows, chart: rows.slice(0, 15).map((r) => ({ label: r[0], value: r[5] })), note: 'Clientes com fatura no período, do maior para o menor. "História" = todas as faturas não canceladas do cliente (CPF/CNPJ).' };
+      return { rows, chart: rows.slice(0, 15).map((r) => ({ label: r[0], value: r[5] })), note: `Clientes com fatura no período, do maior para o menor. "História" = todas as faturas não canceladas do cliente (CPF/CNPJ).${units ? ` ${INVOICE_UNIT_NOTE}` : ''}` };
     },
   },
   {
     key: 'kpi_inadimplencia', module: KPI_MODULE, title: 'Inadimplência das faturas por mês de vencimento', perms: ['faturamento.ver'], needs: 'invoices',
     columns: [['Mês de vencimento', 'text'], ['Faturas vencidas', 'int'], ['Valor vencido', 'money'], ['Pago', 'money'], ['Em aberto', 'money'], ['Faturas em aberto', 'int'], ['Inadimplência', 'pct']],
     run(cid, p, actor) {
-      if (scopeOf(actor, cid)) return { rows: [], note: restrictedNote };
+      const units = commercialUnits(cid, actor, p.unit_id || null); // 113
       const rows = monthsBetween(p.from, p.to).slice(-36).map((m) => {
         const a = `${m}-01` < p.from ? p.from : `${m}-01`; const b = monthEnd(m) > p.to ? p.to : monthEnd(m);
-        const s = overdueStats(cid, { from: a, to: b }, p.entity_id || null);
+        const s = overdueStats(cid, { from: a, to: b }, p.entity_id || null, units);
         return [m, s.faturas, s.vencidas_cents, s.pago_cents, s.aberto_cents, s.faturas_abertas, s.inadimplencia];
       });
-      return { rows, chart: rows.map((r) => ({ label: r[0], value: r[4] })), note: 'Só faturas com vencimento até ontem (não canceladas). Inadimplência = em aberto ÷ valor vencido. Situação de hoje: fatura paga depois do vencimento conta como paga.' };
+      return { rows, chart: rows.map((r) => ({ label: r[0], value: r[4] })), note: `Só faturas com vencimento até ontem (não canceladas). Inadimplência = em aberto ÷ valor vencido. Situação de hoje: fatura paga depois do vencimento conta como paga.${units ? ` ${INVOICE_UNIT_NOTE}` : ''}` };
+    },
+  },
+  {
+    key: 'kpi_faturamento_unidade', module: KPI_MODULE, title: 'Faturamento, clientes e inadimplência por unidade (113)', perms: ['faturamento.ver'], needs: 'invoices',
+    columns: [['Unidade', 'text'], ['Faturas emitidas', 'int'], ['Faturado', 'money'], ['Ticket por fatura', 'money'], ['Clientes faturados', 'int'], ['Clientes novos', 'int'],
+      ['Recebido (pagas no período)', 'money'], ['Vencido no período', 'money'], ['Em aberto', 'money'], ['Inadimplência', 'pct']],
+    run(cid, p, actor) {
+      const units = commercialUnits(cid, actor, p.unit_id || null);
+      const rows = invoicesByUnit(cid, p, p.entity_id || null, units);
+      return { rows, chart: rows.filter((r) => r[0] !== 'Total').map((r) => ({ label: r[0], value: r[2] })), note: `Faturas não canceladas: emitidas pela data de emissão, recebidas pela data do pagamento, vencidas com vencimento no período e até ontem. ${INVOICE_UNIT_NOTE} No Total, cada cliente conta uma vez.` };
     },
   },
 ];
@@ -477,7 +522,7 @@ export const KPI_KEYS = kpiReports.map((r) => r.key);
 
 // ========================================================================== COMPARATIVO PERÍODO × PERÍODO
 /** Indicadores principais de um intervalo (só os blocos que a pessoa pode ver). */
-function snapshot(cid, actor, range, { only, restricted, entityId, units = null }) {
+function snapshot(cid, actor, range, { only, entityId, units = null }) {
   const out = [];
   const add = (bloco, key, label, type, value, better = 'up') => out.push({ bloco, key, label, type, value, better });
   if (can(actor, 'frota.ver') && has('fleet_vehicles')) {
@@ -503,12 +548,14 @@ function snapshot(cid, actor, range, { only, restricted, entityId, units = null 
     add('Comercial', 'conv_contrato', 'Conversão pedido → contrato', 'pct', g.conv_contrato);
     add('Comercial', 'valor_confirmado', 'Valor das reservas confirmadas', 'money', g.valor_confirmado);
   }
-  if (!restricted && can(actor, 'faturamento.ver') && has('invoices')) {
-    const fat = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(total_cents), 0) AS v FROM invoices WHERE company_id = ? AND status != 'cancelada' AND issue_date BETWEEN ? AND ? ${entityId ? 'AND entity_id = ?' : ''}`)
+  // 113: o faturamento filtra pela unidade da fatura (units = escopo do restrito ∩ unidade escolhida; null = como antes)
+  if (can(actor, 'faturamento.ver') && has('invoices')) {
+    const ui = unitIn(INVOICE_UNIT_SQL, units);
+    const fat = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(total_cents), 0) AS v FROM invoices WHERE company_id = ? AND status != 'cancelada' AND issue_date BETWEEN ? AND ? ${entityId ? 'AND entity_id = ?' : ''}${ui}`)
       .get(cid, range.from, range.to, ...(entityId ? [Number(entityId)] : []));
-    const rec = db.prepare(`SELECT COALESCE(SUM(total_cents), 0) FROM invoices WHERE company_id = ? AND status = 'paga' AND paid_at BETWEEN ? AND ? ${entityId ? 'AND entity_id = ?' : ''}`)
+    const rec = db.prepare(`SELECT COALESCE(SUM(total_cents), 0) FROM invoices WHERE company_id = ? AND status = 'paga' AND paid_at BETWEEN ? AND ? ${entityId ? 'AND entity_id = ?' : ''}${ui}`)
       .pluck().get(cid, range.from, range.to, ...(entityId ? [Number(entityId)] : []));
-    const c = clientStats(cid, range, entityId); const o = overdueStats(cid, range, entityId);
+    const c = clientStats(cid, range, entityId, units); const o = overdueStats(cid, range, entityId, units);
     add('Faturamento e clientes', 'faturado', 'Faturado (emitido)', 'money', fat.v);
     add('Faturamento e clientes', 'recebido', 'Recebido (faturas pagas no período)', 'money', rec);
     add('Faturamento e clientes', 'ticket_fatura', 'Ticket médio por fatura', 'money', fat.n ? Math.round(fat.v / fat.n) : null);
@@ -525,10 +572,10 @@ const delta = (a, b) => (a == null || b == null ? { abs: null, pct: null } : { a
 export function indicators(cid, actor, f = {}) {
   const u = reportsViewer(actor);
   const range = rangeOf(f);
-  const { scope, only } = vehicleFilter(cid, actor, f.unit_id || null);
+  const { only } = vehicleFilter(cid, actor, f.unit_id || null);
   if (f.entity_id && !db.prepare('SELECT 1 FROM legal_entities WHERE id = ? AND company_id = ?').get(Number(f.entity_id), cid)) throw notFound('Empresa (CNPJ) não encontrada');
   const units = commercialUnits(cid, actor, f.unit_id || null);
-  const opts = { only, restricted: !!scope, entityId: f.entity_id || null, units };
+  const opts = { only, entityId: f.entity_id || null, units };
   const cmp = compareRanges(range);
   const cur = snapshot(cid, actor, range, opts);
   const prev = new Map(snapshot(cid, actor, cmp.anterior, opts).map((x) => [x.key, x.value]));
@@ -543,9 +590,7 @@ export function indicators(cid, actor, f = {}) {
   if (!can(actor, 'frota.ver')) missing.push('Frota (precisa de "Frota: ver")');
   else if (!anyOf(actor, FLEET_MONEY)) missing.push('valores da frota (precisa de "Painel executivo" ou "Financeiro: ver")');
   if (!can(actor, 'painel.ver')) missing.push('Comercial (precisa de "Painel executivo: ver")');
-  if (scope) missing.push('Faturamento (é do grupo todo: não aparece para funcionário restrito)');
-  else if (!can(actor, 'faturamento.ver')) missing.push('Faturamento e clientes (precisa de "Faturamento: ver")');
-  else if (f.unit_id) missing.push('Faturamento e clientes não filtram por unidade (mostram o grupo todo ou o CNPJ escolhido)');
+  if (!can(actor, 'faturamento.ver')) missing.push('Faturamento e clientes (precisa de "Faturamento: ver")');
   return { ...range, anterior: cmp.anterior, ano_anterior: cmp.ano_anterior, unit_id: f.unit_id ? Number(f.unit_id) : null, entity_id: f.entity_id ? Number(f.entity_id) : null, items, sem_acesso: missing, user: u.name };
 }
 const fmtVal = (v, t, numeric) => {
@@ -573,7 +618,7 @@ export function indicatorsFile(cid, actor, fmt, f = {}) {
 // ========================================================================== METAS
 export const GOAL_SCOPES = { empresa: 'Empresa (grupo todo)', cnpj: 'CNPJ do grupo', unidade: 'Unidade', vendedor: 'Vendedor (usuário)' };
 export const GOAL_INDICATORS = {
-  faturamento: { label: 'Faturamento emitido', type: 'money', scopes: ['empresa', 'cnpj'], perms: ['faturamento.ver'] },
+  faturamento: { label: 'Faturamento emitido', type: 'money', scopes: ['empresa', 'cnpj', 'unidade'], perms: ['faturamento.ver'] },
   receita_reservas: { label: 'Receita das reservas (pagamentos confirmados)', type: 'money', scopes: ['empresa', 'vendedor', 'unidade'], perms: ['painel.ver'] },
   reservas_confirmadas: { label: 'Reservas confirmadas (pagas)', type: 'int', scopes: ['empresa', 'vendedor', 'unidade'], perms: ['painel.ver'] },
   contratos: { label: 'Contratos emitidos', type: 'int', scopes: ['empresa', 'cnpj', 'vendedor', 'unidade'], perms: ['painel.ver', 'contratos.ver'] },
@@ -616,7 +661,7 @@ export function goalActual(cid, g, { from, to }) {
   const a = startTs(from), b = endTs(to);
   switch (g.indicator) {
     case 'faturamento':
-      return has('invoices') ? db.prepare(`SELECT COALESCE(SUM(total_cents), 0) FROM invoices WHERE company_id = ? AND status != 'cancelada' AND issue_date BETWEEN ? AND ? ${g.scope === 'cnpj' ? 'AND entity_id = ?' : ''}`)
+      return has('invoices') ? db.prepare(`SELECT COALESCE(SUM(total_cents), 0) FROM invoices WHERE company_id = ? AND status != 'cancelada' AND issue_date BETWEEN ? AND ? ${g.scope === 'cnpj' ? 'AND entity_id = ?' : ''}${g.scope === 'unidade' ? unitIn(INVOICE_UNIT_SQL, [g.scope_id]) : ''}`)
         .pluck().get(cid, from, to, ...(g.scope === 'cnpj' ? [g.scope_id] : [])) : 0;
     case 'receita_reservas':
     case 'reservas_confirmadas': {
@@ -912,7 +957,7 @@ export function savedFile(cid, actor, id, fmt) {
 export const FREQUENCIES = { diario: 'Todo dia', semanal: 'Toda semana', mensal: 'Todo mês' };
 export const WEEKDAYS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 // Relatórios só com números agregados (sem CPF/CNPJ de cliente): a mensagem pode trazer os destaques (5 primeiras linhas).
-const DETAIL_OK = new Set(['faturamento_cnpj', 'fluxo_caixa', 'rentabilidade', 'ocupacao', 'combustivel', 'rh_headcount', 'dre', 'orcado_realizado', 'kpi_ocupacao_categoria', 'kpi_ocupacao_unidade', 'kpi_ocupacao_mensal', 'kpi_tempo_parado', 'kpi_funil', 'kpi_clientes_mensal', 'kpi_inadimplencia']);
+const DETAIL_OK = new Set(['kpi_faturamento_unidade', 'faturamento_cnpj', 'fluxo_caixa', 'rentabilidade', 'ocupacao', 'combustivel', 'rh_headcount', 'dre', 'orcado_realizado', 'kpi_ocupacao_categoria', 'kpi_ocupacao_unidade', 'kpi_ocupacao_mensal', 'kpi_tempo_parado', 'kpi_funil', 'kpi_clientes_mensal', 'kpi_inadimplencia']);
 
 /** Contato da pessoa: WhatsApp do cadastro do usuário (Ajustes › Usuários) ou do RH com aviso ligado; e-mail do RH. */
 function contactOf(cid, userId) {
@@ -926,6 +971,25 @@ let channels = { ...defaultChannels };
 let sendOpts = { delayMs: 3000, maxWhatsappPerRun: 30 };
 /** Testes: troca os canais (whatsapp, mailReady, mail, contact) e o ritmo. Sem argumento volta ao padrão. */
 export function _setChannels(c = null, o = {}) { channels = c ? { ...defaultChannels, ...c } : { ...defaultChannels }; sendOpts = { delayMs: 3000, maxWhatsappPerRun: 30, ...o }; }
+// 113: anexo do WhatsApp agendado. Gerado por destinatário (com as permissões dele), como o .xlsx do e-mail.
+export const WA_ATTACH = { xlsx: 'Excel (.xlsx)', pdf: 'PDF' };
+const PDF_MAX_ROWS = 500;
+const ATTACH_MAX_BYTES = 10 * 1024 * 1024; // mesmo teto do e-mail (src/core/mailer.js)
+/** PDF de texto do relatório salvo (src/ged/pdf.js): título, período, totais e uma linha por registro (até 500). */
+export function reportPdf(saved, r) {
+  const blocks = [{ kind: 'title', text: saved.name }, { kind: 'subtitle', text: r.title }, { kind: 'small', text: `Período: ${brDate(r.from)} a ${brDate(r.to)} · ${r.total_rows} linha(s)${r.rows.length < r.total_rows ? ` (${r.rows.length} no limite escolhido)` : ''}` }];
+  const rows = r.rows.slice(0, PDF_MAX_ROWS);
+  for (const row of rows) blocks.push({ kind: 'small', text: row.map((v, i) => `${i ? `${r.columns[i].label}: ` : ''}${fmtCell(v, r.columns[i].type)}`).join(' · ') });
+  if (r.rows.length > rows.length) blocks.push({ kind: 'small', text: `… mais ${r.rows.length - rows.length} linha(s): veja no sistema ou no Excel.` });
+  return buildPdf(blocks, { footer: `${saved.name} · ${brDate(r.from)} a ${brDate(r.to)}` });
+}
+/** Arquivo do anexo (xlsx ou pdf) para um resultado já rodado com as permissões do destinatário. */
+export function attachmentFor(saved, r, kind) {
+  const base = `${savedSlug(saved.name)}_${r.from}_${r.to}`;
+  if (kind === 'xlsx') return { filename: `${base}.xlsx`, content: writeXlsx(savedData(r, true), saved.name.slice(0, 31)), contentType: XLSX_MIME };
+  if (kind === 'pdf') return { filename: `${base}.pdf`, content: reportPdf(saved, r), contentType: 'application/pdf' };
+  return null;
+}
 const sleep = (ms) => (ms > 0 ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve());
 
 function channelStatus() {
@@ -951,6 +1015,11 @@ function cleanSchedule(cid, actor, b, cur = null) {
   const chans = { email: truthy(ch.email), whatsapp: truthy(ch.whatsapp) };
   if (!chans.email && !chans.whatsapp) throw fail('SEM_CANAL', 'Escolha e-mail e/ou WhatsApp');
   if (chans.email && truthy(ch.xlsx)) chans.xlsx = true; // 106: planilha .xlsx anexa no e-mail (desligado por padrão)
+  // 113: anexo no WhatsApp (.xlsx ou .pdf; desligado por padrão)
+  if (chans.whatsapp && ch.wa_anexo) {
+    if (!WA_ATTACH[ch.wa_anexo]) throw fail('ANEXO_INVALIDO', 'Anexo do WhatsApp: Excel (.xlsx) ou PDF');
+    chans.wa_anexo = ch.wa_anexo;
+  }
   const raw = b.recipients ?? json(cur?.recipients_json, []);
   const ids = [...new Set((Array.isArray(raw) ? raw : []).map(Number).filter(Boolean))].slice(0, 30);
   if (!ids.length) throw fail('SEM_DESTINATARIO', 'Escolha ao menos uma pessoa');
@@ -1038,7 +1107,7 @@ let running = false;
 export async function runSchedules({ ms = Date.now(), cid = null, scheduleId = null, manual = false } = {}) {
   if (running) return { skipped: 'ocupado' };
   running = true;
-  const res = { agendamentos: 0, enviados: 0, falhas: 0, sem_canal: 0, sem_permissao: 0 };
+  const res = { agendamentos: 0, enviados: 0, falhas: 0, sem_canal: 0, sem_permissao: 0, anexos: 0 };
   try {
     const list = db.prepare(`SELECT s.* FROM bi_schedules s JOIN bi_saved_reports r ON r.id = s.saved_report_id AND r.active = 1 WHERE s.active = 1 ${cid ? 'AND s.company_id = ?' : ''} ${scheduleId ? 'AND s.id = ?' : ''}`)
       .all(...[cid, scheduleId].filter((x) => x != null));
@@ -1056,13 +1125,20 @@ export async function runSchedules({ ms = Date.now(), cid = null, scheduleId = n
       let waSent = 0;
       for (const uid of json(s.recipients_json, [])) {
         const u = userRow(s.company_id, uid);
-        let text = null; let rows = 0; let denied = !u || !mayReceive(u, saved.report_key); let attach = null;
+        let text = null; let rows = 0; let denied = !u || !mayReceive(u, saved.report_key); let attach = null; let waFile = null; let waFileErr = null;
         if (!denied) {
           try {
             const r = runConfig(s.company_id, asActor(u), cfg, today(ms)); rows = r.total_rows; text = messageFor(saved, r, byName);
             // 106: anexo XLSX com as linhas que ESTA pessoa pode ver (rodado com as permissões dela). Falha no anexo não impede o texto.
             if (chans.email && chans.xlsx) {
-              try { attach = [{ filename: `${savedSlug(saved.name)}_${r.from}_${r.to}.xlsx`, content: writeXlsx(savedData(r, true), saved.name.slice(0, 31)), contentType: XLSX_MIME }]; } catch { attach = null; }
+              try { attach = [attachmentFor(saved, r, 'xlsx')]; } catch { attach = null; }
+            }
+            // 113: anexo do WhatsApp (.xlsx/.pdf) com as linhas que ESTA pessoa pode ver. Falha no anexo não impede o texto.
+            if (chans.whatsapp && chans.wa_anexo) {
+              try {
+                waFile = attachmentFor(saved, r, chans.wa_anexo);
+                if (waFile && waFile.content.length > ATTACH_MAX_BYTES) { waFile = null; waFileErr = 'anexo maior que 10 MB: só o texto foi enviado'; }
+              } catch (err) { waFile = null; waFileErr = `anexo não gerado: ${err.message || err}`; }
             }
           } catch (err) { if (err.code === 'SEM_PERMISSAO' || err.status === 403 || err.status === 404) denied = true; else text = null; }
         }
@@ -1086,7 +1162,15 @@ export async function runSchedules({ ms = Date.now(), cid = null, scheduleId = n
               if (wa.optedOut?.(jid)) { mark(id, 'pulado', { error: 'pediu para não receber mensagens' }); continue; }
               if (waSent) await sleep(sendOpts.delayMs);
               await wa.send(jid, text); waSent += 1;
-              mark(id, 'enviado', { rows }); res.enviados += 1;
+              // 113: o anexo vai depois do texto, pelo mesmo remetente (sendFile). Se falhar, o texto já foi: fica "enviado" com a nota.
+              let note = waFileErr;
+              if (waFile) {
+                if (typeof wa.sendFile !== 'function') note = 'WhatsApp sem envio de arquivo: só o texto foi enviado';
+                else {
+                  try { await wa.sendFile(jid, waFile.content, waFile.contentType, waFile.filename); res.anexos += 1; } catch (err) { note = `anexo não enviado: ${err.message || err}`; }
+                }
+              }
+              mark(id, 'enviado', { rows, ...(note ? { error: note } : {}) }); res.enviados += 1;
             } catch (err) { mark(id, 'falhou', { error: err.message || err }); res.falhas += 1; }
           }
         }

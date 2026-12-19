@@ -164,7 +164,7 @@ O quadro mostra os últimos 12 meses com: carros depreciados, provisões geradas
 - **Bens não veiculares** (móveis, equipamentos, informática): continuam no módulo 🏷️ Patrimônio › Depreciação (o botão abre direto), que gera o rascunho mensal por CNPJ.
 - **Veículos da frota:** usa o **valor e a data de compra** que a Frota já guarda (carro › Rentabilidade). Nos ajustes do fechamento a empresa escolhe: conta de despesa/custo de depreciação, conta de depreciação acumulada (patrimonial), **vida útil em meses**, **residual em % do valor de compra** (pode ser 0) e se começa **no mês da compra** ou **no mês seguinte**. Sem esses ajustes nada é gerado.
   - Quota do mês = (compra − residual) ÷ vida útil; a última parcela ajusta o arredondamento; fora da vida útil é zero.
-  - Um rascunho **por CNPJ e mês** (D despesa / C depreciação acumulada). O CNPJ do carro é o da unidade dele; sem unidade, o CNPJ padrão.
+  - Um rascunho **por CNPJ, unidade do carro e mês** (D despesa / C depreciação acumulada). O CNPJ do carro é o da unidade dele; sem unidade, o CNPJ padrão. Desde a 113 o rascunho leva `acc_entries.unit_id` (e o nome da unidade no histórico) quando o carro tem unidade; carros sem unidade ficam juntos num rascunho sem unidade. A soma por CNPJ é a mesma de antes (só muda a divisão em lançamentos).
   - **Idempotente por carro e mês** (`acc_vehicle_depr`). Rascunho descartado ou lançamento estornado libera a geração de novo.
   - **Taxa anual (%)** como alternativa à vida útil: 20% ao ano = 60 meses (100 ÷ taxa × 12, precisa dar um número inteiro de meses; senão `TAXA_MESES`). A taxa é **informada pela empresa** (não há tabela embutida); confira com o contador (P-18).
   - **Carro vendido** (migração `087_frota_venda`, Frota › carro › Venda/baixa): a depreciação **para na data da venda** — o mês da venda leva a quota proporcional aos dias (dia da venda ÷ dias do mês, arredondado) e os meses seguintes são zero. Carro marcado como vendido **sem a data da venda** fica pendente, com o caminho para registrar.
@@ -221,8 +221,8 @@ Todos os relatórios usam **só lançamentos lançados**. Podem ser por CNPJ ou 
 - Coluna opcional `acc_entries.unit_id` (migração `108_contabil_unidade`, só acrescenta). Preenchida **só nos
   rascunhos gerados** de origens que já têm unidade: fatura (`invoices.unit_id`), cobrança/pagamento e baixa do
   Financeiro (`fin_entries.unit_id`), movimentação de caixa (unidade da conta, `fin_accounts.unit_id`) e baixa do carro
-  vendido (`fleet_vehicles.unit_id`). O estorno herda a unidade. Lançamentos manuais, antigos, provisões, depreciação
-  (agrupada por CNPJ) e encerramento ficam sem unidade.
+  vendido (`fleet_vehicles.unit_id`) e, desde a 113, depreciação dos veículos (unidade do carro). O estorno herda a
+  unidade. Lançamentos manuais, antigos, provisões, depreciação de carro sem unidade e encerramento ficam sem unidade.
 - Balancete, DRE e razão aceitam `unit_id` opcional (tela: filtro **Unidade**). Sem filtro, o resultado é o de
   sempre. Com filtro, entram só os lançamentos com aquela unidade (o balancete continua fechando: cada lançamento é
   balanceado), com a nota `unit_note`. A exportação ao contador não muda.
@@ -302,7 +302,7 @@ Lote mensal (`/api/contabil/lotes`): `GET /meta`, `PUT /escritorio`, `GET /confe
 - **Diferença entre o valor cobrado e o pago** (juros, desconto) não é lançada automaticamente: fica no saldo de Clientes ou de Fornecedores, e quem quiser acerta com um lançamento manual.
 - **Depreciação, provisões e encerramento do resultado** são gerados como rascunho (seção acima), mas os **números** (vida útil, residual, percentuais, dias, contas) são os informados pela empresa e precisam ser conferidos com o contador (P-18). Não há regra fiscal embutida.
 - **Veículos vendidos:** depreciação até a venda e baixa (custo/ganho/perda) são geradas como rascunho; a depreciação de meses anteriores ao sistema precisa estar lançada (com o contador) para a baixa bater.
-- **DRE e balancete por unidade (filial):** ainda não — os lançamentos guardam o CNPJ, não a unidade. Por CNPJ funciona.
+- **DRE e balancete por unidade (filial):** desde a 108 com filtro de unidade, mas só os lançamentos gerados de origens com unidade (faturas, cobranças, caixa, baixa e — desde a 113 — depreciação de carros com unidade). Provisões, encerramento e lançamentos manuais continuam sem unidade.
 - **Retenções de serviços tomados** (Fiscal) não geram lançamento contábil automático: saem no lote (CSV) para o escritório.
 - **Folha para provisões:** informada na geração; não vem do RH.
 - **Apuração de impostos** (IRPJ/CSLL, PIS/COFINS etc.) não é lançada automaticamente: lançamento manual (o Fiscal só estima).
