@@ -47,6 +47,7 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | Migração de dados M25 — importador genérico | 118 | concluída e integrada (19/12): lotes XLSX/CSV com mapeamento salvo, simulação obrigatória por linha, importar/desfazer lote, histórico de contratos/faturas antigos, continuação da numeração, conferência lado a lado |
 | Comercial + Financeiro + Portais (rodada 4) | 119 | concluída e integrada (19/12): pagamento online lançado como recebido, pesquisa de satisfação por canal, repasse estimado e documentos do proprietário, royalties do mês |
 | Teste ponta a ponta (homologação interna) | 120 | em execução: locação completa, faturamento→financeiro→contábil, frota/estoque/jurídico, pessoas/governança, segurança transversal |
+| Últimas sobras internas (rodada 5) | 121 | em execução: temporada no atraso, conta do gateway no Caixa, reservas futuras na migração, página de ajuda por módulo |
 
 ## Publicações
 
@@ -66,3 +67,4 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | 19/12/2026 00h34 | 126f22e | visual: logomarca de fundo também na lista de conversas (tela principal do celular) |
 | 19/12/2026 ~00h45 | 4299a1e | Financeiro + Pagamentos + Marketing r3 114 |
 | 19/12/2026 00h53 | 40c513f | sobras operacionais 115, SECURITY r3 116 (cofre + 3 correções) |
+| 19/12/2026 01h02 | cc2e781 | migração M25 118 (importador), Comercial/Financeiro/Portais r4 119 (site: portal.js?v=20261219c — dono roda o comando "arquivos") |
