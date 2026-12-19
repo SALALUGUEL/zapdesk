@@ -120,6 +120,13 @@ A contrapartida da movimentação de caixa depende do que ela é:
 - **Rascunho descartado** continua ligado à origem, que não volta a ser gerada. Para gerar de novo, volte o rascunho para rascunho e edite.
 - **Recibos** (M06) não geram lançamento. O dinheiro já entra pela fatura, pela baixa ou pelo caixa, e contar o recibo também duplicaria o valor.
 
+**Acordos de cobrança (renegociação, `src/cobranca.js`)** — migração `097`:
+- Ao aprovar um acordo, a Cobrança cancela as cobranças originais e cria as parcelas novas no Financeiro (origem `acordo`/`acordo_saldo`). Antes isso contava a receita **duas vezes** (a original já lançada + as parcelas) e marcava a original cancelada como divergência. Agora:
+  - As **parcelas e o saldo do acordo não geram receita de novo** (ficam fora da geração e do de-para por origem).
+  - A **cobrança original cancelada por renegociação não aparece como divergência** (o valor continua em Clientes e passa a ser recebido pelas parcelas).
+  - Gera-se **um rascunho por acordo aprovado** (data da aprovação) só com a **diferença** entre o total do acordo e o valor original: acordo maior → D Clientes / C **Encargos de acordos** (`acordo_encargos`, sugerido 3.3.01 Receitas financeiras); acordo menor → D **Descontos em acordos** (`acordo_descontos`, sugerido 3.2.02) / C Clientes. CNPJ: o da fatura, quando todas as cobranças do acordo vêm da mesma; senão, o CNPJ padrão.
+  - Acordo **cancelado** depois de gerado aparece em Divergências (estornar ou descartar). Acordo quebrado continua valendo (as parcelas pagas foram pagas).
+
 ### De-para
 
 Cada linha liga uma origem a uma conta analítica. Sem regra, o item fica pendente.
@@ -159,8 +166,19 @@ O quadro mostra os últimos 12 meses com: carros depreciados, provisões geradas
   - Quota do mês = (compra − residual) ÷ vida útil; a última parcela ajusta o arredondamento; fora da vida útil é zero.
   - Um rascunho **por CNPJ e mês** (D despesa / C depreciação acumulada). O CNPJ do carro é o da unidade dele; sem unidade, o CNPJ padrão.
   - **Idempotente por carro e mês** (`acc_vehicle_depr`). Rascunho descartado ou lançamento estornado libera a geração de novo.
-  - Pendentes (não geram): carro sem valor/data de compra; carro **vendido** (a Frota não guarda a data da venda — confira com o contador e lance à mão se for o caso); mês fechado.
+  - **Taxa anual (%)** como alternativa à vida útil: 20% ao ano = 60 meses (100 ÷ taxa × 12, precisa dar um número inteiro de meses; senão `TAXA_MESES`). A taxa é **informada pela empresa** (não há tabela embutida); confira com o contador (P-18).
+  - **Carro vendido** (migração `087_frota_venda`, Frota › carro › Venda/baixa): a depreciação **para na data da venda** — o mês da venda leva a quota proporcional aos dias (dia da venda ÷ dias do mês, arredondado) e os meses seguintes são zero. Carro marcado como vendido **sem a data da venda** fica pendente, com o caminho para registrar.
+  - Pendentes (não geram): carro sem valor/data de compra; carro vendido sem data da venda; mês fechado.
   - Só gera o mês escolhido: meses anteriores (saldo de depreciação acumulada antes de começar a usar o sistema) são gerados mês a mês ou lançados à mão com o contador.
+
+**Baixa do carro vendido (ganho ou perda de capital)** — migração `097`
+
+- Nos ajustes: **conta do imobilizado (veículos)** (patrimonial) e o **modo da baixa**:
+  - **Custo do bem vendido** (`custo`): D depreciação acumulada + D **custo do bem vendido** (valor contábil) / C imobilizado; e D **conta a receber/caixa da venda** / C **receita de venda de ativo** (valor da venda).
+  - **Ganho ou perda** (`ganho_perda`): D depreciação acumulada + D conta da venda / C imobilizado, e a diferença em C **ganho** ou D **perda de capital**.
+- Botões **"Baixas do mês (prévia)"** → **"Gerar os rascunhos"**: um rascunho **por carro** vendido no mês (data da venda), com custo, depreciação acumulada até a venda, valor contábil, venda e resultado. Usa `sale_date`/`sale_cents` da Frota.
+- **Idempotente por carro** (`acc_vehicle_disposals`). Avisos: depreciação lançada diferente da calculada até a venda (gere os meses que faltam antes), carro sem valor da venda. Venda corrigida ou desfeita na Frota depois de gerada → Divergências (estornar/descartar e gerar de novo). Mês fechado → pendente.
+- As contas e o modo são escolhas da empresa com o contador (P-18); nada vem pré-preenchido.
 
 **Provisões do mês (modelos configuráveis)**
 
@@ -215,6 +233,18 @@ data;lancamento;cnpj;empresa;conta_codigo;conta_nome;conta_referencial;debito;cr
 
 > **Layouts específicos** (Domínio, Alterdata, Questor, Fortes etc.) e o **plano de contas oficial** dependem do contador: pendência **P-18**. Quando o layout for confirmado, ele entra como mais um formato de exportação.
 
+### 📦 Lote mensal ao escritório (migração `097_contabil_lotes`, `src/contabil-lotes.js`)
+
+Na aba 🔒 Fechamento, para o CNPJ e o mês escolhidos (os arquivos soltos acima continuam em "Arquivos avulsos"):
+
+- **Escritório contábil** (nome, contato, e-mail, observação) fica salvo nos ajustes. Nada é enviado pelo sistema: o lote é baixado e entregue pelo canal de costume.
+- **Conferência antes de gerar** (`GET /api/contabil/lotes/conferir`): rascunhos no período, origens ainda não geradas, pendências, divergências e se o mês está fechado. Com algo em aberto o lote sai marcado como **provisório** (dito no LEIA-ME).
+- **Gerar o lote**: um `.zip` com `lancamentos.csv` e `.xlsx` (layout genérico acima), `plano_de_contas.csv`, `balancete.csv`, `dre.csv`, `retencoes_servicos_tomados.csv` (quando há notas no Fiscal) e `LEIA-ME.txt` (período, CNPJ, totais, situação e o SHA-256 de cada arquivo). Fica guardado com versão, totais e hashes.
+  - Gerar de novo **sem mudança** devolve o mesmo lote. Com mudança cria a **versão seguinte** e marca a anterior como **substituída**; se a anterior já foi **enviada**, pede o **motivo** (`MOTIVO_NOVA_VERSAO`). Mês futuro é recusado.
+- **Marcar como enviado** (canal: e-mail, portal, WhatsApp, Drive, pessoalmente, outro; observação), com quem e quando. Lote substituído não pode ser marcado.
+- Permissões: ver/baixar com qualquer permissão da Contabilidade; gerar e marcar enviado com `contabil.lancar` ou `contabil.fechar`. O Lion não gera nem envia. Tudo na auditoria (`contabil.lote_*`).
+- O layout do **Agilize** (ou de outro sistema do escritório) não foi informado: o lote usa o layout genérico. Pendência **P-18**.
+
 ## Tabelas (migração `052_contabilidade`)
 
 | Tabela | Conteúdo |
@@ -237,18 +267,31 @@ Migração `068_contabilidade_provisoes_encerramento` (só adiciona):
 
 Origens novas em `acc_entries.origin`: `provisao`, `depreciacao` (veículos) e `encerramento`.
 
+Migrações `097_contabil_baixa_veiculos` e `097_contabil_lotes` (só adicionam):
+
+| Tabela | Conteúdo |
+|---|---|
+| `acc_vehicle_disposals` | Baixa gerada por carro vendido → rascunho (data e valor da venda, custo, depreciação acumulada, valor contábil, resultado, modo) |
+| `acc_export_batches` | Lotes mensais ao escritório (CNPJ, período, versão, situação gerado/enviado/substituído, provisório, conferência, arquivos e SHA-256, zip, envio e substituição) |
+
+Origem nova em `acc_entries.origin`: `baixa_veiculo`. Ajustes novos em `acc_settings`: `veic_asset_account_id`, `veic_baixa_modo`, `veic_cost_sold_account_id`, `veic_sale_account_id`, `veic_gain_account_id`, `veic_loss_account_id`, `escritorio_contabil`. Chaves novas no de-para: `acordo_encargos`, `acordo_descontos`.
+
 ## API (`/api/contabil`, login obrigatório)
 
 `GET /meta`, `GET /resumo`, `GET|POST /contas`, `PUT /contas/:id`, `POST /contas/sugerido`, `POST /contas/importar` (`{csv, dry}`), `GET /contas/exportar.csv`, `GET|POST /lancamentos`, `GET|PUT /lancamentos/:id`, `POST /lancamentos/:id/lancar|descartar|restaurar|estornar`, `POST /lancamentos/lancar-lote` (`{ids}`), `GET|PUT /de-para`, `POST /gerar` (`{from, to, entity_id, dry}`), `GET /periodos`, `POST /periodos/fechar|reabrir`, `GET /balancete`, `GET /dre`, `GET /razao`, `GET /relatorios/{balancete|dre|razao}.{html|csv|xlsx}`, `GET /exportar/lancamentos.{csv|xlsx}`.
 
-Fechamento do mês: `GET /fechamento` (`?entity_id`), `PUT /fechamento/ajustes`, `GET|POST /fechamento/provisoes/modelos`, `PUT /fechamento/provisoes/modelos/:id`, `POST /fechamento/provisoes/gerar` (`{entity_id, period, bases: {id_do_modelo: valor_da_folha}, dry}`), `POST /fechamento/depreciacao-veiculos/gerar` (`{entity_id, period, dry}`), `POST /fechamento/encerramento/gerar` (`{entity_id, from, to, account_id, bloquear, dry}`), `POST /fechamento/encerramento/:id/bloquear`.
+Fechamento do mês: `GET /fechamento` (`?entity_id`), `PUT /fechamento/ajustes`, `GET|POST /fechamento/provisoes/modelos`, `PUT /fechamento/provisoes/modelos/:id`, `POST /fechamento/provisoes/gerar` (`{entity_id, period, bases: {id_do_modelo: valor_da_folha}, dry}`), `POST /fechamento/depreciacao-veiculos/gerar` (`{entity_id, period, dry}`), `POST /fechamento/encerramento/gerar` (`{entity_id, from, to, account_id, bloquear, dry}`), `POST /fechamento/encerramento/:id/bloquear`, `POST /fechamento/baixa-veiculos/gerar` (`{entity_id, period, dry}`).
+
+Lote mensal (`/api/contabil/lotes`): `GET /meta`, `PUT /escritorio`, `GET /conferir?entity_id&period`, `GET /` (lista), `POST /` (`{entity_id, period, motivo, forcar}`), `POST /:id/enviado` (`{channel, note}`), `GET /:id/arquivo.zip`.
 
 ## Limitações conhecidas (para confirmar com o contador)
 
 - **Data de reconhecimento** das cobranças e pagamentos do Financeiro: hoje é a data do registro, porque o Financeiro não guarda a competência. As faturas usam a data de emissão.
 - **Diferença entre o valor cobrado e o pago** (juros, desconto) não é lançada automaticamente: fica no saldo de Clientes ou de Fornecedores, e quem quiser acerta com um lançamento manual.
 - **Depreciação, provisões e encerramento do resultado** são gerados como rascunho (seção acima), mas os **números** (vida útil, residual, percentuais, dias, contas) são os informados pela empresa e precisam ser conferidos com o contador (P-18). Não há regra fiscal embutida.
-- **Veículos vendidos:** a Frota não guarda a data da venda, então a depreciação do carro vendido não é gerada (fica pendente) e a baixa do veículo (custo, depreciação acumulada, ganho/perda) é lançamento manual.
+- **Veículos vendidos:** depreciação até a venda e baixa (custo/ganho/perda) são geradas como rascunho; a depreciação de meses anteriores ao sistema precisa estar lançada (com o contador) para a baixa bater.
+- **DRE e balancete por unidade (filial):** ainda não — os lançamentos guardam o CNPJ, não a unidade. Por CNPJ funciona.
+- **Retenções de serviços tomados** (Fiscal) não geram lançamento contábil automático: saem no lote (CSV) para o escritório.
 - **Folha para provisões:** informada na geração; não vem do RH.
 - **Apuração de impostos** (IRPJ/CSLL, PIS/COFINS etc.) não é lançada automaticamente: lançamento manual (o Fiscal só estima).
 - **Consolidado do grupo** é uma soma simples, sem eliminar operações entre as empresas.

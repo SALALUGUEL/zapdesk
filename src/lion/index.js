@@ -72,6 +72,8 @@ import '../atendimento-avancado.js'; // 100 (atendimento: SLA e distribuição p
 import '../marketing-crescimento.js'; // 098 (marketing: consentimento, envios de campanha, indicação, NPS automático e calendário editorial)
 import '../governanca.js'; // 099 (SAL GOVERNANCE: fila única de decisões, SLA, reuniões e atas, plano de ação 5W2H, obrigações societárias e canal de ética)
 import '../rent/troca.js'; import '../rent/config.js'; // 102 (SAL RENT rodada 2: troca de categoria, opções, mapa pela Frota/unidade, unidade do pedido, aviso de restrição)
+import '../fiscal-retencoes.js'; // 097 (SAL TAX: retenções na fonte em notas de serviços tomados)
+import '../contabil-lotes.js'; // 097 (SAL ACCOUNTING: lote mensal ao escritório de contabilidade)
 import { sweepExpired } from './reservations.js';
 
 try {

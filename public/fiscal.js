@@ -3,6 +3,8 @@
 // tabelas tributárias versionadas ("vale a partir de"; referência só por clique, marcada "conferir com o contador"),
 // simulação da Reforma (IBS/CBS) e calendário de obrigações. Tudo é ESTIMATIVA para conferência com o contador:
 // nada é emitido nem transmitido (NFS-e bloqueada — P-11; sem DAS/DARF).
+// Frente SAL TAX (097): responsável e "cumprida" nas obrigações (aviso ao responsável) e a aba ✂️ Retenções
+// (regras cadastradas pela empresa, notas de serviços tomados, retido a recolher, CSV).
 // Botão "🧾 Fiscal" na barra lateral (só para quem tem permissão). Usa os utilitários globais de app.js:
 // $, $$, api, esc, toast, state. Documentação: docs/FISCAL.md
 (() => {
@@ -35,7 +37,7 @@
     if (!$('#fisDlg').open) $('#fisDlg').showModal();
     go(tab || (fx.meta.has_reference ? 'fisApur' : 'fisTab'));
   }
-  function go(tab) { pane(tab); ({ fisApur: renderApur, fisGuias: renderGuias, fisTab: renderTables, fisRef: renderReform, fisObr: renderObr })[tab]?.(); }
+  function go(tab) { pane(tab); ({ fisApur: renderApur, fisGuias: renderGuias, fisTab: renderTables, fisRef: renderReform, fisObr: renderObr, fisRet: renderRet })[tab]?.(); }
   const noRef = () => (fx.meta.has_reference ? '' : `<div class="pt-new"><b>Ainda não há tabelas tributárias.</b> Na aba 📚 Tabelas, carregue a <b>referência</b> (Simples Anexos I e III, Presumido, Real, IBS/CBS 2026 e obrigações — tudo marcado "conferir com o contador") ou cadastre as tabelas com o contador. <button type="button" class="btn small" data-fis-go="fisTab">📚 Abrir as tabelas</button></div>`);
 
   // ======================================================== APURAÇÃO
@@ -299,20 +301,32 @@
   // ======================================================== OBRIGAÇÕES
   async function renderObr() {
     el('fisObr').innerHTML = `${BANNER()}
-      <h3>📅 Próximos vencimentos (60 dias)</h3><div class="table-wrap"><table class="table com-table" id="fisCal"></table></div><p class="muted small-note" id="fisCalNote"></p>
+      <h3>📅 Próximos vencimentos (60 dias) e atrasadas</h3><div class="table-wrap"><table class="table com-table" id="fisCal"></table></div><p class="muted small-note" id="fisCalNote"></p>
+      <p class="muted small-note">O <b>responsável</b> de cada obrigação recebe um aviso no celular/navegador alguns dias antes do vencimento (padrão ${fx.meta.default_alert_days}) e quando atrasa — uma vez por competência. Marcar <b>✅ cumprida</b> (com o protocolo, se houver) tira a obrigação dos avisos; isso não transmite nada.</p>
+      <details id="fisDoneBox"><summary>✅ Cumpridas (histórico)</summary><div class="table-wrap"><table class="table com-table" id="fisDone"></table></div></details>
       <h3>⚙️ Obrigações por regime</h3>${can() ? '<p><button type="button" class="btn small" data-fis="nova-obr">➕ Nova obrigação</button></p>' : ''}<div id="fisOForm"></div>
       <div class="table-wrap"><table class="table com-table" id="fisObrList"></table></div>`;
     try {
       const [cal, { list }] = await Promise.all([api('/api/fiscal/calendario?days=60'), api('/api/fiscal/obrigacoes?all=1')]);
       fx.obrs = list;
       $('#fisCalNote').textContent = cal.aviso;
-      $('#fisCal').innerHTML = cal.list.length ? `<tr><th>Vencimento</th><th>Obrigação</th><th>CNPJ</th><th>Competência</th><th>Situação</th></tr>${cal.list.map((c) => `<tr><td>${c.due ? brDate(c.due) : '—'}</td><td>${esc(c.name)}</td><td><small>${esc(c.entity_name)}</small></td><td>${esc(c.competence || '—')}</td>
-        <td>${tag(c.status_label, c.status === 'vencendo' ? 'fr-al-soon' : c.status === 'guia_registrada' ? 'fr-al-info' : '')}</td></tr>`).join('')}`
+      fx.cal = cal.list;
+      const canDone = (c) => c.kind === 'obrigacao' && c.competence && ['vencendo', 'futura', 'atrasada', 'guia_registrada'].includes(c.status) && (can() || c.responsible_user_id === fx.meta.me);
+      $('#fisCal').innerHTML = cal.list.length ? `<tr><th>Vencimento</th><th>Obrigação</th><th>CNPJ</th><th>Competência</th><th>Responsável</th><th>Situação</th><th></th></tr>${cal.list.map((c, i) => `<tr><td>${c.due ? brDate(c.due) : '—'}</td><td>${esc(c.name)}${c.kind === 'retencao' ? ' <small class="muted">(retenção)</small>' : ''}</td><td><small>${esc(c.entity_name)}</small></td><td>${esc(c.competence || '—')}</td>
+        <td><small>${esc(c.responsible_name || '—')}</small></td>
+        <td>${tag(c.status_label, c.status === 'atrasada' ? 'fr-al-late' : c.status === 'vencendo' ? 'fr-al-soon' : ['guia_registrada', 'cumprida'].includes(c.status) ? 'fr-al-info' : '')}${c.protocol ? `<br><small>protocolo ${esc(c.protocol)}</small>` : ''}</td>
+        <td>${canDone(c) ? `<button type="button" class="btn small" data-fis-cumprir="${i}">✅ Cumprida</button>` : ''}</td></tr>`).join('')}`
         : '<tr><td class="muted">Nada no período (cadastre as obrigações e o regime de cada CNPJ).</td></tr>';
-      const n = cal.list.filter((c) => c.status === 'vencendo').length; const b = $('#fisDueCount'); b.textContent = n; b.classList.toggle('hidden', !n);
-      $('#fisObrList').innerHTML = list.length ? `<tr><th>Regime</th><th>Obrigação</th><th>Tributo</th><th>Periodicidade</th><th>Vencimento</th><th>Fonte / observação</th><th></th></tr>${list.map((o) => `<tr${o.active ? '' : ' class="muted"'}>
+      api('/api/fiscal/obrigacoes/cumpridas').then(({ list: dl }) => {
+        $('#fisDone').innerHTML = dl.length ? `<tr><th>Obrigação</th><th>CNPJ</th><th>Competência</th><th>Cumprida</th><th>Protocolo</th><th></th></tr>${dl.map((d) => `<tr${d.undone_at ? ' class="muted"' : ''}><td>${esc(d.name)}</td><td><small>${esc(d.entity_name)}</small></td><td>${esc(d.competence)}</td>
+          <td><small>${brDate(d.done_date)} · ${esc(d.done_by_name || '')}</small></td><td><small>${esc(d.protocol || '')}${d.note ? `<br>${esc(d.note)}` : ''}</small></td>
+          <td>${d.undone_at ? `<small>Desfeito por ${esc(d.undone_by_name || '')}: ${esc(d.undo_reason || '')}</small>` : can() ? `<button type="button" class="btn small" data-fis-desfazer="${d.id}">Desfazer</button>` : ''}</td></tr>`).join('')}` : '<tr><td class="muted">Nada marcado como cumprido ainda.</td></tr>';
+      }).catch(() => {});
+      const n = cal.list.filter((c) => ['vencendo', 'atrasada'].includes(c.status)).length; const b = $('#fisDueCount'); b.textContent = n; b.classList.toggle('hidden', !n);
+      $('#fisObrList').innerHTML = list.length ? `<tr><th>Regime</th><th>Obrigação</th><th>Tributo</th><th>Periodicidade</th><th>Vencimento</th><th>Responsável</th><th>Fonte / observação</th><th></th></tr>${list.map((o) => `<tr${o.active ? '' : ' class="muted"'}>
         <td>${esc(o.regime_label)}</td><td>${esc(o.name)}</td><td>${esc(o.tributo_label || '—')}</td><td>${esc(o.periodicity_label)}</td>
         <td>${o.last_business_day ? 'último dia útil' : o.due_day ? `dia ${o.due_day}` : '⚠️ a definir'}${o.periodicity === 'anual' ? (o.annual_month ? ` de ${String(o.annual_month).padStart(2, '0')} do ano seguinte` : '') : ` · ${o.month_offset} mês(es) depois`}${o.business_rule !== 'nenhuma' ? `<br><small>${esc(o.business_rule_label)}</small>` : ''}</td>
+        <td><small>${o.responsible_name ? `${esc(o.responsible_name)}<br>aviso ${o.alert_days_eff} dia(s) antes` : '—'}</small></td>
         <td><small>${esc(o.source || '')}${o.note ? `<br>${esc(o.note)}` : ''}</small></td><td>${can() ? `<button type="button" class="btn small" data-fis-obr="${o.id}">✏️</button>` : ''}</td></tr>`).join('')}`
         : '<tr><td class="muted">Nenhuma obrigação cadastrada (carregue a referência na aba 📚 Tabelas ou cadastre).</td></tr>';
     } catch (err) { $('#fisCal').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
@@ -329,9 +343,152 @@
       <label>Meses depois do período <input name="month_offset" type="number" min="0" max="12" value="${o?.month_offset ?? 1}" /></label>
       <label>Anual: mês do vencimento <input name="annual_month" type="number" min="1" max="12" value="${o?.annual_month ?? ''}" /></label>
       <label>Dia não útil <select name="business_rule">${opt(m.business_rules, o?.business_rule || 'nenhuma')}</select></label>
-      <label>Ativa <select name="active"><option value="1">Sim</option><option value="0"${o && !o.active ? ' selected' : ''}>Não</option></select></label></div>
+      <label>Ativa <select name="active"><option value="1">Sim</option><option value="0"${o && !o.active ? ' selected' : ''}>Não</option></select></label>
+      <label>Responsável <select name="responsible_user_id"><option value="">— ninguém —</option>${m.users.map((u) => `<option value="${u.id}"${o?.responsible_user_id === u.id ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}</select></label>
+      <label>Avisar quantos dias antes <input name="alert_days" type="number" min="0" max="60" value="${o?.alert_days ?? ''}" placeholder="${m.default_alert_days}" /></label></div>
       <div class="rep-filters"><label style="flex:1">Fonte <input name="source" value="${esc(o?.source || '')}" maxlength="500" /></label><label style="flex:1">Observação <input name="note" value="${esc(o?.note || '')}" maxlength="500" /></label></div>
       <p class="row"><button class="btn primary">💾 Salvar</button> <button type="button" class="btn" data-fis="fecha-obr">Cancelar</button></p></form>`;
+  }
+
+  // ======================================================== RETENÇÕES (serviços tomados)
+  const rx = { meta: null, rules: [], preview: null };
+  async function renderRet() {
+    try { rx.meta = await api('/api/fiscal/retencoes/meta'); } catch (err) { el('fisRet').innerHTML = `<p>${esc(err.message)}</p>`; return; }
+    const m = fx.meta; const M = can();
+    el('fisRet').innerHTML = `<div class="pt-new"><b>✂️ Retenções na fonte em notas de serviços tomados.</b> ${esc(rx.meta.aviso)} Nenhuma alíquota vem pronta: cadastre as regras com o contador.</div>
+      <h3>💰 Retido a recolher</h3>
+      <div class="rep-filters"><label>Empresa (CNPJ) <select id="fisRE">${ents('', 'Todas')}</select></label></div>
+      <div class="table-wrap"><table class="table com-table" id="fisRPay"></table></div>
+      <p class="muted small-note">Recolhido = guias registradas na aba 💳 Guias pagas com o tributo "… retido (serviços tomados)" e a mesma competência.</p>
+      <h3>🧾 Notas de serviços tomados</h3>
+      ${M ? '<p><button type="button" class="btn small" data-ret="nova-nota">➕ Registrar nota</button></p>' : ''}<div id="fisRNForm"></div>
+      <div class="rep-filters"><label>Mês de emissão <input type="month" id="fisRM" value="${fx.meta.today.slice(0, 7)}" /></label><label>Procurar <input type="search" id="fisRQ" placeholder="prestador, número, CNPJ" /></label><span id="fisRCsv"></span></div>
+      <div class="table-wrap"><table class="table com-table" id="fisRNotes"></table></div>
+      <h3>⚙️ Regras de retenção (cadastradas pela empresa)</h3>
+      ${M ? '<p><button type="button" class="btn small" data-ret="nova-regra">➕ Nova regra</button></p>' : ''}<div id="fisRRForm"></div>
+      <div class="table-wrap"><table class="table com-table" id="fisRRules"></table></div>`;
+    $('#fisRE').onchange = () => { loadPayable(); loadNotes(); };
+    $('#fisRM').onchange = loadNotes;
+    let tmr; $('#fisRQ').oninput = () => { clearTimeout(tmr); tmr = setTimeout(loadNotes, 300); };
+    loadRules(); loadPayable(); loadNotes();
+    void m;
+  }
+  async function loadRules() {
+    try {
+      const { list } = await api('/api/fiscal/retencoes/regras?all=1'); rx.rules = list;
+      $('#fisRRules').innerHTML = list.length ? `<tr><th>Tributo</th><th>Regra</th><th>Alíquota</th><th>Mínimos</th><th>Competência / vencimento</th><th>Códigos de serviço</th><th>Responsável</th><th>Situação</th><th></th></tr>${list.map((r) => `<tr${r.active ? '' : ' class="muted"'}>
+        <td>${esc(r.tributo_label)}</td><td>${esc(r.name)}${r.legal_ref ? `<br><small class="muted">${esc(r.legal_ref)}</small>` : ''}</td><td>${r.rate_pct ? `${esc(r.rate_pct)}%` : '⚠️ informe'}</td>
+        <td><small>${r.min_base_cents != null ? `base ≥ ${brl(r.min_base_cents)}` : ''}${r.min_tax_cents != null ? `<br>dispensa < ${brl(r.min_tax_cents)}` : ''}</small></td>
+        <td><small>${esc(r.competence_basis_label || '⚠️ informe')}<br>${r.last_business_day ? 'último dia útil' : r.due_day ? `dia ${r.due_day}` : 'vencimento a definir'} · ${r.month_offset} mês(es) depois</small></td>
+        <td><small>${esc(r.service_codes || 'qualquer serviço')}</small></td><td><small>${esc(r.responsible_name || '—')}</small></td>
+        <td>${r.missing.length ? tag(`Incompleta: ${r.missing.join(', ')}`, 'fr-al-soon') : r.checked ? tag('Conferida', 'fr-al-info') : tag('A conferir com o contador', 'fr-al-soon')}</td>
+        <td>${can() ? `<button type="button" class="btn small" data-ret-regra="${r.id}">✏️</button>${!r.missing.length && !r.checked && r.active ? ` <button type="button" class="btn small" data-ret-conf="${r.id}">✅</button>` : ''}` : ''}</td></tr>`).join('')}`
+        : '<tr><td class="muted">Nenhuma regra cadastrada. Sem regra, nenhuma retenção é calculada.</td></tr>';
+    } catch (err) { $('#fisRRules').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
+  }
+  function ruleForm(r = null) {
+    const m = rx.meta;
+    el('fisRRForm').innerHTML = `<form class="pt-new" id="fisRuleForm" data-id="${r?.id || ''}" novalidate><div class="rep-filters">
+      <label>Tributo * <select name="tributo">${opt(m.tributos, r?.tributo || '', r ? null : '— escolha —')}</select></label>
+      <label style="flex:1">Nome * <input name="name" maxlength="120" value="${esc(r?.name || '')}" placeholder="ex.: IRRF — serviços profissionais" /></label>
+      <label>Alíquota (%) <input name="rate_pct" inputmode="decimal" style="width:80px" value="${esc(r?.rate_pct || '')}" placeholder="informe" /></label>
+      <label>Só retém se a base for ≥ <input name="min_base" inputmode="decimal" style="width:100px" value="${r?.min_base_cents != null ? reais(r.min_base_cents) : ''}" placeholder="opcional" /></label>
+      <label>Dispensa se o retido for < <input name="min_tax" inputmode="decimal" style="width:100px" value="${r?.min_tax_cents != null ? reais(r.min_tax_cents) : ''}" placeholder="opcional" /></label>
+      <label>Competência <select name="competence_basis">${opt(m.competence_bases, r?.competence_basis || '', '— informe —')}</select></label>
+      <label>Dia do vencimento <input name="due_day" type="number" min="1" max="31" value="${r?.due_day ?? ''}" placeholder="a definir" /></label>
+      <label>Último dia útil <select name="last_business_day"><option value="0">Não</option><option value="1"${r?.last_business_day ? ' selected' : ''}>Sim</option></select></label>
+      <label>Meses depois <input name="month_offset" type="number" min="0" max="12" value="${r?.month_offset ?? 1}" /></label>
+      <label>Dia não útil <select name="business_rule">${opt(m.business_rules, r?.business_rule || 'nenhuma')}</select></label>
+      <label style="flex:1">Códigos de serviço (vírgula; vazio = sugerir sempre) <input name="service_codes" value="${esc(r?.service_codes || '')}" placeholder="ex.: 17.19, 7.10" /></label>
+      <label style="flex:1">Referência legal (informada pelo contador) <input name="legal_ref" maxlength="300" value="${esc(r?.legal_ref || '')}" /></label>
+      <label>Responsável <select name="responsible_user_id"><option value="">— ninguém —</option>${fx.meta.users.map((u) => `<option value="${u.id}"${r?.responsible_user_id === u.id ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}</select></label>
+      <label>Avisar dias antes <input name="alert_days" type="number" min="0" max="60" value="${r?.alert_days ?? ''}" placeholder="${fx.meta.default_alert_days}" /></label>
+      ${r ? `<label>Ativa <select name="active"><option value="1">Sim</option><option value="0"${r.active ? '' : ' selected'}>Não</option></select></label>` : ''}
+      </div><p class="row"><button class="btn primary">💾 Salvar</button> <button type="button" class="btn" data-ret="fecha-regra">Cancelar</button></p>
+      <p class="muted small-note">Alíquota, mínimos e prazo: o contador informa. Mudar alíquota, base, competência ou prazo desmarca o "conferida".</p></form>`;
+  }
+  async function loadPayable() {
+    try {
+      const { list } = await api(`/api/fiscal/retencoes/a-recolher?${qs({ entity_id: $('#fisRE').value })}`);
+      const cls = { vencida: 'fr-al-late', a_recolher: 'fr-al-soon', parcial: 'fr-al-soon', recolhida: 'fr-al-info', aguardando: '' };
+      $('#fisRPay').innerHTML = list.length ? `<tr><th>CNPJ</th><th>Tributo</th><th>Competência</th><th>Vencimento</th><th>Notas</th><th>Retido</th><th>Recolhido</th><th>Falta</th><th>Situação</th></tr>${list.map((r) => `<tr>
+        <td><small>${esc(r.entity_name)}</small></td><td>${esc(r.tributo_label)}</td><td>${esc(r.competence || '—')}</td><td>${r.due_date ? brDate(r.due_date) : '—'}</td><td>${r.notas}</td>
+        <td>${brl(r.retido_cents)}</td><td>${brl(r.pago_cents)}</td><td>${brl(r.falta_cents)}</td><td>${tag(r.status_label, cls[r.status])}</td></tr>`).join('')}` : '<tr><td class="muted">Nada retido.</td></tr>';
+    } catch (err) { $('#fisRPay').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
+  }
+  async function loadNotes() {
+    const p = { entity_id: $('#fisRE').value, period: $('#fisRM').value, q: $('#fisRQ').value };
+    $('#fisRCsv').innerHTML = `<a class="btn small" href="/api/fiscal/retencoes/notas/exportar.csv?${qs(p)}">⬇️ CSV para o escritório</a>`;
+    try {
+      const { list } = await api(`/api/fiscal/retencoes/notas?${qs(p)}`);
+      $('#fisRNotes').innerHTML = list.length ? `<tr><th>Emissão</th><th>Nota</th><th>Prestador</th><th>Tomador</th><th>Bruto</th><th>Retenções</th><th>Líquido</th><th>Pagamento</th><th>Situação</th><th></th></tr>${list.map((n) => `<tr${n.status === 'cancelada' ? ' class="muted"' : ''}>
+        <td>${brDate(n.issue_date)}</td><td>${esc(n.number)}${n.series ? `/${esc(n.series)}` : ''}${n.service_code ? `<br><small>serv. ${esc(n.service_code)}</small>` : ''}</td><td>${esc(n.supplier_name)}<br><small>${esc(n.supplier_doc_fmt)}</small></td><td><small>${esc(n.entity_name)}</small></td>
+        <td>${brl(n.gross_cents)}</td><td><small>${n.withholdings.map((w) => `${esc(w.tributo_label)} ${w.status === 'retido' ? brl(w.amount_cents) : esc(w.status_label)}${w.manual ? ' ✍️' : ''}${w.competence ? ` · comp. ${esc(w.competence)}` : w.status === 'retido' ? ' · aguarda pagamento' : ''}`).join('<br>') || '—'}</small></td>
+        <td>${brl(n.net_cents)}</td><td>${n.paid_date ? brDate(n.paid_date) : '—'}</td><td>${esc(n.status_label)}${n.cancel_reason ? `<br><small>${esc(n.cancel_reason)}</small>` : ''}</td>
+        <td>${can() && n.status === 'registrada' ? `<button type="button" class="btn small" data-ret-pago="${n.id}">📅 Pagamento</button> <button type="button" class="btn small" data-ret-cancelar="${n.id}">Cancelar</button>` : ''}</td></tr>`).join('')}` : '<tr><td class="muted">Nenhuma nota no filtro.</td></tr>';
+    } catch (err) { $('#fisRNotes').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
+  }
+  function noteForm() {
+    el('fisRNForm').innerHTML = `<form class="pt-new" id="fisNoteForm" novalidate><div class="rep-filters">
+      <label>Tomador (CNPJ do grupo) <select name="entity_id">${ents(fx.meta.entities[0]?.id)}</select></label>
+      <label>CPF/CNPJ do prestador * <input name="supplier_doc" inputmode="numeric" maxlength="18" /></label>
+      <label style="flex:1">Prestador * <input name="supplier_name" maxlength="160" /></label>
+      <label>Nº da nota * <input name="number" maxlength="40" style="width:100px" /></label>
+      <label>Série <input name="series" maxlength="10" style="width:60px" /></label>
+      <label>Emissão * <input type="date" name="issue_date" value="${fx.meta.today}" /></label>
+      <label>Pagamento <input type="date" name="paid_date" /></label>
+      <label>Código do serviço <input name="service_code" maxlength="20" style="width:90px" placeholder="ex.: 17.19" /></label>
+      <label>Município <input name="city" maxlength="80" /></label>
+      <label>Valor bruto * <input name="gross" inputmode="decimal" style="width:110px" placeholder="R$ 0,00" /></label>
+      <label>Deduções da base <input name="base_deduction" inputmode="decimal" style="width:110px" placeholder="opcional" /></label>
+      <label style="flex:1">Descrição <input name="description" maxlength="300" /></label>
+      </div><p class="row"><button type="button" class="btn" data-ret="previa">🔎 Calcular retenções</button> <button type="button" class="btn" data-ret="fecha-nota">Cancelar</button></p>
+      <div id="fisNotePrev"></div></form>`;
+  }
+  const noteBody = () => Object.fromEntries(new FormData($('#fisNoteForm')));
+  async function notePreview(ruleIds) {
+    try {
+      const body = { ...noteBody(), ...(ruleIds ? { rule_ids: ruleIds } : {}) };
+      const r = await api('/api/fiscal/retencoes/notas/previa', { method: 'POST', body });
+      rx.preview = r;
+      const sugg = r.suggested;
+      el('fisNotePrev').innerHTML = `<h4>Retenções</h4>
+        ${sugg.length ? `<p>${sugg.map((s2) => `<label style="margin-right:12px"><input type="checkbox" data-ret-rule="${s2.id}"${r.chosen.includes(s2.id) ? ' checked' : ''}${s2.missing.length ? ' disabled' : ''} /> ${esc(s2.tributo_label)} — ${esc(s2.name)}${s2.missing.length ? ` <small>(incompleta: ${esc(s2.missing.join(', '))})</small>` : ''}</label>`).join('')}</p>` : '<p class="muted">Nenhuma regra se aplica a este serviço (ou não há regras cadastradas).</p>'}
+        ${r.withholdings.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Tributo</th><th>Base</th><th>Alíquota</th><th>Calculado</th><th>Valor (ajuste)</th><th>Competência / vencimento</th></tr>${r.withholdings.map((w) => `<tr>
+          <td>${esc(w.tributo_label)}</td><td>${brl(w.base_cents)}</td><td>${esc(w.rate_pct)}%</td><td>${w.status === 'retido' ? brl(w.calc_cents) : esc(w.status_label)}</td>
+          <td><input data-ret-ovr="${w.rule_id}" inputmode="decimal" style="width:90px" placeholder="${reais(w.calc_cents)}" /> <input data-ret-ovr-why="${w.rule_id}" placeholder="justificativa se mudar" style="width:180px" /></td>
+          <td><small>${w.competence ? `${esc(w.competence)} · vence ${w.due_date ? brDate(w.due_date) : 'a definir'}` : 'aguarda a data do pagamento'}</small></td></tr>`).join('')}</table></div>` : ''}
+        <p><b>Retido: ${brl(r.withheld_cents)} · Líquido a pagar ao prestador: ${brl(r.net_cents)}</b></p>
+        <p class="row"><button class="btn primary">💾 Registrar a nota</button></p>
+        <p class="muted small-note">${esc(r.aviso)}</p>`;
+    } catch (err) { alert(err.message); }
+  }
+  const chosenRules = () => $$('[data-ret-rule]:checked').map((c) => Number(c.dataset.retRule));
+  async function retClick(t) {
+    const r = t.closest('[data-ret-regra]'); if (r) { ruleForm(rx.rules.find((x) => x.id === Number(r.dataset.retRegra))); return true; }
+    const cf = t.closest('[data-ret-conf]'); if (cf) { if (confirm('Marcar a regra como CONFERIDA com o contador?')) await act(() => api(`/api/fiscal/retencoes/regras/${cf.dataset.retConf}/conferir`, { method: 'POST', body: {} }), 'Regra conferida', loadRules); return true; }
+    const pg = t.closest('[data-ret-pago]'); if (pg) { const d = prompt('Data do pagamento ao prestador (AAAA-MM-DD; vazio limpa):', fx.meta.today); if (d === null) return true; await act(() => api(`/api/fiscal/retencoes/notas/${pg.dataset.retPago}/pagamento`, { method: 'POST', body: { paid_date: d } }), 'Pagamento informado', () => { loadNotes(); loadPayable(); }); return true; }
+    const cc = t.closest('[data-ret-cancelar]'); if (cc) { const reason = prompt('Cancelar a nota (fica guardada)? Motivo:'); if (!reason) return true; await act(() => api(`/api/fiscal/retencoes/notas/${cc.dataset.retCancelar}/cancelar`, { method: 'POST', body: { reason } }), 'Nota cancelada', () => { loadNotes(); loadPayable(); }); return true; }
+    const rr = t.closest('[data-ret-rule]'); if (rr) { await notePreview(chosenRules()); return true; }
+    const b = t.closest('[data-ret]'); if (!b) return false;
+    const a = b.dataset.ret;
+    if (a === 'nova-regra') ruleForm();
+    if (a === 'fecha-regra') el('fisRRForm').innerHTML = '';
+    if (a === 'nova-nota') noteForm();
+    if (a === 'fecha-nota') el('fisRNForm').innerHTML = '';
+    if (a === 'previa') await notePreview(null);
+    return true;
+  }
+  function retSubmit(f) {
+    if (f.id === 'fisRuleForm') { const body = Object.fromEntries(new FormData(f)); if (f.dataset.id) body.id = f.dataset.id; return act(() => api('/api/fiscal/retencoes/regras', { method: 'POST', body }), 'Regra salva', () => { el('fisRRForm').innerHTML = ''; loadRules(); }); }
+    if (f.id === 'fisNoteForm') {
+      if (!rx.preview) return notePreview(null);
+      const overrides = {};
+      for (const i of $$('[data-ret-ovr]')) if (i.value) overrides[i.dataset.retOvr] = { amount: i.value, reason: $(`[data-ret-ovr-why="${i.dataset.retOvr}"]`)?.value || '' };
+      const body = { ...noteBody(), rule_ids: $$('[data-ret-rule]').length ? chosenRules() : [], overrides };
+      return act(() => api('/api/fiscal/retencoes/notas', { method: 'POST', body }), 'Nota registrada', () => { el('fisRNForm').innerHTML = ''; rx.preview = null; loadNotes(); loadPayable(); });
+    }
+    return null;
   }
 
   // ======================================================== EVENTOS
@@ -349,6 +506,14 @@
     const et = t.closest('[data-fis-editab]'); if (et) { const tb = fx.tables.find((x) => x.id === Number(et.dataset.fisEditab)); return tableForm(tb.kind, tb); }
     const ct = t.closest('[data-fis-conftab]'); if (ct) { if (!confirm('Marcar esta versão como CONFERIDA com o contador?')) return; return act(() => api(`/api/fiscal/tabelas/${ct.dataset.fisConftab}/conferir`, { method: 'POST', body: {} }), 'Tabela conferida', loadTables); }
     const ob = t.closest('[data-fis-obr]'); if (ob) return obrForm(fx.obrs.find((x) => x.id === Number(ob.dataset.fisObr)));
+    const cu = t.closest('[data-fis-cumprir]'); if (cu) {
+      const c = fx.cal[Number(cu.dataset.fisCumprir)];
+      const done_date = prompt(`Marcar "${c.name}" (${c.competence}) como CUMPRIDA para ${c.entity_name}? Isto não transmite nada.\n\nData em que foi cumprida (AAAA-MM-DD):`, fx.meta.today); if (!done_date) return;
+      const protocol = prompt('Protocolo / número do recibo (opcional):', '') ?? '';
+      return act(() => api('/api/fiscal/obrigacoes/cumprir', { method: 'POST', body: { obligation_id: c.obligation_id, entity_id: c.entity_id, competence: c.competence, done_date, protocol } }), 'Obrigação cumprida', renderObr);
+    }
+    const df = t.closest('[data-fis-desfazer]'); if (df) { const reason = prompt('Desfazer o "cumprida" (fica guardado)? Motivo:'); if (!reason) return; return act(() => api(`/api/fiscal/obrigacoes/cumpridas/${df.dataset.fisDesfazer}/desfazer`, { method: 'POST', body: { reason } }), 'Desfeito', renderObr); }
+    if (await retClick(t)) return;
     const b = t.closest('[data-fis]'); if (!b) return;
     const a = b.dataset.fis;
     if (a === 'calcular') return calc();
@@ -376,6 +541,7 @@
     if (f.id === 'fisCfgForm') return act(() => api(`/api/fiscal/empresas/${f.dataset.id}/config`, { method: 'PUT', body: Object.fromEntries(new FormData(f)) }), 'Configuração salva', loadCfg);
     if (f.id === 'fisHistForm') return act(() => api('/api/fiscal/receita-historica', { method: 'POST', body: { ...Object.fromEntries(new FormData(f)), entity_id: f.dataset.id } }), 'Receita informada', loadCfg);
     if (f.id === 'fisObrForm') { const body = Object.fromEntries(new FormData(f)); if (f.dataset.id) body.id = f.dataset.id; return act(() => api('/api/fiscal/obrigacoes', { method: 'POST', body }), 'Obrigação salva', renderObr); }
+    return retSubmit(f);
   });
 
   async function refreshBadge() {
@@ -383,7 +549,7 @@
       if (!state.me) return;
       const s = await api('/api/fiscal/resumo');
       $('#btnFis').classList.remove('hidden');
-      const n = s.a_conferir + s.obrigacoes_vencendo;
+      const n = s.a_conferir + s.obrigacoes_vencendo + (s.obrigacoes_atrasadas || 0) + (s.retencoes_vencidas || 0);
       const c = $('#fisBadge'); c.textContent = n; c.classList.toggle('hidden', !n);
     } catch { $('#btnFis').classList.add('hidden'); } // sem permissão: esconde o botão
   }
