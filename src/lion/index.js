@@ -87,7 +87,7 @@ import '../marketing-beneficios.js'; import '../governanca-avisos.js'; // 109 (M
 import '../estoque-avancado.js'; import '../contabil-retencoes.js'; // 110 (SAL STOCK rodada 2: ABC, lote/validade/série, custo por local; SAL ACCOUNTING: rascunho das retenções)
 import '../atendimento-canais.js'; import '../juridico-notificacao-wa.js'; import '../rh-mudanca-funcao.js'; // 112 (atendimento: horário/mensagem fora do horário por canal e etiquetas por equipe; jurídico: notificação por WhatsApp com PDF; RH: troca de cargo com data e ASO de mudança de função)
 import '../fin-rotinas.js'; // 114 (Financeiro: baixa parcial com saldo em aberto e lançamentos recorrentes; benefício na cobrança avulsa em marketing-beneficios.js)
-import '../fin-reserva-online.js'; import '../atendimento-pesquisa-canal.js'; // 119 (Financeiro: pagamento online de reserva lançado como recebido, estorno revertendo; Atendimento: pesquisa de satisfação por canal)
+import '../fin-reserva-online.js'; import '../atendimento-pesquisa-canal.js'; import '../portal/proprietario-repasse.js'; // 119 (Financeiro: pagamento online de reserva lançado como recebido, estorno revertendo; Atendimento: pesquisa de satisfação por canal; SAL OWNER: repasse "o que seria devido" e documentos)
 import { sweepExpired } from './reservations.js';
 
 try {

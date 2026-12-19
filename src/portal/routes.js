@@ -34,6 +34,7 @@ import * as acesso from './acesso.js';
 import * as dropbox from './dropbox.js';
 import * as portais from './portais.js';
 import * as cliente from './cliente.js';
+import * as repasse from './proprietario-repasse.js'; // 119: repasse "o que seria devido" e documentos do proprietário
 import * as fin from '../financeiro.js';
 import { minhasReservas } from '../lion/payments.js';
 import { allowedOrigins } from '../webchat.js';
@@ -267,6 +268,17 @@ export function mountPortal(app) {
     } catch (err) { sendError(res, err); }
   });
 
+  // 119: o que seria devido (estimativa, sem pagamento) e documentos liberados pela equipe
+  r.get('/api/me/proprietario/repasse', logged, send((req) => repasse.ownerRepasse(req.account, String(req.query.mes || ''))));
+  r.get('/api/me/proprietario/documentos', logged, send((req) => repasse.ownerDocs(req.account)));
+  r.get('/api/me/proprietario/documentos/:id', logged, (req, res) => {
+    try {
+      const f = repasse.ownerDocFile(req.account, req.params.id);
+      res.set({ 'Content-Type': f.mime, 'Content-Disposition': `attachment; filename="${encodeURIComponent(f.name)}"`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+      res.send(f.buffer);
+    } catch (err) { sendError(res, err); }
+  });
+
   // ---------------- SAL CLIENT: Minhas locações (092) — ./cliente.js, docs/PORTAIS.md
   //  GET  /portal/api/me/locacoes  ·  GET .../locacoes/:id/contrato (2ª via, HTML)
   //  POST .../locacoes/:id/prorrogacao { action, new_date, details }  ·  POST .../locacoes/:id/avaliar { score, comment }
@@ -356,6 +368,12 @@ export function portalRouter({ auth }) {
   });
   r.get('/proprietario/veiculos/:id', auth, wrap((req) => portais.staffVehicleOwner(cid(req), actor(req), req.params.id)));
   r.put('/proprietario/veiculos/:id', auth, wrap((req) => portais.staffSetVehicleOwner(cid(req), actor(req), req.params.id, req.body || {})));
+  // 119: regra da parceria por carro, documentos que o proprietário vê e relatório do que seria devido (sem gerar nada)
+  r.get('/proprietario/veiculos/:id/repasse', auth, wrap((req) => repasse.staffRule(cid(req), actor(req), req.params.id)));
+  r.put('/proprietario/veiculos/:id/repasse', auth, wrap((req) => repasse.staffSaveRule(cid(req), actor(req), req.params.id, req.body || {})));
+  r.get('/proprietario/veiculos/:id/documentos', auth, wrap((req) => repasse.staffDocs(cid(req), actor(req), req.params.id)));
+  r.put('/proprietario/documentos/:id', auth, wrap((req) => repasse.staffSetDocVisible(cid(req), actor(req), req.params.id, !!req.body?.visivel)));
+  r.get('/proprietario/repasse', auth, wrap((req) => repasse.staffRepasseReport(cid(req), actor(req), String(req.query.mes || ''))));
   r.post('/docs/test', auth, admin, wrap(() => accounts.testDocs()));
   // Pastas da empresa no Dropbox (conexão separada da do backup; só as pastas de clientes e fornecedores)
   r.post('/dbx/start', auth, admin, wrap((req) => ({ url: dropbox.companyStart(req.body?.app_key) })));
