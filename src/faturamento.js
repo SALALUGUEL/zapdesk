@@ -500,6 +500,10 @@ export function issueInvoice(cid, actor, b = {}) {
   const notes = longTxt(b.notes, 2000);
   const internal = longTxt([longTxt(b.internal_notes, 1800), benefit ? `Benefício lançado: ${benefit.label}` : null].filter(Boolean).join('\n'), 2000);
   const withFin = b.create_fin === undefined ? true : truthy(b.create_fin);
+  // 120 (teste ponta a ponta): faturar uma conta a receber que JÁ existe (ex.: a do fechamento da locação ou da
+  // prorrogação) liga a fatura a ela em vez de criar outra — senão o cliente era cobrado duas vezes e a receita
+  // entrava em dobro na Contabilidade. Mesma empresa, cliente (CPF/CNPJ), em aberto, mesmo valor e ainda sem fatura.
+  const linkFin = b.fin_entry_id ? existingReceivable(cid, b.fin_entry_id, doc, total) : null;
   // unidade (072): a escolhida; sem ela, a do carro da placa. Restrito: só as suas (com uma só, ela é usada).
   const unit = recordUnitFor(cid, actor, b.unit_id, { creating: true, inherit: plate ? unitOfPlate(cid, plate) : null, label: 'a fatura' });
   const t = now();
@@ -523,7 +527,9 @@ export function issueInvoice(cid, actor, b = {}) {
     for (const it of items) ins.run(nid, it.position, it.description, it.qty_milli, it.unit_cents, it.total_cents);
     setUnit('invoices', nid, unit);
     if (benefit) benefitHook.link(cid, actor, benefit, nid, number); // 109: vincula (sem duplicar: falhou, desfaz a emissão)
-    if (withFin) {
+    if (linkFin) {
+      db.prepare('UPDATE invoices SET fin_entry_id = ? WHERE id = ?').run(linkFin.id, nid);
+    } else if (withFin) {
       const fin = createEntry(cid, actor, {
         audience: 'cliente', doc, name: customerName, description: `Fatura nº ${number} — ${e.fantasia || e.razao}`, ref: `Fatura ${number}`,
         amount: (total / 100).toFixed(2), due_date: due, plate: plate || '', visible: 1, source: 'faturamento', source_ref: `fatura:${nid}`,
@@ -531,7 +537,7 @@ export function issueInvoice(cid, actor, b = {}) {
       });
       db.prepare('UPDATE invoices SET fin_entry_id = ? WHERE id = ?').run(fin.id, nid);
     }
-    audit(cid, who(u), 'faturamento.fatura_emitida', 'invoice', nid, { entity_id: e.id, numero: number, total_cents: total, cobranca: withFin, ...(unit != null ? { unidade: unit } : {}), ...(benefit ? { beneficio: benefit.ref, beneficio_cents: benefit.discount_cents } : {}) });
+    audit(cid, who(u), 'faturamento.fatura_emitida', 'invoice', nid, { entity_id: e.id, numero: number, total_cents: total, cobranca: linkFin ? `existente:${linkFin.id}` : withFin, ...(unit != null ? { unidade: unit } : {}), ...(benefit ? { beneficio: benefit.ref, beneficio_cents: benefit.discount_cents } : {}) });
     return nid;
   })();
   publicar(cid, 'fatura.emitida', () => {
@@ -601,6 +607,18 @@ export function listInvoices(cid, actor, f = {}) {
     WHERE ${where.join(' AND ')} ORDER BY i.issue_date DESC, i.id DESC LIMIT 500`).all(...args).map((x) => decorate(x, t));
 }
 
+/** 120: conta a receber já existente que a fatura vai usar (conferida; nada é alterado aqui). */
+function existingReceivable(cid, finEntryId, doc, total) {
+  const f = db.prepare('SELECT id, audience, status, source, doc, amount_cents FROM fin_entries WHERE id = ? AND company_id = ?').get(Number(finEntryId), cid);
+  if (!f) throw Object.assign(new ValidationError('NAO_ENCONTRADO', 'Cobrança do Financeiro não encontrada'), { status: 404 });
+  if (f.audience !== 'cliente' || f.source === 'faturamento') throw new ValidationError('COBRANCA', 'Só uma cobrança de cliente que não veio de fatura pode ser faturada');
+  if (f.status !== 'aberto') throw new ValidationError('COBRANCA', 'A cobrança não está em aberto');
+  if (String(f.doc || '') !== String(doc)) throw new ValidationError('COBRANCA', 'A cobrança é de outro CPF/CNPJ');
+  if (f.amount_cents !== total) throw new ValidationError('VALOR', `O total da fatura precisa ser o valor da cobrança (${brl(f.amount_cents)})`);
+  if (db.prepare("SELECT 1 FROM invoices WHERE company_id = ? AND fin_entry_id = ? AND status <> 'cancelada'").get(cid, f.id)) throw new ValidationError('COBRANCA', 'Esta cobrança já tem fatura');
+  return f;
+}
+
 /** Cancela: o número continua da fatura (não volta para a fila). A cobrança ainda aberta no Financeiro é cancelada junto. */
 export function cancelInvoice(cid, actor, id, reason) {
   const u = issuer(actor);
@@ -614,8 +632,9 @@ export function cancelInvoice(cid, actor, id, reason) {
     db.prepare("UPDATE invoices SET status = 'cancelada', cancel_reason = ?, cancelled_by = ?, cancelled_at = ?, updated_at = ? WHERE id = ?").run(why, u.id, now(), now(), x.id);
     if (benefitHook) benefitHook.release(cid, actor, x.id, why); // 109: o benefício lançado volta a ficar disponível
     if (x.fin_entry_id) {
-      const fin = db.prepare('SELECT status FROM fin_entries WHERE id = ? AND company_id = ?').get(x.fin_entry_id, cid);
-      if (fin?.status === 'aberto') updateEntry(cid, actor, x.fin_entry_id, { status: 'cancelado' });
+      const fin = db.prepare('SELECT status, source FROM fin_entries WHERE id = ? AND company_id = ?').get(x.fin_entry_id, cid);
+      // 120: a cobrança que já existia (fechamento, prorrogação…) continua: só a criada pela fatura é cancelada junto
+      if (fin?.status === 'aberto' && fin.source === 'faturamento') updateEntry(cid, actor, x.fin_entry_id, { status: 'cancelado' });
     }
     audit(cid, who(u), 'faturamento.fatura_cancelada', 'invoice', x.id, { numero: x.number, entity_id: x.entity_id, motivo: why });
   })();

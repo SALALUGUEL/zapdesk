@@ -44,7 +44,7 @@ export function contractsRouter({ auth, sendText, recordOutgoing }) {
   const cid = (req) => companyOf(req.user);
   const wrap = (fn) => async (req, res) => {
     try { res.json(await fn(req, res)); } catch (err) {
-      const status = err.status || 400;
+      const status = err.code === 'NAO_ENCONTRADO' ? 404 : (err.status || 400); // e2e (120): contrato de outra empresa = 404
       if (status >= 500 || !err.code) console.error('Contratos:', err);
       res.status(status).json({ error: err.message || 'Erro', code: err.code || null, pending: err.pending || undefined });
     }

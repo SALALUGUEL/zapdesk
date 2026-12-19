@@ -911,6 +911,22 @@ export function setMapping(cid, actor, b = {}) {
 
 // ========================================================================== GERAÇÃO ASSISTIDA (rascunhos)
 const linked = (cid, type, id) => !!db.prepare('SELECT 1 FROM acc_entries WHERE company_id = ? AND source_key = ?').get(cid, `${type}:${id}`);
+/**
+ * 120: o saldo de uma baixa parcial (114, source 'saldo', source_ref '<id da cobrança de origem>:<n>') não é receita nova
+ * quando a cobrança de origem (ou uma acima dela) já foi contabilizada pelo valor cheio, de antes da baixa parcial —
+ * a baixa parcial muda o valor da original para o recebido. Contabilizada depois (já pelo valor recebido), o saldo entra.
+ */
+function balanceCovered(cid, f) {
+  let cur = f;
+  for (let i = 0; i < 50 && cur?.source === 'saldo'; i++) {
+    const parent = db.prepare('SELECT id, amount_cents, source, source_ref FROM fin_entries WHERE id = ? AND company_id = ?').get(Number(String(cur.source_ref || '').split(':')[0]), cid);
+    if (!parent) return false;
+    const acc = db.prepare("SELECT total_cents FROM acc_entries WHERE company_id = ? AND source_key = ? AND status IN ('rascunho','lancado') AND reversed_at IS NULL").get(cid, `fin_lancamento:${parent.id}`);
+    if (acc) return acc.total_cents > parent.amount_cents;
+    cur = parent;
+  }
+  return false;
+}
 
 /**
  * Monta as propostas de lançamento do período a partir das origens ainda não contabilizadas.
@@ -936,14 +952,20 @@ function proposals(cid, from, to, entityFilter) {
   // 1) FATURAS emitidas (competência = data de emissão): D clientes / C receita das faturas
   for (const x of db.prepare("SELECT * FROM invoices WHERE company_id = ? AND status <> 'cancelada' AND issue_date BETWEEN ? AND ? ORDER BY issue_date, id").all(cid, from, to)) {
     if (seenOrLinked('fatura', x.id) || x.total_cents <= 0) continue;
+    // 120: fatura de uma cobrança que já existia (fechamento, prorrogação…) e que já foi contabilizada: a receita já entrou
+    if (x.fin_entry_id && linked(cid, 'fin_lancamento', x.fin_entry_id) && db.prepare("SELECT 1 FROM fin_entries WHERE id = ? AND company_id = ? AND source <> 'faturamento'").get(x.fin_entry_id, cid)) { already++; continue; }
     push({ source_type: 'fatura', source_id: x.id, entity_id: x.entity_id, unit_id: x.unit_id ?? null, date: x.issue_date, amount: x.total_cents, history: `Fatura nº ${x.number} — ${x.customer_name}`.slice(0, 300), doc_ref: `Fatura ${x.number}` },
       [['clientes', map.get('clientes')], ['fatura_receita', map.get('fatura_receita')]]);
   }
   // 2) COBRANÇAS e PAGAMENTOS do Financeiro (reconhecidos na data do registro); os da fatura já entraram em (1)
-  for (const f of db.prepare("SELECT * FROM fin_entries WHERE company_id = ? AND status <> 'cancelado' AND source <> 'faturamento' ORDER BY id").all(cid)) {
+  // 120: a cobrança que ganhou fatura (fatura ativa ligada a ela) entra pela fatura em (1), não aqui de novo
+  for (const f of db.prepare(`SELECT * FROM fin_entries f WHERE company_id = ? AND status <> 'cancelado' AND source <> 'faturamento'
+    AND NOT (NOT EXISTS (SELECT 1 FROM acc_entries a WHERE a.company_id = f.company_id AND a.source_key = 'fin_lancamento:' || f.id)
+      AND EXISTS (SELECT 1 FROM invoices i WHERE i.company_id = f.company_id AND i.fin_entry_id = f.id AND i.status <> 'cancelada')) ORDER BY id`).all(cid)) {
     const date = dayOf(f.created_at);
     // 107: a conta a receber da venda do carro (source 'frota_venda') não vira receita: a baixa do veículo já reconhece a venda
     if (date < from || date > to || AGREEMENT_SOURCES.has(f.source) || f.source === 'frota_venda' || seenOrLinked('fin_lancamento', f.id) || f.amount_cents <= 0) continue;
+    if (f.source === 'saldo' && balanceCovered(cid, f)) { already++; continue; } // 120: saldo da baixa parcial já contado na original
     const ruleKey = `fin:${f.audience}:${f.source}`;
     const p = { source_type: 'fin_lancamento', source_id: f.id, entity_id: defEnt, unit_id: f.unit_id ?? null, date, amount: f.amount_cents, history: `${f.audience === 'cliente' ? 'A receber' : 'A pagar'}: ${f.description}${f.name ? ` · ${f.name}` : ''}`.slice(0, 300), doc_ref: f.ref || `Fin ${f.id}` };
     if (f.audience === 'cliente') {

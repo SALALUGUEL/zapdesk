@@ -147,7 +147,7 @@ test('360º: rota HTTP com login, empresa do usuário e só leitura', async () =
   assert.equal(j.customer.id, cust.id);
   assert.equal(j.financeiro, undefined);
   const no = await fetch(`${base}/api/crm/customers/${cust.id}/360`, { headers: { 'x-user': '5' } });
-  assert.equal(no.status, 400);
+  assert.equal(no.status, 404); // 120: cadastro de outra empresa = 404
   assert.match((await no.json()).error, /não encontrado/i);
   assert.equal((await fetch(`${base}/api/crm/customers/${cust.id}/360`)).status, 401);
   assert.equal(db.prepare('SELECT COUNT(*) FROM audit_log').pluck().get(), before, 'abrir a ficha não grava nada');

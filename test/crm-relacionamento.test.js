@@ -207,8 +207,8 @@ test('restrição: proposta com motivo, outra pessoa decide; Lion e quem propôs
 });
 
 test('isolamento entre empresas', async () => {
-  assert.equal((await api(`/api/crm/customers/${ids.A}/relacionamento`, { user: 5 })).status, 400);
-  assert.equal((await api(`/api/crm/customers/${ids.A}/restricoes`, { user: 5, body: { category: 'outro', reason: 'Tentativa de outra empresa' } })).status, 400);
+  assert.equal((await api(`/api/crm/customers/${ids.A}/relacionamento`, { user: 5 })).status, 404); // 120: outra empresa = 404
+  assert.equal((await api(`/api/crm/customers/${ids.A}/restricoes`, { user: 5, body: { category: 'outro', reason: 'Tentativa de outra empresa' } })).status, 404);
   const lst = await api('/api/crm/relacionamento/restricoes', { user: 5 });
   assert.equal(lst.body.list.length, 0);
   const anyR = db.prepare('SELECT id FROM crm_restrictions WHERE company_id = 1 LIMIT 1').pluck().get();
