@@ -18,6 +18,8 @@ Em **Ajustes › 🔔 Avisos automáticos** (só administrador). O sistema manda
 | 🔔 Cobrança: vencida | uma vez, N dias depois do vencimento (padrão: 1) sem baixa no Financeiro | ligado |
 | 📄 Contrato terminando: oferecer renovação | cliente com contrato aceito ou assinado (último da série) cuja locação termina em até N dias (padrão: 5), sem pedido de renovação; uma vez por contrato e data de fim (docs/CONTRATOS.md) | desligado |
 
+> Com a **régua de cobrança** do Financeiro ligada ([COBRANCA.md](COBRANCA.md)), os dois lembretes de cobrança acima deixam de sair: a régua os substitui, sem mensagem em dobro.
+
 ## Regras de envio
 
 - **Uma vez por caso.** Exemplos:

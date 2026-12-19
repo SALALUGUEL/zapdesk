@@ -182,7 +182,9 @@ function candidates(kind, cfg, day) {
     for (const r of rows) out.push({ ref: `sol:${r.id}:${r.since}`, phone: r.phone, name: r.name,
       vars: { nome: first(r.name), protocolo: r.protocol, tipo: portal.TYPES[r.type]?.label || r.type, dias: Math.floor((now() - r.since) / 86400), link: track ? `\nAcompanhe e responda em: ${track}?p=${r.protocol}` : '' } });
   }
-  if ((kind === 'cobranca_vencendo' || kind === 'cobranca_vencida') && has('fin_entries')) {
+  // régua de cobrança ligada (088, src/cobranca.js) substitui estes dois lembretes: nada sai em dobro
+  const reguaOn = has('fin_dunning_config') && !!db.prepare('SELECT 1 FROM fin_dunning_config WHERE company_id = 1 AND enabled = 1').get();
+  if ((kind === 'cobranca_vencendo' || kind === 'cobranca_vencida') && has('fin_entries') && !reguaOn) {
     const due = kind === 'cobranca_vencendo' ? addDays(day, cfg.days) : addDays(day, -cfg.days);
     for (const e of fin.billingDue(due)) {
       out.push({ ref: `fin:${e.id}:${e.due_date}:${kind === 'cobranca_vencendo' ? 'antes' : 'depois'}`, phone: e.phone, name: e.name,
