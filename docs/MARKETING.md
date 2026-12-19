@@ -100,6 +100,13 @@ Período (padrão: últimos 30 dias), por origem e por campanha, com exportaçã
 - A mensagem precisa ter `{link}` (também `{primeiro_nome}` e `{contrato}`) e sempre leva o rodapé SAIR. Responder SAIR ao convite vale como nos Disparos.
 - Só na empresa principal: a Minha conta e o WhatsApp atendem a empresa 1.
 - Indicadores: convites enviados, respondidos, taxa de resposta, aguardando a vez, pulados.
+- **Nota respondida na própria conversa (109).** O cliente pode responder ao convite só com o número (0 a 10). A captura é um gancho que roda **depois** do fluxo normal da mensagem (robô, menus, avaliação 1–5 do atendimento), nunca lança erro e nunca responde ao cliente. Na dúvida, **não captura** (a conversa segue normal). Só captura quando **tudo** isto vale:
+  - conversa individual do WhatsApp (grupo nunca), mensagem de texto do cliente que é só o número 0–10;
+  - a mensagem não é resposta da pesquisa de satisfação do atendimento e, se não abriu atendimento novo, a conversa não está em menu do robô, fluxo ou manutenção;
+  - existe **exatamente um** convite enviado e não respondido para aquela conversa, enviado há no máximo 72 h, e o contrato ainda não tem nota;
+  - a mensagem anterior da conversa (sem contar notas internas) é o **próprio convite**: se houve qualquer outra mensagem no meio, não captura;
+  - a opção "Gravar a nota respondida na conversa do WhatsApp" (padrão ligada) está ligada.
+  A nota entra no NPS do CRM com o canal "Resposta no WhatsApp ao convite automático", o convite fica como respondido (💬 na coluna Nota) e a conversa ganha uma nota interna. Auditoria `marketing.nps_respondido_whatsapp`. Migração `109_mkt_nps_whatsapp`. Testes: `test/mkt-crm-gov-nps-whatsapp.test.js`.
 
 ### 🗓️ Calendário editorial
 
@@ -114,6 +121,19 @@ Período (padrão: últimos 30 dias), por origem e por campanha, com exportaçã
 ### Cupom: aprovação pelas alçadas (098)
 
 - Marcar o uso como **aplicado** agora exige `marketing.desconto.aprovar` e passa pelas **alçadas** (tipo "Desconto de cupom", valor = desconto sugerido). Com regra de 2 etapas, o uso continua "sugerido" até a última aprovação. Quem registrou o uso não aprova o próprio (exceto administrador, marcado como autoaprovação). Cancelar continua com `marketing.gerenciar`. O uso pendente aparece na fila "Aguardando minha aprovação" das alçadas.
+
+### Benefício lançado na fatura (109)
+
+- Ao emitir uma fatura (💵 Faturamento), depois de informar o CPF/CNPJ do cliente, aparece a lista **"Benefício de marketing"** com o que já foi **aprovado** para ele: uso de cupom "aplicado" (do cliente ou de reserva dele, com desconto em R$) e indicação com benefício "aprovado" em que ele é o indicador (valor em R$ ou percentual; benefício só em texto não entra). **Nada é escolhido sozinho:** quem emite decide.
+- O desconto do benefício soma ao desconto manual e fica escrito nas observações internas da fatura. Nunca passa do valor aprovado (percentual é calculado sobre o subtotal da fatura) e não pode zerar a fatura.
+- **Sem duplicar:** cada benefício só pode estar lançado em uma fatura ativa (índice único). A indicação passa a "concedida" com a nota "Desconto … lançado na fatura nº N". Se a fatura for **cancelada**, o benefício volta a ficar disponível (a indicação volta a "aprovada").
+- Exige `faturamento.emitir` (só pessoas). Auditoria `marketing.beneficio_lancado_fatura` e `marketing.beneficio_liberado`. Código: `src/marketing-beneficios.js` (migração `109_mkt_beneficios`, tabela `mkt_benefit_launches`), ligado ao faturamento por `setBenefitHook`. Testes: `test/mkt-crm-gov-beneficios.test.js`.
+- Ainda não vale para a cobrança avulsa do Financeiro (sem fatura).
+
+### Origem e cupom no pedido de reserva e na ficha 360º (109)
+
+- O pedido de reserva mostra o cartão **🎯 Marketing**: origem do pedido (ou herdada da conversa/cliente), campanha, UTM e os cupons usados, com a situação. Precisa de `reservas.ver` ou `marketing.ver`.
+- A ficha 360º do CRM mostra a origem com UTM e o bloco "Origem e cupons" (ver `docs/CRM.md`).
 
 ### ROI por campanha (098)
 
@@ -163,14 +183,16 @@ O cartão "Marketing" aparece no Painel quando há campanha ou cupom cadastrado.
 | POST | `/indicacoes/:id/aprovar`, `/indicacoes/:id/decidir` | Aprovar benefício (alçada); `action`: `conceder` ou `cancelar` + `note` |
 | GET/PUT | `/nps-automatico` | Convites e indicadores; configuração |
 | GET/POST/PUT | `/calendario`, `/calendario/:id` | Calendário editorial (`?month=AAAA-MM`) |
+| GET | `/beneficios/disponiveis?doc=` | Benefícios aprovados do cliente para lançar na fatura (109; `faturamento.emitir`) |
+| GET | `/beneficios/lancamentos?invoice_id=` | Benefícios lançados (109) |
+| GET | `/pedidos/:id/marketing` | Origem e cupons do pedido de reserva (109) |
 
 ## Fica para depois
 
-- Resposta do NPS pelo próprio WhatsApp (nota digitada na conversa): hoje a nota é dada na Minha conta, pelo link do convite.
-- Benefício de indicação lançado direto na fatura: hoje a equipe lança e marca "concedido".
 - Publicação automática nas redes a partir do calendário: depende das APIs da Meta e do Google (credenciais do dono).
 
-- Mostrar e marcar a origem direto na ficha do cliente (CRM) e no pedido de reserva (hoje é feito na aba 🧭 do Marketing).
+- **Marcar** a origem direto na ficha do cliente (CRM) e no pedido de reserva: hoje elas só **mostram** (109); marcar continua na aba 🧭 do Marketing.
+- Benefício na cobrança avulsa do Financeiro (sem fatura).
 - Campo de cupom no próprio pedido de reserva com desconto aplicado na cotação: exige um ponto de desconto manual na precificação e na aprovação, que hoje não existe.
 - Página de destino por campanha no site, e captura de UTM no clique do botão flutuante do WhatsApp (o site manda só o texto fixo "Vim pelo site da SAL"; para levar a campanha, o anúncio deve usar o texto `CUPOM <código>`).
 - Investimento puxado das plataformas de anúncio (Google Ads, Meta): sem integração; o valor é informado.

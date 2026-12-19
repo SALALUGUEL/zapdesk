@@ -17,6 +17,7 @@ Na ficha do cliente, a seção **🔭 Visão 360º** (botão "Abrir") junta numa
 - **Solicitações do site**.
 - **Tarefas** ligadas ao cliente (pelo CPF/CNPJ ou nome do vínculo "Cliente"), aos contratos ou às reservas dele.
 - **Avaliações:** notas do atendimento (pesquisa de satisfação) e convites para avaliar no Google.
+- **Origem e cupons (109):** a origem traz também `utm_source`/`utm_medium`/`utm_campaign`; o bloco lista os cupons usados pelo cliente e nas reservas dele (até 30), com situação e desconto, e cada uso entra na linha do tempo (🎟️). Mesma permissão da origem.
 - **Linha do tempo única**, do mais novo ao mais antigo, com os eventos de todos os blocos que a pessoa pode ver (e as notas do CRM).
 
 API: `GET /api/crm/customers/:id/360` (exige login e "CRM: ver").
@@ -120,7 +121,7 @@ Na ficha do cliente aparece o bloco **🤝 Relacionamento** e, no CRM, a aba **�
 ### NPS pós-locação
 - Nota de 0 a 10 (uma por contrato). O cliente responde na **Minha conta** do site (contratos aceitos/assinados depois da devolução) ou a equipe registra (ex.: por telefone; `crm.editar`).
 - Relatório do período: promotores (9–10), neutros (7–8), detratores (0–6) e NPS = % promotores − % detratores.
-- O convite automático por WhatsApp não foi ligado (fica para os Avisos/Disparos; pendência).
+- O convite automático por WhatsApp é do Marketing (⭐ NPS automático, 098). Desde a 109 o cliente também pode responder a nota na própria conversa (canal `whatsapp`; regras em `docs/MARKETING.md`).
 
 ### Fidelidade
 - Níveis por número de locações concluídas, com benefício em **texto**. Não existe nível nem benefício padrão: sem níveis cadastrados pelo administrador, o programa fica desligado. Nenhum desconto é aplicado automaticamente.
