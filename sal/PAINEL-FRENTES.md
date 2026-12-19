@@ -49,6 +49,7 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | Teste ponta a ponta (homologação interna) | 120 | concluída e integrada (19/12): 4 fluxos completos com servidor real; 5 defeitos corrigidos (cobrança em dobro ao faturar fechamento, receita em dobro na contabilidade, aprovar as próprias férias, 400→404 entre empresas) |
 | Últimas sobras internas (rodada 5) | 121 | concluída e integrada (19/12): temporada nas diárias de atraso, conta do gateway no Caixa, reservas futuras na migração, guia de ajuda por módulo (menu do usuário) |
 | Correções do teste ponta a ponta (rodada 6) | 122 | em execução: fatura paga quando o Financeiro baixa, despesa da equipe na fila da governança, compra do carro fora da rentabilidade, 404 para não encontrado |
+| QA visual rodada 2 | 123 | em execução: 3 telas restantes, Setores e robô no celular, telas novas (migração, recorrentes, proprietário, ajuda) |
 
 ## Publicações
 
@@ -70,3 +71,4 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | 19/12/2026 00h53 | 40c513f | sobras operacionais 115, SECURITY r3 116 (cofre + 3 correções) |
 | 19/12/2026 01h02 | cc2e781 | migração M25 118 (importador), Comercial/Financeiro/Portais r4 119 (site: portal.js?v=20261219c — dono roda o comando "arquivos") |
 | 19/12/2026 01h18 | f828f1f | teste ponta a ponta 120 (5 correções), últimas sobras 121 (ajuda por módulo em /ajuda.html) |
+| 19/12/2026 01h21 | 4b5085e | QA visual 117 (celular em tela cheia, nada estoura a largura, cores da marca) |
