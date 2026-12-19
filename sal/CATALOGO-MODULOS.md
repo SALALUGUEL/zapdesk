@@ -264,7 +264,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Marketplace/Franquias | Módulos fora do plano ocultos/bloqueados para o licenciado | 🟡 | moduleAllowed() e company_settings 'licenciamento.modulos' prontos (relatório); o bloqueio nas rotas depende do login do licenciado, que exige isolar o núcleo do atendimento (docs/LICENCIAMENTO.md) |
 | Marketplace/Franquias | Login e usuários do licenciado na própria empresa | ✅ | 111: equipe na empresa do licenciado, sem acesso às conversas da SAL |
 | Marketplace/Franquias | Bloqueio automático ao passar dos limites do plano | ⬜ | hoje só aviso nos indicadores; depende do login do licenciado e de P-22 |
-| Marketplace/Franquias | Relatório de royalties/mensalidades "o que seria devido" sem gerar cobrança | 🟡 | royaltiesReport (nenhuma tabela fora do licenciamento recebe linhas: test/licenciamento.test.js); vazio até P-22; royalty em % não calculado (base indefinida) |
+| Marketplace/Franquias | Relatório de royalties/mensalidades "o que seria devido" sem gerar cobrança | ✅ | 119 (src/licenciamento-royalties.js); valores dependem de P-22 |
 | Marketplace/Franquias | Permissões licenciamento.ver/gerenciar (só pessoas, só matriz), audit() em tudo, Lion só consulta contadores | ✅ | src/core/permissions.js (HUMAN_ONLY); colunas em Ajustes › Usuários; summary() para o Lion; test/licenciamento.test.js |
 | Marketplace/Franquias | Contrato padrão de licenciamento/franquia | ⛔ | depende do jurídico (P-22) |
 | Marketplace/Franquias | Marketplace (vitrine pública de licenciados/franquias) | ⬜ | fora do escopo da M22 |
@@ -284,7 +284,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | SAL FLEET CLIENT | Contratos e renovações, agenda de entregas/retiradas/manutenções e relatório de uso CSV | ✅ | src/portal/portais.js; test/portais.test.js (CSV e agenda só do próprio cliente); Playwright |
 | SAL FLEET CLIENT | Motoristas cadastrados pelo cliente (CNH cifrada) com liberar/revogar acesso ao site | ✅ | customer_drivers + migração 058; test/portais.test.js (libera, revoga, outro cliente não mexe, arquivo cifrado) |
 | SAL DRIVER | App/portal do motorista (checklist, ocorrências) | ✅ | aba 🪪 Motorista (carro atribuído, vistorias, agenda; ocorrência vira solicitação para a equipe); test/portais.test.js (não cria sinistro); Playwright. Motoristas da logística (colaboradores) ficam no ZapDesk |
-| SAL OWNER | Portal do proprietário/investidor do veículo | 🟡 | aba 📈 Meus carros: rentabilidade só dos próprios carros desde o início da parceria (test/portais.test.js, Playwright). Falta o repasse: regras da parceria não definidas (P-19) |
+| SAL OWNER | Portal do proprietário/investidor do veículo | ✅ | 119: regra por carro, "o que seria devido", documentos liberados |
 | SAL PARTNER | Portal do fornecedor/parceiro | ✅ | site Minha conta (fornecedor) |
 | SAL EXECUTIVE | Visão executiva no celular | ✅ | Painel da diretoria em /#diretoria: cartões grandes, sem tabelas, tela cheia até 600 px (Playwright 390x844), "Instalar como app" e "Enviar resumo" pelo compartilhamento do aparelho; além do Painel do gestor e do resumo diário no WhatsApp |
 
@@ -433,7 +433,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Atendimento | Motivo de encerramento (opção obrigatório) | ✅ | atd_close_reasons; test/connect-atendimento.test.js |
 | Atendimento | Respostas rápidas por setor com variáveis | ✅ | quick_replies.department_id |
 | Atendimento | Relatório por atendente, canal, setor e motivo com SLA (CSV) | ✅ | /api/atendimento/relatorio |
-| Atendimento | Pesquisa de satisfação por canal | 🟡 | relatório separa por canal; ligar por canal mexe no robô |
+| Atendimento | Pesquisa de satisfação por canal | ✅ | 119 (src/atendimento-pesquisa-canal.js) |
 | Atendimento | Horário e mensagem fora do horário por canal | ✅ | 112 (src/atendimento-canais.js) |
 | Atendimento | SLA em horas úteis | ✅ | 108 (opção desligada; src/core/horas-uteis.js) |
 | Atendimento | Etiquetas por equipe | ✅ | 112 (tags.department_id) |
@@ -511,8 +511,20 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Financeiro | Baixa parcial com saldo em nova cobrança em aberto | ✅ | 114: src/fin-rotinas.js, botão 💵 Parcial |
 | Financeiro | Lançamentos recorrentes (contas fixas e mensalidades) | ✅ | 114: aba 🔁 Recorrentes |
 | Financeiro | Reajuste automático de recorrente/contrato por índice | ⬜ | índice e data-base por contrato (decisão do dono) |
-| Financeiro | Pagamento online de reserva lançado como recebido no Financeiro | ⬜ | hoje só na Minha conta |
+| Financeiro | Pagamento online de reserva lançado como recebido no Financeiro | ✅ | 119 (src/fin-reserva-online.js) |
 | Pagamentos | Estorno iniciado pelo sistema (devolver pelo Asaas) | ⛔ | P-05 (chave do Asaas) |
 
 | Locações | Temporada nas diárias extras por atraso (fechamento) | ⬜ | — |
 | SAL Security | Envios por WhatsApp de outras empresas (financeiro, vistoria, avisos de governança/GED) pelo número da principal | ⛔ | decisão do dono (P-49) |
+
+| M25 Migração | Lotes de importação por entidade (XLSX/CSV) com mapeamento salvo; coluna sem par vira observação | ✅ | 118 src/migracao.js |
+| M25 Migração | Simulação obrigatória com relatório por linha (CSV) | ✅ | 118 |
+| M25 Migração | Importação real com confirmação, id do lote e permissão só humana | ✅ | 118 migracao.importar |
+| M25 Migração | Desfazer lote inteiro enquanto nada foi alterado | ✅ | 118 |
+| M25 Migração | Histórico de contratos/faturas/recibos do sistema antigo | ✅ | 118 migr_legacy_docs |
+| M25 Migração | Continuação da numeração (contrato base/renovação; fatura/recibo por CNPJ) | ✅ | 118 |
+| M25 Migração | Conferência lado a lado por entidade e CNPJ | ✅ | 118 |
+| M25 Migração | Mapeamento real do LOCAVIA | ⛔ | aguarda formato de exportação do suporte |
+| M25 Migração | Importação de anexos (CNH, contratos assinados, fotos) | ⛔ | download em lote no LOCAVIA |
+| Financeiro | Baixa do gateway como movimentação na conta bancária/caixa | ⬜ | falta conta do gateway no Caixa |
+| SAL OWNER | Regra padrão de repasse e repasse como conta a pagar | ⛔ | P-19 |

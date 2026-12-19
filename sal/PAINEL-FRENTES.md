@@ -44,8 +44,8 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | Sobras operacionais (rodada 3) | 115 | concluída e integrada (19/12): temporada em prorrogação/devolução/troca (desligada), lote/série no recebimento, etiqueta de outra equipe escondida no cartão, provisões e encerramento por unidade, SLA por faixa de valor |
 | SAL SECURITY (rodada 3) | 116 | concluída e integrada (19/12): chave do Claude, senha do SMTP e canal oficial no cofre (com leitura de reserva), auditoria 100–113 com 3 correções (LION FLOW no portão, notificação jurídica só pela principal, relatório do BI fora do histórico) |
 | QA visual celular e computador | 117 | em execução: todas as telas e abas no celular e no computador, cores da marca, modo escuro |
-| Migração de dados M25 — importador genérico | 118 | em execução: lotes por planilha, mapeamento de colunas, simulação obrigatória, importar/desfazer lote, continuação da numeração, conferência lado a lado |
-| Comercial + Financeiro + Portais (rodada 4) | 119 | em execução: pagamento online → recebido no Financeiro, pesquisa por canal, portal do proprietário, royalties |
+| Migração de dados M25 — importador genérico | 118 | concluída e integrada (19/12): lotes XLSX/CSV com mapeamento salvo, simulação obrigatória por linha, importar/desfazer lote, histórico de contratos/faturas antigos, continuação da numeração, conferência lado a lado |
+| Comercial + Financeiro + Portais (rodada 4) | 119 | concluída e integrada (19/12): pagamento online lançado como recebido, pesquisa de satisfação por canal, repasse estimado e documentos do proprietário, royalties do mês |
 | Teste ponta a ponta (homologação interna) | 120 | em execução: locação completa, faturamento→financeiro→contábil, frota/estoque/jurídico, pessoas/governança, segurança transversal |
 
 ## Publicações

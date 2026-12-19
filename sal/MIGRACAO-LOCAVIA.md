@@ -11,8 +11,8 @@ homologada e o dono autorizar o corte por escrito. Nada é desligado, cancelado 
 |---|---|---|---|
 | 1. Inventário | O que existe no LOCAVIA: cadastros, contratos, faturas, financeiro, multas, anexos; volumes; últimos números por CNPJ | Suporte do LOCAVIA + dono | em andamento (conversa com o suporte) |
 | 2. Exportação | Como tirar os dados: exportação completa (banco/planilhas/API), formato, custo, prazo | Suporte do LOCAVIA | aguardando resposta |
-| 3. Mapeamento | Cada campo do LOCAVIA → campo da SAL; o que não tem par vira observação; nenhuma informação inventada | SAL (Claude) | depende da fase 2 |
-| 4. Importação de teste | Importar numa base de teste (cópia), nunca direto em produção; relatório de linhas importadas, recusadas e por quê | SAL (Claude) | depende da fase 3 |
+| 3. Mapeamento | Cada campo do LOCAVIA → campo da SAL; o que não tem par vira observação; nenhuma informação inventada | SAL (Claude) | ferramenta pronta (docs/MIGRACAO.md); depende da fase 2 |
+| 4. Importação de teste | Importar numa base de teste (cópia), nunca direto em produção; relatório de linhas importadas, recusadas e por quê | SAL (Claude) | ferramenta pronta (docs/MIGRACAO.md); depende da fase 2 |
 | 5. Validação lado a lado | Conferir amostras: clientes, carros, contratos abertos, saldos a receber, últimos números | Dono/equipe | depende da fase 4 |
 | 6. Corte | Data combinada, importação final, numeração continua (contrato 3218/1 → 3218/2; fatura por CNPJ) | Só com autorização do dono | — |
 
@@ -21,6 +21,7 @@ homologada e o dono autorizar o corte por escrito. Nada é desligado, cancelado 
 - Continuação da numeração de contratos (padrão base/renovação 3218/1, 3218/2) e de faturas/recibos por CNPJ: falta só o último número de cada CNPJ.
 - Importação por planilha (XLSX) de cadastros em vários módulos (CRM, frota, caixa, contabilidade, combustível, RH, orçamento).
 - Pastas de clientes no Dropbox já vinculadas ao CRM.
+- Importador genérico de planilhas (📥 Migração, migração 118, docs/MIGRACAO.md): um arquivo XLSX/CSV por entidade, mapeamento de colunas salvo e reaproveitável, simulação obrigatória com relatório por linha, importação com id do lote e desfazer, tela de continuação da numeração (último contrato e última fatura/recibo por CNPJ) e conferência lado a lado para a fase 5. Fazer primeiro numa base de teste (cópia).
 
 ## Perguntas para o suporte do LOCAVIA
 
