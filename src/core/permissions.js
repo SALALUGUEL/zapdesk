@@ -99,6 +99,7 @@ export const PERMISSIONS = {
   'empresas.acessos': 'Empresas: LIBERAR a um usuário o acesso a outra empresa do sistema (troca de empresa ativa no topo) e retirar o acesso; só na empresa principal',
   'migracao.ver': 'Migração de dados (118): ver os lotes de importação, o relatório por linha, o histórico importado do sistema antigo e a conferência lado a lado',
   'migracao.importar': 'Migração de dados (118): CARREGAR planilhas, mapear colunas, simular, IMPORTAR e DESFAZER lotes, e informar a continuação da numeração (esta última só com administrador)',
+  'financeiro.reajustar': 'Financeiro: APROVAR (aplicar) ou recusar o reajuste por índice de recorrentes/contratos e ligar/desligar essa opção (125)',
   'governanca.etica': 'Governança: TRATAR os relatos do canal de ética (ler, responder, concluir e marcar impedidos); o conteúdo é confidencial',
 };
 
@@ -117,6 +118,7 @@ HUMAN_ONLY.add('rh.escalas'); // 104 (SAL PEOPLE rodada 2: escalas de trabalho)
 HUMAN_ONLY.add('empresas.acessos'); // 111_empresa_ativa (liberar a um usuário o acesso a outra empresa do sistema)
 HUMAN_ONLY.add('financeiro.aprovar_despesas'); // 103: despesas da equipe (src/fin-despesas.js)
 HUMAN_ONLY.add('migracao.ver'); HUMAN_ONLY.add('migracao.importar'); // 118_migracao (importador genérico de planilhas, src/migracao.js)
+HUMAN_ONLY.add('financeiro.reajustar'); // 125_fin_reajuste (reajuste de recorrentes por índice, src/fin-reajuste.js)
 
 /** Permissões que todo atendente tem. */
 const AGENT_DEFAULT = ['reservas.ver', 'reservas.criar', 'crm.ver', 'crm.editar', 'docs.ver', 'contratos.ver', 'solicitacoes.ver', 'solicitacoes.atender', 'frota.ver'];

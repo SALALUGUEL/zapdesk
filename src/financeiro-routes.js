@@ -5,6 +5,7 @@ import { requirePerm, can } from './core/permissions.js';
 import * as s from './financeiro.js';
 import { payEntry } from './caixa.js';
 import * as rot from './fin-rotinas.js'; // 114: baixa parcial e recorrentes
+import * as rj from './fin-reajuste.js'; // 125: reajuste de recorrentes por índice (opção desligada por padrão)
 import { scopeOf, denyRestricted, selectableUnits } from './core/escopo.js'; // 072: restrito às suas unidades
 
 // ---------------------------------------------------------------------------
@@ -63,6 +64,14 @@ export function financeiroRouter({ auth, sender = null }) {
   r.post('/recorrentes', auth, editar, wrap((req) => rot.createRecurring(cid(req), actor(req), req.body || {})));
   r.post('/recorrentes/gerar', auth, editar, wrap((req) => rot.generateRecurring(cid(req), actor(req), req.body || {})));
   r.put('/recorrentes/:id', auth, editar, wrap((req) => rot.updateRecurring(cid(req), actor(req), req.params.id, req.body || {})));
+  // 125: reajuste por índice (percentual informado por pessoa; aplica só com aprovação de financeiro.reajustar)
+  r.get('/reajustes', auth, ver, wrap((req) => rj.overview(cid(req), actor(req))));
+  r.put('/reajustes/opcao', auth, wrap((req) => rj.setOption(cid(req), actor(req), req.body?.on)));
+  r.put('/recorrentes/:id/indice', auth, editar, wrap((req) => rj.setIndex(cid(req), actor(req), req.params.id, req.body || {})));
+  r.post('/reajustes', auth, editar, wrap((req) => rj.propose(cid(req), actor(req), req.body || {})));
+  r.post('/reajustes/:id/aprovar', auth, wrap((req) => rj.approve(cid(req), actor(req), req.params.id, req.body || {})));
+  r.post('/reajustes/:id/recusar', auth, wrap((req) => rj.reject(cid(req), actor(req), req.params.id, req.body || {})));
+  r.post('/reajustes/:id/cancelar', auth, editar, wrap((req) => rj.cancel(cid(req), actor(req), req.params.id, req.body || {})));
   r.post('/lancamentos/:id/avisar', auth, editar, inScope, wrap((req) => s.notifyEntry(cid(req), actor(req), req.params.id, sender, req.body || {})));
   r.get('/lancamentos/:id/arquivo', auth, ver, inScope, (req, res) => {
     try {

@@ -10,7 +10,7 @@
   const dec = (c) => (c == null ? '' : (Number(c) / 100).toFixed(2).replace('.', ','));
   const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '—');
   const fail = (err) => alert(err.message);
-  const PANES = { frRec: '🔁 Recorrentes' };
+  const PANES = { frRec: '🔁 Recorrentes', frRj: '📈 Reajustes' }; // 125: reajuste por índice
   for (const [id, label] of Object.entries(PANES)) {
     const b = document.createElement('button');
     b.type = 'button'; b.dataset.fpane = id; b.textContent = label;
@@ -20,7 +20,7 @@
     dlg.appendChild(p);
   }
   const prev = window.cxOnPane;
-  window.cxOnPane = (id) => (PANES[id] ? renderRec() : prev?.(id));
+  window.cxOnPane = (id) => (id === 'frRj' ? renderRj() : PANES[id] ? renderRec() : prev?.(id));
 
   // =================================================================== 🔁 Recorrentes
   async function renderRec() {
@@ -102,6 +102,77 @@
         toast('Salvo'); host.innerHTML = ''; renderRec();
       } catch (err) { fail(err); }
     };
+  }
+
+  // =================================================================== 📈 Reajustes por índice (125)
+  const MESES = ['', 'jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  async function renderRj() {
+    const el = $('#frRj');
+    el.innerHTML = '<p class="muted">Carregando…</p>';
+    let r;
+    try { r = await api('/api/financeiro/reajustes'); } catch (err) { el.innerHTML = `<p class="muted">${esc(err.message)}</p>`; return; }
+    const head = `<p class="muted small-note">Reajuste anual de recorrentes/contratos por índice (IPCA, IGP-M, INPC ou outro). O <b>percentual do índice é informado por uma pessoa</b>, com a fonte — o sistema não busca nem inventa índice. O novo valor só vale depois da <b>aprovação</b> de quem pode aprovar reajustes (o Lion nunca aprova); o valor anterior fica no histórico. Mínimo de 12 meses entre reajustes (Lei 10.192/2001, art. 2º, § 1º).</p>
+      ${r.can_option ? `<label class="check"><input type="checkbox" id="frRjOpt" ${r.enabled ? 'checked' : ''} /> Usar reajuste por índice nesta empresa</label>` : ''}`;
+    if (!r.enabled) {
+      el.innerHTML = `${head}<p class="muted">Desligado nesta empresa (padrão). ${r.can_option ? 'Marque acima para ligar.' : 'Quem pode aprovar reajustes liga esta opção.'}</p>`;
+      $('#frRjOpt')?.addEventListener('change', (e) => setOpt(e.target.checked));
+      return;
+    }
+    const idxOpts = (cur) => `<option value="">— sem índice —</option>${Object.entries(r.indices).map(([k, v]) => `<option value="${k}"${cur === k ? ' selected' : ''}>${esc(v)}</option>`).join('')}`;
+    const mOpts = (cur) => `<option value="">—</option>${MESES.slice(1).map((m, i) => `<option value="${i + 1}"${Number(cur) === i + 1 ? ' selected' : ''}>${m}</option>`).join('')}`;
+    el.innerHTML = `${head}
+      <h4 style="margin:10px 0 4px">⏰ Chegando à data-base</h4>
+      <div class="table-wrap"><table class="table com-table"><tr><th>Recorrente</th><th>Índice</th><th>Data-base</th><th>Valor atual</th><th></th></tr>
+        ${r.pendentes.map((p) => `<tr><td><b>${esc(p.description)}</b><br><small class="muted">${esc(p.name || p.doc)}</small></td><td>${esc(p.index_name)}</td><td>${esc(p.apply_from)}${p.ok_12m ? '' : `<br><small class="muted">menos de 12 meses: a partir de ${esc(p.minimo)}</small>`}</td><td>${brl(p.amount_cents)}</td>
+          <td>${r.can_propose && p.ok_12m ? `<button class="btn small" data-rj="propor" data-id="${p.recurring_id}">✍️ Informar índice</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nenhum recorrente chegando à data-base.</td></tr>'}</table></div>
+      <h4 style="margin:10px 0 4px">📝 Propostas aguardando aprovação</h4>
+      <div class="table-wrap"><table class="table com-table"><tr><th>Recorrente</th><th>Índice</th><th>De → para</th><th>Fonte</th><th></th></tr>
+        ${r.propostas.map((a) => `<tr><td><b>${esc(a.description)}</b><br><small class="muted">data-base ${esc(a.apply_from)} · por ${esc(a.proposed_by_name || '?')}</small></td><td>${esc(a.index_name)} ${esc(a.pct_label)}${a.period ? `<br><small class="muted">${esc(a.period)}</small>` : ''}</td>
+          <td>${brl(a.old_cents)} → <b>${brl(a.new_cents)}</b></td><td><small>${esc(a.source)}</small></td>
+          <td class="row">${r.can_approve ? `<button class="btn small primary" data-rj="aprovar" data-id="${a.id}">✅ Aprovar</button> <button class="btn small" data-rj="recusar" data-id="${a.id}">✖ Recusar</button>` : ''} ${r.can_propose ? `<button class="btn small" data-rj="cancelar" data-id="${a.id}">Cancelar</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nenhuma proposta.</td></tr>'}</table></div>
+      <h4 style="margin:10px 0 4px">⚙️ Índice e data-base por recorrente</h4>
+      <div class="table-wrap"><table class="table com-table"><tr><th>Recorrente</th><th>Valor</th><th>Índice</th><th>Nome (se outro)</th><th>Mês da data-base</th><th></th></tr>
+        ${r.recorrentes.map((x) => `<tr data-rjrow="${x.id}"><td>${esc(x.description)}<br><small class="muted">desde ${esc(x.start_month)}</small></td><td>${brl(x.amount_cents)}</td>
+          <td><select name="index_kind" ${r.can_propose ? '' : 'disabled'}>${idxOpts(x.index_kind)}</select></td><td><input name="index_label" value="${esc(x.index_label || '')}" maxlength="60" ${r.can_propose ? '' : 'disabled'} /></td>
+          <td><select name="base_month" ${r.can_propose ? '' : 'disabled'}>${mOpts(x.base_month)}</select></td><td>${r.can_propose ? `<button class="btn small" data-rj="indice" data-id="${x.id}">💾</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nenhum recorrente ativo.</td></tr>'}</table></div>
+      <h4 style="margin:10px 0 4px">📜 Histórico</h4>
+      <div class="table-wrap"><table class="table com-table"><tr><th>Recorrente</th><th>Data-base</th><th>Índice</th><th>Valor anterior → novo</th><th>Situação</th></tr>
+        ${r.historico.map((a) => `<tr><td>${esc(a.description)}</td><td>${esc(a.apply_from)}</td><td>${esc(a.index_name)} ${esc(a.pct_label)}</td><td>${brl(a.old_cents)} → ${brl(a.new_cents)}</td><td>${esc(a.status_label)}${a.decided_by_name ? `<br><small class="muted">${esc(a.decided_by_name)}${a.decision_note ? ` — ${esc(a.decision_note)}` : ''}</small>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nada ainda.</td></tr>'}</table></div>`;
+    $('#frRjOpt')?.addEventListener('change', (e) => setOpt(e.target.checked));
+    el.querySelectorAll('[data-rj]').forEach((b) => b.addEventListener('click', () => rjAction(b.dataset.rj, Number(b.dataset.id))));
+  }
+  async function setOpt(on) {
+    if (!on && !confirm('Desligar o reajuste por índice? As propostas ficam guardadas, mas nada é proposto nem aprovado enquanto estiver desligado.')) return renderRj();
+    try { await api('/api/financeiro/reajustes/opcao', { method: 'PUT', body: { on } }); toast('Opção salva'); } catch (err) { fail(err); }
+    return renderRj();
+  }
+  async function rjAction(act, id) {
+    try {
+      if (act === 'indice') {
+        const row = document.querySelector(`[data-rjrow="${id}"]`);
+        await api(`/api/financeiro/recorrentes/${id}/indice`, { method: 'PUT', body: { index_kind: row.querySelector('[name=index_kind]').value, index_label: row.querySelector('[name=index_label]').value, base_month: row.querySelector('[name=base_month]').value } });
+        toast('Salvo');
+      }
+      if (act === 'propor') {
+        const pct = prompt('Percentual do índice acumulado no período (ex.: 4,62). Use o número oficial publicado:'); if (pct === null || !pct.trim()) return;
+        const source = prompt('De onde veio esse percentual? (ex.: "IBGE — IPCA acumulado em 12 meses até nov/2026")'); if (!source) return;
+        const period = prompt('Período do índice (opcional):', '') ?? '';
+        const a = await api('/api/financeiro/reajustes', { method: 'POST', body: { recurring_id: id, pct, source, period } });
+        toast(`Proposto: ${brl(a.old_cents)} → ${brl(a.new_cents)}. Aguarda aprovação.`);
+      }
+      if (act === 'aprovar') {
+        if (!confirm('Aprovar e aplicar este reajuste? O valor do recorrente muda para as próximas cobranças geradas; o valor anterior fica no histórico.')) return;
+        const a = await api(`/api/financeiro/reajustes/${id}/aprovar`, { method: 'POST', body: {} });
+        toast('Reajuste aplicado');
+        if (a.ja_geradas_em_aberto?.length) alert(`Atenção: já existem cobranças geradas deste recorrente a partir da data-base, ainda com o valor antigo (não mudam sozinhas):\n${a.ja_geradas_em_aberto.map((e) => `• ${e.description} — ${brDate(e.due_date)} — ${brl(e.amount_cents)}`).join('\n')}`);
+      }
+      if (act === 'recusar' || act === 'cancelar') {
+        const reason = prompt(act === 'recusar' ? 'Motivo da recusa:' : 'Motivo do cancelamento (ex.: percentual digitado errado):'); if (!reason) return;
+        await api(`/api/financeiro/reajustes/${id}/${act}`, { method: 'POST', body: { reason } });
+        toast(act === 'recusar' ? 'Recusado' : 'Cancelado');
+      }
+      renderRj();
+    } catch (err) { fail(err); }
   }
 
   // =================================================================== 💵 Baixa parcial (botão da lista de lançamentos)

@@ -219,3 +219,8 @@ Tudo opcional. Item sem rastreio e empresa com a opção desligada funcionam exa
 ## Ligações entre módulos (107)
 
 Ver [LIGACOES.md](LIGACOES.md): carros do contrato público, nota → fatura, requisição da OS, pneus pelo Compras, conta a receber da venda do carro e defesa/recurso de multa com modelo do Jurídico.
+
+## Justificativa obrigatória da cotação (125) — opção DESLIGADA por padrão
+
+Opção da empresa `compras_justificativa_cotacao` (company_settings), em 📦 Compras › Compras › ⚙️ Opções de compras; liga/desliga quem tem **compras.aprovar** (o Lion não). `GET/PUT /api/compras/opcoes` { key, on }.
+Desligada, a justificativa continua opcional. Ligada, escolher uma cotação de total maior que a mais barata (entre as cotações com preço para todos os itens) exige justificativa com **pelo menos 10 letras** (`JUSTIFICATIVA_OBRIGATORIA`, 400); ela fica no pedido (`choice_reason`), no histórico e na auditoria (`compras.cotacao_escolhida` com `justificativa`, `mais_barata: false`, `menor_total_cents`). Testes: `test/frente125-opcoes.test.js`.

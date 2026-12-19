@@ -40,7 +40,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, DATA_DIR } from './db.js';
 import { migration } from './core/migrate.js';
-import { audit, companyOf } from './core/tenancy.js';
+import { audit, companyOf, companySetting, setCompanySetting } from './core/tenancy.js';
 import { isoDate, ValidationError } from './core/validate.js';
 import { PermissionError, requirePerm, can } from './core/permissions.js';
 import { encrypt, decrypt, sniffMime } from './crm/documents.js';
@@ -994,6 +994,48 @@ export function removeQuote(cid, actor, id, qid, b = {}) {
   audit(cid, who(u), 'compras.cotacao_retirada', 'purchase', p.id, { quote_id: q.id });
   return purchaseDetail(cid, actor, p.id);
 }
+// ---------- 125: justificativa obrigatória ao escolher cotação que não é a mais barata ----------
+// OPÇÃO da empresa (company_settings 'compras_justificativa_cotacao'), DESLIGADA por padrão: desligada, a
+// justificativa continua opcional (como antes). Ligada, escolher uma cotação de total maior que a mais barata
+// (entre as cotações com preço para todos os itens) exige justificativa com pelo menos 10 letras; ela fica no
+// pedido (choice_reason), no histórico e na auditoria. Quem liga/desliga: compras.aprovar (pessoa; o Lion não).
+export const MIN_JUSTIFICATIVA = 10;
+export const COMPRAS_OPCOES = {
+  compras_justificativa_cotacao: { label: `Exigir justificativa (mín. ${MIN_JUSTIFICATIVA} letras) ao escolher cotação que não seja a mais barata`, perm: 'compras.aprovar' },
+};
+const optOn = (cid, k) => companySetting(cid, k, '0') === '1';
+export const justificativaObrigatoria = (cid) => optOn(cid, 'compras_justificativa_cotacao');
+const letters = (s) => (String(s || '').match(/\p{L}/gu) || []).length;
+const quoteTotal = (lines, prices) => lines.reduce((t, l) => t + lineTotal(l.qty_milli, prices[l.id]), 0);
+/** A cotação mais barata (completa) se for MAIS barata que a escolhida; senão null. */
+function cheaperQuote(pid, lines, chosen, chosenPrices) {
+  const mine = quoteTotal(lines, chosenPrices);
+  let best = null;
+  for (const o of db.prepare('SELECT id, supplier_name, prices FROM purchase_quotes WHERE purchase_id = ? AND removed_at IS NULL AND id <> ?').all(pid, chosen.id)) {
+    const pr = JSON.parse(o.prices || '{}');
+    if (lines.some((l) => pr[l.id] == null)) continue;
+    const t = quoteTotal(lines, pr);
+    if (t < mine && (!best || t < best.total)) best = { id: o.id, supplier_name: o.supplier_name, total: t };
+  }
+  return best;
+}
+export function comprasOpcoes(cid, actor) {
+  purchaseViewer(actor);
+  return { opcoes: Object.fromEntries(Object.entries(COMPRAS_OPCOES).map(([k, o]) => [k, { on: optOn(cid, k), label: o.label, perm: o.perm, can_change: can(actor, o.perm) }])), min_justificativa: MIN_JUSTIFICATIVA };
+}
+/** Liga/desliga uma opção de Compras (pessoa com a permissão da opção; o Lion nunca). */
+export function setComprasOpcao(cid, actor, key, value) {
+  const u = human(actor);
+  const o = Object.hasOwn(COMPRAS_OPCOES, key) ? COMPRAS_OPCOES[key] : null;
+  if (!o) throw fail('OPCAO_INVALIDA', 'Opção inválida');
+  requirePerm(actor, o.perm, 'Você não tem permissão para mudar esta opção de Compras.');
+  const v = value === true || value === 1 || value === '1' || value === 'true';
+  const before = optOn(cid, key);
+  setCompanySetting(cid, key, v ? '1' : '0');
+  if (before !== v) audit(cid, who(u), 'compras.opcao', 'company_setting', null, { opcao: key, de: before, para: v });
+  return comprasOpcoes(cid, actor);
+}
+
 /** Escolher a cotação: os preços dela vão para os itens e o fornecedor passa a ser o da cotação. */
 export function chooseQuote(cid, actor, id, qid, b = {}) {
   const u = buyer(actor);
@@ -1005,6 +1047,11 @@ export function chooseQuote(cid, actor, id, qid, b = {}) {
   const lines = activeLines(p.id);
   const missing = lines.filter((l) => prices[l.id] == null);
   if (missing.length) throw fail('COTACAO_DESATUALIZADA', `A cotação não tem preço para: ${missing.map((l) => l.description).join(', ')} (os itens mudaram depois dela; lance de novo)`, 409);
+  const why0 = longTxt(b.reason, 1000);
+  const cheaper = cheaperQuote(p.id, lines, q, prices); // 125
+  if (cheaper && justificativaObrigatoria(cid) && letters(why0) < MIN_JUSTIFICATIVA) {
+    throw fail('JUSTIFICATIVA_OBRIGATORIA', `Esta cotação (${brl(quoteTotal(lines, prices))}) não é a mais barata (${cheaper.supplier_name}, ${brl(cheaper.total)}). Justifique a escolha com pelo menos ${MIN_JUSTIFICATIVA} letras (prazo, qualidade, garantia…).`);
+  }
   const total = db.transaction(() => {
     const upd = db.prepare('UPDATE purchase_items SET unit_cents = ?, total_cents = ? WHERE id = ?');
     for (const l of lines) upd.run(prices[l.id], lineTotal(l.qty_milli, prices[l.id]), l.id);
@@ -1013,7 +1060,7 @@ export function chooseQuote(cid, actor, id, qid, b = {}) {
   const n = db.prepare('SELECT COUNT(*) FROM purchase_quotes WHERE purchase_id = ? AND removed_at IS NULL').pluck().get(p.id);
   const why = longTxt(b.reason, 1000);
   log(p.id, u.id, `Cotação escolhida: ${q.supplier_name} · ${brl(total)} (${n} cotação(ões) no total)${why ? ` · justificativa: ${why}` : ''}`);
-  audit(cid, who(u), 'compras.cotacao_escolhida', 'purchase', p.id, { quote_id: q.id, total_cents: total, cotacoes: n });
+  audit(cid, who(u), 'compras.cotacao_escolhida', 'purchase', p.id, { quote_id: q.id, total_cents: total, cotacoes: n, ...(cheaper ? { mais_barata: false, menor_total_cents: cheaper.total, menor_quote_id: cheaper.id, justificativa: why } : {}) });
   return purchaseDetail(cid, actor, p.id);
 }
 
@@ -1272,6 +1319,7 @@ export function meta(cid, actor) {
     can_view_stock: sv, can_move: can(actor, 'estoque.movimentar'), can_adjust: can(actor, 'estoque.ajustar'),
     can_request: can(actor, 'compras.solicitar'), can_buy: can(actor, 'compras.gerenciar'), can_approve: can(actor, 'compras.aprovar'), can_fin: can(actor, 'financeiro.editar'),
     can_os: can(actor, 'manutencao.editar'), rating_criteria: RATING_CRITERIA,
+    justificativa_obrigatoria: justificativaObrigatoria(cid), min_justificativa: MIN_JUSTIFICATIVA, can_options: can(actor, 'compras.aprovar'), // 125
     locations: sv || can(actor, 'compras.solicitar') || can(actor, 'compras.gerenciar') ? db.prepare('SELECT id, name, unit_id FROM stock_locations WHERE company_id = ? AND archived_at IS NULL ORDER BY name').all(cid).filter((l) => unitInScope(scope, l.unit_id)) : [],
     items: db.prepare('SELECT id, code, description, unit, category, location_id, avg_cost_cents FROM stock_items WHERE company_id = ? AND archived_at IS NULL ORDER BY description LIMIT 3000').all(cid),
     units_company: scope ? selectableUnits(cid, actor) : db.prepare('SELECT id, name, code FROM units WHERE company_id = ? AND active = 1 ORDER BY name').all(cid),
@@ -1450,6 +1498,8 @@ export function comprasRouter({ auth }) {
   const qs = (req) => Object.fromEntries(Object.entries(req.query || {}).map(([k, v]) => [k, String(v ?? '')]));
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_FILE, files: 1 } });
   r.get('/meta', auth, wrap((req) => meta(cid(req), actor(req))));
+  r.get('/opcoes', auth, wrap((req) => comprasOpcoes(cid(req), actor(req)))); // 125
+  r.put('/opcoes', auth, wrap((req) => setComprasOpcao(cid(req), actor(req), String(b(req).key || ''), b(req).on)));
   r.get('/resumo', auth, wrap((req) => summary(cid(req), actor(req))));
   // estoque
   r.get('/locais', auth, wrap((req) => ({ list: listLocations(cid(req), actor(req), { all: truthy(req.query.todos) }) })));

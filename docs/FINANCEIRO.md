@@ -59,3 +59,16 @@ Lançamentos cancelados ou marcados como "não aparece no site" nunca aparecem.
 
 `/api/financeiro`: `GET /meta`, `/resumo`, `/busca?audience&doc`, `GET|POST /lancamentos`, `PUT /lancamentos/:id`, `POST /lancamentos/:id/avisar`, `GET /lancamentos/:id/arquivo`, `POST /importar`; 114: `POST /lancamentos/:id/parcial` (`paid`, `paid_at`, `saldo_due`, `method`, `account_id`), `GET|POST /recorrentes`, `PUT /recorrentes/:id`, `POST /recorrentes/gerar` (`month`, `id`).
 Site: `GET /portal/api/me/finance`, `GET /portal/api/me/finance/:id/file`.
+
+## 📈 Reajuste de recorrentes por índice (125) — opção DESLIGADA por padrão
+
+Código: `src/fin-reajuste.js` (migração `125_fin_reajuste`), tela em 💰 Financeiro › 📈 Reajustes (`public/fin-rotinas.js`).
+
+- **Opção da empresa** (`company_settings.fin_reajuste_indice`), desligada por padrão: desligada, nada muda. Liga/desliga quem tem **financeiro.reajustar** (permissão nova, só pessoas — HUMAN_ONLY).
+- Em cada recorrente: **índice** (IPCA, IGP-M, INPC ou "outro" com o nome) e **mês da data-base** (1..12) — `PUT /api/financeiro/recorrentes/:id/indice` (financeiro.editar).
+- O sistema lista os recorrentes que **chegam à data-base** (mês da data-base deste ano até o mês que vem) sem reajuste proposto/aplicado/recusado para aquele ano — `GET /api/financeiro/reajustes`.
+- **O percentual do índice é INFORMADO por uma pessoa** (financeiro.editar), com a **fonte** obrigatória; nada é buscado nem inventado. Aceita índice negativo (−50% a 100%, até 4 casas). `POST /api/financeiro/reajustes` { recurring_id, pct, source, period? }.
+- **Aplica só com aprovação humana** (financeiro.reajustar; o Lion nunca): `POST /api/financeiro/reajustes/:id/aprovar`. Muda o valor do recorrente para as cobranças **ainda não geradas**; o valor anterior fica no histórico (`fin_recurring_adjustments.old_cents`) e na auditoria (`financeiro.reajuste_aplicado`). Cobranças já geradas em aberto daquele mês em diante **não mudam sozinhas**: a resposta as lista para conferência. Se o valor do recorrente mudou depois da proposta, a aprovação é recusada (409 `MUDOU`).
+- Recusar (`/recusar`, financeiro.reajustar) e cancelar a proposta (`/cancelar`, quem propôs ou quem aprova), sempre com motivo.
+- **Periodicidade mínima de 12 meses** (desde o início do recorrente e desde o último reajuste aplicado): Lei 10.192/2001, art. 2º, § 1º (https://www.planalto.gov.br/ccivil_03/leis/leis_2001/l10192.htm).
+- Testes: `test/frente125-opcoes.test.js`.
