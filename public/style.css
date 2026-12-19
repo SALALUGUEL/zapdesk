@@ -1162,3 +1162,37 @@ td.n, th.n { text-align: right; white-space: nowrap; }
   #emAccF label { display: grid; gap: 3px; min-width: 0; }
   #emAccF #emLw { white-space: normal; text-align: left; }
 }
+
+/* ===== QA visual (frente 123) ===== */
+/* Configurações › Setores e robô: os dois selects de cada setor ficam juntos e descem para a linha de baixo em telas estreitas */
+.dept-list .dept-sel { display: inline-flex; gap: 6px; min-width: 0; }
+.dept-list .dept-sel select { min-width: 0; }
+/* Financeiro › Lançamentos: a célula de ações era "display:flex" e quebrava a linha da tabela (borda cortada); volta a ser célula, botões em linha */
+#finTable td.row { display: table-cell; vertical-align: middle; }
+#finTable td.row > .btn { margin: 2px 0; }
+/* link com cara de botão (⬇️ CSV, Baixar cópia, 📄 arquivo): sem sublinhado azul de link */
+a.btn { text-decoration: none; }
+a.btn:not(.primary):not(.danger):not(.ai) { color: var(--text); }
+/* filtros com caixa de marcar ("mostrar desativados", "só vencidos"…): caixa ao lado do texto, não em cima */
+.rep-filters label:has(> input[type=checkbox]:first-child), .rep-filters label:has(> input[type=radio]:first-child) { flex-direction: row; align-items: center; gap: 6px; }
+.rep-filters label > input[type=checkbox]:first-child, .rep-filters label > input[type=radio]:first-child { width: auto; flex: 0 0 auto; }
+@media (max-width: 800px) {
+  .dept-list li { flex-wrap: wrap; row-gap: 6px; }
+  .dept-list li > input[type=text] { flex: 1 1 140px; }
+  .dept-list .dept-sel { flex: 1 1 100%; flex-direction: column; }
+  .dept-list .dept-sel select { width: 100%; min-height: 36px; }
+  /* Financeiro › Lançamentos: a coluna de ações (🎁 ✅ 📲 💵 ✏️) não pode ficar mais estreita que um botão — senão "✅ Recebido" é cortado */
+  #finTable td.row { min-width: 228px; }
+  /* Ajustes › SLA, filas e motivos: "Etiquetas por equipe" e "Pesquisa de satisfação por canal" — nome e situação em cima, a lista inteira embaixo */
+  #atdCanaisBox ul.plain li, #atdPesquisaBox ul.plain li { flex-wrap: wrap; justify-content: flex-start; align-items: center; row-gap: 6px; }
+  #atdCanaisBox ul.plain li > select, #atdPesquisaBox ul.plain li > select { order: 3; flex: 1 1 100%; width: 100%; min-height: 36px; }
+  /* Frota › proprietário/investidor e Licenciados › Por mês: rótulo em cima do mês, sem quebrar no meio da frase */
+  .dlg label:has(> [data-pt-mes]) { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+  .dlg [data-pt-rel] { min-height: 36px; }
+  /* Configurações › Usuários: setores de cada pessoa (botões liga/desliga) com altura de toque e sem quebrar o nome */
+  #usersTable .dept-toggle { min-height: 32px; padding: 4px 10px; white-space: nowrap; }
+  /* Configurações › Chat do site: seletor de cor */
+  .dlg input[type=color] { min-height: 36px; min-width: 48px; }
+  /* links de texto dentro de parágrafos (E-mail › "Preencher a sugestão", Assistência 24h › "alterar") viram alvos de toque maiores */
+  .dlg p button.link, .dlg .small-note button.link, .dlg .muted button.link { display: inline-block; min-height: 32px; padding: 4px 2px; }
+}
