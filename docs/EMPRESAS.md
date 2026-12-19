@@ -68,6 +68,31 @@ A regra é a mesma em todos: quem **não** é restrito (o administrador, o Lion 
 
 Ficam de fora de propósito (não são de uma unidade): as **categorias** do caixa, o **cadastro de itens** do estoque, a **avaliação de fornecedores** (média da empresa), a **numeração** das faturas (só o administrador) e a busca de cliente por CPF/CNPJ.
 
+## Empresa ativa: uma pessoa em mais de uma empresa do sistema (migração 111)
+
+Cada usuário tem **uma empresa de origem** (a do cadastro). A empresa principal pode liberar a ele o acesso a **outras empresas do sistema** (por exemplo, a de um licenciado). Quem tem mais de uma empresa vê no topo o seletor **🏢 empresa**; ao trocar, a página recarrega e todos os módulos passam a mostrar os dados da empresa escolhida.
+
+- **Onde liberar:** menu do usuário (canto superior direito) › **🏢 Acessos a outras empresas**. Escolha a pessoa, a empresa e o **papel lá** (atendente ou administrador). "Retirar" tira o acesso (o histórico fica na lista, apagado).
+- **Quem libera:** quem tem a permissão **`empresas.acessos`** ("Empresas: liberar acesso a outra empresa"), **com a empresa principal ativa**. O administrador da principal já tem. É **só de pessoas**: o Lion nunca recebe. Administrador de outra empresa (inclusive de licenciado) não libera nada, nem para si.
+- **A troca vale para a sessão** (este aparelho/navegador). Os outros aparelhos da mesma pessoa continuam na empresa em que estavam. Entrar de novo começa na empresa de origem.
+- **Só entre as empresas liberadas:** pedir uma empresa sem acesso responde 404 e nada muda. Acesso retirado ou empresa desativada: a sessão volta sozinha para a empresa de origem.
+- **Papel por empresa:** na empresa de origem vale o cadastro de sempre. Nas outras vale o papel marcado no acesso; as **permissões avulsas** e o superadministrador valem só na origem. Com outra empresa ativa, a pessoa também não troca o próprio celular da verificação em duas etapas (troque de volta para a origem).
+- **O administrador continua vendo o que vê hoje:** sem acesso liberado não aparece seletor e nada muda.
+- **Auditoria:** cada troca fica registrada (`empresa_ativa.trocada`, com "de" e "para") na empresa de onde a pessoa saiu e na de destino; liberar e retirar (`empresa_ativa.acesso_liberado`, `empresa_ativa.acesso_retirado`) ficam na principal e na empresa do acesso.
+- **Login e 2FA não mudaram.** Só uma regra nova: quem é de uma empresa **inativa** (licenciado suspenso ou encerrado) não entra (`EMPRESA_INATIVA`) e as sessões abertas caem. A empresa principal sempre entra.
+
+### O atendimento do WhatsApp é da empresa principal
+
+As conversas, mensagens, setores, respostas rápidas, etiquetas, agendamentos e o chat interno (tabelas antigas de `src/db.js`) **não têm empresa**: são da empresa principal (há um WhatsApp só). Por isso, com **outra empresa ativa**:
+
+- as rotas do atendimento respondem **403** (`ATENDIMENTO_DA_EMPRESA_PRINCIPAL`): conversas, mensagens, pedidos de conversa, contatos, grupos, supervisor, relatórios, acessos, etiquetas, disparos, canal oficial, MCP, saúde do sistema, avisos, chat do site, agendamentos, backup, setores, chat interno, respostas rápidas, encaminhamento, configurações gerais, WhatsApp, chave dos arquivos e presença; os arquivos das conversas (`/media`) respondem 401;
+- o tempo real (socket.io) recusa a conexão, e ao trocar de empresa o tempo real daquela sessão é derrubado para reconectar já com a empresa nova;
+- os avisos da fila, os pedidos de conversa, o canal geral do chat interno e os alertas do servidor vão só para a equipe da empresa principal;
+- no CRM, a ficha do cliente não mostra conversas, "cliente da conversa" e "importar conversas" não funcionam e não dá para salvar arquivo de mensagem;
+- a tela esconde a lista de conversas e mostra um aviso; os módulos seguem pelo botão **Módulos**.
+
+Rotas (`/api/empresa-ativa`): `GET /` (empresa ativa, empresas da pessoa), `POST /` `{company_id}` (trocar), `GET /acessos`, `POST /acessos` `{user_id, company_id, role}`, `DELETE /acessos/:userId/:companyId`. Código: `src/core/empresa-ativa.js`, `public/empresa-ativa.js`; testes: `test/multiempresa-ativa.test.js` (servidor de verdade) e `test/multiempresa-ativa-unit.test.js`.
+
 ## Permissões
 - Permissão **`empresas.gerenciar`**: "Cadastrar empresas do grupo, CNPJs, sócios, documentos societários e unidades". O administrador já tem. Ela é **só para pessoas**: o Lion (IA) e as automações nunca recebem.
 - Sem essa permissão, o funcionário só consegue a lista resumida (`GET /meta`): empresas ativas e unidades, para escolher um CNPJ ou uma unidade em outras telas.
@@ -75,6 +100,7 @@ Ficam de fora de propósito (não são de uma unidade): as **categorias** do cai
 - Inclusões, alterações, downloads de arquivo e mudanças de unidade ficam no registro de auditoria (sem dados pessoais no detalhe).
 
 ## O que ainda não faz
+- WhatsApp próprio por empresa: as conversas continuam só da empresa principal (falta decidir o número de cada licenciado e pôr `company_id` nas tabelas do atendimento).
 - Tarefas, jurídico, contabilidade, fiscal, orçamento, precificação e licitações **não** filtram por unidade (as tarefas já se limitam por setor). Na contabilidade e no fiscal a separação é por CNPJ. (O patrimônio filtra: docs/PATRIMONIO.md.)
 - O alerta de estoque mínimo continua somando todos os locais.
 - A Assistência 24h não tem cartão no Painel do gestor.
@@ -156,3 +182,7 @@ Todas, menos `/meta` e `/escopo`, exigem `empresas.gerenciar`. Sem ela a respost
 - Só adiciona a coluna `unit_id` (opcional, com índice por empresa) em `fin_accounts`, `fin_entries`, `invoices`, `receipts` e `purchases`. `hr_employees.unit_id` e `stock_locations.unit_id` já existiam. Nada é preenchido nos registros antigos: sem unidade, valem as regras de herança da tabela acima (placa, fatura, local).
 
 Testes: `test/empresas.test.js`, `test/isolamento.test.js` (suíte única de isolamento entre empresas de todos os módulos e do escopo por unidade nos módulos do carro), `test/escopo-modulos.test.js` (escopo por unidade em contas e caixa, Financeiro, Faturamento, RH e Compras e estoque) e `test/painel-unidade.test.js` (Painel do gestor por unidade para o restrito; para o administrador e o não restrito, igual ao de antes).
+
+## Banco (migração 111, `src/core/empresa-ativa.js`)
+- `user_companies` (user_id, company_id, role, granted_by, granted_at, revoked_by, revoked_at): acesso de uma pessoa a uma empresa que não é a de origem. Retirar marca `revoked_at` (nada é apagado).
+- `sessions.active_company_id`: empresa ativa da sessão (vazio = empresa de origem). `auth()` aplica em `req.user` (`company_id`, `role`, `permissions`, `home_company_id`, `atendimento`), por isso `companyOf(req.user)` respeita a empresa ativa em todas as rotas.

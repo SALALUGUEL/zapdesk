@@ -80,6 +80,7 @@ import '../contabil-lotes.js'; // 097 (SAL ACCOUNTING: lote mensal ao escritóri
 import '../ged/avisos.js'; // 106 (SAL DOCS: aviso automático de vencimento; SAL CONNECT: eventos de negócio nos webhooks de saída)
 import '../rh-gestao.js'; // 104 (SAL PEOPLE: avaliação de desempenho, escalas, férias coletivas, fechamento mensal e ASO)
 import '../fin-despesas.js'; // 103 (SAL FINANCE: cenários, regras de conciliação, rateio, despesas da equipe e cartões corporativos; carrega fin-gestao.js)
+import '../core/empresa-ativa.js'; // 111 (SAL CORE multiempresa: empresa ativa por sessão, acessos a outras empresas, atendimento só na empresa principal)
 import '../ligacoes.js'; // 107 (ligações entre módulos: carros do contrato público, nota → fatura, requisição da OS, pneus do Compras, venda → conta a receber, defesa da multa)
 import '../horas-uteis.js'; // 108 (SAL CORE: calendário de horas úteis — expediente, feriados da empresa na tabela do Jurídico, opções)
 import '../marketing-beneficios.js'; import '../governanca-avisos.js'; // 109 (Marketing: benefício na fatura e origem no pedido; NPS no WhatsApp; Governança: avisos ativos)

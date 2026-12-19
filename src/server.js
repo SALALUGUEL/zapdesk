@@ -113,6 +113,7 @@ import { phoneVariants } from './core/validate.js';
 import * as portal from './portal/store.js';
 import * as portalAccess from './portal/acesso.js';
 import { REVIEW_DEFAULTS, validReviewUrl } from './avaliacao.js';
+import * as ativa from './core/empresa-ativa.js'; // 111: empresa ativa (multi-CNPJ) e atendimento só na empresa principal
 
 const PORT = Number(process.env.PORT || 3000);
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -159,11 +160,12 @@ function userFromCookie(header) {
   const u = db.prepare(`
     SELECT u.id, u.name, u.username, u.role${USER_EXTRA} FROM sessions s JOIN users u ON u.id = s.user_id
     WHERE s.token = ? AND u.active = 1 AND s.created_at > ?`).get(hashToken(token), minCreated) || null;
-  return u && seg.sessionAlive(hashToken(token), u) ? u : null; // 093: inatividade (se a empresa ligou) e último uso
+  return u && seg.sessionAlive(hashToken(token), u) ? ativa.aplicarEmpresaAtiva(u, hashToken(token)) : null; // 093: inatividade (se a empresa ligou) e último uso; 111: empresa ativa da sessão
 }
 function auth(req, res, next) {
   req.user = userFromCookie(req.headers.cookie);
   if (!req.user) return res.status(401).json({ error: 'Faça login' });
+  if (ativa.foraDoAtendimento(req.user, req.originalUrl)) return res.status(403).json({ error: ativa.MSG_ATENDIMENTO, code: 'ATENDIMENTO_DA_EMPRESA_PRINCIPAL' }); // 111
   next();
 }
 function admin(req, res, next) {
@@ -206,6 +208,7 @@ function checkLogin(req, res) {
     res.status(401).json({ error: `Usuário ou senha incorretos${left > 0 && left <= 2 ? `. Restam ${left} tentativa(s) antes do bloqueio temporário.` : ''}` });
     return null;
   }
+  if (!ativa.contaLiberada(user)) { res.status(403).json({ error: 'A empresa desta conta está inativa. Fale com a empresa principal.', code: 'EMPRESA_INATIVA' }); return null; } // 111
   return user;
 }
 // ---------- várias contas no mesmo aparelho (trocar de perfil sem sair) ----------
@@ -313,7 +316,7 @@ app.post('/api/logout', (req, res) => {
 // Setores de um usuário (vazio = atende todos os setores)
 const userDepartments = (userId) => db.prepare('SELECT department_id FROM user_departments WHERE user_id = ?').all(userId).map((r) => r.department_id);
 
-app.get('/api/me', auth, (req, res) => res.json({ ...req.user, permissions: [...userPermissions(req.user)], server_time: Date.now() / 1000, presence: db.prepare('SELECT presence FROM users WHERE id = ?').get(req.user.id)?.presence || 'online', privacy: privacy.privacyOn() && req.user.role !== 'admin', my_requests: privacy.myPending(req.user), ai: ai.aiEnabled(), whatsapp: wa.getState(), team_unread: team.totalUnread(req.user.id), departments: userDepartments(req.user.id), wait_alert_minutes: Number(getSetting('wait_alert_minutes') || 0) }));
+app.get('/api/me', auth, (req, res) => res.json({ ...req.user, permissions: [...userPermissions(req.user)], server_time: Date.now() / 1000, presence: db.prepare('SELECT presence FROM users WHERE id = ?').get(req.user.id)?.presence || 'online', privacy: privacy.privacyOn() && req.user.role !== 'admin', my_requests: privacy.myPending(req.user), ai: ai.aiEnabled(), whatsapp: req.user.atendimento === false ? null : wa.getState(), team_unread: req.user.atendimento === false ? 0 : team.totalUnread(req.user.id), departments: userDepartments(req.user.id), wait_alert_minutes: Number(getSetting('wait_alert_minutes') || 0) }));
 
 // ---------- conversas ----------
 app.get('/api/chats', auth, (req, res) => {
@@ -359,6 +362,7 @@ app.get('/api/chats', auth, (req, res) => {
 app.use('/api/chats/:id', (req, res, next) => {
   if (req.params.id === 'new' || req.path === '/request') return next();
   const user = userFromCookie(req.headers.cookie);
+  if (user && !ativa.atendimentoDaEmpresa(user.company_id)) return res.status(403).json({ error: ativa.MSG_ATENDIMENTO, code: 'ATENDIMENTO_DA_EMPRESA_PRINCIPAL' }); // 111
   const chat = user && getChat(req.params.id);
   if (chat && !privacy.canSee(user, chat)) {
     return res.status(403).json({ error: `Esta conversa está com ${chat.assigned_name || 'outra pessoa'}. Toque em "Solicitar conversa".`, locked: true, chat: privacy.lockedView(chat) });
@@ -938,7 +942,7 @@ app.get('/api/system/health', auth, admin, (req, res) => {
   res.json({ ...h, errors: system.recentErrors(Math.floor(Date.now() / 1000) - 24 * 3600).slice(-30).reverse() });
 });
 // A cada 10 minutos: se algo virou "erro", avisa os administradores no celular
-const adminIds = () => db.prepare("SELECT id FROM users WHERE role = 'admin' AND active = 1").all().map((u) => u.id);
+const adminIds = () => db.prepare("SELECT id FROM users WHERE role = 'admin' AND active = 1 AND COALESCE(company_id, 1) = 1").all().map((u) => u.id); // 111: alertas do servidor só para a empresa principal
 const healthTick = () => {
   try {
     const { checks } = system.healthChecks({ waState: wa.getState() });
@@ -1027,6 +1031,7 @@ startAssistencia();
 app.use('/api/webhooks-saida', webhooksRouter({ auth })); // 100: webhooks de saída (HMAC, fila e reenvio)
 app.use('/api/atendimento', atd.atendimentoRouter({ auth })); // 100: SLA e distribuição por fila, motivos, relatório
 app.use('/api/ligacoes', ligacoesRouter({ auth })); // 107: ligações entre módulos (docs/LIGACOES.md)
+app.use('/api/empresa-ativa', ativa.empresaAtivaRouter({ auth, sessionOf: (req) => hashToken(parseCookies(req.headers.cookie)[COOKIE] || '') })); // 111: troca de empresa ativa e acessos
 atd.setAtendimentoDeps({
   isOpen: () => getSetting('hours_enabled') !== '1' || bot.isOpenNow(),
   isConnected: (id) => [...io.sockets.sockets.values()].some((s) => s.data.user?.id === id), // "online" só com o ZapDesk aberto
@@ -1354,7 +1359,7 @@ app.patch('/api/users/:id', auth, (req, res) => {
   if (!isSelf && !req.user.is_superadmin && !db.prepare('SELECT 1 FROM users WHERE id = ? AND COALESCE(company_id, 1) = ?').get(id, companyOf(req.user))) return res.status(404).json({ error: 'Usuário não encontrado' });
   const { name, password, role, active, phone } = req.body || {};
   // 080: o celular recebe o código da verificação em duas etapas — só o administrador cadastra/troca (Ajustes › Usuários)
-  if (phone !== undefined && req.user.role !== 'admin') return res.status(403).json({ error: 'Só o administrador cadastra ou troca o celular (Ajustes › Usuários)' });
+  if (phone !== undefined && (req.user.role !== 'admin' || (isSelf && req.user.home_company_id && companyOf(req.user) !== req.user.home_company_id))) return res.status(403).json({ error: 'Só o administrador cadastra ou troca o celular (Ajustes › Usuários)' });
   if (password) { try { seg.validatePassword(password, { username: db.prepare('SELECT username FROM users WHERE id = ?').get(id)?.username, companyId: companyOf(req.user) }); } catch (e) { return res.status(400).json({ error: e.message, code: e.code }); } } // 093
   // 105: trocar a PRÓPRIA senha exige a senha atual (o administrador trocando a de outra pessoa não precisa)
   if (password && isSelf) { const chk = seg.checkCurrentPassword(req.user, req.body?.current_password, bcrypt); if (!chk.ok) return res.status(chk.status).json({ error: chk.error, code: chk.code }); }
@@ -1479,7 +1484,7 @@ app.get('/api/media-key', auth, (req, res) => {
 });
 function mediaUser(req) {
   const fromCookie = userFromCookie(req.headers.cookie);
-  if (fromCookie) return fromCookie;
+  if (fromCookie) return ativa.atendimentoDaEmpresa(fromCookie.company_id) ? fromCookie : null; // 111
   const [uid, exp, sig] = String(req.query.k || '').split('.');
   if (!uid || !exp || !sig || Number(exp) < Date.now() / 1000) return null;
   const good = mediaSig(Number(uid), Number(exp));
@@ -1563,6 +1568,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/frota-gestao.js"', `src="/frota-gestao.js?v=${BUILD}"`)
   .replace('src="/frota-cuidados.js"', `src="/frota-cuidados.js?v=${BUILD}"`)
   .replace('src="/ligacoes.js"', `src="/ligacoes.js?v=${BUILD}"`)
+  .replace('src="/empresa-ativa.js"', `src="/empresa-ativa.js?v=${BUILD}"`) // 111
   .replace('src="/compras.js"', `src="/compras.js?v=${BUILD}"`)
   .replace('src="/suprimentos.js"', `src="/suprimentos.js?v=${BUILD}"`)
   .replace('src="/estoque-avancado.js"', `src="/estoque-avancado.js?v=${BUILD}"`)
@@ -1612,6 +1618,7 @@ const io = new SocketServer(server);
 io.use((socket, next) => {
   const user = userFromCookie(socket.request.headers.cookie);
   if (!user) return next(new Error('unauthorized'));
+  if (!ativa.atendimentoDaEmpresa(user.company_id)) return next(new Error('atendimento_da_empresa_principal')); // 111: conversas só na empresa principal
   socket.data.user = user;
   socket.data.tokenHash = hashToken(parseCookies(socket.request.headers.cookie)[COOKIE]); // 105: para derrubar quando a sessão acabar
   next();
@@ -1635,6 +1642,7 @@ function kickDeadSockets() {
   } catch (e) { console.error('Tempo real: conferência de sessões', e.message); return 0; }
 }
 seg.setSessionKicker(kickDeadSockets);
+ativa.setSocketReset((th) => { for (const s of io.sockets.sockets.values()) if (s.data.tokenHash === th) s.disconnect(true); }); // 111: trocou de empresa → reconecta
 setInterval(kickDeadSockets, 60_000).unref(); // pega também a inatividade (se a empresa ligou) e o vencimento de 30 dias
 // ---------- online / ausente / offline ----------
 // Cada um escolhe o seu status; quem está com o ZapDesk fechado aparece como offline.

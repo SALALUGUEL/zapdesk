@@ -65,7 +65,7 @@ bus.on('message', ({ chat, message }) => {
 
 /** Quem atende a fila de um setor: quem é do setor + quem não tem setor definido (atende tudo). */
 function queueUsers(departmentId) {
-  return db.prepare(`SELECT u.id FROM users u WHERE u.active = 1 AND (
+  return db.prepare(`SELECT u.id FROM users u WHERE u.active = 1 AND COALESCE(u.company_id, 1) = 1 AND ( -- 111: a fila é da empresa principal
       NOT EXISTS (SELECT 1 FROM user_departments ud WHERE ud.user_id = u.id)
       OR ? IS NULL
       OR EXISTS (SELECT 1 FROM user_departments ud WHERE ud.user_id = u.id AND ud.department_id = ?))`)

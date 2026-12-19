@@ -45,7 +45,7 @@ export function lockedView(chat) {
 }
 export const viewFor = (user, chat) => (canSee(user, chat) ? chat : lockedView(chat));
 
-const admins = () => db.prepare("SELECT id FROM users WHERE role = 'admin' AND active = 1").all().map((u) => u.id);
+const admins = () => db.prepare("SELECT id FROM users WHERE role = 'admin' AND active = 1 AND COALESCE(company_id, 1) = 1").all().map((u) => u.id); // 111: conversas são da empresa principal
 const activeUser = (id) => (id ? db.prepare('SELECT id, name FROM users WHERE id = ? AND active = 1').get(id) : null);
 
 function requestRow(id) {

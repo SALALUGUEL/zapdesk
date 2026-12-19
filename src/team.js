@@ -46,7 +46,7 @@ export const dmChannel = (a, b) => `dm:${Math.min(a, b)}:${Math.max(a, b)}`;
 
 /** Quem participa do canal (ids), ou null se o usuário não pode acessá-lo. */
 export function members(channel, userId) {
-  if (channel === 'geral') return db.prepare('SELECT id FROM users WHERE active = 1').all().map((u) => u.id);
+  if (channel === 'geral') return db.prepare('SELECT id FROM users WHERE active = 1 AND COALESCE(company_id, 1) = 1').all().map((u) => u.id); // 111: chat interno da empresa principal
   const g = /^g:(\d+)$/.exec(channel);
   if (g) {
     const ids = groupMemberIds(Number(g[1]));
@@ -77,7 +77,7 @@ export function channels(userId) {
       FROM team_groups g JOIN team_group_members m ON m.group_id = g.id AND m.user_id = ? ORDER BY g.name`).all(userId)) {
     list.push({ id: `g:${g.id}`, group_id: g.id, name: g.name, kind: 'grupo', members_count: g.n, created_by: g.created_by });
   }
-  for (const u of db.prepare('SELECT id, name FROM users WHERE active = 1 AND id != ? ORDER BY name').all(userId)) {
+  for (const u of db.prepare('SELECT id, name FROM users WHERE active = 1 AND COALESCE(company_id, 1) = 1 AND id != ? ORDER BY name').all(userId)) { // 111
     list.push({ id: dmChannel(userId, u.id), name: u.name, kind: 'dm', user_id: u.id });
   }
   return list.map((c) => ({ ...c, unread: unread(userId, c.id), last: lastMessage(c.id) }))
@@ -133,7 +133,7 @@ function canManage(group, user) {
   return groupMemberIds(group.id).includes(user.id);
 }
 function cleanMembers(list, user) {
-  const valid = new Set(db.prepare('SELECT id FROM users WHERE active = 1').all().map((u) => u.id));
+  const valid = new Set(db.prepare('SELECT id FROM users WHERE active = 1 AND COALESCE(company_id, 1) = 1').all().map((u) => u.id)); // 111
   const ids = [...new Set((Array.isArray(list) ? list : []).map(Number).filter((id) => valid.has(id)))];
   if (!ids.includes(user.id)) ids.push(user.id); // quem cria/edita sempre fica no grupo
   return ids;

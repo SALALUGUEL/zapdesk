@@ -87,6 +87,8 @@ async function start() {
   if (state.me.server_time) state.clockSkew = state.me.server_time - Date.now() / 1000;
   initTopbar();
   document.body.classList.toggle('is-admin', state.me.role === 'admin');
+  await window.empresaAtivaInit?.(state.me); // 111: seletor de empresa ativa
+  if (state.me.atendimento === false) return window.empresaAtivaSemAtendimento?.(); // 111: conversas só na empresa principal
   if (!state.me.ai) { $('#btnSuggest').title = 'Cadastre a chave da Claude em Configurações'; }
   renderWa(state.me.whatsapp);
   state.myRequests = new Set(state.me.my_requests || []);
