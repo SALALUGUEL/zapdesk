@@ -184,7 +184,7 @@ Tudo opcional. Item sem rastreio e empresa com a opção desligada funcionam exa
 
 ### 🏷️ Lote, validade, número de série e etiquetas
 - No cadastro do item: **controla lote**, **controla validade**, **controla número de série** (só para unidade inteira: un, pç, jogo…) e **código de barras** (opcional, único na empresa; em branco usa o código do item).
-- **Entrada / recebimento / devolução / ajuste:** o item rastreado exige o lote (e a validade) e uma série por unidade. A série não pode já estar em estoque nem ter sido usada. No recebimento do pedido, cada linha aceita `lot`, `expiry` e `serials` pela API (a tela de recebimento ainda não pede: ver "Não faz").
+- **Entrada / recebimento / devolução / ajuste:** o item rastreado exige o lote (e a validade) e uma série por unidade. A série não pode já estar em estoque nem ter sido usada. No recebimento do pedido, cada linha aceita `lot`, `expiry` e `serials`. Desde a frente 115, a **tela de recebimento** também pede esses campos, só nas linhas de item rastreado: lote, validade e nº de série (um por unidade, separados por vírgula ou linha). São opcionais ali; o que entrar sem eles fica no saldo "sem lote"/"sem série". O detalhe do pedido traz `track_lot`/`track_expiry`/`track_serial` em cada linha, e a lista de recebimentos mostra o lote e a validade que entraram.
 - **Saída:** escolhe o lote (lista com saldo e validade). **Lote vencido é bloqueado**; para usar mesmo assim, marca "usar vencido", e isso exige `estoque.ajustar` e vai para a auditoria. Com série, escolhe quais séries saem.
 - **Transferência** leva o lote e as séries para o local de destino.
 - **Rastreio da série:** cada série guarda o histórico (entrada, transferência, saída para carro/OS, devolução, baixa). A aba "Séries" busca pelo número e mostra em qual carro/OS ela foi instalada.
@@ -211,7 +211,7 @@ Tudo opcional. Item sem rastreio e empresa com a opção desligada funcionam exa
 
 - Consulta/manifestação de NF-e na SEFAZ e importação automática das notas (precisa de certificado digital; ver P-11).
 - Envio do pedido de compra pelo portal do fornecedor ou por e-mail automático (hoje: imprimir/PDF e a pessoa envia).
-- Leitura do código de barras por leitor/celular (as etiquetas são impressas; buscar pelo código é digitando). Tela de recebimento do pedido pedindo lote/série (hoje só pela API; a entrada avulsa pede).
+- Leitura do código de barras por leitor/celular (as etiquetas são impressas; buscar pelo código é digitando).
 - Justificativa obrigatória para escolher cotação que não é a de menor total (hoje é alerta; decisão do dono).
 - Requisição vinda direto da OS (peça que falta no estoque).
 - Custo médio por local (o custo médio é um só por item na empresa).

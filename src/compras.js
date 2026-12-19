@@ -834,12 +834,18 @@ export function purchaseDetail(cid, actor, id) {
   purchaseViewer(actor);
   const p0 = purchaseOf(cid, id, sc(actor, cid));
   const p = decorateP(db.prepare(`${P_SELECT} WHERE p.id = ?`).get(p0.id));
-  const items = activeLines(p.id).map((i) => ({ ...i, qty: i.qty_milli / 1000, received: i.received_milli / 1000, pending: (i.qty_milli - i.received_milli) / 1000 }));
+  // 115: o item do estoque diz se controla lote/validade/série (a tela de recebimento pede esses campos)
+  const trackOf = (itemId) => (itemId ? db.prepare('SELECT track_lot, track_expiry, track_serial FROM stock_items WHERE id = ? AND company_id = ?').get(itemId, cid) : null);
+  const items = activeLines(p.id).map((i) => {
+    const t = RT.tracking(trackOf(i.item_id));
+    return { ...i, qty: i.qty_milli / 1000, received: i.received_milli / 1000, pending: (i.qty_milli - i.received_milli) / 1000, track_lot: t.lot, track_expiry: t.expiry, track_serial: t.serial };
+  });
   const quotes = db.prepare('SELECT q.*, u.name AS created_by_name FROM purchase_quotes q LEFT JOIN users u ON u.id = q.created_by WHERE q.purchase_id = ? AND q.removed_at IS NULL ORDER BY q.total_cents, q.id')
     .all(p.id).map((q) => ({ ...q, prices: JSON.parse(q.prices || '{}'), chosen: q.id === p.quote_id }));
   const receipts = db.prepare(`SELECT r.*, u.name AS user_name, l.name AS location_name, f.status AS fin_status, f.amount_cents AS fin_amount_cents, f.due_date AS fin_due_date
     FROM purchase_receipts r LEFT JOIN users u ON u.id = r.user_id LEFT JOIN stock_locations l ON l.id = r.location_id LEFT JOIN fin_entries f ON f.id = r.fin_entry_id AND f.company_id = r.company_id
-    WHERE r.purchase_id = ? ORDER BY r.id`).all(p.id).map((r) => ({ ...r, lines: db.prepare('SELECT rl.*, pi.description FROM purchase_receipt_lines rl JOIN purchase_items pi ON pi.id = rl.purchase_item_id WHERE rl.receipt_id = ?').all(r.id) }));
+    WHERE r.purchase_id = ? ORDER BY r.id`).all(p.id).map((r) => ({ ...r, lines: db.prepare(`SELECT rl.*, pi.description, m.lot, m.expiry FROM purchase_receipt_lines rl JOIN purchase_items pi ON pi.id = rl.purchase_item_id
+      LEFT JOIN stock_movements m ON m.id = rl.movement_id WHERE rl.receipt_id = ?`).all(r.id) })); // 115: lote/validade que entrou
   const files = db.prepare(`SELECT f.id, f.kind, f.name, f.mime, f.size, f.at, f.quote_id, f.receipt_id, u.name AS user_name FROM purchase_files f
     LEFT JOIN users u ON u.id = f.user_id WHERE f.purchase_id = ? ORDER BY f.at, f.id`).all(p.id).map((f) => ({ ...f, kind_label: FILE_KINDS[f.kind] || f.kind }));
   const history = db.prepare(`SELECT e.body, e.at, u.name AS user_name FROM purchase_events e LEFT JOIN users u ON u.id = e.user_id WHERE e.purchase_id = ? ORDER BY e.at, e.id`).all(p.id);

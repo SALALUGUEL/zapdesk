@@ -13,6 +13,9 @@
   const opt = (obj, cur) => Object.entries(obj).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(v)}</option>`).join('');
   const locOpts = (cur, empty) => (empty ? `<option value="">${esc(empty)}</option>` : '') + ce.meta.locations.map((l) => `<option value="${l.id}"${Number(cur) === l.id ? ' selected' : ''}>${esc(l.name)}</option>`).join('');
   const stars = (v) => (v == null ? '<span class="muted">sem avaliação</span>' : `<b>${String(v.toFixed ? v.toFixed(1) : v).replace('.', ',')}</b> ${'★'.repeat(Math.round(v))}${'☆'.repeat(5 - Math.round(v))}`);
+  // 115: campos de lote/validade/séries do item rastreado na tela de recebimento do pedido de compra (opcionais)
+  const recvTrack = (i) => [i.track_lot ? `<input name="rl_${i.id}" maxlength="40" placeholder="lote" style="width:100px" />` : '', i.track_expiry ? `<input type="date" name="re_${i.id}" title="validade" />` : '',
+    i.track_serial ? `<textarea name="rs_${i.id}" rows="1" placeholder="nº de série (um por unidade, vírgula ou linha)" style="min-width:180px"></textarea>` : ''].filter(Boolean).join(' ') || '<span class="muted">—</span>';
   const CRIT = { prazo: 'Prazo', qualidade: 'Qualidade', preco: 'Preço', atendimento: 'Atendimento' };
   const gradeSel = (name) => `<label>${CRIT[name]} <select name="${name}" required><option value="">—</option>${[5, 4, 3, 2, 1].map((n) => `<option value="${n}">${n} ${'★'.repeat(n)}</option>`).join('')}</select></label>`;
   /** Bloco de avaliação (pedido de compra ou OS): a avaliação válida, as anuladas e o formulário. */
@@ -418,8 +421,9 @@
         <label>Data <input type="date" name="po_date" value="${m.today}" /></label><label>Entrega prevista <input type="date" name="expected_date" /></label>
         <button class="btn primary">Emitir pedido</button></form>` : ''}
       ${receiving ? `<form class="pt-new" data-ce-form="receber"><strong>📦 Receber mercadoria</strong>
-        <div class="table-wrap"><table class="table com-table"><tr><th>Item</th><th>Falta</th><th>Recebido agora</th></tr>
-        ${p.items.filter((i) => i.pending > 0).map((i) => `<tr><td>${esc(i.description)}</td><td>${qt(i.pending)} ${esc(i.unit)}</td><td><input name="rq_${i.id}" inputmode="decimal" style="width:80px" value="${qt(i.pending)}" /></td></tr>`).join('')}</table></div>
+        <div class="table-wrap"><table class="table com-table"><tr><th>Item</th><th>Falta</th><th>Recebido agora</th>${p.items.some((i) => i.pending > 0 && (i.track_lot || i.track_expiry || i.track_serial)) ? '<th>Lote / validade / nº de série</th>' : ''}</tr>
+        ${p.items.filter((i) => i.pending > 0).map((i) => `<tr><td>${esc(i.description)}</td><td>${qt(i.pending)} ${esc(i.unit)}</td><td><input name="rq_${i.id}" inputmode="decimal" style="width:80px" value="${qt(i.pending)}" /></td>${p.items.some((x) => x.pending > 0 && (x.track_lot || x.track_expiry || x.track_serial)) ? `<td>${recvTrack(i)}</td>` : ''}</tr>`).join('')}</table></div>
+        ${p.items.some((i) => i.pending > 0 && (i.track_lot || i.track_expiry || i.track_serial)) ? '<p class="muted small-note">Lote, validade e nº de série são opcionais no recebimento: o que entrar sem eles fica no saldo "sem lote"/"sem série" do local, para acertar depois. Séries: uma por unidade recebida.</p>' : ''}
         <div class="rep-filters"><label>Local de estoque <select name="location_id">${locOpts(p.location_id, '—')}</select></label>
           <label>Data <input type="date" name="date" value="${m.today}" /></label><label>Nº da nota <input name="invoice_number" maxlength="60" /></label>
           <label>Ler o XML da NF-e (opcional) <input type="file" name="xml" accept=".xml,text/xml,application/xml" data-ce-xml /></label></div>
@@ -430,7 +434,7 @@
         <p><button class="btn primary">Registrar recebimento</button></p></form>` : ''}
 
       ${p.receipts.length ? `<h4 class="dash-h">Recebimentos</h4><ul class="fr-links">${p.receipts.map((r) => `<li>${brDate(r.date)} · ${brl(r.total_cents)}${r.invoice_number ? ` · NF ${esc(r.invoice_number)}` : ''}${r.location_name ? ` · ${esc(r.location_name)}` : ''} · ${esc(r.user_name || '')}
-        <br><small class="muted">${r.lines.map((l) => `${qt(l.qty_milli / 1000)} × ${esc(l.description)}`).join(' · ')}</small>
+        <br><small class="muted">${r.lines.map((l) => `${qt(l.qty_milli / 1000)} × ${esc(l.description)}${l.lot ? ` (🏷️ lote ${esc(l.lot)}${l.expiry ? `, val. ${brDate(l.expiry)}` : ''})` : ''}`).join(' · ')}</small>
         ${r.fin_entry_id ? `<br><small>💰 Conta a pagar: ${brl(r.fin_amount_cents)} · ${r.fin_status === 'pago' ? 'paga' : r.fin_status === 'cancelado' ? 'cancelada' : `em aberto${r.fin_due_date ? `, vence ${brDate(r.fin_due_date)}` : ''}`}</small>` : ''}</li>`).join('')}</ul>` : ''}
 
       ${p.receipts.length ? ratingBlock(p.rating, p.ratings, p.can_rate, 'compra') : ''}
@@ -553,7 +557,9 @@
     }
     if (k === 'emitir') return actP(() => api(`/api/compras/pedidos/${p.id}/emitir`, { method: 'POST', body }), 'Pedido de compra emitido');
     if (k === 'receber') {
-      const lines = p.items.filter((it) => it.pending > 0).map((it) => ({ purchase_item_id: it.id, qty: f[`rq_${it.id}`].value }));
+      // 115: lote/validade/séries do item rastreado (opcionais; a API valida a quantidade de séries)
+      const trk = (it) => Object.fromEntries([['lot', `rl_${it.id}`], ['expiry', `re_${it.id}`], ['serials', `rs_${it.id}`]].filter(([, n]) => f[n] && f[n].value.trim()).map(([k, n]) => [k, f[n].value.trim()]));
+      const lines = p.items.filter((it) => it.pending > 0).map((it) => ({ purchase_item_id: it.id, qty: f[`rq_${it.id}`].value, ...trk(it) }));
       const payload = { lines, location_id: f.location_id.value, date: f.date.value, invoice_number: f.invoice_number.value, notes: f.notes.value, conta_pagar: f.conta_pagar?.checked ? '1' : '0', due_date: f.due_date?.value || '' };
       if (!confirm(`Registrar o recebimento?${payload.conta_pagar === '1' ? ' Será lançada uma conta a pagar EM ABERTO no Financeiro.' : ''}`)) return;
       return actP(() => api(`/api/compras/pedidos/${p.id}/receber`, { method: 'POST', body: payload }), 'Recebimento registrado');
