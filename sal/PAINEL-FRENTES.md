@@ -20,7 +20,8 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 
 | Frente | Migração | Situação |
 |---|---|---|
-| SAL SUPPLY + STOCK | 094 | em execução |
+| SAL SUPPLY + STOCK | 094 | concluída e integrada (19/12): inventário com aprovação, divergências, reposição, mapa de cotações, pedido imprimível |
+| SAL FLEET + DRIVER (rodada 2) | 101 | em execução: pneus, vistoria configurável, recall, checklist do motorista, garantia |
 | SAL TENDER | 095 | em execução |
 | SAL LEGAL | 096 | em execução |
 | SAL ACCOUNTING + TAX | 097 | em execução |

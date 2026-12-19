@@ -391,3 +391,16 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | BI | XLSX anexo ao e-mail agendado | ⬜ | — |
 | BI | Benchmark contra o mercado | ⛔ | fonte externa |
 | BI | Painéis em Power BI/Looker | ⛔ | decisão e credenciais |
+| Estoque | Inventário por local (contagem às cegas opcional) com ajuste só na aprovação humana e segregação de funções | ✅ | src/suprimentos.js (094); test/supply-inventario.test.js |
+| Compras | Divergência no recebimento registrada e resolvida pelo comprador | ✅ | purchase_divergences; test/supply-compras.test.js |
+| Estoque | Sugestão de reposição por consumo, prazo e compras em aberto | ✅ | suggestFor; test/supply-compras.test.js |
+| Compras | Mapa comparativo das cotações com justificativa da escolha | ✅ | comparativeMap; test/supply-compras.test.js |
+| Compras | Pedido de compra imprimível/PDF | ✅ | /api/compras/pedidos/:id/impressao |
+| Governança | Alçada para ajuste de inventário | ✅ | src/alcadas.js TIPOS.inventario |
+| Compras | Justificativa obrigatória para cotação mais cara | ⬜ | decisão do dono |
+| Estoque | Inventário cíclico (curva ABC) | ⬜ | — |
+| Estoque | Lote/validade/série e código de barras | ⬜ | — |
+| Compras | Requisição direto da OS quando falta peça | ⬜ | — |
+| Estoque | Custo médio por local | ⬜ | — |
+| Compras | Envio automático do pedido ao fornecedor | ⛔ | canal/remetente |
+| Compras | Importação/manifestação de NF-e na SEFAZ | ⛔ | certificado (P-11) |
