@@ -103,6 +103,7 @@ import { emailRouter } from './email.js';
 import { diretoriaRouter } from './diretoria.js';
 import { biRouter } from './bi.js'; // 091: SAL BI (indicadores de locadora, metas, relatórios salvos e envio agendado)
 import { licenciamentoRouter } from './licenciamento.js';
+import { licRoyaltiesRouter } from './licenciamento-royalties.js'; // 119: relatório mensal do que seria devido
 import { integracoesRouter, setProbe as setIntegrationProbe, logIntegration } from './integracoes.js';
 import { pagamentosRouter, pagamentosWebhookRouter } from './pagamentos/index.js'; // 077
 import { rentRouter } from './rent/routes.js'; // 086: SAL RENT (Comercial › 🗓️ Locações)
@@ -1027,6 +1028,7 @@ app.use('/api/pagamentos', pagamentosRouter({ auth })); // 077: cobrança Pix/bo
 app.use('/api/qualidade', qualidadeRouter({ auth }));
 app.use('/api/ged', gedRouter({ auth })); // SAL DOCS (090): repositório central, busca única e vencimentos
 app.use('/api/licenciamento', licenciamentoRouter({ auth }));
+app.use('/api/licenciamento', licRoyaltiesRouter({ auth })); // 119
 app.use('/api/patrimonio', patrimonioRouter({ auth }));
 app.use('/api/marketing', marketingRouter({ auth }));
 app.use('/api/marketing', marketingCrescimentoRouter({ auth })); // 098: consentimento, envios, indicação, NPS automático, calendário

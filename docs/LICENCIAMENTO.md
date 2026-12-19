@@ -66,6 +66,10 @@ O núcleo antigo do atendimento (conversas, mensagens, respostas rápidas, etiqu
 
 **Nenhuma cobrança é gerada**: nenhuma conta a receber, fatura ou lançamento, porque operação financeira é humana. Na aba Planos há só o relatório **"O que seria devido"**: para cada licenciado ativo, a mensalidade do plano (se definida) e o royalty (texto). O royalty em % **não é calculado**, porque a base (sobre o quê) depende do contrato. Sem valores definidos, o total aparece como "definir (P-22)".
 
+### Relatório mensal do que seria devido (119)
+
+Logo abaixo, **📅 Por mês** (`src/licenciamento-royalties.js`, migração `119_lic_royalty_bases`): escolha o mês e veja, por licenciado ativo, a **mensalidade** do plano, a **taxa de adesão** (só no mês do início do contrato) e o **royalty = % do plano × base do mês**. A base do mês (ex.: o faturamento que o licenciado declarou, conforme a base escrita no plano) é **informada pela equipe** na própria tabela (`licenciamento.gerenciar`; auditado `licenciamento.royalty_base`); o sistema não estima base nenhuma. Sem percentual aparece "definir (P-22)"; sem base, "informe a base do mês". "Total calculável" soma só o que tem valor, e a linha fica marcada "incompleto". **⬇️ CSV** para conferência (auditado `licenciamento.royalties_csv`). Continua **sem gerar cobrança** nem lançamento. Testes: `test/com-fin-portais-royalties.test.js`.
+
 ## Permissões
 
 | Permissão | O que libera |
@@ -77,7 +81,7 @@ As duas estão em `HUMAN_ONLY` e valem **só na matriz** (empresa 1) ou para o s
 
 ## Rotas (`/api/licenciamento`)
 
-`GET /meta`, `GET /resumo`, `GET /indicadores`, `GET /royalties` · `GET|POST /planos`, `PUT /planos/:id`, `POST /planos/:id/arquivar` · `GET|POST /licenciados`, `GET|PUT /licenciados/:id`, `POST /licenciados/:id/situacao`, `POST /licenciados/:id/territorios`, `POST /licenciados/:id/documentos` (multipart, campo `file`) · `GET /territorios`, `POST /territorios/:id/remover` · `POST /documentos/:id/arquivar`, `GET /documentos/:id/arquivo`.
+`GET /meta`, `GET /resumo`, `GET /indicadores`, `GET /royalties`, `GET /devido?mes=AAAA-MM`, `GET /devido.csv?mes=`, `PUT /devido/:id/base` (`{ mes, base, note }`; base vazia limpa) · `GET|POST /planos`, `PUT /planos/:id`, `POST /planos/:id/arquivar` · `GET|POST /licenciados`, `GET|PUT /licenciados/:id`, `POST /licenciados/:id/situacao`, `POST /licenciados/:id/territorios`, `POST /licenciados/:id/documentos` (multipart, campo `file`) · `GET /territorios`, `POST /territorios/:id/remover` · `POST /documentos/:id/arquivar`, `GET /documentos/:id/arquivo`.
 
 ## O que falta
 
