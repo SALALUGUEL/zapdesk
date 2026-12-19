@@ -29,6 +29,8 @@ Funcionário **restrito às suas unidades** vê só o **Aging** (das unidades de
 4. **Cancelar** (motivo obrigatório): proposta (quem propôs ou quem negocia) ou acordo ativo **sem parcela paga** → parcelas canceladas e as originais **reabertas**.
 5. **Quebra** (motivo obrigatório, acordo ativo com parcela paga): parcelas em aberto canceladas e o **saldo** vira UMA cobrança nova (`source='acordo_saldo'`, vence hoje), que pode ser negociada de novo.
 
+**Cobrança com recibo parcial de fatura (124)**: entra no acordo só o **saldo** (valor − recibos parciais ativos da fatura, `fin_entries.received_cents` da 122); os encargos incidem sobre o saldo; o já recebido fica guardado no item (`fin_agreement_items.received_cents`) e aparece no termo ("saldo: valor R$ X − R$ Y já recebidos"). Cobrança sem saldo é recusada (`SEM_SALDO`); se o saldo mudar entre a proposta e a aprovação (recibo emitido ou cancelado), a aprovação é recusada (409 `MUDOU`). A régua também usa o saldo em `{valor}` e `{valor_atualizado}`.
+
 Não entram em acordo: cobrança de **fatura** (renegocie pelo Faturamento, para fatura e Financeiro não divergirem), parcela de outro acordo (registre a quebra antes), cobrança já em outra proposta, cobranças de CPF/CNPJ diferentes, contas a pagar.
 Termo do acordo em texto (📄 e 📋 Copiar) com débitos, encargos, desconto, parcelas e a **soma total a pagar** (CDC art. 52, V).
 Numeração `AC-AAAA-NNNN` por empresa (acordo não é documento fiscal; faturas, recibos e notas continuam com a numeração própria por CNPJ).
@@ -57,4 +59,4 @@ A receber (clientes) ou a pagar (fornecedores), por CPF/CNPJ, na data de referê
 
 ## Tabelas (088)
 
-`fin_late_rules`, `fin_agreements`, `fin_agreement_items`, `fin_agreement_installments`, `fin_dunning_config`, `fin_dunning_steps`, `fin_dunning_log`; colunas novas `fin_entries.agreement_id` e `fin_entries.dunning_paused`. Só acréscimos.
+`fin_late_rules`, `fin_agreements`, `fin_agreement_items`, `fin_agreement_installments`, `fin_dunning_config`, `fin_dunning_steps`, `fin_dunning_log`; colunas novas `fin_entries.agreement_id` e `fin_entries.dunning_paused`. Só acréscimos. 124: coluna `fin_agreement_items.received_cents` (já recebido em recibo parcial da fatura).

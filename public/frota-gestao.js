@@ -266,7 +266,7 @@
       const st = (e) => (e.status === 'pago' ? '✅ paga' : e.status === 'aberto' ? 'em aberto' : esc(e.status));
       box.innerHTML = `<h4 class="dash-h">🧾 Conta a pagar da compra</h4>
         <p class="muted small-note">Fica fora dos custos de operação (a depreciação já é esse custo).</p>
-        ${c.entries.length ? `<ul class="fr-links">${c.entries.map((e) => `<li>#${e.id} · ${esc(e.description)} · ${brl(e.amount_cents)}${e.due_date ? ` · venc. ${brDate(e.due_date)}` : ''} · ${st(e)}</li>`).join('')}</ul>` : '<p class="muted">Nenhuma conta a pagar da compra lançada.</p>'}
+        ${c.entries.length ? `<ul class="fr-links">${c.entries.map((e) => `<li>#${e.id} · ${esc(e.description)} · ${brl(e.amount_cents)}${e.due_date ? ` · venc. ${brDate(e.due_date)}` : ''} · ${st(e)}${e.reclassificado ? ` · <small class="muted">reclassificado</small>${c.can_reclassify ? ` <button type="button" class="link" data-fg-unreclass="${e.id}" data-vid="${v.id}">desfazer reclassificação</button>` : ''}` : ''}</li>`).join('')}</ul>` : '<p class="muted">Nenhuma conta a pagar da compra lançada.</p>'}
         ${c.can_create && !c.entries.some((e) => e.source_ref === `veiculo:${v.id}`) && c.purchase_cents ? `<details class="fr-box"><summary>➕ Lançar a conta a pagar da compra (${brl(c.purchase_cents)})</summary><form class="pt-new fr-form" data-fg-form="compra" data-vid="${v.id}" data-cents="${c.purchase_cents}"><div class="rep-filters">
           <label>CNPJ/CPF de quem vendeu <input name="doc" inputmode="numeric" required /></label><label>Nome <input name="name" /></label><label>Nº da nota/contrato <input name="ref" /></label><label>Vencimento <input type="date" name="due_date" /></label></div>
           <p class="muted small-note">O valor é o de compra do cadastro. A conta nasce em aberto: dê baixa no Financeiro só depois de pagar.</p><p><button class="btn primary">Lançar</button></p></form></details>` : ''}
@@ -351,6 +351,13 @@
       const reason = prompt('Motivo da reclassificação (este lançamento é a compra do carro):');
       if (!reason) return;
       try { await api(`/api/frota/veiculos/${rc.dataset.vid}/conta-compra/reclassificar/${rc.dataset.fgReclass}`, { method: 'POST', body: { reason } }); toast('Reclassificado como compra do carro'); loadVehCompra(vehEl(rc), { id: Number(rc.dataset.vid) }); } catch (err) { alert(err.message); }
+      return;
+    }
+    const urc = t.closest('[data-fg-unreclass]'); // 124
+    if (urc) {
+      const reason = prompt('Motivo para desfazer a reclassificação (o lançamento volta à origem anterior e a contar como operação):');
+      if (!reason) return;
+      try { await api(`/api/frota/veiculos/${urc.dataset.vid}/conta-compra/desfazer-reclassificacao/${urc.dataset.fgUnreclass}`, { method: 'POST', body: { reason } }); toast('Reclassificação desfeita'); loadVehCompra(vehEl(urc), { id: Number(urc.dataset.vid) }); } catch (err) { alert(err.message); }
       return;
     }
     const sell = t.closest('[data-fg-sell]');

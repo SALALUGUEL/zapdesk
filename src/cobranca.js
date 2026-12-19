@@ -86,6 +86,11 @@ migration('088_fin_cobranca', (d) => {
   CREATE INDEX IF NOT EXISTS idx_fin_dun_log_entry ON fin_dunning_log(company_id, fin_entry_id);`);
 });
 
+// 124: acordo sobre cobrança com recibo parcial de fatura (received_cents, 122) negocia só o SALDO; guarda o já recebido.
+migration('124_acordo_saldo', (d) => {
+  if (!hasColumn('fin_agreement_items', 'received_cents')) d.exec('ALTER TABLE fin_agreement_items ADD COLUMN received_cents INTEGER NOT NULL DEFAULT 0');
+});
+
 const now = () => Math.floor(Date.now() / 1000);
 const today = (t = now()) => new Date((t - 4 * 3600) * 1000).toISOString().slice(0, 10); // Cuiabá (UTC-4)
 const hourNow = (t = now()) => new Date((t - 4 * 3600) * 1000).getUTCHours();
@@ -144,7 +149,8 @@ export function saveLateRules(cid, actor, b = {}) {
  */
 export function encargosOf(cid, e, day = today(), rules = null) {
   const r = rules || db.prepare('SELECT * FROM fin_late_rules WHERE company_id = ?').get(cid) || {};
-  const out = { dias_atraso: 0, multa_cents: 0, juros_cents: 0, encargos_cents: 0, atualizado_cents: e.amount_cents };
+  const base = fin.openCents(e); // 124: com recibo parcial de fatura, os encargos incidem só sobre o saldo
+  const out = { dias_atraso: 0, multa_cents: 0, juros_cents: 0, encargos_cents: 0, atualizado_cents: base };
   if (e.status !== 'aberto' || !e.due_date || e.audience !== 'cliente') return out;
   const dias = daysBetween(e.due_date, day);
   if (dias <= 0) return out;
@@ -152,10 +158,10 @@ export function encargosOf(cid, e, day = today(), rules = null) {
   if (dias <= (r.carencia_dias || 0)) return out;
   let multaBp = r.multa_bp ?? 0;
   if (String(e.doc || '').length === 11 && multaBp > 200) multaBp = 200;
-  out.multa_cents = Math.round(e.amount_cents * multaBp / 10000);
-  out.juros_cents = Math.round(e.amount_cents * (r.juros_mes_bp ?? 0) / 10000 * dias / 30);
+  out.multa_cents = Math.round(base * multaBp / 10000);
+  out.juros_cents = Math.round(base * (r.juros_mes_bp ?? 0) / 10000 * dias / 30);
   out.encargos_cents = out.multa_cents + out.juros_cents;
-  out.atualizado_cents = e.amount_cents + out.encargos_cents;
+  out.atualizado_cents = base + out.encargos_cents;
   return out;
 }
 
@@ -200,13 +206,16 @@ export function simulate(cid, b = {}, day = today()) {
     if (e.status !== 'aberto') throw fail('NAO_ABERTA', `"${e.description}" não está em aberto`);
     if (e.doc !== doc) throw fail('DOCS_DIFERENTES', 'Todas as cobranças do acordo têm de ser do mesmo CPF/CNPJ');
     if (BLOCKED_SOURCES[e.source]) throw fail('ORIGEM_BLOQUEADA', `"${e.description}": ${BLOCKED_SOURCES[e.source]}`);
+    if (fin.openCents(e) <= 0) throw fail('SEM_SALDO', `"${e.description}" não tem saldo a negociar (já recebido em recibo da fatura)`);
     const busy = db.prepare("SELECT a.number FROM fin_agreement_items i JOIN fin_agreements a ON a.id = i.agreement_id WHERE i.fin_entry_id = ? AND a.status = 'proposta' AND a.id != ?").get(e.id, Number(b._self || 0));
     if (busy) throw fail('EM_PROPOSTA', `"${e.description}" já está na proposta ${busy.number}`);
   }
   const incluir = b.incluir_encargos === true || b.incluir_encargos === 1 || b.incluir_encargos === '1' || b.incluir_encargos === 'true';
   const items = entries.map((e) => {
     const enc = encargosOf(cid, e, day, rules);
-    return { fin_entry_id: e.id, description: e.description, ref: e.ref, due_date: e.due_date, amount_cents: e.amount_cents, dias_atraso: enc.dias_atraso, encargos_cents: incluir ? enc.encargos_cents : 0 };
+    // 124: o que entra no acordo é o SALDO (valor − recibo parcial da fatura), não o valor cheio
+    const received = Math.min(Number(e.received_cents || 0), e.amount_cents);
+    return { fin_entry_id: e.id, description: e.description, ref: e.ref, due_date: e.due_date, amount_cents: fin.openCents(e), valor_cents: e.amount_cents, received_cents: received, dias_atraso: enc.dias_atraso, encargos_cents: incluir ? enc.encargos_cents : 0 };
   });
   const original = items.reduce((s, i) => s + i.amount_cents, 0);
   const encargos = items.reduce((s, i) => s + i.encargos_cents, 0);
@@ -276,7 +285,7 @@ export function proposeAgreement(cid, actor, b = {}) {
       entrada_cents, parcelas, first_due, entrada_due, notes, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'proposta', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(cid, number, sim.doc, sim.name, sim.customer_id, sim.original_cents, sim.encargos_cents, sim.desconto_cents, sim.total_cents, sim.entrada_cents, sim.parcelas,
         sim.first_due, sim.entrada_due, txt(b.notes, 1000), by(actor), t, t).lastInsertRowid);
-    for (const i of sim.items) db.prepare('INSERT INTO fin_agreement_items (agreement_id, fin_entry_id, amount_cents, encargos_cents, dias_atraso) VALUES (?, ?, ?, ?, ?)').run(id, i.fin_entry_id, i.amount_cents, i.encargos_cents, i.dias_atraso);
+    for (const i of sim.items) db.prepare('INSERT INTO fin_agreement_items (agreement_id, fin_entry_id, amount_cents, encargos_cents, dias_atraso, received_cents) VALUES (?, ?, ?, ?, ?, ?)').run(id, i.fin_entry_id, i.amount_cents, i.encargos_cents, i.dias_atraso, i.received_cents || 0);
     for (const p of sim.installments) db.prepare('INSERT INTO fin_agreement_installments (agreement_id, n, due_date, amount_cents) VALUES (?, ?, ?, ?)').run(id, p.n, p.due_date, p.amount_cents);
     audit(cid, who(actor), 'financeiro.acordo_proposto', 'fin_agreement', id, { numero: number, total_cents: sim.total_cents, parcelas: sim.parcelas, cobrancas: sim.items.map((i) => i.fin_entry_id) });
     return id;
@@ -293,6 +302,7 @@ export function approveAgreement(cid, actor, id) {
     for (const i of a.items) {
       const e = fin.getEntry(cid, i.fin_entry_id);
       if (e.status !== 'aberto') throw fail('MUDOU', `"${e.description}" não está mais em aberto (alguém deu baixa ou cancelou). Cancele esta proposta e faça outra.`, 409);
+      if (fin.openCents(e) !== i.amount_cents) throw fail('MUDOU', `"${e.description}": o saldo mudou desde a proposta (recibo da fatura emitido ou cancelado). Cancele esta proposta e faça outra.`, 409); // 124
       units.add(e.unit_id ?? null);
     }
     const unit = units.size === 1 ? [...units][0] : null;
@@ -369,7 +379,7 @@ export function agreementText(a) {
     `TERMO DE ACORDO ${a.number}`, '',
     `Devedor: ${a.name || ''} — ${a.doc.length === 11 ? 'CPF' : 'CNPJ'} ${a.doc}`, '',
     'Débitos renegociados:',
-    ...a.items.map((i) => `• ${i.description}${i.ref ? ` (${i.ref})` : ''}, venc. ${br(i.due_date)}: ${brl(i.amount_cents)}${i.encargos_cents ? ` + encargos ${brl(i.encargos_cents)}` : ''}`),
+    ...a.items.map((i) => `• ${i.description}${i.ref ? ` (${i.ref})` : ''}, venc. ${br(i.due_date)}: ${brl(i.amount_cents)}${i.received_cents ? ` (saldo: valor ${brl(i.amount_cents + i.received_cents)} − ${brl(i.received_cents)} já recebidos)` : ''}${i.encargos_cents ? ` + encargos ${brl(i.encargos_cents)}` : ''}`),
     '', `Valor original: ${brl(a.original_cents)}`,
     a.encargos_cents ? `Encargos por atraso: ${brl(a.encargos_cents)}` : null,
     a.desconto_cents ? `Desconto: ${brl(a.desconto_cents)}` : null,
@@ -505,7 +515,7 @@ export function dueSteps(cid, day = today()) {
     if (!todo.length) continue;
     const enc = encargosOf(cid, e, day, rules);
     const vars = {
-      nome: first(e.name), descricao: e.description + (e.ref ? ` (${e.ref})` : ''), valor: brl(e.amount_cents), valor_atualizado: brl(enc.atualizado_cents),
+      nome: first(e.name), descricao: e.description + (e.ref ? ` (${e.ref})` : ''), valor: brl(fin.openCents(e)), valor_atualizado: brl(enc.atualizado_cents),
       data: br(e.due_date), dias: Math.max(0, daysBetween(e.due_date, day)),
       pix: e.pix_code ? `\n\nPix copia e cola:\n${e.pix_code}` : '', link: e.pay_link ? `\n\nPagar pelo link: ${e.pay_link}` : '',
     };

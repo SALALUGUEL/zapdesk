@@ -533,9 +533,9 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Faturamento | Faturar cobrança já existente (fechamento/prorrogação) sem duplicar | ✅ | 120 fin_entry_id |
 | Contabilidade | Geração sem receita em dobro (cobrança faturada; saldo de baixa parcial) | ✅ | 120 balanceCovered |
 | RH | Segregação: ninguém aprova as próprias férias | ✅ | 120 PROPRIAS_FERIAS |
-| Faturamento | Baixa/conciliação no Financeiro refletir na fatura | ⬜ | FATURAMENTO.md (decisão) |
-| Governança | Despesa da equipe na fila única e no SLA | ⬜ | DEC_TIPOS sem despesa_equipe |
-| Frota | Origem própria para a conta a pagar da compra do carro (fora da rentabilidade/TCO) | ⬜ | decisão |
+| Faturamento | Baixa/conciliação no Financeiro refletir na fatura | ✅ | 122 (ver linha abaixo) |
+| Governança | Despesa da equipe na fila única e no SLA | ✅ | 122 (ver linha abaixo) |
+| Frota | Origem própria para a conta a pagar da compra do carro (fora da rentabilidade/TCO) | ✅ | 122 (ver linha abaixo) |
 | M25 Migração | Importação de reservas futuras do sistema antigo | ✅ | 121 entidade reservas_futuras |
 | M25 Migração | Importação de tarifas do sistema antigo | ⛔ | precificação é decisão do dono |
 | Financeiro | Tarifa do gateway lançada automaticamente | ⬜ | depende do extrato do Asaas e decisão contábil |
@@ -548,5 +548,6 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Contabilidade | Compra do carro vai ao imobilizado pelo de-para (nunca despesa padrão) | ✅ | 122 fin:fornecedor:frota_compra → 1.2.2.01 |
 | Plataforma | Registro inexistente/de outra empresa = 404 | ✅ | 122 NotFoundError, test/correcoes122-nao-encontrado.test.js |
 | Financeiro | Recibo parcial da fatura gerar movimentação/lançamento contábil do valor recebido | ⬜ | P-52 (dono + contador) |
-| Financeiro | Acordo de dívida considerar o saldo da cobrança de fatura | ⬜ | src/cobranca.js usa amount_cents |
-| Frota | Desfazer a reclassificação de compra do carro | ⬜ | hoje só pela auditoria/observação |
+| Financeiro | Acordo de dívida considerar o saldo da cobrança de fatura | ✅ | 124 src/cobranca.js (openCents; migração 124_acordo_saldo), test/frente124-acordo-saldo.test.js |
+| Frota | Desfazer a reclassificação de compra do carro | ✅ | 124 POST /api/frota/veiculos/:id/conta-compra/desfazer-reclassificacao/:entryId, test/frente124-frota-desfazer-reclass.test.js |
+| Financeiro | Fatura emitida cuja cobrança ligada vai para acordo | ⬜ | P-53 (decisão do dono) |
