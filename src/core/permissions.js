@@ -97,6 +97,8 @@ export const HUMAN_ONLY = new Set(['relatorios.agendar', 'metas.gerenciar', 'fro
 
 // SAL DOCS (090): documentos da empresa só por pessoas.
 for (const p of ['ged.ver', 'ged.gerenciar', 'ged.confidencial']) HUMAN_ONLY.add(p);
+HUMAN_ONLY.add('atendimento.gerir'); // 100_atendimento_avancado (SLA, distribuição, motivos, relatório)
+HUMAN_ONLY.add('webhooks.gerenciar'); // 100_webhooks_saida
 
 /** Permissões que todo atendente tem. */
 const AGENT_DEFAULT = ['reservas.ver', 'reservas.criar', 'crm.ver', 'crm.editar', 'docs.ver', 'contratos.ver', 'solicitacoes.ver', 'solicitacoes.atender', 'frota.ver'];
