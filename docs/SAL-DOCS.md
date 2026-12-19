@@ -1,0 +1,105 @@
+# 🗂️ Documentos da empresa (SAL DOCS)
+
+Botão **🗂️ Documentos** (cartão **Gestão** no centro da tela). Aparece para o administrador e para quem tem "Documentos da empresa: ver". Seis abas: **Repositório**, **Busca única**, **Vencimentos**, **Modelos**, **Retenção** (quem gerencia ou vê o Compliance) e **Quem acessa** (só o administrador).
+
+Código: `src/ged/store.js` (repositório, versões, trilha, modelos, retenção, acesso), `src/ged/indice.js` (busca única e vencimentos de todos os módulos), `src/ged/pdf.js` (gerador de PDF sem biblioteca nova), `src/ged/routes.js` (rotas `/api/ged`), `public/ged.js` (telas). Migração **090_ged**. Testes: `test/sal-docs.test.js`.
+
+Os documentos de clientes (CNH, comprovantes, contrato assinado) continuam no **LION DOCS** (`docs/LION-DOCS.md`).
+
+## 1. O que vai no repositório (e o que não vai)
+
+Vai aqui o que **não tem casa em outro módulo**: contratos com fornecedores e prestadores, contratos de imóvel, contratos corporativos com clientes, alvarás e licenças que não são do cadastro da empresa, apólices não veiculares (imóvel, responsabilidade civil), laudos e AVCB, procurações, atas, políticas internas, registro de marca e domínio, declarações, notificações e termos.
+
+**Não é copiado** o que já mora em outro módulo. A busca única e os vencimentos apontam para lá:
+
+| Onde mora | O quê | Permissão exigida para aparecer na busca |
+|---|---|---|
+| Ajustes › Empresas do grupo | contrato social, alterações, alvará, certificado digital, inscrições | `empresas.gerenciar` |
+| RH | documentos dos colaboradores (ASO, CNH, contratos) | `rh.gerenciar` |
+| Licitações › Certidões | CND, CRF/FGTS, CNDT, SICAF, atestados | `licitacoes.ver` |
+| Frota › Sinistros e seguros | apólices da frota (vigência) e anexos de sinistros/apólices | `sinistros.ver` |
+| Jurídico | peças, decisões, procurações dos processos | `juridico.ver` |
+| CRM (LION DOCS) | documentos dos clientes (exceto anonimizados) | `docs.ver` |
+| Patrimônio | fotos, notas, termos dos bens | `patrimonio.ver` |
+| Frota › Ordens de serviço | orçamentos, notas, fotos das OS | `manutencao.ver` |
+| Compras | cotações, notas e XML | `compras.gerenciar` |
+
+Quem não tem a permissão de um módulo **não recebe nada dele** (nem a contagem). Funcionário **restrito às suas unidades** não recebe OS nem sinistros/apólices na busca (fontes ligadas a carros): consulta pelo próprio módulo, que aplica o escopo. A busca devolve só os dados de identificação (tipo, de quem, número, validade) e onde abrir; o arquivo é aberto pelo módulo de origem, que registra o download na auditoria dele. Cada busca fica na auditoria (`ged.busca_unica`, sem o termo).
+
+## 2. Repositório
+
+- Cada documento recebe o número **DOC-00001** (por empresa), título, **tipo**, **pasta**, fornecedor/órgão, número do documento, **CNPJ do grupo**, **unidade**, emissão, **validade / fim da vigência**, **aviso com N dias de antecedência** (padrão 30), **responsável**, **etiqueta de confidencialidade**, **categoria de retenção** e etiquetas livres.
+- **Pastas**: criadas pela equipe. O botão "💡 Criar pastas sugeridas" cria só a estrutura (Contratos com fornecedores, Imóveis, Licenças e alvarás, Certidões, Seguros, Laudos e vistorias, Políticas internas, Atas e deliberações, Declarações e termos, Notificações), sem nenhum documento. Clicar de novo não duplica. Pasta com documento ativo não pode ser arquivada.
+- **Arquivo**: PDF ou imagem (JPG, PNG, WEBP), até 20 MB. O tipo é conferido pelo conteúdo. Fica **cifrado** (AES-256-GCM, mesma chave dos documentos) em `data/ged`. Pode cadastrar só o vencimento e anexar depois.
+- **Versões**: "📎 Versão nova / renovar" grava o arquivo como versão nova e pode trocar emissão e validade. **A versão anterior continua guardada** e pode ser vista e baixada. Cada versão guarda o SHA-256; ao abrir, o servidor confere (`X-Integridade: ok`).
+- **Arquivar** exige motivo. **Nada é apagado**: o documento sai das listas e dos alertas, o arquivo continua guardado e pode ser reativado. Arquivado não aceita alteração nem versão nova.
+
+## 3. Etiqueta de confidencialidade
+
+| Etiqueta | Quem vê |
+|---|---|
+| Público | quem tem "ver" (pode sair da empresa) |
+| Interno (padrão) | quem tem "ver" |
+| Confidencial | quem tem "Documentos: confidencial", quem cadastrou, o responsável e o administrador |
+| Restrito | quem cadastrou, o responsável, as pessoas escolhidas no documento e o administrador |
+
+Documento com **unidade** não aparece para quem é restrito a outras unidades. Documento sem unidade vale para a empresa toda.
+
+Quem tenta abrir um documento que não pode ver recebe "não encontrado" e a tentativa fica na trilha como **acesso negado** (e na auditoria, `ged.acesso_negado`). Trocar a etiqueta fica na auditoria (de → para).
+
+## 4. Trilha de acesso
+
+Cada abertura grava **quem**, **quando**, **o quê** (👁️ viu no navegador, ⬇️ baixou, ⛔ acesso negado), a **versão** e o **IP**. A trilha aparece no documento para o administrador, quem gerencia e o responsável. Também vai para a auditoria (`ged.documento_visualizado`, `ged.documento_baixado`).
+
+## 5. Vencimentos e alertas
+
+- Situação: **vencido**, **vence em breve** (dentro da antecedência do documento), **em dia**, **sem validade**.
+- O contador do botão 🗂️ mostra vencidos + vencendo que a pessoa pode ver.
+- A aba **⏰ Vencimentos** junta, em ordem de data, os documentos do repositório e os dos módulos com validade (Empresas, RH, certidões das Licitações, apólices ativas da frota), conforme a permissão de cada um. Período: 15 a 180 dias (padrão 60).
+- **📋 Tarefa de renovação**: cria uma tarefa em 📋 Tarefas para o responsável, com prazo na validade (ou hoje, se já venceu, com prioridade alta). Só uma em aberto por vez; ao anexar a versão nova com validade nova, o documento libera uma tarefa nova. A tarefa **não é criada sozinha**: uma pessoa clica.
+
+## 6. Modelos que geram PDF
+
+- **Nenhum modelo vem pronto**: o texto de cada declaração, notificação ou termo é escrito pela empresa (com o jurídico quando for o caso).
+- Campos automáticos: `{{empresa.razao}}`, `{{empresa.fantasia}}`, `{{empresa.cnpj}}`, `{{empresa.endereco}}`, `{{empresa.cidade}}`, `{{empresa.uf}}`, `{{empresa.telefone}}`, `{{empresa.email}}` (do CNPJ escolhido; sem escolha, o padrão), `{{data.hoje}}`, `{{data.extenso}}`, `{{usuario.nome}}`, `{{documento.numero}}`.
+- Campos livres: `{{campo.qualquer_nome}}` (minúsculas, números e _). São pedidos na hora de gerar e **todos são obrigatórios**. Campo desconhecido impede salvar o modelo.
+- Formatação: `# ` título centralizado, `## ` subtítulo, linha em branco separa parágrafos (justificados).
+- **👁️ Prévia** mostra o texto com os valores (tudo escapado). **📄 Gerar** cria o PDF (A4, Helvetica, acentos, quebra de página, rodapé com número DOC, data, quem gerou e "página N de T") e guarda como **documento novo do repositório** (versão 1, SHA-256, origem "modelo"). **Nada é enviado**: quem gerou imprime, assina e envia.
+- Arquivar um modelo não mexe nos documentos já gerados.
+
+## 7. Retenção (só relata)
+
+Cada documento pode ter uma **categoria de retenção**, a mesma das políticas do 🛡️ Compliance (`docs/COMPLIANCE.md`). A aba **🗄️ Retenção** lista, por categoria, os documentos que passaram do prazo: data de referência = fim da vigência (validade) ou, sem validade, a data do arquivamento; documento ativo sem validade não conta. Sem prazo definido no Compliance (pendência P-17), nada vence. **Nada é apagado nem arquivado sozinho**: uma pessoa decide caso a caso.
+
+## 8. Permissões
+
+| Permissão | O que libera |
+|---|---|
+| `ged.ver` | Ver o repositório (respeitando as etiquetas), versões, vencimentos, modelos (prévia) e a busca única |
+| `ged.gerenciar` | Cadastrar e alterar documentos, versões, pastas, etiquetas, arquivar e reativar, modelos e gerar PDF, tarefa de renovação, ver a trilha e o relatório de retenção |
+| `ged.confidencial` | Ver e baixar os documentos "Confidencial" |
+| administrador | Tudo, e a aba **👥 Quem acessa** para ligar e desligar as três permissões de cada pessoa (auditado, `ged.acesso_alterado`) |
+
+As três são **só de pessoas** (HUMAN_ONLY): o Lion (IA) não vê, não busca e não altera nada aqui. A busca única e os vencimentos exigem, além disso, a permissão de cada módulo de origem.
+
+## 9. Rotas (`/api/ged`)
+
+- `GET /meta`, `GET /resumo`
+- Pastas: `GET /pastas`, `POST /pastas`, `POST /pastas/sugeridas`, `PUT /pastas/:id`, `POST /pastas/:id/arquivar`
+- Documentos: `GET /documentos`, `POST /documentos` (multipart, campo `file`), `GET /documentos/:id`, `PUT /documentos/:id`, `POST /documentos/:id/versoes` (multipart), `POST /documentos/:id/arquivar`, `POST /documentos/:id/reativar`, `POST /documentos/:id/tarefa-renovacao`, `GET /documentos/:id/arquivo?versao=N&view=1`
+- Busca e vencimentos: `GET /busca?q=`, `GET /vencimentos?dias=`, `GET /fontes`
+- Retenção: `GET /retencao`
+- Modelos: `GET /modelos`, `POST /modelos`, `PUT /modelos/:id`, `POST /modelos/:id/arquivar`, `POST /modelos/:id/previa`, `POST /modelos/:id/gerar`
+- Acesso: `GET /acesso`, `PUT /acesso/:userId`
+
+## 10. Backup
+
+A pasta `data/ged` entra no backup dos arquivos no Dropbox (`src/backup-arquivos.js`), cifrada como as demais.
+
+## 11. O que ainda não faz
+
+- Assinatura eletrônica (ICP-Brasil ou plataforma de assinatura) — depende de contratação e credencial.
+- Emissão/consulta automática de certidões nos órgãos (Receita/PGFN, FGTS, TST, SEFAZ, prefeitura) — depende de integração.
+- OCR e busca dentro do texto dos arquivos — depende de serviço de OCR.
+- Aviso automático (WhatsApp/e-mail/tarefa criada sozinha) do vencimento — hoje é contador, aba de vencimentos e tarefa criada por uma pessoa.
+- Licenciamento e Qualidade (certificados) ainda não entram na busca única.

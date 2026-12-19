@@ -46,6 +46,7 @@ export const FOLDERS = [
   { dir: 'licenciamento', label: 'Contratos e documentos dos licenciados/franqueados (Licenciamento)', cifrado: true },
   { dir: 'patrimonio', label: 'Fotos, notas fiscais, termos assinados e comprovantes de baixa/venda dos bens (Patrimônio)', cifrado: true },
   { dir: 'fiscal', label: 'Comprovantes das guias de tributos pagas (Fiscal)', cifrado: true },
+  { dir: 'ged', label: 'Documentos da empresa e todas as versões, inclusive os PDFs gerados dos modelos (🗂️ Documentos · SAL DOCS)', cifrado: true },
   { dir: 'email', label: 'Anexos dos e-mails de cada pessoa da equipe (📧 E-mail)', cifrado: true },
   { dir: 'media', label: 'Fotos, áudios e documentos das conversas do WhatsApp', cifrado: false },
 ];

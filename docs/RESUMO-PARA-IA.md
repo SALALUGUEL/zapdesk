@@ -428,6 +428,10 @@ Campanhas (canal, período, investido informado, código, link com UTM e `?cupom
 
 Regras por empresa (migração 067, `governanca.alcadas`, só pessoas) para OS de manutenção, compras, orçamento anual e aceite de preço: faixa de valor, 1 ou 2 aprovações por níveis (usuários ou permissão) e autoaprovação proibida por padrão; `checkAlcada` no ponto de aprovação de cada módulo só conclui quando as etapas forem cumpridas, com histórico (quem, nível, quando, decisão, comentário) e fila "Aguardando minha aprovação"; sem regra nada muda e o Lion nunca aprova (docs/ALCADAS.md).
 
+### 4.8.15 Documentos da empresa (🗂️ Documentos · SAL DOCS)
+
+Repositório central (migração 090) para os documentos que não moram em outro módulo (contratos com fornecedores, imóveis, licenças, apólices não veiculares, laudos, políticas, atas): pastas, número DOC-00001, versões (a anterior fica guardada), validade com aviso por documento e tarefa de renovação, etiqueta de confidencialidade (público, interno, confidencial, restrito), trilha de quem viu/baixou/teve acesso negado, arquivar com motivo (nada é apagado), modelos com campos que geram PDF guardado com SHA-256 (nenhum modelo vem pronto) e relatório de retenção pela política do Compliance (só relata). A **busca única** e os **vencimentos** consultam também Empresas, RH, Licitações, Sinistros/apólices, Jurídico, clientes, Patrimônio, OS e Compras sem copiar nada, cada um com a permissão do próprio módulo. `ged.ver/gerenciar/confidencial`, só pessoas. Detalhes em `docs/SAL-DOCS.md`.
+
 ### 4.9 Automações (🔔 Ajustes › Avisos automáticos)
 
 - **Regras gerais:**
@@ -560,6 +564,8 @@ Regras por empresa (migração 067, `governanca.alcadas`, só pessoas) para OS d
 | Qualidade (gerenciar): cadastrar materiais, trilhas e POPs, registrar treinamentos externos e tratar não conformidades | Admin e quem for marcado (só pessoas, nunca robô) |
 | Licenciamento (ver): licenciados (com o responsável), planos, territórios, indicadores, relatório do que seria devido e documentos | Admin da matriz (SAL) e quem da matriz for marcado (só pessoas, nunca robô; outra empresa nunca) |
 | Licenciamento (gerenciar): cadastrar e alterar licenciados, planos, territórios, situação e documentos (nenhuma cobrança é gerada) | Admin da matriz (SAL) e quem da matriz for marcado (só pessoas, nunca robô) |
+| Documentos da empresa (ver): repositório, versões, vencimentos, modelos e busca única (cada módulo continua exigindo a própria permissão) | Admin e quem for marcado em 🗂️ Documentos › Quem acessa (só pessoas) |
+| Documentos da empresa (gerenciar e confidencial): cadastrar, versões, arquivar, modelos/PDF, trilha de acesso; ver os confidenciais | Admin e quem for marcado (só pessoas, nunca robô) |
 | Ver e concluir as próprias trilhas, aceitar POPs | Cada pessoa, para si |
 | Verificação em duas etapas da própria conta (ligar, desligar, novos códigos) | Cada pessoa, para si (opcional) |
 | Zerar a verificação em duas etapas de outra pessoa; regra "exigir 2FA" | Só administrador (com a própria senha; auditado) |

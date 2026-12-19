@@ -64,6 +64,7 @@
       <button class="rail-btn desk-only hidden" id="btnCmp" title="Compliance e riscos: matriz de riscos, políticas de retenção, incidentes de segurança/LGPD e verificação em duas etapas da equipe"><span class="ri">🛡️</span><span class="rl">Compliance</span><span class="rc hidden" id="cmpBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnInt" title="Central de integrações: status, credenciais (cofre) e logs de todas as integrações (WhatsApp, Dropbox, IA, e-mail, site… e as que aguardam pendências)"><span class="ri">🔌</span><span class="rl">Integrações</span><span class="rc hidden" id="intBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnLicenciados" title="Licenciados e franquias (só na matriz SAL): cadastro de licenciados, planos, territórios e indicadores de uso × limites"><span class="ri">🤝</span><span class="rl">Licenciados</span><span class="rc hidden" id="licenBadge"></span></button>
+      <button class="rail-btn desk-only hidden" id="btnGed" title="Documentos da empresa: repositório central (contratos, licenças, apólices, laudos), versões, vencimentos, modelos em PDF e busca única em todos os módulos"><span class="ri">🗂️</span><span class="rl">Documentos</span><span class="rc hidden" id="gedBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnEmail" title="E-mail: a sua caixa de e-mail (receber, ler e enviar) dentro da plataforma, com histórico e anexos"><span class="ri">📧</span><span class="rl">E-mail</span><span class="rc hidden" id="emailBadge"></span></button>
       <button class="rail-btn desk-only" id="btnQual" title="Qualidade e treinamento: minhas trilhas, materiais, registros de capacitação, POPs e não conformidades"><span class="ri">🏅</span><span class="rl">Qualidade</span><span class="rc hidden" id="qualBadge"></span></button>
       <button class="rail-btn desk-only" id="btnTask" title="Tarefas da equipe: o que fazer, de quem é, até quando"><span class="ri">📋</span><span class="rl">Tarefas</span><span class="rc hidden" id="taskBadge"></span></button>
@@ -1137,6 +1138,23 @@
     <div id="cmpInc" class="cmp-pane com-pane hidden"></div>
     <div id="cmpSeg" class="cmp-pane com-pane hidden"></div>
   </dialog>
+  <dialog id="gedDlg" class="dlg com-dlg">
+    <header class="dlg-head"><strong>🗂️ Documentos da empresa</strong><button class="icon" data-close>✕</button></header>
+    <nav class="tabs" id="gedTabs">
+      <button data-gedpane="gedRepo" class="active">📁 Repositório</button>
+      <button data-gedpane="gedBusca">🔎 Busca única</button>
+      <button data-gedpane="gedVenc">⏰ Vencimentos</button>
+      <button data-gedpane="gedModelos">📝 Modelos</button>
+      <button data-gedpane="gedRet" data-ret class="hidden">🗄️ Retenção</button>
+      <button data-gedpane="gedAcesso" data-admin class="hidden">👥 Quem acessa</button>
+    </nav>
+    <div id="gedRepo" class="ged-pane com-pane"></div>
+    <div id="gedBusca" class="ged-pane com-pane hidden"></div>
+    <div id="gedVenc" class="ged-pane com-pane hidden"></div>
+    <div id="gedModelos" class="ged-pane com-pane hidden"></div>
+    <div id="gedRet" class="ged-pane com-pane hidden"></div>
+    <div id="gedAcesso" class="ged-pane com-pane hidden"></div>
+  </dialog>
   <dialog id="intDlg" class="dlg com-dlg">
     <header class="dlg-head"><strong>🔌 Central de integrações</strong><button class="icon" data-close>✕</button></header>
     <nav class="tabs" id="intTabs">
@@ -1591,6 +1609,7 @@
   <script src="/portais.js"></script>
   <script src="/crm360.js"></script>
   <script src="/qualidade.js"></script>
+  <script src="/ged.js"></script>
   <script src="/licenciamento.js"></script>
   <script src="/patrimonio.js"></script>
   <script src="/marketing.js"></script>
