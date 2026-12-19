@@ -211,6 +211,7 @@ export function mountPortal(app) {
   //  POST /portal/api/me/frota/motoristas  (novo)  ·  POST .../motoristas/:id (editar)  ·  .../acesso {grant}  ·  .../carro {vehicle_id}
   //       .../ativo {active}  ·  .../cnh (arquivo)  ·  GET .../cnh
   //  GET  /portal/api/me/motorista                ·  POST /portal/api/me/motorista/ocorrencia (campos + files[])
+  //  POST /portal/api/me/motorista/checklist (101: km, fuel, items JSON, notes, positions JSON + photos[])
   //  GET  /portal/api/me/proprietario?periodo=90|180|365|ano|mes
   const html = (fn) => async (req, res) => {
     try { const page = await fn(req); res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:" }); res.send(page); } catch (err) { sendError(res, err); }
@@ -218,6 +219,8 @@ export function mountPortal(app) {
   const cnhFile = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 5 } });
   const withCnh = (req, res, next) => cnhFile.single('file')(req, res, (err) => (err ? sendError(res, err.code === 'LIMIT_FILE_SIZE' ? Object.assign(new Error('O arquivo passa de 10 MB'), { status: 400, code: err.code }) : err) : next()));
   const fb = (req) => formBody(req.body || {});
+  const checkPhotos = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024, files: 12, fields: 20 } });
+  const withPhotos = (req, res, next) => checkPhotos.array('photos', 12)(req, res, (err) => (err ? sendError(res, ['LIMIT_FILE_SIZE', 'LIMIT_FILE_COUNT'].includes(err.code) ? Object.assign(new Error(err.code === 'LIMIT_FILE_SIZE' ? 'Uma das fotos passa de 12 MB' : 'No máximo 12 fotos'), { status: 400, code: err.code }) : err) : next()));
   r.get('/api/me/frota', logged, send((req) => portais.fleetOverview(req.account)));
   r.get('/api/me/frota/contratos', logged, send((req) => portais.fleetContracts(req.account)));
   r.get('/api/me/frota/faturas', logged, send((req) => portais.fleetInvoices(req.account)));
@@ -252,6 +255,9 @@ export function mountPortal(app) {
   r.get('/api/me/motorista', logged, send((req) => portais.driverView(req.account)));
   r.post('/api/me/motorista/ocorrencia', logged, (req, res, next) => (limited(`ocor:${req.account.id}`, 10, 3600) ? tooMany(res, 'Muitas ocorrências seguidas. Fale conosco pelo WhatsApp.') : next()),
     withFiles, send((req) => portais.driverIncident(req.account, fb(req), req.files || [], meta(req))));
+  // 101: checklist de retirada pelo celular (vistoria de saída para a equipe conferir) — fotos JPG/PNG/WEBP
+  r.post('/api/me/motorista/checklist', logged, (req, res, next) => (limited(`chk:${req.account.id}`, 10, 3600) ? tooMany(res, 'Muitos envios seguidos. Fale conosco pelo WhatsApp.') : next()),
+    withPhotos, send((req) => portais.driverChecklist(req.account, fb(req), req.files || [])));
   r.get('/api/me/proprietario', logged, send((req) => portais.ownerView(req.account, { preset: String(req.query.periodo || '90') })));
   r.get('/api/me/proprietario/extrato.csv', logged, (req, res) => {
     try {

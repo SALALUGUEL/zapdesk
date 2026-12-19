@@ -63,6 +63,16 @@ Orçamento em PDF, nota fiscal/recibo, fotos (PDF, JPG, PNG ou WEBP; até 10 MB 
 
 Além da revisão do carro, a Frota tem **planos de manutenção preventiva por modelo** (🚗 Frota › 🗓️ Preventiva): itens do manual do fabricante com intervalo em km/meses, agenda automática com data prevista pelo km médio do carro, "Agendar" e "Registrar feito". Um item pode ser ligado à manutenção gerada pela conclusão de uma OS (`work_order_id`), sem lançar o custo de novo. Veja docs/FROTA.md › "Preventiva, documentos, chaves e linha do tempo".
 
+## Garantia de peças e serviços por OS (migração 101)
+
+Código: `src/frota/garantia.js`; tela: bloco **🔰** dentro da OS e aba **🚗 Frota › 🔰 Garantias** (`public/frota-cuidados.js`).
+
+- **Registrar**: na OS **concluída**, "➕ Registrar garantia": item do orçamento (ou descrição), sistema do carro (freios, suspensão, motor, câmbio, elétrica, arrefecimento, ar, injeção, escapamento, pneus, carroceria, outro), prazo em **meses e/ou km** — o que a oficina ou o fabricante deu; o sistema não sugere prazo — e palavras extras que identificam o defeito. Começa na data e no km da conclusão; vale **o que vencer primeiro**. Fica no histórico da OS.
+- **Defeito que volta**: quando o **mesmo carro** tem **outra OS em aberto** aberta dentro da validade (data e km) e o problema ou os itens dela batem com a garantia — palavra do mesmo sistema (ex.: "frear", "pastilha", "disco" para freios) ou palavra da peça/serviço com garantia — aparecem: o alerta na OS nova, a lista "Defeito que voltou" na aba 🔰 e a pendência do carro (⚠️).
+- **A equipe decide** (`manutencao.editar`): **acionar garantia** (registrado no histórico da OS nova; depois "aceita" ou "recusada" pela oficina, recusa com motivo) ou **não é o mesmo defeito** (motivo obrigatório). Nada é cobrado, pago ou aprovado automaticamente; o fluxo da OS (orçamento, aprovação) continua o mesmo.
+- **Cancelar** uma garantia exige o motivo (nada é apagado). Escopo de unidade e isolamento por empresa como nas OS. Auditoria `manutencao.garantia_*`.
+- Rotas em `/api/frota`: `GET /garantias?status=vigentes|vencidas|canceladas|todas&vehicle_id=`, `GET /garantias-os/:os`, `POST /garantias` `{work_order_id, item_id?, description?, kind?, category, months?, km_limit?, keywords?}`, `POST /garantias/:id/cancelar` `{reason}`, `POST /garantias/:id/acionamento` `{work_order_id, action: acionar|descartar, note}`, `POST /garantias-acionamentos/:id/resposta` `{result: aceita|recusada, note}`. Tabelas `fleet_warranties` e `fleet_warranty_claims`.
+
 ## Revisões chegando
 
 A aba mostra os carros com revisão chegando (faltando 1.000 km ou 15 dias) ou vencida, pelo mesmo cálculo da Frota (última revisão + intervalo de km/meses do carro), e se o carro já tem OS em aberto. O botão **➕ Abrir OS de revisão** já abre a OS com o tipo revisão.

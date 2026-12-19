@@ -64,6 +64,9 @@ import '../rent/fechamento.js'; // 086 (SAL RENT: regras de devolução, bloquei
 import '../ged/store.js'; // 090 (SAL DOCS: repositório central de documentos, versões, trilha de acesso e modelos → PDF)
 import '../frota/gestao.js'; // 087 (frota: plano preventivo por modelo, documentos do carro, chaves e linha do tempo)
 import '../frota/desmobilizacao.js'; // 087 (frota: TCO, renovação e desmobilização/venda do carro)
+import '../frota/pneus.js'; // 101 (frota: pneus por posição, sulco, rodízio, recapagem e custo por km)
+import '../frota/recall.js'; // 101 (frota: campanhas de recall por carro)
+import '../frota/garantia.js'; // 101 (manutenção: garantia de peças/serviços por OS e defeito que volta)
 import '../bi.js'; // 091 (SAL BI: indicadores de locadora, metas, relatórios salvos e envio agendado)
 import { sweepExpired } from './reservations.js';
 

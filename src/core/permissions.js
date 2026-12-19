@@ -24,6 +24,7 @@ export const PERMISSIONS = {
   'fornecedores.aprovar': 'Aprovar, reprovar ou bloquear fornecedores',
   'frota.ver': 'Ver a frota: veículos, manutenções, com quem está cada carro e pendências',
   'frota.editar': 'Cadastrar veículos, lançar manutenções, saídas e devoluções, importar planilha',
+  'frota.checklist': 'Frota: configurar o checklist de vistoria da empresa (itens, obrigatórios e o que aparece para o motorista no portal)',
   'frota.vender': 'Frota: vender/baixar carro — aceitar proposta de compra, registrar a venda ou outra baixa (perda total, furto, devolução) e a política de renovação',
   'licitacoes.ver': 'Ver licitações, contratos públicos e certidões da empresa',
   'licitacoes.editar': 'Cadastrar e alterar licitações, contratos públicos, notas fiscais e certidões',
@@ -92,6 +93,8 @@ export const PERMISSIONS = {
 
 /** Só pessoas podem ter estas permissões — nunca o Lion ou automações. */
 export const HUMAN_ONLY = new Set(['relatorios.agendar', 'metas.gerenciar', 'frota.vender', 'locacoes.gerenciar', 'locacoes.fechar', 'crm.restricao.aprovar', 'seguranca.ver', 'lgpd.atender', 'email.usar', 'diretoria.ver', 'governanca.alcadas','marketing.gerenciar', 'patrimonio.gerenciar', 'licenciamento.ver', 'licenciamento.gerenciar', 'qualidade.gerenciar', 'integracoes.gerenciar', 'compliance.ver', 'compliance.gerenciar', 'precos.ver', 'precos.aprovar', 'orcamento.ver', 'orcamento.editar', 'orcamento.aprovar', 'relatorios.ver', 'assistencia.ver', 'assistencia.atender', 'logistica.ver', 'logistica.gerenciar', 'fiscal.ver', 'fiscal.gerenciar', 'contabil.ver', 'contabil.lancar', 'contabil.fechar', 'juridico.ver', 'juridico.gerenciar', 'rh.ver', 'rh.gerenciar', 'rh.aprovar_ferias', 'estoque.ver', 'estoque.movimentar', 'estoque.ajustar', 'compras.solicitar', 'compras.gerenciar', 'compras.aprovar', 'sinistros.ver', 'sinistros.editar', 'sinistros.decidir', 'manutencao.ver', 'manutencao.editar', 'manutencao.aprovar', 'faturamento.ver', 'faturamento.emitir', 'empresas.gerenciar', 'licitacoes.ver', 'licitacoes.editar', 'financeiro.ver', 'financeiro.editar', 'financeiro.negociar', 'reservas.aprovar', 'pagamentos.liberar', 'precos.gerenciar', 'docs.validar', 'contratos.emitir', 'painel.ver', 'fornecedores.aprovar']);
+
+HUMAN_ONLY.add('frota.checklist'); // 101: checklist de vistoria configurável (src/frota/vistoria.js)
 
 // SAL DOCS (090): documentos da empresa só por pessoas.
 for (const p of ['ged.ver', 'ged.gerenciar', 'ged.confidencial']) HUMAN_ONLY.add(p);

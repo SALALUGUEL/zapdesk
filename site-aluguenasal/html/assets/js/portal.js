@@ -916,6 +916,29 @@
       });
     }
 
+    // 101: formulário do checklist de retirada (itens do checklist da empresa marcados para o motorista)
+    function checklistForm(g, ck) {
+      if (!ck || !Object.keys(ck.items || {}).length) return "";
+      if (g.checkout_pending) return `<div class="aviso ok" style="display:block">✓ Você já enviou o checklist desta retirada. A equipe da SAL está conferindo.</div>`;
+      const fotos = ["frente", "traseira", "lateral_esq", "lateral_dir", "painel", "avaria"].filter((k) => ck.positions[k]);
+      return `<form class="pt-checklist">
+        <h4>📋 Checklist de retirada</h4>
+        <p class="sub">Confira o carro na retirada e mande pelo celular. A equipe da SAL confere: nada é fechado ou cobrado por aqui.</p>
+        <input type="hidden" name="driver_id" value="${g.driver_id}">
+        <div class="campos">
+          <div><label>Km do painel</label><input name="km" inputmode="numeric" required></div>
+          <div><label>Combustível</label><select name="fuel" required><option value="">Escolha…</option>${ck.fuel.map((l, i) => `<option value="${i}">${esc(l)}</option>`).join("")}</select></div>
+        </div>
+        <p><button type="button" class="voltar" data-tudo-ok>Marcar o que falta como OK</button></p>
+        <div class="campos">${Object.entries(ck.items).map(([k, l]) => `<div><label>${esc(l)}</label><select data-item="${esc(k)}"><option value="">—</option>${Object.entries(ck.status).map(([s, sl]) => `<option value="${s}">${esc(sl)}</option>`).join("")}</select>
+          <input data-nota="${esc(k)}" placeholder="Onde / como (se houver avaria ou falta)" maxlength="200"></div>`).join("")}</div>
+        <div class="campos">${fotos.map((k) => `<div><label>📷 ${esc(ck.positions[k])}</label><input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" data-pos="${k}" ${k === "avaria" ? "multiple" : ""}></div>`).join("")}</div>
+        <div class="full"><label>Observações</label><textarea name="notes" maxlength="2000"></textarea></div>
+        <button class="btn btn-primario" type="submit">Enviar checklist</button>
+        <div class="aviso" role="status" aria-live="polite"></div>
+      </form>`;
+    }
+
     async function abaMotorista(alvo) {
       alvo.innerHTML = `<p class="sub">Carregando…</p>`;
       let d;
@@ -927,8 +950,9 @@
           ${g.vehicle ? `<dl class="dados"><dt>Carro</dt><dd><b>${esc(g.vehicle.plate)}</b> · ${esc(g.vehicle.model)} ${g.vehicle.year || ""}${g.vehicle.color ? ` · ${esc(g.vehicle.color)}` : ""}</dd>
               <dt>Km registrado</dt><dd>${kmP(g.vehicle.km)}</dd><dt>Devolução prevista</dt><dd>${diaP(g.vehicle.end_date)}</dd>
               <dt>Próxima revisão</dt><dd>${g.vehicle.next_revision ? `${g.vehicle.next_revision.km != null ? kmP(g.vehicle.next_revision.km) : ""} ${g.vehicle.next_revision.date ? diaP(g.vehicle.next_revision.date) : ""}` : "—"}</dd></dl>
-            <h4>Vistorias deste carro</h4>${tabela(["Quando", "Tipo", "Km", "Combustível", "Observações"], g.inspections.map((i) => `<tr><td>${quando(i.created_at)}</td><td>${esc(i.kind)}</td><td>${kmP(i.km)}</td><td>${esc(i.fuel || "—")}</td><td>${i.observations || "OK"}</td></tr>`), "Nenhuma vistoria registrada nesta locação.")}
-            <h4>Agenda do carro</h4>${tabela(["Data", "O quê", "Situação"], g.agenda.map((x) => `<tr><td>${diaP(x.date)}${x.time ? ` ${esc(x.time)}` : ""}</td><td>${esc(x.label)}</td><td>${esc(x.status)}</td></tr>`), "Nada agendado.")}`
+            <h4>Vistorias deste carro</h4>${tabela(["Quando", "Tipo", "Km", "Combustível", "Observações"], g.inspections.map((i) => `<tr><td>${quando(i.created_at)}</td><td>${esc(i.kind)}${i.by_driver ? `<br><small>${i.mine ? "enviado por você" : "enviado pelo motorista"}${i.review ? ` · ${esc(i.review)}` : ""}</small>` : ""}</td><td>${kmP(i.km)}</td><td>${esc(i.fuel || "—")}</td><td>${i.observations || "OK"}</td></tr>`), "Nenhuma vistoria registrada nesta locação.")}
+            <h4>Agenda do carro</h4>${tabela(["Data", "O quê", "Situação"], g.agenda.map((x) => `<tr><td>${diaP(x.date)}${x.time ? ` ${esc(x.time)}` : ""}</td><td>${esc(x.label)}</td><td>${esc(x.status)}</td></tr>`), "Nada agendado.")}
+            ${checklistForm(g, d.checklist)}`
             : `<p class="vazio">Nenhum carro atribuído a você agora. A sua empresa escolhe o carro na lista de motoristas.</p>`}
         </div>`).join("") + `
         <form class="pt-ocorrencia">
@@ -948,6 +972,31 @@
           <button class="btn btn-primario" type="submit">Enviar para a SAL</button>
           <div class="aviso" role="status" aria-live="polite"></div>
         </form>`;
+      // 101: checklist de retirada pelo celular → vistoria de saída para a equipe da SAL conferir
+      alvo.querySelectorAll(".pt-checklist").forEach((fc) => {
+        fc.querySelectorAll("[data-tudo-ok]").forEach((b) => (b.onclick = () => fc.querySelectorAll('select[data-item]').forEach((sel) => { if (!sel.value) sel.value = "ok"; })));
+        fc.addEventListener("submit", async (ev) => {
+          ev.preventDefault();
+          const aviso = $(".aviso", fc); const b = fc.querySelector('button[type="submit"]');
+          const items = {}; let falta = 0;
+          fc.querySelectorAll("select[data-item]").forEach((sel) => {
+            if (!sel.value) { falta += 1; return; }
+            const nota = fc.querySelector(`input[data-nota="${sel.dataset.item}"]`);
+            items[sel.dataset.item] = { s: sel.value, n: nota ? nota.value : "" };
+          });
+          if (falta) { aviso.className = "aviso erro"; aviso.textContent = "Marque todos os itens do checklist."; return; }
+          const fd = new FormData();
+          for (const k of ["driver_id", "km", "fuel", "notes"]) fd.append(k, fc.elements[k].value);
+          fd.append("items", JSON.stringify(items));
+          const pos = [];
+          fc.querySelectorAll('input[type="file"][data-pos]').forEach((inp) => { for (const file of inp.files) { fd.append("photos", file); pos.push(inp.dataset.pos); } });
+          if (pos.length > d.checklist.max_photos) { aviso.className = "aviso erro"; aviso.textContent = `No máximo ${d.checklist.max_photos} fotos.`; return; }
+          fd.append("positions", JSON.stringify(pos));
+          b.disabled = true; aviso.className = "aviso"; aviso.textContent = "Enviando…";
+          try { await chamar("/me/motorista/checklist", { method: "POST", body: fd }); aviso.className = "aviso ok"; aviso.textContent = "✓ Checklist enviado. A equipe da SAL vai conferir."; setTimeout(() => abaMotorista(alvo), 1500); }
+          catch (e) { aviso.className = "aviso erro"; aviso.innerHTML = e.message; b.disabled = false; }
+        });
+      });
       const f = $(".pt-ocorrencia", alvo);
       f.addEventListener("submit", async (ev) => {
         ev.preventDefault();

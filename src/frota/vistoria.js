@@ -7,11 +7,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, DATA_DIR } from '../db.js';
-import { migration } from '../core/migrate.js';
+import { migration, hasColumn } from '../core/migrate.js';
+import { requirePerm, PermissionError } from '../core/permissions.js';
 import { audit } from '../core/tenancy.js';
 import { normPhone } from '../core/validate.js';
 import { encrypt, decrypt, sniffMime } from '../crm/documents.js';
-import { bumpKm, today } from './store.js';
+import { bumpKm, today, extraAlerts } from './store.js';
 
 migration('033_vistoria', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS fleet_inspections (
@@ -40,6 +41,32 @@ migration('033_vistoria', (d) => {
   CREATE INDEX IF NOT EXISTS idx_insp_photos ON fleet_inspection_photos(inspection_id);`);
 });
 
+// 101: checklist configurável por empresa + vistoria de saída enviada pelo motorista (SAL DRIVER) para conferência.
+// Sem itens cadastrados, a empresa usa o checklist padrão (ITEMS); os itens nunca são apagados (só inativados), e cada
+// vistoria guarda o nome do item no momento ("l"), então as vistorias antigas continuam legíveis e comparáveis.
+migration('101_frota_checklist', (d) => {
+  d.exec(`CREATE TABLE IF NOT EXISTS fleet_checklist_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    k TEXT NOT NULL,                     -- chave gravada nas vistorias (os itens padrão mantêm a chave antiga)
+    label TEXT NOT NULL,
+    position INTEGER NOT NULL DEFAULT 0,
+    active INTEGER NOT NULL DEFAULT 1,
+    required INTEGER NOT NULL DEFAULT 0, -- precisa ser respondido para salvar a vistoria
+    for_driver INTEGER NOT NULL DEFAULT 1, -- aparece no checklist de retirada do motorista (portal)
+    created_by INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+    UNIQUE (company_id, k)
+  );`);
+  const add = (col, def) => { if (!hasColumn('fleet_inspections', col)) d.exec(`ALTER TABLE fleet_inspections ADD COLUMN ${col} ${def}`); };
+  add('source', "TEXT NOT NULL DEFAULT 'equipe'"); // equipe | motorista
+  add('driver_id', 'INTEGER');                     // customer_drivers.id (motorista autorizado que enviou)
+  add('review_status', 'TEXT');                    // só motorista: pendente | conferida | divergente
+  add('reviewed_by', 'INTEGER');
+  add('reviewed_at', 'INTEGER');
+  add('review_note', 'TEXT');
+  d.exec("CREATE INDEX IF NOT EXISTS idx_insp_review ON fleet_inspections(company_id, review_status)");
+});
+
 export const KINDS = { saida: 'Saída', devolucao: 'Devolução', avulsa: 'Vistoria avulsa' };
 export const ITEMS = {
   lataria: 'Lataria (amassados, riscos)', vidros: 'Para-brisa e vidros', farois: 'Faróis e lanternas', retrovisores: 'Retrovisores',
@@ -47,6 +74,8 @@ export const ITEMS = {
   painel: 'Painel e luzes de alerta', ar: 'Ar-condicionado', som: 'Rádio / multimídia', documento: 'Documento (CRLV)', limpeza: 'Limpeza',
 };
 export const ITEM_STATUS = { ok: 'OK', avaria: 'Avaria', falta: 'Falta' };
+export const REVIEW_STATUS = { pendente: 'Aguardando conferência da equipe', conferida: 'Conferida pela equipe', divergente: 'Conferida com divergência' };
+export const SOURCES = { equipe: 'Equipe', motorista: 'Motorista (portal)' };
 export const POSITIONS = {
   frente: 'Frente', traseira: 'Traseira', lateral_esq: 'Lateral esquerda', lateral_dir: 'Lateral direita',
   painel: 'Painel (km e combustível)', interno: 'Interior', pneus: 'Pneus', porta_malas: 'Porta-malas', avaria: 'Avaria (detalhe)', outro: 'Outra',
@@ -80,14 +109,77 @@ function savePhotos(inspectionId, files = [], positions = [], notes = []) {
   });
 }
 
-function cleanItems(raw) {
+// ---------------------------------------------------------------- checklist da empresa (101)
+
+const slug = (t) => String(t || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'item';
+const customRows = (companyId) => db.prepare('SELECT * FROM fleet_checklist_items WHERE company_id = ? ORDER BY position, id').all(companyId);
+const defaultRows = () => Object.entries(ITEMS).map(([k, label], i) => ({ id: null, k, label, position: i, active: 1, required: 0, for_driver: 1 }));
+
+/** Checklist da empresa (todos os itens, ativos primeiro na ordem). Sem configuração: o padrão. */
+export function checklistOf(companyId) {
+  const rows = customRows(companyId);
+  return { custom: rows.length > 0, items: (rows.length ? rows : defaultRows()).map((r) => ({ k: r.k, label: r.label, position: r.position, active: !!r.active, required: !!r.required, for_driver: !!r.for_driver })) };
+}
+/** Itens ativos { k: label } (o formato que a tela da vistoria já usa). forDriver: só os do checklist do motorista. */
+export function activeItems(companyId, { forDriver = false } = {}) {
+  return Object.fromEntries(checklistOf(companyId).items.filter((i) => i.active && (!forDriver || i.for_driver)).map((i) => [i.k, i.label]));
+}
+const labelOf = (companyId, k) => db.prepare('SELECT label FROM fleet_checklist_items WHERE company_id = ? AND k = ?').pluck().get(companyId, k) || ITEMS[k] || k;
+
+/**
+ * Salva o checklist da empresa: items = [{ k?, label, active, required, for_driver }] na ordem desejada.
+ * Item com k conhecido é alterado; sem k vira item novo; item que sumiu da lista fica INATIVO (nada é apagado).
+ * Só pessoa com frota.checklist (o Lion nunca).
+ */
+export function saveChecklist(companyId, actor, items = []) {
+  if (actor?.type !== 'user' || !actor.user?.id) throw new PermissionError('Só pessoas da equipe configuram o checklist (o Lion não)');
+  requirePerm(actor, 'frota.checklist');
+  if (!Array.isArray(items) || !items.length) throw fail('SEM_ITENS', 'O checklist precisa de pelo menos um item');
+  if (items.length > 80) throw fail('MUITOS_ITENS', 'No máximo 80 itens');
+  const t = now();
+  db.transaction(() => {
+    if (!customRows(companyId).length) {
+      // primeira configuração: grava o padrão como modelo inicial (mesmas chaves das vistorias já feitas)
+      const ins = db.prepare('INSERT INTO fleet_checklist_items (company_id, k, label, position, active, required, for_driver, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, 1, 0, 1, ?, ?, ?)');
+      defaultRows().forEach((r) => ins.run(companyId, r.k, r.label, r.position, actor.user.id, t, t));
+    }
+    const cur = new Map(customRows(companyId).map((r) => [r.k, r]));
+    const seen = new Set(); const labels = new Set();
+    items.forEach((raw, pos) => {
+      const label = txt(raw?.label, 120);
+      if (!label) throw fail('NOME_OBRIGATORIO', `Item ${pos + 1}: dê um nome`);
+      if (labels.has(label.toLowerCase())) throw fail('ITEM_REPETIDO', `"${label}" aparece duas vezes`);
+      labels.add(label.toLowerCase());
+      const flags = [raw.active === false || raw.active === 0 || raw.active === '0' ? 0 : 1, raw.required ? 1 : 0, raw.for_driver === false || raw.for_driver === 0 || raw.for_driver === '0' ? 0 : 1];
+      let k = raw.k && cur.has(String(raw.k)) ? String(raw.k) : null;
+      if (k) {
+        db.prepare('UPDATE fleet_checklist_items SET label = ?, position = ?, active = ?, required = ?, for_driver = ?, updated_at = ? WHERE company_id = ? AND k = ?').run(label, pos, ...flags, t, companyId, k);
+      } else {
+        const b = slug(label); k = b; let n = 2;
+        while (cur.has(k) || seen.has(k)) k = `${b}_${n++}`;
+        db.prepare('INSERT INTO fleet_checklist_items (company_id, k, label, position, active, required, for_driver, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(companyId, k, label, pos, ...flags, actor.user.id, t, t);
+      }
+      seen.add(k);
+    });
+    if (![...seen].some((k) => db.prepare('SELECT active FROM fleet_checklist_items WHERE company_id = ? AND k = ?').pluck().get(companyId, k))) throw fail('SEM_ITENS', 'Deixe pelo menos um item ativo');
+    for (const k of cur.keys()) if (!seen.has(k)) db.prepare('UPDATE fleet_checklist_items SET active = 0, position = ?, updated_at = ? WHERE company_id = ? AND k = ?').run(1000 + cur.get(k).position, t, companyId, k);
+  })();
+  audit(companyId, { type: 'user', id: actor.user.id }, 'frota.checklist_configurado', 'fleet_checklist', companyId, { itens: items.length });
+  return checklistOf(companyId);
+}
+
+/** Itens marcados: só os ativos do checklist da empresa; guarda o nome do item no momento ("l"). Itens obrigatórios precisam de resposta. */
+function cleanItems(companyId, raw, { forDriver = false } = {}) {
+  const allowed = activeItems(companyId, { forDriver });
   const out = {};
   for (const [k, v] of Object.entries(parse(raw, {}) || {})) {
-    if (!ITEMS[k]) continue;
+    if (!allowed[k]) continue;
     const s = typeof v === 'string' ? v : v?.s;
     if (!ITEM_STATUS[s]) continue;
-    out[k] = { s, n: txt(typeof v === 'object' ? v.n : '', 200) };
+    out[k] = { s, n: txt(typeof v === 'object' ? v.n : '', 200), l: allowed[k] };
   }
+  const missing = checklistOf(companyId).items.filter((i) => i.active && i.required && (!forDriver || i.for_driver) && !out[i.k]);
+  if (missing.length) throw fail('ITEM_OBRIGATORIO', `Responda os itens obrigatórios: ${missing.map((i) => i.label).join(', ')}`);
   return out;
 }
 
@@ -106,7 +198,7 @@ export function createInspection(companyId, actor, vehicleId, b = {}, files = []
   if (km != null && !(Number.isFinite(km) && km >= 0 && km < 10_000_000)) throw fail('KM_INVALIDO', 'Quilometragem inválida');
   const fuel = b.fuel === '' || b.fuel == null ? null : Number(b.fuel);
   if (fuel != null && !(Number.isInteger(fuel) && fuel >= 0 && fuel <= 8)) throw fail('COMBUSTIVEL_INVALIDO', 'Combustível inválido');
-  const items = cleanItems(b.items);
+  const items = cleanItems(companyId, b.items);
   if (!files.length && !Object.keys(items).length) throw fail('VISTORIA_VAZIA', 'Marque o checklist ou tire ao menos uma foto');
   const positions = parse(b.positions, []); const photoNotes = parse(b.photo_notes, []);
   const id = db.transaction(() => {
@@ -140,7 +232,10 @@ function view(i) {
   const items = parse(i.items, {});
   return {
     id: i.id, vehicle_id: i.vehicle_id, use_id: i.use_id, kind: i.kind, kind_label: KINDS[i.kind] || i.kind, km: i.km, fuel: i.fuel, fuel_label: i.fuel == null ? null : FUEL[i.fuel],
-    items: Object.entries(items).map(([k, x]) => ({ k, label: ITEMS[k] || k, s: x.s, s_label: ITEM_STATUS[x.s], n: x.n })),
+    items: Object.entries(items).map(([k, x]) => ({ k, label: x.l || labelOf(i.company_id, k), s: x.s, s_label: ITEM_STATUS[x.s], n: x.n })),
+    source: i.source || 'equipe', source_label: SOURCES[i.source || 'equipe'], driver_id: i.driver_id || null,
+    review_status: i.review_status || null, review_label: i.review_status ? REVIEW_STATUS[i.review_status] : null, review_note: i.review_note || null, reviewed_at: i.reviewed_at || null,
+    reviewed_by_name: i.reviewed_by ? db.prepare('SELECT name FROM users WHERE id = ?').pluck().get(i.reviewed_by) : null,
     notes: i.notes, customer_name: i.customer_name, sent_at: i.sent_at, created_at: i.created_at,
     created_by_name: i.created_by ? db.prepare('SELECT name FROM users WHERE id = ?').pluck().get(i.created_by) : null,
     photos: photosOf(i.id),
@@ -150,7 +245,8 @@ function view(i) {
 /** Vistoria anterior para comparar: na devolução, a da saída da mesma locação; senão, a última do carro. */
 function previousOf(i) {
   if (i.kind === 'devolucao' && i.use_id) {
-    const s = db.prepare("SELECT * FROM fleet_inspections WHERE use_id = ? AND kind = 'saida' AND id <> ? ORDER BY created_at DESC, id DESC LIMIT 1").get(i.use_id, i.id);
+    // a da equipe (ou a do motorista já conferida) vence a do motorista ainda sem conferência
+    const s = db.prepare("SELECT * FROM fleet_inspections WHERE use_id = ? AND kind = 'saida' AND id <> ? ORDER BY (COALESCE(review_status, 'conferida') IN ('conferida', 'divergente')) DESC, created_at DESC, id DESC LIMIT 1").get(i.use_id, i.id);
     if (s) return s;
   }
   return db.prepare('SELECT * FROM fleet_inspections WHERE vehicle_id = ? AND (created_at < ? OR (created_at = ? AND id < ?)) ORDER BY created_at DESC, id DESC LIMIT 1').get(i.vehicle_id, i.created_at, i.created_at, i.id) || null;
@@ -161,11 +257,11 @@ export function compare(prev, cur) {
   if (!prev) return null;
   const a = parse(prev.items, {}); const b = parse(cur.items, {});
   const changes = [];
-  for (const k of Object.keys(ITEMS)) {
+  for (const k of [...new Set([...Object.keys(ITEMS), ...Object.keys(a), ...Object.keys(b)])]) {
     const before = a[k]?.s; const after = b[k]?.s;
     if (!after || before === after) continue;
     if (after === 'ok' && !before) continue;
-    changes.push({ k, label: ITEMS[k], before: before ? ITEM_STATUS[before] : '—', after: ITEM_STATUS[after], worse: after !== 'ok', note: b[k]?.n || null });
+    changes.push({ k, label: b[k]?.l || a[k]?.l || labelOf(cur.company_id, k), before: before ? ITEM_STATUS[before] : '—', after: ITEM_STATUS[after], worse: after !== 'ok', note: b[k]?.n || null });
   }
   return {
     previous: { id: prev.id, kind: prev.kind, kind_label: KINDS[prev.kind], created_at: prev.created_at, km: prev.km, fuel: prev.fuel, fuel_label: prev.fuel == null ? null : FUEL[prev.fuel], photos: photosOf(prev.id) },
@@ -186,7 +282,8 @@ export function getInspection(companyId, id) {
 export const listInspections = (companyId, vehicleId) => db.prepare('SELECT * FROM fleet_inspections WHERE company_id = ? AND vehicle_id = ? ORDER BY created_at DESC, id DESC LIMIT 100')
   .all(companyId, Number(vehicleId)).map((i) => ({ id: i.id, kind: i.kind, kind_label: KINDS[i.kind], km: i.km, fuel_label: i.fuel == null ? null : FUEL[i.fuel], created_at: i.created_at,
     photos: db.prepare('SELECT COUNT(*) FROM fleet_inspection_photos WHERE inspection_id = ?').pluck().get(i.id),
-    problems: Object.values(parse(i.items, {})).filter((x) => x.s !== 'ok').length, sent_at: i.sent_at, use_id: i.use_id }));
+    problems: Object.values(parse(i.items, {})).filter((x) => x.s !== 'ok').length, sent_at: i.sent_at, use_id: i.use_id,
+    source: i.source || 'equipe', review_status: i.review_status || null, review_label: i.review_status ? REVIEW_STATUS[i.review_status] : null }));
 
 export function photo(companyId, photoId) {
   const p = db.prepare(`SELECT p.* FROM fleet_inspection_photos p JOIN fleet_inspections i ON i.id = p.inspection_id WHERE p.id = ? AND i.company_id = ?`).get(Number(photoId), companyId);
@@ -239,5 +336,74 @@ export async function sendToCustomer(companyId, actor, id, sender, b = {}) {
   audit(companyId, { type: 'user', id: actor?.user?.id }, 'frota.vistoria_enviada', 'fleet_inspection', x.id, { fotos: sent });
   return { ok: true, photos: sent, inspection: getInspection(companyId, x.id) };
 }
+
+// ---------------------------------------------------------------- checklist de retirada pelo motorista (SAL DRIVER, 101)
+
+export const DRIVER_MAX_PHOTOS = 12;
+
+/**
+ * Vistoria de SAÍDA enviada pelo motorista autorizado no portal (src/portal/portais.js confere quem é e qual carro).
+ * Fica "pendente" até a equipe conferir: não muda o km do carro, não fecha saída, não gera cobrança nem sinistro.
+ * who: { vehicleId, useId, driverId, name }
+ */
+export function createDriverInspection(companyId, who, b = {}, files = []) {
+  const v = db.prepare('SELECT * FROM fleet_vehicles WHERE id = ? AND company_id = ?').get(Number(who.vehicleId), companyId);
+  if (!v) throw fail('NAO_ENCONTRADO', 'Veículo não encontrado', 404);
+  if (files.length > DRIVER_MAX_PHOTOS) throw fail('MUITAS_FOTOS', `No máximo ${DRIVER_MAX_PHOTOS} fotos`);
+  if (db.prepare("SELECT 1 FROM fleet_inspections WHERE company_id = ? AND use_id = ? AND driver_id = ? AND source = 'motorista' AND review_status = 'pendente'").get(companyId, who.useId, who.driverId)) {
+    throw fail('JA_ENVIADO', 'Você já enviou o checklist desta retirada. Aguarde a conferência da equipe.', 409);
+  }
+  const km = b.km === '' || b.km == null ? null : Math.round(Number(String(b.km).replace(/\./g, '')));
+  if (km == null || !(Number.isFinite(km) && km >= 0 && km < 10_000_000)) throw fail('KM_INVALIDO', 'Informe o km do painel');
+  const fuel = b.fuel === '' || b.fuel == null ? null : Number(b.fuel);
+  if (fuel == null || !(Number.isInteger(fuel) && fuel >= 0 && fuel <= 8)) throw fail('COMBUSTIVEL_INVALIDO', 'Informe o nível de combustível');
+  const items = cleanItems(companyId, b.items, { forDriver: true });
+  const expected = Object.keys(activeItems(companyId, { forDriver: true }));
+  if (expected.some((k) => !items[k])) throw fail('CHECKLIST_INCOMPLETO', 'Marque todos os itens do checklist (OK, avaria ou falta)');
+  const positions = parse(b.positions, []);
+  const id = db.transaction(() => {
+    const newId = Number(db.prepare(`INSERT INTO fleet_inspections (company_id, vehicle_id, use_id, kind, km, fuel, items, notes, customer_name, created_by, created_at, source, driver_id, review_status)
+      VALUES (?, ?, ?, 'saida', ?, ?, ?, ?, ?, NULL, ?, 'motorista', ?, 'pendente')`).run(companyId, v.id, who.useId || null, km, fuel, JSON.stringify(items), txt(b.notes, 2000), txt(who.name, 160), now(), who.driverId).lastInsertRowid);
+    savePhotos(newId, files, Array.isArray(positions) ? positions : [], []);
+    return newId;
+  })();
+  return getInspection(companyId, id);
+}
+
+/** Vistorias do motorista esperando conferência (escopo de unidade filtrado na rota). */
+export function pendingDriverInspections(companyId) {
+  return db.prepare(`SELECT i.*, v.plate, v.brand, v.model, d.name AS driver_name, c.name AS client_name, c.trade_name AS client_trade
+      FROM fleet_inspections i JOIN fleet_vehicles v ON v.id = i.vehicle_id
+      LEFT JOIN customer_drivers d ON d.id = i.driver_id LEFT JOIN customers c ON c.id = d.customer_id
+    WHERE i.company_id = ? AND i.source = 'motorista' AND i.review_status = 'pendente' ORDER BY i.created_at`).all(companyId)
+    .map((i) => ({ id: i.id, vehicle_id: i.vehicle_id, plate: i.plate, car: [i.brand, i.model].filter(Boolean).join(' '), driver_name: i.driver_name || i.customer_name, client: i.client_trade || i.client_name || null,
+      km: i.km, fuel_label: i.fuel == null ? null : FUEL[i.fuel], created_at: i.created_at,
+      problems: Object.values(parse(i.items, {})).filter((x) => x.s !== 'ok').length,
+      photos: db.prepare('SELECT COUNT(*) FROM fleet_inspection_photos WHERE inspection_id = ?').pluck().get(i.id) }));
+}
+
+/** A equipe confere a vistoria enviada pelo motorista: conferida (o km passa a valer no carro) ou divergente (com o que divergiu). */
+export function reviewDriverInspection(companyId, actor, id, b = {}) {
+  if (actor?.type !== 'user' || !actor.user?.id) throw new PermissionError('Só pessoas da equipe conferem a vistoria do motorista (o Lion não)');
+  requirePerm(actor, 'frota.editar');
+  const i = rawInspection(companyId, id);
+  if (i.source !== 'motorista') throw fail('NAO_E_DO_MOTORISTA', 'Esta vistoria foi feita pela equipe');
+  if (i.review_status !== 'pendente') throw fail('JA_CONFERIDA', 'Esta vistoria já foi conferida', 409);
+  const result = b.result === 'divergente' ? 'divergente' : b.result === 'conferida' ? 'conferida' : null;
+  if (!result) throw fail('RESULTADO_INVALIDO', 'Escolha: conferida ou com divergência');
+  const note = txt(b.note, 1000);
+  if (result === 'divergente' && !note) throw fail('MOTIVO_OBRIGATORIO', 'Diga o que divergiu');
+  db.prepare('UPDATE fleet_inspections SET review_status = ?, review_note = ?, reviewed_by = ?, reviewed_at = ? WHERE id = ?').run(result, note, actor.user.id, now(), i.id);
+  if (result === 'conferida') bumpKm(db.prepare('SELECT * FROM fleet_vehicles WHERE id = ?').get(i.vehicle_id), i.km);
+  audit(companyId, { type: 'user', id: actor.user.id }, 'frota.vistoria_motorista_conferida', 'fleet_inspection', i.id, { resultado: result });
+  return getInspection(companyId, i.id);
+}
+
+// pendência do carro: checklist do motorista esperando a equipe conferir
+extraAlerts.push((v) => {
+  if (!v.company_id) return [];
+  const n = db.prepare("SELECT COUNT(*) FROM fleet_inspections WHERE vehicle_id = ? AND source = 'motorista' AND review_status = 'pendente'").pluck().get(v.id);
+  return n ? [{ kind: 'vistoria', level: 'proximo', text: `Checklist de retirada do motorista aguardando conferência${n > 1 ? ` (${n})` : ''}` }] : [];
+});
 
 export { today };
