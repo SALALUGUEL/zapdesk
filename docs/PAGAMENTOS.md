@@ -18,6 +18,7 @@ Migração `077_pagamentos_gateway`. Código: `src/pagamentos/` (adaptador gené
   ("a conciliar"); estorno feito no Asaas (a baixa se estorna no Faturamento, ↩️ Estornar baixa).
 - **Cancelar** uma cobrança em aberto: pessoa com Faturamento: emitir, com motivo. Estorno de dinheiro já recebido é
   feito no painel do Asaas. O Lion (IA) nunca gera, cancela nem estorna.
+- **Conta do gateway no Caixa (121)**: se a empresa cadastrou no Caixa uma conta do tipo "Gateway de pagamento (Asaas)", a baixa automática (de fatura e de reserva) também lança a entrada nessa conta, uma vez só; estorno no gateway lança a inversa. Sem essa conta, nada muda. Ver `docs/CAIXA.md`.
 - **↻ Atualizar** na cobrança consulta o Asaas (útil se o webhook falhar); se estiver paga, segue o mesmo caminho da baixa.
 - Sem a chave, nada é gerado nem simulado: a Central mostra **Bloqueada — aguardando P-05** e a fatura explica o que falta.
 - Cartão: a SAL nunca vê dados de cartão (o cliente digita na página do Asaas). A **caução no cartão

@@ -70,6 +70,7 @@ O sistema monta a conferência a partir do que já está registrado:
 | Linha | De onde vem |
 |---|---|
 | Diárias extras por atraso | Devolução real informada × devolução prevista. Atraso dentro da **tolerância** cadastrada não cobra. Fora dela, cobra diária, km do pacote, proteção por dia e adicionais por dia da proposta congelada, sem desconto. |
+| Temporada nas diárias extras (121) | Só com a opção `rent_temporada_cotacao` ligada. Cada diária de atraso (retirada + diárias contratadas + i, horário de Cuiabá) que cai numa temporada/feriado cadastrado recebe o % da temporada sobre a diária da proposta. Linha própria (crédito se a temporada for de desconto). Desligada, ou sem temporada nesses dias, a conferência e o hash ficam exatamente como antes. |
 | Devolução antecipada (crédito) | Mostra a diferença pelo preço congelado, mas **não sugere valor**. Quanto devolver depende do contrato e da política da empresa: a pessoa informa (0 = não devolve). |
 | Km excedente | Soma dos km das saídas/devoluções × franquia do pacote. A franquia é km/dia × o maior número entre as diárias contratadas e as cobradas; km livre não tem franquia. O preço é o do km excedente da proposta ou, se faltar, o da categoria. |
 | Reabastecimento | Vistoria de saída × devolução da mesma saída. Os oitavos de tanque que faltaram × o valor por 1/8 das Regras. |
@@ -110,7 +111,7 @@ Guardadas por empresa em `company_settings`. Desligadas, nada muda (há teste pr
 |---|---|---|
 | `rent_tarifa_periodo` | Cotação usa a tarifa semanal/mensal do veículo (regra em `docs/REGRAS-DE-PRECIFICACAO.md`) | `precos.gerenciar` |
 | `rent_capacidade_frota` | Mapa de disponibilidade conta os carros da Frota e permite filtrar por unidade | `locacoes.gerenciar` |
-| `rent_temporada_cotacao` (110) | Cotação aplica as temporadas/feriados da Precificação (ver `docs/PRECIFICACAO.md`). Desde a 115, vale também na prorrogação, na devolução antecipada e na troca de categoria. | `precos.aprovar` |
+| `rent_temporada_cotacao` (110) | Cotação aplica as temporadas/feriados da Precificação (ver `docs/PRECIFICACAO.md`). Desde a 115, vale também na prorrogação, na devolução antecipada e na troca de categoria; desde a 121, nas diárias extras por atraso do fechamento. | `precos.aprovar` |
 
 ## Aviso de restrição do cliente (102)
 - Quando o cliente tem restrição **ativa** no CRM (`restrictionAlert()` de `src/crm/relacionamento.js`, pelo cadastro ou pelo CPF/CNPJ), aparece um aviso com a categoria da restrição:

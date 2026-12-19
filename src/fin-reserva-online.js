@@ -23,6 +23,7 @@ import { migration, hasColumn } from './core/migrate.js';
 import { audit } from './core/tenancy.js';
 import { docOf, whoIs, today, METHODS } from './financeiro.js';
 import { setFinanceiroHook } from './lion/payments.js';
+import { registrarEntradaGateway, registrarEstornoGateway, refReserva } from './fin-gateway-conta.js'; // 121
 
 export const SOURCE = 'reserva_online';
 const now = () => Math.floor(Date.now() / 1000);
@@ -76,8 +77,17 @@ export function reverterEstorno({ providerName, payment: p, request: r }) {
 export function aoEventoDoGateway(info) {
   try {
     db.transaction(() => { // ponto de salvamento: erro aqui não desfaz a confirmação da reserva
-      if (info.result === 'reembolsado') reverterEstorno(info);
-      else lancarRecebido(info);
+      if (info.result === 'reembolsado') {
+        reverterEstorno(info);
+        registrarEstornoGateway({ cid: info.payment.company_id, provider: info.providerName, ref: refReserva(info.payment.id) }); // 121
+      } else {
+        const finId = lancarRecebido(info);
+        const ev = info.ev || {};
+        // 121: com conta "Gateway" no Caixa, o recebimento entra nela (uma vez só); sem conta, nada muda
+        registrarEntradaGateway({ cid: info.payment.company_id, provider: info.providerName, ref: refReserva(info.payment.id), finEntryId: finId,
+          amountCents: Number.isInteger(ev.amountCents) && ev.amountCents > 0 ? ev.amountCents : info.payment.amount_cents, paidAt: ev.pagoEm, netCents: ev.liquidoCents,
+          description: `Reserva ${info.request?.code || ''}` });
+      }
     })();
   } catch (err) {
     console.error('Financeiro (reserva online): lançamento não feito:', err.message);
