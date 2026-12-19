@@ -473,7 +473,8 @@ export function purchasePayable(cid, actor, vehicleId) {
   const canFin = can(actor, 'financeiro.editar');
   const candidatos = canFin ? db.prepare(`SELECT id, doc, name, description, amount_cents, due_date, status, source FROM fin_entries WHERE company_id = ? AND audience = 'fornecedor' AND plate = ?
     AND status != 'cancelado' AND source NOT IN (${OPERATING_EXCLUDED.map(() => '?').join(',')}) ORDER BY id DESC LIMIT 100`).all(cid, v.plate, ...OPERATING_EXCLUDED) : [];
-  return { vehicle_id: v.id, plate: v.plate, purchase_cents: v.purchase_cents ?? null, purchase_date: v.purchase_date ?? null, entries: purchaseEntries(cid, v).filter((e) => e.status !== 'cancelado'),
+  return { vehicle_id: v.id, plate: v.plate, purchase_cents: v.purchase_cents ?? null, purchase_date: v.purchase_date ?? null,
+    entries: purchaseEntries(cid, v).filter((e) => e.status !== 'cancelado').map((e) => ({ ...e, reclassificado: e.source_ref === `reclass:${e.id}` })), // 124: pode desfazer
     candidatos, can_create: canFin && can(actor, 'frota.editar'), can_reclassify: canFin };
 }
 
@@ -515,6 +516,29 @@ export function reclassifyPurchase(cid, actor, vehicleId, entryId, b = {}) {
   return purchasePayable(cid, actor, v.id);
 }
 
+/**
+ * 124: desfaz a reclassificação como compra do carro: o lançamento volta à origem anterior guardada na auditoria
+ * (frota.conta_compra_reclassificada → origem_antes/ref_antes) e a contar como custo de operação. Com motivo e auditoria.
+ */
+export function undoReclassifyPurchase(cid, actor, vehicleId, entryId, b = {}) {
+  const u = finPerson(actor, ['financeiro.editar'], 'Sem permissão: desfazer a reclassificação precisa de "Financeiro: editar"');
+  const v = vehicleOf(cid, actor, vehicleId);
+  const e = db.prepare('SELECT * FROM fin_entries WHERE id = ? AND company_id = ?').get(Number(entryId), cid);
+  if (!e || e.plate !== v.plate || e.audience !== 'fornecedor') throw fail('NAO_ENCONTRADO', 'Lançamento a pagar com esta placa não encontrado', 404);
+  if (e.source !== 'frota_compra' || e.source_ref !== `reclass:${e.id}`) throw fail('NAO_RECLASSIFICADO', 'Este lançamento não foi reclassificado como compra do carro (a conta lançada pela Frota se cancela no Financeiro)', 409);
+  const last = db.prepare("SELECT detail FROM audit_log WHERE company_id = ? AND action = 'frota.conta_compra_reclassificada' AND entity = 'fin_entry' AND entity_id = ? ORDER BY id DESC LIMIT 1").get(cid, String(e.id));
+  let prev = null;
+  try { prev = last ? JSON.parse(last.detail || '{}') : null; } catch { prev = null; }
+  if (!prev?.origem_antes || prev.origem_antes === 'frota_compra') throw fail('SEM_ORIGEM', 'A origem anterior deste lançamento não foi encontrada no registro de auditoria: corrija no Financeiro', 409);
+  const why = txt(b.reason, 300);
+  if (!why || why.length < 5) throw fail('MOTIVO', 'Informe o motivo (pelo menos 5 letras)');
+  const note = ` [Reclassificação como compra do carro ${v.plate} desfeita em ${f.today()}: ${why} (origem restaurada: ${prev.origem_antes}${prev.ref_antes ? ` ${prev.ref_antes}` : ''})]`;
+  db.prepare("UPDATE fin_entries SET source = ?, source_ref = ?, notes = TRIM(COALESCE(notes, '') || ?), updated_at = ? WHERE id = ? AND company_id = ?")
+    .run(prev.origem_antes, prev.ref_antes ?? null, note.slice(0, 600), now(), e.id, cid);
+  audit(cid, who(u), 'frota.conta_compra_reclassificacao_desfeita', 'fin_entry', e.id, { veiculo: v.id, placa: v.plate, origem_restaurada: prev.origem_antes, ref_restaurada: prev.ref_antes ?? null, valor_cents: e.amount_cents, motivo: why });
+  return purchasePayable(cid, actor, v.id);
+}
+
 // =========================================================================== rotas (montadas dentro de /api/frota)
 
 export function vendaRouter({ auth }) {
@@ -538,6 +562,7 @@ export function vendaRouter({ auth }) {
   r.get('/veiculos/:id/conta-compra', auth, wrap((req) => purchasePayable(cid(req), actor(req), req.params.id))); // 122
   r.post('/veiculos/:id/conta-compra', auth, wrap((req) => createPurchasePayable(cid(req), actor(req), req.params.id, req.body || {})));
   r.post('/veiculos/:id/conta-compra/reclassificar/:entryId', auth, wrap((req) => reclassifyPurchase(cid(req), actor(req), req.params.id, req.params.entryId, req.body || {})));
+  r.post('/veiculos/:id/conta-compra/desfazer-reclassificacao/:entryId', auth, wrap((req) => undoReclassifyPurchase(cid(req), actor(req), req.params.id, req.params.entryId, req.body || {}))); // 124
   r.put('/veiculos/:id/valor-mercado', auth, wrap((req) => setMarketValue(cid(req), actor(req), req.params.id, req.body || {})));
   r.get('/renovacao', auth, wrap((req) => renewal(cid(req), actor(req))));
   r.put('/renovacao/politica', auth, wrap((req) => savePolicy(cid(req), actor(req), req.body || {})));
