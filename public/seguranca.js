@@ -260,6 +260,21 @@
         <label>Nota no histórico <input name="nota" maxlength="1000" /></label>
         <p class="row"><button class="btn primary">Salvar</button>${podeAnon ? ' <button type="button" class="btn danger" data-lg-anon>🧹 Anonimizar o cliente</button>' : ''} <button type="button" class="btn" data-lg-close>Fechar</button></p></form>`
         : `<p><b>Resposta:</b> ${esc(x.resposta || '—')}</p><form id="lgN" class="row"><input name="nota" maxlength="1000" placeholder="Acrescentar nota" /> <button class="btn">Anotar</button> <button type="button" class="btn" data-lg-close>Fechar</button></form>`}
+      ${x.pode_portabilidade && x.customer_id && m.pode_executar ? `<p class="small-note">📦 Portabilidade (art. 18, V; art. 19, § 3º): cópia estruturada dos dados do titular — cadastro, reservas, contratos, faturas e conversas resumidas.
+        ${x.identidade_conferida ? `<a class="btn small" href="/api/seguranca/lgpd/pedidos/${x.id}/portabilidade?formato=json">Baixar JSON</a> <a class="btn small" href="/api/seguranca/lgpd/pedidos/${x.id}/portabilidade?formato=csv">Baixar CSV</a>` : '<b>Confira a identidade antes de gerar.</b>'}
+        <br><span class="muted">Não entram anotações e restrições internas nem oportunidades de venda (segredo comercial). Nada é enviado: a equipe entrega ao titular.</span></p>` : ''}
+      ${x.pede_comunicacao ? `<details ${x.comunicacao_pendente ? 'open' : ''}><summary>📣 Comunicação a quem recebeu os dados (art. 18, § 6º) — ${x.comunicacoes.length ? `${x.comunicacoes.length} registrada(s)` : '<b>nenhuma registrada</b>'}</summary>
+        <p class="small-note muted">A lei manda informar, de imediato, quem recebeu os dados sobre a correção, eliminação, anonimização ou bloqueio, para que repitam o procedimento — salvo se for comprovadamente impossível ou implicar esforço desproporcional. O sistema só registra; quem comunica é a equipe.</p>
+        ${x.comunicacoes.length ? `<ul class="small-note">${x.comunicacoes.map((c) => `<li><b>${esc(c.destinatario)}</b> · ${esc(c.procedimento_label)} · ${esc(c.situacao_label)}${c.comunicado_em ? ` em ${br(c.comunicado_em)}` : ''}${c.meio_label ? ` por ${esc(c.meio_label)}` : ''}${c.justificativa ? ` — ${esc(c.justificativa)}` : ''}${c.nota ? ` (${esc(c.nota)})` : ''} <span class="muted">· ${esc(c.created_by_name || '')}</span></li>`).join('')}</ul>` : ''}
+        <form id="lgC" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px">
+          <label>Quem recebeu os dados <input name="destinatario" maxlength="160" list="lgDest" required /></label><datalist id="lgDest"></datalist>
+          <label>Procedimento <select name="procedimento">${opt(m.procedimentos || {}, { correcao: 'correcao', anonimizacao: 'anonimizacao', eliminacao: 'eliminacao', revogacao: 'eliminacao', oposicao: 'bloqueio' }[x.tipo])}</select></label>
+          <label>Situação <select name="situacao">${opt(m.com_situacao || {}, 'comunicado')}</select></label>
+          <label>Por onde <select name="meio">${opt(m.com_meios || {}, '', '—')}</select></label>
+          <label>Comunicado em <input type="date" name="comunicado_em" /></label>
+          <label>Justificativa (se impossível/desproporcional) <input name="justificativa" maxlength="1000" /></label>
+          <label>Nota <input name="nota" maxlength="500" /></label>
+          <p class="row"><button class="btn">Registrar comunicação</button></p></form></details>` : ''}
       <details><summary>Histórico (${x.eventos.length})</summary><ul class="small-note">${x.eventos.map((e) => `<li>${dt(e.at)} — ${esc(e.user_name || 'sistema')}: ${esc(e.note || e.kind)}</li>`).join('')}</ul></details></div>`;
     $('#lgForm').querySelectorAll('[data-lg-close]').forEach((b) => { b.onclick = () => { $('#lgForm').innerHTML = ''; }; });
     const u = $('#lgU');
@@ -279,6 +294,15 @@
       if (an) an.onclick = async () => {
         if (!confirm(`Anonimizar o cliente #${x.customer_id}? Nome, documento, contatos e endereço serão apagados e isso NÃO pode ser desfeito. Faturas, recibos e lançamentos contábeis continuam guardados (guarda legal).`)) return;
         try { await api(`/api/seguranca/lgpd/pedidos/${x.id}/anonimizar`, { method: 'POST', body: { confirm: true } }); toast('Cliente anonimizado'); openReq(x.id); } catch (er) { fail(er); }
+      };
+    }
+    const c = $('#lgC'); // 105
+    if (c) {
+      api('/api/seguranca/lgpd/destinatarios').then((r) => { const dl = $('#lgDest'); if (dl) dl.innerHTML = r.list.map((d) => `<option value="${esc(d)}">`).join(''); }).catch(() => {});
+      c.onsubmit = async (e) => {
+        e.preventDefault();
+        const body = Object.fromEntries([...new FormData(c).entries()].filter(([, v]) => v !== ''));
+        try { await api(`/api/seguranca/lgpd/pedidos/${x.id}/comunicacoes`, { method: 'POST', body }); toast('Comunicação registrada'); openReq(x.id); } catch (er) { fail(er); }
       };
     }
     const n = $('#lgN');

@@ -19,7 +19,7 @@ Código: `src/compliance.js` (riscos, retenção, incidentes, rotas `/api/compli
 
 ## 2. Políticas de retenção
 
-- Uma política por categoria de dado: clientes (CRM), conversas do WhatsApp, documentos dos clientes, financeiro/fiscal, RH, jurídico, logs/auditoria e anexos.
+- Uma política por categoria de dado: clientes (CRM), conversas do WhatsApp, documentos dos clientes, financeiro/fiscal, RH, jurídico, logs/auditoria, anexos e **documentos da empresa (SAL DOCS)** (migração 105).
 - Para cada uma: **prazo** (anos e meses), **base legal** (texto livre), **ação ao vencer** (revisar, anonimizar ou arquivar), quem confirmou o prazo (nome do contador ou advogado) e observações.
 - **Os prazos começam vazios.** Quem define é o dono, com o contador e o jurídico (pendência **P-17**). A tela mostra só uma referência, como ponto de partida e marcada "confirmar": financeiro/fiscal, CTN arts. 173 e 174 (5 anos). Os prazos trabalhistas e previdenciários (RH) ficam em branco, porque variam conforme o documento.
 - **O sistema só relata.** "Ver o que passou do prazo" mostra, para cada categoria com prazo definido, a data de corte, a quantidade por fonte e até 50 exemplos. **Nada é apagado, anonimizado nem arquivado automaticamente** por estas políticas, nem em lote.
@@ -32,7 +32,8 @@ Código: `src/compliance.js` (riscos, retenção, incidentes, rotas `/api/compli
   - RH: data do desligamento;
   - jurídico: processos encerrados ou arquivados;
   - logs: auditoria e logins;
-  - anexos: anexos de tarefas e das solicitações do site.
+  - anexos: anexos de tarefas e das solicitações do site;
+  - documentos da empresa (105): documentos do 📁 SAL DOCS que a equipe marcou com a categoria "Documentos da empresa" (campo Retenção do documento). A referência é a mesma do relatório de retenção do SAL DOCS: fim da validade; sem validade, a data do arquivamento. Documento sem validade e ativo não conta.
 - A anonimização automática antiga de clientes (Ajustes › LGPD, M14) continua separada e funciona como antes. Ela vem desligada e a tela de retenção avisa se estiver ligada.
 
 ## 3. Registro de incidentes de segurança e LGPD

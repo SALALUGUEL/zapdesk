@@ -368,7 +368,7 @@ test('sugestões: rascunhos genéricos sem avaliação, fora da matriz até algu
 // ------------------------------------------------------------------ RETENÇÃO
 test('retenção: começa vazia; salvar exige gerenciar; referência só como texto "confirmar"', () => {
   const p = cp.listPolicies(1, leitor);
-  assert.equal(p.list.length, 8);
+  assert.equal(p.list.length, 9);
   assert.ok(p.list.every((x) => x.months == null && !x.legal_basis), 'nenhum prazo pré-preenchido');
   assert.match(p.list.find((x) => x.category === 'financeiro').reference, /confirmar/i);
   assert.equal(p.list.find((x) => x.category === 'rh').reference, null, 'prazos incertos ficam em branco');
@@ -458,7 +458,7 @@ test('isolamento: outra empresa não vê nem altera riscos/incidentes/equipe des
 test('Painel: KPI de riscos críticos/altos, revisões vencidas e % da equipe com 2FA', () => {
   const s = cp.companySummary(1);
   assert.equal(s.equipe_total, 5); assert.equal(s.equipe_2fa, 0); assert.equal(s.pct_2fa, 0);
-  assert.equal(s.politicas_total, 8); assert.ok(s.politicas_definidas >= 3);
+  assert.equal(s.politicas_total, 9); assert.ok(s.politicas_definidas >= 3);
   const d = dash.dashboard(1);
   assert.ok(d.operacao.compliance, 'cartão no painel');
   assert.equal(d.operacao.compliance.riscos_criticos, s.riscos_criticos);

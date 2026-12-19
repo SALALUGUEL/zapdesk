@@ -1,6 +1,6 @@
-# 🔐 Segurança, acessos e pedidos LGPD (SAL SECURITY + SAL CORE, migração 093)
+# 🔐 Segurança, acessos e pedidos LGPD (SAL SECURITY + SAL CORE, migrações 093 e 105)
 
-Código: `src/seguranca.js` (regras e rotas `/api/seguranca`), `public/seguranca.js` (telas). Ganchos pequenos em `src/server.js` (login e sessão). Testes: `test/seguranca-login.test.js` (sobe o servidor de verdade) e `test/seguranca-lgpd.test.js`.
+Código: `src/seguranca.js` (regras e rotas `/api/seguranca`), `public/seguranca.js` (telas). Ganchos pequenos em `src/server.js` (login e sessão). Testes: `test/seguranca-login.test.js` e `test/seguranca-r2-login.test.js` (sobem o servidor de verdade), `test/seguranca-lgpd.test.js` e `test/seguranca-r2-lgpd.test.js`.
 
 Onde fica:
 - **Seu nome (canto de cima) › 🖥️ Minhas sessões e aparelhos**: para todo mundo.
@@ -12,6 +12,20 @@ Onde fica:
 - **Encerrar** derruba aquele aparelho na hora: no próximo clique, ele pede login. **Encerrar todas as outras sessões** mantém só o aparelho atual.
 - A sessão atual não se encerra por aqui: use "Sair desta conta".
 - Sessões abertas antes da atualização aparecem como "Aberta antes da atualização (sem detalhes)".
+- **Tempo real derrubado junto (105):** quando uma sessão acaba (encerrada aqui, pelo administrador, por senha trocada, por "Sair", por inatividade ou porque a pessoa foi desativada), a conexão de tempo real (socket.io) daquela sessão cai **na hora**: a tela recebe o aviso `session:ended` e volta para o login. As outras sessões continuam conectadas. Além disso, a cada minuto o servidor confere as conexões abertas (pega a inatividade e o vencimento de 30 dias). Se essa conferência falhar, ninguém é desconectado.
+
+### Trocar a própria senha (105)
+
+- **Ajustes › Trocar senha** agora pede a **senha atual** e a nova. Na lista de usuários, quem troca a própria senha também digita a atual.
+- O administrador trocando a senha de **outra pessoa** não precisa da senha dela (é o caminho para quem esqueceu). Isso fica na auditoria (`usuario.senha_trocada_admin`) e derruba as sessões da pessoa.
+- Errar a senha atual **não conta como tentativa de login** e não bloqueia a entrada de ninguém. Tem um limite próprio: 5 erros em 15 minutos (depois disso, espera ou pede ao administrador). Cada erro fica na auditoria (`usuario.senha_atual_incorreta`).
+- Depois de trocar a própria senha, os **outros aparelhos** da conta saem (este continua). Auditoria: `usuario.senha_trocada`.
+
+### Lista de usuários por empresa (105)
+
+- `GET /api/users` mostra só a equipe da empresa de quem pede (a empresa vem do login). A empresa 1 continua vendo os seus em todas as telas (atribuição de conversas, responsáveis, setores).
+- Usuário criado em Ajustes › Usuários entra na empresa de quem criou (antes ia sempre para a empresa 1).
+- O administrador só troca nome, senha, celular, função, situação e setores de usuários da própria empresa (os de outra empresa dão 404).
 
 ## 2. Sessões e senhas (Compliance)
 
@@ -75,6 +89,8 @@ Base: Lei 13.709/2018, art. 18 (direitos do titular) e art. 19 (confirmação e 
 - **Ações:**
   - **📄 Relatório do titular:** é o relatório do CRM (administrador).
   - **🧹 Anonimizar o cliente:** usa a mesma anonimização do CRM. Só o administrador, só em pedidos de anonimização, eliminação, revogação ou oposição, com o cliente ligado, a identidade conferida e confirmação. Não pode ser desfeita. Faturas, recibos e lançamentos contábeis continuam guardados (guarda legal, P-17).
+  - **📦 Portabilidade (105):** em pedidos de **portabilidade** ou **acesso**, com o cliente ligado e a identidade conferida, o administrador baixa a cópia estruturada em **JSON** ou **CSV** (`seção;item;campo;valor`): cadastro, contatos, condutores, documentos (só a lista), reservas, pagamentos, contratos, **faturas** (do cliente ou com o mesmo CPF/CNPJ), conversas resumidas (quantidade de mensagens e período), solicitações de manutenção e avaliações. Datas em ISO 8601. Base: art. 18, V, e art. 19, § 3º ("em formato que permita a sua utilização subsequente"). **Não entram** anotações e observações internas do cadastro, restrições internas, oportunidades de venda e observações internas das faturas (segredo comercial, art. 19, § 3º). Fica no histórico do pedido e na auditoria (`lgpd.portabilidade_gerada`).
+  - **📣 Comunicação a quem recebeu os dados (105):** em pedidos de correção, anonimização, eliminação, revogação ou oposição, registra-se a comunicação aos agentes de tratamento que receberam os dados, para que repitam o procedimento (art. 18, § 6º). Para cada destinatário: procedimento (correção, eliminação, anonimização, bloqueio), situação (comunicado, comprovadamente impossível ou esforço desproporcional), por onde e quando. As exceções exigem justificativa. O pedido mostra "nenhuma registrada" até haver um registro (não impede concluir). A tela sugere destinatários conforme o que está ligado (WhatsApp, IA, Dropbox, gateway); a equipe completa (seguradora, contador…). Auditoria: `lgpd.comunicacao_registrada`.
 - **O sistema não envia nada ao titular nem à ANPD:** a resposta é dada pelo canal combinado e registrada aqui. O atendimento é gratuito (art. 18, § 5º).
 
 ## 6. Permissões
@@ -97,9 +113,12 @@ As duas permissões são **só de pessoas** (HUMAN_ONLY): o Lion nunca recebe. P
 - `GET /matriz`, `GET /matriz/exportar?formato=csv|xlsx`.
 - `GET /auditoria?de=&ate=&user_id=&actor_type=&acao=&entidade=&entidade_id=&limit=&offset=`, `GET /auditoria/filtros`, `GET /auditoria/exportar?…&formato=csv|xlsx`.
 - `GET /lgpd/meta`, `GET|POST /lgpd/pedidos`, `GET|PUT /lgpd/pedidos/:id`, `POST /lgpd/pedidos/:id/anonimizar` (`{ confirm: true }`).
+- 105: `GET /lgpd/pedidos/:id/portabilidade?formato=json|csv`, `POST /lgpd/pedidos/:id/comunicacoes`, `GET /lgpd/destinatarios`.
+- 105 (em `src/server.js`): `PATCH /api/users/:id` com `{ password, current_password }` quando é a própria senha.
 
 ## 8. Banco (migração 093_seguranca, só acrescenta)
 
 - `sessions`: colunas novas `ip`, `user_agent`, `last_seen`. As sessões continuam guardadas só como hash.
 - `users.perm_profile`: nome do último perfil aplicado.
 - Tabelas novas: `login_unlocks`, `known_devices`, `perm_profiles`, `lgpd_requests` e `lgpd_request_events`.
+- Migração **105_seguranca_r2**: tabela `lgpd_request_communications` (comunicações do art. 18, § 6º).
