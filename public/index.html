@@ -1002,6 +1002,8 @@
       <button data-lpane="lcBids">📑 Licitações</button>
       <button data-lpane="lcCons">📄 Contratos</button>
       <button data-lpane="lcCerts">🗂️ Certidões</button>
+      <button data-lpane="lcAgenda">📅 Agenda</button>
+      <button data-lpane="lcPncp">🔎 PNCP</button>
     </nav>
     <div id="lcPend" class="lc-pane com-pane">
       <div class="pt-cards" id="lcCards"></div>
@@ -1027,6 +1029,18 @@
     <div id="lcCerts" class="lc-pane com-pane hidden">
       <div class="rep-filters"><button type="button" class="btn primary lc-edit-only" id="lcCertNew">➕ Nova certidão</button></div>
       <div class="table-wrap"><table class="table com-table" id="lcCertTable"></table></div>
+    </div>
+    <div id="lcAgenda" class="lc-pane com-pane hidden">
+      <div class="rep-filters"><label>Período <select id="lcAgendaDias"><option value="15">próximos 15 dias</option><option value="30">próximos 30 dias</option><option value="60" selected>próximos 60 dias</option><option value="180">próximos 180 dias</option></select></label>
+        <a class="btn" id="lcAgendaIcs" href="/api/licitacoes/calendario.ics" download>📥 Baixar agenda (.ics)</a></div>
+      <p class="muted small-note">Sessões e prazos das licitações em andamento (impugnação, esclarecimento, proposta, recurso, contrarrazões), fim de vigência, reajuste e garantia dos contratos, vencimento das notas e das certidões. O arquivo .ics abre no Google Agenda ou no Outlook (importação; não atualiza sozinho).</p>
+      <div id="lcAgendaList"></div>
+    </div>
+    <div id="lcPncp" class="lc-pane com-pane hidden">
+      <form class="rep-filters" id="lcPncpForm"><label>UF <input id="lcPncpUf" value="MT" maxlength="2" style="width:50px" /></label>
+        <label>Palavras no objeto <input type="search" id="lcPncpQ" placeholder="vazio = locação de veículos, frota, caminhonete…" /></label><button class="btn primary">🔎 Buscar no PNCP</button></form>
+      <p class="muted small-note">Consulta a API pública do Portal Nacional de Contratações Públicas (só leitura, sem login): contratações com proposta em aberto. Importar cria a licitação em Prospecção com órgão, objeto, valor estimado, link e prazo da proposta — confira o edital.</p>
+      <div id="lcPncpList"></div>
     </div>
     <form id="lcBidForm" class="lc-pane com-pane hidden pt-new" novalidate></form>
     <div id="lcBidDetail" class="lc-pane com-pane hidden"></div>
@@ -1598,6 +1612,7 @@
   <script src="/email.js"></script>
   <script src="/diretoria.js"></script>
   <script src="/menu-modulos.js"></script>
+  <script src="/licitacoes-tender.js"></script>
   <script src="/flow-editor.js"></script>
 </body>
 </html>

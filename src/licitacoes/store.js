@@ -7,10 +7,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, DATA_DIR } from '../db.js';
-import { migration } from '../core/migrate.js';
+import { migration, hasColumn } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { isoDate } from '../core/validate.js';
 import { encrypt, decrypt, sniffMime } from '../crm/documents.js';
+import * as tender from './tender.js';
 
 migration('034_licitacoes', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS gov_bids (
@@ -68,6 +69,63 @@ migration('034_licitacoes', (d) => {
     notes TEXT,
     created_by INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
   );`);
+});
+
+// SAL TENDER (095): prazos de esclarecimento/recurso, CNPJ que participa, duração em meses (composição de preço),
+// origem PNCP; checklist de habilitação, composição de preço, empenhos, medições mensais e atestados (contract_id
+// nas certidões do tipo "atestado"). Só acrescenta colunas/tabelas. Regras em src/licitacoes/tender.js.
+migration('095_tender', (d) => {
+  const add = (t, c, def) => { if (!hasColumn(t, c)) d.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${def}`); };
+  add('gov_bids', 'clarification_due', 'TEXT'); add('gov_bids', 'result_at', 'TEXT'); add('gov_bids', 'appeal_due', 'TEXT');
+  add('gov_bids', 'counter_appeal_due', 'TEXT'); add('gov_bids', 'entity_id', 'INTEGER'); add('gov_bids', 'months', 'INTEGER');
+  add('gov_bids', 'pncp_id', 'TEXT');
+  add('gov_certificates', 'entity_id', 'INTEGER'); add('gov_certificates', 'contract_id', 'INTEGER');
+  add('gov_invoices', 'commitment_id', 'INTEGER'); add('gov_invoices', 'measurement_id', 'INTEGER');
+  d.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_gov_bids_pncp ON gov_bids(company_id, pncp_id) WHERE pncp_id IS NOT NULL;
+  CREATE TABLE IF NOT EXISTS gov_bid_requirements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    bid_id INTEGER NOT NULL REFERENCES gov_bids(id) ON DELETE CASCADE,
+    section TEXT NOT NULL DEFAULT 'outra',  -- juridica | fiscal | economica | tecnica | proposta | outra
+    description TEXT NOT NULL, edital_ref TEXT,
+    source_type TEXT,                       -- certidao | documento_empresa | NULL (sem vínculo: declaração, proposta…)
+    source_id INTEGER,
+    status TEXT NOT NULL DEFAULT 'pendente', -- pendente | ok | nao_aplica
+    notes TEXT, sort INTEGER NOT NULL DEFAULT 0,
+    created_by INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_gov_bid_req ON gov_bid_requirements(bid_id, sort);
+  CREATE TABLE IF NOT EXISTS gov_bid_costs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    bid_id INTEGER NOT NULL REFERENCES gov_bids(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,                     -- veiculo_mes | veiculo_unico | contrato_mes | tributo_pct | margem_pct
+    description TEXT NOT NULL,
+    value_cents INTEGER, pct_bp INTEGER,    -- valor (centavos) ou percentual em centésimos de ponto (1,5% = 150)
+    sort INTEGER NOT NULL DEFAULT 0,
+    created_by INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_gov_bid_costs ON gov_bid_costs(bid_id, sort);
+  CREATE TABLE IF NOT EXISTS gov_commitments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    contract_id INTEGER NOT NULL REFERENCES gov_contracts(id) ON DELETE CASCADE,
+    number TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'estimativo', -- ordinario | estimativo | global
+    issued_at TEXT, fiscal_year INTEGER,
+    amount_cents INTEGER NOT NULL, cancelled_cents INTEGER NOT NULL DEFAULT 0,
+    notes TEXT,
+    created_by INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_gov_commitments ON gov_commitments(contract_id);
+  CREATE TABLE IF NOT EXISTS gov_measurements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    contract_id INTEGER NOT NULL REFERENCES gov_contracts(id) ON DELETE CASCADE,
+    period TEXT NOT NULL,                   -- competência AAAA-MM
+    vehicles INTEGER, vehicle_days INTEGER, days_in_period INTEGER,
+    gross_cents INTEGER NOT NULL, glosa_cents INTEGER NOT NULL DEFAULT 0, glosa_reason TEXT,
+    status TEXT NOT NULL DEFAULT 'rascunho', -- rascunho | enviada | atestada | faturada | cancelada
+    sent_at TEXT, attested_at TEXT, attested_by TEXT,
+    invoice_id INTEGER, notes TEXT,
+    created_by INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_gov_measurements ON gov_measurements(contract_id, period) WHERE status <> 'cancelada';`);
 });
 
 export const BID_STATUS = {
@@ -139,6 +197,8 @@ const BID_RULES = {
   organ: (v) => txt(v, 160), modality: (v) => txt(v, 60), number: (v) => txt(v, 60), process: (v) => txt(v, 60), object: (v) => longTxt(v, 2000),
   platform: (v) => txt(v, 80), link: (v) => { const s = txt(v, 500); if (s && !/^https?:\/\//i.test(s)) throw fail('LINK_INVALIDO', 'O link deve começar com http:// ou https://'); return s; },
   session_at: (v) => dateTime(v, 'Data da sessão'), proposal_due: (v) => dateTime(v, 'Prazo da proposta'), impugnation_due: (v) => date(v, 'Prazo de impugnação'),
+  clarification_due: (v) => date(v, 'Prazo de esclarecimento'), result_at: (v) => date(v, 'Data do resultado/ata'), appeal_due: (v) => date(v, 'Prazo do recurso'),
+  counter_appeal_due: (v) => date(v, 'Prazo das contrarrazões'), months: (v) => int(v, 'Duração (meses)'), entity_id: (v) => (v === '' || v == null ? null : Number(v) || null),
   estimated: (v) => cents(v, 'Valor estimado'), our: (v) => cents(v, 'Nosso valor'), winner: (v) => cents(v, 'Valor vencedor'), winner_name: (v) => txt(v, 160),
   vehicles: (v) => int(v, 'Quantidade de veículos'), owner_id: (v) => Number(v) || null, notes: (v) => longTxt(v),
   status: (v) => { if (!BID_STATUS[v]) throw fail('STATUS_INVALIDO', 'Situação inválida'); return v; },
@@ -151,16 +211,17 @@ const centsCols = (o) => {
 function bidAlerts(x, day = today()) {
   if (!BID_OPEN.includes(x.status)) return [];
   const out = [];
-  for (const [k, label] of [['impugnation_due', 'Prazo de impugnação/esclarecimento'], ['proposal_due', 'Prazo da proposta'], ['session_at', 'Sessão']]) {
+  for (const [k, label] of [['impugnation_due', 'Prazo de impugnação'], ['clarification_due', 'Prazo de esclarecimento'], ['proposal_due', 'Prazo da proposta'], ['session_at', 'Sessão'], ['appeal_due', 'Prazo do recurso'], ['counter_appeal_due', 'Prazo das contrarrazões']]) {
     if (!x[k]) continue;
     const left = daysBetween(day, x[k]);
     if (left < 0 && k !== 'session_at') continue;
+    if (left < 0 && (k === 'appeal_due' || k === 'counter_appeal_due')) continue;
     if (left < 0 && ['proposta', 'analise', 'prospeccao'].includes(x.status)) out.push({ kind: k, level: 'vencido', text: `${label} já passou (${br(x[k])}): atualize a situação` });
     else if (left >= 0 && left <= WARN.session) out.push({ kind: k, level: left <= 1 ? 'vencido' : 'proximo', text: `${label} ${left === 0 ? 'hoje' : left === 1 ? 'amanhã' : `em ${left} dias`} (${br(x[k])}${x[k].length > 10 ? ` às ${x[k].slice(11)}` : ''})` });
   }
   return out;
 }
-const bidRow = (x) => ({ ...x, status_label: BID_STATUS[x.status] || x.status, alerts: bidAlerts(x), owner_name: x.owner_id ? db.prepare('SELECT name FROM users WHERE id = ?').pluck().get(x.owner_id) : null });
+const bidRow = (x) => ({ ...x, status_label: BID_STATUS[x.status] || x.status, alerts: bidAlerts(x), entity_name: tender.entityName(x.company_id, x.entity_id), owner_name: x.owner_id ? db.prepare('SELECT name FROM users WHERE id = ?').pluck().get(x.owner_id) : null });
 
 export function listBids(companyId, { q = '', status = '' } = {}) {
   const like = `%${String(q).trim().toUpperCase()}%`;
@@ -179,6 +240,7 @@ export function getBid(companyId, id) {
 export function createBid(companyId, actor, b = {}) {
   const data = centsCols(clean(b, BID_RULES));
   if (!data.organ) throw fail('ORGAO_OBRIGATORIO', 'Informe o órgão');
+  if (data.entity_id) tender.assertEntity(companyId, data.entity_id);
   const t = now();
   const id = insert('gov_bids', { company_id: companyId, created_by: by(actor), created_at: t, updated_at: t }, data);
   audit(companyId, { type: 'user', id: by(actor) }, 'licitacao.criada', 'gov_bid', id, { organ: data.organ });
@@ -188,6 +250,7 @@ export function updateBid(companyId, actor, id, b = {}) {
   const cur = getBid(companyId, id);
   const data = centsCols(clean(b, BID_RULES));
   if ('organ' in data && !data.organ) throw fail('ORGAO_OBRIGATORIO', 'Informe o órgão');
+  if (data.entity_id) tender.assertEntity(companyId, data.entity_id);
   update('gov_bids', cur.id, data);
   if (data.status && data.status !== cur.status) audit(companyId, { type: 'user', id: by(actor) }, 'licitacao.situacao', 'gov_bid', cur.id, { de: cur.status, para: data.status });
   return getBid(companyId, cur.id);
@@ -230,6 +293,7 @@ function contractAlerts(c, invoices, day = today()) {
   }
   const late = invoices.filter((i) => !i.paid_at && i.due && i.due < day);
   if (late.length) out.push({ kind: 'pagamento', level: 'vencido', text: `${late.length} nota(s) com pagamento atrasado (${(late.reduce((s, i) => s + i.amount_cents, 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})` });
+  out.push(...tender.contractExtraAlerts(c, invoices, day));
   return out;
 }
 
@@ -260,7 +324,7 @@ export function getContract(companyId, id) {
   if (!c) throw fail('NAO_ENCONTRADO', 'Contrato não encontrado', 404);
   const events = db.prepare('SELECT * FROM gov_contract_events WHERE contract_id = ? ORDER BY date DESC, id DESC').all(c.id).map((e) => ({ ...e, kind_label: EVENT_KINDS[e.kind] || e.kind }));
   const bid = c.bid_id ? db.prepare('SELECT id, organ, number, modality FROM gov_bids WHERE id = ?').get(c.bid_id) : null;
-  return { ...contractRow(c), invoices: invoicesOf(c), events, bid };
+  return { ...contractRow(c), invoices: invoicesOf(c), events, bid, ...tender.contractExtras(c) };
 }
 export function createContract(companyId, actor, b = {}) {
   let data = contractCents(clean(b, CONTRACT_RULES));
@@ -312,12 +376,14 @@ const INVOICE_RULES = {
   period: (v) => { const m = /^(\d{4})-(\d{2})$|^(\d{2})\/(\d{4})$/.exec(String(v || '').trim()); if (!m) throw fail('COMPETENCIA_INVALIDA', 'Competência no formato MM/AAAA'); return m[1] ? `${m[1]}-${m[2]}` : `${m[4]}-${m[3]}`; },
   number: (v) => txt(v, 40), amount: (v) => cents(v, 'Valor da nota'), issued_at: (v) => date(v, 'Emissão'), paid_at: (v) => date(v, 'Pagamento'),
   paid: (v) => cents(v, 'Valor pago'), notes: (v) => longTxt(v, 1000),
+  commitment_id: (v) => (v === '' || v == null ? null : Number(v) || null),
 };
 const invCents = (o) => { if ('amount' in o) { o.amount_cents = o.amount; delete o.amount; } if ('paid' in o) { o.paid_cents = o.paid; delete o.paid; } return o; };
 export function addInvoice(companyId, actor, contractId, b = {}) {
   const c = getContract(companyId, contractId);
   const data = invCents(clean({ ...b, period: b.period ?? '' }, INVOICE_RULES));
   if (data.amount_cents == null) throw fail('VALOR_INVALIDO', 'Informe o valor da nota');
+  if (data.commitment_id) tender.assertCommitment(c.id, data.commitment_id);
   const t = now();
   insert('gov_invoices', { contract_id: c.id, created_by: by(actor), created_at: t, updated_at: t }, data);
   return getContract(companyId, c.id);
@@ -326,6 +392,7 @@ export function updateInvoice(companyId, actor, invoiceId, b = {}) {
   const inv = db.prepare('SELECT i.* FROM gov_invoices i JOIN gov_contracts c ON c.id = i.contract_id WHERE i.id = ? AND c.company_id = ?').get(Number(invoiceId), companyId);
   if (!inv) throw fail('NAO_ENCONTRADA', 'Nota não encontrada', 404);
   const data = invCents(clean(b, INVOICE_RULES));
+  if (data.commitment_id) tender.assertCommitment(inv.contract_id, data.commitment_id);
   if (b.paid_now) { data.paid_at = data.paid_at || today(); if (data.paid_cents == null) data.paid_cents = inv.amount_cents; }
   update('gov_invoices', inv.id, data);
   return getContract(companyId, inv.contract_id);
@@ -336,6 +403,7 @@ export function updateInvoice(companyId, actor, invoiceId, b = {}) {
 const CERT_RULES = {
   kind: (v) => { if (!CERT_KINDS[v]) throw fail('TIPO_INVALIDO', 'Escolha o tipo de certidão'); return v; },
   name: (v) => txt(v, 160), issuer: (v) => txt(v, 120), number: (v) => txt(v, 80), issued_at: (v) => date(v, 'Emissão'), valid_until: (v) => date(v, 'Validade'), notes: (v) => longTxt(v, 1000),
+  entity_id: (v) => (v === '' || v == null ? null : Number(v) || null), contract_id: (v) => (v === '' || v == null ? null : Number(v) || null),
 };
 function certAlert(c, day = today()) {
   if (!c.valid_until) return null;
@@ -343,7 +411,8 @@ function certAlert(c, day = today()) {
   if (left > WARN.cert) return null;
   return { kind: 'certidao', level: left < 0 ? 'vencido' : 'proximo', text: left < 0 ? `Vencida há ${-left} dia(s)` : left === 0 ? 'Vence hoje' : `Vence em ${left} dia(s)` };
 }
-const certRow = (c) => { const { file, ...rest } = c; return { ...rest, has_file: !!file, kind_label: CERT_KINDS[c.kind] || c.kind, alert: certAlert(c) }; };
+// Atestado de capacidade técnica não vence: sem validade, não entra nas pendências.
+const certRow = (c) => { const { file, ...rest } = c; return { ...rest, has_file: !!file, kind_label: CERT_KINDS[c.kind] || c.kind, alert: certAlert(c), entity_name: tender.entityName(c.company_id, c.entity_id) }; };
 export const listCertificates = (companyId) => db.prepare("SELECT * FROM gov_certificates WHERE company_id = ? ORDER BY COALESCE(valid_until, '9999'), kind").all(companyId).map(certRow);
 
 function saveCertFile(f) {
@@ -360,6 +429,8 @@ export function saveCertificate(companyId, actor, id, b = {}, file = null) {
   const cur = id ? db.prepare('SELECT * FROM gov_certificates WHERE id = ? AND company_id = ?').get(Number(id), companyId) : null;
   if (id && !cur) throw fail('NAO_ENCONTRADA', 'Certidão não encontrada', 404);
   const data = { ...clean(b, CERT_RULES), ...saveCertFile(file) };
+  if (data.entity_id) tender.assertEntity(companyId, data.entity_id);
+  if (data.contract_id && !db.prepare('SELECT 1 FROM gov_contracts WHERE id = ? AND company_id = ?').get(data.contract_id, companyId)) throw fail('NAO_ENCONTRADO', 'Contrato não encontrado', 404);
   if (!cur && !data.kind) throw fail('TIPO_INVALIDO', 'Escolha o tipo de certidão');
   let certId = cur?.id;
   if (cur) {
@@ -387,6 +458,7 @@ export function pendencias(companyId) {
   for (const x of listBids(companyId, { status: 'abertas' })) for (const a of x.alerts) items.push({ ...a, area: 'licitacao', id: x.id, title: `${x.organ}${x.number ? ` · ${x.modality || ''} ${x.number}` : ''}` });
   for (const c of listContracts(companyId, { status: 'vigente' })) for (const a of c.alerts) items.push({ ...a, area: 'contrato', id: c.id, title: `${c.organ}${c.number ? ` · contrato ${c.number}` : ''}` });
   for (const c of listCertificates(companyId)) if (c.alert) items.push({ ...c.alert, area: 'certidao', id: c.id, title: c.name || c.kind_label });
+  for (const x of listBids(companyId, { status: 'abertas' })) for (const a of tender.checklistAlerts(companyId, x)) items.push({ ...a, area: 'licitacao', id: x.id, title: `${x.organ}${x.number ? ` · ${x.modality || ''} ${x.number}` : ''}` });
   const order = { vencido: 0, proximo: 1 };
   return items.sort((a, b) => order[a.level] - order[b.level]);
 }
@@ -410,5 +482,5 @@ export function summary(companyId) {
   };
 }
 
-export const META = () => ({ bid_status: BID_STATUS, modalities: MODALITIES, contract_status: CONTRACT_STATUS, event_kinds: EVENT_KINDS, cert_kinds: CERT_KINDS, warn: WARN, default_payment_days: DEFAULT_PAYMENT_DAYS, today: today() });
+export const META = (companyId) => ({ ...tender.META(companyId), bid_status: BID_STATUS, modalities: MODALITIES, contract_status: CONTRACT_STATUS, event_kinds: EVENT_KINDS, cert_kinds: CERT_KINDS, warn: WARN, default_payment_days: DEFAULT_PAYMENT_DAYS, today: today() });
 export { pick };

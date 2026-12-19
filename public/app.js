@@ -5654,6 +5654,8 @@ function lcBidForm(x0) {
     { k: 'process', label: 'Processo' }, { k: 'platform', label: 'Plataforma', ph: 'Compras.gov, BLL, Licitanet…' }, { k: 'link', label: 'Link do edital', wide: true, ph: 'https://' },
     { k: 'object', label: 'Objeto', type: 'textarea', wide: true }, { k: 'vehicles', label: 'Qtde. de veículos', type: 'number' },
     { k: 'impugnation_due', label: 'Prazo de impugnação', type: 'date' }, { k: 'proposal_due', label: 'Prazo da proposta', type: 'datetime' }, { k: 'session_at', label: 'Sessão (abertura)', type: 'datetime' },
+    { k: 'clarification_due', label: 'Prazo de esclarecimento', type: 'date' }, { k: 'result_at', label: 'Resultado / ata', type: 'date' }, { k: 'appeal_due', label: 'Prazo do recurso', type: 'date' }, { k: 'counter_appeal_due', label: 'Prazo das contrarrazões', type: 'date' },
+    { k: 'months', label: 'Duração do contrato (meses)', type: 'number' }, ...(m.entities?.length ? [{ k: 'entity_id', label: 'CNPJ que participa', type: 'select', blank: true, opts: m.entities.map((e) => [e.id, e.name]) }] : []),
     { k: 'estimated', label: 'Valor estimado (R$)', type: 'money' }, { k: 'our', label: 'Nosso valor (R$)', type: 'money' }, { k: 'winner', label: 'Valor vencedor (R$)', type: 'money' }, { k: 'winner_name', label: 'Vencedor' },
     { k: 'status', label: 'Situação', type: 'select', opts: Object.entries(m.bid_status) }, ...(users.length ? [{ k: 'owner_id', label: 'Responsável', type: 'select', blank: true, opts: users }] : []),
     { k: 'notes', label: 'Observações (documentos exigidos, estratégia…)', type: 'textarea', wide: true, rows: 4 },
@@ -5671,12 +5673,15 @@ function renderLcBid() {
     <div class="fr-info">${lcInfo('Plataforma', esc(x.platform))}${lcInfo('Processo', esc(x.process))}${lcInfo('Link', x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">abrir edital ↗</a>` : '')}
       ${lcInfo('Impugnação até', frD(x.impugnation_due))}${lcInfo('Proposta até', lcDT(x.proposal_due))}${lcInfo('Sessão', lcDT(x.session_at))}
       ${lcInfo('Veículos', x.vehicles)}${lcInfo('Estimado', lcMoney(x.estimated_cents))}${lcInfo('Nosso valor', lcMoney(x.our_cents))}${lcInfo('Vencedor', `${lcMoney(x.winner_cents)}${x.winner_name ? `<br><small class="muted">${esc(x.winner_name)}</small>` : ''}`)}
-      ${lcInfo('Responsável', esc(x.owner_name))}</div>
+      ${lcInfo('Responsável', esc(x.owner_name))}${x.entity_name ? lcInfo('CNPJ que participa', esc(x.entity_name)) : ''}
+      ${x.clarification_due ? lcInfo('Esclarecimento até', frD(x.clarification_due)) : ''}${x.result_at ? lcInfo('Resultado / ata', frD(x.result_at)) : ''}${x.appeal_due ? lcInfo('Recurso até', frD(x.appeal_due)) : ''}${x.counter_appeal_due ? lcInfo('Contrarrazões até', frD(x.counter_appeal_due)) : ''}${x.months ? lcInfo('Duração', `${x.months} meses`) : ''}</div>
     ${x.object ? `<p style="white-space:pre-wrap"><b>Objeto:</b> ${esc(x.object)}</p>` : ''}${x.notes ? `<p class="small-note" style="white-space:pre-wrap">${esc(x.notes)}</p>` : ''}
     ${x.contract ? `<p>📄 Contrato: <button type="button" class="link" data-lc-con="${x.contract.id}">${esc(x.contract.number || 'abrir')}</button></p>` : ''}
     ${ed ? `<p class="fr-actions"><button type="button" class="btn" data-lc-edit>✏️ Editar</button>
-      ${!x.contract && !['perdida', 'desistida', 'cancelada'].includes(x.status) ? '<button type="button" class="btn primary" data-lc-win>🏆 Ganhamos: criar o contrato</button>' : ''}</p>` : ''}`;
+      ${!x.contract && !['perdida', 'desistida', 'cancelada'].includes(x.status) ? '<button type="button" class="btn primary" data-lc-win>🏆 Ganhamos: criar o contrato</button>' : ''}</p>` : ''}
+    <div id="lcBidExtra"></div>`;
   lcPane('lcBidDetail');
+  window.lcTender?.bid(x); // SAL TENDER: prazos sugeridos, habilitação e composição de preço (public/licitacoes-tender.js)
 }
 $('#lcBidDetail').addEventListener('click', (e) => {
   const t = e.target;
@@ -5745,8 +5750,10 @@ function renderLcCon() {
       <label>Valor (R$) <input name="value" inputmode="decimal" placeholder="novo mensal (reajuste) ou novo total (aditivo de valor)" /></label></div>
       <label>Descrição <textarea name="description" rows="2"></textarea></label><p class="muted small-note">Aditivo de prazo muda o fim da vigência. Reajuste muda o valor mensal e conta 12 meses para o próximo. Aditivo de valor muda o valor total.</p>
       <p><button class="btn primary">Registrar</button></p></form></details>` : ''}
-    ${c.events.length ? `<ul class="fr-links">${c.events.map((e) => `<li><b>${frD(e.date)}</b> · ${esc(e.kind_label)}${e.new_end_date ? ` → vigência até ${frD(e.new_end_date)}` : ''}${e.value_cents != null ? ` · ${lcMoney(e.value_cents)}` : ''}${e.description ? ` <small class="muted">— ${esc(e.description)}</small>` : ''}</li>`).join('')}</ul>` : '<p class="muted">Nenhum registro.</p>'}`;
+    ${c.events.length ? `<ul class="fr-links">${c.events.map((e) => `<li><b>${frD(e.date)}</b> · ${esc(e.kind_label)}${e.new_end_date ? ` → vigência até ${frD(e.new_end_date)}` : ''}${e.value_cents != null ? ` · ${lcMoney(e.value_cents)}` : ''}${e.description ? ` <small class="muted">— ${esc(e.description)}</small>` : ''}</li>`).join('')}</ul>` : '<p class="muted">Nenhum registro.</p>'}
+    <div id="lcConExtra"></div>`;
   lcPane('lcConDetail');
+  window.lcTender?.con(c); // SAL TENDER: saldo, empenhos, medições e atestados (public/licitacoes-tender.js)
 }
 $('#lcConDetail').addEventListener('click', async (e) => {
   const t = e.target; const c = lc.cur;
@@ -5791,6 +5798,7 @@ function lcCertForm(c0) {
     <div class="lc-grid">${lcField({ k: 'kind', label: 'Tipo', type: 'select', opts: Object.entries(m.cert_kinds) }, x)}${lcField({ k: 'name', label: 'Nome (se quiser outro)' }, x)}
       ${lcField({ k: 'number', label: 'Número / código de controle' }, x)}${lcField({ k: 'issuer', label: 'Emissor' }, x)}
       ${lcField({ k: 'issued_at', label: 'Emitida em', type: 'date' }, x)}${lcField({ k: 'valid_until', label: 'Válida até', type: 'date' }, x)}
+      ${m.entities?.length ? lcField({ k: 'entity_id', label: 'De qual CNPJ (vazio = vale para todos)', type: 'select', blank: true, opts: m.entities.map((e) => [e.id, e.name]) }, x) : ''}
       <label class="lc-wide">Arquivo (PDF ou foto)${x.has_file ? ' <small class="muted">— já tem um; enviar outro substitui</small>' : ''} <input type="file" name="file" accept="application/pdf,image/*" /></label>
       ${lcField({ k: 'notes', label: 'Observações', type: 'textarea', wide: true, rows: 2 }, x)}</div>
     <div class="pt-new-actions"><button class="btn primary">Salvar</button> <span class="muted" data-lc-msg></span></div>`;
