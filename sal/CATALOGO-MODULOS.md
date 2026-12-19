@@ -404,3 +404,18 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Estoque | Custo médio por local | ⬜ | — |
 | Compras | Envio automático do pedido ao fornecedor | ⛔ | canal/remetente |
 | Compras | Importação/manifestação de NF-e na SEFAZ | ⛔ | certificado (P-11) |
+| Licitações | Prazos de impugnação/esclarecimento/recurso/contrarrazões sugeridos pela Lei 14.133 | ✅ | src/licitacoes/tender.js (095); test/tender-licitacoes.test.js |
+| Licitações | Agenda de sessões, prazos e vencimentos (+ .ics) | ✅ | /api/licitacoes/calendario |
+| Licitações | Checklist de habilitação ligado às certidões e documentos das Empresas | ✅ | gov_bid_requirements (095) |
+| Licitações | CNPJ do grupo que participa / certidão por CNPJ | ✅ | gov_bids.entity_id (095) |
+| Licitações | Composição de preço da proposta (custo, tributos, margem) | ✅ | gov_bid_costs (095) |
+| Licitações | Empenhos com saldo e reforço | ✅ | gov_commitments (095) |
+| Licitações | Medições mensais com glosa e atesto → nota fiscal | ✅ | gov_measurements (095) |
+| Licitações | Saldo contratual e alertas de saldo/empenho/medição | ✅ | contractExtraAlerts |
+| Licitações | Atestados de capacidade técnica ligados ao contrato | ✅ | gov_certificates.contract_id |
+| Licitações | Busca e importação no PNCP (API pública) | ✅ | src/licitacoes/pncp.js |
+| Licitações | Veículos do contrato público ligados à Frota | ⬜ | — |
+| Licitações | Notas de contrato público no Faturamento/Financeiro | ⬜ | decisão de integração |
+| Licitações | Feriados do órgão na contagem de dias úteis | ⬜ | hoje só fim de semana |
+| Licitações | Proposta/lances no ComprasNet, BLL, Licitanet | ⛔ | credencial do licitante |
+| Licitações | Emissão automática de certidões e SICAF | ⛔ | captcha/certificado/gov.br |

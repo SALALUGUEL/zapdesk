@@ -22,7 +22,8 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 |---|---|---|
 | SAL SUPPLY + STOCK | 094 | concluída e integrada (19/12): inventário com aprovação, divergências, reposição, mapa de cotações, pedido imprimível |
 | SAL FLEET + DRIVER (rodada 2) | 101 | em execução: pneus, vistoria configurável, recall, checklist do motorista, garantia |
-| SAL TENDER | 095 | em execução |
+| SAL TENDER | 095 | concluída e integrada (19/12): prazos Lei 14.133, agenda, habilitação, composição de preço, empenhos, medições, PNCP |
+| SAL RENT (rodada 2) | 102 | em execução: aviso de restrição, troca de categoria, frota × capacidade, tarifa semanal/mensal opcional |
 | SAL LEGAL | 096 | em execução |
 | SAL ACCOUNTING + TAX | 097 | em execução |
 | SAL MARKETING | 098 | em execução |
