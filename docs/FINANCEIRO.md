@@ -19,6 +19,9 @@ O painel do gestor mostra **Clientes: a receber** e **Fornecedores: a pagar**, c
 
 Abas 🏦 Contas e caixa, 🔄 Conciliação, 📈 Fluxo de caixa e 🏷️ Categorias: veja **docs/CAIXA.md**. O **✅ Recebido/Pago** agora pergunta a conta (opcional): com conta, a baixa entra no caixa na mesma hora.
 
+## Acordos, régua de cobrança, encargos e aging
+Abas **🤝 Acordos**, **📏 Régua de cobrança** e **⏳ Aging** dentro do 💰 Financeiro (migração 088). Negociação de dívida com parcelamento (proposta da equipe, aprovação humana com `financeiro.negociar`), régua configurável D-3/D0/D+3/D+10… por WhatsApp ou e-mail com histórico, multa e juros conforme o contrato (sem percentual padrão) e aging por cliente/fornecedor. Detalhes em [COBRANCA.md](COBRANCA.md).
+
 ## Site (Minha conta › 💰 Financeiro)
 
 A aba aparece quando há algo para a pessoa. Ela vê:
@@ -34,7 +37,7 @@ Lançamentos cancelados ou marcados como "não aparece no site" nunca aparecem.
 
 ## Permissões e API
 
-`financeiro.ver` / `financeiro.editar`: só pessoas (o Lion nunca).
+`financeiro.ver` / `financeiro.editar` / `financeiro.negociar` (acordos, encargos e régua): só pessoas (o Lion nunca).
 
 `/api/financeiro`: `GET /meta`, `/resumo`, `/busca?audience&doc`, `GET|POST /lancamentos`, `PUT /lancamentos/:id`, `POST /lancamentos/:id/avisar`, `GET /lancamentos/:id/arquivo`, `POST /importar`.
 Site: `GET /portal/api/me/finance`, `GET /portal/api/me/finance/:id/file`.

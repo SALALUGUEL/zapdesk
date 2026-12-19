@@ -57,6 +57,7 @@ import '../email.js'; // 076 (e-mail de cada pessoa dentro da plataforma: contas
 import '../pagamentos/index.js'; // 077 (gateway de pagamento Asaas: cobrança Pix/boleto/link da fatura e baixa automática)
 import './payments.js'; // 083 (pagamento online do pedido de reserva pelo Asaas: Pix copia e cola e link)
 import '../frota/caucao.js'; // 085 (caução da locação: pré-autorização no cartão pelo Asaas e caução manual)
+import '../cobranca.js'; // 088 (cobrança: encargos, acordos com parcelamento, régua configurável e aging)
 import { sweepExpired } from './reservations.js';
 
 try {
