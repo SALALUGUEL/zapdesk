@@ -25,7 +25,7 @@
 
   const TABS = [
     ['govDec', '⏳ Minhas decisões'], ['govAcoes', '🎯 Plano de ação'], ['govReun', '📝 Reuniões e atas'], ['govObr', '📅 Obrigações societárias'],
-    ['govSla', '⏱️ SLA das aprovações', 'ver'], ['govEtica', '📣 Canal de ética'], ['govPerm', '🔑 Permissões', 'admin'],
+    ['govSla', '⏱️ SLA das aprovações', 'ver'], ['govEtica', '📣 Canal de ética'], ['govAvisos', '🔔 Avisos', 'ger'], ['govPerm', '🔑 Permissões', 'admin'],
   ];
   function build() {
     if ($('#govDlg')) return;
@@ -43,7 +43,7 @@
   async function open(tab) {
     build();
     try { gx.meta = await api('/api/governanca/meta'); } catch (err) { return alert(err.message); }
-    $$('#govTabs [data-need]').forEach((b) => b.classList.toggle('hidden', b.dataset.need === 'ver' ? !gx.meta.pode_ver : !gx.meta.admin));
+    $$('#govTabs [data-need]').forEach((b) => b.classList.toggle('hidden', b.dataset.need === 'ver' ? !gx.meta.pode_ver : b.dataset.need === 'ger' ? !gx.meta.pode_gerenciar : !gx.meta.admin));
     if (!$('#govDlg').open) $('#govDlg').showModal();
     go(tab || gx.tab);
     return null;
@@ -53,7 +53,7 @@
     $$('#govTabs button').forEach((b) => b.classList.toggle('active', b.dataset.govpane === tab));
     $$('#govDlg .gov-pane').forEach((p) => p.classList.toggle('hidden', p.id !== tab));
     $('#govDlg').scrollTop = 0;
-    ({ govDec: renderDec, govAcoes: renderAcoes, govReun: renderReun, govObr: renderObr, govSla: renderSla, govEtica: renderEtica, govPerm: renderPerm })[tab]?.();
+    ({ govDec: renderDec, govAcoes: renderAcoes, govReun: renderReun, govObr: renderObr, govSla: renderSla, govEtica: renderEtica, govAvisos: renderAvisos, govPerm: renderPerm })[tab]?.();
   }
 
   // ======================================================== MINHAS DECISÕES
@@ -307,6 +307,24 @@
   }
 
   // ======================================================== AÇÕES (cliques e formulários)
+  // ======================================================== AVISOS ATIVOS (109)
+  async function renderAvisos() {
+    loading('govAvisos');
+    let r;
+    try { r = await api('/api/governanca/avisos'); } catch (err) { return errBox('govAvisos', err); }
+    const ST = { enviado: ['#e8f5e9', '#2e7d32', 'enviado'], falhou: ['#fdecea', '#b42318', 'falhou'], sem_aparelho: ['#eee', '#555', 'sem notificação no aparelho'], enviando: ['#fff4e5', '#8a5300', 'enviando'] };
+    const chk = (n, on, label) => `<label><input type="checkbox" name="${n}" value="1"${on ? ' checked' : ''}/> ${label}</label>`;
+    const rows = r.registro.map((l) => `<tr><td>${br(l.day)}</td><td>${l.kind === 'acao' ? '📌 Ação' : '🏛️ Obrigação'} #${l.item_id}</td><td>${esc(l.user_name || '—')}</td><td>${l.channel === 'whatsapp' ? 'WhatsApp' : 'Notificação'}</td><td>${tag(...(ST[l.status] || ST.enviando))}${l.error ? `<br><small class="muted">${esc(l.error)}</small>` : ''}</td></tr>`).join('');
+    box('govAvisos').innerHTML = `<p class="muted small-note">Lembra o responsável das <b>obrigações societárias</b> dentro da antecedência de alerta de cada uma (ou vencidas) e das <b>ações do plano 5W2H</b> que vencem em poucos dias (ou atrasadas), por notificação no celular/computador e, se ligado, pelo <b>WhatsApp da própria pessoa</b> (telefone do cadastro de usuário). Uma vez por item, por pessoa e por dia, das ${esc(r.horario)}. Vem desligado. Não muda nada nas obrigações nem nas ações.</p>
+      <div class="row wrap" style="gap:8px;margin:6px 0">${tag('#e3f2fd', '#0b5394', `hoje: ${r.hoje.obrigacoes} obrigação(ões)`)} ${tag('#e3f2fd', '#0b5394', `${r.hoje.acoes} ação(ões)`)}${r.hoje.sem_responsavel ? ` ${tag('#fff4e5', '#8a5300', `${r.hoje.sem_responsavel} sem responsável (não avisa)`)}` : ''}${r.hoje.responsaveis_sem_telefone ? ` ${tag('#fff4e5', '#8a5300', `${r.hoje.responsaveis_sem_telefone} responsável(is) sem telefone`)}` : ''}</div>
+      ${card(`<form id="govAvisosF"><div ${grid}>${chk('ativo', r.ativo, '<b>Avisos ligados</b>')}${chk('obrigacoes', r.obrigacoes, 'Obrigações societárias')}${chk('acoes', r.acoes, 'Ações 5W2H')}
+        <label>Ações: avisar quantos dias antes do prazo<input type="number" name="dias_acoes" min="0" max="30" value="${r.dias_acoes}" /></label>
+        ${chk('whatsapp', r.whatsapp, 'Também pelo WhatsApp da própria pessoa')}</div>
+        <div class="row" style="margin-top:8px;gap:6px"><button class="btn primary">Salvar</button>${r.ativo ? ' <button type="button" class="btn" data-gov-avisos-rodar>▶️ Rodar agora</button>' : ''}</div></form>`)}
+      <h4>Últimos avisos</h4>${rows ? `<div class="table-wrap"><table class="table com-table"><tr><th>Dia</th><th>Item</th><th>Para</th><th>Canal</th><th>Situação</th></tr>${rows}</table></div>` : '<p class="muted">Nenhum aviso enviado ainda.</p>'}`;
+    return null;
+  }
+
   async function onClick(e) {
     const t = e.target;
     const d = (sel) => t.closest(sel);
@@ -330,6 +348,7 @@
       if (d('[data-gov-obr-cumprir]')) { const nota = prompt('Como foi cumprida? (ex.: nº do protocolo, onde está o documento)'); if (!nota) return null; const r = await api(`/api/governanca/obrigacoes/${d('[data-gov-obr-cumprir]').dataset.govObrCumprir}/cumprir`, { method: 'POST', body: { nota } }); toast(r.proxima ? `Cumprida. Próxima: ${br(r.proxima.due_date)}` : 'Cumprida'); refreshBadge(); return renderObr(); }
       if (d('[data-gov-obr-tarefa]')) { await api(`/api/governanca/obrigacoes/${d('[data-gov-obr-tarefa]').dataset.govObrTarefa}/tarefa`, { method: 'POST' }); toast('Tarefa criada'); return renderObr(); }
       if (d('[data-gov-obr-cancelar]')) { const motivo = prompt('Motivo do cancelamento:'); if (!motivo) return null; await api(`/api/governanca/obrigacoes/${d('[data-gov-obr-cancelar]').dataset.govObrCancelar}/cancelar`, { method: 'POST', body: { motivo } }); toast('Cancelada'); return renderObr(); }
+      if (d('[data-gov-avisos-rodar]')) { const r = await api('/api/governanca/avisos/rodar', { method: 'POST' }); toast(`${r.enviados} aviso(s) enviado(s)${r.ja_avisados ? ` · ${r.ja_avisados} já avisado(s) hoje` : ''}${r.falhas ? ` · ${r.falhas} falha(s)` : ''}`); return renderAvisos(); }
       if (d('[data-gov-caso]')) { gx.caso = Number(d('[data-gov-caso]').dataset.govCaso); return renderEtica(); }
       if (d('[data-gov-etica-ok]')) { gx.novaChave = null; return renderEtica(); }
       if (d('[data-gov-etica-baixar]')) {
@@ -360,6 +379,7 @@
       if (f.id === 'govReunEditF') { const fd = new FormData(f); delete v.p; await api(`/api/governanca/reunioes/${gx.reuniao}`, { method: 'PUT', body: { ...v, participant_ids: fd.getAll('p').map(Number), updated_at: Number(f.dataset.updated) } }); toast('Reunião salva'); return renderReun(); }
       if (f.id === 'govRetifF') { await api(`/api/governanca/reunioes/${gx.reuniao}/retificar`, { method: 'POST', body: v }); toast('Retificação registrada'); return renderReun(); }
       if (f.id === 'govDelibF') { const a = await api(`/api/governanca/reunioes/${gx.reuniao}/deliberacoes`, { method: 'POST', body: { ...v, criar_tarefa: !!v.criar_tarefa } }); toast(`Deliberação ${a.code} cadastrada`); return renderReun(); }
+      if (f.id === 'govAvisosF') { await api('/api/governanca/avisos', { method: 'PUT', body: { ativo: v.ativo ? 1 : 0, obrigacoes: v.obrigacoes ? 1 : 0, acoes: v.acoes ? 1 : 0, whatsapp: v.whatsapp ? 1 : 0, dias_acoes: v.dias_acoes } }); toast('Avisos salvos'); return renderAvisos(); }
       if (f.id === 'govObrF') { await api('/api/governanca/obrigacoes', { method: 'POST', body: v }); toast('Obrigação cadastrada'); return renderObr(); }
       if (f.id === 'govSlaPer') return renderSla(v.from, v.to);
       if (f.id === 'govSlaF') { await api('/api/governanca/sla', { method: 'PUT', body: { sla: v } }); toast('Prazos salvos'); return renderSla(); }
