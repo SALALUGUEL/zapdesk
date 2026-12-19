@@ -195,3 +195,12 @@ test('empresa do licenciado desativada: a equipe dele não entra e a sessão abe
   assert.equal(r.status, 403); assert.equal(r.body.code, 'EMPRESA_INATIVA');
   assert.equal((await post('/api/login', { username: 'admin', password: 'admin123' })).status, 200, 'a empresa principal segue entrando');
 });
+
+test('P-47: /api/me não entrega o QR de pareamento do WhatsApp a atendente da empresa principal; administrador recebe o estado inteiro', async () => {
+  const meAna = await get('/api/me', ana);
+  assert.equal(meAna.status, 200);
+  assert.ok(meAna.body.whatsapp && 'qr' in meAna.body.whatsapp);
+  assert.equal(meAna.body.whatsapp.qr, null);
+  const meAdm = await get('/api/me', adm);
+  assert.ok(meAdm.body.whatsapp && typeof meAdm.body.whatsapp.status === 'string');
+});
