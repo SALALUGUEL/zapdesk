@@ -105,6 +105,7 @@ import { diretoriaRouter } from './diretoria.js';
 import { biRouter } from './bi.js'; // 091: SAL BI (indicadores de locadora, metas, relatórios salvos e envio agendado)
 import { licenciamentoRouter } from './licenciamento.js';
 import { licRoyaltiesRouter } from './licenciamento-royalties.js'; // 119: relatório mensal do que seria devido
+import { licRegrasRouter, guardaLicenciado } from './licenciamento-regras.js'; // 126: limites do plano, exclusividade territorial e módulos fora do plano (opções desligadas)
 import { integracoesRouter, setProbe as setIntegrationProbe, logIntegration } from './integracoes.js';
 import { pagamentosRouter, pagamentosWebhookRouter } from './pagamentos/index.js'; // 077
 import { rentRouter } from './rent/routes.js'; // 086: SAL RENT (Comercial › 🗓️ Locações)
@@ -173,6 +174,9 @@ function auth(req, res, next) {
   req.user = userFromCookie(req.headers.cookie);
   if (!req.user) return res.status(401).json({ error: 'Faça login' });
   if (ativa.foraDoAtendimento(req.user, req.originalUrl)) return res.status(403).json({ error: ativa.MSG_ATENDIMENTO, code: 'ATENDIMENTO_DA_EMPRESA_PRINCIPAL' }); // 111
+  const lic = req.lic126 ?? (req.lic126 = guardaLicenciado(req.user, req.method, req.originalUrl) || false); // 126 (uma vez por pedido): plano do licenciado (empresa 1 e opções desligadas: nada muda)
+  if (lic?.status) return res.status(lic.status).json({ error: lic.error, code: lic.code });
+  if (lic?.aviso) res.set('X-Licenciamento-Aviso', encodeURIComponent(lic.aviso));
   next();
 }
 function admin(req, res, next) {
@@ -1032,6 +1036,7 @@ app.use('/api/ged', gedRouter({ auth })); // SAL DOCS (090): repositório centra
 app.use('/api/migracao', migracaoRouter({ auth })); // 118: migração de dados (lotes, simulação, importação, numeração, conferência)
 app.use('/api/licenciamento', licenciamentoRouter({ auth }));
 app.use('/api/licenciamento', licRoyaltiesRouter({ auth })); // 119
+app.use('/api/licenciamento', licRegrasRouter({ auth })); // 126
 app.use('/api/patrimonio', patrimonioRouter({ auth }));
 app.use('/api/marketing', marketingRouter({ auth }));
 app.use('/api/marketing', marketingCrescimentoRouter({ auth })); // 098: consentimento, envios, indicação, NPS automático, calendário
