@@ -315,7 +315,13 @@ test('portal: extrato mensal do proprietário (CSV, sem repasse) só com o perfi
   assert.equal((await api(`/portal/api/me/proprietario/extrato.csv?mes=${mes}`, { token: tB })).status, 403, 'outro cliente');
 });
 
-test('anonimização apaga o texto da restrição e do NPS', () => {
+test('LGPD: relatório do titular traz restrições e NPS; anonimização apaga o texto', async () => {
+  const lgpd = await import('../src/crm/lgpd.js');
+  const rep = lgpd.subjectReport(1, admin, ids.B);
+  assert.equal(rep.restricoes_internas.length, 1);
+  assert.match(rep.restricoes_internas[0].motivo, /Fatura 12/);
+  assert.equal(rep.avaliacoes_nps[0].nota, 4);
+  assert.match(lgpd.subjectReportHtml(rep), /Restrições internas/);
   crm.anonymizeCustomer(1, admin, ids.B, 'Pedido do titular (teste)');
   const r = db.prepare('SELECT reason FROM crm_restrictions WHERE customer_id = ?').pluck().get(ids.B);
   assert.match(r, /anonimização/);

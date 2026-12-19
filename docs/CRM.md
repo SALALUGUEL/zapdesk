@@ -115,7 +115,7 @@ Na ficha do cliente aparece o bloco **🤝 Relacionamento** e, no CRM, a aba **�
 - **Encerrar** (mesma permissão): exige motivo (ex.: dívida quitada).
 - Restrição ativa aparece em vermelho na ficha do cliente. Para outros módulos (reservas, contratos, balcão) existe `restrictionAlert(cid, { customerId, doc })`, que só devolve o aviso e nunca bloqueia.
 - Audit: `crm.restricao_proposta`, `crm.restricao_aprovada`, `crm.restricao_recusada`, `crm.restricao_encerrada`.
-- LGPD: ao anonimizar o cliente, o motivo e as observações viram "[apagado na anonimização (LGPD)]".
+- LGPD: restrições e respostas de NPS entram no relatório do titular (art. 18); ao anonimizar o cliente, o motivo e as observações viram "[apagado na anonimização (LGPD)]" e o comentário do NPS é apagado.
 
 ### NPS pós-locação
 - Nota de 0 a 10 (uma por contrato). O cliente responde na **Minha conta** do site (contratos aceitos/assinados depois da devolução) ou a equipe registra (ex.: por telefone; `crm.editar`).
