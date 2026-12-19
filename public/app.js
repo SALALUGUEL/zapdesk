@@ -3600,6 +3600,7 @@ async function openComDetail(id) {
   $('#cdBack').onclick = () => { comPane('comList'); loadComList(); };
   loadResvContract(d);
   window.resvLocalBox?.(d, () => openComDetail(d.id)); // local de entrega/retirada (public/reserva-local.js)
+  window.rentResvBox?.(d, () => openComDetail(d.id)); // 086 SAL RENT: prorrogação e fechamento da locação (public/rent.js)
   $('#cdOpenChat')?.addEventListener('click', () => { $('#comDlg').close(); openChat(d.chat_id); });
   $$('#comDetail [data-dec]').forEach((b) => b.onclick = async () => {
     const just = $('#cdJust').value.trim();

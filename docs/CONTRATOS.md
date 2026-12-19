@@ -193,3 +193,8 @@ O aditivo é um **documento próprio que altera o contrato vigente**. Não confu
 - `POST /api/contracts/:id/aditivos/:aid/link` · `POST …/send` · `POST …/signed` (arquivo `file`) · `POST …/cancel` `{reason}`
 - Página pública: `GET /aditivo/:token` e `POST /api/public/aditivos/:token/accept` `{doc, agree: true}`.
 - Migrações: `044_contratos_renovacao` (coluna `reservation_requests.renews_contract_id`) e `045_contratos_aditivos` (tabela `contract_amendments`).
+
+## Prorrogação e fechamento da locação (SAL RENT, migração 086)
+- **Prorrogar** fica no cartão **🗓️ Locação** do pedido. Quem aprova reservas decide e, se quiser, emite junto o **aditivo de prazo** (`alteracao_prazo`) deste contrato.
+- **Fechar a locação** confere atraso, km excedente, combustível e avarias, registra `locacao_fechada` no histórico do contrato e lança a conta a receber em aberto no Financeiro.
+- O texto congelado do contrato não muda em nenhum dos dois casos. Detalhes em `docs/LOCACOES.md`.

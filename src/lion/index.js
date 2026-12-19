@@ -60,6 +60,7 @@ import '../frota/caucao.js'; // 085 (caução da locação: pré-autorização n
 import '../cobranca.js'; // 088 (cobrança: encargos, acordos com parcelamento, régua configurável e aging)
 import '../seguranca.js'; // 093 (segurança: sessões, política de senha, perfis de permissão, pedidos LGPD do titular)
 import '../crm/relacionamento.js'; // 092 (CRM: classificação interna, restrições, NPS, fidelidade e mesclagens auditadas)
+import '../rent/fechamento.js'; // 086 (SAL RENT: regras de devolução, bloqueios, prorrogação, lista de espera e fechamento da locação)
 import { sweepExpired } from './reservations.js';
 
 try {

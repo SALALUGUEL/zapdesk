@@ -187,3 +187,8 @@ Crie um objeto com `name`, `label`, `enabled(companyId)`, `createCharge({payment
 | Liberar pagamento | ❌ | ✅ | ✅ | ❌ |
 | Conciliar pagamento sem pedido ativo (com nota) | ❌ | ✅ | ✅ | ❌ |
 | Tabela de preços | ❌ | ❌ | ✅ | ❌ |
+
+## Bloqueios de calendário (migração 086)
+- A vaga da categoria agora desconta os **bloqueios ativos** do período (Comercial › 🗓️ Locações › ⛔ Bloqueios): capacidade − bloqueados − ocupados.
+- Isso vale para a aprovação humana, para a conferência do Lion e para a prorrogação.
+- A mensagem de "sem disponibilidade" informa quantos carros estão bloqueados. Ver `docs/LOCACOES.md`.
