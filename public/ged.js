@@ -159,12 +159,48 @@
     box.innerHTML = '<p class="muted">Carregando…</p>';
     let r;
     try { r = await api(`/api/ged/vencimentos?dias=${days}`); } catch (err) { box.innerHTML = `<p>${esc(err.message)}</p>`; return; }
-    box.innerHTML = `<p class="muted small-note">Documentos vencidos e que vencem nos próximos dias, de todos os módulos com validade que você pode ver (repositório, Empresas, RH, certidões das Licitações e apólices da frota).</p>
+    box.innerHTML = `<p class="muted small-note">Documentos vencidos e que vencem nos próximos dias, de todos os módulos com validade que você pode ver (repositório, Empresas, RH, certidões das Licitações, apólices da frota, contratos de licença e certificados da Qualidade).</p>
+      ${manage() ? '<div id="gedAviso"></div>' : ''}
       <div class="row" style="gap:6px">Próximos <select id="gedVDays">${[15, 30, 60, 90, 180].map((n) => `<option${n === r.days ? ' selected' : ''}>${n}</option>`).join('')}</select> dias · ${tag('bad', `${r.vencidos} vencido(s)`)} ${tag('warn', `${r.total - r.vencidos} vencendo`)}</div>
       <div class="table-wrap"><table class="table com-table"><tr><th>Validade</th><th>Documento</th><th>De quem</th><th>Módulo</th><th></th></tr>
       ${r.list.map((x) => `<tr><td><small>${brDate(x.expires_at)}</small><br>${expTag(x.expiry)}</td><td>${esc(x.title)}${x.number ? `<br><small class="muted">${esc(x.number)}</small>` : ''}</td><td><small>${esc(x.owner || x.responsible || '')}</small></td><td><small>${esc(x.source_label)}</small></td>
         <td>${x.source === 'ged' ? `<button type="button" class="btn small" data-gd="abrir-doc" data-id="${x.id}">Abrir</button>` : x.open?.btn ? `<button type="button" class="btn small" data-gd="abrir-mod" data-btn="${esc(x.open.btn)}">Ir ao módulo</button>` : `<small class="muted">${esc(x.open?.path || '')}</small>`}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nada vencido nem vencendo nesse período. 👍</td></tr>'}</table></div>`;
     $('#gedVDays').onchange = () => renderExpiring(Number($('#gedVDays').value));
+    if (manage()) renderAviso();
+  }
+
+  // 106: aviso automático de vencimento (tarefa ao responsável; desligado por padrão)
+  async function renderAviso() {
+    const box = el('gedAviso');
+    if (!box) return;
+    let c;
+    try { c = await api('/api/ged/aviso-vencimento'); } catch (err) { box.innerHTML = `<p class="muted">${esc(err.message)}</p>`; return; }
+    box.innerHTML = card(`<b>🔔 Aviso automático de vencimento</b> ${c.ativo ? tag('ok', 'ligado') : tag('off', 'desligado')}
+      <p class="muted small-note">Ligado, o sistema cria <b>uma tarefa</b> em 📋 Tarefas para o responsável quando o documento entra na antecedência (uma vez por documento e vencimento). Documentos do repositório usam o "aviso com N dias" de cada um e o responsável do documento (sem ele, o responsável padrão). Documento que já venceu não gera tarefa: use "📋 Tarefa de renovação". As tarefas saem em nome de quem salvou esta configuração.</p>
+      <form id="gedAvisoF" class="row wrap" style="gap:8px;align-items:end">
+        <label><input type="checkbox" name="ativo"${c.ativo ? ' checked' : ''} /> Ligar o aviso</label>
+        <label>Antecedência (módulos)<input type="number" name="dias" min="1" max="180" value="${c.dias}" style="width:80px" /> dias</label>
+        <label>Responsável padrão<select name="responsavel_id">${list(c.usuarios, c.responsavel_id, (u) => u.name, 'nenhum')}</select></label>
+        <label><input type="checkbox" name="incluir_modulos"${c.incluir_modulos ? ' checked' : ''} /> Incluir os módulos (Empresas, RH, certidões, apólices, licenças, Qualidade) — só se o responsável padrão puder ver o módulo</label>
+        <button class="btn primary">Salvar</button> ${c.ativo ? '<button type="button" class="btn" id="gedAvisoRun">▶️ Conferir agora</button>' : ''}
+      </form>
+      <small class="muted">${c.avisos_criados} aviso(s) criado(s)${c.ultimo_aviso_em ? ` · último em ${dt(c.ultimo_aviso_em)}` : ''}${c.ligado_por_nome ? ` · configurado por ${esc(c.ligado_por_nome)}` : ''}</small>`);
+    $('#gedAvisoF').onsubmit = async (ev) => {
+      ev.preventDefault();
+      const f = ev.target;
+      try {
+        await api('/api/ged/aviso-vencimento', { method: 'PUT', body: { ativo: f.ativo.checked, dias: Number(f.dias.value), responsavel_id: f.responsavel_id.value ? Number(f.responsavel_id.value) : null, incluir_modulos: f.incluir_modulos.checked } });
+        renderAviso();
+      } catch (err) { fail(err); }
+    };
+    const run = $('#gedAvisoRun');
+    if (run) run.onclick = async () => {
+      try {
+        const r = await api('/api/ged/aviso-vencimento/rodar', { method: 'POST' });
+        alert(`Tarefas criadas: ${r.criadas}. Já avisados: ${r.ja_avisados}. Sem responsável: ${r.sem_responsavel}. Responsável sem permissão do módulo: ${r.sem_permissao}. Com tarefa aberta: ${r.com_tarefa_aberta}.${r.erros ? ` Erros: ${r.erros}.` : ''}`);
+        renderAviso();
+      } catch (err) { fail(err); }
+    };
   }
 
   // ======================================================== MODELOS

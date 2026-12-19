@@ -8,6 +8,7 @@ import multer from 'multer';
 import { companyOf } from '../core/tenancy.js';
 import * as g from './store.js';
 import { searchAll, expiringAll, sourcesInfo } from './indice.js';
+import { configView, saveConfig, runNow } from './avisos.js'; // 106: aviso automático de vencimento
 
 export function gedRouter({ auth }) {
   const r = express.Router();
@@ -37,6 +38,10 @@ export function gedRouter({ auth }) {
   r.get('/busca', auth, wrap((req) => searchAll(cid(req), actor(req), qs(req))));
   r.get('/vencimentos', auth, wrap((req) => expiringAll(cid(req), actor(req), qs(req))));
   r.get('/fontes', auth, wrap((req) => sourcesInfo(cid(req), actor(req))));
+  // 106: aviso automático de vencimento (ged.gerenciar; desligado por padrão)
+  r.get('/aviso-vencimento', auth, wrap((req) => configView(cid(req), actor(req))));
+  r.put('/aviso-vencimento', auth, wrap((req) => saveConfig(cid(req), actor(req), b(req))));
+  r.post('/aviso-vencimento/rodar', auth, wrap((req) => runNow(cid(req), actor(req))));
   // retenção (só relata)
   r.get('/retencao', auth, wrap((req) => g.retentionReport(cid(req), actor(req))));
   // modelos

@@ -80,6 +80,7 @@ import { precificacaoRouter } from './precificacao.js';
 import { complianceRouter } from './compliance.js';
 import { qualidadeRouter } from './qualidade.js';
 import { gedRouter } from './ged/routes.js';
+import { startGedAvisos } from './ged/avisos.js'; // 106: aviso automático de vencimento (desligado por padrão)
 import { patrimonioRouter } from './patrimonio.js';
 import { marketingRouter } from './marketing.js';
 import { marketingCrescimentoRouter } from './marketing-crescimento.js'; // 098
@@ -1093,6 +1094,7 @@ avisos.startAvisos();
 // régua de cobrança do Financeiro (088, docs/COBRANCA.md): desligada por padrão; usa o mesmo WhatsApp dos avisos e o e-mail do sistema
 setInterval(() => runRegua({ deps: { whatsapp: avisos.getSender(), mail: { configured: reguaMailOk, send: reguaSendMail } } }).catch((err) => console.error('Régua de cobrança:', err.message)), 10 * 60 * 1000).unref();
 startJuridicoAlertas(); // resumo diário do Jurídico por e-mail/WhatsApp (desligado até alguém ativar)
+startGedAvisos(); // 106: tarefas de vencimento de documentos (SAL DOCS), só nas empresas que ligarem
 // ---------- aviso de tarefa por WhatsApp para o colaborador (RH, docs/RH.md) — desligado por padrão ----------
 rh.setWhatsappSender({
   connected: () => wa.getState().status === 'conectado',

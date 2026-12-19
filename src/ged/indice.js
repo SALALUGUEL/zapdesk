@@ -4,7 +4,8 @@
 //   repositório (SAL DOCS, etiqueta de confidencialidade) · Empresas (empresas.gerenciar) · RH (rh.gerenciar) ·
 //   Licitações/certidões (licitacoes.ver) · Sinistros e apólices (sinistros.ver) · Jurídico (juridico.ver) ·
 //   Clientes/LION DOCS (docs.ver) · Patrimônio (patrimonio.ver) · Manutenção/OS (manutencao.ver) ·
-//   Compras (compras.gerenciar).
+//   Compras (compras.gerenciar) · Licenciamento (licenciamento.ver/gerenciar, só na matriz) · Qualidade, certificados
+//   de treinamento externos e internos (qualidade.ver/gerenciar) — as duas últimas desde a 106.
 // Quem não tem a permissão de um módulo simplesmente não recebe resultados dele (nem a contagem). Funcionário
 // restrito às suas unidades não recebe as fontes ligadas a carros (OS e sinistros): consulta pelo próprio módulo,
 // que aplica o escopo. O resultado traz só metadados (tipo, dono, número, validade) e onde abrir; o arquivo
@@ -112,6 +113,39 @@ const SOURCES = [
     text: (q) => ({ where: '(f.name LIKE ? OR p.title LIKE ?)', args: [likeOf(q), likeOf(q)] }),
     shape: (r) => ({ title: `${{ cotacao: 'Cotação', nota: 'Nota fiscal', xml: 'XML da nota', outro: 'Anexo' }[r.kind] || r.kind} · ${r.file_name}`, owner: `${pad('RQ', r.rq_number)} · ${r.title || ''}`, number: null, expires_at: null, has_file: true }),
   },
+  // 106: Licenciamento (contratos e documentos dos licenciados) — o cadastro só existe na matriz (empresa 1) e só
+  // quem tem "Licenciamento: ver/gerenciar" na matriz o vê (mesma regra de src/licenciamento.js).
+  {
+    key: 'licenciamento', label: 'Licenciamento (documentos dos licenciados)', allow: (actor, cid) => cid === 1 && (can(actor, 'licenciamento.ver') || can(actor, 'licenciamento.gerenciar')),
+    table: 'lic_documents', open: { btn: '#btnLicenciados', path: 'Licenciamento › licenciado › Documentos' },
+    select: `SELECT d.id, d.title, d.file_name, l.razao_social AS owner FROM lic_documents d JOIN lic_licensees l ON l.id = d.licensee_id WHERE d.company_id = ? AND d.status = 'ativo'`,
+    text: (q) => ({ where: '(d.title LIKE ? OR d.file_name LIKE ? OR l.razao_social LIKE ? OR l.nome_fantasia LIKE ?)', args: [likeOf(q), likeOf(q), likeOf(q), likeOf(q)] }),
+    shape: (r) => ({ title: `${r.title}${r.file_name ? ` · ${r.file_name}` : ''}`, owner: r.owner, number: null, expires_at: null, has_file: true }),
+  },
+  {
+    key: 'licenciamento_contratos', label: 'Licenciamento (vigência dos contratos de licença)', allow: (actor, cid) => cid === 1 && (can(actor, 'licenciamento.ver') || can(actor, 'licenciamento.gerenciar')),
+    table: 'lic_licensees', open: { btn: '#btnLicenciados', path: 'Licenciamento › Licenciados' },
+    select: `SELECT l.id, l.razao_social AS owner, l.nome_fantasia, l.contract_end AS expires_at, l.status FROM lic_licensees l WHERE l.company_id = ? AND l.status IN ('ativo','suspenso')`,
+    text: (q) => ({ where: '(l.razao_social LIKE ? OR l.nome_fantasia LIKE ?)', args: [likeOf(q), likeOf(q)] }),
+    expCol: 'l.contract_end', extraExp: '',
+    shape: (r) => ({ title: `Contrato de licença${r.nome_fantasia ? ` · ${r.nome_fantasia}` : ''}`, owner: r.owner, number: null, expires_at: r.expires_at, has_file: null }),
+  },
+  // 106: Qualidade — certificados de treinamentos externos/presenciais (com validade) e certificados internos emitidos.
+  {
+    key: 'qualidade_externos', label: 'Qualidade (certificados de treinamentos externos)', allow: (actor) => can(actor, 'qualidade.ver') || can(actor, 'qualidade.gerenciar'),
+    table: 'qa_external', open: { btn: '#btnQual', path: 'Qualidade › Registros › Treinamentos externos' },
+    select: `SELECT x.id, x.title, x.provider, x.person_name AS owner, x.expires_at, (x.file IS NOT NULL) AS has_file FROM qa_external x WHERE x.company_id = ? AND x.status = 'ativo'`,
+    text: (q) => ({ where: '(x.title LIKE ? OR x.provider LIKE ? OR x.person_name LIKE ? OR x.file_name LIKE ?)', args: [likeOf(q), likeOf(q), likeOf(q), likeOf(q)] }),
+    expCol: 'x.expires_at', extraExp: '',
+    shape: (r) => ({ title: `Certificado · ${r.title}${r.provider ? ` (${r.provider})` : ''}`, owner: r.owner, number: null, expires_at: r.expires_at, has_file: !!r.has_file }),
+  },
+  {
+    key: 'qualidade_certificados', label: 'Qualidade (certificados internos emitidos)', allow: (actor) => can(actor, 'qualidade.ver') || can(actor, 'qualidade.gerenciar'),
+    table: 'qa_certificates', open: { btn: '#btnQual', path: 'Qualidade › Registros › Verificar certificado' },
+    select: `SELECT c.id, c.code, c.title, c.person_name AS owner FROM qa_certificates c WHERE c.company_id = ?`,
+    text: (q) => ({ where: '(c.title LIKE ? OR c.person_name LIKE ? OR c.code LIKE ?)', args: [likeOf(q), likeOf(q), likeOf(q)] }),
+    shape: (r) => ({ title: `Certificado · ${r.title}`, owner: r.owner, number: r.code, expires_at: null, has_file: null }),
+  },
 ];
 
 function human(actor) {
@@ -122,7 +156,14 @@ function human(actor) {
 export function allowedSources(cid, actor) {
   const u = human(actor);
   const restricted = !!unitScope(u, cid);
-  return SOURCES.filter((s) => can(actor, s.perm) && has(s.table) && !(restricted && s.fleet));
+  return SOURCES.filter((s) => (s.allow ? s.allow(actor, cid) : can(actor, s.perm)) && has(s.table) && !(restricted && s.fleet));
+}
+/** 106: fontes com validade (para o aviso automático), cada uma com allowed(actor, cid) = a mesma regra da busca. */
+export function expiringSourcesFor(cid) {
+  return SOURCES.filter((s) => s.expCol && has(s.table)).map((s) => ({
+    ...s,
+    allowed: (actor, c = cid) => actor?.type === 'user' && (s.allow ? s.allow(actor, c) : can(actor, s.perm)) && !(s.fleet && unitScope(actor.user, c)),
+  }));
 }
 const canRepo = (actor) => can(actor, 'ged.ver') || can(actor, 'ged.gerenciar');
 

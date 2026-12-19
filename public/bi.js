@@ -169,7 +169,7 @@
     el('biAg').innerHTML = `<p class="muted small-note">Canais agora: WhatsApp ${r.whatsapp_conectado ? '✅ conectado' : '❌ desconectado'} · E-mail ${r.email_configurado ? '✅ configurado' : '❌ não configurado (Ajustes › Portal do site)'}. Sem canal, nada é enviado (fica registrado). O relatório é gerado com as permissões de cada destinatário na hora do envio; a mensagem leva só totais e destaques (sem CPF).</p>
       ${bx.saved.length ? '<p class="row"><button type="button" class="btn" data-bi="ag-novo">➕ Agendar envio</button></p>' : ''}<div id="biAgForm"></div>
       <div class="table-wrap"><table class="table com-table">${r.list.length ? `<tr><th>Relatório</th><th>Quando</th><th>Canais</th><th>Para</th><th>Últimos envios</th><th></th></tr>${r.list.map((s) => `<tr${s.active ? '' : ' class="muted"'}>
-        <td>${esc(s.saved_name)}</td><td><small>${esc(s.when)}${s.active ? '' : ' (desligado)'}</small></td><td><small>${[s.channels.email && 'e-mail', s.channels.whatsapp && 'WhatsApp'].filter(Boolean).join(', ')}</small></td>
+        <td>${esc(s.saved_name)}</td><td><small>${esc(s.when)}${s.active ? '' : ' (desligado)'}</small></td><td><small>${[s.channels.email && (s.channels.xlsx ? 'e-mail + Excel' : 'e-mail'), s.channels.whatsapp && 'WhatsApp'].filter(Boolean).join(', ')}</small></td>
         <td><small>${s.recipient_names.map(esc).join(', ')}</small></td>
         <td><small>${s.runs.slice(0, 4).map((x) => `${esc(x.user_name || '')} · ${esc(x.channel)}: <b>${esc(x.status)}</b>${x.error ? ` (${esc(x.error)})` : ''}`).join('<br>') || '—'}</small></td>
         <td>${s.active ? `<button type="button" class="btn small" data-bi-agenv="${s.id}">Enviar agora</button> <button type="button" class="btn small" data-bi-ageditar="${s.id}">Alterar</button> <button type="button" class="btn small" data-bi-agoff="${s.id}">Desligar</button>` : `<button type="button" class="btn small" data-bi-agon="${s.id}">Religar</button>`}</td></tr>`).join('')}` : '<tr><td class="muted">Nenhum envio agendado.</td></tr>'}</table></div>`;
@@ -184,6 +184,7 @@
       <label>Hora (Cuiabá) <input type="number" name="hour" min="6" max="22" value="${s?.hour ?? 8}" style="width:70px" /></label>
       <label style="flex-direction:row;gap:4px"><input type="checkbox" name="email" value="1"${!s || s.channels.email ? ' checked' : ''} /> e-mail</label>
       <label style="flex-direction:row;gap:4px"><input type="checkbox" name="whatsapp" value="1"${s?.channels.whatsapp ? ' checked' : ''} /> WhatsApp</label>
+      <label style="flex-direction:row;gap:4px" title="Planilha com as linhas que cada pessoa pode ver (só no e-mail)"><input type="checkbox" name="xlsx" value="1"${s?.channels.xlsx ? ' checked' : ''} /> anexar Excel (.xlsx) no e-mail</label>
       </div><p style="margin:6px 0 2px"><b>Para quem</b> <small class="muted">(só aparecem pessoas com "Relatórios: ver"; quem não pode ver o módulo do relatório é recusado)</small></p>
       <div class="rep-filters">${m.users.filter((u) => u.can_reports).map((u) => `<label style="flex-direction:row;gap:4px"><input type="checkbox" name="rec" value="${u.id}"${s?.recipients.includes(u.id) ? ' checked' : ''} /> ${esc(u.name)}</label>`).join('')}</div>
       <p class="row"><button class="btn primary">Salvar</button> <button type="button" class="btn" data-bi="ag-fecha">Cancelar</button></p></form>`;
@@ -266,7 +267,7 @@
         toast('Relatório salvo'); return renderSalvos();
       }
       const fd = new FormData(f);
-      const body = { saved_report_id: fd.get('saved_report_id'), frequency: fd.get('frequency'), weekday: fd.get('weekday'), monthday: fd.get('monthday'), hour: fd.get('hour'), channels: { email: !!fd.get('email'), whatsapp: !!fd.get('whatsapp') }, recipients: fd.getAll('rec').map(Number) };
+      const body = { saved_report_id: fd.get('saved_report_id'), frequency: fd.get('frequency'), weekday: fd.get('weekday'), monthday: fd.get('monthday'), hour: fd.get('hour'), channels: { email: !!fd.get('email'), whatsapp: !!fd.get('whatsapp'), xlsx: !!fd.get('xlsx') }, recipients: fd.getAll('rec').map(Number) };
       await api(id ? `/api/bi/agendamentos/${id}` : '/api/bi/agendamentos', { method: id ? 'PUT' : 'POST', body });
       toast('Envio agendado salvo'); el('biAgForm').innerHTML = ''; return loadAgenda();
     } catch (err) { fail(err); }
