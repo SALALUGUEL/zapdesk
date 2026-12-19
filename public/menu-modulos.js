@@ -24,7 +24,7 @@
   const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const textoDe = (el, sel) => (el.querySelector(sel)?.textContent || '').trim();
   // "Frota: veículos, manutenções…" → "veículos, manutenções…"
-  const descricao = (el) => { const t = el.getAttribute('title') || ''; const i = t.indexOf(':'); return i > 0 ? t.slice(i + 1).trim() : ''; };
+  const descricao = (el) => { const t = el.getAttribute('title') || ''; const i = t.indexOf(':'); return i > 0 ? t.slice(i + 1).trim() : (t.trim() !== textoDe(el, '.rl') ? t.trim() : ''); };
   const visivel = (el) => !el.classList.contains('hidden') && getComputedStyle(el).display !== 'none';
   const contador = (el) => { const c = el.querySelector('.rc'); const n = c && !c.classList.contains('hidden') ? c.textContent.trim() : ''; return n && n !== '0' ? n : ''; };
 
