@@ -310,11 +310,11 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Financeiro | Multa e juros por atraso conforme contrato (sem padrão; CDC art. 52 §1º para CPF) | ✅ | lateRules; test/finance-cobranca.test.js |
 | Financeiro | Aging de recebíveis e contas a pagar (CSV, escopo de unidade) | ✅ | aging; test/finance-cobranca.test.js |
 | Financeiro | Acordo/régua sobre cobrança de fatura | ⬜ | recusado de propósito |
-| Financeiro | Fluxo de caixa com cenários | ⬜ | — |
-| Financeiro | Conciliação por regras configuráveis | ⬜ | — |
-| Financeiro | Rateio entre centros de custo | ⬜ | — |
-| Financeiro | Adiantamentos e reembolsos da equipe | ⬜ | — |
-| Financeiro | Cartões corporativos | ⬜ | — |
+| Financeiro | Fluxo de caixa com cenários | ✅ | 103 (src/fin-gestao.js) |
+| Financeiro | Conciliação por regras configuráveis | ✅ | 103 |
+| Financeiro | Rateio entre centros de custo | ✅ | 103 |
+| Financeiro | Adiantamentos e reembolsos da equipe | ✅ | 103 (src/fin-despesas.js) |
+| Financeiro | Cartões corporativos | ✅ | 103 |
 | Financeiro | Boleto/Pix nas parcelas do acordo | ⛔ | P-05 |
 | Financeiro | Negativação e protesto | ⛔ | birô/cartório |
 | SAL Security | Minhas sessões e aparelhos (encerrar uma ou as outras) | ✅ | src/seguranca.js (093); test/seguranca-login.test.js |
@@ -339,7 +339,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | CRM | NPS pós-locação | ✅ | crm_nps; test/crm-relacionamento.test.js |
 | CRM | Programa de fidelidade | 🟡 | configurável, desligado até a SAL definir níveis |
 | CRM | Convite automático de NPS após a devolução | ⬜ | frente Marketing |
-| CRM | Aviso de restrição na aprovação de reserva/emissão de contrato | ⬜ | restrictionAlert() pronto |
+| CRM | Aviso de restrição na aprovação de reserva/emissão de contrato | ✅ | 102 |
 | CRM | Consulta de crédito externa | ⛔ | birôs |
 | SAL CLIENT | Minhas locações: histórico, 2ª via, pedido de prorrogação e avaliação | ✅ | src/portal/cliente.js; test/crm-relacionamento.test.js |
 | SAL DRIVER | Checklist de retirada pelo celular | ✅ | POST /portal/api/me/motorista/checklist → vistoria de saída aguardando conferência (101); test/frota-cuidados.test.js |
@@ -350,9 +350,9 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Comercial | Fechamento da locação (atraso, antecipação, km, combustível, avarias, lavagem) com conta a receber | ✅ | src/rent/fechamento.js; test/rent-locacoes.test.js |
 | Comercial | Regras de devolução por categoria | ✅ | rent_rules |
 | Comercial | Lista de espera com conversão em pedido | ✅ | rent_waitlist; test/rent-locacoes.test.js |
-| Comercial | Tarifa semanal/mensal e temporada na cotação | ⬜ | decisão do dono sobre a regra |
-| Comercial | Disponibilidade por unidade | ⬜ | — |
-| Comercial | Troca de categoria com diferença de valor | ⬜ | — |
+| Comercial | Tarifa semanal/mensal e temporada na cotação | ✅ | 102: semanal/mensal opcional (desligada); temporadas na frente 110 |
+| Comercial | Disponibilidade por unidade | ✅ | 102 (mapa pela Frota/unidade) |
+| Comercial | Troca de categoria com diferença de valor | ✅ | 102 (src/rent/troca.js) |
 | Comercial | Política de devolução antecipada e franquia por proteção | ⛔ | jurídico/dono |
 | SAL DOCS | Repositório central de documentos da empresa (pastas, DOC-00001) | ✅ | src/ged/store.js (090); test/sal-docs.test.js; Playwright |
 | SAL DOCS | Versões de documento com SHA-256 | ✅ | ged_versions |
@@ -377,7 +377,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Frota | Pneus: posição, sulco, rodízio, recapagem e custo por km | ✅ | src/frota/pneus.js (101); limite 1,6 mm CONTRAN 913/2022 art. 4º; test/frota-cuidados.test.js |
 | Vistoria | Checklist de vistoria configurável por empresa | ✅ | src/frota/vistoria.js (101_frota_checklist), frota.checklist; compatível com vistorias antigas |
 | Frota | Recall: campanha manual, situação por carro e pendência | ✅ | src/frota/recall.js (101) |
-| Frota | Conta a receber da venda do carro | ⬜ | — |
+| Frota | Conta a receber da venda do carro | ✅ | 107 (src/ligacoes.js) |
 | Frota | Detran/Sefaz-MT, FIPE, recall, portais, ATPV-e, NF de venda | ⛔ | terceiros |
 | BI | Ocupação, diária média, RevPAC e custo por km por categoria/unidade/mês | ✅ | src/bi.js (091); test/bi-indicadores.test.js; Playwright |
 | BI | Tempo parado e ociosidade por carro | ✅ | kpi_tempo_parado |
@@ -400,7 +400,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Compras | Justificativa obrigatória para cotação mais cara | ⬜ | decisão do dono |
 | Estoque | Inventário cíclico (curva ABC) | ⬜ | — |
 | Estoque | Lote/validade/série e código de barras | ⬜ | — |
-| Compras | Requisição direto da OS quando falta peça | ⬜ | — |
+| Compras | Requisição direto da OS quando falta peça | ✅ | 107 |
 | Estoque | Custo médio por local | ⬜ | — |
 | Compras | Envio automático do pedido ao fornecedor | ⛔ | canal/remetente |
 | Compras | Importação/manifestação de NF-e na SEFAZ | ⛔ | certificado (P-11) |
@@ -414,8 +414,8 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Licitações | Saldo contratual e alertas de saldo/empenho/medição | ✅ | contractExtraAlerts |
 | Licitações | Atestados de capacidade técnica ligados ao contrato | ✅ | gov_certificates.contract_id |
 | Licitações | Busca e importação no PNCP (API pública) | ✅ | src/licitacoes/pncp.js |
-| Licitações | Veículos do contrato público ligados à Frota | ⬜ | — |
-| Licitações | Notas de contrato público no Faturamento/Financeiro | ⬜ | decisão de integração |
+| Licitações | Veículos do contrato público ligados à Frota | ✅ | 107 |
+| Licitações | Notas de contrato público no Faturamento/Financeiro | ✅ | 107 |
 | Licitações | Feriados do órgão na contagem de dias úteis | ⬜ | hoje só fim de semana |
 | Licitações | Proposta/lances no ComprasNet, BLL, Licitanet | ⛔ | credencial do licitante |
 | Licitações | Emissão automática de certidões e SICAF | ⛔ | captcha/certificado/gov.br |
@@ -427,7 +427,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Jurídico | Alertas diários de prazos/audiências/contratos por e-mail e WhatsApp | ✅ | runDigests (desligado por padrão) |
 | Jurídico | Consulta automática ao Datajud (CNJ) | ⛔ | termo "não comercial": decisão do dono |
 | Jurídico | Envio da notificação por WhatsApp e PDF no servidor | ⬜ | — |
-| Jurídico | Defesa/recurso de multa gerados direto da multa | ⬜ | — |
+| Jurídico | Defesa/recurso de multa gerados direto da multa | ✅ | 107 |
 | Atendimento | SLA de 1ª resposta e resolução por fila com alerta ao gestor | ✅ | src/atendimento-avancado.js (100); test/connect-atendimento.test.js; Playwright |
 | Atendimento | Distribuição automática por fila (rodízio/menor carga), desligada por padrão | ✅ | src/atendimento-avancado.js; test/connect-atendimento.test.js |
 | Atendimento | Motivo de encerramento (opção obrigatório) | ✅ | atd_close_reasons; test/connect-atendimento.test.js |
@@ -482,7 +482,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Fiscal | Alíquotas e regras de retenção pré-cadastradas | ⛔ | contador (P-18) |
 | Fiscal | Feriados no vencimento das obrigações | ⬜ | — |
 | Manutenção | Garantia de peças/serviços por OS com alerta de defeito que volta | ✅ | src/frota/garantia.js (101); test/frota-cuidados.test.js |
-| Frota | Estoque de pneus no Compras e custo de pneu na Rentabilidade/TCO | ⬜ | frente de integrações (107) |
+| Frota | Estoque de pneus no Compras e custo de pneu na Rentabilidade/TCO | ✅ | 107 |
 | Frota | Consulta automática de recall | ⛔ | sem fonte com API |
 | Frota | Sulco/pressão por telemetria (TPMS) | ⛔ | fornecedor e credencial |
 | Compliance | Retenção: categoria "Documentos da empresa (SAL DOCS)" | ✅ | RETENTION_CATEGORIES.documentos_empresa (105) |
