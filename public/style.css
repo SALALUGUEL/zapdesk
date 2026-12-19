@@ -1118,3 +1118,9 @@ td.n, th.n { text-align: right; white-space: nowrap; }
 }
 [data-theme="dark"] .mod-host .mod-card, [data-theme="dark"] .mod-dlg .mod-card { background: rgba(23, 33, 49, .9); }
 [data-theme="dark"] .mod-topo h1, [data-theme="dark"] .mod-card h2, [data-theme="dark"] .mod-card .mod-nome { color: #ffd75e; }
+
+/* Logomarca SAL de fundo também na lista de conversas (tela principal do celular) */
+#chatList, #teamList { background: url("/wallpapers/sal-logo-fundo.png") no-repeat center 70% / min(88%, 460px) auto; }
+[data-theme="dark"] #chatList, [data-theme="dark"] #teamList {
+  background: linear-gradient(rgba(23, 33, 49, .2), rgba(23, 33, 49, .2)), url("/wallpapers/sal-logo-fundo.png") no-repeat center 70% / min(88%, 460px) auto;
+}
