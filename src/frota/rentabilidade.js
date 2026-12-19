@@ -7,6 +7,11 @@
 //            + multas que a SAL decidiu não cobrar + custo fixo mensal do carro (rateado)
 //            + combustível pago pela empresa e pedágios (M12: fleet_fuelings / fleet_tolls, único caminho;
 //              pedágio repassado ao cliente vira RECEITA só quando a conta a receber existe no Financeiro).
+//            + 107: pneus (fleet_tires) — compra do pneu cadastrado à mão na 1ª montagem da vida 0, recapagem na
+//              1ª montagem daquela vida, consertos com carro. Pneu que entrou pelo Compras/Estoque NÃO conta aqui
+//              (já conta pela saída do estoque na montagem). OS em garantia aceita (fleet_warranty_claims) é só
+//              informativa (warranty_os_cents), não soma de novo. Conta a receber da venda do carro (frota_venda)
+//              não é receita de locação.
 //   Ocupação = dias locado ÷ dias na frota no período.
 // Documentação: docs/RENTABILIDADE.md
 // ---------------------------------------------------------------------------
@@ -62,7 +67,7 @@ export function profitability(companyId, opts = {}) {
     // compra de estoque (M11, source 'compras') também não: a peça entra quando sai do estoque para o carro.
     // combustível/pedágio (M12): conta a pagar com source 'combustivel'/'pedagio' também não (o custo entra pelos lançamentos
     // da aba ⛽); a conta a RECEBER do repasse de pedágio (source 'pedagio', audience 'cliente') entra como receita normalmente.
-    ? db.prepare(`SELECT plate, audience, amount_cents FROM fin_entries WHERE company_id = ? AND plate IS NOT NULL AND status != 'cancelado' AND source NOT IN ('manutencao', 'seguro', 'compras')
+    ? db.prepare(`SELECT plate, audience, amount_cents FROM fin_entries WHERE company_id = ? AND plate IS NOT NULL AND status != 'cancelado' AND source NOT IN ('manutencao', 'seguro', 'compras', 'frota_venda')
       AND NOT (audience = 'fornecedor' AND source IN ('combustivel', 'pedagio'))
       AND COALESCE(due_date, date(created_at, 'unixepoch', '-4 hours')) BETWEEN ? AND ?`).all(companyId, from, end)
     : [];
@@ -77,6 +82,16 @@ export function profitability(companyId, opts = {}) {
   const sumBy = (sql) => new Map(has(sql.table) ? db.prepare(sql.q).all(companyId, from, end).map((r) => [r.vehicle_id, r]) : []);
   const fuel = sumBy({ table: 'fleet_fuelings', q: "SELECT vehicle_id, SUM(amount_cents) AS cents FROM fleet_fuelings WHERE company_id = ? AND status = 'ativo' AND paid_by = 'empresa' AND date BETWEEN ? AND ? GROUP BY vehicle_id" });
   const tolls = sumBy({ table: 'fleet_tolls', q: "SELECT vehicle_id, SUM(amount_cents) AS cents, SUM(CASE WHEN charge = 'repassar' THEN amount_cents ELSE 0 END) AS pending FROM fleet_tolls WHERE company_id = ? AND status = 'ativo' AND date BETWEEN ? AND ? GROUP BY vehicle_id" });
+
+  // 107: pneus (aba 🛞) — um caminho só por custo. Pneu cadastrado À MÃO: o valor de compra entra no carro da 1ª montagem.
+  // Pneu que veio do Estoque/Compras (stock_item_id): o custo entra SÓ pela saída do estoque (peças, acima), nunca aqui.
+  // Recapagem: entra no carro em que o pneu é montado pela 1ª vez depois dela. Conserto feito com o pneu montado: no carro.
+  const tires = tireCosts(companyId, from, end);
+  // 107: garantias — custo das OS concluídas no período com garantia ACEITA pela oficina (já está na manutenção: só informa)
+  const warr = new Map(has('fleet_warranty_claims') && has('fleet_work_orders')
+    ? db.prepare(`SELECT w.vehicle_id, SUM(w.final_cost_cents) AS cents, COUNT(*) AS n FROM fleet_work_orders w WHERE w.company_id = ? AND w.status = 'concluida' AND w.finished_date BETWEEN ? AND ?
+      AND EXISTS (SELECT 1 FROM fleet_warranty_claims c WHERE c.work_order_id = w.id AND c.status = 'aceita') GROUP BY w.vehicle_id`).all(companyId, from, end).map((r) => [r.vehicle_id, r])
+    : []);
 
   const list = [];
   for (const v of vehicles) {
@@ -107,8 +122,9 @@ export function profitability(companyId, opts = {}) {
     const fuelCost = fuel.get(v.id)?.cents || 0;
     const tollCost = tolls.get(v.id)?.cents || 0;
     const tollPending = tolls.get(v.id)?.pending || 0;
+    const tireCost = tires.get(v.id) || 0;
     const revenue = revUses + revFin;
-    const costs = maint + costFin + finesCost + fixed + fuelCost + tollCost;
+    const costs = maint + costFin + finesCost + fixed + fuelCost + tollCost + tireCost;
     if (!stillHere && !revenue && !costs) continue;
     const result = revenue - costs;
     const months = activeDays / 30;
@@ -123,6 +139,7 @@ export function profitability(companyId, opts = {}) {
       revenue_cents: revenue, revenue_uses_cents: revUses, revenue_fin_cents: revFin,
       maintenance_cents: maint, stock_parts_cents: stockParts, supplier_cents: costFin, fines_cents: finesCost, fines_pending_cents: finesPending, fixed_cents: fixed,
       fuel_cents: fuelCost, tolls_cents: tollCost, tolls_pending_cents: tollPending,
+      tires_cents: tireCost, warranty_os_cents: warr.get(v.id)?.cents || 0, warranty_os: warr.get(v.id)?.n || 0,
       costs_cents: costs, result_cents: result,
       result_month_cents: months >= 0.5 ? Math.round(result / months) : null,
       revenue_per_rented_day_cents: rentedDays ? Math.round(revenue / rentedDays) : null,
@@ -142,9 +159,34 @@ export function profitability(companyId, opts = {}) {
       vehicles: list.length, revenue_cents: sum('revenue_cents'), costs_cents: sum('costs_cents'), result_cents: sum('result_cents'),
       maintenance_cents: sum('maintenance_cents'), stock_parts_cents: sum('stock_parts_cents'), supplier_cents: sum('supplier_cents'), fines_cents: sum('fines_cents'), fixed_cents: sum('fixed_cents'),
       fuel_cents: sum('fuel_cents'), tolls_cents: sum('tolls_cents'), tolls_pending_cents: sum('tolls_pending_cents'),
+      tires_cents: sum('tires_cents'), warranty_os_cents: sum('warranty_os_cents'),
       fines_pending_cents: sum('fines_pending_cents'), occupancy: act ? sum('rented_days') / act : 0, km: sum('km'),
       prejuizo: list.filter((x) => x.result_cents < 0 && (x.revenue_cents || x.costs_cents)).length,
       sem_receita: list.filter((x) => x.missing.revenue).length, sem_custo_fixo: list.filter((x) => x.missing.fixed).length,
     },
   };
+}
+
+/**
+ * 107: custo de pneus por carro no período (Map vehicle_id → centavos), sem contar em dobro:
+ *  - compra do pneu cadastrado à mão (sem stock_item_id): na 1ª montagem do pneu (vida 0);
+ *  - pneu vindo do Estoque/Compras: nada aqui (o custo entra pela saída do estoque para o carro);
+ *  - recapagem (custo do retorno): na 1ª montagem do pneu depois dela;
+ *  - conserto com o pneu montado (move com vehicle_id): no carro, na data do conserto.
+ */
+export function tireCosts(companyId, from, end) {
+  const out = new Map();
+  if (!has('fleet_tire_moves')) return out;
+  const fromStock = db.prepare("SELECT 1 FROM pragma_table_info('fleet_tires') WHERE name = 'stock_item_id'").get();
+  const add = (vid, c) => { if (vid && c > 0) out.set(vid, (out.get(vid) || 0) + c); };
+  const mounts = db.prepare(`SELECT m.tire_id, m.vehicle_id, m.date, m.life, m.at, m.id, t.purchase_cents${fromStock ? ', t.stock_item_id' : ', NULL AS stock_item_id'}
+    FROM fleet_tire_moves m JOIN fleet_tires t ON t.id = m.tire_id WHERE m.company_id = ? AND m.action = 'montagem' AND m.date BETWEEN ? AND ?`).all(companyId, from, end);
+  const firstInLife = db.prepare("SELECT id FROM fleet_tire_moves WHERE tire_id = ? AND action = 'montagem' AND life = ? ORDER BY at, id LIMIT 1").pluck();
+  const recap = db.prepare("SELECT COALESCE(SUM(cost_cents), 0) FROM fleet_tire_moves WHERE tire_id = ? AND action = 'recapagem_retorno' AND life = ?").pluck();
+  for (const m of mounts) {
+    if (firstInLife.get(m.tire_id, m.life) !== m.id) continue;
+    if (m.life === 0) { if (!m.stock_item_id) add(m.vehicle_id, m.purchase_cents || 0); } else add(m.vehicle_id, recap.get(m.tire_id, m.life) || 0);
+  }
+  for (const r of db.prepare("SELECT vehicle_id, SUM(cost_cents) AS c FROM fleet_tire_moves WHERE company_id = ? AND action = 'conserto' AND vehicle_id IS NOT NULL AND date BETWEEN ? AND ? GROUP BY vehicle_id").all(companyId, from, end)) add(r.vehicle_id, r.c || 0);
+  return out;
 }

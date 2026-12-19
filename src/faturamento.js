@@ -523,6 +523,15 @@ export function issueInvoice(cid, actor, b = {}) {
   return invoiceDetail(cid, actor, id);
 }
 
+/** 107: origem da fatura quando veio da nota de um contrato público (gov_invoices.billing_invoice_id). Nunca quebra o detalhe. */
+function originOf(cid, invoiceId) {
+  try {
+    if (!hasColumn('gov_invoices', 'billing_invoice_id')) return null;
+    const r = db.prepare(`SELECT g.id, g.period, g.number, g.measurement_id, c.id AS contract_id, c.organ, c.number AS contract_number FROM gov_invoices g
+      JOIN gov_contracts c ON c.id = g.contract_id WHERE g.billing_invoice_id = ? AND c.company_id = ?`).get(invoiceId, cid);
+    return r ? { kind: 'contrato_publico', ...r } : null;
+  } catch { return null; }
+}
 export function invoiceDetail(cid, actor, id) {
   viewer(actor);
   const x = invoiceRow(cid, id, scopeOf(actor, cid));
@@ -539,6 +548,7 @@ export function invoiceDetail(cid, actor, id) {
     links: db.prepare('SELECT id, expires_at, revoked_at, views, last_view_at, created_at FROM invoice_links WHERE invoice_id = ? ORDER BY id DESC LIMIT 20').all(x.id),
     nfs: db.prepare('SELECT id, number, serie, issued_at, verification_code, amount_cents, file_name, mime, size, (file IS NOT NULL) AS has_file, voided_at, void_reason, created_at FROM invoice_nfs WHERE invoice_id = ? ORDER BY id').all(x.id),
     fin_entry: fin,
+    origin: originOf(cid, x.id), // 107: fatura gerada de um contrato público (src/ligacoes.js)
     intact: sha(x.html) === x.sha256,
   };
 }

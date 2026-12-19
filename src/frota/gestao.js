@@ -623,6 +623,7 @@ export const TIMELINE_KINDS = {
   vistoria: '📸 Vistoria', abastecimento: '⛽ Abastecimento', multa: '🧾 Multa', sinistro: '🛡️ Sinistro', assistencia: '🆘 Assistência', documento: '📄 Documento',
   chave: '🗝️ Chave', venda: '🏷️ Venda', edicao: '✏️ Dados editados',
   pneu: '🛞 Pneu', recall: '📢 Recall', // 101
+  licitacao: '🏛️ Contrato público', // 107 (src/ligacoes.js)
 };
 const dOf = (unix) => f.today(unix);
 
@@ -679,6 +680,13 @@ export function timeline(cid, actor, vehicleId, { kinds = '', limit = 300 } = {}
     for (const x of db.prepare('SELECT rv.*, r.title FROM fleet_recall_vehicles rv JOIN fleet_recalls r ON r.id = rv.recall_id WHERE rv.vehicle_id = ? AND rv.company_id = ?').all(v.id, cid)) {
       push(dOf(x.created_at), 'recall', `Recall: ${x.title}`, null, { type: 'recall', id: x.recall_id }, x.created_at);
       if (x.done_date) push(x.done_date, 'recall', `Recall feito: ${x.title}`, { km: x.done_km, protocolo: x.protocol }, { type: 'recall', id: x.recall_id });
+    }
+  }
+  if (has('gov_contract_vehicles')) { // 107: carro alocado/substituído/retirado de contrato público (src/ligacoes.js)
+    for (const a of db.prepare('SELECT a.*, c.organ, c.number FROM gov_contract_vehicles a JOIN gov_contracts c ON c.id = a.contract_id WHERE a.vehicle_id = ? AND a.company_id = ?').all(v.id, cid)) {
+      const label = `${a.number ? `contrato ${a.number}` : `contrato #${a.contract_id}`} — ${a.organ}`;
+      push(a.start_date, 'licitacao', `${a.replaces_id ? 'Entrou como substituto' : 'Alocado'} no ${label} (${a.role === 'reserva' ? 'reserva' : 'titular'})`, a.notes ? { obs: a.notes } : null, { type: 'contrato_publico', id: a.contract_id }, a.created_at);
+      if (a.end_date) push(a.end_date, 'licitacao', `Saiu do ${label}`, { motivo: a.end_reason }, { type: 'contrato_publico', id: a.contract_id }, a.ended_at);
     }
   }
   if (has('fleet_disposal_log')) {

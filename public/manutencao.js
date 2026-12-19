@@ -188,6 +188,7 @@
       <div id="osStockBox"></div>
       <div id="osRatingBox"></div>
       <div id="osWarrantyBox"></div>
+      <div id="osReqBox"></div>
 
       <div class="row wrap" style="gap:6px;margin:10px 0">
         ${ed && w.status === 'aberta' ? '<button type="button" class="btn primary" data-os="enviar">📨 Enviar orçamento para aprovação</button>' : ''}
@@ -223,6 +224,7 @@
     window.estoqueOsBox?.(w, $('#osStockBox')); // M11: peças do estoque usadas nesta OS (public/compras.js)
     window.avaliacaoOsBox?.(w, $('#osRatingBox')); // avaliação da oficina na OS concluída (public/compras.js)
     window.garantiaOsBox?.(w, $('#osWarrantyBox')); // 101: garantia registrada nesta OS e alerta de defeito que voltou (public/frota-cuidados.js)
+    window.ligOsBox?.(w, $('#osReqBox')); // 107: requisição de compra da peça em falta (public/ligacoes.js)
     show();
   }
 

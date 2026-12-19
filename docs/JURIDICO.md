@@ -183,3 +183,7 @@ O cartão **Jurídico** aparece quando a empresa tem algum processo. Mostra proc
 
 - `src/juridico.js`: `easterSunday(ano)`, `nationalHolidays(ano)`, `inRecess(data)`, `countDeadline({ start, days, double, local })` (função pura), `suggestDeadline` (junta os feriados locais do processo). Migração `063_juridico_prazos_feriados`: colunas `intimation_date`, `business_days`, `doubled`, `suggested_due` em `legal_deadlines` e a tabela `legal_holidays` (arquivar, nunca apagar).
 - Testes: `test/juridico-prazos.test.js` (Páscoa 2024–2027 e 2038, Carnaval 2025, Semana Santa e Corpus Christi 2026, 20/11 em 2023 e 2026, recesso 2026/2027, prazo em dobro, feriados locais por comarca, rotas).
+
+## Ligações entre módulos (107)
+
+Ver [LIGACOES.md](LIGACOES.md): carros do contrato público, nota → fatura, requisição da OS, pneus pelo Compras, conta a receber da venda do carro e defesa/recurso de multa com modelo do Jurídico.

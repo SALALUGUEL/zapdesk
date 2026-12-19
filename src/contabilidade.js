@@ -252,7 +252,7 @@ export const MAP_KEYS = {
   acordo_descontos: 'Acordos de dívida: desconto concedido na renegociação',
 };
 /** Origens conhecidas das cobranças/pagamentos (fin_entries.source). */
-export const FIN_SOURCES = { manual: 'Manual', planilha: 'Planilha importada', manutencao: 'Manutenção (OS)', seguro: 'Seguro (apólice)', sinistro: 'Sinistro', compras: 'Compras', juridico: 'Jurídico' };
+export const FIN_SOURCES = { manual: 'Manual', planilha: 'Planilha importada', manutencao: 'Manutenção (OS)', seguro: 'Seguro (apólice)', sinistro: 'Sinistro', compras: 'Compras', juridico: 'Jurídico', frota_venda: 'Venda de carro (Frota)' };
 
 /** PLANO SUGERIDO para locadora de veículos — SUGESTÃO para revisar com o contador; não é o plano oficial. */
 export const SUGGESTED_PLAN = [
@@ -916,7 +916,8 @@ function proposals(cid, from, to, entityFilter) {
   // 2) COBRANÇAS e PAGAMENTOS do Financeiro (reconhecidos na data do registro); os da fatura já entraram em (1)
   for (const f of db.prepare("SELECT * FROM fin_entries WHERE company_id = ? AND status <> 'cancelado' AND source <> 'faturamento' ORDER BY id").all(cid)) {
     const date = dayOf(f.created_at);
-    if (date < from || date > to || AGREEMENT_SOURCES.has(f.source) || seenOrLinked('fin_lancamento', f.id) || f.amount_cents <= 0) continue;
+    // 107: a conta a receber da venda do carro (source 'frota_venda') não vira receita: a baixa do veículo já reconhece a venda
+    if (date < from || date > to || AGREEMENT_SOURCES.has(f.source) || f.source === 'frota_venda' || seenOrLinked('fin_lancamento', f.id) || f.amount_cents <= 0) continue;
     const ruleKey = `fin:${f.audience}:${f.source}`;
     const p = { source_type: 'fin_lancamento', source_id: f.id, entity_id: defEnt, date, amount: f.amount_cents, history: `${f.audience === 'cliente' ? 'A receber' : 'A pagar'}: ${f.description}${f.name ? ` · ${f.name}` : ''}`.slice(0, 300), doc_ref: f.ref || `Fin ${f.id}` };
     if (f.audience === 'cliente') {

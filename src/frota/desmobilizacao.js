@@ -164,7 +164,7 @@ export function tco(cid, actor, vehicleId, { series = true } = {}) {
     residual_cents: residual, residual_source: residualSource, market_date: v.market_date ?? null, market_source: v.market_source ?? null,
     sale_cents: v.sale_cents ?? null, sale_date: v.sale_date ?? null,
     depreciation_cents: depreciation, operating_cents: ops.costs_cents, tco_cents: total,
-    breakdown: ops.costs_cents ? { manutencao: ops.maintenance_cents || 0, fornecedores: ops.supplier_cents || 0, multas: ops.fines_cents || 0, custo_fixo: ops.fixed_cents || 0, combustivel: ops.fuel_cents || 0, pedagios: ops.tolls_cents || 0 } : null,
+    breakdown: ops.costs_cents ? { manutencao: ops.maintenance_cents || 0, fornecedores: ops.supplier_cents || 0, multas: ops.fines_cents || 0, custo_fixo: ops.fixed_cents || 0, combustivel: ops.fuel_cents || 0, pedagios: ops.tolls_cents || 0, pneus: ops.tires_cents || 0 } : null,
     revenue_cents: ops.revenue_cents, result_cents: total != null ? ops.revenue_cents - total : null,
     tco_month_cents: total != null ? Math.round(total / months) : null, operating_month_cents: Math.round(ops.costs_cents / months),
     km_driven: kmDriven, tco_km_cents: total != null && kmDriven ? Math.round(total / kmDriven) : null,

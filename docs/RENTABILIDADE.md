@@ -27,3 +27,7 @@ Alertas: ocupação abaixo de 50%, prejuízo no período e manutenção acima de
 - Manutenções com o valor.
 
 API: `GET /api/frota/rentabilidade?periodo=30|90|180|365|mes|ano` ou `?de=AAAA-MM-DD&ate=AAAA-MM-DD`.
+
+## Ligações entre módulos (107)
+
+Ver [LIGACOES.md](LIGACOES.md): carros do contrato público, nota → fatura, requisição da OS, pneus pelo Compras, conta a receber da venda do carro e defesa/recurso de multa com modelo do Jurídico.

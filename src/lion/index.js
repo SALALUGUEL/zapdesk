@@ -77,6 +77,7 @@ import '../governanca.js'; // 099 (SAL GOVERNANCE: fila única de decisões, SLA
 import '../rent/troca.js'; import '../rent/config.js'; // 102 (SAL RENT rodada 2: troca de categoria, opções, mapa pela Frota/unidade, unidade do pedido, aviso de restrição)
 import '../fiscal-retencoes.js'; // 097 (SAL TAX: retenções na fonte em notas de serviços tomados)
 import '../contabil-lotes.js'; // 097 (SAL ACCOUNTING: lote mensal ao escritório de contabilidade)
+import '../ligacoes.js'; // 107 (ligações entre módulos: carros do contrato público, nota → fatura, requisição da OS, pneus do Compras, venda → conta a receber, defesa da multa)
 import { sweepExpired } from './reservations.js';
 
 try {

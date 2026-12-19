@@ -96,6 +96,7 @@ import { pagamentosRouter, pagamentosWebhookRouter } from './pagamentos/index.js
 import { rentRouter } from './rent/routes.js'; // 086: SAL RENT (Comercial › 🗓️ Locações)
 import { webhooksRouter, startWebhooks } from './webhooks-saida.js'; // 100: webhooks de saída
 import * as atd from './atendimento-avancado.js'; // 100: SLA, distribuição, motivos e relatório do atendimento
+import { ligacoesRouter } from './ligacoes.js'; // 107: ligações entre módulos (contrato público ↔ frota/faturamento, OS → compras, pneus, venda → financeiro, multa → jurídico)
 import { loginStep, qrDataUrl, setWhatsappSender as set2faWhatsapp } from './core/twofa.js';
 import * as avisos from './avisos.js';
 import * as seg from './seguranca.js'; // 093: sessões (inatividade, aparelho), política de senha, alerta de login, pedidos LGPD
@@ -1008,6 +1009,7 @@ setAssistNotifier((ids, payload) => push.notifyUsers(ids, payload)); // Assistê
 startAssistencia();
 app.use('/api/webhooks-saida', webhooksRouter({ auth })); // 100: webhooks de saída (HMAC, fila e reenvio)
 app.use('/api/atendimento', atd.atendimentoRouter({ auth })); // 100: SLA e distribuição por fila, motivos, relatório
+app.use('/api/ligacoes', ligacoesRouter({ auth })); // 107: ligações entre módulos (docs/LIGACOES.md)
 atd.setAtendimentoDeps({
   isOpen: () => getSetting('hours_enabled') !== '1' || bot.isOpenNow(),
   isConnected: (id) => [...io.sockets.sockets.values()].some((s) => s.data.user?.id === id), // "online" só com o ZapDesk aberto
@@ -1529,6 +1531,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/combustivel.js"', `src="/combustivel.js?v=${BUILD}"`)
   .replace('src="/frota-gestao.js"', `src="/frota-gestao.js?v=${BUILD}"`)
   .replace('src="/frota-cuidados.js"', `src="/frota-cuidados.js?v=${BUILD}"`)
+  .replace('src="/ligacoes.js"', `src="/ligacoes.js?v=${BUILD}"`)
   .replace('src="/compras.js"', `src="/compras.js?v=${BUILD}"`)
   .replace('src="/suprimentos.js"', `src="/suprimentos.js?v=${BUILD}"`)
   .replace('src="/rh.js"', `src="/rh.js?v=${BUILD}"`)
