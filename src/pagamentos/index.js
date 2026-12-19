@@ -31,6 +31,7 @@ import { cred } from '../core/segredos.js';
 import { readCredential, saveCredential } from '../integracoes.js';
 import { invoiceDetail, registrarPagamentoGateway, setPaymentBlock, today } from '../faturamento.js';
 import { GATEWAYS, TIPOS, AMBIENTES, GatewayError, gatewayNamed } from './adaptador.js';
+import { registrarEntradaGateway, registrarEstornoGateway, refFatura } from '../fin-gateway-conta.js'; // 121: conta do gateway no Caixa
 
 migration('077_pagamentos_gateway', (d) => {
   d.exec(`
@@ -286,6 +287,9 @@ export function processarEvento(cid, provider, ev) {
           db.prepare("UPDATE gateway_charges SET status = 'paga', paid_at = ?, paid_cents = ?, net_cents = ?, paid_method = ?, receipt_id = ?, updated_at = ? WHERE id = ?")
             .run(ev.pagoEm || today(), ev.valorCents, ev.liquidoCents, ev.forma, r.receipt_id, t, c.id);
           setFinPay(cid, c.fin_entry_id, null, null);
+          // 121: com conta "Gateway" no Caixa, a baixa entra nela (uma vez só); sem conta, nada muda
+          registrarEntradaGateway({ cid, provider, ref: refFatura(c.id), finEntryId: c.fin_entry_id || db.prepare('SELECT fin_entry_id FROM invoices WHERE id = ?').pluck().get(c.invoice_id) || null,
+            amountCents: ev.valorCents, paidAt: ev.pagoEm, netCents: ev.liquidoCents, description: `Fatura (cobrança ${c.id})` });
           event(cid, c.invoice_id, `Pagamento de ${brl(ev.valorCents)} confirmado pelo gateway (${c.kind}): baixa automática${r.receipt_id ? ' e recibo emitido' : ''}`, 1);
           result = 'baixa_registrada';
           log = [true, `Baixa automática da fatura ${c.invoice_id} (cobrança ${c.id})`];
@@ -307,6 +311,7 @@ export function processarEvento(cid, provider, ev) {
     } else if (ev.acao === 'estornada') {
       if (['paga', 'paga_a_conciliar', 'divergente'].includes(c.status)) {
         db.prepare("UPDATE gateway_charges SET status = 'estornada', note = ?, updated_at = ? WHERE id = ?").run(`Estornada no gateway (antes: ${c.status})`, now(), c.id);
+        registrarEstornoGateway({ cid, provider, ref: refFatura(c.id) }); // 121: devolve na conta do gateway (a baixa da fatura continua com a pessoa)
         event(cid, c.invoice_id, 'ATENÇÃO: o pagamento foi ESTORNADO no gateway. A baixa da fatura NÃO foi desfeita sozinha: estorne a baixa no Faturamento (↩️ Estornar baixa).', 0);
         result = 'estornada';
         log = [false, `Pagamento estornado no gateway (cobrança ${c.id}, fatura ${c.invoice_id}): estornar a baixa à mão`];

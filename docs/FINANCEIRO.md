@@ -30,6 +30,7 @@ O painel do gestor mostra **Clientes: a receber** e **Fornecedores: a pagar**, c
 - Dinheiro que chega para pedido que **não aguardava mais pagamento** (vai para a conciliação das Reservas): também é lançado como recebido, com a observação "A CONCILIAR". Pagamento com **valor diferente**, falha ou cobrança cancelada **não** lançam nada (a equipe confere, como antes).
 - É registro de fato bancário do gateway (como a baixa automática da fatura): ninguém (nem o Lion) lança por aqui e nenhuma cobrança é criada. Erro ao lançar nunca desfaz a confirmação da reserva (fica na auditoria `financeiro.reserva_online_falhou`). Pagamentos confirmados antes desta versão entram uma vez na migração (estornados não).
 - Código: `src/fin-reserva-online.js` (migração `119_fin_reserva_online`; gancho `setFinanceiroHook` em `src/lion/payments.js`). Auditoria `financeiro.reserva_online_recebida/estornada`. Testes: `test/com-fin-portais-reserva-financeiro.test.js`.
+- **Conta do gateway (121)**: com uma conta "Gateway de pagamento (Asaas)" cadastrada no Caixa, o recebimento também entra nela como movimentação (uma vez só) e o reembolso lança a inversa. Sem essa conta, nada muda. Ver `docs/CAIXA.md`.
 
 ## Contas, caixa, conciliação e fluxo de caixa
 

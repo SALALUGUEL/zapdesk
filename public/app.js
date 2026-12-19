@@ -358,6 +358,7 @@ $('#meMenu').addEventListener('click', (e) => {
   if (b.dataset.menu === 'team') return $('#tbChat').click();
   if (b.dataset.menu === 'wall') return openWall();
   if (b.dataset.menu === 'seguranca') return window.openSeguranca?.(); // M20: public/compliance.js
+  if (b.dataset.menu === 'ajuda') return window.open('/ajuda.html', '_blank', 'noopener'); // 121: gerada de docs/ por src/ajuda.js
   if (b.dataset.menu === 'logout') return $('#btnLogout').click();
   if (b.dataset.menu === 'logoutall') return logout(true);
 });

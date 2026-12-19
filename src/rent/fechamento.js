@@ -27,6 +27,8 @@ import { countDays, KM_PACKAGES } from '../lion/pricing.js';
 import * as resv from '../lion/reservations.js';
 import { compare, FUEL } from '../frota/vistoria.js';
 import { createEntry } from '../financeiro.js';
+import { seasonDaysFor } from '../lion/catalog.js';
+import { temporadaCotacaoOn } from './config.js';
 import { fail, now, parseTs, isoDay, todayIso, brl, fmt, parse, ruleFor, frozenTotal, effectiveQuote, resvEvent, customerDoc, plateOf, activeContract, EXT_OK } from './locacoes.js';
 
 migration('086_rent_fechamento', (d) => {
@@ -112,6 +114,20 @@ export function previewClosing(companyId, reservationId, input = {}) {
     }
     for (const f of (q.fees || []).filter((x) => x.perDay)) {
       add({ key: `adicional_extra:${f.code}`, label: `${f.name} nas diárias extras`, qty: n * (f.qty || 1), unit_cents: f.unitCents, suggested_cents: f.unitCents * (f.qty || 1) * n });
+    }
+    // 121: com a opção rent_temporada_cotacao LIGADA, cada diária de atraso que cai numa temporada cadastrada recebe o
+    // ajuste % sobre a diária da proposta (diária i = retirada + dias contratados + i, horário de Cuiabá — como a
+    // prorrogação da 115). Linha própria; desligada (ou sem temporada nesses dias) nada muda: nem linha, nem hash.
+    if (temporadaCotacaoOn(companyId) && q.rental?.dailyCents != null) {
+      const s = seasonDaysFor(companyId, r.category_id ?? q.vehicle?.category_id, r.start_at + daysContracted * 86400, n);
+      const pcts = (s?.dayPcts || []).map((x) => Number(x) || 0);
+      const cents = pcts.reduce((sum, pct) => sum + Math.round((q.rental.dailyCents * pct) / 100), 0);
+      if (cents) {
+        const hitDays = pcts.filter((x) => x).length;
+        add({ key: 'temporada_extra', kind: cents > 0 ? 'cobranca' : 'credito', label: `Temporada nas diárias extras (${hitDays} diária(s))`, qty: hitDays, suggested_cents: Math.abs(cents),
+          note: `${(s.hits || []).map((h) => `${h.name} ${h.pct > 0 ? '+' : ''}${h.pct}% em ${h.days} diária(s)`).join('; ')}. % da temporada cadastrada sobre a diária da proposta (${brl(q.rental.dailyCents)}).`,
+          season_day_pcts: pcts });
+      }
     }
   } else if (lateSec > 0) {
     warnings.push(`Atraso de ${Math.round(lateSec / 60)} min dentro da tolerância cadastrada (${tolMin} min): sem diária extra.`);

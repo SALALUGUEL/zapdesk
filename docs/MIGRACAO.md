@@ -65,6 +65,7 @@ e pela placa).
 | Contas a pagar | Financeiro (`fin_entries`, fornecedor) | mesmo fornecedor, valor, vencimento e referência (ou descrição) | liga ao fornecedor do cadastro pelo CNPJ, se existir |
 | Multas | Frota › Multas (`fleet_fines`) | mesma placa + AIT (ou data/hora/código) | carro obrigatório e existente; situação não reconhecida vai para a observação |
 | Manutenções | Frota (`fleet_services`) | mesmo carro, data, tipo, km e custo | tipo pelo texto (revisão, óleo → preventiva, pneu…) |
+| Reservas futuras (121) | Comercial: **pedido de reserva "Aguardando análise"** (`reservation_requests`, status `solicitada`) | mesmo cliente com pedido ativo no mesmo período | ver abaixo |
 
 **Por que contratos, faturas e recibos viram histórico:** documento da SAL tem texto congelado, hash, reserva e
 numeração própria; reemitir um documento de outro sistema seria inventar dados. O histórico fica consultável
@@ -73,6 +74,22 @@ já existe no histórico). Os saldos em aberto entram pelas **contas a receber**
 
 Títulos pagos importados não geram movimentação no Caixa (são histórico); a conciliação bancária de períodos
 antigos não é refeita.
+
+**Reservas futuras (121):** cada linha vira um pedido de reserva pelo mesmo caminho do atendente (`createRequest`), com
+a **cotação da tabela atual da SAL**. O pedido fica **Aguardando análise**: nunca é aprovado, confirmado nem cobrado
+sozinho, e a vaga não é conferida na importação (a equipe confere ao analisar). Regras:
+- cliente pelo CPF/CNPJ, já importado no CRM (obrigatório);
+- data e **hora** de retirada e devolução (a hora pode vir junto da data ou numa coluna separada; sem hora, a linha é
+  recusada), horário de Cuiabá; retirada que já passou é recusada (não é reserva futura);
+- carro pelo **modelo** como cadastrado na Tabela de preços ("marca modelo" ou "modelo") ou pela **categoria**, só se ela
+  tiver um único modelo ativo;
+- **pacote de km** obrigatório (1, 100, 300, 1000 ou livre);
+- o **valor combinado** e o **código** do sistema antigo vão para as observações do pedido, com o aviso "IMPORTADO DO
+  SISTEMA ANTIGO — conferir vaga, preço e condições antes de aprovar". O histórico do pedido ganha o evento
+  `importado_migracao` com o lote e a linha. A conferência compara a quantidade de pedidos (o valor antigo não é somado);
+- precisa também da permissão `reservas.criar` (padrão de todo atendente);
+- desfazer o lote apaga o pedido, as versões e o histórico dele, só enquanto ninguém mexeu no pedido nem ligou nada a
+  ele (pagamento, contrato…).
 
 ## Continuação da numeração (aba Numeração)
 
@@ -109,7 +126,7 @@ comparar com os totais do sistema antigo.
 `migr_batches` (lote: entidade, arquivo, hash, títulos, mapeamento, situação, resumo, quem/quando simulou,
 importou e desfez), `migr_rows` (cada linha da planilha, resultado, motivo e o registro criado),
 `migr_mappings` (mapeamentos salvos por entidade), `migr_legacy_docs` (histórico de contratos/faturas/recibos) e a
-coluna `migr_batch_id` em `customers`, `fleet_vehicles`, `fin_entries`, `fleet_fines` e `fleet_services`.
+coluna `migr_batch_id` em `customers`, `fleet_vehicles`, `fin_entries`, `fleet_fines`, `fleet_services` e (121_migracao_reservas) `reservation_requests`.
 
 Auditoria: `migracao.lote_carregado`, `migracao.mapeamento`, `migracao.mapeamento_salvo`, `migracao.simulacao`,
 `migracao.importacao`, `migracao.desfeito`, `migracao.numeracao_contrato`, `migracao.numeracao_cnpj`.

@@ -59,6 +59,18 @@ Plano gerencial de **receitas** e **despesas**, com categoria-mãe e subcategori
 - Cada conta pode ter uma **Unidade** (➕ Nova conta / ✏️ › Unidade; para quem não é restrito o campo é opcional). Quem não é restrito vê tudo, como antes.
 - O funcionário marcado em Empresas como **"só as suas unidades"** vê só as contas das unidades dele (conta sem unidade não aparece) e, com elas, as movimentações, o extrato, a conciliação e o fluxo de caixa (que soma só as contas e as cobranças do Financeiro das unidades dele). Transferência e estorno exigem as duas contas no escopo. Abrir algo de fora responde 404; criar conta em unidade que não é dele, 403 `FORA_DA_UNIDADE`; com uma unidade só, ela vem marcada. As categorias continuam da empresa toda. Detalhes em [EMPRESAS.md](EMPRESAS.md).
 
+## Conta do gateway (121)
+
+- Em **Contas**, cadastre uma conta do tipo **Gateway de pagamento (Asaas)** (precisa de `financeiro.editar`; o Lion nunca cadastra). Ela representa o saldo que fica no Asaas.
+- Havendo uma conta assim **ativa** (a de menor número, se houver mais de uma), cada pagamento confirmado pelo gateway vira **uma** movimentação de entrada nela, ligada ao lançamento do Financeiro:
+  - baixa automática de **fatura** pela cobrança Pix/boleto/link (`docs/PAGAMENTOS.md`);
+  - pagamento online de **pedido de reserva** (lançamento recebido da 119, `docs/FINANCEIRO.md`).
+- O valor é o **bruto** recebido, na data informada pelo gateway. Quando o gateway informa o líquido, ele fica anotado na descrição; a **tarifa não é lançada sozinha** (lance ou concilie com o extrato do Asaas).
+- **Uma vez só**: evento repetido ou reenviado não duplica (coluna `fin_movements.gateway_ref`, índice único).
+- **Estorno no gateway**: entra a movimentação inversa (uma vez só) e a original fica marcada como estornada. A fatura continua paga até a pessoa estornar a baixa no Faturamento, e esse estorno não estorna de novo a movimentação. Estorno humano da baixa sem estorno no gateway devolve a entrada pela regra de sempre do Caixa.
+- **Sem conta do gateway** (ou com ela inativa), tudo funciona como antes: nenhuma movimentação é criada.
+- Código: `src/fin-gateway-conta.js`. Teste: `test/sobras5-gateway-conta.test.js`.
+
 ## API (`/api/caixa`)
 
 `GET /meta` · `GET|POST /contas` · `GET|PUT /contas/:id` · `GET|POST /movimentacoes` · `PUT /movimentacoes/:id` · `POST /movimentacoes/:id/estornar` · `POST /transferencias` · `POST /baixar/:entryId` · `GET|POST /categorias` · `PUT /categorias/:id` · `POST /contas/:id/extrato` (arquivo `file`, `dry_run=1` para conferir) · `GET /extrato?account_id&status` · `POST /extrato/:id/conciliar` (`movement_id`, `fin_entry_id` ou `create: {category_id, description}`) · `POST /extrato/:id/ignorar` · `POST /extrato/:id/desfazer` · `GET /fluxo?dias&granularidade&account_id&entity_id&incluir_vencidos&passado`.
