@@ -74,7 +74,7 @@ export const PERMISSIONS = {
   'marketing.gerenciar': 'Marketing: cadastrar e alterar campanhas e CUPONS DE DESCONTO, registrar e decidir o uso de cupom (o desconto é só sugerido; a equipe aplica onde couber) e marcar a origem dos leads',
   'governanca.alcadas': 'Governança: cadastrar os níveis e as REGRAS DE ALÇADA de aprovação (faixa de valor, 1 ou 2 aprovações, autoaprovação) e ver todo o histórico',
   'diretoria.ver': 'Diretoria: ver o painel consolidado (grupo e por CNPJ/unidade) e exportar; cada bloco exige também a permissão do módulo de origem',
-  'email.usar': 'E-mail na plataforma: cadastrar a PRÓPRIA caixa de e-mail (IMAP/SMTP), receber, ler e enviar por ela (cada pessoa só vê a própria caixa)',
+  'email.usar': 'E-mail na plataforma: cadastrar a PRÓPRIA caixa de e-mail (IMAP/SMTP), receber, ler e enviar por ela (cada pessoa só vê a própria caixa e as caixas compartilhadas em que o administrador a incluiu)',
   'fiscal.gerenciar': 'Fiscal: alterar tabelas tributárias e tipos de receita, salvar e CONFERIR apurações estimadas, registrar guias pagas e obrigações (nada é transmitido)',
 };
 

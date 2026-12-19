@@ -10,6 +10,7 @@
 //   multas .......................................... frota.ver (respeita o escopo por unidade do funcionário restrito)
 //   solicitações do site ............................ solicitacoes.ver
 //   tarefas ......................................... qualquer pessoa, com a visibilidade normal das tarefas
+//   e-mails (só na linha do tempo) .................. email.usar, e só das caixas que a própria pessoa lê (src/email.js)
 // Tudo filtrado pela empresa de quem pede (company_id). As conversas do WhatsApp são da empresa 1 (como no Marketing).
 // Só leitura: nada é alterado, nada vai para o console. A linha do tempo junta os blocos visíveis, do mais novo ao
 // mais antigo.
@@ -26,6 +27,7 @@ import { STATUSES as REQ_STATUS, TYPES as REQ_TYPES } from '../portal/store.js';
 import { listTasks, STATUS as TASK_STATUS } from '../tarefas.js';
 import { customerOrigin } from '../marketing.js';
 import { unitScope, keepInScope, vehicleIdByPlate } from '../core/escopo.js';
+import { customerEmailEvents } from '../email.js';
 
 const WA_COMPANY = 1; // o WhatsApp e o chat do site atendem a empresa 1
 const now = () => Math.floor(Date.now() / 1000);
@@ -232,6 +234,11 @@ export function customer360(cid, actor, customerId) {
       ev(t.created_at, 'tarefa', '📋', `Tarefa: ${String(t.title).slice(0, 80)}`, { tarefa: t.id });
       ev(t.done_at, 'tarefa', '✅', `Tarefa concluída: ${String(t.title).slice(0, 80)}`, { tarefa: t.id });
     }
+  }
+
+  // ---- e-mails trocados (só título e data; só das caixas que a própria pessoa lê, com a permissão "E-mail")
+  if (hasTable('email_messages')) {
+    for (const m of customerEmailEvents(cid, actor, c.id)) ev(m.at, 'email', '📧', `${m.direction === 'entrada' ? 'E-mail recebido' : 'E-mail enviado'}: ${String(m.subject).slice(0, 100)}`, { email: m.id, conta: m.account_id });
   }
 
   out.timeline = timeline.filter((x) => x.at <= now() + 400 * 86400).sort((a, b) => b.at - a.at).slice(0, 300);

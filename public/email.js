@@ -12,7 +12,7 @@
   const people = (l) => (l || []).map((x) => esc(x.name ? `${x.name} <${x.address}>` : x.address)).join(', ');
   const STATE = { nunca: ['#6b7280', 'Ainda não sincronizou'], sincronizando: ['#3b5bdb', 'Sincronizando…'], ok: ['#2e7d32', 'Sincronizada'], erro: ['#b42318', 'Erro'] };
   const tag = (color, label) => `<span style="display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600;color:${color};border:1px solid ${color}">${esc(label)}</span>`;
-  const accLabel = (a) => `${a.display_name ? `${a.display_name} — ` : ''}${a.address}`;
+  const accLabel = (a) => `${a.shared ? '📮 ' : ''}${a.display_name ? `${a.display_name} — ` : ''}${a.address}${a.shared ? ' (compartilhada)' : ''}`;
 
   // ------------------------------------------------------------------ diálogo (criado aqui; não depende do index.html)
   const dlg = document.createElement('dialog');
@@ -53,7 +53,7 @@
     dlg.querySelector('[data-eadmin]').classList.toggle('hidden', !ex.meta.is_admin);
     return ex.meta;
   }
-  async function open(tab) {
+  async function open(tab, arg) {
     try { await loadMeta(); } catch (err) { return fail(err); }
     if (!dlg.open) dlg.showModal();
     if (!ex.meta.can_use) {
@@ -61,7 +61,21 @@
       P('emailBox').innerHTML = `<p>Você ainda não tem a permissão <b>E-mail</b>. Peça ao administrador (Ajustes › Equipe › coluna "E-mail").</p>${ex.meta.is_admin ? '<p class="muted">Como administrador você pode ver as contas da equipe na aba 👥.</p>' : ''}`;
       return null;
     }
-    return go(tab || (ex.acc ? 'emailBox' : 'emailAcc'));
+    return go(tab || (ex.acc ? 'emailBox' : 'emailAcc'), arg);
+  }
+  /** Abre o módulo E-mail direto numa conversa (usado pela ficha do cliente no CRM). */
+  async function openThreadFrom(mid, accountId) {
+    try { await loadMeta(); } catch (err) { return fail(err); }
+    if (accountId && ex.meta.accounts.some((a) => a.id === Number(accountId))) ex.acc = Number(accountId);
+    ex.thread = Number(mid); ex.page = 0; ex.filter = 'todas'; ex.q = '';
+    return open('emailBox');
+  }
+  /** Abre o compor já preenchido para responder a uma mensagem (busca a conversa para citar o texto). */
+  async function replyFrom(mid, mode = 'responder') {
+    let t;
+    try { t = await api(`/api/email/mensagens/${Number(mid)}/conversa`); } catch (err) { return fail(err); }
+    const msg = t.messages.find((m) => m.id === Number(mid)) || t.messages.at(-1);
+    return open('emailNew', { mode, msg });
   }
 
   // ------------------------------------------------------------------ CAIXA (conversas + leitura)
@@ -126,10 +140,10 @@
     try { t = await api(`/api/email/mensagens/${mid}/conversa`); } catch (err) { read.innerHTML = `<p>${esc(err.message)}</p>`; return; }
     ex.cur = t;
     const subj = t.messages.find((m) => m.subject)?.subject || '(sem assunto)';
-    read.innerHTML = `<h3 style="margin:0 0 6px">${esc(subj)}</h3>${t.customer ? `<p class="muted small-note" style="margin:0 0 6px">👤 Cliente do CRM: <b>${esc(t.customer.name)}</b></p>` : ''}`
+    read.innerHTML = `<h3 style="margin:0 0 6px">${esc(subj)}</h3>${t.shared ? `<p class="muted small-note" style="margin:0 0 6px">📮 Caixa compartilhada ${esc(t.account_address || '')}: quem está na lista vê esta conversa; cada resposta registra quem respondeu.</p>` : ''}${t.customer ? `<p class="muted small-note" style="margin:0 0 6px">👤 Cliente do CRM: <b>${esc(t.customer.name)}</b></p>` : ''}`
       + t.messages.map((m, i) => `<div class="int-card" style="border:1px solid var(--line,#ddd);border-radius:10px;padding:10px;margin:8px 0">
         <div class="row wrap" style="justify-content:space-between;gap:6px">
-          <span><b>${m.direction === 'saida' ? 'Você' : esc(m.from_name || m.from_addr)}</b> <small class="muted">&lt;${esc(m.from_addr)}&gt;</small></span>
+          <span><b>${m.direction === 'saida' ? (m.by_me ? 'Você' : esc(m.sent_by_name ? `${m.sent_by_name} (equipe)` : 'Enviada fora da plataforma')) : esc(m.from_name || m.from_addr)}</b> <small class="muted">&lt;${esc(m.from_addr)}&gt;</small>${t.shared && m.direction === 'saida' && m.sent_by_name ? ` <small class="muted">· respondido por <b>${esc(m.sent_by_name)}</b></small>` : ''}</span>
           <small class="muted">${dt(m.date)}${m.direction === 'saida' ? ' · enviada' : ''}</small></div>
         <small class="muted" style="display:block">Para: ${people(m.to)}${m.cc.length ? ` · Cc: ${people(m.cc)}` : ''}${m.bcc.length ? ` · Cco: ${people(m.bcc)}` : ''}</small>
         ${m.note ? `<p class="small-note" style="color:#b8860b;margin:4px 0">${esc(m.note)}</p>` : ''}
@@ -155,13 +169,13 @@
     const head = `\n\nEm ${dt(m.date)}, ${m.from_name ? `${m.from_name} <${m.from_addr}>` : m.from_addr} escreveu:\n`;
     return head + String(m.text || '').split('\n').map((l) => `> ${l}`).join('\n');
   }
-  function renderCompose({ mode = 'nova', msg = null } = {}) {
+  function renderCompose({ mode = 'nova', msg = null, to: preTo = '', subject: preSubject = '' } = {}) {
     const box = P('emailNew');
     const accs = ex.meta.accounts.filter((a) => a.active);
     if (!accs.length) { box.innerHTML = '<p>Cadastre a sua caixa em <b>⚙️ Minhas contas</b> antes de escrever.</p>'; return; }
     const acc = accs.find((a) => a.id === (msg?.account_id || ex.acc)) || accs[0];
     const me = acc.address;
-    let to = ''; let cc = ''; let subject = ''; let body = '';
+    let to = preTo || ''; let cc = ''; let subject = preSubject || ''; let body = '';
     if (msg && mode !== 'nova') {
       const base = (msg.subject || '').replace(/^\s*((re|res|fw|fwd|enc|rv)\s*:\s*)+/i, '');
       if (mode === 'encaminhar') { subject = `Enc: ${base}`; body = `\n\n---------- Mensagem encaminhada ----------\nDe: ${msg.from_name ? `${msg.from_name} <${msg.from_addr}>` : msg.from_addr}\nData: ${dt(msg.date)}\nAssunto: ${msg.subject || ''}\nPara: ${(msg.to || []).map((x) => x.address).join(', ')}\n\n${msg.text || ''}`; }
@@ -223,22 +237,24 @@
     const box = P('emailAcc');
     try { await loadMeta(); } catch (err) { box.innerHTML = `<p>${esc(err.message)}</p>`; return; }
     const accs = ex.meta.accounts;
-    box.innerHTML = `<p class="muted small-note" style="margin-top:0">Cadastre aqui a <b>sua</b> caixa de e-mail. A senha fica cifrada e nunca é mostrada de novo; ninguém da equipe (nem o administrador) lê a sua caixa. As mensagens novas chegam sozinhas a cada ${ex.meta.sync_every} minutos; na primeira vez vêm as dos últimos ${ex.meta.first_days} dias.</p>
+    box.innerHTML = `<p class="muted small-note" style="margin-top:0">Cadastre aqui a <b>sua</b> caixa de e-mail. Caixas 📮 compartilhadas (ex.: contato@) aparecem aqui quando o administrador coloca você na lista. A senha fica cifrada e nunca é mostrada de novo; ninguém da equipe (nem o administrador) lê a sua caixa. As mensagens novas chegam sozinhas a cada ${ex.meta.sync_every} minutos; na primeira vez vêm as dos últimos ${ex.meta.first_days} dias.</p>
       ${accs.length ? accs.map((a) => { const st = STATE[a.sync_state] || STATE.nunca; return `<div class="int-card" style="border:1px solid var(--line,#ddd);border-radius:10px;padding:10px;margin:8px 0">
         <div class="row wrap" style="justify-content:space-between;gap:6px"><span><b>${esc(accLabel(a))}</b> ${a.active ? tag(st[0], st[1]) : tag('#6b7280', 'Desligada')}</span>
           <small class="muted">entrada ${esc(a.imap_host)}:${a.imap_port} · saída ${esc(a.smtp_host)}:${a.smtp_port} · senha ${a.has_password ? 'guardada (cifrada)' : '<b>não informada</b>'}</small></div>
         <small class="muted">Última sincronização: ${dt(a.last_sync_at)}${a.last_error ? ` · <span style="color:#b42318">${esc(a.last_error)}</span>` : ''}</small>
+        ${a.shared && a.members ? `<small class="muted" style="display:block">Quem acessa: ${a.members.map((m) => esc(m.name || `#${m.id}`)).join(', ') || 'ninguém'}</small>` : ''}
         <div class="row wrap" style="gap:6px;margin-top:6px">
-          <button class="btn small" data-ea="testar" data-id="${a.id}">🔌 Testar conexão</button>
+          ${a.can_manage ? `<button class="btn small" data-ea="testar" data-id="${a.id}">🔌 Testar conexão</button>` : ''}
           ${a.active ? `<button class="btn small" data-ea="sync" data-id="${a.id}">🔄 Atualizar agora</button>` : ''}
-          <button class="btn small" data-ea="editar" data-id="${a.id}">✏️ Editar</button>
-          ${a.active ? `<button class="btn small" data-ea="desligar" data-id="${a.id}">⏻ Desligar</button>` : ''}
+          ${a.can_manage && !a.shared ? `<button class="btn small" data-ea="editar" data-id="${a.id}">✏️ Editar</button>` : ''}
+          ${a.can_manage && !a.shared && a.active ? `<button class="btn small" data-ea="desligar" data-id="${a.id}">⏻ Desligar</button>` : ''}
+          ${a.shared && a.can_manage ? '<small class="muted">Configure em 👥 Contas da equipe › Caixas compartilhadas</small>' : ''}
           <span class="em-test" data-id="${a.id}"></span>
         </div></div>`; }).join('') : '<p>Nenhuma conta ainda.</p>'}
       <div class="row" style="gap:6px;margin:8px 0"><button class="btn primary" data-ea="nova">➕ Cadastrar a minha caixa de e-mail</button></div>
       <div id="emAccForm"></div>`;
     box.querySelectorAll('[data-ea]').forEach((b) => { b.onclick = () => accAction(b.dataset.ea, Number(b.dataset.id)); });
-    if (!accs.length) accForm(null);
+    if (!accs.some((a) => !a.shared)) accForm(null);
   }
   async function accAction(act, id) {
     const box = P('emailAcc');
@@ -265,15 +281,18 @@
     }
     return null;
   }
-  function accForm(a) {
-    const box = P('emailAcc').querySelector('#emAccForm');
+  function accForm(a, opt = {}) {
+    const box = opt.holder || P('emailAcc').querySelector('#emAccForm');
+    const shared = !!(opt.shared || a?.shared);
     const s = ex.meta.suggestion;
-    const v = a || { address: '', display_name: state.me?.name || '', imap_host: '', imap_port: 993, smtp_host: '', smtp_port: 465, username: '', signature: '' };
+    const v = a || { address: '', display_name: shared ? '' : (state.me?.name || ''), imap_host: '', imap_port: 993, smtp_host: '', smtp_port: 465, username: '', signature: '' };
     const ports = (obj, cur) => Object.entries(obj).map(([p, l]) => `<option value="${p}"${Number(cur) === Number(p) ? ' selected' : ''}>${p} (${esc(l)})</option>`).join('');
     box.innerHTML = `<form id="emAccF" class="int-card" style="border:1px solid var(--line,#ddd);border-radius:10px;padding:12px;display:grid;gap:6px;grid-template-columns:1fr 1fr">
-      <h4 style="grid-column:1/-1;margin:0">${a ? `Editar ${esc(a.address)}` : 'Cadastrar a minha caixa'}</h4>
+      <h4 style="grid-column:1/-1;margin:0">${a ? `Editar ${esc(a.address)}` : shared ? '📮 Cadastrar caixa compartilhada' : 'Cadastrar a minha caixa'}</h4>
+      ${shared ? '<p class="small-note muted" style="grid-column:1/-1;margin:0">Caixa do atendimento (ex.: contato@aluguenasal.com.br). Só as pessoas marcadas na lista leem e respondem; cada resposta registra quem respondeu. Você configura, mas só lê se marcar a si mesmo.</p>' : ''}
+      ${shared && opt.users ? `<fieldset style="grid-column:1/-1;border:1px solid var(--line,#ddd);border-radius:8px;padding:6px 10px"><legend>Quem pode acessar</legend>${opt.users.map((x) => `<label style="display:inline-block;margin:2px 12px 2px 0"><input type="checkbox" class="em-mem" value="${x.id}"${(a?.members || []).some((m) => m.id === x.id) ? ' checked' : ''} /> ${esc(x.name)}${x.has_perm ? '' : ' <small class="muted">(sem a permissão E-mail)</small>'}</label>`).join('')}</fieldset>` : ''}
       <p class="small-note muted" style="grid-column:1/-1;margin:0">Usa a Locaweb? <button type="button" class="link" id="emLw">Preencher a sugestão ${esc(s.label)}</button> (${esc(s.imap_host)}, entrada ${s.imap_port}, saída ${s.smtp_port}; confira com o seu provedor). ${esc(s.note)}</p>
-      <label>Seu e-mail <input name="address" type="email" required value="${esc(v.address)}" placeholder="fulano@aluguenasal.com.br" /></label>
+      <label>${shared ? 'E-mail da caixa' : 'Seu e-mail'} <input name="address" type="email" required value="${esc(v.address)}" placeholder="fulano@aluguenasal.com.br" /></label>
       <label>Nome que aparece no "De" <input name="display_name" value="${esc(v.display_name || '')}" maxlength="80" /></label>
       <label>Servidor de entrada (IMAP) <input name="imap_host" required value="${esc(v.imap_host)}" placeholder="servidor IMAP do seu provedor" /></label>
       <label>Porta de entrada <select name="imap_port">${ports(ex.meta.imap_ports, v.imap_port)}</select></label>
@@ -296,14 +315,19 @@
       const body = Object.fromEntries(new FormData(f).entries());
       if (!body.username) body.username = body.address;
       if (a && !body.password) delete body.password;
+      const members = shared && opt.users ? [...f.querySelectorAll('.em-mem')].filter((c) => c.checked).map((c) => Number(c.value)) : null;
+      if (shared && !a) { body.shared = true; if (members) body.members = members; }
       try {
         const r = await api(a ? `/api/email/contas/${a.id}` : '/api/email/contas', { method: a ? 'PUT' : 'POST', body });
+        if (shared && a && members) await api(`/api/email/contas/${a.id}/membros`, { method: 'PUT', body: { members } });
         f.elements.password.value = '';
         toast('Conta salva');
+        if (opt.after) return opt.after(r);
         ex.acc = r.id;
         await renderAccounts();
         accAction('testar', r.id);
       } catch (err) { fail(err); }
+      return null;
     };
     box.scrollIntoView({ block: 'nearest' });
   }
@@ -316,7 +340,42 @@
     try { r = await api('/api/email/equipe'); } catch (err) { box.innerHTML = `<p>${esc(err.message)}</p>`; return; }
     box.innerHTML = `<p class="muted small-note" style="margin-top:0">Só o estado das caixas. Por privacidade, o administrador não lê as mensagens nem vê as senhas.</p>
       ${r.list.length ? `<table class="table"><tr><th>Pessoa</th><th>E-mail</th><th>Situação</th><th>Última sincronização</th><th>Último erro</th></tr>
-      ${r.list.map((x) => { const st = STATE[x.sync_state] || STATE.nunca; return `<tr><td>${esc(x.user_name || '—')}</td><td>${esc(x.address)}</td><td>${x.active ? tag(st[0], x.syncing ? 'Sincronizando…' : st[1]) : tag('#6b7280', 'Desligada')}</td><td>${dt(x.last_sync_at)}</td><td>${esc(x.last_error || '')}</td></tr>`; }).join('')}</table>` : '<p>Ninguém cadastrou caixa de e-mail ainda.</p>'}`;
+      ${r.list.map((x) => { const st = STATE[x.sync_state] || STATE.nunca; return `<tr><td>${x.shared ? `📮 compartilhada (${x.members} pessoa(s))` : esc(x.user_name || '—')}</td><td>${esc(x.address)}</td><td>${x.active ? tag(st[0], x.syncing ? 'Sincronizando…' : st[1]) : tag('#6b7280', 'Desligada')}</td><td>${dt(x.last_sync_at)}</td><td>${esc(x.last_error || '')}</td></tr>`; }).join('')}</table>` : '<p>Ninguém cadastrou caixa de e-mail ainda.</p>'}
+      <h3 style="margin:16px 0 4px">📮 Caixas compartilhadas</h3><div id="emShared"><p class="muted">Carregando…</p></div>`;
+    renderShared();
+  }
+  async function renderShared() {
+    const box = P('emailTeam').querySelector('#emShared');
+    if (!box) return;
+    let r;
+    try { r = await api('/api/email/compartilhadas'); } catch (err) { box.innerHTML = `<p>${esc(err.message)}</p>`; return; }
+    box.innerHTML = `<p class="muted small-note" style="margin-top:0">Opcional: uma caixa do atendimento (ex.: contato@aluguenasal.com.br) que várias pessoas leem e respondem. Só quem está na lista vê; cada resposta registra quem respondeu (histórico e auditoria). As caixas pessoais continuam privadas.</p>
+      ${r.list.map((a) => { const st = STATE[a.sync_state] || STATE.nunca; return `<div class="int-card" style="border:1px solid var(--line,#ddd);border-radius:10px;padding:10px;margin:8px 0">
+        <div class="row wrap" style="justify-content:space-between;gap:6px"><span><b>${esc(accLabel(a))}</b> ${a.active ? tag(st[0], st[1]) : tag('#6b7280', 'Desligada')}</span><small class="muted">senha ${a.has_password ? 'guardada (cifrada)' : '<b>não informada</b>'}</small></div>
+        <small class="muted" style="display:block">Quem acessa: ${a.members.map((m) => esc(m.name || `#${m.id}`)).join(', ') || '<b>ninguém ainda</b>'}${a.last_error ? ` · <span style="color:#b42318">${esc(a.last_error)}</span>` : ''}</small>
+        <div class="row wrap" style="gap:6px;margin-top:6px">
+          <button class="btn small" data-es="editar" data-id="${a.id}">✏️ Editar e quem acessa</button>
+          <button class="btn small" data-es="testar" data-id="${a.id}">🔌 Testar conexão</button>
+          ${a.active ? `<button class="btn small" data-es="desligar" data-id="${a.id}">⏻ Desligar</button>` : ''}
+          <span class="em-stest" data-id="${a.id}"></span></div></div>`; }).join('') || '<p>Nenhuma caixa compartilhada.</p>'}
+      <button class="btn primary" data-es="nova">➕ Cadastrar caixa compartilhada</button><div id="emSharedForm" style="margin-top:8px"></div>`;
+    const holder = box.querySelector('#emSharedForm');
+    const after = () => { loadMeta().catch(() => {}); renderShared(); };
+    box.querySelectorAll('[data-es]').forEach((b) => { b.onclick = async () => {
+      const id = Number(b.dataset.id);
+      const a = r.list.find((x) => x.id === id);
+      if (b.dataset.es === 'nova') return accForm(null, { holder, shared: true, users: r.users, after });
+      if (b.dataset.es === 'editar') return accForm(a, { holder, shared: true, users: r.users, after });
+      if (b.dataset.es === 'desligar') {
+        if (!confirm('Desligar esta caixa compartilhada? A senha é apagada e a sincronização para. O histórico continua.')) return null;
+        try { await api(`/api/email/contas/${id}/desligar`, { method: 'POST' }); toast('Caixa desligada'); } catch (err) { fail(err); }
+        return after();
+      }
+      const out = box.querySelector(`.em-stest[data-id="${id}"]`);
+      out.innerHTML = '<span class="muted">Testando…</span>';
+      try { const t = await api(`/api/email/contas/${id}/testar`, { method: 'POST' }); out.innerHTML = `${t.imap.ok ? '✅' : '❌'} Entrada: ${esc(t.imap.detail || '')} · ${t.smtp.ok ? '✅' : '❌'} Saída: ${esc(t.smtp.detail || '')}`; } catch (err) { out.innerHTML = `❌ ${esc(err.message)}`; }
+      return null;
+    }; });
   }
 
   // ------------------------------------------------------------------ BOTÃO E CONTADOR
@@ -335,4 +394,6 @@
   setTimeout(refreshBadge, 7000);
   setInterval(refreshBadge, 120000);
   window.openEmail = open;
+  window.openEmailThread = openThreadFrom;
+  window.emailReply = replyFrom;
 })();

@@ -17,7 +17,10 @@
 //    bloqueadas por padrão) e servido como documento à parte com CSP "sandbox" para um <iframe sandbox> na tela.
 //  PRIVACIDADE: cada pessoa só vê as PRÓPRIAS contas e mensagens. O administrador vê quais contas existem e o estado
 //    da sincronização (GET /api/email/equipe), mas nunca lê a caixa de outra pessoa nem a senha.
-//  PERMISSÃO: email.usar (só pessoas; o Lion nunca lê nem envia e-mails).
+//  COMPARTILHADA (migração 084): o administrador cadastra uma caixa marcada como compartilhada (ex.: contato@…) e escolhe
+//    quem acessa (email_account_members). Só essas pessoas leem e respondem; o administrador configura mas só lê se
+//    estiver na lista. Cada envio grava quem respondeu (email_messages.sent_by) e vai para a auditoria.
+//  PERMISSÃO: email.usar (só pessoas; o Lion nunca lê nem envia e-mails) + lista de membros na compartilhada.
 // Documentação: docs/EMAIL.md
 // ---------------------------------------------------------------------------
 import express from 'express';
@@ -114,6 +117,24 @@ migration('076_email_contas', (d) => {
   CREATE INDEX IF NOT EXISTS idx_email_att_msg ON email_attachments(message_id);`);
 });
 
+// 084: caixa COMPARTILHADA (ex.: contato@…) — o administrador cadastra e escolhe quem acessa; cada resposta guarda quem
+// respondeu (sent_by). Contas pessoais continuam privadas (shared = 0).
+migration('084_email_compartilhada', (d) => {
+  const cols = (t) => d.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
+  if (!cols('email_accounts').includes('shared')) d.exec('ALTER TABLE email_accounts ADD COLUMN shared INTEGER NOT NULL DEFAULT 0');
+  if (!cols('email_messages').includes('sent_by')) d.exec('ALTER TABLE email_messages ADD COLUMN sent_by INTEGER'); // quem enviou pela plataforma
+  d.exec(`
+  CREATE TABLE IF NOT EXISTS email_account_members (
+    company_id INTEGER NOT NULL,
+    account_id INTEGER NOT NULL REFERENCES email_accounts(id),
+    user_id INTEGER NOT NULL,                   -- pessoa que pode ler e responder pela caixa compartilhada
+    added_by INTEGER,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (account_id, user_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_email_mem_user ON email_account_members(company_id, user_id);`);
+});
+
 // ========================================================================== CONSTANTES
 export const SYNC_EVERY = 3;                       // minutos
 export const FIRST_DAYS = 90;                      // primeira sincronização: últimos 90 dias
@@ -154,21 +175,33 @@ function human(actor) {
 function isAdmin(actor) {
   return actor?.type === 'user' && (actor.user?.role === 'admin' || actor.user?.is_superadmin || can(actor, 'integracoes.gerenciar'));
 }
-/** Conta da PRÓPRIA pessoa (outra pessoa ou outra empresa = "não encontrada"). */
-function ownAccount(cid, actor, id) {
+const isMember = (accountId, userId) => !!db.prepare('SELECT 1 FROM email_account_members WHERE account_id = ? AND user_id = ?').get(accountId, userId);
+/** Pode ler e responder: conta pessoal = só o dono; compartilhada = só quem está na lista de membros. */
+const canRead = (a, u) => (a.shared ? isMember(a.id, u.id) : a.user_id === u.id);
+/** Pode configurar: conta pessoal = o dono; compartilhada = o administrador (mesmo sem ser membro, sem ler mensagens). */
+const canManage = (a, u, actor) => (a.shared ? isAdmin(actor) : a.user_id === u.id);
+/** Trecho SQL "contas que esta pessoa pode ler" (alias a; parâmetro @u). */
+const READABLE = "((a.shared = 0 AND a.user_id = @u) OR (a.shared = 1 AND EXISTS (SELECT 1 FROM email_account_members x WHERE x.account_id = a.id AND x.user_id = @u)))";
+/**
+ * Conta que a pessoa pode usar (mode 'usar' = ler/enviar; 'gerenciar' = configurar; 'sincronizar' = qualquer dos dois).
+ * Sem acesso, outra pessoa ou outra empresa = "não encontrada" (não revela que existe).
+ */
+function ownAccount(cid, actor, id, mode = 'usar') {
   const u = human(actor);
-  const a = db.prepare('SELECT * FROM email_accounts WHERE id = ? AND company_id = ? AND user_id = ?').get(Number(id), cid, u.id);
-  if (!a) throw notFound('Conta de e-mail não encontrada');
+  const a = db.prepare('SELECT * FROM email_accounts WHERE id = ? AND company_id = ?').get(Number(id), cid);
+  const ok = a && (mode === 'gerenciar' ? canManage(a, u, actor) : mode === 'sincronizar' ? (canRead(a, u) || canManage(a, u, actor)) : canRead(a, u));
+  if (!ok) throw notFound('Conta de e-mail não encontrada');
   return a;
 }
 function ownMessage(cid, actor, id) {
   const u = human(actor);
-  const m = db.prepare('SELECT * FROM email_messages WHERE id = ? AND company_id = ? AND user_id = ?').get(Number(id), cid, u.id);
+  const m = db.prepare('SELECT * FROM email_messages WHERE id = ? AND company_id = ?').get(Number(id), cid);
   if (!m) throw notFound('Mensagem não encontrada');
-  const a = db.prepare('SELECT user_id FROM email_accounts WHERE id = ? AND company_id = ?').get(m.account_id, cid);
-  if (!a || a.user_id !== u.id) throw notFound('Mensagem não encontrada');
+  const a = db.prepare('SELECT * FROM email_accounts WHERE id = ? AND company_id = ?').get(m.account_id, cid);
+  if (!a || !canRead(a, u) || (!a.shared && m.user_id !== u.id)) throw notFound('Mensagem não encontrada');
   return m;
 }
+const userName = (id) => (id ? db.prepare('SELECT name FROM users WHERE id = ?').pluck().get(id) || null : null);
 
 // ========================================================================== CONTAS
 const HOST_RE = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
@@ -197,8 +230,10 @@ export function accountShape(a) {
     username: a.username, has_password: !!a.password_enc, signature: a.signature || '',
     active: !!a.active, sync_state: a.sync_state, syncing: running.has(a.id), last_sync_at: a.last_sync_at, last_ok_at: a.last_ok_at,
     last_error: a.last_error, last_error_at: a.last_error_at, created_at: a.created_at, updated_at: a.updated_at,
+    shared: !!a.shared,
   };
 }
+const membersOf = (accountId) => db.prepare('SELECT m.user_id AS id, u.name FROM email_account_members m LEFT JOIN users u ON u.id = m.user_id WHERE m.account_id = ? ORDER BY u.name').all(accountId);
 function cleanAccount(b, cur = null) {
   const v = {};
   if (!cur || b.address !== undefined) {
@@ -214,30 +249,69 @@ function cleanAccount(b, cur = null) {
   if (b.signature !== undefined) v.signature = String(b.signature ?? '').replace(/\r/g, '').slice(0, 2000) || null;
   return v;
 }
+/** Contas que a pessoa usa: as pessoais dela e as compartilhadas em que está na lista. */
 export function listMyAccounts(cid, actor) {
   const u = human(actor);
-  return db.prepare('SELECT * FROM email_accounts WHERE company_id = ? AND user_id = ? ORDER BY active DESC, id').all(cid, u.id).map(accountShape);
+  const admin = isAdmin(actor);
+  return db.prepare(`SELECT a.* FROM email_accounts a WHERE a.company_id = @cid AND ${READABLE} ORDER BY a.shared, a.active DESC, a.id`).all({ cid, u: u.id })
+    .map((a) => ({ ...accountShape(a), can_manage: canManage(a, u, actor), ...(a.shared && admin ? { members: membersOf(a.id) } : {}) }));
+}
+/** Administrador: todas as caixas compartilhadas, com a lista de quem acessa (sem mensagens). */
+export function sharedAccounts(cid, actor) {
+  human(actor);
+  if (!isAdmin(actor)) throw new PermissionError('Só o administrador configura as caixas compartilhadas.');
+  return db.prepare('SELECT * FROM email_accounts WHERE company_id = ? AND shared = 1 ORDER BY active DESC, address').all(cid)
+    .map((a) => ({ ...accountShape(a), can_manage: true, members: membersOf(a.id) }));
+}
+/** Pessoas da empresa que podem entrar na lista de uma caixa compartilhada (com aviso de quem não tem "E-mail"). */
+export function memberCandidates(cid, actor) {
+  if (!isAdmin(actor)) throw new PermissionError('Só o administrador configura as caixas compartilhadas.');
+  return db.prepare('SELECT id, name, role, permissions, is_superadmin FROM users WHERE COALESCE(company_id, 1) = ? AND COALESCE(active, 1) = 1 ORDER BY name').all(cid)
+    .map((x) => ({ id: x.id, name: x.name, has_perm: can({ type: 'user', user: x }, 'email.usar') }));
+}
+/** Troca a lista de quem acessa a caixa compartilhada (só administrador). */
+export function setMembers(cid, actor, id, list) {
+  const u = human(actor);
+  const a = ownAccount(cid, actor, id, 'gerenciar');
+  if (!a.shared) throw fail('PESSOAL', 'Conta pessoal não tem lista de acesso: só o dono lê.');
+  const ids = [...new Set((Array.isArray(list) ? list : String(list ?? '').split(',')).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+  const ok = new Set(db.prepare(`SELECT id FROM users WHERE COALESCE(company_id, 1) = ? AND COALESCE(active, 1) = 1 AND id IN (${ids.map(() => '?').join(',') || 'NULL'})`).pluck().all(cid, ...ids));
+  const bad = ids.filter((x) => !ok.has(x));
+  if (bad.length) throw fail('MEMBRO', 'Pessoa inválida na lista (de outra empresa ou desativada)');
+  const before = new Set(membersOf(a.id).map((m) => m.id));
+  db.transaction(() => {
+    db.prepare('DELETE FROM email_account_members WHERE account_id = ?').run(a.id);
+    const ins = db.prepare('INSERT INTO email_account_members (company_id, account_id, user_id, added_by, created_at) VALUES (?, ?, ?, ?, ?)');
+    for (const x of ids) ins.run(cid, a.id, x, u.id, now());
+  })();
+  audit(cid, { type: 'user', id: u.id }, 'email.compartilhada_membros', 'email_account', a.id, { incluidos: ids.filter((x) => !before.has(x)), retirados: [...before].filter((x) => !ids.includes(x)) });
+  return { ...accountShape(db.prepare('SELECT * FROM email_accounts WHERE id = ?').get(a.id)), can_manage: true, members: membersOf(a.id) };
 }
 export function createAccount(cid, actor, b = {}) {
   const u = human(actor);
+  const shared = truthy(b.shared);
+  if (shared && !isAdmin(actor)) throw new PermissionError('Só o administrador cadastra caixa compartilhada.');
   const v = cleanAccount(b);
   const pass = String(b.password ?? '');
   if (!pass) throw fail('SENHA', 'Digite a senha da sua conta de e-mail');
   if (pass.length > 300) throw fail('SENHA', 'Senha longa demais');
   if (db.prepare('SELECT 1 FROM email_accounts WHERE company_id = ? AND user_id = ? AND address = ?').get(cid, u.id, v.address)) throw fail('DUPLICADA', 'Você já cadastrou esta conta');
+  if (shared && db.prepare('SELECT 1 FROM email_accounts WHERE company_id = ? AND shared = 1 AND address = ?').get(cid, v.address)) throw fail('DUPLICADA', 'Esta caixa compartilhada já está cadastrada');
   const t = now();
   const id = db.transaction(() => {
-    const r = db.prepare(`INSERT INTO email_accounts (company_id, user_id, address, display_name, imap_host, imap_port, imap_secure, smtp_host, smtp_port, smtp_secure, username, signature, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(cid, u.id, v.address, v.display_name, v.imap_host, v.imap_port, v.imap_secure, v.smtp_host, v.smtp_port, v.smtp_secure, v.username, v.signature ?? null, t, t);
+    const r = db.prepare(`INSERT INTO email_accounts (company_id, user_id, address, display_name, imap_host, imap_port, imap_secure, smtp_host, smtp_port, smtp_secure, username, signature, shared, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(cid, u.id, v.address, v.display_name, v.imap_host, v.imap_port, v.imap_secure, v.smtp_host, v.smtp_port, v.smtp_secure, v.username, v.signature ?? null, shared ? 1 : 0, t, t);
     const nid = Number(r.lastInsertRowid);
     db.prepare('UPDATE email_accounts SET password_enc = ? WHERE id = ?').run(passBlob(nid, pass), nid);
     return nid;
   })();
-  audit(cid, { type: 'user', id: u.id }, 'email.conta_criar', 'email_account', id, { servidor: v.imap_host });
-  return accountShape(db.prepare('SELECT * FROM email_accounts WHERE id = ?').get(id));
+  audit(cid, { type: 'user', id: u.id }, shared ? 'email.compartilhada_criar' : 'email.conta_criar', 'email_account', id, { servidor: v.imap_host });
+  if (shared && b.members !== undefined) return setMembers(cid, actor, id, b.members);
+  const acc = db.prepare('SELECT * FROM email_accounts WHERE id = ?').get(id);
+  return { ...accountShape(acc), can_manage: true, ...(shared ? { members: [] } : {}) };
 }
 export function updateAccount(cid, actor, id, b = {}) {
-  const a = ownAccount(cid, actor, id);
+  const a = ownAccount(cid, actor, id, 'gerenciar');
   const v = cleanAccount(b, a);
   if (v.address && v.address !== a.address && db.prepare('SELECT 1 FROM email_accounts WHERE company_id = ? AND user_id = ? AND address = ? AND id <> ?').get(cid, a.user_id, v.address, a.id)) throw fail('DUPLICADA', 'Você já cadastrou esta conta');
   const sets = Object.keys(v).map((k) => `${k} = @${k}`);
@@ -245,22 +319,22 @@ export function updateAccount(cid, actor, id, b = {}) {
   if (pass) { if (pass.length > 300) throw fail('SENHA', 'Senha longa demais'); sets.push('password_enc = @password_enc', 'active = 1'); v.password_enc = passBlob(a.id, pass); }
   if (!sets.length) return accountShape(a);
   db.prepare(`UPDATE email_accounts SET ${sets.join(', ')}, updated_at = @t WHERE id = @id`).run({ ...v, t: now(), id: a.id });
-  audit(cid, { type: 'user', id: a.user_id }, 'email.conta_alterar', 'email_account', a.id, { campos: Object.keys(v).filter((k) => k !== 'password_enc'), senha_trocada: !!pass });
+  audit(cid, { type: 'user', id: actor.user.id }, 'email.conta_alterar', 'email_account', a.id, { campos: Object.keys(v).filter((k) => k !== 'password_enc'), senha_trocada: !!pass });
   return accountShape(db.prepare('SELECT * FROM email_accounts WHERE id = ?').get(a.id));
 }
 /** Desliga a conta: apaga a senha e para a sincronização. O histórico e os anexos ficam. */
 export function disableAccount(cid, actor, id) {
-  const a = ownAccount(cid, actor, id);
+  const a = ownAccount(cid, actor, id, 'gerenciar');
   db.prepare("UPDATE email_accounts SET active = 0, password_enc = NULL, sync_state = 'nunca', updated_at = ? WHERE id = ?").run(now(), a.id);
-  audit(cid, { type: 'user', id: a.user_id }, 'email.conta_desligar', 'email_account', a.id, null);
+  audit(cid, { type: 'user', id: actor.user.id }, 'email.conta_desligar', 'email_account', a.id, null);
   return accountShape(db.prepare('SELECT * FROM email_accounts WHERE id = ?').get(a.id));
 }
 /** Visão do administrador: quais contas existem e o estado. Sem senha, sem mensagens. */
 export function teamAccounts(cid, actor) {
   if (!isAdmin(actor)) throw new PermissionError('Só o administrador vê as contas de e-mail da equipe (sem acesso às mensagens).');
-  return db.prepare(`SELECT a.id, a.address, a.active, a.sync_state, a.last_sync_at, a.last_ok_at, a.last_error, a.last_error_at, a.imap_host, a.created_at, u.name AS user_name, u.id AS user_id
+  return db.prepare(`SELECT a.id, a.address, a.active, a.shared, (SELECT COUNT(*) FROM email_account_members x WHERE x.account_id = a.id) AS members, a.sync_state, a.last_sync_at, a.last_ok_at, a.last_error, a.last_error_at, a.imap_host, a.created_at, u.name AS user_name, u.id AS user_id
     FROM email_accounts a LEFT JOIN users u ON u.id = a.user_id WHERE a.company_id = ? ORDER BY u.name, a.address`).all(cid)
-    .map((r) => ({ ...r, active: !!r.active, syncing: running.has(r.id) }));
+    .map((r) => ({ ...r, active: !!r.active, shared: !!r.shared, syncing: running.has(r.id) }));
 }
 
 // ========================================================================== CONEXÕES REAIS
@@ -325,7 +399,7 @@ const withTimeout = (p, ms, msg) => {
 
 /** Testa IMAP (login e pastas) e SMTP (login). Não grava mensagens. */
 export async function testAccount(cid, actor, id) {
-  const a = ownAccount(cid, actor, id);
+  const a = ownAccount(cid, actor, id, 'gerenciar');
   if (!a.password_enc) throw fail('SENHA', 'A conta está sem senha: digite a senha e salve antes de testar');
   const out = { imap: { ok: false }, smtp: { ok: false } };
   let client;
@@ -535,7 +609,7 @@ export async function syncAccount(accountId) {
   }
 }
 export async function syncNow(cid, actor, id) {
-  const a = ownAccount(cid, actor, id);
+  const a = ownAccount(cid, actor, id, 'sincronizar');
   if (!a.active || !a.password_enc) throw fail('DESLIGADA', 'A conta está desligada ou sem senha');
   return syncAccount(a.id);
 }
@@ -562,12 +636,13 @@ const msgShape = (m, atts = null) => ({
   id: m.id, account_id: m.account_id, folder: m.folder, direction: m.direction, status: m.status,
   subject: m.subject, from_addr: m.from_addr, from_name: m.from_name, to: json(m.to_json, []), cc: json(m.cc_json, []), bcc: m.direction === 'saida' ? json(m.bcc_json, []) : [],
   reply_to: m.reply_to, date: m.date, seen: !!m.seen, snippet: m.snippet, has_attachments: !!m.has_attachments, customer_id: m.customer_id,
-  message_id: m.message_id, thread_id: m.thread_id, appended: !!m.appended, note: m.note,
+  message_id: m.message_id, thread_id: m.thread_id, appended: !!m.appended, note: m.note, sent_by: m.sent_by ?? null, sent_by_name: m.sent_by ? userName(m.sent_by) : null,
   ...(atts ? { text: m.text_body || '', has_html: !!m.html_body, remote_images: !!m.html_body && /(<img\b[^>]*\ssrc\s*=\s*["']?\s*https?:|url\s*\(\s*["']?\s*https?:|\sbackground\s*=\s*["']?\s*https?:)/i.test(m.html_body), attachments: atts } : {}),
 });
 const attShape = (a) => ({ id: a.id, filename: a.filename, mime: a.mime, size: a.size, inline: !!a.inline, stored: !!a.path });
 export function listThreads(cid, actor, accountId, q = {}) {
   const a = ownAccount(cid, actor, accountId);
+  const me = actor.user.id;
   const where = ['account_id = @acc'];
   const p = { acc: a.id };
   if (q.pasta === 'entrada') where.push("thread_id IN (SELECT thread_id FROM email_messages WHERE account_id = @acc AND folder = 'inbox')");
@@ -590,18 +665,21 @@ export function listThreads(cid, actor, accountId, q = {}) {
     list: rows.slice(0, limit).map((r) => {
       const m = lastMsg.get(a.id, r.thread_id);
       return { thread_id: r.thread_id, message_id: m.id, subject: firstSubj.get(a.id, r.thread_id)?.subject || m.subject || '', last: r.last, count: r.n, unread: r.unread, has_attachments: !!r.att,
-        people: people.pluck().all(a.id, r.thread_id).filter(Boolean).slice(0, 4), last_from: m.direction === 'saida' ? 'Você' : (m.from_name || m.from_addr), snippet: m.snippet, direction: m.direction, customer_id: m.customer_id };
+        people: people.pluck().all(a.id, r.thread_id).filter(Boolean).slice(0, 4), last_from: m.direction === 'saida' ? (!a.shared || m.sent_by === me ? 'Você' : (userName(m.sent_by) || a.address)) : (m.from_name || m.from_addr), snippet: m.snippet, direction: m.direction, customer_id: m.customer_id };
     }),
   };
 }
 export function threadOf(cid, actor, messageId) {
   const m = ownMessage(cid, actor, messageId);
+  const acc = db.prepare('SELECT address, shared FROM email_accounts WHERE id = ?').get(m.account_id);
   const list = db.prepare('SELECT * FROM email_messages WHERE account_id = ? AND thread_id = ? ORDER BY date, id').all(m.account_id, m.thread_id);
   const atts = db.prepare('SELECT * FROM email_attachments WHERE message_id = ? ORDER BY id');
   let customer = null;
   const custId = list.map((x) => x.customer_id).find(Boolean);
   if (custId) { try { customer = db.prepare('SELECT id, name FROM customers WHERE id = ? AND company_id = ?').get(custId, cid) || null; } catch { customer = null; } }
-  return { thread_id: m.thread_id, account_id: m.account_id, customer, messages: list.map((x) => msgShape(x, atts.all(x.id).filter((a) => !a.inline || !a.content_id).map(attShape))) };
+  const me = actor.user.id;
+  return { thread_id: m.thread_id, account_id: m.account_id, shared: !!acc?.shared, account_address: acc?.address, customer,
+    messages: list.map((x) => ({ ...msgShape(x, atts.all(x.id).filter((a) => !a.inline || !a.content_id).map(attShape)), by_me: x.direction === 'saida' && (!acc?.shared || x.sent_by === me) })) };
 }
 export function setSeen(cid, actor, messageId, seen = true, wholeThread = false) {
   const m = ownMessage(cid, actor, messageId);
@@ -611,20 +689,31 @@ export function setSeen(cid, actor, messageId, seen = true, wholeThread = false)
 }
 export function unreadCount(cid, actor) {
   const u = human(actor);
-  return db.prepare("SELECT COUNT(*) FROM email_messages m JOIN email_accounts a ON a.id = m.account_id WHERE m.company_id = ? AND a.user_id = ? AND m.user_id = ? AND m.seen = 0 AND m.folder = 'inbox' AND a.active = 1").pluck().get(cid, u.id, u.id);
+  return db.prepare(`SELECT COUNT(*) FROM email_messages m JOIN email_accounts a ON a.id = m.account_id WHERE m.company_id = @cid AND a.company_id = @cid AND ${READABLE}
+    AND (a.shared = 1 OR m.user_id = @u) AND m.seen = 0 AND m.folder = 'inbox' AND a.active = 1`).pluck().get({ cid, u: u.id });
 }
 export function attachmentFile(cid, actor, attId) {
   const u = human(actor);
-  const a = db.prepare('SELECT x.* FROM email_attachments x JOIN email_messages m ON m.id = x.message_id JOIN email_accounts c ON c.id = m.account_id WHERE x.id = ? AND x.company_id = ? AND c.company_id = ? AND c.user_id = ? AND m.user_id = ?')
-    .get(Number(attId), cid, cid, u.id, u.id);
+  const a = db.prepare(`SELECT x.* FROM email_attachments x JOIN email_messages m ON m.id = x.message_id JOIN email_accounts a ON a.id = m.account_id
+    WHERE x.id = @id AND x.company_id = @cid AND a.company_id = @cid AND ${READABLE} AND (a.shared = 1 OR m.user_id = @u)`).get({ id: Number(attId), cid, u: u.id });
   if (!a) throw notFound('Anexo não encontrado');
   return { buffer: readAttachment(a), name: safeName(a.filename), mime: a.mime };
 }
-/** E-mails trocados com um cliente do CRM — só das contas da PRÓPRIA pessoa. */
+/**
+ * E-mails trocados com um cliente do CRM — só das caixas que a PRÓPRIA pessoa lê (as pessoais dela e as compartilhadas
+ * em que está na lista). Caixa pessoal de outra pessoa nunca entra.
+ */
 export function customerEmails(cid, actor, customerId) {
   const u = human(actor);
-  return db.prepare(`SELECT m.* FROM email_messages m JOIN email_accounts a ON a.id = m.account_id
-    WHERE m.company_id = ? AND m.customer_id = ? AND a.user_id = ? AND m.user_id = ? ORDER BY m.date DESC LIMIT 100`).all(cid, Number(customerId), u.id, u.id).map((m) => msgShape(m));
+  return db.prepare(`SELECT m.*, a.address AS account_address, a.shared AS account_shared FROM email_messages m JOIN email_accounts a ON a.id = m.account_id
+    WHERE m.company_id = @cid AND a.company_id = @cid AND m.customer_id = @c AND ${READABLE} AND (a.shared = 1 OR m.user_id = @u) ORDER BY m.date DESC LIMIT 100`)
+    .all({ cid, c: Number(customerId), u: u.id })
+    .map((m) => ({ ...msgShape(m), account_address: m.account_address, shared: !!m.account_shared, by_me: m.direction === 'saida' && (!m.account_shared || m.sent_by === u.id) }));
+}
+/** Para a linha do tempo do CRM 360: só título e data, das caixas que a pessoa lê; sem permissão "E-mail" = nada. */
+export function customerEmailEvents(cid, actor, customerId) {
+  if (actor?.type !== 'user' || !actor.user?.id || !can(actor, 'email.usar')) return [];
+  try { return customerEmails(cid, actor, customerId).slice(0, 50).map((m) => ({ id: m.id, account_id: m.account_id, at: m.date, direction: m.direction, subject: m.subject || '(sem assunto)' })); } catch { return []; }
 }
 
 // ========================================================================== HTML SANEADO
@@ -732,6 +821,7 @@ const textToHtml = (t) => `<div style="font-family:Arial,Helvetica,sans-serif;fo
  */
 export async function sendEmail(cid, actor, accountId, b = {}, files = []) {
   const a = ownAccount(cid, actor, accountId);
+  const sender = actor.user.id; // quem respondeu (na caixa compartilhada fica registrado no histórico e na auditoria)
   if (!a.active || !a.password_enc) throw fail('DESLIGADA', 'A conta está desligada ou sem senha: digite a senha em Configurar');
   const to = parseRecipients(b.to, 'Para');
   const cc = parseRecipients(b.cc, 'Cc');
@@ -795,15 +885,15 @@ export async function sendEmail(cid, actor, accountId, b = {}, files = []) {
   const asList = (l) => JSON.stringify(l.map((x) => ({ address: x, name: '' })));
   const id = db.transaction(() => {
     const r = db.prepare(`INSERT INTO email_messages (company_id, account_id, user_id, folder, folder_path, uid, message_id, in_reply_to, refs, thread_id, subject, from_addr, from_name, to_json, cc_json, bcc_json,
-        date, text_body, html_body, snippet, seen, direction, customer_id, has_attachments, size, status, appended, created_at)
-      VALUES (?, ?, ?, 'sent', NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, 1, 'saida', ?, ?, ?, 'enviada', 0, ?)`).run(
+        date, text_body, html_body, snippet, seen, direction, customer_id, has_attachments, size, status, appended, created_at, sent_by)
+      VALUES (?, ?, ?, 'sent', NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, 1, 'saida', ?, ?, ?, 'enviada', 0, ?, ?)`).run(
       cid, a.id, a.user_id, messageId, inReplyTo, refs.join(' ') || null, thread_id, subject, a.address, a.display_name || '', asList(to), asList(cc), asList(bcc),
-      now(), text, snippetOf(text), customer_id, attachments.length ? 1 : 0, raw.length, now());
+      now(), text, snippetOf(text), customer_id, attachments.length ? 1 : 0, raw.length, now(), sender);
     const mid = Number(r.lastInsertRowid);
     saveAttachments(cid, a.id, mid, attachments);
     return mid;
   })();
-  audit(cid, { type: 'user', id: a.user_id }, 'email.enviar', 'email_message', id, { conta: a.id, destinatarios: to.length + cc.length + bcc.length, anexos: attachments.length, modo: mode });
+  audit(cid, { type: 'user', id: sender }, a.shared ? 'email.compartilhada_enviar' : 'email.enviar', 'email_message', id, { conta: a.id, compartilhada: !!a.shared, destinatarios: to.length + cc.length + bcc.length, anexos: attachments.length, modo: mode });
   // cópia na pasta de Enviados do servidor (se falhar, só registra)
   let appended = false; let note = null;
   const sent = db.prepare("SELECT path FROM email_folders WHERE account_id = ? AND role = 'sent'").pluck().get(a.id);
@@ -853,6 +943,8 @@ export function emailRouter({ auth, autoSync = true }) {
   }));
   r.get('/selo', auth, wrap((req) => { const a = actor(req); return can(a, 'email.usar') ? { unread: unreadCount(cid(req), a) } : { unread: 0, off: true }; }));
   r.get('/equipe', auth, wrap((req) => ({ list: teamAccounts(cid(req), actor(req)) })));
+  r.get('/compartilhadas', auth, wrap((req) => ({ list: sharedAccounts(cid(req), actor(req)), users: memberCandidates(cid(req), actor(req)) })));
+  r.put('/contas/:id/membros', auth, wrap((req) => setMembers(cid(req), actor(req), req.params.id, b(req).members)));
   r.get('/contas', auth, wrap((req) => ({ list: listMyAccounts(cid(req), actor(req)) })));
   r.post('/contas', auth, wrap((req) => createAccount(cid(req), actor(req), b(req))));
   r.put('/contas/:id', auth, wrap((req) => updateAccount(cid(req), actor(req), req.params.id, b(req))));

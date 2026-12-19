@@ -359,13 +359,14 @@ export function myFinance(companyId, a, supplier = null) {
     }
     if (hasTable('reservation_requests')) {
       for (const r of db.prepare(`SELECT r.*, (SELECT checkout_url FROM payments p WHERE p.request_id = r.id AND p.status = 'pendente' ORDER BY p.id DESC LIMIT 1) AS link,
+          (SELECT pix_payload FROM payments p WHERE p.request_id = r.id AND p.status = 'pendente' ORDER BY p.id DESC LIMIT 1) AS pix,
           (SELECT paid_at FROM payments p WHERE p.request_id = r.id AND p.status IN ('pago','conciliado') ORDER BY p.id DESC LIMIT 1) AS paid
         FROM reservation_requests r WHERE r.company_id = ? AND r.customer_doc IN (${ph}) AND r.status IN ('aguardando_pagamento','confirmada') ORDER BY r.id DESC LIMIT 50`).all(companyId, ...docs)) {
         const open = r.status === 'aguardando_pagamento';
         items.push({
           id: `r${r.id}`, kind: 'reserva', description: `Reserva ${r.code}`, ref: r.code, amount_cents: r.approved_total_cents ?? r.total_cents, due_date: null,
           status: open ? 'aberto' : 'pago', status_label: open ? 'Aguardando pagamento' : 'Pago', paid_at: r.paid ? today(r.paid) : null,
-          method_label: null, pix_code: null, pay_link: open && /^https:\/\//i.test(r.link || '') ? r.link : null, has_file: false, file_name: null, alert: null,
+          method_label: null, pix_code: open ? r.pix || null : null, pay_link: open && /^https:\/\//i.test(r.link || '') ? r.link : null, has_file: false, file_name: null, alert: null,
         });
       }
     }

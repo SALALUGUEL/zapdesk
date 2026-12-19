@@ -1,6 +1,7 @@
 # Reservas, aprovação humana e pagamentos
 
-Código: `src/lion/reservations.js`, `src/lion/payments.js`. Testes: `test/reservations.test.js`, `test/lion-correcoes.test.js`.
+Código: `src/lion/reservations.js`, `src/lion/payments.js`. Testes: `test/reservations.test.js`, `test/lion-correcoes.test.js`,
+`test/reserva-pagamento.test.js` (pagamento online pelo Asaas, migração `083_reserva_pagamento_online`).
 
 ## Fluxo obrigatório
 
@@ -63,9 +64,40 @@ Regras:
 
 Erros: `MODO_INVALIDO`, `UNIDADE_INVALIDA` (inexistente, inativa ou de outra empresa), `ENDERECO_OBRIGATORIO`, `MAPA_INVALIDO`, `HORARIO_INVALIDO`, `TAXA_INVALIDA` (todos 400).
 
-## Webhook de pagamento
+## Pagamento online pelo Asaas (083)
 
-`POST /api/payments/webhook/:provider` (sem login). A assinatura vai no cabeçalho `X-Signature`.
+O provedor `asaas` usa o gateway já integrado em `src/pagamentos` (mesma chave no cofre da Central de integrações,
+mesmo ambiente sandbox/produção, mesmo webhook). Passo a passo do dono: `docs/PAGAMENTOS.md` (seção Reservas).
+
+- **Padrão**: se a empresa não escolheu outro provedor, vale o Asaas, que **só liga com a chave** guardada. Sem a chave,
+  nada muda para o cliente (o pagamento segue combinado com a equipe, como hoje) e o detalhe do pedido mostra
+  **"Pagamento online aguardando P-05"** no lugar do botão. Escolher `desativado` em Ajustes desliga de vez.
+- **💳 Liberar pagamento** (só funcionário com `pagamentos.liberar`, pedido **aprovado**, dentro da validade e com vaga):
+  cria no Asaas uma cobrança **tipo link** (o cliente escolhe **Pix ou cartão** na página do Asaas) com o
+  **valor aprovado** e vencimento no último dia da validade da aprovação; quando o Asaas devolve, guarda também o
+  **Pix copia e cola** (`payments.pix_payload`). Precisa do **CPF/CNPJ** no pedido (`CPF_OBRIGATORIO`). Caução no
+  cartão não entra aqui.
+- O cliente vê o botão **Pagar (Pix ou cartão)** e **Copiar Pix** na **Minha conta** do site (aba Meus pedidos ›
+  Minhas reservas, e no Financeiro), entrando com o código no WhatsApp e o **mesmo CPF/CNPJ do pedido**
+  (`GET /portal/api/me/reservas`). A equipe também vê o link e o Pix no pedido para mandar pelo WhatsApp.
+- **Confirmação**: o Asaas chama `POST /webhooks/pagamentos/asaas/:empresa` (token do cofre daquela empresa). O evento é
+  gravado em `gateway_events` com índice único (empresa + id do evento): repetido não reprocessa. A cobrança é
+  procurada **só dentro da empresa da URL** e o evento entra no mesmo núcleo do provedor demo (tabela abaixo); o
+  resultado volta com prefixo `reserva_` (`reserva_confirmado`, `reserva_valor_divergente`, `reserva_pago_a_conciliar`,
+  `reserva_reembolsado`, `reserva_cancelado`). Cobrança removida no painel do Asaas vira `cancelado` (o pedido continua
+  aprovado e a equipe pode liberar outro link). "Vencida" não muda nada.
+- Cada evento fica em `audit_log` (`pagamento.webhook_<resultado>`, ator `gateway`) e no histórico do pedido.
+
+### Por que o site não cria o pedido sozinho
+O formulário de `reservar.html` pede **categoria** (texto livre), não o modelo do catálogo, então a cotação não pode ser
+calculada no servidor sem a equipe; e uma rota pública que cria pedidos abriria espaço para pedidos falsos em massa.
+Escolha (a mais segura): o formulário **continua indo para o WhatsApp**, a equipe cria e aprova o pedido como hoje, e o
+**pagamento aparece só na Minha conta** (área logada) para pedidos já aprovados com pagamento liberado.
+
+## Webhook de pagamento (provedor demo)
+
+`POST /api/payments/webhook/:provider` (sem login). A assinatura vai no cabeçalho `X-Signature`. O Asaas **não** usa
+esta rota (ver acima).
 
 Validações, nesta ordem:
 1. Provedor existe e está habilitado (senão `404`).
@@ -83,6 +115,7 @@ Depois, o resultado depende do evento e da situação atual da cobrança e do pe
 | pago | pendente, falhou ou cancelado | não aguardando pagamento, ou versão mudou | `pago_a_conciliar` | cobrança `pago_a_conciliar`; **pedido não é confirmado**; aviso ao financeiro |
 | pago | já pago, reembolsado, em conciliação ou conciliado | qualquer | `pagamento_<situação>` | nada muda |
 | falhou | pendente | qualquer | `falhou` | cobrança `falhou` |
+| cancelado (só Asaas: removida no painel) | pendente | qualquer | `cancelado` | cobrança `cancelado`; pedido não muda |
 | reembolsado | pago | confirmada | `reembolsado` | cobrança `reembolsado`; pedido vira `cancelada` e a vaga volta |
 | reembolsado | pago | outra | `reembolsado` | só a cobrança muda |
 | reembolsado | pago_a_conciliar ou conciliado | qualquer | `reembolsado` | fecha a pendência ou a conciliação; pedido não muda |
@@ -118,6 +151,8 @@ Toda resposta de erro tem `{ "error": "mensagem", "code": "CODIGO" }`.
 | `SEM_GATEWAY` | 409 | nenhum gateway configurado (checkout desativado) |
 | `PAGAMENTO_NAO_CONCILIAVEL` | 409 | conciliar cobrança que não está em `pago_a_conciliar` (já conciliada ou reembolsada, por exemplo) |
 | `GATEWAY_FALHOU` | 502 | o gateway não respondeu. A tentativa fica `falhou` e pode ser repetida |
+| `GATEWAY_RECUSOU` | 422 | o Asaas recusou a cobrança (a mensagem dele aparece). A tentativa fica `falhou` |
+| `CPF_OBRIGATORIO` | 400 | liberar pagamento pelo Asaas em pedido sem CPF/CNPJ válido |
 | `PERIODO_OBRIGATORIO` | 400 | pedido ou alteração sem retirada e devolução |
 | `PEDIDO_FECHADO` | 400 | pedido já encerrado (confirmada, rejeitada, cancelada ou expirada) |
 | `STATUS_INVALIDO` | 400 | decisão que não vale para a situação atual |
@@ -132,12 +167,13 @@ Toda resposta de erro tem `{ "error": "mensagem", "code": "CODIGO" }`.
 
 | Provedor | Situação |
 |---|---|
-| `desativado` | padrão. Checkout desligado |
+| `asaas` | **padrão** (083). Liga sozinho quando a chave do Asaas está no cofre; sem ela, "aguardando P-05" e checkout desligado |
+| `desativado` | checkout desligado (escolha explícita em Ajustes) |
 | `demo` | **apenas testes**. Exige `PAYMENTS_DEMO=1` e `PAYMENT_WEBHOOK_SECRET_DEMO`. Não cobra ninguém |
-| Mercado Pago, Asaas, Pagar.me | **não implementados**. Entram como adaptadores quando a empresa contratar e enviar as credenciais |
+| Mercado Pago, Pagar.me | **não implementados** |
 
 ### Como criar um adaptador real
-Crie um objeto com `name`, `label`, `enabled()`, `createCharge({payment})` → `{providerRef, checkoutUrl}`, `verify(rawBody, headers)` e `parse(body)` → `{eventId, providerRef, status, amountCents}`. Registre-o em `ADAPTERS` (`src/lion/payments.js`) e escreva testes com os eventos de exemplo da documentação oficial do gateway antes de habilitar em produção. Credenciais vão em variáveis de ambiente, nunca no código nem nos logs.
+Crie um objeto com `name`, `label`, `enabled(companyId)`, `createCharge({payment, companyId, request, paymentId})` → `{providerRef, checkoutUrl, pixPayload?, environment?}`, `verify(rawBody, headers)` e `parse(body)` → `{eventId, providerRef, status, amountCents}`. Registre-o em `ADAPTERS` (`src/lion/payments.js`) e escreva testes com os eventos de exemplo da documentação oficial do gateway antes de habilitar em produção. Credenciais vão em variáveis de ambiente, nunca no código nem nos logs.
 
 ## Quem pode o quê
 

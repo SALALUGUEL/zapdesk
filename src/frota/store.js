@@ -94,6 +94,9 @@ const openUse = (vehicleId) => db.prepare('SELECT * FROM fleet_uses WHERE vehicl
 
 // ---------------------------------------------------------------- pendências
 
+let depositTable = false;
+const hasDepositTable = () => depositTable || (depositTable = !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'fleet_deposits'").get());
+
 /** Próxima revisão e o que está vencendo neste veículo. */
 export function alertsOf(v, day = today()) {
   const out = [];
@@ -124,6 +127,12 @@ export function alertsOf(v, day = today()) {
   const use = v._use === undefined ? openUse(v.id) : v._use;
   if (use?.end_date && use.end_date < day && use.start_date <= day) {
     out.push({ kind: 'devolucao', level: 'vencido', text: `Devolução atrasada ${daysBetween(use.end_date, day)} dia(s) (${use.customer_name || 'sem nome'})` });
+  }
+  // caução no cartão (085, src/frota/caucao.js): autorização perto de expirar (48 h) ou expirada com o carro fora
+  if (use?.id && hasDepositTable()) {
+    const t = Math.floor(Date.now() / 1000);
+    const d = db.prepare("SELECT status, expires_at FROM fleet_deposits WHERE use_id = ? AND method = 'cartao' AND (status = 'expirada' OR (status = 'autorizada' AND expires_at IS NOT NULL AND expires_at <= ?)) ORDER BY id DESC LIMIT 1").get(use.id, t + 48 * 3600);
+    if (d) out.push({ kind: 'caucao', level: d.status === 'expirada' || d.expires_at < t ? 'vencido' : 'proximo', text: d.status === 'expirada' || d.expires_at < t ? 'Caução no cartão expirou com o carro fora' : 'Caução no cartão expira em menos de 48 h com o carro fora' });
   }
   return { next_revision: next, alerts: out };
 }

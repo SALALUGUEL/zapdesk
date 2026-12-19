@@ -55,6 +55,14 @@
       lista.appendChild(tile);
       atalhos.push({ orig, tile, card });
     }
+    if (m.id === 'atendimento') { // e-mails não lidos (contador .rc do #btnEmail) também no cabeçalho do cartão
+      const em = document.createElement('button');
+      em.type = 'button';
+      em.className = 'mod-email hidden';
+      em.style.cssText = 'margin-left:auto;border:0;border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:600;cursor:pointer;background:#e8f0fe;color:#1a56db';
+      em.addEventListener('click', () => $('#btnEmail', rail)?.click());
+      $('header', card).appendChild(em);
+    }
     grade.appendChild(card);
     cards.push(card);
   }
@@ -118,6 +126,13 @@
       const el = $('.mi-n', a.tile);
       el.textContent = n;
       el.classList.toggle('hidden', !n);
+    }
+    const emBtn = $('#btnEmail', rail);
+    const emTag = $('.mod-email', grade);
+    if (emBtn && emTag) {
+      const n = visivel(emBtn) ? contador(emBtn) : '';
+      emTag.textContent = n ? `📧 ${n} e-mail${n === '1' ? '' : 's'} não lido${n === '1' ? '' : 's'}` : '';
+      emTag.classList.toggle('hidden', !n);
     }
     for (const c of cards) c.classList.toggle('hidden', ![...c.querySelectorAll('.mod-item')].some((t) => !t.classList.contains('hidden')));
     for (const f of filtroAtalhos) {

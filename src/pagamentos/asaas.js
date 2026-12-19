@@ -32,7 +32,7 @@ const digits = (v) => String(v ?? '').replace(/\D/g, '');
 const dateOnly = (v) => (/^\d{4}-\d{2}-\d{2}/.test(String(v || '')) ? String(v).slice(0, 10) : null);
 
 /** Uma chamada à API do Asaas. Erro → GatewayError com a mensagem do Asaas (sem a chave). */
-async function call(cfg, method, path, body) {
+export async function call(cfg, method, path, body) { // exportada: pré-autorização (src/pagamentos/preautorizacao.js)
   const base = asaas.ambientes[cfg.ambiente] || asaas.ambientes.sandbox;
   const f = cfg.fetch || globalThis.fetch;
   let res;
@@ -88,8 +88,9 @@ export const asaas = {
     });
     if (!pay?.id) throw new GatewayError('O Asaas não devolveu a cobrança criada.');
     const out = { ref: pay.id, clienteRef: customer, situacao: SITUACAO[pay.status] || 'pendente', linkUrl: pay.invoiceUrl || null, boletoUrl: pay.bankSlipUrl || null, boletoLinha: null, pixCopiaCola: null, pixImagem: null, pixExpira: null };
-    // Pix e linha digitável: se falhar, a cobrança existe e a página do Asaas (invoiceUrl) continua valendo
-    if (p.tipo === 'pix' || p.tipo === 'boleto') {
+    // Pix e linha digitável: se falhar, a cobrança existe e a página do Asaas (invoiceUrl) continua valendo.
+    // comPix: no link (o cliente escolhe Pix ou cartão na página) também tenta trazer o Pix copia e cola (reserva do site).
+    if (p.tipo === 'pix' || p.tipo === 'boleto' || (p.tipo === 'link' && p.comPix)) {
       try {
         const q = await call(cfg, 'GET', `/payments/${encodeURIComponent(pay.id)}/pixQrCode`);
         out.pixCopiaCola = q.payload || null;

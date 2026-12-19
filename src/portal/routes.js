@@ -17,6 +17,7 @@
 //  GET  /portal/api/me/requests/:protocol andamento;  POST .../reply  responder (texto + files[])
 //  GET  /portal/api/me/file/:id?p=        baixar anexo de uma solicitação própria
 //  POST /portal/api/me/password           { password, current } criar/trocar senha;  POST /me/password/remove
+//  GET  /portal/api/me/reservas           pedidos de reserva do cliente (pelo CPF/CNPJ da conta) e, se liberado, Pix/link para pagar
 //  GET  /portal/api/me/docs               arquivos da pasta no Dropbox
 //  POST /portal/api/me/docs               enviar arquivos (files[]) — nunca sobrescreve
 //  POST /portal/api/me/docs/link          { id } → link temporário para baixar
@@ -33,6 +34,7 @@ import * as acesso from './acesso.js';
 import * as dropbox from './dropbox.js';
 import * as portais from './portais.js';
 import * as fin from '../financeiro.js';
+import { minhasReservas } from '../lion/payments.js';
 import { allowedOrigins } from '../webchat.js';
 import { companyOf } from '../core/tenancy.js';
 import { requirePerm, can } from '../core/permissions.js';
@@ -172,6 +174,8 @@ export function mountPortal(app) {
     portais: portais.profilesOf(req.account),
   })));
   r.get('/api/me/finance', logged, send((req) => fin.myFinance(store.COMPANY, req.account, accounts.supplierOf(req.account))));
+  // 083: pedidos de reserva do cliente (pelo CPF/CNPJ da conta) com o botão "Pagar" quando a equipe liberou — src/lion/payments.js
+  r.get('/api/me/reservas', logged, send((req) => minhasReservas(store.COMPANY, req.account)));
   r.get('/api/me/finance/:id/file', logged, (req, res) => {
     try {
       const f = fin.myFile(store.COMPANY, req.account, accounts.supplierOf(req.account), req.params.id);

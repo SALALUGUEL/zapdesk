@@ -52,6 +52,15 @@ O km do veículo é atualizado na saída, na devolução, ao lançar uma manuten
 - **Obrigatório?** Por empresa, o administrador marca no próprio formulário "Exigir pedido de reserva ou contrato na saída de locação". **Padrão: não obrigatório** (a operação atual não trava). Ligado, a saída de **locação** sem pedido exige **justificativa** (mínimo 10 letras), que fica gravada na saída, aparece no histórico de uso e vai para a auditoria (`frota.saida_sem_reserva`). Uso interno, carro substituto e reserva de carro não exigem.
 - Só funcionário registra saída; o Lion não.
 
+### Caução (pré-autorização no cartão ou manual)
+
+No detalhe do carro, com o carro fora, aparece **🔒 Caução**: **Cartão** (gera o link de pré-autorização do Asaas para o
+cliente; precisa de CPF/CNPJ na saída) ou **dinheiro / Pix / depósito** recebido no balcão (só registro). Depois da
+devolução, o cartão continua mostrando a caução da última locação para o financeiro **capturar** (total ou parte, com
+motivo) ou **liberar/devolver**. Capturar e liberar são decisões de pessoa com **Financeiro: editar** (o Lion nunca).
+Autorização a 48 h ou menos de expirar (ou expirada) com o carro fora vira pendência do carro. Sem a chave do Asaas, o
+cartão aparece "aguardando P-05". Detalhes: docs/PAGAMENTOS.md › "Caução no cartão".
+
 ## Importar a planilha do sistema de locação
 
 1. No sistema de locação, exporte a listagem de veículos em **Excel (.xlsx)**.

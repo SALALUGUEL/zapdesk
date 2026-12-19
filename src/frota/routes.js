@@ -7,6 +7,7 @@ import * as m from './multas.js';
 import * as vi from './vistoria.js';
 import * as rent from './rentabilidade.js';
 import * as ck from './checkout.js'; // 070: saída/devolução ligada à reserva e ao contrato
+import { caucaoRouter } from './caucao.js'; // 085: caução no cartão (pré-autorização Asaas) e manual
 import './combustivel.js'; // M12: migração 054 (tanque, abastecimentos, pedágios, logística)
 import { staffCreateRequest } from '../portal/store.js';
 import { db } from '../db.js';
@@ -83,6 +84,7 @@ export function frotaRouter({ auth, inspectionSender = null }) {
   r.get('/checkout/reserva/:id', auth, verLoc, wrap((req) => { const x = ck.reservationCheckouts(cid(req), req.params.id); return { ...x, uses: keepInScope(cid(req), scope(req), x.uses) }; }));
   r.get('/checkout/contrato/:id', auth, verLoc, wrap((req) => { const x = ck.contractCheckouts(cid(req), req.params.id); return { ...x, uses: keepInScope(cid(req), scope(req), x.uses) }; }));
   r.post('/usos/:id/devolucao', auth, editar, wrap((req) => f.endUse(cid(req), actor(req), req.params.id, req.body || {})));
+  r.use('/caucao', caucaoRouter({ auth })); // 085: permissões e escopo de unidade conferidos no próprio módulo
   r.get('/agenda', auth, ver, wrap((req) => { const a = f.agenda(cid(req), { from: req.query.from, days: req.query.days }); return { ...a, items: keepInScope(cid(req), scope(req), a.items) }; }));
   // a planilha mexe na frota inteira: restrito não importa
   r.post('/importar', auth, editar, denyRestricted(auth, 'Funcionário restrito às suas unidades não importa a planilha da frota inteira'), upload.single('file'), wrap((req) => {

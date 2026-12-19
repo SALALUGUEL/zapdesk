@@ -62,21 +62,34 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 // Script que o site carrega: botão redondo no canto + janelinha (iframe) do ZapDesk
 const LOADER = `(function () {
   if (window.__zapdeskChat) return; window.__zapdeskChat = true;
-  var me = document.currentScript; var base = new URL(me.src).origin;
+  var me = document.currentScript; if (!me || !me.src || !window.fetch) return; var base = new URL(me.src).origin;
   var side = (me.getAttribute('data-position') || 'right') === 'left' ? 'left' : 'right';
-  fetch(base + '/webchat/api/config').then(function (r) { return r.json(); }).then(function (cfg) {
-    if (!cfg.enabled) return;
+  // data-bottom: distância do botão até a base da tela, em px (para não cobrir outro botão flutuante, como o do WhatsApp)
+  var bottom = Math.min(400, Math.max(0, parseInt(me.getAttribute('data-bottom'), 10) || 20));
+  // ZapDesk fora do ar ou chat desligado em Ajustes: não mostra nada e não gera erro no site
+  fetch(base + '/webchat/api/config').then(function (r) { return r.ok ? r.json() : null; }).then(function (cfg) {
+    if (!cfg || !cfg.enabled || !document.body) return;
     var color = cfg.color || '#b8312b';
     var btn = document.createElement('button');
     btn.type = 'button'; btn.setAttribute('aria-label', cfg.title || 'Abrir chat');
     btn.innerHTML = '<svg width="28" height="28" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2z"/></svg><span style="display:none;position:absolute;top:-4px;right:-4px;background:#fbc52b;color:#3a2a00;border-radius:10px;min-width:20px;height:20px;font:bold 12px/20px system-ui,sans-serif;text-align:center"></span>';
-    btn.style.cssText = 'position:fixed;bottom:20px;' + side + ':20px;width:60px;height:60px;border-radius:50%;border:0;background:' + color + ';box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:0';
+    btn.style.cssText = 'position:fixed;bottom:' + bottom + 'px;' + side + ':20px;width:60px;height:60px;border-radius:50%;border:0;background:' + color + ';box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:0';
     var badge = btn.querySelector('span');
     var frame = document.createElement('iframe');
     frame.title = cfg.title || 'Chat'; frame.src = base + '/webchat?embed=1&page=' + encodeURIComponent(location.href.slice(0, 300));
-    frame.style.cssText = 'position:fixed;bottom:90px;' + side + ':20px;width:370px;height:560px;max-width:calc(100vw - 32px);max-height:calc(100vh - 110px);border:0;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.25);z-index:2147483000;display:none;background:#fff';
+    // computador: janelinha acima do botão; celular (até 520px): tela inteira, fechando pelo ✕ do cabeçalho
+    var cssBig = 'position:fixed;bottom:' + (bottom + 70) + 'px;' + side + ':20px;width:370px;height:560px;max-width:calc(100vw - 32px);max-height:calc(100vh - ' + (bottom + 90) + 'px);border:0;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.25);z-index:2147483000;background:#fff;display:';
+    var cssSmall = 'position:fixed;top:0;left:0;width:100%;height:100%;border:0;border-radius:0;z-index:2147483001;background:#fff;display:';
+    var small = function () { return window.matchMedia && window.matchMedia('(max-width: 520px)').matches; };
+    frame.style.cssText = cssBig + 'none';
     var open = false;
-    function toggle(v) { open = v === undefined ? !open : v; frame.style.display = open ? 'block' : 'none'; if (open) { badge.style.display = 'none'; frame.contentWindow && frame.contentWindow.postMessage({ zdw: 'open' }, base); } }
+    function toggle(v) {
+      open = v === undefined ? !open : v;
+      var sm = small();
+      frame.style.cssText = (sm ? cssSmall : cssBig) + (open ? 'block' : 'none');
+      btn.style.visibility = open && sm ? 'hidden' : 'visible';
+      if (open) { badge.style.display = 'none'; frame.contentWindow && frame.contentWindow.postMessage({ zdw: 'open' }, base); }
+    }
     btn.onclick = function () { toggle(); };
     window.addEventListener('message', function (e) {
       if (e.origin !== base || !e.data || !e.data.zdw) return;

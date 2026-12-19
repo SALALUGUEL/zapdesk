@@ -1,5 +1,5 @@
 // Contratos a vencer, renovação e aditivos (Missão M05); CNPJ emissor do contrato e
-// retirada/devolução ligadas à reserva (migração 070: ctxEscolherEmissor, ctxCheckout, ckSaidaBox).
+// retirada/devolução ligadas à reserva (migração 070: ctxEscolherEmissor, ctxCheckout, ckSaidaBox) e caução da locação (085: caucaoBox).
 // - Comercial › Contratos › "⏰ A vencer": contratos ativos terminando, com o botão "Renovar"
 //   (cria um pedido de reserva novo, que passa pela aprovação normal).
 // - No cartão "📄 Contrato" do pedido: seção "Aditivos" (documento próprio que altera o contrato
@@ -190,6 +190,11 @@
         · ${km(u.km_out)}${u.km_in != null ? ` → ${km(u.km_in)}` : ''}${u.km_rodados != null ? ` (<b>${km(u.km_rodados)}</b> rodados)` : ''}
         ${u.inspections.length ? `<br>📸 ${u.inspections.map((i) => `${esc(i.kind_label)}: ${km(i.km)}${i.fuel_label ? ` · ${esc(i.fuel_label)}` : ''} · ${i.photos} foto(s)`).join(' | ')}` : '<br><small class="muted">Sem vistoria registrada.</small>'}
       </div>`).join('') || '<p class="muted small-note">Ainda não saiu carro para este pedido. Na Frota, abra o carro › 🔑 Registrar saída e escolha este pedido.</p>'}`;
+    // caução da locação (085): só leitura aqui; registrar, capturar e liberar ficam no carro (Frota)
+    try {
+      const c = await api(`/api/frota/caucao/reserva/${d.id}`);
+      if (c.list.length) el.insertAdjacentHTML('beforeend', `<div class="small-note">🔒 Caução: ${c.list.map((k) => `${money(k.amount_cents)} · ${esc(k.method_label)} · <b>${esc(k.status_label)}</b>${k.expires_at && k.status === 'autorizada' ? ` (expira ${new Date(k.expires_at * 1000).toLocaleDateString('pt-BR', { timeZone: 'America/Cuiaba' })})` : ''}${k.alerta ? ` <span class="error">⚠️ ${esc(k.alerta)}</span>` : ''}`).join(' | ')}</div>`);
+    } catch { /* sem permissão de ver caução */ }
   }
 
   /** Campo "Pedido de reserva / contrato" no formulário de saída da Frota. */
@@ -226,6 +231,90 @@
     });
   }
 
+  // ------------------------------------------------------------- caução da locação (085, src/frota/caucao.js)
+  const CAU_ST = { aguardando: 'st-sched', autorizada: 'st-pause', recebida: 'st-pause', capturada: 'st-done', capturada_parcial: 'st-done', retida: 'st-done', retida_parcial: 'st-done', liberada: 'st-done', devolvida: 'st-done', cancelada: 'st-cancel', expirada: 'st-cancel', falhou: 'st-cancel', preparando: 'st-sched' };
+  const brTs = (ts) => (ts ? new Date(ts * 1000).toLocaleDateString('pt-BR', { timeZone: 'America/Cuiaba' }) : '—');
+  /** Cartão "🔒 Caução" no detalhe do carro: da saída aberta ou da última locação (para decidir na devolução). */
+  async function caucaoBox(v, open, slot) {
+    if (!slot) return;
+    const use = (open && open.kind !== 'reserva' && open.kind !== 'uso_interno') ? open
+      : (v.uses || []).filter((u) => u.kind === 'locacao' || u.kind === 'substituto').sort((a, b) => b.id - a.id)[0];
+    if (!use) { slot.innerHTML = ''; return; }
+    let x;
+    try { x = await api(`/api/frota/caucao/saida/${use.id}`); } catch { slot.innerHTML = ''; return; } // sem permissão de ver: não mostra
+    const cfg = x.config;
+    const fora = !x.carro_devolvido;
+    if (!fora && !x.list.length) { slot.innerHTML = ''; return; }
+    const reload = async () => caucaoBox(v, open, slot);
+    const linha = (d) => {
+      const acoes = [];
+      if (d.method === 'cartao' && d.link_url && d.status === 'aguardando') acoes.push(`<button type="button" class="link" data-cau-copy="${esc(d.link_url)}">📋 Copiar link para o cliente</button>`);
+      if (d.method === 'cartao' && ['aguardando', 'autorizada'].includes(d.status) && cfg.pode_gerar) acoes.push(`<button type="button" class="link" data-cau-upd="${d.id}">🔄 Atualizar</button>`);
+      if (cfg.pode_decidir && ['autorizada', 'recebida'].includes(d.status)) acoes.push(`<button type="button" class="btn" data-cau-cap="${d.id}">💳 ${d.method === 'cartao' ? 'Capturar' : 'Reter'} (total ou parte)</button>`);
+      if (cfg.pode_decidir && ['aguardando', 'autorizada', 'recebida'].includes(d.status)) acoes.push(`<button type="button" class="btn" data-cau-lib="${d.id}">✅ ${d.method === 'cartao' ? (d.status === 'aguardando' ? 'Cancelar link' : 'Liberar caução') : 'Devolver ao cliente'}</button>`);
+      return `<div class="ct-item small-note">
+        <b>${money(d.amount_cents)}</b> · ${esc(d.method_label)} <span class="bc-st ${CAU_ST[d.status] || ''}">${esc(d.status_label)}</span>
+        ${d.environment === 'sandbox' ? ' <small class="error">SANDBOX (testes)</small>' : ''}
+        ${d.expires_at && ['autorizada', 'expirada'].includes(d.status) ? `<br>Expiração prevista: <b>${brTs(d.expires_at)}</b>` : ''}
+        ${d.captured_cents != null ? `<br>${d.method === 'cartao' ? 'Capturado' : 'Retido'}: <b>${money(d.captured_cents)}</b>${d.reason_kind_label ? ` · ${esc(d.reason_kind_label)}` : ''}${d.reason ? `: ${esc(d.reason)}` : ''}` : ''}
+        ${d.alerta ? `<br><b class="error">⚠️ ${esc(d.alerta)}</b>` : ''}
+        ${d.note ? `<br><span class="${/ATENÇÃO|recus/i.test(d.note) ? 'error' : 'muted'}">${esc(d.note)}</span>` : ''}
+        ${acoes.length ? `<br>${acoes.join(' ')}` : ''}
+        ${d.events?.length ? `<details><summary class="muted">Histórico (${d.events.length})</summary>${d.events.map((e) => `<div>${fmtDay(e.created_at)} — ${esc(e.detail || e.kind)}</div>`).join('')}</details>` : ''}
+      </div>`;
+    };
+    const podeNova = fora && !x.aberta && cfg.pode_gerar;
+    slot.innerHTML = `<h4 class="dash-h">🔒 Caução${x.carro_devolvido ? ' (última locação)' : ''}</h4>
+      ${x.list.map(linha).join('') || '<p class="muted small-note">Nenhuma caução registrada nesta saída.</p>'}
+      ${podeNova ? `<details class="fr-box"><summary>🔒 Registrar caução</summary><form class="rep-filters fr-form" data-cau-new>
+        <label>Valor (R$) <input name="valor" inputmode="decimal" value="${(cfg.valor_padrao_cents / 100).toFixed(2).replace('.', ',')}" /></label>
+        <label>Forma <select name="forma">
+          <option value="cartao" ${cfg.cartao_disponivel ? '' : 'disabled'}>Cartão — pré-autorização (link para o cliente)${cfg.cartao_disponivel ? '' : ' — aguardando P-05'}</option>
+          <option value="dinheiro" ${cfg.cartao_disponivel ? '' : 'selected'}>Dinheiro (recebido no balcão)</option><option value="pix">Pix (recebido)</option><option value="deposito">Depósito / transferência (recebido)</option></select></label>
+        <label>Observação <input name="observacao" placeholder="Opcional (caução manual)" /></label>
+        <button class="btn primary">Registrar</button></form>
+        <p class="muted small-note">Valor padrão: ${esc(cfg.valor_padrao_origem)}. No cartão, o valor fica só reservado (não é cobrado) por ${cfg.prazo_dias} dia(s) depois de o cliente autorizar; na devolução o financeiro captura (total ou parte, com motivo) ou libera.
+        ${cfg.aviso_cartao ? `<br><b>${esc(cfg.aviso_cartao)}</b>` : ''}</p></details>` : ''}
+      ${cfg.pode_configurar ? `<details><summary class="muted small-note">Prazo da pré-autorização: ${cfg.prazo_dias} dia(s)</summary><form class="rep-filters" data-cau-cfg>
+        <label>Dias (${cfg.prazo.min} a ${cfg.prazo.max_locadora}) <input name="prazo_dias" type="number" min="${cfg.prazo.min}" max="${cfg.prazo.max_locadora}" value="${cfg.prazo_dias}" /></label>
+        <button class="btn">Salvar</button> ${cfg.cartao_disponivel ? '<button type="button" class="btn" data-cau-asaas>Gravar este prazo no Asaas</button>' : ''}</form>
+        <p class="muted small-note">Padrão do Asaas: 3 dias. Até ${cfg.prazo.max_comum} dias para qualquer conta; até ${cfg.prazo.max_locadora} só com a conta enquadrada como locadora (MCC 7512) — peça ao Asaas.</p></details>` : ''}`;
+    const run = async (fn, okMsg) => { try { await fn(); if (okMsg) toast(okMsg); await reload(); } catch (err) { fail(err); await reload(); } };
+    slot.querySelector('[data-cau-new]')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = e.target.elements;
+      const body = { valor: fd.valor.value };
+      if (fd.forma.value === 'cartao') return run(() => api(`/api/frota/caucao/saida/${use.id}/cartao`, { method: 'POST', body }), 'Link de pré-autorização gerado: copie e envie ao cliente');
+      return run(() => api(`/api/frota/caucao/saida/${use.id}/manual`, { method: 'POST', body: { ...body, forma: fd.forma.value, observacao: fd.observacao.value } }), 'Caução registrada');
+    });
+    slot.querySelectorAll('[data-cau-copy]').forEach((b) => b.onclick = async () => {
+      try { await navigator.clipboard.writeText(b.dataset.cauCopy); toast('Link copiado: envie ao cliente pelo WhatsApp'); } catch { prompt('Copie o link e envie ao cliente:', b.dataset.cauCopy); }
+    });
+    slot.querySelectorAll('[data-cau-upd]').forEach((b) => b.onclick = () => run(async () => { const r = await api(`/api/frota/caucao/${b.dataset.cauUpd}/atualizar`, { method: 'POST' }); toast(`Asaas: ${r.consulta.status_asaas || '—'}`); }));
+    slot.querySelectorAll('[data-cau-cap]').forEach((b) => b.onclick = () => {
+      const d = x.list.find((y) => y.id === Number(b.dataset.cauCap));
+      const valor = prompt(`Quanto ${d.method === 'cartao' ? 'capturar' : 'reter'}? (até ${money(d.amount_cents)}; vazio = total)`, '');
+      if (valor === null) return;
+      const tipos = Object.entries(cfg.motivos);
+      const pick = prompt(`Motivo:\n${tipos.map(([, l], i) => `${i + 1} — ${l}`).join('\n')}\n\nDigite o número:`, '1');
+      if (pick === null) return;
+      const t = tipos[Number(pick) - 1];
+      if (!t) { alert('Opção inválida'); return; }
+      const motivo = prompt('Descreva o motivo (ex.: risco na porta, orçamento nº 123):', '');
+      if (motivo === null) return;
+      if (!confirm(`Confirmar ${d.method === 'cartao' ? 'captura no cartão' : 'retenção'} de ${valor ? `R$ ${valor}` : money(d.amount_cents)} (${t[1]})?`)) return;
+      run(() => api(`/api/frota/caucao/${d.id}/capturar`, { method: 'POST', body: { valor, motivo_tipo: t[0], motivo } }), 'Caução capturada');
+    });
+    slot.querySelectorAll('[data-cau-lib]').forEach((b) => b.onclick = () => {
+      const motivo = prompt('Observação da liberação (opcional):', 'Devolvido sem pendências');
+      if (motivo === null) return;
+      run(() => api(`/api/frota/caucao/${b.dataset.cauLib}/liberar`, { method: 'POST', body: { motivo } }), 'Caução liberada');
+    });
+    slot.querySelector('[data-cau-cfg]')?.addEventListener('submit', (e) => { e.preventDefault(); run(() => api('/api/frota/caucao/config', { method: 'PUT', body: { prazo_dias: Number(e.target.elements.prazo_dias.value) } }), 'Prazo salvo'); });
+    slot.querySelector('[data-cau-asaas]')?.addEventListener('click', () => run(() => api('/api/frota/caucao/config/aplicar-asaas', { method: 'POST' }), 'Prazo gravado no Asaas'));
+  }
+
+  window.caucaoBox = caucaoBox;
   window.ctxRenderVencer = renderVencer;
   window.ctxAditivos = renderAditivos;
   window.ctxEscolherEmissor = escolherEmissor;

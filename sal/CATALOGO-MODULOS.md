@@ -47,13 +47,13 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Atendimento | WhatsApp multiatendente com filas, setores e protocolos | ✅ | src/chats.js, src/bot.js |
 | Atendimento | IA: sugerir/resumir resposta | ✅ | src/ai.js |
 | Atendimento | Fiscalização da qualidade e relatórios | ✅ | src/supervisor.js, src/reports.js |
-| Atendimento | Chat do site | 🟡 | existe (src/webchat.js); não está embutido no site |
+| Atendimento | Chat do site | ✅ | widget do ZapDesk nas 7 páginas do site (data-bottom, tela cheia no celular, falha silenciosa); docs/CHAT-DO-SITE.md; entra no ar com o modo "arquivos" do site e a opção ligada em Ajustes › Chat do site |
 | Atendimento | WhatsApp API oficial | ⛔ | estrutura "Canal oficial" existe; falta conta/credencial Meta |
 | Comercial | Cotação pela tabela de preços | ✅ | src/lion/pricing.js |
 | Comercial | Pedido de reserva com aprovação humana | ✅ | src/lion/reservations.js |
 | Comercial | Lion cotando no WhatsApp | ✅ | src/lion/agent.js (desligado por padrão) |
 | Comercial | Disponibilidade por categoria | ✅ | migração 013 |
-| Comercial | Reserva online pelo site com pagamento | 🟡 | site abre WhatsApp; pagamento depende de gateway |
+| Comercial | Reserva online pelo site com pagamento | 🟡 | provedor Asaas no checkout (migração 083), botão Pagar na Minha conta para pedido aprovado, webhook idempotente; test/reserva-pagamento.test.js; falta a chave do Asaas (P-05). O pedido continua entrando pelo WhatsApp (sem rota pública de criação, por segurança) |
 | Comercial | Check-out/check-in de locação ligados à reserva | ✅ | saída da frota liga pedido/contrato (src/frota/checkout.js, migração 070), situação aguardando/em andamento/concluída com km e vistorias na reserva e no contrato, obrigatoriedade por empresa com justificativa (padrão desligado); test/checkout-reserva.test.js; Playwright |
 | Contratos | Emissão com texto congelado e hash | ✅ | src/contracts/store.js |
 | Contratos | Aceite eletrônico por link e upload do contrato assinado em papel | ✅ | test/contracts.test.js |
@@ -147,6 +147,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Faturamento | Emissão eletrônica de NFS-e a partir da fatura | ⛔ | depende do certificado digital e da prefeitura (P-11); não é simulada, só se registra a nota emitida fora |
 | Faturamento | Envio da fatura ao cliente (WhatsApp/e-mail) | ✅ | src/faturamento.js sendInvoice: link próprio da página para imprimir (90 dias, hash, revogável), WhatsApp do sistema (avisos) e SMTP; sem configuração recusa e não registra; histórico da fatura e audit; test/faturamento-estorno-envio.test.js; docs/FATURAMENTO.md |
 | Faturamento | Boleto/Pix na fatura com baixa automática | 🟡 | bloco 💳 Cobrança na fatura e na página pública; baixa só com valor exato, divergência vai para conciliação; falta conta/chave do Asaas (P-05) |
+| Contratos/Frota | Caução no cartão (pré-autorização) na saída do carro, captura total/parcial com motivo ou liberação por pessoa | 🟡 | src/frota/caucao.js e src/pagamentos/preautorizacao.js (migração 085), alerta de expiração, caução manual; test/caucao.test.js; falta a chave do Asaas (P-05) e o MCC 7512 para 25 dias |
 | Faturamento | Estorno de baixa (desfazer fatura paga) | ✅ | src/faturamento.js reverseBaixa (migração 063_faturamento_estorno_envio): motivo obrigatório, recibo "estornado" mantém o número, fatura volta a receber, cobrança reaberta, baixa com conta recebe estorno pelo Caixa (reverseMovement), divergência na Contabilidade; test/faturamento-estorno-envio.test.js; docs/FATURAMENTO.md |
 | Contabilidade | Plano de contas e lançamentos contábeis | ✅ | src/contabilidade.js (migração 052): plano hierárquico (tipo, natureza, analítica/sintética, ativa, código do contador; nada se apaga), plano sugerido para locadora só por clique (não automático), importar/exportar CSV; partidas dobradas com débitos = créditos conferido, rascunho → lançado, estorno sem apagar; test/contabilidade.test.js; Playwright |
 | Contabilidade | Geração assistida de lançamentos a partir do Financeiro, caixa e faturamento | ✅ | de-para configurável (categoria, conta bancária, origem da cobrança, regras gerais); generate() cria só RASCUNHOS, idempotente (source_key única), pendências e divergências; lançamento humano um a um ou em lote; test/contabilidade.test.js |
@@ -277,7 +278,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Central de integrações | Credenciais das integrações antigas (chave do Claude, senha do SMTP, canal oficial) no mesmo cofre | ⬜ | continuam nas telas e no armazenamento de sempre (já cifradas, exceto a chave do Claude, guardada nos ajustes); a central só mostra se estão configuradas e onde |
 | Central de integrações | Botão "testar conexão agora" por integração | ⬜ | de propósito, a central não faz chamadas externas; cada tela de origem continua com o seu teste |
 | SAL DOCS | Documentos criptografados com aprovação e Dropbox | ✅ | LION DOCS + pastas do Dropbox |
-| SAL CONNECT | Hub de mensagens (WhatsApp, site, e-mail) | 🟡 | WhatsApp e chat do site; e-mail só para enviar |
+| SAL CONNECT | Hub de mensagens (WhatsApp, site, e-mail) | ✅ | WhatsApp, chat do site e e-mail (caixas pessoais e compartilhadas, migração 084), e-mails na ficha do CRM e na linha do tempo 360; test/email-compartilhada.test.js |
 | SAL CLIENT | Portal do cliente (pedidos, documentos, financeiro) | ✅ | site Minha conta |
 | SAL FLEET CLIENT | Portal da empresa cliente de frota (veículos, condutores, multas, faturas) | ✅ | src/portal/portais.js (migração 058), aba 🚚 Minha frota no site; test/portais.test.js (isolamento entre clientes, faturas/pedágios ocultos fora); Playwright |
 | SAL FLEET CLIENT | Contratos e renovações, agenda de entregas/retiradas/manutenções e relatório de uso CSV | ✅ | src/portal/portais.js; test/portais.test.js (CSV e agenda só do próprio cliente); Playwright |

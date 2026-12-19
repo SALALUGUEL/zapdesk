@@ -1,19 +1,25 @@
 import crypto from 'node:crypto';
 import { db } from '../db.js';
+import { migration, hasColumn } from '../core/migrate.js';
 import { companySetting, audit } from '../core/tenancy.js';
 import { requirePerm, userPermissions } from '../core/permissions.js';
 import { getRequest, assertCheckoutAllowed, checkRoom, sweepExpired, ReservationError } from './reservations.js';
 import { brl } from './pricing.js';
+import { estado as gatewayEstado, cobrancaReserva, setReservaHandler } from '../pagamentos/index.js';
+import { GatewayError } from '../pagamentos/erros.js';
 
 // ---------------------------------------------------------------------------
 // LION CHECKOUT — arquitetura de adaptadores de pagamento.
 //
-// Nenhum gateway real vem ligado. Provedores:
-//  - "desativado" (padrão): não gera cobrança.
+// Provedores:
+//  - "asaas" (083, padrão quando a empresa não escolheu outro): usa o gateway de src/pagamentos (mesma chave
+//    no cofre da Central de integrações, mesmo ambiente sandbox/produção e MESMO webhook
+//    /webhooks/pagamentos/asaas/:empresa). Sem a chave do Asaas fica desligado ("pagamento online aguardando
+//    P-05") e nada muda para o cliente. Cobrança tipo link (Pix ou cartão na página do Asaas) + Pix copia e cola.
+//  - "desativado": não gera cobrança.
 //  - "demo": SOMENTE para desenvolvimento/testes (PAYMENTS_DEMO=1). Não cobra
 //    ninguém; serve para testar o fluxo de ponta a ponta.
-// Mercado Pago, Asaas e Pagar.me entram aqui como novos adaptadores quando a
-// empresa contratar e informar as credenciais (ver docs/APROVACAO-E-PAGAMENTOS.md).
+// Ver docs/APROVACAO-E-PAGAMENTOS.md e docs/PAGAMENTOS.md (seção Reservas).
 //
 // Regras:
 //  - Cobrança só para pedido APROVADO por um funcionário (assertCheckoutAllowed)
@@ -27,6 +33,12 @@ import { brl } from './pricing.js';
 //  - Estorno de pedido confirmado cancela o pedido e libera a vaga.
 //  - Nada de dados de cartão neste sistema (o gateway cuida disso).
 // ---------------------------------------------------------------------------
+
+// 083: dados públicos da cobrança do gateway no pedido (Pix copia e cola para a Minha conta, ambiente sandbox/produção)
+migration('083_reserva_pagamento_online', (d) => {
+  for (const [c, t] of [['pix_payload', 'TEXT'], ['environment', 'TEXT'], ['note', 'TEXT']]) if (!hasColumn('payments', c)) d.exec(`ALTER TABLE payments ADD COLUMN ${c} ${t}`);
+  d.exec('CREATE INDEX IF NOT EXISTS idx_payments_ref_empresa ON payments(company_id, provider, provider_ref)');
+});
 
 const now = () => Math.floor(Date.now() / 1000);
 /** Prefixo da referência provisória enquanto o gateway ainda não respondeu. */
@@ -67,21 +79,51 @@ const demoAdapter = {
   },
 };
 
-export const ADAPTERS = { demo: demoAdapter };
+/** Data AAAA-MM-DD no horário de Cuiabá (UTC-4). */
+const diaCuiaba = (ts) => new Date((ts - 4 * 3600) * 1000).toISOString().slice(0, 10);
+
+/**
+ * Asaas (083): a cobrança sai pelo gateway de src/pagamentos. Não tem verify/parse aqui: o webhook do Asaas é o
+ * de src/pagamentos (token do cofre), que entrega o evento a confirmarPeloGateway() abaixo.
+ */
+const asaasAdapter = {
+  name: 'asaas',
+  label: 'Asaas (Pix ou cartão pelo link)',
+  enabled: (companyId) => !!companyId && gatewayEstado(companyId).pronto,
+  async createCharge({ companyId, request: r, paymentId }) {
+    const doc = String(r.customer_doc || '').replace(/\D/g, '');
+    if (doc.length !== 11 && doc.length !== 14) throw new ReservationError('CPF_OBRIGATORIO', 'Para cobrar pelo Asaas, informe o CPF ou CNPJ do cliente no pedido (Alterar dados do cliente).', 400);
+    const c = await cobrancaReserva(companyId, {
+      valorCents: r.approved_total_cents, vencimento: diaCuiaba(r.approval_expires_at || now()),
+      descricao: `Reserva ${r.code} — ${r.customer_name}`, referencia: `sal:${companyId}:reserva:${r.id}:pagamento:${paymentId}`,
+      cliente: { nome: r.customer_name, doc, email: r.customer_email, telefone: r.customer_phone },
+    });
+    return { providerRef: c.ref, checkoutUrl: c.linkUrl, pixPayload: c.pixCopiaCola, environment: c.ambiente };
+  },
+};
+
+export const ADAPTERS = { demo: demoAdapter, asaas: asaasAdapter };
 
 /** Nome vindo de fora (configuração ou URL): só vale se for um adaptador de verdade (nada de 'constructor' etc.). */
 const adapterNamed = (name) => (Object.hasOwn(ADAPTERS, name) ? ADAPTERS[name] : null);
 
+/** Provedor escolhido pela empresa; sem escolha, o Asaas (que só liga com a chave no cofre). */
+const configuredName = (companyId) => String(companySetting(companyId, 'payment_provider', 'asaas') ?? 'asaas');
 export function providerFor(companyId) {
-  const a = adapterNamed(companySetting(companyId, 'payment_provider', 'desativado'));
-  return a && a.enabled() ? a : null;
+  const a = adapterNamed(configuredName(companyId));
+  return a && a.enabled(companyId) ? a : null;
 }
+export const AVISO_P05 = 'Pagamento online aguardando P-05: falta a chave de API do Asaas na Central de integrações (docs/PAGAMENTOS.md). Até lá, o pagamento segue como hoje (combinado com a equipe).';
 export function paymentStatus(companyId) {
-  const name = companySetting(companyId, 'payment_provider', 'desativado');
+  const name = configuredName(companyId);
   const a = providerFor(companyId);
+  const asaasPronto = asaasAdapter.enabled(companyId);
   return {
-    provider: a ? a.name : 'desativado', label: a ? a.label : 'Nenhum gateway configurado — checkout desativado', configured: name, demo: !!a && a.name === 'demo',
-    available: Object.values(ADAPTERS).filter((x) => x.enabled()).map((x) => ({ name: x.name, label: x.label })),
+    provider: a ? a.name : 'desativado', label: a ? a.label : name === 'asaas' && !asaasPronto ? 'Pagamento online aguardando P-05' : 'Nenhum gateway configurado — checkout desativado',
+    configured: name, demo: !!a && a.name === 'demo',
+    aviso: a ? (a.name === 'asaas' && gatewayEstado(companyId).ambiente === 'sandbox' ? 'Asaas em ambiente de TESTES (sandbox): as cobranças não valem de verdade.' : null)
+      : !asaasPronto ? AVISO_P05 : null,
+    available: Object.values(ADAPTERS).filter((x) => x.enabled(companyId)).map((x) => ({ name: x.name, label: x.label })),
   };
 }
 
@@ -107,14 +149,17 @@ export async function createCheckout(companyId, actor, requestId) {
   // 2) Cria a cobrança no gateway
   let charge;
   try {
-    charge = await adapter.createCharge({ payment: { amount: r.approved_total_cents, code: r.code, customer: r.customer_name } });
+    charge = await adapter.createCharge({ payment: { amount: r.approved_total_cents, code: r.code, customer: r.customer_name }, companyId, request: r, paymentId: pid });
   } catch (err) {
-    db.prepare("UPDATE payments SET status = 'falhou' WHERE id = ?").run(pid);
+    db.prepare("UPDATE payments SET status = 'falhou', note = ? WHERE id = ?").run(String(err?.message || err).slice(0, 300), pid);
+    if (err instanceof ReservationError) throw err; // ex.: falta CPF/CNPJ no pedido
+    if (err instanceof GatewayError && err.status < 500) throw new ReservationError('GATEWAY_RECUSOU', String(err.message).slice(0, 300), 422);
     console.error('Checkout: gateway não respondeu:', err.message);
     throw new ReservationError('GATEWAY_FALHOU', 'O gateway de pagamento não respondeu. Tente liberar o pagamento de novo.', 502);
   }
   // 3) Guarda a referência mesmo se o pedido tiver mudado: se o cliente pagar, a equipe concilia
-  db.prepare('UPDATE payments SET provider_ref = ?, checkout_url = ? WHERE id = ?').run(charge.providerRef, charge.checkoutUrl, pid);
+  db.prepare('UPDATE payments SET provider_ref = ?, checkout_url = ?, pix_payload = ?, environment = ? WHERE id = ?')
+    .run(charge.providerRef, charge.checkoutUrl || null, charge.pixPayload || null, charge.environment || null, pid);
   const atual = getRequest(companyId, r.id);
   if (!OPEN_APPROVAL.includes(atual.status) || atual.approved_version !== r.approved_version) {
     db.prepare("UPDATE payments SET status = 'cancelado' WHERE id = ?").run(pid);
@@ -137,7 +182,8 @@ const OPEN_APPROVAL = ['aprovada', 'aguardando_pagamento'];
  */
 export function handleWebhook(providerName, rawBody, headers, body) {
   const adapter = adapterNamed(providerName);
-  if (!adapter || !adapter.enabled()) return { status: 404, body: { error: 'provedor desconhecido' } };
+  // O Asaas não usa esta rota: o webhook dele é /webhooks/pagamentos/asaas/:empresa (src/pagamentos)
+  if (!adapter || typeof adapter.verify !== 'function' || !adapter.enabled()) return { status: 404, body: { error: 'provedor desconhecido' } };
   if (!adapter.verify(rawBody, headers)) return { status: 401, body: { error: 'assinatura inválida' } };
   const ev = adapter.parse(body || {});
   if (!ev.eventId || !ev.providerRef) return { status: 400, body: { error: 'evento incompleto' } };
@@ -150,49 +196,81 @@ export function handleWebhook(providerName, rawBody, headers, body) {
   const p = db.prepare('SELECT * FROM payments WHERE provider = ? AND provider_ref = ?').get(adapter.name, ev.providerRef);
   if (!p) { record(null, 'pagamento_desconhecido'); return { status: 200, body: { ok: false, result: 'pagamento_desconhecido' } }; }
   let result = 'ignorado';
-  let aviso = null;
   db.transaction(() => {
-    const r = db.prepare('SELECT * FROM reservation_requests WHERE id = ?').get(p.request_id);
-    if (ev.status === 'pago') {
-      if (p.status !== 'pendente' && p.status !== 'cancelado' && p.status !== 'falhou') {
-        result = `pagamento_${p.status}`; // já pago, já reembolsado ou já em conciliação
-      } else if (p.status === 'pendente' && ev.amountCents !== p.amount_cents) {
-        result = 'valor_divergente';
-        aviso = { title: 'Pagamento com valor diferente', body: `${r.code}: chegou ${brl(ev.amountCents)}, mas a cobrança era de ${brl(p.amount_cents)}. Confira com o financeiro.` };
-      } else if (p.status === 'pendente' && r.status === 'aguardando_pagamento' && r.approved_version === p.version) {
-        db.prepare("UPDATE payments SET status = 'pago', paid_at = ? WHERE id = ?").run(now(), p.id);
-        db.prepare("UPDATE reservation_requests SET status = 'confirmada', updated_at = ? WHERE id = ?").run(now(), r.id);
-        db.prepare(`INSERT INTO reservation_events (request_id, company_id, actor_type, actor_name, action, from_status, to_status, version, at)
-          VALUES (?, ?, 'gateway', ?, 'pagamento_confirmado', 'aguardando_pagamento', 'confirmada', ?, ?)`).run(r.id, r.company_id, adapter.name, p.version, now());
-        result = 'confirmado';
-      } else {
-        // Dinheiro chegou, mas o pedido não está mais aguardando pagamento: a equipe concilia (ver resolverConciliacao)
-        db.prepare("UPDATE payments SET status = 'pago_a_conciliar', paid_at = ? WHERE id = ?").run(now(), p.id);
-        db.prepare(`INSERT INTO reservation_events (request_id, company_id, actor_type, actor_name, action, from_status, to_status, version, justification, at)
-          VALUES (?, ?, 'gateway', ?, 'pagamento_a_conciliar', ?, ?, ?, ?, ?)`).run(r.id, r.company_id, adapter.name, r.status, r.status, r.version, `Valor ${brl(ev.amountCents)} chegou sem pedido ativo`, now());
-        result = 'pago_a_conciliar';
-        aviso = { title: 'Pagamento sem pedido ativo', body: `${r.code}: chegou ${brl(ev.amountCents)} para um pedido que não está aguardando pagamento (${r.status}). Confira com o financeiro.` };
-      }
-    } else if (ev.status === 'falhou' && p.status === 'pendente') {
-      db.prepare("UPDATE payments SET status = 'falhou' WHERE id = ?").run(p.id);
-      result = 'falhou';
-    } else if (ev.status === 'reembolsado' && (p.status === 'pago' || p.status === 'pago_a_conciliar' || p.status === 'conciliado')) {
-      db.prepare("UPDATE payments SET status = 'reembolsado' WHERE id = ?").run(p.id);
-      // Só o pagamento que confirmou a reserva a cancela (e libera a vaga).
-      // Devolver dinheiro que estava em conciliação só fecha essa pendência.
-      if (p.status === 'pago' && r.status === 'confirmada') {
-        db.prepare("UPDATE reservation_requests SET status = 'cancelada', updated_at = ? WHERE id = ?").run(now(), r.id);
-        db.prepare(`INSERT INTO reservation_events (request_id, company_id, actor_type, actor_name, action, from_status, to_status, version, justification, at)
-          VALUES (?, ?, 'gateway', ?, 'reembolsado', 'confirmada', 'cancelada', ?, 'Estorno recebido do gateway', ?)`).run(r.id, r.company_id, adapter.name, p.version, now());
-      }
-      result = 'reembolsado';
-    }
+    result = applyPaymentEvent(adapter.name, p, ev);
     record(p.id, result);
-    audit(p.company_id, { type: 'gateway', id: adapter.name }, `pagamento.webhook_${result}`, 'payment', p.id, { event: ev.eventId });
-    if (aviso) setImmediate(() => alertFinance(p.company_id, aviso.title, aviso.body));
   })();
   return { status: 200, body: { ok: ['confirmado', 'falhou', 'reembolsado', 'pago_a_conciliar', 'valor_divergente'].includes(result), result } };
 }
+
+/**
+ * Núcleo comum (demo e Asaas): aplica um evento do gateway a UMA cobrança de pedido. Chamar dentro de transação.
+ * ev = { eventId, status: 'pago'|'falhou'|'cancelado'|'reembolsado', amountCents }. Devolve o resultado (texto).
+ * Confirma só se: valor confere, a versão paga é a aprovada e o pedido está aguardando pagamento.
+ */
+function applyPaymentEvent(providerName, p, ev) {
+  let result = 'ignorado';
+  let aviso = null;
+  const r = db.prepare('SELECT * FROM reservation_requests WHERE id = ? AND company_id = ?').get(p.request_id, p.company_id);
+  if (!r) return 'pedido_desconhecido';
+  if (ev.status === 'pago') {
+    if (p.status !== 'pendente' && p.status !== 'cancelado' && p.status !== 'falhou') {
+      result = `pagamento_${p.status}`; // já pago, já reembolsado ou já em conciliação
+    } else if (p.status === 'pendente' && ev.amountCents !== p.amount_cents) {
+      result = 'valor_divergente';
+      aviso = { title: 'Pagamento com valor diferente', body: `${r.code}: chegou ${brl(ev.amountCents)}, mas a cobrança era de ${brl(p.amount_cents)}. Confira com o financeiro.` };
+    } else if (p.status === 'pendente' && r.status === 'aguardando_pagamento' && r.approved_version === p.version) {
+      db.prepare("UPDATE payments SET status = 'pago', paid_at = ? WHERE id = ?").run(now(), p.id);
+      db.prepare("UPDATE reservation_requests SET status = 'confirmada', updated_at = ? WHERE id = ?").run(now(), r.id);
+      db.prepare(`INSERT INTO reservation_events (request_id, company_id, actor_type, actor_name, action, from_status, to_status, version, at)
+        VALUES (?, ?, 'gateway', ?, 'pagamento_confirmado', 'aguardando_pagamento', 'confirmada', ?, ?)`).run(r.id, r.company_id, providerName, p.version, now());
+      result = 'confirmado';
+    } else {
+      // Dinheiro chegou, mas o pedido não está mais aguardando pagamento: a equipe concilia (ver resolverConciliacao)
+      db.prepare("UPDATE payments SET status = 'pago_a_conciliar', paid_at = ? WHERE id = ?").run(now(), p.id);
+      db.prepare(`INSERT INTO reservation_events (request_id, company_id, actor_type, actor_name, action, from_status, to_status, version, justification, at)
+        VALUES (?, ?, 'gateway', ?, 'pagamento_a_conciliar', ?, ?, ?, ?, ?)`).run(r.id, r.company_id, providerName, r.status, r.status, r.version, `Valor ${brl(ev.amountCents)} chegou sem pedido ativo`, now());
+      result = 'pago_a_conciliar';
+      aviso = { title: 'Pagamento sem pedido ativo', body: `${r.code}: chegou ${brl(ev.amountCents)} para um pedido que não está aguardando pagamento (${r.status}). Confira com o financeiro.` };
+    }
+  } else if (ev.status === 'falhou' && p.status === 'pendente') {
+    db.prepare("UPDATE payments SET status = 'falhou' WHERE id = ?").run(p.id);
+    result = 'falhou';
+  } else if (ev.status === 'cancelado' && p.status === 'pendente') {
+    // cobrança removida no painel do gateway: o pedido continua aprovado e a equipe pode liberar outro link
+    db.prepare("UPDATE payments SET status = 'cancelado', note = 'Removida no painel do gateway' WHERE id = ?").run(p.id);
+    result = 'cancelado';
+  } else if (ev.status === 'reembolsado' && (p.status === 'pago' || p.status === 'pago_a_conciliar' || p.status === 'conciliado')) {
+    db.prepare("UPDATE payments SET status = 'reembolsado' WHERE id = ?").run(p.id);
+    // Só o pagamento que confirmou a reserva a cancela (e libera a vaga).
+    // Devolver dinheiro que estava em conciliação só fecha essa pendência.
+    if (p.status === 'pago' && r.status === 'confirmada') {
+      db.prepare("UPDATE reservation_requests SET status = 'cancelada', updated_at = ? WHERE id = ?").run(now(), r.id);
+      db.prepare(`INSERT INTO reservation_events (request_id, company_id, actor_type, actor_name, action, from_status, to_status, version, justification, at)
+        VALUES (?, ?, 'gateway', ?, 'reembolsado', 'confirmada', 'cancelada', ?, 'Estorno recebido do gateway', ?)`).run(r.id, r.company_id, providerName, p.version, now());
+    }
+    result = 'reembolsado';
+  }
+  audit(p.company_id, { type: 'gateway', id: providerName }, `pagamento.webhook_${result}`, 'payment', p.id, { event: String(ev.eventId || '').slice(0, 80) });
+  if (aviso) setImmediate(() => alertFinance(p.company_id, aviso.title, aviso.body));
+  return result;
+}
+
+/**
+ * Evento do webhook do Asaas (src/pagamentos já conferiu o token DESTA empresa e gravou o evento com índice único,
+ * então cada evento chega aqui uma vez só). Procura a cobrança de reserva SÓ dentro da empresa da URL.
+ * Devolve 'reserva_<resultado>' ou null (não é cobrança de reserva: segue o fluxo das faturas).
+ */
+export function confirmarPeloGateway(companyId, provider, ev) {
+  const p = db.prepare('SELECT * FROM payments WHERE company_id = ? AND provider = ? AND provider_ref = ?').get(companyId, provider, ev.ref);
+  if (!p) return null;
+  const status = { paga: 'pago', estornada: 'reembolsado', cancelada: 'cancelado' }[ev.acao] || null;
+  if (!status) return `reserva_${ev.acao || 'ignorado'}`; // vencida: Pix/cartão ainda podem ser pagos; nada muda
+  sweepExpired(); // validade vencida vale antes de decidir: pagamento que chega depois vai para conciliação
+  const atual = db.prepare('SELECT * FROM payments WHERE id = ?').get(p.id);
+  return `reserva_${applyPaymentEvent(provider, atual, { eventId: ev.eventoId, status, amountCents: ev.valorCents })}`;
+}
+setReservaHandler(confirmarPeloGateway);
 
 /** Cobranças que chegaram sem pedido ativo e ainda não foram conciliadas (lista da tela). */
 export function conciliacaoPendente(companyId) {
@@ -225,4 +303,34 @@ export function resolverConciliacao(companyId, actor, paymentId, justificativa) 
   })();
   audit(companyId, { type: 'user', id: actor.user.id }, 'pagamento.conciliado', 'payment', p.id, { code: r.code, amount: p.amount_cents, nota });
   return db.prepare('SELECT * FROM payments WHERE id = ?').get(p.id);
+}
+
+// ---------- Minha conta do site: os pedidos de reserva do cliente logado (GET /portal/api/me/reservas) ----------
+// O cliente entra com código pelo WhatsApp (ou senha); a lista vem pelo CPF/CNPJ da CONTA, nunca por algo enviado
+// pelo navegador. Só dados do próprio pedido: nada de notas internas, histórico da equipe ou custos.
+const STATUS_CLIENTE = {
+  solicitada: 'Recebido — em análise pela equipe', em_analise: 'Em análise pela equipe', docs_pendentes: 'Documentos pendentes — fale com a equipe',
+  correcao: 'Em ajuste com a equipe', aprovada: 'Aprovado — o pagamento será liberado pela equipe', aguardando_pagamento: 'Aguardando pagamento',
+  confirmada: 'Reserva confirmada (pagamento recebido)', rejeitada: 'Não aprovado', cancelada: 'Cancelado', expirada: 'Prazo para pagamento vencido',
+};
+export function minhasReservas(companyId, account) {
+  const doc = String(account?.doc || '').replace(/\D/g, '');
+  if (account?.audience !== 'cliente' || (doc.length !== 11 && doc.length !== 14)) return { list: [], online: false };
+  sweepExpired();
+  const rows = db.prepare(`SELECT * FROM reservation_requests WHERE company_id = ? AND customer_doc = ? AND created_at >= ? ORDER BY id DESC LIMIT 30`)
+    .all(companyId, doc, now() - 400 * 86400);
+  const list = rows.map((r) => {
+    const q = JSON.parse(r.quote_json || '{}');
+    const pend = r.status === 'aguardando_pagamento'
+      ? db.prepare("SELECT checkout_url, pix_payload, environment, amount_cents FROM payments WHERE request_id = ? AND company_id = ? AND status = 'pendente' ORDER BY id DESC LIMIT 1").get(r.id, companyId) : null;
+    const link = pend && /^https:\/\//i.test(pend.checkout_url || '') ? pend.checkout_url : null;
+    return {
+      code: r.code, status: r.status, status_label: STATUS_CLIENTE[r.status] || r.status,
+      vehicle: q.vehicle ? `${q.vehicle.category || ''}${q.vehicle.model ? ` (${q.vehicle.brand || ''} ${q.vehicle.model} ou similar)` : ''}`.trim() : null,
+      start_at: r.start_at, end_at: r.end_at, days: q.days || null,
+      total_cents: r.approved_total_cents ?? r.total_cents, approved: r.approved_total_cents != null,
+      pay: pend && (link || pend.pix_payload) ? { link, pix: pend.pix_payload || null, amount_cents: pend.amount_cents, sandbox: pend.environment === 'sandbox' } : null,
+    };
+  });
+  return { list, online: !!providerFor(companyId) };
 }

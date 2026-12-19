@@ -136,6 +136,12 @@ Ao emitir um contrato **novo**, o sistema pergunta qual empresa do grupo (CNPJ c
 
 No cartão do pedido de reserva aparece **🔑 Retirada e devolução**: a situação da locação (aguardando retirada, em andamento, concluída), as saídas ligadas ao pedido ou ao contrato, com placa, datas, km de saída e de devolução, km rodados e as vistorias. A saída é registrada na Frota (veja docs/FROTA.md › "Saída ligada à reserva"). API: `GET /api/frota/checkout/reserva/:id` e `GET /api/frota/checkout/contrato/:id`.
 
+**Caução:** o valor da regra "Caução (pré-autorização no cartão)" é o padrão da caução registrada na saída do carro
+(Frota › carro › 🔒 Caução: link de pré-autorização no cartão pelo Asaas ou caução manual). O cartão do pedido mostra a
+situação (aguardando, autorizada com a data de expiração, capturada total/parcial, liberada, expirada). Capturar e
+liberar são decisões de pessoa do financeiro. Veja docs/PAGAMENTOS.md › "Caução no cartão". API:
+`GET /api/frota/caucao/reserva/:id` e `GET /api/frota/caucao/contrato/:id`.
+
 ## Contratos a vencer e renovação (Missão M05)
 
 Fica em **Comercial › 📄 Contratos › ⏰ A vencer** (todos que veem contratos).

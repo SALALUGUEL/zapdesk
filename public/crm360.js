@@ -2,6 +2,7 @@
 // • Na ficha do cliente: seção "🔭 360º" com origem, conversas, reservas, contratos, faturas/recibos e saldo, multas,
 //   solicitações do site, tarefas, avaliações e a linha do tempo única. Cada bloco só vem da API se a pessoa tiver a
 //   permissão do módulo; os que faltam aparecem como "sem permissão".
+// • Na ficha do cliente: bloco "📧 E-mails trocados" (só da caixa da própria pessoa; abrir/responder no módulo E-mail).
 // • Aba "🎯 Segmentos" no CRM: filtros, contagem prévia, salvar, ver a lista, exportar CSV (com permissão) e usar como
 //   público de um Disparo (o disparo continua sendo criado e confirmado na tela de Disparos, pelo administrador).
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast, money, fmtDT2, fmtDocJs, fmtPhoneJs, crmPane,
@@ -31,7 +32,42 @@
     const head = $('.com-d-head', root);
     (head?.nextElementSibling?.classList.contains('com-edit-banner') ? head.nextElementSibling : head)?.after(box);
     $('#cdc360Open', box).onclick = () => load360(d.id, box);
+    emailBox(d, box);
   };
+
+  // ===================================================================== 📧 E-MAILS TROCADOS (caixa da própria pessoa)
+  // Só as mensagens das caixas que a PESSOA LOGADA lê (a dela e as compartilhadas em que está na lista). Abrir e
+  // responder levam ao módulo E-mail (public/email.js). Sem a permissão "E-mail" o bloco não aparece.
+  const emDate = (s) => (s ? new Date(s * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
+  async function emailBox(d, after) {
+    const root = $('#crmDetail');
+    if (!root || $('#cdcEmail', root) || !window.openEmail) return;
+    let meta;
+    try { meta = await api('/api/email/meta'); } catch { return; }
+    if (!meta.can_use || $('#cdcEmail', root)) return;
+    const box = document.createElement('div');
+    box.className = 'com-card';
+    box.id = 'cdcEmail';
+    after.after(box);
+    const goEmail = (fn) => { $('#crmDlg')?.close(); fn(); };
+    if (!meta.accounts.some((a) => a.active)) {
+      box.innerHTML = '<b>📧 E-mails trocados</b> <small class="muted">Você ainda não ligou a sua caixa de e-mail.</small> <a href="#" id="cdcEmailCad">Cadastrar minha caixa</a>';
+      $('#cdcEmailCad', box).onclick = (e) => { e.preventDefault(); goEmail(() => window.openEmail('emailAcc')); };
+      return;
+    }
+    box.innerHTML = '<b>📧 E-mails trocados</b> <span class="muted">carregando…</span>';
+    let r;
+    try { r = await api(`/api/email/cliente/${d.id}`); } catch (err) { box.innerHTML = `<b>📧 E-mails trocados</b> <span class="error">${esc(err.message)}</span>`; return; }
+    const to = d.email ? String(d.email).trim() : '';
+    box.innerHTML = `<div class="row wrap" style="justify-content:space-between;gap:6px"><span><b>📧 E-mails trocados</b> <small class="muted">da sua caixa${meta.accounts.some((a) => a.shared) ? ' e das compartilhadas em que você está' : ''} com este cliente</small></span>
+        ${to ? `<button type="button" class="btn small" id="cdcEmailNew">✏️ Escrever para ${esc(to)}</button>` : ''}</div>
+      <ul class="com-hist c360-tl">${r.list.map((m) => `<li><small class="muted">${emDate(m.date)}</small> ${m.direction === 'entrada' ? '📥' : '📤'} <a href="#" data-em-open="${m.id}" data-em-acc="${m.account_id}">${esc(m.subject || '(sem assunto)')}</a>
+        <small class="muted">${m.direction === 'entrada' ? `de ${esc(m.from_name || m.from_addr)}` : m.by_me ? 'enviada por você' : `enviada por ${esc(m.sent_by_name || 'outra pessoa')}`}${m.shared ? ` · 📮 ${esc(m.account_address)}` : ''}${m.seen ? '' : ' · <b>não lida</b>'}</small>
+        <button type="button" class="btn small" data-em-rep="${m.id}">↩️ Responder</button></li>`).join('') || '<li class="muted">Nenhum e-mail com este cliente na sua caixa.</li>'}</ul>`;
+    $('#cdcEmailNew', box)?.addEventListener('click', () => goEmail(() => window.openEmail('emailNew', { to, subject: '' })));
+    $$('[data-em-open]', box).forEach((a) => a.onclick = (e) => { e.preventDefault(); goEmail(() => window.openEmailThread(a.dataset.emOpen, a.dataset.emAcc)); });
+    $$('[data-em-rep]', box).forEach((b) => b.onclick = () => goEmail(() => window.emailReply(b.dataset.emRep)));
+  }
 
   async function load360(id, box) {
     box.innerHTML = '<b>🔭 Visão 360º</b> <span class="muted">carregando…</span>';
@@ -66,11 +102,12 @@
     if (r.tarefas) cards.push(card('📋 Tarefas', list(r.tarefas, (t) => `<li>${esc(t.title)} · ${esc(t.status_label)}${t.due_date ? ` · prazo ${brDate(t.due_date)}` : ''} <small class="muted">${esc(t.assignee_name || '')}</small></li>`, 'Nenhuma')));
     if (r.avaliacoes) cards.push(card('⭐ Avaliações', list(r.avaliacoes.atendimento, (a) => `<li>Nota ${a.rating} <small class="muted">${dDate(a.at)}</small></li>`, 'Nenhuma avaliação do atendimento') + (r.avaliacoes.convites_google.length ? `<small class="muted">Convite para avaliar no Google enviado ${r.avaliacoes.convites_google.length}× (último ${dDate(r.avaliacoes.convites_google[0].at)})</small>` : '')));
     parts.push(`<div class="c360-grid">${cards.join('')}</div>`);
-    parts.push(card('🕒 Linha do tempo', `<ul class="com-hist c360-tl">${r.timeline.map((e) => `<li><small class="muted">${fmtDT2(e.at)}</small> ${e.icon} ${e.ref?.chat ? `<a href="#" data-c360-chat="${esc(e.ref.chat)}">${esc(e.title)}</a>` : e.ref?.reserva ? `<a href="#" data-c360-res="${e.ref.reserva}">${esc(e.title)}</a>` : esc(e.title)}</li>`).join('') || '<li class="muted">Nada ainda</li>'}</ul>`));
+    parts.push(card('🕒 Linha do tempo', `<ul class="com-hist c360-tl">${r.timeline.map((e) => `<li><small class="muted">${fmtDT2(e.at)}</small> ${e.icon} ${e.ref?.chat ? `<a href="#" data-c360-chat="${esc(e.ref.chat)}">${esc(e.title)}</a>` : e.ref?.reserva ? `<a href="#" data-c360-res="${e.ref.reserva}">${esc(e.title)}</a>` : e.ref?.email ? `<a href="#" data-c360-email="${e.ref.email}" data-c360-conta="${e.ref.conta}">${esc(e.title)}</a>` : esc(e.title)}</li>`).join('') || '<li class="muted">Nada ainda</li>'}</ul>`));
     box.innerHTML = `<div class="row wrap" style="justify-content:space-between"><b>🔭 Visão 360º</b> <button type="button" class="btn small" id="cdc360Reload">↻ Atualizar</button></div>${parts.join('')}`;
     $('#cdc360Reload', box).onclick = () => load360(id, box);
     $$('[data-c360-chat]', box).forEach((a) => a.onclick = (e) => { e.preventDefault(); $('#crmDlg').close(); openChat(a.dataset.c360Chat); });
     $$('[data-c360-res]', box).forEach((a) => a.onclick = async (e) => { e.preventDefault(); $('#crmDlg').close(); await openCom({ pane: 'comList' }); openComDetail(a.dataset.c360Res); });
+    $$('[data-c360-email]', box).forEach((a) => a.onclick = (e) => { e.preventDefault(); $('#crmDlg').close(); window.openEmailThread?.(a.dataset.c360Email, a.dataset.c360Conta); });
     $$('[data-c360-sol]', box).forEach((a) => a.onclick = (e) => { e.preventDefault(); $('#crmDlg').close(); openPortal({ id: a.dataset.c360Sol }); });
   }
 

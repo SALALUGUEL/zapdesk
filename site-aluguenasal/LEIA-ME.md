@@ -77,6 +77,20 @@ e pasta de documentos no Dropbox, que pode ser a pasta do cliente/fornecedor em 
 para o ZapDesk, aba **📥 Solicitações**. Elas só funcionam depois que a versão do ZapDesk com o portal estiver no ar
 (merge na `main`). Detalhes: `docs/PORTAL.md`.
 
+## Chat do site
+
+Todas as páginas carregam, no fim do `body`, o chat do ZapDesk:
+
+```html
+<script src="https://atendimento.aluguenasal.com.br/webchat.js?v=20261219a" data-bottom="94" defer></script>
+```
+
+- O botão vermelho fica acima do botão verde do WhatsApp (`data-bottom="94"`). No celular o chat abre em tela inteira.
+- Liga e desliga em **Ajustes › Chat do site**, no ZapDesk. Desligado, ou com o ZapDesk fora do ar, o botão não aparece e o site segue normal.
+- Página nova: copie essa linha antes do `</body>`.
+- Mudou o script? Troque o `?v=` em todas as páginas.
+- Detalhes: `docs/CHAT-DO-SITE.md`.
+
 ## Atualizar o site no futuro
 
 Edite os arquivos (no Dropbox ou em `html/`) e rode:

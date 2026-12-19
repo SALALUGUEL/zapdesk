@@ -576,8 +576,39 @@
               ${r.team_replied ? `<em class="novidade">💬 Nova resposta da equipe</em>` : ""}</span>
             <span class="selo selo-${esc(r.status)}">${esc(r.status_label)}</span>
           </button></li>`).join("")}</ul>`
-          : `<p class="vazio">Você ainda não tem solicitações. Quando abrir uma, ela aparece aqui.</p>`}`;
+          : `<p class="vazio">Você ainda não tem solicitações. Quando abrir uma, ela aparece aqui.</p>`}
+        ${publico === "cliente" ? `<div class="minhas-reservas" data-reservas></div>` : ""}`;
       alvo.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => abrirPedido(b.dataset.p)));
+      if (publico === "cliente") minhasReservas($("[data-reservas]", alvo));
+    }
+
+    // Pedidos de reserva (pelo CPF/CNPJ da conta). Depois que a equipe aprova e libera, aparece o "Pagar" (Pix copia e cola + link).
+    async function minhasReservas(caixa) {
+      if (!caixa) return;
+      let d;
+      try { d = await chamar("/me/reservas"); } catch { caixa.remove(); return; } // servidor antigo (sem a rota): não mostra nada
+      if (!d.list || !d.list.length) { caixa.remove(); return; }
+      const brl = (c) => ((c || 0) / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+      const dia = (t) => (t ? new Date(t * 1000).toLocaleString("pt-BR", { timeZone: "America/Cuiaba", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
+      caixa.innerHTML = `
+        <h3>🚗 Minhas reservas</h3>
+        <ul class="fin-lista">${d.list.map((r) => `
+          <li class="fin-item">
+            <div class="fin-linha">
+              <span class="fin-txt"><strong>Reserva ${esc(r.code)}</strong><small>${[r.vehicle ? esc(r.vehicle) : "", r.start_at ? `retirada ${dia(r.start_at)}` : "", r.end_at ? `devolução ${dia(r.end_at)}` : ""].filter(Boolean).join(" · ")}</small></span>
+              <span class="fin-valor"><b>${brl(r.total_cents)}</b><span class="selo ${r.status === "confirmada" ? "selo-resolvida" : "selo-em_andamento"}">${esc(r.status_label)}</span></span>
+            </div>
+            ${r.pay ? `<div class="fin-acoes">
+              ${r.pay.sandbox ? `<em class="fin-alerta">Ambiente de testes: este pagamento não vale.</em>` : ""}
+              ${r.pay.link ? `<a class="btn btn-primario" href="${esc(r.pay.link)}" target="_blank" rel="noopener">Pagar (Pix ou cartão)</a>` : ""}
+              ${r.pay.pix ? `<button type="button" class="btn btn-contorno-escuro" data-pix-res="${esc(r.pay.pix)}">Copiar Pix copia e cola</button>` : ""}
+            </div>` : ""}
+          </li>`).join("")}</ul>
+        <p class="sub">A confirmação do pagamento é automática. Dúvidas sobre a reserva? Fale com a nossa equipe pelo <a href="${linkWhats("Olá! Tenho uma dúvida sobre a minha reserva.")}" target="_blank" rel="noopener">WhatsApp</a>.</p>`;
+      caixa.querySelectorAll("[data-pix-res]").forEach((b) => (b.onclick = async () => {
+        try { await navigator.clipboard.writeText(b.dataset.pixRes); b.textContent = "✓ Pix copiado"; }
+        catch { prompt("Copie o código Pix:", b.dataset.pixRes); }
+      }));
     }
 
     async function abrirPedido(protocolo) {

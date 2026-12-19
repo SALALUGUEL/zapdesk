@@ -3,7 +3,11 @@
 Cada pessoa da equipe usa a **própria** caixa de e-mail (ex.: `fulano@aluguenasal.com.br`) para **receber, ler e enviar**
 sem sair da plataforma. Todo o histórico (mensagens e anexos) fica guardado aqui.
 
-Código: `src/email.js` (migração `076_email_contas`), tela `public/email.js` (botão 📧 E-mail), testes `test/email.test.js`.
+Código: `src/email.js` (migrações `076_email_contas` e `084_email_compartilhada`), tela `public/email.js` (botão 📧 E-mail),
+testes `test/email.test.js` e `test/email-compartilhada.test.js`.
+
+Além da caixa pessoal, há a **caixa compartilhada** opcional do atendimento (ex.: `contato@aluguenasal.com.br`), os
+**e-mails trocados na ficha do cliente** do CRM e os e-mails na **linha do tempo do CRM 360** (seções abaixo).
 
 ## Quem pode usar
 
@@ -50,11 +54,53 @@ O servidor precisa ser um nome público (não aceita IP, `localhost` nem endere�
   e é copiada na pasta **Enviados** do seu servidor (IMAP APPEND), para aparecer também no webmail/celular. Se essa cópia
   falhar, a mensagem foi enviada assim mesmo e o aviso fica registrado nela.
 
+## Caixa compartilhada do atendimento (opcional)
+
+Para uma caixa que várias pessoas leem e respondem (ex.: `contato@aluguenasal.com.br`):
+
+1. O **administrador** abre **📧 E-mail › 👥 Contas da equipe › 📮 Caixas compartilhadas › ➕ Cadastrar caixa compartilhada**.
+2. Preenche o e-mail da caixa, os servidores, o usuário e a senha (igual à caixa pessoal; a sugestão Locaweb também vale).
+3. Marca **quem pode acessar** (lista de pessoas da empresa; quem não tem a permissão "E-mail" aparece avisado e só
+   consegue usar depois de ganhar a permissão).
+4. **💾 Salvar**. Para mudar a lista depois: **✏️ Editar e quem acessa**.
+
+Regras:
+
+- **Só quem está na lista** vê a caixa, as conversas, os anexos e o contador. Quem está fora — inclusive o próprio
+  administrador, se não se marcar na lista — recebe "não encontrado" (404). Saiu da lista, perde o acesso na hora.
+- O administrador **configura** (servidor, senha, testar, desligar, lista), mas só **lê** se estiver na lista.
+  Os membros leem, respondem, marcam como lida e clicam em "Atualizar", mas não mudam a configuração.
+- **Cada resposta registra quem respondeu**: no histórico (`email_messages.sent_by`; na conversa aparece
+  "respondido por Fulano" e, para quem enviou, "Você") e na **auditoria** (`email.compartilhada_enviar`, com a pessoa,
+  a conta, o número de destinatários e de anexos — sem o texto). Troca da lista vai para a auditoria
+  (`email.compartilhada_membros`, quem entrou e quem saiu).
+- A mensagem sai pelo SMTP da caixa compartilhada, com o nome de exibição dela no "De".
+- "Lida" é da caixa: quando um membro abre a conversa, ela fica lida para todos da lista.
+- As **caixas pessoais continuam privadas** como antes: ninguém mais lê.
+- Permissão: a mesma **E-mail** (`email.usar`) + estar na lista da caixa.
+
+## E-mails na ficha do cliente (CRM)
+
+- Na ficha do cliente aparece o bloco **📧 E-mails trocados**: as mensagens com o endereço do cliente **só das caixas
+  que a própria pessoa logada lê** (a pessoal dela e as compartilhadas em que está na lista). A caixa pessoal de outra
+  pessoa nunca aparece.
+- Cada mensagem tem **abrir** (abre o módulo E-mail na conversa) e **↩️ Responder** (abre o "Escrever" já preenchido com
+  destinatário, assunto "Re:" e a citação). Há também **✏️ Escrever para** o e-mail do cadastro.
+- Quem ainda não ligou a própria caixa vê o link **"Cadastrar minha caixa"**. Sem a permissão "E-mail" o bloco não aparece.
+- O vínculo com o cliente é feito pelo endereço (e-mail do cadastro ou identidade de e-mail do CRM) quando a mensagem
+  chega ou é enviada.
+- Na **linha do tempo do CRM 360** entram os e-mails recebidos e enviados (só **título e data**), com as mesmas regras;
+  clicar abre a conversa no módulo E-mail.
+- No **painel** (cartão **Atendimento**), além do número no atalho 📧 E-mail, o cabeçalho do cartão mostra
+  "📧 N e-mails não lidos" (contando as compartilhadas em que a pessoa está).
+
 ## O que fica guardado
 
 | O quê | Onde |
 |---|---|
-| Configuração da conta (servidores, usuário, assinatura, estado da sincronização, último erro) | tabela `email_accounts` |
+| Configuração da conta (servidores, usuário, assinatura, estado da sincronização, último erro; `shared` = compartilhada) | tabela `email_accounts` |
+| Quem acessa cada caixa compartilhada | `email_account_members` (migração 084) |
+| Quem enviou cada mensagem pela plataforma | `email_messages.sent_by` (migração 084) |
 | Senha | `email_accounts.password_enc`, **cifrada** (AES-256-GCM, chave dos documentos, AAD `email_conta:<id>`) |
 | Pastas sincronizadas (Caixa de entrada e Enviados) e último UID | `email_folders` |
 | Mensagens: cabeçalhos, De/Para/Cc, assunto, data, Message-ID, In-Reply-To/References, corpo texto e HTML, lida, direção, cliente do CRM | `email_messages` |
@@ -68,7 +114,7 @@ O servidor precisa ser um nome público (não aceita IP, `localhost` nem endere�
 
 ## Privacidade
 
-- Cada pessoa **só vê as próprias contas e mensagens**. Outra pessoa, outra empresa do grupo ou o próprio administrador
+- Cada pessoa **só vê as próprias contas e mensagens** (e as das caixas compartilhadas em que está na lista). Outra pessoa, outra empresa do grupo ou o próprio administrador
   recebem "não encontrado" ao tentar abrir a caixa, uma mensagem ou um anexo de outra pessoa (coberto por testes).
 - O administrador vê, na aba **👥 Contas da equipe**, **apenas** quais caixas existem, de quem são e o estado da
   sincronização (sem mensagens e sem senha).
@@ -89,7 +135,8 @@ O servidor precisa ser um nome público (não aceita IP, `localhost` nem endere�
 | GET | `/mensagens/:id/conversa` · POST `/mensagens/:id/lida` | ler a conversa, marcar lida/não lida |
 | GET | `/mensagens/:id/corpo[?imagens=1]` | documento HTML saneado (CSP sandbox) para o iframe |
 | GET | `/anexos/:id` | baixar anexo (attachment) |
-| GET | `/cliente/:id` | e-mails trocados com um cliente do CRM (só das minhas contas) |
+| GET | `/cliente/:id` | e-mails trocados com um cliente do CRM (só das caixas que eu leio) |
 | GET | `/equipe` | administrador: contas da equipe e estado (sem mensagens) |
-
-A ficha do cliente no CRM ainda não mostra a lista "E-mails trocados"; o vínculo está pronto na rota `/cliente/:id`.
+| GET | `/compartilhadas` | administrador: caixas compartilhadas com a lista de quem acessa + pessoas da empresa |
+| POST | `/contas` com `shared: true, members: [ids]` | administrador: cadastrar caixa compartilhada |
+| PUT | `/contas/:id/membros` (`members: [ids]`) | administrador: trocar quem acessa a caixa compartilhada |

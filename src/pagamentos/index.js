@@ -262,7 +262,11 @@ export function processarEvento(cid, provider, ev) {
     const c = ev.ref ? db.prepare('SELECT * FROM gateway_charges WHERE company_id = ? AND provider = ? AND provider_ref = ?').get(cid, provider, ev.ref) : null;
     const gw = { type: 'gateway', id: provider };
     let result = 'ignorado';
-    if (!c) {
+    const rsv = !c && ev.ref && reservaHandler ? reservaHandler(cid, provider, ev) : null; // cobrança de PEDIDO DE RESERVA (src/lion/payments.js)
+    const cau = !c && !rsv && ev.ref && caucaoHandler ? caucaoHandler(cid, provider, ev) : null; // CAUÇÃO no cartão (src/frota/caucao.js, 085)
+    if (rsv || cau) {
+      result = rsv || cau;
+    } else if (!c) {
       result = ev.acao ? 'cobranca_desconhecida' : 'ignorado'; // cobrança criada fora da SAL (ex.: no painel do Asaas)
     } else if (ev.acao === 'paga') {
       const t = now();
@@ -311,11 +315,42 @@ export function processarEvento(cid, provider, ev) {
       result = 'vencida_registrada'; // boleto/Pix pode ser pago depois do vencimento: a cobrança continua aberta
     }
     db.prepare('UPDATE gateway_events SET charge_id = ?, result = ? WHERE id = ?').run(c?.id ?? null, result, evId);
-    audit(cid, gw, `pagamentos.webhook_${result}`, 'gateway_charge', c?.id ?? null, { evento: ev.eventoId.slice(0, 60), tipo: ev.tipo });
+    if (!rsv && !cau) audit(cid, gw, `pagamentos.webhook_${result}`, 'gateway_charge', c?.id ?? null, { evento: ev.eventoId.slice(0, 60), tipo: ev.tipo }); // a reserva audita no próprio fluxo
     out = { result, duplicate: false };
   })();
   if (log) logIntegration(cid, KEY, log[0], log[1], { dedupe: 0 });
   return out;
+}
+
+// ---------- cobranças de PEDIDO DE RESERVA (Comercial; regras em src/lion/payments.js, provedor "asaas") ----------
+// Mesma chave, mesmo cofre, mesmo ambiente e mesmo webhook das faturas. A cobrança da reserva fica na tabela
+// "payments" do Comercial (não em gateway_charges); o webhook chega aqui, grava o evento em gateway_events
+// (idempotência pela empresa + id do evento) e entrega ao Comercial, que confirma o pedido no fluxo de sempre.
+let reservaHandler = null;
+/** O Comercial registra quem trata o evento de uma cobrança de reserva: (cid, provider, ev) → resultado ou null. */
+export function setReservaHandler(fn) { reservaHandler = typeof fn === 'function' ? fn : null; }
+// CAUÇÃO no cartão (pré-autorização, 085): a cobrança fica em fleet_deposits; mesma idempotência (gateway_events).
+let caucaoHandler = null;
+/** A Frota registra quem trata o evento de uma caução: (cid, provider, ev) → resultado ou null. */
+export function setCaucaoHandler(fn) { caucaoHandler = typeof fn === 'function' ? fn : null; }
+
+/**
+ * Cria no Asaas a cobrança de um pedido de reserva JÁ APROVADO (quem confere aprovação, vaga e permissão é o
+ * Comercial, antes de chamar). Tipo "link" (o cliente escolhe Pix ou cartão na página do Asaas) e, quando o Asaas
+ * devolve, o Pix copia e cola. Devolve só dados públicos da cobrança, nunca a chave.
+ */
+export async function cobrancaReserva(cid, { valorCents, vencimento, descricao, referencia, cliente }) {
+  const st = estado(cid);
+  if (!st.pronto) throw fail('SEM_CHAVE', st.aviso, 409);
+  const cfg = cfgOf(cid);
+  try {
+    const r = await GATEWAYS[PROVIDER].criarCobranca(cfg, { tipo: 'link', comPix: true, valorCents, vencimento: vencimento >= today() ? vencimento : today(), descricao, referencia, cliente });
+    logIntegration(cid, KEY, true, `Cobrança de reserva gerada (${cfg.ambiente})`, { dedupe: 0, actor: 'pessoa' });
+    return { ref: r.ref, linkUrl: r.linkUrl, pixCopiaCola: r.pixCopiaCola, ambiente: cfg.ambiente, provider: PROVIDER };
+  } catch (err) {
+    logIntegration(cid, KEY, false, `Falha ao gerar cobrança de reserva: ${String(err?.message || err).slice(0, 200)}`, { dedupe: 0, actor: 'pessoa' });
+    throw err;
+  }
 }
 
 /** Webhook do gateway: empresa na URL, token conferido com o cofre DESSA empresa. */

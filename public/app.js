@@ -3588,8 +3588,8 @@ async function openComDetail(id) {
           ${canPay ? `<button type="button" class="btn small primary" id="cdPay" ${com.cat.payments.provider === 'desativado' ? 'disabled title="Nenhum gateway configurado"' : ''}>💳 Liberar pagamento</button>` : ''}
           ${canEdit ? '<button type="button" class="btn small danger" id="cdCancel">Cancelar pedido</button>' : ''}
         </div>
-        ${canPay && com.cat.payments.provider === 'desativado' ? '<p class="muted small-note">💳 Checkout desativado: nenhum gateway de pagamento configurado.</p>' : ''}
-        ${pend ? `<p class="small-note">💳 Link de pagamento (${esc(pend.provider)}${pend.provider === 'demo' ? ' — DEMONSTRAÇÃO, não cobra' : ''}): <code>${esc(pend.checkout_url)}</code> · ${money(pend.amount_cents)}</p>` : ''}
+        ${canPay && com.cat.payments.provider === 'desativado' ? `<p class="muted small-note">💳 ${esc(com.cat.payments.aviso || 'Checkout desativado: nenhum gateway de pagamento configurado.')}</p>` : ''}
+        ${pend ? `<p class="small-note">💳 Link de pagamento (${esc(pend.provider)}${pend.provider === 'demo' ? ' — DEMONSTRAÇÃO, não cobra' : ''}${pend.environment === 'sandbox' ? ' — SANDBOX, não vale' : ''}): <code>${esc(pend.checkout_url || '')}</code> · ${money(pend.amount_cents)}${pend.pix_payload ? `<br>Pix copia e cola: <code style="word-break:break-all">${esc(pend.pix_payload)}</code>` : ''}<br><span class="muted">O cliente também vê o botão "Pagar" na Minha conta do site (entrando com o CPF/CNPJ do pedido).</span></p>` : ''}
         ${['aprovada', 'aguardando_pagamento'].includes(d.status) && canEdit ? '<p class="muted small-note">Alterar a proposta agora cancela a aprovação e exige nova aprovação.</p>' : ''}
         </div>
         ${com.perms.has('contratos.ver') ? '<div class="com-card" id="cdContract"><b>📄 Contrato</b> <span class="muted">carregando…</span></div>' : ''}
@@ -3891,7 +3891,7 @@ async function renderPrices() {
     b.innerHTML = `<fieldset class="bc-box"><legend>Propostas</legend><label class="bc-radio">Validade da proposta aprovada: <input type="number" id="cpValid" class="bc-num" min="1" max="720" value="${c.settings.proposal_validity_hours}"> horas</label>
       <p class="muted small-note">Desconto progressivo: 2% por diária a partir da 2ª, até ${c.settings.max_discount_pct}% (regra fixa do sistema).</p></fieldset>
       <fieldset class="bc-box"><legend>💳 Pagamentos</legend><p>Situação: <b>${esc(ps.label)}</b></p>
-      ${state.me.role === 'admin' ? `<label class="bc-radio">Gateway: <select id="cpGateway"><option value="desativado">Desativado</option>${(ps.available || []).map((a) => `<option value="${esc(a.name)}">${esc(a.label)}</option>`).join('')}</select></label>` : ''}
+      ${state.me.role === 'admin' ? `<label class="bc-radio">Gateway: <select id="cpGateway"><option value="desativado">Desativado</option>${(ps.available || []).map((a) => `<option value="${esc(a.name)}">${esc(a.label)}</option>`).join('')}${ps.configured === 'asaas' && !(ps.available || []).some((a) => a.name === 'asaas') ? '<option value="asaas">Asaas — pagamento online aguardando P-05</option>' : ''}</select></label>` : ''}
       <p class="muted small-note">Mercado Pago, Asaas e Pagar.me serão ligados quando a empresa contratar o serviço e informar as credenciais. O pagamento só é liberado depois da aprovação de um funcionário, e só é confirmado pelo aviso assinado do gateway (comprovante do cliente não confirma).</p></fieldset>
       ${state.me.role === 'admin' ? `<fieldset class="bc-box"><legend>🦁 Lion — cotação automática no WhatsApp</legend>
         <label class="bc-radio"><input type="checkbox" id="cpLionOn" ${c.lion.enabled ? 'checked' : ''} ${c.lion.ai ? '' : 'disabled'}> Ligar o Lion</label>
@@ -3903,7 +3903,7 @@ async function renderPrices() {
         <p class="muted small-note">Quando o cliente escolhe esse setor no menu, o Lion pergunta as datas, mostra as opções de carro com os preços da <b>sua tabela</b> e, se o cliente confirmar, cria o <b>pedido de reserva</b> — que continua aguardando a aprovação de um funcionário. O Lion nunca confirma disponibilidade, não aprova e não libera pagamento. Se o cliente digitar ATENDENTE, ou se alguém da equipe responder ou assumir a conversa, o Lion para na hora.</p>
       </fieldset>` : ''}
       <div class="bc-actions"><button type="button" class="btn primary" id="cpSaveCfg">Salvar configurações</button></div>`;
-    if ($('#cpGateway')) $('#cpGateway').value = ps.provider;
+    if ($('#cpGateway')) $('#cpGateway').value = ps.provider === 'desativado' && ps.configured === 'asaas' ? 'asaas' : ps.provider;
     if ($('#cpLionDept')) api('/api/departments').then((deps) => {
       $('#cpLionDept').insertAdjacentHTML('beforeend', deps.filter((d) => d.active).map((d) => `<option value="${d.id}">${d.position} - ${esc(d.name)}</option>`).join(''));
       const def = c.lion.department_id || deps.find((d) => /comercial/i.test(d.name))?.id || 0;
@@ -5078,6 +5078,7 @@ function renderFrotaVehicle() {
         <label>Observação <input name="notes" placeholder="Avaria, combustível, limpeza…" /></label>
         <label title="Total da locação (para a rentabilidade por carro)">Valor da locação (R$) <input name="amount" inputmode="decimal" placeholder="${open.amount_cents != null ? (open.amount_cents / 100).toFixed(2).replace('.', ',') : '0,00'}" /></label>
         <button class="btn primary">Registrar</button></form>` : ''}
+    <div data-fr-caucao></div>
     ${ed && (!open || open.kind === 'reserva') ? `<details class="fr-box"><summary>🔑 Registrar saída ou reserva</summary><form class="pt-new fr-form" data-fr-use>
         <div class="rep-filters">
           <label>Tipo <select name="kind">${opt(m.use_kinds, 'locacao')}</select></label>
@@ -5138,6 +5139,7 @@ function renderFrotaVehicle() {
   window.ptOwnerBox?.(v, $('[data-fr-owner]', $('#frDetail')), fr.meta.can_edit); // proprietário/investidor do carro (public/portais.js)
   window.clVehicleBox?.(v, $('[data-fr-comb]', $('#frDetail'))); // últimos abastecimentos e consumo (public/combustivel.js)
   window.ckSaidaBox?.(v, $('[data-fr-use]', $('#frDetail'))); // saída ligada ao pedido de reserva/contrato (public/contratos-extra.js)
+  window.caucaoBox?.(v, open, $('[data-fr-caucao]', $('#frDetail'))); // 085: caução no cartão / manual da saída (public/contratos-extra.js)
   api(`/api/frota/veiculos/${v.id}/vistorias`).then(({ list }) => {
     const box = $('[data-fr-insps]', $('#frDetail')); if (!box) return;
     box.innerHTML = list.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Quando</th><th>Tipo</th><th>Km</th><th>Combustível</th><th>Fotos</th><th>Checklist</th></tr>${list.map((i) => `

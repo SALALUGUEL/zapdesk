@@ -298,7 +298,7 @@ export const CATALOG = [
   },
   {
     // 077: gateway escolhido = Asaas (sal/GATEWAY-PAGAMENTO.md); código em src/pagamentos, passo a passo em docs/PAGAMENTOS.md
-    key: 'gateway_pagamento', name: 'Gateway de pagamento — Asaas (Pix, boleto e link com baixa automática)', category: 'pagamentos', scope: 'empresa', pending: 'P-05', where: 'Faturamento › abrir a fatura › 💳 Cobrança',
+    key: 'gateway_pagamento', name: 'Gateway de pagamento — Asaas (Pix, boleto e link com baixa automática)', category: 'pagamentos', scope: 'empresa', pending: 'P-05', where: 'Faturamento › abrir a fatura › 💳 Cobrança; Comercial › pedido de reserva aprovado › 💳 Liberar pagamento',
     fields: [{ field: 'api_key', label: 'Chave de API do Asaas' }, { field: 'webhook_secret', label: 'Token do webhook (o mesmo colado no painel do Asaas)' }],
     detect(cid) {
       const prov = companySetting(cid, 'payment_provider', 'desativado');
@@ -308,7 +308,7 @@ export const CATALOG = [
       const amb = companySetting(cid, 'pagamentos_ambiente', 'sandbox') === 'producao' ? 'PRODUÇÃO' : 'SANDBOX (testes, não cobra de verdade)';
       const last_at = scalar('SELECT MAX(received_at) FROM gateway_events WHERE company_id = ?', cid);
       if (!tem('webhook_secret')) return { situation: 'pendente', detail: `Chave do Asaas guardada; ambiente ${amb}. Falta o token do webhook: sem ele a baixa automática não acontece.`, last_at };
-      return { situation: 'ativa', detail: `Asaas ligado no ambiente ${amb}. Cobrança Pix/boleto/link pela fatura; baixa automática pelo webhook.`, last_at };
+      return { situation: 'ativa', detail: `Asaas ligado no ambiente ${amb}. Cobrança Pix/boleto/link pela fatura e Pix/cartão do pedido de reserva; baixa automática pelo webhook.`, last_at };
     },
   },
   // ---------------------------------------------------------------- futuras (M24): só catálogo, sem conexão

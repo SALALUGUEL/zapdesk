@@ -400,7 +400,7 @@ export function requestDetail(companyId, id) {
   const r = getRequest(companyId, id);
   const versions = db.prepare('SELECT version, quote_hash, total_cents, created_by_type, created_by_id, created_at FROM reservation_versions WHERE request_id = ? ORDER BY version DESC').all(r.id);
   const events = db.prepare('SELECT actor_type, actor_name, action, from_status, to_status, version, justification, at FROM reservation_events WHERE request_id = ? ORDER BY at, id').all(r.id);
-  const payments = db.prepare('SELECT id, version, provider, amount_cents, status, checkout_url, created_at, paid_at FROM payments WHERE request_id = ? ORDER BY id DESC').all(r.id);
+  const payments = db.prepare('SELECT id, version, provider, amount_cents, status, checkout_url, pix_payload, environment, note, created_at, paid_at FROM payments WHERE request_id = ? ORDER BY id DESC').all(r.id);
   const approver = r.approved_by ? db.prepare('SELECT name FROM users WHERE id = ?').get(r.approved_by)?.name : null;
   const counts = r.chat_id ? db.prepare('SELECT COUNT(*) AS n FROM messages WHERE chat_id = ?').get(r.chat_id).n : 0;
   // vagas da categoria no período, para a equipe ver antes de aprovar
