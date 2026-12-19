@@ -71,6 +71,33 @@ function getTransport() {
   return transport;
 }
 
+/**
+ * Só confere a conexão e o login no servidor SMTP (transport.verify()), SEM enviar e-mail. Usa um transporte
+ * próprio, descartável, com prazos curtos (Central de integrações › Testar conexão agora). Lança erro em português.
+ */
+export async function verifyMail(timeoutMs = 10000) {
+  if (fake) return { ok: true };
+  if (!mailConfigured()) throw Object.assign(new Error('O envio de e-mail não está configurado.'), { code: 'EMAIL_DESLIGADO' });
+  const s = mailSettings();
+  const t = nodemailer.createTransport({
+    host: s.host, port: s.port, secure: s.secure, requireTLS: !s.secure,
+    auth: s.user ? { user: s.user, pass: readPass() } : undefined,
+    connectionTimeout: timeoutMs, greetingTimeout: timeoutMs, socketTimeout: timeoutMs,
+  });
+  try {
+    await t.verify();
+    return { ok: true };
+  } catch (err) {
+    const m = String(err?.message || err);
+    throw new Error(/auth|535|534|credential|password/i.test(m) ? 'O servidor de e-mail recusou o usuário ou a senha.'
+      : /ENOTFOUND|EAI_AGAIN/i.test(m) ? 'Servidor SMTP não encontrado. Confira o endereço.'
+        : /ETIMEDOUT|ECONNREFUSED|ECONNRESET|timeout/i.test(m) ? 'Não foi possível conectar ao servidor de e-mail (porta bloqueada ou servidor fora do ar).'
+          : `Falha ao conferir o servidor de e-mail: ${m.slice(0, 160)}`);
+  } finally {
+    try { t.close(); } catch { /* nada */ }
+  }
+}
+
 /** Envia um e-mail de texto simples. Lança erro com mensagem em português se não der. */
 export async function sendMail({ to, subject, text }) {
   if (!isEmail(to)) throw new ValidationError('EMAIL_INVALIDO', 'E-mail de destino inválido');

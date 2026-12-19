@@ -77,6 +77,10 @@
       <p>${esc(d.detail || '')}</p>
       ${d.pending ? `<p><b>Pendência ${esc(d.pending)}:</b> ${esc(d.pending_label || '')} <small class="muted">(sal/PENDENCIAS.md)</small></p>` : ''}
       ${d.where ? `<p class="muted small-note">Onde se configura: ${esc(d.where)}</p>` : ''}
+      <div class="row wrap" style="gap:8px;align-items:center;margin:6px 0">
+        <button type="button" class="btn small" data-intact="testar"${d.test?.available ? '' : ` disabled title="${esc(d.test?.reason || '')}"`}>🔄 Testar conexão agora</button>
+        <span id="intTestRes">${d.test?.available ? '<small class="muted">Só leitura: nada é enviado, criado nem cobrado. 1 teste a cada 30 s.</small>' : `<small class="muted">${esc(d.test?.reason || '')}</small>`}</span>
+      </div>
       ${creds}
       ${d.key === 'gateway_pagamento' ? '<div id="intGw"></div>' : ''}
       <h4 style="margin:10px 0 4px">Observação</h4>
@@ -118,6 +122,21 @@
     };
   }
 
+  // Teste ao vivo, só leitura (src/integracoes-testar.js): mostra ✅/❌, o tempo e a mensagem
+  async function testar(b) {
+    const key = ix.open; const out = $('#intTestRes');
+    b.disabled = true; out.innerHTML = '<small class="muted">Testando… (até 10 s)</small>';
+    try {
+      const r = await api(`/api/integracoes/${encodeURIComponent(key)}/testar`, { method: 'POST', body: {} });
+      if (ix.open !== key) return;
+      out.innerHTML = `<b style="color:${r.ok ? '#2e7d32' : '#b42318'}">${r.ok ? '✅ Funcionando' : '❌ Falhou'}</b> <small class="muted">(${r.ms} ms)</small> <small>${esc(r.message)}</small>`;
+    } catch (err) {
+      out.innerHTML = `<small style="color:#b42318">${esc(err.message)}</small>`;
+    } finally {
+      setTimeout(() => { b.disabled = false; }, 30000);
+    }
+  }
+
   // ======================================================== LOGS
   async function renderLogs() {
     const f = ix.logFilter;
@@ -151,6 +170,7 @@
     const a = b.dataset.intact;
     if (a === 'atualizar') return renderList();
     if (a === 'fechar') { ix.open = null; $('#intDetail').innerHTML = ''; return; }
+    if (a === 'testar') return testar(b);
     if (a === 'revogar') {
       const f = b.closest('form');
       if (!confirm('Revogar esta credencial? O valor guardado é descartado (fica o registro de quem revogou e quando).')) return;

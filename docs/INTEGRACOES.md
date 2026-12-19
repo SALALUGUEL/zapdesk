@@ -9,13 +9,14 @@ A tela tem duas abas:
 Código:
 - `src/integracoes.js`: catálogo, detectores de status, cofre e rotas `/api/integracoes`.
 - `src/core/integracoes-log.js`: `logIntegration()`, a função leve que os módulos chamam.
+- `src/integracoes-testar.js`: o botão **🔄 Testar conexão agora** (seção 4-A).
 - `public/integracoes.js`: as telas.
 
-Migração **060_integracoes**. Testes em `test/integracoes.test.js`.
+Migração **060_integracoes**. Testes em `test/integracoes.test.js` e `test/integracoes-testar.test.js`.
 
 ## 1. Status: de onde vem
 
-A central **não faz nenhuma chamada externa** para montar a tela. Cada integração tem um detector que lê só o que o sistema já sabe. Nada é simulado.
+A central **não faz nenhuma chamada externa** para montar a tela (o único momento em que ela fala com um serviço de fora é quando a pessoa clica em **🔄 Testar conexão agora**, seção 4-A). Cada integração tem um detector que lê só o que o sistema já sabe. Nada é simulado.
 
 Situações:
 - **Ativa:** funcionando.
@@ -105,6 +106,29 @@ Pontos que já registram:
 - **Painel:** o cartão "Integrações com erro nas últimas 24 h" aparece depois do primeiro evento registrado na empresa. Ele mostra quais integrações tiveram erro e quantas estão ativas, pendentes e bloqueadas.
 - **Selo do botão 🔌:** mostra o mesmo número de integrações com erro.
 
+## 4-A. Botão "🔄 Testar conexão agora"
+
+Fica no detalhe de cada integração (clique na linha). Só o **administrador** ou quem tem **"Integrações: gerenciar"** (permissão só de pessoas: o Lion nunca testa). O resultado aparece ao lado do botão: **✅ Funcionando** ou **❌ Falhou**, o tempo em milissegundos e a mensagem.
+
+Todo teste é **somente leitura, sem efeito colateral e sem custo**: nada é enviado, criado, cobrado nem alterado.
+
+| Integração | O que o teste faz |
+|---|---|
+| WhatsApp (QR Code) | Lê o estado atual da conexão na memória do servidor. |
+| WhatsApp oficial | Lê o estado do canal (a última verificação guardada); não chama a Meta. Sem canal ligado: "aguardando P-09". |
+| Dropbox: backup e relatório de saúde | Pergunta ao Dropbox quem é a conta conectada (`users/get_current_account`), com o token já guardado. O e-mail e o nome da conta não aparecem. |
+| E-mail de saída (SMTP) | Conecta e faz login no servidor (`verify`), **sem enviar e-mail**. Sem configuração: "aguardando P-10". |
+| E-mail de cada pessoa | Só o estado da última sincronização gravado no banco. Nenhuma caixa é aberta. |
+| API do Claude | **Não chama a API** (cada chamada custa). Diz se a chave está configurada e o último resultado registrado no log, se houver. |
+| Asaas | Consulta só de leitura `GET /v3/finance/balance` ("Recuperar saldo da conta", docs.asaas.com) no ambiente escolhido. O saldo **não** aparece na tela nem no log. Sem chave: "aguardando P-05". |
+| Futuras (M24) e as que não têm conexão externa | Botão desabilitado, com o motivo escrito ao lado. |
+
+Regras:
+- Prazo de **10 segundos** por teste; passou disso, vira ❌ "tempo esgotado". Erro nunca derruba o servidor.
+- **1 teste por integração a cada 30 segundos** (por empresa). Antes disso a resposta é "Aguarde N s".
+- O resultado entra nos **Logs** (origem "teste") e na **auditoria** (`integracoes.teste_conexao`, com ok e tempo), sem senhas nem tokens.
+- As integrações da instalação (WhatsApp, Dropbox, Claude, SMTP) só são testadas na empresa 1.
+
 ## 5. API
 
 Todas as rotas exigem "Integrações: gerenciar" e usam a empresa do login:
@@ -119,9 +143,10 @@ Todas as rotas exigem "Integrações: gerenciar" e usam a empresa do login:
 | `PUT /api/integracoes/:key/observacao` | `{ notes }` |
 | `PUT /api/integracoes/:key/credenciais/:campo` | `{ value }`: grava ou rotaciona. A resposta traz só o estado |
 | `POST /api/integracoes/:key/credenciais/:campo/revogar` | Revoga |
+| `POST /api/integracoes/:key/testar` | Teste ao vivo, só leitura: `{ key, ok, ms, message, at }`. 409 se a integração não tem teste; 429 se testou há menos de 30 s |
 
 ## 6. O que ficou de fora
 
 - **Mover as credenciais antigas para o cofre.** A chave do Claude, a senha do SMTP e as credenciais do canal oficial continuam onde sempre estiveram. A senha do SMTP e as do canal oficial já ficam cifradas; a chave do Claude fica nos ajustes. A central mostra se estão configuradas e onde mudar. Migrar exige mexer nesses fluxos, por isso foi deixado para uma decisão do dono.
-- **Botão "testar conexão agora".** Ficou de fora de propósito: a central não faz chamadas externas. Cada tela de origem mantém o teste dela (backup, canal oficial).
+- **Teste das pastas da empresa no Dropbox** (`dropbox_pastas`): o botão fica desabilitado; use o teste do Dropbox do backup. As pastas são conferidas ao abrir uma pasta em Solicitações.
 - **As integrações da M24 em si** continuam bloqueadas pelas pendências P-05, P-06, P-07, P-09, P-10, P-11 e P-12.

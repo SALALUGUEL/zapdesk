@@ -14,6 +14,7 @@
 //    Gravar/rotacionar/revogar é operação humana (permissão integracoes.gerenciar, HUMAN_ONLY) e vai para o audit().
 //    Revogar não apaga a linha: limpa o valor cifrado e guarda quem/quando. O valor em claro só sai por
 //    readCredential() para módulos do servidor (ator "system"); o Lion e qualquer outro ator são recusados.
+//  TESTAR CONEXÃO AGORA: POST /:key/testar, só leitura (src/integracoes-testar.js).
 //  LOGS (integration_logs): sucesso/erro, mensagem curta e data. Qualquer módulo registra com
 //    logIntegration(companyId, chave, ok, mensagem) (src/core/integracoes-log.js, reexportado aqui).
 //  As integrações da INSTALAÇÃO (WhatsApp, Dropbox, API do Claude, e-mail…) usam ajustes globais e pertencem à
@@ -31,6 +32,7 @@ import { mailConfigured, mailSettings } from './core/mailer.js';
 import { aiEnabled } from './ai.js';
 import { NOMES as WA_CRED_NOMES } from './core/segredos.js';
 import { logIntegration } from './core/integracoes-log.js';
+import { runTest, testInfo } from './integracoes-testar.js';
 
 export { logIntegration };
 
@@ -412,6 +414,7 @@ function shape(cid, e, withPersist = true) {
     situation: d.situation, situation_label: SITUATIONS[d.situation], detail: d.detail, warning: d.warning,
     last_at: maxTs(d.last_at, lastLog?.at), last_log: lastLog ? { ok: !!lastLog.ok, message: lastLog.message, at: lastLog.at } : null,
     errors_24h: errors24, health, notes, credentials: credentialsOf(cid, e),
+    test: testInfo(cid, e), // botão "Testar conexão agora" (src/integracoes-testar.js)
   };
 }
 
@@ -523,6 +526,20 @@ export function readCredential(cid, key, field, actor) {
   return decrypt(Buffer.from(r.value_enc, 'base64'), aad(Number(cid), e.key, f.field)).toString('utf8');
 }
 
+// ========================================================================== TESTAR CONEXÃO AGORA
+/**
+ * Teste ao vivo, SOMENTE LEITURA (src/integracoes-testar.js): prazo de 10 s, 1 por integração a cada 30 s,
+ * resultado no log (origem "teste") e na auditoria, sem segredos. Só integracoes.gerenciar (HUMAN_ONLY).
+ */
+export async function testIntegration(cid, actor, key) {
+  const u = manager(actor);
+  const e = entry(key);
+  const r = await runTest(cid, e, { probe, readKey: (c, k, f) => readCredential(c, k, f, { type: 'system' }) });
+  logIntegration(cid, e.key, r.ok, `Teste de conexão (${r.ms} ms): ${r.message}`, { dedupe: 0, actor: 'teste' });
+  audit(cid, who(u), 'integracoes.teste_conexao', 'integration', e.key, { ok: r.ok, ms: r.ms });
+  return r;
+}
+
 // ========================================================================== LOGS
 function listLogsRaw(cid, q = {}) {
   const where = ['company_id = ?']; const args = [cid];
@@ -559,6 +576,7 @@ export function integracoesRouter({ auth }) {
   r.get('/resumo', auth, wrap((req) => summary(cid(req), actor(req))));
   r.get('/logs', auth, wrap((req) => ({ list: listLogs(cid(req), actor(req), qs(req)) })));
   r.get('/:key', auth, wrap((req) => integrationDetail(cid(req), actor(req), req.params.key)));
+  r.post('/:key/testar', auth, wrap((req) => testIntegration(cid(req), actor(req), req.params.key)));
   r.put('/:key/observacao', auth, wrap((req) => updateNotes(cid(req), actor(req), req.params.key, b(req))));
   r.put('/:key/credenciais/:campo', auth, wrap((req) => saveCredential(cid(req), actor(req), req.params.key, req.params.campo, b(req))));
   r.post('/:key/credenciais/:campo/revogar', auth, wrap((req) => revokeCredential(cid(req), actor(req), req.params.key, req.params.campo)));

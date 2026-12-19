@@ -276,7 +276,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Central de integrações | Permissão só humana (integracoes.gerenciar, HUMAN_ONLY; administrador por padrão), isolamento por empresa e Lion sem acesso ao cofre | ✅ | src/core/permissions.js; test/integracoes.test.js |
 | Central de integrações | Cartão no Painel: integrações com erro nas últimas 24 h | ✅ | companySummary (src/integracoes.js), src/lion/dashboard.js (integracoes); test/integracoes.test.js |
 | Central de integrações | Credenciais das integrações antigas (chave do Claude, senha do SMTP, canal oficial) no mesmo cofre | ⬜ | continuam nas telas e no armazenamento de sempre (já cifradas, exceto a chave do Claude, guardada nos ajustes); a central só mostra se estão configuradas e onde |
-| Central de integrações | Botão "testar conexão agora" por integração | ⬜ | de propósito, a central não faz chamadas externas; cada tela de origem continua com o seu teste |
+| Central de integrações | Botão "testar conexão agora" por integração | ✅ | src/integracoes-testar.js: só leitura (WhatsApp, Dropbox, SMTP verify, Asaas saldo), 10 s de prazo, 1 teste/30 s, auditado; test/integracoes-testar.test.js |
 | SAL DOCS | Documentos criptografados com aprovação e Dropbox | ✅ | LION DOCS + pastas do Dropbox |
 | SAL CONNECT | Hub de mensagens (WhatsApp, site, e-mail) | ✅ | WhatsApp, chat do site e e-mail (caixas pessoais e compartilhadas, migração 084), e-mails na ficha do CRM e na linha do tempo 360; test/email-compartilhada.test.js |
 | SAL CLIENT | Portal do cliente (pedidos, documentos, financeiro) | ✅ | site Minha conta |
