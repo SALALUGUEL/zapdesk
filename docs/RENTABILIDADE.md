@@ -7,6 +7,7 @@ Frota › aba **📈 Rentabilidade**. Aparece para administradores e para quem t
 - **Custos** = manutenções **feitas** + peças do estoque usadas no carro + pagamentos a fornecedores do Financeiro com a placa + multas marcadas "não cobrar" + **custo fixo mensal** do carro (rateado pelos dias) + **combustível** pago pela empresa + **pedágios** (M12).
   - OS de manutenção concluída (docs/MANUTENCAO.md) entra como manutenção feita, na data da conclusão. A conta a pagar que a OS gera no Financeiro (`source = manutencao`) **não** entra de novo em "fornecedores".
   - Peça do 📦 estoque (docs/COMPRAS-ESTOQUE.md) entra pela **saída do estoque** com o veículo (direto ou numa OS), pelo custo médio, menos as devoluções (campo `stock_parts_cents`, somado em manutenção). A conta a pagar da compra (`source = compras`) **não** entra.
+  - A conta a pagar da **compra do carro** (`source = frota_compra`, 122, docs/FROTA.md) **não** entra: a depreciação do TCO já é esse custo. Lançamento antigo com a placa conta até ser reclassificado no quadro do TCO.
   - Prêmio de seguro lançado pela apólice (docs/SINISTROS.md, `source = seguro`) **não** entra: o seguro já está no custo fixo mensal. Cobrança de franquia/avaria de sinistro ao cliente (com a placa) entra como receita.
   - **Combustível e pedágio** (docs/COMBUSTIVEL-LOGISTICA.md, M12): entram direto dos lançamentos da aba ⛽, que são o **único caminho** desses custos.
     - Combustível: abastecimentos ativos pagos pela empresa (`fuel_cents`). "Pago pelo cliente" e cancelados não entram.

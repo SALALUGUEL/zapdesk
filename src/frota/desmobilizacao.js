@@ -26,6 +26,7 @@ import { can, requirePerm, PermissionError } from '../core/permissions.js';
 import { scopeOf, assertVehicleInScope, visibleVehicleIds, scopeGuard } from '../core/escopo.js';
 import * as f from './store.js';
 import * as rent from './rentabilidade.js';
+import { createEntry, docOf } from '../financeiro.js'; // 122: conta a pagar da compra do carro
 
 migration('087_frota_venda', (d) => {
   for (const [col, type] of [['sale_date', 'TEXT'], ['sale_cents', 'INTEGER'], ['market_cents', 'INTEGER'], ['market_date', 'TEXT'], ['market_source', 'TEXT']]) {
@@ -455,6 +456,65 @@ export function cancelDisposal(cid, actor, id, b = {}) {
   return disposalDetail(cid, actor, d.id);
 }
 
+// =========================================================================== 122: conta a pagar da COMPRA do carro
+// Origem própria (fin_entries.source = 'frota_compra'): fica fora dos custos de operação da Rentabilidade e do TCO,
+// porque a depreciação (compra − venda/mercado) já é esse custo; na Contabilidade vai para o imobilizado pelo de-para
+// (regra fin:fornecedor:frota_compra), nunca para a despesa padrão. Lançamentos antigos com a placa ficam como estão;
+// uma pessoa com financeiro.editar pode reclassificar cada um (com motivo e auditoria).
+const OPERATING_EXCLUDED = ['manutencao', 'seguro', 'compras', 'frota_venda', 'frota_compra', 'combustivel', 'pedagio'];
+const finPerson = (actor, perms, msg) => { const u = person(actor); for (const p of perms) requirePerm(actor, p, msg); return u; };
+const purchaseEntries = (cid, v) => db.prepare("SELECT id, doc, name, description, amount_cents, due_date, status, source, source_ref FROM fin_entries WHERE company_id = ? AND source = 'frota_compra' AND (source_ref = ? OR plate = ?) ORDER BY id")
+  .all(cid, `veiculo:${v.id}`, v.plate);
+
+/** Conta(s) a pagar da compra do carro e, para quem pode editar o Financeiro, os lançamentos antigos com a placa que contam como operação. */
+export function purchasePayable(cid, actor, vehicleId) {
+  moneyViewer(actor);
+  const v = vehicleOf(cid, actor, vehicleId);
+  const canFin = can(actor, 'financeiro.editar');
+  const candidatos = canFin ? db.prepare(`SELECT id, doc, name, description, amount_cents, due_date, status, source FROM fin_entries WHERE company_id = ? AND audience = 'fornecedor' AND plate = ?
+    AND status != 'cancelado' AND source NOT IN (${OPERATING_EXCLUDED.map(() => '?').join(',')}) ORDER BY id DESC LIMIT 100`).all(cid, v.plate, ...OPERATING_EXCLUDED) : [];
+  return { vehicle_id: v.id, plate: v.plate, purchase_cents: v.purchase_cents ?? null, purchase_date: v.purchase_date ?? null, entries: purchaseEntries(cid, v).filter((e) => e.status !== 'cancelado'),
+    candidatos, can_create: canFin && can(actor, 'frota.editar'), can_reclassify: canFin };
+}
+
+/** Lança a conta a pagar da compra (fornecedor = quem vendeu o carro), confirmando o valor de compra do cadastro. Nunca paga sozinha. */
+export function createPurchasePayable(cid, actor, vehicleId, b = {}) {
+  const u = finPerson(actor, ['frota.editar', 'financeiro.editar'], 'Sem permissão: lançar a conta a pagar da compra precisa de "Frota: editar" e "Financeiro: editar"');
+  const v = vehicleOf(cid, actor, vehicleId);
+  if (!(v.purchase_cents > 0)) throw fail('SEM_VALOR', 'Informe antes o valor e a data de compra no cadastro do carro');
+  const ex = purchaseEntries(cid, v).find((e) => e.source_ref === `veiculo:${v.id}`);
+  if (ex) throw fail('JA_LANCADA', `A conta a pagar da compra deste carro já existe no Financeiro (lançamento #${ex.id}${ex.status === 'cancelado' ? ', cancelado: reabra lá' : ''})`, 409);
+  if (Number(b.confirm_cents) !== v.purchase_cents) throw fail('CONFIRMAR_VALOR', `Confirme o valor de compra (${brl(v.purchase_cents)})`);
+  const doc = docOf(b.doc);
+  if (!doc) throw fail('DOC_INVALIDO', 'Informe o CNPJ (ou CPF) de quem vendeu o carro');
+  const due = b.due_date ? isoDate(b.due_date) : null;
+  if (b.due_date && !due) throw fail('DATA_INVALIDA', 'Vencimento inválido');
+  const e = createEntry(cid, actor, {
+    audience: 'fornecedor', doc, name: txt(b.name, 160) || '', description: `Compra do carro ${v.plate}${v.model ? ` · ${[v.brand, v.model].filter(Boolean).join(' ')}` : ''}`.slice(0, 200),
+    ref: txt(b.ref, 60) || '', amount: (v.purchase_cents / 100).toFixed(2), due_date: due || '', plate: v.plate, visible: 0, source: 'frota_compra', source_ref: `veiculo:${v.id}`,
+    notes: 'Gerada pela Frota (compra do carro). Fica fora dos custos de operação da Rentabilidade/TCO: a depreciação já é esse custo. Dar baixa só depois de pagar.',
+  });
+  audit(cid, who(u), 'frota.conta_compra_lancada', 'fleet_vehicle', v.id, { fin_entry_id: e.id, valor_cents: v.purchase_cents, placa: v.plate });
+  return { ...purchasePayable(cid, actor, v.id), fin_entry_id: e.id };
+}
+
+/** Reclassifica um lançamento antigo (a pagar, com a placa) como compra do carro: sai dos custos de operação. Com motivo. */
+export function reclassifyPurchase(cid, actor, vehicleId, entryId, b = {}) {
+  const u = finPerson(actor, ['financeiro.editar'], 'Sem permissão: reclassificar lançamento precisa de "Financeiro: editar"');
+  const v = vehicleOf(cid, actor, vehicleId);
+  const e = db.prepare('SELECT * FROM fin_entries WHERE id = ? AND company_id = ?').get(Number(entryId), cid);
+  if (!e || e.plate !== v.plate || e.audience !== 'fornecedor') throw fail('NAO_ENCONTRADO', 'Lançamento a pagar com esta placa não encontrado', 404);
+  if (e.status === 'cancelado') throw fail('SITUACAO', 'Lançamento cancelado não se reclassifica');
+  if (OPERATING_EXCLUDED.includes(e.source)) throw fail('ORIGEM', e.source === 'frota_compra' ? 'Este lançamento já é da compra do carro' : 'Este lançamento já tem origem própria (não conta como operação): não se reclassifica');
+  const why = txt(b.reason, 300);
+  if (!why || why.length < 5) throw fail('MOTIVO', 'Informe o motivo (pelo menos 5 letras)');
+  const note = ` [Reclassificado como compra do carro ${v.plate} em ${f.today()}: ${why} (origem anterior: ${e.source}${e.source_ref ? ` ${e.source_ref}` : ''})]`;
+  db.prepare("UPDATE fin_entries SET source = 'frota_compra', source_ref = ?, notes = TRIM(COALESCE(notes, '') || ?), updated_at = ? WHERE id = ? AND company_id = ?")
+    .run(`reclass:${e.id}`, note.slice(0, 600), now(), e.id, cid);
+  audit(cid, who(u), 'frota.conta_compra_reclassificada', 'fin_entry', e.id, { veiculo: v.id, placa: v.plate, origem_antes: e.source, ref_antes: e.source_ref ?? null, valor_cents: e.amount_cents, motivo: why });
+  return purchasePayable(cid, actor, v.id);
+}
+
 // =========================================================================== rotas (montadas dentro de /api/frota)
 
 export function vendaRouter({ auth }) {
@@ -475,6 +535,9 @@ export function vendaRouter({ auth }) {
     return { status: DISPOSAL_STATUS, reasons: DISPOSAL_REASONS, offer_status: OFFER_STATUS, policy: getPolicy(cid(req)), can_edit: can(a, 'frota.editar'), can_sell: can(a, 'frota.vender'), can_money: ['painel.ver', 'financeiro.ver'].some((p) => can(a, p)), today: f.today() };
   }));
   r.get('/veiculos/:id/tco', auth, wrap((req) => tco(cid(req), actor(req), req.params.id)));
+  r.get('/veiculos/:id/conta-compra', auth, wrap((req) => purchasePayable(cid(req), actor(req), req.params.id))); // 122
+  r.post('/veiculos/:id/conta-compra', auth, wrap((req) => createPurchasePayable(cid(req), actor(req), req.params.id, req.body || {})));
+  r.post('/veiculos/:id/conta-compra/reclassificar/:entryId', auth, wrap((req) => reclassifyPurchase(cid(req), actor(req), req.params.id, req.params.entryId, req.body || {})));
   r.put('/veiculos/:id/valor-mercado', auth, wrap((req) => setMarketValue(cid(req), actor(req), req.params.id, req.body || {})));
   r.get('/renovacao', auth, wrap((req) => renewal(cid(req), actor(req))));
   r.put('/renovacao/politica', auth, wrap((req) => savePolicy(cid(req), actor(req), req.body || {})));

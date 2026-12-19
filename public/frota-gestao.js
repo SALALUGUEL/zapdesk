@@ -253,7 +253,25 @@
         ${t.missing.length ? `<p class="small-note">Falta: ${esc(t.missing.join(', '))}.</p>` : ''}
         ${e.best_month ? `<p class="small-note">📉 Menor custo médio de operação: mês ${e.best_month.index} de vida (${esc(e.best_month.month)}), ${brl(e.best_month.avg_operating_cents)}/mês. Últimos 3 meses: ${brl(e.recent_month_cents)}/mês × média da vida ${brl(e.lifetime_avg_month_cents)}/mês${e.past_best ? ' — <b>já está acima: passou do ponto de menor custo médio</b>' : ''}.</p><p class="muted small-note">${esc(e.note)}</p>` : '<p class="muted small-note">A análise do ponto de renovação aparece a partir de 6 meses de dados.</p>'}
         ${g.meta.can_edit ? `<details class="fr-box"><summary>✏️ Informar valor de mercado</summary><form class="pt-new fr-form" data-fg-form="market" data-vid="${v.id}"><div class="rep-filters"><label>Valor (R$) <input name="value" inputmode="decimal" required /></label><label>Fonte <input name="source" placeholder="Tabela FIPE de dez/2026, avaliação…" required /></label><label>Data <input type="date" name="date" value="${g.meta.today}" /></label></div><p><button class="btn primary">Salvar</button></p></form></details>` : ''}
-        ${g.vmeta.can_edit && !['vendido', 'inativo'].includes(v.status) ? `<p><button type="button" class="btn" data-fg-sell="${v.id}">🏷️ Iniciar venda ou baixa</button></p>` : ''}`;
+        ${g.vmeta.can_edit && !['vendido', 'inativo'].includes(v.status) ? `<p><button type="button" class="btn" data-fg-sell="${v.id}">🏷️ Iniciar venda ou baixa</button></p>` : ''}
+        <div data-fg-compra></div>`;
+      loadVehCompra(el, v);
+    } catch (err) { box.innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
+  }
+  // 122: conta a pagar da compra do carro (origem própria, fora dos custos de operação) e reclassificação dos lançamentos antigos
+  async function loadVehCompra(el, v) {
+    const box = $('[data-fg-compra]', el); if (!box) return;
+    try {
+      const c = await api(`/api/frota/veiculos/${v.id}/conta-compra`);
+      const st = (e) => (e.status === 'pago' ? '✅ paga' : e.status === 'aberto' ? 'em aberto' : esc(e.status));
+      box.innerHTML = `<h4 class="dash-h">🧾 Conta a pagar da compra</h4>
+        <p class="muted small-note">Fica fora dos custos de operação (a depreciação já é esse custo).</p>
+        ${c.entries.length ? `<ul class="fr-links">${c.entries.map((e) => `<li>#${e.id} · ${esc(e.description)} · ${brl(e.amount_cents)}${e.due_date ? ` · venc. ${brDate(e.due_date)}` : ''} · ${st(e)}</li>`).join('')}</ul>` : '<p class="muted">Nenhuma conta a pagar da compra lançada.</p>'}
+        ${c.can_create && !c.entries.some((e) => e.source_ref === `veiculo:${v.id}`) && c.purchase_cents ? `<details class="fr-box"><summary>➕ Lançar a conta a pagar da compra (${brl(c.purchase_cents)})</summary><form class="pt-new fr-form" data-fg-form="compra" data-vid="${v.id}" data-cents="${c.purchase_cents}"><div class="rep-filters">
+          <label>CNPJ/CPF de quem vendeu <input name="doc" inputmode="numeric" required /></label><label>Nome <input name="name" /></label><label>Nº da nota/contrato <input name="ref" /></label><label>Vencimento <input type="date" name="due_date" /></label></div>
+          <p class="muted small-note">O valor é o de compra do cadastro. A conta nasce em aberto: dê baixa no Financeiro só depois de pagar.</p><p><button class="btn primary">Lançar</button></p></form></details>` : ''}
+        ${c.can_reclassify && c.candidatos.length ? `<details class="fr-box"><summary>↪️ Lançamentos antigos com esta placa que contam como operação (${c.candidatos.length})</summary><p class="muted small-note">Se algum deles é a compra do carro, reclassifique (com motivo): ele sai dos custos de operação. Fica no registro de auditoria.</p>
+          <ul class="fr-links">${c.candidatos.map((e) => `<li>#${e.id} · ${esc(e.description)} · ${esc(e.name || '')} · ${brl(e.amount_cents)} · ${st(e)} <button type="button" class="link" data-fg-reclass="${e.id}" data-vid="${v.id}">é a compra do carro</button></li>`).join('')}</ul></details>` : ''}`;
     } catch (err) { box.innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
   }
   async function loadTimeline(el, id, kinds = '') {
@@ -328,6 +346,13 @@
     if (tl) return loadTimeline(el, Number(tl.dataset.fgTl));
     const tk = t.closest('[data-fg-tlk]');
     if (tk) return loadTimeline(el, Number(el.dataset.vid), tk.dataset.fgTlk);
+    const rc = t.closest('[data-fg-reclass]'); // 122
+    if (rc) {
+      const reason = prompt('Motivo da reclassificação (este lançamento é a compra do carro):');
+      if (!reason) return;
+      try { await api(`/api/frota/veiculos/${rc.dataset.vid}/conta-compra/reclassificar/${rc.dataset.fgReclass}`, { method: 'POST', body: { reason } }); toast('Reclassificado como compra do carro'); loadVehCompra(vehEl(rc), { id: Number(rc.dataset.vid) }); } catch (err) { alert(err.message); }
+      return;
+    }
     const sell = t.closest('[data-fg-sell]');
     if (sell) {
       const reason = confirm('É uma VENDA? (OK = venda; Cancelar = outra baixa: perda total, furto, devolução ou sucata)') ? 'venda' : prompt('Tipo de baixa: perda_total, furto_roubo, devolucao ou sucata', 'perda_total');
@@ -358,6 +383,7 @@
       }
       if (kind === 'doc') { await api(`/api/frota/veiculos/${f.dataset.vid}/documentos`, { method: 'POST', body: new FormData(f) }); toast('Documento lançado'); f.reset(); return reloadVeh(el); }
       if (kind === 'key') { await api(`/api/frota/veiculos/${f.dataset.vid}/chaves`, { method: 'POST', body: form(f) }); toast('Chave cadastrada'); f.reset(); return reloadVeh(el); }
+      if (kind === 'compra') { await api(`/api/frota/veiculos/${f.dataset.vid}/conta-compra`, { method: 'POST', body: { ...form(f), confirm_cents: Number(f.dataset.cents) } }); toast('Conta a pagar lançada no Financeiro'); return loadVehCompra(el, { id: Number(f.dataset.vid) }); } // 122
       if (kind === 'market') { await api(`/api/frota/veiculos/${f.dataset.vid}/valor-mercado`, { method: 'PUT', body: form(f) }); toast('Valor de mercado salvo'); return loadVehTco(el, { id: Number(f.dataset.vid), status: '' }); }
       if (kind === 'policy') { g.vmeta.policy = await api('/api/frota/renovacao/politica', { method: 'PUT', body: form(f) }); toast('Política salva'); return loadRenewal(); }
       if (kind === 'disp-new') { const d = await api('/api/frota/desmobilizacao', { method: 'POST', body: form(f) }); toast('Desmobilização iniciada'); f.reset(); loadDisposals(); g.disposal = d; return renderDisposal(); }
