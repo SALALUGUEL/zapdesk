@@ -325,14 +325,14 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | SAL Security | Alerta de login em aparelho novo (auditoria; WhatsApp opcional) | ✅ | known_devices; test/seguranca-lgpd.test.js |
 | SAL Security | Visualizador da auditoria com filtros e exportação | ✅ | /api/seguranca/auditoria; Playwright |
 | SAL Security | LGPD: pedidos do titular com protocolo, prazo, identidade e resposta | ✅ | lgpd_requests; test/seguranca-lgpd.test.js |
-| SAL Security | Troca da própria senha pedir a senha atual | ⬜ | — |
-| SAL Security | Encerrar sessão derruba o socket na hora | ⬜ | — |
-| SAL Security | LGPD: portabilidade estruturada e aviso a quem recebeu os dados | ⬜ | — |
+| SAL Security | Trocar a própria senha exige a senha atual (erro não bloqueia o login) e encerra os outros aparelhos | ✅ | checkCurrentPassword (105); test/seguranca-r2-login.test.js |
+| SAL Security | Sessão encerrada, senha trocada ou pessoa desativada derruba na hora o tempo real | ✅ | kickDeadSockets; test/seguranca-r2-login.test.js |
+| SAL Security | LGPD: portabilidade estruturada (JSON/CSV) e registro de comunicação a quem recebeu os dados (art. 18 §6º) | ✅ | lgpd_request_communications (105); test/seguranca-r2-lgpd.test.js |
 | SAL Security | Prazos regulamentares dos demais pedidos LGPD | ⛔ | ANPD |
 | SAL Security | Encarregado (DPO) e canal público do titular | ⛔ | decisão do dono/jurídico |
 | SAL Core | Perfis de permissão prontos aplicáveis | ✅ | perm_profiles (093); testes |
 | SAL Core | Matriz usuário × permissão exportável | ✅ | /api/seguranca/matriz; testes |
-| SAL Core | GET /api/users filtrar por empresa | ⬜ | — |
+| SAL Core | Usuários por empresa (lista, criação e edição isoladas) | ✅ | src/server.js /api/users (105); test/seguranca-r2-login.test.js |
 | CRM | Classificação interna do cliente com critérios configuráveis (só informativa) | ✅ | src/crm/relacionamento.js (092); test/crm-relacionamento.test.js |
 | CRM | Lista de restrição interna com aprovação humana (quem propõe não decide) | ✅ | crm_restrictions; test/crm-relacionamento.test.js |
 | CRM | Duplicados e mesclagem auditada (25 referências, cópia guardada) | ✅ | crm_merges; test/crm-relacionamento.test.js |
@@ -485,3 +485,6 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Frota | Estoque de pneus no Compras e custo de pneu na Rentabilidade/TCO | ⬜ | frente de integrações (107) |
 | Frota | Consulta automática de recall | ⛔ | sem fonte com API |
 | Frota | Sulco/pressão por telemetria (TPMS) | ⛔ | fornecedor e credencial |
+| Compliance | Retenção: categoria "Documentos da empresa (SAL DOCS)" | ✅ | RETENTION_CATEGORIES.documentos_empresa (105) |
+| SAL Core | Presença (online/ausente) separada por empresa | ⬜ | — |
+| SAL Security | Comunicação automática aos operadores e portabilidade direta a outro fornecedor | ⛔ | integração com destinatários / ANPD |

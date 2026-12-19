@@ -33,7 +33,7 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | SAL CONNECT eventos + DOCS/BI (rodada 2) | 106 | em execução: eventos de webhook nos módulos, aviso de vencimento, XLSX no e-mail |
 | SAL CONNECT + atendimento | 100 | concluída e integrada (19/12): SLA e distribuição por fila, motivos, relatório, webhooks de saída |
 | SAL PEOPLE (rodada 2) | 104 | em execução: avaliação, escalas, férias coletivas, fechamento com trava, ASO |
-| SAL SECURITY (rodada 2) | 105 | em execução: senha atual, socket derrubado, usuários por empresa, portabilidade LGPD |
+| SAL SECURITY (rodada 2) | 105 | concluída e integrada (19/12): senha atual, tempo real derrubado, usuários isolados por empresa (corrigiu 2 falhas de isolamento), portabilidade e comunicação LGPD |
 
 ## Publicações
 
