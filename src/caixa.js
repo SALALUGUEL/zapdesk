@@ -937,3 +937,4 @@ export function caixaRouter({ auth }) {
   }));
   return r;
 }
+export { parseCsv, decodeText }; // 118: reaproveitados pelo importador genérico da migração (src/migracao.js)
