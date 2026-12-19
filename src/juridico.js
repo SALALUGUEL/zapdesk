@@ -191,6 +191,24 @@ migration('063_juridico_prazos_feriados', (d) => {
   );
   CREATE INDEX IF NOT EXISTS idx_legal_holidays ON legal_holidays(company_id, date);`);
 });
+// Classificação de risco feita por PESSOA, com histórico (096): quem classificou, quando, com que estimativa e por quê.
+// A provisão contábil sugerida (CPC 25) e o relatório da diretoria ficam em src/juridico-gestao.js.
+migration('096_juridico_risco', (d) => {
+  for (const [col, type] of [['risk_by', 'INTEGER'], ['risk_at', 'INTEGER'], ['risk_note', 'TEXT']]) {
+    if (!hasColumn('legal_cases', col)) d.exec(`ALTER TABLE legal_cases ADD COLUMN ${col} ${type}`);
+  }
+  d.exec(`
+  CREATE TABLE IF NOT EXISTS legal_risk_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    case_id INTEGER NOT NULL REFERENCES legal_cases(id),
+    risk TEXT,                                  -- provavel | possivel | remoto | NULL (sem classificação)
+    risk_cents INTEGER,                         -- estimativa de perda informada pela pessoa
+    note TEXT,                                  -- fundamento da classificação
+    user_id INTEGER NOT NULL, created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_lrh_case ON legal_risk_history(company_id, case_id, id);`);
+});
 
 
 export const KINDS = {
@@ -238,6 +256,11 @@ export const TEMPLATE_FIELDS = {
   'multa.data': 'Data da infração', 'sinistro.numero': 'Número do sinistro ligado', 'sinistro.placa': 'Placa do sinistro',
   'audiencia.proxima': 'Próxima audiência agendada', 'prazo.proximo': 'Próximo prazo em aberto',
   'data.hoje': 'Data de hoje (DD/MM/AAAA)', 'data.extenso': 'Data de hoje por extenso',
+  // 096: só preenchidos na NOTIFICAÇÃO DE COBRANÇA (aba 📨 Notificações, a partir do Financeiro); no processo saem "—"
+  'notificado.nome': 'Notificação de cobrança: nome do devedor', 'notificado.documento': 'Notificação de cobrança: CPF/CNPJ do devedor',
+  'notificado.endereco': 'Notificação de cobrança: endereço do devedor (CRM)', 'debito.total': 'Notificação de cobrança: total em aberto',
+  'debito.lista': 'Notificação de cobrança: lista das contas (descrição, vencimento, valor)', 'debito.vencimento_mais_antigo': 'Notificação de cobrança: vencimento mais antigo',
+  'debito.prazo_pagamento': 'Notificação de cobrança: prazo dado para pagar',
 };
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -431,10 +454,20 @@ export function createCase(cid, actor, b = {}) {
     const keys = Object.keys(cols);
     return Number(db.prepare(`INSERT INTO legal_cases (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`).run(...Object.values(cols)).lastInsertRowid);
   })();
+  if (v.risk || v.risk_cents != null) recordRisk(cid, id, u, v.risk ?? null, v.risk_cents ?? null, b.risk_note);
   log(cid, id, u.id, `Processo cadastrado · ${KINDS[v.kind]}`);
   audit(cid, who(u), 'juridico.processo_criado', 'legal_case', id, { tipo: v.kind });
   if (Array.isArray(b.parties)) for (const p of b.parties) addParty(cid, actor, id, p);
   return caseDetail(cid, actor, id);
+}
+
+/** Grava a classificação de risco feita pela pessoa (quem, quando, estimativa e fundamento) e o histórico. */
+function recordRisk(cid, caseId, u, risk, riskCents, note) {
+  const t = now(); const n = longTxt(note, 1000);
+  db.prepare('UPDATE legal_cases SET risk_by = ?, risk_at = ?, risk_note = ? WHERE id = ?').run(u.id, t, n, caseId);
+  db.prepare('INSERT INTO legal_risk_history (company_id, case_id, risk, risk_cents, note, user_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(cid, caseId, risk || null, riskCents ?? null, n, u.id, t);
+  log(cid, caseId, u.id, `🎯 Risco classificado: ${risk ? RISKS[risk] : 'sem classificação'}${riskCents != null ? ` · estimativa ${brl(riskCents)}` : ''}${n ? ` · ${n.slice(0, 200)}` : ''}`);
+  audit(cid, who(u), 'juridico.risco_classificado', 'legal_case', caseId, { risco: risk || null, estimativa_cents: riskCents ?? null });
 }
 
 export function updateCase(cid, actor, id, b = {}) {
@@ -444,6 +477,7 @@ export function updateCase(cid, actor, id, b = {}) {
   const changed = Object.keys(v).filter((k) => cur[k] !== v[k] && !(cur[k] == null && v[k] == null));
   if (changed.length) {
     db.prepare(`UPDATE legal_cases SET ${changed.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...changed.map((k) => v[k]), now(), cur.id);
+    if (changed.includes('risk') || changed.includes('risk_cents')) recordRisk(cid, cur.id, u, 'risk' in v ? v.risk : cur.risk, 'risk_cents' in v ? v.risk_cents : cur.risk_cents, b.risk_note);
     log(cid, cur.id, u.id, `Cadastro alterado (${changed.length} campo(s))`);
     audit(cid, who(u), 'juridico.processo_alterado', 'legal_case', cur.id, { campos: changed });
   }
@@ -495,8 +529,10 @@ export function caseDetail(cid, actor, id) {
   const files = db.prepare('SELECT f.*, u.name AS user_name FROM legal_files f LEFT JOIN users u ON u.id = f.created_by WHERE f.case_id = ? ORDER BY f.archived_at IS NOT NULL, f.id DESC').all(c.id).map(fileShape);
   const generated = db.prepare('SELECT g.id, g.template_name, g.sha256, g.archived_at, g.created_at, u.name AS user_name FROM legal_generated g LEFT JOIN users u ON u.id = g.created_by WHERE g.case_id = ? ORDER BY g.id DESC').all(c.id);
   const reg = costs.filter((x) => x.status === 'registrado');
+  const risk_history = db.prepare('SELECT h.*, u.name AS user_name FROM legal_risk_history h LEFT JOIN users u ON u.id = h.user_id WHERE h.case_id = ? AND h.company_id = ? ORDER BY h.id DESC').all(c.id, cid).map((h) => ({ ...h, risk_label: h.risk ? RISKS[h.risk] : 'Sem classificação' }));
+  const riskBy = c.risk_by ? db.prepare('SELECT name FROM users WHERE id = ?').get(c.risk_by)?.name || null : null;
   return {
-    ...shape(c), parties, events, hearings, deadlines, costs, files, generated,
+    ...shape(c), parties, events, hearings, deadlines, costs, files, generated, risk_history, risk_by_name: riskBy,
     totals: { pagar_cents: reg.filter((x) => x.direction === 'pagar').reduce((s, x) => s + x.amount_cents, 0), receber_cents: reg.filter((x) => x.direction === 'receber').reduce((s, x) => s + x.amount_cents, 0) },
     can_manage: can(actor, 'juridico.gerenciar'), can_fin: can(actor, 'financeiro.editar'),
   };

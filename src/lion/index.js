@@ -38,6 +38,7 @@ import '../suprimentos.js'; // 094 (inventário com aprovação, divergências, 
 import '../rh.js'; // 050 (RH e departamento pessoal)
 import '../rh-pessoal.js'; // 089 (departamento pessoal: checklists, itens, solicitações, cargos, exportação)
 import '../juridico.js'; // 051 (jurídico)
+import '../juridico-gestao.js'; // 096 (jurídico: contratos com terceiros, notificações, carteira, alertas)
 import '../contabilidade.js'; // 052 (contabilidade)
 import '../fiscal.js'; // 053 (fiscal e tributário)
 import '../orcamento.js'; // 055 (orçamento e BI)

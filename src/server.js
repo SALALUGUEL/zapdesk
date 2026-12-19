@@ -72,6 +72,7 @@ import { suprimentosRouter } from './suprimentos.js'; // 094: inventário, diver
 import * as rh from './rh.js';
 import { rhPessoalRouter } from './rh-pessoal.js'; // 089: departamento pessoal
 import { juridicoRouter } from './juridico.js';
+import { juridicoGestaoRouter, startJuridicoAlertas } from './juridico-gestao.js';
 import { contabilRouter } from './contabilidade.js';
 import { fiscalRouter } from './fiscal.js';
 import { orcamentoRouter } from './orcamento.js';
@@ -968,6 +969,7 @@ app.use('/api/compras', suprimentosRouter({ auth })); // 094
 app.use('/api/rh', rh.rhRouter({ auth }));
 app.use('/api/rh', rhPessoalRouter({ auth })); // 089
 app.use('/api/juridico', juridicoRouter({ auth }));
+app.use('/api/juridico', juridicoGestaoRouter({ auth })); // contratos com terceiros, notificações, carteira/provisão, alertas (096)
 app.use('/api/contabil', contabilRouter({ auth }));
 app.use('/api/fiscal', fiscalRouter({ auth }));
 app.use('/api/orcamento', orcamentoRouter({ auth }));
@@ -1070,6 +1072,7 @@ avisos.setSender({
 avisos.startAvisos();
 // régua de cobrança do Financeiro (088, docs/COBRANCA.md): desligada por padrão; usa o mesmo WhatsApp dos avisos e o e-mail do sistema
 setInterval(() => runRegua({ deps: { whatsapp: avisos.getSender(), mail: { configured: reguaMailOk, send: reguaSendMail } } }).catch((err) => console.error('Régua de cobrança:', err.message)), 10 * 60 * 1000).unref();
+startJuridicoAlertas(); // resumo diário do Jurídico por e-mail/WhatsApp (desligado até alguém ativar)
 // ---------- aviso de tarefa por WhatsApp para o colaborador (RH, docs/RH.md) — desligado por padrão ----------
 rh.setWhatsappSender({
   connected: () => wa.getState().status === 'conectado',
@@ -1505,6 +1508,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/rh.js"', `src="/rh.js?v=${BUILD}"`)
   .replace('src="/rh-pessoal.js"', `src="/rh-pessoal.js?v=${BUILD}"`)
   .replace('src="/juridico.js"', `src="/juridico.js?v=${BUILD}"`)
+  .replace('src="/juridico-gestao.js"', `src="/juridico-gestao.js?v=${BUILD}"`)
   .replace('src="/contabilidade.js"', `src="/contabilidade.js?v=${BUILD}"`)
   .replace('src="/fiscal.js"', `src="/fiscal.js?v=${BUILD}"`)
   .replace('src="/orcamento.js"', `src="/orcamento.js?v=${BUILD}"`)

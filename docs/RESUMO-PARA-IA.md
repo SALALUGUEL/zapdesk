@@ -349,6 +349,11 @@ Detalhes em docs/JURIDICO.md.
 - **Custos e honorários:** acordo e condenação exigem confirmação humana; lançamento opcional no Financeiro **sempre em aberto** (`source = juridico`, exige `financeiro.editar`, nunca pago sozinho).
 - **Documentos** cifrados e **modelos** com campos `{{...}}` (mesmo motor do contrato, tudo escapado) que geram um documento congelado para imprimir. **Nada é enviado automaticamente.**
 - **Sem integração com tribunais** (PJe e outros): não há API disponível.
+- **Gestão (096, `src/juridico-gestao.js`, abas 📑 Contratos, 📨 Notificações, 📊 Carteira e provisão):**
+  - **Contratos com terceiros** (fornecedores, prestadores, locação de imóveis, software): vigência, renovação automática, aviso prévio (último dia para avisar), data-base do reajuste, responsável, anexos cifrados, histórico de renovação/aditivo/reajuste com antes e depois, alertas e tarefa opcional.
+  - **Notificação extrajudicial de cobrança** a partir das contas de clientes vencidas no Financeiro, com modelo do Jurídico: rascunho → **aprovação de uma pessoa** → envio (e-mail pelo servidor configurado ou registro manual: Correios com AR, cartório, em mãos). Confere se as contas continuam em aberto antes de aprovar e de enviar. Exige também ver o Financeiro.
+  - **Risco classificado por pessoa** com histórico (quem, quando, estimativa, fundamento); **provisão sugerida pelo CPC 25** (provável = provisionar; possível = divulgar; remoto = nada; empresa autora = não reconhecer); **relatório para a diretoria** para imprimir.
+  - **Alertas diários** por e-mail/WhatsApp para o responsável (prazos, audiências, contratos), desligados até alguém ativar; só para quem tem permissão do Jurídico.
 
 ### 4.8.4 Contabilidade (botão 📒)
 
