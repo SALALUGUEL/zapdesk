@@ -44,6 +44,8 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | Sobras operacionais (rodada 3) | 115 | em execução: temporada em prorrogação/troca, lote na tela de recebimento, etiqueta no cartão, provisões por unidade, SLA por faixa de valor |
 | SAL SECURITY (rodada 3) | 116 | em execução: credenciais antigas no cofre, auditoria de segurança das rotas 100–114 |
 | QA visual celular e computador | 117 | em execução: todas as telas e abas no celular e no computador, cores da marca, modo escuro |
+| Migração de dados M25 — importador genérico | 118 | em execução: lotes por planilha, mapeamento de colunas, simulação obrigatória, importar/desfazer lote, continuação da numeração, conferência lado a lado |
+| Comercial + Financeiro + Portais (rodada 4) | 119 | em execução: pagamento online → recebido no Financeiro, pesquisa por canal, portal do proprietário, royalties |
 
 ## Publicações
 
@@ -61,3 +63,4 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | 19/12/2026 ~00h40 | 18bdf3e | STOCK+ACCOUNTING+PRICING r2 110, multiempresa r2 111, atendimento/jurídico/RH r3 112, BI/contábil r3 113 |
 | 19/12/2026 ~00h45 | 458e677 | segurança P-47: QR do WhatsApp só para administrador |
 | 19/12/2026 00h34 | 126f22e | visual: logomarca de fundo também na lista de conversas (tela principal do celular) |
+| 19/12/2026 ~00h45 | 4299a1e | Financeiro + Pagamentos + Marketing r3 114 |
