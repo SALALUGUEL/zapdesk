@@ -1,0 +1,75 @@
+/* Frente 130 — painel principal (public/painel-exec.js). Base: .ds-* de public/css/ds.css. Só tokens; claro e escuro. */
+.pe-slot:empty { display: none; }
+.pe-painel { display: grid; gap: var(--s4); margin-bottom: var(--s5); }
+.pe-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; }
+.pe-ola { min-width: 0; }
+.pe-data { margin: 0 0 2px; font-size: 13px; color: var(--muted); }
+.pe-head .ds-h1 { color: var(--green-dark); overflow-wrap: anywhere; }
+[data-theme="dark"] .pe-head .ds-h1 { color: var(--sal-yellow); }
+.pe-ctx { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.pe-ctx .ds-badge { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pe-refresh { flex: none; }
+
+/* indicadores: botões com a aparência do .ds-kpi */
+.pe-kpis { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.pe-kpi { font: inherit; color: var(--text); text-align: left; cursor: pointer; align-content: start; transition: box-shadow .15s, transform .15s; }
+.pe-kpi:hover { box-shadow: var(--shadow); transform: translateY(-1px); }
+.pe-kpi:focus-visible, .pe-pend-item:focus-visible, .pe-atalho:focus-visible { outline: 2px solid var(--sal-red); outline-offset: 2px; }
+.pe-kpi .ds-kpi-label { overflow-wrap: anywhere; }
+.pe-kpi-sub { font-size: 12px; color: var(--muted); }
+.pe-kpi-sub:empty { display: none; }
+.pe-kpi.pe-warn { border-top-color: var(--warn); }
+.pe-kpi.pe-danger { border-top-color: var(--danger); }
+.pe-kpi.pe-danger .ds-kpi-value { color: var(--danger); }
+
+/* pendências (2/3) e atalhos (1/3) no computador */
+.pe-cols { display: grid; gap: var(--s3); grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+.pe-cols > :only-child { grid-column: 1 / -1; }
+.pe-pend, .pe-atalhos { display: grid; gap: var(--s2); padding: var(--s3) var(--s4); }
+.pe-pend-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 360px; overflow-y: auto; }
+.pe-pend-item { width: 100%; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 12px; align-items: center; gap: var(--s2); padding: 8px; min-height: 44px;
+  border: 0; border-left: 3px solid var(--line); border-radius: 6px; background: transparent; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.pe-pend-item:hover { background: var(--tint); }
+.pe-pend-item.pe-danger { border-left-color: var(--danger); }
+.pe-pend-item.pe-warn { border-left-color: var(--warn); }
+.pe-pend-item.pe-info { border-left-color: var(--info); }
+.pe-pend-ic { font-size: 18px; text-align: center; }
+.pe-pend-tx { display: grid; min-width: 0; }
+.pe-pend-tx b { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pe-pend-tx small { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pe-pend-n { display: grid; justify-items: end; gap: 2px; }
+.pe-pend-n small { color: var(--muted); font-size: 12px; }
+.pe-pend-go { color: var(--muted); font-size: 18px; }
+.pe-pend .ds-empty { padding: var(--s4); }
+
+.pe-atalhos-grid { display: grid; gap: var(--s2); grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.pe-atalho { display: flex; align-items: center; gap: var(--s2); min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r);
+  background: var(--panel); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+.pe-atalho:hover { border-color: var(--sal-red); background: var(--tint); }
+.pe-atalho > span:first-child { font-size: 18px; }
+.pe-atalho.hidden { display: none; }
+
+/* fundo translúcido igual ao dos cartões dos módulos (a tela tem papel de parede) */
+.mod-host .pe-painel .ds-card, .mod-host .pe-kpi, .mod-dlg .pe-painel .ds-card, .mod-dlg .pe-kpi { background: color-mix(in srgb, var(--panel) 88%, transparent); }
+
+@media (min-width: 1280px) {
+  .pe-kpis { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+}
+@media (max-width: 900px) {
+  .pe-cols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .pe-painel { gap: var(--s3); margin-bottom: var(--s3); }
+  .pe-head { flex-wrap: nowrap; }
+  .pe-head .ds-h1 { font-size: 20px; }
+  .btn.pe-refresh { min-height: 40px; min-width: 40px; }
+  .pe-refresh-tx { display: none; }
+  /* indicadores numa faixa que rola para o lado (a página não estoura a largura) */
+  .pe-kpis { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(140px, 44%); overflow-x: auto; scroll-snap-type: x proximity;
+    gap: var(--s2); padding-bottom: 4px; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+  .pe-kpi { scroll-snap-align: start; min-height: 64px; padding: var(--s2) var(--s3); }
+  .pe-kpi .ds-kpi-value { font-size: 19px; }
+  .pe-kpi .ds-kpi-label { font-size: 12px; }
+  .pe-pend-list { max-height: none; }
+  .pe-atalhos-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

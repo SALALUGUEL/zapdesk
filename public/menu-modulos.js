@@ -104,10 +104,11 @@
   }
 
   host.textContent = '';
+  // 130: .pe-slot (computador e diálogo do celular) recebe o painel principal — saudação, indicadores, pendências e atalhos (public/painel-exec.js)
   host.classList.add('mod-host');
   const painel = document.createElement('div');
   painel.className = 'mod-painel';
-  painel.innerHTML = '<div class="mod-topo"><h1>Módulos</h1><p class="muted">Escolha o que quer abrir. As conversas ficam na lista à esquerda.</p></div><div class="mod-grade"></div>';
+  painel.innerHTML = '<div class="pe-slot" data-pe="desk"></div><div class="mod-topo"><h1>Módulos</h1><p class="muted">Escolha o que quer abrir. As conversas ficam na lista à esquerda.</p></div><div class="mod-grade"></div>';
   host.appendChild(painel);
   const grade = $('.mod-grade', painel);
   montarGrade(grade, false);
@@ -116,7 +117,7 @@
   const modDlg = document.createElement('dialog');
   modDlg.id = 'modDlg';
   modDlg.className = 'dlg mod-dlg';
-  modDlg.innerHTML = '<header class="dlg-head"><strong>☰ Módulos</strong><button class="icon" type="button" data-close>✕</button></header><div class="mod-dlg-body"><div class="mod-grade"></div><section class="mod-card mod-opcoes"><header><span class="mod-ic">⚙️</span><div><h2>Opções</h2><small>conversas fechadas, notificações, aparência, ajustes e sair</small></div></header><div class="mod-itens"></div></section></div>';
+  modDlg.innerHTML = '<header class="dlg-head"><strong>☰ Módulos</strong><button class="icon" type="button" data-close>✕</button></header><div class="mod-dlg-body"><div class="pe-slot" data-pe="mob"></div><div class="mod-grade"></div><section class="mod-card mod-opcoes"><header><span class="mod-ic">⚙️</span><div><h2>Opções</h2><small>conversas fechadas, notificações, aparência, ajustes e sair</small></div></header><div class="mod-itens"></div></section></div>';
   document.body.appendChild(modDlg);
   const fecharMod = () => { if (modDlg.open) modDlg.close(); };
   modDlg.querySelector('[data-close]').addEventListener('click', fecharMod);
