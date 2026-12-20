@@ -1676,13 +1676,15 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('href="/css/formularios.css"', `href="/css/formularios.css?v=${BUILD}"`) // 144
   .replace('src="/app.js"', `src="/app.js?v=${BUILD}"`);
 // 144: CSP rígida de scripts no painel — só arquivos do próprio servidor, nenhum script nem handler inline (onclick=…).
-// Estilos inline continuam liberados (a tela usa style=). /ajuda.html, /ds-guia.html, o portal e as páginas de impressão ficam com a CSP de base.
+// Estilos inline continuam liberados (a tela usa style=). /ajuda.html, o portal e as páginas de impressão ficam com a CSP de base (/ds-guia.html recebe esta desde a 145).
 const CSP_PAINEL = "script-src 'self'; script-src-attr 'none'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'";
 app.get(['/', '/index.html'], (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Content-Security-Policy', CSP_PAINEL);
   res.type('html').send(indexHtml());
 });
+// 145: o guia visual também com a CSP rígida (o script inline e o onsubmit= foram para public/ds-guia.js)
+app.get('/ds-guia.html', (req, res) => { res.setHeader('Cache-Control', 'no-cache'); res.setHeader('Content-Security-Policy', CSP_PAINEL); res.sendFile('ds-guia.html', { root: path.resolve('public') }); });
 app.use(express.static(path.resolve('public'), {
   setHeaders: (res, file) => {
     if (/\.(html|css|js|webmanifest)$/.test(file)) res.setHeader('Cache-Control', 'no-cache');

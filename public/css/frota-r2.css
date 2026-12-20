@@ -2,10 +2,8 @@
    foto própria do carro no formulário. Só tokens de public/css/ds.css (funciona no modo escuro).
    Mesmas cores de situação do quadro 📊 Disponibilidade (public/css/frota.css). */
 
-/* Cores próprias do calendário que o ds.css ainda não tem (reserva em roxo; texto claro sobre barra colorida e
-   texto mais claro no modo escuro). Pedido à frente 129: tokens --reserva / --on-color / --ok-txt no ds.css. */
-:root { --r2-reserva: #7c3aed; --r2-on-ev: #fff; --r2-ok-txt: var(--ok); --r2-warn-txt: var(--warn); --r2-danger-txt: var(--danger); }
-[data-theme="dark"] { --r2-reserva: #8b5cf6; --r2-ok-txt: #7ee2a8; --r2-warn-txt: #ffd27a; --r2-danger-txt: #ffb4ab; }
+/* Cores de situação: tokens do ds.css (145) — --ds-reserva (roxo), --ds-on-* (texto sobre a barra colorida, escuro no
+   modo escuro, onde as cores cheias são claras) e --ds-*-txt (texto de situação legível também no escuro). */
 
 /* ---------------------------------------------------------------- lista: seleção e barra de lote */
 #frotaDlg th.r2-pick, #frotaDlg td.r2-pick { width: 44px; padding-left: var(--s2); padding-right: 0; }
@@ -54,16 +52,21 @@
 #frCal .r2-g-day.r2-today b { color: var(--sal-red); }
 #frCal .r2-conf { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--danger) 16%, transparent) 0 6px, transparent 6px 12px); }
 #frCal .r2-ev { position: relative; z-index: 2; margin: 3px 2px; border: 0; border-radius: 6px; padding: 0 8px; font: inherit; font-size: 12px; font-weight: 600; text-align: left;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; color: var(--r2-on-ev); min-width: 0; line-height: calc(var(--r2-lane) - 6px); }
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; color: var(--ds-on-color); min-width: 0; line-height: calc(var(--r2-lane) - 6px); }
 #frCal .r2-ev:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
 #frCal .r2-ev:hover { filter: brightness(1.08); }
 #frCal .r2-cut-l { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: 0; }
 #frCal .r2-cut-r { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: 0; }
 #frCal .r2-late { box-shadow: inset 0 0 0 2px var(--danger); }
 .r2-ev-uso { background: var(--info); }
-.r2-ev-reserva { background: var(--r2-reserva); }
+.r2-ev-reserva { background: var(--ds-reserva); }
 .r2-ev-manut { background: var(--warn); }
 .r2-ev-parado { background: var(--muted); }
+/* texto da barra: o par "sobre a cor" de cada fundo (no claro o âmbar pede texto escuro; no escuro todas as cores são claras) */
+#frCal .r2-ev.r2-ev-uso { color: var(--ds-on-info); }
+#frCal .r2-ev.r2-ev-reserva { color: var(--ds-on-reserva); }
+#frCal .r2-ev.r2-ev-manut { color: var(--ds-on-warn); }
+#frCal .r2-ev.r2-ev-parado { color: var(--ds-on-muted); }
 .r2-ev-conf { background: repeating-linear-gradient(135deg, var(--danger) 0 3px, transparent 3px 6px); border: 1px solid var(--danger); }
 
 /* por categoria */
@@ -73,12 +76,9 @@
 #frCal .r2-cat-cell { display: grid; gap: 0; place-items: center; width: 100%; min-width: 44px; min-height: 44px; border-radius: 8px; border: 1px solid transparent; font: inherit; cursor: pointer; padding: 2px; }
 #frCal .r2-cat-cell b { font-size: 15px; font-variant-numeric: tabular-nums; }
 #frCal .r2-cat-cell small { font-size: 10px; }
-#frCal .r2-ok { background: color-mix(in srgb, var(--ok) 13%, transparent); color: var(--ok); }
-#frCal .r2-warn { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
-#frCal .r2-danger { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); border-color: var(--danger); }
-[data-theme="dark"] #frCal .r2-ok { color: var(--r2-ok-txt); }
-[data-theme="dark"] #frCal .r2-warn { color: var(--r2-warn-txt); }
-[data-theme="dark"] #frCal .r2-danger { color: var(--r2-danger-txt); }
+#frCal .r2-ok { background: color-mix(in srgb, var(--ok) 13%, transparent); color: var(--ds-ok-txt); }
+#frCal .r2-warn { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--ds-warn-txt); }
+#frCal .r2-danger { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--ds-danger-txt); border-color: var(--danger); }
 #frCal .r2-cat-cell:hover, #frCal .r2-cat-cell:focus-visible { border-color: var(--sal-red); outline: none; }
 
 /* por dia (celular) */
@@ -93,7 +93,7 @@
 #frCal .r2-dia-top { display: flex; justify-content: space-between; gap: 6px; align-items: center; }
 #frCal .r2-st-livre { border-left-color: var(--ok); }
 #frCal .r2-st-uso { border-left-color: var(--info); }
-#frCal .r2-st-reserva { border-left-color: var(--r2-reserva); }
+#frCal .r2-st-reserva { border-left-color: var(--ds-reserva); }
 #frCal .r2-st-manutencao { border-left-color: var(--warn); }
 
 @media (max-width: 720px) {

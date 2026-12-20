@@ -13,7 +13,7 @@ async function api(url, opts = {}) {
   if (res.status === 401 && url !== '/api/login' && url !== '/api/accounts/add') { showLogin(); throw new Error('Faça login'); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.error || 'Erro'), { data });
-  const licAviso = res.headers.get('X-Licenciamento-Aviso'); if (licAviso) setTimeout(() => alert(decodeURIComponent(licAviso)), 0); // 126: limite do plano do licenciado (modo "só avisar")
+  const licAviso = res.headers.get('X-Licenciamento-Aviso'); if (licAviso) setTimeout(() => dsAlert({ titulo: 'Limite do plano', texto: decodeURIComponent(licAviso), tipo: 'warn' }), 0); // 126: limite do plano do licenciado (modo "só avisar")
   return data;
 }
 
@@ -208,9 +208,9 @@ async function setupPush() {
 }
 $('#btnBell').onclick = () => {
   if (!pushSupported()) {
-    alert(isIos && !isStandalone
+    dsAlert({ titulo: 'Notificações', tipo: 'warn', texto: isIos && !isStandalone
       ? 'No iPhone as notificações só funcionam com o app instalado: abra no Safari, toque em Compartilhar › Adicionar à Tela de Início, abra o ZapDesk pelo ícone verde e toque no sino de novo.'
-      : 'Este navegador não suporta notificações. Use o Chrome, o Edge ou o Safari (iPhone: app instalado na Tela de Início).');
+      : 'Este navegador não suporta notificações. Use o Chrome, o Edge ou o Safari (iPhone: app instalado na Tela de Início).' });
     return;
   }
   // O iPhone só mostra o pedido de permissão se ele for feito logo no toque, antes de qualquer espera
@@ -233,7 +233,7 @@ $('#btnBell').onclick = () => {
     const sub = existing || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8(key) });
     await api('/api/push/subscribe', { method: 'POST', body: sub.toJSON() });
     await setupPush();
-    alert('Notificações ativadas neste aparelho.');
+    dsToast('Notificações ativadas neste aparelho.');
   });
 };
 navigator.serviceWorker?.addEventListener('message', (e) => {
@@ -311,7 +311,7 @@ $('#meAccounts').addEventListener('click', (e) => {
   if (rm) {
     e.stopPropagation();
     return action(async () => {
-      if (!confirm('Tirar esta conta deste aparelho? Para voltar a usar, será preciso entrar com usuário e senha.')) return;
+      if (!(await dsConfirm({ titulo: 'Tirar conta do aparelho', texto: 'Tirar esta conta deste aparelho? Para voltar a usar, será preciso entrar com usuário e senha.', confirmar: 'Tirar conta', perigo: true }))) return;
       await api('/api/accounts/remove', { method: 'POST', body: { user_id: Number(rm.dataset.accrm) } });
       renderAccounts();
     });
@@ -638,7 +638,7 @@ function buildMessage(m) {
 
 // ---------------- ações ----------------
 const chatUrl = (p) => `/api/chats/${encodeURIComponent(state.current.id)}/${p}`;
-async function action(fn) { try { await fn(); } catch (err) { alert(err.message); } }
+async function action(fn) { try { await fn(); } catch (err) { dsToast(err.message, 'danger'); } }
 
 $('#btnTake').onclick = () => action(async () => { state.current = await api(chatUrl('assign'), { method: 'POST', body: {} }); renderHeader(); });
 $('#btnUnread').onclick = () => action(async () => {
@@ -648,7 +648,7 @@ $('#btnUnread').onclick = () => action(async () => {
 });
 $('#btnClose').onclick = () => action(async () => {
   // 100: motivo de encerramento (public/atendimento-avancado.js); null = cancelou
-  const closeBody = window.atdCloseBody ? await window.atdCloseBody() : (confirm('Finalizar este atendimento? O cliente recebe a mensagem de encerramento, se estiver ligada.') ? {} : null);
+  const closeBody = window.atdCloseBody ? await window.atdCloseBody() : ((await dsConfirm({ titulo: 'Finalizar atendimento', texto: 'O cliente recebe a mensagem de encerramento, se estiver ligada.', confirmar: 'Finalizar' })) ? {} : null);
   if (!closeBody) return;
   await api(chatUrl('close'), { method: 'POST', body: closeBody });
   $('#btnBack').click();
@@ -661,7 +661,7 @@ $('#transferSel').onchange = (e) => action(async () => {
   renderHeader();
 });
 $('#convName').ondblclick = () => action(async () => {
-  const name = prompt('Nome do contato:', state.current.name || '');
+  const name = (await dsPrompt({ titulo: 'Nome do contato', rotulo: 'Nome', valor: state.current.name || '', tipo: 'text', obrigatorio: false, confirmar: 'Salvar' }));
   if (name !== null) { state.current = await api(chatUrl('rename'), { method: 'POST', body: { name } }); renderHeader(); }
 });
 
@@ -840,16 +840,16 @@ function msgAction(act, id) {
   const m = state.msgById?.get(id); if (!m) return;
   const url = chatUrl(`messages/${encodeURIComponent(id)}`);
   if (act === 'reply') return replyTo(id);
-  if (act === 'copy') { navigator.clipboard?.writeText(m.body || '').then(() => toast('Texto copiado'), () => prompt('Copie o texto:', m.body || '')); return; }
+  if (act === 'copy') { navigator.clipboard?.writeText(m.body || '').then(() => toast('Texto copiado'), () => dsPrompt({ titulo: 'Copiar texto', texto: 'Não foi possível copiar sozinho. Selecione e copie (Ctrl+C):', rotulo: 'Texto', valor: m.body || '', obrigatorio: false, selecionar: true, confirmar: 'Fechar' })); return; }
   if (act === 'forward') return openForward(m);
   if (act === 'edit') return startEdit(m);
   if (act === 'delall') return action(async () => {
-    if (!confirm('Apagar esta mensagem para todos? Ela some também no WhatsApp do cliente.')) return;
+    if (!(await dsConfirm({ titulo: 'Apagar para todos', texto: 'Apagar esta mensagem para todos? Ela some também no WhatsApp do cliente.', confirmar: 'Apagar', perigo: true }))) return;
     replaceMessage(await api(`${url}/delete`, { method: 'POST', body: { everyone: true } }));
     toast('Mensagem apagada para todos');
   });
   if (act === 'delme') return action(async () => {
-    if (!confirm(m.from_me ? 'Apagar só aqui no ZapDesk? O cliente continua vendo no WhatsApp dele.' : 'Apagar esta mensagem só aqui no ZapDesk? (A mensagem do cliente continua no WhatsApp do celular.)')) return;
+    if (!(await dsConfirm({ texto: m.from_me ? 'Apagar só aqui no ZapDesk? O cliente continua vendo no WhatsApp dele.' : 'Apagar esta mensagem só aqui no ZapDesk? (A mensagem do cliente continua no WhatsApp do celular.)', titulo: 'Apagar só aqui', confirmar: 'Apagar', perigo: true }))) return;
     replaceMessage(await api(`${url}/delete`, { method: 'POST', body: { everyone: false } }));
     toast('Mensagem apagada do ZapDesk');
   });
@@ -1449,7 +1449,7 @@ async function loadPedidos() {
     : '<tbody><tr><td class="muted">Nenhum pedido.</td></tr></tbody>';
   document.querySelectorAll('#mcpPedidos [data-ap]').forEach((b) => {
     b.onclick = async () => {
-      try { await api('/api/mcp/aprovacoes/' + b.dataset.ap, { method: 'POST', body: { decisao: b.dataset.d } }); } catch (err) { alert(err.message); }
+      try { await api('/api/mcp/aprovacoes/' + b.dataset.ap, { method: 'POST', body: { decisao: b.dataset.d } }); } catch (err) { dsToast(err.message, 'danger'); }
       loadPedidos().catch(() => {});
     };
   });
@@ -1465,15 +1465,15 @@ async function loadCreds() {
   }).join('');
   document.querySelectorAll('[data-credrm]').forEach((b) => {
     b.onclick = async () => {
-      if (!confirm('Remover ' + b.dataset.credrm + '?')) return;
-      try { await api('/api/canal-oficial/credenciais', { method: 'POST', body: { acao: 'remover', nome: b.dataset.credrm } }); loadCreds().catch(() => {}); } catch (err) { alert(err.message); }
+      if (!(await dsConfirm({ titulo: 'Remover credencial', texto: 'Remover ' + b.dataset.credrm + '?', confirmar: 'Remover', perigo: true }))) return;
+      try { await api('/api/canal-oficial/credenciais', { method: 'POST', body: { acao: 'remover', nome: b.dataset.credrm } }); loadCreds().catch(() => {}); } catch (err) { dsToast(err.message, 'danger'); }
     };
   });
 }
 $('#credForm').onsubmit = async (e) => {
   e.preventDefault();
   const f = new FormData(e.target);
-  try { await api('/api/canal-oficial/credenciais', { method: 'POST', body: { nome: f.get('nome'), valor: f.get('valor') } }); e.target.reset(); loadCreds().catch(() => {}); } catch (err) { alert(err.message); }
+  try { await api('/api/canal-oficial/credenciais', { method: 'POST', body: { nome: f.get('nome'), valor: f.get('valor') } }); e.target.reset(); loadCreds().catch(() => {}); } catch (err) { dsToast(err.message, 'danger'); }
 };
 async function loadChaves() {
   const k = await api('/api/mcp/chaves');
@@ -1482,22 +1482,22 @@ async function loadChaves() {
 }
 document.querySelectorAll('[data-mcpkey]').forEach((b) => {
   b.onclick = async () => {
-    if (!confirm('Gerar uma chave nova? A anterior deixa de funcionar.')) return;
+    if (!(await dsConfirm({ titulo: 'Gerar chave nova', texto: 'Gerar uma chave nova? A anterior deixa de funcionar.', confirmar: 'Gerar', perigo: true }))) return;
     try {
       const r = await api('/api/mcp/chaves', { method: 'POST', body: { tipo: b.dataset.mcpkey } });
-      prompt('Copie a chave agora (não será mostrada de novo):', r.chave);
+      await dsPrompt({ titulo: 'Chave gerada', texto: 'Copie a chave agora: ela não será mostrada de novo.', rotulo: 'Chave', valor: r.chave, tipo: 'text', obrigatorio: false, selecionar: true, confirmar: 'Já copiei', cancelar: 'Fechar' });
       loadChaves().catch(() => {});
-    } catch (err) { alert(err.message); }
+    } catch (err) { dsToast(err.message, 'danger'); }
   };
 });
 document.querySelectorAll('[data-mcprev]').forEach((b) => {
   b.onclick = async () => {
-    if (!confirm('Revogar esta chave?')) return;
-    try { await api('/api/mcp/chaves', { method: 'POST', body: { acao: 'revogar', tipo: b.dataset.mcprev } }); loadChaves().catch(() => {}); } catch (err) { alert(err.message); }
+    if (!(await dsConfirm({ titulo: 'Revogar chave', texto: 'Revogar esta chave? Quem a usa perde o acesso na hora.', confirmar: 'Revogar', perigo: true }))) return;
+    try { await api('/api/mcp/chaves', { method: 'POST', body: { acao: 'revogar', tipo: b.dataset.mcprev } }); loadChaves().catch(() => {}); } catch (err) { dsToast(err.message, 'danger'); }
   };
 });
 async function loadCanal() { renderCanal(await api('/api/canal-oficial')); loadPedidos().catch(() => {}); loadChaves().catch(() => {}); loadCreds().catch(() => {}); }
-$('#canalVerificar').onclick = async () => { try { renderCanal(await api('/api/canal-oficial/verificar', { method: 'POST' })); } catch (err) { alert(err.message); } };
+$('#canalVerificar').onclick = async () => { try { renderCanal(await api('/api/canal-oficial/verificar', { method: 'POST' })); } catch (err) { dsToast(err.message, 'danger'); } };
 
 // ---------------- saúde do sistema ----------------
 const SYS_ICON = { ok: '🟢', aviso: '🟡', erro: '🔴' };
@@ -1516,7 +1516,7 @@ async function loadSystem() {
     : '<tbody><tr><td class="muted">Nenhum erro nas últimas 24 horas.</td></tr></tbody>';
   $('#sysErrBox').querySelector('summary').textContent = `Erros registrados nas últimas 24 horas (${h.errors.length})`;
 }
-$('#sysRefresh').onclick = () => loadSystem().catch((err) => alert(err.message));
+$('#sysRefresh').onclick = () => loadSystem().catch((err) => dsToast(err.message, 'danger'));
 // administrador: confere a saúde ao entrar e a cada 10 minutos (bolinha vermelha em Ajustes se houver erro)
 async function sysPoll() {
   if (state.me?.role !== 'admin') return;
@@ -1544,7 +1544,7 @@ $('#wcForm').addEventListener('submit', async (e) => {
   try {
     await api('/api/webchat/settings', { method: 'PUT', body: { enabled: f.elements.enabled.checked, title: f.elements.title.value, greeting: f.elements.greeting.value, color: f.elements.color.value, origins: f.elements.origins.value } });
     await loadWebchat(); $('#wcMsg').textContent = `✅ Salvo. ${$('#wcMsg').textContent}`;
-  } catch (err) { alert(err.message); }
+  } catch (err) { dsToast(err.message, 'danger'); }
 });
 $$('[data-copy]').forEach((b) => b.onclick = async () => { const el = $(b.dataset.copy); el.select(); try { await navigator.clipboard.writeText(el.value); toast('Copiado'); } catch { document.execCommand('copy'); } });
 $('#wcTest').onclick = () => window.open('/webchat', '_blank', 'noopener');
@@ -1573,19 +1573,19 @@ async function lgpdSimulate(months) {
     : `<div class="com-edit-banner">Com ${r.months} meses, nenhum cliente seria anonimizado agora.</div>`;
   return r;
 }
-$('#lgpdPreview').onclick = () => lgpdSimulate(Number($('#lgpdForm').elements.months.value)).catch((err) => alert(err.message));
+$('#lgpdPreview').onclick = () => lgpdSimulate(Number($('#lgpdForm').elements.months.value)).catch((err) => dsToast(err.message, 'danger'));
 $('#lgpdForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.target; const on = f.elements.enabled.checked; const months = Number(f.elements.months.value);
   try {
     if (on && months !== lgpdCfg.months) {
       const r = await lgpdSimulate(months);
-      if (!confirm(`Ligar o prazo de guarda de ${months} meses?\n\n${r.total} cliente(s) serão anonimizados na próxima verificação (em até 12 horas). Isso NÃO tem volta.`)) return;
+      if (!(await dsConfirm({ titulo: 'Ligar prazo de guarda', texto: `Ligar o prazo de guarda de ${months} meses?\n\n${r.total} cliente(s) serão anonimizados na próxima verificação (em até 12 horas). Isso NÃO tem volta.`, confirmar: 'Ligar', perigo: true }))) return;
     }
     await api('/api/crm/lgpd/retention', { method: 'PUT', body: { months: on ? months : 0, docs_days: Number(f.elements.docs_days.value) } });
     await loadLgpd();
     $('#lgpdMsg').textContent = '✅ Salvo. ' + $('#lgpdMsg').textContent;
-  } catch (err) { alert(err.message); }
+  } catch (err) { dsToast(err.message, 'danger'); }
 });
 
 // ---------------- relatórios ----------------
@@ -1692,7 +1692,7 @@ function printReport() {
   <h2>Notas da pesquisa de satisfação</h2><table><tr>${stars}</tr></table>
   <h2>Atendimentos (${list.length})</h2><table>${repListRows(list)}</table></body></html>`);
 }
-const repReload = () => loadReports().catch((err) => alert(err.message));
+const repReload = () => loadReports().catch((err) => dsToast(err.message, 'danger'));
 ['#repPeriod', '#repUser', '#repDept', '#repFrom', '#repTo'].forEach((s) => { $(s).onchange = repReload; });
 $('#repRefresh').onclick = repReload;
 $('#repSearch').oninput = renderRepList;
@@ -1728,7 +1728,7 @@ async function loadSupTickets() {
         <td>${esc(r.ai_feedback?.resumo || (r.ai_status && r.ai_status !== 'ok' ? { avaliando: 'Avaliando…', sem_chave: 'Sem chave da Claude', sem_conversa: 'Sem conversa para avaliar' }[r.ai_status] || r.ai_status : '—'))}</td></tr>`).join('')
       || '<tr><td colspan="6" class="muted">Nenhum atendimento finalizado ainda.</td></tr>');
 }
-$('#supLow').onchange = () => loadSupTickets().catch((err) => alert(err.message));
+$('#supLow').onchange = () => loadSupTickets().catch((err) => dsToast(err.message, 'danger'));
 $('#supTable').addEventListener('click', (e) => action(async () => {
   const btn = e.target.closest('[data-sup-act]');
   if (btn) {
@@ -1919,14 +1919,14 @@ $('#encSetores').addEventListener('click', (ev) => {
     setTimeout(() => $('#encMsg').textContent = '', 2000);
   });
   if (teste) action(async () => {
-    if (!confirm('Mandar uma mensagem de teste para o grupo deste setor?')) return;
+    if (!(await dsConfirm({ titulo: 'Mensagem de teste', texto: 'Mandar uma mensagem de teste para o grupo deste setor?', confirmar: 'Mandar' }))) return;
     renderEncaminhamento(await api(`/api/encaminhamento/setores/${teste.dataset.encTeste}/teste`, { method: 'POST' }));
   });
 });
 $('#encCaixa').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-enc-reenviar]');
   if (b) action(async () => {
-    if (!confirm('Se a mensagem já tiver chegado ao grupo, ele vai receber de novo. Reenviar mesmo assim?')) return;
+    if (!(await dsConfirm({ titulo: 'Reenviar', texto: 'Se a mensagem já tiver chegado ao grupo, ele vai receber de novo. Reenviar mesmo assim?', confirmar: 'Reenviar' }))) return;
     renderEncaminhamento(await api(`/api/encaminhamento/caixa/${b.dataset.encReenviar}/reenviar`, { method: 'POST' }));
   });
 });
@@ -1958,7 +1958,11 @@ $('#btnBkFilesNow').onclick = () => action(async () => {
   $('#backupMsg').textContent = 'Envio dos arquivos iniciado. Pode fechar esta tela: ele continua sozinho.';
   setTimeout(renderBackup, 3000);
 });
-$('#btnBkKeys').onclick = (e) => { if (!confirm('Baixar as chaves de recuperação? Guarde o arquivo em lugar seguro, separado do Dropbox, e não envie por WhatsApp ou e-mail.')) e.preventDefault(); };
+$('#btnBkKeys').onclick = async (e) => { // 145: o link só baixa depois do "Baixar" no diálogo do padrão
+  e.preventDefault();
+  const ok = await dsConfirm({ titulo: 'Chaves de recuperação', texto: 'Guarde o arquivo em lugar seguro, separado do Dropbox, e não envie por WhatsApp ou e-mail.', confirmar: 'Baixar', icone: '🔑' });
+  if (ok) location.href = $('#btnBkKeys').href;
+};
 $('#btnBackupNow').onclick = () => action(async () => {
   $('#btnBackupNow').disabled = true;
   try { await api('/api/backup/run', { method: 'POST' }); await renderBackup(); } finally { $('#btnBackupNow').disabled = false; }
@@ -1987,7 +1991,7 @@ $('#pairForm').addEventListener('submit', (e) => action(async () => {
   $('#pairCode').textContent = code;
 }));
 $('#btnWaLogout').onclick = () => action(async () => {
-  if (confirm('Desconectar o número? Será preciso ler o QR Code de novo.')) await api('/api/whatsapp/logout', { method: 'POST' });
+  if ((await dsConfirm({ titulo: 'Desconectar WhatsApp', texto: 'Desconectar o número? Será preciso ler o QR Code de novo.', confirmar: 'Desconectar', perigo: true }))) await api('/api/whatsapp/logout', { method: 'POST' });
 });
 
 async function renderUsers() {
@@ -2057,7 +2061,7 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
     const u = state.users.find((x) => x.id === Number(b.dataset.id));
     const cur = JSON.parse(u.permissions || '[]');
     const on = cur.includes('reservas.aprovar');
-    if (!on && !confirm(`Permitir que ${u.name} aprove pedidos de reserva, confira documentos de clientes, emita contratos, libere pagamentos e veja o painel executivo?`)) return;
+    if (!on && !(await dsConfirm({ titulo: 'Liberar permissão', texto: `Permitir que ${u.name} aprove pedidos de reserva, confira documentos de clientes, emita contratos, libere pagamentos e veja o painel executivo?`, confirmar: 'Permitir' }))) return;
     const next = on ? cur.filter((p) => !['reservas.aprovar', 'pagamentos.liberar', 'docs.validar', 'contratos.emitir', 'painel.ver'].includes(p)) : [...new Set([...cur, 'reservas.aprovar', 'pagamentos.liberar', 'docs.validar', 'contratos.emitir', 'painel.ver'])];
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
     return renderUsers();
@@ -2066,7 +2070,7 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
     const u = state.users.find((x) => x.id === Number(b.dataset.id));
     const cur = JSON.parse(u.permissions || '[]');
     const on = cur.includes('financeiro.ver');
-    if (!on && !confirm(`Permitir que ${u.name} veja e lance cobranças e pagamentos (o cliente/fornecedor vê na Minha conta do site)?`)) return;
+    if (!on && !(await dsConfirm({ titulo: 'Liberar permissão', texto: `Permitir que ${u.name} veja e lance cobranças e pagamentos (o cliente/fornecedor vê na Minha conta do site)?`, confirmar: 'Permitir' }))) return;
     const next = on ? cur.filter((p) => !p.startsWith('financeiro.')) : [...new Set([...cur, 'financeiro.ver', 'financeiro.editar'])];
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
     return renderUsers();
@@ -2075,7 +2079,7 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
     const u = state.users.find((x) => x.id === Number(b.dataset.id));
     const cur = JSON.parse(u.permissions || '[]');
     const on = cur.includes('faturamento.ver');
-    if (!on && !confirm(`Permitir que ${u.name} veja, emita e cancele faturas e recibos, registre notas fiscais e dê baixa?`)) return;
+    if (!on && !(await dsConfirm({ titulo: 'Liberar permissão', texto: `Permitir que ${u.name} veja, emita e cancele faturas e recibos, registre notas fiscais e dê baixa?`, confirmar: 'Permitir' }))) return;
     const next = on ? cur.filter((p) => !p.startsWith('faturamento.')) : [...new Set([...cur, 'faturamento.ver', 'faturamento.emitir'])];
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
     return renderUsers();
@@ -2086,11 +2090,11 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
     let next;
     if (b.dataset.act === 'os') {
       const on = cur.includes('manutencao.ver');
-      if (!on && !confirm(`Permitir que ${u.name} veja, abra e edite ordens de serviço de manutenção (oficina, orçamento, custos e anexos)?`)) return;
+      if (!on && !(await dsConfirm({ titulo: 'Liberar permissão', texto: `Permitir que ${u.name} veja, abra e edite ordens de serviço de manutenção (oficina, orçamento, custos e anexos)?`, confirmar: 'Permitir' }))) return;
       next = on ? cur.filter((p) => !['manutencao.ver', 'manutencao.editar', 'manutencao.aprovar'].includes(p)) : [...new Set([...cur, 'manutencao.ver', 'manutencao.editar'])];
     } else {
       const on = cur.includes('manutencao.aprovar');
-      if (!on && !confirm(`Permitir que ${u.name} APROVE orçamentos de manutenção (autoriza o gasto com a oficina)?`)) return;
+      if (!on && !(await dsConfirm({ titulo: 'Liberar permissão', texto: `Permitir que ${u.name} APROVE orçamentos de manutenção (autoriza o gasto com a oficina)?`, confirmar: 'Permitir' }))) return;
       next = on ? cur.filter((p) => p !== 'manutencao.aprovar') : [...new Set([...cur, 'manutencao.ver', 'manutencao.aprovar'])];
     }
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
@@ -2105,7 +2109,7 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
       next = on ? cur.filter((p) => !p.startsWith('logistica.')) : [...new Set([...cur, 'logistica.ver'])];
     } else {
       const on = cur.includes('logistica.gerenciar');
-      if (!on && !confirm(`Permitir que ${u.name} agende entregas e retiradas, escolha o motorista e mude a situação?`)) return;
+      if (!on && !(await dsConfirm({ titulo: 'Liberar permissão', texto: `Permitir que ${u.name} agende entregas e retiradas, escolha o motorista e mude a situação?`, confirmar: 'Permitir' }))) return;
       next = on ? cur.filter((p) => p !== 'logistica.gerenciar') : [...new Set([...cur, 'logistica.ver', 'logistica.gerenciar'])];
     }
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
@@ -2117,11 +2121,11 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
     let next;
     if (b.dataset.act === 'sin') {
       const on = cur.includes('sinistros.ver');
-      if (!on && !confirm(`Permitir que ${u.name} veja, registre e edite sinistros e apólices de seguro (valores, terceiros e anexos)?`)) return;
+      if (!on && !(await dsConfirm({ titulo: 'Liberar permissão', texto: `Permitir que ${u.name} veja, registre e edite sinistros e apólices de seguro (valores, terceiros e anexos)?`, confirmar: 'Permitir' }))) return;
       next = on ? cur.filter((p) => !p.startsWith('sinistros.')) : [...new Set([...cur, 'sinistros.ver', 'sinistros.editar'])];
     } else {
       const on = cur.includes('sinistros.decidir');
-      if (!on && !confirm(`Permitir que ${u.name} tome DECISÕES COM DINHEIRO em sinistros (registrar indenização da seguradora e cobrar o cliente)?`)) return;
+      if (!on && !(await dsConfirm({ titulo: 'Liberar permissão', texto: `Permitir que ${u.name} tome DECISÕES COM DINHEIRO em sinistros (registrar indenização da seguradora e cobrar o cliente)?`, confirmar: 'Permitir' }))) return;
       next = on ? cur.filter((p) => p !== 'sinistros.decidir') : [...new Set([...cur, 'sinistros.ver', 'sinistros.decidir'])];
     }
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
@@ -2136,7 +2140,7 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
       'rh-fer': { key: 'rh.aprovar_ferias', add: ['rh.ver', 'rh.aprovar_ferias'], off: ['rh.aprovar_ferias'], msg: 'APROVE OU RECUSE FÉRIAS dos colaboradores' },
     }[b.dataset.act];
     const on = cur.includes(cfg.key);
-    if (!on && !confirm(`Permitir que ${u.name} ${cfg.msg}?`)) return;
+    if (!on && !(await dsConfirm({ titulo: 'Liberar permissão', texto: `Permitir que ${u.name} ${cfg.msg}?`, confirmar: 'Permitir' }))) return;
     const next = on ? cur.filter((x) => !cfg.off.includes(x)) : [...new Set([...cur, ...cfg.add])];
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
     return renderUsers();
@@ -2149,7 +2153,7 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
       'jur-ger': { key: 'juridico.gerenciar', add: ['juridico.ver', 'juridico.gerenciar'], off: ['juridico.gerenciar'], msg: 'cadastre e altere processos, prazos, audiências, CUSTOS (acordos e condenações), documentos e modelos do Jurídico' },
     }[b.dataset.act];
     const on = cur.includes(cfg.key);
-    if (!on && !confirm(`Permitir que ${u.name} ${cfg.msg}?`)) return;
+    if (!on && !(await dsConfirm({ titulo: 'Liberar permissão', texto: `Permitir que ${u.name} ${cfg.msg}?`, confirmar: 'Permitir' }))) return;
     const next = on ? cur.filter((x) => !cfg.off.includes(x)) : [...new Set([...cur, ...cfg.add])];
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
     return renderUsers();
@@ -2162,7 +2166,7 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
       'fis-ger': { key: 'fiscal.gerenciar', add: ['fiscal.ver', 'fiscal.gerenciar'], off: ['fiscal.gerenciar'], msg: 'altere as TABELAS TRIBUTÁRIAS, salve e CONFIRA apurações estimadas e registre guias pagas (nada é transmitido ao governo)' },
     }[b.dataset.act];
     const on = cur.includes(cfg.key);
-    if (!on && !confirm(`Permitir que ${u.name} ${cfg.msg}?`)) return;
+    if (!on && !(await dsConfirm({ titulo: 'Liberar permissão', texto: `Permitir que ${u.name} ${cfg.msg}?`, confirmar: 'Permitir' }))) return;
     const next = on ? cur.filter((x) => !cfg.off.includes(x)) : [...new Set([...cur, ...cfg.add])];
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
     return renderUsers();
@@ -2171,7 +2175,7 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
     const u = state.users.find((x) => x.id === Number(b.dataset.id));
     const cur = JSON.parse(u.permissions || '[]');
     const on = cur.includes('integracoes.gerenciar');
-    if (!on && !confirm(`Permitir que ${u.name} veja a CENTRAL DE INTEGRAÇÕES (status e logs) e grave, rotacione ou revogue CREDENCIAIS do cofre?`)) return;
+    if (!on && !(await dsConfirm({ titulo: 'Liberar permissão', texto: `Permitir que ${u.name} veja a CENTRAL DE INTEGRAÇÕES (status e logs) e grave, rotacione ou revogue CREDENCIAIS do cofre?`, confirmar: 'Permitir' }))) return;
     const next = on ? cur.filter((x) => x !== 'integracoes.gerenciar') : [...new Set([...cur, 'integracoes.gerenciar'])];
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
     return renderUsers();
@@ -2184,7 +2188,7 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
       'lcn-ger': { key: 'licenciamento.gerenciar', add: ['licenciamento.ver', 'licenciamento.gerenciar'], off: ['licenciamento.gerenciar'], msg: 'cadastre e altere LICENCIADOS, PLANOS, territórios, situação e documentos' },
     }[b.dataset.act];
     const on = cur.includes(cfg.key);
-    if (!on && !confirm(`Permitir que ${u.name} ${cfg.msg}?`)) return;
+    if (!on && !(await dsConfirm({ titulo: 'Liberar permissão', texto: `Permitir que ${u.name} ${cfg.msg}?`, confirmar: 'Permitir' }))) return;
     const next = on ? cur.filter((x) => !cfg.off.includes(x)) : [...new Set([...cur, ...cfg.add])];
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
     return renderUsers();
@@ -2197,7 +2201,7 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
       'mkt-ger': { key: 'marketing.gerenciar', add: ['marketing.ver', 'marketing.gerenciar'], off: ['marketing.gerenciar'], msg: 'cadastre CAMPANHAS e CUPONS DE DESCONTO, registre e decida o USO de cupom (o desconto é só sugerido; a equipe aplica onde couber) e marque a ORIGEM dos leads' },
     }[b.dataset.act];
     const on = cur.includes(cfg.key);
-    if (!on && !confirm(`Permitir que ${u.name} ${cfg.msg}?`)) return;
+    if (!on && !(await dsConfirm({ titulo: 'Liberar permissão', texto: `Permitir que ${u.name} ${cfg.msg}?`, confirmar: 'Permitir' }))) return;
     const next = on ? cur.filter((x) => !cfg.off.includes(x)) : [...new Set([...cur, ...cfg.add])];
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
     return renderUsers();
@@ -2206,7 +2210,7 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
     const u = state.users.find((x) => x.id === Number(b.dataset.id));
     const cur = JSON.parse(u.permissions || '[]');
     const on = cur.includes('email.usar');
-    if (!on && !confirm(`Permitir que ${u.name} use o E-MAIL na plataforma (cadastrar a própria caixa, receber e enviar)? Ninguém mais lê a caixa dela.`)) return;
+    if (!on && !(await dsConfirm({ titulo: 'Liberar permissão', texto: `Permitir que ${u.name} use o E-MAIL na plataforma (cadastrar a própria caixa, receber e enviar)? Ninguém mais lê a caixa dela.`, confirmar: 'Permitir' }))) return;
     const next = on ? cur.filter((x) => x !== 'email.usar') : [...new Set([...cur, 'email.usar'])];
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
     return renderUsers();
@@ -2215,7 +2219,7 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
     const u = state.users.find((x) => x.id === Number(b.dataset.id));
     const cur = JSON.parse(u.permissions || '[]');
     const on = cur.includes('diretoria.ver');
-    if (!on && !confirm(`Permitir que ${u.name} veja o PAINEL DA DIRETORIA (números consolidados do grupo) e exporte? Cada bloco ainda exige a permissão do módulo de origem.`)) return;
+    if (!on && !(await dsConfirm({ titulo: 'Liberar permissão', texto: `Permitir que ${u.name} veja o PAINEL DA DIRETORIA (números consolidados do grupo) e exporte? Cada bloco ainda exige a permissão do módulo de origem.`, confirmar: 'Permitir' }))) return;
     const next = on ? cur.filter((x) => x !== 'diretoria.ver') : [...new Set([...cur, 'diretoria.ver'])];
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
     return renderUsers();
@@ -2224,7 +2228,7 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
     const u = state.users.find((x) => x.id === Number(b.dataset.id));
     const cur = JSON.parse(u.permissions || '[]');
     const on = cur.includes('governanca.alcadas');
-    if (!on && !confirm(`Permitir que ${u.name} cadastre os níveis e as REGRAS DE ALÇADA de aprovação (quem aprova o quê, por faixa de valor) e veja todo o histórico?`)) return;
+    if (!on && !(await dsConfirm({ titulo: 'Liberar permissão', texto: `Permitir que ${u.name} cadastre os níveis e as REGRAS DE ALÇADA de aprovação (quem aprova o quê, por faixa de valor) e veja todo o histórico?`, confirmar: 'Permitir' }))) return;
     const next = on ? cur.filter((x) => x !== 'governanca.alcadas') : [...new Set([...cur, 'governanca.alcadas'])];
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
     return renderUsers();
@@ -2237,7 +2241,7 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
       'ass-ate': { key: 'assistencia.atender', add: ['assistencia.ver', 'assistencia.atender'], off: ['assistencia.atender'], msg: 'ATENDA a Assistência 24h: abra chamados, assuma o plantão, despache prestadores, peça carro reserva e encaminhe para OS/sinistro' },
     }[b.dataset.act];
     const on = cur.includes(cfg.key);
-    if (!on && !confirm(`Permitir que ${u.name} ${cfg.msg}?`)) return;
+    if (!on && !(await dsConfirm({ titulo: 'Liberar permissão', texto: `Permitir que ${u.name} ${cfg.msg}?`, confirmar: 'Permitir' }))) return;
     const next = on ? cur.filter((x) => !cfg.off.includes(x)) : [...new Set([...cur, ...cfg.add])];
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
     return renderUsers();
@@ -2250,7 +2254,7 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
       'pat-ger': { key: 'patrimonio.gerenciar', add: ['patrimonio.ver', 'patrimonio.gerenciar'], off: ['patrimonio.gerenciar'], msg: 'cadastre e transfira BENS, faça INVENTÁRIO, dê BAIXA/VENDA e gere os LANÇAMENTOS de depreciação (este último exige também Contabilidade: lançar)' },
     }[b.dataset.act];
     const on = cur.includes(cfg.key);
-    if (!on && !confirm(`Permitir que ${u.name} ${cfg.msg}?`)) return;
+    if (!on && !(await dsConfirm({ titulo: 'Liberar permissão', texto: `Permitir que ${u.name} ${cfg.msg}?`, confirmar: 'Permitir' }))) return;
     const next = on ? cur.filter((x) => !cfg.off.includes(x)) : [...new Set([...cur, ...cfg.add])];
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
     return renderUsers();
@@ -2263,7 +2267,7 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
       'qa-ger': { key: 'qualidade.gerenciar', add: ['qualidade.ver', 'qualidade.gerenciar'], off: ['qualidade.gerenciar'], msg: 'cadastre MATERIAIS, TRILHAS e POPs (versões novas), registre TREINAMENTOS EXTERNOS com certificado e trate NÃO CONFORMIDADES' },
     }[b.dataset.act];
     const on = cur.includes(cfg.key);
-    if (!on && !confirm(`Permitir que ${u.name} ${cfg.msg}?`)) return;
+    if (!on && !(await dsConfirm({ titulo: 'Liberar permissão', texto: `Permitir que ${u.name} ${cfg.msg}?`, confirmar: 'Permitir' }))) return;
     const next = on ? cur.filter((x) => !cfg.off.includes(x)) : [...new Set([...cur, ...cfg.add])];
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
     return renderUsers();
@@ -2276,7 +2280,7 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
       'cmp-ger': { key: 'compliance.gerenciar', add: ['compliance.ver', 'compliance.gerenciar'], off: ['compliance.gerenciar'], msg: 'cadastre e revise RISCOS, defina POLÍTICAS DE RETENÇÃO (o sistema só relata; nada é apagado) e registre INCIDENTES' },
     }[b.dataset.act];
     const on = cur.includes(cfg.key);
-    if (!on && !confirm(`Permitir que ${u.name} ${cfg.msg}?`)) return;
+    if (!on && !(await dsConfirm({ titulo: 'Liberar permissão', texto: `Permitir que ${u.name} ${cfg.msg}?`, confirmar: 'Permitir' }))) return;
     const next = on ? cur.filter((x) => !cfg.off.includes(x)) : [...new Set([...cur, ...cfg.add])];
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
     return renderUsers();
@@ -2289,7 +2293,7 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
       'prc-apr': { key: 'precos.aprovar', add: ['precos.ver', 'precos.aprovar'], off: ['precos.aprovar'], msg: 'altere as REGRAS de precificação e ACEITE sugestões de preço (o aceite muda a diária publicada na Tabela de preços)' },
     }[b.dataset.act];
     const on = cur.includes(cfg.key);
-    if (!on && !confirm(`Permitir que ${u.name} ${cfg.msg}?`)) return;
+    if (!on && !(await dsConfirm({ titulo: 'Liberar permissão', texto: `Permitir que ${u.name} ${cfg.msg}?`, confirmar: 'Permitir' }))) return;
     const next = on ? cur.filter((x) => !cfg.off.includes(x)) : [...new Set([...cur, ...cfg.add])];
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
     return renderUsers();
@@ -2304,7 +2308,7 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
       'rel-ver': { key: 'relatorios.ver', add: ['relatorios.ver'], off: ['relatorios.ver'], msg: 'veja o hub de RELATÓRIOS e exporte CSV/XLSX (só dos módulos que já pode ver)' },
     }[b.dataset.act];
     const on = cur.includes(cfg.key);
-    if (!on && !confirm(`Permitir que ${u.name} ${cfg.msg}?`)) return;
+    if (!on && !(await dsConfirm({ titulo: 'Liberar permissão', texto: `Permitir que ${u.name} ${cfg.msg}?`, confirmar: 'Permitir' }))) return;
     const next = on ? cur.filter((x) => !cfg.off.includes(x)) : [...new Set([...cur, ...cfg.add])];
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
     return renderUsers();
@@ -2318,7 +2322,7 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
       'ctb-fec': { key: 'contabil.fechar', add: ['contabil.ver', 'contabil.fechar'], off: ['contabil.fechar'], msg: 'FECHE O MÊS contábil de cada CNPJ (depois de fechado, só o administrador reabre)' },
     }[b.dataset.act];
     const on = cur.includes(cfg.key);
-    if (!on && !confirm(`Permitir que ${u.name} ${cfg.msg}?`)) return;
+    if (!on && !(await dsConfirm({ titulo: 'Liberar permissão', texto: `Permitir que ${u.name} ${cfg.msg}?`, confirmar: 'Permitir' }))) return;
     const next = on ? cur.filter((x) => !cfg.off.includes(x)) : [...new Set([...cur, ...cfg.add])];
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
     return renderUsers();
@@ -2334,7 +2338,7 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
       'ce-aprovar': { key: 'compras.aprovar', add: ['compras.aprovar'], off: ['compras.aprovar'], msg: 'APROVE COMPRAS (autoriza o gasto com o fornecedor)' },
     }[b.dataset.act];
     const on = cur.includes(cfg.key);
-    if (!on && !confirm(`Permitir que ${u.name} ${cfg.msg}?`)) return;
+    if (!on && !(await dsConfirm({ titulo: 'Liberar permissão', texto: `Permitir que ${u.name} ${cfg.msg}?`, confirmar: 'Permitir' }))) return;
     let next = on ? cur.filter((x) => !cfg.off.includes(x)) : [...new Set([...cur, ...cfg.add])];
     if (on && !next.some((x) => ['estoque.movimentar', 'estoque.ajustar', 'compras.gerenciar'].includes(x))) next = next.filter((x) => x !== 'estoque.ver');
     await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } });
@@ -2358,18 +2362,18 @@ $('#usersTable').addEventListener('click', (e) => action(async () => {
     return renderUsers();
   }
   if (b.dataset.act === 'name') {
-    const name = prompt('Novo nome (aparece na assinatura das mensagens):', b.dataset.name);
+    const name = (await dsPrompt({ titulo: 'Trocar nome', rotulo: 'Novo nome', dica: 'Aparece na assinatura das mensagens.', valor: b.dataset.name, tipo: 'text', confirmar: 'Salvar' }));
     if (name && name.trim()) {
       await api(`/api/users/${b.dataset.id}`, { method: 'PATCH', body: { name: name.trim() } });
       if (Number(b.dataset.id) === state.me.id) { state.me.name = name.trim(); $('#meName').textContent = state.me.name; }
     }
   } else if (b.dataset.act === 'phone') {
-    const phone = prompt('Celular/WhatsApp desta pessoa, com DDD (ex.: 65 99999-1234).\nÉ para onde vai o código da verificação em duas etapas (e serve para adicionar em grupos). Deixe vazio para apagar.', b.dataset.phone ? fmtPhone(b.dataset.phone) : '');
+    const phone = (await dsPrompt({ titulo: 'Celular/WhatsApp', texto: 'É para onde vai o código da verificação em duas etapas (e serve para adicionar em grupos).', rotulo: 'Celular com DDD', dica: 'Ex.: 65 99999-1234. Deixe vazio para apagar.', valor: b.dataset.phone ? fmtPhone(b.dataset.phone) : '', tipo: 'tel', obrigatorio: false, confirmar: 'Salvar' }));
     if (phone !== null) await api(`/api/users/${b.dataset.id}`, { method: 'PATCH', body: { phone: phone.trim() } });
   } else if (b.dataset.act === 'pass') {
     const self = Number(b.dataset.id) === state.me.id; // 105: a própria senha pede a atual
-    const current_password = self ? prompt('Sua senha atual:') : undefined;
-    const password = (!self || current_password) ? prompt('Nova senha:') : null;
+    const current_password = self ? (await dsPrompt({ titulo: 'Trocar senha', rotulo: 'Sua senha atual', tipo: 'password', confirmar: 'Continuar' })) : undefined;
+    const password = (!self || current_password) ? (await dsPrompt({ titulo: 'Trocar senha', rotulo: 'Nova senha', tipo: 'password', confirmar: 'Salvar' })) : null;
     if (password) await api(`/api/users/${b.dataset.id}`, { method: 'PATCH', body: { password, current_password } });
   } else {
     await api(`/api/users/${b.dataset.id}`, { method: 'PATCH', body: { active: b.dataset.active !== '1' } });
@@ -2607,7 +2611,7 @@ function contactCards(raw) {
 document.addEventListener('click', (e) => {
   const chat = e.target.closest('[data-ctchat]');
   const copy = e.target.closest('[data-ctcopy]');
-  if (copy) { const n = `+${copy.dataset.ctcopy}`; navigator.clipboard?.writeText(n).then(() => toast('Número copiado'), () => prompt('Copie o número:', n)); return; }
+  if (copy) { const n = `+${copy.dataset.ctcopy}`; navigator.clipboard?.writeText(n).then(() => toast('Número copiado'), () => dsPrompt({ titulo: 'Copiar número', texto: 'Selecione e copie (Ctrl+C):', rotulo: 'Número', valor: n, tipo: 'text', obrigatorio: false, selecionar: true, confirmar: 'Fechar' })); return; }
   if (!chat) return;
   action(async () => {
     const c = await api('/api/chats/new', { method: 'POST', body: { phone: chat.dataset.ctchat, name: chat.dataset.ctname || '' } });
@@ -2730,12 +2734,12 @@ $('#tgForm').addEventListener('submit', (e) => {
   });
 });
 $('#tgLeave').onclick = () => action(async () => {
-  if (!confirm('Sair deste grupo? Você deixa de ver as mensagens dele.')) return;
+  if (!(await dsConfirm({ titulo: 'Sair do grupo', texto: 'Sair deste grupo? Você deixa de ver as mensagens dele.', confirmar: 'Sair', perigo: true }))) return;
   await api(`/api/team-groups/${tg.id}/leave`, { method: 'POST' });
   $('#teamGroupDlg').close(); closeTeamView(); loadTeam();
 });
 $('#tgDelete').onclick = () => action(async () => {
-  if (!confirm('Apagar o grupo e todas as mensagens dele? Não dá para desfazer.')) return;
+  if (!(await dsConfirm({ titulo: 'Apagar grupo', texto: 'Apagar o grupo e todas as mensagens dele? Não dá para desfazer.', confirmar: 'Apagar', perigo: true }))) return;
   await api(`/api/team-groups/${tg.id}`, { method: 'DELETE' });
   $('#teamGroupDlg').close(); closeTeamView(); loadTeam();
 });
@@ -2828,15 +2832,15 @@ async function renderWaGroup(jid, notice) {
   });
   $('#wgFix').onclick = () => action(async () => {
     await api(`/api/wa-groups/${encodeURIComponent(jid)}/fix-delivery`, { method: 'POST' });
-    alert('Pronto! A próxima mensagem que você mandar neste grupo vai junto com a chave para todos os celulares.\n\nMande uma mensagem nova (ex.: "teste") e peça para a pessoa conferir. Se ainda aparecer "Aguardando mensagem" para ela, peça que abra o WhatsApp dela com internet ligada e espere alguns segundos.');
+    dsAlert({ titulo: 'Entrega corrigida', tipo: 'ok', texto: 'Pronto! A próxima mensagem que você mandar neste grupo vai junto com a chave para todos os celulares.\n\nMande uma mensagem nova (ex.: "teste") e peça para a pessoa conferir. Se ainda aparecer "Aguardando mensagem" para ela, peça que abra o WhatsApp dela com internet ligada e espere alguns segundos.' });
   });
   $('#wgLink').onclick = () => action(async () => {
     const { link } = await api(`/api/wa-groups/${encodeURIComponent(jid)}/invite`);
-    try { await navigator.clipboard.writeText(link); toast('Link copiado'); } catch { prompt('Copie o link do grupo:', link); }
+    try { await navigator.clipboard.writeText(link); toast('Link copiado'); } catch { dsPrompt({ titulo: 'Copiar link do grupo', texto: 'Selecione e copie (Ctrl+C):', rotulo: 'Link', valor: link, tipo: 'text', obrigatorio: false, selecionar: true, confirmar: 'Fechar' }); }
   });
   $('#wgBody').querySelectorAll('[data-wg]').forEach((b) => b.onclick = () => action(async () => {
     const act = b.dataset.wg;
-    if (act === 'remove' && !confirm('Remover esta pessoa do grupo?')) return;
+    if (act === 'remove' && !(await dsConfirm({ titulo: 'Remover do grupo', texto: 'Remover esta pessoa do grupo?', confirmar: 'Remover', perigo: true }))) return;
     const res = await api(`/api/wa-groups/${encodeURIComponent(jid)}/participants`, { method: 'POST', body: { action: act, people: [b.dataset.pid] } });
     await renderWaGroup(jid, res.every((r) => r.ok) ? { remove: 'Removido do grupo', promote: 'Agora é administrador', demote: 'Não é mais administrador' }[act] : groupResults(res));
   }));
@@ -4402,21 +4406,21 @@ async function loadCrmDocs(c) {
     const fd = new FormData(e.target);
     const btn = e.target.querySelector('button'); btn.disabled = true;
     try { await api(`/api/crm/customers/${c.id}/documents`, { method: 'POST', body: fd }); toast('Documento salvo'); again(); }
-    catch (err) { alert(err.message); btn.disabled = false; }
+    catch (err) { dsToast(err.message, 'danger'); btn.disabled = false; }
   });
   $('#docAsk')?.addEventListener('click', async () => {
-    if (!confirm(`Enviar mensagem no WhatsApp pedindo: ${data.missing.map((t) => docMeta.types[t]).join(', ')}?`)) return;
-    try { await api(`/api/crm/customers/${c.id}/request-docs`, { method: 'POST' }); toast('Pedido enviado ao cliente'); } catch (err) { alert(err.message); }
+    if (!(await dsConfirm({ titulo: 'Pedir documentos', texto: `Enviar mensagem no WhatsApp pedindo: ${data.missing.map((t) => docMeta.types[t]).join(', ')}?`, confirmar: 'Enviar' }))) return;
+    try { await api(`/api/crm/customers/${c.id}/request-docs`, { method: 'POST' }); toast('Pedido enviado ao cliente'); } catch (err) { dsToast(err.message, 'danger'); }
   });
   $$('#cdcDocs [data-docai]').forEach((b) => b.onclick = async () => {
     b.disabled = true; b.textContent = '⏳ Lendo…';
     try { await api(`/api/crm/documents/${b.dataset.docai}/extract`, { method: 'POST' }); toast('Leitura concluída — confira as divergências'); again(); }
-    catch (err) { alert(err.message); b.disabled = false; b.textContent = '✨ Ler com IA'; }
+    catch (err) { dsToast(err.message, 'danger'); b.disabled = false; b.textContent = '✨ Ler com IA'; }
   });
   $$('#cdcDocs [data-docdel]').forEach((b) => b.onclick = async () => {
-    const reason = prompt('Apagar o arquivo deste documento? O registro de que ele existiu continua.\nMotivo:');
+    const reason = (await dsPrompt({ titulo: 'Apagar arquivo do documento', texto: 'O registro de que ele existiu continua.', rotulo: 'Motivo', confirmar: 'Apagar arquivo', perigo: true }));
     if (!reason || !reason.trim()) return;
-    try { await api(`/api/crm/documents/${b.dataset.docdel}/delete-file`, { method: 'POST', body: { reason } }); again(); } catch (err) { alert(err.message); }
+    try { await api(`/api/crm/documents/${b.dataset.docdel}/delete-file`, { method: 'POST', body: { reason } }); again(); } catch (err) { dsToast(err.message, 'danger'); }
   });
   $$('#cdcDocs [data-doccheck]').forEach((b) => b.onclick = () => {
     const x = data.docs.find((d) => String(d.id) === b.dataset.doccheck);
@@ -4435,7 +4439,7 @@ async function loadCrmDocs(c) {
       try {
         await api(`/api/crm/documents/${x.id}/review`, { method: 'POST', body: { status: rb.dataset.rv, note: $('.doc-note', box2).value, expires_at: $('.doc-exp', box2).value || null } });
         toast(rb.dataset.rv === 'aprovado' ? 'Documento aprovado' : 'Documento recusado'); again();
-      } catch (err) { alert(err.message); }
+      } catch (err) { dsToast(err.message, 'danger'); }
     });
   });
 }
@@ -4448,7 +4452,7 @@ $('#mdList').addEventListener('click', async (e) => {
   try {
     await loadDocMeta();
     docSaveCustomer = await api('/api/crm/from-chat', { method: 'POST', body: { chat_id: state.current.id } });
-  } catch (err) { return alert(err.message); }
+  } catch (err) { return dsToast(err.message, 'danger'); }
   docSaveMsgId = b.dataset.savedoc;
   $('#docSaveType').innerHTML = Object.entries(docMeta.types).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('');
   $('#docSaveWho').textContent = `Cliente: ${docSaveCustomer.name}`;
@@ -5437,13 +5441,13 @@ $('#avisosForm').addEventListener('submit', async (e) => {
 });
 $('#avisosPending').addEventListener('click', async (e) => {
   const b = e.target.closest('#avisosNow'); if (!b) return;
-  if (!confirm('Enviar agora os avisos da lista no WhatsApp dos clientes?')) return;
+  if (!(await dsConfirm({ titulo: 'Enviar avisos', texto: 'Enviar agora os avisos da lista no WhatsApp dos clientes?', confirmar: 'Enviar' }))) return;
   b.disabled = true; b.textContent = 'Enviando… (alguns segundos entre cada um)';
   try {
     const r = await api('/api/avisos/enviar', { method: 'POST' });
     const why = { desligado: 'os avisos estão desligados', whatsapp: 'o WhatsApp não está conectado', ocupado: 'já está enviando' }[r.skipped];
     toast(why ? `Não enviado: ${why}` : `✅ ${r.enviados} enviado(s)${r.pulados ? `, ${r.pulados} não enviado(s)` : ''}${r.falhas ? `, ${r.falhas} falha(s)` : ''}`);
-  } catch (err) { alert(err.message); }
+  } catch (err) { dsToast(err.message, 'danger'); }
   loadAvisos();
 });
 
@@ -5582,9 +5586,9 @@ $('#fmDetail').addEventListener('click', async (e) => {
     try {
       const r = await api(`/api/frota/multas/${x.id}/avisar`, { method: 'POST', body: {} });
       toast(r.notified ? `📲 Cliente avisado (${r.protocol})` : `Solicitação ${r.protocol} aberta`);
-      if (!r.notified) alert(`Solicitação ${r.protocol} aberta, mas o WhatsApp não foi enviado.\n\nChave de acompanhamento: ${r.key}\n\nPasse o protocolo e a chave ao cliente. A chave só aparece agora.`);
+      if (!r.notified) dsAlert({ titulo: 'Guarde a chave', tipo: 'warn', texto: `Solicitação ${r.protocol} aberta, mas o WhatsApp não foi enviado.\n\nChave de acompanhamento: ${r.key}\n\nPasse o protocolo e a chave ao cliente. A chave só aparece agora.` });
       fm.cur = r.fine; renderMulta(); refreshFrotaBadge();
-    } catch (err) { alert(err.message); }
+    } catch (err) { dsToast(err.message, 'danger'); }
   }
 });
 
@@ -5717,19 +5721,19 @@ $('#viDetail').addEventListener('click', async (e) => {
   const car = t.closest('[data-vi-car]'); if (car) return openFrotaVehicle(Number(car.dataset.viCar));
   if (t.closest('[data-vi-send]')) {
     let phone = x.use?.phone || '';
-    if (!phone) { phone = prompt('WhatsApp do cliente (com DDD):') || ''; if (!phone) return; }
-    else if (!confirm(`Enviar a vistoria para ${x.use.customer_name || ''} no WhatsApp ${fmtPhone(phone)}?`)) return;
+    if (!phone) { phone = (await dsPrompt({ titulo: 'Enviar vistoria', rotulo: 'WhatsApp do cliente (com DDD)', tipo: 'tel', placeholder: '65 99999-1234', confirmar: 'Enviar' })) || ''; if (!phone) return; }
+    else if (!(await dsConfirm({ titulo: 'Enviar vistoria', texto: `Enviar a vistoria para ${x.use.customer_name || ''} no WhatsApp ${fmtPhone(phone)}?`, confirmar: 'Enviar' }))) return;
     const b = t.closest('[data-vi-send]'); b.disabled = true; b.textContent = 'Enviando…';
-    try { const r = await api(`/api/frota/vistorias/${x.id}/enviar`, { method: 'POST', body: { phone } }); toast(`📲 Vistoria enviada (${r.photos} foto(s))`); vi.cur = r.inspection; renderVistoria(); } catch (err) { alert(err.message); b.disabled = false; b.textContent = '📲 Enviar ao cliente no WhatsApp'; }
+    try { const r = await api(`/api/frota/vistorias/${x.id}/enviar`, { method: 'POST', body: { phone } }); toast(`📲 Vistoria enviada (${r.photos} foto(s))`); vi.cur = r.inspection; renderVistoria(); } catch (err) { dsToast(err.message, 'danger'); b.disabled = false; b.textContent = '📲 Enviar ao cliente no WhatsApp'; }
   }
 });
 $('#viDetail').addEventListener('change', async (e) => {
   const inp = e.target.closest('[data-vi-add]'); if (!inp) return;
-  const pos = prompt('Essas fotos são de quê? (frente, traseira, lateral_esq, lateral_dir, painel, interno, pneus, porta_malas, avaria, outro)', 'avaria') || 'outro';
+  const pos = (await dsEscolher({ titulo: 'Fotos de quê?', texto: 'Escolha a parte do carro destas fotos.', valor: 'avaria', confirmar: 'Enviar fotos', opcoes: [['frente', 'Frente'], ['traseira', 'Traseira'], ['lateral_esq', 'Lateral esquerda'], ['lateral_dir', 'Lateral direita'], ['painel', 'Painel'], ['interno', 'Interno'], ['pneus', 'Pneus'], ['porta_malas', 'Porta-malas'], ['avaria', 'Avaria'], ['outro', 'Outro']].map(([valor, rotulo]) => ({ valor, rotulo })) })) || 'outro';
   const fd = new FormData(); const files = [...inp.files];
   for (const f of files) fd.append('photos', await viShrink(f));
   fd.append('positions', JSON.stringify(files.map(() => pos.trim())));
-  try { vi.cur = await api(`/api/frota/vistorias/${vi.cur.id}/fotos`, { method: 'POST', body: fd }); toast('Fotos adicionadas'); renderVistoria(); } catch (err) { alert(err.message); }
+  try { vi.cur = await api(`/api/frota/vistorias/${vi.cur.id}/fotos`, { method: 'POST', body: fd }); toast('Fotos adicionadas'); renderVistoria(); } catch (err) { dsToast(err.message, 'danger'); }
   inp.value = '';
 });
 
@@ -6025,7 +6029,7 @@ async function finMeta() {
   return fin.meta;
 }
 async function openFinanceiro() {
-  try { await finMeta(); } catch (err) { return alert(err.message); }
+  try { await finMeta(); } catch (err) { return dsToast(err.message, 'danger'); }
   if (!$('#finDlg').open) $('#finDlg').showModal();
   finPane('finList'); loadFin();
 }
@@ -6100,23 +6104,23 @@ $('#finTable').addEventListener('click', async (e) => {
         await api(`/api/financeiro/lancamentos/${x.id}`, { method: 'PUT', body: { status: 'pago', ...r } });
         toast('Baixa registrada'); return loadFin();
       }
-      const d = prompt(`Data do ${x.audience === 'cliente' ? 'recebimento' : 'pagamento'} (DD/MM/AAAA):`, new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Cuiaba' }));
+      const d = (await dsPrompt({ titulo: 'Dar baixa', rotulo: `Data do ${x.audience === 'cliente' ? 'recebimento' : 'pagamento'}`, dica: 'DD/MM/AAAA', valor: new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Cuiaba' }), tipo: 'text', obrigatorio: false, confirmar: 'Dar baixa' }));
       if (d === null) return;
       await api(`/api/financeiro/lancamentos/${x.id}`, { method: 'PUT', body: { status: 'pago', paid_at: d } });
       toast('Baixa registrada'); return loadFin();
     }
     if (b.dataset.finAct === 'avisar') {
-      if (!confirm(`Enviar "${x.description}" (${money(x.amount_cents)}) no WhatsApp de ${x.name || finDoc(x.doc)}${x.has_file ? ', com o arquivo anexado' : ''}?`)) return;
+      if (!(await dsConfirm({ titulo: 'Avisar no WhatsApp', texto: `Enviar "${x.description}" (${money(x.amount_cents)}) no WhatsApp de ${x.name || finDoc(x.doc)}${x.has_file ? ', com o arquivo anexado' : ''}?`, confirmar: 'Enviar' }))) return;
       b.disabled = true;
       try { await api(`/api/financeiro/lancamentos/${x.id}/avisar`, { method: 'POST', body: {} }); toast('Enviado no WhatsApp'); }
       catch (err) {
         if (err.message.includes('Informe o número') || err.message.includes('não tem WhatsApp')) {
-          const phone = prompt(`${err.message}\nWhatsApp (com DDD):`); if (!phone) return;
+          const phone = (await dsPrompt({ titulo: 'WhatsApp do destinatário', texto: err.message, rotulo: 'WhatsApp (com DDD)', tipo: 'tel', placeholder: '65 99999-1234', confirmar: 'Enviar' })); if (!phone) return;
           await api(`/api/financeiro/lancamentos/${x.id}/avisar`, { method: 'POST', body: { phone } }); toast('Enviado no WhatsApp');
         } else throw err;
       } finally { b.disabled = false; }
     }
-  } catch (err) { alert(err.message); }
+  } catch (err) { dsToast(err.message, 'danger'); }
 });
 $('#finNew').onclick = () => finForm(null);
 function finForm(x0) {

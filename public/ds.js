@@ -69,13 +69,19 @@
     // ação perigosa: o foco começa no "Cancelar" (Enter sem querer não apaga nada)
     (o.perigo ? d.querySelector('.ds-dlg-foot [data-n]') : d.querySelector('[data-s]')).focus();
   });
-  /** await dsPrompt({ titulo, texto, rotulo, valor, placeholder, tipo='textarea'|'text'|'date'|'number', obrigatorio=true, min=0 }) → string|null. */
+  // tipos de campo aceitos pelo dsPrompt (o resto vira texto); password/tel/email desde a 145
+  const TIPOS_PROMPT = { number: 'number', date: 'date', password: 'password', tel: 'tel', email: 'email', text: 'text' };
+  const AUTOCOMPLETAR = { password: 'current-password', tel: 'tel', email: 'email' };
+  /** await dsPrompt({ titulo, texto, rotulo, valor, placeholder, dica, tipo='textarea'|'text'|'date'|'number'|'password'|'tel'|'email',
+   *  obrigatorio=true, min=0, selecionar=false, confirmar, cancelar, perigo }) → string|null (null = cancelou).
+   *  selecionar: true deixa o valor já selecionado (ex.: "copie esta chave" quando a área de transferência falhou). */
   window.dsPrompt = (o = {}) => new Promise((res) => {
     const { rotulo = 'Motivo', obrigatorio = true, min = 0, valor = '', placeholder = '', tipo = 'textarea', dica = '' } = o;
     const fid = uid('dsdlg-f');
+    const tipoInput = TIPOS_PROMPT[tipo] || 'text';
     const campo = tipo === 'textarea'
       ? `<textarea id="${fid}" rows="3" data-v placeholder="${esc(placeholder)}">${esc(valor)}</textarea>`
-      : `<input id="${fid}" type="${['number', 'date'].includes(tipo) ? tipo : 'text'}" data-v value="${esc(valor)}" placeholder="${esc(placeholder)}">`;
+      : `<input id="${fid}" type="${tipoInput}" data-v value="${esc(valor)}" placeholder="${esc(placeholder)}"${AUTOCOMPLETAR[tipoInput] ? ` autocomplete="${AUTOCOMPLETAR[tipoInput]}"` : ''}${tipoInput === 'tel' ? ' inputmode="tel"' : ''}>`;
     const d = dialogo({ ...o, corpo: `<label class="ds-field" for="${fid}"><span class="${obrigatorio ? 'ds-req' : ''}">${esc(rotulo)}</span>${campo}${dica ? `<span class="ds-hint">${esc(dica)}</span>` : ''}</label>` });
     const v = d.querySelector('[data-v]');
     const err = d.querySelector('[data-err]');
@@ -92,6 +98,7 @@
     if (tipo === 'textarea') v.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); d.querySelector('form').requestSubmit(); } });
     v.addEventListener('input', () => { err.textContent = ''; v.removeAttribute('aria-invalid'); });
     v.focus();
+    if (o.selecionar) v.select();
   });
 
   /** await dsAlert({ titulo, texto, botao='Entendi', tipo='info'|'warn'|'danger'|'ok' }) — aviso que precisa ser lido (substitui alert()). */
@@ -148,6 +155,113 @@
     if (!btn) return p;
     btn.classList.add('busy'); btn.disabled = true; btn.setAttribute('aria-busy', 'true');
     try { return await (typeof p === 'function' ? p() : p); } finally { btn.classList.remove('busy'); btn.disabled = false; btn.removeAttribute('aria-busy'); }
+  };
+
+  // ---------- faixa de KPIs que rola na horizontal (.ds-kpis.rolar) ----------
+  // 145: no celular a faixa rola de lado e nada avisava que havia mais cartões. Marca o elemento com .mais-esq / .mais-dir
+  // conforme ainda dá para rolar para cada lado; o ds.css desenha o degradê na borda. A faixa costuma ser criada depois
+  // (comercial-ux.js etc.), então um observador barato (coleção viva por classe, uma vez por quadro) liga as novas.
+  const faixas = document.getElementsByClassName('rolar');
+  const ligadas = new WeakSet();
+  function marcarRolagem(el) {
+    const max = el.scrollWidth - el.clientWidth;
+    el.classList.toggle('mais-esq', max > 2 && el.scrollLeft > 2);
+    el.classList.toggle('mais-dir', max > 2 && el.scrollLeft < max - 2);
+  }
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver((es) => es.forEach((e) => marcarRolagem(e.target))) : null;
+  function ligarFaixas() {
+    for (const el of faixas) {
+      if (ligadas.has(el) || !el.classList.contains('ds-kpis')) continue;
+      ligadas.add(el);
+      el.addEventListener('scroll', () => marcarRolagem(el), { passive: true });
+      ro?.observe(el);
+      new MutationObserver(() => marcarRolagem(el)).observe(el, { childList: true });
+      marcarRolagem(el);
+    }
+  }
+  window.dsRolarIndicador = ligarFaixas;
+  let faixaPend = false;
+  const agendarFaixas = () => { if (faixaPend) return; faixaPend = true; requestAnimationFrame(() => { faixaPend = false; ligarFaixas(); }); };
+  const iniciarFaixas = () => { ligarFaixas(); new MutationObserver(agendarFaixas).observe(document.body, { childList: true, subtree: true }); };
+  if (document.body) iniciarFaixas(); else document.addEventListener('DOMContentLoaded', iniciarFaixas);
+
+  // ---------- formulários longos (.ds-form / .ds-field) ----------
+  // Veio de public/form-campos.js (frente 144) para cá na 145. Monta campos com rótulo, obrigatório marcado (span.ds-req),
+  // dica e lugar do erro, e confere o formulário antes de enviar: o erro aparece EMBAIXO do campo (.ds-field.invalid +
+  // .ds-field-error), não só no rodapé. O erro do servidor também é ligado ao campo quando a mensagem cita o rótulo dele
+  // (ou uma chave data-fc-chave). As regras continuam no servidor; aqui é só a apresentação.
+  const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const rotuloDe = (f) => (f.querySelector(':scope > span:first-child')?.textContent || '').replace(/\*/g, '').trim();
+  const controleDe = (f) => f.querySelector('input:not([type=hidden]), select, textarea');
+  const visivel = (el) => !el.closest('.hidden, [hidden]');
+  const erroEl = (f) => {
+    let e = f.querySelector(':scope > .ds-field-error');
+    if (!e) { e = document.createElement('span'); e.className = 'ds-field-error'; f.appendChild(e); }
+    if (!e.id) e.id = uid('fc-erro');
+    return e;
+  };
+  function marcarCampo(f, msg) {
+    const c = controleDe(f); const e = erroEl(f);
+    f.classList.add('invalid'); e.textContent = msg;
+    if (c) { c.setAttribute('aria-invalid', 'true'); c.setAttribute('aria-describedby', e.id); }
+  }
+  function desmarcarCampo(f) {
+    f.classList.remove('invalid');
+    const e = f.querySelector(':scope > .ds-field-error'); if (e) e.textContent = '';
+    const c = controleDe(f); if (c) c.removeAttribute('aria-invalid');
+  }
+  function motivoCampo(c) {
+    const v = c.type === 'checkbox' ? (c.checked ? '1' : '') : String(c.value || '').trim();
+    if (c.required && !v) return c.tagName === 'SELECT' ? 'Escolha uma opção.' : 'Preencha este campo.';
+    if (!v) return '';
+    if (c.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return 'E-mail inválido (ex.: nome@empresa.com.br).';
+    if (c.dataset.fcFormato && !new RegExp(c.dataset.fcFormato).test(v)) return c.dataset.fcMsg || 'Formato inválido.';
+    return '';
+  }
+  /** dsFormCampo('Placa', '<input name="plate" required>', { obrigatorio, dica, cheio, classe, chave, attrs }) → HTML do .ds-field.
+   *  rotulo, controle e dica entram como HTML (quem chama escapa o que vier do usuário). */
+  window.dsFormCampo = (rotulo, controle, o = {}) =>
+    `<label class="ds-field${o.cheio ? ' ds-full' : ''}${o.classe ? ` ${o.classe}` : ''}"${o.chave ? ` data-fc-chave="${o.chave}"` : ''}${o.attrs ? ` ${o.attrs}` : ''}><span${o.obrigatorio ? ' class="ds-req"' : ''}>${rotulo}</span>${controle}${o.dica ? `<span class="ds-hint">${o.dica}</span>` : ''}<span class="ds-field-error"></span></label>`;
+  /** dsFormSecao(titulo, dica) — título de seção dentro do .ds-form (ocupa a linha toda). */
+  window.dsFormSecao = (titulo, dica = '') =>
+    `<div class="ds-full fc-secao"><h4 class="ds-section-title">${titulo}</h4>${dica ? `<p class="ds-hint">${dica}</p>` : ''}</div>`;
+  /** dsFormValidar(form) — confere os campos visíveis, marca cada um com problema e foca o primeiro. true = tudo certo. */
+  window.dsFormValidar = (form) => {
+    let primeiro = null;
+    form.querySelectorAll('.ds-field').forEach((f) => {
+      const c = controleDe(f); if (!c || !visivel(f) || c.disabled) return;
+      const m = motivoCampo(c);
+      if (m) { marcarCampo(f, m); primeiro ||= c; } else desmarcarCampo(f);
+    });
+    if (primeiro) { primeiro.focus(); primeiro.scrollIntoView?.({ block: 'center' }); }
+    return !primeiro;
+  };
+  /** dsFormErroServidor(form, err, msgEl) — erro do servidor no rodapé (msgEl) e, se a mensagem cita um campo, embaixo dele. */
+  window.dsFormErroServidor = (form, err, msgEl) => {
+    const msg = String(err?.message || err || '');
+    if (msgEl) { msgEl.textContent = msg; msgEl.classList.add('ds-field-error'); msgEl.setAttribute('role', 'alert'); }
+    const n = norm(msg);
+    const campos = [...form.querySelectorAll('.ds-field')].filter((f) => visivel(f) && controleDe(f));
+    const chaves = (f) => (f.dataset.fcChave ? f.dataset.fcChave.split('|') : []).map(norm).filter(Boolean);
+    const achado = campos.find((f) => chaves(f).some((k) => n.includes(k)))
+      || campos.find((f) => { const r = norm(rotuloDe(f)); return r.length >= 3 && n.includes(r); })
+      || campos.find((f) => { const w = norm(rotuloDe(f)).split(/[^a-z0-9]+/).find((x) => x.length >= 4); return w && new RegExp(`\\b${w}\\b`).test(n); });
+    if (achado) { marcarCampo(achado, msg); const c = controleDe(achado); c.focus(); c.scrollIntoView?.({ block: 'center' }); }
+    return !!achado;
+  };
+  /** dsFormLigar(form, msgEl) — limpa o erro do campo quando a pessoa corrige e limpa a mensagem do rodapé. */
+  window.dsFormLigar = (form, msgEl) => {
+    const limpa = (e) => { const f = e.target.closest('.ds-field'); if (f?.classList.contains('invalid')) desmarcarCampo(f); if (msgEl) msgEl.textContent = ''; };
+    form.addEventListener('input', limpa); form.addEventListener('change', limpa);
+    return form;
+  };
+  // nome antigo (144), usado por rh.js, juridico.js, compras.js, app.js…: só repassa para as dsForm*
+  window.fc = {
+    campo: (...a) => window.dsFormCampo(...a),
+    secao: (...a) => window.dsFormSecao(...a),
+    validar: (form) => window.dsFormValidar(form),
+    erroServidor: (form, err, msgEl) => window.dsFormErroServidor(form, err, msgEl),
+    ligar: (form, msgEl) => window.dsFormLigar(form, msgEl),
   };
 
   // ---------- formatação pt-BR ----------

@@ -43,8 +43,8 @@
   window.atdCloseBody = async () => {
     const pergunta = 'Finalizar este atendimento? O cliente recebe a mensagem de encerramento, se estiver ligada.';
     let m;
-    try { m = await motivos(); } catch { return confirm(pergunta) ? {} : null; }
-    if (!m.list.length) return confirm(pergunta) ? {} : null;
+    try { m = await motivos(); } catch { return (await dsConfirm({ titulo: 'Finalizar atendimento', texto: pergunta, confirmar: 'Finalizar' })) ? {} : null; }
+    if (!m.list.length) return (await dsConfirm({ titulo: 'Finalizar atendimento', texto: pergunta, confirmar: 'Finalizar' })) ? {} : null;
     return new Promise((resolve) => {
       const dlg = document.createElement('dialog');
       dlg.className = 'dlg';
@@ -131,23 +131,23 @@
       try {
         await api(`/api/atendimento/filas/${tr.dataset.dep}`, { method: 'PUT', body: { sla_first_min: Number(v('sla_first_min')), sla_resolve_min: Number(v('sla_resolve_min')), dist_mode: v('dist_mode'), dist_max: Number(v('dist_max')) } });
         b.textContent = '✔ Salvo'; setTimeout(() => { b.textContent = 'Salvar'; }, 1500);
-      } catch (err) { alert(err.message); }
+      } catch (err) { dsToast(err.message, 'danger'); }
     });
     box('atdObrig').onchange = async (e) => {
-      try { await api('/api/atendimento/motivo-obrigatorio', { method: 'PUT', body: { obrigatorio: e.target.checked } }); motivosCache = null; } catch (err) { e.target.checked = !e.target.checked; alert(err.message); }
+      try { await api('/api/atendimento/motivo-obrigatorio', { method: 'PUT', body: { obrigatorio: e.target.checked } }); motivosCache = null; } catch (err) { e.target.checked = !e.target.checked; dsToast(err.message, 'danger'); }
     };
     box('atdAddMot').onclick = async () => {
-      try { await api('/api/atendimento/motivos', { method: 'POST', body: { name: box('atdNovoMot').value } }); loadAtd(); } catch (err) { alert(err.message); }
+      try { await api('/api/atendimento/motivos', { method: 'POST', body: { name: box('atdNovoMot').value } }); loadAtd(); } catch (err) { dsToast(err.message, 'danger'); }
     };
     el.querySelectorAll('[data-togmot]').forEach((b) => b.onclick = async () => {
-      try { await api(`/api/atendimento/motivos/${b.closest('li').dataset.mot}`, { method: 'PUT', body: { active: b.dataset.togmot === '1' } }); loadAtd(); } catch (err) { alert(err.message); }
+      try { await api(`/api/atendimento/motivos/${b.closest('li').dataset.mot}`, { method: 'PUT', body: { active: b.dataset.togmot === '1' } }); loadAtd(); } catch (err) { dsToast(err.message, 'danger'); }
     });
     el.querySelectorAll('[data-qdep]').forEach((s) => s.onchange = async () => {
       try {
         await api(`/api/atendimento/respostas/${s.dataset.qdep}/setor`, { method: 'PUT', body: { department_id: s.value || null } });
         const q = state.quick.find((x) => String(x.id) === s.dataset.qdep);
         if (q) q.department_id = s.value ? Number(s.value) : null;
-      } catch (err) { alert(err.message); }
+      } catch (err) { dsToast(err.message, 'danger'); }
     });
   }
 
@@ -179,9 +179,9 @@
       <h3>Etiquetas por equipe</h3>
       <p class="muted small-note">Etiqueta com equipe aparece só para quem é do setor (gestores e administradores veem todas). Ao marcar etiquetas numa conversa, as de outras equipes continuam nela. Filtro por etiqueta: na lista de conversas.</p>
       <ul class="plain">${tg.list.map((t) => `<li><span class="tag-toggle on" style="--c:${esc(t.color)}">${esc(t.name)}</span> <small class="muted">${t.conversas} conversa(s)</small> <select data-tagdep="${t.id}">${depOpt(t.department_id)}</select></li>`).join('') || '<li class="muted">Nenhuma etiqueta.</li>'}</ul>`;
-    el.querySelectorAll('[data-rascunho]').forEach((b) => b.onclick = () => {
+    el.querySelectorAll('[data-rascunho]').forEach((b) => b.onclick = async () => {
       const ta = b.closest('form').querySelector('[name=message]');
-      if (ta.value.trim() && !confirm('Trocar o texto atual pelo rascunho?')) return;
+      if (ta.value.trim() && !(await dsConfirm({ titulo: 'Usar rascunho', texto: 'Trocar o texto atual pelo rascunho?', confirmar: 'Trocar' }))) return;
       ta.value = h.rascunho; ta.focus();
     });
     el.querySelectorAll('form[data-canal]').forEach((f) => f.onsubmit = async (e) => {
@@ -191,10 +191,10 @@
       try {
         await api(`/api/atendimento/horarios/${f.dataset.canal}`, { method: 'PUT', body: { days, message: f.message.value, repeat_min: Number(f.repeat_min.value), enabled: f.enabled.checked } });
         loadCanais(setores);
-      } catch (err) { alert(err.message); }
+      } catch (err) { dsToast(err.message, 'danger'); }
     });
     el.querySelectorAll('[data-tagdep]').forEach((s) => s.onchange = async () => {
-      try { await api(`/api/atendimento/etiquetas/${s.dataset.tagdep}/setor`, { method: 'PUT', body: { department_id: s.value || null } }); state.tags = null; window.atdTagFilterRefresh?.(); } catch (err) { alert(err.message); }
+      try { await api(`/api/atendimento/etiquetas/${s.dataset.tagdep}/setor`, { method: 'PUT', body: { department_id: s.value || null } }); state.tags = null; window.atdTagFilterRefresh?.(); } catch (err) { dsToast(err.message, 'danger'); }
     });
   }
 
@@ -261,22 +261,22 @@
       try {
         const r = await api('/api/webhooks-saida/destinos', { method: 'POST', body: { name: f.get('name'), url: f.get('url'), events: f.getAll('ev'), include_contact: !!f.get('include_contact') } });
         await loadWh(); showSecret(r);
-      } catch (err) { alert(err.message); }
+      } catch (err) { dsToast(err.message, 'danger'); }
     };
     const id = (b) => b.closest('[data-wh]').dataset.wh;
     el.querySelectorAll('[data-whtest]').forEach((b) => b.onclick = async () => {
       b.disabled = true;
-      try { const r = await api(`/api/webhooks-saida/destinos/${id(b)}/testar`, { method: 'POST' }); alert(r.status === 'entregue' ? `✅ Entregue (HTTP ${r.last_http}).` : `❌ Falhou: ${r.last_error}`); loadWh(); } catch (err) { alert(err.message); b.disabled = false; }
+      try { const r = await api(`/api/webhooks-saida/destinos/${id(b)}/testar`, { method: 'POST' }); (r.status === 'entregue' ? dsToast(`Entregue (HTTP ${r.last_http}).`, 'ok') : dsToast(`Falhou: ${r.last_error}`, 'danger')); loadWh(); } catch (err) { dsToast(err.message, 'danger'); b.disabled = false; }
     });
     el.querySelectorAll('[data-whtog]').forEach((b) => b.onclick = async () => {
-      try { await api(`/api/webhooks-saida/destinos/${id(b)}`, { method: 'PUT', body: { active: b.dataset.whtog === '1' } }); loadWh(); } catch (err) { alert(err.message); }
+      try { await api(`/api/webhooks-saida/destinos/${id(b)}`, { method: 'PUT', body: { active: b.dataset.whtog === '1' } }); loadWh(); } catch (err) { dsToast(err.message, 'danger'); }
     });
     el.querySelectorAll('[data-whrot]').forEach((b) => b.onclick = async () => {
-      if (!confirm('Gerar um novo segredo? O atual para de valer agora e o destino precisa ser atualizado.')) return;
-      try { const r = await api(`/api/webhooks-saida/destinos/${id(b)}/segredo`, { method: 'POST' }); await loadWh(); showSecret(r); } catch (err) { alert(err.message); }
+      if (!(await dsConfirm({ titulo: 'Gerar novo segredo', texto: 'Gerar um novo segredo? O atual para de valer agora e o destino precisa ser atualizado.', confirmar: 'Gerar', perigo: true }))) return;
+      try { const r = await api(`/api/webhooks-saida/destinos/${id(b)}/segredo`, { method: 'POST' }); await loadWh(); showSecret(r); } catch (err) { dsToast(err.message, 'danger'); }
     });
     el.querySelectorAll('[data-whretry]').forEach((b) => b.onclick = async () => {
-      try { await api(`/api/webhooks-saida/entregas/${b.dataset.whretry}/reenviar`, { method: 'POST' }); loadWh(); } catch (err) { alert(err.message); }
+      try { await api(`/api/webhooks-saida/entregas/${b.dataset.whretry}/reenviar`, { method: 'POST' }); loadWh(); } catch (err) { dsToast(err.message, 'danger'); }
     });
   }
 

@@ -10,7 +10,7 @@
   const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '—');
   const qs = (o) => new URLSearchParams(Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v != null))).toString();
   const el = (id) => document.getElementById(id);
-  const fail = (err) => (window.dsToast ? dsToast(err.message, 'danger') : alert(err.message));
+  const fail = (err) => dsToast(err.message, 'danger');
   const opts = (obj, cur, empty) => (empty != null ? `<option value="">${esc(empty)}</option>` : '') + Object.entries(obj).map(([k, v]) => `<option value="${esc(k)}"${String(k) === String(cur ?? '') ? ' selected' : ''}>${esc(v)}</option>`).join('');
   const listOpts = (list, cur, empty) => (empty != null ? `<option value="">${esc(empty)}</option>` : '') + list.map((x) => `<option value="${x.id}"${Number(cur) === x.id ? ' selected' : ''}>${esc(x.label || x.name)}</option>`).join('');
   const fmt = (v, t) => (t === 'money' ? brl(v) : t === 'pct' ? pctTxt(v) : t === 'date' ? brDate(v) : v == null ? '—' : t === 'num' ? String(v).replace('.', ',') : esc(String(v)));
@@ -225,7 +225,7 @@
     if (pm) {
       const u = bx.meta.users.find((x) => x.id === Number(pm.dataset.biPerm)); const k = pm.dataset.k;
       const on = u.permissions.includes(k);
-      if (!on && !confirm(`Dar a ${u.name} a permissão "${PERMS.find((p) => p[0] === k)[1]}"?`)) return;
+      if (!on && !(await dsConfirm({ titulo: 'Liberar permissão', texto: `Dar a ${u.name} a permissão "${PERMS.find((p) => p[0] === k)[1]}"?`, confirmar: 'Permitir' }))) return;
       const next = on ? u.permissions.filter((x) => x !== k) : [...new Set([...u.permissions, k, ...(k === 'relatorios.agendar' ? ['relatorios.ver'] : [])])];
       try { await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } }); await loadMeta(); renderPerm(); } catch (err) { fail(err); }
       return;
@@ -235,7 +235,7 @@
     const ed = t.closest('[data-bi-editar]'); if (ed) return salvoForm(bx.saved.find((s) => s.id === Number(ed.dataset.biEditar)));
     const en = t.closest('[data-bi-agenv]');
     if (en) {
-      if (!confirm('Enviar agora para os destinatários deste agendamento?')) return;
+      if (!(await dsConfirm({ titulo: 'Enviar agora', texto: 'Enviar agora para os destinatários deste agendamento?', confirmar: 'Enviar' }))) return;
       try { const r = await api(`/api/bi/agendamentos/${en.dataset.biAgenv}/enviar`, { method: 'POST', body: {} }); toast(`Enviados: ${r.enviados} · sem canal: ${r.sem_canal} · sem permissão: ${r.sem_permissao} · falhas: ${r.falhas}`); loadAgenda(); } catch (err) { fail(err); }
       return;
     }
@@ -253,7 +253,7 @@
     if (a === 'meta-fecha') { el('biMForm').innerHTML = ''; return; }
     if (a === 'meta-copiar') {
       const to = el('biMM').value; const d = new Date(`${to}-15T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() - 1); const from = d.toISOString().slice(0, 7);
-      if (!confirm(`Copiar as metas ativas de ${from} para ${to}? As que já existem em ${to} ficam como estão.`)) return;
+      if (!(await dsConfirm({ titulo: 'Copiar metas', texto: `Copiar as metas ativas de ${from} para ${to}? As que já existem em ${to} ficam como estão.`, confirmar: 'Copiar' }))) return;
       try { const r = await api('/api/bi/metas/copiar', { method: 'POST', body: { from_month: from, to_month: to } }); toast(`${r.copied} meta(s) copiada(s)${r.skipped ? `, ${r.skipped} já existia(m)` : ''}`); loadMetas(); } catch (err) { fail(err); }
       return;
     }

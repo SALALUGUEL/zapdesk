@@ -74,8 +74,9 @@ test('144: lista de Lançamentos montada direto no padrão; caixa.js não adapta
 });
 
 test('144: formulários longos em .ds-form/.ds-field com obrigatórios marcados e erro por campo', () => {
-  const fc = read('form-campos.js');
-  for (const s of ['window.fc = fc', 'validar(form)', 'erroServidor(form, err, msgEl)', 'ds-req', 'ds-field-error', "classList.add('invalid')", 'aria-invalid']) assert.ok(fc.includes(s), `form-campos.js sem ${s}`);
+  // 145: a implementação foi para public/ds.js (dsForm*); window.fc continua como apelido que repassa
+  const fc = read('ds.js');
+  for (const s of ['window.fc = {', 'window.dsFormValidar = (form)', 'window.dsFormErroServidor = (form, err, msgEl)', 'ds-req', 'ds-field-error', "classList.add('invalid')", 'aria-invalid']) assert.ok(fc.includes(s), `ds.js sem ${s}`);
   const casos = [
     ['rh.js', 'rhEmpForm', "F('Nome completo'", 'data-rh-msg'],
     ['juridico.js', 'jurCaseForm', "F('Objeto / resumo'", 'data-jur-msg'],
@@ -115,7 +116,7 @@ test('144: CSP rígida (script-src self, sem unsafe-inline) só na página do pa
     const html = await r.text();
     assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/i.test(html), 'página do painel sem <script> inline');
   }
-  for (const u of ['/ajuda.html', '/ds-guia.html']) {
+  for (const u of ['/ajuda.html']) { // 145: /ds-guia.html passou a receber a CSP rígida (test/145-ux-r3.test.js)
     const r = await fetch(S.base + u);
     assert.equal(r.status, 200);
     const csp = r.headers.get('content-security-policy');

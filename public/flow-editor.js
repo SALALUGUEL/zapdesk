@@ -251,10 +251,10 @@ function fxSetType(id, type) {
   fxChanged(true);
 }
 
-function fxDelete(id) {
+async function fxDelete(id) {
   const inc = fxIncoming(id);
   const msg = inc.length ? `Apagar “${fxName(id)}”? ${inc.length} ligação(ões) apontam para ele e ficarão sem destino até você escolher outro.` : `Apagar “${fxName(id)}”?`;
-  if (!confirm(msg)) return;
+  if (!(await dsConfirm({ titulo: 'Apagar etapa', texto: msg, confirmar: 'Apagar', perigo: true }))) return;
   for (const [k, m] of Object.entries(FX.flow.nodes)) {
     if (k === id) continue;
     if (m.type === 'menu') (m.options || []).forEach((o) => { if (o.goto === id) o.goto = ''; });
@@ -291,7 +291,7 @@ async function fxSave(quiet) {
     if (!quiet) toast('Rascunho salvo');
     return true;
   } catch (err) {
-    alert(`Não foi possível salvar: ${err.message}`);
+    dsToast(`Não foi possível salvar: ${err.message}`, 'danger');
     return false;
   } finally {
     FX.saving = false; fxRenderStatus(); fxRenderProblems(); fxRenderOutline();
@@ -300,36 +300,36 @@ async function fxSave(quiet) {
 
 async function fxPublish() {
   if (fxDirty() && !(await fxSave(true))) return;
-  const note = prompt('O que mudou nesta versão? (opcional: aparece no histórico de versões)', '');
+  const note = (await dsPrompt({ titulo: 'Publicar o robô', rotulo: 'O que mudou nesta versão?', dica: 'Opcional: aparece no histórico de versões.', obrigatorio: false, confirmar: 'Publicar' }));
   if (note === null) return;
   try {
     FX.data = await api('/api/flow/whatsapp/publish', { method: 'POST', body: { note } });
     fxRenderAll(); fxSettingsLine();
     toast(`Publicado (versão ${FX.data.published.version}). O robô já usa este fluxo.`);
   } catch (err) {
-    alert(err.message);
+    dsToast(err.message, 'danger');
     await fxCheck(); $('#fxProbs').open = true;
   }
 }
 
 async function fxUnpublish() {
-  if (!confirm('Voltar ao menu clássico de setores? O robô deixa de usar o fluxo publicado. Nada é apagado.')) return;
+  if (!(await dsConfirm({ titulo: 'Voltar ao menu clássico', texto: 'Voltar ao menu clássico de setores? O robô deixa de usar o fluxo publicado. Nada é apagado.', confirmar: 'Voltar ao clássico' }))) return;
   try {
     FX.data = await api('/api/flow/whatsapp/unpublish', { method: 'POST' });
     fxRenderAll(); fxSettingsLine(); toast('Menu clássico reativado');
-  } catch (err) { alert(err.message); }
+  } catch (err) { dsToast(err.message, 'danger'); }
 }
 
 /** Modelos: substituem o RASCUNHO (o que está no ar não muda até publicar). */
 async function fxTemplate(name) {
   if (!name) return;
-  if (!confirm('Substituir o RASCUNHO pelo modelo? O que está no ar não muda até você publicar.')) return;
+  if (!(await dsConfirm({ titulo: 'Usar modelo', texto: 'Substituir o RASCUNHO pelo modelo? O que está no ar não muda até você publicar.', confirmar: 'Substituir', perigo: true }))) return;
   try {
     const t = await api(`/api/flow/whatsapp/template/${name}`);
     FX.flow = fxClone(t.flow); FX.sel = FX.flow.start || null;
     fxSetTab('estrutura'); fxChanged(true);
-    if (t.missing?.length) alert(`Estes setores ainda não existem e ficaram ligados à fila geral: ${t.missing.join(', ')}.`);
-  } catch (err) { alert(err.message); }
+    if (t.missing?.length) dsAlert({ titulo: 'Setores que faltam', tipo: 'warn', texto: `Estes setores ainda não existem e ficaram ligados à fila geral: ${t.missing.join(', ')}.` });
+  } catch (err) { dsToast(err.message, 'danger'); }
 }
 
 async function fxVersions() {
@@ -338,17 +338,17 @@ async function fxVersions() {
     $('#fxVersList').innerHTML = list.length ? list.map((v) => `<div class="fx-ver"><div><b>Versão ${v.version}</b>${v.active ? ' <span class="fx-pill">no ar</span>' : ''}<div class="muted small-note">${esc(fxStamp(v.created_at * 1000))} · ${esc(v.user_name || 'sistema')}${v.note ? ` · ${esc(v.note)}` : ''}</div></div><button type="button" class="btn small" data-restore="${v.id}">Copiar para o rascunho</button></div>`).join('')
       : '<p class="muted">Ainda não há versões publicadas.</p>';
     if (!$('#fxVers').open) $('#fxVers').showModal();
-  } catch (err) { alert(err.message); }
+  } catch (err) { dsToast(err.message, 'danger'); }
 }
 
 async function fxRestore(id) {
-  if (!confirm('Copiar esta versão para o rascunho? O que está no ar não muda até você publicar.')) return;
+  if (!(await dsConfirm({ titulo: 'Restaurar versão', texto: 'Copiar esta versão para o rascunho? O que está no ar não muda até você publicar.', confirmar: 'Copiar para o rascunho' }))) return;
   try {
     FX.data = await api(`/api/flow/whatsapp/versions/${id}/restore`, { method: 'POST' });
     FX.flow = fxClone(FX.data.draft); FX.savedJson = JSON.stringify(FX.flow); FX.sel = FX.flow.start || null;
     $('#fxVers').close(); fxSetTab('estrutura'); fxRenderAll(); fxCheck();
     toast('Versão copiada para o rascunho. Publique para colocar no ar.');
-  } catch (err) { alert(err.message); }
+  } catch (err) { dsToast(err.message, 'danger'); }
 }
 
 // ---------- testar: a mesma conversa do WhatsApp, sem enviar nada ----------
@@ -406,13 +406,13 @@ async function openFlow() {
   try {
     FX.meta ||= await api('/api/flow/meta');
     await fxLoad();
-  } catch (err) { return alert(err.message); }
+  } catch (err) { return dsToast(err.message, 'danger'); }
   if ($('#moreDlg').open) $('#moreDlg').close();
   if ($('#adminDlg')?.open) $('#adminDlg').close();
   // alterações que não foram salvas neste aparelho (página fechada, internet caiu…): oferece recuperar
   try {
     const b = JSON.parse(localStorage.getItem(fxBackupKey()) || 'null');
-    if (b?.flow && JSON.stringify(b.flow) !== FX.savedJson && confirm(`Há alterações do robô que não foram salvas neste aparelho (${fxStamp(b.at)}). Recuperar essas alterações?`)) {
+    if (b?.flow && JSON.stringify(b.flow) !== FX.savedJson && (await dsConfirm({ titulo: 'Recuperar alterações', texto: `Há alterações do robô que não foram salvas neste aparelho (${fxStamp(b.at)}). Recuperar essas alterações?`, confirmar: 'Recuperar', cancelar: 'Descartar' }))) {
       FX.flow = b.flow; FX.sel = FX.flow.start || null;
     }
   } catch { /* sem armazenamento local */ }
@@ -420,8 +420,8 @@ async function openFlow() {
   fxSetTab('estrutura'); fxRenderAll(); fxCheck(); fxSimStart();
 }
 
-function fxClose() {
-  if (fxDirty() && !confirm('Sair sem salvar? As alterações ficam guardadas neste aparelho e você pode recuperá-las ao abrir o editor de novo.')) return;
+async function fxClose() {
+  if (fxDirty() && !(await dsConfirm({ titulo: 'Sair sem salvar', texto: 'As alterações ficam guardadas neste aparelho e você pode recuperá-las ao abrir o editor de novo.', confirmar: 'Sair sem salvar', cancelar: 'Continuar editando', perigo: true }))) return;
   $('#flowDlg').close();
 }
 
@@ -484,6 +484,7 @@ $('#fxSimForm').onsubmit = (e) => {
 $('#fxSimRestart').onclick = fxSimStart;
 $('#fxSimClosed').onchange = fxSimStart;
 $('#fxSimLunch').onchange = fxSimStart;
-$('#flowDlg').addEventListener('cancel', (e) => { if (fxDirty() && !confirm('Sair sem salvar? As alterações ficam guardadas neste aparelho.')) e.preventDefault(); });
+// 145: Esc com alterações — segura o fechamento e pergunta no diálogo do padrão (o confirm nativo era síncrono)
+$('#flowDlg').addEventListener('cancel', (e) => { if (fxDirty()) { e.preventDefault(); fxClose(); } });
 $('#flowDlg').addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); fxSave(false); } });
 window.addEventListener('beforeunload', (e) => { if ($('#flowDlg')?.open && fxDirty()) { fxBackupNow(); e.preventDefault(); e.returnValue = ''; } });
