@@ -172,3 +172,43 @@ Pedido recusado (403/400) não grava nada. Também na 137:
 
 Ainda não há tela: a conferência é chamada pela API (próximo passo: um cartão em Segurança).
 
+## 9. Rodada 4 (frente 138): varredura automática das rotas e correções
+
+**Varredura automática** — `test/seguranca-rotas.test.js` sobe o servidor de verdade, lê a lista de TODAS as rotas do app
+Express (`src/core/rotas.js`; o servidor grava a lista só quando recebe `ZAPDESK_ROTAS_ARQUIVO`, nos testes) e confere:
+
+1. **Sem login**: toda rota `/api/*` e da área logada do portal (`/portal/api/*`) responde **401**, fora a lista revisada
+   `PUBLICAS` (login/sair, webhook do gateway, aceite do contrato/aditivo e fatura pelo link com token, formulários e login do
+   portal). **Rota nova sem `auth` faz o teste falhar** — proteja a rota ou, se ela é pública de propósito, revise e inclua na lista.
+2. **Atendente só com as permissões padrão**: as áreas sensíveis (financeiro, caixa, cobrança, faturamento, contabilidade, fiscal,
+   RH, jurídico, segurança, compliance, integrações, licenciamento, migração, webhooks, diretoria, orçamento, precificação,
+   patrimônio, sinistros, manutenção, compras, backup e ajustes) não respondem 2xx, fora as rotas "minhas/meu" revisadas
+   (`AGENTE_PODE`: próprias despesas e cartões, "eu" do RH, minhas sessões, minha 2FA, meu plano). Nenhum erro 500.
+3. **Administrador de outra empresa**: chama TODAS as rotas (GET e as que alteram, com ids da empresa 1) e nenhuma resposta traz
+   dado da empresa 1; a assinatura (hash) de todas as linhas da empresa 1 é a mesma antes e depois.
+4. **Restrito às suas unidades**: nada da outra unidade aparece em nenhuma rota GET (exceções revisadas abaixo).
+5. **Lion**: nunca tem permissão HUMAN_ONLY; só `LION_ALLOWED`; e os lugares do código que agem "como Lion" ficam presos a
+   cotação, criar pedido, vínculo com o CRM e auditoria (uso novo do ator Lion faz o teste falhar para revisão).
+6. Cabeçalhos, cookie, limite de tentativas, CSRF, arquivo `.html` da conversa e registro de acesso LGPD (abaixo).
+
+**Correções desta rodada**
+
+| Gravidade | Onde | O que acontecia | Correção |
+|---|---|---|---|
+| Alta | `GET /media/:file` (`src/server.js`) | Documento recebido pelo WhatsApp com tipo `text/html` era gravado como `.html` e aberto na própria página do sistema: o script do remetente rodaria com a sessão de quem abriu (XSS armazenado vindo de fora) | Fora da lista de tipos seguros (foto, áudio, vídeo, PDF, texto): sempre **download** (`attachment`) e documento isolado (`Content-Security-Policy: default-src 'none'; sandbox`) |
+| Alta | `/api/portal/settings`, `/api/portal/dbx/*`, `/api/portal/mail/test`, `/api/portal/docs/test` | O administrador de **outra empresa** (licenciado) alterava as configurações da INSTALAÇÃO (site, e-mail SMTP, pastas e conexão do Dropbox — tabela `settings`, sem empresa) | Só com a **empresa principal** ativa; as demais recebem **403** `SO_EMPRESA_PRINCIPAL` |
+| Média | Pedidos e contratos (`/api/lion/reservations`, `/api/contracts`, `/api/rent/*`, `/api/frota/checkout/*`, `/api/frota/caucao/reserva|contrato/:id`, `/api/marketing/pedidos/:id/marketing`) | O funcionário restrito via pedidos/contratos de outra unidade | Escopo pela unidade do pedido/contrato (`reservationGuard`, `keepReservationsInScope`, `keepContractsInScope` em `src/core/escopo.js`); sem unidade continua visível |
+| Média | `GET/POST /api/compras/os/:id/avaliacao`, `GET /api/ligacoes/compras/pedidos/:id` | Restrito via/avaliava OS de carro e compra de outra unidade | 404 fora do escopo (mesma regra de `purchaseOf`/carro) |
+| Baixa | Página principal | Sem CSP; sem HSTS | CSP de base em todas as respostas (`object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'`) e HSTS atrás de HTTPS. Scripts e estilos não foram restringidos: a tela usa estilos inline e janelas de impressão com script (ver pendências) |
+| Baixa (LGPD) | Ficha do cliente, cliente 360 e dados sensíveis do RH | Abrir a ficha não deixava registro de acesso | `lgpd.dados_acessados` na auditoria (uma vez a cada 30 min por pessoa e registro), também no relatório do titular (`src/core/acesso-dados.js`) |
+| Baixa (LGPD) | Relatório do titular | Não trazia cobranças, faturas e multas ligadas ao cliente | Seções novas `cobrancas`, `faturas`, `multas` (JSON e página). A anonimização continua NÃO apagando lançamentos financeiros e documentos fiscais (guarda por obrigação legal, art. 16, I) |
+
+**Conferido e mantido**: cookie da sessão `HttpOnly; SameSite=Lax` e `Secure` atrás de HTTPS; bloqueio por tentativas (5 em 15 min por
+usuário, 20 por IP → 429); 2FA (aplicativo e WhatsApp — `test/2fa-whatsapp.test.js`); CSRF por Origem/Referer; uploads com limite de tamanho
+em todos os `multer` (nome do arquivo gerado pelo servidor, `path.basename` nas leituras); injeção SQL — varredura com aspas, `--` e chaves
+JSON maliciosas em todas as rotas sem nenhum erro de SQL (as consultas montadas com nomes de coluna usam listas fixas do código);
+telas — varredura dos `innerHTML` de `public/*.js`: os dados vindos do servidor passam por `esc()`.
+
+**Escopo por unidade — o que fica de fora (revisado)**: telas que mostram só NOMES (unidades, contas, locais, centros de custo) para
+escolher; o local padrão no cadastro de itens do estoque (catálogo da empresa); contabilidade, orçamento, jurídico, auditoria de
+segurança e as listas de usos de cupom, indicações e NPS do Marketing (áreas centrais, sem unidade por natureza).

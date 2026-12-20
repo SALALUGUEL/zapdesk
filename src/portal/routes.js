@@ -303,6 +303,9 @@ export function portalRouter({ auth }) {
   const ver = perm('solicitacoes.ver');
   const atender = perm('solicitacoes.atender');
   const admin = (req, res, next) => (req.user.role === 'admin' || req.user.is_superadmin ? next() : res.status(403).json({ error: 'Só administradores' }));
+  // 138: site, e-mail (SMTP) e Dropbox do portal são da INSTALAÇÃO (tabela settings, sem company_id): só o administrador
+  // com a empresa principal ativa altera — o administrador de outra empresa (licenciado) recebe 403.
+  const principal = (req, res, next) => (Number(cid(req)) === 1 /* ATD_COMPANY de src/core/empresa-ativa.js (não importado aqui por causa da ordem das migrações) */ ? next() : res.status(403).json({ error: 'Configuração do site, do e-mail e do Dropbox: só na empresa principal', code: 'SO_EMPRESA_PRINCIPAL' }));
 
   r.get('/meta', auth, ver, wrap((req) => ({
     types: Object.fromEntries(Object.entries(store.TYPES).map(([k, t]) => [k, { label: t.label, icon: t.icon, audience: t.audience, sla: t.sla }])),
@@ -374,15 +377,15 @@ export function portalRouter({ auth }) {
   r.get('/proprietario/veiculos/:id/documentos', auth, wrap((req) => repasse.staffDocs(cid(req), actor(req), req.params.id)));
   r.put('/proprietario/documentos/:id', auth, wrap((req) => repasse.staffSetDocVisible(cid(req), actor(req), req.params.id, !!req.body?.visivel)));
   r.get('/proprietario/repasse', auth, wrap((req) => repasse.staffRepasseReport(cid(req), actor(req), String(req.query.mes || ''))));
-  r.post('/docs/test', auth, admin, wrap(() => accounts.testDocs()));
+  r.post('/docs/test', auth, admin, principal, wrap(() => accounts.testDocs()));
   // Pastas da empresa no Dropbox (conexão separada da do backup; só as pastas de clientes e fornecedores)
-  r.post('/dbx/start', auth, admin, wrap((req) => ({ url: dropbox.companyStart(req.body?.app_key) })));
-  r.post('/dbx/finish', auth, admin, wrap(async (req) => {
+  r.post('/dbx/start', auth, admin, principal, wrap((req) => ({ url: dropbox.companyStart(req.body?.app_key) })));
+  r.post('/dbx/finish', auth, admin, principal, wrap(async (req) => {
     const st = await dropbox.companyFinish(req.body?.code);
     accounts._clearRootCache();
     return { ...st, test: await accounts.testDocs() };
   }));
-  r.post('/dbx/disconnect', auth, admin, wrap(() => { accounts._clearRootCache(); return dropbox.companyDisconnect(); }));
+  r.post('/dbx/disconnect', auth, admin, principal, wrap(() => { accounts._clearRootCache(); return dropbox.companyDisconnect(); }));
   // Importar a listagem de clientes ou de fornecedores do sistema de locação (.xlsx)
   r.post('/import', auth, admin, (req, res, next) => sheetFile.single('file')(req, res, (err) => (err ? res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'Planilha grande demais (até 25 MB).' : 'Envie a planilha .xlsx.' }) : next())),
     wrap((req) => {
@@ -390,7 +393,7 @@ export function portalRouter({ auth }) {
       return importar.importXlsx(cid(req), { type: 'user', id: req.user.id }, String(req.body?.kind || ''), req.file.buffer);
     }));
   r.put('/suppliers/:id', auth, atender, wrap(async (req) => { const s = await store.updateSupplier(cid(req), actor(req), req.params.id, req.body || {}, { canApprove: can(actor(req), 'fornecedores.aprovar') }); return { ...s, portal_access: accounts.staffSupplierInfo(s) }; }));
-  r.put('/settings', auth, admin, wrap((req) => {
+  r.put('/settings', auth, admin, principal, wrap((req) => {
     const b = req.body || {};
     if (b.mail && typeof b.mail === 'object') mailer.saveMailSettings(b.mail, req.user.id);
     const saved = store.saveSettings(b);
@@ -398,7 +401,7 @@ export function portalRouter({ auth }) {
     return { ...saved, mail: mailer.mailSettings(), mail_ready: mailer.mailConfigured(), dbx_company: dropbox.companyStatus() };
   }));
   // "Testar e-mail": manda um e-mail de teste para o endereço informado (ou o do usuário)
-  r.post('/mail/test', auth, admin, wrap(async (req) => {
+  r.post('/mail/test', auth, admin, principal, wrap(async (req) => {
     const to = String(req.body?.to || '').trim().toLowerCase();
     try {
       await mailer.sendMail({ to, subject: 'Teste do ZapDesk: e-mail funcionando', text: 'Este é um teste do envio de e-mail do ZapDesk (códigos de acesso do site).\n\nSe chegou, está tudo certo.' });

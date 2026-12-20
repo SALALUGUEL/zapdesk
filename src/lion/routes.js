@@ -10,7 +10,7 @@ import { linkReservation } from '../crm/customers.js';
 import { lionSettings } from './agent.js';
 import { aiEnabled } from '../ai.js';
 import { dashboard } from './dashboard.js';
-import { unitScope } from '../core/escopo.js'; // M07: Painel do gestor por unidade para o restrito
+import { unitScope, keepReservationsInScope, reservationGuard } from '../core/escopo.js'; // M07: Painel do gestor por unidade para o restrito; 138: pedidos por unidade
 import { recordManualChange } from '../precificacao.js';
 
 // ---------------------------------------------------------------------------
@@ -89,7 +89,8 @@ export function lionRouter({ auth, sendText, recordOutgoing }) {
   r.post('/quote', auth, wrap((req) => resv.quote(cid(req), actor(req), req.body || {})));
 
   // ----- pedidos de reserva -----
-  r.get('/reservations', auth, perm('reservas.ver'), wrap((req) => ({ list: resv.listRequests(cid(req), { status: String(req.query.status || ''), q: String(req.query.q || '') }), statuses: resv.STATUS })));
+  r.use('/reservations/:id', reservationGuard(auth, 'reserva')); // 138: restrito às suas unidades — pedido de outra unidade = 404
+  r.get('/reservations', auth, perm('reservas.ver'), wrap((req) => ({ list: keepReservationsInScope(cid(req), unitScope(req.user, cid(req)), resv.listRequests(cid(req), { status: String(req.query.status || ''), q: String(req.query.q || '') }), (x) => x.id), statuses: resv.STATUS })));
   r.post('/reservations', auth, wrap((req) => {
     const out = resv.createRequest(cid(req), actor(req), req.body || {});
     try { linkReservation(cid(req), actor(req), out.id); } catch (err) { console.error('CRM: vínculo da reserva falhou:', err.message); }

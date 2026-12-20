@@ -140,7 +140,8 @@ test('360º: isolamento entre empresas (outra empresa não abre nem mistura dado
 });
 
 test('360º: rota HTTP com login, empresa do usuário e só leitura', async () => {
-  const before = db.prepare('SELECT COUNT(*) FROM audit_log').pluck().get();
+  // 138: abrir a ficha grava só o registro de acesso a dados pessoais (lgpd.dados_acessados, LGPD art. 37); nada mais
+  const before = db.prepare("SELECT COUNT(*) FROM audit_log WHERE action <> 'lgpd.dados_acessados'").pluck().get();
   const ok = await fetch(`${base}/api/crm/customers/${cust.id}/360`, { headers: { 'x-user': '2' } });
   assert.equal(ok.status, 200);
   const j = await ok.json();
@@ -150,5 +151,6 @@ test('360º: rota HTTP com login, empresa do usuário e só leitura', async () =
   assert.equal(no.status, 404); // 120: cadastro de outra empresa = 404
   assert.match((await no.json()).error, /não encontrado/i);
   assert.equal((await fetch(`${base}/api/crm/customers/${cust.id}/360`)).status, 401);
-  assert.equal(db.prepare('SELECT COUNT(*) FROM audit_log').pluck().get(), before, 'abrir a ficha não grava nada');
+  assert.equal(db.prepare("SELECT COUNT(*) FROM audit_log WHERE action <> 'lgpd.dados_acessados'").pluck().get(), before, 'abrir a ficha não grava nada além do registro de acesso');
+  assert.equal(db.prepare("SELECT COUNT(*) FROM audit_log WHERE action = 'lgpd.dados_acessados' AND entity_id = ?").pluck().get(String(cust.id)), 1, 'acesso registrado uma vez');
 });

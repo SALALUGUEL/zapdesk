@@ -30,7 +30,7 @@ import { migration, hasColumn } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { isoDate } from './core/validate.js';
 import { can, requirePerm, PermissionError } from './core/permissions.js';
-import { scopeOf, assertVehicleInScope, vehicleInScope, visibleVehicleIds } from './core/escopo.js';
+import { scopeOf, assertVehicleInScope, vehicleInScope, visibleVehicleIds, unitInScope } from './core/escopo.js';
 import './licitacoes/store.js';                 // 034, 095
 import './frota/store.js';                      // 030
 import './frota/multas.js';                     // 032
@@ -362,7 +362,9 @@ export function requestFromOrder(cid, actor, osId, b = {}) {
 export function purchaseLinks(cid, actor, purchaseId) {
   needAny(actor, ['compras.solicitar', 'compras.gerenciar', 'compras.aprovar', 'estoque.ver'], 'Sem permissão: ver as compras');
   const p = db.prepare('SELECT * FROM purchases WHERE id = ? AND company_id = ?').get(Number(purchaseId), cid);
-  if (!p) throw fail('NAO_ENCONTRADO', 'Requisição de compra não encontrada', 404);
+  // 138: restrito às suas unidades só vê a requisição da unidade dele (mesma regra de src/compras.js purchaseOf)
+  const pUnit = p ? (p.unit_id ?? (p.location_id ? db.prepare('SELECT unit_id FROM stock_locations WHERE id = ?').pluck().get(p.location_id) ?? null : null)) : null;
+  if (!p || !unitInScope(scopeOf(actor, cid), pUnit)) throw fail('NAO_ENCONTRADO', 'Requisição de compra não encontrada', 404);
   const w = p.work_order_id ? db.prepare('SELECT id, number, status, plate, vehicle_id FROM fleet_work_orders WHERE id = ? AND company_id = ?').get(p.work_order_id, cid) : null;
   const tireLines = db.prepare(`SELECT rl.id, rl.qty_milli, rl.unit_cents, r.date, r.location_id, pi.description, si.id AS item_id, si.code AS item_code,
       (SELECT COUNT(*) FROM fleet_tires t WHERE t.receipt_line_id = rl.id) AS tires
