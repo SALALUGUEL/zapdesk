@@ -117,7 +117,8 @@ before(async () => {
       if (pula.has(tb) || ids[tb]) continue;
       const cols = d.prepare(`PRAGMA table_info("${tb}")`).all().map((c) => c.name);
       if (!cols.includes('company_id')) continue;
-      const id = semear(d, tb, { company_id: 1 }, EMP1);
+      // conta de e-mail desligada: a sincronização automática (IMAP) não mexe nela durante a conferência do teste 3
+      const id = semear(d, tb, tb === 'email_accounts' ? { company_id: 1, active: 0 } : { company_id: 1 }, EMP1);
       if (id) ids[tb] = Number(id);
     }
     // uma conversa do WhatsApp (empresa principal) com arquivo .html recebido de fora
