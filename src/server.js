@@ -123,6 +123,7 @@ import * as portal from './portal/store.js';
 import * as portalAccess from './portal/acesso.js';
 import { REVIEW_DEFAULTS, validReviewUrl } from './avaliacao.js';
 import * as ativa from './core/empresa-ativa.js'; // 111: empresa ativa (multi-CNPJ) e atendimento só na empresa principal
+import { rastreioAjustes, integridadeRouter } from './core/integridade.js'; // 137: auditoria dos ajustes antigos e conferência de integridade
 
 const PORT = Number(process.env.PORT || 3000);
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -155,6 +156,7 @@ app.use('/api', (req, res, next) => {
   if (!sameOrigin(req.headers)) return res.status(403).json({ error: 'Pedido bloqueado: veio de outro site' });
   next();
 });
+app.use(rastreioAjustes()); // 137: grava audit_log das rotas antigas de usuários/ajustes/disparos (só depois de responder com sucesso)
 
 // ---------- autenticação ----------
 function parseCookies(header = '') {
@@ -1057,6 +1059,7 @@ app.use('/api/atendimento', atd.atendimentoRouter({ auth })); // 100: SLA e dist
 app.use('/api/atendimento', atdc.atendimentoCanaisRouter({ auth })); // 112: horário por canal e etiquetas por equipe
 app.use('/api/atendimento', atdp.atendimentoPesquisaRouter({ auth })); // 119: pesquisa de satisfação por canal
 app.use('/api/ligacoes', ligacoesRouter({ auth })); // 107: ligações entre módulos (docs/LIGACOES.md)
+app.use('/api/integridade', integridadeRouter({ auth })); // 137: conferência de integridade entre módulos (só leitura, seguranca.ver)
 app.use('/api/empresa-ativa', ativa.empresaAtivaRouter({ auth, sessionOf: (req) => hashToken(parseCookies(req.headers.cookie)[COOKIE] || '') })); // 111: troca de empresa ativa e acessos
 atd.setAtendimentoDeps({
   isOpen: () => getSetting('hours_enabled') !== '1' || bot.isOpenNow(),

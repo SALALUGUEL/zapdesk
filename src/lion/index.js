@@ -91,6 +91,7 @@ import '../migracao.js'; // 118 (M25 migração de dados: lotes de planilha com 
 import '../fin-reserva-online.js'; import '../atendimento-pesquisa-canal.js'; import '../portal/proprietario-repasse.js'; import '../licenciamento-royalties.js'; // 119 (Financeiro: pagamento online de reserva lançado como recebido, estorno revertendo; Atendimento: pesquisa de satisfação por canal; SAL OWNER: repasse "o que seria devido" e documentos; Franquias: relatório mensal do que seria devido)
 import '../fin-reajuste.js'; // 125 (Financeiro: reajuste de recorrentes por índice, opção desligada por padrão; acordo × fatura em cobranca.js; justificativa de cotação em compras.js)
 import '../licenciamento-regras.js'; // 126 (Franquias: limites do plano com aviso/bloqueio e exceção, exclusividade territorial, módulos fora do plano — opções desligadas por padrão)
+import '../core/indices-137.js'; // 137 (SAL CORE + QUALITY: índices medidos com EXPLAIN QUERY PLAN, rastreio dos ajustes antigos e conferência de integridade)
 import { sweepExpired } from './reservations.js';
 
 try {

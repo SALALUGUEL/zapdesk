@@ -350,7 +350,8 @@ export function approve(cid, actor, id, b = {}) {
   // confirmação do valor que a pessoa viu na tela (evita aprovar um orçamento que mudou no meio do caminho)
   if (b.total_cents !== undefined && b.total_cents !== null && Number(b.total_cents) !== total) throw fail('ORCAMENTO_MUDOU', `O orçamento mudou (agora ${brl(total)}). Confira e aprove de novo.`, 409);
   // Governança (067): alçada de aprovação. Sem regra cadastrada, passa direto (como antes).
-  const alc = checkAlcada(cid, 'os', total, actor, { requesterId: w.created_by, refId: w.id, comentario: b.note });
+  // 137: quem abriu a OS e quem enviou o orçamento para aprovação são os solicitantes (como na Compra: created_by + submitted_by)
+  const alc = checkAlcada(cid, 'os', total, actor, { requesterId: [w.created_by, w.submitted_by].filter(Boolean), refId: w.id, comentario: b.note });
   if (!alc.concluida) {
     log(w.id, u.id, `✍️ ${alc.mensagem} — etapa ${alc.etapa} aprovada por ${u.name || `usuário ${u.id}`}: ${brl(total)}`);
     return { ...orderDetail(cid, actor, w.id), alcada: alc };

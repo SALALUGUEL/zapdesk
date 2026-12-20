@@ -16,6 +16,8 @@ As três são **só de pessoas** (`HUMAN_ONLY`): o **Lion (IA) nunca** vê, abre
 
 Lançar a conta a pagar ao concluir exige também **`financeiro.editar`**.
 
+**Segregação de funções (137):** quem **abriu** a OS e quem **enviou o orçamento** para aprovação são os solicitantes: nenhum dos dois aprova esse orçamento (como na Compra, que já considerava quem criou e quem enviou). Sem regra de alçada, o administrador pode se autoaprovar (fica marcado em "Autoaprovações"); com regra, vale o que a alçada permitir.
+
 ## Campos da OS
 
 Veículo da frota, **tipo** (preventiva, corretiva, sinistro, revisão), **km**, **oficina** (fornecedor cadastrado pelo site, ou nome + CNPJ digitados), **descrição do problema**, data de abertura, **previsão de retorno**, entrada na oficina, conclusão. A numeração é por empresa: **OS-00001**, OS-00002…

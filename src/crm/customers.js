@@ -350,6 +350,7 @@ export function saveOpportunity(companyId, actor, id, b) {
         b.lost_reason !== undefined ? txt(b.lost_reason, 300) : o.lost_reason, b.owner_id !== undefined ? Number(b.owner_id) || null : o.owner_id, t, o.id);
     if (next !== o.stage) {
       addNote(companyId, actor, o.customer_id, `Oportunidade "${o.title}": ${OPP_STAGES[o.stage]} → ${OPP_STAGES[next]}`, 'funil');
+      audit(companyId, actor, 'crm.oportunidade_etapa', 'opportunity', o.id, { de: o.stage, para: next, ...(next === 'perdido' ? { motivo: txt(b.lost_reason ?? o.lost_reason, 300) } : {}) }); // 137
       if (next === 'ganho') db.prepare("UPDATE customers SET stage = 'cliente', updated_at = ? WHERE id = ? AND stage = 'lead'").run(t, o.customer_id);
     }
     return o.id;
@@ -360,6 +361,7 @@ export function saveOpportunity(companyId, actor, id, b) {
   const oid = Number(db.prepare('INSERT INTO opportunities (company_id, customer_id, title, stage, value_cents, owner_id, reservation_id, expected_close, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
     .run(companyId, Number(b.customer_id), title, stage || 'novo', value, Number(b.owner_id) || (actor?.type === 'user' ? actor.user.id : null), Number(b.reservation_id) || null, isoDate(b.expected_close), t, t).lastInsertRowid);
   addNote(companyId, actor, Number(b.customer_id), `Nova oportunidade: ${title}`, 'funil');
+  audit(companyId, actor, 'crm.oportunidade_criada', 'opportunity', oid, { cliente: Number(b.customer_id), etapa: stage || 'novo', valor_cents: value }); // 137
   return oid;
 }
 
