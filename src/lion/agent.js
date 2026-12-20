@@ -5,6 +5,7 @@ import * as resv from './reservations.js';
 import { brl, KM_PACKAGES } from './pricing.js';
 import { linkReservation } from '../crm/customers.js';
 import { SETORES, juntarDados, faltando, encaminhar } from './setores.js'; // 132: coleta e encaminhamento ao setor
+import { responderPelaFaq, registrarAtendimento } from './gestao.js'; // 140: FAQ da empresa, registro das cotações
 
 // ---------------------------------------------------------------------------
 // LION — assistente virtual que faz a COTAÇÃO pelo WhatsApp.
@@ -170,8 +171,11 @@ const HUMAN = /\b(atendente|humano|pessoa|falar com voc[eê]s|reclama[cç][aã]o
  *  classify(transcript) — 132: IA que diz de que setor é o assunto e copia os dados já informados (ai.classifySector).
  *                         Sem ela, o pedido de atendente vai direto para a fila, como antes.
  *  route(chatId, deptId) — 132: põe a conversa na fila do setor escolhido (bot.js: queue)
+ *  faq(pergunta, itens) — 140: IA que só ESCOLHE qual pergunta frequente ATIVA serve (id ou 0). O Lion manda a resposta
+ *                         cadastrada como está. Sem ela (ou sem FAQ ativa), nada muda.
+ *  summarize(chatId)    — 140: resumo da conversa (ai.summarize) anexado ao encaminhamento ao setor. Falhou/demorou: encaminha sem.
  */
-export function createLion({ send, extract, note, aiOn, hold = () => {}, release = () => {}, menu = () => {}, classify = null, route = null }) {
+export function createLion({ send, extract, note, aiOn, hold = () => {}, release = () => {}, menu = () => {}, classify = null, route = null, faq = null, summarize = null }) {
   // Uma mensagem por vez em cada conversa: a IA demora, e sem fila duas mensagens podiam criar dois pedidos.
   const filas = new Map();
   function emFila(chatId, tarefa) {
@@ -267,6 +271,7 @@ export function createLion({ send, extract, note, aiOn, hold = () => {}, release
       } else if (s.step === 'confirmar' && YES.test(body)) {
         return await finish(chat, s);
       } else {
+        if (faq && await respostaDaFaq(chat, s, body)) return true; // 140: pergunta geral respondida pela FAQ da empresa
         const d = new Date(Date.now() - 4 * 3600000);
         x = await extract(transcript(chat.id, s.started_at), {
           hoje: ymdNow(), diaSemana: WEEK[d.getUTCDay()],
@@ -309,11 +314,28 @@ export function createLion({ send, extract, note, aiOn, hold = () => {}, release
       }
       st.km = km; st.quoted_total = q.totalCents; s.step = 'confirmar'; saveSession(s);
       await send(chat.id, quoteText(q, st, protections));
+      try { registrarAtendimento(s.company_id, { canal: canalDe(chat.id), kind: 'cotacao', modulo: 'comercial', chatId: chat.id, detail: { model_id: st.model_id, dias: q.days } }); } catch (err) { console.error('Lion: registro da cotação:', err.message); } // 140: indicadores
       return true;
     } catch (err) {
       console.error('Lion:', err.message);
       return voltarMenu(chat, T.confused, 'erro: ' + String(err.message).slice(0, 80));
     }
+  }
+
+  // ---------- 140: perguntas frequentes da empresa (só as ATIVAS, revisadas por uma pessoa) ----------
+  const CONTINUA = {
+    datas: 'Quando quiser, me diga as *datas de retirada e devolução* para eu fazer a sua cotação.',
+    veiculo: 'Para seguir com a cotação, responda com o *número* da opção.',
+    confirmar: 'Para enviar o pedido para a nossa equipe, responda *SIM*.',
+  };
+  async function respostaDaFaq(chat, s, body) {
+    const r = await responderPelaFaq(s.company_id, body, faq);
+    if (!r) return false;
+    saveSession(s);
+    const texto = `ℹ️ *Informação da empresa:*\n${r.answer}\n\n${CONTINUA[s.step] || CONTINUA.datas}`;
+    try { registrarAtendimento(s.company_id, { canal: canalDe(chat.id), kind: 'faq', chatId: chat.id, pergunta: body, resposta: r.answer, detail: { faq_id: r.id } }); } catch (err) { console.error('Lion: registro da FAQ:', err.message); }
+    await send(chat.id, texto);
+    return true;
   }
 
   // ---------- 132: assunto de outro setor → coleta dos dados mínimos → fila do setor ----------
@@ -341,6 +363,16 @@ export function createLion({ send, extract, note, aiOn, hold = () => {}, release
     return pedirOuEncaminhar(chat, s);
   }
 
+  const RESUMO_MS = 15000;
+  async function resumir(chatId) {
+    if (!summarize) return null;
+    let timer;
+    try {
+      const espera = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('resumo demorou')), RESUMO_MS); });
+      return String(await Promise.race([summarize(chatId), espera]) || '').trim() || null;
+    } catch (err) { console.error('Lion: resumo da conversa:', err.message); return null; } finally { clearTimeout(timer); }
+  }
+
   async function pedirOuEncaminhar(chat, s) {
     const st = s.state;
     const falta = faltando(st.setor, st.dados);
@@ -351,7 +383,8 @@ export function createLion({ send, extract, note, aiOn, hold = () => {}, release
       return true;
     }
     endSession(chat.id);
-    const out = encaminhar({ cid: s.company_id, chatId: chat.id, setor: st.setor, dados: st.dados, canal: canalDe(chat.id) }, { route, note });
+    const resumo = await resumir(chat.id); // 140: resumo da conversa para o setor (não atrasa mais que RESUMO_MS)
+    const out = encaminhar({ cid: s.company_id, chatId: chat.id, setor: st.setor, dados: st.dados, canal: canalDe(chat.id), resumo }, { route, note });
     try {
       await send(chat.id, `Pronto! ✅ Encaminhei seu atendimento para o setor *${out.department?.name || SETORES[st.setor].rotulo}*${out.protocolo ? ` (protocolo *${out.protocolo}*)` : ''}.\nUm atendente continua com você por aqui.\n\n_Eu não consigo confirmar valores, pagamentos, estornos ou decisões: quem resolve é a equipe do setor._`);
     } catch (err) { console.error('Lion: falha ao enviar:', err.message); }

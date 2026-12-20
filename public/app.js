@@ -1356,6 +1356,7 @@ const ADM_GROUPS = [
     paneWa: ['📱 WhatsApp', 'Número conectado ao painel: QR Code, conexão por código e desconexão.'],
     paneCanal: ['✅ Canal oficial', 'API oficial do WhatsApp (Meta): estado das credenciais e do envio.'],
     paneWebchat: ['🌐 Chat do site', 'Botão de conversa no site da empresa; as conversas caem na mesma fila.'],
+    paneLion: ['🦁 Lion', 'Setor de cada assunto do Lion e perguntas frequentes da empresa (com revisão antes de ativar).'], // 140
     paneQuick: ['⚡ Respostas rápidas', 'Textos prontos que a equipe chama digitando / na conversa.'],
     paneBot: ['🤖 Setores e robô', 'Menu de setores, horários, mensagens automáticas e grupos por setor.'],
     paneAtend: ['⏱️ SLA, filas e motivos', 'Prazos de resposta, filas de atendimento e motivos de encerramento.'],

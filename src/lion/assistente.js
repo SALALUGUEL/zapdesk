@@ -333,13 +333,13 @@ export function historico(cid, user, { todos = false, limit = 50 } = {}) {
   if (todos) {
     if (!(user.role === 'admin' || userPermissions(user).has('seguranca.ver'))) throw fail('SEM_PERMISSAO', 'Só o administrador (ou quem tem "Segurança: ver") vê toda a atividade do Lion.', 403);
     return {
-      itens: nome(db.prepare(`SELECT l.id, l.user_id, u.name AS usuario, l.channel, l.kind, l.module, l.tab, l.chat_id, l.question, l.answer, l.status, l.created_at
+      itens: nome(db.prepare(`SELECT l.id, l.user_id, u.name AS usuario, l.channel, l.kind, l.module, l.tab, l.chat_id, l.question, l.answer, l.status, l.feedback, l.created_at
         FROM lion_assist_log l LEFT JOIN users u ON u.id = l.user_id WHERE l.company_id = ? ORDER BY l.id DESC LIMIT ?`).all(cid, lim)),
       encaminhamentos: listarEncaminhamentos(cid, { limit: lim }),
     };
   }
   return {
-    itens: nome(db.prepare(`SELECT id, user_id, channel, kind, module, tab, question, answer, status, created_at FROM lion_assist_log
+    itens: nome(db.prepare(`SELECT id, user_id, channel, kind, module, tab, question, answer, status, feedback, created_at FROM lion_assist_log
       WHERE company_id = ? AND user_id = ? AND channel = 'painel' ORDER BY id DESC LIMIT ?`).all(cid, user.id, lim)),
   };
 }

@@ -305,3 +305,27 @@ export async function classifySector(transcriptText) {
   );
   return JSON.parse(text);
 }
+
+// ---------- 140: Lion — qual pergunta frequente da empresa responde a mensagem do cliente ----------
+const FAQ_SCHEMA = {
+  type: 'json_schema',
+  schema: {
+    type: 'object',
+    properties: { faq_id: { type: 'integer', description: 'id da pergunta da lista que responde exatamente a mensagem; 0 se nenhuma responde' } },
+    required: ['faq_id'],
+    additionalProperties: false,
+  },
+};
+/**
+ * Só ESCOLHE o id de uma pergunta ativa (itens = [{ id, pergunta }]); nunca escreve a resposta (o Lion manda o texto cadastrado).
+ * src/lion/gestao.js confere se o id está na lista de ativas da empresa.
+ */
+export async function matchFaq(mensagem, itens) {
+  const text = await ask(
+    'Você compara a mensagem de um cliente de uma locadora de veículos com uma lista de perguntas frequentes da empresa. Devolva o id da pergunta que responde EXATAMENTE ao que o cliente perguntou, ou 0 se nenhuma responde, se a mensagem é sobre dados pessoais, pagamentos ou cobranças do próprio cliente, ou se for pedido de preço/cotação. Na dúvida, 0.',
+    `<perguntas>\n${itens.map((i) => `${i.id}: ${String(i.pergunta).slice(0, 300)}`).join('\n')}\n</perguntas>\n<mensagem>${String(mensagem).slice(0, 400)}</mensagem>`,
+    FAQ_SCHEMA,
+    { timeout: 15000, maxRetries: 1 },
+  );
+  return Number(JSON.parse(text).faq_id) || 0;
+}

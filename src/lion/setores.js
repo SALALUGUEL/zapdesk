@@ -102,9 +102,10 @@ const mascara = (doc) => (doc ? `•••${String(doc).slice(-4)}` : '');
 
 /**
  * Encaminha a conversa ao setor. deps: { route(chatId, deptId), note(chatId, text) }.
+ * resumo (140): resumo da conversa feito pela IA (ai.summarize), anexado à nota interna e gravado em lion_routings.summary.
  * Devolve { department, protocolo } — department null quando a empresa não tem esse setor (vai para a fila geral).
  */
-export function encaminhar({ cid = 1, chatId, setor, dados = {}, canal = 'whatsapp' }, { route, note }) {
+export function encaminhar({ cid = 1, chatId, setor, dados = {}, canal = 'whatsapp', resumo = null }, { route, note }) {
   const def = SETORES[setor];
   if (!def) throw Object.assign(new Error('Setor desconhecido'), { code: 'SETOR_INVALIDO' });
   const dep = departamentoDoSetor(cid, setor);
@@ -115,17 +116,20 @@ export function encaminhar({ cid = 1, chatId, setor, dados = {}, canal = 'whatsa
   }
   const linhas = Object.keys(ROTULO_CAMPO).filter((k) => dados[k]).map((k) => `• ${ROTULO_CAMPO[k]}: ${dados[k]}`);
   const t = now();
+  const resumoTxt = resumo ? String(resumo).replace(/\r/g, '').trim().slice(0, 1500) : ''; // 140: resumo da conversa (IA) anexado ao encaminhamento
   db.transaction(() => {
-    db.prepare('INSERT INTO lion_routings (company_id, chat_id, channel, sector, department_id, protocol, data_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(cid, chatId, canal, setor, dep?.id ?? null, protocolo, JSON.stringify(dados), t);
+    const rid = db.prepare('INSERT INTO lion_routings (company_id, chat_id, channel, sector, department_id, protocol, data_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(cid, chatId, canal, setor, dep?.id ?? null, protocolo, JSON.stringify(dados), t).lastInsertRowid;
+    if (resumoTxt) db.prepare('UPDATE lion_routings SET summary = ? WHERE id = ?').run(resumoTxt, rid); // coluna da migração 140_lion_gestao
     db.prepare(`INSERT INTO lion_assist_log (company_id, user_id, channel, kind, module, chat_id, question, answer, status, detail, created_at)
       VALUES (?, NULL, ?, 'encaminhamento', ?, ?, ?, ?, 'ok', ?, ?)`)
       .run(cid, canal, setor, chatId, limpa(dados.assunto, 500) || null, `Encaminhado para ${dep?.name || 'a fila geral'}${protocolo ? ` (${protocolo})` : ''}`,
-        JSON.stringify({ department_id: dep?.id ?? null, protocolo, campos: Object.keys(dados).filter((k) => dados[k]), documento: mascara(dados.documento) || undefined }), t);
+        JSON.stringify({ department_id: dep?.id ?? null, protocolo, campos: Object.keys(dados).filter((k) => dados[k]), documento: mascara(dados.documento) || undefined, resumo: !!resumoTxt }), t);
   })();
   // auditoria sem dados pessoais: quem (Lion), o que (encaminhou), onde (empresa), para qual setor
   audit(cid, { type: 'lion' }, 'lion.encaminhou', 'chat', chatId, { setor, department_id: dep?.id ?? null, protocolo, canal });
   note(chatId, [`🦁 Lion encaminhou para ${dep ? `o setor *${dep.name}*` : 'a fila geral (setor não encontrado)'}${protocolo ? ` — protocolo ${protocolo}` : ''}.`, 'Dados informados pelo cliente (conferir):', ...linhas,
+    ...(resumoTxt ? ['', '📝 Resumo da conversa (feito pela IA, conferir na conversa):', resumoTxt] : []),
     'O Lion não resolveu nem prometeu nada: a decisão é da equipe do setor.'].join('\n'));
   route(chatId, dep?.id ?? null);
   return { department: dep, protocolo };
@@ -133,6 +137,6 @@ export function encaminhar({ cid = 1, chatId, setor, dados = {}, canal = 'whatsa
 
 /** Encaminhamentos da empresa (painel do Lion › Atividade). */
 export function listarEncaminhamentos(cid, { limit = 50 } = {}) {
-  return db.prepare(`SELECT r.id, r.chat_id, r.channel, r.sector, r.department_id, d.name AS department, r.protocol, r.created_at
+  return db.prepare(`SELECT r.id, r.chat_id, r.channel, r.sector, r.department_id, d.name AS department, r.protocol, r.summary, r.created_at
     FROM lion_routings r LEFT JOIN departments d ON d.id = r.department_id WHERE r.company_id = ? ORDER BY r.id DESC LIMIT ?`).all(cid, Math.min(200, Math.max(1, Number(limit) || 50)));
 }

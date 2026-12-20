@@ -227,6 +227,7 @@
       <button data-pane="paneWebhooks">🔗 Webhooks de saída</button>
       <button data-pane="paneLogins">Acessos</button>
       <button data-pane="paneWebchat">Chat do site</button>
+      <button data-pane="paneLion" class="hidden">🦁 Lion</button>
       <button data-pane="paneAvisos">🔔 Avisos automáticos</button>
       <button data-pane="paneEmpresas" class="admin-only">🏢 Empresas e unidades</button>
       <button data-pane="paneLgpd">LGPD</button>
@@ -522,6 +523,7 @@
         <div class="table-wrap"><table class="table" id="sysErrors"></table></div>
       </details>
     </div>
+    <div class="pane hidden" id="paneLion"></div><!-- 140: preenchido por public/lion-gestao.js -->
     <div class="pane hidden" id="paneWebchat">
       <form id="wcForm" class="grid">
         <p class="muted" style="margin:0">Um botão de chat no site da empresa. O visitante conversa por ali e a conversa cai na fila do ZapDesk como as do WhatsApp (com o selo 🌐). Os atendentes respondem normalmente, inclusive com arquivos, respostas rápidas e o menu de setores.</p>
@@ -1320,6 +1322,7 @@
       <button data-orcpane="biInd" data-bi="1">🎯 Indicadores</button>
       <button data-orcpane="biMetas" data-bi="1">🏁 Metas</button>
       <button data-orcpane="biSalvos" data-bi="1">🧩 Relatórios salvos</button>
+      <button data-orcpane="biLion" data-bi="1">🦁 Lion</button>
     </nav>
     <div id="orcOrc" class="orc-pane com-pane"></div>
     <div id="orcCmp" class="orc-pane com-pane hidden"></div>
@@ -1328,6 +1331,7 @@
     <div id="biInd" class="orc-pane com-pane hidden"></div>
     <div id="biMetas" class="orc-pane com-pane hidden"></div>
     <div id="biSalvos" class="orc-pane com-pane hidden"></div>
+    <div id="biLion" class="orc-pane com-pane hidden"></div>
   </dialog>
   <dialog id="ctbDlg" class="dlg com-dlg">
     <header class="dlg-head"><strong>📒 Contabilidade</strong><button class="icon" data-close>✕</button></header>
@@ -1736,6 +1740,7 @@
   <script src="/ds-chart.js"></script>
   <script src="/comercial-ux.js"></script>
   <script src="/lion-assistente.js"></script>
+  <script src="/lion-gestao.js"></script>
   <script src="/flow-editor.js"></script>
 </body>
 </html>
