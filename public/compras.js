@@ -354,30 +354,36 @@
   const readLines = (root) => $$('[data-ce-line]', root).map((tr) => ({ item_id: $('[name=item_id]', tr).value, description: $('[name=description]', tr).value, qty: $('[name=qty]', tr).value, unit: $('[name=unit]', tr).value }))
     .filter((l) => l.item_id || l.description.trim());
 
+  // 144: requisição (pedido) de compra no padrão .ds-form/.ds-field (public/form-campos.js)
   function reqForm(pre = {}) {
     const m = ce.meta;
+    const F = window.fc.campo; const S = window.fc.secao;
     pane('cePed');
-    el('cePed').innerHTML = `<form class="pt-new" id="ceReqForm" novalidate>
-      <p><button type="button" class="link" data-ce="pedidos">← Voltar</button></p>
-      <h3 style="margin:4px 0">➕ Nova requisição de compra</h3>
-      <div class="rep-filters">
-        <label style="flex:1">O que precisa e por quê * <input name="title" maxlength="200" required value="${esc(pre.title || '')}" placeholder="ex.: Reposição de óleo para as revisões de janeiro" /></label>
-        <label>Preciso até <input type="date" name="needed_by" /></label>
-        <label>Receber em <select name="location_id">${locOpts('', '—')}</select></label>
-        ${m.units_company.length || m.restricted ? `<label>Unidade <select name="unit_id">${m.restricted ? '' : '<option value="">— a do local de entrega —</option>'}${m.units_company.map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select></label>` : ''}
-      </div>
-      <div class="table-wrap"><table class="table com-table" id="ceReqLines"><tr><th>Item do estoque</th><th>Descrição (fora do estoque)</th><th>Qtd</th><th>Valor unit. (R$)</th><th></th></tr>
-        ${(pre.lines?.length ? pre.lines : [{}]).map(lineRow).join('')}</table></div>
-      <p><button type="button" class="btn" data-ce="mais-linha">➕ Item</button></p>
-      <label>Observação <textarea name="notes" rows="2" maxlength="2000"></textarea></label>
-      <p class="pt-new-actions"><button class="btn primary">Abrir requisição</button> <span class="muted" data-ce-msg></span></p></form>`;
+    el('cePed').innerHTML = `<form class="pt-new fc-form" id="ceReqForm" novalidate>
+      <div class="fc-topo"><button type="button" class="link" data-ce="pedidos">← Voltar</button>
+      <h3 class="ds-h2">➕ Nova requisição de compra</h3><p class="ds-hint">Os campos com * são obrigatórios. Depois vêm as cotações, a aprovação e o pedido de compra.</p></div>
+      <div class="ds-form">
+        ${S('O que comprar')}
+        ${F('O que precisa e por quê', `<input name="title" maxlength="200" required value="${esc(pre.title || '')}" placeholder="ex.: Reposição de óleo para as revisões de janeiro" />`, { obrigatorio: true, cheio: true, chave: 'precisa|comprar|titulo' })}
+        ${F('Preciso até', '<input type="date" name="needed_by" />', { chave: 'preciso até|data' })}
+        ${F('Receber em', `<select name="location_id">${locOpts('', '—')}</select>`, { chave: 'local' })}
+        ${m.units_company.length || m.restricted ? F('Unidade', `<select name="unit_id"${m.restricted ? ' required' : ''}>${m.restricted ? '' : '<option value="">— a do local de entrega —</option>'}${m.units_company.map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select>`, { obrigatorio: !!m.restricted, chave: 'unidade' }) : ''}
+        ${S('Itens', 'Escolha um item do estoque ou descreva o que é de fora. O valor unitário é estimado: o preço vem das cotações.')}
+        <div class="ds-full ds-field" data-fc-chave="item|itens|quantidade|qtd"><div class="ds-table-wrap"><table class="ds-table" id="ceReqLines"><thead><tr><th>Item do estoque</th><th>Descrição (fora do estoque)</th><th class="ds-num">Qtd</th><th class="ds-num">Valor unit. (R$)</th><th><span class="ds-sr">Tirar</span></th></tr></thead><tbody>
+          ${(pre.lines?.length ? pre.lines : [{}]).map(lineRow).join('')}</tbody></table></div><span class="ds-field-error"></span></div>
+        <div class="ds-full"><button type="button" class="btn" data-ce="mais-linha">➕ Item</button></div>
+        ${F('Observação', '<textarea name="notes" rows="2" maxlength="2000"></textarea>', { cheio: true })}
+        <div class="ds-form-actions"><span data-ce-msg></span><button type="button" class="btn" data-ce="pedidos">Cancelar</button><button class="btn primary">Abrir requisição</button></div>
+      </div></form>`;
+    window.fc.ligar($('#ceReqForm'), $('#ceReqForm [data-ce-msg]'));
     $('#ceReqForm').onsubmit = async (e) => {
       e.preventDefault();
       const f = e.target;
+      if (!window.fc.validar(f)) return;
       const body = { title: f.title.value, needed_by: f.needed_by.value, location_id: f.location_id.value, notes: f.notes.value, items: readLines(f) };
       if (f.unit_id?.value) body.unit_id = f.unit_id.value; // 072: vazio = a unidade do local de entrega
       try { const p = await api('/api/compras/pedidos', { method: 'POST', body }); toast(`${p.code} aberta`); renderPurchase(p); }
-      catch (err) { $('[data-ce-msg]', f).textContent = err.message; }
+      catch (err) { window.fc.erroServidor(f, err, $('[data-ce-msg]', f)); }
     };
   }
 
@@ -530,7 +536,7 @@
     if (a === 'pedidos') return renderPurchases();
     if (a === 'fornecedores') return renderSuppliers();
     if (a === 'nova-req') return reqForm({});
-    if (a === 'mais-linha') { $('#ceReqLines').insertAdjacentHTML('beforeend', lineRow({})); return; }
+    if (a === 'mais-linha') { ($('#ceReqLines tbody') || $('#ceReqLines')).insertAdjacentHTML('beforeend', lineRow({})); return; }
     if (a === 'mais-linha-p') { $('#cePLines').insertAdjacentHTML('beforeend', lineRow({})); return; }
     if (a === 'tirar-linha') { b.closest('[data-ce-line]').remove(); return; }
     if (a === 'enviar') return actP(() => api(`/api/compras/pedidos/${p.id}/enviar`, { method: 'POST' }), 'Enviada para aprovação');

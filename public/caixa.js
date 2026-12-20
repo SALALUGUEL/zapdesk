@@ -556,45 +556,7 @@ document.addEventListener('DOMContentLoaded', () => {
       fgCart: ['Cartões corporativos', 'Cartões da empresa, faturas e conferência das despesas lançadas.'],
     },
     actions: { finList: ['#finNew'] },
-    watch: ['#finCards', '#finTable', '#finForm', '#finImportResult'],
-    onRender: (el) => {
-      if (el.id === 'finForm' || el.id === 'finImportResult') return;
-      if (el.id === 'finCards') { // indicadores: app.js monta .pt-card <b>valor</b><span>rótulo</span>
-        el.className = 'ds-kpis';
-        el.querySelectorAll('.pt-card').forEach((c) => {
-          const alerta = c.classList.contains('fr-card-alert');
-          const v = c.querySelector('b'); const l = c.querySelector('span');
-          c.className = `ds-kpi${alerta ? ' fin-kpi-alert' : ''}`;
-          if (l) { l.className = 'ds-kpi-label'; c.prepend(l); }
-          if (v) { const st = document.createElement('strong'); st.className = 'ds-kpi-value ds-num'; st.textContent = v.textContent; v.replaceWith(st); }
-        });
-        return;
-      }
-      // lista de lançamentos: valor à direita e situação em badge (montada por app.js)
-      const rows = [...el.querySelectorAll('tr')];
-      if (rows.length === 1 && rows[0].querySelectorAll('td').length === 1 && !rows[0].querySelector('.ds-empty, .ds-error')) {
-        const msg = rows[0].textContent.trim();
-        if (/^Nenhum/.test(msg)) {
-          const ed = !document.getElementById('finNew')?.classList.contains('hidden');
-          window.finRowEmpty(el, { icone: '📒', titulo: 'Nenhum lançamento', texto: 'Nada com esse filtro. Mude a situação ou o tipo, ou procure por outro nome.', acao: ed ? { rotulo: '➕ Novo lançamento', onClick: () => document.getElementById('finNew').click() } : undefined });
-        } else window.finRowError(el, msg, () => document.querySelector('#finTabs [data-fpane="finList"]')?.click());
-        return;
-      }
-      const th = rows[0]?.querySelectorAll('th');
-      if (th?.[2]) th[2].classList.add('ds-num');
-      const TIPO = { 'Em aberto': 'warn', Pago: 'ok', Cancelado: 'muted' };
-      rows.slice(1).forEach((tr) => {
-        const td = tr.children;
-        if (td[2]) td[2].classList.add('ds-num');
-        const st = td[4]; if (!st || st.querySelector('.ds-badge')) return;
-        const first = st.childNodes[0];
-        if (first?.nodeType === 3) {
-          const t = first.textContent.trim();
-          const venc = t === 'Em aberto' && /venc/i.test(td[3]?.textContent || '');
-          const b = document.createElement('span'); b.className = `ds-badge ${venc ? 'danger' : TIPO[t] || 'info'}`; b.textContent = t;
-          first.replaceWith(b);
-        }
-      });
-    },
+    // 144: indicadores e lista de lançamentos já saem no padrão de app.js (loadFin); aqui só o formulário e o resultado da importação
+    watch: ['#finForm', '#finImportResult'],
   });
 });

@@ -307,13 +307,22 @@ export function portalRouter({ auth }) {
   // com a empresa principal ativa altera — o administrador de outra empresa (licenciado) recebe 403.
   const principal = (req, res, next) => (Number(cid(req)) === 1 /* ATD_COMPANY de src/core/empresa-ativa.js (não importado aqui por causa da ordem das migrações) */ ? next() : res.status(403).json({ error: 'Configuração do site, do e-mail e do Dropbox: só na empresa principal', code: 'SO_EMPRESA_PRINCIPAL' }));
 
+  // 144: servidor/usuário do e-mail (SMTP), conta e pastas do Dropbox são da INSTALAÇÃO: só o administrador da empresa principal
+  // (quem pode alterá-los) os vê. Os demais recebem só o que a tela de solicitações usa (ligado/desligado, e-mail pronto).
+  const portalSettingsFor = (req) => {
+    const st = store.settings();
+    const pode = Number(cid(req)) === 1 && (req.user.role === 'admin' || !!req.user.is_superadmin);
+    if (pode) return { ...st, mail: mailer.mailSettings(), mail_ready: mailer.mailConfigured(), dbx_company: dropbox.companyStatus(), pode_configurar: true };
+    const { docs_root: _r, docs_root_clientes: _c, docs_root_fornecedores: _f, ...publico } = st;
+    return { ...publico, mail_ready: mailer.mailConfigured(), dbx_company: { connected: !!dropbox.companyStatus().connected }, pode_configurar: false };
+  };
   r.get('/meta', auth, ver, wrap((req) => ({
     types: Object.fromEntries(Object.entries(store.TYPES).map(([k, t]) => [k, { label: t.label, icon: t.icon, audience: t.audience, sla: t.sla }])),
     statuses: store.STATUSES, open_statuses: store.OPEN_STATUSES, priorities: store.PRIORITIES,
     supplier_statuses: store.SUPPLIER_STATUSES, supplier_categories: store.SUPPLIER_CATEGORIES,
     users: db.prepare('SELECT id, name FROM users WHERE active = 1 AND company_id = ? ORDER BY name').all(cid(req)),
     can_attend: can(actor(req), 'solicitacoes.atender'), can_approve: can(actor(req), 'fornecedores.aprovar'),
-    settings: { ...store.settings(), mail: mailer.mailSettings(), mail_ready: mailer.mailConfigured(), dbx_company: dropbox.companyStatus() },
+    settings: portalSettingsFor(req),
   })));
   const summary = (req) => ({ ...store.summary(cid(req), req.user.id), acessos_pendentes: req.user.role === 'admin' || req.user.is_superadmin ? acesso.pendingCount(cid(req)) : 0 });
   r.get('/summary', auth, ver, wrap((req) => summary(req)));

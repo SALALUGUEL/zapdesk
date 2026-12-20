@@ -229,3 +229,6 @@ Código em `src/frota/ficha-lote.js` (migração **141_frota_foto**), `src/frota
 ## Ligações entre módulos (107)
 
 Ver [LIGACOES.md](LIGACOES.md): carros do contrato público, nota → fatura, requisição da OS, pneus pelo Compras, conta a receber da venda do carro e defesa/recurso de multa com modelo do Jurídico.
+
+## Formulário no padrão visual (frente 144)
+O formulário de cadastro desta tela usa `.ds-form`/`.ds-field` (`window.fc`, `public/form-campos.js`): campos agrupados em seções, obrigatórios com *, e o erro aparece embaixo do campo (inclusive o que vem do servidor, quando a mensagem cita o campo). Só apresentação: as regras e as validações continuam no servidor. Ver docs/UX-PADRAO.md.

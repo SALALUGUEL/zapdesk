@@ -224,3 +224,6 @@ Ver [LIGACOES.md](LIGACOES.md): carros do contrato público, nota → fatura, re
 
 Opção da empresa `compras_justificativa_cotacao` (company_settings), em 📦 Compras › Compras › ⚙️ Opções de compras; liga/desliga quem tem **compras.aprovar** (o Lion não). `GET/PUT /api/compras/opcoes` { key, on }.
 Desligada, a justificativa continua opcional. Ligada, escolher uma cotação de total maior que a mais barata (entre as cotações com preço para todos os itens) exige justificativa com **pelo menos 10 letras** (`JUSTIFICATIVA_OBRIGATORIA`, 400); ela fica no pedido (`choice_reason`), no histórico e na auditoria (`compras.cotacao_escolhida` com `justificativa`, `mais_barata: false`, `menor_total_cents`). Testes: `test/frente125-opcoes.test.js`.
+
+## Formulário no padrão visual (frente 144)
+O formulário de cadastro desta tela usa `.ds-form`/`.ds-field` (`window.fc`, `public/form-campos.js`): campos agrupados em seções, obrigatórios com *, e o erro aparece embaixo do campo (inclusive o que vem do servidor, quando a mensagem cita o campo). Só apresentação: as regras e as validações continuam no servidor. Ver docs/UX-PADRAO.md.

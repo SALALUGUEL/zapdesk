@@ -209,3 +209,6 @@ A tabela `legal_holidays` ganhou a coluna `expediente` (0 = só Jurídico, padr�
 - Confirmações, motivos e justificativas usam a janela padrão do sistema (dsConfirm/dsPrompt) e os avisos aparecem
   no canto da tela (dsToast); mensagens longas que precisam ser lidas abrem numa janela com "Entendi".
   Cancelar a janela não faz nada. As regras e o que cada botão faz continuam os mesmos.
+
+## Formulário no padrão visual (frente 144)
+O formulário de cadastro desta tela usa `.ds-form`/`.ds-field` (`window.fc`, `public/form-campos.js`): campos agrupados em seções, obrigatórios com *, e o erro aparece embaixo do campo (inclusive o que vem do servidor, quando a mensagem cita o campo). Só apresentação: as regras e as validações continuam no servidor. Ver docs/UX-PADRAO.md.

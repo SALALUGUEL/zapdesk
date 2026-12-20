@@ -91,3 +91,9 @@ nenhuma regra financeira, contábil ou fiscal mudou.
   fatura do cartão**.
 - Código: `window.finUx`, `finFormDlg`, `finRowEmpty`, `finRowError` em `public/caixa.js`; estilos em
   `public/css/financeiro.css`. Testes: `test/fin-ux-133.test.js`.
+- **Lista de Lançamentos (frente 144)**: indicadores, tabela, situação em badge (pago verde, cancelado cinza, em aberto
+  amarelo e vermelho quando vencido) e os estados vazio/erro já saem montados no padrão por `loadFin()` em `public/app.js`
+  — a adaptação posterior que `finUx` fazia em `#finCards`/`#finTable` foi removida. Mesmo visual; "vence hoje/em N dias"
+  agora fica amarelo (antes ficava vermelho como o vencido). Teste: `test/144-csp-ux.test.js`.
+- **Recorrentes**: o formulário usa `#frRecForm` (antes `#frForm`, o mesmo id do cadastro de veículo da Frota — depois de abrir
+  Recorrentes, o ➕ Cadastrar veículo escrevia dentro do Financeiro).

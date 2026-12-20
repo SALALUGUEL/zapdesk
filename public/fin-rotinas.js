@@ -37,7 +37,7 @@
         ${ed ? `<button type="button" class="btn primary" id="frNew">➕ Novo recorrente</button>
         <label>Mês <input type="month" id="frMonth" value="${new Date().toISOString().slice(0, 7)}" /></label> <button type="button" class="btn" id="frGen">⚙️ Gerar o mês (todos)</button>` : ''}
       </div>
-      <div id="frForm"></div>
+      <div id="frRecForm"></div><!-- 144: era #frForm, o mesmo id do cadastro de veículo da Frota -->
       <div class="ds-table-wrap"><table class="ds-table">
         <tr><th>Quem</th><th>Descrição</th><th class="ds-num">Valor</th><th>Vence</th><th>Período</th><th>Próximo</th><th></th></tr>
         ${r.list.map((x) => `<tr class="${x.active ? '' : 'muted'}"><td>${x.audience === 'cliente' ? '👤' : '🏭'} <b>${esc(x.name || x.doc)}</b><br><small class="muted">${esc(x.audience_label)}</small></td>
@@ -72,7 +72,7 @@
     } catch (err) { fail(err); }
   }
   function recForm(x) {
-    const host = $('#frForm');
+    const host = $('#frRecForm');
     const v = (k) => esc(x?.[k] ?? '');
     host.innerHTML = `<form class="ds-card fin-card" id="frF"><h4 style="margin:4px 0">${x ? '✏️ Lançamento recorrente' : '➕ Novo lançamento recorrente'}</h4>
       <div class="ds-form">

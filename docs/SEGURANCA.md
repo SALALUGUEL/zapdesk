@@ -219,3 +219,26 @@ telas — varredura dos `innerHTML` de `public/*.js`: os dados vindos do servido
 **Escopo por unidade — o que fica de fora (revisado)**: telas que mostram só NOMES (unidades, contas, locais, centros de custo) para
 escolher; o local padrão no cadastro de itens do estoque (catálogo da empresa); contabilidade, orçamento, jurídico, auditoria de
 segurança e as listas de usos de cupom, indicações e NPS do Marketing (áreas centrais, sem unidade por natureza).
+
+## 10. Frente 144: CSP rígida de scripts no painel e dados da instalação no portal
+
+**CSP do painel** — a página do painel (`/` e `/index.html`, `src/server.js`, constante `CSP_PAINEL`) agora sai com
+`script-src 'self'; script-src-attr 'none'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'`:
+só rodam os arquivos `.js` do próprio servidor — nenhum `<script>` inline, nenhum `onclick=`/`onerror=` em HTML montado, nenhum
+`javascript:`, `eval` ou `new Function`. Um XSS que conseguisse injetar HTML na tela não executa script. Estilos inline continuam
+liberados (a tela usa `style=`). `/ajuda.html`, `/ds-guia.html`, o portal, o chat do site e as páginas de impressão/2ª via (que têm
+botão "Imprimir" com `onclick`) continuam com a CSP de base da rodada 4.
+
+O que mudou para isso: o tema claro/escuro saiu do `<script>` inline para `public/tema-inicial.js`; os três handlers inline de
+`public/app.js` viraram `addEventListener` (imagem que não carrega some por um ouvinte único em `img[data-sem-erro]`; ✕ do resumo);
+as impressões da ata (Governança), do aviso de férias coletivas e do espelho de ponto (RH) usam o quadro oculto `printHtml()`
+(sem `window.open` + `document.write`; o quadro herda a CSP e não tem script). `test/144-csp-ux.test.js` **falha se surgir handler
+inline, `<script>` inline, `javascript:`, `eval`, `setTimeout` com texto ou `document.write`** em `public/*.js`/`index.html`, e confere o
+cabeçalho do painel e das outras páginas. Conferido no navegador (Playwright): 42 telas de módulo e 183 abas abertas sem nenhuma
+violação de CSP nem erro de JavaScript.
+
+**`/api/portal/meta`** — o servidor e o usuário do e-mail de envio (SMTP), a conta e a chave do app do Dropbox e as pastas-raiz do
+portal são da INSTALAÇÃO: só o administrador com a empresa principal ativa (quem pode alterá-los, regra 138) os recebe. Os demais
+(atendentes e o administrador de empresa licenciada) recebem só o que a tela de solicitações usa: portal ligado, aviso por WhatsApp,
+login, `mail_ready` (sim/não) e `dbx_company.connected` (sim/não), com `pode_configurar: false` — a aba ⚙️ Ajustes do portal fica só de
+leitura com o aviso "Só na empresa principal".

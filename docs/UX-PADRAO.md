@@ -77,6 +77,18 @@ Use-o para conferir o visual antes de criar uma tela.
   `aoClicar` (função chamada ao clicar numa barra/fatia) — detalhes e exemplos em docs/BI.md.
 - Exportação padrão: CSV (e XLSX onde já existir) com o mesmo cabeçalho de critérios.
 
+## Formulários longos (frente 144)
+- `public/form-campos.js` (`window.fc`) e `public/css/formularios.css`: `<form class="pt-new fc-form">` com topo `.fc-topo`
+  (← Voltar, título `.ds-h2`, "Os campos com * são obrigatórios") e a grade `.ds-form`.
+- `fc.campo(rotulo, controleHtml, { obrigatorio, dica, cheio, classe, chave })` monta o `label.ds-field` com `span.ds-req`
+  (asterisco), `.ds-hint` e o lugar do erro; `fc.secao(titulo, dica)` separa grupos dentro da grade (linha inteira).
+- `fc.ligar(form, msgEl)` + `fc.validar(form)` antes de enviar: obrigatório vazio e e-mail inválido marcam o campo
+  (`.ds-field.invalid`, `aria-invalid`, mensagem embaixo) e o foco vai para o primeiro. `fc.erroServidor(form, err, msgEl)`
+  mostra o erro do servidor no rodapé e embaixo do campo citado na mensagem (rótulo ou `chave: 'cpf|cnpj'`).
+- Já usam: novo colaborador (RH), processo (Jurídico), cadastro de veículo (Frota) e requisição de compra (Compras).
+- CSP do painel (frente 144): nada de `onclick=`/`onerror=` no HTML montado nem `<script>` inline — use `addEventListener`
+  ou `el.onclick = …` (o teste `test/144-csp-ux.test.js` falha se aparecer).
+
 ## Regras
 - Nada de cor fixa fora dos tokens; tudo funciona no modo escuro.
 - Contraste AA: texto 4,5:1 (use `--*-ink` para texto colorido), bordas de campo 3:1; foco por teclado sempre visível.

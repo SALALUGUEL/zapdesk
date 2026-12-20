@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="/css/ds.css" />
   <link rel="stylesheet" href="/css/bi-gerencial.css" />
   <link rel="stylesheet" href="/css/frota-r2.css" />
+  <link rel="stylesheet" href="/css/formularios.css" />
   <link rel="stylesheet" href="/css/painel.css" />
   <link rel="stylesheet" href="/css/pessoas.css" />
   <link rel="stylesheet" href="/css/relatorios.css" />
@@ -23,7 +24,7 @@
   <link rel="stylesheet" href="/css/comercial.css" />
   <link rel="stylesheet" href="/css/lion.css" />
   <link rel="stylesheet" href="/css/financeiro.css" />
-  <script>try{var t=localStorage.getItem('theme')||'auto';if(t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.theme='dark';}catch(e){}</script>
+  <script src="/tema-inicial.js"></script>
 </head>
 <body>
   <!-- LOGIN -->
@@ -1397,14 +1398,14 @@
       <button data-fpane="cxCats" class="fin-edit-only">🏷️ Categorias</button>
     </nav>
     <div id="finList" class="fin-pane com-pane">
-      <div class="pt-cards" id="finCards"></div>
-      <div class="rep-filters">
+      <div class="ds-kpis" id="finCards"></div>
+      <div class="ds-toolbar">
         <label>Procurar <input type="search" id="finSearch" placeholder="Nome, CPF/CNPJ, descrição ou nº" /></label>
         <label>Tipo <select id="finAudience"><option value="">Todos</option><option value="cliente">Clientes (a receber)</option><option value="fornecedor">Fornecedores (a pagar)</option></select></label>
         <label>Situação <select id="finStatus"><option value="aberto">Em aberto</option><option value="vencido">Vencidos</option><option value="pago">Pagos</option><option value="cancelado">Cancelados</option><option value="">Todos</option></select></label>
         <button type="button" class="btn primary fin-edit-only" id="finNew">➕ Novo lançamento</button>
       </div>
-      <div class="table-wrap"><table class="table com-table" id="finTable"></table></div>
+      <div class="ds-table-wrap"><table class="ds-table" id="finTable"></table></div>
       <p class="muted small-note">O cliente ou fornecedor vê os lançamentos marcados "aparece no site" em <b>Minha conta › Financeiro</b>, com o boleto/nota, o Pix copia e cola e o link de pagamento. Observações internas nunca aparecem. Multas marcadas para cobrar (Frota › Multas) e reservas aguardando pagamento também aparecem para o cliente, sem precisar lançar.</p>
     </div>
     <div id="finImport" class="fin-pane com-pane hidden">
@@ -1762,6 +1763,7 @@
   <script src="/comercial-ux.js"></script>
   <script src="/lion-assistente.js"></script>
   <script src="/lion-gestao.js"></script>
+  <script src="/form-campos.js"></script>
   <script src="/flow-editor.js"></script>
 </body>
 </html>

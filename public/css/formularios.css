@@ -1,0 +1,30 @@
+/* Formulários longos no padrão .ds-form/.ds-field (frente 144) — usados com window.fc (public/form-campos.js).
+   Só complementos de layout; os componentes vêm de public/css/ds.css. */
+.fc-form { display: grid; gap: var(--s3); }
+.fc-form > .fc-topo { display: grid; gap: 2px; justify-items: start; }
+.fc-form > .fc-topo h3 { margin: 0; }
+.fc-form .ds-form { gap: var(--s3) var(--s4); }
+.fc-form .ds-field-error:empty { display: none; }
+.fc-form .ds-field { align-content: start; }
+.fc-secao { margin-top: var(--s2); padding-top: var(--s3); border-top: 1px solid var(--line); display: grid; gap: 2px; }
+.ds-form > .fc-secao:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.fc-secao .ds-hint { margin: 0; }
+/* caixa de marcar dentro da grade: alinhada com os campos ao lado */
+.fc-form .fc-check { display: flex; align-items: center; gap: 8px; min-height: 42px; align-self: end; font-size: var(--fs-sm); }
+.fc-form .fc-check input { width: auto; }
+/* grupo de opções (ex.: dias de trabalho) */
+.fc-opcoes { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; min-height: 42px; }
+.fc-opcoes label { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; }
+.fc-opcoes input { width: auto; }
+.fc-form .ds-form-actions { align-items: center; }
+.fc-form .ds-form-actions .ds-field-error { margin-right: auto; }
+/* número CNJ: conferência ao lado do campo */
+.fc-form .fc-inline { display: flex; gap: 8px; align-items: center; }
+.fc-form .fc-inline > input { flex: 1; min-width: 0; }
+/* itens da requisição: tabela rola dentro do wrap */
+.fc-form .ds-table input, .fc-form .ds-table select { width: 100%; min-width: 80px; }
+@media (max-width: 700px) {
+  .fc-form > .fc-topo .link, :is(#frotaDlg, #ceDlg) .fc-form > .fc-topo button.link { min-height: 40px; display: inline-flex; align-items: center; }
+  .fc-form .ds-table .btn { min-height: 40px; min-width: 40px; }
+  .fc-opcoes label { min-height: 40px; }
+}
