@@ -620,7 +620,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | SAL UX/UI | Funções padrão acessíveis (dsToast/Confirm/Prompt/Alert/Escolher/Loading/Busy/Badge) | ✅ | 129 public/ds.js |
 | SAL UX/UI | Login com a marca SAL | ✅ | 129 public/index.html |
 | SAL UX/UI | Guia vivo de componentes | ✅ | 129 /ds-guia.html |
-| SAL UX/UI | Trocar confirm()/prompt()/alert() por ds* em todos os módulos | 🟡 | feito em Financeiro, Frota, Comercial (parcial), Pessoas; faltam telas do Comercial no app.js, Solicitações, Licitações |
+| SAL UX/UI | Trocar confirm()/prompt()/alert() por ds* em todos os módulos | ✅ | 145 test/145-ux-r3.test.js (trava) — antes: 🟡 | feito em Financeiro, Frota, Comercial (parcial), Pessoas; faltam telas do Comercial no app.js, Solicitações, Licitações |
 | SAL FINANCE | Telas do Financeiro no padrão (3 seções, cabeçalho, indicadores, badges, vazio/erro) | ✅ | 133 public/caixa.js finUx, public/css/financeiro.css, test/fin-ux-133.test.js |
 | SAL FINANCE | Baixa parcial em formulário único | ✅ | 133 public/fin-rotinas.js |
 | SAL FINANCE | Faturamento e Despesas no padrão | ✅ | 133 |
@@ -641,13 +641,34 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Frota | Calendário de disponibilidade por carro, por categoria e por dia | ✅ | 141 src/frota/calendario.js |
 | Frota | CSV da lista, impressão da ficha, ações em lote com motivo e auditoria (frota.lote) | ✅ | 141 public/frota-r2.js |
 | Frota | Pendências calculadas em lote (lista 777→104 ms com 1.500 carros) | ✅ | 141 test/frente141-frota-pendencias-lote.test.js |
-| Frota | Previsão de término de OS no calendário; arrastar para remarcar | ⬜ | 141 |
+| Frota | Previsão de término de OS no calendário; arrastar para remarcar | ✅ | 146 |
 | SAL CRM | Funil com arrastar e soltar, teclado e "Mover para…" no celular | ✅ | 143 public/comercial-ux.js |
 | SAL CRM | Indicadores na lista de clientes; consentimento de marketing com evidência e histórico | ✅ | 143 src/crm/routes.js |
 | SAL TENDER | Órgão da licitação/contrato ligado a cliente PJ; bloco na ficha do órgão; selo e indicadores | ✅ | 143 migração 143_licitacao_orgao_cliente |
 | SAL RENT | Comercial, Solicitações, Licitações e Disparos sem diálogo nativo | ✅ | 143 |
-| SAL RENT | Contrato público → reserva/locação; desfazer etapa do funil pelo aviso | ⬜ | 143 |
+| SAL RENT | Contrato público → reserva/locação; desfazer etapa do funil pelo aviso | ✅ | 146 |
 | SAL Security | /api/portal/meta sem dados de SMTP/Dropbox fora do admin principal | ✅ | 144 src/portal/routes.js |
-| SAL Security | CSP com connect-src/img-src restritos; páginas de impressão sem onclick inline | ⬜ | 144 |
+| SAL Security | CSP com connect-src/img-src restritos; páginas de impressão sem onclick inline | ✅ | 147 src/core/csp.js |
 | SAL UX/UI | Formulários longos em .ds-form com erro por campo (RH, Jurídico, Frota, Compras) | ✅ | 144 public/form-campos.js |
-| SAL UX/UI | Demais formulários em rep-filters | ⬜ | 144 |
+| SAL UX/UI | Demais formulários em rep-filters | ✅ | 147 (RH, Jurídico, Compras) |
+
+### Onda 4 (frentes 145–147, 20/12/2026)
+| Módulo | Funcionalidade | Status | Evidência |
+|---|---|---|---|
+| SAL UX/UI | Nenhum diálogo nativo no painel (trava em teste) | ✅ | 145 test/145-ux-r3.test.js |
+| SAL UX/UI | Tokens de reserva, texto sobre cor e texto de situação no escuro (AA) | ✅ | 145 public/css/ds.css |
+| SAL UX/UI | dsForm* no ds.js; indicador de rolagem nas faixas de KPI; guia com CSP rígida | ✅ | 145 public/ds.js, public/ds-guia.js |
+| SAL UX/UI | Helpers locais ask/dsAsk migrados para dsPrompt({valor}); módulos chamando dsForm* direto | ⬜ | 145 |
+| SAL UX/UI | dsToast com ação (Desfazer) clicável com diálogo aberto | ✅ | 146 public/ds.js |
+| Frota | OS ocupa o carro até a previsão de término; alterar previsão pelo calendário | ✅ | 146 src/frota/calendario.js |
+| Frota | Remarcar manutenção agendada (arrastar ou Remarcar…) com conflito no servidor e auditoria | ✅ | 146 PUT /api/frota/servicos/:id/remarcar |
+| Frota | Remarcar OS aprovada ainda não iniciada | ⬜ | 146 |
+| SAL TENDER | Gerar pedido de reserva a partir do contrato público vigente | ✅ | 146 src/licitacoes/reserva.js |
+| SAL TENDER | Preço do contrato público aplicado direto na cotação | ⛔ | regra comercial — dono (P-61) |
+| SAL CRM | Desfazer mudança de etapa no funil (8 s) | ✅ | 146 public/comercial-ux.js |
+| SAL Security | CSP rígida de scripts em todas as páginas do servidor (impressão, públicas, aceite); chat do site com nonce | ✅ | 147 src/core/csp.js, test/147-csp-paginas.test.js |
+| SAL Security | CSP do painel com connect/img/media/font restritos | ✅ | 147 docs/SEGURANCA.md §11 |
+| SAL Security | img-src sem https: (foto do modelo por arquivo) | ⬜ | 147 |
+| SAL Security | style-src sem unsafe-inline | ⛔ | exigiria reescrever o painel |
+| SAL UX/UI | Formulários r3 em .ds-form (RH documento/afastamento; Jurídico parte/prazo/audiência/documento; Compras emitir/receber) | ✅ | 147 |
+| Impressão | Contrato impresso e relatório LGPD estouram a largura no celular | ⬜ | 147 (layout antigo do documento) |
