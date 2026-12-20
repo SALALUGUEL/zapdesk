@@ -12,6 +12,7 @@ import { aiEnabled } from '../ai.js';
 import { dashboard } from './dashboard.js';
 import { unitScope, keepReservationsInScope, reservationGuard } from '../core/escopo.js'; // M07: Painel do gestor por unidade para o restrito; 138: pedidos por unidade
 import { recordManualChange } from '../precificacao.js';
+import { assistenteRouter } from './assistente.js'; // 132: Lion assistente interno
 
 // ---------------------------------------------------------------------------
 // API do módulo comercial (LION PRICE + LION SALES + CHECKOUT).
@@ -31,6 +32,8 @@ export function lionRouter({ auth, sendText, recordOutgoing }) {
     }
   };
   const perm = (p) => (req, res, next) => { try { requirePerm(actor(req), p); next(); } catch (err) { res.status(403).json({ error: err.message, code: err.code }); } };
+
+  r.use('/assistente', assistenteRouter({ auth })); // 132: painel interno do Lion (só texto; não executa nada)
 
   // ----- painel executivo (só leitura) -----
   // M07: o restrito às suas unidades vê os cartões com unidade só das unidades dele (src/lion/dashboard.js)
