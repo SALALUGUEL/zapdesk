@@ -40,12 +40,19 @@ jurídico: nome, CPF/CNPJ e assunto; comercial: nome e assunto). Até 3 pergunta
 
 Ao encaminhar:
 1. A conversa vai para a **fila do setor que já existe** (Ajustes › Setores e robô), escolhido pelo nome do setor
-   ou pelo ajuste `lion_setor_<setor>` da empresa.
+   ou pelo setor escolhido em **Ajustes › Atendimento e canais › 🦁 Lion** (ajuste `lion_setor_<setor>`, 140).
 2. Se o setor tiver **prefixo de protocolo** (Ajustes › Setores e robô), sai um protocolo (ex.: FIN-000001) que o cliente recebe.
-3. Uma **nota interna** mostra os dados informados (para conferir) e lembra que o Lion não resolveu nada.
+3. Uma **nota interna** mostra os dados informados (para conferir), o **resumo da conversa** feito pela IA (140; sem
+   resumo se a IA falhar) e lembra que o Lion não resolveu nada.
 4. Fica registrado em `lion_routings`, no histórico do Lion (`lion_assist_log`, com o CPF mascarado) e na auditoria
    (`lion.encaminhou`, sem dados pessoais).
 
 O Lion **não** informa saldo, não negocia, não promete estorno, não emite 2ª via e não abre chamado de assistência:
 só coleta e encaminha. "ATENDENTE" continua passando na hora, sem IA. Se a classificação falhar, vale o comportamento
 antigo (fila do setor do Lion). Detalhes do painel interno: LION-ASSISTENTE.md.
+
+## Perguntas frequentes da empresa (140)
+Durante a cotação, uma pergunta geral do cliente ("vocês entregam no aeroporto?", "quais documentos preciso?") pode ser
+respondida pela FAQ da empresa: só perguntas **ativas** (revisadas por uma pessoa), com a resposta cadastrada enviada
+como está, começando por "ℹ️ Informação da empresa". Nunca para preço (vem da tabela) nem para dados pessoais ou
+financeiros do cliente (esses vão para o setor). Detalhes: LION-ASSISTENTE.md, seção 140.

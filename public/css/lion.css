@@ -76,6 +76,7 @@
 }
 
 /* 140 — feedback 👍/👎 nas respostas do painel */
+.lion-msg.lion:has(.lion-voto) { flex-direction: column; align-items: flex-start; }
 .lion-voto { display: flex; gap: 6px; margin-top: 4px; }
 .lion-voto-btn { min-width: 40px; min-height: 32px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text);
   font: inherit; font-size: 15px; cursor: pointer; opacity: .75; }
