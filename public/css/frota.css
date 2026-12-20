@@ -141,6 +141,7 @@ button.fr-kpi:focus-visible { outline: 2px solid var(--sal-red); outline-offset:
   #frotaDlg table.fr-mcards td[data-l="Placa"] { padding-left: 0; font-size: 16px; border-bottom: 1px solid var(--line); padding-bottom: 6px; margin-bottom: 4px; }
   #frotaDlg table.fr-mcards td[data-l="Placa"]::before { content: none; }
   #frotaDlg table.fr-mcards td:not([data-l]) { display: block; }
+  #frotaDlg table.fr-mcards td[data-fr-empty] { padding-left: 0; } /* estado vazio sem a coluna de rótulo (QA integrado) */
 
   .fr-hero { grid-template-columns: 1fr; }
   .fr-hero-photo { width: 100%; max-height: 200px; aspect-ratio: 16 / 9; font-size: 64px; }
