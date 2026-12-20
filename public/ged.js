@@ -4,9 +4,13 @@
 // permissão; o arquivo de outro módulo continua sendo aberto por ele) e, para o administrador, quem acessa.
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast, state. Documentação: docs/SAL-DOCS.md
 (() => {
+  // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
+  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '🗂️ Documentos', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
+  const note = (texto) => { const p = dsConfirm({ titulo: '🗂️ Documentos', texto: String(texto), confirmar: 'Entendi' }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const n = d?.querySelector('[data-n]'); if (n) n.hidden = true; return p; }; // aviso longo que precisa ser lido
+  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '🗂️ Documentos', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
   const gx = { meta: null, filter: { folder_id: '', q: '', category: '', vencimento: '', status: '' }, open: null };
   const el = (id) => $(`#${id}`);
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsToast(err.message, 'danger');
   const qs = (o) => new URLSearchParams(Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v != null))).toString();
   const opt = (obj, cur, empty) => (empty != null ? `<option value="">${esc(empty)}</option>` : '') + Object.entries(obj).map(([k, v]) => `<option value="${k}"${String(k) === String(cur ?? '') ? ' selected' : ''}>${esc(v)}</option>`).join('');
   const list = (arr, cur, label, empty = '—') => `<option value="">${esc(empty)}</option>${arr.map((x) => `<option value="${x.id}"${Number(cur) === x.id ? ' selected' : ''}>${esc(label(x))}</option>`).join('')}`;
@@ -29,7 +33,7 @@
     $('#gedDlg').scrollTop = 0;
   }
   async function open(tab) {
-    try { gx.meta = await api('/api/ged/meta'); } catch (err) { return alert(err.message); }
+    try { gx.meta = await api('/api/ged/meta'); } catch (err) { return dsToast(err.message, 'danger'); }
     $$('#gedTabs [data-admin]').forEach((b) => b.classList.toggle('hidden', !gx.meta.is_admin));
     $$('#gedTabs [data-ret]').forEach((b) => b.classList.toggle('hidden', !gx.meta.can_retention));
     if (!$('#gedDlg').open) $('#gedDlg').showModal();
@@ -197,7 +201,7 @@
     if (run) run.onclick = async () => {
       try {
         const r = await api('/api/ged/aviso-vencimento/rodar', { method: 'POST' });
-        alert(`Tarefas criadas: ${r.criadas}. Já avisados: ${r.ja_avisados}. Sem responsável: ${r.sem_responsavel}. Responsável sem permissão do módulo: ${r.sem_permissao}. Com tarefa aberta: ${r.com_tarefa_aberta}.${r.erros ? ` Erros: ${r.erros}.` : ''}`);
+        note(`Tarefas criadas: ${r.criadas}. Já avisados: ${r.ja_avisados}. Sem responsável: ${r.sem_responsavel}. Responsável sem permissão do módulo: ${r.sem_permissao}. Com tarefa aberta: ${r.com_tarefa_aberta}.${r.erros ? ` Erros: ${r.erros}.` : ''}`);
         renderAviso();
       } catch (err) { fail(err); }
     };
@@ -275,8 +279,8 @@
     const a = b.dataset.gd;
     try {
       if (a === 'pasta') { gx.filter.folder_id = b.dataset.id; return renderRepo(); }
-      if (a === 'nova-pasta') { const name = prompt('Nome da pasta'); if (!name) return null; await api('/api/ged/pastas', { method: 'POST', body: { name } }); toast('Pasta criada'); return renderRepo(); }
-      if (a === 'pastas-sugeridas') { if (!confirm('Criar as pastas sugeridas (só a estrutura, sem documentos)?')) return null; const r = await api('/api/ged/pastas/sugeridas', { method: 'POST' }); toast(`${r.created} pasta(s) criada(s)`); return renderRepo(); }
+      if (a === 'nova-pasta') { const name = await ask('Nome da pasta'); if (!name) return null; await api('/api/ged/pastas', { method: 'POST', body: { name } }); toast('Pasta criada'); return renderRepo(); }
+      if (a === 'pastas-sugeridas') { if (!await sure('Criar as pastas sugeridas (só a estrutura, sem documentos)?')) return null; const r = await api('/api/ged/pastas/sugeridas', { method: 'POST' }); toast(`${r.created} pasta(s) criada(s)`); return renderRepo(); }
       if (a === 'novo') return docForm();
       if (a === 'cancelar') { el('gedForm').innerHTML = ''; return null; }
       if (a === 'fechar') { gx.open = null; el('gedDetail').innerHTML = ''; return null; }
@@ -289,14 +293,14 @@
         return null;
       }
       if (a === 'tarefa') { await api(`/api/ged/documentos/${gx.open}/tarefa-renovacao`, { method: 'POST', body: {} }); toast('Tarefa de renovação criada em 📋 Tarefas'); return showDetail(gx.open); }
-      if (a === 'arquivar') { const reason = prompt('Motivo do arquivamento (o documento e os arquivos continuam guardados):'); if (!reason) return null; await api(`/api/ged/documentos/${gx.open}/arquivar`, { method: 'POST', body: { reason } }); toast('Documento arquivado'); refreshBadge(); return renderRepo(); }
+      if (a === 'arquivar') { const reason = await ask('Motivo do arquivamento (o documento e os arquivos continuam guardados):'); if (!reason) return null; await api(`/api/ged/documentos/${gx.open}/arquivar`, { method: 'POST', body: { reason } }); toast('Documento arquivado'); refreshBadge(); return renderRepo(); }
       if (a === 'reativar') { await api(`/api/ged/documentos/${gx.open}/reativar`, { method: 'POST' }); toast('Documento reativado'); return renderRepo(); }
       if (a === 'abrir-doc') { gx.open = Number(b.dataset.id); gx.filter.status = 'todos'; go('gedRepo'); return null; }
-      if (a === 'abrir-mod') { const btn = $(b.dataset.btn); if (!btn) return alert('Abra pelo menu do módulo.'); $('#gedDlg').close(); btn.click(); return null; }
+      if (a === 'abrir-mod') { const btn = $(b.dataset.btn); if (!btn) return dsToast('Abra pelo menu do módulo.', 'warn'); $('#gedDlg').close(); btn.click(); return null; }
       if (a === 'novo-modelo') return tplForm();
       if (a === 'cancelar-modelo') { el('gedTplForm').innerHTML = ''; return null; }
       if (a === 'editar-modelo') return tplForm(gx.templates.find((t) => t.id === Number(b.dataset.id)));
-      if (a === 'arquivar-modelo') { if (!confirm('Arquivar este modelo? Os documentos já gerados continuam guardados.')) return null; await api(`/api/ged/modelos/${b.dataset.id}/arquivar`, { method: 'POST' }); toast('Modelo arquivado'); return renderTemplates(); }
+      if (a === 'arquivar-modelo') { if (!await sure('Arquivar este modelo? Os documentos já gerados continuam guardados.')) return null; await api(`/api/ged/modelos/${b.dataset.id}/arquivar`, { method: 'POST' }); toast('Modelo arquivado'); return renderTemplates(); }
       if (a === 'gerar') return genForm(gx.templates.find((t) => t.id === Number(b.dataset.id)));
       if (a === 'cancelar-gerar') { el('gedGenForm').innerHTML = ''; return null; }
       if (a === 'previa') {
@@ -311,7 +315,7 @@
         const next = { ver: u.ver, gerenciar: u.gerenciar, confidencial: u.confidencial };
         next[k] = !u[k];
         if (k === 'ver' && !next.ver) { next.gerenciar = false; next.confidencial = false; }
-        if (next[k] && !confirm(`Permitir que ${u.name} ${{ ver: 'VEJA os documentos da empresa', gerenciar: 'CADASTRE, altere e arquive documentos, modelos e veja a trilha de acesso', confidencial: 'veja e baixe documentos CONFIDENCIAIS' }[k]}?`)) return null;
+        if (next[k] && !await sure(`Permitir que ${u.name} ${{ ver: 'VEJA os documentos da empresa', gerenciar: 'CADASTRE, altere e arquive documentos, modelos e veja a trilha de acesso', confidencial: 'veja e baixe documentos CONFIDENCIAIS' }[k]}?`)) return null;
         await api(`/api/ged/acesso/${u.id}`, { method: 'PUT', body: next });
         return renderAccess();
       }

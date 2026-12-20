@@ -5,6 +5,10 @@
 // Botão "👥 RH" na barra lateral (só para quem tem alguma permissão de RH).
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast, state. Documentação: docs/RH.md
 (() => {
+  // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
+  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '👥 RH', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
+  const note = (texto) => { const p = dsConfirm({ titulo: '👥 RH', texto: String(texto), confirmar: 'Entendi' }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const n = d?.querySelector('[data-n]'); if (n) n.hidden = true; return p; }; // aviso longo que precisa ser lido
+  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '👥 RH', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
   const rh = { meta: null, cur: null };
   const brl = (c) => (c == null ? '—' : (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
   const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '—');
@@ -17,7 +21,7 @@
   const info = (l, x) => `<div><small class="muted">${l}</small><br>${x ?? '—'}</div>`;
   const ST = { vencido: 'fr-al-late', vencida: 'fr-al-late', sem_direito: 'fr-al-late', nao_gozado: 'fr-al-late', vencendo: 'fr-al-soon', solicitada: 'fr-al-soon', aprovada: 'fr-al-info', disponivel: 'fr-al-info', em_aquisicao: '', ok: '', sem_validade: '' };
   const tag = (k, label) => `<span class="fr-al ${ST[k] || ''}">${esc(label)}</span>`;
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsToast(err.message, 'danger');
   const el = (id) => $(`#${id}`);
 
   function pane(id) {
@@ -32,7 +36,7 @@
     return rh.meta;
   }
   async function open(tab) {
-    try { await loadMeta(); } catch (err) { if (window.rhPessoal && await window.rhPessoal.openSelf()) return null; return alert(err.message); } // 089: autoatendimento
+    try { await loadMeta(); } catch (err) { if (window.rhPessoal && await window.rhPessoal.openSelf()) return null; return dsToast(err.message, 'danger'); } // 089: autoatendimento
     if (!$('#rhDlg').open) $('#rhDlg').showModal();
     go(tab || 'rhCol');
   }
@@ -266,9 +270,9 @@
         <p class="muted small-note">${esc(r.note)}</p>`;
       box.onclick = async (ev) => {
         const t = ev.target; let call = null;
-        const d = t.closest('[data-rh-troca]'); if (d) call = [`/api/rh/trocas-cargo/${d.dataset.rhTroca}/risco`, 'PUT', { risk_change: d.dataset.v, note: prompt('Observação (opcional, ex.: conforme PCMSO):') || '' }];
-        const dt = t.closest('[data-rh-troca-data]'); if (dt) { const v = prompt('Data da troca (AAAA-MM-DD):'); if (!v) return; call = [`/api/rh/trocas-cargo/${dt.dataset.rhTrocaData}/data`, 'PUT', { change_date: v }]; }
-        const x = t.closest('[data-rh-troca-x]'); if (x) { const reason = prompt('Motivo do cancelamento do registro:'); if (!reason) return; call = [`/api/rh/trocas-cargo/${x.dataset.rhTrocaX}/cancelar`, 'POST', { reason }]; }
+        const d = t.closest('[data-rh-troca]'); if (d) call = [`/api/rh/trocas-cargo/${d.dataset.rhTroca}/risco`, 'PUT', { risk_change: d.dataset.v, note: await ask('Observação (opcional, ex.: conforme PCMSO):') || '' }];
+        const dt = t.closest('[data-rh-troca-data]'); if (dt) { const v = await ask('Data da troca (AAAA-MM-DD):'); if (!v) return; call = [`/api/rh/trocas-cargo/${dt.dataset.rhTrocaData}/data`, 'PUT', { change_date: v }]; }
+        const x = t.closest('[data-rh-troca-x]'); if (x) { const reason = await ask('Motivo do cancelamento do registro:'); if (!reason) return; call = [`/api/rh/trocas-cargo/${x.dataset.rhTrocaX}/cancelar`, 'POST', { reason }]; }
         if (!call) return;
         try { await api(call[0], { method: call[1], body: call[2] }); toast('Salvo'); trocasCargo(id); } catch (err) { fail(err); }
       };
@@ -343,20 +347,20 @@
       let r;
       try { r = await api(`/api/rh/colaboradores/${e.id}/ferias`, { method: 'POST', body }); } catch (err) {
         if (err.data?.code !== 'AVISO_30_DIAS') throw err;
-        const just = prompt(`${err.message}\n\nJustificativa (fica registrada):`); if (!just) return;
+        const just = await ask(`${err.message}\n\nJustificativa (fica registrada):`); if (!just) return;
         body.notice_justification = just;
         r = await api(`/api/rh/colaboradores/${e.id}/ferias`, { method: 'POST', body });
       }
       toast(e.bond === 'estagio' ? 'Recesso programado: aguardando aprovação' : 'Férias programadas: aguardando aprovação');
-      if (r.late_days) alert(`Atenção: ${r.late_days} dia(s) depois do fim do período concessivo — pagamento em dobro desses dias (CLT art. 137).`);
+      if (r.late_days) note(`Atenção: ${r.late_days} dia(s) depois do fim do período concessivo — pagamento em dobro desses dias (CLT art. 137).`);
       refreshBadge(); reload();
     } catch (err) { fail(err); }
   }
   async function editPeriod(start) {
     const p = rh.cur?.periods.find((x) => x.start === start); if (!p) return;
-    const abs = prompt(`Período ${brDate(p.start)} a ${brDate(p.end)}\nFaltas NÃO justificadas no período (CLT art. 130). Lançadas no sistema: ${p.absences_registered}.\nDeixe vazio para usar as lançadas:`, p.absences_informed ?? '');
+    const abs = await ask(`Período ${brDate(p.start)} a ${brDate(p.end)}\nFaltas NÃO justificadas no período (CLT art. 130). Lançadas no sistema: ${p.absences_registered}.\nDeixe vazio para usar as lançadas:`, p.absences_informed ?? '');
     if (abs === null) return;
-    const req = prompt(`Data em que o empregado requereu o abono pecuniário (DD/MM/AAAA; prazo: até ${brDate(p.abono_request_deadline)} — art. 143 §1º). Vazio = não requereu:`, p.abono_requested_on ? brDate(p.abono_requested_on) : '');
+    const req = await ask(`Data em que o empregado requereu o abono pecuniário (DD/MM/AAAA; prazo: até ${brDate(p.abono_request_deadline)} — art. 143 §1º). Vazio = não requereu:`, p.abono_requested_on ? brDate(p.abono_requested_on) : '');
     if (req === null) return;
     try { await api(`/api/rh/colaboradores/${rh.cur.id}/ferias/periodo`, { method: 'PUT', body: { period_start: start, absences: abs.trim(), abono_requested_on: req.trim() } }); toast('Período atualizado'); reload(); } catch (err) { fail(err); }
   }
@@ -386,7 +390,7 @@
         ${d.recent.length ? `<details style="margin-top:6px"><summary>Últimos avisos (${d.recent.length})</summary><table class="table com-table"><tr><th>Quando</th><th>Colaborador</th><th>Tarefa</th><th>Situação</th></tr>${d.recent.map((n) => `<tr><td>${brDT(n.created_at)}</td><td>${esc(n.employee_name || '—')} <small class="muted">${esc(n.phone || '')}</small></td><td>${esc(n.task_title || `#${n.task_id}`)}</td><td>${esc(n.status)}${n.error ? ` <small class="muted">${esc(n.error)}</small>` : ''}</td></tr>`).join('')}</table></details>` : ''}`;
       $('#rhNoticeOn').onchange = async (ev) => {
         const on = ev.target.checked;
-        if (on && !confirm('Ligar o aviso de tarefas por WhatsApp? As mensagens saem pelo número da empresa conectado ao ZapDesk.')) { ev.target.checked = false; return; }
+        if (on && !await sure('Ligar o aviso de tarefas por WhatsApp? As mensagens saem pelo número da empresa conectado ao ZapDesk.')) { ev.target.checked = false; return; }
         try { await api('/api/rh/avisos-tarefas', { method: 'PUT', body: { enabled: on } }); toast(on ? 'Aviso ligado' : 'Aviso desligado'); renderNotice(); } catch (err) { fail(err); ev.target.checked = !on; }
       };
     } catch { box.innerHTML = ''; }
@@ -522,7 +526,7 @@
       <p><small>${esc(t.aviso)}</small></p>
       <div class="sig"><div>Colaborador(a)</div><div>Responsável pelo RH</div></div></body></html>`;
     if (typeof printHtml === 'function') printHtml(html);
-    else { const w = window.open('', '_blank'); if (!w) return alert('Libere as janelas do navegador para imprimir.'); w.document.write(html); w.document.close(); w.print(); }
+    else { const w = window.open('', '_blank'); if (!w) return dsToast('Libere as janelas do navegador para imprimir.', 'warn'); w.document.write(html); w.document.close(); w.print(); }
   }
 
   // ---------- regras da empresa
@@ -604,7 +608,7 @@
   const reload = () => (rh.cur ? openEmployee(rh.cur.id) : null);
   const act = async (fn, msg, after) => { try { await fn(); if (msg) toast(msg); refreshBadge(); if (after) after(); else if (!$('#rhFer').classList.contains('hidden')) loadLeaves(); else reload(); } catch (err) { fail(err); } };
 
-  $('#rhDlg').addEventListener('click', (ev) => {
+  $('#rhDlg').addEventListener('click', async (ev) => {
     const t = ev.target;
     const g = t.closest('[data-rh-go]'); if (g) return go(g.dataset.rhGo);
     const em = t.closest('[data-rh-emp]'); if (em) return openEmployee(Number(em.dataset.rhEmp));
@@ -613,21 +617,21 @@
     const bk = t.closest('[data-rh-bk]'); if (bk) return showBanco(Number(bk.dataset.rhBk));
     const bkc = t.closest('[data-rh-bkcancel]');
     if (bkc) {
-      const reason = prompt('Cancelar este lançamento do banco de horas? Diga o motivo (nada é apagado):'); if (!reason) return;
+      const reason = await ask('Cancelar este lançamento do banco de horas? Diga o motivo (nada é apagado):'); if (!reason) return;
       return (async () => { try { await api(`/api/rh/banco-horas/lancamentos/${bkc.dataset.rhBkcancel}/cancelar`, { method: 'POST', body: { reason } }); toast('Lançamento cancelado'); showBanco(rh.bk); } catch (err) { fail(err); } })();
     }
     const pe = t.closest('[data-rh-periodo]'); if (pe) return editPeriod(pe.dataset.rhPeriodo);
     const ap = t.closest('[data-rh-aprovar]');
-    if (ap) { if (!confirm('Aprovar estas férias? Fica registrado que você aprovou.')) return; return act(() => api(`/api/rh/afastamentos/${ap.dataset.rhAprovar}/aprovar`, { method: 'POST', body: { updated_at: ap.dataset.upd } }), 'Férias aprovadas'); }
+    if (ap) { if (!await sure('Aprovar estas férias? Fica registrado que você aprovou.')) return; return act(() => api(`/api/rh/afastamentos/${ap.dataset.rhAprovar}/aprovar`, { method: 'POST', body: { updated_at: ap.dataset.upd } }), 'Férias aprovadas'); }
     const rc = t.closest('[data-rh-recusar]');
-    if (rc) { const reason = prompt('Motivo da recusa:'); if (!reason) return; return act(() => api(`/api/rh/afastamentos/${rc.dataset.rhRecusar}/recusar`, { method: 'POST', body: { reason } }), 'Férias recusadas'); }
+    if (rc) { const reason = await ask('Motivo da recusa:'); if (!reason) return; return act(() => api(`/api/rh/afastamentos/${rc.dataset.rhRecusar}/recusar`, { method: 'POST', body: { reason } }), 'Férias recusadas'); }
     const cc = t.closest('[data-rh-cancelar]');
-    if (cc) { const reason = prompt('Cancelar este registro? Diga o motivo (nada é apagado):'); if (!reason) return; return act(() => api(`/api/rh/afastamentos/${cc.dataset.rhCancelar}/cancelar`, { method: 'POST', body: { reason } }), 'Cancelado'); }
+    if (cc) { const reason = await ask('Cancelar este registro? Diga o motivo (nada é apagado):'); if (!reason) return; return act(() => api(`/api/rh/afastamentos/${cc.dataset.rhCancelar}/cancelar`, { method: 'POST', body: { reason } }), 'Cancelado'); }
     const ar = t.closest('[data-rh-arquivar]');
-    if (ar) { const reason = prompt('Arquivar este documento? Ele sai das listas e dos alertas, mas continua guardado. Motivo (opcional):'); if (reason === null) return; return act(() => api(`/api/rh/documentos/${ar.dataset.rhArquivar}/arquivar`, { method: 'POST', body: { reason } }), 'Documento arquivado', reload); }
+    if (ar) { const reason = await ask('Arquivar este documento? Ele sai das listas e dos alertas, mas continua guardado. Motivo (opcional):'); if (reason === null) return; return act(() => api(`/api/rh/documentos/${ar.dataset.rhArquivar}/arquivar`, { method: 'POST', body: { reason } }), 'Documento arquivado', reload); }
     const rn = t.closest('[data-rh-renovar]');
     if (rn) {
-      const v = prompt('Nova validade (DD/MM/AAAA). Para trocar o arquivo, arquive este e inclua o novo:'); if (!v) return;
+      const v = await ask('Nova validade (DD/MM/AAAA). Para trocar o arquivo, arquive este e inclua o novo:'); if (!v) return;
       return act(() => api(`/api/rh/documentos/${rn.dataset.rhRenovar}`, { method: 'PUT', body: { expires_at: v } }), 'Validade atualizada', reload);
     }
     const b = t.closest('[data-rh]'); if (!b) return;
@@ -640,12 +644,12 @@
     if (a === 'esp-print') return printEspelho();
     if (a === 'esp-lancar') {
       const t2 = rh.esp; if (!t2) return null;
-      if (!confirm(`Lançar no banco de horas a apuração de ${t2.mes.split('-').reverse().join('/')} de ${t2.employee.name}? Se este mês já foi lançado, o lançamento anterior é cancelado e refeito.`)) return null;
+      if (!await sure(`Lançar no banco de horas a apuração de ${t2.mes.split('-').reverse().join('/')} de ${t2.employee.name}? Se este mês já foi lançado, o lançamento anterior é cancelado e refeito.`)) return null;
       return (async () => {
         try {
           const r = await api(`/api/rh/banco-horas/${t2.employee.id}/apurar`, { method: 'POST', body: { mes: t2.mes } });
           toast(`Banco: +${hhmm(r.lancado.credito)} / −${hhmm(r.lancado.debito)}`);
-          if (r.lancado.pendentes || r.lancado.incompletos) alert(`Atenção: ${r.lancado.pendentes} dia(s) ainda sem importação e ${r.lancado.incompletos} dia(s) com marcação incompleta ficaram fora da apuração. Depois de corrigir, lance de novo.`);
+          if (r.lancado.pendentes || r.lancado.incompletos) note(`Atenção: ${r.lancado.pendentes} dia(s) ainda sem importação e ${r.lancado.incompletos} dia(s) com marcação incompleta ficaram fora da apuração. Depois de corrigir, lance de novo.`);
           showBanco(t2.employee.id);
         } catch (err) { fail(err); }
       })();
@@ -654,11 +658,11 @@
     if (a === 'editar') return form(e);
     if (a === 'voltar-detalhe') return renderEmployee(e);
     if (a === 'desligar') {
-      const date = prompt('Data do desligamento (DD/MM/AAAA):', new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Cuiaba' })); if (!date) return;
-      const reason = prompt('Motivo do desligamento (ex.: pedido de demissão, dispensa sem justa causa, fim de contrato):'); if (!reason) return;
+      const date = await ask('Data do desligamento (DD/MM/AAAA):', new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Cuiaba' })); if (!date) return;
+      const reason = await ask('Motivo do desligamento (ex.: pedido de demissão, dispensa sem justa causa, fim de contrato):'); if (!reason) return;
       return act(() => api(`/api/rh/colaboradores/${e.id}/desligar`, { method: 'POST', body: { date, reason } }), 'Desligamento registrado (o cadastro fica guardado)', reload);
     }
-    if (a === 'reativar') { const reason = prompt('Motivo da reativação (ex.: readmissão, desligamento lançado por engano):'); if (!reason) return; return act(() => api(`/api/rh/colaboradores/${e.id}/reativar`, { method: 'POST', body: { reason } }), 'Reativado', reload); }
+    if (a === 'reativar') { const reason = await ask('Motivo da reativação (ex.: readmissão, desligamento lançado por engano):'); if (!reason) return; return act(() => api(`/api/rh/colaboradores/${e.id}/reativar`, { method: 'POST', body: { reason } }), 'Reativado', reload); }
   });
 
   $('#rhDlg').addEventListener('submit', (ev) => {

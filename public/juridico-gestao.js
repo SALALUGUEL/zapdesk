@@ -4,6 +4,9 @@
 // alertas diários por e-mail/WhatsApp). Usa os utilitários globais de app.js: $, $$, api, esc, toast.
 // Documentação: docs/JURIDICO.md
 (() => {
+  // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
+  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '⚖️ Jurídico', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
+  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '⚖️ Jurídico', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
   const g = { meta: null, ct: null };
   const brl = (c) => (c == null ? '—' : (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
   const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '—');
@@ -14,7 +17,7 @@
   const AL = { vencido: 'fr-al-late', vencendo: 'fr-al-soon', aviso: 'fr-al-late', reajuste: 'fr-al-info', rascunho: 'fr-al-soon', aprovada: 'fr-al-info', enviada: '', cancelada: '', provisionar: 'fr-al-late', divulgar: 'fr-al-soon', nada: '', ativo_contingente: 'fr-al-info', classificar: 'fr-al-soon' };
   const tag = (k, label) => `<span class="fr-al ${AL[k] || ''}">${esc(label)}</span>`;
   const el = (id) => document.getElementById(id);
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsToast(err.message, 'danger');
   async function meta() { g.meta = await api('/api/juridico/gestao/meta'); const n = g.meta.summary.contratos_alerta; const c = el('jurCtCount'); if (c) { c.textContent = n; c.classList.toggle('hidden', !n); } return g.meta; }
 
   // ======================================================== 📑 contratos com terceiros
@@ -190,10 +193,10 @@
     const f = el('jgSend');
     const sync = () => { const e = f.channel.value === 'email'; $$('[data-ch=email]', f).forEach((x) => x.classList.toggle('hidden', !e)); $$('[data-ch=manual]', f).forEach((x) => x.classList.toggle('hidden', e)); };
     f.channel.onchange = sync; sync();
-    f.onsubmit = (ev) => {
+    f.onsubmit = async (ev) => {
       ev.preventDefault();
       const body = Object.fromEntries(new FormData(f));
-      if (body.channel === 'email' && !confirm(`Enviar agora a notificação para ${body.email}?`)) return;
+      if (body.channel === 'email' && !await sure(`Enviar agora a notificação para ${body.email}?`)) return;
       act(() => api(`/api/juridico/notificacoes/${id}/enviar`, { method: 'POST', body }), body.channel === 'email' ? 'Notificação enviada por e-mail' : 'Envio registrado', () => { el('jgNForm').innerHTML = ''; loadNotices(); });
     };
     f.scrollIntoView({ block: 'nearest' });
@@ -215,9 +218,9 @@
           <td>${s.has_pdf ? `<a class="btn small" href="/api/juridico/notificacoes-envios/${s.id}/pdf?view=1" target="_blank" rel="noopener">PDF enviado</a>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nenhum envio por WhatsApp.</td></tr>'}</table>
       <button type="button" class="btn" data-jg="n-fechar">Fechar</button></form>`;
     const f = el('jgWa');
-    f.onsubmit = (ev) => {
+    f.onsubmit = async (ev) => {
       ev.preventDefault();
-      if (!f.phone || !confirm(`Enviar agora a notificação ${w.code} por WhatsApp para ${f.phone.value}?`)) return;
+      if (!f.phone || !await sure(`Enviar agora a notificação ${w.code} por WhatsApp para ${f.phone.value}?`)) return;
       act(() => api(`/api/juridico/notificacoes/${id}/whatsapp`, { method: 'POST', body: { phone: f.phone.value, confirmo: f.confirmo.checked ? '1' : '' } }), 'Notificação enviada por WhatsApp', () => { loadNotices(); waDialog(id); });
     };
     f.scrollIntoView({ block: 'nearest' });
@@ -277,19 +280,19 @@
       if (a === 'relatorio') { const q = new URLSearchParams({ de: el('jgRDe').value, ate: el('jgRAte').value }); window.open(`/api/juridico/relatorio-diretoria?${q}`, '_blank', 'noopener'); return; }
     }
     const st = t.closest('[data-jg-ctst]');
-    if (st) { const reason = prompt('Motivo:'); if (!reason) return; return act(() => api(`/api/juridico/contratos-terceiros/${g.ct.id}/situacao`, { method: 'POST', body: { status: st.dataset.jgCtst, reason } }), 'Situação alterada', renderContract); }
+    if (st) { const reason = await ask('Motivo:'); if (!reason) return; return act(() => api(`/api/juridico/contratos-terceiros/${g.ct.id}/situacao`, { method: 'POST', body: { status: st.dataset.jgCtst, reason } }), 'Situação alterada', renderContract); }
     const arq = t.closest('[data-jg-ctarq]');
     if (arq) return act(() => api(`/api/juridico/contratos-terceiros-documentos/${arq.dataset.jgCtarq}/arquivar`, { method: 'POST', body: {} }), 'Documento arquivado', () => openContract(g.ct.id));
     const ng = t.closest('[data-jg-ngerar]'); if (ng) return noticeForm(ng.dataset.jgNgerar, ng.dataset.nome);
     const ap = t.closest('[data-jg-naprovar]');
     if (ap) {
-      if (!confirm('Você leu o texto da notificação (botão Abrir) e aprova o envio? A decisão é sua; o sistema só registra.')) return;
+      if (!await sure('Você leu o texto da notificação (botão Abrir) e aprova o envio? A decisão é sua; o sistema só registra.')) return;
       return act(() => api(`/api/juridico/notificacoes/${ap.dataset.jgNaprovar}/aprovar`, { method: 'POST', body: { confirmo: '1' } }), 'Notificação aprovada', loadNotices);
     }
     const se = t.closest('[data-jg-nenviar]'); if (se) return sendDialog(se.dataset.jgNenviar, se.dataset.email);
     const nw = t.closest('[data-jg-nwa]'); if (nw) return waDialog(nw.dataset.jgNwa); // 112
     const nc = t.closest('[data-jg-ncanc]');
-    if (nc) { const reason = prompt('Motivo do cancelamento:'); if (!reason) return; return act(() => api(`/api/juridico/notificacoes/${nc.dataset.jgNcanc}/cancelar`, { method: 'POST', body: { reason } }), 'Notificação cancelada', loadNotices); }
+    if (nc) { const reason = await ask('Motivo do cancelamento:'); if (!reason) return; return act(() => api(`/api/juridico/notificacoes/${nc.dataset.jgNcanc}/cancelar`, { method: 'POST', body: { reason } }), 'Notificação cancelada', loadNotices); }
     const ss = t.closest('[data-jg-subsave]');
     if (ss) {
       const tr = ss.closest('tr');

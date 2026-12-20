@@ -5,6 +5,9 @@
 // Botão "⚖️ Jurídico" na barra lateral (só para quem tem permissão do Jurídico).
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast, state. Documentação: docs/JURIDICO.md
 (() => {
+  // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
+  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '⚖️ Jurídico', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
+  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '⚖️ Jurídico', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
   const jr = { meta: null, cur: null, tpl: null };
   const brl = (c) => (c == null ? '—' : (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
   const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '—');
@@ -15,7 +18,7 @@
   const info = (l, x) => `<div><small class="muted">${l}</small><br>${x ?? '—'}</div>`;
   const ST = { vencido: 'fr-al-late', vencendo: 'fr-al-soon', ativo: 'fr-al-info', suspenso: 'fr-al-soon', arquivado: '', encerrado: '', agendada: 'fr-al-info', cumprido: '', cancelado: '', cancelada: '', realizada: '' };
   const tag = (k, label) => `<span class="fr-al ${ST[k] || ''}">${esc(label)}</span>`;
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsToast(err.message, 'danger');
   const el = (id) => $(`#${id}`);
   const EXEMPLO = `# NOTIFICAÇÃO EXTRAJUDICIAL (EXEMPLO — revise e adapte antes de usar)
 
@@ -38,7 +41,7 @@ Referência: {{processo.codigo}} — {{processo.objeto}}.
   }
   async function loadMeta() { jr.meta = await api('/api/juridico/meta'); return jr.meta; }
   async function open(tab) {
-    try { await loadMeta(); } catch (err) { return alert(err.message); }
+    try { await loadMeta(); } catch (err) { return dsToast(err.message, 'danger'); }
     if (!$('#jurDlg').open) $('#jurDlg').showModal();
     go(tab || 'jurProc');
   }
@@ -398,7 +401,7 @@ Referência: {{processo.codigo}} — {{processo.objeto}}.
   const reload = () => (jr.cur ? openCase(jr.cur.id) : null);
   const act = async (fn, msg, after) => { try { const r = await fn(); if (msg) toast(msg); refreshBadge(); if (after) after(r); else reload(); } catch (err) { fail(err); } };
 
-  $('#jurDlg').addEventListener('click', (ev) => {
+  $('#jurDlg').addEventListener('click', async (ev) => {
     const t = ev.target;
     const g = t.closest('[data-jur-go]'); if (g) return go(g.dataset.jurGo);
     const cs = t.closest('[data-jur-case]'); if (cs && !t.closest('a,button')) return openCase(Number(cs.dataset.jurCase));
@@ -409,32 +412,32 @@ Referência: {{processo.codigo}} — {{processo.objeto}}.
       const s = st.dataset.jurSt; const body = { status: s };
       if (s === 'encerrado') {
         const outs = Object.entries(jr.meta.outcomes);
-        const pick = prompt(`Resultado (digite o número):\n${outs.map(([, v], i) => `${i + 1}. ${v}`).join('\n')}`); if (!pick) return;
-        const o = outs[Number(pick) - 1]; if (!o) return alert('Número inválido');
-        body.outcome = o[0]; body.outcome_note = prompt('Observação do resultado (opcional):') || '';
-      } else { const r = prompt(s === 'ativo' ? 'Motivo da reativação:' : 'Motivo:'); if (!r) return; body.reason = r; }
-      return act(() => api(`/api/juridico/processos/${jr.cur.id}/situacao`, { method: 'POST', body }), 'Situação alterada', (r) => { if (r.open_deadlines_warning) alert(`Atenção: este processo ainda tem ${r.open_deadlines_warning} prazo(s) em aberto. Cumpra ou cancele.`); renderCase(r); });
+        const pick = await ask(`Resultado (digite o número):\n${outs.map(([, v], i) => `${i + 1}. ${v}`).join('\n')}`); if (!pick) return;
+        const o = outs[Number(pick) - 1]; if (!o) return dsToast('Número inválido', 'warn');
+        body.outcome = o[0]; body.outcome_note = await ask('Observação do resultado (opcional):') || '';
+      } else { const r = await ask(s === 'ativo' ? 'Motivo da reativação:' : 'Motivo:'); if (!r) return; body.reason = r; }
+      return act(() => api(`/api/juridico/processos/${jr.cur.id}/situacao`, { method: 'POST', body }), 'Situação alterada', (r) => { if (r.open_deadlines_warning) dsToast(`Atenção: este processo ainda tem ${r.open_deadlines_warning} prazo(s) em aberto. Cumpra ou cancele.`, 'warn'); renderCase(r); });
     }
     const rm = t.closest('[data-jur-rmparte]');
-    if (rm) { const reason = prompt('Retirar esta parte? Ela continua guardada no histórico. Motivo (opcional):'); if (reason === null) return; return act(() => api(`/api/juridico/partes/${rm.dataset.jurRmparte}/retirar`, { method: 'POST', body: { reason } }), 'Parte retirada'); }
+    if (rm) { const reason = await ask('Retirar esta parte? Ela continua guardada no histórico. Motivo (opcional):'); if (reason === null) return; return act(() => api(`/api/juridico/partes/${rm.dataset.jurRmparte}/retirar`, { method: 'POST', body: { reason } }), 'Parte retirada'); }
     const cu = t.closest('[data-jur-cumprir]'); if (cu) return act(() => api(`/api/juridico/prazos/${cu.dataset.jurCumprir}/cumprir`, { method: 'POST', body: {} }), 'Prazo cumprido');
-    const ro = t.closest('[data-jur-reabrir]'); if (ro) { const reason = prompt('Motivo de reabrir o prazo:'); if (!reason) return; return act(() => api(`/api/juridico/prazos/${ro.dataset.jurReabrir}/reabrir`, { method: 'POST', body: { reason } }), 'Prazo reaberto'); }
-    const cp = t.closest('[data-jur-cancprazo]'); if (cp) { const reason = prompt('Cancelar este prazo? Motivo:'); if (!reason) return; return act(() => api(`/api/juridico/prazos/${cp.dataset.jurCancprazo}/cancelar`, { method: 'POST', body: { reason } }), 'Prazo cancelado'); }
+    const ro = t.closest('[data-jur-reabrir]'); if (ro) { const reason = await ask('Motivo de reabrir o prazo:'); if (!reason) return; return act(() => api(`/api/juridico/prazos/${ro.dataset.jurReabrir}/reabrir`, { method: 'POST', body: { reason } }), 'Prazo reaberto'); }
+    const cp = t.closest('[data-jur-cancprazo]'); if (cp) { const reason = await ask('Cancelar este prazo? Motivo:'); if (!reason) return; return act(() => api(`/api/juridico/prazos/${cp.dataset.jurCancprazo}/cancelar`, { method: 'POST', body: { reason } }), 'Prazo cancelado'); }
     const au = t.closest('[data-jur-aud]');
     if (au) {
       const s = au.dataset.st; const body = { status: s };
-      if (s === 'redesignada') { const d = prompt('Nova data (DD/MM/AAAA):'); if (!d) return; body.date = d; const h = prompt('Nova hora (HH:MM, opcional):'); if (h) body.time = h; }
-      const note = prompt(s === 'realizada' ? 'Resultado / resumo da audiência:' : s === 'cancelada' ? 'Motivo do cancelamento:' : 'Observação (opcional):');
+      if (s === 'redesignada') { const d = await ask('Nova data (DD/MM/AAAA):'); if (!d) return; body.date = d; const h = await ask('Nova hora (HH:MM, opcional):'); if (h) body.time = h; }
+      const note = await ask(s === 'realizada' ? 'Resultado / resumo da audiência:' : s === 'cancelada' ? 'Motivo do cancelamento:' : 'Observação (opcional):');
       if (note === null) return; if (note) body.result_note = note;
       return act(() => api(`/api/juridico/audiencias/${au.dataset.jurAud}`, { method: 'PUT', body }), 'Audiência atualizada');
     }
-    const ri = t.closest('[data-jur-riscar]'); if (ri) { const reason = prompt('Riscar este andamento (lançado por engano)? Ele continua visível, riscado. Motivo:'); if (!reason) return; return act(() => api(`/api/juridico/andamentos/${ri.dataset.jurRiscar}/riscar`, { method: 'POST', body: { reason } }), 'Andamento riscado'); }
-    const cc = t.closest('[data-jur-canccusto]'); if (cc) { const reason = prompt('Cancelar este custo? Ele fica guardado. Se foi lançado no Financeiro, trate o lançamento lá. Motivo:'); if (!reason) return; return act(() => api(`/api/juridico/custos/${cc.dataset.jurCanccusto}/cancelar`, { method: 'POST', body: { reason } }), 'Custo cancelado'); }
-    const ad = t.closest('[data-jur-arqdoc]'); if (ad) { const reason = prompt('Arquivar este documento? Ele continua guardado. Motivo (opcional):'); if (reason === null) return; return act(() => api(`/api/juridico/documentos/${ad.dataset.jurArqdoc}/arquivar`, { method: 'POST', body: { reason } }), 'Documento arquivado'); }
-    const af = t.closest('[data-jur-arqferiado]'); if (af) { const reason = prompt('Arquivar este feriado/suspensão? Ele deixa de valer nos próximos cálculos (fica guardado). Motivo:'); if (!reason) return; return act(() => api(`/api/juridico/feriados/${af.dataset.jurArqferiado}/arquivar`, { method: 'POST', body: { reason } }), 'Arquivado', renderHolidays); }
-    const ag = t.closest('[data-jur-arqgen]'); if (ag) { if (!confirm('Arquivar este documento gerado? Ele continua guardado.')) return; return act(() => api(`/api/juridico/gerados/${ag.dataset.jurArqgen}/arquivar`, { method: 'POST', body: {} }), 'Arquivado'); }
+    const ri = t.closest('[data-jur-riscar]'); if (ri) { const reason = await ask('Riscar este andamento (lançado por engano)? Ele continua visível, riscado. Motivo:'); if (!reason) return; return act(() => api(`/api/juridico/andamentos/${ri.dataset.jurRiscar}/riscar`, { method: 'POST', body: { reason } }), 'Andamento riscado'); }
+    const cc = t.closest('[data-jur-canccusto]'); if (cc) { const reason = await ask('Cancelar este custo? Ele fica guardado. Se foi lançado no Financeiro, trate o lançamento lá. Motivo:'); if (!reason) return; return act(() => api(`/api/juridico/custos/${cc.dataset.jurCanccusto}/cancelar`, { method: 'POST', body: { reason } }), 'Custo cancelado'); }
+    const ad = t.closest('[data-jur-arqdoc]'); if (ad) { const reason = await ask('Arquivar este documento? Ele continua guardado. Motivo (opcional):'); if (reason === null) return; return act(() => api(`/api/juridico/documentos/${ad.dataset.jurArqdoc}/arquivar`, { method: 'POST', body: { reason } }), 'Documento arquivado'); }
+    const af = t.closest('[data-jur-arqferiado]'); if (af) { const reason = await ask('Arquivar este feriado/suspensão? Ele deixa de valer nos próximos cálculos (fica guardado). Motivo:'); if (!reason) return; return act(() => api(`/api/juridico/feriados/${af.dataset.jurArqferiado}/arquivar`, { method: 'POST', body: { reason } }), 'Arquivado', renderHolidays); }
+    const ag = t.closest('[data-jur-arqgen]'); if (ag) { if (!await sure('Arquivar este documento gerado? Ele continua guardado.')) return; return act(() => api(`/api/juridico/gerados/${ag.dataset.jurArqgen}/arquivar`, { method: 'POST', body: {} }), 'Arquivado'); }
     const et = t.closest('[data-jur-edtpl]'); if (et) return tplForm(jr.tpls.find((x) => x.id === Number(et.dataset.jurEdtpl)));
-    const at = t.closest('[data-jur-arqtpl]'); if (at) { if (!confirm('Arquivar este modelo? Os documentos já gerados continuam guardados.')) return; return act(() => api(`/api/juridico/modelos/${at.dataset.jurArqtpl}/arquivar`, { method: 'POST', body: {} }), 'Modelo arquivado', renderTemplates); }
+    const at = t.closest('[data-jur-arqtpl]'); if (at) { if (!await sure('Arquivar este modelo? Os documentos já gerados continuam guardados.')) return; return act(() => api(`/api/juridico/modelos/${at.dataset.jurArqtpl}/arquivar`, { method: 'POST', body: {} }), 'Modelo arquivado', renderTemplates); }
     const b = t.closest('[data-jur]'); if (!b) return;
     const a = b.dataset.jur; const c = jr.cur;
     if (a === 'lista') return renderList();
@@ -442,9 +445,9 @@ Referência: {{processo.codigo}} — {{processo.objeto}}.
     if (a === 'editar') return form(c);
     if (a === 'voltar-detalhe') return renderCase(c);
     if (a === 'novo-modelo') return tplForm({});
-    if (a === 'exemplo') { const ta = $('#jurTplF textarea'); if (!ta.value.trim() || confirm('Trocar o texto pelo exemplo?')) { ta.value = EXEMPLO; const n = $('#jurTplF [name=name]'); if (!n.value) n.value = 'Notificação extrajudicial (exemplo)'; } return; }
+    if (a === 'exemplo') { const ta = $('#jurTplF textarea'); if (!ta.value.trim() || await sure('Trocar o texto pelo exemplo?')) { ta.value = EXEMPLO; const n = $('#jurTplF [name=name]'); if (!n.value) n.value = 'Notificação extrajudicial (exemplo)'; } return; }
     if (a === 'previa' || a === 'gerar') {
-      const tid = $('#jurGenTpl').value; if (!tid) return alert('Escolha um modelo (cadastre na aba 📝 Modelos)');
+      const tid = $('#jurGenTpl').value; if (!tid) return dsToast('Escolha um modelo (cadastre na aba 📝 Modelos)', 'warn');
       if (a === 'previa') return api(`/api/juridico/processos/${c.id}/previa`, { method: 'POST', body: { template_id: tid } }).then((r) => { const p = $('#jurPrev'); p.innerHTML = r.html; p.classList.remove('hidden'); }).catch(fail);
       const w = window.open('about:blank', '_blank');
       return act(() => api(`/api/juridico/processos/${c.id}/gerar`, { method: 'POST', body: { template_id: tid } }), 'Documento gerado', (r) => { if (w) w.location = `/api/juridico/gerados/${r.id}`; reload(); });
@@ -470,7 +473,7 @@ Referência: {{processo.codigo}} — {{processo.objeto}}.
     } catch (err) { if (out) out.innerHTML = `<span class="error">${esc(err.message)}</span>`; }
   });
 
-  $('#jurDlg').addEventListener('submit', (ev) => {
+  $('#jurDlg').addEventListener('submit', async (ev) => {
     const f = ev.target.closest('[data-jur-form]'); if (!f) return;
     ev.preventDefault();
     const k = f.dataset.jurForm; const c = jr.cur;
@@ -483,7 +486,7 @@ Referência: {{processo.codigo}} — {{processo.objeto}}.
     if (k === 'documento') return act(() => api(`/api/juridico/processos/${c.id}/documentos`, { method: 'POST', body: new FormData(f) }), 'Documento incluído');
     if (k === 'custo') {
       if (jr.meta.decision_kinds.includes(body.kind)) {
-        if (!confirm(`${jr.meta.cost_kinds[body.kind]}: confirma que esta decisão foi tomada por uma pessoa autorizada? O sistema só registra.`)) return;
+        if (!await sure(`${jr.meta.cost_kinds[body.kind]}: confirma que esta decisão foi tomada por uma pessoa autorizada? O sistema só registra.`)) return;
         body.confirmo = '1';
       }
       return act(() => api(`/api/juridico/processos/${c.id}/custos`, { method: 'POST', body }), body.lancar_financeiro ? 'Registrado e lançado no Financeiro (em aberto)' : 'Registrado');

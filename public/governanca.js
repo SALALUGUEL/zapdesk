@@ -4,8 +4,11 @@
 // O diálogo é montado aqui (index.html só tem o botão #btnGov e o <script>). Usa os utilitários globais de app.js:
 // $, $$, api, esc, toast, state. Documentação: docs/GOVERNANCA.md
 (() => {
+  // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
+  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '🧭 Governança', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
+  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '🧭 Governança', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
   const gx = { meta: null, tab: 'govDec', acao: null, reuniao: null, caso: null, segue: null, novaChave: null, filtros: { acoes: 'abertas', obr: 'pendentes', etica: 'abertos', dec: '' } };
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsToast(err.message, 'danger');
   const brl = (c) => (c == null ? '—' : (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
   const dt = (ts) => (ts ? new Date(Number(ts) * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
   const dia = (ts) => (ts ? new Date(Number(ts) * 1000).toLocaleDateString('pt-BR') : '—');
@@ -43,7 +46,7 @@
   }
   async function open(tab) {
     build();
-    try { gx.meta = await api('/api/governanca/meta'); } catch (err) { return alert(err.message); }
+    try { gx.meta = await api('/api/governanca/meta'); } catch (err) { return dsToast(err.message, 'danger'); }
     $$('#govTabs [data-need]').forEach((b) => b.classList.toggle('hidden', b.dataset.need === 'ver' ? !gx.meta.pode_ver : b.dataset.need === 'ger' ? !gx.meta.pode_gerenciar : !gx.meta.admin));
     if (!$('#govDlg').open) $('#govDlg').showModal();
     go(tab || gx.tab);
@@ -334,25 +337,25 @@
     const t = e.target;
     const d = (sel) => t.closest(sel);
     try {
-      if (d('[data-gov-abrir]')) { const sel = d('[data-gov-abrir]').dataset.govAbrir; $('#govDlg').close(); const b = document.querySelector(sel); if (b) b.click(); else alert('Abra o módulo pela barra lateral.'); return null; }
+      if (d('[data-gov-abrir]')) { const sel = d('[data-gov-abrir]').dataset.govAbrir; $('#govDlg').close(); const b = document.querySelector(sel); if (b) b.click(); else dsToast('Abra o módulo pela barra lateral.', 'warn'); return null; }
       if (d('[data-gov-reload]')) return renderDec();
       if (d('[data-gov-voltar]')) { const k = d('[data-gov-voltar]').dataset.govVoltar; gx[k] = null; return go(gx.tab); }
       if (d('[data-gov-acao]')) { gx.acao = Number(d('[data-gov-acao]').dataset.govAcao); return renderAcoes(); }
       if (d('[data-gov-acao-ir]')) { gx.acao = Number(d('[data-gov-acao-ir]').dataset.govAcaoIr); return go('govAcoes'); }
       if (d('[data-gov-acao-tarefa]')) { await api(`/api/governanca/acoes/${gx.acao}/tarefa`, { method: 'POST' }); toast('Tarefa criada'); return renderAcoes(); }
-      if (d('[data-gov-acao-cancelar]')) { const motivo = prompt('Motivo do cancelamento da ação:'); if (!motivo) return null; await api(`/api/governanca/acoes/${gx.acao}/cancelar`, { method: 'POST', body: { motivo } }); toast('Ação cancelada'); return renderAcoes(); }
+      if (d('[data-gov-acao-cancelar]')) { const motivo = await ask('Motivo do cancelamento da ação:'); if (!motivo) return null; await api(`/api/governanca/acoes/${gx.acao}/cancelar`, { method: 'POST', body: { motivo } }); toast('Ação cancelada'); return renderAcoes(); }
       if (d('[data-gov-reuniao]')) { gx.reuniao = Number(d('[data-gov-reuniao]').dataset.govReuniao); return renderReun(); }
       if (d('[data-gov-imprimir]')) return imprimirAta();
       if (d('[data-gov-aprovar-ata]')) {
         const f = $('#govReunEditF');
-        if (!confirm('Aprovar a ata? O texto fica TRAVADO (com código de integridade). Correções depois só por retificação. Salve antes as alterações que fez.')) return null;
+        if (!await sure('Aprovar a ata? O texto fica TRAVADO (com código de integridade). Correções depois só por retificação. Salve antes as alterações que fez.')) return null;
         await api(`/api/governanca/reunioes/${gx.reuniao}/aprovar-ata`, { method: 'POST', body: { updated_at: Number(f?.dataset.updated) || null } }); toast('Ata aprovada'); refreshBadge(); return renderReun();
       }
-      if (d('[data-gov-reun-cancelar]')) { const motivo = prompt('Motivo do cancelamento da reunião:'); if (!motivo) return null; await api(`/api/governanca/reunioes/${gx.reuniao}/cancelar`, { method: 'POST', body: { motivo } }); toast('Reunião cancelada'); return renderReun(); }
+      if (d('[data-gov-reun-cancelar]')) { const motivo = await ask('Motivo do cancelamento da reunião:'); if (!motivo) return null; await api(`/api/governanca/reunioes/${gx.reuniao}/cancelar`, { method: 'POST', body: { motivo } }); toast('Reunião cancelada'); return renderReun(); }
       if (d('[data-gov-ciencia]')) { await api(`/api/governanca/reunioes/${gx.reuniao}/ciencia`, { method: 'POST' }); toast('Ciência registrada'); refreshBadge(); return renderReun(); }
-      if (d('[data-gov-obr-cumprir]')) { const nota = prompt('Como foi cumprida? (ex.: nº do protocolo, onde está o documento)'); if (!nota) return null; const r = await api(`/api/governanca/obrigacoes/${d('[data-gov-obr-cumprir]').dataset.govObrCumprir}/cumprir`, { method: 'POST', body: { nota } }); toast(r.proxima ? `Cumprida. Próxima: ${br(r.proxima.due_date)}` : 'Cumprida'); refreshBadge(); return renderObr(); }
+      if (d('[data-gov-obr-cumprir]')) { const nota = await ask('Como foi cumprida? (ex.: nº do protocolo, onde está o documento)'); if (!nota) return null; const r = await api(`/api/governanca/obrigacoes/${d('[data-gov-obr-cumprir]').dataset.govObrCumprir}/cumprir`, { method: 'POST', body: { nota } }); toast(r.proxima ? `Cumprida. Próxima: ${br(r.proxima.due_date)}` : 'Cumprida'); refreshBadge(); return renderObr(); }
       if (d('[data-gov-obr-tarefa]')) { await api(`/api/governanca/obrigacoes/${d('[data-gov-obr-tarefa]').dataset.govObrTarefa}/tarefa`, { method: 'POST' }); toast('Tarefa criada'); return renderObr(); }
-      if (d('[data-gov-obr-cancelar]')) { const motivo = prompt('Motivo do cancelamento:'); if (!motivo) return null; await api(`/api/governanca/obrigacoes/${d('[data-gov-obr-cancelar]').dataset.govObrCancelar}/cancelar`, { method: 'POST', body: { motivo } }); toast('Cancelada'); return renderObr(); }
+      if (d('[data-gov-obr-cancelar]')) { const motivo = await ask('Motivo do cancelamento:'); if (!motivo) return null; await api(`/api/governanca/obrigacoes/${d('[data-gov-obr-cancelar]').dataset.govObrCancelar}/cancelar`, { method: 'POST', body: { motivo } }); toast('Cancelada'); return renderObr(); }
       if (d('[data-gov-avisos-rodar]')) { const r = await api('/api/governanca/avisos/rodar', { method: 'POST' }); toast(`${r.enviados} aviso(s) enviado(s)${r.ja_avisados ? ` · ${r.ja_avisados} já avisado(s) hoje` : ''}${r.falhas ? ` · ${r.falhas} falha(s)` : ''}`); return renderAvisos(); }
       if (d('[data-gov-caso]')) { gx.caso = Number(d('[data-gov-caso]').dataset.govCaso); return renderEtica(); }
       if (d('[data-gov-etica-ok]')) { gx.novaChave = null; return renderEtica(); }
@@ -363,7 +366,7 @@
       if (d('[data-gov-perm]')) {
         const b = d('[data-gov-perm]'); const u = gx.perm.list.find((x) => x.id === Number(b.dataset.id)); const k = b.dataset.govPerm;
         const on = u.permissions.includes(k);
-        if (!on && !confirm(`Dar a ${u.name} a permissão "${k}"?\n${gx.perm.perms[k]}`)) return null;
+        if (!on && !await sure(`Dar a ${u.name} a permissão "${k}"?\n${gx.perm.perms[k]}`)) return null;
         const next = on ? u.permissions.filter((x) => x !== k) : [...new Set([...u.permissions, k])];
         await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } }); toast('Permissão atualizada'); return renderPerm();
       }
@@ -379,7 +382,7 @@
       if (f.id === 'govAcaoF') { const a = await api('/api/governanca/acoes', { method: 'POST', body: { ...v, criar_tarefa: !!v.criar_tarefa } }); toast(`Ação ${a.code} cadastrada`); gx.acao = a.id; return renderAcoes(); }
       if (f.id === 'govAcaoEditF') { await api(`/api/governanca/acoes/${gx.acao}`, { method: 'PUT', body: v }); toast('Ação salva'); return renderAcoes(); }
       if (f.id === 'govAcompF') { await api(`/api/governanca/acoes/${gx.acao}/acompanhamento`, { method: 'POST', body: { nota: v.nota, status: v.andamento ? 'andamento' : '' } }); toast('Acompanhamento registrado'); return renderAcoes(); }
-      if (f.id === 'govConclF') { if (!confirm('Concluir a ação com este resultado?')) return null; await api(`/api/governanca/acoes/${gx.acao}/concluir`, { method: 'POST', body: v }); toast('Ação concluída'); refreshBadge(); return renderAcoes(); }
+      if (f.id === 'govConclF') { if (!await sure('Concluir a ação com este resultado?')) return null; await api(`/api/governanca/acoes/${gx.acao}/concluir`, { method: 'POST', body: v }); toast('Ação concluída'); refreshBadge(); return renderAcoes(); }
       if (f.id === 'govReunF') { const fd = new FormData(f); const m = await api('/api/governanca/reunioes', { method: 'POST', body: { ...v, participant_ids: fd.getAll('p').map(Number) } }); toast(`Reunião ${m.code} cadastrada`); gx.reuniao = m.id; return renderReun(); }
       if (f.id === 'govReunEditF') { const fd = new FormData(f); delete v.p; await api(`/api/governanca/reunioes/${gx.reuniao}`, { method: 'PUT', body: { ...v, participant_ids: fd.getAll('p').map(Number), updated_at: Number(f.dataset.updated) } }); toast('Reunião salva'); return renderReun(); }
       if (f.id === 'govRetifF') { await api(`/api/governanca/reunioes/${gx.reuniao}/retificar`, { method: 'POST', body: v }); toast('Retificação registrada'); return renderReun(); }
@@ -390,7 +393,7 @@
       if (f.id === 'govSlaFxF') { const faixas = Object.fromEntries((gx.meta.sla_faixa_tipos || []).map((k) => [k, [0, 1, 2].map((i) => ({ ate: v[`${k}_ate_${i}`] || '', horas: v[`${k}_h_${i}`] || '' }))])); await api('/api/governanca/sla', { method: 'PUT', body: { faixas } }); toast('Faixas salvas'); return renderSla(); }
       if (f.id === 'govSlaF') { await api('/api/governanca/sla', { method: 'PUT', body: { sla: v } }); toast('Prazos salvos'); return renderSla(); }
       if (f.id === 'govEticaF') {
-        if (!confirm(v.anonymous ? 'Enviar o relato ANONIMAMENTE? Guarde o protocolo e a chave que vão aparecer.' : 'Enviar o relato IDENTIFICADO (o comitê verá o seu nome)?')) return null;
+        if (!await sure(v.anonymous ? 'Enviar o relato ANONIMAMENTE? Guarde o protocolo e a chave que vão aparecer.' : 'Enviar o relato IDENTIFICADO (o comitê verá o seu nome)?')) return null;
         gx.novaChave = await api('/api/governanca/etica/relatos', { method: 'POST', body: { ...v, anonymous: !!v.anonymous } }); return renderEtica();
       }
       if (f.id === 'govEticaSegueF') { const view = await api('/api/governanca/etica/acompanhar', { method: 'POST', body: v }); gx.segue = { ...v, view }; return renderEtica(); }

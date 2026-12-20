@@ -5,9 +5,12 @@
 // Configurar exige "Governança: alçadas". Usa os utilitários globais de app.js: $, $$, api, esc, toast, state.
 // Documentação: docs/ALCADAS.md
 (() => {
+  // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
+  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '✍️ Alçadas', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
+  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '✍️ Alçadas', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
   const ax = { meta: null, levels: [], rules: [], editRule: null, editLevel: null, histTipo: '' };
   const el = (id) => $(`#${id}`);
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsToast(err.message, 'danger');
   const brl = (c) => (c == null ? 'sem teto' : (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
   const dec = (c) => (c == null ? '' : (Number(c) / 100).toFixed(2).replace('.', ','));
   const dt = (ts) => (ts ? new Date(Number(ts) * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
@@ -29,7 +32,7 @@
     $$('#alcTabs [data-manage]').forEach((b) => b.classList.toggle('hidden', !manage()));
   }
   async function open(tab) {
-    try { await loadMeta(); } catch (err) { return alert(err.message); }
+    try { await loadMeta(); } catch (err) { return dsToast(err.message, 'danger'); }
     if (!$('#alcDlg').open) $('#alcDlg').showModal();
     go(tab || 'alcFila');
   }
@@ -125,7 +128,7 @@
       const tr = t.closest('[data-alc-rule-toggle]');
       if (tr) {
         const r = ax.rules.find((x) => x.id === Number(tr.dataset.alcRuleToggle));
-        if (r.active && !confirm(`Desativar a regra de "${r.tipo_label}" (${r.faixa})? Nessa faixa as aprovações voltam a ser como antes.`)) return null;
+        if (r.active && !await sure(`Desativar a regra de "${r.tipo_label}" (${r.faixa})? Nessa faixa as aprovações voltam a ser como antes.`)) return null;
         await api(`/api/alcadas/regras/${r.id}`, { method: 'PUT', body: { active: !r.active } });
         toast(r.active ? 'Regra desativada' : 'Regra reativada'); refreshBadge(); return renderRules();
       }

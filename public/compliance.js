@@ -6,9 +6,12 @@
 // WhatsApp (recomendado, migração 080) ou aplicativo autenticador (TOTP).
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast, state. Documentação: docs/COMPLIANCE.md
 (() => {
+  // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
+  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '🛡️ Compliance', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
+  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '🛡️ Compliance', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
   const cx = { meta: null, risk: null, riskFilter: { status: 'ativos' }, inc: null };
   const el = (id) => $(`#${id}`);
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsToast(err.message, 'danger');
   const qs = (o) => new URLSearchParams(Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v != null))).toString();
   const opt = (obj, cur, empty) => (empty != null ? `<option value="">${esc(empty)}</option>` : '') + Object.entries(obj).map(([k, v]) => `<option value="${k}"${String(k) === String(cur ?? '') ? ' selected' : ''}>${esc(v)}</option>`).join('');
   const users = (cur, empty = '— ninguém —') => `<option value="">${esc(empty)}</option>${cx.meta.users.map((u) => `<option value="${u.id}"${Number(cur) === u.id ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}`;
@@ -27,7 +30,7 @@
     $('#cmpDlg').scrollTop = 0;
   }
   async function open(tab) {
-    try { cx.meta = await api('/api/compliance/meta'); } catch (err) { return alert(err.message); }
+    try { cx.meta = await api('/api/compliance/meta'); } catch (err) { return dsToast(err.message, 'danger'); }
     if (!$('#cmpDlg').open) $('#cmpDlg').showModal();
     go(tab || 'cmpRiscos');
   }
@@ -237,7 +240,7 @@
   }
 
   // ======================================================== EVENTOS DO DIÁLOGO
-  $('#cmpDlg').addEventListener('click', (ev) => {
+  $('#cmpDlg').addEventListener('click', async (ev) => {
     const t = ev.target;
     const hm = t.closest('[data-hm]'); if (hm) { const [p, i] = hm.dataset.hm.split(','); Object.assign(cx.riskFilter, { p, i, status: 'ativos' }); return loadRisks(); }
     const rr = t.closest('[data-cmp-risk]'); if (rr) return openRisk(rr.dataset.cmpRisk);
@@ -250,8 +253,8 @@
     }
     const an = t.closest('[data-anon]');
     if (an) {
-      if (!confirm(`ANONIMIZAR o cliente "${an.dataset.anonName}"?\n\nOs dados pessoais são apagados do cadastro (nome, documento, contatos) e os registros financeiros/contratuais ficam anonimizados. Não dá para desfazer.`)) return;
-      const reason = prompt('Motivo (fica na auditoria):', 'Prazo de retenção vencido'); if (!reason) return;
+      if (!await sure(`ANONIMIZAR o cliente "${an.dataset.anonName}"?\n\nOs dados pessoais são apagados do cadastro (nome, documento, contatos) e os registros financeiros/contratuais ficam anonimizados. Não dá para desfazer.`)) return;
+      const reason = await ask('Motivo (fica na auditoria):', 'Prazo de retenção vencido'); if (!reason) return;
       return act(() => api(`/api/crm/customers/${an.dataset.anon}/anonymize`, { method: 'POST', body: { reason } }), 'Cliente anonimizado', retentionReport);
     }
     const rs = t.closest('[data-reset]'); if (rs) return resetForm(rs.dataset.reset, rs.dataset.resetName);
@@ -262,14 +265,14 @@
     if (a === 'novo-risco') return riskForm(null);
     if (a === 'fecha-form') { el('cmpRiskForm').innerHTML = ''; return; }
     if (a === 'sugestoes') {
-      if (!confirm('Carregar sugestões GENÉRICAS de riscos comuns de locadora?\n\nElas entram como RASCUNHO (💡 sugestão), sem probabilidade nem impacto, e só passam a contar na matriz depois que alguém avaliar e aceitar. Dá para descartar as que não se aplicam.')) return;
+      if (!await sure('Carregar sugestões GENÉRICAS de riscos comuns de locadora?\n\nElas entram como RASCUNHO (💡 sugestão), sem probabilidade nem impacto, e só passam a contar na matriz depois que alguém avaliar e aceitar. Dá para descartar as que não se aplicam.')) return;
       return act(() => api('/api/compliance/riscos/sugestoes', { method: 'POST', body: {} }), null, (x) => { toast(`${x.created} sugestão(ões) criada(s) como rascunho`); cx.riskFilter = { status: 'sugestoes' }; renderRisks(); });
     }
     if (a === 'editar-risco') return riskForm(r);
     if (a === 'revisar-risco') return reviewForm();
     if (a === 'tarefa-risco') return taskForm();
     if (a === 'salvar-rascunho') { const f = $('#cmpRiskF'); const body = Object.fromEntries(new FormData(f)); delete body.status; for (const k of ['probability', 'impact']) if (!body[k]) delete body[k]; return act(() => api(`/api/compliance/riscos/${f.dataset.id}`, { method: 'PUT', body }), 'Rascunho salvo', (x) => openRisk(x.id)); }
-    if (a === 'descartar-risco') { const reason = prompt('Descartar este risco? Ele fica guardado no histórico. Motivo:'); if (reason == null) return; return act(() => api(`/api/compliance/riscos/${r.id}/descartar`, { method: 'POST', body: { reason } }), 'Risco descartado', (x) => openRisk(x.id)); }
+    if (a === 'descartar-risco') { const reason = await ask('Descartar este risco? Ele fica guardado no histórico. Motivo:'); if (reason == null) return; return act(() => api(`/api/compliance/riscos/${r.id}/descartar`, { method: 'POST', body: { reason } }), 'Risco descartado', (x) => openRisk(x.id)); }
     if (a === 'relatorio') return retentionReport();
     if (a === 'novo-inc') return incidentForm(null);
     if (a === 'fecha-inc') { el('cmpIncForm').innerHTML = ''; return; }
@@ -290,7 +293,7 @@
       return act(() => (id ? api(`/api/compliance/incidentes/${id}`, { method: 'PUT', body }) : api('/api/compliance/incidentes', { method: 'POST', body })), 'Incidente salvo', (x) => { renderIncidents(); setTimeout(() => incidentForm(x), 50); });
     }
     if (f.id === 'cmpResetF') {
-      if (!body.confirm) return alert('Marque a confirmação.');
+      if (!body.confirm) return dsToast('Marque a confirmação.', 'warn');
       return act(() => api(`/api/compliance/equipe/${f.dataset.id}/zerar-2fa`, { method: 'POST', body: { password: body.password, reason: body.reason, confirm: true } }), 'Verificação em duas etapas zerada', renderTeam);
     }
   });
@@ -360,7 +363,7 @@
     if (!$('#segDlg').open) $('#segDlg').showModal();
     renderSeg();
   }
-  const segAct = async (fn, after) => { try { const r = await fn(); if (after) await after(r); } catch (err) { alert(err.message); } };
+  const segAct = async (fn, after) => { try { const r = await fn(); if (after) await after(r); } catch (err) { dsToast(err.message, 'danger'); } };
   $('#segDlg').addEventListener('submit', (ev) => {
     const f = ev.target; ev.preventDefault();
     const body = Object.fromEntries(new FormData(f));
@@ -369,7 +372,7 @@
     if (f.id === 'segWaStartF') return segAct(() => api('/api/compliance/2fa/whatsapp/iniciar', { method: 'POST', body }), (r) => { seg.wa = r; renderSeg().then(() => $('#segWaCode')?.focus()); });
     if (f.id === 'segWaConfF') return segAct(() => api('/api/compliance/2fa/whatsapp/confirmar', { method: 'POST', body }), (r) => { seg.wa = null; toast('Verificação em duas etapas pelo WhatsApp ligada'); refreshBadge(); renderSeg(codesBox(r.recovery_codes)); });
   });
-  $('#segDlg').addEventListener('click', (ev) => {
+  $('#segDlg').addEventListener('click', async (ev) => {
     const b = ev.target.closest('[data-seg]'); if (!b) return;
     const a = b.dataset.seg;
     if (a === 'cancelar') { seg.setup = null; seg.wa = null; return renderSeg(); }
@@ -386,7 +389,7 @@
     const body = Object.fromEntries(new FormData(f));
     if (a === 'novos') return segAct(() => api('/api/compliance/2fa/novos-codigos', { method: 'POST', body }), (r) => renderSeg(codesBox(r.recovery_codes)));
     if (a === 'desligar') {
-      if (!confirm('Desligar a verificação em duas etapas? Você passa a entrar só com a senha.')) return;
+      if (!await sure('Desligar a verificação em duas etapas? Você passa a entrar só com a senha.')) return;
       return segAct(() => api('/api/compliance/2fa/desligar', { method: 'POST', body }), () => { toast('Verificação em duas etapas desligada'); renderSeg(); });
     }
   });
@@ -471,7 +474,7 @@
         if (a === 'wa-reenviar') { const r = await post({ setup: 'whatsapp_reenviar' }); st.wa = r.setup_wa; err('Código reenviado pelo WhatsApp.'); return; }
         if (a === 'iniciar') { const r = await post({ setup: 'iniciar' }); st.setup = r.setup; if (r.adiar) st.adiar = r.adiar; return qrStep(); }
         if (a === 'adiar') {
-          if (!confirm('Adiar a configuração desta vez? O adiamento fica registrado e é limitado.')) return;
+          if (!await sure('Adiar a configuração desta vez? O adiamento fica registrado e é limitado.')) return;
           await post({ adiar: true }); location.reload(); return;
         }
         if (a === 'copiar') { navigator.clipboard?.writeText($('#l2Codes').textContent).catch(() => {}); return; }

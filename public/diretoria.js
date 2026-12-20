@@ -7,6 +7,10 @@
 // Só leitura. Exige "Diretoria: ver o painel" e, em cada bloco, a permissão do módulo de origem (o servidor decide).
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast, state. Documentação: docs/DIRETORIA.md
 (() => {
+  // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
+  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '🏛️ Diretoria', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
+  const note = (texto) => { const p = dsConfirm({ titulo: '🏛️ Diretoria', texto: String(texto), confirmar: 'Entendi' }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const n = d?.querySelector('[data-n]'); if (n) n.hidden = true; return p; }; // aviso longo que precisa ser lido
+  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '🏛️ Diretoria', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
   const dx = { meta: null, data: null, f: { periodo: 'mes', mes: '', ano: '', from: '', to: '', entity_id: '', unit_id: '' }, install: null };
   const brl = (c) => (c == null ? '—' : (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
   const pct = (v) => (v == null ? '—' : `${String(v).replace('.', ',')}%`);
@@ -77,7 +81,7 @@
     d.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) d.close(); });
     d.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-dir-conferir]'); if (!b) return;
-      try { await api(`/api/alcadas/autoaprovacoes/${b.dataset.dirConferir}/conferir`, { method: 'POST', body: {} }); toast('Autoaprovação conferida'); load(); } catch (err) { alert(err.message); }
+      try { await api(`/api/alcadas/autoaprovacoes/${b.dataset.dirConferir}/conferir`, { method: 'POST', body: {} }); toast('Autoaprovação conferida'); load(); } catch (err) { dsToast(err.message, 'danger'); }
     });
     d.addEventListener('close', () => { if (location.hash === '#diretoria') history.replaceState(null, '', location.pathname + location.search); });
     const f = $('#dirF');
@@ -101,7 +105,7 @@
 
   async function open() {
     build();
-    try { dx.meta = await api('/api/diretoria/meta'); } catch (err) { return alert(err.message); }
+    try { dx.meta = await api('/api/diretoria/meta'); } catch (err) { return dsToast(err.message, 'danger'); }
     const m = dx.meta;
     if (!dx.f.mes) dx.f.mes = m.hoje.slice(0, 7);
     if (!dx.f.ano) dx.f.ano = m.hoje.slice(0, 4);
@@ -247,7 +251,7 @@
   function updateInstall() { const b = $('#dirInstall'); if (b) b.classList.toggle('hidden', standalone() || !(dx.install || ios())); }
   async function installApp() {
     if (dx.install) { dx.install.prompt(); try { await dx.install.userChoice; } catch { /* ignore */ } dx.install = null; updateInstall(); return; }
-    alert('No iPhone: toque em Compartilhar (□↑) e depois em "Adicionar à Tela de Início". Abra o app e o painel fica a um toque em ☰ Mais › 🏛️ Diretoria (ou salve o endereço /#diretoria).');
+    note('No iPhone: toque em Compartilhar (□↑) e depois em "Adicionar à Tela de Início". Abra o app e o painel fica a um toque em ☰ Mais › 🏛️ Diretoria (ou salve o endereço /#diretoria).');
   }
 
   // ------------------------------------------------------------------ botões, menu do celular e rota /#diretoria

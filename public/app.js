@@ -1338,15 +1338,15 @@ $$('#adminTabs button').forEach((b) => b.onclick = () => showPane(b.dataset.pane
 function showPane(id) {
   $$('#adminTabs button').forEach((x) => x.classList.toggle('active', x.dataset.pane === id));
   $$('#adminDlg .pane').forEach((p) => p.classList.toggle('hidden', p.id !== id));
-  if (id === 'paneReports') loadReports().catch((err) => alert(err.message));
-  if (id === 'paneSup') loadSup().catch((err) => alert(err.message));
-  if (id === 'paneLogins') loadLogins().catch((err) => alert(err.message));
-  if (id === 'paneLgpd') loadLgpd().catch((err) => alert(err.message));
-  if (id === 'paneAvisos') loadAvisos().catch((err) => alert(err.message));
-  if (id === 'paneWebchat') loadWebchat().catch((err) => alert(err.message));
-  if (id === 'paneCanal') loadCanal().catch((err) => alert(err.message));
-  if (id === 'paneSystem') loadSystem().catch((err) => alert(err.message));
-  if (id === 'paneBot') loadEncaminhamento().catch((err) => alert(err.message));
+  if (id === 'paneReports') loadReports().catch((err) => dsToast(err.message, 'danger'));
+  if (id === 'paneSup') loadSup().catch((err) => dsToast(err.message, 'danger'));
+  if (id === 'paneLogins') loadLogins().catch((err) => dsToast(err.message, 'danger'));
+  if (id === 'paneLgpd') loadLgpd().catch((err) => dsToast(err.message, 'danger'));
+  if (id === 'paneAvisos') loadAvisos().catch((err) => dsToast(err.message, 'danger'));
+  if (id === 'paneWebchat') loadWebchat().catch((err) => dsToast(err.message, 'danger'));
+  if (id === 'paneCanal') loadCanal().catch((err) => dsToast(err.message, 'danger'));
+  if (id === 'paneSystem') loadSystem().catch((err) => dsToast(err.message, 'danger'));
+  if (id === 'paneBot') loadEncaminhamento().catch((err) => dsToast(err.message, 'danger'));
   admGroupsHead(id); // 136
 }
 // 136: Configurações organizadas por grupos, com título e descrição curta de cada aba (menu lateral no computador,

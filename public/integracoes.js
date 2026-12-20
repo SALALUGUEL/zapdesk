@@ -4,9 +4,12 @@
 // Só o administrador (ou quem tiver "Integrações: gerenciar") vê o botão.
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast, state. Documentação: docs/INTEGRACOES.md
 (() => {
+  // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
+  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '🔌 Integrações', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
+  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '🔌 Integrações', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
   const ix = { meta: null, list: [], open: null, logFilter: { key: '', ok: '', days: '7' } };
   const el = (id) => $(`#${id}`);
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsToast(err.message, 'danger');
   const qs = (o) => new URLSearchParams(Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v != null))).toString();
   const opt = (obj, cur, empty) => (empty != null ? `<option value="">${esc(empty)}</option>` : '') + Object.entries(obj).map(([k, v]) => `<option value="${k}"${String(k) === String(cur ?? '') ? ' selected' : ''}>${esc(v)}</option>`).join('');
   const dt = (ts) => (ts ? new Date(Number(ts) * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
@@ -25,7 +28,7 @@
     $('#intDlg').scrollTop = 0;
   }
   async function open(tab) {
-    try { ix.meta = await api('/api/integracoes/meta'); } catch (err) { return alert(err.message); }
+    try { ix.meta = await api('/api/integracoes/meta'); } catch (err) { return dsToast(err.message, 'danger'); }
     if (!$('#intDlg').open) $('#intDlg').showModal();
     go(tab || 'intLista');
   }
@@ -108,7 +111,7 @@
         <small class="muted">O token aparece uma única vez: cole no Asaas (Integrações › Webhooks › Token de autenticação). Ou cole um token seu no campo do cofre acima.</small></p>
       <div id="intGwTok"></div>`;
     $('#intGwAmb').onchange = async (e) => {
-      if (e.target.value === 'producao' && !confirm('Mudar para PRODUÇÃO? As cobranças passam a valer de verdade. Cole a chave de produção no cofre.')) { e.target.value = g.ambiente; return; }
+      if (e.target.value === 'producao' && !await sure('Mudar para PRODUÇÃO? As cobranças passam a valer de verdade. Cole a chave de produção no cofre.')) { e.target.value = g.ambiente; return; }
       try { await api('/api/pagamentos/config', { method: 'PUT', body: { ambiente: e.target.value } }); toast('Ambiente alterado'); renderList(); } catch (err) { fail(err); }
     };
     box.onclick = async (e) => {
@@ -116,7 +119,7 @@
       try {
         if (b.dataset.gw === 'testar') { await api('/api/pagamentos/config/testar', { method: 'POST', body: {} }); toast('Chave conferida: o Asaas respondeu'); return; }
         if (b.dataset.gw === 'token') {
-          if (g.token_configurado && !confirm('Gerar um token novo? O antigo deixa de valer: atualize no painel do Asaas logo em seguida.')) return;
+          if (g.token_configurado && !await sure('Gerar um token novo? O antigo deixa de valer: atualize no painel do Asaas logo em seguida.')) return;
           const r = await api('/api/pagamentos/config/token-webhook', { method: 'POST', body: {} });
           $('#intGwTok').innerHTML = `<p><b>Token (copie agora):</b> <code style="user-select:all">${esc(r.token)}</code></p><p class="muted small-note">${esc(r.aviso)}</p>`;
         }
@@ -165,7 +168,7 @@
 
   // ======================================================== EVENTOS
   $$('#intTabs button').forEach((b) => { b.onclick = () => go(b.dataset.intpane); });
-  $('#intDlg').addEventListener('click', (ev) => {
+  $('#intDlg').addEventListener('click', async (ev) => {
     const row = ev.target.closest('[data-int]');
     if (row) return showDetail(row.dataset.int);
     const b = ev.target.closest('[data-intact]'); if (!b) return;
@@ -175,7 +178,7 @@
     if (a === 'testar') return testar(b);
     if (a === 'revogar') {
       const f = b.closest('form');
-      if (!confirm('Revogar esta credencial? O valor guardado é descartado (fica o registro de quem revogou e quando).')) return;
+      if (!await sure('Revogar esta credencial? O valor guardado é descartado (fica o registro de quem revogou e quando).')) return;
       api(`/api/integracoes/${encodeURIComponent(ix.open)}/credenciais/${encodeURIComponent(f.dataset.field)}/revogar`, { method: 'POST', body: {} })
         .then(() => { toast('Credencial revogada'); renderList(); }).catch(fail);
     }
@@ -188,7 +191,7 @@
     }
     if (f.classList.contains('int-cred')) {
       const value = f.elements.value.value;
-      if (!value.trim()) return alert('Cole o valor da credencial.');
+      if (!value.trim()) return dsToast('Cole o valor da credencial.', 'warn');
       f.elements.value.value = ''; // não deixa o valor na tela
       return api(`/api/integracoes/${encodeURIComponent(ix.open)}/credenciais/${encodeURIComponent(f.dataset.field)}`, { method: 'PUT', body: { value } })
         .then((c) => { toast(`Credencial guardada (${c.status_text})`); renderList(); refreshBadge(); }).catch(fail);

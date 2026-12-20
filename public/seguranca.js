@@ -5,8 +5,11 @@
 //    pessoa, matriz usuário × permissão exportável), 📜 Auditoria (filtros e exportação) e 🧾 Pedidos LGPD do titular.
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast, state. Documentação: docs/SEGURANCA.md
 (() => {
+  // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
+  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '🛡️ Segurança da equipe', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
+  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '🛡️ Segurança da equipe', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
   const sx = { meta: null, lgpdMeta: null, audQ: { offset: 0 }, lgpdQ: { status: 'abertos' }, matrix: null };
-  const fail = (e) => alert(e.message);
+  const fail = (e) => dsToast(e.message, 'danger');
   const dt = (ts) => (ts ? new Date(ts * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
   const br = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '—');
   const qs = (o) => new URLSearchParams(Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v != null))).toString();
@@ -28,7 +31,7 @@
   $('#meSessoes').onclick = () => openMine();
   $('#sesBody').addEventListener('click', async (ev) => {
     const b = ev.target.closest('[data-ses-end]'); if (!b) return;
-    if (!confirm(b.dataset.sesEnd === 'outras' ? 'Encerrar todas as outras sessões? Esses aparelhos vão pedir login de novo.' : 'Encerrar esta sessão? O aparelho vai pedir login de novo.')) return;
+    if (!await sure(b.dataset.sesEnd === 'outras' ? 'Encerrar todas as outras sessões? Esses aparelhos vão pedir login de novo.' : 'Encerrar esta sessão? O aparelho vai pedir login de novo.')) return;
     try { await api(`/api/seguranca/minhas-sessoes/${b.dataset.sesEnd}/encerrar`, { method: 'POST', body: {} }); toast('Sessão encerrada'); openMine(); } catch (e) { fail(e); }
   });
 
@@ -85,8 +88,8 @@
       const all = ev.target.closest('[data-seg-endall]');
       try {
         if (u) { await api(`/api/seguranca/bloqueados/${u.dataset.segUnlock}/desbloquear`, { method: 'POST', body: {} }); toast('Desbloqueado'); renderSess(); }
-        if (s && confirm('Encerrar esta sessão? O aparelho vai pedir login de novo.')) { await api(`/api/seguranca/sessoes/${s.dataset.sesEnd}/encerrar`, { method: 'POST', body: {} }); toast('Sessão encerrada'); renderSess(); }
-        if (all && confirm('Encerrar todas as sessões dessa pessoa? Ela vai precisar entrar de novo em todos os aparelhos.')) { const r = await api(`/api/seguranca/usuarios/${$('#segSessUser').value}/encerrar-sessoes`, { method: 'POST', body: {} }); toast(`${r.encerradas} sessão(ões) encerrada(s)`); renderSess(); }
+        if (s && await sure('Encerrar esta sessão? O aparelho vai pedir login de novo.')) { await api(`/api/seguranca/sessoes/${s.dataset.sesEnd}/encerrar`, { method: 'POST', body: {} }); toast('Sessão encerrada'); renderSess(); }
+        if (all && await sure('Encerrar todas as sessões dessa pessoa? Ela vai precisar entrar de novo em todos os aparelhos.')) { const r = await api(`/api/seguranca/usuarios/${$('#segSessUser').value}/encerrar-sessoes`, { method: 'POST', body: {} }); toast(`${r.encerradas} sessão(ões) encerrada(s)`); renderSess(); }
       } catch (e) { fail(e); }
     };
   }
@@ -131,13 +134,13 @@
       try {
         if (t.closest('[data-pf-apply]')) {
           const sel = $('#pfSel'); const u = $('#pfUser');
-          if (!confirm(`Aplicar o perfil "${sel.selectedOptions[0].textContent}" a ${u.selectedOptions[0].textContent}? As permissões avulsas atuais dessa pessoa serão trocadas.`)) return;
+          if (!await sure(`Aplicar o perfil "${sel.selectedOptions[0].textContent}" a ${u.selectedOptions[0].textContent}? As permissões avulsas atuais dessa pessoa serão trocadas.`)) return;
           await api(`/api/seguranca/usuarios/${u.value}/aplicar-perfil`, { method: 'POST', body: { perfil: sel.value } }); toast('Perfil aplicado'); renderAcessos();
         }
         if (t.closest('[data-pf-new]')) pfForm(null, { name: '', description: '', permissions: [] });
         if (t.closest('[data-pf-copy]')) { const p = pf.modelos.find((x) => x.key === t.closest('[data-pf-copy]').dataset.pfCopy); pfForm(null, { ...p, name: `${p.name} (empresa)` }); }
         if (t.closest('[data-pf-edit]')) pfForm(Number(t.closest('[data-pf-edit]').dataset.pfEdit), pf.proprios.find((x) => x.id === Number(t.closest('[data-pf-edit]').dataset.pfEdit)));
-        if (t.closest('[data-pf-arch]') && confirm('Arquivar este perfil? Quem já recebeu continua com as permissões.')) { await api(`/api/seguranca/perfis/${t.closest('[data-pf-arch]').dataset.pfArch}/arquivar`, { method: 'POST', body: {} }); renderAcessos(); }
+        if (t.closest('[data-pf-arch]') && await sure('Arquivar este perfil? Quem já recebeu continua com as permissões.')) { await api(`/api/seguranca/perfis/${t.closest('[data-pf-arch]').dataset.pfArch}/arquivar`, { method: 'POST', body: {} }); renderAcessos(); }
       } catch (e) { fail(e); }
     };
     function pfForm(id, p) {
@@ -292,7 +295,7 @@
       };
       const an = u.querySelector('[data-lg-anon]');
       if (an) an.onclick = async () => {
-        if (!confirm(`Anonimizar o cliente #${x.customer_id}? Nome, documento, contatos e endereço serão apagados e isso NÃO pode ser desfeito. Faturas, recibos e lançamentos contábeis continuam guardados (guarda legal).`)) return;
+        if (!await sure(`Anonimizar o cliente #${x.customer_id}? Nome, documento, contatos e endereço serão apagados e isso NÃO pode ser desfeito. Faturas, recibos e lançamentos contábeis continuam guardados (guarda legal).`)) return;
         try { await api(`/api/seguranca/lgpd/pedidos/${x.id}/anonimizar`, { method: 'POST', body: { confirm: true } }); toast('Cliente anonimizado'); openReq(x.id); } catch (er) { fail(er); }
       };
     }

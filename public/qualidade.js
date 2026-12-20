@@ -7,9 +7,12 @@
 // Todo usuário logado vê o botão; as abas da equipe exigem "Qualidade: ver"; cadastrar exige "Qualidade: gerenciar".
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast, state. Documentação: docs/QUALIDADE.md
 (() => {
+  // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
+  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '🏅 Qualidade', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
+  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '🏅 Qualidade', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
   const qx = { meta: null, open: null, matFilter: { q: '', status: 'ativo' }, extFilter: { validity: '', q: '' }, regFilter: { user_id: '', material_id: '' }, ncFilter: { status: 'abertas', origin: '', severity: '' } };
   const el = (id) => $(`#${id}`);
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsToast(err.message, 'danger');
   const qs = (o) => new URLSearchParams(Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v != null))).toString();
   const opt = (obj, cur, empty) => (empty != null ? `<option value="">${esc(empty)}</option>` : '') + Object.entries(obj).map(([k, v]) => `<option value="${k}"${String(k) === String(cur ?? '') ? ' selected' : ''}>${esc(v)}</option>`).join('');
   const listOpt = (list, cur, empty, label = (x) => x.name) => `<option value="">${esc(empty)}</option>${list.map((x) => `<option value="${x.id}"${Number(cur) === x.id ? ' selected' : ''}>${esc(label(x))}</option>`).join('')}`;
@@ -36,7 +39,7 @@
     $('#qualDlg').scrollTop = 0;
   }
   async function open(tab) {
-    try { qx.meta = await api('/api/qualidade/meta'); } catch (err) { return alert(err.message); }
+    try { qx.meta = await api('/api/qualidade/meta'); } catch (err) { return dsToast(err.message, 'danger'); }
     $$('#qualTabs [data-team]').forEach((b) => b.classList.toggle('hidden', !qx.meta.can_view));
     if (!$('#qualDlg').open) $('#qualDlg').showModal();
     go(tab || 'qualMine');
@@ -433,19 +436,19 @@
     if (a === 'abrir-mat') return showMaterial(id, b.dataset.track, viewBox());
     if (a === 'novo-mat') return materialForm();
     if (a === 'editar-mat') return materialForm(id);
-    if (a === 'arquivar-mat') { if (!confirm('Arquivar este material? Ele sai das trilhas e das listas (os registros ficam guardados).')) return; return act(() => api(`/api/qualidade/materiais/${id}/arquivar`, { method: 'POST', body: {} }), 'Material arquivado', loadMaterials); }
+    if (a === 'arquivar-mat') { if (!await sure('Arquivar este material? Ele sai das trilhas e das listas (os registros ficam guardados).')) return; return act(() => api(`/api/qualidade/materiais/${id}/arquivar`, { method: 'POST', body: {} }), 'Material arquivado', loadMaterials); }
     if (a === 'reativar-mat') return act(() => api(`/api/qualidade/materiais/${id}/reativar`, { method: 'POST', body: {} }), 'Material reativado', loadMaterials);
     if (a === 'nova-trl') return trackForm();
     if (a === 'editar-trl') return trackForm(id);
-    if (a === 'arquivar-trl') { if (!confirm('Arquivar esta trilha?')) return; return act(() => api(`/api/qualidade/trilhas/${id}/arquivar`, { method: 'POST', body: {} }), 'Trilha arquivada', renderTracks); }
+    if (a === 'arquivar-trl') { if (!await sure('Arquivar esta trilha?')) return; return act(() => api(`/api/qualidade/trilhas/${id}/arquivar`, { method: 'POST', body: {} }), 'Trilha arquivada', renderTracks); }
     if (a === 'novo-ext') return externalForm();
     if (a === 'editar-ext') return externalForm(id);
-    if (a === 'arquivar-ext') { if (!confirm('Arquivar este registro? Ele sai das listas e dos avisos de vencimento (fica guardado).')) return; return act(() => api(`/api/qualidade/externos/${id}/arquivar`, { method: 'POST', body: {} }), 'Registro arquivado', loadExternal); }
+    if (a === 'arquivar-ext') { if (!await sure('Arquivar este registro? Ele sai das listas e dos avisos de vencimento (fica guardado).')) return; return act(() => api(`/api/qualidade/externos/${id}/arquivar`, { method: 'POST', body: {} }), 'Registro arquivado', loadExternal); }
     if (a === 'abrir-pop') return showPop(id, viewBox());
     if (a === 'novo-pop') return popForm($('#qualPopForm'));
     if (a === 'versao-pop') return popForm($('#qualPopSub'), { id, version: true });
     if (a === 'editar-pop') return popForm($('#qualPopSub'), { id, title: b.dataset.title, code: b.dataset.code, dep: b.dataset.dep });
-    if (a === 'arquivar-pop') { if (!confirm('Arquivar este POP? Ele deixa de pedir aceite (versões e aceites ficam guardados).')) return; return act(() => api(`/api/qualidade/pops/${id}/arquivar`, { method: 'POST', body: {} }), 'POP arquivado', renderPops); }
+    if (a === 'arquivar-pop') { if (!await sure('Arquivar este POP? Ele deixa de pedir aceite (versões e aceites ficam guardados).')) return; return act(() => api(`/api/qualidade/pops/${id}/arquivar`, { method: 'POST', body: {} }), 'POP arquivado', renderPops); }
     if (a === 'rodar-avisos') {
       return act(() => api('/api/qualidade/avisos/rodar', { method: 'POST', body: {} }), null, (r) => {
         toast(r.skipped === 'horario' ? 'Fora do horário comercial: os avisos esperam' : r.skipped === 'desligado' ? 'O aviso ativo está desligado' : r.skipped ? 'Verificação já em andamento' : `Avisos: ${r.app} interno(s), ${r.whatsapp} WhatsApp, ${r.email} e-mail`);
@@ -454,7 +457,7 @@
     }
     if (a === 'nova-nc') return ncNewForm();
     if (a === 'tarefa-nc') return act(() => api(`/api/qualidade/ncs/${id}/tarefa`, { method: 'POST', body: {} }), 'Tarefa criada em 📋 Tarefas', () => { loadNcs(); return showNc(id); });
-    if (a === 'cancelar-nc') { const reason = prompt('Motivo do cancelamento (o registro fica guardado):'); if (!reason) return; return act(() => api(`/api/qualidade/ncs/${id}/cancelar`, { method: 'POST', body: { reason } }), 'Não conformidade cancelada', () => { loadNcs(); return showNc(id); }); }
+    if (a === 'cancelar-nc') { const reason = await ask('Motivo do cancelamento (o registro fica guardado):'); if (!reason) return; return act(() => api(`/api/qualidade/ncs/${id}/cancelar`, { method: 'POST', body: { reason } }), 'Não conformidade cancelada', () => { loadNcs(); return showNc(id); }); }
     if (a === 'eficacia-nc') {
       $('#qualNcSub').innerHTML = `<form class="pt-new" id="qualEfF" data-id="${id}" novalidate><b>🔎 Verificação de eficácia</b>
         <div class="rep-filters"><label>Resultado <select name="effectiveness"><option value="">Escolha</option><option value="eficaz">Eficaz (encerra)</option><option value="ineficaz">Ineficaz (volta para tratamento)</option></select></label>
@@ -492,7 +495,7 @@
     }
     if (f.id === 'qualMatF') {
       const fd = new FormData(f);
-      try { const quiz = textToQuiz($('#qualQuizTxt').value); fd.set('quiz', quiz.length ? JSON.stringify(quiz) : ''); } catch (err) { return alert(err.message); }
+      try { const quiz = textToQuiz($('#qualQuizTxt').value); fd.set('quiz', quiz.length ? JSON.stringify(quiz) : ''); } catch (err) { return dsToast(err.message, 'danger'); }
       if (!fd.get('file')?.size) fd.delete('file');
       return act(() => api(id ? `/api/qualidade/materiais/${id}` : '/api/qualidade/materiais', { method: id ? 'PUT' : 'POST', body: fd }), 'Material salvo', () => { $('#qualMatForm').innerHTML = ''; return loadMaterials(); });
     }
@@ -512,7 +515,7 @@
       if (mode === 'meta') return act(() => api(`/api/qualidade/pops/${id}`, { method: 'PUT', body: form(f) }), 'POP alterado', () => { renderPops(); });
       const fd = new FormData(f);
       if (!fd.get('file')?.size) fd.delete('file');
-      if (mode === 'versao' && !confirm('Publicar a versão nova? Todas as pessoas do setor vão precisar ler e aceitar de novo.')) return;
+      if (mode === 'versao' && !await sure('Publicar a versão nova? Todas as pessoas do setor vão precisar ler e aceitar de novo.')) return;
       return act(() => api(mode === 'versao' ? `/api/qualidade/pops/${id}/versoes` : '/api/qualidade/pops', { method: 'POST', body: fd }), mode === 'versao' ? 'Versão publicada' : 'POP criado', () => { renderPops(); });
     }
     if (f.id === 'qualPopAckF') {

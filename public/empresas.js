@@ -1,6 +1,9 @@
 // Empresas do grupo (CNPJs) e unidades (Missão M07). Aba "🏢 Empresas e unidades" em Ajustes.
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast.
 (() => {
+  // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
+  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '🏢 Empresas e unidades', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
+  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '🏢 Empresas e unidades', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
   const em = { meta: null, list: [], units: [], users: [], cur: null, view: 'list', unitEdit: null, partnerEdit: null };
   const root = () => $('#emRoot');
   const brDate = (iso) => (iso ? iso.split('-').reverse().join('/') : '—');
@@ -13,7 +16,7 @@
     ok: '<span class="badge ok">em dia</span>',
     sem_validade: '<span class="muted">sem validade</span>',
   };
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsToast(err.message, 'danger');
   const formBody = (form) => Object.fromEntries(new FormData(form));
 
   async function load() {
@@ -203,7 +206,7 @@
     if (!e) return;
     const act = async (p, msg) => { try { renderEntity(await p); if (msg) toast(msg); } catch (err) { fail(err); } };
     $('#emRegimeForm').onsubmit = (ev) => { ev.preventDefault(); act(api(`/api/empresas/${e.id}/regimes`, { method: 'POST', body: formBody(ev.target) }), 'Regime incluído'); };
-    $$('#emRoot [data-em-rdel]').forEach((b) => b.onclick = () => { if (confirm('Retirar este regime do histórico?')) act(api(`/api/empresas/${e.id}/regimes/${b.dataset.emRdel}`, { method: 'DELETE' })); });
+    $$('#emRoot [data-em-rdel]').forEach((b) => b.onclick = async () => { if (await sure('Retirar este regime do histórico?')) act(api(`/api/empresas/${e.id}/regimes/${b.dataset.emRdel}`, { method: 'DELETE' })); });
     $('#emPartnerForm').onsubmit = (ev) => {
       ev.preventDefault();
       const body = formBody(ev.target);
@@ -221,7 +224,7 @@
       if (!fd.get('file')?.size) fd.delete('file');
       act(api(`/api/empresas/${e.id}/documentos`, { method: 'POST', body: fd }), 'Documento incluído');
     };
-    $$('#emRoot [data-em-ddel]').forEach((b) => b.onclick = () => { if (confirm('Arquivar este documento? Ele sai da lista e dos alertas, mas fica guardado (com o arquivo) e registrado na auditoria.')) act(api(`/api/empresas/documentos/${b.dataset.emDdel}`, { method: 'DELETE' })); });
+    $$('#emRoot [data-em-ddel]').forEach((b) => b.onclick = async () => { if (await sure('Arquivar este documento? Ele sai da lista e dos alertas, mas fica guardado (com o arquivo) e registrado na auditoria.')) act(api(`/api/empresas/documentos/${b.dataset.emDdel}`, { method: 'DELETE' })); });
   }
 
   // ---------- ⏰ calendário de horas úteis (migração 108, src/horas-uteis.js) ----------
@@ -267,7 +270,7 @@
       try { await api('/api/horas-uteis/feriados', { method: 'POST', body }); toast('Feriado incluído'); loadHoras(); } catch (err) { fail(err); }
     };
     $$('#emHoras [data-hu-arq]').forEach((b) => b.onclick = async () => {
-      const reason = prompt('Motivo do arquivamento (fica na auditoria):'); if (reason === null) return;
+      const reason = await ask('Motivo do arquivamento (fica na auditoria):'); if (reason === null) return;
       try { await api(`/api/horas-uteis/feriados/${b.dataset.huArq}/arquivar`, { method: 'POST', body: { reason } }); loadHoras(); } catch (err) { fail(err); }
     });
   }

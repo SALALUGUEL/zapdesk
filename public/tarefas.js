@@ -1,5 +1,8 @@
 // Tarefas e setores (Missão M04). Usa os utilitários globais de app.js: $, $$, api, esc, toast, state.
 (() => {
+  // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
+  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '📋 Tarefas', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
+  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '📋 Tarefas', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
   const tk = { meta: null, cur: null };
   let t0 = null; // valores sugeridos para uma tarefa nova (atalho de outra tela)
   const brDate = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
@@ -15,7 +18,7 @@
   function pane(id) { $('#tkList').classList.toggle('hidden', id !== 'tkList'); $('#tkForm').classList.toggle('hidden', id !== 'tkForm'); }
 
   async function open(opts = {}) {
-    try { await meta(); } catch (err) { return alert(err.message); }
+    try { await meta(); } catch (err) { return dsToast(err.message, 'danger'); }
     if (!$('#tkDlg').open) $('#tkDlg').showModal();
     if (opts.status) $('#tkStatus').value = opts.status;
     if (opts.scope) $('#tkScope').value = opts.scope;
@@ -83,24 +86,24 @@
     $('#tkDone')?.addEventListener('click', () => save({ status: 'concluida' }));
     $('#tkCheckAdd')?.addEventListener('click', async () => {
       const text = $('#tkCheckNew').value.trim(); if (!text) return;
-      try { form(await api(`/api/tarefas/${t.id}/checklist`, { method: 'POST', body: { text } })); $('#tkCheckNew')?.focus(); } catch (err) { alert(err.message); }
+      try { form(await api(`/api/tarefas/${t.id}/checklist`, { method: 'POST', body: { text } })); $('#tkCheckNew')?.focus(); } catch (err) { dsToast(err.message, 'danger'); }
     });
     $('#tkCheckNew')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#tkCheckAdd').click(); } });
     $$('#tkForm [data-tk-ci]').forEach((cb) => cb.onchange = async () => {
-      try { form(await api(`/api/tarefas/${t.id}/checklist/${cb.dataset.tkCi}`, { method: 'PUT', body: { done: cb.checked } })); } catch (err) { alert(err.message); }
+      try { form(await api(`/api/tarefas/${t.id}/checklist/${cb.dataset.tkCi}`, { method: 'PUT', body: { done: cb.checked } })); } catch (err) { dsToast(err.message, 'danger'); }
     });
     $$('#tkForm [data-tk-cdel]').forEach((b) => b.onclick = async () => {
-      if (!confirm('Retirar este item do checklist?')) return;
-      try { form(await api(`/api/tarefas/${t.id}/checklist/${b.dataset.tkCdel}`, { method: 'DELETE' })); } catch (err) { alert(err.message); }
+      if (!await sure('Retirar este item do checklist?')) return;
+      try { form(await api(`/api/tarefas/${t.id}/checklist/${b.dataset.tkCdel}`, { method: 'DELETE' })); } catch (err) { dsToast(err.message, 'danger'); }
     });
     $('#tkFile')?.addEventListener('change', async (e) => {
       const f = e.target.files[0]; if (!f) return;
       const fd = new FormData(); fd.append('file', f);
-      try { form(await api(`/api/tarefas/${t.id}/anexos`, { method: 'POST', body: fd })); toast('Anexo enviado'); } catch (err) { alert(err.message); }
+      try { form(await api(`/api/tarefas/${t.id}/anexos`, { method: 'POST', body: fd })); toast('Anexo enviado'); } catch (err) { dsToast(err.message, 'danger'); }
     });
     $('#tkSend')?.addEventListener('click', async () => {
       const body = $('#tkComment').value.trim(); if (!body) return;
-      try { form(await api(`/api/tarefas/${t.id}/comentarios`, { method: 'POST', body: { body } })); } catch (err) { alert(err.message); }
+      try { form(await api(`/api/tarefas/${t.id}/comentarios`, { method: 'POST', body: { body } })); } catch (err) { dsToast(err.message, 'danger'); }
     });
   }
   async function save(extra = {}) {
@@ -108,7 +111,7 @@
     try {
       const t = tk.cur ? await api(`/api/tarefas/${tk.cur.id}`, { method: 'PUT', body }) : await api('/api/tarefas', { method: 'POST', body });
       toast(tk.cur ? 'Tarefa salva' : 'Tarefa criada'); form(t); refreshBadge();
-    } catch (err) { alert(err.message); }
+    } catch (err) { dsToast(err.message, 'danger'); }
   }
   async function refreshBadge() {
     try {
@@ -124,7 +127,7 @@
   $('#tkForm').onsubmit = (e) => { e.preventDefault(); save(); };
   $('#tkTable').onclick = async (e) => {
     const tr = e.target.closest('[data-tk]'); if (!tr) return;
-    try { form(await api(`/api/tarefas/${tr.dataset.tk}`)); } catch (err) { alert(err.message); }
+    try { form(await api(`/api/tarefas/${tr.dataset.tk}`)); } catch (err) { dsToast(err.message, 'danger'); }
   };
   $('#tkCards').onclick = (e) => {
     const b = e.target.closest('[data-tk-set]'); if (!b) return;
@@ -140,7 +143,7 @@
   document.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-tk-new]'); if (!b) return;
     e.preventDefault();
-    try { await meta(); } catch (err) { return alert(err.message); }
+    try { await meta(); } catch (err) { return dsToast(err.message, 'danger'); }
     if (!$('#tkDlg').open) $('#tkDlg').showModal();
     form(null, { link_type: b.dataset.tkType, link_ref: b.dataset.tkRef, title: b.dataset.tkTitle || '' });
     $('#tkForm [name=title]').focus();

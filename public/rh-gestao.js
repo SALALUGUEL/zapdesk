@@ -4,6 +4,9 @@
 // O resultado da avaliação é apoio para conversa e desenvolvimento: não decide salário sozinho.
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast. Documentação: docs/RH.md.
 (() => {
+  // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
+  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '👥 RH', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
+  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '👥 RH', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
   const st = { cycle: null, review: null, esc: null, coll: null };
   const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '—');
   const brDT = (ts) => (ts ? new Date(ts * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
@@ -11,7 +14,7 @@
   const addDays = (iso, n) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   const WD = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   const meta = () => window.rhMetaCache || {};
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsToast(err.message, 'danger');
   const act = async (fn, msg, then) => { try { const r = await fn(); if (msg) toast(msg); if (then) await then(r); } catch (err) { fail(err); } };
   const tag = (cls, label) => `<span class="fr-al ${cls}">${esc(label)}</span>`;
   const SEV = { alto: 'fr-al-late', medio: 'fr-al-soon', baixo: '' };
@@ -234,25 +237,30 @@
   // ======================================================== ações
   const dlg = $('#rhDlg');
   const refreshAval = () => ($('#rhEu') && !$('#rhEu').classList.contains('hidden') ? window.rhPessoal?.go('rhEu') : renderAval());
-  dlg?.addEventListener('click', (ev) => {
+  dlg?.addEventListener('click', async (ev) => {
     const t = ev.target;
     const fch = t.closest('a[href*="fechar=1"]');
-    if (fch && !confirm('Baixar o CSV e FECHAR o mês? Depois disso, ponto, afastamentos e solicitações do mês só mudam com reabertura justificada.')) { ev.preventDefault(); return null; }
+    if (fch) { // 136: o aviso do padrão é assíncrono, então o download só segue depois do "Confirmar"
+      ev.preventDefault();
+      if (!await sure('Baixar o CSV e FECHAR o mês? Depois disso, ponto, afastamentos e solicitações do mês só mudam com reabertura justificada.')) return null;
+      const a = document.createElement('a'); a.href = fch.href; if (fch.target) a.target = fch.target; if (fch.hasAttribute('download')) a.download = fch.getAttribute('download');
+      document.body.appendChild(a); a.click(); a.remove(); return null;
+    }
     const cy = t.closest('[data-g-cycle]'); if (cy) { st.cycle = cy.dataset.gCycle; st.review = null; return renderAval(); }
     const rv = t.closest('[data-g-rev]'); if (rv) return showReview(rv.dataset.gRev);
-    const cc = t.closest('[data-g-cycle-close]'); if (cc) { if (!confirm('Encerrar o ciclo? Depois ninguém envia mais avaliações.')) return null; return act(() => api(`/api/rh/avaliacoes/ciclos/${cc.dataset.gCycleClose}/encerrar`, { method: 'POST' }), 'Ciclo encerrado', renderAval); }
+    const cc = t.closest('[data-g-cycle-close]'); if (cc) { if (!await sure('Encerrar o ciclo? Depois ninguém envia mais avaliações.')) return null; return act(() => api(`/api/rh/avaliacoes/ciclos/${cc.dataset.gCycleClose}/encerrar`, { method: 'POST' }), 'Ciclo encerrado', renderAval); }
     const sh = t.closest('[data-g-share]'); if (sh) return act(() => api(`/api/rh/avaliacoes/${sh.dataset.gShare}/compartilhar`, { method: 'POST' }), 'Feedback compartilhado', refreshAval);
-    const ak = t.closest('[data-g-ack]'); if (ak) { const reply = prompt('Quer deixar um comentário? (opcional)') ?? ''; return act(() => api(`/api/rh/avaliacoes/${ak.dataset.gAck}/ciente`, { method: 'POST', body: { reply } }), 'Ciência registrada', refreshAval); }
+    const ak = t.closest('[data-g-ack]'); if (ak) { const reply = await ask('Quer deixar um comentário? (opcional)') ?? ''; return act(() => api(`/api/rh/avaliacoes/${ak.dataset.gAck}/ciente`, { method: 'POST', body: { reply } }), 'Ciência registrada', refreshAval); }
     const ad = t.closest('[data-g-act-done]'); if (ad) return act(() => api(`/api/rh/avaliacoes/acoes/${ad.dataset.gActDone}`, { method: 'POST', body: { status: 'concluida' } }), 'Ação concluída', refreshAval);
     const ev2 = t.closest('[data-g-eval]');
-    if (ev2) { const users = meta().users || []; const name = prompt(`Novo avaliador (nome do usuário):\n${users.map((u) => u.name).join(', ')}`); const u = users.find((x) => x.name.toLowerCase() === String(name || '').toLowerCase()); if (!u) return null; return act(() => api(`/api/rh/avaliacoes/${ev2.dataset.gEval}/avaliador`, { method: 'PUT', body: { evaluator_user_id: u.id } }), 'Avaliador trocado', () => showReview(ev2.dataset.gEval)); }
+    if (ev2) { const users = meta().users || []; const name = await ask(`Novo avaliador (nome do usuário):\n${users.map((u) => u.name).join(', ')}`); const u = users.find((x) => x.name.toLowerCase() === String(name || '').toLowerCase()); if (!u) return null; return act(() => api(`/api/rh/avaliacoes/${ev2.dataset.gEval}/avaliador`, { method: 'PUT', body: { evaluator_user_id: u.id } }), 'Avaliador trocado', () => showReview(ev2.dataset.gEval)); }
     const cl = t.closest('[data-g-cell]');
     if (cl) {
       const [empId, date] = cl.dataset.gCell.split('|');
       const codes = st.esc.sh.list.map((s) => s.code || s.id).join(', ');
-      const v = prompt(`${brDate(date)}: código do turno (${codes}), F = folga, vazio = limpar`); if (v === null) return null;
+      const v = await ask(`${brDate(date)}: código do turno (${codes}), F = folga, vazio = limpar`); if (v === null) return null;
       const s = v.trim() ? (v.trim().toUpperCase() === 'F' ? null : shiftByCode(v.trim())) : undefined;
-      if (v.trim() && v.trim().toUpperCase() !== 'F' && !s) return alert('Turno não encontrado');
+      if (v.trim() && v.trim().toUpperCase() !== 'F' && !s) return dsToast('Turno não encontrado', 'warn');
       const entry = { employee_id: Number(empId), date, kind: s === undefined ? 'limpar' : s ? 'turno' : 'folga', shift_id: s?.id };
       return act(() => api('/api/rh/escalas', { method: 'POST', body: { entries: [entry] } }), null, renderEsc);
     }
@@ -261,15 +269,15 @@
       const f = t.closest('form');
       return act(() => api('/api/rh/ferias-coletivas/simular', { method: 'POST', body: collBody(f) }), null, (r) => { $('#gCollSim').innerHTML = `${r.warnings.map((w) => `<p>${tag('fr-al-soon', w.message)}</p>`).join('')}${collTable(r.members, r.excluded)}<p class="muted small-note">${esc(r.proportional_note)}</p>`; });
     }
-    const ok = t.closest('[data-g-coll-ok]'); if (ok) { if (!confirm('Confirmar as férias coletivas? As férias de cada colaborador serão lançadas como aprovadas.')) return null; return act(() => api(`/api/rh/ferias-coletivas/${ok.dataset.gCollOk}/confirmar`, { method: 'POST' }), 'Férias coletivas confirmadas', renderColet); }
-    const cx = t.closest('[data-g-coll-x]'); if (cx) { const reason = prompt('Motivo do cancelamento (as férias geradas são canceladas, nada é apagado):'); if (!reason) return null; return act(() => api(`/api/rh/ferias-coletivas/${cx.dataset.gCollX}/cancelar`, { method: 'POST', body: { reason } }), 'Cancelada', renderColet); }
+    const ok = t.closest('[data-g-coll-ok]'); if (ok) { if (!await sure('Confirmar as férias coletivas? As férias de cada colaborador serão lançadas como aprovadas.')) return null; return act(() => api(`/api/rh/ferias-coletivas/${ok.dataset.gCollOk}/confirmar`, { method: 'POST' }), 'Férias coletivas confirmadas', renderColet); }
+    const cx = t.closest('[data-g-coll-x]'); if (cx) { const reason = await ask('Motivo do cancelamento (as férias geradas são canceladas, nada é apagado):'); if (!reason) return null; return act(() => api(`/api/rh/ferias-coletivas/${cx.dataset.gCollX}/cancelar`, { method: 'POST', body: { reason } }), 'Cancelada', renderColet); }
     const av = t.closest('[data-g-coll-aviso]');
     if (av) return act(() => api(`/api/rh/ferias-coletivas/${av.dataset.gCollAviso}/aviso`), null, (a) => { const w = window.open('', '_blank'); if (!w) return; w.document.write(`<title>${esc(a.title)}</title><body style="font-family:sans-serif;max-width:720px;margin:40px auto"><h2>${esc(a.title)}</h2><p>${esc(a.body)}</p><p style="margin-top:60px">______________________________<br>Responsável</p><hr><small>${a.refs.map(esc).join('<br>')}</small></body>`); w.document.close(); w.print(); });
-    const rk = t.closest('[data-g-risco]'); if (rk) { if (rk.dataset.v === 'nao' && !confirm('Confirmar que esta troca de cargo NÃO muda o risco ocupacional (conforme o PCMSO)? O alerta some.')) return null; return act(() => api(`/api/rh/trocas-cargo/${rk.dataset.gRisco}/risco`, { method: 'PUT', body: { risk_change: rk.dataset.v } }), 'Decisão registrada', renderAso); } // 112
-    const ro = t.closest('[data-g-reopen]'); if (ro) { const reason = prompt('Justifique a reabertura (o que precisa ser corrigido e por quê):'); if (!reason) return null; return act(() => api(`/api/rh/fechamentos/${ro.dataset.gReopen}/reabrir`, { method: 'POST', body: { reason } }), 'Mês reaberto', renderFech); }
+    const rk = t.closest('[data-g-risco]'); if (rk) { if (rk.dataset.v === 'nao' && !await sure('Confirmar que esta troca de cargo NÃO muda o risco ocupacional (conforme o PCMSO)? O alerta some.')) return null; return act(() => api(`/api/rh/trocas-cargo/${rk.dataset.gRisco}/risco`, { method: 'PUT', body: { risk_change: rk.dataset.v } }), 'Decisão registrada', renderAso); } // 112
+    const ro = t.closest('[data-g-reopen]'); if (ro) { const reason = await ask('Justifique a reabertura (o que precisa ser corrigido e por quê):'); if (!reason) return null; return act(() => api(`/api/rh/fechamentos/${ro.dataset.gReopen}/reabrir`, { method: 'POST', body: { reason } }), 'Mês reaberto', renderFech); }
     return null;
   });
-  dlg?.addEventListener('submit', (ev) => {
+  dlg?.addEventListener('submit', async (ev) => {
     const f = ev.target.closest('[data-g-form]'); if (!f) return;
     ev.preventDefault(); ev.stopImmediatePropagation();
     const k = f.dataset.gForm;
@@ -291,7 +299,7 @@
     if (k === 'coll') return act(() => api('/api/rh/ferias-coletivas', { method: 'POST', body: collBody(f) }), 'Rascunho salvo', (r) => { st.coll = r.id; return renderColet(); });
     if (k === 'collcom') return act(() => api(`/api/rh/ferias-coletivas/${f.dataset.id}`, { method: 'PUT', body }), 'Datas salvas', renderColet);
     if (k === 'asorules') return act(() => api('/api/rh/aso/regras', { method: 'PUT', body }), 'Regra salva', renderAso);
-    if (k === 'close') { if (!confirm('Fechar o mês?')) return null; return act(() => api('/api/rh/fechamentos', { method: 'POST', body }), 'Mês fechado', renderFech); }
+    if (k === 'close') { if (!await sure('Fechar o mês?')) return null; return act(() => api('/api/rh/fechamentos', { method: 'POST', body }), 'Mês fechado', renderFech); }
     return null;
   }, true);
 

@@ -4,6 +4,10 @@
 // e última fatura/recibo por CNPJ), conferência lado a lado e histórico importado.
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast, state. Documentação: docs/MIGRACAO.md
 (() => {
+  // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
+  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '📥 Migração', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
+  const note = (texto) => { const p = dsConfirm({ titulo: '📥 Migração', texto: String(texto), confirmar: 'Entendi' }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const n = d?.querySelector('[data-n]'); if (n) n.hidden = true; return p; }; // aviso longo que precisa ser lido
+  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '📥 Migração', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
   const btn = document.getElementById('btnMig');
   if (!btn) return;
   const mg = { meta: null, batch: null, filter: '' };
@@ -14,7 +18,7 @@
   const STATUS = { carregado: ['#6b7280', 'Carregado (falta simular)'], simulado: ['#3b5bdb', 'Simulado'], importado: ['#2e7d32', 'Importado'], desfeito: ['#b42318', 'Desfeito'] };
   const RES = { importaria: ['#2e7d32', 'Importaria'], importada: ['#2e7d32', 'Importada'], recusada: ['#b42318', 'Recusada'], duplicada: ['#b8860b', 'Duplicada'], desfeita: ['#6b7280', 'Desfeita'] };
   const tag = ([c, l]) => `<span class="fr-al" style="color:${c};font-weight:600">${esc(l)}</span>`;
-  const fail = (err) => alert(err.data?.blockers?.length ? `${err.message}\n\n• ${err.data.blockers.join('\n• ')}` : err.message);
+  const fail = (err) => note(err.data?.blockers?.length ? `${err.message}\n\n• ${err.data.blockers.join('\n• ')}` : err.message);
 
   const dlg = document.createElement('dialog');
   dlg.id = 'migDlg';
@@ -42,7 +46,7 @@
   dlg.querySelectorAll('#migTabs button').forEach((b) => (b.onclick = () => { if (b.dataset.migpane === 'migLotes') mg.batch = null; go(b.dataset.migpane); }));
 
   async function open() {
-    try { mg.meta = await api('/api/migracao/meta'); } catch (err) { return alert(err.message); }
+    try { mg.meta = await api('/api/migracao/meta'); } catch (err) { return dsToast(err.message, 'danger'); }
     if (!dlg.open) dlg.showModal();
     mg.batch = null;
     return go('migLotes');
@@ -72,7 +76,7 @@
       try {
         const b = await api('/api/migracao/lotes', { method: 'POST', body: new FormData(f) });
         toast(`Lote #${b.id} carregado: ${b.rows_total} linha(s)`);
-        if (b.warning) alert(b.warning);
+        if (b.warning) dsToast(b.warning, 'warn');
         renderBatch(b.id);
       } catch (err) { fail(err); }
     };
@@ -130,7 +134,7 @@
     };
     const imp = el.querySelector('#migImp');
     if (imp) imp.onclick = async () => {
-      const txt = prompt(`Importar ${s.importaria} linha(s) de ${b.entity_label} para a SAL?\nRecomendado: base de teste primeiro.\n\nDigite IMPORTAR para confirmar:`);
+      const txt = await ask(`Importar ${s.importaria} linha(s) de ${b.entity_label} para a SAL?\nRecomendado: base de teste primeiro.\n\nDigite IMPORTAR para confirmar:`);
       if (txt == null) return;
       try { const r = await api(`/api/migracao/lotes/${b.id}/importar`, { method: 'POST', body: { confirmacao: txt } }); toast(`Importado: ${r.summary.importaria} registro(s)`); renderBatch(b.id); } catch (err) { fail(err); }
     };
@@ -138,8 +142,8 @@
     if (undo) undo.onclick = async () => {
       try {
         const p = await api(`/api/migracao/lotes/${b.id}/desfazer`);
-        if (!p.can_undo) return alert(`Não dá para desfazer este lote:\n\n• ${p.blockers.join('\n• ')}`);
-        const motivo = prompt('Motivo para desfazer o lote inteiro (apaga só o que este lote criou):');
+        if (!p.can_undo) return note(`Não dá para desfazer este lote:\n\n• ${p.blockers.join('\n• ')}`);
+        const motivo = await ask('Motivo para desfazer o lote inteiro (apaga só o que este lote criou):');
         if (!motivo) return;
         const r = await api(`/api/migracao/lotes/${b.id}/desfazer`, { method: 'POST', body: { motivo } });
         toast(`Lote desfeito: ${r.removed} registro(s) removido(s)`); renderBatch(b.id);
@@ -180,13 +184,13 @@
     if (fc) fc.onsubmit = async (e) => {
       e.preventDefault();
       const ultimo = new FormData(fc).get('ultimo');
-      if (!confirm(`O próximo contrato novo da SAL será ${Number(String(ultimo).replace(/\D/g, '')) + 1}/1 e o modo passa a ser número-base. Confirmar?`)) return;
+      if (!await sure(`O próximo contrato novo da SAL será ${Number(String(ultimo).replace(/\D/g, '')) + 1}/1 e o modo passa a ser número-base. Confirmar?`)) return;
       try { await api('/api/migracao/numeracao/contrato', { method: 'PUT', body: { ultimo } }); toast('Numeração de contratos salva'); renderNum(); } catch (err) { fail(err); }
     };
     el.querySelectorAll('form[data-ent]').forEach((f) => (f.onsubmit = async (e) => {
       e.preventDefault();
       const body = Object.fromEntries(new FormData(f));
-      if (!confirm('Salvar a continuação da numeração deste CNPJ? Número usado nunca é reaproveitado.')) return;
+      if (!await sure('Salvar a continuação da numeração deste CNPJ? Número usado nunca é reaproveitado.')) return;
       try { await api(`/api/migracao/numeracao/cnpj/${f.dataset.ent}`, { method: 'PUT', body }); toast('Numeração salva'); renderNum(); } catch (err) { fail(err); }
     }));
   }

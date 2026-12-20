@@ -5,6 +5,9 @@
 // ponto ou outro assunto, mesmo sem nenhuma permissão de RH. Usa os utilitários globais de app.js: $, $$, api, esc, toast.
 // Documentação: docs/RH.md (seção "Departamento pessoal").
 (() => {
+  // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
+  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '👥 RH', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
+  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '👥 RH', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
   const dp = { self: null, emp: null, pos: null };
   const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '—');
   const brDT = (ts) => (ts ? new Date(ts * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
@@ -13,7 +16,7 @@
   const opt = (obj, cur) => Object.entries(obj).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(v)}</option>`).join('');
   const ST = { pendente: 'fr-al-soon', aprovada: 'fr-al-info', recusada: 'fr-al-late', cancelada: '', feito: 'fr-al-info', nao_se_aplica: '', com_colaborador: 'fr-al-soon', devolvido: 'fr-al-info', entregue: '', cancelado: '' };
   const tag = (k, label) => `<span class="fr-al ${ST[k] || ''}">${esc(label)}</span>`;
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsToast(err.message, 'danger');
   const meta = () => window.rhMetaCache || null;
 
   // ---------- abas novas no diálogo do RH
@@ -253,28 +256,28 @@
 
   // ======================================================== ações
   const act = async (fn, msg, then) => { try { const r = await fn(); if (msg) toast(msg); if (then) await then(r); } catch (err) { fail(err); } };
-  $('#rhDlg').addEventListener('click', (ev) => {
+  $('#rhDlg').addEventListener('click', async (ev) => {
     const t = ev.target;
     const st = t.closest('[data-dp-start]');
     if (st) return act(() => api(`/api/rh/colaboradores/${dp.emp.id}/checklists/${st.dataset.dpStart}`, { method: 'POST' }), 'Checklist iniciado', refreshEmp);
     const it = t.closest('[data-dp-item]');
     if (it) {
       const body = { status: it.dataset.st };
-      if (body.status === 'nao_se_aplica') { body.note = prompt('Por que não se aplica?'); if (!body.note) return null; }
+      if (body.status === 'nao_se_aplica') { body.note = await ask('Por que não se aplica?'); if (!body.note) return null; }
       return act(() => api(`/api/rh/checklists/itens/${it.dataset.dpItem}`, { method: 'POST', body }), null, refreshEmp);
     }
     if (t.closest('[data-dp-revoke]')) {
-      if (!confirm(`Revogar o acesso de ${dp.emp.name} ao ZapDesk? O usuário é desativado e as sessões abertas são encerradas.`)) return null;
+      if (!await sure(`Revogar o acesso de ${dp.emp.name} ao ZapDesk? O usuário é desativado e as sessões abertas são encerradas.`)) return null;
       return act(() => api(`/api/rh/colaboradores/${dp.emp.id}/revogar-acesso`, { method: 'POST', body: { confirm: true } }), 'Acesso revogado', refreshEmp);
     }
     const rt = t.closest('[data-dp-ret]');
     if (rt) {
-      const on = prompt('Data da devolução (DD/MM/AAAA):', new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Cuiaba' })); if (!on) return null;
-      const note = prompt('Estado / observação (opcional):') || '';
+      const on = await ask('Data da devolução (DD/MM/AAAA):', new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Cuiaba' })); if (!on) return null;
+      const note = await ask('Estado / observação (opcional):') || '';
       return act(() => api(`/api/rh/itens/${rt.dataset.dpRet}/devolver`, { method: 'POST', body: { returned_on: on, return_note: note } }), 'Devolução registrada', refreshEmp);
     }
     const ic = t.closest('[data-dp-icancel]');
-    if (ic) { const reason = prompt('Cancelar este lançamento? Motivo (nada é apagado):'); if (!reason) return null; return act(() => api(`/api/rh/itens/${ic.dataset.dpIcancel}/cancelar`, { method: 'POST', body: { reason } }), 'Cancelado', refreshEmp); }
+    if (ic) { const reason = await ask('Cancelar este lançamento? Motivo (nada é apagado):'); if (!reason) return null; return act(() => api(`/api/rh/itens/${ic.dataset.dpIcancel}/cancelar`, { method: 'POST', body: { reason } }), 'Cancelado', refreshEmp); }
     const ok = t.closest('[data-dp-sol-ok]');
     if (ok) {
       const id = ok.dataset.dpSolOk;
@@ -286,13 +289,13 @@
         return null;
       }
       const what = { atestado: 'O atestado será lançado nos afastamentos.', ajuste_ponto: 'As marcações do dia serão trocadas pelas pedidas.' }[ok.dataset.kind] || '';
-      if (!confirm(`Aprovar a solicitação nº ${id}? ${what}`)) return null;
+      if (!await sure(`Aprovar a solicitação nº ${id}? ${what}`)) return null;
       return act(() => api(`/api/rh/solicitacoes/${id}/aprovar`, { method: 'POST', body: {} }), 'Solicitação aprovada', renderSol);
     }
     const no = t.closest('[data-dp-sol-no]');
-    if (no) { const reply = prompt('Motivo da recusa (o colaborador vê):'); if (!reply) return null; return act(() => api(`/api/rh/solicitacoes/${no.dataset.dpSolNo}/recusar`, { method: 'POST', body: { reply } }), 'Solicitação recusada', renderSol); }
+    if (no) { const reply = await ask('Motivo da recusa (o colaborador vê):'); if (!reply) return null; return act(() => api(`/api/rh/solicitacoes/${no.dataset.dpSolNo}/recusar`, { method: 'POST', body: { reply } }), 'Solicitação recusada', renderSol); }
     const ec = t.closest('[data-dp-eu-cancel]');
-    if (ec) { if (!confirm('Cancelar esta solicitação?')) return null; return act(() => api(`/api/rh/eu/solicitacoes/${ec.dataset.dpEuCancel}/cancelar`, { method: 'POST' }), 'Cancelada', renderEu); }
+    if (ec) { if (!await sure('Cancelar esta solicitação?')) return null; return act(() => api(`/api/rh/eu/solicitacoes/${ec.dataset.dpEuCancel}/cancelar`, { method: 'POST' }), 'Cancelada', renderEu); }
     const ps = t.closest('[data-dp-pos]');
     if (ps) return renderCargos(dp.pos.list.find((x) => String(x.id) === ps.dataset.dpPos));
     if (t.closest('[data-dp-pos-new]')) return renderCargos();
