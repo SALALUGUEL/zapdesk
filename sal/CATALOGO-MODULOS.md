@@ -559,3 +559,59 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Marketplace/Franquias | Abas internas fora do plano escondidas (Frota: OS/Sinistros/Combustível/Entregas; Comercial: Contratos/Precificação; Financeiro: abas do Caixa) | ✅ | 128 public/menu-modulos.js ABAS_PLANO; test/lic-abas-plano.test.js |
 | Multiempresa | Atalhos do atendimento (Equipe, Nova, Disparos; no celular fechadas/web/nova/robô) escondidos quando a empresa ativa está sem atendimento | ✅ | 128 SO_ATD/SO_ATD_MAIS |
 | Multiempresa | Tela "sem atendimento" aplicada mesmo quando /api/me volta antes do empresa-ativa.js, sem apagar os cartões | ✅ | 128 public/empresa-ativa.js |
+
+## Onda 3 — comando mestre (integrada em 20/12/2026)
+
+| Módulo | Funcionalidade | Situação | Evidência |
+|---|---|---|---|
+| SAL UX/UI | Contrato de componentes e base visual (ds.css/ds.js) | ✅ | docs/UX-PADRAO.md, public/css/ds.css, public/ds.js |
+| SAL CORE | Painel principal: saudação com pessoa, empresa ativa, CNPJ e unidades | ✅ | 130 src/painel-exec.js; test/frente130-painel.test.js |
+| SAL CORE | Painel principal: indicadores por permissão e unidade | ✅ | 130 GET /api/painel/resumo |
+| SAL CORE | Painel principal: pendências e aprovações unificadas abrindo módulo/aba | ✅ | 130 |
+| SAL CORE | Painel principal: atalhos de ação conforme permissão e plano | ✅ | 130 |
+| SAL CORE | Painel principal: personalizar indicadores/atalhos por usuário | ⬜ | — |
+| SAL CORE | Painel principal: comparação com período anterior/minigráfico | ⬜ | ds-chart disponível (131) |
+| SAL CORE | Painel principal: agenda do dia detalhada, filtro por unidade, tempo real | ⬜ | — |
+| SAL BI | Gráficos SVG padrão (barras, linha, rosca), tooltip toque/teclado, paleta acessível, escuro | ✅ | 131 public/ds-chart.js, test/bi-ds-chart.test.js |
+| SAL BI | Cabeçalho padrão de relatório na tela e na exportação (?cabecalho=1) | ✅ | 131 test/bi-relatorio-cabecalho.test.js |
+| SAL BI | Hub de relatórios, Orçado × realizado, Indicadores, Fluxo de caixa, Cenários, Diretoria no padrão | ✅ | 131 |
+| SAL BI | DRE gerencial comparativo mês a mês no hub | ⬜ | — |
+| SAL BI | TCO por carro (vida toda), aging de contas a pagar, PDF do relatório | ⬜ | — |
+| Lion (IA) | Painel interno do Lion (empresa/pessoa/módulo, sugestões, histórico) | ✅ | 132 public/lion-assistente.js, src/lion/assistente.js |
+| Lion (IA) | Contexto por módulo dentro das permissões; IA nunca recebe dados HUMAN_ONLY nem de outra empresa | ✅ | 132 test/lion-assistente.test.js |
+| Lion (IA) | Avisos operacionais só leitura | ✅ | 132 GET /api/lion/assistente/alertas |
+| Lion (IA) | Coleta e encaminhamento à fila do setor, com protocolo, nota e auditoria | ✅ | 132 src/lion/setores.js; test/lion-encaminhamento.test.js |
+| Lion (IA) | Rastreabilidade das ações do Lion | ✅ | 132 lion_assist_log, lion_routings |
+| Lion (IA) | O Lion nunca aprova nem executa operações | ✅ | 132 recusa sem IA; testes |
+| Lion (IA) | Tela para escolher o setor de cada assunto; FAQ da empresa; resumo no encaminhamento; indicadores no BI; 👍/👎 | ⬜ | — |
+| Lion (IA) | Lion responder financeiro do cliente (saldo, 2ª via) | ⛔ | decisão do dono e regra de identidade |
+| Lion (IA) | Áudio do cliente no WhatsApp | ⛔ | serviço de transcrição externo |
+| SAL FLEET | Quadro de disponibilidade da frota por situação e unidade | ✅ | 134 public/frota-gestao.js; test/frente134-frota-ux.test.js |
+| SAL FLEET | Ficha do veículo em abas com foto e indicadores | ✅ | 134 public/app.js |
+| SAL FLEET/SERVICE/SUPPLY/STOCK | Telas no padrão SAL, diálogos do padrão, escuro, celular | ✅ | 134 public/css/frota.css |
+| SAL FLEET | Foto própria do veículo; disponibilidade futura (calendário); exportar/imprimir; ações em lote | ⬜ | — |
+| SAL CRM | Ficha do cliente em abas com indicadores e 360º automática | ✅ | 135 public/comercial-ux.js; test/135-ux-comercial.test.js |
+| SAL CRM | Funil em colunas kanban | ✅ | 135 public/css/comercial.css |
+| SAL RENT | Cotar com busca no cadastro central (cadastro único) | ✅ | 135 |
+| SAL RENT | Pedidos com indicadores e filtro por clique | ✅ | 135 |
+| SAL RENT/CRM/TENDER | Diálogos do padrão nas telas do Comercial no app.js, Solicitações e Licitações | 🟡 | 135 feito em 11 módulos; faltam essas telas |
+| SAL CRM | Arrastar e soltar no funil; órgão público ligado ao cadastro PJ; consentimento com histórico | ⬜ | — |
+| SAL PEOPLE | Ficha do colaborador em cabeçalho + abas | ✅ | 136 public/rh.js; test/136-ux-pessoas.test.js |
+| SAL CORE | Configurações agrupadas com título/descrição; menu lateral e seletor no celular | ✅ | 136 public/app.js ADM_GROUPS |
+| SAL PEOPLE/LEGAL/DOCS/GOV | Padrão visual, diálogos do padrão, vazio/erro nas listas principais | ✅ | 136 public/css/pessoas.css |
+| SAL PEOPLE/LEGAL | Formulários longos em .ds-form; vazio padrão nas tabelas secundárias | ⬜ | — |
+| SAL CORE | Índices medidos (listas até 900× mais rápidas no banco grande) | ✅ | 137 src/core/indices-137.js; test/frente137-qualidade.test.js |
+| SAL CORE | Auditoria das rotas antigas de usuários, ajustes, disparos e conexões, sem segredos | ✅ | 137 rastreioAjustes; test/e2e-137-fluxos.test.js |
+| SAL CORE | Auditoria grava a pessoa com o ator das rotas | ✅ | 137 src/core/tenancy.js |
+| SAL CORE | Conferência de integridade entre módulos (15 checagens, só leitura) | 🟡 | 137 GET /api/integridade; falta a tela |
+| SAL FLEET | Segregação na OS: quem enviou o orçamento não aprova | ✅ | 137 src/frota/ordens.js |
+| SAL FLEET | Receita de reserva paga online na rentabilidade do carro | ⬜ | P-54 (decisão de regra de receita) |
+| SAL FLEET | Pendências da frota calculadas em lote | ⬜ | — |
+| SAL Security | Varredura automática de todas as 1.509 rotas (401/permissão/empresa/unidade/Lion) | ✅ | 138 test/seguranca-rotas.test.js |
+| SAL Security | Arquivo recebido de fora aberto isolado (anti-XSS) | ✅ | 138 src/server.js /media |
+| SAL Security | Configurações da instalação só na empresa principal | ✅ | 138 src/portal/routes.js |
+| SAL Security | Escopo por unidade em pedidos, contratos, OS e compras | ✅ | 138 src/core/escopo.js |
+| SAL Security | CSP de base e HSTS | ✅ | 138 |
+| SAL Security | Registro de acesso a dados pessoais (LGPD art. 37) e relatório do titular completo | ✅ | 138 src/core/acesso-dados.js, src/crm/lgpd.js |
+| SAL Security | CSP rígida de scripts | ⬜ | refatorar document.write com script |
+| SAL Security | Escopo por unidade em contabilidade, orçamento, jurídico e marketing | ⛔ | decisão do dono |
