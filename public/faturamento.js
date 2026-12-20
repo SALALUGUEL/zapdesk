@@ -197,7 +197,7 @@
         ${x.notes ? `<div class="ds-full"><small class="muted">Observações (impressas)</small><br>${esc(x.notes)}</div>` : ''}
         ${x.internal_notes ? `<div class="ds-full"><small class="muted">Observações internas</small><br>${esc(x.internal_notes)}</div>` : ''}
       </div>
-      <div class="ds-table-wrap"><table class="ds-table"><tr><th>#</th><th>Descrição</th><th>Qtd.</th><th>Unit.</th><th class="ds-num">Total</th></tr>
+      <div class="ds-table-wrap"><table class="ds-table"><tr><th>#</th><th>Descrição</th><th>Qtd.</th><th class="ds-num">Unit.</th><th class="ds-num">Total</th></tr>
         ${x.items.map((it) => `<tr><td>${it.position}</td><td>${esc(it.description)}</td><td>${qtyTxt(it.qty_milli)}</td><td class="ds-num">${brl(it.unit_cents)}</td><td class="ds-num">${brl(it.total_cents)}</td></tr>`).join('')}
         <tr><td colspan="4" style="text-align:right">Subtotal${x.discount_cents ? ` − desconto ${brl(x.discount_cents)}` : ''}</td><td class="ds-num"><b>${brl(x.total_cents)}</b></td></tr></table></div>
       <div class="ds-form-actions">

@@ -71,10 +71,13 @@
       head.querySelector('[data-fin-title]').textContent = titulo;
       head.querySelector('[data-fin-desc]').textContent = desc;
       head.querySelector('[data-fin-desc]').hidden = !desc;
-      for (const [p, els] of Object.entries(moved)) els.forEach((b) => { b.style.display = p === pane ? '' : 'none'; });
+      for (const [p, els] of Object.entries(moved)) { const pv = document.getElementById(p); const on = p === pane && (!pv || !pv.classList.contains('hidden')); els.forEach((b) => { b.style.display = on ? '' : 'none'; }); }
       if (groupsEl) { const gi = groupOf(pane); if (gi !== -1) showGroup(gi); }
     };
-    new MutationObserver(sync).observe(nav, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true });
+    let tSync; const later = () => { clearTimeout(tSync); tSync = setTimeout(sync, 0); };
+    new MutationObserver(later).observe(nav, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true });
+    // a ação principal some quando a aba mostra um formulário/detalhe no lugar da lista (ex.: #finForm, #ftDetail)
+    new MutationObserver(later).observe(dlg, { attributes: true, attributeFilter: ['class'], subtree: true });
     sync();
     // estado vazio padrão (dsEmpty) nas tabelas cuja única linha é "Nenhum…/Nada…" (montadas por template)
     const autoEmpty = () => dlg.querySelectorAll('tr > td.muted:only-child:not([data-ds-empty])').forEach((td) => {

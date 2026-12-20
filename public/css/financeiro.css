@@ -110,3 +110,6 @@
 }
 @media (max-width: 800px) { .fin-ux .ds-toolbar > label[style*="flex"] { flex: 1 1 100% !important; } }
 .fin-ux .ds-table td.ds-num { white-space: nowrap; }
+@media (max-width: 800px) { .fin-ux :is(input:not([type=checkbox]):not([type=radio]):not([type=file]), select) { min-height: 40px; } }
+.fin-ux > .com-pane.ds-card { margin: var(--s3) var(--s4); }
+@media (max-width: 800px) { .fin-ux > .com-pane.ds-card { margin: var(--s2); } }
