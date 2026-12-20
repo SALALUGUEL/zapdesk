@@ -13,12 +13,12 @@ const ler = (f) => fs.readFileSync(f, 'utf8');
 const REFORMADOS = ['rent', 'precificacao', 'contratos-extra', 'crm360', 'crm-relacionamento', 'marketing', 'marketing-crescimento', 'licitacoes-tender', 'licenciamento', 'portais', 'comercial-ux'];
 const NATIVO = /(^|[^\w.$])(alert|confirm|prompt)\(/;
 
-test('página: comercial.css logo depois do ds.css e comercial-ux.js antes do flow-editor.js, com cache-busting', () => {
+test('página: comercial.css depois do ds.css e comercial-ux.js antes do flow-editor.js, com cache-busting', () => {
   const html = ler('public/index.html');
   const iDs = html.indexOf('href="/css/ds.css"');
   const iCx = html.indexOf('href="/css/comercial.css"');
   assert.ok(iDs > 0 && iCx > iDs, 'comercial.css carregado depois do ds.css');
-  assert.ok(!/<link[^>]+>\s*$/.test(html.slice(iDs, iCx).split('\n').slice(1, -1).join('\n')), 'nenhuma outra folha entre as duas');
+  // outras frentes também carregam a sua folha logo depois do ds.css: basta vir depois dele
   const iUx = html.indexOf('src="/comercial-ux.js"');
   assert.ok(iUx > 0 && iUx < html.indexOf('src="/flow-editor.js"'), 'comercial-ux.js antes do flow-editor.js');
   const srv = ler('src/server.js');

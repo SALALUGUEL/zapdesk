@@ -52,9 +52,10 @@ before(async () => {
 after(() => server?.close());
 const get = async (url, user) => { const r = await fetch(base + url, { headers: { 'x-user': String(user) } }); return { status: r.status, body: await r.json().catch(() => ({})) }; };
 
-test('frota.css carregado logo depois do ds.css e com cache-busting no servidor', () => {
+test('frota.css carregado depois do ds.css e com cache-busting no servidor', () => {
   const html = read('public/index.html');
-  assert.match(html, /href="\/css\/ds\.css" \/>\n\s*<link rel="stylesheet" href="\/css\/frota\.css" \/>/);
+  const iDs = html.indexOf('href="/css/ds.css"'), iFr = html.indexOf('href="/css/frota.css"');
+  assert.ok(iDs > 0 && iFr > iDs, 'frota.css depois do ds.css'); // outras frentes também carregam a sua folha logo depois do ds.css
   assert.match(read('src/server.js'), /\.replace\('href="\/css\/frota\.css"', `href="\/css\/frota\.css\?v=\$\{BUILD\}"`\)/);
   const css = read('public/css/frota.css');
   assert.ok(css.includes('[data-theme="dark"]'), 'tem ajustes do modo escuro');
