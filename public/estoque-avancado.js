@@ -4,9 +4,14 @@
 // por local no detalhe do item. Usa os utilitários globais de app.js ($, $$, api, esc, toast) e window.comprasCtx.
 // API em src/estoque-avancado.js. Documentação: docs/COMPRAS-ESTOQUE.md
 (() => {
+  // 134: diálogos do padrão SAL (public/ds.js) no lugar de alert/confirm/prompt do navegador
+  const dsSure = (texto) => dsConfirm({ titulo: 'Confirmar', texto, confirmar: 'Confirmar' });
+  const dsAsk = (texto, padrao = '') => { const p = dsPrompt({ titulo: 'Informe', texto, rotulo: 'Resposta', obrigatorio: false }); const v = document.querySelector('dialog[open] [data-v]'); if (v && padrao) v.value = padrao; return p; };
+  const dsFail = (m) => dsToast(String(m ?? ''), 'danger');
+  const dsWarn = (m) => dsToast(String(m ?? ''), 'warn');
   const X = () => window.comprasCtx;
   const st = { sub: 'abc', meta: null };
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsFail(err.message);
   const CLS = { A: 'fr-al-late', B: 'fr-al-soon', C: '' };
   const SUBS = [['abc', '🔁 Curva ABC e agenda'], ['validade', '⏳ Validade'], ['series', '🔢 Séries'], ['etiquetas', '🏷️ Etiquetas'], ['custo', '💲 Custo por local']];
 
@@ -57,7 +62,7 @@
     body.onclick = async (e) => {
       const b = e.target.closest('[data-ea-abrir]'); if (!b) return;
       const loc = b.dataset.eaAbrir; const blind = $(`[data-ea-cego="${loc}"]`)?.checked;
-      if (!confirm(`Abrir o inventário ${b.dataset.cls ? `da classe ${b.dataset.cls}` : 'com todos os itens da agenda'} deste local?`)) return;
+      if (!await dsSure(`Abrir o inventário ${b.dataset.cls ? `da classe ${b.dataset.cls}` : 'com todos os itens da agenda'} deste local?`)) return;
       try { const inv = await api('/api/compras/abc/agenda/inventario', { method: 'POST', body: { location_id: loc, abc_class: b.dataset.cls, blind } }); toast(`Inventário ${inv.code} aberto`); window.openCompras?.('ceInv'); } catch (err) { fail(err); }
     };
   }
@@ -105,7 +110,7 @@
     $('#eaLab').onsubmit = (e) => {
       e.preventDefault();
       const f = e.target; const ids = $$('input[name="id"]:checked', f).map((x) => x.value);
-      if (!ids.length) return alert('Escolha ao menos um item');
+      if (!ids.length) return dsWarn('Escolha ao menos um item');
       const q = new URLSearchParams({ ids: ids.join(','), tipo: f.tipo.value, copias: f.copias.value, lote: f.lote.value, validade: f.validade.value });
       window.open(`/api/compras/etiquetas?${q}`, '_blank', 'noopener');
     };
@@ -119,7 +124,7 @@
       <p class="muted small-note">Desligado (padrão): cada item tem um custo médio só, como sempre. Ligado: cada local tem o seu custo médio — a entrada recalcula o do local, a saída e o ajuste usam o do local e a transferência leva o custo da origem. Ao ligar, cada local começa com o custo médio atual do item. Decisão da empresa (fica na auditoria).</p>`;
     const b = $('#eaLc');
     if (b) b.onclick = async () => {
-      if (!confirm(`${o.custo_por_local ? 'Desligar' : 'LIGAR'} o custo médio por local?`)) return;
+      if (!await dsSure(`${o.custo_por_local ? 'Desligar' : 'LIGAR'} o custo médio por local?`)) return;
       try { await api('/api/compras/opcoes-estoque/custo-por-local', { method: 'PUT', body: { on: !o.custo_por_local } }); toast('Opção salva'); renderCusto(body); } catch (err) { fail(err); }
     };
   }

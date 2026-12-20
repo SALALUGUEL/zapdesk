@@ -4,6 +4,11 @@
 // Botão "📦 Compras" na barra lateral (só para quem tem alguma permissão de estoque/compras).
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast, state. Documentação: docs/COMPRAS-ESTOQUE.md
 (() => {
+  // 134: diálogos do padrão SAL (public/ds.js) no lugar de alert/confirm/prompt do navegador
+  const dsSure = (texto) => dsConfirm({ titulo: 'Confirmar', texto, confirmar: 'Confirmar' });
+  const dsAsk = (texto, padrao = '') => { const p = dsPrompt({ titulo: 'Informe', texto, rotulo: 'Resposta', obrigatorio: false }); const v = document.querySelector('dialog[open] [data-v]'); if (v && padrao) v.value = padrao; return p; };
+  const dsFail = (m) => dsToast(String(m ?? ''), 'danger');
+  const dsWarn = (m) => dsToast(String(m ?? ''), 'warn');
   const ce = { meta: null, item: null, cur: null, pre: null };
   const brl = (c) => (c == null ? '—' : (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
   const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '—');
@@ -32,7 +37,7 @@
   const ST_CLASS = { aberta: 'fr-al-info', aguardando_aprovacao: 'fr-al-soon', aprovada: 'fr-al-soon', pedido: 'fr-al-info', parcial: 'fr-al-soon', recebida: '', encerrada: '', cancelada: '' };
   const badge = (p) => `<span class="fr-al ${ST_CLASS[p.status] || ''}">${esc(p.status_label)}</span>`;
   const info = (l, x) => `<div><small class="muted">${l}</small><br>${x ?? '—'}</div>`;
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsFail(err.message);
   const el = (id) => $(`#${id}`);
 
   function pane(id) {
@@ -46,7 +51,7 @@
     return ce.meta;
   }
   async function open(tab) {
-    try { await loadMeta(); } catch (err) { return alert(err.message); }
+    try { await loadMeta(); } catch (err) { return dsFail(err.message); }
     if (!$('#ceDlg').open) $('#ceDlg').showModal();
     go(tab || (ce.meta.can_view_stock ? 'ceItens' : 'cePed'));
   }
@@ -478,7 +483,7 @@
   const actP = async (fn, msg) => { try { const p = await fn(); if (p?.alcada && !p.alcada.concluida) { toast(`✍️ ${p.alcada.mensagem}`); window.refreshAlcadasBadge?.(); } else if (msg) toast(msg); renderPurchase(p); refreshBadge(); } catch (err) { fail(err); } };
   const actI = async (fn, msg) => { try { await fn(); if (msg) toast(msg); await loadMeta(); openItem(ce.item.id); refreshBadge(); } catch (err) { fail(err); } };
 
-  $('#ceDlg').addEventListener('click', (e) => {
+  $('#ceDlg').addEventListener('click', async (e) => {
     const t = e.target;
     const g = t.closest('[data-ce-go]'); if (g) return go(g.dataset.ceGo);
     const it = t.closest('[data-ce-item]'); if (it) return openItem(Number(it.dataset.ceItem));
@@ -486,13 +491,13 @@
     const pr = t.closest('[data-ce-p]'); if (pr) return openPurchase(Number(pr.dataset.ceP));
     const sp = t.closest('[data-ce-sup]'); if (sp) return openSupplier(sp.dataset.ceSup);
     const av = t.closest('[data-ce-anular-aval]');
-    if (av && av.dataset.kind === 'compra') { const reason = prompt('Anular esta avaliação? Ela fica guardada e deixa de contar na média. Motivo:'); if (!reason) return; return actP(async () => { await api(`/api/compras/avaliacoes/${av.dataset.ceAnularAval}/anular`, { method: 'POST', body: { reason } }); return api(`/api/compras/pedidos/${ce.cur.id}`); }, 'Avaliação anulada'); }
+    if (av && av.dataset.kind === 'compra') { const reason = await dsAsk('Anular esta avaliação? Ela fica guardada e deixa de contar na média. Motivo:'); if (!reason) return; return actP(async () => { await api(`/api/compras/avaliacoes/${av.dataset.ceAnularAval}/anular`, { method: 'POST', body: { reason } }); return api(`/api/compras/pedidos/${ce.cur.id}`); }, 'Avaliação anulada'); }
     const rq = t.closest('[data-ce-req]'); if (rq) { const i = ce.meta.items.find((x) => x.id === Number(rq.dataset.ceReq)); return reqForm({ title: `Reposição de ${i?.description || 'item'}`, lines: [{ item_id: i?.id, qty: Number(rq.dataset.qty) || 1 }] }); }
     const dv = t.closest('[data-ce-devolver]');
     if (dv) {
-      const qty = prompt(`Quantidade devolvida ao estoque (máximo ${qt(dv.dataset.left)}):`, qt(dv.dataset.left)); if (!qty) return;
-      const reason = prompt('Motivo da devolução (ex.: peça não usada, lançada errado):'); if (!reason) return;
-      const serials = ce.item?.track_serial && !$('#ceItens').classList.contains('hidden') ? prompt('Números de série que voltam (separados por vírgula; vazio se a saída não levou série):', '') : undefined; // 110
+      const qty = await dsAsk(`Quantidade devolvida ao estoque (máximo ${qt(dv.dataset.left)}):`, qt(dv.dataset.left)); if (!qty) return;
+      const reason = await dsAsk('Motivo da devolução (ex.: peça não usada, lançada errado):'); if (!reason) return;
+      const serials = ce.item?.track_serial && !$('#ceItens').classList.contains('hidden') ? await dsAsk('Números de série que voltam (separados por vírgula; vazio se a saída não levou série):', '') : undefined; // 110
       if (serials === null) return;
       return (async () => { try { await api('/api/compras/movimentos/devolucao', { method: 'POST', body: { movement_id: dv.dataset.ceDevolver, qty, reason, ...(serials ? { serials } : {}) } }); toast('Devolvido ao estoque'); await loadMeta(); if (ce.item && !$('#ceItens').classList.contains('hidden')) openItem(ce.item.id); else loadMovs(); } catch (err) { fail(err); } })();
     }
@@ -506,20 +511,20 @@
       let reason = '';
       if (q && min != null && q.total_cents > min) {
         const must = !!ce.meta.justificativa_obrigatoria; // 125: opção da empresa
-        reason = prompt(`Esta cotação (${brl(q.total_cents)}) não é a de menor total (${brl(min)}). Justifique a escolha (prazo, qualidade, garantia…)${must ? ` — OBRIGATÓRIO, mínimo ${ce.meta.min_justificativa} letras` : ''}:`); if (reason === null) return;
+        reason = await dsAsk(`Esta cotação (${brl(q.total_cents)}) não é a de menor total (${brl(min)}). Justifique a escolha (prazo, qualidade, garantia…)${must ? ` — OBRIGATÓRIO, mínimo ${ce.meta.min_justificativa} letras` : ''}:`); if (reason === null) return;
       }
-      else if (ce.cur.quotes.length < 3) { reason = prompt('Menos de 3 cotações. Justificativa (opcional):', ''); if (reason === null) return; }
+      else if (ce.cur.quotes.length < 3) { reason = await dsAsk('Menos de 3 cotações. Justificativa (opcional):', ''); if (reason === null) return; }
       return actP(() => api(`/api/compras/pedidos/${ce.cur.id}/cotacoes/${es.dataset.ceEscolher}/escolher`, { method: 'POST', body: { reason } }), 'Cotação escolhida');
     }
     const rt = t.closest('[data-ce-retirar]');
-    if (rt) { const reason = prompt('Retirar esta cotação? Motivo (opcional; nada é apagado):'); if (reason === null) return; return actP(() => api(`/api/compras/pedidos/${ce.cur.id}/cotacoes/${rt.dataset.ceRetirar}/retirar`, { method: 'POST', body: { reason } }), 'Cotação retirada'); }
+    if (rt) { const reason = await dsAsk('Retirar esta cotação? Motivo (opcional; nada é apagado):'); if (reason === null) return; return actP(() => api(`/api/compras/pedidos/${ce.cur.id}/cotacoes/${rt.dataset.ceRetirar}/retirar`, { method: 'POST', body: { reason } }), 'Cotação retirada'); }
     const b = t.closest('[data-ce]'); if (!b) return;
     const a = b.dataset.ce; const p = ce.cur; const i = ce.item;
     if (a === 'itens') return renderItems();
     if (a === 'novo-item') return itemForm({});
     if (a === 'editar-item') return itemForm(i);
     if (a === 'locais') return renderLocations();
-    if (a === 'arquivar-item') { if (!confirm(`Arquivar ${i.code}? O histórico continua.`)) return; return actI(() => api(`/api/compras/itens/${i.id}/arquivar`, { method: 'POST' }), 'Item arquivado'); }
+    if (a === 'arquivar-item') { if (!await dsSure(`Arquivar ${i.code}? O histórico continua.`)) return; return actI(() => api(`/api/compras/itens/${i.id}/arquivar`, { method: 'POST' }), 'Item arquivado'); }
     if (a === 'reativar-item') return actI(() => api(`/api/compras/itens/${i.id}/reativar`, { method: 'POST' }), 'Item reativado');
     if (a === 'req-item') return reqForm({ title: `Compra de ${i.description}`, lines: [{ item_id: i.id, qty: Math.max(1, (i.min || 0) - (i.qty || 0)) }] });
     if (a === 'pedidos') return renderPurchases();
@@ -530,11 +535,11 @@
     if (a === 'tirar-linha') { b.closest('[data-ce-line]').remove(); return; }
     if (a === 'enviar') return actP(() => api(`/api/compras/pedidos/${p.id}/enviar`, { method: 'POST' }), 'Enviada para aprovação');
     if (a === 'aprovar') {
-      if (!confirm(`Aprovar a compra ${p.code} de ${brl(p.total_cents)} com ${p.supplier_name}? Fica registrado que você aprovou.`)) return;
+      if (!await dsSure(`Aprovar a compra ${p.code} de ${brl(p.total_cents)} com ${p.supplier_name}? Fica registrado que você aprovou.`)) return;
       return actP(() => api(`/api/compras/pedidos/${p.id}/aprovar`, { method: 'POST', body: { rev: p.rev, total_cents: p.total_cents } }), 'Compra aprovada');
     }
-    if (a === 'reprovar') { const reason = prompt('Motivo da reprovação (vai para o histórico):'); if (!reason) return; return actP(() => api(`/api/compras/pedidos/${p.id}/reprovar`, { method: 'POST', body: { reason } }), 'Reprovada'); }
-    if (a === 'cancelar') { const reason = prompt(`${p.status === 'parcial' ? 'Encerrar com saldo a receber' : 'Cancelar'} a ${p.code}? Diga o motivo (nada é apagado):`); if (!reason) return; return actP(() => api(`/api/compras/pedidos/${p.id}/cancelar`, { method: 'POST', body: { reason } }), 'Feito'); }
+    if (a === 'reprovar') { const reason = await dsAsk('Motivo da reprovação (vai para o histórico):'); if (!reason) return; return actP(() => api(`/api/compras/pedidos/${p.id}/reprovar`, { method: 'POST', body: { reason } }), 'Reprovada'); }
+    if (a === 'cancelar') { const reason = await dsAsk(`${p.status === 'parcial' ? 'Encerrar com saldo a receber' : 'Cancelar'} a ${p.code}? Diga o motivo (nada é apagado):`); if (!reason) return; return actP(() => api(`/api/compras/pedidos/${p.id}/cancelar`, { method: 'POST', body: { reason } }), 'Feito'); }
   });
 
   $('#ceDlg').addEventListener('change', async (e) => {
@@ -550,7 +555,7 @@
     } catch (err) { box.textContent = err.message; }
   });
 
-  $('#ceDlg').addEventListener('submit', (e) => {
+  $('#ceDlg').addEventListener('submit', async (e) => {
     const f = e.target.closest('[data-ce-form]'); if (!f) return;
     e.preventDefault();
     const k = f.dataset.ceForm; const p = ce.cur; const i = ce.item;
@@ -578,7 +583,7 @@
       const trk = (it) => Object.fromEntries([['lot', `rl_${it.id}`], ['expiry', `re_${it.id}`], ['serials', `rs_${it.id}`]].filter(([, n]) => f[n] && f[n].value.trim()).map(([k, n]) => [k, f[n].value.trim()]));
       const lines = p.items.filter((it) => it.pending > 0).map((it) => ({ purchase_item_id: it.id, qty: f[`rq_${it.id}`].value, ...trk(it) }));
       const payload = { lines, location_id: f.location_id.value, date: f.date.value, invoice_number: f.invoice_number.value, notes: f.notes.value, conta_pagar: f.conta_pagar?.checked ? '1' : '0', due_date: f.due_date?.value || '' };
-      if (!confirm(`Registrar o recebimento?${payload.conta_pagar === '1' ? ' Será lançada uma conta a pagar EM ABERTO no Financeiro.' : ''}`)) return;
+      if (!await dsSure(`Registrar o recebimento?${payload.conta_pagar === '1' ? ' Será lançada uma conta a pagar EM ABERTO no Financeiro.' : ''}`)) return;
       return actP(() => api(`/api/compras/pedidos/${p.id}/receber`, { method: 'POST', body: payload }), 'Recebimento registrado');
     }
     if (k === 'avaliar' && f.dataset.kind === 'compra') return actP(() => api(`/api/compras/pedidos/${p.id}/avaliacao`, { method: 'POST', body }), 'Fornecedor avaliado');
@@ -612,8 +617,8 @@
       }
       box.onclick = async (e) => {
         const b = e.target.closest('[data-os-dev]'); if (!b) return;
-        const qty = prompt(`Quantidade devolvida ao estoque (máximo ${qt(b.dataset.left)}):`, qt(b.dataset.left)); if (!qty) return;
-        const reason = prompt('Motivo (ex.: peça não usada):'); if (!reason) return;
+        const qty = await dsAsk(`Quantidade devolvida ao estoque (máximo ${qt(b.dataset.left)}):`, qt(b.dataset.left)); if (!qty) return;
+        const reason = await dsAsk('Motivo (ex.: peça não usada):'); if (!reason) return;
         try { await api('/api/compras/movimentos/devolucao', { method: 'POST', body: { movement_id: b.dataset.osDev, qty, reason } }); toast('Devolvido ao estoque'); window.osOpen?.(w.id); } catch (err) { fail(err); }
       };
     } catch { box.innerHTML = ''; }
@@ -636,7 +641,7 @@
       }
       box.onclick = async (e) => {
         const b = e.target.closest('[data-ce-anular-aval]'); if (!b) return;
-        const reason = prompt('Anular esta avaliação? Ela fica guardada e deixa de contar na média. Motivo:'); if (!reason) return;
+        const reason = await dsAsk('Anular esta avaliação? Ela fica guardada e deixa de contar na média. Motivo:'); if (!reason) return;
         try { await api(`/api/compras/avaliacoes/${b.dataset.ceAnularAval}/anular`, { method: 'POST', body: { reason } }); toast('Avaliação anulada'); window.avaliacaoOsBox(w, box); } catch (err) { fail(err); }
       };
     } catch { box.innerHTML = ''; }

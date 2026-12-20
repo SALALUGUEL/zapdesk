@@ -13,6 +13,7 @@ Menu lateral **🚗 Frota**. Mostra cada veículo da locadora: com quem está, q
 ## Abas
 
 - **Veículos**: lista com situação (Disponível, Locado, Reservado, Em manutenção, Sinistrado, Uso interno, Inativo, Vendido), com quem está, km, próxima revisão e pendências. Clique num cartão do alto para filtrar.
+- **📊 Disponibilidade** (134): quadro da frota agora — indicadores (disponíveis e % da frota ativa, locados e % de ocupação no momento, reservados, em manutenção, sinistrados, voltam hoje e devoluções atrasadas), tabela **por unidade** com barra de distribuição e colunas por situação com o cartão de cada carro (placa, modelo, unidade, com quem está e quando volta). Filtra por unidade e categoria; clicar num carro abre a ficha. Usa a mesma lista da aba Veículos (respeita o escopo de unidade do funcionário); vendidos e inativos ficam fora do quadro. Só leitura.
 - **Pendências**: o que precisa de ação, com os vencidos primeiro:
   - revisão chegando (faltando 1.000 km ou 15 dias) ou já vencida;
   - IPVA, licenciamento ou seguro vencendo em até 30 dias, ou já vencidos;
@@ -24,6 +25,8 @@ Menu lateral **🚗 Frota**. Mostra cada veículo da locadora: com quem está, q
 - **📄 Documentos e chaves**: documentos vencendo/vencidos da frota inteira, carros sem data de IPVA/CRLV/seguro e chaves fora do quadro.
 - **🏷️ Renovação e venda**: desmobilizações em andamento (venda ou baixa), candidatos à renovação e a política de renovação.
 - **Importar planilha**: veja abaixo.
+
+**Ficha do veículo** (134): no topo, a foto (a lateral/frente da vistoria mais recente com fotos; sem vistoria, um ícone), a placa, a situação, modelo, unidade, pendências e os atalhos (✏️ Editar dados, 📋 Criar tarefa, 📸 Fazer vistoria), com quatro indicadores (km atual, próxima revisão, com quem está e gasto com manutenção). O resto fica em abas: **📋 Dados**, **🔑 Locação e uso** (com quem está, devolução, caução, saída/reserva e histórico de uso), **📸 Vistorias**, **🔧 Manutenção** (OS, manutenções lançadas, pneus, recall e garantias), **📄 Documentos e custos** (preventiva, documentos, chaves, TCO, combustível, sinistros e proprietário) e **🗂️ Histórico** (multas e pedidos com a placa). A aba escolhida continua aberta depois de salvar. No celular a lista de veículos vira cartões. Confirmações e motivos usam as janelas do padrão SAL (docs/UX-PADRAO.md) em vez das do navegador.
 
 O selo vermelho no botão 🚗 do menu conta as pendências. Elas também aparecem no **📊 Painel** (Comercial), no grupo "Agora".
 

@@ -3,6 +3,11 @@
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast, frPane, openFrotaVehicle.
 // Documentação: docs/FROTA.md › "Preventiva, documentos, chaves e linha do tempo" e "TCO, renovação e venda do carro".
 (() => {
+  // 134: diálogos do padrão SAL (public/ds.js) no lugar de alert/confirm/prompt do navegador
+  const dsSure = (texto) => dsConfirm({ titulo: 'Confirmar', texto, confirmar: 'Confirmar' });
+  const dsAsk = (texto, padrao = '') => { const p = dsPrompt({ titulo: 'Informe', texto, rotulo: 'Resposta', obrigatorio: false }); const v = document.querySelector('dialog[open] [data-v]'); if (v && padrao) v.value = padrao; return p; };
+  const dsFail = (m) => dsToast(String(m ?? ''), 'danger');
+  const dsWarn = (m) => dsToast(String(m ?? ''), 'warn');
   const g = { meta: null, vmeta: null, plans: null, editingPlan: null, disposal: null };
   const brl = (c) => (c == null ? '—' : (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
   const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '—');
@@ -13,7 +18,7 @@
   const reais = (c) => (c == null ? '' : (c / 100).toFixed(2).replace('.', ','));
   const toCents = (s) => { const t = String(s || '').replace(/[R$\s]/g, ''); const n = t.includes(',') ? Number(t.replace(/\./g, '').replace(',', '.')) : Number(t); return Number.isFinite(n) ? Math.round(n * 100) : 0; };
   const form = (f) => Object.fromEntries(new FormData(f));
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsFail(err.message);
   const vehLink = (id, plate) => `<button type="button" class="link" data-fg-veh="${id}">${esc(plate)}</button>`;
 
   async function meta() {
@@ -299,7 +304,7 @@
     if (b?.dataset.fg === 'item-del') { b.closest('[data-fg-item]').remove(); return; }
     if (b?.dataset.fg === 'disp-close') { $('#fgDispDetail').innerHTML = ''; return; }
     if (b?.dataset.fg === 'disp-cancel') {
-      const reason = prompt('Motivo do cancelamento:'); if (!reason) return;
+      const reason = await dsAsk('Motivo do cancelamento:'); if (!reason) return;
       return dispAct(() => api(`/api/frota/desmobilizacao/${g.disposal.id}/cancelar`, { method: 'POST', body: { reason } }));
     }
     const pe = t.closest('[data-fg-plan-edit]');
@@ -309,36 +314,36 @@
     const of = t.closest('[data-fg-offer]');
     if (of) {
       const act = of.dataset.fgOffer; const body = {};
-      if (act === 'aceitar') { if (!confirm(`Aceitar a proposta de ${brl(Number(of.dataset.cents))}? Os outros compradores não podem mais ser aceitos.`)) return; body.confirm_cents = Number(of.dataset.cents); }
-      else body.note = prompt('Observação (opcional):') || '';
+      if (act === 'aceitar') { if (!await dsSure(`Aceitar a proposta de ${brl(Number(of.dataset.cents))}? Os outros compradores não podem mais ser aceitos.`)) return; body.confirm_cents = Number(of.dataset.cents); }
+      else body.note = await dsAsk('Observação (opcional):') || '';
       return dispAct(() => api(`/api/frota/desmobilizacao/${g.disposal.id}/propostas/${of.dataset.id}/${act}`, { method: 'POST', body }));
     }
     const sl = t.closest('[data-fg-seller]');
     if (sl) {
       const u = g.users.find((x) => x.id === Number(sl.dataset.fgSeller)); const cur = JSON.parse(u.permissions || '[]'); const on = cur.includes('frota.vender');
-      if (!on && !confirm(`Permitir que ${u.name} aceite propostas e conclua a venda ou baixa de carros?`)) return;
+      if (!on && !await dsSure(`Permitir que ${u.name} aceite propostas e conclua a venda ou baixa de carros?`)) return;
       try { await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: on ? cur.filter((p) => p !== 'frota.vender') : [...cur, 'frota.vender'] } }); loadSellers(); } catch (err) { fail(err); }
       return;
     }
     const el = vehEl(t); if (!el) return;
     const sc = t.closest('[data-fg-sched]');
     if (sc) {
-      const date = prompt('Agendar para (dd/mm/aaaa):', brDate(g.meta.today)); if (!date) return;
+      const date = await dsAsk('Agendar para (dd/mm/aaaa):', brDate(g.meta.today)); if (!date) return;
       const iso = date.split('/').reverse().join('-');
       try { await api(`/api/frota/veiculos/${el.dataset.vid}/preventiva/agendar`, { method: 'POST', body: { item_id: Number(sc.dataset.fgSched), date: iso } }); toast('Agendado (aparece na 📅 Agenda)'); reloadVeh(el); } catch (err) { fail(err); }
       return;
     }
     const dc = t.closest('[data-fg-doc-cancel]');
     if (dc) {
-      const reason = prompt('Motivo do cancelamento do documento:'); if (!reason) return;
+      const reason = await dsAsk('Motivo do cancelamento do documento:'); if (!reason) return;
       try { await api(`/api/frota/documentos/${dc.dataset.fgDocCancel}/cancelar`, { method: 'POST', body: { reason } }); reloadVeh(el); } catch (err) { fail(err); }
       return;
     }
     const k = t.closest('[data-fg-key]');
     if (k) {
       const act = k.dataset.fgKey; const body = {};
-      if (act === 'retirada') { body.holder_name = prompt('Com quem a chave vai ficar?'); if (!body.holder_name) return; const back = prompt('Devolução prevista (dd/mm/aaaa, opcional):') || ''; if (back) body.expected_back = back.split('/').reverse().join('-'); }
-      if (act === 'extravio' || act === 'inativada') { body.note = prompt(act === 'extravio' ? 'O que aconteceu com a chave?' : 'Por que inativar?'); if (!body.note) return; }
+      if (act === 'retirada') { body.holder_name = await dsAsk('Com quem a chave vai ficar?'); if (!body.holder_name) return; const back = await dsAsk('Devolução prevista (dd/mm/aaaa, opcional):') || ''; if (back) body.expected_back = back.split('/').reverse().join('-'); }
+      if (act === 'extravio' || act === 'inativada') { body.note = await dsAsk(act === 'extravio' ? 'O que aconteceu com a chave?' : 'Por que inativar?'); if (!body.note) return; }
       try { await api(`/api/frota/chaves/${k.dataset.id}/${act}`, { method: 'POST', body }); reloadVeh(el); } catch (err) { fail(err); }
       return;
     }
@@ -348,21 +353,21 @@
     if (tk) return loadTimeline(el, Number(el.dataset.vid), tk.dataset.fgTlk);
     const rc = t.closest('[data-fg-reclass]'); // 122
     if (rc) {
-      const reason = prompt('Motivo da reclassificação (este lançamento é a compra do carro):');
+      const reason = await dsAsk('Motivo da reclassificação (este lançamento é a compra do carro):');
       if (!reason) return;
-      try { await api(`/api/frota/veiculos/${rc.dataset.vid}/conta-compra/reclassificar/${rc.dataset.fgReclass}`, { method: 'POST', body: { reason } }); toast('Reclassificado como compra do carro'); loadVehCompra(vehEl(rc), { id: Number(rc.dataset.vid) }); } catch (err) { alert(err.message); }
+      try { await api(`/api/frota/veiculos/${rc.dataset.vid}/conta-compra/reclassificar/${rc.dataset.fgReclass}`, { method: 'POST', body: { reason } }); toast('Reclassificado como compra do carro'); loadVehCompra(vehEl(rc), { id: Number(rc.dataset.vid) }); } catch (err) { dsFail(err.message); }
       return;
     }
     const urc = t.closest('[data-fg-unreclass]'); // 124
     if (urc) {
-      const reason = prompt('Motivo para desfazer a reclassificação (o lançamento volta à origem anterior e a contar como operação):');
+      const reason = await dsAsk('Motivo para desfazer a reclassificação (o lançamento volta à origem anterior e a contar como operação):');
       if (!reason) return;
-      try { await api(`/api/frota/veiculos/${urc.dataset.vid}/conta-compra/desfazer-reclassificacao/${urc.dataset.fgUnreclass}`, { method: 'POST', body: { reason } }); toast('Reclassificação desfeita'); loadVehCompra(vehEl(urc), { id: Number(urc.dataset.vid) }); } catch (err) { alert(err.message); }
+      try { await api(`/api/frota/veiculos/${urc.dataset.vid}/conta-compra/desfazer-reclassificacao/${urc.dataset.fgUnreclass}`, { method: 'POST', body: { reason } }); toast('Reclassificação desfeita'); loadVehCompra(vehEl(urc), { id: Number(urc.dataset.vid) }); } catch (err) { dsFail(err.message); }
       return;
     }
     const sell = t.closest('[data-fg-sell]');
     if (sell) {
-      const reason = confirm('É uma VENDA? (OK = venda; Cancelar = outra baixa: perda total, furto, devolução ou sucata)') ? 'venda' : prompt('Tipo de baixa: perda_total, furto_roubo, devolucao ou sucata', 'perda_total');
+      const reason = await dsSure('É uma VENDA? (OK = venda; Cancelar = outra baixa: perda total, furto, devolução ou sucata)') ? 'venda' : await dsAsk('Tipo de baixa: perda_total, furto_roubo, devolucao ou sucata', 'perda_total');
       if (!reason) return;
       try { const d = await api('/api/frota/desmobilizacao', { method: 'POST', body: { vehicle_id: Number(sell.dataset.fgSell), reason } }); toast('Desmobilização iniciada'); frPane('frVenda'); await vendaPane(); openDisposal(d.id); } catch (err) { fail(err); }
     }
@@ -384,7 +389,7 @@
       }
       if (kind === 'pm-done') {
         const ids = $$('[data-fg-pick]', el).filter((c) => c.checked).map((c) => Number(c.dataset.fgPick));
-        if (!ids.length) return alert('Marque os itens feitos na tabela');
+        if (!ids.length) return dsWarn('Marque os itens feitos na tabela');
         const body = { ...form(f), item_ids: ids };
         await api(`/api/frota/veiculos/${f.dataset.vid}/preventiva/feito`, { method: 'POST', body }); toast('Registrado'); return reloadVeh(el);
       }
@@ -398,7 +403,7 @@
       if (kind === 'offer') return dispAct(() => api(`/api/frota/desmobilizacao/${g.disposal.id}/propostas`, { method: 'POST', body: form(f) }));
       if (kind === 'complete') {
         const body = form(f); const c = toCents(body.amount);
-        if (!confirm(`Concluir ${g.disposal.reason === 'venda' ? 'a venda' : 'a baixa'} de ${g.disposal.plate}${c ? ` por ${brl(c)}` : ''}? O carro sai da frota.`)) return;
+        if (!await dsSure(`Concluir ${g.disposal.reason === 'venda' ? 'a venda' : 'a baixa'} de ${g.disposal.plate}${c ? ` por ${brl(c)}` : ''}? O carro sai da frota.`)) return;
         return dispAct(() => api(`/api/frota/desmobilizacao/${g.disposal.id}/concluir`, { method: 'POST', body: { ...body, confirm_cents: c } }));
       }
     } catch (err) { fail(err); }
@@ -408,4 +413,93 @@
     const b = e.target.closest('[data-fpane]'); if (!b) return;
     ({ frPrev: prevPane, frDocs: docsPane, frVenda: vendaPane })[b.dataset.fpane]?.();
   });
+})();
+
+// ===================================================================== aba 📊 Disponibilidade (134)
+// Quadro da frota por situação e por unidade, montado com a mesma lista da aba 🚗 Veículos (GET /api/frota/veiculos,
+// que já respeita o escopo de unidade do funcionário). Nada novo no servidor; só leitura.
+(() => {
+  const ORDEM = ['disponivel', 'reservado', 'locado', 'manutencao', 'sinistrado', 'uso_interno'];
+  const BADGE = { disponivel: 'ok', reservado: 'info', locado: 'info', manutencao: 'warn', sinistrado: 'danger', uso_interno: 'muted' };
+  const d = { list: [], unit: '', cat: '' };
+  const hoje = () => new Date(Date.now() - 4 * 3600e3).toISOString().slice(0, 10); // Cuiabá (UTC−4)
+  const brDate = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '—');
+  const unitOf = (v) => v.unit_name || v.unit || 'Sem unidade';
+  const pct = (n, t) => (t ? Math.round((n / t) * 100) : 0);
+
+  function ensurePane() {
+    if ($('#frDisp')) return;
+    const after = $('#frotaTabs [data-fpane="frList"]'); if (!after) return;
+    after.insertAdjacentHTML('afterend', '<button data-fpane="frDisp">📊 Disponibilidade</button>');
+    $('#frList').insertAdjacentHTML('afterend', '<div id="frDisp" class="fr-pane com-pane hidden"></div>');
+  }
+  ensurePane();
+
+  async function load() {
+    const el = $('#frDisp'); if (!el) return;
+    el.innerHTML = '<div class="ds-kpis">' + '<div class="ds-skeleton" style="height:64px"></div>'.repeat(4) + '</div>';
+    try {
+      const { list } = await api('/api/frota/veiculos');
+      d.list = list; render();
+    } catch (err) { dsError(el, err, load); }
+  }
+
+  function render() {
+    const el = $('#frDisp');
+    const status = fr.meta?.status || {};
+    const ativos = d.list.filter((v) => !['vendido', 'inativo'].includes(v.status));
+    const units = [...new Set(ativos.map(unitOf))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const cats = [...new Set(ativos.map((v) => v.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    if (d.unit && !units.includes(d.unit)) d.unit = '';
+    if (d.cat && !cats.includes(d.cat)) d.cat = '';
+    const vis = ativos.filter((v) => (!d.unit || unitOf(v) === d.unit) && (!d.cat || v.category === d.cat));
+    const by = (s, arr = vis) => arr.filter((v) => v.status === s);
+    const t = hoje();
+    const voltamHoje = vis.filter((v) => v.with?.end_date === t && v.status === 'locado').length;
+    const atrasados = vis.filter((v) => v.with?.end_date && v.with.end_date < t && v.status === 'locado').length;
+    const fora = d.list.length - ativos.length;
+    if (!ativos.length) return dsEmpty(el, { icone: '🚗', titulo: 'Nenhum carro ativo na frota', texto: 'Cadastre veículos na aba 🚗 Veículos para ver o quadro de disponibilidade.' });
+    const kpi = (label, n, cls, extra = '') => `<div class="ds-kpi fr-kpi fr-kpi-${cls}"><span class="ds-kpi-label">${label}</span><strong class="ds-kpi-value ds-num">${n}</strong>${extra}</div>`;
+    const sel = (id, label, all, opts, cur) => `<label class="ds-filter">${label}<select id="${id}"><option value="">${all}</option>${opts.map((o) => `<option ${o === cur ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
+    const cols = ORDEM.filter((s) => s in status && (by(s, ativos).length || ['disponivel', 'locado', 'manutencao', 'reservado'].includes(s)));
+    el.innerHTML = `
+      <div class="ds-page-head"><div><h3 class="ds-h2">📊 Disponibilidade da frota</h3><p class="muted fr-sub">Situação de cada carro agora${d.unit ? ` · ${esc(d.unit)}` : ' · todas as unidades'}${d.cat ? ` · ${esc(d.cat)}` : ''}</p></div>
+        <div class="ds-toolbar">${sel('frDispUnit', 'Unidade', 'Todas as unidades', units, d.unit)}${cats.length ? sel('frDispCat', 'Categoria', 'Todas', cats, d.cat) : ''}<button type="button" class="btn" data-disp-reload title="Atualizar">↻ Atualizar</button></div></div>
+      <div class="ds-kpis">
+        ${kpi('Disponíveis agora', by('disponivel').length, 'disponivel', `<span class="ds-kpi-delta">${pct(by('disponivel').length, vis.length)}% da frota ativa</span>`)}
+        ${kpi('Locados', by('locado').length, 'locado', `<span class="ds-kpi-delta">${pct(by('locado').length, vis.length)}% ocupação agora</span>`)}
+        ${kpi('Reservados', by('reservado').length, 'reservado')}
+        ${kpi('Em manutenção', by('manutencao').length, 'manutencao')}
+        ${by('sinistrado').length ? kpi('Sinistrados', by('sinistrado').length, 'sinistrado') : ''}
+        ${kpi('Voltam hoje', voltamHoje, 'total', atrasados ? `<span class="ds-kpi-delta down">${atrasados} devolução(ões) atrasada(s)</span>` : '<span class="ds-kpi-delta muted">nenhuma atrasada</span>')}
+      </div>
+      <section class="ds-section"><h4 class="ds-section-title">Por unidade</h4>
+        <div class="ds-table-wrap"><table class="ds-table fr-disp-mat"><thead><tr><th>Unidade</th>${cols.map((s) => `<th class="ds-num">${esc(status[s])}</th>`).join('')}<th class="ds-num">Total</th><th>Distribuição</th></tr></thead><tbody>
+        ${units.filter((u) => !d.unit || u === d.unit).map((u) => { const arr = vis.filter((v) => unitOf(v) === u); if (!arr.length) return ''; return `<tr><td><b>${esc(u)}</b></td>${cols.map((s) => `<td class="ds-num">${by(s, arr).length || '<span class="muted">0</span>'}</td>`).join('')}<td class="ds-num"><b>${arr.length}</b></td>
+          <td><div class="fr-bar" role="img" aria-label="${cols.map((s) => `${status[s]}: ${by(s, arr).length}`).join(', ')}">${cols.map((s) => { const n = by(s, arr).length; return n ? `<span class="fr-bar-${s}" style="flex:${n}" title="${esc(status[s])}: ${n}"></span>` : ''; }).join('')}</div></td></tr>`; }).join('')}
+        </tbody></table></div>
+        <p class="fr-legend">${cols.map((s) => `<span><i class="fr-dot fr-bar-${s}"></i>${esc(status[s])}</span>`).join('')}</p>
+      </section>
+      <section class="ds-section"><h4 class="ds-section-title">Quadro por situação</h4>
+        <div class="fr-board">${cols.map((s) => { const arr = by(s).sort((a, b) => (a.with?.end_date || '').localeCompare(b.with?.end_date || '') || a.plate.localeCompare(b.plate)); return `
+          <div class="fr-col"><div class="fr-col-head"><span class="ds-badge ${BADGE[s] || 'muted'}">${esc(status[s])}</span><b class="ds-num">${arr.length}</b></div>
+            ${arr.length ? arr.map((v) => `<button type="button" class="fr-chip" data-disp-veh="${v.id}">
+              <span class="fr-chip-top"><b class="fr-plate">${esc(v.plate)}</b>${v.with?.end_date && v.with.end_date < t && s === 'locado' ? ' <span class="ds-badge danger">atrasado</span>' : ''}</span>
+              <span>${esc([v.brand, v.model].filter(Boolean).join(' ') || '—')}</span>
+              <small class="muted">📍 ${esc(unitOf(v))}${v.with ? ` · ${esc(v.with.customer_name || '')}${v.with.end_date ? ` · volta ${brDate(v.with.end_date)}` : ''}` : ''}</small></button>`).join('') : '<p class="muted fr-col-empty">Nenhum</p>'}</div>`; }).join('')}
+        </div>
+        ${fora ? `<p class="muted small-note">${fora} carro(s) vendido(s) ou inativo(s) não entram no quadro (veja na aba 🚗 Veículos, filtro Situação).</p>` : ''}
+      </section>`;
+    $('#frDispUnit').onchange = (e) => { d.unit = e.target.value; render(); };
+    if ($('#frDispCat')) $('#frDispCat').onchange = (e) => { d.cat = e.target.value; render(); };
+  }
+
+  document.addEventListener('click', (e) => {
+    const t = e.target;
+    if (t.closest('#frotaTabs [data-fpane="frDisp"]')) return void load();
+    if (!t.closest('#frDisp')) return;
+    if (t.closest('[data-disp-reload]')) return void load();
+    const v = t.closest('[data-disp-veh]'); if (v) openFrotaVehicle(Number(v.dataset.dispVeh));
+  });
+  window.frDispLoad = load;
 })();

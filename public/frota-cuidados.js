@@ -4,6 +4,11 @@
 // openFrotaVehicle, openVistoria. Documentação: docs/FROTA.md › "Pneus", "Recall", docs/VISTORIA.md › "Checklist
 // configurável" e docs/MANUTENCAO.md › "Garantia".
 (() => {
+  // 134: diálogos do padrão SAL (public/ds.js) no lugar de alert/confirm/prompt do navegador
+  const dsSure = (texto) => dsConfirm({ titulo: 'Confirmar', texto, confirmar: 'Confirmar' });
+  const dsAsk = (texto, padrao = '') => { const p = dsPrompt({ titulo: 'Informe', texto, rotulo: 'Resposta', obrigatorio: false }); const v = document.querySelector('dialog[open] [data-v]'); if (v && padrao) v.value = padrao; return p; };
+  const dsFail = (m) => dsToast(String(m ?? ''), 'danger');
+  const dsWarn = (m) => dsToast(String(m ?? ''), 'warn');
   const g = { pm: null, tire: null, recall: null, ck: null };
   const brl = (c) => (c == null ? '—' : (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
   const brlKm = (c) => (c == null ? '—' : `${(Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 })}/km`);
@@ -14,7 +19,7 @@
   const card = (n, label, alert) => `<div class="pt-card ${alert && n ? 'pt-card-late' : ''}" style="cursor:default"><b>${n}</b><span>${label}</span></div>`;
   const lvl = { vencido: 'fr-al fr-al-late', proximo: 'fr-al fr-al-soon', ok: 'fr-al fr-al-info' };
   const form = (f) => Object.fromEntries(new FormData(f));
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsFail(err.message);
   const vehLink = (id, plate) => `<button type="button" class="link" data-fc-veh="${id}">${esc(plate)}</button>`;
   const today = () => new Date(Date.now() - 4 * 3600000).toISOString().slice(0, 10);
   let plates = null;
@@ -149,12 +154,12 @@
       <p class="muted small-note">A garantia é registrada na OS concluída (🔧 Ordens de serviço › abrir a OS › 🔰 Garantia), com o prazo que a oficina ou o fabricante deu. Quando o mesmo carro tem outra OS em aberto dentro da validade e o problema bate (mesmo sistema ou mesma peça), o alerta aparece aqui, na OS e nas pendências do carro.</p>`;
   }
   async function claimAct(wid, osId, action, after) {
-    const note = action === 'descartar' ? prompt('Por que não é o mesmo defeito?') : prompt('Observação do acionamento (opcional):', '');
+    const note = action === 'descartar' ? await dsAsk('Por que não é o mesmo defeito?') : await dsAsk('Observação do acionamento (opcional):', '');
     if (note === null || (action === 'descartar' && !note)) return;
     try { await api(`/api/frota/garantias/${wid}/acionamento`, { method: 'POST', body: { work_order_id: osId, action, note } }); toast('Salvo'); after(); window.refreshFrotaBadge?.(); } catch (err) { fail(err); }
   }
   async function decideAct(id, result, after) {
-    const note = prompt(result === 'recusada' ? 'Motivo da recusa da oficina:' : 'Observação (opcional):', '');
+    const note = await dsAsk(result === 'recusada' ? 'Motivo da recusa da oficina:' : 'Observação (opcional):', '');
     if (note === null || (result === 'recusada' && !note)) return;
     try { await api(`/api/frota/garantias-acionamentos/${id}/resposta`, { method: 'POST', body: { result, note } }); toast('Salvo'); after(); } catch (err) { fail(err); }
   }
@@ -214,7 +219,7 @@
     el.onclick = async (e) => {
       const b = e.target.closest('[data-fc-rev]'); if (!b) return;
       const result = b.dataset.fcRev; let note = '';
-      if (result === 'divergente') { note = prompt('O que divergiu (vai ficar registrado)?') || ''; if (!note) return; }
+      if (result === 'divergente') { note = await dsAsk('O que divergiu (vai ficar registrado)?') || ''; if (!note) return; }
       try { done(await api(`/api/frota/vistorias/${x.id}/conferir`, { method: 'POST', body: { result, note } })); toast('Vistoria conferida'); window.refreshFrotaBadge?.(); } catch (err) { fail(err); }
     };
   };
@@ -272,7 +277,7 @@
       if (a === 'close-recall-form') { $('#fcRecallForm').innerHTML = ''; return undefined; }
       if (a === 'recall-close') { $('#fcRecallDetail').innerHTML = ''; return undefined; }
       if (a === 'recall-sync') { const r = await api(`/api/frota/recalls/${g.recall.id}/procurar`, { method: 'POST' }); toast(r.added ? `${r.added} carro(s) incluído(s)` : 'Nenhum carro novo'); return openRecall(g.recall.id); }
-      if (a === 'recall-add') { const vid = $('[data-fc-recall-add]').value; if (!vid) return alert('Escolha o carro'); await api(`/api/frota/recalls/${g.recall.id}/carros`, { method: 'POST', body: { vehicle_id: Number(vid) } }); toast('Carro incluído'); return openRecall(g.recall.id); }
+      if (a === 'recall-add') { const vid = $('[data-fc-recall-add]').value; if (!vid) return dsWarn('Escolha o carro'); await api(`/api/frota/recalls/${g.recall.id}/carros`, { method: 'POST', body: { vehicle_id: Number(vid) } }); toast('Carro incluído'); return openRecall(g.recall.id); }
       if (a === 'ck-add') { $('#fcCkTable tbody').insertAdjacentHTML('beforeend', ckRow({})); return undefined; }
       if (a === 'ck-up' || a === 'ck-down') { const row = b.closest('tr'); const sib = a === 'ck-up' ? row.previousElementSibling : row.nextElementSibling; if (sib && sib.dataset.k !== undefined) { if (a === 'ck-up') sib.before(row); else sib.after(row); } return undefined; }
     } catch (err) { fail(err); }
