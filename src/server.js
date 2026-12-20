@@ -94,6 +94,7 @@ import { marketingRouter } from './marketing.js';
 import { marketingCrescimentoRouter } from './marketing-crescimento.js'; // 098
 import { alcadasRouter } from './alcadas.js';
 import { governancaRouter } from './governanca.js'; // 099 SAL GOVERNANCE
+import { painelRouter } from './painel-exec.js'; // 130: painel principal (tela inicial)
 import { presenceFor, emitPresenceByCompany } from './core/presenca.js'; // 108 presença separada por empresa
 import { horasUteisRouter } from './horas-uteis.js'; // 108 calendário de horas úteis
 import { marketingBeneficiosRouter } from './marketing-beneficios.js'; // 109: benefício na fatura, origem/cupom no pedido
@@ -1045,6 +1046,7 @@ app.use('/api/alcadas', alcadasRouter({ auth }));
 app.use('/api/email', emailRouter({ auth })); // 📧 E-mail de cada pessoa dentro da plataforma (076)
 app.use('/api/diretoria', diretoriaRouter({ auth })); // Painel da diretoria (indicadores consolidados, só leitura)
 app.use('/api/bi', biRouter({ auth })); // 091: SAL BI
+app.use('/api/painel', painelRouter({ auth })); // 130: painel principal (saudação, indicadores, pendências e atalhos por permissão)
 app.use('/api/governanca', governancaRouter({ auth })); // 099: fila única de decisões, SLA, atas, 5W2H, obrigações societárias, canal de ética
 app.use('/api/horas-uteis', horasUteisRouter({ auth })); // 108: expediente, feriados da empresa e opções de horas úteis
 setTaskNotifier((ids, payload) => push.notifyUsers(ids, payload));
@@ -1585,6 +1587,8 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/flow-editor.js"', `src="/flow-editor.js?v=${BUILD}"`)
   .replace('src="/ds.js"', `src="/ds.js?v=${BUILD}"`)
   .replace('href="/css/ds.css"', `href="/css/ds.css?v=${BUILD}"`)
+  .replace('href="/css/painel.css"', `href="/css/painel.css?v=${BUILD}"`) // 130
+  .replace('src="/painel-exec.js"', `src="/painel-exec.js?v=${BUILD}"`) // 130
   .replace('src="/tarefas.js"', `src="/tarefas.js?v=${BUILD}"`)
   .replace('src="/empresas.js"', `src="/empresas.js?v=${BUILD}"`)
   .replace('src="/faturamento.js"', `src="/faturamento.js?v=${BUILD}"`)

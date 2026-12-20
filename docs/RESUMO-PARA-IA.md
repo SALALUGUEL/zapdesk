@@ -137,6 +137,7 @@ Login por usuário e senha. Perfis: **Administrador** e **Atendente**, mais perm
 
 | Botão | O que é |
 |---|---|
+| **🏠 Tela inicial (painel principal)** | Acima dos cartões dos módulos: saudação com pessoa, empresa ativa e unidades; indicadores só do que a pessoa pode ver (conversas, retiradas/devoluções do dia, frota, a receber vencido, faturas do mês, minhas tarefas atrasadas, aprovações aguardando, documentos a vencer); pendências e aprovações clicáveis e atalhos conforme permissão. Só leitura, só pessoas, `GET /api/painel/resumo` (docs/PAINEL-PRINCIPAL.md). |
 | **Fila / Minhas / Todas / Fechadas** | Atendimento do WhatsApp. O atendente assume, transfere, devolve para a fila e finaliza. Se o cliente volta a escrever, a conversa reabre na fila. |
 | **Web** (só admin) | Todas as conversas em tempo real, para supervisão. |
 | **Equipe** | Chat interno entre atendentes. |
