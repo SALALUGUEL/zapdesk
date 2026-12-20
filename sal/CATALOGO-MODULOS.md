@@ -613,7 +613,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | SAL Security | Escopo por unidade em pedidos, contratos, OS e compras | ✅ | 138 src/core/escopo.js |
 | SAL Security | CSP de base e HSTS | ✅ | 138 |
 | SAL Security | Registro de acesso a dados pessoais (LGPD art. 37) e relatório do titular completo | ✅ | 138 src/core/acesso-dados.js, src/crm/lgpd.js |
-| SAL Security | CSP rígida de scripts | ⬜ | refatorar document.write com script |
+| SAL Security | CSP rígida de scripts | ✅ | 144 src/server.js CSP_PAINEL; test/144-csp-ux.test.js |
 | SAL Security | Escopo por unidade em contabilidade, orçamento, jurídico e marketing | ⛔ | decisão do dono |
 | SAL UX/UI | Design system: tokens claro/escuro com contraste AA e componentes .ds-* completos | ✅ | 129 public/css/ds.css, docs/UX-PADRAO.md |
 | SAL UX/UI | Refinamento global (botões, campos, abas, diálogos, tabelas, menu, topo, módulos) sem mexer no JS dos módulos | ✅ | 129 qa 4 modos (~800 telas) |
@@ -626,4 +626,28 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | SAL FINANCE | Faturamento e Despesas no padrão | ✅ | 133 |
 | SAL ACCOUNTING | Contabilidade no padrão (estorno e envio do lote em formulário) | ✅ | 133 |
 | SAL TAX | Fiscal no padrão (tabelas rolam no celular, aviso de estimativa) | ✅ | 133 |
-| SAL FINANCE | Lista de Lançamentos refeita no código-fonte (hoje adaptada na tela) | 🟡 | 133 adaptação em caixa.js |
+| SAL FINANCE | Lista de Lançamentos refeita no código-fonte (hoje adaptada na tela) | ✅ | 144 public/app.js loadFin |
+
+### Onda 3b (frentes 139–144, 20/12/2026)
+| Módulo | Funcionalidade | Status | Evidência |
+|---|---|---|---|
+| SAL BI | DRE gerencial mês a mês, TCO por carro, aging de contas a pagar, PDF do hub e favoritos | ✅ | 139 src/bi-gerencial.js |
+| SAL BI | Seguro/IPVA no TCO como valores informativos | 🟡 | 139 — confirmar regra com o dono (P-57) |
+| Lion | Setor de cada assunto em Ajustes, resumo no encaminhamento, 👍/👎 e indicadores no BI | ✅ | 140 src/lion/gestao.js |
+| Lion | FAQ da empresa com revisão humana antes de publicar | ✅ | 140 docs/LION-ASSISTENTE.md |
+| SAL CORE | Painel principal r2: personalizar, comparação, agenda do dia, filtro de unidade, tempo real, SAL DOCS | ✅ | 142 src/painel-exec.js |
+| SAL Security | Tela da conferência de integridade | ✅ | 142 /api/integridade (permissão compliance.ver) |
+| Frota | Foto própria do veículo (cifrada, no backup) | ✅ | 141 src/frota/ficha-lote.js |
+| Frota | Calendário de disponibilidade por carro, por categoria e por dia | ✅ | 141 src/frota/calendario.js |
+| Frota | CSV da lista, impressão da ficha, ações em lote com motivo e auditoria (frota.lote) | ✅ | 141 public/frota-r2.js |
+| Frota | Pendências calculadas em lote (lista 777→104 ms com 1.500 carros) | ✅ | 141 test/frente141-frota-pendencias-lote.test.js |
+| Frota | Previsão de término de OS no calendário; arrastar para remarcar | ⬜ | 141 |
+| SAL CRM | Funil com arrastar e soltar, teclado e "Mover para…" no celular | ✅ | 143 public/comercial-ux.js |
+| SAL CRM | Indicadores na lista de clientes; consentimento de marketing com evidência e histórico | ✅ | 143 src/crm/routes.js |
+| SAL TENDER | Órgão da licitação/contrato ligado a cliente PJ; bloco na ficha do órgão; selo e indicadores | ✅ | 143 migração 143_licitacao_orgao_cliente |
+| SAL RENT | Comercial, Solicitações, Licitações e Disparos sem diálogo nativo | ✅ | 143 |
+| SAL RENT | Contrato público → reserva/locação; desfazer etapa do funil pelo aviso | ⬜ | 143 |
+| SAL Security | /api/portal/meta sem dados de SMTP/Dropbox fora do admin principal | ✅ | 144 src/portal/routes.js |
+| SAL Security | CSP com connect-src/img-src restritos; páginas de impressão sem onclick inline | ⬜ | 144 |
+| SAL UX/UI | Formulários longos em .ds-form com erro por campo (RH, Jurídico, Frota, Compras) | ✅ | 144 public/form-campos.js |
+| SAL UX/UI | Demais formulários em rep-filters | ⬜ | 144 |
