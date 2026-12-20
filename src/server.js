@@ -1585,6 +1585,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/flow-editor.js"', `src="/flow-editor.js?v=${BUILD}"`)
   .replace('src="/ds.js"', `src="/ds.js?v=${BUILD}"`)
   .replace('href="/css/ds.css"', `href="/css/ds.css?v=${BUILD}"`)
+  .replace('href="/css/pessoas.css"', `href="/css/pessoas.css?v=${BUILD}"`) // 136
   .replace('src="/tarefas.js"', `src="/tarefas.js?v=${BUILD}"`)
   .replace('src="/empresas.js"', `src="/empresas.js?v=${BUILD}"`)
   .replace('src="/faturamento.js"', `src="/faturamento.js?v=${BUILD}"`)

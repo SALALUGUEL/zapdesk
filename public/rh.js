@@ -162,32 +162,60 @@
   async function openEmployee(id) {
     try { renderEmployee(await api(`/api/rh/colaboradores/${id}`)); } catch (err) { fail(err); }
   }
+  // 136: ficha do colaborador em cabeçalho + abas (Dados, Documentos, Férias, Afastamentos, Departamento pessoal, Histórico)
+  const initials = (n) => String(n || '?').trim().split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase();
+  const field = (l, x) => `<div class="p-info"><span>${l}</span><b>${x ?? '—'}</b></div>`;
+  function fichaTab(sec) {
+    rh.fichaTab = { id: rh.cur?.id, sec };
+    $$('#rhCol [data-rhficha]').forEach((b) => { b.classList.toggle('active', b.dataset.rhficha === sec); b.setAttribute('aria-selected', b.dataset.rhficha === sec ? 'true' : 'false'); });
+    $$('#rhCol [data-rhsec]').forEach((p) => p.classList.toggle('hidden', p.dataset.rhsec !== sec));
+  }
   function renderEmployee(e) {
     rh.cur = e;
     pane('rhCol');
     const m = rh.meta; const full = e.can_manage;
     const activeLeaves = e.leaves.filter((l) => !['cancelada', 'recusada'].includes(l.status));
+    const docAlert = full ? e.documents.filter((d) => d.status === 'vencido' || d.status === 'vencendo').length : 0;
+    const jornada = e.daily_minutes ? `${hhmm(e.daily_minutes)}/dia${e.weekly_minutes ? ` · ${hhmm(e.weekly_minutes)}/semana` : ''} · ${esc(daysTxt(e.work_days))}` : '—';
+    const cnt = (n, danger) => (n ? ` <span class="com-pend${danger ? '' : ' p-pend-muted'}">${n}</span>` : '');
+    const tabs = [['dados', '🪪 Dados'], ...(full ? [['docs', `📄 Documentos${cnt(docAlert, true) || cnt(e.documents.length)}`]] : []), ['ferias', `🏖️ ${e.bond === 'estagio' ? 'Recesso' : 'Férias'}`], ['afast', `🩺 Afastamentos${cnt(activeLeaves.length)}`], ['dp', '📋 Admissão, desligamento e itens'], ...(full ? [['hist', '🕑 Histórico']] : [])];
     el('rhCol').innerHTML = `
-      <p><button type="button" class="link" data-rh="lista">← Voltar aos colaboradores</button></p>
-      <h3 style="margin:4px 0">👤 ${esc(e.name)} ${e.status !== 'ativo' ? tag('vencido', `Desligado em ${brDate(e.termination_date)}`) : ''}</h3>
-      <div class="ce-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px">
-        ${info('Cargo', esc(e.role_title || '—'))}${info('Setor', esc(e.department_name || '—'))}${info('Empresa empregadora', esc(e.entity_name || '—'))}${info('Unidade', esc(e.unit_name || '—'))}
-        ${info('Vínculo', esc(e.bond_label))}${info('Admissão', brDate(e.admission_date))}${info('Matrícula', esc(e.registration || '—'))}${info('WhatsApp', esc(phoneTxt(e.phone)))}
-        ${info('Jornada', e.daily_minutes ? `${hhmm(e.daily_minutes)}/dia${e.weekly_minutes ? ` · ${hhmm(e.weekly_minutes)}/semana` : ''} · ${esc(daysTxt(e.work_days))}` : '—')}${info('E-mail', esc(e.email || '—'))}${info('Usuário do sistema', esc(e.user_name || '—'))}${info('Aviso de tarefa no WhatsApp', e.notify_tasks ? 'aceita' : 'não quer')}
-        ${full ? `${info('CPF', esc(cpfTxt(e.cpf)))}${info('PIS/NIS', esc(e.pis || '—'))}${info('Nascimento', brDate(e.birth_date))}${info('Salário', brl(e.salary_cents))}${info('Dados bancários', esc(e.bank_info || '—'))}` : ''}
-        ${full && e.status !== 'ativo' ? info('Motivo do desligamento', esc(e.termination_reason || '—')) : ''}
+      <div class="p-ficha-head">
+        <div class="p-ficha-id">
+          <span class="p-avatar" aria-hidden="true">${esc(initials(e.name))}</span>
+          <div class="p-ficha-title">
+            <button type="button" class="link p-back" data-rh="lista">← Colaboradores</button>
+            <h3 class="ds-h1">${esc(e.name)}</h3>
+            <div class="p-ficha-sub">${esc(e.role_title || 'Sem cargo')}${e.department_name ? ` · ${esc(e.department_name)}` : ''} · ${esc(e.bond_label)}${e.admission_date ? ` · desde ${brDate(e.admission_date)}` : ''}
+              ${e.status !== 'ativo' ? `<span class="ds-badge danger">Desligado em ${brDate(e.termination_date)}</span>` : '<span class="ds-badge ok">Ativo</span>'}
+              ${docAlert ? `<span class="ds-badge warn">${docAlert} documento(s) a vencer/vencido(s)</span>` : ''}</div>
+          </div>
+        </div>
+        ${full ? `<div class="p-ficha-acts"><button type="button" class="btn" data-rh="editar">✏️ Editar</button>
+          ${e.status === 'ativo' ? '<button type="button" class="btn danger" data-rh="desligar">🚪 Desligar</button>' : '<button type="button" class="btn" data-rh="reativar">↩️ Reativar (readmissão)</button>'}</div>` : ''}
       </div>
-      ${full && e.notes ? `<p><small class="muted">Observações</small><br>${esc(e.notes)}</p>` : ''}
-      ${full ? `<p class="pt-new-actions"><button type="button" class="btn" data-rh="editar">✏️ Editar</button>
-        ${e.status === 'ativo' ? '<button type="button" class="btn" data-rh="desligar">🚪 Desligar</button>' : '<button type="button" class="btn" data-rh="reativar">↩️ Reativar (readmissão)</button>'}</p>` : ''}
-      ${full ? '<div id="rhTrocas"></div>' : ''}
+      <nav class="ds-tabs p-ficha-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" class="ds-tab" role="tab" data-rhficha="${k}">${l}</button>`).join('')}</nav>
 
-      ${full ? `<h4 class="dash-h">📄 Documentos</h4>
-      ${e.documents.length ? `<table class="table com-table"><tr><th>Tipo</th><th>Número</th><th>Emissão</th><th>Validade</th><th>Situação</th><th></th></tr>${e.documents.map((d) => `<tr>
+      <section class="ds-tabpanel" data-rhsec="dados">
+        <h4 class="ds-section-title">Vínculo e lotação</h4>
+        <div class="p-info-grid">${field('Cargo', esc(e.role_title || '—'))}${field('Setor', esc(e.department_name || '—'))}${field('Empresa empregadora', esc(e.entity_name || '—'))}${field('Unidade', esc(e.unit_name || '—'))}
+          ${field('Vínculo', esc(e.bond_label))}${field('Admissão', brDate(e.admission_date))}${field('Matrícula', esc(e.registration || '—'))}${field('Jornada', jornada)}
+          ${full && e.status !== 'ativo' ? field('Motivo do desligamento', esc(e.termination_reason || '—')) : ''}</div>
+        <h4 class="ds-section-title">Contato e acesso</h4>
+        <div class="p-info-grid">${field('WhatsApp', esc(phoneTxt(e.phone)))}${field('E-mail', esc(e.email || '—'))}${field('Usuário do sistema', esc(e.user_name || '—'))}${field('Aviso de tarefa no WhatsApp', e.notify_tasks ? 'aceita' : 'não quer')}</div>
+        ${full ? `<h4 class="ds-section-title">Dados pessoais e pagamento <small class="muted">(só quem gerencia o RH vê)</small></h4>
+        <div class="p-info-grid">${field('CPF', esc(cpfTxt(e.cpf)))}${field('PIS/NIS', esc(e.pis || '—'))}${field('Nascimento', brDate(e.birth_date))}${field('Salário', brl(e.salary_cents))}${field('Dados bancários', esc(e.bank_info || '—'))}</div>` : ''}
+        ${full && e.notes ? `<h4 class="ds-section-title">Observações</h4><p class="p-notes">${esc(e.notes)}</p>` : ''}
+        ${full ? '<div id="rhTrocas"></div>' : ''}
+      </section>
+
+      ${full ? `<section class="ds-tabpanel hidden" data-rhsec="docs">
+      ${e.documents.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Tipo</th><th>Número</th><th>Emissão</th><th>Validade</th><th>Situação</th><th></th></tr>${e.documents.map((d) => `<tr>
         <td>${esc(d.type_label)}${d.aso_kind && m.aso_kinds ? ` <small class="muted">${esc(m.aso_kinds[d.aso_kind] || '')}</small>` : ''}${d.category ? ` <small class="muted">cat. ${esc(d.category)}</small>` : ''}${d.note ? `<br><small class="muted">${esc(d.note)}</small>` : ''}</td><td>${esc(d.number || '—')}</td><td>${brDate(d.issued_at)}</td><td>${brDate(d.expires_at)}</td>
         <td>${tag(d.status, { vencido: 'Vencido', vencendo: 'Vencendo', ok: 'Em dia', sem_validade: 'Sem validade' }[d.status])}</td>
-        <td>${d.has_file ? `<a class="btn small" href="/api/rh/documentos/${d.id}/arquivo?view=1" target="_blank" rel="noopener">👁️ Ver</a>` : ''} <button type="button" class="btn small" data-rh-renovar="${d.id}">🔁 Renovar</button> <button type="button" class="btn small" data-rh-arquivar="${d.id}">🗄️ Arquivar</button></td></tr>`).join('')}</table>` : '<p class="muted">Nenhum documento.</p>'}
-      <form class="rep-filters" data-rh-form="doc">
+        <td class="ds-actions">${d.has_file ? `<a class="btn small" href="/api/rh/documentos/${d.id}/arquivo?view=1" target="_blank" rel="noopener">👁️ Ver</a>` : ''} <button type="button" class="btn small" data-rh-renovar="${d.id}">🔁 Renovar</button> <button type="button" class="btn small" data-rh-arquivar="${d.id}">🗄️ Arquivar</button></td></tr>`).join('')}</table></div>` : '<div class="ds-empty"><div class="ds-empty-icon" aria-hidden="true">📄</div><div class="ds-empty-title">Nenhum documento</div><div>Inclua CNH, ASO e os demais documentos abaixo; a validade gera o alerta automático.</div></div>'}
+      <h4 class="ds-section-title">Incluir documento</h4>
+      <form class="rep-filters p-card-form" data-rh-form="doc">
         <label>Tipo <select name="type">${opt(m.doc_types, 'cnh')}</select></label>
         ${m.aso_kinds ? `<label>Tipo do ASO <select name="aso_kind">${opt(m.aso_kinds, '', '—')}</select></label>` : ''}
         <label>Número <input name="number" maxlength="60" style="width:120px" /></label>
@@ -196,25 +224,31 @@
         <label>Validade <input type="date" name="expires_at" /></label>
         <label>Arquivo (PDF/imagem) <input type="file" name="file" accept="application/pdf,image/*" /></label>
         <label style="flex:1">Observação <input name="note" maxlength="1000" /></label>
-        <button class="btn">📎 Incluir documento</button>
+        <button class="btn primary">📎 Incluir documento</button>
       </form>
-      <p class="muted small-note">CNH e ASO exigem a validade (é ela que gera o alerta de vencendo, ${m.expiring_days} dias antes). ASO: sem validade digitada, ela sai da emissão + periodicidade do cargo (🏷️ Cargos); demissional não tem validade. Arquivos guardados cifrados. Arquivar tira das listas e dos alertas, mas nada é apagado.</p>` : ''}
+      <p class="muted small-note">CNH e ASO exigem a validade (é ela que gera o alerta de vencendo, ${m.expiring_days} dias antes). ASO: sem validade digitada, ela sai da emissão + periodicidade do cargo (🏷️ Cargos); demissional não tem validade. Arquivos guardados cifrados. Arquivar tira das listas e dos alertas, mas nada é apagado.</p>
+      </section>` : ''}
 
-      <h4 class="dash-h">🏖️ ${e.bond === 'estagio' ? 'Recesso do estágio' : 'Férias'}</h4>
+      <section class="ds-tabpanel hidden" data-rhsec="ferias">
       ${vacationSection(e, full)}
+      </section>
 
-      <h4 class="dash-h">🩺 Afastamentos, atestados, licenças, faltas e férias</h4>
-      ${activeLeaves.length || e.leaves.length ? `<table class="table com-table"><tr><th>Tipo</th><th>Período</th><th>Dias</th><th>Situação</th><th></th></tr>${e.leaves.map((l) => leaveRow(l, false)).join('')}</table>` : '<p class="muted">Nenhum registro.</p>'}
-      ${full && e.status === 'ativo' ? `<form class="rep-filters" data-rh-form="afast">
+      <section class="ds-tabpanel hidden" data-rhsec="afast">
+      ${activeLeaves.length || e.leaves.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Tipo</th><th>Período</th><th>Dias</th><th>Situação</th><th></th></tr>${e.leaves.map((l) => leaveRow(l, false)).join('')}</table></div>` : '<div class="ds-empty"><div class="ds-empty-icon" aria-hidden="true">🩺</div><div class="ds-empty-title">Nenhum registro</div><div>Atestados, licenças, faltas e férias deste colaborador aparecem aqui.</div></div>'}
+      ${full && e.status === 'ativo' ? `<h4 class="ds-section-title">Registrar afastamento, atestado, licença ou falta</h4><form class="rep-filters p-card-form" data-rh-form="afast">
         <label>Tipo <select name="kind">${opt(Object.fromEntries(Object.entries(m.leave_kinds).filter(([k]) => k !== 'ferias')), 'atestado')}</select></label>
         <label>Início <input type="date" name="start_date" required /></label>
         <label>Fim <input type="date" name="end_date" /></label>
         <label>Anexo <input type="file" name="file" accept="application/pdf,image/*" /></label>
         <label style="flex:1">Observação (sem CID/diagnóstico) <input name="note" maxlength="1000" /></label>
-        <button class="btn">➕ Registrar</button></form>` : ''}
+        <button class="btn primary">➕ Registrar</button></form>` : ''}
+      </section>
 
-      <div id="rhDpEmp"></div>
-      ${full ? `<h4 class="dash-h">🕑 Histórico</h4><ul class="small-note">${e.history.map((h) => `<li>${brDT(h.at)} · ${esc(h.user_name || '')}: ${esc(h.body)}</li>`).join('')}</ul>` : ''}`;
+      <section class="ds-tabpanel hidden" data-rhsec="dp"><div id="rhDpEmp"></div></section>
+      ${full ? `<section class="ds-tabpanel hidden" data-rhsec="hist">${e.history.length ? `<ul class="p-timeline">${e.history.map((h) => `<li><small class="muted">${brDT(h.at)} · ${esc(h.user_name || '')}</small><br>${esc(h.body)}</li>`).join('')}</ul>` : '<p class="muted">Sem histórico.</p>'}</section>` : ''}`;
+    $$('#rhCol [data-rhficha]').forEach((b) => { b.onclick = () => fichaTab(b.dataset.rhficha); });
+    const keep = rh.fichaTab && rh.fichaTab.id === e.id && $(`#rhCol [data-rhficha="${rh.fichaTab.sec}"]`) ? rh.fichaTab.sec : 'dados';
+    fichaTab(keep);
     window.rhPessoal?.employee(e, $('#rhDpEmp')); // 089: checklists e itens entregues
     if (full) trocasCargo(e.id); // 112
   }
