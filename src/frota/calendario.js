@@ -17,6 +17,7 @@ import { can, requirePerm, PermissionError } from '../core/permissions.js';
 import { scopeOf, assertUnitInScope } from '../core/escopo.js';
 import { STATUS, USE_KINDS, SERVICE_KINDS, today } from './store.js';
 import { fleetMatches, getRules } from '../precificacao.js';
+import { audit } from '../core/tenancy.js'; // 146: remarcar manutenção agendada
 
 const fail = (code, msg, status = 400) => Object.assign(new Error(msg), { code, status });
 const addDays = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
@@ -25,6 +26,7 @@ const dayStart = (iso) => Date.parse(`${iso}T00:00:00-04:00`) / 1000; // Cuiabá
 const max = (a, b) => (a > b ? a : b);
 const min = (a, b) => (a < b ? a : b);
 const OPEN_OS = ['em_execucao'];
+const brDate = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 const OCCUPYING = "(r.status = 'confirmada' OR (r.status IN ('aprovada','aguardando_pagamento') AND (r.approval_expires_at IS NULL OR r.approval_expires_at >= ?)))";
 export const CAL_KINDS = { uso: 'Locação / uso', reserva: 'Reserva de carro', manutencao: 'Manutenção', parado: 'Parado (situação atual)' };
 
@@ -76,12 +78,22 @@ export function fleetCalendar(cid, actor, q = {}) {
   for (const s of db.prepare(`SELECT id, vehicle_id, kind, date, description, supplier_name FROM fleet_services WHERE vehicle_id IN (SELECT value FROM json_each(?)) AND status = 'agendada' AND date <= ? ORDER BY date, id`).all(ids, last)) {
     const late = s.date < t0;
     const d = late ? t0 : s.date;
-    push(s.vehicle_id, { kind: 'manutencao', start: d, end: d, late, label: `Manutenção agendada: ${SERVICE_KINDS[s.kind] || s.kind}${late ? ` (era ${s.date.split('-').reverse().join('/')})` : ''}`, detail: { service_id: s.id, date: s.date, description: s.description, supplier_name: s.supplier_name } });
+    push(s.vehicle_id, { kind: 'manutencao', start: d, end: d, late, label: `Manutenção agendada: ${SERVICE_KINDS[s.kind] || s.kind}${late ? ` (era ${s.date.split('-').reverse().join('/')})` : ''}`, movable: true, detail: { service_id: s.id, date: s.date, kind: s.kind, description: s.description, supplier_name: s.supplier_name } });
   }
-  // OS em execução: carro na oficina desde o início até hoje (sem previsão de fim no sistema)
+  // OS em execução: carro na oficina desde o início até a PREVISÃO DE TÉRMINO da OS (146; campo "Previsão de retorno",
+  // fleet_work_orders.expected_return). Sem previsão, ocupa até hoje (comportamento da 141) e mostra "sem previsão";
+  // previsão vencida (carro ainda na oficina) também vai até hoje, marcada como atrasada.
   if (has('fleet_work_orders')) {
-    for (const w of db.prepare(`SELECT id, vehicle_id, number, status, opened_date, started_date, supplier_name FROM fleet_work_orders WHERE vehicle_id IN (SELECT value FROM json_each(?)) AND status IN (${OPEN_OS.map(() => '?').join(',')}) ORDER BY id`).all(ids, ...OPEN_OS)) {
-      push(w.vehicle_id, { kind: 'manutencao', start: w.started_date || w.opened_date, end: t0, label: `OS ${String(w.number ?? w.id).padStart(5, '0')} em execução${w.supplier_name ? ` · ${w.supplier_name}` : ''}`, detail: { work_order_id: w.id } });
+    for (const w of db.prepare(`SELECT id, vehicle_id, number, status, opened_date, started_date, expected_return, supplier_name FROM fleet_work_orders WHERE vehicle_id IN (SELECT value FROM json_each(?)) AND status IN (${OPEN_OS.map(() => '?').join(',')}) ORDER BY id`).all(ids, ...OPEN_OS)) {
+      const start = w.started_date || w.opened_date;
+      const prev = w.expected_return || null;
+      const late = !!prev && prev < t0;
+      let end = prev && !late ? prev : t0;
+      if (end < start) end = start;
+      const code = String(w.number ?? w.id).padStart(5, '0');
+      const quando = !prev ? ' · sem previsão' : late ? ` · previsão era ${brDate(prev)}` : ` · previsão ${brDate(prev)}`;
+      push(w.vehicle_id, { kind: 'manutencao', start, end, late, no_forecast: !prev, label: `OS ${code} em execução${quando}${w.supplier_name ? ` · ${w.supplier_name}` : ''}`,
+        detail: { work_order_id: w.id, code: `OS-${code}`, expected_return: prev, started_date: w.started_date, supplier_name: w.supplier_name } });
     }
   }
   // carro parado hoje (manutenção/sinistro) sem nada lançado que explique
@@ -154,6 +166,45 @@ export function fleetCalendar(cid, actor, q = {}) {
     units: [...units].filter(([id]) => !scope || scope.includes(id)).map(([id, name]) => ({ id, name })).sort((x, y) => x.name.localeCompare(y.name, 'pt-BR')),
     category_options: [...new Set(db.prepare("SELECT DISTINCT TRIM(category) FROM fleet_vehicles WHERE company_id = ? AND status NOT IN ('vendido','inativo') AND category IS NOT NULL AND TRIM(category) <> ''").pluck().all(cid))].sort((x, y) => x.localeCompare(y, 'pt-BR')),
     can_resv: canResv, rent_linked: rent.linked,
-    note: 'Locações sem devolução prevista ocupam até o fim do período; atrasadas, até hoje. OS em execução ocupam até hoje (o sistema não tem previsão de término). Pedidos de reserva contam na categoria enquanto o carro não sai.',
+    can_move: can(actor, 'frota.editar'), // 146: remarcar manutenção agendada (arrastar ou "Remarcar…")
+    can_os_edit: can(actor, 'manutencao.editar'), // 146: previsão de término da OS
+    note: 'Locações sem devolução prevista ocupam até o fim do período; atrasadas, até hoje. OS em execução ocupam até a previsão de término (sem previsão ou com a previsão vencida, até hoje). Pedidos de reserva contam na categoria enquanto o carro não sai.',
   };
+}
+
+// ---------------------------------------------------------------------------
+// 146: remarcar uma MANUTENÇÃO AGENDADA pelo calendário (arrastar a barra ou botão "Remarcar…").
+// Só manutenção agendada (fleet_services status 'agendada'); locações e reservas com cliente não se movem por aqui.
+// Permissão: a mesma de editar manutenção na ficha (frota.editar, só pessoas); escopo de unidade pela rota (/servicos/:id).
+// Confere no servidor: a data de origem ainda é a mesma (ninguém mexeu antes), a nova data não é passada e, no carro,
+// o que já ocupa o novo dia (locação, reserva, OS em execução até a previsão, outra manutenção). Com conflito, só
+// remarca se a pessoa confirmar de novo (forcar: true) — fica na auditoria com a lista do conflito.
+// ---------------------------------------------------------------------------
+export const MAX_REMARCAR_DIAS = 730;
+export function rescheduleService(cid, actor, serviceId, b = {}) {
+  if (actor?.type !== 'user' || !actor.user?.id) throw new PermissionError('Só pessoas da equipe remarcam manutenção. O Lion não mexe na agenda da frota.');
+  requirePerm(actor, 'frota.editar', 'Sem permissão: editar as manutenções da frota');
+  const s = db.prepare('SELECT s.*, v.plate, v.unit_id FROM fleet_services s JOIN fleet_vehicles v ON v.id = s.vehicle_id WHERE s.id = ? AND s.company_id = ?').get(Number(serviceId), cid);
+  if (!s) throw fail('NAO_ENCONTRADO', 'Manutenção não encontrada', 404);
+  const scope = scopeOf(actor, cid);
+  if (scope && !scope.includes(s.unit_id)) throw fail('NAO_ENCONTRADO', 'Manutenção não encontrada', 404);
+  if (s.status !== 'agendada') throw fail('SITUACAO_INVALIDA', 'Só manutenção agendada pode ser remarcada', 409);
+  const para = isoDate(b.date);
+  if (!para) throw fail('DATA_INVALIDA', 'Informe a nova data');
+  const t0 = today();
+  if (para < t0) throw fail('DATA_PASSADA', 'A nova data não pode ser no passado');
+  if (para > addDays(t0, MAX_REMARCAR_DIAS)) throw fail('DATA_INVALIDA', 'Nova data longe demais (até 2 anos)');
+  if (b.from != null && b.from !== '' && isoDate(b.from) !== s.date) throw fail('MUDOU', `Esta manutenção já foi remarcada para ${brDate(s.date)} por outra pessoa. Atualize o calendário.`, 409);
+  if (para === s.date) return { ok: true, unchanged: true, service_id: s.id, date: s.date };
+  // conflito: o que ocupa o carro no novo dia (mesma regra do calendário), sem contar esta manutenção nem "parado agora"
+  const cal = fleetCalendar(cid, actor, { from: para, days: 1, q: s.plate });
+  const v = cal.vehicles.find((x) => x.id === s.vehicle_id);
+  const conflitos = (v?.events || []).filter((e) => e.kind !== 'parado' && e.detail?.service_id !== s.id).map((e) => e.label);
+  const forcar = b.forcar === true || b.forcar === 1 || b.forcar === '1' || b.forcar === 'true';
+  if (conflitos.length && !forcar) {
+    throw Object.assign(fail('CONFLITO', `Conflito em ${brDate(para)} no ${s.plate}: ${conflitos.join(' · ')}`, 409), { conflitos });
+  }
+  db.prepare('UPDATE fleet_services SET date = ?, updated_at = ? WHERE id = ?').run(para, Math.floor(Date.now() / 1000), s.id);
+  audit(cid, actor, 'frota.manutencao_remarcada', 'fleet_vehicle', s.vehicle_id, { service: s.id, plate: s.plate, de: s.date, para, ...(conflitos.length ? { forcado: true, conflitos } : {}) });
+  return { ok: true, service_id: s.id, vehicle_id: s.vehicle_id, de: s.date, date: para, conflitos };
 }

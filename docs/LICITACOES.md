@@ -74,3 +74,14 @@ Com `horas_uteis_licitacoes_sugestao` ligada, `GET /api/licitacoes/licitacoes/:i
   (`GET /api/licitacoes/por-cliente/:id`, exige `licitacoes.ver`; quem não vê Licitações não recebe o bloco).
 - Lista de licitações: selo de situação (`dsBadge`) e faixa de indicadores (na lista, sessões em 7 dias, prazo vencendo,
   ganhas, somas do estimado e do nosso valor). Testes: `test/143-comercial-r2.test.js`.
+
+## Gerar reserva a partir do contrato (146)
+
+No contrato público **vigente**, o bloco **🚗 Pedido de reserva a partir do contrato** (só para quem tem `licitacoes.editar`, que é HUMAN_ONLY, e `reservas.criar`) cria um **pedido de reserva "Aguardando análise"** no 🛒 Comercial — nunca uma locação nem um contrato definitivo: aprovação, cobrança e saída do carro seguem o fluxo normal do Comercial (aprovação humana).
+
+- **Cliente** = o órgão ligado ao cliente PJ do CRM (frente 143): nome, CNPJ, telefone e e-mail do cadastro, e `reservation_requests.customer_id`. Sem cliente ligado (ou anonimizado), a tela pede para ligar antes (botão 🔗 abre a edição do contrato) e o servidor responde 409 `SEM_CLIENTE`.
+- **Referência ao contrato**: coluna nova `reservation_requests.gov_contract_id` (migração **146_reserva_contrato_publico**, só acrescenta) e a observação "Gerado do contrato público …". O bloco lista os pedidos já gerados (código, situação e período; clicar abre o pedido no Comercial).
+- **A pessoa informa**: categoria e modelo (da Tabela de preços), pacote de quilometragem, data e hora de retirada e de devolução (dentro da vigência do contrato, horário de Cuiabá), unidade (obrigatória para funcionário restrito, só as suas) e observações. A cotação sai pela Tabela de preços; o preço contratado com o órgão é conferido pelo Comercial na análise (nenhum valor é inventado).
+- **Quem pode**: só pessoas; o Lion não usa (não há ferramenta nem rota para ele). Outra empresa: 404. Restrito vê só os pedidos das suas unidades.
+- **Auditoria**: `contrato_publico.reserva_gerada` (contrato, pedido, cliente, modelo, período, unidade), além do `reserva.criado` do pedido.
+- **API**: `GET /api/licitacoes/contratos/:id/reserva` (cliente ligado, modelos, pacotes, unidades, pedidos gerados, motivo do bloqueio) e `POST /api/licitacoes/contratos/:id/reserva`. Código: `src/licitacoes/reserva.js`; tela em `public/licitacoes-tender.js` (`window.lcReserva`).
