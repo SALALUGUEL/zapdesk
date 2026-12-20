@@ -389,6 +389,7 @@
 
   async function openPurchase(id) { try { pane('cePed'); renderPurchase(await api(`/api/compras/pedidos/${id}`)); } catch (err) { fail(err); } }
   function renderPurchase(p) {
+    const FC = window.fc.campo; const FC_S = window.fc.secao; // 147
     ce.cur = p;
     const m = ce.meta;
     const editable = p.can_edit && ['aberta', 'aguardando_aprovacao'].includes(p.status);
@@ -442,21 +443,27 @@
         ${p.status === 'aguardando_aprovacao' && !p.can_approve ? '<span class="muted">Aguardando quem tem a permissão "Aprova compras".</span>' : ''}
         ${p.open && (p.can_buy || (p.can_edit && p.status === 'aberta')) ? `<button type="button" class="btn" data-ce="cancelar">${p.status === 'parcial' ? '⏹️ Encerrar com saldo' : '🚫 Cancelar'}</button>` : ''}
       </div>
-      ${p.can_buy && p.status === 'aprovada' ? `<form class="pt-new rep-filters" data-ce-form="emitir"><strong>📄 Emitir pedido de compra</strong>
-        <label>Data <input type="date" name="po_date" value="${m.today}" /></label><label>Entrega prevista <input type="date" name="expected_date" /></label>
-        <button class="btn primary">Emitir pedido</button></form>` : ''}
-      ${receiving ? `<form class="pt-new" data-ce-form="receber"><strong>📦 Receber mercadoria</strong>
-        <div class="table-wrap"><table class="table com-table"><tr><th>Item</th><th>Falta</th><th>Recebido agora</th>${p.items.some((i) => i.pending > 0 && (i.track_lot || i.track_expiry || i.track_serial)) ? '<th>Lote / validade / nº de série</th>' : ''}</tr>
-        ${p.items.filter((i) => i.pending > 0).map((i) => `<tr><td>${esc(i.description)}</td><td>${qt(i.pending)} ${esc(i.unit)}</td><td><input name="rq_${i.id}" inputmode="decimal" style="width:80px" value="${qt(i.pending)}" /></td>${p.items.some((x) => x.pending > 0 && (x.track_lot || x.track_expiry || x.track_serial)) ? `<td>${recvTrack(i)}</td>` : ''}</tr>`).join('')}</table></div>
-        ${p.items.some((i) => i.pending > 0 && (i.track_lot || i.track_expiry || i.track_serial)) ? '<p class="muted small-note">Lote, validade e nº de série são opcionais no recebimento: o que entrar sem eles fica no saldo "sem lote"/"sem série" do local, para acertar depois. Séries: uma por unidade recebida.</p>' : ''}
-        <div class="rep-filters"><label>Local de estoque <select name="location_id">${locOpts(p.location_id, '—')}</select></label>
-          <label>Data <input type="date" name="date" value="${m.today}" /></label><label>Nº da nota <input name="invoice_number" maxlength="60" /></label>
-          <label>Ler o XML da NF-e (opcional) <input type="file" name="xml" accept=".xml,text/xml,application/xml" data-ce-xml /></label></div>
-        <div data-ce-xmlinfo class="small-note"></div>
-        ${p.can_fin ? `<div class="rep-filters"><label class="check"><input type="checkbox" name="conta_pagar" value="1" /> Lançar conta a pagar no 💰 Financeiro (fica em aberto)</label><label>Vencimento <input type="date" name="due_date" /></label></div>`
-          : '<p class="muted small-note">A conta a pagar só pode ser lançada por quem tem acesso ao financeiro.</p>'}
-        <label>Observação <input name="notes" maxlength="1000" /></label>
-        <p><button class="btn primary">Registrar recebimento</button></p></form>` : ''}
+      ${p.can_buy && p.status === 'aprovada' ? `<form class="pt-new fc-form" data-ce-form="emitir" novalidate><!-- 147: padrão .ds-form/.ds-field -->
+        <div class="ds-form">${FC_S('📄 Emitir pedido de compra', 'O pedido ganha número e pode ser impresso para enviar ao fornecedor.')}
+        ${FC('Data do pedido', `<input type="date" name="po_date" required value="${m.today}" />`, { obrigatorio: true, chave: 'data do pedido' })}
+        ${FC('Entrega prevista', '<input type="date" name="expected_date" />', { chave: 'previsao de entrega|entrega' })}
+        <div class="ds-form-actions"><span data-ce-msg></span><button type="reset" class="btn">Cancelar</button><button class="btn primary">Emitir pedido</button></div></div></form>` : ''}
+      ${receiving ? `<form class="pt-new fc-form" data-ce-form="receber" novalidate><!-- 147: padrão .ds-form/.ds-field -->
+        <div class="ds-form">${FC_S('📦 Receber mercadoria', 'Informe quanto chegou de cada item; o que faltar continua pendente no pedido.')}
+        <div class="table-wrap ds-table-wrap ds-full"><table class="table com-table ds-table"><tr><th>Item</th><th>Falta</th><th>Recebido agora</th>${p.items.some((i) => i.pending > 0 && (i.track_lot || i.track_expiry || i.track_serial)) ? '<th>Lote / validade / nº de série</th>' : ''}</tr>
+        ${p.items.filter((i) => i.pending > 0).map((i) => `<tr><td>${esc(i.description)}</td><td>${qt(i.pending)} ${esc(i.unit)}</td><td><input name="rq_${i.id}" inputmode="decimal" style="width:80px" value="${qt(i.pending)}" aria-label="Recebido agora de ${esc(i.description)}" /></td>${p.items.some((x) => x.pending > 0 && (x.track_lot || x.track_expiry || x.track_serial)) ? `<td>${recvTrack(i)}</td>` : ''}</tr>`).join('')}</table></div>
+        ${p.items.some((i) => i.pending > 0 && (i.track_lot || i.track_expiry || i.track_serial)) ? '<p class="muted small-note ds-full">Lote, validade e nº de série são opcionais no recebimento: o que entrar sem eles fica no saldo "sem lote"/"sem série" do local, para acertar depois. Séries: uma por unidade recebida.</p>' : ''}
+        ${FC_S('Entrada no estoque e nota')}
+        ${FC('Local de estoque', `<select name="location_id">${locOpts(p.location_id, '—')}</select>`, { chave: 'local de estoque|local' })}
+        ${FC('Data', `<input type="date" name="date" required value="${m.today}" />`, { obrigatorio: true, chave: 'data do recebimento' })}
+        ${FC('Nº da nota', '<input name="invoice_number" maxlength="60" />', { chave: 'nota' })}
+        ${FC('Ler o XML da NF-e (opcional)', '<input type="file" name="xml" accept=".xml,text/xml,application/xml" data-ce-xml />', { dica: 'Preenche o nº e a data da nota.', chave: 'xml' })}
+        <div data-ce-xmlinfo class="small-note ds-full"></div>
+        ${p.can_fin ? `${FC_S('Financeiro')}<label class="fc-check"><input type="checkbox" name="conta_pagar" value="1" /> Lançar conta a pagar no 💰 Financeiro (fica em aberto)</label>
+          ${FC('Vencimento', '<input type="date" name="due_date" />', { chave: 'vencimento' })}`
+          : '<p class="muted small-note ds-full">A conta a pagar só pode ser lançada por quem tem acesso ao financeiro.</p>'}
+        ${FC('Observação', '<input name="notes" maxlength="1000" />', { cheio: true })}
+        <div class="ds-form-actions"><span data-ce-msg></span><button type="reset" class="btn">Cancelar</button><button class="btn primary">Registrar recebimento</button></div></div></form>` : ''}
 
       ${p.receipts.length ? `<h4 class="dash-h">Recebimentos</h4><ul class="fr-links">${p.receipts.map((r) => `<li>${brDate(r.date)} · ${brl(r.total_cents)}${r.invoice_number ? ` · NF ${esc(r.invoice_number)}` : ''}${r.location_name ? ` · ${esc(r.location_name)}` : ''} · ${esc(r.user_name || '')}
         <br><small class="muted">${r.lines.map((l) => `${qt(l.qty_milli / 1000)} × ${esc(l.description)}${l.lot ? ` (🏷️ lote ${esc(l.lot)}${l.expiry ? `, val. ${brDate(l.expiry)}` : ''})` : ''}`).join(' · ')}</small>
@@ -477,6 +484,7 @@
       <h4 class="dash-h">Histórico</h4>
       <ul class="fr-links">${p.history.map((h) => `<li><small class="muted">${brDT(h.at)} · ${esc(h.user_name || 'sistema')}</small><br>${esc(h.body)}</li>`).join('')}</ul>`;
     $$('[data-ce-form="cotacao"], [data-ce-form="fornecedor"]', el('cePed')).forEach(bindSupplier);
+    $$('form[data-ce-form="emitir"], form[data-ce-form="receber"]', el('cePed')).forEach((f) => window.fc.ligar(f, $('[data-ce-msg]', f))); // 147
     window.supplyUi?.divBox(p);
     window.ligCompraBox?.(p, el('cePed')); // 107: OS de origem e pneus recebidos → aba Pneus (public/ligacoes.js)
   }
@@ -486,7 +494,8 @@
   }
 
   // ======================================================== ações
-  const actP = async (fn, msg) => { try { const p = await fn(); if (p?.alcada && !p.alcada.concluida) { toast(`✍️ ${p.alcada.mensagem}`); window.refreshAlcadasBadge?.(); } else if (msg) toast(msg); renderPurchase(p); refreshBadge(); } catch (err) { fail(err); } };
+  // 147: relancar = true devolve o erro a quem chamou (formulário .ds-form mostra embaixo do campo)
+  const actP = async (fn, msg, relancar = false) => { try { const p = await fn(); if (p?.alcada && !p.alcada.concluida) { toast(`✍️ ${p.alcada.mensagem}`); window.refreshAlcadasBadge?.(); } else if (msg) toast(msg); renderPurchase(p); refreshBadge(); } catch (err) { if (relancar) throw err; fail(err); } };
   const actI = async (fn, msg) => { try { await fn(); if (msg) toast(msg); await loadMeta(); openItem(ce.item.id); refreshBadge(); } catch (err) { fail(err); } };
 
   $('#ceDlg').addEventListener('click', async (e) => {
@@ -583,14 +592,17 @@
       const sup = f.supplier_id.value ? { supplier_id: f.supplier_id.value } : { supplier_id: '', supplier_name: f.supplier_name.value, supplier_doc: f.supplier_doc.value };
       return actP(() => api(`/api/compras/pedidos/${p.id}`, { method: 'PUT', body: sup }), 'Fornecedor salvo');
     }
-    if (k === 'emitir') return actP(() => api(`/api/compras/pedidos/${p.id}/emitir`, { method: 'POST', body }), 'Pedido de compra emitido');
+    // 147: emitir/receber no padrão .ds-form — confere antes e liga o erro do servidor ao campo
+    const actPF = async (fn, msg) => { try { await actP(async () => fn(), msg, true); } catch (err) { window.fc.erroServidor(f, err, $('[data-ce-msg]', f)); } };
+    if ((k === 'emitir' || k === 'receber') && !window.fc.validar(f)) return;
+    if (k === 'emitir') return actPF(() => api(`/api/compras/pedidos/${p.id}/emitir`, { method: 'POST', body }), 'Pedido de compra emitido');
     if (k === 'receber') {
       // 115: lote/validade/séries do item rastreado (opcionais; a API valida a quantidade de séries)
       const trk = (it) => Object.fromEntries([['lot', `rl_${it.id}`], ['expiry', `re_${it.id}`], ['serials', `rs_${it.id}`]].filter(([, n]) => f[n] && f[n].value.trim()).map(([k, n]) => [k, f[n].value.trim()]));
       const lines = p.items.filter((it) => it.pending > 0).map((it) => ({ purchase_item_id: it.id, qty: f[`rq_${it.id}`].value, ...trk(it) }));
       const payload = { lines, location_id: f.location_id.value, date: f.date.value, invoice_number: f.invoice_number.value, notes: f.notes.value, conta_pagar: f.conta_pagar?.checked ? '1' : '0', due_date: f.due_date?.value || '' };
       if (!await dsSure(`Registrar o recebimento?${payload.conta_pagar === '1' ? ' Será lançada uma conta a pagar EM ABERTO no Financeiro.' : ''}`)) return;
-      return actP(() => api(`/api/compras/pedidos/${p.id}/receber`, { method: 'POST', body: payload }), 'Recebimento registrado');
+      return actPF(() => api(`/api/compras/pedidos/${p.id}/receber`, { method: 'POST', body: payload }), 'Recebimento registrado');
     }
     if (k === 'avaliar' && f.dataset.kind === 'compra') return actP(() => api(`/api/compras/pedidos/${p.id}/avaliacao`, { method: 'POST', body }), 'Fornecedor avaliado');
     if (k === 'anexo') return actP(() => api(`/api/compras/pedidos/${p.id}/anexos`, { method: 'POST', body: new FormData(f) }), 'Anexo enviado');

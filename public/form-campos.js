@@ -69,6 +69,8 @@
     ligar(form, msgEl) {
       const limpa = (e) => { const f = e.target.closest('.ds-field'); if (f?.classList.contains('invalid')) desmarcar(f); if (msgEl) msgEl.textContent = ''; };
       form.addEventListener('input', limpa); form.addEventListener('change', limpa);
+      // 147: "Cancelar" (type=reset) dos formulários embutidos também limpa os erros
+      form.addEventListener('reset', () => { form.querySelectorAll('.ds-field.invalid').forEach(desmarcar); if (msgEl) msgEl.textContent = ''; });
       return form;
     },
   };

@@ -20,6 +20,7 @@
 // Documentação: docs/JURIDICO.md
 // ---------------------------------------------------------------------------
 import express from 'express';
+import { botaoImprimir } from './core/csp.js'; // 147: botão Imprimir sem handler inline (CSP rígida)
 import multer from 'multer';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -628,7 +629,7 @@ export function noticePage(cid, actor, id) {
   const draft = x.status === 'rascunho';
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>${esc(noticeCode(x.number))} · ${esc(x.template_name || 'Notificação')}</title><style>${PAGE_CSS}</style></head><body>
-<div class="jd-bar"><button onclick="print()">🖨️ Imprimir / salvar PDF</button><span>${esc(noticeCode(x.number))} · ${esc(NOTICE_STATUS[x.status])}</span>${draft ? '<span class="jd-warn">RASCUNHO — não aprovada: não envie</span>' : ''}${x.status === 'cancelada' ? '<span class="jd-warn">CANCELADA</span>' : ''}</div>
+<div class="jd-bar">${botaoImprimir()}<span>${esc(noticeCode(x.number))} · ${esc(NOTICE_STATUS[x.status])}</span>${draft ? '<span class="jd-warn">RASCUNHO — não aprovada: não envie</span>' : ''}${x.status === 'cancelada' ? '<span class="jd-warn">CANCELADA</span>' : ''}</div>
 ${draft ? '<div class="jd-draft">RASCUNHO</div>' : ''}<main class="jd-page">${x.html}
 <p class="jd-foot">${esc(noticeCode(x.number))} · gerada em ${new Date(x.created_at * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba' })} · SHA-256: ${esc(x.sha256)}${intact ? '' : ' · ATENÇÃO: o texto não confere com o código'}</p>
 </main></body></html>`;
@@ -717,7 +718,7 @@ export function boardReport(cid, actor, { de = '', ate = '' } = {}) {
   const ent = db.prepare('SELECT razao, fantasia FROM legal_entities WHERE company_id = ? AND is_default = 1').get(cid) || {};
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>Relatório jurídico para a diretoria · ${brDate(from)} a ${brDate(to)}</title><style>${PAGE_CSS}</style></head><body>
-<div class="jd-bar"><button onclick="print()">🖨️ Imprimir / salvar PDF</button><span>Relatório jurídico · ${brDate(from)} a ${brDate(to)}</span><span>Confidencial — uso interno da diretoria</span></div>
+<div class="jd-bar">${botaoImprimir()}<span>Relatório jurídico · ${brDate(from)} a ${brDate(to)}</span><span>Confidencial — uso interno da diretoria</span></div>
 <main class="jd-page">
 <h1>Relatório jurídico para a diretoria</h1>
 <p class="jd-muted">${esc(ent.fantasia || ent.razao || '')} · período ${brDate(from)} a ${brDate(to)} · posição em ${brDate(day)}. Classificações de risco feitas pelas pessoas responsáveis; o sistema não decide nada.</p>

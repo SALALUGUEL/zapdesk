@@ -1,4 +1,5 @@
 import express from 'express';
+import { botaoImprimir } from './core/csp.js'; // 147: botão Imprimir sem handler inline (CSP rígida)
 import multer from 'multer';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -1059,24 +1060,24 @@ export function invoicePrintPage(cid, actor, id) {
   const d = decorate(x);
   audit(cid, who(u), 'faturamento.fatura_impressa', 'invoice', x.id, { numero: x.number });
   const warn = x.status === 'cancelada' ? `CANCELADA — ${esc(x.cancel_reason || '')}` : x.status === 'paga' ? `PAGA em ${esc(brDate(x.paid_at))}` : d.overdue ? 'VENCIDA' : 'A RECEBER';
-  return page('fatura', x, { banner: `<div class="ft-bar"><button onclick="print()">🖨️ Imprimir / salvar PDF</button><span>Fatura nº ${esc(x.number)}</span><span class="${x.status === 'cancelada' ? 'ft-warn' : ''}">${warn}</span></div>` });
+  return page('fatura', x, { banner: `<div class="ft-bar">${botaoImprimir()}<span>Fatura nº ${esc(x.number)}</span><span class="${x.status === 'cancelada' ? 'ft-warn' : ''}">${warn}</span></div>` });
 }
 export function receiptPrintPage(cid, actor, id) {
   const u = viewer(actor);
   const r = receiptRow(cid, id, scopeOf(actor, cid));
   audit(cid, who(u), 'faturamento.recibo_impresso', 'receipt', r.id, { numero: r.number });
   const warn = r.status === 'cancelado' ? `<span class="ft-warn">CANCELADO — ${esc(r.cancel_reason || '')}</span>` : '';
-  return page('recibo', r, { banner: `<div class="ft-bar"><button onclick="print()">🖨️ Imprimir / salvar PDF</button><span>Recibo nº ${esc(r.number)}</span>${warn}</div>` });
+  return page('recibo', r, { banner: `<div class="ft-bar">${botaoImprimir()}<span>Recibo nº ${esc(r.number)}</span>${warn}</div>` });
 }
 
 /** Página da fatura/recibo para o cliente na Minha conta (M19). Quem chama já conferiu que o documento é do cliente e está visível. */
 export function publicPrintPage(cid, kind, id) {
   if (kind === 'fatura') {
     const x = invoiceRow(cid, id);
-    return page('fatura', x, { banner: `<div class="ft-bar"><button onclick="print()">🖨️ Imprimir / salvar PDF</button><span>Fatura nº ${esc(x.number)}</span></div>` });
+    return page('fatura', x, { banner: `<div class="ft-bar">${botaoImprimir()}<span>Fatura nº ${esc(x.number)}</span></div>` });
   }
   const r = receiptRow(cid, id);
-  return page('recibo', r, { banner: `<div class="ft-bar"><button onclick="print()">🖨️ Imprimir / salvar PDF</button><span>Recibo nº ${esc(r.number)}</span></div>` });
+  return page('recibo', r, { banner: `<div class="ft-bar">${botaoImprimir()}<span>Recibo nº ${esc(r.number)}</span></div>` });
 }
 
 // ---------- histórico da fatura ----------
@@ -1204,7 +1205,7 @@ export function linkPage(token) {
   const st = x.status === 'paga' ? `PAGA em ${esc(brDate(x.paid_at))}` : decorate(x).overdue ? 'VENCIDA' : 'A RECEBER';
   let pay = '';
   if (x.status === 'emitida') { try { pay = paymentBlock(l.company_id, x.id) || ''; } catch { pay = ''; } }
-  return page('fatura', x, { banner: `<div class="ft-bar"><button onclick="print()">🖨️ Imprimir / salvar PDF</button><span>Fatura nº ${esc(x.number)}</span><span>${st}</span></div>${pay}` });
+  return page('fatura', x, { banner: `<div class="ft-bar">${botaoImprimir()}<span>Fatura nº ${esc(x.number)}</span><span>${st}</span></div>${pay}` });
 }
 /** 077: o módulo de pagamentos (src/pagamentos) informa o bloco "Pague com Pix/boleto" da página pública da fatura. */
 let paymentBlock = () => '';
@@ -1317,7 +1318,7 @@ export function faturamentoRouter({ auth, sender = null }) {
   // Link enviado ao cliente: público (sem login), protegido pelo token aleatório com validade.
   r.get('/publica/:token', (req, res) => {
     res.set({ 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:" });
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; script-src-attr 'none'; img-src 'self' data:" });
     try { res.type('html').send(linkPage(req.params.token)); } catch (err) { res.status(err.status || 404).type('html').send(err.page || 'Link inválido'); }
   });
   r.post('/faturas/:id/recibos', auth, wrap((req) => issueReceipt(cid(req), actor(req), { ...(req.body || {}), invoice_id: req.params.id })));

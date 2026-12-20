@@ -215,7 +215,7 @@ export function mountPortal(app) {
   //  POST /portal/api/me/motorista/checklist (101: km, fuel, items JSON, notes, positions JSON + photos[])
   //  GET  /portal/api/me/proprietario?periodo=90|180|365|ano|mes
   const html = (fn) => async (req, res) => {
-    try { const page = await fn(req); res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:" }); res.send(page); } catch (err) { sendError(res, err); }
+    try { const page = await fn(req); res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; script-src-attr 'none'; img-src data:" }); res.send(page); } catch (err) { sendError(res, err); }
   };
   const cnhFile = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 5 } });
   const withCnh = (req, res, next) => cnhFile.single('file')(req, res, (err) => (err ? sendError(res, err.code === 'LIMIT_FILE_SIZE' ? Object.assign(new Error('O arquivo passa de 10 MB'), { status: 400, code: err.code }) : err) : next()));

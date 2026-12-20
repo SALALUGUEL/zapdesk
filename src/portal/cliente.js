@@ -14,6 +14,7 @@
 // dados de quem emitiu não saem. Documentação: docs/PORTAIS.md
 // ---------------------------------------------------------------------------
 import { db } from '../db.js';
+import { botaoImprimir } from '../core/csp.js'; // 147: botão Imprimir sem handler inline (CSP rígida)
 import { CONTRACT_STATUS, contractPage, escHtml } from '../contracts/store.js';
 import * as store from './store.js';
 import { customerOfAccount } from './portais.js';
@@ -71,7 +72,7 @@ export function myRentals(a) {
 export function myContractPage(a, id) {
   const k = ownContract(ctx(a), id);
   if (k.status === 'cancelado') throw fail('NAO_ENCONTRADO', 'Contrato cancelado: não há 2ª via. Fale com a SAL.', 404);
-  const banner = `<div class="ct-bar"><button onclick="print()">🖨️ Imprimir / salvar PDF</button><span>2ª via · ${escHtml(STATUS_CLIENTE[k.status] || k.status)}</span></div>`;
+  const banner = `<div class="ct-bar">${botaoImprimir()}<span>2ª via · ${escHtml(STATUS_CLIENTE[k.status] || k.status)}</span></div>`;
   return contractPage(k, { title: `Contrato ${k.number} — 2ª via`, banner });
 }
 

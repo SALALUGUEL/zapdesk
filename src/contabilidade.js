@@ -32,6 +32,7 @@
 // Documentação: docs/CONTABILIDADE.md
 // ---------------------------------------------------------------------------
 import express from 'express';
+import { botaoImprimir } from './core/csp.js'; // 147: botão Imprimir sem handler inline (CSP rígida)
 import { db } from './db.js';
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
@@ -1254,7 +1255,7 @@ export function reportFile(cid, actor, kind, fmt, b = {}) {
 table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #ddd;padding:4px 6px;text-align:left;white-space:pre}th{background:#f3f3f3}
 td.n,th.n{text-align:right}tr.tot td{font-weight:bold;border-top:2px solid #333}.warn{color:#a00;font-weight:bold}
 @media print{button{display:none}body{margin:8mm}}</style></head><body>
-<button onclick="print()">🖨️ Imprimir / salvar em PDF</button>
+${botaoImprimir('🖨️ Imprimir / salvar em PDF')}
 <h1>${esc(title)}</h1>
 <p>${esc(r.entity ? r.entity.name : 'Todas as empresas do grupo (consolidado simples)')}${r.unit ? ` · unidade ${esc(r.unit.name)}` : ''} · período ${brDate(r.from)} a ${brDate(r.to)} · contabilidade GERENCIAL (não substitui a escrituração do contador)</p>
 ${kind === 'balancete' && !r.totals.ok ? '<p class="warn">Atenção: débitos e créditos não fecham.</p>' : ''}
@@ -2155,7 +2156,7 @@ export function contabilRouter({ auth }) {
       const f = fn(req);
       res.set({ 'Content-Type': f.mime, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
         'Content-Disposition': `${f.mime.startsWith('text/html') ? 'inline' : 'attachment'}; filename="${encodeURIComponent(f.name)}"`,
-        ...(f.mime.startsWith('text/html') ? { 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" } : {}) });
+        ...(f.mime.startsWith('text/html') ? { 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; script-src-attr 'none'" } : {}) });
       res.send(f.body);
     } catch (err) { res.status(err.status || 400).type('text').send(err.message); }
   };

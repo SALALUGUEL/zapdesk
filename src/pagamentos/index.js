@@ -20,6 +20,7 @@
 // Fatura, recibo e NF continuam documentos separados; a numeração não muda.
 // ---------------------------------------------------------------------------
 import express from 'express';
+import { SCRIPT_IMPRIMIR } from '../core/csp.js'; // 147: copiar/selecionar o Pix sem handler inline
 import crypto from 'node:crypto';
 import { db } from '../db.js';
 import { migration } from '../core/migrate.js';
@@ -419,7 +420,7 @@ setPaymentBlock((cid, invoiceId) => {
   const parts = [`<h3 style="margin:0 0 8px">Pagar ${esc(brl(c.amount_cents))} · vencimento ${esc(brDate(c.due_date))}</h3>`];
   if (c.environment === 'sandbox') parts.push('<p style="color:#b91c1c"><b>Ambiente de testes: esta cobrança não vale.</b></p>');
   if (c.pix_image) parts.push(`<img alt="QR Code Pix" src="data:image/png;base64,${esc(c.pix_image)}" style="width:200px;height:200px;display:block">`);
-  if (c.pix_payload) parts.push(`<p><b>Pix copia e cola:</b><br><textarea readonly rows="3" style="width:100%;font-size:12px" onclick="this.select()">${esc(c.pix_payload)}</textarea><button type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText(this.previousElementSibling.value)">Copiar código Pix</button></p>`);
+  if (c.pix_payload) parts.push(`<p><b>Pix copia e cola:</b><br><textarea id="pix-copia-cola" readonly rows="3" style="width:100%;font-size:12px" data-selecionar>${esc(c.pix_payload)}</textarea><button type="button" data-copiar="pix-copia-cola">Copiar código Pix</button></p>${SCRIPT_IMPRIMIR}`);
   if (c.boleto_line) parts.push(`<p><b>Linha digitável do boleto:</b><br><code style="font-size:13px;word-break:break-all">${esc(c.boleto_line)}</code></p>`);
   const safe = (u) => (/^https:\/\//.test(String(u || '')) ? u : null);
   if (safe(c.boleto_url)) parts.push(`<p><a href="${esc(c.boleto_url)}" target="_blank" rel="noopener noreferrer">Abrir o boleto (PDF)</a></p>`);

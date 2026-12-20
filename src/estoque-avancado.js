@@ -19,6 +19,7 @@
 // Documentação: docs/COMPRAS-ESTOQUE.md (seções 🔁 Inventário cíclico, 🏷️ Lote/validade/série, 💲 Custo por local).
 // ---------------------------------------------------------------------------
 import express from 'express';
+import { botaoImprimir } from './core/csp.js'; // 147: botão Imprimir sem handler inline (CSP rígida)
 import QRCode from 'qrcode';
 import { db } from './db.js';
 import { migration } from './core/migrate.js';
@@ -331,7 +332,7 @@ export async function labelsHtml(cid, actor, { ids = '', copias = '1', tipo = 'b
     body{font-family:Arial,sans-serif;margin:8px}.bar{margin-bottom:8px}.grid{display:flex;flex-wrap:wrap;gap:6px}
     .lb{border:1px dashed #999;padding:6px;width:62mm;min-height:30mm;box-sizing:border-box;text-align:center;page-break-inside:avoid}
     .lb .d{font-size:11px}.lb .c{font-family:monospace;font-size:11px}.lb svg{max-width:100%;height:auto}@media print{.bar{display:none}.lb{border-color:#ddd}}</style></head>
-    <body><div class="bar"><button onclick="window.print()">🖨️ Imprimir</button> <small>${cells.length} etiqueta(s) · ${qr ? 'QR' : 'Code128'}</small></div><div class="grid">${cells.join('')}</div></body></html>`;
+    <body><div class="bar">${botaoImprimir('🖨️ Imprimir')} <small>${cells.length} etiqueta(s) · ${qr ? 'QR' : 'Code128'}</small></div><div class="grid">${cells.join('')}</div></body></html>`;
   return { mime: 'text/html; charset=utf-8', body };
 }
 
@@ -398,7 +399,7 @@ export function estoqueAvancadoRouter({ auth }) {
   const doc = (fn) => async (req, res) => {
     try {
       const d = await fn(req);
-      res.set({ 'Content-Type': d.mime, 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:", 'X-Content-Type-Options': 'nosniff' });
+      res.set({ 'Content-Type': d.mime, 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; script-src-attr 'none'; img-src data:", 'X-Content-Type-Options': 'nosniff' });
       res.send(d.body);
     } catch (err) { res.status(err.status || 400).json({ error: err.message, code: err.code || null }); }
   };

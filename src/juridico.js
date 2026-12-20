@@ -27,6 +27,7 @@
 // Documentação: docs/JURIDICO.md
 // ---------------------------------------------------------------------------
 import express from 'express';
+import { botaoImprimir } from './core/csp.js'; // 147: botão Imprimir sem handler inline (CSP rígida)
 import multer from 'multer';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -1132,7 +1133,7 @@ export function generatedPage(cid, actor, id) {
   const intact = sha(g.html) === g.sha256;
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>${esc(g.template_name || 'Documento')} · ${code(g.case_number)}</title><style>${PAGE_CSS}</style></head><body>
-<div class="jd-bar"><button onclick="print()">🖨️ Imprimir / salvar PDF</button><span>${esc(g.template_name || '')} · ${code(g.case_number)}</span>${g.archived_at ? '<span class="jd-warn">ARQUIVADO</span>' : ''}<span>Revise antes de usar. Nada é enviado pelo sistema.</span></div>
+<div class="jd-bar">${botaoImprimir()}<span>${esc(g.template_name || '')} · ${code(g.case_number)}</span>${g.archived_at ? '<span class="jd-warn">ARQUIVADO</span>' : ''}<span>Revise antes de usar. Nada é enviado pelo sistema.</span></div>
 <main class="jd-page">${g.html}
 <p class="jd-foot">${code(g.case_number)} · gerado em ${new Date(g.created_at * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba' })} · SHA-256: ${esc(g.sha256)}${intact ? '' : ' · ATENÇÃO: o texto não confere com o código'}</p>
 </main></body></html>`;
