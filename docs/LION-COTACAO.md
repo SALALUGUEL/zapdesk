@@ -30,3 +30,22 @@ Vem **desligado**. Desligando, o atendimento volta a ser exatamente como antes.
 
 ## Custo
 Cada mensagem do cliente durante a cotação faz uma chamada curta à IA (respostas "1", "2"... e "SIM" não chamam a IA).
+
+## Assunto de outro setor: coleta e encaminhamento (132)
+Durante a conversa com o Lion (WhatsApp ou chat do site), se o cliente pedir uma pessoa ou falar de outro assunto
+(a IA marca "quer atendente"), o Lion descobre o setor — **financeiro** (boleto, 2ª via, pagamento, cobrança),
+**frota/assistência** (pane, pneu, acidente, chave), **jurídico** (notificação, processo) ou **comercial** — e pede só
+os dados mínimos que ainda faltam (financeiro: nome, CPF/CNPJ e assunto; frota: placa, onde está e o que aconteceu;
+jurídico: nome, CPF/CNPJ e assunto; comercial: nome e assunto). Até 3 perguntas; depois encaminha com o que tiver.
+
+Ao encaminhar:
+1. A conversa vai para a **fila do setor que já existe** (Ajustes › Setores e robô), escolhido pelo nome do setor
+   ou pelo ajuste `lion_setor_<setor>` da empresa.
+2. Se o setor tiver **prefixo de protocolo** (Ajustes › Setores e robô), sai um protocolo (ex.: FIN-000001) que o cliente recebe.
+3. Uma **nota interna** mostra os dados informados (para conferir) e lembra que o Lion não resolveu nada.
+4. Fica registrado em `lion_routings`, no histórico do Lion (`lion_assist_log`, com o CPF mascarado) e na auditoria
+   (`lion.encaminhou`, sem dados pessoais).
+
+O Lion **não** informa saldo, não negocia, não promete estorno, não emite 2ª via e não abre chamado de assistência:
+só coleta e encaminha. "ATENDENTE" continua passando na hora, sem IA. Se a classificação falhar, vale o comportamento
+antigo (fila do setor do Lion). Detalhes do painel interno: LION-ASSISTENTE.md.

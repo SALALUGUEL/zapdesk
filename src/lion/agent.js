@@ -4,6 +4,7 @@ import { companySetting, audit } from '../core/tenancy.js';
 import * as resv from './reservations.js';
 import { brl, KM_PACKAGES } from './pricing.js';
 import { linkReservation } from '../crm/customers.js';
+import { SETORES, juntarDados, faltando, encaminhar } from './setores.js'; // 132: coleta e encaminhamento ao setor
 
 // ---------------------------------------------------------------------------
 // LION — assistente virtual que faz a COTAÇÃO pelo WhatsApp.
@@ -166,8 +167,11 @@ const HUMAN = /\b(atendente|humano|pessoa|falar com voc[eê]s|reclama[cç][aã]o
  *  hold(chatId, deptId) — conversa fica com o Lion (fora da fila e sem alerta de espera)
  *  release(chatId)     — devolve a conversa para a fila do setor e avisa a equipe (só quando o cliente pede um atendente ou a cotação foi criada)
  *  menu(chatId)        — volta para o menu do robô quando o Lion não consegue seguir (o cliente continua com o robô)
+ *  classify(transcript) — 132: IA que diz de que setor é o assunto e copia os dados já informados (ai.classifySector).
+ *                         Sem ela, o pedido de atendente vai direto para a fila, como antes.
+ *  route(chatId, deptId) — 132: põe a conversa na fila do setor escolhido (bot.js: queue)
  */
-export function createLion({ send, extract, note, aiOn, hold = () => {}, release = () => {}, menu = () => {} }) {
+export function createLion({ send, extract, note, aiOn, hold = () => {}, release = () => {}, menu = () => {}, classify = null, route = null }) {
   // Uma mensagem por vez em cada conversa: a IA demora, e sem fila duas mensagens podiam criar dois pedidos.
   const filas = new Map();
   function emFila(chatId, tarefa) {
@@ -255,6 +259,7 @@ export function createLion({ send, extract, note, aiOn, hold = () => {}, release
     const protections = listProtections(s.company_id);
 
     try {
+      if (s.step === 'coleta') return await coletar(chat, s); // 132: coletando os dados mínimos do setor
       // Respostas simples sem gastar IA: número da opção e "sim"
       let x = null;
       if (s.step === 'veiculo' && /^\s*\d{1,2}\s*$/.test(body) && st.options?.[Number(body) - 1]) {
@@ -268,7 +273,7 @@ export function createLion({ send, extract, note, aiOn, hold = () => {}, release
           opcoes: (st.options || []).map((o, i) => `${i + 1}) ${o.label}`),
           protecoes: protections.map((p) => `${p.code} (${p.name})`),
         });
-        if (x.quer_atendente) { await handoff(chat.id, T.handoff, 'pedido do cliente'); return true; }
+        if (x.quer_atendente) return await assuntoDeSetor(chat, s);
         if (x.retirada_data) { st.start_at = toTs(x.retirada_data, x.retirada_hora); st.default_time = !x.retirada_hora || !x.devolucao_hora; }
         if (x.devolucao_data) st.end_at = toTs(x.devolucao_data, x.devolucao_hora);
         if (x.opcao_veiculo > 0 && st.options?.[x.opcao_veiculo - 1]) st.model_id = st.options[x.opcao_veiculo - 1].model_id;
@@ -309,6 +314,48 @@ export function createLion({ send, extract, note, aiOn, hold = () => {}, release
       console.error('Lion:', err.message);
       return voltarMenu(chat, T.confused, 'erro: ' + String(err.message).slice(0, 80));
     }
+  }
+
+  // ---------- 132: assunto de outro setor → coleta dos dados mínimos → fila do setor ----------
+  const canalDe = (chatId) => (String(chatId).endsWith('@web') ? 'site' : 'whatsapp');
+  const MAX_COLETA = 3; // perguntas de coleta; depois encaminha com o que tiver
+
+  /** O cliente quer uma pessoa ou falou de outro assunto: descobre o setor e começa a coleta (ou passa direto, como antes). */
+  async function assuntoDeSetor(chat, s) {
+    if (!classify || !route) { await handoff(chat.id, T.handoff, 'pedido do cliente'); return true; }
+    let c;
+    try { c = await classify(transcript(chat.id, s.started_at)); } catch (err) {
+      console.error('Lion: classificação do setor:', err.message);
+      await handoff(chat.id, T.handoff, 'pedido do cliente'); return true;
+    }
+    if (!c || !SETORES[c.setor]) { await handoff(chat.id, T.handoff, 'pedido do cliente'); return true; }
+    s.state.setor = c.setor;
+    s.state.dados = juntarDados({}, c);
+    s.state.coleta = 0;
+    return pedirOuEncaminhar(chat, s);
+  }
+
+  /** Mensagem do cliente durante a coleta: lê os dados de novo (a conversa inteira) e junta. */
+  async function coletar(chat, s) {
+    try { s.state.dados = juntarDados(s.state.dados, await classify(transcript(chat.id, s.started_at))); } catch (err) { console.error('Lion: coleta:', err.message); }
+    return pedirOuEncaminhar(chat, s);
+  }
+
+  async function pedirOuEncaminhar(chat, s) {
+    const st = s.state;
+    const falta = faltando(st.setor, st.dados);
+    if (falta.length && st.coleta < MAX_COLETA) {
+      st.coleta += 1; s.step = 'coleta'; saveSession(s);
+      const lista = falta.map(([, pergunta]) => `• ${pergunta}`).join('\n');
+      await send(chat.id, `${st.coleta === 1 ? `Vou passar você para o setor *${SETORES[st.setor].rotulo}*. ` : ''}Para agilizar, me diga:\n${lista}`);
+      return true;
+    }
+    endSession(chat.id);
+    const out = encaminhar({ cid: s.company_id, chatId: chat.id, setor: st.setor, dados: st.dados, canal: canalDe(chat.id) }, { route, note });
+    try {
+      await send(chat.id, `Pronto! ✅ Encaminhei seu atendimento para o setor *${out.department?.name || SETORES[st.setor].rotulo}*${out.protocolo ? ` (protocolo *${out.protocolo}*)` : ''}.\nUm atendente continua com você por aqui.\n\n_Eu não consigo confirmar valores, pagamentos, estornos ou decisões: quem resolve é a equipe do setor._`);
+    } catch (err) { console.error('Lion: falha ao enviar:', err.message); }
+    return true;
   }
 
   /** Cria o pedido. Antes, refaz preço e disponibilidade (podem ter mudado desde a cotação). */

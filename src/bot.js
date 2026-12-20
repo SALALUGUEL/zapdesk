@@ -3,7 +3,7 @@ import { bus, getChat, recordMessage, updateChat, systemNote } from './chats.js'
 import * as wa from './wa/index.js';
 import { handleOptOut } from './broadcast.js';
 import { createLion, lionSettings, LION_AUTHOR } from './lion/agent.js';
-import { extractQuoteRequest, aiEnabled } from './ai.js';
+import { extractQuoteRequest, aiEnabled, classifySector } from './ai.js';
 import { activeFlow, recordVisits } from './flow/store.js';
 import { startFlow, stepFlow, ofertarOut } from './flow/engine.js';
 import { createManutencao, INTAKE_MANUTENCAO } from './manutencao.js';
@@ -118,6 +118,7 @@ export const lion = createLion({
     recordMessage({ chatId, incoming: false, message: { id: sent.key.id, from_me: 1, type: 'text', body: text, author: LION_AUTHOR, ts: Math.floor(Date.now() / 1000) } });
   },
   extract: extractQuoteRequest,
+  classify: classifySector, route: (chatId, deptId) => queue(chatId, deptId), // 132: assunto de outro setor → coleta e fila do setor
   note: (chatId, text) => systemNote(chatId, text),
   aiOn: aiEnabled,
   hold: (chatId, deptId) => {

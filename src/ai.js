@@ -261,3 +261,47 @@ Considere a conversa inteira; o cliente pode ter mudado de ideia (vale o mais re
   );
   return JSON.parse(text);
 }
+
+// ---------- 132: Lion assistente interno (só texto: não tem ferramentas, não executa nada) ----------
+/**
+ * Conversa do painel interno do Lion. `messages` = [{ role: 'user'|'assistant', content: string }] (a última é a pergunta).
+ * O `system` já vem montado por src/lion/assistente.js só com os dados que a pessoa pode ver.
+ */
+export async function assistantChat(system, messages) {
+  const model = currentModel();
+  const fallback = SUPPORTS_FALLBACK.includes(model) ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {};
+  const response = await getClient().beta.messages.create({
+    model, max_tokens: 1500, output_config: { effort: EFFORT }, ...fallback, system, messages,
+  }, { timeout: 30000, maxRetries: 1 });
+  if (response.stop_reason === 'refusal') throw new Error('A IA não quis responder a esta pergunta.');
+  return response.content.filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
+}
+
+// ---------- 132: Lion no atendimento — de que setor é o assunto e os dados mínimos já informados ----------
+const SETOR_SCHEMA = {
+  type: 'json_schema',
+  schema: {
+    type: 'object',
+    properties: {
+      setor: { type: 'string', enum: ['financeiro', 'frota', 'comercial', 'juridico', 'nenhum'], description: 'Setor do assunto do cliente: financeiro (boleto, 2ª via, pagamento, cobrança, reembolso, nota), frota (pane, acidente, assistência, manutenção, multa do carro), comercial (cotação, reserva, preço, disponibilidade), juridico (processo, notificação, advogado, reclamação formal) ou nenhum' },
+      nome: { type: 'string', description: 'Nome completo que o cliente informou; vazio se não disse' },
+      documento: { type: 'string', description: 'CPF ou CNPJ informado, só dígitos; vazio se não disse' },
+      placa: { type: 'string', description: 'Placa do veículo informada; vazio se não disse' },
+      local: { type: 'string', description: 'Onde o cliente/carro está agora (endereço ou referência); vazio se não disse' },
+      assunto: { type: 'string', description: 'Resumo curto (até 140 caracteres) do que o cliente precisa; vazio se não está claro' },
+    },
+    required: ['setor', 'nome', 'documento', 'placa', 'local', 'assunto'],
+    additionalProperties: false,
+  },
+};
+
+/** Só EXTRAI o setor e os dados que o cliente escreveu; nunca decide nada (src/lion/setores.js encaminha). */
+export async function classifySector(transcriptText) {
+  const text = await ask(
+    'Você classifica, para um sistema de locadora de veículos, de que setor é o assunto do cliente numa conversa de WhatsApp e copia os dados que ele já informou. Nunca invente: o que não foi dito fica vazio. Considere a conversa inteira; vale o mais recente.',
+    transcriptText,
+    SETOR_SCHEMA,
+    { timeout: 20000, maxRetries: 1 },
+  );
+  return JSON.parse(text);
+}

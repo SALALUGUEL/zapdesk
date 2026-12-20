@@ -28,6 +28,11 @@ Todas as rotas `/api/lion/*` exigem login (cookie de sessão) e trabalham **só 
 | GET | `/api/lion/permissions` | login | Lista as permissões |
 | PUT | `/api/lion/users/:id/permissions` | admin | `{permissions: [...]}` |
 | POST | `/api/payments/webhook/:provider` | assinatura | Webhook do gateway (ver APROVACAO-E-PAGAMENTOS.md) |
+| GET | `/api/lion/assistente/contexto?modulo=&aba=` | login (pessoa) | 132: empresa ativa, pessoa, módulo (`permitido`, `so_humano`), sugestões rápidas, IA e assistente ligados (ver LION-ASSISTENTE.md) |
+| GET | `/api/lion/assistente/alertas` | login (pessoa) | 132: avisos operacionais só leitura, conforme as permissões e unidades da pessoa |
+| POST | `/api/lion/assistente/perguntar` | login (pessoa) | 132: `{pergunta, modulo, aba, historico}` → `{id, status: ok\|bloqueado, resposta}`. Pedido de operação → `bloqueado` sem IA. Erros: `PERGUNTA_VAZIA`, `IA_DESATIVADA` (409), `ASSISTENTE_DESLIGADO` (409), `LIMITE_PERGUNTAS` (429), `IA_FALHOU` (502) |
+| GET | `/api/lion/assistente/historico[?todos=1]` | login; `todos` só admin ou seguranca.ver | 132: perguntas da própria pessoa; com `todos=1`, toda a atividade do Lion na empresa (painel, WhatsApp, site) e os encaminhamentos |
+| PUT | `/api/lion/assistente/config` | admin | 132: `{ligado}` liga/desliga o assistente na empresa |
 
 Datas são em segundos (Unix). Valores são em centavos.
 
