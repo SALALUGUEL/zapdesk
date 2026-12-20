@@ -392,6 +392,7 @@ export function addCost(companyId, actor, bidId, b = {}) {
   const t = now();
   db.prepare('INSERT INTO gov_bid_costs (bid_id, kind, description, value_cents, pct_bp, sort, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .run(bid.id, data.kind, data.description, v.value_cents, v.pct_bp, sort, by(actor), t, t);
+  audit(companyId, who(actor), 'licitacao.composicao_custo', 'gov_bid', bid.id, { acao: 'incluido', tipo: data.kind, descricao: data.description, valor_cents: v.value_cents ?? null, pct_bp: v.pct_bp ?? null }); // 137
   return composition(companyId, bid.id);
 }
 export function updateCost(companyId, actor, itemId, b = {}) {
@@ -402,12 +403,16 @@ export function updateCost(companyId, actor, itemId, b = {}) {
   const v = (b.value !== undefined || b.pct !== undefined || data.kind) ? costFields(kind, { value: b.value ?? (cur.value_cents != null ? cur.value_cents / 100 : undefined), pct: b.pct ?? (cur.pct_bp != null ? cur.pct_bp / 100 : undefined) }) : {};
   const all = { ...data, ...v };
   const keys = Object.keys(all);
-  if (keys.length) db.prepare(`UPDATE gov_bid_costs SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...Object.values(all), now(), cur.id);
+  if (keys.length) {
+    db.prepare(`UPDATE gov_bid_costs SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...Object.values(all), now(), cur.id);
+    audit(companyId, who(actor), 'licitacao.composicao_custo', 'gov_bid', cur.bid_id, { acao: 'alterado', item: cur.id, antes: Object.fromEntries(keys.map((k) => [k, cur[k] ?? null])), depois: all }); // 137
+  }
   return composition(companyId, cur.bid_id);
 }
 export function removeCost(companyId, actor, itemId) {
   const cur = costOf(companyId, itemId);
   db.prepare('DELETE FROM gov_bid_costs WHERE id = ?').run(cur.id);
+  audit(companyId, who(actor), 'licitacao.composicao_custo', 'gov_bid', cur.bid_id, { acao: 'removido', item: cur.id, tipo: cur.kind, descricao: cur.description, valor_cents: cur.value_cents, pct_bp: cur.pct_bp }); // 137
   return composition(companyId, cur.bid_id);
 }
 /** Grava o preço global da composição como "nosso valor" da licitação (decisão de pessoa, auditada). */

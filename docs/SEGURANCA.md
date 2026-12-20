@@ -122,3 +122,46 @@ As duas permissões são **só de pessoas** (HUMAN_ONLY): o Lion nunca recebe. P
 - `users.perm_profile`: nome do último perfil aplicado.
 - Tabelas novas: `login_unlocks`, `known_devices`, `perm_profiles`, `lgpd_requests` e `lgpd_request_events`.
 - Migração **105_seguranca_r2**: tabela `lgpd_request_communications` (comunicações do art. 18, § 6º).
+
+## 9. Rastreio dos ajustes antigos (137)
+
+As rotas antigas de `src/server.js` que mudam pessoas e ajustes não gravavam a auditoria. Desde a frente 137, `rastreioAjustes()` (em `src/core/integridade.js`, uma linha em `server.js`) observa essas rotas e, **só quando a rota responde com sucesso e há uma pessoa logada**, grava no `audit_log`:
+
+| Ação | Quando | Detalhe gravado |
+|---|---|---|
+| `usuario.criado` | Ajustes › Usuários › novo | usuário e perfil (nunca a senha) |
+| `usuario.perfil_alterado` | troca administrador ↔ atendente | de / para |
+| `usuario.desativado` / `usuario.reativado` / `usuario.nome_alterado` | edição do usuário | — / de, para |
+| `usuario.setores` | setores do atendente | antes / depois (ids) |
+| `setor.criado` / `setor.alterado` | Ajustes › Setores e robô | nome / campos |
+| `ajustes.alterados` | Ajustes gerais, Fiscalização, Avisos, Chat do site, Encaminhamento | **nomes** dos ajustes mudados; chave/senha/token aparece só como "(trocada)", nunca o valor |
+| `disparo.criado` / `alterado` / `pause` / `resume` / `cancel` / `retry` / `apagado` | Disparos em massa | id e nome |
+| `respostas_rapidas.*`, `etiqueta.apagada` | textos padrão e etiquetas | atalho / id |
+| `whatsapp.desconectado`, `whatsapp.pareamento_pedido`, `backup.executado`, `backup.dropbox_desconectado` | conexões | — |
+| `mcp.chave_gerada` / `mcp.chave_revogada` / `mcp.pedido_decidido`, `canal_oficial.credencial_*` | chaves e credenciais | tipo / nome (nunca o valor) |
+
+Pedido recusado (403/400) não grava nada. Também na 137:
+- `audit()` passou a aceitar o ator no formato das rotas (`{ type: 'user', user }`): registros do CRM (cliente criado/alterado/importado/anonimizado), LION DOCS, Flow e portais ficavam **sem a pessoa** (`actor_id` nulo) e agora gravam quem fez.
+- CRM: `crm.oportunidade_criada` e `crm.oportunidade_etapa` (com o motivo da perda).
+- Licitações: `licitacao.composicao_custo` ao incluir, alterar (antes/depois) e remover custo da composição de preço.
+
+## 10. Conferência de integridade (137)
+
+`GET /api/integridade` (permissão **`seguranca.ver`**, só pessoas) roda uma conferência **só de leitura** dos dados da empresa e devolve `{ ok, problemas, itens: [{ key, label, onde, total, exemplos }] }` (até 20 ids de exemplo por item). Cada conferência fica na auditoria (`seguranca.integridade_conferida`). Nada é corrigido sozinho e nada é apagado: cada item diz onde a pessoa resolve.
+
+| Item | O que aponta |
+|---|---|
+| `fatura_paga_cobranca_aberta` / `fatura_emitida_cobranca_paga` / `fatura_ativa_cobranca_cancelada` | fatura e cobrança do Financeiro em situações diferentes |
+| `fatura_total_itens` | total da fatura ≠ soma dos itens − desconto |
+| `pago_sem_data` | lançamento "pago" sem data de pagamento |
+| `baixa_em_dobro_caixa` | duas baixas ativas da mesma cobrança no Caixa |
+| `veiculo_locado_sem_saida` / `saida_aberta_carro_disponivel` | situação do carro × saída em aberto na Frota |
+| `fechamento_sem_cobranca` | locação fechada com valor a cobrar sem conta a receber ativa |
+| `contrato_ativo_reserva_encerrada` | contrato ativo de pedido cancelado, recusado ou expirado |
+| `os_concluida_sem_custo` | OS concluída sem o lançamento de manutenção feita |
+| `lancamento_contabil_desequilibrado` | lançamento contábil lançado com débito ≠ crédito |
+| `saldo_estoque_divergente` | saldo item × local ≠ soma das movimentações |
+| `cliente_documento_repetido` | mesmo CPF/CNPJ gravado com e sem pontuação |
+
+Ainda não há tela: a conferência é chamada pela API (próximo passo: um cartão em Segurança).
+

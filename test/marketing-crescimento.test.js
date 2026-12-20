@@ -166,7 +166,7 @@ test('Indicação: programa sem benefício não liga, código, captura automáti
   // ainda sem contrato
   assert.equal(mg.listReferrals(1, leitor).list.find((x) => x.id === rid).status, 'indicado');
   const fab = customer(1, 'Fábio Indicado', '5565993330002');
-  rental(1, fab, { endAt: t0 + 86400 * 5, createdAt: t0 + 10 });
+  rental(1, fab, { endAt: t0 + 86400 * 5, createdAt: Math.floor(Date.now() / 1000) + 10 }); // 137: contrato DEPOIS da indicação pelo relógio de agora (com t0 o teste falhava quando a suíte demorava mais de 10 s até aqui)
   const r = mg.listReferrals(1, leitor).list.find((x) => x.id === rid);
   assert.equal(r.status, 'convertido'); assert.equal(r.benefit_cents, 5000); assert.equal(r.referred_customer_id, fab);
   // aprovar: só quem tem "aprovar desconto"; o Lion nunca

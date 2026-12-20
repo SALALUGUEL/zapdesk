@@ -51,8 +51,10 @@ export function setCompanySetting(companyId, key, value) {
 
 /** Registro de auditoria. Nunca grave senhas, tokens, documentos ou dados de cartão em `detail`. */
 export function audit(companyId, actor, action, entity, entityId, detail) {
+  // 137: aceita também o ator no formato das rotas ({ type: 'user', user }) — antes esses registros ficavam sem a pessoa (actor_id nulo)
+  const actorId = actor?.id ?? actor?.user?.id;
   db.prepare('INSERT INTO audit_log (company_id, actor_type, actor_id, action, entity, entity_id, detail, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(companyId, actor?.type || 'system', actor?.id != null ? String(actor.id) : null, action, entity || null, entityId != null ? String(entityId) : null,
+    .run(companyId, actor?.type || 'system', actorId != null ? String(actorId) : null, action, entity || null, entityId != null ? String(entityId) : null,
       detail ? JSON.stringify(detail) : null, Math.floor(Date.now() / 1000));
 }
 

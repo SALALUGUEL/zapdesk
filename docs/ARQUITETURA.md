@@ -51,3 +51,21 @@ Gateways ──webhook assinado──► /api/payments/webhook/:provider
 1. **Agora:** um servidor, SQLite, empresa 1. Aguenta o volume atual com folga.
 2. **Várias empresas no mesmo servidor:** levar `company_id` às tabelas de atendimento e abrir uma sessão de WhatsApp por empresa (ou WhatsApp Cloud API oficial, que é o recomendado).
 3. **Milhares de empresas:** PostgreSQL (o SQL dos módulos novos é padrão e portável), fila de tarefas (Redis/BullMQ) para envios e webhooks, arquivos em armazenamento de objetos (S3) e vários servidores atrás de balanceador.
+
+## Índices e desempenho (137)
+
+Medido num banco sintético grande (20 mil clientes e conversas, 300 mil mensagens, 300 mil registros de auditoria, 60 mil lançamentos, 20 mil faturas, 1.500 carros, 15 mil OS, 30 mil lançamentos contábeis) com o servidor de verdade e `EXPLAIN QUERY PLAN`. A migração **137_indices** (`src/core/indices-137.js`, importada por último em `src/lion/index.js`) só cria índices (`CREATE INDEX IF NOT EXISTS`); na primeira subida com muitos dados leva alguns segundos uma única vez.
+
+| Rota | Antes | Depois | O que mudou |
+|---|---|---|---|
+| `GET /api/crm/customers` | ~2,8 s | ~3 ms | índices `reservation_requests(customer_id)`, `opportunities(customer_id, stage)`, `customers(company_id, updated_at)` |
+| `GET /api/seguranca/auditoria` | ~370 ms | ~10 ms | `audit_log(company_id, id)` |
+| `GET /api/seguranca/auditoria/filtros` | ~710 ms | ~90 ms | `audit_log(company_id, action)` e `(company_id, entity, entity_id)` |
+| `GET /api/lion/dashboard` | ~1,3 s | ~0,55 s | pedidos por `created_at`; pendência de garantia só para carro com garantia ativa |
+| `GET /api/frota/veiculos` / `resumo` | ~1,2–1,3 s | ~0,4–0,6 s | idem + `fleet_uses(vehicle_id, returned_at, start_date)` e `fleet_work_orders(vehicle_id, status)` |
+| `GET /api/manutencao/resumo` | ~1,1 s | ~0,57 s | idem |
+| `GET /api/diretoria/painel` | ~750 ms | ~360 ms | índice de competência do Financeiro, saldo de contas coberto, linhas contábeis cobertas |
+| `GET /api/caixa/fluxo` | ~90 ms | ~26 ms | `fin_movements(account_id, date, amount_cents)` |
+
+Regras para quem mexe: o índice `idx137_fin_competencia` usa **a mesma expressão** da consulta da rentabilidade (`COALESCE(due_date, date(created_at, 'unixepoch', '-4 hours'))`); mudou a consulta, mude o índice. O restante do tempo da Frota/painéis vem das pendências calculadas carro a carro (`alertsOf` + `extraAlerts`): o próximo ganho é calcular essas pendências em lote.
+

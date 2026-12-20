@@ -94,14 +94,21 @@ export function profitability(companyId, opts = {}) {
       AND EXISTS (SELECT 1 FROM fleet_warranty_claims c WHERE c.work_order_id = w.id AND c.status = 'aceita') GROUP BY w.vehicle_id`).all(companyId, from, end).map((r) => [r.vehicle_id, r])
     : []);
 
+  // 137: agrupa uma vez por carro/placa (antes cada carro varria todas as saídas, lançamentos, serviços e multas)
+  const group = (rows, key) => { const m = new Map(); for (const r of rows) { const k = key(r); if (k == null) continue; if (!m.has(k)) m.set(k, []); m.get(k).push(r); } return m; };
+  const usesBy = group(uses, (x) => x.vehicle_id);
+  const finBy = group(fin, (e) => e.plate);
+  const servicesBy = group(services, (x) => x.vehicle_id);
+  const finesByVid = group(fines, (f) => f.vehicle_id);
+  const finesByPlate = group(fines, (f) => f.plate);
   const list = [];
   for (const v of vehicles) {
     const since = maxD(from, v.purchase_date || null, v.purchase_date ? null : new Date((v.created_at - 4 * 3600) * 1000).toISOString().slice(0, 10));
-    const stillHere = !['vendido'].includes(v.status) || uses.some((u) => u.vehicle_id === v.id);
+    const stillHere = !['vendido'].includes(v.status) || usesBy.has(v.id);
     const activeDays = since <= end ? days(since, end) : 0;
     let rentedDays = 0, revUses = 0, km = 0, rentals = 0;
     const seen = new Set();
-    for (const u of uses.filter((x) => x.vehicle_id === v.id)) {
+    for (const u of usesBy.get(v.id) || []) {
       const uEnd = u.returned_at || maxD(u.end_date || null, today()) || today();
       const a = maxD(u.start_date, from), b = minD(uEnd, end);
       if (a > b) continue;
@@ -111,12 +118,13 @@ export function profitability(companyId, opts = {}) {
       if (u.returned_at && u.returned_at <= end && u.km_in != null && u.km_out != null) km += u.km_in - u.km_out;
     }
     rentedDays = seen.size;
-    const revFin = fin.filter((e) => e.plate === v.plate && e.audience === 'cliente').reduce((s, e) => s + e.amount_cents, 0);
-    const costFin = fin.filter((e) => e.plate === v.plate && e.audience === 'fornecedor').reduce((s, e) => s + e.amount_cents, 0);
-    const vs = services.filter((s) => s.vehicle_id === v.id);
+    const vFin = finBy.get(v.plate) || [];
+    const revFin = vFin.filter((e) => e.audience === 'cliente').reduce((s, e) => s + e.amount_cents, 0);
+    const costFin = vFin.filter((e) => e.audience === 'fornecedor').reduce((s, e) => s + e.amount_cents, 0);
+    const vs = servicesBy.get(v.id) || [];
     const stockParts = parts.get(v.id) || 0;
     const maint = vs.reduce((s, x) => s + (x.cost_cents || 0), 0) + stockParts;
-    const vf = fines.filter((f) => f.vehicle_id === v.id || f.plate === v.plate);
+    const vf = [...new Set([...(finesByVid.get(v.id) || []), ...(finesByPlate.get(v.plate) || [])])]; // mesma multa pelo id e pela placa conta uma vez
     const finesCost = vf.filter((f) => f.charge === 'nao_cobrar').reduce((s, f) => s + (f.amount_cents || 0), 0);
     const finesPending = vf.filter((f) => ['a_definir', 'cobrar', 'cobrada'].includes(f.charge)).reduce((s, f) => s + (f.charged_cents ?? f.amount_cents ?? 0), 0);
     const fixed = v.fixed_monthly_cents ? Math.round(v.fixed_monthly_cents * activeDays / 30) : 0;
