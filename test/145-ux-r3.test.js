@@ -169,13 +169,14 @@ test('145: servidor manda a CSP rígida do painel em /ds-guia.html e serve /ds-g
   const csp = r.headers.get('content-security-policy');
   assert.match(csp, /script-src 'self'(;|$)/, csp);
   assert.match(csp, /script-src-attr 'none'/);
-  assert.ok(!csp.includes('unsafe-inline'), csp);
+  // 147: a CSP do painel libera style inline; scripts continuam sem unsafe-inline
+  assert.ok(!/script-src[^;]*unsafe-inline/.test(csp), csp);
   const html = await r.text();
   assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/i.test(html));
   const j = await fetch(`${S.base}/ds-guia.js`);
   assert.equal(j.status, 200);
   assert.match(await j.text(), /DOMContentLoaded/);
-  // a ajuda continua com a CSP de base
+  // 147: a ajuda (sem script) também passou a ter script-src 'self'
   const a = await fetch(`${S.base}/ajuda.html`);
-  assert.ok(!a.headers.get('content-security-policy').includes('script-src'));
+  assert.match(a.headers.get('content-security-policy'), /script-src 'self'/);
 });

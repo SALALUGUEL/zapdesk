@@ -90,7 +90,7 @@ test('147: formulários longos restantes no padrão .ds-form com window.fc', () 
   for (const [f, re] of [['rh.js', /window\.fc\.validar\(f\)[\s\S]{0,400}window\.fc\.erroServidor\(f, err/], ['juridico.js', /window\.fc\.validar\(f\)[\s\S]{0,300}window\.fc\.erroServidor\(f, err/], ['compras.js', /window\.fc\.erroServidor\(f, err[\s\S]{0,200}window\.fc\.validar\(f\)/]]) {
     assert.match(read(f), re, `${f}: valida antes e liga o erro do servidor ao campo`);
   }
-  assert.ok(read('form-campos.js').includes("form.addEventListener('reset'"), 'Cancelar (reset) limpa os erros');
+  assert.ok(read('ds.js').includes("form.addEventListener('reset'"), 'Cancelar (reset) limpa os erros'); // 145: o helper foi para o ds.js (dsFormLigar)
 });
 
 // ------------------------------------------------------------------ servidor de verdade
