@@ -3,12 +3,17 @@
 // Usa os utilitários globais de app.js ($, $$, api, esc, toast) e o contexto de public/compras.js (window.comprasCtx).
 // API em src/suprimentos.js. Documentação: docs/COMPRAS-ESTOQUE.md
 (() => {
+  // 134: diálogos do padrão SAL (public/ds.js) no lugar de alert/confirm/prompt do navegador
+  const dsSure = (texto) => dsConfirm({ titulo: 'Confirmar', texto, confirmar: 'Confirmar' });
+  const dsAsk = (texto, padrao = '') => { const p = dsPrompt({ titulo: 'Informe', texto, rotulo: 'Resposta', obrigatorio: false }); const v = document.querySelector('dialog[open] [data-v]'); if (v && padrao) v.value = padrao; return p; };
+  const dsFail = (m) => dsToast(String(m ?? ''), 'danger');
+  const dsWarn = (m) => dsToast(String(m ?? ''), 'warn');
   const X = () => window.comprasCtx;
   const sx = { meta: null, inv: null, rep: null };
   const loadMeta = async () => { if (!sx.meta) sx.meta = await api('/api/compras/suprimentos/meta'); return sx.meta; };
   const optObj = (obj, cur = '') => Object.entries(obj).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(v)}</option>`).join('');
   const ST = { contando: 'fr-al-info', aguardando_aprovacao: 'fr-al-soon', aprovado: '', cancelado: '' };
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsFail(err.message);
 
   // ======================================================== 📋 inventário
   async function renderCounts() {
@@ -135,7 +140,7 @@
   // ======================================================== eventos
   const dlg = $('#ceDlg');
   if (!dlg) return;
-  dlg.addEventListener('click', (e) => {
+  dlg.addEventListener('click', async (e) => {
     const t = e.target;
     const iv = t.closest('[data-sx-inv]'); if (iv) return openCount(Number(iv.dataset.sxInv));
     const b = t.closest('[data-sx]'); if (!b) return;
@@ -143,15 +148,15 @@
     const act = async (fn, msg) => { try { const r = await fn(); if (r?.alcada_resultado && !r.alcada_resultado.concluida) toast(`✍️ ${r.alcada_resultado.mensagem}`); else if (msg) toast(msg); renderCount(r); loadCounts(); window.refreshAlcadasBadge?.(); } catch (err) { fail(err); } };
     if (a === 'divergencias') return renderDivergences();
     if (a === 'enviar-inv') {
-      if (!confirm('Enviar para aprovação? A contagem não muda mais (salve antes).')) return;
+      if (!await dsSure('Enviar para aprovação? A contagem não muda mais (salve antes).')) return;
       return act(() => api(`/api/compras/inventarios/${c.id}/enviar`, { method: 'POST' }), 'Enviado para aprovação');
     }
     if (a === 'aprovar-inv') {
-      if (!confirm(`Aprovar ${c.code}? Serão lançados os ajustes no estoque (sobras ${X().brl(c.gain_cents)}, faltas ${X().brl(c.loss_cents)}).`)) return;
+      if (!await dsSure(`Aprovar ${c.code}? Serão lançados os ajustes no estoque (sobras ${X().brl(c.gain_cents)}, faltas ${X().brl(c.loss_cents)}).`)) return;
       return act(() => api(`/api/compras/inventarios/${c.id}/aprovar`, { method: 'POST', body: { rev: c.rev } }), 'Inventário aprovado: ajustes lançados');
     }
-    if (a === 'reprovar-inv') { const reason = prompt('Motivo (ex.: recontar o item X):'); if (!reason) return; return act(() => api(`/api/compras/inventarios/${c.id}/reprovar`, { method: 'POST', body: { reason } }), 'Voltou para contagem'); }
-    if (a === 'cancelar-inv') { const reason = prompt('Cancelar o inventário? Motivo:'); if (!reason) return; return act(() => api(`/api/compras/inventarios/${c.id}/cancelar`, { method: 'POST', body: { reason } }), 'Inventário cancelado'); }
+    if (a === 'reprovar-inv') { const reason = await dsAsk('Motivo (ex.: recontar o item X):'); if (!reason) return; return act(() => api(`/api/compras/inventarios/${c.id}/reprovar`, { method: 'POST', body: { reason } }), 'Voltou para contagem'); }
+    if (a === 'cancelar-inv') { const reason = await dsAsk('Cancelar o inventário? Motivo:'); if (!reason) return; return act(() => api(`/api/compras/inventarios/${c.id}/cancelar`, { method: 'POST', body: { reason } }), 'Inventário cancelado'); }
   });
   dlg.addEventListener('submit', (e) => {
     const f = e.target.closest('[data-sx-form]'); if (!f) return;
@@ -166,7 +171,7 @@
     if (k === 'item-inv') return (async () => { try { renderCount(await api(`/api/compras/inventarios/${c.id}/itens`, { method: 'POST', body })); } catch (err) { fail(err); } })();
     if (k === 'reposicao') {
       const items = sx.rep.list.filter((i) => f[`on_${i.id}`]?.checked).map((i) => ({ item_id: i.id, qty: f[`q_${i.id}`].value }));
-      if (!items.length) return alert('Marque ao menos um item');
+      if (!items.length) return dsWarn('Marque ao menos um item');
       return (async () => {
         try { const p = await api('/api/compras/reposicao/requisicao', { method: 'POST', body: { items, location_id: $('#sxRepLoc').value } }); toast(`${p.code} aberta: cote com os fornecedores`); X().openPurchase(p.id); } catch (err) { fail(err); }
       })();

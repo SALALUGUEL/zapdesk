@@ -5,9 +5,14 @@
 // Aparece com "Patrimônio: ver"; alterar exige "Patrimônio: gerenciar". Usa os utilitários globais de app.js:
 // $, $$, api, esc, toast, state. Documentação: docs/PATRIMONIO.md
 (() => {
+  // 134: diálogos do padrão SAL (public/ds.js) no lugar de alert/confirm/prompt do navegador
+  const dsSure = (texto) => dsConfirm({ titulo: 'Confirmar', texto, confirmar: 'Confirmar' });
+  const dsAsk = (texto, padrao = '') => { const p = dsPrompt({ titulo: 'Informe', texto, rotulo: 'Resposta', obrigatorio: false }); const v = document.querySelector('dialog[open] [data-v]'); if (v && padrao) v.value = padrao; return p; };
+  const dsFail = (m) => dsToast(String(m ?? ''), 'danger');
+  const dsWarn = (m) => dsToast(String(m ?? ''), 'warn');
   const px = { meta: null, open: null, filter: { q: '', status: 'ativos', category_id: '', unit_id: '' }, period: '', entity: '', inv: null, cur: null, movFilter: { kind: '', q: '' } };
   const el = (id) => $(`#${id}`);
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsFail(err.message);
   const qs = (o) => new URLSearchParams(Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v != null))).toString();
   const opt = (obj, cur, empty) => (empty != null ? `<option value="">${esc(empty)}</option>` : '') + Object.entries(obj).map(([k, v]) => `<option value="${k}"${String(k) === String(cur ?? '') ? ' selected' : ''}>${esc(v)}</option>`).join('');
   const optList = (list, cur, empty, label = (x) => x.label || x.name) => (empty != null ? `<option value="">${esc(empty)}</option>` : '') + list.map((x) => `<option value="${x.id}"${String(x.id) === String(cur ?? '') ? ' selected' : ''}>${esc(label(x))}</option>`).join('');
@@ -34,7 +39,7 @@
   }
   async function loadMeta() { px.meta = await api('/api/patrimonio/meta'); if (!px.period) px.period = prevMonth(); }
   async function open(tab) {
-    try { await loadMeta(); } catch (err) { return alert(err.message); }
+    try { await loadMeta(); } catch (err) { return dsFail(err.message); }
     if (!$('#patDlg').open) $('#patDlg').showModal();
     go(tab || 'patBens');
   }
@@ -332,27 +337,27 @@
       if (a === 'baixa-lanc') return disposalEntryForm();
       if (a === 'cancelar-act') { el('patAct').innerHTML = ''; return null; }
       if (a === 'situacao') {
-        const note = prompt(`Mudar para "${px.meta.status[b.dataset.st]}". Observação (opcional):`);
+        const note = await dsAsk(`Mudar para "${px.meta.status[b.dataset.st]}". Observação (opcional):`);
         if (note === null) return null;
         await api(`/api/patrimonio/bens/${px.open}/situacao`, { method: 'POST', body: { status: b.dataset.st, note } });
         toast('Situação alterada'); refreshBadge(); return renderAssets();
       }
       if (a === 'arq-file') {
-        if (!confirm('Arquivar este anexo? (o arquivo é mantido)')) return null;
+        if (!await dsSure('Arquivar este anexo? (o arquivo é mantido)')) return null;
         await api(`/api/patrimonio/arquivos/${b.dataset.id}/arquivar`, { method: 'POST', body: {} }); toast('Anexo arquivado'); return showAsset(px.open);
       }
       if (a === 'nova-cat') return catForm();
       if (a === 'editar-cat') return catForm(px.meta.categories.find((c) => c.id === Number(b.dataset.id)));
       if (a === 'cancelar-cat') { el('patCatForm').innerHTML = ''; return null; }
       if (a === 'sugeridas') {
-        if (!confirm('Criar as categorias sugeridas (móveis, máquinas, informática, telefonia, ferramentas, instalações, edificações e benfeitorias)? As vidas úteis seguem as taxas da Receita apenas como referência: confira com o contador (P-18).')) return null;
+        if (!await dsSure('Criar as categorias sugeridas (móveis, máquinas, informática, telefonia, ferramentas, instalações, edificações e benfeitorias)? As vidas úteis seguem as taxas da Receita apenas como referência: confira com o contador (P-18).')) return null;
         const r = await api('/api/patrimonio/categorias/sugeridas', { method: 'POST', body: {} });
         toast(`${r.created} categoria(s) criada(s)`); await loadMeta(); return renderDep();
       }
       if (a === 'gerar') return generate();
       if (a === 'gerar-cancelar') { el('patGen').innerHTML = ''; return null; }
       if (a === 'gerar-ok') {
-        if (!confirm('Criar os RASCUNHOS de lançamento na Contabilidade? Depois, uma pessoa confere e lança lá.')) return null;
+        if (!await dsSure('Criar os RASCUNHOS de lançamento na Contabilidade? Depois, uma pessoa confere e lança lá.')) return null;
         const r = await api('/api/patrimonio/depreciacao/gerar', { method: 'POST', body: { period: px.period, entity_id: px.entity } });
         toast(`${r.created.length} rascunho(s) criado(s) na Contabilidade`); el('patGen').innerHTML = ''; refreshBadge(); return renderDep();
       }
@@ -360,12 +365,12 @@
       if (['inv-ok', 'inv-nao', 'inv-pend'].includes(a)) {
         const result = { 'inv-ok': 'conferido', 'inv-nao': 'nao_encontrado', 'inv-pend': 'pendente' }[a];
         let note = '';
-        if (result === 'nao_encontrado') { note = prompt('Observação (opcional): onde procurou, quem informou…'); if (note === null) return null; }
+        if (result === 'nao_encontrado') { note = await dsAsk('Observação (opcional): onde procurou, quem informou…'); if (note === null) return null; }
         await api(`/api/patrimonio/inventarios/${px.inv}/itens/${b.dataset.asset}`, { method: 'POST', body: { result, note } });
         return showInv(px.inv);
       }
       if (a === 'inv-encerrar') {
-        if (!confirm('Encerrar o inventário? Depois não dá para marcar mais itens.')) return null;
+        if (!await dsSure('Encerrar o inventário? Depois não dá para marcar mais itens.')) return null;
         await api(`/api/patrimonio/inventarios/${px.inv}/encerrar`, { method: 'POST', body: {} }); toast('Inventário encerrado'); refreshBadge(); return renderInv();
       }
     } catch (err) { return fail(err); }
@@ -388,13 +393,13 @@
       }
       if (f.id === 'patBxF') {
         const fd = new FormData(f);
-        if (!confirm(`Confirmar ${px.meta.reasons[fd.get('reason')]?.toLowerCase()} de ${px.cur.code}? A baixa é definitiva.`)) return null;
+        if (!await dsSure(`Confirmar ${px.meta.reasons[fd.get('reason')]?.toLowerCase()} de ${px.cur.code}? A baixa é definitiva.`)) return null;
         if (!fd.get('file')?.size) fd.delete('file');
         const r = await api(`/api/patrimonio/bens/${px.open}/baixa`, { method: 'POST', body: fd });
         toast(`${r.status_label}: ${r.gain_cents >= 0 ? 'ganho' : 'perda'} de ${brl(Math.abs(r.gain_cents))}`); refreshBadge(); return renderAssets();
       }
       if (f.id === 'patBxLF') {
-        if (!confirm('Criar o RASCUNHO do lançamento da baixa na Contabilidade? Depois, uma pessoa confere e lança lá.')) return null;
+        if (!await dsSure('Criar o RASCUNHO do lançamento da baixa na Contabilidade? Depois, uma pessoa confere e lança lá.')) return null;
         const r = await api(`/api/patrimonio/bens/${px.open}/baixa/lancamento`, { method: 'POST', body: form(f) });
         toast(`Rascunho ${r.created_entry.code} criado na Contabilidade`); el('patAct').innerHTML = ''; return showAsset(px.open);
       }

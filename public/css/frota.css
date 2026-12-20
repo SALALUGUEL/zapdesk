@@ -1,0 +1,169 @@
+/* SAL — Frota, Manutenção/OS, Compras, Estoque e Patrimônio (frente 134).
+   Só refina, dentro dos diálogos desses módulos, o visual para o padrão de docs/UX-PADRAO.md (tokens de ds.css).
+   Nada de cor fixa: tudo por variáveis, para funcionar no modo escuro. */
+
+/* ---------------------------------------------------------------- situação do carro (vale em toda a tela) */
+.fr-st { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 1.5; white-space: nowrap; vertical-align: middle;
+  background: color-mix(in srgb, var(--muted) 14%, transparent); color: var(--muted); }
+.fr-st-disponivel { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
+.fr-st-locado { background: color-mix(in srgb, var(--info) 14%, transparent); color: var(--info); }
+.fr-st-reservado { background: color-mix(in srgb, #7c3aed 14%, transparent); color: #7c3aed; }
+.fr-st-manutencao { background: color-mix(in srgb, var(--warn) 17%, transparent); color: var(--warn); }
+.fr-st-sinistrado { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+.fr-st-uso_interno { background: color-mix(in srgb, var(--info) 8%, transparent); color: var(--text); }
+.fr-st-vendido, .fr-st-inativo { background: color-mix(in srgb, var(--muted) 12%, transparent); color: var(--muted); text-decoration: none; }
+[data-theme="dark"] .fr-st { background: color-mix(in srgb, var(--muted) 22%, transparent); color: var(--text); }
+[data-theme="dark"] .fr-st-disponivel { background: color-mix(in srgb, var(--ok) 26%, transparent); color: #7ee2a8; }
+[data-theme="dark"] .fr-st-locado { background: color-mix(in srgb, var(--info) 28%, transparent); color: #a9c6ff; }
+[data-theme="dark"] .fr-st-reservado { background: color-mix(in srgb, #7c3aed 30%, transparent); color: #d4bbff; }
+[data-theme="dark"] .fr-st-manutencao { background: color-mix(in srgb, var(--warn) 30%, transparent); color: #ffd27a; }
+[data-theme="dark"] .fr-st-sinistrado { background: color-mix(in srgb, var(--danger) 30%, transparent); color: #ffb4ab; }
+.fr-al { border-radius: 999px; }
+[data-theme="dark"] .fr-al-info { background: color-mix(in srgb, var(--muted) 22%, transparent); color: var(--text); }
+.fr-plate { font-variant-numeric: tabular-nums; letter-spacing: .04em; font-weight: 700; }
+
+/* ---------------------------------------------------------------- base comum dos diálogos dos módulos */
+:is(#frotaDlg, #ceDlg, #patDlg) > nav.tabs { overflow-x: auto; scrollbar-width: thin; flex-wrap: nowrap; }
+:is(#frotaDlg, #ceDlg, #patDlg) > nav.tabs > button { white-space: nowrap; flex: 0 0 auto; }
+:is(#frotaDlg, #ceDlg, #patDlg) .com-pane > :is(.pt-cards, .ds-kpis, .rep-filters, .table-wrap, .ds-table-wrap, .ds-section) { margin-bottom: var(--s3); }
+#frDetail, #frDisp { display: grid; gap: var(--s3); align-content: start; }
+#frDetail.hidden, #frDisp.hidden { display: none; }
+#frDetail > *, #frDisp > * { margin-top: 0; margin-bottom: 0; }
+:is(#frotaDlg, #ceDlg, #patDlg) .dash-h { font-size: 13px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: var(--s4) 0 var(--s2); }
+:is(#frotaDlg, #ceDlg, #patDlg) .small-note { font-size: 12.5px; line-height: 1.5; }
+
+/* indicadores antigos (.pt-card) com cara de .ds-kpi */
+:is(#frotaDlg, #ceDlg, #patDlg) .pt-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s3); margin: 0; }
+:is(#frotaDlg, #ceDlg, #patDlg) .pt-card { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--sal-red); border-radius: var(--r); padding: var(--s3) var(--s4); min-width: 0; gap: 2px; text-align: left; flex-direction: column-reverse; justify-content: flex-end; }
+:is(#frotaDlg, #ceDlg, #patDlg) .pt-card b { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+:is(#frotaDlg, #ceDlg, #patDlg) .pt-card span { font-size: 12px; color: var(--muted); }
+:is(#frotaDlg, #ceDlg, #patDlg) .pt-card-late { border-top-color: var(--danger); }
+:is(#frotaDlg, #ceDlg, #patDlg) .pt-card-late b { color: var(--danger); }
+
+/* filtros antigos (.rep-filters) alinhados como .ds-toolbar */
+:is(#frotaDlg, #ceDlg, #patDlg) .com-pane > .rep-filters { gap: var(--s2) var(--s3); padding: var(--s3); background: color-mix(in srgb, var(--bg) 55%, transparent); border: 1px solid var(--line); border-radius: var(--r); }
+:is(#frotaDlg, #ceDlg, #patDlg) .rep-filters label { font-size: 12px; color: var(--muted); }
+:is(#frotaDlg, #ceDlg, #patDlg) .rep-filters label > :is(input, select, textarea) { color: var(--text); font-size: 14px; }
+
+/* tabelas antigas (.com-table / .table-wrap) com cara de .ds-table */
+:is(#frotaDlg, #ceDlg, #patDlg) .table-wrap { border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); overflow: auto; max-width: 100%; }
+:is(#frotaDlg, #ceDlg, #patDlg) table.com-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+:is(#frotaDlg, #ceDlg, #patDlg) table.com-table th { font-size: 12px; font-weight: 600; color: var(--muted); text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--panel); white-space: nowrap; position: sticky; top: 0; }
+:is(#frotaDlg, #ceDlg, #patDlg) table.com-table td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+:is(#frotaDlg, #ceDlg, #patDlg) table.com-table tr:last-child td { border-bottom: 0; }
+:is(#frotaDlg, #ceDlg, #patDlg) table.com-table tr:nth-child(even) td { background: color-mix(in srgb, var(--bg) 40%, transparent); }
+:is(#frotaDlg, #ceDlg, #patDlg) table.com-table tr:is(.fr-row, .clickable, [data-id]):hover td { background: var(--tint); cursor: pointer; }
+:is(#frotaDlg, #ceDlg, #patDlg) .com-pane > table.com-table { border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; display: table; }
+:is(#frotaDlg, #ceDlg, #patDlg) .ds-table tr.fr-row { cursor: pointer; }
+:is(#frotaDlg, #ceDlg, #patDlg) .ds-table tr.fr-row:focus-visible td { outline: 2px solid var(--sal-red); outline-offset: -2px; }
+:is(#frotaDlg, #ceDlg, #patDlg) .ds-table th { position: sticky; top: 0; z-index: 1; }
+
+/* caixas recolhíveis de formulário (lançar manutenção, saída, etc.) */
+:is(#frotaDlg, #ceDlg, #patDlg) details.fr-box, #frotaDlg details { border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); padding: 0 var(--s3); }
+:is(#frotaDlg, #ceDlg, #patDlg) details > summary { cursor: pointer; padding: var(--s3) 0; font-weight: 600; min-height: 24px; }
+:is(#frotaDlg, #ceDlg, #patDlg) details[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: var(--s3); }
+:is(#frotaDlg, #ceDlg, #patDlg) details[open] { padding-bottom: var(--s3); }
+
+/* ---------------------------------------------------------------- 🚗 lista de veículos */
+.fr-kpis { margin: 0; }
+.fr-kpi { font: inherit; color: inherit; text-align: left; cursor: pointer; min-width: 0; }
+button.fr-kpi:hover { background: var(--tint); }
+button.fr-kpi:focus-visible { outline: 2px solid var(--sal-red); outline-offset: 2px; }
+.fr-kpi-disponivel { border-top-color: var(--ok); }
+.fr-kpi-locado { border-top-color: var(--info); }
+.fr-kpi-reservado { border-top-color: #7c3aed; }
+.fr-kpi-manutencao { border-top-color: var(--warn); }
+.fr-kpi-sinistrado, .fr-kpi.fr-card-alert { border-top-color: var(--danger); }
+.fr-kpi.fr-card-alert .ds-kpi-value { color: var(--danger); }
+.fr-kpi-total, .fr-kpi-alert:not(.fr-card-alert) { border-top-color: var(--muted); }
+#frList .ds-table td:first-child { white-space: nowrap; }
+
+/* ---------------------------------------------------------------- 🚗 ficha do veículo */
+.fr-back { margin: 0; }
+.fr-hero { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: var(--s4); align-items: start; }
+.fr-hero-photo { width: 180px; aspect-ratio: 4 / 3; border-radius: var(--r); overflow: hidden; background: color-mix(in srgb, var(--bg) 70%, var(--line)); display: grid; place-items: center; font-size: 56px; border: 1px solid var(--line); }
+.fr-hero-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fr-hero-main { display: grid; gap: 6px; min-width: 0; }
+.fr-hero-main .ds-h2 { font-size: 20px; overflow-wrap: anywhere; }
+.fr-hero-title { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+.fr-plate-big { font-size: 15px; padding: 3px 10px; border: 2px solid var(--text); border-radius: 6px; background: var(--panel); }
+.fr-hero-meta { margin: 0; font-size: 13px; }
+.fr-hero-alerts { display: flex; flex-wrap: wrap; gap: 4px; }
+.fr-hero .fr-actions { margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: var(--s2); }
+.fr-hero-kpis { grid-column: 1 / -1; }
+.fr-hero-kpis .ds-kpi-value { font-size: 18px; overflow-wrap: anywhere; }
+.fr-kpi-txt { font-size: 16px !important; font-weight: 650; }
+.fr-vtabs { position: sticky; top: 0; z-index: 2; background: var(--panel); margin-top: var(--s2); }
+#frotaDlg .fr-vtabs .ds-tab { min-height: 42px; }
+.fr-vpanel { display: grid; gap: var(--s4); padding-top: var(--s2); }
+.fr-vpanel.hidden { display: none; }
+.fr-vpanel > :empty { display: none; }
+.fr-info { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 1px; margin: 0; background: var(--line); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.fr-info-i { display: grid; gap: 2px; padding: var(--s3); background: var(--panel); }
+.fr-info-i > small { font-size: 12px; }
+.fr-info-i > span { font-weight: 600; overflow-wrap: anywhere; }
+#frDetail .fr-form { padding: var(--s3); border: 1px dashed var(--line); border-radius: var(--r); }
+
+/* ---------------------------------------------------------------- 📊 disponibilidade */
+#frDisp .ds-page-head { align-items: end; }
+#frDisp .fr-sub { margin: 2px 0 0; font-size: 13px; }
+.fr-bar { display: flex; height: 12px; border-radius: 999px; overflow: hidden; min-width: 120px; background: var(--line); }
+.fr-bar > span { display: block; min-width: 4px; }
+.fr-bar-disponivel { background: var(--ok); }
+.fr-bar-locado { background: var(--info); }
+.fr-bar-reservado { background: #7c3aed; }
+.fr-bar-manutencao { background: var(--warn); }
+.fr-bar-sinistrado { background: var(--danger); }
+.fr-bar-uso_interno { background: var(--muted); }
+.fr-legend { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); margin: 0; font-size: 12px; color: var(--muted); }
+.fr-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.fr-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.fr-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); gap: var(--s3); overflow-x: auto; padding-bottom: var(--s2); }
+.fr-col { background: color-mix(in srgb, var(--bg) 60%, transparent); border: 1px solid var(--line); border-radius: var(--r); padding: var(--s2); display: grid; gap: var(--s2); align-content: start; max-height: 480px; overflow-y: auto; }
+.fr-col-head { display: flex; justify-content: space-between; align-items: center; padding: 2px 4px; position: sticky; top: calc(-1 * var(--s2)); background: inherit; }
+.fr-chip { display: grid; gap: 2px; text-align: left; font: inherit; font-size: 13px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: var(--s2) var(--s3); cursor: pointer; min-height: 44px; }
+.fr-chip:hover { border-color: var(--sal-red); }
+.fr-chip:focus-visible { outline: 2px solid var(--sal-red); outline-offset: 1px; }
+.fr-chip-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.fr-col-empty { margin: 0; padding: var(--s2); font-size: 13px; text-align: center; }
+
+/* ---------------------------------------------------------------- celular */
+@media (max-width: 700px) {
+  /* lista em cartões: cada linha vira um cartão com rótulos */
+  :is(#frotaDlg) table.fr-mcards, :is(#frotaDlg) table.fr-mcards tbody, :is(#frotaDlg) table.fr-mcards tr, :is(#frotaDlg) table.fr-mcards td { display: block; width: auto; }
+  #frotaDlg table.fr-mcards thead { display: none; }
+  #frotaDlg .ds-table-wrap:has(> table.fr-mcards) { border: 0; background: transparent; overflow: visible; }
+  #frotaDlg table.fr-mcards tr { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); margin-bottom: var(--s2); padding: var(--s2) var(--s3); box-shadow: var(--shadow); }
+  #frotaDlg table.fr-mcards tbody tr:nth-child(even) td, #frotaDlg table.fr-mcards tbody tr:hover td { background: transparent; }
+  #frotaDlg table.fr-mcards td { border: 0; padding: 4px 0 4px 108px; position: relative; text-align: left; min-height: 20px; overflow-wrap: anywhere; }
+  #frotaDlg table.fr-mcards td.ds-num { text-align: left; }
+  #frotaDlg table.fr-mcards td[data-l]::before { content: attr(data-l); position: absolute; left: 0; top: 6px; width: 100px; font-size: 12px; color: var(--muted); }
+  #frotaDlg table.fr-mcards td[data-l="Placa"] { padding-left: 0; font-size: 16px; border-bottom: 1px solid var(--line); padding-bottom: 6px; margin-bottom: 4px; }
+  #frotaDlg table.fr-mcards td[data-l="Placa"]::before { content: none; }
+  #frotaDlg table.fr-mcards td:not([data-l]) { display: block; }
+
+  .fr-hero { grid-template-columns: 1fr; }
+  .fr-hero-photo { width: 100%; max-height: 200px; aspect-ratio: 16 / 9; font-size: 64px; }
+  .fr-hero-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fr-info { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fr-board { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: 1fr; overflow: visible; }
+  .fr-col { max-height: none; }
+  #frDisp .ds-toolbar { width: 100%; }
+  #frDisp .ds-toolbar .ds-filter { flex: 1 1 140px; }
+  .fr-disp-mat th:last-child, .fr-disp-mat td:last-child { min-width: 120px; }
+
+  /* tabela solta (fora de .table-wrap) rola dentro dela mesma em vez de estourar a largura */
+  :is(#frotaDlg, #ceDlg, #patDlg) :not(.table-wrap):not(.ds-table-wrap) > table:is(.com-table, .table) { display: block; overflow-x: auto; max-width: 100%; }
+
+  /* toque mínimo de 40px nos diálogos destes módulos */
+  :is(#frotaDlg, #ceDlg, #patDlg) .com-pane :is(.btn, button:not(.link):not(.ds-tab):not(.fr-chip):not(.ds-kpi):not(.pt-card), select, input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file])) { min-height: 40px; }
+  :is(#frotaDlg, #ceDlg, #patDlg) .com-pane .btn.small { min-height: 40px; padding-top: 6px; padding-bottom: 6px; }
+  :is(#frotaDlg, #ceDlg, #patDlg) .com-pane button.link { min-height: 32px; padding: 4px 2px; }
+  :is(#frotaDlg, #ceDlg, #patDlg) > nav.tabs > button { min-height: 44px; }
+  :is(#frotaDlg, #ceDlg, #patDlg) .pt-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
+  :is(#frotaDlg, #ceDlg, #patDlg) .pt-card b { font-size: 20px; }
+  .fr-kpis, #frDisp .ds-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
+  :is(.fr-kpis, #frDisp .ds-kpis, .fr-hero-kpis) .ds-kpi { padding: var(--s2) var(--s3); }
+  .fr-kpis .ds-kpi-value { font-size: 20px; }
+  :is(#frotaDlg, #ceDlg, #patDlg) .com-pane > .rep-filters { padding: var(--s2); }
+}

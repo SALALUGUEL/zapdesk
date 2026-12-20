@@ -4,6 +4,11 @@
 // retiradas com motorista e situação, e o bloco "Combustível" no detalhe do veículo.
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast, frPane. Documentação: docs/COMBUSTIVEL-LOGISTICA.md
 (() => {
+  // 134: diálogos do padrão SAL (public/ds.js) no lugar de alert/confirm/prompt do navegador
+  const dsSure = (texto) => dsConfirm({ titulo: 'Confirmar', texto, confirmar: 'Confirmar' });
+  const dsAsk = (texto, padrao = '') => { const p = dsPrompt({ titulo: 'Informe', texto, rotulo: 'Resposta', obrigatorio: false }); const v = document.querySelector('dialog[open] [data-v]'); if (v && padrao) v.value = padrao; return p; };
+  const dsFail = (m) => dsToast(String(m ?? ''), 'danger');
+  const dsWarn = (m) => dsToast(String(m ?? ''), 'warn');
   const cl = { meta: null, tab: 'fuel', preVehicle: null, lastImport: null, restricted: null };
   const lg = { meta: null, pre: null };
   const brl = (c) => (c == null ? '—' : (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
@@ -115,7 +120,7 @@
         const body = Object.fromEntries(new FormData(f));
         body.full_tank = f.full_tank.checked ? '1' : '0';
         try { const r = await api('/api/combustivel/abastecimentos', { method: 'POST', body }); toast(`Abastecimento lançado${r.last_kml ? ` · ${r.last_kml.toLocaleString('pt-BR')} km/l` : ''}`); cl.preVehicle = Number(body.vehicle_id); renderFuel(); cards(); } catch (err) {
-          if (err.data?.code === 'DUPLICADO' && confirm(`${err.message}.\nLançar mesmo assim?`)) { try { await api('/api/combustivel/abastecimentos', { method: 'POST', body: { ...body, allow_duplicate: '1' } }); toast('Abastecimento lançado'); renderFuel(); cards(); } catch (e2) { $('[data-cl-msg]', f).textContent = e2.message; } return; }
+          if (err.data?.code === 'DUPLICADO' && await dsSure(`${err.message}.\nLançar mesmo assim?`)) { try { await api('/api/combustivel/abastecimentos', { method: 'POST', body: { ...body, allow_duplicate: '1' } }); toast('Abastecimento lançado'); renderFuel(); cards(); } catch (e2) { $('[data-cl-msg]', f).textContent = e2.message; } return; }
           $('[data-cl-msg]', f).textContent = err.message;
         }
       });
@@ -236,21 +241,21 @@
     if (a?.startsWith('tab-')) { cl.tab = a.slice(4); return render(); }
     if (a === 'charge') {
       const ids = $$('[data-cl-pick]:checked').map((x) => Number(x.dataset.clPick));
-      if (!ids.length) return alert('Marque os pedágios (do mesmo cliente e da mesma placa) que vão para a conta a receber.');
-      const doc = prompt('CPF/CNPJ do cliente (deixe em branco para usar o da saída da Frota):', '');
+      if (!ids.length) return dsWarn('Marque os pedágios (do mesmo cliente e da mesma placa) que vão para a conta a receber.');
+      const doc = await dsAsk('CPF/CNPJ do cliente (deixe em branco para usar o da saída da Frota):', '');
       if (doc === null) return;
-      const due = prompt('Vencimento (AAAA-MM-DD, opcional):', '');
+      const due = await dsAsk('Vencimento (AAAA-MM-DD, opcional):', '');
       if (due === null) return;
-      if (!confirm(`Lançar UMA conta a receber em aberto com ${ids.length} pedágio(s)? Ela fica oculta na Minha conta e não é cobrada sozinha.`)) return;
-      try { const r = await api('/api/combustivel/pedagios/repassar', { method: 'POST', body: { ids, doc: doc || undefined, due_date: due || '' } }); toast(`Conta a receber nº ${r.fin_entry.id} lançada (${brl(r.fin_entry.amount_cents)})`); loadToll(); cards(); } catch (err) { alert(err.message); }
+      if (!await dsSure(`Lançar UMA conta a receber em aberto com ${ids.length} pedágio(s)? Ela fica oculta na Minha conta e não é cobrada sozinha.`)) return;
+      try { const r = await api('/api/combustivel/pedagios/repassar', { method: 'POST', body: { ids, doc: doc || undefined, due_date: due || '' } }); toast(`Conta a receber nº ${r.fin_entry.id} lançada (${brl(r.fin_entry.amount_cents)})`); loadToll(); cards(); } catch (err) { dsFail(err.message); }
       return;
     }
     const fc = t.closest('[data-cl-fcancel]');
-    if (fc) { const reason = prompt('Motivo do cancelamento (o lançamento não é apagado):'); if (!reason) return; try { await api(`/api/combustivel/abastecimentos/${fc.dataset.clFcancel}/cancelar`, { method: 'POST', body: { reason } }); toast('Cancelado'); loadFuel(); cards(); } catch (err) { alert(err.message); } return; }
+    if (fc) { const reason = await dsAsk('Motivo do cancelamento (o lançamento não é apagado):'); if (!reason) return; try { await api(`/api/combustivel/abastecimentos/${fc.dataset.clFcancel}/cancelar`, { method: 'POST', body: { reason } }); toast('Cancelado'); loadFuel(); cards(); } catch (err) { dsFail(err.message); } return; }
     const tc = t.closest('[data-cl-tcancel]');
-    if (tc) { const reason = prompt('Motivo do cancelamento (o lançamento não é apagado):'); if (!reason) return; try { await api(`/api/combustivel/pedagios/${tc.dataset.clTcancel}/cancelar`, { method: 'POST', body: { reason } }); toast('Cancelado'); loadToll(); cards(); } catch (err) { alert(err.message); } return; }
+    if (tc) { const reason = await dsAsk('Motivo do cancelamento (o lançamento não é apagado):'); if (!reason) return; try { await api(`/api/combustivel/pedagios/${tc.dataset.clTcancel}/cancelar`, { method: 'POST', body: { reason } }); toast('Cancelado'); loadToll(); cards(); } catch (err) { dsFail(err.message); } return; }
     const ds = t.closest('[data-cl-dest]');
-    if (ds) { try { await api(`/api/combustivel/pedagios/${ds.dataset.id}/destino`, { method: 'PUT', body: { charge: ds.dataset.clDest } }); toast('Destino alterado'); loadToll(); cards(); } catch (err) { alert(err.message); } }
+    if (ds) { try { await api(`/api/combustivel/pedagios/${ds.dataset.id}/destino`, { method: 'PUT', body: { charge: ds.dataset.clDest } }); toast('Destino alterado'); loadToll(); cards(); } catch (err) { dsFail(err.message); } }
   });
 
   /** Bloco "⛽ Combustível" no detalhe do veículo (app.js chama). */
@@ -384,11 +389,11 @@
   $('#frLog')?.addEventListener('click', async (e) => {
     const t = e.target;
     const go = t.closest('[data-lg-go]');
-    if (go) { try { await api(`/api/logistica/tarefas/${go.dataset.lgGo}/situacao`, { method: 'POST', body: { status: 'em_rota' } }); toast('Em rota'); loadLog(); lgCards(); } catch (err) { alert(err.message); } return; }
+    if (go) { try { await api(`/api/logistica/tarefas/${go.dataset.lgGo}/situacao`, { method: 'POST', body: { status: 'em_rota' } }); toast('Em rota'); loadLog(); lgCards(); } catch (err) { dsFail(err.message); } return; }
     const c = t.closest('[data-lg-cancel]');
-    if (c) { const reason = prompt('Motivo do cancelamento:'); if (!reason) return; try { await api(`/api/logistica/tarefas/${c.dataset.lgCancel}/situacao`, { method: 'POST', body: { status: 'cancelada', reason } }); toast('Cancelada'); loadLog(); loadSug(); lgCards(); } catch (err) { alert(err.message); } return; }
+    if (c) { const reason = await dsAsk('Motivo do cancelamento:'); if (!reason) return; try { await api(`/api/logistica/tarefas/${c.dataset.lgCancel}/situacao`, { method: 'POST', body: { status: 'cancelada', reason } }); toast('Cancelada'); loadLog(); loadSug(); lgCards(); } catch (err) { dsFail(err.message); } return; }
     const tk = t.closest('[data-lg-task]');
-    if (tk) { try { await api(`/api/logistica/tarefas/${tk.dataset.lgTask}/tarefa`, { method: 'POST' }); toast('Tarefa criada para o motorista'); loadLog(); } catch (err) { alert(err.message); } return; }
+    if (tk) { try { await api(`/api/logistica/tarefas/${tk.dataset.lgTask}/tarefa`, { method: 'POST' }); toast('Tarefa criada para o motorista'); loadLog(); } catch (err) { dsFail(err.message); } return; }
     const sg = t.closest('[data-lg-sug]');
     if (sg) { lg.pre = { ...lg.sug[Number(sg.dataset.lgSug)] }; return renderLog(); }
     const ins = t.closest('[data-lg-insp]');
@@ -398,7 +403,7 @@
     const f = e.target.closest('[data-lg-done]'); if (!f) return;
     e.preventDefault();
     const body = Object.fromEntries(new FormData(f));
-    try { await api(`/api/logistica/tarefas/${f.dataset.lgDone}/situacao`, { method: 'POST', body: { ...body, status: 'concluida' } }); toast('Concluída'); loadLog(); lgCards(); } catch (err) { alert(err.message); }
+    try { await api(`/api/logistica/tarefas/${f.dataset.lgDone}/situacao`, { method: 'POST', body: { ...body, status: 'concluida' } }); toast('Concluída'); loadLog(); lgCards(); } catch (err) { dsFail(err.message); }
   });
-  window.logOpen = async () => { try { await lgEnsure(); } catch (err) { return alert(err.message); } openDlg(); logPane(); };
+  window.logOpen = async () => { try { await lgEnsure(); } catch (err) { return dsFail(err.message); } openDlg(); logPane(); };
 })();

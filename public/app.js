@@ -5026,7 +5026,7 @@ async function frotaMeta() {
   return fr.meta;
 }
 async function openFrota() {
-  try { await frotaMeta(); } catch (err) { return alert(err.message); }
+  try { await frotaMeta(); } catch (err) { return dsToast(err.message, 'danger'); }
   if (!$('#frotaDlg').open) $('#frotaDlg').showModal();
   frPane('frList'); loadFrotaList();
 }
@@ -5050,20 +5050,30 @@ async function loadFrotaList() {
       api(`/api/frota/veiculos?q=${encodeURIComponent($('#frSearch').value)}&status=${$('#frStatus').value}&alert=${$('#frAlert').checked ? 'sim' : ''}`),
     ]);
     frBadge(s);
-    const card = (n, label, st, extra = '') => `<button type="button" class="pt-card ${extra}" data-fr-st="${st}"><b>${n}</b><span>${label}</span></button>`;
+    // 134: indicadores no padrão .ds-kpi (clicar filtra a lista pela situação)
+    const card = (n, label, st, extra = '') => `<button type="button" class="ds-kpi fr-kpi fr-kpi-${st || 'total'} ${extra}" data-fr-st="${st}"><span class="ds-kpi-label">${label}</span><strong class="ds-kpi-value ds-num">${n}</strong></button>`;
+    $('#frCards').className = 'ds-kpis fr-kpis';
     $('#frCards').innerHTML = card(s.total, 'Na frota', '') + card(s.disponivel, 'Disponíveis', 'disponivel') + card(s.locado, 'Locados', 'locado')
       + card(s.reservado, 'Reservados', 'reservado') + card(s.manutencao, 'Em manutenção', 'manutencao') + (s.sinistrado ? card(s.sinistrado, 'Sinistrados', 'sinistrado', 'fr-card-alert') : '') + card(s.pendencias, 'Pendências', 'alert', s.pendencias ? 'fr-card-alert' : '');
-    $('#frTable').innerHTML = list.length ? `<tr><th>Placa</th><th>Veículo</th><th>Situação</th><th>Com quem</th><th>Km</th><th>Próxima revisão</th><th>Pendências</th></tr>` + list.map((v) => `
-      <tr class="fr-row" data-id="${v.id}">
-        <td><b>${esc(v.plate)}</b></td>
-        <td>${esc([v.brand, v.model, v.version].filter(Boolean).join(' '))} ${v.year ? `<small class="muted">${v.year}</small>` : ''}${v.unit_name || v.unit ? `<br><small class="muted">${esc(v.unit_name || v.unit)}</small>` : ''}</td>
-        <td><span class="fr-st fr-st-${v.status}">${esc(v.status_label)}</span></td>
-        <td>${v.with ? `${esc(v.with.customer_name || '—')}<br><small class="muted">${frD(v.with.start_date)}${v.with.end_date ? ` → ${frD(v.with.end_date)}` : ''}</small>` : '<span class="muted">—</span>'}</td>
-        <td>${frKm(v.km)}</td>
-        <td>${v.next_revision ? `${v.next_revision.km != null ? frKm(v.next_revision.km) : ''}${v.next_revision.date ? `<br><small class="muted">até ${frD(v.next_revision.date)}</small>` : ''}` : '<span class="muted">—</span>'}</td>
-        <td>${frAlerts(v.alerts.filter((a) => a.level !== 'info')) || '<span class="muted">—</span>'}</td>
-      </tr>`).join('') : `<tr><td class="muted">${$('#frSearch').value || $('#frStatus').value || $('#frAlert').checked ? 'Nenhum veículo com esse filtro.' : fr.meta?.restricted ? 'Nenhum carro das suas unidades ainda.' : 'Nenhum veículo cadastrado ainda. Cadastre um a um ou importe a planilha do sistema de locação na aba 📤 Importar planilha.'}</td></tr>`;
-  } catch (err) { $('#frTable').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
+    const wrap = $('#frTable').parentElement; wrap.classList.add('ds-table-wrap'); $('#frTable').className = 'ds-table fr-mcards';
+    if (!list.length) {
+      const filtro = $('#frSearch').value || $('#frStatus').value || $('#frAlert').checked;
+      $('#frTable').innerHTML = '<tbody><tr><td data-fr-empty></td></tr></tbody>';
+      return dsEmpty($('[data-fr-empty]', $('#frTable')), filtro ? { icone: '🔎', titulo: 'Nenhum veículo com esse filtro', texto: 'Limpe a busca ou escolha outra situação.' }
+        : fr.meta?.restricted ? { icone: '🚗', titulo: 'Nenhum carro das suas unidades ainda' }
+          : { icone: '🚗', titulo: 'Nenhum veículo cadastrado ainda', texto: 'Cadastre um a um ou importe a planilha do sistema de locação na aba 📤 Importar planilha.', acao: fr.meta?.can_edit ? { rotulo: '➕ Cadastrar veículo', onClick: () => frotaForm(null) } : null });
+    }
+    $('#frTable').innerHTML = `<thead><tr><th>Placa</th><th>Veículo</th><th>Situação</th><th>Com quem</th><th class="ds-num">Km</th><th>Próxima revisão</th><th>Pendências</th></tr></thead><tbody>` + list.map((v) => `
+      <tr class="fr-row" data-id="${v.id}" tabindex="0">
+        <td data-l="Placa"><b class="fr-plate">${esc(v.plate)}</b></td>
+        <td data-l="Veículo">${esc([v.brand, v.model, v.version].filter(Boolean).join(' '))} ${v.year ? `<small class="muted">${v.year}</small>` : ''}${v.unit_name || v.unit ? `<br><small class="muted">📍 ${esc(v.unit_name || v.unit)}</small>` : ''}</td>
+        <td data-l="Situação"><span class="fr-st fr-st-${v.status}">${esc(v.status_label)}</span></td>
+        <td data-l="Com quem">${v.with ? `${esc(v.with.customer_name || '—')}<br><small class="muted">${frD(v.with.start_date)}${v.with.end_date ? ` → ${frD(v.with.end_date)}` : ''}</small>` : '<span class="muted">—</span>'}</td>
+        <td data-l="Km" class="ds-num">${frKm(v.km)}</td>
+        <td data-l="Próxima revisão">${v.next_revision ? `${v.next_revision.km != null ? frKm(v.next_revision.km) : ''}${v.next_revision.date ? `<br><small class="muted">até ${frD(v.next_revision.date)}</small>` : ''}` : '<span class="muted">—</span>'}</td>
+        <td data-l="Pendências">${frAlerts(v.alerts.filter((a) => a.level !== 'info')) || '<span class="muted">—</span>'}</td>
+      </tr>`).join('') + '</tbody>';
+  } catch (err) { $('#frTable').innerHTML = '<tbody><tr><td data-fr-err></td></tr></tbody>'; dsError($('[data-fr-err]', $('#frTable')), err, loadFrotaList); }
 }
 $('#frCards').addEventListener('click', (e) => {
   const b = e.target.closest('[data-fr-st]'); if (!b) return;
@@ -5073,6 +5083,7 @@ $('#frCards').addEventListener('click', (e) => {
   loadFrotaList();
 });
 $('#frTable').addEventListener('click', (e) => { const tr = e.target.closest('.fr-row'); if (tr) openFrotaVehicle(Number(tr.dataset.id)); });
+$('#frTable').addEventListener('keydown', (e) => { const tr = e.target.closest('.fr-row'); if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openFrotaVehicle(Number(tr.dataset.id)); } }); // 134: teclado
 
 function frBadge(s) {
   const n = s.pendencias + (s.multas_prazo || 0);
@@ -5091,9 +5102,10 @@ async function loadFrotaPend() {
     const { list } = await api('/api/frota/veiculos?alert=sim');
     const order = { vencido: 0, proximo: 1 };
     const items = list.flatMap((v) => v.alerts.filter((a) => a.level !== 'info').map((a) => ({ v, a }))).sort((x, y) => order[x.a.level] - order[y.a.level] || (x.v.plate < y.v.plate ? -1 : 1));
-    $('#frPendList').innerHTML = items.length ? `<table class="table com-table"><tr><th>Veículo</th><th>Pendência</th><th>Situação</th></tr>${items.map(({ v, a }) => `
-      <tr class="fr-row" data-id="${v.id}"><td>${frCar(v)}</td><td>${frAlerts([a])}</td><td>${esc(v.status_label)}${v.with ? ` · ${esc(v.with.customer_name || '')}` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">✅ Nenhuma pendência na frota.</p>';
-  } catch (err) { $('#frPendList').textContent = err.message; }
+    if (!items.length) return dsEmpty($('#frPendList'), { icone: '✅', titulo: 'Nenhuma pendência na frota', texto: 'Revisões, documentos e devoluções estão em dia.' });
+    $('#frPendList').innerHTML = `<div class="ds-table-wrap"><table class="ds-table fr-mcards"><thead><tr><th>Veículo</th><th>Pendência</th><th>Situação</th></tr></thead><tbody>${items.map(({ v, a }) => `
+      <tr class="fr-row" data-id="${v.id}"><td data-l="Veículo">${frCar(v)}</td><td data-l="Pendência">${frAlerts([a])}</td><td data-l="Situação"><span class="fr-st fr-st-${v.status}">${esc(v.status_label)}</span>${v.with ? ` <small class="muted">${esc(v.with.customer_name || '')}</small>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+  } catch (err) { dsError($('#frPendList'), err, loadFrotaPend); }
 }
 $('#frPendList').addEventListener('click', (e) => { const tr = e.target.closest('.fr-row'); if (tr) openFrotaVehicle(Number(tr.dataset.id)); });
 
@@ -5101,10 +5113,10 @@ async function loadFrotaAgenda() {
   try {
     const a = await api(`/api/frota/agenda?from=${$('#frAgFrom').value}&days=${$('#frAgDays').value}`);
     const icon = { saida: '🔑 Saída', devolucao: '↩️ Devolução', manutencao: '🔧 Manutenção' };
-    $('#frAgList').innerHTML = a.items.length ? `<table class="table com-table"><tr><th>Data</th><th>O quê</th><th>Veículo</th><th>Quem / onde</th></tr>${a.items.map((x) => `
-      <tr class="fr-row" data-id="${x.vehicle_id}"><td>${frD(x.date)}${x.late ? ' <span class="pt-late">⏰ atrasada</span>' : ''}</td><td>${icon[x.kind]}<br><small class="muted">${esc(x.label || '')}</small></td><td>${frCar(x)}</td><td>${esc(x.who || '—')}</td></tr>`).join('')}</table>`
-      : `<p class="muted">Nada agendado de ${frD(a.from)} a ${frD(a.to)}.</p>`;
-  } catch (err) { $('#frAgList').textContent = err.message; }
+    if (!a.items.length) return dsEmpty($('#frAgList'), { icone: '📅', titulo: 'Nada agendado', texto: `Sem saídas, devoluções ou manutenções de ${frD(a.from)} a ${frD(a.to)}.` });
+    $('#frAgList').innerHTML = `<div class="ds-table-wrap"><table class="ds-table fr-mcards"><thead><tr><th>Data</th><th>O quê</th><th>Veículo</th><th>Quem / onde</th></tr></thead><tbody>${a.items.map((x) => `
+      <tr class="fr-row" data-id="${x.vehicle_id}"><td data-l="Data">${frD(x.date)}${x.late ? ' <span class="ds-badge danger">⏰ atrasada</span>' : ''}</td><td data-l="O quê">${icon[x.kind]}<br><small class="muted">${esc(x.label || '')}</small></td><td data-l="Veículo">${frCar(x)}</td><td data-l="Quem / onde">${esc(x.who || '—')}</td></tr>`).join('')}</tbody></table></div>`;
+  } catch (err) { dsError($('#frAgList'), err, loadFrotaAgenda); }
 }
 $('#frAgList').addEventListener('click', (e) => { const tr = e.target.closest('.fr-row'); if (tr) openFrotaVehicle(Number(tr.dataset.id)); });
 
@@ -5125,32 +5137,55 @@ $('#frImportForm').addEventListener('submit', async (e) => {
 
 // ---------------------------------------------------------------- detalhe do veículo
 async function openFrotaVehicle(id) {
-  try { await frotaMeta(); if (!$('#frotaDlg').open) $('#frotaDlg').showModal(); fr.cur = await api(`/api/frota/veiculos/${id}`); } catch (err) { return alert(err.message); }
+  try { await frotaMeta(); if (!$('#frotaDlg').open) $('#frotaDlg').showModal(); fr.cur = await api(`/api/frota/veiculos/${id}`); } catch (err) { return dsToast(err.message, 'danger'); }
   renderFrotaVehicle();
 }
 function renderFrotaVehicle() {
   const v = fr.cur; const m = fr.meta; const ed = m.can_edit;
   const open = v.uses.find((u) => !u.returned_at && u.kind !== 'reserva') || v.uses.find((u) => !u.returned_at);
   const opt = (o, sel) => Object.entries(o).map(([k, l]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(l)}</option>`).join('');
-  const info = (l, x) => `<div><small class="muted">${l}</small><br>${x ?? '—'}</div>`;
+  const info = (l, x) => `<div class="fr-info-i"><small class="muted">${l}</small><span>${x ?? '—'}</span></div>`;
+  // 134: ficha organizada — topo com foto e dados principais; seções em abas (o conteúdo continua todo na página, as caixas dos outros módulos seguem nos mesmos lugares)
+  const lastRev = [v.last_rev_date ? frD(v.last_rev_date) : '', v.last_rev_km != null ? frKm(v.last_rev_km) : ''].filter(Boolean).join(' · ') || '—';
+  const tab = (k, l) => `<button type="button" class="ds-tab ${fr.vtab === k ? 'active' : ''}" data-fr-vtab="${k}" role="tab" aria-selected="${fr.vtab === k}">${l}</button>`;
+  const panel = (k, html) => `<section class="ds-tabpanel fr-vpanel ${fr.vtab === k ? '' : 'hidden'}" data-fr-vpanel="${k}" role="tabpanel">${html}</section>`;
+  if (!fr.vtab || fr.vtabFor !== v.id) { fr.vtab = 'resumo'; fr.vtabFor = v.id; }
   $('#frDetail').innerHTML = `
-    <p><button type="button" class="link" data-fr-back>← Voltar à lista</button></p>
-    <h3 style="margin:4px 0">🚗 ${esc(v.plate)} · ${esc([v.brand, v.model, v.version].filter(Boolean).join(' '))} ${v.year || ''} <span class="fr-st fr-st-${v.status}">${esc(v.status_label)}</span></h3>
-    <p>${frAlerts(v.alerts) || '<span class="muted">Sem pendências.</span>'}</p>
+    <p class="fr-back"><button type="button" class="btn small" data-fr-back>← Voltar à lista</button></p>
+    <header class="ds-card fr-hero">
+      <div class="fr-hero-photo" data-fr-photo aria-hidden="true"><span>🚗</span></div>
+      <div class="fr-hero-main">
+        <div class="fr-hero-title"><span class="fr-plate fr-plate-big">${esc(v.plate)}</span> <span class="fr-st fr-st-${v.status}">${esc(v.status_label)}</span></div>
+        <h3 class="ds-h2">${esc([v.brand, v.model, v.version].filter(Boolean).join(' ') || 'Veículo')} ${v.year ? `<span class="muted">${v.year}</span>` : ''}</h3>
+        <p class="fr-hero-meta muted">${[v.unit_name ? `📍 ${esc(v.unit_name)}` : '', v.category ? esc(v.category) : '', v.color ? esc(v.color) : ''].filter(Boolean).join(' · ') || '—'}</p>
+        <div class="fr-hero-alerts">${frAlerts(v.alerts) || '<span class="ds-badge ok">✓ Sem pendências</span>'}</div>
+        <p class="fr-actions">${ed ? '<button type="button" class="btn" data-fr-edit>✏️ Editar dados</button> ' : ''}<button type="button" class="btn" data-tk-new data-tk-type="placa" data-tk-ref="${esc(v.plate)}" data-tk-title="${esc(v.plate)}: ">📋 Criar tarefa</button>${ed ? ' <button type="button" class="btn" data-fr-insp>📸 Fazer vistoria</button>' : ''}</p>
+      </div>
+      <div class="ds-kpis fr-hero-kpis">
+        <div class="ds-kpi"><span class="ds-kpi-label">Km atual</span><strong class="ds-kpi-value ds-num">${frKm(v.km)}</strong>${v.km_at ? `<span class="ds-kpi-delta muted">em ${fmtDT2(v.km_at)}</span>` : ''}</div>
+        <div class="ds-kpi"><span class="ds-kpi-label">Próxima revisão</span><strong class="ds-kpi-value ds-num">${v.next_revision?.km != null ? frKm(v.next_revision.km) : v.next_revision?.date ? frD(v.next_revision.date) : '—'}</strong>${v.next_revision?.km != null && v.next_revision?.date ? `<span class="ds-kpi-delta muted">ou ${frD(v.next_revision.date)}</span>` : ''}</div>
+        <div class="ds-kpi"><span class="ds-kpi-label">${open ? (open.kind === 'reserva' ? 'Reservado para' : 'Está com') : 'Onde está'}</span><strong class="ds-kpi-value fr-kpi-txt">${open ? esc(open.customer_name || '—') : 'Na locadora'}</strong>${open?.end_date ? `<span class="ds-kpi-delta muted">volta ${frD(open.end_date)}</span>` : ''}</div>
+        <div class="ds-kpi"><span class="ds-kpi-label">Gasto com manutenção</span><strong class="ds-kpi-value ds-num">${money(v.cost_total_cents)}</strong></div>
+      </div>
+    </header>
+    <nav class="ds-tabs fr-vtabs" role="tablist" aria-label="Seções da ficha do veículo">
+      ${tab('resumo', '📋 Dados')}${tab('uso', '🔑 Locação e uso')}${tab('vist', '📸 Vistorias')}${tab('manut', '🔧 Manutenção')}${tab('docs', '📄 Documentos e custos')}${tab('hist', '🗂️ Histórico')}
+    </nav>
+    ${panel('resumo', `
+    <div class="ds-section"><h4 class="ds-section-title">Dados do veículo</h4>
     <div class="fr-info">
       ${info('Km atual', `${frKm(v.km)}${v.km_at ? ` <small class="muted">em ${fmtDT2(v.km_at)}</small>` : ''}`)}
-      ${info('Última revisão', v.last_rev_date || v.last_rev_km != null ? `${frD(v.last_rev_date)} · ${frKm(v.last_rev_km)}` : '—')}
-      ${info('Próxima revisão', v.next_revision ? `${v.next_revision.km != null ? frKm(v.next_revision.km) : ''} ${v.next_revision.date ? `ou ${frD(v.next_revision.date)}` : ''}` : '—')}
+      ${info('Última revisão', lastRev)}
+      ${info('Próxima revisão', v.next_revision ? `${v.next_revision.km != null ? frKm(v.next_revision.km) : ''} ${v.next_revision.date ? `${v.next_revision.km != null ? 'ou ' : ''}${frD(v.next_revision.date)}` : ''}` : '—')}
       ${info('Revisão a cada', `${frKm(v.rev_every_km || m.default_rev.km)} ou ${v.rev_every_months || m.default_rev.months} meses`)}
       ${info('IPVA', frD(v.ipva_due))}${info('Licenciamento', frD(v.licensing_due))}${info('Seguro', frD(v.insurance_due))}
       ${info('Cor', esc(v.color || '—'))}${info('Categoria', esc(v.category || '—'))}${info('Unidade', esc(v.unit_name || '—'))}${v.unit ? info('Filial (planilha)', esc(v.unit)) : ''}
       ${info('Renavam', esc(v.renavam || '—'))}${info('Chassi', esc(v.chassis || '—'))}
       ${info('Gasto com manutenção', money(v.cost_total_cents))}
     </div>
-    ${v.notes ? `<p class="small-note" style="white-space:pre-wrap">${esc(v.notes)}</p>` : ''}
-    <p class="fr-actions">${ed ? '<button type="button" class="btn" data-fr-edit>✏️ Editar dados</button> ' : ''}<button type="button" class="btn" data-tk-new data-tk-type="placa" data-tk-ref="${esc(v.plate)}" data-tk-title="${esc(v.plate)}: ">📋 Criar tarefa</button></p>
-
-    <h4 class="dash-h">Com quem está</h4>
+    ${v.notes ? `<p class="small-note" style="white-space:pre-wrap">${esc(v.notes)}</p>` : ''}</div>`)}
+    ${panel('uso', `
+    <div class="ds-section"><h4 class="ds-section-title">Com quem está</h4>
     ${open ? `<p>${open.kind === 'reserva' ? '📌 Reservado para' : '🔑 Está com'} <b>${esc(open.customer_name || '—')}</b> (${esc(open.kind_label)}) desde ${frD(open.start_date)}${open.end_date ? `, devolução prevista ${frD(open.end_date)}` : ''}${open.km_out != null ? ` · saiu com ${frKm(open.km_out)}` : ''}${open.contract_ref ? ` · contrato ${esc(open.contract_ref)}` : ''}</p>` : '<p class="muted">Está na locadora.</p>'}
     ${ed && open ? `<form class="rep-filters fr-form" data-fr-ret="${open.id}">
         <strong>${open.kind === 'reserva' ? 'Cancelar / encerrar reserva' : 'Registrar devolução'}</strong>
@@ -5177,20 +5212,18 @@ function renderFrotaVehicle() {
         </div>
         <div data-fr-ck></div>
         <label>Observação <input name="notes" /></label>
-        <p><button class="btn primary">Registrar</button></p></form></details>` : ''}
-
-    <h4 class="dash-h">📸 Vistorias</h4>
+        <p><button class="btn primary">Registrar</button></p></form></details>` : ''}</div>
+    <div class="ds-section"><h4 class="ds-section-title">Histórico de uso</h4>
+    ${v.uses.length ? `<div class="ds-table-wrap"><table class="ds-table"><tr><th>Tipo</th><th>Quem</th><th>Saída</th><th>Devolução</th><th>Km</th><th>Valor</th></tr>${v.uses.map((u) => `
+      <tr><td>${esc(u.kind_label)}</td><td>${esc(u.customer_name || '—')}${u.contract_ref ? `<br><small class="muted">${esc(u.contract_ref)}</small>` : ''}${u.reservation_code ? `<br><small class="muted">🔗 ${esc(u.reservation_code)}</small>` : ''}${u.link_justification ? `<br><small class="muted" title="Saída sem pedido de reserva">⚠️ ${esc(u.link_justification)}</small>` : ''}</td><td>${frD(u.start_date)}</td>
+      <td>${u.returned_at ? frD(u.returned_at) : `<span class="muted">prevista ${frD(u.end_date)}</span>`}</td><td>${frKm(u.km_out)}${u.km_in != null ? ` → ${frKm(u.km_in)}` : ''}</td><td>${u.amount_cents != null ? money(u.amount_cents) : '—'}</td></tr>`).join('')}</table></div>` : '<p class="muted">Sem registros.</p>'}</div>`)}
+    ${panel('vist', `
+    <div class="ds-section"><h4 class="ds-section-title">📸 Vistorias</h4>
     ${ed ? '<p><button type="button" class="btn primary" data-fr-insp>📸 Fazer vistoria</button></p>' : ''}
-    <div data-fr-insps><p class="muted">Carregando…</p></div>
-
-    <div data-fr-owner></div>
+    <div data-fr-insps><div class="ds-skeleton" style="height:48px"></div></div></div>`)}
+    ${panel('manut', `
     <div data-fr-os></div>
-    <div data-fr-sin></div>
-    <div data-fr-comb></div>
-    <div data-fr-gestao></div>
-    <div data-fr-cuidados></div>
-
-    <h4 class="dash-h">Manutenções</h4>
+    <div class="ds-section"><h4 class="ds-section-title">Manutenções</h4>
     ${ed ? `<details class="fr-box"><summary>🔧 Lançar manutenção</summary><form class="pt-new fr-form" data-fr-serv>
         <div class="rep-filters">
           <label>Tipo <select name="kind">${opt(m.service_kinds, 'revisao')}</select></label>
@@ -5204,19 +5237,21 @@ function renderFrotaVehicle() {
         <label>O que foi feito <textarea name="description" rows="2"></textarea></label>
         <p class="muted small-note">Revisão feita passa a ser a "última revisão" e o sistema calcula a próxima.</p>
         <p><button class="btn primary">Lançar</button></p></form></details>` : ''}
-    ${v.services.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Data</th><th>Tipo</th><th>Km</th><th>O que / onde</th><th>Valor</th><th>Situação</th></tr>${v.services.map((s) => `
-      <tr><td>${frD(s.date)}</td><td>${esc(s.kind_label)}</td><td>${frKm(s.km)}</td><td>${esc(s.description || '')}${s.supplier_name ? `<br><small class="muted">${esc(s.supplier_name)}</small>` : ''}</td><td>${money(s.cost_cents)}</td>
-      <td>${esc(s.status_label)}${ed && s.status === 'agendada' ? ` <button type="button" class="link" data-fr-done="${s.id}">marcar feita</button> · <button type="button" class="link" data-fr-cancel="${s.id}">cancelar</button>` : ''}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhuma manutenção lançada.</p>'}
-
-    <h4 class="dash-h">Histórico de uso</h4>
-    ${v.uses.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Tipo</th><th>Quem</th><th>Saída</th><th>Devolução</th><th>Km</th><th>Valor</th></tr>${v.uses.map((u) => `
-      <tr><td>${esc(u.kind_label)}</td><td>${esc(u.customer_name || '—')}${u.contract_ref ? `<br><small class="muted">${esc(u.contract_ref)}</small>` : ''}${u.reservation_code ? `<br><small class="muted">🔗 ${esc(u.reservation_code)}</small>` : ''}${u.link_justification ? `<br><small class="muted" title="Saída sem pedido de reserva">⚠️ ${esc(u.link_justification)}</small>` : ''}</td><td>${frD(u.start_date)}</td>
-      <td>${u.returned_at ? frD(u.returned_at) : `<span class="muted">prevista ${frD(u.end_date)}</span>`}</td><td>${frKm(u.km_out)}${u.km_in != null ? ` → ${frKm(u.km_in)}` : ''}</td><td>${u.amount_cents != null ? money(u.amount_cents) : '—'}</td></tr>`).join('')}</table></div>` : '<p class="muted">Sem registros.</p>'}
-
+    ${v.services.length ? `<div class="ds-table-wrap"><table class="ds-table"><tr><th>Data</th><th>Tipo</th><th>Km</th><th>O que / onde</th><th class="ds-num">Valor</th><th>Situação</th></tr>${v.services.map((s) => `
+      <tr><td>${frD(s.date)}</td><td>${esc(s.kind_label)}</td><td>${frKm(s.km)}</td><td>${esc(s.description || '')}${s.supplier_name ? `<br><small class="muted">${esc(s.supplier_name)}</small>` : ''}</td><td class="ds-num">${money(s.cost_cents)}</td>
+      <td>${esc(s.status_label)}${ed && s.status === 'agendada' ? ` <button type="button" class="link" data-fr-done="${s.id}">marcar feita</button> · <button type="button" class="link" data-fr-cancel="${s.id}">cancelar</button>` : ''}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhuma manutenção lançada.</p>'}</div>
+    <div data-fr-cuidados></div>`)}
+    ${panel('docs', `
+    <div data-fr-gestao></div>
+    <div data-fr-comb></div>
+    <div data-fr-sin></div>
+    <div data-fr-owner></div>`)}
+    ${panel('hist', `
     ${v.fines?.length ? `<h4 class="dash-h">Multas</h4><ul class="fr-links">${v.fines.map((x) => `<li><button type="button" class="link" data-fr-fine="${x.id}">🧾 ${frD(x.infraction_date)}</button> ${esc(x.description || x.ait || '')} · ${money(x.amount_cents)} <small class="muted">${esc((fm.meta?.status || {})[x.status] || x.status)}</small></li>`).join('')}</ul>` : ''}
     ${v.requests.length || v.maintenance_requests.length ? `<h4 class="dash-h">Pedidos com esta placa</h4><ul class="fr-links">
       ${v.requests.map((r) => `<li><button type="button" class="link" data-fr-req="${r.id}">📥 ${esc(r.protocol)}</button> ${esc(r.summary || '')} <small class="muted">${fmtDT2(r.created_at)}</small></li>`).join('')}
-      ${v.maintenance_requests.map((r) => `<li>🔧 ${esc(r.protocol || '')} ${esc(r.category || '')}: ${esc(r.problem || '')} ${r.km ? `<small class="muted">(${frKm(r.km)})</small>` : ''} <small class="muted">${fmtDT2(r.created_at)}</small></li>`).join('')}</ul>` : ''}`;
+      ${v.maintenance_requests.map((r) => `<li>🔧 ${esc(r.protocol || '')} ${esc(r.category || '')}: ${esc(r.problem || '')} ${r.km ? `<small class="muted">(${frKm(r.km)})</small>` : ''} <small class="muted">${fmtDT2(r.created_at)}</small></li>`).join('')}</ul>` : ''}
+    ${!v.fines?.length && !v.requests.length && !v.maintenance_requests.length ? '<div data-fr-hist-empty></div>' : ''}`)}`;
   frPane('frDetail');
   if (fr.meta.can_os) window.osVehicleBox?.(v, $('[data-fr-os]', $('#frDetail'))); // histórico de OS do carro (public/manutencao.js)
   if (fr.meta.can_sin) window.sinVehicleBox?.(v, $('[data-fr-sin]', $('#frDetail'))); // sinistros e apólices do carro (public/sinistros.js)
@@ -5226,22 +5261,37 @@ function renderFrotaVehicle() {
   window.fcVehicleBox?.(v, $('[data-fr-cuidados]', $('#frDetail'))); // 101: pneus, recall e garantias do carro (public/frota-cuidados.js)
   window.ckSaidaBox?.(v, $('[data-fr-use]', $('#frDetail'))); // saída ligada ao pedido de reserva/contrato (public/contratos-extra.js)
   window.caucaoBox?.(v, open, $('[data-fr-caucao]', $('#frDetail'))); // 085: caução no cartão / manual da saída (public/contratos-extra.js)
+  const he = $('[data-fr-hist-empty]', $('#frDetail')); if (he) dsEmpty(he, { icone: '🗂️', titulo: 'Sem multas nem pedidos com esta placa' });
   api(`/api/frota/veiculos/${v.id}/vistorias`).then(({ list }) => {
     const box = $('[data-fr-insps]', $('#frDetail')); if (!box) return;
-    box.innerHTML = list.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Quando</th><th>Tipo</th><th>Km</th><th>Combustível</th><th>Fotos</th><th>Checklist</th></tr>${list.map((i) => `
+    frHeroPhoto(v, list); // 134: foto da última vistoria no topo da ficha
+    box.innerHTML = list.length ? `<div class="ds-table-wrap"><table class="ds-table"><tr><th>Quando</th><th>Tipo</th><th>Km</th><th>Combustível</th><th>Fotos</th><th>Checklist</th></tr>${list.map((i) => `
       <tr class="fr-row" data-insp="${i.id}"><td>${fmtDT2(i.created_at)}</td><td>${esc(i.kind_label)}${i.sent_at ? ' <small title="Enviada ao cliente">📲</small>' : ''}</td><td>${frKm(i.km)}</td><td>${esc(i.fuel_label || '—')}</td><td>${i.photos}</td><td>${i.problems ? `<span class="fr-al fr-al-soon">${i.problems} observação(ões)</span>` : 'OK'}</td></tr>`).join('')}</table></div>`
-      : '<p class="muted">Nenhuma vistoria. Faça na saída e na devolução: o sistema compara as duas.</p>';
-  }).catch(() => {});
+      : '<div class="ds-empty"><div class="ds-empty-icon" aria-hidden="true">📸</div><div class="ds-empty-title">Nenhuma vistoria</div><div>Faça na saída e na devolução: o sistema compara as duas.</div></div>';
+  }).catch((err) => { const box = $('[data-fr-insps]', $('#frDetail')); if (box) dsError(box, err); });
 }
-const frSend = async (fn) => { try { fr.cur = await fn(); toast('Salvo'); renderFrotaVehicle(); refreshFrotaBadge(); } catch (err) { alert(err.message); } };
+/** 134: foto do carro no topo da ficha = foto lateral/frente da vistoria mais recente que tenha fotos (nada novo no servidor). */
+async function frHeroPhoto(v, list) {
+  const last = (list || []).find((i) => i.photos > 0); if (!last) return;
+  try {
+    const insp = await api(`/api/frota/vistorias/${last.id}`);
+    const ph = ['lateral_esq', 'lateral_dir', 'frente', 'traseira'].map((p) => insp.photos.find((x) => x.position === p)).find(Boolean) || insp.photos[0];
+    const box = $('[data-fr-photo]', $('#frDetail')); if (!ph || !box || fr.cur?.id !== v.id) return;
+    box.innerHTML = `<img src="/api/frota/fotos/${ph.id}" alt="Foto do veículo ${esc(v.plate)} (${esc(ph.position_label || '')})" loading="lazy" />`;
+    box.title = `Vistoria de ${fmtDT2(insp.created_at)}`;
+  } catch { /* sem foto: fica o ícone */ }
+}
+const frSend = async (fn) => { try { fr.cur = await fn(); toast('Salvo'); renderFrotaVehicle(); refreshFrotaBadge(); } catch (err) { dsToast(err.message, 'danger'); } };
 $('#frDetail').addEventListener('click', (e) => {
   const t = e.target;
+  const vt = t.closest('[data-fr-vtab]');
+  if (vt) { fr.vtab = vt.dataset.frVtab; $$('#frDetail [data-fr-vtab]').forEach((b) => { b.classList.toggle('active', b === vt); b.setAttribute('aria-selected', b === vt); }); $$('#frDetail [data-fr-vpanel]').forEach((p) => p.classList.toggle('hidden', p.dataset.frVpanel !== fr.vtab)); return; }
   if (t.closest('[data-fr-back]')) { frPane('frList'); return loadFrotaList(); }
   if (t.closest('[data-fr-edit]')) return frotaForm(fr.cur);
   if (t.closest('[data-fr-insp]')) return vistoriaForm(fr.cur);
   const insp = t.closest('[data-insp]'); if (insp) return openVistoria(Number(insp.dataset.insp));
   const done = t.closest('[data-fr-done]'); if (done) return frSend(() => api(`/api/frota/servicos/${done.dataset.frDone}`, { method: 'PUT', body: { status: 'feita' } }));
-  const can = t.closest('[data-fr-cancel]'); if (can && confirm('Cancelar esta manutenção agendada?')) return frSend(() => api(`/api/frota/servicos/${can.dataset.frCancel}`, { method: 'PUT', body: { status: 'cancelada' } }));
+  const can = t.closest('[data-fr-cancel]'); if (can) return dsConfirm({ titulo: 'Cancelar manutenção', texto: 'Cancelar esta manutenção agendada?', confirmar: 'Cancelar manutenção', perigo: true }).then((ok) => ok && frSend(() => api(`/api/frota/servicos/${can.dataset.frCancel}`, { method: 'PUT', body: { status: 'cancelada' } })));
   const req = t.closest('[data-fr-req]'); if (req) { $('#frotaDlg').close(); return openPortal({ id: Number(req.dataset.frReq) }); }
   const fine = t.closest('[data-fr-fine]'); if (fine) return openMulta(Number(fine.dataset.frFine));
 });
@@ -5437,7 +5487,7 @@ $('#fmForm').addEventListener('submit', async (e) => {
 });
 
 async function openMulta(id) {
-  try { await frotaMeta(); if (!fm.meta) await loadMultas(); if (!$('#frotaDlg').open) $('#frotaDlg').showModal(); fm.cur = await api(`/api/frota/multas/${id}`); } catch (err) { return alert(err.message); }
+  try { await frotaMeta(); if (!fm.meta) await loadMultas(); if (!$('#frotaDlg').open) $('#frotaDlg').showModal(); fm.cur = await api(`/api/frota/multas/${id}`); } catch (err) { return dsToast(err.message, 'danger'); }
   renderMulta();
 }
 function renderMulta() {
@@ -5471,12 +5521,12 @@ $('#fmDetail').addEventListener('click', async (e) => {
   if (t.closest('[data-fm-list]')) { frPane('frMultas'); return loadMultas(); }
   if (t.closest('[data-fm-edit]')) return multaForm(x);
   const req = t.closest('[data-fm-req]'); if (req) { $('#frotaDlg').close(); return openPortal({ id: Number(req.dataset.fmReq) }); }
-  const save = async (body) => { try { fm.cur = await api(`/api/frota/multas/${x.id}`, { method: 'PUT', body }); toast('Salvo'); renderMulta(); refreshFrotaBadge(); } catch (err) { alert(err.message); } };
+  const save = async (body) => { try { fm.cur = await api(`/api/frota/multas/${x.id}`, { method: 'PUT', body }); toast('Salvo'); renderMulta(); refreshFrotaBadge(); } catch (err) { dsToast(err.message, 'danger'); } };
   if (t.closest('[data-fm-usedriver]')) return save({ driver_name: x.request.driver_name, driver_cnh: x.request.driver_cnh || '' });
   const st = t.closest('[data-fm-st]'); if (st) return save({ status: st.dataset.fmSt });
   if (t.closest('[data-fm-ask]')) {
-    if (!x.customer_name || !x.phone || !x.doc) { alert('Preencha nome, WhatsApp e CPF/CNPJ do cliente (botão ✏️ Editar) antes de avisar.'); return; }
-    if (!confirm(`Abrir a solicitação e avisar ${x.customer_name} no WhatsApp ${fmtPhone(x.phone)}?`)) return;
+    if (!x.customer_name || !x.phone || !x.doc) { dsToast('Preencha nome, WhatsApp e CPF/CNPJ do cliente (botão ✏️ Editar) antes de avisar.', 'warn'); return; }
+    if (!(await dsConfirm({ titulo: 'Avisar o cliente', texto: `Abrir a solicitação e avisar ${x.customer_name} no WhatsApp ${fmtPhone(x.phone)}?`, confirmar: 'Avisar' }))) return;
     try {
       const r = await api(`/api/frota/multas/${x.id}/avisar`, { method: 'POST', body: {} });
       toast(r.notified ? `📲 Cliente avisado (${r.protocol})` : `Solicitação ${r.protocol} aberta`);
@@ -5550,7 +5600,7 @@ $('#viForm').addEventListener('click', (e) => {
 $('#viForm').addEventListener('change', async (e) => {
   const inp = e.target.closest('input[type=file][data-pos]'); if (!inp) return;
   for (const file of inp.files) {
-    if (vi.photos.length >= vi.meta.max_photos) { alert(`No máximo ${vi.meta.max_photos} fotos`); break; }
+    if (vi.photos.length >= vi.meta.max_photos) { dsToast(`No máximo ${vi.meta.max_photos} fotos`, 'warn'); break; }
     const small = await viShrink(file);
     vi.photos.push({ file: small, pos: inp.dataset.pos, url: URL.createObjectURL(small) });
   }
@@ -5574,7 +5624,7 @@ $('#viForm').addEventListener('submit', async (e) => {
 });
 
 async function openVistoria(id) {
-  try { await viMeta(); vi.cur = await api(`/api/frota/vistorias/${id}`); } catch (err) { return alert(err.message); }
+  try { await viMeta(); vi.cur = await api(`/api/frota/vistorias/${id}`); } catch (err) { return dsToast(err.message, 'danger'); }
   renderVistoria();
 }
 function renderVistoria() {

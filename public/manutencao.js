@@ -3,6 +3,11 @@
 // Também mostra o histórico de OS no detalhe do veículo. Usa os utilitários globais de app.js:
 // $, $$, api, esc, toast, frPane, fr. Documentação: docs/MANUTENCAO.md
 (() => {
+  // 134: diálogos do padrão SAL (public/ds.js) no lugar de alert/confirm/prompt do navegador
+  const dsSure = (texto) => dsConfirm({ titulo: 'Confirmar', texto, confirmar: 'Confirmar' });
+  const dsAsk = (texto, padrao = '') => { const p = dsPrompt({ titulo: 'Informe', texto, rotulo: 'Resposta', obrigatorio: false }); const v = document.querySelector('dialog[open] [data-v]'); if (v && padrao) v.value = padrao; return p; };
+  const dsFail = (m) => dsToast(String(m ?? ''), 'danger');
+  const dsWarn = (m) => dsToast(String(m ?? ''), 'warn');
   const os = { meta: null, cur: null, pre: null };
   const brl = (c) => (c == null ? '—' : (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
   const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '—');
@@ -122,10 +127,10 @@
 
   // ======================================================== detalhe
   async function openOrder(id) {
-    try { await ensure(); renderDetail(await api(`/api/manutencao/os/${id}`)); } catch (err) { alert(err.message); }
+    try { await ensure(); renderDetail(await api(`/api/manutencao/os/${id}`)); } catch (err) { dsFail(err.message); }
   }
-  window.osOpen = async (id) => { try { await ensure(); } catch (err) { return alert(err.message); } if (!$('#frotaDlg').open) $('#frotaDlg').showModal(); return openOrder(id); };
-  window.osNew = async (pre = {}) => { try { await ensure(true); } catch (err) { return alert(err.message); } if (!$('#frotaDlg').open) $('#frotaDlg').showModal(); formNew(pre); };
+  window.osOpen = async (id) => { try { await ensure(); } catch (err) { return dsFail(err.message); } if (!$('#frotaDlg').open) $('#frotaDlg').showModal(); return openOrder(id); };
+  window.osNew = async (pre = {}) => { try { await ensure(true); } catch (err) { return dsFail(err.message); } if (!$('#frotaDlg').open) $('#frotaDlg').showModal(); formNew(pre); };
 
   function itemRow(it = {}) {
     return `<tr data-os-item><td><select name="kind">${opt(os.meta.item_kinds, it.kind || 'peca')}</select></td>
@@ -228,8 +233,8 @@
     show();
   }
 
-  const act = async (fn, msg) => { try { const w = await fn(); if (w?.alcada && !w.alcada.concluida) { toast(`✍️ ${w.alcada.mensagem}`); window.refreshAlcadasBadge?.(); } else if (msg) toast(msg); renderDetail(w); window.refreshFrotaBadge?.(); } catch (err) { alert(err.message); } };
-  document.addEventListener('click', (e) => {
+  const act = async (fn, msg) => { try { const w = await fn(); if (w?.alcada && !w.alcada.concluida) { toast(`✍️ ${w.alcada.mensagem}`); window.refreshAlcadasBadge?.(); } else if (msg) toast(msg); renderDetail(w); window.refreshFrotaBadge?.(); } catch (err) { dsFail(err.message); } };
+  document.addEventListener('click', async (e) => {
     const root = el(); if (!root || !root.contains(e.target)) return;
     const t = e.target;
     const row = t.closest('[data-os-id]'); if (row) return openOrder(Number(row.dataset.osId));
@@ -243,14 +248,14 @@
     if (a === 'tirar-item') { b.closest('[data-os-item]').remove(); recalcItems(); return; }
     if (a === 'enviar') return act(() => api(`/api/manutencao/os/${w.id}/enviar`, { method: 'POST' }), 'Enviado para aprovação');
     if (a === 'aprovar') {
-      if (!confirm(`Aprovar o orçamento de ${brl(w.total_cents)} da ${w.code} (${w.plate}) com ${w.supplier_name || 'a oficina'}? Fica registrado que você aprovou.`)) return;
+      if (!await dsSure(`Aprovar o orçamento de ${brl(w.total_cents)} da ${w.code} (${w.plate}) com ${w.supplier_name || 'a oficina'}? Fica registrado que você aprovou.`)) return;
       return act(() => api(`/api/manutencao/os/${w.id}/aprovar`, { method: 'POST', body: { total_cents: w.total_cents } }), 'Orçamento aprovado');
     }
-    if (a === 'reprovar') { const reason = prompt('Motivo da reprovação (vai para o histórico):'); if (!reason) return; return act(() => api(`/api/manutencao/os/${w.id}/reprovar`, { method: 'POST', body: { reason } }), 'Orçamento reprovado'); }
-    if (a === 'cancelar') { const reason = prompt(`Cancelar a ${w.code}? Diga o motivo (nada é apagado):`); if (!reason) return; return act(() => api(`/api/manutencao/os/${w.id}/cancelar`, { method: 'POST', body: { reason } }), 'OS cancelada'); }
+    if (a === 'reprovar') { const reason = await dsAsk('Motivo da reprovação (vai para o histórico):'); if (!reason) return; return act(() => api(`/api/manutencao/os/${w.id}/reprovar`, { method: 'POST', body: { reason } }), 'Orçamento reprovado'); }
+    if (a === 'cancelar') { const reason = await dsAsk(`Cancelar a ${w.code}? Diga o motivo (nada é apagado):`); if (!reason) return; return act(() => api(`/api/manutencao/os/${w.id}/cancelar`, { method: 'POST', body: { reason } }), 'OS cancelada'); }
   });
   document.addEventListener('input', (e) => { if (e.target.closest('#osItems')) recalcItems(); });
-  document.addEventListener('submit', (e) => {
+  document.addEventListener('submit', async (e) => {
     const f = e.target.closest('[data-os-form]'); if (!f || !el()?.contains(f)) return;
     e.preventDefault();
     const w = os.cur; const kind = f.dataset.osForm;
@@ -266,7 +271,7 @@
     if (kind === 'iniciar') return act(() => api(`/api/manutencao/os/${w.id}/iniciar`, { method: 'POST', body: Object.fromEntries(new FormData(f)) }), 'Em execução: carro indisponível na Frota');
     if (kind === 'concluir') {
       const body = Object.fromEntries(new FormData(f)); body.conta_pagar = f.conta_pagar?.checked ? '1' : '0';
-      if (!confirm(`Concluir a ${w.code} com custo de R$ ${body.final_cost}?${body.conta_pagar === '1' ? ' Será lançada uma conta a pagar EM ABERTO no Financeiro.' : ''}`)) return;
+      if (!await dsSure(`Concluir a ${w.code} com custo de R$ ${body.final_cost}?${body.conta_pagar === '1' ? ' Será lançada uma conta a pagar EM ABERTO no Financeiro.' : ''}`)) return;
       return act(() => api(`/api/manutencao/os/${w.id}/concluir`, { method: 'POST', body }), 'OS concluída');
     }
     if (kind === 'anexo') return act(() => api(`/api/manutencao/os/${w.id}/anexos`, { method: 'POST', body: new FormData(f) }), 'Anexo enviado');

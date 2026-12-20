@@ -1592,6 +1592,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('href="/css/pessoas.css"', `href="/css/pessoas.css?v=${BUILD}"`) // 136
   .replace('src="/ds-chart.js"', `src="/ds-chart.js?v=${BUILD}"`)
   .replace('href="/css/relatorios.css"', `href="/css/relatorios.css?v=${BUILD}"`)
+  .replace('href="/css/frota.css"', `href="/css/frota.css?v=${BUILD}"`) // 134: UX da frota, compras, estoque e patrimônio
   .replace('src="/tarefas.js"', `src="/tarefas.js?v=${BUILD}"`)
   .replace('src="/empresas.js"', `src="/empresas.js?v=${BUILD}"`)
   .replace('src="/faturamento.js"', `src="/faturamento.js?v=${BUILD}"`)

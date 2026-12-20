@@ -4,9 +4,14 @@
 // mensagem ao cliente (enviados só por uma pessoa) e linha do tempo. Usa os utilitários globais de app.js:
 // $, $$, api, esc, toast, frPane, state. Documentação: docs/MANUTENCAO.md (seção "Assistência 24h")
 (() => {
+  // 134: diálogos do padrão SAL (public/ds.js) no lugar de alert/confirm/prompt do navegador
+  const dsSure = (texto) => dsConfirm({ titulo: 'Confirmar', texto, confirmar: 'Confirmar' });
+  const dsAsk = (texto, padrao = '') => { const p = dsPrompt({ titulo: 'Informe', texto, rotulo: 'Resposta', obrigatorio: false }); const v = document.querySelector('dialog[open] [data-v]'); if (v && padrao) v.value = padrao; return p; };
+  const dsFail = (m) => dsToast(String(m ?? ''), 'danger');
+  const dsWarn = (m) => dsToast(String(m ?? ''), 'warn');
   const as = { meta: null, cur: null, filter: 'abertos', q: '', providers: [] };
   const el = () => $('#frAss');
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsFail(err.message);
   const opt = (obj, cur, empty) => (empty != null ? `<option value="">${esc(empty)}</option>` : '') + Object.entries(obj).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(v)}</option>`).join('');
   const listOpt = (list, cur, label = (x) => x.name || x.label) => list.map((x) => `<option value="${x.id}"${String(x.id) === String(cur ?? '') ? ' selected' : ''}>${esc(label(x))}</option>`).join('');
   const brl = (c) => (c == null ? '—' : (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
@@ -135,7 +140,7 @@
     try { as.cur = await api(`/api/assistencia/chamados/${id}`); } catch (err) { return fail(err); }
     renderDetail();
   }
-  window.assOpen = async (id) => { try { await ensure(); } catch (err) { return alert(err.message); } if (!$('#frotaDlg').open) $('#frotaDlg').showModal(); if (typeof frPane === 'function') frPane('frAss'); return openCall(id); };
+  window.assOpen = async (id) => { try { await ensure(); } catch (err) { return dsFail(err.message); } if (!$('#frotaDlg').open) $('#frotaDlg').showModal(); if (typeof frPane === 'function') frPane('frAss'); return openCall(id); };
   function renderDetail() {
     const c = as.cur; const m = as.meta;
     const act = c.can_act && c.open;
@@ -259,7 +264,7 @@
       if (a === 'cancelar-novo') { $('#assNew').innerHTML = ''; return null; }
       if (a === 'sugerir') return suggest($('#assNewForm'));
       if (a === 'prazo') {
-        const v = prompt('Prazo-alvo da 1ª resposta, em minutos (5 a 1440):', String(as.meta.sla_minutes));
+        const v = await dsAsk('Prazo-alvo da 1ª resposta, em minutos (5 a 1440):', String(as.meta.sla_minutes));
         if (v === null) return null;
         await api('/api/assistencia/config', { method: 'PUT', body: { sla_minutes: Number(v) } }); toast('Prazo-alvo salvo (vale para os próximos chamados)'); await ensure(true); return renderList();
       }
@@ -274,17 +279,17 @@
       if (a === 'assumir') r = await post(`${base}/plantonista`, { user_id: as.meta.me });
       else if (a === 'plantao') r = await post(`${base}/plantonista`, { user_id: $('#assPlant').value });
       else if (a === 'mover') {
-        const note = prompt(`Mudar para "${as.meta.status[b.dataset.st]}". Observação (opcional):`);
+        const note = await dsAsk(`Mudar para "${as.meta.status[b.dataset.st]}". Observação (opcional):`);
         if (note === null) return null;
         r = await post(`${base}/situacao`, { status: b.dataset.st, note });
       } else if (a === 'encerrar') {
-        const note = prompt('Encerrar o chamado. Observação final (opcional):');
+        const note = await dsAsk('Encerrar o chamado. Observação final (opcional):');
         if (note === null) return null;
         try { r = await post(`${base}/encerrar`, { note }); } catch (err) {
-          if (err.message.includes('prestador sem conclusão') && confirm(`${err.message}\n\nEncerrar assim mesmo?`)) r = await post(`${base}/encerrar`, { note, force: '1' }); else throw err;
+          if (err.message.includes('prestador sem conclusão') && await dsSure(`${err.message}\n\nEncerrar assim mesmo?`)) r = await post(`${base}/encerrar`, { note, force: '1' }); else throw err;
         }
       } else if (a === 'cancelar') {
-        const reason = prompt('Motivo do cancelamento:');
+        const reason = await dsAsk('Motivo do cancelamento:');
         if (!reason) return null;
         r = await post(`${base}/cancelar`, { reason });
       } else if (a === 'editar') return editForm();
@@ -293,13 +298,13 @@
       else if (a === 'fechar-act') { $('#assAct').innerHTML = ''; return null; }
       else if (a === 'd-chegou') r = await post(`${base}/prestadores/${b.dataset.did}`, { action: 'chegou' });
       else if (a === 'd-concluido') r = await post(`${base}/prestadores/${b.dataset.did}`, { action: 'concluido' });
-      else if (a === 'd-cancelar') { const reason = prompt('Motivo (ex.: prestador não atendeu, demora):'); if (!reason) return null; r = await post(`${base}/prestadores/${b.dataset.did}`, { action: 'cancelado', reason }); }
-      else if (a === 'd-custo') { const v = prompt('Custo informado pelo prestador (R$):', b.dataset.cost || ''); if (v === null) return null; r = await post(`${base}/prestadores/${b.dataset.did}`, { cost: v }); }
+      else if (a === 'd-cancelar') { const reason = await dsAsk('Motivo (ex.: prestador não atendeu, demora):'); if (!reason) return null; r = await post(`${base}/prestadores/${b.dataset.did}`, { action: 'cancelado', reason }); }
+      else if (a === 'd-custo') { const v = await dsAsk('Custo informado pelo prestador (R$):', b.dataset.cost || ''); if (v === null) return null; r = await post(`${base}/prestadores/${b.dataset.did}`, { cost: v }); }
       else if (a === 'os') {
-        if (!confirm('Abrir uma OS de manutenção ligada a este chamado? O orçamento e a aprovação seguem o fluxo da aba 🔧 Ordens de serviço.')) return null;
+        if (!await dsSure('Abrir uma OS de manutenção ligada a este chamado? O orçamento e a aprovação seguem o fluxo da aba 🔧 Ordens de serviço.')) return null;
         r = await post(`${base}/os`, {}); toast(`${r.opened_work_order.code} aberta`);
       } else if (a === 'sinistro') {
-        if (!confirm('Registrar um sinistro ligado a este chamado? As decisões seguem o fluxo da aba 🛡️ Sinistros e seguros.')) return null;
+        if (!await dsSure('Registrar um sinistro ligado a este chamado? As decisões seguem o fluxo da aba 🛡️ Sinistros e seguros.')) return null;
         r = await post(`${base}/sinistro`, {}); toast(`${r.opened_claim.code} registrado`);
       } else if (a === 'ver-os') return window.osOpen?.(Number(b.dataset.id));
       else if (a === 'ver-sin') return window.sinOpen?.(Number(b.dataset.id));
@@ -308,7 +313,7 @@
       else if (a === 'msg-copiar') { await navigator.clipboard?.writeText($('#assMsgText').value); toast('Texto copiado'); return null; }
       else if (a === 'msg-registrar') r = await post(`${base}/mensagem`, { text: $('#assMsgText').value, via: 'manual' });
       else if (a === 'msg-portal') {
-        if (!confirm('Enviar esta mensagem ao cliente pela solicitação do site (aparece no acompanhamento e vai pelo WhatsApp, como em Solicitações)?')) return null;
+        if (!await dsSure('Enviar esta mensagem ao cliente pela solicitação do site (aparece no acompanhamento e vai pelo WhatsApp, como em Solicitações)?')) return null;
         r = await post(`${base}/mensagem`, { text: $('#assMsgText').value, via: 'solicitacao' }); toast('Mensagem enviada');
       }
       if (r) { as.cur = r; renderDetail(); }
