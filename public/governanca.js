@@ -17,7 +17,7 @@
   const fxTxt = (fx) => fx.map((x) => `${x.ate_cents != null ? `até ${brl(x.ate_cents)}` : 'acima'}: ${x.horas} h`).join(' · '); // 115
   const card = (inner) => `<div style="border:1px solid var(--line,#ddd);border-radius:10px;padding:12px;margin:10px 0">${inner}</div>`;
   const grid = 'class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px"';
-  const tag = (bg, fg, label) => `<span class="fr-al" style="background:${bg};color:${fg};font-weight:600;padding:1px 6px;border-radius:8px">${esc(label)}</span>`;
+  const tag = (bg, fg, label) => `<span class="ds-badge ${({ '#e3f2fd': 'info', '#fdecea': 'danger', '#fff4e5': 'warn', '#e8f5e9': 'ok' })[bg] || 'muted'}">${esc(label)}</span>`; // 136: cores do padrão (funcionam no escuro)
   const SLA = { estourado: ['#fdecea', '#b42318', 'prazo estourado'], vencendo: ['#fff4e5', '#8a5300', 'vencendo'], no_prazo: ['#e8f5e9', '#2e7d32', 'no prazo'], sem_sla: ['#eee', '#555', 'sem SLA'] };
   const SIT = { vencida: ['#fdecea', '#b42318', 'vencida'], alerta: ['#fff4e5', '#8a5300', 'em alerta'], em_dia: ['#e8f5e9', '#2e7d32', 'em dia'], cumprida: ['#e3f2fd', '#0b5394', 'cumprida'], cancelada: ['#eee', '#555', 'cancelada'] };
   const opts = (obj, cur, empty) => (empty != null ? `<option value="">${esc(empty)}</option>` : '') + Object.entries(obj).map(([k, v]) => `<option value="${esc(k)}"${String(k) === String(cur ?? '') ? ' selected' : ''}>${esc(v)}</option>`).join('');
@@ -321,7 +321,7 @@
     let r;
     try { r = await api('/api/governanca/avisos'); } catch (err) { return errBox('govAvisos', err); }
     const ST = { enviado: ['#e8f5e9', '#2e7d32', 'enviado'], falhou: ['#fdecea', '#b42318', 'falhou'], sem_aparelho: ['#eee', '#555', 'sem notificação no aparelho'], enviando: ['#fff4e5', '#8a5300', 'enviando'] };
-    const chk = (n, on, label) => `<label><input type="checkbox" name="${n}" value="1"${on ? ' checked' : ''}/> ${label}</label>`;
+    const chk = (n, on, label) => `<label class="check p-check"><input type="checkbox" name="${n}" value="1"${on ? ' checked' : ''}/> ${label}</label>`;
     const rows = r.registro.map((l) => `<tr><td>${br(l.day)}</td><td>${l.kind === 'acao' ? '📌 Ação' : '🏛️ Obrigação'} #${l.item_id}</td><td>${esc(l.user_name || '—')}</td><td>${l.channel === 'whatsapp' ? 'WhatsApp' : 'Notificação'}</td><td>${tag(...(ST[l.status] || ST.enviando))}${l.error ? `<br><small class="muted">${esc(l.error)}</small>` : ''}</td></tr>`).join('');
     box('govAvisos').innerHTML = `<p class="muted small-note">Lembra o responsável das <b>obrigações societárias</b> dentro da antecedência de alerta de cada uma (ou vencidas) e das <b>ações do plano 5W2H</b> que vencem em poucos dias (ou atrasadas), por notificação no celular/computador e, se ligado, pelo <b>WhatsApp da própria pessoa</b> (telefone do cadastro de usuário). Uma vez por item, por pessoa e por dia, das ${esc(r.horario)}. Vem desligado. Não muda nada nas obrigações nem nas ações.</p>
       <div class="row wrap" style="gap:8px;margin:6px 0">${tag('#e3f2fd', '#0b5394', `hoje: ${r.hoje.obrigacoes} obrigação(ões)`)} ${tag('#e3f2fd', '#0b5394', `${r.hoje.acoes} ação(ões)`)}${r.hoje.sem_responsavel ? ` ${tag('#fff4e5', '#8a5300', `${r.hoje.sem_responsavel} sem responsável (não avisa)`)}` : ''}${r.hoje.responsaveis_sem_telefone ? ` ${tag('#fff4e5', '#8a5300', `${r.hoje.responsaveis_sem_telefone} responsável(is) sem telefone`)}` : ''}</div>

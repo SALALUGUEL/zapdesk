@@ -18,7 +18,7 @@
   const dt = (ts) => (ts ? new Date(Number(ts) * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
   const size = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
   const COLORS = { ok: ['#2e7d32', '#e8f5e9'], warn: ['#b8860b', '#fff8e1'], bad: ['#b42318', '#fdecea'], info: ['#3b5bdb', '#edf2ff'], off: ['#6b7280', '#f3f4f6'] };
-  const tag = (kind, label) => { const [c, bg] = COLORS[kind] || COLORS.off; return `<span class="fr-al" style="background:${bg};color:${c};font-weight:600">${esc(label)}</span>`; };
+  const tag = (kind, label) => `<span class="ds-badge ${({ ok: 'ok', warn: 'warn', bad: 'danger', info: 'info' })[kind] || 'muted'}">${esc(label)}</span>`; // 136: cores do padrão
   const EXP = { vencido: ['bad', 'Vencido'], vencendo: ['warn', 'Vence em breve'], ok: ['ok', 'Em dia'], sem_validade: ['off', 'Sem validade'] };
   const expTag = (s) => tag(...(EXP[s] || EXP.sem_validade));
   const CONF = { publico: 'info', interno: 'off', confidencial: 'warn', restrito: 'bad' };

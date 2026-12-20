@@ -131,3 +131,13 @@ body:not(.is-admin) #adminDlg .p-adm-grp:not([data-g="conta"]) { display: none; 
   .p-avatar { flex-basis: 48px; width: 48px; height: 48px; font-size: 17px; }
   .p-info-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ---------- situações extras sem equivalente em ds.css (Integrações: bloqueada; Compliance: risco alto) ---------- */
+:root { --p-violet: #6d4bd8; --p-orange: #c2560f; }
+[data-theme="dark"] { --p-violet: #a78bfa; --p-orange: #f59e57; }
+.ds-badge.p-violet { background: color-mix(in srgb, var(--p-violet) 16%, transparent); color: var(--p-violet); }
+.ds-badge.p-orange { background: color-mix(in srgb, var(--p-orange) 16%, transparent); color: var(--p-orange); }
+[data-theme="dark"] :is(#rhDlg, #jurDlg, #cmpDlg, #gedDlg, #govDlg, #alcDlg, #tkDlg, #qualDlg, #intDlg, #migDlg) .ds-badge:is(.ok, .warn, .danger, .info) { filter: brightness(1.35); }
+/* caixa de seleção com o rótulo ao lado (Governança › Avisos usava rótulo em grade e o quadrado esticava) */
+label.p-check { display: flex !important; align-items: center; gap: 8px; }
+label.p-check > input[type=checkbox] { width: 18px; height: 18px; flex: 0 0 auto; margin: 0; }

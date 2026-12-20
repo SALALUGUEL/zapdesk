@@ -15,7 +15,7 @@
   const qs = (o) => new URLSearchParams(Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v != null))).toString();
   const opt = (obj, cur, empty) => (empty != null ? `<option value="">${esc(empty)}</option>` : '') + Object.entries(obj).map(([k, v]) => `<option value="${esc(k)}"${String(k) === String(cur ?? '') ? ' selected' : ''}>${esc(v)}</option>`).join('');
   const inatLabel = (m) => (m ? (m < 60 ? `${m} min` : m < 1440 ? `${m / 60} h` : '24 h') : 'Desligada (30 dias desde o login, como antes)');
-  const sessRows = (list, mine) => list.map((s) => `<tr><td>${mine ? '' : `<b>${esc(s.user_name)}</b><br>`}${esc(s.aparelho)}${s.atual ? ' <span class="fr-al" style="background:#e8f5e9;color:#2e7d32">este aparelho</span>' : ''}</td>
+  const sessRows = (list, mine) => list.map((s) => `<tr><td>${mine ? '' : `<b>${esc(s.user_name)}</b><br>`}${esc(s.aparelho)}${s.atual ? ' <span class="ds-badge ok">este aparelho</span>' : ''}</td>
     <td><small>${esc(s.ip || '—')}</small></td><td><small>${dt(s.created_at)}</small></td><td><small>${dt(s.last_seen)}</small></td>
     <td>${s.atual ? '' : `<button type="button" class="btn small" data-ses-end="${s.id}">Encerrar</button>`}</td></tr>`).join('');
 

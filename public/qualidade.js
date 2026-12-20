@@ -22,7 +22,7 @@
   const dt = (ts) => (ts ? new Date(Number(ts) * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
   const paras = (s) => esc(s || '').replace(/\n/g, '<br>');
   const COLORS = { ok: ['#2e7d32', '#e8f5e9'], warn: ['#b8860b', '#fff8e1'], bad: ['#b42318', '#fdecea'], info: ['#3b5bdb', '#edf2ff'], off: ['#6b7280', '#f3f4f6'] };
-  const tag = (kind, label) => { const [c, bg] = COLORS[kind] || COLORS.off; return `<span class="fr-al" style="background:${bg};color:${c};font-weight:600">${esc(label)}</span>`; };
+  const tag = (kind, label) => `<span class="ds-badge ${({ ok: 'ok', warn: 'warn', bad: 'danger', info: 'info' })[kind] || 'muted'}">${esc(label)}</span>`; // 136: cores do padrão
   const TRACK_KIND = { concluida: 'ok', atrasada: 'bad', em_andamento: 'info', nao_iniciada: 'warn', sem_materiais: 'off' };
   const VALIDITY = { valido: ['ok', 'Válido'], vencendo: ['warn', 'Vencendo'], vencido: ['bad', 'Vencido'], sem_validade: ['off', 'Sem validade'] };
   const SEV_KIND = { baixa: 'off', media: 'warn', alta: 'bad', critica: 'bad' };

@@ -20,7 +20,7 @@
     inativa: { c: '#6b7280', bg: '#f3f4f6', t: '○ Inativa' },
     bloqueada: { c: '#5b3fa8', bg: '#f1ecfb', t: '⛔ Bloqueada' },
   };
-  const tag = (h, label) => { const x = HEALTH[h] || HEALTH.inativa; return `<span class="fr-al" style="background:${x.bg};color:${x.c};font-weight:600">${esc(label || x.t)}</span>`; };
+  const tag = (h, label) => { const x = HEALTH[h] || HEALTH.inativa; return `<span class="ds-badge ${({ ok: 'ok', erro: 'danger', pendente: 'warn', bloqueada: 'p-violet' })[h] || 'muted'}">${esc(label || x.t)}</span>`; }; // 136
 
   function pane(id) {
     $$('#intTabs button').forEach((b) => b.classList.toggle('active', b.dataset.intpane === id));

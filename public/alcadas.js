@@ -18,7 +18,7 @@
   const card = (inner) => `<div class="int-card" style="border:1px solid var(--line,#ddd);border-radius:10px;padding:12px;margin:10px 0">${inner}</div>`;
   const grid = 'class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px"';
   const manage = () => !!ax.meta?.can_manage;
-  const tag = (ok, label) => `<span class="fr-al" style="background:${ok ? '#e8f5e9' : '#fdecea'};color:${ok ? '#2e7d32' : '#b42318'};font-weight:600">${esc(label)}</span>`;
+  const tag = (ok, label) => `<span class="ds-badge ${ok ? 'ok' : 'danger'}">${esc(label)}</span>`; // 136
   const optTipos = (cur, empty) => (empty ? `<option value="">${esc(empty)}</option>` : '') + Object.entries(ax.meta.tipos).map(([k, t]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(t.label)}</option>`).join('');
   const optLevels = (cur, empty) => (empty ? `<option value="">${esc(empty)}</option>` : '') + ax.levels.filter((l) => l.active || l.id === cur).map((l) => `<option value="${l.id}"${l.id === cur ? ' selected' : ''}>${esc(l.name)}</option>`).join('');
 

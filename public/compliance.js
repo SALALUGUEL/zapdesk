@@ -20,7 +20,7 @@
   const anyDate = (v) => (v == null ? '—' : typeof v === 'number' ? dt(v).slice(0, 10) : brDate(v));
   const LV_COLOR = { baixo: '#2e7d32', medio: '#b8860b', alto: '#e65100', critico: '#b42318' };
   const LV_BG = { baixo: '#e8f5e9', medio: '#fff8e1', alto: '#fff0e0', critico: '#fdecea' };
-  const lvTag = (lv, label) => (lv ? `<span class="fr-al" style="background:${LV_BG[lv]};color:${LV_COLOR[lv]};font-weight:600">${esc(label)}</span>` : `<span class="fr-al fr-al-info">${esc(label || 'Sem avaliação')}</span>`);
+  const lvTag = (lv, label) => (lv ? `<span class="ds-badge ${({ baixo: 'ok', medio: 'warn', alto: 'p-orange', critico: 'danger' })[lv] || 'muted'}">${esc(label)}</span>` : `<span class="fr-al fr-al-info">${esc(label || 'Sem avaliação')}</span>`);
   const scaleOpts = (cur) => `<option value="">—</option>${[1, 2, 3, 4, 5].map((n) => `<option value="${n}"${Number(cur) === n ? ' selected' : ''}>${n}</option>`).join('')}`;
   const act = async (fn, msg, after) => { try { const r = await fn(); if (msg) toast(msg); refreshBadge(); if (after) await after(r); } catch (err) { fail(err); } };
 
@@ -44,7 +44,7 @@
       cells += `<div class="cmp-hm-ax">${p}</div>`;
       for (let i = 1; i <= 5; i++) {
         const n = h.cells[p - 1][i - 1]; const lv = h.levels[p - 1][i - 1];
-        cells += `<button type="button" class="cmp-hm-cell" data-hm="${p},${i}" title="Probabilidade ${p} × impacto ${i} = ${p * i} (${esc(cx.meta.levels[lv])}): ${n} risco(s)" style="background:${LV_BG[lv]};border:1px solid ${LV_COLOR[lv]}55;color:${LV_COLOR[lv]};${n ? 'font-weight:700' : 'opacity:.75'}">${n || ''}</button>`;
+        cells += `<button type="button" class="cmp-hm-cell" data-hm="${p},${i}" title="Probabilidade ${p} × impacto ${i} = ${p * i} (${esc(cx.meta.levels[lv])}): ${n} risco(s)" style="background:color-mix(in srgb, ${LV_COLOR[lv]} 14%, var(--panel));border:1px solid color-mix(in srgb, ${LV_COLOR[lv]} 45%, transparent);color:${LV_COLOR[lv]};${n ? 'font-weight:700' : 'opacity:.75'}">${n || ''}</button>`;
       }
     }
     cells += `<div></div>${[1, 2, 3, 4, 5].map((i) => `<div class="cmp-hm-ax">${i}</div>`).join('')}`;
