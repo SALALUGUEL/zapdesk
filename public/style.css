@@ -1033,19 +1033,6 @@ body:not(.is-admin) .admin-only { display: none !important; }
 .cx-sug { margin: 2px 0; font-size: 13px; }
 .cx-alert { padding: 8px 12px; border: 1px solid #dc3c3d; border-radius: 8px; background: rgba(220,60,61,.08); }
 .cx-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
-.cx-chart { overflow-x: auto; margin: 8px 0; --cx-in: #257de0; --cx-out: #f47230; --cx-line: #00b894; --cx-ink: #666666; --cx-grid: #e6e6e6; }
-[data-theme="dark"] .cx-chart { --cx-in: #338ced; --cx-out: #e76624; --cx-line: #00a888; --cx-ink: #9c9c9c; --cx-grid: #333333; }
-.cx-chart .cx-in { fill: var(--cx-in); } .cx-chart .cx-out { fill: var(--cx-out); }
-.cx-chart .cx-real rect.cx-in, .cx-chart .cx-real rect.cx-out { opacity: .45; }
-.cx-chart .cx-line { stroke: var(--cx-line); stroke-width: 2; fill: none; }
-.cx-chart .cx-dot { fill: var(--cx-line); stroke: var(--panel, #fff); stroke-width: 2; }
-.cx-chart .cx-dot-neg { fill: #dc3c3d; stroke: var(--panel, #fff); stroke-width: 2; }
-.cx-chart .cx-grid { stroke: var(--cx-grid); stroke-width: 1; }
-.cx-chart .cx-zero { stroke: var(--cx-ink); stroke-width: 1; }
-.cx-chart .cx-today { stroke: var(--cx-ink); stroke-dasharray: 3 3; }
-.cx-chart .cx-ax { fill: var(--cx-ink); font-size: 11px; }
-.cx-chart .cx-val { fill: currentColor; font-size: 11px; font-weight: 600; }
-.cx-chart .cx-bar:hover rect:first-child { fill: rgba(127,127,127,.08); }
 
 /* 📊 Orçamento e BI (M17) */
 .orc-grid input.orc-in { width: 78px; text-align: right; padding: 3px 4px; }

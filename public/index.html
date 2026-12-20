@@ -25,16 +25,30 @@
 <body>
   <!-- LOGIN -->
   <section id="login" class="login hidden">
-    <form id="loginForm" class="card">
-      <div class="login-logos"><img src="/icons/logo-sal.jpg" alt="SAL Aluguel de Carros" class="login-logo"><img src="/icons/logo-pantanal.png" alt="Pantanal Locadora de Automóveis" class="login-logo pantanal"></div>
-      <h1>ZapDesk</h1>
-      <p class="muted">Atendimento WhatsApp da equipe</p>
-      <input name="username" placeholder="Usuário" autocomplete="username" required />
-      <input name="password" type="password" placeholder="Senha" autocomplete="current-password" required />
-      <input name="code" id="loginCode" class="hidden" placeholder="Código de 6 dígitos do aplicativo (ou de recuperação)" autocomplete="one-time-code" inputmode="numeric" maxlength="14" />
-      <button class="btn primary" type="submit">Entrar</button>
-      <p id="loginError" class="error"></p>
-    </form>
+    <div class="login-shell">
+      <aside class="login-hero" aria-hidden="true">
+        <img src="/wallpapers/sal-marca.png" alt="" class="login-hero-logo" width="945" height="534">
+        <img src="/wallpapers/sal-leao.png" alt="" class="login-hero-leao" width="452" height="494">
+        <div class="login-hero-tx">
+          <h2>Plataforma SAL</h2>
+          <p>Atendimento, locações, frota e financeiro da locadora em um só lugar.</p>
+          <ul><li>Atendimento WhatsApp da equipe</li><li>Reservas, contratos e frota</li><li>Financeiro e relatórios por CNPJ</li></ul>
+        </div>
+        <small>SAL Aluguel de Carros · Pantanal Locadora</small>
+      </aside>
+      <div class="login-main">
+        <form id="loginForm" class="card">
+          <div class="login-logos"><img src="/icons/logo-sal.jpg" alt="SAL Aluguel de Carros" class="login-logo"><img src="/icons/logo-pantanal.png" alt="Pantanal Locadora de Automóveis" class="login-logo pantanal"></div>
+          <h1>Entrar</h1>
+          <p class="muted">ZapDesk · acesso da equipe</p>
+          <label class="login-field">Usuário<input name="username" placeholder="seu usuário" autocomplete="username" required /></label>
+          <label class="login-field">Senha<input name="password" type="password" placeholder="sua senha" autocomplete="current-password" required /></label>
+          <input name="code" id="loginCode" class="hidden" placeholder="Código de 6 dígitos do aplicativo (ou de recuperação)" aria-label="Código de verificação" autocomplete="one-time-code" inputmode="numeric" maxlength="14" />
+          <button class="btn primary" type="submit">Entrar</button>
+          <p id="loginError" class="error" role="alert"></p>
+        </form>
+      </div>
+    </div>
   </section>
 
   <!-- APP -->
