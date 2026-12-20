@@ -78,3 +78,19 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | 19/12/2026 18h32 | d1d7de7 | opções configuráveis 125 (cotação, reajuste por índice, acordo × fatura) e licenciados 126 (limites, território, módulos) — tudo desligado até decisão do dono |
 | 19/12/2026 18h44 | 600fbc5 | licenciados 127 (módulos escondidos na tela, limite na reativação/migração/planilha) — desligado até decisão do dono |
 | 19/12/2026 18h55 | 5f83c82 | licenciados 128 (abas internas fora do plano, atalhos do atendimento, correção da tela sem atendimento) |
+
+## Onda 3 — Comando mestre de aceleração e reforma visual (iniciada 20/12/2026 15h30)
+Base comum publicada no repositório: docs/UX-PADRAO.md (contrato de componentes), public/css/ds.css e public/ds.js.
+10 agentes iniciados em paralelo, cada um na sua worktree:
+| Frente | Escopo |
+|---|---|
+| 129 | UX/UI design system (ds.css, ds.js, style.css, login, guia vivo public/ds-guia.html, acessibilidade) |
+| 130 | Painel principal executivo (/api/painel/resumo, indicadores por permissão, pendências, atalhos) |
+| 131 | BI/relatórios (public/ds-chart.js, cabeçalho padrão de relatório, exportação) |
+| 132 | Lion: interface, contexto por módulo, encaminhamento, alertas, rastreabilidade |
+| 133 | UX Finance/Accounting/Tax |
+| 134 | UX Fleet/Service/Supply/Stock |
+| 135 | UX Rent/CRM/Tender |
+| 136 | UX People/Legal/Docs/Governança/Configurações |
+| 137 | Core/Quality: desempenho (índices, N+1), fluxos ponta a ponta, auditoria, duplicidades |
+| 138 | Security r4: varredura de todas as rotas, escopo de unidade, cabeçalhos, XSS, LGPD |
