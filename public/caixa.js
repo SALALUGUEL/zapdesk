@@ -132,7 +132,7 @@
   const cx = { meta: null, accounts: [], cats: [], movs: [], lines: [], flow: null };
   const brl = (c) => (Number(c || 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '—');
-  const fail = (err) => (window.dsToast ? dsToast(err.message, 'danger') : alert(err.message));
+  const fail = (err) => dsToast(err.message, 'danger');
   const canEdit = () => !!cx.meta?.can_edit;
   const sign = (c) => `<span class="${c < 0 ? 'cx-neg' : 'cx-pos'}">${brl(c)}</span>`;
   const accOpts = (cur, empty) => (empty ? `<option value="">${esc(empty)}</option>` : '') + cx.accounts.map((a) => `<option value="${a.id}"${Number(cur) === a.id ? ' selected' : ''}>${esc(a.name)}</option>`).join('');
