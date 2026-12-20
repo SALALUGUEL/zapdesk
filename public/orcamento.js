@@ -12,7 +12,7 @@
   const money2 = (c) => (c ? (c / 100).toFixed(2).replace('.', ',') : '');
   const pct = (p) => (p == null ? '—' : `${p > 0 ? '+' : ''}${String(p).replace('.', ',')}%`);
   const el = (id) => $(`#${id}`);
-  const fail = (err) => (window.dsToast ? dsToast(err.message, 'danger') : alert(err.message));
+  const fail = (err) => dsToast(err.message, 'danger');
   const qs = (o) => new URLSearchParams(Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v != null))).toString();
   const opt = (obj, cur, empty) => (empty != null ? `<option value="">${esc(empty)}</option>` : '') + Object.entries(obj).map(([k, v]) => `<option value="${k}"${String(k) === String(cur ?? '') ? ' selected' : ''}>${esc(v)}</option>`).join('');
   const ents = (cur, empty = 'Grupo todo') => `<option value="">${esc(empty)}</option>${ox.meta.entities.map((e) => `<option value="${e.id}"${Number(cur) === e.id ? ' selected' : ''}>${esc(e.label)}</option>`).join('')}`;
@@ -31,7 +31,7 @@
   }
   async function loadMeta() { ox.meta = await api('/api/orcamento/meta'); return ox.meta; }
   async function open(tab) {
-    try { await loadMeta(); } catch (err) { return alert(err.message); }
+    try { await loadMeta(); } catch (err) { return dsToast(err.message, 'danger'); }
     $$('#orcTabs button').forEach((b) => b.classList.toggle('hidden', (b.dataset.orcpane === 'orcRel' || b.dataset.bi) ? !ox.meta.can_reports : !ox.meta.can_view)); // data-bi: abas do SAL BI (public/bi.js)
     if (!$('#orcDlg').open) $('#orcDlg').showModal();
     go(tab || (ox.meta.can_view ? 'orcOrc' : 'orcRel'));
@@ -314,7 +314,7 @@
   }
 
   // ======================================================== EVENTOS
-  $('#orcDlg').addEventListener('click', (ev) => {
+  $('#orcDlg').addEventListener('click', async (ev) => {
     const t = ev.target;
     const o = t.closest('[data-orc-open]'); if (o) return openBudget(o.dataset.orcOpen);
     const c = t.closest('[data-orc-cmp]'); if (c) { pane('orcCmp'); return renderCmp(c.dataset.orcCmp); }
@@ -335,8 +335,8 @@
     if (a === 'fav-rel') return addFav(); // 139
     if (a === 'add-linha') {
       const cat = $('#orcAddCat').value; const cc = $('#orcAddCc').value;
-      if ($(`#orcGrid tr.orc-row[data-cat="${cat}"][data-cc="${cc}"]`)) return alert('Essa categoria (com esse centro de custo) já está na tabela: altere os meses nela.');
-      const annual = cents($('#orcAddVal').value); if (Number.isNaN(annual)) return alert('Valor inválido');
+      if ($(`#orcGrid tr.orc-row[data-cat="${cat}"][data-cc="${cc}"]`)) return dsToast('Essa categoria (com esse centro de custo) já está na tabela: altere os meses nela.', 'warn');
+      const annual = cents($('#orcAddVal').value); if (Number.isNaN(annual)) return dsToast('Valor inválido.', 'warn');
       const base = Math.floor(annual / 12); const values = Array.from({ length: 12 }, (_, i) => base + (i === 11 ? annual - base * 12 : 0));
       const c = ox.meta.categories.find((x) => x.id === Number(cat)); const ccr = ox.meta.cost_centers.find((x) => x.id === Number(cc));
       $('#orcGrid').querySelector('td[colspan]')?.closest('tr')?.remove();
@@ -345,28 +345,28 @@
       return;
     }
     if (a === 'salvar') {
-      const rows = gridRows(); if (!rows.length) return alert('Adicione ao menos uma linha.');
+      const rows = gridRows(); if (!rows.length) return dsToast('Adicione ao menos uma linha.', 'warn');
       return act(() => api(`/api/orcamento/versoes/${b.id}/linhas`, { method: 'PUT', body: { rows } }), 'Linhas salvas', (r) => { ox.cur = r; renderBudget(); });
     }
     if (a === 'aprovar') {
-      if ($$('#orcGrid input[data-m]').length && !confirm('Salve as linhas antes, se mudou algo. Continuar para a aprovação?')) return;
-      if (!confirm(`APROVAR ${b.title}?\n\nReceitas: ${brl(b.receitas_cents)}\nDespesas: ${brl(b.despesas_cents)}\nResultado: ${brl(b.resultado_cents)}\n\nA versão aprovada fica travada (para mudar, cria-se uma revisão) e substitui a aprovada anterior deste ano/empresa.`)) return;
+      if ($$('#orcGrid input[data-m]').length && !(await dsConfirm({ titulo: 'Aprovar orçamento', texto: 'Salve as linhas antes, se mudou algo. Continuar para a aprovação?', confirmar: 'Continuar' }))) return;
+      if (!(await dsConfirm({ titulo: 'Aprovar orçamento', confirmar: 'Aprovar', texto: `APROVAR ${b.title}?\n\nReceitas: ${brl(b.receitas_cents)}\nDespesas: ${brl(b.despesas_cents)}\nResultado: ${brl(b.resultado_cents)}\n\nA versão aprovada fica travada (para mudar, cria-se uma revisão) e substitui a aprovada anterior deste ano/empresa.` }))) return;
       return act(() => api(`/api/orcamento/versoes/${b.id}/aprovar`, { method: 'POST', body: { confirm_total_cents: b.total_cents } }), 'Orçamento aprovado', (r) => { ox.cur = r; renderBudget(); });
     }
     if (a === 'revisar') {
-      if (!confirm('Criar uma nova versão (rascunho) copiando esta? A versão aprovada continua valendo até a revisão ser aprovada.')) return;
+      if (!(await dsConfirm({ titulo: 'Criar revisão', texto: 'Criar uma nova versão (rascunho) copiando esta? A versão aprovada continua valendo até a revisão ser aprovada.', confirmar: 'Criar revisão' }))) return;
       return act(() => api(`/api/orcamento/versoes/${b.id}/revisar`, { method: 'POST', body: {} }), 'Revisão criada', (r) => { ox.cur = r; renderBudget(); });
     }
     if (a === 'descartar') {
-      const reason = prompt('Descartar este rascunho? Ele fica guardado. Motivo:'); if (!reason) return;
+      const reason = (await dsPrompt({ titulo: 'Descartar rascunho', texto: 'Ele fica guardado.', rotulo: 'Motivo', confirmar: 'Descartar', perigo: true })); if (!reason) return;
       return act(() => api(`/api/orcamento/versoes/${b.id}/descartar`, { method: 'POST', body: { reason } }), 'Rascunho descartado', (r) => { ox.cur = r; renderBudget(); });
     }
     if (a === 'importar') {
-      const f = $('#orcImpFile').files[0]; if (!f) return alert('Escolha a planilha (.xlsx ou .csv)');
+      const f = $('#orcImpFile').files[0]; if (!f) return dsToast('Escolha a planilha (.xlsx ou .csv).', 'warn');
       const send = (dry) => { const fd = new FormData(); fd.append('file', f); if (dry) fd.append('dry', '1'); return api(`/api/orcamento/versoes/${b.id}/importar`, { method: 'POST', body: fd }); };
       return act(() => send(true), null, async (r) => {
         if (r.errors.length) { $('#orcImpOut').innerHTML = `<p class="orc-over">Corrija a planilha:</p><ul>${r.errors.slice(0, 30).map((x) => `<li>Linha ${x.line}: ${esc(x.error)}</li>`).join('')}</ul>`; return; }
-        if (!confirm(`${r.rows} linha(s), total ${brl(r.total_cents)}. Importar para este rascunho?`)) return;
+        if (!(await dsConfirm({ titulo: 'Importar planilha', texto: `${r.rows} linha(s), total ${brl(r.total_cents)}. Importar para este rascunho?`, confirmar: 'Importar' }))) return;
         await act(() => send(false), 'Planilha importada', (x) => { ox.cur = x.budget; renderBudget(); });
       });
     }

@@ -20,6 +20,14 @@
   --ok-bg: #e3f1ea; --warn-bg: #fbf0dc; --danger-bg: #fbe7e5; --info-bg: #e6eefc;
   --purple: #6d4bd8; --purple-ink: #5b3cc4; --purple-bg: #efe9fc; /* "Reservado" / "Bloqueada" */
   --orange: #d9730d; --orange-ink: #9a4a06; --orange-bg: #fdebd9; /* "Risco alto" */
+  /* 145: tokens que faltavam (pedido da frota r2). Contraste conferido (WCAG AA ≥ 4,5:1), claro e escuro:
+     --ds-reserva = barra/marcador de "reserva" (roxo); --ds-reserva-ink = texto roxo sobre o painel; --ds-reserva-bg = fundo suave;
+     --ds-on-* = texto SOBRE a cor cheia de mesmo nome (barra, etiqueta sólida); no escuro as cores cheias são claras e o texto fica escuro;
+     --ds-*-txt = texto de situação sobre o painel ou sobre o fundo suave (*-bg / color-mix), legível também no escuro. */
+  --ds-reserva: #7c3aed; --ds-reserva-ink: #5b3cc4; --ds-reserva-bg: #efe9fc;
+  --ds-on-color: #fff; --ds-on-brand: #fff; --ds-on-reserva: #fff; --ds-on-info: #fff; --ds-on-ok: #fff; --ds-on-danger: #fff; --ds-on-muted: #fff;
+  --ds-on-warn: #0d1420; /* branco no âmbar dá 3,6:1 */
+  --ds-ok-txt: var(--ok-ink); --ds-warn-txt: var(--warn-ink); --ds-danger-txt: var(--danger-ink); --ds-info-txt: var(--info-ink);
   --link: #a8291f;
   --focus: #bd322b; --focus-ring: 0 0 0 3px rgba(189, 50, 43, .28);
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
@@ -43,6 +51,9 @@
   --ok: #4cc38a; --warn: #f0c96a; --info: #7aa7ff; --danger: #ff8a80;
   --purple: #b9a6ff; --purple-ink: #c9b8ff; --purple-bg: rgba(185, 166, 255, .16);
   --orange: #ffa35c; --orange-ink: #ffb57a; --orange-bg: rgba(255, 170, 102, .16);
+  --ds-reserva: #a78bfa; --ds-reserva-ink: #c4b5fd; --ds-reserva-bg: rgba(167, 139, 250, .16);
+  --ds-on-color: #0d1420; --ds-on-brand: #fff; --ds-on-reserva: #0d1420; --ds-on-info: #0d1420; --ds-on-ok: #0d1420; --ds-on-warn: #0d1420; --ds-on-danger: #0d1420; --ds-on-muted: #0d1420;
+  --ds-ok-txt: #7ee2a8; --ds-warn-txt: #ffd27a; --ds-danger-txt: #ffb4ab; --ds-info-txt: #a9c4ff;
   --link: #ffb4ab;
   --focus: #ffd75e; --focus-ring: 0 0 0 3px rgba(255, 215, 94, .35);
   --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 1px 3px rgba(0, 0, 0, .3);
@@ -177,6 +188,10 @@
   /* faixa de KPIs que rola na horizontal no celular (em vez de empilhar) */
   .ds-kpis.rolar { display: flex; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
   .ds-kpis.rolar > .ds-kpi { flex: 0 0 min(170px, 46vw); scroll-snap-align: start; min-height: 44px; }
+  /* 145: indicador de "tem mais para o lado" — a borda some em degradê do lado que ainda rola (classes postas pelo ds.js) */
+  .ds-kpis.rolar.mais-dir { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
+  .ds-kpis.rolar.mais-esq { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent); }
+  .ds-kpis.rolar.mais-esq.mais-dir { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
   .ds-form-actions .btn, .ds-dlg-foot .btn { flex: 1 1 auto; min-height: 44px; }
 }
 

@@ -11,7 +11,7 @@
       <p class="muted small-note">Ajuste geral (Ajustes › Robô): <b>${r.geral ? 'pedir nota ao finalizar' : 'não pedir nota'}</b>. Cada canal pode seguir o geral, ligar ou desligar a pesquisa só para ele. A mensagem e o agradecimento são os do ajuste geral${r.tem_mensagem ? '' : ' (hoje vazia: escreva-a antes de ligar)'}. O relatório acima já separa as notas por canal.</p>
       <ul class="plain">${r.list.map((c) => `<li><b>${esc(c.nome)}</b> <select data-pesq="${c.canal}">${opt(c.mode)}</select> <small class="muted">${c.efetiva ? '🟢 pede a nota' : '⚪ não pede'}</small></li>`).join('')}</ul>`;
     box.querySelectorAll('[data-pesq]').forEach((s) => s.onchange = async () => {
-      try { await api(`/api/atendimento/pesquisa-canal/${s.dataset.pesq}`, { method: 'PUT', body: { mode: s.value } }); render(box); } catch (err) { alert(err.message); render(box); }
+      try { await api(`/api/atendimento/pesquisa-canal/${s.dataset.pesq}`, { method: 'PUT', body: { mode: s.value } }); render(box); } catch (err) { dsToast(err.message, 'danger'); render(box); }
     });
   }
   const check = () => {

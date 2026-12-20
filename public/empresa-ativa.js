@@ -12,7 +12,7 @@
     if (!res.ok) throw Object.assign(new Error(data.error || 'Erro'), { data });
     return data;
   };
-  const aviso = (t) => (typeof toast === 'function' ? toast(t) : alert(t));
+  const aviso = (t) => dsToast(t, 'ok');
   let estado = null;
 
   async function init() {
@@ -37,7 +37,7 @@
       try {
         await call('/api/empresa-ativa', { method: 'POST', body: { company_id: id } });
         location.reload();
-      } catch (e) { aviso(e.message); ev.target.value = String(estado.ativa.id); }
+      } catch (e) { dsToast(e.message, 'danger'); ev.target.value = String(estado.ativa.id); }
     });
   }
 
@@ -94,7 +94,7 @@
         await call('/api/empresa-ativa/acessos', { method: 'POST', body: { user_id: Number(f.get('user_id')), company_id: Number(f.get('company_id')), role: f.get('role') } });
         aviso('Acesso liberado');
         carregar();
-      } catch (e) { aviso(e.message); }
+      } catch (e) { dsToast(e.message, 'danger'); }
     });
     return d;
   }
@@ -112,9 +112,9 @@
       <td>${a.revoked_at ? '' : `<button class="btn small" type="button" data-ea-retirar="${a.user_id}:${a.company_id}">Retirar</button>`}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Nenhum acesso liberado ainda.</p>';
     for (const b of d.querySelectorAll('[data-ea-retirar]')) {
       b.addEventListener('click', async () => {
-        if (!confirm('Retirar este acesso? As sessões que estavam nesta empresa voltam para a empresa de origem.')) return;
+        if (!(await dsConfirm({ titulo: 'Retirar acesso', texto: 'Retirar este acesso? As sessões que estavam nesta empresa voltam para a empresa de origem.', confirmar: 'Retirar', perigo: true }))) return;
         const [u, c] = b.dataset.eaRetirar.split(':');
-        try { await call(`/api/empresa-ativa/acessos/${u}/${c}`, { method: 'DELETE' }); carregar(); } catch (e) { aviso(e.message); }
+        try { await call(`/api/empresa-ativa/acessos/${u}/${c}`, { method: 'DELETE' }); carregar(); } catch (e) { dsToast(e.message, 'danger'); }
       });
     }
   }

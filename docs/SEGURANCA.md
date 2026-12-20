@@ -226,8 +226,9 @@ segurança e as listas de usos de cupom, indicações e NPS do Marketing (áreas
 `script-src 'self'; script-src-attr 'none'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'`:
 só rodam os arquivos `.js` do próprio servidor — nenhum `<script>` inline, nenhum `onclick=`/`onerror=` em HTML montado, nenhum
 `javascript:`, `eval` ou `new Function`. Um XSS que conseguisse injetar HTML na tela não executa script. Estilos inline continuam
-liberados (a tela usa `style=`). `/ajuda.html`, `/ds-guia.html`, o portal, o chat do site e as páginas de impressão/2ª via (que têm
-botão "Imprimir" com `onclick`) continuam com a CSP de base da rodada 4.
+liberados (a tela usa `style=`). `/ajuda.html`, o portal, o chat do site e as páginas de impressão/2ª via (que têm
+botão "Imprimir" com `onclick`) continuam com a CSP de base da rodada 4. `/ds-guia.html` recebe a `CSP_PAINEL` desde a frente 145
+(o script inline e o `onsubmit=` do guia foram para `public/ds-guia.js`; rota própria em `src/server.js` antes do `express.static`).
 
 O que mudou para isso: o tema claro/escuro saiu do `<script>` inline para `public/tema-inicial.js`; os três handlers inline de
 `public/app.js` viraram `addEventListener` (imagem que não carrega some por um ouvinte único em `img[data-sem-erro]`; ✕ do resumo);

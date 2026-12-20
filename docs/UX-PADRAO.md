@@ -14,6 +14,14 @@ dois arquivos; as frentes de módulo só os usam. Estilo específico de um módu
   Para TEXTO use as versões de contraste AA: `--ok-ink`, `--warn-ink`, `--danger-ink`, `--info-ink`; fundos suaves `--ok-bg`, `--warn-bg`, `--danger-bg`, `--info-bg`.
   Roxo `--purple` / `--purple-ink` / `--purple-bg` (Reservado, Bloqueada) e laranja `--orange` / `--orange-ink` / `--orange-bg` (risco alto).
   Todos os `--*-ink` e `--*-bg` têm valor próprio no modo escuro (texto claro sobre fundo translúcido, AA).
+- Tokens da frente 145 (prefixo `--ds-`, contraste AA conferido no claro e no escuro):
+  - Reserva (roxo): `--ds-reserva` (barra/marcador), `--ds-reserva-ink` (texto roxo sobre o painel), `--ds-reserva-bg` (fundo suave).
+  - Texto SOBRE a cor cheia: `--ds-on-color` (genérico), `--ds-on-brand`, `--ds-on-info`, `--ds-on-ok`, `--ds-on-warn`, `--ds-on-danger`,
+    `--ds-on-reserva`, `--ds-on-muted`. Use em barra/etiqueta sólida (`background: var(--info); color: var(--ds-on-info)`): no escuro as
+    cores cheias ficam claras e o texto escurece sozinho (branco sobre o azul claro do escuro dava 2,4:1).
+  - Texto de situação sobre o painel ou o fundo suave: `--ds-ok-txt`, `--ds-warn-txt`, `--ds-danger-txt`, `--ds-info-txt` (no claro = `--*-ink`;
+    no escuro, tons mais claros que continuam legíveis sobre `color-mix(... var(--ok) 13%, transparent)`).
+  - Já usam: calendário da Frota (`public/css/frota-r2.css`, sem variáveis de cor locais).
 - Superfícies: `--surface-2` (cabeçalho de tabela, rodapé de diálogo), `--surface-3` (campos no escuro, esqueleto); `--line-strong` (borda de campo, 3:1).
 - Foco: `--focus` (vermelho no claro, amarelo no escuro) e `--focus-ring`. Link: `--link`.
 - Espaçamento: `--s1 4px`, `--s2 8px`, `--s3 12px`, `--s4 16px`, `--s5 24px`, `--s6 32px`. Raios `--r-sm 6px`, `--r 10px`, `--r-lg 14px`, `--r-pill`.
@@ -35,6 +43,8 @@ dois arquivos; as frentes de módulo só os usam. Estilo específico de um módu
 - `.ds-alert` aviso na página (`.ok|.warn|.danger`, padrão = informação); `<strong>` no começo vira título.
 - KPI clicável: `<button type="button" class="ds-kpi">` (fonte, cor e alinhamento de botão zerados; foco visível; `aria-pressed="true"` marca o filtro ativo).
 - `.ds-kpis.rolar`: no celular a faixa de KPIs rola na horizontal (cartões de ~170px) em vez de empilhar; no computador é a grade normal.
+  Desde a 145 a borda do lado que ainda rola some em degradê (`.mais-esq` / `.mais-dir`, postas pelo ds.js sozinho, também nas faixas criadas depois).
+  Faixa montada dentro de um contêiner que já existia é ligada no próximo quadro; `dsRolarIndicador()` força a ligação na hora.
 - `.ds-card-head`, `.ds-card.clickable`; `.ds-kpi.ok|.warn|.danger|.info` (cor da faixa lateral).
 - `.ds-badge.purple` (= `.violet`; ex.: Reservado, Bloqueada) e `.ds-badge.orange` (ex.: risco alto), com versão no escuro; `.ds-kpi.purple|.orange`; `.ds-badge.brand` (amarelo SAL) e `.ds-badge.dot` (bolinha antes do texto). `.ds-field.invalid`, `span.ds-req` (asterisco de obrigatório).
 - `.ds-spinner`, `.ds-loading`, `.ds-divider`, `.ds-kbd`, `.ds-sr` (só leitor de tela), `.ds-dlg-body` / `.ds-dlg-foot` (corpo e rodapé de diálogo).
@@ -57,8 +67,9 @@ Use-o para conferir o visual antes de criar uma tela.
   ao leitor de tela; passar o mouse segura o aviso). Devolve a função que fecha.
 - `await dsConfirm({ titulo, texto, confirmar='Confirmar', cancelar='Cancelar', perigo=false })` → true/false (substitui `confirm()`).
   Com `perigo`, o foco começa no "Cancelar" e o botão é vermelho cheio. Esc/✕ = false. O foco volta ao botão que abriu.
-- `await dsPrompt({ titulo, texto, rotulo, valor, placeholder, dica, tipo='textarea'|'text'|'date'|'number', obrigatorio=true, min=0 })`
+- `await dsPrompt({ titulo, texto, rotulo, valor, placeholder, dica, tipo='textarea'|'text'|'date'|'number'|'password'|'tel'|'email', obrigatorio=true, min=0, selecionar=false, confirmar, cancelar, perigo })`
   → string|null (motivos, justificativas; substitui `prompt()`). Ctrl+Enter confirma no campo de várias linhas.
+  `selecionar: true` deixa o valor já selecionado (ex.: "copie esta chave" quando a área de transferência falhou).
 - `await dsAlert({ titulo, texto, botao='Entendi', tipo='info'|'warn'|'danger'|'ok' })` → Promise (resolve quando a pessoa fecha;
   um só botão; `role=alertdialog`) — aviso que precisa ser lido, substitui `alert()`.
 - `await dsEscolher({ titulo, texto, opcoes: [{ valor, rotulo, dica }], valor, confirmar='Escolher' })` → valor|null — lista de
@@ -77,8 +88,11 @@ Use-o para conferir o visual antes de criar uma tela.
   `aoClicar` (função chamada ao clicar numa barra/fatia) — detalhes e exemplos em docs/BI.md.
 - Exportação padrão: CSV (e XLSX onde já existir) com o mesmo cabeçalho de critérios.
 
-## Formulários longos (frente 144)
-- `public/form-campos.js` (`window.fc`) e `public/css/formularios.css`: `<form class="pt-new fc-form">` com topo `.fc-topo`
+## Formulários longos (frente 144; funções no ds.js desde a 145)
+- Funções em `public/ds.js`: `dsFormCampo`, `dsFormSecao`, `dsFormValidar`, `dsFormErroServidor`, `dsFormLigar`. O nome antigo
+  `window.fc` (`fc.campo`, `fc.secao`, `fc.validar`, `fc.erroServidor`, `fc.ligar`) continua e só repassa para elas; código novo usa as `dsForm*`.
+  `public/form-campos.js` ficou só com o apelido (para quem o carregar sem o ds.js antes).
+- Estilos em `public/css/formularios.css`: `<form class="pt-new fc-form">` com topo `.fc-topo`
   (← Voltar, título `.ds-h2`, "Os campos com * são obrigatórios") e a grade `.ds-form`.
 - `fc.campo(rotulo, controleHtml, { obrigatorio, dica, cheio, classe, chave })` monta o `label.ds-field` com `span.ds-req`
   (asterisco), `.ds-hint` e o lugar do erro; `fc.secao(titulo, dica)` separa grupos dentro da grade (linha inteira).
@@ -87,7 +101,15 @@ Use-o para conferir o visual antes de criar uma tela.
   mostra o erro do servidor no rodapé e embaixo do campo citado na mensagem (rótulo ou `chave: 'cpf|cnpj'`).
 - Já usam: novo colaborador (RH), processo (Jurídico), cadastro de veículo (Frota) e requisição de compra (Compras).
 - CSP do painel (frente 144): nada de `onclick=`/`onerror=` no HTML montado nem `<script>` inline — use `addEventListener`
-  ou `el.onclick = …` (o teste `test/144-csp-ux.test.js` falha se aparecer).
+  ou `el.onclick = …` (o teste `test/144-csp-ux.test.js` falha se aparecer). `/ds-guia.html` recebe a mesma CSP desde a 145
+  (o script dele está em `public/ds-guia.js`).
+
+## Diálogos nativos proibidos (frente 145)
+- Nenhum `alert()`, `confirm()` ou `prompt()` nativo em `public/*.js` (fora o próprio ds.js): use `dsToast` (erro/aviso rápido),
+  `dsAlert` (aviso que precisa ser lido), `dsConfirm`, `dsPrompt` e `dsEscolher`. Eles devolvem Promise: a função que chama vira `async`
+  e usa `await`. Num evento que precisava do resultado na hora (Esc de um diálogo, clique num link de download), segure o evento
+  (`e.preventDefault()`) e faça a ação depois da resposta. O teste `test/145-ux-r3.test.js` falha se aparecer um nativo novo.
+- `cxPrompt` / `cxEscolher` (public/comercial-ux.js) são nomes antigos que só repassam para `dsPrompt` / `dsEscolher`.
 
 ## Regras
 - Nada de cor fixa fora dos tokens; tudo funciona no modo escuro.
