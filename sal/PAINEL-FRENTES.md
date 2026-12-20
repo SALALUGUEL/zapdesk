@@ -78,6 +78,7 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | 19/12/2026 18h32 | d1d7de7 | opções configuráveis 125 (cotação, reajuste por índice, acordo × fatura) e licenciados 126 (limites, território, módulos) — tudo desligado até decisão do dono |
 | 19/12/2026 18h44 | 600fbc5 | licenciados 127 (módulos escondidos na tela, limite na reativação/migração/planilha) — desligado até decisão do dono |
 | 19/12/2026 18h55 | 5f83c82 | licenciados 128 (abas internas fora do plano, atalhos do atendimento, correção da tela sem atendimento) |
+| 20/12/2026 18h02 (no ar 18h15) | e27b978 | ondas 3, 3b e 4: frentes 129–147 (design system e reforma visual, Financeiro/Frota/Comercial/People no padrão, BI r2, Lion r2, painel r2, índices, segurança r4, CSP rígida em painel e páginas do servidor, fim dos diálogos nativos, calendário da Frota, reserva a partir do contrato público). 1448 testes; QA visual 4 modos 197 telas sem problema; conferido no ar: /ds-guia.js e /imprimir.js 200, 7 rotas novas 401, CSP nova em /, login sem erro de script. Rollback: 491740c |
 
 ## Onda 3 — Comando mestre de aceleração e reforma visual (iniciada 20/12/2026 15h30)
 Base comum publicada no repositório: docs/UX-PADRAO.md (contrato de componentes), public/css/ds.css e public/ds.js.
