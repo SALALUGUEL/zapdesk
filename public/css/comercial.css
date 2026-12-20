@@ -188,3 +188,11 @@
 /* diálogos dsConfirm/dsPrompt/cxEscolher abertos por estes módulos: textos com quebras de linha (listas, valores) ficam legíveis */
 dialog.dlg.small:not([id]) > div > p { white-space: pre-line; overflow-wrap: anywhere; }
 dialog.dlg.small:not([id]) select { width: 100%; min-height: 40px; }
+
+/* 148: foto do modelo de veículo enviada como arquivo (Tabela de preços › Veículos) */
+.cp-foto { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 8px 0; }
+.cp-foto-img, .cp-foto-vazia { width: 120px; height: 80px; border-radius: var(--r-sm, 6px); object-fit: cover; flex: 0 0 auto; }
+.cp-foto-vazia { display: grid; place-items: center; font-size: 30px; background: var(--surface-2); border: 1px dashed var(--line); }
+.cp-foto .ds-field { flex: 1 1 220px; min-width: 0; }
+.cp-foto input[type="file"] { max-width: 100%; }
+@media (max-width: 640px) { .cp-foto [data-cp-foto-del] { min-height: 40px; } }

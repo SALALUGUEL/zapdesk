@@ -47,8 +47,10 @@ export function cspHtmlRigida(req, res, next) {
  * 147: CSP do painel (/ e /index.html). Além dos scripts (144), restringe:
  *  - connect-src: o próprio servidor (fetch /api e o socket.io, que roda no mesmo host — ws/wss do host do pedido
  *    entram explícitos porque Safari antigo não casa 'self' com WebSocket);
- *  - img-src: o servidor, data: (QR do 2FA, gráficos), blob: (miniaturas antes do envio) e https: — a foto do modelo
- *    de veículo no Comercial é um ENDEREÇO de imagem digitado pela equipe, de qualquer site (ver docs/SEGURANCA.md);
+ *  - img-src: o servidor, data: (QR do 2FA, gráficos), blob: (miniaturas antes do envio) e https: — desde a 148 a foto
+ *    do modelo de veículo do Comercial é ENVIADA como arquivo (src/lion/modelo-foto.js), mas os modelos que já tinham
+ *    um ENDEREÇO de imagem digitado (de qualquer site) continuam mostrando essa foto; é a única dependência de imagem
+ *    externa que sobrou. Quando nenhum modelo tiver "foto por endereço", tire o https: (ver docs/SEGURANCA.md);
  *  - media-src: áudio/vídeo do WhatsApp servidos por /media (e blob: das prévias);
  *  - font-src: só do servidor/data: (o painel usa fontes do sistema); style-src: arquivos do servidor + inline
  *    (a tela inteira usa style="…" — ficar sem 'unsafe-inline' em estilo exigiria reescrever o painel; ver docs).

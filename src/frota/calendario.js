@@ -26,6 +26,10 @@ const dayStart = (iso) => Date.parse(`${iso}T00:00:00-04:00`) / 1000; // Cuiabá
 const max = (a, b) => (a > b ? a : b);
 const min = (a, b) => (a < b ? a : b);
 const OPEN_OS = ['em_execucao'];
+const hasPlanned = () => has('fleet_work_orders') && db.prepare('PRAGMA table_info(fleet_work_orders)').all().some((c) => c.name === 'planned_date'); // 148
+/** 148: fim da barra da OS aprovada: a previsão de término, se for depois da entrada; senão, só o dia da entrada. */
+const osEnd = (w, start) => (w.expected_return && w.expected_return > start ? w.expected_return : start);
+const diffDays = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000);
 const brDate = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 const OCCUPYING = "(r.status = 'confirmada' OR (r.status IN ('aprovada','aguardando_pagamento') AND (r.approval_expires_at IS NULL OR r.approval_expires_at >= ?)))";
 export const CAL_KINDS = { uso: 'Locação / uso', reserva: 'Reserva de carro', manutencao: 'Manutenção', parado: 'Parado (situação atual)' };
@@ -93,7 +97,20 @@ export function fleetCalendar(cid, actor, q = {}) {
       const code = String(w.number ?? w.id).padStart(5, '0');
       const quando = !prev ? ' · sem previsão' : late ? ` · previsão era ${brDate(prev)}` : ` · previsão ${brDate(prev)}`;
       push(w.vehicle_id, { kind: 'manutencao', start, end, late, no_forecast: !prev, label: `OS ${code} em execução${quando}${w.supplier_name ? ` · ${w.supplier_name}` : ''}`,
-        detail: { work_order_id: w.id, code: `OS-${code}`, expected_return: prev, started_date: w.started_date, supplier_name: w.supplier_name } });
+        detail: { work_order_id: w.id, code: `OS-${code}`, os_status: w.status, expected_return: prev, started_date: w.started_date, supplier_name: w.supplier_name } });
+    }
+    // 148: OS APROVADA e ainda não iniciada, com ENTRADA PREVISTA na oficina (fleet_work_orders.planned_date): ocupa da
+    // entrada prevista até a previsão de término (sem previsão, só o dia da entrada). Entrada prevista vencida aparece
+    // hoje, atrasada. Pode ser remarcada (arrastar ou "Remarcar…", quem tem manutenção.editar) — rescheduleOrder abaixo.
+    if (hasPlanned()) {
+      for (const w of db.prepare(`SELECT id, vehicle_id, number, planned_date, expected_return, supplier_name FROM fleet_work_orders WHERE vehicle_id IN (SELECT value FROM json_each(?)) AND status = 'aprovada' AND planned_date IS NOT NULL AND planned_date <= ? ORDER BY planned_date, id`).all(ids, last)) {
+        const late = w.planned_date < t0;
+        const start = late ? t0 : w.planned_date;
+        const end = osEnd(w, start);
+        const code = String(w.number ?? w.id).padStart(5, '0');
+        push(w.vehicle_id, { kind: 'manutencao', start, end, late, movable: true, label: `OS ${code} aprovada · entrada prevista ${brDate(w.planned_date)}${late ? ' (atrasada)' : ''}${w.supplier_name ? ` · ${w.supplier_name}` : ''}`,
+          detail: { work_order_id: w.id, code: `OS-${code}`, os_status: 'aprovada', date: w.planned_date, planned_date: w.planned_date, expected_return: w.expected_return || null, supplier_name: w.supplier_name } });
+      }
     }
   }
   // carro parado hoje (manutenção/sinistro) sem nada lançado que explique
@@ -168,6 +185,7 @@ export function fleetCalendar(cid, actor, q = {}) {
     can_resv: canResv, rent_linked: rent.linked,
     can_move: can(actor, 'frota.editar'), // 146: remarcar manutenção agendada (arrastar ou "Remarcar…")
     can_os_edit: can(actor, 'manutencao.editar'), // 146: previsão de término da OS
+    can_os_move: can(actor, 'manutencao.editar'), // 148: remarcar a entrada prevista da OS aprovada
     note: 'Locações sem devolução prevista ocupam até o fim do período; atrasadas, até hoje. OS em execução ocupam até a previsão de término (sem previsão ou com a previsão vencida, até hoje). Pedidos de reserva contam na categoria enquanto o carro não sai.',
   };
 }
@@ -207,4 +225,50 @@ export function rescheduleService(cid, actor, serviceId, b = {}) {
   db.prepare('UPDATE fleet_services SET date = ?, updated_at = ? WHERE id = ?').run(para, Math.floor(Date.now() / 1000), s.id);
   audit(cid, actor, 'frota.manutencao_remarcada', 'fleet_vehicle', s.vehicle_id, { service: s.id, plate: s.plate, de: s.date, para, ...(conflitos.length ? { forcado: true, conflitos } : {}) });
   return { ok: true, service_id: s.id, vehicle_id: s.vehicle_id, de: s.date, date: para, conflitos };
+}
+
+// ---------------------------------------------------------------------------
+// 148: remarcar a ENTRADA PREVISTA de uma OS APROVADA e ainda não iniciada (mesmo padrão da 146).
+// PUT /api/manutencao/os/:id/remarcar { date, from, forcar? } — permissão manutencao.editar (só pessoas; o Lion não),
+// escopo de unidade pela guarda de /os/:id e de novo aqui, outra empresa = 404. Confere: situação "aprovada" (409),
+// data não passada, não antes da abertura, até 2 anos, e from igual à entrada prevista atual (409 MUDOU se outra
+// pessoa remarcou antes). A previsão de término anda junto (mesma duração). Conflito no novo período (locação,
+// reserva, outra manutenção/OS) → 409 CONFLITO com a lista; com forcar: true remarca e registra na auditoria.
+// ---------------------------------------------------------------------------
+export function rescheduleOrder(cid, actor, orderId, b = {}) {
+  if (actor?.type !== 'user' || !actor.user?.id) throw new PermissionError('Só pessoas da equipe remarcam OS. O Lion não mexe na agenda da frota.');
+  requirePerm(actor, 'manutencao.editar', 'Sem permissão: abrir e editar ordens de serviço de manutenção');
+  const w = db.prepare('SELECT w.*, v.plate AS vplate, v.unit_id FROM fleet_work_orders w JOIN fleet_vehicles v ON v.id = w.vehicle_id WHERE w.id = ? AND w.company_id = ?').get(Number(orderId), cid);
+  if (!w) throw fail('NAO_ENCONTRADO', 'Ordem de serviço não encontrada', 404);
+  const scope = scopeOf(actor, cid);
+  if (scope && !scope.includes(w.unit_id)) throw fail('NAO_ENCONTRADO', 'Ordem de serviço não encontrada', 404);
+  const code = `OS-${String(w.number ?? w.id).padStart(5, '0')}`;
+  if (w.status !== 'aprovada') throw fail('SITUACAO_INVALIDA', w.status === 'em_execucao' ? `A ${code} já está em execução: a entrada na oficina já aconteceu` : 'Só OS aprovada e ainda não iniciada pode ser remarcada', 409);
+  const para = isoDate(b.date);
+  if (!para) throw fail('DATA_INVALIDA', 'Informe a nova data de entrada na oficina');
+  const t0 = today();
+  if (para < t0) throw fail('DATA_PASSADA', 'A nova data não pode ser no passado');
+  if (para > addDays(t0, MAX_REMARCAR_DIAS)) throw fail('DATA_INVALIDA', 'Nova data longe demais (até 2 anos)');
+  if (para < w.opened_date) throw fail('DATA_INVALIDA', 'A nova data é antes da abertura da OS');
+  const de = w.planned_date || null;
+  if (b.from !== undefined && (isoDate(b.from) || null) !== de) throw fail('MUDOU', de ? `Esta OS já foi remarcada para ${brDate(de)} por outra pessoa. Atualize o calendário.` : 'Esta OS mudou depois que você abriu. Atualize o calendário.', 409);
+  if (para === de) return { ok: true, unchanged: true, work_order_id: w.id, date: de };
+  // previsão de término anda junto, mantendo a duração (sem previsão ou previsão antes da entrada: fica como está)
+  const prevNova = !w.expected_return ? null : de && w.expected_return >= de ? addDays(w.expected_return, diffDays(de, para)) : w.expected_return;
+  if (prevNova && prevNova < para) throw fail('DATA_INVALIDA', `A previsão de retorno (${brDate(prevNova)}) ficaria antes da nova entrada: ajuste a previsão na OS primeiro`);
+  const fim = prevNova && prevNova > para ? prevNova : para;
+  const cal = fleetCalendar(cid, actor, { from: para, days: Math.min(62, diffDays(para, fim) + 1), q: w.vplate });
+  const v = cal.vehicles.find((x) => x.id === w.vehicle_id);
+  const conflitos = [...new Set((v?.events || []).filter((e) => e.kind !== 'parado' && e.detail?.work_order_id !== w.id).map((e) => e.label))];
+  const forcar = b.forcar === true || b.forcar === 1 || b.forcar === '1' || b.forcar === 'true';
+  if (conflitos.length && !forcar) {
+    throw Object.assign(fail('CONFLITO', `Conflito de ${brDate(para)}${fim !== para ? ` a ${brDate(fim)}` : ''} no ${w.vplate}: ${conflitos.join(' · ')}`, 409), { conflitos });
+  }
+  const t = Math.floor(Date.now() / 1000);
+  db.prepare('UPDATE fleet_work_orders SET planned_date = ?, expected_return = ?, updated_at = ? WHERE id = ?').run(para, prevNova, t, w.id);
+  db.prepare('INSERT INTO fleet_work_order_events (work_order_id, user_id, body, at) VALUES (?, ?, ?, ?)').run(w.id, actor.user.id,
+    `📅 Entrada prevista na oficina remarcada${de ? ` de ${brDate(de)}` : ''} para ${brDate(para)} (calendário da Frota)${(w.expected_return || null) !== prevNova ? ` · previsão de retorno ${prevNova ? brDate(prevNova) : 'sem previsão'}` : ''}${conflitos.length ? ' · remarcada com conflito' : ''}`, t);
+  audit(cid, actor, 'manutencao.os_remarcada', 'fleet_work_order', w.id, { os: code, plate: w.vplate, vehicle_id: w.vehicle_id, de, para,
+    ...((w.expected_return || null) !== prevNova ? { previsao: { de: w.expected_return || null, para: prevNova } } : {}), ...(conflitos.length ? { forcado: true, conflitos } : {}) });
+  return { ok: true, work_order_id: w.id, vehicle_id: w.vehicle_id, de, date: para, expected_return: prevNova, conflitos };
 }

@@ -6,7 +6,7 @@
 (() => {
   // 134: diálogos do padrão SAL (public/ds.js) no lugar de alert/confirm/prompt do navegador
   const dsSure = (texto) => dsConfirm({ titulo: 'Confirmar', texto, confirmar: 'Confirmar' });
-  const dsAsk = (texto, padrao = '') => { const p = dsPrompt({ titulo: 'Informe', texto, rotulo: 'Resposta', obrigatorio: false }); const v = document.querySelector('dialog[open] [data-v]'); if (v && padrao) v.value = padrao; return p; };
+  const TITULO_DLG = 'Informe'; // título dos diálogos deste módulo (dsPrompt/dsConfirm direto, 148)
   const dsFail = (m) => dsToast(String(m ?? ''), 'danger');
   const dsWarn = (m) => dsToast(String(m ?? ''), 'warn');
   const as = { meta: null, cur: null, filter: 'abertos', q: '', providers: [] };
@@ -264,7 +264,7 @@
       if (a === 'cancelar-novo') { $('#assNew').innerHTML = ''; return null; }
       if (a === 'sugerir') return suggest($('#assNewForm'));
       if (a === 'prazo') {
-        const v = await dsAsk('Prazo-alvo da 1ª resposta, em minutos (5 a 1440):', String(as.meta.sla_minutes));
+        const v = await dsPrompt({ titulo: TITULO_DLG, texto: 'Prazo-alvo da 1ª resposta, em minutos (5 a 1440):', rotulo: 'Minutos', valor: String(as.meta.sla_minutes), tipo: 'number', obrigatorio: false });
         if (v === null) return null;
         await api('/api/assistencia/config', { method: 'PUT', body: { sla_minutes: Number(v) } }); toast('Prazo-alvo salvo (vale para os próximos chamados)'); await ensure(true); return renderList();
       }
@@ -279,17 +279,17 @@
       if (a === 'assumir') r = await post(`${base}/plantonista`, { user_id: as.meta.me });
       else if (a === 'plantao') r = await post(`${base}/plantonista`, { user_id: $('#assPlant').value });
       else if (a === 'mover') {
-        const note = await dsAsk(`Mudar para "${as.meta.status[b.dataset.st]}". Observação (opcional):`);
+        const note = await dsPrompt({ titulo: TITULO_DLG, texto: `Mudar para "${as.meta.status[b.dataset.st]}". Observação (opcional):`, rotulo: 'Observação', obrigatorio: false });
         if (note === null) return null;
         r = await post(`${base}/situacao`, { status: b.dataset.st, note });
       } else if (a === 'encerrar') {
-        const note = await dsAsk('Encerrar o chamado. Observação final (opcional):');
+        const note = await dsPrompt({ titulo: TITULO_DLG, texto: 'Encerrar o chamado. Observação final (opcional):', rotulo: 'Observação', obrigatorio: false });
         if (note === null) return null;
         try { r = await post(`${base}/encerrar`, { note }); } catch (err) {
           if (err.message.includes('prestador sem conclusão') && await dsSure(`${err.message}\n\nEncerrar assim mesmo?`)) r = await post(`${base}/encerrar`, { note, force: '1' }); else throw err;
         }
       } else if (a === 'cancelar') {
-        const reason = await dsAsk('Motivo do cancelamento:');
+        const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo do cancelamento:', rotulo: 'Motivo' });
         if (!reason) return null;
         r = await post(`${base}/cancelar`, { reason });
       } else if (a === 'editar') return editForm();
@@ -298,8 +298,8 @@
       else if (a === 'fechar-act') { $('#assAct').innerHTML = ''; return null; }
       else if (a === 'd-chegou') r = await post(`${base}/prestadores/${b.dataset.did}`, { action: 'chegou' });
       else if (a === 'd-concluido') r = await post(`${base}/prestadores/${b.dataset.did}`, { action: 'concluido' });
-      else if (a === 'd-cancelar') { const reason = await dsAsk('Motivo (ex.: prestador não atendeu, demora):'); if (!reason) return null; r = await post(`${base}/prestadores/${b.dataset.did}`, { action: 'cancelado', reason }); }
-      else if (a === 'd-custo') { const v = await dsAsk('Custo informado pelo prestador (R$):', b.dataset.cost || ''); if (v === null) return null; r = await post(`${base}/prestadores/${b.dataset.did}`, { cost: v }); }
+      else if (a === 'd-cancelar') { const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo (ex.: prestador não atendeu, demora):', rotulo: 'Motivo' }); if (!reason) return null; r = await post(`${base}/prestadores/${b.dataset.did}`, { action: 'cancelado', reason }); }
+      else if (a === 'd-custo') { const v = await dsPrompt({ titulo: TITULO_DLG, texto: 'Custo informado pelo prestador (R$):', rotulo: 'Valor (R$)', valor: b.dataset.cost || '', tipo: 'text', obrigatorio: false }); if (v === null) return null; r = await post(`${base}/prestadores/${b.dataset.did}`, { cost: v }); }
       else if (a === 'os') {
         if (!await dsSure('Abrir uma OS de manutenção ligada a este chamado? O orçamento e a aprovação seguem o fluxo da aba 🔧 Ordens de serviço.')) return null;
         r = await post(`${base}/os`, {}); toast(`${r.opened_work_order.code} aberta`);

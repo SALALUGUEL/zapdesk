@@ -6,13 +6,13 @@
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast, state. Documentação: docs/RH.md
 (() => {
   // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
-  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '👥 RH', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
+  const TITULO_DLG = '👥 RH'; // título dos diálogos deste módulo (dsPrompt/dsConfirm direto, 148)
   const note = (texto) => { const p = dsConfirm({ titulo: '👥 RH', texto: String(texto), confirmar: 'Entendi' }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const n = d?.querySelector('[data-n]'); if (n) n.hidden = true; return p; }; // aviso longo que precisa ser lido
   // 136: estado vazio/erro do padrão (dsEmpty/dsError) logo abaixo da tabela, que some quando não há linhas
   const emptySlot = (table) => { const wrap = table.closest('.table-wrap') || table; let s = wrap.nextElementSibling; if (!s || !s.classList.contains('p-empty-slot')) { s = document.createElement('div'); s.className = 'p-empty-slot'; wrap.after(s); } return { wrap, s }; };
   const showEmpty = (table, o) => { const { wrap, s } = emptySlot(table); wrap.classList.toggle('hidden', !!o); if (o) dsEmpty(s, o); else s.innerHTML = ''; };
   const showError = (table, err, retry) => { const { wrap, s } = emptySlot(table); wrap.classList.add('hidden'); dsError(s, err, retry); };
-  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '👥 RH', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
+  const sure = (texto, perigo = false) => dsConfirm({ titulo: TITULO_DLG, texto: String(texto), perigo });
   const rh = { meta: null, cur: null };
   const brl = (c) => (c == null ? '—' : (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
   const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '—');
@@ -110,7 +110,7 @@
 
   function form(e = {}) {
     const m = rh.meta;
-    const F = window.fc.campo; const S = window.fc.secao; // 144: padrão .ds-form/.ds-field (public/form-campos.js)
+    const F = dsFormCampo; const S = dsFormSecao; // 144: padrão .ds-form/.ds-field (public/form-campos.js)
     const voltar = e.id ? 'voltar-detalhe' : 'lista';
     el('rhCol').innerHTML = `<form class="pt-new fc-form" id="rhEmpForm" novalidate>
       <div class="fc-topo"><button type="button" class="link" data-rh="${voltar}">← Voltar</button>
@@ -151,10 +151,10 @@
       </div>
     </form>`;
     window.rhPessoal?.fillPositions($('#rhEmpForm [data-rh-pos]')); // 089
-    window.fc.ligar($('#rhEmpForm'), $('#rhEmpForm [data-rh-msg]'));
+    dsFormLigar($('#rhEmpForm'), $('#rhEmpForm [data-rh-msg]'));
     $('#rhEmpForm').onsubmit = async (ev) => {
       ev.preventDefault();
-      if (!window.fc.validar(ev.target)) return;
+      if (!dsFormValidar(ev.target)) return;
       const body = Object.fromEntries(new FormData(ev.target));
       body.notify_tasks = ev.target.notify_tasks.checked ? '1' : '0';
       delete body.wd;
@@ -163,7 +163,7 @@
       try {
         const x = await api(e.id ? `/api/rh/colaboradores/${e.id}` : '/api/rh/colaboradores', { method: e.id ? 'PUT' : 'POST', body });
         toast(e.id ? 'Cadastro salvo' : 'Colaborador cadastrado'); renderEmployee(x);
-      } catch (err) { window.fc.erroServidor(ev.target, err, $('[data-rh-msg]', ev.target)); }
+      } catch (err) { dsFormErroServidor(ev.target, err, $('[data-rh-msg]', ev.target)); }
     };
   }
 
@@ -179,7 +179,7 @@
     $$('#rhCol [data-rhsec]').forEach((p) => p.classList.toggle('hidden', p.dataset.rhsec !== sec));
   }
   function renderEmployee(e) {
-    const FC = window.fc.campo; // 147
+    const FC = dsFormCampo; // 147
     rh.cur = e;
     pane('rhCol');
     const m = rh.meta; const full = e.can_manage;
@@ -224,7 +224,7 @@
         <td>${tag(d.status, { vencido: 'Vencido', vencendo: 'Vencendo', ok: 'Em dia', sem_validade: 'Sem validade' }[d.status])}</td>
         <td class="ds-actions">${d.has_file ? `<a class="btn small" href="/api/rh/documentos/${d.id}/arquivo?view=1" target="_blank" rel="noopener">👁️ Ver</a>` : ''} <button type="button" class="btn small" data-rh-renovar="${d.id}">🔁 Renovar</button> <button type="button" class="btn small" data-rh-arquivar="${d.id}">🗄️ Arquivar</button></td></tr>`).join('')}</table></div>` : '<div class="ds-empty"><div class="ds-empty-icon" aria-hidden="true">📄</div><div class="ds-empty-title">Nenhum documento</div><div>Inclua CNH, ASO e os demais documentos abaixo; a validade gera o alerta automático.</div></div>'}
       <h4 class="ds-section-title">Incluir documento</h4>
-      <form class="fc-form p-card-form" data-rh-form="doc" novalidate><!-- 147: padrão .ds-form/.ds-field (window.fc) -->
+      <form class="fc-form p-card-form" data-rh-form="doc" novalidate><!-- 147: padrão .ds-form/.ds-field (dsForm*) -->
         <div class="ds-form">
         ${FC('Tipo', `<select name="type" required>${opt(m.doc_types, 'cnh')}</select>`, { obrigatorio: true, chave: 'tipo de documento' })}
         ${m.aso_kinds ? FC('Tipo do ASO', `<select name="aso_kind">${opt(m.aso_kinds, '', '—')}</select>`, { chave: 'tipo de aso' }) : ''}
@@ -260,7 +260,7 @@
     $$('#rhCol [data-rhficha]').forEach((b) => { b.onclick = () => fichaTab(b.dataset.rhficha); });
     const keep = rh.fichaTab && rh.fichaTab.id === e.id && $(`#rhCol [data-rhficha="${rh.fichaTab.sec}"]`) ? rh.fichaTab.sec : 'dados';
     fichaTab(keep);
-    $$('#rhCol form[data-rh-form="doc"], #rhCol form[data-rh-form="afast"]').forEach((f) => window.fc.ligar(f, $('[data-rh-msg]', f))); // 147
+    $$('#rhCol form[data-rh-form="doc"], #rhCol form[data-rh-form="afast"]').forEach((f) => dsFormLigar(f, $('[data-rh-msg]', f))); // 147
     window.rhPessoal?.employee(e, $('#rhDpEmp')); // 089: checklists e itens entregues
     if (full) trocasCargo(e.id); // 112
   }
@@ -278,9 +278,9 @@
         <p class="muted small-note">${esc(r.note)}</p>`;
       box.onclick = async (ev) => {
         const t = ev.target; let call = null;
-        const d = t.closest('[data-rh-troca]'); if (d) call = [`/api/rh/trocas-cargo/${d.dataset.rhTroca}/risco`, 'PUT', { risk_change: d.dataset.v, note: await ask('Observação (opcional, ex.: conforme PCMSO):') || '' }];
-        const dt = t.closest('[data-rh-troca-data]'); if (dt) { const v = await ask('Data da troca (AAAA-MM-DD):'); if (!v) return; call = [`/api/rh/trocas-cargo/${dt.dataset.rhTrocaData}/data`, 'PUT', { change_date: v }]; }
-        const x = t.closest('[data-rh-troca-x]'); if (x) { const reason = await ask('Motivo do cancelamento do registro:'); if (!reason) return; call = [`/api/rh/trocas-cargo/${x.dataset.rhTrocaX}/cancelar`, 'POST', { reason }]; }
+        const d = t.closest('[data-rh-troca]'); if (d) call = [`/api/rh/trocas-cargo/${d.dataset.rhTroca}/risco`, 'PUT', { risk_change: d.dataset.v, note: await dsPrompt({ titulo: TITULO_DLG, texto: 'Observação (opcional, ex.: conforme PCMSO):', rotulo: 'Observação', obrigatorio: false }) || '' }];
+        const dt = t.closest('[data-rh-troca-data]'); if (dt) { const v = await dsPrompt({ titulo: TITULO_DLG, texto: 'Data da troca (AAAA-MM-DD):', rotulo: 'Data', tipo: 'date' }); if (!v) return; call = [`/api/rh/trocas-cargo/${dt.dataset.rhTrocaData}/data`, 'PUT', { change_date: v }]; }
+        const x = t.closest('[data-rh-troca-x]'); if (x) { const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo do cancelamento do registro:', rotulo: 'Motivo' }); if (!reason) return; call = [`/api/rh/trocas-cargo/${x.dataset.rhTrocaX}/cancelar`, 'POST', { reason }]; }
         if (!call) return;
         try { await api(call[0], { method: call[1], body: call[2] }); toast('Salvo'); trocasCargo(id); } catch (err) { fail(err); }
       };
@@ -355,7 +355,7 @@
       let r;
       try { r = await api(`/api/rh/colaboradores/${e.id}/ferias`, { method: 'POST', body }); } catch (err) {
         if (err.data?.code !== 'AVISO_30_DIAS') throw err;
-        const just = await ask(`${err.message}\n\nJustificativa (fica registrada):`); if (!just) return;
+        const just = await dsPrompt({ titulo: TITULO_DLG, texto: `${err.message}\n\nJustificativa (fica registrada):`, rotulo: 'Justificativa' }); if (!just) return;
         body.notice_justification = just;
         r = await api(`/api/rh/colaboradores/${e.id}/ferias`, { method: 'POST', body });
       }
@@ -366,9 +366,9 @@
   }
   async function editPeriod(start) {
     const p = rh.cur?.periods.find((x) => x.start === start); if (!p) return;
-    const abs = await ask(`Período ${brDate(p.start)} a ${brDate(p.end)}\nFaltas NÃO justificadas no período (CLT art. 130). Lançadas no sistema: ${p.absences_registered}.\nDeixe vazio para usar as lançadas:`, p.absences_informed ?? '');
+    const abs = await dsPrompt({ titulo: TITULO_DLG, texto: `Período ${brDate(p.start)} a ${brDate(p.end)}\nFaltas NÃO justificadas no período (CLT art. 130). Lançadas no sistema: ${p.absences_registered}.\nDeixe vazio para usar as lançadas:`, rotulo: 'Faltas não justificadas', valor: p.absences_informed ?? '', tipo: 'number', obrigatorio: false });
     if (abs === null) return;
-    const req = await ask(`Data em que o empregado requereu o abono pecuniário (DD/MM/AAAA; prazo: até ${brDate(p.abono_request_deadline)} — art. 143 §1º). Vazio = não requereu:`, p.abono_requested_on ? brDate(p.abono_requested_on) : '');
+    const req = await dsPrompt({ titulo: TITULO_DLG, texto: `Data em que o empregado requereu o abono pecuniário (DD/MM/AAAA; prazo: até ${brDate(p.abono_request_deadline)} — art. 143 §1º). Vazio = não requereu:`, rotulo: 'Data', valor: p.abono_requested_on ? brDate(p.abono_requested_on) : '', tipo: 'text', placeholder: 'DD/MM/AAAA', obrigatorio: false });
     if (req === null) return;
     try { await api(`/api/rh/colaboradores/${rh.cur.id}/ferias/periodo`, { method: 'PUT', body: { period_start: start, absences: abs.trim(), abono_requested_on: req.trim() } }); toast('Período atualizado'); reload(); } catch (err) { fail(err); }
   }
@@ -624,21 +624,21 @@
     const bk = t.closest('[data-rh-bk]'); if (bk) return showBanco(Number(bk.dataset.rhBk));
     const bkc = t.closest('[data-rh-bkcancel]');
     if (bkc) {
-      const reason = await ask('Cancelar este lançamento do banco de horas? Diga o motivo (nada é apagado):'); if (!reason) return;
+      const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Cancelar este lançamento do banco de horas? Diga o motivo (nada é apagado):', rotulo: 'Motivo' }); if (!reason) return;
       return (async () => { try { await api(`/api/rh/banco-horas/lancamentos/${bkc.dataset.rhBkcancel}/cancelar`, { method: 'POST', body: { reason } }); toast('Lançamento cancelado'); showBanco(rh.bk); } catch (err) { fail(err); } })();
     }
     const pe = t.closest('[data-rh-periodo]'); if (pe) return editPeriod(pe.dataset.rhPeriodo);
     const ap = t.closest('[data-rh-aprovar]');
     if (ap) { if (!await sure('Aprovar estas férias? Fica registrado que você aprovou.')) return; return act(() => api(`/api/rh/afastamentos/${ap.dataset.rhAprovar}/aprovar`, { method: 'POST', body: { updated_at: ap.dataset.upd } }), 'Férias aprovadas'); }
     const rc = t.closest('[data-rh-recusar]');
-    if (rc) { const reason = await ask('Motivo da recusa:'); if (!reason) return; return act(() => api(`/api/rh/afastamentos/${rc.dataset.rhRecusar}/recusar`, { method: 'POST', body: { reason } }), 'Férias recusadas'); }
+    if (rc) { const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo da recusa:', rotulo: 'Motivo' }); if (!reason) return; return act(() => api(`/api/rh/afastamentos/${rc.dataset.rhRecusar}/recusar`, { method: 'POST', body: { reason } }), 'Férias recusadas'); }
     const cc = t.closest('[data-rh-cancelar]');
-    if (cc) { const reason = await ask('Cancelar este registro? Diga o motivo (nada é apagado):'); if (!reason) return; return act(() => api(`/api/rh/afastamentos/${cc.dataset.rhCancelar}/cancelar`, { method: 'POST', body: { reason } }), 'Cancelado'); }
+    if (cc) { const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Cancelar este registro? Diga o motivo (nada é apagado):', rotulo: 'Motivo' }); if (!reason) return; return act(() => api(`/api/rh/afastamentos/${cc.dataset.rhCancelar}/cancelar`, { method: 'POST', body: { reason } }), 'Cancelado'); }
     const ar = t.closest('[data-rh-arquivar]');
-    if (ar) { const reason = await ask('Arquivar este documento? Ele sai das listas e dos alertas, mas continua guardado. Motivo (opcional):'); if (reason === null) return; return act(() => api(`/api/rh/documentos/${ar.dataset.rhArquivar}/arquivar`, { method: 'POST', body: { reason } }), 'Documento arquivado', reload); }
+    if (ar) { const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Arquivar este documento? Ele sai das listas e dos alertas, mas continua guardado. Motivo (opcional):', rotulo: 'Motivo', obrigatorio: false }); if (reason === null) return; return act(() => api(`/api/rh/documentos/${ar.dataset.rhArquivar}/arquivar`, { method: 'POST', body: { reason } }), 'Documento arquivado', reload); }
     const rn = t.closest('[data-rh-renovar]');
     if (rn) {
-      const v = await ask('Nova validade (DD/MM/AAAA). Para trocar o arquivo, arquive este e inclua o novo:'); if (!v) return;
+      const v = await dsPrompt({ titulo: TITULO_DLG, texto: 'Nova validade (DD/MM/AAAA). Para trocar o arquivo, arquive este e inclua o novo:', rotulo: 'Data', tipo: 'text', placeholder: 'DD/MM/AAAA' }); if (!v) return;
       return act(() => api(`/api/rh/documentos/${rn.dataset.rhRenovar}`, { method: 'PUT', body: { expires_at: v } }), 'Validade atualizada', reload);
     }
     const b = t.closest('[data-rh]'); if (!b) return;
@@ -665,22 +665,22 @@
     if (a === 'editar') return form(e);
     if (a === 'voltar-detalhe') return renderEmployee(e);
     if (a === 'desligar') {
-      const date = await ask('Data do desligamento (DD/MM/AAAA):', new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Cuiaba' })); if (!date) return;
-      const reason = await ask('Motivo do desligamento (ex.: pedido de demissão, dispensa sem justa causa, fim de contrato):'); if (!reason) return;
+      const date = await dsPrompt({ titulo: TITULO_DLG, texto: 'Data do desligamento (DD/MM/AAAA):', rotulo: 'Data', valor: new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Cuiaba' }), tipo: 'text', placeholder: 'DD/MM/AAAA' }); if (!date) return;
+      const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo do desligamento (ex.: pedido de demissão, dispensa sem justa causa, fim de contrato):', rotulo: 'Motivo' }); if (!reason) return;
       return act(() => api(`/api/rh/colaboradores/${e.id}/desligar`, { method: 'POST', body: { date, reason } }), 'Desligamento registrado (o cadastro fica guardado)', reload);
     }
-    if (a === 'reativar') { const reason = await ask('Motivo da reativação (ex.: readmissão, desligamento lançado por engano):'); if (!reason) return; return act(() => api(`/api/rh/colaboradores/${e.id}/reativar`, { method: 'POST', body: { reason } }), 'Reativado', reload); }
+    if (a === 'reativar') { const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo da reativação (ex.: readmissão, desligamento lançado por engano):', rotulo: 'Motivo' }); if (!reason) return; return act(() => api(`/api/rh/colaboradores/${e.id}/reativar`, { method: 'POST', body: { reason } }), 'Reativado', reload); }
   });
 
   $('#rhDlg').addEventListener('submit', (ev) => {
     const f = ev.target.closest('[data-rh-form]'); if (!f) return;
     ev.preventDefault();
     const k = f.dataset.rhForm; const e = rh.cur;
-    if (k === 'doc' || k === 'afast') { // 147: erro embaixo do campo (window.fc), inclusive o que vem do servidor
-      if (!window.fc.validar(f)) return;
+    if (k === 'doc' || k === 'afast') { // 147: erro embaixo do campo (dsForm*), inclusive o que vem do servidor
+      if (!dsFormValidar(f)) return;
       const url = `/api/rh/colaboradores/${e.id}/${k === 'doc' ? 'documentos' : 'afastamentos'}`;
       return (async () => {
-        try { await api(url, { method: 'POST', body: new FormData(f) }); toast(k === 'doc' ? 'Documento incluído' : 'Registrado'); refreshBadge(); reload(); } catch (err) { window.fc.erroServidor(f, err, $('[data-rh-msg]', f)); }
+        try { await api(url, { method: 'POST', body: new FormData(f) }); toast(k === 'doc' ? 'Documento incluído' : 'Registrado'); refreshBadge(); reload(); } catch (err) { dsFormErroServidor(f, err, $('[data-rh-msg]', f)); }
       })();
     }
     if (k === 'ferias') return submitVacation(f, e, ev.submitter?.value === 'conferir');

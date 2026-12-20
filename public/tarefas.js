@@ -1,12 +1,12 @@
 // Tarefas e setores (Missão M04). Usa os utilitários globais de app.js: $, $$, api, esc, toast, state.
 (() => {
   // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
-  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '📋 Tarefas', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
+  const TITULO_DLG = '📋 Tarefas'; // título dos diálogos deste módulo (dsPrompt/dsConfirm direto, 148)
   // 136: estado vazio/erro do padrão (dsEmpty/dsError) logo abaixo da tabela, que some quando não há linhas
   const emptySlot = (table) => { const wrap = table.closest('.table-wrap') || table; let s = wrap.nextElementSibling; if (!s || !s.classList.contains('p-empty-slot')) { s = document.createElement('div'); s.className = 'p-empty-slot'; wrap.after(s); } return { wrap, s }; };
   const showEmpty = (table, o) => { const { wrap, s } = emptySlot(table); wrap.classList.toggle('hidden', !!o); if (o) dsEmpty(s, o); else s.innerHTML = ''; };
   const showError = (table, err, retry) => { const { wrap, s } = emptySlot(table); wrap.classList.add('hidden'); dsError(s, err, retry); };
-  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '📋 Tarefas', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
+  const sure = (texto, perigo = false) => dsConfirm({ titulo: TITULO_DLG, texto: String(texto), perigo });
   const tk = { meta: null, cur: null };
   let t0 = null; // valores sugeridos para uma tarefa nova (atalho de outra tela)
   const brDate = (iso) => (iso ? iso.split('-').reverse().join('/') : '');

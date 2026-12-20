@@ -90,7 +90,7 @@ test('144: formulários longos em .ds-form/.ds-field com obrigatórios marcados 
     assert.ok(bloco.includes('class="ds-form"'), `${f}: sem .ds-form`);
     assert.ok(bloco.includes(campo) && /obrigatorio: true/.test(bloco), `${f}: campo obrigatório não marcado`);
     assert.ok(!/class="rep-filters/.test(bloco.slice(0, bloco.indexOf('ds-form-actions'))), `${f}: ainda usa rep-filters no formulário`);
-    assert.ok(bloco.includes('window.fc.validar(') && bloco.includes('window.fc.erroServidor('), `${f}: sem erro por campo`);
+    assert.ok(bloco.includes('dsFormValidar(') && bloco.includes('dsFormErroServidor('), `${f}: sem erro por campo`);
     assert.ok(bloco.includes(msg), `${f}: mensagem do rodapé`);
   }
   const html = read('index.html');

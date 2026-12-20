@@ -7,8 +7,8 @@
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast, state. Documentação: docs/COMPLIANCE.md
 (() => {
   // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
-  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '🛡️ Compliance', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
-  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '🛡️ Compliance', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
+  const TITULO_DLG = '🛡️ Compliance'; // título dos diálogos deste módulo (dsPrompt/dsConfirm direto, 148)
+  const sure = (texto, perigo = false) => dsConfirm({ titulo: TITULO_DLG, texto: String(texto), perigo });
   const cx = { meta: null, risk: null, riskFilter: { status: 'ativos' }, inc: null };
   const el = (id) => $(`#${id}`);
   const fail = (err) => dsToast(err.message, 'danger');
@@ -254,7 +254,7 @@
     const an = t.closest('[data-anon]');
     if (an) {
       if (!await sure(`ANONIMIZAR o cliente "${an.dataset.anonName}"?\n\nOs dados pessoais são apagados do cadastro (nome, documento, contatos) e os registros financeiros/contratuais ficam anonimizados. Não dá para desfazer.`)) return;
-      const reason = await ask('Motivo (fica na auditoria):', 'Prazo de retenção vencido'); if (!reason) return;
+      const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo (fica na auditoria):', rotulo: 'Motivo', valor: 'Prazo de retenção vencido' }); if (!reason) return;
       return act(() => api(`/api/crm/customers/${an.dataset.anon}/anonymize`, { method: 'POST', body: { reason } }), 'Cliente anonimizado', retentionReport);
     }
     const rs = t.closest('[data-reset]'); if (rs) return resetForm(rs.dataset.reset, rs.dataset.resetName);
@@ -272,7 +272,7 @@
     if (a === 'revisar-risco') return reviewForm();
     if (a === 'tarefa-risco') return taskForm();
     if (a === 'salvar-rascunho') { const f = $('#cmpRiskF'); const body = Object.fromEntries(new FormData(f)); delete body.status; for (const k of ['probability', 'impact']) if (!body[k]) delete body[k]; return act(() => api(`/api/compliance/riscos/${f.dataset.id}`, { method: 'PUT', body }), 'Rascunho salvo', (x) => openRisk(x.id)); }
-    if (a === 'descartar-risco') { const reason = await ask('Descartar este risco? Ele fica guardado no histórico. Motivo:'); if (reason == null) return; return act(() => api(`/api/compliance/riscos/${r.id}/descartar`, { method: 'POST', body: { reason } }), 'Risco descartado', (x) => openRisk(x.id)); }
+    if (a === 'descartar-risco') { const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Descartar este risco? Ele fica guardado no histórico. Motivo:', rotulo: 'Motivo', obrigatorio: false }); if (reason == null) return; return act(() => api(`/api/compliance/riscos/${r.id}/descartar`, { method: 'POST', body: { reason } }), 'Risco descartado', (x) => openRisk(x.id)); }
     if (a === 'relatorio') return retentionReport();
     if (a === 'novo-inc') return incidentForm(null);
     if (a === 'fecha-inc') { el('cmpIncForm').innerHTML = ''; return; }

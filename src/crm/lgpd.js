@@ -150,6 +150,8 @@ export function subjectReportHtml(r) {
   .bar button, .bar .btn { font: inherit; color: inherit; text-decoration: none; padding: 6px 14px; border-radius: 6px; border: 1px solid #c9ced4; background: #fff; cursor: pointer; }
   ul { margin: 4px 0; padding-left: 20px; }
   @media (max-width: 640px) { .page { padding: 20px 16px; margin: 8px; } table { font-size: 12px; } }
+  /* 148: no celular as tabelas de várias colunas rolam dentro da própria caixa e o texto longo quebra; a impressão (A4) não muda */
+  @media screen and (max-width: 640px) { .page { overflow-wrap: anywhere; } th, td { padding: 4px 5px; } table:not(.kv) { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; } .bar { flex-wrap: wrap; justify-content: flex-start; } }
   @media print { body { background: #fff; } .bar { display: none; } .page { box-shadow: none; margin: 0; max-width: none; padding: 0; } }
 </style></head><body>
 <div class="bar"><a class="btn" href="?format=json" download>⬇️ Baixar dados (arquivo)</a>${botaoImprimir()}</div>

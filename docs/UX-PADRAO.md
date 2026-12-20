@@ -115,6 +115,12 @@ Use-o para conferir o visual antes de criar uma tela.
   e usa `await`. Num evento que precisava do resultado na hora (Esc de um diálogo, clique num link de download), segure o evento
   (`e.preventDefault()`) e faça a ação depois da resposta. O teste `test/145-ux-r3.test.js` falha se aparecer um nativo novo.
 - `cxPrompt` / `cxEscolher` (public/comercial-ux.js) são nomes antigos que só repassam para `dsPrompt` / `dsEscolher`.
+- Frente 148: chame `dsPrompt({ titulo, texto, rotulo, valor, tipo, placeholder, dica, obrigatorio })` **direto** — nada de helper
+  local que abre o diálogo e preenche o campo mexendo no DOM (`[data-v]`), nem de forçar estilo no `<p>` (o ds.css já respeita `\n`).
+  Pergunta "digite o número/nome da opção" vira `dsEscolher`. Formulários longos chamam `dsFormCampo/dsFormSecao/dsFormValidar/
+  dsFormErroServidor/dsFormLigar` direto (`window.fc` só como apelido antigo). `test/frente148-acabamento-r4.test.js` falha se voltar.
+- Páginas impressas do servidor no celular: regra própria em `@media screen and (max-width: …)` (texto longo quebra, tabela larga
+  rola dentro da caixa); o bloco `@media print` (A4) não muda.
 - Páginas que o SERVIDOR monta (impressão, 2ª via, fatura/contrato públicos — frente 147): botão Imprimir com
   `botaoImprimir()` de `src/core/csp.js` (`<button data-imprimir>` + `public/imprimir.js`); copiar/selecionar com
   `data-copiar="id"`/`data-selecionar`. Nada de `onclick=` nem `<script>` inline (`test/147-csp-paginas.test.js` falha).

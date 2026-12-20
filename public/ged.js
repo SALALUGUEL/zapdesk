@@ -5,9 +5,9 @@
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast, state. Documentação: docs/SAL-DOCS.md
 (() => {
   // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
-  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '🗂️ Documentos', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
+  const TITULO_DLG = '🗂️ Documentos'; // título dos diálogos deste módulo (dsPrompt/dsConfirm direto, 148)
   const note = (texto) => { const p = dsConfirm({ titulo: '🗂️ Documentos', texto: String(texto), confirmar: 'Entendi' }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const n = d?.querySelector('[data-n]'); if (n) n.hidden = true; return p; }; // aviso longo que precisa ser lido
-  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '🗂️ Documentos', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
+  const sure = (texto, perigo = false) => dsConfirm({ titulo: TITULO_DLG, texto: String(texto), perigo });
   const gx = { meta: null, filter: { folder_id: '', q: '', category: '', vencimento: '', status: '' }, open: null };
   const el = (id) => $(`#${id}`);
   const fail = (err) => dsToast(err.message, 'danger');
@@ -279,7 +279,7 @@
     const a = b.dataset.gd;
     try {
       if (a === 'pasta') { gx.filter.folder_id = b.dataset.id; return renderRepo(); }
-      if (a === 'nova-pasta') { const name = await ask('Nome da pasta'); if (!name) return null; await api('/api/ged/pastas', { method: 'POST', body: { name } }); toast('Pasta criada'); return renderRepo(); }
+      if (a === 'nova-pasta') { const name = await dsPrompt({ titulo: TITULO_DLG, texto: 'Nome da pasta', rotulo: 'Nome', tipo: 'text' }); if (!name) return null; await api('/api/ged/pastas', { method: 'POST', body: { name } }); toast('Pasta criada'); return renderRepo(); }
       if (a === 'pastas-sugeridas') { if (!await sure('Criar as pastas sugeridas (só a estrutura, sem documentos)?')) return null; const r = await api('/api/ged/pastas/sugeridas', { method: 'POST' }); toast(`${r.created} pasta(s) criada(s)`); return renderRepo(); }
       if (a === 'novo') return docForm();
       if (a === 'cancelar') { el('gedForm').innerHTML = ''; return null; }
@@ -293,7 +293,7 @@
         return null;
       }
       if (a === 'tarefa') { await api(`/api/ged/documentos/${gx.open}/tarefa-renovacao`, { method: 'POST', body: {} }); toast('Tarefa de renovação criada em 📋 Tarefas'); return showDetail(gx.open); }
-      if (a === 'arquivar') { const reason = await ask('Motivo do arquivamento (o documento e os arquivos continuam guardados):'); if (!reason) return null; await api(`/api/ged/documentos/${gx.open}/arquivar`, { method: 'POST', body: { reason } }); toast('Documento arquivado'); refreshBadge(); return renderRepo(); }
+      if (a === 'arquivar') { const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo do arquivamento (o documento e os arquivos continuam guardados):', rotulo: 'Motivo' }); if (!reason) return null; await api(`/api/ged/documentos/${gx.open}/arquivar`, { method: 'POST', body: { reason } }); toast('Documento arquivado'); refreshBadge(); return renderRepo(); }
       if (a === 'reativar') { await api(`/api/ged/documentos/${gx.open}/reativar`, { method: 'POST' }); toast('Documento reativado'); return renderRepo(); }
       if (a === 'abrir-doc') { gx.open = Number(b.dataset.id); gx.filter.status = 'todos'; go('gedRepo'); return null; }
       if (a === 'abrir-mod') { const btn = $(b.dataset.btn); if (!btn) return dsToast('Abra pelo menu do módulo.', 'warn'); $('#gedDlg').close(); btn.click(); return null; }

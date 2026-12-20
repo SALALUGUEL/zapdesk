@@ -33,7 +33,6 @@ migration('141_frota_foto', (d) => {
 export const MAX_VEHICLE_PHOTO = 5 * 1024 * 1024;
 const PHOTO_MIMES = ['image/jpeg', 'image/png', 'image/webp'];
 export const PHOTO_DIR_NAME = 'frota-fotos';
-const photoDir = () => path.join(DATA_DIR, PHOTO_DIR_NAME);
 /** Situações que podem ser aplicadas em lote. */
 export const BULK_STATUS = ['disponivel', 'manutencao', 'inativo'];
 export const MAX_BULK = 500;
@@ -57,16 +56,36 @@ function vehicleOf(cid, actor, id) {
 
 // =========================================================================== 1. foto própria
 
-export function savePhoto(cid, actor, vehicleId, file) {
-  person(actor, 'frota.editar', 'Só pessoas da equipe trocam a foto do carro (o Lion não)');
-  const v = vehicleOf(cid, actor, vehicleId);
-  if (!file?.buffer?.length) throw fail('FOTO_OBRIGATORIA', 'Escolha a foto do carro');
+// 148: as três funções abaixo também guardam a foto do MODELO de veículo do Comercial (src/lion/modelo-foto.js)
+/** Confere a foto enviada (JPG/PNG/WEBP pelo CONTEÚDO, até 5 MB) e devolve o tipo. */
+export function checkPhoto(file, vazio = 'Escolha a foto') {
+  if (!file?.buffer?.length) throw fail('FOTO_OBRIGATORIA', vazio);
   if (file.buffer.length > MAX_VEHICLE_PHOTO) throw fail('FOTO_GRANDE', 'A foto passa de 5 MB: reduza o tamanho e envie de novo');
   const mime = sniffMime(file.buffer);
   if (!PHOTO_MIMES.includes(mime)) throw fail('FOTO_INVALIDA', 'Envie uma foto JPG, PNG ou WEBP');
-  fs.mkdirSync(photoDir(), { recursive: true });
+  return mime;
+}
+/** Grava a foto CIFRADA em DATA_DIR/<dirName> com nome aleatório (o prefixo entra na chave da cifra). Devolve o nome. */
+export function writeEncryptedPhoto(dirName, prefix, buffer) {
+  const dir = path.join(DATA_DIR, dirName);
+  fs.mkdirSync(dir, { recursive: true });
   const name = `${crypto.randomBytes(12).toString('hex')}.bin`;
-  fs.writeFileSync(path.join(photoDir(), name), encrypt(file.buffer, `frota-foto:${name}`));
+  fs.writeFileSync(path.join(dir, name), encrypt(buffer, `${prefix}:${name}`));
+  return name;
+}
+/** Lê e decifra a foto gravada por writeEncryptedPhoto (404 se o arquivo sumiu). */
+export function readEncryptedPhoto(dirName, prefix, file) {
+  const name = path.basename(String(file || ''));
+  const full = path.join(DATA_DIR, dirName, name);
+  if (!name || !fs.existsSync(full)) throw fail('NAO_ENCONTRADO', 'Arquivo da foto não encontrado', 404);
+  return decrypt(fs.readFileSync(full), `${prefix}:${name}`);
+}
+
+export function savePhoto(cid, actor, vehicleId, file) {
+  person(actor, 'frota.editar', 'Só pessoas da equipe trocam a foto do carro (o Lion não)');
+  const v = vehicleOf(cid, actor, vehicleId);
+  const mime = checkPhoto(file, 'Escolha a foto do carro');
+  const name = writeEncryptedPhoto(PHOTO_DIR_NAME, 'frota-foto', file.buffer);
   const t = now();
   db.prepare('UPDATE fleet_vehicles SET photo_file = ?, photo_mime = ?, photo_size = ?, photo_at = ?, photo_by = ?, updated_at = ? WHERE id = ?').run(name, mime, file.buffer.length, t, actor.user.id, t, v.id);
   audit(cid, who(actor), 'frota.foto_veiculo', 'fleet_vehicle', v.id, { plate: v.plate, tamanho: file.buffer.length, tipo: mime, substituiu: !!v.photo_file });
@@ -86,9 +105,7 @@ export function readPhoto(cid, actor, vehicleId) {
   person(actor, 'frota.ver', 'Só pessoas da equipe veem a foto do carro');
   const v = vehicleOf(cid, actor, vehicleId);
   if (!v.photo_file) throw fail('SEM_FOTO', 'O carro não tem foto própria', 404);
-  const full = path.join(photoDir(), path.basename(v.photo_file));
-  if (!fs.existsSync(full)) throw fail('NAO_ENCONTRADO', 'Arquivo da foto não encontrado', 404);
-  return { buffer: decrypt(fs.readFileSync(full), `frota-foto:${path.basename(v.photo_file)}`), mime: v.photo_mime, plate: v.plate };
+  return { buffer: readEncryptedPhoto(PHOTO_DIR_NAME, 'frota-foto', v.photo_file), mime: v.photo_mime, plate: v.plate };
 }
 
 // =========================================================================== 2. ações em lote

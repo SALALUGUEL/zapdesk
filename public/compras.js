@@ -6,7 +6,7 @@
 (() => {
   // 134: diálogos do padrão SAL (public/ds.js) no lugar de alert/confirm/prompt do navegador
   const dsSure = (texto) => dsConfirm({ titulo: 'Confirmar', texto, confirmar: 'Confirmar' });
-  const dsAsk = (texto, padrao = '') => { const p = dsPrompt({ titulo: 'Informe', texto, rotulo: 'Resposta', obrigatorio: false }); const v = document.querySelector('dialog[open] [data-v]'); if (v && padrao) v.value = padrao; return p; };
+  const TITULO_DLG = 'Informe'; // título dos diálogos deste módulo (dsPrompt/dsConfirm direto, 148)
   const dsFail = (m) => dsToast(String(m ?? ''), 'danger');
   const dsWarn = (m) => dsToast(String(m ?? ''), 'warn');
   const ce = { meta: null, item: null, cur: null, pre: null };
@@ -357,7 +357,7 @@
   // 144: requisição (pedido) de compra no padrão .ds-form/.ds-field (public/form-campos.js)
   function reqForm(pre = {}) {
     const m = ce.meta;
-    const F = window.fc.campo; const S = window.fc.secao;
+    const F = dsFormCampo; const S = dsFormSecao;
     pane('cePed');
     el('cePed').innerHTML = `<form class="pt-new fc-form" id="ceReqForm" novalidate>
       <div class="fc-topo"><button type="button" class="link" data-ce="pedidos">← Voltar</button>
@@ -375,21 +375,21 @@
         ${F('Observação', '<textarea name="notes" rows="2" maxlength="2000"></textarea>', { cheio: true })}
         <div class="ds-form-actions"><span data-ce-msg></span><button type="button" class="btn" data-ce="pedidos">Cancelar</button><button class="btn primary">Abrir requisição</button></div>
       </div></form>`;
-    window.fc.ligar($('#ceReqForm'), $('#ceReqForm [data-ce-msg]'));
+    dsFormLigar($('#ceReqForm'), $('#ceReqForm [data-ce-msg]'));
     $('#ceReqForm').onsubmit = async (e) => {
       e.preventDefault();
       const f = e.target;
-      if (!window.fc.validar(f)) return;
+      if (!dsFormValidar(f)) return;
       const body = { title: f.title.value, needed_by: f.needed_by.value, location_id: f.location_id.value, notes: f.notes.value, items: readLines(f) };
       if (f.unit_id?.value) body.unit_id = f.unit_id.value; // 072: vazio = a unidade do local de entrega
       try { const p = await api('/api/compras/pedidos', { method: 'POST', body }); toast(`${p.code} aberta`); renderPurchase(p); }
-      catch (err) { window.fc.erroServidor(f, err, $('[data-ce-msg]', f)); }
+      catch (err) { dsFormErroServidor(f, err, $('[data-ce-msg]', f)); }
     };
   }
 
   async function openPurchase(id) { try { pane('cePed'); renderPurchase(await api(`/api/compras/pedidos/${id}`)); } catch (err) { fail(err); } }
   function renderPurchase(p) {
-    const FC = window.fc.campo; const FC_S = window.fc.secao; // 147
+    const FC = dsFormCampo; const FC_S = dsFormSecao; // 147
     ce.cur = p;
     const m = ce.meta;
     const editable = p.can_edit && ['aberta', 'aguardando_aprovacao'].includes(p.status);
@@ -484,7 +484,7 @@
       <h4 class="dash-h">Histórico</h4>
       <ul class="fr-links">${p.history.map((h) => `<li><small class="muted">${brDT(h.at)} · ${esc(h.user_name || 'sistema')}</small><br>${esc(h.body)}</li>`).join('')}</ul>`;
     $$('[data-ce-form="cotacao"], [data-ce-form="fornecedor"]', el('cePed')).forEach(bindSupplier);
-    $$('form[data-ce-form="emitir"], form[data-ce-form="receber"]', el('cePed')).forEach((f) => window.fc.ligar(f, $('[data-ce-msg]', f))); // 147
+    $$('form[data-ce-form="emitir"], form[data-ce-form="receber"]', el('cePed')).forEach((f) => dsFormLigar(f, $('[data-ce-msg]', f))); // 147
     window.supplyUi?.divBox(p);
     window.ligCompraBox?.(p, el('cePed')); // 107: OS de origem e pneus recebidos → aba Pneus (public/ligacoes.js)
   }
@@ -506,13 +506,13 @@
     const pr = t.closest('[data-ce-p]'); if (pr) return openPurchase(Number(pr.dataset.ceP));
     const sp = t.closest('[data-ce-sup]'); if (sp) return openSupplier(sp.dataset.ceSup);
     const av = t.closest('[data-ce-anular-aval]');
-    if (av && av.dataset.kind === 'compra') { const reason = await dsAsk('Anular esta avaliação? Ela fica guardada e deixa de contar na média. Motivo:'); if (!reason) return; return actP(async () => { await api(`/api/compras/avaliacoes/${av.dataset.ceAnularAval}/anular`, { method: 'POST', body: { reason } }); return api(`/api/compras/pedidos/${ce.cur.id}`); }, 'Avaliação anulada'); }
+    if (av && av.dataset.kind === 'compra') { const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Anular esta avaliação? Ela fica guardada e deixa de contar na média. Motivo:', rotulo: 'Motivo' }); if (!reason) return; return actP(async () => { await api(`/api/compras/avaliacoes/${av.dataset.ceAnularAval}/anular`, { method: 'POST', body: { reason } }); return api(`/api/compras/pedidos/${ce.cur.id}`); }, 'Avaliação anulada'); }
     const rq = t.closest('[data-ce-req]'); if (rq) { const i = ce.meta.items.find((x) => x.id === Number(rq.dataset.ceReq)); return reqForm({ title: `Reposição de ${i?.description || 'item'}`, lines: [{ item_id: i?.id, qty: Number(rq.dataset.qty) || 1 }] }); }
     const dv = t.closest('[data-ce-devolver]');
     if (dv) {
-      const qty = await dsAsk(`Quantidade devolvida ao estoque (máximo ${qt(dv.dataset.left)}):`, qt(dv.dataset.left)); if (!qty) return;
-      const reason = await dsAsk('Motivo da devolução (ex.: peça não usada, lançada errado):'); if (!reason) return;
-      const serials = ce.item?.track_serial && !$('#ceItens').classList.contains('hidden') ? await dsAsk('Números de série que voltam (separados por vírgula; vazio se a saída não levou série):', '') : undefined; // 110
+      const qty = await dsPrompt({ titulo: TITULO_DLG, texto: `Quantidade devolvida ao estoque (máximo ${qt(dv.dataset.left)}):`, rotulo: 'Quantidade', valor: qt(dv.dataset.left), tipo: 'text' }); if (!qty) return;
+      const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo da devolução (ex.: peça não usada, lançada errado):', rotulo: 'Motivo' }); if (!reason) return;
+      const serials = ce.item?.track_serial && !$('#ceItens').classList.contains('hidden') ? await dsPrompt({ titulo: TITULO_DLG, texto: 'Números de série que voltam (separados por vírgula; vazio se a saída não levou série):', rotulo: 'Resposta', obrigatorio: false }) : undefined; // 110
       if (serials === null) return;
       return (async () => { try { await api('/api/compras/movimentos/devolucao', { method: 'POST', body: { movement_id: dv.dataset.ceDevolver, qty, reason, ...(serials ? { serials } : {}) } }); toast('Devolvido ao estoque'); await loadMeta(); if (ce.item && !$('#ceItens').classList.contains('hidden')) openItem(ce.item.id); else loadMovs(); } catch (err) { fail(err); } })();
     }
@@ -526,13 +526,13 @@
       let reason = '';
       if (q && min != null && q.total_cents > min) {
         const must = !!ce.meta.justificativa_obrigatoria; // 125: opção da empresa
-        reason = await dsAsk(`Esta cotação (${brl(q.total_cents)}) não é a de menor total (${brl(min)}). Justifique a escolha (prazo, qualidade, garantia…)${must ? ` — OBRIGATÓRIO, mínimo ${ce.meta.min_justificativa} letras` : ''}:`); if (reason === null) return;
+        reason = await dsPrompt({ titulo: TITULO_DLG, texto: `Esta cotação (${brl(q.total_cents)}) não é a de menor total (${brl(min)}). Justifique a escolha (prazo, qualidade, garantia…)${must ? ` — OBRIGATÓRIO, mínimo ${ce.meta.min_justificativa} letras` : ''}:`, rotulo: 'Justificativa', obrigatorio: false }); if (reason === null) return;
       }
-      else if (ce.cur.quotes.length < 3) { reason = await dsAsk('Menos de 3 cotações. Justificativa (opcional):', ''); if (reason === null) return; }
+      else if (ce.cur.quotes.length < 3) { reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Menos de 3 cotações. Justificativa (opcional):', rotulo: 'Justificativa', obrigatorio: false }); if (reason === null) return; }
       return actP(() => api(`/api/compras/pedidos/${ce.cur.id}/cotacoes/${es.dataset.ceEscolher}/escolher`, { method: 'POST', body: { reason } }), 'Cotação escolhida');
     }
     const rt = t.closest('[data-ce-retirar]');
-    if (rt) { const reason = await dsAsk('Retirar esta cotação? Motivo (opcional; nada é apagado):'); if (reason === null) return; return actP(() => api(`/api/compras/pedidos/${ce.cur.id}/cotacoes/${rt.dataset.ceRetirar}/retirar`, { method: 'POST', body: { reason } }), 'Cotação retirada'); }
+    if (rt) { const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Retirar esta cotação? Motivo (opcional; nada é apagado):', rotulo: 'Motivo', obrigatorio: false }); if (reason === null) return; return actP(() => api(`/api/compras/pedidos/${ce.cur.id}/cotacoes/${rt.dataset.ceRetirar}/retirar`, { method: 'POST', body: { reason } }), 'Cotação retirada'); }
     const b = t.closest('[data-ce]'); if (!b) return;
     const a = b.dataset.ce; const p = ce.cur; const i = ce.item;
     if (a === 'itens') return renderItems();
@@ -553,8 +553,8 @@
       if (!await dsSure(`Aprovar a compra ${p.code} de ${brl(p.total_cents)} com ${p.supplier_name}? Fica registrado que você aprovou.`)) return;
       return actP(() => api(`/api/compras/pedidos/${p.id}/aprovar`, { method: 'POST', body: { rev: p.rev, total_cents: p.total_cents } }), 'Compra aprovada');
     }
-    if (a === 'reprovar') { const reason = await dsAsk('Motivo da reprovação (vai para o histórico):'); if (!reason) return; return actP(() => api(`/api/compras/pedidos/${p.id}/reprovar`, { method: 'POST', body: { reason } }), 'Reprovada'); }
-    if (a === 'cancelar') { const reason = await dsAsk(`${p.status === 'parcial' ? 'Encerrar com saldo a receber' : 'Cancelar'} a ${p.code}? Diga o motivo (nada é apagado):`); if (!reason) return; return actP(() => api(`/api/compras/pedidos/${p.id}/cancelar`, { method: 'POST', body: { reason } }), 'Feito'); }
+    if (a === 'reprovar') { const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo da reprovação (vai para o histórico):', rotulo: 'Motivo' }); if (!reason) return; return actP(() => api(`/api/compras/pedidos/${p.id}/reprovar`, { method: 'POST', body: { reason } }), 'Reprovada'); }
+    if (a === 'cancelar') { const reason = await dsPrompt({ titulo: TITULO_DLG, texto: `${p.status === 'parcial' ? 'Encerrar com saldo a receber' : 'Cancelar'} a ${p.code}? Diga o motivo (nada é apagado):`, rotulo: 'Motivo' }); if (!reason) return; return actP(() => api(`/api/compras/pedidos/${p.id}/cancelar`, { method: 'POST', body: { reason } }), 'Feito'); }
   });
 
   $('#ceDlg').addEventListener('change', async (e) => {
@@ -593,8 +593,8 @@
       return actP(() => api(`/api/compras/pedidos/${p.id}`, { method: 'PUT', body: sup }), 'Fornecedor salvo');
     }
     // 147: emitir/receber no padrão .ds-form — confere antes e liga o erro do servidor ao campo
-    const actPF = async (fn, msg) => { try { await actP(async () => fn(), msg, true); } catch (err) { window.fc.erroServidor(f, err, $('[data-ce-msg]', f)); } };
-    if ((k === 'emitir' || k === 'receber') && !window.fc.validar(f)) return;
+    const actPF = async (fn, msg) => { try { await actP(async () => fn(), msg, true); } catch (err) { dsFormErroServidor(f, err, $('[data-ce-msg]', f)); } };
+    if ((k === 'emitir' || k === 'receber') && !dsFormValidar(f)) return;
     if (k === 'emitir') return actPF(() => api(`/api/compras/pedidos/${p.id}/emitir`, { method: 'POST', body }), 'Pedido de compra emitido');
     if (k === 'receber') {
       // 115: lote/validade/séries do item rastreado (opcionais; a API valida a quantidade de séries)
@@ -635,8 +635,8 @@
       }
       box.onclick = async (e) => {
         const b = e.target.closest('[data-os-dev]'); if (!b) return;
-        const qty = await dsAsk(`Quantidade devolvida ao estoque (máximo ${qt(b.dataset.left)}):`, qt(b.dataset.left)); if (!qty) return;
-        const reason = await dsAsk('Motivo (ex.: peça não usada):'); if (!reason) return;
+        const qty = await dsPrompt({ titulo: TITULO_DLG, texto: `Quantidade devolvida ao estoque (máximo ${qt(b.dataset.left)}):`, rotulo: 'Quantidade', valor: qt(b.dataset.left), tipo: 'text' }); if (!qty) return;
+        const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo (ex.: peça não usada):', rotulo: 'Motivo' }); if (!reason) return;
         try { await api('/api/compras/movimentos/devolucao', { method: 'POST', body: { movement_id: b.dataset.osDev, qty, reason } }); toast('Devolvido ao estoque'); window.osOpen?.(w.id); } catch (err) { fail(err); }
       };
     } catch { box.innerHTML = ''; }
@@ -659,7 +659,7 @@
       }
       box.onclick = async (e) => {
         const b = e.target.closest('[data-ce-anular-aval]'); if (!b) return;
-        const reason = await dsAsk('Anular esta avaliação? Ela fica guardada e deixa de contar na média. Motivo:'); if (!reason) return;
+        const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Anular esta avaliação? Ela fica guardada e deixa de contar na média. Motivo:', rotulo: 'Motivo' }); if (!reason) return;
         try { await api(`/api/compras/avaliacoes/${b.dataset.ceAnularAval}/anular`, { method: 'POST', body: { reason } }); toast('Avaliação anulada'); window.avaliacaoOsBox(w, box); } catch (err) { fail(err); }
       };
     } catch { box.innerHTML = ''; }

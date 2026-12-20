@@ -6,8 +6,8 @@
 // Documentação: docs/RH.md (seção "Departamento pessoal").
 (() => {
   // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
-  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '👥 RH', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
-  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '👥 RH', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
+  const TITULO_DLG = '👥 RH'; // título dos diálogos deste módulo (dsPrompt/dsConfirm direto, 148)
+  const sure = (texto, perigo = false) => dsConfirm({ titulo: TITULO_DLG, texto: String(texto), perigo });
   const dp = { self: null, emp: null, pos: null };
   const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '—');
   const brDT = (ts) => (ts ? new Date(ts * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
@@ -263,7 +263,7 @@
     const it = t.closest('[data-dp-item]');
     if (it) {
       const body = { status: it.dataset.st };
-      if (body.status === 'nao_se_aplica') { body.note = await ask('Por que não se aplica?'); if (!body.note) return null; }
+      if (body.status === 'nao_se_aplica') { body.note = await dsPrompt({ titulo: TITULO_DLG, texto: 'Por que não se aplica?', rotulo: 'Motivo' }); if (!body.note) return null; }
       return act(() => api(`/api/rh/checklists/itens/${it.dataset.dpItem}`, { method: 'POST', body }), null, refreshEmp);
     }
     if (t.closest('[data-dp-revoke]')) {
@@ -272,12 +272,12 @@
     }
     const rt = t.closest('[data-dp-ret]');
     if (rt) {
-      const on = await ask('Data da devolução (DD/MM/AAAA):', new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Cuiaba' })); if (!on) return null;
-      const note = await ask('Estado / observação (opcional):') || '';
+      const on = await dsPrompt({ titulo: TITULO_DLG, texto: 'Data da devolução (DD/MM/AAAA):', rotulo: 'Data', valor: new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Cuiaba' }), tipo: 'text', placeholder: 'DD/MM/AAAA' }); if (!on) return null;
+      const note = await dsPrompt({ titulo: TITULO_DLG, texto: 'Estado / observação (opcional):', rotulo: 'Observação', obrigatorio: false }) || '';
       return act(() => api(`/api/rh/itens/${rt.dataset.dpRet}/devolver`, { method: 'POST', body: { returned_on: on, return_note: note } }), 'Devolução registrada', refreshEmp);
     }
     const ic = t.closest('[data-dp-icancel]');
-    if (ic) { const reason = await ask('Cancelar este lançamento? Motivo (nada é apagado):'); if (!reason) return null; return act(() => api(`/api/rh/itens/${ic.dataset.dpIcancel}/cancelar`, { method: 'POST', body: { reason } }), 'Cancelado', refreshEmp); }
+    if (ic) { const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Cancelar este lançamento? Motivo (nada é apagado):', rotulo: 'Motivo' }); if (!reason) return null; return act(() => api(`/api/rh/itens/${ic.dataset.dpIcancel}/cancelar`, { method: 'POST', body: { reason } }), 'Cancelado', refreshEmp); }
     const ok = t.closest('[data-dp-sol-ok]');
     if (ok) {
       const id = ok.dataset.dpSolOk;
@@ -293,7 +293,7 @@
       return act(() => api(`/api/rh/solicitacoes/${id}/aprovar`, { method: 'POST', body: {} }), 'Solicitação aprovada', renderSol);
     }
     const no = t.closest('[data-dp-sol-no]');
-    if (no) { const reply = await ask('Motivo da recusa (o colaborador vê):'); if (!reply) return null; return act(() => api(`/api/rh/solicitacoes/${no.dataset.dpSolNo}/recusar`, { method: 'POST', body: { reply } }), 'Solicitação recusada', renderSol); }
+    if (no) { const reply = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo da recusa (o colaborador vê):', rotulo: 'Motivo' }); if (!reply) return null; return act(() => api(`/api/rh/solicitacoes/${no.dataset.dpSolNo}/recusar`, { method: 'POST', body: { reply } }), 'Solicitação recusada', renderSol); }
     const ec = t.closest('[data-dp-eu-cancel]');
     if (ec) { if (!await sure('Cancelar esta solicitação?')) return null; return act(() => api(`/api/rh/eu/solicitacoes/${ec.dataset.dpEuCancel}/cancelar`, { method: 'POST' }), 'Cancelada', renderEu); }
     const ps = t.closest('[data-dp-pos]');

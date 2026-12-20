@@ -6,7 +6,7 @@
 (() => {
   // 134: diálogos do padrão SAL (public/ds.js) no lugar de alert/confirm/prompt do navegador
   const dsSure = (texto) => dsConfirm({ titulo: 'Confirmar', texto, confirmar: 'Confirmar' });
-  const dsAsk = (texto, padrao = '') => { const p = dsPrompt({ titulo: 'Informe', texto, rotulo: 'Resposta', obrigatorio: false }); const v = document.querySelector('dialog[open] [data-v]'); if (v && padrao) v.value = padrao; return p; };
+  const TITULO_DLG = 'Informe'; // título dos diálogos deste módulo (dsPrompt/dsConfirm direto, 148)
   const dsFail = (m) => dsToast(String(m ?? ''), 'danger');
   const dsWarn = (m) => dsToast(String(m ?? ''), 'warn');
   const g = { pm: null, tire: null, recall: null, ck: null };
@@ -154,12 +154,12 @@
       <p class="muted small-note">A garantia é registrada na OS concluída (🔧 Ordens de serviço › abrir a OS › 🔰 Garantia), com o prazo que a oficina ou o fabricante deu. Quando o mesmo carro tem outra OS em aberto dentro da validade e o problema bate (mesmo sistema ou mesma peça), o alerta aparece aqui, na OS e nas pendências do carro.</p>`;
   }
   async function claimAct(wid, osId, action, after) {
-    const note = action === 'descartar' ? await dsAsk('Por que não é o mesmo defeito?') : await dsAsk('Observação do acionamento (opcional):', '');
+    const note = action === 'descartar' ? await dsPrompt({ titulo: TITULO_DLG, texto: 'Por que não é o mesmo defeito?', rotulo: 'Motivo', obrigatorio: false }) : await dsPrompt({ titulo: TITULO_DLG, texto: 'Observação do acionamento (opcional):', rotulo: 'Observação', obrigatorio: false });
     if (note === null || (action === 'descartar' && !note)) return;
     try { await api(`/api/frota/garantias/${wid}/acionamento`, { method: 'POST', body: { work_order_id: osId, action, note } }); toast('Salvo'); after(); window.refreshFrotaBadge?.(); } catch (err) { fail(err); }
   }
   async function decideAct(id, result, after) {
-    const note = await dsAsk(result === 'recusada' ? 'Motivo da recusa da oficina:' : 'Observação (opcional):', '');
+    const note = await dsPrompt({ titulo: TITULO_DLG, texto: result === 'recusada' ? 'Motivo da recusa da oficina:' : 'Observação (opcional):', rotulo: 'Motivo', obrigatorio: false });
     if (note === null || (result === 'recusada' && !note)) return;
     try { await api(`/api/frota/garantias-acionamentos/${id}/resposta`, { method: 'POST', body: { result, note } }); toast('Salvo'); after(); } catch (err) { fail(err); }
   }
@@ -219,7 +219,7 @@
     el.onclick = async (e) => {
       const b = e.target.closest('[data-fc-rev]'); if (!b) return;
       const result = b.dataset.fcRev; let note = '';
-      if (result === 'divergente') { note = await dsAsk('O que divergiu (vai ficar registrado)?') || ''; if (!note) return; }
+      if (result === 'divergente') { note = await dsPrompt({ titulo: TITULO_DLG, texto: 'O que divergiu (vai ficar registrado)?', rotulo: 'O que divergiu' }) || ''; if (!note) return; }
       try { done(await api(`/api/frota/vistorias/${x.id}/conferir`, { method: 'POST', body: { result, note } })); toast('Vistoria conferida'); window.refreshFrotaBadge?.(); } catch (err) { fail(err); }
     };
   };

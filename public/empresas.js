@@ -2,8 +2,8 @@
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast.
 (() => {
   // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
-  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '🏢 Empresas e unidades', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
-  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '🏢 Empresas e unidades', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
+  const TITULO_DLG = '🏢 Empresas e unidades'; // título dos diálogos deste módulo (dsPrompt/dsConfirm direto, 148)
+  const sure = (texto, perigo = false) => dsConfirm({ titulo: TITULO_DLG, texto: String(texto), perigo });
   const em = { meta: null, list: [], units: [], users: [], cur: null, view: 'list', unitEdit: null, partnerEdit: null };
   const root = () => $('#emRoot');
   const brDate = (iso) => (iso ? iso.split('-').reverse().join('/') : '—');
@@ -270,7 +270,7 @@
       try { await api('/api/horas-uteis/feriados', { method: 'POST', body }); toast('Feriado incluído'); loadHoras(); } catch (err) { fail(err); }
     };
     $$('#emHoras [data-hu-arq]').forEach((b) => b.onclick = async () => {
-      const reason = await ask('Motivo do arquivamento (fica na auditoria):'); if (reason === null) return;
+      const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo do arquivamento (fica na auditoria):', rotulo: 'Motivo', obrigatorio: false }); if (reason === null) return;
       try { await api(`/api/horas-uteis/feriados/${b.dataset.huArq}/arquivar`, { method: 'POST', body: { reason } }); loadHoras(); } catch (err) { fail(err); }
     });
   }

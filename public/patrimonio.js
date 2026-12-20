@@ -7,7 +7,7 @@
 (() => {
   // 134: diálogos do padrão SAL (public/ds.js) no lugar de alert/confirm/prompt do navegador
   const dsSure = (texto) => dsConfirm({ titulo: 'Confirmar', texto, confirmar: 'Confirmar' });
-  const dsAsk = (texto, padrao = '') => { const p = dsPrompt({ titulo: 'Informe', texto, rotulo: 'Resposta', obrigatorio: false }); const v = document.querySelector('dialog[open] [data-v]'); if (v && padrao) v.value = padrao; return p; };
+  const TITULO_DLG = 'Informe'; // título dos diálogos deste módulo (dsPrompt/dsConfirm direto, 148)
   const dsFail = (m) => dsToast(String(m ?? ''), 'danger');
   const dsWarn = (m) => dsToast(String(m ?? ''), 'warn');
   const px = { meta: null, open: null, filter: { q: '', status: 'ativos', category_id: '', unit_id: '' }, period: '', entity: '', inv: null, cur: null, movFilter: { kind: '', q: '' } };
@@ -337,7 +337,7 @@
       if (a === 'baixa-lanc') return disposalEntryForm();
       if (a === 'cancelar-act') { el('patAct').innerHTML = ''; return null; }
       if (a === 'situacao') {
-        const note = await dsAsk(`Mudar para "${px.meta.status[b.dataset.st]}". Observação (opcional):`);
+        const note = await dsPrompt({ titulo: TITULO_DLG, texto: `Mudar para "${px.meta.status[b.dataset.st]}". Observação (opcional):`, rotulo: 'Observação', obrigatorio: false });
         if (note === null) return null;
         await api(`/api/patrimonio/bens/${px.open}/situacao`, { method: 'POST', body: { status: b.dataset.st, note } });
         toast('Situação alterada'); refreshBadge(); return renderAssets();
@@ -365,7 +365,7 @@
       if (['inv-ok', 'inv-nao', 'inv-pend'].includes(a)) {
         const result = { 'inv-ok': 'conferido', 'inv-nao': 'nao_encontrado', 'inv-pend': 'pendente' }[a];
         let note = '';
-        if (result === 'nao_encontrado') { note = await dsAsk('Observação (opcional): onde procurou, quem informou…'); if (note === null) return null; }
+        if (result === 'nao_encontrado') { note = await dsPrompt({ titulo: TITULO_DLG, texto: 'Observação (opcional): onde procurou, quem informou…', rotulo: 'Observação', obrigatorio: false }); if (note === null) return null; }
         await api(`/api/patrimonio/inventarios/${px.inv}/itens/${b.dataset.asset}`, { method: 'POST', body: { result, note } });
         return showInv(px.inv);
       }

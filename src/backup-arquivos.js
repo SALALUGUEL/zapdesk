@@ -40,6 +40,7 @@ export const FOLDERS = [
   { dir: 'manutencao', label: 'Orçamentos, notas e fotos das ordens de serviço de manutenção', cifrado: true },
   { dir: 'frota-documentos', label: 'Documentos dos veículos (CRLV, IPVA, seguro, laudos)', cifrado: true },
   { dir: 'frota-fotos', label: 'Fotos próprias dos veículos (cadastro da frota, 141)', cifrado: true },
+  { dir: 'modelos-fotos', label: 'Fotos dos modelos de veículo da tabela de preços (Comercial, 148)', cifrado: true },
   { dir: 'sinistros', label: 'Fotos, B.O., laudos dos sinistros e PDFs das apólices de seguro', cifrado: true },
   { dir: 'compras', label: 'Cotações, notas fiscais (PDF/XML) e anexos de compras e estoque', cifrado: true },
   { dir: 'rh', label: 'Documentos dos colaboradores (ASO, CNH, contratos) e anexos de atestados e afastamentos', cifrado: true },
