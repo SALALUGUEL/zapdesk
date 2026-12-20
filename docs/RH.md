@@ -47,6 +47,14 @@ Só o **administrador** liga ou desliga o aviso de tarefa por WhatsApp.
 - **Auditoria:** registra criação, edição (só os nomes dos campos), desligamento, documentos, férias, afastamentos e ponto, **sem CPF nem salário**.
 - **Sem cadastro automático:** o sistema não inventa colaboradores. Cada empresa cadastra os seus.
 
+**Ficha do colaborador (frente 136):** cabeçalho com iniciais, nome, cargo, setor, vínculo, data de admissão e selos
+(Ativo/Desligado, documentos a vencer), botões ✏️ Editar e 🚪 Desligar/↩️ Reativar à direita, e abas:
+🪪 **Dados** (vínculo e lotação, contato e acesso, dados pessoais e pagamento — só para quem gerencia o RH —,
+observações e trocas de cargo), 📄 **Documentos** (lista + inclusão), 🏖️ **Férias**, 🩺 **Afastamentos**,
+📋 **Admissão, desligamento e itens** (checklists e itens entregues) e 🕑 **Histórico**. Depois de incluir um documento
+ou registrar algo, a ficha volta na mesma aba. Datas e motivos (desligamento, reativação, recusa, cancelamento) são
+pedidos na janela padrão do sistema (com a data de hoje já preenchida no desligamento); nada muda se a pessoa cancelar.
+
 ## Documentos do colaborador
 
 - **Tipos:** ASO, CNH (com categoria), contrato de trabalho ou de prestação de serviço, certificado/curso/treinamento, CTPS, RG/CPF, comprovante de endereço e outro.

@@ -168,3 +168,18 @@ Em **Ajustes › Atendimento**, seção "Horário e mensagem fora do horário po
 - **Pesquisa de satisfação ligada ou desligada por canal:** a pesquisa vale para o WhatsApp e o chat do site juntos. O relatório já separa a nota por canal.
 - **SLA em horas úteis** (descontando noites e fins de semana): hoje conta em minutos corridos e só alerta no horário de atendimento.
 - **Canal oficial do WhatsApp (Meta), Instagram e Messenger:** dependem de conta e credenciais (P-09). As conversas do canal oficial, quando ligado, entram como "WhatsApp" no relatório.
+
+## Tela de Configurações (⚙️ Ajustes) — organização (frente 136)
+As abas de Ajustes ficam agrupadas, com título e uma descrição curta no alto de cada uma (lista em `ADM_GROUPS`,
+public/app.js). No computador, o menu fica na lateral; no celular, um seletor "Ir para" no alto. Nada mudou no que
+cada aba faz, nem em quem vê: o atendente continua vendo só "Minha senha".
+
+| Grupo | Abas |
+|---|---|
+| Atendimento e canais | WhatsApp, Canal oficial, Chat do site, Respostas rápidas, Setores e robô, SLA/filas/motivos, Avisos automáticos, Fiscalização, Relatórios |
+| Equipe e acessos | Usuários, Acessos |
+| Empresa e inteligência | Empresas e unidades, IA e geral |
+| Dados, segurança e sistema | Backup, LGPD, Webhooks de saída, Sistema |
+| Minha conta | Minha senha |
+
+Abas que outros módulos acrescentarem no futuro aparecem num grupo "Outros", no fim.
