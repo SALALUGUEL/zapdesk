@@ -231,7 +231,9 @@
     catch (err) { dsError(el, err, load); }
   }
 
-  const movivel = (e) => !!(c.data?.can_move && e.movable && e.kind === 'manutencao' && e.detail?.service_id); // 146: só manutenção agendada
+  const ehOs = (e) => !!(e?.detail?.work_order_id && e.detail.os_status === 'aprovada'); // 148: OS aprovada, ainda não iniciada
+  const movivel = (e) => !!(e.movable && e.kind === 'manutencao' && ((c.data?.can_move && e.detail?.service_id) || (c.data?.can_os_move && ehOs(e)))); // 146: manutenção agendada; 148: OS aprovada
+  const podeMover = () => !!(c.data?.can_move || c.data?.can_os_move);
   const busy = (v, d) => v.events.filter((e) => e.start <= d && e.end >= d);
   const estadoDia = (v, d) => { const k = new Set(busy(v, d).map((e) => e.kind)); return k.has('manutencao') || k.has('parado') ? 'manutencao' : k.has('uso') ? 'uso' : k.has('reserva') ? 'reserva' : 'livre'; };
 
@@ -252,7 +254,7 @@
       <nav class="ds-tabs r2-cal-modes" role="tablist" aria-label="Como ver">${modeBtn('carro', '🚗 Por carro')}${modeBtn('categoria', '🏷️ Por categoria')}${modeBtn('dia', '📋 Por dia')}</nav>
       ${x.shortages.length ? `<div class="ds-error r2-cal-falta" role="alert">⚠️ Falta carro: ${x.shortages.slice(0, 6).map((s) => `${esc(s.category)} em ${brCurto(s.date)} (${s.falta})`).join(' · ')}${x.shortages.length > 6 ? ` e mais ${x.shortages.length - 6}` : ''}</div>` : ''}
       <div data-cal-body></div>
-      <p class="fr-legend r2-legend"><span><i class="fr-dot r2-ev-uso"></i>Locação / uso</span><span><i class="fr-dot r2-ev-reserva"></i>Reserva de carro</span><span><i class="fr-dot r2-ev-manut"></i>Manutenção${x.can_move ? ' (⠿ = arraste para remarcar)' : ''}</span><span><i class="fr-dot r2-ev-parado"></i>Parado agora</span><span><i class="fr-dot r2-ev-conf"></i>Conflito no dia</span></p>
+      <p class="fr-legend r2-legend"><span><i class="fr-dot r2-ev-uso"></i>Locação / uso</span><span><i class="fr-dot r2-ev-reserva"></i>Reserva de carro</span><span><i class="fr-dot r2-ev-manut"></i>Manutenção${podeMover() ? ' (⠿ = arraste para remarcar)' : ''}</span><span><i class="fr-dot r2-ev-parado"></i>Parado agora</span><span><i class="fr-dot r2-ev-conf"></i>Conflito no dia</span></p>
       <p class="muted small-note">${esc(x.note)}</p>`;
     const body = $('[data-cal-body]', el);
     if (!x.vehicles.length) return dsEmpty(body, { icone: '🗓️', titulo: 'Nenhum carro com esse filtro', texto: 'Mude a unidade, a categoria ou a busca.' });
@@ -278,7 +280,7 @@
           return `<button type="button" class="r2-ev ${cls[e.kind]} ${e.late ? 'r2-late' : ''} ${e.starts_before ? 'r2-cut-l' : ''} ${e.ends_after || e.open_end ? 'r2-cut-r' : ''} ${mov ? 'r3-movel' : ''}" style="grid-column:${a} / ${b};grid-row:${e.lane + 1}" data-cal-ev="${v.id}|${e.idx}" ${mov ? `draggable="true" data-cal-mov="${v.id}|${e.idx}" aria-describedby="r3CalAjuda"` : ''} title="${esc(e.label)} · ${br(e.start)}${e.end !== e.start ? ` a ${br(e.end)}` : ''}${mov ? ' · arraste para remarcar' : ''}">${mov ? '<span class="r3-alca" aria-hidden="true">⠿</span>' : ''}${esc(e.label)}${e.late ? ' ⏰' : ''}</button>`; }).join('')}
       </div>`;
     }).join('');
-    body.innerHTML = `${x.can_move ? '<p id="r3CalAjuda" class="muted small-note r3-ajuda">↔️ Manutenção agendada (com ⠿): arraste para outro dia do mesmo carro para remarcar, ou clique nela e use “Remarcar…”. Locações e reservas com cliente só abrem a ficha.</p>' : ''}<div class="r2-gantt-wrap" tabindex="0" aria-label="Calendário por carro (role para os lados)"><div class="r2-gantt" style="--r2-n:${n}">${head}${rows}</div></div>`;
+    body.innerHTML = `${podeMover() ? '<p id="r3CalAjuda" class="muted small-note r3-ajuda">↔️ Manutenção agendada ou OS aprovada ainda não iniciada (com ⠿): arraste para outro dia do mesmo carro para remarcar, ou clique nela e use “Remarcar…”. Locações e reservas com cliente só abrem a ficha.</p>' : ''}<div class="r2-gantt-wrap" tabindex="0" aria-label="Calendário por carro (role para os lados)"><div class="r2-gantt" style="--r2-n:${n}">${head}${rows}</div></div>`;
   }
 
   function porCategoria(body) {
@@ -312,10 +314,10 @@
 
   // 146: no "Por dia" (celular), as manutenções agendadas do dia com o botão "Remarcar…" (alternativa a arrastar)
   function agendadasDoDia(lista, d) {
-    if (!c.data.can_move) return '';
+    if (!podeMover()) return '';
     const itens = lista.flatMap((v) => v.events.map((e, idx) => ({ v, e, idx })).filter(({ e }) => movivel(e) && e.start <= d && e.end >= d));
     if (!itens.length) return '';
-    return `<section class="ds-section r3-agendadas"><h4 class="ds-section-title">🔧 Manutenções agendadas neste dia</h4><ul class="r3-ag-list">${itens.map(({ v, e, idx }) => `<li><span><b class="fr-plate">${esc(v.plate)}</b> ${esc(e.label)}${e.detail.description ? ` <small class="muted">— ${esc(e.detail.description)}</small>` : ''}</span><button type="button" class="btn small" data-cal-remarcar="${v.id}|${idx}">📅 Remarcar…</button></li>`).join('')}</ul></section>`;
+    return `<section class="ds-section r3-agendadas"><h4 class="ds-section-title">🔧 Manutenções agendadas e OS aprovadas neste dia</h4><ul class="r3-ag-list">${itens.map(({ v, e, idx }) => `<li><span><b class="fr-plate">${esc(v.plate)}</b> ${esc(e.label)}${e.detail.description ? ` <small class="muted">— ${esc(e.detail.description)}</small>` : ''}</span><button type="button" class="btn small" data-cal-remarcar="${v.id}|${idx}">📅 Remarcar…</button></li>`).join('')}</ul></section>`;
   }
 
   async function detalheEvento(vid, idx) {
@@ -323,10 +325,11 @@
     const d = e.detail || {};
     const partes = [e.label, `${br(e.start)}${e.end !== e.start ? ` a ${br(e.end)}` : ''}${e.starts_before ? ' (começou antes)' : ''}${e.ends_after ? ' (continua depois)' : ''}`,
       e.kind === 'uso' && e.late ? 'Devolução atrasada: o carro ainda não voltou.' : '', e.open_end ? 'Sem devolução prevista.' : '', d.contract_ref ? `Contrato ${d.contract_ref}` : '', d.description || '', d.supplier_name && !d.work_order_id ? d.supplier_name : '',
-      d.work_order_id ? (d.expected_return ? `Previsão de término: ${br(d.expected_return)}${e.late ? ' (vencida: o carro ainda está na oficina)' : ''}` : 'Sem previsão de término: ocupa o carro até hoje.') : ''].filter(Boolean);
+      ehOs(e) ? `Entrada prevista na oficina: ${br(d.planned_date)}${e.late ? ' (já passou: a OS ainda não foi iniciada)' : ''}` : '',
+      ehOs(e) ? (d.expected_return ? `Previsão de término: ${br(d.expected_return)}` : 'Sem previsão de término.') : d.work_order_id ? (d.expected_return ? `Previsão de término: ${br(d.expected_return)}${e.late ? ' (vencida: o carro ainda está na oficina)' : ''}` : 'Sem previsão de término: ocupa o carro até hoje.') : ''].filter(Boolean);
     const titulo = `${v.plate} · ${c.data.kinds[e.kind] || e.kind}`;
     const opcoes = [];
-    if (movivel(e)) opcoes.push({ valor: 'remarcar', rotulo: '📅 Remarcar…', dica: `Agendada para ${br(d.date)}` });
+    if (movivel(e)) opcoes.push({ valor: 'remarcar', rotulo: '📅 Remarcar…', dica: ehOs(e) ? `Entrada prevista para ${br(d.date)}` : `Agendada para ${br(d.date)}` });
     if (d.work_order_id && c.data.can_os_edit) opcoes.push({ valor: 'previsao', rotulo: '⏱️ Alterar previsão de término…', dica: d.expected_return ? `Atual: ${br(d.expected_return)}` : 'Hoje está sem previsão' });
     if (!opcoes.length) { if (await dsConfirm({ titulo, texto: partes.join(' · '), confirmar: 'Abrir ficha do carro' })) openFrotaVehicle(vid); return; }
     opcoes.push({ valor: 'ficha', rotulo: '🚗 Abrir ficha do carro' });
@@ -337,7 +340,7 @@
   }
 
   async function remarcarPorData(v, e) {
-    const para = await dsPrompt({ titulo: `Remarcar manutenção · ${v.plate}`, texto: `${e.label}\nAgendada para ${br(e.detail.date)}.`, rotulo: 'Nova data', tipo: 'date', valor: e.detail.date < c.data.today ? c.data.today : e.detail.date, confirmar: 'Continuar' });
+    const para = await dsPrompt({ titulo: `${ehOs(e) ? `Remarcar ${e.detail.code}` : 'Remarcar manutenção'} · ${v.plate}`, texto: `${e.label}\n${ehOs(e) ? 'Entrada prevista para' : 'Agendada para'} ${br(e.detail.date)}.${ehOs(e) && e.detail.expected_return ? '\nA previsão de término anda junto (mesma duração).' : ''}`, rotulo: ehOs(e) ? 'Nova data de entrada na oficina' : 'Nova data', tipo: 'date', valor: e.detail.date < c.data.today ? c.data.today : e.detail.date, confirmar: 'Continuar' });
     if (para) remarcar(v, e, para);
   }
 
@@ -346,15 +349,17 @@
     const de = e.detail.date;
     if (!para || para === de) return;
     if (para < c.data.today) return dsToast('A nova data não pode ser no passado', 'warn');
-    if (!await dsConfirm({ titulo: `Remarcar manutenção · ${v.plate}`, texto: `${e.label}\nDe: ${dow(de)} ${br(de)}\nPara: ${dow(para)} ${br(para)}`, confirmar: 'Remarcar' })) return;
-    const url = `/api/frota/servicos/${e.detail.service_id}/remarcar`;
+    const os = ehOs(e); // 148: OS aprovada usa a rota da Manutenção (permissão manutencao.editar)
+    const oque = os ? `${e.detail.code} do ${v.plate}` : `Manutenção do ${v.plate}`;
+    if (!await dsConfirm({ titulo: `${os ? `Remarcar ${e.detail.code}` : 'Remarcar manutenção'} · ${v.plate}`, texto: `${e.label}\nDe: ${dow(de)} ${br(de)}\nPara: ${dow(para)} ${br(para)}`, confirmar: 'Remarcar' })) return;
+    const url = os ? `/api/manutencao/os/${e.detail.work_order_id}/remarcar` : `/api/frota/servicos/${e.detail.service_id}/remarcar`;
     try {
       await api(url, { method: 'PUT', body: { date: para, from: de } });
-      dsToast(`Manutenção do ${v.plate} remarcada para ${br(para)}`);
+      dsToast(`${oque} remarcada para ${br(para)}`);
     } catch (err) {
       if (err.data?.code !== 'CONFLITO') { dsToast(err.message, 'danger'); return void load(); }
       if (!await dsConfirm({ titulo: 'Conflito no novo dia', texto: `${err.message}\n\nRemarcar mesmo assim? Fica registrado na auditoria.`, confirmar: 'Remarcar mesmo assim', perigo: true })) return;
-      try { await api(url, { method: 'PUT', body: { date: para, from: de, forcar: true } }); dsToast(`Manutenção do ${v.plate} remarcada para ${br(para)} (com conflito)`, 'warn'); } catch (err2) { dsToast(err2.message, 'danger'); }
+      try { await api(url, { method: 'PUT', body: { date: para, from: de, forcar: true } }); dsToast(`${oque} remarcada para ${br(para)} (com conflito)`, 'warn'); } catch (err2) { dsToast(err2.message, 'danger'); }
     }
     load();
   }

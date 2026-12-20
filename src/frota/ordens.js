@@ -31,6 +31,7 @@ import * as frota from './store.js';           // veículos e manutenções (030
 import { createEntry, docOf } from '../financeiro.js'; // contas a pagar (035)
 import './rentabilidade.js';                   // fin_entries.plate (037)
 import { scopeOf, scopeGuard, keepInScope, vehicleInScope, outOfScope, vehicleScopeSql } from '../core/escopo.js'; // M07: restrito às suas unidades
+import { rescheduleOrder } from './calendario.js'; // 148: remarcar OS aprovada pelo calendário
 import { checkAlcada, registrarReprovacao } from '../alcadas.js'; // 067: alçadas de aprovação (sem regra = como antes)
 
 migration('047_manutencao', (d) => {
@@ -93,6 +94,12 @@ migration('047_manutencao', (d) => {
   CREATE INDEX IF NOT EXISTS idx_fwo_events ON fleet_work_order_events(work_order_id);`);
   const cols = d.prepare('PRAGMA table_info(fleet_services)').all().map((c) => c.name);
   if (!cols.includes('work_order_id')) d.exec('ALTER TABLE fleet_services ADD COLUMN work_order_id INTEGER');
+});
+// 148: ENTRADA PREVISTA NA OFICINA (OS ainda não iniciada). Com ela, a OS APROVADA aparece no calendário da Frota e pode
+// ser remarcada lá (src/frota/calendario.js › rescheduleOrder). Opcional; ao iniciar, vale a data real de entrada.
+migration('148_os_entrada_prevista', (d) => {
+  const cols = d.prepare('PRAGMA table_info(fleet_work_orders)').all().map((c) => c.name);
+  if (!cols.includes('planned_date')) d.exec('ALTER TABLE fleet_work_orders ADD COLUMN planned_date TEXT');
 });
 
 export const KINDS = { preventiva: 'Preventiva', corretiva: 'Corretiva', sinistro: 'Sinistro (acidente)', revisao: 'Revisão (do fabricante)' };
@@ -278,6 +285,14 @@ export function updateOrder(cid, actor, id, b = {}) {
     if (e && e < w.opened_date) throw fail('DATA_INVALIDA', 'A previsão de retorno é antes da abertura');
     if (e !== w.expected_return) { set.expected_return = e; changes.push(`Previsão de retorno: ${e ? brDate(e) : 'sem previsão'}`); }
   }
+  if (b.planned_date !== undefined) { // 148: entrada prevista na oficina (só antes de iniciar)
+    const pd = dateOr(b.planned_date, 'Entrada prevista na oficina');
+    if (pd !== (w.planned_date || null)) {
+      if (w.status === 'em_execucao') throw fail('SITUACAO_INVALIDA', 'A OS já está em execução: a entrada na oficina já foi registrada', 409);
+      if (pd && pd < w.opened_date) throw fail('DATA_INVALIDA', 'A entrada prevista é antes da abertura da OS');
+      set.planned_date = pd; changes.push(`Entrada prevista na oficina: ${pd ? brDate(pd) : 'sem data'}`);
+    }
+  }
   if (b.notes !== undefined) set.notes = longTxt(b.notes, 2000);
   const sup = supplierData(cid, b, w);
   if (Object.keys(sup).length && (sup.supplier_id !== w.supplier_id || sup.supplier_name !== w.supplier_name || sup.supplier_doc !== w.supplier_doc)) {
@@ -289,7 +304,7 @@ export function updateOrder(cid, actor, id, b = {}) {
   db.prepare(`UPDATE fleet_work_orders SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...Object.values(set), now(), w.id);
   if (set.km != null) frota.bumpKm(vehicleOf(cid, w.vehicle_id), set.km);
   if (changes.length) log(w.id, u.id, changes.join(' · '));
-  audit(cid, who(u), 'manutencao.os_editada', 'fleet_work_order', w.id, { campos: keys, ...('expected_return' in set ? { previsao: { de: w.expected_return || null, para: set.expected_return || null } } : {}) }); // 146: previsão de término de/para (usada no calendário da Frota)
+  audit(cid, who(u), 'manutencao.os_editada', 'fleet_work_order', w.id, { campos: keys, ...('expected_return' in set ? { previsao: { de: w.expected_return || null, para: set.expected_return || null } } : {}), ...('planned_date' in set ? { entrada_prevista: { de: w.planned_date || null, para: set.planned_date || null } } : {}) }); // 146: previsão de término de/para (usada no calendário da Frota)
   return orderDetail(cid, actor, w.id);
 }
 
@@ -579,6 +594,7 @@ export function manutencaoRouter({ auth }) {
   r.post('/os/:id/enviar', auth, wrap((req) => submitQuote(cid(req), actor(req), req.params.id)));
   r.post('/os/:id/aprovar', auth, wrap((req) => approve(cid(req), actor(req), req.params.id, b(req))));
   r.post('/os/:id/reprovar', auth, wrap((req) => reject(cid(req), actor(req), req.params.id, b(req))));
+  r.put('/os/:id/remarcar', auth, wrap((req) => rescheduleOrder(cid(req), actor(req), req.params.id, b(req)))); // 148: OS aprovada no calendário da Frota (escopo pela guarda de /os/:id)
   r.post('/os/:id/iniciar', auth, wrap((req) => start(cid(req), actor(req), req.params.id, b(req))));
   r.post('/os/:id/concluir', auth, wrap((req) => finish(cid(req), actor(req), req.params.id, b(req))));
   r.post('/os/:id/cancelar', auth, wrap((req) => cancel(cid(req), actor(req), req.params.id, b(req))));

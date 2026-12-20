@@ -56,3 +56,14 @@ Durante a cotação, uma pergunta geral do cliente ("vocês entregam no aeroport
 respondida pela FAQ da empresa: só perguntas **ativas** (revisadas por uma pessoa), com a resposta cadastrada enviada
 como está, começando por "ℹ️ Informação da empresa". Nunca para preço (vem da tabela) nem para dados pessoais ou
 financeiros do cliente (esses vão para o setor). Detalhes: LION-ASSISTENTE.md, seção 140.
+
+## Foto do modelo (148)
+- Em **Comercial › Tabela de preços › Veículos › Editar**, o campo **Foto do modelo** recebe o arquivo (JPG, PNG ou WEBP até
+  5 MB; o tipo é conferido pelo conteúdo). A foto vai junto ao salvar, fica **cifrada** em `DATA_DIR/modelos-fotos` (mesmas funções
+  da foto do carro da frota, frente 141) e entra no backup dos arquivos. Trocar não apaga o arquivo anterior; "Remover foto
+  enviada" só desliga. Só quem tem `precos.gerenciar` (pessoa, nunca o Lion) envia ou remove; quem vê o catálogo vê a foto.
+- Modelos que já tinham **endereço de imagem** (https://…) continuam mostrando essa foto até receberem um arquivo — a foto enviada
+  tem prioridade. Na lista aparece "· foto por endereço" para esses modelos; o campo do endereço só aparece na edição deles.
+  A API aceita endereço novo só se começar com `https://`.
+- A cotação (`vehicle.photo`) e o catálogo (`photo_url`) trazem a foto enviada (`/api/lion/models/:id/foto?v=…`) ou, sem ela, o
+  endereço antigo. Código: `src/lion/modelo-foto.js` (migração `148_modelo_foto`). CSP do painel: docs/SEGURANCA.md.

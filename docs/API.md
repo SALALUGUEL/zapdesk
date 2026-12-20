@@ -8,6 +8,9 @@ Todas as rotas `/api/lion/*` exigem login (cookie de sessão) e trabalham **só 
 | PUT | `/api/lion/categories/:id` | precos.gerenciar | `{daily_cents, extra_km_cents, passengers, active}`. Campos não enviados são mantidos |
 | POST | `/api/lion/models` | precos.gerenciar | Cria veículo |
 | PUT | `/api/lion/models/:id` | precos.gerenciar | Edita veículo. `units` = quantidade de carros desse modelo (a soma dá a capacidade da categoria). Campos não enviados são mantidos |
+| GET | `/api/lion/models/:id/foto` | reservas.ver | 148: foto do modelo enviada como arquivo (decifrada; `Content-Security-Policy: default-src 'none'; sandbox`). 404 sem foto ou modelo de outra empresa |
+| POST | `/api/lion/models/:id/foto` | precos.gerenciar (só pessoas) | 148: envia/troca a foto (`multipart`, campo `file`; JPG/PNG/WEBP pelo conteúdo, até 5 MB). Auditoria `precos.veiculo_foto` |
+| DELETE | `/api/lion/models/:id/foto` | precos.gerenciar (só pessoas) | 148: remove a foto enviada (o arquivo fica guardado; volta ao endereço antigo, se houver). Auditoria `precos.veiculo_foto_removida` |
 | PUT | `/api/lion/km-prices` | precos.gerenciar | `{category_id, model_id (0 = categoria), prices: {"1":c,"100":c,"300":c,"1000":c}}` (`null` apaga) |
 | PUT | `/api/lion/protections/:code` | precos.gerenciar | `{rate_ppm, coverages, deductible, exclusions, conditions, active}`. Campos não enviados são mantidos |
 | PUT | `/api/lion/fees/:code` | precos.gerenciar | Cria ou edita adicional `{name, cents, per_day, active}` |

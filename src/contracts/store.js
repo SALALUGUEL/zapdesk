@@ -789,6 +789,8 @@ export const PAGE_CSS = `
   .ct-bar button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid #888; background: #fff; cursor: pointer; }
   .ct-warn { color: #a40000; font-weight: bold; }
   @media (max-width: 700px) { .ct-page { margin: 0; padding: 22px 16px; box-shadow: none; font-size: 15px; } .ct-sign { flex-direction: column; gap: 40px; } }
+  /* 148: no celular, textos sem espaço (código da prova, navegador, hash) e tabelas largas não estouram a tela; a impressão (A4) não muda */
+  @media screen and (max-width: 700px) { .ct-page { overflow-wrap: anywhere; } .ct-evidence { word-break: break-word; overflow-wrap: anywhere; } .ct-page table { display: block; max-width: 100%; overflow-x: auto; } .ct-page img { max-width: 100%; height: auto; } .ct-bar { flex-wrap: wrap; } }
   @media print { body { background: #fff; } .ct-bar, .no-print { display: none !important; } .ct-page { box-shadow: none; margin: 0; padding: 0; max-width: none; } }`;
 
 export function evidenceHtml(k) {

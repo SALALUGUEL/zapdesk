@@ -271,10 +271,16 @@ suprimentos, relatórios da contabilidade, `/ajuda.html` e as telas de aviso (li
 media-src 'self' blob: data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; worker-src 'self'; manifest-src 'self'` + base.
 - `connect-src`: a tela só fala com o próprio servidor (fetch `/api` e socket.io no mesmo host). O ws/wss do host do pedido entra
   explícito porque Safari antigo não casa `'self'` com WebSocket; host com caractere estranho é ignorado (fica só `'self'`).
-- `img-src … https:` — **ficou largo de propósito**: a foto do modelo de veículo (Comercial › Modelos, campo "Foto (endereço da
-  imagem)") é um endereço digitado pela equipe, de qualquer site. Fotos da frota, avatares e mídia do WhatsApp são baixados e
-  servidos pelo próprio servidor (`/media`, `/api/frota/...`), QR do 2FA e gráficos são `data:`, miniaturas antes do envio são `blob:`.
-  Para fechar `https:`, a foto do modelo precisaria ser enviada como arquivo (pendência).
+- `img-src … https:` — **ficou largo de propósito**: até a 147 a foto do modelo de veículo (Comercial › Tabela de preços ›
+  Veículos) era só um endereço digitado pela equipe, de qualquer site. **Frente 148:** a foto do modelo passou a ser ENVIADA como
+  arquivo (JPG/PNG/WEBP conferido pelo conteúdo, até 5 MB, cifrado em `DATA_DIR/modelos-fotos`, no backup) e servida pelo próprio
+  servidor (`/api/lion/models/:id/foto`); o formulário não oferece mais o campo de endereço para modelo novo. **Avaliação da 148:**
+  o `https:` **continua** porque os modelos que já tinham endereço seguem mostrando essa foto (requisito: dados existentes não
+  quebram) — é a ÚNICA dependência de imagem externa do painel: fotos da frota, avatares e mídia do WhatsApp (`/media`), logos
+  (`/icons/...`) e a foto do modelo enviada vêm do próprio servidor; QR do 2FA e gráficos são `data:`, miniaturas antes do envio
+  são `blob:`. A lista de veículos da Tabela de preços marca "· foto por endereço" em cada modelo que ainda depende disso.
+  **Para fechar:** quando nenhum modelo tiver essa marca (envie a foto como arquivo ou apague o endereço), tire `https:` do
+  `img-src` em `cspPainel` (`src/core/csp.js`). Endereço novo gravado pela API só é aceito se começar com `https://`.
 - `style-src 'unsafe-inline'` — **ficou**: o painel inteiro usa `style="…"` e blocos `<style>` nas impressões pelo quadro oculto;
   tirar exigiria reescrever as telas. Estilo inline não executa script; o risco que sobra é de "CSS injection" (vazamento visual),
   menor que o de script.

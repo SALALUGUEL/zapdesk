@@ -3957,7 +3957,7 @@ async function renderPrices() {
   } else if (com.cp === 'models') {
     b.innerHTML = `<div class="bc-actions" style="justify-content:flex-start"><button type="button" class="btn small primary" id="cpNewModel">➕ Novo veículo</button></div><div id="cpModelForm"></div>
       <div class="table-wrap"><table class="table"><tr><th>Veículo</th><th>Categoria</th><th class="num">Diária</th><th class="num">Valor de mercado</th><th class="num">Unid.</th><th>Situação</th><th></th></tr>
-      ${c.models.map((m) => `<tr><td>${esc(`${m.brand} ${m.model}${m.year ? ` ${m.year}` : ''}${m.version ? ` ${m.version}` : ''}`)}</td><td>${esc(c.categories.find((x) => x.id === m.category_id)?.name || '')}</td>
+      ${c.models.map((m) => `<tr><td>${esc(`${m.brand} ${m.model}${m.year ? ` ${m.year}` : ''}${m.version ? ` ${m.version}` : ''}`)}${m.photo && !m.photo_at ? ' <small class="muted" title="Envie a foto como arquivo na edição">· foto por endereço</small>' : ''}</td><td>${esc(c.categories.find((x) => x.id === m.category_id)?.name || '')}</td>
         <td class="num">${m.daily_cents ? money(m.daily_cents) : '<small class="muted">da categoria</small>'}</td><td class="num">${money(m.market_value_cents)}</td><td class="num">${m.units}</td><td>${m.active ? 'Ativo' : 'Inativo'}</td>
         <td><button type="button" class="btn small" data-editmodel="${m.id}">Editar</button></td></tr>`).join('') || '<tr><td colspan="7" class="muted">Nenhum veículo. Clique em ➕ Novo veículo.</td></tr>'}</table></div>`;
     $('#cpNewModel').onclick = () => modelForm(null);
@@ -4017,24 +4017,37 @@ function modelForm(m) {
       <label>Tarifa semanal (R$) <small class="muted">referência</small><input name="weekly_cents" class="cp-m" value="${centsIn(m?.weekly_cents)}"></label>
       <label>Tarifa mensal (R$) <small class="muted">referência</small><input name="monthly_cents" class="cp-m" value="${centsIn(m?.monthly_cents)}"></label>
       <label>Unidades na frota <input name="units" type="number" min="0" max="999" value="${m?.units ?? 1}"></label>
-      <label>Foto (endereço da imagem) <input name="photo" value="${esc(m?.photo || '')}" placeholder="https://… (foto real do veículo)"></label>
+      ${m?.photo ? `<label>Endereço antigo da foto <small class="muted">a foto enviada tem prioridade; apague para deixar de usar</small><input name="photo" type="url" value="${esc(m.photo)}" placeholder="https://…"></label>` : ''}
       <label class="bc-check"><input type="checkbox" name="active" ${!m || m.active ? 'checked' : ''}> Ativo</label>
     </div>
     <label class="bc-field">Características <textarea name="features" rows="2">${esc(m?.features || '')}</textarea></label>
+    <div class="cp-foto" data-cp-foto><!-- 148: foto do modelo por arquivo (JPG/PNG/WEBP até 5 MB, guardada cifrada no servidor) -->
+      ${m?.photo_url ? `<img src="${esc(m.photo_url)}" alt="Foto atual do modelo" class="cp-foto-img" data-sem-erro>` : '<span class="cp-foto-vazia" aria-hidden="true">🚗</span>'}
+      <label class="ds-field">Foto do modelo <input type="file" name="foto_arquivo" accept="image/jpeg,image/png,image/webp" data-cp-foto-file><span class="ds-hint">JPG, PNG ou WEBP até 5 MB — foto real do veículo. Enviada ao salvar.</span></label>
+      ${m?.photo_at ? '<button type="button" class="btn small" data-cp-foto-del>Remover foto enviada</button>' : ''}
+    </div>
     <p class="small-note"><b>Preço próprio dos pacotes de km (por dia)</b> <span class="muted">— vazio usa o da categoria</span></p>
     <div class="com-grid3">${['1', '100', '300', '1000'].map((p) => `<label>${p === '1000' ? '1.000' : p} km/dia <input class="cp-m" data-km="${p}" value="${centsIn(k[p])}"></label>`).join('')}</div>
     <p id="cpMFMsg" class="error"></p>
     <div class="bc-actions"><button type="button" class="btn" id="cpMFCancel">Fechar</button><button class="btn primary">Salvar veículo</button></div></form>`;
   $('#cpMFCancel').onclick = () => { $('#cpModelForm').innerHTML = ''; };
+  const fotoDel = $('#cpMF [data-cp-foto-del]'); // 148
+  if (fotoDel) fotoDel.onclick = async () => {
+    if (!await dsConfirm({ titulo: 'Remover a foto do modelo', texto: m.photo ? 'A cotação volta a usar o endereço antigo da foto.' : 'A cotação fica sem foto até você enviar outra.', confirmar: 'Remover', perigo: true })) return;
+    try { await api(`/api/lion/models/${m.id}/foto`, { method: 'DELETE' }); dsToast('Foto removida'); await renderPrices(); modelForm(com.cat.models.find((x) => x.id === m.id)); } catch (err) { dsToast(err.message, 'danger'); }
+  };
   $('#cpMF').onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target; const body = {};
-    for (const el of f.elements) if (el.name) body[el.name] = el.type === 'checkbox' ? el.checked : el.classList.contains('cp-m') ? toCents(el.value) : el.value;
+    const foto = f.elements.foto_arquivo?.files?.[0] || null; // 148
+    if (foto && (!['image/jpeg', 'image/png', 'image/webp'].includes(foto.type) || foto.size > 5 * 1024 * 1024)) return void ($('#cpMFMsg').textContent = 'A foto precisa ser JPG, PNG ou WEBP de até 5 MB.');
+    for (const el of f.elements) if (el.name && el.type !== 'file') body[el.name] = el.type === 'checkbox' ? el.checked : el.classList.contains('cp-m') ? toCents(el.value) : el.value;
     if (Object.values(body).some((v) => Number.isNaN(v))) return void ($('#cpMFMsg').textContent = 'Confira os valores em reais (ex.: 1.234,56).');
     try {
       const id = m ? (await api(`/api/lion/models/${m.id}`, { method: 'PUT', body }), m.id) : (await api('/api/lion/models', { method: 'POST', body })).id;
       const prices = Object.fromEntries($$('#cpMF [data-km]').map((x) => [x.dataset.km, toCents(x.value)]));
       await api('/api/lion/km-prices', { method: 'PUT', body: { category_id: Number(body.category_id), model_id: id, prices } });
+      if (foto) { const fd = new FormData(); fd.append('file', foto, foto.name || 'foto.jpg'); await api(`/api/lion/models/${id}/foto`, { method: 'POST', body: fd }); } // 148
       toast('Veículo salvo'); renderPrices();
     } catch (err) { $('#cpMFMsg').textContent = err.message; }
   };

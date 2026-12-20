@@ -120,12 +120,6 @@
     };
     d.showModal(); form.querySelector('input,select')?.focus();
   });
-  // dsPrompt com valor já preenchido (o padrão ainda não tem a opção; ver relatório da frente 133)
-  window.finAsk = (o, valor) => {
-    const p = window.dsPrompt({ obrigatorio: false, ...o });
-    if (valor != null && valor !== '') { const all = document.querySelectorAll('dialog[open] [data-v]'); const v = all[all.length - 1]; if (v) { v.value = valor; v.select?.(); } }
-    return p;
-  };
 })();
 
 (() => {
@@ -496,7 +490,7 @@
       const b = e.target.closest('[data-cat-act]'); if (!b) return;
       const c = all.find((x) => x.id === Number(b.closest('[data-cat]').dataset.cat));
       try {
-        if (b.dataset.catAct === 'ren') { const name = await finAsk({ titulo: 'Renomear categoria', rotulo: 'Novo nome', obrigatorio: true }, c.name); if (!name) return; await api(`/api/caixa/categorias/${c.id}`, { method: 'PUT', body: { name } }); }
+        if (b.dataset.catAct === 'ren') { const name = await dsPrompt({ titulo: 'Renomear categoria', rotulo: 'Novo nome', valor: c.name, tipo: 'text', selecionar: true }) /* 148: valor direto no dsPrompt */; if (!name) return; await api(`/api/caixa/categorias/${c.id}`, { method: 'PUT', body: { name } }); }
         else await api(`/api/caixa/categorias/${c.id}`, { method: 'PUT', body: { active: !c.active } });
         await ensure(); renderCats();
       } catch (err) { fail(err); }

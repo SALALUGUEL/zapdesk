@@ -85,7 +85,9 @@ export function seedCompany(companyId, d = db) {
 // ---------- leitura ----------
 export function getCatalog(companyId) {
   const categories = db.prepare('SELECT * FROM vehicle_categories WHERE company_id = ? ORDER BY position, name').all(companyId);
-  const models = db.prepare('SELECT * FROM vehicle_models WHERE company_id = ? ORDER BY active DESC, brand, model, year DESC').all(companyId);
+  // 148: photo_url = foto enviada (servida pelo servidor) ou o endereço antigo; o nome do arquivo cifrado não sai
+  const models = db.prepare('SELECT * FROM vehicle_models WHERE company_id = ? ORDER BY active DESC, brand, model, year DESC').all(companyId)
+    .map(({ photo_file, photo_by, ...m }) => ({ ...m, photo_url: modelPhotoUrl({ ...m, photo_file }) }));
   const kmPrices = db.prepare('SELECT category_id, model_id, package, price_cents FROM km_prices WHERE company_id = ?').all(companyId);
   const protections = db.prepare('SELECT * FROM protection_plans WHERE company_id = ? ORDER BY rate_ppm').all(companyId);
   const fees = db.prepare('SELECT * FROM fee_types WHERE company_id = ? ORDER BY name').all(companyId);
@@ -176,7 +178,7 @@ export function quoteFromCatalog(companyId, input) {
   });
   return {
     ...q,
-    vehicle: { model_id: model.id, category_id: model.category_id, category: category?.name, brand: model.brand, model: model.model, year: model.year, version: model.version, photo: model.photo, passengers: model.passengers || category?.passengers },
+    vehicle: { model_id: model.id, category_id: model.category_id, category: category?.name, brand: model.brand, model: model.model, year: model.year, version: model.version, photo: modelPhotoUrl(model), passengers: model.passengers || category?.passengers },
     period: { start_at: startAt, end_at: endAt },
     validity_hours: settings.proposal_validity_hours,
   };
@@ -189,7 +191,15 @@ const cents = (v, field, { allowNull = true } = {}) => {
   if (!Number.isFinite(n) || n < 0 || n > 1e11) throw new PricingError('VALOR_INVALIDO', `Valor inválido em ${field}`);
   return n;
 };
+/** 148: foto do modelo para a tela — a enviada como arquivo (src/lion/modelo-foto.js) ou, sem ela, o endereço antigo. */
+export const modelPhotoUrl = (m) => (m?.photo_file ? `/api/lion/models/${m.id}/foto?v=${m.photo_at || 0}` : (m?.photo || null));
 const txt = (v, max = 200) => (v == null ? null : String(v).trim().slice(0, max) || null);
+/** 148: endereço antigo da foto do modelo — só https:// (http:// e outros esquemas a tela nem mostraria). */
+const photoAddress = (v) => {
+  const s = txt(v, 300);
+  if (s && !/^https:\/\/[^\s"'<>]+$/i.test(s)) throw new PricingError('VALOR_INVALIDO', 'O endereço da foto precisa começar com https:// (ou envie a foto como arquivo)');
+  return s;
+};
 
 /** Campos que não vierem na requisição ficam como estão (não zera diária, não reativa o que estava inativo). */
 const definidos = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v !== undefined));
@@ -213,7 +223,7 @@ export function saveModel(companyId, id, body) {
   if (year && (year < 1980 || year > 2100)) throw new PricingError('VALOR_INVALIDO', 'Ano inválido');
   const f = {
     category_id: cat.id, brand: txt(b.brand, 60), model: txt(b.model, 80), year, version: txt(b.version, 80),
-    passengers: b.passengers ? Number(b.passengers) : null, features: txt(b.features, 1000), photo: txt(b.photo, 300),
+    passengers: b.passengers ? Number(b.passengers) : null, features: txt(b.features, 1000), photo: photoAddress(b.photo),
     market_value_cents: cents(b.market_value_cents, 'valor de mercado'), acquisition_cents: cents(b.acquisition_cents, 'valor de aquisição'),
     monthly_cost_cents: cents(b.monthly_cost_cents, 'custo mensal'), daily_cents: cents(b.daily_cents, 'diária'),
     weekly_cents: cents(b.weekly_cents, 'tarifa semanal'), monthly_cents: cents(b.monthly_cents, 'tarifa mensal'),

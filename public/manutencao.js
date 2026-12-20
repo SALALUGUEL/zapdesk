@@ -161,7 +161,7 @@
       <h3 style="margin:4px 0">🔧 ${esc(w.code)} · ${esc(w.plate)} <small class="muted">${esc(w.vehicle_label)}</small> ${badge(w)}</h3>
       <div class="fr-info">
         ${info('Tipo', esc(w.kind_label))}${info('Km', kmTxt(w.km))}${info('Oficina', `${esc(w.supplier_name || '—')}${w.supplier_doc ? `<br><small class="muted">${esc(w.supplier_doc)}</small>` : ''}`)}
-        ${info('Abertura', brDate(w.opened_date))}${info('Previsão de retorno', brDate(w.expected_return))}${info('Entrada na oficina', brDate(w.started_date))}${info('Conclusão', brDate(w.finished_date))}
+        ${info('Abertura', brDate(w.opened_date))}${w.planned_date && !w.started_date ? info('Entrada prevista', brDate(w.planned_date)) : ''}${info('Previsão de retorno', brDate(w.expected_return))}${info('Entrada na oficina', brDate(w.started_date))}${info('Conclusão', brDate(w.finished_date))}
         ${info('Orçamento', brl(w.total_cents))}${info('Aprovado', w.approved_at ? `${brl(w.approved_total_cents)}<br><small class="muted">por ${esc(w.approved_by_name || '?')} em ${brDT(w.approved_at)}</small>` : '—')}
         ${w.status === 'concluida' ? info('Custo final', brl(w.final_cost_cents)) : ''}
         ${info('Aberta por', `${esc(w.created_by_name || '—')}<br><small class="muted">${brDT(w.created_at)}</small>`)}
@@ -175,7 +175,9 @@
       ${ed ? `<details class="fr-box"><summary>✏️ Editar dados da OS</summary><form class="pt-new" data-os-form="editar">
         <div class="rep-filters"><label>Tipo <select name="kind">${opt(m.kinds, w.kind)}</select></label>
           <label>Km <input name="km" inputmode="numeric" value="${w.km ?? ''}" /></label>
+          ${w.status !== 'em_execucao' ? `<label>Entrada prevista na oficina <input type="date" name="planned_date" value="${w.planned_date || ''}" /></label>` : ''}
           <label>Previsão de retorno <input type="date" name="expected_return" value="${w.expected_return || ''}" /></label></div>
+        ${w.status === 'aprovada' ? '<p class="small-note muted">Com a entrada prevista, a OS aprovada aparece no 🗓️ Calendário da Frota e pode ser remarcada lá.</p>' : ''}
         ${['aberta', 'orcamento'].includes(w.status) ? supplierFields(w) : ''}
         <label>Descrição do problema <textarea name="problem" rows="3" maxlength="3000">${esc(w.problem)}</textarea></label>
         <p><button class="btn primary">Salvar</button></p></form></details>` : ''}
@@ -260,7 +262,7 @@
     e.preventDefault();
     const w = os.cur; const kind = f.dataset.osForm;
     if (kind === 'editar') {
-      const body = { kind: f.kind.value, km: f.km.value, expected_return: f.expected_return.value, problem: f.problem.value, ...(f.supplier_id ? supplierBody(f) : {}) };
+      const body = { kind: f.kind.value, km: f.km.value, expected_return: f.expected_return.value, problem: f.problem.value, ...(f.planned_date ? { planned_date: f.planned_date.value } : {}), ...(f.supplier_id ? supplierBody(f) : {}) };
       return act(() => api(`/api/manutencao/os/${w.id}`, { method: 'PUT', body }), 'OS salva');
     }
     if (kind === 'itens') {

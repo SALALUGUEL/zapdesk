@@ -14,6 +14,7 @@ import { unitScope, keepReservationsInScope, reservationGuard } from '../core/es
 import { recordManualChange } from '../precificacao.js';
 import { assistenteRouter } from './assistente.js'; // 132: Lion assistente interno
 import { gestaoRouter } from './gestao.js'; // 140: setor de cada assunto, FAQ, feedback e indicadores do Lion
+import { modeloFotoRouter } from './modelo-foto.js'; // 148: foto do modelo de veículo por arquivo
 
 // ---------------------------------------------------------------------------
 // API do módulo comercial (LION PRICE + LION SALES + CHECKOUT).
@@ -36,6 +37,7 @@ export function lionRouter({ auth, sendText, recordOutgoing }) {
 
   r.use('/assistente', assistenteRouter({ auth })); // 132: painel interno do Lion (só texto; não executa nada)
   r.use('/gestao', gestaoRouter({ auth })); // 140: gestão do Lion (só pessoas)
+  r.use(modeloFotoRouter({ auth })); // 148: /models/:id/foto (reservas.ver para ver; precos.gerenciar para enviar/remover)
 
   // ----- painel executivo (só leitura) -----
   // M07: o restrito às suas unidades vê os cartões com unidade só das unidades dele (src/lion/dashboard.js)
