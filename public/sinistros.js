@@ -5,7 +5,7 @@
 (() => {
   // 134: diálogos do padrão SAL (public/ds.js) no lugar de alert/confirm/prompt do navegador
   const dsSure = (texto) => dsConfirm({ titulo: 'Confirmar', texto, confirmar: 'Confirmar' });
-  const dsAsk = (texto, padrao = '') => { const p = dsPrompt({ titulo: 'Informe', texto, rotulo: 'Resposta', obrigatorio: false }); const v = document.querySelector('dialog[open] [data-v]'); if (v && padrao) v.value = padrao; return p; };
+  const TITULO_DLG = 'Informe'; // título dos diálogos deste módulo (dsPrompt/dsConfirm direto, 148)
   const dsFail = (m) => dsToast(String(m ?? ''), 'danger');
   const dsWarn = (m) => dsToast(String(m ?? ''), 'warn');
   const sn = { meta: null, cur: null, curPol: null, tab: 'sin' };
@@ -361,7 +361,7 @@
     const mv = t.closest('[data-sn-move]');
     if (mv) {
       const c = sn.cur; const to = mv.dataset.snMove;
-      const note = await dsAsk(to === 'encerrado' ? `Encerrar o ${c.code}? Observação (opcional):` : `Mudar para "${sn.meta.status[to]}". Observação (opcional):`);
+      const note = await dsPrompt({ titulo: TITULO_DLG, texto: to === 'encerrado' ? `Encerrar o ${c.code}? Observação (opcional):` : `Mudar para "${sn.meta.status[to]}". Observação (opcional):`, rotulo: 'Observação', obrigatorio: false });
       if (note === null) return;
       const liberar = to === 'encerrado' && c.vehicle_blocked ? await dsSure('Liberar o carro na Frota (sai de "Sinistrado")? Cancelar = continua sinistrado (ex.: perda total).') : false;
       return act(() => api(`/api/sinistros/sinistros/${c.id}/situacao`, { method: 'POST', body: { status: to, note, liberar_carro: liberar ? '1' : '0' } }), 'Situação atualizada');
@@ -379,14 +379,14 @@
     if (a === 'tirar-terceiro') { b.closest('[data-sn-third]').remove(); return; }
     if (a === 'imobilizar') return act(() => api(`/api/sinistros/sinistros/${c.id}/imobilizar`, { method: 'POST' }), 'Carro marcado como sinistrado');
     if (a === 'liberar') return act(() => api(`/api/sinistros/sinistros/${c.id}/liberar-carro`, { method: 'POST' }), 'Carro liberado');
-    if (a === 'cancelar') { const reason = await dsAsk(`Cancelar o ${c.code}? Diga o motivo (nada é apagado):`); if (!reason) return; return act(() => api(`/api/sinistros/sinistros/${c.id}/cancelar`, { method: 'POST', body: { reason } }), 'Sinistro cancelado'); }
+    if (a === 'cancelar') { const reason = await dsPrompt({ titulo: TITULO_DLG, texto: `Cancelar o ${c.code}? Diga o motivo (nada é apagado):`, rotulo: 'Motivo' }); if (!reason) return; return act(() => api(`/api/sinistros/sinistros/${c.id}/cancelar`, { method: 'POST', body: { reason } }), 'Sinistro cancelado'); }
     if (a === 'os') {
       if (!await dsSure(`Abrir uma OS de manutenção (tipo sinistro) para ${c.plate}? Ela segue o fluxo normal de orçamento e aprovação.`)) return;
       const x = await act(() => api(`/api/sinistros/sinistros/${c.id}/os`, { method: 'POST', body: {} }), 'OS aberta');
       if (x?.opened_work_order && await dsSure(`${x.opened_work_order.code} aberta. Ir para a OS agora?`)) window.osOpen?.(x.opened_work_order.id);
       return;
     }
-    if (a === 'cancelar-apolice') { const p = sn.curPol; const reason = await dsAsk(`Cancelar a apólice ${p.policy_number}? Diga o motivo (nada é apagado):`); if (!reason) return; return actP(() => api(`/api/sinistros/apolices/${p.id}/cancelar`, { method: 'POST', body: { reason } }), 'Apólice cancelada'); }
+    if (a === 'cancelar-apolice') { const p = sn.curPol; const reason = await dsPrompt({ titulo: TITULO_DLG, texto: `Cancelar a apólice ${p.policy_number}? Diga o motivo (nada é apagado):`, rotulo: 'Motivo' }); if (!reason) return; return actP(() => api(`/api/sinistros/apolices/${p.id}/cancelar`, { method: 'POST', body: { reason } }), 'Apólice cancelada'); }
   });
   document.addEventListener('submit', async (e) => {
     const f = e.target.closest('[data-sn-form]'); if (!f || !el()?.contains(f)) return;

@@ -5,7 +5,7 @@
 (() => {
   // 134: diálogos do padrão SAL (public/ds.js) no lugar de alert/confirm/prompt do navegador
   const dsSure = (texto) => dsConfirm({ titulo: 'Confirmar', texto, confirmar: 'Confirmar' });
-  const dsAsk = (texto, padrao = '') => { const p = dsPrompt({ titulo: 'Informe', texto, rotulo: 'Resposta', obrigatorio: false }); const v = document.querySelector('dialog[open] [data-v]'); if (v && padrao) v.value = padrao; return p; };
+  const TITULO_DLG = 'Informe'; // título dos diálogos deste módulo (dsPrompt/dsConfirm direto, 148)
   const dsFail = (m) => dsToast(String(m ?? ''), 'danger');
   const dsWarn = (m) => dsToast(String(m ?? ''), 'warn');
   const X = () => window.comprasCtx;
@@ -155,8 +155,8 @@
       if (!await dsSure(`Aprovar ${c.code}? Serão lançados os ajustes no estoque (sobras ${X().brl(c.gain_cents)}, faltas ${X().brl(c.loss_cents)}).`)) return;
       return act(() => api(`/api/compras/inventarios/${c.id}/aprovar`, { method: 'POST', body: { rev: c.rev } }), 'Inventário aprovado: ajustes lançados');
     }
-    if (a === 'reprovar-inv') { const reason = await dsAsk('Motivo (ex.: recontar o item X):'); if (!reason) return; return act(() => api(`/api/compras/inventarios/${c.id}/reprovar`, { method: 'POST', body: { reason } }), 'Voltou para contagem'); }
-    if (a === 'cancelar-inv') { const reason = await dsAsk('Cancelar o inventário? Motivo:'); if (!reason) return; return act(() => api(`/api/compras/inventarios/${c.id}/cancelar`, { method: 'POST', body: { reason } }), 'Inventário cancelado'); }
+    if (a === 'reprovar-inv') { const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo (ex.: recontar o item X):', rotulo: 'Motivo' }); if (!reason) return; return act(() => api(`/api/compras/inventarios/${c.id}/reprovar`, { method: 'POST', body: { reason } }), 'Voltou para contagem'); }
+    if (a === 'cancelar-inv') { const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Cancelar o inventário? Motivo:', rotulo: 'Motivo' }); if (!reason) return; return act(() => api(`/api/compras/inventarios/${c.id}/cancelar`, { method: 'POST', body: { reason } }), 'Inventário cancelado'); }
   });
   dlg.addEventListener('submit', (e) => {
     const f = e.target.closest('[data-sx-form]'); if (!f) return;

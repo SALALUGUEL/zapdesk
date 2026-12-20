@@ -5,8 +5,8 @@
 // Documentação: docs/JURIDICO.md
 (() => {
   // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
-  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '⚖️ Jurídico', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
-  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '⚖️ Jurídico', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
+  const TITULO_DLG = '⚖️ Jurídico'; // título dos diálogos deste módulo (dsPrompt/dsConfirm direto, 148)
+  const sure = (texto, perigo = false) => dsConfirm({ titulo: TITULO_DLG, texto: String(texto), perigo });
   const g = { meta: null, ct: null };
   const brl = (c) => (c == null ? '—' : (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
   const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '—');
@@ -280,7 +280,7 @@
       if (a === 'relatorio') { const q = new URLSearchParams({ de: el('jgRDe').value, ate: el('jgRAte').value }); window.open(`/api/juridico/relatorio-diretoria?${q}`, '_blank', 'noopener'); return; }
     }
     const st = t.closest('[data-jg-ctst]');
-    if (st) { const reason = await ask('Motivo:'); if (!reason) return; return act(() => api(`/api/juridico/contratos-terceiros/${g.ct.id}/situacao`, { method: 'POST', body: { status: st.dataset.jgCtst, reason } }), 'Situação alterada', renderContract); }
+    if (st) { const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo:', rotulo: 'Motivo' }); if (!reason) return; return act(() => api(`/api/juridico/contratos-terceiros/${g.ct.id}/situacao`, { method: 'POST', body: { status: st.dataset.jgCtst, reason } }), 'Situação alterada', renderContract); }
     const arq = t.closest('[data-jg-ctarq]');
     if (arq) return act(() => api(`/api/juridico/contratos-terceiros-documentos/${arq.dataset.jgCtarq}/arquivar`, { method: 'POST', body: {} }), 'Documento arquivado', () => openContract(g.ct.id));
     const ng = t.closest('[data-jg-ngerar]'); if (ng) return noticeForm(ng.dataset.jgNgerar, ng.dataset.nome);
@@ -292,7 +292,7 @@
     const se = t.closest('[data-jg-nenviar]'); if (se) return sendDialog(se.dataset.jgNenviar, se.dataset.email);
     const nw = t.closest('[data-jg-nwa]'); if (nw) return waDialog(nw.dataset.jgNwa); // 112
     const nc = t.closest('[data-jg-ncanc]');
-    if (nc) { const reason = await ask('Motivo do cancelamento:'); if (!reason) return; return act(() => api(`/api/juridico/notificacoes/${nc.dataset.jgNcanc}/cancelar`, { method: 'POST', body: { reason } }), 'Notificação cancelada', loadNotices); }
+    if (nc) { const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo do cancelamento:', rotulo: 'Motivo' }); if (!reason) return; return act(() => api(`/api/juridico/notificacoes/${nc.dataset.jgNcanc}/cancelar`, { method: 'POST', body: { reason } }), 'Notificação cancelada', loadNotices); }
     const ss = t.closest('[data-jg-subsave]');
     if (ss) {
       const tr = ss.closest('tr');

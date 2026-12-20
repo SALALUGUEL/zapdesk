@@ -5,7 +5,7 @@
 (() => {
   // 134: diálogos do padrão SAL (public/ds.js) no lugar de alert/confirm/prompt do navegador
   const dsSure = (texto) => dsConfirm({ titulo: 'Confirmar', texto, confirmar: 'Confirmar' });
-  const dsAsk = (texto, padrao = '') => { const p = dsPrompt({ titulo: 'Informe', texto, rotulo: 'Resposta', obrigatorio: false }); const v = document.querySelector('dialog[open] [data-v]'); if (v && padrao) v.value = padrao; return p; };
+  const TITULO_DLG = 'Informe'; // título dos diálogos deste módulo (dsPrompt/dsConfirm direto, 148)
   const dsFail = (m) => dsToast(String(m ?? ''), 'danger');
   const dsWarn = (m) => dsToast(String(m ?? ''), 'warn');
   const os = { meta: null, cur: null, pre: null };
@@ -251,8 +251,8 @@
       if (!await dsSure(`Aprovar o orçamento de ${brl(w.total_cents)} da ${w.code} (${w.plate}) com ${w.supplier_name || 'a oficina'}? Fica registrado que você aprovou.`)) return;
       return act(() => api(`/api/manutencao/os/${w.id}/aprovar`, { method: 'POST', body: { total_cents: w.total_cents } }), 'Orçamento aprovado');
     }
-    if (a === 'reprovar') { const reason = await dsAsk('Motivo da reprovação (vai para o histórico):'); if (!reason) return; return act(() => api(`/api/manutencao/os/${w.id}/reprovar`, { method: 'POST', body: { reason } }), 'Orçamento reprovado'); }
-    if (a === 'cancelar') { const reason = await dsAsk(`Cancelar a ${w.code}? Diga o motivo (nada é apagado):`); if (!reason) return; return act(() => api(`/api/manutencao/os/${w.id}/cancelar`, { method: 'POST', body: { reason } }), 'OS cancelada'); }
+    if (a === 'reprovar') { const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo da reprovação (vai para o histórico):', rotulo: 'Motivo' }); if (!reason) return; return act(() => api(`/api/manutencao/os/${w.id}/reprovar`, { method: 'POST', body: { reason } }), 'Orçamento reprovado'); }
+    if (a === 'cancelar') { const reason = await dsPrompt({ titulo: TITULO_DLG, texto: `Cancelar a ${w.code}? Diga o motivo (nada é apagado):`, rotulo: 'Motivo' }); if (!reason) return; return act(() => api(`/api/manutencao/os/${w.id}/cancelar`, { method: 'POST', body: { reason } }), 'OS cancelada'); }
   });
   document.addEventListener('input', (e) => { if (e.target.closest('#osItems')) recalcItems(); });
   document.addEventListener('submit', async (e) => {

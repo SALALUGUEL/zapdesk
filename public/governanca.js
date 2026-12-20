@@ -5,8 +5,8 @@
 // $, $$, api, esc, toast, state. Documentação: docs/GOVERNANCA.md
 (() => {
   // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
-  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '🧭 Governança', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
-  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '🧭 Governança', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
+  const TITULO_DLG = '🧭 Governança'; // título dos diálogos deste módulo (dsPrompt/dsConfirm direto, 148)
+  const sure = (texto, perigo = false) => dsConfirm({ titulo: TITULO_DLG, texto: String(texto), perigo });
   const gx = { meta: null, tab: 'govDec', acao: null, reuniao: null, caso: null, segue: null, novaChave: null, filtros: { acoes: 'abertas', obr: 'pendentes', etica: 'abertos', dec: '' } };
   const fail = (err) => dsToast(err.message, 'danger');
   const brl = (c) => (c == null ? '—' : (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
@@ -342,7 +342,7 @@
       if (d('[data-gov-acao]')) { gx.acao = Number(d('[data-gov-acao]').dataset.govAcao); return renderAcoes(); }
       if (d('[data-gov-acao-ir]')) { gx.acao = Number(d('[data-gov-acao-ir]').dataset.govAcaoIr); return go('govAcoes'); }
       if (d('[data-gov-acao-tarefa]')) { await api(`/api/governanca/acoes/${gx.acao}/tarefa`, { method: 'POST' }); toast('Tarefa criada'); return renderAcoes(); }
-      if (d('[data-gov-acao-cancelar]')) { const motivo = await ask('Motivo do cancelamento da ação:'); if (!motivo) return null; await api(`/api/governanca/acoes/${gx.acao}/cancelar`, { method: 'POST', body: { motivo } }); toast('Ação cancelada'); return renderAcoes(); }
+      if (d('[data-gov-acao-cancelar]')) { const motivo = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo do cancelamento da ação:', rotulo: 'Motivo' }); if (!motivo) return null; await api(`/api/governanca/acoes/${gx.acao}/cancelar`, { method: 'POST', body: { motivo } }); toast('Ação cancelada'); return renderAcoes(); }
       if (d('[data-gov-reuniao]')) { gx.reuniao = Number(d('[data-gov-reuniao]').dataset.govReuniao); return renderReun(); }
       if (d('[data-gov-imprimir]')) return imprimirAta();
       if (d('[data-gov-aprovar-ata]')) {
@@ -350,11 +350,11 @@
         if (!await sure('Aprovar a ata? O texto fica TRAVADO (com código de integridade). Correções depois só por retificação. Salve antes as alterações que fez.')) return null;
         await api(`/api/governanca/reunioes/${gx.reuniao}/aprovar-ata`, { method: 'POST', body: { updated_at: Number(f?.dataset.updated) || null } }); toast('Ata aprovada'); refreshBadge(); return renderReun();
       }
-      if (d('[data-gov-reun-cancelar]')) { const motivo = await ask('Motivo do cancelamento da reunião:'); if (!motivo) return null; await api(`/api/governanca/reunioes/${gx.reuniao}/cancelar`, { method: 'POST', body: { motivo } }); toast('Reunião cancelada'); return renderReun(); }
+      if (d('[data-gov-reun-cancelar]')) { const motivo = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo do cancelamento da reunião:', rotulo: 'Motivo' }); if (!motivo) return null; await api(`/api/governanca/reunioes/${gx.reuniao}/cancelar`, { method: 'POST', body: { motivo } }); toast('Reunião cancelada'); return renderReun(); }
       if (d('[data-gov-ciencia]')) { await api(`/api/governanca/reunioes/${gx.reuniao}/ciencia`, { method: 'POST' }); toast('Ciência registrada'); refreshBadge(); return renderReun(); }
-      if (d('[data-gov-obr-cumprir]')) { const nota = await ask('Como foi cumprida? (ex.: nº do protocolo, onde está o documento)'); if (!nota) return null; const r = await api(`/api/governanca/obrigacoes/${d('[data-gov-obr-cumprir]').dataset.govObrCumprir}/cumprir`, { method: 'POST', body: { nota } }); toast(r.proxima ? `Cumprida. Próxima: ${br(r.proxima.due_date)}` : 'Cumprida'); refreshBadge(); return renderObr(); }
+      if (d('[data-gov-obr-cumprir]')) { const nota = await dsPrompt({ titulo: TITULO_DLG, texto: 'Como foi cumprida? (ex.: nº do protocolo, onde está o documento)', rotulo: 'Resposta' }); if (!nota) return null; const r = await api(`/api/governanca/obrigacoes/${d('[data-gov-obr-cumprir]').dataset.govObrCumprir}/cumprir`, { method: 'POST', body: { nota } }); toast(r.proxima ? `Cumprida. Próxima: ${br(r.proxima.due_date)}` : 'Cumprida'); refreshBadge(); return renderObr(); }
       if (d('[data-gov-obr-tarefa]')) { await api(`/api/governanca/obrigacoes/${d('[data-gov-obr-tarefa]').dataset.govObrTarefa}/tarefa`, { method: 'POST' }); toast('Tarefa criada'); return renderObr(); }
-      if (d('[data-gov-obr-cancelar]')) { const motivo = await ask('Motivo do cancelamento:'); if (!motivo) return null; await api(`/api/governanca/obrigacoes/${d('[data-gov-obr-cancelar]').dataset.govObrCancelar}/cancelar`, { method: 'POST', body: { motivo } }); toast('Cancelada'); return renderObr(); }
+      if (d('[data-gov-obr-cancelar]')) { const motivo = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo do cancelamento:', rotulo: 'Motivo' }); if (!motivo) return null; await api(`/api/governanca/obrigacoes/${d('[data-gov-obr-cancelar]').dataset.govObrCancelar}/cancelar`, { method: 'POST', body: { motivo } }); toast('Cancelada'); return renderObr(); }
       if (d('[data-gov-avisos-rodar]')) { const r = await api('/api/governanca/avisos/rodar', { method: 'POST' }); toast(`${r.enviados} aviso(s) enviado(s)${r.ja_avisados ? ` · ${r.ja_avisados} já avisado(s) hoje` : ''}${r.falhas ? ` · ${r.falhas} falha(s)` : ''}`); return renderAvisos(); }
       if (d('[data-gov-caso]')) { gx.caso = Number(d('[data-gov-caso]').dataset.govCaso); return renderEtica(); }
       if (d('[data-gov-etica-ok]')) { gx.novaChave = null; return renderEtica(); }

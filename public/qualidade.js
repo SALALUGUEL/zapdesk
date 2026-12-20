@@ -8,8 +8,8 @@
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast, state. Documentação: docs/QUALIDADE.md
 (() => {
   // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
-  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '🏅 Qualidade', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
-  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '🏅 Qualidade', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
+  const TITULO_DLG = '🏅 Qualidade'; // título dos diálogos deste módulo (dsPrompt/dsConfirm direto, 148)
+  const sure = (texto, perigo = false) => dsConfirm({ titulo: TITULO_DLG, texto: String(texto), perigo });
   const qx = { meta: null, open: null, matFilter: { q: '', status: 'ativo' }, extFilter: { validity: '', q: '' }, regFilter: { user_id: '', material_id: '' }, ncFilter: { status: 'abertas', origin: '', severity: '' } };
   const el = (id) => $(`#${id}`);
   const fail = (err) => dsToast(err.message, 'danger');
@@ -457,7 +457,7 @@
     }
     if (a === 'nova-nc') return ncNewForm();
     if (a === 'tarefa-nc') return act(() => api(`/api/qualidade/ncs/${id}/tarefa`, { method: 'POST', body: {} }), 'Tarefa criada em 📋 Tarefas', () => { loadNcs(); return showNc(id); });
-    if (a === 'cancelar-nc') { const reason = await ask('Motivo do cancelamento (o registro fica guardado):'); if (!reason) return; return act(() => api(`/api/qualidade/ncs/${id}/cancelar`, { method: 'POST', body: { reason } }), 'Não conformidade cancelada', () => { loadNcs(); return showNc(id); }); }
+    if (a === 'cancelar-nc') { const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo do cancelamento (o registro fica guardado):', rotulo: 'Motivo' }); if (!reason) return; return act(() => api(`/api/qualidade/ncs/${id}/cancelar`, { method: 'POST', body: { reason } }), 'Não conformidade cancelada', () => { loadNcs(); return showNc(id); }); }
     if (a === 'eficacia-nc') {
       $('#qualNcSub').innerHTML = `<form class="pt-new" id="qualEfF" data-id="${id}" novalidate><b>🔎 Verificação de eficácia</b>
         <div class="rep-filters ds-toolbar"><label>Resultado <select name="effectiveness"><option value="">Escolha</option><option value="eficaz">Eficaz (encerra)</option><option value="ineficaz">Ineficaz (volta para tratamento)</option></select></label>

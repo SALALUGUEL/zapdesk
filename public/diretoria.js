@@ -8,9 +8,9 @@
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast, state. Documentação: docs/DIRETORIA.md
 (() => {
   // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
-  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '🏛️ Diretoria', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
+  const TITULO_DLG = '🏛️ Diretoria'; // título dos diálogos deste módulo (dsPrompt/dsConfirm direto, 148)
   const note = (texto) => { const p = dsConfirm({ titulo: '🏛️ Diretoria', texto: String(texto), confirmar: 'Entendi' }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const n = d?.querySelector('[data-n]'); if (n) n.hidden = true; return p; }; // aviso longo que precisa ser lido
-  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '🏛️ Diretoria', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
+  const sure = (texto, perigo = false) => dsConfirm({ titulo: TITULO_DLG, texto: String(texto), perigo });
   const dx = { meta: null, data: null, f: { periodo: 'mes', mes: '', ano: '', from: '', to: '', entity_id: '', unit_id: '' }, install: null };
   const brl = (c) => (c == null ? '—' : (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
   const pct = (v) => (v == null ? '—' : `${String(v).replace('.', ',')}%`);

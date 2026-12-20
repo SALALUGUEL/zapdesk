@@ -5,8 +5,8 @@
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast. Documentação: docs/RH.md.
 (() => {
   // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
-  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '👥 RH', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
-  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '👥 RH', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
+  const TITULO_DLG = '👥 RH'; // título dos diálogos deste módulo (dsPrompt/dsConfirm direto, 148)
+  const sure = (texto, perigo = false) => dsConfirm({ titulo: TITULO_DLG, texto: String(texto), perigo });
   const st = { cycle: null, review: null, esc: null, coll: null };
   const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '—');
   const brDT = (ts) => (ts ? new Date(ts * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
@@ -250,15 +250,15 @@
     const rv = t.closest('[data-g-rev]'); if (rv) return showReview(rv.dataset.gRev);
     const cc = t.closest('[data-g-cycle-close]'); if (cc) { if (!await sure('Encerrar o ciclo? Depois ninguém envia mais avaliações.')) return null; return act(() => api(`/api/rh/avaliacoes/ciclos/${cc.dataset.gCycleClose}/encerrar`, { method: 'POST' }), 'Ciclo encerrado', renderAval); }
     const sh = t.closest('[data-g-share]'); if (sh) return act(() => api(`/api/rh/avaliacoes/${sh.dataset.gShare}/compartilhar`, { method: 'POST' }), 'Feedback compartilhado', refreshAval);
-    const ak = t.closest('[data-g-ack]'); if (ak) { const reply = await ask('Quer deixar um comentário? (opcional)') ?? ''; return act(() => api(`/api/rh/avaliacoes/${ak.dataset.gAck}/ciente`, { method: 'POST', body: { reply } }), 'Ciência registrada', refreshAval); }
+    const ak = t.closest('[data-g-ack]'); if (ak) { const reply = await dsPrompt({ titulo: TITULO_DLG, texto: 'Quer deixar um comentário? (opcional)', rotulo: 'Observação', obrigatorio: false }) ?? ''; return act(() => api(`/api/rh/avaliacoes/${ak.dataset.gAck}/ciente`, { method: 'POST', body: { reply } }), 'Ciência registrada', refreshAval); }
     const ad = t.closest('[data-g-act-done]'); if (ad) return act(() => api(`/api/rh/avaliacoes/acoes/${ad.dataset.gActDone}`, { method: 'POST', body: { status: 'concluida' } }), 'Ação concluída', refreshAval);
     const ev2 = t.closest('[data-g-eval]');
-    if (ev2) { const users = meta().users || []; const name = await ask(`Novo avaliador (nome do usuário):\n${users.map((u) => u.name).join(', ')}`); const u = users.find((x) => x.name.toLowerCase() === String(name || '').toLowerCase()); if (!u) return null; return act(() => api(`/api/rh/avaliacoes/${ev2.dataset.gEval}/avaliador`, { method: 'PUT', body: { evaluator_user_id: u.id } }), 'Avaliador trocado', () => showReview(ev2.dataset.gEval)); }
+    if (ev2) { const users = meta().users || []; const avId = await dsEscolher({ titulo: TITULO_DLG, texto: 'Novo avaliador:', opcoes: users.map((x) => ({ valor: x.id, rotulo: x.name })) }); const u = users.find((x) => String(x.id) === String(avId)); if (!u) return null; return act(() => api(`/api/rh/avaliacoes/${ev2.dataset.gEval}/avaliador`, { method: 'PUT', body: { evaluator_user_id: u.id } }), 'Avaliador trocado', () => showReview(ev2.dataset.gEval)); }
     const cl = t.closest('[data-g-cell]');
     if (cl) {
       const [empId, date] = cl.dataset.gCell.split('|');
       const codes = st.esc.sh.list.map((s) => s.code || s.id).join(', ');
-      const v = await ask(`${brDate(date)}: código do turno (${codes}), F = folga, vazio = limpar`); if (v === null) return null;
+      const v = await dsPrompt({ titulo: TITULO_DLG, texto: `${brDate(date)}: código do turno (${codes}), F = folga, vazio = limpar`, rotulo: 'Turno', tipo: 'text', obrigatorio: false }); if (v === null) return null;
       const s = v.trim() ? (v.trim().toUpperCase() === 'F' ? null : shiftByCode(v.trim())) : undefined;
       if (v.trim() && v.trim().toUpperCase() !== 'F' && !s) return dsToast('Turno não encontrado', 'warn');
       const entry = { employee_id: Number(empId), date, kind: s === undefined ? 'limpar' : s ? 'turno' : 'folga', shift_id: s?.id };
@@ -270,11 +270,11 @@
       return act(() => api('/api/rh/ferias-coletivas/simular', { method: 'POST', body: collBody(f) }), null, (r) => { $('#gCollSim').innerHTML = `${r.warnings.map((w) => `<p>${tag('fr-al-soon', w.message)}</p>`).join('')}${collTable(r.members, r.excluded)}<p class="muted small-note">${esc(r.proportional_note)}</p>`; });
     }
     const ok = t.closest('[data-g-coll-ok]'); if (ok) { if (!await sure('Confirmar as férias coletivas? As férias de cada colaborador serão lançadas como aprovadas.')) return null; return act(() => api(`/api/rh/ferias-coletivas/${ok.dataset.gCollOk}/confirmar`, { method: 'POST' }), 'Férias coletivas confirmadas', renderColet); }
-    const cx = t.closest('[data-g-coll-x]'); if (cx) { const reason = await ask('Motivo do cancelamento (as férias geradas são canceladas, nada é apagado):'); if (!reason) return null; return act(() => api(`/api/rh/ferias-coletivas/${cx.dataset.gCollX}/cancelar`, { method: 'POST', body: { reason } }), 'Cancelada', renderColet); }
+    const cx = t.closest('[data-g-coll-x]'); if (cx) { const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo do cancelamento (as férias geradas são canceladas, nada é apagado):', rotulo: 'Motivo' }); if (!reason) return null; return act(() => api(`/api/rh/ferias-coletivas/${cx.dataset.gCollX}/cancelar`, { method: 'POST', body: { reason } }), 'Cancelada', renderColet); }
     const av = t.closest('[data-g-coll-aviso]');
     if (av) return act(() => api(`/api/rh/ferias-coletivas/${av.dataset.gCollAviso}/aviso`), null, (a) => printHtml(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(a.title)}</title></head><body style="font-family:sans-serif;max-width:720px;margin:40px auto"><h2>${esc(a.title)}</h2><p>${esc(a.body)}</p><p style="margin-top:60px">______________________________<br>Responsável</p><hr><small>${a.refs.map(esc).join('<br>')}</small></body></html>`)); // 144: quadro oculto, sem document.write
     const rk = t.closest('[data-g-risco]'); if (rk) { if (rk.dataset.v === 'nao' && !await sure('Confirmar que esta troca de cargo NÃO muda o risco ocupacional (conforme o PCMSO)? O alerta some.')) return null; return act(() => api(`/api/rh/trocas-cargo/${rk.dataset.gRisco}/risco`, { method: 'PUT', body: { risk_change: rk.dataset.v } }), 'Decisão registrada', renderAso); } // 112
-    const ro = t.closest('[data-g-reopen]'); if (ro) { const reason = await ask('Justifique a reabertura (o que precisa ser corrigido e por quê):'); if (!reason) return null; return act(() => api(`/api/rh/fechamentos/${ro.dataset.gReopen}/reabrir`, { method: 'POST', body: { reason } }), 'Mês reaberto', renderFech); }
+    const ro = t.closest('[data-g-reopen]'); if (ro) { const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Justifique a reabertura (o que precisa ser corrigido e por quê):', rotulo: 'Justificativa' }); if (!reason) return null; return act(() => api(`/api/rh/fechamentos/${ro.dataset.gReopen}/reabrir`, { method: 'POST', body: { reason } }), 'Mês reaberto', renderFech); }
     return null;
   });
   dlg?.addEventListener('submit', async (ev) => {

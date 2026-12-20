@@ -5352,13 +5352,13 @@ function frUnitSelect(m, x) {
   const units = [...(m.units || [])];
   if (x.unit_id && !units.some((u) => u.id === x.unit_id)) units.push({ id: x.unit_id, name: x.unit_name || `Unidade ${x.unit_id}` });
   if (!units.length) return '';
-  return window.fc.campo('Unidade', `<select name="unit_id"${m.restricted ? ' required' : ''}>${m.restricted ? '' : '<option value="">— sem unidade —</option>'}${units.map((u) => `<option value="${u.id}" ${u.id === x.unit_id ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select>`, { obrigatorio: !!m.restricted, chave: 'unidade' });
+  return dsFormCampo('Unidade', `<select name="unit_id"${m.restricted ? ' required' : ''}>${m.restricted ? '' : '<option value="">— sem unidade —</option>'}${units.map((u) => `<option value="${u.id}" ${u.id === x.unit_id ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select>`, { obrigatorio: !!m.restricted, chave: 'unidade' });
 }
 $('#frNew').onclick = () => frotaForm(null);
 // 144: cadastro do veículo no padrão .ds-form/.ds-field (public/form-campos.js): obrigatórios marcados e erro embaixo do campo
 function frotaForm(v) {
   const m = fr.meta; const x = v || {};
-  const F = window.fc.campo; const S = window.fc.secao;
+  const F = dsFormCampo; const S = dsFormSecao;
   const inp = (name, label, extra = '', o = {}) => F(label, `<input name="${name}" value="${esc(x[name] ?? '')}" ${extra} />`, o);
   const dt = (name, label, o = {}) => F(label, `<input type="date" name="${name}" value="${x[name] || ''}" />`, o);
   const reais = (c) => (c != null ? (c / 100).toFixed(2).replace('.', ',') : '');
@@ -5390,19 +5390,19 @@ function frotaForm(v) {
     </div>`;
   fr.editing = v ? v.id : null;
   window.frFormAfter?.(v, $('#frForm')); // 141: campo da foto do carro (public/frota-r2.js)
-  window.fc.ligar($('#frForm'), $('#frForm [data-fr-msg]'));
+  dsFormLigar($('#frForm'), $('#frForm [data-fr-msg]'));
   frPane('frForm');
 }
 $('#frForm').addEventListener('click', (e) => { if (e.target.closest('[data-fr-cancelform]')) return fr.editing ? renderFrotaVehicle() : (frPane('frList'), loadFrotaList()); });
 $('#frForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  if (!window.fc.validar(e.target)) return;
+  if (!dsFormValidar(e.target)) return;
   const body = Object.fromEntries(new FormData(e.target));
   try {
     fr.cur = fr.editing ? await api(`/api/frota/veiculos/${fr.editing}`, { method: 'PUT', body }) : await api('/api/frota/veiculos', { method: 'POST', body });
     if (window.frFotoAposSalvar) fr.cur = await window.frFotoAposSalvar(e.target, fr.cur); // 141: envia a foto escolhida no formulário
     toast('Veículo salvo'); renderFrotaVehicle(); refreshFrotaBadge();
-  } catch (err) { window.fc.erroServidor(e.target, err, $('[data-fr-msg]', e.target)); }
+  } catch (err) { dsFormErroServidor(e.target, err, $('[data-fr-msg]', e.target)); }
 });
 
 // ============================================================== 🔔 Avisos automáticos (Ajustes) — docs/AVISOS.md

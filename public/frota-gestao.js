@@ -5,7 +5,7 @@
 (() => {
   // 134: diálogos do padrão SAL (public/ds.js) no lugar de alert/confirm/prompt do navegador
   const dsSure = (texto) => dsConfirm({ titulo: 'Confirmar', texto, confirmar: 'Confirmar' });
-  const dsAsk = (texto, padrao = '') => { const p = dsPrompt({ titulo: 'Informe', texto, rotulo: 'Resposta', obrigatorio: false }); const v = document.querySelector('dialog[open] [data-v]'); if (v && padrao) v.value = padrao; return p; };
+  const TITULO_DLG = 'Informe'; // título dos diálogos deste módulo (dsPrompt/dsConfirm direto, 148)
   const dsFail = (m) => dsToast(String(m ?? ''), 'danger');
   const dsWarn = (m) => dsToast(String(m ?? ''), 'warn');
   const g = { meta: null, vmeta: null, plans: null, editingPlan: null, disposal: null };
@@ -304,7 +304,7 @@
     if (b?.dataset.fg === 'item-del') { b.closest('[data-fg-item]').remove(); return; }
     if (b?.dataset.fg === 'disp-close') { $('#fgDispDetail').innerHTML = ''; return; }
     if (b?.dataset.fg === 'disp-cancel') {
-      const reason = await dsAsk('Motivo do cancelamento:'); if (!reason) return;
+      const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo do cancelamento:', rotulo: 'Motivo' }); if (!reason) return;
       return dispAct(() => api(`/api/frota/desmobilizacao/${g.disposal.id}/cancelar`, { method: 'POST', body: { reason } }));
     }
     const pe = t.closest('[data-fg-plan-edit]');
@@ -315,7 +315,7 @@
     if (of) {
       const act = of.dataset.fgOffer; const body = {};
       if (act === 'aceitar') { if (!await dsSure(`Aceitar a proposta de ${brl(Number(of.dataset.cents))}? Os outros compradores não podem mais ser aceitos.`)) return; body.confirm_cents = Number(of.dataset.cents); }
-      else body.note = await dsAsk('Observação (opcional):') || '';
+      else body.note = await dsPrompt({ titulo: TITULO_DLG, texto: 'Observação (opcional):', rotulo: 'Observação', obrigatorio: false }) || '';
       return dispAct(() => api(`/api/frota/desmobilizacao/${g.disposal.id}/propostas/${of.dataset.id}/${act}`, { method: 'POST', body }));
     }
     const sl = t.closest('[data-fg-seller]');
@@ -328,22 +328,22 @@
     const el = vehEl(t); if (!el) return;
     const sc = t.closest('[data-fg-sched]');
     if (sc) {
-      const date = await dsAsk('Agendar para (dd/mm/aaaa):', brDate(g.meta.today)); if (!date) return;
+      const date = await dsPrompt({ titulo: TITULO_DLG, texto: 'Agendar para (dd/mm/aaaa):', rotulo: 'Data', valor: brDate(g.meta.today), tipo: 'text', placeholder: 'DD/MM/AAAA' }); if (!date) return;
       const iso = date.split('/').reverse().join('-');
       try { await api(`/api/frota/veiculos/${el.dataset.vid}/preventiva/agendar`, { method: 'POST', body: { item_id: Number(sc.dataset.fgSched), date: iso } }); toast('Agendado (aparece na 📅 Agenda)'); reloadVeh(el); } catch (err) { fail(err); }
       return;
     }
     const dc = t.closest('[data-fg-doc-cancel]');
     if (dc) {
-      const reason = await dsAsk('Motivo do cancelamento do documento:'); if (!reason) return;
+      const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo do cancelamento do documento:', rotulo: 'Motivo' }); if (!reason) return;
       try { await api(`/api/frota/documentos/${dc.dataset.fgDocCancel}/cancelar`, { method: 'POST', body: { reason } }); reloadVeh(el); } catch (err) { fail(err); }
       return;
     }
     const k = t.closest('[data-fg-key]');
     if (k) {
       const act = k.dataset.fgKey; const body = {};
-      if (act === 'retirada') { body.holder_name = await dsAsk('Com quem a chave vai ficar?'); if (!body.holder_name) return; const back = await dsAsk('Devolução prevista (dd/mm/aaaa, opcional):') || ''; if (back) body.expected_back = back.split('/').reverse().join('-'); }
-      if (act === 'extravio' || act === 'inativada') { body.note = await dsAsk(act === 'extravio' ? 'O que aconteceu com a chave?' : 'Por que inativar?'); if (!body.note) return; }
+      if (act === 'retirada') { body.holder_name = await dsPrompt({ titulo: TITULO_DLG, texto: 'Com quem a chave vai ficar?', rotulo: 'Nome', tipo: 'text' }); if (!body.holder_name) return; const back = await dsPrompt({ titulo: TITULO_DLG, texto: 'Devolução prevista (dd/mm/aaaa, opcional):', rotulo: 'Data', tipo: 'text', placeholder: 'DD/MM/AAAA', obrigatorio: false }) || ''; if (back) body.expected_back = back.split('/').reverse().join('-'); }
+      if (act === 'extravio' || act === 'inativada') { body.note = await dsPrompt({ titulo: TITULO_DLG, texto: act === 'extravio' ? 'O que aconteceu com a chave?' : 'Por que inativar?', rotulo: 'Motivo' }); if (!body.note) return; }
       try { await api(`/api/frota/chaves/${k.dataset.id}/${act}`, { method: 'POST', body }); reloadVeh(el); } catch (err) { fail(err); }
       return;
     }
@@ -353,21 +353,23 @@
     if (tk) return loadTimeline(el, Number(el.dataset.vid), tk.dataset.fgTlk);
     const rc = t.closest('[data-fg-reclass]'); // 122
     if (rc) {
-      const reason = await dsAsk('Motivo da reclassificação (este lançamento é a compra do carro):');
+      const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo da reclassificação (este lançamento é a compra do carro):', rotulo: 'Motivo' });
       if (!reason) return;
       try { await api(`/api/frota/veiculos/${rc.dataset.vid}/conta-compra/reclassificar/${rc.dataset.fgReclass}`, { method: 'POST', body: { reason } }); toast('Reclassificado como compra do carro'); loadVehCompra(vehEl(rc), { id: Number(rc.dataset.vid) }); } catch (err) { dsFail(err.message); }
       return;
     }
     const urc = t.closest('[data-fg-unreclass]'); // 124
     if (urc) {
-      const reason = await dsAsk('Motivo para desfazer a reclassificação (o lançamento volta à origem anterior e a contar como operação):');
+      const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo para desfazer a reclassificação (o lançamento volta à origem anterior e a contar como operação):', rotulo: 'Motivo' });
       if (!reason) return;
       try { await api(`/api/frota/veiculos/${urc.dataset.vid}/conta-compra/desfazer-reclassificacao/${urc.dataset.fgUnreclass}`, { method: 'POST', body: { reason } }); toast('Reclassificação desfeita'); loadVehCompra(vehEl(urc), { id: Number(urc.dataset.vid) }); } catch (err) { dsFail(err.message); }
       return;
     }
     const sell = t.closest('[data-fg-sell]');
     if (sell) {
-      const reason = await dsSure('É uma VENDA? (OK = venda; Cancelar = outra baixa: perda total, furto, devolução ou sucata)') ? 'venda' : await dsAsk('Tipo de baixa: perda_total, furto_roubo, devolucao ou sucata', 'perda_total');
+      const reason = await dsEscolher({ titulo: TITULO_DLG, texto: 'Tipo de baixa do veículo:', valor: 'venda', confirmar: 'Iniciar baixa', opcoes: [
+        { valor: 'venda', rotulo: 'Venda' }, { valor: 'perda_total', rotulo: 'Perda total' }, { valor: 'furto_roubo', rotulo: 'Furto ou roubo' },
+        { valor: 'devolucao', rotulo: 'Devolução' }, { valor: 'sucata', rotulo: 'Sucata' }] });
       if (!reason) return;
       try { const d = await api('/api/frota/desmobilizacao', { method: 'POST', body: { vehicle_id: Number(sell.dataset.fgSell), reason } }); toast('Desmobilização iniciada'); frPane('frVenda'); await vendaPane(); openDisposal(d.id); } catch (err) { fail(err); }
     }
