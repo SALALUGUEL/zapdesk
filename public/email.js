@@ -85,7 +85,7 @@
   async function renderBox() {
     const box = P('emailBox');
     const accs = ex.meta.accounts.filter((a) => a.active);
-    if (!accs.length) { box.innerHTML = '<p>Você ainda não ligou a sua caixa de e-mail. Vá em <b>⚙️ Minhas contas</b> e cadastre a sua.</p>'; return; }
+    if (!accs.length) { dsEmpty(box, { icone: '📧', titulo: 'Sua caixa de e-mail ainda não está ligada', texto: 'Cadastre a sua conta (endereço, servidor e senha de aplicativo) para receber, ler e enviar e-mails aqui dentro, com histórico e anexos.', acao: { rotulo: '⚙️ Cadastrar minha conta', onClick: () => go('emailAcc') } }); return; } // 136
     const a = accs.find((x) => x.id === ex.acc) || accs[0];
     ex.acc = a.id;
     const st = STATE[a.sync_state] || STATE.nunca;

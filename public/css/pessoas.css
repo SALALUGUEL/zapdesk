@@ -17,7 +17,8 @@
 }
 :is(#rhDlg, #jurDlg, #cmpDlg, #gedDlg, #govDlg, #alcDlg, #tkDlg, #qualDlg, #intDlg, #migDlg) .pt-card {
   min-width: 0; background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--sal-red);
-  border-radius: var(--r); padding: var(--s3) var(--s4); gap: 2px; text-align: left; box-shadow: var(--shadow);
+  border-radius: var(--r); padding: var(--s3) var(--s4); gap: 4px; text-align: left; box-shadow: var(--shadow);
+  display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start;
   transition: transform .12s ease, box-shadow .12s ease;
 }
 :is(#rhDlg, #jurDlg, #cmpDlg, #gedDlg, #govDlg, #alcDlg, #tkDlg, #qualDlg, #intDlg, #migDlg) .pt-card:hover { background: var(--panel); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(16, 24, 40, .12); }
@@ -97,7 +98,12 @@
 #adminDlg .p-adm-head .ds-h2 { display: flex; gap: 8px; align-items: center; }
 #adminDlg .p-adm-head p { margin: 4px 0 0; color: var(--muted); font-size: 13px; max-width: 760px; }
 #adminDlg .p-adm-pick { display: none; }
-#adminDlg #usersTable { display: block; overflow-x: auto; }
+#adminDlg #usersTable { display: block; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r); }
+#adminDlg :is(#userForm, #quickForm) { border: 1px solid var(--line); border-radius: var(--r); padding: var(--s4); background: color-mix(in srgb, var(--bg) 55%, var(--panel)); }
+#adminDlg :is(#userForm, #quickForm)::before { font-size: 13px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+#adminDlg #userForm::before { content: 'Novo usuário'; }
+#adminDlg #quickForm::before { content: 'Nova resposta rápida'; }
+@media (min-width: 801px) { #adminDlg #userForm { grid-template-columns: repeat(2, minmax(0, 1fr)); } #adminDlg #userForm::before, #adminDlg #userForm > [name=phone], #adminDlg #userForm > button { grid-column: 1 / -1; } }
 body:not(.is-admin) #adminDlg .p-adm-grp:not([data-g="conta"]) { display: none; }
 @media (max-width: 800px) {
   #adminDlg.p-adm[open] { display: flex; flex-direction: column; width: 100vw; height: 100dvh; max-height: 100dvh; }
@@ -112,7 +118,8 @@ body:not(.is-admin) #adminDlg .p-adm-grp:not([data-g="conta"]) { display: none; 
 /* ---------- celular: alvos de toque ≥ 40px e nada estourando a largura ---------- */
 @media (max-width: 800px) {
   :is(#rhDlg, #jurDlg, #cmpDlg, #gedDlg, #govDlg, #alcDlg, #dirDlg, #tkDlg, #qualDlg, #intDlg, #migDlg, #emailDlg, #adminDlg) :is(.btn, select, input:not([type=checkbox]):not([type=radio]):not([type=file]), button.link, .ds-tab) { min-height: 40px; }
-  :is(#rhDlg, #jurDlg, #cmpDlg, #gedDlg, #govDlg, #alcDlg, #dirDlg, #tkDlg, #qualDlg, #intDlg, #migDlg, #emailDlg, #adminDlg) .dlg-head .icon[data-close] { min-width: 42px; min-height: 42px; }
+  :is(#rhDlg, #jurDlg, #cmpDlg, #gedDlg, #govDlg, #alcDlg, #dirDlg, #tkDlg, #qualDlg, #intDlg, #migDlg, #emailDlg, #adminDlg) .dlg-head > .icon { min-width: 42px; min-height: 42px; }
+  #cmpDlg .cmp-hm-cell { min-height: 40px; }
   :is(#rhDlg, #jurDlg, #cmpDlg, #gedDlg, #govDlg, #alcDlg, #tkDlg, #qualDlg, #intDlg, #migDlg) .pt-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
   :is(#rhDlg, #jurDlg, #cmpDlg, #gedDlg, #govDlg, #alcDlg, #tkDlg, #qualDlg, #intDlg, #migDlg) .pt-card { padding: var(--s2) var(--s3); }
   :is(#rhDlg, #jurDlg, #cmpDlg, #gedDlg, #govDlg, #alcDlg, #tkDlg, #qualDlg, #intDlg, #migDlg) .pt-card b { font-size: 20px; }
