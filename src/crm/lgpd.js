@@ -102,6 +102,14 @@ export function subjectReport(companyId, actor, customerId) {
       .map((x) => ({ categoria: x.category, motivo: x.reason, situacao: x.status, proposta_em: x.proposed_at, decidida_em: x.decided_at, encerrada_em: x.lifted_at, motivo_encerramento: x.lift_reason })) : [],
     avaliacoes_nps: hasTbl('crm_nps') ? db.prepare('SELECT score, comment, channel, answered_at FROM crm_nps WHERE company_id = ? AND customer_id = ? ORDER BY id').all(companyId, c.id)
       .map((x) => ({ nota: x.score, comentario: x.comment, canal: x.channel, em: x.answered_at })) : [],
+    // 138: cobranças, faturas e multas ligadas ao titular também são dados dele (art. 18, II). Continuam guardadas pela
+    // obrigação legal/fiscal (art. 16, I) — a anonimização não apaga lançamentos financeiros nem documentos fiscais.
+    cobrancas: hasTbl('fin_entries') ? db.prepare("SELECT description, amount_cents, due_date, status, paid_at FROM fin_entries WHERE company_id = ? AND customer_id = ? ORDER BY id").all(companyId, c.id)
+      .map((x) => ({ descricao: x.description, valor_cents: x.amount_cents, vencimento: x.due_date, situacao: x.status, pago_em: x.paid_at })) : [],
+    faturas: hasTbl('invoices') ? db.prepare('SELECT number, competence, issue_date, due_date, status, total_cents, paid_at FROM invoices WHERE company_id = ? AND customer_id = ? ORDER BY id').all(companyId, c.id)
+      .map((x) => ({ numero: x.number, competencia: x.competence, emitida_em: x.issue_date, vencimento: x.due_date, situacao: x.status, valor_cents: x.total_cents, paga_em: x.paid_at })) : [],
+    multas: hasTbl('fleet_fines') ? db.prepare('SELECT plate, infraction_date, description, amount_cents, status, indicated_at FROM fleet_fines WHERE company_id = ? AND customer_id = ? ORDER BY id').all(companyId, c.id)
+      .map((x) => ({ placa: x.plate, data: x.infraction_date, infracao: x.description, valor_cents: x.amount_cents, situacao: x.status, indicado_em: x.indicated_at })) : [],
     operadores,
     retencao_meses: months,
     registro_lgpd: lgpdLog.map((l) => ({ acao: l.action, por: l.actor_type, em: l.at })),
@@ -123,7 +131,7 @@ const table = (head, rows) => (rows.length
 const hasTbl = (n) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(n);
 const PAY_STATUS = { pendente: 'Aguardando pagamento', pago: 'Pago', falhou: 'Falhou', cancelado: 'Cancelado', reembolsado: 'Reembolsado' };
 const fmtPhone = (p) => { const x = String(p || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''); if (x.length === 11) return x.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3'); if (x.length === 10) return x.replace(/(\d{2})(\d{4})(\d{4})/, '($1) $2-$3'); return p || ''; };
-const ACTIONS = { 'lgpd.relatorio_titular': 'Relatório do titular gerado', 'lgpd.cliente_anonimizado': 'Dados pessoais anonimizados' };
+const ACTIONS = { 'lgpd.relatorio_titular': 'Relatório do titular gerado', 'lgpd.cliente_anonimizado': 'Dados pessoais anonimizados', 'lgpd.dados_acessados': 'Ficha aberta pela equipe' }; // 138: registro de acesso
 
 export function subjectReportHtml(r) {
   const t = r.titular; const co = r.controlador || {};
@@ -198,6 +206,9 @@ export function subjectReportHtml(r) {
   ${r.anotacoes_internas.length ? `<h2>Anotações da equipe</h2>${table(['Data', 'Anotação'], r.anotacoes_internas.map((n) => [dt(n.em), esc(n.texto)]))}` : ''}
   ${r.restricoes_internas?.length ? `<h2>Restrições internas</h2>${table(['Categoria', 'Motivo', 'Situação', 'Proposta', 'Decidida', 'Encerrada'], r.restricoes_internas.map((x) => [esc(x.categoria), esc(x.motivo), esc(x.situacao), dd(x.proposta_em), dd(x.decidida_em), x.encerrada_em ? `${dd(x.encerrada_em)} — ${esc(x.motivo_encerramento)}` : '—']))}` : ''}
   ${r.avaliacoes_nps?.length ? `<h2>Avaliações (NPS)</h2>${table(['Data', 'Nota', 'Comentário'], r.avaliacoes_nps.map((x) => [dt(x.em), String(x.nota), esc(x.comentario || '')]))}` : ''}
+  ${r.cobrancas?.length ? `<h2>Cobranças</h2>${table(['Descrição', 'Valor', 'Vencimento', 'Situação', 'Pago em'], r.cobrancas.map((x) => [esc(x.descricao), brl(x.valor_cents), x.vencimento ? ymd(x.vencimento) : '—', esc(x.situacao), dd(x.pago_em)]))}` : ''}
+  ${r.faturas?.length ? `<h2>Faturas</h2>${table(['Número', 'Competência', 'Vencimento', 'Valor', 'Situação'], r.faturas.map((x) => [esc(x.numero), esc(x.competencia || '—'), x.vencimento ? ymd(x.vencimento) : '—', brl(x.valor_cents), esc(x.situacao)]))}` : ''}
+  ${r.multas?.length ? `<h2>Multas de trânsito</h2>${table(['Placa', 'Data', 'Infração', 'Valor', 'Situação'], r.multas.map((x) => [esc(x.placa), x.data ? ymd(x.data) : '—', esc(x.infracao || ''), brl(x.valor_cents), esc(x.situacao)]))}` : ''}
 
   <h2>Para que usamos os dados</h2>
   <ul>

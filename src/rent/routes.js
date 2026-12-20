@@ -7,6 +7,8 @@ import * as L from './locacoes.js';
 import * as F from './fechamento.js';
 import * as T from './troca.js'; // 102: troca de categoria
 import * as C from './config.js'; // 102: opções, mapa pela Frota/unidade, unidade do pedido
+import { db } from '../db.js';
+import { unitScope, keepReservationsInScope, reservationGuard } from '../core/escopo.js'; // 138: pedidos por unidade (restrito)
 
 export function rentRouter({ auth }) {
   const r = express.Router();
@@ -41,7 +43,14 @@ export function rentRouter({ auth }) {
   r.put('/opcoes/:key', auth, wrap((req) => C.setOption(cid(req), actor(req), req.params.key, b(req).on)));
 
   // 102: troca de categoria (upgrade/downgrade) com decisão humana
-  r.get('/trocas', auth, ver, wrap((req) => ({ list: T.listChanges(cid(req), { status: String(req.query.status || '') }) })));
+  // 138: restrito às suas unidades — pedido de outra unidade some das listas e responde 404 (antes das rotas com :id)
+  const sc = (req) => unitScope(req.user, cid(req));
+  const resvOf = (table) => (c, id) => db.prepare(`SELECT reservation_id FROM ${table} WHERE id = ? AND company_id = ?`).pluck().get(id, c);
+  r.use('/reservas/:id', reservationGuard(auth, 'reserva'));
+  r.use('/trocas/:id', reservationGuard(auth, resvOf('rent_category_changes')));
+  r.use('/prorrogacoes/:id', reservationGuard(auth, resvOf('rent_extensions')));
+  r.use('/fechamentos/:id', reservationGuard(auth, resvOf('rent_closings')));
+  r.get('/trocas', auth, ver, wrap((req) => ({ list: keepReservationsInScope(cid(req), sc(req), T.listChanges(cid(req), { status: String(req.query.status || '') })) })));
   r.get('/reservas/:id/trocas', auth, ver, wrap((req) => ({ list: T.listChanges(cid(req), { reservationId: Number(req.params.id) }) })));
   r.post('/reservas/:id/trocas/simular', auth, wrap((req) => T.requestChange(cid(req), actor(req), req.params.id, b(req), { simulate: true })));
   r.post('/reservas/:id/trocas', auth, wrap((req) => T.requestChange(cid(req), actor(req), req.params.id, b(req))));
@@ -59,14 +68,14 @@ export function rentRouter({ auth }) {
   r.post('/bloqueios', auth, wrap((req) => L.createBlock(cid(req), actor(req), b(req))));
   r.post('/bloqueios/:id/remover', auth, wrap((req) => L.removeBlock(cid(req), actor(req), req.params.id, b(req).reason)));
 
-  r.get('/prorrogacoes', auth, ver, wrap((req) => ({ list: L.listExtensions(cid(req), { status: String(req.query.status || '') }) })));
+  r.get('/prorrogacoes', auth, ver, wrap((req) => ({ list: keepReservationsInScope(cid(req), sc(req), L.listExtensions(cid(req), { status: String(req.query.status || '') })) })));
   r.get('/reservas/:id/prorrogacoes', auth, ver, wrap((req) => ({ list: L.listExtensions(cid(req), { reservationId: Number(req.params.id) }) })));
   r.post('/reservas/:id/prorrogacoes/simular', auth, wrap((req) => L.requestExtension(cid(req), actor(req), req.params.id, b(req), { simulate: true })));
   r.post('/reservas/:id/prorrogacoes', auth, wrap((req) => L.requestExtension(cid(req), actor(req), req.params.id, b(req))));
   r.post('/prorrogacoes/:id/decidir', auth, wrap((req) => L.decideExtension(cid(req), actor(req), req.params.id, b(req))));
   r.post('/prorrogacoes/:id/cancelar', auth, wrap((req) => L.cancelExtension(cid(req), actor(req), req.params.id, b(req).reason)));
 
-  r.get('/fechamentos', auth, ver, wrap((req) => ({ list: F.listClosings(cid(req), { status: String(req.query.status || '') }), a_fechar: F.toClose(cid(req)) })));
+  r.get('/fechamentos', auth, ver, wrap((req) => ({ list: keepReservationsInScope(cid(req), sc(req), F.listClosings(cid(req), { status: String(req.query.status || '') })), a_fechar: keepReservationsInScope(cid(req), sc(req), F.toClose(cid(req)), (x) => x.id) })));
   r.get('/fechamentos/:id', auth, ver, wrap((req) => F.closingDetail(cid(req), req.params.id)));
   r.post('/fechamentos/:id/cancelar', auth, wrap((req) => F.cancelClosing(cid(req), actor(req), req.params.id, b(req).reason)));
   r.post('/reservas/:id/fechamento/simular', auth, ver, wrap((req) => F.previewClosing(cid(req), req.params.id, b(req))));

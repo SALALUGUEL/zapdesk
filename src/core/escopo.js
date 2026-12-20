@@ -225,3 +225,69 @@ export function recordUnitFor(companyId, actor, raw, { creating = false, inherit
   if (!db.prepare('SELECT 1 FROM units WHERE id = ? AND company_id = ? AND active = 1').get(id, Number(companyId))) throw fail('UNIDADE_INVALIDA', 'Unidade não encontrada', 400);
   return id;
 }
+
+// ---------------------------------------------------------------------------
+// 138 (SAL Security, rodada 4): pedidos de reserva e contratos (Locações). A unidade deles é opcional (migração 102:
+// reservation_requests.unit_id e contracts.unit_id); a unidade efetiva é a informada ou, sem ela, a de retirada
+// (mesma regra de RESV_UNIT_SQL / CONTRACT_UNIT_SQL em src/rent/config.js). Para o funcionário restrito:
+//   - pedido/contrato de OUTRA unidade não aparece nas listas e responde 404 nas rotas com :id;
+//   - pedido/contrato SEM unidade continua visível (o comercial atende pedidos ainda sem unidade — nada muda para ele).
+// Escopo null (administrador, não restrito, Lion) = tudo como antes.
+// ---------------------------------------------------------------------------
+
+const hasCol = (t, c) => { try { return db.prepare(`PRAGMA table_info(${t})`).all().some((x) => x.name === c); } catch { return false; } };
+const resvUnitExpr = () => {
+  const a = hasCol('reservation_requests', 'unit_id'); const b = hasCol('reservation_requests', 'pickup_unit_id');
+  return a && b ? 'COALESCE(r.unit_id, r.pickup_unit_id)' : a ? 'r.unit_id' : b ? 'r.pickup_unit_id' : 'NULL';
+};
+const unitVisible = (scope, u) => !scope || u == null || scope.includes(Number(u));
+
+/** Unidade efetiva do pedido (ou null). undefined = pedido não existe nesta empresa. */
+export function reservationUnit(companyId, resvId) {
+  const row = db.prepare(`SELECT ${resvUnitExpr()} AS u FROM reservation_requests r WHERE r.id = ? AND r.company_id = ?`).get(Number(resvId), Number(companyId));
+  return row ? (row.u ?? null) : undefined;
+}
+/** Unidade efetiva do contrato (a do contrato, senão a do pedido). undefined = contrato não existe nesta empresa. */
+export function contractUnit(companyId, contractId) {
+  const ku = hasCol('contracts', 'unit_id') ? 'k.unit_id' : 'NULL';
+  const row = db.prepare(`SELECT COALESCE(${ku}, ${resvUnitExpr()}) AS u FROM contracts k LEFT JOIN reservation_requests r ON r.id = k.reservation_id
+    WHERE k.id = ? AND k.company_id = ?`).get(Number(contractId), Number(companyId));
+  return row ? (row.u ?? null) : undefined;
+}
+/** O pedido está visível no escopo? (inexistente = true: a própria rota responde) */
+export const reservationVisible = (companyId, scope, resvId) => !scope || unitVisible(scope, reservationUnit(companyId, resvId));
+export const contractVisible = (companyId, scope, contractId) => !scope || unitVisible(scope, contractUnit(companyId, contractId));
+
+/** Filtra uma lista pelo pedido de cada item (rid(item) → id do pedido). Escopo null devolve a lista como veio. */
+export function keepReservationsInScope(companyId, scope, list, rid = (x) => x.reservation_id) {
+  if (!scope || !Array.isArray(list)) return list;
+  return list.filter((x) => { const id = rid(x); return id == null || reservationVisible(companyId, scope, id); });
+}
+/** Filtra uma lista de contratos (cid(item) → id do contrato). */
+export function keepContractsInScope(companyId, scope, list, kid = (x) => x.id) {
+  if (!scope || !Array.isArray(list)) return list;
+  return list.filter((x) => contractVisible(companyId, scope, kid(x)));
+}
+
+/**
+ * Middleware: 404 para o restrito quando o pedido/contrato do parâmetro é de outra unidade.
+ * kind: 'reserva' | 'contrato' | function(cid, id) → id do pedido (para trocas, prorrogações, fechamentos).
+ * Roda o `auth` antes (a rota roda de novo, como em scopeGuard).
+ */
+export function reservationGuard(auth, kind = 'reserva', param = 'id') {
+  return (req, res, next) => auth(req, res, () => {
+    const id = Number(req.params[param]);
+    if (!Number.isInteger(id) || id <= 0) return next();
+    const cid = companyOf(req.user);
+    const scope = unitScope(req.user, cid);
+    if (!scope) return next();
+    let ok = true;
+    try {
+      if (kind === 'contrato') ok = contractVisible(cid, scope, id);
+      else if (typeof kind === 'function') { const rid = kind(cid, id); ok = rid == null || reservationVisible(cid, scope, rid); }
+      else ok = reservationVisible(cid, scope, id);
+    } catch { ok = true; }
+    if (!ok) return res.status(404).json({ error: notFound().message, code: 'NAO_ENCONTRADO' });
+    return next();
+  });
+}

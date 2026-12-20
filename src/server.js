@@ -122,6 +122,7 @@ import * as portal from './portal/store.js';
 import * as portalAccess from './portal/acesso.js';
 import { REVIEW_DEFAULTS, validReviewUrl } from './avaliacao.js';
 import * as ativa from './core/empresa-ativa.js'; // 111: empresa ativa (multi-CNPJ) e atendimento só na empresa principal
+import { listRoutes } from './core/rotas.js'; // 138: lista das rotas para a varredura de segurança (só nos testes)
 
 const PORT = Number(process.env.PORT || 3000);
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -134,6 +135,10 @@ app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'same-origin');
+  // 138: CSP de base (não restringe scripts/estilos: a tela usa estilos inline e janelas de impressão com script);
+  // as rotas de arquivo e o chat do site trocam por uma política própria mais estrita. HSTS só em HTTPS.
+  res.setHeader('Content-Security-Policy', "object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'");
+  if (req.secure || req.headers['x-forwarded-proto'] === 'https') res.setHeader('Strict-Transport-Security', 'max-age=15552000');
   next();
 });
 // Guarda o corpo bruto só dos webhooks de pagamento e do WhatsApp oficial (para conferir a assinatura)
@@ -1521,6 +1526,7 @@ function mediaUser(req) {
   if (sig.length !== good.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(good))) return null;
   return db.prepare('SELECT id, name, role FROM users WHERE id = ? AND active = 1').get(Number(uid)) || null;
 }
+const MEDIA_INLINE_OK = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif', 'ogg', 'oga', 'opus', 'mp3', 'm4a', 'aac', 'amr', 'wav', 'mp4', '3gp', 'mov', 'webm', 'pdf', 'txt']); // 138
 app.get('/media/:file', (req, res) => {
   if (!mediaUser(req)) return res.status(401).type('html').send('<meta name="viewport" content="width=device-width"><p style="font:16px sans-serif;padding:20px">Link expirado. Volte ao ZapDesk e toque no arquivo de novo.</p>');
   const file = path.basename(req.params.file);
@@ -1530,6 +1536,12 @@ app.get('/media/:file', (req, res) => {
     // "inline": o celular mostra o arquivo (PDF, foto, planilha) com a opção de compartilhar/salvar
     res.attachment(String(req.query.name));
     res.set('Content-Disposition', res.get('Content-Disposition').replace(/^attachment/, req.query.dl === '1' ? 'attachment' : 'inline'));
+  }
+  // 138: arquivo recebido de fora (WhatsApp/chat do site) pode vir como .html/.svg/.xml — abrir no navegador rodaria
+  // script com a sessão da equipe (XSS). Fora da lista de tipos seguros: sempre download e documento isolado (sandbox).
+  if (!MEDIA_INLINE_OK.has(path.extname(file).slice(1).toLowerCase())) {
+    res.set('Content-Disposition', `attachment; filename="${encodeURIComponent(String(req.query.name || file))}"`);
+    res.set('Content-Security-Policy', "default-src 'none'; sandbox");
   }
   res.sendFile(full);
 });
@@ -1808,5 +1820,6 @@ for (const sig of ['SIGTERM', 'SIGINT']) {
 
 server.listen(PORT, () => {
   console.log(`>> ZapDesk rodando em http://localhost:${PORT}`);
+  if (process.env.ZAPDESK_ROTAS_ARQUIVO) fs.writeFileSync(process.env.ZAPDESK_ROTAS_ARQUIVO, JSON.stringify(listRoutes(app))); // 138 (só nos testes)
   wa.startWhatsApp().catch((err) => console.error('Falha ao iniciar WhatsApp:', err));
 });

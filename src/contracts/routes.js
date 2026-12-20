@@ -7,6 +7,7 @@ import { saveDocument, MAX_BYTES } from '../crm/documents.js';
 import * as k from './store.js';
 import * as rn from './renovacao.js';
 import * as ad from './aditivos.js';
+import { unitScope, keepContractsInScope, reservationGuard } from '../core/escopo.js'; // 138: contratos por unidade (restrito)
 
 const memUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BYTES, files: 1 } });
 
@@ -58,6 +59,10 @@ export function contractsRouter({ auth, sendText, recordOutgoing }) {
     rules: k.contractRules(cid(req)), rule_defs: k.RULES, numbering: k.numberingConfig(cid(req)),
   })));
   r.put('/numbering', auth, wrap((req) => k.saveNumbering(cid(req), actor(req), req.body || {})));
+  // 138: restrito às suas unidades — pedido/contrato de outra unidade = 404 (antes de todas as rotas com :id)
+  r.use('/renewals/:reservationId', reservationGuard(auth, 'reserva', 'reservationId'));
+  r.use('/precheck/:reservationId', reservationGuard(auth, 'reserva', 'reservationId'));
+  r.use('/:id', reservationGuard(auth, 'contrato'));
   r.get('/renewals/:reservationId', auth, ver, wrap((req) => ({ list: k.renewalCandidates(cid(req), req.params.reservationId) })));
   r.put('/rules', auth, wrap((req) => k.saveContractRules(cid(req), actor(req), req.body || {})));
   r.put('/company', auth, wrap((req) => k.saveContractCompany(cid(req), actor(req), req.body || {})));
@@ -78,7 +83,7 @@ export function contractsRouter({ auth, sendText, recordOutgoing }) {
   // Multiempresa: empresas do grupo que podem emitir o contrato (sem escolha = dados de Ajustes do contrato, como sempre)
   r.get('/emissores', auth, ver, wrap((req) => k.contractEntities(cid(req))));
   r.get('/', auth, ver, wrap((req) => ({
-    list: k.listContracts(cid(req), { reservation_id: req.query.reservation_id ? Number(req.query.reservation_id) : null, status: String(req.query.status || ''), q: String(req.query.q || '') }),
+    list: keepContractsInScope(cid(req), unitScope(req.user, cid(req)), k.listContracts(cid(req), { reservation_id: req.query.reservation_id ? Number(req.query.reservation_id) : null, status: String(req.query.status || ''), q: String(req.query.q || '') })),
   })));
   // renews_contract_id omitido: usa o contrato indicado no pedido de renovação; null/0: contrato novo
   r.post('/', auth, wrap((req) => k.issueContract(cid(req), actor(req), req.body?.reservation_id, {
@@ -87,7 +92,7 @@ export function contractsRouter({ auth, sendText, recordOutgoing }) {
     renews_contract_id: req.body && Object.hasOwn(req.body, 'renews_contract_id') ? (Number(req.body.renews_contract_id) || null) : undefined,
   })));
   // M05: contratos a vencer (?dias=7|15|30|60) e renovação (novo pedido de reserva, com aprovação humana normal)
-  r.get('/vencendo', auth, ver, wrap((req) => ({ dias: Math.max(1, Math.min(365, Number(req.query.dias) || 15)), vencidos_dias: rn.VENCIDOS_DIAS, filtros: rn.FILTROS_DIAS, list: rn.expiringContracts(cid(req), { dias: req.query.dias }) })));
+  r.get('/vencendo', auth, ver, wrap((req) => ({ dias: Math.max(1, Math.min(365, Number(req.query.dias) || 15)), vencidos_dias: rn.VENCIDOS_DIAS, filtros: rn.FILTROS_DIAS, list: keepContractsInScope(cid(req), unitScope(req.user, cid(req)), rn.expiringContracts(cid(req), { dias: req.query.dias })) })));
   r.get('/aditivos/meta', auth, ver, wrap(() => ({ types: ad.AMENDMENT_TYPES, status: ad.AMENDMENT_STATUS })));
   r.get('/:id', auth, ver, wrap((req) => k.contractDetail(cid(req), req.params.id)));
   r.get('/:id/series', auth, ver, wrap((req) => ({ list: k.contractSeries(cid(req), req.params.id) })));

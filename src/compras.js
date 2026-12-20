@@ -1395,7 +1395,7 @@ export function ratePurchase(cid, actor, id, b = {}) {
 export function rateWorkOrder(cid, actor, id, b = {}) {
   const u = osRater(actor);
   const w = db.prepare('SELECT * FROM fleet_work_orders WHERE id = ? AND company_id = ?').get(Number(id), cid);
-  if (!w) throw fail('OS_INVALIDA', 'Ordem de serviço não encontrada', 404);
+  if (!w || !vehicleInScope(cid, sc(actor, cid), w.vehicle_id)) throw fail('OS_INVALIDA', 'Ordem de serviço não encontrada', 404); // 138: OS de carro fora das unidades do restrito
   if (w.status !== 'concluida') throw fail('SITUACAO_INVALIDA', 'Avalie a oficina depois de concluir a OS', 409);
   db.transaction(() => {
     const r = insertRating(cid, u, { type: 'os', id: w.id, supplier_id: w.supplier_id, supplier_name: w.supplier_name, supplier_doc: w.supplier_doc }, b);
@@ -1406,8 +1406,8 @@ export function rateWorkOrder(cid, actor, id, b = {}) {
 /** Avaliação da OS (para a ficha da OS na Manutenção). */
 export function workOrderRating(cid, actor, id) {
   ratingViewer(actor);
-  const w = db.prepare('SELECT id, number, status, supplier_id, supplier_name FROM fleet_work_orders WHERE id = ? AND company_id = ?').get(Number(id), cid);
-  if (!w) throw fail('OS_INVALIDA', 'Ordem de serviço não encontrada', 404);
+  const w = db.prepare('SELECT id, number, status, supplier_id, supplier_name, vehicle_id FROM fleet_work_orders WHERE id = ? AND company_id = ?').get(Number(id), cid);
+  if (!w || !vehicleInScope(cid, sc(actor, cid), w.vehicle_id)) throw fail('OS_INVALIDA', 'Ordem de serviço não encontrada', 404); // 138: escopo por unidade
   return {
     work_order_id: w.id, code: osCode(w.number), status: w.status, supplier_name: w.supplier_name, rating: activeRating(cid, 'os', w.id), history: ratingsOf(cid, 'os', w.id),
     can_rate: w.status === 'concluida' && !!(w.supplier_id || w.supplier_name) && (can(actor, 'manutencao.editar') || can(actor, 'compras.gerenciar')),

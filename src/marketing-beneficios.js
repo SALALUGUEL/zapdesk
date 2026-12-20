@@ -33,6 +33,7 @@
 // Documentação: docs/MARKETING.md (seções "Benefício na fatura" e "Benefício na cobrança avulsa") e docs/FATURAMENTO.md.
 // ---------------------------------------------------------------------------
 import express from 'express';
+import { reservationGuard } from './core/escopo.js'; // 138
 import { db } from './db.js';
 import { migration, hasColumn } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
@@ -375,6 +376,6 @@ export function marketingBeneficiosRouter({ auth }) {
   r.get('/beneficios/cobranca/:id', auth, wrap((req) => entryBenefits(cid(req), actor(req), req.params.id)));
   r.post('/beneficios/cobranca/:id', auth, express.json(), wrap((req) => applyEntryBenefit(cid(req), actor(req), req.params.id, req.body || {})));
   r.post('/beneficios/cobranca/:id/desfazer', auth, express.json(), wrap((req) => undoEntryBenefit(cid(req), actor(req), req.params.id, req.body || {})));
-  r.get('/pedidos/:id/marketing', auth, wrap((req) => reservationMarketing(cid(req), actor(req), req.params.id)));
+  r.get('/pedidos/:id/marketing', reservationGuard(auth, 'reserva'), auth, wrap((req) => reservationMarketing(cid(req), actor(req), req.params.id))); // 138: pedido de outra unidade = 404 para o restrito
   return r;
 }

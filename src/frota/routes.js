@@ -18,6 +18,7 @@ import { staffCreateRequest } from '../portal/store.js';
 import { db } from '../db.js';
 import { limiteDoPlano, mensagemLimiteLote, auditLimiteLote } from '../licenciamento-regras.js'; // 127: limite do plano dentro da mesma planilha
 import { unitScope, scopeGuard, denyRestricted, keepInScope, visibleVehicleIds, vehicleIdByPlate, vehicleInScope, outOfScope } from '../core/escopo.js';
+import { reservationGuard } from '../core/escopo.js'; // 138: saídas do pedido/contrato de outra unidade = 404 para o restrito
 
 // ---------------------------------------------------------------------------
 // API da frota (/api/frota). Documentação: docs/FROTA.md
@@ -87,8 +88,8 @@ export function frotaRouter({ auth, inspectionSender = null }) {
   }));
   // da reserva / do contrato: quem vê o pedido ou o contrato vê a retirada e a devolução (carros fora das unidades do restrito ficam de fora)
   const verLoc = (req, res, next) => (['frota.ver', 'reservas.ver', 'contratos.ver'].some((p) => can(actor(req), p)) ? next() : res.status(403).json({ error: 'Sem permissão', code: 'SEM_PERMISSAO' }));
-  r.get('/checkout/reserva/:id', auth, verLoc, wrap((req) => { const x = ck.reservationCheckouts(cid(req), req.params.id); return { ...x, uses: keepInScope(cid(req), scope(req), x.uses) }; }));
-  r.get('/checkout/contrato/:id', auth, verLoc, wrap((req) => { const x = ck.contractCheckouts(cid(req), req.params.id); return { ...x, uses: keepInScope(cid(req), scope(req), x.uses) }; }));
+  r.get('/checkout/reserva/:id', reservationGuard(auth, 'reserva'), auth, verLoc, wrap((req) => { const x = ck.reservationCheckouts(cid(req), req.params.id); return { ...x, uses: keepInScope(cid(req), scope(req), x.uses) }; }));
+  r.get('/checkout/contrato/:id', reservationGuard(auth, 'contrato'), auth, verLoc, wrap((req) => { const x = ck.contractCheckouts(cid(req), req.params.id); return { ...x, uses: keepInScope(cid(req), scope(req), x.uses) }; }));
   r.post('/usos/:id/devolucao', auth, editar, wrap((req) => f.endUse(cid(req), actor(req), req.params.id, req.body || {})));
   r.use(gestaoRouter({ auth })); // 087: permissões e escopo de unidade conferidos no próprio módulo
   r.use(vendaRouter({ auth })); // 087

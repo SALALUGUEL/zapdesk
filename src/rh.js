@@ -51,6 +51,7 @@ import { readXlsx } from './core/xlsx.js';
 import './empresas.js';                       // legal_entities e units (042)
 import { onAssign } from './tarefas.js';      // tarefas (039)
 import { scopeOf, unitInScope, unitClause, recordUnitFor, selectableUnits, outOfScope } from './core/escopo.js'; // 072
+import { registrarAcesso } from './core/acesso-dados.js'; // 138: registro de acesso aos dados sensíveis (LGPD art. 37)
 
 migration('050_rh', (d) => {
   d.exec(`
@@ -1800,7 +1801,7 @@ export function rhRouter({ auth }) {
   r.get('/resumo', auth, wrap((req) => summary(cid(req), actor(req))));
   r.get('/colaboradores', auth, wrap((req) => ({ list: listEmployees(cid(req), actor(req), qs(req)) })));
   r.post('/colaboradores', auth, wrap((req) => createEmployee(cid(req), actor(req), b(req))));
-  r.get('/colaboradores/:id', auth, wrap((req) => employeeDetail(cid(req), actor(req), req.params.id)));
+  r.get('/colaboradores/:id', auth, wrap((req) => { const d = employeeDetail(cid(req), actor(req), req.params.id); if (can(actor(req), 'rh.gerenciar')) registrarAcesso(cid(req), req.user, 'hr_employee', d.id, 'dados sensíveis do colaborador'); return d; }));
   r.put('/colaboradores/:id', auth, wrap((req) => updateEmployee(cid(req), actor(req), req.params.id, b(req))));
   r.post('/colaboradores/:id/desligar', auth, wrap((req) => terminate(cid(req), actor(req), req.params.id, b(req))));
   r.post('/colaboradores/:id/reativar', auth, wrap((req) => reactivate(cid(req), actor(req), req.params.id, b(req))));
