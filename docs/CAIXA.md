@@ -80,3 +80,5 @@ Tabelas: `fin_accounts`, `fin_movements`, `fin_categories`, `fin_statement_impor
 ## Rodada 2 (103)
 
 Cenários do fluxo (13 semanas/12 meses), regras de conciliação (sempre sugestão), rateio de movimentação entre centros de custo, adiantamentos/reembolsos da equipe e cartões corporativos: **docs/FIN-GESTAO.md**. No Caixa: `MOVEMENT_KINDS` ganhou `adiantamento`, `reembolso` e `devolucao_adiantamento`; `payEntry` chama `afterPayHooks` (rateio automático da fatura do cartão).
+
+> Telas no padrão visual SAL (cabeçalho, indicadores, tabelas, estados vazio/erro e diálogos do padrão): ver docs/FINANCEIRO.md, seção "Telas no padrão visual SAL (frente 133)".

@@ -129,3 +129,5 @@ fatura_reaberta|pagamento_parcial`; alçadas: `alcadas.*`.
 
 Extrato e fatura do cartão buscados automaticamente no banco (Open Finance/API), emissão de cartões virtuais,
 integração com plataformas de despesas (ex.: app de cartão pré-pago) e leitura automática (OCR) dos comprovantes.
+
+> Telas no padrão visual SAL (cabeçalho, indicadores, tabelas, estados vazio/erro e diálogos do padrão): ver docs/FINANCEIRO.md, seção "Telas no padrão visual SAL (frente 133)".

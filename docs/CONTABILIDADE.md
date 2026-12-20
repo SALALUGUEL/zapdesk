@@ -343,3 +343,5 @@ Lote mensal (`/api/contabil/lotes`): `GET /meta`, `PUT /escritorio`, `GET /confe
 - **Folha para provisões:** informada na geração; não vem do RH.
 - **Apuração de impostos** (IRPJ/CSLL, PIS/COFINS etc.) não é lançada automaticamente: lançamento manual (o Fiscal só estima).
 - **Consolidado do grupo** é uma soma simples, sem eliminar operações entre as empresas.
+
+> Telas no padrão visual SAL (cabeçalho, indicadores, tabelas, estados vazio/erro e diálogos do padrão): ver docs/FINANCEIRO.md, seção "Telas no padrão visual SAL (frente 133)".

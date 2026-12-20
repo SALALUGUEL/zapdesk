@@ -66,7 +66,15 @@
     let d;
     try { d = await api(`/api/financas/despesas?todas=${todas}`); } catch (err) { dsError(el, err); return; }
     if (id === 'dpTodas') { const n = d.list.filter((r) => r.pode?.pagar || r.pode?.devolucao).length; const b = $('#dpPagCount'); b.textContent = n; b.classList.toggle('hidden', !n); }
-    el.innerHTML = `
+    // indicadores (só contagem da lista que veio do servidor; nenhuma regra nova)
+    const soma = (st) => d.list.filter((r) => st.includes(r.status));
+    const kpi = (rot, lst, alerta, sub) => `<div class="ds-kpi${alerta && lst.length ? ' fin-kpi-alert' : ''}"><span class="ds-kpi-label">${rot}</span><strong class="ds-kpi-value ds-num">${lst.length}</strong><span class="ds-kpi-delta">${sub(lst)}</span></div>`;
+    const tot = (lst) => brl(lst.reduce((t, r) => t + (r.amount_cents || 0), 0));
+    const kpis = `<div class="ds-kpis">${kpi('Em rascunho', soma(['rascunho']), false, (l) => (l.length ? 'falta enviar' : 'nada pendente'))}
+      ${kpi('Aguardando aprovação', soma(['solicitado', 'prestacao']), false, tot)}
+      ${kpi('A pagar pela empresa', soma(['aprovado', 'complementar']), id === 'dpTodas', tot)}
+      ${kpi('A devolver', soma(['devolver']), true, (l) => brl(l.reduce((t, r) => t + (r.saldo_cents || 0), 0)))}</div>`;
+    el.innerHTML = `${kpis}
       ${id === 'dpMinhas' ? `<p class="muted small-note"><b>Reembolso</b>: inclua cada gasto com a foto/PDF do comprovante e envie. <b>Adiantamento</b>: peça o valor antes de gastar; depois do pagamento, preste contas com os comprovantes — o saldo é devolvido ou complementado. Uma pessoa aprova (nunca você mesmo) e o financeiro paga.</p>
         <div class="row" style="gap:6px;margin-bottom:8px"><button type="button" class="btn primary" data-new="reembolso">➕ Pedir reembolso</button><button type="button" class="btn" data-new="adiantamento">➕ Pedir adiantamento</button></div>` : ''}
       <div id="${id}Form"></div>

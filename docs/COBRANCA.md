@@ -70,3 +70,5 @@ Opção da empresa (`company_settings.cobranca_acordo_fatura`), configurável em
 - **cancelar**: na **aprovação** do acordo a fatura é cancelada (`faturamento.cancelInvoiceByAgreement`: motivo "Cobrança renegociada no acordo AC-…", quem e quando, auditoria `faturamento.fatura_cancelada` com `origem: 'acordo'`; nunca apagada; o número não volta para a fila). Fatura com recibo ativo: aprovação recusada (409 `FATURA_COM_RECIBO`) — cancele os recibos antes ou use "avisar". Cancelar o acordo depois reabre a cobrança, mas a fatura continua cancelada (anotado no histórico dela).
 - Vale para cobranças ligadas a fatura por `invoices.fin_entry_id` (a cobrança criada pela própria fatura, `source = 'faturamento'`, continua bloqueada como antes).
 - Testes: `test/frente125-opcoes.test.js`.
+
+> Telas no padrão visual SAL (cabeçalho, indicadores, tabelas, estados vazio/erro e diálogos do padrão): ver docs/FINANCEIRO.md, seção "Telas no padrão visual SAL (frente 133)".

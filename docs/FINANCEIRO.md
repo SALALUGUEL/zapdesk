@@ -72,3 +72,22 @@ Código: `src/fin-reajuste.js` (migração `125_fin_reajuste`), tela em 💰 Fin
 - Recusar (`/recusar`, financeiro.reajustar) e cancelar a proposta (`/cancelar`, quem propôs ou quem aprova), sempre com motivo.
 - **Periodicidade mínima de 12 meses** (desde o início do recorrente e desde o último reajuste aplicado): Lei 10.192/2001, art. 2º, § 1º (https://www.planalto.gov.br/ccivil_03/leis/leis_2001/l10192.htm).
 - Testes: `test/frente125-opcoes.test.js`.
+
+## Telas no padrão visual SAL (frente 133)
+Financeiro, Faturamento, Despesas, Contabilidade e Fiscal seguem `docs/UX-PADRAO.md`. Só visual e fluxo de tela:
+nenhuma regra financeira, contábil ou fiscal mudou.
+- **Seções do Financeiro**: as 15 abas ficam em 3 seções — 📒 *Lançamentos e caixa* (Lançamentos, Importar planilha,
+  Contas e caixa, Conciliação, Categorias, Regras de conciliação), 🤝 *Cobrança* (Acordos, Régua, Aging, Recorrentes,
+  Reajustes) e 📈 *Planejamento e controle* (Fluxo de caixa, Cenários, Rateio, Cartões corporativos).
+- **Cabeçalho de cada tela** com título, uma frase do que a tela faz e a ação principal (➕ Novo lançamento, ➕ Nova
+  fatura, ➕ Recibo avulso). Indicadores no topo (`.ds-kpis`; vermelho quando há atraso/saldo negativo), filtros em
+  `.ds-toolbar`, tabelas `.ds-table` com valores à direita e situação em badge, formulários `.ds-form`.
+- **Estados**: lista vazia mostra o estado vazio padrão (com a ação, quando cabe); falha de carregamento mostra o erro
+  com "Tentar de novo".
+- **Confirmações e motivos** em diálogos do padrão (`dsConfirm`/`dsPrompt`); avisos em `dsToast`. Onde antes havia
+  vários `prompt()` seguidos, há um formulário único: **baixa parcial** (valor, data, vencimento do saldo e a conta
+  escolhida numa lista — antes digitava-se o número da conta), proposta de **reajuste**, **estorno contábil**, registro
+  do **envio do lote** ao contador, **obrigação cumprida**, **pagamento ao prestador** (retenções) e **fechamento da
+  fatura do cartão**.
+- Código: `window.finUx`, `finFormDlg`, `finRowEmpty`, `finRowError` em `public/caixa.js`; estilos em
+  `public/css/financeiro.css`. Testes: `test/fin-ux-133.test.js`.

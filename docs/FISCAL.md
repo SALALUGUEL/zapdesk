@@ -138,3 +138,5 @@ Tabelas novas (só adicionam): `fiscal_obligation_done`, `fiscal_alerts_sent`, c
 ## Sugestão de dia útil em feriado (opção, 108)
 
 Com `horas_uteis_fiscal_sugestao` ligada, o calendário de obrigações mostra uma **sugestão** quando o vencimento cai em feriado do calendário de horas úteis (nacional fixo ou cadastrado pela empresa): dia útil anterior (regra *antecipa* ou *último dia útil*) ou seguinte (*posterga*); nas demais regras só avisa. O vencimento calculado não muda — confira com o contador. Ver `docs/HORAS-UTEIS.md`.
+
+> Telas no padrão visual SAL (cabeçalho, indicadores, tabelas, estados vazio/erro e diálogos do padrão): ver docs/FINANCEIRO.md, seção "Telas no padrão visual SAL (frente 133)".
