@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <title>Guia visual da SAL — componentes</title>
+  <link rel="icon" href="/icons/icon-192.png" />
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/css/ds.css" />
+  <script>try{var t=new URLSearchParams(location.search).get('tema')||localStorage.getItem('theme')||'auto';if(t==='escuro'||t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.theme='dark';}catch(e){}</script>
+  <style>
+    /* layout só do guia (os componentes vêm de style.css + css/ds.css) */
+    body.guia { height: auto; overflow: auto; background: var(--bg); color: var(--text); }
+    .guia-top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; padding: 10px 20px; color: #fff;
+      background: linear-gradient(90deg, var(--sal-red-dark), #b02e27); border-bottom: 3px solid var(--sal-yellow); }
+    [data-theme="dark"] .guia-top { background: linear-gradient(90deg, #3a1210, #4a1714); }
+    .guia-top img { height: 34px; width: auto; }
+    .guia-top strong { font-size: 17px; flex: 1; min-width: 0; }
+    .guia-top .tb-pill { color: #fff; }
+    .guia-wrap { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; max-width: 1240px; margin: 0 auto; padding: 24px 20px 64px; }
+    .guia-nav { position: sticky; top: 76px; align-self: start; display: grid; gap: 2px; font-size: 14px; }
+    .guia-nav a { color: var(--text); text-decoration: none; padding: 6px 10px; border-radius: 8px; }
+    .guia-nav a:hover { background: var(--surface-2); }
+    .guia-main { display: grid; gap: 28px; min-width: 0; }
+    .guia-sec { scroll-margin-top: 80px; min-width: 0; }
+    .guia-sec > h2 { font-size: 20px; margin: 0 0 4px; }
+    .guia-sec > p.ds-sub { margin-bottom: 12px; }
+    .guia-demo { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .guia-code { font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 12px 0 0; overflow-x: auto; white-space: pre; color: var(--text); }
+    .guia-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    .guia-sw { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--panel); font-size: 12px; }
+    .guia-sw i { display: block; height: 52px; }
+    .guia-sw span { display: block; padding: 6px 8px; }
+    .guia-sw code { color: var(--muted); }
+    @media (max-width: 800px) { .guia-wrap { grid-template-columns: minmax(0, 1fr); padding: 16px 12px 48px; } .guia-nav { display: none; } }
+  </style>
+</head>
+<body class="guia">
+  <header class="guia-top">
+    <img src="/wallpapers/sal-marca.png" alt="SAL Aluguel de Carros" width="945" height="534">
+    <strong>Guia visual da SAL — componentes</strong>
+    <button type="button" class="tb-pill" id="guiaTema" aria-pressed="false">🌙 Escuro</button>
+  </header>
+  <div class="guia-wrap">
+    <nav class="guia-nav" aria-label="Seções do guia">
+      <a href="#cores">Cores e tokens</a><a href="#tipo">Tipografia</a><a href="#botoes">Botões</a><a href="#campos">Campos</a>
+      <a href="#form">Formulário</a><a href="#abas">Abas</a><a href="#badges">Situação (badges)</a><a href="#alertas">Alertas</a>
+      <a href="#cartoes">Cartões e KPIs</a><a href="#tabela">Tabelas</a><a href="#estados">Vazio, erro, carregando</a>
+      <a href="#dialogos">Diálogos</a><a href="#toasts">Avisos (toasts)</a><a href="#pagina">Página de módulo</a><a href="#regras">Regras</a>
+    </nav>
+    <main class="guia-main">
+      <section class="guia-sec" id="cores">
+        <h2>Cores e tokens</h2>
+        <p class="ds-sub">Nada de cor fixa nas telas: use as variáveis. Todas mudam sozinhas no modo escuro.</p>
+        <div class="guia-swatches" id="guiaSw"></div>
+      </section>
+
+      <section class="guia-sec" id="tipo">
+        <h2>Tipografia</h2>
+        <div class="ds-card" style="display:grid;gap:8px">
+          <h1 class="ds-h1">Título de página (.ds-h1, 22px)</h1>
+          <h2 class="ds-h2">Título de seção (.ds-h2, 18px)</h2>
+          <h3 class="ds-h3">Título de bloco (.ds-h3, 15px)</h3>
+          <p class="ds-section-title">Rótulo de seção (.ds-section-title)</p>
+          <p style="margin:0">Texto corrido em 14–16px, altura de linha 1,4. <span class="ds-muted">Texto secundário (.muted / .ds-muted).</span></p>
+          <p style="margin:0">Números alinhados: <span class="ds-num">R$ 1.234,56 · R$ 98,10</span> (.ds-num) · Atalho <kbd class="ds-kbd">Ctrl</kbd> + <kbd class="ds-kbd">K</kbd></p>
+        </div>
+      </section>
+
+      <section class="guia-sec" id="botoes">
+        <h2>Botões</h2>
+        <p class="ds-sub">Um só botão primário por área. Perigo para excluir/cancelar. Fantasma para ações discretas.</p>
+        <div class="ds-card" style="display:grid;gap:12px">
+          <div class="guia-demo">
+            <button class="btn primary">Primário</button><button class="btn">Secundário</button><button class="btn secondary">Secundário cheio</button>
+            <button class="btn danger">Perigo</button><button class="btn danger solid">Perigo cheio</button><button class="btn ghost">Fantasma</button>
+            <button class="btn yellow">Destaque amarelo</button><button class="btn ai">✨ IA</button><button class="btn" disabled>Desativado</button>
+          </div>
+          <div class="guia-demo">
+            <button class="btn primary small">Pequeno</button><button class="btn small">Pequeno</button><button class="btn primary lg">Grande</button>
+            <button class="btn icon-only" aria-label="Editar">✏️</button><button class="icon" aria-label="Fechar">✕</button>
+            <button class="btn primary" id="guiaBusy">Salvar (mostra o giro)</button><button class="link" type="button">link em texto</button>
+          </div>
+          <pre class="guia-code">&lt;button class="btn primary"&gt;Salvar&lt;/button&gt;   .btn · .primary · .danger · .danger.solid · .ghost · .secondary · .yellow · .small · .lg · .icon-only · .block
+await dsBusy(botao, fetch(...))   // giro no botão e sem clique duplo</pre>
+        </div>
+      </section>
+
+      <section class="guia-sec" id="campos">
+        <h2>Campos</h2>
+        <p class="ds-sub">Foco visível (anel vermelho no claro, amarelo no escuro). No celular os campos têm 16px e 42px de altura.</p>
+        <div class="ds-card ds-form">
+          <label class="ds-field"><span class="ds-req">Nome do cliente</span><input placeholder="Ex.: Maria da Silva"><span class="ds-hint">Como está no documento.</span></label>
+          <label class="ds-field"><span>Categoria</span><select><option>Popular</option><option>Sedan médio</option><option>Camionete 4×4</option></select></label>
+          <label class="ds-field invalid"><span class="ds-req">CPF</span><input value="123" aria-invalid="true"><span class="ds-field-error">CPF incompleto: digite os 11 números.</span></label>
+          <label class="ds-field"><span>Retirada</span><input type="date"></label>
+          <label class="ds-field"><span>Somente leitura</span><input value="CTR-2026-0001" readonly></label>
+          <label class="ds-field"><span>Desativado</span><input value="—" disabled></label>
+          <label class="ds-field ds-full"><span>Observações</span><textarea rows="3" placeholder="Opcional"></textarea></label>
+          <div class="ds-full guia-demo"><label class="row"><input type="checkbox" checked> Caixa de marcar</label><label class="row"><input type="radio" name="g" checked> Opção A</label><label class="row"><input type="radio" name="g"> Opção B</label><input type="file"></div>
+        </div>
+      </section>
+
+      <section class="guia-sec" id="form">
+        <h2>Formulário completo</h2>
+        <form class="ds-card ds-form" onsubmit="event.preventDefault();dsToast('Formulário de exemplo enviado.')">
+          <label class="ds-field"><span class="ds-req">Placa</span><input placeholder="ABC1D23"></label>
+          <label class="ds-field"><span>Unidade</span><select><option>Cuiabá — Matriz</option><option>Várzea Grande</option></select></label>
+          <div class="ds-form-actions"><button type="button" class="btn ghost">Cancelar</button><button class="btn primary">Salvar veículo</button></div>
+        </form>
+        <pre class="guia-code">&lt;form class="ds-form"&gt; &lt;label class="ds-field"&gt;&lt;span class="ds-req"&gt;Placa&lt;/span&gt;&lt;input&gt;&lt;span class="ds-hint"&gt;…&lt;/span&gt;&lt;/label&gt; … &lt;div class="ds-form-actions"&gt;…&lt;/div&gt;&lt;/form&gt;</pre>
+      </section>
+
+      <section class="guia-sec" id="abas">
+        <h2>Abas</h2>
+        <p class="ds-sub">Telas novas: <code>.ds-tabs</code>. As abas antigas (<code>nav.tabs</code>) já recebem o mesmo visual.</p>
+        <div class="ds-card" style="display:grid;gap:16px">
+          <div class="ds-tabs" role="tablist" id="guiaTabs"><button class="ds-tab active" role="tab" aria-selected="true">📋 Contratos</button><button class="ds-tab" role="tab" aria-selected="false">🚗 Veículos</button><button class="ds-tab" role="tab" aria-selected="false">💰 Financeiro</button><button class="ds-tab" role="tab" aria-selected="false">📊 Relatórios</button></div>
+          <nav class="tabs"><button class="active">Antiga (.tabs) ativa</button><button>Outra aba</button><button>Mais uma</button></nav>
+        </div>
+      </section>
+
+      <section class="guia-sec" id="badges">
+        <h2>Situação (badges)</h2>
+        <div class="ds-card guia-demo">
+          <span class="ds-badge ok">Pago</span><span class="ds-badge warn">A vencer</span><span class="ds-badge danger">Vencido</span><span class="ds-badge info">Em análise</span>
+          <span class="ds-badge">Rascunho</span><span class="ds-badge brand">Novo</span><span class="ds-badge ok dot">Disponível</span><span class="ds-badge danger dot">Em manutenção</span>
+        </div>
+        <pre class="guia-code">dsBadge('Pago', 'ok')  →  &lt;span class="ds-badge ok"&gt;Pago&lt;/span&gt;   (ok · warn · danger · info · muted · brand · + dot)</pre>
+      </section>
+
+      <section class="guia-sec" id="alertas">
+        <h2>Alertas na página</h2>
+        <div style="display:grid;gap:10px">
+          <div class="ds-alert"><div><strong>Informação</strong>A tabela de preços vale a partir de 01/01.</div></div>
+          <div class="ds-alert ok"><div><strong>Tudo certo</strong>Fechamento do mês conferido.</div></div>
+          <div class="ds-alert warn"><div><strong>Atenção</strong>3 CNHs vencem nos próximos 30 dias.</div></div>
+          <div class="ds-alert danger" role="alert"><div><strong>Erro</strong>Não foi possível emitir a fatura: CNPJ do tomador inválido.</div></div>
+        </div>
+      </section>
+
+      <section class="guia-sec" id="cartoes">
+        <h2>Cartões e indicadores</h2>
+        <div class="ds-kpis" style="margin-bottom:14px">
+          <div class="ds-kpi"><span class="ds-kpi-label">Receita do mês</span><strong class="ds-kpi-value ds-num">R$ 184.320</strong><span class="ds-kpi-delta up">▲ 8,2% × mês anterior</span></div>
+          <div class="ds-kpi ok"><span class="ds-kpi-label">Frota disponível</span><strong class="ds-kpi-value ds-num">72%</strong><span class="ds-kpi-delta up">▲ 3 p.p.</span></div>
+          <div class="ds-kpi warn"><span class="ds-kpi-label">A receber vencido</span><strong class="ds-kpi-value ds-num">R$ 12.904</strong><span class="ds-kpi-delta down">▼ 14 títulos</span></div>
+          <div class="ds-kpi info"><span class="ds-kpi-label">Reservas hoje</span><strong class="ds-kpi-value ds-num">18</strong><span class="ds-kpi-delta">6 retiradas · 12 devoluções</span></div>
+        </div>
+        <div class="ds-grid">
+          <div class="ds-card"><div class="ds-card-head"><h3 class="ds-h3">Cartão simples</h3><span class="ds-badge ok">Ativo</span></div><p class="ds-muted" style="margin:0">Conteúdo do cartão com borda, raio de 14px e sombra leve.</p></div>
+          <div class="ds-card clickable" tabindex="0"><h3 class="ds-h3">Cartão clicável</h3><p class="ds-muted" style="margin:6px 0 0">Realça a borda ao passar o mouse.</p></div>
+          <div class="ds-card"><h3 class="ds-h3">Dados</h3><p style="margin:6px 0 0" class="ds-num">Contrato CTR-0412 · R$ 2.350,00</p></div>
+        </div>
+        <p class="ds-sub">Dados de exemplo, só para mostrar o visual.</p>
+      </section>
+
+      <section class="guia-sec" id="tabela">
+        <h2>Tabelas</h2>
+        <p class="ds-sub">Telas novas: <code>.ds-table-wrap &gt; table.ds-table</code> (cabeçalho fixo, rola dentro do quadro no celular). As antigas (<code>table.table</code>) já ganham o cabeçalho e a linha realçada.</p>
+        <div class="ds-table-wrap" style="max-height:260px">
+          <table class="ds-table">
+            <thead><tr><th>Contrato</th><th>Cliente</th><th>Veículo</th><th>Situação</th><th class="ds-num">Valor</th><th class="ds-actions">Ações</th></tr></thead>
+            <tbody id="guiaTb"></tbody>
+          </table>
+        </div>
+        <table class="table" style="margin-top:14px"><thead><tr><th>Tabela antiga (.table)</th><th class="num">Valor</th></tr></thead><tbody><tr><td>Linha 1</td><td class="num">R$ 10,00</td></tr><tr><td>Linha 2</td><td class="num">R$ 20,00</td></tr></tbody></table>
+      </section>
+
+      <section class="guia-sec" id="estados">
+        <h2>Vazio, erro e carregando</h2>
+        <div class="ds-grid">
+          <div class="ds-card" id="guiaVazio"></div>
+          <div class="ds-card" id="guiaErro"></div>
+          <div class="ds-card" id="guiaCarr"></div>
+        </div>
+        <pre class="guia-code">dsEmpty(el, { icone: '🚗', titulo: 'Nenhum veículo', texto: '…', acao: { rotulo: 'Cadastrar', onClick } })
+dsError(el, erro, () =&gt; carregar())      dsLoading(el, 4)</pre>
+      </section>
+
+      <section class="guia-sec" id="dialogos">
+        <h2>Diálogos</h2>
+        <p class="ds-sub">Substituem <code>confirm()</code> e <code>prompt()</code>. Esc ou ✕ cancelam; o foco volta para o botão que abriu. Em ação perigosa o foco começa no "Cancelar".</p>
+        <div class="ds-card guia-demo">
+          <button class="btn" id="guiaConf">dsConfirm</button>
+          <button class="btn danger" id="guiaConfP">dsConfirm (perigo)</button>
+          <button class="btn" id="guiaPrompt">dsPrompt (motivo)</button>
+          <button class="btn" id="guiaDlg">Diálogo .dlg comum</button>
+        </div>
+        <pre class="guia-code">if (await dsConfirm({ titulo: 'Cancelar contrato?', texto: 'Não dá para desfazer.', confirmar: 'Cancelar contrato', perigo: true })) …
+const motivo = await dsPrompt({ titulo: 'Estornar', rotulo: 'Motivo do estorno', min: 10 });   // null se cancelou</pre>
+      </section>
+
+      <section class="guia-sec" id="toasts">
+        <h2>Avisos (toasts)</h2>
+        <div class="ds-card guia-demo">
+          <button class="btn" data-toast="ok">Sucesso</button><button class="btn" data-toast="info">Informação</button>
+          <button class="btn" data-toast="warn">Atenção</button><button class="btn" data-toast="danger">Erro</button>
+        </div>
+        <pre class="guia-code">dsToast('Contrato salvo.')   dsToast('Sem conexão: tente de novo.', 'danger')   // ok · info · warn · danger</pre>
+      </section>
+
+      <section class="guia-sec" id="pagina">
+        <h2>Página de módulo</h2>
+        <div class="ds-card" style="padding:0;overflow:hidden">
+          <div class="ds-page">
+            <div class="ds-page-head"><div><h1 class="ds-h1">Frota</h1><p class="ds-sub">Veículos de todas as unidades</p></div><div class="guia-demo"><button class="btn">⬇️ Exportar</button><button class="btn primary">➕ Novo veículo</button></div></div>
+            <div class="ds-toolbar"><label class="ds-filter">Unidade<select><option>Todas</option></select></label><label class="ds-filter">Situação<select><option>Disponível</option></select></label><label class="ds-filter" style="flex:1;min-width:160px">Buscar<input placeholder="Placa ou modelo"></label></div>
+            <div class="ds-section"><h2 class="ds-section-title">Resultado</h2><div id="guiaPgVazio" class="ds-card"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="guia-sec" id="regras">
+        <h2>Regras</h2>
+        <div class="ds-card"><ul style="margin:0;padding-left:20px;line-height:1.7">
+          <li>Use só as classes <code>.ds-*</code> e as funções de <code>public/ds.js</code>; não crie variações locais.</li>
+          <li>Nada de cor fixa: <code>var(--sal-red)</code>, <code>var(--text)</code>, <code>var(--muted)</code>, <code>var(--line)</code>, <code>var(--ok-ink)</code>…</li>
+          <li>Toque mínimo de 40px no celular; nada estoura a largura (tabelas rolam dentro do <code>.ds-table-wrap</code>).</li>
+          <li>Contraste AA (4,5:1 no texto); foco sempre visível; diálogos com título ligado por <code>aria-labelledby</code>.</li>
+          <li>Mensagens em português claro; erro diz o que fazer.</li>
+        </ul></div>
+      </section>
+    </main>
+  </div>
+
+  <dialog class="dlg small" id="guiaDlgEx" aria-labelledby="guiaDlgT">
+    <header class="dlg-head"><strong id="guiaDlgT">Diálogo comum (.dlg)</strong><button class="icon" data-close aria-label="Fechar">✕</button></header>
+    <div class="ds-dlg-body"><p>Cabeçalho fixo ao rolar, cantos de 14px, sombra e fundo desfocado.</p><label class="ds-field"><span>Campo</span><input></label></div>
+    <footer class="ds-dlg-foot"><button class="btn" data-close>Fechar</button><button class="btn primary" data-close>OK</button></footer>
+  </dialog>
+
+  <script src="/ds.js"></script>
+  <script>
+    (function () {
+      const $ = (s) => document.querySelector(s);
+      const tema = $('#guiaTema');
+      const sync = () => { const d = document.documentElement.dataset.theme === 'dark'; tema.textContent = d ? '☀️ Claro' : '🌙 Escuro'; tema.setAttribute('aria-pressed', String(d)); };
+      tema.onclick = () => { const r = document.documentElement; if (r.dataset.theme === 'dark') delete r.dataset.theme; else r.dataset.theme = 'dark'; sync(); pinta(); };
+      sync();
+      const TOK = ['--sal-red', '--sal-red-dark', '--sal-yellow', '--bg', '--panel', '--surface-2', '--line', '--line-strong', '--text', '--muted', '--ok-ink', '--warn-ink', '--danger-ink', '--info-ink', '--ok-bg', '--warn-bg', '--danger-bg', '--info-bg', '--tint', '--focus'];
+      function pinta() {
+        const cs = getComputedStyle(document.documentElement);
+        $('#guiaSw').innerHTML = TOK.map((t) => `<div class="guia-sw"><i style="background:var(${t})"></i><span><b>${t}</b><br><code>${dsEsc(cs.getPropertyValue(t).trim())}</code></span></div>`).join('');
+      }
+      pinta();
+      const linhas = [['CTR-0412', 'Maria da Silva', 'Onix · QWE1A23', ['Ativo', 'ok'], 235000], ['CTR-0413', 'Transportes Pantanal Ltda', 'Hilux · RTY2B34', ['A vencer', 'warn'], 1289000], ['CTR-0414', 'João Souza', 'HB20 · UIO3C45', ['Vencido', 'danger'], 98000], ['CTR-0415', 'Prefeitura (licitação)', 'Spin · PAS4D56', ['Em análise', 'info'], 4410000], ['CTR-0416', 'Ana Lima', 'Kwid · DFG5E67', ['Encerrado', 'muted'], 61000]];
+      $('#guiaTb').innerHTML = linhas.map(([c, n, v, [s, t], val]) => `<tr><td><b>${c}</b></td><td>${n}</td><td>${v}</td><td>${dsBadge(s, t)}</td><td class="ds-num">${dsMoney(val)}</td><td class="ds-actions"><button class="btn small">Abrir</button> <button class="btn small ghost" aria-label="Mais ações">⋯</button></td></tr>`).join('');
+      dsEmpty($('#guiaVazio'), { icone: '🚗', titulo: 'Nenhum veículo encontrado', texto: 'Ajuste os filtros ou cadastre o primeiro veículo.', acao: { rotulo: 'Cadastrar veículo', onClick: () => dsToast('Exemplo: abriria o cadastro.', 'info') } });
+      dsError($('#guiaErro'), new Error('Sem conexão com o servidor. Verifique a internet.'), () => dsToast('Tentando de novo…', 'info'));
+      dsLoading($('#guiaCarr'), 5);
+      dsEmpty($('#guiaPgVazio'), { icone: '🔎', titulo: 'Nada com esses filtros', texto: 'Tente outra unidade ou situação.' });
+      $('#guiaBusy').onclick = (e) => dsBusy(e.currentTarget, new Promise((r) => setTimeout(r, 1500))).then(() => dsToast('Salvo.'));
+      $('#guiaConf').onclick = async () => dsToast(`Resposta: ${await dsConfirm({ titulo: 'Aprovar a reserva?', texto: 'O cliente recebe a confirmação pelo WhatsApp.', confirmar: 'Aprovar' })}`, 'info');
+      $('#guiaConfP').onclick = async () => dsToast(`Resposta: ${await dsConfirm({ titulo: 'Excluir o lançamento?', texto: 'Esta ação não pode ser desfeita.', confirmar: 'Excluir', perigo: true })}`, 'info');
+      $('#guiaPrompt').onclick = async () => { const m = await dsPrompt({ titulo: 'Estornar pagamento', texto: 'O estorno fica registrado na auditoria.', rotulo: 'Motivo do estorno', min: 10, dica: 'Pelo menos 10 caracteres. Ctrl+Enter confirma.' }); dsToast(m === null ? 'Cancelado.' : `Motivo: ${m}`, m === null ? 'warn' : 'ok'); };
+      $('#guiaDlg').onclick = () => $('#guiaDlgEx').showModal();
+      document.querySelectorAll('#guiaDlgEx [data-close]').forEach((b) => { b.onclick = () => $('#guiaDlgEx').close(); });
+      const MSG = { ok: 'Contrato salvo com sucesso.', info: 'A sincronização roda a cada 5 minutos.', warn: 'Há 2 campos sem preencher.', danger: 'Não foi possível salvar: sem conexão.' };
+      document.querySelectorAll('[data-toast]').forEach((b) => { b.onclick = () => dsToast(MSG[b.dataset.toast], b.dataset.toast); });
+      $('#guiaTabs').addEventListener('click', (e) => { const t = e.target.closest('.ds-tab'); if (!t) return; $('#guiaTabs').querySelectorAll('.ds-tab').forEach((x) => { x.classList.toggle('active', x === t); x.setAttribute('aria-selected', String(x === t)); }); });
+    })();
+  </script>
+</body>
+</html>
