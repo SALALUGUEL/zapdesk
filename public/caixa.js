@@ -5,8 +5,7 @@
   const cx = { meta: null, accounts: [], cats: [], movs: [], lines: [], flow: null };
   const brl = (c) => (Number(c || 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '—');
-  const short = (c) => { const v = c / 100; const a = Math.abs(v); return a >= 1e6 ? `${(v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi` : a >= 1e3 ? `${(v / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil` : v.toLocaleString('pt-BR', { maximumFractionDigits: 0 }); };
-  const fail = (err) => alert(err.message);
+  const fail = (err) => (window.dsToast ? dsToast(err.message, 'danger') : alert(err.message));
   const canEdit = () => !!cx.meta?.can_edit;
   const sign = (c) => `<span class="${c < 0 ? 'cx-neg' : 'cx-pos'}">${brl(c)}</span>`;
   const accOpts = (cur, empty) => (empty ? `<option value="">${esc(empty)}</option>` : '') + cx.accounts.map((a) => `<option value="${a.id}"${Number(cur) === a.id ? ' selected' : ''}>${esc(a.name)}</option>`).join('');
@@ -253,22 +252,28 @@
   function renderFluxo() {
     const el = $('#cxFluxo');
     const f = cx.flowF || { dias: 30, granularidade: '', account_id: '', entity_id: '', incluir_vencidos: false, passado: 0 };
-    el.innerHTML = `
-      <div class="rep-filters">
-        <label>Próximos <select id="cxFlDias">${cx.meta.horizons.map((d) => `<option value="${d}"${Number(f.dias) === d ? ' selected' : ''}>${d} dias</option>`).join('')}</select></label>
-        <label>Agrupar <select id="cxFlGran"><option value="">Automático</option>${Object.entries(cx.meta.granularities).map(([k, v]) => `<option value="${k}"${f.granularidade === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
-        <label>Conta <select id="cxFlAcc">${accOpts(f.account_id, 'Todas as ativas')}</select></label>
-        ${(cx.meta.entities || []).length > 1 ? `<label>CNPJ <select id="cxFlEnt">${entOpts(f.entity_id, 'Todos')}</select></label>` : ''}
-        <label>Realizado <select id="cxFlPast"><option value="0">Não mostrar</option><option value="30"${Number(f.passado) === 30 ? ' selected' : ''}>Últimos 30 dias</option><option value="90"${Number(f.passado) === 90 ? ' selected' : ''}>Últimos 90 dias</option></select></label>
+    el.innerHTML = `<div class="ds-rel">
+      <div class="ds-toolbar">
+        <label class="ds-filter">Próximos <select id="cxFlDias">${cx.meta.horizons.map((d) => `<option value="${d}"${Number(f.dias) === d ? ' selected' : ''}>${d} dias</option>`).join('')}</select></label>
+        <label class="ds-filter">Agrupar <select id="cxFlGran"><option value="">Automático</option>${Object.entries(cx.meta.granularities).map(([k, v]) => `<option value="${k}"${f.granularidade === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+        <label class="ds-filter">Conta <select id="cxFlAcc">${accOpts(f.account_id, 'Todas as ativas')}</select></label>
+        ${(cx.meta.entities || []).length > 1 ? `<label class="ds-filter">Empresa (CNPJ) <select id="cxFlEnt">${entOpts(f.entity_id, 'Todas')}</select></label>` : ''}
+        <label class="ds-filter">Realizado <select id="cxFlPast"><option value="0">Não mostrar</option><option value="30"${Number(f.passado) === 30 ? ' selected' : ''}>Últimos 30 dias</option><option value="90"${Number(f.passado) === 90 ? ' selected' : ''}>Últimos 90 dias</option></select></label>
         <label class="check"><input type="checkbox" id="cxFlOver" ${f.incluir_vencidos ? 'checked' : ''} /> Contar os vencidos como se entrassem/saíssem hoje</label>
       </div>
-      <div class="pt-cards" id="cxFlCards"></div>
+      <div id="cxFlHead"></div>
+      <div class="ds-rel-acoes"><button type="button" class="btn small" id="cxFlCsv">⬇️ CSV</button></div>
+      <div class="ds-kpis" id="cxFlCards"></div>
       <div id="cxFlAlert"></div>
-      <div id="cxFlChart" class="cx-chart"></div>
-      <details><summary>Ver a tabela do gráfico</summary><div class="table-wrap"><table class="table com-table" id="cxFlTable"></table></div></details>
-      <div class="cx-two"><div><h4>⏰ Vencidos (fora da projeção${f.incluir_vencidos ? ' — somados hoje' : ''})</h4><div class="table-wrap"><table class="table com-table" id="cxFlOverT"></table></div></div>
-        <div><h4>📅 Próximos vencimentos</h4><div class="table-wrap"><table class="table com-table" id="cxFlNextT"></table></div></div></div>
-      <p class="muted small-note">Projeção = saldo de hoje das contas + cobranças de clientes a receber − pagamentos a fornecedores, em aberto no 💰 Lançamentos, pela data de vencimento, + movimentações já lançadas com data futura. Cobranças e pagamentos ainda não têm conta própria: com uma conta escolhida, todos entram; com um CNPJ escolhido, entram os de faturas daquele CNPJ e os sem fatura.</p>`;
+      <div id="cxFlChart" class="dsc-host"></div>
+      <div class="cx-two"><div><h4>⏰ Vencidos (fora da projeção${f.incluir_vencidos ? ' — somados hoje' : ''})</h4><div class="ds-table-wrap"><table class="ds-table" id="cxFlOverT"></table></div></div>
+        <div><h4>📅 Próximos vencimentos</h4><div class="ds-table-wrap"><table class="ds-table" id="cxFlNextT"></table></div></div></div>
+      <p class="ds-rel-nota">Projeção = saldo de hoje das contas + cobranças de clientes a receber − pagamentos a fornecedores, em aberto no 💰 Lançamentos, pela data de vencimento, + movimentações já lançadas com data futura. Cobranças e pagamentos ainda não têm conta própria: com uma conta escolhida, todos entram; com um CNPJ escolhido, entram os de faturas daquele CNPJ e os sem fatura. Toque numa barra do gráfico para ver os vencimentos daquele período.</p></div>`;
+    $('#cxFlCsv').onclick = () => {
+      const p = cx.flow; if (!p) return;
+      dsCsv(`fluxo_de_caixa_${p.ate || ''}`, { cabecalho: flowHead(p), colunas: ['Período', 'Tipo', 'Entradas', 'Saídas', 'Saldo no fim'],
+        linhas: p.series.map((x) => [x.label, x.realizado ? 'Realizado' : 'Projetado', (x.entradas_cents / 100).toFixed(2).replace('.', ','), (x.saidas_cents / 100).toFixed(2).replace('.', ','), (x.saldo_final_cents / 100).toFixed(2).replace('.', ',')]) });
+    };
     const read = () => {
       cx.flowF = { dias: $('#cxFlDias').value, granularidade: $('#cxFlGran').value, account_id: $('#cxFlAcc').value, entity_id: $('#cxFlEnt')?.value || '', incluir_vencidos: $('#cxFlOver').checked, passado: $('#cxFlPast').value };
       loadFlow();
@@ -284,8 +289,8 @@
       const p = await api(`/api/caixa/fluxo?${q}`);
       cx.flow = p;
       const r = p.resumo;
-      const card = (v, l, alert) => `<div class="pt-card ${alert ? 'fr-card-alert' : ''}" style="cursor:default"><b>${v}</b><span>${l}</span></div>`;
-      const sign = (c) => brl(c); // nos cartões, o negativo fica vermelho pelo alerta do cartão
+      const card = (v, l, alert) => `<div class="ds-kpi${alert ? ' alerta' : ''}"><span class="ds-kpi-label">${l}</span><strong class="ds-kpi-value ds-num">${v}</strong></div>`;
+      const sign = (c) => brl(c); // nos indicadores, o negativo fica vermelho pelo alerta
       $('#cxFlCards').innerHTML = card(sign(r.saldo_atual_cents), 'Saldo atual', r.saldo_atual_cents < 0)
         + card(brl(r.a_receber_cents), `A receber em ${p.dias} dias (${r.a_receber})`)
         + card(brl(r.a_pagar_cents), `A pagar em ${p.dias} dias (${r.a_pagar})`)
@@ -293,52 +298,45 @@
         + card(sign(r.menor_saldo_cents), `Menor saldo projetado (${brDate(r.menor_saldo_data)})`, r.menor_saldo_cents < 0)
         + card(`${brl(r.vencidos_receber_cents)} / ${brl(r.vencidos_pagar_cents)}`, `Vencidos: a receber (${r.vencidos_receber}) / a pagar (${r.vencidos_pagar})`, r.vencidos_receber + r.vencidos_pagar > 0);
       $('#cxFlAlert').innerHTML = r.negativo ? `<p class="cx-alert" role="alert">⚠️ <b>Atenção:</b> o saldo projetado fica negativo em <b>${brDate(r.negativo.data)}</b> (${brl(r.negativo.saldo_cents)}). Antecipe recebimentos, negocie pagamentos ou transfira de outra conta.</p>` : '';
-      $('#cxFlChart').innerHTML = chartSvg(p);
-      $('#cxFlTable').innerHTML = `<tr><th>Período</th><th>Tipo</th><th>Entradas</th><th>Saídas</th><th>Saldo no fim</th></tr>${p.series.map((s) => `<tr><td>${esc(s.label)}</td><td>${s.realizado ? 'Realizado' : 'Projetado'}</td><td>${brl(s.entradas_cents)}</td><td>${brl(s.saidas_cents)}</td><td>${sign(s.saldo_final_cents)}</td></tr>`).join('')}`;
-      const rowE = (e, over) => `<tr><td>${e.audience === 'cliente' ? '👤 receber' : '🏭 pagar'}</td><td>${esc(e.description)}${e.name ? `<br><small class="muted">${esc(e.name)}</small>` : ''}</td><td>${brDate(e.due_date)}${over && e.dias != null ? `<br><small class="muted">há ${e.dias} dia(s)</small>` : over ? '<br><small class="muted">sem vencimento</small>' : ''}</td><td>${e.audience === 'cliente' ? sign(e.amount_cents) : sign(-e.amount_cents)}</td></tr>`;
+      dsRelatorioHead($('#cxFlHead'), flowHead(p));
+      flowChart(p);
+      const rowE = flowRow;
       $('#cxFlOverT').innerHTML = p.vencidos.map((e) => rowE(e, true)).join('') || '<tr><td class="muted">Nada vencido. 👍</td></tr>';
       $('#cxFlNextT').innerHTML = p.proximos.slice(0, 50).map((e) => rowE(e, false)).join('') || '<tr><td class="muted">Nenhum vencimento no período.</td></tr>';
-    } catch (err) { $('#cxFlChart').innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
+    } catch (err) { dsError($('#cxFlChart'), err, loadFlow); }
   }
 
-  /** Gráfico em SVG puro: barras de entradas e saídas por período e a linha do saldo no fim de cada período (mesmo eixo, em R$). */
-  function chartSvg(p) {
-    const s = p.series;
-    if (!s.length) return '';
-    const W = Math.max(640, s.length * 34 + 110), H = 300, L = 70, R = 36, T = 28, B = 46;
-    const vals = s.flatMap((x) => [x.entradas_cents, -x.saidas_cents, x.saldo_final_cents]).concat([0, p.resumo.saldo_atual_cents]);
-    let max = Math.max(...vals), min = Math.min(...vals);
-    if (max === min) { max += 100; min -= 100; }
-    const pad = (max - min) * 0.08; max += pad; min -= (min < 0 ? pad : 0);
-    const y = (v) => T + ((max - v) / (max - min)) * (H - T - B);
-    const step = (W - L - R) / s.length; const bw = Math.max(3, Math.min(14, step / 2 - 3));
-    const x0 = (i) => L + i * step + step / 2;
-    const ticks = 5; const grid = [];
-    for (let k = 0; k <= ticks; k++) { const v = min + ((max - min) * k) / ticks; grid.push(`<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="cx-grid"/><text x="${L - 6}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" class="cx-ax">${esc(short(v))}</text>`); }
-    const labEvery = Math.ceil(s.length / 16);
-    const bars = s.map((d, i) => {
-      const cx0 = x0(i); const tip = `${d.label} (${d.realizado ? 'realizado' : 'projetado'}): entradas ${brl(d.entradas_cents)}, saídas ${brl(d.saidas_cents)}, saldo ${brl(d.saldo_final_cents)}`;
-      const inH = Math.abs(y(0) - y(d.entradas_cents)); const outH = Math.abs(y(-d.saidas_cents) - y(0));
-      return `<g class="cx-bar${d.realizado ? ' cx-real' : ''}"><title>${esc(tip)}</title><rect x="${(cx0 - step / 2).toFixed(1)}" y="${T}" width="${step.toFixed(1)}" height="${H - T - B}" fill="transparent"/>
-        ${d.entradas_cents ? `<rect class="cx-in" x="${(cx0 - bw - 1).toFixed(1)}" y="${y(d.entradas_cents).toFixed(1)}" width="${bw}" height="${Math.max(1, inH).toFixed(1)}" rx="2"/>` : ''}
-        ${d.saidas_cents ? `<rect class="cx-out" x="${(cx0 + 1).toFixed(1)}" y="${y(0).toFixed(1)}" width="${bw}" height="${Math.max(1, outH).toFixed(1)}" rx="2"/>` : ''}
-        ${i % labEvery === 0 ? `<text x="${cx0.toFixed(1)}" y="${H - B + 16}" text-anchor="middle" class="cx-ax">${esc(d.label)}</text>` : ''}</g>`;
-    }).join('');
-    const pts = s.map((d, i) => `${x0(i).toFixed(1)},${y(d.saldo_final_cents).toFixed(1)}`).join(' ');
-    // rótulos do saldo: primeiro, último, menor e (com poucos períodos) todos
-    const minI = s.reduce((m, d, i) => (d.saldo_final_cents < s[m].saldo_final_cents ? i : m), 0);
-    const show = new Set(s.length <= 12 ? s.map((_, i) => i) : [0, s.length - 1, minI]);
-    const dots = s.map((d, i) => `<circle cx="${x0(i).toFixed(1)}" cy="${y(d.saldo_final_cents).toFixed(1)}" r="${show.has(i) ? 4 : 2.5}" class="${d.saldo_final_cents < 0 ? 'cx-dot-neg' : 'cx-dot'}"><title>${esc(`${d.label}: saldo ${brl(d.saldo_final_cents)}`)}</title></circle>
-      ${show.has(i) ? `<text x="${x0(i).toFixed(1)}" y="${(y(d.saldo_final_cents) - 9).toFixed(1)}" text-anchor="middle" class="cx-val">${d.saldo_final_cents < 0 ? '⚠ ' : ''}${esc(short(d.saldo_final_cents))}</text>` : ''}`).join('');
-    const firstProj = s.findIndex((d) => !d.realizado);
-    const sep = firstProj > 0 ? `<line x1="${(L + firstProj * step).toFixed(1)}" x2="${(L + firstProj * step).toFixed(1)}" y1="${T}" y2="${H - B}" class="cx-today"/><text x="${(L + firstProj * step + 4).toFixed(1)}" y="${T + 10}" class="cx-ax">hoje</text>` : '';
-    return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="max-width:none" role="img" aria-label="Fluxo de caixa: entradas, saídas e saldo por período. Saldo atual ${esc(brl(p.resumo.saldo_atual_cents))}, saldo projetado no fim ${esc(brl(p.resumo.saldo_final_cents))}, menor saldo ${esc(brl(p.resumo.menor_saldo_cents))} em ${esc(brDate(p.resumo.menor_saldo_data))}.">
-      <g class="cx-legend" transform="translate(${L},12)"><rect width="10" height="10" rx="2" class="cx-in"/><text x="14" y="9" class="cx-ax">Entradas</text>
-        <rect x="80" width="10" height="10" rx="2" class="cx-out"/><text x="94" y="9" class="cx-ax">Saídas</text>
-        <line x1="150" x2="168" y1="5" y2="5" class="cx-line"/><text x="172" y="9" class="cx-ax">Saldo no fim do período</text>${p.passado ? '<text x="330" y="9" class="cx-ax">(barras claras = realizado)</text>' : ''}</g>
-      ${grid.join('')}<line x1="${L}" x2="${W - R}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}" class="cx-zero"/>${sep}${bars}
-      <polyline points="${pts}" class="cx-line" fill="none"/>${dots}</svg>`;
+  /** Cabeçalho padrão do relatório (o mesmo vai no CSV). */
+  function flowHead(p) {
+    const f = cx.flowF; const sel = (id) => { const x = $(`#${id}`); return x && x.value ? x.options[x.selectedIndex].textContent.trim() : ''; };
+    return { titulo: 'Fluxo de caixa projetado', periodo: { de: p.series[0]?.start || p.hoje || '', ate: p.ate }, empresa: sel('cxFlEnt') || 'Todas', unidade: 'Todas',
+      criterios: [['Conta', sel('cxFlAcc') || 'Todas as ativas'], ['Agrupado por', sel('cxFlGran') || 'Automático'], ['Realizado', Number(f.passado) ? `últimos ${f.passado} dias` : 'não mostrado'], ['Vencidos', f.incluir_vencidos ? 'somados hoje' : 'fora da projeção']] };
   }
+  /** Entradas e saídas (barras) e saldo no fim do período (linha), no mesmo eixo em R$ (ds-chart). Clique: vencimentos do período. */
+  function flowChart(p) {
+    const s = p.series;
+    const firstProj = s.findIndex((d) => !d.realizado);
+    dsChart($('#cxFlChart'), {
+      tipo: 'barras', formato: 'brl', rotuloCategoria: 'Período', rotulos: s.map((d) => d.label),
+      titulo: `Fluxo de caixa: entradas, saídas e saldo por período. Saldo atual ${brl(p.resumo.saldo_atual_cents)}, saldo projetado no fim ${brl(p.resumo.saldo_final_cents)}, menor saldo ${brl(p.resumo.menor_saldo_cents)} em ${brDate(p.resumo.menor_saldo_data)}.`,
+      series: [
+        { nome: 'Entradas', valores: s.map((d) => d.entradas_cents), cor: 2 },
+        { nome: 'Saídas', valores: s.map((d) => -d.saidas_cents), cor: 1 },
+        { nome: 'Saldo no fim do período', valores: s.map((d) => d.saldo_final_cents), cor: 3, tipo: 'linha' },
+      ],
+      esmaecer: (i) => !!s[i]?.realizado,
+      notaLegenda: p.passado ? '(barras claras = realizado)' : '',
+      marcador: firstProj > 0 ? { indice: firstProj, rotulo: 'hoje' } : null,
+      aoClicar: (i) => {
+        const d = s[i]; if (!d || d.realizado || !d.start) return;
+        const it = p.proximos.filter((e) => e.due_date >= d.start && e.due_date <= (d.end || d.start));
+        $('#cxFlNextT').innerHTML = `<caption style="text-align:left;padding:6px 0">Vencimentos de ${esc(d.label)} (${it.length}) <button type="button" class="link" id="cxFlAll">ver todos</button></caption>` + (it.map((e) => flowRow(e, false)).join('') || '<tr><td class="muted">Nenhum vencimento neste período.</td></tr>');
+        $('#cxFlAll').onclick = () => { $('#cxFlNextT').innerHTML = p.proximos.slice(0, 50).map((e) => flowRow(e, false)).join('') || '<tr><td class="muted">Nenhum vencimento no período.</td></tr>'; };
+        $('#cxFlNextT').scrollIntoView({ block: 'nearest' });
+      },
+    });
+  }
+  const flowRow = (e, over) => `<tr><td>${e.audience === 'cliente' ? '👤 receber' : '🏭 pagar'}</td><td>${esc(e.description)}${e.name ? `<br><small class="muted">${esc(e.name)}</small>` : ''}</td><td>${brDate(e.due_date)}${over && e.dias != null ? `<br><small class="muted">há ${e.dias} dia(s)</small>` : over ? '<br><small class="muted">sem vencimento</small>' : ''}</td><td class="ds-num">${e.audience === 'cliente' ? brl(e.amount_cents) : brl(-e.amount_cents)}</td></tr>`;
 
   // =================================================================== 🏷️ Categorias
   async function renderCats() {

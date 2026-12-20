@@ -136,3 +136,35 @@ Os relatórios `kpi_*` usam as rotas do hub: `GET /api/orcamento/relatorios/kpi_
 - "Cotação" = pedido de reserva registrado; cotação feita só na conversa, sem pedido, não entra no funil.
 - Custo por km depende dos km lançados na saída e na devolução; a receita da frota depende do valor da locação lançado na saída ou da conta a receber com a placa.
 - O PDF do WhatsApp agendado é texto simples (sem tabela gráfica) e mostra até 500 linhas; o Excel leva todas. Testes dos anexos: `test/docs-bi-rodada2.test.js` (e-mail) e `test/bi-accounting-r3.test.js` (WhatsApp).
+
+## 📐 Padrão de relatório e gráficos SVG (frente 131)
+
+Toda tela de relatório segue o mesmo desenho: **cabeçalho padrão** (título, período, empresa, unidade e critérios sempre
+visíveis) → filtros numa linha `.ds-toolbar` → indicadores `.ds-kpis` → gráfico → tabela `.ds-table` com detalhe →
+exportação com o **mesmo cabeçalho de critérios**.
+
+- **`public/ds-chart.js`** (sem biblioteca externa): `dsChart(el, { tipo: 'barras'|'linha'|'rosca', rotulos, series: [{ nome, valores, cor?, tipo?: 'linha' }], formato: 'brl'|'reais'|'pct'|'fracao'|'int'|'num', horizontal, empilhado, marcador, esmaecer, destaque, aoClicar })`.
+  Barras verticais/horizontais (agrupadas ou empilhadas, com linha sobreposta no **mesmo eixo** — nunca dois eixos),
+  linhas multi-série e rosca. Eixo com passos "redondos" e valores pt-BR (R$ 1,2 mil, 12,5%), tooltip ao passar o mouse,
+  tocar ou focar pelo teclado (todas as séries do ponto), legenda, **"Ver os números do gráfico"** (tabela acessível),
+  modo escuro e redesenho ao mudar a largura. `dsChartSlot(cfg)` devolve um contêiner para templates de texto.
+- **Cores**: paleta categórica SAL (vermelho SAL, azul, verde-água, amarelo, violeta, verde, rosa), validada para
+  daltonismo (ΔE ≥ 8 entre vizinhas) e contraste no modo escuro; cor fixa por significado (entradas/receitas azul,
+  saídas/despesas vermelho SAL, resultado/saldo verde-água). Estilos em `public/css/relatorios.css`.
+- **`dsRelatorioHead(el, { titulo, periodo, empresa, unidade, criterios })`** e `dsRelatorioCriterios(cfg)` (as mesmas
+  linhas para exportar). **`dsCsv(nome, { cabecalho, colunas, linhas })`** baixa CSV (;) com o cabeçalho, com BOM e
+  proteção contra fórmula (como o servidor).
+- **Exportação com cabeçalho no servidor**: `?cabecalho=1` nas exportações do hub (`/api/orcamento/relatorios/:key/exportar.csv|xlsx`),
+  do orçado × realizado (`/api/orcamento/versoes/:id/comparativo.csv|xlsx`), dos indicadores (`/api/bi/indicadores.csv|xlsx`)
+  e do painel da diretoria (`/api/diretoria/exportar.csv|xlsx`) põe antes da tabela: Relatório, Período, Empresa,
+  Unidade, critérios da tela, Gerado em (Cuiabá) e Gerado por. **Sem o parâmetro o arquivo é idêntico ao de antes**
+  (integrações e planilhas existentes não mudam). As telas já pedem com o cabeçalho. Nenhuma rota nova; as permissões
+  são as mesmas.
+- **Telas padronizadas**: hub 📈 Relatórios (indicadores da linha "Total" quando o relatório tem uma; nos relatórios de
+  lançamentos/meses, soma das colunas em R$; relatório mensal com R$ vira barras agrupadas + linha do resultado; toque
+  na linha abre o detalhe com todas as colunas), ⚖️ Orçado × realizado (barras orçado × realizado com destaque do mês
+  acima/abaixo do orçado; o valor realizado continua abrindo as movimentações), 🎯 Indicadores, 💰 Fluxo de caixa
+  (barras de entradas/saídas + linha do saldo, "hoje" marcado, realizado esmaecido; toque numa barra lista os
+  vencimentos daquele período; CSV com cabeçalho), 🎯 Cenários (linhas por cenário) e 🏛️ Painel da diretoria
+  (indicadores `.ds-kpi`, rosca do faturado por CNPJ, aging e ocupação por unidade em barras).
+- Testes: `test/bi-ds-chart.test.js` (funções puras do gráfico em node, sem DOM) e `test/bi-relatorio-cabecalho.test.js`.

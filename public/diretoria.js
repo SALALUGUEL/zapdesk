@@ -23,17 +23,11 @@
   #dirDlg .dir-body{padding:12px 14px 28px;overflow-y:auto;max-height:calc(94vh - 52px)}
   #dirDlg .dir-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:end;margin-bottom:10px}
   #dirDlg .dir-bar label{display:flex;flex-direction:column;font-size:12px;gap:2px;flex:1 1 140px;min-width:0}
-  #dirDlg .dir-bar select,#dirDlg .dir-bar input{width:100%;min-height:38px;font-size:15px}
+  #dirDlg .dir-bar select,#dirDlg .dir-bar input{width:100%;min-height:40px;font-size:15px}
   #dirDlg .dir-actions{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
-  #dirDlg .dir-actions .btn{min-height:38px}
+  #dirDlg .dir-actions .btn{min-height:40px}
   #dirDlg .dir-sec{margin:16px 0 6px;font-size:15px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
   #dirDlg .dir-sec small{font-weight:400}
-  #dirDlg .dir-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
-  #dirDlg .dir-card{border:1px solid var(--line,#ddd);border-radius:12px;padding:12px;background:var(--panel,#fff);min-width:0}
-  #dirDlg .dir-card b.v{display:block;font-size:22px;line-height:1.2;margin:2px 0;overflow-wrap:anywhere}
-  #dirDlg .dir-card span.l{font-size:13px;color:var(--muted,#666)}
-  #dirDlg .dir-card.alert{border-color:#e0a100;background:rgba(224,161,0,.07)}
-  #dirDlg .dir-card.bad{border-color:#b42318;background:rgba(180,35,24,.06)}
   #dirDlg .dir-d{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
   #dirDlg .dir-d i{font-style:normal;font-size:11.5px;padding:1px 6px;border-radius:999px;background:rgba(0,0,0,.06)}
   #dirDlg .dir-d i.up{color:#1b7a3a;background:rgba(27,122,58,.1)} #dirDlg .dir-d i.down{color:#b42318;background:rgba(180,35,24,.08)}
@@ -47,8 +41,6 @@
   @media (max-width:600px){
     #dirDlg{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border-radius:0}
     #dirDlg .dir-body{max-height:calc(100dvh - 52px);padding:10px 10px 40px}
-    #dirDlg .dir-grid{grid-template-columns:1fr 1fr}
-    #dirDlg .dir-card b.v{font-size:19px}
     #dirDlg .dir-bar label{flex:1 1 45%}
   }`;
   function build() {
@@ -58,7 +50,7 @@
     d.id = 'dirDlg'; d.className = 'dlg';
     d.innerHTML = `<header class="dlg-head"><strong>🏛️ Painel da diretoria</strong><button class="icon" data-close aria-label="Fechar">✕</button></header>
       <div class="dir-body">
-        <form class="dir-bar" id="dirF">
+        <form class="dir-bar ds-toolbar" id="dirF">
           <label>Período<select name="periodo"><option value="mes">Mês</option><option value="ano">Ano</option><option value="custom">Escolher datas</option></select></label>
           <label data-p="mes">Mês<input type="month" name="mes"></label>
           <label data-p="ano" class="hidden">Ano<input type="number" name="ano" min="2000" max="2100" inputmode="numeric"></label>
@@ -74,7 +66,7 @@
           <button type="button" class="btn small" id="dirShare">📤 Enviar resumo</button>
           <button type="button" class="btn small hidden" id="dirInstall">📲 Instalar como app</button>
         </div>
-        <p class="muted small-note" id="dirRange"></p>
+        <div id="dirRange"></div>
         <div id="dirOut"><p class="muted">Carregando…</p></div>
       </div>`;
     document.body.appendChild(d);
@@ -98,8 +90,8 @@
     for (const [k, v] of Object.entries(dx.f)) if (f.elements[k]) f.elements[k].value = v;
     $$('#dirF [data-p]').forEach((el) => el.classList.toggle('hidden', el.dataset.p !== dx.f.periodo));
     const q = qs();
-    $('#dirXlsx').href = `/api/diretoria/exportar.xlsx?${q}`;
-    $('#dirCsv').href = `/api/diretoria/exportar.csv?${q}`;
+    $('#dirXlsx').href = `/api/diretoria/exportar.xlsx?${q}&cabecalho=1`;
+    $('#dirCsv').href = `/api/diretoria/exportar.csv?${q}&cabecalho=1`;
   }
   const qs = () => new URLSearchParams(Object.entries(dx.f).filter(([k, v]) => v && (k === 'periodo' || k === 'entity_id' || k === 'unit_id' || (dx.f.periodo === 'mes' && k === 'mes') || (dx.f.periodo === 'ano' && k === 'ano') || (dx.f.periodo === 'custom' && (k === 'from' || k === 'to'))))).toString();
 
@@ -124,10 +116,11 @@
   }
 
   async function load() {
-    if (dx.f.periodo === 'custom' && (!dx.f.from || !dx.f.to)) { $('#dirOut').innerHTML = '<p class="muted">Escolha as duas datas.</p>'; return; }
+    if (dx.f.periodo === 'custom' && (!dx.f.from || !dx.f.to)) { dsEmpty($('#dirOut'), { icone: '📅', titulo: 'Escolha as duas datas' }); return; }
     syncForm();
-    $('#dirOut').innerHTML = '<p class="muted">Carregando…</p>';
-    try { dx.data = await api(`/api/diretoria/painel?${qs()}`); } catch (err) { $('#dirOut').innerHTML = `<p style="color:var(--danger,#b42318)">${esc(err.message)}</p>`; return; }
+    $('#dirOut').style.opacity = '.55';
+    try { dx.data = await api(`/api/diretoria/painel?${qs()}`); } catch (err) { $('#dirOut').style.opacity = ''; dsError($('#dirOut'), err, load); return; }
+    $('#dirOut').style.opacity = '';
     render();
   }
 
@@ -146,7 +139,8 @@
     }
     return out.length ? `<div class="dir-d">${out.join('')}</div>` : '';
   }
-  const card = (label, value, extra = '', cls = '') => `<div class="dir-card ${cls}"><span class="l">${esc(label)}</span><b class="v">${value}</b>${extra}</div>`;
+  // indicadores no padrão .ds-kpi (frente 131); 'bad' = resultado negativo, 'alert' = atenção
+  const card = (label, value, extra = '', cls = '') => `<div class="ds-kpi${cls === 'bad' || cls === 'alert' ? ' alerta' : ''}"><span class="ds-kpi-label">${esc(label)}</span><strong class="ds-kpi-value ds-num">${value}</strong>${extra}</div>`;
   const kpi = (b, k, label, fmt, goodUp = true, cls = '') => (b.atual && k in b.atual ? card(label, fmt(b.atual[k]), badges(b, k, goodUp), cls) : '');
   /** Bloco sem permissão ou sem dados: aviso curto, nunca número inventado. */
   function gate(b) {
@@ -161,7 +155,10 @@
 
   function render() {
     const d = dx.data; const B = d.blocos; const P = d.periodo;
-    $('#dirRange').textContent = `${P.atual.label}${P.anterior ? ` · comparado com ${P.anterior.label}` : ''}${P.ano_anterior ? ` e ${P.ano_anterior.label}` : ''} · ${d.filtros.entity_name} · ${d.filtros.unit_name} · atualizado ${new Date(d.gerado_em * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`;
+    dsRelatorioHead($('#dirRange'), { titulo: 'Painel da diretoria', periodo: P.atual.label, empresa: d.filtros.entity_name, unidade: d.filtros.unit_name,
+      criterios: [['Comparado com', [P.anterior?.label, P.ano_anterior?.label].filter(Boolean).join(' e ')], ['Atualizado', new Date(d.gerado_em * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })]] });
+    const charts = []; // gráficos ds-chart desenhados depois do innerHTML
+    const slot = (cfg) => { charts.push(cfg); return `<div class="dsc-host" data-dir-chart="${charts.length - 1}"></div>`; };
     const pend = d.pendencias;
     let h = '';
     // pendências primeiro: é o que pede ação
@@ -182,34 +179,35 @@
 
     h += sec('💵 Receita e despesas', esc(P.atual.label));
     const g1 = gate(B.faturamento); const g2 = gate(B.caixa_realizado);
-    h += `<div class="dir-grid">${g1 ? '' : kpi(B.faturamento, 'faturado_cents', 'Receita faturada', brl) + kpi(B.faturamento, 'ticket_medio_cents', 'Ticket médio por fatura', brl)}
+    h += `<div class="ds-kpis">${g1 ? '' : kpi(B.faturamento, 'faturado_cents', 'Receita faturada', brl) + kpi(B.faturamento, 'ticket_medio_cents', 'Ticket médio por fatura', brl)}
       ${g2 ? '' : kpi(B.caixa_realizado, 'recebido_cents', 'Receita recebida (caixa)', brl) + kpi(B.caixa_realizado, 'despesas_cents', 'Despesas pagas (caixa)', brl, false) + kpi(B.caixa_realizado, 'resultado_caixa_cents', 'Resultado de caixa', brl, true, B.caixa_realizado.atual.resultado_caixa_cents < 0 ? 'bad' : '')}</div>`;
     if (g1) h += `<p class="dir-src">Faturamento:</p>${g1}`; else h += src(B.faturamento);
     if (g2) h += `<p class="dir-src">Caixa realizado:</p>${g2}`; else h += src(B.caixa_realizado);
-    if (!g1 && B.faturamento.por_cnpj?.length > 1) h += `<p class="dir-src">Faturado por CNPJ</p>${list(B.faturamento.por_cnpj.map((c) => [esc(c.nome), brl(c.faturado_cents)]))}`;
+    if (!g1 && B.faturamento.por_cnpj?.length > 1) h += `<p class="dir-src">Faturado por CNPJ</p>${slot({ tipo: 'rosca', formato: 'brl', titulo: 'Faturado por CNPJ', rotuloTotal: 'Faturado', rotuloCategoria: 'CNPJ', rotulos: B.faturamento.por_cnpj.map((c) => c.nome), series: [{ nome: 'Faturado', valores: B.faturamento.por_cnpj.map((c) => c.faturado_cents) }], tabela: false })}${list(B.faturamento.por_cnpj.map((c) => [esc(c.nome), brl(c.faturado_cents)]))}`;
 
     h += sec('📒 Resultado gerencial (DRE)');
     const g3 = gate(B.resultado);
-    h += g3 || `<div class="dir-grid">${kpi(B.resultado, 'receitas_cents', 'Receitas', brl)}${kpi(B.resultado, 'custos_cents', 'Custos', brl, false)}${kpi(B.resultado, 'despesas_cents', 'Despesas', brl, false)}${kpi(B.resultado, 'resultado_cents', 'Resultado do período', brl, true, B.resultado.atual.resultado_cents < 0 ? 'bad' : '')}${kpi(B.resultado, 'margem', 'Margem', pct)}</div>${src(B.resultado)}`;
+    h += g3 || `<div class="ds-kpis">${kpi(B.resultado, 'receitas_cents', 'Receitas', brl)}${kpi(B.resultado, 'custos_cents', 'Custos', brl, false)}${kpi(B.resultado, 'despesas_cents', 'Despesas', brl, false)}${kpi(B.resultado, 'resultado_cents', 'Resultado do período', brl, true, B.resultado.atual.resultado_cents < 0 ? 'bad' : '')}${kpi(B.resultado, 'margem', 'Margem', pct)}</div>${src(B.resultado)}`;
 
     h += sec('🏦 Caixa e projeção', 'situação de hoje');
     const g4 = gate(B.caixa);
-    h += g4 || `<div class="dir-grid">${card('Saldo das contas hoje', brl(B.caixa.saldo_atual_cents), '', B.caixa.saldo_atual_cents < 0 ? 'bad' : '')}
+    h += g4 || `<div class="ds-kpis">${card('Saldo das contas hoje', brl(B.caixa.saldo_atual_cents), '', B.caixa.saldo_atual_cents < 0 ? 'bad' : '')}
       ${B.caixa.projecao.map((x) => card(`Saldo projetado em ${x.dias} dias`, brl(x.saldo_final_cents), `<small class="muted">menor saldo ${brl(x.menor_saldo_cents)} em ${brD(x.menor_saldo_data)}${x.negativo_em ? ` · ⚠️ negativo em ${brD(x.negativo_em)}` : ''}</small>`, x.negativo_em ? 'bad' : '')).join('')}</div>${src(B.caixa)}`;
 
     h += sec('⏰ Inadimplência e aging', 'situação de hoje');
     const g5 = gate(B.inadimplencia);
-    h += g5 || `<div class="dir-grid">${card('Vencido a receber', brl(B.inadimplencia.vencido_cents), `<small class="muted">${int(B.inadimplencia.vencidos)} cobrança(s)</small>`, B.inadimplencia.vencido_cents ? 'alert' : '')}${card('Inadimplência', pct(B.inadimplencia.pct_inadimplencia))}${card('A pagar vencido', brl(B.inadimplencia.pagar_vencido_cents), `<small class="muted">${int(B.inadimplencia.pagar_vencidos)} pagamento(s)</small>`, B.inadimplencia.pagar_vencido_cents ? 'alert' : '')}</div>
+    h += g5 || `<div class="ds-kpis">${card('Vencido a receber', brl(B.inadimplencia.vencido_cents), `<small class="muted">${int(B.inadimplencia.vencidos)} cobrança(s)</small>`, B.inadimplencia.vencido_cents ? 'alert' : '')}${card('Inadimplência', pct(B.inadimplencia.pct_inadimplencia))}${card('A pagar vencido', brl(B.inadimplencia.pagar_vencido_cents), `<small class="muted">${int(B.inadimplencia.pagar_vencidos)} pagamento(s)</small>`, B.inadimplencia.pagar_vencido_cents ? 'alert' : '')}</div>
+      ${B.inadimplencia.aging.some((a) => a.valor_cents) ? slot({ tipo: 'barras', horizontal: true, formato: 'brl', titulo: 'Aging do vencido a receber', rotuloCategoria: 'Faixa de atraso', rotulos: B.inadimplencia.aging.map((a) => a.label), series: [{ nome: 'Vencido', valores: B.inadimplencia.aging.map((a) => a.valor_cents) }], tabela: false }) : ''}
       ${list(B.inadimplencia.aging.map((a) => [`${esc(a.label)} <small class="muted">(${int(a.qtd)})</small>`, brl(a.valor_cents), a.label.startsWith('mais')]))}${src(B.inadimplencia)}`;
 
     h += sec('🚗 Frota', esc(P.atual.label));
     const g6 = gate(B.frota);
-    h += g6 || `<div class="dir-grid">${kpi(B.frota, 'ocupacao', 'Ocupação', pct)}${kpi(B.frota, 'diaria_media_cents', 'Diária média', brl)}${kpi(B.frota, 'receita_cents', 'Receita da frota', brl)}${kpi(B.frota, 'resultado_cents', 'Resultado da frota', brl, true, B.frota.atual.resultado_cents < 0 ? 'bad' : '')}${kpi(B.frota, 'margem', 'Margem da frota', pct)}${kpi(B.frota, 'veiculos', 'Veículos no período', int)}</div>
-      ${B.frota.por_unidade?.length > 1 ? `<p class="dir-src">Por unidade</p>${list(B.frota.por_unidade.map((u) => [`${esc(u.unidade)} <small class="muted">(${u.veiculos} carro(s))</small>`, `${pct(u.ocupacao)}${u.resultado_cents != null ? ` · ${brl(u.resultado_cents)}` : ''}`]))}` : ''}${src(B.frota)}`;
+    h += g6 || `<div class="ds-kpis">${kpi(B.frota, 'ocupacao', 'Ocupação', pct)}${kpi(B.frota, 'diaria_media_cents', 'Diária média', brl)}${kpi(B.frota, 'receita_cents', 'Receita da frota', brl)}${kpi(B.frota, 'resultado_cents', 'Resultado da frota', brl, true, B.frota.atual.resultado_cents < 0 ? 'bad' : '')}${kpi(B.frota, 'margem', 'Margem da frota', pct)}${kpi(B.frota, 'veiculos', 'Veículos no período', int)}</div>
+      ${B.frota.por_unidade?.length > 1 ? `<p class="dir-src">Por unidade</p>${slot({ tipo: 'barras', horizontal: true, formato: 'pct', titulo: 'Ocupação da frota por unidade', rotuloCategoria: 'Unidade', rotulos: B.frota.por_unidade.map((u) => u.unidade), series: [{ nome: 'Ocupação', valores: B.frota.por_unidade.map((u) => u.ocupacao) }], tabela: false })}${list(B.frota.por_unidade.map((u) => [`${esc(u.unidade)} <small class="muted">(${u.veiculos} carro(s))</small>`, `${pct(u.ocupacao)}${u.resultado_cents != null ? ` · ${brl(u.resultado_cents)}` : ''}`]))}` : ''}${src(B.frota)}`;
 
     h += sec('🦁 Comercial (reservas)', esc(P.atual.label));
     const g7 = gate(B.comercial);
-    h += g7 || `<div class="dir-grid">${kpi(B.comercial, 'receita_reservas_cents', 'Receita das reservas', brl)}${kpi(B.comercial, 'ticket_medio_cents', 'Ticket médio', brl)}${kpi(B.comercial, 'reservas_pagas', 'Reservas pagas', int)}${kpi(B.comercial, 'conversao', 'Conversão', pct)}</div>${src(B.comercial)}`;
+    h += g7 || `<div class="ds-kpis">${kpi(B.comercial, 'receita_reservas_cents', 'Receita das reservas', brl)}${kpi(B.comercial, 'ticket_medio_cents', 'Ticket médio', brl)}${kpi(B.comercial, 'reservas_pagas', 'Reservas pagas', int)}${kpi(B.comercial, 'conversao', 'Conversão', pct)}</div>${src(B.comercial)}`;
 
     h += sec('📊 Orçado × realizado');
     const g8 = gate(B.orcamento);
@@ -218,9 +216,10 @@
       const o = B.orcamento;
       const v = (x, goodUp) => `<small class="muted">orçado ${brl(x.orcado_cents)}</small><div class="dir-d"><i class="${x.variacao_cents === 0 ? '' : (x.variacao_cents > 0) === goodUp ? 'up' : 'down'}">${x.variacao_cents >= 0 ? '+' : ''}${brl(x.variacao_cents)}${x.variacao_pct != null ? ` (${pct(x.variacao_pct)})` : ''}</i></div>`;
       h += `<p class="dir-src">Acumulado do ano até ${esc(o.mes_label)} · versão ${o.versao}${o.estouros ? ` · ⚠️ ${o.estouros} linha(s) acima do orçado` : ''}</p>
-        <div class="dir-grid">${card('Receitas realizadas', brl(o.acumulado.receitas.realizado_cents), v(o.acumulado.receitas, true))}${card('Despesas realizadas', brl(o.acumulado.despesas.realizado_cents), v(o.acumulado.despesas, false), o.acumulado.despesas.variacao_cents > 0 ? 'alert' : '')}${card('Resultado realizado', brl(o.acumulado.resultado.realizado_cents), v(o.acumulado.resultado, true))}</div>${src(o)}`;
+        <div class="ds-kpis">${card('Receitas realizadas', brl(o.acumulado.receitas.realizado_cents), v(o.acumulado.receitas, true))}${card('Despesas realizadas', brl(o.acumulado.despesas.realizado_cents), v(o.acumulado.despesas, false), o.acumulado.despesas.variacao_cents > 0 ? 'alert' : '')}${card('Resultado realizado', brl(o.acumulado.resultado.realizado_cents), v(o.acumulado.resultado, true))}</div>${src(o)}`;
     }
     $('#dirOut').innerHTML = h;
+    $$('#dirOut [data-dir-chart]').forEach((n) => dsChart(n, charts[Number(n.dataset.dirChart)]));
   }
 
   // ------------------------------------------------------------------ resumo para compartilhar (WhatsApp do próprio aparelho)

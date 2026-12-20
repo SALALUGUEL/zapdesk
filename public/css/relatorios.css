@@ -1,0 +1,85 @@
+/* SAL — gráficos (public/ds-chart.js) e cabeçalho padrão de relatório. Dona: frente 131 (SAL BI / Relatórios).
+   Paleta categórica SAL validada para daltonismo (ΔE OKLab ≥ 8 entre vizinhas) e contraste ≥ 3:1 no modo escuro;
+   no claro, 3 cores ficam abaixo de 3:1 e por isso todo gráfico tem legenda, tooltip e "Ver os números do gráfico". */
+.dsc, .ds-rel-head {
+  --dsc-1: #bd322b; --dsc-2: #257de0; --dsc-3: #00b894; --dsc-4: #f2a600; --dsc-5: #6a4ce2; --dsc-6: #008a17; --dsc-7: #ee7fac;
+  --dsc-outros: #8a8f98; --dsc-grid: color-mix(in srgb, var(--line) 85%, transparent); --dsc-ink: var(--muted);
+}
+[data-theme="dark"] .dsc, [data-theme="dark"] .ds-rel-head {
+  --dsc-1: #e0574f; --dsc-2: #338ced; --dsc-3: #00a888; --dsc-4: #d28e05; --dsc-5: #9887ef; --dsc-6: #0aac23; --dsc-7: #e24d8b;
+  --dsc-outros: #7c8594;
+}
+.dsc { display: grid; gap: var(--s2, 8px); min-width: 0; margin: var(--s2, 8px) 0; }
+.dsc-host { min-width: 0; }
+.dsc-plot { position: relative; min-width: 0; }
+.dsc-svg { display: block; width: 100%; height: auto; overflow: visible; font-family: inherit; }
+.dsc-grid { stroke: var(--dsc-grid); stroke-width: 1; }
+.dsc-zero { stroke: var(--dsc-ink); stroke-width: 1; opacity: .7; }
+.dsc-marca { stroke: var(--dsc-ink); stroke-dasharray: 3 3; }
+.dsc-regua { stroke: var(--dsc-ink); stroke-width: 1; opacity: .6; pointer-events: none; }
+.dsc-ax { fill: var(--dsc-ink); font-size: 11px; }
+.dsc-val { fill: var(--text); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dsc-centro { fill: var(--text); font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dsc-bar, .dsc-arc { stroke: var(--panel); stroke-width: 1; transition: opacity .12s; }
+.dsc-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
+.dsc-dot { stroke: var(--panel); stroke-width: 2; pointer-events: none; }
+.dsc-dot.dsc-on { r: 5px; }
+.dsc-hit { outline: none; }
+rect.dsc-hit:focus-visible, path.dsc-hit:focus-visible { stroke: var(--text); stroke-width: 2; stroke-dasharray: 3 2; }
+.dsc-arc.dsc-on, .dsc-arc:hover { opacity: .82; }
+rect.dsc-hit.dsc-on { fill: color-mix(in srgb, var(--text) 5%, transparent); }
+.dsc-legenda { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--text); align-items: center; }
+.dsc-leg-item { display: inline-flex; align-items: center; gap: 6px; }
+.dsc-leg-nota { color: var(--muted); }
+.dsc-key-q { width: 10px; height: 10px; border-radius: 3px; background: var(--k); display: inline-block; flex: none; }
+.dsc-key-l { width: 14px; height: 0; border-top: 2px solid var(--k); display: inline-block; flex: none; }
+.dsc-tip { position: absolute; z-index: 5; pointer-events: none; background: var(--panel); color: var(--text); border: 1px solid var(--line);
+  border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.16); padding: 8px 10px; font-size: 12px; min-width: 140px; max-width: 280px; }
+.dsc-tip-t { color: var(--muted); margin-bottom: 4px; }
+.dsc-tip-r { display: grid; grid-template-columns: 14px auto 1fr; gap: 6px; align-items: center; white-space: nowrap; }
+.dsc-tip-r b { font-variant-numeric: tabular-nums; }
+.dsc-tip-r span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.dsc-vazio { border: 1px dashed var(--line); border-radius: var(--r, 10px); padding: var(--s4, 16px); color: var(--muted); text-align: center; font-size: 14px; }
+.dsc-tabela summary { cursor: pointer; font-size: 12px; color: var(--muted); padding: 6px 0; min-height: 24px; }
+.dsc-tabela .ds-table-wrap { max-height: 320px; }
+
+/* Cabeçalho padrão de relatório: período, empresa, unidade e critérios sempre visíveis (tela e exportação). */
+.ds-rel-head { display: grid; gap: 6px; padding: var(--s3, 12px) var(--s4, 16px); border: 1px solid var(--line); border-left: 4px solid var(--sal-red, #bd322b);
+  border-radius: var(--r, 10px); background: var(--panel); }
+.ds-rel-titulo { font-size: 16px; font-weight: 700; color: var(--text); }
+.ds-rel-crit { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; font-size: 12.5px; }
+.ds-rel-crit div { display: flex; gap: 5px; min-width: 0; }
+.ds-rel-crit dt { color: var(--muted); }
+.ds-rel-crit dt::after { content: ':'; }
+.ds-rel-crit dd { margin: 0; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+
+/* Telas de relatório padronizadas (hub, orçado × realizado, fluxo de caixa, indicadores, diretoria). */
+.ds-rel { display: grid; gap: var(--s3, 12px); min-width: 0; margin-top: var(--s2, 8px); }
+.ds-rel .ds-toolbar .ds-filter select, .ds-rel .ds-toolbar .ds-filter input { min-height: 36px; }
+.ds-rel-acoes { display: flex; flex-wrap: wrap; gap: var(--s2, 8px); align-items: center; }
+.ds-rel-nota { font-size: 12px; color: var(--muted); margin: 0; }
+.ds-kpi.alerta { border-top-color: var(--danger); }
+.ds-kpi.alerta .ds-kpi-value { color: var(--danger); }
+.ds-kpi.bom { border-top-color: var(--ok); }
+.ds-kpi-sub { font-size: 12px; color: var(--muted); }
+.ds-table tr.ds-click { cursor: pointer; }
+.ds-table tr.ds-click:focus-visible td { outline: 2px solid var(--sal-red, #bd322b); outline-offset: -2px; }
+.ds-table tr.ds-aberta td { background: var(--tint); }
+.ds-table tr.ds-detalhe > td { background: var(--bg); padding: 8px 12px 12px; }
+.ds-detalhe-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 16px; margin: 0; font-size: 13px; }
+.ds-detalhe-lista div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dotted var(--line); padding: 3px 0; }
+.ds-detalhe-lista dt { color: var(--muted); }
+.ds-detalhe-lista dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.ds-table td.ds-ruim { color: var(--danger); font-weight: 600; }
+@media (max-width: 700px) {
+  .ds-rel .ds-toolbar .ds-filter { flex: 1 1 44%; min-width: 0; }
+  .ds-rel .ds-toolbar .ds-filter select, .ds-rel .ds-toolbar .ds-filter input { width: 100%; min-height: 40px; }
+  .ds-rel-acoes .btn, .ds-rel .ds-toolbar .btn { min-height: 40px; }
+  .ds-rel-crit { font-size: 12px; gap: 2px 12px; }
+  .ds-table tr.ds-click td { height: 40px; }
+}
+/* indicadores dentro das telas de relatório: valor nunca estoura o cartão */
+.ds-rel .ds-kpi, #dirOut .ds-kpi { align-content: start; min-width: 0; }
+.ds-rel .ds-kpi-value, #dirOut .ds-kpi-value { font-size: clamp(16px, 1.5vw + 8px, 21px); overflow-wrap: anywhere; line-height: 1.2; }
+#dirOut .dir-d { margin-top: 2px; }
+@media (max-width: 700px) { .ds-rel .ds-table td button.link { min-height: 40px; padding: 0 4px; } }

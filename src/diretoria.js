@@ -22,7 +22,7 @@ import { isoDate, fmtDoc, ValidationError } from './core/validate.js';
 import { PermissionError, requirePerm, can } from './core/permissions.js';
 import { writeXlsx } from './core/xlsx.js';
 import { scopeOf } from './core/escopo.js';
-import { REPORTS, compare as orcCompare, toCsv } from './orcamento.js';
+import { REPORTS, compare as orcCompare, toCsv, headerRows } from './orcamento.js';
 import { dreData } from './contabilidade.js';
 import { projection } from './caixa.js';
 import { profitability } from './frota/rentabilidade.js';
@@ -421,7 +421,9 @@ export function exportRows(d) {
 export function exportFile(cid, actor, fmt, f = {}) {
   if (!['csv', 'xlsx'].includes(fmt)) throw fail('FORMATO_INVALIDO', 'Formato inválido (use csv ou xlsx)');
   const d = painel(cid, actor, f);
-  const rows = exportRows(d);
+  const P = d.periodo; // cabeçalho padrão de critérios (131), só com ?cabecalho=1
+  const rows = [...headerRows(f, [['Relatório', 'Painel da diretoria'], ['Período', P.atual.label], ['Empresa', d.filtros.entity_name], ['Unidade', d.filtros.unit_name],
+    ['Comparado com', [P.anterior?.label, P.ano_anterior?.label].filter(Boolean).join(' e ')]], actor.user), ...exportRows(d)];
   audit(cid, { type: 'user', id: actor.user.id }, 'diretoria.exportado', 'diretoria', null, { formato: fmt, de: d.periodo.atual.from, ate: d.periodo.atual.to, cnpj: d.filtros.entity_id, unidade: d.filtros.unit_id });
   const base = `painel_diretoria_${d.periodo.atual.from}_${d.periodo.atual.to}`;
   if (fmt === 'xlsx') return { mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', name: `${base}.xlsx`, body: writeXlsx(rows, 'Painel da diretoria') };

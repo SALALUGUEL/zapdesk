@@ -37,20 +37,14 @@
   window.cxOnPane = (id) => (PANES[id] ? onPane(id) : prev?.(id));
 
   // =================================================================== 🎯 Cenários
+  /** Saldo projetado por cenário (linhas no mesmo eixo, ds-chart da frente 131), partindo do saldo de hoje. */
   function chart(f) {
-    const W = 760, H = 220, P = 34;
-    const all = f.cenarios.flatMap((c) => c.series.map((s) => s.saldo_final_cents)).concat([f.saldo_atual_cents, 0]);
-    const max = Math.max(...all), min = Math.min(...all), span = max - min || 1;
-    const n = f.cenarios[0].series.length;
-    const x = (i) => P + (i * (W - 2 * P)) / Math.max(1, n);
-    const y = (v) => H - P - ((v - min) / span) * (H - 2 * P);
-    const colors = { base: '#2563eb', otimista: '#16a34a', pessimista: '#dc2626' };
-    const lines = f.cenarios.map((c) => `<polyline fill="none" stroke="${colors[c.key]}" stroke-width="2.5" points="${[f.saldo_atual_cents, ...c.series.map((s) => s.saldo_final_cents)].map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}"><title>${esc(c.label)}</title></polyline>`).join('');
-    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px" role="img" aria-label="Saldo projetado por cenário">
-      <line x1="${P}" x2="${W - P}" y1="${y(0)}" y2="${y(0)}" stroke="#999" stroke-dasharray="4 4" />${lines}
-      <text x="2" y="${y(max) + 4}" font-size="10" fill="currentColor">${esc(short(max))}</text><text x="2" y="${y(min) + 4}" font-size="10" fill="currentColor">${esc(short(min))}</text>
-      ${f.cenarios[0].series.map((s, i) => (i % Math.ceil(n / 7) === 0 ? `<text x="${x(i + 1)}" y="${H - 8}" font-size="10" text-anchor="middle" fill="currentColor">${esc(s.label)}</text>` : '')).join('')}
-    </svg><p class="small-note">${f.cenarios.map((c) => `<span style="color:${colors[c.key]}">━</span> ${esc(c.label)}`).join(' &nbsp; ')}</p>`;
+    const cores = { base: 2, otimista: 6, pessimista: 1 };
+    return dsChartSlot({
+      tipo: 'linha', formato: 'brl', titulo: 'Saldo projetado por cenário', rotuloCategoria: 'Período',
+      rotulos: ['Hoje', ...f.cenarios[0].series.map((s) => s.label)],
+      series: f.cenarios.map((c) => ({ nome: c.label, cor: cores[c.key], valores: [f.saldo_atual_cents, ...c.series.map((s) => s.saldo_final_cents)] })),
+    });
   }
   async function renderCen() {
     const el = $('#fgCen');
