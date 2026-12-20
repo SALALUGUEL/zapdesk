@@ -161,7 +161,7 @@ Só apresentação e uso; nenhuma regra mudou. Código: `public/comercial-ux.js`
 - **Funil:** colunas tipo kanban com cor por etapa; no celular, uma coluna por tela, deslizando para o lado.
 - **Lista, lembretes e funil:** estado vazio (`dsEmpty`) com ação e erro com "Tentar de novo" (`dsError`).
 - **Diálogos:** unir cadastros, anonimizar (LGPD), motivo da perda, importar das conversas, restrições, NPS etc. usam
-  `dsConfirm`/`dsPrompt` (e `cxPrompt`/`cxEscolher`: o mesmo diálogo com valor sugerido ou com uma lista para escolher)
+  `dsConfirm`/`dsPrompt` (e `cxPrompt`/`cxEscolher`, que desde a frente 143 só repassam para `dsPrompt`/`dsEscolher`)
   no lugar de `confirm()`/`prompt()`/`alert()` do navegador.
 - **🦁 Comercial › Cotar — cadastro único:** o campo "🔎 Cliente já cadastrado?" procura no CRM (nome, CPF/CNPJ, telefone,
   e-mail; `GET /api/crm/customers?q=`) e preenche nome, WhatsApp, CPF/CNPJ e e-mail. O pedido continua sendo ligado ao
@@ -173,3 +173,28 @@ Só apresentação e uso; nenhuma regra mudou. Código: `public/comercial-ux.js`
   de lado. Toque mínimo de 40px, campos de 44px.
 
 Testes: `test/135-ux-comercial.test.js`.
+
+## 6. Funil com arrastar e soltar, indicadores e consentimento com evidência (frente 143)
+
+- **Funil:** o cartão da oportunidade pode ser arrastado para outra coluna. Soltar só troca a etapa no seletor que já existe
+  no cartão e dispara a mesma gravação de antes (`PUT /api/crm/opportunities/:id`, auditada como `crm.oportunidade_etapa`;
+  "Perdido" continua pedindo o motivo). Alternativas acessíveis: o seletor de etapa (teclado), **Ctrl + ← / →** com o cartão
+  em foco e, no celular (onde não há arrastar), o botão **↔️ Mover para…** (lista `dsEscolher`). Código: `cxFunil` em
+  `public/comercial-ux.js`.
+- **Lista de clientes:** faixa de indicadores da lista carregada (total, uma por situação — clicar filtra —, empresas PJ,
+  com negócio aberto).
+- **Consentimento de marketing no formulário:** marcar ou desmarcar a caixa "Cliente autorizou receber promoções…" passa
+  pela MESMA função da aba Consentimento do 📣 Marketing (`setConsent` de `src/marketing-crescimento.js`): grava o histórico
+  em `mkt_consents` (concedido/revogado, fonte `equipe`, evidência, quem e quando), a nota LGPD e a auditoria
+  `marketing.consentimento_concedido|revogado`. **Conceder exige a evidência** (campo "Como o cliente autorizou?", 8+ letras;
+  sem ela o servidor responde `EVIDENCIA_OBRIGATORIA` e nada é salvo); retirar aceita evidência opcional. Salvar o formulário
+  sem mexer na caixa não cria registro. Vale para `POST /api/crm/customers` e `PUT /api/crm/customers/:id`
+  (campos `consent_marketing` e `consent_evidence`).
+- **Órgão público:** cliente PJ pode ser ligado como órgão de licitação/contrato público; a ficha mostra o bloco
+  🏛️ Licitações e contratos públicos (ver docs/LICITACOES.md).
+- **Diálogos:** `cxPrompt`/`cxEscolher` agora só repassam para `dsPrompt`/`dsEscolher` (public/ds.js); as telas do
+  Comercial (Cotar, pedido, contrato, Contratos, Tabela de preços), Solicitações, Licitações e Disparos em `public/app.js`
+  usam `dsConfirm`/`dsPrompt`/`dsAlert`/`dsEscolher`/`dsToast` (renovação de contrato virou lista de escolha; chave de
+  acompanhamento da solicitação aparece num `dsAlert` que precisa ser fechado).
+
+Testes: `test/143-comercial-r2.test.js`.

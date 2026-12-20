@@ -128,6 +128,14 @@ migration('095_tender', (d) => {
   CREATE UNIQUE INDEX IF NOT EXISTS idx_gov_measurements ON gov_measurements(contract_id, period) WHERE status <> 'cancelada';`);
 });
 
+// 143: o órgão da licitação e do contrato público pode ser um cliente PJ do CRM (customers.id). Só acrescenta a
+// referência: o texto livre "organ" continua obrigatório e é o que aparece quando não há cliente ligado.
+migration('143_licitacao_orgao_cliente', (d) => {
+  for (const t of ['gov_bids', 'gov_contracts']) if (!hasColumn(t, 'customer_id')) d.exec(`ALTER TABLE ${t} ADD COLUMN customer_id INTEGER`);
+  d.exec(`CREATE INDEX IF NOT EXISTS idx_gov_bids_customer ON gov_bids(company_id, customer_id) WHERE customer_id IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS idx_gov_contracts_customer ON gov_contracts(company_id, customer_id) WHERE customer_id IS NOT NULL;`);
+});
+
 export const BID_STATUS = {
   prospeccao: 'Prospecção', analise: 'Analisando o edital', proposta: 'Proposta enviada', disputa: 'Em disputa (sessão)',
   habilitacao: 'Habilitação / documentos', recurso: 'Recurso', ganha: 'Ganha', perdida: 'Perdida', desistida: 'Não participamos / desistimos', cancelada: 'Cancelada / deserta / fracassada',
@@ -174,6 +182,52 @@ const dateTime = (v, label) => {
 const pick = (o, keys) => keys.filter((k) => o[k] !== undefined);
 const by = (actor) => actor?.user?.id || null;
 
+// ---------------------------------------------------------------- órgão = cliente PJ do CRM (143)
+const temClientes = () => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'customers'").get();
+const idOuNulo = (v) => (v === '' || v == null || v === 0 || v === '0' ? null : (Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : (() => { throw fail('CLIENTE_INVALIDO', 'Cliente do CRM inválido'); })()));
+/** Confere que o cliente é desta empresa, é PJ (CNPJ) e não foi anonimizado. Devolve { id, name, trade_name, doc }. */
+function clienteOrgao(companyId, customerId) {
+  const c = temClientes() ? db.prepare('SELECT id, name, trade_name, doc, type, anonymized_at FROM customers WHERE id = ? AND company_id = ?').get(customerId, companyId) : null;
+  if (!c) throw fail('CLIENTE_NAO_ENCONTRADO', 'Cliente do CRM não encontrado nesta empresa', 404);
+  if (c.anonymized_at) throw fail('CLIENTE_ANONIMIZADO', 'Este cadastro foi anonimizado (LGPD) e não pode ser ligado');
+  if (c.type !== 'pj') throw fail('CLIENTE_NAO_PJ', 'O órgão precisa ser um cliente pessoa jurídica (com CNPJ) no CRM');
+  return { id: c.id, name: c.name, trade_name: c.trade_name || null, doc: c.doc || null };
+}
+/** Cliente ligado (para mostrar). Se o cadastro sumiu ou foi anonimizado, fica só o texto livre. */
+function clienteLigado(companyId, customerId) {
+  if (!customerId || !temClientes()) return null;
+  const c = db.prepare('SELECT id, name, trade_name, doc, anonymized_at FROM customers WHERE id = ? AND company_id = ?').get(customerId, companyId);
+  return c && !c.anonymized_at ? { id: c.id, name: c.name, trade_name: c.trade_name || null, doc: c.doc || null } : null;
+}
+/** Aplica a escolha do cliente: valida e, se o texto do órgão vier vazio (ou faltar, ao criar), usa o nome do cadastro.
+ *  Ao alterar sem mandar o texto, o órgão escrito antes fica como está. */
+function aplicarCliente(companyId, data, criando = false) {
+  if (!('customer_id' in data) || data.customer_id == null) return null;
+  const c = clienteOrgao(companyId, data.customer_id);
+  if ((criando || 'organ' in data) && !data.organ) data.organ = c.name.slice(0, 160);
+  return c;
+}
+/** Licitações e contratos públicos ligados a um cliente PJ do CRM (bloco da ficha do cliente). */
+export function byCustomer(companyId, customerId) {
+  const id = Number(customerId);
+  const bids = db.prepare('SELECT id, organ, modality, number, status, session_at FROM gov_bids WHERE company_id = ? AND customer_id = ? ORDER BY id DESC LIMIT 50').all(companyId, id)
+    .map((x) => ({ ...x, status_label: BID_STATUS[x.status] || x.status }));
+  const contracts = db.prepare('SELECT id, organ, number, status, start_date, end_date, monthly_cents FROM gov_contracts WHERE company_id = ? AND customer_id = ? ORDER BY id DESC LIMIT 50').all(companyId, id)
+    .map((c) => ({ ...c, status_label: CONTRACT_STATUS[c.status] || c.status }));
+  return { bids, contracts };
+}
+/** Busca de órgãos no cadastro central: só clientes PJ ativos da empresa (nome, fantasia ou CNPJ). */
+export function searchOrgaos(companyId, q = '') {
+  if (!temClientes()) return [];
+  const termo = String(q || '').trim();
+  if (termo.length < 2) return [];
+  const like = `%${termo.toUpperCase()}%`;
+  const dig = termo.replace(/\D/g, '');
+  return db.prepare(`SELECT id, name, trade_name, doc, city, state FROM customers WHERE company_id = ? AND type = 'pj' AND anonymized_at IS NULL
+      AND (upper(name) LIKE ? OR upper(COALESCE(trade_name, '')) LIKE ? OR (? <> '' AND COALESCE(doc, '') LIKE ?))
+    ORDER BY name COLLATE NOCASE LIMIT 10`).all(companyId, like, like, dig, `%${dig}%`);
+}
+
 /** Monta o UPDATE/INSERT a partir das regras de cada campo. */
 function clean(b, rules) {
   const out = {};
@@ -201,6 +255,7 @@ const BID_RULES = {
   counter_appeal_due: (v) => date(v, 'Prazo das contrarrazões'), months: (v) => int(v, 'Duração (meses)'), entity_id: (v) => (v === '' || v == null ? null : Number(v) || null),
   estimated: (v) => cents(v, 'Valor estimado'), our: (v) => cents(v, 'Nosso valor'), winner: (v) => cents(v, 'Valor vencedor'), winner_name: (v) => txt(v, 160),
   vehicles: (v) => int(v, 'Quantidade de veículos'), owner_id: (v) => Number(v) || null, notes: (v) => longTxt(v),
+  customer_id: idOuNulo, // 143: órgão = cliente PJ do CRM (opcional; o texto livre continua)
   status: (v) => { if (!BID_STATUS[v]) throw fail('STATUS_INVALIDO', 'Situação inválida'); return v; },
 };
 const centsCols = (o) => {
@@ -221,7 +276,7 @@ function bidAlerts(x, day = today()) {
   }
   return out;
 }
-const bidRow = (x) => ({ ...x, status_label: BID_STATUS[x.status] || x.status, alerts: bidAlerts(x), entity_name: tender.entityName(x.company_id, x.entity_id), owner_name: x.owner_id ? db.prepare('SELECT name FROM users WHERE id = ?').pluck().get(x.owner_id) : null });
+const bidRow = (x) => ({ ...x, status_label: BID_STATUS[x.status] || x.status, alerts: bidAlerts(x), customer: clienteLigado(x.company_id, x.customer_id), entity_name: tender.entityName(x.company_id, x.entity_id), owner_name: x.owner_id ? db.prepare('SELECT name FROM users WHERE id = ?').pluck().get(x.owner_id) : null });
 
 export function listBids(companyId, { q = '', status = '' } = {}) {
   const like = `%${String(q).trim().toUpperCase()}%`;
@@ -239,19 +294,22 @@ export function getBid(companyId, id) {
 }
 export function createBid(companyId, actor, b = {}) {
   const data = centsCols(clean(b, BID_RULES));
+  aplicarCliente(companyId, data, true);
   if (!data.organ) throw fail('ORGAO_OBRIGATORIO', 'Informe o órgão');
   if (data.entity_id) tender.assertEntity(companyId, data.entity_id);
   const t = now();
   const id = insert('gov_bids', { company_id: companyId, created_by: by(actor), created_at: t, updated_at: t }, data);
-  audit(companyId, { type: 'user', id: by(actor) }, 'licitacao.criada', 'gov_bid', id, { organ: data.organ });
+  audit(companyId, { type: 'user', id: by(actor) }, 'licitacao.criada', 'gov_bid', id, { organ: data.organ, ...(data.customer_id ? { cliente: data.customer_id } : {}) });
   return getBid(companyId, id);
 }
 export function updateBid(companyId, actor, id, b = {}) {
   const cur = getBid(companyId, id);
   const data = centsCols(clean(b, BID_RULES));
-  if ('organ' in data && !data.organ) throw fail('ORGAO_OBRIGATORIO', 'Informe o órgão');
+  if ('organ' in data && !data.organ && !data.customer_id) throw fail('ORGAO_OBRIGATORIO', 'Informe o órgão');
+  aplicarCliente(companyId, data);
   if (data.entity_id) tender.assertEntity(companyId, data.entity_id);
   update('gov_bids', cur.id, data);
+  if ('customer_id' in data && (data.customer_id || null) !== (cur.customer_id || null)) audit(companyId, { type: 'user', id: by(actor) }, 'licitacao.orgao_cliente', 'gov_bid', cur.id, { de: cur.customer_id || null, para: data.customer_id || null });
   if (data.status && data.status !== cur.status) audit(companyId, { type: 'user', id: by(actor) }, 'licitacao.situacao', 'gov_bid', cur.id, { de: cur.status, para: data.status });
   return getBid(companyId, cur.id);
 }
@@ -264,6 +322,7 @@ const CONTRACT_RULES = {
   total: (v) => cents(v, 'Valor total'), monthly: (v) => cents(v, 'Valor mensal'), vehicles: (v) => int(v, 'Quantidade de veículos'),
   inspector_name: (v) => txt(v, 160), inspector_contact: (v) => txt(v, 160), payment_days: (v) => int(v, 'Prazo de pagamento'), notes: (v) => longTxt(v),
   bid_id: (v) => Number(v) || null,
+  customer_id: idOuNulo, // 143: órgão = cliente PJ do CRM (opcional; o texto livre continua)
   status: (v) => { if (!CONTRACT_STATUS[v]) throw fail('STATUS_INVALIDO', 'Situação inválida'); return v; },
 };
 const contractCents = (o) => { for (const [a, b] of [['total', 'total_cents'], ['monthly', 'monthly_cents']]) if (a in o) { o[b] = o[a]; delete o[a]; } return o; };
@@ -307,7 +366,7 @@ function contractRow(c) {
   const inv = invoicesOf(c);
   const open = inv.filter((i) => !i.paid_at);
   return {
-    ...c, status_label: CONTRACT_STATUS[c.status] || c.status, next_readjust: nextReadjust(c.base_date),
+    ...c, status_label: CONTRACT_STATUS[c.status] || c.status, next_readjust: nextReadjust(c.base_date), customer: clienteLigado(c.company_id, c.customer_id),
     open_invoices: open.length, open_cents: open.reduce((s, i) => s + i.amount_cents, 0), late_cents: open.filter((i) => i.late_days > 0).reduce((s, i) => s + i.amount_cents, 0),
     billed_cents: inv.reduce((s, i) => s + i.amount_cents, 0),
     alerts: contractAlerts(c, inv),
@@ -332,24 +391,27 @@ export function createContract(companyId, actor, b = {}) {
     // contrato a partir da licitação ganha: herda órgão, objeto e veículos
     const bid = db.prepare('SELECT * FROM gov_bids WHERE id = ? AND company_id = ?').get(data.bid_id, companyId);
     if (!bid) throw fail('NAO_ENCONTRADA', 'Licitação não encontrada', 404);
-    data = { organ: bid.organ, object: bid.object, vehicles: bid.vehicles, total_cents: bid.our_cents, ...Object.fromEntries(Object.entries(data).filter(([, v]) => v != null)) };
+    data = { organ: bid.organ, object: bid.object, vehicles: bid.vehicles, total_cents: bid.our_cents, ...(bid.customer_id ? { customer_id: bid.customer_id } : {}), ...Object.fromEntries(Object.entries(data).filter(([, v]) => v != null)) };
     if (bid.status !== 'ganha') db.prepare("UPDATE gov_bids SET status = 'ganha', updated_at = ? WHERE id = ?").run(now(), bid.id);
   }
+  aplicarCliente(companyId, data, true);
   if (!data.organ) throw fail('ORGAO_OBRIGATORIO', 'Informe o órgão');
   if (data.start_date && data.end_date && data.end_date < data.start_date) throw fail('DATA_INVALIDA', 'O fim da vigência é antes do início');
   if (data.start_date && !data.base_date && b.base_date === undefined) data.base_date = data.start_date;
   const t = now();
   const id = insert('gov_contracts', { company_id: companyId, created_by: by(actor), created_at: t, updated_at: t }, data);
-  audit(companyId, { type: 'user', id: by(actor) }, 'contrato_publico.criado', 'gov_contract', id, { organ: data.organ, number: data.number || null });
+  audit(companyId, { type: 'user', id: by(actor) }, 'contrato_publico.criado', 'gov_contract', id, { organ: data.organ, number: data.number || null, ...(data.customer_id ? { cliente: data.customer_id } : {}) });
   return getContract(companyId, id);
 }
 export function updateContract(companyId, actor, id, b = {}) {
   const cur = getContract(companyId, id);
   const data = contractCents(clean(b, CONTRACT_RULES));
-  if ('organ' in data && !data.organ) throw fail('ORGAO_OBRIGATORIO', 'Informe o órgão');
+  if ('organ' in data && !data.organ && !data.customer_id) throw fail('ORGAO_OBRIGATORIO', 'Informe o órgão');
+  aplicarCliente(companyId, data);
   const s = data.start_date ?? cur.start_date; const e = data.end_date ?? cur.end_date;
   if (s && e && e < s) throw fail('DATA_INVALIDA', 'O fim da vigência é antes do início');
   update('gov_contracts', cur.id, data);
+  if ('customer_id' in data && (data.customer_id || null) !== (cur.customer_id || null)) audit(companyId, { type: 'user', id: by(actor) }, 'contrato_publico.orgao_cliente', 'gov_contract', cur.id, { de: cur.customer_id || null, para: data.customer_id || null });
   return getContract(companyId, cur.id);
 }
 

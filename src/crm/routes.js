@@ -12,6 +12,7 @@ import { registrarAcesso } from '../core/acesso-dados.js'; // 138: registro de a
 import { customer360 } from './c360.js';
 import * as seg from './segmentos.js';
 import * as rel from './relacionamento.js';
+import { setConsent } from '../marketing-crescimento.js'; // 143: consentimento do formulário com histórico e evidência
 
 const memUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: docs.MAX_BYTES, files: 1 } });
 
@@ -36,7 +37,25 @@ export function crmRouter({ auth, sendText, recordOutgoing }) {
 
   r.get('/meta', auth, ver, wrap(() => ({ stages: crm.STAGES, opp_stages: crm.OPP_STAGES })));
   r.get('/customers', auth, ver, wrap((req) => ({ list: crm.listCustomers(cid(req), { q: String(req.query.q || ''), stage: String(req.query.stage || ''), type: String(req.query.type || '') }) })));
-  r.post('/customers', auth, editar, wrap((req) => crm.createCustomer(cid(req), actor(req), req.body || {})));
+  // 143: o consentimento de marketing marcado/desmarcado no formulário passa pela MESMA função da aba Consentimento do
+  // Marketing (setConsent: histórico em mkt_consents com a evidência, nota LGPD e auditoria). Conceder exige evidência.
+  const sim = (v) => v === true || v === 1 || v === '1' || v === 'true' || v === 'on' || v === 'sim';
+  const consentimentoDoForm = (req, antes) => {
+    const b = req.body || {};
+    if (b.consent_marketing === undefined) return null;
+    const granted = sim(b.consent_marketing);
+    delete b.consent_marketing;
+    if (granted === !!antes) return null;
+    const evidence = String(b.consent_evidence ?? '').trim();
+    if (granted && evidence.length < 8) throw Object.assign(new Error('Escreva como o cliente autorizou (ex.: "pediu pelo WhatsApp em 10/12 para receber promoções"). Sem evidência não dá para registrar o consentimento.'), { code: 'EVIDENCIA_OBRIGATORIA', status: 400 });
+    return { granted, evidence, source: b.consent_source === 'titular' ? 'titular' : 'equipe' };
+  };
+  const gravarConsentimento = (req, id, c) => { if (c) setConsent(cid(req), actor(req), { customer_id: id, granted: c.granted, evidence: c.evidence, source: c.source }); return crm.getCustomer(cid(req), id); };
+  r.post('/customers', auth, editar, wrap((req) => {
+    const c = consentimentoDoForm(req, false);
+    const novo = crm.createCustomer(cid(req), actor(req), req.body || {});
+    return gravarConsentimento(req, novo.id, c);
+  }));
   r.get('/customers/:id', auth, ver, wrap((req) => { const d = crm.customerDetail(cid(req), req.params.id); registrarAcesso(cid(req), req.user, 'customer', d.id, 'ficha do cliente'); return d; }));
   // ----- Ficha 360º (cada bloco conforme a permissão de quem pede) — docs/CRM.md
   r.get('/customers/:id/360', auth, ver, wrap((req) => { const d = customer360(cid(req), actor(req), req.params.id); registrarAcesso(cid(req), req.user, 'customer', Number(req.params.id), 'cliente 360'); return d; }));
@@ -68,7 +87,12 @@ export function crmRouter({ auth, sendText, recordOutgoing }) {
   r.get('/customers/:id/classificacao', auth, wrap((req) => rel.customerScore(cid(req), actor(req), req.params.id)));
   r.post('/customers/:id/restricoes', auth, wrap((req) => rel.proposeRestriction(cid(req), actor(req), req.params.id, req.body || {})));
   r.post('/customers/:id/nps', auth, wrap((req) => rel.staffRecordNps(cid(req), actor(req), req.params.id, req.body || {})));
-  r.put('/customers/:id', auth, editar, wrap((req) => crm.updateCustomer(cid(req), actor(req), req.params.id, req.body || {})));
+  r.put('/customers/:id', auth, editar, wrap((req) => {
+    const antes = crm.getCustomer(cid(req), req.params.id);
+    const c = antes.anonymized_at ? null : consentimentoDoForm(req, antes.consent_marketing);
+    const salvo = crm.updateCustomer(cid(req), actor(req), req.params.id, req.body || {});
+    return gravarConsentimento(req, salvo.id, c);
+  }));
   r.post('/customers/:id/merge', auth, editar, wrap((req) => crm.mergeCustomers(cid(req), actor(req), req.params.id, req.body?.from_id)));
   r.post('/customers/:id/anonymize', auth, wrap((req) => crm.anonymizeCustomer(cid(req), actor(req), req.params.id, req.body?.reason)));
   // ----- LGPD (administrador) -----
