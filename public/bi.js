@@ -10,7 +10,7 @@
   const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '—');
   const qs = (o) => new URLSearchParams(Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v != null))).toString();
   const el = (id) => document.getElementById(id);
-  const fail = (err) => alert(err.message);
+  const fail = (err) => (window.dsToast ? dsToast(err.message, 'danger') : alert(err.message));
   const opts = (obj, cur, empty) => (empty != null ? `<option value="">${esc(empty)}</option>` : '') + Object.entries(obj).map(([k, v]) => `<option value="${esc(k)}"${String(k) === String(cur ?? '') ? ' selected' : ''}>${esc(v)}</option>`).join('');
   const listOpts = (list, cur, empty) => (empty != null ? `<option value="">${esc(empty)}</option>` : '') + list.map((x) => `<option value="${x.id}"${Number(cur) === x.id ? ' selected' : ''}>${esc(x.label || x.name)}</option>`).join('');
   const fmt = (v, t) => (t === 'money' ? brl(v) : t === 'pct' ? pctTxt(v) : t === 'date' ? brDate(v) : v == null ? '—' : t === 'num' ? String(v).replace('.', ',') : esc(String(v)));
@@ -20,29 +20,41 @@
   async function renderInd() {
     try { await loadMeta(); } catch (err) { el('biInd').innerHTML = `<p class="muted">${esc(err.message)}</p>`; return; }
     const m = bx.meta;
-    el('biInd').innerHTML = `<div class="rep-filters">
-        <label>De <input type="date" id="biIF" value="${m.today.slice(0, 8)}01" /></label>
-        <label>Até <input type="date" id="biIT" value="${m.today}" /></label>
-        <label title="Frota, comercial e faturamento (113)">Unidade <select id="biIU">${listOpts(m.units, '', m.restricted ? 'Minhas unidades' : 'Todas')}</select></label>
-        <label>Empresa (faturamento) <select id="biIE">${listOpts(m.entities, '', 'Todas')}</select></label>
+    el('biInd').innerHTML = `<div class="ds-rel"><div class="ds-toolbar">
+        <label class="ds-filter">De <input type="date" id="biIF" value="${m.today.slice(0, 8)}01" /></label>
+        <label class="ds-filter">Até <input type="date" id="biIT" value="${m.today}" /></label>
+        <label class="ds-filter" title="Frota, comercial e faturamento (113)">Unidade <select id="biIU">${listOpts(m.units, '', m.restricted ? 'Minhas unidades' : 'Todas')}</select></label>
+        <label class="ds-filter">Empresa (faturamento) <select id="biIE">${listOpts(m.entities, '', 'Todas')}</select></label>
         <button type="button" class="btn primary" data-bi="ind-ver">Ver</button>
       </div><div id="biIOut"></div>
-      <p class="muted small-note">Compara o período com o <b>período anterior de mesmo tamanho</b> e com o <b>mesmo período do ano anterior</b>. Só números que já estão no sistema; aparecem só os blocos que você pode ver. Detalhes por categoria, unidade, carro, vendedor e cliente: aba 📈 Relatórios › "Indicadores da locadora".</p>`;
+      <p class="ds-rel-nota">Compara o período com o <b>período anterior de mesmo tamanho</b> e com o <b>mesmo período do ano anterior</b>. Só números que já estão no sistema; aparecem só os blocos que você pode ver. Detalhes por categoria, unidade, carro, vendedor e cliente: aba 📈 Relatórios › "Indicadores da locadora".</p></div>`;
     loadInd();
   }
   const indParams = () => ({ from: el('biIF').value, to: el('biIT').value, unit_id: el('biIU').value, entity_id: el('biIE').value });
+  const selTxt = (id) => { const s = el(id); return s && s.value ? s.options[s.selectedIndex].textContent.trim() : ''; };
   async function loadInd() {
     let r;
-    try { r = await api(`/api/bi/indicadores?${qs(indParams())}`); } catch (err) { el('biIOut').innerHTML = `<p class="muted">${esc(err.message)}</p>`; return; }
-    const arrow = (s, d) => (d.pct == null ? '' : `<small style="color:${s === 'melhor' ? '#1e8e3e' : s === 'pior' ? '#c0392b' : 'inherit'}">${d.pct > 0 ? '▲' : d.pct < 0 ? '▼' : '='} ${String(d.pct).replace('.', ',')}%</small>`);
+    const out = el('biIOut'); out.style.opacity = '.55';
+    try { r = await api(`/api/bi/indicadores?${qs(indParams())}`); } catch (err) { out.style.opacity = ''; dsError(out, err, loadInd); return; }
+    out.style.opacity = '';
+    const sinal = (s) => (s === 'melhor' ? 'up' : s === 'pior' ? 'down' : '');
+    const arrow = (s, d) => (d.pct == null ? '' : `<small class="ds-kpi-delta ${sinal(s)}">${d.pct > 0 ? '▲' : d.pct < 0 ? '▼' : '='} ${String(d.pct).replace('.', ',')}%${s === 'melhor' ? ' (melhor)' : s === 'pior' ? ' (pior)' : ''}</small>`);
     const blocos = [...new Set(r.items.map((x) => x.bloco))];
-    el('biIOut').innerHTML = `<p class="row"><a class="btn small" href="/api/bi/indicadores.xlsx?${qs(indParams())}">⬇️ Excel</a> <a class="btn small" href="/api/bi/indicadores.csv?${qs(indParams())}">⬇️ CSV</a></p>
-      ${r.sem_acesso.length ? `<p class="muted small-note">🔒 Fora deste painel: ${r.sem_acesso.map(esc).join(' · ')}</p>` : ''}
-      ${r.items.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Indicador</th><th>${brDate(r.from)} a ${brDate(r.to)}</th><th>Anterior<br><small class="muted">${brDate(r.anterior.from)} a ${brDate(r.anterior.to)}</small></th><th>Ano anterior<br><small class="muted">${brDate(r.ano_anterior.from)} a ${brDate(r.ano_anterior.to)}</small></th></tr>
-        ${blocos.map((b) => `<tr><th colspan="4" style="text-align:left">${esc(b)}</th></tr>${r.items.filter((x) => x.bloco === b).map((x) => `<tr><td>${esc(x.label)}</td><td class="n"><b>${fmt(x.atual, x.type)}</b></td>
-          <td class="n">${fmt(x.anterior, x.type)} ${arrow(x.sinal_anterior, x.var_anterior)}</td><td class="n">${fmt(x.ano_anterior, x.type)} ${arrow(x.sinal_ano_anterior, x.var_ano_anterior)}</td></tr>`).join('')}`).join('')}
-      </table></div>` : '<p class="muted">Nenhum indicador disponível para as suas permissões.</p>'}
-      <p class="muted small-note">▲/▼ = variação do período atual sobre o comparado; verde é melhor, vermelho é pior (para custo, oficina, ociosidade e inadimplência, menor é melhor).</p>`;
+    // destaques: o primeiro indicador de cada bloco (até 4), com a variação sobre o período anterior
+    const kpis = blocos.map((b) => r.items.find((x) => x.bloco === b)).filter(Boolean).slice(0, 4);
+    const xq = qs({ ...indParams(), cabecalho: 1 });
+    out.innerHTML = `<div class="ds-rel"><div id="biIHead"></div>
+      <div class="ds-rel-acoes"><a class="btn small" href="/api/bi/indicadores.xlsx?${xq}">⬇️ Excel</a> <a class="btn small" href="/api/bi/indicadores.csv?${xq}">⬇️ CSV</a></div>
+      ${r.sem_acesso.length ? `<p class="ds-rel-nota">🔒 Fora deste painel: ${r.sem_acesso.map(esc).join(' · ')}</p>` : ''}
+      ${kpis.length ? `<div class="ds-kpis">${kpis.map((x) => `<div class="ds-kpi${x.sinal_anterior === 'pior' ? ' alerta' : ''}"><span class="ds-kpi-label">${esc(x.bloco)} · ${esc(x.label)}</span><strong class="ds-kpi-value ds-num">${fmt(x.atual, x.type)}</strong>${arrow(x.sinal_anterior, x.var_anterior) || '<span class="ds-kpi-sub">sem comparação</span>'}</div>`).join('')}</div>` : ''}
+      ${r.items.length ? `<div class="ds-table-wrap"><table class="ds-table"><thead><tr><th>Indicador</th><th class="ds-num">${brDate(r.from)} a ${brDate(r.to)}</th><th class="ds-num">Anterior<br><small>${brDate(r.anterior.from)} a ${brDate(r.anterior.to)}</small></th><th class="ds-num">Ano anterior<br><small>${brDate(r.ano_anterior.from)} a ${brDate(r.ano_anterior.to)}</small></th></tr></thead><tbody>
+        ${blocos.map((b) => `<tr><th colspan="4" style="text-align:left;position:static">${esc(b)}</th></tr>${r.items.filter((x) => x.bloco === b).map((x) => `<tr><td>${esc(x.label)}</td><td class="ds-num"><b>${fmt(x.atual, x.type)}</b></td>
+          <td class="ds-num">${fmt(x.anterior, x.type)} ${arrow(x.sinal_anterior, x.var_anterior)}</td><td class="ds-num">${fmt(x.ano_anterior, x.type)} ${arrow(x.sinal_ano_anterior, x.var_ano_anterior)}</td></tr>`).join('')}`).join('')}
+      </tbody></table></div>` : '<div id="biIEmpty"></div>'}
+      <p class="ds-rel-nota">▲/▼ = variação do período atual sobre o comparado; verde é melhor, vermelho é pior (para custo, oficina, ociosidade e inadimplência, menor é melhor).</p></div>`;
+    dsRelatorioHead(el('biIHead'), { titulo: 'Indicadores da locadora', periodo: { de: r.from, ate: r.to }, empresa: selTxt('biIE') || 'Todas', unidade: selTxt('biIU') || (bx.meta?.restricted ? 'Minhas unidades' : 'Todas'),
+      criterios: [['Comparado com', `${brDate(r.anterior.from)} a ${brDate(r.anterior.to)} e ${brDate(r.ano_anterior.from)} a ${brDate(r.ano_anterior.to)}`]] });
+    if (!r.items.length) dsEmpty(el('biIEmpty'), { icone: '🔒', titulo: 'Nenhum indicador disponível', texto: 'Suas permissões não incluem os módulos de origem destes indicadores.' });
   }
 
   // ======================================================== 🏁 METAS

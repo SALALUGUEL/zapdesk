@@ -695,12 +695,27 @@ export function drill(cid, actor, id, f = {}) {
   const list = items.filter((it) => months.has(it.month) && (it.cat || null) === catId && (it.cc || null) === ccId && (catId || !kind || it.kind === kind)).map((it) => ({ ...it.ref, valor_cents: it.value }));
   return { basis, category: catId ? cats.byId.get(catId)?.label || null : null, list, total_cents: sum(list, (x) => x.valor_cents) };
 }
+/** Cabeçalho padrão de critérios na exportação (frente 131, opcional: ?cabecalho=1). Mesmo texto do dsRelatorioHead. */
+const nowBr = () => new Date().toLocaleString('pt-BR', { timeZone: 'America/Cuiaba', dateStyle: 'short', timeStyle: 'short' });
+export function headerRows(f, linhas, u) {
+  if (!truthy(f.cabecalho)) return [];
+  return [...linhas.filter(([, v]) => v != null && v !== ''), ['Gerado em', `${nowBr()} (Cuiabá)`], ['Gerado por', u?.name || ''], []];
+}
+export const entityLabel = (cid, id) => (id ? entityName(entityRow(cid, id)) : 'Todas');
+export const unitLabel = (cid, actor, unitId) => {
+  if (unitId) return db.prepare('SELECT name FROM units WHERE id = ? AND company_id = ?').pluck().get(Number(unitId), cid) || '—';
+  return scopeOf(actor, cid) ? 'Minhas unidades' : 'Todas';
+};
 export function compareFile(cid, actor, id, fmt, f = {}) {
   const u = viewer(actor);
   const r = compare(cid, actor, id, f);
+  const ccSel = f.cost_center_id ? ccAll(cid).find((c) => c.id === Number(f.cost_center_id)) : null;
+  const head = headerRows(f, [['Relatório', 'Orçado × realizado'], ['Período', `${r.month_label}/${r.budget.year} e acumulado do ano`], ['Empresa', r.budget.entity_name], ['Unidade', 'Todas'],
+    ['Versão', `${r.budget.year} · v${r.budget.version} · ${r.budget.name} (${r.budget.status_label})`], ['Base', r.basis_label], ['Tipo', f.kind === 'despesa' ? 'Só despesas' : f.kind === 'receita' ? 'Só receitas' : 'Receitas e despesas'],
+    ['Centro de custo', ccSel ? ccLabel(ccSel) : 'Todos']], u);
   const n = (c) => Number((c / 100).toFixed(2));
   const p = (x) => (x == null ? '' : x);
-  const data = [['Tipo', 'Categoria', 'Centro de custo', `Orçado ${r.month_label}`, `Realizado ${r.month_label}`, 'Variação R$', 'Variação %', 'Orçado acumulado', 'Realizado acumulado', 'Variação acum. R$', 'Variação acum. %', 'Orçado no ano', 'Situação'],
+  const data = [...head, ['Tipo', 'Categoria', 'Centro de custo', `Orçado ${r.month_label}`, `Realizado ${r.month_label}`, 'Variação R$', 'Variação %', 'Orçado acumulado', 'Realizado acumulado', 'Variação acum. R$', 'Variação acum. %', 'Orçado no ano', 'Situação'],
     ...r.rows.map((x) => [x.kind === 'receita' ? 'Receita' : 'Despesa', x.category, x.cost_center, n(x.mes.orcado_cents), n(x.mes.realizado_cents), n(x.mes.variacao_cents), p(x.mes.variacao_pct),
       n(x.ytd.orcado_cents), n(x.ytd.realizado_cents), n(x.ytd.variacao_cents), p(x.ytd.variacao_pct), n(x.ano_orcado_cents), x.nao_orcado ? 'Não orçado' : x.estouro_ytd ? (x.kind === 'receita' ? 'Abaixo do orçado' : 'Estouro') : 'Dentro']),
     ...[['Total receitas', r.totals.receitas], ['Total despesas', r.totals.despesas]].map(([l, t]) => ['', l, '', n(t.mes.orcado_cents), n(t.mes.realizado_cents), n(t.mes.variacao_cents), p(t.mes.variacao_pct), n(t.ytd.orcado_cents), n(t.ytd.realizado_cents), n(t.ytd.variacao_cents), p(t.ytd.variacao_pct), n(t.ano_orcado_cents), '']),
@@ -949,7 +964,8 @@ export function reportFile(cid, actor, key, fmt, f = {}) {
     if (t === 'int') return numeric ? Number(v) || 0 : String(v ?? 0);
     return v ?? '';
   };
-  const data = [r.columns.map((c) => (c.type === 'pct' && numeric ? `${c.label} (%)` : c.label)), ...r.rows.map((row) => row.map((v, i) => cell(v, r.columns[i].type)))];
+  const head = headerRows(f, [['Relatório', r.title], ['Período', `${brDate(r.from)} a ${brDate(r.to)}`], ['Empresa', entityLabel(cid, f.entity_id)], ['Unidade', unitLabel(cid, actor, f.unit_id)]], actor.user);
+  const data = [...head, r.columns.map((c) => (c.type === 'pct' && numeric ? `${c.label} (%)` : c.label)), ...r.rows.map((row) => row.map((v, i) => cell(v, r.columns[i].type)))];
   audit(cid, who(actor.user), 'relatorios.exportado', 'report', null, { relatorio: key, formato: fmt, de: r.from, ate: r.to, linhas: r.rows.length });
   return fileOut(`${key}_${r.from}_${r.to}`, fmt, data, r.title.slice(0, 31));
 }

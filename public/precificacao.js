@@ -87,7 +87,6 @@
     let a;
     try { a = await api(`/api/precificacao/categorias/${id}?${qs({ date: px.date })}`); } catch (err) { return fail(err); }
     const d = px.data, r = a.rules, p = a.price, can = d.can_approve;
-    const maxOcc = Math.max(0.01, ...a.occupancy.monthly.map((m) => m.occupancy || 0));
     const pend = a.suggestions.find((s) => s.status === 'pendente');
     $('#pxBody').innerHTML = `
       <p><button type="button" class="btn small" id="pxBack">← Categorias</button> <b style="font-size:1.1em">${esc(a.category.name)}</b> ${flags(a.flags)}</p>
@@ -101,7 +100,7 @@
           <p>30 dias: <b>${pct(a.occupancy.d30)}</b> · 90 dias: <b>${pct(a.occupancy.d90)}</b> · próximos 30 dias: <b>${pct(a.occupancy.future)}</b> <small class="muted">(${a.occupancy.future_detail.booked_days} diária(s) em pedidos confirmados/aprovados, ${a.occupancy.future_detail.capacity} carro(s))</small></p>
           <p class="muted">Usada nas faixas: ${esc(a.occupancy.basis_label)} = ${pct(a.occupancy.basis_value)} · ocupação esperada para o equilíbrio: ${pct(a.occupancy.expected)} ${a.occupancy.expected_source === 'regra' ? '(regra)' : a.occupancy.expected_source === 'real_90d' ? '(real dos últimos 90 dias)' : '(falta: informe nas regras)'}</p>
           <p class="muted">Mesmo mês do ano passado: ${a.occupancy.same_month_last_year ? `<b>${pct(a.occupancy.same_month_last_year.occupancy)}</b> (${esc(a.occupancy.same_month_last_year.month)})` : 'sem dados'}</p>
-          <svg viewBox="0 0 390 70" width="100%" height="70" role="img" aria-label="Ocupação mês a mês">${a.occupancy.monthly.map((m, i) => { const h = m.occupancy == null ? 0 : Math.round((m.occupancy / maxOcc) * 50); return `<g><rect x="${i * 30 + 2}" y="${55 - h}" width="24" height="${h}" fill="#5b8def"><title>${esc(m.month)}: ${m.occupancy == null ? 'sem dados' : pct(m.occupancy)}</title></rect><text x="${i * 30 + 14}" y="67" font-size="8" text-anchor="middle" fill="currentColor">${esc(m.month.slice(5))}</text></g>`; }).join('')}</svg>
+          ${dsChartSlot({ tipo: 'barras', formato: 'fracao', titulo: 'Ocupação mês a mês', altura: 160, rotuloCategoria: 'Mês', rotulos: a.occupancy.monthly.map((m) => m.month), series: [{ nome: 'Ocupação', cor: 2, valores: a.occupancy.monthly.map((m) => m.occupancy) }] })}
         </fieldset>
       </div>
       <fieldset class="bc-box"><legend>🧮 Como a sugestão foi calculada</legend>

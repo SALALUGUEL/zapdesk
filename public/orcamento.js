@@ -8,12 +8,11 @@
 (() => {
   const ox = { meta: null, cur: null, cmp: null, report: null };
   const brl = (c) => (c == null ? '—' : (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
-  const short = (c) => { const v = Number(c) / 100; const a = Math.abs(v); return a >= 1e6 ? `${(v / 1e6).toFixed(1).replace('.', ',')} mi` : a >= 1e3 ? `${(v / 1e3).toFixed(1).replace('.', ',')} mil` : v.toFixed(0); };
   const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '—');
   const money2 = (c) => (c ? (c / 100).toFixed(2).replace('.', ',') : '');
   const pct = (p) => (p == null ? '—' : `${p > 0 ? '+' : ''}${String(p).replace('.', ',')}%`);
   const el = (id) => $(`#${id}`);
-  const fail = (err) => alert(err.message);
+  const fail = (err) => (window.dsToast ? dsToast(err.message, 'danger') : alert(err.message));
   const qs = (o) => new URLSearchParams(Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v != null))).toString();
   const opt = (obj, cur, empty) => (empty != null ? `<option value="">${esc(empty)}</option>` : '') + Object.entries(obj).map(([k, v]) => `<option value="${k}"${String(k) === String(cur ?? '') ? ' selected' : ''}>${esc(v)}</option>`).join('');
   const ents = (cur, empty = 'Grupo todo') => `<option value="">${esc(empty)}</option>${ox.meta.entities.map((e) => `<option value="${e.id}"${Number(cur) === e.id ? ' selected' : ''}>${esc(e.label)}</option>`).join('')}`;
@@ -121,13 +120,13 @@
     const pick = budgetId || ox.cmp?.budget?.id || (list.find((b) => b.status === 'aprovado' && b.year === year()) || list.find((b) => b.status === 'aprovado') || list[0]).id;
     const sel = list.find((b) => b.id === Number(pick)) || list[0];
     const curMonth = sel.year === year() ? Number(ox.meta.today.slice(5, 7)) : 12;
-    el('orcCmp').innerHTML = `<div class="rep-filters">
-        <label>Versão <select id="orcCV">${list.map((b) => `<option value="${b.id}"${b.id === sel.id ? ' selected' : ''}>${esc(`${b.year} · v${b.version} · ${b.name} — ${b.status_label} (${b.entity_name})`)}</option>`).join('')}</select></label>
-        <label>Base <select id="orcCB">${opt(ox.meta.bases, 'caixa')}</select></label>
-        <label>Mês de referência <select id="orcCM">${ox.meta.months.map((x, i) => `<option value="${i + 1}"${i + 1 === curMonth ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
-        <label>Tipo <select id="orcCK"><option value="">Receitas e despesas</option><option value="despesa">Só despesas</option><option value="receita">Só receitas</option></select></label>
-        <label>Centro de custo <select id="orcCC">${ccOpts('', 'Todos')}</select></label>
-      </div><div id="orcCOut"></div><div id="orcDrill"></div>`;
+    el('orcCmp').innerHTML = `<div class="ds-rel"><div class="ds-toolbar">
+        <label class="ds-filter" style="flex:1 1 280px">Versão <select id="orcCV">${list.map((b) => `<option value="${b.id}"${b.id === sel.id ? ' selected' : ''}>${esc(`${b.year} · v${b.version} · ${b.name} — ${b.status_label} (${b.entity_name})`)}</option>`).join('')}</select></label>
+        <label class="ds-filter">Base <select id="orcCB">${opt(ox.meta.bases, 'caixa')}</select></label>
+        <label class="ds-filter">Mês de referência <select id="orcCM">${ox.meta.months.map((x, i) => `<option value="${i + 1}"${i + 1 === curMonth ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
+        <label class="ds-filter">Tipo <select id="orcCK"><option value="">Receitas e despesas</option><option value="despesa">Só despesas</option><option value="receita">Só receitas</option></select></label>
+        <label class="ds-filter">Centro de custo <select id="orcCC">${ccOpts('', 'Todos')}</select></label>
+      </div><div id="orcCOut"></div><div id="orcDrill"></div></div>`;
     ['#orcCV', '#orcCB', '#orcCM', '#orcCK', '#orcCC'].forEach((s) => { $(s).onchange = loadCmp; });
     loadCmp();
   }
@@ -137,42 +136,32 @@
     el('orcDrill').innerHTML = '';
     try { ox.cmp = await api(`/api/orcamento/versoes/${id}/comparativo?${qs(p)}`); } catch (err) { el('orcCOut').innerHTML = `<p class="muted">${esc(err.message)}</p>`; return; }
     const r = ox.cmp; const t = r.totals; const ml = r.month_label;
-    const card = (label, v, kind) => `<div class="kpi ${kind && v.variacao_cents && ((kind === 'despesa') === (v.variacao_cents > 0)) ? 'alert' : ''}"><b>${brl(v.realizado_cents)}</b><span>${esc(label)}</span><small class="kpi-sub">orçado ${brl(v.orcado_cents)} · variação ${brl(v.variacao_cents)} (${pct(v.variacao_pct)})</small></div>`;
-    const cell = (row, v, scope) => `<td class="n">${brl(v.orcado_cents)}</td><td class="n">${r.can_drill && v.realizado_cents ? `<button type="button" class="link" data-orc-drill="${scope}" data-cat="${row.category_id || ''}" data-cc="${row.cost_center_id || ''}" data-kind="${row.kind}">${brl(v.realizado_cents)}</button>` : brl(v.realizado_cents)}</td><td class="n ${(row.kind === 'despesa' ? v.variacao_cents > 0 : v.variacao_cents < 0) ? 'orc-over' : ''}">${brl(v.variacao_cents)}<br><small>${pct(v.variacao_pct)}</small></td>`;
-    el('orcCOut').innerHTML = `<div class="kpis">${card(`Receitas em ${ml}`, t.receitas.mes, 'receita')}${card(`Despesas em ${ml}`, t.despesas.mes, 'despesa')}${card(`Receitas no ano até ${ml}`, t.receitas.ytd, 'receita')}${card(`Despesas no ano até ${ml}`, t.despesas.ytd, 'despesa')}${card(`Resultado no ano até ${ml}`, t.resultado.ytd, 'receita')}</div>
-      ${r.estouros ? `<p class="orc-over">⚠️ ${r.estouros} linha(s) com estouro (despesa acima ou receita abaixo do orçado) no acumulado.</p>` : ''}
-      ${r.notes.map((n) => `<p class="muted small-note">ℹ️ ${esc(n)}</p>`).join('')}
-      <div class="cx-chart">${chart(r)}</div>
-      <p class="row"><a class="btn small" href="/api/orcamento/versoes/${r.budget.id}/comparativo.xlsx?${qs(cmpParams())}">⬇️ Excel</a> <a class="btn small" href="/api/orcamento/versoes/${r.budget.id}/comparativo.csv?${qs(cmpParams())}">⬇️ CSV</a></p>
-      <div class="table-wrap"><table class="table com-table"><tr><th>Categoria / centro de custo</th><th>Orçado ${ml}</th><th>Realizado ${ml}</th><th>Variação</th><th>Orçado acum.</th><th>Realizado acum.</th><th>Variação acum.</th><th>Orçado no ano</th></tr>
-        ${r.rows.map((x) => `<tr class="${x.estouro_ytd ? 'orc-row-over' : ''}"><td><small>${x.kind === 'receita' ? '🟢' : '🔴'} ${esc(x.category)}${x.nao_orcado ? ' <span class="fr-al fr-al-soon">não orçado</span>' : ''}${x.estouro_ytd ? ` <span class="fr-al fr-al-late">${x.kind === 'receita' ? 'abaixo' : 'estouro'}</span>` : ''}</small>${x.cost_center ? `<br><small class="muted">${esc(x.cost_center)}</small>` : ''}</td>
-          ${cell(x, x.mes, 'mes')}${cell(x, x.ytd, 'ytd')}<td class="n">${brl(x.ano_orcado_cents)}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">Nada orçado nem realizado no filtro.</td></tr>'}</table></div>
-      <p class="muted small-note">${esc(r.basis_label)}. Variação = realizado − orçado. O realizado vai para a linha orçada mais próxima (a categoria ou a categoria-mãe; idem centro de custo). Na base caixa, o centro de custo da movimentação é ligado pelo código ou nome do centro cadastrado.${r.can_drill ? ' Clique no realizado para ver as movimentações.' : ''}</p>`;
+    const card = (label, v, kind) => { const ruim = kind && v.variacao_cents && ((kind === 'despesa') === (v.variacao_cents > 0)); return `<div class="ds-kpi${ruim ? ' alerta' : ''}"><span class="ds-kpi-label">${esc(label)}</span><strong class="ds-kpi-value ds-num">${brl(v.realizado_cents)}</strong><span class="ds-kpi-sub">orçado ${brl(v.orcado_cents)}</span><span class="ds-kpi-delta ${!v.variacao_cents ? '' : ruim ? 'down' : 'up'}">${v.variacao_cents > 0 ? '▲' : v.variacao_cents < 0 ? '▼' : ''} ${brl(v.variacao_cents)} (${pct(v.variacao_pct)})</span></div>`; };
+    const cell = (row, v, scope) => `<td class="ds-num">${brl(v.orcado_cents)}</td><td class="ds-num">${r.can_drill && v.realizado_cents ? `<button type="button" class="link" data-orc-drill="${scope}" data-cat="${row.category_id || ''}" data-cc="${row.cost_center_id || ''}" data-kind="${row.kind}">${brl(v.realizado_cents)}</button>` : brl(v.realizado_cents)}</td><td class="ds-num ${(row.kind === 'despesa' ? v.variacao_cents > 0 : v.variacao_cents < 0) ? 'ds-ruim' : ''}">${brl(v.variacao_cents)}<br><small>${pct(v.variacao_pct)}</small></td>`;
+    const xq = qs({ ...cmpParams(), cabecalho: 1 });
+    el('orcCOut').innerHTML = `<div class="ds-rel"><div id="orcCHead"></div>
+      <div class="ds-rel-acoes"><a class="btn small" href="/api/orcamento/versoes/${r.budget.id}/comparativo.xlsx?${xq}">⬇️ Excel</a> <a class="btn small" href="/api/orcamento/versoes/${r.budget.id}/comparativo.csv?${xq}">⬇️ CSV</a></div>
+      <div class="ds-kpis">${card(`Receitas em ${ml}`, t.receitas.mes, 'receita')}${card(`Despesas em ${ml}`, t.despesas.mes, 'despesa')}${card(`Receitas no ano até ${ml}`, t.receitas.ytd, 'receita')}${card(`Despesas no ano até ${ml}`, t.despesas.ytd, 'despesa')}${card(`Resultado no ano até ${ml}`, t.resultado.ytd, 'receita')}</div>
+      ${r.estouros ? `<p class="orc-over" role="alert">⚠️ ${r.estouros} linha(s) com estouro (despesa acima ou receita abaixo do orçado) no acumulado.</p>` : ''}
+      ${r.notes.map((n) => `<p class="ds-rel-nota">ℹ️ ${esc(n)}</p>`).join('')}
+      <div id="orcCChart" class="dsc-host"></div>
+      <div class="ds-table-wrap" style="max-height:60vh"><table class="ds-table"><thead><tr><th>Categoria / centro de custo</th><th class="ds-num">Orçado ${ml}</th><th class="ds-num">Realizado ${ml}</th><th class="ds-num">Variação</th><th class="ds-num">Orçado acum.</th><th class="ds-num">Realizado acum.</th><th class="ds-num">Variação acum.</th><th class="ds-num">Orçado no ano</th></tr></thead><tbody>
+        ${r.rows.map((x) => `<tr class="${x.estouro_ytd ? 'orc-row-over' : ''}"><td><small>${x.kind === 'receita' ? '🟢' : '🔴'} ${esc(x.category)}${x.nao_orcado ? ' <span class="ds-badge warn">não orçado</span>' : ''}${x.estouro_ytd ? ` <span class="ds-badge danger">${x.kind === 'receita' ? 'abaixo' : 'estouro'}</span>` : ''}</small>${x.cost_center ? `<br><small class="muted">${esc(x.cost_center)}</small>` : ''}</td>
+          ${cell(x, x.mes, 'mes')}${cell(x, x.ytd, 'ytd')}<td class="ds-num">${brl(x.ano_orcado_cents)}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">Nada orçado nem realizado no filtro.</td></tr>'}</tbody></table></div>
+      <p class="ds-rel-nota">${esc(r.basis_label)}. Variação = realizado − orçado. O realizado vai para a linha orçada mais próxima (a categoria ou a categoria-mãe; idem centro de custo). Na base caixa, o centro de custo da movimentação é ligado pelo código ou nome do centro cadastrado.${r.can_drill ? ' Toque no valor realizado para ver as movimentações.' : ''}</p></div>`;
+    dsRelatorioHead($('#orcCHead'), { titulo: 'Orçado × realizado', periodo: `${ml}/${r.budget.year} e acumulado do ano`, empresa: r.budget.entity_name, unidade: 'Todas',
+      criterios: [['Versão', `v${r.budget.version} · ${r.budget.name} (${r.budget.status_label})`], ['Base', r.basis_label], ['Tipo', selTxt('orcCK') || 'Receitas e despesas'], ['Centro de custo', selTxt('orcCC') || 'Todos']] });
+    chart(r);
   }
-  /** Barras agrupadas por mês: orçado × realizado (despesas, ou receitas se o filtro for só receitas). */
+  /** Barras agrupadas por mês: orçado × realizado (despesas, ou receitas se o filtro for só receitas); clique no mês abre as movimentações. */
   function chart(r) {
     const kind = $('#orcCK').value === 'receita' ? 'receitas' : 'despesas';
     const o = r.totals[kind].orcado; const re = r.totals[kind].realizado;
-    const W = 720, H = 240, L = 64, R = 16, T = 26, B = 30;
-    let max = Math.max(1, ...o, ...re); const min = Math.min(0, ...re);
-    max *= 1.08;
-    const y = (v) => T + ((max - v) / (max - min)) * (H - T - B);
-    const step = (W - L - R) / 12; const bw = Math.max(4, step / 2 - 4);
-    const grid = [0, 0.25, 0.5, 0.75, 1].map((k) => { const v = min + (max - min) * k; return `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="cx-grid"/><text x="${L - 6}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" class="cx-ax">${esc(short(v))}</text>`; }).join('');
-    const bars = ox.meta.months.map((lab, i) => {
-      const x = L + i * step + step / 2;
-      const h = (v) => Math.max(v ? 1 : 0, Math.abs(y(0) - y(v)));
-      const over = kind === 'despesas' ? re[i] > o[i] : re[i] < o[i];
-      return `<g><title>${esc(`${lab}: orçado ${brl(o[i])}, realizado ${brl(re[i])}`)}</title>
-        <rect class="cx-in" x="${(x - bw - 1).toFixed(1)}" y="${y(Math.max(0, o[i])).toFixed(1)}" width="${bw.toFixed(1)}" height="${h(o[i]).toFixed(1)}" rx="2" opacity=".55"/>
-        <rect class="${over && i < r.month ? 'cx-out' : 'cx-in'}" x="${(x + 1).toFixed(1)}" y="${y(Math.max(0, re[i])).toFixed(1)}" width="${bw.toFixed(1)}" height="${h(re[i]).toFixed(1)}" rx="2"/>
-        <text x="${x.toFixed(1)}" y="${H - B + 16}" text-anchor="middle" class="cx-ax"${i + 1 === r.month ? ' font-weight="bold"' : ''}>${esc(lab)}</text></g>`;
-    }).join('');
-    return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="max-width:none" role="img" aria-label="${esc(`${kind === 'despesas' ? 'Despesas' : 'Receitas'} orçadas e realizadas por mês`)}">
-      <g transform="translate(${L},10)"><rect width="10" height="10" rx="2" class="cx-in" opacity=".55"/><text x="14" y="9" class="cx-ax">Orçado (${kind})</text>
-        <rect x="140" width="10" height="10" rx="2" class="cx-in"/><text x="154" y="9" class="cx-ax">Realizado</text>
-        <rect x="230" width="10" height="10" rx="2" class="cx-out"/><text x="244" y="9" class="cx-ax">${kind === 'despesas' ? 'Realizado acima do orçado' : 'Realizado abaixo do orçado'}</text></g>
-      ${grid}<line x1="${L}" x2="${W - R}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}" class="cx-zero"/>${bars}</svg>`;
+    dsChart($('#orcCChart'), {
+      tipo: 'barras', formato: 'brl', titulo: `${kind === 'despesas' ? 'Despesas' : 'Receitas'} orçadas e realizadas por mês`, rotulos: ox.meta.months, rotuloCategoria: 'Mês',
+      series: [{ nome: `Orçado (${kind})`, valores: o, cor: 2 }, { nome: 'Realizado', valores: re, cor: 3 }],
+      destaque: { nome: kind === 'despesas' ? 'Realizado acima do orçado' : 'Realizado abaixo do orçado', cor: 1, teste: (si, i) => si === 1 && i < r.month && (kind === 'despesas' ? re[i] > o[i] : re[i] < o[i]) },
+    });
   }
   async function showDrill(b) {
     const p = { basis: $('#orcCB').value, category_id: b.dataset.cat, cost_center_id: b.dataset.cc, kind: b.dataset.kind, month: b.dataset.orcDrill === 'ytd' ? 'ytd' : $('#orcCM').value, ate: $('#orcCM').value };
@@ -212,46 +201,81 @@
       <p class="row"><button class="btn primary">Salvar</button> <button type="button" class="btn" data-orc="fecha-cc">Cancelar</button></p></form>`;
   }
 
-  // ======================================================== RELATÓRIOS
+  // ======================================================== RELATÓRIOS (padrão de relatório da frente 131: cabeçalho, filtros, KPIs, ds-chart, tabela com detalhe)
+  // Relatórios em que somar as colunas em R$ das linhas dá um total verdadeiro (lista de lançamentos/itens ou meses).
+  const SOMAVEIS = new Set(['faturamento', 'faturamento_cnpj', 'contas_receber', 'contas_pagar', 'fluxo_caixa', 'movimentacoes', 'centros_custo', 'rentabilidade', 'os_manutencao', 'compras', 'sinistros', 'multas', 'combustivel']);
+  const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const mesBr = (v) => { const m = String(v ?? '').match(/^(\d{4})-(\d{2})$/); return m ? `${MESES[Number(m[2]) - 1]}/${m[1].slice(2)}` : String(v ?? ''); };
+  const selTxt = (id) => { const s = $(`#${id}`); return s && s.value ? s.options[s.selectedIndex]?.textContent?.trim() : ''; };
   async function renderReports() {
     let list;
-    try { list = (await api('/api/orcamento/relatorios')).list; } catch (err) { el('orcRel').innerHTML = `<p class="muted">${esc(err.message)}</p>`; return; }
+    try { list = (await api('/api/orcamento/relatorios')).list; } catch (err) { dsError(el('orcRel'), err, renderReports); return; }
     const mods = [...new Set(list.map((r) => r.module))];
-    el('orcRel').innerHTML = `<div class="rep-filters">
-        <label style="flex:1">Relatório <select id="orcRK">${mods.map((m) => `<optgroup label="${esc(m)}">${list.filter((r) => r.module === m).map((r) => `<option value="${r.key}"${r.available ? '' : ' disabled'}>${esc(r.title)}${r.available ? '' : ' (módulo sem dados)'}</option>`).join('')}</optgroup>`).join('')}</select></label>
-        <label>De <input type="date" id="orcRF" value="${ox.meta.today.slice(0, 4)}-01-01" /></label>
-        <label>Até <input type="date" id="orcRT" value="${ox.meta.today}" /></label>
-        <label>Empresa <select id="orcRE">${ents('', 'Todas')}</select></label>
-        <label>Unidade <select id="orcRU"><option value="">Todas</option>${(ox.meta.report_units || []).map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select></label>
-        <button type="button" class="btn primary" data-orc="ver-rel">Ver</button>
+    el('orcRel').innerHTML = `<div class="ds-rel">
+      <div class="ds-toolbar">
+        <label class="ds-filter" style="flex:1 1 280px">Relatório <select id="orcRK">${mods.map((m) => `<optgroup label="${esc(m)}">${list.filter((r) => r.module === m).map((r) => `<option value="${r.key}"${r.available ? '' : ' disabled'}>${esc(r.title)}${r.available ? '' : ' (módulo sem dados)'}</option>`).join('')}</optgroup>`).join('')}</select></label>
+        <label class="ds-filter">De <input type="date" id="orcRF" value="${ox.meta.today.slice(0, 4)}-01-01" /></label>
+        <label class="ds-filter">Até <input type="date" id="orcRT" value="${ox.meta.today}" /></label>
+        <label class="ds-filter">Empresa <select id="orcRE">${ents('', 'Todas')}</select></label>
+        <label class="ds-filter">Unidade <select id="orcRU"><option value="">Todas</option>${(ox.meta.report_units || []).map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select></label>
+        <button type="button" class="btn primary" data-orc="ver-rel">Ver relatório</button>
       </div><div id="orcROut"></div>
-      <p class="muted small-note">Aparecem só os relatórios dos módulos que você pode ver. "Empresa" filtra os relatórios por CNPJ (faturamento, caixa, DRE e orçamento); os demais ignoram. "Unidade" filtra o funil comercial e os contratos (unidade do pedido/contrato); os demais ignoram. Exportação em CSV (separador ;) ou Excel.</p>`;
-    if (!list.length) $('#orcROut').innerHTML = '<p class="muted">Nenhum relatório disponível para as suas permissões.</p>';
+      <p class="ds-rel-nota">Aparecem só os relatórios dos módulos que você pode ver. "Empresa" filtra os relatórios por CNPJ (faturamento, caixa, DRE e orçamento); os demais ignoram. "Unidade" filtra o funil comercial, os contratos e o faturamento por unidade; os demais ignoram. A exportação (CSV com separador ; ou Excel) leva o mesmo cabeçalho de critérios.</p></div>`;
+    if (!list.length) dsEmpty($('#orcROut'), { icone: '📈', titulo: 'Nenhum relatório disponível', texto: 'Peça ao administrador a permissão do módulo que você precisa ver.' });
+    else dsEmpty($('#orcROut'), { icone: '📈', titulo: 'Escolha o relatório e o período', texto: 'Depois toque em "Ver relatório".' });
   }
   const relParams = () => ({ from: $('#orcRF').value, to: $('#orcRT').value, entity_id: $('#orcRE').value, unit_id: $('#orcRU')?.value || '' });
-  const fmtCell = (v, t) => (t === 'money' ? brl(v) : t === 'pct' ? (v == null ? '—' : `${(Math.round(v * 1000) / 10).toString().replace('.', ',')}%`) : t === 'date' ? brDate(v) : esc(v ?? ''));
+  const fmtCell = (v, t) => (t === 'money' ? brl(v) : t === 'pct' ? (v == null ? '—' : `${(Math.round(v * 1000) / 10).toString().replace('.', ',')}%`) : t === 'date' ? brDate(v) : t === 'int' ? (v == null ? '—' : Number(v).toLocaleString('pt-BR')) : esc(v ?? ''));
+  /** Indicadores do relatório: da linha "Total" quando o relatório traz uma; senão, soma das colunas em R$ só nos relatórios somáveis. */
+  function reportKpis(r, key) {
+    const cols = r.columns; const out = [{ l: 'Linhas', v: Number(r.rows.filter((x) => x[0] !== 'Total').length).toLocaleString('pt-BR') }];
+    const tot = r.rows.find((x) => x[0] === 'Total');
+    const pick = (fn) => cols.map((c, i) => ({ c, i })).filter(({ c }) => fn(c)).slice(0, 4);
+    if (tot) for (const { c, i } of pick((c) => ['money', 'pct', 'int'].includes(c.type))) out.push({ l: `${c.label} (total)`, v: fmtCell(tot[i], c.type), neg: c.type === 'money' && tot[i] < 0 });
+    else if (SOMAVEIS.has(key)) for (const { c, i } of pick((c) => c.type === 'money')) { const v = r.rows.reduce((s, x) => s + (Number(x[i]) || 0), 0); out.push({ l: `${c.label} (soma)`, v: brl(v), neg: v < 0 }); }
+    return `<div class="ds-kpis">${out.map((k) => `<div class="ds-kpi${k.neg ? ' alerta' : ''}"><span class="ds-kpi-label">${esc(k.l)}</span><strong class="ds-kpi-value ds-num">${k.v}</strong></div>`).join('')}</div>`;
+  }
+  /** Cor fixa por significado (não pela posição): entradas/receitas azul, saídas/despesas/custos vermelho SAL, resultado verde-água. */
+  const corDe = (label, k) => (/sa[íi]da|despesa|custo/i.test(label) ? 1 : /entrada|receita|faturad/i.test(label) ? 2 : /resultado|saldo/i.test(label) ? 3 : k + 4);
+  function reportChart(host, r) {
+    const cols = r.columns; const mensal = /^m[eê]s$/i.test(cols[0]?.label || '');
+    const linhas = r.rows.filter((x) => x[0] !== 'Total');
+    const din = cols.map((c, i) => ({ c, i })).filter(({ c }) => c.type === 'money').slice(0, 3);
+    if (mensal && din.length && linhas.length) {
+      return dsChart(host, { tipo: 'barras', titulo: r.title, formato: 'brl', rotulos: linhas.map((x) => mesBr(x[0])), rotuloCategoria: cols[0].label,
+        series: din.map(({ c, i }, k) => ({ nome: c.label, cor: corDe(c.label, k), valores: linhas.map((x) => x[i]), ...(k === 2 && din.length === 3 ? { tipo: 'linha' } : {}) })) });
+    }
+    if (!r.chart.length || !r.chart.some((c) => c.value)) { host.innerHTML = ''; return null; }
+    const formato = r.chart_unit === 'R$' ? 'brl' : r.chart_unit === '%' ? 'pct' : 'num';
+    const longos = r.chart.length > 12 || r.chart.some((c) => String(c.label).length > 10);
+    return dsChart(host, { tipo: 'barras', horizontal: !mensal && longos, titulo: r.title, formato, rotulos: r.chart.map((c) => (mensal ? mesBr(c.label) : c.label)), rotuloCategoria: cols[0]?.label || '',
+      series: [{ nome: r.chart_unit === 'R$' || r.chart_unit === '%' ? (cols.find((c) => c.type === (formato === 'brl' ? 'money' : 'pct'))?.label || r.chart_unit) : r.chart_unit, valores: r.chart.map((c) => c.value) }] });
+  }
   async function loadReport() {
     const key = $('#orcRK').value; if (!key) return;
-    try { ox.report = await api(`/api/orcamento/relatorios/${key}?${qs(relParams())}`); } catch (err) { $('#orcROut').innerHTML = `<p class="muted">${esc(err.message)}</p>`; return; }
-    const r = ox.report; const LIM = 300;
-    $('#orcROut').innerHTML = `<h3 style="margin:8px 0 4px">${esc(r.title)} <small class="muted">${brDate(r.from)} a ${brDate(r.to)} · ${r.rows.length} linha(s)</small></h3>
-      <p class="row"><a class="btn small" id="orcRX" href="/api/orcamento/relatorios/${key}/exportar.xlsx?${qs(relParams())}">⬇️ Excel</a> <a class="btn small" href="/api/orcamento/relatorios/${key}/exportar.csv?${qs(relParams())}">⬇️ CSV</a></p>
-      ${r.note ? `<p class="muted small-note">ℹ️ ${esc(r.note)}</p>` : ''}
-      ${r.chart.length && r.chart.some((c) => c.value) ? `<div class="cx-chart">${barChart(r.chart, r.chart_unit)}</div>` : ''}
-      <div class="table-wrap"><table class="table com-table"><tr>${r.columns.map((c) => `<th>${esc(c.label)}</th>`).join('')}</tr>
-        ${r.rows.slice(0, LIM).map((row) => `<tr>${row.map((v, i) => `<td class="${['money', 'int', 'pct'].includes(r.columns[i].type) ? 'n' : ''}">${fmtCell(v, r.columns[i].type)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${r.columns.length}" class="muted">Nada no período.</td></tr>`}</table></div>
-      ${r.rows.length > LIM ? `<p class="muted">Mostrando ${LIM} de ${r.rows.length} linhas — exporte para ver tudo.</p>` : ''}`;
+    const out = $('#orcROut'); out.style.opacity = '.55';
+    try { ox.report = await api(`/api/orcamento/relatorios/${key}?${qs(relParams())}`); } catch (err) { out.style.opacity = ''; dsError(out, err, loadReport); return; }
+    out.style.opacity = '';
+    const r = ox.report; const LIM = 300; const xq = qs({ ...relParams(), cabecalho: 1 });
+    out.innerHTML = `<div class="ds-rel"><div id="orcRHead"></div>
+      <div class="ds-rel-acoes"><a class="btn small" id="orcRX" href="/api/orcamento/relatorios/${key}/exportar.xlsx?${xq}">⬇️ Excel</a> <a class="btn small" href="/api/orcamento/relatorios/${key}/exportar.csv?${xq}">⬇️ CSV</a></div>
+      ${reportKpis(r, key)}
+      ${r.note ? `<p class="ds-rel-nota">ℹ️ ${esc(r.note)}</p>` : ''}
+      <div id="orcRChart" class="dsc-host"></div>
+      ${r.rows.length ? `<div class="ds-table-wrap" style="max-height:60vh"><table class="ds-table" id="orcRTab"><thead><tr>${r.columns.map((c) => `<th class="${['money', 'int', 'pct'].includes(c.type) ? 'ds-num' : ''}">${esc(c.label)}</th>`).join('')}</tr></thead>
+        <tbody>${r.rows.slice(0, LIM).map((row, ri) => `<tr class="ds-click" tabindex="0" data-rrow="${ri}"${row[0] === 'Total' ? ' style="font-weight:700"' : ''}>${row.map((v, i) => `<td class="${['money', 'int', 'pct'].includes(r.columns[i].type) ? 'ds-num' : ''}${r.columns[i].type === 'money' && v < 0 ? ' ds-ruim' : ''}">${r.columns[i].type === 'text' && /^m[eê]s$/i.test(r.columns[i].label) ? esc(mesBr(v)) : fmtCell(v, r.columns[i].type)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+        <p class="ds-rel-nota">${r.rows.length > LIM ? `Mostrando ${LIM} de ${r.rows.length} linhas — exporte para ver tudo. ` : ''}Toque numa linha para ver o detalhe.</p>` : '<div id="orcREmpty"></div>'}</div>`;
+    dsRelatorioHead($('#orcRHead'), { titulo: r.title, periodo: { de: r.from, ate: r.to }, empresa: selTxt('orcRE') || 'Todas', unidade: selTxt('orcRU') || 'Todas', criterios: [['Módulo', r.module]] });
+    reportChart($('#orcRChart'), r);
+    if (!r.rows.length) dsEmpty($('#orcREmpty'), { icone: '🗂️', titulo: 'Nada no período', texto: 'Mude as datas ou os filtros.' });
   }
-  /** Barras horizontais (até 15 itens) — sem biblioteca externa. */
-  function barChart(items, unit) {
-    const W = 720, row = 22, L = 220, R = 90, H = items.length * row + 10;
-    const max = Math.max(1, ...items.map((i) => Math.abs(i.value)));
-    const val = (v) => (unit === 'R$' ? short(v) : `${String(v).replace('.', ',')}${unit === '%' ? '%' : ` ${unit}`}`);
-    return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="max-width:none" role="img" aria-label="Gráfico de barras do relatório">${items.map((it, i) => {
-      const w = Math.max(1, (Math.abs(it.value) / max) * (W - L - R)); const yy = 5 + i * row;
-      return `<g><title>${esc(`${it.label}: ${unit === 'R$' ? brl(it.value) : val(it.value)}`)}</title><text x="${L - 6}" y="${yy + 14}" text-anchor="end" class="cx-ax">${esc(String(it.label).slice(0, 34))}</text>
-        <rect x="${L}" y="${yy + 3}" width="${w.toFixed(1)}" height="${row - 8}" rx="2" class="${it.value < 0 ? 'cx-out' : 'cx-in'}"/><text x="${(L + w + 6).toFixed(1)}" y="${yy + 14}" class="cx-ax">${esc(val(it.value))}</text></g>`;
-    }).join('')}</svg>`;
+  /** Detalhe da linha (todas as colunas, legível no celular, onde a tabela rola de lado). */
+  function toggleRowDetail(tr) {
+    const r = ox.report; const row = r.rows[Number(tr.dataset.rrow)];
+    const next = tr.nextElementSibling;
+    if (next?.classList.contains('ds-detalhe')) { next.remove(); tr.classList.remove('ds-aberta'); return; }
+    tr.classList.add('ds-aberta');
+    tr.insertAdjacentHTML('afterend', `<tr class="ds-detalhe"><td colspan="${r.columns.length}"><dl class="ds-detalhe-lista">${r.columns.map((c, i) => `<div><dt>${esc(c.label)}</dt><dd>${c.type === 'text' && /^m[eê]s$/i.test(c.label) ? esc(mesBr(row[i])) : fmtCell(row[i], c.type)}</dd></div>`).join('')}</dl></td></tr>`);
   }
 
   // ======================================================== EVENTOS
@@ -260,6 +284,7 @@
     const o = t.closest('[data-orc-open]'); if (o) return openBudget(o.dataset.orcOpen);
     const c = t.closest('[data-orc-cmp]'); if (c) { pane('orcCmp'); return renderCmp(c.dataset.orcCmp); }
     const d = t.closest('[data-orc-drill]'); if (d) return showDrill(d);
+    const rr = t.closest('tr[data-rrow]'); if (rr) return toggleRowDetail(rr);
     const e = t.closest('[data-orc-cc]'); if (e) return ccForm((ox.ccList || []).find((x) => x.id === Number(e.dataset.orcCc)));
     const btn = t.closest('[data-orc]'); if (!btn) return;
     const a = btn.dataset.orc; const b = ox.cur;
@@ -307,6 +332,10 @@
         await act(() => send(false), 'Planilha importada', (x) => { ox.cur = x.budget; renderBudget(); });
       });
     }
+  });
+  $('#orcDlg').addEventListener('keydown', (ev) => {
+    const rr = ev.target.closest?.('tr[data-rrow]');
+    if (rr && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); toggleRowDetail(rr); }
   });
   $('#orcDlg').addEventListener('submit', (ev) => {
     const f = ev.target; ev.preventDefault();

@@ -40,7 +40,7 @@ import { PermissionError, can } from './core/permissions.js';
 import { writeXlsx } from './core/xlsx.js';
 import { scopeOf, visibleVehicleIds } from './core/escopo.js';
 import { profitability } from './frota/rentabilidade.js';
-import { REPORTS, runReport, toCsv } from './orcamento.js';
+import { REPORTS, runReport, toCsv, headerRows, entityLabel, unitLabel } from './orcamento.js';
 import { mailConfigured, sendMail } from './core/mailer.js';
 import { getSender as getWhatsappSender } from './avisos.js';
 import { buildPdf } from './ged/pdf.js'; // 113: PDF de texto sem biblioteca nova (anexo do WhatsApp agendado)
@@ -609,7 +609,9 @@ export function indicatorsFile(cid, actor, fmt, f = {}) {
   const r = indicators(cid, actor, f);
   const numeric = fmt === 'xlsx';
   const pv = (d) => (d.pct == null ? '' : numeric ? d.pct : `${String(d.pct).replace('.', ',')}%`);
-  const data = [['Bloco', 'Indicador', `Atual (${brDate(r.from)} a ${brDate(r.to)})`, `Período anterior (${brDate(r.anterior.from)} a ${brDate(r.anterior.to)})`, 'Variação % (anterior)', `Ano anterior (${brDate(r.ano_anterior.from)} a ${brDate(r.ano_anterior.to)})`, 'Variação % (ano anterior)', 'Unidade de medida'],
+  const head = headerRows(f, [['Relatório', 'Indicadores da locadora (comparativo)'], ['Período', `${brDate(r.from)} a ${brDate(r.to)}`], ['Empresa', entityLabel(cid, f.entity_id)], ['Unidade', unitLabel(cid, actor, f.unit_id)],
+    ['Comparado com', `${brDate(r.anterior.from)} a ${brDate(r.anterior.to)} e ${brDate(r.ano_anterior.from)} a ${brDate(r.ano_anterior.to)}`]], actor.user); // cabeçalho padrão (131), só com ?cabecalho=1
+  const data = [...head, ['Bloco', 'Indicador', `Atual (${brDate(r.from)} a ${brDate(r.to)})`, `Período anterior (${brDate(r.anterior.from)} a ${brDate(r.anterior.to)})`, 'Variação % (anterior)', `Ano anterior (${brDate(r.ano_anterior.from)} a ${brDate(r.ano_anterior.to)})`, 'Variação % (ano anterior)', 'Unidade de medida'],
     ...r.items.map((x) => [x.bloco, x.label, fmtVal(x.atual, x.type, numeric), fmtVal(x.anterior, x.type, numeric), pv(x.var_anterior), fmtVal(x.ano_anterior, x.type, numeric), pv(x.var_ano_anterior), x.type === 'money' ? 'R$' : x.type === 'pct' ? '%' : 'quantidade'])];
   audit(cid, who(actor.user), 'bi.indicadores_exportados', 'report', null, { formato: fmt, de: r.from, ate: r.to, unidade: r.unit_id, cnpj: r.entity_id });
   return fileOut(`indicadores_${r.from}_${r.to}`, fmt, data, 'Indicadores');
