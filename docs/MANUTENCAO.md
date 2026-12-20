@@ -191,3 +191,6 @@ As duas são só de pessoas (`HUMAN_ONLY`). O prazo-alvo só o administrador mud
 ## Ligações entre módulos (107)
 
 Ver [LIGACOES.md](LIGACOES.md): carros do contrato público, nota → fatura, requisição da OS, pneus pelo Compras, conta a receber da venda do carro e defesa/recurso de multa com modelo do Jurídico.
+
+## Entrada prevista e remarcar pelo calendário (148)
+A OS tem o campo opcional **Entrada prevista na oficina** (`planned_date`). Com ele, a OS **aprovada** aparece no 🗓️ Calendário da Frota e pode ser remarcada lá (`PUT /api/manutencao/os/:id/remarcar`, `manutencao.editar`, auditoria `manutencao.os_remarcada`). Detalhes em docs/FROTA.md › "Remarcar OS aprovada no calendário (148)".

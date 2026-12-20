@@ -310,7 +310,7 @@ test('telas: dsToast aceita ação opcional (retrocompatível); funil com Desfaz
   assert.match(app, /window\.cxFunilDesfazer\?\.\(s, antes, after\)/);
   assert.match(app, /window\.lcReserva\?\.\(c, \$\('#lcConRes'\)\)/);
   const r2 = fs.readFileSync('public/frota-r2.js', 'utf8');
-  assert.match(r2, /e\.movable && e\.kind === 'manutencao' && e\.detail\?\.service_id/);
+  assert.match(r2, /e\.movable && e\.kind === 'manutencao' && \(\(c\.data\?\.can_move && e\.detail\?\.service_id\)/); // 148: + OS aprovada (can_os_move)
   assert.match(r2, /\/remarcar`/); assert.match(r2, /data-cal-remarcar/);
   const lic = fs.readFileSync('public/licitacoes-tender.js', 'utf8');
   for (const [nome, src] of [['ds', ds], ['comercial-ux', ux], ['frota-r2', r2], ['licitacoes-tender', lic]]) {
