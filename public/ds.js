@@ -10,7 +10,9 @@
   const ICONES = { ok: '✅', warn: '⚠️', danger: '⛔', info: 'ℹ️' };
   function toasts() {
     let h = document.querySelector('.ds-toasts');
-    if (!h) { h = document.createElement('div'); h.className = 'ds-toasts'; h.setAttribute('role', 'status'); h.setAttribute('aria-live', 'polite'); h.setAttribute('aria-relevant', 'additions'); document.body.appendChild(h); }
+    if (!h) { h = document.createElement('div'); h.className = 'ds-toasts'; h.setAttribute('role', 'status'); h.setAttribute('aria-live', 'polite'); h.setAttribute('aria-relevant', 'additions'); if (h.showPopover) h.setAttribute('popover', 'manual'); document.body.appendChild(h); }
+    // popover: o aviso fica por cima até de um diálogo aberto (camada superior); reabrir traz para a frente
+    if (h.showPopover) { try { if (h.matches(':popover-open')) h.hidePopover(); h.showPopover(); } catch {} }
     return h;
   }
   /** dsToast(msg, tipo='ok'|'warn'|'danger'|'info', { duracao }) — aviso no canto; erro fica mais tempo e é anunciado na hora. */
@@ -67,13 +69,13 @@
     // ação perigosa: o foco começa no "Cancelar" (Enter sem querer não apaga nada)
     (o.perigo ? d.querySelector('.ds-dlg-foot [data-n]') : d.querySelector('[data-s]')).focus();
   });
-  /** await dsPrompt({ titulo, texto, rotulo, valor, placeholder, tipo='textarea'|'text'|'number', obrigatorio=true, min=0 }) → string|null. */
+  /** await dsPrompt({ titulo, texto, rotulo, valor, placeholder, tipo='textarea'|'text'|'date'|'number', obrigatorio=true, min=0 }) → string|null. */
   window.dsPrompt = (o = {}) => new Promise((res) => {
     const { rotulo = 'Motivo', obrigatorio = true, min = 0, valor = '', placeholder = '', tipo = 'textarea', dica = '' } = o;
     const fid = uid('dsdlg-f');
     const campo = tipo === 'textarea'
       ? `<textarea id="${fid}" rows="3" data-v placeholder="${esc(placeholder)}">${esc(valor)}</textarea>`
-      : `<input id="${fid}" type="${tipo === 'number' ? 'number' : 'text'}" data-v value="${esc(valor)}" placeholder="${esc(placeholder)}">`;
+      : `<input id="${fid}" type="${['number', 'date'].includes(tipo) ? tipo : 'text'}" data-v value="${esc(valor)}" placeholder="${esc(placeholder)}">`;
     const d = dialogo({ ...o, corpo: `<label class="ds-field" for="${fid}"><span class="${obrigatorio ? 'ds-req' : ''}">${esc(rotulo)}</span>${campo}${dica ? `<span class="ds-hint">${esc(dica)}</span>` : ''}</label>` });
     const v = d.querySelector('[data-v]');
     const err = d.querySelector('[data-err]');
@@ -90,6 +92,37 @@
     if (tipo === 'textarea') v.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); d.querySelector('form').requestSubmit(); } });
     v.addEventListener('input', () => { err.textContent = ''; v.removeAttribute('aria-invalid'); });
     v.focus();
+  });
+
+  /** await dsAlert({ titulo, texto, botao='Entendi', tipo='info'|'warn'|'danger'|'ok' }) — aviso que precisa ser lido (substitui alert()). */
+  window.dsAlert = (o = {}) => new Promise((res) => {
+    if (typeof o === 'string') o = { texto: o };
+    const { titulo = 'Aviso', texto = '', botao = 'Entendi', tipo = 'info' } = o;
+    const icone = { info: 'ℹ️', warn: '⚠️', danger: '⛔', ok: '✅' }[tipo] || 'ℹ️';
+    const d = dialogo({ titulo, texto, icone, confirmar: botao });
+    d.setAttribute('role', 'alertdialog');
+    d.querySelector('.ds-dlg-foot [data-n]').remove(); // só um botão
+    ligar(d, () => true, true, res);
+    d.querySelector('[data-s]').focus();
+  });
+
+  /** await dsEscolher({ titulo, texto, opcoes: [{ valor, rotulo, dica }], valor, confirmar='Escolher' }) → valor|null.
+   *  Lista de escolha (substitui "digite o número da opção"). Duplo clique numa opção já confirma. */
+  window.dsEscolher = (o = {}) => new Promise((res) => {
+    const opcoes = Array.isArray(o.opcoes) ? o.opcoes : [];
+    const nome = uid('dsesc');
+    const lista = `<div class="ds-escolha" role="radiogroup">${opcoes.map((op, i) => `<label class="ds-escolha-op"><input type="radio" name="${nome}" value="${i}"${String(op.valor) === String(o.valor) ? ' checked' : ''}><span><b>${esc(op.rotulo ?? op.valor)}</b>${op.dica ? `<small>${esc(op.dica)}</small>` : ''}</span></label>`).join('')}</div>`;
+    const d = dialogo({ ...o, confirmar: o.confirmar || 'Escolher', corpo: lista });
+    const err = d.querySelector('[data-err]');
+    const form = d.querySelector('form');
+    ligar(d, () => {
+      const r = d.querySelector(`input[name="${nome}"]:checked`);
+      if (!r) { err.textContent = 'Escolha uma das opções.'; return undefined; }
+      return opcoes[Number(r.value)].valor;
+    }, null, res);
+    d.querySelectorAll('.ds-escolha-op').forEach((l) => l.addEventListener('dblclick', () => { l.querySelector('input').checked = true; form.requestSubmit(); }));
+    d.addEventListener('change', () => { err.textContent = ''; });
+    (d.querySelector(`input[name="${nome}"]:checked`) || d.querySelector(`input[name="${nome}"]`) || d.querySelector('[data-s]')).focus();
   });
 
   // ---------- estados vazio / erro / carregando ----------

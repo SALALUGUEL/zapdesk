@@ -18,6 +18,8 @@
   --ok: #1e8e5a; --warn: #b7791f; --info: #2563eb;
   --ok-ink: #176c45; --warn-ink: #8a5a00; --danger-ink: #a8291f; --info-ink: #1d4ed8;
   --ok-bg: #e3f1ea; --warn-bg: #fbf0dc; --danger-bg: #fbe7e5; --info-bg: #e6eefc;
+  --purple: #6d4bd8; --purple-ink: #5b3cc4; --purple-bg: #efe9fc; /* "Reservado" / "Bloqueada" */
+  --orange: #d9730d; --orange-ink: #9a4a06; --orange-bg: #fdebd9; /* "Risco alto" */
   --link: #a8291f;
   --focus: #bd322b; --focus-ring: 0 0 0 3px rgba(189, 50, 43, .28);
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
@@ -39,6 +41,8 @@
   --ok-ink: #4cc38a; --warn-ink: #f0c96a; --danger-ink: #ff8a80; --info-ink: #7aa7ff;
   --ok-bg: rgba(76, 195, 138, .14); --warn-bg: rgba(240, 201, 106, .14); --danger-bg: rgba(255, 138, 128, .14); --info-bg: rgba(122, 167, 255, .14);
   --ok: #4cc38a; --warn: #f0c96a; --info: #7aa7ff; --danger: #ff8a80;
+  --purple: #b9a6ff; --purple-ink: #c9b8ff; --purple-bg: rgba(185, 166, 255, .16);
+  --orange: #ffa35c; --orange-ink: #ffb57a; --orange-bg: rgba(255, 170, 102, .16);
   --link: #ffb4ab;
   --focus: #ffd75e; --focus-ring: 0 0 0 3px rgba(255, 215, 94, .35);
   --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 1px 3px rgba(0, 0, 0, .3);
@@ -68,8 +72,14 @@
 .ds-kpi { position: relative; overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: var(--s3) var(--s4); display: grid; gap: 2px; box-shadow: var(--shadow-sm); }
 .ds-kpi::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--sal-red); }
 .ds-kpi.ok::before { background: var(--ok); } .ds-kpi.warn::before { background: var(--warn); } .ds-kpi.danger::before { background: var(--danger); } .ds-kpi.info::before { background: var(--info); }
+.ds-kpi:where(button) { font: inherit; color: inherit; text-align: left; width: 100%; cursor: pointer; appearance: none; transition: box-shadow var(--dur) var(--ease), border-color var(--dur) var(--ease); }
+.ds-kpi:where(button):hover { box-shadow: var(--shadow-md); border-color: color-mix(in srgb, var(--sal-red) 35%, var(--line)); }
+.ds-kpi:where(button):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ds-kpi:where(button)[aria-pressed="true"] { border-color: var(--sal-red); box-shadow: var(--focus-ring); }
 .ds-kpi-label { font-size: var(--fs-xs); color: var(--muted); font-weight: 600; }
-.ds-kpi-value { font-size: 24px; font-weight: 700; letter-spacing: -.01em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+/* valores longos (R$ 128.600,00) cabem em cartões estreitos: fonte acompanha a largura e quebra se preciso */
+.ds-kpi { container-type: inline-size; }
+.ds-kpi-value { font-size: clamp(16px, 13cqi, 24px); font-weight: 700; letter-spacing: -.01em; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; min-width: 0; }
 .ds-kpi-delta { font-size: var(--fs-xs); font-weight: 600; }
 .ds-kpi-delta.up { color: var(--ok-ink); } .ds-kpi-delta.down { color: var(--danger-ink); }
 .ds-toolbar { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: end; }
@@ -94,6 +104,9 @@
 .ds-badge.warn { background: var(--warn-bg); color: var(--warn-ink); }
 .ds-badge.danger { background: var(--danger-bg); color: var(--danger-ink); }
 .ds-badge.info { background: var(--info-bg); color: var(--info-ink); }
+.ds-badge.purple, .ds-badge.violet { background: var(--purple-bg); color: var(--purple-ink); }
+.ds-badge.orange { background: var(--orange-bg); color: var(--orange-ink); }
+.ds-kpi.purple::before { background: var(--purple); } .ds-kpi.orange::before { background: var(--orange); }
 .ds-badge.brand { background: var(--sal-yellow); color: var(--sal-yellow-ink); }
 .ds-badge.dot::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .ds-alert { display: flex; gap: var(--s3); align-items: flex-start; padding: var(--s3) var(--s4); border-radius: var(--r); border: 1px solid transparent; border-left-width: 4px; font-size: var(--fs); line-height: 1.45; background: var(--info-bg); border-color: color-mix(in srgb, var(--info-ink) 30%, transparent); border-left-color: var(--info-ink); color: var(--text); }
@@ -129,6 +142,7 @@
 .ds-sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* avisos discretos (dsToast) */
 .ds-toasts { position: fixed; right: 16px; bottom: 16px; display: grid; gap: 8px; z-index: 9999; pointer-events: none; }
+.ds-toasts[popover] { inset: auto 16px 16px auto; margin: 0; padding: 0; border: 0; background: transparent; overflow: visible; color: inherit; }
 .ds-toast { pointer-events: auto; display: flex; align-items: flex-start; gap: 10px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-left: 4px solid var(--ok); box-shadow: var(--shadow-lg); border-radius: var(--r); padding: 10px 10px 10px 12px; width: min(380px, calc(100vw - 32px)); font-size: var(--fs); line-height: 1.4; animation: ds-toast-in .2s var(--ease); }
 .ds-toast.warn { border-left-color: var(--warn); } .ds-toast.danger { border-left-color: var(--danger); } .ds-toast.info { border-left-color: var(--info); }
 .ds-toast-ic { font-family: var(--font-emoji); font-size: 16px; line-height: 1.25; flex-shrink: 0; }
@@ -142,7 +156,14 @@
 .ds-dlg > form { padding: 0; }
 .ds-dlg .dlg-head { border-bottom: 1px solid var(--line); }
 .ds-dlg-body { padding: var(--s4) 18px var(--s4); display: grid; gap: var(--s3); }
-.ds-dlg-body > p { margin: 0; line-height: 1.5; color: var(--text); }
+.ds-dlg-body > p { margin: 0; line-height: 1.5; color: var(--text); white-space: pre-line; overflow-wrap: anywhere; }
+.ds-escolha { display: grid; gap: 6px; max-height: min(50vh, 420px); overflow-y: auto; padding: 2px; margin: -2px; }
+.ds-escolha-op { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); cursor: pointer; min-height: 44px; transition: border-color var(--dur), background-color var(--dur); }
+.ds-escolha-op:hover { background: var(--surface-2); }
+.ds-escolha-op:has(input:checked) { border-color: var(--sal-red); background: var(--tint); }
+.ds-escolha-op input { margin-top: 2px; flex-shrink: 0; }
+.ds-escolha-op span { display: grid; gap: 2px; min-width: 0; }
+.ds-escolha-op small { color: var(--muted); font-size: var(--fs-xs); }
 .ds-dlg-body .error:empty { display: none; }
 .ds-dlg-foot { display: flex; justify-content: flex-end; gap: var(--s2); flex-wrap: wrap; padding: var(--s3) 18px; border-top: 1px solid var(--line); background: var(--surface-2); border-radius: 0 0 var(--r-lg) var(--r-lg); }
 .ds-dlg-ic { font-family: var(--font-emoji); width: 36px; height: 36px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--danger-bg); font-size: 18px; flex-shrink: 0; }
@@ -151,8 +172,11 @@
   .ds-form { grid-template-columns: minmax(0, 1fr); }
   .ds-page { padding: var(--s3); }
   .ds-tab, .ds-table td .btn { min-height: 40px; }
-  .ds-toasts { left: 12px; right: 12px; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+  .ds-toasts, .ds-toasts[popover] { left: 12px; right: 12px; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
   .ds-toast { width: auto; }
+  /* faixa de KPIs que rola na horizontal no celular (em vez de empilhar) */
+  .ds-kpis.rolar { display: flex; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+  .ds-kpis.rolar > .ds-kpi { flex: 0 0 min(170px, 46vw); scroll-snap-align: start; min-height: 44px; }
   .ds-form-actions .btn, .ds-dlg-foot .btn { flex: 1 1 auto; min-height: 44px; }
 }
 
@@ -271,6 +295,7 @@ input[type=file]::file-selector-button { font: inherit; font-weight: 550; margin
 .dlg.small .dlg-head > strong { white-space: normal; }
 @media (max-width: 800px) {
   .dlg-head { padding-left: 14px; min-height: 0; }
+  .dlg-head .icon[data-close], .dlg-head [data-close].icon { width: 42px; height: 42px; min-width: 42px; min-height: 42px; } /* toque ≥ 40px */
   /* diálogos que viram tela cheia no celular (style.css, frente 117): sem borda nem canto arredondado */
   .mod-dlg, .fx-dlg, .com-dlg, .bc-dlg, #adminDlg { border-radius: 0; border: 0; box-shadow: none; }
 }

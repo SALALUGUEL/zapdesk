@@ -12,6 +12,8 @@ dois arquivos; as frentes de módulo só os usam. Estilo específico de um módu
 - Neutros: `--bg`, `--panel`, `--line`, `--text`, `--muted` (já existentes em style.css; modo escuro por `[data-theme="dark"]`).
 - Estados: `--ok #1e8e5a`, `--warn #b7791f`, `--danger #c0392b`, `--info #2563eb` (bordas, ícones, faixas).
   Para TEXTO use as versões de contraste AA: `--ok-ink`, `--warn-ink`, `--danger-ink`, `--info-ink`; fundos suaves `--ok-bg`, `--warn-bg`, `--danger-bg`, `--info-bg`.
+  Roxo `--purple` / `--purple-ink` / `--purple-bg` (Reservado, Bloqueada) e laranja `--orange` / `--orange-ink` / `--orange-bg` (risco alto).
+  Todos os `--*-ink` e `--*-bg` têm valor próprio no modo escuro (texto claro sobre fundo translúcido, AA).
 - Superfícies: `--surface-2` (cabeçalho de tabela, rodapé de diálogo), `--surface-3` (campos no escuro, esqueleto); `--line-strong` (borda de campo, 3:1).
 - Foco: `--focus` (vermelho no claro, amarelo no escuro) e `--focus-ring`. Link: `--link`.
 - Espaçamento: `--s1 4px`, `--s2 8px`, `--s3 12px`, `--s4 16px`, `--s5 24px`, `--s6 32px`. Raios `--r-sm 6px`, `--r 10px`, `--r-lg 14px`, `--r-pill`.
@@ -31,8 +33,10 @@ dois arquivos; as frentes de módulo só os usam. Estilo específico de um módu
 - `.ds-empty` estado vazio (ícone, título, texto, ação); `.ds-error` estado de erro; `.ds-skeleton` carregando.
 - `.ds-form` formulário em grade (2 colunas no computador, 1 no celular); `.ds-field` (label + campo + `.ds-hint`/`.ds-field-error`); `.ds-form-actions` rodapé.
 - `.ds-alert` aviso na página (`.ok|.warn|.danger`, padrão = informação); `<strong>` no começo vira título.
+- KPI clicável: `<button type="button" class="ds-kpi">` (fonte, cor e alinhamento de botão zerados; foco visível; `aria-pressed="true"` marca o filtro ativo).
+- `.ds-kpis.rolar`: no celular a faixa de KPIs rola na horizontal (cartões de ~170px) em vez de empilhar; no computador é a grade normal.
 - `.ds-card-head`, `.ds-card.clickable`; `.ds-kpi.ok|.warn|.danger|.info` (cor da faixa lateral).
-- `.ds-badge.brand` (amarelo SAL) e `.ds-badge.dot` (bolinha antes do texto). `.ds-field.invalid`, `span.ds-req` (asterisco de obrigatório).
+- `.ds-badge.purple` (= `.violet`; ex.: Reservado, Bloqueada) e `.ds-badge.orange` (ex.: risco alto), com versão no escuro; `.ds-kpi.purple|.orange`; `.ds-badge.brand` (amarelo SAL) e `.ds-badge.dot` (bolinha antes do texto). `.ds-field.invalid`, `span.ds-req` (asterisco de obrigatório).
 - `.ds-spinner`, `.ds-loading`, `.ds-divider`, `.ds-kbd`, `.ds-sr` (só leitor de tela), `.ds-dlg-body` / `.ds-dlg-foot` (corpo e rodapé de diálogo).
 - Botões: `.btn` (secundário), `.btn.primary`, `.btn.danger` (contorno), `.btn.danger.solid` (cheio), `.btn.ghost`, `.btn.secondary`,
   `.btn.yellow`, `.btn.ai`, tamanhos `.btn.small` / `.btn.lg`, `.btn.block`, `.btn.icon-only` (com `aria-label`), `.btn.busy` (giro).
@@ -53,8 +57,13 @@ Use-o para conferir o visual antes de criar uma tela.
   ao leitor de tela; passar o mouse segura o aviso). Devolve a função que fecha.
 - `await dsConfirm({ titulo, texto, confirmar='Confirmar', cancelar='Cancelar', perigo=false })` → true/false (substitui `confirm()`).
   Com `perigo`, o foco começa no "Cancelar" e o botão é vermelho cheio. Esc/✕ = false. O foco volta ao botão que abriu.
-- `await dsPrompt({ titulo, texto, rotulo, valor, placeholder, dica, tipo='textarea'|'text'|'number', obrigatorio=true, min=0 })`
+- `await dsPrompt({ titulo, texto, rotulo, valor, placeholder, dica, tipo='textarea'|'text'|'date'|'number', obrigatorio=true, min=0 })`
   → string|null (motivos, justificativas; substitui `prompt()`). Ctrl+Enter confirma no campo de várias linhas.
+- `await dsAlert({ titulo, texto, botao='Entendi', tipo='info'|'warn'|'danger'|'ok' })` → Promise (resolve quando a pessoa fecha;
+  um só botão; `role=alertdialog`) — aviso que precisa ser lido, substitui `alert()`.
+- `await dsEscolher({ titulo, texto, opcoes: [{ valor, rotulo, dica }], valor, confirmar='Escolher' })` → valor|null — lista de
+  escolha (no lugar de "digite o número da opção"); duplo clique confirma; Esc/Cancelar = null.
+- Nos diálogos (dsConfirm/dsPrompt/dsAlert/dsEscolher) o `texto` respeita quebras de linha (`\n`).
 - `dsLoading(el, linhas=4)` esqueleto de carregando (com `aria-busy`); `dsBadge(texto, tipo)` → HTML escapado;
   `await dsBusy(botao, promessa)` giro no botão e bloqueio de clique duplo; `dsEsc(texto)` escapa HTML.
 - `dsEmpty(el, { icone, titulo, texto, acao: { rotulo, onClick } })` preenche um contêiner com o estado vazio.
@@ -64,6 +73,8 @@ Use-o para conferir o visual antes de criar uma tela.
 ## Relatórios (frente 131)
 - Cabeçalho padrão `dsRelatorioHead(el, { titulo, periodo, empresa, unidade, criterios })` e gráficos em SVG
   sem biblioteca externa (`dsChart(el, { tipo: 'barras'|'linha'|'rosca', series, rotulos })`) em `public/ds-chart.js`.
+  Parâmetros extras: `formato` (como mostrar os valores), `horizontal` (barras deitadas), `empilhado` (séries somadas) e
+  `aoClicar` (função chamada ao clicar numa barra/fatia) — detalhes e exemplos em docs/BI.md.
 - Exportação padrão: CSV (e XLSX onde já existir) com o mesmo cabeçalho de critérios.
 
 ## Regras
