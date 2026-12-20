@@ -615,3 +615,15 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | SAL Security | Registro de acesso a dados pessoais (LGPD art. 37) e relatório do titular completo | ✅ | 138 src/core/acesso-dados.js, src/crm/lgpd.js |
 | SAL Security | CSP rígida de scripts | ⬜ | refatorar document.write com script |
 | SAL Security | Escopo por unidade em contabilidade, orçamento, jurídico e marketing | ⛔ | decisão do dono |
+| SAL UX/UI | Design system: tokens claro/escuro com contraste AA e componentes .ds-* completos | ✅ | 129 public/css/ds.css, docs/UX-PADRAO.md |
+| SAL UX/UI | Refinamento global (botões, campos, abas, diálogos, tabelas, menu, topo, módulos) sem mexer no JS dos módulos | ✅ | 129 qa 4 modos (~800 telas) |
+| SAL UX/UI | Funções padrão acessíveis (dsToast/Confirm/Prompt/Alert/Escolher/Loading/Busy/Badge) | ✅ | 129 public/ds.js |
+| SAL UX/UI | Login com a marca SAL | ✅ | 129 public/index.html |
+| SAL UX/UI | Guia vivo de componentes | ✅ | 129 /ds-guia.html |
+| SAL UX/UI | Trocar confirm()/prompt()/alert() por ds* em todos os módulos | 🟡 | feito em Financeiro, Frota, Comercial (parcial), Pessoas; faltam telas do Comercial no app.js, Solicitações, Licitações |
+| SAL FINANCE | Telas do Financeiro no padrão (3 seções, cabeçalho, indicadores, badges, vazio/erro) | ✅ | 133 public/caixa.js finUx, public/css/financeiro.css, test/fin-ux-133.test.js |
+| SAL FINANCE | Baixa parcial em formulário único | ✅ | 133 public/fin-rotinas.js |
+| SAL FINANCE | Faturamento e Despesas no padrão | ✅ | 133 |
+| SAL ACCOUNTING | Contabilidade no padrão (estorno e envio do lote em formulário) | ✅ | 133 |
+| SAL TAX | Fiscal no padrão (tabelas rolam no celular, aviso de estimativa) | ✅ | 133 |
+| SAL FINANCE | Lista de Lançamentos refeita no código-fonte (hoje adaptada na tela) | 🟡 | 133 adaptação em caixa.js |
