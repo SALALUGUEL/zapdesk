@@ -165,3 +165,11 @@ Pendências críticas novas (grupo **Governança**), para quem tem `governanca.v
 - **Políticas internas com ciência:** já atendidas pelos **POPs versionados com aceite** da 🏅 Qualidade (POP sem setor = vale para todos). Não foi criado um cadastro paralelo.
 - Assinatura eletrônica da ata (ICP-Brasil): a ata aprovada tem código de integridade e a ciência dos participantes, mas não é assinada digitalmente.
 - Prazos legais das obrigações societárias: a empresa informa, com o contador e o jurídico.
+
+## Aparência e avisos (frente 136)
+- Tela no padrão visual da SAL (docs/UX-PADRAO.md e public/css/pessoas.css): indicadores em cartões, filtros em
+  linha, tabelas com cabeçalho e linhas alternadas (rolam dentro da própria caixa no celular), etiquetas de situação
+  com as cores do padrão (legíveis no modo escuro) e alvos de toque de pelo menos 40 px no celular.
+- Confirmações, motivos e justificativas usam a janela padrão do sistema (dsConfirm/dsPrompt) e os avisos aparecem
+  no canto da tela (dsToast); mensagens longas que precisam ser lidas abrem numa janela com "Entendi".
+  Cancelar a janela não faz nada. As regras e o que cada botão faz continuam os mesmos.

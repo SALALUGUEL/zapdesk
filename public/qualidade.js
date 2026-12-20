@@ -7,9 +7,12 @@
 // Todo usuário logado vê o botão; as abas da equipe exigem "Qualidade: ver"; cadastrar exige "Qualidade: gerenciar".
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast, state. Documentação: docs/QUALIDADE.md
 (() => {
+  // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
+  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '🏅 Qualidade', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
+  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '🏅 Qualidade', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
   const qx = { meta: null, open: null, matFilter: { q: '', status: 'ativo' }, extFilter: { validity: '', q: '' }, regFilter: { user_id: '', material_id: '' }, ncFilter: { status: 'abertas', origin: '', severity: '' } };
   const el = (id) => $(`#${id}`);
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsToast(err.message, 'danger');
   const qs = (o) => new URLSearchParams(Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v != null))).toString();
   const opt = (obj, cur, empty) => (empty != null ? `<option value="">${esc(empty)}</option>` : '') + Object.entries(obj).map(([k, v]) => `<option value="${k}"${String(k) === String(cur ?? '') ? ' selected' : ''}>${esc(v)}</option>`).join('');
   const listOpt = (list, cur, empty, label = (x) => x.name) => `<option value="">${esc(empty)}</option>${list.map((x) => `<option value="${x.id}"${Number(cur) === x.id ? ' selected' : ''}>${esc(label(x))}</option>`).join('')}`;
@@ -19,7 +22,7 @@
   const dt = (ts) => (ts ? new Date(Number(ts) * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
   const paras = (s) => esc(s || '').replace(/\n/g, '<br>');
   const COLORS = { ok: ['#2e7d32', '#e8f5e9'], warn: ['#b8860b', '#fff8e1'], bad: ['#b42318', '#fdecea'], info: ['#3b5bdb', '#edf2ff'], off: ['#6b7280', '#f3f4f6'] };
-  const tag = (kind, label) => { const [c, bg] = COLORS[kind] || COLORS.off; return `<span class="fr-al" style="background:${bg};color:${c};font-weight:600">${esc(label)}</span>`; };
+  const tag = (kind, label) => `<span class="ds-badge ${({ ok: 'ok', warn: 'warn', bad: 'danger', info: 'info' })[kind] || 'muted'}">${esc(label)}</span>`; // 136: cores do padrão
   const TRACK_KIND = { concluida: 'ok', atrasada: 'bad', em_andamento: 'info', nao_iniciada: 'warn', sem_materiais: 'off' };
   const VALIDITY = { valido: ['ok', 'Válido'], vencendo: ['warn', 'Vencendo'], vencido: ['bad', 'Vencido'], sem_validade: ['off', 'Sem validade'] };
   const SEV_KIND = { baixa: 'off', media: 'warn', alta: 'bad', critica: 'bad' };
@@ -36,7 +39,7 @@
     $('#qualDlg').scrollTop = 0;
   }
   async function open(tab) {
-    try { qx.meta = await api('/api/qualidade/meta'); } catch (err) { return alert(err.message); }
+    try { qx.meta = await api('/api/qualidade/meta'); } catch (err) { return dsToast(err.message, 'danger'); }
     $$('#qualTabs [data-team]').forEach((b) => b.classList.toggle('hidden', !qx.meta.can_view));
     if (!$('#qualDlg').open) $('#qualDlg').showModal();
     go(tab || 'qualMine');
@@ -80,11 +83,11 @@
         <ol style="margin:6px 0 0 18px;padding:0">${t.progress.materials.map((m) => `<li style="margin:3px 0">${m.done ? '✅' : m.outdated ? '🔄' : '⬜'} ${esc(m.title)} <small class="muted">v${m.version}${m.questions ? ' · questionário' : ''}${m.outdated ? ' · versão nova para rever' : ''}</small> <button type="button" class="btn small" data-qa="abrir-mat" data-id="${m.id}" data-track="${t.id}">${m.done ? 'Rever' : 'Abrir'}</button></li>`).join('')}</ol>
       </div>`).join('') : '<p class="muted">Nenhuma trilha para você ainda. Quando a equipe cadastrar trilhas para o seu setor ou cargo, elas aparecem aqui.</p>';
     const pops = r.pops_pending.length ? `<h4 class="pane-title">📘 POPs para ler e aceitar <span class="com-pend">${r.pops_pending.length}</span></h4>
-      <div class="table-wrap"><table class="table com-table"><tr><th>POP</th><th>Versão</th><th>Vigência</th><th></th></tr>${r.pops_pending.map((x) => `<tr><td><b>${esc(x.code)}</b> ${esc(x.title)}</td><td>v${x.current_version}</td><td>${brDate(x.version?.effective_at)}</td><td><button type="button" class="btn small primary" data-qa="abrir-pop" data-id="${x.id}">Ler e aceitar</button></td></tr>`).join('')}</table></div>` : '';
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>POP</th><th>Versão</th><th>Vigência</th><th></th></tr>${r.pops_pending.map((x) => `<tr><td><b>${esc(x.code)}</b> ${esc(x.title)}</td><td>v${x.current_version}</td><td>${brDate(x.version?.effective_at)}</td><td><button type="button" class="btn small primary" data-qa="abrir-pop" data-id="${x.id}">Ler e aceitar</button></td></tr>`).join('')}</table></div>` : '';
     const ext = r.external.length ? `<h4 class="pane-title">🎓 Meus treinamentos externos e presenciais</h4>
-      <div class="table-wrap"><table class="table com-table"><tr><th>Treinamento</th><th>Realizado</th><th>Validade</th><th></th></tr>${r.external.map((x) => `<tr><td>${esc(x.title)}${x.provider ? `<br><small class="muted">${esc(x.provider)}</small>` : ''}</td><td>${brDate(x.done_at)}</td><td>${x.expires_at ? brDate(x.expires_at) : '—'} ${tag(...VALIDITY[x.validity])}</td><td>${x.has_file ? `<a class="btn small" href="/api/qualidade/externos/${x.id}/certificado?view=1" target="_blank" rel="noopener">📎 Certificado</a>` : ''}</td></tr>`).join('')}</table></div>` : '';
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Treinamento</th><th>Realizado</th><th>Validade</th><th></th></tr>${r.external.map((x) => `<tr><td>${esc(x.title)}${x.provider ? `<br><small class="muted">${esc(x.provider)}</small>` : ''}</td><td>${brDate(x.done_at)}</td><td>${x.expires_at ? brDate(x.expires_at) : '—'} ${tag(...VALIDITY[x.validity])}</td><td>${x.has_file ? `<a class="btn small" href="/api/qualidade/externos/${x.id}/certificado?view=1" target="_blank" rel="noopener">📎 Certificado</a>` : ''}</td></tr>`).join('')}</table></div>` : '';
     const certSeen = new Set();
-    const hist = r.history.length ? `<h4 class="pane-title">🕘 Meu histórico</h4><div class="table-wrap"><table class="table com-table"><tr><th>Quando</th><th>Material</th><th>Versão</th><th>Resultado</th><th></th></tr>${r.history.slice(0, 30).map((h) => {
+    const hist = r.history.length ? `<h4 class="pane-title">🕘 Meu histórico</h4><div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Quando</th><th>Material</th><th>Versão</th><th>Resultado</th><th></th></tr>${r.history.slice(0, 30).map((h) => {
       const cert = h.passed && !certSeen.has(h.material_id) ? (certSeen.add(h.material_id), certLink('material', h.material_id)) : '';
       return `<tr><td><small>${dt(h.completed_at)}</small></td><td>${esc(h.title)}</td><td>v${h.material_version}</td><td>${h.passed ? tag('ok', h.score != null ? `Concluído · nota ${h.score}%` : 'Concluído') : tag('bad', `Reprovado · nota ${h.score}%`)}</td><td>${cert}</td></tr>`;
     }).join('')}</table></div>` : '';
@@ -112,11 +115,11 @@
   }
   async function renderMaterials() {
     const f = qx.matFilter; const man = qx.meta.can_manage;
-    el('qualMat').innerHTML = `<div class="rep-filters">
+    el('qualMat').innerHTML = `<div class="rep-filters ds-toolbar">
         <label>Buscar <input id="qualMfQ" value="${esc(f.q)}" placeholder="título, cargo…" /></label>
         ${man ? `<label>Mostrar <select id="qualMfS">${opt({ ativo: 'Ativos', arquivado: 'Arquivados' }, f.status)}</select></label><button type="button" class="btn small primary" data-qa="novo-mat">➕ Novo material</button>` : ''}
       </div><div id="qualMatForm"></div><div id="qualMatView"></div>
-      <div class="table-wrap"><table class="table com-table" id="qualMatT"><tr><td class="muted">Carregando…</td></tr></table></div>
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table" id="qualMatT"><tr><td class="muted">Carregando…</td></tr></table></div>
       <p class="muted small-note">Mudar o conteúdo (texto, link, arquivo ou questionário) gera uma versão nova com data de revisão: quem já tinha concluído precisa rever. Material não se apaga: arquive.</p>`;
     $('#qualMfQ').onchange = () => { f.q = $('#qualMfQ').value.trim(); loadMaterials(); };
     if ($('#qualMfS')) $('#qualMfS').onchange = () => { f.status = $('#qualMfS').value; loadMaterials(); };
@@ -139,7 +142,7 @@
     if (id) { try { m = await api(`/api/qualidade/materiais/${id}`); } catch (err) { return fail(err); } }
     const roles = `<datalist id="qualRoles">${qx.meta.role_titles.map((r) => `<option value="${esc(r)}">`).join('')}</datalist>`;
     $('#qualMatForm').innerHTML = `<form class="pt-new" id="qualMatF" data-id="${m?.id || ''}" novalidate><h3 style="margin:4px 0">${m ? `✏️ ${esc(m.title)} <small class="muted">(versão ${m.version})</small>` : '➕ Novo material'}</h3>
-      <div class="rep-filters">
+      <div class="rep-filters ds-toolbar">
         <label style="flex:1 1 300px">Título * <input name="title" maxlength="200" value="${esc(m?.title || '')}" style="width:100%" /></label>
         ${m ? `<label>Tipo <input value="${esc(m.kind_label)}" disabled /></label>` : `<label>Tipo * <select name="kind" id="qualMatKind">${opt(qx.meta.kinds, 'texto')}</select></label>`}
         <label>Setor <select name="department_id">${deps(m?.department_id)}</select></label>
@@ -148,7 +151,7 @@
         <label>Carga horária (h) <input name="hours" inputmode="decimal" value="${m?.hours != null ? String(m.hours).replace('.', ',') : ''}" placeholder="opcional" style="width:90px" title="Vai no certificado. Vazio = não informada" /></label>
       </div>
       <label>Conteúdo (texto) ou descrição <textarea name="body" rows="5" style="width:100%">${esc(m?.body || '')}</textarea></label>
-      <div class="rep-filters">
+      <div class="rep-filters ds-toolbar">
         <label style="flex:1 1 300px">Link (para o tipo link) <input name="url" value="${esc(m?.url || '')}" placeholder="https://" style="width:100%" /></label>
         <label>Arquivo (PDF ou vídeo MP4/WebM até ${qx.meta.max_video_mb} MB) <input type="file" name="file" accept="application/pdf,video/mp4,video/webm" /></label>
         ${m?.has_file ? `<small class="muted">Atual: ${esc(m.file_name)}</small>` : ''}
@@ -178,7 +181,7 @@
         <div class="row wrap" style="justify-content:space-between;gap:6px"><span><b>${esc(t.name)}</b> ${t.mandatory ? tag('info', 'Obrigatória') : tag('off', 'Opcional')} <small class="muted">${esc(t.department_name || 'Todos os setores')}${t.role_title ? ` · cargo ${esc(t.role_title)}` : ''}${t.deadline_days ? ` · prazo ${t.deadline_days} dia(s)` : ' · sem prazo'}</small></span>
           <span><small>${t.people_done} de ${t.people_total} concluíram${t.people_late ? ` · ${tag('bad', `${t.people_late} atrasado(s)`)}` : ''}</small> ${man ? `<button type="button" class="btn small" data-qa="editar-trl" data-id="${t.id}">✏️</button> <button type="button" class="btn small" data-qa="arquivar-trl" data-id="${t.id}">🗄️</button>` : ''}</span></div>
         <small class="muted">${t.materials.length ? t.materials.map((m, i) => `${i + 1}. ${esc(m.title)}${m.status !== 'ativo' ? ' (arquivado)' : ''}`).join(' → ') : 'Nenhum material'}</small>
-        ${t.people.length ? `<details><summary>Pessoas (${t.people.length})</summary><div class="table-wrap"><table class="table com-table"><tr><th>Pessoa</th><th>Progresso</th><th>Prazo</th><th>Situação</th></tr>${t.people.map((p) => `<tr><td>${esc(p.name)}</td><td>${bar(p.pct)}</td><td>${p.due ? brDate(p.due) : '—'}</td><td>${tag(TRACK_KIND[p.status], p.status_label)}${p.status === 'concluida' && man ? ` ${certLink('trilha', t.id, p.user_id)}` : ''}</td></tr>`).join('')}</table></div></details>` : ''}
+        ${t.people.length ? `<details><summary>Pessoas (${t.people.length})</summary><div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Pessoa</th><th>Progresso</th><th>Prazo</th><th>Situação</th></tr>${t.people.map((p) => `<tr><td>${esc(p.name)}</td><td>${bar(p.pct)}</td><td>${p.due ? brDate(p.due) : '—'}</td><td>${tag(TRACK_KIND[p.status], p.status_label)}${p.status === 'concluida' && man ? ` ${certLink('trilha', t.id, p.user_id)}` : ''}</td></tr>`).join('')}</table></div></details>` : ''}
       </div>`).join('') : '<p class="muted">Nenhuma trilha cadastrada.</p>';
     } catch (err) { el('qualTrlList').innerHTML = `<p>${esc(err.message)}</p>`; }
   }
@@ -188,7 +191,7 @@
     try { mats = (await api('/api/qualidade/materiais')).list; } catch (err) { return fail(err); }
     const order = new Map((t?.items || []).map((m, i) => [m, i + 1]));
     $('#qualTrlForm').innerHTML = `<form class="pt-new" id="qualTrlF" data-id="${t?.id || ''}" novalidate><h3 style="margin:4px 0">${t ? `✏️ ${esc(t.name)}` : '➕ Nova trilha'}</h3>
-      <div class="rep-filters">
+      <div class="rep-filters ds-toolbar">
         <label style="flex:1 1 260px">Nome * <input name="name" maxlength="200" value="${esc(t?.name || '')}" style="width:100%" /></label>
         <label>Setor <select name="department_id">${deps(t?.department_id)}</select></label>
         <label>Cargo <input name="role_title" list="qualRoles2" maxlength="120" value="${esc(t?.role_title || '')}" placeholder="todos" /><datalist id="qualRoles2">${qx.meta.role_titles.map((r) => `<option value="${esc(r)}">`).join('')}</datalist></label>
@@ -198,7 +201,7 @@
       </div>
       <label>Descrição <textarea name="description" rows="2" style="width:100%">${esc(t?.description || '')}</textarea></label>
       <p class="muted small-note">Marque os materiais e informe a ordem (1, 2, 3…).</p>
-      <div class="table-wrap"><table class="table com-table"><tr><th></th><th>Ordem</th><th>Material</th></tr>${mats.map((m) => `<tr><td><input type="checkbox" class="qual-it" value="${m.id}" ${order.has(m.id) ? 'checked' : ''} /></td><td><input type="number" class="qual-ord" data-id="${m.id}" min="1" value="${order.get(m.id) || ''}" style="width:60px" /></td><td>${esc(m.title)} <small class="muted">v${m.version}</small></td></tr>`).join('') || '<tr><td class="muted">Cadastre materiais primeiro.</td></tr>'}</table></div>
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th></th><th>Ordem</th><th>Material</th></tr>${mats.map((m) => `<tr><td><input type="checkbox" class="qual-it" value="${m.id}" ${order.has(m.id) ? 'checked' : ''} /></td><td><input type="number" class="qual-ord" data-id="${m.id}" min="1" value="${order.get(m.id) || ''}" style="width:60px" /></td><td>${esc(m.title)} <small class="muted">v${m.version}</small></td></tr>`).join('') || '<tr><td class="muted">Cadastre materiais primeiro.</td></tr>'}</table></div>
       <p><button class="btn primary">💾 Salvar</button> <button type="button" class="btn" data-qa="fechar-form">Cancelar</button></p></form>`;
   }
 
@@ -208,20 +211,20 @@
     let mats = [];
     try { mats = (await api('/api/qualidade/materiais')).list; } catch { /* lista vazia */ }
     el('qualReg').innerHTML = `<h4 class="pane-title">🎓 Treinamentos externos e presenciais</h4>
-      <div class="rep-filters">
+      <div class="rep-filters ds-toolbar">
         <label>Validade <select id="qualEfV">${opt({ vencendo: 'Vencendo em 30 dias', vencido: 'Vencidos', valido: 'Válidos', sem_validade: 'Sem validade' }, f.validity, 'Todas')}</select></label>
         <label>Buscar <input id="qualEfQ" value="${esc(f.q)}" placeholder="pessoa, curso…" /></label>
         ${man ? '<button type="button" class="btn small primary" data-qa="novo-ext">➕ Registrar treinamento</button>' : ''}
       </div><div id="qualExtForm"></div>
-      <div class="table-wrap"><table class="table com-table" id="qualExtT"><tr><td class="muted">Carregando…</td></tr></table></div>
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table" id="qualExtT"><tr><td class="muted">Carregando…</td></tr></table></div>
       <h4 class="pane-title" style="margin-top:16px">✅ Conclusões no sistema</h4>
-      <div class="rep-filters">
+      <div class="rep-filters ds-toolbar">
         <label>Pessoa <select id="qualRfU">${users(g.user_id, 'Todas')}</select></label>
         <label>Material <select id="qualRfM">${listOpt(mats, g.material_id, 'Todos', (m) => m.title)}</select></label>
       </div>
-      <div class="table-wrap"><table class="table com-table" id="qualRegT"><tr><td class="muted">Carregando…</td></tr></table></div>
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table" id="qualRegT"><tr><td class="muted">Carregando…</td></tr></table></div>
       <h4 class="pane-title" style="margin-top:16px">🎓 Verificar certificado</h4>
-      <form id="qualVerF" class="rep-filters" novalidate><label>Código de verificação <input name="code" maxlength="24" placeholder="1A2B-3C4D-5E6F-7A8B" style="font-family:monospace" /></label><button class="btn small">Verificar</button></form>
+      <form id="qualVerF" class="rep-filters ds-toolbar" novalidate><label>Código de verificação <input name="code" maxlength="24" placeholder="1A2B-3C4D-5E6F-7A8B" style="font-family:monospace" /></label><button class="btn small">Verificar</button></form>
       <div id="qualVerOut"></div>
       <p class="muted small-note">Cada pessoa conclui por si mesma ("li e entendi" e, se houver, o questionário). Tentativas reprovadas também ficam registradas. Nada é apagado.</p>`;
     $('#qualEfV').onchange = () => { f.validity = $('#qualEfV').value; loadExternal(); };
@@ -254,7 +257,7 @@
     const x = id ? qx.external.find((e) => e.id === Number(id)) : null;
     const m = qx.meta;
     $('#qualExtForm').innerHTML = `<form class="pt-new" id="qualExtF" data-id="${x?.id || ''}" novalidate><h3 style="margin:4px 0">${x ? `✏️ ${esc(x.title)}` : '➕ Registrar treinamento externo/presencial'}</h3>
-      <div class="rep-filters">
+      <div class="rep-filters ds-toolbar">
         ${m.employees.length ? `<label>Colaborador (RH) <select name="employee_id">${listOpt(m.employees, x?.employee_id, '—', (e) => `${e.name}${e.role_title ? ` · ${e.role_title}` : ''}`)}</select></label>` : ''}
         <label>ou usuário do sistema <select name="user_id">${users(x?.user_id, '—')}</select></label>
         <label style="flex:1 1 260px">Treinamento * <input name="title" maxlength="200" value="${esc(x?.title || '')}" style="width:100%" placeholder="nome do curso, como está no certificado" /></label>
@@ -273,7 +276,7 @@
   async function renderPops() {
     const man = qx.meta.can_manage;
     el('qualPop').innerHTML = `${man ? '<p><button type="button" class="btn small primary" data-qa="novo-pop">➕ Novo POP</button></p>' : ''}<div id="qualPopForm"></div><div id="qualPopView"></div>
-      <div class="table-wrap"><table class="table com-table" id="qualPopT"><tr><td class="muted">Carregando…</td></tr></table></div>
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table" id="qualPopT"><tr><td class="muted">Carregando…</td></tr></table></div>
       <p class="muted small-note">Cada versão nova de um POP precisa ser lida e aceita de novo pelas pessoas do setor (ou por todos, se o POP não tiver setor). As versões antigas e os aceites ficam guardados.</p>`;
     try {
       const { list } = await api('/api/qualidade/pops');
@@ -295,7 +298,7 @@
       ${v.body ? `<div style="line-height:1.5">${paras(v.body)}</div>` : ''}
       ${v.has_file ? `<p><a class="btn small" href="/api/qualidade/pops/${p.id}/arquivo?view=1" target="_blank" rel="noopener">📄 Abrir PDF da versão ${p.current_version}</a></p>` : ''}
       ${p.status === 'ativo' ? (p.my_ack ? `<p>${tag('ok', `✅ Você aceitou a versão ${p.current_version} em ${dt(p.my_ack)}`)}</p>` : `<form id="qualPopAckF" data-id="${p.id}" data-version="${p.current_version}"><label style="display:block;margin:8px 0"><input type="checkbox" name="ack" /> <b>Li e entendi</b> a versão ${p.current_version} deste POP</label><button class="btn primary">✅ Aceitar</button></form>`) : tag('off', 'Arquivado')}
-      ${p.audience ? `<details><summary>Aceites da versão ${p.current_version}: ${p.accepted} de ${p.audience_total}</summary><div class="table-wrap"><table class="table com-table"><tr><th>Pessoa</th><th>Aceite</th></tr>${p.audience.map((a) => `<tr><td>${esc(a.name)}</td><td>${a.accepted_at ? dt(a.accepted_at) : tag('warn', 'pendente')}</td></tr>`).join('')}</table></div></details>` : ''}
+      ${p.audience ? `<details><summary>Aceites da versão ${p.current_version}: ${p.accepted} de ${p.audience_total}</summary><div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Pessoa</th><th>Aceite</th></tr>${p.audience.map((a) => `<tr><td>${esc(a.name)}</td><td>${a.accepted_at ? dt(a.accepted_at) : tag('warn', 'pendente')}</td></tr>`).join('')}</table></div></details>` : ''}
       <details><summary>Versões (${p.versions.length})</summary><ul>${p.versions.map((x) => `<li>v${x.version} · vigência ${brDate(x.effective_at)} · ${x.acks} aceite(s)${x.change_note ? ` · ${esc(x.change_note)}` : ''}${x.version !== p.current_version ? ` <a href="/api/qualidade/pops/${p.id}/arquivo?view=1&versao=${x.version}" target="_blank" rel="noopener">PDF</a>` : ''}</li>`).join('')}</ul></details>
       ${man && p.status === 'ativo' ? `<p class="row wrap" style="gap:6px"><button type="button" class="btn small" data-qa="versao-pop" data-id="${p.id}">🆕 Publicar versão nova</button><button type="button" class="btn small" data-qa="editar-pop" data-id="${p.id}" data-title="${esc(p.title)}" data-code="${esc(p.code)}" data-dep="${p.department_id || ''}">✏️ Título, código e setor</button><button type="button" class="btn small" data-qa="arquivar-pop" data-id="${p.id}">🗄️ Arquivar</button></p>` : ''}
       <div id="qualPopSub"></div></div>`;
@@ -304,11 +307,11 @@
   function popForm(target, { id = '', version = false, title = '', code = '', dep = '' } = {}) {
     const meta = id && !version;
     target.innerHTML = `<form class="pt-new" id="qualPopF" data-id="${id}" data-mode="${version ? 'versao' : meta ? 'meta' : 'novo'}" novalidate><h3 style="margin:4px 0">${version ? '🆕 Versão nova (todos aceitam de novo)' : meta ? '✏️ Título, código e setor' : '➕ Novo POP'}</h3>
-      ${!version ? `<div class="rep-filters"><label style="flex:1 1 260px">Título * <input name="title" maxlength="200" value="${esc(title)}" style="width:100%" /></label>
+      ${!version ? `<div class="rep-filters ds-toolbar"><label style="flex:1 1 260px">Título * <input name="title" maxlength="200" value="${esc(title)}" style="width:100%" /></label>
         <label>Código <input name="code" maxlength="40" value="${esc(code)}" placeholder="automático" /></label>
         <label>Setor <select name="department_id">${deps(dep, 'Todos (todos aceitam)')}</select></label></div>` : ''}
       ${!meta ? `<label>Procedimento <textarea name="body" rows="7" style="width:100%" placeholder="Passo a passo escrito pela equipe"></textarea></label>
-        <div class="rep-filters"><label>PDF (opcional) <input type="file" name="file" accept="application/pdf" /></label>
+        <div class="rep-filters ds-toolbar"><label>PDF (opcional) <input type="file" name="file" accept="application/pdf" /></label>
         <label>Vigência <input type="date" name="effective_at" value="${esc(qx.meta.today)}" /></label>
         <label style="flex:1 1 260px">O que mudou <input name="change_note" maxlength="500" style="width:100%" /></label></div>` : ''}
       <p><button class="btn primary">💾 ${version ? 'Publicar versão' : 'Salvar'}</button> <button type="button" class="btn" data-qa="fechar-form">Cancelar</button></p></form>`;
@@ -318,13 +321,13 @@
   // ======================================================== NÃO CONFORMIDADES
   async function renderNcs() {
     const man = qx.meta.can_manage; const f = qx.ncFilter; const m = qx.meta;
-    el('qualNc').innerHTML = `<div class="rep-filters">
+    el('qualNc').innerHTML = `<div class="rep-filters ds-toolbar">
         <label>Mostrar <select id="qualNfS">${opt({ abertas: 'Abertas', atrasadas: 'Atrasadas', encerrada: 'Encerradas', cancelada: 'Canceladas', todas: 'Todas' }, f.status)}</select></label>
         <label>Origem <select id="qualNfO">${opt(m.origins, f.origin, 'Todas')}</select></label>
         <label>Gravidade <select id="qualNfG">${opt(m.severities, f.severity, 'Todas')}</select></label>
         ${man ? '<button type="button" class="btn small primary" data-qa="nova-nc">➕ Registrar não conformidade</button>' : ''}
       </div><div id="qualNcForm"></div><div id="qualNcView"></div>
-      <div class="table-wrap"><table class="table com-table" id="qualNcT"><tr><td class="muted">Carregando…</td></tr></table></div>
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table" id="qualNcT"><tr><td class="muted">Carregando…</td></tr></table></div>
       <p class="muted small-note">Encerrar só pela verificação de eficácia (com evidência). Ineficaz volta para tratamento. Nada é apagado: registro duplicado ou indevido é cancelado com motivo.</p>`;
     $('#qualNfS').onchange = () => { f.status = $('#qualNfS').value; loadNcs(); };
     $('#qualNfO').onchange = () => { f.origin = $('#qualNfO').value; loadNcs(); };
@@ -342,7 +345,7 @@
   }
   function ncFields(n) {
     const m = qx.meta;
-    return `<div class="rep-filters">
+    return `<div class="rep-filters ds-toolbar">
         <label style="flex:1 1 260px">Título * <input name="title" maxlength="200" value="${esc(n?.title || '')}" style="width:100%" /></label>
         <label>Origem * <select name="origin">${opt(m.origins, n?.origin, 'Escolha')}</select></label>
         <label>Gravidade * <select name="severity">${opt(m.severities, n?.severity, 'Escolha')}</select></label>
@@ -386,11 +389,11 @@
         ${kpi('Materiais ativos', r.materiais_ativos, `${r.pops_ativos} POP(s) ativo(s)`)}
       </div>
       <h4 class="pane-title">% de trilhas obrigatórias concluídas por setor</h4>
-      ${r.por_setor.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Setor</th><th>Pessoas</th><th>Trilhas (pessoa × trilha)</th><th>Concluídas</th><th>Atrasadas</th><th>%</th></tr>${r.por_setor.map((g) => `<tr><td>${esc(g.department_name)}</td><td>${g.pessoas}</td><td>${g.pares}</td><td>${g.concluidas}</td><td>${g.atrasadas ? tag('bad', g.atrasadas) : 0}</td><td>${bar(g.pct)}</td></tr>`).join('')}</table></div>` : '<p class="muted">Sem trilhas obrigatórias com materiais ainda.</p>'}
+      ${r.por_setor.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Setor</th><th>Pessoas</th><th>Trilhas (pessoa × trilha)</th><th>Concluídas</th><th>Atrasadas</th><th>%</th></tr>${r.por_setor.map((g) => `<tr><td>${esc(g.department_name)}</td><td>${g.pessoas}</td><td>${g.pares}</td><td>${g.concluidas}</td><td>${g.atrasadas ? tag('bad', g.atrasadas) : 0}</td><td>${bar(g.pct)}</td></tr>`).join('')}</table></div>` : '<p class="muted">Sem trilhas obrigatórias com materiais ainda.</p>'}
       <h4 class="pane-title">Treinamentos vencidos ou vencendo em 30 dias</h4>
-      ${r.vencendo.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Pessoa</th><th>Treinamento</th><th>Validade</th></tr>${r.vencendo.map((x) => `<tr><td>${esc(x.person_name)}</td><td>${esc(x.title)}</td><td>${brDate(x.expires_at)} ${tag(...VALIDITY[x.validity])}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhum.</p>'}
+      ${r.vencendo.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Pessoa</th><th>Treinamento</th><th>Validade</th></tr>${r.vencendo.map((x) => `<tr><td>${esc(x.person_name)}</td><td>${esc(x.title)}</td><td>${brDate(x.expires_at)} ${tag(...VALIDITY[x.validity])}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhum.</p>'}
       <h4 class="pane-title">Não conformidades atrasadas</h4>
-      ${r.nc_atrasadas_lista.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Código</th><th>Título</th><th>Responsável</th><th>Prazo</th></tr>${r.nc_atrasadas_lista.map((n) => `<tr><td>${esc(n.code)}</td><td>${esc(n.title)}</td><td>${esc(n.responsible_name || '—')}</td><td>${brDate(n.due_date)}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhuma.</p>'}
+      ${r.nc_atrasadas_lista.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Código</th><th>Título</th><th>Responsável</th><th>Prazo</th></tr>${r.nc_atrasadas_lista.map((n) => `<tr><td>${esc(n.code)}</td><td>${esc(n.title)}</td><td>${esc(n.responsible_name || '—')}</td><td>${brDate(n.due_date)}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhuma.</p>'}
       ${qx.meta.can_manage ? '<div id="qualAvisos"></div>' : ''}`;
     if (qx.meta.can_manage) renderNotices();
   }
@@ -414,7 +417,7 @@
         <p class="muted small-note">Para o e-mail cadastrado no RH.</p>
         <p><button class="btn primary">💾 Salvar avisos</button> <button type="button" class="btn" data-qa="rodar-avisos">▶️ Verificar agora</button> ${r.em_horario ? '' : '<small class="muted">(fora do horário comercial: a verificação espera)</small>'}</p>
       </form>
-      ${r.recent.length ? `<details><summary>Registro dos avisos (${r.recent.length})</summary><div class="table-wrap"><table class="table com-table"><tr><th>Quando</th><th>Pessoa</th><th>Aviso</th><th>Canal</th><th>Situação</th></tr>${r.recent.map((n) => `<tr><td><small>${dt(n.created_at)}</small></td><td>${esc(n.user_name || '?')}</td><td>${esc(n.kind_label)}</td><td>${CHANNEL[n.channel] || esc(n.channel)}${n.channel === 'app' && n.pushed ? ' <small class="muted">+ push</small>' : ''}</td><td>${tag(...(NSTATUS[n.status] || ['off', n.status]))}${n.error ? ` <small class="muted">${esc(n.error)}</small>` : ''}</td></tr>`).join('')}</table></div></details>` : '<p class="muted small-note">Nenhum aviso enviado ainda.</p>'}`;
+      ${r.recent.length ? `<details><summary>Registro dos avisos (${r.recent.length})</summary><div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Quando</th><th>Pessoa</th><th>Aviso</th><th>Canal</th><th>Situação</th></tr>${r.recent.map((n) => `<tr><td><small>${dt(n.created_at)}</small></td><td>${esc(n.user_name || '?')}</td><td>${esc(n.kind_label)}</td><td>${CHANNEL[n.channel] || esc(n.channel)}${n.channel === 'app' && n.pushed ? ' <small class="muted">+ push</small>' : ''}</td><td>${tag(...(NSTATUS[n.status] || ['off', n.status]))}${n.error ? ` <small class="muted">${esc(n.error)}</small>` : ''}</td></tr>`).join('')}</table></div></details>` : '<p class="muted small-note">Nenhum aviso enviado ainda.</p>'}`;
   }
 
   // ======================================================== EVENTOS
@@ -433,19 +436,19 @@
     if (a === 'abrir-mat') return showMaterial(id, b.dataset.track, viewBox());
     if (a === 'novo-mat') return materialForm();
     if (a === 'editar-mat') return materialForm(id);
-    if (a === 'arquivar-mat') { if (!confirm('Arquivar este material? Ele sai das trilhas e das listas (os registros ficam guardados).')) return; return act(() => api(`/api/qualidade/materiais/${id}/arquivar`, { method: 'POST', body: {} }), 'Material arquivado', loadMaterials); }
+    if (a === 'arquivar-mat') { if (!await sure('Arquivar este material? Ele sai das trilhas e das listas (os registros ficam guardados).')) return; return act(() => api(`/api/qualidade/materiais/${id}/arquivar`, { method: 'POST', body: {} }), 'Material arquivado', loadMaterials); }
     if (a === 'reativar-mat') return act(() => api(`/api/qualidade/materiais/${id}/reativar`, { method: 'POST', body: {} }), 'Material reativado', loadMaterials);
     if (a === 'nova-trl') return trackForm();
     if (a === 'editar-trl') return trackForm(id);
-    if (a === 'arquivar-trl') { if (!confirm('Arquivar esta trilha?')) return; return act(() => api(`/api/qualidade/trilhas/${id}/arquivar`, { method: 'POST', body: {} }), 'Trilha arquivada', renderTracks); }
+    if (a === 'arquivar-trl') { if (!await sure('Arquivar esta trilha?')) return; return act(() => api(`/api/qualidade/trilhas/${id}/arquivar`, { method: 'POST', body: {} }), 'Trilha arquivada', renderTracks); }
     if (a === 'novo-ext') return externalForm();
     if (a === 'editar-ext') return externalForm(id);
-    if (a === 'arquivar-ext') { if (!confirm('Arquivar este registro? Ele sai das listas e dos avisos de vencimento (fica guardado).')) return; return act(() => api(`/api/qualidade/externos/${id}/arquivar`, { method: 'POST', body: {} }), 'Registro arquivado', loadExternal); }
+    if (a === 'arquivar-ext') { if (!await sure('Arquivar este registro? Ele sai das listas e dos avisos de vencimento (fica guardado).')) return; return act(() => api(`/api/qualidade/externos/${id}/arquivar`, { method: 'POST', body: {} }), 'Registro arquivado', loadExternal); }
     if (a === 'abrir-pop') return showPop(id, viewBox());
     if (a === 'novo-pop') return popForm($('#qualPopForm'));
     if (a === 'versao-pop') return popForm($('#qualPopSub'), { id, version: true });
     if (a === 'editar-pop') return popForm($('#qualPopSub'), { id, title: b.dataset.title, code: b.dataset.code, dep: b.dataset.dep });
-    if (a === 'arquivar-pop') { if (!confirm('Arquivar este POP? Ele deixa de pedir aceite (versões e aceites ficam guardados).')) return; return act(() => api(`/api/qualidade/pops/${id}/arquivar`, { method: 'POST', body: {} }), 'POP arquivado', renderPops); }
+    if (a === 'arquivar-pop') { if (!await sure('Arquivar este POP? Ele deixa de pedir aceite (versões e aceites ficam guardados).')) return; return act(() => api(`/api/qualidade/pops/${id}/arquivar`, { method: 'POST', body: {} }), 'POP arquivado', renderPops); }
     if (a === 'rodar-avisos') {
       return act(() => api('/api/qualidade/avisos/rodar', { method: 'POST', body: {} }), null, (r) => {
         toast(r.skipped === 'horario' ? 'Fora do horário comercial: os avisos esperam' : r.skipped === 'desligado' ? 'O aviso ativo está desligado' : r.skipped ? 'Verificação já em andamento' : `Avisos: ${r.app} interno(s), ${r.whatsapp} WhatsApp, ${r.email} e-mail`);
@@ -454,10 +457,10 @@
     }
     if (a === 'nova-nc') return ncNewForm();
     if (a === 'tarefa-nc') return act(() => api(`/api/qualidade/ncs/${id}/tarefa`, { method: 'POST', body: {} }), 'Tarefa criada em 📋 Tarefas', () => { loadNcs(); return showNc(id); });
-    if (a === 'cancelar-nc') { const reason = prompt('Motivo do cancelamento (o registro fica guardado):'); if (!reason) return; return act(() => api(`/api/qualidade/ncs/${id}/cancelar`, { method: 'POST', body: { reason } }), 'Não conformidade cancelada', () => { loadNcs(); return showNc(id); }); }
+    if (a === 'cancelar-nc') { const reason = await ask('Motivo do cancelamento (o registro fica guardado):'); if (!reason) return; return act(() => api(`/api/qualidade/ncs/${id}/cancelar`, { method: 'POST', body: { reason } }), 'Não conformidade cancelada', () => { loadNcs(); return showNc(id); }); }
     if (a === 'eficacia-nc') {
       $('#qualNcSub').innerHTML = `<form class="pt-new" id="qualEfF" data-id="${id}" novalidate><b>🔎 Verificação de eficácia</b>
-        <div class="rep-filters"><label>Resultado <select name="effectiveness"><option value="">Escolha</option><option value="eficaz">Eficaz (encerra)</option><option value="ineficaz">Ineficaz (volta para tratamento)</option></select></label>
+        <div class="rep-filters ds-toolbar"><label>Resultado <select name="effectiveness"><option value="">Escolha</option><option value="eficaz">Eficaz (encerra)</option><option value="ineficaz">Ineficaz (volta para tratamento)</option></select></label>
         <label>Novo prazo (se ineficaz) <input type="date" name="new_due_date" /></label></div>
         <label>Evidência * <textarea name="note" rows="2" style="width:100%" placeholder="Como foi verificado"></textarea></label>
         <p><button class="btn primary">Registrar</button> <button type="button" class="btn" data-qa="fechar-form">Cancelar</button></p></form>`;
@@ -492,7 +495,7 @@
     }
     if (f.id === 'qualMatF') {
       const fd = new FormData(f);
-      try { const quiz = textToQuiz($('#qualQuizTxt').value); fd.set('quiz', quiz.length ? JSON.stringify(quiz) : ''); } catch (err) { return alert(err.message); }
+      try { const quiz = textToQuiz($('#qualQuizTxt').value); fd.set('quiz', quiz.length ? JSON.stringify(quiz) : ''); } catch (err) { return dsToast(err.message, 'danger'); }
       if (!fd.get('file')?.size) fd.delete('file');
       return act(() => api(id ? `/api/qualidade/materiais/${id}` : '/api/qualidade/materiais', { method: id ? 'PUT' : 'POST', body: fd }), 'Material salvo', () => { $('#qualMatForm').innerHTML = ''; return loadMaterials(); });
     }
@@ -512,7 +515,7 @@
       if (mode === 'meta') return act(() => api(`/api/qualidade/pops/${id}`, { method: 'PUT', body: form(f) }), 'POP alterado', () => { renderPops(); });
       const fd = new FormData(f);
       if (!fd.get('file')?.size) fd.delete('file');
-      if (mode === 'versao' && !confirm('Publicar a versão nova? Todas as pessoas do setor vão precisar ler e aceitar de novo.')) return;
+      if (mode === 'versao' && !await sure('Publicar a versão nova? Todas as pessoas do setor vão precisar ler e aceitar de novo.')) return;
       return act(() => api(mode === 'versao' ? `/api/qualidade/pops/${id}/versoes` : '/api/qualidade/pops', { method: 'POST', body: fd }), mode === 'versao' ? 'Versão publicada' : 'POP criado', () => { renderPops(); });
     }
     if (f.id === 'qualPopAckF') {

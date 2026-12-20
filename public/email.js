@@ -4,8 +4,11 @@
 // com imagens remotas bloqueadas até a pessoa clicar em "Mostrar imagens".
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast, state. Documentação: docs/EMAIL.md
 (() => {
+  // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
+  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '📧 E-mail', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
+  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '📧 E-mail', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
   const ex = { meta: null, acc: null, filter: 'todas', q: '', page: 0, thread: null, edit: null };
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsToast(err.message, 'danger');
   const dt = (ts) => (ts ? new Date(Number(ts) * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
   const short = (ts) => { if (!ts) return ''; const d = new Date(ts * 1000); return new Date().toDateString() === d.toDateString() ? d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' }); };
   const size = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
@@ -82,7 +85,7 @@
   async function renderBox() {
     const box = P('emailBox');
     const accs = ex.meta.accounts.filter((a) => a.active);
-    if (!accs.length) { box.innerHTML = '<p>Você ainda não ligou a sua caixa de e-mail. Vá em <b>⚙️ Minhas contas</b> e cadastre a sua.</p>'; return; }
+    if (!accs.length) { dsEmpty(box, { icone: '📧', titulo: 'Sua caixa de e-mail ainda não está ligada', texto: 'Cadastre a sua conta (endereço, servidor e senha de aplicativo) para receber, ler e enviar e-mails aqui dentro, com histórico e anexos.', acao: { rotulo: '⚙️ Cadastrar minha conta', onClick: () => go('emailAcc') } }); return; } // 136
     const a = accs.find((x) => x.id === ex.acc) || accs[0];
     ex.acc = a.id;
     const st = STATE[a.sync_state] || STATE.nunca;
@@ -109,7 +112,7 @@
         const r = await api(`/api/email/contas/${a.id}/sincronizar`, { method: 'POST' });
         if (r.busy) toast('Já está sincronizando; tente de novo em instantes');
         else if (r.ok) toast(r.new ? `${r.new} mensagem(ns) nova(s)` : 'Nenhuma mensagem nova');
-        else alert(r.error || 'Não foi possível sincronizar');
+        else dsToast(r.error || 'Não foi possível sincronizar', 'warn');
       } catch (err) { fail(err); }
       await loadMeta().catch(() => {});
       renderBox();
@@ -216,16 +219,16 @@
       if (fwd.length) fd.set('forward_attachments', fwd.join(','));
       let total = 0;
       for (const file of f.elements.files.files) {
-        if (file.size > ex.meta.max_upload) return alert(`"${file.name}" passa de ${size(ex.meta.max_upload)}`);
+        if (file.size > ex.meta.max_upload) return dsToast(`"${file.name}" passa de ${size(ex.meta.max_upload)}`, 'warn');
         total += file.size; fd.append('files', file);
       }
-      if (total > ex.meta.max_total) return alert(`Os anexos somam mais de ${size(ex.meta.max_total)}`);
+      if (total > ex.meta.max_total) return dsToast(`Os anexos somam mais de ${size(ex.meta.max_total)}`, 'warn');
       const btn = box.querySelector('#emSendBtn');
       btn.disabled = true; box.querySelector('#emSendMsg').textContent = 'Enviando…';
       try {
         const r = await api(`/api/email/contas/${f.elements.account.value}/enviar`, { method: 'POST', body: fd });
         toast('Mensagem enviada');
-        if (r.note) alert(r.note);
+        if (r.note) dsToast(r.note, 'warn');
         ex.acc = Number(f.elements.account.value); ex.thread = r.id;
         go('emailBox');
       } catch (err) { btn.disabled = false; box.querySelector('#emSendMsg').textContent = ''; fail(err); }
@@ -261,7 +264,7 @@
     if (act === 'nova') return accForm(null);
     if (act === 'editar') return accForm(ex.meta.accounts.find((a) => a.id === id));
     if (act === 'desligar') {
-      if (!confirm('Desligar esta conta? A senha é apagada e a sincronização para. As mensagens e anexos já guardados continuam aqui.')) return null;
+      if (!await sure('Desligar esta conta? A senha é apagada e a sincronização para. As mensagens e anexos já guardados continuam aqui.')) return null;
       try { await api(`/api/email/contas/${id}/desligar`, { method: 'POST' }); toast('Conta desligada'); } catch (err) { fail(err); }
       return renderAccounts();
     }
@@ -339,7 +342,7 @@
     let r;
     try { r = await api('/api/email/equipe'); } catch (err) { box.innerHTML = `<p>${esc(err.message)}</p>`; return; }
     box.innerHTML = `<p class="muted small-note" style="margin-top:0">Só o estado das caixas. Por privacidade, o administrador não lê as mensagens nem vê as senhas.</p>
-      ${r.list.length ? `<table class="table"><tr><th>Pessoa</th><th>E-mail</th><th>Situação</th><th>Última sincronização</th><th>Último erro</th></tr>
+      ${r.list.length ? `<table class="table ds-table"><tr><th>Pessoa</th><th>E-mail</th><th>Situação</th><th>Última sincronização</th><th>Último erro</th></tr>
       ${r.list.map((x) => { const st = STATE[x.sync_state] || STATE.nunca; return `<tr><td>${x.shared ? `📮 compartilhada (${x.members} pessoa(s))` : esc(x.user_name || '—')}</td><td>${esc(x.address)}</td><td>${x.active ? tag(st[0], x.syncing ? 'Sincronizando…' : st[1]) : tag('#6b7280', 'Desligada')}</td><td>${dt(x.last_sync_at)}</td><td>${esc(x.last_error || '')}</td></tr>`; }).join('')}</table>` : '<p>Ninguém cadastrou caixa de e-mail ainda.</p>'}
       <h3 style="margin:16px 0 4px">📮 Caixas compartilhadas</h3><div id="emShared"><p class="muted">Carregando…</p></div>`;
     renderShared();
@@ -367,7 +370,7 @@
       if (b.dataset.es === 'nova') return accForm(null, { holder, shared: true, users: r.users, after });
       if (b.dataset.es === 'editar') return accForm(a, { holder, shared: true, users: r.users, after });
       if (b.dataset.es === 'desligar') {
-        if (!confirm('Desligar esta caixa compartilhada? A senha é apagada e a sincronização para. O histórico continua.')) return null;
+        if (!await sure('Desligar esta caixa compartilhada? A senha é apagada e a sincronização para. O histórico continua.')) return null;
         try { await api(`/api/email/contas/${id}/desligar`, { method: 'POST' }); toast('Caixa desligada'); } catch (err) { fail(err); }
         return after();
       }

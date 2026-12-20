@@ -5,6 +5,9 @@
 // ponto ou outro assunto, mesmo sem nenhuma permissão de RH. Usa os utilitários globais de app.js: $, $$, api, esc, toast.
 // Documentação: docs/RH.md (seção "Departamento pessoal").
 (() => {
+  // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
+  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '👥 RH', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
+  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '👥 RH', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
   const dp = { self: null, emp: null, pos: null };
   const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '—');
   const brDT = (ts) => (ts ? new Date(ts * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
@@ -13,7 +16,7 @@
   const opt = (obj, cur) => Object.entries(obj).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(v)}</option>`).join('');
   const ST = { pendente: 'fr-al-soon', aprovada: 'fr-al-info', recusada: 'fr-al-late', cancelada: '', feito: 'fr-al-info', nao_se_aplica: '', com_colaborador: 'fr-al-soon', devolvido: 'fr-al-info', entregue: '', cancelado: '' };
   const tag = (k, label) => `<span class="fr-al ${ST[k] || ''}">${esc(label)}</span>`;
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsToast(err.message, 'danger');
   const meta = () => window.rhMetaCache || null;
 
   // ---------- abas novas no diálogo do RH
@@ -84,7 +87,7 @@
       <p class="muted small-note">${esc(s.employee.role_title || '')} · admissão ${brDate(s.employee.admission_date)}</p>
       <form class="pt-new" data-dp-form="eu">
         <h4 class="dash-h" style="margin-top:0">Nova solicitação ao RH</h4>
-        <div class="rep-filters">
+        <div class="rep-filters ds-toolbar">
           <label>Tipo <select name="kind" data-dp-kind>${opt(s.request_kinds, 'atestado')}</select></label>
           <label data-dp-k="atestado">Início <input type="date" name="start_date" /></label>
           <label data-dp-k="atestado">Dias <input type="number" name="days" min="1" max="365" value="1" style="width:70px" /></label>
@@ -96,7 +99,7 @@
         <p class="pt-new-actions"><button class="btn primary">📨 Enviar ao RH</button></p>
       </form>
       <h4 class="dash-h">Minhas solicitações</h4>
-      ${s.requests.length ? `<table class="table com-table"><tr><th>Nº</th><th>Tipo</th><th>Pedido</th><th>Situação</th><th>Resposta do RH</th><th></th></tr>${s.requests.map((r) => `<tr>
+      ${s.requests.length ? `<table class="table com-table ds-table"><tr><th>Nº</th><th>Tipo</th><th>Pedido</th><th>Situação</th><th>Resposta do RH</th><th></th></tr>${s.requests.map((r) => `<tr>
         <td>${r.id}</td><td>${esc(r.kind_label)}</td><td>${reqWhat(r)}</td><td>${tag(r.status, r.status_label)}</td>
         <td>${esc(r.reply || '')}${r.has_reply_file ? ` <a class="btn small" href="/api/rh/solicitacoes/${r.id}/arquivo?qual=resposta&view=1" target="_blank" rel="noopener">📄 Arquivo</a>` : ''}</td>
         <td>${r.status === 'pendente' ? `<button type="button" class="btn small" data-dp-eu-cancel="${r.id}">Cancelar</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma solicitação.</p>'}
@@ -121,8 +124,8 @@
     const st = $('#dpSolSt')?.value ?? 'pendente';
     try {
       const r = await api(`/api/rh/solicitacoes?status=${encodeURIComponent(st)}`);
-      box.innerHTML = `<div class="rep-filters"><label>Situação <select id="dpSolSt"><option value="">Todas</option>${opt(r.status, st)}</select></label></div>
-        ${r.list.length ? `<table class="table com-table"><tr><th>Nº</th><th>Colaborador</th><th>Tipo</th><th>Pedido</th><th>Enviada</th><th>Situação</th><th></th></tr>${r.list.map((x) => `<tr>
+      box.innerHTML = `<div class="rep-filters ds-toolbar"><label>Situação <select id="dpSolSt"><option value="">Todas</option>${opt(r.status, st)}</select></label></div>
+        ${r.list.length ? `<table class="table com-table ds-table"><tr><th>Nº</th><th>Colaborador</th><th>Tipo</th><th>Pedido</th><th>Enviada</th><th>Situação</th><th></th></tr>${r.list.map((x) => `<tr>
           <td>${x.id}</td><td>${esc(x.employee_name)}</td><td>${esc(x.kind_label)}</td><td>${reqWhat(x)}</td><td>${brDT(x.created_at)}</td>
           <td>${tag(x.status, x.status_label)}${x.decided_by_name ? `<br><small class="muted">${esc(x.decided_by_name)} · ${brDT(x.decided_at)}</small>` : ''}${x.reply ? `<br><small>${esc(x.reply)}</small>` : ''}</td>
           <td>${x.status === 'pendente' ? `<button type="button" class="btn small primary" data-dp-sol-ok="${x.id}" data-kind="${x.kind}">✅ Aprovar</button> <button type="button" class="btn small" data-dp-sol-no="${x.id}">❌ Recusar</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma solicitação.</p>'}
@@ -139,7 +142,7 @@
       const [{ list }, tpl] = await Promise.all([api('/api/rh/checklists/abertos'), api('/api/rh/checklists/modelos')]);
       const can = !!meta()?.can_manage;
       box.innerHTML = `<h4 class="dash-h" style="margin-top:0">Checklists em aberto</h4>
-        ${list.length ? `<table class="table com-table"><tr><th>Colaborador</th><th>Checklist</th><th>Pendentes</th></tr>${list.map((x) => `<tr class="fr-row" data-rh-emp-link="${x.employee_id}"><td><b>${esc(x.name)}</b>${x.status !== 'ativo' ? ' <small class="muted">desligado</small>' : ''}</td><td>${esc(x.kind_label)}</td><td>${x.pending} de ${x.total}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum checklist em aberto. O checklist é iniciado na ficha do colaborador.</p>'}
+        ${list.length ? `<table class="table com-table ds-table"><tr><th>Colaborador</th><th>Checklist</th><th>Pendentes</th></tr>${list.map((x) => `<tr class="fr-row" data-rh-emp-link="${x.employee_id}"><td><b>${esc(x.name)}</b>${x.status !== 'ativo' ? ' <small class="muted">desligado</small>' : ''}</td><td>${esc(x.kind_label)}</td><td>${x.pending} de ${x.total}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum checklist em aberto. O checklist é iniciado na ficha do colaborador.</p>'}
         ${['admissao', 'desligamento'].map((k) => `<h4 class="dash-h">Modelo: ${k === 'admissao' ? 'admissão e integração' : 'desligamento'} ${tpl[k].custom ? '' : '<small class="muted">(sugestão inicial — ajuste ao processo da empresa)</small>'}</h4>
           ${can ? `<form data-dp-form="tpl" data-kind="${k}"><textarea name="items" rows="${tpl[k].items.length + 1}" style="width:100%">${esc(tpl[k].items.map((x) => x.label).join('\n'))}</textarea>
             <input type="hidden" name="keys" value="${esc(JSON.stringify(tpl[k].items.map((x) => [x.label, x.item_key])))}" />
@@ -157,7 +160,7 @@
       const it = c.can_manage ? await api(`/api/rh/colaboradores/${e.id}/itens`) : null;
       const clHtml = (cl) => {
         if (!cl.started) return c.can_manage ? `<p><button type="button" class="btn small" data-dp-start="${cl.kind}">▶️ Iniciar checklist de ${esc(cl.kind_label.toLowerCase())}</button></p>` : '<p class="muted small-note">Não iniciado.</p>';
-        return `<p class="small-note">${cl.done} de ${cl.items.length} ${cl.complete ? tag('feito', 'Concluído') : ''}</p><table class="table com-table">${cl.items.map((x) => `<tr>
+        return `<p class="small-note">${cl.done} de ${cl.items.length} ${cl.complete ? tag('feito', 'Concluído') : ''}</p><table class="table com-table ds-table">${cl.items.map((x) => `<tr>
           <td>${tag(x.status, x.status_label)}</td><td>${esc(x.label)}${x.auto_rule ? `<br><small class="muted">${esc(x.auto_rule)}</small>` : ''}${x.note ? `<br><small>${esc(x.note)}</small>` : ''}</td>
           <td><small class="muted">${x.done_by_name ? `${esc(x.done_by_name)} · ${brDT(x.done_at)}` : ''}</small></td>
           <td>${c.can_manage ? (x.status === 'pendente' ? `<button type="button" class="btn small" data-dp-item="${x.id}" data-st="feito">✔️ Feito</button> <button type="button" class="btn small" data-dp-item="${x.id}" data-st="nao_se_aplica">Não se aplica</button>` : `<button type="button" class="btn small" data-dp-item="${x.id}" data-st="pendente">↩️ Reabrir</button>`) : ''}
@@ -167,12 +170,12 @@
         ${c.desligamento.started || e.status !== 'ativo' || c.can_manage ? `<h4 class="dash-h">🚪 Desligamento</h4>${clHtml(c.desligamento)}` : ''}
         ${c.user_active != null ? `<p class="small-note">Usuário do ZapDesk: ${c.user_active ? 'ativo' : 'desativado'}${c.can_revoke && c.user_active && !c.desligamento.started ? ' · <button type="button" class="link" data-dp-revoke="1">revogar acesso</button>' : ''}</p>` : ''}
         ${it ? `<h4 class="dash-h">🎒 Itens entregues (EPI, uniforme, chaves, equipamentos)</h4>
-          ${it.list.length ? `<table class="table com-table"><tr><th>Item</th><th>Qtd.</th><th>Entrega</th><th>Situação</th><th></th></tr>${it.list.map((x) => `<tr${x.status === 'cancelado' ? ' class="inactive"' : ''}>
+          ${it.list.length ? `<table class="table com-table ds-table"><tr><th>Item</th><th>Qtd.</th><th>Entrega</th><th>Situação</th><th></th></tr>${it.list.map((x) => `<tr${x.status === 'cancelado' ? ' class="inactive"' : ''}>
             <td>${esc(x.description)} <small class="muted">${esc(x.kind_label)}${x.size ? ` · tam. ${esc(x.size)}` : ''}${x.ca_number ? ` · CA ${esc(x.ca_number)}` : ''}</small>${x.cancel_reason ? `<br><small class="muted">cancelado: ${esc(x.cancel_reason)}</small>` : ''}${x.return_note ? `<br><small class="muted">${esc(x.return_note)}</small>` : ''}</td>
             <td>${x.quantity}</td><td>${brDate(x.issued_on)}</td>
             <td>${tag(x.status, { com_colaborador: 'Com o colaborador', devolvido: `Devolvido ${brDate(x.returned_on)}`, entregue: 'Entregue (sem devolução)', cancelado: 'Cancelado' }[x.status])}</td>
             <td>${x.has_file ? `<a class="btn small" href="/api/rh/itens/${x.id}/arquivo?view=1" target="_blank" rel="noopener">👁️ Ficha</a> ` : ''}${x.status === 'com_colaborador' ? `<button type="button" class="btn small" data-dp-ret="${x.id}">↩️ Devolução</button> ` : ''}${x.status !== 'cancelado' && x.status !== 'devolvido' ? `<button type="button" class="btn small" data-dp-icancel="${x.id}">🚫</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum item entregue.</p>'}
-          <form class="rep-filters" data-dp-form="item">
+          <form class="rep-filters ds-toolbar" data-dp-form="item">
             <label>Tipo <select name="kind">${opt(it.kinds, 'uniforme')}</select></label>
             <label style="flex:1">Descrição <input name="description" maxlength="200" required placeholder="ex.: Camiseta polo, Chave da loja Centro" /></label>
             <label>Qtd. <input type="number" name="quantity" min="1" max="999" value="1" style="width:60px" /></label>
@@ -205,7 +208,7 @@
       dp.pos = r;
       const m = meta() || {};
       const p = edit || {};
-      box.innerHTML = `${r.list.length ? `<table class="table com-table"><tr><th>Cargo</th><th>CBO</th><th>Setor</th><th>Colaboradores</th>${r.can_manage ? '<th>Faixa salarial</th><th>Atenção</th><th></th>' : ''}</tr>${r.list.map((x) => `<tr${x.active ? '' : ' class="inactive"'}>
+      box.innerHTML = `${r.list.length ? `<table class="table com-table ds-table"><tr><th>Cargo</th><th>CBO</th><th>Setor</th><th>Colaboradores</th>${r.can_manage ? '<th>Faixa salarial</th><th>Atenção</th><th></th>' : ''}</tr>${r.list.map((x) => `<tr${x.active ? '' : ' class="inactive"'}>
           <td><b>${esc(x.title)}</b>${x.description ? `<br><small class="muted">${esc(x.description).slice(0, 200)}</small>` : ''}</td><td>${esc(x.cbo || '—')}</td><td>${esc(x.department_name || '—')}</td><td>${x.employees}</td>
           ${r.can_manage ? `<td>${brl(x.salary_min_cents)} a ${brl(x.salary_max_cents)}</td>
           <td>${x.outside_range.map((o) => tag('pendente', `${o.name}: ${brl(o.salary_cents)} ${o.below ? 'abaixo' : 'acima'} da faixa`)).join(' ')}${x.without_salary ? ` <small class="muted">${x.without_salary} sem salário</small>` : ''}</td>
@@ -213,7 +216,7 @@
         <p class="muted small-note">${esc(r.note)}</p>
         ${r.can_manage ? `<form class="pt-new" data-dp-form="pos" data-id="${p.id || ''}">
           <h4 class="dash-h" style="margin-top:0">${p.id ? `✏️ ${esc(p.title)}` : '➕ Novo cargo'}</h4>
-          <div class="rep-filters">
+          <div class="rep-filters ds-toolbar">
             <label style="flex:1">Cargo * <input name="title" maxlength="100" required value="${esc(p.title || '')}" /></label>
             <label>CBO <input name="cbo" maxlength="7" value="${esc(p.cbo || '')}" placeholder="0000-00" style="width:90px" /></label>
             <label>Setor <select name="department_id"><option value="">—</option>${(m.departments || []).map((d) => `<option value="${d.id}"${d.id === p.department_id ? ' selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>
@@ -237,14 +240,14 @@
     try {
       const [r, ex] = await Promise.all([api(`/api/rh/contabilidade/eventos?mes=${mes}&entity_id=${ent}`), api('/api/rh/contabilidade/exportacoes')]);
       const cols = r.columns.filter((c) => !['empresa_cnpj', 'cpf', 'pis', 'cbo', 'vinculo', 'admissao', 'desligamento'].includes(c.key));
-      box.innerHTML = `<div class="rep-filters">
+      box.innerHTML = `<div class="rep-filters ds-toolbar">
           <label>Mês <input type="month" id="dpMes" value="${mes}" /></label>
           <label>Empresa empregadora <select id="dpEnt"><option value="">Todas</option>${(m.entities || []).map((x) => `<option value="${x.id}"${String(x.id) === ent ? ' selected' : ''}>${esc(x.fantasia || x.razao)}</option>`).join('')}</select></label>
           <a class="btn primary" href="/api/rh/contabilidade/eventos.csv?mes=${mes}&entity_id=${ent}">⬇️ Baixar CSV para a contabilidade</a>
           <a class="btn" href="/api/rh/contabilidade/eventos.csv?mes=${mes}&entity_id=${ent}&fechar=1" title="Depois de fechado, ponto, afastamentos e solicitações do mês só mudam com reabertura justificada">🔒 Baixar e fechar o mês</a>
         </div>
         <p class="muted small-note">${esc(r.note)}${r.ultimo_dia_importado ? ` Último dia de ponto importado: ${brDate(r.ultimo_dia_importado)}.` : ' Nenhum ponto importado.'}</p>
-        <div class="table-wrap"><table class="table com-table"><tr>${cols.map((c) => `<th>${esc(c.label)}</th>`).join('')}</tr>
+        <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr>${cols.map((c) => `<th>${esc(c.label)}</th>`).join('')}</tr>
           ${r.rows.map((row) => `<tr>${cols.map((c) => `<td>${esc(String(row[c.key] ?? ''))}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${cols.length}" class="muted">Nenhum colaborador no mês.</td></tr>`}</table></div>
         ${ex.list.length ? `<h4 class="dash-h">Exportações feitas</h4><ul class="small-note">${ex.list.map((x) => `<li>${brDT(x.created_at)} · ${esc(x.user_name || '')} · ${x.ref_month.split('-').reverse().join('/')} · ${x.rows} linha(s)${x.entity_id ? ` · empresa ${x.entity_id}` : ''}</li>`).join('')}</ul>` : ''}`;
       $('#dpMes').onchange = renderContab; $('#dpEnt').onchange = renderContab;
@@ -253,28 +256,28 @@
 
   // ======================================================== ações
   const act = async (fn, msg, then) => { try { const r = await fn(); if (msg) toast(msg); if (then) await then(r); } catch (err) { fail(err); } };
-  $('#rhDlg').addEventListener('click', (ev) => {
+  $('#rhDlg').addEventListener('click', async (ev) => {
     const t = ev.target;
     const st = t.closest('[data-dp-start]');
     if (st) return act(() => api(`/api/rh/colaboradores/${dp.emp.id}/checklists/${st.dataset.dpStart}`, { method: 'POST' }), 'Checklist iniciado', refreshEmp);
     const it = t.closest('[data-dp-item]');
     if (it) {
       const body = { status: it.dataset.st };
-      if (body.status === 'nao_se_aplica') { body.note = prompt('Por que não se aplica?'); if (!body.note) return null; }
+      if (body.status === 'nao_se_aplica') { body.note = await ask('Por que não se aplica?'); if (!body.note) return null; }
       return act(() => api(`/api/rh/checklists/itens/${it.dataset.dpItem}`, { method: 'POST', body }), null, refreshEmp);
     }
     if (t.closest('[data-dp-revoke]')) {
-      if (!confirm(`Revogar o acesso de ${dp.emp.name} ao ZapDesk? O usuário é desativado e as sessões abertas são encerradas.`)) return null;
+      if (!await sure(`Revogar o acesso de ${dp.emp.name} ao ZapDesk? O usuário é desativado e as sessões abertas são encerradas.`)) return null;
       return act(() => api(`/api/rh/colaboradores/${dp.emp.id}/revogar-acesso`, { method: 'POST', body: { confirm: true } }), 'Acesso revogado', refreshEmp);
     }
     const rt = t.closest('[data-dp-ret]');
     if (rt) {
-      const on = prompt('Data da devolução (DD/MM/AAAA):', new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Cuiaba' })); if (!on) return null;
-      const note = prompt('Estado / observação (opcional):') || '';
+      const on = await ask('Data da devolução (DD/MM/AAAA):', new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Cuiaba' })); if (!on) return null;
+      const note = await ask('Estado / observação (opcional):') || '';
       return act(() => api(`/api/rh/itens/${rt.dataset.dpRet}/devolver`, { method: 'POST', body: { returned_on: on, return_note: note } }), 'Devolução registrada', refreshEmp);
     }
     const ic = t.closest('[data-dp-icancel]');
-    if (ic) { const reason = prompt('Cancelar este lançamento? Motivo (nada é apagado):'); if (!reason) return null; return act(() => api(`/api/rh/itens/${ic.dataset.dpIcancel}/cancelar`, { method: 'POST', body: { reason } }), 'Cancelado', refreshEmp); }
+    if (ic) { const reason = await ask('Cancelar este lançamento? Motivo (nada é apagado):'); if (!reason) return null; return act(() => api(`/api/rh/itens/${ic.dataset.dpIcancel}/cancelar`, { method: 'POST', body: { reason } }), 'Cancelado', refreshEmp); }
     const ok = t.closest('[data-dp-sol-ok]');
     if (ok) {
       const id = ok.dataset.dpSolOk;
@@ -286,13 +289,13 @@
         return null;
       }
       const what = { atestado: 'O atestado será lançado nos afastamentos.', ajuste_ponto: 'As marcações do dia serão trocadas pelas pedidas.' }[ok.dataset.kind] || '';
-      if (!confirm(`Aprovar a solicitação nº ${id}? ${what}`)) return null;
+      if (!await sure(`Aprovar a solicitação nº ${id}? ${what}`)) return null;
       return act(() => api(`/api/rh/solicitacoes/${id}/aprovar`, { method: 'POST', body: {} }), 'Solicitação aprovada', renderSol);
     }
     const no = t.closest('[data-dp-sol-no]');
-    if (no) { const reply = prompt('Motivo da recusa (o colaborador vê):'); if (!reply) return null; return act(() => api(`/api/rh/solicitacoes/${no.dataset.dpSolNo}/recusar`, { method: 'POST', body: { reply } }), 'Solicitação recusada', renderSol); }
+    if (no) { const reply = await ask('Motivo da recusa (o colaborador vê):'); if (!reply) return null; return act(() => api(`/api/rh/solicitacoes/${no.dataset.dpSolNo}/recusar`, { method: 'POST', body: { reply } }), 'Solicitação recusada', renderSol); }
     const ec = t.closest('[data-dp-eu-cancel]');
-    if (ec) { if (!confirm('Cancelar esta solicitação?')) return null; return act(() => api(`/api/rh/eu/solicitacoes/${ec.dataset.dpEuCancel}/cancelar`, { method: 'POST' }), 'Cancelada', renderEu); }
+    if (ec) { if (!await sure('Cancelar esta solicitação?')) return null; return act(() => api(`/api/rh/eu/solicitacoes/${ec.dataset.dpEuCancel}/cancelar`, { method: 'POST' }), 'Cancelada', renderEu); }
     const ps = t.closest('[data-dp-pos]');
     if (ps) return renderCargos(dp.pos.list.find((x) => String(x.id) === ps.dataset.dpPos));
     if (t.closest('[data-dp-pos-new]')) return renderCargos();

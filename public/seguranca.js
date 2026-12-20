@@ -5,14 +5,17 @@
 //    pessoa, matriz usuário × permissão exportável), 📜 Auditoria (filtros e exportação) e 🧾 Pedidos LGPD do titular.
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast, state. Documentação: docs/SEGURANCA.md
 (() => {
+  // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
+  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '🛡️ Segurança da equipe', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
+  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '🛡️ Segurança da equipe', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
   const sx = { meta: null, lgpdMeta: null, audQ: { offset: 0 }, lgpdQ: { status: 'abertos' }, matrix: null };
-  const fail = (e) => alert(e.message);
+  const fail = (e) => dsToast(e.message, 'danger');
   const dt = (ts) => (ts ? new Date(ts * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
   const br = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '—');
   const qs = (o) => new URLSearchParams(Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v != null))).toString();
   const opt = (obj, cur, empty) => (empty != null ? `<option value="">${esc(empty)}</option>` : '') + Object.entries(obj).map(([k, v]) => `<option value="${esc(k)}"${String(k) === String(cur ?? '') ? ' selected' : ''}>${esc(v)}</option>`).join('');
   const inatLabel = (m) => (m ? (m < 60 ? `${m} min` : m < 1440 ? `${m / 60} h` : '24 h') : 'Desligada (30 dias desde o login, como antes)');
-  const sessRows = (list, mine) => list.map((s) => `<tr><td>${mine ? '' : `<b>${esc(s.user_name)}</b><br>`}${esc(s.aparelho)}${s.atual ? ' <span class="fr-al" style="background:#e8f5e9;color:#2e7d32">este aparelho</span>' : ''}</td>
+  const sessRows = (list, mine) => list.map((s) => `<tr><td>${mine ? '' : `<b>${esc(s.user_name)}</b><br>`}${esc(s.aparelho)}${s.atual ? ' <span class="ds-badge ok">este aparelho</span>' : ''}</td>
     <td><small>${esc(s.ip || '—')}</small></td><td><small>${dt(s.created_at)}</small></td><td><small>${dt(s.last_seen)}</small></td>
     <td>${s.atual ? '' : `<button type="button" class="btn small" data-ses-end="${s.id}">Encerrar</button>`}</td></tr>`).join('');
 
@@ -22,13 +25,13 @@
     let r;
     try { r = await api('/api/seguranca/minhas-sessoes'); } catch (e) { $('#sesBody').innerHTML = `<p>${esc(e.message)}</p>`; return; }
     $('#sesBody').innerHTML = `<p class="muted small-note">Aparelhos e navegadores em que a sua conta está aberta agora. Não reconhece algum? Encerre e troque a sua senha.${r.inatividade_min ? ` A empresa encerra sessões paradas há mais de <b>${inatLabel(r.inatividade_min)}</b>.` : ''}</p>
-      <div class="table-wrap"><table class="table com-table"><tr><th>Aparelho</th><th>IP</th><th>Entrou em</th><th>Último uso</th><th></th></tr>${sessRows(r.sessoes, true)}</table></div>
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Aparelho</th><th>IP</th><th>Entrou em</th><th>Último uso</th><th></th></tr>${sessRows(r.sessoes, true)}</table></div>
       ${r.sessoes.length > 1 ? '<p><button type="button" class="btn" data-ses-end="outras">🚪 Encerrar todas as outras sessões</button></p>' : ''}`;
   }
   $('#meSessoes').onclick = () => openMine();
   $('#sesBody').addEventListener('click', async (ev) => {
     const b = ev.target.closest('[data-ses-end]'); if (!b) return;
-    if (!confirm(b.dataset.sesEnd === 'outras' ? 'Encerrar todas as outras sessões? Esses aparelhos vão pedir login de novo.' : 'Encerrar esta sessão? O aparelho vai pedir login de novo.')) return;
+    if (!await sure(b.dataset.sesEnd === 'outras' ? 'Encerrar todas as outras sessões? Esses aparelhos vão pedir login de novo.' : 'Encerrar esta sessão? O aparelho vai pedir login de novo.')) return;
     try { await api(`/api/seguranca/minhas-sessoes/${b.dataset.sesEnd}/encerrar`, { method: 'POST', body: {} }); toast('Sessão encerrada'); openMine(); } catch (e) { fail(e); }
   });
 
@@ -67,10 +70,10 @@
       </form>
       <p class="muted small-note">A política vale só quando a senha é criada ou trocada: ninguém é trancado por uma senha antiga. Não há troca obrigatória periódica. O aviso de aparelho novo vai para o celular cadastrado em Ajustes › Usuários (o mesmo da verificação em duas etapas) e precisa do WhatsApp do ZapDesk conectado; todo login por aparelho novo fica na auditoria, com ou sem aviso.</p>
       <h3>⛔ Bloqueados agora por tentativas</h3>
-      ${bloq.length ? `<table class="table com-table"><tr><th>Pessoa</th><th>Falhas</th><th>Libera sozinho às</th><th></th></tr>${bloq.map((u) => `<tr><td>${esc(u.name)} <small class="muted">${esc(u.username)}</small></td><td>${u.falhas}</td><td>${dt(u.ate)}</td><td>${adm ? `<button type="button" class="btn small" data-seg-unlock="${u.user_id}">Desbloquear</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Ninguém bloqueado.</p>'}
+      ${bloq.length ? `<table class="table com-table ds-table"><tr><th>Pessoa</th><th>Falhas</th><th>Libera sozinho às</th><th></th></tr>${bloq.map((u) => `<tr><td>${esc(u.name)} <small class="muted">${esc(u.username)}</small></td><td>${u.falhas}</td><td>${dt(u.ate)}</td><td>${adm ? `<button type="button" class="btn small" data-seg-unlock="${u.user_id}">Desbloquear</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Ninguém bloqueado.</p>'}
       <h3>🖥️ Sessões abertas da equipe</h3>
       ${adm && people.length ? `<p class="row">Encerrar todas as sessões de <select id="segSessUser">${people.map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join('')}</select> <button type="button" class="btn" data-seg-endall>🚪 Encerrar</button></p>` : ''}
-      <div class="table-wrap"><table class="table com-table"><tr><th>Pessoa e aparelho</th><th>IP</th><th>Entrou em</th><th>Último uso</th><th></th></tr>${adm ? sessRows(sess, false) : sessRows(sess, false).replace(/<button[^>]*data-ses-end[^>]*>Encerrar<\/button>/g, '')}</table></div>`;
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Pessoa e aparelho</th><th>IP</th><th>Entrou em</th><th>Último uso</th><th></th></tr>${adm ? sessRows(sess, false) : sessRows(sess, false).replace(/<button[^>]*data-ses-end[^>]*>Encerrar<\/button>/g, '')}</table></div>`;
     const f = $('#segPolF');
     f.onsubmit = async (ev) => {
       ev.preventDefault();
@@ -85,8 +88,8 @@
       const all = ev.target.closest('[data-seg-endall]');
       try {
         if (u) { await api(`/api/seguranca/bloqueados/${u.dataset.segUnlock}/desbloquear`, { method: 'POST', body: {} }); toast('Desbloqueado'); renderSess(); }
-        if (s && confirm('Encerrar esta sessão? O aparelho vai pedir login de novo.')) { await api(`/api/seguranca/sessoes/${s.dataset.sesEnd}/encerrar`, { method: 'POST', body: {} }); toast('Sessão encerrada'); renderSess(); }
-        if (all && confirm('Encerrar todas as sessões dessa pessoa? Ela vai precisar entrar de novo em todos os aparelhos.')) { const r = await api(`/api/seguranca/usuarios/${$('#segSessUser').value}/encerrar-sessoes`, { method: 'POST', body: {} }); toast(`${r.encerradas} sessão(ões) encerrada(s)`); renderSess(); }
+        if (s && await sure('Encerrar esta sessão? O aparelho vai pedir login de novo.')) { await api(`/api/seguranca/sessoes/${s.dataset.sesEnd}/encerrar`, { method: 'POST', body: {} }); toast('Sessão encerrada'); renderSess(); }
+        if (all && await sure('Encerrar todas as sessões dessa pessoa? Ela vai precisar entrar de novo em todos os aparelhos.')) { const r = await api(`/api/seguranca/usuarios/${$('#segSessUser').value}/encerrar-sessoes`, { method: 'POST', body: {} }); toast(`${r.encerradas} sessão(ões) encerrada(s)`); renderSess(); }
       } catch (e) { fail(e); }
     };
   }
@@ -115,7 +118,7 @@
       <h3>🔎 Quem tem acesso a quê</h3>
       <p class="row" style="gap:8px"><a class="btn" href="/api/seguranca/matriz/exportar?formato=csv">⬇️ CSV</a> <a class="btn" href="/api/seguranca/matriz/exportar?formato=xlsx">⬇️ Excel (XLSX)</a>
         <label>Filtrar permissão <input id="mxQ" placeholder="ex.: financeiro" /></label></p>
-      <div class="table-wrap" style="max-height:60vh;overflow:auto"><table class="table com-table" id="mxT"></table></div>
+      <div class="table-wrap ds-table-wrap" style="max-height:60vh;overflow:auto"><table class="table com-table ds-table" id="mxT"></table></div>
       <p class="muted small-note">✅ = permissão avulsa · ☑️ = padrão de todo atendente · 👑 = administrador (todas). 🔒 = só pessoas (o Lion nunca recebe).</p>`;
     const drawMx = () => {
       const q = ($('#mxQ').value || '').toLowerCase();
@@ -131,13 +134,13 @@
       try {
         if (t.closest('[data-pf-apply]')) {
           const sel = $('#pfSel'); const u = $('#pfUser');
-          if (!confirm(`Aplicar o perfil "${sel.selectedOptions[0].textContent}" a ${u.selectedOptions[0].textContent}? As permissões avulsas atuais dessa pessoa serão trocadas.`)) return;
+          if (!await sure(`Aplicar o perfil "${sel.selectedOptions[0].textContent}" a ${u.selectedOptions[0].textContent}? As permissões avulsas atuais dessa pessoa serão trocadas.`)) return;
           await api(`/api/seguranca/usuarios/${u.value}/aplicar-perfil`, { method: 'POST', body: { perfil: sel.value } }); toast('Perfil aplicado'); renderAcessos();
         }
         if (t.closest('[data-pf-new]')) pfForm(null, { name: '', description: '', permissions: [] });
         if (t.closest('[data-pf-copy]')) { const p = pf.modelos.find((x) => x.key === t.closest('[data-pf-copy]').dataset.pfCopy); pfForm(null, { ...p, name: `${p.name} (empresa)` }); }
         if (t.closest('[data-pf-edit]')) pfForm(Number(t.closest('[data-pf-edit]').dataset.pfEdit), pf.proprios.find((x) => x.id === Number(t.closest('[data-pf-edit]').dataset.pfEdit)));
-        if (t.closest('[data-pf-arch]') && confirm('Arquivar este perfil? Quem já recebeu continua com as permissões.')) { await api(`/api/seguranca/perfis/${t.closest('[data-pf-arch]').dataset.pfArch}/arquivar`, { method: 'POST', body: {} }); renderAcessos(); }
+        if (t.closest('[data-pf-arch]') && await sure('Arquivar este perfil? Quem já recebeu continua com as permissões.')) { await api(`/api/seguranca/perfis/${t.closest('[data-pf-arch]').dataset.pfArch}/arquivar`, { method: 'POST', body: {} }); renderAcessos(); }
       } catch (e) { fail(e); }
     };
     function pfForm(id, p) {
@@ -162,7 +165,7 @@
     let fc;
     try { fc = await api('/api/seguranca/auditoria/filtros'); } catch (e) { el.innerHTML = `<p>${esc(e.message)}</p>`; return; }
     const q = sx.audQ;
-    el.innerHTML = `<form id="audF" class="rep-filters">
+    el.innerHTML = `<form id="audF" class="rep-filters ds-toolbar">
         <label>De <input type="date" name="de" value="${esc(q.de || '')}" /></label>
         <label>Até <input type="date" name="ate" value="${esc(q.ate || '')}" /></label>
         <label>Pessoa <select name="user_id"><option value="">Todas</option>${fc.usuarios.map((u) => `<option value="${u.id}"${String(u.id) === String(q.user_id || '') ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}</select></label>
@@ -186,7 +189,7 @@
     try { r = await api(`/api/seguranca/auditoria?${qs({ ...q, limit: 100 })}`); } catch (e) { $('#audList').innerHTML = `<p>${esc(e.message)}</p>`; return; }
     const ator = { user: '👤', lion: '🦁', system: '⚙️', gateway: '🔌' };
     $('#audList').innerHTML = `<p class="muted">${r.total} registro(s)${r.total > r.limit ? ` — mostrando ${r.offset + 1} a ${Math.min(r.offset + r.limit, r.total)}` : ''}</p>
-      <div class="table-wrap"><table class="table com-table"><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Entidade</th><th>Detalhe</th></tr>
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Entidade</th><th>Detalhe</th></tr>
       ${r.list.map((a) => `<tr><td><small>${dt(a.at)}</small></td><td>${ator[a.actor_type] || ''} ${esc(a.actor_name || (a.actor_id ? `#${a.actor_id}` : a.actor_type))}</td><td><code>${esc(a.action)}</code></td>
         <td><small>${esc(a.entity || '')}${a.entity_id ? ` #${esc(a.entity_id)}` : ''}</small></td><td><small style="word-break:break-all">${esc(String(a.detail || '').slice(0, 300))}</small></td></tr>`).join('')}</table></div>
       <p class="row">${r.offset > 0 ? '<button type="button" class="btn small" data-aud-pg="-1">← Anteriores</button>' : ''} ${r.offset + r.limit < r.total ? '<button type="button" class="btn small" data-aud-pg="1">Próximos →</button>' : ''}</p>`;
@@ -198,7 +201,7 @@
     const el = $('#cmpLgpd');
     try { sx.lgpdMeta = await api('/api/seguranca/lgpd/meta'); } catch (e) { el.innerHTML = `<p>${esc(e.message)}</p>`; return; }
     const m = sx.lgpdMeta; const q = sx.lgpdQ;
-    el.innerHTML = `<div class="rep-filters">
+    el.innerHTML = `<div class="rep-filters ds-toolbar">
         <label>Mostrar <select id="lgS">${opt({ abertos: 'Abertos', ...m.status }, q.status, 'Todos')}</select></label>
         <label>Tipo <select id="lgT">${opt(m.tipos, q.tipo, 'Todos')}</select></label>
         <label>Buscar <input id="lgQ" value="${esc(q.q || '')}" placeholder="titular ou protocolo" /></label>
@@ -214,7 +217,7 @@
   async function loadLgpd() {
     let r;
     try { r = await api(`/api/seguranca/lgpd/pedidos?${qs(sx.lgpdQ)}`); } catch (e) { $('#lgList').innerHTML = `<p>${esc(e.message)}</p>`; return; }
-    $('#lgList').innerHTML = r.list.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Protocolo</th><th>Titular</th><th>Tipo</th><th>Recebido</th><th>Prazo</th><th>Responsável</th><th>Situação</th></tr>
+    $('#lgList').innerHTML = r.list.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Protocolo</th><th>Titular</th><th>Tipo</th><th>Recebido</th><th>Prazo</th><th>Responsável</th><th>Situação</th></tr>
       ${r.list.map((x) => `<tr class="fr-row" data-lg-open="${x.id}"><td><b>${esc(x.code)}</b></td><td>${esc(x.titular_nome)}</td><td><small>${esc(x.tipo_label)}</small></td><td><small>${br(x.recebido_em)} · ${esc(x.canal_label)}</small></td>
         <td>${x.vencido ? `<span class="fr-al fr-al-late">⚠️ vencido ${br(x.prazo)}</span>` : x.vence_hoje ? `<span class="fr-al fr-al-soon">vence hoje</span>` : `<small>${br(x.prazo)}</small>`}<br><small class="muted">${x.prazo_base === 'legal_art19' ? 'legal' : 'interno'}</small></td>
         <td><small>${esc(x.responsavel_nome || '—')}</small></td><td>${esc(x.status_label)}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhum pedido.</p>';
@@ -292,7 +295,7 @@
       };
       const an = u.querySelector('[data-lg-anon]');
       if (an) an.onclick = async () => {
-        if (!confirm(`Anonimizar o cliente #${x.customer_id}? Nome, documento, contatos e endereço serão apagados e isso NÃO pode ser desfeito. Faturas, recibos e lançamentos contábeis continuam guardados (guarda legal).`)) return;
+        if (!await sure(`Anonimizar o cliente #${x.customer_id}? Nome, documento, contatos e endereço serão apagados e isso NÃO pode ser desfeito. Faturas, recibos e lançamentos contábeis continuam guardados (guarda legal).`)) return;
         try { await api(`/api/seguranca/lgpd/pedidos/${x.id}/anonimizar`, { method: 'POST', body: { confirm: true } }); toast('Cliente anonimizado'); openReq(x.id); } catch (er) { fail(er); }
       };
     }

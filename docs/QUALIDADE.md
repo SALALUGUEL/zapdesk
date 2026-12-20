@@ -130,3 +130,11 @@ As duas permissões são marcadas em Ajustes › Usuários (colunas "Qualidade (
 - Questionário com outros tipos de pergunta (só múltipla escolha com uma resposta certa) e banco de perguntas sorteadas.
 - Vídeos longos ou streaming (o arquivo é entregue inteiro; limite de 40 MB).
 - Atribuição de trilha a uma pessoa específica (hoje é por setor/cargo).
+
+## Aparência e avisos (frente 136)
+- Tela no padrão visual da SAL (docs/UX-PADRAO.md e public/css/pessoas.css): indicadores em cartões, filtros em
+  linha, tabelas com cabeçalho e linhas alternadas (rolam dentro da própria caixa no celular), etiquetas de situação
+  com as cores do padrão (legíveis no modo escuro) e alvos de toque de pelo menos 40 px no celular.
+- Confirmações, motivos e justificativas usam a janela padrão do sistema (dsConfirm/dsPrompt) e os avisos aparecem
+  no canto da tela (dsToast); mensagens longas que precisam ser lidas abrem numa janela com "Entendi".
+  Cancelar a janela não faz nada. As regras e o que cada botão faz continuam os mesmos.

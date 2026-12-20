@@ -5,6 +5,14 @@
 // Botão "👥 RH" na barra lateral (só para quem tem alguma permissão de RH).
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast, state. Documentação: docs/RH.md
 (() => {
+  // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
+  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '👥 RH', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
+  const note = (texto) => { const p = dsConfirm({ titulo: '👥 RH', texto: String(texto), confirmar: 'Entendi' }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const n = d?.querySelector('[data-n]'); if (n) n.hidden = true; return p; }; // aviso longo que precisa ser lido
+  // 136: estado vazio/erro do padrão (dsEmpty/dsError) logo abaixo da tabela, que some quando não há linhas
+  const emptySlot = (table) => { const wrap = table.closest('.table-wrap') || table; let s = wrap.nextElementSibling; if (!s || !s.classList.contains('p-empty-slot')) { s = document.createElement('div'); s.className = 'p-empty-slot'; wrap.after(s); } return { wrap, s }; };
+  const showEmpty = (table, o) => { const { wrap, s } = emptySlot(table); wrap.classList.toggle('hidden', !!o); if (o) dsEmpty(s, o); else s.innerHTML = ''; };
+  const showError = (table, err, retry) => { const { wrap, s } = emptySlot(table); wrap.classList.add('hidden'); dsError(s, err, retry); };
+  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '👥 RH', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
   const rh = { meta: null, cur: null };
   const brl = (c) => (c == null ? '—' : (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
   const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '—');
@@ -17,7 +25,7 @@
   const info = (l, x) => `<div><small class="muted">${l}</small><br>${x ?? '—'}</div>`;
   const ST = { vencido: 'fr-al-late', vencida: 'fr-al-late', sem_direito: 'fr-al-late', nao_gozado: 'fr-al-late', vencendo: 'fr-al-soon', solicitada: 'fr-al-soon', aprovada: 'fr-al-info', disponivel: 'fr-al-info', em_aquisicao: '', ok: '', sem_validade: '' };
   const tag = (k, label) => `<span class="fr-al ${ST[k] || ''}">${esc(label)}</span>`;
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsToast(err.message, 'danger');
   const el = (id) => $(`#${id}`);
 
   function pane(id) {
@@ -32,7 +40,7 @@
     return rh.meta;
   }
   async function open(tab) {
-    try { await loadMeta(); } catch (err) { if (window.rhPessoal && await window.rhPessoal.openSelf()) return null; return alert(err.message); } // 089: autoatendimento
+    try { await loadMeta(); } catch (err) { if (window.rhPessoal && await window.rhPessoal.openSelf()) return null; return dsToast(err.message, 'danger'); } // 089: autoatendimento
     if (!$('#rhDlg').open) $('#rhDlg').showModal();
     go(tab || 'rhCol');
   }
@@ -49,7 +57,7 @@
   // ======================================================== resumo
   async function cards(target) {
     const s = await api('/api/rh/resumo');
-    const c = (n, label, tab, alertOn) => `<button type="button" class="pt-card ${alertOn && n ? 'pt-card-late' : ''}" data-rh-go="${tab}"><b>${n}</b><span>${label}</span></button>`;
+    const c = (n, label, tab, alertOn) => `<button type="button" class="pt-card ds-kpi ${alertOn && n ? 'pt-card-late' : ''}" data-rh-go="${tab}"><b>${n}</b><span>${label}</span></button>`;
     target.innerHTML = c(s.colaboradores_ativos, 'Colaboradores ativos', 'rhCol')
       + (rh.meta.can_manage ? c(s.documentos_vencendo, `Documentos vencendo/vencidos (${s.cnh_aso_vencendo} CNH/ASO)`, 'rhDocs', true) : '')
       + c(s.ferias_vencendo, 'Férias vencendo', 'rhFer', true) + c(s.ferias_vencidas, 'Férias vencidas', 'rhFer', true)
@@ -70,15 +78,15 @@
   function renderList() {
     const m = rh.meta;
     el('rhCol').innerHTML = `
-      <div class="pt-cards" id="rhCards"></div>
-      <div class="rep-filters">
+      <div class="pt-cards ds-kpis" id="rhCards"></div>
+      <div class="rep-filters ds-toolbar">
         <label>Procurar <input type="search" id="rhQ" placeholder="Nome, matrícula${m.can_manage ? ', CPF' : ''} ou cargo" /></label>
         <label>Situação <select id="rhSt"><option value="ativo">Ativos</option><option value="inativo">Desligados</option><option value="todos">Todos</option></select></label>
         <label>Setor <select id="rhDep">${list(m.departments, '', 'Todos')}</select></label>
         <label>Vínculo <select id="rhBond">${opt(m.bonds, '', 'Todos')}</select></label>
         ${m.can_manage ? '<button type="button" class="btn primary" data-rh="novo">➕ Novo colaborador</button>' : ''}
       </div>
-      <div class="table-wrap"><table class="table com-table" id="rhTable"></table></div>
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table" id="rhTable"></table></div>
       ${m.can_manage ? '' : '<p class="muted small-note">CPF, salário, dados bancários e documentos só aparecem para quem tem "RH: gerenciar".</p>'}
       ${m.is_admin ? '<div id="rhNotice" class="pt-new" style="margin-top:12px"></div>' : ''}`;
     let tmr; $('#rhQ').oninput = () => { clearTimeout(tmr); tmr = setTimeout(loadList, 300); };
@@ -90,13 +98,14 @@
     const q = new URLSearchParams({ q: $('#rhQ').value, status: $('#rhSt').value, department_id: $('#rhDep').value, bond: $('#rhBond').value });
     try {
       const [{ list: rows }] = await Promise.all([api(`/api/rh/colaboradores?${q}`), cards($('#rhCards'))]);
+      showEmpty($('#rhTable'), rows.length ? null : { icone: '👥', titulo: 'Nenhum colaborador encontrado', texto: ($('#rhQ').value || $('#rhDep').value || $('#rhBond').value || $('#rhSt').value !== 'ativo') ? 'Nenhum cadastro com esses filtros. Mude a busca ou os filtros.' : (rh.meta.can_manage ? 'Cadastre o primeiro colaborador para controlar documentos, férias e ponto.' : 'Ainda não há colaboradores cadastrados.'), acao: rh.meta.can_manage ? { rotulo: '➕ Novo colaborador', onClick: () => form({}) } : null });
       $('#rhTable').innerHTML = rows.length ? `<tr><th>Nome</th><th>Cargo</th><th>Setor</th><th>Empresa / unidade</th><th>Vínculo</th><th>Admissão</th><th>WhatsApp</th>${rh.meta.can_manage ? '<th>Documentos</th>' : ''}</tr>${rows.map((e) => `
         <tr class="fr-row${e.status !== 'ativo' ? ' inactive' : ''}" data-rh-emp="${e.id}"><td><b>${esc(e.name)}</b>${e.registration ? ` <small class="muted">${esc(e.registration)}</small>` : ''}${e.status !== 'ativo' ? ` <small class="muted">desligado em ${brDate(e.termination_date)}</small>` : ''}</td>
         <td>${esc(e.role_title || '—')}</td><td>${esc(e.department_name || '—')}</td><td>${esc([e.entity_name, e.unit_name].filter(Boolean).join(' · ') || '—')}</td>
         <td>${esc(e.bond_label)}</td><td>${brDate(e.admission_date)}</td><td>${esc(phoneTxt(e.phone))}</td>
         ${rh.meta.can_manage ? `<td>${e.docs_expired ? tag('vencido', `${e.docs_expired} vencido(s)`) : ''} ${e.docs_alert - (e.docs_expired || 0) > 0 ? tag('vencendo', `${e.docs_alert - e.docs_expired} vencendo`) : ''}</td>` : ''}</tr>`).join('')}`
         : `<tr><td class="muted">Nenhum colaborador${rh.meta.can_manage ? '. Cadastre em ➕ Novo colaborador.' : '.'}</td></tr>`;
-    } catch (err) { $('#rhTable').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
+    } catch (err) { showError($('#rhTable'), err, loadList); }
   }
 
   function form(e = {}) {
@@ -104,24 +113,24 @@
     el('rhCol').innerHTML = `<form class="pt-new" id="rhEmpForm" novalidate>
       <p><button type="button" class="link" data-rh="${e.id ? 'voltar-detalhe' : 'lista'}">← Voltar</button></p>
       <h3 style="margin:4px 0">${e.id ? `✏️ ${esc(e.name)}` : '➕ Novo colaborador'}</h3>
-      <div class="rep-filters">
+      <div class="rep-filters ds-toolbar">
         <label style="flex:1">Nome completo * <input name="name" maxlength="160" required value="${esc(e.name || '')}" /></label>
         <label>Matrícula <input name="registration" maxlength="30" value="${esc(e.registration || '')}" style="width:110px" /></label>
         <label>CPF <input name="cpf" inputmode="numeric" maxlength="14" value="${esc(e.cpf ? cpfTxt(e.cpf) : '')}" style="width:140px" /></label>
         <label>PIS/NIS <input name="pis" inputmode="numeric" maxlength="14" value="${esc(e.pis || '')}" style="width:130px" /></label>
         <label>Nascimento <input type="date" name="birth_date" value="${esc(e.birth_date || '')}" /></label>
       </div>
-      <div class="rep-filters">
+      <div class="rep-filters ds-toolbar">
         <label>Cargo <input name="role_title" maxlength="100" value="${esc(e.role_title || '')}" placeholder="ex.: Motorista" /></label>
         <label>Cargo da tabela <select name="position_id" data-rh-pos="${e.position_id || ''}"><option value="">—</option></select></label>
         <label>Setor <select name="department_id">${list(m.departments, e.department_id, '—')}</select></label>
         <label>Empresa empregadora <select name="entity_id">${list(m.entities, e.entity_id, '—', (x) => x.fantasia || x.razao)}</select></label>
         <label>Unidade <select name="unit_id">${m.restricted ? list(m.units, e.unit_id, '').replace('<option value=""></option>', '') : list(m.units, e.unit_id, '—')}</select></label>
       </div>
-      ${e.id ? `<div class="rep-filters"><span class="muted">Se o cargo mudou (112):</span>
+      ${e.id ? `<div class="rep-filters ds-toolbar"><span class="muted">Se o cargo mudou (112):</span>
         <label>Data da troca <input type="date" name="role_change_date" title="Vazio = hoje; pode ser futura" /></label>
         <label>Muda o risco ocupacional (PCMSO)? <select name="risk_change"><option value="a_definir">A definir</option><option value="sim">Sim (precisa de ASO de mudança)</option><option value="nao">Não</option></select></label></div>` : ''}
-      <div class="rep-filters">
+      <div class="rep-filters ds-toolbar">
         <label>Vínculo * <select name="bond">${opt(m.bonds, e.bond || 'clt')}</select></label>
         <label>Admissão / início * <input type="date" name="admission_date" required value="${esc(e.admission_date || '')}" /></label>
         <label>Término previsto (estágio/temporário) <input type="date" name="contract_end_date" value="${esc(e.contract_end_date || '')}" /></label>
@@ -130,13 +139,13 @@
         <label>Usuário do sistema <select name="user_id">${list(m.users, e.user_id, '— nenhum —', (x) => `${x.name} (${x.username})`)}</select></label>
         <label class="check"><input type="checkbox" name="notify_tasks" ${e.id && !e.notify_tasks ? '' : 'checked'} /> aceita aviso de tarefa no WhatsApp</label>
       </div>
-      <div class="rep-filters">
+      <div class="rep-filters ds-toolbar">
         <label>Jornada diária <input name="daily_hours" value="${hm(e.daily_minutes)}" placeholder="08:00" style="width:80px" /></label>
         <label>Jornada semanal <input name="weekly_hours" value="${hm(e.weekly_minutes)}" placeholder="44:00" style="width:80px" /></label>
         <span>Dias de trabalho: ${WD.map((n, i) => `<label class="check"><input type="checkbox" name="wd" value="${i}" ${(e.work_days || '12345').includes(String(i)) ? 'checked' : ''} /> ${n}</label>`).join(' ')}</span>
       </div>
       <p class="muted small-note">A jornada é usada no espelho de ponto (horas extras, atrasos, faltas e banco de horas). Com jornada semanal menor que a soma dos dias (ex.: 44 h com 8 h de segunda a sexta), o sábado fica com o que sobra.</p>
-      <div class="rep-filters">
+      <div class="rep-filters ds-toolbar">
         <label>Salário (R$) <input name="salary" inputmode="decimal" value="${money2(e.salary_cents)}" style="width:120px" /></label>
         <label style="flex:1">Dados bancários (guardados cifrados) <input name="bank_info" maxlength="500" value="${esc(e.bank_info || '')}" placeholder="Banco, agência, conta ou chave Pix" /></label>
       </div>
@@ -162,32 +171,60 @@
   async function openEmployee(id) {
     try { renderEmployee(await api(`/api/rh/colaboradores/${id}`)); } catch (err) { fail(err); }
   }
+  // 136: ficha do colaborador em cabeçalho + abas (Dados, Documentos, Férias, Afastamentos, Departamento pessoal, Histórico)
+  const initials = (n) => String(n || '?').trim().split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase();
+  const field = (l, x) => `<div class="p-info"><span>${l}</span><b>${x ?? '—'}</b></div>`;
+  function fichaTab(sec) {
+    rh.fichaTab = { id: rh.cur?.id, sec };
+    $$('#rhCol [data-rhficha]').forEach((b) => { b.classList.toggle('active', b.dataset.rhficha === sec); b.setAttribute('aria-selected', b.dataset.rhficha === sec ? 'true' : 'false'); });
+    $$('#rhCol [data-rhsec]').forEach((p) => p.classList.toggle('hidden', p.dataset.rhsec !== sec));
+  }
   function renderEmployee(e) {
     rh.cur = e;
     pane('rhCol');
     const m = rh.meta; const full = e.can_manage;
     const activeLeaves = e.leaves.filter((l) => !['cancelada', 'recusada'].includes(l.status));
+    const docAlert = full ? e.documents.filter((d) => d.status === 'vencido' || d.status === 'vencendo').length : 0;
+    const jornada = e.daily_minutes ? `${hhmm(e.daily_minutes)}/dia${e.weekly_minutes ? ` · ${hhmm(e.weekly_minutes)}/semana` : ''} · ${esc(daysTxt(e.work_days))}` : '—';
+    const cnt = (n, danger) => (n ? ` <span class="com-pend${danger ? '' : ' p-pend-muted'}">${n}</span>` : '');
+    const tabs = [['dados', '🪪 Dados'], ...(full ? [['docs', `📄 Documentos${cnt(docAlert, true) || cnt(e.documents.length)}`]] : []), ['ferias', `🏖️ ${e.bond === 'estagio' ? 'Recesso' : 'Férias'}`], ['afast', `🩺 Afastamentos${cnt(activeLeaves.length)}`], ['dp', '📋 Admissão, desligamento e itens'], ...(full ? [['hist', '🕑 Histórico']] : [])];
     el('rhCol').innerHTML = `
-      <p><button type="button" class="link" data-rh="lista">← Voltar aos colaboradores</button></p>
-      <h3 style="margin:4px 0">👤 ${esc(e.name)} ${e.status !== 'ativo' ? tag('vencido', `Desligado em ${brDate(e.termination_date)}`) : ''}</h3>
-      <div class="ce-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px">
-        ${info('Cargo', esc(e.role_title || '—'))}${info('Setor', esc(e.department_name || '—'))}${info('Empresa empregadora', esc(e.entity_name || '—'))}${info('Unidade', esc(e.unit_name || '—'))}
-        ${info('Vínculo', esc(e.bond_label))}${info('Admissão', brDate(e.admission_date))}${info('Matrícula', esc(e.registration || '—'))}${info('WhatsApp', esc(phoneTxt(e.phone)))}
-        ${info('Jornada', e.daily_minutes ? `${hhmm(e.daily_minutes)}/dia${e.weekly_minutes ? ` · ${hhmm(e.weekly_minutes)}/semana` : ''} · ${esc(daysTxt(e.work_days))}` : '—')}${info('E-mail', esc(e.email || '—'))}${info('Usuário do sistema', esc(e.user_name || '—'))}${info('Aviso de tarefa no WhatsApp', e.notify_tasks ? 'aceita' : 'não quer')}
-        ${full ? `${info('CPF', esc(cpfTxt(e.cpf)))}${info('PIS/NIS', esc(e.pis || '—'))}${info('Nascimento', brDate(e.birth_date))}${info('Salário', brl(e.salary_cents))}${info('Dados bancários', esc(e.bank_info || '—'))}` : ''}
-        ${full && e.status !== 'ativo' ? info('Motivo do desligamento', esc(e.termination_reason || '—')) : ''}
+      <div class="p-ficha-head">
+        <div class="p-ficha-id">
+          <span class="p-avatar" aria-hidden="true">${esc(initials(e.name))}</span>
+          <div class="p-ficha-title">
+            <button type="button" class="link p-back" data-rh="lista">← Colaboradores</button>
+            <h3 class="ds-h1">${esc(e.name)}</h3>
+            <div class="p-ficha-sub">${esc(e.role_title || 'Sem cargo')}${e.department_name ? ` · ${esc(e.department_name)}` : ''} · ${esc(e.bond_label)}${e.admission_date ? ` · desde ${brDate(e.admission_date)}` : ''}
+              ${e.status !== 'ativo' ? `<span class="ds-badge danger">Desligado em ${brDate(e.termination_date)}</span>` : '<span class="ds-badge ok">Ativo</span>'}
+              ${docAlert ? `<span class="ds-badge warn">${docAlert} documento(s) a vencer/vencido(s)</span>` : ''}</div>
+          </div>
+        </div>
+        ${full ? `<div class="p-ficha-acts"><button type="button" class="btn" data-rh="editar">✏️ Editar</button>
+          ${e.status === 'ativo' ? '<button type="button" class="btn danger" data-rh="desligar">🚪 Desligar</button>' : '<button type="button" class="btn" data-rh="reativar">↩️ Reativar (readmissão)</button>'}</div>` : ''}
       </div>
-      ${full && e.notes ? `<p><small class="muted">Observações</small><br>${esc(e.notes)}</p>` : ''}
-      ${full ? `<p class="pt-new-actions"><button type="button" class="btn" data-rh="editar">✏️ Editar</button>
-        ${e.status === 'ativo' ? '<button type="button" class="btn" data-rh="desligar">🚪 Desligar</button>' : '<button type="button" class="btn" data-rh="reativar">↩️ Reativar (readmissão)</button>'}</p>` : ''}
-      ${full ? '<div id="rhTrocas"></div>' : ''}
+      <nav class="ds-tabs p-ficha-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" class="ds-tab" role="tab" data-rhficha="${k}">${l}</button>`).join('')}</nav>
 
-      ${full ? `<h4 class="dash-h">📄 Documentos</h4>
-      ${e.documents.length ? `<table class="table com-table"><tr><th>Tipo</th><th>Número</th><th>Emissão</th><th>Validade</th><th>Situação</th><th></th></tr>${e.documents.map((d) => `<tr>
+      <section class="ds-tabpanel" data-rhsec="dados">
+        <h4 class="ds-section-title">Vínculo e lotação</h4>
+        <div class="p-info-grid">${field('Cargo', esc(e.role_title || '—'))}${field('Setor', esc(e.department_name || '—'))}${field('Empresa empregadora', esc(e.entity_name || '—'))}${field('Unidade', esc(e.unit_name || '—'))}
+          ${field('Vínculo', esc(e.bond_label))}${field('Admissão', brDate(e.admission_date))}${field('Matrícula', esc(e.registration || '—'))}${field('Jornada', jornada)}
+          ${full && e.status !== 'ativo' ? field('Motivo do desligamento', esc(e.termination_reason || '—')) : ''}</div>
+        <h4 class="ds-section-title">Contato e acesso</h4>
+        <div class="p-info-grid">${field('WhatsApp', esc(phoneTxt(e.phone)))}${field('E-mail', esc(e.email || '—'))}${field('Usuário do sistema', esc(e.user_name || '—'))}${field('Aviso de tarefa no WhatsApp', e.notify_tasks ? 'aceita' : 'não quer')}</div>
+        ${full ? `<h4 class="ds-section-title">Dados pessoais e pagamento <small class="muted">(só quem gerencia o RH vê)</small></h4>
+        <div class="p-info-grid">${field('CPF', esc(cpfTxt(e.cpf)))}${field('PIS/NIS', esc(e.pis || '—'))}${field('Nascimento', brDate(e.birth_date))}${field('Salário', brl(e.salary_cents))}${field('Dados bancários', esc(e.bank_info || '—'))}</div>` : ''}
+        ${full && e.notes ? `<h4 class="ds-section-title">Observações</h4><p class="p-notes">${esc(e.notes)}</p>` : ''}
+        ${full ? '<div id="rhTrocas"></div>' : ''}
+      </section>
+
+      ${full ? `<section class="ds-tabpanel hidden" data-rhsec="docs">
+      ${e.documents.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Tipo</th><th>Número</th><th>Emissão</th><th>Validade</th><th>Situação</th><th></th></tr>${e.documents.map((d) => `<tr>
         <td>${esc(d.type_label)}${d.aso_kind && m.aso_kinds ? ` <small class="muted">${esc(m.aso_kinds[d.aso_kind] || '')}</small>` : ''}${d.category ? ` <small class="muted">cat. ${esc(d.category)}</small>` : ''}${d.note ? `<br><small class="muted">${esc(d.note)}</small>` : ''}</td><td>${esc(d.number || '—')}</td><td>${brDate(d.issued_at)}</td><td>${brDate(d.expires_at)}</td>
         <td>${tag(d.status, { vencido: 'Vencido', vencendo: 'Vencendo', ok: 'Em dia', sem_validade: 'Sem validade' }[d.status])}</td>
-        <td>${d.has_file ? `<a class="btn small" href="/api/rh/documentos/${d.id}/arquivo?view=1" target="_blank" rel="noopener">👁️ Ver</a>` : ''} <button type="button" class="btn small" data-rh-renovar="${d.id}">🔁 Renovar</button> <button type="button" class="btn small" data-rh-arquivar="${d.id}">🗄️ Arquivar</button></td></tr>`).join('')}</table>` : '<p class="muted">Nenhum documento.</p>'}
-      <form class="rep-filters" data-rh-form="doc">
+        <td class="ds-actions">${d.has_file ? `<a class="btn small" href="/api/rh/documentos/${d.id}/arquivo?view=1" target="_blank" rel="noopener">👁️ Ver</a>` : ''} <button type="button" class="btn small" data-rh-renovar="${d.id}">🔁 Renovar</button> <button type="button" class="btn small" data-rh-arquivar="${d.id}">🗄️ Arquivar</button></td></tr>`).join('')}</table></div>` : '<div class="ds-empty"><div class="ds-empty-icon" aria-hidden="true">📄</div><div class="ds-empty-title">Nenhum documento</div><div>Inclua CNH, ASO e os demais documentos abaixo; a validade gera o alerta automático.</div></div>'}
+      <h4 class="ds-section-title">Incluir documento</h4>
+      <form class="rep-filters p-card-form" data-rh-form="doc">
         <label>Tipo <select name="type">${opt(m.doc_types, 'cnh')}</select></label>
         ${m.aso_kinds ? `<label>Tipo do ASO <select name="aso_kind">${opt(m.aso_kinds, '', '—')}</select></label>` : ''}
         <label>Número <input name="number" maxlength="60" style="width:120px" /></label>
@@ -196,25 +233,31 @@
         <label>Validade <input type="date" name="expires_at" /></label>
         <label>Arquivo (PDF/imagem) <input type="file" name="file" accept="application/pdf,image/*" /></label>
         <label style="flex:1">Observação <input name="note" maxlength="1000" /></label>
-        <button class="btn">📎 Incluir documento</button>
+        <button class="btn primary">📎 Incluir documento</button>
       </form>
-      <p class="muted small-note">CNH e ASO exigem a validade (é ela que gera o alerta de vencendo, ${m.expiring_days} dias antes). ASO: sem validade digitada, ela sai da emissão + periodicidade do cargo (🏷️ Cargos); demissional não tem validade. Arquivos guardados cifrados. Arquivar tira das listas e dos alertas, mas nada é apagado.</p>` : ''}
+      <p class="muted small-note">CNH e ASO exigem a validade (é ela que gera o alerta de vencendo, ${m.expiring_days} dias antes). ASO: sem validade digitada, ela sai da emissão + periodicidade do cargo (🏷️ Cargos); demissional não tem validade. Arquivos guardados cifrados. Arquivar tira das listas e dos alertas, mas nada é apagado.</p>
+      </section>` : ''}
 
-      <h4 class="dash-h">🏖️ ${e.bond === 'estagio' ? 'Recesso do estágio' : 'Férias'}</h4>
+      <section class="ds-tabpanel hidden" data-rhsec="ferias">
       ${vacationSection(e, full)}
+      </section>
 
-      <h4 class="dash-h">🩺 Afastamentos, atestados, licenças, faltas e férias</h4>
-      ${activeLeaves.length || e.leaves.length ? `<table class="table com-table"><tr><th>Tipo</th><th>Período</th><th>Dias</th><th>Situação</th><th></th></tr>${e.leaves.map((l) => leaveRow(l, false)).join('')}</table>` : '<p class="muted">Nenhum registro.</p>'}
-      ${full && e.status === 'ativo' ? `<form class="rep-filters" data-rh-form="afast">
+      <section class="ds-tabpanel hidden" data-rhsec="afast">
+      ${activeLeaves.length || e.leaves.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Tipo</th><th>Período</th><th>Dias</th><th>Situação</th><th></th></tr>${e.leaves.map((l) => leaveRow(l, false)).join('')}</table></div>` : '<div class="ds-empty"><div class="ds-empty-icon" aria-hidden="true">🩺</div><div class="ds-empty-title">Nenhum registro</div><div>Atestados, licenças, faltas e férias deste colaborador aparecem aqui.</div></div>'}
+      ${full && e.status === 'ativo' ? `<h4 class="ds-section-title">Registrar afastamento, atestado, licença ou falta</h4><form class="rep-filters p-card-form" data-rh-form="afast">
         <label>Tipo <select name="kind">${opt(Object.fromEntries(Object.entries(m.leave_kinds).filter(([k]) => k !== 'ferias')), 'atestado')}</select></label>
         <label>Início <input type="date" name="start_date" required /></label>
         <label>Fim <input type="date" name="end_date" /></label>
         <label>Anexo <input type="file" name="file" accept="application/pdf,image/*" /></label>
         <label style="flex:1">Observação (sem CID/diagnóstico) <input name="note" maxlength="1000" /></label>
-        <button class="btn">➕ Registrar</button></form>` : ''}
+        <button class="btn primary">➕ Registrar</button></form>` : ''}
+      </section>
 
-      <div id="rhDpEmp"></div>
-      ${full ? `<h4 class="dash-h">🕑 Histórico</h4><ul class="small-note">${e.history.map((h) => `<li>${brDT(h.at)} · ${esc(h.user_name || '')}: ${esc(h.body)}</li>`).join('')}</ul>` : ''}`;
+      <section class="ds-tabpanel hidden" data-rhsec="dp"><div id="rhDpEmp"></div></section>
+      ${full ? `<section class="ds-tabpanel hidden" data-rhsec="hist">${e.history.length ? `<ul class="p-timeline">${e.history.map((h) => `<li><small class="muted">${brDT(h.at)} · ${esc(h.user_name || '')}</small><br>${esc(h.body)}</li>`).join('')}</ul>` : '<p class="muted">Sem histórico.</p>'}</section>` : ''}`;
+    $$('#rhCol [data-rhficha]').forEach((b) => { b.onclick = () => fichaTab(b.dataset.rhficha); });
+    const keep = rh.fichaTab && rh.fichaTab.id === e.id && $(`#rhCol [data-rhficha="${rh.fichaTab.sec}"]`) ? rh.fichaTab.sec : 'dados';
+    fichaTab(keep);
     window.rhPessoal?.employee(e, $('#rhDpEmp')); // 089: checklists e itens entregues
     if (full) trocasCargo(e.id); // 112
   }
@@ -224,7 +267,7 @@
     try {
       const r = await api(`/api/rh/colaboradores/${id}/trocas-cargo`);
       if (!r.list.length) { box.innerHTML = ''; return; }
-      box.innerHTML = `<h4 class="dash-h">🔁 Trocas de cargo</h4><table class="table com-table"><tr><th>Data</th><th>De → para</th><th>Risco ocupacional</th><th></th></tr>${r.list.map((c) => `<tr>
+      box.innerHTML = `<h4 class="dash-h">🔁 Trocas de cargo</h4><table class="table com-table ds-table"><tr><th>Data</th><th>De → para</th><th>Risco ocupacional</th><th></th></tr>${r.list.map((c) => `<tr>
         <td>${brDate(c.change_date)}</td><td>${esc(c.from_title || '—')} → ${esc(c.to_title || '—')}${c.canceled ? `<br><small class="muted">cancelada: ${esc(c.cancel_reason)}</small>` : ''}</td>
         <td>${esc(c.risk_label)}${c.risk_decided_by_name ? `<br><small class="muted">${esc(c.risk_decided_by_name)}</small>` : ''}</td>
         <td>${c.canceled ? '' : `<button type="button" class="btn small" data-rh-troca="${c.id}" data-v="sim">Muda o risco</button> <button type="button" class="btn small" data-rh-troca="${c.id}" data-v="nao">Não muda</button>
@@ -232,9 +275,9 @@
         <p class="muted small-note">${esc(r.note)}</p>`;
       box.onclick = async (ev) => {
         const t = ev.target; let call = null;
-        const d = t.closest('[data-rh-troca]'); if (d) call = [`/api/rh/trocas-cargo/${d.dataset.rhTroca}/risco`, 'PUT', { risk_change: d.dataset.v, note: prompt('Observação (opcional, ex.: conforme PCMSO):') || '' }];
-        const dt = t.closest('[data-rh-troca-data]'); if (dt) { const v = prompt('Data da troca (AAAA-MM-DD):'); if (!v) return; call = [`/api/rh/trocas-cargo/${dt.dataset.rhTrocaData}/data`, 'PUT', { change_date: v }]; }
-        const x = t.closest('[data-rh-troca-x]'); if (x) { const reason = prompt('Motivo do cancelamento do registro:'); if (!reason) return; call = [`/api/rh/trocas-cargo/${x.dataset.rhTrocaX}/cancelar`, 'POST', { reason }]; }
+        const d = t.closest('[data-rh-troca]'); if (d) call = [`/api/rh/trocas-cargo/${d.dataset.rhTroca}/risco`, 'PUT', { risk_change: d.dataset.v, note: await ask('Observação (opcional, ex.: conforme PCMSO):') || '' }];
+        const dt = t.closest('[data-rh-troca-data]'); if (dt) { const v = await ask('Data da troca (AAAA-MM-DD):'); if (!v) return; call = [`/api/rh/trocas-cargo/${dt.dataset.rhTrocaData}/data`, 'PUT', { change_date: v }]; }
+        const x = t.closest('[data-rh-troca-x]'); if (x) { const reason = await ask('Motivo do cancelamento do registro:'); if (!reason) return; call = [`/api/rh/trocas-cargo/${x.dataset.rhTrocaX}/cancelar`, 'POST', { reason }]; }
         if (!call) return;
         try { await api(call[0], { method: call[1], body: call[2] }); toast('Salvo'); trocasCargo(id); } catch (err) { fail(err); }
       };
@@ -271,10 +314,10 @@
         <td>${p.used}</td><td>${p.scheduled}</td><td><b>${p.schedulable ? p.balance : '—'}</b>${clt && p.pieces ? `<br><small class="muted">${p.pieces}/3 parte(s)</small>` : ''}</td>
         <td>${tag(p.status, p.status_label)}${full && clt ? ` <button type="button" class="btn small" data-rh-periodo="${p.start}" title="Informar faltas não justificadas e o requerimento do abono">📝</button>` : ''}</td></tr>
         ${p.warnings.length ? `<tr><td colspan="${clt ? 8 : 7}">${ul(p.warnings)}</td></tr>` : ''}`).join('');
-    const table = `<table class="table com-table"><tr><th>Período aquisitivo</th><th>${clt ? 'Limite para gozar (concessivo)' : 'Gozar até'}</th><th>Direito</th>${clt ? '<th>Abono (usado/máx.)</th>' : ''}<th>Gozadas</th><th>Programadas</th><th>Saldo</th><th>Situação</th></tr>${rows}</table>`;
+    const table = `<table class="table com-table ds-table"><tr><th>Período aquisitivo</th><th>${clt ? 'Limite para gozar (concessivo)' : 'Gozar até'}</th><th>Direito</th>${clt ? '<th>Abono (usado/máx.)</th>' : ''}<th>Gozadas</th><th>Programadas</th><th>Saldo</th><th>Situação</th></tr>${rows}</table>`;
     const open = e.periods.filter((p) => p.schedulable && p.balance > 0);
     const form = full && e.status === 'ativo' && open.length ? `<form class="pt-new" data-rh-form="ferias">
-        <div class="rep-filters">
+        <div class="rep-filters ds-toolbar">
           <label>Período <select name="period_start">${open.map((p) => `<option value="${p.start}">${brDate(p.start)}–${brDate(p.end)} (saldo ${p.balance})</option>`).join('')}</select></label>
           <label>Início <input type="date" name="start_date" required /></label>
           <label>Dias ${clt ? 'de descanso' : 'de recesso'} <input name="days" inputmode="numeric" style="width:60px" value="${clt ? 30 : Math.min(30, open[0].balance)}" /></label>
@@ -282,11 +325,11 @@
           <label>Abono requerido em <input type="date" name="abono_requested_on" /></label>
           <label>Aviso ao empregado em <input type="date" name="notice_date" value="${esc(m0().today || '')}" /></label>` : ''}
         </div>
-        ${clt ? `<div class="rep-filters">
+        ${clt ? `<div class="rep-filters ds-toolbar">
           <label class="check"><input type="checkbox" name="employee_agreed" value="1" /> O empregado concordou em dividir as férias (art. 134 §1º)</label>
           <label style="flex:1">Justificativa se o aviso tiver menos de 30 dias (art. 135) <input name="notice_justification" maxlength="500" placeholder="ex.: pedido do próprio empregado" /></label>
         </div>` : ''}
-        <div class="rep-filters"><label style="flex:1">Observação <input name="note" maxlength="1000" /></label>
+        <div class="rep-filters ds-toolbar"><label style="flex:1">Observação <input name="note" maxlength="1000" /></label>
           <button class="btn" name="acao" value="conferir">🔎 Conferir</button> <button class="btn primary" name="acao" value="programar">🏖️ Programar</button></div>
         <div data-rh-vacchk></div>
         <p class="muted small-note">${clt
@@ -309,20 +352,20 @@
       let r;
       try { r = await api(`/api/rh/colaboradores/${e.id}/ferias`, { method: 'POST', body }); } catch (err) {
         if (err.data?.code !== 'AVISO_30_DIAS') throw err;
-        const just = prompt(`${err.message}\n\nJustificativa (fica registrada):`); if (!just) return;
+        const just = await ask(`${err.message}\n\nJustificativa (fica registrada):`); if (!just) return;
         body.notice_justification = just;
         r = await api(`/api/rh/colaboradores/${e.id}/ferias`, { method: 'POST', body });
       }
       toast(e.bond === 'estagio' ? 'Recesso programado: aguardando aprovação' : 'Férias programadas: aguardando aprovação');
-      if (r.late_days) alert(`Atenção: ${r.late_days} dia(s) depois do fim do período concessivo — pagamento em dobro desses dias (CLT art. 137).`);
+      if (r.late_days) note(`Atenção: ${r.late_days} dia(s) depois do fim do período concessivo — pagamento em dobro desses dias (CLT art. 137).`);
       refreshBadge(); reload();
     } catch (err) { fail(err); }
   }
   async function editPeriod(start) {
     const p = rh.cur?.periods.find((x) => x.start === start); if (!p) return;
-    const abs = prompt(`Período ${brDate(p.start)} a ${brDate(p.end)}\nFaltas NÃO justificadas no período (CLT art. 130). Lançadas no sistema: ${p.absences_registered}.\nDeixe vazio para usar as lançadas:`, p.absences_informed ?? '');
+    const abs = await ask(`Período ${brDate(p.start)} a ${brDate(p.end)}\nFaltas NÃO justificadas no período (CLT art. 130). Lançadas no sistema: ${p.absences_registered}.\nDeixe vazio para usar as lançadas:`, p.absences_informed ?? '');
     if (abs === null) return;
-    const req = prompt(`Data em que o empregado requereu o abono pecuniário (DD/MM/AAAA; prazo: até ${brDate(p.abono_request_deadline)} — art. 143 §1º). Vazio = não requereu:`, p.abono_requested_on ? brDate(p.abono_requested_on) : '');
+    const req = await ask(`Data em que o empregado requereu o abono pecuniário (DD/MM/AAAA; prazo: até ${brDate(p.abono_request_deadline)} — art. 143 §1º). Vazio = não requereu:`, p.abono_requested_on ? brDate(p.abono_requested_on) : '');
     if (req === null) return;
     try { await api(`/api/rh/colaboradores/${rh.cur.id}/ferias/periodo`, { method: 'PUT', body: { period_start: start, absences: abs.trim(), abono_requested_on: req.trim() } }); toast('Período atualizado'); reload(); } catch (err) { fail(err); }
   }
@@ -349,10 +392,10 @@
         <p class="muted small-note">Quando uma tarefa é atribuída a um usuário ligado a um colaborador ativo com WhatsApp, o sistema manda um aviso curto (título e prazo) pelo WhatsApp conectado. Ritmo: no máximo 1 mensagem a cada ${d.settings.min_interval_s} s e ${d.settings.max_per_hour} por hora. Fica desligado até você ligar.</p>
         <label class="check"><input type="checkbox" id="rhNoticeOn" ${d.settings.enabled ? 'checked' : ''} /> <b>Ligado</b></label>
         <span class="muted">· WhatsApp ${d.whatsapp_ligado ? 'conectado' : 'desconectado (os avisos esperam na fila)'}</span>
-        ${d.recent.length ? `<details style="margin-top:6px"><summary>Últimos avisos (${d.recent.length})</summary><table class="table com-table"><tr><th>Quando</th><th>Colaborador</th><th>Tarefa</th><th>Situação</th></tr>${d.recent.map((n) => `<tr><td>${brDT(n.created_at)}</td><td>${esc(n.employee_name || '—')} <small class="muted">${esc(n.phone || '')}</small></td><td>${esc(n.task_title || `#${n.task_id}`)}</td><td>${esc(n.status)}${n.error ? ` <small class="muted">${esc(n.error)}</small>` : ''}</td></tr>`).join('')}</table></details>` : ''}`;
+        ${d.recent.length ? `<details style="margin-top:6px"><summary>Últimos avisos (${d.recent.length})</summary><table class="table com-table ds-table"><tr><th>Quando</th><th>Colaborador</th><th>Tarefa</th><th>Situação</th></tr>${d.recent.map((n) => `<tr><td>${brDT(n.created_at)}</td><td>${esc(n.employee_name || '—')} <small class="muted">${esc(n.phone || '')}</small></td><td>${esc(n.task_title || `#${n.task_id}`)}</td><td>${esc(n.status)}${n.error ? ` <small class="muted">${esc(n.error)}</small>` : ''}</td></tr>`).join('')}</table></details>` : ''}`;
       $('#rhNoticeOn').onchange = async (ev) => {
         const on = ev.target.checked;
-        if (on && !confirm('Ligar o aviso de tarefas por WhatsApp? As mensagens saem pelo número da empresa conectado ao ZapDesk.')) { ev.target.checked = false; return; }
+        if (on && !await sure('Ligar o aviso de tarefas por WhatsApp? As mensagens saem pelo número da empresa conectado ao ZapDesk.')) { ev.target.checked = false; return; }
         try { await api('/api/rh/avisos-tarefas', { method: 'PUT', body: { enabled: on } }); toast(on ? 'Aviso ligado' : 'Aviso desligado'); renderNotice(); } catch (err) { fail(err); ev.target.checked = !on; }
       };
     } catch { box.innerHTML = ''; }
@@ -360,8 +403,8 @@
 
   // ======================================================== documentos a vencer
   async function renderDocs() {
-    el('rhDocs').innerHTML = `<div class="rep-filters"><label>Vencendo em até <select id="rhDocDays">${[15, 30, 60, 90].map((n) => `<option value="${n}"${n === 30 ? ' selected' : ''}>${n} dias</option>`).join('')}</select></label></div>
-      <div class="table-wrap"><table class="table com-table" id="rhDocTable"></table></div>
+    el('rhDocs').innerHTML = `<div class="rep-filters ds-toolbar"><label>Vencendo em até <select id="rhDocDays">${[15, 30, 60, 90].map((n) => `<option value="${n}"${n === 30 ? ' selected' : ''}>${n} dias</option>`).join('')}</select></label></div>
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table" id="rhDocTable"></table></div>
       <p class="muted small-note">Documentos de colaboradores ativos vencidos ou vencendo. CNH de motorista e ASO vencidos impedem o trabalho: renove e anexe o novo no cadastro.</p>`;
     $('#rhDocDays').onchange = loadDocs;
     loadDocs();
@@ -378,12 +421,12 @@
   // ======================================================== férias e afastamentos
   function renderLeaves() {
     el('rhFer').innerHTML = `<div id="rhVacAlerts"></div>
-      <div class="rep-filters">
+      <div class="rep-filters ds-toolbar">
         <label>Situação <select id="rhLvSt"><option value="abertos">Em aberto (aguardando, aprovadas, registrados)</option><option value="solicitada">Aguardando aprovação</option><option value="">Todos</option></select></label>
         <label>Tipo <select id="rhLvKind">${opt(rh.meta.leave_kinds, '', 'Todos')}</select></label>
         <label>De <input type="date" id="rhLvFrom" /></label><label>Até <input type="date" id="rhLvTo" /></label>
       </div>
-      <div class="table-wrap"><table class="table com-table" id="rhLvTable"></table></div>
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table" id="rhLvTable"></table></div>
       <p class="muted small-note">Férias são programadas no cadastro do colaborador (quem tem "RH: gerenciar") e só valem depois da aprovação de quem tem "Aprova férias". O Lion nunca aprova. Nada é apagado: cancelada e recusada ficam no histórico.</p>`;
     ['#rhLvSt', '#rhLvKind', '#rhLvFrom', '#rhLvTo'].forEach((s) => { $(s).onchange = loadLeaves; });
     loadLeaves();
@@ -392,7 +435,7 @@
     const q = new URLSearchParams({ status: $('#rhLvSt').value, kind: $('#rhLvKind').value, from: $('#rhLvFrom').value, to: $('#rhLvTo').value });
     try {
       const d = await api(`/api/rh/ferias?${q}`);
-      $('#rhVacAlerts').innerHTML = d.alerts.length ? `<h4 class="dash-h">⚠️ Férias vencendo ou vencidas</h4><table class="table com-table"><tr><th>Colaborador</th><th>Período aquisitivo</th><th>Limite</th><th>Saldo</th><th>Situação</th></tr>${d.alerts.map((p) => `<tr class="fr-row" data-rh-emp="${p.employee_id}">
+      $('#rhVacAlerts').innerHTML = d.alerts.length ? `<h4 class="dash-h">⚠️ Férias vencendo ou vencidas</h4><table class="table com-table ds-table"><tr><th>Colaborador</th><th>Período aquisitivo</th><th>Limite</th><th>Saldo</th><th>Situação</th></tr>${d.alerts.map((p) => `<tr class="fr-row" data-rh-emp="${p.employee_id}">
         <td><b>${esc(p.employee_name)}</b></td><td>${brDate(p.start)} a ${brDate(p.end)}</td><td>${brDate(p.deadline)}</td><td>${p.remaining} dia(s)</td><td>${tag(p.status, p.status_label)}</td></tr>`).join('')}</table>` : '';
       $('#rhLvTable').innerHTML = d.list.length ? `<tr><th>Colaborador</th><th>Tipo</th><th>Período</th><th>Dias</th><th>Situação</th><th></th></tr>${d.list.map((l) => leaveRow(l, true)).join('')}` : '<tr><td class="muted">Nada com esse filtro.</td></tr>';
     } catch (err) { $('#rhLvTable').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
@@ -413,14 +456,14 @@
     el('rhPonto').innerHTML = `${imp ? `<form class="pt-new" data-rh-form="ponto">
         <h4 style="margin:0 0 6px">📥 Importar arquivo do ponto</h4>
         <p class="muted small-note">CSV ou XLSX com a primeira linha de títulos: <b>CPF</b> (ou <b>Matrícula</b>), <b>Data</b> e as colunas de horário (<b>Entrada 1</b>, <b>Saída 1</b>, <b>Entrada 2</b>, <b>Saída 2</b>… ou uma coluna <b>Marcações</b> com "08:00 12:00 13:00 17:00"). Importar o mesmo arquivo de novo não duplica: as marcações do dia são unidas.</p>
-        <div class="rep-filters"><label>Arquivo <input type="file" name="file" accept=".csv,.xlsx,text/csv" required /></label><button class="btn primary">Importar</button></div>
+        <div class="rep-filters ds-toolbar"><label>Arquivo <input type="file" name="file" accept=".csv,.xlsx,text/csv" required /></label><button class="btn primary">Importar</button></div>
         <div data-rh-ponto-res></div>
       </form>` : ''}
-      <div class="rep-filters"><label>Mês <input type="month" id="rhMes" value="${mes}" /></label>
+      <div class="rep-filters ds-toolbar"><label>Mês <input type="month" id="rhMes" value="${mes}" /></label>
         <button type="button" class="btn" data-rh="banco">🏦 Banco de horas</button>
         ${imp ? '<button type="button" class="btn" data-rh="regras">⚙️ Regras de jornada e banco de horas</button>' : ''}</div>
       <div id="rhRegras"></div>
-      <div class="table-wrap"><table class="table com-table" id="rhPontoTable"></table></div>
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table" id="rhPontoTable"></table></div>
       <p class="muted small-note">Clique num colaborador para ver o <b>espelho de ponto</b> do mês (imprimível). Extras, atrasos e faltas só são calculados para quem tem a <b>jornada</b> no cadastro.</p>
       <div id="rhPontoDia"></div>
       <div id="rhBanco"></div>
@@ -438,7 +481,7 @@
         <td>${r.sem_jornada ? '—' : hz(r.extras_min)}${r.dias_acima_limite ? ` ${tag('vencido', 'acima do limite')}` : ''}</td><td>${r.sem_jornada ? '—' : hz(r.atrasos_min)}</td>
         <td>${r.faltas}${r.faltas_justificadas ? ` <small class="muted">+${r.faltas_justificadas} just.</small>` : ''}${!r.sem_jornada && r.faltas_ponto > r.faltas ? ` <small class="muted">(${r.faltas_ponto} no ponto)</small>` : ''}</td>
         <td>${hz(r.noturnas_min)}</td><td>${r.sem_jornada ? '—' : `<b>${hhmm(r.saldo_min)}</b>`}</td><td>${r.dias_incompletos ? tag('vencendo', String(r.dias_incompletos)) : '0'}</td><td>${r.atestado + r.afastamento + r.licenca}</td><td>${r.ferias}</td></tr>`).join('')}` : '<tr><td class="muted">Nenhum colaborador ativo no mês.</td></tr>';
-      if (imp) $('#rhImports').innerHTML = imp.list.length ? `<table class="table com-table"><tr><th>Quando</th><th>Arquivo</th><th>Linhas</th><th>Novos</th><th>Alterados</th><th>Sem mudança</th><th>Avisos</th></tr>${imp.list.map((i) => `<tr><td>${brDT(i.created_at)} <small class="muted">${esc(i.user_name || '')}</small></td><td>${esc(i.file_name || '')}</td><td>${i.rows}</td><td>${i.created}</td><td>${i.updated}</td><td>${i.unchanged}</td><td>${i.errors.length ? `<small class="muted">${i.errors.slice(0, 5).map(esc).join('<br>')}</small>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma importação.</p>';
+      if (imp) $('#rhImports').innerHTML = imp.list.length ? `<table class="table com-table ds-table"><tr><th>Quando</th><th>Arquivo</th><th>Linhas</th><th>Novos</th><th>Alterados</th><th>Sem mudança</th><th>Avisos</th></tr>${imp.list.map((i) => `<tr><td>${brDT(i.created_at)} <small class="muted">${esc(i.user_name || '')}</small></td><td>${esc(i.file_name || '')}</td><td>${i.rows}</td><td>${i.created}</td><td>${i.updated}</td><td>${i.unchanged}</td><td>${i.errors.length ? `<small class="muted">${i.errors.slice(0, 5).map(esc).join('<br>')}</small>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma importação.</p>';
     } catch (err) { $('#rhPontoTable').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
   }
 
@@ -453,7 +496,7 @@
   function espelhoTotals(t) {
     const T = t.totais; const r = t.rules;
     const pct = (p) => (p == null ? 'não configurado' : `${String(p).replace('.', ',')}%`);
-    return `<table class="table com-table"><tr><th>Previsto</th><th>Trabalhado</th><th>Extras dia útil</th><th>Extras dom./feriado</th><th>Atrasos</th><th>Faltas</th><th>Noturnas</th><th>Saldo do mês</th></tr>
+    return `<table class="table com-table ds-table"><tr><th>Previsto</th><th>Trabalhado</th><th>Extras dia útil</th><th>Extras dom./feriado</th><th>Atrasos</th><th>Faltas</th><th>Noturnas</th><th>Saldo do mês</th></tr>
       <tr><td>${hhmm(T.previsto)}</td><td>${hhmm(T.trabalhado)}</td><td>${hhmm(T.extras_util)} <small>(${pct(r.overtime_pct_weekday)})</small></td><td>${hhmm(T.extras_domingo_feriado)} <small>(${pct(r.overtime_pct_sunday)})</small></td>
       <td>${hhmm(T.atrasos)}</td><td>${T.faltas_dias} dia(s) · ${hhmm(T.faltas_min)}</td><td>${hhmm(T.noturnas)}${r.night_reduced ? ` <small>(${hhmm(T.noturnas_reduzidas)} reduzida)</small>` : ''}</td><td><b>${hhmm(T.saldo)}</b></td></tr></table>
       <p class="small-note">${T.extras_equivalentes != null && T.extras ? `Extras com o percentual da empresa: <b>${hhmm(T.extras_equivalentes)}</b> (referência). ` : ''}${T.dias_acima_limite ? `⚠️ ${T.dias_acima_limite} dia(s) acima do limite diário de horas extras. ` : ''}${T.incompletos ? `${T.incompletos} dia(s) com marcação incompleta (conferir). ` : ''}${T.pendentes ? `${T.pendentes} dia(s) ainda sem importação. ` : ''}${T.abonados ? `${T.abonados} dia(s) abonado(s) (atestado, férias, licença...). ` : ''}
@@ -470,7 +513,7 @@
           ${t.rules.bank_enabled && e.daily_minutes ? '<button type="button" class="btn" data-rh="esp-lancar">🏦 Lançar este mês no banco de horas</button>' : ''}
           ${t.bank ? `<button type="button" class="btn" data-rh-bk="${e.id}">🏦 Banco: saldo ${hhmm(t.bank.saldo)}</button>` : ''}
           <button type="button" class="link" data-rh="esp-fechar">fechar</button></p>
-        ${espelhoTotals(t)}<div class="table-wrap">${espelhoTable(t)}</div><p class="muted small-note">${esc(t.aviso)}</p></div>`;
+        ${espelhoTotals(t)}<div class="table-wrap ds-table-wrap">${espelhoTable(t)}</div><p class="muted small-note">${esc(t.aviso)}</p></div>`;
       $('#rhPontoDia').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) { fail(err); }
   }
@@ -488,7 +531,7 @@
       <p><small>${esc(t.aviso)}</small></p>
       <div class="sig"><div>Colaborador(a)</div><div>Responsável pelo RH</div></div></body></html>`;
     if (typeof printHtml === 'function') printHtml(html);
-    else { const w = window.open('', '_blank'); if (!w) return alert('Libere as janelas do navegador para imprimir.'); w.document.write(html); w.document.close(); w.print(); }
+    else { const w = window.open('', '_blank'); if (!w) return dsToast('Libere as janelas do navegador para imprimir.', 'warn'); w.document.write(html); w.document.close(); w.print(); }
   }
 
   // ---------- regras da empresa
@@ -502,18 +545,18 @@
       box.innerHTML = `<form class="pt-new" data-rh-form="regras">
         <h4 style="margin:0 0 6px">⚙️ Regras de jornada e banco de horas da empresa</h4>
         <p class="muted small-note">Começam vazias e desligadas. Preencha conforme a <b>convenção ou o acordo coletivo</b> da categoria: o sistema mostra a referência legal, mas não impõe nenhum número. Campo vazio = não aplicado.</p>
-        <div class="rep-filters">
+        <div class="rep-filters ds-toolbar">
           <label>Hora extra em dia útil (%) <input name="overtime_pct_weekday" inputmode="decimal" style="width:80px" value="${num(r.overtime_pct_weekday)}" />${ref('overtime_pct_weekday')}</label>
           <label>Hora extra em domingo/feriado (%) <input name="overtime_pct_sunday" inputmode="decimal" style="width:80px" value="${num(r.overtime_pct_sunday)}" />${ref('overtime_pct_sunday')}</label>
           <label>Limite de horas extras por dia <input name="max_overtime_hours" style="width:80px" placeholder="02:00" value="${hm(r.max_overtime_daily_minutes)}" />${ref('max_overtime')}</label>
         </div>
-        <div class="rep-filters">
+        <div class="rep-filters ds-toolbar">
           <label>Tolerância por marcação (min) <input name="tolerance_mark_minutes" inputmode="numeric" style="width:60px" value="${num(r.tolerance_mark_minutes)}" /></label>
           <label>Tolerância por dia (min) <input name="tolerance_day_minutes" inputmode="numeric" style="width:60px" value="${num(r.tolerance_day_minutes)}" />${ref('tolerance')}</label>
           <label>Adicional noturno (%) <input name="night_pct" inputmode="decimal" style="width:70px" value="${num(r.night_pct)}" />${ref('night_pct')}</label>
           <label class="check"><input type="checkbox" name="night_reduced" ${r.night_reduced ? 'checked' : ''} /> Hora noturna reduzida${ref('night_reduced')}</label>
         </div>
-        <div class="rep-filters">
+        <div class="rep-filters ds-toolbar">
           <label class="check"><input type="checkbox" name="bank_enabled" ${r.bank_enabled ? 'checked' : ''} /> <b>Usar banco de horas</b></label>
           <label>Prazo de compensação (meses) <input name="bank_months" inputmode="numeric" style="width:60px" value="${num(r.bank_months)}" />${ref('bank')}</label>
           <label class="check"><input type="checkbox" name="bank_sunday" ${r.bank_sunday ? 'checked' : ''} /> Extras de domingo/feriado também vão para o banco</label>
@@ -533,7 +576,7 @@
       const d = await api('/api/rh/banco-horas');
       box.innerHTML = `<div class="pt-new" style="margin-top:10px"><h4 class="dash-h" style="margin-top:0">🏦 Banco de horas <button type="button" class="link" data-rh="banco-fechar">fechar</button></h4>
         ${d.bank_enabled ? `<p class="small-note">Prazo de compensação: <b>${d.bank_months ? `${d.bank_months} mes(es)` : 'sem prazo configurado'}</b>. Alerta de saldo a vencer: ${d.warn_days} dias antes.</p>` : '<p class="small-note">⚠️ O banco de horas está <b>desligado</b> nas regras da empresa. Os lançamentos antigos continuam aqui para consulta.</p>'}
-        ${d.list.length ? `<table class="table com-table"><tr><th>Colaborador</th><th>Saldo</th><th>A vencer (${d.warn_days} dias)</th><th>Próximo vencimento</th><th>Vencido</th></tr>${d.list.map((x) => `<tr class="fr-row" data-rh-bk="${x.employee_id}">
+        ${d.list.length ? `<table class="table com-table ds-table"><tr><th>Colaborador</th><th>Saldo</th><th>A vencer (${d.warn_days} dias)</th><th>Próximo vencimento</th><th>Vencido</th></tr>${d.list.map((x) => `<tr class="fr-row" data-rh-bk="${x.employee_id}">
           <td><b>${esc(x.name)}</b></td><td><b>${hhmm(x.saldo)}</b>${x.devedor ? ' <small class="muted">(devedor)</small>' : ''}</td><td>${x.a_vencer_min ? tag('vencendo', hhmm(x.a_vencer_min)) : '—'}</td><td>${brDate(x.proximo_vencimento)}</td><td>${x.vencido ? tag('vencido', hhmm(x.vencido)) : '—'}</td></tr>`).join('')}</table>`
           : '<p class="muted">Nenhum lançamento ainda. Abra o espelho de um colaborador e use "Lançar este mês no banco de horas".</p>'}</div>`;
       box.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -545,16 +588,16 @@
       const d = await api(`/api/rh/banco-horas/${empId}`);
       rh.bk = d.employee.id;
       box.innerHTML = `<div class="pt-new" style="margin-top:10px"><h4 class="dash-h" style="margin-top:0">🏦 Banco de horas · ${esc(d.employee.name)} <button type="button" class="link" data-rh="banco">← todos</button></h4>
-        <div class="pt-cards"><div class="pt-card"><b>${hhmm(d.saldo)}</b><span>Saldo${d.devedor ? ' (devedor)' : ''}</span></div>
-          <div class="pt-card ${d.a_vencer_min ? 'pt-card-late' : ''}"><b>${hhmm(d.a_vencer_min)}</b><span>A vencer em ${d.warn_days} dias${d.proximo_vencimento ? ` (${brDate(d.proximo_vencimento)})` : ''}</span></div>
-          <div class="pt-card ${d.vencido ? 'pt-card-late' : ''}"><b>${hhmm(d.vencido)}</b><span>Vencido sem compensar</span></div></div>
+        <div class="pt-cards ds-kpis"><div class="pt-card ds-kpi"><b>${hhmm(d.saldo)}</b><span>Saldo${d.devedor ? ' (devedor)' : ''}</span></div>
+          <div class="pt-card ds-kpi ${d.a_vencer_min ? 'pt-card-late' : ''}"><b>${hhmm(d.a_vencer_min)}</b><span>A vencer em ${d.warn_days} dias${d.proximo_vencimento ? ` (${brDate(d.proximo_vencimento)})` : ''}</span></div>
+          <div class="pt-card ds-kpi ${d.vencido ? 'pt-card-late' : ''}"><b>${hhmm(d.vencido)}</b><span>Vencido sem compensar</span></div></div>
         ${d.vencido ? '<p class="small-note">⚠️ Crédito vencido sai do saldo: confira o acordo (em regra, pagar como hora extra). <b>Nada vai para a folha automaticamente.</b></p>' : ''}
         ${d.lotes.length ? `<p class="small-note">Créditos em aberto: ${d.lotes.map((l) => `${hhmm(l.minutes)} até ${l.expires_on ? brDate(l.expires_on) : 'sem prazo'}`).join(' · ')}</p>` : ''}
-        ${d.entries.length ? `<table class="table com-table"><tr><th>Data</th><th>Tipo</th><th>Horas</th><th>Vence em</th><th>Motivo</th><th>Por</th><th></th></tr>${d.entries.map((x) => `<tr class="${x.canceled_at ? 'inactive' : ''}">
+        ${d.entries.length ? `<table class="table com-table ds-table"><tr><th>Data</th><th>Tipo</th><th>Horas</th><th>Vence em</th><th>Motivo</th><th>Por</th><th></th></tr>${d.entries.map((x) => `<tr class="${x.canceled_at ? 'inactive' : ''}">
           <td>${brDate(x.date)}${x.ref_month ? ` <small class="muted">(${esc(x.ref_month.split('-').reverse().join('/'))})</small>` : ''}</td><td>${esc(x.kind_label)}</td><td><b>${x.minutes > 0 ? '+' : ''}${hhmm(x.minutes)}</b></td><td>${x.expires_on ? brDate(x.expires_on) : ''}</td>
           <td>${esc(x.reason || '')}${x.canceled_at ? `<br><small class="muted">Cancelado: ${esc(x.cancel_reason || '')}${x.canceled_by_name ? ` (${esc(x.canceled_by_name)})` : ''}</small>` : ''}</td><td><small>${esc(x.user_name || '')}</small></td>
           <td>${x.canceled_at ? '' : `<button type="button" class="btn small" data-rh-bkcancel="${x.id}">🚫 Cancelar</button>`}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum lançamento.</p>'}
-        ${d.bank_enabled ? `<form class="rep-filters" data-rh-form="bank-entry">
+        ${d.bank_enabled ? `<form class="rep-filters ds-toolbar" data-rh-form="bank-entry">
           <label>Lançamento <select name="kind"><option value="folga">Folga compensada (débito)</option><option value="ajuste">Ajuste manual</option></select></label>
           <label>Ajuste é <select name="direction"><option value="credito">crédito (+)</option><option value="debito">débito (−)</option></select></label>
           <label>Data <input type="date" name="date" value="${rh.meta.today}" max="${rh.meta.today}" /></label>
@@ -570,7 +613,7 @@
   const reload = () => (rh.cur ? openEmployee(rh.cur.id) : null);
   const act = async (fn, msg, after) => { try { await fn(); if (msg) toast(msg); refreshBadge(); if (after) after(); else if (!$('#rhFer').classList.contains('hidden')) loadLeaves(); else reload(); } catch (err) { fail(err); } };
 
-  $('#rhDlg').addEventListener('click', (ev) => {
+  $('#rhDlg').addEventListener('click', async (ev) => {
     const t = ev.target;
     const g = t.closest('[data-rh-go]'); if (g) return go(g.dataset.rhGo);
     const em = t.closest('[data-rh-emp]'); if (em) return openEmployee(Number(em.dataset.rhEmp));
@@ -579,21 +622,21 @@
     const bk = t.closest('[data-rh-bk]'); if (bk) return showBanco(Number(bk.dataset.rhBk));
     const bkc = t.closest('[data-rh-bkcancel]');
     if (bkc) {
-      const reason = prompt('Cancelar este lançamento do banco de horas? Diga o motivo (nada é apagado):'); if (!reason) return;
+      const reason = await ask('Cancelar este lançamento do banco de horas? Diga o motivo (nada é apagado):'); if (!reason) return;
       return (async () => { try { await api(`/api/rh/banco-horas/lancamentos/${bkc.dataset.rhBkcancel}/cancelar`, { method: 'POST', body: { reason } }); toast('Lançamento cancelado'); showBanco(rh.bk); } catch (err) { fail(err); } })();
     }
     const pe = t.closest('[data-rh-periodo]'); if (pe) return editPeriod(pe.dataset.rhPeriodo);
     const ap = t.closest('[data-rh-aprovar]');
-    if (ap) { if (!confirm('Aprovar estas férias? Fica registrado que você aprovou.')) return; return act(() => api(`/api/rh/afastamentos/${ap.dataset.rhAprovar}/aprovar`, { method: 'POST', body: { updated_at: ap.dataset.upd } }), 'Férias aprovadas'); }
+    if (ap) { if (!await sure('Aprovar estas férias? Fica registrado que você aprovou.')) return; return act(() => api(`/api/rh/afastamentos/${ap.dataset.rhAprovar}/aprovar`, { method: 'POST', body: { updated_at: ap.dataset.upd } }), 'Férias aprovadas'); }
     const rc = t.closest('[data-rh-recusar]');
-    if (rc) { const reason = prompt('Motivo da recusa:'); if (!reason) return; return act(() => api(`/api/rh/afastamentos/${rc.dataset.rhRecusar}/recusar`, { method: 'POST', body: { reason } }), 'Férias recusadas'); }
+    if (rc) { const reason = await ask('Motivo da recusa:'); if (!reason) return; return act(() => api(`/api/rh/afastamentos/${rc.dataset.rhRecusar}/recusar`, { method: 'POST', body: { reason } }), 'Férias recusadas'); }
     const cc = t.closest('[data-rh-cancelar]');
-    if (cc) { const reason = prompt('Cancelar este registro? Diga o motivo (nada é apagado):'); if (!reason) return; return act(() => api(`/api/rh/afastamentos/${cc.dataset.rhCancelar}/cancelar`, { method: 'POST', body: { reason } }), 'Cancelado'); }
+    if (cc) { const reason = await ask('Cancelar este registro? Diga o motivo (nada é apagado):'); if (!reason) return; return act(() => api(`/api/rh/afastamentos/${cc.dataset.rhCancelar}/cancelar`, { method: 'POST', body: { reason } }), 'Cancelado'); }
     const ar = t.closest('[data-rh-arquivar]');
-    if (ar) { const reason = prompt('Arquivar este documento? Ele sai das listas e dos alertas, mas continua guardado. Motivo (opcional):'); if (reason === null) return; return act(() => api(`/api/rh/documentos/${ar.dataset.rhArquivar}/arquivar`, { method: 'POST', body: { reason } }), 'Documento arquivado', reload); }
+    if (ar) { const reason = await ask('Arquivar este documento? Ele sai das listas e dos alertas, mas continua guardado. Motivo (opcional):'); if (reason === null) return; return act(() => api(`/api/rh/documentos/${ar.dataset.rhArquivar}/arquivar`, { method: 'POST', body: { reason } }), 'Documento arquivado', reload); }
     const rn = t.closest('[data-rh-renovar]');
     if (rn) {
-      const v = prompt('Nova validade (DD/MM/AAAA). Para trocar o arquivo, arquive este e inclua o novo:'); if (!v) return;
+      const v = await ask('Nova validade (DD/MM/AAAA). Para trocar o arquivo, arquive este e inclua o novo:'); if (!v) return;
       return act(() => api(`/api/rh/documentos/${rn.dataset.rhRenovar}`, { method: 'PUT', body: { expires_at: v } }), 'Validade atualizada', reload);
     }
     const b = t.closest('[data-rh]'); if (!b) return;
@@ -606,12 +649,12 @@
     if (a === 'esp-print') return printEspelho();
     if (a === 'esp-lancar') {
       const t2 = rh.esp; if (!t2) return null;
-      if (!confirm(`Lançar no banco de horas a apuração de ${t2.mes.split('-').reverse().join('/')} de ${t2.employee.name}? Se este mês já foi lançado, o lançamento anterior é cancelado e refeito.`)) return null;
+      if (!await sure(`Lançar no banco de horas a apuração de ${t2.mes.split('-').reverse().join('/')} de ${t2.employee.name}? Se este mês já foi lançado, o lançamento anterior é cancelado e refeito.`)) return null;
       return (async () => {
         try {
           const r = await api(`/api/rh/banco-horas/${t2.employee.id}/apurar`, { method: 'POST', body: { mes: t2.mes } });
           toast(`Banco: +${hhmm(r.lancado.credito)} / −${hhmm(r.lancado.debito)}`);
-          if (r.lancado.pendentes || r.lancado.incompletos) alert(`Atenção: ${r.lancado.pendentes} dia(s) ainda sem importação e ${r.lancado.incompletos} dia(s) com marcação incompleta ficaram fora da apuração. Depois de corrigir, lance de novo.`);
+          if (r.lancado.pendentes || r.lancado.incompletos) note(`Atenção: ${r.lancado.pendentes} dia(s) ainda sem importação e ${r.lancado.incompletos} dia(s) com marcação incompleta ficaram fora da apuração. Depois de corrigir, lance de novo.`);
           showBanco(t2.employee.id);
         } catch (err) { fail(err); }
       })();
@@ -620,11 +663,11 @@
     if (a === 'editar') return form(e);
     if (a === 'voltar-detalhe') return renderEmployee(e);
     if (a === 'desligar') {
-      const date = prompt('Data do desligamento (DD/MM/AAAA):', new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Cuiaba' })); if (!date) return;
-      const reason = prompt('Motivo do desligamento (ex.: pedido de demissão, dispensa sem justa causa, fim de contrato):'); if (!reason) return;
+      const date = await ask('Data do desligamento (DD/MM/AAAA):', new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Cuiaba' })); if (!date) return;
+      const reason = await ask('Motivo do desligamento (ex.: pedido de demissão, dispensa sem justa causa, fim de contrato):'); if (!reason) return;
       return act(() => api(`/api/rh/colaboradores/${e.id}/desligar`, { method: 'POST', body: { date, reason } }), 'Desligamento registrado (o cadastro fica guardado)', reload);
     }
-    if (a === 'reativar') { const reason = prompt('Motivo da reativação (ex.: readmissão, desligamento lançado por engano):'); if (!reason) return; return act(() => api(`/api/rh/colaboradores/${e.id}/reativar`, { method: 'POST', body: { reason } }), 'Reativado', reload); }
+    if (a === 'reativar') { const reason = await ask('Motivo da reativação (ex.: readmissão, desligamento lançado por engano):'); if (!reason) return; return act(() => api(`/api/rh/colaboradores/${e.id}/reativar`, { method: 'POST', body: { reason } }), 'Reativado', reload); }
   });
 
   $('#rhDlg').addEventListener('submit', (ev) => {

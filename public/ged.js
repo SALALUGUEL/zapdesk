@@ -4,9 +4,13 @@
 // permissão; o arquivo de outro módulo continua sendo aberto por ele) e, para o administrador, quem acessa.
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast, state. Documentação: docs/SAL-DOCS.md
 (() => {
+  // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
+  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '🗂️ Documentos', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
+  const note = (texto) => { const p = dsConfirm({ titulo: '🗂️ Documentos', texto: String(texto), confirmar: 'Entendi' }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const n = d?.querySelector('[data-n]'); if (n) n.hidden = true; return p; }; // aviso longo que precisa ser lido
+  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '🗂️ Documentos', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
   const gx = { meta: null, filter: { folder_id: '', q: '', category: '', vencimento: '', status: '' }, open: null };
   const el = (id) => $(`#${id}`);
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsToast(err.message, 'danger');
   const qs = (o) => new URLSearchParams(Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v != null))).toString();
   const opt = (obj, cur, empty) => (empty != null ? `<option value="">${esc(empty)}</option>` : '') + Object.entries(obj).map(([k, v]) => `<option value="${k}"${String(k) === String(cur ?? '') ? ' selected' : ''}>${esc(v)}</option>`).join('');
   const list = (arr, cur, label, empty = '—') => `<option value="">${esc(empty)}</option>${arr.map((x) => `<option value="${x.id}"${Number(cur) === x.id ? ' selected' : ''}>${esc(label(x))}</option>`).join('')}`;
@@ -14,7 +18,7 @@
   const dt = (ts) => (ts ? new Date(Number(ts) * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
   const size = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
   const COLORS = { ok: ['#2e7d32', '#e8f5e9'], warn: ['#b8860b', '#fff8e1'], bad: ['#b42318', '#fdecea'], info: ['#3b5bdb', '#edf2ff'], off: ['#6b7280', '#f3f4f6'] };
-  const tag = (kind, label) => { const [c, bg] = COLORS[kind] || COLORS.off; return `<span class="fr-al" style="background:${bg};color:${c};font-weight:600">${esc(label)}</span>`; };
+  const tag = (kind, label) => `<span class="ds-badge ${({ ok: 'ok', warn: 'warn', bad: 'danger', info: 'info' })[kind] || 'muted'}">${esc(label)}</span>`; // 136: cores do padrão
   const EXP = { vencido: ['bad', 'Vencido'], vencendo: ['warn', 'Vence em breve'], ok: ['ok', 'Em dia'], sem_validade: ['off', 'Sem validade'] };
   const expTag = (s) => tag(...(EXP[s] || EXP.sem_validade));
   const CONF = { publico: 'info', interno: 'off', confidencial: 'warn', restrito: 'bad' };
@@ -29,7 +33,7 @@
     $('#gedDlg').scrollTop = 0;
   }
   async function open(tab) {
-    try { gx.meta = await api('/api/ged/meta'); } catch (err) { return alert(err.message); }
+    try { gx.meta = await api('/api/ged/meta'); } catch (err) { return dsToast(err.message, 'danger'); }
     $$('#gedTabs [data-admin]').forEach((b) => b.classList.toggle('hidden', !gx.meta.is_admin));
     $$('#gedTabs [data-ret]').forEach((b) => b.classList.toggle('hidden', !gx.meta.can_retention));
     if (!$('#gedDlg').open) $('#gedDlg').showModal();
@@ -65,7 +69,7 @@
         ${manage() ? '<button type="button" class="btn primary" data-gd="novo">➕ Novo documento</button>' : ''}
       </div>
       <div id="gedForm"></div><div id="gedDetail"></div>
-      <div class="table-wrap"><table class="table com-table"><tr><th>Documento</th><th>Tipo / pasta</th><th>Validade</th><th>Etiqueta</th><th>Arquivo</th><th>Responsável</th></tr>
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Documento</th><th>Tipo / pasta</th><th>Validade</th><th>Etiqueta</th><th>Arquivo</th><th>Responsável</th></tr>
       ${rows || '<tr><td colspan="6" class="muted">Nenhum documento aqui.</td></tr>'}</table></div>`;
     $('#gedQ').onchange = () => { f.q = $('#gedQ').value; renderRepo(); };
     $('#gedCat').onchange = () => { f.category = $('#gedCat').value; renderRepo(); };
@@ -107,7 +111,7 @@
       <td><a class="btn small" target="_blank" rel="noopener" href="/api/ged/documentos/${d.id}/arquivo?view=1&versao=${v.version}">👁️ Ver</a> <a class="btn small" href="/api/ged/documentos/${d.id}/arquivo?versao=${v.version}">⬇️ Baixar</a></td></tr>`).join('');
     const ACT = { ver: '👁️ viu', baixar: '⬇️ baixou', negado: '⛔ acesso negado' };
     const trail = d.can_see_trail ? `<details style="margin-top:8px"><summary><b>Trilha de acesso</b> <small class="muted">(${d.access.length})</small></summary>
-      <table class="table com-table"><tr><th>Quando</th><th>Quem</th><th>O quê</th><th>Versão</th><th>IP</th></tr>${d.access.map((a) => `<tr><td><small>${dt(a.at)}</small></td><td>${esc(a.user_name || '—')}</td><td>${ACT[a.action] || esc(a.action)}</td><td>${a.version ? `v${a.version}` : '—'}</td><td><small>${esc(a.ip || '')}</small></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Ninguém abriu ainda.</td></tr>'}</table></details>` : '';
+      <table class="table com-table ds-table"><tr><th>Quando</th><th>Quem</th><th>O quê</th><th>Versão</th><th>IP</th></tr>${d.access.map((a) => `<tr><td><small>${dt(a.at)}</small></td><td>${esc(a.user_name || '—')}</td><td>${ACT[a.action] || esc(a.action)}</td><td>${a.version ? `v${a.version}` : '—'}</td><td><small>${esc(a.ip || '')}</small></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Ninguém abriu ainda.</td></tr>'}</table></details>` : '';
     const active = d.status === 'ativo';
     el('gedDetail').innerHTML = card(`<div class="row wrap" style="justify-content:space-between;gap:6px"><div><small class="muted">${esc(d.code)} · ${esc(d.category_label)}</small><h3 style="margin:2px 0">${esc(d.title)}</h3>
       ${confTag(d.confidentiality)} ${expTag(d.expiry)} ${active ? '' : tag('off', `arquivado: ${d.archive_reason || ''}`)}</div>
@@ -125,7 +129,7 @@
       ${d.can_manage ? `<div class="row wrap" style="gap:6px">${active ? `<button type="button" class="btn small" data-gd="editar">✏️ Editar</button> <button type="button" class="btn small" data-gd="versao">📎 Versão nova / renovar</button>
         ${d.expires_at ? '<button type="button" class="btn small" data-gd="tarefa">📋 Tarefa de renovação</button>' : ''} <button type="button" class="btn small" data-gd="arquivar">🗄️ Arquivar</button>` : '<button type="button" class="btn small" data-gd="reativar">↩️ Reativar</button>'}</div>` : ''}
       <div id="gedVerForm"></div>
-      <table class="table com-table" style="margin-top:8px"><tr><th>Versão</th><th>Arquivo</th><th>Nota</th><th>Quando</th><th></th></tr>${vers || '<tr><td colspan="5" class="muted">Sem arquivo ainda.</td></tr>'}</table>${trail}`);
+      <table class="table com-table ds-table" style="margin-top:8px"><tr><th>Versão</th><th>Arquivo</th><th>Nota</th><th>Quando</th><th></th></tr>${vers || '<tr><td colspan="5" class="muted">Sem arquivo ainda.</td></tr>'}</table>${trail}`);
     el('gedDetail').dataset.doc = JSON.stringify(d);
     el('gedDetail').scrollIntoView({ block: 'nearest' });
   }
@@ -147,7 +151,7 @@
     let r;
     try { r = await api(`/api/ged/busca?${qs({ q })}`); } catch (err) { out.innerHTML = `<p>${esc(err.message)}</p>`; return; }
     out.innerHTML = r.groups.map((gr) => card(`<b>${esc(gr.label)}</b> <small class="muted">(${gr.items.length}${gr.items.length >= r.limit_per_source ? '+' : ''}) · abrir em ${esc(gr.open.path)}</small>
-      <table class="table com-table">${gr.items.map((x) => `<tr><td>${esc(x.title)}${x.archived ? ` ${tag('off', 'arquivado')}` : ''}</td><td><small>${esc(x.owner || '')}</small></td><td><small>${esc(x.number || '')}</small></td>
+      <table class="table com-table ds-table">${gr.items.map((x) => `<tr><td>${esc(x.title)}${x.archived ? ` ${tag('off', 'arquivado')}` : ''}</td><td><small>${esc(x.owner || '')}</small></td><td><small>${esc(x.number || '')}</small></td>
         <td>${x.expires_at ? `<small>${brDate(x.expires_at)}</small> ${expTag(x.expiry)}` : ''}</td>
         <td>${gr.key === 'ged' ? `<button type="button" class="btn small" data-gd="abrir-doc" data-id="${x.id}">Abrir</button>` : gr.open.btn ? `<button type="button" class="btn small" data-gd="abrir-mod" data-btn="${esc(gr.open.btn)}">Ir ao módulo</button>` : ''}</td></tr>`).join('')}</table>`)).join('')
       || `<p class="muted">Nada encontrado para "${esc(r.q)}".</p>`;
@@ -162,7 +166,7 @@
     box.innerHTML = `<p class="muted small-note">Documentos vencidos e que vencem nos próximos dias, de todos os módulos com validade que você pode ver (repositório, Empresas, RH, certidões das Licitações, apólices da frota, contratos de licença e certificados da Qualidade).</p>
       ${manage() ? '<div id="gedAviso"></div>' : ''}
       <div class="row" style="gap:6px">Próximos <select id="gedVDays">${[15, 30, 60, 90, 180].map((n) => `<option${n === r.days ? ' selected' : ''}>${n}</option>`).join('')}</select> dias · ${tag('bad', `${r.vencidos} vencido(s)`)} ${tag('warn', `${r.total - r.vencidos} vencendo`)}</div>
-      <div class="table-wrap"><table class="table com-table"><tr><th>Validade</th><th>Documento</th><th>De quem</th><th>Módulo</th><th></th></tr>
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Validade</th><th>Documento</th><th>De quem</th><th>Módulo</th><th></th></tr>
       ${r.list.map((x) => `<tr><td><small>${brDate(x.expires_at)}</small><br>${expTag(x.expiry)}</td><td>${esc(x.title)}${x.number ? `<br><small class="muted">${esc(x.number)}</small>` : ''}</td><td><small>${esc(x.owner || x.responsible || '')}</small></td><td><small>${esc(x.source_label)}</small></td>
         <td>${x.source === 'ged' ? `<button type="button" class="btn small" data-gd="abrir-doc" data-id="${x.id}">Abrir</button>` : x.open?.btn ? `<button type="button" class="btn small" data-gd="abrir-mod" data-btn="${esc(x.open.btn)}">Ir ao módulo</button>` : `<small class="muted">${esc(x.open?.path || '')}</small>`}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nada vencido nem vencendo nesse período. 👍</td></tr>'}</table></div>`;
     $('#gedVDays').onchange = () => renderExpiring(Number($('#gedVDays').value));
@@ -197,7 +201,7 @@
     if (run) run.onclick = async () => {
       try {
         const r = await api('/api/ged/aviso-vencimento/rodar', { method: 'POST' });
-        alert(`Tarefas criadas: ${r.criadas}. Já avisados: ${r.ja_avisados}. Sem responsável: ${r.sem_responsavel}. Responsável sem permissão do módulo: ${r.sem_permissao}. Com tarefa aberta: ${r.com_tarefa_aberta}.${r.erros ? ` Erros: ${r.erros}.` : ''}`);
+        note(`Tarefas criadas: ${r.criadas}. Já avisados: ${r.ja_avisados}. Sem responsável: ${r.sem_responsavel}. Responsável sem permissão do módulo: ${r.sem_permissao}. Com tarefa aberta: ${r.com_tarefa_aberta}.${r.erros ? ` Erros: ${r.erros}.` : ''}`);
         renderAviso();
       } catch (err) { fail(err); }
     };
@@ -212,7 +216,7 @@
     box.innerHTML = `<p class="muted small-note">Modelos de declarações, notificações e termos. O texto é escrito pela empresa (nenhum modelo vem pronto) e gera um PDF guardado no repositório, com número e SHA-256. Nada é enviado: imprima, assine e envie. Campos automáticos: ${Object.entries(m.template_fields).map(([k, v]) => `<code title="${esc(v)}">{{${esc(k)}}}</code>`).join(' ')}. Campos livres (preenchidos ao gerar): <code>{{campo.nome_do_campo}}</code>. Use "# " para título e "## " para subtítulo; linha em branco separa parágrafos.</p>
       ${manage() ? '<button type="button" class="btn primary" data-gd="novo-modelo">➕ Novo modelo</button>' : ''}
       <div id="gedTplForm"></div><div id="gedGenForm"></div>
-      <table class="table com-table"><tr><th>Modelo</th><th>Tipo</th><th>Campos livres</th><th></th></tr>
+      <table class="table com-table ds-table"><tr><th>Modelo</th><th>Tipo</th><th>Campos livres</th><th></th></tr>
       ${r.list.map((t) => `<tr><td><b>${esc(t.name)}</b><br><small class="muted">por ${esc(t.user_name || '')} · ${dt(t.updated_at)}</small></td><td>${esc(t.category_label)}</td><td><small>${t.fields.map((f) => esc(f.replace('campo.', ''))).join(', ') || '—'}</small></td>
         <td>${manage() ? `<button type="button" class="btn small primary" data-gd="gerar" data-id="${t.id}">📄 Gerar PDF</button> <button type="button" class="btn small" data-gd="editar-modelo" data-id="${t.id}">✏️</button> <button type="button" class="btn small" data-gd="arquivar-modelo" data-id="${t.id}">🗄️</button>` : `<button type="button" class="btn small" data-gd="gerar" data-id="${t.id}">👁️ Prévia</button>`}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nenhum modelo ainda.</td></tr>'}</table>`;
     gx.templates = r.list;
@@ -251,7 +255,7 @@
     try { r = await api('/api/ged/retencao'); } catch (err) { box.innerHTML = `<p>${esc(err.message)}</p>`; return; }
     box.innerHTML = `<p class="muted small-note">${esc(r.note)} Referência: fim da vigência (validade) ou, sem validade, a data do arquivamento. ${r.sem_categoria ? tag('warn', `${r.sem_categoria} documento(s) ativo(s) sem categoria de retenção`) : ''}</p>
       ${r.list.map((g) => card(`<b>${esc(g.label)}</b> · ${g.total} documento(s) · ${g.sem_politica ? tag('warn', 'prazo não definido no Compliance') : `prazo ${g.months} meses (${esc(g.action || '')})${g.legal_basis ? ` · ${esc(g.legal_basis)}` : ''}`}
-        ${g.due.length ? `<table class="table com-table"><tr><th>Documento</th><th>Referência</th><th>Guardar até</th><th></th></tr>${g.due.map((x) => `<tr><td>${esc(x.code)} · ${esc(x.title)}</td><td>${brDate(x.reference_date)}</td><td>${tag('bad', brDate(x.retain_until))}</td><td><button type="button" class="btn small" data-gd="abrir-doc" data-id="${x.id}">Abrir</button></td></tr>`).join('')}</table>` : '<p class="muted">Nada passou do prazo.</p>'}`)).join('') || '<p class="muted">Nenhum documento com categoria de retenção.</p>'}`;
+        ${g.due.length ? `<table class="table com-table ds-table"><tr><th>Documento</th><th>Referência</th><th>Guardar até</th><th></th></tr>${g.due.map((x) => `<tr><td>${esc(x.code)} · ${esc(x.title)}</td><td>${brDate(x.reference_date)}</td><td>${tag('bad', brDate(x.retain_until))}</td><td><button type="button" class="btn small" data-gd="abrir-doc" data-id="${x.id}">Abrir</button></td></tr>`).join('')}</table>` : '<p class="muted">Nada passou do prazo.</p>'}`)).join('') || '<p class="muted">Nenhum documento com categoria de retenção.</p>'}`;
   }
 
   // ======================================================== ACESSO (administrador)
@@ -261,7 +265,7 @@
     try { r = await api('/api/ged/acesso'); } catch (err) { box.innerHTML = `<p>${esc(err.message)}</p>`; return; }
     const cell = (u, k) => (u.sempre ? '<small class="muted">sempre</small>' : `<button type="button" class="dept-toggle ${u[k] ? 'on' : ''}" data-gd="acesso" data-id="${u.id}" data-k="${k}">${u[k] ? '✅ Sim' : 'Não'}</button>`);
     box.innerHTML = `<p class="muted small-note">Quem acessa os documentos da empresa. "Gerenciar" inclui ver. "Confidencial" libera os documentos com essa etiqueta. Os "Restritos" só aparecem para as pessoas escolhidas em cada documento. O Lion (IA) nunca acessa.</p>
-      <table class="table com-table"><tr><th>Pessoa</th><th>Ver</th><th>Gerenciar</th><th>Confidencial</th></tr>${r.list.map((u) => `<tr><td>${esc(u.name)}</td><td>${cell(u, 'ver')}</td><td>${cell(u, 'gerenciar')}</td><td>${cell(u, 'confidencial')}</td></tr>`).join('')}</table>`;
+      <table class="table com-table ds-table"><tr><th>Pessoa</th><th>Ver</th><th>Gerenciar</th><th>Confidencial</th></tr>${r.list.map((u) => `<tr><td>${esc(u.name)}</td><td>${cell(u, 'ver')}</td><td>${cell(u, 'gerenciar')}</td><td>${cell(u, 'confidencial')}</td></tr>`).join('')}</table>`;
     gx.access = r.list;
   }
 
@@ -275,8 +279,8 @@
     const a = b.dataset.gd;
     try {
       if (a === 'pasta') { gx.filter.folder_id = b.dataset.id; return renderRepo(); }
-      if (a === 'nova-pasta') { const name = prompt('Nome da pasta'); if (!name) return null; await api('/api/ged/pastas', { method: 'POST', body: { name } }); toast('Pasta criada'); return renderRepo(); }
-      if (a === 'pastas-sugeridas') { if (!confirm('Criar as pastas sugeridas (só a estrutura, sem documentos)?')) return null; const r = await api('/api/ged/pastas/sugeridas', { method: 'POST' }); toast(`${r.created} pasta(s) criada(s)`); return renderRepo(); }
+      if (a === 'nova-pasta') { const name = await ask('Nome da pasta'); if (!name) return null; await api('/api/ged/pastas', { method: 'POST', body: { name } }); toast('Pasta criada'); return renderRepo(); }
+      if (a === 'pastas-sugeridas') { if (!await sure('Criar as pastas sugeridas (só a estrutura, sem documentos)?')) return null; const r = await api('/api/ged/pastas/sugeridas', { method: 'POST' }); toast(`${r.created} pasta(s) criada(s)`); return renderRepo(); }
       if (a === 'novo') return docForm();
       if (a === 'cancelar') { el('gedForm').innerHTML = ''; return null; }
       if (a === 'fechar') { gx.open = null; el('gedDetail').innerHTML = ''; return null; }
@@ -289,14 +293,14 @@
         return null;
       }
       if (a === 'tarefa') { await api(`/api/ged/documentos/${gx.open}/tarefa-renovacao`, { method: 'POST', body: {} }); toast('Tarefa de renovação criada em 📋 Tarefas'); return showDetail(gx.open); }
-      if (a === 'arquivar') { const reason = prompt('Motivo do arquivamento (o documento e os arquivos continuam guardados):'); if (!reason) return null; await api(`/api/ged/documentos/${gx.open}/arquivar`, { method: 'POST', body: { reason } }); toast('Documento arquivado'); refreshBadge(); return renderRepo(); }
+      if (a === 'arquivar') { const reason = await ask('Motivo do arquivamento (o documento e os arquivos continuam guardados):'); if (!reason) return null; await api(`/api/ged/documentos/${gx.open}/arquivar`, { method: 'POST', body: { reason } }); toast('Documento arquivado'); refreshBadge(); return renderRepo(); }
       if (a === 'reativar') { await api(`/api/ged/documentos/${gx.open}/reativar`, { method: 'POST' }); toast('Documento reativado'); return renderRepo(); }
       if (a === 'abrir-doc') { gx.open = Number(b.dataset.id); gx.filter.status = 'todos'; go('gedRepo'); return null; }
-      if (a === 'abrir-mod') { const btn = $(b.dataset.btn); if (!btn) return alert('Abra pelo menu do módulo.'); $('#gedDlg').close(); btn.click(); return null; }
+      if (a === 'abrir-mod') { const btn = $(b.dataset.btn); if (!btn) return dsToast('Abra pelo menu do módulo.', 'warn'); $('#gedDlg').close(); btn.click(); return null; }
       if (a === 'novo-modelo') return tplForm();
       if (a === 'cancelar-modelo') { el('gedTplForm').innerHTML = ''; return null; }
       if (a === 'editar-modelo') return tplForm(gx.templates.find((t) => t.id === Number(b.dataset.id)));
-      if (a === 'arquivar-modelo') { if (!confirm('Arquivar este modelo? Os documentos já gerados continuam guardados.')) return null; await api(`/api/ged/modelos/${b.dataset.id}/arquivar`, { method: 'POST' }); toast('Modelo arquivado'); return renderTemplates(); }
+      if (a === 'arquivar-modelo') { if (!await sure('Arquivar este modelo? Os documentos já gerados continuam guardados.')) return null; await api(`/api/ged/modelos/${b.dataset.id}/arquivar`, { method: 'POST' }); toast('Modelo arquivado'); return renderTemplates(); }
       if (a === 'gerar') return genForm(gx.templates.find((t) => t.id === Number(b.dataset.id)));
       if (a === 'cancelar-gerar') { el('gedGenForm').innerHTML = ''; return null; }
       if (a === 'previa') {
@@ -311,7 +315,7 @@
         const next = { ver: u.ver, gerenciar: u.gerenciar, confidencial: u.confidencial };
         next[k] = !u[k];
         if (k === 'ver' && !next.ver) { next.gerenciar = false; next.confidencial = false; }
-        if (next[k] && !confirm(`Permitir que ${u.name} ${{ ver: 'VEJA os documentos da empresa', gerenciar: 'CADASTRE, altere e arquive documentos, modelos e veja a trilha de acesso', confidencial: 'veja e baixe documentos CONFIDENCIAIS' }[k]}?`)) return null;
+        if (next[k] && !await sure(`Permitir que ${u.name} ${{ ver: 'VEJA os documentos da empresa', gerenciar: 'CADASTRE, altere e arquive documentos, modelos e veja a trilha de acesso', confidencial: 'veja e baixe documentos CONFIDENCIAIS' }[k]}?`)) return null;
         await api(`/api/ged/acesso/${u.id}`, { method: 'PUT', body: next });
         return renderAccess();
       }

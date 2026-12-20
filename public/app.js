@@ -1338,15 +1338,82 @@ $$('#adminTabs button').forEach((b) => b.onclick = () => showPane(b.dataset.pane
 function showPane(id) {
   $$('#adminTabs button').forEach((x) => x.classList.toggle('active', x.dataset.pane === id));
   $$('#adminDlg .pane').forEach((p) => p.classList.toggle('hidden', p.id !== id));
-  if (id === 'paneReports') loadReports().catch((err) => alert(err.message));
-  if (id === 'paneSup') loadSup().catch((err) => alert(err.message));
-  if (id === 'paneLogins') loadLogins().catch((err) => alert(err.message));
-  if (id === 'paneLgpd') loadLgpd().catch((err) => alert(err.message));
-  if (id === 'paneAvisos') loadAvisos().catch((err) => alert(err.message));
-  if (id === 'paneWebchat') loadWebchat().catch((err) => alert(err.message));
-  if (id === 'paneCanal') loadCanal().catch((err) => alert(err.message));
-  if (id === 'paneSystem') loadSystem().catch((err) => alert(err.message));
-  if (id === 'paneBot') loadEncaminhamento().catch((err) => alert(err.message));
+  if (id === 'paneReports') loadReports().catch((err) => dsToast(err.message, 'danger'));
+  if (id === 'paneSup') loadSup().catch((err) => dsToast(err.message, 'danger'));
+  if (id === 'paneLogins') loadLogins().catch((err) => dsToast(err.message, 'danger'));
+  if (id === 'paneLgpd') loadLgpd().catch((err) => dsToast(err.message, 'danger'));
+  if (id === 'paneAvisos') loadAvisos().catch((err) => dsToast(err.message, 'danger'));
+  if (id === 'paneWebchat') loadWebchat().catch((err) => dsToast(err.message, 'danger'));
+  if (id === 'paneCanal') loadCanal().catch((err) => dsToast(err.message, 'danger'));
+  if (id === 'paneSystem') loadSystem().catch((err) => dsToast(err.message, 'danger'));
+  if (id === 'paneBot') loadEncaminhamento().catch((err) => dsToast(err.message, 'danger'));
+  admGroupsHead(id); // 136
+}
+// 136: Configurações organizadas por grupos, com título e descrição curta de cada aba (menu lateral no computador,
+// seletor no celular). Só reorganiza a navegação: as abas, os ids e o que cada uma faz continuam iguais.
+const ADM_GROUPS = [
+  ['atend', 'Atendimento e canais', {
+    paneWa: ['📱 WhatsApp', 'Número conectado ao painel: QR Code, conexão por código e desconexão.'],
+    paneCanal: ['✅ Canal oficial', 'API oficial do WhatsApp (Meta): estado das credenciais e do envio.'],
+    paneWebchat: ['🌐 Chat do site', 'Botão de conversa no site da empresa; as conversas caem na mesma fila.'],
+    paneQuick: ['⚡ Respostas rápidas', 'Textos prontos que a equipe chama digitando / na conversa.'],
+    paneBot: ['🤖 Setores e robô', 'Menu de setores, horários, mensagens automáticas e grupos por setor.'],
+    paneAtend: ['⏱️ SLA, filas e motivos', 'Prazos de resposta, filas de atendimento e motivos de encerramento.'],
+    paneAvisos: ['🔔 Avisos automáticos', 'Mensagens automáticas por WhatsApp (vencimentos, lembretes) e o que já foi enviado.'],
+    paneSup: ['🕵️ Fiscalização', 'Nota da IA para cada atendimento e alertas de atendimento ruim no seu WhatsApp.'],
+    paneReports: ['📊 Relatórios', 'Volume, tempos e satisfação do atendimento por atendente e por setor.'],
+  }],
+  ['equipe', 'Equipe e acessos', {
+    paneUsers: ['👤 Usuários', 'Quem entra no painel, perfil, setores e o que cada um pode aprovar.'],
+    paneLogins: ['🔑 Acessos', 'Últimas entradas no painel e tentativas com senha errada.'],
+  }],
+  ['empresa', 'Empresa e inteligência', {
+    paneEmpresas: ['🏢 Empresas e unidades', 'CNPJs do grupo e as unidades de cada um.'],
+    paneSettings: ['🧠 IA e geral', 'Chave e modelo da IA, informações da empresa e preferências gerais do atendimento.'],
+  }],
+  ['dados', 'Dados, segurança e sistema', {
+    paneBackup: ['💾 Backup', 'Cópias automáticas diárias, cópia no Dropbox e chaves de recuperação.'],
+    paneLgpd: ['🧾 LGPD', 'Prazo de guarda dos dados dos clientes, relatório do titular e registro de ações.'],
+    paneWebhooks: ['🔗 Webhooks de saída', 'Avisos automáticos para outros sistemas quando algo acontece no painel.'],
+    paneSystem: ['🩺 Sistema', 'Saúde do servidor: serviços, armazenamento e alertas técnicos.'],
+  }],
+  ['conta', 'Minha conta', {
+    panePass: ['🔒 Minha senha', 'Troque a sua senha de acesso.'],
+  }],
+];
+function admGroupsInit() {
+  const dlg = $('#adminDlg'); const nav = $('#adminTabs');
+  if (!dlg || !nav || dlg.classList.contains('p-adm')) return;
+  const main = document.createElement('div'); main.className = 'p-adm-main';
+  main.innerHTML = '<label class="p-adm-pick">Ir para <select id="admPick" aria-label="Escolher a configuração"></select></label><div class="p-adm-head" id="admHead"><h3 class="ds-h2"></h3><p></p></div>';
+  [...dlg.querySelectorAll(':scope > .pane')].forEach((p) => main.appendChild(p));
+  dlg.appendChild(main);
+  const btns = [...nav.querySelectorAll('button[data-pane]')];
+  const used = new Set();
+  for (const [g, label, panes] of ADM_GROUPS) {
+    const h = document.createElement('span'); h.className = 'p-adm-grp'; h.dataset.g = g; h.textContent = label; nav.appendChild(h);
+    for (const [id, [t]] of Object.entries(panes)) {
+      const b = btns.find((x) => x.dataset.pane === id); if (!b) continue;
+      const tn = [...b.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim()); if (tn) tn.textContent = `${t} `; // mesmo rótulo do título (com ícone)
+      nav.appendChild(b); used.add(b);
+    }
+  }
+  const rest = btns.filter((b) => !used.has(b)); // abas criadas por outros módulos continuam no fim
+  if (rest.length) { const h = document.createElement('span'); h.className = 'p-adm-grp'; h.textContent = 'Outros'; nav.appendChild(h); rest.forEach((b) => nav.appendChild(b)); }
+  $('#admPick').onchange = (e) => { const b = nav.querySelector(`button[data-pane="${e.target.value}"]`); if (b) b.click(); };
+  dlg.classList.add('p-adm');
+}
+function admInfo(id) { for (const [, gl, panes] of ADM_GROUPS) if (panes[id]) return { g: gl, t: panes[id][0], d: panes[id][1] }; return null; }
+function admGroupsHead(id) {
+  admGroupsInit();
+  const nav = $('#adminTabs'); const b = nav?.querySelector(`button[data-pane="${id}"]`);
+  const i = admInfo(id) || { t: b ? b.textContent.trim() : '', d: '' };
+  $('#admHead h3').textContent = i.t; $('#admHead p').textContent = i.d;
+  // seletor do celular: só as abas visíveis para quem está logado
+  const pick = $('#admPick'); const vis = [...nav.querySelectorAll('button[data-pane]')].filter((x) => getComputedStyle(x).display !== 'none' && !x.classList.contains('hidden'));
+  pick.innerHTML = ADM_GROUPS.map(([, gl, panes]) => { const o = vis.filter((x) => panes[x.dataset.pane]); return o.length ? `<optgroup label="${esc(gl)}">${o.map((x) => `<option value="${x.dataset.pane}">${esc(panes[x.dataset.pane][0])}</option>`).join('')}</optgroup>` : ''; }).join('')
+    + vis.filter((x) => !admInfo(x.dataset.pane)).map((x) => `<option value="${x.dataset.pane}">${esc(x.textContent.trim())}</option>`).join('');
+  pick.value = id;
 }
 
 // ---------------- canal oficial ----------------

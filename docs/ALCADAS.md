@@ -125,3 +125,11 @@ Vale para **todos os tipos** (OS, compras, orçamento, preços, inventário), **
 ## 8. Decisão do dono (dez/2026)
 
 O dono delegou a regra de autoaprovação. Implementado: segregação de funções da seção 4-A (não administrador nunca aprova o próprio, com ou sem regra; administrador pode, marcado e conferido pela Diretoria; `allow_self` continua liberando por regra).
+
+## Aparência e avisos (frente 136)
+- Tela no padrão visual da SAL (docs/UX-PADRAO.md e public/css/pessoas.css): indicadores em cartões, filtros em
+  linha, tabelas com cabeçalho e linhas alternadas (rolam dentro da própria caixa no celular), etiquetas de situação
+  com as cores do padrão (legíveis no modo escuro) e alvos de toque de pelo menos 40 px no celular.
+- Confirmações, motivos e justificativas usam a janela padrão do sistema (dsConfirm/dsPrompt) e os avisos aparecem
+  no canto da tela (dsToast); mensagens longas que precisam ser lidas abrem numa janela com "Entendi".
+  Cancelar a janela não faz nada. As regras e o que cada botão faz continuam os mesmos.

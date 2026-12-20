@@ -4,6 +4,9 @@
 // alertas diários por e-mail/WhatsApp). Usa os utilitários globais de app.js: $, $$, api, esc, toast.
 // Documentação: docs/JURIDICO.md
 (() => {
+  // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
+  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '⚖️ Jurídico', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
+  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '⚖️ Jurídico', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
   const g = { meta: null, ct: null };
   const brl = (c) => (c == null ? '—' : (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
   const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '—');
@@ -14,7 +17,7 @@
   const AL = { vencido: 'fr-al-late', vencendo: 'fr-al-soon', aviso: 'fr-al-late', reajuste: 'fr-al-info', rascunho: 'fr-al-soon', aprovada: 'fr-al-info', enviada: '', cancelada: '', provisionar: 'fr-al-late', divulgar: 'fr-al-soon', nada: '', ativo_contingente: 'fr-al-info', classificar: 'fr-al-soon' };
   const tag = (k, label) => `<span class="fr-al ${AL[k] || ''}">${esc(label)}</span>`;
   const el = (id) => document.getElementById(id);
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsToast(err.message, 'danger');
   async function meta() { g.meta = await api('/api/juridico/gestao/meta'); const n = g.meta.summary.contratos_alerta; const c = el('jurCtCount'); if (c) { c.textContent = n; c.classList.toggle('hidden', !n); } return g.meta; }
 
   // ======================================================== 📑 contratos com terceiros
@@ -22,14 +25,14 @@
     try { await meta(); } catch (err) { el('jurContratos').innerHTML = `<p>${esc(err.message)}</p>`; return; }
     const m = g.meta; g.ct = null;
     el('jurContratos').innerHTML = `
-      <div class="rep-filters">
+      <div class="rep-filters ds-toolbar">
         <label>Procurar <input type="search" id="jgCtQ" placeholder="CT-00001, parte, objeto, CNPJ" /></label>
         <label>Situação <select id="jgCtSt">${opt(m.contract_status, 'vigente')}<option value="todos">Todos</option></select></label>
         <label>Tipo <select id="jgCtKind">${opt(m.contract_kinds, '', 'Todos')}</select></label>
         <label class="check"><input type="checkbox" id="jgCtAl" /> só com alerta</label>
         ${m.can_manage ? '<button type="button" class="btn primary" data-jg="ct-novo">➕ Novo contrato</button>' : ''}
       </div>
-      <div class="table-wrap"><table class="table com-table" id="jgCtTable"></table></div>
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table" id="jgCtTable"></table></div>
       <p class="muted small-note">Alertas: fim em ${m.contract_alert_days} dias, último dia do aviso prévio e reajuste em ${m.notice_alert_days} dias, contrato vencido ainda vigente. Os dados vêm do contrato assinado: confira lá.</p>`;
     let tmr; el('jgCtQ').oninput = () => { clearTimeout(tmr); tmr = setTimeout(loadContracts, 300); };
     ['jgCtSt', 'jgCtKind', 'jgCtAl'].forEach((id) => { el(id).onchange = loadContracts; });
@@ -52,19 +55,19 @@
     const m = g.meta; const users = window.__jurUsers || [];
     el('jurContratos').innerHTML = `<form class="pt-new" id="jgCtForm">
       <h3>${k.id ? `✏️ ${esc(k.code)}` : '➕ Novo contrato com terceiro'}</h3>
-      <div class="rep-filters">
+      <div class="rep-filters ds-toolbar">
         <label>Tipo <select name="kind" required>${opt(m.contract_kinds, k.kind, 'Escolha')}</select></label>
         <label style="flex:1">Outra parte <input name="counterparty" maxlength="160" required value="${esc(k.counterparty || '')}" placeholder="fornecedor, locador, prestador" /></label>
         <label>CPF/CNPJ <input name="doc" maxlength="18" style="width:160px" value="${esc(k.doc_fmt || '')}" /></label>
       </div>
       <label>Objeto <input name="object" maxlength="300" required value="${esc(k.object || '')}" placeholder="ex.: locação do pátio da Av. ...; manutenção dos ar-condicionados" /></label>
-      <div class="rep-filters">
+      <div class="rep-filters ds-toolbar">
         <label>Início <input type="date" name="start_date" value="${k.start_date || ''}" /></label>
         <label>Fim <input type="date" name="end_date" value="${k.end_date || ''}" /> <small class="muted">vazio = indeterminado</small></label>
         <label class="check"><input type="checkbox" name="auto_renew" value="1" ${k.auto_renew ? 'checked' : ''} /> renovação automática</label>
         <label>Aviso prévio (dias) <input type="number" name="notice_days" min="0" max="730" style="width:80px" value="${k.notice_days ?? ''}" /></label>
       </div>
-      <div class="rep-filters">
+      <div class="rep-filters ds-toolbar">
         <label>Valor (R$) <input name="value" inputmode="decimal" style="width:130px" value="${money2(k.value_cents)}" /></label>
         <label>Período <select name="value_period">${opt(m.value_periods, k.value_period, '—')}</select></label>
         <label>Índice de reajuste <input name="readjust_index" maxlength="60" style="width:120px" value="${esc(k.readjust_index || '')}" placeholder="como no contrato" /></label>
@@ -101,7 +104,7 @@
       ${full ? `<p class="pt-new-actions"><button type="button" class="btn" data-jg="ct-editar">✏️ Editar</button>
         ${k.status === 'vigente' ? '<button type="button" class="btn" data-jg-ctst="encerrado">⏹️ Encerrar</button> <button type="button" class="btn" data-jg-ctst="rescindido">✂️ Rescindir</button>' : '<button type="button" class="btn" data-jg-ctst="vigente">▶️ Reativar</button>'}</p>` : ''}
       ${full && k.status === 'vigente' ? `<h4 class="dash-h">🔁 Renovação, aditivo ou reajuste</h4>
-      <form class="rep-filters" id="jgAmend">
+      <form class="rep-filters ds-toolbar" id="jgAmend">
         <label>O quê <select name="kind"><option value="renovacao">Renovação</option><option value="aditivo">Aditivo</option><option value="reajuste">Reajuste</option></select></label>
         <label>Data <input type="date" name="date" /></label>
         <label>Novo fim <input type="date" name="new_end_date" /></label>
@@ -110,10 +113,10 @@
         <label style="flex:1">Observação <input name="note" maxlength="1000" placeholder="ex.: 2º termo aditivo; reajuste pelo índice do contrato" /></label>
         <button class="btn">Registrar</button></form>` : ''}
       <h4 class="dash-h">📎 Documentos</h4>
-      ${k.files.length ? `<table class="table com-table">${k.files.map((f) => `<tr><td>${esc(f.title || f.file_name)}${f.archived_at ? ' <small class="muted">(arquivado)</small>' : ''}</td><td><a href="/api/juridico/contratos-terceiros-documentos/${f.id}/arquivo?view=1" target="_blank" rel="noopener">abrir</a></td><td>${full && !f.archived_at ? `<button type="button" class="btn small" data-jg-ctarq="${f.id}">Arquivar</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum documento.</p>'}
-      ${full ? `<form class="rep-filters" id="jgCtFile"><label>Título <input name="title" maxlength="160" placeholder="contrato assinado, aditivo…" /></label><input type="file" name="file" accept="application/pdf,image/*" required /><button class="btn">📎 Incluir</button></form>` : ''}
+      ${k.files.length ? `<table class="table com-table ds-table">${k.files.map((f) => `<tr><td>${esc(f.title || f.file_name)}${f.archived_at ? ' <small class="muted">(arquivado)</small>' : ''}</td><td><a href="/api/juridico/contratos-terceiros-documentos/${f.id}/arquivo?view=1" target="_blank" rel="noopener">abrir</a></td><td>${full && !f.archived_at ? `<button type="button" class="btn small" data-jg-ctarq="${f.id}">Arquivar</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum documento.</p>'}
+      ${full ? `<form class="rep-filters ds-toolbar" id="jgCtFile"><label>Título <input name="title" maxlength="160" placeholder="contrato assinado, aditivo…" /></label><input type="file" name="file" accept="application/pdf,image/*" required /><button class="btn">📎 Incluir</button></form>` : ''}
       <h4 class="dash-h">🕑 Histórico</h4>
-      <table class="table com-table">${k.events.map((e) => `<tr><td>${brDate(e.date)}</td><td>${esc(e.kind_label)}</td><td>${esc(e.note)}</td><td><small class="muted">${esc(e.user_name || '')} ${brDT(e.created_at)}</small></td></tr>`).join('')}</table>`;
+      <table class="table com-table ds-table">${k.events.map((e) => `<tr><td>${brDate(e.date)}</td><td>${esc(e.kind_label)}</td><td>${esc(e.note)}</td><td><small class="muted">${esc(e.user_name || '')} ${brDT(e.created_at)}</small></td></tr>`).join('')}</table>`;
     const am = el('jgAmend');
     if (am) am.onsubmit = (ev) => { ev.preventDefault(); act(() => api(`/api/juridico/contratos-terceiros/${k.id}/alteracao`, { method: 'POST', body: Object.fromEntries(new FormData(am)) }), 'Registrado', renderContract); };
     const ff = el('jgCtFile');
@@ -128,11 +131,11 @@
     el('jurNotif').innerHTML = `
       <p class="muted small-note">Notificação extrajudicial de cobrança a partir das contas de clientes <b>vencidas e em aberto</b> no 💰 Financeiro. O texto vem de um modelo da aba 📝 Modelos (campos {{notificado.nome}}, {{debito.total}}, {{debito.lista}}, {{debito.prazo_pagamento}}…). Nada é enviado sem <b>aprovação de uma pessoa</b>; antes de aprovar e de enviar, o sistema confere se as contas continuam em aberto.</p>
       ${m.can_fin && m.can_manage ? `<h4 class="dash-h">Clientes com contas vencidas</h4>
-      <div class="rep-filters"><label>Vencidas há pelo menos <input type="number" id="jgNDias" min="1" max="3650" value="${m.min_overdue_days}" style="width:70px" /> dias</label></div>
-      <div class="table-wrap"><table class="table com-table" id="jgCand"></table></div><div id="jgNForm"></div>` : `<p class="muted">${m.can_manage ? 'Para gerar notificações é preciso também ver o Financeiro.' : ''}</p>`}
+      <div class="rep-filters ds-toolbar"><label>Vencidas há pelo menos <input type="number" id="jgNDias" min="1" max="3650" value="${m.min_overdue_days}" style="width:70px" /> dias</label></div>
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table" id="jgCand"></table></div><div id="jgNForm"></div>` : `<p class="muted">${m.can_manage ? 'Para gerar notificações é preciso também ver o Financeiro.' : ''}</p>`}
       <h4 class="dash-h">Notificações</h4>
-      <div class="rep-filters"><label>Situação <select id="jgNSt">${opt(m.notice_status, '', 'Todas')}</select></label></div>
-      <div class="table-wrap"><table class="table com-table" id="jgNList"></table></div>`;
+      <div class="rep-filters ds-toolbar"><label>Situação <select id="jgNSt">${opt(m.notice_status, '', 'Todas')}</select></label></div>
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table" id="jgNList"></table></div>`;
     if (el('jgNDias')) { el('jgNDias').onchange = loadCandidates; loadCandidates(); }
     el('jgNSt').onchange = loadNotices; loadNotices();
   }
@@ -148,7 +151,7 @@
     const tpls = g.meta.templates;
     el('jgNForm').innerHTML = `<form class="pt-new" id="jgNF"><h4>Notificação para ${esc(name)}</h4>
       ${tpls.length ? '' : '<p class="error">Cadastre antes um modelo na aba 📝 Modelos.</p>'}
-      <div class="rep-filters"><label>Modelo <select name="template_id" required><option value="">Escolha</option>${tpls.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></label>
+      <div class="rep-filters ds-toolbar"><label>Modelo <select name="template_id" required><option value="">Escolha</option>${tpls.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></label>
       <label>Prazo para pagar <input type="date" name="pay_by" required /></label>
       <button class="btn primary">Gerar rascunho</button> <button type="button" class="btn" data-jg="n-fechar">Fechar</button></div>
       <p class="muted small-note">Entram todas as contas vencidas e em aberto deste CPF/CNPJ. O rascunho abre para revisão; depois alguém com "Jurídico: gerenciar" aprova.</p></form>`;
@@ -181,7 +184,7 @@
   function sendDialog(id, email) {
     const ch = g.meta.send_channels;
     el('jgNForm').innerHTML = `<form class="pt-new" id="jgSend"><h4>Envio da notificação</h4>
-      <div class="rep-filters"><label>Como <select name="channel" id="jgSendCh">${opt(ch, 'email')}</select></label>
+      <div class="rep-filters ds-toolbar"><label>Como <select name="channel" id="jgSendCh">${opt(ch, 'email')}</select></label>
       <label data-ch="email">E-mail do cliente <input name="email" type="email" value="${esc(email)}" /></label>
       <label data-ch="manual" class="hidden">Data do envio <input type="date" name="date" /></label>
       <label data-ch="manual" class="hidden">Para / endereço <input name="to" maxlength="160" /></label>
@@ -190,10 +193,10 @@
     const f = el('jgSend');
     const sync = () => { const e = f.channel.value === 'email'; $$('[data-ch=email]', f).forEach((x) => x.classList.toggle('hidden', !e)); $$('[data-ch=manual]', f).forEach((x) => x.classList.toggle('hidden', e)); };
     f.channel.onchange = sync; sync();
-    f.onsubmit = (ev) => {
+    f.onsubmit = async (ev) => {
       ev.preventDefault();
       const body = Object.fromEntries(new FormData(f));
-      if (body.channel === 'email' && !confirm(`Enviar agora a notificação para ${body.email}?`)) return;
+      if (body.channel === 'email' && !await sure(`Enviar agora a notificação para ${body.email}?`)) return;
       act(() => api(`/api/juridico/notificacoes/${id}/enviar`, { method: 'POST', body }), body.channel === 'email' ? 'Notificação enviada por e-mail' : 'Envio registrado', () => { el('jgNForm').innerHTML = ''; loadNotices(); });
     };
     f.scrollIntoView({ block: 'nearest' });
@@ -206,18 +209,18 @@
     const ST = { enviando: '⏳ enviando', enviado: '✅ enviado', falhou: '❌ falhou' };
     el('jgNForm').innerHTML = `<form class="pt-new" id="jgWa"><h4>📲 ${esc(w.code)} por WhatsApp — ${esc(w.name || '')} (${esc(w.doc_fmt)})</h4>
       <p class="muted small-note">Vai o PDF gerado no servidor (<a href="/api/juridico/notificacoes/${id}/pdf?view=1" target="_blank" rel="noopener">conferir</a>), com o código NOT e o SHA-256 do texto. Confira o número com o cliente: o envio é seu, não do sistema. ${w.aviso ? `<b class="error">${esc(w.aviso)}</b>` : w.connected ? '' : '<b class="error">WhatsApp do ZapDesk desconectado.</b>'}</p>
-      ${w.can_send ? `<div class="rep-filters"><label>WhatsApp do notificado <input name="phone" value="${esc(w.phone_suggested || '')}" placeholder="DDD + número" required /></label>
+      ${w.can_send ? `<div class="rep-filters ds-toolbar"><label>WhatsApp do notificado <input name="phone" value="${esc(w.phone_suggested || '')}" placeholder="DDD + número" required /></label>
         <label><input type="checkbox" name="confirmo" value="1" required /> Conferi o número e autorizo o envio</label>
         <button class="btn primary">Enviar agora</button></div>` : ''}
-      <table class="table"><tr><th>Quando</th><th>Número</th><th>Situação</th><th>Id da mensagem</th><th>PDF (SHA-256)</th><th></th></tr>
+      <table class="table ds-table"><tr><th>Quando</th><th>Número</th><th>Situação</th><th>Id da mensagem</th><th>PDF (SHA-256)</th><th></th></tr>
         ${w.sends.map((s) => `<tr><td>${brDT(s.sent_at || s.created_at)}</td><td>+${esc(s.phone)}</td><td>${ST[s.status] || esc(s.status)}${s.error ? `<br><small class="error">${esc(s.error)}</small>` : ''}<br><small>${esc(s.sent_by_name || '')}</small></td>
           <td><small>${esc(s.message_id || '—')}</small></td><td><small>${esc(String(s.pdf_sha256).slice(0, 16))}…</small></td>
           <td>${s.has_pdf ? `<a class="btn small" href="/api/juridico/notificacoes-envios/${s.id}/pdf?view=1" target="_blank" rel="noopener">PDF enviado</a>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nenhum envio por WhatsApp.</td></tr>'}</table>
       <button type="button" class="btn" data-jg="n-fechar">Fechar</button></form>`;
     const f = el('jgWa');
-    f.onsubmit = (ev) => {
+    f.onsubmit = async (ev) => {
       ev.preventDefault();
-      if (!f.phone || !confirm(`Enviar agora a notificação ${w.code} por WhatsApp para ${f.phone.value}?`)) return;
+      if (!f.phone || !await sure(`Enviar agora a notificação ${w.code} por WhatsApp para ${f.phone.value}?`)) return;
       act(() => api(`/api/juridico/notificacoes/${id}/whatsapp`, { method: 'POST', body: { phone: f.phone.value, confirmo: f.confirmo.checked ? '1' : '' } }), 'Notificação enviada por WhatsApp', () => { loadNotices(); waDialog(id); });
     };
     f.scrollIntoView({ block: 'nearest' });
@@ -227,16 +230,16 @@
   async function renderPortfolio() {
     try { await meta(); } catch (err) { el('jurCarteira').innerHTML = `<p>${esc(err.message)}</p>`; return; }
     const m = g.meta;
-    el('jurCarteira').innerHTML = `<div class="pt-cards" id="jgPCards"></div>
-      <div class="rep-filters"><label>De <input type="date" id="jgRDe" /></label><label>Até <input type="date" id="jgRAte" /></label>
+    el('jurCarteira').innerHTML = `<div class="pt-cards ds-kpis" id="jgPCards"></div>
+      <div class="rep-filters ds-toolbar"><label>De <input type="date" id="jgRDe" /></label><label>Até <input type="date" id="jgRAte" /></label>
         <button type="button" class="btn" data-jg="relatorio">🖨️ Relatório para a diretoria</button></div>
       <div id="jgRules" class="muted small-note"></div>
-      <div class="table-wrap"><table class="table com-table" id="jgPTable"></table></div>
-      ${m.can_manage ? '<h4 class="dash-h">🔔 Alertas diários por e-mail / WhatsApp</h4><p class="muted small-note">Resumo diário (entre 7h e 19h) com os prazos de que a pessoa é responsável, as audiências dos processos em que é a advogada e os contratos dela. No máximo um por dia e por canal; só sai quando há algo. Só aparecem pessoas com permissão do Jurídico. WhatsApp vai para o telefone do usuário (Ajustes › Usuários) e precisa do WhatsApp conectado; e-mail usa o servidor configurado.</p><div class="table-wrap"><table class="table com-table" id="jgAlerts"></table></div><details><summary>Últimos envios</summary><table class="table com-table" id="jgAlertLog"></table></details>' : ''}`;
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table" id="jgPTable"></table></div>
+      ${m.can_manage ? '<h4 class="dash-h">🔔 Alertas diários por e-mail / WhatsApp</h4><p class="muted small-note">Resumo diário (entre 7h e 19h) com os prazos de que a pessoa é responsável, as audiências dos processos em que é a advogada e os contratos dela. No máximo um por dia e por canal; só sai quando há algo. Só aparecem pessoas com permissão do Jurídico. WhatsApp vai para o telefone do usuário (Ajustes › Usuários) e precisa do WhatsApp conectado; e-mail usa o servidor configurado.</p><div class="table-wrap ds-table-wrap"><table class="table com-table ds-table" id="jgAlerts"></table></div><details><summary>Últimos envios</summary><table class="table com-table ds-table" id="jgAlertLog"></table></details>' : ''}`;
     try {
       const p = await api('/api/juridico/carteira');
       const t = p.totals;
-      const card = (n, label, alertOn) => `<div class="pt-card ${alertOn ? 'pt-card-late' : ''}"><b>${n}</b><span>${label}</span></div>`;
+      const card = (n, label, alertOn) => `<div class="pt-card ds-kpi ${alertOn ? 'pt-card-late' : ''}"><b>${n}</b><span>${label}</span></div>`;
       el('jgPCards').innerHTML = card(brl(t.provisao_sugerida_cents), `Provisão sugerida (${t.provisao_qtd} provável)`) + card(brl(t.passivo_contingente_cents), `Passivo contingente a divulgar (${t.passivo_contingente_qtd} possível)`)
         + card(brl(t.remoto_cents), `Remoto (${t.remoto_qtd})`) + card(brl(t.ativo_contingente_cents), `Empresa autora — não reconhecer (${t.ativo_contingente_qtd})`) + card(t.sem_classificacao_qtd, 'Sem classificação de risco', t.sem_classificacao_qtd > 0);
       el('jgRules').innerHTML = `${Object.values(p.rules).map((r) => esc(r)).join(' · ')}. Fonte: ${esc(p.source)}. A classificação é sempre da pessoa responsável (edite o processo); a contabilização é do contador, em 📒 Contabilidade.`;
@@ -277,19 +280,19 @@
       if (a === 'relatorio') { const q = new URLSearchParams({ de: el('jgRDe').value, ate: el('jgRAte').value }); window.open(`/api/juridico/relatorio-diretoria?${q}`, '_blank', 'noopener'); return; }
     }
     const st = t.closest('[data-jg-ctst]');
-    if (st) { const reason = prompt('Motivo:'); if (!reason) return; return act(() => api(`/api/juridico/contratos-terceiros/${g.ct.id}/situacao`, { method: 'POST', body: { status: st.dataset.jgCtst, reason } }), 'Situação alterada', renderContract); }
+    if (st) { const reason = await ask('Motivo:'); if (!reason) return; return act(() => api(`/api/juridico/contratos-terceiros/${g.ct.id}/situacao`, { method: 'POST', body: { status: st.dataset.jgCtst, reason } }), 'Situação alterada', renderContract); }
     const arq = t.closest('[data-jg-ctarq]');
     if (arq) return act(() => api(`/api/juridico/contratos-terceiros-documentos/${arq.dataset.jgCtarq}/arquivar`, { method: 'POST', body: {} }), 'Documento arquivado', () => openContract(g.ct.id));
     const ng = t.closest('[data-jg-ngerar]'); if (ng) return noticeForm(ng.dataset.jgNgerar, ng.dataset.nome);
     const ap = t.closest('[data-jg-naprovar]');
     if (ap) {
-      if (!confirm('Você leu o texto da notificação (botão Abrir) e aprova o envio? A decisão é sua; o sistema só registra.')) return;
+      if (!await sure('Você leu o texto da notificação (botão Abrir) e aprova o envio? A decisão é sua; o sistema só registra.')) return;
       return act(() => api(`/api/juridico/notificacoes/${ap.dataset.jgNaprovar}/aprovar`, { method: 'POST', body: { confirmo: '1' } }), 'Notificação aprovada', loadNotices);
     }
     const se = t.closest('[data-jg-nenviar]'); if (se) return sendDialog(se.dataset.jgNenviar, se.dataset.email);
     const nw = t.closest('[data-jg-nwa]'); if (nw) return waDialog(nw.dataset.jgNwa); // 112
     const nc = t.closest('[data-jg-ncanc]');
-    if (nc) { const reason = prompt('Motivo do cancelamento:'); if (!reason) return; return act(() => api(`/api/juridico/notificacoes/${nc.dataset.jgNcanc}/cancelar`, { method: 'POST', body: { reason } }), 'Notificação cancelada', loadNotices); }
+    if (nc) { const reason = await ask('Motivo do cancelamento:'); if (!reason) return; return act(() => api(`/api/juridico/notificacoes/${nc.dataset.jgNcanc}/cancelar`, { method: 'POST', body: { reason } }), 'Notificação cancelada', loadNotices); }
     const ss = t.closest('[data-jg-subsave]');
     if (ss) {
       const tr = ss.closest('tr');

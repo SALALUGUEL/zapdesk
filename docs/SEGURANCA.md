@@ -122,3 +122,11 @@ As duas permissões são **só de pessoas** (HUMAN_ONLY): o Lion nunca recebe. P
 - `users.perm_profile`: nome do último perfil aplicado.
 - Tabelas novas: `login_unlocks`, `known_devices`, `perm_profiles`, `lgpd_requests` e `lgpd_request_events`.
 - Migração **105_seguranca_r2**: tabela `lgpd_request_communications` (comunicações do art. 18, § 6º).
+
+## Aparência e avisos (frente 136)
+- Tela no padrão visual da SAL (docs/UX-PADRAO.md e public/css/pessoas.css): indicadores em cartões, filtros em
+  linha, tabelas com cabeçalho e linhas alternadas (rolam dentro da própria caixa no celular), etiquetas de situação
+  com as cores do padrão (legíveis no modo escuro) e alvos de toque de pelo menos 40 px no celular.
+- Confirmações, motivos e justificativas usam a janela padrão do sistema (dsConfirm/dsPrompt) e os avisos aparecem
+  no canto da tela (dsToast); mensagens longas que precisam ser lidas abrem numa janela com "Entendi".
+  Cancelar a janela não faz nada. As regras e o que cada botão faz continuam os mesmos.

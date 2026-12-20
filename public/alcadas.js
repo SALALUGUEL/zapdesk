@@ -5,9 +5,12 @@
 // Configurar exige "Governança: alçadas". Usa os utilitários globais de app.js: $, $$, api, esc, toast, state.
 // Documentação: docs/ALCADAS.md
 (() => {
+  // 136: diálogos do padrão (public/ds.js) no lugar de prompt()/confirm()/alert() nativos
+  const ask = (texto, padrao = '') => { const p = dsPrompt({ titulo: '✍️ Alçadas', texto: String(texto), rotulo: 'Resposta', obrigatorio: false }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const v = d?.querySelector('[data-v]'); if (v && padrao != null && padrao !== '') v.value = padrao; return p; };
+  const sure = (texto, perigo = false) => { const p = dsConfirm({ titulo: '✍️ Alçadas', texto: String(texto), perigo }); [...document.querySelectorAll('body > dialog.dlg')].pop()?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); return p; };
   const ax = { meta: null, levels: [], rules: [], editRule: null, editLevel: null, histTipo: '' };
   const el = (id) => $(`#${id}`);
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsToast(err.message, 'danger');
   const brl = (c) => (c == null ? 'sem teto' : (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
   const dec = (c) => (c == null ? '' : (Number(c) / 100).toFixed(2).replace('.', ','));
   const dt = (ts) => (ts ? new Date(Number(ts) * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
@@ -15,7 +18,7 @@
   const card = (inner) => `<div class="int-card" style="border:1px solid var(--line,#ddd);border-radius:10px;padding:12px;margin:10px 0">${inner}</div>`;
   const grid = 'class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px"';
   const manage = () => !!ax.meta?.can_manage;
-  const tag = (ok, label) => `<span class="fr-al" style="background:${ok ? '#e8f5e9' : '#fdecea'};color:${ok ? '#2e7d32' : '#b42318'};font-weight:600">${esc(label)}</span>`;
+  const tag = (ok, label) => `<span class="ds-badge ${ok ? 'ok' : 'danger'}">${esc(label)}</span>`; // 136
   const optTipos = (cur, empty) => (empty ? `<option value="">${esc(empty)}</option>` : '') + Object.entries(ax.meta.tipos).map(([k, t]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(t.label)}</option>`).join('');
   const optLevels = (cur, empty) => (empty ? `<option value="">${esc(empty)}</option>` : '') + ax.levels.filter((l) => l.active || l.id === cur).map((l) => `<option value="${l.id}"${l.id === cur ? ' selected' : ''}>${esc(l.name)}</option>`).join('');
 
@@ -29,7 +32,7 @@
     $$('#alcTabs [data-manage]').forEach((b) => b.classList.toggle('hidden', !manage()));
   }
   async function open(tab) {
-    try { await loadMeta(); } catch (err) { return alert(err.message); }
+    try { await loadMeta(); } catch (err) { return dsToast(err.message, 'danger'); }
     if (!$('#alcDlg').open) $('#alcDlg').showModal();
     go(tab || 'alcFila');
   }
@@ -45,7 +48,7 @@
       <td>${brl(q.valor_cents)}</td><td>etapa ${q.etapa} de ${q.etapas}: <b>${esc(q.nivel)}</b><br><small class="muted">faixa ${esc(q.faixa)}</small></td>
       <td><small>${q.aprovacoes.map((a) => `✅ ${esc(a.level_name)}: ${esc(a.user_name)} (${dt(a.at)})`).join('<br>') || '—'}</small></td></tr>`).join('');
     box.innerHTML = `<p class="muted small-note">Itens que aguardam a SUA aprovação pelas regras de alçada desta empresa. A aprovação continua sendo feita no próprio módulo (o botão Aprovar de sempre); aqui você vê o que falta. Itens que você mesmo pediu não aparecem (exceto para administrador, ou quando a regra permite autoaprovação).</p>
-      ${r.list.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Tipo</th><th>Item</th><th>Valor</th><th>Sua etapa</th><th>Já aprovaram</th></tr>${rows}</table></div>` : '<p>Nada aguardando a sua aprovação. 🎉</p>'}`;
+      ${r.list.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Tipo</th><th>Item</th><th>Valor</th><th>Sua etapa</th><th>Já aprovaram</th></tr>${rows}</table></div>` : '<p>Nada aguardando a sua aprovação. 🎉</p>'}`;
   }
 
   // ======================================================== HISTÓRICO
@@ -59,7 +62,7 @@
       <td>${d.decision === 'aprovado' ? tag(true, 'Aprovado') : tag(false, 'Reprovado')}${d.autoaprovada ? '<br><small title="Quem pediu também aprovou (segregação de funções: conferir na Diretoria)">✍️ autoaprovada</small>' : ''}</td><td>${d.step ? `etapa ${d.step}: ` : ''}${esc(d.level_name || '—')}</td>
       <td>${esc(d.user_name || '—')}</td><td>${brl(d.valor_cents)}</td><td><small>${esc(d.comment || '')}</small></td><td><small class="muted">${d.closed_reason ? esc(reasons[d.closed_reason] || d.closed_reason) : 'em andamento'}</small></td></tr>`).join('');
     box.innerHTML = `<div class="row wrap" style="gap:6px;margin:6px 0"><select id="alcHistTipo">${optTipos(ax.histTipo, 'Todos os tipos que posso ver')}</select></div>
-      ${r.list.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Quando</th><th>Item</th><th>Decisão</th><th>Nível</th><th>Quem</th><th>Valor</th><th>Comentário</th><th>Rodada</th></tr>${rows}</table></div>` : '<p class="muted">Nenhuma decisão registrada pelas alçadas ainda.</p>'}`;
+      ${r.list.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Quando</th><th>Item</th><th>Decisão</th><th>Nível</th><th>Quem</th><th>Valor</th><th>Comentário</th><th>Rodada</th></tr>${rows}</table></div>` : '<p class="muted">Nenhuma decisão registrada pelas alçadas ainda.</p>'}`;
     el('alcHistTipo').onchange = (e) => { ax.histTipo = e.target.value; renderHist(); };
   }
 
@@ -89,7 +92,7 @@
     const tipos = Object.entries(ax.meta.tipos).map(([, t]) => `<li><b>${esc(t.label)}</b>: valor = ${esc(t.valor)}; aprova-se em ${esc(t.onde)}</li>`).join('');
     box.innerHTML = `<p class="muted small-note">Sem regra cadastrada para um tipo e valor, uma pessoa com a permissão do módulo aprova (como antes). Com regra, o módulo só conclui a aprovação quando todas as etapas forem cumpridas. O Lion nunca aprova.</p>
       <p class="muted small-note"><b>Segregação de funções:</b> quem pediu não aprova a própria solicitação — vale para todos os tipos, mesmo sem regra cadastrada. Sem regra, outra pessoa com a permissão do módulo aprova; se ninguém mais tiver a permissão, a aprovação vai para um administrador (aparece aqui na fila dele). <b>Administrador</b> pode aprovar a própria, mas fica marcada <b>autoaprovada</b> e aparece em 🏛️ Diretoria › Autoaprovações para conferência.</p>
-      ${ax.rules.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Tipo</th><th>Faixa</th><th>Etapas</th><th>Quem pediu (não admin) aprova?</th><th>Situação</th><th></th></tr>${rows}</table></div>` : '<p class="muted">Nenhuma regra cadastrada: nada muda nas aprovações.</p>'}
+      ${ax.rules.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Tipo</th><th>Faixa</th><th>Etapas</th><th>Quem pediu (não admin) aprova?</th><th>Situação</th><th></th></tr>${rows}</table></div>` : '<p class="muted">Nenhuma regra cadastrada: nada muda nas aprovações.</p>'}
       ${editor}
       <details><summary class="muted">Tipos de operação com aprovação no sistema</summary><ul>${tipos}</ul><p class="muted small-note">Pagamentos/despesas e aditivos contratuais ainda não têm passo de aprovação no sistema; entram quando tiverem.</p></details>`;
   }
@@ -106,7 +109,7 @@
     const perms = Object.entries(ax.meta.permissions || {}).map(([k, v]) => `<option value="${k}"${cur?.perm === k ? ' selected' : ''}>${esc(k)} — ${esc(v.slice(0, 70))}</option>`).join('');
     const users = (ax.meta.users || []).map((u) => `<label style="display:inline-flex;gap:4px;margin-right:10px"><input type="checkbox" name="u" value="${u.id}"${cur?.user_ids.includes(u.id) ? ' checked' : ''} /> ${esc(u.name)}${u.role === 'admin' ? ' <small class="muted">(admin)</small>' : ''}</label>`).join('');
     box.innerHTML = `<p class="muted small-note">Um nível reúne quem pode cumprir uma etapa: as pessoas escolhidas e/ou quem tiver a permissão indicada.</p>
-      ${ax.levels.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Nível</th><th>Pessoas</th><th>Ou quem tem a permissão</th><th>Situação</th><th></th></tr>${rows}</table></div>` : '<p class="muted">Nenhum nível cadastrado.</p>'}
+      ${ax.levels.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Nível</th><th>Pessoas</th><th>Ou quem tem a permissão</th><th>Situação</th><th></th></tr>${rows}</table></div>` : '<p class="muted">Nenhum nível cadastrado.</p>'}
       ${manage() ? card(`<b>${cur ? 'Editar nível' : 'Novo nível'}</b>
       <form id="alcLevelF" data-id="${cur?.id || ''}">
         <div ${grid}><label>Nome<input name="name" required maxlength="80" value="${esc(cur?.name || '')}" placeholder="Ex.: Controladoria" /></label>
@@ -125,7 +128,7 @@
       const tr = t.closest('[data-alc-rule-toggle]');
       if (tr) {
         const r = ax.rules.find((x) => x.id === Number(tr.dataset.alcRuleToggle));
-        if (r.active && !confirm(`Desativar a regra de "${r.tipo_label}" (${r.faixa})? Nessa faixa as aprovações voltam a ser como antes.`)) return null;
+        if (r.active && !await sure(`Desativar a regra de "${r.tipo_label}" (${r.faixa})? Nessa faixa as aprovações voltam a ser como antes.`)) return null;
         await api(`/api/alcadas/regras/${r.id}`, { method: 'PUT', body: { active: !r.active } });
         toast(r.active ? 'Regra desativada' : 'Regra reativada'); refreshBadge(); return renderRules();
       }

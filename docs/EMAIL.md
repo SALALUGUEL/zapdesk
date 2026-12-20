@@ -140,3 +140,11 @@ Regras:
 | GET | `/compartilhadas` | administrador: caixas compartilhadas com a lista de quem acessa + pessoas da empresa |
 | POST | `/contas` com `shared: true, members: [ids]` | administrador: cadastrar caixa compartilhada |
 | PUT | `/contas/:id/membros` (`members: [ids]`) | administrador: trocar quem acessa a caixa compartilhada |
+
+## Aparência e avisos (frente 136)
+- Tela no padrão visual da SAL (docs/UX-PADRAO.md e public/css/pessoas.css): indicadores em cartões, filtros em
+  linha, tabelas com cabeçalho e linhas alternadas (rolam dentro da própria caixa no celular), etiquetas de situação
+  com as cores do padrão (legíveis no modo escuro) e alvos de toque de pelo menos 40 px no celular.
+- Confirmações, motivos e justificativas usam a janela padrão do sistema (dsConfirm/dsPrompt) e os avisos aparecem
+  no canto da tela (dsToast); mensagens longas que precisam ser lidas abrem numa janela com "Entendi".
+  Cancelar a janela não faz nada. As regras e o que cada botão faz continuam os mesmos.
