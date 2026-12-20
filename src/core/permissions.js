@@ -101,6 +101,7 @@ export const PERMISSIONS = {
   'migracao.importar': 'Migração de dados (118): CARREGAR planilhas, mapear colunas, simular, IMPORTAR e DESFAZER lotes, e informar a continuação da numeração (esta última só com administrador)',
   'financeiro.reajustar': 'Financeiro: APROVAR (aplicar) ou recusar o reajuste por índice de recorrentes/contratos e ligar/desligar essa opção (125)',
   'governanca.etica': 'Governança: TRATAR os relatos do canal de ética (ler, responder, concluir e marcar impedidos); o conteúdo é confidencial',
+  'lion.faq': 'Lion: cadastrar, revisar e ATIVAR as perguntas frequentes que o Lion usa para responder clientes no WhatsApp e no chat do site (140)',
 };
 
 /** Só pessoas podem ter estas permissões — nunca o Lion ou automações. */
@@ -119,6 +120,7 @@ HUMAN_ONLY.add('empresas.acessos'); // 111_empresa_ativa (liberar a um usuário 
 HUMAN_ONLY.add('financeiro.aprovar_despesas'); // 103: despesas da equipe (src/fin-despesas.js)
 HUMAN_ONLY.add('migracao.ver'); HUMAN_ONLY.add('migracao.importar'); // 118_migracao (importador genérico de planilhas, src/migracao.js)
 HUMAN_ONLY.add('financeiro.reajustar'); // 125_fin_reajuste (reajuste de recorrentes por índice, src/fin-reajuste.js)
+HUMAN_ONLY.add('lion.faq'); // 140_lion_gestao (revisão humana das perguntas frequentes do Lion, src/lion/gestao.js)
 
 /** Permissões que todo atendente tem. */
 const AGENT_DEFAULT = ['reservas.ver', 'reservas.criar', 'crm.ver', 'crm.editar', 'docs.ver', 'contratos.ver', 'solicitacoes.ver', 'solicitacoes.atender', 'frota.ver'];

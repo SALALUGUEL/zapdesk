@@ -139,8 +139,11 @@
     box.innerHTML = `<div class="lion-msg lion"><div class="lion-bolha">${boasVindas}</div></div>` + lista.map((m, i) => {
       if (m.papel === 'usuario') return `<div class="lion-msg eu"><div class="lion-bolha">${esc(m.texto)}</div></div>`;
       if (m.papel === 'erro') return `<div class="lion-msg lion"><div class="lion-bolha lion-erro" role="alert">⚠️ ${esc(m.texto)}${m.repetir ? `<br><button type="button" class="btn small" data-retry="${i}">Tentar de novo</button>` : ''}</div></div>`;
-      return `<div class="lion-msg lion"><div class="lion-bolha${m.bloqueado ? ' lion-recusa' : ''}">${m.bloqueado ? '🔒 ' : ''}${formatar(m.texto)}</div></div>`;
+      // 140: 👍/👎 nas respostas (só as respondidas pela IA; recusas não são avaliadas)
+      const voto = m.id && !m.bloqueado ? `<div class="lion-voto" role="group" aria-label="Esta resposta ajudou?"><button type="button" class="lion-voto-btn${m.voto === 1 ? ' on' : ''}" data-voto="bom" data-vi="${i}" aria-pressed="${m.voto === 1}" title="Resposta útil">👍</button><button type="button" class="lion-voto-btn${m.voto === -1 ? ' on' : ''}" data-voto="ruim" data-vi="${i}" aria-pressed="${m.voto === -1}" title="Resposta não ajudou">👎</button></div>` : '';
+      return `<div class="lion-msg lion"><div class="lion-bolha${m.bloqueado ? ' lion-recusa' : ''}">${m.bloqueado ? '🔒 ' : ''}${formatar(m.texto)}</div>${voto}</div>`;
     }).join('') + (st.enviando ? '<div class="lion-msg lion"><div class="lion-bolha lion-pensando" aria-label="O Lion está pensando"><span class="lion-dots"><i></i><i></i><i></i></span> O Lion está pensando…</div></div>' : '');
+    box.querySelectorAll('[data-voto]').forEach((b) => { b.onclick = () => votar(conversa()[Number(b.dataset.vi)], b.dataset.voto); });
     box.querySelectorAll('[data-retry]').forEach((b) => { b.onclick = () => { const m = conversa()[Number(b.dataset.retry)]; conversa().splice(Number(b.dataset.retry), 1); enviar(m.repetir, true); }; });
     dlg.querySelector('#lionSug').classList.toggle('hidden', lista.length > 0); // sugestões só com a conversa vazia: mais espaço para as respostas
     box.scrollTop = box.scrollHeight;
@@ -158,7 +161,7 @@
     dlg.querySelector('#lionSend').disabled = true;
     try {
       const r = await api('/api/lion/assistente/perguntar', { method: 'POST', body: { pergunta, modulo: st.modulo, aba: st.aba, historico } });
-      lista.push({ papel: 'lion', texto: r.resposta, bloqueado: r.status === 'bloqueado' });
+      lista.push({ papel: 'lion', texto: r.resposta, bloqueado: r.status === 'bloqueado', id: r.status === 'ok' ? r.id : null });
     } catch (err) {
       const repetir = ['IA_FALHOU', 'ERRO_INTERNO', undefined].includes(err.code) && err.status !== 401 ? pergunta : null;
       lista.push({ papel: 'erro', texto: err.status === 401 ? 'Sua sessão terminou. Entre de novo para falar com o Lion.' : err.message, repetir });
@@ -168,6 +171,17 @@
       renderConversa();
       q.focus();
     }
+  }
+
+  // 140: feedback gravado no registro do Lion (lion_assist_log.feedback); clicar de novo no mesmo voto tira a avaliação
+  async function votar(m, voto) {
+    if (!m?.id) return;
+    const novo = (voto === 'bom' ? 1 : -1) === m.voto ? null : voto;
+    try {
+      const r = await api(`/api/lion/gestao/feedback/${m.id}`, { method: 'POST', body: { voto: novo } });
+      m.voto = r.feedback; renderConversa();
+      if (r.feedback) toast(r.feedback === 1 ? 'Obrigado! Resposta marcada como útil.' : 'Obrigado! Vamos usar isso para melhorar o Lion.');
+    } catch (err) { toast(err.message, 'danger'); }
   }
 
   // ---------------------------------------------------------------- avisos (só leitura)
@@ -207,9 +221,9 @@
     let d;
     try { d = await api(`/api/lion/assistente/historico${st.todos ? '?todos=1' : ''}`); } catch (err) { if (window.dsError) window.dsError(box, err, historico); return; }
     if (!d.itens.length) { if (window.dsEmpty) window.dsEmpty(box, { icone: '🕘', titulo: st.todos ? 'Sem atividade do Lion ainda' : 'Você ainda não perguntou nada ao Lion' }); return; }
-    box.innerHTML = `<div class="ds-table-wrap"><table class="ds-table lion-hist"><thead><tr><th>Quando</th>${st.todos ? '<th>Quem / canal</th>' : ''}<th>Pedido</th><th>Situação</th></tr></thead><tbody>${d.itens.map((i) => {
-      const [cls, rot] = i.kind === 'encaminhamento' ? ['info', 'encaminhada'] : (SIT[i.status] || ['muted', i.status]);
-      return `<tr><td class="ds-num">${quando(i.created_at)}</td>${st.todos ? `<td>${esc(i.usuario || (i.kind === 'encaminhamento' ? 'Cliente' : '—'))}<br><small class="muted">${esc(CANAL[i.channel] || i.channel)}</small></td>` : ''}<td><small class="muted">${esc(i.modulo_nome || i.module || '')}${i.tab ? ` › ${esc(i.tab)}` : ''}</small><br>${esc(i.question || '—')}${i.kind === 'encaminhamento' ? `<br><small>${esc(i.answer || '')}</small>` : ''}</td><td><span class="ds-badge ${cls}">${rot}</span></td></tr>`;
+    box.innerHTML = `<div class="ds-table-wrap"><table class="ds-table lion-hist"><thead><tr><th>Quando</th>${st.todos ? '<th>Quem / canal</th>' : ''}<th>Pedido</th><th>Situação</th><th title="Avaliação da resposta">👍/👎</th></tr></thead><tbody>${d.itens.map((i) => {
+      const [cls, rot] = i.kind === 'encaminhamento' ? ['info', 'encaminhada'] : i.kind === 'faq' ? ['info', 'FAQ da empresa'] : i.kind === 'cotacao' ? ['info', 'cotação enviada'] : (SIT[i.status] || ['muted', i.status]); // faq/cotacao: 140
+      return `<tr><td class="ds-num">${quando(i.created_at)}</td>${st.todos ? `<td>${esc(i.usuario || (['encaminhamento', 'faq', 'cotacao'].includes(i.kind) ? 'Cliente' : '—'))}<br><small class="muted">${esc(CANAL[i.channel] || i.channel)}</small></td>` : ''}<td><small class="muted">${esc(i.modulo_nome || i.module || '')}${i.tab ? ` › ${esc(i.tab)}` : ''}</small><br>${esc(i.question || '—')}${i.kind === 'encaminhamento' ? `<br><small>${esc(i.answer || '')}</small>` : ''}</td><td><span class="ds-badge ${cls}">${rot}</span></td><td class="lion-hist-voto">${i.feedback === 1 ? '<span title="Útil">👍</span>' : i.feedback === -1 ? '<span title="Não ajudou">👎</span>' : '<span class="muted">—</span>'}</td></tr>`;
     }).join('')}</tbody></table></div>`;
   }
 

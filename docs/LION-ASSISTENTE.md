@@ -75,3 +75,54 @@ vão para a auditoria (`lion.assistente.pergunta` / `.recusa`, com módulo e sit
 
 ## Atendimento ao cliente: coleta e encaminhamento
 Ver LION-COTACAO.md, seção "Assunto de outro setor".
+
+## 140 — Lion r2: gestão do Lion pela empresa
+Código: `src/lion/gestao.js` (migração `140_lion_gestao`, rotas `/api/lion/gestao/*`), `public/lion-gestao.js`,
+estilos em `public/css/lion.css`. Testes: `test/lion-gestao.test.js`.
+
+### Setor de cada assunto (Ajustes › Atendimento e canais › 🦁 Lion) — só administrador
+Para cada assunto que o Lion encaminha (Financeiro, Frota / Assistência, Comercial, Jurídico), o administrador escolhe
+o setor que recebe a conversa (setores de Ajustes › Setores e robô) ou deixa **Automático** (primeiro setor ativo com o
+nome parecido). A coluna "Vai para agora" mostra para onde a conversa iria hoje; se o setor escolhido for desativado,
+vale o automático (aviso na tela). Grava o ajuste `lion_setor_<assunto>` da empresa e a auditoria `lion.setor.config`
+(de → para). Rotas: `GET /setores`, `PUT /setores/:assunto` (403 para quem não é administrador).
+
+### Perguntas frequentes da empresa (FAQ) — permissão "Lion: perguntas frequentes" (`lion.faq`, só pessoas)
+- Cadastro por empresa: pergunta (como o cliente escreveria) e resposta. Tudo que é cadastrado ou **alterado** fica
+  **Aguardando revisão** e o Lion não usa.
+- **Revisão humana obrigatória**: "✅ Revisar e ativar" mostra o texto e pede a confirmação "Conferi que a resposta está
+  correta, é informação da empresa e não tem dados pessoais nem financeiros de clientes". Grava quem revisou e quando.
+  Desativar mantém a pergunta guardada (volta só com nova revisão). Nada é apagado.
+- Auditoria por pergunta (🕘 Histórico): `lion.faq.criada`, `.alterada`, `.revisada`, `.desativada`, sempre com a pessoa.
+- O cadastro recusa CPF, número longo (cartão/documento) e senha no texto.
+- `lion.faq` está em `HUMAN_ONLY`: o ator Lion nunca cadastra, revisa nem ativa.
+
+**Como o Lion usa (WhatsApp e chat do site, durante a cotação):**
+1. Só quando a mensagem é uma pergunta geral: **não** é pedido de preço/cotação (preço só pela tabela) e **não** fala dos
+   dados pessoais ou financeiros do próprio cliente (CPF/CNPJ, boleto, 2ª via, saldo, estorno, reembolso, "minha
+   reserva", "meu pagamento", números longos…). Esses seguem o fluxo normal (cotação ou encaminhamento ao setor).
+2. A IA recebe **só as perguntas ativas da empresa** (nunca as respostas) e devolve o número da que serve, ou nenhuma.
+   O servidor confere se o número está entre as ativas da empresa.
+3. O Lion envia a **resposta cadastrada, como está**, começando por "ℹ️ *Informação da empresa:*", e retoma a cotação
+   de onde parou. Registro em `lion_assist_log` (tipo `faq`, canal, id da pergunta) e contador de uso.
+4. Se a IA falhar ou nada servir, segue o fluxo de sempre.
+
+### Resumo da conversa no encaminhamento
+Ao encaminhar ao setor, o Lion pede à IA um resumo da conversa (`ai.summarize`, limite de 15 s) e o anexa à nota
+interna ("📝 Resumo da conversa (feito pela IA, conferir na conversa)") e a `lion_routings.summary`. Se a IA falhar ou
+demorar, encaminha sem resumo.
+
+### Feedback 👍/👎 (painel interno)
+Cada resposta da IA no painel do Lion tem 👍 e 👎 (clicar de novo tira a avaliação). Só a própria pessoa avalia as suas
+respostas; recusas não são avaliadas. Grava `lion_assist_log.feedback` (1/−1) e a auditoria `lion.assistente.feedback`.
+A avaliação aparece no 🕘 Histórico e nos indicadores.
+
+### Indicadores do Lion (Orçamento e BI › 🦁 Lion) — "Relatórios: ver" ou administrador
+Período (padrão: mês atual). Só contagens da empresa ativa:
+- **Cotações e conversão**: conversas que receberam cotação (registro `cotacao` a cada cotação enviada), pedidos
+  criados pelo Lion (`reservation_requests.origin = 'lion'`), conversão (pedidos ÷ conversas cotadas), confirmados e
+  perdidos; gráfico por dia.
+- **Encaminhamentos por setor** (com resumo / para a fila geral), **recusas** por módulo,
+  **perguntas internas** (respondidas, erros, sem IA, pessoas, 👍/👎, % de aprovação, por módulo) e
+  **FAQ** (respostas enviadas, mais usadas, ativas e aguardando revisão).
+Gráficos com `ds-chart` (tabela acessível junto). Rota: `GET /api/lion/gestao/indicadores?de=AAAA-MM-DD&ate=AAAA-MM-DD`.

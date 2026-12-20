@@ -93,6 +93,7 @@ import '../fin-reajuste.js'; // 125 (Financeiro: reajuste de recorrentes por ín
 import '../licenciamento-regras.js'; // 126 (Franquias: limites do plano com aviso/bloqueio e exceção, exclusividade territorial, módulos fora do plano — opções desligadas por padrão)
 import './assistente.js'; // 132 (Lion: assistente interno por módulo, avisos, coleta e encaminhamento ao setor, rastreabilidade; migração em setores.js)
 import '../painel-exec.js'; // 142 (painel principal r2: preferências por pessoa — indicadores e atalhos escolhidos e ordenados)
+import './gestao.js'; // 140 (Lion r2: setor de cada assunto, FAQ da empresa com revisão humana, feedback, indicadores e resumo no encaminhamento)
 import '../core/indices-137.js'; // 137 (SAL CORE + QUALITY: índices medidos com EXPLAIN QUERY PLAN, rastreio dos ajustes antigos e conferência de integridade)
 import '../bi-gerencial.js'; // 139 (SAL BI r2: DRE mês a mês, TCO por carro, aging de contas a pagar e favoritos no hub; PDF do hub em bi-pdf.js)
 import { sweepExpired } from './reservations.js';

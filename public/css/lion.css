@@ -74,3 +74,39 @@
   .lion-tb .tb-txt { display: none; }
   .lion-bolha { max-width: 94%; }
 }
+
+/* 140 — feedback 👍/👎 nas respostas do painel */
+.lion-msg.lion:has(.lion-voto) { flex-direction: column; align-items: flex-start; }
+.lion-voto { display: flex; gap: 6px; margin-top: 4px; }
+.lion-voto-btn { min-width: 40px; min-height: 32px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text);
+  font: inherit; font-size: 15px; cursor: pointer; opacity: .75; }
+.lion-voto-btn:hover, .lion-voto-btn:focus-visible { opacity: 1; }
+.lion-voto-btn.on { opacity: 1; border-color: var(--sal-red); background: color-mix(in srgb, var(--sal-red) 12%, var(--panel)); }
+.lion-hist-voto { text-align: center; }
+@media (max-width: 720px) { .lion-voto-btn { min-height: 40px; min-width: 44px; } }
+
+/* 140 — Ajustes › 🦁 Lion (setor de cada assunto e perguntas frequentes) */
+#paneLion { display: flex; flex-direction: column; gap: var(--s4); }
+#paneLion.hidden { display: none; }
+#paneLion .ds-section { display: flex; flex-direction: column; gap: var(--s2); }
+.lion-g-intro { margin: 0; }
+.lion-g-set select { width: 100%; min-height: 40px; max-width: 320px; }
+.lion-g-faq { display: grid; gap: var(--s2); }
+.lion-g-item { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.lion-g-item-top { display: flex; align-items: center; gap: var(--s2); }
+.lion-g-q { overflow-wrap: anywhere; }
+.lion-g-a { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+.lion-g-acoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.lion-g-acoes .btn { min-height: 36px; }
+.lion-g-form { padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); }
+.lion-g-form .ds-field:nth-child(3) { grid-column: 1 / -1; }
+.lion-g-form textarea { width: 100%; }
+.lion-g-audit { margin: 0; padding-left: 18px; font-size: 13px; }
+.lion-g-rev { display: grid; gap: 4px; padding: var(--s2) var(--s3); border-radius: var(--r); background: var(--bg); max-height: 40vh; overflow: auto; }
+.lion-g-rev p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 720px) { .lion-g-acoes .btn, .lion-g-set select { min-height: 40px; } }
+
+/* 140 — BI › 🦁 Lion */
+.lion-g-chart { min-height: 60px; }
+.lion-g-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--s4); }
+#biLion .ds-section-title { margin-top: var(--s4); }
