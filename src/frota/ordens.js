@@ -289,7 +289,7 @@ export function updateOrder(cid, actor, id, b = {}) {
   db.prepare(`UPDATE fleet_work_orders SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...Object.values(set), now(), w.id);
   if (set.km != null) frota.bumpKm(vehicleOf(cid, w.vehicle_id), set.km);
   if (changes.length) log(w.id, u.id, changes.join(' · '));
-  audit(cid, who(u), 'manutencao.os_editada', 'fleet_work_order', w.id, { campos: keys });
+  audit(cid, who(u), 'manutencao.os_editada', 'fleet_work_order', w.id, { campos: keys, ...('expected_return' in set ? { previsao: { de: w.expected_return || null, para: set.expected_return || null } } : {}) }); // 146: previsão de término de/para (usada no calendário da Frota)
   return orderDetail(cid, actor, w.id);
 }
 

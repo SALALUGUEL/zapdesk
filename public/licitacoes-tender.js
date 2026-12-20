@@ -266,3 +266,80 @@
 
   window.lcTender = { bid, con };
 })();
+
+// =========================================================== 146: contrato público → pedido de reserva no Comercial
+// Botão "Gerar reserva" no contrato VIGENTE cujo órgão está ligado a um cliente PJ do CRM (143). Cria um pedido de
+// reserva "Aguardando análise" (nunca locação nem contrato definitivo): cliente = órgão ligado, referência ao contrato,
+// período e categoria/modelo escolhidos aqui. Só para quem edita licitações E cria reservas (o servidor confere).
+// API: GET/POST /api/licitacoes/contratos/:id/reserva (src/licitacoes/reserva.js). Estilos: public/css/frota-r3.css.
+(() => {
+  const st = { opts: null, aberto: false };
+  const dt = (s) => (s ? new Date(s * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+  const br = (iso) => (iso ? iso.split('-').reverse().join('/') : '—');
+  const hoje = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Cuiaba' });
+  const badge = (r) => dsBadge(r.status_label, ['confirmada'].includes(r.status) ? 'ok' : ['rejeitada', 'cancelada', 'expirada'].includes(r.status) ? 'muted' : 'warn');
+
+  function lista(o) {
+    if (!o.reservations.length) return '';
+    return `<p class="small-note"><b>Pedidos gerados deste contrato</b></p><ul class="r3-res-list">${o.reservations.map((r) => `<li><button type="button" class="link" data-r3-resv="${r.id}">${esc(r.code)}</button> ${badge(r)} <small class="muted">${dt(r.start_at)} → ${dt(r.end_at)}</small></li>`).join('')}</ul>`;
+  }
+  function form(o) {
+    const c = o.contract;
+    const grupos = [...new Set(o.models.map((m) => m.category))];
+    const ini = c.start_date && c.start_date > hoje() ? c.start_date : hoje();
+    return `<form class="ds-form" data-r3-form novalidate>
+      <label class="ds-field"><span class="ds-req">Categoria e modelo</span><select name="model_id" required><option value="">Escolha…</option>${grupos.map((g) => `<optgroup label="${esc(g)}">${o.models.filter((m) => m.category === g).map((m) => `<option value="${m.id}" data-cat="${m.category_id}">${esc(g)} · ${esc(m.label)}</option>`).join('')}</optgroup>`).join('')}</select><span class="ds-hint">Da Tabela de preços. A cotação sai pela tabela; o preço do contrato com o órgão é conferido pelo Comercial na análise.</span></label>
+      <label class="ds-field"><span class="ds-req">Quilometragem</span><select name="km_package" required><option value="">Escolha…</option>${o.km_packages.map((k) => `<option value="${esc(k.value)}">${esc(k.label)}</option>`).join('')}</select></label>
+      <label class="ds-field"><span class="ds-req">Retirada (data)</span><input type="date" name="start_date" required value="${esc(ini)}" ${c.start_date ? `min="${esc(c.start_date)}"` : ''} ${c.end_date ? `max="${esc(c.end_date)}"` : ''} /></label>
+      <label class="ds-field"><span class="ds-req">Retirada (hora)</span><input type="time" name="start_time" required value="08:00" /></label>
+      <label class="ds-field"><span class="ds-req">Devolução (data)</span><input type="date" name="end_date" required ${c.start_date ? `min="${esc(c.start_date)}"` : ''} ${c.end_date ? `max="${esc(c.end_date)}"` : ''} /></label>
+      <label class="ds-field"><span class="ds-req">Devolução (hora)</span><input type="time" name="end_time" required value="08:00" /></label>
+      ${o.units.length ? `<label class="ds-field"><span class="${o.unit_required ? 'ds-req' : ''}">Unidade</span><select name="unit_id" ${o.unit_required ? 'required' : ''}>${o.unit_required ? '<option value="">Escolha…</option>' : '<option value="">Sem unidade</option>'}${o.units.map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select></label>` : ''}
+      <label class="ds-field" style="grid-column:1/-1">Observações para o Comercial <textarea name="notes" rows="2" maxlength="1500" placeholder="Ex.: secretaria, motorista, local de entrega"></textarea></label>
+      <p class="ds-hint" style="grid-column:1/-1">Vigência do contrato: ${br(c.start_date)} a ${br(c.end_date)}. O pedido nasce “Aguardando análise”: aprovação, cobrança e saída do carro seguem pelo Comercial.</p>
+      <div class="ds-form-actions"><button type="button" class="btn" data-r3-cancel>Cancelar</button><button class="btn primary">Gerar pedido de reserva</button></div>
+    </form>`;
+  }
+  function render(box) {
+    const o = st.opts; const c = o.contract;
+    box.innerHTML = `<section class="ds-section r3-res"><h4 class="dash-h">🚗 Pedido de reserva a partir do contrato</h4>
+      ${o.blocker ? `<div class="ds-alert warn"><strong>Ainda não dá para gerar.</strong> ${esc(o.blocker)}${!o.customer && c.status === 'vigente' ? ' <button type="button" class="btn small" data-r3-ligar>🔗 Ligar órgão ao cliente…</button>' : ''}</div>`
+        : st.aberto ? form(o) : `<p class="muted small-note">Cliente do pedido: <b>${esc(o.customer.name)}</b>${o.customer.doc ? ` · CNPJ ${esc(o.customer.doc)}` : ''}. Cria um pedido “Aguardando análise” no Comercial — nunca uma locação direta.</p><p><button type="button" class="btn primary" data-r3-abrir>🚗 Gerar reserva…</button></p>`}
+      ${lista(o)}</section>`;
+  }
+  async function carregar(c, box) {
+    try { st.opts = await api(`/api/licitacoes/contratos/${c.id}/reserva`); render(box); }
+    catch (err) { box.innerHTML = ''; if (!err.data || err.data.code !== 'SEM_PERMISSAO') dsToast(err.message, 'danger'); } // sem permissão: o bloco não aparece
+  }
+  window.lcReserva = (c, box) => {
+    if (!box || !lc.meta?.can_edit) { if (box) box.innerHTML = ''; return; }
+    st.aberto = false; st.opts = null;
+    carregar(c, box);
+  };
+  document.addEventListener('click', async (e) => {
+    const box = e.target.closest('#lcConRes'); if (!box || !st.opts) return;
+    if (e.target.closest('[data-r3-abrir]')) { st.aberto = true; render(box); return void box.querySelector('[name=model_id]')?.focus(); }
+    if (e.target.closest('[data-r3-cancel]')) { st.aberto = false; return render(box); }
+    if (e.target.closest('[data-r3-ligar]')) return lcConForm(lc.cur);
+    const rv = e.target.closest('[data-r3-resv]');
+    if (rv) { $('#lcDlg').close(); await openCom({ pane: 'comList' }); return void openComDetail(Number(rv.dataset.r3Resv)).catch((err) => dsToast(err.message, 'danger')); }
+  });
+  document.addEventListener('submit', async (e) => {
+    const f = e.target.closest('#lcConRes [data-r3-form]'); if (!f) return;
+    e.preventDefault();
+    if (!f.checkValidity()) { f.reportValidity(); return; }
+    const body = Object.fromEntries(new FormData(f));
+    const op = f.model_id.selectedOptions[0]; body.category_id = op?.dataset.cat || '';
+    if (`${body.end_date}T${body.end_time}` <= `${body.start_date}T${body.start_time}`) return dsToast('A devolução precisa ser depois da retirada', 'warn');
+    const o = st.opts;
+    const ok = await dsConfirm({ titulo: 'Gerar pedido de reserva', confirmar: 'Gerar pedido',
+      texto: `Cliente: ${o.customer.name}\nContrato: ${o.contract.organ}${o.contract.number ? ` · ${o.contract.number}` : ''}\nVeículo: ${op.textContent}\nRetirada: ${br(body.start_date)} ${body.start_time}\nDevolução: ${br(body.end_date)} ${body.end_time}\n\nO pedido fica “Aguardando análise” no Comercial.` });
+    if (!ok) return;
+    const btn = f.querySelector('button.primary');
+    try {
+      const out = await dsBusy(btn, api(`/api/licitacoes/contratos/${o.contract.id}/reserva`, { method: 'POST', body }));
+      dsToast(`Pedido ${out.reservation.code} criado: ${out.reservation.status_label}`);
+      st.opts.reservations = out.reservations; st.aberto = false; render(f.closest('#lcConRes'));
+    } catch (err) { dsToast(err.message, 'danger'); }
+  });
+})();

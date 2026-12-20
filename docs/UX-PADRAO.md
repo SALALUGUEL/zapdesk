@@ -53,8 +53,9 @@ Respeita `prefers-reduced-motion` e o alto contraste do Windows (`forced-colors`
 Use-o para conferir o visual antes de criar uma tela.
 
 ## Funções globais (public/ds.js)
-- `dsToast(msg, tipo='ok'|'warn'|'danger'|'info', { duracao })` aviso discreto no canto (✕ para fechar; erro é anunciado na hora
-  ao leitor de tela; passar o mouse segura o aviso). Devolve a função que fecha.
+- `dsToast(msg, tipo='ok'|'warn'|'danger'|'info', { duracao, acao: { texto, fn } })` aviso discreto no canto (✕ para fechar; erro é anunciado na hora
+  ao leitor de tela; passar o mouse segura o aviso). Devolve a função que fecha. `acao` (opcional, frente 146) põe um botão no aviso
+  (ex.: **Desfazer** do funil do CRM): clicar fecha o aviso e chama `fn`; sem `acao`, nada muda.
 - `await dsConfirm({ titulo, texto, confirmar='Confirmar', cancelar='Cancelar', perigo=false })` → true/false (substitui `confirm()`).
   Com `perigo`, o foco começa no "Cancelar" e o botão é vermelho cheio. Esc/✕ = false. O foco volta ao botão que abriu.
 - `await dsPrompt({ titulo, texto, rotulo, valor, placeholder, dica, tipo='textarea'|'text'|'date'|'number', obrigatorio=true, min=0 })`

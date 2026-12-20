@@ -1,0 +1,27 @@
+/* Frente 146 (SAL FLEET/RENT r3): remarcar manutenção agendada no calendário da Frota (arrastar e "Remarcar…"),
+   bloco "Gerar reserva" no contrato público (Licitações) e botão de ação no aviso (Desfazer do funil do CRM).
+   Usa os tokens do padrão (public/css/ds.css). */
+#frCal .r2-ev.r3-movel { cursor: grab; }
+#frCal .r2-ev.r3-movel:active { cursor: grabbing; }
+#frCal .r3-alca { opacity: .85; margin-right: 4px; font-weight: 700; }
+#frCal .r3-arrastando { opacity: .55; }
+#frCal .r2-g-cell.r3-drop { background: var(--ok-bg); box-shadow: inset 0 0 0 2px var(--ok); }
+#frCal .r2-g-cell.r3-drop-x { background: var(--danger-bg); box-shadow: inset 0 0 0 2px var(--danger); }
+#frCal .r3-ajuda { margin: 0 0 var(--s2); }
+#frCal .r3-agendadas { margin: var(--s3) 0; }
+.r3-ag-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.r3-ag-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); flex-wrap: wrap; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); }
+.r3-ag-list li > span { min-width: 0; overflow-wrap: anywhere; }
+
+/* aviso com ação (dsToast { acao }) */
+.ds-toast .ds-toast-acao { flex-shrink: 0; align-self: center; white-space: nowrap; }
+
+/* Licitações › contrato público: gerar reserva */
+.r3-res { margin-top: var(--s4); }
+.r3-res .ds-form { margin-top: var(--s2); }
+.r3-res-list { list-style: none; margin: var(--s2) 0 0; padding: 0; display: grid; gap: 6px; }
+.r3-res-list li { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }
+
+@media (max-width: 720px) {
+  .ds-toast .ds-toast-acao, .r3-ag-list .btn { min-height: 40px; }
+}

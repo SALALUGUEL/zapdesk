@@ -302,6 +302,30 @@
     }
   };
 
+  // 146: depois de mover a etapa no funil, o aviso traz "Desfazer" por ~8 s: volta a etapa anterior pela mesma rota
+  // PUT /api/crm/opportunities/:id (auditada: crm.oportunidade_etapa). Chamado por bindOppSelects (app.js) só depois de gravar;
+  // devolve true quando mostrou o aviso (fora do funil, devolve false e fica o aviso de sempre). Voltar para "Perdido" usa o
+  // motivo já gravado; desfazer "Ganho" não volta a situação do cliente (lead → cliente), que é só informativa.
+  const DESFAZER_MS = 8000;
+  window.cxFunilDesfazer = (sel, antes, depois) => {
+    const kanban = sel?.closest?.('#crmKanban');
+    if (!kanban || !antes || antes === sel.value) return false;
+    const nome = (v) => [...sel.options].find((o) => o.value === v)?.textContent || v;
+    const id = sel.dataset.opp; const agora = sel.value;
+    const titulo = sel.closest('[data-opp-card]')?.querySelector('[data-cust] b')?.textContent || 'Oportunidade';
+    const vivo = document.getElementById('cxFunilVivo');
+    if (vivo) vivo.textContent = `${titulo}: ${nome(antes)} → ${nome(agora)}. Use Desfazer no aviso para voltar.`;
+    window.dsToast(`${titulo}: ${nome(antes)} → ${nome(agora)}`, 'ok', { duracao: DESFAZER_MS, acao: { texto: '↩️ Desfazer', fn: async () => {
+      try {
+        await api(`/api/crm/opportunities/${id}`, { method: 'PUT', body: { stage: antes } });
+        window.dsToast(`${titulo} voltou para ${nome(antes)}`, 'info');
+        if (vivo) vivo.textContent = `${titulo} voltou para ${nome(antes)}.`;
+      } catch (err) { window.dsToast(err.message, 'danger'); }
+      if (typeof depois === 'function') depois();
+    } } });
+    return true;
+  };
+
   // ======================================================================= 📇 Clientes e 🏛️ Licitações: faixa de indicadores (143)
   const kpiBtn = (rot, val, attrs = '', on = false, title = '') => `<button type="button" class="ds-kpi" ${attrs} aria-pressed="${on ? 'true' : 'false'}" title="${escH(title)}"><span class="ds-kpi-label">${rot}</span><strong class="ds-kpi-value ds-num">${val}</strong></button>`;
   const kpiDiv = (rot, val, cls = '', title = '') => `<div class="ds-kpi ${cls}" title="${escH(title)}"><span class="ds-kpi-label">${rot}</span><strong class="ds-kpi-value ds-num">${val}</strong></div>`;

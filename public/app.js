@@ -4304,12 +4304,12 @@ function crmOppSelect(o) {
   return `<select class="crm-opp-st" data-opp="${o.id}">${Object.entries(crm.meta.opp_stages).map(([k, l]) => `<option value="${k}" ${o.stage === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
 }
 function bindOppSelects(root, after) {
-  $$('[data-opp]', root).forEach((s) => s.onchange = async () => {
+  $$('[data-opp]', root).forEach((s) => { const antes = s.value; s.onchange = async () => { // 146: etapa anterior para o "Desfazer" do funil
     const body = { stage: s.value };
     if (s.value === 'perdido') { const why = await dsPrompt({ titulo: 'Oportunidade perdida', rotulo: 'Motivo da perda (ex.: preço, sem carro na data, desistiu)' }); if (!why || !why.trim()) { after(); return; } body.lost_reason = why; }
-    try { await api(`/api/crm/opportunities/${s.dataset.opp}`, { method: 'PUT', body }); toast('Etapa atualizada'); } catch (err) { dsToast(err.message, 'danger'); }
+    try { await api(`/api/crm/opportunities/${s.dataset.opp}`, { method: 'PUT', body }); if (!window.cxFunilDesfazer?.(s, antes, after)) toast('Etapa atualizada'); } catch (err) { dsToast(err.message, 'danger'); }
     after();
-  });
+  }; });
 }
 
 async function loadCrmFunnel() {
@@ -5947,10 +5947,11 @@ function renderLcCon() {
       <label>Descrição <textarea name="description" rows="2"></textarea></label><p class="muted small-note">Aditivo de prazo muda o fim da vigência. Reajuste muda o valor mensal e conta 12 meses para o próximo. Aditivo de valor muda o valor total.</p>
       <p><button class="btn primary">Registrar</button></p></form></details>` : ''}
     ${c.events.length ? `<ul class="fr-links">${c.events.map((e) => `<li><b>${frD(e.date)}</b> · ${esc(e.kind_label)}${e.new_end_date ? ` → vigência até ${frD(e.new_end_date)}` : ''}${e.value_cents != null ? ` · ${lcMoney(e.value_cents)}` : ''}${e.description ? ` <small class="muted">— ${esc(e.description)}</small>` : ''}</li>`).join('')}</ul>` : '<p class="muted">Nenhum registro.</p>'}
-    <div id="lcConExtra"></div><div id="lcConLig"></div>`;
+    <div id="lcConExtra"></div><div id="lcConLig"></div><div id="lcConRes"></div>`;
   lcPane('lcConDetail');
   window.lcTender?.con(c); // SAL TENDER: saldo, empenhos, medições e atestados (public/licitacoes-tender.js)
   window.ligLcCon?.(c, $('#lcConLig')); // 107: carros do contrato (Frota) e notas → fatura (public/ligacoes.js)
+  window.lcReserva?.(c, $('#lcConRes')); // 146: gerar pedido de reserva do contrato vigente (public/licitacoes-tender.js)
 }
 $('#lcConDetail').addEventListener('click', async (e) => {
   const t = e.target; const c = lc.cur;

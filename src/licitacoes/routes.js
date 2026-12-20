@@ -5,6 +5,7 @@ import { requirePerm, can } from '../core/permissions.js';
 import * as s from './store.js';
 import * as t from './tender.js';
 import * as pncp from './pncp.js';
+import * as rv from './reserva.js'; // 146: gerar pedido de reserva a partir do contrato público
 
 // ---------------------------------------------------------------------------
 // API de licitações e contratos públicos (/api/licitacoes). Documentação: docs/LICITACOES.md
@@ -43,6 +44,9 @@ export function licitacoesRouter({ auth, fetchImpl = null }) {
   r.post('/contratos', auth, editar, wrap((req) => s.createContract(cid(req), actor(req), req.body || {})));
   r.get('/contratos/:id', auth, ver, wrap((req) => s.getContract(cid(req), req.params.id)));
   r.put('/contratos/:id', auth, editar, wrap((req) => s.updateContract(cid(req), actor(req), req.params.id, req.body || {})));
+  // 146: pedido de reserva (Aguardando análise) a partir do contrato vigente; licitacoes.editar + reservas.criar, só pessoas
+  r.get('/contratos/:id/reserva', auth, editar, wrap((req) => rv.reservationOptions(cid(req), actor(req), req.params.id)));
+  r.post('/contratos/:id/reserva', auth, editar, wrap((req) => rv.generateReservation(cid(req), actor(req), req.params.id, req.body || {})));
   r.post('/contratos/:id/eventos', auth, editar, wrap((req) => s.addEvent(cid(req), actor(req), req.params.id, req.body || {})));
   r.post('/contratos/:id/notas', auth, editar, wrap((req) => s.addInvoice(cid(req), actor(req), req.params.id, req.body || {})));
   r.put('/notas/:id', auth, editar, wrap((req) => s.updateInvoice(cid(req), actor(req), req.params.id, req.body || {})));

@@ -231,6 +231,7 @@
     catch (err) { dsError(el, err, load); }
   }
 
+  const movivel = (e) => !!(c.data?.can_move && e.movable && e.kind === 'manutencao' && e.detail?.service_id); // 146: só manutenção agendada
   const busy = (v, d) => v.events.filter((e) => e.start <= d && e.end >= d);
   const estadoDia = (v, d) => { const k = new Set(busy(v, d).map((e) => e.kind)); return k.has('manutencao') || k.has('parado') ? 'manutencao' : k.has('uso') ? 'uso' : k.has('reserva') ? 'reserva' : 'livre'; };
 
@@ -251,7 +252,7 @@
       <nav class="ds-tabs r2-cal-modes" role="tablist" aria-label="Como ver">${modeBtn('carro', '🚗 Por carro')}${modeBtn('categoria', '🏷️ Por categoria')}${modeBtn('dia', '📋 Por dia')}</nav>
       ${x.shortages.length ? `<div class="ds-error r2-cal-falta" role="alert">⚠️ Falta carro: ${x.shortages.slice(0, 6).map((s) => `${esc(s.category)} em ${brCurto(s.date)} (${s.falta})`).join(' · ')}${x.shortages.length > 6 ? ` e mais ${x.shortages.length - 6}` : ''}</div>` : ''}
       <div data-cal-body></div>
-      <p class="fr-legend r2-legend"><span><i class="fr-dot r2-ev-uso"></i>Locação / uso</span><span><i class="fr-dot r2-ev-reserva"></i>Reserva de carro</span><span><i class="fr-dot r2-ev-manut"></i>Manutenção</span><span><i class="fr-dot r2-ev-parado"></i>Parado agora</span><span><i class="fr-dot r2-ev-conf"></i>Conflito no dia</span></p>
+      <p class="fr-legend r2-legend"><span><i class="fr-dot r2-ev-uso"></i>Locação / uso</span><span><i class="fr-dot r2-ev-reserva"></i>Reserva de carro</span><span><i class="fr-dot r2-ev-manut"></i>Manutenção${x.can_move ? ' (⠿ = arraste para remarcar)' : ''}</span><span><i class="fr-dot r2-ev-parado"></i>Parado agora</span><span><i class="fr-dot r2-ev-conf"></i>Conflito no dia</span></p>
       <p class="muted small-note">${esc(x.note)}</p>`;
     const body = $('[data-cal-body]', el);
     if (!x.vehicles.length) return dsEmpty(body, { icone: '🗓️', titulo: 'Nenhum carro com esse filtro', texto: 'Mude a unidade, a categoria ou a busca.' });
@@ -272,11 +273,12 @@
       const conf = new Set(v.conflicts);
       return `<div class="r2-g-row" style="grid-template-columns:${cols};grid-template-rows:repeat(${L}, var(--r2-lane))">
         <button type="button" class="r2-g-label" style="grid-row:1 / span ${L}" data-cal-veh="${v.id}" title="Abrir a ficha"><b class="fr-plate">${esc(v.plate)}</b><small class="muted">${esc(v.car || '')}${v.unit_name ? ` · ${esc(v.unit_name)}` : ''}</small></button>
-        ${x.dates.map((d, i) => `<div class="r2-g-cell ${d === x.today ? 'r2-today' : ''} ${['sáb', 'dom'].includes(dow(d)) ? 'r2-we' : ''} ${conf.has(d) ? 'r2-conf' : ''}" style="grid-column:${i + 2};grid-row:1 / span ${L}" ${conf.has(d) ? `title="Conflito em ${br(d)}"` : ''}></div>`).join('')}
-        ${evs.map((e) => { const a = x.dates.indexOf(e.start) + 2; const b = x.dates.indexOf(e.end) + 3; return `<button type="button" class="r2-ev ${cls[e.kind]} ${e.late ? 'r2-late' : ''} ${e.starts_before ? 'r2-cut-l' : ''} ${e.ends_after || e.open_end ? 'r2-cut-r' : ''}" style="grid-column:${a} / ${b};grid-row:${e.lane + 1}" data-cal-ev="${v.id}|${e.idx}" title="${esc(e.label)} · ${br(e.start)}${e.end !== e.start ? ` a ${br(e.end)}` : ''}">${esc(e.label)}${e.late ? ' ⏰' : ''}</button>`; }).join('')}
+        ${x.dates.map((d, i) => `<div class="r2-g-cell ${d === x.today ? 'r2-today' : ''} ${['sáb', 'dom'].includes(dow(d)) ? 'r2-we' : ''} ${conf.has(d) ? 'r2-conf' : ''}" style="grid-column:${i + 2};grid-row:1 / span ${L}" data-cal-cell="${v.id}|${d}" ${conf.has(d) ? `title="Conflito em ${br(d)}"` : ''}></div>`).join('')}
+        ${evs.map((e) => { const a = x.dates.indexOf(e.start) + 2; const b = x.dates.indexOf(e.end) + 3; const mov = movivel(e);
+          return `<button type="button" class="r2-ev ${cls[e.kind]} ${e.late ? 'r2-late' : ''} ${e.starts_before ? 'r2-cut-l' : ''} ${e.ends_after || e.open_end ? 'r2-cut-r' : ''} ${mov ? 'r3-movel' : ''}" style="grid-column:${a} / ${b};grid-row:${e.lane + 1}" data-cal-ev="${v.id}|${e.idx}" ${mov ? `draggable="true" data-cal-mov="${v.id}|${e.idx}" aria-describedby="r3CalAjuda"` : ''} title="${esc(e.label)} · ${br(e.start)}${e.end !== e.start ? ` a ${br(e.end)}` : ''}${mov ? ' · arraste para remarcar' : ''}">${mov ? '<span class="r3-alca" aria-hidden="true">⠿</span>' : ''}${esc(e.label)}${e.late ? ' ⏰' : ''}</button>`; }).join('')}
       </div>`;
     }).join('');
-    body.innerHTML = `<div class="r2-gantt-wrap" tabindex="0" aria-label="Calendário por carro (role para os lados)"><div class="r2-gantt" style="--r2-n:${n}">${head}${rows}</div></div>`;
+    body.innerHTML = `${x.can_move ? '<p id="r3CalAjuda" class="muted small-note r3-ajuda">↔️ Manutenção agendada (com ⠿): arraste para outro dia do mesmo carro para remarcar, ou clique nela e use “Remarcar…”. Locações e reservas com cliente só abrem a ficha.</p>' : ''}<div class="r2-gantt-wrap" tabindex="0" aria-label="Calendário por carro (role para os lados)"><div class="r2-gantt" style="--r2-n:${n}">${head}${rows}</div></div>`;
   }
 
   function porCategoria(body) {
@@ -302,18 +304,99 @@
         <button type="button" class="btn" data-cal-dshift="1" ${i >= x.dates.length - 1 ? 'disabled' : ''} aria-label="Próximo dia">▶</button></div>
       ${c.catDia ? `<p class="r2-dia-cat"><span class="ds-badge info">${esc(c.catDia)}</span> <button type="button" class="link" data-cal-catclear>ver todas as categorias</button></p>` : ''}
       ${cell && (cell.pedidos || cell.bloqueados) ? `<p class="small-note">📌 ${cell.pedidos} pedido(s) de reserva ainda sem carro${cell.pedidos_lista ? `: ${cell.pedidos_lista.map((p) => `${esc(p.code)} (${esc(p.customer_name || '')})`).join(', ')}` : ''}${cell.bloqueados ? ` · ${cell.bloqueados} vaga(s) bloqueada(s)` : ''}</p>` : ''}
+      ${agendadasDoDia(lista, d)}
       <div class="ds-kpis r2-dia-kpis">${Object.entries(ESTADO).map(([k, l]) => `<div class="ds-kpi"><span class="ds-kpi-label">${l}</span><strong class="ds-kpi-value ds-num">${grupos[k].length}</strong></div>`).join('')}</div>
       ${Object.entries(ESTADO).map(([k, l]) => grupos[k].length ? `<section class="ds-section"><h4 class="ds-section-title">${l}</h4><div class="r2-dia-list">${grupos[k].map((v) => { const ev = busy(v, d)[0];
         return `<button type="button" class="r2-dia-car r2-st-${k}" data-cal-veh="${v.id}"><span class="r2-dia-top"><b class="fr-plate">${esc(v.plate)}</b>${v.conflicts.includes(d) ? ' <span class="ds-badge danger">conflito</span>' : ''}${ev?.late ? ' <span class="ds-badge danger">atrasado</span>' : ''}</span><span>${esc(v.car || '—')}</span><small class="muted">${v.unit_name ? `📍 ${esc(v.unit_name)}` : ''}${ev ? ` · ${esc(ev.label)}${ev.end && ev.end !== d ? ` · até ${brCurto(ev.end)}` : ''}` : ''}</small></button>`; }).join('')}</div></section>` : '').join('')}`;
+  }
+
+  // 146: no "Por dia" (celular), as manutenções agendadas do dia com o botão "Remarcar…" (alternativa a arrastar)
+  function agendadasDoDia(lista, d) {
+    if (!c.data.can_move) return '';
+    const itens = lista.flatMap((v) => v.events.map((e, idx) => ({ v, e, idx })).filter(({ e }) => movivel(e) && e.start <= d && e.end >= d));
+    if (!itens.length) return '';
+    return `<section class="ds-section r3-agendadas"><h4 class="ds-section-title">🔧 Manutenções agendadas neste dia</h4><ul class="r3-ag-list">${itens.map(({ v, e, idx }) => `<li><span><b class="fr-plate">${esc(v.plate)}</b> ${esc(e.label)}${e.detail.description ? ` <small class="muted">— ${esc(e.detail.description)}</small>` : ''}</span><button type="button" class="btn small" data-cal-remarcar="${v.id}|${idx}">📅 Remarcar…</button></li>`).join('')}</ul></section>`;
   }
 
   async function detalheEvento(vid, idx) {
     const v = c.data.vehicles.find((y) => y.id === vid); const e = v?.events[idx]; if (!e) return;
     const d = e.detail || {};
     const partes = [e.label, `${br(e.start)}${e.end !== e.start ? ` a ${br(e.end)}` : ''}${e.starts_before ? ' (começou antes)' : ''}${e.ends_after ? ' (continua depois)' : ''}`,
-      e.late ? 'Devolução atrasada: o carro ainda não voltou.' : '', e.open_end ? 'Sem devolução prevista.' : '', d.contract_ref ? `Contrato ${d.contract_ref}` : '', d.description || '', d.supplier_name || ''].filter(Boolean);
-    if (await dsConfirm({ titulo: `${v.plate} · ${c.data.kinds[e.kind] || e.kind}`, texto: partes.join(' · '), confirmar: 'Abrir ficha do carro' })) openFrotaVehicle(vid);
+      e.kind === 'uso' && e.late ? 'Devolução atrasada: o carro ainda não voltou.' : '', e.open_end ? 'Sem devolução prevista.' : '', d.contract_ref ? `Contrato ${d.contract_ref}` : '', d.description || '', d.supplier_name && !d.work_order_id ? d.supplier_name : '',
+      d.work_order_id ? (d.expected_return ? `Previsão de término: ${br(d.expected_return)}${e.late ? ' (vencida: o carro ainda está na oficina)' : ''}` : 'Sem previsão de término: ocupa o carro até hoje.') : ''].filter(Boolean);
+    const titulo = `${v.plate} · ${c.data.kinds[e.kind] || e.kind}`;
+    const opcoes = [];
+    if (movivel(e)) opcoes.push({ valor: 'remarcar', rotulo: '📅 Remarcar…', dica: `Agendada para ${br(d.date)}` });
+    if (d.work_order_id && c.data.can_os_edit) opcoes.push({ valor: 'previsao', rotulo: '⏱️ Alterar previsão de término…', dica: d.expected_return ? `Hoje: ${br(d.expected_return)}` : 'Sem previsão' });
+    if (!opcoes.length) { if (await dsConfirm({ titulo, texto: partes.join(' · '), confirmar: 'Abrir ficha do carro' })) openFrotaVehicle(vid); return; }
+    opcoes.push({ valor: 'ficha', rotulo: '🚗 Abrir ficha do carro' });
+    const op = await dsEscolher({ titulo, texto: partes.join('\n'), opcoes, valor: opcoes[0].valor, confirmar: 'Continuar' });
+    if (op === 'ficha') openFrotaVehicle(vid);
+    else if (op === 'remarcar') remarcarPorData(v, e);
+    else if (op === 'previsao') alterarPrevisao(v, e);
   }
+
+  async function remarcarPorData(v, e) {
+    const para = await dsPrompt({ titulo: `Remarcar manutenção · ${v.plate}`, texto: `${e.label}\nAgendada para ${br(e.detail.date)}.`, rotulo: 'Nova data', tipo: 'date', valor: e.detail.date < c.data.today ? c.data.today : e.detail.date, confirmar: 'Continuar' });
+    if (para) remarcar(v, e, para);
+  }
+
+  /** Remarca no servidor: confirmação de/para, conflito conferido lá (com conflito, pergunta de novo e manda forcar). */
+  async function remarcar(v, e, para) {
+    const de = e.detail.date;
+    if (!para || para === de) return;
+    if (para < c.data.today) return dsToast('A nova data não pode ser no passado', 'warn');
+    if (!await dsConfirm({ titulo: `Remarcar manutenção · ${v.plate}`, texto: `${e.label}\nDe: ${dow(de)} ${br(de)}\nPara: ${dow(para)} ${br(para)}`, confirmar: 'Remarcar' })) return;
+    const url = `/api/frota/servicos/${e.detail.service_id}/remarcar`;
+    try {
+      await api(url, { method: 'PUT', body: { date: para, from: de } });
+      dsToast(`Manutenção do ${v.plate} remarcada para ${br(para)}`);
+    } catch (err) {
+      if (err.data?.code !== 'CONFLITO') { dsToast(err.message, 'danger'); return void load(); }
+      if (!await dsConfirm({ titulo: 'Conflito no novo dia', texto: `${err.message}\n\nRemarcar mesmo assim? Fica registrado na auditoria.`, confirmar: 'Remarcar mesmo assim', perigo: true })) return;
+      try { await api(url, { method: 'PUT', body: { date: para, from: de, forcar: true } }); dsToast(`Manutenção do ${v.plate} remarcada para ${br(para)} (com conflito)`, 'warn'); } catch (err2) { dsToast(err2.message, 'danger'); }
+    }
+    load();
+  }
+
+  async function alterarPrevisao(v, e) {
+    const d = e.detail;
+    const nova = await dsPrompt({ titulo: `Previsão de término · ${d.code || 'OS'} · ${v.plate}`, texto: 'Até quando o carro fica na oficina. Deixe em branco para “sem previsão”.', rotulo: 'Previsão de término', tipo: 'date', valor: d.expected_return || '', obrigatorio: false, confirmar: 'Salvar' });
+    if (nova == null || nova === (d.expected_return || '')) return;
+    try { await api(`/api/manutencao/os/${d.work_order_id}`, { method: 'PUT', body: { expected_return: nova } }); dsToast(nova ? `Previsão de término: ${br(nova)}` : 'OS sem previsão de término'); load(); } catch (err) { dsToast(err.message, 'danger'); }
+  }
+
+  // 146: arrastar a manutenção agendada para outro dia do MESMO carro (a célula sob o ponteiro dá o dia)
+  const celulaSob = (ev) => document.elementsFromPoint(ev.clientX, ev.clientY).find((el) => el.matches?.('#frCal [data-cal-cell]'));
+  const limpaAlvo = () => $$('#frCal .r3-drop').forEach((el) => el.classList.remove('r3-drop', 'r3-drop-x'));
+  document.addEventListener('dragstart', (ev) => {
+    const b = ev.target.closest?.('#frCal [data-cal-mov]'); if (!b) return;
+    const [vid, idx] = b.dataset.calMov.split('|').map(Number);
+    c.drag = { vid, idx };
+    ev.dataTransfer.effectAllowed = 'move';
+    ev.dataTransfer.setData('text/plain', b.dataset.calMov);
+    b.classList.add('r3-arrastando');
+  });
+  document.addEventListener('dragover', (ev) => {
+    if (!c.drag || !ev.target.closest?.('#frCal')) return;
+    const cell = celulaSob(ev); limpaAlvo();
+    if (!cell) return;
+    const [vid, d] = cell.dataset.calCell.split('|');
+    const ok = Number(vid) === c.drag.vid && d >= c.data.today;
+    cell.classList.add('r3-drop'); if (!ok) cell.classList.add('r3-drop-x');
+    if (ok) { ev.preventDefault(); ev.dataTransfer.dropEffect = 'move'; }
+  });
+  document.addEventListener('drop', (ev) => {
+    if (!c.drag || !ev.target.closest?.('#frCal')) return;
+    ev.preventDefault();
+    const cell = celulaSob(ev); const drag = c.drag; c.drag = null; limpaAlvo();
+    if (!cell) return;
+    const [vid, d] = cell.dataset.calCell.split('|');
+    if (Number(vid) !== drag.vid) return dsToast('Solte no mesmo carro: a manutenção só muda de dia', 'warn');
+    const v = c.data.vehicles.find((y) => y.id === drag.vid); const e = v?.events[drag.idx];
+    if (e && movivel(e)) remarcar(v, e, d);
+  });
+  document.addEventListener('dragend', (ev) => { if (!ev.target.closest?.('#frCal')) return; c.drag = null; limpaAlvo(); $$('#frCal .r3-arrastando').forEach((el) => el.classList.remove('r3-arrastando')); });
 
   document.addEventListener('click', (e) => {
     const t = e.target;
@@ -326,6 +409,7 @@
     const dd = t.closest('[data-cal-dia]'); if (dd) { c.dia = dd.dataset.calDia; c.mode = 'dia'; return render(); }
     const cc = t.closest('[data-cal-cat]'); if (cc) { c.catDia = cc.dataset.calCat; c.dia = cc.dataset.calCatdia; c.mode = 'dia'; return render(); }
     if (t.closest('[data-cal-catclear]')) { c.catDia = ''; return render(); }
+    const rm = t.closest('[data-cal-remarcar]'); if (rm) { const [vid, idx] = rm.dataset.calRemarcar.split('|').map(Number); const v = c.data.vehicles.find((y) => y.id === vid); return void (v && remarcarPorData(v, v.events[idx])); }
     const ev = t.closest('[data-cal-ev]'); if (ev) { const [vid, idx] = ev.dataset.calEv.split('|').map(Number); return void detalheEvento(vid, idx); }
     const vh = t.closest('[data-cal-veh]'); if (vh) openFrotaVehicle(Number(vh.dataset.calVeh));
   });

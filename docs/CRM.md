@@ -181,6 +181,11 @@ Testes: `test/135-ux-comercial.test.js`.
   "Perdido" continua pedindo o motivo). Alternativas acessíveis: o seletor de etapa (teclado), **Ctrl + ← / →** com o cartão
   em foco e, no celular (onde não há arrastar), o botão **↔️ Mover para…** (lista `dsEscolher`). Código: `cxFunil` em
   `public/comercial-ux.js`.
+- **Desfazer (frente 146):** depois de mover a etapa no funil (arrastar, Mover para…, seletor ou teclado), o aviso mostra
+  "De → Para" com o botão **↩️ Desfazer** por ~8 s. Desfazer volta a etapa anterior pela MESMA rota
+  (`PUT /api/crm/opportunities/:id`, nova linha de auditoria `crm.oportunidade_etapa` e nota no histórico). Voltar para
+  "Perdido" usa o motivo já gravado; desfazer "Ganho" não volta a situação do cliente (lead → cliente). Código:
+  `cxFunilDesfazer` em `public/comercial-ux.js`, chamado por `bindOppSelects` (app.js) só depois de gravar.
 - **Lista de clientes:** faixa de indicadores da lista carregada (total, uma por situação — clicar filtra —, empresas PJ,
   com negócio aberto).
 - **Consentimento de marketing no formulário:** marcar ou desmarcar a caixa "Cliente autorizou receber promoções…" passa
