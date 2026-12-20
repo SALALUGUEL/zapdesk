@@ -1663,9 +1663,16 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/rent.js"', `src="/rent.js?v=${BUILD}"`)
   .replace('src="/licitacoes-tender.js"', `src="/licitacoes-tender.js?v=${BUILD}"`)
   .replace('src="/migracao.js"', `src="/migracao.js?v=${BUILD}"`) // 118
+  .replace('src="/tema-inicial.js"', `src="/tema-inicial.js?v=${BUILD}"`) // 144
+  .replace('src="/form-campos.js"', `src="/form-campos.js?v=${BUILD}"`) // 144
+  .replace('href="/css/formularios.css"', `href="/css/formularios.css?v=${BUILD}"`) // 144
   .replace('src="/app.js"', `src="/app.js?v=${BUILD}"`);
+// 144: CSP rígida de scripts no painel — só arquivos do próprio servidor, nenhum script nem handler inline (onclick=…).
+// Estilos inline continuam liberados (a tela usa style=). /ajuda.html, /ds-guia.html, o portal e as páginas de impressão ficam com a CSP de base.
+const CSP_PAINEL = "script-src 'self'; script-src-attr 'none'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'";
 app.get(['/', '/index.html'], (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Content-Security-Policy', CSP_PAINEL);
   res.type('html').send(indexHtml());
 });
 app.use(express.static(path.resolve('public'), {

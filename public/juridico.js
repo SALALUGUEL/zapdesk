@@ -107,9 +107,10 @@ Referência: {{processo.codigo}} — {{processo.objeto}}.
   }
 
   /** Campo de busca + lista para ligar a um registro de outro módulo (sem copiar dados). */
-  const linkField = (tipo, name, label, cur, curLabel) => `<label class="jur-link" data-tipo="${tipo}">${label}
-      <input type="search" placeholder="buscar…" style="width:110px" data-jur-busca />
-      <select name="${name}"><option value="">— nenhum —</option>${cur ? `<option value="${cur}" selected>${esc(curLabel || `#${cur}`)}</option>` : ''}</select></label>`;
+  // 144: campo de vínculo (contrato, sinistro, multa) no padrão .ds-field: busca + escolha
+  const linkField = (tipo, name, label, cur, curLabel) => `<div class="ds-field jur-link" data-tipo="${tipo}" data-fc-chave="${tipo}"><span>${label}</span>
+      <div class="fc-inline"><input type="search" placeholder="buscar…" aria-label="Buscar ${label.toLowerCase()}" style="max-width:120px" data-jur-busca />
+      <select name="${name}" aria-label="${label}"><option value="">— nenhum —</option>${cur ? `<option value="${cur}" selected>${esc(curLabel || `#${cur}`)}</option>` : ''}</select></div><span class="ds-field-error"></span></div>`;
   function wireLinks(root) {
     $$('.jur-link', root).forEach((box) => {
       let tmr;
@@ -129,47 +130,45 @@ Referência: {{processo.codigo}} — {{processo.objeto}}.
 
   function form(c = {}) {
     const m = jr.meta;
-    el('jurProc').innerHTML = `<form class="pt-new" id="jurCaseForm" novalidate>
-      <p><button type="button" class="link" data-jur="${c.id ? 'voltar-detalhe' : 'lista'}">← Voltar</button></p>
-      <h3 style="margin:4px 0">${c.id ? `✏️ ${esc(c.code)}` : '➕ Novo processo ou caso'}</h3>
-      <div class="rep-filters ds-toolbar">
-        <label>Tipo * <select name="kind">${opt(m.kinds, c.kind || 'civel')}</select></label>
-        <label>Polo da empresa * <select name="side">${opt(m.sides, c.side || 'reu')}</select></label>
-        <label style="flex:1">Objeto / resumo * <input name="subject" maxlength="300" required value="${esc(c.subject || '')}" placeholder="ex.: Cobrança de avarias do veículo" /></label>
-      </div>
-      <div class="rep-filters ds-toolbar">
-        <label>Número CNJ <input name="cnj_number" id="jurCnj" maxlength="25" style="width:220px" value="${esc(c.cnj_formatted || '')}" placeholder="NNNNNNN-DD.AAAA.J.TR.OOOO" /> <small id="jurCnjMsg" class="muted"></small></label>
-        <label>Outro número <input name="other_number" maxlength="80" value="${esc(c.other_number || '')}" placeholder="administrativo, AIT, notificação" /></label>
-        <label>Distribuição <input type="date" name="filed_date" value="${esc(c.filed_date || '')}" /></label>
-        <label>Empresa do grupo <select name="entity_id">${list(m.entities, c.entity_id, '— padrão —', (x) => x.fantasia || x.razao)}</select></label>
-      </div>
-      <div class="rep-filters ds-toolbar">
-        <label>Tribunal / órgão <input name="court" maxlength="120" value="${esc(c.court || '')}" placeholder="ex.: TJMT, TRT-23, JARI" /></label>
-        <label>Vara <input name="court_division" maxlength="120" value="${esc(c.court_division || '')}" /></label>
-        <label>Comarca <input name="district" maxlength="120" value="${esc(c.district || '')}" /></label>
-      </div>
-      <div class="rep-filters ds-toolbar">
-        <label>Advogado <select name="lawyer_kind" id="jurLk"><option value="interno"${c.lawyer_kind !== 'externo' ? ' selected' : ''}>Interno (usuário)</option><option value="externo"${c.lawyer_kind === 'externo' ? ' selected' : ''}>Escritório externo</option></select></label>
-        <label class="jur-int">Usuário <select name="lawyer_user_id">${list(m.users, c.lawyer_user_id, '—')}</select></label>
-        <label class="jur-ext">Nome do advogado <input name="lawyer_name" maxlength="160" value="${esc(c.lawyer_name || '')}" /></label>
-        <label class="jur-ext">Escritório <input name="lawyer_office" maxlength="160" value="${esc(c.lawyer_office || '')}" /></label>
-        <label>OAB <input name="lawyer_oab" maxlength="30" style="width:110px" value="${esc(c.lawyer_oab || '')}" placeholder="MT 12345" /></label>
-      </div>
-      <div class="rep-filters ds-toolbar">
-        <label>Valor da causa (R$) <input name="claim_value" inputmode="decimal" style="width:130px" value="${money2(c.claim_cents)}" /></label>
-        <label>Risco (informativo) <select name="risk">${opt(m.risks, c.risk, '—')}</select></label>
-        <label>Estimativa de perda (R$) <input name="risk_value" inputmode="decimal" style="width:130px" value="${money2(c.risk_cents)}" /></label>
-        <label style="flex:1" title="Entra no histórico da classificação, com seu nome e a data">Fundamento da classificação <input name="risk_note" maxlength="1000" placeholder="ex.: jurisprudência do TJMT desfavorável; perícia contrária" /></label>
-      </div>
-      <div class="rep-filters ds-toolbar">
+    const F = window.fc.campo; const S = window.fc.secao; // 144: padrão .ds-form/.ds-field (public/form-campos.js)
+    const voltar = c.id ? 'voltar-detalhe' : 'lista';
+    el('jurProc').innerHTML = `<form class="pt-new fc-form" id="jurCaseForm" novalidate>
+      <div class="fc-topo"><button type="button" class="link" data-jur="${voltar}">← Voltar</button>
+      <h3 class="ds-h2">${c.id ? `✏️ ${esc(c.code)}` : '➕ Novo processo ou caso'}</h3><p class="ds-hint">Os campos com * são obrigatórios.</p></div>
+      <div class="ds-form">
+        ${S('O caso')}
+        ${F('Tipo', `<select name="kind" required>${opt(m.kinds, c.kind || 'civel')}</select>`, { obrigatorio: true, chave: 'tipo' })}
+        ${F('Polo da empresa', `<select name="side" required>${opt(m.sides, c.side || 'reu')}</select>`, { obrigatorio: true, chave: 'polo' })}
+        ${F('Objeto / resumo', `<input name="subject" maxlength="300" required value="${esc(c.subject || '')}" placeholder="ex.: Cobrança de avarias do veículo" />`, { obrigatorio: true, cheio: true, chave: 'objeto|resumo' })}
+        ${S('Número e órgão')}
+        ${F('Número CNJ', `<div class="fc-inline"><input name="cnj_number" id="jurCnj" maxlength="25" value="${esc(c.cnj_formatted || '')}" placeholder="NNNNNNN-DD.AAAA.J.TR.OOOO" /></div><small id="jurCnjMsg" class="ds-hint" aria-live="polite"></small>`, { chave: 'cnj' })}
+        ${F('Outro número', `<input name="other_number" maxlength="80" value="${esc(c.other_number || '')}" placeholder="administrativo, AIT, notificação" />`)}
+        ${F('Distribuição', `<input type="date" name="filed_date" value="${esc(c.filed_date || '')}" />`, { chave: 'distribui' })}
+        ${F('Empresa do grupo', `<select name="entity_id">${list(m.entities, c.entity_id, '— padrão —', (x) => x.fantasia || x.razao)}</select>`)}
+        ${F('Tribunal / órgão', `<input name="court" maxlength="120" value="${esc(c.court || '')}" placeholder="ex.: TJMT, TRT-23, JARI" />`, { chave: 'tribunal' })}
+        ${F('Vara', `<input name="court_division" maxlength="120" value="${esc(c.court_division || '')}" />`)}
+        ${F('Comarca', `<input name="district" maxlength="120" value="${esc(c.district || '')}" />`, { chave: 'comarca' })}
+        ${S('Advogado')}
+        ${F('Advogado', `<select name="lawyer_kind" id="jurLk"><option value="interno"${c.lawyer_kind !== 'externo' ? ' selected' : ''}>Interno (usuário)</option><option value="externo"${c.lawyer_kind === 'externo' ? ' selected' : ''}>Escritório externo</option></select>`)}
+        ${F('Usuário', `<select name="lawyer_user_id">${list(m.users, c.lawyer_user_id, '—')}</select>`, { classe: 'jur-int' })}
+        ${F('Nome do advogado', `<input name="lawyer_name" maxlength="160" value="${esc(c.lawyer_name || '')}" />`, { classe: 'jur-ext', chave: 'nome do advogado' })}
+        ${F('Escritório', `<input name="lawyer_office" maxlength="160" value="${esc(c.lawyer_office || '')}" />`, { classe: 'jur-ext', chave: 'escritorio' })}
+        ${F('OAB', `<input name="lawyer_oab" maxlength="30" value="${esc(c.lawyer_oab || '')}" placeholder="MT 12345" />`, { chave: 'oab' })}
+        ${S('Valores e risco', 'O risco e a estimativa servem só de informação para a provisão contábil; o sistema não decide nada.')}
+        ${F('Valor da causa (R$)', `<input name="claim_value" inputmode="decimal" value="${money2(c.claim_cents)}" placeholder="0,00" />`, { chave: 'valor da causa' })}
+        ${F('Risco (informativo)', `<select name="risk">${opt(m.risks, c.risk, '—')}</select>`, { chave: 'risco' })}
+        ${F('Estimativa de perda (R$)', `<input name="risk_value" inputmode="decimal" value="${money2(c.risk_cents)}" placeholder="0,00" />`, { chave: 'estimativa' })}
+        ${F('Fundamento da classificação', '<input name="risk_note" maxlength="1000" placeholder="ex.: jurisprudência do TJMT desfavorável; perícia contrária" />', { dica: 'Entra no histórico da classificação, com seu nome e a data.', chave: 'fundamento' })}
+        ${S('Vínculos')}
         ${linkField('contrato', 'contract_id', 'Contrato', c.contract_id, c.contract_number)}
         ${linkField('sinistro', 'claim_id', 'Sinistro', c.claim_id, c.claim_code)}
         ${linkField('multa', 'fine_id', 'Multa', c.fine_id, c.fine_ait ? `${c.fine_ait} · ${c.fine_plate}` : c.fine_plate)}
+        ${F('Observações', `<textarea name="notes" rows="2" maxlength="3000">${esc(c.notes || '')}</textarea>`, { cheio: true })}
+        ${c.id ? '' : `${S('Parte contrária', 'Opcional; inclua mais partes depois, na ficha do processo.')}
+        ${F('Nome da parte contrária', '<input name="p_name" maxlength="160" />', { chave: 'parte' })}
+        ${F('CPF/CNPJ da parte', '<input name="p_doc" maxlength="18" inputmode="numeric" />', { chave: 'cpf|cnpj' })}`}
+        <div class="ds-form-actions"><span data-jur-msg></span><button type="button" class="btn" data-jur="${voltar}">Cancelar</button><button class="btn primary">Salvar</button></div>
       </div>
-      <label>Observações <textarea name="notes" rows="2" maxlength="3000">${esc(c.notes || '')}</textarea></label>
-      ${c.id ? '' : `<div class="rep-filters ds-toolbar"><label>Parte contrária (texto) <input name="p_name" maxlength="160" placeholder="nome (opcional; inclua mais partes depois)" /></label><label>CPF/CNPJ <input name="p_doc" maxlength="18" style="width:150px" /></label></div>`}
-      <p class="muted small-note">O risco e a estimativa servem só de informação para a provisão contábil; o sistema não decide nada.</p>
-      <p class="pt-new-actions"><button class="btn primary">Salvar</button> <span class="muted" data-jur-msg></span></p>
     </form>`;
     const f = $('#jurCaseForm');
     const lk = () => { const ext = $('#jurLk').value === 'externo'; $$('.jur-ext', f).forEach((x) => x.classList.toggle('hidden', !ext)); $$('.jur-int', f).forEach((x) => x.classList.toggle('hidden', ext)); };
@@ -180,15 +179,17 @@ Referência: {{processo.codigo}} — {{processo.objeto}}.
       try { const r = await api(`/api/juridico/cnj?numero=${encodeURIComponent(v)}`); msg.textContent = r.ok ? '✅ número conferido' : `⚠️ ${r.error}`; if (r.ok) ev.target.value = r.formatted; } catch { msg.textContent = ''; }
     };
     wireLinks(f);
+    window.fc.ligar(f, $('[data-jur-msg]', f));
     f.onsubmit = async (ev) => {
       ev.preventDefault();
+      if (!window.fc.validar(f)) return;
       const body = Object.fromEntries(new FormData(f));
       delete body.p_name; delete body.p_doc;
       if (!c.id && f.p_name?.value.trim()) body.parties = [{ role: body.side === 'autor' ? 'reu' : 'autor', name: f.p_name.value, doc: f.p_doc.value }];
       try {
         const x = await api(c.id ? `/api/juridico/processos/${c.id}` : '/api/juridico/processos', { method: c.id ? 'PUT' : 'POST', body });
         toast(c.id ? 'Processo salvo' : `Processo ${x.code} cadastrado`); renderCase(x); refreshBadge();
-      } catch (err) { $('[data-jur-msg]', f).textContent = err.message; }
+      } catch (err) { window.fc.erroServidor(f, err, $('[data-jur-msg]', f)); }
     };
   }
 

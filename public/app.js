@@ -551,9 +551,11 @@ async function openChat(id) {
 }
 $('#btnBack').onclick = () => { $('#conversation').classList.remove('open'); state.current = null; renderList(); };
 
+// 144: imagem que não carrega some (no lugar do onerror inline, barrado pela CSP do painel)
+document.addEventListener('error', (e) => { if (e.target?.matches?.('img[data-sem-erro]')) e.target.remove(); }, true);
 function avatarHtml(c, cls = '') {
   const letter = esc(chatName(c).replace(/[^\p{L}\p{N}]/gu, '').slice(0, 1).toUpperCase() || '#');
-  const img = c.avatar ? `<img src="/media/${c.avatar.split('?')[0]}?${c.avatar.split('?')[1] || ''}&k=${encodeURIComponent(state.mediaKey || '')}" alt="" loading="lazy" onerror="this.remove()">` : '';
+  const img = c.avatar ? `<img src="/media/${c.avatar.split('?')[0]}?${c.avatar.split('?')[1] || ''}&k=${encodeURIComponent(state.mediaKey || '')}" alt="" loading="lazy" data-sem-erro>` : '';
   return `<div class="avatar ${cls}">${letter}${img}</div>`;
 }
 function renderHeader() {
@@ -679,7 +681,8 @@ $('#btnSummary').onclick = () => action(async () => {
   box.textContent = '✨ Resumindo…';
   try {
     const { text } = await api(chatUrl('ai/summary'), { method: 'POST' });
-    box.innerHTML = `<button class="icon" onclick="this.parentElement.classList.add('hidden')">✕</button>${fmt(text)}`;
+    box.innerHTML = `<button type="button" class="icon" data-fechar-resumo aria-label="Fechar resumo">✕</button>${fmt(text)}`;
+    box.querySelector('[data-fechar-resumo]').onclick = () => box.classList.add('hidden'); // 144: sem onclick inline (CSP)
   } catch (err) { box.classList.add('hidden'); throw err; }
 });
 
@@ -3558,7 +3561,7 @@ function cqInput() {
 }
 function quoteHtml(q, { title = 'Cotação' } = {}) {
   const v = q.vehicle;
-  return `<div class="com-q-head">${v.photo ? `<img src="${esc(v.photo)}" alt="" onerror="this.remove()">` : ''}<div><b>${esc(`${v.brand} ${v.model}${v.year ? ` ${v.year}` : ''}`)}</b><br><span class="muted">${esc(v.category || '')} ou similar${v.passengers ? ` · ${v.passengers} lugares` : ''}</span></div></div>
+  return `<div class="com-q-head">${v.photo ? `<img src="${esc(v.photo)}" alt="" data-sem-erro>` : ''}<div><b>${esc(`${v.brand} ${v.model}${v.year ? ` ${v.year}` : ''}`)}</b><br><span class="muted">${esc(v.category || '')} ou similar${v.passengers ? ` · ${v.passengers} lugares` : ''}</span></div></div>
     <table class="com-q">
       <tr><td colspan="2" class="muted">${q.period?.start_at ? `${fmtDT2(q.period.start_at)} → ${fmtDT2(q.period.end_at)} · ` : ''}<b>${q.days} diária${q.days > 1 ? 's' : ''}</b></td></tr>
       <tr><td>Locação <small class="muted">(${money(q.rental.dailyCents)} × ${q.days})</small></td><td class="num">${money(q.rental.cents)}</td></tr>
@@ -4836,6 +4839,10 @@ async function loadPortalCfg() {
   const f = $('#portalCfg');
   try { pt.meta = null; await portalMeta(); } catch (err) { return alert(err.message); }
   const s = pt.meta.settings;
+  // 144: site, e-mail e Dropbox são da instalação: fora da empresa principal a tela fica só de leitura (o servidor já recusa salvar)
+  $('#portalCfgSo')?.remove();
+  [...f.elements].forEach((el) => { el.disabled = s.pode_configurar === false; });
+  if (s.pode_configurar === false) f.insertAdjacentHTML('afterbegin', '<div class="ds-alert warn" id="portalCfgSo"><strong>Só na empresa principal.</strong> O site, o e-mail de envio e o Dropbox do portal são configurados pelo administrador da empresa principal.</div>');
   f.elements.enabled.checked = s.enabled; f.elements.notify_whatsapp.checked = s.notify_whatsapp; f.elements.track_url.value = s.track_url || '';
   f.elements.login_enabled.checked = s.login_enabled; f.elements.docs_enabled.checked = s.docs_enabled; f.elements.docs_root.value = s.docs_root || '/Portal SAL';
   f.elements.docs_root_clientes.value = s.docs_root_clientes || ''; f.elements.docs_root_fornecedores.value = s.docs_root_fornecedores || '';
@@ -5321,43 +5328,55 @@ function frUnitSelect(m, x) {
   const units = [...(m.units || [])];
   if (x.unit_id && !units.some((u) => u.id === x.unit_id)) units.push({ id: x.unit_id, name: x.unit_name || `Unidade ${x.unit_id}` });
   if (!units.length) return '';
-  return `<label>Unidade${m.restricted ? ' *' : ''} <select name="unit_id">${m.restricted ? '' : '<option value="">— sem unidade —</option>'}${units.map((u) => `<option value="${u.id}" ${u.id === x.unit_id ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select></label>`;
+  return window.fc.campo('Unidade', `<select name="unit_id"${m.restricted ? ' required' : ''}>${m.restricted ? '' : '<option value="">— sem unidade —</option>'}${units.map((u) => `<option value="${u.id}" ${u.id === x.unit_id ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select>`, { obrigatorio: !!m.restricted, chave: 'unidade' });
 }
 $('#frNew').onclick = () => frotaForm(null);
+// 144: cadastro do veículo no padrão .ds-form/.ds-field (public/form-campos.js): obrigatórios marcados e erro embaixo do campo
 function frotaForm(v) {
   const m = fr.meta; const x = v || {};
-  const inp = (name, label, extra = '') => `<label>${label} <input name="${name}" value="${esc(x[name] ?? '')}" ${extra} /></label>`;
-  const dt = (name, label) => `<label>${label} <input type="date" name="${name}" value="${x[name] || ''}" /></label>`;
+  const F = window.fc.campo; const S = window.fc.secao;
+  const inp = (name, label, extra = '', o = {}) => F(label, `<input name="${name}" value="${esc(x[name] ?? '')}" ${extra} />`, o);
+  const dt = (name, label, o = {}) => F(label, `<input type="date" name="${name}" value="${x[name] || ''}" />`, o);
+  const reais = (c) => (c != null ? (c / 100).toFixed(2).replace('.', ',') : '');
+  $('#frForm').classList.add('fc-form');
   $('#frForm').innerHTML = `
-    <p><button type="button" class="link" data-fr-cancelform>← Voltar</button></p>
-    <h3 style="margin:4px 0">${v ? `✏️ Editar ${esc(v.plate)}` : '➕ Cadastrar veículo'}</h3>
-    <div class="rep-filters">${inp('plate', 'Placa *', 'required placeholder="ABC1D23" style="text-transform:uppercase"')}${inp('brand', 'Marca')}${inp('model', 'Modelo')}${inp('version', 'Versão')}${inp('year', 'Ano', 'inputmode="numeric"')}${inp('color', 'Cor')}</div>
-    <div class="rep-filters">${inp('category', 'Categoria')}${frUnitSelect(m, x)}${inp('unit', 'Filial (texto da planilha)')}${inp('renavam', 'Renavam', 'inputmode="numeric"')}${inp('chassis', 'Chassi')}
-      <label>Situação <select name="status">${Object.entries(m.status).map(([k, l]) => `<option value="${k}" ${k === (x.status || 'disponivel') ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>
-    <h4 class="dash-h">Quilometragem e revisão</h4>
-    <div class="rep-filters">${inp('km', 'Km atual', 'inputmode="numeric"')}${inp('tank_liters', 'Tanque (litros)', 'inputmode="numeric" title="Capacidade do tanque: alerta de abastecimento acima do tanque"')}${inp('last_rev_km', 'Km da última revisão', 'inputmode="numeric"')}${dt('last_rev_date', 'Data da última revisão')}
-      ${inp('rev_every_km', `Revisão a cada (km)`, `inputmode="numeric" placeholder="${m.default_rev.km}"`)}${inp('rev_every_months', 'ou a cada (meses)', `inputmode="numeric" placeholder="${m.default_rev.months}"`)}</div>
-    <h4 class="dash-h">Vencimentos</h4>
-    <div class="rep-filters">${dt('ipva_due', 'IPVA')}${dt('licensing_due', 'Licenciamento')}${dt('insurance_due', 'Seguro')}</div>
-    <h4 class="dash-h">Custos (para a rentabilidade)</h4>
-    <div class="rep-filters">
-      <label>Valor de compra (R$) <input name="purchase" inputmode="decimal" placeholder="0,00" value="${x.purchase_cents != null ? (x.purchase_cents / 100).toFixed(2).replace('.', ',') : ''}" /></label>
+    <div class="fc-topo"><button type="button" class="link" data-fr-cancelform>← Voltar</button>
+    <h3 class="ds-h2">${v ? `✏️ Editar ${esc(v.plate)}` : '➕ Cadastrar veículo'}</h3><p class="ds-hint">Os campos com * são obrigatórios.</p></div>
+    <div class="ds-form">
+      ${S('Identificação')}
+      ${inp('plate', 'Placa', 'required maxlength="8" autocapitalize="characters" placeholder="ABC1D23" style="text-transform:uppercase"', { obrigatorio: true, chave: 'placa', dica: 'Padrão antigo ou Mercosul.' })}
+      ${inp('brand', 'Marca', 'maxlength="60"', { chave: 'marca' })}${inp('model', 'Modelo', 'maxlength="80"', { chave: 'modelo' })}${inp('version', 'Versão', 'maxlength="80"')}
+      ${inp('year', 'Ano', 'inputmode="numeric" maxlength="4"', { chave: 'ano' })}${inp('color', 'Cor', 'maxlength="40"')}
+      ${inp('renavam', 'Renavam', 'inputmode="numeric"', { chave: 'renavam' })}${inp('chassis', 'Chassi', 'autocapitalize="characters"', { chave: 'chassi' })}
+      ${S('Categoria e lotação')}
+      ${inp('category', 'Categoria', '', { chave: 'categoria' })}${frUnitSelect(m, x)}${inp('unit', 'Filial (texto da planilha)')}
+      ${F('Situação', `<select name="status">${Object.entries(m.status).map(([k, l]) => `<option value="${k}" ${k === (x.status || 'disponivel') ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`, { chave: 'situa' })}
+      ${S('Quilometragem e revisão')}
+      ${inp('km', 'Km atual', 'inputmode="numeric"', { chave: 'km atual|quilometragem' })}${inp('tank_liters', 'Tanque (litros)', 'inputmode="numeric"', { dica: 'Capacidade: alerta de abastecimento acima do tanque.', chave: 'tanque' })}
+      ${inp('last_rev_km', 'Km da última revisão', 'inputmode="numeric"')}${dt('last_rev_date', 'Data da última revisão')}
+      ${inp('rev_every_km', 'Revisão a cada (km)', `inputmode="numeric" placeholder="${m.default_rev.km}"`)}${inp('rev_every_months', 'ou a cada (meses)', `inputmode="numeric" placeholder="${m.default_rev.months}"`)}
+      ${S('Vencimentos')}
+      ${dt('ipva_due', 'IPVA', { chave: 'ipva' })}${dt('licensing_due', 'Licenciamento', { chave: 'licenciamento' })}${dt('insurance_due', 'Seguro', { chave: 'seguro' })}
+      ${S('Custos (para a rentabilidade)')}
+      ${F('Valor de compra (R$)', `<input name="purchase" inputmode="decimal" placeholder="0,00" value="${reais(x.purchase_cents)}" />`, { chave: 'valor de compra' })}
       ${dt('purchase_date', 'Data de compra')}
-      <label title="Parcela do financiamento + seguro + IPVA e licenciamento divididos por 12 + rastreador">Custo fixo mensal (R$) <input name="fixed_monthly" inputmode="decimal" placeholder="parcela + seguro + IPVA/12 + rastreador" value="${x.fixed_monthly_cents != null ? (x.fixed_monthly_cents / 100).toFixed(2).replace('.', ',') : ''}" /></label>
-    </div>
-    <label>Observações <textarea name="notes" rows="3">${esc(x.notes || '')}</textarea></label>
-    <div class="pt-new-actions"><button class="btn primary">Salvar</button> <span class="muted" data-fr-msg></span></div>`;
+      ${F('Custo fixo mensal (R$)', `<input name="fixed_monthly" inputmode="decimal" placeholder="0,00" value="${reais(x.fixed_monthly_cents)}" />`, { dica: 'Parcela do financiamento + seguro + IPVA e licenciamento divididos por 12 + rastreador.', chave: 'custo fixo' })}
+      ${F('Observações', `<textarea name="notes" rows="3">${esc(x.notes || '')}</textarea>`, { cheio: true })}
+      <div class="ds-form-actions"><span data-fr-msg></span><button type="button" class="btn" data-fr-cancelform>Cancelar</button><button class="btn primary">Salvar</button></div>
+    </div>`;
   fr.editing = v ? v.id : null;
+  window.fc.ligar($('#frForm'), $('#frForm [data-fr-msg]'));
   frPane('frForm');
 }
 $('#frForm').addEventListener('click', (e) => { if (e.target.closest('[data-fr-cancelform]')) return fr.editing ? renderFrotaVehicle() : (frPane('frList'), loadFrotaList()); });
 $('#frForm').addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (!window.fc.validar(e.target)) return;
   const body = Object.fromEntries(new FormData(e.target));
   try {
     fr.cur = fr.editing ? await api(`/api/frota/veiculos/${fr.editing}`, { method: 'PUT', body }) : await api('/api/frota/veiculos', { method: 'POST', body });
     toast('Veículo salvo'); renderFrotaVehicle(); refreshFrotaBadge();
-  } catch (err) { $('[data-fr-msg]', e.target).textContent = err.message; }
+  } catch (err) { window.fc.erroServidor(e.target, err, $('[data-fr-msg]', e.target)); }
 });
 
 // ============================================================== 🔔 Avisos automáticos (Ajustes) — docs/AVISOS.md
@@ -6013,24 +6032,33 @@ async function loadFin() {
   try {
     const q = new URLSearchParams({ q: $('#finSearch').value, audience: $('#finAudience').value, status: $('#finStatus').value });
     const [s, { list }] = await Promise.all([refreshFinBadge(), api(`/api/financeiro/lancamentos?${q}`)]);
+    // 144: indicadores, tabela, situação e estados vazio/erro já no padrão (.ds-kpi/.ds-table/.ds-badge/dsEmpty)
     if (s) $('#finCards').innerHTML = [
       [money(s.a_receber_cents), `A receber (${s.a_receber})`], [money(s.receber_vencido_cents), `Clientes vencidos (${s.receber_vencido})`, s.receber_vencido],
       [money(s.recebido_mes_cents), 'Recebido no mês'], [money(s.a_pagar_cents), `A pagar (${s.a_pagar})`], [money(s.pagar_vencido_cents), `Fornecedores vencidos (${s.pagar_vencido})`, s.pagar_vencido],
       [money(s.pago_mes_cents), 'Pago no mês'],
-    ].map(([n, l, alert]) => `<div class="pt-card ${alert ? 'fr-card-alert' : ''}"><b>${n}</b><span>${l}</span></div>`).join('');
+    ].map(([n, l, alert]) => `<div class="ds-kpi${alert ? ' fin-kpi-alert' : ''}"><span class="ds-kpi-label">${l}</span><strong class="ds-kpi-value ds-num">${n}</strong></div>`).join('');
     const ed = fin.meta.can_edit;
-    $('#finTable').innerHTML = list.length ? `<tr><th>Quem</th><th>Descrição</th><th>Valor</th><th>Vencimento</th><th>Situação</th><th></th></tr>${list.map((x) => `
+    fin.list = list;
+    if (!list.length) {
+      $('#finTable').innerHTML = '<tr><td colspan="6"></td></tr>';
+      window.dsEmpty($('#finTable td'), { icone: '📒', titulo: 'Nenhum lançamento', texto: 'Nada com esse filtro. Mude a situação ou o tipo, ou procure por outro nome.', acao: ed ? { rotulo: '➕ Novo lançamento', onClick: () => $('#finNew').click() } : undefined });
+      return;
+    }
+    const finSit = (x) => (x.status === 'pago' ? 'ok' : x.status === 'cancelado' ? 'muted' : x.status !== 'aberto' ? 'info' : x.alert?.level === 'vencido' ? 'danger' : 'warn');
+    $('#finTable').innerHTML = `<thead><tr><th>Quem</th><th>Descrição</th><th class="ds-num">Valor</th><th>Vencimento</th><th>Situação</th><th><span class="ds-sr">Ações</span></th></tr></thead><tbody>${list.map((x) => `
       <tr data-fin="${x.id}"><td>${x.audience === 'cliente' ? '👤' : '🏭'} <b>${esc(x.name || '—')}</b><br><small class="muted">${esc(finDoc(x.doc))}</small></td>
       <td>${esc(x.description)}${x.ref ? ` <small class="muted">· ${esc(x.ref)}</small>` : ''}${x.plate ? ` <small class="muted">· 🚗 ${esc(x.plate)}</small>` : ''}${x.visible ? '' : '<br><small class="muted">🔒 não aparece no site</small>'}${x.notes ? `<br><small class="muted">📝 ${esc(x.notes.slice(0, 80))}</small>` : ''}</td>
-      <td>${money(x.amount_cents)}${x.method_label ? `<br><small class="muted">${esc(x.method_label)}</small>` : ''}</td>
+      <td class="ds-num">${money(x.amount_cents)}${x.method_label ? `<br><small class="muted">${esc(x.method_label)}</small>` : ''}</td>
       <td>${frD(x.due_date)}${x.alert ? `<br>${frAlerts([x.alert])}` : ''}</td>
-      <td>${esc(x.status_label)}${x.paid_at ? `<br><small class="muted">em ${frD(x.paid_at)}</small>` : ''}</td>
-      <td class="row">${x.has_file ? `<a class="btn small" href="/api/financeiro/lancamentos/${x.id}/arquivo?view=1" target="_blank" rel="noopener">📄</a>` : ''}
+      <td>${window.dsBadge(x.status_label, finSit(x))}${x.paid_at ? `<br><small class="muted">em ${frD(x.paid_at)}</small>` : ''}</td>
+      <td class="row">${x.has_file ? `<a class="btn small" href="/api/financeiro/lancamentos/${x.id}/arquivo?view=1" target="_blank" rel="noopener" aria-label="Abrir o arquivo">📄</a>` : ''}
         ${ed && x.status === 'aberto' && x.audience === 'cliente' && x.source !== 'faturamento' && window.mktBenefitDialog ? '<button class="btn small" data-fin-act="beneficio" title="Benefício do Marketing (cupom/indicação aprovados)">🎁</button> ' : ''}${ed && x.status === 'aberto' ? `<button class="btn small" data-fin-act="pago">✅ ${x.audience === 'cliente' ? 'Recebido' : 'Pago'}</button> <button class="btn small" data-fin-act="avisar" title="Manda no WhatsApp com o boleto/nota">📲 Avisar</button>${!['faturamento', 'acordo'].includes(x.source) && window.finParcialDialog ? ' <button class="btn small" data-fin-act="parcial" title="Recebeu/pagou só uma parte: o saldo vira uma cobrança nova">💵 Parcial</button>' : ''}` : ''}
-        ${ed ? `<button class="btn small" data-fin-act="editar">✏️</button>` : ''}</td></tr>`).join('')}`
-      : '<tr><td class="muted">Nenhum lançamento com esse filtro.</td></tr>';
-    fin.list = list;
-  } catch (err) { $('#finTable').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
+        ${ed ? `<button class="btn small" data-fin-act="editar" aria-label="Editar lançamento">✏️</button>` : ''}</td></tr>`).join('')}</tbody>`;
+  } catch (err) {
+    $('#finTable').innerHTML = '<tr><td colspan="6"></td></tr>';
+    window.dsError($('#finTable td'), err, () => loadFin());
+  }
 }
 $('#finTable').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-fin-act]'); if (!b) return;

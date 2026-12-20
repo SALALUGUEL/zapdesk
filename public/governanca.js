@@ -178,8 +178,8 @@
   }
   function imprimirAta() {
     const m = gx.reuniaoObj; if (!m) return;
-    const w = window.open('', '_blank'); if (!w) return;
-    w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(m.code)} ${esc(m.title)}</title><style>body{font-family:sans-serif;max-width:800px;margin:24px auto;line-height:1.45}pre{white-space:pre-wrap;font-family:inherit}small{color:#555}</style></head><body>
+    // 144: impressão pelo quadro oculto (printHtml de app.js), sem janela nova nem document.write
+    printHtml(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(m.code)} ${esc(m.title)}</title><style>body{font-family:sans-serif;max-width:800px;margin:24px auto;line-height:1.45}pre{white-space:pre-wrap;font-family:inherit}small{color:#555}</style></head><body>
       <h2>${esc(m.code)} · ${esc(m.title)}</h2><p>${esc(m.kind_label)} · ${br(m.date)}${m.time ? ` ${esc(m.time)}` : ''}${m.location ? ` · ${esc(m.location)}` : ''}${m.entity_name ? ` · ${esc(m.entity_name)}` : ''}</p>
       <p><b>Participantes:</b> ${m.participantes.map((p) => esc(p.name)).join(', ') || '—'}${m.externos ? `<br><b>Convidados:</b> ${esc(m.externos)}` : ''}</p>
       <h3>Pauta</h3><pre>${esc(m.pauta || '—')}</pre><h3>Ata</h3><pre>${esc(m.ata || '—')}</pre>
@@ -187,7 +187,6 @@
       ${m.acoes.length ? `<h3>Deliberações</h3><ol>${m.acoes.map((a) => `<li>${esc(a.code)}: ${esc(a.what)} — ${esc(a.who_name)}, até ${br(a.due_date)} (${esc(a.status_label)})</li>`).join('')}</ol>` : ''}
       ${m.status === 'ata_aprovada' ? `<p><small>Ata aprovada por ${esc(m.approved_by_name || '')} em ${dt(m.approved_at)}. Código de integridade (SHA-256): ${esc(m.ata_hash)}</small></p><p><small>Ciência: ${m.ciencias.map((c) => `${esc(c.name)} ${c.valida ? `(${dt(c.at)})` : '(pendente)'}`).join('; ')}</small></p>` : '<p><small>Ata ainda não aprovada.</small></p>'}
       </body></html>`);
-    w.document.close(); w.focus(); w.print();
   }
 
   // ======================================================== OBRIGAÇÕES SOCIETÁRIAS

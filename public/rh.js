@@ -110,52 +110,51 @@
 
   function form(e = {}) {
     const m = rh.meta;
-    el('rhCol').innerHTML = `<form class="pt-new" id="rhEmpForm" novalidate>
-      <p><button type="button" class="link" data-rh="${e.id ? 'voltar-detalhe' : 'lista'}">← Voltar</button></p>
-      <h3 style="margin:4px 0">${e.id ? `✏️ ${esc(e.name)}` : '➕ Novo colaborador'}</h3>
-      <div class="rep-filters ds-toolbar">
-        <label style="flex:1">Nome completo * <input name="name" maxlength="160" required value="${esc(e.name || '')}" /></label>
-        <label>Matrícula <input name="registration" maxlength="30" value="${esc(e.registration || '')}" style="width:110px" /></label>
-        <label>CPF <input name="cpf" inputmode="numeric" maxlength="14" value="${esc(e.cpf ? cpfTxt(e.cpf) : '')}" style="width:140px" /></label>
-        <label>PIS/NIS <input name="pis" inputmode="numeric" maxlength="14" value="${esc(e.pis || '')}" style="width:130px" /></label>
-        <label>Nascimento <input type="date" name="birth_date" value="${esc(e.birth_date || '')}" /></label>
+    const F = window.fc.campo; const S = window.fc.secao; // 144: padrão .ds-form/.ds-field (public/form-campos.js)
+    const voltar = e.id ? 'voltar-detalhe' : 'lista';
+    el('rhCol').innerHTML = `<form class="pt-new fc-form" id="rhEmpForm" novalidate>
+      <div class="fc-topo"><button type="button" class="link" data-rh="${voltar}">← Voltar</button>
+      <h3 class="ds-h2">${e.id ? `✏️ ${esc(e.name)}` : '➕ Novo colaborador'}</h3><p class="ds-hint">Os campos com * são obrigatórios.</p></div>
+      <div class="ds-form">
+        ${S('Identificação')}
+        ${F('Nome completo', `<input name="name" maxlength="160" required autocomplete="off" value="${esc(e.name || '')}" />`, { obrigatorio: true, cheio: true, chave: 'nome' })}
+        ${F('Matrícula', `<input name="registration" maxlength="30" value="${esc(e.registration || '')}" />`, { chave: 'matricula' })}
+        ${F('CPF', `<input name="cpf" inputmode="numeric" maxlength="14" value="${esc(e.cpf ? cpfTxt(e.cpf) : '')}" placeholder="000.000.000-00" />`, { chave: 'cpf' })}
+        ${F('PIS/NIS', `<input name="pis" inputmode="numeric" maxlength="14" value="${esc(e.pis || '')}" />`, { chave: 'pis|nis' })}
+        ${F('Nascimento', `<input type="date" name="birth_date" value="${esc(e.birth_date || '')}" />`, { chave: 'nascimento' })}
+        ${S('Cargo e lotação')}
+        ${F('Cargo', `<input name="role_title" maxlength="100" value="${esc(e.role_title || '')}" placeholder="ex.: Motorista" />`)}
+        ${F('Cargo da tabela', `<select name="position_id" data-rh-pos="${e.position_id || ''}"><option value="">—</option></select>`, { chave: 'cargo da tabela' })}
+        ${F('Setor', `<select name="department_id">${list(m.departments, e.department_id, '—')}</select>`, { chave: 'setor' })}
+        ${F('Empresa empregadora', `<select name="entity_id">${list(m.entities, e.entity_id, '—', (x) => x.fantasia || x.razao)}</select>`)}
+        ${F('Unidade', `<select name="unit_id">${m.restricted ? list(m.units, e.unit_id, '').replace('<option value=""></option>', '') : list(m.units, e.unit_id, '—')}</select>`)}
+        ${e.id ? `${S('Se o cargo mudou (112)')}
+        ${F('Data da troca', '<input type="date" name="role_change_date" />', { dica: 'Vazio = hoje; pode ser futura.' })}
+        ${F('Muda o risco ocupacional (PCMSO)?', '<select name="risk_change"><option value="a_definir">A definir</option><option value="sim">Sim (precisa de ASO de mudança)</option><option value="nao">Não</option></select>')}` : ''}
+        ${S('Vínculo e contato')}
+        ${F('Vínculo', `<select name="bond" required>${opt(m.bonds, e.bond || 'clt')}</select>`, { obrigatorio: true, chave: 'vinculo' })}
+        ${F('Admissão / início', `<input type="date" name="admission_date" required value="${esc(e.admission_date || '')}" />`, { obrigatorio: true, chave: 'admissao' })}
+        ${F('Término previsto', `<input type="date" name="contract_end_date" value="${esc(e.contract_end_date || '')}" />`, { dica: 'Estágio ou contrato temporário.', chave: 'termino' })}
+        ${F('WhatsApp', `<input name="phone" inputmode="tel" maxlength="20" value="${esc(e.phone ? phoneTxt(e.phone) : '')}" placeholder="(65) 99999-0000" />`, { chave: 'whatsapp|telefone|celular' })}
+        ${F('E-mail', `<input type="email" name="email" maxlength="160" value="${esc(e.email || '')}" />`, { chave: 'e-mail|email' })}
+        ${F('Usuário do sistema', `<select name="user_id">${list(m.users, e.user_id, '— nenhum —', (x) => `${x.name} (${x.username})`)}</select>`, { chave: 'usuario' })}
+        <label class="fc-check ds-full"><input type="checkbox" name="notify_tasks" ${e.id && !e.notify_tasks ? '' : 'checked'} /> Aceita aviso de tarefa no WhatsApp</label>
+        ${S('Jornada', 'Usada no espelho de ponto (horas extras, atrasos, faltas e banco de horas). Com jornada semanal menor que a soma dos dias (ex.: 44 h com 8 h de segunda a sexta), o sábado fica com o que sobra.')}
+        ${F('Jornada diária', `<input name="daily_hours" value="${hm(e.daily_minutes)}" placeholder="08:00" inputmode="numeric" />`, { dica: 'Horas:minutos.', chave: 'jornada diaria' })}
+        ${F('Jornada semanal', `<input name="weekly_hours" value="${hm(e.weekly_minutes)}" placeholder="44:00" inputmode="numeric" />`, { dica: 'Horas:minutos.', chave: 'jornada semanal' })}
+        <div class="ds-field ds-full" role="group" aria-label="Dias de trabalho"><span>Dias de trabalho</span><div class="fc-opcoes">${WD.map((n, i) => `<label><input type="checkbox" name="wd" value="${i}" ${(e.work_days || '12345').includes(String(i)) ? 'checked' : ''} /> ${n}</label>`).join('')}</div></div>
+        ${S('Remuneração', 'CPF, PIS, nascimento, salário, dados bancários e observações só aparecem para quem tem "RH: gerenciar". Não registre aqui dados de saúde (CID, diagnóstico).')}
+        ${F('Salário (R$)', `<input name="salary" inputmode="decimal" value="${money2(e.salary_cents)}" placeholder="0,00" />`, { chave: 'salario' })}
+        ${F('Dados bancários', `<input name="bank_info" maxlength="500" value="${esc(e.bank_info || '')}" placeholder="Banco, agência, conta ou chave Pix" />`, { dica: 'Guardados cifrados.', chave: 'bancari' })}
+        ${F('Observações (reservado ao RH)', `<textarea name="notes" rows="2" maxlength="2000">${esc(e.notes || '')}</textarea>`, { cheio: true })}
+        <div class="ds-form-actions"><span data-rh-msg></span><button type="button" class="btn" data-rh="${voltar}">Cancelar</button><button class="btn primary">Salvar</button></div>
       </div>
-      <div class="rep-filters ds-toolbar">
-        <label>Cargo <input name="role_title" maxlength="100" value="${esc(e.role_title || '')}" placeholder="ex.: Motorista" /></label>
-        <label>Cargo da tabela <select name="position_id" data-rh-pos="${e.position_id || ''}"><option value="">—</option></select></label>
-        <label>Setor <select name="department_id">${list(m.departments, e.department_id, '—')}</select></label>
-        <label>Empresa empregadora <select name="entity_id">${list(m.entities, e.entity_id, '—', (x) => x.fantasia || x.razao)}</select></label>
-        <label>Unidade <select name="unit_id">${m.restricted ? list(m.units, e.unit_id, '').replace('<option value=""></option>', '') : list(m.units, e.unit_id, '—')}</select></label>
-      </div>
-      ${e.id ? `<div class="rep-filters ds-toolbar"><span class="muted">Se o cargo mudou (112):</span>
-        <label>Data da troca <input type="date" name="role_change_date" title="Vazio = hoje; pode ser futura" /></label>
-        <label>Muda o risco ocupacional (PCMSO)? <select name="risk_change"><option value="a_definir">A definir</option><option value="sim">Sim (precisa de ASO de mudança)</option><option value="nao">Não</option></select></label></div>` : ''}
-      <div class="rep-filters ds-toolbar">
-        <label>Vínculo * <select name="bond">${opt(m.bonds, e.bond || 'clt')}</select></label>
-        <label>Admissão / início * <input type="date" name="admission_date" required value="${esc(e.admission_date || '')}" /></label>
-        <label>Término previsto (estágio/temporário) <input type="date" name="contract_end_date" value="${esc(e.contract_end_date || '')}" /></label>
-        <label>WhatsApp <input name="phone" inputmode="tel" maxlength="20" value="${esc(e.phone ? phoneTxt(e.phone) : '')}" placeholder="(65) 99999-0000" /></label>
-        <label>E-mail <input type="email" name="email" maxlength="160" value="${esc(e.email || '')}" /></label>
-        <label>Usuário do sistema <select name="user_id">${list(m.users, e.user_id, '— nenhum —', (x) => `${x.name} (${x.username})`)}</select></label>
-        <label class="check"><input type="checkbox" name="notify_tasks" ${e.id && !e.notify_tasks ? '' : 'checked'} /> aceita aviso de tarefa no WhatsApp</label>
-      </div>
-      <div class="rep-filters ds-toolbar">
-        <label>Jornada diária <input name="daily_hours" value="${hm(e.daily_minutes)}" placeholder="08:00" style="width:80px" /></label>
-        <label>Jornada semanal <input name="weekly_hours" value="${hm(e.weekly_minutes)}" placeholder="44:00" style="width:80px" /></label>
-        <span>Dias de trabalho: ${WD.map((n, i) => `<label class="check"><input type="checkbox" name="wd" value="${i}" ${(e.work_days || '12345').includes(String(i)) ? 'checked' : ''} /> ${n}</label>`).join(' ')}</span>
-      </div>
-      <p class="muted small-note">A jornada é usada no espelho de ponto (horas extras, atrasos, faltas e banco de horas). Com jornada semanal menor que a soma dos dias (ex.: 44 h com 8 h de segunda a sexta), o sábado fica com o que sobra.</p>
-      <div class="rep-filters ds-toolbar">
-        <label>Salário (R$) <input name="salary" inputmode="decimal" value="${money2(e.salary_cents)}" style="width:120px" /></label>
-        <label style="flex:1">Dados bancários (guardados cifrados) <input name="bank_info" maxlength="500" value="${esc(e.bank_info || '')}" placeholder="Banco, agência, conta ou chave Pix" /></label>
-      </div>
-      <label>Observações (reservado ao RH) <textarea name="notes" rows="2" maxlength="2000">${esc(e.notes || '')}</textarea></label>
-      <p class="muted small-note">CPF, PIS, nascimento, salário, dados bancários e observações só aparecem para quem tem "RH: gerenciar". Não registre aqui dados de saúde (CID, diagnóstico).</p>
-      <p class="pt-new-actions"><button class="btn primary">Salvar</button> <span class="muted" data-rh-msg></span></p>
     </form>`;
     window.rhPessoal?.fillPositions($('#rhEmpForm [data-rh-pos]')); // 089
+    window.fc.ligar($('#rhEmpForm'), $('#rhEmpForm [data-rh-msg]'));
     $('#rhEmpForm').onsubmit = async (ev) => {
       ev.preventDefault();
+      if (!window.fc.validar(ev.target)) return;
       const body = Object.fromEntries(new FormData(ev.target));
       body.notify_tasks = ev.target.notify_tasks.checked ? '1' : '0';
       delete body.wd;
@@ -164,7 +163,7 @@
       try {
         const x = await api(e.id ? `/api/rh/colaboradores/${e.id}` : '/api/rh/colaboradores', { method: e.id ? 'PUT' : 'POST', body });
         toast(e.id ? 'Cadastro salvo' : 'Colaborador cadastrado'); renderEmployee(x);
-      } catch (err) { $('[data-rh-msg]', ev.target).textContent = err.message; }
+      } catch (err) { window.fc.erroServidor(ev.target, err, $('[data-rh-msg]', ev.target)); }
     };
   }
 
@@ -530,8 +529,7 @@
       ${espelhoTotals(t)}${espelhoTable(t)}
       <p><small>${esc(t.aviso)}</small></p>
       <div class="sig"><div>Colaborador(a)</div><div>Responsável pelo RH</div></div></body></html>`;
-    if (typeof printHtml === 'function') printHtml(html);
-    else { const w = window.open('', '_blank'); if (!w) return dsToast('Libere as janelas do navegador para imprimir.', 'warn'); w.document.write(html); w.document.close(); w.print(); }
+    printHtml(html); // 144: quadro oculto de app.js (sem document.write em janela nova)
   }
 
   // ---------- regras da empresa

@@ -401,3 +401,6 @@ Tudo é só de pessoas (`rh.*` e `rh.escalas` são `HUMAN_ONLY`; as funções ex
   - Férias coletivas: `GET /ferias-coletivas`, `POST /ferias-coletivas/simular`, `POST /ferias-coletivas`, `GET|PUT /ferias-coletivas/:id`, `POST /ferias-coletivas/:id/confirmar`, `POST /ferias-coletivas/:id/cancelar`, `GET /ferias-coletivas/:id/aviso`
   - Fechamento: `GET /fechamentos`, `GET /fechamentos/situacao?mes=&entity_id=`, `POST /fechamentos` (`{ mes, entity_id, note }`), `POST /fechamentos/:id/reabrir` (`{ reason }`)
   - ASO: `GET /aso/alertas`, `GET|PUT /aso/regras` (`{ return_after_days }`)
+
+## Formulário no padrão visual (frente 144)
+O formulário de cadastro desta tela usa `.ds-form`/`.ds-field` (`window.fc`, `public/form-campos.js`): campos agrupados em seções, obrigatórios com *, e o erro aparece embaixo do campo (inclusive o que vem do servidor, quando a mensagem cita o campo). Só apresentação: as regras e as validações continuam no servidor. Ver docs/UX-PADRAO.md.
