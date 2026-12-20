@@ -1611,6 +1611,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('href="/css/comercial.css"', `href="/css/comercial.css?v=${BUILD}"`)
   .replace('src="/comercial-ux.js"', `src="/comercial-ux.js?v=${BUILD}"`)
   .replace('href="/css/lion.css"', `href="/css/lion.css?v=${BUILD}"`).replace('src="/lion-assistente.js"', `src="/lion-assistente.js?v=${BUILD}"`) // 132
+  .replace('href="/css/financeiro.css"', `href="/css/financeiro.css?v=${BUILD}"`)
   .replace('src="/tarefas.js"', `src="/tarefas.js?v=${BUILD}"`)
   .replace('src="/empresas.js"', `src="/empresas.js?v=${BUILD}"`)
   .replace('src="/faturamento.js"', `src="/faturamento.js?v=${BUILD}"`)

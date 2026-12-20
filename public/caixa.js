@@ -1,6 +1,133 @@
 // Financeiro › Contas e caixa, Conciliação, Fluxo de caixa e Categorias (Missão M08).
 // Abas dentro do 💰 Financeiro (#finDlg). Usa os utilitários globais de app.js: $, $$, api, esc, toast, finPane.
 // Documentação: docs/CAIXA.md
+
+// ------------------------------------------------------------------ padrão visual dos módulos financeiros (frente 133)
+// window.finUx(cfg) aplica docs/UX-PADRAO.md a um diálogo de módulo (Financeiro, Faturamento, Despesas,
+// Contabilidade, Fiscal): abas .ds-tabs, grupos de abas (quando são muitas), cabeçalho de tela .ds-page-head com
+// título, descrição e a ação principal da aba ativa, e a marcação estática antiga trocada pelas classes .ds-*.
+// Só visual: a troca de abas continua com o código de cada módulo (o cabeçalho acompanha a aba marcada .active).
+(() => {
+  const up = (root) => {
+    root.querySelectorAll('.pt-cards').forEach((e) => { e.className = 'ds-kpis'; });
+    root.querySelectorAll('.rep-filters').forEach((e) => { e.classList.replace('rep-filters', 'ds-toolbar'); });
+    root.querySelectorAll('.table-wrap').forEach((e) => { e.classList.replace('table-wrap', 'ds-table-wrap'); });
+    root.querySelectorAll('table.table.com-table').forEach((e) => { e.className = 'ds-table'; });
+    root.querySelectorAll('.pt-new').forEach((e) => { e.classList.replace('pt-new', 'ds-card'); e.classList.add('fin-card'); });
+    root.querySelectorAll('.lc-grid').forEach((e) => { e.classList.replace('lc-grid', 'ds-form'); });
+    root.querySelectorAll('.pt-new-actions').forEach((e) => { e.classList.replace('pt-new-actions', 'ds-form-actions'); });
+  };
+  window.finUx = (cfg) => {
+    const dlg = document.getElementById(cfg.dlg);
+    const nav = dlg?.querySelector('nav.tabs, nav.ds-tabs');
+    if (!dlg || !nav || dlg.dataset.finUx) return;
+    dlg.dataset.finUx = '1';
+    dlg.classList.add('fin-ux');
+    nav.classList.remove('tabs'); nav.classList.add('ds-tabs');
+    nav.setAttribute('role', 'tablist');
+    const tabs = () => [...nav.querySelectorAll(`button[data-${cfg.attr}]`)];
+    const paneOf = (b) => b.getAttribute(`data-${cfg.attr}`);
+    tabs().forEach((b) => { b.classList.add('ds-tab'); b.setAttribute('role', 'tab'); b.type = 'button'; });
+    up(dlg);
+    // cabeçalho de tela compartilhado, entre as abas e o conteúdo
+    const head = document.createElement('div');
+    head.className = 'ds-page-head fin-head';
+    head.innerHTML = '<div><h2 class="ds-h2" data-fin-title></h2><p data-fin-desc></p></div><div class="fin-head-actions" data-fin-actions></div>';
+    nav.after(head);
+    const acts = head.querySelector('[data-fin-actions]');
+    const moved = {};
+    for (const [pane, sels] of Object.entries(cfg.actions || {})) {
+      moved[pane] = sels.map((s) => dlg.querySelector(s)).filter(Boolean);
+      moved[pane].forEach((b) => acts.appendChild(b));
+    }
+    // grupos de abas
+    let groupsEl = null;
+    const groupOf = (pane) => (cfg.groups || []).findIndex((g) => g.panes.includes(pane));
+    const showGroup = (gi) => {
+      if (!groupsEl) return;
+      groupsEl.querySelectorAll('.fin-group').forEach((g, i) => g.setAttribute('aria-selected', String(i === gi)));
+      tabs().forEach((b) => { const k = groupOf(paneOf(b)); b.classList.toggle('fin-grp-off', k !== -1 && k !== gi); });
+    };
+    if (cfg.groups?.length) {
+      groupsEl = document.createElement('div');
+      groupsEl.className = 'fin-groups';
+      groupsEl.setAttribute('aria-label', 'Seções');
+      groupsEl.innerHTML = cfg.groups.map((g, i) => `<button type="button" class="fin-group" data-fin-group="${i}" aria-selected="false">${g.rotulo}</button>`).join('');
+      nav.before(groupsEl);
+      groupsEl.addEventListener('click', (e) => {
+        const g = e.target.closest('[data-fin-group]'); if (!g) return;
+        const gi = Number(g.dataset.finGroup);
+        showGroup(gi);
+        const first = tabs().find((b) => groupOf(paneOf(b)) === gi && !b.classList.contains('hidden'));
+        if (first && !first.classList.contains('active')) first.click();
+      });
+    }
+    const sync = () => {
+      const a = tabs().find((b) => b.classList.contains('active')) || tabs()[0];
+      if (!a) return;
+      const pane = paneOf(a);
+      tabs().forEach((b) => b.setAttribute('aria-selected', String(b === a)));
+      const [titulo, desc] = cfg.info?.[pane] || [a.childNodes[0]?.textContent?.replace(/^[^\p{L}\p{N}]+/u, '').trim() || '', ''];
+      head.querySelector('[data-fin-title]').textContent = titulo;
+      head.querySelector('[data-fin-desc]').textContent = desc;
+      head.querySelector('[data-fin-desc]').hidden = !desc;
+      for (const [p, els] of Object.entries(moved)) { const pv = document.getElementById(p); const on = p === pane && (!pv || !pv.classList.contains('hidden')); els.forEach((b) => { b.style.display = on ? '' : 'none'; }); }
+      if (groupsEl) { const gi = groupOf(pane); if (gi !== -1) showGroup(gi); }
+    };
+    let tSync; const later = () => { clearTimeout(tSync); tSync = setTimeout(sync, 0); };
+    new MutationObserver(later).observe(nav, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true });
+    // a ação principal some quando a aba mostra um formulário/detalhe no lugar da lista (ex.: #finForm, #ftDetail)
+    new MutationObserver(later).observe(dlg, { attributes: true, attributeFilter: ['class'], subtree: true });
+    sync();
+    // estado vazio padrão (dsEmpty) nas tabelas cuja única linha é "Nenhum…/Nada…" (montadas por template)
+    const autoEmpty = () => dlg.querySelectorAll('tr > td.muted:only-child:not([data-ds-empty])').forEach((td) => {
+      const t = td.textContent.trim();
+      if (!/^(Nenhum|Nenhuma|Nada)\b/.test(t) || td.closest('tr').parentElement.children.length > 2) return;
+      td.dataset.dsEmpty = '1'; td.colSpan = Math.max(td.colSpan, 20);
+      const i = t.search(/[.:]\s/);
+      window.dsEmpty(td, { icone: '📭', titulo: i > 0 ? t.slice(0, i) : t.replace(/[.\s👍]+$/u, ''), texto: i > 0 ? t.slice(i + 1).trim() : '' });
+    });
+    let tEmpty;
+    new MutationObserver(() => { clearTimeout(tEmpty); tEmpty = setTimeout(autoEmpty, 0); }).observe(dlg, { childList: true, subtree: true });
+    // telas preenchidas por outros arquivos (app.js) com a marcação antiga: atualiza ao renderizar
+    for (const sel of cfg.watch || []) {
+      const el = dlg.querySelector(sel); if (!el) continue;
+      new MutationObserver(() => { up(el); cfg.onRender?.(el); }).observe(el, { childList: true });
+    }
+  };
+  // badge de situação padronizado (ok|warn|danger|info|muted)
+  window.finBadge = (txt, tipo = 'muted') => `<span class="ds-badge ${tipo}">${String(txt ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))}</span>`;
+  // estados vazio/erro do padrão (dsEmpty/dsError) dentro de tabelas e de telas montadas por template
+  window.finRowEmpty = (tbl, o) => { tbl.innerHTML = '<tr><td colspan="20"></td></tr>'; window.dsEmpty(tbl.querySelector('td'), o); };
+  window.finRowError = (tbl, err, retry) => { tbl.innerHTML = '<tr><td colspan="20"></td></tr>'; window.dsError(tbl.querySelector('td'), err, retry); };
+  window.finEmpty = (root, map) => root.querySelectorAll('[data-fin-empty]').forEach((el) => { const o = map[el.dataset.finEmpty]; if (o) window.dsEmpty(el, o); });
+  /** Formulário curto em diálogo (no lugar de vários prompt() seguidos). Resolve o objeto dos campos ou null. */
+  window.finFormDlg = ({ titulo, texto = '', corpo, confirmar = 'Confirmar' }) => new Promise((resolve) => {
+    const d = document.createElement('dialog');
+    d.className = 'dlg small';
+    d.innerHTML = `<form method="dialog" novalidate><div class="dlg-head"><strong>${esc(titulo)}</strong></div><div style="padding:16px;display:grid;gap:12px">${texto ? `<p class="muted" style="margin:0">${esc(texto)}</p>` : ''}${corpo}
+      <div class="ds-field-error" data-err role="alert"></div><div class="ds-form-actions"><button type="button" class="btn" data-n>Cancelar</button><button class="btn primary">${esc(confirmar)}</button></div></div></form>`;
+    document.body.appendChild(d);
+    const form = d.querySelector('form');
+    const fim = (v) => { d.close(); d.remove(); resolve(v); };
+    d.querySelector('[data-n]').onclick = () => fim(null);
+    d.addEventListener('cancel', (e) => { e.preventDefault(); fim(null); });
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const miss = [...form.querySelectorAll('[required]')].find((i) => !i.value.trim());
+      if (miss) { d.querySelector('[data-err]').textContent = `Preencha: ${miss.closest('label')?.querySelector('span')?.textContent || 'campo obrigatório'}.`; miss.focus(); return; }
+      fim(Object.fromEntries(new FormData(form)));
+    };
+    d.showModal(); form.querySelector('input,select')?.focus();
+  });
+  // dsPrompt com valor já preenchido (o padrão ainda não tem a opção; ver relatório da frente 133)
+  window.finAsk = (o, valor) => {
+    const p = window.dsPrompt({ obrigatorio: false, ...o });
+    if (valor != null && valor !== '') { const all = document.querySelectorAll('dialog[open] [data-v]'); const v = all[all.length - 1]; if (v) { v.value = valor; v.select?.(); } }
+    return p;
+  };
+})();
+
 (() => {
   const cx = { meta: null, accounts: [], cats: [], movs: [], lines: [], flow: null };
   const brl = (c) => (Number(c || 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -25,7 +152,7 @@
   }
   async function onPane(id) {
     if (!['cxContas', 'cxConc', 'cxFluxo', 'cxCats'].includes(id)) return;
-    try { await ensure(); } catch (err) { $(`#${id}`).innerHTML = `<p class="muted">${esc(err.message)}</p>`; return; }
+    try { await ensure(); } catch (err) { dsError($(`#${id}`), err, () => onPane(id)); return; }
     if (id === 'cxContas') renderContas();
     if (id === 'cxConc') renderConc();
     if (id === 'cxFluxo') renderFluxo();
@@ -39,22 +166,22 @@
     const total = cx.accounts.reduce((s, a) => s + a.balance_cents, 0);
     const pend = cx.accounts.reduce((s, a) => s + a.extrato_pendente, 0);
     el.innerHTML = `
-      <div class="pt-cards">
-        <div class="pt-card ${total < 0 ? 'fr-card-alert' : ''}" style="cursor:default"><b>${brl(total)}</b><span>Saldo hoje (${cx.accounts.length} conta(s) ativa(s))</span></div>
-        <div class="pt-card ${pend ? 'fr-card-alert' : ''}" style="cursor:default"><b>${pend}</b><span>Linhas de extrato a conciliar</span></div>
+      <div class="ds-kpis">
+        <div class="ds-kpi ${total < 0 ? 'fin-kpi-alert' : ''}"><span class="ds-kpi-label">Saldo hoje</span><strong class="ds-kpi-value ds-num">${brl(total)}</strong><span class="ds-kpi-delta">${cx.accounts.length} conta(s) ativa(s)</span></div>
+        <div class="ds-kpi ${pend ? 'fin-kpi-alert' : ''}"><span class="ds-kpi-label">Extrato a conciliar</span><strong class="ds-kpi-value ds-num">${pend}</strong><span class="ds-kpi-delta">linha(s) pendente(s)</span></div>
       </div>
       ${canEdit() ? `<div class="row wrap" style="gap:6px;margin-bottom:8px"><button type="button" class="btn primary" data-cx="nova-conta">➕ Nova conta</button>
         <button type="button" class="btn" data-cx="nova-mov" ${cx.accounts.length ? '' : 'disabled'}>➕ Entrada/saída</button>
         <button type="button" class="btn" data-cx="transf" ${cx.accounts.length > 1 ? '' : 'disabled'}>🔁 Transferência</button></div>` : ''}
       <div id="cxForm"></div>
-      <div class="table-wrap"><table class="table com-table" id="cxAccTable">
-        <tr><th>Conta</th><th>Tipo</th><th>CNPJ</th><th>Banco · agência · conta</th><th>Saldo hoje</th><th></th></tr>
+      <div class="ds-table-wrap"><table class="ds-table" id="cxAccTable">
+        <tr><th>Conta</th><th>Tipo</th><th>CNPJ</th><th>Banco · agência · conta</th><th class="ds-num">Saldo hoje</th><th></th></tr>
         ${cx.accounts.map((a) => `<tr data-acc="${a.id}"><td><b>${esc(a.name)}</b>${a.extrato_pendente ? `<br><small class="muted">🔄 ${a.extrato_pendente} no extrato a conciliar</small>` : ''}</td><td>${esc(a.type_label)}${a.unit_name ? `<br><small class="muted">📍 ${esc(a.unit_name)}</small>` : ''}</td><td>${esc(a.entity_name || '—')}</td>
-          <td>${esc([a.bank, a.agency, a.number].filter(Boolean).join(' · ') || '—')}</td><td>${sign(a.balance_cents)}${a.balance_all_cents !== a.balance_cents ? `<br><small class="muted">com futuras: ${brl(a.balance_all_cents)}</small>` : ''}</td>
-          <td class="row"><button class="btn small" data-cx="ver" title="Ver movimentações">📜</button>${canEdit() ? ' <button class="btn small" data-cx="edit-conta" title="Editar conta">✏️</button>' : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nenhuma conta cadastrada. Cadastre as contas bancárias, o caixa da loja e as aplicações com o saldo inicial.</td></tr>'}
+          <td>${esc([a.bank, a.agency, a.number].filter(Boolean).join(' · ') || '—')}</td><td class="ds-num">${sign(a.balance_cents)}${a.balance_all_cents !== a.balance_cents ? `<br><small class="muted">com futuras: ${brl(a.balance_all_cents)}</small>` : ''}</td>
+          <td class="row"><button class="btn small" data-cx="ver" title="Ver movimentações">📜</button>${canEdit() ? ' <button class="btn small" data-cx="edit-conta" title="Editar conta">✏️</button>' : ''}</td></tr>`).join('') || '<tr><td colspan="6" data-fin-empty="contas"></td></tr>'}
       </table></div>
       <h4 style="margin:14px 0 6px">Movimentações</h4>
-      <div class="rep-filters">
+      <div class="ds-toolbar">
         <label>Conta <select id="cxMovAcc">${accOpts('', 'Todas')}</select></label>
         <label>De <input type="date" id="cxMovFrom" /></label>
         <label>Até <input type="date" id="cxMovTo" /></label>
@@ -62,8 +189,9 @@
         <label>Procurar <input type="search" id="cxMovQ" placeholder="Descrição ou centro de custo" /></label>
       </div>
       <div id="cxMovTotals" class="muted"></div>
-      <div class="table-wrap"><table class="table com-table" id="cxMovTable"></table></div>
+      <div class="ds-table-wrap"><table class="ds-table" id="cxMovTable"></table></div>
       <p class="muted small-note">Nada é apagado: <b>↩️ Estornar</b> lança a movimentação inversa e as duas ficam registradas. Valor, data e conta não se editam (estorne e lance de novo). Integração automática com o banco (extrato direto, Pix/boleto) depende da contratação do banco/gateway e ainda não existe: importe o extrato em 🔄 Conciliação.</p>`;
+    finEmpty(el, { contas: { icone: '🏦', titulo: 'Nenhuma conta cadastrada', texto: 'Cadastre as contas bancárias, o caixa da loja e as aplicações com o saldo inicial.', acao: canEdit() ? { rotulo: '➕ Nova conta', onClick: () => formAccount(null) } : undefined } });
     $('#cxMovCat').options[0].textContent = 'Todas';
     for (const id of ['cxMovAcc', 'cxMovFrom', 'cxMovTo', 'cxMovCat']) $(`#${id}`).addEventListener('change', loadMovs);
     let t; $('#cxMovQ').addEventListener('input', () => { clearTimeout(t); t = setTimeout(loadMovs, 300); });
@@ -75,20 +203,21 @@
       const r = await api(`/api/caixa/movimentacoes?${q}`);
       cx.movs = r.list;
       $('#cxMovTotals').textContent = `${r.list.length} movimentação(ões) · entradas ${brl(r.entradas_cents)} · saídas ${brl(r.saidas_cents)}`;
-      $('#cxMovTable').innerHTML = r.list.length ? `<tr><th>Data</th><th>Conta</th><th>Descrição</th><th>Categoria</th><th>Valor</th><th></th></tr>${r.list.map((m) => `
+      $('#cxMovTable').innerHTML = r.list.length ? `<tr><th>Data</th><th>Conta</th><th>Descrição</th><th>Categoria</th><th class="ds-num">Valor</th><th></th></tr>${r.list.map((m) => `
         <tr data-mov="${m.id}" class="${m.estornado ? 'inactive' : ''}"><td>${brDate(m.date)}</td><td>${esc(m.account_name)}</td>
         <td>${esc(m.description)}<br><small class="muted">${esc(m.kind_label)}${m.cost_center ? ` · 🎯 ${esc(m.cost_center)}` : ''}${m.reconciled ? ' · ✔️ conciliada' : ''}${m.estornado ? ` · ↩️ estornada${m.reversal_reason ? `: ${esc(m.reversal_reason)}` : ''}` : ''}</small></td>
-        <td>${esc(m.category_label || '—')}</td><td>${sign(m.amount_cents)}</td>
+        <td>${esc(m.category_label || '—')}</td><td class="ds-num">${sign(m.amount_cents)}</td>
         <td class="row">${canEdit() && m.can_reverse ? '<button class="btn small" data-cx="estornar">↩️ Estornar</button>' : ''}${canEdit() && m.kind !== 'estorno' ? ' <button class="btn small" data-cx="edit-mov" title="Descrição, categoria e centro de custo">✏️</button>' : ''}</td></tr>`).join('')}`
-        : '<tr><td class="muted">Nenhuma movimentação com esse filtro.</td></tr>';
-    } catch (err) { $('#cxMovTable').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
+        : '';
+      if (!r.list.length) finRowEmpty($('#cxMovTable'), { icone: '📒', titulo: 'Nenhuma movimentação', texto: 'Nada com esse filtro. Mude a conta, o período ou a categoria.' });
+    } catch (err) { finRowError($('#cxMovTable'), err, loadMovs); }
   }
   async function reloadContas() { await ensure(); renderContas(); }
 
   function formAccount(a0) {
     const a = a0 || { type: 'conta_corrente', opening_date: cx.meta.today };
     const f = $('#cxForm');
-    f.innerHTML = `<form class="pt-new" id="cxAccForm" novalidate><h4 style="margin:0 0 8px">${a0 ? '✏️ Editar conta' : '➕ Nova conta'}</h4><div class="lc-grid">
+    f.innerHTML = `<form class="ds-card fin-card" id="cxAccForm" novalidate><h4 style="margin:0 0 8px">${a0 ? '✏️ Editar conta' : '➕ Nova conta'}</h4><div class="ds-form">
       <label>Nome <input name="name" required maxlength="80" value="${esc(a.name || '')}" placeholder="Ex.: Banco X — movimento" /></label>
       <label>Tipo <select name="type">${Object.entries(cx.meta.account_types).map(([k, v]) => `<option value="${k}"${a.type === k ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
       <label>CNPJ do grupo <select name="entity_id">${entOpts(a.entity_id, '— não informado —')}</select></label>
@@ -99,61 +228,61 @@
       <label>Saldo inicial (R$) <input name="opening_balance" inputmode="decimal" value="${a0 ? (a.opening_balance_cents / 100).toFixed(2).replace('.', ',') : '0,00'}" /></label>
       <label>Data do saldo inicial <input type="date" name="opening_date" value="${esc(a.opening_date || '')}" /></label>
       ${a0 ? `<label class="check"><input type="checkbox" name="active" ${a.active ? 'checked' : ''} /> Ativa</label>` : ''}
-      <label class="lc-wide">Observações <input name="notes" maxlength="500" value="${esc(a.notes || '')}" /></label>
-      </div><div class="pt-new-actions"><button class="btn primary">Salvar</button> <button type="button" class="btn" data-cx="fechar">Cancelar</button> <span class="muted" data-cx-msg></span></div></form>`;
+      <label class="ds-full">Observações <input name="notes" maxlength="500" value="${esc(a.notes || '')}" /></label>
+      </div><div class="ds-form-actions"><button class="btn primary">Salvar</button> <button type="button" class="btn" data-cx="fechar">Cancelar</button> <span class="muted" data-cx-msg></span></div></form>`;
     $('#cxAccForm').onsubmit = async (e) => {
       e.preventDefault();
       const b = Object.fromEntries(new FormData(e.target));
       if (a0) b.active = e.target.active.checked;
-      try { await api(a0 ? `/api/caixa/contas/${a0.id}` : '/api/caixa/contas', { method: a0 ? 'PUT' : 'POST', body: b }); toast('Conta salva'); reloadContas(); }
+      try { await api(a0 ? `/api/caixa/contas/${a0.id}` : '/api/caixa/contas', { method: a0 ? 'PUT' : 'POST', body: b }); dsToast('Conta salva'); reloadContas(); }
       catch (err) { $('[data-cx-msg]', f).textContent = err.message; }
     };
     f.scrollIntoView({ block: 'nearest' });
   }
   function formMovement() {
     const f = $('#cxForm');
-    f.innerHTML = `<form class="pt-new" id="cxMovForm" novalidate><h4 style="margin:0 0 8px">➕ Entrada ou saída</h4><div class="lc-grid">
+    f.innerHTML = `<form class="ds-card fin-card" id="cxMovForm" novalidate><h4 style="margin:0 0 8px">➕ Entrada ou saída</h4><div class="ds-form">
       <label>Conta <select name="account_id">${accOpts($('#cxMovAcc')?.value)}</select></label>
       <label>Tipo <select name="direction"><option value="saida">Saída (−)</option><option value="entrada">Entrada (+)</option></select></label>
       <label>Valor (R$) <input name="amount" inputmode="decimal" required placeholder="0,00" /></label>
       <label>Data <input type="date" name="date" value="${cx.meta.today}" /></label>
-      <label class="lc-wide">Descrição <input name="description" required maxlength="200" placeholder="Ex.: Abastecimento, tarifa, venda de carro" /></label>
+      <label class="ds-full">Descrição <input name="description" required maxlength="200" placeholder="Ex.: Abastecimento, tarifa, venda de carro" /></label>
       <label>Categoria <select name="category_id">${catOpts('', 'despesa')}</select></label>
       <label>Centro de custo <input name="cost_center" maxlength="80" placeholder="Placa, unidade, setor…" /></label>
-      </div><div class="pt-new-actions"><button class="btn primary">Lançar</button> <button type="button" class="btn" data-cx="fechar">Cancelar</button> <span class="muted" data-cx-msg></span></div></form>`;
+      </div><div class="ds-form-actions"><button class="btn primary">Lançar</button> <button type="button" class="btn" data-cx="fechar">Cancelar</button> <span class="muted" data-cx-msg></span></div></form>`;
     const form = $('#cxMovForm');
     form.direction.onchange = () => { form.category_id.innerHTML = catOpts('', form.direction.value === 'entrada' ? 'receita' : 'despesa'); };
     form.onsubmit = async (e) => {
       e.preventDefault();
-      try { await api('/api/caixa/movimentacoes', { method: 'POST', body: Object.fromEntries(new FormData(form)) }); toast('Movimentação lançada'); reloadContas(); }
+      try { await api('/api/caixa/movimentacoes', { method: 'POST', body: Object.fromEntries(new FormData(form)) }); dsToast('Movimentação lançada'); reloadContas(); }
       catch (err) { $('[data-cx-msg]', f).textContent = err.message; }
     };
   }
   function formTransfer() {
     const f = $('#cxForm');
-    f.innerHTML = `<form class="pt-new" id="cxTrForm" novalidate><h4 style="margin:0 0 8px">🔁 Transferência entre contas</h4><div class="lc-grid">
+    f.innerHTML = `<form class="ds-card fin-card" id="cxTrForm" novalidate><h4 style="margin:0 0 8px">🔁 Transferência entre contas</h4><div class="ds-form">
       <label>De <select name="from_account_id">${accOpts(cx.accounts[0]?.id)}</select></label>
       <label>Para <select name="to_account_id">${accOpts(cx.accounts[1]?.id)}</select></label>
       <label>Valor (R$) <input name="amount" inputmode="decimal" required placeholder="0,00" /></label>
       <label>Data <input type="date" name="date" value="${cx.meta.today}" /></label>
-      <label class="lc-wide">Descrição <input name="description" maxlength="160" placeholder="Transferência entre contas" /></label>
-      </div><div class="pt-new-actions"><button class="btn primary">Transferir</button> <button type="button" class="btn" data-cx="fechar">Cancelar</button> <span class="muted" data-cx-msg></span></div></form>`;
+      <label class="ds-full">Descrição <input name="description" maxlength="160" placeholder="Transferência entre contas" /></label>
+      </div><div class="ds-form-actions"><button class="btn primary">Transferir</button> <button type="button" class="btn" data-cx="fechar">Cancelar</button> <span class="muted" data-cx-msg></span></div></form>`;
     $('#cxTrForm').onsubmit = async (e) => {
       e.preventDefault();
-      try { await api('/api/caixa/transferencias', { method: 'POST', body: Object.fromEntries(new FormData(e.target)) }); toast('Transferência registrada'); reloadContas(); }
+      try { await api('/api/caixa/transferencias', { method: 'POST', body: Object.fromEntries(new FormData(e.target)) }); dsToast('Transferência registrada'); reloadContas(); }
       catch (err) { $('[data-cx-msg]', f).textContent = err.message; }
     };
   }
   function formEditMov(m) {
     const f = $('#cxForm');
-    f.innerHTML = `<form class="pt-new" id="cxEdMov" novalidate><h4 style="margin:0 0 8px">✏️ ${esc(brDate(m.date))} · ${brl(m.amount_cents)}</h4><div class="lc-grid">
-      <label class="lc-wide">Descrição <input name="description" maxlength="200" value="${esc(m.description)}" /></label>
+    f.innerHTML = `<form class="ds-card fin-card" id="cxEdMov" novalidate><h4 style="margin:0 0 8px">✏️ ${esc(brDate(m.date))} · ${brl(m.amount_cents)}</h4><div class="ds-form">
+      <label class="ds-full">Descrição <input name="description" maxlength="200" value="${esc(m.description)}" /></label>
       <label>Categoria <select name="category_id">${catOpts(m.category_id)}</select></label>
       <label>Centro de custo <input name="cost_center" maxlength="80" value="${esc(m.cost_center || '')}" /></label>
-      </div><div class="pt-new-actions"><button class="btn primary">Salvar</button> <button type="button" class="btn" data-cx="fechar">Cancelar</button> <span class="muted" data-cx-msg></span></div></form>`;
+      </div><div class="ds-form-actions"><button class="btn primary">Salvar</button> <button type="button" class="btn" data-cx="fechar">Cancelar</button> <span class="muted" data-cx-msg></span></div></form>`;
     $('#cxEdMov').onsubmit = async (e) => {
       e.preventDefault();
-      try { await api(`/api/caixa/movimentacoes/${m.id}`, { method: 'PUT', body: Object.fromEntries(new FormData(e.target)) }); toast('Salvo'); f.innerHTML = ''; loadMovs(); }
+      try { await api(`/api/caixa/movimentacoes/${m.id}`, { method: 'PUT', body: Object.fromEntries(new FormData(e.target)) }); dsToast('Salvo'); f.innerHTML = ''; loadMovs(); }
       catch (err) { $('[data-cx-msg]', f).textContent = err.message; }
     };
     f.scrollIntoView({ block: 'nearest' });
@@ -172,10 +301,10 @@
       if (act === 'ver') { $('#cxMovAcc').value = acc.id; loadMovs(); $('#cxMovTable').scrollIntoView({ block: 'nearest' }); }
       if (act === 'edit-mov') formEditMov(mov);
       if (act === 'estornar') {
-        const reason = prompt(`Estornar "${mov.description}" (${brl(mov.amount_cents)})?${mov.transfer_group ? '\nAs duas pernas da transferência serão estornadas.' : ''}${mov.fin_entry_id ? '\nA cobrança/pagamento ligada volta a ficar em aberto.' : ''}\n\nMotivo do estorno:`);
+        const reason = await dsPrompt({ titulo: `Estornar "${mov.description}" (${brl(mov.amount_cents)})`, texto: `Lança a movimentação inversa; as duas ficam registradas.${mov.transfer_group ? ' As duas pernas da transferência serão estornadas.' : ''}${mov.fin_entry_id ? ' A cobrança/pagamento ligada volta a ficar em aberto.' : ''}`, rotulo: 'Motivo do estorno', confirmar: 'Estornar', perigo: true });
         if (!reason) return;
         await api(`/api/caixa/movimentacoes/${mov.id}/estornar`, { method: 'POST', body: { reason } });
-        toast('Estorno lançado'); reloadContas();
+        dsToast('Estorno lançado'); reloadContas();
       }
     } catch (err) { fail(err); }
   });
@@ -185,16 +314,16 @@
     const el = $('#cxConc');
     if (!cx.accounts.length) { el.innerHTML = '<p class="muted">Cadastre primeiro a conta em 🏦 Contas e caixa.</p>'; return; }
     el.innerHTML = `
-      <div class="rep-filters">
+      <div class="ds-toolbar">
         <label>Conta <select id="cxConcAcc">${accOpts(cx.concAcc || '', 'Todas')}</select></label>
         <label>Situação <select id="cxConcSt"><option value="pendente">Pendentes</option><option value="conciliado">Conciliadas</option><option value="ignorado">Ignoradas</option><option value="">Todas</option></select></label>
       </div>
-      ${canEdit() ? `<form id="cxImpForm" class="pt-new"><p style="margin:0 0 6px">Importe o extrato baixado do internet banking: <b>OFX</b> (recomendado) ou planilha <b>CSV/XLSX</b> com as colunas <b>Data</b>, <b>Descrição/Histórico</b> e <b>Valor</b> (ou Crédito e Débito). Importar de novo o mesmo extrato não duplica.</p>
-        <div class="lc-grid"><label>Conta do extrato <select name="account">${accOpts(cx.concAcc || cx.accounts[0].id)}</select></label>
-        <label class="lc-wide">Arquivo <input type="file" name="file" accept=".ofx,.csv,.xlsx,.txt" required /></label></div>
-        <div class="pt-new-actions"><button type="button" class="btn" id="cxImpCheck">🔎 Conferir</button> <button class="btn primary">📥 Importar extrato</button> <span class="muted" id="cxImpMsg"></span></div></form>` : ''}
+      ${canEdit() ? `<form id="cxImpForm" class="ds-card fin-card"><p style="margin:0 0 6px">Importe o extrato baixado do internet banking: <b>OFX</b> (recomendado) ou planilha <b>CSV/XLSX</b> com as colunas <b>Data</b>, <b>Descrição/Histórico</b> e <b>Valor</b> (ou Crédito e Débito). Importar de novo o mesmo extrato não duplica.</p>
+        <div class="ds-form"><label>Conta do extrato <select name="account">${accOpts(cx.concAcc || cx.accounts[0].id)}</select></label>
+        <label class="ds-full">Arquivo <input type="file" name="file" accept=".ofx,.csv,.xlsx,.txt" required /></label></div>
+        <div class="ds-form-actions"><button type="button" class="btn" id="cxImpCheck">🔎 Conferir</button> <button class="btn primary">📥 Importar extrato</button> <span class="muted" id="cxImpMsg"></span></div></form>` : ''}
       <div id="cxConcCounts" class="muted" style="margin:8px 0"></div>
-      <div class="table-wrap"><table class="table com-table" id="cxConcTable"></table></div>
+      <div class="ds-table-wrap"><table class="ds-table" id="cxConcTable"></table></div>
       <p class="muted small-note">Sugestões: mesmo valor e data a até ${cx.meta.match_days} dias, contra movimentações ainda não conciliadas e contra cobranças/pagamentos em aberto do Financeiro (pelo vencimento). Confirmar uma cobrança dá a baixa com a data do extrato e lança a entrada na conta. Nada é conciliado sozinho: sempre uma pessoa confirma.</p>`;
     $('#cxConcAcc').onchange = () => { cx.concAcc = $('#cxConcAcc').value; loadLines(); };
     $('#cxConcSt').onchange = loadLines;
@@ -223,16 +352,17 @@
       cx.lines = r.list;
       $('#cxConcCounts').textContent = `Pendentes: ${r.counts.pendente} · conciliadas: ${r.counts.conciliado} · ignoradas: ${r.counts.ignorado}`;
       const ed = canEdit();
-      $('#cxConcTable').innerHTML = r.list.length ? `<tr><th>Data</th><th>Conta</th><th>Extrato</th><th>Valor</th><th>Conciliar</th></tr>${r.list.map((l) => `
-        <tr data-line="${l.id}"><td>${brDate(l.date)}</td><td>${esc(l.account_name)}</td><td>${esc(l.description || '')}<br><small class="muted">${esc(l.status_label)}</small></td><td>${sign(l.amount_cents)}</td>
+      $('#cxConcTable').innerHTML = r.list.length ? `<tr><th>Data</th><th>Conta</th><th>Extrato</th><th class="ds-num">Valor</th><th>Conciliar</th></tr>${r.list.map((l) => `
+        <tr data-line="${l.id}"><td>${brDate(l.date)}</td><td>${esc(l.account_name)}</td><td>${esc(l.description || '')}<br><small class="muted">${esc(l.status_label)}</small></td><td class="ds-num">${sign(l.amount_cents)}</td>
         <td>${l.status === 'pendente' ? `${l.suggestions.map((s) => `<div class="cx-sug">${s.type === 'movimento' ? '📒 Movimentação' : (s.audience === 'cliente' ? '👤 Cobrança' : '🏭 Pagamento')}: ${esc(s.description)} · ${brDate(s.date)}${s.days ? ` (${s.days} dia(s) de diferença)` : ''}
               ${ed ? ` <button class="btn small primary" data-cx-line="ok" data-type="${s.type}" data-id="${s.id}">✅ Confirmar</button>` : ''}</div>`).join('') || '<small class="muted">Sem sugestão automática.</small>'}
             ${ed ? `<div class="row wrap" style="gap:4px;margin-top:4px"><select data-cx-cat aria-label="Categoria">${catOpts('', l.amount_cents > 0 ? 'receita' : 'despesa')}</select>
               <button class="btn small" data-cx-line="novo" title="Lança a movimentação a partir desta linha (ex.: tarifa)">➕ Lançar</button>
               <button class="btn small" data-cx-line="ignorar">🚫 Ignorar</button></div>` : ''}`
           : `${l.movement_id ? `<small class="muted">movimentação nº ${l.movement_id}</small>` : ''} ${ed ? '<button class="btn small" data-cx-line="desfazer">↩️ Desfazer</button>' : ''}`}</td></tr>`).join('')}`
-        : '<tr><td class="muted">Nenhuma linha de extrato com esse filtro.</td></tr>';
-    } catch (err) { $('#cxConcTable').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
+        : '';
+      if (!r.list.length) finRowEmpty($('#cxConcTable'), { icone: '🔄', titulo: 'Nenhuma linha de extrato', texto: 'Importe o extrato do banco (OFX, CSV ou XLSX) acima ou mude o filtro de situação.' });
+    } catch (err) { finRowError($('#cxConcTable'), err, loadLines); }
   }
   $('#cxConc').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-cx-line]'); if (!b) return;
@@ -241,9 +371,9 @@
       b.disabled = true;
       if (b.dataset.cxLine === 'ok') await api(`/api/caixa/extrato/${id}/conciliar`, { method: 'POST', body: b.dataset.type === 'movimento' ? { movement_id: b.dataset.id } : { fin_entry_id: b.dataset.id } });
       if (b.dataset.cxLine === 'novo') await api(`/api/caixa/extrato/${id}/conciliar`, { method: 'POST', body: { create: { category_id: $('[data-cx-cat]', tr).value } } });
-      if (b.dataset.cxLine === 'ignorar') { if (!confirm('Ignorar esta linha do extrato (não entra no caixa)?')) return; await api(`/api/caixa/extrato/${id}/ignorar`, { method: 'POST', body: {} }); }
-      if (b.dataset.cxLine === 'desfazer') { if (!confirm('Voltar esta linha para pendente? A movimentação lançada continua (estorne em Contas e caixa, se for o caso).')) return; await api(`/api/caixa/extrato/${id}/desfazer`, { method: 'POST', body: {} }); }
-      toast('Feito'); await ensure(); loadLines();
+      if (b.dataset.cxLine === 'ignorar') { if (!(await dsConfirm({ titulo: 'Ignorar linha do extrato', texto: 'Esta linha não entra no caixa. Dá para desfazer depois.', confirmar: 'Ignorar' }))) return; await api(`/api/caixa/extrato/${id}/ignorar`, { method: 'POST', body: {} }); }
+      if (b.dataset.cxLine === 'desfazer') { if (!(await dsConfirm({ titulo: 'Voltar para pendente', texto: 'A linha volta a ficar pendente. A movimentação lançada continua (estorne em Contas e caixa, se for o caso).', confirmar: 'Voltar para pendente' }))) return; await api(`/api/caixa/extrato/${id}/desfazer`, { method: 'POST', body: {} }); }
+      dsToast('Feito'); await ensure(); loadLines();
       if (typeof refreshFinBadge === 'function') refreshFinBadge();
     } catch (err) { fail(err); } finally { b.disabled = false; }
   });
@@ -289,7 +419,7 @@
       const p = await api(`/api/caixa/fluxo?${q}`);
       cx.flow = p;
       const r = p.resumo;
-      const card = (v, l, alert) => `<div class="ds-kpi${alert ? ' alerta' : ''}"><span class="ds-kpi-label">${l}</span><strong class="ds-kpi-value ds-num">${v}</strong></div>`;
+      const card = (v, l, alert) => `<div class="ds-kpi${alert ? ' alerta fin-kpi-alert' : ''}"><span class="ds-kpi-label">${l}</span><strong class="ds-kpi-value ds-num">${v}</strong></div>`;
       const sign = (c) => brl(c); // nos indicadores, o negativo fica vermelho pelo alerta
       $('#cxFlCards').innerHTML = card(sign(r.saldo_atual_cents), 'Saldo atual', r.saldo_atual_cents < 0)
         + card(brl(r.a_receber_cents), `A receber em ${p.dias} dias (${r.a_receber})`)
@@ -342,15 +472,15 @@
   async function renderCats() {
     const el = $('#cxCats');
     let all;
-    try { all = (await api('/api/caixa/categorias?todas=1')).list; } catch (err) { el.innerHTML = `<p class="muted">${esc(err.message)}</p>`; return; }
+    try { all = (await api('/api/caixa/categorias?todas=1')).list; } catch (err) { dsError(el, err, renderCats); return; }
     const parents = (k) => all.filter((c) => c.kind === k && !c.parent_id);
     el.innerHTML = `<p class="muted">Plano de categorias gerencial (receitas e despesas). Usado nas movimentações do caixa e, depois, na contabilidade e no orçado × realizado. Categoria em uso não se apaga: desative.</p>
-      ${canEdit() ? `<form id="cxCatForm" class="pt-new"><div class="lc-grid">
+      ${canEdit() ? `<form id="cxCatForm" class="ds-card fin-card"><div class="ds-form">
         <label>Tipo <select name="kind"><option value="despesa">Despesa</option><option value="receita">Receita</option></select></label>
         <label>Nome <input name="name" maxlength="80" required /></label>
         <label>Dentro de <select name="parent_id"><option value="">— categoria principal —</option>${parents('despesa').map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></label>
-        </div><div class="pt-new-actions"><button class="btn primary">➕ Adicionar</button> <span class="muted" id="cxCatMsg"></span></div></form>` : ''}
-      <div class="table-wrap"><table class="table com-table" id="cxCatTable"><tr><th>Tipo</th><th>Categoria</th><th>Situação</th><th></th></tr>
+        </div><div class="ds-form-actions"><button class="btn primary">➕ Adicionar</button> <span class="muted" id="cxCatMsg"></span></div></form>` : ''}
+      <div class="ds-table-wrap"><table class="ds-table" id="cxCatTable"><tr><th>Tipo</th><th>Categoria</th><th>Situação</th><th></th></tr>
         ${all.map((c) => `<tr data-cat="${c.id}" class="${c.active ? '' : 'inactive'}"><td>${esc(c.kind_label)}</td><td>${c.parent_id ? '&nbsp;&nbsp;↳ ' : ''}${esc(c.parent_id ? c.name : c.name)}${c.parent_id ? `<small class="muted"> (${esc(c.label.split(' › ')[0])})</small>` : ''}</td><td>${c.active ? 'Ativa' : 'Inativa'}</td>
           <td class="row">${canEdit() ? `<button class="btn small" data-cat-act="ren">✏️ Renomear</button> <button class="btn small" data-cat-act="tog">${c.active ? 'Desativar' : 'Reativar'}</button>` : ''}</td></tr>`).join('')}</table></div>`;
     const form = $('#cxCatForm');
@@ -358,7 +488,7 @@
       form.kind.onchange = () => { form.parent_id.innerHTML = `<option value="">— categoria principal —</option>${parents(form.kind.value).map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}`; };
       form.onsubmit = async (e) => {
         e.preventDefault();
-        try { await api('/api/caixa/categorias', { method: 'POST', body: Object.fromEntries(new FormData(form)) }); toast('Categoria criada'); await ensure(); renderCats(); }
+        try { await api('/api/caixa/categorias', { method: 'POST', body: Object.fromEntries(new FormData(form)) }); dsToast('Categoria criada'); await ensure(); renderCats(); }
         catch (err) { $('#cxCatMsg').textContent = err.message; }
       };
     }
@@ -366,7 +496,7 @@
       const b = e.target.closest('[data-cat-act]'); if (!b) return;
       const c = all.find((x) => x.id === Number(b.closest('[data-cat]').dataset.cat));
       try {
-        if (b.dataset.catAct === 'ren') { const name = prompt('Novo nome da categoria:', c.name); if (!name) return; await api(`/api/caixa/categorias/${c.id}`, { method: 'PUT', body: { name } }); }
+        if (b.dataset.catAct === 'ren') { const name = await finAsk({ titulo: 'Renomear categoria', rotulo: 'Novo nome', obrigatorio: true }, c.name); if (!name) return; await api(`/api/caixa/categorias/${c.id}`, { method: 'PUT', body: { name } }); }
         else await api(`/api/caixa/categorias/${c.id}`, { method: 'PUT', body: { active: !c.active } });
         await ensure(); renderCats();
       } catch (err) { fail(err); }
@@ -381,11 +511,11 @@
       const d = document.createElement('dialog');
       d.className = 'dlg'; d.id = 'cxBaixaDlg';
       const verb = x.audience === 'cliente' ? 'recebimento' : 'pagamento';
-      d.innerHTML = `<form method="dialog" class="pt-new" style="min-width:300px"><h4 style="margin:0 0 8px">✅ Baixa: ${esc(x.description)} · ${brl(x.saldo_cents ?? x.amount_cents)}${x.received_cents ? ` <small class="muted">(saldo; já recebido ${brl(x.received_cents)} por recibo da fatura)</small>` : ''}</h4><div class="lc-grid">
+      d.innerHTML = `<form method="dialog" class="ds-card fin-card" style="min-width:300px"><h4 style="margin:0 0 8px">✅ Baixa: ${esc(x.description)} · ${brl(x.saldo_cents ?? x.amount_cents)}${x.received_cents ? ` <small class="muted">(saldo; já recebido ${brl(x.received_cents)} por recibo da fatura)</small>` : ''}</h4><div class="ds-form">
         <label>Data do ${verb} <input type="date" name="paid_at" value="${cx.meta?.today || new Date().toISOString().slice(0, 10)}" required /></label>
         ${cx.accounts.length ? `<label>Conta (entra no caixa) <select name="account_id"><option value="">— só dar baixa, sem conta —</option>${accOpts(cx.accounts[0].id)}</select></label>
         <label>Categoria <select name="category_id">${catOpts('', x.audience === 'cliente' ? 'receita' : 'despesa')}</select></label>` : ''}
-        </div><div class="pt-new-actions"><button class="btn primary" value="ok">Confirmar</button> <button class="btn" value="cancel" formnovalidate>Cancelar</button></div></form>`;
+        </div><div class="ds-form-actions"><button class="btn primary" value="ok">Confirmar</button> <button class="btn" value="cancel" formnovalidate>Cancelar</button></div></form>`;
       document.body.appendChild(d);
       d.addEventListener('close', () => {
         const form = $('form', d);
@@ -396,3 +526,75 @@
     });
   };
 })();
+
+// ------------------------------------------------------------------ 💰 Financeiro: seções, cabeçalho e lista de lançamentos no padrão
+// Roda depois que cobranca.js, fin-gestao.js e fin-rotinas.js acrescentaram as abas deles.
+document.addEventListener('DOMContentLoaded', () => {
+  if (!document.getElementById('finDlg') || !window.finUx) return;
+  window.finUx({
+    dlg: 'finDlg', attr: 'fpane',
+    groups: [
+      { rotulo: '📒 Lançamentos e caixa', panes: ['finList', 'finImport', 'cxContas', 'cxConc', 'fgReg', 'cxCats'] },
+      { rotulo: '🤝 Cobrança', panes: ['cbAcordos', 'cbRegua', 'cbAging', 'frRec', 'frRj'] },
+      { rotulo: '📈 Planejamento e controle', panes: ['cxFluxo', 'fgCen', 'fgRat', 'fgCart'] },
+    ],
+    info: {
+      finList: ['Lançamentos', 'Contas a receber de clientes e a pagar a fornecedores. Os marcados "aparece no site" ficam na Minha conta do cliente/fornecedor.'],
+      finImport: ['Importar planilha', 'Traga as contas a receber ou a pagar do sistema antigo em Excel (.xlsx). Linha já importada não duplica.'],
+      cxContas: ['Contas e caixa', 'Saldos das contas bancárias, do caixa da loja e das aplicações, com as movimentações.'],
+      cxConc: ['Conciliação bancária', 'Importe o extrato do banco e confirme cada linha com a movimentação ou a cobrança correspondente.'],
+      fgReg: ['Regras de conciliação', 'Sugestões automáticas de categoria e centro de custo para as linhas do extrato (sempre confirmadas por uma pessoa).'],
+      cxCats: ['Categorias', 'Plano de categorias gerencial de receitas e despesas.'],
+      cbAcordos: ['Acordos de pagamento', 'Negociação de dívidas com parcelamento: proposta, aprovação, quebra e cancelamento.'],
+      cbRegua: ['Régua de cobrança', 'Mensagens automáticas antes e depois do vencimento e os encargos por atraso.'],
+      cbAging: ['Aging', 'Valores em aberto por faixa de atraso, por cliente ou fornecedor.'],
+      frRec: ['Recorrentes', 'Contas fixas e mensalidades que viram cobrança todo mês, sem duplicar.'],
+      frRj: ['Reajustes', 'Reajuste anual dos recorrentes por índice oficial, aprovado por uma pessoa.'],
+      cxFluxo: ['Fluxo de caixa', 'Projeção do saldo com o que está a receber e a pagar, por período.'],
+      fgCen: ['Cenários', 'Fluxo de caixa em três cenários (base, otimista e pessimista) com premissas próprias.'],
+      fgRat: ['Rateio', 'Divida uma movimentação entre centros de custo.'],
+      fgCart: ['Cartões corporativos', 'Cartões da empresa, faturas e conferência das despesas lançadas.'],
+    },
+    actions: { finList: ['#finNew'] },
+    watch: ['#finCards', '#finTable', '#finForm', '#finImportResult'],
+    onRender: (el) => {
+      if (el.id === 'finForm' || el.id === 'finImportResult') return;
+      if (el.id === 'finCards') { // indicadores: app.js monta .pt-card <b>valor</b><span>rótulo</span>
+        el.className = 'ds-kpis';
+        el.querySelectorAll('.pt-card').forEach((c) => {
+          const alerta = c.classList.contains('fr-card-alert');
+          const v = c.querySelector('b'); const l = c.querySelector('span');
+          c.className = `ds-kpi${alerta ? ' fin-kpi-alert' : ''}`;
+          if (l) { l.className = 'ds-kpi-label'; c.prepend(l); }
+          if (v) { const st = document.createElement('strong'); st.className = 'ds-kpi-value ds-num'; st.textContent = v.textContent; v.replaceWith(st); }
+        });
+        return;
+      }
+      // lista de lançamentos: valor à direita e situação em badge (montada por app.js)
+      const rows = [...el.querySelectorAll('tr')];
+      if (rows.length === 1 && rows[0].querySelectorAll('td').length === 1 && !rows[0].querySelector('.ds-empty, .ds-error')) {
+        const msg = rows[0].textContent.trim();
+        if (/^Nenhum/.test(msg)) {
+          const ed = !document.getElementById('finNew')?.classList.contains('hidden');
+          window.finRowEmpty(el, { icone: '📒', titulo: 'Nenhum lançamento', texto: 'Nada com esse filtro. Mude a situação ou o tipo, ou procure por outro nome.', acao: ed ? { rotulo: '➕ Novo lançamento', onClick: () => document.getElementById('finNew').click() } : undefined });
+        } else window.finRowError(el, msg, () => document.querySelector('#finTabs [data-fpane="finList"]')?.click());
+        return;
+      }
+      const th = rows[0]?.querySelectorAll('th');
+      if (th?.[2]) th[2].classList.add('ds-num');
+      const TIPO = { 'Em aberto': 'warn', Pago: 'ok', Cancelado: 'muted' };
+      rows.slice(1).forEach((tr) => {
+        const td = tr.children;
+        if (td[2]) td[2].classList.add('ds-num');
+        const st = td[4]; if (!st || st.querySelector('.ds-badge')) return;
+        const first = st.childNodes[0];
+        if (first?.nodeType === 3) {
+          const t = first.textContent.trim();
+          const venc = t === 'Em aberto' && /venc/i.test(td[3]?.textContent || '');
+          const b = document.createElement('span'); b.className = `ds-badge ${venc ? 'danger' : TIPO[t] || 'info'}`; b.textContent = t;
+          first.replaceWith(b);
+        }
+      });
+    },
+  });
+});
