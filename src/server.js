@@ -105,6 +105,7 @@ import { emailRouter } from './email.js';
 import { migracaoRouter } from './migracao.js'; // 118: migração de dados (M25)
 import { diretoriaRouter } from './diretoria.js';
 import { biRouter } from './bi.js'; // 091: SAL BI (indicadores de locadora, metas, relatórios salvos e envio agendado)
+import { relatoriosR2Router } from './bi-gerencial.js'; // 139: SAL BI r2 (favoritos do hub de relatórios)
 import { licenciamentoRouter } from './licenciamento.js';
 import { licRoyaltiesRouter } from './licenciamento-royalties.js'; // 119: relatório mensal do que seria devido
 import { licRegrasRouter, guardaLicenciado, limiteUnitario } from './licenciamento-regras.js'; // 126: limites do plano, exclusividade territorial e módulos fora do plano (opções desligadas)
@@ -1055,6 +1056,7 @@ app.use('/api/alcadas', alcadasRouter({ auth }));
 app.use('/api/email', emailRouter({ auth })); // 📧 E-mail de cada pessoa dentro da plataforma (076)
 app.use('/api/diretoria', diretoriaRouter({ auth })); // Painel da diretoria (indicadores consolidados, só leitura)
 app.use('/api/bi', biRouter({ auth })); // 091: SAL BI
+app.use('/api/relatorios', relatoriosR2Router({ auth })); // 139: favoritos do hub de relatórios
 app.use('/api/painel', painelRouter({ auth })); // 130: painel principal (saudação, indicadores, pendências e atalhos por permissão)
 app.use('/api/governanca', governancaRouter({ auth })); // 099: fila única de decisões, SLA, atas, 5W2H, obrigações societárias, canal de ética
 app.use('/api/horas-uteis', horasUteisRouter({ auth })); // 108: expediente, feriados da empresa e opções de horas úteis
@@ -1604,6 +1606,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/flow-editor.js"', `src="/flow-editor.js?v=${BUILD}"`)
   .replace('src="/ds.js"', `src="/ds.js?v=${BUILD}"`)
   .replace('href="/css/ds.css"', `href="/css/ds.css?v=${BUILD}"`)
+  .replace('href="/css/bi-gerencial.css"', `href="/css/bi-gerencial.css?v=${BUILD}"`) // 139: favoritos do hub de relatórios
   .replace('href="/css/painel.css"', `href="/css/painel.css?v=${BUILD}"`) // 130
   .replace('src="/painel-exec.js"', `src="/painel-exec.js?v=${BUILD}"`) // 130
   .replace('src="/painel-integridade.js"', `src="/painel-integridade.js?v=${BUILD}"`) // 142

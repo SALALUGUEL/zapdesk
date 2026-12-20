@@ -46,6 +46,7 @@ import './empresas.js';                                            // legal_enti
 import { scopeOf } from './core/escopo.js';                          // filtro de unidade dos relatórios (108)
 import { checkAlcada } from './alcadas.js';                          // 067: alçadas de aprovação (sem regra = como antes)
 import { splitsByMovement, expandMovement, splitLabel } from './fin-gestao.js'; // 103: rateio entre centros de custo
+import { buildTablePdf } from './bi-pdf.js';                         // 139: PDF do relatório (sem biblioteca nova)
 
 migration('055_orcamento_bi', (d) => {
   d.exec(`
@@ -942,32 +943,67 @@ const reportByKey = (k) => REPORTS.find((r) => r.key === k);
 /** Relatórios que a pessoa pode ver (relatorios.ver + a permissão do módulo de cada um). */
 export function listReports(cid, actor) {
   reportsViewer(actor);
-  return REPORTS.filter((r) => any(actor, r.perms)).map((r) => ({ key: r.key, module: r.module, title: r.title, columns: r.columns.map(([l, t]) => ({ label: l, type: t })), available: has(r.needs) }));
+  return REPORTS.filter((r) => any(actor, r.perms) && (r.requires || []).every((p) => can(actor, p))).map((r) => ({ key: r.key, module: r.module, title: r.title, columns: r.columns.map(([l, t]) => ({ label: l, type: t })), available: has(r.needs) }));
 }
 export function runReport(cid, actor, key, f = {}) {
   const u = reportsViewer(actor);
   const def = reportByKey(key);
   if (!def) throw notFound('Relatório não encontrado');
   if (!any(actor, def.perms)) throw new PermissionError(`Sem permissão para o relatório "${def.title}" (é do módulo ${def.module})`);
+  for (const p of def.requires || []) if (!can(actor, p)) throw new PermissionError(`Sem permissão para o relatório "${def.title}" (precisa também de "${p}")`); // 139
   const p = periodArgs(f);
   if (f.entity_id) entityRow(cid, f.entity_id);
   const out = has(def.needs) ? def.run(cid, { ...p, entity_id: f.entity_id || '', unit_id: f.unit_id || '' }, actor) : { rows: [], note: 'Módulo ainda sem dados.' };
-  return { key: def.key, module: def.module, title: def.title, ...p, columns: def.columns.map(([l, t]) => ({ label: l, type: t })), rows: out.rows, chart: out.chart || [], chart_unit: out.chart_unit || 'R$', note: out.note || null, user: u.name || null };
+  // 139: o relatório pode trazer colunas próprias (ex.: um mês por coluna), indicadores, gráfico com várias séries e critérios extras
+  const cols = out.columns || def.columns.map(([l, t]) => ({ label: l, type: t }));
+  return { key: def.key, module: def.module, title: def.title, ...p, columns: cols, rows: out.rows, chart: out.chart || [], chart_unit: out.chart_unit || 'R$', note: out.note || null, user: u.name || null,
+    ...(out.kpis ? { kpis: out.kpis } : {}), ...(out.chart_series ? { chart_series: out.chart_series } : {}), ...(out.criterios ? { criterios: out.criterios } : {}) };
 }
 export function reportFile(cid, actor, key, fmt, f = {}) {
   const r = runReport(cid, actor, key, f);
   const numeric = fmt === 'xlsx';
   const cell = (v, t) => {
-    if (t === 'money') return numeric ? Number(((Number(v) || 0) / 100).toFixed(2)) : dec(v);
+    if (t === 'money') return v == null ? '' : numeric ? Number(((Number(v) || 0) / 100).toFixed(2)) : dec(v); // 139: sem valor (ex.: depreciação não informada) fica vazio, não zero
     if (t === 'pct') return v == null ? '' : (numeric ? Math.round(v * 10000) / 100 : `${(Math.round(v * 1000) / 10).toString().replace('.', ',')}%`);
     if (t === 'date') return brDate(v);
-    if (t === 'int') return numeric ? Number(v) || 0 : String(v ?? 0);
+    if (t === 'int') return v == null && !numeric ? '' : numeric ? Number(v) || 0 : String(v ?? 0);
     return v ?? '';
   };
-  const head = headerRows(f, [['Relatório', r.title], ['Período', `${brDate(r.from)} a ${brDate(r.to)}`], ['Empresa', entityLabel(cid, f.entity_id)], ['Unidade', unitLabel(cid, actor, f.unit_id)]], actor.user);
+  const crit = [['Relatório', r.title], ['Período', `${brDate(r.from)} a ${brDate(r.to)}`], ['Empresa', entityLabel(cid, f.entity_id)], ['Unidade', unitLabel(cid, actor, f.unit_id)], ...(r.criterios || [])];
+  if (fmt === 'pdf') return reportPdf(cid, actor, key, r, crit, f); // 139: PDF com o cabeçalho de critérios (sempre)
+  const head = headerRows(f, crit, actor.user);
   const data = [...head, r.columns.map((c) => (c.type === 'pct' && numeric ? `${c.label} (%)` : c.label)), ...r.rows.map((row) => row.map((v, i) => cell(v, r.columns[i].type)))];
   audit(cid, who(actor.user), 'relatorios.exportado', 'report', null, { relatorio: key, formato: fmt, de: r.from, ate: r.to, linhas: r.rows.length });
   return fileOut(`${key}_${r.from}_${r.to}`, fmt, data, r.title.slice(0, 31));
+}
+
+/** 139: PDF do relatório da tela (A4 deitado, cabeçalho de critérios sempre, gerador sem biblioteca nova: src/bi-pdf.js). */
+function reportPdf(cid, actor, key, r, crit, f) {
+  const fmtV = (v, t) => {
+    if (t === 'money') return v == null ? '—' : (Number(v) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    if (t === 'pct') return v == null ? '—' : `${(Math.round(v * 1000) / 10).toString().replace('.', ',')}%`;
+    if (t === 'date') return brDate(v);
+    if (t === 'int') return v == null ? '—' : Number(v).toLocaleString('pt-BR');
+    return String(v ?? '');
+  };
+  const MES = /^(\d{4})-(\d{2})$/;
+  const rows = r.rows.map((row) => {
+    const x = row.map((v, i) => (r.columns[i].type === 'text' && /^m[eê]s$/i.test(r.columns[i].label) && MES.test(String(v)) ? `${MONTHS[Number(String(v).slice(5, 7)) - 1].slice(0, 3).toLowerCase()}/${String(v).slice(2, 4)}` : fmtV(v, r.columns[i].type)));
+    x.bold = row[0] === 'Total' || /^=/.test(String(row[1] ?? '')) || /^=/.test(String(row[0] ?? ''));
+    return x;
+  });
+  const u = actor.user;
+  // relatório muito largo pode escolher as colunas do PDF (pdf_columns); as demais ficam no Excel/CSV e o PDF avisa
+  const pick = reportByKey(key)?.pdf_columns;
+  const keep = pick ? r.columns.map((c, i) => (pick.includes(c.label) ? i : -1)).filter((i) => i >= 0) : r.columns.map((_, i) => i);
+  const pdf = buildTablePdf({
+    title: r.title, criterios: [...crit.slice(1), ['Gerado em', `${nowBr()} (Cuiabá)`], ['Gerado por', u?.name || '']], note: r.note,
+    columns: keep.map((i) => r.columns[i]).map((c) => ({ label: c.type === 'money' ? `${c.label} (R$)` : c.label, type: c.type })),
+    rows: rows.map((x) => { const y = keep.map((i) => x[i]); y.bold = x.bold; return y; }), footer: `SAL · ${r.title}`,
+    omitted: r.columns.filter((_, i) => !keep.includes(i)).map((c) => c.label),
+  });
+  audit(cid, who(u), 'relatorios.exportado', 'report', null, { relatorio: key, formato: 'pdf', de: r.from, ate: r.to, linhas: r.rows.length, unidade: f.unit_id || null, cnpj: f.entity_id || null });
+  return { mime: 'application/pdf', name: `${key}_${r.from}_${r.to}.pdf`, body: pdf.buffer, inline: true };
 }
 
 // ========================================================================== PAINEL, META E ROTAS
@@ -1024,7 +1060,7 @@ export function orcamentoRouter({ auth }) {
   const file = (fn) => (req, res) => {
     try {
       const f = fn(req);
-      res.set({ 'Content-Type': f.mime, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': `attachment; filename="${encodeURIComponent(f.name)}"` });
+      res.set({ 'Content-Type': f.mime, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': `${f.inline ? 'inline' : 'attachment'}; filename="${encodeURIComponent(f.name)}"` }); // 139: PDF abre no navegador
       res.send(f.body);
     } catch (err) { res.status(err.status || 400).type('text').send(err.message); }
   };

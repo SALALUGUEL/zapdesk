@@ -1,0 +1,18 @@
+/* Frente 139 — SAL BI r2: favoritos (⭐) no hub de relatórios. Usa os tokens do ds.css (claro e escuro). */
+.ds-fav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2, 8px); margin: 0 0 var(--s3, 12px); }
+.ds-fav-titulo { font-size: 13px; font-weight: 650; color: var(--muted); margin-right: var(--s1, 4px); }
+.ds-fav-lista { display: flex; flex-wrap: wrap; gap: var(--s2, 8px); }
+.ds-fav-item { display: inline-flex; align-items: stretch; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); overflow: hidden; max-width: 100%; }
+.ds-fav-item button { background: none; border: 0; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; padding: 6px 12px; min-height: 32px; }
+.ds-fav-item .ds-fav-abrir { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-fav-item .ds-fav-tirar { border-left: 1px solid var(--line); color: var(--muted); padding: 6px 10px; }
+.ds-fav-item button:hover, .ds-fav-item button:focus-visible { background: color-mix(in srgb, var(--sal-yellow, #ffce2b) 22%, transparent); }
+.ds-fav-vazio { font-size: 13px; color: var(--muted); }
+.ds-rel-acoes .ds-fav-on { border-color: var(--sal-yellow, #ffce2b); }
+@media (max-width: 720px) {
+  .ds-fav-item button { min-height: 40px; }
+  .ds-fav-item .ds-fav-abrir { max-width: 62vw; }
+}
+@media print {
+  .ds-fav, .ds-rel-acoes, .ds-toolbar { display: none !important; }
+}
