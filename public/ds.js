@@ -11,6 +11,11 @@
   function toasts() {
     let h = document.querySelector('.ds-toasts');
     if (!h) { h = document.createElement('div'); h.className = 'ds-toasts'; h.setAttribute('role', 'status'); h.setAttribute('aria-live', 'polite'); h.setAttribute('aria-relevant', 'additions'); if (h.showPopover) h.setAttribute('popover', 'manual'); document.body.appendChild(h); }
+    // 146: com um diálogo modal aberto, o resto da página fica inerte (não clica): o contêiner dos avisos vai para dentro do
+    // diálogo modal do topo, para o ✕ e a ação (ex.: Desfazer) funcionarem; sem diálogo, volta para o <body>. Visual igual.
+    let alvo = document.body;
+    try { alvo = [...document.querySelectorAll('dialog[open]')].filter((d) => d.matches(':modal')).at(-1) || document.body; } catch { /* navegador sem :modal */ }
+    if (h.parentElement !== alvo) { if (h.showPopover && h.matches(':popover-open')) { try { h.hidePopover(); } catch {} } alvo.appendChild(h); }
     // popover: o aviso fica por cima até de um diálogo aberto (camada superior); reabrir traz para a frente
     if (h.showPopover) { try { if (h.matches(':popover-open')) h.hidePopover(); h.showPopover(); } catch {} }
     return h;

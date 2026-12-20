@@ -303,6 +303,7 @@ test('desfazer no funil: volta a etapa pela mesma gravação auditada (inclusive
 test('telas: dsToast aceita ação opcional (retrocompatível); funil com Desfazer ~8 s; calendário arrasta só manutenção; sem handler inline', () => {
   const ds = fs.readFileSync('public/ds.js', 'utf8');
   assert.match(ds, /opts\.acao && opts\.acao\.texto && typeof opts\.acao\.fn === 'function'/);
+  assert.match(ds, /d\.matches\(':modal'\)/); // aviso dentro do diálogo modal do topo: o Desfazer clica mesmo com a tela aberta
   const ux = fs.readFileSync('public/comercial-ux.js', 'utf8');
   assert.match(ux, /window\.cxFunilDesfazer = /); assert.match(ux, /DESFAZER_MS = 8000/); assert.match(ux, /\/api\/crm\/opportunities\/\$\{id\}`, \{ method: 'PUT', body: \{ stage: antes \} \}/);
   const app = fs.readFileSync('public/app.js', 'utf8');

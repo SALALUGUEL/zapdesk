@@ -327,7 +327,7 @@
     const titulo = `${v.plate} · ${c.data.kinds[e.kind] || e.kind}`;
     const opcoes = [];
     if (movivel(e)) opcoes.push({ valor: 'remarcar', rotulo: '📅 Remarcar…', dica: `Agendada para ${br(d.date)}` });
-    if (d.work_order_id && c.data.can_os_edit) opcoes.push({ valor: 'previsao', rotulo: '⏱️ Alterar previsão de término…', dica: d.expected_return ? `Hoje: ${br(d.expected_return)}` : 'Sem previsão' });
+    if (d.work_order_id && c.data.can_os_edit) opcoes.push({ valor: 'previsao', rotulo: '⏱️ Alterar previsão de término…', dica: d.expected_return ? `Atual: ${br(d.expected_return)}` : 'Hoje está sem previsão' });
     if (!opcoes.length) { if (await dsConfirm({ titulo, texto: partes.join(' · '), confirmar: 'Abrir ficha do carro' })) openFrotaVehicle(vid); return; }
     opcoes.push({ valor: 'ficha', rotulo: '🚗 Abrir ficha do carro' });
     const op = await dsEscolher({ titulo, texto: partes.join('\n'), opcoes, valor: opcoes[0].valor, confirmar: 'Continuar' });

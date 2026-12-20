@@ -18,7 +18,8 @@
 
 /* Licitações › contrato público: gerar reserva */
 .r3-res { margin-top: var(--s4); }
-.r3-res .ds-form { margin-top: var(--s2); }
+.r3-res .ds-form { margin-top: var(--s2); align-items: start; }
+.r3-res .ds-field { align-content: start; }
 .r3-res-list { list-style: none; margin: var(--s2) 0 0; padding: 0; display: grid; gap: 6px; }
 .r3-res-list li { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }
 
