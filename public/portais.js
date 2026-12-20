@@ -32,13 +32,13 @@
     box.querySelectorAll('[data-pt-prof]').forEach((c) => (c.onchange = async () => {
       const on = c.checked;
       const label = c.dataset.ptProf === 'frota' ? 'cliente de frota' : 'proprietário';
-      if (!confirm(`${on ? 'Ligar' : 'Desligar'} o perfil "${label}" no site para ${d.name}?`)) { c.checked = !on; return; }
-      try { await api(`/api/portal/perfis/clientes/${d.id}/${c.dataset.ptProf}`, { method: 'PUT', body: { active: on } }); toast('Perfil atualizado'); window.ptCrmBox(d, box, reload); } catch (err) { alert(err.message); c.checked = !on; }
+      if (!(await dsConfirm({ titulo: 'Portais do site', texto: `${on ? 'Ligar' : 'Desligar'} o perfil "${label}" no site para ${d.name}?` }))) { c.checked = !on; return; }
+      try { await api(`/api/portal/perfis/clientes/${d.id}/${c.dataset.ptProf}`, { method: 'PUT', body: { active: on } }); toast('Perfil atualizado'); window.ptCrmBox(d, box, reload); } catch (err) { dsToast(err.message, 'danger'); c.checked = !on; }
     }));
     box.querySelectorAll('[data-pt-drv]').forEach((b) => (b.onclick = async () => {
       const grant = b.dataset.v === '1';
-      if (grant && !confirm('Liberar o acesso deste motorista ao site? O código de entrada vai para o WhatsApp cadastrado dele.')) return;
-      try { await api(`/api/portal/perfis/clientes/${d.id}/motoristas/${b.dataset.ptDrv}`, { method: 'PUT', body: { grant } }); toast(grant ? 'Acesso liberado' : 'Acesso revogado'); window.ptCrmBox(d, box, reload); } catch (err) { alert(err.message); }
+      if (grant && !(await dsConfirm({ titulo: 'Portais do site', texto: 'Liberar o acesso deste motorista ao site? O código de entrada vai para o WhatsApp cadastrado dele.' }))) return;
+      try { await api(`/api/portal/perfis/clientes/${d.id}/motoristas/${b.dataset.ptDrv}`, { method: 'PUT', body: { grant } }); toast(grant ? 'Acesso liberado' : 'Acesso revogado'); window.ptCrmBox(d, box, reload); } catch (err) { dsToast(err.message, 'danger'); }
     }));
   };
 
@@ -57,8 +57,8 @@
     if (f) f.onsubmit = async (e) => {
       e.preventDefault();
       const body = Object.fromEntries(new FormData(f));
-      if (!body.doc && o.owner && !confirm('Tirar o proprietário deste carro? Ele deixa de ver o carro no site.')) return;
-      try { await api(`/api/portal/proprietario/veiculos/${v.id}`, { method: 'PUT', body }); toast('Proprietário salvo'); window.ptOwnerBox(v, box, canEdit); } catch (err) { alert(err.message); }
+      if (!body.doc && o.owner && !(await dsConfirm({ titulo: 'Portais do site', texto: 'Tirar o proprietário deste carro? Ele deixa de ver o carro no site.' }))) return;
+      try { await api(`/api/portal/proprietario/veiculos/${v.id}`, { method: 'PUT', body }); toast('Proprietário salvo'); window.ptOwnerBox(v, box, canEdit); } catch (err) { dsToast(err.message, 'danger'); }
     };
     if (o.owner) ownerExtras(v, box, canEdit); // 119
   };
@@ -83,10 +83,10 @@
     const f = div.querySelector('[data-pt-regra]');
     if (f) f.onsubmit = async (e) => {
       e.preventDefault();
-      try { await api(`/api/portal/proprietario/veiculos/${v.id}/repasse`, { method: 'PUT', body: Object.fromEntries(new FormData(f)) }); toast('Regra salva'); window.ptOwnerBox(v, box, canEdit); } catch (err) { alert(err.message); }
+      try { await api(`/api/portal/proprietario/veiculos/${v.id}/repasse`, { method: 'PUT', body: Object.fromEntries(new FormData(f)) }); toast('Regra salva'); window.ptOwnerBox(v, box, canEdit); } catch (err) { dsToast(err.message, 'danger'); }
     };
     div.querySelectorAll('[data-pt-docvis]').forEach((c) => c.onchange = async () => {
-      try { await api(`/api/portal/proprietario/documentos/${c.dataset.ptDocvis}`, { method: 'PUT', body: { visivel: c.checked } }); toast(c.checked ? 'Liberado ao proprietário' : 'Oculto do proprietário'); } catch (err) { c.checked = !c.checked; alert(err.message); }
+      try { await api(`/api/portal/proprietario/documentos/${c.dataset.ptDocvis}`, { method: 'PUT', body: { visivel: c.checked } }); toast(c.checked ? 'Liberado ao proprietário' : 'Oculto do proprietário'); } catch (err) { c.checked = !c.checked; dsToast(err.message, 'danger'); }
     });
     div.querySelector('[data-pt-rel]').onclick = async () => {
       const out = div.querySelector('[data-pt-relbox]');

@@ -15,7 +15,7 @@
   const num = (v) => { const s = String(v ?? '').trim().replace(',', '.'); return s === '' ? null : Number(s); };
   const cents = (v) => { const s = String(v ?? '').replace(/[R$\s]/g, ''); if (!s) return null; const n = s.includes(',') ? Number(s.replace(/\./g, '').replace(',', '.')) : Number(s); return Number.isFinite(n) ? Math.round(n * 100) : NaN; };
   const root = () => $('#comPricing');
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsToast(err.message, 'danger');
   const qs = (o) => new URLSearchParams(Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v != null))).toString();
   const FLAG = { vencido: 'fr-al-late', proximo: 'fr-al-soon' };
   const flags = (list) => list.map((f) => `<span class="fr-al ${FLAG[f.level] || 'fr-al-info'}">${esc(f.text)}</span>`).join(' ');
@@ -184,7 +184,7 @@
         occ_bands: $$('#pxBands tr').filter((tr) => tr.querySelector('.px-b-pct')).map((tr) => ({ min: num(tr.querySelector('.px-b-min').value), max: num(tr.querySelector('.px-b-max').value), pct: num(tr.querySelector('.px-b-pct').value) })),
         lead_rules: $$('#pxLead tr').filter((tr) => tr.querySelector('.px-l-pct')).map((tr) => ({ min_days: num(tr.querySelector('.px-l-min').value), max_days: num(tr.querySelector('.px-l-max').value), pct: num(tr.querySelector('.px-l-pct').value) })),
       };
-      if ([body.ceiling_cents, body.depreciation_monthly_cents].some((x) => Number.isNaN(x))) return alert('Valor em reais inválido');
+      if ([body.ceiling_cents, body.depreciation_monthly_cents].some((x) => Number.isNaN(x))) return dsToast('Valor em reais inválido', 'warn');
       try { await api(`/api/precificacao/regras/${a.category.id}`, { method: 'PUT', body }); toast('Regras salvas (nenhum preço mudou)'); await load(); renderDetail(a.category.id); } catch (err) { fail(err); }
     };
   }
@@ -202,13 +202,13 @@
       try {
         if (acc) {
           const v = Number(acc.dataset.v);
-          if (!confirm(`Aceitar a sugestão e mudar a DIÁRIA PUBLICADA da categoria de ${brl(acc.dataset.old ? Number(acc.dataset.old) : null)} para ${brl(v)}?\n\nCotações e pedidos já enviados mantêm o preço deles.`)) return;
-          const reason = prompt('Motivo (opcional, fica no histórico):', '') ?? '';
-          const applyModels = confirm('Gravar também as tarifas semanal e mensal de REFERÊNCIA nos veículos ativos desta categoria?\n\nOK = sim · Cancelar = só a diária da categoria');
+          if (!(await dsConfirm({ titulo: 'Precificação', texto: `Aceitar a sugestão e mudar a DIÁRIA PUBLICADA da categoria de ${brl(acc.dataset.old ? Number(acc.dataset.old) : null)} para ${brl(v)}?\n\nCotações e pedidos já enviados mantêm o preço deles.` }))) return;
+          const reason = (await cxPrompt({ titulo: 'Precificação', rotulo: 'Motivo (opcional, fica no histórico):', valor: '' })) ?? '';
+          const applyModels = (await dsConfirm({ titulo: 'Precificação', texto: 'Gravar também as tarifas semanal e mensal de REFERÊNCIA nos veículos ativos desta categoria?\n\nConfirmar = sim · Cancelar = só a diária da categoria', confirmar: 'Sim, gravar também' }));
           const r = await api(`/api/precificacao/sugestoes/${acc.dataset.pxAccept}/aceitar`, { method: 'POST', body: { reason, expected_cents: v, apply_models: applyModels } });
           if (r.pendente && r.alcada) { toast(`✍️ ${r.alcada.mensagem}`); window.refreshAlcadasBadge?.(); } else toast(`Diária atualizada: ${brl(r.old_cents)} → ${brl(r.new_cents)}`);
         } else if (rej) {
-          const reason = prompt('Motivo da rejeição:', '');
+          const reason = (await cxPrompt({ titulo: 'Precificação', rotulo: 'Motivo da rejeição:', valor: '' }));
           if (!reason) return;
           await api(`/api/precificacao/sugestoes/${rej.dataset.pxReject}/rejeitar`, { method: 'POST', body: { reason } });
           toast('Sugestão rejeitada (fica guardada)');

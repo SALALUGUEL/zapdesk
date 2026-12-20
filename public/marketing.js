@@ -7,7 +7,7 @@
 (() => {
   const mk = { meta: null, per: { from: '', to: '' }, orig: { channel: '', campaign_id: '', method: '' }, mark: null };
   const el = (id) => $(`#${id}`);
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsToast(err.message, 'danger');
   const qs = (o) => new URLSearchParams(Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v != null))).toString();
   const opt = (obj, cur, empty) => (empty != null ? `<option value="">${esc(empty)}</option>` : '') + Object.entries(obj).map(([k, v]) => `<option value="${k}"${String(k) === String(cur ?? '') ? ' selected' : ''}>${esc(v)}</option>`).join('');
   const optList = (list, cur, empty, label = (x) => x.label || x.name) => (empty != null ? `<option value="">${esc(empty)}</option>` : '') + list.map((x) => `<option value="${x.id}"${String(x.id) === String(cur ?? '') ? ' selected' : ''}>${esc(label(x))}</option>`).join('');
@@ -36,7 +36,7 @@
     if (!mk.per.to) { mk.per.to = mk.meta.today; const d = new Date(`${mk.meta.today}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 29); mk.per.from = d.toISOString().slice(0, 10); }
   }
   async function open(tab) {
-    try { await loadMeta(); } catch (err) { return alert(err.message); }
+    try { await loadMeta(); } catch (err) { return dsToast(err.message, 'danger'); }
     if (!$('#mktDlg').open) $('#mktDlg').showModal();
     go(tab || 'mktCamp');
   }
@@ -151,7 +151,7 @@
       <td>${tag(o.method === 'manual' ? 'info' : 'off', o.method_label)}<br><small class="muted">${esc(o.evidence || '')}${o.utm_source ? ` · utm_source=${esc(o.utm_source)}` : ''}${o.utm_campaign ? ` · utm_campaign=${esc(o.utm_campaign)}` : ''}</small></td>
       <td>${m.can_mark ? `<button type="button" class="btn small" data-mk="marcar" data-type="${o.subject_type}" data-id="${esc(o.subject_id)}" data-label="${esc(o.label)}">Corrigir</button>` : ''}</td></tr>`).join('');
     const pend = r.pending_reservations.map((p) => `<li>${esc(p.code)} · ${esc(p.customer_name)} · ${brl(p.total_cents)} <small class="muted">${dt(p.created_at)}</small>
-      ${m.can_mark ? ` <button type="button" class="link" data-mk="marcar" data-type="reserva" data-id="${p.id}" data-label="${esc(`${p.code} · ${p.customer_name}`)}">marcar origem</button>` : ''}</li>`).join('');
+      ${m.can_mark ? ` <button type="button" class="btn small" data-mk="marcar" data-type="reserva" data-id="${p.id}" data-label="${esc(`${p.code} · ${p.customer_name}`)}">marcar origem</button>` : ''}</li>`).join('');
     box.innerHTML = `<p class="muted small-note">Automática: chat do site e formulários do site (utm_*, <code>?cupom=</code>, gclid/fbclid ou o site de onde o visitante veio, lidos do endereço da página), 1ª mensagem do WhatsApp com o código de uma campanha/cupom cadastrado ("CUPOM NATAL") ou o texto do site ("Vim pelo site"); pedido de reserva herda da conversa ou do cliente. A primeira origem vale; a marcada pela equipe substitui a automática.</p>
       <div class="row wrap" style="gap:6px;margin:6px 0">${periodBar('mkO')}
         <select id="mkOCh">${opt(m.channels, mk.orig.channel, 'Todos os canais')}</select>
@@ -221,7 +221,7 @@
     try {
       if (a === 'cancelar') { el(b.dataset.box).innerHTML = ''; if (b.dataset.box === 'mkMark') mk.mark = null; return null; }
       if (a === 'copiar') {
-        try { await navigator.clipboard.writeText(b.dataset.link); toast('Link copiado'); } catch { prompt('Copie o link:', b.dataset.link); }
+        try { await navigator.clipboard.writeText(b.dataset.link); toast('Link copiado'); } catch { (await cxPrompt({ titulo: 'Marketing', rotulo: 'Copie o link:', valor: b.dataset.link })); }
         return null;
       }
       if (a === 'nova-camp') return campForm();
@@ -229,12 +229,12 @@
       if (a === 'novo-cup') return cupForm();
       if (a === 'editar-cup') { const r = await api('/api/marketing/cupons?all=1'); return cupForm(r.list.find((c) => c.id === Number(b.dataset.id))); }
       if (a === 'uso-aplicado') {
-        if (!confirm('Confirma que o desconto já foi lançado onde cabe (proposta, fatura)? O sistema não muda nenhum preço.')) return null;
+        if (!(await dsConfirm({ titulo: 'Marketing', texto: 'Confirma que o desconto já foi lançado onde cabe (proposta, fatura)? O sistema não muda nenhum preço.' }))) return null;
         const r = await api(`/api/marketing/usos/${b.dataset.id}/decidir`, { method: 'POST', body: { status: 'aplicado' } }); // 098: aprovação pela alçada
         toast(r.status === 'aplicado' ? 'Desconto aprovado: uso marcado como aplicado' : (r.alcada?.mensagem || 'Aprovação registrada; falta outra etapa da alçada')); refreshBadge(); return renderCup();
       }
       if (a === 'uso-cancelar') {
-        const note = prompt('Motivo do cancelamento (libera o limite de usos):');
+        const note = (await cxPrompt({ titulo: 'Marketing', rotulo: 'Motivo do cancelamento (libera o limite de usos):' }));
         if (!note) return null;
         await api(`/api/marketing/usos/${b.dataset.id}/decidir`, { method: 'POST', body: { status: 'cancelado', note } }); toast('Uso cancelado'); refreshBadge(); return renderCup();
       }
@@ -269,7 +269,7 @@
         if (v.reservation_code) {
           const list = await api(`/api/lion/reservations?q=${encodeURIComponent(v.reservation_code)}`).catch(() => null);
           const hit = (list?.list || []).find((x) => String(x.code).toUpperCase() === v.reservation_code.trim().toUpperCase());
-          if (!hit) return alert('Pedido de reserva não encontrado (use o código exato, ex.: R-0001)');
+          if (!hit) return dsToast('Pedido de reserva não encontrado (use o código exato, ex.: R-0001)', 'warn');
           reservation_id = hit.id;
         }
         const body = { code: v.code, reservation_id, category_id: v.category_id, base: v.base };
@@ -320,7 +320,7 @@
   window.mktOriginCanMark = () => { optsP = optsP || api('/api/marketing/origens/opcoes').catch(() => null); return optsP; };
   window.mktOriginForm = async (host, { subject_type, subject_id, tela, onSaved }) => {
     const o = await window.mktOriginCanMark();
-    if (!o) { alert('Sem permissão para marcar a origem (precisa de "Marketing: gerenciar" ou "CRM: editar").'); return; }
+    if (!o) { dsToast('Sem permissão para marcar a origem (precisa de "Marketing: gerenciar" ou "CRM: editar").', 'warn'); return; }
     let cur = null;
     try { cur = (await api(`/api/marketing/origens/propria?${qs({ subject_type, subject_id })}`)).origem; } catch (err) { return fail(err); }
     const wrap = document.createElement('form');
@@ -355,17 +355,16 @@
     let r;
     try { r = await api(`/api/marketing/beneficios/cobranca/${x.id}`); } catch (err) { fail(err); return false; }
     if (r.lancado) {
-      if (!confirm(`${r.lancado.label}\n\nDesfazer o benefício? A cobrança volta a ${brl(r.lancado.original_cents)} e o benefício fica disponível de novo.`)) return false;
+      if (!(await dsConfirm({ titulo: 'Marketing', texto: `${r.lancado.label}\n\nDesfazer o benefício? A cobrança volta a ${brl(r.lancado.original_cents)} e o benefício fica disponível de novo.` }))) return false;
       try { await api(`/api/marketing/beneficios/cobranca/${x.id}/desfazer`, { method: 'POST', body: {} }); toast('Benefício desfeito'); return true; } catch (err) { fail(err); return false; }
     }
-    if (r.bloqueio) { alert(r.bloqueio); return false; }
+    if (r.bloqueio) { dsToast(r.bloqueio, 'warn'); return false; }
     const ok = r.list.filter((b) => b.disponivel);
-    if (!ok.length) { alert(`${r.customer?.name || 'Este cliente'} não tem benefício aprovado e disponível (cupom aplicado com valor ou indicação com benefício aprovado em 📣 Marketing).`); return false; }
-    const txt = ok.map((b, i) => `${i + 1}) ${b.label}`).join('\n');
-    const n = prompt(`Cobrança: ${r.entry.description} · ${brl(r.entry.amount_cents)}\nBenefícios aprovados de ${r.customer.name}:\n${txt}\n\nNúmero do benefício a lançar (o valor da cobrança diminui; nunca acima do aprovado):`);
+    if (!ok.length) { dsToast(`${r.customer?.name || 'Este cliente'} não tem benefício aprovado e disponível (cupom aplicado com valor ou indicação com benefício aprovado em 📣 Marketing).`, 'warn'); return false; }
+    const n = await cxEscolher({ titulo: 'Lançar benefício', texto: `Cobrança: ${r.entry.description} · ${brl(r.entry.amount_cents)}. O valor da cobrança diminui; nunca acima do aprovado.`, rotulo: `Benefício aprovado de ${r.customer.name}`, opcoes: ok.map((b, i) => ({ value: String(i + 1), label: b.label })), valor: '1', confirmar: 'Lançar' });
     if (n === null) return false;
     const b = ok[Number(n) - 1];
-    if (!b) { alert('Número inválido'); return false; }
+    if (!b) { dsToast('Número inválido', 'warn'); return false; }
     try {
       const d = await api(`/api/marketing/beneficios/cobranca/${x.id}`, { method: 'POST', body: { ref: b.ref } });
       toast(`Benefício lançado: cobrança agora em ${brl(d.entry.amount_cents)}`); return true;

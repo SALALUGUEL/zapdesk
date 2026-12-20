@@ -3535,7 +3535,7 @@ async function loadComList() {
   const r = await api(`/api/lion/reservations?status=${encodeURIComponent(st)}&q=${encodeURIComponent(q)}`);
   if ($('#clStatus').options.length <= 1) $('#clStatus').innerHTML = '<option value="">Todas</option>' + Object.entries(r.statuses).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
   $('#clStatus').value = st;
-  com.list = r.list;
+  com.list = r.list; com.statuses = r.statuses;
   const conc = com.perms?.has('pagamentos.liberar') ? await api('/api/lion/payments/conciliacao').catch(() => []) : [];
   $('#clConc').innerHTML = conc.length ? `<div class="com-card com-warn"><b>⚠️ ${conc.length} pagamento(s) para conciliar</b> <span class="muted">chegaram sem pedido ativo. Nenhum deles confirmou reserva.</span>
     <ul class="com-hist">${conc.map((c) => `<li><a href="#" data-conc-resv="${c.request_id}">${esc(c.code)}</a> · ${esc(c.customer_name)} · ${money(c.amount_cents)} · ${fmtDT2(c.paid_at)} <small class="muted">(pedido: ${esc(r.statuses[c.request_status] || c.request_status)})</small></li>`).join('')}</ul></div>` : '';
@@ -3543,7 +3543,8 @@ async function loadComList() {
     + (r.list.map((x) => `<tr data-resv="${x.id}" class="clickable"><td><b>${esc(x.code)}</b>${x.origin === 'lion' ? ' <small title="Criado pelo Lion">🦁</small>' : ''}<br><small class="muted">v${x.version}</small></td>
       <td>${esc(x.customer_name)}<br><small class="muted">${esc(x.customer_phone || '')}</small></td><td>${esc(`${x.vehicle?.brand || ''} ${x.vehicle?.model || ''}`)}<br><small class="muted">${esc(x.km || '')}${x.protection ? ` · ${esc(x.protection)}` : ''}</small></td>
       <td class="num">${x.days}</td><td class="num">${money(x.total_cents)}</td><td>${comStatusChip(x.status, r.statuses[x.status])}</td><td><small>${fmtDT2(x.updated_at)}</small></td></tr>`).join('')
-    || '<tr><td colspan="7" class="muted">Nenhum pedido.</td></tr>');
+    || '<tr><td colspan="7" id="clEmpty"></td></tr>');
+  if (!r.list.length) dsEmpty($('#clEmpty'), { icone: '📋', titulo: st || q ? 'Nenhum pedido com estes filtros' : 'Nenhum pedido ainda', texto: st || q ? 'Mude a situação ou a busca.' : 'Os pedidos de reserva criados em “Cotar” (ou pelo Lion) aparecem aqui para aprovação.' });
 }
 $('#clStatus').onchange = () => loadComList();
 let clTimer; $('#clSearch').oninput = () => { clearTimeout(clTimer); clTimer = setTimeout(loadComList, 300); };
@@ -4013,7 +4014,7 @@ function crmPane(id) {
   $('#crmDlg').scrollTop = 0;
 }
 async function openCrm(opts = {}) {
-  try { crm.meta ||= await api('/api/crm/meta'); } catch (err) { return alert(err.message); }
+  try { crm.meta ||= await api('/api/crm/meta'); } catch (err) { return dsToast(err.message, 'danger'); }
   if (!$('#crmStage').options.length || $('#crmStage').options.length === 1) $('#crmStage').insertAdjacentHTML('beforeend', Object.entries(crm.meta.stages).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join(''));
   if (!$('#crmDlg').open) $('#crmDlg').showModal();
   if (opts.id) return openCrmDetail(opts.id);
@@ -4030,9 +4031,9 @@ document.addEventListener('click', (e) => { if (e.target.closest('[data-more="cr
 $('#btnChatCrm').onclick = async () => {
   const id = state.current?.id || state.current;
   if (!id) return;
-  if (String(id).endsWith('@g.us')) return alert('Grupos não têm cadastro de cliente.');
+  if (String(id).endsWith('@g.us')) return dsToast('Grupos não têm cadastro de cliente.', 'warn');
   try { const c = await api('/api/crm/from-chat', { method: 'POST', body: { chat_id: id } }); $('#profileDlg').close(); openCrm({ id: c.id }); }
-  catch (err) { alert(err.message); }
+  catch (err) { dsToast(err.message, 'danger'); }
 };
 
 let crmSearchT;
@@ -4041,8 +4042,8 @@ $('#crmStage').onchange = () => loadCrmList();
 $('#crmType').onchange = () => loadCrmList();
 $('#crmNew').onclick = () => crmEdit(null);
 $('#crmImport').onclick = async () => {
-  if (!confirm('Criar um cadastro de cliente para cada conversa do WhatsApp que ainda não tem?\n(Grupos ficam de fora. Ninguém é duplicado.)')) return;
-  try { const r = await api('/api/crm/import-chats', { method: 'POST' }); toast(`${r.created} cliente(s) importado(s)`); loadCrmList(); } catch (err) { alert(err.message); }
+  if (!await dsConfirm({ titulo: 'Importar das conversas', texto: 'Criar um cadastro de cliente para cada conversa do WhatsApp que ainda não tem? Grupos ficam de fora. Ninguém é duplicado.', confirmar: 'Importar' })) return;
+  try { const r = await api('/api/crm/import-chats', { method: 'POST' }); toast(`${r.created} cliente(s) importado(s)`); loadCrmList(); } catch (err) { dsToast(err.message, 'danger'); }
 };
 
 async function loadCrmList() {
@@ -4054,8 +4055,9 @@ async function loadCrmList() {
         <td>${esc(fmtDocJs(c.doc))}</td><td>${esc(fmtPhoneJs(c.phone))}</td><td>${esc([c.city, c.state].filter(Boolean).join('/'))}</td>
         <td><span class="bc-st ${CRM_ST[c.stage] || ''}">${esc(crm.meta.stages[c.stage] || c.stage)}</span></td>
         <td>${c.open_opps ? `${c.open_opps} aberto(s)` : ''}${c.reservations ? ` · ${c.reservations} reserva(s)` : ''}</td></tr>`).join('')
-      || '<tr><td colspan="6" class="muted">Nenhum cliente encontrado. Use “Novo cliente” ou, na conversa, 🪪 Ficha → “Abrir cadastro no CRM”.</td></tr>'}</tbody>`;
-  } catch (err) { $('#crmTable').innerHTML = `<tr><td class="error">${esc(err.message)}</td></tr>`; }
+      || '<tr><td colspan="6" id="crmEmpty"></td></tr>'}</tbody>`;
+    if (!list.length) dsEmpty($('#crmEmpty'), { icone: '📇', titulo: 'Nenhum cliente encontrado', texto: 'Mude a busca ou os filtros, use “Novo cliente” ou, na conversa, 🪪 Ficha → “Abrir cadastro no CRM”.', acao: { rotulo: '➕ Novo cliente', onClick: () => crmEdit(null) } });
+  } catch (err) { $('#crmTable').innerHTML = '<tbody><tr><td id="crmErr"></td></tr></tbody>'; dsError($('#crmErr'), err, loadCrmList); }
 }
 $('#crmTable').addEventListener('click', (e) => { const tr = e.target.closest('[data-cid]'); if (tr) openCrmDetail(tr.dataset.cid); });
 
@@ -4121,37 +4123,44 @@ function crmEdit(c) {
 
 async function openCrmDetail(id) {
   let d;
-  try { d = await api(`/api/crm/customers/${id}`); } catch (err) { return alert(err.message); }
+  try { d = await api(`/api/crm/customers/${id}`); } catch (err) { return dsToast(err.message, 'danger'); }
   crm.cur = d;
   const anon = !!d.anonymized_at;
   const addr = [d.street && `${d.street}${d.number ? `, ${d.number}` : ''}`, d.complement, d.district, [d.city, d.state].filter(Boolean).join('/'), d.cep && `CEP ${d.cep}`].filter(Boolean).join(' · ');
   const today = new Date().toISOString().slice(0, 10);
   const cnhWarn = d.cnh_expires && d.cnh_expires < today ? ' <span class="bc-st st-cancel">vencida</span>' : '';
+  const iniciais = String(d.name || '?').trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+  const campo = (rot, val) => (val ? `<dt>${rot}</dt><dd>${val}</dd>` : '');
   $('#crmDetail').innerHTML = `
-    <div class="com-d-head"><button type="button" class="btn small" id="cdcBack">← Clientes</button>
-      <h3>${esc(d.name)} <span class="bc-st ${CRM_ST[d.stage] || ''}">${esc(crm.meta.stages[d.stage] || d.stage)}</span></h3>
-      <button type="button" class="btn small" data-tk-new data-tk-type="cliente" data-tk-ref="${esc(d.doc ? fmtDocJs(d.doc) : d.name)}" data-tk-title="${esc(d.name)}: ">📋 Criar tarefa</button>
-      <span class="muted">${d.type === 'pj' ? 'Empresa' : 'Pessoa física'} · desde ${new Date(d.created_at * 1000).toLocaleDateString('pt-BR')}${d.source ? ` · origem: ${esc(d.source)}` : ''}</span></div>
+    <div class="com-d-head cx-ficha-head"><button type="button" class="btn small" id="cdcBack">← Clientes</button>
+      <span class="cx-avatar" aria-hidden="true">${esc(iniciais)}</span>
+      <div class="cx-ficha-id"><h3>${esc(d.name)} <span class="bc-st ${CRM_ST[d.stage] || ''}">${esc(crm.meta.stages[d.stage] || d.stage)}</span></h3>
+      <span class="muted">${d.type === 'pj' ? 'Empresa' : 'Pessoa física'} · cliente desde ${new Date(d.created_at * 1000).toLocaleDateString('pt-BR')}${d.source ? ` · origem: ${esc(d.source)}` : ''}</span></div>
+      <div class="cx-ficha-actions">
+        ${anon ? '' : '<button type="button" class="btn small" id="cdcEdit">✏️ Editar</button>'}
+        ${d.chats.map((ch) => `<button type="button" class="btn small" data-chat="${esc(ch.id)}">💬 Conversa${d.chats.length > 1 ? ` (${esc(ch.name || ch.id.split('@')[0])})` : ''}</button>`).join('')}
+        ${anon ? '' : '<button type="button" class="btn small primary" id="cdcQuote">💰 Cotar</button>'}
+        <button type="button" class="btn small" data-tk-new data-tk-type="cliente" data-tk-ref="${esc(d.doc ? fmtDocJs(d.doc) : d.name)}" data-tk-title="${esc(d.name)}: ">📋 Criar tarefa</button>
+        ${state.me?.role === 'admin' ? '<button type="button" class="btn small" id="cdcLgpd" title="LGPD: tudo o que a empresa guarda sobre este cliente, para entregar a ele">📄 Relatório LGPD</button>' : ''}
+        ${state.me?.role === 'admin' && !anon ? '<button type="button" class="btn small danger" id="cdcAnon" title="LGPD: apagar os dados pessoais a pedido do titular">🗑️ Anonimizar (LGPD)</button>' : ''}
+      </div></div>
+    <div class="ds-kpis cx-kpis"></div>
     ${d.duplicates.length && !anon ? `<div class="com-edit-banner">⚠️ Possível cadastro repetido: ${d.duplicates.map((x) => `<b>${esc(x.name)}</b> ${esc(fmtDocJs(x.doc) || fmtPhoneJs(x.phone) || x.email || '')} <button type="button" class="btn small" data-merge="${x.id}">Unir a este</button>`).join(' · ')}</div>` : ''}
     <div class="com-d-grid">
       <div>
-        <div class="com-card">
-          ${d.trade_name ? `<div><b>Fantasia:</b> ${esc(d.trade_name)}</div>` : ''}
-          <div><b>${d.type === 'pj' ? 'CNPJ' : 'CPF'}:</b> ${esc(fmtDocJs(d.doc)) || '<span class="muted">não informado</span>'}</div>
-          ${d.birth_date ? `<div><b>Nascimento:</b> ${crmDate(d.birth_date)}</div>` : ''}
-          <div><b>WhatsApp:</b> ${esc(fmtPhoneJs(d.phone)) || '—'} · <b>E-mail:</b> ${esc(d.email || '—')}</div>
-          ${d.cnh_number || d.cnh_expires ? `<div><b>CNH:</b> ${esc([d.cnh_number, d.cnh_category].filter(Boolean).join(' '))} ${d.cnh_expires ? `${d.cnh_number ? '· ' : ''}validade ${crmDate(d.cnh_expires)}` : ''}${cnhWarn}</div>` : ''}
-          ${d.legal_rep_name ? `<div><b>Representante:</b> ${esc(d.legal_rep_name)} ${esc(fmtDocJs(d.legal_rep_doc))}</div>` : ''}
-          ${addr ? `<div><b>Endereço:</b> ${esc(addr)}</div>` : ''}
-          ${d.notes ? `<p class="small-note"><b>Obs.:</b> ${esc(d.notes)}</p>` : ''}
-          <div class="small-note muted">Marketing: ${d.consent_marketing ? `✅ autorizado em ${new Date(d.consent_at * 1000).toLocaleDateString('pt-BR')}` : '❌ sem autorização'}</div>
-          <div class="com-dec">
-            ${anon ? '' : '<button type="button" class="btn small" id="cdcEdit">✏️ Editar</button>'}
-            ${d.chats.map((ch) => `<button type="button" class="btn small" data-chat="${esc(ch.id)}">💬 Conversa${d.chats.length > 1 ? ` (${esc(ch.name || ch.id.split('@')[0])})` : ''}</button>`).join('')}
-            ${anon ? '' : '<button type="button" class="btn small" id="cdcQuote">💰 Cotar</button>'}
-            ${state.me?.role === 'admin' ? '<button type="button" class="btn small" id="cdcLgpd" title="LGPD: tudo o que a empresa guarda sobre este cliente, para entregar a ele">📄 Relatório LGPD</button>' : ''}
-            ${state.me?.role === 'admin' && !anon ? '<button type="button" class="btn small danger" id="cdcAnon" title="LGPD: apagar os dados pessoais a pedido do titular">🗑️ Anonimizar (LGPD)</button>' : ''}
-          </div>
+        <div class="com-card cx-dados" data-cx-aba="dados"><b>Cadastro</b>
+          <dl>
+          ${campo('Nome fantasia', d.trade_name ? esc(d.trade_name) : '')}
+          <dt>${d.type === 'pj' ? 'CNPJ' : 'CPF'}</dt><dd>${esc(fmtDocJs(d.doc)) || '<span class="muted">não informado</span>'}</dd>
+          ${campo('Nascimento', d.birth_date ? crmDate(d.birth_date) : '')}
+          <dt>WhatsApp</dt><dd>${esc(fmtPhoneJs(d.phone)) || '—'}</dd>
+          <dt>E-mail</dt><dd>${esc(d.email || '—')}</dd>
+          ${campo('CNH', d.cnh_number || d.cnh_expires ? `${esc([d.cnh_number, d.cnh_category].filter(Boolean).join(' '))} ${d.cnh_expires ? `${d.cnh_number ? '· ' : ''}validade ${crmDate(d.cnh_expires)}` : ''}${cnhWarn}` : '')}
+          ${campo('Representante', d.legal_rep_name ? `${esc(d.legal_rep_name)} ${esc(fmtDocJs(d.legal_rep_doc))}` : '')}
+          ${campo('Endereço', addr ? esc(addr) : '')}
+          ${campo('Observações', d.notes ? esc(d.notes) : '')}
+          <dt>Marketing</dt><dd>${d.consent_marketing ? `<span class="bc-st st-run">autorizado</span> em ${new Date(d.consent_at * 1000).toLocaleDateString('pt-BR')}` : '<span class="bc-st">sem autorização</span>'}</dd>
+          </dl>
         </div>
         <div class="com-card"><b>Contatos</b> <small class="muted">(cada contato só pode pertencer a um cliente)</small>
           <ul class="com-hist">${d.identities.map((i) => `<li>${{ whatsapp: '📱', email: '✉️' }[i.channel] || '🔗'} ${esc(i.channel === 'whatsapp' ? fmtPhoneJs(i.value) : i.value)}</li>`).join('') || '<li class="muted">Nenhum</li>'}</ul></div>
@@ -4161,7 +4170,7 @@ async function openCrmDetail(id) {
           <ul class="com-hist">${d.drivers.map((dr) => `<li>${dr.active ? '' : '<s>'}<b>${esc(dr.name)}</b> ${esc(fmtDocJs(dr.cpf))} ${dr.cnh_number ? `· CNH ${esc(dr.cnh_number)} ${esc(dr.cnh_category || '')}` : ''} ${dr.cnh_expires ? `· val. ${crmDate(dr.cnh_expires)}${dr.cnh_expires < today ? ' ⚠️' : ''}` : ''}${dr.active ? '' : '</s>'}
             ${anon ? '' : `<button type="button" class="btn small" data-drv-toggle="${dr.id}">${dr.active ? 'Desativar' : 'Reativar'}</button>`}</li>`).join('') || '<li class="muted">Nenhum condutor cadastrado</li>'}</ul>
           ${anon ? '' : `<form id="cdcDrv" class="com-grid3 crm-inline"><input name="name" placeholder="Nome" required><input name="cpf" placeholder="CPF" inputmode="numeric"><input name="cnh_number" placeholder="Nº CNH" inputmode="numeric"><input name="cnh_category" placeholder="Cat." maxlength="5"><input name="cnh_expires" type="date" title="Validade da CNH"><button class="btn small">➕ Adicionar</button></form>`}</div>` : ''}
-        <div class="com-card"><b>Reservas</b><ul class="com-hist">${d.reservations.map((r) => `<li><a href="#" data-res="${r.id}">${esc(r.code)}</a> · ${money(r.total_cents)} · ${esc(r.status)} <small class="muted">${new Date(r.created_at * 1000).toLocaleDateString('pt-BR')}</small></li>`).join('') || '<li class="muted">Nenhuma</li>'}</ul></div>
+        <div class="com-card" data-cx-card="reservas"><b>Reservas</b><ul class="com-hist">${d.reservations.map((r) => `<li><a href="#" data-res="${r.id}">${esc(r.code)}</a> · ${money(r.total_cents)} · ${comStatusChip(r.status, com.statuses?.[r.status])} <small class="muted">${new Date(r.created_at * 1000).toLocaleDateString('pt-BR')}</small></li>`).join('') || '<li class="muted">Nenhuma</li>'}</ul></div>
       </div>
       <div>
         <div class="com-card"><b>Oportunidades</b>
@@ -4176,29 +4185,30 @@ async function openCrmDetail(id) {
       </div>
     </div>`;
   const reload = () => openCrmDetail(d.id);
-  const post = async (url, body, method = 'POST') => { try { await api(url, { method, body }); reload(); } catch (err) { alert(err.message); } };
+  const post = async (url, body, method = 'POST') => { try { await api(url, { method, body }); reload(); } catch (err) { dsToast(err.message, 'danger'); } };
   $('#cdcBack').onclick = () => { crmPane('crmList'); loadCrmList(); };
   $('#cdcEdit')?.addEventListener('click', () => crmEdit(d));
   $('#cdcQuote')?.addEventListener('click', () => { $('#crmDlg').close(); openCom({ chat: { id: d.chats[0]?.id || '', name: d.name, phone: d.phone || '' } }).then(() => { const f = $('#comQuote'); if (d.doc) f.elements.customer_doc.value = fmtDocJs(d.doc); if (d.email) f.elements.customer_email.value = d.email; }); });
   $$('#crmDetail [data-chat]').forEach((b) => b.onclick = () => { $('#crmDlg').close(); openChat(b.dataset.chat); });
   $$('#crmDetail [data-res]').forEach((a) => a.onclick = async (e) => { e.preventDefault(); $('#crmDlg').close(); await openCom({ pane: 'comList' }); openComDetail(a.dataset.res); });
-  $$('#crmDetail [data-merge]').forEach((b) => b.onclick = () => confirm('Unir o outro cadastro a este? Contatos, notas, oportunidades e reservas vêm para cá e o outro cadastro deixa de existir.') && post(`/api/crm/customers/${d.id}/merge`, { from_id: Number(b.dataset.merge) }));
+  $$('#crmDetail [data-merge]').forEach((b) => b.onclick = async () => { if (await dsConfirm({ titulo: 'Unir cadastros', texto: 'Unir o outro cadastro a este? Contatos, notas, oportunidades e reservas vêm para cá e o outro cadastro deixa de existir.', confirmar: 'Unir' })) post(`/api/crm/customers/${d.id}/merge`, { from_id: Number(b.dataset.merge) }); });
   $$('#crmDetail [data-drv-toggle]').forEach((b) => b.onclick = () => { const dr = d.drivers.find((x) => String(x.id) === b.dataset.drvToggle); post(`/api/crm/customers/${d.id}/drivers/${dr.id}`, { ...dr, active: !dr.active }, 'PUT'); });
   $('#cdcLgpd')?.addEventListener('click', () => window.open(`/api/crm/customers/${d.id}/lgpd-report`, '_blank', 'noopener'));
-  $('#cdcAnon')?.addEventListener('click', () => {
-    const reason = prompt('LGPD — anonimizar apaga nome, documentos, contatos, endereço, notas e condutores deste cliente. Reservas e pagamentos ficam, mas sem dados pessoais. NÃO tem volta.\n\nMotivo (ex.: pedido do titular em 05/12):');
+  $('#cdcAnon')?.addEventListener('click', async () => {
+    const reason = await dsPrompt({ titulo: 'Anonimizar (LGPD)', texto: 'Anonimizar apaga nome, documentos, contatos, endereço, notas e condutores deste cliente. Reservas e pagamentos ficam, mas sem dados pessoais. NÃO tem volta.', rotulo: 'Motivo (ex.: pedido do titular em 05/12)', confirmar: 'Anonimizar', perigo: true });
     if (reason && reason.trim()) post(`/api/crm/customers/${d.id}/anonymize`, { reason });
   });
   $('#cdcDrv')?.addEventListener('submit', (e) => { e.preventDefault(); post(`/api/crm/customers/${d.id}/drivers`, Object.fromEntries(new FormData(e.target))); });
   $('#cdcNote')?.addEventListener('submit', (e) => { e.preventDefault(); post(`/api/crm/customers/${d.id}/notes`, { text: e.target.elements.text.value }); });
   $('#cdcOpp')?.addEventListener('submit', (e) => {
     e.preventDefault(); const v = toCents(e.target.elements.value.value);
-    if (Number.isNaN(v)) return alert('Valor inválido');
+    if (Number.isNaN(v)) return dsToast('Valor inválido: use só números, ex.: 1.500,00', 'warn');
     post('/api/crm/opportunities', { customer_id: d.id, title: e.target.elements.title.value, value_cents: v });
   });
   $('#cdcRem')?.addEventListener('submit', (e) => { e.preventDefault(); post('/api/crm/reminders', { customer_id: d.id, text: e.target.elements.text.value, due_at: cuiabaTs(e.target.elements.due.value) }).then(refreshCrmBadge); });
   bindOppSelects($('#crmDetail'), reload);
   crmPane('crmDetail');
+  window.cxFichaAbas?.(d); // 135: ficha em abas (public/comercial-ux.js)
   loadCrmDocs(d);
   window.ptCrmBox?.(d, $('#cdcPortais'), reload); // perfis do portal: cliente de frota, motoristas, proprietário (public/portais.js)
   window.crm360Box?.(d); // visão 360º do cliente (public/crm360.js)
@@ -4210,8 +4220,8 @@ function crmOppSelect(o) {
 function bindOppSelects(root, after) {
   $$('[data-opp]', root).forEach((s) => s.onchange = async () => {
     const body = { stage: s.value };
-    if (s.value === 'perdido') { const why = prompt('Motivo da perda (ex.: preço, sem carro na data, desistiu):'); if (!why || !why.trim()) { after(); return; } body.lost_reason = why; }
-    try { await api(`/api/crm/opportunities/${s.dataset.opp}`, { method: 'PUT', body }); toast('Etapa atualizada'); } catch (err) { alert(err.message); }
+    if (s.value === 'perdido') { const why = await dsPrompt({ titulo: 'Oportunidade perdida', rotulo: 'Motivo da perda (ex.: preço, sem carro na data, desistiu)' }); if (!why || !why.trim()) { after(); return; } body.lost_reason = why; }
+    try { await api(`/api/crm/opportunities/${s.dataset.opp}`, { method: 'PUT', body }); toast('Etapa atualizada'); } catch (err) { dsToast(err.message, 'danger'); }
     after();
   });
 }
@@ -4224,11 +4234,11 @@ async function loadCrmFunnel() {
       const sum = items.reduce((a, o) => a + (o.value_cents || 0), 0);
       return `<div class="crm-col"><div class="crm-col-h"><b>${esc(l)}</b> <span class="muted">${items.length}${sum ? ` · ${money(sum)}` : ''}</span></div>
         ${items.map((o) => `<div class="crm-card"><a href="#" data-cust="${o.customer_id}"><b>${esc(o.customer_name)}</b></a><div>${esc(o.title)}</div>
-          <div class="muted small-note">${money(o.value_cents)}${o.owner_name ? ` · ${esc(o.owner_name)}` : ''}</div>${crmOppSelect(o)}</div>`).join('') || '<p class="muted small-note">—</p>'}</div>`;
+          <div class="muted small-note"><b class="ds-num">${money(o.value_cents)}</b>${o.owner_name ? ` · ${esc(o.owner_name)}` : ''}</div>${crmOppSelect(o)}</div>`).join('') || '<p class="muted small-note" style="text-align:center;margin:12px 0">Nenhuma oportunidade nesta etapa</p>'}</div>`;
     }).join('');
     $$('#crmKanban [data-cust]').forEach((a) => a.onclick = (e) => { e.preventDefault(); openCrmDetail(a.dataset.cust); });
     bindOppSelects($('#crmKanban'), loadCrmFunnel);
-  } catch (err) { $('#crmKanban').innerHTML = `<p class="error">${esc(err.message)}</p>`; }
+  } catch (err) { dsError($('#crmKanban'), err, loadCrmFunnel); }
 }
 $('#crmMine').onchange = loadCrmFunnel;
 
@@ -4238,10 +4248,11 @@ async function loadCrmRem() {
     const nowS = Date.now() / 1000;
     $('#crmRemList').innerHTML = list.length ? `<ul class="com-hist crm-rem">${list.map((r) => `<li class="${r.due_at < nowS ? 'late' : ''}">${r.due_at < nowS ? '🔴' : '⏰'} <b>${fmtDT2(r.due_at)}</b> — ${esc(r.text)}
       ${r.customer_name ? `· <a href="#" data-cust="${r.customer_id}">${esc(r.customer_name)}</a>` : ''} <button type="button" class="btn small" data-done="${r.id}">✔ Feito</button></li>`).join('')}</ul>`
-      : '<p class="muted">Nenhum lembrete pendente. Crie lembretes na ficha de cada cliente.</p>';
+      : '';
+    if (!list.length) dsEmpty($('#crmRemList'), { icone: '⏰', titulo: 'Nenhum lembrete pendente', texto: 'Crie lembretes na ficha de cada cliente (aba Atendimento).' });
     $$('#crmRemList [data-cust]').forEach((a) => a.onclick = (e) => { e.preventDefault(); openCrmDetail(a.dataset.cust); });
-    $$('#crmRemList [data-done]').forEach((b) => b.onclick = async () => { await api(`/api/crm/reminders/${b.dataset.done}/done`, { method: 'POST' }).catch((err) => alert(err.message)); loadCrmRem(); refreshCrmBadge(); });
-  } catch (err) { $('#crmRemList').innerHTML = `<p class="error">${esc(err.message)}</p>`; }
+    $$('#crmRemList [data-done]').forEach((b) => b.onclick = async () => { await api(`/api/crm/reminders/${b.dataset.done}/done`, { method: 'POST' }).catch((err) => dsToast(err.message, 'danger')); loadCrmRem(); refreshCrmBadge(); });
+  } catch (err) { dsError($('#crmRemList'), err, loadCrmRem); }
 }
 
 // Bolinha no botão 📇 com os lembretes vencidos

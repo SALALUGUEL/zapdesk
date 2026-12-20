@@ -6,7 +6,7 @@
 (() => {
   const st = { sum: null, month: '', consQ: '', consSt: '' };
   const el = (id) => document.getElementById(id);
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsToast(err.message, 'danger');
   const form = (f) => Object.fromEntries(new FormData(f).entries());
   const qs = (o) => new URLSearchParams(Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v != null))).toString();
   const dt = (ts) => (ts ? new Date(Number(ts) * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
@@ -162,18 +162,18 @@
           <label>Como e quando o cliente autorizou?*<textarea name="evidence" rows="2" required placeholder="Ex.: pediu pelo WhatsApp em 10/12/2026 para receber promoções"></textarea></label>
           <button class="btn primary">Registrar</button></form>`);
       } else if (b.dataset.mc === 'revogar') {
-        if (!confirm(`Retirar a autorização de marketing de ${b.dataset.name}?`)) return;
-        await api('/api/marketing/consentimentos', { method: 'POST', body: { customer_id: b.dataset.id, granted: false, evidence: prompt('Motivo/como pediu (opcional):') || '' } });
+        if (!(await dsConfirm({ titulo: 'Marketing', texto: `Retirar a autorização de marketing de ${b.dataset.name}?` }))) return;
+        await api('/api/marketing/consentimentos', { method: 'POST', body: { customer_id: b.dataset.id, granted: false, evidence: (await cxPrompt({ titulo: 'Marketing', rotulo: 'Motivo/como pediu (opcional):' })) || '' } });
         toast('Autorização retirada'); renderCons();
       } else if (b.dataset.me === 'previa') {
         const f = el('meF');
         const r = await api('/api/marketing/envios/previa', { method: 'POST', body: { segment_id: f.segment_id.value } });
         el('mePrev').textContent = `${r.recebem} recebem · ${r.no_segmento} no segmento · ${r.sem_autorizacao} sem autorização · ${r.sairam} responderam SAIR`;
       } else if (b.dataset.mi === 'aprovar') {
-        const r = await api(`/api/marketing/indicacoes/${b.dataset.id}/aprovar`, { method: 'POST', body: { note: prompt('Comentário (opcional):') || '' } });
+        const r = await api(`/api/marketing/indicacoes/${b.dataset.id}/aprovar`, { method: 'POST', body: { note: (await cxPrompt({ titulo: 'Marketing', rotulo: 'Comentário (opcional):' })) || '' } });
         toast(r.alcada?.mensagem || 'Benefício aprovado'); renderInd();
       } else if (b.dataset.mi === 'conceder' || b.dataset.mi === 'cancelar') {
-        const note = prompt(b.dataset.mi === 'conceder' ? 'Onde o benefício foi lançado? (ex.: desconto na fatura 123)' : 'Motivo do cancelamento:');
+        const note = (await cxPrompt({ titulo: 'Marketing', texto: b.dataset.mi === 'conceder' ? 'Onde o benefício foi lançado? (ex.: desconto na fatura 123)' : 'Motivo do cancelamento:', rotulo: 'Resposta' }));
         if (!note) return;
         await api(`/api/marketing/indicacoes/${b.dataset.id}/decidir`, { method: 'POST', body: { action: b.dataset.mi, note } });
         toast('Indicação atualizada'); renderInd();
@@ -193,7 +193,7 @@
     try {
       if (f.id === 'mcF') { await api('/api/marketing/consentimentos', { method: 'POST', body: { customer_id: f.dataset.id, granted: true, evidence: v.evidence } }); toast('Autorização registrada'); return renderCons(); }
       if (f.id === 'meF') {
-        if (!confirm('Agendar este envio? Ele entra na fila de 📣 Disparos e só vai para quem autorizou marketing.')) return null;
+        if (!(await dsConfirm({ titulo: 'Marketing', texto: 'Agendar este envio? Ele entra na fila de 📣 Disparos e só vai para quem autorizou marketing.' }))) return null;
         await api('/api/marketing/envios', { method: 'POST', body: v }); toast('Envio agendado'); return renderEnv();
       }
       if (f.id === 'miProg') { await api('/api/marketing/indicacoes/programa', { method: 'PUT', body: { ...v, active: v.active ? 1 : 0 } }); toast('Programa salvo'); return renderInd(); }

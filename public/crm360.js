@@ -33,6 +33,8 @@
     (head?.nextElementSibling?.classList.contains('com-edit-banner') ? head.nextElementSibling : head)?.after(box);
     $('#cdc360Open', box).onclick = () => load360(d.id, box);
     emailBox(d, box);
+    // 135: com a ficha em abas (public/comercial-ux.js) a visão 360º carrega sozinha e se reparte pelas abas
+    if (window.cxFichaPainel?.('dados') && !d.anonymized_at) load360(d.id, box);
   };
 
   // ===================================================================== 📧 E-MAILS TROCADOS (caixa da própria pessoa)
@@ -48,7 +50,8 @@
     const box = document.createElement('div');
     box.className = 'com-card';
     box.id = 'cdcEmail';
-    after.after(box);
+    const painel = window.cxFichaPainel?.('atendimento'); // 135: ficha em abas
+    if (painel) { painel.prepend(box); window.cxFichaContar?.(); } else after.after(box);
     const goEmail = (fn) => { $('#crmDlg')?.close(); fn(); };
     if (!meta.accounts.some((a) => a.active)) {
       box.innerHTML = '<b>📧 E-mails trocados</b> <small class="muted">Você ainda não ligou a sua caixa de e-mail.</small> <a href="#" id="cdcEmailCad">Cadastrar minha caixa</a>';
@@ -108,16 +111,42 @@
     if (r.solicitacoes) cards.push(card('🌐 Solicitações do site', list(r.solicitacoes, (s) => `<li><a href="#" data-c360-sol="${s.id}">${esc(s.protocol || s.id)}</a> · ${esc(s.type_label)} · ${esc(s.status_label)} <small class="muted">${dDate(s.created_at)}</small></li>`, 'Nenhuma')));
     if (r.tarefas) cards.push(card('📋 Tarefas', list(r.tarefas, (t) => `<li>${esc(t.title)} · ${esc(t.status_label)}${t.due_date ? ` · prazo ${brDate(t.due_date)}` : ''} <small class="muted">${esc(t.assignee_name || '')}</small></li>`, 'Nenhuma')));
     if (r.avaliacoes) cards.push(card('⭐ Avaliações', list(r.avaliacoes.atendimento, (a) => `<li>Nota ${a.rating} <small class="muted">${dDate(a.at)}</small></li>`, 'Nenhuma avaliação do atendimento') + (r.avaliacoes.convites_google.length ? `<small class="muted">Convite para avaliar no Google enviado ${r.avaliacoes.convites_google.length}× (último ${dDate(r.avaliacoes.convites_google[0].at)})</small>` : '')));
-    parts.push(`<div class="c360-grid">${cards.join('')}</div>`);
     parts.push(card('🕒 Linha do tempo', `<ul class="com-hist c360-tl">${r.timeline.map((e) => `<li><small class="muted">${fmtDT2(e.at)}</small> ${e.icon} ${e.ref?.chat ? `<a href="#" data-c360-chat="${esc(e.ref.chat)}">${esc(e.title)}</a>` : e.ref?.reserva ? `<a href="#" data-c360-res="${e.ref.reserva}">${esc(e.title)}</a>` : e.ref?.email ? `<a href="#" data-c360-email="${e.ref.email}" data-c360-conta="${e.ref.conta}">${esc(e.title)}</a>` : esc(e.title)}</li>`).join('') || '<li class="muted">Nada ainda</li>'}</ul>`));
-    box.innerHTML = `<div class="row wrap" style="justify-content:space-between"><b>🔭 Visão 360º</b> <button type="button" class="btn small" id="cdc360Reload">↻ Atualizar</button></div>${parts.join('')}`;
+    const root = $('#crmDetail');
+    let sc = box;
+    if (window.cxFichaPainel?.('dados') && root?.contains(box)) {
+      // 135: ficha em abas — cada bloco vai para a sua aba (public/comercial-ux.js decide pelo título) e os
+      // números principais viram a faixa de indicadores do topo
+      sc = root;
+      $$('[data-c360-card]', root).forEach((e) => e.remove());
+      const tmp = document.createElement('div');
+      tmp.innerHTML = cards.join('') + parts.pop();
+      if (r.reservas) $('[data-cx-card="reservas"]', root)?.remove(); // a lista da 360º é mais completa
+      [...tmp.children].forEach((c) => { c.classList.add('com-card'); c.dataset.c360Card = '1'; root.appendChild(c); });
+      const kp = $('.cx-kpis', root);
+      if (kp) {
+        const kpi = (rot, val, extra = '') => `<div class="ds-kpi"><span class="ds-kpi-label">${rot}</span><strong class="ds-kpi-value ds-num">${val}</strong>${extra}</div>`;
+        kp.innerHTML = [
+          r.reservas ? kpi('Reservas', r.reservas_total) : '',
+          r.contratos ? kpi('Contratos', r.contratos_total) : '',
+          f ? kpi('Em aberto', money(f.saldo_aberto_cents), f.vencido_cents ? `<span class="ds-kpi-delta down">${money(f.vencido_cents)} vencido</span>` : '<span class="ds-kpi-delta up">nada vencido</span>') : '',
+          r.multas ? kpi('Multas', r.multas.length) : '',
+          r.avaliacoes?.media != null ? kpi('Nota média', String(r.avaliacoes.media).replace('.', ',')) : '',
+        ].join('');
+      }
+      box.innerHTML = `<div class="row wrap" style="justify-content:space-between"><b>🔭 Visão 360º</b> <button type="button" class="btn small" id="cdc360Reload">↻ Atualizar</button></div>${parts.join('')}`;
+      window.cxFichaContar?.();
+    } else {
+      parts.splice(parts.length - 1, 0, `<div class="c360-grid">${cards.join('')}</div>`);
+      box.innerHTML = `<div class="row wrap" style="justify-content:space-between"><b>🔭 Visão 360º</b> <button type="button" class="btn small" id="cdc360Reload">↻ Atualizar</button></div>${parts.join('')}`;
+    }
     $('#cdc360Reload', box).onclick = () => load360(id, box);
-    const ob = $('[data-c360-orig]', box); // 114: marcar/corrigir a origem do cliente (public/marketing.js)
+    const ob = $('[data-c360-orig]', sc); // 114: marcar/corrigir a origem do cliente (public/marketing.js)
     if (ob && window.mktOriginCanMark) window.mktOriginCanMark().then((ok) => { if (!ok) return; ob.classList.remove('hidden'); ob.onclick = () => window.mktOriginForm(ob.parentElement, { subject_type: 'cliente', subject_id: String(id), tela: 'ficha', onSaved: () => load360(id, box) }); });
-    $$('[data-c360-chat]', box).forEach((a) => a.onclick = (e) => { e.preventDefault(); $('#crmDlg').close(); openChat(a.dataset.c360Chat); });
-    $$('[data-c360-res]', box).forEach((a) => a.onclick = async (e) => { e.preventDefault(); $('#crmDlg').close(); await openCom({ pane: 'comList' }); openComDetail(a.dataset.c360Res); });
-    $$('[data-c360-email]', box).forEach((a) => a.onclick = (e) => { e.preventDefault(); $('#crmDlg').close(); window.openEmailThread?.(a.dataset.c360Email, a.dataset.c360Conta); });
-    $$('[data-c360-sol]', box).forEach((a) => a.onclick = (e) => { e.preventDefault(); $('#crmDlg').close(); openPortal({ id: a.dataset.c360Sol }); });
+    $$('[data-c360-chat]', sc).forEach((a) => a.onclick = (e) => { e.preventDefault(); $('#crmDlg').close(); openChat(a.dataset.c360Chat); });
+    $$('[data-c360-res]', sc).forEach((a) => a.onclick = async (e) => { e.preventDefault(); $('#crmDlg').close(); await openCom({ pane: 'comList' }); openComDetail(a.dataset.c360Res); });
+    $$('[data-c360-email]', sc).forEach((a) => a.onclick = (e) => { e.preventDefault(); $('#crmDlg').close(); window.openEmailThread?.(a.dataset.c360Email, a.dataset.c360Conta); });
+    $$('[data-c360-sol]', sc).forEach((a) => a.onclick = (e) => { e.preventDefault(); $('#crmDlg').close(); openPortal({ id: a.dataset.c360Sol }); });
   }
 
   // ===================================================================== SEGMENTOS
@@ -171,8 +200,8 @@
       if (b.dataset.sgAct === 'edit') return editSegment(s);
       if (b.dataset.sgAct === 'ver') return viewSegment(s);
       if (b.dataset.sgAct === 'arch') {
-        if (s.active && !confirm(`Arquivar o segmento "${s.name}"? Ele não é apagado e pode ser reativado.`)) return;
-        try { await api(`/api/crm/segmentos/${s.id}`, { method: 'PUT', body: { active: !s.active } }); toast(s.active ? 'Segmento arquivado' : 'Segmento reativado'); loadSegments(); } catch (err) { alert(err.message); }
+        if (s.active && !(await dsConfirm({ titulo: 'Segmentos', texto: `Arquivar o segmento "${s.name}"? Ele não é apagado e pode ser reativado.` }))) return;
+        try { await api(`/api/crm/segmentos/${s.id}`, { method: 'PUT', body: { active: !s.active } }); toast(s.active ? 'Segmento arquivado' : 'Segmento reativado'); loadSegments(); } catch (err) { dsToast(err.message, 'danger'); }
       }
     });
   }
