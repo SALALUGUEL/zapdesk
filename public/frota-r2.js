@@ -192,8 +192,7 @@
       ${(v.fines || []).length ? `<h2>Multas</h2><table class="lst"><tr><th>Data</th><th>Descrição</th><th>Valor</th></tr>${v.fines.slice(0, 12).map((x) => `<tr><td>${frD(x.infraction_date)}</td><td>${esc(x.description || x.ait || '')}</td><td>${money(x.amount_cents)}</td></tr>`).join('')}</table>` : ''}
       ${v.notes ? `<h2>Observações</h2><p style="white-space:pre-wrap">${esc(v.notes)}</p>` : ''}
       <p class="rod">Impresso em ${esc(agora())} · Dados do cadastro da frota no momento da impressão.</p></body></html>`;
-    if (typeof printHtml === 'function') printHtml(html);
-    else { const w = window.open('', '_blank'); if (!w) return dsToast('Libere as janelas do navegador para imprimir.', 'warn'); w.document.write(html); w.document.close(); w.print(); }
+    printHtml(html); // app.js (sem document.write: CSP rígida da 144)
   }
   window.frImprimirFicha = imprimirFicha;
 })();
