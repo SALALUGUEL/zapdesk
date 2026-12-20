@@ -9,6 +9,7 @@ Menu lateral **🚗 Frota**. Mostra cada veículo da locadora: com quem está, q
 | `frota.ver` | todo atendente | ver veículos, pendências, agenda e detalhes |
 | `frota.editar` | administrador, ou quem tiver **Edita frota** ligado em Ajustes › Usuários | cadastrar e editar veículos, lançar manutenções, registrar saídas e devoluções, importar a planilha, planos preventivos, documentos, chaves, valor de mercado, iniciar venda/baixa, anúncio e propostas |
 | `frota.vender` | administrador, ou quem for ligado em 🏷️ Renovação e venda › "Quem pode vender/baixar carro" | **só pessoas** (o Lion nunca): aceitar proposta de compra, concluir a venda ou outra baixa, cancelar com proposta aceita e mudar a política de renovação |
+| `frota.lote` | administrador, ou quem for ligado em Ajustes › Usuários | **só pessoas** (o Lion nunca): mudar a unidade ou a situação de vários carros de uma vez (141) |
 
 ## Abas
 
@@ -206,9 +207,24 @@ O detalhe do veículo lista as solicitações do site (📥) e os pedidos de man
 | GET | `/checklist`, `/checklist/pendentes` (101) | `frota.ver` |
 | PUT | `/checklist` `{items:[{k?, label, active, required, for_driver}]}` (101) | `frota.checklist` |
 | POST | `/vistorias/:id/conferir` `{result: conferida\|divergente, note}` (101) | `frota.editar` |
+| GET | `/calendario?from=&days=&unit_id=&category=&q=` (141; `days` 1–62, padrão 14) | `frota.ver` (lista de pedidos por categoria só com `reservas.ver`) |
+| GET | `/veiculos/:id/foto` (141) | `frota.ver` |
+| POST/DELETE | `/veiculos/:id/foto` (multipart `file`, JPG/PNG/WebP até 5 MB) (141) | `frota.editar`, só pessoas |
+| POST | `/veiculos-lote` `{ids, unit_id?, status?, reason}` (141) | `frota.lote`, só pessoas |
 | GET/POST | `/garantias?status=&vehicle_id=`, `/garantias-os/:os`, `/garantias`, `/garantias/:id/cancelar`, `/garantias/:id/acionamento`, `/garantias-acionamentos/:id/resposta` (101) | `manutencao.ver` / `manutencao.editar` |
 
 As tabelas são `fleet_vehicles`, `fleet_services` e `fleet_uses` (migração `030_frota`); preventiva, documentos e chaves em `fleet_pm_plans`, `fleet_pm_items`, `fleet_vehicle_docs`, `fleet_keys`, `fleet_key_moves` (migração `087_frota_gestao`); venda em `fleet_disposals`, `fleet_disposal_offers`, `fleet_disposal_log`, `fleet_renewal_policy` e as colunas `sale_date`, `sale_cents`, `market_cents`, `market_date`, `market_source` de `fleet_vehicles` (migração `087_frota_venda`). A saída ligada à reserva usa `POST /veiculos/:id/saida` com `reservation_id`, `contract_id` e `link_justification` (colunas de `fleet_uses` da migração `070_contrato_emissor_checkout`, em `src/frota/checkout.js`).
+
+## Foto, calendário, exportação e ações em lote (141)
+
+Código em `src/frota/ficha-lote.js` (migração **141_frota_foto**), `src/frota/calendario.js`, `public/frota-r2.js` e `public/css/frota-r2.css`.
+
+- **Foto própria do carro**: no cadastro (campo "Foto do veículo") ou na ficha (📷 Foto / Trocar / Remover). JPG, PNG ou WebP (tipo conferido pelo conteúdo, não pela extensão) até 5 MB. Fica cifrada em `DATA_DIR/frota-fotos/` (entra no backup de arquivos) e nas colunas `photo_file`, `photo_mime`, `photo_size`, `photo_at`, `photo_by` de `fleet_vehicles`. Trocar não apaga o arquivo antigo. A ficha usa a foto própria; sem ela, a da última vistoria. Auditoria `frota.foto_veiculo` / `frota.foto_veiculo_removida`.
+- **🗓️ Calendário** (aba da Frota): disponibilidade futura de 1 a 62 dias. *Por carro* — Gantt com reservas e locações (atrasadas e sem data de fim destacadas), manutenções agendadas, OS em execução e carros parados (manutenção/sinistro), conflito marcado no dia; clicar na barra mostra o detalhe e abre a ficha; clicar no dia abre o modo dia. *Por categoria* — por dia, total, em uso, reservado, em manutenção e livre, descontando os pedidos de reserva ainda sem carro (ligados às categorias da tabela de preços) e os bloqueios de venda; falta de carro em vermelho. *Dia* — padrão no celular: lista de cartões com ◀ ▶. Filtros: unidade (respeita o escopo), categoria e busca.
+- **Exportar CSV**: botão ⬇️ Exportar CSV na lista exporta os carros filtrados, com cabeçalho dos critérios (empresa, unidade, busca, situação, só com pendência, data).
+- **Imprimir ficha**: 🖨️ na ficha gera página A4 com foto, identificação, km e revisão, vencimentos, pendências, manutenções, usos, multas e observações.
+- **Ações em lote**: quem tem `frota.lote` vê caixas de seleção na lista e a barra "mudar unidade / mudar situação" (disponível, em manutenção, inativo). Confirmação, motivo obrigatório (5+ letras), até 500 carros. Carros de outra empresa ou fora da unidade do funcionário recusam o lote inteiro (404); vendidos, sinistrados, inativos que voltariam a operar e carros com saída em aberto são ignorados e avisados. Auditoria `frota.lote` por carro (placa, motivo, antes, depois) e `frota.lote_resumo`.
+- **Pendências em lote**: a lista, o resumo e os painéis de Manutenção e Comercial calculam `alertsOf` + `extraAlerts` de todos os carros com consultas em lote (resultado idêntico ao carro a carro, conferido em teste). Ver `docs/ARQUITETURA.md`, "Índices e desempenho".
 
 ## Ligações entre módulos (107)
 

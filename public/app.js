@@ -5084,6 +5084,7 @@ async function loadFrotaList() {
         <td data-l="Próxima revisão">${v.next_revision ? `${v.next_revision.km != null ? frKm(v.next_revision.km) : ''}${v.next_revision.date ? `<br><small class="muted">até ${frD(v.next_revision.date)}</small>` : ''}` : '<span class="muted">—</span>'}</td>
         <td data-l="Pendências">${frAlerts(v.alerts.filter((a) => a.level !== 'info')) || '<span class="muted">—</span>'}</td>
       </tr>`).join('') + '</tbody>';
+    window.frListAfter?.(list); // 141: seleção para ações em lote e exportação CSV (public/frota-r2.js)
   } catch (err) { $('#frTable').innerHTML = '<tbody><tr><td data-fr-err></td></tr></tbody>'; dsError($('[data-fr-err]', $('#frTable')), err, loadFrotaList); }
 }
 $('#frCards').addEventListener('click', (e) => {
@@ -5272,6 +5273,7 @@ function renderFrotaVehicle() {
   window.fcVehicleBox?.(v, $('[data-fr-cuidados]', $('#frDetail'))); // 101: pneus, recall e garantias do carro (public/frota-cuidados.js)
   window.ckSaidaBox?.(v, $('[data-fr-use]', $('#frDetail'))); // saída ligada ao pedido de reserva/contrato (public/contratos-extra.js)
   window.caucaoBox?.(v, open, $('[data-fr-caucao]', $('#frDetail'))); // 085: caução no cartão / manual da saída (public/contratos-extra.js)
+  window.frFichaAfter?.(v, $('#frDetail')); // 141: foto própria, imprimir ficha (public/frota-r2.js)
   const he = $('[data-fr-hist-empty]', $('#frDetail')); if (he) dsEmpty(he, { icone: '🗂️', titulo: 'Sem multas nem pedidos com esta placa' });
   api(`/api/frota/veiculos/${v.id}/vistorias`).then(({ list }) => {
     const box = $('[data-fr-insps]', $('#frDetail')); if (!box) return;
@@ -5283,6 +5285,7 @@ function renderFrotaVehicle() {
 }
 /** 134: foto do carro no topo da ficha = foto lateral/frente da vistoria mais recente que tenha fotos (nada novo no servidor). */
 async function frHeroPhoto(v, list) {
+  if (v.photo_at) return; // 141: o carro tem foto própria (public/frota-r2.js)
   const last = (list || []).find((i) => i.photos > 0); if (!last) return;
   try {
     const insp = await api(`/api/frota/vistorias/${last.id}`);
@@ -5348,6 +5351,7 @@ function frotaForm(v) {
     <label>Observações <textarea name="notes" rows="3">${esc(x.notes || '')}</textarea></label>
     <div class="pt-new-actions"><button class="btn primary">Salvar</button> <span class="muted" data-fr-msg></span></div>`;
   fr.editing = v ? v.id : null;
+  window.frFormAfter?.(v, $('#frForm')); // 141: campo da foto do carro (public/frota-r2.js)
   frPane('frForm');
 }
 $('#frForm').addEventListener('click', (e) => { if (e.target.closest('[data-fr-cancelform]')) return fr.editing ? renderFrotaVehicle() : (frPane('frList'), loadFrotaList()); });
@@ -5356,6 +5360,7 @@ $('#frForm').addEventListener('submit', async (e) => {
   const body = Object.fromEntries(new FormData(e.target));
   try {
     fr.cur = fr.editing ? await api(`/api/frota/veiculos/${fr.editing}`, { method: 'PUT', body }) : await api('/api/frota/veiculos', { method: 'POST', body });
+    if (window.frFotoAposSalvar) fr.cur = await window.frFotoAposSalvar(e.target, fr.cur); // 141: envia a foto escolhida no formulário
     toast('Veículo salvo'); renderFrotaVehicle(); refreshFrotaBadge();
   } catch (err) { $('[data-fr-msg]', e.target).textContent = err.message; }
 });

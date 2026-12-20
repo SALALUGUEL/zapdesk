@@ -62,6 +62,8 @@ export function frotaRouter({ auth, inspectionSender = null }) {
   r.get('/meta', auth, ver, wrap((req) => ({
     status: f.STATUS, service_kinds: f.SERVICE_KINDS, service_status: f.SERVICE_STATUS, use_kinds: f.USE_KINDS,
     default_rev: f.DEFAULT_REV, warn: f.WARN, today: f.today(), can_edit: can(actor(req), 'frota.editar'),
+    can_lote: can(actor(req), 'frota.lote'), // 141: ações em lote na lista de veículos
+    company_name: db.prepare('SELECT name FROM companies WHERE id = ?').pluck().get(cid(req)) || null, // 141: cabeçalho do CSV e da ficha impressa
     can_profit: ['painel.ver', 'financeiro.ver'].some((p) => can(actor(req), p)),
     can_os: can(actor(req), 'manutencao.ver'), // aba 🔧 Ordens de serviço (M09)
     can_sin: can(actor(req), 'sinistros.ver'), // aba 🛡️ Sinistros e seguros (M10)

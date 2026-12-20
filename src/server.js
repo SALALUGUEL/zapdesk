@@ -1626,6 +1626,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/combustivel.js"', `src="/combustivel.js?v=${BUILD}"`)
   .replace('src="/frota-gestao.js"', `src="/frota-gestao.js?v=${BUILD}"`)
   .replace('src="/frota-cuidados.js"', `src="/frota-cuidados.js?v=${BUILD}"`)
+  .replace('src="/frota-r2.js"', `src="/frota-r2.js?v=${BUILD}"`).replace('href="/css/frota-r2.css"', `href="/css/frota-r2.css?v=${BUILD}"`) // 141: foto, calendário, CSV, impressão e lote
   .replace('src="/ligacoes.js"', `src="/ligacoes.js?v=${BUILD}"`)
   .replace('src="/empresa-ativa.js"', `src="/empresa-ativa.js?v=${BUILD}"`) // 111
   .replace('src="/compras.js"', `src="/compras.js?v=${BUILD}"`)
