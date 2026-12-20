@@ -91,7 +91,55 @@ const getVehicleRaw = (companyId, id) => {
   if (!v) throw fail('NAO_ENCONTRADO', 'Veículo não encontrado', 404);
   return v;
 };
-const openUse = (vehicleId) => db.prepare('SELECT * FROM fleet_uses WHERE vehicle_id = ? AND returned_at IS NULL ORDER BY start_date DESC, id DESC LIMIT 1').get(vehicleId);
+// ---------------------------------------------------------------- pendências em lote (141)
+// As pendências são calculadas carro a carro (alertsOf + extraAlerts). Nas listas (Frota, Manutenção, painel Comercial)
+// isso virava dezenas de consultas por carro. Dentro de inAlertBatch(ids, fn), cada consulta "por carro" passa a ser
+// UMA consulta para todos os carros da lista (batchRows/batchMemo) e o resultado é o mesmo, na mesma ordem
+// (test/frente141-frota-pendencias-lote.test.js compara com e sem lote). Fora do lote (ficha de um carro, portais,
+// avisos), tudo continua como antes: as funções devolvem null e cada módulo faz a consulta de sempre.
+let alertBatch = null;
+let batchingOn = true;
+/** Liga/desliga o cálculo em lote (só para testes e medição). */
+export const setAlertBatching = (on) => { batchingOn = !!on; };
+export function inAlertBatch(ids, fn) {
+  if (!batchingOn) return fn();
+  const prev = alertBatch;
+  const list = [...new Set(ids.map(Number))];
+  alertBatch = { ids: new Set(list), json: JSON.stringify(list), cache: new Map(), t: now() };
+  try { return fn(); } finally { alertBatch = prev; }
+}
+/** Lote ativo (ou null). t = instante único do lote. */
+export const currentAlertBatch = () => alertBatch;
+/** SQL dos ids do lote (um parâmetro só: o JSON da lista). */
+export const BATCH_IDS = '(SELECT value FROM json_each(?))';
+/** Map(chave → linhas) de uma consulta feita uma vez para o lote inteiro; null fora do lote. load(jsonIds, lote) → linhas. */
+export function batchMap(key, load, by = 'vehicle_id') {
+  const b = alertBatch; if (!b) return null;
+  let m = b.cache.get(key);
+  if (!m) {
+    m = new Map();
+    for (const r of load(b.json, b)) { const k = r[by]; const a = m.get(k); if (a) a.push(r); else m.set(k, [r]); }
+    b.cache.set(key, m);
+  }
+  return m;
+}
+/** Linhas do carro (na ordem da consulta) ou null fora do lote / carro fora do lote. */
+export function batchRows(key, vehicleId, load, by = 'vehicle_id') {
+  if (!alertBatch?.ids.has(vehicleId)) return null;
+  return batchMap(key, load, by).get(vehicleId) || [];
+}
+/** Valor calculado uma vez por lote (fora do lote, calcula sempre). */
+export function batchMemo(key, fn) {
+  const b = alertBatch; if (!b) return fn();
+  if (!b.cache.has(key)) b.cache.set(key, fn());
+  return b.cache.get(key);
+}
+
+const OPEN_USE_SQL = 'SELECT * FROM fleet_uses WHERE vehicle_id = ? AND returned_at IS NULL ORDER BY start_date DESC, id DESC LIMIT 1';
+const openUse = (vehicleId) => {
+  const rows = batchRows('open_use', vehicleId, (j) => db.prepare(`SELECT * FROM fleet_uses WHERE vehicle_id IN ${BATCH_IDS} AND returned_at IS NULL ORDER BY start_date DESC, id DESC`).all(j));
+  return rows ? rows[0] : db.prepare(OPEN_USE_SQL).get(vehicleId);
+};
 
 // ---------------------------------------------------------------- pendências
 
@@ -134,8 +182,10 @@ export function alertsOf(v, day = today()) {
   }
   // caução no cartão (085, src/frota/caucao.js): autorização perto de expirar (48 h) ou expirada com o carro fora
   if (use?.id && hasDepositTable()) {
-    const t = Math.floor(Date.now() / 1000);
-    const d = db.prepare("SELECT status, expires_at FROM fleet_deposits WHERE use_id = ? AND method = 'cartao' AND (status = 'expirada' OR (status = 'autorizada' AND expires_at IS NOT NULL AND expires_at <= ?)) ORDER BY id DESC LIMIT 1").get(use.id, t + 48 * 3600);
+    const t = alertBatch ? alertBatch.t : Math.floor(Date.now() / 1000);
+    const DEP_WHERE = "method = 'cartao' AND (status = 'expirada' OR (status = 'autorizada' AND expires_at IS NOT NULL AND expires_at <= ?))";
+    const dm = alertBatch?.ids.has(v.id) ? batchMap('deposits', (j, b) => db.prepare(`SELECT use_id, status, expires_at FROM fleet_deposits WHERE use_id IN (SELECT id FROM fleet_uses WHERE vehicle_id IN ${BATCH_IDS}) AND ${DEP_WHERE} ORDER BY id DESC`).all(j, b.t + 48 * 3600), 'use_id') : null;
+    const d = dm ? dm.get(use.id)?.[0] : db.prepare(`SELECT status, expires_at FROM fleet_deposits WHERE use_id = ? AND ${DEP_WHERE} ORDER BY id DESC LIMIT 1`).get(use.id, t + 48 * 3600);
     if (d) out.push({ kind: 'caucao', level: d.status === 'expirada' || d.expires_at < t ? 'vencido' : 'proximo', text: d.status === 'expirada' || d.expires_at < t ? 'Caução no cartão expirou com o carro fora' : 'Caução no cartão expira em menos de 48 h com o carro fora' });
   }
   for (const fn of extraAlerts) { try { out.push(...(fn(v, day, out) || [])); } catch (err) { console.error('Frota: alerta extra', err.message); } }
@@ -144,7 +194,7 @@ export function alertsOf(v, day = today()) {
 
 // ---------------------------------------------------------------- veículos
 
-const unitName = (id) => db.prepare('SELECT name FROM units WHERE id = ?').pluck().get(id) || null;
+const unitName = (id) => batchMemo(`unit:${id}`, () => db.prepare('SELECT name FROM units WHERE id = ?').pluck().get(id) || null);
 
 function vehicleRow(v, day = today()) {
   const use = openUse(v.id);
@@ -167,7 +217,8 @@ export function listVehicles(companyId, { q = '', status = '', alert = '', scope
       AND (? = '' OR status = ?)
       AND (? = '%%' OR plate LIKE ? OR upper(COALESCE(brand,'') || ' ' || COALESCE(model,'') || ' ' || COALESCE(version,'')) LIKE ? OR upper(COALESCE(unit,'')) LIKE ? OR renavam LIKE ?)
     ORDER BY plate`).all(companyId, status, status, like, plateQ, like, like, like);
-  let list = (scope ? rows.filter((v) => scope.includes(v.unit_id)) : rows).map((v) => vehicleRow(v));
+  const mine = scope ? rows.filter((v) => scope.includes(v.unit_id)) : rows;
+  let list = inAlertBatch(mine.map((v) => v.id), () => mine.map((v) => vehicleRow(v))); // 141: pendências em lote
   if (alert === 'sim') list = list.filter((v) => v.alerts.some((a) => a.level !== 'info'));
   return list;
 }

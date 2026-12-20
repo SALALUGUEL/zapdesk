@@ -13,6 +13,8 @@ import { vendaRouter } from './desmobilizacao.js'; // 087: TCO, renovação e de
 import { pneusRouter } from './pneus.js'; // 101: pneus por posição, sulco, rodízio, recapagem e custo por km
 import { recallRouter } from './recall.js'; // 101: campanhas de recall e situação por carro
 import { garantiaRouter } from './garantia.js'; // 101: garantia de peças/serviços por OS e defeito que volta
+import { fichaLoteRouter } from './ficha-lote.js'; // 141: foto própria do carro e ações em lote na lista
+import { fleetCalendar } from './calendario.js'; // 141: calendário de disponibilidade futura por carro e por categoria
 import './combustivel.js'; // M12: migração 054 (tanque, abastecimentos, pedágios, logística)
 import { staffCreateRequest } from '../portal/store.js';
 import { db } from '../db.js';
@@ -96,6 +98,8 @@ export function frotaRouter({ auth, inspectionSender = null }) {
   r.use(pneusRouter({ auth })); // 101: permissões e escopo de unidade conferidos no próprio módulo
   r.use(recallRouter({ auth })); // 101
   r.use(garantiaRouter({ auth })); // 101 (manutencao.ver / manutencao.editar)
+  r.use(fichaLoteRouter({ auth })); // 141: foto (frota.ver / frota.editar) e lote (frota.lote), conferidos no próprio módulo
+  r.get('/calendario', auth, ver, wrap((req) => fleetCalendar(cid(req), actor(req), req.query || {}))); // 141
   r.use('/caucao', caucaoRouter({ auth })); // 085: permissões e escopo de unidade conferidos no próprio módulo
   r.get('/agenda', auth, ver, wrap((req) => { const a = f.agenda(cid(req), { from: req.query.from, days: req.query.days }); return { ...a, items: keepInScope(cid(req), scope(req), a.items) }; }));
   // a planilha mexe na frota inteira: restrito não importa

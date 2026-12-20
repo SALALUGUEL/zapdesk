@@ -93,6 +93,7 @@ import '../fin-reajuste.js'; // 125 (Financeiro: reajuste de recorrentes por ín
 import '../licenciamento-regras.js'; // 126 (Franquias: limites do plano com aviso/bloqueio e exceção, exclusividade territorial, módulos fora do plano — opções desligadas por padrão)
 import './assistente.js'; // 132 (Lion: assistente interno por módulo, avisos, coleta e encaminhamento ao setor, rastreabilidade; migração em setores.js)
 import '../core/indices-137.js'; // 137 (SAL CORE + QUALITY: índices medidos com EXPLAIN QUERY PLAN, rastreio dos ajustes antigos e conferência de integridade)
+import '../frota/ficha-lote.js'; // 141 (frota: foto própria do carro e ações em lote; calendário e pendências em lote sem tabela nova)
 import { sweepExpired } from './reservations.js';
 
 try {

@@ -446,7 +446,9 @@ export function costReport(cid, actor) {
 f.extraAlerts.push((v) => {
   if (!v.company_id || ['vendido', 'inativo'].includes(v.status)) return [];
   const out = [];
-  for (const t of db.prepare("SELECT * FROM fleet_tires WHERE vehicle_id = ? AND status = 'montado'").all(v.id).map((x) => tireView({ ...x }))) {
+  const SQL = "SELECT * FROM fleet_tires WHERE vehicle_id IN %IDS% AND status = 'montado' ORDER BY id";
+  const rows = f.batchRows('tires', v.id, (j) => db.prepare(SQL.replace('%IDS%', f.BATCH_IDS)).all(j)) ?? db.prepare(SQL.replace('%IDS%', '(?)')).all(v.id); // 141: em lote nas listas
+  for (const t of rows.map((x) => tireView({ ...x }))) {
     const where = `${t.position_label || 'pneu'} (${t.code})`;
     if (t.level === 'vencido') out.push({ kind: 'pneu', level: 'vencido', text: `Pneu ${where} com sulco de ${String(t.last_tread_mm).replace('.', ',')} mm: no limite de troca` });
     else if (t.level === 'proximo') out.push({ kind: 'pneu', level: 'proximo', text: t.last_tread_um != null && t.last_tread_um < t.tread_min_um + WARN_UM ? `Pneu ${where} perto do limite (${String(t.last_tread_mm).replace('.', ',')} mm)` : `Pneu ${where} passou da vida útil esperada (${t.km.toLocaleString('pt-BR')} km)` });
