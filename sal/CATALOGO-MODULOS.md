@@ -658,17 +658,18 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | SAL UX/UI | Nenhum diálogo nativo no painel (trava em teste) | ✅ | 145 test/145-ux-r3.test.js |
 | SAL UX/UI | Tokens de reserva, texto sobre cor e texto de situação no escuro (AA) | ✅ | 145 public/css/ds.css |
 | SAL UX/UI | dsForm* no ds.js; indicador de rolagem nas faixas de KPI; guia com CSP rígida | ✅ | 145 public/ds.js, public/ds-guia.js |
-| SAL UX/UI | Helpers locais ask/dsAsk migrados para dsPrompt({valor}); módulos chamando dsForm* direto | ⬜ | 145 |
+| SAL UX/UI | Helpers locais ask/dsAsk migrados para dsPrompt({valor}); módulos chamando dsForm* direto | ✅ | 148 |
 | SAL UX/UI | dsToast com ação (Desfazer) clicável com diálogo aberto | ✅ | 146 public/ds.js |
 | Frota | OS ocupa o carro até a previsão de término; alterar previsão pelo calendário | ✅ | 146 src/frota/calendario.js |
 | Frota | Remarcar manutenção agendada (arrastar ou Remarcar…) com conflito no servidor e auditoria | ✅ | 146 PUT /api/frota/servicos/:id/remarcar |
-| Frota | Remarcar OS aprovada ainda não iniciada | ⬜ | 146 |
+| Frota | Remarcar OS aprovada ainda não iniciada | ✅ | 148 PUT /api/manutencao/os/:id/remarcar |
 | SAL TENDER | Gerar pedido de reserva a partir do contrato público vigente | ✅ | 146 src/licitacoes/reserva.js |
 | SAL TENDER | Preço do contrato público aplicado direto na cotação | ⛔ | regra comercial — dono (P-61) |
 | SAL CRM | Desfazer mudança de etapa no funil (8 s) | ✅ | 146 public/comercial-ux.js |
 | SAL Security | CSP rígida de scripts em todas as páginas do servidor (impressão, públicas, aceite); chat do site com nonce | ✅ | 147 src/core/csp.js, test/147-csp-paginas.test.js |
 | SAL Security | CSP do painel com connect/img/media/font restritos | ✅ | 147 docs/SEGURANCA.md §11 |
-| SAL Security | img-src sem https: (foto do modelo por arquivo) | ⬜ | 147 |
+| SAL Security | img-src sem https: (foto do modelo por arquivo) | 🟡 | 148 envio por arquivo pronto; tirar https: quando não restar modelo com foto por endereço (P-62) |
 | SAL Security | style-src sem unsafe-inline | ⛔ | exigiria reescrever o painel |
 | SAL UX/UI | Formulários r3 em .ds-form (RH documento/afastamento; Jurídico parte/prazo/audiência/documento; Compras emitir/receber) | ✅ | 147 |
-| Impressão | Contrato impresso e relatório LGPD estouram a largura no celular | ⬜ | 147 (layout antigo do documento) |
+| Impressão | Contrato impresso e relatório LGPD estouram a largura no celular | ✅ | 148 (A4 igual) |
+| Comercial | Foto do modelo de veículo por arquivo cifrado (endereço antigo ainda vale) | ✅ | 148 src/lion/modelo-foto.js |

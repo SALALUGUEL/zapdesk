@@ -70,3 +70,4 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 - P-59 (20/12, frente 142): a aba de integridade do painel só aparece para quem tem a permissão compliance.ver; definir quem recebe. Quem: dono.
 - P-60 (20/12, frente 143): conceder consentimento de marketing pelo formulário do CRM agora exige evidência (mesma regra do Marketing). Todo atendente tem "CRM: editar"; perfil só leitura é decisão do dono. Impacto baixo.
 - P-61 (20/12, frente 146): o pedido de reserva gerado de um contrato público usa a Tabela de preços; decidir se deve usar o valor contratado. Quem: dono (regra comercial).
+- P-62 (20/12, frente 148): reenviar como arquivo as fotos de modelo de veículo hoje cadastradas por endereço (Comercial › Tabela de preços, marcadas "· foto por endereço"); depois disso o dev tira https: da CSP de imagens. Quem: equipe comercial. Impacto: segurança, baixo.
