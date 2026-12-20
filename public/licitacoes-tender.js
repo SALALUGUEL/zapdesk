@@ -6,7 +6,7 @@
 // Usa os utilitários globais de app.js: $, $$, api, esc, toast, frD, frAlerts, lc, lcMoney, lcCents, lcPane,
 // openLcBid, openLcCon, refreshLcBadge.
 (() => {
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsToast(err.message, 'danger');
   const ed = () => !!lc.meta?.can_edit;
   const pct = (bp) => `${(bp / 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
   const SIT = { ok: 'fr-al-info', pendente: 'fr-al-soon', vence_antes: 'fr-al-late', vencido: 'fr-al-late', sem_documento: 'fr-al-late', nao_aplica: '' };
@@ -39,10 +39,10 @@
           try { lc.cur = await api(`/api/licitacoes/licitacoes/${x.id}`, { method: 'PUT', body }); toast('Prazos gravados'); renderLcBid(); refreshLcBadge(); } catch (err) { fail(err); }
         }
         if (e.target.closest('[data-tz-counter]')) {
-          const d = prompt('Data em que fomos intimados da interposição do recurso (DD/MM/AAAA):'); if (!d) return;
+          const d = (await cxPrompt({ titulo: 'Licitações', rotulo: 'Data em que fomos intimados da interposição do recurso (DD/MM/AAAA):' })); if (!d) return;
           try {
             const s = await api(`/api/licitacoes/licitacoes/${x.id}/prazos-sugeridos?interposicao=${encodeURIComponent(d)}`);
-            if (s.suggested.counter_appeal_due && confirm(`Contrarrazões até ${frD(s.suggested.counter_appeal_due)} (sugestão; confira feriados). Gravar?`)) {
+            if (s.suggested.counter_appeal_due && (await dsConfirm({ titulo: 'Licitações', texto: `Contrarrazões até ${frD(s.suggested.counter_appeal_due)} (sugestão; confira feriados). Gravar?` }))) {
               lc.cur = await api(`/api/licitacoes/licitacoes/${x.id}`, { method: 'PUT', body: { counter_appeal_due: s.suggested.counter_appeal_due } }); renderLcBid(); refreshLcBadge();
             }
           } catch (err) { fail(err); }
@@ -81,7 +81,7 @@
       try {
         if (e.target.closest('[data-tz-default]')) { const x = await api(`/api/licitacoes/licitacoes/${bidId}/habilitacao/padrao`, { method: 'POST' }); toast(`${x.added} item(ns) acrescentado(s)`); reload(x); }
         const del = e.target.closest('[data-tz-del]');
-        if (del && confirm('Remover este item do checklist?')) reload(await api(`/api/licitacoes/habilitacao/${del.dataset.tzDel}`, { method: 'DELETE' }));
+        if (del && (await dsConfirm({ titulo: 'Licitações', texto: 'Remover este item do checklist?' }))) reload(await api(`/api/licitacoes/habilitacao/${del.dataset.tzDel}`, { method: 'DELETE' }));
       } catch (err) { fail(err); }
     };
     el.onsubmit = async (e) => {
@@ -120,14 +120,14 @@
     };
     el.onclick = async (e) => {
       try {
-        const del = e.target.closest('[data-tz-cdel]'); if (del && confirm('Remover este custo?')) done(await api(`/api/licitacoes/composicao/${del.dataset.tzCdel}`, { method: 'DELETE' }));
+        const del = e.target.closest('[data-tz-cdel]'); if (del && (await dsConfirm({ titulo: 'Licitações', texto: 'Remover este custo?' }))) done(await api(`/api/licitacoes/composicao/${del.dataset.tzCdel}`, { method: 'DELETE' }));
         const edt = e.target.closest('[data-tz-cedit]');
         if (edt) {
           const i = r.items.find((x) => x.id === Number(edt.dataset.tzCedit));
-          const v = prompt(`Novo valor para "${i.description}" (${i.pct_bp != null ? '%' : 'R$'}):`, i.pct_bp != null ? String(i.pct_bp / 100).replace('.', ',') : lcCents(i.value_cents)); if (v == null) return;
+          const v = (await cxPrompt({ titulo: 'Licitações', texto: `Novo valor para "${i.description}" (${i.pct_bp != null ? '%' : 'R$'}):`, rotulo: 'Resposta', valor: i.pct_bp != null ? String(i.pct_bp / 100).replace('.', ',') : lcCents(i.value_cents) })); if (v == null) return;
           done(await api(`/api/licitacoes/composicao/${i.id}`, { method: 'PUT', body: i.pct_bp != null ? { pct: v } : { value: v } }));
         }
-        if (e.target.closest('[data-tz-apply-price]') && confirm('Gravar o preço global da composição como "nosso valor" desta licitação?')) {
+        if (e.target.closest('[data-tz-apply-price]') && (await dsConfirm({ titulo: 'Licitações', texto: 'Gravar o preço global da composição como "nosso valor" desta licitação?' }))) {
           done(await api(`/api/licitacoes/licitacoes/${bidId}/composicao/aplicar`, { method: 'POST' }));
           lc.cur = await api(`/api/licitacoes/licitacoes/${bidId}`); toast('Nosso valor atualizado'); renderLcBid();
         }
@@ -189,16 +189,16 @@
         const ms = e.target.closest('[data-tz-ms]');
         if (ms) {
           const [id, status] = ms.dataset.tzMs.split(':'); const body = { status };
-          if (status === 'atestada') { body.attested_by = prompt('Quem atestou (fiscal do contrato)?', c.inspector_name || ''); if (!body.attested_by) return; }
-          if (status === 'cancelada' && !confirm('Cancelar esta medição?')) return;
+          if (status === 'atestada') { body.attested_by = (await cxPrompt({ titulo: 'Licitações', rotulo: 'Quem atestou (fiscal do contrato)?', valor: c.inspector_name || '' })); if (!body.attested_by) return; }
+          if (status === 'cancelada' && !(await dsConfirm({ titulo: 'Licitações', texto: 'Cancelar esta medição?' }))) return;
           reload(await api(`/api/licitacoes/medicoes/${id}`, { method: 'PUT', body }));
         }
         const nf = e.target.closest('[data-tz-nf]');
         if (nf) {
-          const number = prompt('Número da nota fiscal:'); if (number == null) return;
+          const number = (await cxPrompt({ titulo: 'Licitações', rotulo: 'Número da nota fiscal:' })); if (number == null) return;
           let commitment_id = null;
           if (c.commitments.length) {
-            const opt = prompt(`Empenho da nota (deixe vazio para nenhum):\n${c.commitments.map((x, i) => `${i + 1}) ${x.number} — saldo ${lcMoney(x.balance_cents)}`).join('\n')}`, '1');
+            const opt = await cxEscolher({ titulo: 'Nota da medição', rotulo: 'Empenho da nota', opcoes: [{ value: '', label: 'Nenhum empenho' }, ...c.commitments.map((x, i) => ({ value: String(i + 1), label: `${x.number} — saldo ${lcMoney(x.balance_cents)}` }))], valor: '1', obrigatorio: false });
             if (opt) commitment_id = c.commitments[Number(opt) - 1]?.id || null;
           }
           reload(await api(`/api/licitacoes/medicoes/${nf.dataset.tzNf}/nota`, { method: 'POST', body: { number, commitment_id } })); toast('Nota lançada');
@@ -206,8 +206,8 @@
         const ne = e.target.closest('[data-tz-ne]');
         if (ne) {
           const x = c.commitments.find((k) => k.id === Number(ne.dataset.tzNe));
-          const amount = prompt(`Valor TOTAL do empenho ${x.number} com reforço (R$):`, lcCents(x.amount_cents)); if (amount == null) return;
-          const cancelled = prompt('Valor anulado (R$):', lcCents(x.cancelled_cents)); if (cancelled == null) return;
+          const amount = (await cxPrompt({ titulo: 'Licitações', texto: `Valor TOTAL do empenho ${x.number} com reforço (R$):`, rotulo: 'Resposta', valor: lcCents(x.amount_cents) })); if (amount == null) return;
+          const cancelled = (await cxPrompt({ titulo: 'Licitações', rotulo: 'Valor anulado (R$):', valor: lcCents(x.cancelled_cents) })); if (cancelled == null) return;
           reload(await api(`/api/licitacoes/empenhos/${x.id}`, { method: 'PUT', body: { amount, cancelled } }));
         }
       } catch (err) { fail(err); }

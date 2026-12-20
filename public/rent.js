@@ -9,7 +9,7 @@
 // Usa os utilitários globais de app.js: $, api, esc, toast, money, fmtDT2, com, openComDetail.
 (() => {
   const st = { sub: 'mapa', meta: null, from: null, days: 14, unit: '' };
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsToast(err.message, 'danger');
   const toLocal = (ts) => (ts ? new Date((ts - 4 * 3600) * 1000).toISOString().slice(0, 16) : ''); // Cuiabá
   const todayIso = () => new Date(Date.now() - 4 * 3600000).toISOString().slice(0, 10);
   const brDay = (iso) => String(iso || '').split('-').reverse().join('/');
@@ -79,7 +79,7 @@
       const f = e.target.closest('[data-rf]'); if (f) { closingForm($('#rfForm'), Number(f.dataset.rf), () => renderFechar(body)); $('#rfForm').scrollIntoView({ behavior: 'smooth' }); return; }
       const c = e.target.closest('[data-rc]');
       if (c) {
-        const reason = prompt('Motivo do cancelamento do fechamento (a conta a receber em aberto também é cancelada):'); if (!reason) return;
+        const reason = (await cxPrompt({ titulo: 'Locações', rotulo: 'Motivo do cancelamento do fechamento (a conta a receber em aberto também é cancelada):' })); if (!reason) return;
         try { await api(`/api/rent/fechamentos/${c.dataset.rc}/cancelar`, { method: 'POST', body: { reason } }); toast('Fechamento cancelado'); renderFechar(body); } catch (err) { fail(err); }
       }
     };
@@ -128,13 +128,13 @@
       el.querySelector('[data-rf-recalc]').onclick = () => { try { readAmounts(); draw(); } catch (err) { fail(err); } };
       el.querySelector('[data-rf-xadd]').onclick = () => {
         const label = el.querySelector('[data-rf-xl]').value.trim(); const v = parseMoney(el.querySelector('[data-rf-xv]').value);
-        if (!label || v == null || Number.isNaN(v)) return alert('Informe a descrição e o valor do item avulso');
+        if (!label || v == null || Number.isNaN(v)) return dsToast('Informe a descrição e o valor do item avulso', 'warn');
         try { readAmounts(); } catch (err) { return fail(err); }
         input.extras.push({ label, amount_cents: v, kind: el.querySelector('[data-rf-xk]').value }); draw();
       };
       el.querySelector('[data-rf-ok]')?.addEventListener('click', async () => {
         try { readAmounts(); } catch (err) { return fail(err); }
-        if (!confirm('Confirmar o fechamento? As linhas ficam congeladas e a cobrança entra EM ABERTO no Financeiro (nada é enviado ao cliente).')) return;
+        if (!(await dsConfirm({ titulo: 'Locações', texto: 'Confirmar o fechamento? As linhas ficam congeladas e a cobrança entra EM ABERTO no Financeiro (nada é enviado ao cliente).' }))) return;
         try {
           await api(`/api/rent/reservas/${rid}/fechamento`, { method: 'POST', body: { ...input, justification: el.querySelector('[data-rf-just]').value, due_date: el.querySelector('[data-rf-due]').value } });
           toast('Locação fechada'); el.innerHTML = ''; done?.();
@@ -147,19 +147,19 @@
   // ------------------------------------------------------------------ prorrogações
   async function decideExt(e, done) {
     const m = await meta();
-    const dec = prompt(`Prorrogação do pedido ${e.reservation_code || ''}: devolução ${fmtDT2(e.old_end_at)} → ${fmtDT2(e.new_end_at)} (+${e.new_days - e.old_days} diária(s), ${money(e.amount_cents)}).\n\n1 — Aprovar\n2 — Rejeitar\n\nDigite 1 ou 2:`);
+    const dec = await cxEscolher({ titulo: 'Prorrogação', texto: `Pedido ${e.reservation_code || ''}: devolução ${fmtDT2(e.old_end_at)} → ${fmtDT2(e.new_end_at)} (+${e.new_days - e.old_days} diária(s), ${money(e.amount_cents)}).`, rotulo: 'Decisão', opcoes: [{ value: '1', label: 'Aprovar' }, { value: '2', label: 'Rejeitar' }], confirmar: 'Continuar' });
     if (dec !== '1' && dec !== '2') return;
-    const justification = prompt('Justificativa da decisão (obrigatória):'); if (!justification) return;
+    const justification = (await cxPrompt({ titulo: 'Locações', rotulo: 'Justificativa da decisão (obrigatória):' })); if (!justification) return;
     const body = { decision: dec === '1' ? 'aprovar' : 'rejeitar', justification };
     if (dec === '1') {
-      if (m.perms.contratos && e.contract_id) body.issue_amendment = confirm('Emitir também o ADITIVO DE PRAZO do contrato (texto congelado, para aceite do cliente)?');
-      if (m.perms.financeiro && e.amount_cents > 0) body.generate_charge = confirm(`Lançar a cobrança de ${money(e.amount_cents)} EM ABERTO no Financeiro?`);
+      if (m.perms.contratos && e.contract_id) body.issue_amendment = (await dsConfirm({ titulo: 'Locações', texto: 'Emitir também o ADITIVO DE PRAZO do contrato (texto congelado, para aceite do cliente)?' }));
+      if (m.perms.financeiro && e.amount_cents > 0) body.generate_charge = (await dsConfirm({ titulo: 'Locações', texto: `Lançar a cobrança de ${money(e.amount_cents)} EM ABERTO no Financeiro?` }));
     }
     try { await api(`/api/rent/prorrogacoes/${e.id}/decidir`, { method: 'POST', body }); toast('Decisão registrada'); done(); }
     catch (err) {
       if (err.data?.code !== 'SEM_DISPONIBILIDADE') return fail(err);
-      if (!confirm(`${err.message}\n\nAprovar com OVERBOOKING consciente?`)) return;
-      const r = prompt('Como a vaga será resolvida? (mínimo 10 letras)'); if (!r) return;
+      if (!(await dsConfirm({ titulo: 'Locações', texto: `${err.message}\n\nAprovar com OVERBOOKING consciente?` }))) return;
+      const r = (await cxPrompt({ titulo: 'Locações', rotulo: 'Como a vaga será resolvida? (mínimo 10 letras)' })); if (!r) return;
       try { await api(`/api/rent/prorrogacoes/${e.id}/decidir`, { method: 'POST', body: { ...body, overbooking: true, overbooking_reason: r } }); toast('Prorrogação aprovada com overbooking'); done(); } catch (e2) { fail(e2); }
     }
   }
@@ -182,25 +182,25 @@
     const m = await meta();
     const abs = Math.abs(c.diff_cents);
     const what = c.kind === 'upgrade' ? `acréscimo de ${money(abs)}` : c.kind === 'downgrade' ? `redução de ${money(abs)}` : 'sem diferença de valor';
-    const dec = prompt(`Troca de categoria do pedido ${c.reservation_code || ''}: ${c.from_category} → ${c.to_category} a partir de ${fmtDT2(c.effective_at)}.\nCalculado pelos preços congelados: ${what} (${c.remaining_days} de ${c.total_days} diárias).\n\n1 — Aprovar\n2 — Rejeitar\n\nDigite 1 ou 2:`);
+    const dec = await cxEscolher({ titulo: 'Troca de categoria', texto: `Pedido ${c.reservation_code || ''}: ${c.from_category} → ${c.to_category} a partir de ${fmtDT2(c.effective_at)}.\nCalculado pelos preços congelados: ${what} (${c.remaining_days} de ${c.total_days} diárias).`, rotulo: 'Decisão', opcoes: [{ value: '1', label: 'Aprovar' }, { value: '2', label: 'Rejeitar' }], confirmar: 'Continuar' });
     if (dec !== '1' && dec !== '2') return;
-    const justification = prompt('Justificativa da decisão (obrigatória; se mudar o valor, explique):'); if (!justification) return;
+    const justification = (await cxPrompt({ titulo: 'Locações', rotulo: 'Justificativa da decisão (obrigatória; se mudar o valor, explique):' })); if (!justification) return;
     const body = { decision: dec === '1' ? 'aprovar' : 'rejeitar', justification };
     if (dec === '1') {
       if (abs > 0) {
-        const v = prompt(`Valor decidido em R$ (${c.kind === 'upgrade' ? 'a cobrar; 0 = cortesia' : 'crédito ao cliente; 0 = não devolve'}):`, reais(abs));
+        const v = (await cxPrompt({ titulo: 'Locações', texto: `Valor decidido em R$ (${c.kind === 'upgrade' ? 'a cobrar; 0 = cortesia' : 'crédito ao cliente; 0 = não devolve'}):`, rotulo: 'Resposta', valor: reais(abs) }));
         if (v === null) return;
-        const cents = parseMoney(v); if (cents == null || Number.isNaN(cents)) return alert('Valor inválido');
+        const cents = parseMoney(v); if (cents == null || Number.isNaN(cents)) return dsToast('Valor inválido', 'warn');
         body.amount_cents = cents;
       }
-      if (m.perms.contratos && c.contract_id) body.issue_amendment = confirm('Emitir também o ADITIVO de troca de veículo (texto congelado, para aceite do cliente)?');
-      if (m.perms.financeiro && c.kind === 'upgrade' && (body.amount_cents ?? abs) > 0) body.generate_charge = confirm(`Lançar a cobrança de ${money(body.amount_cents ?? abs)} EM ABERTO no Financeiro?`);
+      if (m.perms.contratos && c.contract_id) body.issue_amendment = (await dsConfirm({ titulo: 'Locações', texto: 'Emitir também o ADITIVO de troca de veículo (texto congelado, para aceite do cliente)?' }));
+      if (m.perms.financeiro && c.kind === 'upgrade' && (body.amount_cents ?? abs) > 0) body.generate_charge = (await dsConfirm({ titulo: 'Locações', texto: `Lançar a cobrança de ${money(body.amount_cents ?? abs)} EM ABERTO no Financeiro?` }));
     }
-    try { const out = await api(`/api/rent/trocas/${c.id}/decidir`, { method: 'POST', body }); toast('Decisão registrada'); if (out.car_out) alert('O carro está com o cliente: registre a troca do carro na Frota (devolução e nova saída).'); done(); }
+    try { const out = await api(`/api/rent/trocas/${c.id}/decidir`, { method: 'POST', body }); toast('Decisão registrada'); if (out.car_out) dsToast('O carro está com o cliente: registre a troca do carro na Frota (devolução e nova saída).', 'warn'); done(); }
     catch (err) {
       if (err.data?.code !== 'SEM_DISPONIBILIDADE') return fail(err);
-      if (!confirm(`${err.message}\n\nAprovar com OVERBOOKING consciente?`)) return;
-      const r = prompt('Como a vaga será resolvida? (mínimo 10 letras)'); if (!r) return;
+      if (!(await dsConfirm({ titulo: 'Locações', texto: `${err.message}\n\nAprovar com OVERBOOKING consciente?` }))) return;
+      const r = (await cxPrompt({ titulo: 'Locações', rotulo: 'Como a vaga será resolvida? (mínimo 10 letras)' })); if (!r) return;
       try { await api(`/api/rent/trocas/${c.id}/decidir`, { method: 'POST', body: { ...body, overbooking: true, overbooking_reason: r } }); toast('Troca aprovada com overbooking'); done(); } catch (e2) { fail(e2); }
     }
   }
@@ -230,7 +230,7 @@
     body.onclick = async (e) => {
       const b = e.target.closest('[data-ro-k]'); if (!b) return;
       const ligar = b.dataset.roV === '1';
-      if (!confirm(`${ligar ? 'LIGAR' : 'Desligar'} a opção?\n\n${o[b.dataset.roK].label}`)) return;
+      if (!(await dsConfirm({ titulo: 'Locações', texto: `${ligar ? 'LIGAR' : 'Desligar'} a opção?\n\n${o[b.dataset.roK].label}` }))) return;
       try { await api(`/api/rent/opcoes/${b.dataset.roK}`, { method: 'PUT', body: { on: ligar } }); st.meta = null; await meta(); toast('Opção salva'); renderOpcoes(body); } catch (err) { fail(err); }
     };
   }
@@ -258,13 +258,13 @@
     };
     body.onclick = async (e) => {
       const s = e.target.closest('[data-rw]');
-      if (s) { const notes = prompt('Observação (opcional):') ?? null; try { await api(`/api/rent/espera/${s.dataset.id}/situacao`, { method: 'POST', body: { status: s.dataset.rw, notes } }); renderEspera(body); } catch (err) { fail(err); } return; }
+      if (s) { const notes = (await cxPrompt({ titulo: 'Locações', rotulo: 'Observação (opcional):' })) ?? null; try { await api(`/api/rent/espera/${s.dataset.id}/situacao`, { method: 'POST', body: { status: s.dataset.rw, notes } }); renderEspera(body); } catch (err) { fail(err); } return; }
       const c = e.target.closest('[data-rwc]'); if (!c) return;
       const models = (com.cat?.models || []).filter((m) => m.active && String(m.category_id) === c.dataset.cat);
-      if (!models.length) return alert('Nenhum veículo ativo desta categoria na Tabela de preços.');
-      const i = Number(prompt(`Veículo do pedido:\n${models.map((m, k) => `${k + 1} — ${m.brand} ${m.model}${m.year ? ` ${m.year}` : ''}`).join('\n')}`, '1'));
+      if (!models.length) return dsToast('Nenhum veículo ativo desta categoria na Tabela de preços.', 'warn');
+      const i = Number(await cxEscolher({ titulo: 'Converter em pedido', rotulo: 'Veículo do pedido', opcoes: models.map((m, k) => ({ value: String(k + 1), label: `${m.brand} ${m.model}${m.year ? ` ${m.year}` : ''}` })), valor: '1' }));
       const m = models[i - 1]; if (!m) return;
-      const km = prompt('Pacote de km (1, 100, 300, 1000 ou livre):', '300'); if (!km) return;
+      const km = (await cxPrompt({ titulo: 'Locações', rotulo: 'Pacote de km (1, 100, 300, 1000 ou livre):', valor: '300' })); if (!km) return;
       try { const out = await api(`/api/rent/espera/${c.dataset.rwc}/converter`, { method: 'POST', body: { model_id: m.id, km_package: km } }); toast(`Pedido ${out.reservation.code} criado`); comPane('comDetail'); openComDetail(out.reservation.id); } catch (err) { fail(err); }
     };
   }
@@ -287,13 +287,13 @@
       e.preventDefault();
       try {
         const out = await api('/api/rent/bloqueios', { method: 'POST', body: Object.fromEntries(new FormData(form).entries()) });
-        if (out.overbooking) alert('Atenção: com este bloqueio, há mais reservas aprovadas do que carros livres no período (overbooking). Veja o mapa de disponibilidade.');
+        if (out.overbooking) dsToast('Atenção: com este bloqueio, há mais reservas aprovadas do que carros livres no período (overbooking). Veja o mapa de disponibilidade.', 'warn');
         toast('Bloqueio criado'); renderBloq(body);
       } catch (err) { fail(err); }
     };
     body.onclick = async (e) => {
       const x = e.target.closest('[data-rbx]'); if (!x) return;
-      const reason = prompt('Motivo da remoção do bloqueio:'); if (!reason) return;
+      const reason = (await cxPrompt({ titulo: 'Locações', rotulo: 'Motivo da remoção do bloqueio:' })); if (!reason) return;
       try { await api(`/api/rent/bloqueios/${x.dataset.rbx}/remover`, { method: 'POST', body: { reason } }); toast('Bloqueio removido'); renderBloq(body); } catch (err) { fail(err); }
     };
   }
@@ -316,7 +316,7 @@
       const tr = b.closest('tr'); const out = {};
       for (const inp of tr.querySelectorAll('[data-k]')) {
         if (inp.dataset.k === 'late_tolerance_min') { out.late_tolerance_min = inp.value === '' ? null : Number(inp.value); continue; }
-        const v = parseMoney(inp.value); if (Number.isNaN(v)) return alert('Valor inválido');
+        const v = parseMoney(inp.value); if (Number.isNaN(v)) return dsToast('Valor inválido', 'warn');
         out[inp.dataset.k] = v;
       }
       try { await api(`/api/rent/regras/${tr.dataset.rr}`, { method: 'PUT', body: out }); toast('Regras salvas'); } catch (err) { fail(err); }
@@ -369,39 +369,39 @@
     box.querySelectorAll('[data-rx-tdec]').forEach((b) => b.onclick = () => decideTroca({ ...trocas.find((x) => x.id === Number(b.dataset.rxTdec)), reservation_code: d.code }, reload));
     box.querySelector('[data-rx-unit]')?.addEventListener('click', async () => {
       const us = m.units || [];
-      if (!us.length) return alert('Nenhuma unidade cadastrada (Empresas › Unidades).');
-      const pick = prompt(`Unidade do pedido (vale também para o contrato ativo):\n0 — sem unidade (vale a de retirada)\n${us.map((u, i) => `${i + 1} — ${u.name}`).join('\n')}`, '1');
+      if (!us.length) return dsToast('Nenhuma unidade cadastrada (Empresas › Unidades).', 'warn');
+      const pick = await cxEscolher({ titulo: 'Unidade do pedido', texto: 'Vale também para o contrato ativo.', rotulo: 'Unidade', opcoes: [{ value: '0', label: 'Sem unidade (vale a de retirada)' }, ...us.map((u, i) => ({ value: String(i + 1), label: u.name }))], valor: '1' });
       if (pick === null) return;
-      const i = Number(pick); if (!Number.isInteger(i) || i < 0 || i > us.length) return alert('Opção inválida');
+      const i = Number(pick); if (!Number.isInteger(i) || i < 0 || i > us.length) return dsToast('Opção inválida', 'warn');
       try { await api(`/api/rent/reservas/${d.id}/unidade`, { method: 'PUT', body: { unit_id: i ? us[i - 1].id : null } }); toast('Unidade salva'); reload?.(); } catch (err) { fail(err); }
     });
     box.querySelector('[data-rx-troca]')?.addEventListener('click', async () => {
       const models = (com.cat?.models || []).filter((x) => x.active && x.category_id !== d.category_id);
-      if (!models.length) return alert('Nenhum veículo ativo de outra categoria na Tabela de preços.');
+      if (!models.length) return dsToast('Nenhum veículo ativo de outra categoria na Tabela de preços.', 'warn');
       const catOf = (id) => (com.cat?.categories || []).find((c) => c.id === id)?.name || '';
-      const i = Number(prompt(`Trocar para qual veículo (outra categoria)?\n${models.map((x, k) => `${k + 1} — ${catOf(x.category_id)}: ${x.brand} ${x.model}${x.year ? ` ${x.year}` : ''}`).join('\n')}`, '1'));
+      const i = Number(await cxEscolher({ titulo: 'Trocar de categoria', rotulo: 'Trocar para qual veículo (outra categoria)?', opcoes: models.map((x, k) => ({ value: String(k + 1), label: `${catOf(x.category_id)}: ${x.brand} ${x.model}${x.year ? ` ${x.year}` : ''}` })), valor: '1' }));
       const to = models[i - 1]; if (!to) return;
-      const when = prompt('A partir de quando? (AAAA-MM-DD HH:MM, horário de Cuiabá; em branco = agora ou a retirada)', '');
+      const when = (await cxPrompt({ titulo: 'Locações', texto: 'A partir de quando? (AAAA-MM-DD HH:MM, horário de Cuiabá; em branco = agora ou a retirada)', rotulo: 'Resposta', valor: '' }));
       if (when === null) return;
       const effective_at = when.trim() ? when.trim().replace(' ', 'T') : undefined;
       try {
         const sim = await api(`/api/rent/reservas/${d.id}/trocas/simular`, { method: 'POST', body: { model_id: to.id, effective_at } });
         const vaga = sim.availability.ok ? 'há carro livre da categoria nova' : `SEM carro livre da categoria nova (${sim.availability.occupied} reservado(s), ${sim.availability.blocked} bloqueado(s) de ${sim.availability.capacity})`;
-        if (!confirm(`${sim.from.category} → ${sim.to.category} (${sim.to.model}) a partir de ${fmtDT2(sim.effective_at)}.\n${sim.kind_label}: ${money(Math.abs(sim.diff_cents))} (${sim.remaining_days} de ${sim.total_days} diárias; preços congelados da proposta × Tabela do veículo novo).\nDisponibilidade: ${vaga}.\n\nPedir a troca? Quem aprova reservas decide.`)) return;
-        const reason = prompt('Motivo / observação (opcional):') || '';
+        if (!(await dsConfirm({ titulo: 'Locações', texto: `${sim.from.category} → ${sim.to.category} (${sim.to.model}) a partir de ${fmtDT2(sim.effective_at)}.\n${sim.kind_label}: ${money(Math.abs(sim.diff_cents))} (${sim.remaining_days} de ${sim.total_days} diárias; preços congelados da proposta × Tabela do veículo novo).\nDisponibilidade: ${vaga}.\n\nPedir a troca? Quem aprova reservas decide.` }))) return;
+        const reason = (await cxPrompt({ titulo: 'Locações', rotulo: 'Motivo / observação (opcional):' })) || '';
         await api(`/api/rent/reservas/${d.id}/trocas`, { method: 'POST', body: { model_id: to.id, effective_at, reason } });
         toast('Troca de categoria pedida'); reload?.();
       } catch (err) { fail(err); }
     });
     box.querySelector('[data-rx-ext]')?.addEventListener('click', async () => {
-      const v = prompt('Nova data e hora de devolução (AAAA-MM-DD HH:MM, horário de Cuiabá):', toLocal(d.end_at + 86400).replace('T', ' '));
+      const v = (await cxPrompt({ titulo: 'Locações', rotulo: 'Nova data e hora de devolução (AAAA-MM-DD HH:MM, horário de Cuiabá):', valor: toLocal(d.end_at + 86400).replace('T', ' ') }));
       if (!v) return;
       const new_end_at = v.trim().replace(' ', 'T');
       try {
         const sim = await api(`/api/rent/reservas/${d.id}/prorrogacoes/simular`, { method: 'POST', body: { new_end_at } });
         const vaga = sim.availability.ok ? 'há carro livre no período a mais' : `SEM carro livre no período a mais (${sim.availability.occupied} reservado(s), ${sim.availability.blocked} bloqueado(s) de ${sim.availability.capacity})`;
-        if (!confirm(`Prorrogar de ${sim.old_days} para ${sim.new_days} diárias.\nValor dos dias a mais (preço congelado da proposta): ${money(sim.amount_cents)}\nDisponibilidade: ${vaga}.\n\nPedir a prorrogação? Quem aprova reservas decide.`)) return;
-        const reason = prompt('Motivo / observação (opcional):') || '';
+        if (!(await dsConfirm({ titulo: 'Locações', texto: `Prorrogar de ${sim.old_days} para ${sim.new_days} diárias.\nValor dos dias a mais (preço congelado da proposta): ${money(sim.amount_cents)}\nDisponibilidade: ${vaga}.\n\nPedir a prorrogação? Quem aprova reservas decide.` }))) return;
+        const reason = (await cxPrompt({ titulo: 'Locações', rotulo: 'Motivo / observação (opcional):' })) || '';
         await api(`/api/rent/reservas/${d.id}/prorrogacoes`, { method: 'POST', body: { new_end_at, reason } });
         toast('Prorrogação pedida'); reload?.();
       } catch (err) { fail(err); }

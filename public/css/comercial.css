@@ -1,0 +1,169 @@
+/* SAL — frente 135: UX dos módulos Comercial (RENT), Clientes (CRM), Solicitações, Licitações (TENDER), Marketing,
+   Disparos e Licenciados. Só refina a apresentação dos diálogos desses módulos com os tokens do padrão
+   (docs/UX-PADRAO.md, public/css/ds.css); não cria variações dos componentes .ds-*. Carregado depois do ds.css. */
+
+/* ---------- moldura dos diálogos dos módulos ---------- */
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) {
+  --cx-soft: color-mix(in srgb, var(--bg) 60%, var(--panel));
+  --cx-red: var(--sal-red, #bd322b);
+  background: var(--cx-soft);
+}
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) > .dlg-head { background: var(--panel); }
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) > .dlg-head > strong { font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
+
+/* abas principais: aparência das .ds-tabs (alinhadas à esquerda, rolam no celular) */
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg) > nav.tabs { background: var(--panel); gap: 2px; padding: 0 var(--s3, 12px); scrollbar-width: thin; }
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg) > nav.tabs > button { flex: 0 0 auto; padding: 12px 14px; font-size: 14px; }
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg) > nav.tabs > button:hover:not(.active) { color: var(--text); background: color-mix(in srgb, var(--text) 5%, transparent); }
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg) > nav.tabs > button.active { color: var(--cx-red); border-color: var(--cx-red); }
+[data-theme="dark"] :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg) > nav.tabs > button.active { color: #ff8a80; }
+
+/* ---------- barra de filtros (.rep-filters) com cara de .ds-toolbar ---------- */
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg) .com-pane > .rep-filters,
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg) .com-pane > form.rep-filters {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r, 10px); padding: var(--s3, 12px); margin-bottom: var(--s3, 12px); box-shadow: var(--shadow);
+}
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg) .rep-filters > label { font-size: 12px; color: var(--muted); font-weight: 600; }
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg) .rep-filters > label > :is(input, select) { color: var(--text); font-weight: 400; font-size: 14px; }
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg) .rep-filters > .btn.primary:last-of-type { margin-left: auto; }
+
+/* ---------- tabelas: aparência da .ds-table ---------- */
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) .table-wrap {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r, 10px); box-shadow: var(--shadow); margin-bottom: var(--s3, 12px); max-width: 100%;
+}
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) .table-wrap > .table { margin-bottom: 0; }
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) .table { background: var(--panel); border-radius: var(--r, 10px); }
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) .table th {
+  font-size: 12px; font-weight: 600; color: var(--muted); padding: 10px 12px; white-space: nowrap; background: var(--panel); position: sticky; top: 0; z-index: 1;
+}
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) .table td { padding: 10px 12px; vertical-align: middle; }
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) .table tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--bg) 40%, transparent); }
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) .table tr:is(.clickable, [data-resv], [data-cid], [data-pid], [data-sid]) { cursor: pointer; }
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) .table tr:is(.clickable, [data-resv], [data-cid], [data-pid], [data-sid]):hover td { background: var(--tint); }
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) .table td:last-child:has(> .btn) { white-space: nowrap; text-align: right; }
+
+/* ---------- badges de situação (.bc-st) nos tokens do padrão, legíveis no escuro ---------- */
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) .bc-st { font-weight: 600; white-space: nowrap; display: inline-block; }
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) .bc-st.st-run { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) .bc-st.st-pause { background: color-mix(in srgb, var(--warn) 17%, transparent); color: var(--warn); }
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) .bc-st.st-sched { background: color-mix(in srgb, var(--info) 15%, transparent); color: var(--info); }
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) .bc-st.st-cancel { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+[data-theme="dark"] :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) .bc-st { filter: none; }
+[data-theme="dark"] :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) .bc-st.st-run { color: #4ade80; }
+[data-theme="dark"] :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) .bc-st.st-pause { color: #fbbf24; }
+[data-theme="dark"] :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) .bc-st.st-sched { color: #93c5fd; }
+[data-theme="dark"] :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) .bc-st.st-cancel { color: #fca5a5; }
+
+/* ---------- cartões e blocos ---------- */
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg) .com-card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r, 10px); box-shadow: var(--shadow); padding: var(--s3, 12px) var(--s4, 16px); margin-bottom: var(--s3, 12px);
+}
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg) .com-card > b:first-child { font-size: 15px; font-weight: 650; }
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) .bc-box { background: var(--panel); border-radius: var(--r, 10px); }
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) .bc-box > legend { font-size: 14px; font-weight: 650; }
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg) .com-hist li:last-child { border-bottom: 0; }
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg) .com-d-head h3 { font-size: 18px; font-weight: 700; flex-wrap: wrap; }
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg) .com-edit-banner { border-radius: var(--r, 10px); }
+
+/* subabas (.com-subtabs) como controle segmentado */
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg) .com-subtabs { gap: 6px; margin-bottom: var(--s3, 12px); }
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg) .com-subtabs button { background: var(--panel); padding: 7px 14px; font-size: 13px; font-weight: 600; color: var(--muted); }
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg) .com-subtabs button:hover:not(.active) { color: var(--text); border-color: color-mix(in srgb, var(--text) 25%, var(--line)); }
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg) .com-subtabs button.active { background: var(--cx-red); border-color: var(--cx-red); color: #fff; }
+
+/* cartões-indicador (.pt-cards das Pendências, Solicitações…) com cara de .ds-kpi */
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg) .pt-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s3, 12px); }
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg) .pt-card { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--cx-red); border-radius: var(--r, 10px); padding: var(--s3, 12px) var(--s4, 16px); min-width: 0; text-align: left; }
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg) .pt-card b { font-variant-numeric: tabular-nums; }
+
+/* ---------- formulários ---------- */
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) :is(.com-grid2, .com-grid3) > label { color: var(--muted); font-weight: 600; font-size: 12px; }
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) :is(.com-grid2, .com-grid3) > label :is(input, select, textarea) { color: var(--text); font-weight: 400; font-size: 14px; }
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) :is(input, select, textarea):focus-visible { outline: 2px solid color-mix(in srgb, var(--cx-red) 55%, transparent); outline-offset: 1px; border-color: var(--cx-red); }
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) .bc-actions { gap: var(--s2, 8px); }
+
+/* ---------- 📇 Clientes › Funil: colunas tipo kanban ---------- */
+#crmDlg .crm-kanban { gap: var(--s3, 12px); grid-template-columns: repeat(6, minmax(200px, 1fr)); scroll-snap-type: x proximity; }
+#crmDlg .crm-col { background: color-mix(in srgb, var(--text) 4%, transparent); border: 1px solid var(--line); border-top: 3px solid var(--cx-stage, var(--info)); border-radius: var(--r, 10px); padding: var(--s2, 8px); scroll-snap-align: start; display: flex; flex-direction: column; gap: var(--s2, 8px); }
+#crmDlg .crm-col:nth-child(1) { --cx-stage: var(--muted); }
+#crmDlg .crm-col:nth-child(2) { --cx-stage: var(--info); }
+#crmDlg .crm-col:nth-child(3) { --cx-stage: #7c3aed; }
+#crmDlg .crm-col:nth-child(4) { --cx-stage: var(--warn); }
+#crmDlg .crm-col:nth-child(5) { --cx-stage: var(--ok); }
+#crmDlg .crm-col:nth-child(6) { --cx-stage: var(--danger); }
+#crmDlg .crm-col-h { flex-direction: column; gap: 2px; margin: 0; padding: 2px 4px 6px; border-bottom: 1px solid var(--line); }
+#crmDlg .crm-col-h b { font-size: 14px; }
+#crmDlg .crm-card { margin: 0; box-shadow: var(--shadow); border-radius: 8px; padding: 10px; display: grid; gap: 3px; }
+#crmDlg .crm-card a { color: var(--text); text-decoration: none; }
+#crmDlg .crm-card a:hover b { color: var(--cx-red); text-decoration: underline; }
+#crmDlg .crm-card .crm-opp-st { width: 100%; }
+
+/* ---------- 📇 Ficha do cliente organizada em abas (public/comercial-ux.js + app.js openCrmDetail) ---------- */
+#crmDetail .cx-ficha-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3, 12px); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r, 10px); box-shadow: var(--shadow); padding: var(--s3, 12px) var(--s4, 16px); margin-bottom: var(--s3, 12px); }
+#crmDetail .cx-avatar { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 18px; color: #fff; background: var(--cx-red); flex: 0 0 auto; }
+#crmDetail .cx-ficha-id { display: grid; gap: 2px; min-width: 0; flex: 1 1 260px; }
+#crmDetail .cx-ficha-id h3 { margin: 0; font-size: 20px; font-weight: 700; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; overflow-wrap: anywhere; }
+#crmDetail .cx-ficha-actions { display: flex; flex-wrap: wrap; gap: var(--s2, 8px); }
+#crmDetail .cx-kpis { margin-bottom: var(--s3, 12px); }
+#crmDetail .cx-kpis:empty { display: none; }
+#crmDetail .cx-ficha-tabs { margin-bottom: var(--s3, 12px); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r, 10px); padding: 0 var(--s2, 8px); }
+#crmDetail .cx-ficha-tabs .ds-tab .cx-count { font-size: 11px; background: color-mix(in srgb, var(--text) 10%, transparent); border-radius: 99px; padding: 1px 7px; margin-left: 4px; }
+#crmDetail .cx-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 0 var(--s3, 12px); align-items: start; }
+#crmDetail .cx-panel.hidden { display: none; }
+#crmDetail .cx-panel > .com-card.cx-wide, #crmDetail .cx-panel > .cx-wide { grid-column: 1 / -1; }
+#crmDetail .cx-dados dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 8px 0 0; font-size: 14px; }
+#crmDetail .cx-dados dt { color: var(--muted); font-size: 13px; }
+#crmDetail .cx-dados dd { margin: 0; overflow-wrap: anywhere; }
+#crmDetail .c360-card { background: var(--panel); border-radius: var(--r, 10px); }
+
+/* ---------- 🦁 Comercial › Cotar: busca no cadastro central de clientes ---------- */
+#comQuote .cx-busca { position: relative; margin-bottom: var(--s2, 8px); }
+#comQuote .cx-busca input { width: 100%; box-sizing: border-box; }
+#comQuote .cx-busca-lista { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 2px); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r, 10px); box-shadow: 0 8px 24px rgba(0,0,0,.18); max-height: 260px; overflow: auto; }
+#comQuote .cx-busca-lista button { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 10px 12px; font: inherit; color: var(--text); cursor: pointer; min-height: 44px; }
+#comQuote .cx-busca-lista button:hover, #comQuote .cx-busca-lista button:focus-visible { background: var(--tint); }
+#comQuote .cx-busca-lista small { color: var(--muted); }
+
+/* ---------- 🦁 Comercial › Pedidos: faixa de indicadores ---------- */
+#comList .cx-kpis { margin-bottom: var(--s3, 12px); }
+#comList .cx-kpis .ds-kpi { cursor: pointer; text-align: left; font: inherit; color: inherit; }
+#comList .cx-kpis .ds-kpi.on { outline: 2px solid var(--cx-red); }
+#comList .cx-kpis .ds-kpi:nth-child(2) { border-top-color: var(--warn); }
+#comList .cx-kpis .ds-kpi:nth-child(3) { border-top-color: var(--ok); }
+#comList .cx-kpis .ds-kpi:nth-child(4) { border-top-color: var(--info); }
+
+/* ---------- celular ---------- */
+@media (max-width: 700px) {
+  :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg) > nav.tabs { padding: 0 4px; }
+  :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg) > nav.tabs > button { min-height: 44px; padding: 10px 12px; }
+  :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) :is(.btn, .com-subtabs button) { min-height: 40px; }
+  :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) button.link { min-height: 40px; display: inline-flex; align-items: center; }
+  :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) :is(input:not([type=checkbox]):not([type=radio]), select) { min-height: 44px; box-sizing: border-box; font-size: 16px; }
+  :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg) .rep-filters > label { flex: 1 1 100%; }
+  :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg) .rep-filters > .btn { flex: 1 1 auto; margin-left: 0 !important; }
+  /* tabelas viram cartões empilhados (rótulo de cada coluna vem do cabeçalho: public/comercial-ux.js põe data-label) */
+  :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) table.cx-stack { display: block; background: transparent; }
+  :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) .table-wrap:has(> table.cx-stack) { background: transparent; border: 0; box-shadow: none; overflow: visible; }
+  :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) table.cx-stack :is(thead, tr.cx-head) { display: none; }
+  :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) table.cx-stack tbody { display: grid; gap: var(--s2, 8px); }
+  :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) table.cx-stack tr { display: grid; grid-template-columns: minmax(0, 1fr); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r, 10px); box-shadow: var(--shadow); padding: 6px 12px; }
+  :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) table.cx-stack td { display: block; position: relative; padding: 6px 0 6px calc(38% + 8px); min-height: 20px; border-bottom: 1px dashed var(--line); background: transparent !important; text-align: left !important; white-space: normal !important; overflow-wrap: anywhere; }
+  :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) table.cx-stack td:last-child { border-bottom: 0; }
+  :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) table.cx-stack td::before { content: attr(data-label); position: absolute; left: 0; top: 7px; width: 38%; font-size: 12px; font-weight: 600; color: var(--muted); overflow-wrap: anywhere; }
+  :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) table.cx-stack td:first-child { font-size: 15px; }
+  :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) table.cx-stack :is(td:first-child, td:not([data-label]), td[data-label=""], td[colspan]) { padding-left: 0; }
+  :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) table.cx-stack :is(td:first-child, td:not([data-label]), td[data-label=""], td[colspan])::before { display: none; }
+  :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) table.cx-stack td:empty { display: none; }
+  :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) table.cx-stack td .btn { white-space: normal; }
+  /* funil: uma coluna por tela, desliza para o lado */
+  #crmDlg .crm-kanban { grid-template-columns: repeat(6, 84vw); }
+  #crmDetail .cx-ficha-head { padding: var(--s3, 12px); }
+  #crmDetail .cx-ficha-actions .btn { flex: 1 1 auto; }
+  #crmDetail .cx-dados dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  #crmDetail .cx-dados dd { margin-bottom: 6px; }
+}
+:is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) .bc-st.st-done { background: var(--ok); color: #fff; }
+
+/* diálogos dsConfirm/dsPrompt/cxEscolher abertos por estes módulos: textos com quebras de linha (listas, valores) ficam legíveis */
+dialog.dlg.small:not([id]) > div > p { white-space: pre-line; overflow-wrap: anywhere; }
+dialog.dlg.small:not([id]) select { width: 100%; min-height: 40px; }

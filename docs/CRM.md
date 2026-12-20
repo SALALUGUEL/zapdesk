@@ -145,3 +145,31 @@ Na ficha do cliente aparece o bloco **🤝 Relacionamento** e, no CRM, a aba **�
 | GET | `/customers/:id/relacionamento` · `/customers/:id/classificacao` | crm.ver |
 
 Dados: `crm_settings`, `crm_restrictions`, `crm_nps`, `crm_merges`. Testes: `test/crm-relacionamento.test.js`.
+
+## 5. Apresentação da ficha e das telas (frente 135)
+
+Só apresentação e uso; nenhuma regra mudou. Código: `public/comercial-ux.js`, estilos em `public/css/comercial.css`
+(sobre o padrão `docs/UX-PADRAO.md`), chamada `window.cxFichaAbas?.(d)` no fim de `openCrmDetail` (`public/app.js`).
+
+- **Ficha do cliente em abas:** cabeçalho com iniciais, nome, situação e as ações (Editar, Conversa, Cotar, Criar tarefa,
+  Relatório LGPD, Anonimizar); faixa de indicadores (reservas, contratos, em aberto/vencido, multas, nota média) vinda da
+  visão 360º, que agora carrega sozinha; abas **📋 Dados** (cadastro, contatos, documentos, portais, condutores),
+  **🚗 Comercial** (oportunidades, reservas, contratos), **💰 Financeiro** (faturas, recibos, cobranças, multas),
+  **💬 Atendimento** (e-mails, lembretes, histórico e notas, conversas, solicitações, tarefas, avaliações, linha do tempo)
+  e **🤝 Relacionamento** (classificação, restrições, NPS, fidelidade, origem e cupons). Uma aba sem nenhum bloco some.
+  Depois de salvar algo, a ficha recarrega na mesma aba.
+- **Funil:** colunas tipo kanban com cor por etapa; no celular, uma coluna por tela, deslizando para o lado.
+- **Lista, lembretes e funil:** estado vazio (`dsEmpty`) com ação e erro com "Tentar de novo" (`dsError`).
+- **Diálogos:** unir cadastros, anonimizar (LGPD), motivo da perda, importar das conversas, restrições, NPS etc. usam
+  `dsConfirm`/`dsPrompt` (e `cxPrompt`/`cxEscolher`: o mesmo diálogo com valor sugerido ou com uma lista para escolher)
+  no lugar de `confirm()`/`prompt()`/`alert()` do navegador.
+- **🦁 Comercial › Cotar — cadastro único:** o campo "🔎 Cliente já cadastrado?" procura no CRM (nome, CPF/CNPJ, telefone,
+  e-mail; `GET /api/crm/customers?q=`) e preenche nome, WhatsApp, CPF/CNPJ e e-mail. O pedido continua sendo ligado ao
+  cliente por `linkReservation` (telefone → CPF/CNPJ → e-mail), então escolher da busca reaproveita o cadastro existente
+  em vez de criar outro. **Pedidos** ganhou a faixa de indicadores (na lista, aguardando decisão, aprovados, valor
+  aprovado), com clique para filtrar.
+- **Celular:** as tabelas dos módulos Comercial, Clientes, Solicitações, Licitações, Marketing, Disparos e Licenciados
+  viram cartões (rótulo de cada coluna vindo do cabeçalho); tabelas de edição (várias caixas por linha) continuam rolando
+  de lado. Toque mínimo de 40px, campos de 44px.
+
+Testes: `test/135-ux-comercial.test.js`.

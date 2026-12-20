@@ -7,7 +7,7 @@
 (() => {
   const lx = { meta: null, open: null, filter: { status: '', q: '' }, planEdit: null };
   const el = (id) => $(`#${id}`);
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsToast(err.message, 'danger');
   const qs = (o) => new URLSearchParams(Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v != null))).toString();
   const opt = (obj, cur, empty) => (empty != null ? `<option value="">${esc(empty)}</option>` : '') + Object.entries(obj).map(([k, v]) => `<option value="${k}"${String(k) === String(cur ?? '') ? ' selected' : ''}>${esc(v)}</option>`).join('');
   const brDate = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '—');
@@ -27,7 +27,7 @@
     $('#licenDlg').scrollTop = 0;
   }
   async function open(tab) {
-    try { lx.meta = await api('/api/licenciamento/meta'); } catch (err) { return alert(err.message); }
+    try { lx.meta = await api('/api/licenciamento/meta'); } catch (err) { return dsToast(err.message, 'danger'); }
     if (!$('#licenDlg').open) $('#licenDlg').showModal();
     go(tab || 'licenLista');
   }
@@ -162,7 +162,7 @@
       <p>Total calculável: <b>${brl(r.total_cents)}</b>${r.incompletos ? ` · ${r.incompletos} com valor a definir/informar` : ''}</p>` : '<p class="muted">Nenhum licenciado ativo.</p>'}`;
     el('licenRoyM').onchange = (e) => royMensal(e.target.value);
     box.querySelectorAll('[data-roybase]').forEach((i) => i.onchange = async () => {
-      try { await api(`/api/licenciamento/devido/${i.dataset.roybase}/base`, { method: 'PUT', body: { mes: r.month, base: i.value } }); royMensal(r.month); } catch (err) { alert(err.message); }
+      try { await api(`/api/licenciamento/devido/${i.dataset.roybase}/base`, { method: 'PUT', body: { mes: r.month, base: i.value } }); royMensal(r.month); } catch (err) { dsToast(err.message, 'danger'); }
     });
   }
   function planForm(p = null) {
@@ -262,23 +262,23 @@
     if (a === 'situacao') {
       const st = b.dataset.st;
       let reason = '';
-      if (['suspenso', 'encerrado'].includes(st)) { reason = prompt(`Motivo para ${lx.meta.status[st].toLowerCase()}:`) || ''; if (!reason.trim()) return; } else if (!confirm(`Mudar a situação para ${lx.meta.status[st]}?`)) return;
+      if (['suspenso', 'encerrado'].includes(st)) { reason = (await cxPrompt({ titulo: 'Licenciados', texto: `Motivo para ${lx.meta.status[st].toLowerCase()}:`, rotulo: 'Resposta' })) || ''; if (!reason.trim()) return; } else if (!(await dsConfirm({ titulo: 'Licenciados', texto: `Mudar a situação para ${lx.meta.status[st]}?` }))) return;
       try {
         const r = await api(`/api/licenciamento/licenciados/${lx.open}/situacao`, { method: 'POST', body: { status: st, reason } });
-        toast('Situação alterada'); if (r.warnings?.length) alert(r.warnings.join('\n'));
+        toast('Situação alterada'); if (r.warnings?.length) dsToast(r.warnings.join('\n'), 'warn');
         refreshBadge(); return renderList();
       } catch (err) { return fail(err); }
     }
     if (a === 'rm-terr') {
-      if (!confirm('Remover esta cidade do território? (fica registrado no histórico)')) return;
+      if (!(await dsConfirm({ titulo: 'Licenciados', texto: 'Remover esta cidade do território? (fica registrado no histórico)' }))) return;
       try { await api(`/api/licenciamento/territorios/${b.dataset.id}/remover`, { method: 'POST', body: {} }); toast('Cidade removida'); refreshBadge(); return showDetail(lx.open); } catch (err) { return fail(err); }
     }
     if (a === 'arq-doc') {
-      if (!confirm('Arquivar este documento? (o arquivo é mantido)')) return;
+      if (!(await dsConfirm({ titulo: 'Licenciados', texto: 'Arquivar este documento? (o arquivo é mantido)' }))) return;
       try { await api(`/api/licenciamento/documentos/${b.dataset.id}/arquivar`, { method: 'POST', body: {} }); toast('Documento arquivado'); return showDetail(lx.open); } catch (err) { return fail(err); }
     }
     if (a === 'revogar-exc') {
-      const reason = prompt('Motivo da revogação:') || '';
+      const reason = (await cxPrompt({ titulo: 'Licenciados', rotulo: 'Motivo da revogação:' })) || '';
       if (!reason.trim()) return;
       try { await api(`/api/licenciamento/excecoes/${b.dataset.id}/revogar`, { method: 'POST', body: { reason } }); toast('Exceção revogada'); return renderRules(); } catch (err) { return fail(err); }
     }
@@ -286,7 +286,7 @@
     if (a === 'cancelar-plano') { el('licenPlanF').innerHTML = ''; return; }
     if (a === 'editar-plano') return planForm(lx.plans.find((p) => p.id === Number(b.dataset.id)));
     if (a === 'arq-plano') {
-      if (!confirm('Arquivar este plano?')) return;
+      if (!(await dsConfirm({ titulo: 'Licenciados', texto: 'Arquivar este plano?' }))) return;
       try { await api(`/api/licenciamento/planos/${b.dataset.id}/arquivar`, { method: 'POST', body: {} }); toast('Plano arquivado'); lx.meta = await api('/api/licenciamento/meta'); return renderPlans(); } catch (err) { return fail(err); }
     }
   });
@@ -310,7 +310,7 @@
       }
       if (f.id === 'licenTerrF') {
         const r = await api(`/api/licenciamento/licenciados/${lx.open}/territorios`, { method: 'POST', body: form(f) });
-        toast(r.itens?.length > 1 ? `${r.itens.length} cidades incluídas` : 'Território incluído'); if (r.warnings?.length) alert(r.warnings.join('\n')); refreshBadge(); return showDetail(lx.open);
+        toast(r.itens?.length > 1 ? `${r.itens.length} cidades incluídas` : 'Território incluído'); if (r.warnings?.length) dsToast(r.warnings.join('\n'), 'warn'); refreshBadge(); return showDetail(lx.open);
       }
       if (f.id === 'licenDocF') {
         const fd = new FormData(f);

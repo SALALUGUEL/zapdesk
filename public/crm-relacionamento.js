@@ -53,12 +53,12 @@
       ${r.merges.length ? `<p><small class="muted">🔗 Cadastros unidos a este: ${r.merges.map((x) => `${esc(x.from_name || `#${x.from_id}`)} em ${dDate(x.at)} por ${esc(x.by || '—')}`).join('; ')}</small></p>` : ''}
       <div data-rel-form></div>`;
     const reload = () => loadBox(id, box);
-    const call = async (url, body) => { try { await api(url, { method: 'POST', body }); toast('Feito'); st.meta = null; reload(); } catch (err) { alert(err.message); } };
+    const call = async (url, body) => { try { await api(url, { method: 'POST', body }); toast('Feito'); st.meta = null; reload(); } catch (err) { dsToast(err.message, 'danger'); } };
     $('[data-rel=reload]', box).onclick = reload;
     $('[data-rel=conta]', box).onclick = (e) => { e.preventDefault(); $('[data-rel-conta]', box).classList.toggle('hidden'); };
-    $$('[data-rel-ok]', box).forEach((b) => b.onclick = () => confirm('Aprovar esta restrição? Ela passa a aparecer como aviso para a equipe.') && call(`/api/crm/relacionamento/restricoes/${b.dataset.relOk}/decidir`, { approve: true, note: prompt('Observação (opcional):') || '' }));
-    $$('[data-rel-no]', box).forEach((b) => b.onclick = () => { const n = prompt('Motivo da recusa:'); if (n) call(`/api/crm/relacionamento/restricoes/${b.dataset.relNo}/decidir`, { approve: false, note: n }); });
-    $$('[data-rel-lift]', box).forEach((b) => b.onclick = () => { const n = prompt('Motivo do encerramento (ex.: dívida quitada em 10/12):'); if (n) call(`/api/crm/relacionamento/restricoes/${b.dataset.relLift}/encerrar`, { reason: n }); });
+    $$('[data-rel-ok]', box).forEach((b) => b.onclick = async () => (await dsConfirm({ titulo: 'Relacionamento', texto: 'Aprovar esta restrição? Ela passa a aparecer como aviso para a equipe.' })) && call(`/api/crm/relacionamento/restricoes/${b.dataset.relOk}/decidir`, { approve: true, note: (await cxPrompt({ titulo: 'Relacionamento', rotulo: 'Observação (opcional):' })) || '' }));
+    $$('[data-rel-no]', box).forEach((b) => b.onclick = async () => { const n = (await cxPrompt({ titulo: 'Relacionamento', rotulo: 'Motivo da recusa:' })); if (n) call(`/api/crm/relacionamento/restricoes/${b.dataset.relNo}/decidir`, { approve: false, note: n }); });
+    $$('[data-rel-lift]', box).forEach((b) => b.onclick = async () => { const n = (await cxPrompt({ titulo: 'Relacionamento', rotulo: 'Motivo do encerramento (ex.: dívida quitada em 10/12):' })); if (n) call(`/api/crm/relacionamento/restricoes/${b.dataset.relLift}/encerrar`, { reason: n }); });
     $('[data-rel=propor]', box)?.addEventListener('click', () => {
       $('[data-rel-form]', box).innerHTML = `<form class="bc-box" data-rel-pf><legend>🚩 Propor restrição interna</legend>
         <label>Categoria <select name="category">${Object.entries(m.restriction_categories).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></label>
@@ -67,7 +67,7 @@
         <div class="bc-actions"><button type="button" class="btn" data-rel-cancel>Cancelar</button> <button class="btn primary">Enviar para decisão</button></div></form>`;
       const f = $('[data-rel-pf]', box);
       $('[data-rel-cancel]', f).onclick = () => { f.remove(); };
-      f.onsubmit = async (e) => { e.preventDefault(); try { await api(`/api/crm/customers/${id}/restricoes`, { method: 'POST', body: Object.fromEntries(new FormData(f)) }); toast('Restrição proposta'); st.meta = null; reload(); } catch (err) { alert(err.message); } };
+      f.onsubmit = async (e) => { e.preventDefault(); try { await api(`/api/crm/customers/${id}/restricoes`, { method: 'POST', body: Object.fromEntries(new FormData(f)) }); toast('Restrição proposta'); st.meta = null; reload(); } catch (err) { dsToast(err.message, 'danger'); } };
     });
     $('[data-rel=nps]', box)?.addEventListener('click', () => {
       $('[data-rel-form]', box).innerHTML = `<form class="bc-box" data-rel-nf><legend>⭐ Resposta de NPS (ex.: por telefone)</legend>
@@ -77,7 +77,7 @@
         <div class="bc-actions"><button type="button" class="btn" data-rel-cancel>Cancelar</button> <button class="btn primary">Salvar</button></div></form>`;
       const f = $('[data-rel-nf]', box);
       $('[data-rel-cancel]', f).onclick = () => { f.remove(); };
-      f.onsubmit = async (e) => { e.preventDefault(); try { await api(`/api/crm/customers/${id}/nps`, { method: 'POST', body: Object.fromEntries(new FormData(f)) }); toast('Resposta registrada'); reload(); } catch (err) { alert(err.message); } };
+      f.onsubmit = async (e) => { e.preventDefault(); try { await api(`/api/crm/customers/${id}/nps`, { method: 'POST', body: Object.fromEntries(new FormData(f)) }); toast('Resposta registrada'); reload(); } catch (err) { dsToast(err.message, 'danger'); } };
     });
   }
   // depois da visão 360º (public/crm360.js), sem mexer em app.js
@@ -119,10 +119,10 @@
         <td class="nowrap">${m.allowed.decidir && x.status === 'proposta' ? `<button class="btn small" data-ok="${x.id}">✅</button> <button class="btn small" data-no="${x.id}">✖</button>` : ''}${m.allowed.decidir && x.status === 'ativa' ? `<button class="btn small" data-lift="${x.id}">Encerrar</button>` : ''}</td></tr>`).join('')
         || '<tr><td colspan="6" class="muted">Nenhuma restrição. Para propor, abra a ficha do cliente.</td></tr>'}</tbody></table></div>`;
     openCli();
-    const call = async (url, b) => { try { await api(url, { method: 'POST', body: b }); toast('Feito'); loadPane(); } catch (err) { alert(err.message); } };
-    $$('#relBody [data-ok]').forEach((b) => b.onclick = () => confirm('Aprovar esta restrição?') && call(`/api/crm/relacionamento/restricoes/${b.dataset.ok}/decidir`, { approve: true }));
-    $$('#relBody [data-no]').forEach((b) => b.onclick = () => { const n = prompt('Motivo da recusa:'); if (n) call(`/api/crm/relacionamento/restricoes/${b.dataset.no}/decidir`, { approve: false, note: n }); });
-    $$('#relBody [data-lift]').forEach((b) => b.onclick = () => { const n = prompt('Motivo do encerramento:'); if (n) call(`/api/crm/relacionamento/restricoes/${b.dataset.lift}/encerrar`, { reason: n }); });
+    const call = async (url, b) => { try { await api(url, { method: 'POST', body: b }); toast('Feito'); loadPane(); } catch (err) { dsToast(err.message, 'danger'); } };
+    $$('#relBody [data-ok]').forEach((b) => b.onclick = async () => (await dsConfirm({ titulo: 'Relacionamento', texto: 'Aprovar esta restrição?' })) && call(`/api/crm/relacionamento/restricoes/${b.dataset.ok}/decidir`, { approve: true }));
+    $$('#relBody [data-no]').forEach((b) => b.onclick = async () => { const n = (await cxPrompt({ titulo: 'Relacionamento', rotulo: 'Motivo da recusa:' })); if (n) call(`/api/crm/relacionamento/restricoes/${b.dataset.no}/decidir`, { approve: false, note: n }); });
+    $$('#relBody [data-lift]').forEach((b) => b.onclick = async () => { const n = (await cxPrompt({ titulo: 'Relacionamento', rotulo: 'Motivo do encerramento:' })); if (n) call(`/api/crm/relacionamento/restricoes/${b.dataset.lift}/encerrar`, { reason: n }); });
   }
 
   async function nps(m, de = '', ate = '') {
@@ -146,10 +146,10 @@
     $$('#relBody [data-merge-g]').forEach((b) => b.onclick = async () => {
       const g = r.groups[Number(b.dataset.mergeG)];
       const into = $(`#relBody input[name=relDup${b.dataset.mergeG}]:checked`)?.value;
-      if (!into) return alert('Marque qual cadastro fica como principal');
+      if (!into) return dsToast('Marque qual cadastro fica como principal', 'warn');
       const others = g.list.filter((c) => String(c.id) !== into);
-      if (!confirm(`Unir ${others.length} cadastro(s) ao #${into}? Não tem como desfazer automaticamente (a cópia fica no histórico).`)) return;
-      try { for (const o of others) await api(`/api/crm/customers/${into}/merge`, { method: 'POST', body: { from_id: o.id } }); toast('Cadastros unidos'); duplicados(m); } catch (err) { alert(err.message); duplicados(m); }
+      if (!(await dsConfirm({ titulo: 'Relacionamento', texto: `Unir ${others.length} cadastro(s) ao #${into}? Não tem como desfazer automaticamente (a cópia fica no histórico).` }))) return;
+      try { for (const o of others) await api(`/api/crm/customers/${into}/merge`, { method: 'POST', body: { from_id: o.id } }); toast('Cadastros unidos'); duplicados(m); } catch (err) { dsToast(err.message, 'danger'); duplicados(m); }
     });
   }
 
@@ -182,12 +182,12 @@
       const b = { base: f.base.value, janela_meses: f.janela_meses.value, limite_bonus: f.limite_bonus.value, pontos: {}, faixas: [] };
       for (const k of Object.keys(m.criteria)) b.pontos[k] = f[`p_${k}`].value;
       for (let i = 0; i < 6; i++) if (f[`f_min_${i}`].value !== '') b.faixas.push({ min: f[`f_min_${i}`].value, code: f[`f_code_${i}`].value, label: f[`f_label_${i}`].value });
-      try { await api('/api/crm/relacionamento/classificacao', { method: 'PUT', body: b }); toast('Classificação salva'); st.meta = null; config(await getMeta(true)); } catch (err) { alert(err.message); }
+      try { await api('/api/crm/relacionamento/classificacao', { method: 'PUT', body: b }); toast('Classificação salva'); st.meta = null; config(await getMeta(true)); } catch (err) { dsToast(err.message, 'danger'); }
     };
     $('#relLoyF').onsubmit = async (e) => {
       e.preventDefault(); const f = e.target.elements;
       const levels = lv.map((_, i) => ({ name: f[`l_name_${i}`].value, min_rentals: f[`l_min_${i}`].value, benefit: f[`l_ben_${i}`].value })).filter((x) => x.name.trim() || x.min_rentals);
-      try { await api('/api/crm/relacionamento/fidelidade', { method: 'PUT', body: { enabled: f.enabled.checked, levels } }); toast('Fidelidade salva'); config(await getMeta(true)); } catch (err) { alert(err.message); }
+      try { await api('/api/crm/relacionamento/fidelidade', { method: 'PUT', body: { enabled: f.enabled.checked, levels } }); toast('Fidelidade salva'); config(await getMeta(true)); } catch (err) { dsToast(err.message, 'danger'); }
     };
   }
 })();

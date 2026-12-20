@@ -10,7 +10,7 @@
   const AD_TYPES_FALLBACK = { troca_veiculo: 'Troca de veículo', inclusao_condutor: 'Inclusão de condutor', exclusao_condutor: 'Exclusão de condutor', alteracao_valor: 'Alteração de valor', alteracao_prazo: 'Alteração de prazo', outro: 'Outro assunto' };
   let adTypes = null;
   const ctx = { dias: 15 };
-  const fail = (err) => alert(err.message);
+  const fail = (err) => dsToast(err.message, 'danger');
   const todayIso = () => new Date(Date.now() - 4 * 3600000).toISOString().slice(0, 10); // Cuiabá
   const parseMoney = (v) => {
     const s = String(v ?? '').replace(/[R$\s]/g, '');
@@ -56,7 +56,7 @@
         if (!b) return;
         const x = r.list.find((y) => y.id === Number(b.dataset.ctxRenew));
         const dur = x.end_at - x.start_at;
-        if (!confirm(`Preparar a renovação do contrato ${x.number}?\n\nSerá criado um pedido de reserva novo para ${x.customer_name || 'o cliente'}:\nretirada ${fmtDay(x.end_at)} → devolução ${fmtDay(x.end_at + dur)}\n(mesmo veículo, km, proteção e adicionais; preço pela tabela atual).\n\nVocê pode alterar a proposta antes de aprovar.`)) return;
+        if (!(await dsConfirm({ titulo: 'Contratos', texto: `Preparar a renovação do contrato ${x.number}?\n\nSerá criado um pedido de reserva novo para ${x.customer_name || 'o cliente'}:\nretirada ${fmtDay(x.end_at)} → devolução ${fmtDay(x.end_at + dur)}\n(mesmo veículo, km, proteção e adicionais; preço pela tabela atual).\n\nVocê pode alterar a proposta antes de aprovar.` }))) return;
         b.disabled = true;
         try {
           const novo = await api(`/api/contracts/${x.id}/renovar`, { method: 'POST', body: {} });
@@ -64,7 +64,7 @@
           openComDetail(novo.id);
         } catch (err) {
           b.disabled = false;
-          if (err.data?.code === 'RENOVACAO_EXISTE' && err.data?.reservation_id) { if (confirm(`${err.message}\n\nAbrir o pedido?`)) openComDetail(err.data.reservation_id); } else fail(err);
+          if (err.data?.code === 'RENOVACAO_EXISTE' && err.data?.reservation_id) { if ((await dsConfirm({ titulo: 'Contratos', texto: `${err.message}\n\nAbrir o pedido?` }))) openComDetail(err.data.reservation_id); } else fail(err);
         }
       };
     };
@@ -120,8 +120,8 @@
         e.preventDefault();
         const f = e.target.elements;
         const delta = parseMoney(f.value_delta.value);
-        if (Number.isNaN(delta)) return alert('Diferença de valor inválida');
-        if (!confirm(`Emitir o aditivo ao contrato ${k.number}?\nO texto fica congelado depois de emitido.`)) return;
+        if (Number.isNaN(delta)) return dsToast('Diferença de valor inválida', 'warn');
+        if (!(await dsConfirm({ titulo: 'Contratos', texto: `Emitir o aditivo ao contrato ${k.number}?\nO texto fica congelado depois de emitido.` }))) return;
         try {
           const a = await api(`/api/contracts/${k.id}/aditivos`, { method: 'POST', body: { type: f.type.value, effective_date: f.effective_date.value, description: f.description.value, value_delta_cents: delta } });
           toast(`${a.number} emitido`); reload();
@@ -130,26 +130,26 @@
     }
     el.querySelectorAll('[data-ad-open]').forEach((b) => b.onclick = () => window.open(`/api/contracts/${k.id}/aditivos/${b.dataset.adOpen}/print`, '_blank', 'noopener'));
     el.querySelectorAll('[data-ad-send]').forEach((b) => b.onclick = async () => {
-      if (!confirm('Enviar o link do aditivo para o cliente pelo WhatsApp? Um link enviado antes deixa de valer.')) return;
+      if (!(await dsConfirm({ titulo: 'Contratos', texto: 'Enviar o link do aditivo para o cliente pelo WhatsApp? Um link enviado antes deixa de valer.' }))) return;
       try { await api(`/api/contracts/${k.id}/aditivos/${b.dataset.adSend}/send`, { method: 'POST' }); toast('Link do aditivo enviado'); reload(); } catch (err) { fail(err); }
     });
     el.querySelectorAll('[data-ad-link]').forEach((b) => b.onclick = async () => {
-      if (!confirm('Gerar um link de aceite novo? Um link enviado antes deixa de valer.')) return;
+      if (!(await dsConfirm({ titulo: 'Contratos', texto: 'Gerar um link de aceite novo? Um link enviado antes deixa de valer.' }))) return;
       try {
         const { url } = await api(`/api/contracts/${k.id}/aditivos/${b.dataset.adLink}/link`, { method: 'POST' });
-        try { await navigator.clipboard.writeText(url); toast('Link copiado'); } catch { prompt('Copie o link:', url); }
+        try { await navigator.clipboard.writeText(url); toast('Link copiado'); } catch { (await cxPrompt({ titulo: 'Contratos', rotulo: 'Copie o link:', valor: url })); }
         reload();
       } catch (err) { fail(err); }
     });
     el.querySelectorAll('[data-ad-signed]').forEach((inp) => inp.onchange = async () => {
       const file = inp.files[0]; if (!file) return;
-      if (!confirm(`Registrar "${file.name}" como o aditivo assinado em papel?`)) { inp.value = ''; return; }
+      if (!(await dsConfirm({ titulo: 'Contratos', texto: `Registrar "${file.name}" como o aditivo assinado em papel?` }))) { inp.value = ''; return; }
       const fd = new FormData(); fd.append('file', file);
       try { await api(`/api/contracts/${k.id}/aditivos/${inp.dataset.adSigned}/signed`, { method: 'POST', body: fd }); toast('Aditivo assinado registrado'); reload(); }
       catch (err) { fail(err); inp.value = ''; }
     });
     el.querySelectorAll('[data-ad-cancel]').forEach((b) => b.onclick = async () => {
-      const reason = prompt('Motivo do cancelamento do aditivo (obrigatório). O registro fica guardado:'); if (!reason) return;
+      const reason = (await cxPrompt({ titulo: 'Contratos', rotulo: 'Motivo do cancelamento do aditivo (obrigatório). O registro fica guardado:' })); if (!reason) return;
       try { await api(`/api/contracts/${k.id}/aditivos/${b.dataset.adCancel}/cancel`, { method: 'POST', body: { reason } }); toast('Aditivo cancelado'); reload(); } catch (err) { fail(err); }
     });
   }
@@ -162,14 +162,15 @@
     try { r = await api('/api/contracts/emissores'); } catch (err) { fail(err); return false; }
     const outras = r.list.filter((e) => !e.same_as_ajustes);
     if (!outras.length) return null; // só existe a empresa de Ajustes do contrato: nada a escolher
-    const pick = prompt(`Qual empresa do grupo (CNPJ) emite este contrato?\n\n0 — ${r.ajustes.razao || 'Dados de Ajustes do contrato'}${r.ajustes.cnpj ? ` (CNPJ ${fmtCnpj(r.ajustes.cnpj)})` : ''} — padrão\n`
-      + `${outras.map((e, i) => `${i + 1} — ${e.razao} (CNPJ ${fmtCnpj(e.cnpj)})${e.complete ? '' : ` ⚠️ sem ${e.missing.join(', ')}`}`).join('\n')}\n\nA numeração do contrato é a mesma para todas. Digite o número da opção:`, '0');
+    const pick = await cxEscolher({ titulo: 'Empresa emissora do contrato', texto: 'A numeração do contrato é a mesma para todas as empresas do grupo.', rotulo: 'Qual empresa do grupo (CNPJ) emite este contrato?',
+      opcoes: [{ value: '0', label: `${r.ajustes.razao || 'Dados de Ajustes do contrato'}${r.ajustes.cnpj ? ` (CNPJ ${fmtCnpj(r.ajustes.cnpj)})` : ''} — padrão` },
+        ...outras.map((e, i) => ({ value: String(i + 1), label: `${e.razao} (CNPJ ${fmtCnpj(e.cnpj)})${e.complete ? '' : ` ⚠️ sem ${e.missing.join(', ')}`}` }))], valor: '0' });
     if (pick === null) return false;
     const i = Number(pick);
-    if (!Number.isInteger(i) || i < 0 || i > outras.length) { alert('Opção inválida'); return false; }
+    if (!Number.isInteger(i) || i < 0 || i > outras.length) { dsToast('Opção inválida', 'warn'); return false; }
     if (i === 0) return null;
     const e = outras[i - 1];
-    if (!e.complete && !confirm(`${e.razao} está sem ${e.missing.join(', ')} em Ajustes › Empresas e unidades.\nO contrato vai sair com os dados de Ajustes do contrato. Continuar?`)) return false;
+    if (!e.complete && !(await dsConfirm({ titulo: 'Contratos', texto: `${e.razao} está sem ${e.missing.join(', ')} em Ajustes › Empresas e unidades.\nO contrato vai sair com os dados de Ajustes do contrato. Continuar?` }))) return false;
     return e.id;
   }
 
@@ -288,25 +289,25 @@
       return run(() => api(`/api/frota/caucao/saida/${use.id}/manual`, { method: 'POST', body: { ...body, forma: fd.forma.value, observacao: fd.observacao.value } }), 'Caução registrada');
     });
     slot.querySelectorAll('[data-cau-copy]').forEach((b) => b.onclick = async () => {
-      try { await navigator.clipboard.writeText(b.dataset.cauCopy); toast('Link copiado: envie ao cliente pelo WhatsApp'); } catch { prompt('Copie o link e envie ao cliente:', b.dataset.cauCopy); }
+      try { await navigator.clipboard.writeText(b.dataset.cauCopy); toast('Link copiado: envie ao cliente pelo WhatsApp'); } catch { (await cxPrompt({ titulo: 'Contratos', rotulo: 'Copie o link e envie ao cliente:', valor: b.dataset.cauCopy })); }
     });
     slot.querySelectorAll('[data-cau-upd]').forEach((b) => b.onclick = () => run(async () => { const r = await api(`/api/frota/caucao/${b.dataset.cauUpd}/atualizar`, { method: 'POST' }); toast(`Asaas: ${r.consulta.status_asaas || '—'}`); }));
-    slot.querySelectorAll('[data-cau-cap]').forEach((b) => b.onclick = () => {
+    slot.querySelectorAll('[data-cau-cap]').forEach((b) => b.onclick = async () => {
       const d = x.list.find((y) => y.id === Number(b.dataset.cauCap));
-      const valor = prompt(`Quanto ${d.method === 'cartao' ? 'capturar' : 'reter'}? (até ${money(d.amount_cents)}; vazio = total)`, '');
+      const valor = (await cxPrompt({ titulo: 'Contratos', texto: `Quanto ${d.method === 'cartao' ? 'capturar' : 'reter'}? (até ${money(d.amount_cents)}; vazio = total)`, rotulo: 'Resposta', valor: '' }));
       if (valor === null) return;
       const tipos = Object.entries(cfg.motivos);
-      const pick = prompt(`Motivo:\n${tipos.map(([, l], i) => `${i + 1} — ${l}`).join('\n')}\n\nDigite o número:`, '1');
+      const pick = await cxEscolher({ titulo: 'Contratos', rotulo: 'Motivo', opcoes: tipos.map(([, l], i) => ({ value: String(i + 1), label: l })), valor: '1' });
       if (pick === null) return;
       const t = tipos[Number(pick) - 1];
-      if (!t) { alert('Opção inválida'); return; }
-      const motivo = prompt('Descreva o motivo (ex.: risco na porta, orçamento nº 123):', '');
+      if (!t) { dsToast('Opção inválida', 'warn'); return; }
+      const motivo = (await cxPrompt({ titulo: 'Contratos', rotulo: 'Descreva o motivo (ex.: risco na porta, orçamento nº 123):', valor: '' }));
       if (motivo === null) return;
-      if (!confirm(`Confirmar ${d.method === 'cartao' ? 'captura no cartão' : 'retenção'} de ${valor ? `R$ ${valor}` : money(d.amount_cents)} (${t[1]})?`)) return;
+      if (!(await dsConfirm({ titulo: 'Contratos', texto: `Confirmar ${d.method === 'cartao' ? 'captura no cartão' : 'retenção'} de ${valor ? `R$ ${valor}` : money(d.amount_cents)} (${t[1]})?` }))) return;
       run(() => api(`/api/frota/caucao/${d.id}/capturar`, { method: 'POST', body: { valor, motivo_tipo: t[0], motivo } }), 'Caução capturada');
     });
-    slot.querySelectorAll('[data-cau-lib]').forEach((b) => b.onclick = () => {
-      const motivo = prompt('Observação da liberação (opcional):', 'Devolvido sem pendências');
+    slot.querySelectorAll('[data-cau-lib]').forEach((b) => b.onclick = async () => {
+      const motivo = (await cxPrompt({ titulo: 'Contratos', rotulo: 'Observação da liberação (opcional):', valor: 'Devolvido sem pendências' }));
       if (motivo === null) return;
       run(() => api(`/api/frota/caucao/${b.dataset.cauLib}/liberar`, { method: 'POST', body: { motivo } }), 'Caução liberada');
     });
