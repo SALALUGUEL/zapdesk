@@ -132,6 +132,23 @@
 #comList .cx-kpis .ds-kpi:nth-child(3) { border-top-color: var(--ok); }
 #comList .cx-kpis .ds-kpi:nth-child(4) { border-top-color: var(--info); }
 
+/* ---------- 143: funil com arrastar e soltar; indicadores de Clientes e Licitações; órgão ligado ao CRM ---------- */
+#crmDlg .crm-card[draggable="true"] { cursor: grab; }
+#crmDlg .crm-card[draggable="true"]:focus-visible { outline: 2px solid var(--focus, var(--cx-red)); outline-offset: 2px; }
+#crmDlg .crm-card.cx-arrastando { opacity: .5; cursor: grabbing; }
+#crmDlg .crm-col.cx-drop-alvo { background: color-mix(in srgb, var(--cx-stage, var(--info)) 14%, transparent); outline: 2px dashed var(--cx-stage, var(--info)); outline-offset: -2px; }
+#crmDlg .cx-funil-mover { display: none; width: 100%; }
+:is(#crmList, #lcBids) > .cx-kpis { margin: var(--s3, 12px) 0; }
+.cx-kpis-cli .ds-kpi[aria-pressed="true"] { outline: 2px solid var(--cx-red); }
+.cx-orgao { position: relative; display: grid; gap: var(--s2, 8px); }
+.cx-orgao input[type=search] { width: 100%; box-sizing: border-box; }
+.cx-orgao .cx-orgao-lig { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cx-orgao .cx-orgao-lig.hidden { display: none; }
+.cx-orgao .cx-busca-lista { position: absolute; z-index: 5; left: 0; right: 0; top: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r, 10px); box-shadow: var(--shadow-md, 0 8px 24px rgba(0,0,0,.18)); max-height: 260px; overflow: auto; }
+.cx-orgao .cx-busca-lista button { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 10px 12px; font: inherit; color: var(--text); cursor: pointer; min-height: 44px; }
+.cx-orgao .cx-busca-lista button:hover, .cx-orgao .cx-busca-lista button:focus-visible { background: var(--tint); }
+.cx-orgao .cx-busca-lista small { color: var(--muted); }
+
 /* ---------- celular ---------- */
 @media (max-width: 700px) {
   :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg) > nav.tabs { padding: 0 4px; }
@@ -155,8 +172,12 @@
   :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) table.cx-stack :is(td:first-child, td:not([data-label]), td[data-label=""], td[colspan])::before { display: none; }
   :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) table.cx-stack td:empty { display: none; }
   :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) table.cx-stack td .btn { white-space: normal; }
+  :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) table.cx-stack td :is(.bc-st, .ds-badge) { white-space: normal; max-width: 100%; box-sizing: border-box; } /* 143: situação longa não estoura o cartão */
   /* funil: uma coluna por tela, desliza para o lado */
   #crmDlg .crm-kanban { grid-template-columns: repeat(6, 84vw); }
+  /* no celular não há arrastar: o botão "Mover para…" fica no lugar da caixa de etapa */
+  #crmDlg .crm-card .cx-funil-sel { display: none; }
+  #crmDlg .cx-funil-mover { display: inline-flex; justify-content: center; min-height: 44px; }
   #crmDetail .cx-ficha-head { padding: var(--s3, 12px); }
   #crmDetail .cx-ficha-actions .btn { flex: 1 1 auto; }
   #crmDetail .cx-dados dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }

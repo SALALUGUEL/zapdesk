@@ -3125,12 +3125,12 @@ $('#bcList').addEventListener('click', async (e) => {
     if (act === 'edit') return bcEdit(b);
     if (act === 'dup') return bcEdit({ ...b, id: null, name: `${b.name} (cópia)`, send_at: null, started_at: null });
     if (act === 'detail') { bc.detail = id; bc.recStatus = ''; $$('#bcRecTabs button').forEach((x) => x.classList.toggle('active', x.dataset.rst === '')); bcView('#bcDetailView'); $('#bcTitle').textContent = `📋 ${b.name}`; return renderBcDetail(); }
-    if (act === 'cancel' && !confirm(`Cancelar o disparo "${b.name}"? As mensagens que faltam não serão enviadas.`)) return;
-    if (act === 'del') { if (!confirm(`Apagar o disparo "${b.name}" e o histórico dele?`)) return; await api(`/api/broadcasts/${id}`, { method: 'DELETE' }); return bcRefresh(); }
+    if (act === 'cancel' && !(await dsConfirm({ titulo: 'Cancelar disparo', texto: `Cancelar o disparo "${b.name}"? As mensagens que faltam não serão enviadas.`, confirmar: 'Cancelar disparo', cancelar: 'Voltar', perigo: true }))) return;
+    if (act === 'del') { if (!(await dsConfirm({ titulo: 'Apagar disparo', texto: `Apagar o disparo "${b.name}" e o histórico dele?`, confirmar: 'Apagar', perigo: true }))) return; await api(`/api/broadcasts/${id}`, { method: 'DELETE' }); return bcRefresh(); }
     const r = await api(`/api/broadcasts/${id}/${act}`, { method: 'POST' });
     if (act === 'retry') toast(`${r.n} mensagens voltaram para a fila`);
     bcRefresh();
-  } catch (err) { alert(err.message); }
+  } catch (err) { dsToast(err.message, 'danger'); }
 });
 async function renderBcDetail() {
   const rows = await api(`/api/broadcasts/${bc.detail}/recipients?status=${bc.recStatus}`);
@@ -3151,8 +3151,8 @@ $('#bcOptouts').onclick = async () => {
 };
 $('#bcRecTable').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-unopt]'); if (!b) return;
-  if (!confirm('Este cliente pediu para não receber. Só volte a mandar se ele pedir. Continuar?')) return;
-  await api(`/api/broadcasts/optouts/${encodeURIComponent(b.dataset.unopt)}`, { method: 'DELETE' });
+  if (!(await dsConfirm({ titulo: 'Voltar a receber', texto: 'Este cliente pediu para não receber. Só volte a mandar se ele pedir. Continuar?', confirmar: 'Voltar a receber' }))) return;
+  try { await api(`/api/broadcasts/optouts/${encodeURIComponent(b.dataset.unopt)}`, { method: 'DELETE' }); } catch (err) { return dsToast(err.message, 'danger'); }
   $('#bcOptouts').click();
 });
 $('#bcDlg').addEventListener('close', () => { bc.detail = null; $('#bcRecTabs').classList.remove('hidden'); });
@@ -3277,13 +3277,13 @@ $('#bcPickFile').onclick = () => $('#bcFile').click();
 $('#bcClearFile').onclick = () => { bc.media = null; bcMediaUi(); bcUpdate(); };
 $('#bcFile').onchange = async () => {
   const file = $('#bcFile').files[0]; if (!file) return;
-  if (file.size > 16 * 1024 * 1024) { $('#bcFile').value = ''; return alert('Arquivo grande demais para disparo (máximo 16 MB).'); }
+  if (file.size > 16 * 1024 * 1024) { $('#bcFile').value = ''; return dsToast('Arquivo grande demais para disparo (máximo 16 MB).', 'warn'); }
   const fd = new FormData(); fd.append('file', file);
   $('#bcFileName').textContent = 'Enviando…';
   try {
     const r = await api('/api/broadcasts/media', { method: 'POST', body: fd });
     bc.media = { ...r, preview: file.type.startsWith('image/') ? URL.createObjectURL(file) : null };
-  } catch (err) { alert(err.message); }
+  } catch (err) { dsToast(err.message, 'danger'); }
   $('#bcFile').value = ''; bcMediaUi(); bcUpdate();
 };
 $('#bcTestBtn').onclick = async () => {
@@ -3295,7 +3295,7 @@ $('#bcTestBtn').onclick = async () => {
     await api('/api/broadcasts/test', { method: 'POST', body: { ...d, phone } });
     toast('Teste enviado! Confira no WhatsApp desse número.');
     try { localStorage.setItem('zapdesk_bc_test', phone); } catch {}
-  } catch (err) { alert(err.message); }
+  } catch (err) { dsToast(err.message, 'danger'); }
   btn.disabled = false; btn.textContent = '📲 Enviar teste para este número';
 };
 try { $('#bcTestPhone').value = localStorage.getItem('zapdesk_bc_test') || ''; } catch {}
@@ -3303,11 +3303,11 @@ $('#bcForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const d = bcData();
   $('#bcMsg').textContent = '';
-  if (!bcCountN && !confirm('Nenhum cliente com esse filtro agora. Agendar mesmo assim?')) return;
+  if (!bcCountN && !(await dsConfirm({ titulo: 'Disparo sem clientes', texto: 'Nenhum cliente com esse filtro agora. Agendar mesmo assim?', confirmar: 'Agendar mesmo assim' }))) return;
   const when = new Date(`${d.send_at}:00-04:00`);
   const msg = `Confirmar o disparo "${d.name}" para ${bcCountN.toLocaleString('pt-BR')} clientes, começando em ${when.toLocaleString('pt-BR', { timeZone: 'America/Cuiaba', dateStyle: 'short', timeStyle: 'short' })}?`
     + (when < new Date() ? '\n\nA data já passou: o envio começa AGORA.' : '');
-  if (!bc.editing && !confirm(msg)) return;
+  if (!bc.editing && !(await dsConfirm({ titulo: 'Confirmar disparo', texto: msg, confirmar: 'Agendar disparo' }))) return;
   try {
     await api(bc.editing ? `/api/broadcasts/${bc.editing}` : '/api/broadcasts', { method: bc.editing ? 'PUT' : 'POST', body: d });
     toast(bc.editing ? 'Disparo atualizado' : 'Disparo agendado! 📣');
@@ -3342,7 +3342,7 @@ function comPane(id) {
   $('#comDlg').scrollTop = 0;
 }
 async function openCom(opts = {}) {
-  try { await loadCom(); } catch (err) { return alert(err.message); }
+  try { await loadCom(); } catch (err) { return dsToast(err.message, 'danger'); }
   $('#comDlg').showModal();
   if (opts.pane === 'auto') opts.pane = com.perms.has('reservas.aprovar') ? 'comList' : null;
   if (opts.chat) { cqReset(); cqFillChat(opts.chat); comPane('comQuote'); }
@@ -3685,10 +3685,10 @@ async function openComDetail(id) {
   $('#cdOpenChat')?.addEventListener('click', () => { $('#comDlg').close(); openChat(d.chat_id); });
   $$('#comDetail [data-dec]').forEach((b) => b.onclick = async () => {
     const just = $('#cdJust').value.trim();
-    if (just.length < 3) { $('#cdJust').focus(); return alert('Escreva a justificativa da decisão.'); }
-    if (b.dataset.dec === 'aprovar' && !confirm(`Aprovar o pedido ${d.code} no valor de ${money(d.total_cents)}?\nAs condições ficam congeladas.${(d.avisos_cliente || []).length ? `\n\n⚠️ ${d.avisos_cliente.map((a) => a.message).join('\n⚠️ ')}\n(só aviso; fica registrado que você aprovou ciente)` : ''}`)) return;
+    if (just.length < 3) { $('#cdJust').focus(); return dsToast('Escreva a justificativa da decisão.', 'warn'); }
+    if (b.dataset.dec === 'aprovar' && !(await dsConfirm({ titulo: `Aprovar o pedido ${d.code}`, texto: `Aprovar o pedido ${d.code} no valor de ${money(d.total_cents)}?\nAs condições ficam congeladas.${(d.avisos_cliente || []).length ? `\n\n⚠️ ${d.avisos_cliente.map((a) => a.message).join('\n⚠️ ')}\n(só aviso; fica registrado que você aprovou ciente)` : ''}`, confirmar: '✅ Aprovar' }))) return;
     try { await api(`/api/lion/reservations/${d.id}/decision`, { method: 'POST', body: { decision: b.dataset.dec, justification: just } }); toast('Decisão registrada'); openComDetail(d.id); refreshComBadge(); }
-    catch (err) { alert(err.message); }
+    catch (err) { dsToast(err.message, 'danger'); }
   });
   $('#cdEdit')?.addEventListener('click', () => {
     const f = $('#comQuote'); f.reset(); cqFillSelects();
@@ -3705,21 +3705,21 @@ async function openComDetail(id) {
     comPane('comQuote'); cqRecalc();
   });
   $('#cdSend')?.addEventListener('click', async () => {
-    if (!confirm('Enviar o resumo desta proposta para o cliente pelo WhatsApp?')) return;
-    try { await api(`/api/lion/reservations/${d.id}/send`, { method: 'POST' }); toast('Proposta enviada ao cliente'); } catch (err) { alert(err.message); }
+    if (!(await dsConfirm({ titulo: 'Enviar proposta', texto: 'Enviar o resumo desta proposta para o cliente pelo WhatsApp?', confirmar: '📲 Enviar' }))) return;
+    try { await api(`/api/lion/reservations/${d.id}/send`, { method: 'POST' }); toast('Proposta enviada ao cliente'); } catch (err) { dsToast(err.message, 'danger'); }
   });
   $$('#comDetail [data-conc]').forEach((b) => b.addEventListener('click', async () => {
     const nota = ($(`#concNota${b.dataset.conc}`)?.value || '').trim();
     try { await api(`/api/lion/payments/${b.dataset.conc}/conciliar`, { method: 'POST', body: { justification: nota } }); toast('Pagamento marcado como conciliado'); openComDetail(d.id); }
-    catch (err) { alert(err.message); }
+    catch (err) { dsToast(err.message, 'danger'); }
   }));
   $('#cdPay')?.addEventListener('click', async () => {
-    if (!confirm(`Liberar o pagamento de ${money(d.approved_total_cents)} para ${d.customer_name}?`)) return;
-    try { await api(`/api/lion/reservations/${d.id}/checkout`, { method: 'POST' }); toast('Pagamento liberado'); openComDetail(d.id); } catch (err) { alert(err.message); }
+    if (!(await dsConfirm({ titulo: 'Liberar pagamento', texto: `Liberar o pagamento de ${money(d.approved_total_cents)} para ${d.customer_name}?`, confirmar: '💳 Liberar pagamento' }))) return;
+    try { await api(`/api/lion/reservations/${d.id}/checkout`, { method: 'POST' }); toast('Pagamento liberado'); openComDetail(d.id); } catch (err) { dsToast(err.message, 'danger'); }
   });
   $('#cdCancel')?.addEventListener('click', async () => {
-    const just = prompt('Motivo do cancelamento (obrigatório):'); if (!just) return;
-    try { await api(`/api/lion/reservations/${d.id}/cancel`, { method: 'POST', body: { justification: just } }); openComDetail(d.id); } catch (err) { alert(err.message); }
+    const just = await dsPrompt({ titulo: `Cancelar o pedido ${d.code}`, rotulo: 'Motivo do cancelamento', dica: 'Obrigatório. Fica no histórico do pedido com o seu nome.', confirmar: 'Cancelar pedido', cancelar: 'Voltar' }); if (!just) return;
+    try { await api(`/api/lion/reservations/${d.id}/cancel`, { method: 'POST', body: { justification: just } }); openComDetail(d.id); } catch (err) { dsToast(err.message, 'danger'); }
   });
 }
 
@@ -3761,60 +3761,60 @@ async function loadResvContract(d) {
     ${!active && okStatus && !can ? '<p class="muted small-note">Peça a um funcionário com permissão para emitir o contrato.</p>' : ''}`;
   $('#ctIssue')?.addEventListener('click', async () => {
     let pre;
-    try { pre = await api(`/api/contracts/precheck/${d.id}`); } catch (err) { return alert(err.message); }
-    if (pre.blockers.length) return alert(`Ainda não dá para emitir:\n\n• ${pre.blockers.join('\n• ')}`);
-    if ((pre.avisos_cliente || []).length && !confirm(`⚠️ ${pre.avisos_cliente.map((a) => a.message).join('\n⚠️ ')}\n\nSó aviso: não impede a emissão (fica registrado que você emitiu ciente). Continuar?`)) return;
+    try { pre = await api(`/api/contracts/precheck/${d.id}`); } catch (err) { return dsToast(err.message, 'danger'); }
+    if (pre.blockers.length) return dsAlert({ titulo: 'Ainda não dá para emitir', texto: `• ${pre.blockers.join('\n• ')}`, tipo: 'warn' });
+    if ((pre.avisos_cliente || []).length && !(await dsConfirm({ titulo: 'Cliente com aviso interno', texto: `⚠️ ${pre.avisos_cliente.map((a) => a.message).join('\n⚠️ ')}\n\nSó aviso: não impede a emissão (fica registrado que você emitiu ciente). Continuar?`, confirmar: 'Continuar' }))) return;
     let override_reason = '';
     if (pre.pending.length) {
-      override_reason = prompt(`Pendências:\n\n• ${pre.pending.join('\n• ')}\n\nPara emitir mesmo assim, escreva a justificativa (fica registrada com seu nome):`);
+      override_reason = await dsPrompt({ titulo: 'Emitir com pendências', texto: `Pendências:\n• ${pre.pending.join('\n• ')}`, rotulo: 'Justificativa para emitir mesmo assim', dica: 'Fica registrada com o seu nome.', confirmar: 'Emitir mesmo assim' });
       if (!override_reason) return;
-    } else if (!confirm(`Emitir o contrato da reserva ${d.code}?\nO texto fica congelado depois de emitido.`)) return;
+    } else if (!(await dsConfirm({ titulo: 'Emitir contrato', texto: `Emitir o contrato da reserva ${d.code}?\nO texto fica congelado depois de emitido.`, confirmar: '📄 Emitir' }))) return;
     // Renovação (não é aditivo): novo contrato com o mesmo número-base e o próximo sufixo (3218/1 → 3218/2)
     let renews_contract_id = null;
     try {
       const { list: ren } = await api(`/api/contracts/renewals/${d.id}`);
       if (ren.length) {
-        const pick = prompt(`Este contrato é RENOVAÇÃO de um contrato anterior do cliente?\n\n0 — Não, é um contrato novo\n${ren.map((x, i) => `${i + 1} — Renovar ${x.number} (reserva ${x.reservation_code}, ${x.status_label.toLowerCase()})`).join('\n')}\n\nDigite o número da opção:`, String(ren.findIndex((x) => x.id === d.renews_contract_id) + 1));
+        const pick = await dsEscolher({ titulo: 'Contrato novo ou renovação?', texto: 'Este contrato é RENOVAÇÃO de um contrato anterior do cliente?', confirmar: 'Continuar',
+          opcoes: [{ valor: 0, rotulo: 'Não, é um contrato novo' }, ...ren.map((x) => ({ valor: x.id, rotulo: `Renovar ${x.number}`, dica: `reserva ${x.reservation_code}, ${x.status_label.toLowerCase()}` }))],
+          valor: ren.some((x) => x.id === d.renews_contract_id) ? d.renews_contract_id : 0 });
         if (pick === null) return;
-        const i = Number(pick);
-        if (!Number.isInteger(i) || i < 0 || i > ren.length) return alert('Opção inválida');
-        if (i > 0) renews_contract_id = ren[i - 1].id;
+        if (pick) renews_contract_id = pick;
       }
-    } catch (err) { return alert(err.message); }
+    } catch (err) { return dsToast(err.message, 'danger'); }
     // CNPJ emissor (contratos-extra.js): renovação herda o do contrato renovado; sem escolha = Ajustes do contrato
     let entity_id = null;
     if (!renews_contract_id) { entity_id = await window.ctxEscolherEmissor?.() ?? null; if (entity_id === false) return; }
-    try { const k = await api('/api/contracts', { method: 'POST', body: { reservation_id: d.id, override_reason, renews_contract_id, entity_id } }); toast(`Contrato ${k.number} emitido`); if (k.issuer_warning) alert(k.issuer_warning); loadResvContract(d); }
-    catch (err) { alert(err.message); }
+    try { const k = await api('/api/contracts', { method: 'POST', body: { reservation_id: d.id, override_reason, renews_contract_id, entity_id } }); toast(`Contrato ${k.number} emitido`); if (k.issuer_warning) dsAlert({ titulo: 'Empresa emissora', texto: k.issuer_warning, tipo: 'warn' }); loadResvContract(d); }
+    catch (err) { dsToast(err.message, 'danger'); }
   });
   box.querySelectorAll('[data-ctx-adit]').forEach((el) => window.ctxAditivos?.(el, list.find((k) => k.id === Number(el.dataset.ctxAdit)), d)); // aditivos (contratos-extra.js)
   window.ctxCheckout?.(box, d); // retirada e devolução ligadas ao pedido (contratos-extra.js)
   box.querySelectorAll('[data-ct-open]').forEach((b) => b.onclick = () => ctOpen(b.dataset.ctOpen));
   box.querySelectorAll('[data-ct-send]').forEach((b) => b.onclick = async () => {
-    if (!confirm('Enviar o link do contrato para o cliente pelo WhatsApp? Um link enviado antes deixa de valer.')) return;
-    try { await api(`/api/contracts/${b.dataset.ctSend}/send`, { method: 'POST' }); toast('Link do contrato enviado'); loadResvContract(d); } catch (err) { alert(err.message); }
+    if (!(await dsConfirm({ titulo: 'Enviar para aceite', texto: 'Enviar o link do contrato para o cliente pelo WhatsApp? Um link enviado antes deixa de valer.', confirmar: '📲 Enviar' }))) return;
+    try { await api(`/api/contracts/${b.dataset.ctSend}/send`, { method: 'POST' }); toast('Link do contrato enviado'); loadResvContract(d); } catch (err) { dsToast(err.message, 'danger'); }
   });
   box.querySelectorAll('[data-ct-link]').forEach((b) => b.onclick = async () => {
-    if (!confirm('Gerar um link de aceite novo? Um link enviado antes deixa de valer.')) return;
+    if (!(await dsConfirm({ titulo: 'Link de aceite', texto: 'Gerar um link de aceite novo? Um link enviado antes deixa de valer.', confirmar: '🔗 Gerar link' }))) return;
     try {
       const { url } = await api(`/api/contracts/${b.dataset.ctLink}/link`, { method: 'POST' });
-      try { await navigator.clipboard.writeText(url); toast('Link copiado'); } catch { prompt('Copie o link:', url); }
+      try { await navigator.clipboard.writeText(url); toast('Link copiado'); } catch { await dsPrompt({ titulo: 'Link de aceite', rotulo: 'Copie o link', valor: url, tipo: 'text', obrigatorio: false, confirmar: 'Fechar' }); }
       loadResvContract(d);
-    } catch (err) { alert(err.message); }
+    } catch (err) { dsToast(err.message, 'danger'); }
   });
   box.querySelectorAll('[data-ct-signed]').forEach((inp) => inp.onchange = async () => {
     const f = inp.files[0]; if (!f) return;
-    if (!confirm(`Registrar "${f.name}" como o contrato assinado em papel?`)) { inp.value = ''; return; }
+    if (!(await dsConfirm({ titulo: 'Contrato assinado em papel', texto: `Registrar "${f.name}" como o contrato assinado em papel?`, confirmar: 'Registrar' }))) { inp.value = ''; return; }
     const fd = new FormData(); fd.append('file', f);
     try {
       const r = await fetch(`/api/contracts/${inp.dataset.ctSigned}/signed`, { method: 'POST', body: fd });
       const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Erro');
       toast('Contrato assinado registrado'); loadResvContract(d);
-    } catch (err) { alert(err.message); inp.value = ''; }
+    } catch (err) { dsToast(err.message, 'danger'); inp.value = ''; }
   });
   box.querySelectorAll('[data-ct-cancel]').forEach((b) => b.onclick = async () => {
-    const reason = prompt('Motivo do cancelamento do contrato (obrigatório):'); if (!reason) return;
-    try { await api(`/api/contracts/${b.dataset.ctCancel}/cancel`, { method: 'POST', body: { reason } }); toast('Contrato cancelado'); loadResvContract(d); } catch (err) { alert(err.message); }
+    const reason = await dsPrompt({ titulo: 'Cancelar contrato', rotulo: 'Motivo do cancelamento do contrato', dica: 'Obrigatório. O contrato cancelado continua guardado.', confirmar: 'Cancelar contrato', cancelar: 'Voltar' }); if (!reason) return;
+    try { await api(`/api/contracts/${b.dataset.ctCancel}/cancel`, { method: 'POST', body: { reason } }); toast('Contrato cancelado'); loadResvContract(d); } catch (err) { dsToast(err.message, 'danger'); }
   });
 }
 
@@ -3875,19 +3875,19 @@ async function renderContracts() {
       for (const [key, r] of Object.entries(meta.rule_defs)) {
         const v = e.target.elements[key].value.trim();
         body[key] = r.kind === 'money' ? Math.round(Number(v.replace(/\./g, '').replace(',', '.')) * 100) : v;
-        if (r.kind === 'money' && !Number.isFinite(body[key])) return alert(`Valor inválido: ${r.label}`);
+        if (r.kind === 'money' && !Number.isFinite(body[key])) return dsToast(`Valor inválido: ${r.label}`, 'warn');
       }
-      try { await api('/api/contracts/rules', { method: 'PUT', body }); toast('Regras e valores salvos'); } catch (err) { alert(err.message); }
+      try { await api('/api/contracts/rules', { method: 'PUT', body }); toast('Regras e valores salvos'); } catch (err) { dsToast(err.message, 'danger'); }
     };
     $('#ctNumbering').elements.mode.value = meta.numbering.mode;
     $('#ctNumbering').onsubmit = async (e) => {
       e.preventDefault();
-      if (!isAdmin) return alert('Apenas administradores');
-      try { const n = await api('/api/contracts/numbering', { method: 'PUT', body: Object.fromEntries(new FormData(e.target)) }); toast(n.mode === 'base' ? `Próximo contrato: ${n.next_base}/1` : 'Numeração salva'); } catch (err) { alert(err.message); }
+      if (!isAdmin) return dsToast('Apenas administradores', 'warn');
+      try { const n = await api('/api/contracts/numbering', { method: 'PUT', body: Object.fromEntries(new FormData(e.target)) }); toast(n.mode === 'base' ? `Próximo contrato: ${n.next_base}/1` : 'Numeração salva'); } catch (err) { dsToast(err.message, 'danger'); }
     };
     $('#ctCompany').onsubmit = async (e) => {
       e.preventDefault();
-      try { await api('/api/contracts/company', { method: 'PUT', body: Object.fromEntries(new FormData(e.target)) }); toast('Dados da empresa salvos'); } catch (err) { alert(err.message); }
+      try { await api('/api/contracts/company', { method: 'PUT', body: Object.fromEntries(new FormData(e.target)) }); toast('Dados da empresa salvos'); } catch (err) { dsToast(err.message, 'danger'); }
     };
   } else {
     const t = meta.template;
@@ -3921,11 +3921,11 @@ async function renderContracts() {
     };
     $('#ctTplVer').onchange = async (e) => {
       if (e.target.value === '') return;
-      if (!confirm('Carregar esta versão no editor? (só passa a valer se você salvar)')) { e.target.value = ''; return; }
+      if (!(await dsConfirm({ titulo: 'Versão anterior do modelo', texto: 'Carregar esta versão no editor? (só passa a valer se você salvar)', confirmar: 'Carregar' }))) { e.target.value = ''; return; }
       const v = await api(`/api/contracts/template/${e.target.value}`); ta.value = v.body; e.target.value = ''; $('#ctTplPrev').click();
     };
     $('#ctTplSave').onclick = async () => {
-      if (!confirm('Salvar como nova versão do modelo? Os próximos contratos usarão este texto.')) return;
+      if (!(await dsConfirm({ titulo: 'Salvar modelo', texto: 'Salvar como nova versão do modelo? Os próximos contratos usarão este texto.', confirmar: '💾 Salvar nova versão' }))) return;
       try { await api('/api/contracts/template', { method: 'PUT', body: { body: ta.value, note: $('#ctTplNote').value } }); toast('Modelo salvo'); renderContracts(); }
       catch (err) { $('#ctTplMsg').textContent = err.message; }
     };
@@ -4040,7 +4040,7 @@ $('#cpBody').addEventListener('click', async (e) => {
       const v = (f) => toCents(tr.querySelector(`[data-f="${f}"]`).value);
       const body = { daily_cents: v('daily_cents'), extra_km_cents: v('extra_km_cents'), active: tr.querySelector('[data-f="active"]').checked };
       const prices = Object.fromEntries([...tr.querySelectorAll('[data-km]')].map((x) => [x.dataset.km, toCents(x.value)]));
-      if ([...Object.values(body), ...Object.values(prices)].some((x) => Number.isNaN(x))) return alert('Confira os valores (ex.: 150,00).');
+      if ([...Object.values(body), ...Object.values(prices)].some((x) => Number.isNaN(x))) return dsToast('Confira os valores (ex.: 150,00).', 'warn');
       await api(`/api/lion/categories/${id}`, { method: 'PUT', body });
       await api('/api/lion/km-prices', { method: 'PUT', body: { category_id: id, model_id: 0, prices } });
       toast('Categoria salva');
@@ -4054,7 +4054,7 @@ $('#cpBody').addEventListener('click', async (e) => {
     if (t.matches('[data-savefee]')) {
       const tr = t.closest('tr'); const g = (f) => tr.querySelector(`[data-f="${f}"]`);
       const name = g('name').value.trim(); const cents = toCents(g('cents').value) ?? 0;
-      if (Number.isNaN(cents)) return alert('Valor inválido');
+      if (Number.isNaN(cents)) return dsToast('Valor inválido', 'warn');
       const code = tr.dataset.fee || name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 30);
       await api(`/api/lion/fees/${encodeURIComponent(code)}`, { method: 'PUT', body: { name, cents, per_day: g('per_day').checked, active: g('active').checked } });
       toast('Adicional salvo'); if (!tr.dataset.fee) renderPrices();
@@ -4065,7 +4065,7 @@ $('#cpBody').addEventListener('click', async (e) => {
       if ($('#cpLionDept')) Object.assign(body, { lion_department_id: Number($('#cpLionDept').value), lion_default_km: $('#cpLionKm').value, lion_enabled: $('#cpLionOn').checked });
       await api('/api/lion/settings', { method: 'PUT', body }); toast('Configurações salvas'); renderPrices();
     }
-  } catch (err) { alert(err.message); }
+  } catch (err) { dsToast(err.message, 'danger'); }
 });
 
 // ===================== CRM: clientes, funil e lembretes =====================
@@ -4123,6 +4123,7 @@ async function loadCrmList() {
         <td><span class="bc-st ${CRM_ST[c.stage] || ''}">${esc(crm.meta.stages[c.stage] || c.stage)}</span></td>
         <td>${c.open_opps ? `${c.open_opps} aberto(s)` : ''}${c.reservations ? ` · ${c.reservations} reserva(s)` : ''}</td></tr>`).join('')
       || '<tr><td colspan="6" id="crmEmpty"></td></tr>'}</tbody>`;
+    window.cxKpisClientes?.(list, crm.meta.stages); // 143: faixa de indicadores (public/comercial-ux.js)
     if (!list.length) dsEmpty($('#crmEmpty'), { icone: '📇', titulo: 'Nenhum cliente encontrado', texto: 'Mude a busca ou os filtros, use “Novo cliente” ou, na conversa, 🪪 Ficha → “Abrir cadastro no CRM”.', acao: { rotulo: '➕ Novo cliente', onClick: () => crmEdit(null) } });
   } catch (err) { $('#crmTable').innerHTML = '<tbody><tr><td id="crmErr"></td></tr></tbody>'; dsError($('#crmErr'), err, loadCrmList); }
 }
@@ -4167,17 +4168,31 @@ function crmEdit(c) {
           <label>UF <input name="state" maxlength="2" style="text-transform:uppercase" value="${v('state')}"></label></div></fieldset>
         <label class="bc-field">Observações <textarea name="notes" rows="3" maxlength="4000">${v('notes')}</textarea></label>
         <label class="bc-radio"><input type="checkbox" name="consent_marketing" ${c?.consent_marketing ? 'checked' : ''}> Cliente autorizou receber promoções e mensagens de marketing (LGPD)</label>
+        <label class="ds-field hidden" id="crmConsEv"><span data-cons-rot>Como o cliente autorizou?</span>
+          <textarea name="consent_evidence" rows="2" maxlength="500" placeholder="Ex.: pediu pelo WhatsApp em 10/12 para receber promoções"></textarea>
+          <span class="ds-hint" data-cons-dica>Fica no histórico de consentimento (📣 Marketing › Consentimento) com o seu nome e a data.</span></label>
         <p id="crmFormMsg" class="error"></p>
         <div class="bc-actions"><button class="btn primary">💾 Salvar</button></div>
       </div>
     </div>`;
   const syncType = () => { const pj = f.elements.type.value === 'pj'; $$('.pj-only', f).forEach((e) => e.classList.toggle('hidden', !pj)); $$('.pf-only', f).forEach((e) => e.classList.toggle('hidden', pj)); };
   $$('input[name=type]', f).forEach((r) => r.onchange = syncType); syncType();
+  // 143: mudar a autorização de marketing passa pelo histórico de consentimento (com evidência ao conceder)
+  const consAntes = !!c?.consent_marketing;
+  const syncCons = () => {
+    const mudou = f.elements.consent_marketing.checked !== consAntes; const concede = f.elements.consent_marketing.checked;
+    $('#crmConsEv').classList.toggle('hidden', !mudou);
+    $('[data-cons-rot]', f).textContent = concede ? 'Como o cliente autorizou? (obrigatório)' : 'Como o cliente pediu para sair? (opcional)';
+    $('[data-cons-rot]', f).classList.toggle('ds-req', concede);
+  };
+  f.elements.consent_marketing.onchange = syncCons; syncCons();
   $('#crmFormBack').onclick = () => (c ? openCrmDetail(c.id) : crmPane('crmList'));
   f.onsubmit = async (e) => {
     e.preventDefault();
     const body = Object.fromEntries(new FormData(f));
     body.consent_marketing = f.elements.consent_marketing.checked;
+    if (body.consent_marketing === !!c?.consent_marketing) delete body.consent_evidence;
+    else if (body.consent_marketing && String(body.consent_evidence || '').trim().length < 8) { $('#crmFormMsg').textContent = 'Escreva como o cliente autorizou (pelo menos 8 letras): fica como evidência do consentimento.'; f.elements.consent_evidence.focus(); return; }
     const pj = body.type === 'pj';
     for (const k of pj ? ['birth_date', 'cnh_number', 'cnh_category', 'cnh_expires'] : ['trade_name', 'legal_rep_name', 'legal_rep_doc']) delete body[k];
     try {
@@ -4299,12 +4314,13 @@ async function loadCrmFunnel() {
     $('#crmKanban').innerHTML = Object.entries(stages).map(([k, l]) => {
       const items = list.filter((o) => o.stage === k);
       const sum = items.reduce((a, o) => a + (o.value_cents || 0), 0);
-      return `<div class="crm-col"><div class="crm-col-h"><b>${esc(l)}</b> <span class="muted">${items.length}${sum ? ` · ${money(sum)}` : ''}</span></div>
-        ${items.map((o) => `<div class="crm-card"><a href="#" data-cust="${o.customer_id}"><b>${esc(o.customer_name)}</b></a><div>${esc(o.title)}</div>
-          <div class="muted small-note"><b class="ds-num">${money(o.value_cents)}</b>${o.owner_name ? ` · ${esc(o.owner_name)}` : ''}</div>${crmOppSelect(o)}</div>`).join('') || '<p class="muted small-note" style="text-align:center;margin:12px 0">Nenhuma oportunidade nesta etapa</p>'}</div>`;
+      return `<div class="crm-col" data-stage="${k}" aria-label="${esc(l)}"><div class="crm-col-h"><b>${esc(l)}</b> <span class="muted">${items.length}${sum ? ` · ${money(sum)}` : ''}</span></div>
+        ${items.map((o) => `<div class="crm-card" draggable="true" tabindex="0" data-opp-card="${o.id}" aria-describedby="cxFunilAjuda"><a href="#" data-cust="${o.customer_id}"><b>${esc(o.customer_name)}</b></a><div>${esc(o.title)}</div>
+          <div class="muted small-note"><b class="ds-num">${money(o.value_cents)}</b>${o.owner_name ? ` · ${esc(o.owner_name)}` : ''}</div>${crmOppSelect(o)}</div>`).join('') || '<p class="muted small-note crm-col-vazia" style="text-align:center;margin:12px 0">Nenhuma oportunidade nesta etapa</p>'}</div>`;
     }).join('');
     $$('#crmKanban [data-cust]').forEach((a) => a.onclick = (e) => { e.preventDefault(); openCrmDetail(a.dataset.cust); });
     bindOppSelects($('#crmKanban'), loadCrmFunnel);
+    window.cxFunil?.($('#crmKanban'), stages); // 143: arrastar e soltar, "Mover para…" e atalho de teclado (public/comercial-ux.js)
   } catch (err) { dsError($('#crmKanban'), err, loadCrmFunnel); }
 }
 $('#crmMine').onchange = loadCrmFunnel;
@@ -4480,7 +4496,7 @@ async function portalMeta() {
   return m;
 }
 async function openPortal(opts = {}) {
-  try { await portalMeta(); } catch (err) { return alert(err.message); }
+  try { await portalMeta(); } catch (err) { return dsToast(err.message, 'danger'); }
   $('#ptNewBar').classList.toggle('hidden', !pt.meta.can_attend);
   if (!$('#portalDlg').open) $('#portalDlg').showModal();
   if (opts.id) return openPortalDetail(opts.id);
@@ -4558,13 +4574,13 @@ function ptAccessBox(pa, { supplier = false } = {}) {
 function ptAccessWire(box, reload, folderUrl) {
   box.querySelectorAll('[data-acc]').forEach((b) => b.onclick = async () => {
     const active = b.dataset.active === '1';
-    if (!active && !confirm('Bloquear o acesso ao site? A pessoa sai na hora e não consegue entrar de novo até você liberar.')) return;
-    try { await api(`/api/portal/accounts/${b.dataset.acc}`, { method: 'PUT', body: { active } }); toast(active ? 'Acesso liberado' : 'Acesso bloqueado'); reload(); } catch (err) { alert(err.message); }
+    if (!active && !(await dsConfirm({ titulo: 'Bloquear acesso', texto: 'Bloquear o acesso ao site? A pessoa sai na hora e não consegue entrar de novo até você liberar.', confirmar: 'Bloquear', perigo: true }))) return;
+    try { await api(`/api/portal/accounts/${b.dataset.acc}`, { method: 'PUT', body: { active } }); toast(active ? 'Acesso liberado' : 'Acesso bloqueado'); reload(); } catch (err) { dsToast(err.message, 'danger'); }
   });
   box.querySelectorAll('[data-copy]').forEach((b) => b.onclick = () => { navigator.clipboard?.writeText(b.dataset.copy); toast('Caminho copiado'); });
   box.querySelectorAll('[data-folder]').forEach((b) => b.onclick = async () => {
     b.disabled = true;
-    try { await api(folderUrl, { method: 'POST' }); toast('Pasta criada no Dropbox'); reload(); } catch (err) { alert(err.message); b.disabled = false; }
+    try { await api(folderUrl, { method: 'POST' }); toast('Pasta criada no Dropbox'); reload(); } catch (err) { dsToast(err.message, 'danger'); b.disabled = false; }
   });
 }
 
@@ -4620,7 +4636,7 @@ async function pnLookup() {
   } catch (err) { out.textContent = err.message; }
 }
 async function openPortalNew(prefill = {}) {
-  try { await portalMeta(); if (!pn.forms) pn.forms = (await api('/api/portal/forms')).forms; } catch (err) { return alert(err.message); }
+  try { await portalMeta(); if (!pn.forms) pn.forms = (await api('/api/portal/forms')).forms; } catch (err) { return dsToast(err.message, 'danger'); }
   if (!$('#portalDlg').open) $('#portalDlg').showModal();
   const f = $('#portalNew');
   f.reset();
@@ -4657,14 +4673,14 @@ $('#portalNew').addEventListener('submit', async (e) => {
   try {
     const r = await api('/api/portal/requests', { method: 'POST', body: fd });
     toast(`📥 Solicitação ${r.protocol} aberta${r.notified ? ' e enviada no WhatsApp do cliente' : ''}`);
-    if (!r.notified) alert(`Solicitação ${r.protocol} aberta.\n\nChave de acompanhamento: ${r.key}\n\nPasse o protocolo e a chave ao cliente: com eles ele acompanha e responde pelo site. A chave só aparece agora.`);
+    if (!r.notified) await dsAlert({ titulo: `Solicitação ${r.protocol} aberta`, texto: `Chave de acompanhamento: ${r.key}\n\nPasse o protocolo e a chave ao cliente: com eles ele acompanha e responde pelo site. A chave só aparece agora.`, tipo: 'warn', botao: 'Anotei a chave' });
     refreshPortalBadge();
     openPortalDetail(r.id);
   } catch (err) { msg.textContent = err.message; } finally { btn.disabled = false; }
 });
 
 async function openPortalDetail(id) {
-  try { await portalMeta(); } catch (err) { return alert(err.message); }
+  try { await portalMeta(); } catch (err) { return dsToast(err.message, 'danger'); }
   if (!$('#portalDlg').open) $('#portalDlg').showModal();
   portalPane('portalDetail');
   const box = $('#portalDetail');
@@ -4733,31 +4749,31 @@ async function openPortalDetail(id) {
   box.querySelectorAll('[data-sup]').forEach((a) => a.onclick = (e) => { e.preventDefault(); openPortalSup(a.dataset.sup); });
   box.querySelectorAll('[data-wa]').forEach((a) => a.onclick = async (e) => {
     e.preventDefault();
-    try { const c = await api('/api/chats/new', { method: 'POST', body: { phone: a.dataset.wa, name: r.name || '' } }); $('#portalDlg').close(); openChat(c.id); } catch (err) { alert(err.message); }
+    try { const c = await api('/api/chats/new', { method: 'POST', body: { phone: a.dataset.wa, name: r.name || '' } }); $('#portalDlg').close(); openChat(c.id); } catch (err) { dsToast(err.message, 'danger'); }
   });
   if (!can) return;
-  const put = async (body) => { try { await api(`/api/portal/requests/${r.id}`, { method: 'PUT', body }); toast('Salvo'); openPortalDetail(r.id); refreshPortalBadge(); } catch (err) { alert(err.message); } };
+  const put = async (body) => { try { await api(`/api/portal/requests/${r.id}`, { method: 'PUT', body }); toast('Salvo'); openPortalDetail(r.id); refreshPortalBadge(); } catch (err) { dsToast(err.message, 'danger'); } };
   $('#ptSave').onclick = () => {
     const due = $('#ptSetDue').value ? Math.floor(new Date($('#ptSetDue').value).getTime() / 1000) : null;
     put({ status: $('#ptSetStatus').value, priority: $('#ptSetPriority').value, assigned_user_id: $('#ptSetUser').value || null, due_at: due, notify: $('#ptNotify').checked });
   };
   if ($('#ptTake')) $('#ptTake').onclick = () => put({ assigned_user_id: state.me.id, ...(r.status === 'nova' ? { status: 'em_andamento', notify: $('#ptNotify').checked } : {}) });
   $('#ptKey').onclick = async () => {
-    if (!confirm('Gerar uma nova chave de acompanhamento? A chave antiga deixa de funcionar.')) return;
-    try { const k = await api(`/api/portal/requests/${r.id}/new-key`, { method: 'POST' }); alert(`Nova chave: ${k.key}\n${k.sent ? 'Enviada ao cliente por WhatsApp.' : 'Não foi enviada por WhatsApp: passe ao cliente por telefone.'}`); openPortalDetail(r.id); } catch (err) { alert(err.message); }
+    if (!(await dsConfirm({ titulo: 'Nova chave de acompanhamento', texto: 'Gerar uma nova chave de acompanhamento? A chave antiga deixa de funcionar.', confirmar: 'Gerar nova chave' }))) return;
+    try { const k = await api(`/api/portal/requests/${r.id}/new-key`, { method: 'POST' }); await dsAlert({ titulo: 'Nova chave', texto: `Nova chave: ${k.key}\n${k.sent ? 'Enviada ao cliente por WhatsApp.' : 'Não foi enviada por WhatsApp: passe ao cliente por telefone.'}`, tipo: k.sent ? 'ok' : 'warn', botao: 'Anotei a chave' }); openPortalDetail(r.id); } catch (err) { dsToast(err.message, 'danger'); }
   };
-  if ($('#ptLink')) $('#ptLink').onclick = async () => { try { await api(`/api/portal/requests/${r.id}/link-customer`, { method: 'POST' }); toast('Ligado ao CRM'); openPortalDetail(r.id); } catch (err) { alert(err.message); } };
+  if ($('#ptLink')) $('#ptLink').onclick = async () => { try { await api(`/api/portal/requests/${r.id}/link-customer`, { method: 'POST' }); toast('Ligado ao CRM'); openPortalDetail(r.id); } catch (err) { dsToast(err.message, 'danger'); } };
   const f = $('#ptMsgForm');
   const info = () => { $('#ptMsgInfo').textContent = f.elements.internal.value === '1' ? 'Nota interna: o cliente não vê.' : 'O cliente vê no site e recebe por WhatsApp.'; f.classList.toggle('pt-msg-int', f.elements.internal.value === '1'); };
   f.addEventListener('change', info); info();
   f.onsubmit = async (e) => {
     e.preventDefault();
     const fd = new FormData(f);
-    if (!String(fd.get('text') || '').trim() && !f.elements.files.files.length) return alert('Escreva a mensagem ou anexe um arquivo');
+    if (!String(fd.get('text') || '').trim() && !f.elements.files.files.length) return dsToast('Escreva a mensagem ou anexe um arquivo', 'warn');
     if (!fd.get('status')) fd.delete('status');
     const btn = f.querySelector('button'); btn.disabled = true;
     try { await api(`/api/portal/requests/${r.id}/messages`, { method: 'POST', body: fd }); toast(fd.get('internal') === '1' ? 'Nota salva' : 'Resposta enviada'); openPortalDetail(r.id); refreshPortalBadge(); }
-    catch (err) { alert(err.message); btn.disabled = false; }
+    catch (err) { dsToast(err.message, 'danger'); btn.disabled = false; }
   };
 }
 
@@ -4827,14 +4843,14 @@ async function openPortalSup(id) {
     const f = e.target;
     const body = { categories: $$('input[name=cat]:checked', f).map((i) => i.value), cities: f.elements.cities.value, notes: f.elements.notes.value };
     if (m.can_approve) body.status = f.elements.status.value;
-    try { await api(`/api/portal/suppliers/${s.id}`, { method: 'PUT', body }); toast('Fornecedor salvo'); openPortalSup(s.id); refreshPortalBadge(); } catch (err) { alert(err.message); }
+    try { await api(`/api/portal/suppliers/${s.id}`, { method: 'PUT', body }); toast('Fornecedor salvo'); openPortalSup(s.id); refreshPortalBadge(); } catch (err) { dsToast(err.message, 'danger'); }
   };
 }
 
 // ---------- ajustes (administrador)
 async function loadPortalCfg() {
   const f = $('#portalCfg');
-  try { pt.meta = null; await portalMeta(); } catch (err) { return alert(err.message); }
+  try { pt.meta = null; await portalMeta(); } catch (err) { return dsToast(err.message, 'danger'); }
   const s = pt.meta.settings;
   f.elements.enabled.checked = s.enabled; f.elements.notify_whatsapp.checked = s.notify_whatsapp; f.elements.track_url.value = s.track_url || '';
   f.elements.login_enabled.checked = s.login_enabled; f.elements.docs_enabled.checked = s.docs_enabled; f.elements.docs_root.value = s.docs_root || '/Portal SAL';
@@ -4873,14 +4889,14 @@ $('#portalDbxFinish').onclick = async () => {
   } catch (err) { out.textContent = err.message; out.className = 'error'; }
 };
 $('#portalDbxOff').onclick = async () => {
-  if (!confirm('Desconectar o Dropbox da empresa? O portal volta a usar a pasta do Dropbox do backup. Nenhum arquivo é apagado.')) return;
-  try { portalDbxFill(await api('/api/portal/dbx/disconnect', { method: 'POST' })); pt.meta = null; $('#portalDbxMsg').textContent = 'Desconectado.'; } catch (err) { alert(err.message); }
+  if (!(await dsConfirm({ titulo: 'Desconectar o Dropbox', texto: 'Desconectar o Dropbox da empresa? O portal volta a usar a pasta do Dropbox do backup. Nenhum arquivo é apagado.', confirmar: 'Desconectar' }))) return;
+  try { portalDbxFill(await api('/api/portal/dbx/disconnect', { method: 'POST' })); pt.meta = null; $('#portalDbxMsg').textContent = 'Desconectado.'; } catch (err) { dsToast(err.message, 'danger'); }
 };
 $('#portalImpGo').onclick = async () => {
   const out = $('#portalImpMsg'); const file = $('#portalImpFile').files[0];
   if (!file) { out.textContent = 'Escolha a planilha .xlsx.'; out.className = 'error'; return; }
   const kind = $('#portalImpKind').value;
-  if (!confirm(`Importar ${kind} de "${file.name}"? Quem já existe só ganha os dados que faltam.`)) return;
+  if (!(await dsConfirm({ titulo: 'Importar planilha', texto: `Importar ${kind} de "${file.name}"? Quem já existe só ganha os dados que faltam.`, confirmar: 'Importar' }))) return;
   const fd = new FormData(); fd.append('kind', kind); fd.append('file', file);
   out.textContent = 'Importando… (pode levar alguns segundos)'; out.className = 'muted';
   try {
@@ -4968,12 +4984,12 @@ async function loadPortalAcc() {
     </div>`).join('');
   box.querySelectorAll('[data-pa-ok]').forEach((b) => (b.onclick = async () => {
     const card = b.closest('[data-id]');
-    if (!confirm('Liberar o acesso? O WhatsApp/e-mail informado passa a valer no cadastro e a pessoa recebe o aviso.')) return;
+    if (!(await dsConfirm({ titulo: 'Liberar acesso', texto: 'Liberar o acesso? O WhatsApp/e-mail informado passa a valer no cadastro e a pessoa recebe o aviso.', confirmar: '✅ Liberar acesso' }))) return;
     try { const x = await api(`/api/portal/access/${card.dataset.id}/approve`, { method: 'POST' }); toast(x.notified ? '✅ Acesso liberado e pessoa avisada' : '✅ Acesso liberado (não foi possível enviar o aviso; avise a pessoa)'); loadPortalAcc(); refreshPortalBadge(); } catch (err) { $('[data-pa-msg]', card).textContent = err.message; }
   }));
   box.querySelectorAll('[data-pa-no]').forEach((b) => (b.onclick = async () => {
     const card = b.closest('[data-id]');
-    const reason = prompt('Motivo da recusa (vai na mensagem para a pessoa; pode deixar em branco):', '');
+    const reason = await dsPrompt({ titulo: 'Recusar acesso', rotulo: 'Motivo da recusa', dica: 'Vai na mensagem para a pessoa; pode deixar em branco.', obrigatorio: false, confirmar: 'Recusar' });
     if (reason === null) return;
     try { await api(`/api/portal/access/${card.dataset.id}/reject`, { method: 'POST', body: { reason } }); toast('Pedido recusado'); loadPortalAcc(); refreshPortalBadge(); } catch (err) { $('[data-pa-msg]', card).textContent = err.message; }
   }));
@@ -5714,7 +5730,7 @@ async function lcMeta() {
   return lc.meta;
 }
 async function openLicitacoes() {
-  try { await lcMeta(); } catch (err) { return alert(err.message); }
+  try { await lcMeta(); } catch (err) { return dsToast(err.message, 'danger'); }
   if (!$('#lcDlg').open) $('#lcDlg').showModal();
   lcPane('lcPend'); loadLcPend();
 }
@@ -5788,11 +5804,12 @@ async function loadLcBids() {
   try {
     const { list } = await api(`/api/licitacoes/licitacoes?q=${encodeURIComponent($('#lcBidSearch').value)}&status=${$('#lcBidStatus').value}`);
     $('#lcBidTable').innerHTML = list.length ? `<tr><th>Órgão</th><th>Modalidade / nº</th><th>Objeto</th><th>Sessão</th><th>Valores</th><th>Situação</th></tr>${list.map((x) => `
-      <tr class="fr-row" data-lc-bid="${x.id}"><td><b>${esc(x.organ)}</b>${x.platform ? `<br><small class="muted">${esc(x.platform)}</small>` : ''}</td>
+      <tr class="fr-row" data-lc-bid="${x.id}"><td><b>${esc(x.organ)}</b>${x.customer ? ' <small title="Órgão ligado ao cadastro do CRM">🔗</small>' : ''}${x.platform ? `<br><small class="muted">${esc(x.platform)}</small>` : ''}</td>
       <td>${esc(x.modality || '')}<br><small class="muted">${esc(x.number || '')}</small></td><td><small>${esc((x.object || '').slice(0, 140))}</small></td>
       <td>${lcDT(x.session_at)}${x.alerts.length ? `<br>${frAlerts(x.alerts.slice(0, 1))}` : ''}</td>
-      <td><small>Estimado ${lcMoney(x.estimated_cents)}<br>Nosso ${lcMoney(x.our_cents)}</small></td><td>${esc(x.status_label)}</td></tr>`).join('')}`
+      <td><small>Estimado ${lcMoney(x.estimated_cents)}<br>Nosso ${lcMoney(x.our_cents)}</small></td><td>${window.cxLcBadge ? cxLcBadge(x) : esc(x.status_label)}</td></tr>`).join('')}`
       : '<tr><td class="muted">Nenhuma licitação com esse filtro.</td></tr>';
+    window.cxKpisLicitacoes?.(list); // 143: faixa de indicadores (public/comercial-ux.js)
   } catch (err) { $('#lcBidTable').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
 }
 $('#lcBidTable').addEventListener('click', (e) => { const r = e.target.closest('[data-lc-bid]'); if (r) openLcBid(Number(r.dataset.lcBid)); });
@@ -5814,8 +5831,9 @@ function lcBidForm(x0) {
     lc.cur = x0 ? await api(`/api/licitacoes/licitacoes/${x0.id}`, { method: 'PUT', body }) : await api('/api/licitacoes/licitacoes', { method: 'POST', body });
     toast('Licitação salva'); renderLcBid(); refreshLcBadge();
   }, () => (x0 ? renderLcBid() : (lcPane('lcBids'), loadLcBids())));
+  window.cxOrgaoPicker?.($('#lcBidForm'), x); // 143: órgão = cliente PJ do CRM
 }
-async function openLcBid(id) { try { await lcMeta(); if (!$('#lcDlg').open) $('#lcDlg').showModal(); lc.cur = await api(`/api/licitacoes/licitacoes/${id}`); renderLcBid(); } catch (err) { alert(err.message); } }
+async function openLcBid(id) { try { await lcMeta(); if (!$('#lcDlg').open) $('#lcDlg').showModal(); lc.cur = await api(`/api/licitacoes/licitacoes/${id}`); renderLcBid(); } catch (err) { dsToast(err.message, 'danger'); } }
 function renderLcBid() {
   const x = lc.cur; const ed = lc.meta.can_edit;
   $('#lcBidDetail').innerHTML = `<p><button type="button" class="link" data-lc-list>← Voltar às licitações</button></p>
@@ -5824,7 +5842,7 @@ function renderLcBid() {
     <div class="fr-info">${lcInfo('Plataforma', esc(x.platform))}${lcInfo('Processo', esc(x.process))}${lcInfo('Link', x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">abrir edital ↗</a>` : '')}
       ${lcInfo('Impugnação até', frD(x.impugnation_due))}${lcInfo('Proposta até', lcDT(x.proposal_due))}${lcInfo('Sessão', lcDT(x.session_at))}
       ${lcInfo('Veículos', x.vehicles)}${lcInfo('Estimado', lcMoney(x.estimated_cents))}${lcInfo('Nosso valor', lcMoney(x.our_cents))}${lcInfo('Vencedor', `${lcMoney(x.winner_cents)}${x.winner_name ? `<br><small class="muted">${esc(x.winner_name)}</small>` : ''}`)}
-      ${lcInfo('Responsável', esc(x.owner_name))}${x.entity_name ? lcInfo('CNPJ que participa', esc(x.entity_name)) : ''}
+      ${lcInfo('Responsável', esc(x.owner_name))}${x.entity_name ? lcInfo('CNPJ que participa', esc(x.entity_name)) : ''}${x.customer ? lcInfo('Órgão no CRM', `<button type="button" class="link" data-lc-cli="${x.customer.id}">🔗 ${esc(x.customer.name)}</button>`) : ''}
       ${x.clarification_due ? lcInfo('Esclarecimento até', frD(x.clarification_due)) : ''}${x.result_at ? lcInfo('Resultado / ata', frD(x.result_at)) : ''}${x.appeal_due ? lcInfo('Recurso até', frD(x.appeal_due)) : ''}${x.counter_appeal_due ? lcInfo('Contrarrazões até', frD(x.counter_appeal_due)) : ''}${x.months ? lcInfo('Duração', `${x.months} meses`) : ''}</div>
     ${x.object ? `<p style="white-space:pre-wrap"><b>Objeto:</b> ${esc(x.object)}</p>` : ''}${x.notes ? `<p class="small-note" style="white-space:pre-wrap">${esc(x.notes)}</p>` : ''}
     ${x.contract ? `<p>📄 Contrato: <button type="button" class="link" data-lc-con="${x.contract.id}">${esc(x.contract.number || 'abrir')}</button></p>` : ''}
@@ -5840,6 +5858,7 @@ $('#lcBidDetail').addEventListener('click', (e) => {
   if (t.closest('[data-lc-edit]')) return lcBidForm(lc.cur);
   const con = t.closest('[data-lc-con]'); if (con) return openLcCon(Number(con.dataset.lcCon));
   if (t.closest('[data-lc-win]')) return lcConForm(null, lc.cur);
+  const cli = t.closest('[data-lc-cli]'); if (cli) { $('#lcDlg').close(); return openCrm({ id: Number(cli.dataset.lcCli) }); }
 });
 
 // ---------------------------------------------------------------- contratos
@@ -5859,7 +5878,7 @@ async function loadLcCons() {
 $('#lcConTable').addEventListener('click', (e) => { const r = e.target.closest('[data-lc-con]'); if (r) openLcCon(Number(r.dataset.lcCon)); });
 $('#lcConNew').onclick = () => lcConForm(null);
 function lcConForm(c0, fromBid = null) {
-  const m = lc.meta; const x = c0 || (fromBid ? { organ: fromBid.organ, object: fromBid.object, vehicles: fromBid.vehicles, total_cents: fromBid.our_cents, status: 'vigente', payment_days: m.default_payment_days } : { status: 'vigente', payment_days: m.default_payment_days });
+  const m = lc.meta; const x = c0 || (fromBid ? { organ: fromBid.organ, customer_id: fromBid.customer_id, customer: fromBid.customer, object: fromBid.object, vehicles: fromBid.vehicles, total_cents: fromBid.our_cents, status: 'vigente', payment_days: m.default_payment_days } : { status: 'vigente', payment_days: m.default_payment_days });
   lcForm($('#lcConForm'), c0 ? `✏️ Contrato ${esc(x.number || '')}` : fromBid ? `🏆 Contrato da licitação ${esc(fromBid.number || '')}` : '➕ Novo contrato público', [
     { k: 'organ', label: 'Órgão', req: true, wide: true }, { k: 'number', label: 'Nº do contrato' }, { k: 'commitment', label: 'Empenho / ata' },
     { k: 'object', label: 'Objeto', type: 'textarea', wide: true }, { k: 'start_date', label: 'Início da vigência', type: 'date' }, { k: 'end_date', label: 'Fim da vigência', type: 'date' },
@@ -5872,8 +5891,9 @@ function lcConForm(c0, fromBid = null) {
     lc.cur = c0 ? await api(`/api/licitacoes/contratos/${c0.id}`, { method: 'PUT', body }) : await api('/api/licitacoes/contratos', { method: 'POST', body });
     toast('Contrato salvo'); renderLcCon(); refreshLcBadge();
   }, () => (c0 ? renderLcCon() : fromBid ? renderLcBid() : (lcPane('lcCons'), loadLcCons())));
+  window.cxOrgaoPicker?.($('#lcConForm'), x); // 143: órgão = cliente PJ do CRM
 }
-async function openLcCon(id) { try { await lcMeta(); if (!$('#lcDlg').open) $('#lcDlg').showModal(); lc.cur = await api(`/api/licitacoes/contratos/${id}`); renderLcCon(); } catch (err) { alert(err.message); } }
+async function openLcCon(id) { try { await lcMeta(); if (!$('#lcDlg').open) $('#lcDlg').showModal(); lc.cur = await api(`/api/licitacoes/contratos/${id}`); renderLcCon(); } catch (err) { dsToast(err.message, 'danger'); } }
 function renderLcCon() {
   const c = lc.cur; const m = lc.meta; const ed = m.can_edit;
   $('#lcConDetail').innerHTML = `<p><button type="button" class="link" data-lc-list>← Voltar aos contratos</button></p>
@@ -5883,7 +5903,7 @@ function renderLcCon() {
       ${lcInfo('Veículos', c.vehicles)}${lcInfo('Próximo reajuste', frD(c.next_readjust))}${lcInfo('Garantia até', frD(c.guarantee_due))}
       ${lcInfo('Empenho / ata', esc(c.commitment))}${lcInfo('Fiscal', `${esc(c.inspector_name || '—')}${c.inspector_contact ? `<br><small class="muted">${esc(c.inspector_contact)}</small>` : ''}`)}
       ${lcInfo('Pagamento', `${c.payment_days ?? m.default_payment_days} dias após a nota`)}${lcInfo('Faturado', lcMoney(c.billed_cents))}${lcInfo('A receber', `${lcMoney(c.open_cents)}${c.late_cents ? `<br><span class="pt-late">atrasado ${lcMoney(c.late_cents)}</span>` : ''}`)}
-      ${c.bid ? lcInfo('Licitação', `<button type="button" class="link" data-lc-bid="${c.bid.id}">${esc([c.bid.modality, c.bid.number].filter(Boolean).join(' ') || 'abrir')}</button>`) : ''}</div>
+      ${c.bid ? lcInfo('Licitação', `<button type="button" class="link" data-lc-bid="${c.bid.id}">${esc([c.bid.modality, c.bid.number].filter(Boolean).join(' ') || 'abrir')}</button>`) : ''}${c.customer ? lcInfo('Órgão no CRM', `<button type="button" class="link" data-lc-cli="${c.customer.id}">🔗 ${esc(c.customer.name)}</button>`) : ''}</div>
     ${c.object ? `<p style="white-space:pre-wrap"><b>Objeto:</b> ${esc(c.object)}</p>` : ''}${c.notes ? `<p class="small-note" style="white-space:pre-wrap">${esc(c.notes)}</p>` : ''}
     ${ed ? '<p class="fr-actions"><button type="button" class="btn" data-lc-edit>✏️ Editar contrato</button></p>' : ''}
 
@@ -5912,17 +5932,18 @@ $('#lcConDetail').addEventListener('click', async (e) => {
   if (t.closest('[data-lc-list]')) { lcPane('lcCons'); return loadLcCons(); }
   if (t.closest('[data-lc-edit]')) return lcConForm(c);
   const bid = t.closest('[data-lc-bid]'); if (bid) return openLcBid(Number(bid.dataset.lcBid));
+  const cli = t.closest('[data-lc-cli]'); if (cli) { $('#lcDlg').close(); return openCrm({ id: Number(cli.dataset.lcCli) }); }
   const paid = t.closest('[data-lc-paid]');
   if (paid) {
-    const d = prompt('Data do recebimento (DD/MM/AAAA):', new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Cuiaba' })); if (!d) return;
-    try { lc.cur = await api(`/api/licitacoes/notas/${paid.dataset.lcPaid}`, { method: 'PUT', body: { paid_now: true, paid_at: d } }); toast('Pagamento registrado'); renderLcCon(); refreshLcBadge(); } catch (err) { alert(err.message); }
+    const d = await dsPrompt({ titulo: 'Pagamento recebido', rotulo: 'Data do recebimento', tipo: 'date', valor: new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Cuiaba' }), confirmar: 'Registrar' }); if (!d) return;
+    try { lc.cur = await api(`/api/licitacoes/notas/${paid.dataset.lcPaid}`, { method: 'PUT', body: { paid_now: true, paid_at: d } }); toast('Pagamento registrado'); renderLcCon(); refreshLcBadge(); } catch (err) { dsToast(err.message, 'danger'); }
   }
 });
 $('#lcConDetail').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.target; const body = Object.fromEntries(new FormData(f));
   const url = f.matches('[data-lc-inv]') ? `/api/licitacoes/contratos/${lc.cur.id}/notas` : `/api/licitacoes/contratos/${lc.cur.id}/eventos`;
-  try { lc.cur = await api(url, { method: 'POST', body }); toast('Salvo'); renderLcCon(); refreshLcBadge(); } catch (err) { alert(err.message); }
+  try { lc.cur = await api(url, { method: 'POST', body }); toast('Salvo'); renderLcCon(); refreshLcBadge(); } catch (err) { dsToast(err.message, 'danger'); }
 });
 
 // ---------------------------------------------------------------- certidões

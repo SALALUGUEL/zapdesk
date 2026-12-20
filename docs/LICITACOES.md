@@ -58,3 +58,19 @@ Ver [LIGACOES.md](LIGACOES.md): carros do contrato público, nota → fatura, re
 ## Prazos sugeridos com feriados (opção, 108)
 
 Com `horas_uteis_licitacoes_sugestao` ligada, `GET /api/licitacoes/licitacoes/:id/prazos-sugeridos` devolve também `suggested_feriados`, contando como não úteis os feriados do calendário de horas úteis da empresa. A sugestão de sempre (só fins de semana) não muda; o edital e o calendário do órgão prevalecem. Ver `docs/HORAS-UTEIS.md`.
+
+## Órgão ligado a um cliente PJ do CRM (migração 143)
+
+- `gov_bids.customer_id` e `gov_contracts.customer_id` (migração `143_licitacao_orgao_cliente`, só acrescenta colunas e índices).
+  O texto livre **Órgão** continua obrigatório e é o que aparece quando não há cliente ligado (fallback).
+- No formulário da licitação e do contrato, "🔗 Órgão já cadastrado no CRM?" procura no cadastro central
+  (`GET /api/licitacoes/orgaos?q=` — nome, fantasia ou CNPJ; só clientes **PJ** ativos da empresa; exige `licitacoes.editar`).
+  Escolher grava `customer_id` e preenche o texto; "Desligar" manda `customer_id: ''` e o texto fica como estava.
+- Validação no servidor: cliente de outra empresa → 404; PF → `CLIENTE_NAO_PJ`; anonimizado → `CLIENTE_ANONIMIZADO`.
+  Ao criar com o texto vazio, o nome do cadastro vira o órgão; ao alterar sem mandar o texto, o texto antigo fica.
+- O contrato criado a partir da licitação ganha herda o cliente. Auditoria: `licitacao.criada`/`contrato_publico.criado`
+  levam `cliente`; trocar ou desligar grava `licitacao.orgao_cliente` / `contrato_publico.orgao_cliente` (de → para).
+- A ficha do cliente PJ (📇 CRM, aba 🚗 Comercial) mostra o bloco **🏛️ Licitações e contratos públicos**
+  (`GET /api/licitacoes/por-cliente/:id`, exige `licitacoes.ver`; quem não vê Licitações não recebe o bloco).
+- Lista de licitações: selo de situação (`dsBadge`) e faixa de indicadores (na lista, sessões em 7 dias, prazo vencendo,
+  ganhas, somas do estimado e do nosso valor). Testes: `test/143-comercial-r2.test.js`.
