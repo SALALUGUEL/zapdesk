@@ -170,7 +170,14 @@ Pedido recusado (403/400) não grava nada. Também na 137:
 | `saldo_estoque_divergente` | saldo item × local ≠ soma das movimentações |
 | `cliente_documento_repetido` | mesmo CPF/CNPJ gravado com e sem pontuação |
 
-Ainda não há tela: a conferência é chamada pela API (próximo passo: um cartão em Segurança).
+**Tela (frente 142)**: 🛡️ Compliance › **🧪 Integridade** (ao lado da 📜 Auditoria; a aba só aparece com `seguranca.ver`,
+como as outras abas da 093 — o Compliance em si pede `compliance.ver`). Chama `GET /api/integridade`, mostra cada
+conferência com selo **✓ ok / ⚠ N caso(s) / erro**, os itens com problema primeiro, e lista os casos com um rótulo legível
+("Fatura nº 12 · Cliente", "Placa ABC1D23 · Mobi", "Saída #4 · placa … · cliente") vindo de
+`POST /api/painel/integridade-rotulos` (`seguranca.ver`, só registros da empresa ativa). **Abrir ›** fecha o Compliance e
+abre o módulo e a aba onde se resolve (pelo botão original do rail), já procurando a placa/número/cliente quando a lista tem
+busca. **⬇️ Exportar CSV** baixa todas as conferências e casos (separador `;`, com o cabeçalho padrão de relatório).
+Nada é corrigido pela tela.
 
 ## 9. Rodada 4 (frente 138): varredura automática das rotas e correções
 

@@ -92,6 +92,7 @@ import '../fin-reserva-online.js'; import '../atendimento-pesquisa-canal.js'; im
 import '../fin-reajuste.js'; // 125 (Financeiro: reajuste de recorrentes por índice, opção desligada por padrão; acordo × fatura em cobranca.js; justificativa de cotação em compras.js)
 import '../licenciamento-regras.js'; // 126 (Franquias: limites do plano com aviso/bloqueio e exceção, exclusividade territorial, módulos fora do plano — opções desligadas por padrão)
 import './assistente.js'; // 132 (Lion: assistente interno por módulo, avisos, coleta e encaminhamento ao setor, rastreabilidade; migração em setores.js)
+import '../painel-exec.js'; // 142 (painel principal r2: preferências por pessoa — indicadores e atalhos escolhidos e ordenados)
 import '../core/indices-137.js'; // 137 (SAL CORE + QUALITY: índices medidos com EXPLAIN QUERY PLAN, rastreio dos ajustes antigos e conferência de integridade)
 import { sweepExpired } from './reservations.js';
 

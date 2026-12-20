@@ -1,17 +1,20 @@
 import express from 'express';
+import { EventEmitter } from 'node:events';
 import { db } from './db.js';
-import { companyOf } from './core/tenancy.js';
-import { can, PermissionError } from './core/permissions.js';
-import { unitScope, isRestricted, userUnitIds } from './core/escopo.js';
+import { migration } from './core/migrate.js';
+import { companyOf, audit } from './core/tenancy.js';
+import { can, PermissionError, requirePerm } from './core/permissions.js';
+import { unitScope, isRestricted, userUnitIds, selectableUnits } from './core/escopo.js';
 import { atendimentoDaEmpresa } from './core/empresa-ativa.js';
 import { guardaLicenciado } from './licenciamento-regras.js';
 import { fleetSummary } from './frota/store.js';
-import { summary as finSummary } from './financeiro.js';
-import { companySummary as faturamentoSummary } from './faturamento.js';
+import { summary as finSummary, ENTRY_UNIT_SQL } from './financeiro.js';
+import { companySummary as faturamentoSummary, INVOICE_UNIT_SQL } from './faturamento.js';
 import { companySummary as empresasSummary } from './empresas.js';
 import { companySummary as rhSummary } from './rh.js';
 import { summary as licitacoesSummary } from './licitacoes/store.js';
 import { minhasDecisoes, resumo as govResumo, DEC_TIPOS } from './governanca.js';
+import { listDocuments as gedDocumentos } from './ged/store.js';
 
 // ---------------------------------------------------------------------------
 // Frente 130 — PAINEL PRINCIPAL (tela inicial): GET /api/painel/resumo.
@@ -32,14 +35,92 @@ import { minhasDecisoes, resumo as govResumo, DEC_TIPOS } from './governanca.js'
 //  - Atendimento (conversas): só na empresa do atendimento. Os números vêm dos contadores que a tela já mostra
 //    (fila e minhas), que respeitam os setores da pessoa — por isso aqui só vai o "lugar" do indicador.
 //  - Só pessoas: o Lion (IA) e automações não usam o painel.
+//
+// Frente 142 (rodada 2): personalização por pessoa (indicadores e atalhos: quais e em que ordem — migração 142,
+// tabela painel_prefs, com "restaurar padrão"), comparação com o período anterior e série curta nos indicadores que
+// têm histórico gravado (retiradas/devoluções por dia, recebido e faturas por mês), agenda do dia detalhada
+// (cliente, placa, hora e unidade), filtro por unidade para quem tem mais de uma, vencimentos do SAL DOCS (ged.ver)
+// em "Documentos a vencer", tempo real por socket (aviso "algo mudou" — sem dados; a tela busca de novo e o servidor
+// aplica as permissões) e rótulos legíveis para a tela da conferência de integridade (seguranca.ver).
 // Documentação: docs/PAINEL-PRINCIPAL.md
 // ---------------------------------------------------------------------------
+
+// 142: preferências do painel por pessoa e empresa (só acrescenta a tabela; nada é apagado).
+migration('142_painel_preferencias', (d) => {
+  d.exec(`CREATE TABLE IF NOT EXISTS painel_prefs (
+    user_id INTEGER NOT NULL,
+    company_id INTEGER NOT NULL,
+    prefs_json TEXT NOT NULL DEFAULT '{}',   -- { kpis: { ordem: [], ocultos: [] }, atalhos: { ordem: [], ocultos: [] }, unidade: id|null }
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, company_id)
+  )`);
+});
 
 const H = 3600;
 const now = () => Math.floor(Date.now() / 1000);
 const hojeCuiaba = (t = now()) => new Date((t - 4 * H) * 1000).toISOString().slice(0, 10);
 const inicioDoDia = (t = now()) => Math.floor((t - 4 * H) / 86400) * 86400 + 4 * H; // 00:00 em Cuiabá (UTC−4), em segundos
 const hasTable = (n) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(n);
+const hasCol = (t, c) => { try { return db.prepare(`PRAGMA table_info(${t})`).all().some((x) => x.name === c); } catch { return false; } };
+const isoDia = (t) => new Date((t - 4 * H) * 1000).toISOString().slice(0, 10);
+const horaCuiaba = (t) => (t ? new Date((t - 4 * H) * 1000).toISOString().slice(11, 16) : null);
+const mesesAte = (mes, n) => { // ['AAAA-MM', ...] terminando em `mes`
+  const [y, m] = mes.split('-').map(Number);
+  return Array.from({ length: n }, (_, i) => { const d = new Date(Date.UTC(y, m - 1 - (n - 1 - i), 1)); return d.toISOString().slice(0, 7); });
+};
+/** Mesmo dia do mês anterior (limitado ao último dia daquele mês): base da comparação "mês até hoje". */
+const mesmoDiaMesAnterior = (iso) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  const ult = new Date(Date.UTC(y, m - 1, 0)).getUTCDate();
+  return `${new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7)}-${String(Math.min(d, ult)).padStart(2, '0')}`;
+};
+const ROT_MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const rotMes = (ym) => `${ROT_MES[Number(ym.slice(5, 7)) - 1]}/${ym.slice(2, 4)}`;
+const rotDia = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+
+// ---------- 142: preferências (quais indicadores/atalhos e em que ordem) ----------
+// Todos os ids possíveis (a pessoa só vê os que a permissão já libera; ids desconhecidos são recusados).
+export const KPI_IDS = ['fila', 'minhas', 'retiradas_hoje', 'devolucoes_hoje', 'frota_disponivel', 'frota_locado', 'frota_manutencao', 'receber_vencido', 'recebido_mes', 'faturas_mes', 'tarefas_atrasadas', 'aprovacoes', 'documentos'];
+export const ATALHO_IDS = ['nova_conversa', 'nova_reserva', 'novo_cliente', 'novo_lancamento', 'nova_fatura', 'nova_tarefa', 'novo_veiculo', 'solicitacoes'];
+const prefsErr = (msg, status = 400, code = 'PREFERENCIA_INVALIDA') => Object.assign(new Error(msg), { status, code });
+
+function lerPrefs(uid, cid) {
+  if (!hasTable('painel_prefs')) return {};
+  const raw = db.prepare('SELECT prefs_json FROM painel_prefs WHERE user_id = ? AND company_id = ?').pluck().get(uid, cid);
+  try { const p = JSON.parse(raw || '{}'); return p && typeof p === 'object' ? p : {}; } catch { return {}; }
+}
+function gravarPrefs(uid, cid, prefs) {
+  db.prepare(`INSERT INTO painel_prefs (user_id, company_id, prefs_json, updated_at) VALUES (?, ?, ?, ?)
+    ON CONFLICT (user_id, company_id) DO UPDATE SET prefs_json = excluded.prefs_json, updated_at = excluded.updated_at`).run(uid, cid, JSON.stringify(prefs), now());
+}
+/** Valida { ordem: [ids], ocultos: [ids] } contra os ids conhecidos (sem repetição, no máximo a lista inteira). */
+function listaValida(v, ids, nome) {
+  if (v == null) return undefined;
+  if (typeof v !== 'object' || Array.isArray(v)) throw prefsErr(`${nome}: formato inválido`);
+  const out = {};
+  for (const k of ['ordem', 'ocultos']) {
+    const a = v[k] == null ? [] : v[k];
+    if (!Array.isArray(a) || a.length > ids.length) throw prefsErr(`${nome}: lista "${k}" inválida`);
+    const set = new Set();
+    for (const x of a) {
+      if (typeof x !== 'string' || !ids.includes(x)) throw prefsErr(`${nome}: item desconhecido (${String(x).slice(0, 40)})`);
+      set.add(x);
+    }
+    out[k] = [...set];
+  }
+  return out;
+}
+/** Aplica ordem/ocultos: devolve os visíveis (na ordem escolhida) e o catálogo para a tela de personalizar. */
+function aplicarPrefs(lista, pref) {
+  const ordem = Array.isArray(pref?.ordem) ? pref.ordem : [];
+  const ocultos = new Set(Array.isArray(pref?.ocultos) ? pref.ocultos : []);
+  const pos = new Map(lista.map((x, i) => [x.id, ordem.includes(x.id) ? ordem.indexOf(x.id) : ordem.length + i]));
+  const todos = [...lista].sort((a, b) => pos.get(a.id) - pos.get(b.id));
+  return {
+    visiveis: todos.filter((x) => !ocultos.has(x.id)),
+    catalogo: todos.map((x) => ({ id: x.id, rotulo: x.rotulo, icone: x.icone || null, visivel: !ocultos.has(x.id) })),
+  };
+}
 
 function human(actor) {
   if (actor?.type === 'lion') throw new PermissionError('O Lion (IA) não usa o painel principal: ele é só da equipe.');
@@ -80,10 +161,23 @@ function saudacao(cid, u, t = now()) {
  * Resumo do painel principal para a pessoa. Lança PermissionError para o Lion/automação.
  * Devolve { saudacao, blocos, kpis, pendencias, atalhos, gerado_em }.
  */
-export function resumoPainel(cid, actor, t = now()) {
+export function resumoPainel(cid, actor, t = now(), opts = {}) {
   const u = human(actor);
   const pode = (p) => can(actor, p);
-  const scope = unitScope(u, cid);
+  // 142: filtro por unidade. Opções = as unidades que a pessoa pode escolher (as dela, se restrita; senão todas as ativas).
+  // `opts.unidade` (da tela) vale na hora; sem ele, a última unidade salva nas preferências (se ainda for válida).
+  const prefs = opts.prefs || lerPrefs(u.id, cid);
+  const opcoesUnidade = hasTable('units') ? selectableUnits(cid, actor) : [];
+  let unidade = null;
+  if (opts.unidade != null && opts.unidade !== '' && opts.unidade !== 'todas') {
+    unidade = opcoesUnidade.find((x) => x.id === Number(opts.unidade)) || null;
+    if (!unidade) throw Object.assign(new Error('Unidade não encontrada (ou fora das suas unidades)'), { status: 404, code: 'UNIDADE_FORA' });
+  } else if (opts.unidade == null && prefs.unidade != null) {
+    unidade = opcoesUnidade.find((x) => x.id === Number(prefs.unidade)) || null;
+  }
+  // com uma unidade só não há filtro: a unidade salva não restringe nada (registros sem unidade continuam aparecendo)
+  if (opcoesUnidade.length < 2 && (opts.unidade == null || opts.unidade === '')) unidade = null;
+  const scope = unidade ? [unidade.id] : unitScope(u, cid);
   const blocos = {};
   const kpis = [];
   const pendencias = [];
@@ -100,19 +194,33 @@ export function resumoPainel(cid, actor, t = now()) {
   }
 
   // ---- reservas do dia (pedidos aprovados/confirmados com retirada ou devolução hoje)
+  // 142: unidade do pedido pela mesma regra da 138 (src/core/escopo.js): a informada ou, sem ela, a de retirada.
+  //   Restrito sem filtro: as suas unidades + pedidos ainda sem unidade (como na lista de pedidos). Com filtro: só a unidade.
   if (pode('reservas.ver') && !foraDoPlano(u, '/api/lion/reservations') && hasTable('reservation_requests')) {
     const r = bloco('reservas', () => {
       const a = inicioDoDia(t), b = a + 86400;
-      const ativos = "status IN ('aprovada','aguardando_pagamento','confirmada')";
-      const q = (col) => db.prepare(`SELECT COUNT(*) FROM reservation_requests WHERE company_id = ? AND ${ativos} AND ${col} >= ? AND ${col} < ?`).pluck().get(cid, a, b);
-      const out = { retiradas_hoje: q('start_at'), devolucoes_hoje: q('end_at') };
-      if (pode('reservas.aprovar')) out.aguardando_decisao = db.prepare("SELECT COUNT(*) FROM reservation_requests WHERE company_id = ? AND status IN ('solicitada','em_analise','docs_pendentes','correcao')").pluck().get(cid);
+      const ativos = "r.status IN ('aprovada','aguardando_pagamento','confirmada')";
+      const uc = unidadeDoPedido(scope, !!unidade);
+      const q = (col, de, ate) => db.prepare(`SELECT COUNT(*) FROM reservation_requests r WHERE r.company_id = ? AND ${ativos} AND r.${col} >= ? AND r.${col} < ?${uc.sql}`).pluck().get(cid, de, ate, ...uc.args);
+      const out = { retiradas_hoje: q('start_at', a, b), devolucoes_hoje: q('end_at', a, b) };
+      if (pode('reservas.aprovar')) out.aguardando_decisao = db.prepare(`SELECT COUNT(*) FROM reservation_requests r WHERE r.company_id = ? AND r.status IN ('solicitada','em_analise','docs_pendentes','correcao')${uc.sql}`).pluck().get(cid, ...uc.args);
+      // série dos últimos 7 dias e o mesmo dia da semana passada (contagens diretas, mesma regra do número de hoje)
+      const dias = Array.from({ length: 7 }, (_, i) => a - (6 - i) * 86400);
+      const serie = (col) => dias.map((d) => q(col, d, d + 86400));
+      out.tendencia = {
+        rotulos: dias.map((d) => rotDia(isoDia(d + 12 * H))),
+        retiradas: serie('start_at'), devolucoes: serie('end_at'),
+        retiradas_semana_passada: q('start_at', a - 7 * 86400, b - 7 * 86400), devolucoes_semana_passada: q('end_at', a - 7 * 86400, b - 7 * 86400),
+      };
+      out.agenda = agendaDoDia(cid, a, b, ativos, uc);
       return out;
     });
     if (r) {
+      const tend = r.tendencia; delete r.tendencia;
       blocos.reservas = r;
-      kpi({ id: 'retiradas_hoje', grupo: 'reservas', rotulo: 'Retiradas hoje', valor: r.retiradas_hoje, tipo: 'num', btn: '#btnCom', aba: '#comTabs [data-cpane="comList"]', icone: '🔑' });
-      kpi({ id: 'devolucoes_hoje', grupo: 'reservas', rotulo: 'Devoluções hoje', valor: r.devolucoes_hoje, tipo: 'num', btn: '#btnCom', aba: '#comTabs [data-cpane="comList"]', icone: '↩️' });
+      const tr = (k, ant) => ({ rotulos: tend.rotulos, serie: tend[k], anterior: tend[ant], rotulo_anterior: 'mesmo dia da semana passada', rotulo_curto: 'sem. passada', formato: 'int', periodo: 'últimos 7 dias', sentido: 'neutro' });
+      kpi({ id: 'retiradas_hoje', grupo: 'reservas', rotulo: 'Retiradas hoje', valor: r.retiradas_hoje, tipo: 'num', btn: '#btnCom', aba: '#comTabs [data-cpane="comList"]', icone: '🔑', tendencia: tr('retiradas', 'retiradas_semana_passada') });
+      kpi({ id: 'devolucoes_hoje', grupo: 'reservas', rotulo: 'Devoluções hoje', valor: r.devolucoes_hoje, tipo: 'num', btn: '#btnCom', aba: '#comTabs [data-cpane="comList"]', icone: '↩️', tendencia: tr('devolucoes', 'devolucoes_semana_passada') });
     }
   }
 
@@ -135,7 +243,8 @@ export function resumoPainel(cid, actor, t = now()) {
     if (s) {
       blocos.financeiro = { receber_vencido: s.receber_vencido, receber_vencido_cents: s.receber_vencido_cents, a_receber_cents: s.a_receber_cents, recebido_mes_cents: s.recebido_mes_cents, pagar_vencido: s.pagar_vencido, pagar_vencido_cents: s.pagar_vencido_cents };
       kpi({ id: 'receber_vencido', grupo: 'financeiro', rotulo: 'A receber vencido', valor: s.receber_vencido_cents, tipo: 'money', detalhe: `${s.receber_vencido} lançamento(s)`, nivel: s.receber_vencido ? 'danger' : null, btn: '#btnFin', aba: '#finTabs [data-fpane="finList"]', icone: '⚠️' });
-      kpi({ id: 'recebido_mes', grupo: 'financeiro', rotulo: 'Recebido no mês', valor: s.recebido_mes_cents, tipo: 'money', detalhe_prefixo: 'em aberto: ', detalhe_money: s.a_receber_cents, btn: '#btnFin', aba: '#finTabs [data-fpane="finList"]', icone: '💰' });
+      const tend = bloco('financeiro (tendência)', () => tendenciaRecebido(cid, scope, t));
+      kpi({ id: 'recebido_mes', grupo: 'financeiro', rotulo: 'Recebido no mês', valor: s.recebido_mes_cents, tipo: 'money', detalhe_prefixo: 'em aberto: ', detalhe_money: s.a_receber_cents, btn: '#btnFin', aba: '#finTabs [data-fpane="finList"]', icone: '💰', ...(tend ? { tendencia: tend } : {}) });
       pend({ id: 'pagar_vencido', icone: '💸', titulo: 'Contas a pagar vencidas', detalhe: 'Pagamentos a fornecedores em atraso', n: s.pagar_vencido, valor_cents: s.pagar_vencido_cents, nivel: 'danger', btn: '#btnFin', aba: '#finTabs [data-fpane="finList"]' });
     }
   }
@@ -145,7 +254,8 @@ export function resumoPainel(cid, actor, t = now()) {
     const s = bloco('faturamento', () => faturamentoSummary(cid, scope));
     if (s) {
       blocos.faturamento = { emitido_mes: s.emitido_mes, emitido_mes_cents: s.emitido_mes_cents, vencidas: s.vencidas, vencidas_cents: s.vencidas_cents };
-      kpi({ id: 'faturas_mes', grupo: 'faturamento', rotulo: 'Faturas emitidas no mês', valor: s.emitido_mes, tipo: 'num', detalhe_prefixo: 'total ', detalhe_money: s.emitido_mes_cents, btn: '#btnFat', aba: '#ftTabs [data-ftpane="ftList"]', icone: '🧾' });
+      const tend = bloco('faturamento (tendência)', () => tendenciaFaturas(cid, scope, t));
+      kpi({ id: 'faturas_mes', grupo: 'faturamento', rotulo: 'Faturas emitidas no mês', valor: s.emitido_mes, tipo: 'num', detalhe_prefixo: 'total ', detalhe_money: s.emitido_mes_cents, btn: '#btnFat', aba: '#ftTabs [data-ftpane="ftList"]', icone: '🧾', ...(tend ? { tendencia: tend } : {}) });
       pend({ id: 'faturas_vencidas', icone: '🧾', titulo: 'Faturas vencidas', detalhe: 'Faturas emitidas com vencimento passado', n: s.vencidas, valor_cents: s.vencidas_cents, nivel: 'danger', btn: '#btnFat', aba: '#ftTabs [data-ftpane="ftList"]' });
     }
   }
@@ -196,6 +306,14 @@ export function resumoPainel(cid, actor, t = now()) {
     const s = bloco('rh', () => rhSummary(cid, scope));
     if (s) { docs.rh = { vencendo: s.documentos_vencendo, vencidos: s.documentos_vencidos }; pend({ id: 'docs_rh', icone: '🪪', titulo: 'Documentos da equipe a vencer', detalhe: s.documentos_vencidos ? `${s.documentos_vencidos} já vencido(s) (CNH, ASO…)` : 'CNH, ASO e outros', n: s.documentos_vencendo, nivel: s.documentos_vencidos ? 'danger' : 'warn', btn: '#btnRh', aba: '#rhTabs [data-rhpane="rhDocs"]' }); }
   }
+  // 142: SAL DOCS (repositório central) — mesma lista da aba ⏰ Vencimentos, com a confidencialidade de cada documento
+  if ((pode('ged.ver') || pode('ged.gerenciar')) && hasTable('ged_documents')) {
+    const s = bloco('ged', () => {
+      const l = gedDocumentos(cid, actor, { vencimento: 'alerta' });
+      return { vencendo: l.length, vencidos: l.filter((x) => x.expiry === 'vencido').length };
+    });
+    if (s) { docs.ged = s; pend({ id: 'docs_ged', icone: '🗂️', titulo: 'Documentos da empresa a vencer', detalhe: s.vencidos ? `${s.vencidos} já vencido(s) · SAL DOCS` : 'Contratos, licenças, apólices e laudos (SAL DOCS)', n: s.vencendo, nivel: s.vencidos ? 'danger' : 'warn', btn: '#btnGed', aba: '#gedTabs [data-gedpane="gedVenc"]' }); }
+  }
   if (blocos.frota) docs.frota = { vencendo: blocos.frota.documentos };
   if (Object.keys(docs).length) {
     const total = Object.values(docs).reduce((s, d) => s + (d.vencendo || 0), 0);
@@ -218,21 +336,245 @@ export function resumoPainel(cid, actor, t = now()) {
   const ord = { danger: 0, warn: 1, info: 2 };
   pendencias.sort((a, b) => (ord[a.nivel] ?? 3) - (ord[b.nivel] ?? 3));
 
-  return { saudacao: saudacao(cid, u, t), blocos, kpis, pendencias, atalhos, gerado_em: t };
+  // 142: personalização da pessoa (quais e em que ordem). O que a permissão não libera nunca entra, nem no catálogo.
+  const pk = aplicarPrefs(kpis, prefs.kpis);
+  const pa = aplicarPrefs(atalhos, prefs.atalhos);
+  const sd = saudacao(cid, u, t);
+  return {
+    saudacao: sd, blocos, kpis: pk.visiveis, pendencias, atalhos: pa.visiveis, gerado_em: t,
+    personalizacao: { kpis: pk.catalogo, atalhos: pa.catalogo, personalizado: !!(prefs.kpis || prefs.atalhos) },
+    unidades: { opcoes: opcoesUnidade.length > 1 ? opcoesUnidade : [], atual: unidade ? { id: unidade.id, name: unidade.name, code: unidade.code } : null },
+  };
+}
+
+/** Trecho SQL da unidade do pedido (alias r). filtro=true: só a unidade escolhida; restrito: as dele + sem unidade. */
+function unidadeDoPedido(scope, filtro) {
+  if (!scope) return { sql: '', args: [] };
+  const a = hasCol('reservation_requests', 'unit_id'); const b = hasCol('reservation_requests', 'pickup_unit_id');
+  const expr = a && b ? 'COALESCE(r.unit_id, r.pickup_unit_id)' : a ? 'r.unit_id' : b ? 'r.pickup_unit_id' : 'NULL';
+  if (!scope.length) return filtro ? { sql: ' AND 0', args: [] } : { sql: ` AND ${expr} IS NULL`, args: [] };
+  const inn = `${expr} IN (${scope.map(() => '?').join(',')})`;
+  return { sql: filtro ? ` AND ${inn}` : ` AND (${expr} IS NULL OR ${inn})`, args: [...scope] };
+}
+
+/**
+ * 142: agenda do dia — retiradas e devoluções de hoje com cliente, placa, hora e unidade. A placa vem do que já está
+ * gravado (saída na Frota ligada ao pedido; senão a entrega/retirada agendada na Logística); sem carro ligado, null.
+ */
+function agendaDoDia(cid, a, b, ativos, uc) {
+  const col = (c) => (hasCol('reservation_requests', c) ? `r.${c}` : 'NULL');
+  const usos = hasTable('fleet_uses') && hasCol('fleet_uses', 'reservation_id');
+  const logi = hasTable('fleet_logistics');
+  const placa = [
+    usos ? "(SELECT v.plate FROM fleet_uses fu JOIN fleet_vehicles v ON v.id = fu.vehicle_id WHERE fu.company_id = r.company_id AND fu.reservation_id = r.id ORDER BY fu.id DESC LIMIT 1)" : null,
+    logi ? "(SELECT l.plate FROM fleet_logistics l WHERE l.company_id = r.company_id AND l.reservation_id = r.id AND l.status != 'cancelada' AND l.plate IS NOT NULL ORDER BY l.id DESC LIMIT 1)" : null,
+  ].filter(Boolean);
+  const saiu = usos ? "EXISTS (SELECT 1 FROM fleet_uses fu WHERE fu.company_id = r.company_id AND fu.reservation_id = r.id AND fu.kind IN ('locacao','substituto'))" : '0';
+  const aberto = usos ? "EXISTS (SELECT 1 FROM fleet_uses fu WHERE fu.company_id = r.company_id AND fu.reservation_id = r.id AND fu.kind IN ('locacao','substituto') AND fu.returned_at IS NULL)" : '0';
+  const sel = `SELECT r.id, r.code, r.status, r.customer_name, r.start_at, r.end_at, ${col('pickup_time')} AS pickup_time, ${col('return_time')} AS return_time,
+      ${col('pickup_mode')} AS pickup_mode, ${col('return_mode')} AS return_mode,
+      COALESCE(${col('pickup_unit_id')}, ${col('unit_id')}) AS u_ret, COALESCE(${col('return_unit_id')}, ${col('unit_id')}, ${col('pickup_unit_id')}) AS u_dev,
+      ${placa.length ? `COALESCE(${placa.join(', ')})` : 'NULL'} AS placa, ${saiu} AS saiu, ${aberto} AS aberto
+    FROM reservation_requests r WHERE r.company_id = ? AND ${ativos}`;
+  const LIM = 30;
+  const unidades = hasTable('units') ? new Map(db.prepare('SELECT id, name, code FROM units WHERE company_id = ?').all(cid).map((x) => [x.id, x])) : new Map();
+  const nomeUn = (id) => { const x = id != null ? unidades.get(Number(id)) : null; return x ? { id: x.id, nome: x.name, codigo: x.code } : null; };
+  const ler = (c) => db.prepare(`${sel} AND r.${c} >= ? AND r.${c} < ?${uc.sql} ORDER BY r.${c}, r.id LIMIT ${LIM + 1}`).all(cid, a, b, ...uc.args);
+  const total = (c) => db.prepare(`SELECT COUNT(*) FROM reservation_requests r WHERE r.company_id = ? AND ${ativos} AND r.${c} >= ? AND r.${c} < ?${uc.sql}`).pluck().get(cid, a, b, ...uc.args);
+  const item = (x, tipo) => {
+    const ret = tipo === 'retirada';
+    const situacao = ret ? (x.saiu ? 'retirado' : 'a_retirar') : (x.saiu && !x.aberto ? 'devolvido' : x.saiu ? 'com_cliente' : 'nao_retirado');
+    return {
+      tipo, reserva_id: x.id, codigo: x.code, status: x.status, cliente: x.customer_name || null, placa: x.placa || null,
+      hora: (ret ? x.pickup_time : x.return_time) || horaCuiaba(ret ? x.start_at : x.end_at),
+      no_endereco: (ret ? x.pickup_mode : x.return_mode) === 'endereco', // entrega/retirada no endereço do cliente (LOCAL_MODES)
+      unidade: nomeUn(ret ? x.u_ret : x.u_dev), situacao,
+    };
+  };
+  const out = {};
+  for (const [k, c, tipo] of [['retiradas', 'start_at', 'retirada'], ['devolucoes', 'end_at', 'devolucao']]) {
+    const rows = ler(c);
+    out[k] = rows.slice(0, LIM).map((x) => item(x, tipo)).sort((p, q) => String(p.hora || '99').localeCompare(String(q.hora || '99')));
+    out[`${k}_total`] = rows.length > LIM ? total(c) : rows.length;
+  }
+  return out;
+}
+
+/** 142: recebido por mês (6 meses), mesma regra do financeiro.summary (pago no mês, clientes, escopo de unidade). */
+function tendenciaRecebido(cid, scope, t) {
+  const hoje = hojeCuiaba(t); const mes = hoje.slice(0, 7);
+  const uc = scopeClause(scope, ENTRY_UNIT_SQL());
+  const meses = mesesAte(mes, 6);
+  const somaMes = db.prepare(`SELECT COALESCE(SUM(COALESCE(paid_cents, amount_cents)), 0) FROM fin_entries WHERE company_id = ? AND audience = 'cliente' AND status = 'pago' AND substr(paid_at, 1, 7) = ?${uc.sql}`);
+  const serie = meses.map((m) => somaMes.pluck().get(cid, m, ...uc.args));
+  const ate = mesmoDiaMesAnterior(hoje);
+  const anterior = db.prepare(`SELECT COALESCE(SUM(COALESCE(paid_cents, amount_cents)), 0) FROM fin_entries WHERE company_id = ? AND audience = 'cliente' AND status = 'pago'
+    AND substr(paid_at, 1, 7) = ? AND substr(paid_at, 1, 10) <= ?${uc.sql}`).pluck().get(cid, ate.slice(0, 7), ate, ...uc.args);
+  return { rotulos: meses.map(rotMes), serie, anterior, rotulo_anterior: `mês passado até o dia ${Number(ate.slice(8, 10))}`, rotulo_curto: 'mês passado', formato: 'brl', periodo: 'últimos 6 meses', sentido: 'alta_boa' };
+}
+/** 142: faturas emitidas por mês (6 meses), mesma regra do faturamento (não canceladas, pela data de emissão). */
+function tendenciaFaturas(cid, scope, t) {
+  const hoje = hojeCuiaba(t); const mes = hoje.slice(0, 7);
+  const uc = scopeClause(scope, INVOICE_UNIT_SQL('i'));
+  const meses = mesesAte(mes, 6);
+  const nMes = db.prepare(`SELECT COUNT(*) FROM invoices i WHERE i.company_id = ? AND i.status <> 'cancelada' AND substr(i.issue_date, 1, 7) = ?${uc.sql}`);
+  const serie = meses.map((m) => nMes.pluck().get(cid, m, ...uc.args));
+  const ate = mesmoDiaMesAnterior(hoje);
+  const anterior = db.prepare(`SELECT COUNT(*) FROM invoices i WHERE i.company_id = ? AND i.status <> 'cancelada' AND substr(i.issue_date, 1, 7) = ? AND substr(i.issue_date, 1, 10) <= ?${uc.sql}`)
+    .pluck().get(cid, ate.slice(0, 7), ate, ...uc.args);
+  return { rotulos: meses.map(rotMes), serie, anterior, rotulo_anterior: `mês passado até o dia ${Number(ate.slice(8, 10))}`, rotulo_curto: 'mês passado', formato: 'int', periodo: 'últimos 6 meses', sentido: 'alta_boa' };
+}
+const scopeClause = (scope, expr) => (!scope ? { sql: '', args: [] } : !scope.length ? { sql: ' AND 0', args: [] } : { sql: ` AND ${expr} IN (${scope.map(() => '?').join(',')})`, args: [...scope] });
+
+// ---------- 142: preferências ----------
+/** Preferências da pessoa (empresa ativa) e o catálogo do que ela pode ver, para a tela de personalizar. */
+export function preferenciasPainel(cid, actor) {
+  const u = human(actor);
+  const prefs = lerPrefs(u.id, cid);
+  const r = resumoPainel(cid, actor, now(), { prefs });
+  return { kpis: r.personalizacao.kpis, atalhos: r.personalizacao.atalhos, personalizado: r.personalizacao.personalizado, unidade: r.unidades.atual?.id ?? null, unidades: r.unidades.opcoes };
+}
+/** Salva (parcial): { kpis?: {ordem, ocultos}, atalhos?: {ordem, ocultos}, unidade?: id|null }. */
+export function salvarPreferencias(cid, actor, body = {}) {
+  const u = human(actor);
+  const atual = lerPrefs(u.id, cid);
+  const kpis = listaValida(body.kpis, KPI_IDS, 'Indicadores');
+  const atalhos = listaValida(body.atalhos, ATALHO_IDS, 'Atalhos');
+  const next = { ...atual };
+  if (kpis) next.kpis = kpis;
+  if (atalhos) next.atalhos = atalhos;
+  if (body.unidade !== undefined) {
+    if (body.unidade === null || body.unidade === '' || body.unidade === 'todas') next.unidade = null;
+    else {
+      const ok = hasTable('units') && selectableUnits(cid, actor).some((x) => x.id === Number(body.unidade));
+      if (!ok) throw prefsErr('Unidade não encontrada (ou fora das suas unidades)', 404, 'UNIDADE_FORA');
+      next.unidade = Number(body.unidade);
+    }
+  }
+  gravarPrefs(u.id, cid, next);
+  if (kpis || atalhos) audit(cid, { type: 'user', id: u.id }, 'painel.preferencias_salvas', 'user', u.id, { indicadores_ocultos: next.kpis?.ocultos?.length ?? 0, atalhos_ocultos: next.atalhos?.ocultos?.length ?? 0 });
+  return preferenciasPainel(cid, actor);
+}
+/** Restaurar padrão: volta indicadores e atalhos ao que o sistema mostra (o filtro de unidade fica como está). */
+export function restaurarPreferencias(cid, actor) {
+  const u = human(actor);
+  const atual = lerPrefs(u.id, cid);
+  gravarPrefs(u.id, cid, atual.unidade != null ? { unidade: atual.unidade } : {});
+  audit(cid, { type: 'user', id: u.id }, 'painel.preferencias_restauradas', 'user', u.id, {});
+  return preferenciasPainel(cid, actor);
+}
+
+// ---------- 142: rótulos legíveis para a tela da conferência de integridade (GET /api/integridade, frente 137) ----------
+// A conferência devolve ids; a tela mostra "Fatura nº 12 · Cliente", "Placa ABC1D23"… para a pessoa achar o registro.
+// Só da empresa ativa (cada consulta filtra company_id) e só para quem tem seguranca.ver (a mesma permissão da conferência).
+const ROTULOS = {
+  fatura: { tabelas: ['invoices'], sql: "SELECT id, 'Fatura nº ' || number || COALESCE(' · ' || customer_name, '') AS r FROM invoices WHERE company_id = ? AND id IN (@IDS@)" },
+  lancamento: { tabelas: ['fin_entries'], sql: "SELECT id, 'Lançamento #' || id || COALESCE(' · ' || name, '') || COALESCE(' · ' || description, '') AS r FROM fin_entries WHERE company_id = ? AND id IN (@IDS@)" },
+  veiculo: { tabelas: ['fleet_vehicles'], sql: "SELECT id, 'Placa ' || plate || COALESCE(' · ' || model, '') AS r FROM fleet_vehicles WHERE company_id = ? AND id IN (@IDS@)" },
+  saida: { tabelas: ['fleet_uses', 'fleet_vehicles'], sql: "SELECT u.id, 'Saída #' || u.id || ' · placa ' || v.plate || COALESCE(' · ' || u.customer_name, '') AS r FROM fleet_uses u JOIN fleet_vehicles v ON v.id = u.vehicle_id WHERE u.company_id = ? AND u.id IN (@IDS@)" },
+  fechamento: { tabelas: ['rent_closings', 'reservation_requests'], sql: "SELECT c.id, 'Fechamento #' || c.id || COALESCE(' · pedido ' || r.code, '') || COALESCE(' · ' || r.customer_name, '') AS r FROM rent_closings c LEFT JOIN reservation_requests r ON r.id = c.reservation_id WHERE c.company_id = ? AND c.id IN (@IDS@)" },
+  contrato: { tabelas: ['contracts'], sql: "SELECT id, 'Contrato ' || COALESCE(number, '#' || id) AS r FROM contracts WHERE company_id = ? AND id IN (@IDS@)" },
+  os: { tabelas: ['fleet_work_orders'], sql: "SELECT id, 'OS nº ' || number || COALESCE(' · placa ' || plate, '') AS r FROM fleet_work_orders WHERE company_id = ? AND id IN (@IDS@)" },
+  contabil: { tabelas: ['acc_entries'], sql: "SELECT id, 'Lançamento contábil nº ' || number || COALESCE(' · ' || history, '') AS r FROM acc_entries WHERE company_id = ? AND id IN (@IDS@)" },
+  cliente: { tabelas: ['customers'], sql: "SELECT id, name || COALESCE(' · ' || doc, '') AS r FROM customers WHERE company_id = ? AND anonymized_at IS NULL AND id IN (@IDS@)" },
+};
+/** Conferência → tipo do registro, onde abrir (botão original do rail + aba) e o texto a procurar na lista. */
+export const INTEGRIDADE_ALVOS = {
+  fatura_paga_cobranca_aberta: { tipo: 'fatura', btn: '#btnFat', aba: '#ftTabs [data-ftpane="ftList"]' },
+  fatura_emitida_cobranca_paga: { tipo: 'fatura', btn: '#btnFat', aba: '#ftTabs [data-ftpane="ftList"]' },
+  fatura_ativa_cobranca_cancelada: { tipo: 'fatura', btn: '#btnFat', aba: '#ftTabs [data-ftpane="ftList"]' },
+  fatura_total_itens: { tipo: 'fatura', btn: '#btnFat', aba: '#ftTabs [data-ftpane="ftList"]' },
+  pago_sem_data: { tipo: 'lancamento', btn: '#btnFin', aba: '#finTabs [data-fpane="finList"]' },
+  baixa_em_dobro_caixa: { tipo: 'lancamento', btn: '#btnFin', aba: '#finTabs [data-fpane="cxContas"]' },
+  veiculo_locado_sem_saida: { tipo: 'veiculo', btn: '#btnFrota', aba: '#frotaTabs [data-fpane="frList"]' },
+  saida_aberta_carro_disponivel: { tipo: 'saida', btn: '#btnFrota', aba: '#frotaTabs [data-fpane="frList"]' },
+  fechamento_sem_cobranca: { tipo: 'fechamento', btn: '#btnCom', aba: '#comTabs [data-cpane="comRent"]' },
+  contrato_ativo_reserva_encerrada: { tipo: 'contrato', btn: '#btnCom', aba: '#comTabs [data-cpane="comContracts"]' },
+  os_concluida_sem_custo: { tipo: 'os', btn: '#btnFrota', aba: '#frotaTabs [data-fpane="frOS"]' },
+  lancamento_contabil_desequilibrado: { tipo: 'contabil', btn: '#btnCtb', aba: '#ctbTabs [data-ctbpane="ctbLanc"]' },
+  saldo_estoque_divergente: { tipo: 'estoque', btn: '#btnCompras', aba: '#ceTabs [data-cepane="ceInv"]' },
+  cliente_documento_repetido: { tipo: 'cliente', btn: '#btnCrm', aba: '#crmTabs [data-rpane="crmList"]' },
+};
+export function rotulosIntegridade(cid, actor, itens = []) {
+  human(actor);
+  requirePerm(actor, 'seguranca.ver', 'A conferência de integridade é de quem vê a Segurança (auditoria).');
+  if (!Array.isArray(itens) || itens.length > 40) throw prefsErr('Pedido inválido');
+  const out = {};
+  for (const it of itens) {
+    const alvo = INTEGRIDADE_ALVOS[it?.key];
+    if (!alvo) continue;
+    const ids = (Array.isArray(it.ids) ? it.ids : []).slice(0, 20).map(String);
+    const rot = {};
+    if (alvo.tipo === 'estoque') {
+      if (hasTable('stock_items') && hasTable('stock_locations')) {
+        for (const k of ids) {
+          const [item, loc] = k.split(':').map(Number);
+          const x = db.prepare(`SELECT i.description AS item, COALESCE(i.code, '') AS code, l.name AS local FROM stock_items i JOIN stock_locations l ON l.id = ? AND l.company_id = i.company_id
+            WHERE i.id = ? AND i.company_id = ?`).get(loc, item, cid);
+          if (x) rot[k] = `${x.code ? `${x.code} · ` : ''}${x.item} · ${x.local}`;
+        }
+      }
+    } else {
+      const R = ROTULOS[alvo.tipo];
+      const nums = ids.map(Number).filter((n) => Number.isInteger(n) && n > 0);
+      if (R && nums.length && R.tabelas.every(hasTable)) {
+        try {
+          for (const x of db.prepare(R.sql.replace('@IDS@', nums.map(() => '?').join(','))).all(cid, ...nums)) rot[String(x.id)] = String(x.r).slice(0, 140);
+        } catch (err) { console.error('Painel (rótulos da integridade):', err.message); }
+      }
+    }
+    out[it.key] = { ...alvo, rotulos: rot };
+  }
+  return { itens: out };
+}
+
+// ---------- 142: tempo real ----------
+// Depois que uma rota de módulo que mexe nos números do painel responde com sucesso, avisa (no máximo a cada 3 s por
+// empresa) as telas abertas daquela empresa: o socket recebe só { em } — nenhum dado. A tela busca o resumo de novo e o
+// servidor aplica as permissões de cada pessoa. Sem socket (licenciado, conexão caída), vale o intervalo de 2 minutos.
+export const painelEventos = new EventEmitter();
+const ROTAS_PAINEL = /^\/api\/(lion\/(reservations|quote)|rent|locacoes|contratos|frota|financeiro|caixa|cobranca|faturamento|tarefas|governanca|alcadas|ged|empresas|rh|licitacoes|portal|logistica)(\/|$)/;
+const pendentes = new Map();
+export function avisarPainel(cid) {
+  if (pendentes.has(cid)) return;
+  const tm = setTimeout(() => { pendentes.delete(cid); painelEventos.emit('mudou', { company_id: cid }); }, 3000);
+  tm.unref?.();
+  pendentes.set(cid, tm);
+}
+export function painelTempoReal() {
+  return (req, res, next) => {
+    if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS' || !ROTAS_PAINEL.test(req.path)) return next();
+    res.on('finish', () => {
+      if (res.statusCode >= 200 && res.statusCode < 300 && req.user?.id) avisarPainel(companyOf(req.user));
+    });
+    return next();
+  };
+}
+/** Liga o aviso ao Socket.io (uma linha em server.js, depois de criar o io). */
+export function ligarSocketPainel(io) {
+  painelEventos.on('mudou', ({ company_id }) => {
+    for (const s of io.sockets.sockets.values()) if (s.data?.user && companyOf(s.data.user) === company_id) s.emit('painel', { em: now() });
+  });
 }
 
 // ---------- rotas (/api/painel) ----------
 export function painelRouter({ auth }) {
   const r = express.Router();
-  r.get('/resumo', auth, (req, res) => {
+  const responder = (fn) => (req, res) => {
     try {
       res.set('Cache-Control', 'no-store');
-      res.json(resumoPainel(companyOf(req.user), { type: 'user', user: req.user }));
+      res.json(fn(req));
     } catch (err) {
-      const status = err.status || 500;
+      const status = err.status || (err.name === 'PermissionError' ? 403 : 500);
       if (status >= 500) console.error('Painel principal:', err);
       res.status(status).json({ error: err.message || 'Erro', code: err.code || null });
     }
-  });
+  };
+  const ator = (req) => ({ type: 'user', user: req.user });
+  r.get('/resumo', auth, responder((req) => resumoPainel(companyOf(req.user), ator(req), now(), { unidade: req.query.unidade })));
+  r.get('/preferencias', auth, responder((req) => preferenciasPainel(companyOf(req.user), ator(req))));
+  r.put('/preferencias', auth, responder((req) => salvarPreferencias(companyOf(req.user), ator(req), req.body || {})));
+  r.delete('/preferencias', auth, responder((req) => restaurarPreferencias(companyOf(req.user), ator(req))));
+  r.post('/integridade-rotulos', auth, responder((req) => rotulosIntegridade(companyOf(req.user), ator(req), req.body?.itens)));
   return r;
 }

@@ -52,6 +52,72 @@
 /* fundo translúcido igual ao dos cartões dos módulos (a tela tem papel de parede) */
 .mod-host .pe-painel .ds-card, .mod-host .pe-kpi, .mod-dlg .pe-painel .ds-card, .mod-dlg .pe-kpi { background: color-mix(in srgb, var(--panel) 88%, transparent); }
 
+/* ---------- 142: rodada 2 (personalizar, comparação, agenda, tendência, filtro de unidade, integridade) ---------- */
+.pe-head-acoes { display: flex; align-items: flex-end; gap: var(--s2); flex-wrap: wrap; justify-content: flex-end; }
+.pe-unid select { min-height: 36px; max-width: 220px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; font-size: 13px; }
+.pe-kpi .ds-kpi-delta { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pe-kpi .ds-kpi-delta.up { color: var(--ok); }
+.pe-kpi .ds-kpi-delta.down { color: var(--danger); }
+.pe-delta-base { color: var(--muted); font-weight: 400; }
+.pe-nota { margin: 0; font-size: 13px; color: var(--muted); }
+
+.pe-agenda, .pe-tend { display: grid; gap: var(--s2); padding: var(--s3) var(--s4); align-content: start; }
+.pe-agenda { container-type: inline-size; }
+.pe-ag-cols { display: grid; gap: var(--s3); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pe-ag-col { min-width: 0; display: grid; gap: var(--s1); align-content: start; }
+.pe-ag-h { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.pe-ag-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 300px; overflow-y: auto; }
+.pe-ag-item { width: 100%; display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: var(--s2); padding: 6px 8px; min-height: 44px;
+  border: 0; border-radius: 6px; background: transparent; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.pe-ag-item:hover { background: var(--tint); }
+.pe-ag-item:focus-visible, .pe-chip:focus-visible { outline: 2px solid var(--sal-red); outline-offset: 2px; }
+.pe-ag-hora { font-weight: 700; font-size: 14px; }
+.pe-ag-tx { display: grid; min-width: 0; }
+.pe-ag-tx b { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pe-ag-tx small { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pe-ag-placa { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; color: var(--text); letter-spacing: .3px; }
+/* cartão estreito (computador com a tendência ao lado, celular): retiradas em cima, devoluções embaixo */
+@container (max-width: 680px) { .pe-ag-cols { grid-template-columns: minmax(0, 1fr); } }
+.pe-ag-vazio, .pe-ag-mais { margin: 0; padding: 6px 8px; font-size: 13px; color: var(--muted); }
+
+.pe-tend-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); flex-wrap: wrap; }
+.pe-tend-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.pe-chip { min-height: 32px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+.pe-chip.active { border-color: var(--sal-red); color: var(--text); font-weight: 600; background: var(--tint); }
+.pe-tend-sub { margin: 0; font-size: 12px; color: var(--muted); }
+.pe-tend-chart { min-height: 190px; min-width: 0; overflow: hidden; }
+
+/* diálogo ⚙️ Personalizar */
+.pe-cfg-dlg { width: min(560px, 96vw); }
+.pe-cfg-body { padding: var(--s4); display: grid; gap: var(--s2); max-height: 78vh; overflow-y: auto; }
+.pe-cfg-nota { margin: 0; font-size: 13px; color: var(--muted); }
+.pe-cfg-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.pe-cfg-item { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.pe-cfg-item.off { opacity: .6; }
+.pe-cfg-ck { display: flex; align-items: center; gap: 8px; min-height: 40px; flex: 1; min-width: 0; cursor: pointer; font-size: 14px; }
+.pe-cfg-ck input { width: 20px; height: 20px; flex: none; }
+.pe-cfg-mv { display: flex; gap: 4px; flex: none; }
+.pe-cfg-mv .btn { min-width: 40px; min-height: 40px; }
+.pe-cfg-acoes { flex-wrap: wrap; }
+.pe-cfg-esp { flex: 1; }
+
+/* tela da conferência de integridade (Compliance › 🧪 Integridade — public/painel-integridade.js) */
+.ig-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); flex-wrap: wrap; }
+.ig-resumo { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; font-size: 14px; }
+.ig-lista { display: grid; gap: var(--s2); }
+.ig-item { padding: var(--s3) var(--s4); display: grid; gap: var(--s2); }
+.ig-item-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s2); }
+.ig-item-head b { font-size: 14px; }
+.ig-item-head .ds-badge { flex: none; white-space: nowrap; }
+.ig-onde { margin: 0; font-size: 12px; color: var(--muted); }
+.ig-casos { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.ig-caso { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 40px; padding: 6px 8px; border: 0; border-left: 3px solid var(--warn);
+  border-radius: 6px; background: transparent; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.ig-caso:hover { background: var(--tint); }
+.ig-caso:focus-visible { outline: 2px solid var(--sal-red); outline-offset: 2px; }
+.ig-caso span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ig-mais { margin: 0; font-size: 12px; color: var(--muted); }
+
 @media (min-width: 1280px) {
   .pe-kpis { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
 }
@@ -72,4 +138,15 @@
   .pe-kpi .ds-kpi-label { font-size: 12px; }
   .pe-pend-list { max-height: none; }
   .pe-atalhos-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* 142 */
+  .pe-head { flex-wrap: wrap; }
+  .pe-head-acoes { width: 100%; justify-content: flex-start; }
+  .pe-unid { flex: 1; min-width: 0; }
+  .pe-unid select { width: 100%; max-width: none; min-height: 40px; }
+  .pe-ag-cols { grid-template-columns: minmax(0, 1fr); }
+  .pe-ag-list { max-height: none; }
+  .pe-chip { min-height: 40px; }
+  .pe-delta-base { display: none; }
+  .ig-caso { min-height: 44px; }
+  .pe-cfg-dlg .btn, .pe-cfg-dlg .icon { min-height: 40px; min-width: 40px; }
 }

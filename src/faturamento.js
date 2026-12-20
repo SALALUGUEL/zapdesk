@@ -403,7 +403,7 @@ ${banner}
 // ---------- unidade (072) ----------
 /** Expressões SQL da unidade (só usadas para o restrito, com a 059/072 aplicadas). */
 const CAR_UNIT = (t) => `(SELECT v.unit_id FROM fleet_vehicles v WHERE v.company_id = ${t}.company_id AND v.plate = ${t}.plate)`;
-const INVOICE_UNIT_SQL = (t = 'i') => `COALESCE(${t}.unit_id, ${CAR_UNIT(t)})`;
+export const INVOICE_UNIT_SQL = (t = 'i') => `COALESCE(${t}.unit_id, ${CAR_UNIT(t)})`;
 const RECEIPT_UNIT_SQL = (t = 'r') => `COALESCE(${t}.unit_id, (SELECT ${INVOICE_UNIT_SQL('iu')} FROM invoices iu WHERE iu.id = ${t}.invoice_id))`;
 /** Unidade da fatura: a dela ou a do carro da placa. */
 export const invoiceUnitId = (cid, x) => x?.unit_id ?? (x?.plate ? unitOfPlate(cid, x.plate) : null);
