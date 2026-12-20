@@ -111,7 +111,8 @@ test('144: CSP rígida (script-src self, sem unsafe-inline) só na página do pa
     assert.equal(r.status, 200);
     assert.match(csp, /script-src 'self'(;|$)/, `${u}: ${csp}`);
     assert.match(csp, /script-src-attr 'none'/);
-    assert.ok(!csp.includes('unsafe-inline') && !csp.includes('unsafe-eval'), csp);
+    const scr = csp.split(';').find((d) => d.trim().startsWith('script-src ')) || '';
+    assert.ok(!scr.includes('unsafe-inline') && !csp.includes('unsafe-eval'), csp); // 147: estilo inline segue liberado (style-src)
     assert.match(csp, /object-src 'none'/); assert.match(csp, /frame-ancestors 'self'/);
     const html = await r.text();
     assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/i.test(html), 'página do painel sem <script> inline');
@@ -120,7 +121,8 @@ test('144: CSP rígida (script-src self, sem unsafe-inline) só na página do pa
     const r = await fetch(S.base + u);
     assert.equal(r.status, 200);
     const csp = r.headers.get('content-security-policy');
-    assert.ok(!csp.includes('script-src'), `${u} não deve ganhar a CSP do painel: ${csp}`);
+    if (u === '/ds-guia.html') assert.ok(!csp.includes('script-src'), `${u} não deve ganhar a CSP rígida: ${csp}`);
+    else assert.match(csp, /script-src 'self'; script-src-attr 'none'/);
     assert.match(csp, /object-src 'none'/);
   }
   const t = await fetch(`${S.base}/tema-inicial.js`);

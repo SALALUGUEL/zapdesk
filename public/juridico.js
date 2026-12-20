@@ -197,6 +197,7 @@ Referência: {{processo.codigo}} — {{processo.objeto}}.
     try { renderCase(await api(`/api/juridico/processos/${id}`)); } catch (err) { fail(err); }
   }
   function renderCase(c) {
+    const FC = window.fc.campo; // 147
     jr.cur = c;
     pane('jurProc');
     const m = jr.meta; const full = c.can_manage;
@@ -222,27 +223,27 @@ Referência: {{processo.codigo}} — {{processo.objeto}}.
       <h4 class="dash-h">👥 Partes</h4>
       ${c.parties.length ? `<table class="table com-table ds-table"><tr><th>Nome</th><th>Papel</th><th>CPF/CNPJ</th><th>Ligado a</th><th></th></tr>${c.parties.map((p) => `<tr><td>${esc(p.name)}${p.note ? `<br><small class="muted">${esc(p.note)}</small>` : ''}</td><td>${esc(p.role_label)}</td><td>${esc(p.doc_fmt || '—')}</td>
         <td>${p.customer_id ? '📇 Cliente (CRM)' : p.employee_id ? '👥 Colaborador (RH)' : '—'}</td><td>${full ? `<button type="button" class="btn small" data-jur-rmparte="${p.id}">Retirar</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma parte.</p>'}
-      ${full ? `<form class="rep-filters ds-toolbar" data-jur-form="parte">
-        <label>Papel <select name="role">${opt(m.roles, c.side === 'autor' ? 'reu' : 'autor')}</select></label>
-        <label>Ligar a <select name="link" data-jur-plink><option value="">texto livre</option><option value="cliente">cliente do CRM</option><option value="colaborador">colaborador do RH</option></select></label>
-        <span data-jur-pbox class="hidden"></span>
-        <label>Nome <input name="name" maxlength="160" /></label>
-        <label>CPF/CNPJ <input name="doc" maxlength="18" style="width:150px" /></label>
-        <button class="btn">➕ Incluir parte</button></form>` : ''}
+      ${full ? `<form class="fc-form" data-jur-form="parte" novalidate><div class="ds-form"><!-- 147: padrão .ds-form/.ds-field -->
+        ${FC('Papel', `<select name="role" required>${opt(m.roles, c.side === 'autor' ? 'reu' : 'autor')}</select>`, { obrigatorio: true, chave: 'papel' })}
+        ${FC('Ligar a', '<select name="link" data-jur-plink><option value="">texto livre</option><option value="cliente">cliente do CRM</option><option value="colaborador">colaborador do RH</option></select>', { dica: 'Cliente do CRM ou colaborador do RH preenchem o nome sozinhos.' })}
+        <div data-jur-pbox class="ds-full hidden"></div>
+        ${FC('Nome', '<input name="name" maxlength="160" />', { obrigatorio: true, chave: 'nome da parte', dica: 'Obrigatório no texto livre.' })}
+        ${FC('CPF/CNPJ', '<input name="doc" maxlength="18" inputmode="numeric" />', { chave: 'cpf/cnpj|cpf|cnpj' })}
+        <div class="ds-form-actions"><span data-jur-msg></span><button type="reset" class="btn">Cancelar</button><button class="btn primary">➕ Incluir parte</button></div></div></form>` : ''}
 
       <h4 class="dash-h">⏳ Prazos</h4>
       ${c.deadlines.length ? `<table class="table com-table ds-table"><tr><th>Prazo</th><th>Vencimento</th><th>Responsável</th><th>Situação</th><th></th></tr>${c.deadlines.map((d) => `<tr><td>${esc(d.title)}${d.note ? `<br><small class="muted">${esc(d.note)}</small>` : ''}${d.task_id ? ' <small class="muted">📋 tarefa</small>' : ''}${d.suggested_due ? `<br><small class="muted">${d.business_days} dias úteis${d.doubled ? ' em dobro' : ''} da intimação de ${brDate(d.intimation_date)} · sugestão ${brDate(d.suggested_due)}${d.suggested_due !== d.due_date ? ' (data alterada)' : ''}</small>` : ''}</td><td>${brDate(d.due_date)}</td><td>${esc(d.responsible_name || '—')}</td>
         <td>${d.alert ? tag(d.alert, d.alert === 'vencido' ? 'Vencido' : 'Vencendo') : tag(d.status, d.status_label)}${d.cancel_reason ? `<br><small>${esc(d.cancel_reason)}</small>` : ''}</td>
         <td>${full ? (d.status === 'aberto' ? `<button type="button" class="btn small" data-jur-cumprir="${d.id}">✅ Cumprido</button> <button type="button" class="btn small" data-jur-cancprazo="${d.id}">Cancelar</button>` : `<button type="button" class="btn small" data-jur-reabrir="${d.id}">↩️ Reabrir</button>`) : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum prazo.</p>'}
-      ${full ? `<form class="rep-filters ds-toolbar" data-jur-form="prazo">
-        <label style="flex:1">Prazo <input name="title" maxlength="200" required placeholder="ex.: Contestação" /></label>
-        <label title="Data da intimação ou da publicação (não a da disponibilização no DJe)">Intimação em <input type="date" name="intimation_date" data-jur-calc /></label>
-        <label>Dias úteis <input type="number" name="business_days" min="1" max="${m.max_prazo_dias || 365}" style="width:80px" placeholder="ex.: 15" data-jur-calc /></label>
-        <label class="check"><input type="checkbox" name="doubled" value="1" data-jur-calc /> contar em dobro</label>
-        <label>Vencimento <input type="date" name="due_date" required /></label>
-        <label>Responsável <select name="responsible_id">${list(m.users, '', '—')}</select></label>
-        <label class="check"><input type="checkbox" name="criar_tarefa" value="1" checked /> criar tarefa para o responsável</label>
-        <button class="btn">➕ Prazo</button></form>
+      ${full ? `<form class="fc-form" data-jur-form="prazo" novalidate><div class="ds-form"><!-- 147: padrão .ds-form/.ds-field -->
+        ${FC('Prazo', '<input name="title" maxlength="200" required placeholder="ex.: Contestação" />', { obrigatorio: true, cheio: true, chave: 'descreva o prazo' })}
+        ${FC('Intimação em', '<input type="date" name="intimation_date" data-jur-calc />', { dica: 'Data da intimação ou da publicação (não a da disponibilização no DJe).', chave: 'intimacao' })}
+        ${FC('Dias úteis', `<input type="number" name="business_days" min="1" max="${m.max_prazo_dias || 365}" placeholder="ex.: 15" data-jur-calc />`, { chave: 'prazo longo' })}
+        <label class="fc-check"><input type="checkbox" name="doubled" value="1" data-jur-calc /> contar em dobro</label>
+        ${FC('Vencimento', '<input type="date" name="due_date" required />', { obrigatorio: true, chave: 'vencimento' })}
+        ${FC('Responsável', `<select name="responsible_id">${list(m.users, '', '—')}</select>`, { chave: 'responsavel' })}
+        <label class="fc-check"><input type="checkbox" name="criar_tarefa" value="1" checked /> criar tarefa para o responsável</label>
+        <div class="ds-form-actions"><span data-jur-msg></span><button type="reset" class="btn">Cancelar</button><button class="btn primary">➕ Prazo</button></div></div></form>
         <div data-jur-calcout class="small-note"></div>
         <p class="muted small-note">Informando a intimação e os dias úteis, o sistema <b>sugere</b> o vencimento (CPC arts. 219 e 224: exclui o dia do começo e inclui o do vencimento; sem sábados, domingos, feriados nacionais, recesso de 20/12 a 20/01 e os feriados/suspensões locais cadastrados na aba ⏳ Prazos e audiências). A data continua editável: <b>confira no tribunal</b>. A tarefa leva só o título do prazo e o código ${esc(c.code)}.</p>` : ''}
 
@@ -251,13 +252,13 @@ Referência: {{processo.codigo}} — {{processo.objeto}}.
         <td><small>${esc(h.place || '')}${h.link ? ` <a href="${esc(h.link)}" target="_blank" rel="noopener noreferrer">link</a>` : ''}</small></td>
         <td>${tag(h.status, h.status_label)}${h.result_note ? `<br><small>${esc(h.result_note)}</small>` : ''}</td>
         <td>${full && h.status === 'agendada' ? `<button type="button" class="btn small" data-jur-aud="${h.id}" data-st="realizada">Realizada</button> <button type="button" class="btn small" data-jur-aud="${h.id}" data-st="redesignada">Redesignar</button> <button type="button" class="btn small" data-jur-aud="${h.id}" data-st="cancelada">Cancelar</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma audiência.</p>'}
-      ${full ? `<form class="rep-filters ds-toolbar" data-jur-form="audiencia">
-        <label>Tipo <select name="kind">${opt(m.hearing_kinds, 'conciliacao')}</select></label>
-        <label>Data <input type="date" name="date" required /></label>
-        <label>Hora <input type="time" name="time" /></label>
-        <label>Local <input name="place" maxlength="200" /></label>
-        <label>Link (https://) <input name="link" maxlength="500" /></label>
-        <button class="btn">➕ Audiência</button></form>` : ''}
+      ${full ? `<form class="fc-form" data-jur-form="audiencia" novalidate><div class="ds-form"><!-- 147: padrão .ds-form/.ds-field -->
+        ${FC('Tipo', `<select name="kind" required>${opt(m.hearing_kinds, 'conciliacao')}</select>`, { obrigatorio: true, chave: 'tipo' })}
+        ${FC('Data', '<input type="date" name="date" required />', { obrigatorio: true, chave: 'data' })}
+        ${FC('Hora', '<input type="time" name="time" />', { chave: 'hora|horario' })}
+        ${FC('Local', '<input name="place" maxlength="200" />', { chave: 'local' })}
+        ${FC('Link', '<input name="link" maxlength="500" placeholder="https://" data-fc-formato="^https://" data-fc-msg="O link precisa começar com https://" />', { cheio: true, chave: 'link' })}
+        <div class="ds-form-actions"><span data-jur-msg></span><button type="reset" class="btn">Cancelar</button><button class="btn primary">➕ Audiência</button></div></div></form>` : ''}
 
       <h4 class="dash-h">📜 Andamentos</h4>
       ${full ? `<form class="rep-filters ds-toolbar" data-jur-form="andamento">
@@ -288,11 +289,11 @@ Referência: {{processo.codigo}} — {{processo.objeto}}.
       <h4 class="dash-h">📎 Documentos e peças</h4>
       ${c.files.length ? `<table class="table com-table ds-table"><tr><th>Tipo</th><th>Título / arquivo</th><th>Incluído</th><th></th></tr>${c.files.map((f) => `<tr${f.archived_at ? ' class="inactive"' : ''}><td>${esc(f.kind_label)}</td><td>${esc(f.title || '')} <small class="muted">${esc(f.file_name || '')}</small>${f.archived_at ? ' <small>(arquivado)</small>' : ''}</td><td><small>${brDT(f.created_at)} ${esc(f.user_name || '')}</small></td>
         <td><a class="btn small" href="/api/juridico/documentos/${f.id}/arquivo?view=1" target="_blank" rel="noopener">👁️ Ver</a> ${full && !f.archived_at ? `<button type="button" class="btn small" data-jur-arqdoc="${f.id}">🗄️ Arquivar</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum documento.</p>'}
-      ${full ? `<form class="rep-filters ds-toolbar" data-jur-form="documento">
-        <label>Tipo <select name="kind">${opt(m.file_kinds, 'peticao')}</select></label>
-        <label style="flex:1">Título <input name="title" maxlength="160" /></label>
-        <label>Arquivo (PDF/imagem) <input type="file" name="file" accept="application/pdf,image/*" required /></label>
-        <button class="btn">📎 Incluir</button></form>
+      ${full ? `<form class="fc-form" data-jur-form="documento" novalidate><div class="ds-form"><!-- 147: padrão .ds-form/.ds-field -->
+        ${FC('Tipo', `<select name="kind" required>${opt(m.file_kinds, 'peticao')}</select>`, { obrigatorio: true, chave: 'tipo' })}
+        ${FC('Título', '<input name="title" maxlength="160" />', { chave: 'titulo' })}
+        ${FC('Arquivo (PDF/imagem)', '<input type="file" name="file" accept="application/pdf,image/*" required />', { obrigatorio: true, cheio: true, chave: 'arquivo|pdf|imagem' })}
+        <div class="ds-form-actions"><span data-jur-msg></span><button type="reset" class="btn">Cancelar</button><button class="btn primary">📎 Incluir</button></div></div></form>
         <p class="muted small-note">Arquivos guardados cifrados. Arquivar tira da lista principal, mas nada é apagado.</p>` : ''}
 
       <h4 class="dash-h">📝 Gerar documento a partir de modelo</h4>
@@ -304,12 +305,16 @@ Referência: {{processo.codigo}} — {{processo.objeto}}.
       <p class="muted small-note">O documento gerado fica congelado (com código SHA-256) para imprimir ou salvar em PDF. O sistema não envia nada: revise e envie você mesmo.</p>`;
     if (full) {
       const f = $('[data-jur-form="parte"]');
+      const nome = f.elements.name.closest('.ds-field');
       $('[data-jur-plink]', f).onchange = (ev) => {
         const box = $('[data-jur-pbox]', f); const t = ev.target.value;
         box.classList.toggle('hidden', !t);
         box.innerHTML = t ? linkField(t, t === 'cliente' ? 'customer_id' : 'employee_id', t === 'cliente' ? 'Cliente' : 'Colaborador') : '';
         wireLinks(box);
+        $(':scope > span:first-child', nome).classList.toggle('ds-req', !t); // 147: nome obrigatório só no texto livre
       };
+      f.addEventListener('reset', () => setTimeout(() => $('[data-jur-plink]', f).dispatchEvent(new Event('change')), 0));
+      $$('form[data-jur-form="parte"], form[data-jur-form="prazo"], form[data-jur-form="audiencia"], form[data-jur-form="documento"]', $('#jurDlg')).forEach((x) => window.fc.ligar(x, $('[data-jur-msg]', x))); // 147
       const fin = $('[data-jur-fin]'); if (fin) fin.onchange = () => $('[data-jur-finbox]').classList.toggle('hidden', !fin.checked);
       api('/api/juridico/modelos').then(({ list: tpls }) => { const s = $('#jurGenTpl'); if (s) s.innerHTML = tpls.length ? tpls.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join('') : '<option value="">— cadastre um modelo na aba 📝 Modelos —</option>'; }).catch(() => {});
     }
@@ -484,12 +489,21 @@ Referência: {{processo.codigo}} — {{processo.objeto}}.
     ev.preventDefault();
     const k = f.dataset.jurForm; const c = jr.cur;
     const body = Object.fromEntries(new FormData(f));
-    if (k === 'parte') { delete body.link; return act(() => api(`/api/juridico/processos/${c.id}/partes`, { method: 'POST', body }), 'Parte incluída'); }
+    // 147: formulários no padrão .ds-form — confere antes e liga o erro do servidor ao campo
+    const actForm = async (fn, msg) => {
+      if (!window.fc.validar(f)) return;
+      try { await fn(); if (msg) toast(msg); refreshBadge(); reload(); } catch (err) { window.fc.erroServidor(f, err, $('[data-jur-msg]', f)); }
+    };
+    if (k === 'parte') {
+      delete body.link;
+      if (!f.elements.link.value && !String(body.name || '').trim()) { window.fc.erroServidor(f, new Error('Informe o nome da parte (ou escolha o cliente/colaborador)'), $('[data-jur-msg]', f)); return; }
+      return actForm(() => api(`/api/juridico/processos/${c.id}/partes`, { method: 'POST', body }), 'Parte incluída');
+    }
     if (k === 'feriado') return act(() => api('/api/juridico/feriados', { method: 'POST', body }), 'Feriado/suspensão cadastrado', renderAgenda);
-    if (k === 'prazo') { body.criar_tarefa = f.criar_tarefa.checked ? '1' : ''; body.doubled = f.doubled.checked ? '1' : ''; return act(() => api(`/api/juridico/processos/${c.id}/prazos`, { method: 'POST', body }), body.criar_tarefa ? 'Prazo incluído e tarefa criada' : 'Prazo incluído'); }
-    if (k === 'audiencia') return act(() => api(`/api/juridico/processos/${c.id}/audiencias`, { method: 'POST', body }), 'Audiência incluída');
+    if (k === 'prazo') { body.criar_tarefa = f.criar_tarefa.checked ? '1' : ''; body.doubled = f.doubled.checked ? '1' : ''; return actForm(() => api(`/api/juridico/processos/${c.id}/prazos`, { method: 'POST', body }), body.criar_tarefa ? 'Prazo incluído e tarefa criada' : 'Prazo incluído'); }
+    if (k === 'audiencia') return actForm(() => api(`/api/juridico/processos/${c.id}/audiencias`, { method: 'POST', body }), 'Audiência incluída');
     if (k === 'andamento') return act(() => api(`/api/juridico/processos/${c.id}/andamentos`, { method: 'POST', body }), 'Andamento incluído');
-    if (k === 'documento') return act(() => api(`/api/juridico/processos/${c.id}/documentos`, { method: 'POST', body: new FormData(f) }), 'Documento incluído');
+    if (k === 'documento') return actForm(() => api(`/api/juridico/processos/${c.id}/documentos`, { method: 'POST', body: new FormData(f) }), 'Documento incluído');
     if (k === 'custo') {
       if (jr.meta.decision_kinds.includes(body.kind)) {
         if (!await sure(`${jr.meta.cost_kinds[body.kind]}: confirma que esta decisão foi tomada por uma pessoa autorizada? O sistema só registra.`)) return;

@@ -23,6 +23,7 @@
 // Documentação: docs/COMPRAS-ESTOQUE.md (seções 📋 Inventário, ⚠️ Divergências, 🔄 Reposição, 🖨️ Impressão).
 // ---------------------------------------------------------------------------
 import express from 'express';
+import { botaoImprimir } from './core/csp.js'; // 147: botão Imprimir sem handler inline (CSP rígida)
 import { db } from './db.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { PermissionError, can } from './core/permissions.js';
@@ -448,7 +449,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border:1px solid #b
 .grid{display:flex;gap:16px}.grid>div{flex:1;border:1px solid #ccc;padding:6px 8px}.sig{display:flex;gap:40px;margin-top:48px}.sig div{flex:1;border-top:1px solid #333;padding-top:4px;text-align:center}
 @media print{button{display:none}body{margin:8mm}}`;
 const page = (title, body) => `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${PRINT_CSS}</style></head><body>
-<button onclick="print()">🖨️ Imprimir / salvar em PDF</button>${body}</body></html>`;
+${botaoImprimir('🖨️ Imprimir / salvar em PDF')}${body}</body></html>`;
 const qtyBr = (q) => String(q).replace('.', ',');
 const stamp = () => new Date().toLocaleString('pt-BR', { timeZone: 'America/Cuiaba' });
 
@@ -549,7 +550,7 @@ export function suprimentosRouter({ auth }) {
   const doc = (fn) => (req, res) => {
     try {
       const d = fn(req);
-      res.set({ 'Content-Type': d.mime, 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:", 'X-Content-Type-Options': 'nosniff' });
+      res.set({ 'Content-Type': d.mime, 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; script-src-attr 'none'; img-src data:", 'X-Content-Type-Options': 'nosniff' });
       res.send(d.body);
     } catch (err) { res.status(err.status || 400).json({ error: err.message, code: err.code || null }); }
   };

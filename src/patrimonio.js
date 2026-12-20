@@ -33,6 +33,7 @@
 // Documentação: docs/PATRIMONIO.md
 // ---------------------------------------------------------------------------
 import express from 'express';
+import { botaoImprimir } from './core/csp.js'; // 147: botão Imprimir sem handler inline (CSP rígida)
 import multer from 'multer';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -947,7 +948,7 @@ table{border-collapse:collapse;width:100%;margin:8px 0}th,td{border:1px solid #c
 .label svg{width:96px;height:96px;flex:none}.label .code{font:700 26px/1.1 ui-monospace,Consolas,monospace;letter-spacing:1px}.label small{display:block;color:#333}
 @media print{button{display:none}body{margin:8mm}}`;
 const page = (title, body) => `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${PRINT_CSS}</style></head><body>
-<button onclick="print()">🖨️ Imprimir / salvar em PDF</button>${body}</body></html>`;
+${botaoImprimir('🖨️ Imprimir / salvar em PDF')}${body}</body></html>`;
 /** Termo de responsabilidade (do responsável atual, ou de uma transferência do histórico). */
 export function responsibilityTerm(cid, actor, id, movId = '') {
   const u = viewer(actor);
@@ -1114,7 +1115,7 @@ export function patrimonioRouter({ auth }) {
       const f = await fn(req);
       const html = f.mime.startsWith('text/html');
       res.set({ 'Content-Type': f.mime, 'Content-Disposition': `${html ? 'inline' : 'attachment'}; filename="${encodeURIComponent(f.name)}"`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
-        ...(html ? { 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" } : {}) });
+        ...(html ? { 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; script-src-attr 'none'" } : {}) });
       res.send(f.body);
     } catch (err) { res.status(err.status || 400).json({ error: err.message, code: err.code || null }); }
   };

@@ -1,4 +1,5 @@
 import express from 'express';
+import { botaoImprimir, SCRIPT_ACEITE } from '../core/csp.js'; // 147: botão Imprimir sem handler inline (CSP rígida)
 import multer from 'multer';
 import { db } from '../db.js';
 import { companyOf, audit } from '../core/tenancy.js';
@@ -106,7 +107,7 @@ export function contractsRouter({ auth, sendText, recordOutgoing }) {
       const warn = row.status === 'cancelado' ? `CANCELADO — ${k.escHtml(row.cancel_reason || '')}` : detail.outdated ? 'DESATUALIZADO — a reserva mudou depois da emissão' : '';
       res.setHeader('Cache-Control', 'no-store');
       res.type('html').send(k.contractPage(row, {
-        banner: `<div class="ct-bar"><button onclick="print()">🖨️ Imprimir / salvar PDF</button><span>${k.escHtml(k.CONTRACT_STATUS[row.status])}</span>${warn ? `<span class="ct-warn">${warn}</span>` : ''}</div>`,
+        banner: `<div class="ct-bar">${botaoImprimir()}<span>${k.escHtml(k.CONTRACT_STATUS[row.status])}</span>${warn ? `<span class="ct-warn">${warn}</span>` : ''}</div>`,
       }));
     } catch (err) { res.status(err.status || 404).type('text').send(err.message); }
   });
@@ -146,7 +147,7 @@ export function contractsRouter({ auth, sendText, recordOutgoing }) {
       const warn = row.status === 'cancelado' ? `CANCELADO — ${k.escHtml(row.cancel_reason || '')}` : '';
       res.setHeader('Cache-Control', 'no-store');
       res.type('html').send(ad.amendmentPage(row, {
-        banner: `<div class="ct-bar"><button onclick="print()">🖨️ Imprimir / salvar PDF</button><span>${k.escHtml(ad.AMENDMENT_STATUS[row.status])}</span>${warn ? `<span class="ct-warn">${warn}</span>` : ''}</div>`,
+        banner: `<div class="ct-bar">${botaoImprimir()}<span>${k.escHtml(ad.AMENDMENT_STATUS[row.status])}</span>${warn ? `<span class="ct-warn">${warn}</span>` : ''}</div>`,
       }));
     } catch (err) { res.status(err.status || 404).type('text').send(err.message); }
   });
@@ -187,7 +188,7 @@ export function mountPublicContracts(app, { note }) {
 <style>body{font-family:system-ui,sans-serif;background:#f3f3f3;color:#111;margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:16px}div{background:#fff;padding:28px;border-radius:12px;max-width:440px;box-shadow:0 1px 4px rgba(0,0,0,.12)}</style></head>
 <body><div><h2>${k.escHtml(title)}</h2><p>${k.escHtml(msg)}</p></div></body></html>`;
 
-  const acceptForm = (v, { what = 'contrato', from = '/contrato/', to = '/api/public/contracts/' } = {}) => `<form id="acc" class="no-print" style="margin-top:28px;padding:16px;border:2px solid #111;border-radius:10px;font-family:system-ui,sans-serif">
+  const acceptForm = (v, { what = 'contrato', from = '/contrato/', to = '/api/public/contracts/' } = {}) => `<form id="acc" class="no-print" data-de="${from}" data-para="${to}" style="margin-top:28px;padding:16px;border:2px solid #111;border-radius:10px;font-family:system-ui,sans-serif">
   <h2 style="margin-top:0">Aceite do ${what}</h2>
   <label style="display:block;margin-bottom:10px">Seu ${v.doc_kind}<br><input name="doc" inputmode="numeric" autocomplete="off" required style="font-size:17px;padding:8px;width:100%;max-width:260px;box-sizing:border-box"></label>
   <label style="display:flex;gap:8px;align-items:flex-start;margin-bottom:14px"><input type="checkbox" name="agree" required style="width:20px;height:20px"> <span>Li todo o ${what} acima e <b>aceito</b> as condições.</span></label>
@@ -195,19 +196,7 @@ export function mountPublicContracts(app, { note }) {
   <p id="msg" role="status" style="margin:12px 0 0"></p>
   <p style="font-size:12px;color:#555">Ao aceitar, registramos data, hora, endereço IP, navegador e o código do texto, como prova do aceite.</p>
 </form>
-<script>
-document.getElementById('acc').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const f = e.target, msg = document.getElementById('msg'), b = f.querySelector('button');
-  b.disabled = true; msg.textContent = 'Enviando…';
-  try {
-    const r = await fetch(location.pathname.replace('${from}', '${to}') + '/accept', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ doc: f.doc.value, agree: f.agree.checked }) });
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.error || 'Erro');
-    location.reload();
-  } catch (err) { msg.textContent = err.message; msg.style.color = '#a40000'; b.disabled = false; }
-});
-</script>`;
+${SCRIPT_ACEITE}`;
 
   app.get('/contrato/:token', (req, res) => {
     const v = k.publicView(req.params.token);
@@ -219,7 +208,7 @@ document.getElementById('acc').addEventListener('submit', async (e) => {
     const form = acceptForm(v);
     if (v.state === 'aceito') {
       return page(res, k.contractPage({ ...row, status: 'aceito_publico' }, {
-        banner: '<div class="ct-bar"><b>✅ Contrato aceito.</b> Obrigado! <button onclick="print()">Salvar/Imprimir</button></div>', signatures: false,
+        banner: `<div class="ct-bar"><b>✅ Contrato aceito.</b> Obrigado! ${botaoImprimir('Salvar/Imprimir')}</div>`, signatures: false,
         extra: `<p class="ct-foot">Aceito em ${k.escHtml(k.fmtDateTime(v.accepted_at))} (horário de Cuiabá).</p>`,
       }));
     }
@@ -236,7 +225,7 @@ document.getElementById('acc').addEventListener('submit', async (e) => {
     const row = { number: v.number, html: v.html, sha256: v.sha256, status: 'emitido' };
     if (v.state === 'aceito') {
       return page(res, ad.amendmentPage(row, {
-        banner: '<div class="ct-bar"><b>✅ Aditivo aceito.</b> Obrigado! <button onclick="print()">Salvar/Imprimir</button></div>', signatures: false,
+        banner: `<div class="ct-bar"><b>✅ Aditivo aceito.</b> Obrigado! ${botaoImprimir('Salvar/Imprimir')}</div>`, signatures: false,
         extra: `<p class="ct-foot">Aceito em ${k.escHtml(k.fmtDateTime(v.accepted_at))} (horário de Cuiabá).</p>`,
       }));
     }

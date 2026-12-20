@@ -100,6 +100,10 @@ Use-o para conferir o visual antes de criar uma tela.
   (`.ds-field.invalid`, `aria-invalid`, mensagem embaixo) e o foco vai para o primeiro. `fc.erroServidor(form, err, msgEl)`
   mostra o erro do servidor no rodapé e embaixo do campo citado na mensagem (rótulo ou `chave: 'cpf|cnpj'`).
 - Já usam: novo colaborador (RH), processo (Jurídico), cadastro de veículo (Frota) e requisição de compra (Compras).
+  Frente 147: incluir documento e registrar afastamento (ficha do colaborador, RH); incluir parte, prazo, audiência e
+  documento (processo, Jurídico); emitir pedido e receber mercadoria (pedido, Compras). Formulário embutido numa ficha usa
+  `<form class="fc-form" novalidate>` sem o topo, com rodapé `Cancelar` (`type="reset"`, que também limpa os erros) e o botão de salvar.
+- Filtros de relatório e barras de busca continuam em `.rep-filters`/`.ds-toolbar` (não são cadastro).
 - CSP do painel (frente 144): nada de `onclick=`/`onerror=` no HTML montado nem `<script>` inline — use `addEventListener`
   ou `el.onclick = …` (o teste `test/144-csp-ux.test.js` falha se aparecer). `/ds-guia.html` recebe a mesma CSP desde a 145
   (o script dele está em `public/ds-guia.js`).
@@ -110,6 +114,9 @@ Use-o para conferir o visual antes de criar uma tela.
   e usa `await`. Num evento que precisava do resultado na hora (Esc de um diálogo, clique num link de download), segure o evento
   (`e.preventDefault()`) e faça a ação depois da resposta. O teste `test/145-ux-r3.test.js` falha se aparecer um nativo novo.
 - `cxPrompt` / `cxEscolher` (public/comercial-ux.js) são nomes antigos que só repassam para `dsPrompt` / `dsEscolher`.
+- Páginas que o SERVIDOR monta (impressão, 2ª via, fatura/contrato públicos — frente 147): botão Imprimir com
+  `botaoImprimir()` de `src/core/csp.js` (`<button data-imprimir>` + `public/imprimir.js`); copiar/selecionar com
+  `data-copiar="id"`/`data-selecionar`. Nada de `onclick=` nem `<script>` inline (`test/147-csp-paginas.test.js` falha).
 
 ## Regras
 - Nada de cor fixa fora dos tokens; tudo funciona no modo escuro.

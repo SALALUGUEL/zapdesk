@@ -8,6 +8,7 @@
 //     pagamento pendente ou solicitação de manutenção com a conversa aberta.
 // ---------------------------------------------------------------------------
 import { db, getSetting } from '../db.js';
+import { botaoImprimir } from '../core/csp.js'; // 147: botão Imprimir sem handler inline (CSP rígida)
 import { audit, companySetting, setCompanySetting } from '../core/tenancy.js';
 import { ValidationError } from '../core/validate.js';
 import { getCustomer, customerDetail, anonymizeBySystem, customerForChat } from './customers.js';
@@ -151,7 +152,7 @@ export function subjectReportHtml(r) {
   @media (max-width: 640px) { .page { padding: 20px 16px; margin: 8px; } table { font-size: 12px; } }
   @media print { body { background: #fff; } .bar { display: none; } .page { box-shadow: none; margin: 0; max-width: none; padding: 0; } }
 </style></head><body>
-<div class="bar"><a class="btn" href="?format=json" download>⬇️ Baixar dados (arquivo)</a><button onclick="window.print()">🖨️ Imprimir / salvar PDF</button></div>
+<div class="bar"><a class="btn" href="?format=json" download>⬇️ Baixar dados (arquivo)</a>${botaoImprimir()}</div>
 <div class="page">
   <h1>Relatório de dados pessoais do titular</h1>
   <div class="muted">Lei Geral de Proteção de Dados (Lei 13.709/2018), art. 18 · gerado em ${dt(r.gerado_em)}</div>

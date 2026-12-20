@@ -6,6 +6,7 @@
 //  POST /webchat/api/send      { text }                 (cabeçalho X-Webchat-Token)
 //  GET  /webchat/api/messages?after=<cursor>            (cabeçalho X-Webchat-Token)
 //  GET  /webchat/api/media/:id?t=<token>
+import crypto from 'node:crypto';
 import express from 'express';
 import * as wc from './webchat.js';
 
@@ -40,13 +41,14 @@ export function mountWebchat(app) {
   // janela do chat: pode ficar dentro dos sites autorizados
   r.get('/', (req, res) => {
     const s = wc.webchatSettings();
+    const nonce = crypto.randomBytes(16).toString('base64'); // 147: script da janela só com nonce (nada de 'unsafe-inline')
     res.removeHeader('X-Frame-Options');
     res.set({
-      'Content-Security-Policy': `frame-ancestors 'self' ${s.origins.join(' ')}; default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'`,
+      'Content-Security-Policy': `frame-ancestors 'self' ${s.origins.join(' ')}; default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'nonce-${nonce}'; script-src-attr 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; connect-src 'self'`,
       'Cache-Control': 'no-store',
       'Referrer-Policy': 'no-referrer',
     });
-    res.type('html').send(framePage(s));
+    res.type('html').send(framePage(s, nonce));
   });
   app.use('/webchat', r);
 
@@ -100,7 +102,7 @@ const LOADER = `(function () {
   }).catch(function () {});
 })();`;
 
-function framePage(s) {
+function framePage(s, nonce) {
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
@@ -156,7 +158,7 @@ ${s.enabled ? `
   <textarea id="text" placeholder="Escreva sua mensagem…" maxlength="${wc.MAX_TEXT}" aria-label="Mensagem"></textarea>
   <button class="btn" id="send" type="button" aria-label="Enviar">➤</button>
 </footer>` : '<div class="off">O chat está indisponível no momento. 🙏</div>'}
-<script>
+<script nonce="${nonce}">
 (function () {
   var params = new URLSearchParams(location.search);
   var embed = params.get('embed') === '1';

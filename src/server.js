@@ -127,6 +127,7 @@ import { REVIEW_DEFAULTS, validReviewUrl } from './avaliacao.js';
 import * as ativa from './core/empresa-ativa.js'; // 111: empresa ativa (multi-CNPJ) e atendimento só na empresa principal
 import { rastreioAjustes, integridadeRouter } from './core/integridade.js'; // 137: auditoria dos ajustes antigos e conferência de integridade
 import { listRoutes } from './core/rotas.js'; // 138: lista das rotas para a varredura de segurança (só nos testes)
+import { CSP_BASE, cspHtmlRigida, cspPainel } from './core/csp.js'; // 147
 
 const PORT = Number(process.env.PORT || 3000);
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -141,10 +142,11 @@ app.use((req, res, next) => {
   res.setHeader('Referrer-Policy', 'same-origin');
   // 138: CSP de base (não restringe scripts/estilos: a tela usa estilos inline e janelas de impressão com script);
   // as rotas de arquivo e o chat do site trocam por uma política própria mais estrita. HSTS só em HTTPS.
-  res.setHeader('Content-Security-Policy', "object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'");
+  res.setHeader('Content-Security-Policy', CSP_BASE);
   if (req.secure || req.headers['x-forwarded-proto'] === 'https') res.setHeader('Strict-Transport-Security', 'max-age=15552000');
   next();
 });
+app.use(cspHtmlRigida); // 147: respostas HTML sem política própria → só scripts de arquivo do servidor, nada inline
 // Guarda o corpo bruto só dos webhooks de pagamento e do WhatsApp oficial (para conferir a assinatura)
 app.use(express.json({ limit: '1mb', verify: (req, res, buf) => { if (req.url.startsWith('/api/payments/webhook/') || req.url.startsWith('/webhooks/whatsapp')) req.rawBody = Buffer.from(buf); } }));
 // WhatsApp oficial (Meta): público, conferido por assinatura, desligado enquanto o provedor ativo for o Baileys
@@ -1676,15 +1678,15 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('href="/css/formularios.css"', `href="/css/formularios.css?v=${BUILD}"`) // 144
   .replace('src="/app.js"', `src="/app.js?v=${BUILD}"`);
 // 144: CSP rígida de scripts no painel — só arquivos do próprio servidor, nenhum script nem handler inline (onclick=…).
-// Estilos inline continuam liberados (a tela usa style=). /ajuda.html, o portal e as páginas de impressão ficam com a CSP de base (/ds-guia.html recebe esta desde a 145).
-const CSP_PAINEL = "script-src 'self'; script-src-attr 'none'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'";
+// 147: também connect/img/media/font/style restritos (cspPainel em src/core/csp.js); as demais páginas HTML do servidor
+// (impressões, 2ª via, fatura/contrato públicos, ajuda) recebem script-src 'self' pelo cspHtmlRigida. /ds-guia.html recebe a do painel (145).
 app.get(['/', '/index.html'], (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
-  res.setHeader('Content-Security-Policy', CSP_PAINEL);
+  res.setHeader('Content-Security-Policy', cspPainel(req.headers.host));
   res.type('html').send(indexHtml());
 });
 // 145: o guia visual também com a CSP rígida (o script inline e o onsubmit= foram para public/ds-guia.js)
-app.get('/ds-guia.html', (req, res) => { res.setHeader('Cache-Control', 'no-cache'); res.setHeader('Content-Security-Policy', CSP_PAINEL); res.sendFile('ds-guia.html', { root: path.resolve('public') }); });
+app.get('/ds-guia.html', (req, res) => { res.setHeader('Cache-Control', 'no-cache'); res.setHeader('Content-Security-Policy', cspPainel(req.headers.host)); res.sendFile('ds-guia.html', { root: path.resolve('public') }); });
 app.use(express.static(path.resolve('public'), {
   setHeaders: (res, file) => {
     if (/\.(html|css|js|webmanifest)$/.test(file)) res.setHeader('Cache-Control', 'no-cache');

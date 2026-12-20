@@ -179,6 +179,7 @@
     $$('#rhCol [data-rhsec]').forEach((p) => p.classList.toggle('hidden', p.dataset.rhsec !== sec));
   }
   function renderEmployee(e) {
+    const FC = window.fc.campo; // 147
     rh.cur = e;
     pane('rhCol');
     const m = rh.meta; const full = e.can_manage;
@@ -223,16 +224,18 @@
         <td>${tag(d.status, { vencido: 'Vencido', vencendo: 'Vencendo', ok: 'Em dia', sem_validade: 'Sem validade' }[d.status])}</td>
         <td class="ds-actions">${d.has_file ? `<a class="btn small" href="/api/rh/documentos/${d.id}/arquivo?view=1" target="_blank" rel="noopener">👁️ Ver</a>` : ''} <button type="button" class="btn small" data-rh-renovar="${d.id}">🔁 Renovar</button> <button type="button" class="btn small" data-rh-arquivar="${d.id}">🗄️ Arquivar</button></td></tr>`).join('')}</table></div>` : '<div class="ds-empty"><div class="ds-empty-icon" aria-hidden="true">📄</div><div class="ds-empty-title">Nenhum documento</div><div>Inclua CNH, ASO e os demais documentos abaixo; a validade gera o alerta automático.</div></div>'}
       <h4 class="ds-section-title">Incluir documento</h4>
-      <form class="rep-filters p-card-form" data-rh-form="doc">
-        <label>Tipo <select name="type">${opt(m.doc_types, 'cnh')}</select></label>
-        ${m.aso_kinds ? `<label>Tipo do ASO <select name="aso_kind">${opt(m.aso_kinds, '', '—')}</select></label>` : ''}
-        <label>Número <input name="number" maxlength="60" style="width:120px" /></label>
-        <label>Categoria (CNH) <input name="category" maxlength="10" style="width:60px" /></label>
-        <label>Emissão <input type="date" name="issued_at" /></label>
-        <label>Validade <input type="date" name="expires_at" /></label>
-        <label>Arquivo (PDF/imagem) <input type="file" name="file" accept="application/pdf,image/*" /></label>
-        <label style="flex:1">Observação <input name="note" maxlength="1000" /></label>
-        <button class="btn primary">📎 Incluir documento</button>
+      <form class="fc-form p-card-form" data-rh-form="doc" novalidate><!-- 147: padrão .ds-form/.ds-field (window.fc) -->
+        <div class="ds-form">
+        ${FC('Tipo', `<select name="type" required>${opt(m.doc_types, 'cnh')}</select>`, { obrigatorio: true, chave: 'tipo de documento' })}
+        ${m.aso_kinds ? FC('Tipo do ASO', `<select name="aso_kind">${opt(m.aso_kinds, '', '—')}</select>`, { chave: 'tipo de aso' }) : ''}
+        ${FC('Número', '<input name="number" maxlength="60" />')}
+        ${FC('Categoria (CNH)', '<input name="category" maxlength="10" placeholder="ex.: AB" />')}
+        ${FC('Emissão', '<input type="date" name="issued_at" />', { chave: 'emissao' })}
+        ${FC('Validade', '<input type="date" name="expires_at" />', { dica: 'Obrigatória para CNH e ASO.', chave: 'validade' })}
+        ${FC('Arquivo (PDF/imagem)', '<input type="file" name="file" accept="application/pdf,image/*" />', { cheio: true, chave: 'arquivo' })}
+        ${FC('Observação', '<input name="note" maxlength="1000" />', { cheio: true })}
+        <div class="ds-form-actions"><span data-rh-msg></span><button type="reset" class="btn">Cancelar</button><button class="btn primary">📎 Incluir documento</button></div>
+        </div>
       </form>
       <p class="muted small-note">CNH e ASO exigem a validade (é ela que gera o alerta de vencendo, ${m.expiring_days} dias antes). ASO: sem validade digitada, ela sai da emissão + periodicidade do cargo (🏷️ Cargos); demissional não tem validade. Arquivos guardados cifrados. Arquivar tira das listas e dos alertas, mas nada é apagado.</p>
       </section>` : ''}
@@ -243,13 +246,13 @@
 
       <section class="ds-tabpanel hidden" data-rhsec="afast">
       ${activeLeaves.length || e.leaves.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Tipo</th><th>Período</th><th>Dias</th><th>Situação</th><th></th></tr>${e.leaves.map((l) => leaveRow(l, false)).join('')}</table></div>` : '<div class="ds-empty"><div class="ds-empty-icon" aria-hidden="true">🩺</div><div class="ds-empty-title">Nenhum registro</div><div>Atestados, licenças, faltas e férias deste colaborador aparecem aqui.</div></div>'}
-      ${full && e.status === 'ativo' ? `<h4 class="ds-section-title">Registrar afastamento, atestado, licença ou falta</h4><form class="rep-filters p-card-form" data-rh-form="afast">
-        <label>Tipo <select name="kind">${opt(Object.fromEntries(Object.entries(m.leave_kinds).filter(([k]) => k !== 'ferias')), 'atestado')}</select></label>
-        <label>Início <input type="date" name="start_date" required /></label>
-        <label>Fim <input type="date" name="end_date" /></label>
-        <label>Anexo <input type="file" name="file" accept="application/pdf,image/*" /></label>
-        <label style="flex:1">Observação (sem CID/diagnóstico) <input name="note" maxlength="1000" /></label>
-        <button class="btn primary">➕ Registrar</button></form>` : ''}
+      ${full && e.status === 'ativo' ? `<h4 class="ds-section-title">Registrar afastamento, atestado, licença ou falta</h4><form class="fc-form p-card-form" data-rh-form="afast" novalidate><div class="ds-form"><!-- 147: padrão .ds-form/.ds-field -->
+        ${FC('Tipo', `<select name="kind" required>${opt(Object.fromEntries(Object.entries(m.leave_kinds).filter(([k]) => k !== 'ferias')), 'atestado')}</select>`, { obrigatorio: true, chave: 'tipo' })}
+        ${FC('Início', '<input type="date" name="start_date" required />', { obrigatorio: true, chave: 'data de inicio' })}
+        ${FC('Fim', '<input type="date" name="end_date" />', { dica: 'Vazio = um dia só.', chave: 'o fim|periodo|dias' })}
+        ${FC('Anexo', '<input type="file" name="file" accept="application/pdf,image/*" />', { chave: 'arquivo' })}
+        ${FC('Observação (sem CID/diagnóstico)', '<input name="note" maxlength="1000" />', { cheio: true })}
+        <div class="ds-form-actions"><span data-rh-msg></span><button type="reset" class="btn">Cancelar</button><button class="btn primary">➕ Registrar</button></div></div></form>` : ''}
       </section>
 
       <section class="ds-tabpanel hidden" data-rhsec="dp"><div id="rhDpEmp"></div></section>
@@ -257,6 +260,7 @@
     $$('#rhCol [data-rhficha]').forEach((b) => { b.onclick = () => fichaTab(b.dataset.rhficha); });
     const keep = rh.fichaTab && rh.fichaTab.id === e.id && $(`#rhCol [data-rhficha="${rh.fichaTab.sec}"]`) ? rh.fichaTab.sec : 'dados';
     fichaTab(keep);
+    $$('#rhCol form[data-rh-form="doc"], #rhCol form[data-rh-form="afast"]').forEach((f) => window.fc.ligar(f, $('[data-rh-msg]', f))); // 147
     window.rhPessoal?.employee(e, $('#rhDpEmp')); // 089: checklists e itens entregues
     if (full) trocasCargo(e.id); // 112
   }
@@ -672,8 +676,13 @@
     const f = ev.target.closest('[data-rh-form]'); if (!f) return;
     ev.preventDefault();
     const k = f.dataset.rhForm; const e = rh.cur;
-    if (k === 'doc') return act(() => api(`/api/rh/colaboradores/${e.id}/documentos`, { method: 'POST', body: new FormData(f) }), 'Documento incluído', reload);
-    if (k === 'afast') return act(() => api(`/api/rh/colaboradores/${e.id}/afastamentos`, { method: 'POST', body: new FormData(f) }), 'Registrado', reload);
+    if (k === 'doc' || k === 'afast') { // 147: erro embaixo do campo (window.fc), inclusive o que vem do servidor
+      if (!window.fc.validar(f)) return;
+      const url = `/api/rh/colaboradores/${e.id}/${k === 'doc' ? 'documentos' : 'afastamentos'}`;
+      return (async () => {
+        try { await api(url, { method: 'POST', body: new FormData(f) }); toast(k === 'doc' ? 'Documento incluído' : 'Registrado'); refreshBadge(); reload(); } catch (err) { window.fc.erroServidor(f, err, $('[data-rh-msg]', f)); }
+      })();
+    }
     if (k === 'ferias') return submitVacation(f, e, ev.submitter?.value === 'conferir');
     if (k === 'regras') {
       const body = Object.fromEntries(new FormData(f));

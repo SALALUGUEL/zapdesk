@@ -253,6 +253,8 @@
   window.dsFormLigar = (form, msgEl) => {
     const limpa = (e) => { const f = e.target.closest('.ds-field'); if (f?.classList.contains('invalid')) desmarcarCampo(f); if (msgEl) msgEl.textContent = ''; };
     form.addEventListener('input', limpa); form.addEventListener('change', limpa);
+    // 147: "Cancelar" (type=reset) dos formulários embutidos também limpa os erros
+    form.addEventListener('reset', () => { form.querySelectorAll('.ds-field.invalid').forEach(desmarcarCampo); if (msgEl) msgEl.textContent = ''; });
     return form;
   };
   // nome antigo (144), usado por rh.js, juridico.js, compras.js, app.js…: só repassa para as dsForm*
