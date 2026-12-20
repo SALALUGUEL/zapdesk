@@ -12,7 +12,7 @@ import { requirePerm, PermissionError } from '../core/permissions.js';
 import { audit } from '../core/tenancy.js';
 import { normPhone } from '../core/validate.js';
 import { encrypt, decrypt, sniffMime } from '../crm/documents.js';
-import { bumpKm, today, extraAlerts } from './store.js';
+import { bumpKm, today, extraAlerts, batchRows, BATCH_IDS } from './store.js';
 
 migration('033_vistoria', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS fleet_inspections (
@@ -402,7 +402,8 @@ export function reviewDriverInspection(companyId, actor, id, b = {}) {
 // pendência do carro: checklist do motorista esperando a equipe conferir
 extraAlerts.push((v) => {
   if (!v.company_id) return [];
-  const n = db.prepare("SELECT COUNT(*) FROM fleet_inspections WHERE vehicle_id = ? AND source = 'motorista' AND review_status = 'pendente'").pluck().get(v.id);
+  const b = batchRows('insp_pend', v.id, (j) => db.prepare(`SELECT vehicle_id, COUNT(*) AS n FROM fleet_inspections WHERE vehicle_id IN ${BATCH_IDS} AND source = 'motorista' AND review_status = 'pendente' GROUP BY vehicle_id`).all(j)); // 141
+  const n = b ? (b[0]?.n || 0) : db.prepare("SELECT COUNT(*) FROM fleet_inspections WHERE vehicle_id = ? AND source = 'motorista' AND review_status = 'pendente'").pluck().get(v.id);
   return n ? [{ kind: 'vistoria', level: 'proximo', text: `Checklist de retirada do motorista aguardando conferência${n > 1 ? ` (${n})` : ''}` }] : [];
 });
 

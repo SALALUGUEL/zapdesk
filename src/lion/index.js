@@ -95,6 +95,7 @@ import './assistente.js'; // 132 (Lion: assistente interno por módulo, avisos, 
 import '../painel-exec.js'; // 142 (painel principal r2: preferências por pessoa — indicadores e atalhos escolhidos e ordenados)
 import './gestao.js'; // 140 (Lion r2: setor de cada assunto, FAQ da empresa com revisão humana, feedback, indicadores e resumo no encaminhamento)
 import '../bi-gerencial.js'; // 139 (SAL BI r2: DRE mês a mês, TCO por carro, aging de contas a pagar e favoritos no hub; PDF do hub em bi-pdf.js)
+import '../frota/ficha-lote.js'; // 141 (frota: foto própria do carro e ações em lote; calendário e pendências em lote sem tabela nova)
 import '../core/indices-137.js'; // 137 (SAL CORE + QUALITY: índices medidos com EXPLAIN QUERY PLAN, rastreio dos ajustes antigos e conferência de integridade)
 import { sweepExpired } from './reservations.js';
 

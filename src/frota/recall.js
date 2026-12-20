@@ -234,7 +234,8 @@ export function vehicleRecalls(cid, actor, vehicleId) {
 // pendência do carro: recall pendente ou agendado em campanha ativa
 f.extraAlerts.push((v) => {
   if (!v.company_id || ['vendido', 'inativo'].includes(v.status)) return [];
-  return db.prepare("SELECT r.title, rv.status, rv.scheduled_date FROM fleet_recall_vehicles rv JOIN fleet_recalls r ON r.id = rv.recall_id WHERE rv.vehicle_id = ? AND r.status = 'ativa' AND rv.status IN ('pendente', 'agendado')").all(v.id)
+  const SQL = "SELECT rv.vehicle_id, r.title, rv.status, rv.scheduled_date FROM fleet_recall_vehicles rv JOIN fleet_recalls r ON r.id = rv.recall_id WHERE rv.vehicle_id IN %IDS% AND r.status = 'ativa' AND rv.status IN ('pendente', 'agendado') ORDER BY rv.id";
+  return (f.batchRows('recalls', v.id, (j) => db.prepare(SQL.replace('%IDS%', f.BATCH_IDS)).all(j)) ?? db.prepare(SQL.replace('%IDS%', '(?)')).all(v.id)) // 141: em lote nas listas
     .map((x) => ({ kind: 'recall', level: x.status === 'pendente' ? 'vencido' : 'proximo', text: x.status === 'pendente' ? `Recall pendente: ${x.title}` : `Recall agendado para ${x.scheduled_date.split('-').reverse().join('/')}: ${x.title}` }));
 });
 

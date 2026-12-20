@@ -294,9 +294,10 @@ export function listWarranties(cid, actor, { status = 'vigentes', vehicle_id = '
 f.extraAlerts.push((v) => {
   if (!v.company_id) return [];
   // 137: carro sem garantia ativa não tem o que conferir (antes lia todas as OS abertas e os itens de cada uma)
-  if (!db.prepare("SELECT 1 FROM fleet_warranties WHERE vehicle_id = ? AND status = 'ativa' LIMIT 1").get(v.id)) return [];
+  const withW = f.batchRows('warranty_on', v.id, (j) => db.prepare(`SELECT DISTINCT vehicle_id FROM fleet_warranties WHERE vehicle_id IN ${f.BATCH_IDS} AND status = 'ativa'`).all(j)); // 141: em lote nas listas
+  if (withW ? !withW.length : !db.prepare("SELECT 1 FROM fleet_warranties WHERE vehicle_id = ? AND status = 'ativa' LIMIT 1").get(v.id)) return [];
   const out = [];
-  for (const w of db.prepare(`SELECT * FROM fleet_work_orders WHERE vehicle_id = ? AND status IN (${OPEN_OS.map(() => '?').join(',')})`).all(v.id, ...OPEN_OS)) {
+  for (const w of db.prepare(`SELECT * FROM fleet_work_orders WHERE vehicle_id = ? AND status IN (${OPEN_OS.map(() => '?').join(',')}) ORDER BY id`).all(v.id, ...OPEN_OS)) {
     const hits = hitsForOrder(v.company_id, w).filter((h) => !h.claim);
     if (hits.length) out.push({ kind: 'garantia', level: 'vencido', text: `${osNumber(w.number)} pode estar na garantia: ${hits.map((h) => h.warranty.description).join(', ')}` });
   }

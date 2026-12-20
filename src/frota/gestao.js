@@ -263,12 +263,16 @@ export function planFor(v, plans) {
 export function kmPerDay(v, day = f.today()) {
   if (v.km == null) return null;
   const from = addDays(day, -180);
-  const pts = [
-    ...db.prepare('SELECT start_date AS d, km_out AS km FROM fleet_uses WHERE vehicle_id = ? AND km_out IS NOT NULL AND start_date >= ?').all(v.id, from),
-    ...db.prepare('SELECT returned_at AS d, km_in AS km FROM fleet_uses WHERE vehicle_id = ? AND km_in IS NOT NULL AND returned_at >= ?').all(v.id, from),
-    ...db.prepare("SELECT date AS d, km FROM fleet_services WHERE vehicle_id = ? AND status = 'feita' AND km IS NOT NULL AND date >= ?").all(v.id, from),
-    ...(has('fleet_fuelings') ? db.prepare("SELECT date AS d, km FROM fleet_fuelings WHERE vehicle_id = ? AND status = 'ativo' AND km IS NOT NULL AND date >= ?").all(v.id, from) : []),
-  ].filter((p) => p.d && p.km != null && p.km <= v.km).sort((a, b) => (a.d < b.d ? -1 : 1));
+  // 141: em lote (listas da frota) as quatro consultas são feitas uma vez para todos os carros
+  const KM_SQL = [
+    ['uses_out', 'SELECT vehicle_id, start_date AS d, km_out AS km FROM fleet_uses WHERE vehicle_id IN %IDS% AND km_out IS NOT NULL AND start_date >= ?'],
+    ['uses_in', 'SELECT vehicle_id, returned_at AS d, km_in AS km FROM fleet_uses WHERE vehicle_id IN %IDS% AND km_in IS NOT NULL AND returned_at >= ?'],
+    ['serv', "SELECT vehicle_id, date AS d, km FROM fleet_services WHERE vehicle_id IN %IDS% AND status = 'feita' AND km IS NOT NULL AND date >= ?"],
+    ...(f.batchMemo('has:fleet_fuelings', () => has('fleet_fuelings')) ? [['fuel', "SELECT vehicle_id, date AS d, km FROM fleet_fuelings WHERE vehicle_id IN %IDS% AND status = 'ativo' AND km IS NOT NULL AND date >= ?"]] : []),
+  ];
+  const pts = KM_SQL.flatMap(([k, sql]) => f.batchRows(`kmday:${k}:${from}`, v.id, (j) => db.prepare(sql.replace('%IDS%', f.BATCH_IDS)).all(j, from))
+    ?? db.prepare(sql.replace('%IDS%', '(?)')).all(v.id, from))
+    .filter((p) => p.d && p.km != null && p.km <= v.km).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.km - b.km)); // 141: mesmo dia → menor km (ordem fixa)
   const first = pts[0];
   const kmDay = v.km_at ? f.today(v.km_at) : day;
   if (!first) return null;
@@ -283,10 +287,14 @@ export function pmItemsOf(v, plans, day = f.today()) {
   if (!plan) return { plan: null, items: [] };
   const perDay = kmPerDay(v, day);
   const items = plan.items.map((it) => {
-    let last = db.prepare("SELECT id, date, km FROM fleet_services WHERE vehicle_id = ? AND pm_item_id = ? AND status = 'feita' ORDER BY date DESC, id DESC LIMIT 1").get(v.id, it.id) || null;
+    const doneRows = f.batchRows('pm_done', v.id, (j) => db.prepare(`SELECT vehicle_id, pm_item_id, id, date, km FROM fleet_services WHERE vehicle_id IN ${f.BATCH_IDS} AND pm_item_id IS NOT NULL AND status = 'feita' ORDER BY date DESC, id DESC`).all(j)); // 141
+    const hit = doneRows?.find((x) => x.pm_item_id === it.id);
+    let last = (doneRows ? hit && { id: hit.id, date: hit.date, km: hit.km } : db.prepare("SELECT id, date, km FROM fleet_services WHERE vehicle_id = ? AND pm_item_id = ? AND status = 'feita' ORDER BY date DESC, id DESC LIMIT 1").get(v.id, it.id)) || null;
     let baseline = last ? 'ultimo' : null;
     if (!last && it.kind === 'revisao' && (v.last_rev_date || v.last_rev_km != null)) { last = { id: null, date: v.last_rev_date, km: v.last_rev_km }; baseline = 'revisao'; }
-    const scheduled = db.prepare("SELECT id, date FROM fleet_services WHERE vehicle_id = ? AND pm_item_id = ? AND status = 'agendada' ORDER BY date LIMIT 1").get(v.id, it.id) || null;
+    const schRows = f.batchRows('pm_sched', v.id, (j) => db.prepare(`SELECT vehicle_id, pm_item_id, id, date FROM fleet_services WHERE vehicle_id IN ${f.BATCH_IDS} AND pm_item_id IS NOT NULL AND status = 'agendada' ORDER BY date, id`).all(j)); // 141
+    const sch = schRows?.find((x) => x.pm_item_id === it.id);
+    const scheduled = (schRows ? sch && { id: sch.id, date: sch.date } : db.prepare("SELECT id, date FROM fleet_services WHERE vehicle_id = ? AND pm_item_id = ? AND status = 'agendada' ORDER BY date, id LIMIT 1").get(v.id, it.id)) || null;
     const out = { item_id: it.id, name: it.name, kind: it.kind, every_km: it.every_km, every_months: it.every_months, last, baseline, scheduled, due_km: null, due_date: null, km_left: null, days_left: null, predicted_date: null, level: 'sem_base' };
     if (!last) return out;
     out.due_km = it.every_km && last.km != null ? last.km + it.every_km : null;
@@ -596,7 +604,7 @@ f.extraAlerts.push((v, day, out) => {
   if (!ACTIVE(v) || !v.company_id) return [];
   const res = [];
   // preventiva pelo plano (o item "revisão" não repete o aviso de revisão que a Frota já mostra)
-  const plans = loadPlans(v.company_id);
+  const plans = f.batchMemo(`pm_plans:${v.company_id}`, () => loadPlans(v.company_id)); // 141: uma vez por lote
   if (plans.length) {
     const hasRev = out.some((a) => a.kind === 'revisao' && a.level !== 'info');
     for (const i of pmItemsOf(v, plans, day).items) {
@@ -605,12 +613,15 @@ f.extraAlerts.push((v, day, out) => {
     }
   }
   // documentos com vencimento que não são CRLV/IPVA/seguro (estes já avisam pelo cadastro do carro)
-  for (const d of db.prepare("SELECT kind, due_date FROM fleet_vehicle_docs WHERE vehicle_id = ? AND status = 'ativo' AND due_date IS NOT NULL AND due_date <= ?").all(v.id, addDays(day, f.WARN.doc_days))) {
+  const until = addDays(day, f.WARN.doc_days);
+  const DOCS = "SELECT vehicle_id, kind, due_date FROM fleet_vehicle_docs WHERE vehicle_id IN %IDS% AND status = 'ativo' AND due_date IS NOT NULL AND due_date <= ? ORDER BY due_date, id";
+  for (const d of f.batchRows(`docs:${until}`, v.id, (j) => db.prepare(DOCS.replace('%IDS%', f.BATCH_IDS)).all(j, until)) ?? db.prepare(DOCS.replace('%IDS%', '(?)')).all(v.id, until)) {
     if (DOC_SYNC[d.kind]) continue;
     const left = daysBetween(day, d.due_date);
     res.push({ kind: 'documento', level: left < 0 ? 'vencido' : 'proximo', text: `${DOC_KINDS[d.kind] || d.kind} ${left < 0 ? `venceu há ${-left} dia(s)` : left === 0 ? 'vence hoje' : `vence em ${left} dia(s)`}` });
   }
-  for (const k of db.prepare("SELECT label, holder_name, expected_back, status FROM fleet_keys WHERE vehicle_id = ? AND ((status = 'retirada' AND expected_back IS NOT NULL AND expected_back < ?) OR status = 'extraviada')").all(v.id, day)) {
+  const KEYS = "SELECT vehicle_id, label, holder_name, expected_back, status FROM fleet_keys WHERE vehicle_id IN %IDS% AND ((status = 'retirada' AND expected_back IS NOT NULL AND expected_back < ?) OR status = 'extraviada') ORDER BY id";
+  for (const k of f.batchRows(`keys:${day}`, v.id, (j) => db.prepare(KEYS.replace('%IDS%', f.BATCH_IDS)).all(j, day)) ?? db.prepare(KEYS.replace('%IDS%', '(?)')).all(v.id, day)) {
     res.push({ kind: 'chave', level: 'vencido', text: k.status === 'extraviada' ? `Chave ${k.label} extraviada` : `Chave ${k.label} com ${k.holder_name || 'alguém'} além do previsto (${k.expected_back.split('-').reverse().join('/')})` });
   }
   return res;

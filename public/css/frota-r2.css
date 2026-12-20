@@ -1,0 +1,115 @@
+/* SAL — Frota, frente 141 (SAL FLEET r2): calendário de disponibilidade futura, seleção e ações em lote na lista,
+   foto própria do carro no formulário. Só tokens de public/css/ds.css (funciona no modo escuro).
+   Mesmas cores de situação do quadro 📊 Disponibilidade (public/css/frota.css). */
+
+/* Cores próprias do calendário que o ds.css ainda não tem (reserva em roxo; texto claro sobre barra colorida e
+   texto mais claro no modo escuro). Pedido à frente 129: tokens --reserva / --on-color / --ok-txt no ds.css. */
+:root { --r2-reserva: #7c3aed; --r2-on-ev: #fff; --r2-ok-txt: var(--ok); --r2-warn-txt: var(--warn); --r2-danger-txt: var(--danger); }
+[data-theme="dark"] { --r2-reserva: #8b5cf6; --r2-ok-txt: #7ee2a8; --r2-warn-txt: #ffd27a; --r2-danger-txt: #ffb4ab; }
+
+/* ---------------------------------------------------------------- lista: seleção e barra de lote */
+#frotaDlg th.r2-pick, #frotaDlg td.r2-pick { width: 44px; padding-left: var(--s2); padding-right: 0; }
+#frotaDlg .r2-pick input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--sal-red); cursor: pointer; margin: 0; }
+#frotaDlg .r2-pick-hit { display: inline-grid; place-items: center; min-width: 32px; min-height: 32px; cursor: pointer; }
+#frotaDlg table tr.r2-sel td { background: color-mix(in srgb, var(--sal-red) 7%, transparent) !important; }
+#frotaDlg .r2-bulk { position: sticky; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s2) var(--s3); margin-top: var(--s3);
+  padding: var(--s3) var(--s4); background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--sal-red); border-radius: var(--r); box-shadow: var(--shadow); }
+#frotaDlg .r2-bulk.hidden { display: none; }
+#frotaDlg .r2-bulk-n { align-self: center; margin-right: auto; }
+#frotaDlg .r2-bulk .ds-filter { display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
+#frotaDlg .r2-bulk select { color: var(--text); }
+
+/* ---------------------------------------------------------------- formulário: foto */
+#frotaDlg .r2-foto-row { display: flex; gap: var(--s3); align-items: center; flex-wrap: wrap; }
+#frotaDlg .r2-foto-mini { width: 120px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r); border: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 70%, var(--line)); }
+#frotaDlg .r2-foto-vazia { display: grid; place-items: center; font-size: 40px; }
+
+/* ---------------------------------------------------------------- calendário */
+#frCal { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); align-content: start; --r2-label: 190px; --r2-day: 38px; --r2-lane: 30px; }
+#frCal.hidden { display: none; }
+#frCal > * { margin-top: 0; margin-bottom: 0; min-width: 0; }
+#frCal .r2-cal-tools { align-items: flex-end; }
+#frCal .r2-cal-nav { display: inline-flex; gap: var(--s1); margin-left: auto; }
+#frCal .r2-cal-modes { margin: 0; }
+#frCal .r2-cal-falta { padding: var(--s2) var(--s3); text-align: left; }
+
+#frCal .r2-gantt-wrap { overflow: auto; max-width: 100%; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); max-height: 64vh; }
+#frCal .r2-gantt-wrap:focus-visible { outline: 2px solid var(--sal-red); outline-offset: 1px; }
+#frCal .r2-gantt { min-width: calc(var(--r2-label) + var(--r2-n) * var(--r2-day)); }
+#frCal .r2-g-row { display: grid; border-bottom: 1px solid var(--line); position: relative; }
+#frCal .r2-g-row:last-child { border-bottom: 0; }
+#frCal .r2-g-head { position: sticky; top: 0; z-index: 4; background: var(--panel); }
+#frCal .r2-g-label { grid-column: 1; position: sticky; left: 0; z-index: 3; background: var(--panel); border: 0; border-right: 1px solid var(--line); padding: 4px var(--s3);
+  display: grid; align-content: center; gap: 0; text-align: left; font: inherit; color: var(--text); min-width: 0; }
+#frCal button.r2-g-label { cursor: pointer; }
+#frCal button.r2-g-label:hover .fr-plate, #frCal button.r2-g-label:focus-visible .fr-plate { color: var(--sal-red); }
+#frCal .r2-g-label small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; }
+#frCal .r2-g-head .r2-g-label { font-size: 12px; color: var(--muted); font-weight: 600; }
+#frCal .r2-g-day { grid-row: 1; border: 0; border-left: 1px solid var(--line); background: transparent; font: inherit; color: var(--text); display: grid; place-items: center; gap: 0; padding: 4px 0; cursor: pointer; line-height: 1.1; }
+#frCal .r2-g-day small { font-size: 10.5px; color: var(--muted); text-transform: uppercase; }
+#frCal .r2-g-day:hover { background: var(--tint); }
+#frCal .r2-g-cell { border-left: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+#frCal .r2-we { background: color-mix(in srgb, var(--bg) 55%, transparent); }
+#frCal .r2-today { background: color-mix(in srgb, var(--sal-yellow) 18%, transparent); }
+#frCal .r2-g-day.r2-today b { color: var(--sal-red); }
+#frCal .r2-conf { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--danger) 16%, transparent) 0 6px, transparent 6px 12px); }
+#frCal .r2-ev { position: relative; z-index: 2; margin: 3px 2px; border: 0; border-radius: 6px; padding: 0 8px; font: inherit; font-size: 12px; font-weight: 600; text-align: left;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; color: var(--r2-on-ev); min-width: 0; line-height: calc(var(--r2-lane) - 6px); }
+#frCal .r2-ev:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+#frCal .r2-ev:hover { filter: brightness(1.08); }
+#frCal .r2-cut-l { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: 0; }
+#frCal .r2-cut-r { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: 0; }
+#frCal .r2-late { box-shadow: inset 0 0 0 2px var(--danger); }
+.r2-ev-uso { background: var(--info); }
+.r2-ev-reserva { background: var(--r2-reserva); }
+.r2-ev-manut { background: var(--warn); }
+.r2-ev-parado { background: var(--muted); }
+.r2-ev-conf { background: repeating-linear-gradient(135deg, var(--danger) 0 3px, transparent 3px 6px); border: 1px solid var(--danger); }
+
+/* por categoria */
+#frCal table.r2-cat th, #frCal table.r2-cat td { text-align: center; padding: 6px 4px; }
+#frCal table.r2-cat th[scope=row] { text-align: left; position: sticky; left: 0; background: var(--panel); z-index: 1; min-width: 150px; padding-left: var(--s3); }
+#frCal table.r2-cat thead th { white-space: nowrap; font-size: 11.5px; line-height: 1.2; }
+#frCal .r2-cat-cell { display: grid; gap: 0; place-items: center; width: 100%; min-width: 44px; min-height: 44px; border-radius: 8px; border: 1px solid transparent; font: inherit; cursor: pointer; padding: 2px; }
+#frCal .r2-cat-cell b { font-size: 15px; font-variant-numeric: tabular-nums; }
+#frCal .r2-cat-cell small { font-size: 10px; }
+#frCal .r2-ok { background: color-mix(in srgb, var(--ok) 13%, transparent); color: var(--ok); }
+#frCal .r2-warn { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+#frCal .r2-danger { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); border-color: var(--danger); }
+[data-theme="dark"] #frCal .r2-ok { color: var(--r2-ok-txt); }
+[data-theme="dark"] #frCal .r2-warn { color: var(--r2-warn-txt); }
+[data-theme="dark"] #frCal .r2-danger { color: var(--r2-danger-txt); }
+#frCal .r2-cat-cell:hover, #frCal .r2-cat-cell:focus-visible { border-color: var(--sal-red); outline: none; }
+
+/* por dia (celular) */
+#frCal .r2-dia-nav { display: flex; gap: var(--s2); align-items: center; }
+#frCal .r2-dia-nav select { flex: 1; min-width: 0; }
+#frCal .r2-dia-cat { margin: 0; }
+#frCal .r2-dia-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#frCal .r2-dia-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--s2); }
+#frCal .r2-dia-car { display: grid; gap: 2px; text-align: left; font: inherit; font-size: 13px; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+  border-left: 4px solid var(--line); border-radius: 8px; padding: var(--s2) var(--s3); cursor: pointer; min-height: 44px; }
+#frCal .r2-dia-car:hover, #frCal .r2-dia-car:focus-visible { border-color: var(--sal-red); outline: none; }
+#frCal .r2-dia-top { display: flex; justify-content: space-between; gap: 6px; align-items: center; }
+#frCal .r2-st-livre { border-left-color: var(--ok); }
+#frCal .r2-st-uso { border-left-color: var(--info); }
+#frCal .r2-st-reserva { border-left-color: var(--r2-reserva); }
+#frCal .r2-st-manutencao { border-left-color: var(--warn); }
+
+@media (max-width: 720px) {
+  #frCal { --r2-label: 116px; --r2-day: 40px; --r2-lane: 40px; }
+  #frCal .r2-cal-nav { margin-left: 0; width: 100%; }
+  #frCal .r2-cal-nav .btn { flex: 1; }
+  #frCal .r2-cal-tools .ds-filter { flex: 1 1 140px; }
+  #frCal .r2-dia-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #frCal .r2-dia-list { grid-template-columns: 1fr; }
+  #frotaDlg .r2-bulk { position: sticky; bottom: 0; }
+  #frotaDlg .r2-bulk .ds-filter, #frotaDlg .r2-bulk .btn { flex: 1 1 140px; }
+  #frotaDlg .r2-bulk-n { width: 100%; }
+  #frotaDlg table.fr-mcards tr td.r2-pick[data-l] { padding: 0; position: absolute; z-index: 2; right: var(--s2); top: var(--s1); width: auto; min-height: 0; border: 0; }
+  #frotaDlg table.fr-mcards tr td.r2-pick[data-l]::before { content: none; }
+  #frotaDlg table.fr-mcards tr td.r2-pick .r2-pick-hit { min-width: 44px; min-height: 44px; }
+  #frotaDlg table.fr-mcards tr { position: relative; }
+}
+/* com a barra de lote aberta, rolar até um carro não o deixa escondido atrás dela */
+#frotaDlg:has(.r2-bulk:not(.hidden)) { scroll-padding-bottom: 200px; }
