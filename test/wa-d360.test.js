@@ -245,10 +245,13 @@ test('estados do canal: token expirado da Meta é reconhecido', () => {
 
 test('webhook: limite de pedidos por IP devolve 429', async () => {
   setSetting('wa_provider', 'd360');
+  // o limite conta por minuto do relógio: congela o relógio para os 602 pedidos não atravessarem a virada do minuto
+  const realNow = Date.now; const fixo = realNow();
   try {
+    Date.now = () => fixo;
     webhook._resetWebhookLimit();
     let last = 0;
     for (let i = 0; i < 602; i++) last = (await post({ entry: [] })).status;
     assert.equal(last, 429);
-  } finally { webhook._resetWebhookLimit(); setSetting('wa_provider', ''); }
+  } finally { Date.now = realNow; webhook._resetWebhookLimit(); setSetting('wa_provider', ''); }
 });
