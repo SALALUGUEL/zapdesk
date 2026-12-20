@@ -342,7 +342,7 @@
     let r;
     try { r = await api('/api/email/equipe'); } catch (err) { box.innerHTML = `<p>${esc(err.message)}</p>`; return; }
     box.innerHTML = `<p class="muted small-note" style="margin-top:0">Só o estado das caixas. Por privacidade, o administrador não lê as mensagens nem vê as senhas.</p>
-      ${r.list.length ? `<table class="table"><tr><th>Pessoa</th><th>E-mail</th><th>Situação</th><th>Última sincronização</th><th>Último erro</th></tr>
+      ${r.list.length ? `<table class="table ds-table"><tr><th>Pessoa</th><th>E-mail</th><th>Situação</th><th>Última sincronização</th><th>Último erro</th></tr>
       ${r.list.map((x) => { const st = STATE[x.sync_state] || STATE.nunca; return `<tr><td>${x.shared ? `📮 compartilhada (${x.members} pessoa(s))` : esc(x.user_name || '—')}</td><td>${esc(x.address)}</td><td>${x.active ? tag(st[0], x.syncing ? 'Sincronizando…' : st[1]) : tag('#6b7280', 'Desligada')}</td><td>${dt(x.last_sync_at)}</td><td>${esc(x.last_error || '')}</td></tr>`; }).join('')}</table>` : '<p>Ninguém cadastrou caixa de e-mail ainda.</p>'}
       <h3 style="margin:16px 0 4px">📮 Caixas compartilhadas</h3><div id="emShared"><p class="muted">Carregando…</p></div>`;
     renderShared();

@@ -50,7 +50,7 @@
         <td><small>${i.pending ? `<b>${esc(i.pending)}</b>` : '—'}</small></td>
         <td><small>${i.credentials.length ? `${i.credentials.filter((c) => c.configured).length} de ${i.credentials.length} guardada(s)` : `<span class="muted">${esc(i.where ? `em ${i.where}` : '—')}</span>`}</small></td></tr>`;
     const table = (title, items) => `<h4 class="pane-title" style="margin-top:14px">${esc(title)}</h4>
-      <div class="table-wrap"><table class="table com-table"><tr><th>Integração</th><th>Situação</th><th>Última atividade</th><th>Pendência</th><th>Credenciais</th></tr>${items.map(row).join('')}</table></div>`;
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Integração</th><th>Situação</th><th>Última atividade</th><th>Pendência</th><th>Credenciais</th></tr>${items.map(row).join('')}</table></div>`;
     el('intLista').innerHTML = `
       <p class="row wrap" style="gap:6px">${tag('ok', `${s.ativas} ativa(s)`)} ${tag('erro', `${s.com_erro_24h} com erro em 24 h`)} ${tag('pendente', `${s.pendentes} pendente(s)`)} ${tag('inativa', `${s.inativas} inativa(s)`)} ${tag('bloqueada', `${s.bloqueadas} bloqueada(s)`)}
         <button type="button" class="btn small" data-intact="atualizar">↻ Atualizar</button></p>
@@ -91,7 +91,7 @@
       <h4 style="margin:10px 0 4px">Observação</h4>
       <form id="intNotesF" class="row wrap" style="gap:6px"><textarea name="notes" rows="2" style="flex:1;min-width:260px" maxlength="2000" placeholder="Ex.: contrato com o fornecedor X em negociação">${esc(d.notes || '')}</textarea><button class="btn small">Salvar observação</button></form>
       <h4 style="margin:10px 0 4px">Últimos eventos (30 dias)</h4>
-      ${d.logs.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Quando</th><th></th><th>Mensagem</th></tr>${d.logs.slice(0, 15).map((l) => `<tr><td><small>${dt(l.at)}</small></td><td>${l.ok ? '✅' : '❌'}</td><td><small>${esc(l.message)}</small></td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhum evento registrado.</p>'}
+      ${d.logs.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Quando</th><th></th><th>Mensagem</th></tr>${d.logs.slice(0, 15).map((l) => `<tr><td><small>${dt(l.at)}</small></td><td>${l.ok ? '✅' : '❌'}</td><td><small>${esc(l.message)}</small></td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhum evento registrado.</p>'}
     </div>`;
     $('#intDetail').scrollIntoView({ block: 'nearest' });
     if (d.key === 'gateway_pagamento') gwConfig(); // 077
@@ -145,12 +145,12 @@
   // ======================================================== LOGS
   async function renderLogs() {
     const f = ix.logFilter;
-    el('intLogs').innerHTML = `<div class="rep-filters">
+    el('intLogs').innerHTML = `<div class="rep-filters ds-toolbar">
         <label>Integração <select id="intLfK">${opt(Object.fromEntries(ix.meta.integrations.map((i) => [i.key, i.name])), f.key, 'Todas')}</select></label>
         <label>Resultado <select id="intLfO">${opt({ 0: 'Só erros', 1: 'Só sucessos' }, f.ok, 'Todos')}</select></label>
         <label>Período <select id="intLfD">${opt({ 1: 'Últimas 24 h', 7: 'Últimos 7 dias', 30: 'Últimos 30 dias', 90: 'Últimos 90 dias', 365: 'Último ano' }, f.days)}</select></label>
       </div>
-      <div class="table-wrap"><table class="table com-table" id="intLTable"><tr><td class="muted">Carregando…</td></tr></table></div>
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table" id="intLTable"><tr><td class="muted">Carregando…</td></tr></table></div>
       <p class="muted small-note">Mensagens curtas, sem senhas, tokens nem dados de clientes. Nada é apagado. Mostra até 500 eventos.</p>`;
     $('#intLfK').onchange = () => { f.key = $('#intLfK').value; loadLogs(); };
     $('#intLfO').onchange = () => { f.ok = $('#intLfO').value; loadLogs(); };

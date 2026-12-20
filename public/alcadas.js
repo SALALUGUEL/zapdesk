@@ -48,7 +48,7 @@
       <td>${brl(q.valor_cents)}</td><td>etapa ${q.etapa} de ${q.etapas}: <b>${esc(q.nivel)}</b><br><small class="muted">faixa ${esc(q.faixa)}</small></td>
       <td><small>${q.aprovacoes.map((a) => `✅ ${esc(a.level_name)}: ${esc(a.user_name)} (${dt(a.at)})`).join('<br>') || '—'}</small></td></tr>`).join('');
     box.innerHTML = `<p class="muted small-note">Itens que aguardam a SUA aprovação pelas regras de alçada desta empresa. A aprovação continua sendo feita no próprio módulo (o botão Aprovar de sempre); aqui você vê o que falta. Itens que você mesmo pediu não aparecem (exceto para administrador, ou quando a regra permite autoaprovação).</p>
-      ${r.list.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Tipo</th><th>Item</th><th>Valor</th><th>Sua etapa</th><th>Já aprovaram</th></tr>${rows}</table></div>` : '<p>Nada aguardando a sua aprovação. 🎉</p>'}`;
+      ${r.list.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Tipo</th><th>Item</th><th>Valor</th><th>Sua etapa</th><th>Já aprovaram</th></tr>${rows}</table></div>` : '<p>Nada aguardando a sua aprovação. 🎉</p>'}`;
   }
 
   // ======================================================== HISTÓRICO
@@ -62,7 +62,7 @@
       <td>${d.decision === 'aprovado' ? tag(true, 'Aprovado') : tag(false, 'Reprovado')}${d.autoaprovada ? '<br><small title="Quem pediu também aprovou (segregação de funções: conferir na Diretoria)">✍️ autoaprovada</small>' : ''}</td><td>${d.step ? `etapa ${d.step}: ` : ''}${esc(d.level_name || '—')}</td>
       <td>${esc(d.user_name || '—')}</td><td>${brl(d.valor_cents)}</td><td><small>${esc(d.comment || '')}</small></td><td><small class="muted">${d.closed_reason ? esc(reasons[d.closed_reason] || d.closed_reason) : 'em andamento'}</small></td></tr>`).join('');
     box.innerHTML = `<div class="row wrap" style="gap:6px;margin:6px 0"><select id="alcHistTipo">${optTipos(ax.histTipo, 'Todos os tipos que posso ver')}</select></div>
-      ${r.list.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Quando</th><th>Item</th><th>Decisão</th><th>Nível</th><th>Quem</th><th>Valor</th><th>Comentário</th><th>Rodada</th></tr>${rows}</table></div>` : '<p class="muted">Nenhuma decisão registrada pelas alçadas ainda.</p>'}`;
+      ${r.list.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Quando</th><th>Item</th><th>Decisão</th><th>Nível</th><th>Quem</th><th>Valor</th><th>Comentário</th><th>Rodada</th></tr>${rows}</table></div>` : '<p class="muted">Nenhuma decisão registrada pelas alçadas ainda.</p>'}`;
     el('alcHistTipo').onchange = (e) => { ax.histTipo = e.target.value; renderHist(); };
   }
 
@@ -92,7 +92,7 @@
     const tipos = Object.entries(ax.meta.tipos).map(([, t]) => `<li><b>${esc(t.label)}</b>: valor = ${esc(t.valor)}; aprova-se em ${esc(t.onde)}</li>`).join('');
     box.innerHTML = `<p class="muted small-note">Sem regra cadastrada para um tipo e valor, uma pessoa com a permissão do módulo aprova (como antes). Com regra, o módulo só conclui a aprovação quando todas as etapas forem cumpridas. O Lion nunca aprova.</p>
       <p class="muted small-note"><b>Segregação de funções:</b> quem pediu não aprova a própria solicitação — vale para todos os tipos, mesmo sem regra cadastrada. Sem regra, outra pessoa com a permissão do módulo aprova; se ninguém mais tiver a permissão, a aprovação vai para um administrador (aparece aqui na fila dele). <b>Administrador</b> pode aprovar a própria, mas fica marcada <b>autoaprovada</b> e aparece em 🏛️ Diretoria › Autoaprovações para conferência.</p>
-      ${ax.rules.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Tipo</th><th>Faixa</th><th>Etapas</th><th>Quem pediu (não admin) aprova?</th><th>Situação</th><th></th></tr>${rows}</table></div>` : '<p class="muted">Nenhuma regra cadastrada: nada muda nas aprovações.</p>'}
+      ${ax.rules.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Tipo</th><th>Faixa</th><th>Etapas</th><th>Quem pediu (não admin) aprova?</th><th>Situação</th><th></th></tr>${rows}</table></div>` : '<p class="muted">Nenhuma regra cadastrada: nada muda nas aprovações.</p>'}
       ${editor}
       <details><summary class="muted">Tipos de operação com aprovação no sistema</summary><ul>${tipos}</ul><p class="muted small-note">Pagamentos/despesas e aditivos contratuais ainda não têm passo de aprovação no sistema; entram quando tiverem.</p></details>`;
   }
@@ -109,7 +109,7 @@
     const perms = Object.entries(ax.meta.permissions || {}).map(([k, v]) => `<option value="${k}"${cur?.perm === k ? ' selected' : ''}>${esc(k)} — ${esc(v.slice(0, 70))}</option>`).join('');
     const users = (ax.meta.users || []).map((u) => `<label style="display:inline-flex;gap:4px;margin-right:10px"><input type="checkbox" name="u" value="${u.id}"${cur?.user_ids.includes(u.id) ? ' checked' : ''} /> ${esc(u.name)}${u.role === 'admin' ? ' <small class="muted">(admin)</small>' : ''}</label>`).join('');
     box.innerHTML = `<p class="muted small-note">Um nível reúne quem pode cumprir uma etapa: as pessoas escolhidas e/ou quem tiver a permissão indicada.</p>
-      ${ax.levels.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Nível</th><th>Pessoas</th><th>Ou quem tem a permissão</th><th>Situação</th><th></th></tr>${rows}</table></div>` : '<p class="muted">Nenhum nível cadastrado.</p>'}
+      ${ax.levels.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Nível</th><th>Pessoas</th><th>Ou quem tem a permissão</th><th>Situação</th><th></th></tr>${rows}</table></div>` : '<p class="muted">Nenhum nível cadastrado.</p>'}
       ${manage() ? card(`<b>${cur ? 'Editar nível' : 'Novo nível'}</b>
       <form id="alcLevelF" data-id="${cur?.id || ''}">
         <div ${grid}><label>Nome<input name="name" required maxlength="80" value="${esc(cur?.name || '')}" placeholder="Ex.: Controladoria" /></label>

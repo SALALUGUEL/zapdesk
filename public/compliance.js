@@ -60,14 +60,14 @@
     try { h = await api('/api/compliance/riscos/mapa'); } catch (err) { el('cmpRiscos').innerHTML = `<p>${esc(err.message)}</p>`; return; }
     const f = cx.riskFilter;
     el('cmpRiscos').innerHTML = `${heatmapHtml(h)}
-      <div class="rep-filters" style="margin-top:10px">
+      <div class="rep-filters ds-toolbar" style="margin-top:10px">
         <label>Mostrar <select id="cmpRfS">${opt({ ativos: 'Ativos', sugestoes: 'Sugestões (rascunhos)', todos: 'Todos', encerrado: 'Encerrados', descartado: 'Descartados' }, f.status)}</select></label>
         <label>Categoria <select id="cmpRfC">${opt(m.categories, f.category, 'Todas')}</select></label>
         <label>Nível <select id="cmpRfL">${opt(m.levels, f.level, 'Todos')}</select></label>
         ${f.p ? `<span class="fr-al fr-al-info">P${f.p} × I${f.i} <button type="button" class="link" data-cmp="limpa-hm">✕</button></span>` : ''}
         ${m.can_manage ? '<button type="button" class="btn primary" data-cmp="novo-risco">➕ Novo risco</button> <button type="button" class="btn" data-cmp="sugestoes" title="Cria rascunhos genéricos (sem dados da empresa) para você avaliar, ajustar e aceitar ou descartar">💡 Carregar sugestões de riscos comuns de locadora</button>' : ''}
       </div><div id="cmpRiskForm"></div>
-      <div class="table-wrap"><table class="table com-table" id="cmpRTable"><tr><td class="muted">Carregando…</td></tr></table></div>
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table" id="cmpRTable"><tr><td class="muted">Carregando…</td></tr></table></div>
       <p class="muted small-note">Nada é apagado: risco que não vale mais é encerrado ou descartado e fica no histórico. Revisão vencida aparece em destaque e no Painel.</p>`;
     $('#cmpRfS').onchange = () => { f.status = $('#cmpRfS').value; loadRisks(); };
     $('#cmpRfC').onchange = () => { f.category = $('#cmpRfC').value; loadRisks(); };
@@ -89,7 +89,7 @@
   function riskForm(r) {
     const m = cx.meta; const edit = !!r;
     el('cmpRiskForm').innerHTML = `<form class="pt-new" id="cmpRiskF" data-id="${r?.id || ''}" novalidate><h3 style="margin:4px 0">${edit ? `✏️ ${esc(r.code)}` : '➕ Novo risco'}${r?.suggestion ? ' <span class="fr-al fr-al-soon">💡 sugestão — avalie antes de aceitar</span>' : ''}</h3>
-      <div class="rep-filters">
+      <div class="rep-filters ds-toolbar">
         <label style="flex:1 1 320px">Título * <input name="title" maxlength="200" required value="${esc(r?.title || '')}" style="width:100%" /></label>
         <label>Categoria * <select name="category">${opt(m.categories, r?.category, 'Escolha')}</select></label>
         <label title="1 = raro · 5 = quase certo">Probabilidade * <select name="probability">${scaleOpts(r?.probability)}</select></label>
@@ -98,7 +98,7 @@
       </div>
       <label>Descrição <textarea name="description" rows="2" style="width:100%">${esc(r?.description || '')}</textarea></label>
       <label>Controles existentes e ações de mitigação <textarea name="controls" rows="2" style="width:100%">${esc(r?.controls || '')}</textarea></label>
-      <div class="rep-filters">
+      <div class="rep-filters ds-toolbar">
         <label>Responsável <select name="owner_id">${users(r?.owner_id)}</select></label>
         ${edit && !r.suggestion ? `<label>Situação <select name="status">${opt(Object.fromEntries(Object.entries(m.statuses).filter(([k]) => k !== 'sugestao')), r.status)}</select></label>` : ''}
         ${r?.suggestion ? `<label>Ao aceitar, situação <select name="status">${opt(Object.fromEntries(Object.entries(m.statuses).filter(([k]) => !['sugestao', 'encerrado', 'descartado'].includes(k))), 'aberto')}</select></label>` : ''}
@@ -118,7 +118,7 @@
     const active = ['aberto', 'em_tratamento', 'mitigado', 'aceito'].includes(r.status);
     el('cmpRiscos').innerHTML = `<p><button type="button" class="link" data-cmp="riscos">← Voltar à matriz</button></p>
       <h3 style="margin:4px 0">${esc(r.code)} · ${esc(r.title)} ${lvTag(r.level, r.level_label)} ${r.suggestion ? '<span class="fr-al fr-al-soon">💡 sugestão (rascunho)</span>' : ''}</h3>
-      <div class="rep-filters"><div><small class="muted">Categoria</small><br>${esc(r.category_label)}</div><div><small class="muted">Probabilidade × impacto</small><br>${r.probability ? `${r.probability} × ${r.impact} = <b>${r.score}</b>` : '—'}</div>
+      <div class="rep-filters ds-toolbar"><div><small class="muted">Categoria</small><br>${esc(r.category_label)}</div><div><small class="muted">Probabilidade × impacto</small><br>${r.probability ? `${r.probability} × ${r.impact} = <b>${r.score}</b>` : '—'}</div>
         <div><small class="muted">Responsável</small><br>${esc(r.owner_name || '—')}</div><div><small class="muted">Situação</small><br>${esc(r.status_label)}</div>
         <div><small class="muted">Próxima revisão</small><br>${r.review_overdue ? `<span class="fr-al fr-al-late">⚠️ vencida ${brDate(r.next_review)}</span>` : brDate(r.next_review)}${r.review_months ? ` <small class="muted">(a cada ${r.review_months} mês(es))</small>` : ''}</div>
         <div><small class="muted">Última revisão</small><br>${r.last_reviewed_at ? dt(r.last_reviewed_at) : '—'}</div>
@@ -135,7 +135,7 @@
   function reviewForm() {
     const r = cx.risk;
     el('cmpRiskForm').innerHTML = `<form class="pt-new" id="cmpRevF" novalidate><b>🔁 Revisão de ${esc(r.code)}</b>
-      <div class="rep-filters"><label>Probabilidade <select name="probability">${scaleOpts(r.probability)}</select></label><label>Impacto <select name="impact">${scaleOpts(r.impact)}</select></label>
+      <div class="rep-filters ds-toolbar"><label>Probabilidade <select name="probability">${scaleOpts(r.probability)}</select></label><label>Impacto <select name="impact">${scaleOpts(r.impact)}</select></label>
       <label>Próxima revisão <input type="date" name="next_review" /> <small class="muted">${r.review_months ? `(vazio = daqui a ${r.review_months} mês(es))` : ''}</small></label></div>
       <label>O que foi conferido <input name="note" maxlength="1000" style="width:100%" /></label>
       <p class="row"><button class="btn primary">Registrar revisão</button> <button type="button" class="btn" data-cmp="fecha-form">Cancelar</button></p></form>`;
@@ -143,7 +143,7 @@
   function taskForm() {
     const r = cx.risk;
     el('cmpRiskForm').innerHTML = `<form class="pt-new" id="cmpTaskF" novalidate><b>📋 Tarefa de mitigação</b> <small class="muted">(aparece em 📋 Tarefas para o responsável)</small>
-      <div class="rep-filters"><label style="flex:1 1 300px">Título <input name="task_title" maxlength="200" style="width:100%" placeholder="Mitigar risco ${esc(r.code)}: ${esc(r.title)}" /></label>
+      <div class="rep-filters ds-toolbar"><label style="flex:1 1 300px">Título <input name="task_title" maxlength="200" style="width:100%" placeholder="Mitigar risco ${esc(r.code)}: ${esc(r.title)}" /></label>
       <label>Responsável <select name="task_assignee_id">${users(r.owner_id, 'o responsável do risco / eu')}</select></label><label>Prazo <input type="date" name="task_due" /></label></div>
       <p class="row"><button class="btn primary">Criar tarefa</button> <button type="button" class="btn" data-cmp="fecha-form">Cancelar</button></p></form>`;
   }
@@ -156,7 +156,7 @@
     el('cmpRet').innerHTML = `<div class="pt-new" style="border-left:4px solid #b8860b"><b>⚖️ Prazos a confirmar com o contador e o jurídico (pendência P-17).</b>
       <br><small>Os prazos começam vazios de propósito. O sistema <b>só relata</b> o que passou do prazo para uma pessoa decidir caso a caso: nada é apagado, anonimizado ou arquivado automaticamente por estas políticas.
       ${d.lgpd_auto_on ? `<br>⚠️ A anonimização automática antiga de clientes (Ajustes › LGPD) está <b>ligada</b> (${d.lgpd_auto_months} meses) e continua funcionando como antes, separada destas políticas.` : '<br>A anonimização automática antiga de clientes (Ajustes › LGPD) está desligada.'}</small></div>
-      <div class="table-wrap"><table class="table com-table"><tr><th>Categoria de dado</th><th>Prazo</th><th>Base legal</th><th>Ao vencer</th><th>Confirmado por</th><th></th></tr>
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Categoria de dado</th><th>Prazo</th><th>Base legal</th><th>Ao vencer</th><th>Confirmado por</th><th></th></tr>
       ${d.list.map((p) => `<tr><td><b>${esc(p.label)}</b><br><small class="muted">conta: ${esc(p.basis)}</small>${p.reference ? `<br><small style="color:#9a5b00">📎 ${esc(p.reference)}</small>` : ''}</td>
         <td>${m.can_manage ? `<input data-ret-y="${p.category}" type="number" min="0" max="100" value="${p.years_part ?? ''}" style="width:60px" placeholder="anos" /> a <input data-ret-m="${p.category}" type="number" min="0" max="11" value="${p.months_part ?? ''}" style="width:55px" placeholder="meses" /> m` : (p.months ? `${p.years_part} ano(s) ${p.months_part ? `e ${p.months_part} mês(es)` : ''}` : '<span class="muted">não definido</span>')}</td>
         <td>${m.can_manage ? `<textarea data-ret-b="${p.category}" rows="2" style="width:220px" placeholder="ex.: confirmado com o contador em …">${esc(p.legal_basis || '')}</textarea>` : esc(p.legal_basis || '—')}</td>
@@ -179,9 +179,9 @@
   // ======================================================== INCIDENTES
   async function renderIncidents(status = 'abertos') {
     const m = cx.meta;
-    el('cmpInc').innerHTML = `<div class="rep-filters"><label>Mostrar <select id="cmpIncS">${opt({ abertos: 'Abertos e em apuração', encerrado: 'Encerrados', todos: 'Todos' }, status)}</select></label>
+    el('cmpInc').innerHTML = `<div class="rep-filters ds-toolbar"><label>Mostrar <select id="cmpIncS">${opt({ abertos: 'Abertos e em apuração', encerrado: 'Encerrados', todos: 'Todos' }, status)}</select></label>
       ${m.can_manage ? '<button type="button" class="btn primary" data-cmp="novo-inc">➕ Registrar incidente</button>' : ''}</div><div id="cmpIncForm"></div>
-      <div class="table-wrap"><table class="table com-table" id="cmpIncT"><tr><td class="muted">Carregando…</td></tr></table></div>
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table" id="cmpIncT"><tr><td class="muted">Carregando…</td></tr></table></div>
       <p class="muted small-note">Registro interno de incidentes de segurança e LGPD. <b>Nada é enviado</b>: a comunicação à ANPD e aos titulares é feita fora do sistema e aqui só se anota se foi feita e quando.</p>`;
     $('#cmpIncS').onchange = () => renderIncidents($('#cmpIncS').value);
     try {
@@ -195,15 +195,15 @@
     const m = cx.meta; const ro = !m.can_manage;
     el('cmpIncForm').innerHTML = `<form class="pt-new" id="cmpIncF" data-id="${i?.id || ''}" novalidate><h3 style="margin:4px 0">${i ? `${esc(i.code)} · ${esc(i.title)}` : '➕ Registrar incidente'}</h3>
       <fieldset ${ro ? 'disabled' : ''} style="border:0;padding:0;margin:0">
-      <div class="rep-filters"><label style="flex:1 1 300px">Título * <input name="title" maxlength="200" value="${esc(i?.title || '')}" style="width:100%" /></label>
+      <div class="rep-filters ds-toolbar"><label style="flex:1 1 300px">Título * <input name="title" maxlength="200" value="${esc(i?.title || '')}" style="width:100%" /></label>
         <label>Ocorreu em <input type="date" name="occurred_at" value="${i?.occurred_at || ''}" /></label><label>Descoberto em * <input type="date" name="detected_at" value="${i?.detected_at || cx.meta.today}" /></label>
         <label>Gravidade <select name="severity">${opt(m.severity, i?.severity || 'media')}</select></label><label>Responsável <select name="responsible_id">${users(i?.responsible_id)}</select></label></div>
       <label>O que aconteceu <textarea name="description" rows="2" style="width:100%">${esc(i?.description || '')}</textarea></label>
-      <div class="rep-filters"><label style="flex:1 1 260px">Dados afetados <textarea name="data_affected" rows="2" style="width:100%">${esc(i?.data_affected || '')}</textarea></label>
+      <div class="rep-filters ds-toolbar"><label style="flex:1 1 260px">Dados afetados <textarea name="data_affected" rows="2" style="width:100%">${esc(i?.data_affected || '')}</textarea></label>
         <label style="flex:1 1 260px">Titulares afetados (quem) <textarea name="subjects" rows="2" style="width:100%">${esc(i?.subjects || '')}</textarea></label>
         <label>Quantos (estimado) <input type="number" min="0" name="subjects_count" value="${i?.subjects_count ?? ''}" style="width:90px" /></label></div>
       <label>Medidas tomadas <textarea name="measures" rows="2" style="width:100%">${esc(i?.measures || '')}</textarea></label>
-      <div class="rep-filters"><label>Comunicado à ANPD? <select name="anpd">${opt(m.yes_no, i?.anpd || 'a_avaliar')}</select></label><label>Data <input type="date" name="anpd_date" value="${i?.anpd_date || ''}" /></label>
+      <div class="rep-filters ds-toolbar"><label>Comunicado à ANPD? <select name="anpd">${opt(m.yes_no, i?.anpd || 'a_avaliar')}</select></label><label>Data <input type="date" name="anpd_date" value="${i?.anpd_date || ''}" /></label>
         <label>Protocolo <input name="anpd_protocol" maxlength="120" value="${esc(i?.anpd_protocol || '')}" /></label>
         <label>Titulares comunicados? <select name="subjects_notified">${opt(m.yes_no, i?.subjects_notified || 'a_avaliar')}</select></label><label>Data <input type="date" name="subjects_notified_date" value="${i?.subjects_notified_date || ''}" /></label>
         ${i ? `<label>Situação <select name="status">${opt(m.incident_status, i.status)}</select></label>` : ''}</div>
@@ -223,7 +223,7 @@
       <p class="muted small-note">Cada pessoa liga para si em <b>seu nome (canto de cima) › 🔐 Segurança</b> — o recomendado é <b>📱 receber o código pelo WhatsApp</b>. Para isso, cadastre o celular de cada pessoa em <b>Ajustes › Usuários</b> (coluna WhatsApp). A regra da empresa abaixo diz de quem é obrigatória.</p>
       ${d.is_admin ? `<div class="pt-new"><b>Regra da empresa</b> <select id="cmpPol">${opt(d.policies, d.policy)}</select> <button type="button" class="btn small" data-cmp="salvar-regra">Salvar</button>
         <br><small class="muted">Quando ligada, quem ainda não tem a verificação é <b>convidado</b> a configurar ao entrar (pode adiar). Ninguém fica trancado do lado de fora.</small></div>` : ''}
-      <div class="table-wrap"><table class="table com-table"><tr><th>Pessoa</th><th>Usuário</th><th>Perfil</th><th>2 etapas</th><th>Desde</th><th>Códigos de recuperação</th><th></th></tr>
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Pessoa</th><th>Usuário</th><th>Perfil</th><th>2 etapas</th><th>Desde</th><th>Códigos de recuperação</th><th></th></tr>
       ${d.list.map((u) => `<tr><td>${esc(u.name)}</td><td><small>${esc(u.username)}</small></td><td><small>${u.role === 'admin' ? 'Administrador' : 'Operador'}</small></td>
         <td>${u.enabled ? `<span class="fr-al" style="background:#e8f5e9;color:#2e7d32">✅ ligada</span> <small>${u.method === 'whatsapp' ? '📱 WhatsApp' : '📲 aplicativo'}</small>` : '<span class="fr-al fr-al-info">desligada</span>'}${u.locked ? ' <span class="fr-al fr-al-late">bloqueada por tentativas</span>' : ''}</td>
         <td><small>${u.enabled_at ? dt(u.enabled_at) : '—'}</small></td><td><small>${u.enabled ? `${u.recovery_left} de 10` : '—'}</small></td>
@@ -233,7 +233,7 @@
   function resetForm(id, name) {
     el('cmpResetForm').innerHTML = `<form class="pt-new" id="cmpResetF" data-id="${id}" novalidate><b>Zerar a verificação em duas etapas de ${esc(name)}</b>
       <p class="small-note">Use quando a pessoa perdeu ou trocou o celular e não tem os códigos de recuperação. Ela passa a entrar só com a senha e deve ligar de novo em 🔐 Segurança. Fica registrado na auditoria.</p>
-      <div class="rep-filters"><label>Sua senha (administrador) * <input type="password" name="password" autocomplete="current-password" /></label>
+      <div class="rep-filters ds-toolbar"><label>Sua senha (administrador) * <input type="password" name="password" autocomplete="current-password" /></label>
       <label style="flex:1 1 240px">Motivo <input name="reason" maxlength="200" placeholder="ex.: perdeu o celular" style="width:100%" /></label></div>
       <label><input type="checkbox" name="confirm" value="1" /> Confirmo que conferi a identidade de ${esc(name)} e quero zerar a verificação dela.</label>
       <p class="row"><button class="btn primary">Zerar</button> <button type="button" class="btn" data-cmp="fecha-reset">Cancelar</button></p></form>`;

@@ -69,7 +69,7 @@
         ${manage() ? '<button type="button" class="btn primary" data-gd="novo">➕ Novo documento</button>' : ''}
       </div>
       <div id="gedForm"></div><div id="gedDetail"></div>
-      <div class="table-wrap"><table class="table com-table"><tr><th>Documento</th><th>Tipo / pasta</th><th>Validade</th><th>Etiqueta</th><th>Arquivo</th><th>Responsável</th></tr>
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Documento</th><th>Tipo / pasta</th><th>Validade</th><th>Etiqueta</th><th>Arquivo</th><th>Responsável</th></tr>
       ${rows || '<tr><td colspan="6" class="muted">Nenhum documento aqui.</td></tr>'}</table></div>`;
     $('#gedQ').onchange = () => { f.q = $('#gedQ').value; renderRepo(); };
     $('#gedCat').onchange = () => { f.category = $('#gedCat').value; renderRepo(); };
@@ -111,7 +111,7 @@
       <td><a class="btn small" target="_blank" rel="noopener" href="/api/ged/documentos/${d.id}/arquivo?view=1&versao=${v.version}">👁️ Ver</a> <a class="btn small" href="/api/ged/documentos/${d.id}/arquivo?versao=${v.version}">⬇️ Baixar</a></td></tr>`).join('');
     const ACT = { ver: '👁️ viu', baixar: '⬇️ baixou', negado: '⛔ acesso negado' };
     const trail = d.can_see_trail ? `<details style="margin-top:8px"><summary><b>Trilha de acesso</b> <small class="muted">(${d.access.length})</small></summary>
-      <table class="table com-table"><tr><th>Quando</th><th>Quem</th><th>O quê</th><th>Versão</th><th>IP</th></tr>${d.access.map((a) => `<tr><td><small>${dt(a.at)}</small></td><td>${esc(a.user_name || '—')}</td><td>${ACT[a.action] || esc(a.action)}</td><td>${a.version ? `v${a.version}` : '—'}</td><td><small>${esc(a.ip || '')}</small></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Ninguém abriu ainda.</td></tr>'}</table></details>` : '';
+      <table class="table com-table ds-table"><tr><th>Quando</th><th>Quem</th><th>O quê</th><th>Versão</th><th>IP</th></tr>${d.access.map((a) => `<tr><td><small>${dt(a.at)}</small></td><td>${esc(a.user_name || '—')}</td><td>${ACT[a.action] || esc(a.action)}</td><td>${a.version ? `v${a.version}` : '—'}</td><td><small>${esc(a.ip || '')}</small></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Ninguém abriu ainda.</td></tr>'}</table></details>` : '';
     const active = d.status === 'ativo';
     el('gedDetail').innerHTML = card(`<div class="row wrap" style="justify-content:space-between;gap:6px"><div><small class="muted">${esc(d.code)} · ${esc(d.category_label)}</small><h3 style="margin:2px 0">${esc(d.title)}</h3>
       ${confTag(d.confidentiality)} ${expTag(d.expiry)} ${active ? '' : tag('off', `arquivado: ${d.archive_reason || ''}`)}</div>
@@ -129,7 +129,7 @@
       ${d.can_manage ? `<div class="row wrap" style="gap:6px">${active ? `<button type="button" class="btn small" data-gd="editar">✏️ Editar</button> <button type="button" class="btn small" data-gd="versao">📎 Versão nova / renovar</button>
         ${d.expires_at ? '<button type="button" class="btn small" data-gd="tarefa">📋 Tarefa de renovação</button>' : ''} <button type="button" class="btn small" data-gd="arquivar">🗄️ Arquivar</button>` : '<button type="button" class="btn small" data-gd="reativar">↩️ Reativar</button>'}</div>` : ''}
       <div id="gedVerForm"></div>
-      <table class="table com-table" style="margin-top:8px"><tr><th>Versão</th><th>Arquivo</th><th>Nota</th><th>Quando</th><th></th></tr>${vers || '<tr><td colspan="5" class="muted">Sem arquivo ainda.</td></tr>'}</table>${trail}`);
+      <table class="table com-table ds-table" style="margin-top:8px"><tr><th>Versão</th><th>Arquivo</th><th>Nota</th><th>Quando</th><th></th></tr>${vers || '<tr><td colspan="5" class="muted">Sem arquivo ainda.</td></tr>'}</table>${trail}`);
     el('gedDetail').dataset.doc = JSON.stringify(d);
     el('gedDetail').scrollIntoView({ block: 'nearest' });
   }
@@ -151,7 +151,7 @@
     let r;
     try { r = await api(`/api/ged/busca?${qs({ q })}`); } catch (err) { out.innerHTML = `<p>${esc(err.message)}</p>`; return; }
     out.innerHTML = r.groups.map((gr) => card(`<b>${esc(gr.label)}</b> <small class="muted">(${gr.items.length}${gr.items.length >= r.limit_per_source ? '+' : ''}) · abrir em ${esc(gr.open.path)}</small>
-      <table class="table com-table">${gr.items.map((x) => `<tr><td>${esc(x.title)}${x.archived ? ` ${tag('off', 'arquivado')}` : ''}</td><td><small>${esc(x.owner || '')}</small></td><td><small>${esc(x.number || '')}</small></td>
+      <table class="table com-table ds-table">${gr.items.map((x) => `<tr><td>${esc(x.title)}${x.archived ? ` ${tag('off', 'arquivado')}` : ''}</td><td><small>${esc(x.owner || '')}</small></td><td><small>${esc(x.number || '')}</small></td>
         <td>${x.expires_at ? `<small>${brDate(x.expires_at)}</small> ${expTag(x.expiry)}` : ''}</td>
         <td>${gr.key === 'ged' ? `<button type="button" class="btn small" data-gd="abrir-doc" data-id="${x.id}">Abrir</button>` : gr.open.btn ? `<button type="button" class="btn small" data-gd="abrir-mod" data-btn="${esc(gr.open.btn)}">Ir ao módulo</button>` : ''}</td></tr>`).join('')}</table>`)).join('')
       || `<p class="muted">Nada encontrado para "${esc(r.q)}".</p>`;
@@ -166,7 +166,7 @@
     box.innerHTML = `<p class="muted small-note">Documentos vencidos e que vencem nos próximos dias, de todos os módulos com validade que você pode ver (repositório, Empresas, RH, certidões das Licitações, apólices da frota, contratos de licença e certificados da Qualidade).</p>
       ${manage() ? '<div id="gedAviso"></div>' : ''}
       <div class="row" style="gap:6px">Próximos <select id="gedVDays">${[15, 30, 60, 90, 180].map((n) => `<option${n === r.days ? ' selected' : ''}>${n}</option>`).join('')}</select> dias · ${tag('bad', `${r.vencidos} vencido(s)`)} ${tag('warn', `${r.total - r.vencidos} vencendo`)}</div>
-      <div class="table-wrap"><table class="table com-table"><tr><th>Validade</th><th>Documento</th><th>De quem</th><th>Módulo</th><th></th></tr>
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Validade</th><th>Documento</th><th>De quem</th><th>Módulo</th><th></th></tr>
       ${r.list.map((x) => `<tr><td><small>${brDate(x.expires_at)}</small><br>${expTag(x.expiry)}</td><td>${esc(x.title)}${x.number ? `<br><small class="muted">${esc(x.number)}</small>` : ''}</td><td><small>${esc(x.owner || x.responsible || '')}</small></td><td><small>${esc(x.source_label)}</small></td>
         <td>${x.source === 'ged' ? `<button type="button" class="btn small" data-gd="abrir-doc" data-id="${x.id}">Abrir</button>` : x.open?.btn ? `<button type="button" class="btn small" data-gd="abrir-mod" data-btn="${esc(x.open.btn)}">Ir ao módulo</button>` : `<small class="muted">${esc(x.open?.path || '')}</small>`}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nada vencido nem vencendo nesse período. 👍</td></tr>'}</table></div>`;
     $('#gedVDays').onchange = () => renderExpiring(Number($('#gedVDays').value));
@@ -216,7 +216,7 @@
     box.innerHTML = `<p class="muted small-note">Modelos de declarações, notificações e termos. O texto é escrito pela empresa (nenhum modelo vem pronto) e gera um PDF guardado no repositório, com número e SHA-256. Nada é enviado: imprima, assine e envie. Campos automáticos: ${Object.entries(m.template_fields).map(([k, v]) => `<code title="${esc(v)}">{{${esc(k)}}}</code>`).join(' ')}. Campos livres (preenchidos ao gerar): <code>{{campo.nome_do_campo}}</code>. Use "# " para título e "## " para subtítulo; linha em branco separa parágrafos.</p>
       ${manage() ? '<button type="button" class="btn primary" data-gd="novo-modelo">➕ Novo modelo</button>' : ''}
       <div id="gedTplForm"></div><div id="gedGenForm"></div>
-      <table class="table com-table"><tr><th>Modelo</th><th>Tipo</th><th>Campos livres</th><th></th></tr>
+      <table class="table com-table ds-table"><tr><th>Modelo</th><th>Tipo</th><th>Campos livres</th><th></th></tr>
       ${r.list.map((t) => `<tr><td><b>${esc(t.name)}</b><br><small class="muted">por ${esc(t.user_name || '')} · ${dt(t.updated_at)}</small></td><td>${esc(t.category_label)}</td><td><small>${t.fields.map((f) => esc(f.replace('campo.', ''))).join(', ') || '—'}</small></td>
         <td>${manage() ? `<button type="button" class="btn small primary" data-gd="gerar" data-id="${t.id}">📄 Gerar PDF</button> <button type="button" class="btn small" data-gd="editar-modelo" data-id="${t.id}">✏️</button> <button type="button" class="btn small" data-gd="arquivar-modelo" data-id="${t.id}">🗄️</button>` : `<button type="button" class="btn small" data-gd="gerar" data-id="${t.id}">👁️ Prévia</button>`}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nenhum modelo ainda.</td></tr>'}</table>`;
     gx.templates = r.list;
@@ -255,7 +255,7 @@
     try { r = await api('/api/ged/retencao'); } catch (err) { box.innerHTML = `<p>${esc(err.message)}</p>`; return; }
     box.innerHTML = `<p class="muted small-note">${esc(r.note)} Referência: fim da vigência (validade) ou, sem validade, a data do arquivamento. ${r.sem_categoria ? tag('warn', `${r.sem_categoria} documento(s) ativo(s) sem categoria de retenção`) : ''}</p>
       ${r.list.map((g) => card(`<b>${esc(g.label)}</b> · ${g.total} documento(s) · ${g.sem_politica ? tag('warn', 'prazo não definido no Compliance') : `prazo ${g.months} meses (${esc(g.action || '')})${g.legal_basis ? ` · ${esc(g.legal_basis)}` : ''}`}
-        ${g.due.length ? `<table class="table com-table"><tr><th>Documento</th><th>Referência</th><th>Guardar até</th><th></th></tr>${g.due.map((x) => `<tr><td>${esc(x.code)} · ${esc(x.title)}</td><td>${brDate(x.reference_date)}</td><td>${tag('bad', brDate(x.retain_until))}</td><td><button type="button" class="btn small" data-gd="abrir-doc" data-id="${x.id}">Abrir</button></td></tr>`).join('')}</table>` : '<p class="muted">Nada passou do prazo.</p>'}`)).join('') || '<p class="muted">Nenhum documento com categoria de retenção.</p>'}`;
+        ${g.due.length ? `<table class="table com-table ds-table"><tr><th>Documento</th><th>Referência</th><th>Guardar até</th><th></th></tr>${g.due.map((x) => `<tr><td>${esc(x.code)} · ${esc(x.title)}</td><td>${brDate(x.reference_date)}</td><td>${tag('bad', brDate(x.retain_until))}</td><td><button type="button" class="btn small" data-gd="abrir-doc" data-id="${x.id}">Abrir</button></td></tr>`).join('')}</table>` : '<p class="muted">Nada passou do prazo.</p>'}`)).join('') || '<p class="muted">Nenhum documento com categoria de retenção.</p>'}`;
   }
 
   // ======================================================== ACESSO (administrador)
@@ -265,7 +265,7 @@
     try { r = await api('/api/ged/acesso'); } catch (err) { box.innerHTML = `<p>${esc(err.message)}</p>`; return; }
     const cell = (u, k) => (u.sempre ? '<small class="muted">sempre</small>' : `<button type="button" class="dept-toggle ${u[k] ? 'on' : ''}" data-gd="acesso" data-id="${u.id}" data-k="${k}">${u[k] ? '✅ Sim' : 'Não'}</button>`);
     box.innerHTML = `<p class="muted small-note">Quem acessa os documentos da empresa. "Gerenciar" inclui ver. "Confidencial" libera os documentos com essa etiqueta. Os "Restritos" só aparecem para as pessoas escolhidas em cada documento. O Lion (IA) nunca acessa.</p>
-      <table class="table com-table"><tr><th>Pessoa</th><th>Ver</th><th>Gerenciar</th><th>Confidencial</th></tr>${r.list.map((u) => `<tr><td>${esc(u.name)}</td><td>${cell(u, 'ver')}</td><td>${cell(u, 'gerenciar')}</td><td>${cell(u, 'confidencial')}</td></tr>`).join('')}</table>`;
+      <table class="table com-table ds-table"><tr><th>Pessoa</th><th>Ver</th><th>Gerenciar</th><th>Confidencial</th></tr>${r.list.map((u) => `<tr><td>${esc(u.name)}</td><td>${cell(u, 'ver')}</td><td>${cell(u, 'gerenciar')}</td><td>${cell(u, 'confidencial')}</td></tr>`).join('')}</table>`;
     gx.access = r.list;
   }
 

@@ -72,7 +72,7 @@
       <td><button class="btn small" data-gov-abrir="${esc(q.btn)}" title="${esc(q.onde)}">Abrir no módulo ↗</button><br><small class="muted">${esc(q.onde)}</small></td></tr>`).join('');
     box('govDec').innerHTML = `<p class="muted small-note">Tudo o que aguarda a <b>sua</b> decisão, de todos os módulos, num lugar só. Esta lista <b>não aprova nada</b>: clique em "Abrir no módulo" e decida lá, com as conferências e as alçadas de sempre. Itens com regra de alçada só aparecem quando a etapa da vez é sua; o que você mesmo pediu não aparece (administrador vê, marcado). O Lion nunca decide.</p>
       <div class="row wrap" style="gap:6px;margin:6px 0"><select id="govDecTipo">${opts(tipos, gx.filtros.dec, 'Todos os tipos')}</select><button class="btn small" data-gov-reload>↻ Atualizar</button></div>
-      ${r.list.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Prazo</th><th>Tipo</th><th>Item</th><th>Valor</th><th>Desde</th><th></th></tr>${rows}</table></div>` : '<p>Nada aguardando a sua decisão. 🎉</p>'}`;
+      ${r.list.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Prazo</th><th>Tipo</th><th>Item</th><th>Valor</th><th>Desde</th><th></th></tr>${rows}</table></div>` : '<p>Nada aguardando a sua decisão. 🎉</p>'}`;
     box('govDec').querySelector('#govDecTipo').onchange = (e) => { gx.filtros.dec = e.target.value; renderDec(); };
     return null;
   }
@@ -102,7 +102,7 @@
       <p class="muted small-note">Deliberações de reunião são cadastradas dentro da reunião (aba 📝 Reuniões e atas).</p>`) : '';
     box('govAcoes').innerHTML = `<p class="muted small-note">Plano de ação no formato 5W2H (o quê, por quê, onde, quando, quem, como e quanto). ${gx.meta.pode_ver ? 'Você vê todas as ações da empresa.' : 'Você vê as ações em que é o responsável.'} O responsável registra o acompanhamento e conclui com o resultado.</p>
       <div class="row wrap" style="gap:6px;margin:6px 0"><select id="govAcoesSt">${opts({ abertas: 'Em aberto', atrasadas: 'Atrasadas', concluida: 'Concluídas', cancelada: 'Canceladas', todas: 'Todas' }, gx.filtros.acoes)}</select></div>
-      ${r.list.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Código</th><th>O quê</th><th>Quem</th><th>Quando</th><th>Situação</th><th>Tarefa</th><th></th></tr>${rows}</table></div>` : '<p class="muted">Nenhuma ação neste filtro.</p>'}${novo}`;
+      ${r.list.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Código</th><th>O quê</th><th>Quem</th><th>Quando</th><th>Situação</th><th>Tarefa</th><th></th></tr>${rows}</table></div>` : '<p class="muted">Nenhuma ação neste filtro.</p>'}${novo}`;
     box('govAcoes').querySelector('#govAcoesSt').onchange = (e) => { gx.filtros.acoes = e.target.value; renderAcoes(); };
     return null;
   }
@@ -114,7 +114,7 @@
     box('govAcoes').innerHTML = `<button class="btn small" data-gov-voltar="acao">← Voltar</button>
       <h3>${esc(a.code)} · ${esc(a.what)}</h3>
       <p>${tag(a.atrasada ? '#fdecea' : '#eee', a.atrasada ? '#b42318' : '#333', a.atrasada ? `${a.status_label} · atrasada` : a.status_label)} <small class="muted">${esc(a.origin_label)}${a.reuniao ? ` · ${esc(a.reuniao.code)} ${esc(a.reuniao.title)}` : ''}${a.risco ? ` · ${esc(a.risco.code)} ${esc(a.risco.title)}` : ''}</small></p>
-      <table class="table com-table"><tr><th>O quê</th><td>${esc(a.what)}</td></tr><tr><th>Por quê</th><td>${esc(a.why || '—')}</td></tr><tr><th>Onde</th><td>${esc(a.where_txt || '—')}</td></tr>
+      <table class="table com-table ds-table"><tr><th>O quê</th><td>${esc(a.what)}</td></tr><tr><th>Por quê</th><td>${esc(a.why || '—')}</td></tr><tr><th>Onde</th><td>${esc(a.where_txt || '—')}</td></tr>
       <tr><th>Quando</th><td>${br(a.due_date)}</td></tr><tr><th>Quem</th><td>${esc(a.who_name)}</td></tr><tr><th>Como</th><td>${esc(a.how || '—')}</td></tr><tr><th>Quanto</th><td>${a.cost_cents == null ? '—' : brl(a.cost_cents)}</td></tr>
       <tr><th>Tarefa</th><td>${a.tarefa ? `📋 #${a.tarefa.id} (${esc(a.tarefa.status)})` : '—'} ${a.pode_editar ? '<button class="btn small" data-gov-acao-tarefa>Criar tarefa</button>' : ''}</td></tr>
       ${a.result_note ? `<tr><th>Resultado</th><td>${esc(a.result_note)} <small class="muted">(${esc(a.done_by_name || '')}, ${dt(a.done_at)})</small></td></tr>` : ''}${a.cancel_reason ? `<tr><th>Cancelada</th><td>${esc(a.cancel_reason)}</td></tr>` : ''}</table>
@@ -144,7 +144,7 @@
       <p style="margin:8px 0 4px"><b>Participantes</b> <small class="muted">(veem a reunião e dão ciência da ata)</small></p><div>${usersChecks()}</div>
       <div class="row" style="margin-top:8px"><button class="btn primary">Cadastrar reunião</button></div></form>`) : '';
     box('govReun').innerHTML = `<p class="muted small-note">Reuniões da diretoria, de sócios, conselho e comitês: pauta, participantes, ata e deliberações. Ao <b>aprovar a ata</b>, o texto fica travado (com código de integridade SHA-256); correções depois disso entram como <b>retificação</b>, sem apagar nada. ${gx.meta.pode_ver ? '' : 'Você vê as reuniões de que participa.'}</p>
-      ${r.list.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Código</th><th>Data</th><th>Reunião</th><th>Situação</th><th>Deliberações</th><th></th></tr>${rows}</table></div>` : '<p class="muted">Nenhuma reunião.</p>'}${novo}`;
+      ${r.list.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Código</th><th>Data</th><th>Reunião</th><th>Situação</th><th>Deliberações</th><th></th></tr>${rows}</table></div>` : '<p class="muted">Nenhuma reunião.</p>'}${novo}`;
     return null;
   }
   async function renderReuniao(id) {
@@ -172,7 +172,7 @@
       ${m.minha_ciencia_pendente ? card('<b>A ata foi aprovada.</b> Leia e registre a sua ciência. <button class="btn primary" data-gov-ciencia>Li e estou ciente</button>') : ''}
       ${edit}
       ${m.status === 'ata_aprovada' ? `<h4>Retificações</h4><ul>${retif || '<li class="muted">nenhuma</li>'}</ul>${gx.meta.pode_gerenciar ? '<form id="govRetifF" class="grid"><label>Nova retificação<textarea name="texto" rows="2" maxlength="4000" required></textarea></label><button class="btn">Registrar retificação</button></form>' : ''}<h4>Ciência dos participantes</h4><ul>${ciencias || '<li class="muted">sem participantes</li>'}</ul>` : ''}
-      <h4>Deliberações (plano de ação)</h4>${m.acoes.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Código</th><th>O quê</th><th>Quem</th><th>Quando</th><th>Situação</th><th></th></tr>${acoes}</table></div>` : '<p class="muted">Nenhuma deliberação.</p>'}
+      <h4>Deliberações (plano de ação)</h4>${m.acoes.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Código</th><th>O quê</th><th>Quem</th><th>Quando</th><th>Situação</th><th></th></tr>${acoes}</table></div>` : '<p class="muted">Nenhuma deliberação.</p>'}
       ${gx.meta.pode_gerenciar && m.status !== 'cancelada' ? card(`<b>Nova deliberação (5W2H)</b><form id="govDelibF">${form5w2h({}, '<label class="check" style="align-self:end"><input type="checkbox" name="criar_tarefa" value="1" checked /> Criar tarefa para o responsável</label>')}<div class="row" style="margin-top:6px"><button class="btn primary">Cadastrar deliberação</button></div></form>`) : ''}`;
     return null;
   }
@@ -212,7 +212,7 @@
       <div class="row" style="margin-top:8px"><button class="btn primary">Cadastrar obrigação</button></div></form>`) : '';
     box('govObr').innerHTML = `<p class="muted small-note">Calendário das obrigações societárias de cada CNPJ. <b>Nada vem pronto e o sistema não presume prazos legais</b>: a empresa cadastra cada obrigação com a data e a fonte (contrato social, contador, jurídico). Entram também, só para leitura, as validades dos documentos societários e o fim do prazo de sócios/administradores cadastrados em 🏢 Empresas.</p>
       <div class="row wrap" style="gap:6px;margin:6px 0"><select id="govObrSt">${opts({ pendentes: 'Pendentes', cumprida: 'Cumpridas', cancelada: 'Canceladas', todas: 'Todas' }, gx.filtros.obr)}</select></div>
-      ${linhas.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Situação</th><th>Data</th><th>Obrigação</th><th>CNPJ</th><th>Responsável</th><th></th></tr>${rows}</table></div>` : '<p class="muted">Nenhuma obrigação neste filtro.</p>'}${novo}`;
+      ${linhas.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Situação</th><th>Data</th><th>Obrigação</th><th>CNPJ</th><th>Responsável</th><th></th></tr>${rows}</table></div>` : '<p class="muted">Nenhuma obrigação neste filtro.</p>'}${novo}`;
     box('govObr').querySelector('#govObrSt').onchange = (e) => { gx.filtros.obr = e.target.value; renderObr(); };
     return null;
   }
@@ -236,7 +236,7 @@
       <div class="row" style="margin-top:8px"><button class="btn primary">Salvar faixas</button></div></form>`) : '';
     box('govSla').innerHTML = `<form id="govSlaPer" class="row wrap" style="gap:6px;margin:6px 0"><label>De <input type="date" name="from" value="${esc(r.de)}" /></label><label>Até <input type="date" name="to" value="${esc(r.ate)}" /></label><button class="btn small">Ver</button></form>
       <p><b>Total:</b> ${r.total.decididos} decididos · ${r.total.pct_no_prazo == null ? 'sem SLA definido' : `${n(r.total.pct_no_prazo, '%')} no prazo`} · ${r.total.pendentes} pendentes (${r.total.pendentes_fora_do_prazo} fora do prazo)</p>
-      <div class="table-wrap"><table class="table com-table"><tr><th>Tipo</th><th>SLA</th><th>Decididos</th><th>Tempo médio</th><th>Mediana</th><th>No prazo</th><th>Pendentes</th><th>Fora do prazo</th></tr>${rows}</table></div>
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Tipo</th><th>SLA</th><th>Decididos</th><th>Tempo médio</th><th>Mediana</th><th>No prazo</th><th>Pendentes</th><th>Fora do prazo</th></tr>${rows}</table></div>
       <p class="muted small-note">${esc(r.nota)}</p>${cfg}`;
     return null;
   }
@@ -259,7 +259,7 @@
     const chave = gx.novaChave ? card(`<b>✅ Relato recebido.</b> Guarde estes dados — eles <b>não aparecem de novo</b>:<p style="font-size:1.2em">Protocolo: <code>${esc(gx.novaChave.protocol)}</code><br>Chave: <code>${esc(gx.novaChave.chave)}</code></p>
       <button class="btn small" data-gov-etica-baixar>⬇️ Baixar .txt</button> <button class="btn small" data-gov-etica-ok>Já guardei</button>`) : '';
     const casosHtml = casos ? `<h4>🛡️ Relatos recebidos (comitê)</h4><div class="row wrap" style="gap:6px;margin:6px 0"><select id="govEticaSt">${opts({ abertos: 'Em aberto', ...em.status, todos: 'Todos' }, gx.filtros.etica)}</select></div>
-      ${casos.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Protocolo</th><th>Assunto</th><th>Quem relatou</th><th>Recebido</th><th>Situação</th><th>Responsável</th><th></th></tr>${casos.map((c) => `<tr><td><b>${esc(c.protocol)}</b></td><td>${esc(c.category_label)}${c.subject ? `<br><small>${esc(c.subject)}</small>` : ''}</td>
+      ${casos.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Protocolo</th><th>Assunto</th><th>Quem relatou</th><th>Recebido</th><th>Situação</th><th>Responsável</th><th></th></tr>${casos.map((c) => `<tr><td><b>${esc(c.protocol)}</b></td><td>${esc(c.category_label)}${c.subject ? `<br><small>${esc(c.subject)}</small>` : ''}</td>
         <td>${c.anonymous ? '<i>anônimo</i>' : esc(c.reporter_name || '—')}</td><td>${dia(c.created_at)}</td><td>${esc(c.status_label)}${c.mensagens_novas ? `<br>${tag('#fff4e5', '#8a5300', `${c.mensagens_novas} mensagem(ns) nova(s)`)}` : ''}</td><td>${esc(c.assignee_name || '—')}</td>
         <td><button class="btn small" data-gov-caso="${c.id}">Abrir</button></td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhum relato neste filtro.</p>'}
       <p class="muted small-note">Cada abertura de relato fica registrada na auditoria. Quem estiver impedido num caso (ex.: a pessoa citada) deixa de vê-lo, mesmo sendo administrador.</p>` : '';
@@ -310,7 +310,7 @@
     const rows = r.list.map((u) => `<tr><td>${esc(u.name)}</td>${keys.map((k) => `<td>${u.admin ? '<small class="muted">sempre</small>' : `<button type="button" class="dept-toggle ${u.permissions.includes(k) ? 'on' : ''}" data-gov-perm="${k}" data-id="${u.id}">${u.permissions.includes(k) ? '✅ Sim' : 'Não'}</button>`}</td>`).join('')}</tr>`).join('');
     box('govPerm').innerHTML = `<p class="muted small-note">Quem tem as permissões da Governança. Todas são só de pessoas: o Lion nunca recebe. Administrador tem todas (inclusive o canal de ética; se o administrador for citado num relato, o comitê pode marcá-lo como impedido naquele caso).</p>
       <ul class="small-note">${keys.map((k) => `<li><b>${esc(k)}</b>: ${esc(r.perms[k])}</li>`).join('')}</ul>
-      <div class="table-wrap"><table class="table com-table"><tr><th>Pessoa</th><th>Ver</th><th>Gerenciar</th><th>Canal de ética</th></tr>${rows}</table></div>`;
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Pessoa</th><th>Ver</th><th>Gerenciar</th><th>Canal de ética</th></tr>${rows}</table></div>`;
     return null;
   }
 
@@ -329,7 +329,7 @@
         <label>Ações: avisar quantos dias antes do prazo<input type="number" name="dias_acoes" min="0" max="30" value="${r.dias_acoes}" /></label>
         ${chk('whatsapp', r.whatsapp, 'Também pelo WhatsApp da própria pessoa')}</div>
         <div class="row" style="margin-top:8px;gap:6px"><button class="btn primary">Salvar</button>${r.ativo ? ' <button type="button" class="btn" data-gov-avisos-rodar>▶️ Rodar agora</button>' : ''}</div></form>`)}
-      <h4>Últimos avisos</h4>${rows ? `<div class="table-wrap"><table class="table com-table"><tr><th>Dia</th><th>Item</th><th>Para</th><th>Canal</th><th>Situação</th></tr>${rows}</table></div>` : '<p class="muted">Nenhum aviso enviado ainda.</p>'}`;
+      <h4>Últimos avisos</h4>${rows ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Dia</th><th>Item</th><th>Para</th><th>Canal</th><th>Situação</th></tr>${rows}</table></div>` : '<p class="muted">Nenhum aviso enviado ainda.</p>'}`;
     return null;
   }
 

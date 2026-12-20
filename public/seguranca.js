@@ -25,7 +25,7 @@
     let r;
     try { r = await api('/api/seguranca/minhas-sessoes'); } catch (e) { $('#sesBody').innerHTML = `<p>${esc(e.message)}</p>`; return; }
     $('#sesBody').innerHTML = `<p class="muted small-note">Aparelhos e navegadores em que a sua conta está aberta agora. Não reconhece algum? Encerre e troque a sua senha.${r.inatividade_min ? ` A empresa encerra sessões paradas há mais de <b>${inatLabel(r.inatividade_min)}</b>.` : ''}</p>
-      <div class="table-wrap"><table class="table com-table"><tr><th>Aparelho</th><th>IP</th><th>Entrou em</th><th>Último uso</th><th></th></tr>${sessRows(r.sessoes, true)}</table></div>
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Aparelho</th><th>IP</th><th>Entrou em</th><th>Último uso</th><th></th></tr>${sessRows(r.sessoes, true)}</table></div>
       ${r.sessoes.length > 1 ? '<p><button type="button" class="btn" data-ses-end="outras">🚪 Encerrar todas as outras sessões</button></p>' : ''}`;
   }
   $('#meSessoes').onclick = () => openMine();
@@ -70,10 +70,10 @@
       </form>
       <p class="muted small-note">A política vale só quando a senha é criada ou trocada: ninguém é trancado por uma senha antiga. Não há troca obrigatória periódica. O aviso de aparelho novo vai para o celular cadastrado em Ajustes › Usuários (o mesmo da verificação em duas etapas) e precisa do WhatsApp do ZapDesk conectado; todo login por aparelho novo fica na auditoria, com ou sem aviso.</p>
       <h3>⛔ Bloqueados agora por tentativas</h3>
-      ${bloq.length ? `<table class="table com-table"><tr><th>Pessoa</th><th>Falhas</th><th>Libera sozinho às</th><th></th></tr>${bloq.map((u) => `<tr><td>${esc(u.name)} <small class="muted">${esc(u.username)}</small></td><td>${u.falhas}</td><td>${dt(u.ate)}</td><td>${adm ? `<button type="button" class="btn small" data-seg-unlock="${u.user_id}">Desbloquear</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Ninguém bloqueado.</p>'}
+      ${bloq.length ? `<table class="table com-table ds-table"><tr><th>Pessoa</th><th>Falhas</th><th>Libera sozinho às</th><th></th></tr>${bloq.map((u) => `<tr><td>${esc(u.name)} <small class="muted">${esc(u.username)}</small></td><td>${u.falhas}</td><td>${dt(u.ate)}</td><td>${adm ? `<button type="button" class="btn small" data-seg-unlock="${u.user_id}">Desbloquear</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Ninguém bloqueado.</p>'}
       <h3>🖥️ Sessões abertas da equipe</h3>
       ${adm && people.length ? `<p class="row">Encerrar todas as sessões de <select id="segSessUser">${people.map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join('')}</select> <button type="button" class="btn" data-seg-endall>🚪 Encerrar</button></p>` : ''}
-      <div class="table-wrap"><table class="table com-table"><tr><th>Pessoa e aparelho</th><th>IP</th><th>Entrou em</th><th>Último uso</th><th></th></tr>${adm ? sessRows(sess, false) : sessRows(sess, false).replace(/<button[^>]*data-ses-end[^>]*>Encerrar<\/button>/g, '')}</table></div>`;
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Pessoa e aparelho</th><th>IP</th><th>Entrou em</th><th>Último uso</th><th></th></tr>${adm ? sessRows(sess, false) : sessRows(sess, false).replace(/<button[^>]*data-ses-end[^>]*>Encerrar<\/button>/g, '')}</table></div>`;
     const f = $('#segPolF');
     f.onsubmit = async (ev) => {
       ev.preventDefault();
@@ -118,7 +118,7 @@
       <h3>🔎 Quem tem acesso a quê</h3>
       <p class="row" style="gap:8px"><a class="btn" href="/api/seguranca/matriz/exportar?formato=csv">⬇️ CSV</a> <a class="btn" href="/api/seguranca/matriz/exportar?formato=xlsx">⬇️ Excel (XLSX)</a>
         <label>Filtrar permissão <input id="mxQ" placeholder="ex.: financeiro" /></label></p>
-      <div class="table-wrap" style="max-height:60vh;overflow:auto"><table class="table com-table" id="mxT"></table></div>
+      <div class="table-wrap ds-table-wrap" style="max-height:60vh;overflow:auto"><table class="table com-table ds-table" id="mxT"></table></div>
       <p class="muted small-note">✅ = permissão avulsa · ☑️ = padrão de todo atendente · 👑 = administrador (todas). 🔒 = só pessoas (o Lion nunca recebe).</p>`;
     const drawMx = () => {
       const q = ($('#mxQ').value || '').toLowerCase();
@@ -165,7 +165,7 @@
     let fc;
     try { fc = await api('/api/seguranca/auditoria/filtros'); } catch (e) { el.innerHTML = `<p>${esc(e.message)}</p>`; return; }
     const q = sx.audQ;
-    el.innerHTML = `<form id="audF" class="rep-filters">
+    el.innerHTML = `<form id="audF" class="rep-filters ds-toolbar">
         <label>De <input type="date" name="de" value="${esc(q.de || '')}" /></label>
         <label>Até <input type="date" name="ate" value="${esc(q.ate || '')}" /></label>
         <label>Pessoa <select name="user_id"><option value="">Todas</option>${fc.usuarios.map((u) => `<option value="${u.id}"${String(u.id) === String(q.user_id || '') ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}</select></label>
@@ -189,7 +189,7 @@
     try { r = await api(`/api/seguranca/auditoria?${qs({ ...q, limit: 100 })}`); } catch (e) { $('#audList').innerHTML = `<p>${esc(e.message)}</p>`; return; }
     const ator = { user: '👤', lion: '🦁', system: '⚙️', gateway: '🔌' };
     $('#audList').innerHTML = `<p class="muted">${r.total} registro(s)${r.total > r.limit ? ` — mostrando ${r.offset + 1} a ${Math.min(r.offset + r.limit, r.total)}` : ''}</p>
-      <div class="table-wrap"><table class="table com-table"><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Entidade</th><th>Detalhe</th></tr>
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Entidade</th><th>Detalhe</th></tr>
       ${r.list.map((a) => `<tr><td><small>${dt(a.at)}</small></td><td>${ator[a.actor_type] || ''} ${esc(a.actor_name || (a.actor_id ? `#${a.actor_id}` : a.actor_type))}</td><td><code>${esc(a.action)}</code></td>
         <td><small>${esc(a.entity || '')}${a.entity_id ? ` #${esc(a.entity_id)}` : ''}</small></td><td><small style="word-break:break-all">${esc(String(a.detail || '').slice(0, 300))}</small></td></tr>`).join('')}</table></div>
       <p class="row">${r.offset > 0 ? '<button type="button" class="btn small" data-aud-pg="-1">← Anteriores</button>' : ''} ${r.offset + r.limit < r.total ? '<button type="button" class="btn small" data-aud-pg="1">Próximos →</button>' : ''}</p>`;
@@ -201,7 +201,7 @@
     const el = $('#cmpLgpd');
     try { sx.lgpdMeta = await api('/api/seguranca/lgpd/meta'); } catch (e) { el.innerHTML = `<p>${esc(e.message)}</p>`; return; }
     const m = sx.lgpdMeta; const q = sx.lgpdQ;
-    el.innerHTML = `<div class="rep-filters">
+    el.innerHTML = `<div class="rep-filters ds-toolbar">
         <label>Mostrar <select id="lgS">${opt({ abertos: 'Abertos', ...m.status }, q.status, 'Todos')}</select></label>
         <label>Tipo <select id="lgT">${opt(m.tipos, q.tipo, 'Todos')}</select></label>
         <label>Buscar <input id="lgQ" value="${esc(q.q || '')}" placeholder="titular ou protocolo" /></label>
@@ -217,7 +217,7 @@
   async function loadLgpd() {
     let r;
     try { r = await api(`/api/seguranca/lgpd/pedidos?${qs(sx.lgpdQ)}`); } catch (e) { $('#lgList').innerHTML = `<p>${esc(e.message)}</p>`; return; }
-    $('#lgList').innerHTML = r.list.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Protocolo</th><th>Titular</th><th>Tipo</th><th>Recebido</th><th>Prazo</th><th>Responsável</th><th>Situação</th></tr>
+    $('#lgList').innerHTML = r.list.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Protocolo</th><th>Titular</th><th>Tipo</th><th>Recebido</th><th>Prazo</th><th>Responsável</th><th>Situação</th></tr>
       ${r.list.map((x) => `<tr class="fr-row" data-lg-open="${x.id}"><td><b>${esc(x.code)}</b></td><td>${esc(x.titular_nome)}</td><td><small>${esc(x.tipo_label)}</small></td><td><small>${br(x.recebido_em)} · ${esc(x.canal_label)}</small></td>
         <td>${x.vencido ? `<span class="fr-al fr-al-late">⚠️ vencido ${br(x.prazo)}</span>` : x.vence_hoje ? `<span class="fr-al fr-al-soon">vence hoje</span>` : `<small>${br(x.prazo)}</small>`}<br><small class="muted">${x.prazo_base === 'legal_art19' ? 'legal' : 'interno'}</small></td>
         <td><small>${esc(x.responsavel_nome || '—')}</small></td><td>${esc(x.status_label)}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhum pedido.</p>';
