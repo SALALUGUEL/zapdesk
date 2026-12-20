@@ -141,3 +141,5 @@ body:not(.is-admin) #adminDlg .p-adm-grp:not([data-g="conta"]) { display: none; 
 /* caixa de seleção com o rótulo ao lado (Governança › Avisos usava rótulo em grade e o quadrado esticava) */
 label.p-check { display: flex !important; align-items: center; gap: 8px; }
 label.p-check > input[type=checkbox] { width: 18px; height: 18px; flex: 0 0 auto; margin: 0; }
+/* etiqueta longa dentro de tabela quebra em mais de uma linha: cantos menos arredondados para não virar "cápsula" torta */
+:is(#rhDlg, #jurDlg, #cmpDlg, #gedDlg, #govDlg, #alcDlg, #tkDlg, #qualDlg, #intDlg, #migDlg) td :is(.ds-badge, .fr-al) { border-radius: 10px; line-height: 1.35; }
