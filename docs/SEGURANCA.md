@@ -242,3 +242,41 @@ portal são da INSTALAÇÃO: só o administrador com a empresa principal ativa (
 (atendentes e o administrador de empresa licenciada) recebem só o que a tela de solicitações usa: portal ligado, aviso por WhatsApp,
 login, `mail_ready` (sim/não) e `dbx_company.connected` (sim/não), com `pode_configurar: false` — a aba ⚙️ Ajustes do portal fica só de
 leitura com o aviso "Só na empresa principal".
+
+## 11. Frente 147: CSP rígida também nas páginas do servidor e CSP do painel completa
+
+Código: `src/core/csp.js` (políticas, middleware `cspHtmlRigida`, `cspPainel`, `botaoImprimir`), `public/imprimir.js`,
+`public/aceite.js`. Teste: `test/147-csp-paginas.test.js` (trava: falha se aparecer `onclick=`/`on*=`, `<script>` inline sem nonce,
+`javascript:` ou `script-src 'unsafe-inline'` em qualquer HTML montado em `src/**/*.js`).
+
+**Páginas HTML do servidor** — impressão e 2ª via da fatura e do recibo (painel e Minha conta), link público da fatura (com o
+bloco Pix/boleto), contrato e aditivo (impressão, link público, aceite e "aceito"), documento gerado e notificação do Jurídico,
+relatório jurídico, relatório LGPD do titular, etiquetas do estoque, termo/etiquetas do patrimônio, mapa/pedido/contagem de
+suprimentos, relatórios da contabilidade, `/ajuda.html` e as telas de aviso (link vencido, arquivo não encontrado):
+- nenhuma tem mais script ou handler inline. O botão "Imprimir" é `<button data-imprimir>` e o clique é tratado por
+  `public/imprimir.js` (carregado com `?v=` = hash do arquivo); o Pix copia e cola usa `data-selecionar`/`data-copiar`;
+  o formulário de aceite do contrato/aditivo foi para `public/aceite.js` (o formulário leva `data-de`/`data-para`);
+- toda resposta `text/html` que não define política própria recebe `script-src 'self'; script-src-attr 'none'` + a CSP de base
+  (middleware `cspHtmlRigida` em `src/server.js`; JSON, PDF, imagens e downloads não mudam). As que já tinham política própria
+  (`default-src 'none'; style-src 'unsafe-inline'; …`) trocaram `script-src 'unsafe-inline'` por `script-src 'self'; script-src-attr 'none'`;
+- o certificado da Qualidade já usava nonce (mantido); a janela do **chat do site** passou de `'unsafe-inline'` para **nonce**
+  novo a cada página (`script-src 'self' 'nonce-…'; script-src-attr 'none'`).
+- Ficou de fora: `/ds-guia.html` (guia do design system, de outra frente, tem `<script>` inline) — segue só com a CSP de base.
+  Observação: quem SALVAR a página de impressão no computador e abrir o arquivo local fica sem o botão (o script é do servidor);
+  Ctrl+P continua funcionando.
+
+**Painel (`/`)** — `cspPainel(host)`:
+`script-src 'self'; script-src-attr 'none'; connect-src 'self' ws://HOST wss://HOST; img-src 'self' data: blob: https:;
+media-src 'self' blob: data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; worker-src 'self'; manifest-src 'self'` + base.
+- `connect-src`: a tela só fala com o próprio servidor (fetch `/api` e socket.io no mesmo host). O ws/wss do host do pedido entra
+  explícito porque Safari antigo não casa `'self'` com WebSocket; host com caractere estranho é ignorado (fica só `'self'`).
+- `img-src … https:` — **ficou largo de propósito**: a foto do modelo de veículo (Comercial › Modelos, campo "Foto (endereço da
+  imagem)") é um endereço digitado pela equipe, de qualquer site. Fotos da frota, avatares e mídia do WhatsApp são baixados e
+  servidos pelo próprio servidor (`/media`, `/api/frota/...`), QR do 2FA e gráficos são `data:`, miniaturas antes do envio são `blob:`.
+  Para fechar `https:`, a foto do modelo precisaria ser enviada como arquivo (pendência).
+- `style-src 'unsafe-inline'` — **ficou**: o painel inteiro usa `style="…"` e blocos `<style>` nas impressões pelo quadro oculto;
+  tirar exigiria reescrever as telas. Estilo inline não executa script; o risco que sobra é de "CSS injection" (vazamento visual),
+  menor que o de script.
+- Sem `default-src`/`frame-src`: o e-mail abre num `<iframe sandbox>` do próprio servidor e o quadro de impressão é `about:blank`.
+- Conferido no Playwright (iPhone 13 e 1366×768, claro e escuro): painel, RH, Jurídico, Compras e as páginas de impressão/públicas
+  sem violação de CSP nem erro de JavaScript; o botão Imprimir das páginas do servidor chama a impressão pelo script externo.
