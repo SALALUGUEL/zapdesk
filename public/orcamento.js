@@ -212,6 +212,7 @@
     try { list = (await api('/api/orcamento/relatorios')).list; } catch (err) { dsError(el('orcRel'), err, renderReports); return; }
     const mods = [...new Set(list.map((r) => r.module))];
     el('orcRel').innerHTML = `<div class="ds-rel">
+      <div class="ds-fav" id="orcRFav" aria-label="Relatórios favoritos"></div>
       <div class="ds-toolbar">
         <label class="ds-filter" style="flex:1 1 280px">Relatório <select id="orcRK">${mods.map((m) => `<optgroup label="${esc(m)}">${list.filter((r) => r.module === m).map((r) => `<option value="${r.key}"${r.available ? '' : ' disabled'}>${esc(r.title)}${r.available ? '' : ' (módulo sem dados)'}</option>`).join('')}</optgroup>`).join('')}</select></label>
         <label class="ds-filter">De <input type="date" id="orcRF" value="${ox.meta.today.slice(0, 4)}-01-01" /></label>
@@ -220,14 +221,47 @@
         <label class="ds-filter">Unidade <select id="orcRU"><option value="">Todas</option>${(ox.meta.report_units || []).map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select></label>
         <button type="button" class="btn primary" data-orc="ver-rel">Ver relatório</button>
       </div><div id="orcROut"></div>
-      <p class="ds-rel-nota">Aparecem só os relatórios dos módulos que você pode ver. "Empresa" filtra os relatórios por CNPJ (faturamento, caixa, DRE e orçamento); os demais ignoram. "Unidade" filtra o funil comercial, os contratos e o faturamento por unidade; os demais ignoram. A exportação (CSV com separador ; ou Excel) leva o mesmo cabeçalho de critérios.</p></div>`;
+      <p class="ds-rel-nota">Aparecem só os relatórios dos módulos que você pode ver. "Empresa" filtra os relatórios por CNPJ (faturamento, caixa, DRE e orçamento); os demais ignoram. "Unidade" filtra o funil comercial, os contratos, o faturamento, o DRE mês a mês, o TCO por carro e o aging de contas a pagar; os demais ignoram. A exportação (CSV com separador ;, Excel ou PDF) leva o mesmo cabeçalho de critérios. ⭐ Favoritar guarda o relatório com os filtros da tela (aparece também em 🧩 Relatórios salvos).</p></div>`;
+    loadFavs();
     if (!list.length) dsEmpty($('#orcROut'), { icone: '📈', titulo: 'Nenhum relatório disponível', texto: 'Peça ao administrador a permissão do módulo que você precisa ver.' });
     else dsEmpty($('#orcROut'), { icone: '📈', titulo: 'Escolha o relatório e o período', texto: 'Depois toque em "Ver relatório".' });
+  }
+  // 139: favoritos (⭐) — relatórios salvos marcados pela pessoa (src/bi-gerencial.js)
+  async function loadFavs() {
+    const host = $('#orcRFav'); if (!host) return;
+    let list = [];
+    try { list = (await api('/api/relatorios/favoritos')).list; } catch { host.innerHTML = ''; return; }
+    ox.favs = list;
+    host.innerHTML = `<span class="ds-fav-titulo">⭐ Favoritos</span>${list.length ? `<div class="ds-fav-lista">${list.map((f) => `<span class="ds-fav-item"><button type="button" class="ds-fav-abrir" data-orc-fav="${f.id}" title="${esc(f.report_title)} · ${esc(f.period_label)}">${esc(f.name)}</button><button type="button" class="ds-fav-tirar" data-orc-fav-del="${f.id}" aria-label="Tirar ${esc(f.name)} dos favoritos" title="Tirar dos favoritos">✕</button></span>`).join('')}</div>` : '<span class="ds-fav-vazio">Abra um relatório e toque em "☆ Favoritar" para ele aparecer aqui.</span>'}`;
+  }
+  function openFav(id) {
+    const f = (ox.favs || []).find((x) => x.id === Number(id)); if (!f) return;
+    const opt = $(`#orcRK option[value="${f.report_key}"]`);
+    if (!opt || opt.disabled) return dsToast('Este relatório não está disponível para você agora.', 'warn');
+    $('#orcRK').value = f.report_key; $('#orcRF').value = f.from; $('#orcRT').value = f.to;
+    $('#orcRE').value = f.entity_id ? String(f.entity_id) : '';
+    if ($('#orcRU')) $('#orcRU').value = f.unit_id ? String(f.unit_id) : '';
+    return loadReport();
+  }
+  async function addFav() {
+    const r = ox.report; if (!r) return;
+    const name = await dsPrompt({ titulo: '⭐ Favoritar relatório', texto: 'O relatório fica no topo do hub com estes filtros. Se as datas forem um período pronto (mês atual, ano atual…), ele acompanha o calendário. Deixe o nome em branco para usar o nome do relatório.', rotulo: 'Nome do favorito (opcional)', obrigatorio: false });
+    if (name == null) return;
+    try {
+      const f = await api('/api/relatorios/favoritos', { method: 'POST', body: { report_key: r.key, name, ...relParams() } });
+      dsToast(f.already ? 'Este relatório já estava nos favoritos' : 'Relatório nos favoritos', 'ok'); loadFavs();
+    } catch (err) { dsToast(err.message, 'danger'); }
+  }
+  async function delFav(id) {
+    const f = (ox.favs || []).find((x) => x.id === Number(id));
+    if (!(await dsConfirm({ titulo: 'Tirar dos favoritos?', texto: `"${f?.name || ''}" continua em 🧩 Relatórios salvos.`, confirmar: 'Tirar' }))) return;
+    try { await api(`/api/relatorios/favoritos/${id}/remover`, { method: 'POST', body: {} }); dsToast('Tirado dos favoritos', 'ok'); loadFavs(); } catch (err) { dsToast(err.message, 'danger'); }
   }
   const relParams = () => ({ from: $('#orcRF').value, to: $('#orcRT').value, entity_id: $('#orcRE').value, unit_id: $('#orcRU')?.value || '' });
   const fmtCell = (v, t) => (t === 'money' ? brl(v) : t === 'pct' ? (v == null ? '—' : `${(Math.round(v * 1000) / 10).toString().replace('.', ',')}%`) : t === 'date' ? brDate(v) : t === 'int' ? (v == null ? '—' : Number(v).toLocaleString('pt-BR')) : esc(v ?? ''));
   /** Indicadores do relatório: da linha "Total" quando o relatório traz uma; senão, soma das colunas em R$ só nos relatórios somáveis. */
   function reportKpis(r, key) {
+    if (r.kpis) return `<div class="ds-kpis">${r.kpis.map((k) => `<div class="ds-kpi${k.type === 'money' && k.value < 0 ? ' alerta' : ''}"><span class="ds-kpi-label">${esc(k.label)}</span><strong class="ds-kpi-value ds-num">${fmtCell(k.value, k.type)}</strong></div>`).join('')}</div>`; // 139
     const cols = r.columns; const out = [{ l: 'Linhas', v: Number(r.rows.filter((x) => x[0] !== 'Total').length).toLocaleString('pt-BR') }];
     const tot = r.rows.find((x) => x[0] === 'Total');
     const pick = (fn) => cols.map((c, i) => ({ c, i })).filter(({ c }) => fn(c)).slice(0, 4);
@@ -238,6 +272,7 @@
   /** Cor fixa por significado (não pela posição): entradas/receitas azul, saídas/despesas/custos vermelho SAL, resultado verde-água. */
   const corDe = (label, k) => (/sa[íi]da|despesa|custo/i.test(label) ? 1 : /entrada|receita|faturad/i.test(label) ? 2 : /resultado|saldo/i.test(label) ? 3 : k + 4);
   function reportChart(host, r) {
+    if (r.chart_series) return dsChart(host, { tipo: 'barras', titulo: r.title, formato: r.chart_series.formato || 'brl', rotulos: r.chart_series.rotulos, rotuloCategoria: 'Mês', series: r.chart_series.series }); // 139: várias séries
     const cols = r.columns; const mensal = /^m[eê]s$/i.test(cols[0]?.label || '');
     const linhas = r.rows.filter((x) => x[0] !== 'Total');
     const din = cols.map((c, i) => ({ c, i })).filter(({ c }) => c.type === 'money').slice(0, 3);
@@ -258,14 +293,14 @@
     out.style.opacity = '';
     const r = ox.report; const LIM = 300; const xq = qs({ ...relParams(), cabecalho: 1 });
     out.innerHTML = `<div class="ds-rel"><div id="orcRHead"></div>
-      <div class="ds-rel-acoes"><a class="btn small" id="orcRX" href="/api/orcamento/relatorios/${key}/exportar.xlsx?${xq}">⬇️ Excel</a> <a class="btn small" href="/api/orcamento/relatorios/${key}/exportar.csv?${xq}">⬇️ CSV</a></div>
+      <div class="ds-rel-acoes"><a class="btn small" id="orcRX" href="/api/orcamento/relatorios/${key}/exportar.xlsx?${xq}">⬇️ Excel</a> <a class="btn small" href="/api/orcamento/relatorios/${key}/exportar.csv?${xq}">⬇️ CSV</a> <a class="btn small" id="orcRPdf" href="/api/orcamento/relatorios/${key}/exportar.pdf?${xq}" target="_blank" rel="noopener">🖨️ PDF</a> <button type="button" class="btn small" data-orc="fav-rel">☆ Favoritar</button></div>
       ${reportKpis(r, key)}
       ${r.note ? `<p class="ds-rel-nota">ℹ️ ${esc(r.note)}</p>` : ''}
       <div id="orcRChart" class="dsc-host"></div>
       ${r.rows.length ? `<div class="ds-table-wrap" style="max-height:60vh"><table class="ds-table" id="orcRTab"><thead><tr>${r.columns.map((c) => `<th class="${['money', 'int', 'pct'].includes(c.type) ? 'ds-num' : ''}">${esc(c.label)}</th>`).join('')}</tr></thead>
         <tbody>${r.rows.slice(0, LIM).map((row, ri) => `<tr class="ds-click" tabindex="0" data-rrow="${ri}"${row[0] === 'Total' ? ' style="font-weight:700"' : ''}>${row.map((v, i) => `<td class="${['money', 'int', 'pct'].includes(r.columns[i].type) ? 'ds-num' : ''}${r.columns[i].type === 'money' && v < 0 ? ' ds-ruim' : ''}">${r.columns[i].type === 'text' && /^m[eê]s$/i.test(r.columns[i].label) ? esc(mesBr(v)) : fmtCell(v, r.columns[i].type)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
         <p class="ds-rel-nota">${r.rows.length > LIM ? `Mostrando ${LIM} de ${r.rows.length} linhas — exporte para ver tudo. ` : ''}Toque numa linha para ver o detalhe.</p>` : '<div id="orcREmpty"></div>'}</div>`;
-    dsRelatorioHead($('#orcRHead'), { titulo: r.title, periodo: { de: r.from, ate: r.to }, empresa: selTxt('orcRE') || 'Todas', unidade: selTxt('orcRU') || 'Todas', criterios: [['Módulo', r.module]] });
+    dsRelatorioHead($('#orcRHead'), { titulo: r.title, periodo: { de: r.from, ate: r.to }, empresa: selTxt('orcRE') || 'Todas', unidade: selTxt('orcRU') || 'Todas', criterios: [['Módulo', r.module], ...(r.criterios || [])] });
     reportChart($('#orcRChart'), r);
     if (!r.rows.length) dsEmpty($('#orcREmpty'), { icone: '🗂️', titulo: 'Nada no período', texto: 'Mude as datas ou os filtros.' });
   }
@@ -285,6 +320,8 @@
     const c = t.closest('[data-orc-cmp]'); if (c) { pane('orcCmp'); return renderCmp(c.dataset.orcCmp); }
     const d = t.closest('[data-orc-drill]'); if (d) return showDrill(d);
     const rr = t.closest('tr[data-rrow]'); if (rr) return toggleRowDetail(rr);
+    const fv = t.closest('[data-orc-fav]'); if (fv) return openFav(fv.dataset.orcFav); // 139
+    const fd = t.closest('[data-orc-fav-del]'); if (fd) return delFav(fd.dataset.orcFavDel);
     const e = t.closest('[data-orc-cc]'); if (e) return ccForm((ox.ccList || []).find((x) => x.id === Number(e.dataset.orcCc)));
     const btn = t.closest('[data-orc]'); if (!btn) return;
     const a = btn.dataset.orc; const b = ox.cur;
@@ -295,6 +332,7 @@
     if (a === 'novo-cc') return ccForm();
     if (a === 'fecha-cc') { el('orcCcForm').innerHTML = ''; return; }
     if (a === 'ver-rel') return loadReport();
+    if (a === 'fav-rel') return addFav(); // 139
     if (a === 'add-linha') {
       const cat = $('#orcAddCat').value; const cc = $('#orcAddCc').value;
       if ($(`#orcGrid tr.orc-row[data-cat="${cat}"][data-cc="${cc}"]`)) return alert('Essa categoria (com esse centro de custo) já está na tabela: altere os meses nela.');

@@ -168,3 +168,57 @@ exportação com o **mesmo cabeçalho de critérios**.
   vencimentos daquele período; CSV com cabeçalho), 🎯 Cenários (linhas por cenário) e 🏛️ Painel da diretoria
   (indicadores `.ds-kpi`, rosca do faturado por CNPJ, aging e ocupação por unidade em barras).
 - Testes: `test/bi-ds-chart.test.js` (funções puras do gráfico em node, sem DOM) e `test/bi-relatorio-cabecalho.test.js`.
+
+## 📑 SAL BI r2 — DRE mês a mês, TCO, aging a pagar, PDF e favoritos (frente 139)
+
+Três relatórios novos no hub **📈 Relatórios** (mesmo padrão da 131: cabeçalho de critérios, indicadores, gráfico SVG,
+tabela com detalhe ao tocar na linha, exportação CSV/Excel com `?cabecalho=1`). Código: `src/bi-gerencial.js`
+(migração `139_bi_favoritos`), PDF em `src/bi-pdf.js`. Testes: `test/bi-r2-139.test.js`.
+
+| Relatório (chave) | O que mostra | Permissão |
+|---|---|---|
+| `dre_mensal` | **DRE gerencial comparativo mês a mês**: uma coluna por mês (até 24), **Total** e **% da receita**; grupos Receitas, (−) Custos, (−) Despesas com as contas analíticas, = Resultado bruto e = Resultado do período. Indicadores: receitas, custos + despesas, resultado, margem. Gráfico: receitas × custos + despesas por mês, resultado em linha | Contabilidade: ver |
+| `tco_frota` | **TCO por carro na vida toda** (da compra ou do cadastro até hoje ou a venda): compra, valor residual, depreciação, manutenção e pneus, multas não cobradas, combustível e pedágios, fornecedores com a placa, custo fixo mensal, custos de operação, **TCO**, receita, resultado, TCO por km, "falta informar"; linha Total | Painel executivo ou Financeiro: ver **e** Frota: ver |
+| `aging_pagar` | **Aging de contas a pagar** em aberto por faixa: a vencer, 1–30, 31–60, 61–90, mais de 90 dias, **por fornecedor e unidade**; total em aberto, vencido, lançamentos, maior atraso; linha Total. Gráfico por faixa | Financeiro: ver |
+
+Regras (nada inventado, nada reclassificado):
+
+- **DRE mês a mês** = o DRE do módulo Contabilidade (`dreData`) mês a mês: só lançamentos **lançados**, sem o
+  encerramento, classificação do plano de contas (tipo receita/custo/despesa). Mais de 24 meses → erro claro.
+  "Empresa" filtra pelo CNPJ do lançamento; "Unidade" pela unidade do lançamento (lançamento sem unidade só entra sem o filtro).
+- **TCO** = exatamente o quadro 💰 Custo total de propriedade da ficha do carro (`tco()` de `src/frota/desmobilizacao.js`):
+  depreciação (compra − venda, ou − valor de mercado **informado com a fonte**) + custos de operação da Rentabilidade.
+  Carro sem valor de compra ou de mercado fica com TCO vazio (—) e a coluna "Falta informar" diz o quê.
+  **Seguro e IPVA/licenciamento** lançados nos documentos do carro (`fleet_vehicle_docs`, não cancelados) aparecem em
+  colunas **informativas**: pela regra aprovada da Rentabilidade eles entram no custo pelo **custo fixo mensal** do
+  carro — somar de novo contaria em dobro. "Multas pagas pela empresa" = multas marcadas "não cobrar" (custo real da
+  empresa; a multa repassada ao cliente não é custo). O período escolhido não se aplica (vida toda); Empresa não se aplica.
+- **Aging a pagar**: saldo em aberto (`amount − received`), situação de hoje, atraso contado até a data final (ou hoje,
+  se a data final for futura). Sem vencimento = "A vencer". Unidade = a do lançamento ou a do carro da placa (072).
+  Empresa (CNPJ) não se aplica (a conta a pagar não guarda o CNPJ pagador). O aging com encargos continua em 💰 Financeiro › Cobrança.
+- **Funcionário restrito às suas unidades**: DRE só com lançamentos das suas unidades, TCO só dos carros das suas
+  unidades, aging só dos lançamentos das suas unidades (sem unidade não aparece). Unidade fora do escopo → 404.
+- Sem dado o valor fica vazio (—): na exportação, dinheiro sem valor sai vazio (antes saía 0,00).
+
+### 🖨️ PDF do relatório da tela
+
+Botão **🖨️ PDF** em qualquer relatório do hub: `GET /api/orcamento/relatorios/:key/exportar.pdf` (mesmos filtros).
+Gerado no servidor **sem biblioteca nova** (o projeto já tinha o gerador mínimo `src/ged/pdf.js`; o de tabela é
+`src/bi-pdf.js`, que usa as mesmas larguras da Helvetica/WinAnsi): A4 deitado, **cabeçalho de critérios sempre**
+(relatório, período, empresa, unidade, critérios do relatório, gerado em/por), observação do relatório, tabela com
+cabeçalho repetido em cada página (rótulo em até 2 linhas), números à direita, linha Total e linhas "=" em negrito,
+rodapé "página N de T". Abre no navegador (`inline`). Se não couber a 6 pt, as últimas colunas saem do PDF e ele
+avisa quais (estão no Excel e no CSV); o TCO escolhe as colunas principais (`pdf_columns`). Mesmas permissões do
+relatório; auditado (`relatorios.exportado`, formato `pdf`). Emoji e símbolos fora da WinAnsi são trocados (− → -, › → >).
+
+### ⭐ Favoritos do hub (reaproveitam os Relatórios salvos)
+
+- **☆ Favoritar** (no relatório aberto) guarda o relatório **com os filtros da tela** (empresa, unidade e período) como um
+  **Relatório salvo** da pessoa marcado com estrela (`bi_saved_reports.favorite`, migração 139). Se as datas forem um
+  período pronto (mês atual, ano atual, últimos 30 dias…), o favorito acompanha o calendário; senão guarda as datas.
+- Os favoritos aparecem no topo do hub (**⭐ Favoritos**); tocar abre o relatório com os filtros. **✕** tira a estrela
+  (o relatório continua em 🧩 Relatórios salvos). O mesmo relatório com os mesmos filtros não duplica.
+- Favorito é pessoal (só o dono vê e tira). Só aparece se a pessoa ainda pode ver o relatório. O Lion não usa.
+- Relatórios salvos passam a guardar a **unidade** (opcional; fora do escopo do restrito → 404) e o envio agendado roda com ela.
+- Auditado: `bi.relatorio_favoritado`, `bi.relatorio_desfavoritado`.
+- API (`/api/relatorios`, login): `GET /favoritos`, `POST /favoritos` (`report_key`, `name?`, `from`, `to`, `entity_id?`, `unit_id?`), `POST /favoritos/:id/remover`.

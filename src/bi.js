@@ -837,7 +837,9 @@ export function cleanConfig(cid, actor, b = {}) {
     if (!db.prepare('SELECT 1 FROM legal_entities WHERE id = ? AND company_id = ?').get(Number(b.entity_id), cid)) throw notFound('Empresa (CNPJ) não encontrada');
     entityId = Number(b.entity_id);
   }
-  return { report_key: def.key, columns: cols, filters, sort, limit, period, from, to, entity_id: entityId };
+  // 139: unidade opcional (favoritos do hub); fora do escopo do restrito → 404. Sem unidade, a configuração fica como antes.
+  const unitId = b.unit_id ? commercialUnits(cid, actor, b.unit_id)[0] : null;
+  return { report_key: def.key, columns: cols, filters, sort, limit, period, from, to, entity_id: entityId, ...(unitId ? { unit_id: unitId } : {}) };
 }
 function filterNumber(v, t) {
   const s = String(v).replace(/[R$%\s]/g, '');
@@ -848,7 +850,7 @@ function filterNumber(v, t) {
 /** Roda o relatório do hub (permissões de quem pede) e aplica colunas, filtros, ordenação e limite. */
 export function runConfig(cid, actor, cfg, t = today()) {
   const p = resolvePeriod(cfg, t);
-  const r = runReport(cid, actor, cfg.report_key, { from: p.from, to: p.to, entity_id: cfg.entity_id || '' });
+  const r = runReport(cid, actor, cfg.report_key, { from: p.from, to: p.to, entity_id: cfg.entity_id || '', unit_id: cfg.unit_id || '' }); // 139: unidade do favorito
   const idx = Object.fromEntries(r.columns.map((c, i) => [c.label, i]));
   let rows = r.rows;
   for (const f of cfg.filters || []) {
@@ -891,7 +893,7 @@ function shapeSaved(cid, s) {
   const def = reportDef(s.report_key);
   const sch = db.prepare('SELECT COUNT(*) FROM bi_schedules WHERE saved_report_id = ? AND active = 1').pluck().get(s.id);
   return { id: s.id, name: s.name, report_key: s.report_key, report_title: def?.title || s.report_key, module: def?.module || '', config: cfg, period_label: PERIOD_PRESETS[cfg.period] || '', shared: !!s.shared, active: !!s.active,
-    owner_id: s.owner_id, owner_name: db.prepare('SELECT name FROM users WHERE id = ?').pluck().get(s.owner_id) || '—', schedules: sch, updated_at: s.updated_at };
+    owner_id: s.owner_id, owner_name: db.prepare('SELECT name FROM users WHERE id = ?').pluck().get(s.owner_id) || '—', schedules: sch, updated_at: s.updated_at, favorite: !!s.favorite }; // 139
 }
 export function listSaved(cid, actor) {
   reportsViewer(actor);
