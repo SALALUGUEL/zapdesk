@@ -52,7 +52,7 @@ $('#loginForm').addEventListener('submit', async (e) => {
     const body = { username: f.get('username'), password: f.get('password') };
     if (!$('#loginCode').classList.contains('hidden')) body.code = f.get('code'); // M20: só para quem ligou a 2FA
     await api('/api/login', { method: 'POST', body });
-    start();
+    start(true);
 
 // Permite instalar o painel como aplicativo (celular e computador)
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -80,8 +80,13 @@ async function logout(all) {
 
 // ---------------- início ----------------
 let socket;
-async function start() {
-  try { state.me = await api('/api/me'); } catch { return showLogin(); }
+async function start(depoisDoLogin = false) {
+  try { state.me = await api('/api/me'); } catch (err) {
+    showLogin();
+    // Logo depois de entrar: em vez de voltar ao login sem dizer nada, mostra o motivo (o código já foi usado, então não adianta digitá-lo de novo)
+    if (depoisDoLogin) $('#loginError').textContent = `O código foi aceito, mas o painel não abriu (${err.message === 'Faça login' ? 'o navegador não guardou a sessão: libere cookies para este site ou use uma janela anônima' : err.message}). Peça um código novo em "Reenviar código" e tente de novo.`;
+    return;
+  }
   $('#login').classList.add('hidden');
   $('#app').classList.remove('hidden');
   $('#meName').textContent = state.me.name;

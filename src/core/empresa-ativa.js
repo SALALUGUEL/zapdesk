@@ -36,6 +36,25 @@ migration('111_empresa_ativa', (d) => {
   if (!hasColumn('sessions', 'active_company_id')) d.exec('ALTER TABLE sessions ADD COLUMN active_company_id INTEGER');
 });
 
+/** Garante sessions.active_company_id (idempotente). Usada pela migração de reparo e pelo teste. */
+export function garantirColunaEmpresaAtiva(d = db) {
+  if (!hasColumn('sessions', 'active_company_id')) d.exec('ALTER TABLE sessions ADD COLUMN active_company_id INTEGER');
+}
+// 161: em produção a 111 constava como aplicada e a coluna não existia (login aceito, painel sem abrir: "no such column").
+migration('161_sessions_active_company_reparo', (d) => garantirColunaEmpresaAtiva(d));
+// 161b: roda também em todo start (o banco de produção tinha a migração 111 registrada sem a coluna); nunca derruba a subida
+try { garantirColunaEmpresaAtiva(db); } catch (e) { console.error('empresa-ativa: reparo da coluna falhou:', e.message); }
+
+/** Lê a empresa ativa da sessão; se a coluna faltar, recria e tenta de novo (login nunca cai por isso). */
+function empresaAtivaDaSessao(tokenHash) {
+  const q = () => Number(db.prepare('SELECT active_company_id FROM sessions WHERE token = ?').get(tokenHash)?.active_company_id) || 0;
+  try { return q(); } catch (e) {
+    if (!/no such column/i.test(String(e?.message))) throw e;
+    garantirColunaEmpresaAtiva(db);
+    return q();
+  }
+}
+
 const now = () => Math.floor(Date.now() / 1000);
 const err = (status, code, msg) => Object.assign(new Error(msg), { status, code });
 const homeOf = (u) => Number(u?.home_company_id ?? u?.company_id) || 1;
@@ -59,7 +78,7 @@ export function aplicarEmpresaAtiva(u, tokenHash) {
   const home = Number(u.company_id) || 1;
   const base = { ...u, company_id: home, home_company_id: home, atendimento: atendimentoDaEmpresa(home) };
   if (!tokenHash) return base;
-  const want = Number(db.prepare('SELECT active_company_id FROM sessions WHERE token = ?').get(tokenHash)?.active_company_id) || 0;
+  const want = empresaAtivaDaSessao(tokenHash);
   if (!want || want === home) return base;
   const acc = accessRow(u.id, want);
   if (!acc) { db.prepare('UPDATE sessions SET active_company_id = NULL WHERE token = ?').run(tokenHash); return base; }
