@@ -120,7 +120,7 @@ const VERIFICACOES = [
   { key: 'fatura_emitida_cobranca_paga', label: 'Fatura em aberto com a cobrança já paga no Financeiro', onde: 'Faturamento › fatura (dar baixa) ou Financeiro (conferir a baixa)',
     tabelas: ['invoices', 'fin_entries'], sql: "SELECT i.id FROM invoices i JOIN fin_entries f ON f.id = i.fin_entry_id WHERE i.company_id = ? AND i.status = 'emitida' AND f.status = 'pago'" },
   { key: 'fatura_ativa_cobranca_cancelada', label: 'Fatura em aberto ligada a uma cobrança cancelada', onde: 'Faturamento › cancelar a fatura ou religar a cobrança',
-    tabelas: ['invoices', 'fin_entries'], sql: "SELECT i.id FROM invoices i JOIN fin_entries f ON f.id = i.fin_entry_id WHERE i.company_id = ? AND i.status = 'emitida' AND f.status = 'cancelado'" },
+    tabelas: ['invoices', 'fin_entries'], sql: "SELECT i.id FROM invoices i JOIN fin_entries f ON f.id = i.fin_entry_id WHERE i.company_id = ? AND i.status = 'emitida' AND f.status = 'cancelado' AND i.em_acordo_id IS NULL" /* 172 (P-53): fatura em acordo não é divergência */ },
   { key: 'fatura_total_itens', label: 'Fatura cujo total não bate com a soma dos itens menos o desconto', onde: 'Faturamento (conferir; a fatura é congelada — cancelar e reemitir se for o caso)',
     tabelas: ['invoices', 'invoice_items'], sql: `SELECT i.id FROM invoices i WHERE i.company_id = ? AND i.status != 'cancelada'
       AND i.total_cents != COALESCE((SELECT SUM(it.total_cents) FROM invoice_items it WHERE it.invoice_id = i.id), 0) - COALESCE(i.discount_cents, 0)` },

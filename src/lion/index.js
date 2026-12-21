@@ -109,6 +109,7 @@ import '../crm/pessoas-locavia.js'; // 169 (CRM: cadastro completo de pessoas, c
 import '../rent/rac-locavia.js'; // 169 (RAC: Tarifas Acordo, pessoas e papéis do contrato, balcão, taxa administrativa, desconto máximo por grupo)
 import '../migracao-locavia.js'; // 171 (migração do LOCAVIA sem perda: todas as entidades 167–170, dados de origem, conferência e anexos)
 import '../core/indices-137.js'; // 137 (SAL CORE + QUALITY: índices medidos com EXPLAIN QUERY PLAN, rastreio dos ajustes antigos e conferência de integridade)
+import '../decisoes-172.js'; // 172 (decisões delegadas de 21/12/2026 como configuração padrão; migração 172_decisoes_padrao)
 import { sweepExpired } from './reservations.js';
 
 try {

@@ -40,7 +40,7 @@ import express from 'express';
 import crypto from 'node:crypto';
 import { db, getSetting } from './db.js';
 import { migration } from './core/migrate.js';
-import { audit, companyOf } from './core/tenancy.js';
+import { audit, companyOf, companySetting, setCompanySetting } from './core/tenancy.js';
 import { ValidationError, normPhone, phoneVariants, isoDate } from './core/validate.js';
 import { PermissionError, can } from './core/permissions.js';
 import { bus, recordMessage, systemNote } from './chats.js';
@@ -48,6 +48,7 @@ import { CHANNELS, parseUrl, recordAutoOrigin } from './marketing.js';
 import { evaluate as segEvaluate, broadcastAudience, markUsedInBroadcast } from './crm/segmentos.js';
 import { checkAlcada, registrarReprovacao, registrarTipo } from './alcadas.js';
 import { setSignupHook } from './portal/acesso.js';
+import { clausulaP55 } from './core/escopo-p55.js'; // 172 (P-55)
 
 migration('098_marketing_crescimento', (d) => {
   d.exec(`
@@ -715,6 +716,25 @@ export function renderNps(tpl, { name, link, contract }) {
   return String(tpl || NPS_DEFAULT_MESSAGE).replace(/\{primeiro_nome\}/gi, firstName(name)).replace(/\{link\}/gi, link).replace(/\{contrato\}/gi, contract || '')
     .replace(/,\s*(?=[!.?,])/g, '').replace(/ +([,!.?])/g, '$1').replace(/[ \t]{2,}/g, ' ').trim() + NPS_FOOTER;
 }
+// 172 (decisão delegada de 21/12/2026, P-37): "NPS automático: ligar depois que o WhatsApp oficial (P-09) estiver ativo".
+// Com company_settings 'mkt_nps_ligar_com_oficial' = '1' (padrão gravado pela migração 172), o convite liga sozinho UMA vez
+// quando o provedor oficial (Meta/360dialog/Telnyx) estiver ativo e conectado — e só se ninguém configurou o NPS à mão
+// (configuração de pessoa sempre prevalece; desligar depois mantém desligado). Fica na auditoria como ação do sistema.
+async function defaultOficialAtivo() {
+  try { const wa = await import('./wa/index.js'); return wa.activeProvider() !== 'baileys' && wa.getState().status === 'conectado'; } catch { return false; }
+}
+export async function npsLigarComOficial(cid, deps = {}) {
+  if (companySetting(cid, 'mkt_nps_ligar_com_oficial', '0') !== '1') return false;
+  const row = db.prepare('SELECT * FROM mkt_nps_settings WHERE company_id = ?').get(cid);
+  if (row && (row.enabled || row.updated_by != null)) return false; // uma pessoa já decidiu
+  if (!(await (deps.oficialAtivo || defaultOficialAtivo)())) return false;
+  const t = now();
+  db.prepare(`INSERT INTO mkt_nps_settings (company_id, enabled, enabled_at, updated_by, updated_at) VALUES (?, 1, ?, NULL, ?)
+    ON CONFLICT(company_id) DO UPDATE SET enabled = 1, enabled_at = excluded.enabled_at, updated_at = excluded.updated_at`).run(cid, t, t);
+  setCompanySetting(cid, 'mkt_nps_ligar_com_oficial', 'feito');
+  audit(cid, { type: 'system' }, 'marketing.nps_ligado_automatico', 'mkt_nps_settings', cid, { motivo: 'WhatsApp oficial ativo (decisão P-37 de 21/12/2026)' });
+  return true;
+}
 let npsNextAt = 0; // próximo envio permitido (ms): espaçamento aleatório entre convites
 let npsRunning = false;
 export function _resetNpsPacing() { npsNextAt = 0; }
@@ -728,8 +748,9 @@ export async function npsTick(deps = {}) {
   try {
     const cid = SITE_COMPANY;
     if (!hasTable('mkt_nps_settings')) return { skipped: 'sem_tabela' };
-    const s = npsSettings(cid);
-    if (!s.enabled) return { skipped: 'desligado' };
+    let s = npsSettings(cid);
+    if (!s.enabled && !(await npsLigarComOficial(cid, deps))) return { skipped: 'desligado' }; // 172 (P-37)
+    s = npsSettings(cid);
     const t = deps.now || now();
     const nowMs = t * 1000;
     const { hour, day } = localParts(new Date(nowMs));
@@ -778,8 +799,9 @@ setInterval(() => { npsTick().catch((err) => console.error('Marketing (NPS autom
 
 export function listNpsInvites(cid, actor) {
   viewer(actor);
+  const u55 = clausulaP55(actor, cid, '(SELECT COALESCE(k2.unit_id, r2.unit_id, r2.pickup_unit_id) FROM contracts k2 LEFT JOIN reservation_requests r2 ON r2.id = k2.reservation_id WHERE k2.id = i.contract_id)'); // 172 (P-55)
   const rows = db.prepare(`SELECT i.*, k.number AS contract_number FROM mkt_nps_invites i LEFT JOIN contracts k ON k.id = i.contract_id
-    WHERE i.company_id = ? ORDER BY i.id DESC LIMIT 300`).all(cid);
+    WHERE i.company_id = ?${u55.sql} ORDER BY i.id DESC LIMIT 300`).all(cid, ...u55.args);
   const answered = hasTable('crm_nps') ? new Map(db.prepare('SELECT contract_id, score FROM crm_nps WHERE company_id = ? AND contract_id IS NOT NULL').all(cid).map((r) => [r.contract_id, r.score])) : new Map();
   const list = rows.map((r) => ({ id: r.id, contract_id: r.contract_id, contract_number: r.contract_number, customer_name: custName(cid, r.customer_id), status: r.status, reason: r.reason, sent_at: r.sent_at, created_at: r.created_at, nota: answered.has(r.contract_id) ? answered.get(r.contract_id) : null, respondido_no_whatsapp: !!r.answered_at, respondido_em: r.answered_at || null }));
   const enviados = list.filter((x) => x.status === 'enviado');

@@ -29,6 +29,7 @@ import { ValidationError } from '../core/validate.js';
 import { can, PermissionError } from '../core/permissions.js';
 import { getCustomer } from './customers.js';
 import { anonymizeHooks } from './hooks.js';
+import { clausulaP55 } from '../core/escopo-p55.js'; // 172 (P-55)
 
 migration('092_crm_relacionamento', (d) => {
   d.exec(`
@@ -119,6 +120,8 @@ export const SCORE_SUGGESTED = {
   faixas: [{ min: 90, code: 'A', label: 'Excelente' }, { min: 70, code: 'B', label: 'Bom' }, { min: 50, code: 'C', label: 'Atenção' }, { min: 0, code: 'D', label: 'Crítico' }],
 };
 
+let emAcordoOk = false; // 172
+const emAcordoCol = () => emAcordoOk || (emAcordoOk = db.prepare('PRAGMA table_info(invoices)').all().some((c) => c.name === 'em_acordo_id'));
 function settingsRow(cid) { return db.prepare('SELECT * FROM crm_settings WHERE company_id = ?').get(cid) || null; }
 export function scoreConfig(cid) {
   const s = json(settingsRow(cid)?.score_json, null);
@@ -171,7 +174,7 @@ function scoreFacts(cid, c, cfg) {
     const own = `(customer_id = @cid ${doc ? 'OR customer_doc = @doc' : ''})`;
     f.fatura_paga_atraso = db.prepare(`SELECT COUNT(*) FROM invoices WHERE company_id = @co AND ${own} AND status = 'paga' AND paid_at IS NOT NULL
       AND substr(paid_at, 1, 10) > due_date AND due_date >= @since`).pluck().get({ co: cid, cid: c.id, doc, since: sinceDay });
-    f.vencida_aberta += db.prepare(`SELECT COUNT(*) FROM invoices WHERE company_id = @co AND ${own} AND status = 'emitida' AND due_date < @day`).pluck().get({ co: cid, cid: c.id, doc, day });
+    f.vencida_aberta += db.prepare(`SELECT COUNT(*) FROM invoices WHERE company_id = @co AND ${own} AND status = 'emitida' AND due_date < @day${emAcordoCol() ? ' AND em_acordo_id IS NULL' : ''}`).pluck().get({ co: cid, cid: c.id, doc, day }); // 172 (P-53): fatura em acordo em dia não conta
   }
   if (hasTable('fin_entries')) {
     const linked = hasCol('invoices', 'fin_entry_id') ? 'AND id NOT IN (SELECT fin_entry_id FROM invoices WHERE company_id = @co AND fin_entry_id IS NOT NULL)' : '';
@@ -345,9 +348,10 @@ export function npsReport(cid, actor, { de, ate } = {}) {
   const from = iso(de) || today((now() - 90 * DAY) * 1000); const to = iso(ate) || today();
   if (from > to) throw fail('PERIODO_INVALIDO', 'A data inicial é depois da final');
   const fromTs = Math.floor(Date.parse(`${from}T00:00:00-04:00`) / 1000); const toTs = Math.floor(Date.parse(`${to}T23:59:59-04:00`) / 1000);
+  const u55 = clausulaP55(actor, cid, '(SELECT COALESCE(k2.unit_id, r2.unit_id, r2.pickup_unit_id) FROM contracts k2 LEFT JOIN reservation_requests r2 ON r2.id = k2.reservation_id WHERE k2.id = n.contract_id)'); // 172 (P-55)
   const rows = db.prepare(`SELECT n.id, n.customer_id, n.contract_id, n.score, n.comment, n.channel, n.answered_at, c.name AS customer_name, k.number AS contract_number
     FROM crm_nps n LEFT JOIN customers c ON c.id = n.customer_id AND c.company_id = n.company_id LEFT JOIN contracts k ON k.id = n.contract_id AND k.company_id = n.company_id
-    WHERE n.company_id = ? AND n.answered_at BETWEEN ? AND ? ORDER BY n.answered_at DESC`).all(cid, fromTs, toTs);
+    WHERE n.company_id = ? AND n.answered_at BETWEEN ? AND ?${u55.sql} ORDER BY n.answered_at DESC`).all(cid, fromTs, toTs, ...u55.args);
   return { from, to, ...npsSummary(rows), list: rows.slice(0, 300).map((r) => ({ ...r, group: npsGroup(r.score), channel_label: NPS_CHANNELS[r.channel] || r.channel })) };
 }
 

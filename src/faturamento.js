@@ -18,6 +18,7 @@ import { hasColumn } from './core/migrate.js';
 import { scopeOf, unitInScope, unitClause, recordUnitFor, unitOfPlate, selectableUnits } from './core/escopo.js'; // 072: restrito às suas unidades
 import { publicar, contatoDe } from './core/eventos.js'; // 106: webhooks de saída (nunca atrasa nem quebra)
 import { ehMarcaSal, marcaHtml, MARCA_CSS } from './core/marca.js'; // 163: logo oficial SAL (docs/MARCA-SAL.md)
+import { exigirWhatsappDaEmpresa } from './core/canal-empresa.js'; // 172 (P-49)
 
 // ---------------------------------------------------------------------------
 // Faturamento (Missão M06).
@@ -1181,6 +1182,7 @@ export async function sendInvoice(cid, actor, id, b = {}, opts = {}) {
   if (!base) throw new ValidationError('SEM_ENDERECO', 'Endereço público do sistema desconhecido');
   let dest, send;
   if (channel === 'whatsapp') {
+    exigirWhatsappDaEmpresa(cid); // 172 (P-49): fatura de outra empresa não sai pelo WhatsApp da SAL
     const sender = opts.sender;
     if (!sender || !sender.connected?.()) throw notConfigured('WHATSAPP_DESCONECTADO', 'O WhatsApp do sistema não está conectado. A fatura NÃO foi enviada.');
     const phone = onlyDigits(b.to || customerPhone(cid, x));

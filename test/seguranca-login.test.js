@@ -150,7 +150,7 @@ test('inatividade: desligada não expira; ligada, sessão parada há mais tempo 
 
 test('perfis de permissão: aplicar o modelo Financeiro; matriz exportável (CSV e XLSX); ações na auditoria', async () => {
   const p = await get('/api/seguranca/perfis', adm);
-  assert.deepEqual(p.body.modelos.map((m) => m.key), ['atendente', 'comercial', 'financeiro', 'frota', 'gestor']);
+  assert.deepEqual(p.body.modelos.map((m) => m.key), ['atendente', 'comercial', 'financeiro', 'frota', 'gerente_financeiro', 'gerente_comercial', 'balcao', 'diretoria', 'crm_somente_ver', 'gestor']);
   const ap = await post(`/api/seguranca/usuarios/${biaId}/aplicar-perfil`, { perfil: 'financeiro' }, adm);
   assert.equal(ap.status, 200, JSON.stringify(ap.body));
   const me = await get('/api/me', bia1);

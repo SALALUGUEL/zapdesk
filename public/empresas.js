@@ -239,6 +239,7 @@
       <form id="emHorasForm" class="pt-new"><div class="rep-filters">
         ${h.weekdays.map((d, w) => `<label>${esc(d)} <input name="d${w}" value="${esc(fx(w))}" placeholder="sem expediente" style="width:170px"${ro}></label>`).join('')}
         <label><input type="checkbox" name="nac"${!h.expediente || h.expediente.feriados_nacionais ? ' checked' : ''}${ro}> considerar feriados nacionais de data fixa</label>
+        <label><input type="checkbox" name="cba"${h.expediente?.feriados_cuiaba ? ' checked' : ''}${ro}> considerar feriados municipais de Cuiabá (8/4, Sexta-feira da Paixão, Corpus Christi, 8/12 — Leis Municipais 1.077/1968 e 5.576/2012)</label>
       </div>${h.pode_alterar ? '<div class="pt-new-actions"><button class="btn primary">💾 Salvar expediente</button></div>' : ''}</form>
       <p class="small-note">${h.configured ? '✅ Expediente salvo.' : '⚠️ Expediente ainda não salvo.'} Nacionais considerados: ${h.nacionais.map((x) => `${brDate(x.date).slice(0, 5)} ${esc(x.name)}`).join(' · ')}.</p>
       <h5>Opções</h5>
@@ -259,7 +260,7 @@
       ev.preventDefault();
       const f = ev.target; const dias = {};
       for (let w = 0; w < 7; w++) dias[w] = String(f[`d${w}`].value || '').split(',').map((x) => x.trim()).filter(Boolean).map((x) => x.split('-').map((y) => y.trim()));
-      try { await api('/api/horas-uteis/expediente', { method: 'PUT', body: { dias, feriados_nacionais: f.nac.checked } }); toast('Expediente salvo'); loadHoras(); } catch (err) { fail(err); }
+      try { await api('/api/horas-uteis/expediente', { method: 'PUT', body: { dias, feriados_nacionais: f.nac.checked, feriados_cuiaba: f.cba.checked } }); toast('Expediente salvo'); loadHoras(); } catch (err) { fail(err); }
     };
     $$('#emHoras [data-hu-opt]').forEach((c) => c.onchange = async () => {
       try { await api('/api/horas-uteis/opcoes', { method: 'PUT', body: { [c.dataset.huOpt]: c.checked } }); toast('Opção salva'); } catch (err) { c.checked = !c.checked; fail(err); }

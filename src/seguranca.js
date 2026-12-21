@@ -434,6 +434,13 @@ export function builtinProfiles() {
     { key: 'comercial', name: 'Comercial', description: 'Vendas, reservas, clientes, contratos e marketing', permissions: pick(['reservas.ver', 'reservas.criar', 'reservas.aprovar', 'crm.ver', 'crm.editar', 'docs.ver', 'docs.validar', 'contratos.ver', 'contratos.emitir', 'solicitacoes.ver', 'solicitacoes.atender', 'precos.ver', 'marketing.ver', 'logistica.ver']) },
     { key: 'financeiro', name: 'Financeiro', description: 'Cobranças, pagamentos, faturamento, caixa e consulta à contabilidade e ao fiscal', permissions: pick(['financeiro.ver', 'financeiro.editar', 'faturamento.ver', 'faturamento.emitir', 'pagamentos.liberar', 'contabil.ver', 'fiscal.ver', 'orcamento.ver', 'relatorios.ver', 'compras.solicitar']) },
     { key: 'frota', name: 'Frota', description: 'Veículos, manutenção, sinistros, estoque, entregas e assistência 24h', permissions: pick(['frota.ver', 'frota.editar', 'manutencao.ver', 'manutencao.editar', 'sinistros.ver', 'sinistros.editar', 'estoque.ver', 'estoque.movimentar', 'compras.solicitar', 'logistica.ver', 'logistica.gerenciar', 'assistencia.ver', 'assistencia.atender', 'patrimonio.ver']) },
+    // 172 (decisões de 21/12/2026, P-26/P-37/P-59/P-60): padrões por PAPEL, sem atribuir a ninguém — o administrador
+    // confere e aplica em "Quem tem acesso a quê". frota.vender fica só com o administrador (que já tem todas).
+    { key: 'gerente_financeiro', name: 'Gerente financeiro', description: 'Financeiro completo + negociar acordos, encargos e régua de cobrança (P-26)', permissions: pick(['financeiro.ver', 'financeiro.editar', 'financeiro.negociar', 'faturamento.ver', 'faturamento.emitir', 'pagamentos.liberar', 'contabil.ver', 'fiscal.ver', 'orcamento.ver', 'relatorios.ver', 'compras.solicitar']) },
+    { key: 'gerente_comercial', name: 'Gerente comercial', description: 'Comercial + aprovar restrições do CRM e descontos de cupom/indicação (P-26, P-37)', permissions: pick(['reservas.ver', 'reservas.criar', 'reservas.aprovar', 'crm.ver', 'crm.editar', 'crm.restricao.aprovar', 'docs.ver', 'docs.validar', 'contratos.ver', 'contratos.emitir', 'solicitacoes.ver', 'solicitacoes.atender', 'precos.ver', 'marketing.ver', 'marketing.desconto.aprovar', 'logistica.ver']) },
+    { key: 'balcao', name: 'Balcão', description: 'Retirada e devolução: reservas, contratos, bloquear vagas e fechar a locação (P-26)', permissions: pick(['reservas.ver', 'reservas.criar', 'crm.ver', 'crm.editar', 'docs.ver', 'contratos.ver', 'contratos.emitir', 'frota.ver', 'locacoes.gerenciar', 'locacoes.fechar']) },
+    { key: 'diretoria', name: 'Diretoria', description: 'Painel da diretoria e integridade/compliance (P-59), só leitura dos demais módulos', permissions: all.filter((p) => ver(p) && !['seguranca.ver', 'rh.ver'].includes(p)).concat(pick(['diretoria.ver', 'compliance.ver'])).filter((p, i, a) => a.indexOf(p) === i) },
+    { key: 'crm_somente_ver', name: 'CRM: somente ver', description: 'Vê clientes e reservas, mas não edita o CRM (P-60): tira o "CRM: editar" padrão do atendente', permissions: ['-crm.editar'] },
     { key: 'gestor', name: 'Gestor', description: 'Vê todos os módulos e aprova reservas, OS, compras e férias (sem administrar empresas, integrações, alçadas, segurança e RH sensível)', permissions: all.filter((p) => !SENSIVEIS.has(p) && (ver(p) || ['reservas.aprovar', 'manutencao.aprovar', 'compras.aprovar', 'rh.aprovar_ferias', 'docs.validar'].includes(p))) },
   ];
 }
@@ -443,7 +450,8 @@ export function listProfiles(companyId, actor) {
     .map((p) => ({ key: `p${p.id}`, id: p.id, name: p.name, description: p.description, permissions: safeList(p.permissions), custom: true, updated_at: p.updated_at }));
   return { modelos: builtinProfiles(), proprios: custom };
 }
-const safeList = (s) => { try { const a = JSON.parse(s || '[]'); return Array.isArray(a) ? a.filter((p) => PERMISSIONS[p]) : []; } catch { return []; } };
+const okPerm = (p) => typeof p === 'string' && (PERMISSIONS[p] || (p.startsWith('-') && PERMISSIONS[p.slice(1)])); // 172: '-x' tira uma permissão padrão
+const safeList = (s) => { try { const a = JSON.parse(s || '[]'); return Array.isArray(a) ? a.filter(okPerm) : []; } catch { return []; } };
 function profileByKey(companyId, key) {
   const b = builtinProfiles().find((p) => p.key === key);
   if (b) return b;
@@ -456,7 +464,7 @@ export function saveProfile(companyId, actor, id, b = {}) {
   needAdmin(actor);
   const name = txt(b.name, 60);
   if (!name) throw err(400, 'NOME_OBRIGATORIO', 'Dê um nome ao perfil');
-  const list = [...new Set((Array.isArray(b.permissions) ? b.permissions : []).filter((p) => PERMISSIONS[p]))];
+  const list = [...new Set((Array.isArray(b.permissions) ? b.permissions : []).filter(okPerm))];
   const t = nowS();
   if (id) {
     const cur = db.prepare('SELECT id, permissions FROM perm_profiles WHERE id = ? AND company_id = ? AND active = 1').get(Number(id), companyId);
@@ -504,7 +512,7 @@ export function accessMatrix(companyId, actor) {
       return {
         id: u.id, name: u.name, username: u.username, active: !!u.active, admin: adm, perfil: adm ? 'Administrador' : (u.perm_profile || null),
         total: has.size,
-        cells: Object.fromEntries(perms.map((p) => [p, adm ? 'admin' : extra.has(p) ? 'avulsa' : base.has(p) ? 'padrao' : ''])),
+        cells: Object.fromEntries(perms.map((p) => [p, adm ? 'admin' : !has.has(p) ? '' : extra.has(p) ? 'avulsa' : base.has(p) ? 'padrao' : ''])), // 172: permissão tirada ('-x') fica vazia
       };
     }),
   };

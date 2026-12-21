@@ -12,8 +12,18 @@ const MATRIZ = 1;
 /** Empresa de um licenciado (marcada pelo cadastro em Licenciamento). Mesma regra de isLicenseeCompany (src/licenciamento.js). */
 export const empresaDeLicenciado = (companyId) => Number(companyId) !== MATRIZ && companySetting(Number(companyId), 'licenciamento.licenciado_id') != null;
 
-/** Setores ativos que a empresa pode ver nas telas (vazio para a empresa de um licenciado). */
+// 172 (decisão delegada de 21/12/2026, P-67): os setores passam a ser por empresa. Coluna departments.company_id
+// (migração 172_decisoes_padrao em src/decisoes-172.js): NULL = setor do grupo SAL (os de sempre, que alimentam o
+// robô do WhatsApp da matriz); preenchida = setor próprio daquela empresa (ex.: licenciado).
+let colOk = false;
+const temColuna = () => colOk || (colOk = db.prepare('PRAGMA table_info(departments)').all().some((c) => c.name === 'company_id'));
+
+/** Setores ativos que a empresa pode ver nas telas: o licenciado vê só os próprios; o grupo vê os do grupo e os seus. */
 export function setoresDaEmpresa(companyId) {
-  if (empresaDeLicenciado(companyId)) return [];
-  return db.prepare('SELECT id, name FROM departments WHERE active = 1 ORDER BY position, id').all();
+  const cid = Number(companyId);
+  if (!temColuna()) return empresaDeLicenciado(cid) ? [] : db.prepare('SELECT id, name FROM departments WHERE active = 1 ORDER BY position, id').all();
+  if (empresaDeLicenciado(cid)) return db.prepare('SELECT id, name FROM departments WHERE active = 1 AND company_id = ? ORDER BY position, id').all(cid);
+  return db.prepare('SELECT id, name FROM departments WHERE active = 1 AND (company_id IS NULL OR company_id = ?) ORDER BY position, id').all(cid);
 }
+/** O setor pode ser usado por esta empresa? (mesma regra da lista) */
+export const setorDaEmpresa = (companyId, departmentId) => setoresDaEmpresa(companyId).some((d) => d.id === Number(departmentId));

@@ -34,7 +34,7 @@ import { audit, companyOf, companySetting, setCompanySetting } from './core/tena
 import { can, userPermissions } from './core/permissions.js';
 import { bus, getChat, updateChat, systemNote } from './chats.js';
 import { emitEvent } from './webhooks-saida.js';
-import { calendarIfOn } from './core/horas-uteis.js'; // 108: SLA em horas úteis (opção, desligada por padrão)
+import { calendarIfOn, calendarFor } from './core/horas-uteis.js'; // 108: SLA em horas úteis (opção, desligada por padrão)
 
 export const ATD_COMPANY = 1;
 export const MODOS = { desligado: 'Desligada', rodizio: 'Rodízio (um de cada vez)', menor_carga: 'Menor carga (quem tem menos conversas)' };
@@ -254,6 +254,12 @@ export function checkSla() {
   // 108: com a opção "SLA em horas úteis" ligada (e o expediente salvo), conta só o tempo dentro do expediente; senão, corrido (como sempre).
   const cal = rules.length ? calendarIfOn(ATD_COMPANY, 'horas_uteis_atendimento_sla') : null;
   const passou = (inicio, lim) => (cal ? cal.minutesBetween(inicio, t) > lim : t - inicio > lim * 60);
+  // 172 (decisão delegada de 21/12/2026, P-38): conversa que chegou FORA do expediente tem prazo próprio de 1ª resposta,
+  // em tempo corrido (company_settings 'atd.sla_fora_expediente_min', padrão 120 gravado pela 172). Sem expediente salvo
+  // ou sem a opção, nada muda.
+  const foraMin = Number(companySetting(ATD_COMPANY, 'atd.sla_fora_expediente_min', '0')) || 0;
+  const calExp = foraMin > 0 ? calendarFor(ATD_COMPANY) : null;
+  const chegouFora = (inicio) => !!(calExp?.configured && !calExp.isOpenAt(inicio));
   const novos = [];
   const ins = db.prepare(`INSERT OR IGNORE INTO atd_sla_events (company_id, ticket_id, chat_id, department_id, kind, limit_min, assigned_to, at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
@@ -264,7 +270,10 @@ export function checkSla() {
     for (const a of abertos) {
       const inicio = a.queued_at || a.opened_at;
       const checks = [];
-      if (r.sla_first_min > 0 && !a.first_response_at && passou(inicio, r.sla_first_min)) checks.push(['primeira_resposta', r.sla_first_min]);
+      if (r.sla_first_min > 0 && !a.first_response_at) {
+        if (chegouFora(inicio)) { if (t - inicio > foraMin * 60) checks.push(['primeira_resposta', foraMin]); } // 172 (P-38)
+        else if (passou(inicio, r.sla_first_min)) checks.push(['primeira_resposta', r.sla_first_min]);
+      }
       if (r.sla_resolve_min > 0 && passou(inicio, r.sla_resolve_min)) checks.push(['resolucao', r.sla_resolve_min]);
       for (const [kind, lim] of checks) {
         if (ins.run(ATD_COMPANY, a.id, a.chat_id, r.department_id, kind, lim, a.assigned_to || null, t).changes) {

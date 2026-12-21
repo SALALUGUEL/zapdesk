@@ -129,6 +129,9 @@ export function lateRules(cid) {
   return {
     configured, multa_pct: bpToPct(r.multa_bp ?? null), juros_mes_pct: bpToPct(r.juros_mes_bp ?? null), carencia_dias: r.carencia_dias ?? 0,
     fonte: r.fonte || null, updated_at: r.updated_at || null,
+    // 172 (P-25): padrão de 21/12/2026 (multa 2%, juros 1% a.m.) gravado e AGUARDANDO o jurídico conferir a cláusula:
+    // enquanto isso nada é calculado. Quem salva os encargos (financeiro.negociar) confirma; vale para cobranças criadas dali em diante.
+    pendente_juridico: !!r.pendente_juridico, vigente_desde: r.vigente_desde || null,
     aviso_cdc: r.multa_bp != null && r.multa_bp > 200
       ? 'Multa acima de 2%: para cliente pessoa física (consumidor), o CDC (Lei 8.078/1990, art. 52, § 1º) limita a multa de mora a 2% do valor da prestação. O cálculo aplica no máximo 2% para CPF.' : null,
   };
@@ -145,6 +148,8 @@ export function saveLateRules(cid, actor, b = {}) {
   db.prepare(`INSERT INTO fin_late_rules (company_id, multa_bp, juros_mes_bp, carencia_dias, fonte, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(company_id) DO UPDATE SET multa_bp = excluded.multa_bp, juros_mes_bp = excluded.juros_mes_bp, carencia_dias = excluded.carencia_dias,
       fonte = excluded.fonte, updated_by = excluded.updated_by, updated_at = excluded.updated_at`).run(cid, multa, juros, car, fonte, by(actor), now());
+  // 172 (P-25): salvar por uma pessoa confirma o padrão que aguardava o jurídico; os encargos valem para cobranças criadas daqui em diante
+  if (hasColumn('fin_late_rules', 'pendente_juridico')) db.prepare('UPDATE fin_late_rules SET vigente_desde = CASE WHEN pendente_juridico = 1 THEN ? ELSE vigente_desde END, pendente_juridico = 0 WHERE company_id = ?').run(now(), cid);
   audit(cid, who(actor), 'financeiro.encargos_config', 'fin_late_rules', cid, { multa_bp: multa, juros_mes_bp: juros, carencia_dias: car, fonte });
   return lateRules(cid);
 }
@@ -163,6 +168,8 @@ export function encargosOf(cid, e, day = today(), rules = null) {
   if (dias <= 0) return out;
   out.dias_atraso = dias;
   if (dias <= (r.carencia_dias || 0)) return out;
+  if (r.pendente_juridico) return out; // 172 (P-25): padrão aguardando o jurídico conferir a cláusula
+  if (r.vigente_desde && Number(e.created_at || 0) < r.vigente_desde) return out; // 172: só cobranças criadas depois da confirmação
   let multaBp = r.multa_bp ?? 0;
   if (String(e.doc || '').length === 11 && multaBp > 200) multaBp = 200;
   out.multa_cents = Math.round(base * multaBp / 10000);
@@ -185,6 +192,8 @@ export const ACORDO_FATURA_MODOS = {
   avisar: 'Avisar (padrão): mostra o aviso na proposta e na aprovação e anota no histórico da fatura; a fatura continua emitida',
   bloquear: 'Bloquear: cobrança com fatura emitida não entra em acordo (cancele a fatura antes)',
   cancelar: 'Cancelar a fatura: na aprovação do acordo a fatura é cancelada (com motivo e auditoria; nada é apagado)',
+  // 172 (decisão delegada de 21/12/2026, P-53 — padrão gravado pela migração 172_decisoes_padrao):
+  em_acordo: 'Em acordo: a fatura NÃO é cancelada e fica marcada "em acordo" (sem cobrança nova enquanto o acordo estiver em dia); acordo quebrado ou cancelado → a fatura volta a vencer. O lançamento contábil é decisão do contador',
 };
 const ACORDO_FATURA_KEY = 'cobranca_acordo_fatura';
 export function acordoFaturaModo(cid) {
@@ -203,6 +212,15 @@ export function setAcordoFaturaModo(cid, actor, modo) {
   if (antes !== m) audit(cid, who(actor), 'financeiro.acordo_fatura_opcao', 'company_setting', null, { de: antes, para: m });
   return acordoFaturaConfig(cid);
 }
+/** 172 (P-53): tira a marca "em acordo" das faturas deste acordo (quebrado/cancelado) e anota no histórico. */
+function sairDoAcordo(cid, a, texto, actor) {
+  let invs = [];
+  try { invs = db.prepare('SELECT id FROM invoices WHERE company_id = ? AND em_acordo_id = ?').all(cid, a.id); } catch { return; }
+  for (const x of invs) {
+    db.prepare('UPDATE invoices SET em_acordo_id = NULL WHERE id = ?').run(x.id);
+    invoiceNote(cid, x.id, texto, by(actor));
+  }
+}
 /** Faturas EMITIDAS ligadas às cobranças (invoices.fin_entry_id). Sem o módulo de faturamento: []. */
 function emittedInvoices(cid, entryIds) {
   const ids = [...new Set(entryIds.map(Number).filter((x) => x > 0))];
@@ -215,6 +233,7 @@ function faturaAviso(faturas, modo) {
   if (!faturas.length) return null;
   const nums = faturas.map((x) => `nº ${x.number}`).join(', ');
   if (modo === 'cancelar') return `Cobrança com fatura emitida (${nums}): na aprovação do acordo a fatura será CANCELADA (com motivo e auditoria).`;
+  if (modo === 'em_acordo') return `Cobrança com fatura emitida (${nums}): aprovado o acordo, a fatura fica EM ACORDO (não é cancelada; volta a vencer se o acordo for quebrado).`;
   if (modo === 'bloquear') return `Cobrança com fatura emitida (${nums}): pela regra da empresa, ela não pode entrar em acordo. Cancele a fatura no 🧾 Faturamento antes.`;
   return `Atenção: cobrança com fatura emitida (${nums}). Aprovado o acordo, a cobrança é cancelada no Financeiro, mas a fatura continua emitida — confira no 🧾 Faturamento.`;
 }
@@ -386,6 +405,9 @@ export function approveAgreement(cid, actor, id) {
       if (fat.modo_fatura === 'cancelar') {
         const c = cancelInvoiceByAgreement(cid, actor, x.id, a.number);
         if (c) { canceladas.push(c); invoiceNote(cid, x.id, `Fatura cancelada na aprovação do acordo ${a.number} (a cobrança foi renegociada)`, by(actor)); }
+      } else if (fat.modo_fatura === 'em_acordo') { // 172 (P-53)
+        db.prepare('UPDATE invoices SET em_acordo_id = ? WHERE id = ? AND company_id = ?').run(a.id, x.id, cid);
+        invoiceNote(cid, x.id, `Fatura EM ACORDO (${a.number}): não é cancelada e não gera cobrança nova enquanto o acordo estiver em dia; se o acordo for quebrado, volta a vencer`, by(actor));
       } else invoiceNote(cid, x.id, `Acordo ${a.number} aprovado: a cobrança desta fatura foi cancelada no Financeiro (renegociada), mas a FATURA CONTINUA EMITIDA — confira`, by(actor));
     }
     db.prepare("UPDATE fin_agreements SET status = 'ativo', approved_by = ?, approved_at = ?, updated_at = ? WHERE id = ?").run(by(actor), now(), now(), a.id);
@@ -412,6 +434,7 @@ export function cancelAgreement(cid, actor, id, reason) {
         let invs = [];
         try { invs = db.prepare('SELECT id, status FROM invoices WHERE company_id = ? AND fin_entry_id = ?').all(cid, i.fin_entry_id); } catch { /* sem faturamento */ }
         for (const x of invs) invoiceNote(cid, x.id, `Acordo ${a.number} cancelado: a cobrança foi reaberta no Financeiro${x.status === 'cancelada' ? '; esta fatura continua cancelada (emita outra se precisar)' : ''}`, by(actor));
+        sairDoAcordo(cid, a, `Acordo ${a.number} cancelado: a fatura deixa de estar em acordo e volta a vencer`, actor); // 172 (P-53)
       }
     }
     db.prepare("UPDATE fin_agreements SET status = 'cancelado', reason = ?, closed_by = ?, closed_at = ?, updated_at = ? WHERE id = ?").run(why, by(actor), now(), now(), a.id);
@@ -438,6 +461,7 @@ export function breakAgreement(cid, actor, id, reason) {
     });
     saldoId = e.id;
     db.prepare("UPDATE fin_agreements SET status = 'quebrado', reason = ?, closed_by = ?, closed_at = ?, saldo_entry_id = ?, updated_at = ? WHERE id = ?").run(why, by(actor), now(), saldoId, now(), a.id);
+    sairDoAcordo(cid, a, `Acordo ${a.number} quebrado: a fatura volta a vencer (o saldo em aberto virou a cobrança nº ${saldoId} no Financeiro)`, actor); // 172 (P-53)
     audit(cid, who(actor), 'financeiro.acordo_quebrado', 'fin_agreement', a.id, { numero: a.number, motivo: why, saldo_cents: saldo, cobranca_saldo: saldoId });
   })();
   return getAgreement(cid, a.id);

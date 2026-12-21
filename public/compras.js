@@ -473,7 +473,8 @@
 
       <div id="ceDivBox"></div>
       <p class="row wrap" style="gap:6px">${p.quotes.length ? `<a class="btn" href="/api/compras/pedidos/${p.id}/mapa.html" target="_blank" rel="noopener">📊 Mapa comparativo</a>` : ''}
-        ${p.po_code ? `<a class="btn" href="/api/compras/pedidos/${p.id}/impressao" target="_blank" rel="noopener">🖨️ Pedido de compra (imprimir/PDF)</a>` : ''}</p>
+        ${p.po_code ? `<a class="btn" href="/api/compras/pedidos/${p.id}/impressao" target="_blank" rel="noopener">🖨️ Pedido de compra (imprimir/PDF)</a>` : ''}
+        ${p.po_code && ['pedido', 'parcial'].includes(p.status) ? `<button class="btn" type="button" data-ce-enviar-forn="${p.id}">📧 Enviar ao fornecedor</button>` : ''}</p>
       ${p.choice_reason && p.quote_id ? `<p class="small-note">Justificativa da escolha: ${esc(p.choice_reason)}</p>` : ''}
       <h4 class="dash-h">📎 Anexos <small class="muted">(propostas, notas fiscais, XML)</small></h4>
       <div>${p.files.map((f) => `<a href="/api/compras/pedidos/${p.id}/anexos/${f.id}?view=1" target="_blank" rel="noopener">📎 ${esc(f.name)}</a> <small class="muted">${esc(f.kind_label)}${f.quote_id ? ` · cotação de ${esc(p.quotes.find((q) => q.id === f.quote_id)?.supplier_name || '(retirada)')}` : ''} · ${esc(f.user_name || '')} · ${brDT(f.at)}</small>`).join('<br>') || '<span class="muted">Nenhum anexo.</span>'}</div>
@@ -505,6 +506,8 @@
     const il = t.closest('[data-ce-item-link]'); if (il) { e.preventDefault(); pane('ceItens'); return openItem(Number(il.dataset.ceItemLink)); }
     const pr = t.closest('[data-ce-p]'); if (pr) return openPurchase(Number(pr.dataset.ceP));
     const sp = t.closest('[data-ce-sup]'); if (sp) return openSupplier(sp.dataset.ceSup);
+    const ef = t.closest('[data-ce-enviar-forn]'); // 172 (P-68): remetente "Compras — SAL"
+    if (ef) { const to = await dsPrompt({ titulo: TITULO_DLG, texto: 'E-mail do fornecedor (deixe em branco para usar o do cadastro):', rotulo: 'E-mail', tipo: 'email', obrigatorio: false, confirmar: 'Enviar' }); if (to === null || to === undefined) return; try { const r = await api(`/api/decisoes-172/compras/${ef.dataset.ceEnviarForn}/enviar-fornecedor`, { method: 'POST', body: to ? { to } : {} }); toast(`📧 Pedido enviado para ${r.enviado_para}`); } catch (err) { fail(err); } return; }
     const av = t.closest('[data-ce-anular-aval]');
     if (av && av.dataset.kind === 'compra') { const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Anular esta avaliação? Ela fica guardada e deixa de contar na média. Motivo:', rotulo: 'Motivo' }); if (!reason) return; return actP(async () => { await api(`/api/compras/avaliacoes/${av.dataset.ceAnularAval}/anular`, { method: 'POST', body: { reason } }); return api(`/api/compras/pedidos/${ce.cur.id}`); }, 'Avaliação anulada'); }
     const rq = t.closest('[data-ce-req]'); if (rq) { const i = ce.meta.items.find((x) => x.id === Number(rq.dataset.ceReq)); return reqForm({ title: `Reposição de ${i?.description || 'item'}`, lines: [{ item_id: i?.id, qty: Number(rq.dataset.qty) || 1 }] }); }

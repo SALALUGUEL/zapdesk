@@ -163,7 +163,9 @@ export function userPermissions(user) {
   if (user.role === 'admin' || user.is_superadmin) return new Set(Object.keys(PERMISSIONS));
   let extra = [];
   try { extra = JSON.parse(user.permissions || '[]'); } catch { extra = []; }
-  return new Set([...AGENT_DEFAULT, ...extra.filter((p) => PERMISSIONS[p])]);
+  // 172 (P-60): "-permissão" nas avulsas TIRA uma permissão padrão (ex.: perfil "CRM: somente ver" tira crm.editar)
+  const deny = new Set(extra.filter((p) => typeof p === 'string' && p.startsWith('-')).map((p) => p.slice(1)));
+  return new Set([...AGENT_DEFAULT, ...extra.filter((p) => PERMISSIONS[p])].filter((p) => !deny.has(p)));
 }
 
 /**

@@ -38,6 +38,7 @@ import { isoDate, normPhone, ValidationError } from './core/validate.js';
 import { PermissionError, can } from './core/permissions.js';
 import { bus } from './chats.js';
 import { checkAlcada, registrarReprovacao, registrarTipo, alcadaStatus } from './alcadas.js'; // 098: desconto de cupom só com aprovação humana conforme as alçadas
+import { clausulaP55 } from './core/escopo-p55.js'; // 172 (P-55)
 
 migration('065_marketing_campanhas', (d) => {
   d.exec(`
@@ -431,9 +432,10 @@ function useView(cid, x) {
 }
 export function listUses(cid, actor, { coupon_id = '' } = {}) {
   viewer(actor);
+  const u55 = clausulaP55(actor, cid, '(SELECT COALESCE(r.unit_id, r.pickup_unit_id) FROM reservation_requests r WHERE r.id = mkt_coupon_uses.reservation_id AND r.company_id = mkt_coupon_uses.company_id)'); // 172 (P-55): restrito vê só os usos de pedidos das suas unidades
   const rows = coupon_id
-    ? db.prepare('SELECT * FROM mkt_coupon_uses WHERE company_id = ? AND coupon_id = ? ORDER BY id DESC LIMIT 500').all(cid, Number(coupon_id))
-    : db.prepare('SELECT * FROM mkt_coupon_uses WHERE company_id = ? ORDER BY id DESC LIMIT 500').all(cid);
+    ? db.prepare(`SELECT * FROM mkt_coupon_uses WHERE company_id = ? AND coupon_id = ?${u55.sql} ORDER BY id DESC LIMIT 500`).all(cid, Number(coupon_id), ...u55.args)
+    : db.prepare(`SELECT * FROM mkt_coupon_uses WHERE company_id = ?${u55.sql} ORDER BY id DESC LIMIT 500`).all(cid, ...u55.args);
   return rows.map((x) => useView(cid, x));
 }
 /**

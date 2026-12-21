@@ -48,6 +48,7 @@ import { checkAlcada } from './alcadas.js';                          // 067: al�
 import { splitsByMovement, expandMovement, splitLabel } from './fin-gestao.js'; // 103: rateio entre centros de custo
 import { buildTablePdf } from './bi-pdf.js';                         // 139: PDF do relatório (sem biblioteca nova)
 import { ehMarcaSal } from './core/marca.js';                       // 163: logo oficial SAL no PDF do relatório
+import { escopoP55 } from './core/escopo-p55.js'; // 172 (P-55)
 
 migration('055_orcamento_bi', (d) => {
   d.exec(`
@@ -169,7 +170,10 @@ function ccAll(cid) { return db.prepare('SELECT * FROM cost_centers WHERE compan
 /** Lista em árvore (mãe antes das filhas), com nível e caminho. */
 export function listCostCenters(cid, actor, { all = '' } = {}) {
   viewer(actor);
-  const list = ccAll(cid);
+  const s55 = escopoP55(actor, cid); // 172 (P-55): restrito vê só os centros das suas unidades (sem unidade = só gestor)
+  const list0 = ccAll(cid).filter((c) => !s55 || (c.unit_id != null && s55.includes(Number(c.unit_id))));
+  const ids55 = new Set(list0.map((c) => c.id));
+  const list = s55 ? list0.map((c) => (c.parent_id && !ids55.has(c.parent_id) ? { ...c, parent_id: null } : c)) : list0;
   const byId = new Map(list.map((c) => [c.id, c]));
   const units = new Map(db.prepare('SELECT id, name FROM units WHERE company_id = ?').all(cid).map((u) => [u.id, u.name]));
   const used = new Set(db.prepare('SELECT DISTINCT cost_center_id FROM budget_lines WHERE company_id = ? AND cost_center_id IS NOT NULL').pluck().all(cid));
@@ -298,7 +302,10 @@ function rowsOf(cid, budgetId) {
 export function budgetDetail(cid, actor, id) {
   viewer(actor);
   const b = budgetRow(cid, id);
-  return { ...shapeBudget(cid, b), rows: rowsOf(cid, b.id) };
+  const s55 = escopoP55(actor, cid); // 172 (P-55): restrito vê só as linhas de centros de custo das suas unidades
+  const ccUnit = s55 ? new Map(ccAll(cid).map((c) => [c.id, c.unit_id])) : null;
+  const rows = rowsOf(cid, b.id).filter((r) => !s55 || (r.cost_center_id && s55.includes(Number(ccUnit.get(r.cost_center_id)))));
+  return { ...shapeBudget(cid, b), rows, ...(s55 ? { filtro_unidade: true } : {}) };
 }
 function nextVersion(cid, year, entityId) {
   return (db.prepare('SELECT MAX(version) FROM budgets WHERE company_id = ? AND year = ? AND IFNULL(entity_id, 0) = ?').pluck().get(cid, year, entityId || 0) || 0) + 1;

@@ -142,29 +142,35 @@ export function cleanAttachments(list) {
  * Monta a mensagem que vai ao SMTP (opções do nodemailer). 173: com a marca SAL ligada e remetente/empresa SAL, sai
  * em multipart/alternative — o MESMO texto + uma versão HTML simples com o logo oficial (PNG por cid). Sem a marca
  * (desligada nos ajustes, empresa ≠ 1 ou Pantanal no remetente/emissor), sai só o texto, como antes.
+ * 172 (P-68): remetente com nome próprio ("Compras — SAL"), resposta e cópia para o e-mail do setor (opcionais).
  */
-export function buildMessage({ to, subject, text, attachments, companyId = 1, emissor = [] }) {
+const extrasEnvio = ({ fromName, replyTo, cc } = {}) => ({ ...(fromName ? { fromName: String(fromName).slice(0, 80) } : {}), ...(replyTo && isEmail(replyTo) ? { replyTo } : {}), ...(cc && isEmail(cc) ? { cc } : {}) });
+export function buildMessage({ to, subject, text, attachments, companyId = 1, emissor = [], fromName, replyTo, cc }) {
   const files = cleanAttachments(attachments);
   const s = mailSettings();
-  const m = montarEmail({ text, companyId, emissor: [s.from_name, s.from, ...[].concat(emissor || [])], ligado: s.html_marca, rodape: s.from_name });
+  const extra = extrasEnvio({ fromName, replyTo, cc });
+  const nome = extra.fromName || s.from_name;
+  const m = montarEmail({ text, companyId, emissor: [nome, s.from, ...[].concat(emissor || [])], ligado: s.html_marca, rodape: s.from_name });
   const all = [...(files || []), ...m.inline];
-  return { from: { name: s.from_name, address: s.from }, to, subject, text: m.text, ...(m.html ? { html: m.html } : {}), ...(all.length ? { attachments: all } : {}) };
+  return { from: { name: nome, address: s.from }, to, subject, text: m.text, ...(m.html ? { html: m.html } : {}), ...(extra.replyTo ? { replyTo: extra.replyTo } : {}), ...(extra.cc ? { cc: extra.cc } : {}), ...(all.length ? { attachments: all } : {}) };
 }
 
 /**
  * Envia um e-mail (texto; com a marca SAL também em HTML) com anexos opcionais. Lança erro em português se não der.
  * `companyId`/`emissor` (opcionais): empresa e nomes de quem emite (ex.: razão social do CNPJ) — Pantanal fica sem a marca SAL.
+ * `fromName`/`replyTo`/`cc` (opcionais, 172): nome do remetente e e-mail do setor.
  */
-export async function sendMail({ to, subject, text, attachments, companyId = 1, emissor = [] }) {
+export async function sendMail({ to, subject, text, attachments, companyId = 1, emissor = [], fromName, replyTo, cc }) {
   if (!isEmail(to)) throw new ValidationError('EMAIL_INVALIDO', 'E-mail de destino inválido');
   const files = cleanAttachments(attachments);
+  const extra = extrasEnvio({ fromName, replyTo, cc });
   if (fake) {
-    const message = buildMessage({ to, subject, text, attachments, companyId, emissor });
-    return fake(files ? { to, subject, text, attachments: files } : { to, subject, text }, message); // 173: 2º argumento = mensagem montada
+    const message = buildMessage({ to, subject, text, attachments, companyId, emissor, fromName, replyTo, cc });
+    return fake(files ? { to, subject, text, attachments: files, ...extra } : { to, subject, text, ...extra }, message); // 173: 2º argumento = mensagem montada
   }
   if (!mailConfigured()) throw Object.assign(new Error('O envio de e-mail não está configurado (Ajustes › Portal do site).'), { code: 'EMAIL_DESLIGADO' });
   try {
-    await getTransport().sendMail(buildMessage({ to, subject, text, attachments, companyId, emissor }));
+    await getTransport().sendMail(buildMessage({ to, subject, text, attachments, companyId, emissor, fromName, replyTo, cc }));
   } catch (err) {
     transport = null;
     const m = String(err?.message || err);

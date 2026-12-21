@@ -48,6 +48,41 @@ export function nationalFixedHolidays(year) {
   return out;
 }
 
+/**
+ * 172 (decisão delegada de 21/12/2026, P-44): Páscoa pelo algoritmo de Meeus/Jones/Butcher (calendário gregoriano) —
+ * cálculo astronômico/eclesiástico, não regra legal. Devolve AAAA-MM-DD.
+ */
+export function easterDate(year) {
+  const a = year % 19; const b = Math.floor(year / 100); const c = year % 100; const d = Math.floor(b / 4); const e = b % 4;
+  const f = Math.floor((b + 8) / 25); const g = Math.floor((b - f + 1) / 3); const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4); const k = c % 4; const l = (32 + 2 * e + 2 * i - h - k) % 7; const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31); const day = ((h + l - 7 * m + 114) % 31) + 1;
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+/**
+ * 172 (P-44): feriados de CUIABÁ/MT, só os com fonte oficial verificável (consultadas em 21/12/2026):
+ *  - Lei Municipal de Cuiabá nº 1.077, de 02/04/1968, art. 1º — "São feriados municipais [...] 08 de abril e 08 de
+ *    dezembro, dia de Corpus Christi e Sexta Feira da Paixão." (Câmara Municipal de Cuiabá:
+ *    https://legislativo.camaracuiaba.mt.gov.br/Arquivo/Documents/legislacao/html/L10771968.html);
+ *  - Lei Municipal nº 5.576, de 24/08/2012 — declara feriado municipal o dia 8 de dezembro (revoga a Lei 4.672/2004,
+ *    que o tinha feito ponto facultativo) (https://legislativo.camaracuiaba.mt.gov.br/legislacao/norma.aspx?id=9738);
+ *  - Lei Federal nº 9.093/1995, art. 2º — feriados religiosos municipais, "neste incluída a Sexta-Feira da Paixão"
+ *    (https://www.planalto.gov.br/ccivil_03/leis/l9093.htm).
+ * Datas móveis: Sexta-feira da Paixão = Páscoa − 2 dias; Corpus Christi = Páscoa + 60 dias.
+ * Carnaval e Quarta-feira de Cinzas NÃO entram: são ponto facultativo nos decretos da Prefeitura (não feriado).
+ * Mato Grosso: nenhum feriado ESTADUAL adicional foi cadastrado — não foi conferido um ato oficial do Estado nesta
+ * versão (o 20 de novembro já é nacional pela Lei 14.759/2023). Pendência registrada (docs/DECISOES-2026-12-21.md).
+ */
+export function cuiabaHolidays(year) {
+  const p = easterDate(year);
+  return new Map([
+    [`${year}-04-08`, 'Fundação de Cuiabá (Lei Municipal 1.077/1968)'],
+    [addDaysIso(p, -2), 'Sexta-feira da Paixão (Lei Municipal 1.077/1968; Lei 9.093/1995)'],
+    [addDaysIso(p, 60), 'Corpus Christi (Lei Municipal 1.077/1968)'],
+    [`${year}-12-08`, 'Nossa Senhora da Conceição (Leis Municipais 1.077/1968 e 5.576/2012)'],
+  ].sort((x, y) => x[0].localeCompare(y[0])));
+}
+
 const HM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const toMin = (hm) => { const m = HM.exec(String(hm || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 const fail = (code, msg, status = 400) => Object.assign(new Error(msg), { code, status });
@@ -83,7 +118,9 @@ export function normalizeConfig(raw = {}) {
     dias[w] = out;
   }
   if (!any) throw fail('EXPEDIENTE_INVALIDO', 'Informe o expediente de pelo menos um dia da semana');
-  return { dias, feriados_nacionais: raw?.feriados_nacionais !== false && raw?.feriados_nacionais !== '0' && raw?.feriados_nacionais !== 0 };
+  const sim = (v) => v === true || v === 1 || v === '1' || v === 'true';
+  return { dias, feriados_nacionais: raw?.feriados_nacionais !== false && raw?.feriados_nacionais !== '0' && raw?.feriados_nacionais !== 0,
+    feriados_cuiaba: sim(raw?.feriados_cuiaba) }; // 172 (P-44): feriados municipais de Cuiabá com fonte (desligado se não marcado)
 }
 
 /** Expediente salvo da empresa (normalizado) ou null quando não configurado. */
@@ -119,7 +156,9 @@ export function companyHolidays(cid, from, to) {
 export function makeCalendar(cfg, holidayFn = () => null, off = UTC_OFFSET_MIN) {
   const years = new Map();
   const national = (iso) => { const y = Number(iso.slice(0, 4)); if (!years.has(y)) years.set(y, nationalFixedHolidays(y)); return years.get(y).get(iso) || null; };
-  const isHoliday = (iso) => (cfg?.feriados_nacionais ? national(iso) : null) || holidayFn(iso) || null;
+  const cuiabaY = new Map(); // 172 (P-44)
+  const cuiaba = (iso) => { const y = Number(iso.slice(0, 4)); if (!cuiabaY.has(y)) cuiabaY.set(y, cuiabaHolidays(y)); return cuiabaY.get(y).get(iso) || null; };
+  const isHoliday = (iso) => (cfg?.feriados_nacionais ? national(iso) : null) || (cfg?.feriados_cuiaba ? cuiaba(iso) : null) || holidayFn(iso) || null;
   const ranges = (iso) => {
     if (!cfg || isHoliday(iso)) return [];
     return (cfg.dias[weekdayOf(iso)] || []).map(([a, b]) => [toMin(a), b === '24:00' ? 1440 : toMin(b)]);
@@ -164,7 +203,13 @@ export function makeCalendar(cfg, holidayFn = () => null, off = UTC_OFFSET_MIN) 
     for (let i = 0; left > 0 && i < 5000; i++) { d = addDaysIso(d, step); if (isWorkday(d)) left -= 1; }
     return d;
   }
-  return { configured: !!cfg, isHoliday, isWorkday, addMinutes, minutesBetween, addBusinessDays, nextBusinessDay, prevBusinessDay };
+  /** 172 (P-38): o instante (segundos) está dentro do expediente? Sem expediente configurado: sempre true. */
+  function isOpenAt(ts) {
+    if (!cfg) return true;
+    const iso = localDate(ts, off); const m = (ts - dayStartTs(iso, off)) / 60;
+    return ranges(iso).some(([s, e]) => m >= s && m < e);
+  }
+  return { configured: !!cfg, isHoliday, isWorkday, isOpenAt, addMinutes, minutesBetween, addBusinessDays, nextBusinessDay, prevBusinessDay };
 }
 
 /** Calendário da empresa (expediente salvo + feriados nacionais fixos + feriados cadastrados). */

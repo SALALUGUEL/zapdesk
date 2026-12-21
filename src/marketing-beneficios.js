@@ -36,7 +36,7 @@ import express from 'express';
 import { reservationGuard } from './core/escopo.js'; // 138
 import { db } from './db.js';
 import { migration, hasColumn } from './core/migrate.js';
-import { audit, companyOf } from './core/tenancy.js';
+import { audit, companyOf, companySetting } from './core/tenancy.js';
 import { ValidationError } from './core/validate.js';
 import { PermissionError, can } from './core/permissions.js';
 import { setBenefitHook } from './faturamento.js';
@@ -147,12 +147,27 @@ function prepare(cid, actor, { ref, customerId, doc, subtotal, discount = 0 }, {
   const room = Number(subtotal) - Number(discount || 0);
   let value = b.approved_cents != null ? Number(b.approved_cents) : Math.round((Number(subtotal) * Number(b.pct)) / 100);
   if (b.approved_cents != null) value = Math.min(value, Number(b.approved_cents)); // nunca acima do aprovado
+  let teto = null; // 172 (P-45/P-37): benefício em % limitado ao valor de UMA diária da categoria
+  if (b.approved_cents == null && companySetting(cid, 'mkt_beneficio_pct_teto', '') === 'diaria_categoria') {
+    teto = tetoDiaria(cid, cust);
+    if (!teto) throw fail('BENEFICIO_SEM_TETO', 'Benefício em percentual tem teto de uma diária da categoria (decisão de 21/12/2026), e não achei a locação do cliente para saber a diária. Registre o pedido de reserva do cliente antes de lançar o benefício.');
+    value = Math.min(value, teto);
+  }
   if (!(value > 0)) throw fail('BENEFICIO_SEM_VALOR', 'O benefício não tem valor a lançar');
   if (value >= room) throw fail(alvo === 'fatura' ? 'BENEFICIO_MAIOR_QUE_A_FATURA' : 'BENEFICIO_MAIOR_QUE_A_COBRANCA', `O benefício (${brl(value)}) cobre a ${alvo} inteira: lance numa ${alvo} de valor maior`);
-  const label = `${KINDS[kind]} — ${b.label} · desconto de ${brl(value)}`;
+  const label = `${KINDS[kind]} — ${b.label} · desconto de ${brl(value)}${teto && value === teto ? ' (teto: uma diária)' : ''}`;
   return { ref: `${kind}:${refId}`, kind, ref_id: refId, customer_id: cust, discount_cents: value, approved_cents: b.approved_cents, label: label.slice(0, 300) };
 }
 
+/** 172 (P-45): diária da categoria da locação mais recente do cliente (a da cotação; senão a do modelo/categoria). null = não achou. */
+export function tetoDiaria(cid, customerId) {
+  const r = db.prepare('SELECT quote_json, model_id, category_id FROM reservation_requests WHERE company_id = ? AND customer_id = ? ORDER BY id DESC LIMIT 1').get(cid, Number(customerId));
+  if (!r) return null;
+  let d = null;
+  try { d = Number(JSON.parse(r.quote_json || '{}')?.rental?.dailyCents) || null; } catch { d = null; }
+  if (!(d > 0)) d = db.prepare('SELECT COALESCE(m.daily_cents, c.daily_cents) FROM vehicle_models m LEFT JOIN vehicle_categories c ON c.id = m.category_id WHERE m.id = ? AND m.company_id = ?').pluck().get(r.model_id, cid) || null;
+  return d > 0 ? d : null;
+}
 /** Dentro da transação da emissão: grava o vínculo (sem duplicar). Lança se o benefício foi usado no meio do caminho. */
 function link(cid, actor, p, invoiceId, invoiceNumber) {
   const u = issuer(actor);
