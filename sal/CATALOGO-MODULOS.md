@@ -742,5 +742,5 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 | Comercial/Portais | Site público com logo e cores do manual (favicon, og:image, rodapé) | 🟡 | 161 site-aluguenasal/html (versão 20261221b) — falta o dono republicar (P-76) |
 | Faturamento | Documentos externos com logo oficial (contrato, aditivo, aceite, fatura, recibo, notificação, pedido de compra, relatórios contábeis, PDFs do BI, LGPD, Ajuda) | ✅ | 163 src/core/marca.js, test/163-marca-documentos.test.js |
 | Comunicação | E-mails com logo (modelo HTML) | ⬜ | 163 — e-mails hoje são texto puro |
-| UX/UI | Transparência da marca d'água do painel | 🟡 | 162 — o manual não trata; confirmar com o dono (P-77) |
+| UX/UI | Painel sem marca d'água transparente: fundos lisos, cartões opacos, logo oficial opaco só em estados vazios (3x livre; no escuro em bloco branco) | ✅ | 164 public/css/marca.css; decidido pelo dono em 21/12 (P-77) |
 
