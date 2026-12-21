@@ -15,11 +15,18 @@
 //  - sem contar em dobro: o "custo fixo mensal" do carro passa a ser parcela, rastreador e outros (sem seguro e IPVA);
 //    conta a pagar ligada ao documento (fin_entries.vehicle_doc_id) ou gerada por ele (source 'frota_doc') é o
 //    PAGAMENTO do documento e não soma de novo na Rentabilidade (o custo é o do documento).
-// Este arquivo só calcula (sem migração e sem rota): a migração e as rotas ficam em src/frota/custo-carro.js.
+//  - 150 (P-64): a APÓLICE de 🛡️ Sinistros e seguros é DIVIDIDA AUTOMATICAMENTE entre os carros cobertos e a parte de
+//    cada carro entra no seguro dele (src/frota/apolice-divisao.js). Documento de seguro LIGADO à apólice
+//    (fleet_vehicle_docs.insurance_policy_id) não entra (a divisão substitui); documento sobreposto ainda não ligado conta
+//    junto e mostra o aviso para a pessoa ligar (o sistema não supõe). A conta a pagar do prêmio (fin_entry_id) nunca é
+//    custo do carro.
+// Este arquivo só calcula (sem migração e sem rota): a migração e as rotas ficam em src/frota/custo-carro.js (149) e
+// src/frota/apolice-coletiva.js (150).
 // Documentação: docs/FROTA.md › "Seguro e IPVA no custo do carro" e docs/RENTABILIDADE.md.
 // ---------------------------------------------------------------------------
 import { db } from '../db.js';
 import { hasColumn } from '../core/migrate.js';
+import { policySharesByVehicle } from './apolice-divisao.js'; // 150: parte de cada carro nas apólices
 
 /** Tipos de documento que viram custo do carro e o grupo em que entram. */
 export const DOC_COST_KINDS = { seguro: 'seguro', ipva: 'impostos', crlv: 'impostos' };
@@ -93,39 +100,53 @@ export function docMonthly(d) {
   return u && d.amount_cents > 0 ? Math.round(d.amount_cents / Math.max(1, u)) : null;
 }
 
-const extraCols = () => ['valid_from', 'valid_to', 'exercise_year'].map((c) => (hasColumn('fleet_vehicle_docs', c) ? c : `NULL AS ${c}`)).join(', ');
+const extraCols = () => ['valid_from', 'valid_to', 'exercise_year', 'insurance_policy_id'].map((c) => (hasColumn('fleet_vehicle_docs', c) ? c : `NULL AS ${c}`)).join(', ');
 
 /** Documentos de custo (seguro/IPVA/CRLV, não cancelados, com valor) da empresa, opcionalmente de um carro. */
 export function costDocs(companyId, vehicleId = null) {
   if (!has('fleet_vehicle_docs')) return [];
   const kinds = Object.keys(DOC_COST_KINDS);
-  return db.prepare(`SELECT id, vehicle_id, kind, number, issued_date, due_date, amount_cents, status, created_at, ${extraCols()}
+  return db.prepare(`SELECT id, vehicle_id, kind, number, issued_date, due_date, amount_cents, notes, status, created_at, ${extraCols()}
     FROM fleet_vehicle_docs WHERE company_id = ? AND status != 'cancelado' AND amount_cents > 0 AND kind IN (${kinds.map(() => '?').join(',')})
     ${vehicleId ? 'AND vehicle_id = ?' : ''} ORDER BY id`).all(companyId, ...kinds, ...(vehicleId ? [Number(vehicleId)] : []));
 }
 
+const empty = () => ({ seguro_cents: 0, impostos_cents: 0, total_cents: 0, sinalizados: 0, apolice_cents: 0 });
+
 /**
  * Custo de seguro e IPVA/licenciamento por carro no período (Map vehicle_id → { seguro_cents, impostos_cents,
- * total_cents, sinalizados }). only = Set de ids visíveis (escopo de unidade) ou null.
+ * total_cents, sinalizados, apolice_cents }). only = Set de ids visíveis (escopo de unidade) ou null.
+ * 150: seguro_cents inclui a parte do carro nas apólices (apolice_cents); documento ligado à apólice não soma.
  */
 export function docCostsByVehicle(companyId, from, to, only = null) {
   const out = new Map();
   if (!from || !to || from > to) return out;
   for (const d of costDocs(companyId)) {
     if (only && !only.has(d.vehicle_id)) continue;
+    if (d.insurance_policy_id) continue; // 150: a parte da apólice (divisão automática) substitui o documento ligado
     const share = docShare(d, from, to);
     if (!share) continue;
-    const o = out.get(d.vehicle_id) || { seguro_cents: 0, impostos_cents: 0, total_cents: 0, sinalizados: 0 };
+    const o = out.get(d.vehicle_id) || empty();
     o[`${DOC_COST_KINDS[d.kind]}_cents`] += share;
     o.total_cents += share;
     if (docPeriod(d).flag) o.sinalizados += 1;
     out.set(d.vehicle_id, o);
   }
+  for (const [vid, x] of policySharesByVehicle(companyId, from, to, only)) {
+    const o = out.get(vid) || empty();
+    o.seguro_cents += x.cents; o.apolice_cents += x.cents; o.total_cents += x.cents; o.sinalizados += x.sinalizados;
+    out.set(vid, o);
+  }
   return out;
 }
 
-/** Condição SQL que tira da Rentabilidade o pagamento de documento (ligado ou gerado por ele). */
+/**
+ * Condição SQL que tira da Rentabilidade o pagamento de documento (ligado ou gerado por ele) e (150) a conta a pagar do
+ * prêmio da apólice (fin_entry_id da apólice, ou gerada por ela: source 'seguro' / source_ref 'apolice:N'), mesmo que
+ * alguém tenha posto a placa nela: o custo é a divisão automática da apólice.
+ */
 export function finDocPaymentClause() {
   const linked = has('fin_entries') && hasColumn('fin_entries', 'vehicle_doc_id');
-  return ` AND source != 'frota_doc'${linked ? ' AND vehicle_doc_id IS NULL' : ''}`;
+  const pol = has('fleet_insurance_policies') ? " AND id NOT IN (SELECT fin_entry_id FROM fleet_insurance_policies WHERE fin_entry_id IS NOT NULL) AND COALESCE(source_ref, '') NOT LIKE 'apolice:%'" : '';
+  return ` AND source != 'frota_doc'${linked ? ' AND vehicle_doc_id IS NULL' : ''}${pol}`;
 }

@@ -336,7 +336,8 @@
         <label>Pagar a <select name="payee"><option value="seguradora">Seguradora</option><option value="corretor">Corretor</option></select></label>
         <label>Valor (R$) <input name="amount" inputmode="decimal" value="${money2(p.premium_cents)}" /></label>
         <label>Vencimento <input type="date" name="due_date" /></label>
-        <button class="btn primary">Lançar (fica em aberto)</button><small class="muted">Uma conta por apólice; demais parcelas, lance no Financeiro. Não entra na rentabilidade: o custo do seguro vem do documento de seguro de cada carro (🚗 Frota › ficha do carro › Documentos), rateado pela vigência.</small></form></details>` : ''}
+        <button class="btn primary">Lançar (fica em aberto)</button><small class="muted">Uma conta por apólice; demais parcelas, lance no Financeiro. É o pagamento da apólice: não entra no custo do carro. O custo de cada carro é a parte dele na divisão automática do prêmio (quadro abaixo).</small></form></details>` : ''}
+      <h4 class="dash-h">🧮 Divisão do prêmio por carro</h4><div data-sn-divisao><p class="muted">Carregando…</p></div>
       <h4 class="dash-h">Sinistros com esta apólice</h4>
       ${p.claims.length ? `<ul class="fr-links">${p.claims.map((c) => `<li><button type="button" class="link" data-sn-open="${c.id}">🚨 ${esc(c.code)}</button> ${esc(c.plate)} · ${esc(c.kind_label)} · ${brDate(c.occurred_date)} <small class="muted">${esc(c.status_label)}</small></li>`).join('')}</ul>` : '<p class="muted">Nenhum.</p>'}
       <h4 class="dash-h">📎 Anexos <small class="muted">(PDF da apólice, boletos)</small></h4>
@@ -346,6 +347,29 @@
       <h4 class="dash-h">Histórico</h4>
       <ul class="fr-links">${p.history.map((h) => `<li><small class="muted">${brDT(h.at)} · ${esc(h.user_name || 'sistema')}</small><br>${esc(h.body)}</li>`).join('')}</ul>`;
     show();
+    loadDivision(p);
+  }
+
+  // 150: divisão automática do prêmio entre os carros (mesma conta da Rentabilidade, TCO, BI e Precificação)
+  async function loadDivision(p) {
+    const box = $('[data-sn-divisao]', el()); if (!box) return;
+    let d;
+    try { d = await api(`/api/frota/apolices/${p.id}/divisao`); } catch (err) { box.innerHTML = `<p class="muted">${esc(err.message)}</p>`; return; }
+    if (sn.curPol?.id !== p.id) return;
+    const sum = d.rows.reduce((s, r) => s + r.cents, 0);
+    box.innerHTML = `${d.premium_cents ? '' : '<p class="muted">Sem prêmio informado na apólice: nada a dividir. Informe o prêmio em ✏️ Editar.</p>'}
+      ${d.flag ? `<div class="ds-alert warn" role="status"><div>${esc(d.flag)}</div></div>` : ''}
+      ${d.rows.length ? `<div class="ds-table-wrap"><table class="ds-table"><thead><tr><th>Carro</th><th>Coberto</th><th class="ds-num">Dias cobertos</th><th class="ds-num">Valor no período</th><th class="ds-num">Valor mensal</th></tr></thead><tbody>${d.rows.map((r) => `
+        <tr><td><b>${esc(r.plate || '—')}</b>${r.model ? `<br><small class="muted">${esc(r.model)}</small>` : ''}</td><td>${r.covered_from ? `${brDate(r.covered_from)} a ${brDate(r.covered_to)}` : '—'}</td>
+        <td class="ds-num">${r.days}</td><td class="ds-num">${brl(r.cents)}</td><td class="ds-num">${brl(r.monthly_cents)}</td></tr>`).join('')}</tbody>
+        <tfoot><tr><td><b>Total</b></td><td>${brDate(d.from)} a ${brDate(d.to)}</td><td></td><td class="ds-num"><b>${brl(sum)}</b></td><td></td></tr></tfoot></table></div>` : '<p class="muted">Nenhum carro coberto no período.</p>'}
+      ${d.unassigned_cents ? `<p class="small-note">Sem carro coberto (não entra em nenhum carro): ${brl(d.unassigned_cents)}</p>` : ''}
+      ${d.hidden_vehicles ? `<p class="small-note muted">${d.hidden_vehicles} carro(s) de outras unidades não aparecem para você (a divisão é entre todos os carros da apólice).</p>` : ''}
+      <p class="small-note">${esc(d.mode_label)}. ${esc(d.rule)}</p>
+      ${d.duplicates.length ? `<div class="ds-alert warn" role="status"><div><strong>Documentos de seguro que parecem a parte do carro nesta apólice</strong> Enquanto não forem ligados, o carro conta o documento <b>e</b> a parte da apólice.
+        <ul class="fr-links">${d.duplicates.map((x) => `<li>${esc(x.plate || '')} · documento${x.doc_number ? ` nº ${esc(x.doc_number)}` : ''} · ${brl(x.doc_amount_cents)} · ${esc(x.reason_label)}${d.can_link ? ` <button type="button" class="btn small" data-sn-pol-link="${x.doc_id}">🔗 Ligar à apólice</button>` : ''}</li>`).join('')}</ul></div></div>` : ''}
+      ${d.linked_docs.length ? `<p class="small-note">Documentos ligados a esta apólice (não entram no custo): ${d.linked_docs.map((x) => `${esc(x.plate)}${x.number ? ` nº ${esc(x.number)}` : ''}`).join(', ')}</p>` : ''}
+      <p><a class="btn small" href="/api/frota/apolices/${p.id}/divisao.csv" download>⬇️ Exportar CSV</a></p>`;
   }
 
   // ======================================================== eventos
@@ -365,6 +389,13 @@
       if (note === null) return;
       const liberar = to === 'encerrado' && c.vehicle_blocked ? await dsSure('Liberar o carro na Frota (sai de "Sinistrado")? Cancelar = continua sinistrado (ex.: perda total).') : false;
       return act(() => api(`/api/sinistros/sinistros/${c.id}/situacao`, { method: 'POST', body: { status: to, note, liberar_carro: liberar ? '1' : '0' } }), 'Situação atualizada');
+    }
+    const pl = t.closest('[data-sn-pol-link]'); // 150: ligar documento de seguro do carro à apólice
+    if (pl) {
+      const p = sn.curPol;
+      if (!await dsSure(`Ligar este documento de seguro à apólice ${p.policy_number}? Ele deixa de entrar no custo do carro (a divisão automática substitui). Nenhum valor é apagado nem alterado.`)) return;
+      try { await api(`/api/frota/documentos/${pl.dataset.snPolLink}/apolice`, { method: 'POST', body: { policy_id: p.id } }); toast('Documento ligado à apólice'); loadDivision(p); } catch (err) { dsFail(err.message); }
+      return;
     }
     const b = t.closest('[data-sn]'); if (!b) return;
     const a = b.dataset.sn; const c = sn.cur;

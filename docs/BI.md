@@ -193,6 +193,9 @@ Regras (nada inventado, nada reclassificado):
   valor, não cancelados), rateados pela vigência (apólice anual ÷ 12 por mês; IPVA/licenciamento nos 12 meses do
   exercício; sem vigência, no mês da data do documento) e **já estão nos custos de operação** — as colunas "Seguro
   (documentos do carro)" e "IPVA e licenciamento (documentos do carro)" mostram essa parte (não são mais informativas).
+  **150 (P-64):** a coluna "Seguro (documentos do carro)" inclui também a **parte do carro nas apólices** de 🛡️ Sinistros e
+  seguros (prêmio dividido automaticamente entre os carros cobertos, dia a dia — docs/FROTA.md › "Apólice coletiva dividida
+  entre os carros"); documento de seguro ligado à apólice não soma e a conta a pagar do prêmio nunca é custo do carro.
   O "custo fixo mensal" é parcela, rastreador e outros; conta a pagar ligada ao documento não soma de novo. "Multas pagas pela empresa" = multas marcadas "não cobrar" (custo real da
   empresa; a multa repassada ao cliente não é custo). O período escolhido não se aplica (vida toda); Empresa não se aplica.
 - **Aging a pagar**: saldo em aberto (`amount − received`), situação de hoje, atraso contado até a data final (ou hoje,

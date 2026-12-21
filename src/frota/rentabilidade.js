@@ -7,6 +7,7 @@
 //            + multas que a SAL decidiu não cobrar + custo fixo mensal do carro (rateado; 149: parcela, rastreador e outros,
 //              SEM seguro e IPVA)
 //            + 149: seguro e IPVA/licenciamento dos DOCUMENTOS do carro, rateados pela vigência (src/frota/custos-documentos.js);
+//              150: + a parte do carro nas APÓLICES (prêmio dividido automaticamente entre os carros cobertos, dia a dia);
 //              conta a pagar ligada ao documento ou gerada por ele é o pagamento do documento e não soma de novo.
 //            + combustível pago pela empresa e pedágios (M12: fleet_fuelings / fleet_tolls, único caminho;
 //              pedágio repassado ao cliente vira RECEITA só quando a conta a receber existe no Financeiro).
@@ -139,7 +140,7 @@ export function profitability(companyId, opts = {}) {
     const tollCost = tolls.get(v.id)?.cents || 0;
     const tollPending = tolls.get(v.id)?.pending || 0;
     const tireCost = tires.get(v.id) || 0;
-    const dc = docCosts.get(v.id) || { seguro_cents: 0, impostos_cents: 0, total_cents: 0, sinalizados: 0 };
+    const dc = docCosts.get(v.id) || { seguro_cents: 0, impostos_cents: 0, total_cents: 0, sinalizados: 0, apolice_cents: 0 };
     const revenue = revUses + revFin;
     const costs = maint + costFin + finesCost + fixed + fuelCost + tollCost + tireCost + dc.total_cents;
     if (!stillHere && !revenue && !costs) continue;
@@ -156,7 +157,7 @@ export function profitability(companyId, opts = {}) {
       revenue_cents: revenue, revenue_uses_cents: revUses, revenue_fin_cents: revFin,
       maintenance_cents: maint, stock_parts_cents: stockParts, supplier_cents: costFin, fines_cents: finesCost, fines_pending_cents: finesPending, fixed_cents: fixed,
       fuel_cents: fuelCost, tolls_cents: tollCost, tolls_pending_cents: tollPending,
-      tires_cents: tireCost, insurance_cents: dc.seguro_cents, vehicle_taxes_cents: dc.impostos_cents, docs_cents: dc.total_cents, docs_flagged: dc.sinalizados,
+      tires_cents: tireCost, insurance_cents: dc.seguro_cents, insurance_policy_cents: dc.apolice_cents || 0, vehicle_taxes_cents: dc.impostos_cents, docs_cents: dc.total_cents, docs_flagged: dc.sinalizados,
       warranty_os_cents: warr.get(v.id)?.cents || 0, warranty_os: warr.get(v.id)?.n || 0,
       costs_cents: costs, result_cents: result,
       result_month_cents: months >= 0.5 ? Math.round(result / months) : null,

@@ -30,6 +30,8 @@ import './gestao.js'; // fleet_vehicle_docs (087) antes da 149
 import { createEntry, docOf } from '../financeiro.js'; // fin_entries antes da 149
 import './rentabilidade.js'; // fin_entries.plate (037)
 import { DOC_COST_KINDS, DOC_COST_GROUPS, BASIS_LABELS, costDocs, docPeriod, docMonthly } from './custos-documentos.js';
+import { vehiclePolicyParts, probableDuplicates } from './apolice-divisao.js'; // 150: parte do carro nas apólices e prováveis duplicados
+import { today as todayIso } from './rentabilidade.js';
 
 migration('149_frota_custo_documentos', (d) => {
   for (const [col, type] of [['valid_from', 'TEXT'], ['valid_to', 'TEXT'], ['exercise_year', 'INTEGER']]) {
@@ -84,6 +86,11 @@ function docOfVehicle(cid, actor, docId) {
   return { d, v };
 }
 
+const has = (t) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t);
+/** 150: a conta a pagar do prêmio da apólice nunca é pagamento de documento nem custo do carro. */
+const premiumEntryClause = () => (has('fleet_insurance_policies') ? ' AND id NOT IN (SELECT fin_entry_id FROM fleet_insurance_policies WHERE fin_entry_id IS NOT NULL)' : '');
+const isPremiumEntry = (cid, id) => has('fleet_insurance_policies') && !!db.prepare('SELECT 1 FROM fleet_insurance_policies WHERE company_id = ? AND fin_entry_id = ?').get(cid, id);
+
 /** Precisa revisar? custo fixo > 0, documento de custo com valor e ainda sem "Já revisei". */
 const needsReview = (v, docs) => (v.fixed_monthly_cents || 0) > 0 && !v.fixed_cost_reviewed_at && docs.length > 0;
 
@@ -96,10 +103,12 @@ export function vehicleCost(cid, actor, vehicleId) {
   const docs = costDocs(cid, v.id);
   const seeFin = can(actor, 'financeiro.ver');
   const linked = seeFin ? db.prepare("SELECT * FROM fin_entries WHERE company_id = ? AND vehicle_doc_id IN (SELECT id FROM fleet_vehicle_docs WHERE vehicle_id = ? AND company_id = ?) AND status != 'cancelado' ORDER BY id").all(cid, v.id, cid) : [];
+  const polNum = new Map(has('fleet_insurance_policies') ? db.prepare('SELECT id, policy_number FROM fleet_insurance_policies WHERE company_id = ?').all(cid).map((x) => [x.id, x.policy_number]) : []);
   const list = docs.map((d) => {
     const p = docPeriod(d);
     const pays = linked.filter((e) => e.vehicle_doc_id === d.id);
     return {
+      insurance_policy_id: d.insurance_policy_id ?? null, insurance_policy_number: d.insurance_policy_id ? polNum.get(d.insurance_policy_id) ?? null : null, // 150: ligado à apólice = não entra no custo
       id: d.id, kind: d.kind, group: DOC_COST_KINDS[d.kind], group_label: DOC_COST_GROUPS[DOC_COST_KINDS[d.kind]], number: d.number, status: d.status,
       amount_cents: d.amount_cents, from: p.from, to: p.to, basis: p.basis, basis_label: BASIS_LABELS[p.basis], flag: p.flag, monthly_cents: docMonthly(d),
       exercise_year: d.exercise_year ?? null, payments: pays.map(entryRow), paid_linked_cents: pays.reduce((s, e) => s + e.amount_cents, 0),
@@ -109,15 +118,18 @@ export function vehicleCost(cid, actor, vehicleId) {
   let suspects = [];
   if (seeFin && docs.length) {
     const groups = new Set(docs.map((d) => DOC_COST_KINDS[d.kind]));
-    suspects = db.prepare(`SELECT * FROM fin_entries WHERE company_id = ? AND plate = ? AND audience = 'fornecedor' AND status != 'cancelado' AND vehicle_doc_id IS NULL
+    suspects = db.prepare(`SELECT * FROM fin_entries WHERE company_id = ? AND plate = ? AND audience = 'fornecedor' AND status != 'cancelado' AND vehicle_doc_id IS NULL${premiumEntryClause()}
       AND source NOT IN ('frota_doc', ${PAYMENT_EXCLUDED.map(() => '?').join(',')}) ORDER BY id DESC LIMIT 50`).all(cid, v.plate, ...PAYMENT_EXCLUDED)
       .map((e) => ({ e, g: [...groups].find((x) => SUSPECT[x].test(`${e.description || ''} ${e.name || ''} ${e.ref || ''}`)) })).filter((x) => x.g)
       .map(({ e, g }) => ({ ...entryRow(e), suggested_doc_id: (docs.filter((d) => DOC_COST_KINDS[d.kind] === g).sort((a, b) => (a.status === 'ativo' ? 0 : 1) - (b.status === 'ativo' ? 0 : 1) || b.id - a.id)[0] || {}).id ?? null }));
   }
+  const policies = vehiclePolicyParts(cid, v.id, todayIso());
   const reviewer = v.fixed_cost_reviewed_by ? db.prepare('SELECT name FROM users WHERE id = ?').pluck().get(v.fixed_cost_reviewed_by) : null;
   return {
     vehicle_id: v.id, plate: v.plate, docs: list,
-    monthly_cents: { seguro: list.filter((x) => x.group === 'seguro' && x.status === 'ativo').reduce((s, x) => s + (x.monthly_cents || 0), 0), impostos: list.filter((x) => x.group === 'impostos' && x.status === 'ativo').reduce((s, x) => s + (x.monthly_cents || 0), 0) },
+    // 150: parte do carro nas apólices (divisão automática) e documentos que parecem a mesma cobertura
+    policies, policy_duplicates: probableDuplicates(cid, docs, docPeriod), can_link_policy: can(actor, 'frota.editar'),
+    monthly_cents: { seguro: list.filter((x) => x.group === 'seguro' && x.status === 'ativo' && !x.insurance_policy_id).reduce((s, x) => s + (x.monthly_cents || 0), 0) + policies.filter((x) => x.in_force).reduce((s, x) => s + (x.current_month_cents || 0), 0), impostos: list.filter((x) => x.group === 'impostos' && x.status === 'ativo').reduce((s, x) => s + (x.monthly_cents || 0), 0) },
     suspects,
     review: { needed: needsReview(v, docs), text: REVIEW_TEXT, fixed_monthly_cents: v.fixed_monthly_cents ?? null, reviewed_at: v.fixed_cost_reviewed_at ?? null, reviewed_by_name: reviewer || null },
     can_review: can(actor, 'frota.editar'), can_link: can(actor, 'frota.editar') && can(actor, 'financeiro.editar'), can_see_fin: seeFin,
@@ -163,6 +175,7 @@ export function linkEntry(cid, actor, docId, b = {}) {
   if (e.status === 'cancelado') throw fail('SITUACAO', 'Lançamento cancelado');
   if (e.plate && e.plate !== v.plate) throw fail('OUTRA_PLACA', `O lançamento é da placa ${e.plate}, não de ${v.plate}`);
   if (e.vehicle_doc_id) throw fail('JA_LIGADO', e.vehicle_doc_id === d.id ? 'Este lançamento já está ligado a este documento' : 'Este lançamento já está ligado a outro documento', 409);
+  if (isPremiumEntry(cid, e.id)) throw fail('ORIGEM', 'Esta é a conta a pagar do prêmio da apólice: o custo do seguro já vem da divisão automática da apólice entre os carros (150)');
   if (PAYMENT_EXCLUDED.includes(e.source)) throw fail('ORIGEM', 'Este lançamento tem origem própria (manutenção, compra, combustível, apólice…): não se liga a documento');
   db.prepare('UPDATE fin_entries SET vehicle_doc_id = ?, plate = COALESCE(plate, ?), updated_at = ? WHERE id = ? AND company_id = ?').run(d.id, v.plate, now(), e.id, cid);
   audit(cid, who(u), 'frota.documento_pagamento_ligado', 'fin_entry', e.id, { documento: d.id, tipo: d.kind, veiculo: v.id, placa: v.plate, placa_antes: e.plate ?? null, valor_cents: e.amount_cents });
