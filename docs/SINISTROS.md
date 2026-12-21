@@ -31,7 +31,7 @@ Campos: **abrangência** (um veículo ou frota com vários veículos), **nº da 
 
 Na apólice, **💰 Lançar conta a pagar do prêmio** cria **uma** conta a pagar **em aberto** no Financeiro (para a seguradora ou o corretor, com o CNPJ informado na apólice; valor padrão = prêmio). **O sistema nunca paga:** alguém dá baixa no Financeiro quando pagar. Fica oculta na Minha conta (visível = não). Demais parcelas, lance no Financeiro.
 
-**Sem contar duas vezes na rentabilidade:** o seguro entra na 📈 Rentabilidade pelo **custo fixo mensal** do carro (que já inclui o seguro). Por isso a conta do prêmio vai **sem placa** e com `source = 'seguro'`, e a rentabilidade ignora `source = 'seguro'` mesmo que alguém ponha a placa depois.
+**Sem contar duas vezes:** desde a 150 (P-64) o **prêmio é dividido automaticamente entre os carros** cobertos (quadro **🧮 Divisão do prêmio por carro** na apólice, com CSV) e essa divisão é o custo do seguro de cada carro na Rentabilidade, TCO, BI e Precificação. A conta a pagar do prêmio é só o **pagamento** da apólice: vai **sem placa**, com `source = 'seguro'`, e nunca entra no custo do carro, mesmo que alguém ponha a placa depois. Regras em docs/FROTA.md › "Apólice coletiva dividida entre os carros".
 
 ## Sinistros
 
@@ -113,4 +113,4 @@ Tudo é isolado por empresa (`company_id`): sinistro, apólice, veículo, client
 - Integração com seguradoras/corretoras (aviso de sinistro, acompanhamento, boletos): nenhuma API disponível.
 - Conta a receber da indenização da seguradora no Financeiro (lançar à mão).
 - Parcelamento automático do prêmio (uma conta por apólice; as demais parcelas vão no Financeiro).
-- Rateio do prêmio de apólice de frota por carro na rentabilidade (o seguro vai no custo fixo mensal de cada carro).
+- Devolução do prêmio na apólice cancelada (o custo conta até o cancelamento; o reembolso da seguradora, se houver, se lança à mão no Financeiro).

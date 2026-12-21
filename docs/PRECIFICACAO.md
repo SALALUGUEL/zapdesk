@@ -37,7 +37,7 @@ A aba fica no Comercial porque a sugestão mexe na mesma Tabela de preços (`veh
   - multas não cobradas;
   - pagamentos a fornecedores com a placa;
   - **custo fixo mensal** do carro (parcela, rastreador e outros);
-  - **seguro** e **IPVA/licenciamento** dos documentos do carro, rateados pela vigência (149; mesma função da Rentabilidade, do TCO e do BI: `src/frota/custos-documentos.js`). Aparecem como partes próprias do custo.
+  - **seguro** e **IPVA/licenciamento** dos documentos do carro, rateados pela vigência (149; mesma função da Rentabilidade, do TCO e do BI: `src/frota/custos-documentos.js`). Aparecem como partes próprias do custo. **150 (P-64):** o seguro inclui a parte de cada carro nas apólices de 🛡️ Sinistros e seguros (prêmio dividido automaticamente entre os carros cobertos), com o mesmo valor da Rentabilidade; documento de seguro ligado à apólice não soma.
   - **pneus** (compra, recapagem e conserto, aba 🛞 da Frota) — incluídos por decisão do dono em 20/12/2026 (P-63), com o mesmo valor da Rentabilidade; parte própria "Pneus".
 - A soma é dividida pelos dias dos carros na frota e multiplicada por 30.
 - Soma-se a **depreciação mensal por carro**, que a empresa informa nas regras. A Frota não tem campo de depreciação.

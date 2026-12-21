@@ -99,6 +99,7 @@ import '../frota/ficha-lote.js'; // 141 (frota: foto própria do carro e ações
 import '../licitacoes/reserva.js'; // 146 (Licitações: pedido de reserva gerado do contrato público, reservation_requests.gov_contract_id)
 import './modelo-foto.js'; // 148 (Comercial: foto do modelo de veículo por arquivo cifrado, além do endereço antigo)
 import '../frota/custo-carro.js'; // 149 (Frota/Finanças: seguro e IPVA como custo do carro pelos documentos, revisão do custo fixo, conta a pagar ligada ao documento)
+import '../frota/apolice-coletiva.js'; // 150 (Frota: apólice coletiva dividida automaticamente entre os carros, documento de seguro ligado à apólice)
 import '../core/indices-137.js'; // 137 (SAL CORE + QUALITY: índices medidos com EXPLAIN QUERY PLAN, rastreio dos ajustes antigos e conferência de integridade)
 import { sweepExpired } from './reservations.js';
 

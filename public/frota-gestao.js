@@ -252,19 +252,28 @@
         ${c.can_review ? `<p><button type="button" class="btn small" data-fg-review-ok="${id}">✅ Já revisei</button></p>` : ''}</div></div>` : '';
     }
     const docs = c.docs;
+    const pols = c.policies || []; // 150: parte do carro nas apólices (divisão automática)
+    const dups = c.policy_duplicates || [];
     const per = (d) => (d.from ? `${brDate(d.from)} a ${brDate(d.to)}` : '—');
-    box.innerHTML = `${docs.length ? `<div class="ds-table-wrap"><table class="ds-table"><thead><tr><th>Documento</th><th class="ds-num">Valor</th><th>Rateio</th><th class="ds-num">Por mês</th>${c.can_see_fin ? '<th>Pagamentos ligados</th>' : ''}${c.can_link ? '<th class="ds-actions"></th>' : ''}</tr></thead><tbody>${docs.map((d) => `
-        <tr class="${d.status === 'ativo' ? '' : 'inactive'}"><td>${esc(d.group_label)}${d.number ? ` <small class="muted">${esc(d.number)}</small>` : ''}${d.status !== 'ativo' ? '<br><small class="muted">substituído (período anterior)</small>' : ''}</td>
+    const polRows = pols.map((p) => `<tr class="${p.status === 'cancelada' ? 'inactive' : ''}"><td>${p.collective ? `Parte da apólice coletiva Nº ${esc(p.policy_number)}` : `Apólice Nº ${esc(p.policy_number)} (só este carro)`}<br><small class="muted">${esc(p.insurer_name)}${p.status === 'cancelada' ? ' · cancelada' : ''}</small></td>
+        <td class="ds-num">${brl(p.cents)}<br><small class="muted">de ${brl(p.premium_cents)}</small></td>
+        <td>${brDate(p.from)} a ${brDate(p.to)}<br><small class="muted">${p.days} dia(s) coberto(s) · ${esc(p.mode_label)}</small>${p.flag ? `<br>${dsBadge(p.flag, 'warn')}` : ''}</td>
+        <td class="ds-num">${brl(p.monthly_cents)}</td>${c.can_see_fin ? '<td><span class="muted">pagamento pela apólice</span></td>' : ''}${c.can_link ? '<td class="ds-actions"></td>' : ''}</tr>`).join('');
+    const polNote = (d) => (d.insurance_policy_id ? `<br>${dsBadge(`Ligado à apólice Nº ${d.insurance_policy_number || d.insurance_policy_id}: não entra no custo (a divisão automática substitui)`, 'info')}${c.can_link_policy ? ` <button type="button" class="link" data-fg-pol-unlink="${d.id}">desligar</button>` : ''}` : '');
+    box.innerHTML = `${docs.length || pols.length ? `<div class="ds-table-wrap"><table class="ds-table"><thead><tr><th>Documento</th><th class="ds-num">Valor</th><th>Rateio</th><th class="ds-num">Por mês</th>${c.can_see_fin ? '<th>Pagamentos ligados</th>' : ''}${c.can_link ? '<th class="ds-actions"></th>' : ''}</tr></thead><tbody>${docs.map((d) => `
+        <tr class="${d.status === 'ativo' && !d.insurance_policy_id ? '' : 'inactive'}"><td>${esc(d.group_label)}${d.number ? ` <small class="muted">${esc(d.number)}</small>` : ''}${d.status !== 'ativo' ? '<br><small class="muted">substituído (período anterior)</small>' : ''}${polNote(d)}</td>
         <td class="ds-num">${brl(d.amount_cents)}</td>
         <td>${per(d)}<br><small class="muted">${esc(d.basis_label)}</small>${d.flag ? `<br>${dsBadge(d.flag, 'warn')}` : ''}</td>
         <td class="ds-num">${brl(d.monthly_cents)}</td>
         ${c.can_see_fin ? `<td>${d.payments.length ? d.payments.map((e) => `<div>#${e.id} · ${brl(e.amount_cents)} · ${stLabel(e)}${c.can_link && e.source !== 'frota_doc' ? ` <button type="button" class="link" data-fg-unlink="${e.id}" data-doc="${d.id}">desligar</button>` : ''}</div>`).join('') : '<span class="muted">—</span>'}</td>` : ''}
-        ${c.can_link ? `<td class="ds-actions">${d.status !== 'cancelado' ? `<details class="fr-box"><summary>➕ Conta a pagar</summary><form class="pt-new fr-form" data-fg-form="docpay" data-doc="${d.id}">${payForm('')}<div class="rep-filters"><label>Valor (R$) <input name="amount" inputmode="decimal" placeholder="${reais(d.amount_cents)}" /></label></div><p class="muted small-note">Vazio = valor do documento. Parcelas: lance uma conta por parcela.</p><p><button class="btn primary">Lançar no Financeiro</button></p></form></details>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>
+        ${c.can_link ? `<td class="ds-actions">${d.status !== 'cancelado' ? `<details class="fr-box"><summary>➕ Conta a pagar</summary><form class="pt-new fr-form" data-fg-form="docpay" data-doc="${d.id}">${payForm('')}<div class="rep-filters"><label>Valor (R$) <input name="amount" inputmode="decimal" placeholder="${reais(d.amount_cents)}" /></label></div><p class="muted small-note">Vazio = valor do documento. Parcelas: lance uma conta por parcela.</p><p><button class="btn primary">Lançar no Financeiro</button></p></form></details>` : ''}</td>` : ''}</tr>`).join('')}${polRows}</tbody></table></div>
         <p class="small-note">Por mês agora: seguro ${brl(c.monthly_cents.seguro)} · IPVA e licenciamento ${brl(c.monthly_cents.impostos)}.</p>`
       : '<p class="muted">Nenhum seguro, IPVA ou licenciamento com valor lançado. Lance em "➕ Lançar documento" para entrar no custo do carro.</p>'}
+      ${dups.length ? dups.map((x) => `<div class="ds-alert warn" role="status"><div><strong>${esc(x.text)}</strong> Documento de seguro${(docs.find((d) => d.id === x.doc_id) || {}).number ? ` nº ${esc(docs.find((d) => d.id === x.doc_id).number)}` : ''} · ${esc(x.reason_label)}. Enquanto não ligar, o carro conta o documento <b>e</b> a parte da apólice.
+        ${c.can_link_policy ? `<p><button type="button" class="btn small" data-fg-pol-link="${x.doc_id}" data-policy="${x.policy_id}" data-num="${esc(x.policy_number)}">🔗 Ligar à apólice ${esc(x.policy_number)}</button></p>` : ''}</div></div>`).join('') : ''}
       ${c.suspects.length ? `<div class="ds-alert warn"><div><strong>Possível pagamento de seguro/IPVA sem ligação ao documento</strong> Estas contas a pagar com a placa ainda contam como "fornecedores" na Rentabilidade, além do documento. Se forem o pagamento do documento, ligue para não contar em dobro.
         <ul class="fr-links">${c.suspects.map((e) => `<li>#${e.id} · ${esc(e.description)} · ${brl(e.amount_cents)} · ${stLabel(e)}${c.can_link ? ` <button type="button" class="link" data-fg-link="${e.id}">ligar ao documento</button>` : ''}</li>`).join('')}</ul></div></div>` : ''}
-      <p class="muted small-note">Regra: seguro e IPVA/licenciamento entram no custo pelos documentos do carro, rateados pela vigência. A conta a pagar ligada ao documento é o pagamento dele e não soma de novo. O custo fixo mensal do carro é só parcela, rastreador e outros.</p>`;
+      <p class="muted small-note">Regra: seguro e IPVA/licenciamento entram no custo pelos documentos do carro, rateados pela vigência. A conta a pagar ligada ao documento é o pagamento dele e não soma de novo. O custo fixo mensal do carro é só parcela, rastreador e outros. Apólice de 🛡️ Sinistros e seguros: o prêmio é dividido automaticamente entre os carros cobertos, dia a dia; documento de seguro ligado à apólice não soma.</p>`;
   }
 
   async function loadReviewList() {
@@ -415,6 +424,19 @@
         : await dsEscolher({ titulo: TITULO_DLG, texto: `Ligar o lançamento #${lk.dataset.fgLink} a qual documento?`, confirmar: 'Ligar', valor: String((el._fgCost?.suspects || []).find((x) => x.id === Number(lk.dataset.fgLink))?.suggested_doc_id || ''), opcoes: docs.map((d) => ({ valor: String(d.id), rotulo: `${d.group_label}${d.number ? ` nº ${d.number}` : ''} · ${brl(d.amount_cents)}`, dica: d.from ? `${brDate(d.from)} a ${brDate(d.to)}` : '' })) });
       if (!docId) return;
       try { await api(`/api/frota/documentos/${docId}/lancamentos`, { method: 'POST', body: { entry_id: Number(lk.dataset.fgLink) } }); toast('Lançamento ligado ao documento'); loadVehCost(el, Number(el.dataset.vid)); } catch (err) { fail(err); }
+      return;
+    }
+    const pl = t.closest('[data-fg-pol-link]'); // 150: documento de seguro → apólice coletiva
+    if (pl) {
+      if (!await dsSure(`Ligar este documento de seguro à apólice ${pl.dataset.num}? Ele deixa de entrar no custo do carro (a parte do carro na apólice, dividida automaticamente, substitui). Nenhum valor é apagado nem alterado.`)) return;
+      try { await dsBusy(pl, api(`/api/frota/documentos/${pl.dataset.fgPolLink}/apolice`, { method: 'POST', body: { policy_id: Number(pl.dataset.policy) } })); toast('Documento ligado à apólice'); loadVehCost(el, Number(el.dataset.vid)); } catch (err) { fail(err); }
+      return;
+    }
+    const pu = t.closest('[data-fg-pol-unlink]');
+    if (pu) {
+      const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo para desligar o documento da apólice (ele volta a entrar no custo do carro, junto com a parte da apólice):', rotulo: 'Motivo' });
+      if (!reason) return;
+      try { await api(`/api/frota/documentos/${pu.dataset.fgPolUnlink}/apolice/desligar`, { method: 'POST', body: { reason } }); toast('Documento desligado da apólice'); loadVehCost(el, Number(el.dataset.vid)); } catch (err) { fail(err); }
       return;
     }
     const ul = t.closest('[data-fg-unlink]');
