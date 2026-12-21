@@ -124,6 +124,7 @@
       </div>
       <p class="muted small-note">Os totais são conferidos e calculados pelo servidor. O número da fatura é dado na emissão, na sequência do CNPJ escolhido, e não pode ser alterado.</p>
       <div class="ds-form-actions"><button class="btn primary" id="ftEmit">🧾 Emitir fatura</button> <button type="button" class="btn" id="ftFormBack">Voltar</button></div>`;
+    window.ftCompletoForm?.(f); // 168: tipo de documento, parcelas, dia útil, forma de pagamento, contrato master, fiscal
     pane('ftForm');
     f.oninput = recalc;
     $('#ftAddItem').onclick = () => { $('#ftItems').insertAdjacentHTML('beforeend', itemRow()); recalc(); };
@@ -163,6 +164,7 @@
       body.create_fin = fd.get('create_fin') === 'on';
       if (String(fd.get('fin_entry_id') || '').trim()) body.fin_entry_id = String(fd.get('fin_entry_id')).trim(); // 120: usa a cobrança existente (não cria outra)
       body.items = items;
+      Object.assign(body, window.ftCompletoValues?.(f) || {}); // 168
       const btn = $('#ftEmit'); btn.disabled = true;
       try {
         const inv = await api('/api/faturamento/faturas', { method: 'POST', body });
@@ -179,7 +181,7 @@
     const open = x.status !== 'cancelada';
     $('#ftDetail').innerHTML = `
       <p><button type="button" class="btn small" id="ftBack">← Faturas</button></p>
-      <h4>Fatura nº ${x.number} ${BADGE[st]}</h4>
+      <h4>${esc(x.doc_type_label || 'Fatura')} nº ${x.number} ${BADGE[st]}</h4>
       ${x.intact ? '' : '<p class="error">ATENÇÃO: o documento congelado não confere com o código de verificação.</p>'}
       <div class="ds-form">
         <div><small class="muted">Empresa emissora</small><br><b>${esc(x.entity_razao)}</b><br>${fmtDoc(x.entity_cnpj)}</div>
@@ -253,6 +255,7 @@
       <div class="ds-table-wrap"><table class="ds-table"><tr><th>Quando</th><th>O quê</th><th>Quem</th></tr>
         ${(x.history || []).map((h) => `<tr class="${h.ok ? '' : 'inactive'}"><td><small>${brDT(h.at)}</small></td><td>${esc(h.text || '')}</td><td>${esc(h.user_name || '—')}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">Sem registros.</td></tr>'}</table></div>
       ${can && (x.links || []).some((l) => !l.revoked_at && l.expires_at * 1000 > Date.now()) ? `<p class="muted small-note">Há ${(x.links || []).filter((l) => !l.revoked_at && l.expires_at * 1000 > Date.now()).length} link(s) da fatura válido(s) enviado(s) ao cliente. <button type="button" class="btn small" id="ftRevokeLinks">Revogar links</button></p>` : ''}`;
+    window.ftCompletoDetail?.(x, $('#ftDetail')); // 168: parcelas, abatimentos, formas, fiscal, consolidação
     pane('ftDetail');
     const toggle = (id) => ['#ftPayForm', '#ftPartForm', '#ftNfForm', '#ftRevForm', '#ftSendForm'].forEach((s) => $(s).classList.toggle('hidden', s !== id || !$(s).classList.contains('hidden')));
     $('#ftRevBtn')?.addEventListener('click', () => toggle('#ftRevForm'));

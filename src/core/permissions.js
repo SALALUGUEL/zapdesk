@@ -35,6 +35,7 @@ export const PERMISSIONS = {
   'empresas.gerenciar': 'Cadastrar empresas do grupo, CNPJs, sócios, documentos societários e unidades',
   'faturamento.ver': 'Ver faturas, recibos e notas fiscais registradas',
   'faturamento.emitir': 'Emitir e cancelar faturas e recibos, registrar notas fiscais, dar baixa',
+  'faturamento.parametros': 'Faturamento: alterar os parâmetros financeiros por empresa e por cliente (taxa administrativa, descontos, condição de pagamento, dia de vencimento, regra de dia útil) e os feriados do vencimento (168)',
   'manutencao.ver': 'Ver as ordens de serviço de manutenção (oficina, orçamento, custos e anexos)',
   'manutencao.editar': 'Abrir e editar ordens de serviço, lançar orçamento, anexos, iniciar, concluir e cancelar',
   'manutencao.aprovar': 'Aprovar ou reprovar orçamentos de manutenção (ordens de serviço)',
@@ -127,6 +128,7 @@ HUMAN_ONLY.add('financeiro.reajustar'); // 125_fin_reajuste (reajuste de recorre
 HUMAN_ONLY.add('lion.faq'); // 140_lion_gestao (revisão humana das perguntas frequentes do Lion, src/lion/gestao.js)
 HUMAN_ONLY.add('backup.cifra'); // 159: ligar/desligar a cifra da cópia do banco no Dropbox (src/backup.js) só por pessoa
 HUMAN_ONLY.add('lion.faq.revisar'); // P-58: revisão/ativação da FAQ do Lion só pelo dono (administrador)
+HUMAN_ONLY.add('faturamento.parametros'); // 168 faturamento completo: parâmetros financeiros e feriados só por pessoa (src/faturamento-completo.js)
 
 /** Permissões que todo atendente tem. */
 const AGENT_DEFAULT = ['reservas.ver', 'reservas.criar', 'crm.ver', 'crm.editar', 'docs.ver', 'contratos.ver', 'solicitacoes.ver', 'solicitacoes.atender', 'frota.ver'];
