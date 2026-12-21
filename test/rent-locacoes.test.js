@@ -191,8 +191,12 @@ test('fechamento: atraso além da tolerância, km excedente, combustível, avari
   assert.throws(() => F.confirmClosing(1, lion, r.id, body), (e) => e instanceof perms.PermissionError);
   assert.throws(() => F.confirmClosing(1, manager, r.id, body), { code: 'JUSTIFICATIVA_OBRIGATORIA' });
   assert.throws(() => F.confirmClosing(2, outra, r.id, { ...body, justification: 'desconto combinado' }), { code: 'NAO_ENCONTRADO' });
+  // 169 (decidido pelo dono em 21/12/2026): alçada de desconto base 10%; este desconto (11,84%) exige alçada maior
+  assert.throws(() => F.confirmClosing(1, manager, r.id, { ...body, justification: 'Desconto no km combinado com o cliente' }), { code: 'DESCONTO_ACIMA_DO_LIMITE' });
+  db.prepare("INSERT OR REPLACE INTO rac_discount_limits (company_id, profile_name, max_pct, updated_at) VALUES (1, '*', 15, 0)").run();
   const c = F.confirmClosing(1, manager, r.id, { ...body, justification: 'Desconto no km combinado com o cliente' });
-  const total = 15000 + 4000 + 8050 + 20000 + 10000 + 30000;
+  const base = 15000 + 4000 + 8050 + 20000 + 10000 + 30000;
+  const total = base + Math.round(base * 0.2); // + taxa administrativa padrão de 20% (169)
   assert.equal(c.charges_cents, total);
   assert.equal(c.intact, true);
   const fe = db.prepare('SELECT * FROM fin_entries WHERE id = ?').get(c.fin_entry_id);

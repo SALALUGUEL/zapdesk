@@ -54,6 +54,10 @@ migration('086_rent_fechamento', (d) => {
   CREATE UNIQUE INDEX IF NOT EXISTS ux_rent_closing_ativo ON rent_closings(reservation_id) WHERE status = 'fechado';`);
 });
 
+/** 169 (src/rent/rac-locavia.js): linhas extras do fechamento depois dos valores finais (ex.: taxa administrativa em %). fn(companyId, r, lines, amounts) → [linha]. */
+export const closingLineHooks = [];
+/** 169: conferências antes de confirmar (ex.: desconto máximo do grupo de usuário). fn(companyId, actor, preview) pode lançar erro. */
+export const confirmClosingHooks = [];
 const txt = (v, max = 500) => { const s = String(v ?? '').replace(/\s+/g, ' ').trim(); return s ? s.slice(0, max) : null; };
 const PAID = ['pago', 'pago_a_conciliar', 'conciliado'];
 
@@ -199,6 +203,7 @@ export function previewClosing(companyId, reservationId, input = {}) {
     l.amount_cents = o !== undefined ? o : l.suggested_cents;
     l.changed = !l.manual && l.suggested_cents != null && l.amount_cents != null && l.amount_cents !== l.suggested_cents;
   }
+  for (const fn of closingLineHooks) lines.push(...(fn(companyId, r, lines, amounts) || [])); // 169: taxa administrativa (desligada por padrão)
   const charges = lines.filter((l) => l.kind === 'cobranca').reduce((s, l) => s + (l.amount_cents || 0), 0);
   const credits = lines.filter((l) => l.kind === 'credito').reduce((s, l) => s + (l.amount_cents || 0), 0);
   const exts = db.prepare("SELECT COALESCE(SUM(amount_cents), 0) AS s FROM rent_extensions WHERE reservation_id = ? AND status = 'aprovada'").get(r.id).s;
@@ -233,6 +238,7 @@ export function confirmClosing(companyId, actor, reservationId, input = {}) {
   if (p.missing.length) throw Object.assign(fail('VALOR_PENDENTE', `Informe o valor de: ${p.missing.join('; ')}`), { missing: p.missing });
   const just = txt(input.justification, 1000);
   if (p.changed.length && (!just || just.length < 5)) throw fail('JUSTIFICATIVA_OBRIGATORIA', `Você mudou valores sugeridos (${p.changed.join('; ')}): escreva a justificativa`);
+  for (const fn of confirmClosingHooks) fn(companyId, actor, p); // 169: desconto máximo por grupo (sem limite cadastrado = como sempre)
   const due = input.due_date ? String(input.due_date).slice(0, 10) : todayIso();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(due)) throw fail('DATA_INVALIDA', 'Vencimento inválido');
   const r = resv.getRequest(companyId, reservationId);

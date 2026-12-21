@@ -105,6 +105,10 @@ export const PERMISSIONS = {
   'lion.faq': 'Lion: cadastrar e alterar as perguntas frequentes que o Lion usa para responder clientes no WhatsApp e no chat do site (140); ficam aguardando revisão',
   'backup.cifra': 'Backup: LIGAR ou desligar a cifra da cópia do banco no Dropbox, confirmando que as chaves de recuperação foram baixadas e guardadas fora do Dropbox (159; só administrador)',
   'lion.faq.revisar': 'Lion: REVISAR e ATIVAR (ou desativar) as perguntas frequentes — decisão do dono (P-58, 20/12/2026): quem revisa é o dono/administrador; não dê a outros sem ordem dele',
+  'credito.analisar': 'CRM (169): registrar a análise de crédito do cliente (resultado, limite e validade) e mudar a situação do cadastro (aprovado, em débito, bloqueado)',
+  'precos.acordos': 'Tarifas Acordo (169): cadastrar, alterar e desativar o preço combinado por cliente (diária fixa ou % de desconto, por categoria e vigência)',
+  'frota.taxas.pagar': 'Taxas do veículo (169): GERAR as contas a pagar de IPVA, licenciamento, seguro obrigatório e outras taxas, e estornar',
+  'crm.desbloquear': 'CRM (169): DESBLOQUEAR cliente bloqueado ou em débito (inadimplente), com motivo — decisão do dono (21/12/2026): só o administrador; não dê a outros sem ordem dele',
 };
 
 /** Só pessoas podem ter estas permissões — nunca o Lion ou automações. */
@@ -127,6 +131,10 @@ HUMAN_ONLY.add('financeiro.reajustar'); // 125_fin_reajuste (reajuste de recorre
 HUMAN_ONLY.add('lion.faq'); // 140_lion_gestao (revisão humana das perguntas frequentes do Lion, src/lion/gestao.js)
 HUMAN_ONLY.add('backup.cifra'); // 159: ligar/desligar a cifra da cópia do banco no Dropbox (src/backup.js) só por pessoa
 HUMAN_ONLY.add('lion.faq.revisar'); // P-58: revisão/ativação da FAQ do Lion só pelo dono (administrador)
+HUMAN_ONLY.add('credito.analisar'); // 169_crm_pessoas (análise de crédito e situação do cliente, src/crm/pessoas-locavia.js)
+HUMAN_ONLY.add('precos.acordos'); // 169_rac (Tarifas Acordo, src/rent/rac-locavia.js)
+HUMAN_ONLY.add('frota.taxas.pagar'); // 169_frota_cadastro (contas a pagar das taxas do veículo, src/frota/cadastro-locavia.js)
+HUMAN_ONLY.add('crm.desbloquear'); // 169: desbloqueio de cliente inadimplente/bloqueado só pelo administrador (decisão do dono, 21/12/2026)
 
 /** Permissões que todo atendente tem. */
 const AGENT_DEFAULT = ['reservas.ver', 'reservas.criar', 'crm.ver', 'crm.editar', 'docs.ver', 'contratos.ver', 'solicitacoes.ver', 'solicitacoes.atender', 'frota.ver'];

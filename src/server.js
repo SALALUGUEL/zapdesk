@@ -42,6 +42,7 @@ import { setPaymentAlerts } from './lion/payments.js';
 // Avisos de pagamento sem pedido ativo (conciliação) vão para o celular de quem libera pagamentos
 setPaymentAlerts((ids, payload) => push.notifyUsers(ids, payload));
 import { crmRouter } from './crm/routes.js';
+import { pessoasRouter } from './crm/pessoas-locavia.js'; // 169: cadastro completo de pessoas (LOCAVIA)
 import * as crmSeg from './crm/segmentos.js';
 broadcast.setSegmentResolver(crmSeg.segmentChatIds); // segmento do CRM como público de um Disparo (docs/CRM.md)
 import { flowRouter } from './flow/routes.js';
@@ -53,6 +54,7 @@ import { mountWebchat } from './webchat-routes.js';
 import * as webchat from './webchat.js';
 import { mountPortal, portalRouter } from './portal/routes.js';
 import { frotaRouter } from './frota/routes.js';
+import { cadastroFrotaRouter } from './frota/cadastro-locavia.js'; // 169: cadastro do veículo, movimentação com hora, taxas
 import { licitacoesRouter } from './licitacoes/routes.js';
 import { financeiroRouter } from './financeiro-routes.js';
 import { tarefasRouter, setNotifier as setTaskNotifier } from './tarefas.js';
@@ -113,6 +115,7 @@ import { licRegrasRouter, guardaLicenciado, limiteUnitario } from './licenciamen
 import { integracoesRouter, setProbe as setIntegrationProbe, logIntegration } from './integracoes.js';
 import { pagamentosRouter, pagamentosWebhookRouter } from './pagamentos/index.js'; // 077
 import { rentRouter } from './rent/routes.js'; // 086: SAL RENT (Comercial › 🗓️ Locações)
+import { racRouter } from './rent/rac-locavia.js'; // 169: Tarifas Acordo, pessoas e papéis, balcão, taxa administrativa
 import { webhooksRouter, startWebhooks } from './webhooks-saida.js'; // 100: webhooks de saída
 import * as atd from './atendimento-avancado.js'; // 100: SLA, distribuição, motivos e relatório do atendimento
 import * as atdc from './atendimento-canais.js'; // 112: horário por canal e etiquetas por equipe
@@ -943,6 +946,7 @@ app.use('/api/lion', lionRouter({
   recordOutgoing: (chatId, sent, text, user) => recordMessage({ chatId, incoming: false, message: { id: sent.key.id, from_me: 1, user_id: user.id, type: 'text', body: text, ts: Math.floor(Date.now() / 1000) } }),
 }));
 app.use('/api/flow', flowRouter({ auth }));
+app.use('/api/crm', pessoasRouter({ auth })); // 169: /api/crm/pessoas/...
 app.use('/api/crm', crmRouter({
   auth,
   sendText: (jid, text) => wa.sendText(jid, text),
@@ -1038,6 +1042,7 @@ app.use('/api/sinistros', sinistrosRouter({ auth }));
 app.use('/api/combustivel', combustivelRouter({ auth }));
 app.use('/api/logistica', logisticaRouter({ auth }));
 app.use('/api/assistencia', assistenciaRouter({ auth })); // Assistência 24h (Frota › 🆘)
+app.use('/api/rent', racRouter({ auth })); // 169: /api/rent/rac/...
 app.use('/api/rent', rentRouter({ auth })); // 086: SAL RENT — disponibilidade, bloqueios, prorrogação, fechamento, lista de espera
 app.use('/api/compras', comprasRouter({ auth }));
 app.use('/api/compras', suprimentosRouter({ auth })); // 094
@@ -1135,6 +1140,7 @@ app.use('/api/financeiro', financeiroRouter({
     sendFile: sendFileWa('Financeiro'),
   },
 }));
+app.use('/api/frota', cadastroFrotaRouter({ auth })); // 169: cadastro LOCAVIA, movimentações, autorizações de saída, taxas do veículo
 app.use('/api/frota', frotaRouter({
   auth,
   // vistoria: resumo e fotos no WhatsApp do cliente (as fotos entram na conversa, como as demais mídias)

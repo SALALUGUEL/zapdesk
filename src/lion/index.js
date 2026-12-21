@@ -101,6 +101,9 @@ import './modelo-foto.js'; // 148 (Comercial: foto do modelo de veículo por arq
 import '../frota/custo-carro.js'; // 149 (Frota/Finanças: seguro e IPVA como custo do carro pelos documentos, revisão do custo fixo, conta a pagar ligada ao documento)
 import '../frota/apolice-coletiva.js'; // 150 (Frota: apólice coletiva dividida automaticamente entre os carros, documento de seguro ligado à apólice)
 import '../frota/apolice-pagamentos.js'; // 156 (Frota: parcela do prêmio lançada no Financeiro reconhecida como pagamento da apólice, lista geral de duplicados)
+import '../frota/cadastro-locavia.js'; // 169 (Frota: cadastro completo do veículo como no LOCAVIA, movimentação com data e hora, autorização de saída, taxas do veículo)
+import '../crm/pessoas-locavia.js'; // 169 (CRM: cadastro completo de pessoas, condutores, situação/em débito, análise de crédito, tabelas)
+import '../rent/rac-locavia.js'; // 169 (RAC: Tarifas Acordo, pessoas e papéis do contrato, balcão, taxa administrativa, desconto máximo por grupo)
 import '../core/indices-137.js'; // 137 (SAL CORE + QUALITY: índices medidos com EXPLAIN QUERY PLAN, rastreio dos ajustes antigos e conferência de integridade)
 import { sweepExpired } from './reservations.js';
 

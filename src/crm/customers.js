@@ -97,6 +97,8 @@ migration('004_crm', (d) => {
 const now = () => Math.floor(Date.now() / 1000);
 const txt = (v, max = 200) => { const s = String(v ?? '').trim(); return s ? s.slice(0, max) : null; };
 
+/** 169 (src/crm/pessoas-locavia.js): campos extras do cadastro de pessoas (RG, IE, estado civil…). fn(b, current) → { coluna: valor }. */
+export const cleanHooks = [];
 // ---------- validação ----------
 function clean(b, current = {}) {
   const type = (b.type ?? current.type) === 'pj' ? 'pj' : 'pf';
@@ -126,6 +128,7 @@ function clean(b, current = {}) {
     stage: STAGES[b.stage] ? b.stage : current.stage || 'lead',
     notes: f('notes', 4000),
     owner_id: b.owner_id !== undefined ? (Number(b.owner_id) || null) : current.owner_id ?? null,
+    ...cleanHooks.reduce((o, fn) => Object.assign(o, fn(b, current) || {}), {}), // 169
   };
 }
 
@@ -151,7 +154,7 @@ function addIdentity(companyId, customerId, channel, value) {
 }
 
 export function createCustomer(companyId, actor, b) {
-  const f = clean(b);
+  const f = clean(b, { company_id: companyId }); // 169: a empresa vai para os ganchos (cleanHooks) conferirem as tabelas auxiliares
   const dup = docConflict(companyId, f.doc);
   if (dup) throw new ValidationError('DOC_DUPLICADO', `Já existe um cadastro com este ${f.type === 'pj' ? 'CNPJ' : 'CPF'}: ${dup.name}`);
   const t = now();
@@ -316,7 +319,16 @@ export function addNote(companyId, actor, customerId, text, kind = 'nota') {
     .run(companyId, customerId, actor?.type === 'user' ? actor.user.id : null, kind, t, now());
 }
 
+/** 169 (src/crm/pessoas-locavia.js): campos extras do condutor (filiação, RG, dados completos da CNH). fn(companyId, driverId, b) depois de gravar. */
+export const driverHooks = [];
 export function saveDriver(companyId, customerId, driverId, b) {
+  return db.transaction(() => {
+    const id = saveDriverBase(companyId, customerId, driverId, b);
+    for (const fn of driverHooks) fn(companyId, id, b); // 169 (erro de validação desfaz o condutor inteiro)
+    return id;
+  })();
+}
+function saveDriverBase(companyId, customerId, driverId, b) {
   getCustomer(companyId, customerId);
   const name = txt(b.name, 160);
   if (!name) throw new ValidationError('NOME_OBRIGATORIO', 'Informe o nome do condutor');

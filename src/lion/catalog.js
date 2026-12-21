@@ -137,6 +137,11 @@ export function seasonDaysFor(companyId, categoryId, startAt, days) {
 }
 
 /**
+ * 169 (src/rent/rac-locavia.js): tarifa combinada com o cliente (Tarifas Acordo), com prioridade sobre a diária de balcão.
+ * fn(companyId, { input, model, category, days, startAt }) → null (sem acordo) ou { dailyCents, maxDiscountPct, agreement }.
+ */
+export const quoteRateHooks = [];
+/**
  * Monta a cotação a partir do que está CADASTRADO (nunca de valores vindos do navegador).
  * input = { model_id, start_at, end_at | days, km_package, protection, fees: [{code, qty}] }
  */
@@ -162,22 +167,25 @@ export function quoteFromCatalog(companyId, input) {
     if (!ft) throw new PricingError('TAXA_INVALIDA', `Adicional não disponível: ${f.code}`);
     fees.push({ code: ft.code, name: ft.name, cents: ft.cents, perDay: !!ft.per_day, qty: Math.max(1, Math.min(99, Number(f.qty) || 1)) });
   }
+  let acordo = null; // 169: Tarifas Acordo (sem acordo ativo para o cliente = cálculo de sempre)
+  for (const fn of quoteRateHooks) { acordo = fn(companyId, { input, model, category, days, startAt }) || acordo; }
   const q = calculateQuote({
     days,
-    dailyCents: model.daily_cents || category?.daily_cents,
+    dailyCents: acordo ? acordo.dailyCents : (model.daily_cents || category?.daily_cents),
     kmPackage: input.km_package,
     kmPrices: kmPricesFor(companyId, model),
     marketValueCents: model.market_value_cents,
     protection, fees,
     extraKmCents: category?.extra_km_cents,
-    maxDiscountPct: settings.max_discount_pct,
+    maxDiscountPct: acordo ? Math.min(settings.max_discount_pct, acordo.maxDiscountPct) : settings.max_discount_pct,
     // 102 SAL RENT: tarifa semanal/mensal só com a opção ligada pela empresa (padrão: desligada = cálculo de sempre)
-    periodRates: companySetting(companyId, 'rent_tarifa_periodo', '0') === '1' ? { weeklyCents: model.weekly_cents, monthlyCents: model.monthly_cents } : undefined,
+    periodRates: !acordo && companySetting(companyId, 'rent_tarifa_periodo', '0') === '1' ? { weeklyCents: model.weekly_cents, monthlyCents: model.monthly_cents } : undefined,
     // 110: temporadas/feriados da Precificação só com a opção ligada (padrão: desligada = cálculo e hash de sempre)
-    season: seasonFor(companyId, model.category_id, startAt, days),
+    season: acordo ? undefined : seasonFor(companyId, model.category_id, startAt, days),
   });
   return {
     ...q,
+    ...(acordo ? { agreement: acordo.agreement } : {}), // 169: só existe quando a Tarifa Acordo foi aplicada
     vehicle: { model_id: model.id, category_id: model.category_id, category: category?.name, brand: model.brand, model: model.model, year: model.year, version: model.version, photo: modelPhotoUrl(model), passengers: model.passengers || category?.passengers },
     period: { start_at: startAt, end_at: endAt },
     validity_hours: settings.proposal_validity_hours,

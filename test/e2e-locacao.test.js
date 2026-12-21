@@ -160,7 +160,7 @@ test('devolução com km excedente, combustível e avaria → fechamento → con
   const F = await import('../src/rent/fechamento.js');
   assert.throws(() => F.confirmClosing(1, LION, ids.resv, body), (x) => /permiss|funcion|Lion/i.test(x.message));
   const c = ok(await S.post(`/api/rent/reservas/${ids.resv}/fechamento`, body, gerente));
-  assert.equal(c.charges_cents, 30000 + 10000 + 25000);
+  assert.equal(c.charges_cents, (30000 + 10000 + 25000) * 1.2, 'cobranças + taxa administrativa padrão de 20% (169: decidido pelo dono em 21/12/2026)');
   ids.closing = c;
   const fin = ok(await S.get('/api/financeiro/lancamentos?audience=cliente', gerente));
   const fe = (fin.list || fin).find((x) => x.id === c.fin_entry_id);

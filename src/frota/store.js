@@ -248,6 +248,12 @@ export function fleetSummary(companyId, scope = null) {
 }
 
 const VEHICLE_FIELDS = ['brand', 'model', 'version', 'color', 'renavam', 'chassis', 'category', 'unit', 'notes'];
+/** 169 (src/frota/cadastro-locavia.js): campos extras do cadastro (CRLV, compra, venda). fn(b, cur) → { coluna: valor }. */
+export const vehicleDataHooks = [];
+/** 169: dados extras da saída/devolução (hora, combustível, autorização). fn(companyId, actor, useId, b, 'saida'|'devolucao', { statusBefore }). */
+export const useHooks = [];
+/** 169: conferência antes da saída/devolução (ex.: carro com restrição). fn(companyId, vehicleId, b, 'saida'|'devolucao') pode lançar erro. */
+export const useGuards = [];
 
 function vehicleData(b, cur = {}) {
   const out = {};
@@ -267,6 +273,7 @@ function vehicleData(b, cur = {}) {
   if (b.purchase_date !== undefined) out.purchase_date = dateOrNull(b.purchase_date, 'Data de compra');
   // M12 (054): capacidade do tanque em litros (opcional; alerta de abastecimento acima do tanque)
   if (b.tank_liters !== undefined) { const n = int(b.tank_liters, 500); if (n === undefined || n === 0) throw fail('TANQUE_INVALIDO', 'Capacidade do tanque inválida (litros)'); out.tank_liters = n; }
+  for (const fn of vehicleDataHooks) Object.assign(out, fn(b, cur) || {}); // 169
   return out;
 }
 
@@ -274,7 +281,7 @@ export function createVehicle(companyId, actor, b = {}) {
   const plate = normPlate(b.plate);
   if (!isPlate(plate)) throw fail('PLACA_INVALIDA', 'Placa inválida (ex.: ABC1D23)');
   if (db.prepare('SELECT 1 FROM fleet_vehicles WHERE company_id = ? AND plate = ?').get(companyId, plate)) throw fail('PLACA_EXISTE', `A placa ${plate} já está cadastrada`, 409);
-  const data = { status: 'disponivel', ...vehicleData(b) };
+  const data = { status: 'disponivel', ...vehicleData(b, { company_id: companyId }) };
   const unitId = vehicleUnitFor(companyId, actor, b.unit_id, { creating: true });
   if (unitId !== undefined) data.unit_id = unitId;
   const t = now();
@@ -402,6 +409,7 @@ export function publicarRetirada(companyId, useId) {
 /** Saída do carro. opts.semEvento: quem chama publica o veiculo.retirado depois (ex.: saída ligada à reserva). */
 export function startUse(companyId, actor, vehicleId, b = {}, opts = {}) {
   const v = getVehicleRaw(companyId, vehicleId);
+  for (const fn of useGuards) fn(companyId, v.id, b, 'saida'); // 169: restrição do carro, hora e autorização válidas
   const kind = USE_KINDS[b.kind] ? b.kind : 'locacao';
   const start = isoDate(b.start_date) || today();
   const end = b.end_date ? dateOrNull(b.end_date, 'Devolução prevista') : null;
@@ -428,6 +436,7 @@ export function startUse(companyId, actor, vehicleId, b = {}, opts = {}) {
   const fresh = getVehicleRaw(companyId, v.id);
   const nextStatus = kind === 'reserva' || start > today() ? (fresh.status === 'disponivel' ? 'reservado' : fresh.status) : st;
   db.prepare('UPDATE fleet_vehicles SET status = ?, updated_at = ? WHERE id = ?').run(nextStatus, t, v.id);
+  for (const fn of useHooks) fn(companyId, actor, id, b, 'saida', { statusBefore: v.status }); // 169: hora, combustível e autorização da saída
   audit(companyId, { type: 'user', id: actor?.user?.id }, 'frota.saida', 'fleet_vehicle', v.id, { use: id, kind });
   if (!opts.semEvento) publicarRetirada(companyId, id); // 109: webhooks de saída
   return vehicleDetail(companyId, v.id);
@@ -439,6 +448,7 @@ export function endUse(companyId, actor, useId, b = {}) {
   if (!u) throw fail('NAO_ENCONTRADO', 'Registro não encontrado', 404);
   if (u.returned_at) throw fail('JA_DEVOLVIDO', 'Este carro já foi devolvido');
   const v = getVehicleRaw(companyId, u.vehicle_id);
+  for (const fn of useGuards) fn(companyId, v.id, b, 'devolucao'); // 169: hora e combustível válidos
   const day = isoDate(b.returned_at) || today();
   if (day < u.start_date) throw fail('DATA_INVALIDA', 'A devolução é antes da saída');
   const kmIn = b.km_in !== undefined && b.km_in !== '' ? int(b.km_in) : null;
@@ -454,6 +464,7 @@ export function endUse(companyId, actor, useId, b = {}) {
   bumpKm(v, kmIn);
   const next = ['manutencao', 'disponivel'].includes(b.set_status) ? b.set_status : 'disponivel';
   db.prepare('UPDATE fleet_vehicles SET status = ?, updated_at = ? WHERE id = ?').run(next, t, v.id);
+  for (const fn of useHooks) fn(companyId, actor, u.id, b, 'devolucao', { statusBefore: v.status }); // 169: hora e combustível da devolução
   audit(companyId, { type: 'user', id: actor?.user?.id }, 'frota.devolucao', 'fleet_vehicle', v.id, { use: u.id });
   publicar(companyId, 'veiculo.devolvido', () => ({
     dados: { veiculo_id: v.id, placa: v.plate, saida_id: u.id, tipo: u.kind, saida_em: u.start_date, devolvido_em: day, km_saida: u.km_out ?? null, km_devolucao: kmIn ?? null,

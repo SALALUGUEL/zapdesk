@@ -249,7 +249,12 @@ export const FIELDS = {
   'protecao.nome': 'Proteção contratada', 'protecao.coberturas': 'Coberturas da proteção', 'protecao.franquia': 'Participação do cliente (franquia)', 'protecao.exclusoes': 'Exclusões da proteção',
   ...Object.fromEntries(Object.entries(RULES).map(([k, r]) => [`regras.${k}`, r.label])),
   'valores.tabela': 'Tabela com os valores (itens e total)', 'valores.total': 'Valor total',
+  partes: 'Pessoas e papéis do contrato (avalista, fiador, responsável financeiro, condutores…)', // 169
 };
+/** 169 (src/rent/rac-locavia.js): impedimentos/avisos extras na emissão. fn(companyId, { reservation, customer }) → { blockers: [], avisos: [] }. */
+export const precheckHooks = [];
+/** 169: dados extras congelados no contrato (ex.: pessoas e papéis). fn(companyId, reservation, customer) → { chave: valor }. */
+export const contractDataHooks = [];
 
 export const DEFAULT_TEMPLATE = `# CONTRATO DE LOCAÇÃO DE VEÍCULO Nº {{contrato.numero}}
 
@@ -403,6 +408,7 @@ function fieldValues(data) {
     'cliente.cnh': c.cnh_number ? `${c.cnh_number}${c.cnh_category ? ` — categoria ${c.cnh_category}` : ''}${c.cnh_expires ? ` — validade ${c.cnh_expires.split('-').reverse().join('/')}` : ''}` : '',
     'cliente.representante': c.type === 'pj' && c.legal_rep_name ? `Representante legal: ${c.legal_rep_name}${c.legal_rep_doc ? `, CPF ${fmtDoc(c.legal_rep_doc)}` : ''}` : '',
     condutores: (data.condutores || []).map((d) => `${d.name}${d.cpf ? ` (CPF ${fmtDoc(d.cpf)})` : ''}${d.cnh_number ? ` — CNH ${d.cnh_number}` : ''}`).join('; ') || 'nenhum',
+    partes: (data.partes || []).map((p) => `${p.role_label}: ${p.name}${p.doc ? ` (${digits(p.doc).length === 14 ? 'CNPJ' : 'CPF'} ${fmtDoc(p.doc)})` : ''}`).join('; ') || 'nenhuma', // 169
     'reserva.codigo': r.code,
     'veiculo.descricao': [v.brand, v.model, v.version, v.year].filter(Boolean).join(' '), 'veiculo.categoria': v.category || '',
     'periodo.retirada': fmtDateTime(q.period?.start_at), 'periodo.devolucao': fmtDateTime(q.period?.end_at), 'periodo.dias': String(q.days ?? ''),
@@ -575,6 +581,7 @@ export function precheck(companyId, reservationId, { entity_id = null } = {}) {
   }
   // 102: restrição interna ativa do cliente — só AVISO (não entra em blockers nem em pending)
   const avisos_cliente = customerAlerts(companyId, { customerId: c?.id || r.customer_id, doc: c?.doc || r.customer_doc });
+  for (const fn of precheckHooks) { const x = fn(companyId, { reservation: r, customer: c }) || {}; blockers.push(...(x.blockers || [])); avisos_cliente.push(...(x.avisos || [])); } // 169
   return { reservation: r, customer: c, blockers, pending, issuer_warning: issuer.warning, avisos_cliente };
 }
 
@@ -620,7 +627,10 @@ export function issueContract(companyId, actor, reservationId, { override_reason
       reserva: { id: r.id, code: r.code, version: r.version },
       quote: JSON.parse(r.quote_json),
     };
-    const html = renderTemplate(tpl.body, data);
+    for (const fn of contractDataHooks) Object.assign(data, fn(companyId, r, c) || {}); // 169: pessoas e papéis
+    let html = renderTemplate(tpl.body, data);
+    // 169: pessoas e papéis cadastradas e modelo sem o campo {{partes}} → lista os dados (sem cláusula nova) no fim do texto
+    if (data.partes?.length && !String(tpl.body).includes('{{partes}}')) html += `<h3>Pessoas e papéis neste contrato</h3><ul>${data.partes.map((p) => `<li>${esc(p.role_label)}: ${esc(p.name)}${p.doc ? ` (${digits(p.doc).length === 14 ? 'CNPJ' : 'CPF'} ${esc(fmtDoc(p.doc))})` : ''}</li>`).join('')}</ul>`;
     const cid = Number(db.prepare(`INSERT INTO contracts (company_id, number, reservation_id, reservation_version, reservation_hash, customer_id, template_version, status, data_json, html, sha256,
         total_cents, pending_json, override_reason, created_by, created_at, updated_at, base_number, renewal_seq, renews_contract_id, entity_id) VALUES (?, ?, ?, ?, ?, ?, ?, 'emitido', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(companyId, number, r.id, r.version, r.quote_hash, c.id, tpl.version, JSON.stringify(data), html, sha(html), r.total_cents,
