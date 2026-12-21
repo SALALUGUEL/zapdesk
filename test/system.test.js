@@ -73,13 +73,15 @@ test('checagens e alertas: WhatsApp fora, backup com falha; avisa uma vez e avis
   h = sys.healthChecks({ waState: { status: 'desconectado' }, nowS: t + 11 * 60 });
   assert.equal(h.checks.find((c) => c.key === 'whatsapp').status, 'erro');
   assert.equal(h.status, 'erro');
-  const a1 = sys.alertsFor(h.checks, t + 11 * 60);
+  // o disco depende da máquina que roda o teste (build do Docker incluído): fica fora desta conferência
+  const semDisco = (cs) => cs.filter((c) => c.key !== 'disco');
+  const a1 = sys.alertsFor(semDisco(h.checks), t + 11 * 60);
   assert.deepEqual(a1.map((a) => a.key).sort(), ['backup', 'whatsapp']);
-  assert.equal(sys.alertsFor(h.checks, t + 20 * 60).length, 0, 'não repete');
+  assert.equal(sys.alertsFor(semDisco(h.checks), t + 20 * 60).length, 0, 'não repete');
   setSetting('last_backup', JSON.stringify({ date: '2026-12-06', at: new Date().toISOString(), local: true, dropbox: 'ok', verified: { size: 9e6, messages: 10 } }));
   h = sys.healthChecks({ waState: { status: 'conectado', me: '5565999990000' }, nowS: t + 30 * 60 });
   assert.equal(h.checks.find((c) => c.key === 'backup').status, 'ok');
-  const a2 = sys.alertsFor(h.checks, t + 30 * 60);
+  const a2 = sys.alertsFor(semDisco(h.checks), t + 30 * 60);
   assert.ok(a2.every((a) => /normalizado/.test(a.title)) && a2.length === 2);
 });
 

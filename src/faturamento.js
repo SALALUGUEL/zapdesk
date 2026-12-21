@@ -1195,7 +1195,7 @@ export async function sendInvoice(cid, actor, id, b = {}, opts = {}) {
     if (!to) throw new ValidationError('SEM_EMAIL', 'A fatura não tem e-mail do cliente. Informe o e-mail.');
     if (!isEmail(to)) throw new ValidationError('EMAIL', 'E-mail inválido');
     dest = to;
-    send = (text) => sendMail({ to, subject: `Fatura nº ${x.number} — ${x.entity_fantasia || x.entity_razao}`, text: text.replace(/\*/g, '') });
+    send = (text) => sendMail({ companyId: cid, emissor: [x.entity_razao, x.entity_fantasia], to, subject: `Fatura nº ${x.number} — ${x.entity_fantasia || x.entity_razao}`, text: text.replace(/\*/g, '') });
   }
   const link = createLink(cid, u, x.id);
   const url = `${base}/api/faturamento/publica/${link.token}`;

@@ -1157,7 +1157,7 @@ export async function runSchedules({ ms = Date.now(), cid = null, scheduleId = n
           if (ch === 'email') {
             if (!mailOn || !contact.email) { mark(id, 'sem_canal', { error: !mailOn ? 'e-mail (SMTP) não configurado' : 'pessoa sem e-mail no RH' }); res.sem_canal += 1; continue; }
             const mailText = text.replace(/\*/g, '') + (attach ? '\n\nAnexo: planilha .xlsx com as linhas do relatório.' : '');
-            try { await channels.mail({ to: contact.email, subject: `Relatório: ${saved.name}`, text: mailText, ...(attach ? { attachments: attach } : {}) }); mark(id, 'enviado', { rows }); res.enviados += 1; } catch (err) { mark(id, 'falhou', { error: err.message || err }); res.falhas += 1; }
+            try { await channels.mail({ companyId: saved.company_id, to: contact.email, subject: `Relatório: ${saved.name}`, text: mailText, ...(attach ? { attachments: attach } : {}) }); mark(id, 'enviado', { rows }); res.enviados += 1; } catch (err) { mark(id, 'falhou', { error: err.message || err }); res.falhas += 1; }
           } else {
             if (!waOn || !contact.phone) { mark(id, 'sem_canal', { error: !waOn ? 'WhatsApp não conectado' : 'pessoa sem WhatsApp cadastrado' }); res.sem_canal += 1; continue; }
             if (waSent >= sendOpts.maxWhatsappPerRun) { mark(id, 'pulado', { error: 'limite de envios por rodada' }); continue; }

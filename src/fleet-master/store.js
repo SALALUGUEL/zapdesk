@@ -1347,7 +1347,8 @@ export async function sendMeasurement(cid, actor, id, b = {}, { mailer = null } 
   const mail = mailer || await import('../core/mailer.js');
   if (!mail.mailConfigured()) throw fail('SMTP', 'E-mail do sistema não configurado (Ajustes › E-mail — pendência P-10): nada foi enviado', 409);
   const pdf = await measurementPdf(cid, actor, id);
-  await mail.sendMail({ to, subject: `Medição nº ${x.number} — contrato ${m.number}`, text: `Olá,\n\nSegue a medição nº ${x.number} do contrato ${m.number} (${brDt(x.period_from)} a ${brDt(x.period_to)}), total ${brl(x.total_cents)}.\n`, attachments: [{ filename: `medicao-${x.number}.pdf`, content: pdf, contentType: 'application/pdf' }] });
+  const em = entityOf(cid, m.entity_id); // 173: e-mail com a marca SAL só para emissor SAL
+  await mail.sendMail({ companyId: cid, emissor: [em?.razao, em?.fantasia], to, subject: `Medição nº ${x.number} — contrato ${m.number}`, text: `Olá,\n\nSegue a medição nº ${x.number} do contrato ${m.number} (${brDt(x.period_from)} a ${brDt(x.period_to)}), total ${brl(x.total_cents)}.\n`, attachments: [{ filename: `medicao-${x.number}.pdf`, content: pdf, contentType: 'application/pdf' }] });
   db.prepare('UPDATE fm_measurements SET sent_at = ?, sent_to = ? WHERE id = ?').run(now(), to, x.id);
   history(cid, m.id, 'medicao_enviada', `Medição nº ${x.number} → ${to}`, u.id);
   audit(cid, who(u), 'fleet.medicao_enviada', 'fm_measurement', x.id, { numero: x.number });
@@ -1671,7 +1672,8 @@ export async function sendDocEmail(cid, actor, kind, id, b = {}, { mailer = null
   const mail = mailer || await import('../core/mailer.js');
   if (!mail.mailConfigured()) throw fail('SMTP', 'E-mail do sistema não configurado (Ajustes › E-mail — pendência P-10): nada foi enviado', 409);
   const html = kind === 'master' ? masterPrintPage(cid, actor, id) : contractPrintPage(cid, actor, id);
-  await mail.sendMail({ to, subject: kind === 'master' ? `Contrato master nº ${m.number}` : `Contrato ${m.number}/${d.seq}`, text: 'Segue o contrato em anexo (abra no navegador para imprimir).', attachments: [{ filename: 'contrato.html', content: html, contentType: 'text/html' }] });
+  const em = entityOf(cid, m.entity_id); // 173
+  await mail.sendMail({ companyId: cid, emissor: [em?.razao, em?.fantasia], to, subject: kind === 'master' ? `Contrato master nº ${m.number}` : `Contrato ${m.number}/${d.seq}`, text: 'Segue o contrato em anexo (abra no navegador para imprimir).', attachments: [{ filename: 'contrato.html', content: html, contentType: 'text/html' }] });
   history(cid, m.id, 'email', `${kind === 'master' ? 'Master' : `Contratinho ${d.seq}`} → ${to}`, u.id, kind === 'master' ? null : d.id);
   audit(cid, who(u), 'fleet.email', kind === 'master' ? 'fm_master' : 'fm_contract', id, null);
   return { ok: true, to };

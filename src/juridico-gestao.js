@@ -586,7 +586,7 @@ export async function sendNotice(cid, actor, id, b = {}) {
     if (!isEmail(to)) throw fail('EMAIL_INVALIDO', 'Informe o e-mail do cliente');
     const ent = (x.entity_id && db.prepare('SELECT razao, fantasia FROM legal_entities WHERE id = ?').get(x.entity_id)) || {};
     try {
-      await sendMail({ to, subject: `Notificação extrajudicial ${noticeCode(x.number)}${ent.fantasia || ent.razao ? ` — ${ent.fantasia || ent.razao}` : ''}`, text: `${htmlToText(x.html)}\n\n— ${noticeCode(x.number)} · código de conferência SHA-256: ${x.sha256}` });
+      await sendMail({ companyId: cid, emissor: [ent.razao, ent.fantasia], to, subject: `Notificação extrajudicial ${noticeCode(x.number)}${ent.fantasia || ent.razao ? ` — ${ent.fantasia || ent.razao}` : ''}`, text: `${htmlToText(x.html)}\n\n— ${noticeCode(x.number)} · código de conferência SHA-256: ${x.sha256}` });
     } catch (err) {
       db.prepare('UPDATE legal_notices SET send_error = ?, updated_at = ? WHERE id = ?').run(String(err.message).slice(0, 300), now(), x.id);
       audit(cid, who(u), 'juridico.notificacao_envio_falhou', 'legal_notice', x.id, { canal: channel });
