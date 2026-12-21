@@ -36,6 +36,13 @@ migration('111_empresa_ativa', (d) => {
   if (!hasColumn('sessions', 'active_company_id')) d.exec('ALTER TABLE sessions ADD COLUMN active_company_id INTEGER');
 });
 
+/** Garante sessions.active_company_id (idempotente). Usada pela migração de reparo e pelo teste. */
+export function garantirColunaEmpresaAtiva(d = db) {
+  if (!hasColumn('sessions', 'active_company_id')) d.exec('ALTER TABLE sessions ADD COLUMN active_company_id INTEGER');
+}
+// 161: em produção a 111 constava como aplicada e a coluna não existia (login aceito, painel sem abrir: "no such column").
+migration('161_sessions_active_company_reparo', (d) => garantirColunaEmpresaAtiva(d));
+
 const now = () => Math.floor(Date.now() / 1000);
 const err = (status, code, msg) => Object.assign(new Error(msg), { status, code });
 const homeOf = (u) => Number(u?.home_company_id ?? u?.company_id) || 1;
