@@ -7,3 +7,7 @@
 .m171-dl dd { margin: 0; overflow-wrap: anywhere; }
 .m171-box { margin-top: var(--ds-space-3, 12px); }
 @media (max-width: 600px) { .m171-dl { grid-template-columns: 1fr; } .m171-dl dd { padding-bottom: 4px; } }
+/* QA 21/12: no celular o seletor de entidade dos anexos passava da largura */
+[data-m171-anx] { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+[data-m171-anx] label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--ds-space-2, 8px); min-width: 0; max-width: 100%; }
+[data-m171-anx] select { min-width: 0; max-width: 100%; }
