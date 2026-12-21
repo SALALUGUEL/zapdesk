@@ -105,7 +105,7 @@ As linhas citadas valem para o commit desta frente.
   ligado, uma por dia do mês (`src/backup.js:27-47`, `src/backup.js:138-168`).
 - Arquivos: enviados ao Dropbox **cifrados** (AES-256-GCM). A chave de recuperação não vai para o Dropbox
   (`src/backup-arquivos.js:8-10`). Teste: `test/backup-arquivos.test.js`.
-- O **banco** sobe para o Dropbox **cifrado** com a mesma chave dos arquivos desde a frente 159 (R1 resolvido, seção 5).
+- O **banco** pode subir para o Dropbox **cifrado** com a mesma chave dos arquivos desde a frente 159. A cifra começa desligada e o administrador a liga depois de guardar as chaves (P-14). R1 resolvido no código, ativação pendente do dono (seção 5).
 
 ## 3. Testes executados e resultado real
 
@@ -164,7 +164,7 @@ Os três arquivos novos (frente 157) percorrem as jornadas inteiras só por HTTP
 
 | # | Risco / item | Situação | O que falta |
 |---|---|---|---|
-| R1 | **A cópia do banco subia para o Dropbox sem cifra própria.** O banco tem dados pessoais de clientes (nome, CPF, telefone, conversas) | **Resolvido na frente 159.** A cópia sobe cifrada (AES-256-GCM, formato `ZDE1`, dado autenticado `backup:banco`) como `zapdesk-dia-DD.db.zde`, com a **mesma chave dos arquivos** (chave 1 das chaves de recuperação): `prepararEnvioBanco` em `src/backup.js`, que usa `encrypt` de `src/core/docs-crypto.js`. Sem chave configurada, sobe sem cifra como antes (o backup não para) e avisa em Ajustes › Backup, na Central de integrações e no log. Restauração: `src/tools/restaurar-banco.mjs` (aceita a cópia nova cifrada e a antiga sem cifra; confere com `PRAGMA quick_check`; nunca sobrescreve). Evidência: `test/159-backup-banco-cifrado.test.js` (o que sobe não contém `SQLite format 3`; ida e volta byte a byte; chave errada recusada; cópia antiga restaura; sem chave → sem cifra + aviso). Docs: `docs/BACKUP-RECUPERACAO.md` (seções 1.1, 1.3 e 3.2) e `docs/BACKUP.md` | Resíduo: as cópias **antigas** `zapdesk-dia-DD.db` (sem cifra) continuam no Dropbox, porque o nome novo não as substitui e o sistema não apaga nada lá. O dono decide se as apaga à mão depois de ver os `.db.zde` chegando. As 14 cópias locais em `data/backups` seguem sem cifra (dentro do servidor) |
+| R1 | **A cópia do banco subia para o Dropbox sem cifra própria.** O banco tem dados pessoais de clientes (nome, CPF, telefone, conversas) | **Resolvido no código na frente 159; a ativação depende do dono, depois da P-14.** Com a cifra ligada, a cópia sobe cifrada (AES-256-GCM, formato `ZDE1`, dado autenticado `backup:banco`) como `zapdesk-dia-DD.db.zde`, com a **mesma chave dos arquivos** (chave 1 das chaves de recuperação): `prepararEnvioBanco` em `src/backup.js`, que usa `encrypt` de `src/core/docs-crypto.js`. A cifra começa **desligada**: só um administrador a liga em Ajustes › Backup, marcando que baixou e guardou as chaves de recuperação (o sistema exige que as chaves já tenham sido baixadas; permissão `backup.cifra`, HUMAN_ONLY, o Lion é recusado; auditoria `backup.cifra_ligada`/`backup.cifra_desligada`). Assim, a perda do servidor antes de guardar a chave não deixa a cópia irrecuperável. Desligada, sobe sem cifra com aviso âmbar "Cópia do banco sem cifra: baixe as chaves de recuperação e ligue a cifra em Ajustes › Backup". Com a cifra ligada mas sem chave configurada, sobe sem cifra como antes (o backup não para) e avisa em Ajustes › Backup, na Central de integrações e no log. Restauração: `src/tools/restaurar-banco.mjs` (aceita a cópia nova cifrada e a antiga sem cifra; confere com `PRAGMA quick_check`; nunca sobrescreve). Evidência: `test/159-backup-banco-cifrado.test.js` (padrão desligado envia sem cifra com aviso; ligar exige administrador, confirmação e chaves baixadas, Lion recusado; desligar volta; o que sobe não contém `SQLite format 3`; ida e volta byte a byte; chave errada recusada; cópia antiga restaura; sem chave → sem cifra + aviso) e `test/159-backup-cifra-rota.test.js` (rota: atendente e administrador de outra empresa 403, sem login 401). Docs: `docs/BACKUP-RECUPERACAO.md` (seções 1.1, 1.3 e 3.2) e `docs/BACKUP.md` | Falta: o dono baixar e guardar as chaves (P-14) e **ligar a cifra** em Ajustes › Backup (seção 1.6 de `docs/BACKUP-RECUPERACAO.md`); até lá a cópia segue legível no Dropbox. Resíduo: as cópias **antigas** `zapdesk-dia-DD.db` (sem cifra) continuam no Dropbox, porque o nome novo não as substitui e o sistema não apaga nada lá. O dono decide se as apaga à mão depois de ver os `.db.zde` chegando. As 14 cópias locais em `data/backups` seguem sem cifra (dentro do servidor) |
 | R2 | `style-src 'unsafe-inline'` no painel (`src/core/csp.js:68`): o painel usa `style="…"` em toda parte | Não feito (auditoria 154) | Tirar os estilos inline por módulo nas próximas frentes de UX |
 | R3 | `img-src https:` no painel: fotos de modelo cadastradas por endereço externo | Pendente de configuração (P-62) | Trocar as fotos por arquivo e tirar `https:` do `img-src` |
 | R4 | WhatsApp por QR Code (Baileys, não oficial). O código do 2FA e os avisos dependem do celular conectado | WhatsApp oficial preparado e testado, sem credencial (P-09) | Conta Meta verificada e credenciais (dono) |
@@ -182,7 +182,7 @@ Os três arquivos novos (frente 157) percorrem as jornadas inteiras só por HTTP
 
 - **WhatsApp (Baileys, QR Code):** entrega do código do 2FA e dos avisos. Desconectado: o login usa código de
   recuperação (testado).
-- **Dropbox:** cópia externa do banco e dos arquivos, ambos cifrados (R1 resolvido na 159; cópias antigas do banco sem cifra ficam lá até o dono apagá-las). Precisa ser ligado pelo dono em Ajustes › Backup.
+- **Dropbox:** cópia externa do banco e dos arquivos. Os arquivos vão cifrados; o banco vai cifrado depois que o dono ligar a cifra (R1, 159). Cópias antigas do banco sem cifra ficam lá até o dono apagá-las. Precisa ser ligado pelo dono em Ajustes › Backup.
 - **Caddy / Let's Encrypt:** HTTPS e HSTS. O cookie `Secure` depende de o pedido chegar como HTTPS (`x-forwarded-proto`).
 - **Meta / Telnyx / 360dialog:** canal oficial preparado, sem credencial.
 - **Asaas:** webhooks de pagamento conferidos pelo token do gateway no cofre; conta ainda não aberta (P-05).
@@ -191,8 +191,8 @@ Os três arquivos novos (frente 157) percorrem as jornadas inteiras só por HTTP
 
 ## 7. Recomendações (por prioridade)
 
-1. ~~**Cifrar a cópia do banco enviada ao Dropbox**~~ — feito na frente 159 (R1). Falta só o dono decidir apagar as
-   cópias antigas `zapdesk-dia-DD.db` (sem cifra) no Dropbox.
+1. **Guardar as chaves de recuperação e ligar a cifra do banco** (R1, código pronto na 159): o dono baixa e guarda as
+   chaves (P-14), liga a cifra em Ajustes › Backup e depois decide se apaga as cópias antigas `zapdesk-dia-DD.db`.
 2. **Conferir no VPS** a porta 3000 fechada, o repasse do `X-Forwarded-For` pelo Caddy e a definição de
    `ADMIN_PASSWORD` e `DOCS_ENCRYPTION_KEY`/`ZAPDESK_SECRET_KEY`, guardando as chaves fora do servidor (R7, R8).
 3. **Rodar `npm audit`** e atualizar o que tiver correção (R12).

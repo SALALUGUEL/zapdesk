@@ -6,13 +6,17 @@ import { db, DATA_DIR, getSetting, setSetting } from './db.js';
 import * as arquivos from './backup-arquivos.js';
 import { logIntegration } from './core/integracoes-log.js';
 import { encrypt } from './core/docs-crypto.js';
+import { requirePerm, PermissionError } from './core/permissions.js';
+import { audit } from './core/tenancy.js';
 
 // Backup diário do banco (conversas, usuários, configurações):
 // cópia local dos últimos 14 dias + envio opcional para o Dropbox.
 // Os arquivos (fotos, documentos, boletos, mídias) vão em seguida, cifrados e incrementais: ./backup-arquivos.js.
 // 159 (R1 da auditoria 157): a cópia do banco também sobe CIFRADA (AES-256-GCM), com a MESMA chave dos arquivos
 // (chave 1 do arquivo de chaves de recuperação: DOCS_ENCRYPTION_KEY ou data/docs.key), como zapdesk-dia-DD.db.zde.
-// Sem chave configurada, sobe sem cifra como antes (perder o backup é pior) e deixa aviso no painel e no log.
+// A cifra só vale depois que um ADMINISTRADOR confirma em Ajustes › Backup que baixou e guardou as chaves de
+// recuperação fora do Dropbox (P-14): sem isso, a perda do servidor deixaria a cópia irrecuperável. Desligada (padrão),
+// ou sem chave configurada, sobe sem cifra como antes (perder o backup é pior) e deixa aviso no painel e no log.
 // A cópia local no servidor (data/backups) não muda. Restaurar: src/tools/restaurar-banco.mjs.
 // A sessão do WhatsApp não entra (o WhatsApp se reconecta pelo código).
 
@@ -113,11 +117,39 @@ export function setDropboxFetch(f) { dbxFetch = f || ((...a) => fetch(...a)); to
 
 // ---------- cifra da cópia do banco (159) ----------
 export const BANCO_AAD = 'backup:banco';
+export const AVISO_DESLIGADA = 'Cópia do banco sem cifra: baixe as chaves de recuperação e ligue a cifra em Ajustes › Backup.';
 export const AVISO_SEM_CIFRA = 'Cópia do banco enviada sem cifra: configure a chave (DOCS_ENCRYPTION_KEY ou data/docs.key) e baixe as chaves de recuperação em Ajustes › Backup.';
 
 /** Há chave configurada? A mesma dos arquivos: variável DOCS_ENCRYPTION_KEY ou data/docs.key. Não gera chave nova aqui. */
 export function chaveBackupConfigurada() {
   return !!process.env.DOCS_ENCRYPTION_KEY || fs.existsSync(path.join(DATA_DIR, 'docs.key'));
+}
+
+/** A cifra do banco foi ligada por um administrador (depois de guardar as chaves)? Padrão: desligada. */
+export function cifraBancoLigada() { return getSetting('backup_cifra_banco') === '1'; }
+
+/** Já houve download das chaves de recuperação (registro da auditoria)? */
+export function chavesJaBaixadas() {
+  try { return db.prepare("SELECT MAX(at) FROM audit_log WHERE action = 'backup.chaves_baixadas'").pluck().get() || null; } catch { return null; }
+}
+
+/**
+ * Liga/desliga a cifra da cópia do banco. Só pessoa administradora (permissão backup.cifra, HUMAN_ONLY: o Lion nunca).
+ * Ligar exige a confirmação expressa de que as chaves foram baixadas e guardadas fora do Dropbox.
+ */
+export function definirCifraBanco(actor, { ligar, confirmo } = {}, companyId = 1) {
+  requirePerm(actor, 'backup.cifra', 'Só um administrador liga ou desliga a cifra da cópia do banco');
+  if (actor?.type !== 'user' || actor.user?.role !== 'admin') throw new PermissionError('Só um administrador liga ou desliga a cifra da cópia do banco');
+  const on = ligar === true;
+  if (on) {
+    if (confirmo !== true) throw Object.assign(new Error('Confirme que baixou e guardou as chaves de recuperação fora do Dropbox'), { status: 400 });
+    if (!chavesJaBaixadas()) throw Object.assign(new Error('Baixe as chaves de recuperação primeiro (botão 🔑 logo acima) e guarde fora do Dropbox'), { status: 400 });
+  }
+  const antes = cifraBancoLigada();
+  setSetting('backup_cifra_banco', on ? '1' : '0');
+  setSetting('backup_cifra_banco_por', JSON.stringify({ user_id: actor.user.id, nome: actor.user.name || actor.user.username || null, at: new Date().toISOString() }));
+  audit(companyId, actor, on ? 'backup.cifra_ligada' : 'backup.cifra_desligada', 'backup', null, { antes, depois: on, confirmou_chaves_guardadas: on ? true : undefined });
+  return { ligada: on };
 }
 
 /**
@@ -126,6 +158,7 @@ export function chaveBackupConfigurada() {
  */
 export function prepararEnvioBanco(file, day) {
   const raw = fs.readFileSync(file);
+  if (!cifraBancoLigada()) return { body: raw, name: `zapdesk-dia-${day}.db`, cifrado: false, aviso: AVISO_DESLIGADA };
   if (chaveBackupConfigurada()) {
     try { return { body: encrypt(raw, BANCO_AAD), name: `zapdesk-dia-${day}.db.zde`, cifrado: true }; } catch (err) {
       return { body: raw, name: `zapdesk-dia-${day}.db`, cifrado: false, aviso: `${AVISO_SEM_CIFRA} (chave inválida: ${err.message})` };
@@ -211,7 +244,10 @@ export function status() {
   let files = null;
   try { files = arquivos.filesStatus(); } catch { /* tabela ainda não criada */ }
   // 159: aviso visível quando a cópia do banco subiu (ou subiria) sem cifra
-  const cifra_banco = { chave: chaveBackupConfigurada(), aviso: last?.aviso || (dropboxConnected() && !chaveBackupConfigurada() ? AVISO_SEM_CIFRA : null) };
+  const ligada = cifraBancoLigada();
+  let por = null; try { por = JSON.parse(getSetting('backup_cifra_banco_por') || 'null'); } catch { /* nenhum */ }
+  const avisoAgora = !dropboxConnected() ? null : !ligada ? AVISO_DESLIGADA : !chaveBackupConfigurada() ? AVISO_SEM_CIFRA : null;
+  const cifra_banco = { ligada, chave: chaveBackupConfigurada(), chaves_baixadas_em: chavesJaBaixadas(), alterada: por, aviso: avisoAgora };
   return { last, local, dropbox_connected: dropboxConnected(), dropbox_app_key: getSetting('dropbox_app_key') || '', files, cifra_banco };
 }
 

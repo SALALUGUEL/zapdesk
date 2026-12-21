@@ -200,8 +200,10 @@ export const CATALOG = [
       const banco = last ? `Último backup do banco: ${brDateTime(isoTs(last.at))}${last.error ? ` — ERRO: ${last.error}` : last.dropbox === 'ok' ? ' (enviado ao Dropbox)' : ' (só no servidor)'}.` : 'Nenhum backup feito ainda.';
       const arq = files ? ` Arquivos: ${files.sent || 0} enviado(s) em ${brDateTime(isoTs(files.finished_at))}${files.errors ? `, ${files.errors} erro(s)` : ''}.` : '';
       if (!getSetting('dropbox_refresh_token')) return { situation: 'pendente', detail: `Dropbox não conectado: a cópia fica só no servidor. ${banco}`, last_at };
-      const warning = last?.error || last?.dropbox === 'erro' ? 'Último backup com erro' : files?.errors ? 'Backup dos arquivos com erro' : last?.dropbox === 'ok' && last?.dropbox_cifrado === false ? 'Cópia do banco enviada sem cifra: configure a chave' : null; // 159
-      return { situation: 'ativa', detail: `${banco}${arq} Guarde as chaves de recuperação fora do Dropbox (P-14).`, last_at, warning };
+      const warning = last?.error || last?.dropbox === 'erro' ? 'Último backup com erro' : files?.errors ? 'Backup dos arquivos com erro' : null;
+      // 159: aviso âmbar (não é erro) enquanto a cópia do banco sobe sem cifra
+      const aviso = getSetting('backup_cifra_banco') !== '1' ? 'Cópia do banco sem cifra: baixe as chaves de recuperação e ligue a cifra em Ajustes › Backup' : last?.dropbox === 'ok' && last?.dropbox_cifrado === false ? 'Cópia do banco enviada sem cifra: configure a chave' : null;
+      return { situation: 'ativa', detail: `${banco}${arq} Guarde as chaves de recuperação fora do Dropbox (P-14).`, last_at, warning, aviso };
     },
   },
   {
@@ -463,7 +465,7 @@ function shape(cid, e, withPersist = true) {
     key: e.key, name: e.name, category: e.category, category_label: CATEGORIES[e.category] || e.category,
     scope: e.scope, scope_label: SCOPES[e.scope], future: !!e.future, where: e.where || null,
     pending: e.pending || null, pending_label: e.pending ? PENDENCIAS[e.pending] || null : null,
-    situation: d.situation, situation_label: SITUATIONS[d.situation], detail: d.detail, warning: d.warning,
+    situation: d.situation, situation_label: SITUATIONS[d.situation], detail: d.detail, warning: d.warning, aviso: d.aviso || null,
     last_at: maxTs(d.last_at, lastLog?.at), last_log: lastLog ? { ok: !!lastLog.ok, message: lastLog.message, at: lastLog.at } : null,
     errors_24h: errors24, health, notes, credentials: credentialsOf(cid, e),
     test: testInfo(cid, e), // botão "Testar conexão agora" (src/integracoes-testar.js)

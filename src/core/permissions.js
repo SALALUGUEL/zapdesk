@@ -103,6 +103,7 @@ export const PERMISSIONS = {
   'financeiro.reajustar': 'Financeiro: APROVAR (aplicar) ou recusar o reajuste por índice de recorrentes/contratos e ligar/desligar essa opção (125)',
   'governanca.etica': 'Governança: TRATAR os relatos do canal de ética (ler, responder, concluir e marcar impedidos); o conteúdo é confidencial',
   'lion.faq': 'Lion: cadastrar e alterar as perguntas frequentes que o Lion usa para responder clientes no WhatsApp e no chat do site (140); ficam aguardando revisão',
+  'backup.cifra': 'Backup: LIGAR ou desligar a cifra da cópia do banco no Dropbox, confirmando que as chaves de recuperação foram baixadas e guardadas fora do Dropbox (159; só administrador)',
   'lion.faq.revisar': 'Lion: REVISAR e ATIVAR (ou desativar) as perguntas frequentes — decisão do dono (P-58, 20/12/2026): quem revisa é o dono/administrador; não dê a outros sem ordem dele',
 };
 
@@ -124,6 +125,7 @@ HUMAN_ONLY.add('financeiro.aprovar_despesas'); // 103: despesas da equipe (src/f
 HUMAN_ONLY.add('migracao.ver'); HUMAN_ONLY.add('migracao.importar'); // 118_migracao (importador genérico de planilhas, src/migracao.js)
 HUMAN_ONLY.add('financeiro.reajustar'); // 125_fin_reajuste (reajuste de recorrentes por índice, src/fin-reajuste.js)
 HUMAN_ONLY.add('lion.faq'); // 140_lion_gestao (revisão humana das perguntas frequentes do Lion, src/lion/gestao.js)
+HUMAN_ONLY.add('backup.cifra'); // 159: ligar/desligar a cifra da cópia do banco no Dropbox (src/backup.js) só por pessoa
 HUMAN_ONLY.add('lion.faq.revisar'); // P-58: revisão/ativação da FAQ do Lion só pelo dono (administrador)
 
 /** Permissões que todo atendente tem. */

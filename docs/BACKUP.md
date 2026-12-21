@@ -3,7 +3,7 @@
 > Versão para quem não é técnico (conferir, restaurar e voltar versão): `docs/BACKUP-RECUPERACAO.md`.
 
 ## O que é copiado
-- **Banco de dados** (conversas, clientes, frota, financeiro, configurações): todo dia a partir das 3h. Ficam 14 cópias no servidor (`data/backups`) e, com o Dropbox conectado, uma por dia do mês na pasta do app: `zapdesk-dia-DD.db.zde`, **cifrada** com a chave 1 das chaves de recuperação (a mesma dos arquivos; desde a 159). Sem chave configurada, sobe como antes (`zapdesk-dia-DD.db`, sem cifra) e o painel e o log avisam. As cópias locais em `data/backups` não mudam. Código: `src/backup.js`.
+- **Banco de dados** (conversas, clientes, frota, financeiro, configurações): todo dia a partir das 3h. Ficam 14 cópias no servidor (`data/backups`) e, com o Dropbox conectado, uma por dia do mês na pasta do app. Desde a 159, com a **cifra do banco ligada** por um administrador (Ajustes › Backup › 🔒 Cifra da cópia do banco, depois de baixar as chaves; `POST /api/backup/cifra`, permissão `backup.cifra`, HUMAN_ONLY, auditoria `backup.cifra_ligada`/`backup.cifra_desligada`), vai `zapdesk-dia-DD.db.zde`, **cifrada** com a chave 1 das chaves de recuperação (a mesma dos arquivos). Cifra desligada (padrão) ou sem chave configurada: sobe como antes (`zapdesk-dia-DD.db`, sem cifra), com aviso âmbar no painel, na Central de integrações e no log. As cópias locais em `data/backups` não mudam. Código: `src/backup.js`.
 - **Arquivos**: logo depois do banco, sobe para a pasta `/arquivos` do mesmo Dropbox só o que é novo ou mudou. Código: `src/backup-arquivos.js`.
   | Pasta | Conteúdo |
   |---|---|
