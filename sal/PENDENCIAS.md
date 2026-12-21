@@ -78,3 +78,8 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 - P-64 (20/12, frente 149): apólice de seguro coletiva (vários carros): hoje lança-se um documento de seguro em cada carro, repartindo o valor à mão. Repartir automaticamente? Quem: dono.
   - **DECIDIDO pelo dono em 20/12/2026:** sim, dividir automaticamente. Implementação na frente 150.
 - P-65 (20/12, frente 149): equipe da Frota revisar o custo fixo mensal dos carros que mostram o aviso (tirar seguro e IPVA, que agora vêm dos documentos) e clicar "Já revisei". Até isso, esses carros contam seguro/IPVA duas vezes. Quem: equipe da Frota.
+- P-66 (21/12, auditoria 152): contador confirmar as contas sugeridas para juros e descontos na baixa (3.3.01, 3.2.02, 5.3.01) e definir uma conta de "adiantamentos a funcionários" (hoje adiantamento sem categoria vai para outras despesas e a devolução para outras receitas: o resultado bate, mas a DRE infla receita e despesa). Quem: contador (junto com P-18).
+- P-67 (21/12, auditoria 154): setores são únicos para o grupo; empresa de licenciado fica sem setores próprios. Se os licenciados forem organizar trabalho por setor, acrescentar company_id aos setores. Quem: dono decide.
+- P-68 (21/12, auditoria 153): envio automático do pedido de compra ao fornecedor depende de definir o canal e o remetente oficiais. Quem: dono.
+- P-69 (21/12, frente 150): carros com documento de seguro e também apólice com prêmio contam os dois até alguém clicar "Ligar à apólice" (aviso na ficha e na apólice); apólice de frota sem lista usa os carros ativos — cadastrar a lista. Quem: equipe da Frota.
+

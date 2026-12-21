@@ -45,8 +45,8 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | CRM | Histórico 360º (conversas, reservas, contratos, financeiro, multas) | ✅ | Ficha 360º (GET /api/crm/customers/:id/360, src/crm/c360.js, public/crm360.js): origem, conversas, reservas, contratos, faturas/recibos e saldo, multas, solicitações, tarefas, avaliações e linha do tempo; cada bloco só com a permissão do módulo; só leitura (test/crm-360.test.js, docs/CRM.md) |
 | CRM | Segmentação e campanhas | ✅ | Segmentos salvos (migração 069, src/crm/segmentos.js): PF/PJ, cidade/UF, origem/campanha, contrato ativo, dias sem locar, faturas em atraso, categoria, aceita mensagens; contagem, lista, CSV, audit; público de um Disparo existente (só administrador, mesmas travas, SAIR nunca entra, nada enviado sozinho) (test/crm-segmentos.test.js, docs/CRM.md) |
 | Atendimento | WhatsApp multiatendente com filas, setores e protocolos | ✅ | src/chats.js, src/bot.js |
-| Atendimento | IA: sugerir/resumir resposta | ✅ | src/ai.js |
-| Atendimento | Fiscalização da qualidade e relatórios | ✅ | src/supervisor.js, src/reports.js |
+| Atendimento | IA: sugerir/resumir resposta | ✅ | src/ai.js — pendente de configuração: chave do Claude em produção (auditoria 154) |
+| Atendimento | Fiscalização da qualidade e relatórios | ✅ | src/supervisor.js, src/reports.js — nota da IA depende da chave do Claude (auditoria 154) |
 | Atendimento | Chat do site | ✅ | widget do ZapDesk nas 7 páginas do site (data-bottom, tela cheia no celular, falha silenciosa); docs/CHAT-DO-SITE.md; entra no ar com o modo "arquivos" do site e a opção ligada em Ajustes › Chat do site |
 | Atendimento | WhatsApp API oficial | ⛔ | estrutura "Canal oficial" existe; falta conta/credencial Meta |
 | Comercial | Cotação pela tabela de preços | ✅ | src/lion/pricing.js |
@@ -86,7 +86,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Manutenção | Custo da OS na rentabilidade e conta a pagar em aberto no Financeiro | ✅ | conclusão cria manutenção feita (fleet_services.work_order_id) e, opcional, fin_entries source=manutencao em aberto (nunca paga sozinha; sem contar duas vezes); test/manutencao-os.test.js |
 | Manutenção | Alerta de revisão por km/data com atalho para abrir a OS; histórico de OS no veículo; cartão no Painel | ✅ | revisionAlerts (src/frota/ordens.js), public/manutencao.js, src/lion/dashboard.js (ordens_servico); Playwright |
 | Manutenção | Assistência 24h (fluxo de atendimento) | ✅ | Chamado (site/WhatsApp/equipe, sempre aberto por pessoa) com prazo de 2h configurável e alerta por push, plantonista, despacho de prestador, carro reserva via logística, OS/sinistro, modelos de mensagem ao cliente (envio humano) e linha do tempo; escopo por unidade; assistencia.ver/atender. src/frota/assistencia.js (migração 073), public/assistencia.js, test/assistencia24h.test.js, docs/MANUTENCAO.md |
-| Vistoria | Vistoria com fotos, comparação e envio ao cliente | ✅ | src/frota (migração 033) |
+| Vistoria | Vistoria com fotos, comparação e envio ao cliente | ✅ | src/frota (migração 033) — envio ao cliente só com o WhatsApp da empresa conectado (auditoria 153) |
 | Compras | Pedido de compra, cotação de fornecedores e aprovação | ✅ | src/compras.js (migração 049): requisição RQ-00001 → cotações (anexos) → escolha → aprovação → pedido PC-00001 por empresa → recebimento; test/compras-estoque.test.js; Playwright |
 | Compras | Aprovação só humana, com quem/quando/valor e recusa se a requisição mudou | ✅ | permissão compras.aprovar (HUMAN_ONLY, Lion bloqueado); approved_by/approved_at/approved_total_cents; confere rev + total; test/compras-estoque.test.js |
 | Compras | Recebimento total/parcial com entrada no estoque e conta a pagar em aberto | ✅ | purchase_receipts; fin_entries source=compras em aberto (nunca paga sozinha, exige financeiro.editar, fora da rentabilidade); test/compras-estoque.test.js |
@@ -403,7 +403,6 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Compras | Requisição direto da OS quando falta peça | ✅ | 107 |
 | Estoque | Custo médio por local | ✅ | 110 (opção desligada) |
 | Compras | Envio automático do pedido ao fornecedor | ⛔ | canal/remetente |
-| Compras | Importação/manifestação de NF-e na SEFAZ | ⛔ | certificado (P-11) |
 | Licitações | Prazos de impugnação/esclarecimento/recurso/contrarrazões sugeridos pela Lei 14.133 | ✅ | src/licitacoes/tender.js (095); test/tender-licitacoes.test.js |
 | Licitações | Agenda de sessões, prazos e vencimentos (+ .ics) | ✅ | /api/licitacoes/calendario |
 | Licitações | Checklist de habilitação ligado às certidões e documentos das Empresas | ✅ | gov_bid_requirements (095) |
@@ -535,7 +534,6 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | RH | Segregação: ninguém aprova as próprias férias | ✅ | 120 PROPRIAS_FERIAS |
 | Faturamento | Baixa/conciliação no Financeiro refletir na fatura | ✅ | 122 (ver linha abaixo) |
 | Governança | Despesa da equipe na fila única e no SLA | ✅ | 122 (ver linha abaixo) |
-| Frota | Origem própria para a conta a pagar da compra do carro (fora da rentabilidade/TCO) | ✅ | 122 (ver linha abaixo) |
 | M25 Migração | Importação de reservas futuras do sistema antigo | ✅ | 121 entidade reservas_futuras |
 | M25 Migração | Importação de tarifas do sistema antigo | ⛔ | precificação é decisão do dono |
 | Financeiro | Tarifa do gateway lançada automaticamente | ⬜ | depende do extrato do Asaas e decisão contábil |
@@ -641,7 +639,6 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Frota | Calendário de disponibilidade por carro, por categoria e por dia | ✅ | 141 src/frota/calendario.js |
 | Frota | CSV da lista, impressão da ficha, ações em lote com motivo e auditoria (frota.lote) | ✅ | 141 public/frota-r2.js |
 | Frota | Pendências calculadas em lote (lista 777→104 ms com 1.500 carros) | ✅ | 141 test/frente141-frota-pendencias-lote.test.js |
-| Frota | Previsão de término de OS no calendário; arrastar para remarcar | ✅ | 146 |
 | SAL CRM | Funil com arrastar e soltar, teclado e "Mover para…" no celular | ✅ | 143 public/comercial-ux.js |
 | SAL CRM | Indicadores na lista de clientes; consentimento de marketing com evidência e histórico | ✅ | 143 src/crm/routes.js |
 | SAL TENDER | Órgão da licitação/contrato ligado a cliente PJ; bloco na ficha do órgão; selo e indicadores | ✅ | 143 migração 143_licitacao_orgao_cliente |
@@ -669,7 +666,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | SAL Security | CSP rígida de scripts em todas as páginas do servidor (impressão, públicas, aceite); chat do site com nonce | ✅ | 147 src/core/csp.js, test/147-csp-paginas.test.js |
 | SAL Security | CSP do painel com connect/img/media/font restritos | ✅ | 147 docs/SEGURANCA.md §11 |
 | SAL Security | img-src sem https: (foto do modelo por arquivo) | 🟡 | 148 envio por arquivo pronto; tirar https: quando não restar modelo com foto por endereço (P-62) |
-| SAL Security | style-src sem unsafe-inline | ⛔ | exigiria reescrever o painel |
+| SAL Security | style-src sem unsafe-inline | ⬜ | trabalho interno grande (reescrever os style= do painel); baixo ganho de segurança — não priorizado (auditoria 154) |
 | SAL UX/UI | Formulários r3 em .ds-form (RH documento/afastamento; Jurídico parte/prazo/audiência/documento; Compras emitir/receber) | ✅ | 147 |
 | Impressão | Contrato impresso e relatório LGPD estouram a largura no celular | ✅ | 148 (A4 igual) |
 | Comercial | Foto do modelo de veículo por arquivo cifrado (endereço antigo ainda vale) | ✅ | 148 src/lion/modelo-foto.js |
@@ -685,5 +682,35 @@ Regra: seguro e IPVA/licenciamento são custo do carro: vêm dos documentos do v
 | Financeiro | Conta a pagar ligada ao documento do carro, sem dupla contagem; gerar, ligar e desligar auditados, só humano | ✅ | src/frota/custo-carro.js |
 | BI | TCO por carro com seguro e IPVA no custo | ✅ | src/bi-gerencial.js |
 | Precificação | Pneus nas partes do custo | ✅ | P-63 decidido pelo dono; src/precificacao.js |
-| Frota | Prêmio da apólice coletiva repartido por carro | ⬜ | P-64 (dono decide) |
+| Frota | Prêmio da apólice coletiva repartido por carro | ✅ | 150 (P-64 decidido pelo dono) |
 | Frota | Valor de IPVA/licenciamento buscado na Sefaz/Detran-MT | ⛔ | integração e credencial |
+
+### Frente 150 (21/12/2026) — apólice coletiva dividida automaticamente (decisão do dono, P-64)
+Regra: o prêmio da apólice é dividido automaticamente entre os carros cobertos — rateado pela vigência mês a mês e, em cada dia, igualmente entre os carros cobertos naquele dia (apólice de um carro só: prêmio todo dele; de frota sem lista: carros ativos, sinalizado; cancelada: até o cancelamento). A conta a pagar do prêmio é pagamento, não custo. Documento de seguro ligado à apólice não soma; sobreposto ainda não ligado soma junto e mostra aviso para ligar.
+
+| Módulo | Funcionalidade | Status | Evidência |
+|---|---|---|---|
+| Frota | Apólice coletiva: prêmio dividido automaticamente entre os carros (mesmo valor na Rentabilidade, TCO, BI e Precificação) | ✅ | 150 src/frota/apolice-divisao.js; test/frente150-apolice-coletiva.test.js |
+| Frota | Quadro "Divisão do prêmio por carro" na apólice, com CSV | ✅ | 150 GET /api/frota/apolices/:id/divisao(.csv) |
+| Frota | Documento de seguro ligado à apólice, aviso de provável duplicado e botão para ligar | ✅ | 150 migração 150_a_frota_apolice_coletiva |
+| Frota | Conta a pagar do prêmio nunca é custo do carro (mesmo com placa) | ✅ | 150 |
+| Frota | Parcela do prêmio lançada à mão no Financeiro com placa reconhecida como pagamento da apólice | ⬜ | 150 — hoje conta em "fornecedores" até alguém tirar a placa |
+| Frota | Lista geral de documentos duplicados com apólice na aba Documentos e chaves | ⬜ | 150 — hoje só na ficha e na apólice |
+| Sinistros | Reembolso do prêmio de apólice cancelada | ⛔ | valor da seguradora; lançar à mão |
+
+### Auditoria final (frentes 152–155, 21/12/2026)
+| Módulo | Funcionalidade | Status | Evidência |
+|---|---|---|---|
+| Contabilidade | Baixa com juros/multa ou desconto contabilizada com a diferença em conta própria (sem resto em Clientes/Fornecedores) | ✅ | 152 src/contabilidade.js; test/frente152-consistencia-fin-contabil.test.js |
+| Contabilidade | Divergências: baixa sem conta que ganhou movimentação de caixa; valor alterado depois de contabilizado | ✅ | 152 |
+| Contabilidade | Conferência automatizada Caixa × balancete × Financeiro × DRE × BI | ✅ | 152 test/frente152-consistencia-fin-contabil.test.js |
+| Contabilidade | Adiantamentos/reembolsos rateados classificados por categoria e conta de adiantamento | ⬜ | 152 — contador define a conta (P-66) |
+| Frota/Suprimentos | Rotas de reprovação, transferência, chaves, preventiva, pneus, recall, venda, sinistro, pedágio e patrimônio testadas por HTTP com permissão e isolamento | ✅ | 153 test/auditoria153-operacao-http.test.js |
+| Multiempresa | Varredura automática de todas as rotas GET (empresa do grupo e licenciado) | ✅ | 154 test/154-auditoria-multiempresa.test.js |
+| Multiempresa | Setores da SAL escondidos da empresa de licenciado (RH, Tarefas, Qualidade, Lion) | ✅ | 154 src/core/setores-empresa.js |
+| SAL Security | 2FA por WhatsApp (código no WhatsApp; autenticador como alternativa) | ✅ | 080 src/core/twofa.js; test/2fa-whatsapp.test.js |
+| Governança | Manual de operação do dia a dia por módulo (não técnico) | ✅ | 155 docs/MANUAL-OPERACAO.md |
+| Governança | Manual administrativo (permissões, opções desligadas, integrações, 2FA, auditoria) | ✅ | 155 docs/MANUAL-ADMINISTRATIVO.md |
+| Governança | Documentação de backup, recuperação e rollback | ✅ | 155 docs/BACKUP-RECUPERACAO.md |
+| Governança | Lista de integrações operacionais e dependências externas | ✅ | 155 docs/INTEGRACOES-E-DEPENDENCIAS.md |
+
