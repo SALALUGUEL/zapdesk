@@ -9,7 +9,7 @@
 (() => {
   const MODULOS = [
     { id: 'atendimento', icone: '💬', nome: 'Atendimento', desc: 'Conversas, solicitações do site e e-mail', itens: ['#btnTeam', '#btnNew', '#btnPortal', '#btnEmail'] },
-    { id: 'comercial', icone: '🦁', nome: 'Comercial', desc: 'Cotações, reservas, contratos e clientes', itens: ['#btnCom', '#btnCrm', '#btnMkt', '#btnBroadcast', '#btnLic'] },
+    { id: 'comercial', icone: '🦁', nome: 'Comercial', desc: 'Cotações, reservas, contratos e clientes', itens: ['#btnCom', '#btnCrm', '#btnMkt', '#btnBroadcast', '#btnLic', '#btnFleet'] },
     { id: 'operacao', icone: '🚗', nome: 'Operação', desc: 'Frota, estoque e patrimônio', itens: ['#btnFrota', '#btnCompras', '#btnPat'] },
     { id: 'financeiro', icone: '💰', nome: 'Financeiro', desc: 'Contas, faturas, contabilidade e fiscal', itens: ['#btnFin', '#btnFat', '#btnDesp', '#btnCtb', '#btnFis', '#btnOrc'] },
     { id: 'pessoas', icone: '👥', nome: 'Pessoas', desc: 'RH, treinamento e tarefas', itens: ['#btnRh', '#btnQual', '#btnTask'] },

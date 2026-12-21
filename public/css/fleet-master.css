@@ -1,0 +1,41 @@
+/* 🚚 Fleet / CaaS (frente 167) — só complementos de layout; cores e componentes vêm do ds.css (claro e escuro). */
+.fm-dlg.fm-main { width: min(1280px, 98vw); }
+.fm-dlg .fm-body { display: grid; gap: var(--s3); min-width: 0; }
+#fmSub .fm-body { padding: var(--s3) var(--s4) var(--s4); }
+.fm-dlg .ds-form { grid-template-columns: minmax(0, 1fr); }
+.fm-dlg .ds-form-grid { display: grid; gap: var(--s3) var(--s4); grid-template-columns: repeat(2, minmax(0, 1fr)); min-width: 0; }
+.fm-dlg .ds-form-grid .ds-full { grid-column: 1 / -1; }
+.fm-dlg .fm-bool { align-self: end; }
+.fm-check { display: flex; align-items: center; gap: var(--s2); min-height: 40px; cursor: pointer; font-weight: 500; }
+.fm-check input { width: 20px; height: 20px; flex: none; }
+.fm-head { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
+.fm-head h3 { margin: 0; font-size: var(--fs-md); }
+.fm-acoes, .fm-filtros { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: flex-end; }
+.fm-filtros label { display: grid; gap: 4px; font-size: var(--fs-sm); }
+.fm-dlg .btn, .fm-dlg select, .fm-dlg input:not([type="checkbox"]):not([type="radio"]), .fm-dlg button.icon { min-height: 40px; }
+.fm-dlg .btn.small { min-height: 40px; }
+.fm-subtabs { overflow-x: auto; flex-wrap: nowrap; }
+.fm-subtabs button { white-space: nowrap; }
+.fm-sec { padding: var(--s3) var(--s4); margin-bottom: var(--s3); }
+.fm-sec-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); flex-wrap: wrap; }
+.fm-dl { display: grid; grid-template-columns: minmax(160px, max-content) minmax(0, 1fr); gap: 4px var(--s4); margin: var(--s2) 0; font-size: var(--fs-sm); }
+.fm-dl dt { color: var(--muted); font-weight: 600; }
+.fm-dl dd { margin: 0; color: var(--text); overflow-wrap: anywhere; }
+.fm-child { margin: var(--s3) 0; }
+.fm-row-acts { display: flex; gap: var(--s1); flex-wrap: wrap; justify-content: flex-end; }
+.fm-veiculos, .fm-lista { grid-column: 1 / -1; border: 1px solid var(--line); border-radius: var(--r); padding: var(--s2) var(--s3); display: grid; gap: var(--s1); }
+.fm-lista [data-rows] { display: grid; gap: var(--s1); }
+.fm-lrow { display: grid; grid-template-columns: minmax(0, 1fr) 120px 40px; gap: var(--s2); align-items: center; }
+.fm-anexos { list-style: none; padding: 0; display: grid; gap: var(--s2); }
+.fm-anexos a { display: inline-flex; align-items: center; min-height: 40px; }
+.fm-file { position: relative; overflow: hidden; display: inline-flex; align-items: center; cursor: pointer; }
+.fm-file-input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.fm-resumo:empty { display: none; }
+.fm-contracts td:first-child input { width: 20px; height: 20px; }
+@media (max-width: 720px) {
+  .fm-dlg .ds-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .fm-dl { grid-template-columns: minmax(0, 1fr); }
+  .fm-dl dd { margin-bottom: var(--s1); }
+  .fm-filtros label, .fm-filtros .btn { flex: 1 1 100%; }
+  .fm-lrow { grid-template-columns: minmax(0, 1fr) 96px 40px; }
+}

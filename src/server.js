@@ -104,6 +104,7 @@ import { startRecurring } from './fin-rotinas.js'; // 114: lançamentos recorren
 import { startGovAvisos } from './governanca-avisos.js'; // 109: avisos ativos da Governança (desligado por padrão)
 import { emailRouter } from './email.js';
 import { migracaoRouter } from './migracao.js'; // 118: migração de dados (M25)
+import { fleetMasterRouter } from './fleet-master/routes.js'; // 167: Contrato Master Fleet/CaaS
 import { diretoriaRouter } from './diretoria.js';
 import { biRouter } from './bi.js'; // 091: SAL BI (indicadores de locadora, metas, relatórios salvos e envio agendado)
 import { relatoriosR2Router } from './bi-gerencial.js'; // 139: SAL BI r2 (favoritos do hub de relatórios)
@@ -1078,6 +1079,7 @@ app.use('/api/pagamentos', pagamentosRouter({ auth })); // 077: cobrança Pix/bo
 app.use('/api/qualidade', qualidadeRouter({ auth }));
 app.use('/api/ged', gedRouter({ auth })); // SAL DOCS (090): repositório central, busca única e vencimentos
 app.use('/api/migracao', migracaoRouter({ auth })); // 118: migração de dados (lotes, simulação, importação, numeração, conferência)
+app.use('/api/fleet-master', fleetMasterRouter({ auth })); // 167: Contrato Master Fleet/CaaS (contratinhos por placa, rascunho de fatura, medição, tarifas CaaS)
 app.use('/api/licenciamento', licenciamentoRouter({ auth }));
 app.use('/api/licenciamento', licRoyaltiesRouter({ auth })); // 119
 app.use('/api/licenciamento', licRegrasRouter({ auth })); // 126
@@ -1712,6 +1714,8 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/rent.js"', `src="/rent.js?v=${BUILD}"`)
   .replace('src="/licitacoes-tender.js"', `src="/licitacoes-tender.js?v=${BUILD}"`)
   .replace('src="/migracao.js"', `src="/migracao.js?v=${BUILD}"`) // 118
+  .replace('src="/fleet-master.js"', `src="/fleet-master.js?v=${BUILD}"`) // 167
+  .replace('href="/css/fleet-master.css"', `href="/css/fleet-master.css?v=${BUILD}"`) // 167
   .replace('src="/tema-inicial.js"', `src="/tema-inicial.js?v=${BUILD}"`) // 144
   .replace('src="/form-campos.js"', `src="/form-campos.js?v=${BUILD}"`) // 144
   .replace('href="/css/formularios.css"', `href="/css/formularios.css?v=${BUILD}"`) // 144
