@@ -1,0 +1,25 @@
+/* SAL — Frota › ✅ Revisão em lote (frente 173). Só tokens de public/css/ds.css (funciona no modo escuro). */
+#frRevLote th.rl-pick, #frRevLote td.rl-pick { width: 48px; padding-left: var(--s2); padding-right: 0; }
+#frRevLote .rl-hit { display: inline-grid; place-items: center; min-width: 40px; min-height: 40px; cursor: pointer; }
+#frRevLote .rl-hit input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--sal-red); cursor: pointer; margin: 0; }
+#frRevLote table tr.rl-sel td { background: color-mix(in srgb, var(--sal-red) 7%, transparent) !important; }
+#frRevLote select { max-width: 100%; min-height: 40px; }
+#frRevLote .rl-bar { position: sticky; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin-top: var(--s3);
+  padding: var(--s3) var(--s4); background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--sal-red); border-radius: var(--r); box-shadow: var(--shadow); }
+#frRevLote .rl-bar.hidden { display: none; }
+#frRevLote .rl-bar-n { margin-right: auto; }
+#frRevLote .rl-bar .btn { min-height: 40px; }
+.ds-dlg .rl-resumo { max-height: 50vh; overflow: auto; margin: var(--s2) 0 0; padding-left: 1.2em; font-size: 14px; }
+.ds-dlg .rl-resumo li { margin-bottom: var(--s2); overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  #frotaDlg #frRevLote table.fr-mcards tr { position: relative; }
+  #frotaDlg #frRevLote table.fr-mcards tr td.rl-pick[data-l] { padding: 0; position: absolute; z-index: 2; right: var(--s2); top: var(--s1); width: auto; min-height: 0; border: 0; }
+  #frotaDlg #frRevLote table.fr-mcards tr td.rl-pick[data-l]::before { content: none; }
+  #frotaDlg #frRevLote table.fr-mcards tr td.rl-pick .rl-hit { min-width: 44px; min-height: 44px; }
+  #frotaDlg #frRevLote table.fr-mcards thead th.rl-pick { display: none; }
+}
+#frRevLote td.rl-what { min-width: 280px; }
+#frRevLote td.rl-what b { font-weight: 600; }
+#frRevLote .rl-change { color: var(--muted); line-height: 1.4; }
+#frRevLote td[data-l="Tipo"] .ds-badge { white-space: nowrap; }
+@media (max-width: 760px) { #frRevLote td.rl-what { min-width: 0; } }
