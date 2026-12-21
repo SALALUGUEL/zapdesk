@@ -103,6 +103,7 @@ import '../frota/apolice-coletiva.js'; // 150 (Frota: apólice coletiva dividida
 import '../frota/apolice-pagamentos.js'; // 156 (Frota: parcela do prêmio lançada no Financeiro reconhecida como pagamento da apólice, lista geral de duplicados)
 import '../fleet-master/store.js'; // 167 (Contrato Master Fleet/CaaS: contrato-mãe, contratinhos por placa e ciclo, rascunho de fatura, medição, tarifas CaaS)
 import '../faturamento-completo.js'; // 168 (Faturamento completo: rascunho/medição, parcelas com dia útil, lote, nota de débito, RAC sem cobrança em dobro, multa/OS/sinistro, fiscal p/ NFS-e)
+import '../frota/p170-routes.js'; // 170 (patrimônio da frota: alienação, implementos, OS/plano/desmobilização/venda/sinistros com campos LOCAVIA, NF de entrada e rascunhos financeiros)
 import '../core/indices-137.js'; // 137 (SAL CORE + QUALITY: índices medidos com EXPLAIN QUERY PLAN, rastreio dos ajustes antigos e conferência de integridade)
 import { sweepExpired } from './reservations.js';
 
