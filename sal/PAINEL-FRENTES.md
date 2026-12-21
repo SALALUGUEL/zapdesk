@@ -83,6 +83,8 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | 20/12/2026 21h28 (no ar 21h37) | f13a10e | P-58 decidida pelo dono: revisão e ativação da FAQ do Lion só por ele (permissão lion.faq.revisar). Rollback: ed95b3d |
 | 20/12/2026 22h17 (no ar 22h33) | 94c2145 | frente 149 — P-57 decidida pelo dono: seguro e IPVA/licenciamento como custo do carro pelos documentos do veículo, rateados pela vigência (Rentabilidade, TCO, BI, Precificação); aviso de revisão do custo fixo; conta a pagar ligada ao documento. 1476 testes; QA 197 telas sem problema. Rollback: 4c7b95f |
 | 20/12/2026 23h23 | 3287455 | P-63 decidida pelo dono: pneus no custo da Precificação. Mudança só no servidor (sem arquivo público novo): não dá para conferir de fora qual versão está no ar; CI e simulação do build da imagem passaram, painel no ar e login sem erro às 23h52. Rollback: cb1040e |
+| 21/12/2026 01h03 | a6af969 | Frente 150: apólice coletiva dividida automaticamente entre os veículos (P-64). No ar às 01h14 (sinistros.js conferido, rota nova responde 401 sem login). Rollback: 95219f1 |
+| 21/12/2026 01h26 | 71bae9d | Auditorias 151–155: correções financeiro→contábil (juros/desconto na baixa, baixa após estorno, DRE), ficha da frota no celular, setores isolados por empresa, manuais de operação/administração/backup/integrações, catálogo e pendências atualizados. QA visual integrado: 197 telas, 0 problemas. Rollback: a6af969 |
 
 ## Onda 3 — Comando mestre de aceleração e reforma visual (iniciada 20/12/2026 15h30)
 Base comum publicada no repositório: docs/UX-PADRAO.md (contrato de componentes), public/css/ds.css e public/ds.js.

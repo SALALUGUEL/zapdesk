@@ -48,7 +48,7 @@
           <p class="muted">ZapDesk · acesso da equipe</p>
           <label class="login-field">Usuário<input name="username" placeholder="seu usuário" autocomplete="username" required /></label>
           <label class="login-field">Senha<input name="password" type="password" placeholder="sua senha" autocomplete="current-password" required /></label>
-          <input name="code" id="loginCode" class="hidden" placeholder="Código de 6 dígitos do aplicativo (ou de recuperação)" aria-label="Código de verificação" autocomplete="one-time-code" inputmode="numeric" maxlength="14" />
+          <input name="code" id="loginCode" class="hidden" placeholder="Código de verificação (6 dígitos)" title="Código de 6 dígitos do aplicativo ou do WhatsApp, ou um código de recuperação" aria-label="Código de verificação" autocomplete="one-time-code" inputmode="numeric" maxlength="14" />
           <button class="btn primary" type="submit">Entrar</button>
           <p id="loginError" class="error" role="alert"></p>
         </form>
@@ -721,7 +721,7 @@
       <p class="muted" style="margin:0">A conta atual continua guardada. Depois é só trocar pelo menu, sem digitar a senha de novo.</p>
       <label>Usuário<input id="accUser" autocomplete="username" required autocapitalize="none"></label>
       <label>Senha<input id="accPass" type="password" autocomplete="current-password" required></label>
-      <input id="accCode" class="hidden" placeholder="Código de 6 dígitos do aplicativo (ou de recuperação)" autocomplete="one-time-code" inputmode="numeric" maxlength="14">
+      <input id="accCode" class="hidden" placeholder="Código de verificação (6 dígitos)" title="Código de 6 dígitos do aplicativo ou do WhatsApp, ou um código de recuperação" autocomplete="one-time-code" inputmode="numeric" maxlength="14">
       <p id="accError" class="error" style="margin:0;color:var(--danger)"></p>
       <div class="row" style="justify-content:flex-end"><button class="btn primary" type="submit">Entrar</button></div>
     </form>
