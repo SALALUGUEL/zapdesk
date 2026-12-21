@@ -35,6 +35,7 @@ export const PERMISSIONS = {
   'empresas.gerenciar': 'Cadastrar empresas do grupo, CNPJs, sócios, documentos societários e unidades',
   'faturamento.ver': 'Ver faturas, recibos e notas fiscais registradas',
   'faturamento.emitir': 'Emitir e cancelar faturas e recibos, registrar notas fiscais, dar baixa',
+  'faturamento.parametros': 'Faturamento: alterar os parâmetros financeiros por empresa e por cliente (taxa administrativa, descontos, condição de pagamento, dia de vencimento, regra de dia útil) e os feriados do vencimento (168)',
   'manutencao.ver': 'Ver as ordens de serviço de manutenção (oficina, orçamento, custos e anexos)',
   'manutencao.editar': 'Abrir e editar ordens de serviço, lançar orçamento, anexos, iniciar, concluir e cancelar',
   'manutencao.aprovar': 'Aprovar ou reprovar orçamentos de manutenção (ordens de serviço)',
@@ -137,6 +138,7 @@ HUMAN_ONLY.add('fleet.editar'); // 167 Contrato Master Fleet/CaaS (src/fleet-mas
 HUMAN_ONLY.add('fleet.encerrar'); // 167 Contrato Master Fleet/CaaS (src/fleet-master/store.js)
 HUMAN_ONLY.add('fleet.faturar'); // 167 Contrato Master Fleet/CaaS (src/fleet-master/store.js)
 HUMAN_ONLY.add('fleet.aprovar'); // 167 Contrato Master Fleet/CaaS (src/fleet-master/store.js)
+HUMAN_ONLY.add('faturamento.parametros'); // 168 faturamento completo: parâmetros financeiros e feriados só por pessoa (src/faturamento-completo.js)
 
 /** Permissões que todo atendente tem. */
 const AGENT_DEFAULT = ['reservas.ver', 'reservas.criar', 'crm.ver', 'crm.editar', 'docs.ver', 'contratos.ver', 'solicitacoes.ver', 'solicitacoes.atender', 'frota.ver'];

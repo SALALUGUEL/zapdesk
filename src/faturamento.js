@@ -366,17 +366,25 @@ function entityHeader(e) {
 function invoiceHtml(data) {
   const e = data.empresa, c = data.cliente, f = data.fatura;
   const refs = [f.contrato ? `<b>Contrato:</b> ${esc(f.contrato)}` : '', f.placa ? `<b>Placa:</b> ${esc(f.placa)}` : '', f.competencia ? `<b>Competência:</b> ${esc(f.competencia.split('-').reverse().join('/'))}` : ''].filter(Boolean).join(' &nbsp; ');
+  // 168: nota de débito, contrato master, endereço do cliente, abatimentos, parcelas e formas de pagamento (só se vierem)
+  const refs2 = [f.contrato_master ? `<b>Contrato master:</b> ${esc(f.contrato_master)}` : '', f.reserva ? `<b>Reserva:</b> ${esc(f.reserva)}` : '', f.tipo_fatura ? `<b>Tipo:</b> ${esc(f.tipo_fatura)}` : '', f.referencia ? `<b>Referência:</b> ${esc(f.referencia)}` : ''].filter(Boolean).join(' &nbsp; ');
+  const ce = c.endereco || null;
+  const end = ce ? [ce.logradouro, ce.numero, ce.complemento, ce.bairro, [ce.cidade, ce.uf].filter(Boolean).join('/'), ce.cep ? `CEP ${ce.cep}` : ''].filter(Boolean).join(', ') : '';
+  const ded = Array.isArray(data.abatimentos) && data.abatimentos.length ? `<table class="ft-items"><tr><th>Descontos e abatimentos</th><th class="n">Valor</th></tr>${data.abatimentos.map((a) => `<tr><td>${esc(a.descricao)}</td><td class="n">− ${esc(brl(a.valor_cents))}</td></tr>`).join('')}</table>` : '';
+  const parc = Array.isArray(data.parcelas) && data.parcelas.length > 1 ? `<table class="ft-items"><tr><th>Parcela</th><th>Vencimento</th><th class="n">Valor</th></tr>${data.parcelas.map((p) => `<tr><td>${esc(p.numero)}/${esc(data.parcelas.length)}</td><td>${esc(brDate(p.vencimento))}</td><td class="n">${esc(brl(p.valor_cents))}</td></tr>`).join('')}</table>` : '';
+  const formas = Array.isArray(data.formas) && data.formas.length ? `<p class="ft-legal"><b>Forma de pagamento:</b> ${data.formas.map((p) => `${esc(p.forma)}${p.parcelas > 1 ? ` em ${esc(p.parcelas)}x` : ''}${p.cartao_final ? ` (cartão final ${esc(p.cartao_final)})` : ''}: ${esc(brl(p.valor_cents))}`).join(' · ')}</p>` : '';
   return `<div class="ft-head"><div>${entityHeader(e)}</div>
-  <div class="ft-doc"><h2>FATURA</h2><p>Nº <b>${esc(f.numero)}</b></p><p>Emissão: ${esc(brDate(f.emissao))}</p><p>Vencimento: <b>${esc(brDate(f.vencimento))}</b></p></div></div>
-<div class="ft-box"><b>Cliente:</b> ${esc(c.nome)}<br><b>${onlyDigits(c.doc).length === 14 ? 'CNPJ' : 'CPF'}:</b> ${esc(fmtDoc(c.doc))}${c.email ? `<br><b>E-mail:</b> ${esc(c.email)}` : ''}${c.telefone ? `<br><b>Telefone:</b> ${esc(c.telefone)}` : ''}${refs ? `<br>${refs}` : ''}</div>
+  <div class="ft-doc"><h2>${esc(data.titulo || 'FATURA')}</h2><p>Nº <b>${esc(f.numero)}</b></p><p>Emissão: ${esc(brDate(f.emissao))}</p><p>Vencimento: <b>${esc(brDate(f.vencimento))}</b></p></div></div>
+<div class="ft-box"><b>Cliente:</b> ${esc(c.nome)}<br><b>${onlyDigits(c.doc).length === 14 ? 'CNPJ' : 'CPF'}:</b> ${esc(fmtDoc(c.doc))}${c.email ? `<br><b>E-mail:</b> ${esc(c.email)}` : ''}${c.telefone ? `<br><b>Telefone:</b> ${esc(c.telefone)}` : ''}${end ? `<br><b>Endereço:</b> ${esc(end)}` : ''}${refs ? `<br>${refs}` : ''}${refs2 ? `<br>${refs2}` : ''}</div>
 <table class="ft-items"><tr><th>#</th><th>Descrição</th><th class="n">Qtd.</th><th class="n">Valor unit.</th><th class="n">Total</th></tr>
 ${data.itens.map((it, i) => `<tr><td>${i + 1}</td><td>${esc(it.descricao)}</td><td class="n">${esc(fmtQty(it.qty_milli))}</td><td class="n">${esc(brl(it.unit_cents))}</td><td class="n">${esc(brl(it.total_cents))}</td></tr>`).join('')}
 </table>
 <table class="ft-items ft-tot"><tr><td class="n">Subtotal</td><td class="n" style="width:140px">${esc(brl(f.subtotal_cents))}</td></tr>
 ${f.desconto_cents ? `<tr><td class="n">Desconto</td><td class="n">− ${esc(brl(f.desconto_cents))}</td></tr>` : ''}
 <tr><td class="n big">Total a pagar</td><td class="n big">${esc(brl(f.total_cents))}</td></tr></table>
+${ded}${parc}${formas}
 ${f.observacoes ? `<div class="ft-note">${esc(f.observacoes)}</div>` : ''}
-<p class="ft-legal">Documento interno de cobrança. Esta fatura não é nota fiscal nem recibo de pagamento.</p>`;
+<p class="ft-legal">${data.titulo === 'NOTA DE DÉBITO' ? 'Nota de débito: documento interno de cobrança de valores sem nota fiscal de serviço (ex.: multa, franquia, reembolso). Não é recibo de pagamento.' : 'Documento interno de cobrança. Esta fatura não é nota fiscal nem recibo de pagamento.'}</p>`;
 }
 
 function receiptHtml(data) {
@@ -393,7 +401,7 @@ referente a ${esc(r.descricao)}${r.fatura ? ` (Fatura nº ${esc(r.fatura)})` : '
 
 function page(kind, row, { banner = '' } = {}) {
   const intact = sha(row.html) === row.sha256;
-  const label = kind === 'fatura' ? 'Fatura' : 'Recibo';
+  const label = kind === 'fatura' ? (ext?.title ? ext.title(row) || 'Fatura' : 'Fatura') : 'Recibo'; // 168: nota de débito
   const e = row.entity_cnpj ? ` · CNPJ emissor ${esc(fmtDoc(row.entity_cnpj))}` : '';
   // 163: logo oficial SAL acima do documento congelado (o HTML com SHA-256 não muda); outra marca (Pantanal) fica sem
   const marca = ehMarcaSal(row.company_id, row.entity_razao, row.entity_fantasia) ? marcaHtml({ faixa: true }) : '';
@@ -463,6 +471,12 @@ function contractOf(cid, number) {
 // src/marketing-beneficios.js se registra aqui (prepare/link/release); sem ele, a fatura recusa "beneficio".
 let benefitHook = null;
 export function setBenefitHook(h) { benefitHook = h && typeof h.prepare === 'function' ? h : null; }
+// 168 (faturamento completo, src/faturamento-completo.js): parcelas, nota de débito, rascunho/medição, origens (RAC,
+// multa, OS, sinistro), abatimentos e campos fiscais. Ganchos opcionais; sem a extensão a fatura funciona como antes.
+// EXT_KEY: dados do rascunho passados por código (nunca vêm do JSON do navegador).
+export const EXT_KEY = Symbol('faturamento-completo');
+let ext = null;
+export function setInvoiceExtension(h) { ext = h && typeof h === 'object' ? h : null; }
 
 /** Emite a fatura: numera no CNPJ, calcula os totais, congela o documento e (opcional) cria a cobrança no Financeiro. */
 export function issueInvoice(cid, actor, b = {}) {
@@ -512,21 +526,27 @@ export function issueInvoice(cid, actor, b = {}) {
   // unidade (072): a escolhida; sem ela, a do carro da placa. Restrito: só as suas (com uma só, ela é usada).
   const unit = recordUnitFor(cid, actor, b.unit_id, { creating: true, inherit: plate ? unitOfPlate(cid, plate) : null, label: 'a fatura' });
   const t = now();
+  // 168: parcelas, tipo de documento, fiscal etc. (pode recusar; pode trocar o vencimento pela regra de dia útil)
+  const xc = ext?.prepare ? ext.prepare(cid, actor, b, { total, subtotal, discount, manualDiscount, issue, due, doc, entity: e, customerName, linkFin: !!linkFin, withFin }) || null : null;
+  const dueFinal = xc?.due || due;
 
   const id = db.transaction(() => {
     const number = takeNumber(cid, 'invoice', e.id);
     const data = {
       empresa: entitySnap(e),
       cliente: { nome: customerName, doc, email, telefone: phone },
-      fatura: { numero: number, emissao: issue, vencimento: due, competencia: competence, placa: plate, contrato: k?.number || null, subtotal_cents: subtotal, desconto_cents: discount, total_cents: total, observacoes: notes },
+      fatura: { numero: number, emissao: issue, vencimento: dueFinal, competencia: competence, placa: plate, contrato: k?.number || null, subtotal_cents: subtotal, desconto_cents: discount, total_cents: total, observacoes: notes },
       itens: items.map((it) => ({ descricao: it.description, qty_milli: it.qty_milli, unit_cents: it.unit_cents, total_cents: it.total_cents })),
+      ...(xc?.data || {}), // 168: título (FATURA/NOTA DE DÉBITO), parcelas, abatimentos, formas de pagamento
     };
+    if (xc?.fatura_extra) Object.assign(data.fatura, xc.fatura_extra);
+    if (xc?.cliente_extra) Object.assign(data.cliente, xc.cliente_extra);
     const html = invoiceHtml(data);
     const nid = Number(db.prepare(`INSERT INTO invoices (company_id, entity_id, number, customer_id, customer_name, customer_doc, customer_email, customer_phone,
         contract_id, contract_number, reservation_id, plate, competence, issue_date, due_date, status, subtotal_cents, discount_cents, total_cents,
         notes, internal_notes, data_json, html, sha256, created_by, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'emitida', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(cid, e.id, number, found?.customer_id || null, customerName, doc, email, phone, k?.id || null, k?.number || null, reservationId, plate, competence, issue, due,
+      .run(cid, e.id, number, found?.customer_id || null, customerName, doc, email, phone, k?.id || null, k?.number || null, reservationId, plate, competence, issue, dueFinal,
         subtotal, discount, total, notes, internal, JSON.stringify(data), html, sha(html), u.id, t, t).lastInsertRowid);
     const ins = db.prepare('INSERT INTO invoice_items (invoice_id, position, description, qty_milli, unit_cents, total_cents) VALUES (?, ?, ?, ?, ?, ?)');
     for (const it of items) ins.run(nid, it.position, it.description, it.qty_milli, it.unit_cents, it.total_cents);
@@ -534,14 +554,15 @@ export function issueInvoice(cid, actor, b = {}) {
     if (benefit) benefitHook.link(cid, actor, benefit, nid, number); // 109: vincula (sem duplicar: falhou, desfaz a emissão)
     if (linkFin) {
       db.prepare('UPDATE invoices SET fin_entry_id = ? WHERE id = ?').run(linkFin.id, nid);
-    } else if (withFin) {
+    } else if (withFin && !xc?.skipFin) {
       const fin = createEntry(cid, actor, {
-        audience: 'cliente', doc, name: customerName, description: `Fatura nº ${number} — ${e.fantasia || e.razao}`, ref: `Fatura ${number}`,
-        amount: (total / 100).toFixed(2), due_date: due, plate: plate || '', visible: 1, source: 'faturamento', source_ref: `fatura:${nid}`,
+        audience: 'cliente', doc, name: customerName, description: `${xc?.label || 'Fatura'} nº ${number} — ${e.fantasia || e.razao}`, ref: `${xc?.label || 'Fatura'} ${number}`,
+        amount: (total / 100).toFixed(2), due_date: dueFinal, plate: plate || '', visible: 1, source: 'faturamento', source_ref: `fatura:${nid}`,
         ...(unit != null ? { unit_id: unit } : {}),
       });
       db.prepare('UPDATE invoices SET fin_entry_id = ? WHERE id = ?').run(fin.id, nid);
     }
+    if (xc?.after) xc.after(nid, number, { unit, withFin, plate, due: dueFinal }); // 168: parcelas, origens travadas, cobranças substituídas
     audit(cid, who(u), 'faturamento.fatura_emitida', 'invoice', nid, { entity_id: e.id, numero: number, total_cents: total, cobranca: linkFin ? `existente:${linkFin.id}` : withFin, ...(unit != null ? { unidade: unit } : {}), ...(benefit ? { beneficio: benefit.ref, beneficio_cents: benefit.discount_cents } : {}) });
     return nid;
   })();
@@ -583,6 +604,7 @@ export function invoiceDetail(cid, actor, id) {
     fin_entry: fin,
     origin: originOf(cid, x.id), // 107: fatura gerada de um contrato público (src/ligacoes.js)
     intact: sha(x.html) === x.sha256,
+    ...(ext?.detail ? ext.detail(cid, x) || {} : {}), // 168: parcelas, tipo, fiscal, abatimentos, origens
   };
 }
 
@@ -599,6 +621,7 @@ export function listInvoices(cid, actor, f = {}) {
   if (f.to) { const d = isoDate(f.to); if (d) { where.push('i.issue_date <= ?'); args.push(d); } }
   const dq = onlyDigits(f.doc);
   if (dq) { where.push('i.customer_doc = ?'); args.push(dq); }
+  if (ext?.listFilter) ext.listFilter(f, where, args); // 168: tipo de documento, meio, consolidada, tipo de fatura
   const q = txt(f.q, 80);
   if (q) {
     const d = onlyDigits(q);
@@ -633,9 +656,11 @@ export function cancelInvoice(cid, actor, id, reason) {
   if (x.status === 'cancelada') throw new ValidationError('JA_CANCELADA', 'Esta fatura já está cancelada');
   if (receivedOf(x.id) > 0) throw new ValidationError('TEM_RECIBO', 'Cancele antes os recibos desta fatura');
   if (x.status === 'paga') throw new ValidationError('PAGA', 'Fatura paga não pode ser cancelada');
+  if (ext?.beforeCancel) ext.beforeCancel(cid, actor, x); // 168: parcela já paga recusa
   db.transaction(() => {
     db.prepare("UPDATE invoices SET status = 'cancelada', cancel_reason = ?, cancelled_by = ?, cancelled_at = ?, updated_at = ? WHERE id = ?").run(why, u.id, now(), now(), x.id);
     if (benefitHook) benefitHook.release(cid, actor, x.id, why); // 109: o benefício lançado volta a ficar disponível
+    if (ext?.onCancel) ext.onCancel(cid, actor, x, why); // 168: parcelas canceladas, origens liberadas, cobranças substituídas reabertas
     if (x.fin_entry_id) {
       const fin = db.prepare('SELECT status, source FROM fin_entries WHERE id = ? AND company_id = ?').get(x.fin_entry_id, cid);
       // 120: a cobrança que já existia (fechamento, prorrogação…) continua: só a criada pela fatura é cancelada junto
@@ -693,6 +718,7 @@ export function markPaid(cid, actor, id, b = {}) {
       // 122: o recibo parcial já está em received_cents; o "pago agora" é o resto (o pago total fica = total da fatura)
       if (fin?.status === 'aberto') updateEntry(cid, actor, x.fin_entry_id, { status: 'pago', paid_at: paidAt, paid: (Math.max(0, x.total_cents - Number(fin.received_cents || 0)) / 100).toFixed(2), method: method || undefined });
     }
+    if (ext?.onPaid) ext.onPaid(cid, actor, x, { paidAt, method }); // 168: parcelas em aberto ficam pagas
     audit(cid, who(u), 'faturamento.fatura_paga', 'invoice', x.id, { numero: x.number, pago_em: paidAt, forma: method, recibo: receiptId });
   })();
   publicarFaturaPaga(cid, x.id, 'manual');
@@ -726,6 +752,7 @@ export function registrarPagamentoGateway(cid, invoiceId, { paidAt, method, amou
       .run(paid, x.total_cents, m, now(), x.fin_entry_id, cid);
     if (r.changes) audit(cid, actor, 'financeiro.alterado', 'fin_entry', x.fin_entry_id, { fields: ['status', 'paid_at', 'paid_cents'], status: 'pago', origem: 'gateway' });
   }
+  if (ext?.onPaid) ext.onPaid(cid, actor, x, { paidAt: paid, method: m }); // 168: parcelas
   audit(cid, actor, 'faturamento.fatura_paga', 'invoice', x.id, { numero: x.number, pago_em: paid, forma: m, recibo: receiptId, gateway: actor.id, cobranca: gw?.charge_id ?? null });
   // 106: quem chama está numa transação; se ela for desfeita, os eventos (enfileirados no mesmo banco) também são
   publicarFaturaPaga(cid, x.id, 'gateway');
@@ -784,6 +811,7 @@ export function reverseBaixa(cid, actor, id, b = {}) {
   if (x.status !== 'paga') throw new ValidationError('SITUACAO', x.status === 'cancelada' ? 'Fatura cancelada não tem baixa para estornar' : 'Só se estorna a baixa de uma fatura paga');
   const fin = x.fin_entry_id ? db.prepare('SELECT id, status FROM fin_entries WHERE id = ? AND company_id = ?').get(x.fin_entry_id, cid) : null;
   const movs = baixaMovements(cid, fin?.id);
+  if (ext?.beforeReverse) ext.beforeReverse(cid, actor, x); // 168: parcela baixada com conta do Caixa: estorno pelo Financeiro
   if (movs.length && !can(actor, 'financeiro.editar')) {
     throw new PermissionError('A baixa desta fatura entrou numa conta do Caixa: o estorno também lança a contrapartida no Caixa e precisa da permissão "financeiro.editar". Peça a quem cuida do financeiro.');
   }
@@ -814,6 +842,7 @@ export function reverseBaixa(cid, actor, id, b = {}) {
       if (now2?.status === 'pago') updateEntry(cid, actor, fin.id, { status: 'aberto' });
       if (fin.status === 'pago') finAction = 'reaberta';
     }
+    if (ext?.onReverse) { const fa = ext.onReverse(cid, actor, x, why); if (fa) finAction = fa; } // 168: parcelas reabertas
     db.prepare('UPDATE invoice_reversals SET fin_action = ?, movements_json = ? WHERE id = ?').run(finAction, JSON.stringify(created), revId);
     syncFinReceived(cid, x, u); // 122: recibos parciais que continuam ativos voltam a abater o saldo da cobrança
     db.prepare("INSERT INTO invoice_events (company_id, invoice_id, kind, channel, destination, ok, detail, user_id, created_at) VALUES (?, ?, 'estorno', NULL, NULL, 1, ?, ?, ?)")
@@ -1063,6 +1092,7 @@ export function invoicePrintPage(cid, actor, id) {
   const x = invoiceRow(cid, id, scopeOf(actor, cid));
   const d = decorate(x);
   audit(cid, who(u), 'faturamento.fatura_impressa', 'invoice', x.id, { numero: x.number });
+  if (ext?.onPrint) ext.onPrint(cid, x, u); // 168: marca "impressa"
   const warn = x.status === 'cancelada' ? `CANCELADA — ${esc(x.cancel_reason || '')}` : x.status === 'paga' ? `PAGA em ${esc(brDate(x.paid_at))}` : d.overdue ? 'VENCIDA' : 'A RECEBER';
   return page('fatura', x, { banner: `<div class="ft-bar">${botaoImprimir()}<span>Fatura nº ${esc(x.number)}</span><span class="${x.status === 'cancelada' ? 'ft-warn' : ''}">${warn}</span></div>` });
 }

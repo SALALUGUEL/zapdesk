@@ -209,6 +209,10 @@ export function previewClosing(companyId, reservationId, input = {}) {
   const paid = db.prepare(`SELECT COALESCE(SUM(amount_cents), 0) FROM payments WHERE request_id = ? AND status IN (${PAID.map(() => '?').join(',')})`).pluck().get(r.id, ...PAID);
   const k = activeContract(companyId, r.id);
   const existing = db.prepare("SELECT id, closed_at, net_cents FROM rent_closings WHERE reservation_id = ? AND status = 'fechado'").get(r.id) || null;
+  // 168: faturas já emitidas desta locação (adiantamento/caução): informadas e abatidas do saldo — a fatura de
+  // encerramento (🧾 Faturamento › A faturar › RAC) abate o mesmo valor, sem cobrança em dobro
+  const invoiced = db.prepare("SELECT COALESCE(SUM(total_cents), 0) FROM invoices WHERE company_id = ? AND status <> 'cancelada' AND (reservation_id = ? OR (? IS NOT NULL AND contract_id = ?))").pluck().get(companyId, r.id, k?.id ?? null, k?.id ?? null);
+  if (invoiced > 0) warnings.push(`Já há ${brl(invoiced)} faturado desta locação (adiantamento/caução ou faturas anteriores): o valor é abatido na fatura de encerramento.`);
   return {
     reservation: { id: r.id, code: r.code, status: r.status, customer_name: r.customer_name, start_at: r.start_at, end_at: r.end_at, category: cat.name || null },
     contract: k, existing, rules,
@@ -217,7 +221,7 @@ export function previewClosing(companyId, reservationId, input = {}) {
     fuel: { missing_eighths: missingEighths, scale: FUEL },
     uses: uses.map((u) => ({ id: u.id, plate: u.plate, kind: u.kind, start_date: u.start_date, returned_at: u.returned_at, km_out: u.km_out, km_in: u.km_in })),
     lines, charges_cents: charges, credits_cents: credits, net_cents: charges - credits,
-    contracted_cents: contracted, extensions_cents: exts, changes_cents: changes, paid_cents: paid, balance_cents: contracted + charges - credits - paid,
+    contracted_cents: contracted, extensions_cents: exts, changes_cents: changes, paid_cents: paid, invoiced_cents: invoiced, balance_cents: contracted + charges - credits - paid, balance_after_invoices_cents: contracted + charges - credits - paid - invoiced,
     missing: lines.filter((l) => l.amount_cents == null).map((l) => l.label), changed: lines.filter((l) => l.changed).map((l) => l.label),
     blocking, warnings,
   };
@@ -306,6 +310,11 @@ export function cancelClosing(companyId, actor, id, reason) {
   const why = txt(reason, 500);
   if (!why || why.length < 5) throw fail('JUSTIFICATIVA_OBRIGATORIA', 'Escreva o motivo do cancelamento');
   const fe = c.fin_entry_id ? db.prepare('SELECT id, status FROM fin_entries WHERE id = ? AND company_id = ?').get(c.fin_entry_id, companyId) : null;
+  // 168: fechamento já faturado (fatura de encerramento do RAC ativa) não se reabre: cancele a fatura antes
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'billing_origin_locks'").get()
+    && db.prepare("SELECT 1 FROM billing_origin_locks WHERE company_id = ? AND origin_type = 'rac' AND origin_id = ? AND status = 'ativa'").get(companyId, c.reservation_id)) {
+    throw fail('JA_FATURADO', 'Esta locação já foi faturada (ou está em rascunho de fatura): cancele a fatura/descarte o rascunho no 🧾 Faturamento antes de reabrir o fechamento', 409);
+  }
   if (fe?.status === 'pago') throw fail('JA_PAGO', 'A cobrança deste fechamento já foi paga: trate o estorno no Financeiro antes de cancelar', 409);
   const t = now();
   db.transaction(() => {

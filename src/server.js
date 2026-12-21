@@ -58,6 +58,7 @@ import { financeiroRouter } from './financeiro-routes.js';
 import { tarefasRouter, setNotifier as setTaskNotifier } from './tarefas.js';
 import { empresasRouter } from './empresas.js';
 import { faturamentoRouter } from './faturamento.js';
+import { faturamentoCompletoRouter } from './faturamento-completo.js'; // 168: faturamento completo (rascunho, lote, parcelas, RAC, multa, OS)
 import { caixaRouter } from './caixa.js';
 import { cobrancaRouter } from './cobranca-routes.js';
 import { runRegua } from './cobranca.js';
@@ -1031,6 +1032,7 @@ app.use('/api/licitacoes', licitacoesRouter({ auth }));
 app.use('/api/tarefas', tarefasRouter({ auth }));
 app.use('/api/empresas', empresasRouter({ auth }));
 app.use('/api/faturamento', faturamentoRouter({ auth }));
+app.use('/api/faturamento', faturamentoCompletoRouter({ auth })); // 168
 app.use('/api/caixa', caixaRouter({ auth }));
 app.use('/api/cobranca', cobrancaRouter({ auth })); // 088: encargos, acordos, régua e aging (docs/COBRANCA.md)
 app.use('/api/financas', finGestaoRouter({ auth })); // 103: docs/FIN-GESTAO.md
@@ -1664,6 +1666,8 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/tarefas.js"', `src="/tarefas.js?v=${BUILD}"`)
   .replace('src="/empresas.js"', `src="/empresas.js?v=${BUILD}"`)
   .replace('src="/faturamento.js"', `src="/faturamento.js?v=${BUILD}"`)
+  .replace('src="/faturamento-completo.js"', `src="/faturamento-completo.js?v=${BUILD}"`) // 168
+  .replace('href="/css/168-faturamento.css"', `href="/css/168-faturamento.css?v=${BUILD}"`) // 168
   .replace('src="/contratos-extra.js"', `src="/contratos-extra.js?v=${BUILD}"`)
   .replace('src="/caixa.js"', `src="/caixa.js?v=${BUILD}"`)
   .replace('src="/cobranca.js"', `src="/cobranca.js?v=${BUILD}"`)
