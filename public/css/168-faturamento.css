@@ -1,0 +1,12 @@
+/* Frente 168 — Faturamento completo: abas A faturar, Rascunhos e Parâmetros (usa as classes .ds-* do padrão). */
+.fc-pane .fc-table td, .fc-pane .fc-table th { vertical-align: top; }
+.fc-pane .fc-table tr.clickable { cursor: pointer; }
+.fc-card { margin: 12px 0; }
+.fc-card fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.fc-extra { margin: 12px 0; border: 1px dashed var(--ds-border, #ccc); border-radius: 8px; padding: 8px 12px; }
+.fc-extra > summary, .fc-card details > summary { cursor: pointer; font-weight: 600; }
+#fcInvExtra .ds-table-wrap { margin: 8px 0; }
+@media (max-width: 640px) {
+  .fc-pane .rep-filters { flex-direction: column; align-items: stretch; }
+  .fc-pane .fc-table { font-size: 13px; }
+}

@@ -133,3 +133,57 @@ Três documentos diferentes, que o sistema não mistura:
 Ver [LIGACOES.md](LIGACOES.md): carros do contrato público, nota → fatura, requisição da OS, pneus pelo Compras, conta a receber da venda do carro e defesa/recurso de multa com modelo do Jurídico.
 
 > Telas no padrão visual SAL (cabeçalho, indicadores, tabelas, estados vazio/erro e diálogos do padrão): ver docs/FINANCEIRO.md, seção "Telas no padrão visual SAL (frente 133)".
+
+## Faturamento completo (frente 168)
+
+Paridade com os manuais LOCAVIA 10-Faturamento, 11-Faturar_Contrato_Rac, 23-Encerrando_Contrato_RAC, 08-Multas (faturamento/repasse) e 18-Ordem_de_Servico (faturar OS). Código: `src/faturamento-completo.js` (migração `168_faturamento_completo`), tela `public/faturamento-completo.js` + `public/css/168-faturamento.css`, testes `test/168-faturamento-completo.test.js`.
+
+### Decisões do dono (decidido pelo dono em 21/12/2026)
+1. A SAL opera **Fleet/CaaS e locação diária desde o começo**: o mesmo fluxo atende RAC (encerramento), contrato master (mensalidade/medição) e cobranças avulsas.
+2. **Taxa administrativa padrão de 20%** sempre (multas, encerramento do RAC sobre combustível/avarias e repasses de custo: OS reembolsável, avaria, combustível, diversos). Editável por empresa (⚙️ Parâmetros, permissão `faturamento.parametros`) e por cliente; o próprio registro (multa/OS) pode ter valor próprio. Precedência: registro > cliente > empresa. **Não** incide sobre franquia/sinistro nem km excedente (decisão técnica da frente: não são repasse de custo).
+3. **Cliente inadimplente fica BLOQUEADO** para nova locação e faturamento antecipado (`assertCustomerCanRent`, exportada para contratos/frente 167). Inadimplente = cobrança em aberto vencida há mais de `delinquency_days` (padrão 3). **Só o ADMINISTRADOR desbloqueia**, com motivo (mín. 10 caracteres), validade (padrão 7 dias, máx. 90), auditado e revogável.
+4. **Desconto máximo depende da alçada, partindo de 10%** (`discount_max_bp = 1000`). Acima disso só o administrador (alçada superior) aplica; vale para o desconto manual da fatura e para descontos do rascunho.
+
+### O que faz
+- **A faturar** (📥): RAC encerrados, multas a cobrar, OS liberadas para faturamento, cobranças avulsas (avaria, sinistro/franquia, combustível, diversos). Seleção múltipla → faturamento **em lote**, opcionalmente **agrupado por cliente** (uma fatura por CPF/CNPJ), emitindo já ou deixando em rascunho.
+- **RAC sem cobrança em dobro:** fatura = locação + prorrogações aprovadas + trocas (upgrade) + cobranças do encerramento − créditos/downgrade − pagamentos do pedido − **adiantamento/caução já faturado** (faturas ativas do mesmo pedido/contrato) − o que já foi recebido no Financeiro. Cobranças da locação ainda em aberto no Financeiro são **substituídas** (canceladas com nota) e voltam se a fatura for cancelada. Recebimento parcial bloqueia (resolver no Financeiro). Encerramento já faturado não pode ser cancelado (`JA_FATURADO`). A prévia do encerramento mostra `invoiced_cents` e `balance_after_invoices_cents`.
+- **Rascunho / medição** (📝): rascunho por origem (idempotente por `source_ref`), itens por categoria, descontos por categoria (valor ou %, motivo, alçada), medição gerada/aprovada/reprovada (impressão), emitir. **API para a frente 167:** `createDraft(companyId, actor, { customer_doc, customer_name, entity_id, items[{category, description, qty, unit}], parcelas, intervalo_dias, forma, contrato_master, referencia, requires_measurement, source_ref }, opts)` — aceita usuário com `faturamento.emitir` ou `{ type: 'system' }`; o Lion é recusado; só cria **RASCUNHO**; emitir é sempre humano.
+- **Parcelas/duplicatas:** N parcelas com intervalo, resto na 1ª, vencimento ajustado pela regra de dia útil (manter / antecipar / postergar) com os feriados da empresa (tabela única `legal_holidays`, Horas úteis). Cada parcela vira uma cobrança no Financeiro (`source='faturamento'`, `source_ref='fatura:<id>:p<n>'`); pagar todas marca a fatura paga; reabrir uma devolve a fatura a emitida. Parcela não aceita baixa parcial nem cancelamento avulso.
+- **Nota de débito:** mesmo cadastro e numeração da fatura, título "NOTA DE DÉBITO" e texto legal; padrão para multas, OS e cobranças avulsas (configurável).
+- **Multa:** composição (valor, desconto ao cliente, taxa adm.), aba Financeiro do LOCAVIA, e **conta a pagar ao órgão em rascunho** (confirmar exige `financeiro.editar` e CNPJ do órgão; cria lançamento `source='multa_orgao'`).
+- **OS:** itens reembolsáveis e valor, aprovação do cliente (quando o cliente exige), **liberar para faturamento** / desfazer, e faturar (com taxa adm.).
+- **Fiscal:** dados para NFS-e na fatura (serviço, código, alíquota ISS, retenções, natureza, município) com situação "não emitida" — **não emite** (P-11).
+- **Consolidação** de faturas pagas, filtros extras (tipo de documento, meio, tipo de fatura, consolidada, contrato master, usuário, vencimento), exportar CSV, formas de pagamento (cartão só com os 4 últimos dígitos).
+- **Parâmetros por cliente:** condição de pagamento, dia de vencimento, parcelas/intervalo, forma, taxa adm. própria (multa/repasse), OS exige aprovação, e-mail de cobrança.
+- **Cancelamento/estorno:** exige motivo; cancela parcelas, restaura cobranças substituídas e devolve as origens (multa volta a "cobrar", cobrança avulsa a "pendente", rascunho a "cancelada"). Fatura consolidada ou com parcela paga não se cancela.
+
+### Permissões
+- Novas: `faturamento.parametros` (humana, fora do alcance do Lion).
+- Usa: `faturamento.ver`, `faturamento.emitir`, `faturamento.cancelar`, `financeiro.editar` (confirmar conta a pagar da multa). Desbloqueio de inadimplente e desconto acima da alçada: só admin.
+- O Lion e rotinas automáticas **nunca** emitem, cancelam, dão baixa ou desbloqueiam: só criam rascunho.
+
+### API (todas sob `/api/faturamento`, exigem login)
+| Método e rota | Para quê |
+|---|---|
+| `GET /completo/meta` | Origens, categorias, regras, parâmetros, se pode emitir/configurar, decisões do dono |
+| `GET /a-faturar?origem=rac\|multa\|os\|cobranca` | Pendentes de faturamento |
+| `GET /composicao/:origem/:id` | Composição (cobrado, descontos, abatimentos, substituições) |
+| `POST /lote` | `{ itens[{origem,id}], agrupar, emitir, entity_id, issue_date, due_date }` |
+| `GET/POST /rascunhos` · `POST /rascunhos/origem/:origem/:id` | Listar/criar rascunho |
+| `GET/PUT /rascunhos/:id` · `POST …/desconto` · `…/itens/:itemId/remover` · `…/descartar` · `…/emitir` | Rascunho |
+| `POST /rascunhos/:id/medicao` · `…/medicao/aprovar` · `…/medicao/reprovar` · `GET …/medicao/imprimir` | Medição |
+| `GET/PUT /parametros/empresa` · `GET/PUT /parametros/clientes` · `GET /parametros/clientes/:doc` | Parâmetros |
+| `GET/POST /feriados` · `POST /feriados/:id/arquivar` · `GET /dia-util?data=` | Feriados e dia útil |
+| `GET /inadimplentes` · `GET /inadimplencia/:doc` · `POST /inadimplencia/desbloquear` · `POST /inadimplencia/desbloqueios/:id/revogar` | Bloqueio (desbloqueio só admin) |
+| `GET /os-a-preparar` · `GET/PUT /os/:id/faturamento` · `POST /os/:id/liberar` · `POST /os/:id/desfazer-liberacao` | OS |
+| `GET/PUT /multas/:id/faturamento` · `POST /multas/:id/conta-pagar` · `GET /contas-pagar-multas` · `POST /contas-pagar-multas/:id/confirmar\|descartar` | Multas |
+| `GET/POST /cobrancas-avulsas` · `POST /cobrancas-avulsas/:id/cancelar` | Avulsas |
+| `POST /faturas/:id/consolidar\|desconsolidar` · `PUT /faturas/:id/fiscal` · `GET /exportar.csv` | Fatura |
+
+O formulário de emitir aceita também (bloco "Mais opções"): `doc_type`, `meio`, `tipo_fatura`, `parcelas`, `intervalo_dias`, `regra_dia_util`, `forma`, `contrato_master`, `grupo`, `multa_rescisoria`, endereço do cliente e dados fiscais.
+
+### Ainda não existe (168)
+- Emissão de NFS-e (P-11), boleto/Pix nas parcelas (P-05), integração Vindi, numeração final LOCAVIA (P-04).
+- Bloqueio de inadimplente ligado na emissão do contrato (a função existe; a ligação fica com contratos/167).
+- "Alterar empresa" e "Substituir fatura" do LOCAVIA (cancelar e emitir de novo cobre o caso hoje); reautenticação de cartão.
+- Cobrança substituída que já estava contabilizada: ajuste fica com o contador.
