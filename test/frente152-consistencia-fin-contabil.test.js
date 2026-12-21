@@ -192,3 +192,14 @@ test('segurança: o Lion não gera nem lança; outra empresa não vê os lançam
   assert.equal(g.proposals.length, 0);
   assert.equal(ct.listEntries(2, outra, { from: ini, to: hoje }).list?.length ?? ct.listEntries(2, outra, { from: ini, to: hoje }).length, 0);
 });
+
+test('tela: caixa de seleção da barra de filtros do Financeiro não estica no celular (Fluxo de caixa › vencidos)', () => {
+  const css = fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'public', 'css', 'financeiro.css'), 'utf8');
+  assert.match(css, /\.fin-ux \.ds-toolbar > label > input\[type=checkbox\] \{ width: auto; flex: none; \}/);
+  assert.match(css, /\.fin-ux \.ds-toolbar > label:has\(> input\[type=checkbox\]\) \{ flex-basis: 100%;/);
+});
+
+test('tela: na DRE o "Resultado do período" fica na coluna de valores (alinhado como o resultado bruto)', () => {
+  const js = fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'public', 'contabilidade.js'), 'utf8');
+  assert.match(js, /= Resultado do período<\/b><\/td><td class="ds-num">/);
+});

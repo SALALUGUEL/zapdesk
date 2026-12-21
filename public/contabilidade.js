@@ -307,7 +307,7 @@
       const grp = (g) => `<tr><td colspan="2"><b>${esc(g.label)}</b></td><td class="ds-num"><b>${brl(g.total_cents)}</b></td></tr>${g.contas.map((c) => `<tr><td><small>${esc(c.code)}</small></td><td style="padding-left:20px">${esc(c.name)}</td><td class="ds-num">${brl(c.valor_cents)}</td></tr>`).join('')}`;
       el('ctbDOut').innerHTML = `${unitNote(r)}<div class="ds-table-wrap"><table class="ds-table"><tr><th>Código</th><th>Descrição</th><th class="ds-num">Valor</th></tr>
         ${grp(r.groups[0])}${grp(r.groups[1])}<tr><td></td><td><b>= Resultado bruto</b></td><td class="ds-num"><b>${brl(r.resultado_bruto_cents)}</b></td></tr>
-        ${grp(r.groups[2])}<tr><td></td><td><b>= Resultado do período</b></td><td><b class="${r.resultado_cents < 0 ? 'error' : ''}">${brl(r.resultado_cents)}</b></td></tr></table></div>`;
+        ${grp(r.groups[2])}<tr><td></td><td><b>= Resultado do período</b></td><td class="ds-num"><b class="${r.resultado_cents < 0 ? 'error' : ''}">${brl(r.resultado_cents)}</b></td></tr></table></div>`;
     } catch (err) { el('ctbDOut').innerHTML = `<p>${esc(err.message)}</p>`; }
   }
 
