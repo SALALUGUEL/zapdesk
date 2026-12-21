@@ -1,5 +1,7 @@
 # Backup
 
+> Versão para quem não é técnico (conferir, restaurar e voltar versão): `docs/BACKUP-RECUPERACAO.md`.
+
 ## O que é copiado
 - **Banco de dados** (conversas, clientes, frota, financeiro, configurações): todo dia a partir das 3h. Ficam 14 cópias no servidor (`data/backups`) e, com o Dropbox conectado, uma por dia do mês na pasta do app (`zapdesk-dia-DD.db`). Código: `src/backup.js`.
 - **Arquivos**: logo depois do banco, sobe para a pasta `/arquivos` do mesmo Dropbox só o que é novo ou mudou. Código: `src/backup-arquivos.js`.

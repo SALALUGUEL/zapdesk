@@ -12,6 +12,8 @@ Código:
 - `src/integracoes-testar.js`: o botão **🔄 Testar conexão agora** (seção 4-A).
 - `public/integracoes.js`: as telas.
 
+Situação de cada integração e o que falta, em linguagem simples: `docs/INTEGRACOES-E-DEPENDENCIAS.md`.
+
 Migração **060_integracoes**. Testes em `test/integracoes.test.js` e `test/integracoes-testar.test.js`.
 
 ## 1. Status: de onde vem
