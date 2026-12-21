@@ -32,6 +32,7 @@ import './rentabilidade.js'; // fin_entries.plate (037)
 import { DOC_COST_KINDS, DOC_COST_GROUPS, BASIS_LABELS, costDocs, docPeriod, docMonthly } from './custos-documentos.js';
 import { vehiclePolicyParts, probableDuplicates } from './apolice-divisao.js'; // 150: parte do carro nas apólices e prováveis duplicados
 import { today as todayIso } from './rentabilidade.js';
+import { vehiclePolicyPayments } from './apolice-pagamentos.js'; // 156: parcela do prêmio lançada à mão reconhecida como pagamento da apólice
 
 migration('149_frota_custo_documentos', (d) => {
   for (const [col, type] of [['valid_from', 'TEXT'], ['valid_to', 'TEXT'], ['exercise_year', 'INTEGER']]) {
@@ -90,6 +91,8 @@ const has = (t) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table
 /** 150: a conta a pagar do prêmio da apólice nunca é pagamento de documento nem custo do carro. */
 const premiumEntryClause = () => (has('fleet_insurance_policies') ? ' AND id NOT IN (SELECT fin_entry_id FROM fleet_insurance_policies WHERE fin_entry_id IS NOT NULL)' : '');
 const isPremiumEntry = (cid, id) => has('fleet_insurance_policies') && !!db.prepare('SELECT 1 FROM fleet_insurance_policies WHERE company_id = ? AND fin_entry_id = ?').get(cid, id);
+/** 156: lançamento ligado à apólice (parcela do prêmio) não é pagamento de documento. */
+const policyPaidClause = () => (hasColumn('fin_entries', 'insurance_policy_id') ? ' AND insurance_policy_id IS NULL' : '');
 
 /** Precisa revisar? custo fixo > 0, documento de custo com valor e ainda sem "Já revisei". */
 const needsReview = (v, docs) => (v.fixed_monthly_cents || 0) > 0 && !v.fixed_cost_reviewed_at && docs.length > 0;
@@ -118,7 +121,7 @@ export function vehicleCost(cid, actor, vehicleId) {
   let suspects = [];
   if (seeFin && docs.length) {
     const groups = new Set(docs.map((d) => DOC_COST_KINDS[d.kind]));
-    suspects = db.prepare(`SELECT * FROM fin_entries WHERE company_id = ? AND plate = ? AND audience = 'fornecedor' AND status != 'cancelado' AND vehicle_doc_id IS NULL${premiumEntryClause()}
+    suspects = db.prepare(`SELECT * FROM fin_entries WHERE company_id = ? AND plate = ? AND audience = 'fornecedor' AND status != 'cancelado' AND vehicle_doc_id IS NULL${premiumEntryClause()}${policyPaidClause()}
       AND source NOT IN ('frota_doc', ${PAYMENT_EXCLUDED.map(() => '?').join(',')}) ORDER BY id DESC LIMIT 50`).all(cid, v.plate, ...PAYMENT_EXCLUDED)
       .map((e) => ({ e, g: [...groups].find((x) => SUSPECT[x].test(`${e.description || ''} ${e.name || ''} ${e.ref || ''}`)) })).filter((x) => x.g)
       .map(({ e, g }) => ({ ...entryRow(e), suggested_doc_id: (docs.filter((d) => DOC_COST_KINDS[d.kind] === g).sort((a, b) => (a.status === 'ativo' ? 0 : 1) - (b.status === 'ativo' ? 0 : 1) || b.id - a.id)[0] || {}).id ?? null }));
@@ -131,6 +134,7 @@ export function vehicleCost(cid, actor, vehicleId) {
     policies, policy_duplicates: probableDuplicates(cid, docs, docPeriod), can_link_policy: can(actor, 'frota.editar'),
     monthly_cents: { seguro: list.filter((x) => x.group === 'seguro' && x.status === 'ativo' && !x.insurance_policy_id).reduce((s, x) => s + (x.monthly_cents || 0), 0) + policies.filter((x) => x.in_force).reduce((s, x) => s + (x.current_month_cents || 0), 0), impostos: list.filter((x) => x.group === 'impostos' && x.status === 'ativo').reduce((s, x) => s + (x.monthly_cents || 0), 0) },
     suspects,
+    policy_payments: vehiclePolicyPayments(cid, actor, v.id), // 156: parcelas do prêmio com a placa (ligadas e sugeridas); null sem financeiro.ver
     review: { needed: needsReview(v, docs), text: REVIEW_TEXT, fixed_monthly_cents: v.fixed_monthly_cents ?? null, reviewed_at: v.fixed_cost_reviewed_at ?? null, reviewed_by_name: reviewer || null },
     can_review: can(actor, 'frota.editar'), can_link: can(actor, 'frota.editar') && can(actor, 'financeiro.editar'), can_see_fin: seeFin,
   };
@@ -175,6 +179,7 @@ export function linkEntry(cid, actor, docId, b = {}) {
   if (e.status === 'cancelado') throw fail('SITUACAO', 'Lançamento cancelado');
   if (e.plate && e.plate !== v.plate) throw fail('OUTRA_PLACA', `O lançamento é da placa ${e.plate}, não de ${v.plate}`);
   if (e.vehicle_doc_id) throw fail('JA_LIGADO', e.vehicle_doc_id === d.id ? 'Este lançamento já está ligado a este documento' : 'Este lançamento já está ligado a outro documento', 409);
+  if (e.insurance_policy_id) throw fail('JA_LIGADO_APOLICE', 'Este lançamento está ligado a uma apólice como parcela do prêmio (156): desligue de lá antes', 409);
   if (isPremiumEntry(cid, e.id)) throw fail('ORIGEM', 'Esta é a conta a pagar do prêmio da apólice: o custo do seguro já vem da divisão automática da apólice entre os carros (150)');
   if (PAYMENT_EXCLUDED.includes(e.source)) throw fail('ORIGEM', 'Este lançamento tem origem própria (manutenção, compra, combustível, apólice…): não se liga a documento');
   db.prepare('UPDATE fin_entries SET vehicle_doc_id = ?, plate = COALESCE(plate, ?), updated_at = ? WHERE id = ? AND company_id = ?').run(d.id, v.plate, now(), e.id, cid);

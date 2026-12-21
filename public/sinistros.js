@@ -369,7 +369,25 @@
       ${d.duplicates.length ? `<div class="ds-alert warn" role="status"><div><strong>Documentos de seguro que parecem a parte do carro nesta apólice</strong> Enquanto não forem ligados, o carro conta o documento <b>e</b> a parte da apólice.
         <ul class="fr-links">${d.duplicates.map((x) => `<li>${esc(x.plate || '')} · documento${x.doc_number ? ` nº ${esc(x.doc_number)}` : ''} · ${brl(x.doc_amount_cents)} · ${esc(x.reason_label)}${d.can_link ? ` <button type="button" class="btn small" data-sn-pol-link="${x.doc_id}">🔗 Ligar à apólice</button>` : ''}</li>`).join('')}</ul></div></div>` : ''}
       ${d.linked_docs.length ? `<p class="small-note">Documentos ligados a esta apólice (não entram no custo): ${d.linked_docs.map((x) => `${esc(x.plate)}${x.number ? ` nº ${esc(x.number)}` : ''}`).join(', ')}</p>` : ''}
+      ${payBlock(d)}
       <p><a class="btn small" href="/api/frota/apolices/${p.id}/divisao.csv" download>⬇️ Exportar CSV</a></p>`;
+  }
+
+  // 156: parcelas do prêmio lançadas à mão no Financeiro com a placa — pagas pela apólice (ligadas) e possíveis (para a pessoa ligar)
+  function payBlock(d) {
+    const pg = d.payments; const sg = d.payment_suggestions || [];
+    if (!pg) return '';
+    const st = (e) => (e.status === 'pago' ? 'paga' : e.status === 'aberto' ? `em aberto${e.due_date ? `, vence ${brDate(e.due_date)}` : ''}` : esc(e.status));
+    return `<div class="f156"><h4 class="dash-h">💰 Pagamentos do prêmio no Financeiro</h4>
+      <div class="ds-table-wrap"><table class="ds-table"><thead><tr><th>Lançamento</th><th>Placa</th><th class="ds-num">Valor</th><th>Situação</th>${d.can_link_payment ? '<th class="ds-actions"><span class="ds-sr">Ações</span></th>' : ''}</tr></thead><tbody>
+        ${pg.generated ? `<tr><td>#${pg.generated.id} · ${esc(pg.generated.description)}<br><small class="muted">gerada pela apólice</small></td><td>—</td><td class="ds-num">${brl(pg.generated.amount_cents)}</td><td>${st(pg.generated)}</td>${d.can_link_payment ? '<td></td>' : ''}</tr>` : ''}
+        ${pg.linked.map((e) => `<tr><td>#${e.id} · ${esc(e.description)}<br><small class="muted">lançada no Financeiro, ligada à apólice</small></td><td>${esc(e.plate || '—')}</td><td class="ds-num">${brl(e.amount_cents)}</td><td>${st(e)}</td>${d.can_link_payment ? `<td class="ds-actions"><button type="button" class="btn small ghost" data-sn-pay-unlink="${e.id}">Desligar</button></td>` : ''}</tr>`).join('')}
+        ${!pg.generated && !pg.linked.length ? `<tr><td colspan="${d.can_link_payment ? 5 : 4}" class="muted">Nenhum pagamento ligado a esta apólice.</td></tr>` : ''}
+      </tbody><tfoot><tr><td colspan="2"><b>Total pago pela apólice</b></td><td class="ds-num"><b>${brl(pg.total_cents)}</b><br><small class="muted">prêmio ${brl(pg.premium_cents)}</small></td><td colspan="${d.can_link_payment ? 2 : 1}"></td></tr></tfoot></table></div>
+      ${pg.flag ? `<div class="ds-alert warn" role="status"><div>${esc(pg.flag)} Diferença: ${brl(pg.over_cents)}.</div></div>` : ''}
+      ${sg.length ? `<div class="ds-alert warn" role="status"><div><strong>Possíveis parcelas do prêmio lançadas no Financeiro com a placa</strong> Enquanto não forem ligadas, contam como "fornecedores" no custo do carro <b>além</b> da parte dele na apólice.
+        <ul class="fr-links">${sg.map((x) => `<li>#${x.entry.id} · ${esc(x.plate)} · ${esc(x.entry.description)} · ${brl(x.entry.amount_cents)}${x.entry.due_date ? ` · vence ${brDate(x.entry.due_date)}` : ''} · <small>${esc(x.reason_label)}</small>${d.can_link_payment ? ` <button type="button" class="btn small" data-sn-pay-link="${x.entry.id}" data-plate="${esc(x.plate)}">🔗 Ligar à apólice</button>` : ''}</li>`).join('')}</ul></div></div>` : ''}
+      <p class="small-note muted">Parcela ligada à apólice é pagamento dela: não entra como fornecedor no custo do carro (o custo do carro é a parte dele na divisão acima). Ligar e desligar exige "Financeiro: editar" e "Frota: editar"; nada é ligado sozinho.</p></div>`;
   }
 
   // ======================================================== eventos
@@ -395,6 +413,20 @@
       const p = sn.curPol;
       if (!await dsSure(`Ligar este documento de seguro à apólice ${p.policy_number}? Ele deixa de entrar no custo do carro (a divisão automática substitui). Nenhum valor é apagado nem alterado.`)) return;
       try { await api(`/api/frota/documentos/${pl.dataset.snPolLink}/apolice`, { method: 'POST', body: { policy_id: p.id } }); toast('Documento ligado à apólice'); loadDivision(p); } catch (err) { dsFail(err.message); }
+      return;
+    }
+    const pk = t.closest('[data-sn-pay-link]'); // 156: parcela do prêmio lançada no Financeiro → apólice
+    if (pk) {
+      const p = sn.curPol;
+      if (!await dsSure(`Ligar o lançamento #${pk.dataset.snPayLink} (placa ${pk.dataset.plate}) à apólice ${p.policy_number} como parcela do prêmio? Ele deixa de contar como fornecedor no custo do carro (a parte do carro na apólice já é o custo do seguro). Nenhum valor é alterado.`)) return;
+      try { await dsBusy(pk, api(`/api/frota/lancamentos/${pk.dataset.snPayLink}/apolice`, { method: 'POST', body: { policy_id: p.id } })); toast('Parcela ligada à apólice'); loadDivision(p); } catch (err) { dsFail(err.message); }
+      return;
+    }
+    const pu = t.closest('[data-sn-pay-unlink]');
+    if (pu) {
+      const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo para desligar a parcela da apólice (ela volta a contar como fornecedor no custo do carro):', rotulo: 'Motivo' });
+      if (!reason) return;
+      try { await api(`/api/frota/lancamentos/${pu.dataset.snPayUnlink}/apolice/desligar`, { method: 'POST', body: { reason } }); toast('Parcela desligada da apólice'); loadDivision(sn.curPol); } catch (err) { dsFail(err.message); }
       return;
     }
     const b = t.closest('[data-sn]'); if (!b) return;

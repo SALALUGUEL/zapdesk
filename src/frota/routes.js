@@ -16,6 +16,7 @@ import { garantiaRouter } from './garantia.js'; // 101: garantia de peças/servi
 import { fichaLoteRouter } from './ficha-lote.js'; // 141: foto própria do carro e ações em lote na lista
 import { apoliceColetivaRouter } from './apolice-coletiva.js'; // 150: divisão do prêmio da apólice entre os carros e documento ligado à apólice
 import { custoCarroRouter } from './custo-carro.js'; // 149: seguro e IPVA no custo do carro (documentos), revisão do custo fixo e conta a pagar ligada
+import { apolicePagamentosRouter } from './apolice-pagamentos.js'; // 156: parcela do prêmio lançada no Financeiro ligada à apólice e lista geral de duplicados
 import { fleetCalendar, rescheduleService } from './calendario.js'; // 141: calendário de disponibilidade futura por carro e por categoria; 146: remarcar manutenção agendada
 import './combustivel.js'; // M12: migração 054 (tanque, abastecimentos, pedágios, logística)
 import { staffCreateRequest } from '../portal/store.js';
@@ -105,6 +106,7 @@ export function frotaRouter({ auth, inspectionSender = null }) {
   r.use(fichaLoteRouter({ auth })); // 141: foto (frota.ver / frota.editar) e lote (frota.lote), conferidos no próprio módulo
   r.use(custoCarroRouter({ auth })); // 149: permissões e escopo conferidos no próprio módulo
   r.use(apoliceColetivaRouter({ auth })); // 150: permissões e escopo conferidos no próprio módulo
+  r.use(apolicePagamentosRouter({ auth })); // 156: permissões e escopo conferidos no próprio módulo
   r.get('/calendario', auth, ver, wrap((req) => fleetCalendar(cid(req), actor(req), req.query || {}))); // 141
   r.put('/servicos/:id/remarcar', auth, editar, wrap((req) => rescheduleService(cid(req), actor(req), req.params.id, req.body || {}))); // 146: escopo pela guarda de /servicos/:id
   r.use('/caucao', caucaoRouter({ auth })); // 085: permissões e escopo de unidade conferidos no próprio módulo

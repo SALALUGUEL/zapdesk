@@ -101,6 +101,7 @@ import './modelo-foto.js'; // 148 (Comercial: foto do modelo de veículo por arq
 import '../frota/custo-carro.js'; // 149 (Frota/Finanças: seguro e IPVA como custo do carro pelos documentos, revisão do custo fixo, conta a pagar ligada ao documento)
 import '../frota/apolice-coletiva.js'; // 150 (Frota: apólice coletiva dividida automaticamente entre os carros, documento de seguro ligado à apólice)
 import '../core/indices-137.js'; // 137 (SAL CORE + QUALITY: índices medidos com EXPLAIN QUERY PLAN, rastreio dos ajustes antigos e conferência de integridade)
+import '../frota/apolice-pagamentos.js'; // 156 (Frota: parcela do prêmio lançada no Financeiro reconhecida como pagamento da apólice, lista geral de duplicados)
 import { sweepExpired } from './reservations.js';
 
 try {

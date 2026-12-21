@@ -90,8 +90,9 @@
   async function docsPane() {
     const el = $('#frDocs');
     try { await meta(); } catch (err) { el.innerHTML = `<p class="muted">${esc(err.message)}</p>`; return; }
-    el.innerHTML = '<div id="fgReviewList"></div><div class="pt-cards" id="fgDocCards"></div><h4 class="dash-h">📄 Documentos vencendo (60 dias) ou vencidos</h4><div id="fgDocList"><p class="muted">Carregando…</p></div><h4 class="dash-h">🗝️ Chaves fora do quadro</h4><div id="fgKeyList"></div><p class="muted small-note">Os documentos e as chaves de cada carro ficam no detalhe do veículo. CRLV, IPVA e seguro lançados aqui atualizam os vencimentos do carro (o sistema não consulta o Detran nem a Sefaz: as datas são as do documento). Seguro, IPVA e licenciamento com valor são <b>custo do carro</b>: entram na Rentabilidade, no TCO e na Precificação rateados pela vigência (apólice anual ÷ 12 por mês; IPVA e licenciamento nos 12 meses do exercício).</p>';
+    el.innerHTML = '<div id="fgReviewList"></div><div id="fgPolCheck" class="f156"></div><div class="pt-cards" id="fgDocCards"></div><h4 class="dash-h">📄 Documentos vencendo (60 dias) ou vencidos</h4><div id="fgDocList"><p class="muted">Carregando…</p></div><h4 class="dash-h">🗝️ Chaves fora do quadro</h4><div id="fgKeyList"></div><p class="muted small-note">Os documentos e as chaves de cada carro ficam no detalhe do veículo. CRLV, IPVA e seguro lançados aqui atualizam os vencimentos do carro (o sistema não consulta o Detran nem a Sefaz: as datas são as do documento). Seguro, IPVA e licenciamento com valor são <b>custo do carro</b>: entram na Rentabilidade, no TCO e na Precificação rateados pela vigência (apólice anual ÷ 12 por mês; IPVA e licenciamento nos 12 meses do exercício).</p>';
     loadReviewList();
+    loadPolicyCheck();
     try {
       const [d, k] = await Promise.all([api('/api/frota/documentos?days=60'), api('/api/frota/chaves')]);
       $('#fgDocCards').innerHTML = card(d.summary.vencidos, 'Documentos vencidos', true) + card(d.summary.vencendo, 'Vencendo em 60 dias') + card(d.summary.sem_data, 'Carros sem data de IPVA/CRLV/seguro', true)
@@ -273,7 +274,17 @@
         ${c.can_link_policy ? `<p><button type="button" class="btn small" data-fg-pol-link="${x.doc_id}" data-policy="${x.policy_id}" data-num="${esc(x.policy_number)}">🔗 Ligar à apólice ${esc(x.policy_number)}</button></p>` : ''}</div></div>`).join('') : ''}
       ${c.suspects.length ? `<div class="ds-alert warn"><div><strong>Possível pagamento de seguro/IPVA sem ligação ao documento</strong> Estas contas a pagar com a placa ainda contam como "fornecedores" na Rentabilidade, além do documento. Se forem o pagamento do documento, ligue para não contar em dobro.
         <ul class="fr-links">${c.suspects.map((e) => `<li>#${e.id} · ${esc(e.description)} · ${brl(e.amount_cents)} · ${stLabel(e)}${c.can_link ? ` <button type="button" class="link" data-fg-link="${e.id}">ligar ao documento</button>` : ''}</li>`).join('')}</ul></div></div>` : ''}
+      ${polPayBlock(c)}
       <p class="muted small-note">Regra: seguro e IPVA/licenciamento entram no custo pelos documentos do carro, rateados pela vigência. A conta a pagar ligada ao documento é o pagamento dele e não soma de novo. O custo fixo mensal do carro é só parcela, rastreador e outros. Apólice de 🛡️ Sinistros e seguros: o prêmio é dividido automaticamente entre os carros cobertos, dia a dia; documento de seguro ligado à apólice não soma.</p>`;
+  }
+
+  // 156: parcelas do prêmio com a placa deste carro — ligadas à apólice e possíveis (sugestão para a pessoa ligar)
+  function polPayBlock(c) {
+    const pp = c.policy_payments; if (!pp) return '';
+    const linked = pp.linked || []; const sg = pp.suggestions || [];
+    return `${sg.length ? sg.map((x) => `<div class="ds-alert warn f156" role="status"><div><strong>${esc(x.text)}</strong> Lançamento #${x.entry.id} · ${esc(x.entry.description)} · ${brl(x.entry.amount_cents)} · ${stLabel(x.entry)} · ${esc(x.reason_label)}. Enquanto não ligar, ele conta como "fornecedores" no custo do carro <b>além</b> da parte da apólice.
+        ${pp.can_link ? `<p><button type="button" class="btn small" data-fg-pay-link="${x.entry.id}" data-policy="${x.policy_id}" data-num="${esc(x.policy_number)}">🔗 Ligar à apólice ${esc(x.policy_number)}</button></p>` : ''}</div></div>`).join('') : ''}
+      ${linked.length ? `<p class="small-note f156">Parcelas do prêmio lançadas no Financeiro e ligadas à apólice (não entram como fornecedor): ${linked.map((e) => `#${e.id} · ${brl(e.amount_cents)} · apólice Nº ${esc(e.policy_number || e.policy_id)}${pp.can_link ? ` <button type="button" class="link" data-fg-pay-unlink="${e.id}">desligar</button>` : ''}`).join('; ')}</p>` : ''}`;
   }
 
   async function loadReviewList() {
@@ -285,6 +296,36 @@
           <tr><td>${vehLink(x.vehicle_id, x.plate)}${x.model ? `<br><small class="muted">${esc(x.model)}</small>` : ''}</td><td class="ds-num">${brl(x.fixed_monthly_cents)}</td><td>${esc(x.docs.join(', '))}</td><td class="ds-num">${brl(x.docs_monthly_cents)}</td>
           <td class="ds-actions">${r.can_review ? `<button type="button" class="btn small" data-fg-review-ok="${x.vehicle_id}" data-from="lista">✅ Já revisei</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '';
     } catch (err) { box.innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
+  }
+
+  // 156: lista geral (todos os carros no escopo) — documentos de seguro duplicados com apólice (detecção da 150) e
+  // parcelas do prêmio lançadas no Financeiro com a placa que parecem pagamento da apólice. A pessoa liga; nada é automático.
+  async function loadPolicyCheck() {
+    const box = $('#fgPolCheck'); if (!box) return;
+    const [dup, pay] = await Promise.all([api('/api/frota/apolices/duplicados').catch((err) => ({ error: err.message })), api('/api/frota/apolices/pagamentos-sugeridos').catch(() => null)]);
+    if (!$('#fgPolCheck')) return;
+    g.polCheck = { dup, pay };
+    const dupRows = dup.list || [];
+    const payRows = pay?.list || [];
+    box.innerHTML = `<h4 class="dash-h">🛡️ Seguro: documentos duplicados com apólice${dupRows.length ? ` <span class="ds-badge warn">${dup.docs}</span>` : ''}</h4>
+      ${dup.error ? `<p class="muted">${esc(dup.error)}</p>` : dupRows.length ? `<div class="ds-alert warn" role="status"><div><strong>Documentos de seguro que parecem a parte do carro numa apólice coletiva</strong> Enquanto não forem ligados, cada carro conta o documento <b>e</b> a parte da apólice no custo.</div></div>
+        <div class="ds-table-wrap"><table class="ds-table fr-mcards"><thead><tr><th>Carro</th><th>Documento de seguro</th><th>Apólice</th><th>Por quê</th>${dup.can_link ? '<th class="ds-actions"><span class="ds-sr">Ações</span></th>' : ''}</tr></thead><tbody>${dupRows.map((x) => `
+          <tr><td data-l="Carro">${vehLink(x.vehicle_id, x.plate)}${x.model ? `<br><small class="muted">${esc(x.model)}</small>` : ''}</td>
+          <td data-l="Documento">${x.doc_number ? `nº ${esc(x.doc_number)}` : 'sem número'} · ${brl(x.doc_amount_cents)}${x.doc_from ? `<br><small class="muted">${brDate(x.doc_from)} a ${brDate(x.doc_to)}</small>` : ''}</td>
+          <td data-l="Apólice">Nº ${esc(x.policy_number)}<br><small class="muted">${esc(x.insurer_name || '')}</small></td>
+          <td data-l="Por quê">${esc(x.reason_label)}</td>
+          ${dup.can_link ? `<td class="ds-actions"><button type="button" class="btn small" data-fg-gpol-link="${x.doc_id}" data-policy="${x.policy_id}" data-num="${esc(x.policy_number)}" data-plate="${esc(x.plate || '')}">🔗 Ligar à apólice</button></td>` : ''}</tr>`).join('')}</tbody></table></div>`
+        : '<p class="muted">Nenhum documento de seguro duplicado com apólice.</p>'}
+      ${pay ? `<h4 class="dash-h">💰 Parcelas do prêmio lançadas no Financeiro com a placa${payRows.length ? ` <span class="ds-badge warn">${payRows.length}</span>` : ''}</h4>
+        ${payRows.length ? `<div class="ds-alert warn" role="status"><div><strong>Contas a pagar com a placa que parecem parcela do prêmio de uma apólice</strong> Enquanto não forem ligadas, contam como "fornecedores" no custo do carro <b>além</b> da parte dele na apólice (${brl(pay.total_cents)} no total).</div></div>
+        <div class="ds-table-wrap"><table class="ds-table fr-mcards"><thead><tr><th>Carro</th><th>Lançamento</th><th class="ds-num">Valor</th><th>Apólice provável</th>${pay.can_link ? '<th class="ds-actions"><span class="ds-sr">Ações</span></th>' : ''}</tr></thead><tbody>${payRows.map((x) => `
+          <tr><td data-l="Carro">${vehLink(x.vehicle_id, x.plate)}</td>
+          <td data-l="Lançamento">#${x.entry.id} · ${esc(x.entry.description)}<br><small class="muted">${esc(x.entry.name || '')}${x.entry.due_date ? ` · vence ${brDate(x.entry.due_date)}` : ''} · ${stLabel(x.entry)}</small></td>
+          <td data-l="Valor" class="ds-num">${brl(x.entry.amount_cents)}</td>
+          <td data-l="Apólice">Nº ${esc(x.policy_number)}<br><small class="muted">${esc(x.reason_label)}${x.others.length ? ` · também: ${x.others.map((o) => `Nº ${esc(o.policy_number)}`).join(', ')}` : ''}</small></td>
+          ${pay.can_link ? `<td class="ds-actions"><button type="button" class="btn small" data-fg-gpay-link="${x.entry.id}">🔗 Ligar à apólice</button></td>` : ''}</tr>`).join('')}</tbody></table></div>`
+        : '<p class="muted">Nenhuma conta a pagar com placa parecendo parcela de apólice.</p>'}` : ''}
+      <p class="muted small-note">O sistema só aponta: ligar é decisão de uma pessoa (documento: "Frota: editar"; parcela: "Frota: editar" e "Financeiro: editar"), fica registrado e pode ser desfeito com motivo. Nenhum valor é alterado.</p>`;
   }
 
   async function loadVehPm(el, id) {
@@ -415,7 +456,36 @@
       const ve = vehEl(ro) || $('#frDetail [data-fr-gestao]'); if (ve) loadVehCost(ve, Number(ve.dataset.vid));
       return;
     }
+    const gl = t.closest('[data-fg-gpol-link]'); // 156: lista geral — documento de seguro → apólice (rota da 150)
+    if (gl) {
+      if (!await dsSure(`Ligar o documento de seguro do carro ${gl.dataset.plate} à apólice ${gl.dataset.num}? Ele deixa de entrar no custo do carro (a parte do carro na apólice, dividida automaticamente, substitui). Nenhum valor é apagado nem alterado.`)) return;
+      try { await dsBusy(gl, api(`/api/frota/documentos/${gl.dataset.fgGpolLink}/apolice`, { method: 'POST', body: { policy_id: Number(gl.dataset.policy) } })); toast('Documento ligado à apólice'); } catch (err) { return fail(err); }
+      return loadPolicyCheck();
+    }
+    const gp = t.closest('[data-fg-gpay-link]'); // 156: lista geral — parcela do prêmio → apólice
+    if (gp) {
+      const x = (g.polCheck?.pay?.list || []).find((y) => y.entry.id === Number(gp.dataset.fgGpayLink)); if (!x) return;
+      const opts = [{ policy_id: x.policy_id, policy_number: x.policy_number, reason_label: x.reason_label }, ...x.others];
+      const pid = opts.length === 1 ? (await dsSure(`Ligar o lançamento #${x.entry.id} (${x.plate}, ${brl(x.entry.amount_cents)}) à apólice ${x.policy_number} como parcela do prêmio? Ele deixa de contar como fornecedor no custo do carro (a parte do carro na apólice já é o custo do seguro). Nenhum valor é alterado.`) ? x.policy_id : null)
+        : Number(await dsEscolher({ titulo: TITULO_DLG, texto: `Ligar o lançamento #${x.entry.id} (${x.plate}) a qual apólice?`, confirmar: 'Ligar', valor: String(x.policy_id), opcoes: opts.map((o) => ({ valor: String(o.policy_id), rotulo: `Apólice Nº ${o.policy_number}`, dica: o.reason_label })) })) || null;
+      if (!pid) return;
+      try { await dsBusy(gp, api(`/api/frota/lancamentos/${x.entry.id}/apolice`, { method: 'POST', body: { policy_id: pid } })); toast('Parcela ligada à apólice'); } catch (err) { return fail(err); }
+      return loadPolicyCheck();
+    }
     const el = vehEl(t); if (!el) return;
+    const pk = t.closest('[data-fg-pay-link]'); // 156: ficha — parcela do prêmio → apólice
+    if (pk) {
+      if (!await dsSure(`Ligar o lançamento #${pk.dataset.fgPayLink} à apólice ${pk.dataset.num} como parcela do prêmio? Ele deixa de contar como fornecedor no custo do carro (a parte do carro na apólice já é o custo do seguro). Nenhum valor é alterado.`)) return;
+      try { await dsBusy(pk, api(`/api/frota/lancamentos/${pk.dataset.fgPayLink}/apolice`, { method: 'POST', body: { policy_id: Number(pk.dataset.policy) } })); toast('Parcela ligada à apólice'); loadVehCost(el, Number(el.dataset.vid)); } catch (err) { fail(err); }
+      return;
+    }
+    const pu2 = t.closest('[data-fg-pay-unlink]');
+    if (pu2) {
+      const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo para desligar a parcela da apólice (ela volta a contar como fornecedor no custo do carro):', rotulo: 'Motivo' });
+      if (!reason) return;
+      try { await api(`/api/frota/lancamentos/${pu2.dataset.fgPayUnlink}/apolice/desligar`, { method: 'POST', body: { reason } }); toast('Parcela desligada da apólice'); loadVehCost(el, Number(el.dataset.vid)); } catch (err) { fail(err); }
+      return;
+    }
     const lk = t.closest('[data-fg-link]'); // 149: ligar lançamento ao documento
     if (lk) {
       const docs = (el._fgCost?.docs || []).filter((d) => d.status !== 'cancelado');

@@ -1608,6 +1608,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/flow-editor.js"', `src="/flow-editor.js?v=${BUILD}"`)
   .replace('src="/ds.js"', `src="/ds.js?v=${BUILD}"`)
   .replace('href="/css/ds.css"', `href="/css/ds.css?v=${BUILD}"`)
+  .replace('href="/css/f156.css"', `href="/css/f156.css?v=${BUILD}"`) // 156: parcela do prêmio e duplicados com apólice
   .replace('href="/css/bi-gerencial.css"', `href="/css/bi-gerencial.css?v=${BUILD}"`) // 139: favoritos do hub de relatórios
   .replace('href="/css/painel.css"', `href="/css/painel.css?v=${BUILD}"`) // 130
   .replace('src="/painel-exec.js"', `src="/painel-exec.js?v=${BUILD}"`) // 130

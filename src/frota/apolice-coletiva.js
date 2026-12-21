@@ -30,6 +30,7 @@ import './sinistros.js'; // fleet_insurance_policies (048)
 import { vehicleCost } from './custo-carro.js'; // 149 antes da 150
 import { costDocs, docPeriod } from './custos-documentos.js';
 import { policySplit, policyCoverage, effectiveEnd, MODES, probableDuplicates, policyCoversVehicle } from './apolice-divisao.js';
+import { policyPayments, paymentSuggestions } from './apolice-pagamentos.js'; // 156: parcelas do prêmio lançadas à mão no Financeiro
 
 migration('150_a_frota_apolice_coletiva', (d) => {
   for (const [col, type] of [['insurance_policy_id', 'INTEGER'], ['policy_linked_at', 'INTEGER'], ['policy_linked_by', 'INTEGER']]) {
@@ -95,6 +96,10 @@ export function policyDivision(cid, actor, id, q = {}) {
     start_date: p.start_date, end_date: p.end_date, effective_end: end, from, to, mode: s.mode, mode_label: MODES[s.mode], flag: s.flag,
     total_cents: s.total_cents, unassigned_cents: s.unassigned_cents, rows, hidden_vehicles: hidden, duplicates: dups, linked_docs: linked,
     can_link: can(actor, 'frota.editar'),
+    // 156: pagamentos da apólice (conta gerada + parcelas lançadas à mão e ligadas) e possíveis parcelas com a placa (só quem vê o Financeiro)
+    payments: can(actor, 'financeiro.ver') ? policyPayments(cid, p, vis) : null,
+    payment_suggestions: can(actor, 'financeiro.ver') ? paymentSuggestions(cid, { policyId: p.id, vis }) : null,
+    can_link_payment: can(actor, 'frota.editar') && can(actor, 'financeiro.editar'),
     rule: 'Prêmio dividido pela vigência mês a mês (mesmo rateio do seguro do carro); em cada dia, o valor do dia é dividido igualmente entre os carros cobertos naquele dia. Apólice cancelada conta até o cancelamento. A conta a pagar do prêmio é o pagamento da apólice e não entra no custo do carro.',
   };
 }

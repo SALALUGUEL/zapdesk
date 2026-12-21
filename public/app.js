@@ -6093,7 +6093,7 @@ async function loadFin() {
     const finSit = (x) => (x.status === 'pago' ? 'ok' : x.status === 'cancelado' ? 'muted' : x.status !== 'aberto' ? 'info' : x.alert?.level === 'vencido' ? 'danger' : 'warn');
     $('#finTable').innerHTML = `<thead><tr><th>Quem</th><th>Descrição</th><th class="ds-num">Valor</th><th>Vencimento</th><th>Situação</th><th><span class="ds-sr">Ações</span></th></tr></thead><tbody>${list.map((x) => `
       <tr data-fin="${x.id}"><td>${x.audience === 'cliente' ? '👤' : '🏭'} <b>${esc(x.name || '—')}</b><br><small class="muted">${esc(finDoc(x.doc))}</small></td>
-      <td>${esc(x.description)}${x.ref ? ` <small class="muted">· ${esc(x.ref)}</small>` : ''}${x.plate ? ` <small class="muted">· 🚗 ${esc(x.plate)}</small>` : ''}${x.visible ? '' : '<br><small class="muted">🔒 não aparece no site</small>'}${x.notes ? `<br><small class="muted">📝 ${esc(x.notes.slice(0, 80))}</small>` : ''}</td>
+      <td>${esc(x.description)}${x.ref ? ` <small class="muted">· ${esc(x.ref)}</small>` : ''}${x.plate ? ` <small class="muted">· 🚗 ${esc(x.plate)}</small>` : ''}${x.insurance_policy_id ? ` ${window.dsBadge('🛡️ parcela da apólice', 'info')}` : ''}${x.visible ? '' : '<br><small class="muted">🔒 não aparece no site</small>'}${x.notes ? `<br><small class="muted">📝 ${esc(x.notes.slice(0, 80))}</small>` : ''}</td>
       <td class="ds-num">${money(x.amount_cents)}${x.method_label ? `<br><small class="muted">${esc(x.method_label)}</small>` : ''}</td>
       <td>${frD(x.due_date)}${x.alert ? `<br>${frAlerts([x.alert])}` : ''}</td>
       <td>${window.dsBadge(x.status_label, finSit(x))}${x.paid_at ? `<br><small class="muted">em ${frD(x.paid_at)}</small>` : ''}</td>

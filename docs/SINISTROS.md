@@ -29,7 +29,7 @@ Campos: **abrangência** (um veículo ou frota com vários veículos), **nº da 
 
 ### Prêmio: conta a pagar (opcional)
 
-Na apólice, **💰 Lançar conta a pagar do prêmio** cria **uma** conta a pagar **em aberto** no Financeiro (para a seguradora ou o corretor, com o CNPJ informado na apólice; valor padrão = prêmio). **O sistema nunca paga:** alguém dá baixa no Financeiro quando pagar. Fica oculta na Minha conta (visível = não). Demais parcelas, lance no Financeiro.
+Na apólice, **💰 Lançar conta a pagar do prêmio** cria **uma** conta a pagar **em aberto** no Financeiro (para a seguradora ou o corretor, com o CNPJ informado na apólice; valor padrão = prêmio). **O sistema nunca paga:** alguém dá baixa no Financeiro quando pagar. Fica oculta na Minha conta (visível = não). Demais parcelas, lance no Financeiro: com a placa, o sistema sugere que é parcela desta apólice e a pessoa liga em **💰 Pagamentos do prêmio no Financeiro** (156; detalhes em docs/FROTA.md › "Parcela do prêmio lançada no Financeiro").
 
 **Sem contar duas vezes:** desde a 150 (P-64) o **prêmio é dividido automaticamente entre os carros** cobertos (quadro **🧮 Divisão do prêmio por carro** na apólice, com CSV) e essa divisão é o custo do seguro de cada carro na Rentabilidade, TCO, BI e Precificação. A conta a pagar do prêmio é só o **pagamento** da apólice: vai **sem placa**, com `source = 'seguro'`, e nunca entra no custo do carro, mesmo que alguém ponha a placa depois. Regras em docs/FROTA.md › "Apólice coletiva dividida entre os carros".
 
