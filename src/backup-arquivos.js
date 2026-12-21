@@ -176,7 +176,7 @@ export function recoveryKit() {
     'GUARDE ESTE ARQUIVO EM LUGAR SEGURO E SEPARADO DO DROPBOX (gerenciador de senhas, pen drive no cofre).',
     'Quem tiver este arquivo e a cópia do Dropbox consegue abrir os documentos dos clientes. Não envie por WhatsApp ou e-mail.',
     '',
-    `1) Chave dos documentos (abre docs, fotos de vistoria, anexos, boletos e as mídias da pasta /arquivos) — identificação ${id}`,
+    `1) Chave dos documentos (abre docs, fotos de vistoria, anexos, boletos, as mídias da pasta /arquivos e a cópia do banco zapdesk-dia-DD.db.zde) — identificação ${id}`,
     docs ? `   origem: ${docs.origem}` : '   (não encontrada)',
     docs ? `   DOCS_ENCRYPTION_KEY=${docs.valor}` : '',
     '',
@@ -184,7 +184,7 @@ export function recoveryKit() {
     sec ? `   origem: ${sec.origem}` : '   (não encontrada)',
     sec ? `   ZAPDESK_SECRET_KEY_HEX=${sec.valor}` : '',
     '',
-    'Para restaurar: veja docs/BACKUP.md no repositório (src/tools/restaurar-arquivos.mjs).',
+    'Para restaurar: veja docs/BACKUP-RECUPERACAO.md no repositório (src/tools/restaurar-banco.mjs e src/tools/restaurar-arquivos.mjs).',
     '',
   ].join('\n');
 }

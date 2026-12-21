@@ -200,7 +200,7 @@ export const CATALOG = [
       const banco = last ? `Último backup do banco: ${brDateTime(isoTs(last.at))}${last.error ? ` — ERRO: ${last.error}` : last.dropbox === 'ok' ? ' (enviado ao Dropbox)' : ' (só no servidor)'}.` : 'Nenhum backup feito ainda.';
       const arq = files ? ` Arquivos: ${files.sent || 0} enviado(s) em ${brDateTime(isoTs(files.finished_at))}${files.errors ? `, ${files.errors} erro(s)` : ''}.` : '';
       if (!getSetting('dropbox_refresh_token')) return { situation: 'pendente', detail: `Dropbox não conectado: a cópia fica só no servidor. ${banco}`, last_at };
-      const warning = last?.error || last?.dropbox === 'erro' ? 'Último backup com erro' : files?.errors ? 'Backup dos arquivos com erro' : null;
+      const warning = last?.error || last?.dropbox === 'erro' ? 'Último backup com erro' : files?.errors ? 'Backup dos arquivos com erro' : last?.dropbox === 'ok' && last?.dropbox_cifrado === false ? 'Cópia do banco enviada sem cifra: configure a chave' : null; // 159
       return { situation: 'ativa', detail: `${banco}${arq} Guarde as chaves de recuperação fora do Dropbox (P-14).`, last_at, warning };
     },
   },

@@ -5,10 +5,15 @@ import Database from 'better-sqlite3';
 import { db, DATA_DIR, getSetting, setSetting } from './db.js';
 import * as arquivos from './backup-arquivos.js';
 import { logIntegration } from './core/integracoes-log.js';
+import { encrypt } from './core/docs-crypto.js';
 
 // Backup diário do banco (conversas, usuários, configurações):
 // cópia local dos últimos 14 dias + envio opcional para o Dropbox.
 // Os arquivos (fotos, documentos, boletos, mídias) vão em seguida, cifrados e incrementais: ./backup-arquivos.js.
+// 159 (R1 da auditoria 157): a cópia do banco também sobe CIFRADA (AES-256-GCM), com a MESMA chave dos arquivos
+// (chave 1 do arquivo de chaves de recuperação: DOCS_ENCRYPTION_KEY ou data/docs.key), como zapdesk-dia-DD.db.zde.
+// Sem chave configurada, sobe sem cifra como antes (perder o backup é pior) e deixa aviso no painel e no log.
+// A cópia local no servidor (data/backups) não muda. Restaurar: src/tools/restaurar-banco.mjs.
 // A sessão do WhatsApp não entra (o WhatsApp se reconecta pelo código).
 
 const BACKUP_DIR = path.join(DATA_DIR, 'backups');
@@ -95,23 +100,50 @@ export async function dropboxAccessToken() {
   if (!refresh) throw new Error('O Dropbox não está conectado (Ajustes › Backup)');
   if (tokenCache.token && tokenCache.refresh === refresh && Date.now() < tokenCache.until) return tokenCache.token;
   const body = new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refresh, client_id: getSetting('dropbox_app_key') });
-  const r = await fetch(DBX_TOKEN, { method: 'POST', body });
+  const r = await dbxFetch(DBX_TOKEN, { method: 'POST', body });
   const data = await r.json().catch(() => ({}));
   if (!r.ok || !data.access_token) throw new Error(`Falha ao renovar acesso ao Dropbox (${data.error_description || data.error || r.status})`);
   tokenCache = { token: data.access_token, until: Date.now() + Math.max(60, (Number(data.expires_in) || 14400) - 600) * 1000, refresh };
   return data.access_token;
 }
 
-async function dropboxUpload(file, name) {
+// Testes trocam o fetch (sem rede). Produção usa o fetch global.
+let dbxFetch = (...a) => fetch(...a);
+export function setDropboxFetch(f) { dbxFetch = f || ((...a) => fetch(...a)); tokenCache = { token: null, until: 0, refresh: null }; }
+
+// ---------- cifra da cópia do banco (159) ----------
+export const BANCO_AAD = 'backup:banco';
+export const AVISO_SEM_CIFRA = 'Cópia do banco enviada sem cifra: configure a chave (DOCS_ENCRYPTION_KEY ou data/docs.key) e baixe as chaves de recuperação em Ajustes › Backup.';
+
+/** Há chave configurada? A mesma dos arquivos: variável DOCS_ENCRYPTION_KEY ou data/docs.key. Não gera chave nova aqui. */
+export function chaveBackupConfigurada() {
+  return !!process.env.DOCS_ENCRYPTION_KEY || fs.existsSync(path.join(DATA_DIR, 'docs.key'));
+}
+
+/**
+ * Prepara o que sobe ao Dropbox: cifrado com a chave dos arquivos quando ela existe (nome .db.zde);
+ * sem chave (ou chave inválida), o banco como está, com aviso. Nunca lança: o backup não pode parar por isso.
+ */
+export function prepararEnvioBanco(file, day) {
+  const raw = fs.readFileSync(file);
+  if (chaveBackupConfigurada()) {
+    try { return { body: encrypt(raw, BANCO_AAD), name: `zapdesk-dia-${day}.db.zde`, cifrado: true }; } catch (err) {
+      return { body: raw, name: `zapdesk-dia-${day}.db`, cifrado: false, aviso: `${AVISO_SEM_CIFRA} (chave inválida: ${err.message})` };
+    }
+  }
+  return { body: raw, name: `zapdesk-dia-${day}.db`, cifrado: false, aviso: AVISO_SEM_CIFRA };
+}
+
+async function dropboxUpload(body, name) {
   const token = await dropboxAccessToken();
-  const r = await fetch(DBX_UPLOAD, {
+  const r = await dbxFetch(DBX_UPLOAD, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/octet-stream',
       'Dropbox-API-Arg': JSON.stringify({ path: `/${name}`, mode: 'overwrite', mute: true }),
     },
-    body: fs.readFileSync(file),
+    body,
   });
   if (!r.ok) throw new Error(`Falha ao enviar para o Dropbox (${r.status}: ${(await r.text()).slice(0, 200)})`);
 }
@@ -148,8 +180,13 @@ export async function runBackup() {
     pruneLocal();
     if (dropboxConnected()) {
       // Um arquivo por dia do mês: o Dropbox guarda sempre os últimos ~30 dias
-      await dropboxUpload(file, `zapdesk-dia-${day}.db`);
+      // 159: cifrado com a chave dos arquivos (zapdesk-dia-DD.db.zde); sem chave, como antes + aviso
+      const envio = prepararEnvioBanco(file, day);
+      await dropboxUpload(envio.body, envio.name);
       result.dropbox = 'ok';
+      result.dropbox_arquivo = envio.name;
+      result.dropbox_cifrado = envio.cifrado;
+      if (envio.aviso) { result.aviso = envio.aviso; console.warn('Backup:', envio.aviso); }
       // depois do banco, os arquivos novos (em segundo plano: pode levar alguns minutos)
       arquivos.syncFiles().catch((err) => console.error('Backup dos arquivos:', err.message));
     }
@@ -162,7 +199,7 @@ export async function runBackup() {
   }
   setSetting('last_backup', JSON.stringify({ ...result, at: new Date().toISOString() }));
   // M23: resultado no log da Central de integrações (só quando o Dropbox entrou na jogada; nunca derruba o backup)
-  if (result.dropbox === 'ok') logIntegration(1, 'dropbox_backup', true, `Backup do banco de ${date} enviado ao Dropbox`);
+  if (result.dropbox === 'ok') logIntegration(1, 'dropbox_backup', true, `Backup do banco de ${date} enviado ao Dropbox${result.dropbox_cifrado ? ' (cifrado)' : ` — ATENÇÃO: ${result.aviso}`}`);
   else if (result.dropbox === 'erro' || (result.error && dropboxConnected())) logIntegration(1, 'dropbox_backup', false, `Backup do banco de ${date}: ${result.error || 'erro'}`);
   return result;
 }
@@ -173,7 +210,9 @@ export function status() {
   const local = fs.readdirSync(BACKUP_DIR).filter((f) => f.endsWith('.db')).sort().reverse();
   let files = null;
   try { files = arquivos.filesStatus(); } catch { /* tabela ainda não criada */ }
-  return { last, local, dropbox_connected: dropboxConnected(), dropbox_app_key: getSetting('dropbox_app_key') || '', files };
+  // 159: aviso visível quando a cópia do banco subiu (ou subiria) sem cifra
+  const cifra_banco = { chave: chaveBackupConfigurada(), aviso: last?.aviso || (dropboxConnected() && !chaveBackupConfigurada() ? AVISO_SEM_CIFRA : null) };
+  return { last, local, dropbox_connected: dropboxConnected(), dropbox_app_key: getSetting('dropbox_app_key') || '', files, cifra_banco };
 }
 
 // Todo dia, a partir das 3h (horário da empresa), faz o backup uma vez

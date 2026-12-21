@@ -1936,8 +1936,9 @@ async function renderBackup() {
   const s = await api('/api/backup');
   const l = s.last;
   $('#backupStatus').innerHTML = l
-    ? `Último backup: <b>${new Date(l.at).toLocaleString('pt-BR')}</b> · ${l.local ? 'cópia no servidor ✅' : 'cópia no servidor ❌'}${l.dropbox ? ` · Dropbox ${l.dropbox === 'ok' ? '✅' : '❌'}` : ''}${l.error ? `<br><span class="error">${esc(l.error)}</span>` : ''}`
+    ? `Último backup: <b>${new Date(l.at).toLocaleString('pt-BR')}</b> · ${l.local ? 'cópia no servidor ✅' : 'cópia no servidor ❌'}${l.dropbox ? ` · Dropbox ${l.dropbox === 'ok' ? '✅' : '❌'}` : ''}${l.error ? `<br><span class="error">${esc(l.error)}</span>` : ''}${l.dropbox === 'ok' && l.dropbox_cifrado ? ' · banco cifrado 🔒' : ''}`
     : 'Nenhum backup feito ainda. O primeiro acontece hoje a partir das 3h, ou clique em "Fazer backup agora".';
+  if (s.cifra_banco?.aviso) $('#backupStatus').insertAdjacentHTML('beforeend', `<br><span class="error">⚠️ ${esc(s.cifra_banco.aviso)}</span>`); // 159
   $('#dbxOn').classList.toggle('hidden', !s.dropbox_connected);
   $('#dbxOff').classList.toggle('hidden', s.dropbox_connected);
   if (s.dropbox_app_key && !$('#dbxKey').value) $('#dbxKey').value = s.dropbox_app_key;
