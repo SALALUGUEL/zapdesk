@@ -4979,6 +4979,7 @@ function portalMailFill(s) {
   f.elements.smtp_host.value = m.host || ''; f.elements.smtp_port.value = m.port || 465; f.elements.smtp_user.value = m.user || '';
   f.elements.smtp_pass.value = ''; f.elements.smtp_pass.placeholder = m.has_password ? '•••••• (guardada; deixe vazio para manter)' : 'senha da caixa de e-mail';
   f.elements.smtp_from.value = m.from || ''; f.elements.smtp_from_name.value = m.from_name || '';
+  if (f.elements.smtp_html_marca) f.elements.smtp_html_marca.checked = m.html_marca !== false; // 173
   $('#portalMailState').innerHTML = s.mail_ready ? '<span class="ok-txt">✔ Envio por e-mail configurado.</span>' : 'Envio por e-mail ainda não configurado (o código vai só pelo WhatsApp).';
 }
 $('#portalMailTest').onclick = async () => {
@@ -5010,6 +5011,7 @@ $('#portalCfg').onsubmit = async (e) => {
       mail: {
         host: f.elements.smtp_host.value, port: Number(f.elements.smtp_port.value || 465), secure: Number(f.elements.smtp_port.value || 465) === 465,
         user: f.elements.smtp_user.value, from: f.elements.smtp_from.value, from_name: f.elements.smtp_from_name.value,
+        ...(f.elements.smtp_html_marca ? { html_marca: f.elements.smtp_html_marca.checked } : {}), // 173
         ...(f.elements.smtp_pass.value ? { password: f.elements.smtp_pass.value } : {}),
       },
     } });

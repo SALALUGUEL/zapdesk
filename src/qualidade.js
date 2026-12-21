@@ -1322,7 +1322,7 @@ export async function runQualityNotices({ cid = null, t = Date.now(), force = fa
             const id = claim(c, n, 'email');
             if (id) {
               try {
-                await channels.mail({ to: email, subject: `Qualidade e treinamento: ${n.title}`, text: `Olá, ${firstName(c, n.user_id)}!\n\n${n.body}\n\nAbra o sistema em 🏅 Qualidade para ver os detalhes.` });
+                await channels.mail({ companyId: c, to: email, subject: `Qualidade e treinamento: ${n.title}`, text: `Olá, ${firstName(c, n.user_id)}!\n\n${n.body}\n\nAbra o sistema em 🏅 Qualidade para ver os detalhes.` });
                 mark(id, 'enviado'); res.email += 1;
               } catch (err) { mark(id, 'falhou', { error: err.message || err }); res.falhas += 1; }
             }

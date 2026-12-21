@@ -14,6 +14,7 @@
   <title>ZapDesk</title>
   <link rel="stylesheet" href="/style.css" />
   <link rel="stylesheet" href="/css/ds.css" />
+  <link rel="stylesheet" href="/css/frente173.css" />
   <link rel="stylesheet" href="/css/fleet-master.css" />
   <link rel="stylesheet" href="/css/168-faturamento.css" />
   <link rel="stylesheet" href="/css/170.css" />
@@ -1455,6 +1456,7 @@
       <button data-fpane="frLog" class="fr-log-only hidden">🚚 Entregas e retiradas <span id="logCount" class="com-pend hidden"></span></button>
       <button data-fpane="frPrev">🗓️ Preventiva</button>
       <button data-fpane="frDocs">📄 Documentos e chaves</button>
+      <button data-fpane="frRevLote">✅ Revisão em lote <span id="frRevLoteCount" class="com-pend hidden"></span></button>
       <button data-fpane="frVenda">🏷️ Renovação e venda</button>
       <button data-fpane="frPneus">🛞 Pneus</button>
       <button data-fpane="frRecall">📢 Recall</button>
@@ -1479,6 +1481,7 @@
     </div>
     <div id="frPrev" class="fr-pane com-pane hidden"></div>
     <div id="frDocs" class="fr-pane com-pane hidden"></div>
+    <div id="frRevLote" class="fr-pane com-pane hidden"></div>
     <div id="frVenda" class="fr-pane com-pane hidden"></div>
     <div id="frPneus" class="fr-pane com-pane hidden"></div>
     <div id="frRecall" class="fr-pane com-pane hidden"></div>
@@ -1599,6 +1602,7 @@
         <label>Remetente (e-mail) <input name="smtp_from" type="email" placeholder="site@aluguenasal.com.br" /></label>
         <label>Nome do remetente <input name="smtp_from_name" maxlength="80" placeholder="SAL Aluguel de Carros" /></label>
       </div>
+      <label class="bc-radio"><input type="checkbox" name="smtp_html_marca" /> E-mails com a marca SAL (logotipo oficial no topo e rodapé; o texto continua igual para quem lê sem imagens). Remetente ou empresa Pantanal sai sem a marca.</label>
       <p class="muted small-note"><span id="portalMailState"></span> Enviar teste para <input id="portalMailTo" type="email" placeholder="seu@email.com" style="max-width:220px" /> <button type="button" class="btn small" id="portalMailTest">Testar e-mail</button> <span id="portalMailTestMsg" class="muted"></span><br>Salve antes de testar.</p>
       <label class="bc-radio"><input type="checkbox" name="docs_enabled" /> Pasta de documentos no Dropbox para cada cliente e fornecedor (eles baixam e enviam; não apagam)</label>
       <h4>Pastas da empresa no Dropbox (7-CLIENTES e 5-FORNECEDORES)</h4>
@@ -1785,6 +1789,7 @@
   <script src="/faturamento-completo.js"></script>
   <script src="/patrimonio-170.js"></script>
   <script src="/cadastros-169.js"></script>
+  <script src="/frota-revisao-lote.js"></script>
   <script src="/flow-editor.js"></script>
 </body>
 </html>

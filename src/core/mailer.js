@@ -7,6 +7,7 @@ import { encrypt, decrypt } from './docs-crypto.js'; // 116: mesma cifra de src/
 import { isEmail, ValidationError } from './validate.js';
 import { logIntegration } from './integracoes-log.js';
 import { vaultGet, vaultSet, vaultRevoke, vaultStatus } from './cofre-instalacao.js';
+import { montarEmail } from './mailer-marca.js'; // frente 173: versão HTML com a marca SAL
 
 const AAD = 'smtp_pass';
 let transport = null; // recriado quando os ajustes mudam
@@ -36,6 +37,7 @@ export function mailSettings() {
     host: getSetting('smtp_host') || '', port, secure: (getSetting('smtp_secure') ?? (port === 465 ? '1' : '0')) === '1',
     user: getSetting('smtp_user') || '', from: getSetting('smtp_from') || '', from_name: getSetting('smtp_from_name') || 'SAL Aluguel de Carros',
     has_password: passStatus().configured,
+    html_marca: getSetting('smtp_html_marca') !== '0', // 173: versão HTML com o logo SAL (padrão ligado)
   };
 }
 
@@ -63,6 +65,7 @@ export function saveMailSettings(b = {}, userId = null) {
     if (f && !isEmail(f)) throw new ValidationError('SMTP_REMETENTE', 'E-mail do remetente inválido');
     setSetting('smtp_from', f);
   }
+  if (b.html_marca !== undefined) setSetting('smtp_html_marca', b.html_marca ? '1' : '0'); // 173
   if (b.from_name !== undefined) setSetting('smtp_from_name', String(b.from_name || '').replace(/[\r\n"<>]/g, '').trim().slice(0, 80));
   // senha: vazio = mantém a atual; clear_password = apaga
   // 116: grava/apaga no cofre e limpa o lugar antigo.
@@ -135,15 +138,33 @@ export function cleanAttachments(list) {
   return out;
 }
 
-/** Envia um e-mail de texto simples (com anexos opcionais). Lança erro com mensagem em português se não der. */
-export async function sendMail({ to, subject, text, attachments }) {
+/**
+ * Monta a mensagem que vai ao SMTP (opções do nodemailer). 173: com a marca SAL ligada e remetente/empresa SAL, sai
+ * em multipart/alternative — o MESMO texto + uma versão HTML simples com o logo oficial (PNG por cid). Sem a marca
+ * (desligada nos ajustes, empresa ≠ 1 ou Pantanal no remetente/emissor), sai só o texto, como antes.
+ */
+export function buildMessage({ to, subject, text, attachments, companyId = 1, emissor = [] }) {
+  const files = cleanAttachments(attachments);
+  const s = mailSettings();
+  const m = montarEmail({ text, companyId, emissor: [s.from_name, s.from, ...[].concat(emissor || [])], ligado: s.html_marca, rodape: s.from_name });
+  const all = [...(files || []), ...m.inline];
+  return { from: { name: s.from_name, address: s.from }, to, subject, text: m.text, ...(m.html ? { html: m.html } : {}), ...(all.length ? { attachments: all } : {}) };
+}
+
+/**
+ * Envia um e-mail (texto; com a marca SAL também em HTML) com anexos opcionais. Lança erro em português se não der.
+ * `companyId`/`emissor` (opcionais): empresa e nomes de quem emite (ex.: razão social do CNPJ) — Pantanal fica sem a marca SAL.
+ */
+export async function sendMail({ to, subject, text, attachments, companyId = 1, emissor = [] }) {
   if (!isEmail(to)) throw new ValidationError('EMAIL_INVALIDO', 'E-mail de destino inválido');
   const files = cleanAttachments(attachments);
-  if (fake) return fake(files ? { to, subject, text, attachments: files } : { to, subject, text });
+  if (fake) {
+    const message = buildMessage({ to, subject, text, attachments, companyId, emissor });
+    return fake(files ? { to, subject, text, attachments: files } : { to, subject, text }, message); // 173: 2º argumento = mensagem montada
+  }
   if (!mailConfigured()) throw Object.assign(new Error('O envio de e-mail não está configurado (Ajustes › Portal do site).'), { code: 'EMAIL_DESLIGADO' });
-  const s = mailSettings();
   try {
-    await getTransport().sendMail({ from: { name: s.from_name, address: s.from }, to, subject, text, ...(files ? { attachments: files } : {}) });
+    await getTransport().sendMail(buildMessage({ to, subject, text, attachments, companyId, emissor }));
   } catch (err) {
     transport = null;
     const m = String(err?.message || err);
