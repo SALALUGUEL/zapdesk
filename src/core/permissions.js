@@ -104,6 +104,9 @@ export const PERMISSIONS = {
   'governanca.etica': 'Governança: TRATAR os relatos do canal de ética (ler, responder, concluir e marcar impedidos); o conteúdo é confidencial',
   'lion.faq': 'Lion: cadastrar e alterar as perguntas frequentes que o Lion usa para responder clientes no WhatsApp e no chat do site (140); ficam aguardando revisão',
   'backup.cifra': 'Backup: LIGAR ou desligar a cifra da cópia do banco no Dropbox, confirmando que as chaves de recuperação foram baixadas e guardadas fora do Dropbox (159; só administrador)',
+  'frota.alienacao': 'Frota: contratos de alienação/financiamento dos veículos — cadastrar, simular, gerar parcelas em rascunho, quitar e encerrar (170)',
+  'financeiro.aprovar_rascunhos': 'Financeiro: aprovar ou descartar os RASCUNHOS de contas a pagar/receber gerados por alienação, NF de entrada, OC, OS, venda de veículo e sinistro (170)',
+  'compras.nf_entrada': 'Compras: lançar, importar (XML), cancelar a nota fiscal de entrada e gerar os pagamentos dela em rascunho (170)',
   'lion.faq.revisar': 'Lion: REVISAR e ATIVAR (ou desativar) as perguntas frequentes — decisão do dono (P-58, 20/12/2026): quem revisa é o dono/administrador; não dê a outros sem ordem dele',
 };
 
@@ -112,6 +115,7 @@ export const HUMAN_ONLY = new Set(['relatorios.agendar', 'metas.gerenciar', 'fro
 
 HUMAN_ONLY.add('frota.checklist'); // 101: checklist de vistoria configurável (src/frota/vistoria.js)
 HUMAN_ONLY.add('frota.lote'); // 141_frota_foto: ações em lote na lista de veículos (src/frota/ficha-lote.js)
+HUMAN_ONLY.add('frota.alienacao'); HUMAN_ONLY.add('financeiro.aprovar_rascunhos'); HUMAN_ONLY.add('compras.nf_entrada'); // 170_patrimonio (src/frota/alienacao.js, src/frota/p170-base.js, src/compras-170.js)
 
 // SAL DOCS (090): documentos da empresa só por pessoas.
 for (const p of ['ged.ver', 'ged.gerenciar', 'ged.confidencial']) HUMAN_ONLY.add(p);

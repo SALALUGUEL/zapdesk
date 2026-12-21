@@ -53,6 +53,7 @@ import { mountWebchat } from './webchat-routes.js';
 import * as webchat from './webchat.js';
 import { mountPortal, portalRouter } from './portal/routes.js';
 import { frotaRouter } from './frota/routes.js';
+import { frotaPatrimonioRouter } from './frota/p170-routes.js'; // 170: patrimônio da frota, OS e compras (campos LOCAVIA)
 import { licitacoesRouter } from './licitacoes/routes.js';
 import { financeiroRouter } from './financeiro-routes.js';
 import { tarefasRouter, setNotifier as setTaskNotifier } from './tarefas.js';
@@ -1135,6 +1136,7 @@ app.use('/api/financeiro', financeiroRouter({
     sendFile: sendFileWa('Financeiro'),
   },
 }));
+app.use('/api/frota-patrimonio', frotaPatrimonioRouter({ auth })); // 170
 app.use('/api/frota', frotaRouter({
   auth,
   // vistoria: resumo e fotos no WhatsApp do cliente (as fotos entram na conversa, como as demais mídias)
