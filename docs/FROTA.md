@@ -303,3 +303,17 @@ Ver [LIGACOES.md](LIGACOES.md): carros do contrato público, nota → fatura, re
 
 ## Formulário no padrão visual (frente 144)
 O formulário de cadastro desta tela usa `.ds-form`/`.ds-field` (`window.fc`, `public/form-campos.js`): campos agrupados em seções, obrigatórios com *, e o erro aparece embaixo do campo (inclusive o que vem do servidor, quando a mensagem cita o campo). Só apresentação: as regras e as validações continuam no servidor. Ver docs/UX-PADRAO.md.
+
+## Cadastro completo, movimentação com hora e taxas do veículo (169)
+
+Paridade de campos com o LOCAVIA (manuais 05, 06, 04 e 20). Código: `src/frota/cadastro-locavia.js`, migração `169_frota_cadastro` (só acrescenta colunas e tabelas). Tela: bloco "Dados completos (LOCAVIA)" no formulário do veículo, cartão na ficha e botão "🧾 Taxas e movimentações" na lista (`public/cadastros-169.js`, `public/css/cadastros-169.css`).
+
+**Decidido pelo dono em 21/12/2026:** a SAL opera Fleet/CaaS e locação diária desde o começo; o cadastro do veículo serve aos dois.
+
+- **Veículo:** MVA, classificação, ano modelo, combustível, CRV, data de fabricação, portas, passageiros, empresa de posse (CNPJ do grupo), município e UF de emplacamento, cor, potência, cilindradas, tanque, pneus, rastreador, chave reserva, restrição (com motivo), alienação, dados de compra e venda, observações. Grupo (`vehicle_categories.sub_description`) e modelo (`vehicle_models.fipe_code`, `tank_liters`).
+- **Movimentação com data e hora:** saída e devolução gravam `start_time`/`return_time`, combustível de saída e de entrada (`fuel_out`/`fuel_in`) e a autorização de saída usada. Cada saída, devolução e entrada inicial vira uma linha em `fleet_movements`, com quem fez e quando.
+- **Autorização de saída** (`fleet_exit_auths`): obrigatória para veículo com restrição. Tem motivo, validade e cancelamento. Sem ela, a saída é recusada.
+- **Taxas do veículo** (IPVA, licenciamento, seguro obrigatório e outras), separadas dos tipos de cobrança ao cliente: `fleet_tax_types`, `fleet_taxes`, `fleet_tax_values` (parcelas) e `fleet_tax_uf` (padrão por UF). "Gerar pagamento" cria a conta a pagar no Financeiro e "estornar" a desfaz. Só pessoas fazem isso (`frota.taxas.pagar`, HUMAN_ONLY); o Lion nunca gera pagamento.
+- **Avisos:** taxa vencida ou perto de vencer e restrição ativa aparecem nos avisos da Frota.
+
+API (`/api/frota`): `GET /cadastro/meta`, `PUT /cadastro/grupos/:id`, `PUT /cadastro/modelos/:id`, `POST /veiculos/:id/entrada-inicial`, `GET /movimentacoes`, `GET|POST /autorizacoes-saida`, `POST /autorizacoes-saida/:id/cancelar`, `GET|POST /taxas/tipos`, `PUT /taxas/tipos/:id`, `GET|PUT /taxas/uf`, `GET|POST /taxas`, `GET /taxas/:id`, `POST /taxas/:id/valores`, `PUT /taxas/valores/:id`, `POST /taxas/valores/gerar-pagamento`, `POST /taxas/valores/:id/estornar`. Tudo isolado por empresa e unidade, com registro na auditoria.

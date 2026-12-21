@@ -203,3 +203,24 @@ Testes: `test/135-ux-comercial.test.js`.
   acompanhamento da solicitação aparece num `dsAlert` que precisa ser fechado).
 
 Testes: `test/143-comercial-r2.test.js`.
+
+## Cadastro completo de pessoas (169)
+
+Paridade de campos com o LOCAVIA (manual 09 e 20). Código: `src/crm/pessoas-locavia.js`, migração `169_crm_pessoas` (só acrescenta). Tela: cartão "Cadastro completo, situação e crédito" na ficha do cliente e botão "🗂️ Tabelas e regras" na lista (`public/cadastros-169.js`).
+
+- **Pessoa física e jurídica:** estrangeiro e passaporte, RG (órgão, emissão, validade), sexo, estado civil, nacionalidade, inscrição estadual e municipal, área de atuação, grupo econômico, tipo de assinatura, categorias (várias por cliente), vários endereços e vários contatos (com ativo/inativo).
+- **Condutores:** além dos condutores do cliente, existe o condutor avulso (`crm_condutores`), sem cliente. Campos de CNH completos (registro, espelho, UF emissora, primeira habilitação, emissão, observações), filiação, documento, perfil, forma de contato preferida e condutor interno. Botões para gerar condutor a partir do cliente, cliente a partir do condutor e fornecedor a partir do cliente (o fornecedor nasce "em análise").
+- **Tabelas auxiliares** (`crm_aux`): motivos de bloqueio, categorias do cliente, grupos econômicos, áreas de atuação, perfis do condutor e formas de contato.
+- **Análise de crédito manual** (`crm_credit_analyses`): resultado, limite, validade e parecer. Só pessoas registram (`credito.analisar`, HUMAN_ONLY). Não há consulta automática a birô de crédito.
+
+### Situação do cliente e bloqueio de inadimplente
+
+**Decidido pelo dono em 21/12/2026:** inadimplente fica **bloqueado**. Não aprova reserva nem emite contrato. **Só o administrador desbloqueia**, com motivo, e isso fica na auditoria (`crm.cliente_desbloqueado`). A permissão `crm.desbloquear` é HUMAN_ONLY.
+
+- Situações: não informada, liberado, em curso, em débito e bloqueado. O histórico fica em `crm_situacao_log`.
+- **Em débito automático:** vale para todos os clientes por padrão (regra `crm_debito_auto` = ligada). Quem tem cobrança vencida há mais de 3 dias passa a "em débito". A verificação roda de hora em hora e também na hora de aprovar a reserva. O sistema nunca desbloqueia sozinho: depois do pagamento, o administrador libera.
+- Os 3 dias de tolerância (`crm_debito_dias`) cobrem a compensação de boleto e PIX. Foi decisão da equipe técnica e o administrador pode mudar o número.
+- "Em curso" bloqueia só a emissão do contrato. "Em débito" e "bloqueado" bloqueiam aprovação e contrato.
+- O modo `aviso` (só avisa, não bloqueia) continua disponível na regra `crm_bloqueio_modo`, mas o padrão é `bloqueio`.
+
+API (`/api/crm/pessoas`): `GET /meta`, `GET|POST /tabelas`, `PUT /tabelas/:id`, `GET|PUT /config`, `POST /debitos/verificar`, `GET /clientes/:id`, `PUT /clientes/:id/situacao`, `POST /clientes/:id/credito`, `PUT /clientes/:id/categorias`, `POST /clientes/:id/gerar-condutor`, `POST /clientes/:id/gerar-fornecedor`, `POST /enderecos`, `PUT /enderecos/:id`, `POST /contatos`, `PUT /contatos/:id`, `GET|POST /condutores`, `GET|PUT /condutores/:id`, `POST /condutores/:id/gerar-cliente`. A anonimização LGPD também apaga esses dados novos.
