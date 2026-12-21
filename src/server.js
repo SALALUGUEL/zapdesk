@@ -184,6 +184,14 @@ function userFromCookie(header) {
   return u && seg.sessionAlive(hashToken(token), u) ? ativa.aplicarEmpresaAtiva(u, hashToken(token)) : null; // 093: inatividade (se a empresa ligou) e último uso; 111: empresa ativa da sessão
 }
 function auth(req, res, next) {
+  try { return auth1(req, res, next); } catch (err) {
+    // um erro aqui deixava a tela de login sem explicação ("Erro"); agora vai para o log e a resposta diz o que falhou
+    console.error('auth:', req.originalUrl, err);
+    if (res.headersSent) return undefined;
+    return res.status(500).json({ error: `Erro interno ao validar a sessão: ${String(err?.message || err).slice(0, 160)}`, code: 'ERRO_AUTH' });
+  }
+}
+function auth1(req, res, next) {
   req.user = userFromCookie(req.headers.cookie);
   if (!req.user) return res.status(401).json({ error: 'Faça login' });
   if (ativa.foraDoAtendimento(req.user, req.originalUrl)) return res.status(403).json({ error: ativa.MSG_ATENDIMENTO, code: 'ATENDIMENTO_DA_EMPRESA_PRINCIPAL' }); // 111
@@ -342,7 +350,27 @@ app.post('/api/logout', (req, res) => {
 // Setores de um usuário (vazio = atende todos os setores)
 const userDepartments = (userId) => db.prepare('SELECT department_id FROM user_departments WHERE user_id = ?').all(userId).map((r) => r.department_id);
 
-app.get('/api/me', auth, (req, res) => res.json({ ...req.user, permissions: [...userPermissions(req.user)], server_time: Date.now() / 1000, presence: db.prepare('SELECT presence FROM users WHERE id = ?').get(req.user.id)?.presence || 'online', privacy: privacy.privacyOn() && req.user.role !== 'admin', my_requests: privacy.myPending(req.user), ai: ai.aiEnabled(), whatsapp: req.user.atendimento === false ? null : (req.user.role === 'admin' ? wa.getState() : { ...wa.getState(), qr: null }), /* P-47: QR de pareamento só para administrador, como no socket */ team_unread: req.user.atendimento === false ? 0 : team.totalUnread(req.user.id), departments: userDepartments(req.user.id), wait_alert_minutes: Number(getSetting('wait_alert_minutes') || 0) }));
+// Cada parte é lida separada: se uma falhar (dado antigo, tabela nova), o painel ainda abre e o erro vai para o log e para `degradado`
+app.get('/api/me', auth, (req, res) => {
+  const degradado = [];
+  const safe = (nome, fn, padrao) => { try { return fn(); } catch (err) { console.error(`/api/me: falha em ${nome}:`, err); degradado.push(nome); return padrao; } };
+  const semAtendimento = req.user.atendimento === false;
+  const waState = semAtendimento ? null : safe('whatsapp', () => wa.getState(), null);
+  res.json({
+    ...req.user,
+    permissions: safe('permissoes', () => [...userPermissions(req.user)], []),
+    server_time: Date.now() / 1000,
+    presence: safe('presenca', () => db.prepare('SELECT presence FROM users WHERE id = ?').get(req.user.id)?.presence, null) || 'online',
+    privacy: safe('privacidade', () => privacy.privacyOn() && req.user.role !== 'admin', false),
+    my_requests: safe('pedidos', () => privacy.myPending(req.user), []),
+    ai: safe('ia', () => ai.aiEnabled(), false),
+    whatsapp: waState && (req.user.role === 'admin' ? waState : { ...waState, qr: null }), /* P-47: QR de pareamento só para administrador, como no socket */
+    team_unread: semAtendimento ? 0 : safe('equipe', () => team.totalUnread(req.user.id), 0),
+    departments: safe('setores', () => userDepartments(req.user.id), []),
+    wait_alert_minutes: safe('alerta_espera', () => Number(getSetting('wait_alert_minutes') || 0), 0),
+    ...(degradado.length ? { degradado } : {}),
+  });
+});
 
 // ---------- conversas ----------
 app.get('/api/chats', auth, (req, res) => {
