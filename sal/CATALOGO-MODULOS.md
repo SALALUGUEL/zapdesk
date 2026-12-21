@@ -733,3 +733,14 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 | Tecnologia/Segurança | Dependências sem vulnerabilidade conhecida (npm audit) | ✅ | nodemailer 10.6.8; npm audit --omit=dev: 0 (21/12) |
 | UX/UI | Toque ≥ 40px no celular na barra superior, Equipe e Frota | ✅ | public/css/ds.css (QA de 21/12 com aviso 30–39px) |
 
+## Marca SAL — Manual de Aplicação da Marca (21/12/2026, frentes 161–163)
+
+| Módulo | Funcionalidade | Status | Evidência |
+|---|---|---|---|
+| UX/UI | Logo oficial vetorial (4 variações do manual) e regras de aplicação | ✅ | public/marca/, docs/MARCA-SAL.md, docs/marca/Brandbook_SAL.pdf |
+| UX/UI | Painel interno com cores oficiais #B62025/#FFD41B, logo oficial no login, marca d'água, ícones do app e guia do design system | ✅ | 162 public/css/ds.css, public/css/marca.css, public/ds-guia.html#marca |
+| Comercial/Portais | Site público com logo e cores do manual (favicon, og:image, rodapé) | 🟡 | 161 site-aluguenasal/html (versão 20261221b) — falta o dono republicar (P-76) |
+| Faturamento | Documentos externos com logo oficial (contrato, aditivo, aceite, fatura, recibo, notificação, pedido de compra, relatórios contábeis, PDFs do BI, LGPD, Ajuda) | ✅ | 163 src/core/marca.js, test/163-marca-documentos.test.js |
+| Comunicação | E-mails com logo (modelo HTML) | ⬜ | 163 — e-mails hoje são texto puro |
+| UX/UI | Transparência da marca d'água do painel | 🟡 | 162 — o manual não trata; confirmar com o dono (P-77) |
+

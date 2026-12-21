@@ -2522,8 +2522,10 @@ function updateTitle() {
 // ---------------- papel de parede (guardado só neste aparelho) ----------------
 const DOODLE = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160' fill='none' stroke='#dcd1c3' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><path d='M20 40h22l6-8h16l6 8h4v10H20z'/><circle cx='30' cy='50' r='4'/><circle cx='64' cy='50' r='4'/><path d='M100 20h36a6 6 0 0 1 6 6v18a6 6 0 0 1-6 6h-24l-10 8v-8h-2a6 6 0 0 1-6-6V26a6 6 0 0 1 6-6z'/><path d='M30 100a12 12 0 1 1 24 0c0 10-12 20-12 20s-12-10-12-20z'/><circle cx='42' cy='100' r='4'/><path d='M100 96l8 8 18-18'/><path d='M96 130h40M96 140h28'/><path d='M140 110l6-6M146 116l-6 6'/></svg>`)}")`;
 const WALLS = [
-  { id: 'sal', name: 'SAL + Pantanal', bg: 'url("/wallpapers/logos.png") no-repeat, #f6f0e8', size: 'min(88%, 760px) auto, auto' },
-  { id: 'salonly', name: 'Só SAL', bg: 'url("/wallpapers/sal-logo.png") no-repeat, #f6f0e8', size: 'min(70%, 520px) auto, auto' },
+  // 162: logos oficiais (public/marca), lado a lado e separados (sem logo composto), só com a largura definida (proporção
+  // preservada); o véu claro por cima deixa a marca d'água suave sem recolorir o arquivo
+  { id: 'sal', name: 'SAL + Pantanal', bg: 'linear-gradient(rgba(246, 240, 232, .8), rgba(246, 240, 232, .8)), url("/marca/sal-logo.svg") no-repeat, url("/icons/logo-pantanal.png") no-repeat, #f6f0e8', size: 'auto, min(34%, 300px) auto, min(30%, 260px) auto, auto', pos: 'center, 22% 50%, 78% 50%, center' },
+  { id: 'salonly', name: 'Só SAL', bg: 'linear-gradient(rgba(246, 240, 232, .8), rgba(246, 240, 232, .8)), url("/marca/sal-logo.svg") no-repeat, #f6f0e8', size: 'auto, min(56%, 420px) auto, auto' },
   { id: 'padrao', name: 'Padrão', bg: '#e5ddd5' },
   { id: 'desenhos', name: 'Desenhos', bg: `${DOODLE}, #efe7dd`, size: '160px 160px, auto' },
   { id: 'verde', name: 'Verde', bg: '#d9fdd3' },
@@ -2537,12 +2539,12 @@ function localStorageSet(k, v) { try { v == null ? localStorage.removeItem(k) : 
 function applyWall() {
   const v = localStorageGet('wallpaper') || 'sal'; // padrão da empresa: logo da SAL
   const box = $('#messages');
-  if (v.startsWith('data:')) { box.style.setProperty('--wall', `url("${v}") center / cover, #e5ddd5`); box.style.setProperty('--wall-size', 'cover'); }
-  else { const w = WALLS.find((x) => x.id === v) || WALLS[0]; box.style.setProperty('--wall', w.bg); box.style.setProperty('--wall-size', w.size || 'auto'); }
+  if (v.startsWith('data:')) { box.style.setProperty('--wall', `url("${v}") center / cover, #e5ddd5`); box.style.setProperty('--wall-size', 'cover'); box.style.setProperty('--wall-pos', 'center'); }
+  else { const w = WALLS.find((x) => x.id === v) || WALLS[0]; box.style.setProperty('--wall', w.bg); box.style.setProperty('--wall-size', w.size || 'auto'); box.style.setProperty('--wall-pos', w.pos || 'center'); }
 }
 function renderWalls() {
   const cur = localStorageGet('wallpaper') || 'sal';
-  $('#wallGrid').innerHTML = WALLS.map((w) => `<button type="button" class="wall-opt ${cur === w.id ? 'on' : ''}" data-wall="${w.id}" style="background:${w.bg.replace(/"/g, '&quot;')};${w.size ? `background-size:${w.id === 'sal' ? '92% auto, auto' : w.id === 'salonly' ? '85% auto, auto' : w.size};background-position:center` : ''}"><span>${w.name}</span></button>`).join('')
+  $('#wallGrid').innerHTML = WALLS.map((w) => `<button type="button" class="wall-opt ${cur === w.id ? 'on' : ''}" data-wall="${w.id}" style="background:${w.bg.replace(/"/g, '&quot;')};${w.size ? `background-size:${w.id === 'sal' ? 'auto, 40% auto, 36% auto, auto' : w.id === 'salonly' ? 'auto, 64% auto, auto' : w.size};background-position:${w.pos || 'center'}` : ''}"><span>${w.name}</span></button>`).join('')
     + (cur.startsWith('data:') ? `<button type="button" class="wall-opt on" data-wall="custom" style="background-image:url('${cur}')"><span>Sua foto</span></button>` : '');
 }
 function openWall() { renderWalls(); renderBubbles(); $('#wallMsg').textContent = ''; $('#wallDlg').showModal(); }
@@ -3041,7 +3043,7 @@ function applyTheme() {
   const t = localStorageGet('theme') || 'auto';
   const dark = t === 'dark' || (t === 'auto' && darkMq && darkMq.matches);
   if (dark) document.documentElement.dataset.theme = 'dark'; else delete document.documentElement.dataset.theme;
-  const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = dark ? '#4a1714' : '#a8291f';
+  const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = dark ? '#460f11' : '#B62025'; // 162: vermelho oficial da marca (#B62025) e o tom escuro derivado dele
   document.querySelectorAll('[data-theme-opt]').forEach((b) => b.classList.toggle('on', b.dataset.themeOpt === t));
 }
 darkMq?.addEventListener?.('change', applyTheme);

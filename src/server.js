@@ -1626,6 +1626,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/comercial-ux.js"', `src="/comercial-ux.js?v=${BUILD}"`)
   .replace('href="/css/lion.css"', `href="/css/lion.css?v=${BUILD}"`).replace('src="/lion-assistente.js"', `src="/lion-assistente.js?v=${BUILD}"`) // 132
   .replace('href="/css/financeiro.css"', `href="/css/financeiro.css?v=${BUILD}"`)
+  .replace('href="/css/marca.css"', `href="/css/marca.css?v=${BUILD}"`) // 162: marca SAL oficial (docs/MARCA-SAL.md)
   .replace('src="/lion-gestao.js"', `src="/lion-gestao.js?v=${BUILD}"`) // 140
   .replace('src="/tarefas.js"', `src="/tarefas.js?v=${BUILD}"`)
   .replace('src="/empresas.js"', `src="/empresas.js?v=${BUILD}"`)
