@@ -82,4 +82,6 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 - P-67 (21/12, auditoria 154): setores são únicos para o grupo; empresa de licenciado fica sem setores próprios. Se os licenciados forem organizar trabalho por setor, acrescentar company_id aos setores. Quem: dono decide.
 - P-68 (21/12, auditoria 153): envio automático do pedido de compra ao fornecedor depende de definir o canal e o remetente oficiais. Quem: dono.
 - P-69 (21/12, frente 150): carros com documento de seguro e também apólice com prêmio contam os dois até alguém clicar "Ligar à apólice" (aviso na ficha e na apólice); apólice de frota sem lista usa os carros ativos — cadastrar a lista. Quem: equipe da Frota.
+- P-70 (21/12, auditoria 151): republicar o site (site-aluguenasal) na hospedagem com a versão 20261221a — corrige a situação da reserva cortada no celular e troca os diálogos nativos da Minha conta pelos do site. Quem: dono (terminal do hPanel, site-aluguenasal/deploy/no-servidor.sh).
+- P-71 (21/12, auditoria 151): disponibilidade e aprovação contam as unidades da Tabela de preços (a migração 014 pôs 100 carros por modelo: a tela mostra "502" na Popular). Recomendação: ligar a opção 468 (contagem pela Frota real) quando a Frota estiver completa. Quem: dono.
 

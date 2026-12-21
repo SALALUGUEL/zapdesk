@@ -713,4 +713,4 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 | Governança | Manual administrativo (permissões, opções desligadas, integrações, 2FA, auditoria) | ✅ | 155 docs/MANUAL-ADMINISTRATIVO.md |
 | Governança | Documentação de backup, recuperação e rollback | ✅ | 155 docs/BACKUP-RECUPERACAO.md |
 | Governança | Lista de integrações operacionais e dependências externas | ✅ | 155 docs/INTEGRACOES-E-DEPENDENCIAS.md |
-
+| Comercial/Portais | Auditoria final 151: isolamento entre empresas, permissões e Minha conta pelo servidor de verdade; site sem diálogo nativo | ✅ | 151 test/151-auditoria-comercial.test.js, test/151-site-paginas.test.js |
