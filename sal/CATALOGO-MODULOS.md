@@ -632,7 +632,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Módulo | Funcionalidade | Status | Evidência |
 |---|---|---|---|
 | SAL BI | DRE gerencial mês a mês, TCO por carro, aging de contas a pagar, PDF do hub e favoritos | ✅ | 139 src/bi-gerencial.js |
-| SAL BI | Seguro/IPVA no TCO como valores informativos | 🟡 | 139 — confirmar regra com o dono (P-57) |
+| SAL BI | Seguro/IPVA no TCO como valores informativos | ✅ | 149 — decidido pelo dono (P-57): agora são custo do carro |
 | Lion | Setor de cada assunto em Ajustes, resumo no encaminhamento, 👍/👎 e indicadores no BI | ✅ | 140 src/lion/gestao.js |
 | Lion | FAQ da empresa com revisão humana antes de publicar | ✅ | 140 docs/LION-ASSISTENTE.md |
 | SAL CORE | Painel principal r2: personalizar, comparação, agenda do dia, filtro de unidade, tempo real, SAL DOCS | ✅ | 142 src/painel-exec.js |
@@ -673,3 +673,17 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | SAL UX/UI | Formulários r3 em .ds-form (RH documento/afastamento; Jurídico parte/prazo/audiência/documento; Compras emitir/receber) | ✅ | 147 |
 | Impressão | Contrato impresso e relatório LGPD estouram a largura no celular | ✅ | 148 (A4 igual) |
 | Comercial | Foto do modelo de veículo por arquivo cifrado (endereço antigo ainda vale) | ✅ | 148 src/lion/modelo-foto.js |
+
+### Frente 149 (20/12/2026) — seguro e IPVA como custo do carro (decisão do dono, P-57)
+Regra: seguro e IPVA/licenciamento são custo do carro: vêm dos documentos do veículo (seguro com valor e vigência; IPVA e licenciamento com valor e exercício), rateados mês a mês pela vigência (apólice anual ÷ 12; IPVA nos 12 meses do exercício; sem vigência, no mês da data do documento, sinalizado), na Rentabilidade, no TCO, no BI e na Precificação. O custo fixo mensal do carro é só parcela, rastreador e outros. A conta a pagar ligada ao documento ou gerada por ele é o pagamento do documento e não soma de novo.
+
+| Módulo | Funcionalidade | Status | Evidência |
+|---|---|---|---|
+| Frota/Finanças | Seguro e IPVA/licenciamento como custo do carro pelos documentos, rateados pela vigência (função única) | ✅ | src/frota/custos-documentos.js, test/frente149-custo-documentos.test.js |
+| Frota | Documento de seguro (valor + vigência) e IPVA/licenciamento (valor + exercício) obrigatórios | ✅ | migração 149 |
+| Frota | Aviso "Revise o custo fixo mensal" + "Já revisei" auditado (sem alterar valores) | ✅ | src/frota/custo-carro.js |
+| Financeiro | Conta a pagar ligada ao documento do carro, sem dupla contagem; gerar, ligar e desligar auditados, só humano | ✅ | src/frota/custo-carro.js |
+| BI | TCO por carro com seguro e IPVA no custo | ✅ | src/bi-gerencial.js |
+| Precificação | Pneus fora das partes do custo | ⬜ | P-63 (dono decide) |
+| Frota | Prêmio da apólice coletiva repartido por carro | ⬜ | P-64 (dono decide) |
+| Frota | Valor de IPVA/licenciamento buscado na Sefaz/Detran-MT | ⛔ | integração e credencial |

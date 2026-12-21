@@ -73,3 +73,6 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 - P-60 (20/12, frente 143): conceder consentimento de marketing pelo formulário do CRM agora exige evidência (mesma regra do Marketing). Todo atendente tem "CRM: editar"; perfil só leitura é decisão do dono. Impacto baixo.
 - P-61 (20/12, frente 146): o pedido de reserva gerado de um contrato público usa a Tabela de preços; decidir se deve usar o valor contratado. Quem: dono (regra comercial).
 - P-62 (20/12, frente 148): reenviar como arquivo as fotos de modelo de veículo hoje cadastradas por endereço (Comercial › Tabela de preços, marcadas "· foto por endereço"); depois disso o dev tira https: da CSP de imagens. Quem: equipe comercial. Impacto: segurança, baixo.
+- P-63 (20/12, frente 149): a Precificação não soma pneus no custo do carro; o preço sugerido sai abaixo do real. Incluir? Quem: dono.
+- P-64 (20/12, frente 149): apólice de seguro coletiva (vários carros): hoje lança-se um documento de seguro em cada carro, repartindo o valor à mão. Repartir automaticamente? Quem: dono.
+- P-65 (20/12, frente 149): equipe da Frota revisar o custo fixo mensal dos carros que mostram o aviso (tirar seguro e IPVA, que agora vêm dos documentos) e clicar "Já revisei". Até isso, esses carros contam seguro/IPVA duas vezes. Quem: equipe da Frota.
