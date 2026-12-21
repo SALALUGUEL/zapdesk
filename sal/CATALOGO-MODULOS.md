@@ -468,7 +468,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Comercial | Unidade do pedido/contrato | ✅ | 102_rent_unidade |
 | Precificação | Tarifa semanal/mensal na cotação (opção desligada) | 🟡 | periodTier; ligar é decisão do dono |
 | Comercial | Aprovação contando carros da Frota/unidade | ⛔ | decisão do dono |
-| Comercial | Temporadas aplicadas na cotação | ✅ | 110 cotação; 115 prorrogação/devolução/troca (opção desligada) |
+| Comercial | Temporadas aplicadas na cotação | 🟡 | 110 cotação; 115 prorrogação/devolução/troca — opção desligada por padrão; ligar exige precos.aprovar (auditoria 151) |
 | Contabilidade | Acordos de cobrança sem receita em dobro (corrige contagem dupla) | ✅ | src/contabilidade.js (097); test/accounting-tax-contabil.test.js |
 | Contabilidade | Depreciação até a data da venda + taxa anual | ✅ | vehicleQuota |
 | Contabilidade | Baixa do carro vendido com ganho/perda de capital | ✅ | acc_vehicle_disposals (097) |
@@ -513,7 +513,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Financeiro | Pagamento online de reserva lançado como recebido no Financeiro | ✅ | 119 (src/fin-reserva-online.js) |
 | Pagamentos | Estorno iniciado pelo sistema (devolver pelo Asaas) | ⛔ | P-05 (chave do Asaas) |
 
-| Locações | Temporada nas diárias extras por atraso (fechamento) | ✅ | 121 (src/rent/fechamento.js) |
+| Locações | Temporada nas diárias extras por atraso (fechamento) | 🟡 | 121 (src/rent/fechamento.js) — mesma opção de temporada, desligada por padrão (auditoria 151) |
 | SAL Security | Envios por WhatsApp de outras empresas (financeiro, vistoria, avisos de governança/GED) pelo número da principal | ⛔ | decisão do dono (P-49) |
 
 | M25 Migração | Lotes de importação por entidade (XLSX/CSV) com mapeamento salvo; coluna sem par vira observação | ✅ | 118 src/migracao.js |
