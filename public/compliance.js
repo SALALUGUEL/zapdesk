@@ -508,7 +508,7 @@
     if (!hint) { hint = document.createElement('div'); hint.id = 'login2faHint'; hint.className = 'small-note'; input.after(hint); }
     if (data.method !== 'whatsapp') {
       hint.classList.add('hidden');
-      input.placeholder = 'Código de 6 dígitos do aplicativo (ou de recuperação)';
+      input.placeholder = 'Código do aplicativo ou de recuperação';
       return;
     }
     hint.classList.remove('hidden');
