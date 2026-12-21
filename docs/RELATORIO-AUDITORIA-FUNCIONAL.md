@@ -1,6 +1,6 @@
 # Relatório de auditoria funcional — Plataforma SAL
 
-Data: 21/12/2026. Base do levantamento: commit `71bae9d` (último commit de `origin/main` nesta data). Documento gerado na frente 158 a partir das fontes listadas abaixo; nada aqui foi conferido em produção.
+Data: 21/12/2026. Base do levantamento: commit `71bae9d` (catálogo e auditorias), com a tabela de Publicações atualizada até `f49af24` (21/12/2026). Documento gerado na frente 158 a partir das fontes listadas abaixo; nada aqui foi conferido em produção.
 
 ## 1. Fontes
 
@@ -18,20 +18,20 @@ Cada funcionalidade recebe **exatamente uma** situação. A decisão segue esta 
 2. Status ⛔ ou 🟡 → a classificação dada pela auditoria da área (151–154): **pendente de configuração**, **dependente de terceiro**, **dependente do proprietário** ou **não implementada**. Se duas auditorias divergem, vale a mais restritiva (não implementada > terceiro > proprietário > configuração). Sem registro de auditoria, pela observação do catálogo: menção a decisão do dono, P-19 ou P-22 → dependente do proprietário; caso contrário → dependente de terceiro.
 3. Status ✅ que a auditoria da área marcou como "pendente de configuração" (ex.: depende da chave da IA, de ligar uma opção desligada ou de publicar o site) → **pendente de configuração**.
 4. Demais ✅, em escada:
-   - **publicada** = entrou em `main` **e** está coberta por uma linha da tabela de Publicações. Conferência: (a) quando a observação do catálogo cita o número da frente/migração 086–149, vale o commit da linha da tabela que cita essa frente; (b) itens das seções "Frente 149" e "P-63" vão para `94c2145` e `3287455`; (c) nos demais, o primeiro commit da tabela cuja árvore já contém o arquivo de teste citado (ou, sem teste, o arquivo de código/documento citado). Itens das frentes 150–155 ficaram **depois** da última publicação registrada (`3287455`, 20/12/2026 23h23) e não são classificados como publicados, embora já estejam em `origin/main`.
+   - **publicada** = entrou em `main` **e** está coberta por uma linha da tabela de Publicações. Conferência: (a) quando a observação do catálogo cita o número da frente/migração 086–149, vale o commit da linha da tabela que cita essa frente; (b) itens das seções "Frente 149" e "P-63" vão para `94c2145` e `3287455`; itens da frente 150 vão para `a6af969` (21/12 01h03) e os das auditorias 151–155 para `71bae9d` (21/12 01h26); (c) nos demais, o primeiro commit da tabela cuja árvore já contém o arquivo de teste citado (ou, sem teste, o arquivo de código/documento citado; testes novos das auditorias 151–155 não servem de âncora para itens antigos).
    - **testada** = há teste automatizado em `test/` que cobre a funcionalidade (arquivo citado na tabela), mas sem publicação registrada.
    - **implementada** = há código ou documento, sem teste automatizado aplicável e sem publicação registrada.
 5. **Validada operacionalmente** = só com registro explícito de uso real pela equipe. **Nenhum** registro desse tipo foi encontrado: as 586 linhas das quatro auditorias trazem "validada: aguarda homologação"; a busca por "uso real", "homologad", "validada operacional" em `sal/` e `docs/` não achou registro de uso pela equipe; o ambiente de homologação separado continua pendente (P-08, aberta). Por isso **nenhuma funcionalidade foi classificada assim — a validação operacional cabe ao dono e à equipe**, usando o sistema no dia a dia e registrando o resultado.
 
-Observação: "publicada" também é uma situação "testada" na prática — dos 532 itens publicados, 509 citam arquivo de teste (coluna Evidência da seção 8); os 23 restantes são processo, documentação ou visual (sem teste automatizado aplicável).
+Observação: "publicada" também é uma situação "testada" na prática — dos 548 itens publicados, 521 citam arquivo de teste (coluna Evidência da seção 8); os 27 restantes são processo, documentação ou visual (sem teste automatizado aplicável).
 
 ## 3. Resumo geral
 
 | Situação | Funcionalidades | % |
 |---|---:|---:|
-| implementada | 4 | 0,6% |
-| testada | 12 | 1,9% |
-| publicada | 532 | 82,2% |
+| implementada | 0 | 0,0% |
+| testada | 0 | 0,0% |
+| publicada | 548 | 84,7% |
 | validada operacionalmente | 0 | 0,0% |
 | pendente de configuração | 19 | 2,9% |
 | dependente de terceiro | 44 | 6,8% |
@@ -43,9 +43,9 @@ Cruzamento com o status do catálogo:
 
 | Situação | ✅ | 🟡 | ⬜ | ⛔ |
 |---|---:|---:|---:|---:|
-| implementada | 4 | 0 | 0 | 0 |
-| testada | 12 | 0 | 0 | 0 |
-| publicada | 532 | 0 | 0 | 0 |
+| implementada | 0 | 0 | 0 | 0 |
+| testada | 0 | 0 | 0 | 0 |
+| publicada | 548 | 0 | 0 | 0 |
 | validada operacionalmente | 0 | 0 | 0 | 0 |
 | pendente de configuração | 10 | 7 | 0 | 2 |
 | dependente de terceiro | 0 | 4 | 0 | 40 |
@@ -80,6 +80,8 @@ Itens publicados por publicação registrada (commit da tabela em que o item apa
 | `d551175` | 20/12/2026 20h18 | 5 |
 | `94c2145` | 20/12/2026 22h17 | 6 |
 | `3287455` | 20/12/2026 23h23 | 1 |
+| `a6af969` | 21/12/2026 01h03 | 5 |
+| `71bae9d` | 21/12/2026 01h26 | 11 |
 
 ## 4. Resumo por módulo
 
@@ -89,14 +91,14 @@ Legenda: Impl. = implementada; Test. = testada; Publ. = publicada; Valid. = vali
 
 | Módulo | Total | Impl. | Test. | Publ. | Valid. | Config. | Terc. | Propr. | Não impl. |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Governança | 26 | 4 | 0 | 19 | 0 | 0 | 2 | 1 | 0 |
+| Governança | 26 | 0 | 0 | 23 | 0 | 0 | 2 | 1 | 0 |
 | Societário | 4 | 0 | 0 | 3 | 0 | 0 | 0 | 1 | 0 |
-| Multiempresa | 11 | 0 | 2 | 8 | 0 | 0 | 0 | 0 | 1 |
+| Multiempresa | 11 | 0 | 0 | 10 | 0 | 0 | 0 | 0 | 1 |
 | CRM | 14 | 0 | 0 | 11 | 0 | 1 | 1 | 1 | 0 |
 | Atendimento | 16 | 0 | 0 | 11 | 0 | 3 | 2 | 0 | 0 |
 | Comercial | 23 | 0 | 0 | 16 | 0 | 4 | 1 | 2 | 0 |
 | Contratos | 7 | 0 | 0 | 5 | 0 | 0 | 1 | 1 | 0 |
-| Frota | 37 | 0 | 5 | 26 | 0 | 0 | 4 | 0 | 2 |
+| Frota | 37 | 0 | 0 | 31 | 0 | 0 | 4 | 0 | 2 |
 | Patrimônio | 10 | 0 | 0 | 10 | 0 | 0 | 0 | 0 | 0 |
 | Manutenção | 11 | 0 | 0 | 11 | 0 | 0 | 0 | 0 | 0 |
 | Vistoria | 2 | 0 | 0 | 2 | 0 | 0 | 0 | 0 | 0 |
@@ -110,7 +112,7 @@ Legenda: Impl. = implementada; Test. = testada; Publ. = publicada; Valid. = vali
 | Financeiro | 41 | 0 | 0 | 31 | 0 | 2 | 2 | 2 | 4 |
 | Faturamento | 20 | 0 | 0 | 17 | 0 | 1 | 1 | 1 | 0 |
 | Contratos/Frota | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 |
-| Contabilidade | 22 | 0 | 3 | 15 | 0 | 0 | 3 | 0 | 1 |
+| Contabilidade | 22 | 0 | 0 | 18 | 0 | 0 | 3 | 0 | 1 |
 | Fiscal | 15 | 0 | 0 | 11 | 0 | 0 | 4 | 0 | 0 |
 | RH | 25 | 0 | 0 | 21 | 0 | 0 | 2 | 0 | 2 |
 | Jurídico | 17 | 0 | 0 | 15 | 0 | 0 | 1 | 1 | 0 |
@@ -165,9 +167,9 @@ Legenda: Impl. = implementada; Test. = testada; Publ. = publicada; Valid. = vali
 | SAL TENDER | 3 | 0 | 0 | 2 | 0 | 0 | 0 | 1 | 0 |
 | Impressão | 1 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
 | Frota/Finanças | 1 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
-| Frota/Suprimentos | 1 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Comercial/Portais | 1 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| **Total** | **647** | **4** | **12** | **532** | **0** | **19** | **44** | **23** | **13** |
+| Frota/Suprimentos | 1 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
+| Comercial/Portais | 1 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
+| **Total** | **647** | **0** | **0** | **548** | **0** | **19** | **44** | **23** | **13** |
 
 ## 5. Não implementadas, dependentes e pendentes de configuração
 
@@ -292,33 +294,39 @@ Motivo = observação do catálogo (resumida) e, quando houver, a pendência reg
 | 516 | Locações | Temporada nas diárias extras por atraso (fechamento) | 🟡 | 121 (src/rent/fechamento.js) — mesma opção de temporada, desligada por padrão (auditoria 151) — auditoria: Mesma opção da linha "Temporadas aplicadas na cotação" | P-31*, P-46* | P-31: dono |
 | 668 | SAL Security | img-src sem https: (foto do modelo por arquivo) | 🟡 | 148 envio por arquivo pronto; tirar https: quando não restar modelo com foto por endereço (P-62) — auditoria: P-62: trocar as fotos de modelo por endereço por arquivo; depois tirar https: do img-src. | P-62 | P-62: equipe comercial |
 
-## 6. Testadas ou implementadas, mas ainda sem publicação registrada
+## 6. Publicações de 21/12/2026 (frente 150 e auditorias 151–155)
 
-Estão em `origin/main` (`71bae9d`), mas entraram depois da última linha da tabela de Publicações (`3287455`). O `deploy/auto-update.sh` puxa o `main` a cada 10 min; não há, porém, registro de conferência no ar dessas versões — por isso ficam fora de "publicada" até ganharem uma linha na tabela.
+Com as linhas de 21/12 na tabela de Publicações, nenhuma funcionalidade ✅ ficou como só "testada" ou só "implementada". Entraram como publicadas: frente 150 em `a6af969` (21/12 01h03; a tabela registra "no ar às 01h14", rota nova respondendo 401) e auditorias 151–155 em `71bae9d` (21/12 01h26; QA visual integrado 197 telas, 0 problemas). A coordenação informou ainda a conferência no ar às 01h39 (md5 de css/frota.css e login em produção) e a publicação de `f49af24` às 01h41 (só o texto do campo de código no login, sem funcionalidade do catálogo); esses dois dados vieram da coordenação e não estavam na tabela na hora da leitura.
 
-| Linha | Módulo | Funcionalidade | Situação | Teste |
-|---:|---|---|---|---|
-| 685 | Frota | Prêmio da apólice coletiva repartido por carro | testada | `test/frente150-apolice-coletiva.test.js` |
-| 693 | Frota | Apólice coletiva: prêmio dividido automaticamente entre os carros (mesmo valor na Rentabilidade, TCO, BI e Precificação) | testada | `test/frente150-apolice-coletiva.test.js` |
-| 694 | Frota | Quadro "Divisão do prêmio por carro" na apólice, com CSV | testada | `test/frente150-apolice-coletiva.test.js` |
-| 695 | Frota | Documento de seguro ligado à apólice, aviso de provável duplicado e botão para ligar | testada | `test/frente150-apolice-coletiva.test.js` |
-| 696 | Frota | Conta a pagar do prêmio nunca é custo do carro (mesmo com placa) | testada | `test/frente150-apolice-coletiva.test.js` |
-| 704 | Contabilidade | Baixa com juros/multa ou desconto contabilizada com a diferença em conta própria (sem resto em Clientes/Fornecedores) | testada | `test/frente152-consistencia-fin-contabil.test.js` |
-| 705 | Contabilidade | Divergências: baixa sem conta que ganhou movimentação de caixa; valor alterado depois de contabilizado | testada | `test/frente152-consistencia-fin-contabil.test.js` |
-| 706 | Contabilidade | Conferência automatizada Caixa × balancete × Financeiro × DRE × BI | testada | `test/frente152-consistencia-fin-contabil.test.js` |
-| 708 | Frota/Suprimentos | Rotas de reprovação, transferência, chaves, preventiva, pneus, recall, venda, sinistro, pedágio e patrimônio testadas por HTTP com permissã… | testada | `test/auditoria153-operacao-http.test.js` |
-| 709 | Multiempresa | Varredura automática de todas as rotas GET (empresa do grupo e licenciado) | testada | `test/154-auditoria-multiempresa.test.js` |
-| 710 | Multiempresa | Setores da SAL escondidos da empresa de licenciado (RH, Tarefas, Qualidade, Lion) | testada | `test/154-auditoria-modulos.test.js` |
-| 712 | Governança | Manual de operação do dia a dia por módulo (não técnico) | implementada | sem teste (documentação) |
-| 713 | Governança | Manual administrativo (permissões, opções desligadas, integrações, 2FA, auditoria) | implementada | sem teste (documentação) |
-| 714 | Governança | Documentação de backup, recuperação e rollback | implementada | sem teste (documentação) |
-| 715 | Governança | Lista de integrações operacionais e dependências externas | implementada | sem teste (documentação) |
-| 716 | Comercial/Portais | Auditoria final 151: isolamento entre empresas, permissões e Minha conta pelo servidor de verdade; site sem diálogo nativo | testada | `test/151-auditoria-comercial.test.js`, `test/151-site-paginas.test.js` |
+| Linha | Módulo | Funcionalidade | Situação | Publicação | Teste |
+|---:|---|---|---|---|---|
+| 685 | Frota | Prêmio da apólice coletiva repartido por carro | publicada | `a6af969` | `test/frente150-apolice-coletiva.test.js` |
+| 693 | Frota | Apólice coletiva: prêmio dividido automaticamente entre os carros (mesmo valor na Rentabilidade, TCO, BI e Precificação) | publicada | `a6af969` | `test/frente150-apolice-coletiva.test.js` |
+| 694 | Frota | Quadro "Divisão do prêmio por carro" na apólice, com CSV | publicada | `a6af969` | `test/frente150-apolice-coletiva.test.js` |
+| 695 | Frota | Documento de seguro ligado à apólice, aviso de provável duplicado e botão para ligar | publicada | `a6af969` | `test/frente150-apolice-coletiva.test.js` |
+| 696 | Frota | Conta a pagar do prêmio nunca é custo do carro (mesmo com placa) | publicada | `a6af969` | `test/frente150-apolice-coletiva.test.js` |
+| 697 | Frota | Parcela do prêmio lançada à mão no Financeiro com placa reconhecida como pagamento da apólice | não implementada | `a6af969` | sem teste |
+| 698 | Frota | Lista geral de documentos duplicados com apólice na aba Documentos e chaves | não implementada | `a6af969` | sem teste |
+| 699 | Sinistros | Reembolso do prêmio de apólice cancelada | dependente de terceiro | `a6af969` | sem teste |
+| 704 | Contabilidade | Baixa com juros/multa ou desconto contabilizada com a diferença em conta própria (sem resto em Clientes/Fornecedores) | publicada | `71bae9d` | `test/frente152-consistencia-fin-contabil.test.js` |
+| 705 | Contabilidade | Divergências: baixa sem conta que ganhou movimentação de caixa; valor alterado depois de contabilizado | publicada | `71bae9d` | `test/frente152-consistencia-fin-contabil.test.js` |
+| 706 | Contabilidade | Conferência automatizada Caixa × balancete × Financeiro × DRE × BI | publicada | `71bae9d` | `test/frente152-consistencia-fin-contabil.test.js` |
+| 707 | Contabilidade | Adiantamentos/reembolsos rateados classificados por categoria e conta de adiantamento | não implementada | `71bae9d` | sem teste |
+| 708 | Frota/Suprimentos | Rotas de reprovação, transferência, chaves, preventiva, pneus, recall, venda, sinistro, pedágio e patrimônio testadas por HTTP com permissã… | publicada | `71bae9d` | `test/auditoria153-operacao-http.test.js` |
+| 709 | Multiempresa | Varredura automática de todas as rotas GET (empresa do grupo e licenciado) | publicada | `71bae9d` | `test/154-auditoria-multiempresa.test.js` |
+| 710 | Multiempresa | Setores da SAL escondidos da empresa de licenciado (RH, Tarefas, Qualidade, Lion) | publicada | `71bae9d` | `test/154-auditoria-modulos.test.js` |
+| 712 | Governança | Manual de operação do dia a dia por módulo (não técnico) | publicada | `71bae9d` | sem teste |
+| 713 | Governança | Manual administrativo (permissões, opções desligadas, integrações, 2FA, auditoria) | publicada | `71bae9d` | sem teste |
+| 714 | Governança | Documentação de backup, recuperação e rollback | publicada | `71bae9d` | sem teste |
+| 715 | Governança | Lista de integrações operacionais e dependências externas | publicada | `71bae9d` | sem teste |
+| 716 | Comercial/Portais | Auditoria final 151: isolamento entre empresas, permissões e Minha conta pelo servidor de verdade; site sem diálogo nativo | publicada | `71bae9d` | `test/151-auditoria-comercial.test.js`, `test/151-site-paginas.test.js` |
+
+Linhas 697, 698 (⬜), 699 e 707 aparecem acima porque pertencem à frente 150/152, mas a situação delas continua sendo a do catálogo (não implementada / dependente).
 
 ## 7. Divergências encontradas entre as fontes
 
 - **70 funcionalidades do catálogo não têm registro nas auditorias 151–154** (comparação pelo par módulo + funcionalidade). São sobretudo Licenciamento/Marketplace, Central de integrações, Logística, itens de UX/UI da onda 3 e os itens da frente 150 e da auditoria final, acrescentados ou renomeados depois. Para elas a situação vem só do catálogo e do teste citado. Linhas: 240, 241, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 286, 345, 492, 554, 555, 557, 565, 616, 617, 618, 619, 620, 621, 649, 650, 655, 656, 657, 658, 659, 670, 671, 693, 694, 695, 696, 697, 698, 699, 705, 706, 707, 708, 709, 710, 711, 712, 713, 714, 715, 716.
-- Linha 685 ("Prêmio da apólice coletiva repartido por carro"): a auditoria 153 registrou "dependente do proprietário" (P-64 ainda em aberto naquele momento); depois o dono decidiu a P-64 e a frente 150 implementou (catálogo ✅, `test/frente150-apolice-coletiva.test.js`). Aqui vale o catálogo atual: **testada**, ainda sem publicação.
+- Linha 685 ("Prêmio da apólice coletiva repartido por carro"): a auditoria 153 registrou "dependente do proprietário" (P-64 ainda em aberto naquele momento); depois o dono decidiu a P-64 e a frente 150 implementou (catálogo ✅, `test/frente150-apolice-coletiva.test.js`). Aqui vale o catálogo atual: **publicada** em `a6af969`.
 - Linhas 503, 548 e 606 (⬜): a auditoria classificou como "dependente do proprietário"; pela regra 1 ficam como **não implementada** (não há código), com a decisão do dono indicada no motivo (P-49/P-52/P-54).
 - Linha 50 ("Chat do site"): a auditoria 154 marcou "implementada e testada" e a 151 "pendente de configuração" (ligar em Ajustes e publicar o site). Vale a mais restritiva: **pendente de configuração**.
 - Linha 556 (⛔ "Busca automática do índice"): a auditoria 152 registra "não implementada" (de propósito: o percentual é informado por pessoa); mantida assim.
@@ -955,34 +963,34 @@ Linha = número da linha em `sal/CATALOGO-MODULOS.md` nesta data. Evidência = t
 | 682 | Financeiro | Conta a pagar ligada ao documento do carro, sem dupla contagem; gerar, ligar e desligar auditados, só humano | ✅ | publicada | teste: `test/frente149-custo-documentos.test.js`; publicação: `94c2145` (20/12/2026 22h17); auditoria 152 |
 | 683 | BI | TCO por carro com seguro e IPVA no custo | ✅ | publicada | teste: `test/frente149-custo-documentos.test.js`; publicação: `94c2145` (20/12/2026 22h17); auditoria 154 |
 | 684 | Precificação | Pneus nas partes do custo | ✅ | publicada | teste: `test/precificacao.test.js`; publicação: `3287455` (20/12/2026 23h23); P-63; auditoria 151 |
-| 685 | Frota | Prêmio da apólice coletiva repartido por carro | ✅ | testada | teste: `test/frente150-apolice-coletiva.test.js`; não publicada: frente 150, depois da última publicação registrada (3287455); P-64; auditoria 153 |
+| 685 | Frota | Prêmio da apólice coletiva repartido por carro | ✅ | publicada | teste: `test/frente150-apolice-coletiva.test.js`; publicação: `a6af969` (21/12/2026 01h03); P-64; auditoria 153 |
 | 686 | Frota | Valor de IPVA/licenciamento buscado na Sefaz/Detran-MT | ⛔ | dependente de terceiro | auditoria 153 |
-| 693 | Frota | Apólice coletiva: prêmio dividido automaticamente entre os carros (mesmo valor na Rentabilidade, TCO, BI e Precificação) | ✅ | testada | teste: `test/frente150-apolice-coletiva.test.js`; não publicada: frente 150, depois da última publicação registrada (3287455); sem registro nas auditorias 151–154 |
-| 694 | Frota | Quadro "Divisão do prêmio por carro" na apólice, com CSV | ✅ | testada | teste: `test/frente150-apolice-coletiva.test.js`; não publicada: frente 150, depois da última publicação registrada (3287455); sem registro nas auditorias 151–154 |
-| 695 | Frota | Documento de seguro ligado à apólice, aviso de provável duplicado e botão para ligar | ✅ | testada | teste: `test/frente150-apolice-coletiva.test.js`; não publicada: frente 150, depois da última publicação registrada (3287455); sem registro nas auditorias 151–154 |
-| 696 | Frota | Conta a pagar do prêmio nunca é custo do carro (mesmo com placa) | ✅ | testada | teste: `test/frente150-apolice-coletiva.test.js`; não publicada: frente 150, depois da última publicação registrada (3287455); sem registro nas auditorias 151–154 |
+| 693 | Frota | Apólice coletiva: prêmio dividido automaticamente entre os carros (mesmo valor na Rentabilidade, TCO, BI e Precificação) | ✅ | publicada | teste: `test/frente150-apolice-coletiva.test.js`; publicação: `a6af969` (21/12/2026 01h03); sem registro nas auditorias 151–154 |
+| 694 | Frota | Quadro "Divisão do prêmio por carro" na apólice, com CSV | ✅ | publicada | teste: `test/frente150-apolice-coletiva.test.js`; publicação: `a6af969` (21/12/2026 01h03); sem registro nas auditorias 151–154 |
+| 695 | Frota | Documento de seguro ligado à apólice, aviso de provável duplicado e botão para ligar | ✅ | publicada | teste: `test/frente150-apolice-coletiva.test.js`; publicação: `a6af969` (21/12/2026 01h03); sem registro nas auditorias 151–154 |
+| 696 | Frota | Conta a pagar do prêmio nunca é custo do carro (mesmo com placa) | ✅ | publicada | teste: `test/frente150-apolice-coletiva.test.js`; publicação: `a6af969` (21/12/2026 01h03); sem registro nas auditorias 151–154 |
 | 697 | Frota | Parcela do prêmio lançada à mão no Financeiro com placa reconhecida como pagamento da apólice | ⬜ | não implementada | sem registro nas auditorias 151–154 |
 | 698 | Frota | Lista geral de documentos duplicados com apólice na aba Documentos e chaves | ⬜ | não implementada | sem registro nas auditorias 151–154 |
 | 699 | Sinistros | Reembolso do prêmio de apólice cancelada | ⛔ | dependente de terceiro | sem registro nas auditorias 151–154 |
-| 704 | Contabilidade | Baixa com juros/multa ou desconto contabilizada com a diferença em conta própria (sem resto em Clientes/Fornecedores) | ✅ | testada | teste: `test/frente152-consistencia-fin-contabil.test.js`; não publicada: frente 152, depois da última publicação registrada (3287455); P-18; auditoria 152 |
-| 705 | Contabilidade | Divergências: baixa sem conta que ganhou movimentação de caixa; valor alterado depois de contabilizado | ✅ | testada | teste: `test/frente152-consistencia-fin-contabil.test.js`; não publicada: frente 152, depois da última publicação registrada (3287455); sem registro nas auditorias 151–154 |
-| 706 | Contabilidade | Conferência automatizada Caixa × balancete × Financeiro × DRE × BI | ✅ | testada | teste: `test/frente152-consistencia-fin-contabil.test.js`; não publicada: frente 152, depois da última publicação registrada (3287455); sem registro nas auditorias 151–154 |
+| 704 | Contabilidade | Baixa com juros/multa ou desconto contabilizada com a diferença em conta própria (sem resto em Clientes/Fornecedores) | ✅ | publicada | teste: `test/frente152-consistencia-fin-contabil.test.js`; publicação: `71bae9d` (21/12/2026 01h26); P-18; auditoria 152 |
+| 705 | Contabilidade | Divergências: baixa sem conta que ganhou movimentação de caixa; valor alterado depois de contabilizado | ✅ | publicada | teste: `test/frente152-consistencia-fin-contabil.test.js`; publicação: `71bae9d` (21/12/2026 01h26); sem registro nas auditorias 151–154 |
+| 706 | Contabilidade | Conferência automatizada Caixa × balancete × Financeiro × DRE × BI | ✅ | publicada | teste: `test/frente152-consistencia-fin-contabil.test.js`; publicação: `71bae9d` (21/12/2026 01h26); sem registro nas auditorias 151–154 |
 | 707 | Contabilidade | Adiantamentos/reembolsos rateados classificados por categoria e conta de adiantamento | ⬜ | não implementada | P-66; sem registro nas auditorias 151–154 |
-| 708 | Frota/Suprimentos | Rotas de reprovação, transferência, chaves, preventiva, pneus, recall, venda, sinistro, pedágio e patrimônio testadas por HTTP com permissão e isolamento | ✅ | testada | teste: `test/auditoria153-operacao-http.test.js`; não publicada: frente 153, depois da última publicação registrada (3287455); sem registro nas auditorias 151–154 |
-| 709 | Multiempresa | Varredura automática de todas as rotas GET (empresa do grupo e licenciado) | ✅ | testada | teste: `test/154-auditoria-multiempresa.test.js`; não publicada: frente 154, depois da última publicação registrada (3287455); sem registro nas auditorias 151–154 |
-| 710 | Multiempresa | Setores da SAL escondidos da empresa de licenciado (RH, Tarefas, Qualidade, Lion) | ✅ | testada | teste: `test/154-auditoria-modulos.test.js`; não publicada: frente 154, depois da última publicação registrada (3287455); sem registro nas auditorias 151–154 |
+| 708 | Frota/Suprimentos | Rotas de reprovação, transferência, chaves, preventiva, pneus, recall, venda, sinistro, pedágio e patrimônio testadas por HTTP com permissão e isolamento | ✅ | publicada | teste: `test/auditoria153-operacao-http.test.js`; publicação: `71bae9d` (21/12/2026 01h26); sem registro nas auditorias 151–154 |
+| 709 | Multiempresa | Varredura automática de todas as rotas GET (empresa do grupo e licenciado) | ✅ | publicada | teste: `test/154-auditoria-multiempresa.test.js`; publicação: `71bae9d` (21/12/2026 01h26); sem registro nas auditorias 151–154 |
+| 710 | Multiempresa | Setores da SAL escondidos da empresa de licenciado (RH, Tarefas, Qualidade, Lion) | ✅ | publicada | teste: `test/154-auditoria-modulos.test.js`; publicação: `71bae9d` (21/12/2026 01h26); sem registro nas auditorias 151–154 |
 | 711 | SAL Security | 2FA por WhatsApp (código no WhatsApp; autenticador como alternativa) | ✅ | publicada | teste: `test/2fa-whatsapp.test.js`; publicação: `ef6f9b3` (18/12/2026 23h21); sem registro nas auditorias 151–154 |
-| 712 | Governança | Manual de operação do dia a dia por módulo (não técnico) | ✅ | implementada | não publicada: frente 155, depois da última publicação registrada (3287455); sem registro nas auditorias 151–154 |
-| 713 | Governança | Manual administrativo (permissões, opções desligadas, integrações, 2FA, auditoria) | ✅ | implementada | não publicada: frente 155, depois da última publicação registrada (3287455); sem registro nas auditorias 151–154 |
-| 714 | Governança | Documentação de backup, recuperação e rollback | ✅ | implementada | não publicada: frente 155, depois da última publicação registrada (3287455); sem registro nas auditorias 151–154 |
-| 715 | Governança | Lista de integrações operacionais e dependências externas | ✅ | implementada | não publicada: frente 155, depois da última publicação registrada (3287455); sem registro nas auditorias 151–154 |
-| 716 | Comercial/Portais | Auditoria final 151: isolamento entre empresas, permissões e Minha conta pelo servidor de verdade; site sem diálogo nativo | ✅ | testada | teste: `test/151-auditoria-comercial.test.js`, `test/151-site-paginas.test.js`; não publicada: frente 151, depois da última publicação registrada (3287455); sem registro nas auditorias 151–154 |
+| 712 | Governança | Manual de operação do dia a dia por módulo (não técnico) | ✅ | publicada | publicação: `71bae9d` (21/12/2026 01h26); sem registro nas auditorias 151–154 |
+| 713 | Governança | Manual administrativo (permissões, opções desligadas, integrações, 2FA, auditoria) | ✅ | publicada | publicação: `71bae9d` (21/12/2026 01h26); sem registro nas auditorias 151–154 |
+| 714 | Governança | Documentação de backup, recuperação e rollback | ✅ | publicada | publicação: `71bae9d` (21/12/2026 01h26); sem registro nas auditorias 151–154 |
+| 715 | Governança | Lista de integrações operacionais e dependências externas | ✅ | publicada | publicação: `71bae9d` (21/12/2026 01h26); sem registro nas auditorias 151–154 |
+| 716 | Comercial/Portais | Auditoria final 151: isolamento entre empresas, permissões e Minha conta pelo servidor de verdade; site sem diálogo nativo | ✅ | publicada | teste: `test/151-auditoria-comercial.test.js`, `test/151-site-paginas.test.js`; publicação: `71bae9d` (21/12/2026 01h26); sem registro nas auditorias 151–154 |
 
 ## Limitações deste relatório
 
 - **Nada foi conferido em produção.** "Publicada" significa que o código estava em um commit listado na tabela de Publicações; a própria tabela registra uma publicação recusada pelo build (frente 148, 20/12 18h47, corrigida às 20h18) — a conferência no ar é a anotada pela coordenação em cada linha, não refeita aqui.
 - A data de publicação de cada item é inferida pela existência do arquivo de evidência na árvore do commit (ou pelo número da frente). Um arquivo de teste ou de código antigo pode ter recebido a funcionalidade depois; nesses casos o commit indicado pode ser anterior ao real. Como todas as frentes até a 149 estão cobertas por alguma linha da tabela, isso afeta o *qual* commit, não o *se* foi publicado.
-- As auditorias 152–154 também corrigiram funcionalidades **já publicadas**: `ef0820d` e `cd6662c` (Contabilidade/Financeiro, frente 152) e `8cba974` (ficha do veículo no celular, auditoria 153). Essas funcionalidades continuam como "publicada" (a versão anterior foi publicada), mas as correções ainda não têm linha na tabela de Publicações (ver `docs/HISTORICO-COMMITS-PUBLICACOES.md`, seção 1.1).
+- As auditorias 152–154 também corrigiram funcionalidades já publicadas antes (`ef0820d`, `cd6662c`, `8cba974`); o commit indicado para elas é o da primeira publicação, e as correções entraram em `71bae9d`.
 - "Testada" quer dizer que existe arquivo de teste que cita ou cobre a funcionalidade; não é medida de cobertura de código. Telas conferidas só no Playwright (sem teste em `test/`) não contam como teste automatizado.
 - A classificação de ⛔/🟡 depende do que as auditorias 151–154 registraram; 70 linhas não têm auditoria e foram classificadas só pela observação do catálogo.
 - Opções que existem prontas mas **desligadas por padrão** (ex.: 2FA opcional, inatividade, avisos automáticos, opções de licenciamento) só foram classificadas como "pendente de configuração" quando a auditoria assim registrou; a lista completa das opções desligadas está em `docs/MANUAL-ADMINISTRATIVO.md`.
