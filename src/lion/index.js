@@ -111,6 +111,7 @@ import '../migracao-locavia.js'; // 171 (migração do LOCAVIA sem perda: todas 
 import '../core/indices-137.js'; // 137 (SAL CORE + QUALITY: índices medidos com EXPLAIN QUERY PLAN, rastreio dos ajustes antigos e conferência de integridade)
 import '../decisoes-172.js'; // 172 (decisões delegadas de 21/12/2026 como configuração padrão; migração 172_decisoes_padrao)
 import '../reservas-174.js'; import '../faturamento-174.js'; import '../crm/carteira-174.js'; // 174 (reservas: veículo/mapa/kanban/exportação; substituir fatura e alterar empresa; carteira de vendedores e anexos do condutor)
+import '../fleet-master/substituicao-175.js'; import '../reservas-175.js'; // 175 (fatura do master substituída herda o vínculo; anexos, PDF e e-mail da reserva)
 import { sweepExpired } from './reservations.js';
 
 try {

@@ -235,4 +235,33 @@ API `/api/reservas-174` (sessão de funcionário; ver = `reservas.ver`): `GET /m
 
 Pendências: no LOCAVIA "confirmada" no kanban pode significar só "pagamento recebido" — aqui ficou uma coluna à parte
 "Aguardando confirmação" para aprovada/aguardando pagamento (o dono confirma se quer juntar); anexos, impressão e envio por
-e-mail da reserva e excluir reserva continuam fora (no SAL o pedido é cancelado, nunca apagado).
+e-mail da reserva **feitos na frente 175** (abaixo); excluir reserva continua fora (no SAL o pedido é cancelado, nunca apagado).
+
+## Anexos, PDF e e-mail da reserva (175, P-174d)
+
+Arquivos: `src/reservas-175.js` (migração `175_b_reserva_anexos_email`: tabelas `reservation_attachments` e `reservation_emails`,
+só acrescenta), `public/frente175.js`, `public/css/175.css`. Testes: `test/175-reserva-docs.test.js`.
+
+Cartão "📎 Anexos, PDF e e-mail" no detalhe do pedido:
+- **Anexos**: CNH, documento de identidade, comprovante de endereço, comprovante de pagamento ou outro (foto JPG/PNG/WEBP ou PDF,
+  até 15 MB). Guardados **cifrados** com a chave e na pasta dos documentos do CRM (`DATA_DIR/docs`, já no backup de arquivos).
+  Ver: `reservas.ver` (cada visualização na auditoria `reserva.anexo_visualizado`); anexar e retirar (com motivo): `reservas.criar`.
+  Retirar mantém o registro e o arquivo; **apagar o arquivo só o administrador**. Mesmo arquivo repetido é recusado. LGPD:
+  anonimizar o cliente apaga os arquivos das reservas dele. Histórico do pedido (`anexo_incluido`, `anexo_retirado`, `anexo_apagado`).
+- **🖨️ PDF da reserva**: cliente, veículo, período, tipo da reserva/carro separado (174), local de retirada/devolução (074) e os
+  **mesmos valores e aviso da proposta do WhatsApp** (`proposalText`) — nenhuma regra comercial nova. Logo oficial SAL
+  (`docs/MARCA-SAL.md`); emissor Pantanal (unidade do pedido) sai sem a marca. Empresa emissora = a da unidade do pedido (ou
+  da loja de retirada); sem unidade, a padrão do grupo. Auditoria `reserva.pdf`.
+- **✉️ Enviar ao cliente**: o PDF (e até 4 anexos escolhidos) pelo `sendMail` (texto + HTML com a marca, frente 173), para o
+  e-mail do pedido ou o informado. **Só pessoa** com `reservas.criar`, clicando — nunca automático e nunca o Lion (que tem
+  `reservas.criar`: a checagem de pessoa é explícita, com teste). Sem SMTP: 409 `SMTP_NAO_CONFIGURADO` ("O e-mail do sistema não
+  está configurado… Nada foi enviado ao cliente."), nada registrado. Cada envio/falha em `reservation_emails`, no histórico
+  (`email_enviado`) e na auditoria (`reserva.email_enviado` / `reserva.email_falhou`).
+- Escopo de unidade: fora das suas unidades o pedido não existe (404); outra empresa: 404.
+
+API `/api/reservas-175`: `GET /reservas/:id/documentos`, `GET|POST /reservas/:id/anexos` (multipart `file`, `type`),
+`GET /anexos/:aid/arquivo`, `POST /anexos/:aid/retirar` `{ motivo, apagar_arquivo? }`, `GET /reservas/:id/pdf[?baixar=1]`,
+`POST /reservas/:id/email` `{ to?, mensagem?, anexo_ids? }`.
+
+Pendências: SMTP de produção (P-10, dono) para o envio funcionar; envio da reserva pelo WhatsApp com o PDF anexado (hoje o
+WhatsApp manda o texto da proposta) depende da decisão do dono sobre mídia no canal oficial.

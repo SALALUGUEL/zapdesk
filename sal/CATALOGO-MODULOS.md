@@ -890,3 +890,14 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 | CRM | Carteira de vendedores e transferência auditada | ✅ | src/crm/carteira-174.js; test/174-crm.test.js |
 | CRM | Anexos do condutor (CNH etc.) cifrados | ✅ | /api/crm-174/condutores/:kind/:id/anexos |
 | Sistema | Regras de senha, logo/SMTP por CNPJ e usuário, regionais, itens por página | ⬜ | regras a definir pelo dono (P-174e) |
+
+## Frente 175: fatura do master substituída e documentos da reserva (21/12/2026)
+
+| Módulo | Funcionalidade | Situação | Evidência |
+|---|---|---|---|
+| Faturamento / Fleet Master | Fatura do master substituída ou com empresa alterada herda o vínculo (ciclo, contratinhos, medição); master mostra a vigente e as substituídas | ✅ | src/fleet-master/substituicao-175.js, migração 175_a, test/175-fatura-master.test.js |
+| Reservas | Anexos da reserva cifrados (anexar, ver, retirar; apagar só admin; LGPD) | ✅ | src/reservas-175.js, migração 175_b, test/175-reserva-docs.test.js |
+| Reservas | Impressão da reserva em PDF com a marca SAL | ✅ | GET /api/reservas-175/reservas/:id/pdf |
+| Reservas | Envio da reserva por e-mail ao cliente (só pessoa, nunca Lion) | 🟡 | POST /api/reservas-175/reservas/:id/email; depende do SMTP de produção (P-10) |
+| Reservas | PDF da reserva pelo WhatsApp (mídia) | ⬜ | hoje só o texto da proposta (P-175a) |
+| Reservas | Excluir reserva | ⛔ | por regra o pedido é cancelado, nunca apagado |
