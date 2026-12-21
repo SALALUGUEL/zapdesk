@@ -126,3 +126,8 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 - P-172d (administrador): depois da publicação, conferir os padrões aplicados em Ajustes (GET /api/decisoes-172).
 - P-173a (dono/equipe): mandar um e-mail de teste real e conferir o logo no Gmail e no Outlook do celular.
 - P-65, P-69 e P-72 continuam, agora numa tela só: Frota › ✅ Revisão em lote (equipe da Frota/Financeiro).
+- P-174a (dev): ao substituir uma fatura do Fleet Master, religar o ciclo do contrato master à fatura nova (hoje fica na original cancelada).
+- P-174b (fiscal): nota fiscal já registrada na fatura substituída precisa ser cancelada ou substituída no emissor externo.
+- P-174c (dono): no kanban de reservas, manter "Aguardando confirmação" separada ou juntar com "Confirmadas".
+- P-174d (dev): anexos, impressão e e-mail da própria reserva.
+- P-174e (dono): regras de senha (composição, expiração, histórico), logo e SMTP por CNPJ, regionais e itens por página (Manual 20).

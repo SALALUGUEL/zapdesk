@@ -224,3 +224,21 @@ Paridade de campos com o LOCAVIA (manual 09 e 20). Código: `src/crm/pessoas-loc
 - O modo `aviso` (só avisa, não bloqueia) continua disponível na regra `crm_bloqueio_modo`, mas o padrão é `bloqueio`.
 
 API (`/api/crm/pessoas`): `GET /meta`, `GET|POST /tabelas`, `PUT /tabelas/:id`, `GET|PUT /config`, `POST /debitos/verificar`, `GET /clientes/:id`, `PUT /clientes/:id/situacao`, `POST /clientes/:id/credito`, `PUT /clientes/:id/categorias`, `POST /clientes/:id/gerar-condutor`, `POST /clientes/:id/gerar-fornecedor`, `POST /enderecos`, `PUT /enderecos/:id`, `POST /contatos`, `PUT /contatos/:id`, `GET|POST /condutores`, `GET|PUT /condutores/:id`, `POST /condutores/:id/gerar-cliente`. A anonimização LGPD também apaga esses dados novos.
+
+## Carteira de vendedores e anexos do condutor (174)
+
+Arquivos: `src/crm/carteira-174.js` (migração `174_c_crm_carteira_anexos`: `crm_owner_transfers`, `crm_driver_documents`,
+só acrescenta), `public/frente174.js`. Testes: `test/174-crm.test.js`.
+
+- **💼 Carteira de vendedores** (CRM › Clientes): clientes por responsável (`customers.owner_id`), com clientes ativos e
+  oportunidades em aberto; "Sem responsável" à parte. **Transferir** (todos ou só os marcados) para outro usuário ativo da
+  empresa, com motivo, e opcionalmente levar as oportunidades em aberto (ganhas/perdidas ficam). Permissão nova
+  **`crm.carteira`** (HUMAN_ONLY). Cada transferência fica em `crm_owner_transfers` (lote) e na auditoria
+  (`crm.carteira_transferida`); a lista "Transferências feitas" mostra o histórico.
+- **🪪 Anexos dos condutores**: CNH, CPF/RG, comprovante de endereço ou outro, para condutor de cliente (`customer_drivers`) ou
+  avulso (`crm_condutores`). Arquivo cifrado como os documentos do cliente (`data/docs`, mesma chave), foto ou PDF até 15 MB,
+  validade opcional. Ver exige `docs.ver` e cada visualização fica na auditoria; anexar/retirar exige `crm.editar` (retirar pede
+  motivo; o registro fica). Apagar o arquivo só o administrador. Anonimização do cliente (LGPD) apaga os arquivos.
+
+API `/api/crm-174`: `GET /carteira?owner=<id|sem>`, `POST /carteira/transferir` `{ from_owner_id, to_owner_id, customer_ids?, motivo, levar_oportunidades? }`,
+`GET /carteira/historico`, `GET|POST /condutores/:kind(driver|condutor)/:id/anexos`, `POST /anexos/:docId/retirar`, `GET /anexos/:docId/arquivo`.

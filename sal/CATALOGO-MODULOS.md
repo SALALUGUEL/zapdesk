@@ -874,3 +874,19 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 | Marca/E-mail | E-mails do SMTP com a marca SAL (texto + HTML, logo oficial por cid; Pantanal sem marca; opção de desligar) | ✅ | src/core/mailer-marca.js, src/core/mailer.js, test/frente173-email-marca.test.js, docs/MARCA-SAL.md §5 |
 | Marca/E-mail | Aparência do e-mail de marca nos leitores reais (Outlook, Gmail, modo escuro) | 🟡 | não confirmado: só MIME montado e render no Chrome |
 | Frota | Revisão em lote: custo fixo, documento de seguro × apólice, parcelas do prêmio (P-65/P-69/P-72) | ✅ | src/frota/revisao-lote.js, public/frota-revisao-lote.js, test/frente173-revisao-lote.test.js, docs/FROTA.md |
+
+## Frente 174: reservas, alterar/substituir fatura, carteira e anexos do condutor (21/12/2026)
+
+| Módulo | Funcionalidade | Situação | Evidência |
+|---|---|---|---|
+| Reservas | Reserva por grupo, modelo ou veículo, com escolha de placa e conflitos | ✅ | src/reservas-174.js; test/174-reservas.test.js |
+| Reservas | Mapa de reservas com filtros empresa/grupo/modelo/veículo | ✅ | GET /api/reservas-174/mapa |
+| Reservas | Kanban de entregas e devoluções | ✅ | GET /api/reservas-174/kanban |
+| Reservas | Relatório de reservas em PDF e CSV | ✅ | /api/reservas-174/lista.csv, /lista.pdf |
+| Reservas | Anexos, impressão e e-mail da reserva | ⬜ | não feito (P-174d) |
+| Faturamento | Alterar empresa do rascunho e da fatura emitida (por substituição) | ✅ | src/faturamento-174.js |
+| Faturamento | Substituir fatura (cancela com motivo e emite a nova vinculada) | ✅ | POST /api/faturamento/faturas/:id/substituir; test/174-faturamento.test.js |
+| Faturamento | Substituição de fatura vinda do Fleet Master | 🟡 | o ciclo do master segue ligado à fatura original (P-174a) |
+| CRM | Carteira de vendedores e transferência auditada | ✅ | src/crm/carteira-174.js; test/174-crm.test.js |
+| CRM | Anexos do condutor (CNH etc.) cifrados | ✅ | /api/crm-174/condutores/:kind/:id/anexos |
+| Sistema | Regras de senha, logo/SMTP por CNPJ e usuário, regionais, itens por página | ⬜ | regras a definir pelo dono (P-174e) |
