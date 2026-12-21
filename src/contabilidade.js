@@ -275,6 +275,16 @@ export const MAP_KEYS = {
   baixa_sem_conta: 'Baixa dada no Financeiro sem escolher a conta',
   acordo_encargos: 'Acordos de dívida: encargos (multa/juros) acrescentados na renegociação',
   acordo_descontos: 'Acordos de dívida: desconto concedido na renegociação',
+  // 152: diferença entre o valor pago e o valor da cobrança/pagamento na baixa (sem regra: receita/despesa padrão)
+  baixa_juros_recebidos: 'Baixa: juros/multa recebidos acima do valor da cobrança',
+  baixa_descontos_concedidos: 'Baixa: desconto concedido (recebido abaixo do valor da cobrança)',
+  baixa_juros_pagos: 'Baixa: juros/multa pagos acima do valor do pagamento',
+  baixa_descontos_obtidos: 'Baixa: desconto obtido (pago abaixo do valor do pagamento)',
+};
+/** 152: regra de cada diferença na baixa e a regra usada quando ela está vazia. */
+const DIFF_KEYS = {
+  cliente: { mais: ['baixa_juros_recebidos', 'receita_padrao'], menos: ['baixa_descontos_concedidos', 'despesa_padrao'] },
+  fornecedor: { mais: ['baixa_juros_pagos', 'despesa_padrao'], menos: ['baixa_descontos_obtidos', 'receita_padrao'] },
 };
 /** Origens conhecidas das cobranças/pagamentos (fin_entries.source). */
 export const FIN_SOURCES = { manual: 'Manual', planilha: 'Planilha importada', manutencao: 'Manutenção (OS)', seguro: 'Seguro (apólice)', sinistro: 'Sinistro', compras: 'Compras', juridico: 'Jurídico', frota_venda: 'Venda de carro (Frota)', frota_compra: 'Compra de carro (Frota)' };
@@ -324,6 +334,7 @@ const SUGGESTED_MAP = {
   'fin:fornecedor:manutencao': '4.1.01', 'fin:fornecedor:seguro': '4.1.04', 'fin:fornecedor:juridico': '5.1.07', 'fin:fornecedor:compras': '1.1.4.01', 'fin:fornecedor:frota_compra': '1.2.2.01', // 122: compra do carro = imobilizado (veículos)
   'fin:cliente:sinistro': '3.1.02', 'fin:cliente:juridico': '3.3.02',
   acordo_encargos: '3.3.01', acordo_descontos: '3.2.02',
+  baixa_juros_recebidos: '3.3.01', baixa_descontos_concedidos: '3.2.02', baixa_juros_pagos: '5.3.01', baixa_descontos_obtidos: '3.3.01', // 152
 };
 /** Categorias do caixa (plano gerencial inicial do M08, pelo nome) → conta sugerida. */
 const SUGGESTED_CATEGORY = {
@@ -939,14 +950,37 @@ function proposals(cid, from, to, entityFilter) {
   const out = []; const pend = [];
   let already = 0;
   const label = (k) => MAP_KEYS[k] || k;
-  const push = (p, need) => {
+  const push = (p0, need) => {
+    const { split, ...p } = p0;
+    if (split) p.amount = split.reduce((t, [d]) => t + d, 0); // 152: total = soma dos débitos
     if (entityFilter && p.entity_id !== entityFilter) return;
     const missing = need.filter(([, acc]) => !acc).map(([k]) => k);
     if (!p.entity_id) return pend.push({ ...p, reason: 'Sem empresa do grupo (CNPJ) padrão cadastrada' });
     if (missing.length) return pend.push({ ...p, reason: `Sem conta no de-para: ${missing.map(label).join(', ')}` });
     if (isClosed(cid, p.entity_id, p.date)) return pend.push({ ...p, reason: 'Mês fechado para este CNPJ' });
-    const [dAcc, cAcc] = [need[0][1], need[1][1]];
-    out.push({ ...p, lines: [{ account_id: dAcc.id, account_code: dAcc.code, account_name: dAcc.name, debit_cents: p.amount, credit_cents: 0 }, { account_id: cAcc.id, account_code: cAcc.code, account_name: cAcc.name, debit_cents: 0, credit_cents: p.amount }] });
+    // 2 regras = débito/crédito do valor todo; 152: com `split`, cada regra traz o próprio débito/crédito (diferença na baixa)
+    const ln = (a, d, c) => ({ account_id: a.id, account_code: a.code, account_name: a.name, debit_cents: d, credit_cents: c });
+    const lines = split ? need.map(([, a], i) => ln(a, split[i][0], split[i][1]))
+      : [ln(need[0][1], p.amount, 0), ln(need[1][1], 0, p.amount)];
+    out.push({ ...p, lines });
+  };
+  /**
+   * 152: baixa com valor diferente do esperado (juros/multa a mais, desconto a menos). Sem diferença devolve null
+   * (lançamento de 2 partidas de sempre). Com diferença: [regras, split] — o banco/baixa pelo valor que entrou ou saiu,
+   * Clientes/Fornecedores pelo valor esperado e a diferença na regra própria (vazia → receita/despesa padrão).
+   * `cash` = regra do banco/baixa sem conta; `party` = clientes/fornecedores; `paid` e `expected` positivos.
+   */
+  const diffSplit = (audience, cash, party, paid, expected) => {
+    const diff = paid - expected;
+    if (!diff || expected <= 0) return null;
+    const [k, fb] = DIFF_KEYS[audience][diff > 0 ? 'mais' : 'menos'];
+    const dk = map.get(k) ? k : fb;
+    const dl = [dk, map.get(dk)];
+    const abs = Math.abs(diff);
+    if (audience === 'cliente') { // D banco paid · C clientes expected · (C juros | D desconto)
+      return [[cash, party, dl], [[paid, 0], [0, expected], diff > 0 ? [0, abs] : [abs, 0]]];
+    } // D fornecedores expected · C banco paid · (D juros | C desconto)
+    return [[party, cash, dl], [[expected, 0], [0, paid], diff > 0 ? [abs, 0] : [0, abs]]];
   };
   const seenOrLinked = (type, id) => { if (linked(cid, type, id)) { already++; return true; } return false; };
 
@@ -981,26 +1015,30 @@ function proposals(cid, from, to, entityFilter) {
   // 3) BAIXAS dadas no Financeiro SEM conta bancária (com conta, a movimentação de caixa (4) cuida)
   for (const f of db.prepare(`SELECT f.*, (SELECT i.entity_id FROM invoices i WHERE i.fin_entry_id = f.id AND i.company_id = f.company_id LIMIT 1) AS inv_entity
     FROM fin_entries f WHERE f.company_id = ? AND f.status = 'pago' AND f.paid_at BETWEEN ? AND ?
-    AND NOT EXISTS (SELECT 1 FROM fin_movements m WHERE m.fin_entry_id = f.id AND m.kind <> 'estorno') ORDER BY f.paid_at, f.id`).all(cid, from, to)) {
+    AND NOT EXISTS (SELECT 1 FROM fin_movements m WHERE m.fin_entry_id = f.id AND m.kind <> 'estorno' AND m.reversed_at IS NULL) ORDER BY f.paid_at, f.id`).all(cid, from, to)) {
+    // 152: a movimentação ESTORNADA no Caixa não conta (antes a nova baixa sem conta depois do estorno sumia da Contabilidade)
     if (seenOrLinked('fin_baixa', f.id)) continue;
     const amount = f.paid_cents || f.amount_cents;
     if (amount <= 0) continue;
     const p = { source_type: 'fin_baixa', source_id: f.id, entity_id: f.inv_entity || defEnt, unit_id: f.unit_id ?? null, date: f.paid_at, amount, history: `${f.audience === 'cliente' ? 'Recebimento' : 'Pagamento'}: ${f.description}${f.name ? ` · ${f.name}` : ''}`.slice(0, 300), doc_ref: f.ref || `Fin ${f.id}` };
-    if (f.audience === 'cliente') push(p, [['baixa_sem_conta', map.get('baixa_sem_conta')], ['clientes', map.get('clientes')]]);
+    const sp = diffSplit(f.audience === 'cliente' ? 'cliente' : 'fornecedor', ['baixa_sem_conta', map.get('baixa_sem_conta')],
+      f.audience === 'cliente' ? ['clientes', map.get('clientes')] : ['fornecedores', map.get('fornecedores')], amount, f.amount_cents);
+    if (sp) push({ ...p, split: sp[1] }, sp[0]);
+    else if (f.audience === 'cliente') push(p, [['baixa_sem_conta', map.get('baixa_sem_conta')], ['clientes', map.get('clientes')]]);
     else push(p, [['fornecedores', map.get('fornecedores')], ['baixa_sem_conta', map.get('baixa_sem_conta')]]);
   }
   // 4) MOVIMENTAÇÕES DE CAIXA: entrada D banco / C contrapartida; saída D contrapartida / C banco
   const movs = db.prepare(`SELECT m.*, a.entity_id AS acc_entity, a.type AS acc_type, a.name AS acc_name${tableHas('fin_accounts', 'unit_id') ? ', a.unit_id AS acc_unit' : ''} FROM fin_movements m JOIN fin_accounts a ON a.id = m.account_id
     WHERE m.company_id = ? AND m.date BETWEEN ? AND ? ORDER BY m.date, m.id`).all(cid, from, to);
   const movRow = db.prepare('SELECT * FROM fin_movements WHERE id = ? AND company_id = ?');
-  const finAud = db.prepare('SELECT audience FROM fin_entries WHERE id = ? AND company_id = ?');
+  const finAud = db.prepare('SELECT audience, amount_cents, received_cents FROM fin_entries WHERE id = ? AND company_id = ?');
   const catParent = db.prepare('SELECT parent_id FROM fin_categories WHERE id = ? AND company_id = ?');
   for (const m of movs) {
     if (seenOrLinked('caixa_mov', m.id) || !m.amount_cents) continue;
     const eff = m.kind === 'estorno' && m.reversal_of ? movRow.get(m.reversal_of, cid) || m : m;
     const bankKey = map.get(`conta:${m.account_id}`) ? `conta:${m.account_id}` : m.acc_type === 'caixa' ? 'caixa_padrao' : 'banco_padrao';
-    let cpKey;
-    if (eff.fin_entry_id) cpKey = finAud.get(eff.fin_entry_id, cid)?.audience === 'fornecedor' ? 'fornecedores' : 'clientes';
+    let cpKey; let fe = null;
+    if (eff.fin_entry_id) { fe = finAud.get(eff.fin_entry_id, cid); cpKey = fe?.audience === 'fornecedor' ? 'fornecedores' : 'clientes'; }
     else if (eff.kind === 'transferencia') cpKey = 'transferencias';
     else {
       if (eff.category_id) {
@@ -1012,7 +1050,15 @@ function proposals(cid, from, to, entityFilter) {
     const amount = Math.abs(m.amount_cents);
     const p = { source_type: 'caixa_mov', source_id: m.id, entity_id: m.acc_entity || defEnt, unit_id: m.acc_unit ?? null, date: m.date, amount, history: `${m.acc_name}: ${m.description}`.slice(0, 300), doc_ref: `Caixa ${m.id}` };
     const bank = [bankKey, map.get(bankKey)]; const cp = [cpKey, map.get(cpKey)];
-    push(p, m.amount_cents > 0 ? [bank, cp] : [cp, bank]);
+    // 152: baixa de cobrança/pagamento com valor diferente do saldo esperado (valor − recibo parcial da fatura)
+    const aud = fe?.audience === 'fornecedor' ? 'fornecedor' : 'cliente';
+    const sp = fe && eff.kind !== 'transferencia' && (aud === 'cliente' ? eff.amount_cents > 0 : eff.amount_cents < 0)
+      ? diffSplit(aud, bank, cp, Math.abs(eff.amount_cents), Math.max(0, fe.amount_cents - Number(fe.received_cents || 0))) : null;
+    if (sp) {
+      // estorno: as mesmas partidas da baixa original, com débito e crédito trocados
+      const split = m.id !== eff.id ? sp[1].map(([d, c]) => [c, d]) : sp[1];
+      push({ ...p, split }, sp[0]);
+    } else push(p, m.amount_cents > 0 ? [bank, cp] : [cp, bank]);
   }
   // 5) ACORDOS de dívida aprovados (Cobrança, 088): as cobranças originais já estão em Clientes e as parcelas não
   //    são receita nova; só a DIFERENÇA do acordo (total − original = encargos − desconto) vira lançamento, na data
@@ -1041,6 +1087,15 @@ function renegotiated(cid, finEntryId) {
     WHERE it.fin_entry_id = ? AND a.company_id = ? AND a.status IN ('ativo','quitado','quebrado') LIMIT 1`).get(finEntryId, cid);
 }
 
+/** 152: soma dos saldos de baixa parcial (114) ainda valendo, descendo pelos saldos dos saldos. */
+function saldoChildren(cid, id, depth = 0) {
+  if (depth > 50) return 0;
+  let total = 0;
+  for (const c of db.prepare("SELECT id, amount_cents FROM fin_entries WHERE company_id = ? AND source = 'saldo' AND source_ref LIKE ? AND status <> 'cancelado'").all(cid, `${id}:%`)) {
+    total += c.amount_cents + saldoChildren(cid, c.id, depth + 1);
+  }
+  return total;
+}
 /** Lançamentos (não estornados) cuja origem foi cancelada ou desfeita depois: precisam de estorno/descarte. */
 function divergences(cid, entityFilter) {
   const rows = db.prepare(`SELECT e.* FROM acc_entries e WHERE e.company_id = ? AND e.source_key IS NOT NULL AND e.status IN ('rascunho','lancado') AND e.reversed_at IS NULL ${entityFilter ? 'AND e.entity_id = ?' : ''}`).all(cid, ...(entityFilter ? [entityFilter] : []));
@@ -1050,8 +1105,22 @@ function divergences(cid, entityFilter) {
     if (e.source_type === 'fatura') { const x = db.prepare('SELECT status FROM invoices WHERE id = ? AND company_id = ?').get(e.source_id, cid); if (!x || x.status === 'cancelada') why = 'A fatura foi cancelada'; }
     if (e.source_type === 'fin_lancamento') { const f = db.prepare('SELECT status FROM fin_entries WHERE id = ? AND company_id = ?').get(e.source_id, cid); if (!f || (f.status === 'cancelado' && !renegotiated(cid, e.source_id))) why = 'A cobrança/pagamento foi cancelada no Financeiro'; }
     if (e.source_type === 'acordo') { const a = tableExists('fin_agreements') ? db.prepare('SELECT status FROM fin_agreements WHERE id = ? AND company_id = ?').get(e.source_id, cid) : null; if (!a || !AGREEMENT_LIVE.has(a.status)) why = 'O acordo foi cancelado na Cobrança (as cobranças originais voltaram)'; }
-    if (e.source_type === 'fin_baixa') { const f = db.prepare('SELECT status FROM fin_entries WHERE id = ? AND company_id = ?').get(e.source_id, cid); if (!f || f.status !== 'pago') why = 'A baixa foi desfeita no Financeiro'; }
-    if (why) out.push({ id: e.id, code: code(e.number), date: e.date, history: e.history, status: e.status, status_label: STATUS[e.status], reason: why, action: e.status === 'rascunho' ? 'Descarte o rascunho' : 'Estorne o lançamento' });
+    if (e.source_type === 'fin_baixa') {
+      const f = db.prepare('SELECT status FROM fin_entries WHERE id = ? AND company_id = ?').get(e.source_id, cid);
+      if (!f || f.status !== 'pago') why = 'A baixa foi desfeita no Financeiro';
+      // 152: a baixa sem conta já contabilizada ganhou movimentação no Caixa depois (o dinheiro entraria duas vezes)
+      else if (db.prepare("SELECT 1 FROM fin_movements WHERE company_id = ? AND fin_entry_id = ? AND kind <> 'estorno' AND reversed_at IS NULL").get(cid, e.source_id)) why = 'A baixa sem conta ganhou movimentação no Caixa depois (o dinheiro entraria duas vezes)';
+    }
+    let action = e.status === 'rascunho' ? 'Descarte o rascunho' : 'Estorne o lançamento';
+    // 152: valor da cobrança/pagamento alterado depois de contabilizado (o saldo de baixa parcial conta junto)
+    if (!why && e.source_type === 'fin_lancamento') {
+      const f = db.prepare('SELECT amount_cents, status FROM fin_entries WHERE id = ? AND company_id = ?').get(e.source_id, cid);
+      if (f && f.status !== 'cancelado' && f.amount_cents !== e.total_cents && f.amount_cents + saldoChildren(cid, e.source_id) !== e.total_cents) {
+        why = `O valor no Financeiro (${brl(f.amount_cents)}) não bate com o contabilizado (${brl(e.total_cents)})`;
+        action = e.status === 'rascunho' ? 'Corrija o valor do rascunho' : 'Estorne o lançamento e gere de novo';
+      }
+    }
+    if (why) out.push({ id: e.id, code: code(e.number), date: e.date, history: e.history, status: e.status, status_label: STATUS[e.status], reason: why, action });
   }
   return out;
 }
