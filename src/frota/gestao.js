@@ -30,6 +30,7 @@ import { can, requirePerm, PermissionError } from '../core/permissions.js';
 import { encrypt, decrypt, sniffMime } from '../crm/documents.js';
 import { scopeOf, assertVehicleInScope, visibleVehicleIds, scopeGuard } from '../core/escopo.js';
 import * as f from './store.js';
+import { DOC_COST_KINDS, docPeriod, docMonthly, BASIS_LABELS } from './custos-documentos.js'; // 149: seguro e IPVA no custo do carro
 
 migration('087_frota_gestao', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS fleet_pm_plans (
@@ -437,6 +438,9 @@ const docRow = (d) => ({
   amount_cents: d.amount_cents, notes: d.notes, status: d.status, status_label: DOC_STATUS[d.status] || d.status, has_file: !!d.file, file_name: d.file_name,
   file_mime: d.file_mime, file_size: d.file_size, cancel_reason: d.cancel_reason, created_at: d.created_at, created_by_name: d.created_by_name ?? null,
   days_left: d.due_date ? daysBetween(f.today(), d.due_date) : null,
+  // 149: vigência e custo por mês (seguro, IPVA e CRLV com valor entram no custo do carro rateados pela vigência)
+  valid_from: d.valid_from ?? null, valid_to: d.valid_to ?? null, exercise_year: d.exercise_year ?? null,
+  ...(DOC_COST_KINDS[d.kind] ? (() => { const p = docPeriod(d); return { cost_kind: DOC_COST_KINDS[d.kind], cost_from: p.from, cost_to: p.to, cost_basis: p.basis, cost_basis_label: BASIS_LABELS[p.basis], cost_flag: d.amount_cents > 0 ? p.flag : null, monthly_cents: d.status !== 'cancelado' ? docMonthly(d) : null }; })() : {}),
 });
 
 export function vehicleDocs(cid, actor, vehicleId) {
@@ -457,6 +461,8 @@ export function addDoc(cid, actor, vehicleId, b = {}, file = null) {
   const amount = cents(b.amount);
   if (amount === undefined) throw fail('VALOR_INVALIDO', 'Valor inválido');
   if (!due && !file?.buffer?.length && !txt(b.number, 60)) throw fail('VAZIO', 'Informe o vencimento, o número ou anexe o arquivo');
+  // 149: seguro e IPVA são custo do carro — valor e vigência obrigatórios (o veículo já é obrigatório pela rota)
+  const vig = costValidity(kind, b, amount);
   let stored = null;
   if (file?.buffer?.length) {
     if (file.buffer.length > MAX_DOC_BYTES) throw fail('ARQUIVO_GRANDE', 'O arquivo passa de 10 MB');
@@ -474,13 +480,39 @@ export function addDoc(cid, actor, vehicleId, b = {}, file = null) {
     id = Number(db.prepare(`INSERT INTO fleet_vehicle_docs (company_id, vehicle_id, kind, number, issued_date, due_date, amount_cents, notes, file, file_name, file_mime, file_size, created_by, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(cid, v.id, kind, txt(b.number, 60), issued, due, amount, txt(b.notes, 1000),
       stored?.file ?? null, stored?.file_name ?? null, stored?.file_mime ?? null, stored?.file_size ?? null, u.id, t, t).lastInsertRowid);
+    if (hasColumn('fleet_vehicle_docs', 'valid_from')) db.prepare('UPDATE fleet_vehicle_docs SET valid_from = ?, valid_to = ?, exercise_year = ? WHERE id = ?').run(vig.valid_from, vig.valid_to, vig.exercise_year, id); // 149
     if (replace) db.prepare("UPDATE fleet_vehicle_docs SET status = 'substituido', replaced_by = ?, updated_at = ? WHERE vehicle_id = ? AND kind = ? AND status = 'ativo' AND id <> ?").run(id, t, v.id, kind, id);
     // CRLV, IPVA e seguro: o vencimento do carro passa a ser o do documento novo (só avança; nunca volta para trás)
     const col = DOC_SYNC[kind];
     if (col && due && (!v[col] || due > v[col])) db.prepare(`UPDATE fleet_vehicles SET ${col} = ?, updated_at = ? WHERE id = ?`).run(due, t, v.id);
   })();
-  audit(cid, who(u), 'frota.documento', 'fleet_vehicle', v.id, { doc: id, kind, due, arquivo: !!stored });
-  return vehicleDocs(cid, actor, v.id);
+  audit(cid, who(u), 'frota.documento', 'fleet_vehicle', v.id, { doc: id, kind, due, arquivo: !!stored, valor_cents: amount, vigencia: vig.valid_from ? `${vig.valid_from}..${vig.valid_to}` : null, exercicio: vig.exercise_year });
+  return { ...vehicleDocs(cid, actor, v.id), created_id: id };
+}
+
+/**
+ * 149: vigência do documento de custo. Seguro: valor + início e fim da vigência. IPVA: valor + exercício (ano) ou
+ * vigência. CRLV: exercício/vigência obrigatórios só quando tem valor (a taxa de licenciamento vira custo do carro).
+ */
+export function costValidity(kind, b = {}, amount = null) {
+  const out = { valid_from: null, valid_to: null, exercise_year: null };
+  if (!DOC_COST_KINDS[kind]) return out;
+  out.valid_from = dateOrNull(b.valid_from, 'Início da vigência');
+  out.valid_to = dateOrNull(b.valid_to, 'Fim da vigência');
+  if (b.exercise_year !== undefined && b.exercise_year !== '' && b.exercise_year !== null) {
+    const y = Number(b.exercise_year);
+    if (!Number.isInteger(y) || y < 2000 || y > 2100) throw fail('EXERCICIO_INVALIDO', 'Exercício inválido (ano com 4 dígitos)');
+    out.exercise_year = y;
+  }
+  if ((out.valid_from && !out.valid_to) || (!out.valid_from && out.valid_to)) throw fail('VIGENCIA_INCOMPLETA', 'Informe o início e o fim da vigência');
+  if (out.valid_from && out.valid_to < out.valid_from) throw fail('VIGENCIA_INVALIDA', 'O fim da vigência é antes do início');
+  if (out.valid_from && daysBetween(out.valid_from, out.valid_to) > 1100) throw fail('VIGENCIA_INVALIDA', 'Vigência de mais de 3 anos: confira as datas');
+  if (out.exercise_year && !out.valid_from) { out.valid_from = `${out.exercise_year}-01-01`; out.valid_to = `${out.exercise_year}-12-31`; }
+  const needsAmount = kind === 'seguro' || kind === 'ipva';
+  if (needsAmount && !(amount > 0)) throw fail('VALOR_OBRIGATORIO', `${kind === 'seguro' ? 'Seguro' : 'IPVA'}: informe o valor (é custo do carro)`);
+  if (kind === 'seguro' && !out.valid_from) throw fail('VIGENCIA_OBRIGATORIA', 'Seguro: informe o início e o fim da vigência da apólice');
+  if (kind !== 'seguro' && amount > 0 && !out.valid_from) throw fail('VIGENCIA_OBRIGATORIA', `${kind === 'ipva' ? 'IPVA' : 'Licenciamento'}: informe o exercício (ano) ou a vigência`);
+  return out;
 }
 
 export function cancelDoc(cid, actor, docId, b = {}) {
@@ -736,7 +768,7 @@ export function gestaoRouter({ auth }) {
 
   r.get('/gestao/meta', auth, wrap((req) => {
     viewer(actor(req));
-    return { pm_kinds: PM_KINDS, pm_levels: PM_LEVELS, doc_kinds: DOC_KINDS, doc_sync: DOC_SYNC, doc_status: DOC_STATUS, key_status: KEY_STATUS, timeline_kinds: TIMELINE_KINDS, warn: f.WARN, can_edit: can(actor(req), 'frota.editar'), today: f.today() };
+    return { doc_cost_kinds: DOC_COST_KINDS, pm_kinds: PM_KINDS, pm_levels: PM_LEVELS, doc_kinds: DOC_KINDS, doc_sync: DOC_SYNC, doc_status: DOC_STATUS, key_status: KEY_STATUS, timeline_kinds: TIMELINE_KINDS, warn: f.WARN, can_edit: can(actor(req), 'frota.editar'), today: f.today() };
   }));
   // preventiva
   r.get('/preventiva/planos', auth, wrap((req) => listPlans(cid(req), actor(req))));

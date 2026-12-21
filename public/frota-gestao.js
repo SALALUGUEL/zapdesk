@@ -90,7 +90,8 @@
   async function docsPane() {
     const el = $('#frDocs');
     try { await meta(); } catch (err) { el.innerHTML = `<p class="muted">${esc(err.message)}</p>`; return; }
-    el.innerHTML = '<div class="pt-cards" id="fgDocCards"></div><h4 class="dash-h">📄 Documentos vencendo (60 dias) ou vencidos</h4><div id="fgDocList"><p class="muted">Carregando…</p></div><h4 class="dash-h">🗝️ Chaves fora do quadro</h4><div id="fgKeyList"></div><p class="muted small-note">Os documentos e as chaves de cada carro ficam no detalhe do veículo. CRLV, IPVA e seguro lançados aqui atualizam os vencimentos do carro (o sistema não consulta o Detran nem a Sefaz: as datas são as do documento).</p>';
+    el.innerHTML = '<div id="fgReviewList"></div><div class="pt-cards" id="fgDocCards"></div><h4 class="dash-h">📄 Documentos vencendo (60 dias) ou vencidos</h4><div id="fgDocList"><p class="muted">Carregando…</p></div><h4 class="dash-h">🗝️ Chaves fora do quadro</h4><div id="fgKeyList"></div><p class="muted small-note">Os documentos e as chaves de cada carro ficam no detalhe do veículo. CRLV, IPVA e seguro lançados aqui atualizam os vencimentos do carro (o sistema não consulta o Detran nem a Sefaz: as datas são as do documento). Seguro, IPVA e licenciamento com valor são <b>custo do carro</b>: entram na Rentabilidade, no TCO e na Precificação rateados pela vigência (apólice anual ÷ 12 por mês; IPVA e licenciamento nos 12 meses do exercício).</p>';
+    loadReviewList();
     try {
       const [d, k] = await Promise.all([api('/api/frota/documentos?days=60'), api('/api/frota/chaves')]);
       $('#fgDocCards').innerHTML = card(d.summary.vencidos, 'Documentos vencidos', true) + card(d.summary.vencendo, 'Vencendo em 60 dias') + card(d.summary.sem_data, 'Carros sem data de IPVA/CRLV/seguro', true)
@@ -191,20 +192,91 @@
     if (!el) return;
     try { await meta(); } catch { return; }
     const ed = g.meta.can_edit;
-    el.innerHTML = `<h4 class="dash-h">🗓️ Plano preventivo</h4><div data-fg-pm><p class="muted">Carregando…</p></div>
+    el.innerHTML = `<div data-fg-review></div><h4 class="dash-h">🗓️ Plano preventivo</h4><div data-fg-pm><p class="muted">Carregando…</p></div>
       <h4 class="dash-h">📄 Documentos do carro</h4><div data-fg-docs></div>
       ${ed ? `<details class="fr-box"><summary>➕ Lançar documento</summary><form class="pt-new fr-form" data-fg-form="doc" data-vid="${v.id}"><div class="rep-filters">
-        <label>Tipo <select name="kind">${opt(g.meta.doc_kinds, 'crlv')}</select></label><label>Número <input name="number" /></label><label>Emissão <input type="date" name="issued_date" /></label><label>Vencimento <input type="date" name="due_date" /></label><label>Valor (R$) <input name="amount" inputmode="decimal" /></label></div>
+        <label>Tipo <select name="kind" data-fg-dockind>${opt(g.meta.doc_kinds, 'crlv')}</select></label><label>Número <input name="number" /></label><label>Emissão <input type="date" name="issued_date" /></label><label>Vencimento <input type="date" name="due_date" /></label><label>Valor (R$) <input name="amount" inputmode="decimal" /></label></div>
+        <div class="rep-filters hidden" data-fg-vig><label>Início da vigência <input type="date" name="valid_from" /></label><label>Fim da vigência <input type="date" name="valid_to" /></label></div>
+        <div class="rep-filters" data-fg-exer><label>Exercício (ano) <input name="exercise_year" inputmode="numeric" maxlength="4" placeholder="${esc(String(g.meta.today || '').slice(0, 4))}" /></label></div>
+        <p class="muted small-note" data-fg-dochint></p>
         <div class="rep-filters"><label>Arquivo (PDF ou imagem, até 10 MB) <input type="file" name="file" accept="application/pdf,image/*" /></label><label>Observação <input name="notes" /></label></div>
+        <div data-fg-docpay></div>
         <p class="muted small-note">O documento novo substitui o válido do mesmo tipo (o antigo fica no histórico).</p><p><button class="btn primary">Lançar</button></p></form></details>` : ''}
+      <h4 class="dash-h">💰 Seguro e IPVA no custo do carro</h4><div data-fg-cost><p class="muted">Carregando…</p></div>
       <h4 class="dash-h">🗝️ Chaves</h4><div data-fg-keys></div>
       ${ed ? `<details class="fr-box"><summary>➕ Cadastrar chave</summary><form class="pt-new fr-form" data-fg-form="key" data-vid="${v.id}"><div class="rep-filters"><label>Chave <input name="label" placeholder="Principal, Reserva…" required /></label><label>Gancho <input name="hook" /></label><label>Local <input name="location" placeholder="Unidade / cofre" /></label></div><p><button class="btn primary">Cadastrar</button></p></form></details>` : ''}
       ${g.vmeta.can_money ? '<h4 class="dash-h">💰 Custo total de propriedade</h4><div data-fg-tco><p class="muted">Carregando…</p></div>' : ''}
       <h4 class="dash-h">🕓 Linha do tempo</h4><p><button type="button" class="btn" data-fg-tl="${v.id}">Ver tudo o que aconteceu com o carro</button></p><div data-fg-timeline></div>`;
     el.dataset.vid = v.id;
-    loadVehPm(el, v.id); loadVehDocs(el, v.id); loadVehKeys(el, v.id);
+    el.style.minWidth = '0'; // 149: item da grade da aba (ds-tabpanel é grid): tabelas largas rolam dentro do .ds-table-wrap, sem alargar a ficha no celular
+    loadVehPm(el, v.id); loadVehDocs(el, v.id); loadVehKeys(el, v.id); loadVehCost(el, v.id);
+    const df = $('[data-fg-form="doc"]', el); if (df) docKindUi(df);
     if (g.vmeta.can_money) loadVehTco(el, v);
   };
+
+  // ===================================================================== 149: seguro e IPVA no custo do carro
+  const DOC_HINT = {
+    seguro: 'Seguro é custo do carro: informe o valor da apólice e o início e o fim da vigência (ex.: apólice anual de R$ 3.600 = R$ 300 por mês na Rentabilidade, no TCO e na Precificação).',
+    ipva: 'IPVA é custo do carro: informe o valor e o exercício (ano); o valor é rateado nos 12 meses do ano.',
+    crlv: 'Licenciamento com valor vira custo do carro: informe o exercício (ano); sem valor, é só o documento.',
+  };
+  function docKindUi(f) {
+    const k = f.kind.value;
+    $('[data-fg-vig]', f).classList.toggle('hidden', k !== 'seguro');
+    $('[data-fg-exer]', f).classList.toggle('hidden', !['ipva', 'crlv'].includes(k));
+    $('[data-fg-dochint]', f).textContent = DOC_HINT[k] || '';
+    const pay = $('[data-fg-docpay]', f);
+    if (pay) pay.classList.toggle('hidden', !DOC_HINT[k]);
+  }
+  const payForm = (prefix = 'pay_') => `<div class="rep-filters"><label>CNPJ de quem recebe <input name="${prefix}doc" inputmode="numeric" autocomplete="off" /></label><label>Nome <input name="${prefix}name" /></label><label>Vencimento da conta <input type="date" name="${prefix}due_date" /></label></div>`;
+  const stLabel = (e) => (e.status === 'pago' ? '✅ paga' : e.status === 'aberto' ? 'em aberto' : esc(e.status));
+
+  async function loadVehCost(el, id) {
+    const box = $('[data-fg-cost]', el); if (!box) return;
+    // o aviso fica logo abaixo do topo da ficha (visível em qualquer aba); sem o topo, no começo do bloco
+    const hero = el.closest('#frDetail')?.querySelector('.fr-hero');
+    let rv = hero ? hero.parentElement.querySelector('[data-fg-review-top]') : null;
+    if (hero && !rv) { hero.insertAdjacentHTML('afterend', '<div data-fg-review-top style="margin-top:var(--s3)"></div>'); rv = hero.parentElement.querySelector('[data-fg-review-top]'); }
+    if (!rv) rv = $('[data-fg-review]', el);
+    let c;
+    try { c = await api(`/api/frota/veiculos/${id}/custo-documentos`); } catch (err) { box.innerHTML = `<p class="muted">${esc(err.message)}</p>`; return; }
+    el._fgCost = c;
+    const pay = $('[data-fg-docpay]', el);
+    if (pay && !pay.dataset.ready) {
+      pay.dataset.ready = '1';
+      pay.innerHTML = c.can_link ? `<label class="bc-radio"><input type="checkbox" name="gen_payable" value="1" /> Gerar a conta a pagar já ligada ao documento e à placa (nasce em aberto no 💰 Financeiro)</label>${payForm()}` : '';
+    }
+    if (rv) {
+      rv.innerHTML = c.review.needed ? `<div class="ds-alert warn" role="status"><div><strong>${esc(c.review.text)}</strong>
+        Custo fixo mensal de hoje: ${brl(c.review.fixed_monthly_cents)}. Ele passa a ser só parcela, rastreador e outros; se ainda tiver seguro ou IPVA dentro, corrija em <b>Editar dados do veículo</b> (o sistema não muda o valor sozinho).
+        ${c.can_review ? `<p><button type="button" class="btn small" data-fg-review-ok="${id}">✅ Já revisei</button></p>` : ''}</div></div>` : '';
+    }
+    const docs = c.docs;
+    const per = (d) => (d.from ? `${brDate(d.from)} a ${brDate(d.to)}` : '—');
+    box.innerHTML = `${docs.length ? `<div class="ds-table-wrap"><table class="ds-table"><thead><tr><th>Documento</th><th class="ds-num">Valor</th><th>Rateio</th><th class="ds-num">Por mês</th>${c.can_see_fin ? '<th>Pagamentos ligados</th>' : ''}${c.can_link ? '<th class="ds-actions"></th>' : ''}</tr></thead><tbody>${docs.map((d) => `
+        <tr class="${d.status === 'ativo' ? '' : 'inactive'}"><td>${esc(d.group_label)}${d.number ? ` <small class="muted">${esc(d.number)}</small>` : ''}${d.status !== 'ativo' ? '<br><small class="muted">substituído (período anterior)</small>' : ''}</td>
+        <td class="ds-num">${brl(d.amount_cents)}</td>
+        <td>${per(d)}<br><small class="muted">${esc(d.basis_label)}</small>${d.flag ? `<br>${dsBadge(d.flag, 'warn')}` : ''}</td>
+        <td class="ds-num">${brl(d.monthly_cents)}</td>
+        ${c.can_see_fin ? `<td>${d.payments.length ? d.payments.map((e) => `<div>#${e.id} · ${brl(e.amount_cents)} · ${stLabel(e)}${c.can_link && e.source !== 'frota_doc' ? ` <button type="button" class="link" data-fg-unlink="${e.id}" data-doc="${d.id}">desligar</button>` : ''}</div>`).join('') : '<span class="muted">—</span>'}</td>` : ''}
+        ${c.can_link ? `<td class="ds-actions">${d.status !== 'cancelado' ? `<details class="fr-box"><summary>➕ Conta a pagar</summary><form class="pt-new fr-form" data-fg-form="docpay" data-doc="${d.id}">${payForm('')}<div class="rep-filters"><label>Valor (R$) <input name="amount" inputmode="decimal" placeholder="${reais(d.amount_cents)}" /></label></div><p class="muted small-note">Vazio = valor do documento. Parcelas: lance uma conta por parcela.</p><p><button class="btn primary">Lançar no Financeiro</button></p></form></details>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>
+        <p class="small-note">Por mês agora: seguro ${brl(c.monthly_cents.seguro)} · IPVA e licenciamento ${brl(c.monthly_cents.impostos)}.</p>`
+      : '<p class="muted">Nenhum seguro, IPVA ou licenciamento com valor lançado. Lance em "➕ Lançar documento" para entrar no custo do carro.</p>'}
+      ${c.suspects.length ? `<div class="ds-alert warn"><div><strong>Possível pagamento de seguro/IPVA sem ligação ao documento</strong> Estas contas a pagar com a placa ainda contam como "fornecedores" na Rentabilidade, além do documento. Se forem o pagamento do documento, ligue para não contar em dobro.
+        <ul class="fr-links">${c.suspects.map((e) => `<li>#${e.id} · ${esc(e.description)} · ${brl(e.amount_cents)} · ${stLabel(e)}${c.can_link ? ` <button type="button" class="link" data-fg-link="${e.id}">ligar ao documento</button>` : ''}</li>`).join('')}</ul></div></div>` : ''}
+      <p class="muted small-note">Regra: seguro e IPVA/licenciamento entram no custo pelos documentos do carro, rateados pela vigência. A conta a pagar ligada ao documento é o pagamento dele e não soma de novo. O custo fixo mensal do carro é só parcela, rastreador e outros.</p>`;
+  }
+
+  async function loadReviewList() {
+    const box = $('#fgReviewList'); if (!box) return;
+    try {
+      const r = await api('/api/frota/custo-fixo/revisar');
+      box.innerHTML = r.list.length ? `<div class="ds-alert warn" role="status"><div><strong>${esc(r.text)}</strong> ${r.list.length} carro(s) com custo fixo mensal e documento de seguro/IPVA com valor. Confira se o custo fixo ainda tem seguro ou IPVA dentro (para não contar em dobro) e confirme.</div></div>
+        <div class="ds-table-wrap"><table class="ds-table"><thead><tr><th>Carro</th><th class="ds-num">Custo fixo mensal</th><th>Documentos com valor</th><th class="ds-num">Seguro + IPVA por mês</th><th class="ds-actions"></th></tr></thead><tbody>${r.list.map((x) => `
+          <tr><td>${vehLink(x.vehicle_id, x.plate)}${x.model ? `<br><small class="muted">${esc(x.model)}</small>` : ''}</td><td class="ds-num">${brl(x.fixed_monthly_cents)}</td><td>${esc(x.docs.join(', '))}</td><td class="ds-num">${brl(x.docs_monthly_cents)}</td>
+          <td class="ds-actions">${r.can_review ? `<button type="button" class="btn small" data-fg-review-ok="${x.vehicle_id}" data-from="lista">✅ Já revisei</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '';
+    } catch (err) { box.innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
+  }
 
   async function loadVehPm(el, id) {
     const box = $('[data-fg-pm]', el); if (!box) return;
@@ -226,9 +298,10 @@
     const box = $('[data-fg-docs]', el); if (!box) return;
     try {
       const { list } = await api(`/api/frota/veiculos/${id}/documentos`);
-      box.innerHTML = list.length ? `<table class="table com-table"><tr><th>Documento</th><th>Número</th><th>Vencimento</th><th>Situação</th><th></th></tr>${list.map((d) => `
-        <tr class="${d.status === 'ativo' ? '' : 'inactive'}"><td>${esc(d.kind_label)}</td><td>${esc(d.number || '—')}</td><td>${d.due_date ? `<span class="${d.status === 'ativo' && d.days_left < 0 ? 'fr-al fr-al-late' : d.status === 'ativo' && d.days_left <= 30 ? 'fr-al fr-al-soon' : ''}">${brDate(d.due_date)}</span>` : '—'}</td><td>${esc(d.status_label)}${d.cancel_reason ? `<br><small class="muted">${esc(d.cancel_reason)}</small>` : ''}</td>
-        <td>${d.has_file ? `<a href="/api/frota/documentos/${d.id}/arquivo?view=1" target="_blank" rel="noopener">📎 ver</a>` : ''}${g.meta.can_edit && d.status === 'ativo' ? ` <button type="button" class="link" data-fg-doc-cancel="${d.id}">cancelar</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum documento lançado.</p>';
+      box.innerHTML = list.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Documento</th><th>Número</th><th>Valor / vigência</th><th>Vencimento</th><th>Situação</th><th></th></tr>${list.map((d) => `
+        <tr class="${d.status === 'ativo' ? '' : 'inactive'}"><td>${esc(d.kind_label)}</td><td>${esc(d.number || '—')}</td>
+        <td>${d.amount_cents != null ? brl(d.amount_cents) : '—'}${d.cost_from && d.amount_cents ? `<br><small class="muted">${d.exercise_year ? `exercício ${d.exercise_year}` : `${brDate(d.cost_from)} a ${brDate(d.cost_to)}`}${d.monthly_cents ? ` · ${brl(d.monthly_cents)}/mês` : ''}</small>` : ''}</td><td>${d.due_date ? `<span class="${d.status === 'ativo' && d.days_left < 0 ? 'fr-al fr-al-late' : d.status === 'ativo' && d.days_left <= 30 ? 'fr-al fr-al-soon' : ''}">${brDate(d.due_date)}</span>` : '—'}</td><td>${esc(d.status_label)}${d.cancel_reason ? `<br><small class="muted">${esc(d.cancel_reason)}</small>` : ''}</td>
+        <td>${d.has_file ? `<a href="/api/frota/documentos/${d.id}/arquivo?view=1" target="_blank" rel="noopener">📎 ver</a>` : ''}${g.meta.can_edit && d.status === 'ativo' ? ` <button type="button" class="link" data-fg-doc-cancel="${d.id}">cancelar</button>` : ''}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhum documento lançado.</p>';
     } catch (err) { box.innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
   }
   async function loadVehKeys(el, id) {
@@ -289,7 +362,7 @@
     } catch (err) { box.innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
   }
   const vehEl = (node) => node.closest('[data-fr-gestao]');
-  const reloadVeh = (el) => { const id = Number(el.dataset.vid); loadVehPm(el, id); loadVehDocs(el, id); loadVehKeys(el, id); if (typeof refreshFrotaBadge === 'function') refreshFrotaBadge(); };
+  const reloadVeh = (el) => { const id = Number(el.dataset.vid); loadVehPm(el, id); loadVehDocs(el, id); loadVehKeys(el, id); loadVehCost(el, id); if (typeof refreshFrotaBadge === 'function') refreshFrotaBadge(); };
 
   // ===================================================================== eventos
   document.addEventListener('click', async (e) => {
@@ -325,7 +398,32 @@
       try { await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: on ? cur.filter((p) => p !== 'frota.vender') : [...cur, 'frota.vender'] } }); loadSellers(); } catch (err) { fail(err); }
       return;
     }
+    const ro = t.closest('[data-fg-review-ok]'); // 149: "Já revisei" o custo fixo mensal
+    if (ro) {
+      if (!await dsSure('Confirmar que o custo fixo mensal deste carro já não tem seguro nem IPVA (ficou só parcela, rastreador e outros)? O aviso some e a confirmação fica registrada.')) return;
+      try { await dsBusy(ro, api(`/api/frota/veiculos/${ro.dataset.fgReviewOk}/custo-fixo/revisado`, { method: 'POST', body: {} })); toast('Revisão registrada'); } catch (err) { return fail(err); }
+      if (ro.dataset.from === 'lista') return loadReviewList();
+      const ve = vehEl(ro) || $('#frDetail [data-fr-gestao]'); if (ve) loadVehCost(ve, Number(ve.dataset.vid));
+      return;
+    }
     const el = vehEl(t); if (!el) return;
+    const lk = t.closest('[data-fg-link]'); // 149: ligar lançamento ao documento
+    if (lk) {
+      const docs = (el._fgCost?.docs || []).filter((d) => d.status !== 'cancelado');
+      if (!docs.length) return dsWarn('Nenhum documento de seguro/IPVA para ligar');
+      const docId = docs.length === 1 ? (await dsSure(`Ligar o lançamento #${lk.dataset.fgLink} ao documento ${docs[0].group_label}${docs[0].number ? ` nº ${docs[0].number}` : ''}? Ele passa a ser o pagamento do documento e deixa de somar como fornecedor.`) ? docs[0].id : null)
+        : await dsEscolher({ titulo: TITULO_DLG, texto: `Ligar o lançamento #${lk.dataset.fgLink} a qual documento?`, confirmar: 'Ligar', valor: String((el._fgCost?.suspects || []).find((x) => x.id === Number(lk.dataset.fgLink))?.suggested_doc_id || ''), opcoes: docs.map((d) => ({ valor: String(d.id), rotulo: `${d.group_label}${d.number ? ` nº ${d.number}` : ''} · ${brl(d.amount_cents)}`, dica: d.from ? `${brDate(d.from)} a ${brDate(d.to)}` : '' })) });
+      if (!docId) return;
+      try { await api(`/api/frota/documentos/${docId}/lancamentos`, { method: 'POST', body: { entry_id: Number(lk.dataset.fgLink) } }); toast('Lançamento ligado ao documento'); loadVehCost(el, Number(el.dataset.vid)); } catch (err) { fail(err); }
+      return;
+    }
+    const ul = t.closest('[data-fg-unlink]');
+    if (ul) {
+      const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo para desligar o lançamento do documento (ele volta a contar como pagamento a fornecedor com a placa):', rotulo: 'Motivo' });
+      if (!reason) return;
+      try { await api(`/api/frota/documentos/${ul.dataset.doc}/lancamentos/${ul.dataset.fgUnlink}/desligar`, { method: 'POST', body: { reason } }); toast('Lançamento desligado'); loadVehCost(el, Number(el.dataset.vid)); } catch (err) { fail(err); }
+      return;
+    }
     const sc = t.closest('[data-fg-sched]');
     if (sc) {
       const date = await dsPrompt({ titulo: TITULO_DLG, texto: 'Agendar para (dd/mm/aaaa):', rotulo: 'Data', valor: brDate(g.meta.today), tipo: 'text', placeholder: 'DD/MM/AAAA' }); if (!date) return;
@@ -375,6 +473,8 @@
     }
   });
   document.addEventListener('change', async (e) => {
+    const dk = e.target.closest('[data-fg-dockind]'); // 149: campos de vigência/exercício conforme o tipo
+    if (dk) return docKindUi(dk.form);
     const s = e.target.closest('[data-fg-setplan]'); if (!s) return;
     const el = vehEl(s);
     try { await api(`/api/frota/veiculos/${s.dataset.fgSetplan}/preventiva/plano`, { method: 'PUT', body: { plan_id: s.value || null } }); toast('Plano do carro salvo'); if (el) reloadVeh(el); } catch (err) { fail(err); }
@@ -395,7 +495,24 @@
         const body = { ...form(f), item_ids: ids };
         await api(`/api/frota/veiculos/${f.dataset.vid}/preventiva/feito`, { method: 'POST', body }); toast('Registrado'); return reloadVeh(el);
       }
-      if (kind === 'doc') { await api(`/api/frota/veiculos/${f.dataset.vid}/documentos`, { method: 'POST', body: new FormData(f) }); toast('Documento lançado'); f.reset(); return reloadVeh(el); }
+      if (kind === 'doc') {
+        const fd = new FormData(f);
+        const gen = fd.get('gen_payable') === '1' && ['seguro', 'ipva', 'crlv'].includes(fd.get('kind'));
+        const pay = { doc: fd.get('pay_doc'), name: fd.get('pay_name'), due_date: fd.get('pay_due_date') };
+        if (gen && !String(pay.doc || '').trim()) return dsWarn('Para gerar a conta a pagar, informe o CNPJ de quem recebe');
+        for (const k of ['gen_payable', 'pay_doc', 'pay_name', 'pay_due_date']) fd.delete(k);
+        const r = await api(`/api/frota/veiculos/${f.dataset.vid}/documentos`, { method: 'POST', body: fd });
+        toast('Documento lançado');
+        if (gen && r.created_id) {
+          try { await api(`/api/frota/documentos/${r.created_id}/conta-pagar`, { method: 'POST', body: pay }); toast('Conta a pagar lançada no Financeiro (em aberto), ligada ao documento'); } catch (err) { dsFail(`Documento lançado, mas a conta a pagar não: ${err.message}`); }
+        }
+        f.reset(); docKindUi(f); return reloadVeh(el);
+      }
+      if (kind === 'docpay') { // 149
+        const r = await api(`/api/frota/documentos/${f.dataset.doc}/conta-pagar`, { method: 'POST', body: form(f) });
+        toast('Conta a pagar lançada no Financeiro (em aberto), ligada ao documento'); if (r.warning) dsWarn(r.warning);
+        return loadVehCost(el, Number(el.dataset.vid));
+      }
       if (kind === 'key') { await api(`/api/frota/veiculos/${f.dataset.vid}/chaves`, { method: 'POST', body: form(f) }); toast('Chave cadastrada'); f.reset(); return reloadVeh(el); }
       if (kind === 'compra') { await api(`/api/frota/veiculos/${f.dataset.vid}/conta-compra`, { method: 'POST', body: { ...form(f), confirm_cents: Number(f.dataset.cents) } }); toast('Conta a pagar lançada no Financeiro'); return loadVehCompra(el, { id: Number(f.dataset.vid) }); } // 122
       if (kind === 'market') { await api(`/api/frota/veiculos/${f.dataset.vid}/valor-mercado`, { method: 'PUT', body: form(f) }); toast('Valor de mercado salvo'); return loadVehTco(el, { id: Number(f.dataset.vid), status: '' }); }

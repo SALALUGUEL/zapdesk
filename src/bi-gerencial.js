@@ -6,9 +6,9 @@
 //                  receita, custo e despesa do plano de contas; sem o encerramento). Nada é reclassificado aqui.
 //  2. tco_frota    TCO por carro na VIDA TODA (da compra/cadastro até hoje ou a venda): exatamente o cálculo do
 //                  quadro 💰 Custo total de propriedade da ficha do carro (src/frota/desmobilizacao.js → tco()),
-//                  com a quebra por tipo de custo. Seguro e IPVA/licenciamento lançados nos DOCUMENTOS do carro
-//                  aparecem como colunas informativas: pela regra aprovada da Rentabilidade, eles entram no custo
-//                  pelo "custo fixo mensal" do carro (somá-los de novo contaria em dobro).
+//                  com a quebra por tipo de custo. 149 (P-57): seguro e IPVA/licenciamento vêm dos DOCUMENTOS do
+//                  carro, rateados pela vigência, e entram nos custos de operação (colunas próprias, não mais
+//                  informativas); o "custo fixo mensal" é parcela, rastreador e outros.
 //  3. aging_pagar  Aging de contas a pagar em aberto por faixa (a vencer, 1–30, 31–60, 61–90, mais de 90 dias),
 //                  por fornecedor e unidade (unidade do lançamento ou do carro da placa, regra 072).
 //  4. Favoritos    ⭐ no hub: um relatório do hub com os filtros da tela vira um "Relatório salvo" (bi_saved_reports,
@@ -48,7 +48,6 @@ const today = () => new Date(Date.now() - 4 * 3600 * 1000).toISOString().slice(0
 const brDate = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 const daysBetween = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000);
 const fail = (code, msg, status = 400) => Object.assign(new Error(msg), { code, status });
-const has = (t) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t);
 const unitNames = (cid) => new Map(db.prepare('SELECT id, name FROM units WHERE company_id = ?').all(cid).map((u) => [u.id, u.name]));
 const human = (actor) => { if (actor?.type !== 'user' || !actor.user?.id) throw new PermissionError('Somente funcionários acessam os relatórios. O Lion não vê nem altera.'); return actor.user; };
 const who = (u) => ({ type: 'user', id: u.id });
@@ -131,35 +130,23 @@ function vehiclesFor(cid, actor, unitId) {
   return db.prepare('SELECT v.*, un.name AS unit_name FROM fleet_vehicles v LEFT JOIN units un ON un.id = v.unit_id WHERE v.company_id = ? ORDER BY v.plate').all(cid)
     .filter((v) => (!vis || vis.has(v.id)) && (!units || units.includes(v.unit_id)));
 }
-/** Valores lançados nos documentos do carro (não cancelados; substituídos = anos anteriores, também pagos). */
-function docTotals(cid) {
-  const out = new Map();
-  if (!has('fleet_vehicle_docs')) return out;
-  for (const r of db.prepare(`SELECT vehicle_id, kind, SUM(amount_cents) AS c FROM fleet_vehicle_docs WHERE company_id = ? AND status != 'cancelado' AND amount_cents IS NOT NULL
-      AND kind IN ('seguro', 'ipva', 'crlv') GROUP BY vehicle_id, kind`).all(cid)) {
-    const o = out.get(r.vehicle_id) || { seguro: 0, impostos: 0 };
-    if (r.kind === 'seguro') o.seguro += r.c || 0; else o.impostos += r.c || 0;
-    out.set(r.vehicle_id, o);
-  }
-  return out;
-}
 export const TCO_COLUMNS = [['Placa', 'text'], ['Modelo', 'text'], ['Unidade', 'text'], ['Situação', 'text'], ['Desde', 'date'], ['Até', 'date'], ['Meses', 'int'],
   ['Compra', 'money'], ['Valor residual', 'money'], ['Depreciação', 'money'], ['Manutenção e pneus', 'money'], ['Multas não cobradas', 'money'], ['Combustível e pedágios', 'money'],
   ['Fornecedores (placa)', 'money'], ['Custo fixo mensal', 'money'], ['Custos de operação', 'money'], ['TCO', 'money'], ['Receita', 'money'], ['Resultado', 'money'], ['TCO por km', 'money'],
-  ['Seguro lançado (informativo)', 'money'], ['IPVA e licenciamento lançados (informativo)', 'money'], ['Falta informar', 'text']];
+  ['Seguro (documentos do carro)', 'money'], ['IPVA e licenciamento (documentos do carro)', 'money'], ['Falta informar', 'text']];
+// 149: seguro e IPVA/licenciamento saíram do "(informativo)": entram nos custos de operação pelos documentos do carro,
+// rateados pela vigência (src/frota/custos-documentos.js); o "Custo fixo mensal" é parcela, rastreador e outros.
 
 export function tcoFrota(cid, p, actor) {
   const list = vehiclesFor(cid, actor, p.unit_id);
-  const docs = docTotals(cid);
   const rows = []; const tot = Array(TCO_COLUMNS.length).fill(0); let known = 0;
   for (const v of list) {
     const t = tco(cid, actor, v.id, { series: false }); // mesmo cálculo da ficha do carro (permissão e escopo conferidos lá)
     const b = t.breakdown || {};
-    const d = docs.get(v.id) || { seguro: 0, impostos: 0 };
     const row = [v.plate, [v.brand, v.model].filter(Boolean).join(' ') || '', v.unit_name || v.unit || 'Sem unidade', VEHICLE_STATUS[v.status] || v.status, t.from, t.to, Math.round(t.months),
       t.purchase_cents, t.residual_cents, t.depreciation_cents, (b.manutencao || 0) + (b.pneus || 0), b.multas || 0, (b.combustivel || 0) + (b.pedagios || 0),
       b.fornecedores || 0, b.custo_fixo || 0, t.operating_cents, t.tco_cents, t.revenue_cents, t.result_cents, t.tco_km_cents,
-      d.seguro || null, d.impostos || null, t.missing.join('; ')];
+      b.seguro || null, b.impostos || null, t.missing.join('; ')];
     rows.push(row);
     if (t.tco_cents != null) known += 1;
     row.forEach((x, i) => { if (TCO_COLUMNS[i][1] === 'money' && x != null && i !== 19) tot[i] += x; });
@@ -181,7 +168,7 @@ export function tcoFrota(cid, p, actor) {
       { label: 'Resultado (receita − TCO)', value: known ? tot[18] : null, type: 'money' },
     ],
     criterios: [['Base', 'Vida toda de cada carro (da compra ou do cadastro até hoje ou a venda); o período escolhido não se aplica']],
-    note: `TCO = depreciação (compra − venda ou valor de mercado informado com a fonte) + custos de operação — o mesmo cálculo de 🚗 Frota › ficha do carro › Custo total de propriedade. Seguro e IPVA/licenciamento lançados nos documentos do carro são só informativos: entram no custo pelo "custo fixo mensal" do carro (regra da Rentabilidade), para não contar em dobro.${semTco ? ` ${semTco} carro(s) sem TCO: falta valor de compra ou de mercado (coluna "Falta informar").` : ''} A Total soma só os valores calculados. Empresa (CNPJ) não se aplica.`,
+    note: `TCO = depreciação (compra − venda ou valor de mercado informado com a fonte) + custos de operação — o mesmo cálculo de 🚗 Frota › ficha do carro › Custo total de propriedade. Seguro e IPVA/licenciamento vêm dos documentos do carro (🚗 Frota › ficha do carro › Documentos), rateados pela vigência (apólice anual ÷ 12 por mês; IPVA e licenciamento nos 12 meses do exercício; sem vigência, no mês da data do documento) e já estão nos custos de operação; o "custo fixo mensal" é só parcela, rastreador e outros, e a conta a pagar ligada ao documento é o pagamento dele (não soma de novo).${semTco ? ` ${semTco} carro(s) sem TCO: falta valor de compra ou de mercado (coluna "Falta informar").` : ''} A Total soma só os valores calculados. Empresa (CNPJ) não se aplica.`,
   };
 }
 
@@ -237,7 +224,7 @@ const r2Reports = [
   {
     key: 'tco_frota', module: 'Frota', title: 'TCO por carro — custo total de propriedade na vida toda', perms: ['painel.ver', 'financeiro.ver'], requires: ['frota.ver'], needs: 'fleet_vehicles',
     columns: TCO_COLUMNS, run: tcoFrota,
-    // PDF (A4 deitado): as colunas principais; datas, residual, fornecedores e informativos ficam no Excel/CSV
+    // PDF (A4 deitado): as colunas principais; datas, residual, fornecedores, seguro e IPVA (já somados nos custos de operação) ficam no Excel/CSV
     pdf_columns: ['Placa', 'Modelo', 'Unidade', 'Compra', 'Depreciação', 'Manutenção e pneus', 'Multas não cobradas', 'Combustível e pedágios', 'Custo fixo mensal', 'Custos de operação', 'TCO', 'Receita', 'Resultado', 'TCO por km'],
   },
   {

@@ -183,7 +183,7 @@ test('linha do tempo junta tudo e esconde OS de quem não tem manutencao.ver', (
   const use = db.prepare('SELECT id FROM fleet_uses WHERE vehicle_id = ?').pluck().get(v.id);
   f.endUse(1, admin, use, { km_in: 20500 });
   f.addService(1, admin, v.id, { kind: 'corretiva', date: day(), km: 20500, cost: '100' });
-  g.addDoc(1, frotista, v.id, { kind: 'ipva', due_date: '2027-01-31' });
+  g.addDoc(1, frotista, v.id, { kind: 'ipva', due_date: '2027-01-31', amount: '1200', exercise_year: 2027 }); // 149: valor e exercício
   g.addKey(1, frotista, v.id, { label: 'Reserva' });
   db.prepare("INSERT INTO fleet_work_orders (company_id, number, vehicle_id, plate, kind, status, problem, opened_date, created_by, created_at, updated_at) VALUES (1, 999, ?, ?, 'corretiva', 'aberta', 'Teste', ?, 1, 0, 0)").run(v.id, v.plate, day());
   const t = g.timeline(1, admin, v.id);
@@ -292,7 +292,7 @@ test('rotas HTTP: permissões, isolamento entre empresas e upload de documento',
   r = await call(3, `/api/frota/veiculos/${v.id}/tco`);
   assert.equal(r.status, 200);
   const fd = new FormData();
-  fd.append('kind', 'seguro'); fd.append('due_date', '2027-06-30');
+  fd.append('kind', 'seguro'); fd.append('due_date', '2027-06-30'); fd.append('amount', '3600'); fd.append('valid_from', '2026-07-01'); fd.append('valid_to', '2027-06-30'); // 149
   fd.append('file', new Blob([PDF], { type: 'application/pdf' }), 'apolice.pdf');
   r = await call(2, `/api/frota/veiculos/${v.id}/documentos`, { method: 'POST', body: fd });
   assert.equal(r.status, 200);

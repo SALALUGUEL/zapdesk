@@ -5397,7 +5397,7 @@ function frotaForm(v) {
       ${S('Custos (para a rentabilidade)')}
       ${F('Valor de compra (R$)', `<input name="purchase" inputmode="decimal" placeholder="0,00" value="${reais(x.purchase_cents)}" />`, { chave: 'valor de compra' })}
       ${dt('purchase_date', 'Data de compra')}
-      ${F('Custo fixo mensal (R$)', `<input name="fixed_monthly" inputmode="decimal" placeholder="0,00" value="${reais(x.fixed_monthly_cents)}" />`, { dica: 'Parcela do financiamento + seguro + IPVA e licenciamento divididos por 12 + rastreador.', chave: 'custo fixo' })}
+      ${F('Custo fixo mensal (R$)', `<input name="fixed_monthly" inputmode="decimal" placeholder="0,00" value="${reais(x.fixed_monthly_cents)}" />`, { dica: 'Parcela do financiamento + rastreador + outros custos fixos. Seguro e IPVA NÃO entram aqui: vêm dos documentos do carro (149).', chave: 'custo fixo' })}
       ${F('Observações', `<textarea name="notes" rows="3">${esc(x.notes || '')}</textarea>`, { cheio: true })}
       <div class="ds-form-actions"><span data-fr-msg></span><button type="button" class="btn" data-fr-cancelform>Cancelar</button><button class="btn primary">Salvar</button></div>
     </div>`;
@@ -6219,7 +6219,7 @@ function renderRent() {
   ].map(([n, l, alert]) => `<div class="pt-card ${alert ? 'fr-card-alert' : ''}"><b>${n}</b><span>${l}</span></div>`).join('');
   const hints = [];
   if (t.sem_receita) hints.push(`${t.sem_receita} carro(s) ficaram locados no período sem valor de locação lançado: informe o <b>Valor da locação</b> na saída/devolução ou lance a cobrança no 💰 Financeiro com a placa.`);
-  if (t.sem_custo_fixo) hints.push(`${t.sem_custo_fixo} carro(s) sem <b>custo fixo mensal</b> (parcela, seguro, IPVA/12, rastreador): preencha em Editar dados do veículo para o resultado ficar real.`);
+  if (t.sem_custo_fixo) hints.push(`${t.sem_custo_fixo} carro(s) sem <b>custo fixo mensal</b> (parcela, rastreador e outros): preencha em Editar dados do veículo para o resultado ficar real. Seguro e IPVA vêm dos documentos do carro.`);
   if (t.fines_pending_cents) hints.push(`Multas ainda a cobrar dos clientes no período: <b>${money(t.fines_pending_cents)}</b> (não entram no resultado).`);
   $('#frRentHint').innerHTML = hints.length ? `<ul class="muted">${hints.map((h) => `<li>${h}</li>`).join('')}</ul>` : '';
   const key = { result: 'result_cents', result_month: 'result_month_cents', occupancy: 'occupancy', revenue: 'revenue_cents', maintenance: 'maintenance_cents' }[$('#frRentSort').value];
@@ -6229,7 +6229,7 @@ function renderRent() {
     <td>${pct(x.occupancy)}<br><small class="muted">${x.rented_days} de ${x.active_days} dias</small></td>
     <td>${money(x.revenue_cents)}${x.revenue_per_rented_day_cents ? `<br><small class="muted">${money(x.revenue_per_rented_day_cents)}/dia locado</small>` : ''}${x.missing.revenue ? '<br><small class="error">sem valor lançado</small>' : ''}</td>
     <td>${money(x.maintenance_cents)}${x.cost_per_km_cents ? `<br><small class="muted">${money(x.cost_per_km_cents)}/km</small>` : ''}</td>
-    <td><small>${[x.fixed_cents ? `Fixo ${money(x.fixed_cents)}` : '', x.supplier_cents ? `Fornec. ${money(x.supplier_cents)}` : '', x.fines_cents ? `Multas ${money(x.fines_cents)}` : '', x.fuel_cents ? `Combustível ${money(x.fuel_cents)}` : '', x.tolls_cents ? `Pedágios ${money(x.tolls_cents)}${x.tolls_pending_cents ? ` (a repassar ${money(x.tolls_pending_cents)})` : ''}` : ''].filter(Boolean).join('<br>') || '—'}</small></td>
+    <td><small>${[x.fixed_cents ? `Fixo ${money(x.fixed_cents)}` : '', x.docs_cents ? `Seguro/IPVA ${money(x.docs_cents)}` : '', x.supplier_cents ? `Fornec. ${money(x.supplier_cents)}` : '', x.fines_cents ? `Multas ${money(x.fines_cents)}` : '', x.fuel_cents ? `Combustível ${money(x.fuel_cents)}` : '', x.tolls_cents ? `Pedágios ${money(x.tolls_cents)}${x.tolls_pending_cents ? ` (a repassar ${money(x.tolls_pending_cents)})` : ''}` : ''].filter(Boolean).join('<br>') || '—'}</small></td>
     <td><b class="${x.result_cents < 0 ? 'error' : ''}">${money(x.result_cents)}</b>${x.margin != null ? `<br><small class="muted">margem ${pct(x.margin)}</small>` : ''}</td>
     <td>${x.result_month_cents != null ? money(x.result_month_cents) : '—'}</td></tr>`).join('')}`
     : '<tr><td class="muted">Nenhum veículo no período.</td></tr>';

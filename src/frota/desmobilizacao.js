@@ -165,7 +165,7 @@ export function tco(cid, actor, vehicleId, { series = true } = {}) {
     residual_cents: residual, residual_source: residualSource, market_date: v.market_date ?? null, market_source: v.market_source ?? null,
     sale_cents: v.sale_cents ?? null, sale_date: v.sale_date ?? null,
     depreciation_cents: depreciation, operating_cents: ops.costs_cents, tco_cents: total,
-    breakdown: ops.costs_cents ? { manutencao: ops.maintenance_cents || 0, fornecedores: ops.supplier_cents || 0, multas: ops.fines_cents || 0, custo_fixo: ops.fixed_cents || 0, combustivel: ops.fuel_cents || 0, pedagios: ops.tolls_cents || 0, pneus: ops.tires_cents || 0 } : null,
+    breakdown: ops.costs_cents ? { manutencao: ops.maintenance_cents || 0, fornecedores: ops.supplier_cents || 0, multas: ops.fines_cents || 0, custo_fixo: ops.fixed_cents || 0, combustivel: ops.fuel_cents || 0, pedagios: ops.tolls_cents || 0, pneus: ops.tires_cents || 0, seguro: ops.insurance_cents || 0, impostos: ops.vehicle_taxes_cents || 0 } : null, // 149: seguro e IPVA pelos documentos do carro
     revenue_cents: ops.revenue_cents, result_cents: total != null ? ops.revenue_cents - total : null,
     tco_month_cents: total != null ? Math.round(total / months) : null, operating_month_cents: Math.round(ops.costs_cents / months),
     km_driven: kmDriven, tco_km_cents: total != null && kmDriven ? Math.round(total / kmDriven) : null,
@@ -461,7 +461,7 @@ export function cancelDisposal(cid, actor, id, b = {}) {
 // porque a depreciação (compra − venda/mercado) já é esse custo; na Contabilidade vai para o imobilizado pelo de-para
 // (regra fin:fornecedor:frota_compra), nunca para a despesa padrão. Lançamentos antigos com a placa ficam como estão;
 // uma pessoa com financeiro.editar pode reclassificar cada um (com motivo e auditoria).
-const OPERATING_EXCLUDED = ['manutencao', 'seguro', 'compras', 'frota_venda', 'frota_compra', 'combustivel', 'pedagio'];
+const OPERATING_EXCLUDED = ['manutencao', 'seguro', 'compras', 'frota_venda', 'frota_compra', 'combustivel', 'pedagio', 'frota_doc']; // 149: frota_doc = pagamento de documento do carro
 const finPerson = (actor, perms, msg) => { const u = person(actor); for (const p of perms) requirePerm(actor, p, msg); return u; };
 const purchaseEntries = (cid, v) => db.prepare("SELECT id, doc, name, description, amount_cents, due_date, status, source, source_ref FROM fin_entries WHERE company_id = ? AND source = 'frota_compra' AND (source_ref = ? OR plate = ?) ORDER BY id")
   .all(cid, `veiculo:${v.id}`, v.plate);

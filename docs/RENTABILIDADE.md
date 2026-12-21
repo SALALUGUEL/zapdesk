@@ -4,11 +4,13 @@ Frota › aba **📈 Rentabilidade**. Aparece para administradores e para quem t
 
 ## Como cada número é calculado (no período escolhido)
 - **Receita** = valor da locação lançado na saída/devolução do carro (rateado pelos dias que caem no período) + cobranças de clientes do 💰 Financeiro com a **placa** preenchida.
-- **Custos** = manutenções **feitas** + peças do estoque usadas no carro + pagamentos a fornecedores do Financeiro com a placa + multas marcadas "não cobrar" + **custo fixo mensal** do carro (rateado pelos dias) + **combustível** pago pela empresa + **pedágios** (M12).
+- **Custos** = manutenções **feitas** + peças do estoque usadas no carro + pagamentos a fornecedores do Financeiro com a placa + multas marcadas "não cobrar" + **custo fixo mensal** do carro (rateado pelos dias; parcela, rastreador e outros) + **seguro e IPVA/licenciamento** dos documentos do carro, rateados pela vigência (149) + **combustível** pago pela empresa + **pedágios** (M12).
   - OS de manutenção concluída (docs/MANUTENCAO.md) entra como manutenção feita, na data da conclusão. A conta a pagar que a OS gera no Financeiro (`source = manutencao`) **não** entra de novo em "fornecedores".
   - Peça do 📦 estoque (docs/COMPRAS-ESTOQUE.md) entra pela **saída do estoque** com o veículo (direto ou numa OS), pelo custo médio, menos as devoluções (campo `stock_parts_cents`, somado em manutenção). A conta a pagar da compra (`source = compras`) **não** entra.
   - A conta a pagar da **compra do carro** (`source = frota_compra`, 122, docs/FROTA.md) **não** entra: a depreciação do TCO já é esse custo. Lançamento antigo com a placa conta até ser reclassificado no quadro do TCO.
-  - Prêmio de seguro lançado pela apólice (docs/SINISTROS.md, `source = seguro`) **não** entra: o seguro já está no custo fixo mensal. Cobrança de franquia/avaria de sinistro ao cliente (com a placa) entra como receita.
+  - **Seguro e IPVA/licenciamento (149)**: entram pelos **documentos do carro** (seguro, IPVA e CRLV com valor, não cancelados), rateados pela vigência — apólice anual ÷ 12 por mês, IPVA/licenciamento nos 12 meses do exercício; sem vigência, o valor inteiro no mês da data do documento (sinalizado). Campos `insurance_cents`, `vehicle_taxes_cents`, `docs_cents`. Função única: `src/frota/custos-documentos.js` (detalhes em docs/FROTA.md › "Seguro e IPVA no custo do carro").
+  - Conta a pagar **ligada a um documento do carro** (`vehicle_doc_id`) ou gerada por ele (`source = frota_doc`) **não** entra em "fornecedores": é o pagamento do documento.
+  - Prêmio de seguro lançado pela apólice (docs/SINISTROS.md, `source = seguro`) **não** entra: o seguro entra pelo documento de seguro de cada carro. Cobrança de franquia/avaria de sinistro ao cliente (com a placa) entra como receita.
   - **Combustível e pedágio** (docs/COMBUSTIVEL-LOGISTICA.md, M12): entram direto dos lançamentos da aba ⛽, que são o **único caminho** desses custos.
     - Combustível: abastecimentos ativos pagos pela empresa (`fuel_cents`). "Pago pelo cliente" e cancelados não entram.
     - Pedágios: todos os ativos, porque a tag é da empresa (`tolls_cents`). Os "a repassar" aparecem à parte em `tolls_pending_cents` e não descontam.
@@ -20,10 +22,11 @@ Frota › aba **📈 Rentabilidade**. Aparece para administradores e para quem t
 - Também: receita por dia locado, custo de manutenção por km e km rodados.
 - Multas ainda a cobrar aparecem à parte e não descontam.
 
-Alertas: ocupação abaixo de 50%, prejuízo no período e manutenção acima de 40% da receita. Avisa quando um carro ficou locado sem valor lançado e quando falta o custo fixo.
+Alertas: ocupação abaixo de 50%, prejuízo no período e manutenção acima de 40% da receita. Avisa quando um carro ficou locado sem valor lançado e quando falta o custo fixo. A ficha do carro avisa "Revise o custo fixo mensal" quando o carro tem custo fixo e documento de seguro/IPVA com valor (até alguém confirmar "Já revisei").
 
 ## O que preencher
-- Veículo › Editar dados › **Custos**: valor e data de compra e **custo fixo mensal** (parcela + seguro + IPVA/licenciamento ÷ 12 + rastreador).
+- Veículo › Editar dados › **Custos**: valor e data de compra e **custo fixo mensal** (parcela + rastreador + outros; **sem** seguro e IPVA, que vêm dos documentos do carro desde a 149).
+- Detalhe do carro › 📄 Documentos: **seguro** com valor e vigência; **IPVA** (e licenciamento com valor) com valor e exercício.
 - Na saída (ou na devolução): **Valor da locação** — ou lance a cobrança no Financeiro com a placa. Use um dos dois para não contar em dobro.
 - Manutenções com o valor.
 

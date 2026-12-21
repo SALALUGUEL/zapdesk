@@ -49,6 +49,12 @@ A aba aparece quando há algo para a pessoa. Ela vê:
 
 Lançamentos cancelados ou marcados como "não aparece no site" nunca aparecem.
 
+## Conta a pagar ligada ao documento do carro (149)
+- Seguro e IPVA/licenciamento são **custo do carro** pelos documentos do veículo (docs/FROTA.md › "Seguro e IPVA no custo do carro"). O lançamento financeiro é o **pagamento** do documento.
+- Campo opcional `vehicle_doc_id` (aditivo): lançamento a pagar ligado a um documento de seguro/IPVA/licenciamento do carro. Gerado pela Frota (`source = frota_doc`, `source_ref = doc:<id>:<parcela>`, com a placa, em aberto, sem aparecer ao cliente) ou ligado depois a um lançamento existente da mesma placa. Ligado ou gerado, **não** soma em "fornecedores" na 📈 Rentabilidade/TCO/BI/Precificação (o custo é o do documento, rateado pela vigência).
+- Quem faz: **Financeiro: editar** + **Frota: editar** (HUMAN_ONLY; o Lion nunca cria nem liga). Desligar pede motivo. Auditoria: `frota.documento_conta_pagar`, `frota.documento_pagamento_ligado`, `frota.documento_pagamento_desligado` (além de `financeiro.lancamento`).
+- Conta a pagar com a placa que fala de seguro/IPVA e **não** está ligada continua contando e aparece na ficha do carro como "possível pagamento do documento" para ligar.
+
 ## Unidade (funcionário restrito às suas unidades)
 - O lançamento tem o campo **Unidade** (opcional para quem não é restrito). Sem unidade escolhida, vale a do **carro da placa**.
 - O funcionário marcado em Empresas como **"só as suas unidades"** vê, no resumo e na lista, só as cobranças e pagamentos das unidades dele (sem unidade e sem placa de carro dele, não aparece); alterar, avisar ou baixar o arquivo de um lançamento de fora responde 404, lançar em unidade que não é dele responde 403 `FORA_DA_UNIDADE`, e com uma unidade só ela vem marcada. Ele não usa a importação de planilha (403). Quem não é restrito vê tudo, como antes. Detalhes em [EMPRESAS.md](EMPRESAS.md).

@@ -189,9 +189,11 @@ Regras (nada inventado, nada reclassificado):
 - **TCO** = exatamente o quadro 💰 Custo total de propriedade da ficha do carro (`tco()` de `src/frota/desmobilizacao.js`):
   depreciação (compra − venda, ou − valor de mercado **informado com a fonte**) + custos de operação da Rentabilidade.
   Carro sem valor de compra ou de mercado fica com TCO vazio (—) e a coluna "Falta informar" diz o quê.
-  **Seguro e IPVA/licenciamento** lançados nos documentos do carro (`fleet_vehicle_docs`, não cancelados) aparecem em
-  colunas **informativas**: pela regra aprovada da Rentabilidade eles entram no custo pelo **custo fixo mensal** do
-  carro — somar de novo contaria em dobro. "Multas pagas pela empresa" = multas marcadas "não cobrar" (custo real da
+  **Seguro e IPVA/licenciamento (149, P-57)** vêm dos documentos do carro (`fleet_vehicle_docs`: seguro, IPVA e CRLV com
+  valor, não cancelados), rateados pela vigência (apólice anual ÷ 12 por mês; IPVA/licenciamento nos 12 meses do
+  exercício; sem vigência, no mês da data do documento) e **já estão nos custos de operação** — as colunas "Seguro
+  (documentos do carro)" e "IPVA e licenciamento (documentos do carro)" mostram essa parte (não são mais informativas).
+  O "custo fixo mensal" é parcela, rastreador e outros; conta a pagar ligada ao documento não soma de novo. "Multas pagas pela empresa" = multas marcadas "não cobrar" (custo real da
   empresa; a multa repassada ao cliente não é custo). O período escolhido não se aplica (vida toda); Empresa não se aplica.
 - **Aging a pagar**: saldo em aberto (`amount − received`), situação de hoje, atraso contado até a data final (ou hoje,
   se a data final for futura). Sem vencimento = "A vencer". Unidade = a do lançamento ou a do carro da placa (072).

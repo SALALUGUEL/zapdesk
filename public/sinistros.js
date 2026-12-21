@@ -336,7 +336,7 @@
         <label>Pagar a <select name="payee"><option value="seguradora">Seguradora</option><option value="corretor">Corretor</option></select></label>
         <label>Valor (R$) <input name="amount" inputmode="decimal" value="${money2(p.premium_cents)}" /></label>
         <label>Vencimento <input type="date" name="due_date" /></label>
-        <button class="btn primary">Lançar (fica em aberto)</button><small class="muted">Uma conta por apólice; demais parcelas, lance no Financeiro. Não entra na rentabilidade (o seguro vai no custo fixo mensal do carro).</small></form></details>` : ''}
+        <button class="btn primary">Lançar (fica em aberto)</button><small class="muted">Uma conta por apólice; demais parcelas, lance no Financeiro. Não entra na rentabilidade: o custo do seguro vem do documento de seguro de cada carro (🚗 Frota › ficha do carro › Documentos), rateado pela vigência.</small></form></details>` : ''}
       <h4 class="dash-h">Sinistros com esta apólice</h4>
       ${p.claims.length ? `<ul class="fr-links">${p.claims.map((c) => `<li><button type="button" class="link" data-sn-open="${c.id}">🚨 ${esc(c.code)}</button> ${esc(c.plate)} · ${esc(c.kind_label)} · ${brDate(c.occurred_date)} <small class="muted">${esc(c.status_label)}</small></li>`).join('')}</ul>` : '<p class="muted">Nenhum.</p>'}
       <h4 class="dash-h">📎 Anexos <small class="muted">(PDF da apólice, boletos)</small></h4>

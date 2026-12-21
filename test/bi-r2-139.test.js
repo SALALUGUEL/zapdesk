@@ -62,7 +62,8 @@ before(async () => {
   v1 = Number(ins.run('QBC1D23', u1, 6000000, 4800000).lastInsertRowid);
   v2 = Number(ins.run('RTA2B34', u2, 7000000, null).lastInsertRowid);
   db.prepare("INSERT INTO fleet_services (company_id, vehicle_id, kind, date, cost_cents, status, created_at, updated_at) VALUES (1, ?, 'revisao', '2026-06-10', 85000, 'feita', 0, 0)").run(v1);
-  db.prepare("INSERT INTO fleet_vehicle_docs (company_id, vehicle_id, kind, amount_cents, status, created_at, updated_at) VALUES (1, ?, 'ipva', 240000, 'ativo', 0, 0), (1, ?, 'seguro', 310000, 'substituido', 0, 0), (1, ?, 'crlv', 15000, 'cancelado', 0, 0)").run(v1, v1, v1);
+  // 149: seguro e IPVA entram no custo pelos documentos (aqui, documentos antigos: seguro pela emissão→vencimento, IPVA sem vigência no mês da emissão)
+  db.prepare("INSERT INTO fleet_vehicle_docs (company_id, vehicle_id, kind, amount_cents, status, issued_date, due_date, created_at, updated_at) VALUES (1, ?, 'ipva', 240000, 'ativo', '2025-03-10', '2025-03-31', 0, 0), (1, ?, 'seguro', 310000, 'substituido', '2025-01-01', '2025-12-31', 0, 0), (1, ?, 'crlv', 15000, 'cancelado', '2025-02-01', NULL, 0, 0)").run(v1, v1, v1);
   // outra empresa: carro que não pode aparecer
   db.prepare("INSERT INTO fleet_vehicles (company_id, plate, status, purchase_cents, created_at, updated_at) VALUES (2, 'ZZZ9Z99', 'disponivel', 100, 0, 0)").run();
 
@@ -130,16 +131,17 @@ test('DRE mês a mês: no máximo 24 meses; sem contabil.ver = 403; Lion não v�
 });
 
 // ------------------------------------------------------------------ TCO
-test('TCO por carro: mesmo cálculo da ficha do carro, quebra por custo, docs informativos e linha Total', () => {
+test('TCO por carro: mesmo cálculo da ficha do carro, quebra por custo, seguro e IPVA pelos documentos (149) e linha Total', () => {
   const r = orc.runReport(1, frotaFin, 'tco_frota', Q);
   const row = r.rows.find((x) => x[0] === 'QBC1D23');
   const t = des.tco(1, frotaFin, v1, { series: false });
   assert.equal(row[col(r, 'TCO')], t.tco_cents);
   assert.equal(row[col(r, 'Depreciação')], 6000000 - 4800000);
   assert.equal(row[col(r, 'Manutenção e pneus')], 85000);
-  assert.equal(row[col(r, 'Seguro lançado (informativo)')], 310000); // substituído conta (ano anterior)
-  assert.equal(row[col(r, 'IPVA e licenciamento lançados (informativo)')], 240000); // CRLV cancelado não conta
-  assert.equal(row[col(r, 'TCO')], row[col(r, 'Depreciação')] + row[col(r, 'Custos de operação')], 'docs informativos não entram no TCO');
+  assert.equal(row[col(r, 'Seguro (documentos do carro)')], 310000); // substituído conta (ano anterior)
+  assert.equal(row[col(r, 'IPVA e licenciamento (documentos do carro)')], 240000); // CRLV cancelado não conta
+  assert.equal(row[col(r, 'Custos de operação')], 85000 + 310000 + 240000, '149: seguro e IPVA entram nos custos de operação');
+  assert.equal(row[col(r, 'TCO')], row[col(r, 'Depreciação')] + row[col(r, 'Custos de operação')]);
   const semMercado = r.rows.find((x) => x[0] === 'RTA2B34');
   assert.equal(semMercado[col(r, 'TCO')], null);
   assert.match(semMercado[col(r, 'Falta informar')], /valor de mercado/);
