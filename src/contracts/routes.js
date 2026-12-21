@@ -9,6 +9,7 @@ import * as k from './store.js';
 import * as rn from './renovacao.js';
 import * as ad from './aditivos.js';
 import { unitScope, keepContractsInScope, reservationGuard } from '../core/escopo.js'; // 138: contratos por unidade (restrito)
+import { marcaHtml, MARCA_CSS, AREA_MM, SAL_VERMELHO } from '../core/marca.js'; // 163: logo oficial SAL nas páginas públicas
 
 const memUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BYTES, files: 1 } });
 
@@ -184,15 +185,16 @@ export function mountPublicContracts(app, { note }) {
     res.setHeader('X-Robots-Tag', 'noindex');
     res.status(status).type('html').send(html);
   };
-  const simple = (title, msg) => `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${k.escHtml(title)}</title>
-<style>body{font-family:system-ui,sans-serif;background:#f3f3f3;color:#111;margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:16px}div{background:#fff;padding:28px;border-radius:12px;max-width:440px;box-shadow:0 1px 4px rgba(0,0,0,.12)}</style></head>
-<body><div><h2>${k.escHtml(title)}</h2><p>${k.escHtml(msg)}</p></div></body></html>`;
+  // 163: aviso do link com o logo oficial SAL (sal = false quando o documento é de outra marca)
+  const simple = (title, msg, sal = true) => `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${k.escHtml(title)}</title>
+<style>body{font-family:system-ui,sans-serif;background:#f3f3f3;color:#111;margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}.box{background:#fff;padding:28px;border-radius:12px;max-width:440px;box-shadow:0 1px 4px rgba(0,0,0,.12)}${sal ? `.box{border-top:4px solid ${SAL_VERMELHO}}${MARCA_CSS}.box .sal-marca{margin:-10px 0 6px -${AREA_MM}mm}` : ''}</style></head>
+<body><div class="box">${sal ? marcaHtml() : ''}<h2>${k.escHtml(title)}</h2><p>${k.escHtml(msg)}</p></div></body></html>`;
 
   const acceptForm = (v, { what = 'contrato', from = '/contrato/', to = '/api/public/contracts/' } = {}) => `<form id="acc" class="no-print" data-de="${from}" data-para="${to}" style="margin-top:28px;padding:16px;border:2px solid #111;border-radius:10px;font-family:system-ui,sans-serif">
   <h2 style="margin-top:0">Aceite do ${what}</h2>
   <label style="display:block;margin-bottom:10px">Seu ${v.doc_kind}<br><input name="doc" inputmode="numeric" autocomplete="off" required style="font-size:17px;padding:8px;width:100%;max-width:260px;box-sizing:border-box"></label>
   <label style="display:flex;gap:8px;align-items:flex-start;margin-bottom:14px"><input type="checkbox" name="agree" required style="width:20px;height:20px"> <span>Li todo o ${what} acima e <b>aceito</b> as condições.</span></label>
-  <button style="font-size:17px;padding:10px 18px;border-radius:8px;border:0;background:#111;color:#fff;cursor:pointer">Aceitar ${what}</button>
+  <button style="font-size:17px;padding:10px 18px;border-radius:8px;border:0;background:${v.marca_sal === false ? '#111' : SAL_VERMELHO};color:#fff;cursor:pointer">Aceitar ${what}</button>
   <p id="msg" role="status" style="margin:12px 0 0"></p>
   <p style="font-size:12px;color:#555">Ao aceitar, registramos data, hora, endereço IP, navegador e o código do texto, como prova do aceite.</p>
 </form>
@@ -204,7 +206,7 @@ ${SCRIPT_ACEITE}`;
     if (v.state === 'expirado') return page(res, simple('Link vencido', `O link do contrato ${v.number} venceu. Peça um novo à locadora.`), 410);
     if (v.state === 'bloqueado') return page(res, simple('Link bloqueado', 'Houve tentativas com documento diferente do contrato. Fale com a locadora.'), 423);
     if (v.state === 'indisponivel') return page(res, simple('Contrato indisponível', `O contrato ${v.number} não está mais disponível para aceite. Fale com a locadora.`), 410);
-    const row = { number: v.number, html: v.html, sha256: v.sha256, status: 'emitido' };
+    const row = { number: v.number, html: v.html, sha256: v.sha256, status: 'emitido', marca_sal: v.marca_sal };
     const form = acceptForm(v);
     if (v.state === 'aceito') {
       return page(res, k.contractPage({ ...row, status: 'aceito_publico' }, {
@@ -222,7 +224,7 @@ ${SCRIPT_ACEITE}`;
     if (v.state === 'expirado') return page(res, simple('Link vencido', `O link do ${v.number} venceu. Peça um novo à locadora.`), 410);
     if (v.state === 'bloqueado') return page(res, simple('Link bloqueado', 'Houve tentativas com documento diferente do contrato. Fale com a locadora.'), 423);
     if (v.state === 'indisponivel') return page(res, simple('Aditivo indisponível', `O ${v.number} não está mais disponível para aceite. Fale com a locadora.`), 410);
-    const row = { number: v.number, html: v.html, sha256: v.sha256, status: 'emitido' };
+    const row = { number: v.number, html: v.html, sha256: v.sha256, status: 'emitido', marca_sal: v.marca_sal };
     if (v.state === 'aceito') {
       return page(res, ad.amendmentPage(row, {
         banner: `<div class="ct-bar"><b>✅ Aditivo aceito.</b> Obrigado! ${botaoImprimir('Salvar/Imprimir')}</div>`, signatures: false,

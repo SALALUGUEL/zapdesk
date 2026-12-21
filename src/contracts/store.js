@@ -26,6 +26,7 @@ import { DOC_TYPES, REQUIRED } from '../crm/documents.js';
 import { brl } from '../lion/pricing.js';
 import { customerAlerts, alertsText } from '../core/avisos-cliente.js'; // 102: aviso de restrição interna (só informa)
 import { publicar, isoS, contatoDe } from '../core/eventos.js'; // 106: webhooks de saída (nunca atrasa nem quebra)
+import { ehMarcaSal, marcaHtml, MARCA_CSS, SAL_VERMELHO } from '../core/marca.js'; // 163: logo oficial (docs/MARCA-SAL.md)
 
 export const CONTRACT_STATUS = { emitido: 'Emitido — aguardando aceite/assinatura', aceito: 'Aceito eletronicamente', assinado: 'Assinado (papel)', cancelado: 'Cancelado' };
 const RESERVATION_OK = new Set(['aprovada', 'aguardando_pagamento', 'confirmada']);
@@ -696,7 +697,7 @@ function byToken(token) {
 export function publicView(token) {
   const k = byToken(token);
   if (!k) return { state: 'invalido' };
-  const base = { number: k.number, html: k.html, sha256: k.sha256, company: JSON.parse(k.data_json).empresa?.razao || '' };
+  const base = { number: k.number, html: k.html, sha256: k.sha256, company: JSON.parse(k.data_json).empresa?.razao || '', marca_sal: marcaSalDe(k) };
   if (k.link_expires_at < now()) return { state: 'expirado', number: k.number };
   // depois do aceite o mesmo link só mostra o contrato aceito (até vencer)
   if (k.status === 'aceito') return { ...base, state: 'aceito', accepted_at: k.accepted_at };
@@ -788,6 +789,8 @@ export const PAGE_CSS = `
   .ct-bar { max-width: 800px; margin: 16px auto 0; font-family: system-ui, sans-serif; display: flex; gap: 8px; align-items: center; padding: 0 16px; }
   .ct-bar button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid #888; background: #fff; cursor: pointer; }
   .ct-warn { color: #a40000; font-weight: bold; }
+  /* 163: marca SAL (logo oficial + fio vermelho #B62025) acima do texto; o texto do contrato (com SHA-256) não muda */
+  ${MARCA_CSS}
   @media (max-width: 700px) { .ct-page { margin: 0; padding: 22px 16px; box-shadow: none; font-size: 15px; } .ct-sign { flex-direction: column; gap: 40px; } }
   /* 148: no celular, textos sem espaço (código da prova, navegador, hash) e tabelas largas não estouram a tela; a impressão (A4) não muda */
   @media screen and (max-width: 700px) { .ct-page { overflow-wrap: anywhere; } .ct-evidence { word-break: break-word; overflow-wrap: anywhere; } .ct-page table { display: block; max-width: 100%; overflow-x: auto; } .ct-page img { max-width: 100%; height: auto; } .ct-bar { flex-wrap: wrap; } }
@@ -802,13 +805,24 @@ export function evidenceHtml(k) {
   if (k.signed_at) return `<div class="ct-evidence"><b>Assinado em papel</b> — registrado em ${esc(fmtDateTime(k.signed_at))}. A via assinada está nos documentos do cliente.</div>`;
   return '';
 }
+/**
+ * 163: o documento leva o logo SAL? Empresa da SAL e locadora (empresa do grupo gravada no documento) que não é
+ * outra marca. `marca_sal` (já calculado, ex.: página pública) tem prioridade.
+ */
+export function marcaSalDe(k) {
+  if (k && typeof k.marca_sal === 'boolean') return k.marca_sal;
+  let emp = {};
+  try { emp = JSON.parse(k?.data_json || '{}').empresa || {}; } catch { /* sem dados: segue com a empresa */ }
+  return ehMarcaSal(k?.company_id, emp.razao, emp.fantasia, emp.nome);
+}
 /** Página completa do contrato. `extra` = HTML adicional (ex.: formulário de aceite). */
 export function contractPage(k, { title, banner = '', extra = '', signatures = true } = {}) {
   const intact = sha(k.html) === k.sha256;
+  const marca = marcaSalDe(k) ? marcaHtml({ faixa: true }) : '';
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>${esc(title || `Contrato ${k.number}`)}</title><style>${PAGE_CSS}</style></head><body>
 ${banner}
-<main class="ct-page">${k.html}
+<main class="ct-page">${marca}${k.html}
 ${signatures && !k.accepted_at ? '<div class="ct-sign"><div>LOCADORA</div><div>LOCATÁRIO(A)</div></div>' : ''}
 ${evidenceHtml(k)}
 <p class="ct-foot">Contrato ${esc(k.number)} · Código de verificação do texto (SHA-256): ${esc(k.sha256)}${intact ? '' : ' · <span class="ct-warn">ATENÇÃO: o texto não confere com o código</span>'}</p>

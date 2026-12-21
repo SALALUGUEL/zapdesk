@@ -4,25 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ajuda — guia de uso por módulo</title>
-<meta name="theme-color" content="#a8291f">
+<meta name="theme-color" content="#B62025">
 <link rel="icon" href="/icons/icon-192.png">
 <style>
-  /* cores da logomarca SAL: vermelho #BD322B / #A8291F e amarelo #FFCE2B (as mesmas de public/style.css) */
-  :root { --sal-red: #bd322b; --sal-red-dark: #a8291f; --sal-yellow: #ffce2b; --ink: #1f2933; --muted: #5b6573; --line: #eadfdc; --card: rgba(255, 255, 255, .92); --bg: #fbf7f5; --code: #fdf1ef; --link: #a8291f; }
+  /* 163: cores oficiais do Manual da Marca SAL: vermelho #B62025 e amarelo #FFD41B; #8E191D é o tom
+     escuro derivado do vermelho oficial, só para títulos/links sobre fundo claro (contraste AA) */
+  :root { --sal-red: #B62025; --sal-red-dark: #8E191D; --sal-yellow: #FFD41B; --ink: #1f2933; --muted: #5b6573; --line: #eadfdc; --card: rgba(255, 255, 255, .92); --bg: #fbf7f5; --code: #fdf1ef; --link: #8E191D; }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; scroll-padding-top: 12px; }
-  body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; line-height: 1.55; color: var(--ink); overflow-wrap: anywhere;
-    background: url("/wallpapers/sal-logo-fundo.png") no-repeat right -60px bottom -40px / min(70vw, 640px) auto fixed, var(--bg); }
-  .topo { background: var(--sal-red-dark); color: #fff; border-bottom: 4px solid var(--sal-yellow); padding: 18px 20px 16px; }
+  /* 163: sem a marca-d'água do logo antigo atrás do texto (o manual não permite o logo como fundo/estampa) */
+  body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; line-height: 1.55; color: var(--ink); overflow-wrap: anywhere; background: var(--bg); }
+  /* faixa no vermelho oficial: é o fundo exigido pela variação "caixa branca, letras vermelhas" do logo */
+  .topo { background: var(--sal-red); color: #fff; border-bottom: 4px solid var(--sal-yellow); padding: 18px 20px 16px; }
   .topo > div, main { max-width: 920px; margin: 0 auto; }
-  .marca { display: block; width: 104px; height: auto; background: #fff; border-radius: 10px; padding: 3px 6px; }
+  /* logo oficial: só a largura definida (proporção 22×12,5), ≥ 96 px, e área de segurança de 3x (3/22 da largura) livre embaixo */
+  .marca { display: block; width: 132px; height: auto; margin: 0 0 18px; }
   h1 { font-size: 1.6em; line-height: 1.25; margin: 8px 0 4px; color: #fff; }
-  .topo p { margin: 0; color: #ffe9a8; }
+  .topo p { margin: 0; color: #fff; }
   main { padding: 8px 20px 60px; }
   h2 { margin-top: 36px; color: var(--sal-red-dark); border-bottom: 3px solid var(--sal-yellow); padding-bottom: 4px; }
   h3 { margin: 0 0 6px; color: var(--sal-red-dark); }
   section { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--sal-red); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
-  a { color: var(--link); text-decoration-color: rgba(189, 50, 43, .35); text-underline-offset: 2px; }
+  a { color: var(--link); text-decoration-color: rgba(182, 32, 37, .35); text-underline-offset: 2px; }
   a:hover { text-decoration-color: currentColor; }
   .indice { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 16px 8px 8px; margin: 16px 0; }
   .indice ul { padding-left: 22px; } .indice > ul { list-style: none; padding-left: 10px; } .indice > ul > li { margin: 6px 0 10px; } .indice li { margin: 3px 0; }
@@ -30,21 +33,20 @@
   .muted { color: var(--muted); } code { background: var(--code); padding: 0 4px; border-radius: 4px; font-size: .92em; }
   @media (min-width: 860px) { .indice > ul { columns: 2; column-gap: 28px; } .indice > ul > li { break-inside: avoid; } }
   @media (max-width: 600px) {
-    .topo { padding: 14px 14px 12px; } main { padding: 4px 12px 48px; } h1 { font-size: 1.3em; } .marca { width: 84px; } h2 { font-size: 1.25em; margin-top: 28px; }
+    .topo { padding: 14px 14px 12px; } main { padding: 4px 12px 48px; } h1 { font-size: 1.3em; } .marca { width: 108px; margin-bottom: 15px; } h2 { font-size: 1.25em; margin-top: 28px; }
     section { padding: 10px 12px; } .indice ul { padding-left: 20px; } .indice > ul { padding-left: 6px; }
     .indice li li { margin: 8px 0; } .top a { display: inline-block; padding: 6px 0; } /* alvos de toque maiores */
   }
   @media (prefers-color-scheme: dark) {
-    :root { --ink: #e5e7eb; --muted: #a3acb9; --line: #33405a; --card: rgba(23, 33, 49, .94); --bg: #0d1420; --code: #1f2937; --link: #ffd75e; }
-    body { background: linear-gradient(rgba(13, 20, 32, .85), rgba(13, 20, 32, .85)) fixed, url("/wallpapers/sal-logo-fundo.png") no-repeat right -60px bottom -40px / min(70vw, 640px) auto fixed, var(--bg); }
-    h2, h3 { color: #ffd75e; } section { border-left-color: var(--sal-yellow); } a { text-decoration-color: rgba(255, 215, 94, .4); }
+    :root { --ink: #e5e7eb; --muted: #a3acb9; --line: #33405a; --card: rgba(23, 33, 49, .94); --bg: #0d1420; --code: #1f2937; --link: #FFD41B; }
+    h2, h3 { color: #FFD41B; } section { border-left-color: var(--sal-yellow); } a { text-decoration-color: rgba(255, 212, 27, .4); }
   }
 </style>
 </head>
 <body>
 <a id="topo"></a>
 <header class="topo"><div>
-<img class="marca" src="/icons/logo-sal.jpg" alt="SAL Aluguel de Carros" width="104" height="64">
+<img class="marca" src="/marca/sal-logo-branco-fundo-vermelho.svg" alt="SAL Aluguel de Carros" width="132" height="75">
 <h1>❓ Ajuda — guia de uso por módulo</h1>
 <p>Resumo de cada módulo da plataforma, gerado a partir da documentação do sistema. Cada módulo aparece para quem tem a permissão correspondente. Dúvida que não está aqui: fale com o administrador da sua empresa.</p>
 </div></header>
@@ -55,7 +57,7 @@
 <p>O recebimento e o envio de mensagens <b>não mudaram</b>. As opções novas começam desligadas e, assim, nada muda até alguém ligá-las.</p>
 <p>• Onde fica: <b>Ajustes › ⏱️ SLA, filas e motivos</b>.<br>• Permissão: <b>&quot;Atendimento: gerir&quot;</b> (<code>atendimento.gerir</code>). O administrador já tem. Só pessoas podem ter essa permissão (HUMAN_ONLY): o Lion nunca configura nada aqui.<br>• Por isso as rotas <code>/api/atendimento</code> respondem 404 para usuários de outras empresas.</p>
 
-<p class="h">Tópicos do guia completo</p><p class="tp">1. O que já existia (não foi duplicado) · 2. Prazos (SLA) por fila · 3. Distribuição automática · 4. Motivos de encerramento · 5. Respostas rápidas por setor e variáveis · 6. Relatório de atendimento · 7. Rotas (/api/atendimento) · 7a. Horário por canal · 7b. Etiquetas por equipe · 7c. Pesquisa de satisfação por canal · 8. O que ficou de fora</p>
+<p class="h">Tópicos do guia completo</p><p class="tp">1. O que já existia (não foi duplicado) · 2. Prazos (SLA) por fila · 3. Distribuição automática · 4. Motivos de encerramento · 5. Respostas rápidas por setor e variáveis · 6. Relatório de atendimento · 7. Rotas (/api/atendimento) · 7a. Horário por canal · 7b. Etiquetas por equipe · 7c. Pesquisa de satisfação por canal · 8. O que ficou de fora · Tela de Configurações (⚙️ Ajustes) — organização (frente 136)</p>
 <p class="top"><a href="#topo">↑ voltar ao índice</a></p></section>
 <section id="chat-do-site"><h3>Chat do site</h3>
 <p>O visitante do site conversa por uma janelinha. A conversa entra na <b>mesma fila</b> do ZapDesk, com o selo 🌐. O atendente responde como sempre: texto, arquivos, respostas rápidas, nota interna e transferência. O robô (menu de setores, horário, avaliação) também funciona.</p>
@@ -65,7 +67,7 @@
 <section id="lion-cotacao"><h3>🦁 Lion — cotação automática no WhatsApp</h3>
 
 
-<p class="h">Tópicos do guia completo</p><p class="tp">Como ligar · O que o cliente vê · Regras de segurança · Custo</p>
+<p class="h">Tópicos do guia completo</p><p class="tp">Como ligar · O que o cliente vê · Regras de segurança · Custo · Assunto de outro setor: coleta e encaminhamento (132) · Perguntas frequentes da empresa (140) · Foto do modelo (148)</p>
 <p class="top"><a href="#topo">↑ voltar ao índice</a></p></section>
 <section id="lion-flow"><h3>🤖 LION FLOW — editor do robô de atendimento</h3>
 <p>Abrir: <b>Ajustes › Setores e robô › &quot;🤖 Abrir o editor LION FLOW&quot;</b>, ou no celular <b>☰ Mais › 🤖 Robô (LION FLOW)</b>. Só administradores.</p>
@@ -90,7 +92,7 @@
 <section id="crm"><h3>CRM — Ficha 360º, Segmentos e Relacionamento</h3>
 <p>O CRM (📇 Clientes) é o cadastro único de clientes PF/PJ, com funil, lembretes, condutores, documentos (LION DOCS, ver <a href="#lion-docs">LION DOCS — documentos dos clientes</a>) e LGPD. Este documento cobre duas partes: a <b>ficha 360º</b> e os <b>segmentos</b> (filtros salvos usados como público de um Disparo).</p>
 
-<p class="h">Tópicos do guia completo</p><p class="tp">1. Ficha 360º · 2. Segmentos · 3. Segmento como público de um Disparo · 4. Relacionamento</p>
+<p class="h">Tópicos do guia completo</p><p class="tp">1. Ficha 360º · 2. Segmentos · 3. Segmento como público de um Disparo · 4. Relacionamento · 5. Apresentação da ficha e das telas (frente 135) · 6. Funil com arrastar e soltar, indicadores e consentimento com evidência (frente 143)</p>
 <p class="top"><a href="#topo">↑ voltar ao índice</a></p></section>
 <section id="lion-docs"><h3>LION DOCS — documentos dos clientes</h3>
 <p>Documentos da <b>empresa</b> (contratos com fornecedores, licenças, apólices, laudos, modelos em PDF) e a busca única em todos os módulos ficam em <b>🗂️ Documentos (SAL DOCS)</b>: veja <a href="#sal-docs">🗂️ Documentos da empresa (SAL DOCS)</a>.</p>
@@ -111,7 +113,7 @@
 <section id="portal"><h3>Portal do cliente e do fornecedor</h3>
 <p>Formulários no site <b>www.aluguenasal.com.br</b> que caem na aba <b>📥 Solicitações</b> do ZapDesk. Ninguém precisa criar conta: quem envia recebe um <b>protocolo</b> (ex.: <code>SOL-000123</code>, ou <code>FOR-000123</code> para fornecedor) e uma <b>chave de acompanhamento</b> (ex.: <code>K7P2-QX9M</code>). Os dois aparecem na tela e chegam pelo WhatsApp.</p>
 
-<p class="h">Tópicos do guia completo</p><p class="tp">Páginas do site · Na equipe (aba 📥 Solicitações) · Permissões · Segurança e LGPD · Portais de frota, motorista e proprietário · Fase B: Minha conta (login) e pasta de documentos no Dropbox</p>
+<p class="h">Tópicos do guia completo</p><p class="tp">Páginas do site · Na equipe (aba 📥 Solicitações) · Permissões · Segurança e LGPD · Portais de frota, motorista e proprietário · Fase B: Minha conta (login) e pasta de documentos no Dropbox · Auditoria final (frente 151, 21/12/2026)</p>
 <p class="top"><a href="#topo">↑ voltar ao índice</a></p></section>
 <section id="portais"><h3>Portais SAL FLEET CLIENT, DRIVER e OWNER</h3>
 <p>Três perfis novos dentro da <b>Minha conta</b> do site (<code>minha-conta.html</code>). Eles usam <b>o mesmo login</b> do portal do cliente: CPF/CNPJ + código pelo WhatsApp ou e-mail, ou CPF/CNPJ + senha. A sessão é a mesma (token de 30 dias). Não há login novo. O login da equipe (ZapDesk) e a verificação em duas etapas não mudaram.</p>
@@ -122,18 +124,18 @@
 <p>Cada pessoa da equipe usa a <b>própria</b> caixa de e-mail (ex.: <code>fulano@aluguenasal.com.br</code>) para <b>receber, ler e enviar</b> sem sair da plataforma. Todo o histórico (mensagens e anexos) fica guardado aqui.</p>
 <p>Além da caixa pessoal, há a <b>caixa compartilhada</b> opcional do atendimento (ex.: <code>contato@aluguenasal.com.br</code>), os <b>e-mails trocados na ficha do cliente</b> do CRM e os e-mails na <b>linha do tempo do CRM 360</b> (seções abaixo).</p>
 
-<p class="h">Tópicos do guia completo</p><p class="tp">Quem pode usar · Como cada pessoa configura a sua caixa · Usando · Caixa compartilhada do atendimento (opcional) · E-mails na ficha do cliente (CRM) · O que fica guardado · Privacidade</p>
+<p class="h">Tópicos do guia completo</p><p class="tp">Quem pode usar · Como cada pessoa configura a sua caixa · Usando · Caixa compartilhada do atendimento (opcional) · E-mails na ficha do cliente (CRM) · O que fica guardado · Privacidade · Aparência e avisos (frente 136)</p>
 <p class="top"><a href="#topo">↑ voltar ao índice</a></p></section>
 <h2>Frota</h2>
 <section id="frota"><h3>🚗 Frota e manutenção</h3>
 <p>Menu lateral <b>🚗 Frota</b>. Mostra cada veículo da locadora: com quem está, quando faz a próxima revisão, o que foi gasto com ele e o que está vencendo (IPVA, licenciamento, seguro).</p>
 
-<p class="h">Tópicos do guia completo</p><p class="tp">Quem pode o quê · Abas · Revisão · Km · Saída e devolução · Importar a planilha do sistema de locação · Combustível, pedágio e entregas · Preventiva, documentos, chaves e linha do tempo · TCO, renovação e venda do carro · Pneus · Recall · Garantia de peças e serviços · Ligação com o resto do ZapDesk · Ligações entre módulos (107)</p>
+<p class="h">Tópicos do guia completo</p><p class="tp">Quem pode o quê · Abas · Revisão · Km · Saída e devolução · Importar a planilha do sistema de locação · Combustível, pedágio e entregas · Preventiva, documentos, chaves e linha do tempo · TCO, renovação e venda do carro · Pneus · Recall · Garantia de peças e serviços · Ligação com o resto do ZapDesk · Foto, calendário, exportação e ações em lote (141) · Previsão da OS e remarcar manutenção no calendário (146) · Remarcar OS aprovada no calendário (148) · Ligações entre módulos (107) · Formulário no padrão visual (frente 144)</p>
 <p class="top"><a href="#topo">↑ voltar ao índice</a></p></section>
 <section id="manutencao"><h3>🔧 Manutenção: ordens de serviço (Frota)</h3>
 <p>Fica no botão <b>🚗 Frota</b>, na aba <b>🔧 Ordens de serviço</b> (aparece só para quem tem permissão), e no detalhe de cada veículo (bloco <b>🔧 Ordens de serviço</b>, com o botão <b>➕ Abrir OS</b>).</p>
 
-<p class="h">Tópicos do guia completo</p><p class="tp">Permissões · Campos da OS · Fluxo · O que acontece ao concluir · Peças do estoque · Avaliação da oficina · Anexos · Plano preventivo por modelo (087) · Garantia de peças e serviços por OS · Revisões chegando · Painel · De onde vem o chamado · Prazo-alvo (SLA) da 1ª resposta · Situações · Plantonista, prestadores, carro reserva e encaminhamentos · Avisos e mensagem ao cliente · Linha do tempo, escopo e LGPD · Permissões · O que ficou de fora (por enquanto) · Ligações entre módulos (107)</p>
+<p class="h">Tópicos do guia completo</p><p class="tp">Permissões · Campos da OS · Fluxo · O que acontece ao concluir · Peças do estoque · Avaliação da oficina · Anexos · Plano preventivo por modelo (087) · Garantia de peças e serviços por OS · Revisões chegando · Painel · De onde vem o chamado · Prazo-alvo (SLA) da 1ª resposta · Situações · Plantonista, prestadores, carro reserva e encaminhamentos · Avisos e mensagem ao cliente · Linha do tempo, escopo e LGPD · Permissões · O que ficou de fora (por enquanto) · Ligações entre módulos (107) · Entrada prevista e remarcar pelo calendário (148)</p>
 <p class="top"><a href="#topo">↑ voltar ao índice</a></p></section>
 <section id="vistoria"><h3>📸 Vistoria com fotos</h3>
 <p>Fica em <b>🚗 Frota</b>: abra o carro e clique em <b>📸 Fazer vistoria</b>. Funciona no celular: no menu <b>☰ Mais</b>, abra <b>🚗 Frota e vistoria</b>. Ver vistorias é para todos; fazer e enviar exige <b>Edita frota</b>.</p>
@@ -168,7 +170,7 @@
 <section id="financeiro"><h3>💰 Financeiro (Minha conta)</h3>
 <p>Botão <b>Financeiro</b> na barra lateral. Aparece para quem tem a permissão (Ajustes › Usuários › coluna <b>Financeiro</b>); administradores sempre veem.</p>
 
-<p class="h">Tópicos do guia completo</p><p class="tp">Equipe · Baixa parcial e lançamentos recorrentes (114) · Pagamento online de reserva (119) · Contas, caixa, conciliação e fluxo de caixa · Acordos, régua de cobrança, encargos e aging · Site (Minha conta › 💰 Financeiro) · Unidade (funcionário restrito às suas unidades) · Permissões e API</p>
+<p class="h">Tópicos do guia completo</p><p class="tp">Equipe · Baixa parcial e lançamentos recorrentes (114) · Pagamento online de reserva (119) · Contas, caixa, conciliação e fluxo de caixa · Acordos, régua de cobrança, encargos e aging · Site (Minha conta › 💰 Financeiro) · Conta a pagar ligada ao documento do carro (149) · Parcela do prêmio da apólice lançada à mão (156) · Unidade (funcionário restrito às suas unidades) · Permissões e API · 📈 Reajuste de recorrentes por índice (125) — opção DESLIGADA por padrão · Telas no padrão visual SAL (frente 133)</p>
 <p class="top"><a href="#topo">↑ voltar ao índice</a></p></section>
 <section id="caixa"><h3>🏦 Contas, caixa e fluxo projetado (Financeiro)</h3>
 <p>Fica dentro do botão <b>💰 Financeiro</b>, nas abas <b>🏦 Contas e caixa</b>, <b>🔄 Conciliação</b>, <b>📈 Fluxo de caixa</b> e <b>🏷️ Categorias</b> (esta só para quem edita).</p>
@@ -178,7 +180,7 @@
 <section id="cobranca"><h3>Cobrança: acordos, régua, encargos e aging</h3>
 <p>Abas dentro do <b>💰 Financeiro</b>: <b>🤝 Acordos</b>, <b>📏 Régua de cobrança</b> (com <b>⚖️ Encargos por atraso</b> e <b>👤 Quem pode negociar</b>) e <b>⏳ Aging</b>.</p>
 
-<p class="h">Tópicos do guia completo</p><p class="tp">Permissões · ⚖️ Encargos por atraso · 🤝 Acordos (negociação de dívida com parcelamento) · 📏 Régua de cobrança · ⏳ Aging · Auditoria</p>
+<p class="h">Tópicos do guia completo</p><p class="tp">Permissões · ⚖️ Encargos por atraso · 🤝 Acordos (negociação de dívida com parcelamento) · 📏 Régua de cobrança · ⏳ Aging · Auditoria · 🧾 Cobrança com fatura emitida que entra em acordo (125, P-53)</p>
 <p class="top"><a href="#topo">↑ voltar ao índice</a></p></section>
 <section id="fin-gestao"><h3>SAL FINANCE — cenários, regras de conciliação, rateio, despesas da equipe e cartões</h3>
 <p><b>Decisões com dinheiro são sempre de pessoas.</b> Tudo exige ator &quot;funcionário&quot;: o Lion (IA) não concilia, não rateia, não grava premissa, não pede, não aprova, não paga, não confere e não fecha fatura. Permissão nova: <code>financeiro.aprovar_despesas</code> (HUMAN_ONLY).</p>
@@ -221,37 +223,37 @@
 <p>Frente <b>SAL BI</b>. Fica dentro da janela <b>📊 Orçamento e BI</b> (mesmo botão da barra lateral), em três abas novas: <b>🎯 Indicadores</b>, <b>🏁 Metas</b> e <b>🧩 Relatórios salvos</b>. Os relatórios de indicadores também aparecem no hub <b>📈 Relatórios</b> (grupo &quot;Indicadores da locadora&quot;), com tela, gráfico e exportação CSV/XLSX.</p>
 <p>• <b>Nada é estimado nem inventado</b>: todos os números saem do que já está no sistema (frota, saídas e devoluções, OS, pedidos, pagamentos, contratos e faturas). Sem dado, o número aparece vazio (—) ou zero.<br>• <b>O Lion (IA) não vê, não monta, não agenda e não altera nada daqui.</b> As permissões são só de pessoas.<br>• Nada é apagado: meta, relatório salvo e agendamento são <b>desativados</b>.</p>
 
-<p class="h">Tópicos do guia completo</p><p class="tp">Permissões · Indicadores da locadora (hub 📈 Relatórios) · 🎯 Indicadores (comparativo período × período) · 🏁 Metas · 🧩 Relatórios salvos (construtor) · ⏰ Envio agendado (e-mail / WhatsApp) · 🏬 BI por unidade (rodada 2, 108) · 🏬 Faturamento e clientes por unidade (rodada 3, 113) · Limites conhecidos</p>
+<p class="h">Tópicos do guia completo</p><p class="tp">Permissões · Indicadores da locadora (hub 📈 Relatórios) · 🎯 Indicadores (comparativo período × período) · 🏁 Metas · 🧩 Relatórios salvos (construtor) · ⏰ Envio agendado (e-mail / WhatsApp) · 🏬 BI por unidade (rodada 2, 108) · 🏬 Faturamento e clientes por unidade (rodada 3, 113) · Limites conhecidos · 📐 Padrão de relatório e gráficos SVG (frente 131) · 📑 SAL BI r2 — DRE mês a mês, TCO, aging a pagar, PDF e favoritos (frente 139)</p>
 <p class="top"><a href="#topo">↑ voltar ao índice</a></p></section>
 <h2>Gestão</h2>
 <section id="diretoria"><h3>Painel da diretoria (indicadores consolidados) e visão executiva no celular</h3>
 <p>Módulo de <b>Governança</b>. Painel <b>só de leitura</b> que junta, numa tela, os números que cada módulo já calcula, do <b>grupo todo</b> ou de um <b>CNPJ</b> e de uma <b>unidade</b>. Nada é estimado nem inventado: quando o módulo de origem ainda não tem dados, o bloco mostra <b>&quot;sem dados&quot;</b>.</p>
 <p>• Sem tabela nova e sem migração.</p>
 
-<p class="h">Tópicos do guia completo</p><p class="tp">Onde abrir · Filtros e comparação · Blocos e de onde vem cada número · Permissões e isolamento · Exportação · Limites conhecidos</p>
+<p class="h">Tópicos do guia completo</p><p class="tp">Onde abrir · Filtros e comparação · Blocos e de onde vem cada número · Permissões e isolamento · Exportação · Limites conhecidos · Aparência e avisos (frente 136)</p>
 <p class="top"><a href="#topo">↑ voltar ao índice</a></p></section>
 <section id="alcadas"><h3>✍️ Alçadas de aprovação (Governança: diretoria/controladoria)</h3>
 <p>Botão <b>✍️ Alçadas</b> na barra lateral (computador). Aparece para quem tem &quot;Governança: alçadas&quot; (o administrador sempre) e, quando a empresa já tem regras, para quem aprova ou vê algum dos módulos abaixo. Cadastrar níveis e regras exige <b>&quot;Governança: alçadas&quot;</b> (<code>governanca.alcadas</code>, só de pessoas). Em <b>Ajustes › Usuários</b> há a coluna <b>Alçadas (gerenciar)</b>.</p>
 <p><b>Sem regra cadastrada nada muda.</b> Enquanto a empresa não cadastrar uma regra para um tipo e um valor, a aprovação continua como sempre foi: uma pessoa com a permissão de aprovar do módulo aprova, inclusive quem pediu. Nada vem pré-cadastrado.</p>
 
-<p class="h">Tópicos do guia completo</p><p class="tp">1. Onde vale (tipos de operação) · 2. Níveis · 3. Regras · 4. Como a aprovação funciona com regra · 4-A. Segregação de funções: quem pediu não aprova o próprio (decisão do dono, dez/2026) · 5. Fila e histórico · 6. Permissões, auditoria e isolamento · 7. Para quem programa · 8. Decisão do dono (dez/2026)</p>
+<p class="h">Tópicos do guia completo</p><p class="tp">1. Onde vale (tipos de operação) · 2. Níveis · 3. Regras · 4. Como a aprovação funciona com regra · 4-A. Segregação de funções: quem pediu não aprova o próprio (decisão do dono, dez/2026) · 5. Fila e histórico · 6. Permissões, auditoria e isolamento · 7. Para quem programa · 8. Decisão do dono (dez/2026) · Aparência e avisos (frente 136)</p>
 <p class="top"><a href="#topo">↑ voltar ao índice</a></p></section>
 <section id="governanca"><h3>🧭 Governança (SAL GOVERNANCE)</h3>
 <p>Botão <b>🧭 Governança</b> na barra lateral (computador) e no cartão <b>Gestão</b> do painel de módulos. Aparece para <b>todo usuário logado</b>: cada pessoa vê o que aguarda a decisão dela, as ações e as reuniões de que participa, e pode usar o canal de ética. As partes da empresa inteira exigem as permissões abaixo.</p>
 <p><b>Nada vem pré-cadastrado.</b> Sem reuniões, ações, obrigações, prazos de SLA ou categorias legais prontas. O sistema não presume prazos legais.</p>
 
-<p class="h">Tópicos do guia completo</p><p class="tp">Abas · 1. Minhas decisões (fila única) · 2. SLA das aprovações · 3. Reuniões e atas · 4. Plano de ação 5W2H · 5. Obrigações societárias · 6. Canal de ética · 7. Permissões, auditoria e isolamento · 8. Painel da diretoria · 9. API (/api/governanca) · 10. O que ficou de fora</p>
+<p class="h">Tópicos do guia completo</p><p class="tp">Abas · 1. Minhas decisões (fila única) · 2. SLA das aprovações · 3. Reuniões e atas · 4. Plano de ação 5W2H · 5. Obrigações societárias · 6. Canal de ética · 7. Permissões, auditoria e isolamento · 8. Painel da diretoria · 9. API (/api/governanca) · 10. O que ficou de fora · Aparência e avisos (frente 136)</p>
 <p class="top"><a href="#topo">↑ voltar ao índice</a></p></section>
 <section id="compliance"><h3>🛡️ Compliance e riscos</h3>
 <p>Botão <b>🛡️ Compliance</b> na barra lateral (aparece para o administrador e para quem tem &quot;Compliance: ver&quot;). Quatro abas: <b>Riscos</b>, <b>Retenção</b>, <b>Incidentes</b> e <b>Segurança da equipe</b>. Cada pessoa também tem <b>🔐 Segurança</b> no menu do próprio nome (canto de cima), para ligar a verificação em duas etapas.</p>
 <p><b>Novo (093):</b> abas 🖥️ Sessões e senhas, 👥 Perfis e acessos, 📜 Auditoria e 🧾 Pedidos LGPD, mais &quot;Minhas sessões e aparelhos&quot; no menu do nome — veja <a href="#seguranca">🔐 Segurança, acessos e pedidos LGPD</a>.</p>
 
-<p class="h">Tópicos do guia completo</p><p class="tp">1. Matriz de riscos · 2. Políticas de retenção · 3. Registro de incidentes de segurança e LGPD · 4. Verificação em duas etapas (2FA) da equipe · 5. Permissões · 6. Painel · 7. Rotas (/api/compliance)</p>
+<p class="h">Tópicos do guia completo</p><p class="tp">1. Matriz de riscos · 2. Políticas de retenção · 3. Registro de incidentes de segurança e LGPD · 4. Verificação em duas etapas (2FA) da equipe · 5. Permissões · 6. Painel · 7. Rotas (/api/compliance) · Aparência e avisos (frente 136)</p>
 <p class="top"><a href="#topo">↑ voltar ao índice</a></p></section>
 <section id="seguranca"><h3>🔐 Segurança, acessos e pedidos LGPD</h3>
 <p>Onde fica: - <b>Seu nome (canto de cima) › 🖥️ Minhas sessões e aparelhos</b>: para todo mundo. - <b>🛡️ Compliance</b>, abas novas: <b>🖥️ Sessões e senhas</b>, <b>👥 Perfis e acessos</b>, <b>📜 Auditoria</b> (precisam de &quot;Segurança: ver&quot;) e <b>🧾 Pedidos LGPD</b> (precisa de &quot;LGPD: atender&quot;). O administrador vê tudo.</p>
 
-<p class="h">Tópicos do guia completo</p><p class="tp">1. Minhas sessões e aparelhos · 2. Sessões e senhas (Compliance) · 3. Perfis e acessos · 4. Auditoria · 5. Pedidos LGPD do titular · 6. Permissões · 7. Rotas (/api/seguranca) · 8. Banco</p>
+<p class="h">Tópicos do guia completo</p><p class="tp">1. Minhas sessões e aparelhos · 2. Sessões e senhas (Compliance) · 3. Perfis e acessos · 4. Auditoria · 5. Pedidos LGPD do titular · 6. Permissões · 7. Rotas (/api/seguranca) · 8. Banco · Aparência e avisos (frente 136) · 9. Rastreio dos ajustes antigos (137) · 10. Conferência de integridade (137) · 9. Rodada 4 (frente 138): varredura automática das rotas e correções · 10. Frente 144: CSP rígida de scripts no painel e dados da instalação no portal · 11. Frente 147: CSP rígida também nas páginas do servidor e CSP do painel completa</p>
 <p class="top"><a href="#topo">↑ voltar ao índice</a></p></section>
 <section id="rh"><h3>👥 RH e departamento pessoal</h3>
 <p>O módulo fica no botão <b>👥 RH</b> da barra lateral, que só aparece para quem tem alguma permissão de RH.</p>
@@ -260,7 +262,7 @@
 <p>Departamento pessoal (089): checklists de admissão/desligamento, itens entregues, solicitações do colaborador, cargos e salários e exportação dos eventos do mês para a contabilidade — seção Departamento pessoal.</p>
 <p><b>Folha de pagamento não faz parte desta missão.</b> Fica para uma fase posterior: cálculo de salário, INSS, IRRF, FGTS, eSocial e holerite.</p>
 
-<p class="h">Tópicos do guia completo</p><p class="tp">Permissões · Colaboradores · Documentos do colaborador · Férias · Afastamentos, atestados, licenças e faltas · Ponto (importação) · Horas extras e banco de horas · Aviso de tarefa por WhatsApp (desligado por padrão) · LGPD e guarda dos dados · Painel do gestor · Unidade (funcionário restrito às suas unidades) · Departamento pessoal · SAL PEOPLE — rodada 2</p>
+<p class="h">Tópicos do guia completo</p><p class="tp">Permissões · Colaboradores · Documentos do colaborador · Férias · Afastamentos, atestados, licenças e faltas · Ponto (importação) · Horas extras e banco de horas · Aviso de tarefa por WhatsApp (desligado por padrão) · LGPD e guarda dos dados · Painel do gestor · Unidade (funcionário restrito às suas unidades) · Departamento pessoal · SAL PEOPLE — rodada 2 · Formulário no padrão visual (frente 144)</p>
 <p class="top"><a href="#topo">↑ voltar ao índice</a></p></section>
 <section id="juridico"><h3>⚖️ Jurídico</h3>
 <p>O módulo fica no botão <b>⚖️ Jurídico</b> da barra lateral, que só aparece para quem tem permissão do Jurídico.</p>
@@ -268,14 +270,14 @@
 <p><b>Não há integração com tribunais</b> (PJe, e-SAJ, Projudi, eproc, Diário Oficial). Andamentos, audiências e prazos são lançados à mão por quem acompanha o processo. O sistema não consulta, não protocola e não envia nada.</p>
 <p>Nada é apagado: - processo encerrado ou arquivado continua guardado, com motivo e resultado, e pode ser reativado; - parte retirada, andamento riscado, prazo cancelado, custo cancelado, documento e modelo arquivados continuam no banco (e o arquivo, no disco).</p>
 
-<p class="h">Tópicos do guia completo</p><p class="tp">Permissões · Processos e casos · Prazos, audiências e andamentos · Custos e honorários · Documentos e peças · Modelos de documentos · Classificação de risco (quem, quando e por quê) · 📊 Carteira e provisão (CPC 25) · 📑 Contratos com terceiros · 📨 Notificações extrajudiciais de cobrança · 🔔 Alertas diários por e-mail / WhatsApp · Painel do gestor · O que fica de fora · Técnico (cálculo de prazos) · Ligações entre módulos (107) · Feriados compartilhados com o calendário de horas úteis (108)</p>
+<p class="h">Tópicos do guia completo</p><p class="tp">Permissões · Processos e casos · Prazos, audiências e andamentos · Custos e honorários · Documentos e peças · Modelos de documentos · Classificação de risco (quem, quando e por quê) · 📊 Carteira e provisão (CPC 25) · 📑 Contratos com terceiros · 📨 Notificações extrajudiciais de cobrança · 🔔 Alertas diários por e-mail / WhatsApp · Painel do gestor · O que fica de fora · Técnico (cálculo de prazos) · Ligações entre módulos (107) · Feriados compartilhados com o calendário de horas úteis (108) · Aparência e avisos (frente 136) · Formulário no padrão visual (frente 144)</p>
 <p class="top"><a href="#topo">↑ voltar ao índice</a></p></section>
 <section id="compras-estoque"><h3>📦 Compras e estoque</h3>
 <p>Fica no botão <b>📦 Compras</b> da barra lateral (aparece só para quem tem alguma permissão de estoque ou compras).</p>
 <p>Abas: <b>📦 Itens</b>, <b>🔁 Movimentações</b>, <b>🛒 Requisições e pedidos</b>, <b>⚠️ Alertas</b>, <b>📋 Inventário</b> e <b>🔄 Reposição</b>. Na ordem de serviço de manutenção (Frota › Ordens de serviço) há a caixa <b>📦 Peças do estoque</b>, com o botão <b>Usar peça do estoque</b>.</p>
 <p>Nada é apagado: item e local são <b>arquivados/desativados</b>, item retirado de uma requisição fica marcado, cotação retirada fica marcada, compra é <b>cancelada</b> ou <b>encerrada</b>. Erro de movimentação se corrige com <b>devolução</b> ou <b>ajuste de inventário</b>, e as duas linhas ficam no histórico.</p>
 
-<p class="h">Tópicos do guia completo</p><p class="tp">Permissões · Estoque · Compras · Peças do estoque na ordem de serviço e na rentabilidade · Avaliação de fornecedores · 📋 Inventário com aprovação (094) · ⚠️ Divergências no recebimento (094) · 🔄 Sugestão de reposição (094) · 🖨️ Mapa comparativo e pedido de compra imprimíveis (094) · Anexos e backup · Histórico e auditoria · Unidade (funcionário restrito às suas unidades) · 🏷️ Estoque avançado — aba &quot;🏷️ Estoque avançado&quot; · Não faz (ainda) · Ligações entre módulos (107)</p>
+<p class="h">Tópicos do guia completo</p><p class="tp">Permissões · Estoque · Compras · Peças do estoque na ordem de serviço e na rentabilidade · Avaliação de fornecedores · 📋 Inventário com aprovação (094) · ⚠️ Divergências no recebimento (094) · 🔄 Sugestão de reposição (094) · 🖨️ Mapa comparativo e pedido de compra imprimíveis (094) · Anexos e backup · Histórico e auditoria · Unidade (funcionário restrito às suas unidades) · 🏷️ Estoque avançado — aba &quot;🏷️ Estoque avançado&quot; · Não faz (ainda) · Ligações entre módulos (107) · Justificativa obrigatória da cotação (125) — opção DESLIGADA por padrão · Formulário no padrão visual (frente 144)</p>
 <p class="top"><a href="#topo">↑ voltar ao índice</a></p></section>
 <section id="patrimonio"><h3>🗄️ Patrimônio (bens não veiculares)</h3>
 <p>Botão <b>🗄️ Patrimônio</b> na barra lateral (computador). Aparece para quem tem &quot;Patrimônio: ver&quot; (o administrador sempre). Cadastrar e alterar exige &quot;Patrimônio: gerenciar&quot;. Os <b>veículos continuam na 🚗 Frota</b>: aqui ficam equipamentos, móveis, informática, imóveis/benfeitorias e ferramentas.</p>
@@ -286,24 +288,24 @@
 <section id="licitacoes"><h3>🏛️ Licitações e contratos públicos</h3>
 <p>Botão <b>Licitações</b> na barra lateral. Aparece para quem tem a permissão (Ajustes › Usuários › coluna <b>Licitações</b>); administradores sempre veem.</p>
 
-<p class="h">Tópicos do guia completo</p><p class="tp">Abas · SAL TENDER · Permissões · Ligações entre módulos (107) · Prazos sugeridos com feriados (opção, 108)</p>
+<p class="h">Tópicos do guia completo</p><p class="tp">Abas · SAL TENDER · Permissões · Ligações entre módulos (107) · Prazos sugeridos com feriados (opção, 108) · Órgão ligado a um cliente PJ do CRM · Gerar reserva a partir do contrato (146)</p>
 <p class="top"><a href="#topo">↑ voltar ao índice</a></p></section>
 <section id="qualidade"><h3>🏅 Qualidade e treinamento</h3>
 <p>Botão <b>🏅 Qualidade</b> na barra lateral (computador). Todo usuário logado vê o botão: cada pessoa acompanha e conclui as <b>próprias</b> trilhas, lê os materiais e aceita os POPs. As abas da equipe (Trilhas, Registros, Não conformidades e Indicadores) exigem &quot;Qualidade: ver&quot;; cadastrar e alterar exige &quot;Qualidade: gerenciar&quot;.</p>
 <p><b>Nada vem pré-cadastrado.</b> O sistema não traz materiais, cursos, normas (NR etc.), POPs nem perguntas prontas: a equipe cadastra o conteúdo real.</p>
 
-<p class="h">Tópicos do guia completo</p><p class="tp">1. Materiais de treinamento · 2. Trilhas · 3. Registro de capacitação · 4. Qualidade · 5. Aviso ativo · 6. Permissões · 7. Painel e selo do botão · 8. API (/api/qualidade) · 9. O que ficou de fora</p>
+<p class="h">Tópicos do guia completo</p><p class="tp">1. Materiais de treinamento · 2. Trilhas · 3. Registro de capacitação · 4. Qualidade · 5. Aviso ativo · 6. Permissões · 7. Painel e selo do botão · 8. API (/api/qualidade) · 9. O que ficou de fora · Aparência e avisos (frente 136)</p>
 <p class="top"><a href="#topo">↑ voltar ao índice</a></p></section>
 <section id="tarefas"><h3>Tarefas e setores</h3>
 <p>O botão <b>📋 Tarefas</b> no menu lateral junta as tarefas internas da equipe: o que fazer, de quem é, de qual setor e até quando.</p>
 
-<p class="h">Tópicos do guia completo</p><p class="tp">Como usar · Tarefas que se repetem · Checklist · Anexos · Atalhos e painel · Quem vê e quem altera · Avisos</p>
+<p class="h">Tópicos do guia completo</p><p class="tp">Como usar · Tarefas que se repetem · Checklist · Anexos · Atalhos e painel · Quem vê e quem altera · Avisos · Aparência e avisos (frente 136)</p>
 <p class="top"><a href="#topo">↑ voltar ao índice</a></p></section>
 <section id="sal-docs"><h3>🗂️ Documentos da empresa (SAL DOCS)</h3>
 <p>Botão <b>🗂️ Documentos</b> (cartão <b>Gestão</b> no centro da tela). Aparece para o administrador e para quem tem &quot;Documentos da empresa: ver&quot;. Seis abas: <b>Repositório</b>, <b>Busca única</b>, <b>Vencimentos</b>, <b>Modelos</b>, <b>Retenção</b> (quem gerencia ou vê o Compliance) e <b>Quem acessa</b> (só o administrador).</p>
 <p>Os documentos de clientes (CNH, comprovantes, contrato assinado) continuam no <b>LION DOCS</b> (<a href="#lion-docs">LION DOCS — documentos dos clientes</a>).</p>
 
-<p class="h">Tópicos do guia completo</p><p class="tp">1. O que vai no repositório (e o que não vai) · 2. Repositório · 3. Etiqueta de confidencialidade · 4. Trilha de acesso · 5. Vencimentos e alertas · 6. Modelos que geram PDF · 7. Retenção (só relata) · 8. Permissões · 9. Rotas (/api/ged) · 10. Backup · 11. O que ainda não faz</p>
+<p class="h">Tópicos do guia completo</p><p class="tp">1. O que vai no repositório (e o que não vai) · 2. Repositório · 3. Etiqueta de confidencialidade · 4. Trilha de acesso · 5. Vencimentos e alertas · 6. Modelos que geram PDF · 7. Retenção (só relata) · 8. Permissões · 9. Rotas (/api/ged) · 10. Backup · 11. O que ainda não faz · Aparência e avisos (frente 136)</p>
 <p class="top"><a href="#topo">↑ voltar ao índice</a></p></section>
 <section id="avisos"><h3>🔔 Avisos automáticos</h3>
 <p>Em <b>Ajustes › 🔔 Avisos automáticos</b> (só administrador). O sistema manda sozinho, no WhatsApp do cliente, os avisos que estiverem ligados.</p>
@@ -321,23 +323,24 @@
 <section id="integracoes"><h3>🔌 Central de integrações</h3>
 <p>Botão <b>🔌 Integrações</b> na barra lateral. Aparece só para o <b>administrador</b> e para quem recebeu <b>&quot;Integrações: gerenciar&quot;</b> em Ajustes › Usuários. Essa permissão é só de pessoas: o Lion e as automações nunca a recebem.</p>
 <p>A tela tem duas abas: - <b>Integrações:</b> a lista, com o status, a última atividade, a pendência e as credenciais. - <b>Logs:</b> os eventos de sucesso e erro, com filtro.</p>
+<p>Situação de cada integração e o que falta, em linguagem simples: o guia completo do módulo.</p>
 
-<p class="h">Tópicos do guia completo</p><p class="tp">1. Status: de onde vem · 2. Cofre de credenciais · 2-A. Cofre das integrações antigas · 3. Logs · 4. Painel e selo do botão · 4-A. Botão &quot;🔄 Testar conexão agora&quot; · 5. API · 5.1 Webhooks de saída · 6. O que ficou de fora</p>
+<p class="h">Tópicos do guia completo</p><p class="tp">1. Status: de onde vem · 2. Cofre de credenciais · 2-A. Cofre das integrações antigas · 3. Logs · 4. Painel e selo do botão · 4-A. Botão &quot;🔄 Testar conexão agora&quot; · 5. API · 5.1 Webhooks de saída · 6. O que ficou de fora · Aparência e avisos (frente 136)</p>
 <p class="top"><a href="#topo">↑ voltar ao índice</a></p></section>
 <section id="licenciamento"><h3>🤝 Licenciados e franquias</h3>
 <p>Botão <b>🤝 Licenciados</b> na barra lateral (computador). Ele <b>só aparece para a matriz (SAL)</b>: usuários da empresa 1 com &quot;Licenciamento: ver&quot; (o administrador tem sempre) ou o superadministrador. O administrador de qualquer outra empresa, inclusive a de um licenciado, <b>não</b> vê o botão nem consegue usar as rotas. Alterar exige &quot;Licenciamento: gerenciar&quot;. As duas permissões são <b>só de pessoas</b>: o Lion nunca recebe.</p>
 <p><b>Nada comercial vem pré-cadastrado.</b> Não há planos, valores, percentuais de royalty, territórios nem cláusulas prontos. A SAL preenche quando decidir o modelo comercial (pendência <b>P-22</b>). Até lá, a tela mostra <b>&quot;definir (P-22)&quot;</b>.</p>
 
-<p class="h">Tópicos do guia completo</p><p class="tp">Decisão de modelo: cada licenciado é uma empresa isolada · 1. Licenciados · 2. Planos · 3. Territórios · 4. Isolamento comercial e indicadores · 5. Royalties · Permissões · O que falta</p>
+<p class="h">Tópicos do guia completo</p><p class="tp">Decisão de modelo: cada licenciado é uma empresa isolada · 1. Licenciados · 2. Planos · 3. Territórios · 4. Isolamento comercial e indicadores · 5. Royalties · Regras do plano (126) — opções configuráveis, desligadas por padrão · Permissões · O que falta</p>
 <p class="top"><a href="#topo">↑ voltar ao índice</a></p></section>
 <section id="migracao"><h3>Migração de dados — importador genérico de planilhas</h3>
 <p>Ferramenta para trazer os dados de outro sistema (ex.: LOCAVIA) para a SAL <b>sem conhecer de antemão o layout</b> da exportação. Recebe qualquer planilha <b>XLSX</b> ou <b>CSV</b> (separador <code>;</code>, <code>,</code> ou tab; UTF-8 ou Latin-1). Planilha <code>.xls</code> (Excel antigo) é recusada com a orientação de salvar como <code>.xlsx</code>/<code>.csv</code>.</p>
 <p><b>Faça primeiro numa BASE DE TESTE (cópia do banco), nunca direto em produção.</b> Só depois de conferir a simulação, a importação e a conferência na cópia, repita em produção na data do corte (fase 6), com autorização do dono. O sistema antigo continua funcionando até lá.</p>
 
-<p class="h">Tópicos do guia completo</p><p class="tp">Quem pode · Passo a passo · Para onde vai cada entidade · Continuação da numeração (aba Numeração) · Conferência lado a lado (aba Conferência — fase 5) · Dados pessoais · O que ainda depende de terceiros</p>
+<p class="h">Tópicos do guia completo</p><p class="tp">Quem pode · Passo a passo · Para onde vai cada entidade · Continuação da numeração (aba Numeração) · Conferência lado a lado (aba Conferência — fase 5) · Dados pessoais · O que ainda depende de terceiros · Aparência e avisos (frente 136)</p>
 <p class="top"><a href="#topo">↑ voltar ao índice</a></p></section>
 <section id="backup"><h3>Backup</h3>
-
+<p>Versão para quem não é técnico (conferir, restaurar e voltar versão): o guia completo do módulo.</p>
 
 <p class="h">Tópicos do guia completo</p><p class="tp">O que é copiado · Criptografia e chaves de recuperação · Restaurar (servidor novo)</p>
 <p class="top"><a href="#topo">↑ voltar ao índice</a></p></section>

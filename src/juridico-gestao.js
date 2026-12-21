@@ -20,6 +20,7 @@
 // Documentação: docs/JURIDICO.md
 // ---------------------------------------------------------------------------
 import express from 'express';
+import { ehMarcaSal, marcaHtml, MARCA_CSS } from './core/marca.js'; // 163: logo oficial SAL na notificação (docs/MARCA-SAL.md)
 import { botaoImprimir } from './core/csp.js'; // 147: botão Imprimir sem handler inline (CSP rígida)
 import multer from 'multer';
 import fs from 'node:fs';
@@ -619,7 +620,8 @@ const PAGE_CSS = `body{font-family:Georgia,'Times New Roman',serif;color:#111;ba
 .jd-page td.n,.jd-page th.n{text-align:right;white-space:nowrap}.jd-muted{color:#666;font:12px system-ui,sans-serif}
 .jd-draft{position:fixed;top:40%;left:0;right:0;text-align:center;font:bold 80px system-ui;color:rgba(200,0,0,.12);transform:rotate(-20deg);pointer-events:none}
 .jd-foot{margin-top:40px;font:11px system-ui,sans-serif;color:#666;word-break:break-all}
-@media print{body{background:#fff}.jd-bar{display:none}.jd-page{box-shadow:none;margin:0;padding:0;max-width:none}}`;
+@media print{body{background:#fff}.jd-bar{display:none}.jd-page{box-shadow:none;margin:0;padding:0;max-width:none}}
+${MARCA_CSS}`;
 /** Página para imprimir / salvar em PDF. Rascunho sai com a marca "RASCUNHO — NÃO APROVADA". */
 export function noticePage(cid, actor, id) {
   const u = viewer(actor);
@@ -627,10 +629,13 @@ export function noticePage(cid, actor, id) {
   audit(cid, who(u), 'juridico.notificacao_visualizada', 'legal_notice', x.id, null);
   const intact = sha(x.html) === x.sha256;
   const draft = x.status === 'rascunho';
+  // 163: notificação da SAL ao cliente leva o logo oficial (fora do texto com SHA-256); outra marca (Pantanal) fica sem
+  const ent = (x.entity_id && db.prepare('SELECT razao, fantasia FROM legal_entities WHERE id = ? AND company_id = ?').get(x.entity_id, cid)) || {};
+  const marca = ehMarcaSal(cid, ent.razao, ent.fantasia) ? marcaHtml({ faixa: true }) : '';
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>${esc(noticeCode(x.number))} · ${esc(x.template_name || 'Notificação')}</title><style>${PAGE_CSS}</style></head><body>
 <div class="jd-bar">${botaoImprimir()}<span>${esc(noticeCode(x.number))} · ${esc(NOTICE_STATUS[x.status])}</span>${draft ? '<span class="jd-warn">RASCUNHO — não aprovada: não envie</span>' : ''}${x.status === 'cancelada' ? '<span class="jd-warn">CANCELADA</span>' : ''}</div>
-${draft ? '<div class="jd-draft">RASCUNHO</div>' : ''}<main class="jd-page">${x.html}
+${draft ? '<div class="jd-draft">RASCUNHO</div>' : ''}<main class="jd-page">${marca}${x.html}
 <p class="jd-foot">${esc(noticeCode(x.number))} · gerada em ${new Date(x.created_at * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba' })} · SHA-256: ${esc(x.sha256)}${intact ? '' : ' · ATENÇÃO: o texto não confere com o código'}</p>
 </main></body></html>`;
 }

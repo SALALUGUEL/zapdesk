@@ -17,6 +17,7 @@ import { mailConfigured, sendMail } from './core/mailer.js';
 import { hasColumn } from './core/migrate.js';
 import { scopeOf, unitInScope, unitClause, recordUnitFor, unitOfPlate, selectableUnits } from './core/escopo.js'; // 072: restrito às suas unidades
 import { publicar, contatoDe } from './core/eventos.js'; // 106: webhooks de saída (nunca atrasa nem quebra)
+import { ehMarcaSal, marcaHtml, MARCA_CSS } from './core/marca.js'; // 163: logo oficial SAL (docs/MARCA-SAL.md)
 
 // ---------------------------------------------------------------------------
 // Faturamento (Missão M06).
@@ -352,7 +353,8 @@ table.ft-items{width:100%;border-collapse:collapse;margin:14px 0;font-size:14px}
 .ft-sign{margin-top:56px;text-align:center}.ft-sign div{border-top:1px solid #111;width:60%;margin:0 auto;padding-top:4px;font-size:13px}
 .ft-foot{margin-top:22px;font-size:11px;color:#555;word-break:break-all;border-top:1px solid #ddd;padding-top:8px}
 .ft-receipt p{font-size:15px;line-height:1.6}
-@media print{body{background:#fff}.ft-bar{display:none}.ft-page{box-shadow:none;margin:0;padding:10mm}}`;
+@media print{body{background:#fff}.ft-bar{display:none}.ft-page{box-shadow:none;margin:0;padding:10mm}}
+${MARCA_CSS}`;
 
 function entityHeader(e) {
   const addr = [e.endereco, [e.cidade, e.uf].filter(Boolean).join('/'), e.cep ? `CEP ${e.cep}` : ''].filter(Boolean).join(' · ');
@@ -393,10 +395,12 @@ function page(kind, row, { banner = '' } = {}) {
   const intact = sha(row.html) === row.sha256;
   const label = kind === 'fatura' ? 'Fatura' : 'Recibo';
   const e = row.entity_cnpj ? ` · CNPJ emissor ${esc(fmtDoc(row.entity_cnpj))}` : '';
+  // 163: logo oficial SAL acima do documento congelado (o HTML com SHA-256 não muda); outra marca (Pantanal) fica sem
+  const marca = ehMarcaSal(row.company_id, row.entity_razao, row.entity_fantasia) ? marcaHtml({ faixa: true }) : '';
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>${label} nº ${esc(row.number)}</title><style>${PAGE_CSS}</style></head><body>
 ${banner}
-<main class="ft-page">${row.html}
+<main class="ft-page">${marca}${row.html}
 <p class="ft-foot">${label} nº ${esc(row.number)}${e} · Código de verificação (SHA-256): ${esc(row.sha256)}${intact ? '' : ' · <span class="ft-warn">ATENÇÃO: o documento não confere com o código</span>'}</p>
 </main></body></html>`;
 }
@@ -1195,7 +1199,7 @@ export function revokeLinks(cid, actor, id) {
 export function linkPage(token) {
   const tk = String(token || '');
   const l = /^[A-Za-z0-9_-]{20,64}$/.test(tk) ? db.prepare('SELECT * FROM invoice_links WHERE token_hash = ?').get(hashToken(tk)) : null;
-  const msgPage = (m) => Object.assign(new Error(m), { status: 404, page: `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Fatura</title><style>${PAGE_CSS}</style></head><body><main class="ft-page"><p>${esc(m)}</p></main></body></html>` });
+  const msgPage = (m) => Object.assign(new Error(m), { status: 404, page: `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Fatura</title><style>${PAGE_CSS}</style></head><body><main class="ft-page">${marcaHtml({ faixa: true })}<p>${esc(m)}</p></main></body></html>` });
   if (!l || l.revoked_at || l.expires_at < now()) throw msgPage('Este link de fatura não é válido ou venceu. Peça um novo link à empresa.');
   const x = invoiceRow(l.company_id, l.invoice_id);
   if (x.status === 'cancelada') throw msgPage(`A Fatura nº ${x.number} foi cancelada. Em caso de dúvida, fale com a empresa.`);

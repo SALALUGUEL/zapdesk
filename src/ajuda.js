@@ -70,25 +70,28 @@ ${t.topics.length ? `<p class="h">Tópicos do guia completo</p><p class="tp">${t
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ajuda — guia de uso por módulo</title>
-<meta name="theme-color" content="#a8291f">
+<meta name="theme-color" content="#B62025">
 <link rel="icon" href="/icons/icon-192.png">
 <style>
-  /* cores da logomarca SAL: vermelho #BD322B / #A8291F e amarelo #FFCE2B (as mesmas de public/style.css) */
-  :root { --sal-red: #bd322b; --sal-red-dark: #a8291f; --sal-yellow: #ffce2b; --ink: #1f2933; --muted: #5b6573; --line: #eadfdc; --card: rgba(255, 255, 255, .92); --bg: #fbf7f5; --code: #fdf1ef; --link: #a8291f; }
+  /* 163: cores oficiais do Manual da Marca SAL: vermelho #B62025 e amarelo #FFD41B; #8E191D é o tom
+     escuro derivado do vermelho oficial, só para títulos/links sobre fundo claro (contraste AA) */
+  :root { --sal-red: #B62025; --sal-red-dark: #8E191D; --sal-yellow: #FFD41B; --ink: #1f2933; --muted: #5b6573; --line: #eadfdc; --card: rgba(255, 255, 255, .92); --bg: #fbf7f5; --code: #fdf1ef; --link: #8E191D; }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; scroll-padding-top: 12px; }
-  body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; line-height: 1.55; color: var(--ink); overflow-wrap: anywhere;
-    background: url("/wallpapers/sal-logo-fundo.png") no-repeat right -60px bottom -40px / min(70vw, 640px) auto fixed, var(--bg); }
-  .topo { background: var(--sal-red-dark); color: #fff; border-bottom: 4px solid var(--sal-yellow); padding: 18px 20px 16px; }
+  /* 163: sem a marca-d'água do logo antigo atrás do texto (o manual não permite o logo como fundo/estampa) */
+  body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; line-height: 1.55; color: var(--ink); overflow-wrap: anywhere; background: var(--bg); }
+  /* faixa no vermelho oficial: é o fundo exigido pela variação "caixa branca, letras vermelhas" do logo */
+  .topo { background: var(--sal-red); color: #fff; border-bottom: 4px solid var(--sal-yellow); padding: 18px 20px 16px; }
   .topo > div, main { max-width: 920px; margin: 0 auto; }
-  .marca { display: block; width: 104px; height: auto; background: #fff; border-radius: 10px; padding: 3px 6px; }
+  /* logo oficial: só a largura definida (proporção 22×12,5), ≥ 96 px, e área de segurança de 3x (3/22 da largura) livre embaixo */
+  .marca { display: block; width: 132px; height: auto; margin: 0 0 18px; }
   h1 { font-size: 1.6em; line-height: 1.25; margin: 8px 0 4px; color: #fff; }
-  .topo p { margin: 0; color: #ffe9a8; }
+  .topo p { margin: 0; color: #fff; }
   main { padding: 8px 20px 60px; }
   h2 { margin-top: 36px; color: var(--sal-red-dark); border-bottom: 3px solid var(--sal-yellow); padding-bottom: 4px; }
   h3 { margin: 0 0 6px; color: var(--sal-red-dark); }
   section { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--sal-red); border-radius: 10px; padding: 12px 16px; margin: 14px 0; }
-  a { color: var(--link); text-decoration-color: rgba(189, 50, 43, .35); text-underline-offset: 2px; }
+  a { color: var(--link); text-decoration-color: rgba(182, 32, 37, .35); text-underline-offset: 2px; }
   a:hover { text-decoration-color: currentColor; }
   .indice { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 16px 8px 8px; margin: 16px 0; }
   .indice ul { padding-left: 22px; } .indice > ul { list-style: none; padding-left: 10px; } .indice > ul > li { margin: 6px 0 10px; } .indice li { margin: 3px 0; }
@@ -96,21 +99,20 @@ ${t.topics.length ? `<p class="h">Tópicos do guia completo</p><p class="tp">${t
   .muted { color: var(--muted); } code { background: var(--code); padding: 0 4px; border-radius: 4px; font-size: .92em; }
   @media (min-width: 860px) { .indice > ul { columns: 2; column-gap: 28px; } .indice > ul > li { break-inside: avoid; } }
   @media (max-width: 600px) {
-    .topo { padding: 14px 14px 12px; } main { padding: 4px 12px 48px; } h1 { font-size: 1.3em; } .marca { width: 84px; } h2 { font-size: 1.25em; margin-top: 28px; }
+    .topo { padding: 14px 14px 12px; } main { padding: 4px 12px 48px; } h1 { font-size: 1.3em; } .marca { width: 108px; margin-bottom: 15px; } h2 { font-size: 1.25em; margin-top: 28px; }
     section { padding: 10px 12px; } .indice ul { padding-left: 20px; } .indice > ul { padding-left: 6px; }
     .indice li li { margin: 8px 0; } .top a { display: inline-block; padding: 6px 0; } /* alvos de toque maiores */
   }
   @media (prefers-color-scheme: dark) {
-    :root { --ink: #e5e7eb; --muted: #a3acb9; --line: #33405a; --card: rgba(23, 33, 49, .94); --bg: #0d1420; --code: #1f2937; --link: #ffd75e; }
-    body { background: linear-gradient(rgba(13, 20, 32, .85), rgba(13, 20, 32, .85)) fixed, url("/wallpapers/sal-logo-fundo.png") no-repeat right -60px bottom -40px / min(70vw, 640px) auto fixed, var(--bg); }
-    h2, h3 { color: #ffd75e; } section { border-left-color: var(--sal-yellow); } a { text-decoration-color: rgba(255, 215, 94, .4); }
+    :root { --ink: #e5e7eb; --muted: #a3acb9; --line: #33405a; --card: rgba(23, 33, 49, .94); --bg: #0d1420; --code: #1f2937; --link: #FFD41B; }
+    h2, h3 { color: #FFD41B; } section { border-left-color: var(--sal-yellow); } a { text-decoration-color: rgba(255, 212, 27, .4); }
   }
 </style>
 </head>
 <body>
 <a id="topo"></a>
 <header class="topo"><div>
-<img class="marca" src="/icons/logo-sal.jpg" alt="SAL Aluguel de Carros" width="104" height="64">
+<img class="marca" src="/marca/sal-logo-branco-fundo-vermelho.svg" alt="SAL Aluguel de Carros" width="132" height="75">
 <h1>❓ Ajuda — guia de uso por módulo</h1>
 <p>Resumo de cada módulo da plataforma, gerado a partir da documentação do sistema. Cada módulo aparece para quem tem a permissão correspondente. Dúvida que não está aqui: fale com o administrador da sua empresa.</p>
 </div></header>
