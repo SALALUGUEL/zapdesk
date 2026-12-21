@@ -92,5 +92,6 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 - P-75 (21/12, frente 159): cifra da cópia do banco no Dropbox pronta, mas DESLIGADA até o dono (1) baixar e guardar as chaves de recuperação fora do Dropbox (P-14) e (2) ligar em Ajustes › Backup › "Cifra da cópia do banco" (passo a passo em docs/BACKUP-RECUPERACAO.md §1.6). Depois de ver os arquivos .db.zde chegando, decidir se apaga à mão as cópias antigas zapdesk-dia-DD.db (sem cifra). Quem: dono.
 - P-76 (21/12, frente 161): republicar o site com a marca padronizada (versão 20261221b) pelo terminal do hPanel, modo "arquivos" (mesmo comando da P-70). Quem: dono.
 - P-77 (21/12, frente 162): o manual da marca não trata de logo como marca d'água transparente; o painel usa o logo oficial sob um véu claro (80%/88%) no fundo da tela principal (pedido anterior do dono). Confirmar se mantém. Quem: dono.
+  - **DECIDIDO pelo dono em 21/12/2026:** corrigir. Feito na frente 164: sem marca d'água; logo oficial opaco só nos estados vazios.
 - P-78 (21/12, frentes 161–163): artes que dependem de material novo da agência — vídeo tutorial do portal (gravado com o logo antigo) e os 3 banners da página inicial (cores fora da paleta); licença da fonte Neo Sans Std se quiser usá-la em textos (custo). Quem: dono.
 

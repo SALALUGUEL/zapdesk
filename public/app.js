@@ -2522,10 +2522,10 @@ function updateTitle() {
 // ---------------- papel de parede (guardado só neste aparelho) ----------------
 const DOODLE = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160' fill='none' stroke='#dcd1c3' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><path d='M20 40h22l6-8h16l6 8h4v10H20z'/><circle cx='30' cy='50' r='4'/><circle cx='64' cy='50' r='4'/><path d='M100 20h36a6 6 0 0 1 6 6v18a6 6 0 0 1-6 6h-24l-10 8v-8h-2a6 6 0 0 1-6-6V26a6 6 0 0 1 6-6z'/><path d='M30 100a12 12 0 1 1 24 0c0 10-12 20-12 20s-12-10-12-20z'/><circle cx='42' cy='100' r='4'/><path d='M100 96l8 8 18-18'/><path d='M96 130h40M96 140h28'/><path d='M140 110l6-6M146 116l-6 6'/></svg>`)}")`;
 const WALLS = [
-  // 162: logos oficiais (public/marca), lado a lado e separados (sem logo composto), só com a largura definida (proporção
-  // preservada); o véu claro por cima deixa a marca d'água suave sem recolorir o arquivo
-  { id: 'sal', name: 'SAL + Pantanal', bg: 'linear-gradient(rgba(246, 240, 232, .8), rgba(246, 240, 232, .8)), url("/marca/sal-logo.svg") no-repeat, url("/icons/logo-pantanal.png") no-repeat, #f6f0e8', size: 'auto, min(34%, 300px) auto, min(30%, 260px) auto, auto', pos: 'center, 22% 50%, 78% 50%, center' },
-  { id: 'salonly', name: 'Só SAL', bg: 'linear-gradient(rgba(246, 240, 232, .8), rgba(246, 240, 232, .8)), url("/marca/sal-logo.svg") no-repeat, #f6f0e8', size: 'auto, min(56%, 420px) auto, auto' },
+  // 164: sem logo atrás das mensagens. Os antigos "SAL + Pantanal" e "Só SAL" punham o logo sob um véu claro (marca d'água),
+  // o que o manual da marca não prevê, e as mensagens passavam por cima dele. "SAL" agora é o fundo areia liso (padrão);
+  // quem tinha "Só SAL" guardado cai no padrão (WALLS[0]). Nenhum arquivo de imagem foi apagado.
+  { id: 'sal', name: 'SAL', bg: '#f6f0e8' },
   { id: 'padrao', name: 'Padrão', bg: '#e5ddd5' },
   { id: 'desenhos', name: 'Desenhos', bg: `${DOODLE}, #efe7dd`, size: '160px 160px, auto' },
   { id: 'verde', name: 'Verde', bg: '#d9fdd3' },
@@ -2536,15 +2536,16 @@ const WALLS = [
   { id: 'escuro', name: 'Escuro', bg: '#0b141a' },
 ];
 function localStorageSet(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); return true; } catch { return false; } }
+if (localStorageGet('wallpaper') === 'salonly') localStorageSet('wallpaper', 'sal'); // 164: "Só SAL" saiu da lista
 function applyWall() {
-  const v = localStorageGet('wallpaper') || 'sal'; // padrão da empresa: logo da SAL
+  const v = localStorageGet('wallpaper') || 'sal'; // padrão da empresa: fundo areia liso, sem logo (164)
   const box = $('#messages');
   if (v.startsWith('data:')) { box.style.setProperty('--wall', `url("${v}") center / cover, #e5ddd5`); box.style.setProperty('--wall-size', 'cover'); box.style.setProperty('--wall-pos', 'center'); }
   else { const w = WALLS.find((x) => x.id === v) || WALLS[0]; box.style.setProperty('--wall', w.bg); box.style.setProperty('--wall-size', w.size || 'auto'); box.style.setProperty('--wall-pos', w.pos || 'center'); }
 }
 function renderWalls() {
   const cur = localStorageGet('wallpaper') || 'sal';
-  $('#wallGrid').innerHTML = WALLS.map((w) => `<button type="button" class="wall-opt ${cur === w.id ? 'on' : ''}" data-wall="${w.id}" style="background:${w.bg.replace(/"/g, '&quot;')};${w.size ? `background-size:${w.id === 'sal' ? 'auto, 40% auto, 36% auto, auto' : w.id === 'salonly' ? 'auto, 64% auto, auto' : w.size};background-position:${w.pos || 'center'}` : ''}"><span>${w.name}</span></button>`).join('')
+  $('#wallGrid').innerHTML = WALLS.map((w) => `<button type="button" class="wall-opt ${cur === w.id ? 'on' : ''}" data-wall="${w.id}" style="background:${w.bg.replace(/"/g, '&quot;')};${w.size ? `background-size:${w.size};background-position:${w.pos || 'center'}` : ''}"><span>${w.name}</span></button>`).join('')
     + (cur.startsWith('data:') ? `<button type="button" class="wall-opt on" data-wall="custom" style="background-image:url('${cur}')"><span>Sua foto</span></button>` : '');
 }
 function openWall() { renderWalls(); renderBubbles(); $('#wallMsg').textContent = ''; $('#wallDlg').showModal(); }

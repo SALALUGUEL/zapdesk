@@ -29,3 +29,10 @@ Fonte: `docs/marca/Brandbook_SAL.pdf` (Manual de Aplicação da Marca SAL Alugue
 ## 3. Outras marcas
 - Pantanal Locadora é marca própria: este manual não se aplica a ela; não misturar as duas num logo composto.
 - O mascote (leão) não é logo: pode aparecer como ilustração, separado do logo, sem invadir a área de segurança.
+
+## 4. Painel interno (zapdesk)
+- **Sem marca d'água transparente** (frente 164, decisão do dono em 21/12/2026): o manual não prevê logo esmaecido, translúcido, sob véu de cor nem atrás de cartões, listas ou mensagens. O logo aparece sempre inteiro, opaco e com área de segurança livre — nada passa por cima dele.
+- Tela principal (painel de módulos), módulos do celular, lista de conversas e lista da equipe: **fundo liso do tema** (`var(--bg)` / `var(--panel)`), cartões opacos.
+- **Estados vazios** (lista sem conversa, conversa não selecionada): logo oficial centralizado, 150 px de largura (faixa permitida 120–180 px), 21 px livres em volta (3x de 150/22) e texto fora dessa área. Tema claro: `sal-logo.svg` direto no fundo. Tema escuro: o fundo do painel (#172131 / #0d1420) não é preto, então vai `sal-logo.svg` dentro de um bloco branco (o bloco é a área de segurança); `sal-logo-branco-fundo-preto.svg` só sobre preto ou quase preto. Regras em `public/css/marca.css`.
+- **Papéis de parede da conversa**: nenhum leva logo. Os antigos "SAL + Pantanal" e "Só SAL" (logo sob véu claro) saíram; "SAL" agora é o fundo areia liso (#f6f0e8), padrão da empresa. Logo num canto foi descartado porque as mensagens rolam por cima do fundo e cobririam o logo. As imagens antigas continuam no servidor, só sem uso (apagar depende de confirmação do dono).
+- Onde o logo aparece no painel: tela de entrada (sobre o vermelho oficial e no formulário branco, ao lado do logo da Pantanal, separado), menu lateral (bloco branco), impressões/PDFs e estados vazios.

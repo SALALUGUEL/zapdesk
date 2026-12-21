@@ -1094,13 +1094,12 @@ td.n, th.n { text-align: right; white-space: nowrap; }
   .mod-dlg .mod-card { padding: 12px; }
 }
 
-/* Logomarca SAL de fundo na tela principal (painel de módulos) e nos módulos do celular: o fundo está em public/css/marca.css (162) */
-.mod-host .mod-card, .mod-dlg .mod-card { background: rgba(255, 255, 255, .80); backdrop-filter: blur(1px); -webkit-backdrop-filter: blur(1px); }
+/* Tela principal e módulos do celular: fundo liso do tema, sem logo atrás dos cartões (164; ver public/css/marca.css) — cartões opacos */
+.mod-host .mod-card, .mod-dlg .mod-card { background: var(--panel); }
 .mod-card h2, .mod-card .mod-nome { color: var(--green); }
-[data-theme="dark"] .mod-host .mod-card, [data-theme="dark"] .mod-dlg .mod-card { background: rgba(23, 33, 49, .9); }
 [data-theme="dark"] .mod-topo h1, [data-theme="dark"] .mod-card h2, [data-theme="dark"] .mod-card .mod-nome { color: #FFD41B; }
 
-/* Logomarca SAL de fundo também na lista de conversas: public/css/marca.css (162) */
+/* Lista de conversas: fundo liso; o logo só aparece inteiro e opaco no estado vazio (164, public/css/marca.css) */
 
 /* ===== QA (frente 117): computador e celular — campos e grades dos diálogos não estouram a largura ===== */
 .dlg select { max-width: 100%; } /* Alçadas › Níveis: lista de permissões com nomes longos estourava o diálogo também no computador */
