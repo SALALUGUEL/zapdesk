@@ -7,6 +7,7 @@
 // Documentação: docs/BI.md ("SAL BI r2").
 // ---------------------------------------------------------------------------
 import { toWinAnsi, textWidth, wrap } from './ged/pdf.js';
+import { logoPdf, AREA_MM } from './core/marca.js'; // 163: logo oficial SAL no alto da 1ª página (cfg.marca)
 
 const PW = 841.89; const PH = 595.28; const M = 30;
 const escBytes = (bytes) => {
@@ -58,7 +59,8 @@ export function columnWidths(columns, rows, fs, avail) {
 
 /**
  * Monta o PDF. cfg: { title, criterios: [[rótulo, valor]], note, columns: [{ label, type }],
- * rows: [[texto já formatado]] (row.bold = true para destaque), footer }. Retorna Buffer "%PDF-".
+ * rows: [[texto já formatado]] (row.bold = true para destaque), footer, marca }. Retorna Buffer "%PDF-".
+ * marca = true: logo SAL (vetor, 34 mm) no alto da 1ª página, com a área de segurança do manual.
  */
 export function buildTablePdf(cfg) {
   let columns = (cfg.columns || []).map((c) => ({ ...c, label: pdfSafe(c.label) }));
@@ -79,6 +81,7 @@ export function buildTablePdf(cfg) {
   const op = (s) => pages[pages.length - 1].push(typeof s === 'string' ? Buffer.from(s) : s);
   const text = (x, y, size, bold, str) => { op(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${x.toFixed(2)} ${y.toFixed(2)} Td (`); op(escBytes(toWinAnsi(str))); op(') Tj ET\n'); };
   let y = PH - M;
+  if (cfg.marca) { const lg = logoPdf(M, y); op(lg.ops); y -= lg.altura + (AREA_MM * 72) / 25.4; }
   // cabeçalho do relatório (só na 1ª página)
   for (const ln of wrap(pdfSafe(cfg.title || 'Relatório'), 13, avail, true)) { y -= 16; text(M, y, 13, true, ln); }
   y -= 4;

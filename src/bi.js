@@ -44,6 +44,7 @@ import { REPORTS, runReport, toCsv, headerRows, entityLabel, unitLabel } from '.
 import { mailConfigured, sendMail } from './core/mailer.js';
 import { getSender as getWhatsappSender } from './avisos.js';
 import { buildPdf } from './ged/pdf.js'; // 113: PDF de texto sem biblioteca nova (anexo do WhatsApp agendado)
+import { ehMarcaSal } from './core/marca.js'; // 163: logo oficial SAL no PDF do relatório agendado
 import './empresas.js';    // legal_entities, units (042)
 import './unidades.js';    // fleet_vehicles.unit_id (059)
 import { RESV_UNIT_SQL, CONTRACT_UNIT_SQL } from './rent/config.js'; // unidade efetiva do pedido/contrato (102)
@@ -985,7 +986,7 @@ export function reportPdf(saved, r) {
   const rows = r.rows.slice(0, PDF_MAX_ROWS);
   for (const row of rows) blocks.push({ kind: 'small', text: row.map((v, i) => `${i ? `${r.columns[i].label}: ` : ''}${fmtCell(v, r.columns[i].type)}`).join(' · ') });
   if (r.rows.length > rows.length) blocks.push({ kind: 'small', text: `… mais ${r.rows.length - rows.length} linha(s): veja no sistema ou no Excel.` });
-  return buildPdf(blocks, { footer: `${saved.name} · ${brDate(r.from)} a ${brDate(r.to)}` });
+  return buildPdf(blocks, { footer: `${saved.name} · ${brDate(r.from)} a ${brDate(r.to)}`, marca: ehMarcaSal(saved.company_id) }); // 163: logo SAL
 }
 /** Arquivo do anexo (xlsx ou pdf) para um resultado já rodado com as permissões do destinatário. */
 export function attachmentFor(saved, r, kind) {

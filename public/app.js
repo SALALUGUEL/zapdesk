@@ -1678,13 +1678,15 @@ function printReport() {
   const stars = [5, 4, 3, 2, 1].map((n) => `<td>${n} ★: <b>${r.notas[n] || 0}</b></td>`).join('');
   printHtml(`<!doctype html><html><head><meta charset="utf-8"><title>Relatório de atendimentos</title><style>
     @page{margin:12mm} body{font:11px/1.4 system-ui,Arial,sans-serif;color:#111;margin:0}
-    header{display:flex;align-items:center;gap:12px;border-bottom:2px solid #b8312b;padding-bottom:8px;margin-bottom:10px}
+    header{display:flex;align-items:center;gap:8mm;border-bottom:2px solid #B62025;padding-bottom:8px;margin-bottom:10px}
     header img{height:42px} header .t{margin-left:auto;text-align:right}
-    h2{font-size:13px;margin:14px 0 6px;color:#b8312b} .k{display:flex;flex-wrap:wrap;gap:6px}
+    /* 163: logo oficial SAL (public/marca), 34 mm, área de segurança 3x; o da Pantanal fica separado, como era */
+    header img.sal{width:34mm;height:auto;padding:4.7mm 0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    h2{font-size:13px;margin:14px 0 6px;color:#B62025} .k{display:flex;flex-wrap:wrap;gap:6px}
     .k div{border:1px solid #ccc;border-radius:6px;padding:5px 9px;min-width:90px} .k b{display:block;font-size:15px}
     table{width:100%;border-collapse:collapse} th,td{border-bottom:1px solid #ddd;padding:3px 5px;text-align:left;vertical-align:top}
     th{background:#f3f3f3} .num{text-align:right} small{color:#666} tr{break-inside:avoid} .muted{color:#777}
-  </style></head><body><header><img src="${location.origin}/icons/logo-sal.jpg"><img src="${location.origin}/icons/logo-pantanal.png">
+  </style></head><body><header><img class="sal" src="${location.origin}/marca/sal-logo.svg" alt="SAL Aluguel de Carros"><img src="${location.origin}/icons/logo-pantanal.png" alt="Pantanal Locadora">
   <div class="t"><b>Relatório de atendimentos</b><br>${esc(repFilterText())}<br>Impresso em ${new Date().toLocaleString('pt-BR')}</div></header>
   <h2>Resumo do período</h2><div class="k">${tb.totals.map(([v, l]) => `<div><b>${esc(String(v))}</b>${esc(l)}</div>`).join('')}</div>
   <h2>Por atendente</h2><table>${tb.users}</table>
@@ -2967,12 +2969,14 @@ async function printConversation() {
   }).join('');
   printHtml(`<!doctype html><html><head><meta charset="utf-8"><title>Conversa - ${esc(c.name || c.phone)}</title><style>
     @page{margin:12mm} body{font:12px/1.45 system-ui,Arial,sans-serif;color:#111;margin:0}
-    header{display:flex;align-items:center;gap:12px;border-bottom:2px solid #b8312b;padding-bottom:8px;margin-bottom:10px}
+    header{display:flex;align-items:center;gap:8mm;border-bottom:2px solid #B62025;padding-bottom:8px;margin-bottom:10px}
     header img{height:42px} header .t{margin-left:auto;text-align:right}
+    /* 163: logo oficial SAL (public/marca), 34 mm, área de segurança 3x; o da Pantanal fica separado, como era */
+    header img.sal{width:34mm;height:auto;padding:4.7mm 0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     .m{border:1px solid #ddd;border-radius:6px;padding:5px 8px;margin:4px 0;max-width:85%;break-inside:avoid}
     .m.out{margin-left:auto;background:#f5f5f5} .h{font-size:10px;color:#555;margin-bottom:2px}
     .m img{max-width:220px;max-height:220px;display:block;margin:3px 0} .sys{text-align:center;font-size:10px;color:#777;margin:6px 0}
-  </style></head><body><header><img src="${location.origin}/icons/logo-sal.jpg"><img src="${location.origin}/icons/logo-pantanal.png">
+  </style></head><body><header><img class="sal" src="${location.origin}/marca/sal-logo.svg" alt="SAL Aluguel de Carros"><img src="${location.origin}/icons/logo-pantanal.png" alt="Pantanal Locadora">
   <div class="t"><b>${esc(c.name || '')}</b><br>${esc(c.phone || '')}<br>Impresso em ${new Date().toLocaleString('pt-BR')}</div></header>${rows}</body></html>`);
 }
 $('#btnPrint').addEventListener('click', printConversation);

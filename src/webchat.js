@@ -51,7 +51,7 @@ const DEFAULTS = {
   webchat_enabled: '0',
   webchat_title: 'Fale com a gente',
   webchat_greeting: 'Olá! 👋 Mande sua mensagem que um atendente já responde por aqui.',
-  webchat_color: '#b8312b',
+  webchat_color: '#B62025', // 163: vermelho oficial do Manual da Marca SAL (antes #b8312b)
   webchat_origins: 'https://aluguenasal.com.br\nhttps://www.aluguenasal.com.br',
 };
 const setting = (k) => getSetting(k) ?? DEFAULTS[k];

@@ -71,7 +71,7 @@ const LOADER = `(function () {
   // ZapDesk fora do ar ou chat desligado em Ajustes: não mostra nada e não gera erro no site
   fetch(base + '/webchat/api/config').then(function (r) { return r.ok ? r.json() : null; }).then(function (cfg) {
     if (!cfg || !cfg.enabled || !document.body) return;
-    var color = cfg.color || '#b8312b';
+    var color = cfg.color || '#B62025';
     var btn = document.createElement('button');
     btn.type = 'button'; btn.setAttribute('aria-label', cfg.title || 'Abrir chat');
     btn.innerHTML = '<svg width="28" height="28" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2z"/></svg><span style="display:none;position:absolute;top:-4px;right:-4px;background:#fbc52b;color:#3a2a00;border-radius:10px;min-width:20px;height:20px;font:bold 12px/20px system-ui,sans-serif;text-align:center"></span>';

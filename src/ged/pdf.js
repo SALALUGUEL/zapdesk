@@ -5,7 +5,9 @@
 // de página. Serve para os documentos gerados a partir dos modelos (declarações, notificações, termos).
 // Blocos aceitos: { kind: 'title' | 'subtitle' | 'p' | 'small', text }.
 // Documentação: docs/SAL-DOCS.md
+// 163: opts.marca = true desenha o logo oficial SAL (vetor, cores do manual, 34 mm) no alto da 1ª página.
 // ---------------------------------------------------------------------------
+import { logoPdf, AREA_MM } from '../core/marca.js';
 
 // Larguras (1/1000 em) da Helvetica para os caracteres 32..126 (AFM padrão).
 const W = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278,
@@ -75,7 +77,8 @@ const esc = (bytes) => {
 };
 
 /**
- * Monta o PDF. blocks: [{ kind, text }]. opts: { title, footer } (rodapé em todas as páginas, com "página N de T").
+ * Monta o PDF. blocks: [{ kind, text }]. opts: { title, footer, marca } (rodapé em todas as páginas, com "página N de T";
+ * marca = logo SAL no alto da 1ª página, com a área de segurança do manual antes do texto).
  * Retorna um Buffer que começa com "%PDF-".
  */
 export function buildPdf(blocks, opts = {}) {
@@ -84,6 +87,8 @@ export function buildPdf(blocks, opts = {}) {
   const pages = [[]];
   let y = PH - M;
   const bottom = M + 28;
+  const logo = opts.marca ? logoPdf(M, PH - 40) : null;
+  if (logo) y = PH - 40 - logo.altura - (AREA_MM * 72) / 25.4;
   const push = (op) => pages[pages.length - 1].push(op);
   for (const b of blocks || []) {
     const [size, bold, align, after] = STYLE[b.kind] || STYLE.p;
@@ -112,6 +117,7 @@ export function buildPdf(blocks, opts = {}) {
   const kids = [];
   pages.forEach((ops, idx) => {
     const parts = [];
+    if (logo && idx === 0) parts.push(Buffer.from(logo.ops));
     for (const o of ops) {
       parts.push(Buffer.from(`BT /${o.bold ? 'F2' : 'F1'} ${o.size} Tf ${o.tw ? o.tw.toFixed(3) : 0} Tw ${o.x.toFixed(2)} ${o.y.toFixed(2)} Td (`), esc(o.bytes), Buffer.from(') Tj ET\n'));
     }

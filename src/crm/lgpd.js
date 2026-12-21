@@ -16,6 +16,7 @@ import { listDocuments, DOC_TYPES, DOC_STATUS } from './documents.js';
 import { STATUS as RES_STATUS } from '../lion/reservations.js';
 import { contractCompany, CONTRACT_STATUS } from '../contracts/store.js';
 import { aiEnabled } from '../ai.js';
+import { ehMarcaSal, marcaHtml, MARCA_CSS } from '../core/marca.js'; // 163: logo oficial SAL no relatório ao titular
 
 const now = () => Math.floor(Date.now() / 1000);
 const DAY = 86400;
@@ -153,9 +154,11 @@ export function subjectReportHtml(r) {
   /* 148: no celular as tabelas de várias colunas rolam dentro da própria caixa e o texto longo quebra; a impressão (A4) não muda */
   @media screen and (max-width: 640px) { .page { overflow-wrap: anywhere; } th, td { padding: 4px 5px; } table:not(.kv) { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; } .bar { flex-wrap: wrap; justify-content: flex-start; } }
   @media print { body { background: #fff; } .bar { display: none; } .page { box-shadow: none; margin: 0; max-width: none; padding: 0; } }
+  ${MARCA_CSS}
 </style></head><body>
 <div class="bar"><a class="btn" href="?format=json" download>⬇️ Baixar dados (arquivo)</a>${botaoImprimir()}</div>
 <div class="page">
+  ${ehMarcaSal(r.company_id, co.razao, co.fantasia) ? marcaHtml({ faixa: true }) : ''}
   <h1>Relatório de dados pessoais do titular</h1>
   <div class="muted">Lei Geral de Proteção de Dados (Lei 13.709/2018), art. 18 · gerado em ${dt(r.gerado_em)}</div>
 
