@@ -43,6 +43,7 @@ import { encrypt, decrypt, sniffMime } from './crm/documents.js';
 import { createTask } from './tarefas.js';
 import { getSender as getWhatsappSender } from './avisos.js';
 import { mailConfigured, sendMail } from './core/mailer.js';
+import { setoresDaEmpresa } from './core/setores-empresa.js'; // 154
 
 migration('061_qualidade_treinamento', (d) => {
   d.exec(`
@@ -1105,7 +1106,7 @@ export function meta(cid, actor) {
     kinds: KINDS, modalities: MODALITIES, origins: ORIGINS, severities: SEVERITIES, nc_status: NC_STATUS, track_status: TRACK_STATUS,
     expiring_days: EXPIRING_DAYS, max_video_mb: MAX_VIDEO / 1024 / 1024, today: today(),
     can_view: full, can_manage: isManager(actor),
-    departments: db.prepare('SELECT id, name FROM departments WHERE active = 1 ORDER BY position, id').all(),
+    departments: setoresDaEmpresa(cid), // 154: vazio para empresa de licenciado
     users: full ? db.prepare('SELECT id, name FROM users WHERE company_id = ? AND active = 1 ORDER BY name').all(cid) : [],
     employees: full && has('hr_employees') ? db.prepare("SELECT id, name, role_title, user_id FROM hr_employees WHERE company_id = ? AND status = 'ativo' ORDER BY name").all(cid) : [],
     role_titles: full && has('hr_employees') ? db.prepare("SELECT DISTINCT role_title FROM hr_employees WHERE company_id = ? AND status = 'ativo' AND role_title IS NOT NULL ORDER BY role_title").pluck().all(cid) : [],

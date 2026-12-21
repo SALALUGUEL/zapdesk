@@ -91,6 +91,7 @@ As conversas, mensagens, setores, respostas rápidas, etiquetas, agendamentos e 
 - os avisos da fila, os pedidos de conversa, o canal geral do chat interno e os alertas do servidor vão só para a equipe da empresa principal;
 - no CRM, a ficha do cliente não mostra conversas, "cliente da conversa" e "importar conversas" não funcionam e não dá para salvar arquivo de mensagem;
 - a tela esconde a lista de conversas e mostra um aviso; os módulos seguem pelo botão **Módulos**.
+- **Setores nas telas dos módulos (154):** a lista de setores de RH, Tarefas, Qualidade e Lion (`departments`, sem empresa) continua aparecendo para as empresas do **grupo** (mesmos setores da SAL), mas vem **vazia** para a empresa de um **licenciado** (`src/core/setores-empresa.js`). A varredura `test/154-auditoria-multiempresa.test.js` chama todas as rotas GET como outra empresa do grupo e como licenciado e confere que nada da empresa principal aparece.
 
 Rotas (`/api/empresa-ativa`): `GET /` (empresa ativa, empresas da pessoa), `POST /` `{company_id}` (trocar), `GET /acessos`, `POST /acessos` `{user_id, company_id, role}`, `DELETE /acessos/:userId/:companyId`. Código: `src/core/empresa-ativa.js`, `public/empresa-ativa.js`; testes: `test/multiempresa-ativa.test.js` (servidor de verdade) e `test/multiempresa-ativa-unit.test.js`.
 

@@ -9,6 +9,7 @@ import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { ValidationError, NotFoundError } from './core/validate.js';
 import { PermissionError } from './core/permissions.js';
+import { setoresDaEmpresa } from './core/setores-empresa.js'; // 154
 
 // ---------------------------------------------------------------------------
 // Tarefas e setores (Missão M04): tarefas internas da equipe com responsável, setor,
@@ -418,7 +419,7 @@ export function summary(companyId, actor) {
 export function meta(companyId) {
   return {
     status: STATUS, priority: PRIORITY, links: LINKS, recurrence: RECURRENCE,
-    departments: db.prepare('SELECT id, name FROM departments WHERE active = 1 ORDER BY position, id').all(),
+    departments: setoresDaEmpresa(companyId), // 154: vazio para empresa de licenciado
     users: db.prepare('SELECT id, name FROM users WHERE company_id = ? AND active = 1 ORDER BY name').all(companyId),
   };
 }
