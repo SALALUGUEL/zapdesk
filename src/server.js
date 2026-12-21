@@ -1720,6 +1720,8 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/migracao.js"', `src="/migracao.js?v=${BUILD}"`) // 118
   .replace('src="/tema-inicial.js"', `src="/tema-inicial.js?v=${BUILD}"`) // 144
   .replace('src="/form-campos.js"', `src="/form-campos.js?v=${BUILD}"`) // 144
+  .replace('src="/cadastros-169.js"', `src="/cadastros-169.js?v=${BUILD}"`) // 169: telas da paridade LOCAVIA
+  .replace('href="/css/cadastros-169.css"', `href="/css/cadastros-169.css?v=${BUILD}"`) // 169
   .replace('href="/css/formularios.css"', `href="/css/formularios.css?v=${BUILD}"`) // 144
   .replace('src="/app.js"', `src="/app.js?v=${BUILD}"`);
 // 144: CSP rígida de scripts no painel — só arquivos do próprio servidor, nenhum script nem handler inline (onclick=…).
