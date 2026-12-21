@@ -6,9 +6,9 @@
 //                  receita, custo e despesa do plano de contas; sem o encerramento). Nada é reclassificado aqui.
 //  2. tco_frota    TCO por carro na VIDA TODA (da compra/cadastro até hoje ou a venda): exatamente o cálculo do
 //                  quadro 💰 Custo total de propriedade da ficha do carro (src/frota/desmobilizacao.js → tco()),
-//                  com a quebra por tipo de custo. Seguro e IPVA/licenciamento lançados nos DOCUMENTOS do carro
-//                  aparecem como colunas informativas: pela regra aprovada da Rentabilidade, eles entram no custo
-//                  pelo "custo fixo mensal" do carro (somá-los de novo contaria em dobro).
+//                  com a quebra por tipo de custo. 149 (P-57): seguro e IPVA/licenciamento vêm dos DOCUMENTOS do
+//                  carro, rateados pela vigência, e entram nos custos de operação (colunas próprias, não mais
+//                  informativas); o "custo fixo mensal" é parcela, rastreador e outros.
 //  3. aging_pagar  Aging de contas a pagar em aberto por faixa (a vencer, 1–30, 31–60, 61–90, mais de 90 dias),
 //                  por fornecedor e unidade (unidade do lançamento ou do carro da placa, regra 072).
 //  4. Favoritos    ⭐ no hub: um relatório do hub com os filtros da tela vira um "Relatório salvo" (bi_saved_reports,

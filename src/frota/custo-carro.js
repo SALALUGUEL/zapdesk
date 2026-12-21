@@ -111,7 +111,8 @@ export function vehicleCost(cid, actor, vehicleId) {
     const groups = new Set(docs.map((d) => DOC_COST_KINDS[d.kind]));
     suspects = db.prepare(`SELECT * FROM fin_entries WHERE company_id = ? AND plate = ? AND audience = 'fornecedor' AND status != 'cancelado' AND vehicle_doc_id IS NULL
       AND source NOT IN ('frota_doc', ${PAYMENT_EXCLUDED.map(() => '?').join(',')}) ORDER BY id DESC LIMIT 50`).all(cid, v.plate, ...PAYMENT_EXCLUDED)
-      .filter((e) => [...groups].some((g) => SUSPECT[g].test(`${e.description || ''} ${e.name || ''} ${e.ref || ''}`))).map(entryRow);
+      .map((e) => ({ e, g: [...groups].find((x) => SUSPECT[x].test(`${e.description || ''} ${e.name || ''} ${e.ref || ''}`)) })).filter((x) => x.g)
+      .map(({ e, g }) => ({ ...entryRow(e), suggested_doc_id: (docs.filter((d) => DOC_COST_KINDS[d.kind] === g).sort((a, b) => (a.status === 'ativo' ? 0 : 1) - (b.status === 'ativo' ? 0 : 1) || b.id - a.id)[0] || {}).id ?? null }));
   }
   const reviewer = v.fixed_cost_reviewed_by ? db.prepare('SELECT name FROM users WHERE id = ?').pluck().get(v.fixed_cost_reviewed_by) : null;
   return {

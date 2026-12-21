@@ -5,7 +5,8 @@
 //    de cada carro atualiza o "vencimento do seguro" da Frota (só para frente).
 //    O prêmio NÃO é pago pelo sistema: opcionalmente vira UMA conta a pagar EM ABERTO no 💰 Financeiro
 //    (source = 'seguro', sem placa), lançada por quem tem financeiro.editar. A 📈 Rentabilidade NÃO soma
-//    essa conta (o seguro entra lá pelo "custo fixo mensal" do carro): um caminho só, sem contar duas vezes.
+//    essa conta (149: o seguro entra lá pelos DOCUMENTOS de seguro de cada carro, rateados pela vigência): um
+//    caminho só, sem contar duas vezes.
 //  - SINISTROS: veículo, data/local, tipo, condutor/cliente, saída da Frota, contrato e reserva (se houver),
 //    B.O., terceiros, nº do sinistro na seguradora, franquia e valores (estimado, aprovado, indenizado,
 //    cobrado do cliente). Fluxo: aberto → em análise → aguardando seguradora → aprovado → indenizado →
@@ -377,7 +378,7 @@ export function cancelPolicy(cid, actor, id, b = {}) {
 
 /**
  * Conta a pagar do prêmio (opcional): UMA por apólice, EM ABERTO, nunca paga pelo sistema.
- * Sem placa e com source = 'seguro': a rentabilidade não soma (o seguro entra pelo custo fixo mensal do carro).
+ * Sem placa e com source = 'seguro': a rentabilidade não soma (149: o seguro entra pelos documentos de seguro de cada carro).
  */
 export function premiumPayable(cid, actor, id, b = {}) {
   const u = editor(actor);

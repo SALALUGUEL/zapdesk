@@ -823,7 +823,7 @@ export const REPORTS = [
       const r = profitability(cid, { from, to });
       const list = Array.isArray(r) ? r : r.list || r.vehicles || [];
       const rows = list.map((v) => [v.plate, v.model || '', v.revenue_cents, v.maintenance_cents, v.fuel_cents, v.costs_cents - v.maintenance_cents - v.fuel_cents, v.costs_cents, v.result_cents, v.margin, v.occupancy]);
-      return { rows, chart: chartBy(rows, 0, 7), note: 'Mesmo cálculo de 🚗 Frota › Rentabilidade (inclui o custo fixo mensal informado em cada carro).' };
+      return { rows, chart: chartBy(rows, 0, 7), note: 'Mesmo cálculo de 🚗 Frota › Rentabilidade (inclui o custo fixo mensal informado em cada carro — parcela, rastreador e outros — e o seguro e o IPVA/licenciamento dos documentos do carro, rateados pela vigência).' };
     },
   },
   {

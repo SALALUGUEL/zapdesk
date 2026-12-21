@@ -260,7 +260,7 @@ function vehicleData(b, cur = {}) {
     if (b[k] !== undefined) out[k] = dateOrNull(b[k], label);
   }
   if (b.status !== undefined) { if (!STATUS[b.status]) throw fail('STATUS_INVALIDO', 'Situação inválida'); out.status = b.status; }
-  // rentabilidade (037): valor de compra, data de compra e custo fixo mensal (parcela, seguro, IPVA rateado, rastreador)
+  // rentabilidade (037): valor de compra, data de compra e custo fixo mensal (149: parcela, rastreador e outros — seguro e IPVA vêm dos documentos do carro)
   for (const [k, src, label] of [['purchase_cents', 'purchase', 'Valor de compra'], ['fixed_monthly_cents', 'fixed_monthly', 'Custo fixo mensal']]) {
     if (b[src] !== undefined) { const c = cents(b[src]); if (c === undefined) throw fail('VALOR_INVALIDO', `${label} inválido`); out[k] = c; }
   }
