@@ -8,6 +8,10 @@
 #        bash no-servidor.sh fase2         liga o HTTPS (depois do DNS) + checklist
 #        bash no-servidor.sh arquivos      só atualiza os arquivos do site
 #        bash no-servidor.sh desfazer      volta o Caddyfile anterior
+#        bash no-servidor.sh auto          liga a atualização automática do site
+#                                          (a cada 10 min confere o GitHub; só publica
+#                                          nas janelas 00h–07h, 12h–14h e 18h–24h de Cuiabá)
+#        bash no-servidor.sh auto-desligar desliga a atualização automática
 #
 #  Baixa o pacote do GitHub numa pasta separada (/opt/site-sal/pacote).
 #  Não mexe em /opt/zapdesk e não reinicia nenhum contêiner.
@@ -15,6 +19,58 @@
 set -euo pipefail
 
 MODO="${1:-diagnostico}"
+
+# ---- Atualização automática: instala/remove só um arquivo do cron (/etc/cron.d/site-sal).
+# Não toca no Caddy, no Docker nem em /opt/zapdesk.
+if [ "$MODO" = "auto" ]; then
+  mkdir -p /opt/site-sal/backups
+  cat > /opt/site-sal/atualizar.sh <<'SCRIPT'
+#!/bin/bash
+# Atualização automática do site (instalada por no-servidor.sh auto).
+set -euo pipefail
+RAMO="claude/compassionate-meitner-msxhq6"
+REPO="https://github.com/SALALUGUEL/zapdesk.git"
+BASE=/opt/site-sal
+H=$(TZ=America/Cuiaba date +%-H)
+# Janelas de publicação: 00h–07h, 12h–14h, 18h–24h (Cuiabá)
+if ! { [ "$H" -lt 7 ] || { [ "$H" -ge 12 ] && [ "$H" -lt 14 ]; } || [ "$H" -ge 18 ]; }; then exit 0; fi
+mkdir -p "$BASE/html" "$BASE/backups"
+exec 9>"$BASE/.atualizar.lock"; flock -n 9 || exit 0
+NOVO=$(timeout 60 git ls-remote "$REPO" "refs/heads/$RAMO" | cut -f1)
+[ -n "$NOVO" ] || exit 0
+[ "$NOVO" = "$(cat "$BASE/.ultimo-commit" 2>/dev/null || true)" ] && exit 0
+TMP="$BASE/pacote.auto"; rm -rf "$TMP"
+timeout 300 git clone -q --depth 1 -b "$RAMO" "$REPO" "$TMP"
+NOVOHTML="$TMP/site-aluguenasal/html"
+if [ ! -f "$NOVOHTML/index.html" ]; then echo "$(TZ=America/Cuiaba date '+%F %T') pacote sem index.html, nada feito"; rm -rf "$TMP"; exit 0; fi
+if diff -rq "$NOVOHTML" "$BASE/html" >/dev/null 2>&1; then
+  echo "$NOVO" > "$BASE/.ultimo-commit"; rm -rf "$TMP"; exit 0
+fi
+DATA=$(date +%Y%m%d-%H%M%S)
+tar -czf "$BASE/backups/html-$DATA.tgz" -C "$BASE" html
+cp -a "$NOVOHTML/." "$BASE/html/"
+chmod -R a+rX "$BASE/html"
+echo "$NOVO" > "$BASE/.ultimo-commit"
+rm -rf "$TMP"
+echo "$(TZ=America/Cuiaba date '+%F %T') site atualizado para ${NOVO:0:7} (cópia anterior: backups/html-$DATA.tgz)"
+SCRIPT
+  chmod 755 /opt/site-sal/atualizar.sh
+  echo '*/10 * * * * root /opt/site-sal/atualizar.sh >> /opt/site-sal/atualizar.log 2>&1' > /etc/cron.d/site-sal
+  chmod 644 /etc/cron.d/site-sal
+  echo "Atualização automática LIGADA."
+  echo "  - Confere o GitHub a cada 10 minutos e só publica nas janelas permitidas."
+  echo "  - Antes de cada troca guarda uma cópia em /opt/site-sal/backups/."
+  echo "  - Histórico: /opt/site-sal/atualizar.log"
+  echo "Rodando a primeira verificação agora (se estiver fora da janela, não faz nada)..."
+  /opt/site-sal/atualizar.sh >> /opt/site-sal/atualizar.log 2>&1 || true
+  tail -3 /opt/site-sal/atualizar.log 2>/dev/null || true
+  exit 0
+fi
+if [ "$MODO" = "auto-desligar" ]; then
+  rm -f /etc/cron.d/site-sal
+  echo "Atualização automática DESLIGADA (o site continua no ar como está)."
+  exit 0
+fi
 RAMO="${RAMO:-claude/compassionate-meitner-msxhq6}"
 REPO="https://github.com/SALALUGUEL/zapdesk.git"
 BASE=/opt/site-sal

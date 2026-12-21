@@ -126,3 +126,15 @@ Só os arquivos mudam; o Caddy e o ZapDesk não são tocados.
 3. Montar a zona DNS no novo provedor (por exemplo, o DNS da Hostinger ou do Cloudflare) com todos os registros atuais (salvos pelo `backup-locaweb.sh`), trocando MX, SPF e DKIM pelos do novo e-mail.
 4. Trocar os servidores DNS (NS) no Registro.br.
 5. Esperar uns 3 dias, conferir o recebimento e só então cancelar o e-mail da Locaweb.
+
+
+## Atualização automática (opcional, ligada pelo dono)
+
+No terminal da VPS (hPanel), uma vez só:
+
+    curl -fsSL https://raw.githubusercontent.com/SALALUGUEL/zapdesk/claude/compassionate-meitner-msxhq6/site-aluguenasal/deploy/no-servidor.sh | bash -s auto
+
+- Instala `/opt/site-sal/atualizar.sh` e o agendamento `/etc/cron.d/site-sal` (a cada 10 min).
+- Só publica nas janelas 00h–07h, 12h–14h e 18h–24h (Cuiabá) e só quando `site-aluguenasal/html` mudou no ramo.
+- Antes de cada troca guarda `/opt/site-sal/backups/html-AAAAMMDD-HHMMSS.tgz`; histórico em `/opt/site-sal/atualizar.log`.
+- Não mexe no Caddy, no Docker nem no ZapDesk. Para desligar: o mesmo comando com `bash -s auto-desligar`.
