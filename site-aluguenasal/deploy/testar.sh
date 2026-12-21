@@ -24,7 +24,7 @@ if [ "$MODO" = "antes" ]; then
   confere "www em HTTP abre o site"             '^200'                                cabecalho "${R[@]}" http://www.aluguenasal.com.br/
   confere "página institucional"                 '^200'                                cabecalho "${R[@]}" http://www.aluguenasal.com.br/institucional.html
   confere "página reservar"                      '^200'                                cabecalho "${R[@]}" http://www.aluguenasal.com.br/reservar.html
-  confere "logo do leão"                         '^200'                                cabecalho "${R[@]}" http://www.aluguenasal.com.br/assets/img/logo-sal-leao.jpg
+  confere "logo oficial (manual da marca)"       '^200'                                cabecalho "${R[@]}" http://www.aluguenasal.com.br/assets/img/marca/sal-logo.svg
   confere "aluguenasal.com.br vai para o www"    '^30[18] http://www\.aluguenasal\.com\.br/' cabecalho "${R[@]}" http://aluguenasal.com.br/
   confere "conteúdo é o site novo"               'Liberte-se'                          curl -sS --max-time 20 "${R[@]}" http://www.aluguenasal.com.br/
 else

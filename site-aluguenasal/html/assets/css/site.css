@@ -1,8 +1,12 @@
 /* SAL Aluguel de Carros — site novo */
 :root {
-  --vermelho: #b72126;
-  --vermelho-esc: #8f171b;
-  --amarelo: #efc71c;
+  /* Cores oficiais do Manual de Aplicação da Marca SAL (p. 4) */
+  --sal-red: #B62025;
+  --sal-yellow: #FFD41B;
+  --vermelho: var(--sal-red);
+  --vermelho-esc: #911a1e; /* só para hover/estado, derivado do vermelho oficial */
+  --amarelo: var(--sal-yellow);
+  --amarelo-esc: #e6bf18; /* só para hover/estado, derivado do amarelo oficial */
   --amarelo-claro: #fde68a;
   --escuro: #1c1c1c;
   --texto: #2b2b2b;
@@ -49,11 +53,13 @@ header.site {
   box-shadow: 0 2px 12px rgba(0,0,0,.06);
   border-bottom: 4px solid var(--amarelo);
 }
-header.site .container { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 10px 0; }
-/* Logo oficial (SAL + leãozinho) */
-.logo img.logo-oficial { height: 74px; width: auto; }
-@media (min-width: 1100px) { .logo img.logo-oficial { height: 86px; } }
-@media (max-width: 520px) { .logo img.logo-oficial { height: 56px; } }
+header.site .container { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 0; }
+/* Logo oficial do manual da marca (img/marca/sal-logo.svg): só a largura é definida (proporção 22x12,5),
+   e o link reserva a área de segurança de 3x (x = 1/22 da largura) em volta; nada entra nesse espaço. */
+.logo { --logo-w: 120px; display: block; flex: none; line-height: 0; padding: calc(var(--logo-w) * 3 / 22) 0; }
+.logo img.logo-oficial { width: var(--logo-w); height: auto; display: block; }
+@media (min-width: 1100px) { .logo { --logo-w: 132px; } }
+@media (max-width: 520px) { .logo { --logo-w: 100px; } }
 nav.menu ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; align-items: center; }
 nav.menu a {
   display: block; padding: 10px 14px; text-decoration: none;
@@ -123,7 +129,7 @@ input, select, textarea {
   width: 100%; font: inherit; font-size: 16px;
   padding: 11px 12px; border: 1.5px solid #ddd; border-radius: 10px; background: #fff; color: var(--texto);
 }
-input:focus, select:focus, textarea:focus { outline: none; border-color: var(--vermelho); box-shadow: 0 0 0 3px rgba(183,33,38,.15); }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--vermelho); box-shadow: 0 0 0 3px rgba(182,32,37,.15); }
 textarea { min-height: 120px; resize: vertical; }
 
 .btn {
@@ -136,7 +142,7 @@ textarea { min-height: 120px; resize: vertical; }
 .btn-primario { background: var(--vermelho); color: var(--branco); }
 .btn-primario:hover { background: var(--vermelho-esc); }
 .btn-amarelo { background: var(--amarelo); color: var(--escuro); }
-.btn-amarelo:hover { background: #e2b80c; }
+.btn-amarelo:hover { background: var(--amarelo-esc); }
 .btn-contorno { background: transparent; color: var(--branco); border: 2px solid rgba(255,255,255,.7); }
 .btn-bloco { width: 100%; margin-top: 16px; }
 
@@ -221,11 +227,11 @@ section.cinza { background: var(--fundo); }
 .form-card { background: var(--branco); padding: 30px; border-radius: var(--raio); box-shadow: var(--sombra); }
 .mapa { margin-top: 10px; border-radius: var(--raio); overflow: hidden; box-shadow: var(--sombra); }
 .mapa iframe { width: 100%; height: 260px; border: 0; display: block; }
-@media (max-width: 860px) { .contato { grid-template-columns: 1fr; } }
+@media (max-width: 860px) { .contato { grid-template-columns: minmax(0, 1fr); } }
 
 /* Cabeçalho de página interna */
 .pagina-topo {
-  background: linear-gradient(90deg, rgba(28,28,28,.92), rgba(183,33,38,.85)), url("../img/bg-institucional.jpg") center/cover;
+  background: linear-gradient(90deg, rgba(28,28,28,.92), rgba(182,32,37,.85)), url("../img/bg-institucional.jpg") center/cover;
   color: var(--branco); padding: 70px 0 60px;
 }
 .pagina-topo h1 { font-size: clamp(32px, 4.5vw, 48px); margin: 0; }
@@ -252,7 +258,8 @@ footer.site h4 { color: var(--branco); font-size: 16px; text-transform: uppercas
 footer.site ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 footer.site a { text-decoration: none; color: #bbb; }
 footer.site a:hover { color: var(--amarelo); }
-footer.site .logo-rodape { height: 60px; width: auto; margin-bottom: 14px; }
+/* Rodapé escuro: variação do manual para fundo preto (caixa branca, letras pretas); só a largura, área de segurança 3x abaixo */
+footer.site .logo-rodape { width: 110px; height: auto; display: block; margin-bottom: 16px; }
 footer.site .base { border-top: 1px solid #333; margin-top: 44px; padding: 18px 0; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 14px; }
 @media (max-width: 860px) { footer.site .grid { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 520px) { footer.site .grid { grid-template-columns: 1fr; } }
