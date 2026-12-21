@@ -54,15 +54,6 @@ export const EMERGENCY_ENV = 'ZAPDESK_2FA_EMERGENCIA_OFF';
 export const emergencyOff = () => String(process.env[EMERGENCY_ENV] || '').trim() === '1';
 if (emergencyOff()) console.warn(`⚠️  ${EMERGENCY_ENV}=1: a EXIGÊNCIA de verificação em duas etapas está SUSPENSA (válvula de emergência). Quem já tem 2FA continua usando. Tire a variável assim que resolver.`);
 
-/**
- * SUSPENSÃO TEMPORÁRIA do código no login, pedida pelo proprietário (o código do WhatsApp não estava fechando o login).
- * Vale só até a data abaixo e depois volta sozinha; para voltar antes, basta apagar esta constante e publicar.
- * Enquanto vale, quem acerta usuário e senha entra sem o segundo fator; cada entrada fica na auditoria.
- */
-export const SUSPENSAO_LOGIN_ATE = Date.parse('2026-12-23T13:00:00Z');
-// Os testes automáticos (node --test) exercitam a regra normal do código; por isso ficam fora da suspensão.
-export const suspensaoTemporariaAtiva = (ms = Date.now()) => ms < SUSPENSAO_LOGIN_ATE && !process.env.NODE_TEST_CONTEXT;
-
 const now = () => Math.floor(Date.now() / 1000);
 const fail = (code, msg, status = 400) => Object.assign(new ValidationError(code, msg), { status });
 const hasTable = () => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'user_2fa'").get();
@@ -471,10 +462,6 @@ const setupMessage = (user, g, meta) => {
  */
 export function loginSecondFactor(user, body = {}, meta = {}) {
   if (!user) return { ok: true };
-  if (suspensaoTemporariaAtiva()) {
-    try { audit(cidOf(user), who(user), 'seguranca.2fa_suspensa_temporaria', 'user', user.id, { ate: new Date(SUSPENSAO_LOGIN_ATE).toISOString(), ip: meta.ip || null }); } catch { /* auditoria nunca derruba o login */ }
-    return { ok: true };
-  }
   if (!isEnabled(user.id)) {
     let required = false;
     try { required = setupRequired(user); } catch { required = false; }
