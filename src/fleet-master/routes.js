@@ -88,6 +88,7 @@ export function fleetMasterRouter({ auth }) {
   r.get('/faturas/:id', auth, wrap((req) => S.billingDetail(cid(req), actor(req), req.params.id)));
   r.get('/faturas/:id/documento', auth, html((req) => S.billingDocPage(cid(req), actor(req), req.params.id)));
   r.post('/faturas/:id/aprovar', auth, wrap((req) => S.approveDraft(cid(req), actor(req), req.params.id, b(req))));
+  r.post('/faturas/:id/enviar-faturamento', auth, wrap((req) => S.sendToBilling168(cid(req), actor(req), req.params.id, b(req)))); // 171: rascunho pela 168 (createDraft)
   r.post('/faturas/:id/descartar', auth, wrap((req) => S.discardDraft(cid(req), actor(req), req.params.id, b(req))));
 
   // medição

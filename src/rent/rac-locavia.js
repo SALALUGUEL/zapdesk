@@ -33,6 +33,7 @@ import * as contracts from '../contracts/store.js';
 import * as resv from '../lion/reservations.js';
 import { closingLineHooks, confirmClosingHooks } from './fechamento.js';
 import { CUSTOMER_REFS, getCustomer } from '../crm/customers.js';
+import { assertDesconto, limiteDescontoPct } from '../desconto-alcada.js'; // 171: tipo comum de alçada de desconto
 
 export const ROLES = { condutor_1: '1º Condutor', condutor_2: '2º Condutor', assegurado: 'Assegurado', avalista: 'Avalista', fiador: 'Fiador', responsavel_financeiro: 'Responsável financeiro', outro: 'Outro' };
 export const AGREEMENT_MODES = { diaria: 'Diária fixa', percentual: '% de desconto sobre a diária de balcão' };
@@ -100,11 +101,7 @@ const profileOf = (actor) => db.prepare('SELECT perm_profile FROM users WHERE id
 export const DISCOUNT_BASE_PCT = 10;
 /** Limite de desconto (%) de quem está agindo; null = sem limite (administrador). Grupo sem linha = a do '*' ou 10%. */
 export function discountLimit(companyId, actor) {
-  if (isAdmin(actor)) return null;
-  const p = profileOf(actor);
-  const row = (p && db.prepare('SELECT max_pct FROM rac_discount_limits WHERE company_id = ? AND profile_name = ?').get(companyId, p))
-    || db.prepare("SELECT max_pct FROM rac_discount_limits WHERE company_id = ? AND profile_name = '*'").get(companyId);
-  return row ? Number(row.max_pct) : DISCOUNT_BASE_PCT;
+  return limiteDescontoPct(companyId, actor); // 171: limite único (grupo, '*' ou a base da empresa — src/desconto-alcada.js)
 }
 export function listDiscountLimits(companyId) {
   return db.prepare('SELECT profile_name, max_pct, updated_at FROM rac_discount_limits WHERE company_id = ? ORDER BY profile_name').all(companyId);
@@ -126,16 +123,17 @@ export function saveDiscountLimit(companyId, actor, b = {}) {
   audit(companyId, actor, 'rac.desconto_maximo', 'company', companyId, { perfil: name, max_pct: n });
   return listDiscountLimits(companyId);
 }
-function checkDiscount(companyId, actor, pct, what) {
-  const lim = discountLimit(companyId, actor);
-  if (lim != null && pct > lim + 1e-9) throw fail('DESCONTO_ACIMA_DO_LIMITE', `${what}: ${pct.toFixed(2).replace('.', ',')}% passa da sua alçada de desconto (${String(lim).replace('.', ',')}%). Acima disso, quem confirma é a alçada superior (um grupo com limite maior ou o administrador).`, 403);
+function checkDiscount(companyId, actor, pct, what, valorCents = 0) {
+  // 171: tipo comum de alçada de desconto; sem regra cadastrada, acima do limite só um grupo maior ou o administrador
+  assertDesconto(companyId, actor, { pct, valorCents, origem: what === 'Tarifa Acordo' ? 'tarifa_acordo' : 'rac_fechamento', rotulo: what,
+    onRefuse: (lim) => { throw fail('DESCONTO_ACIMA_DO_LIMITE', `${what}: ${pct.toFixed(2).replace('.', ',')}% passa da sua alçada de desconto (${String(lim).replace('.', ',')}%). Acima disso, quem confirma é a alçada superior (um grupo com limite maior ou o administrador).`, 403); } });
 }
 // Fechamento: o que a pessoa reduziu das cobranças sugeridas, em % do total sugerido.
 confirmClosingHooks.push((companyId, actor, p) => {
   const lines = (p.lines || []).filter((l) => l.kind === 'cobranca' && l.suggested_cents > 0);
   const base = lines.reduce((s, l) => s + l.suggested_cents, 0);
   const cut = lines.reduce((s, l) => s + Math.max(0, l.suggested_cents - (l.amount_cents ?? l.suggested_cents)), 0);
-  if (base > 0 && cut > 0) checkDiscount(companyId, actor, (cut * 100) / base, 'Desconto no fechamento');
+  if (base > 0 && cut > 0) checkDiscount(companyId, actor, (cut * 100) / base, 'Desconto no fechamento', cut);
 });
 
 // ===================================================================== taxa administrativa (fechamento)

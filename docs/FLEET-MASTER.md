@@ -102,9 +102,14 @@ Mais estas regras:
   pelos prints.
 - **P-167d**: recibo × nota de débito para locação. É preciso confirmar com o contador (Agilize) qual documento usar
   em cada caso.
-- **P-167e**: ligar o limite de desconto às regras de alçada (`src/alcadas.js`, tipo novo "desconto Fleet"). Hoje o
-  limite fica na configuração do módulo e a alçada superior é `fleet.aprovar` ou o administrador.
-- **P-167f**: importador de contratos master e contratinhos do LOCAVIA na Migração (`src/migracao.js`).
+- ~~P-167e~~ **feito na frente 171**: o desconto acima da base usa o tipo comum de alçada `desconto_comercial`
+  (`src/desconto-alcada.js`), o mesmo do RAC (169) e do Faturamento (168). Sem regra cadastrada, vale a alçada
+  superior (`fleet.aprovar` ou administrador), auditada.
+- ~~P-167f~~ **feito na frente 171**: importação de contratos master e contratinhos (abertos entram operacionais, com
+  o ciclo atual e o uso aberto na Frota; faturamento automático entra desligado) — `src/migracao-locavia.js`.
+- **171**: o rascunho de FATURA do master pode ir para o Faturamento (`POST /api/fleet-master/faturas/:id/enviar-faturamento`,
+  `createDraft` da 168): emitir lá fecha o rascunho do master e renova o ciclo na mesma transação; descartar lá devolve
+  o rascunho ao master. O inadimplente é o mesmo conceito do Faturamento/CRM (`src/core/inadimplencia.js`).
 - Dependem de terceiros:
   - assinatura digital (P-07);
   - boleto registrado (P-05);

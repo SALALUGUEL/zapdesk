@@ -4,6 +4,56 @@ Data: 21/12/2026. Fonte: os 25 manuais com prints da pasta do Dropbox "manuais d
 
 Regra: só está marcado como **Coberto** o que tem evidência concreta no código da SAL (tela, rota ou tabela, com arquivo:linha). **Não confirmado** quer dizer que não deu para provar nem que existe nem que falta.
 
+## Após as frentes 167–171 (21/12/2026)
+
+As frentes 167 (contrato master Fleet/CaaS), 168 (faturamento completo), 169 (cadastros, crédito e RAC), 170
+(patrimônio, OS e compras) e 171 (migração sem perda e amarrações) atacaram as lacunas abaixo. A coluna "Antes" é a
+contagem original deste documento (C/P/F/NC). "Depois" diz o que o código tem agora, **com evidência** (arquivo e teste
+automático). Continua valendo a regra: o que depende de terceiro ou de decisão do dono não conta como coberto.
+O detalhe tela a tela das partes A, B e C abaixo é o levantamento ORIGINAL (antes destas frentes) e não foi
+reclassificado linha a linha; use esta tabela como a situação atual.
+
+| Manual | Antes (C/P/F/NC) | Depois | Evidência | Ainda falta / depende |
+|---|---|---|---|---|
+| 01 Encerramento Fleet | 1/5/1/0 | Coberto | Calcular → Fechar → Faturar (rascunho) → aprovar → novo ciclo; encerramento com pró-rata, avaria e taxa (`src/fleet-master/store.js`; `test/frente167-*.test.js`) | P-167a/b/c (regras do dono) |
+| 02 Ordem de compra | 2/11/2/1 | Parcial+ | NF de entrada com itens/impostos/parcelas e OS → compra (`src/compras-170.js`, `src/frota/os-170.js`; `test/170-patrimonio.test.js`) | regras fiscais com o contador (P-170-01/02) |
+| 03 Requisição de compra | 3/8/1/0 | Parcial+ | idem 02 | idem |
+| 04 Cadastro de taxas | 1/8/3/0 | Coberto | Taxas do veículo e gerenciador gerando conta a pagar (`src/frota/cadastro-locavia.js`; `test/frente169-locavia.test.js`); importação (`taxas_veiculo`, `test/171-migracao-locavia.test.js`) | — |
+| 05 Movimentação | 2/4/0/0 | Coberto | Entrada/saída com data, hora, combustível e autorização de saída (169) | — |
+| 06 Cadastro de veículos | 3/14/1/0 | Coberto | Todos os campos do LOCAVIA (169) + situações À venda/Roubado/Perda total ligadas à desmobilização e ao sinistro (171: `src/frota/situacao-patrimonial.js`; `test/171-amarracoes.test.js`); importação completa (171) | — |
+| 07 Reservas | 4/10/2/1 | Parcial+ | Balcão e pessoas do contrato (169); reservas futuras importadas (121) | não confirmado: telas de reserva por grupo |
+| 08 Multas | 2/7/0/1 | Parcial+ | Faturamento de multa com taxa administrativa e conta a pagar ao órgão (168); importação (118/171) | Info Multas (terceiro), envio por e-mail (P-10) |
+| 09 Cadastro de pessoas | 2/7/3/0 | Coberto | Cadastro completo, condutores, endereços, contatos, situação/em débito/bloqueio e análise de crédito (169); **um conceito só de inadimplente** com tolerância única (171: `src/core/inadimplencia.js`); importação de todas as tabelas (171) | — |
+| 10 Faturamento | 5/14/9/0 | Coberto (sem NFS-e) | Parcelas com dia útil, lote, agrupar, nota de débito, medição privada, desconto pela alçada (168 + 171: `src/desconto-alcada.js`); `test/168-faturamento-completo.test.js` | NFS-e (P-11), boleto/Pix (P-05) |
+| 11 Faturar contrato RAC | 2/6/2/1 | Coberto | Encerramento RAC sem cobrança em dobro do adiantamento (168) | P-05/P-11 |
+| 12 Tarifas RAC | 1/5/3/0 | Coberto | Tabela de preços + Tarifas Acordo + desconto máximo por grupo (169); importação `tarifas_rac`/`tarifas_acordo` (171) | — |
+| 13 Faturar contrato master | 1/4/4/0 | Coberto | Rascunho do master → aprovar aqui ou **enviar ao Faturamento** (171: `POST /api/fleet-master/faturas/:id/enviar-faturamento`; emitir lá fecha e renova o ciclo) | P-167d (contador) |
+| 14 NF de entrada | 2/5/3/1 | Coberto (sem SEFAZ) | XML, chave, CFOP (formato), impostos por item, parcelas (170); importação `compras_nf` (171) | CFOP/regras fiscais (P-170-01/02/07) |
+| 15 Desmobilização | 1/9/4/0 | Coberto | Desmobilização, venda com conta a receber (170); status do carro À venda/Perda total/Roubado automático (171) | NF-e de venda/Detran fora do sistema (P-170-06) |
+| 16 Sinistros | 2/7/3/0 | Coberto | Tipos de sinistro, roubo/perda total, terceiros (170); carro vira Roubado/Perda total (171) | — |
+| 17 Locação RAC | 5/8/3/0 | Coberto | Balcão, pessoas/papéis, taxa administrativa 20% (169); **bloqueio do inadimplente** igual em RAC, faturamento e Fleet (171) | — |
+| 18 Ordem de serviço | 3/12/7/3 | Coberto | Campos LOCAVIA, catálogo, plano, itens reembolsáveis, compra (170); OS reembolsável aparece no "a faturar" (171) | — |
+| 19 Locação Fleet | 1/6/8/2 | Coberto | Contrato master, contratinhos por placa e ciclo, medição, inadimplente bloqueado (167 + 171) | P-07 assinatura, P-05, P-11 |
+| 20 Sistema e cadastros | 5/7/3/0 | Parcial+ | Tabelas auxiliares do CRM, empresas, unidades, perfis | não confirmado: parâmetros gerais restantes |
+| 21 Plano de manutenção | 2/6/3/0 | Coberto | Plano 170 (`src/frota/plano-170.js`) | — |
+| 22 Implementos | 0/4/4/0 | Coberto | `src/frota/implementos.js` (170) | — |
+| 23 Encerrando RAC | 3/3/0/1 | Coberto | idem 11 | — |
+| 24 Tarifa CaaS | 1/4/3/0 | Coberto | Tarifas CaaS com CSV (167); importação `tarifas_caas` (171) | — |
+| 25 Alienação | 0/7/4/0 | Coberto | Price/SAC, residual, balão, parcelas em rascunho (170); importação de contratos e parcelas restantes (171) | — |
+
+**Migração (171):** o importador (📥 Migração, `src/migracao.js` + `src/migracao-locavia.js`, `docs/MIGRACAO.md`) cobre
+todas as entidades acima, guarda a linha inteira de cada planilha (nenhum campo perdido, consultável na ficha), exige
+simulação com relatório de conferência, é idempotente pela chave de origem, continua a numeração, não gera cobrança
+nem mensagem e liga anexos por ZIP. **O formato real da exportação continua não confirmado** (InfoSistemas, P-23/P-04).
+
+**Lacunas graves (situação nova):** 1 Contrato master — coberto (167/171). 2 Contratos em andamento no corte —
+coberto pela importação de contratinhos abertos (operacionais, ciclo atual) e contratos RAC abertos (uso aberto na
+Frota), falta só o arquivo real. 3 Faturamento — coberto, menos NFS-e/boleto (terceiros). 4 Crédito e preço por
+cliente — coberto (169/171). 5 Frota patrimonial — coberto (169/170/171). 6 Compras e fiscal — parcial (regras
+fiscais com o contador).
+
+---
+
 ## Totais (277 telas e etapas)
 
 | Situação | Telas | % |

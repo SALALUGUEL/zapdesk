@@ -34,6 +34,7 @@ import { precheckHooks } from '../contracts/store.js';
 import { approveGuards } from '../lion/reservations.js';
 import { cleanHooks, driverHooks, CUSTOMER_REFS, createCustomer, getCustomer } from './customers.js';
 import { anonymizeHooks } from './hooks.js';
+import { toleranciaDias, setToleranciaDias } from '../core/inadimplencia.js'; // 171
 
 export const SITUATIONS = { em_curso: 'Em curso (cadastro em análise)', aprovado: 'Aprovado', em_debito: 'Em débito', bloqueado: 'Bloqueado' };
 export const GENDERS = { nao_definido: 'Não definido', feminino: 'Feminino', masculino: 'Masculino', outro: 'Outro' };
@@ -371,7 +372,7 @@ export const blockMode = (companyId) => (companySetting(companyId, 'crm_bloqueio
 /** Em débito automático: ligado para todos por padrão (o cliente pode ter a opção desligada no cadastro). */
 export const autoDebtDefault = (companyId) => companySetting(companyId, 'crm_debito_auto', '1') !== '0';
 /** Dias de atraso tolerados antes do "em débito" (padrão 3, para dar tempo da compensação de boleto/PIX agendado). */
-export const debtDaysDefault = (companyId) => { const n = Number(companySetting(companyId, 'crm_debito_dias', '3')); return Number.isInteger(n) && n >= 0 && n <= 365 ? n : 3; };
+export const debtDaysDefault = (companyId) => toleranciaDias(companyId); // 171: tolerância única da empresa (src/core/inadimplencia.js)
 export function setBlockConfig(companyId, actor, b = {}) {
   humano(actor);
   if (actor.user.role !== 'admin' && !actor.user.is_superadmin) throw new PermissionError('Só o administrador muda esta regra (definida pelo dono).');
@@ -383,7 +384,7 @@ export function setBlockConfig(companyId, actor, b = {}) {
   if (b.debito_dias !== undefined) {
     const n = Number(b.debito_dias);
     if (!Number.isInteger(n) || n < 0 || n > 365) throw fail('VALOR_INVALIDO', 'Dias de atraso: de 0 a 365');
-    setCompanySetting(companyId, 'crm_debito_dias', String(n));
+    setToleranciaDias(companyId, n); // 171: um lugar só (vale também para o Faturamento e o Fleet master)
   }
   const out = blockConfig(companyId);
   audit(companyId, actor, 'crm.bloqueio_config', 'company', companyId, out);

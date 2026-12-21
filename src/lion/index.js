@@ -107,6 +107,7 @@ import '../frota/p170-routes.js'; // 170 (patrimônio da frota: alienação, imp
 import '../frota/cadastro-locavia.js'; // 169 (Frota: cadastro completo do veículo como no LOCAVIA, movimentação com data e hora, autorização de saída, taxas do veículo)
 import '../crm/pessoas-locavia.js'; // 169 (CRM: cadastro completo de pessoas, condutores, situação/em débito, análise de crédito, tabelas)
 import '../rent/rac-locavia.js'; // 169 (RAC: Tarifas Acordo, pessoas e papéis do contrato, balcão, taxa administrativa, desconto máximo por grupo)
+import '../migracao-locavia.js'; // 171 (migração do LOCAVIA sem perda: todas as entidades 167–170, dados de origem, conferência e anexos)
 import '../core/indices-137.js'; // 137 (SAL CORE + QUALITY: índices medidos com EXPLAIN QUERY PLAN, rastreio dos ajustes antigos e conferência de integridade)
 import { sweepExpired } from './reservations.js';
 

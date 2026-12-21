@@ -27,6 +27,7 @@ import { scopeOf, assertVehicleInScope, visibleVehicleIds, scopeGuard } from '..
 import * as f from './store.js';
 import * as rent from './rentabilidade.js';
 import { createEntry, docOf } from '../financeiro.js'; // 122: conta a pagar da compra do carro
+import { marcarSituacao, desfazerSituacao, situacaoDoMotivo } from './situacao-patrimonial.js'; // 171: status À venda / Roubado / Perda total
 
 migration('087_frota_venda', (d) => {
   for (const [col, type] of [['sale_date', 'TEXT'], ['sale_cents', 'INTEGER'], ['market_cents', 'INTEGER'], ['market_date', 'TEXT'], ['market_source', 'TEXT']]) {
@@ -327,6 +328,7 @@ export function createDisposal(cid, actor, b = {}) {
   const id = Number(db.prepare(`INSERT INTO fleet_disposals (company_id, vehicle_id, plate, reason, motive, asking_cents, listing_text, created_by, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(cid, v.id, v.plate, reason, txt(b.motive, 500), asking, reason === 'venda' ? listingDraft(v) : null, u.id, t, t).lastInsertRowid);
   log(id, u.id, `Desmobilização planejada (${DISPOSAL_REASONS[reason]})${asking ? ` · preço pedido ${brl(asking)}` : ''}`);
+  if (situacaoDoMotivo(reason)) marcarSituacao(cid, v.id, situacaoDoMotivo(reason), { origem: 'desmobilizacao', ref: id, actor }); // 171: perda total / roubado
   audit(cid, who(u), 'frota.desmobilizacao_criada', 'fleet_vehicle', v.id, { disposal: id, reason, asking });
   return disposalDetail(cid, actor, id);
 }
@@ -452,6 +454,7 @@ export function cancelDisposal(cid, actor, id, b = {}) {
   db.prepare("UPDATE fleet_disposals SET status = 'cancelada', cancel_reason = ?, canceled_by = ?, canceled_at = ?, updated_at = ? WHERE id = ?").run(reason, u.id, t, t, d.id);
   db.prepare("UPDATE fleet_disposal_offers SET status = 'recusada', decided_by = ?, decided_at = ?, note = 'Desmobilização cancelada' WHERE disposal_id = ? AND status IN ('aberta','aceita')").run(u.id, t, d.id);
   log(d.id, u.id, `Cancelada: ${reason}`);
+  for (const sp of [situacaoDoMotivo(d.reason), 'a_venda'].filter(Boolean)) desfazerSituacao(cid, d.vehicle_id, sp, { origem: 'desmobilizacao_cancelada', ref: d.id, actor }); // 171
   audit(cid, who(u), 'frota.desmobilizacao_cancelada', 'fleet_vehicle', d.vehicle_id, { disposal: d.id, reason });
   return disposalDetail(cid, actor, d.id);
 }

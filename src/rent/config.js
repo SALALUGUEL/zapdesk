@@ -66,7 +66,7 @@ export function setOption(companyId, actor, key, value) {
 }
 
 // ======================================================================= capacidade pela Frota
-const OUT_OF_FLEET = ['inativo', 'vendido', 'sinistrado'];
+const OUT_OF_FLEET = ['inativo', 'vendido', 'sinistrado', 'a_venda', 'roubado', 'perda_total']; // 171: situações patrimoniais (src/frota/situacao-patrimonial.js)
 /**
  * Carros da Frota de cada categoria (pelo código, nome ou apelidos da categoria — os mesmos da Precificação),
  * fora inativos, vendidos e sinistrados; opcionalmente só de uma unidade. Devolve Map(categoryId → { total, manutencao }).
