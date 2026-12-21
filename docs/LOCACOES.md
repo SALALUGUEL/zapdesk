@@ -186,3 +186,20 @@ Guardadas por empresa em `company_settings`. Desligadas, nada muda (há teste pr
 - **Unidade preenchida sozinha** na criação do pedido (pela unidade do atendente ou do carro): hoje vem da retirada ou é informada no cartão.
 - **Uso da unidade nos indicadores do BI** (pedidos/contratos por unidade): as expressões SQL estão prontas; ligar nos relatórios é da frente BI.
 - **Política de devolução antecipada** e **franquia de avaria por proteção:** dependem do jurídico/dono. Hoje a pessoa informa o valor.
+
+## Locação RAC: Tarifas Acordo, pessoas e papéis, balcão, taxa administrativa (169)
+
+Paridade com o LOCAVIA (manuais 07, 12 e 17). Código: `src/rent/rac-locavia.js`, migração `169_rac` (só acrescenta). Não mexe no Faturamento (frente 168) nem cria contrato master (frente 167).
+
+**Decidido pelo dono em 21/12/2026:**
+- A SAL opera Fleet/CaaS e locação diária desde o começo.
+- A taxa administrativa padrão é **20%**, sempre. A equipe autorizada muda por empresa (`precos.gerenciar`) e por cliente (`precos.acordos`).
+- O desconto máximo depende da alçada e parte de **10%**. Acima disso, quem confirma é a alçada superior.
+
+- **Tarifas Acordo** (`rac_tariff_agreements`): preço combinado com o cliente, em diária fixa ou em percentual sobre a de balcão, por modelo, por grupo ou geral, com validade. O acordo tem prioridade sobre a tarifa de balcão (modelo > grupo > geral) e vale quando a reserva tem cliente (balcão, botão "Cotar" do CRM ou API). Ele fica gravado na cotação da reserva. O progressivo por período e a sazonalidade não somam ao acordo, a não ser que o acordo marque "acumular progressivo" (desligado por padrão). Só pessoas criam acordos (`precos.acordos`, HUMAN_ONLY).
+- **Pessoas e papéis no contrato** (`rac_parties`): 1º e 2º condutor, assegurado, avalista, fiador e responsável financeiro. Vão no HTML do contrato (variável `{{partes}}` ou, se o modelo não tiver a variável, uma lista no fim antes do hash). Depois de emitido o contrato, não mudam.
+- **Contrato de balcão sem reserva prévia:** `POST /api/rent/rac/balcao` cria a reserva implícita, grava as pessoas, aprova e emite o contrato numa única transação: ou faz tudo, ou nada. A pessoa precisa de `reservas.criar`, `reservas.aprovar` e `contratos.emitir`. O Lion não usa essa rota.
+- **Desconto máximo por grupo de usuários** (`rac_discount_limits`): o limite é por perfil de acesso, com uma linha "*" para todos. Sem linha cadastrada, vale 10%. O administrador não tem limite. No fechamento, desconto acima do limite é recusado (`DESCONTO_ACIMA_DO_LIMITE`).
+- **Taxa administrativa no fechamento:** linha "taxa_administrativa" calculada sobre a soma das cobranças do fechamento, com o % do cliente ou, se ele não tiver, o da empresa (20%). O valor pode ser ajustado com justificativa, como as demais linhas. A base "cobranças do fechamento" foi decisão da equipe técnica.
+
+API (`/api/rent/rac`): `GET /config`, `PUT /config/taxa-administrativa`, `PUT /config/desconto-maximo`, `GET|PUT /clientes/:id/taxa-administrativa`, `GET /meu-desconto`, `GET|POST /acordos`, `PUT /acordos/:id`, `POST /acordos/:id/desativar`, `GET|POST /reservas/:id/partes`, `PUT /reservas/:id/partes/:pid`, `POST /balcao`.

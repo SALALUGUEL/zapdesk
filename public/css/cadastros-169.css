@@ -1,0 +1,15 @@
+/* Frente 169 — telas da paridade com o LOCAVIA (public/cadastros-169.js). Só tokens do design system. */
+.c169-box { margin-top: 10px; }
+.c169-box > summary { cursor: pointer; padding: 6px 0; }
+.c169-box h5 { margin: 10px 0 4px; font-size: 13px; }
+.c169-box .ds-toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.c169-dlg { width: min(560px, 96vw); }
+.c169-dlg.c169-largo { width: min(920px, 96vw); }
+.c169-dlg .ds-dlg-body { max-height: 70vh; overflow: auto; }
+.c169-dlg .ds-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px 12px; }
+.c169-dlg .ds-full, .c169-dlg .c169-aux { grid-column: 1 / -1; }
+.c169-dlg .com-hist { margin: 4px 0; padding-left: 18px; }
+@media (max-width: 600px) {
+  .c169-dlg .ds-form { grid-template-columns: 1fr; }
+  .c169-box .ds-toolbar .btn { flex: 1 1 auto; }
+}

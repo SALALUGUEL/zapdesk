@@ -3573,6 +3573,7 @@ function cqFillSelects() {
 function cqReset(keep) {
   const f = $('#comQuote');
   if (!keep) f.reset();
+  delete f.dataset.customerId; // 169
   com.editing = null;
   cqFillSelects();
   $('#cqEditing').classList.add('hidden'); $('#cqCancelEdit').classList.add('hidden');
@@ -3603,6 +3604,7 @@ function cqInput() {
     km_package: f.elements.km_package.value,
     protection: f.querySelector('[name=protection]:checked')?.value || null,
     fees: $$('#cqFees [data-fee]:checked').map((x) => ({ code: x.dataset.fee, qty: 1 })),
+    ...(Number(f.dataset.customerId) > 0 ? { customer_id: Number(f.dataset.customerId) } : {}), // 169: Tarifa Acordo do cliente (cotação aberta pela ficha do CRM)
   };
 }
 function quoteHtml(q, { title = 'Cotação' } = {}) {
@@ -3619,7 +3621,8 @@ function quoteHtml(q, { title = 'Cotação' } = {}) {
       <tr class="total"><td>Total</td><td class="num">${money(q.totalCents)}</td></tr>
     </table>
     ${q.km.extraKmCents != null && q.km.franchiseKm != null ? `<p class="muted small-note">Km excedente: ${money(q.km.extraKmCents)} por km.</p>` : ''}
-    <p class="muted small-note">Validade da proposta: ${q.validity_hours} horas após a aprovação.</p>`;
+    <p class="muted small-note">Validade da proposta: ${q.validity_hours} horas após a aprovação.</p>
+    ${q.agreement ? `<p class="small-note"><span class="ds-badge">Tarifa Acordo ${esc(q.agreement.identifier)}</span> ${q.agreement.mode === 'percentual' ? `${String(q.agreement.discount_pct).replace('.', ',')}% sobre a diária de balcão${q.agreement.balcao_daily_cents ? ` (${money(q.agreement.balcao_daily_cents)})` : ''}` : 'diária fixa combinada com o cliente'}</p>` : ''}`; // 169
 }
 function cqRecalc() {
   clearTimeout(com.quoteTimer);
@@ -3639,7 +3642,7 @@ $('#comQuote').addEventListener('submit', async (e) => {
   try {
     const r = com.editing ? await api(`/api/lion/reservations/${com.editing}`, { method: 'PUT', body }) : await api('/api/lion/reservations', { method: 'POST', body });
     toast(com.editing ? 'Proposta alterada (nova versão)' : `Pedido ${r.code} criado — aguardando aprovação`);
-    com.editing = null; f.reset(); cqReset(true);
+    com.editing = null; f.reset(); delete f.dataset.customerId; cqReset(true); // 169: o cliente da Tarifa Acordo não passa para o próximo pedido
     openComDetail(r.id); refreshComBadge();
   } catch (err) { $('#cqMsg').textContent = err.message; }
 });
@@ -4332,7 +4335,7 @@ async function openCrmDetail(id) {
   const post = async (url, body, method = 'POST') => { try { await api(url, { method, body }); reload(); } catch (err) { dsToast(err.message, 'danger'); } };
   $('#cdcBack').onclick = () => { crmPane('crmList'); loadCrmList(); };
   $('#cdcEdit')?.addEventListener('click', () => crmEdit(d));
-  $('#cdcQuote')?.addEventListener('click', () => { $('#crmDlg').close(); openCom({ chat: { id: d.chats[0]?.id || '', name: d.name, phone: d.phone || '' } }).then(() => { const f = $('#comQuote'); if (d.doc) f.elements.customer_doc.value = fmtDocJs(d.doc); if (d.email) f.elements.customer_email.value = d.email; }); });
+  $('#cdcQuote')?.addEventListener('click', () => { $('#crmDlg').close(); openCom({ chat: { id: d.chats[0]?.id || '', name: d.name, phone: d.phone || '' } }).then(() => { const f = $('#comQuote'); if (d.doc) f.elements.customer_doc.value = fmtDocJs(d.doc); if (d.email) f.elements.customer_email.value = d.email; f.dataset.customerId = String(d.id); cqRecalc(); }); }); // 169: customer_id → Tarifa Acordo
   $$('#crmDetail [data-chat]').forEach((b) => b.onclick = () => { $('#crmDlg').close(); openChat(b.dataset.chat); });
   $$('#crmDetail [data-res]').forEach((a) => a.onclick = async (e) => { e.preventDefault(); $('#crmDlg').close(); await openCom({ pane: 'comList' }); openComDetail(a.dataset.res); });
   $$('#crmDetail [data-merge]').forEach((b) => b.onclick = async () => { if (await dsConfirm({ titulo: 'Unir cadastros', texto: 'Unir o outro cadastro a este? Contatos, notas, oportunidades e reservas vêm para cá e o outro cadastro deixa de existir.', confirmar: 'Unir' })) post(`/api/crm/customers/${d.id}/merge`, { from_id: Number(b.dataset.merge) }); });

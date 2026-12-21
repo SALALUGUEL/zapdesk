@@ -171,6 +171,7 @@ function cleanInput(b) {
     model_id: Number(b.model_id), km_package: String(b.km_package ?? ''),
     start_at: Number(b.start_at) || null, end_at: Number(b.end_at) || null, days: Number(b.days) || null,
     protection: b.protection ? String(b.protection) : null, fees,
+    ...(Number(b.customer_id) > 0 ? { customer_id: Number(b.customer_id) } : {}), // 169: Tarifas Acordo do cliente (sem cliente = como sempre)
   };
 }
 function customer(b) {
@@ -285,6 +286,7 @@ export function createRequest(companyId, actor, body) {
       .run(rid, JSON.stringify(input), JSON.stringify(q), hash, q.totalCents, a.type, a.id, t);
     const lk = Object.keys(loc);
     if (lk.length) db.prepare(`UPDATE reservation_requests SET ${lk.map((k) => `${k} = ?`).join(', ')}, local_updated_by = ?, local_updated_at = ? WHERE id = ?`).run(...lk.map((k) => loc[k]), actor.user.id, t, rid);
+    if (input.customer_id) db.prepare('UPDATE reservation_requests SET customer_id = (SELECT id FROM customers WHERE id = ? AND company_id = ?) WHERE id = ?').run(input.customer_id, companyId, rid); // 169: cliente da Tarifa Acordo
     logEvent(getRequest(companyId, rid), actor, 'criado', null, 'solicitada');
     return rid;
   })();
@@ -343,6 +345,8 @@ export function updateProposal(companyId, actor, id, body) {
 }
 
 /** Decisão HUMANA: aprovar, rejeitar, pedir documentos, pedir correção, devolver para revisão. */
+/** 169 (src/crm/pessoas-locavia.js): conferências antes de APROVAR um pedido. fn(companyId, reservation) pode lançar erro. */
+export const approveGuards = [];
 export function decide(companyId, actor, id, decision, justification) {
   if (actor?.type !== 'user') throw new PermissionError('Somente um funcionário pode decidir sobre um pedido de reserva.');
   requirePerm(actor, 'reservas.aprovar', 'Você não tem permissão para aprovar ou rejeitar reservas.');
@@ -354,6 +358,7 @@ export function decide(companyId, actor, id, decision, justification) {
   const r = getRequest(companyId, id);
   if (!OPEN_FOR_DECISION.has(r.status)) throw new ReservationError('STATUS_INVALIDO', `Este pedido está "${STATUS[r.status]}" e não aceita essa decisão agora`);
   if (decision === 'aprovar') checkRoom(companyId, r); // aprovar reserva uma vaga da categoria no período
+  if (decision === 'aprovar') for (const fn of approveGuards) fn(companyId, r); // 169: cliente bloqueado/inadimplente não tem reserva aprovada
   const alerts = customerAlerts(companyId, { customerId: r.customer_id, doc: r.customer_doc });
   const t = now();
   db.transaction(() => {

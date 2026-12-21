@@ -114,6 +114,10 @@ export const PERMISSIONS = {
   'fleet.encerrar': 'Contrato Master Fleet/CaaS (167): ENCERRAR, reabrir e cancelar contratinhos e levar o master a Encerrado/Liquidado/Cancelado',
   'fleet.faturar': 'Contrato Master Fleet/CaaS (167): calcular, fechar e reabrir ciclos, gerar RASCUNHOS de fatura (inclusive antecipada) e medições',
   'fleet.aprovar': 'Contrato Master Fleet/CaaS (167): APROVAR o rascunho (emite a fatura/recibo/nota de débito; fatura exige também faturamento.emitir), aprovar/reprovar medição e a configuração',
+  'credito.analisar': 'CRM (169): registrar a análise de crédito do cliente (resultado, limite e validade) e mudar a situação do cadastro (aprovado, em débito, bloqueado)',
+  'precos.acordos': 'Tarifas Acordo (169): cadastrar, alterar e desativar o preço combinado por cliente (diária fixa ou % de desconto, por categoria e vigência)',
+  'frota.taxas.pagar': 'Taxas do veículo (169): GERAR as contas a pagar de IPVA, licenciamento, seguro obrigatório e outras taxas, e estornar',
+  'crm.desbloquear': 'CRM (169): DESBLOQUEAR cliente bloqueado ou em débito (inadimplente), com motivo — decisão do dono (21/12/2026): só o administrador; não dê a outros sem ordem dele',
 };
 
 /** Só pessoas podem ter estas permissões — nunca o Lion ou automações. */
@@ -143,6 +147,10 @@ HUMAN_ONLY.add('fleet.encerrar'); // 167 Contrato Master Fleet/CaaS (src/fleet-m
 HUMAN_ONLY.add('fleet.faturar'); // 167 Contrato Master Fleet/CaaS (src/fleet-master/store.js)
 HUMAN_ONLY.add('fleet.aprovar'); // 167 Contrato Master Fleet/CaaS (src/fleet-master/store.js)
 HUMAN_ONLY.add('faturamento.parametros'); // 168 faturamento completo: parâmetros financeiros e feriados só por pessoa (src/faturamento-completo.js)
+HUMAN_ONLY.add('credito.analisar'); // 169_crm_pessoas (análise de crédito e situação do cliente, src/crm/pessoas-locavia.js)
+HUMAN_ONLY.add('precos.acordos'); // 169_rac (Tarifas Acordo, src/rent/rac-locavia.js)
+HUMAN_ONLY.add('frota.taxas.pagar'); // 169_frota_cadastro (contas a pagar das taxas do veículo, src/frota/cadastro-locavia.js)
+HUMAN_ONLY.add('crm.desbloquear'); // 169: desbloqueio de cliente inadimplente/bloqueado só pelo administrador (decisão do dono, 21/12/2026)
 
 /** Permissões que todo atendente tem. */
 const AGENT_DEFAULT = ['reservas.ver', 'reservas.criar', 'crm.ver', 'crm.editar', 'docs.ver', 'contratos.ver', 'solicitacoes.ver', 'solicitacoes.atender', 'frota.ver'];

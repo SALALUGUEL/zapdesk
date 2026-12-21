@@ -104,6 +104,9 @@ import '../frota/apolice-pagamentos.js'; // 156 (Frota: parcela do prêmio lanç
 import '../fleet-master/store.js'; // 167 (Contrato Master Fleet/CaaS: contrato-mãe, contratinhos por placa e ciclo, rascunho de fatura, medição, tarifas CaaS)
 import '../faturamento-completo.js'; // 168 (Faturamento completo: rascunho/medição, parcelas com dia útil, lote, nota de débito, RAC sem cobrança em dobro, multa/OS/sinistro, fiscal p/ NFS-e)
 import '../frota/p170-routes.js'; // 170 (patrimônio da frota: alienação, implementos, OS/plano/desmobilização/venda/sinistros com campos LOCAVIA, NF de entrada e rascunhos financeiros)
+import '../frota/cadastro-locavia.js'; // 169 (Frota: cadastro completo do veículo como no LOCAVIA, movimentação com data e hora, autorização de saída, taxas do veículo)
+import '../crm/pessoas-locavia.js'; // 169 (CRM: cadastro completo de pessoas, condutores, situação/em débito, análise de crédito, tabelas)
+import '../rent/rac-locavia.js'; // 169 (RAC: Tarifas Acordo, pessoas e papéis do contrato, balcão, taxa administrativa, desconto máximo por grupo)
 import '../core/indices-137.js'; // 137 (SAL CORE + QUALITY: índices medidos com EXPLAIN QUERY PLAN, rastreio dos ajustes antigos e conferência de integridade)
 import { sweepExpired } from './reservations.js';
 
