@@ -238,9 +238,9 @@ function lockedUsers(companyId) {
   for (const u of db.prepare('SELECT id, name, username FROM users WHERE company_id = ? AND active = 1').all(companyId)) {
     const lp = lockPolicy(u.username);
     const since = nowS() - lp.bloqueio_min * 60;
-    const lastOk = db.prepare('SELECT MAX(at) AS t FROM login_events WHERE username = ? AND ok = 1').get(u.username).t || 0;
-    const from = Math.max(since, lastOk, lastUnlock(u.username));
-    const f = db.prepare('SELECT COUNT(*) AS n, MIN(at) AS first FROM login_events WHERE username = ? AND ok = 0 AND at > ?').get(u.username, from);
+    const lastOkId = db.prepare('SELECT MAX(id) AS id FROM login_events WHERE username = ? AND ok = 1').get(u.username).id || 0; // 157: pela ordem do registro (como o login)
+    const from = Math.max(since, lastUnlock(u.username));
+    const f = db.prepare('SELECT COUNT(*) AS n, MIN(at) AS first FROM login_events WHERE username = ? AND ok = 0 AND at > ? AND id > ?').get(u.username, from, lastOkId);
     if (f.n >= lp.tentativas) rows.push({ user_id: u.id, name: u.name, username: u.username, falhas: f.n, ate: f.first + lp.bloqueio_min * 60 });
   }
   return rows;

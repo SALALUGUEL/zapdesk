@@ -18,14 +18,16 @@ export const DAY = 86400;
 export const nowS = () => Math.floor(Date.now() / 1000);
 export const isoDay = (ts) => new Date((ts - 4 * 3600) * 1000).toISOString().slice(0, 10); // Cuiabá (UTC-4)
 
-/** Sobe o servidor. Devolve { base, dataDir, dbx, call, get, post, put, del, login, user, stop, logs }. */
-export async function subir(prefixo) {
+/** Sobe o servidor. Devolve { base, dataDir, dbx, call, get, post, put, del, login, user, stop, logs }.
+ *  157: `script` troca o arquivo que sobe o servidor (ex.: apoio com WhatsApp falso injetado) e `emergencia2fa: false`
+ *  deixa a exigência de verificação em duas etapas valendo (padrão: suspensa, como sempre foi nestes testes). */
+export async function subir(prefixo, { script = 'src/server.js', emergencia2fa = true } = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), `zapdesk-${prefixo}-`));
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
-  const env = { ...process.env, DATA_DIR: dataDir, PORT: String(port), DOCS_ENCRYPTION_KEY: '', ZAPDESK_2FA_EMERGENCIA_OFF: '1' };
+  const env = { ...process.env, DATA_DIR: dataDir, PORT: String(port), DOCS_ENCRYPTION_KEY: '', ZAPDESK_2FA_EMERGENCIA_OFF: emergencia2fa ? '1' : '' };
   for (const k of ['ANTHROPIC_API_KEY', 'DROPBOX_TOKEN', 'DROPBOX_REFRESH_TOKEN', 'SMTP_HOST', 'WA_TOKEN', 'ZAPDESK_MCP_READ_TOKEN', 'ZAPDESK_MCP_ACTION_TOKEN']) delete env[k];
-  const child = spawn(process.execPath, ['src/server.js'], { cwd: path.resolve('.'), env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, [script], { cwd: path.resolve('.'), env, stdio: ['ignore', 'pipe', 'pipe'] });
   const out = { logs: '' };
   child.stdout.on('data', (d) => { out.logs += d; });
   child.stderr.on('data', (d) => { out.logs += d; });

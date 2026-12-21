@@ -206,8 +206,10 @@ const LOCK_MIN = 15;
 function failures(field, value, lockMin = LOCK_MIN) {
   // Falhas nos últimos 15 min depois do último login certo (093: janela da empresa e desbloqueio pelo administrador)
   const since = Math.floor(Date.now() / 1000) - lockMin * 60;
-  const lastOk = Math.max(db.prepare(`SELECT MAX(at) AS t FROM login_events WHERE ${field} = ? AND ok = 1`).get(value).t || 0, field === 'username' ? seg.lastUnlock(value) : 0);
-  return db.prepare(`SELECT COUNT(*) AS n, MIN(at) AS first FROM login_events WHERE ${field} = ? AND ok = 0 AND at > ?`).get(value, Math.max(since, lastOk));
+  // 157: "depois do último login certo" pela ordem do registro (id), não pelo segundo: antes, erros no MESMO segundo do último acerto não contavam
+  const lastOkId = db.prepare(`SELECT MAX(id) AS id FROM login_events WHERE ${field} = ? AND ok = 1`).get(value).id || 0;
+  const unlock = field === 'username' ? seg.lastUnlock(value) : 0;
+  return db.prepare(`SELECT COUNT(*) AS n, MIN(at) AS first FROM login_events WHERE ${field} = ? AND ok = 0 AND at > ? AND id > ?`).get(value, Math.max(since, unlock), lastOkId);
 }
 /** Confere usuário e senha (com bloqueio por tentativas). Devolve o usuário ou responde com o erro. */
 function checkLogin(req, res) {
