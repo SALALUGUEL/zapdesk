@@ -19,14 +19,17 @@ if (botaoMenu && menu) {
   );
 }
 
-// Banner rotativo
+// Banner rotativo: a foto e a frase do banner (em HTML) trocam juntas
 const slides = document.querySelectorAll(".hero .slides img");
+const frases = document.querySelectorAll(".hero .slide-frases p");
 if (slides.length > 1) {
   let atual = 0;
   setInterval(() => {
     slides[atual].classList.remove("ativo");
+    frases[atual]?.classList.remove("ativo");
     atual = (atual + 1) % slides.length;
     slides[atual].classList.add("ativo");
+    frases[atual]?.classList.add("ativo");
   }, 6000);
 }
 
