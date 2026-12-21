@@ -746,3 +746,13 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 | Comercial/Portais | Banners da página inicial nas cores oficiais (fotos sem letreiro, frases em HTML) | 🟡 | 165 site-aluguenasal/html (versão 20261221c) — falta o dono republicar (P-76) |
 | Comercial/Portais | Vídeo tutorial do portal regravado com a marca oficial e dados fictícios (3:43) | ✅ | 165 site-aluguenasal/video/tutorial-portal-sal.mp4 (antigo em tutorial-portal-sal-antigo.mp4) |
 
+
+## Frente 166: busca global e atalho de e-mail (21/12/2026)
+
+| Módulo | Funcionalidade | Status | Evidência |
+|---|---|---|---|
+| Painel principal | Busca global na tela inicial (módulos/abas, clientes, fornecedores, placas, contratos, faturas, conversas, ajuda) + Ctrl+K | ✅ | src/busca-global.js, public/busca-global.js, test/166-busca-global.test.js |
+| Painel principal | Atalho ✉️ E-mail com não lidos, só com email.usar | ✅ | public/painel-exec.js, test/166 |
+| Painel principal | Busca e e-mail escondíveis no ⚙️ Personalizar | ✅ | src/painel-exec.js, test/166 |
+| Painel principal | "Perguntar ao Lion" quando a busca não acha nada (o Lion só responde) | ✅ | public/busca-global.js |
+| Painel principal | Abas dos módulos montados por JS (Diretoria, Governança, Despesas, E-mail, Migração, Tarefas) na busca | ⬜ | hoje entram só como módulo |

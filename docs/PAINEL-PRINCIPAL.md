@@ -67,6 +67,12 @@ Depois vêm os cartões dos módulos, por grupo (Atendimento, Comercial, Operaç
    intervalo de 2 minutos; com socket, uma busca de garantia a cada 10 minutos.
 7. **Tela da conferência de integridade** — ver docs/SEGURANCA.md §10 (aba 🧪 Integridade no Compliance).
 
+## Frente 166 — busca / ajuda e atalho do e-mail
+
+No topo do painel, o campo de **busca global** (módulos, clientes, fornecedores, placas, contratos, faturas, conversas e
+ajuda; também por Ctrl+K / ⌘K) e o atalho **✉️ E-mail** (só com a permissão de E-mail, com os não lidos). Os dois são
+blocos do ⚙️ Personalizar (seção "Topo da tela"), visíveis por padrão. Detalhes em docs/BUSCA-GLOBAL.md.
+
 ## Regras
 
 - **Só leitura.** O painel não altera nada nos módulos; a única tabela (142) guarda as preferências da pessoa.
@@ -83,7 +89,7 @@ Depois vêm os cartões dos módulos, por grupo (Atendimento, Comercial, Operaç
 
 ## API
 
-`GET /api/painel/resumo[?unidade=ID|todas]` → `{ saudacao, blocos, kpis, pendencias, atalhos, gerado_em, personalizacao, unidades }`
+`GET /api/painel/resumo[?unidade=ID|todas]` → `{ saudacao, blocos, kpis, pendencias, atalhos, gerado_em, tela, personalizacao, unidades }` (`tela`, 166: `['busca', 'email']` conforme permissão e preferência)
 
 - `personalizacao`: `{ kpis: [{ id, rotulo, icone, visivel }], atalhos: [...], personalizado }` — o catálogo (só o permitido).
 - `unidades`: `{ opcoes: [{ id, name, code }] (vazio com uma unidade só), atual }`.

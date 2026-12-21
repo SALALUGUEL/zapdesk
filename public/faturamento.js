@@ -478,6 +478,7 @@
   setTimeout(refreshBadge, 4000);
   setInterval(refreshBadge, 600000);
   window.openFaturamento = open;
+  window.openFaturaDetalhe = async (id) => { await open(); await openDetail(id); }; // 166: busca global abre a fatura direto
   // padrão visual (docs/UX-PADRAO.md; window.finUx em public/caixa.js)
   document.addEventListener('DOMContentLoaded', () => window.finUx?.({
     dlg: 'ftDlg', attr: 'ftpane',

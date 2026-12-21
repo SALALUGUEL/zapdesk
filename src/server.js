@@ -95,6 +95,7 @@ import { marketingCrescimentoRouter } from './marketing-crescimento.js'; // 098
 import { alcadasRouter } from './alcadas.js';
 import { governancaRouter } from './governanca.js'; // 099 SAL GOVERNANCE
 import { painelRouter } from './painel-exec.js'; // 130: painel principal (tela inicial)
+import { buscaRouter } from './busca-global.js'; // 166: busca global da tela inicial (GET /api/busca)
 import { painelTempoReal, ligarSocketPainel } from './painel-exec.js'; // 142: painel em tempo real (aviso por socket depois de mudanças nos módulos)
 import { presenceFor, emitPresenceByCompany } from './core/presenca.js'; // 108 presença separada por empresa
 import { horasUteisRouter } from './horas-uteis.js'; // 108 calendário de horas úteis
@@ -1090,6 +1091,7 @@ app.use('/api/diretoria', diretoriaRouter({ auth })); // Painel da diretoria (in
 app.use('/api/bi', biRouter({ auth })); // 091: SAL BI
 app.use('/api/relatorios', relatoriosR2Router({ auth })); // 139: favoritos do hub de relatórios
 app.use('/api/painel', painelRouter({ auth })); // 130: painel principal (saudação, indicadores, pendências e atalhos por permissão)
+app.use('/api/busca', buscaRouter({ auth })); // 166: busca global (módulos, clientes, fornecedores, placas, contratos, faturas, conversas e ajuda), por permissão
 app.use('/api/governanca', governancaRouter({ auth })); // 099: fila única de decisões, SLA, atas, 5W2H, obrigações societárias, canal de ética
 app.use('/api/horas-uteis', horasUteisRouter({ auth })); // 108: expediente, feriados da empresa e opções de horas úteis
 setTaskNotifier((ids, payload) => push.notifyUsers(ids, payload));
@@ -1645,6 +1647,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('href="/css/bi-gerencial.css"', `href="/css/bi-gerencial.css?v=${BUILD}"`) // 139: favoritos do hub de relatórios
   .replace('href="/css/painel.css"', `href="/css/painel.css?v=${BUILD}"`) // 130
   .replace('src="/painel-exec.js"', `src="/painel-exec.js?v=${BUILD}"`) // 130
+  .replace('src="/busca-global.js"', `src="/busca-global.js?v=${BUILD}"`) // 166
   .replace('src="/painel-integridade.js"', `src="/painel-integridade.js?v=${BUILD}"`) // 142
   .replace('href="/css/pessoas.css"', `href="/css/pessoas.css?v=${BUILD}"`) // 136
   .replace('src="/ds-chart.js"', `src="/ds-chart.js?v=${BUILD}"`)
