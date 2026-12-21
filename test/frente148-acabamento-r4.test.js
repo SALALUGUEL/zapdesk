@@ -290,6 +290,9 @@ test('148: CSP do painel mantém https: só pela foto antiga do modelo, document
   const csp = fs.readFileSync(path.resolve('src/core/csp.js'), 'utf8');
   assert.match(csp, /img-src 'self' data: blob: https:/);
   assert.match(csp, /desde a 148 a foto/);
-  const doc = fs.readFileSync(path.resolve('docs/SEGURANCA.md'), 'utf8');
-  assert.match(doc, /Avaliação da 148/);
+  // docs/ não entra na imagem Docker (o Dockerfile copia só src, public e test): confere o doc só onde ele existe (CI e dev)
+  if (fs.existsSync(path.resolve('docs/SEGURANCA.md'))) {
+    const doc = fs.readFileSync(path.resolve('docs/SEGURANCA.md'), 'utf8');
+    assert.match(doc, /Avaliação da 148/);
+  }
 });
