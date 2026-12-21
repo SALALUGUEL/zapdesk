@@ -8,7 +8,8 @@
 //  CUSTO por categoria: carros da 🚗 Frota ligados à categoria comercial pelo campo "categoria" do carro
 //    (código, nome ou apelidos configurados, sem diferença de maiúsculas/acentos). Custo mensal por carro =
 //    custos da rentabilidade (manutenção, peças do estoque, combustível pago pela empresa, pedágios, multas não
-//    cobradas, pagamentos a fornecedores com a placa e o custo fixo mensal — parcela, seguro, IPVA/12 —) ÷ dias
+//    cobradas, pagamentos a fornecedores com a placa, o custo fixo mensal — parcela, rastreador e outros — e, 149, o
+//    seguro e o IPVA/licenciamento dos documentos do carro rateados pela vigência) ÷ dias
 //    na frota × 30, mais a depreciação mensal por carro informada pela empresa. Sem carro na Frota, usa o
 //    "custo mensal" dos veículos da Tabela de preços (média pelas unidades).
 //  PONTO DE EQUILÍBRIO (diária) = custo mensal por carro ÷ dias locados esperados no mês (30 × ocupação
@@ -392,7 +393,9 @@ function forwardOccupancy(cid, categoryId, capacity) {
 
 const COST_PARTS = [
   ['maintenance_cents', 'Manutenção e peças'], ['fuel_cents', 'Combustível pago pela empresa'], ['tolls_cents', 'Pedágios'],
-  ['fixed_cents', 'Custo fixo (parcela, seguro, IPVA/12, rastreador)'], ['fines_cents', 'Multas não cobradas'], ['supplier_cents', 'Pagamentos a fornecedores com a placa'],
+  ['fixed_cents', 'Custo fixo (parcela, rastreador e outros)'], ['fines_cents', 'Multas não cobradas'], ['supplier_cents', 'Pagamentos a fornecedores com a placa'],
+  // 149: seguro e IPVA/licenciamento pelos documentos do carro (mesma função da Rentabilidade, do TCO e do BI)
+  ['insurance_cents', 'Seguro (documentos do carro, rateado pela vigência)'], ['vehicle_taxes_cents', 'IPVA e licenciamento (documentos do carro, rateados no exercício)'],
 ];
 
 /** Análise completa de uma categoria: custo, ocupação, sugestão e comparação com o preço atual. */

@@ -114,7 +114,7 @@ test('relatório da equipe (financeiro.ver): por proprietário, sem gerar nada; 
 test('documentos: o proprietário só vê os que a equipe liberou, só dos carros dele; baixar é auditado', () => {
   const docs = gestao.addDoc(1, ADMIN, ids.V1, { kind: 'crlv', due_date: day(200), number: 'CRLV-1' }, { buffer: PDF, originalname: 'crlv.pdf' });
   const crlv = docs.list.find((d) => d.kind === 'crlv');
-  const p3 = gestao.addDoc(1, ADMIN, ids.V3, { kind: 'seguro', due_date: day(200) }, { buffer: PDF, originalname: 'apolice.pdf' }).list[0];
+  const p3 = gestao.addDoc(1, ADMIN, ids.V3, { kind: 'seguro', due_date: day(200), amount: '3600', valid_from: day(-165), valid_to: day(200) } /* 149: valor e vigência */, { buffer: PDF, originalname: 'apolice.pdf' }).list[0];
   assert.deepEqual(rp.ownerDocs(contaO).list, [], 'padrão: nenhum documento liberado');
   assert.throws(() => rp.ownerDocFile(contaO, crlv.id), { status: 404 });
   assert.throws(() => rp.staffSetDocVisible(1, AGENTE, crlv.id, true), { status: 403 });

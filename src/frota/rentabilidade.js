@@ -4,7 +4,10 @@
 //            + cobranças de clientes no 💰 Financeiro com a placa.
 //   Custos   = manutenções feitas + peças do estoque usadas no carro (M11: saída do estoque com o veículo,
 //              menos devoluções) + pagamentos a fornecedores no Financeiro com a placa
-//            + multas que a SAL decidiu não cobrar + custo fixo mensal do carro (rateado)
+//            + multas que a SAL decidiu não cobrar + custo fixo mensal do carro (rateado; 149: parcela, rastreador e outros,
+//              SEM seguro e IPVA)
+//            + 149: seguro e IPVA/licenciamento dos DOCUMENTOS do carro, rateados pela vigência (src/frota/custos-documentos.js);
+//              conta a pagar ligada ao documento ou gerada por ele é o pagamento do documento e não soma de novo.
 //            + combustível pago pela empresa e pedágios (M12: fleet_fuelings / fleet_tolls, único caminho;
 //              pedágio repassado ao cliente vira RECEITA só quando a conta a receber existe no Financeiro).
 //            + 107: pneus (fleet_tires) — compra do pneu cadastrado à mão na 1ª montagem da vida 0, recapagem na
@@ -18,6 +21,7 @@
 import { db } from '../db.js';
 import { migration, hasColumn } from '../core/migrate.js';
 import { isoDate } from '../core/validate.js';
+import { docCostsByVehicle, finDocPaymentClause } from './custos-documentos.js'; // 149: seguro e IPVA pelos documentos do carro
 
 migration('037_rentabilidade', (d) => {
   if (!hasColumn('fleet_uses', 'amount_cents')) d.exec('ALTER TABLE fleet_uses ADD COLUMN amount_cents INTEGER');
@@ -63,13 +67,14 @@ export function profitability(companyId, opts = {}) {
   const fines = has('fleet_fines') ? db.prepare('SELECT plate, vehicle_id, amount_cents, charged_cents, charge FROM fleet_fines WHERE company_id = ? AND infraction_date BETWEEN ? AND ?').all(companyId, from, end) : [];
   const fin = has('fin_entries') && db.prepare("SELECT 1 FROM pragma_table_info('fin_entries') WHERE name = 'plate'").get()
     // contas a pagar geradas por OS concluída (M09) não contam aqui: o custo já entra pela manutenção feita.
-    // prêmio de seguro (M10, source 'seguro') também não: o seguro entra pelo custo fixo mensal do carro.
+    // prêmio de seguro (M10, source 'seguro', apólice da frota sem placa) também não: 149 — o seguro entra pelos documentos do carro.
+    // 149: pagamento de documento do carro (vehicle_doc_id preenchido ou source 'frota_doc') também não: o custo é o do documento.
     // compra de estoque (M11, source 'compras') também não: a peça entra quando sai do estoque para o carro.
     // combustível/pedágio (M12): conta a pagar com source 'combustivel'/'pedagio' também não (o custo entra pelos lançamentos
     // da aba ⛽); a conta a RECEBER do repasse de pedágio (source 'pedagio', audience 'cliente') entra como receita normalmente.
     // 122: a conta a pagar da COMPRA do carro (source 'frota_compra') também não: a depreciação (compra − venda/mercado) já é esse custo.
     ? db.prepare(`SELECT plate, audience, amount_cents FROM fin_entries WHERE company_id = ? AND plate IS NOT NULL AND status != 'cancelado' AND source NOT IN ('manutencao', 'seguro', 'compras', 'frota_venda', 'frota_compra')
-      AND NOT (audience = 'fornecedor' AND source IN ('combustivel', 'pedagio'))
+      AND NOT (audience = 'fornecedor' AND source IN ('combustivel', 'pedagio'))${finDocPaymentClause()}
       AND COALESCE(due_date, date(created_at, 'unixepoch', '-4 hours')) BETWEEN ? AND ?`).all(companyId, from, end)
     : [];
   // M11: peças do estoque usadas no carro (único caminho do custo da peça; devolução ao estoque desconta)
@@ -88,6 +93,8 @@ export function profitability(companyId, opts = {}) {
   // Pneu que veio do Estoque/Compras (stock_item_id): o custo entra SÓ pela saída do estoque (peças, acima), nunca aqui.
   // Recapagem: entra no carro em que o pneu é montado pela 1ª vez depois dela. Conserto feito com o pneu montado: no carro.
   const tires = tireCosts(companyId, from, end);
+  // 149: seguro e IPVA/licenciamento dos documentos do carro, rateados pela vigência (mesma função em todos os relatórios)
+  const docCosts = docCostsByVehicle(companyId, from, end, opts.only || null);
   // 107: garantias — custo das OS concluídas no período com garantia ACEITA pela oficina (já está na manutenção: só informa)
   const warr = new Map(has('fleet_warranty_claims') && has('fleet_work_orders')
     ? db.prepare(`SELECT w.vehicle_id, SUM(w.final_cost_cents) AS cents, COUNT(*) AS n FROM fleet_work_orders w WHERE w.company_id = ? AND w.status = 'concluida' AND w.finished_date BETWEEN ? AND ?
@@ -132,8 +139,9 @@ export function profitability(companyId, opts = {}) {
     const tollCost = tolls.get(v.id)?.cents || 0;
     const tollPending = tolls.get(v.id)?.pending || 0;
     const tireCost = tires.get(v.id) || 0;
+    const dc = docCosts.get(v.id) || { seguro_cents: 0, impostos_cents: 0, total_cents: 0, sinalizados: 0 };
     const revenue = revUses + revFin;
-    const costs = maint + costFin + finesCost + fixed + fuelCost + tollCost + tireCost;
+    const costs = maint + costFin + finesCost + fixed + fuelCost + tollCost + tireCost + dc.total_cents;
     if (!stillHere && !revenue && !costs) continue;
     const result = revenue - costs;
     const months = activeDays / 30;
@@ -148,7 +156,8 @@ export function profitability(companyId, opts = {}) {
       revenue_cents: revenue, revenue_uses_cents: revUses, revenue_fin_cents: revFin,
       maintenance_cents: maint, stock_parts_cents: stockParts, supplier_cents: costFin, fines_cents: finesCost, fines_pending_cents: finesPending, fixed_cents: fixed,
       fuel_cents: fuelCost, tolls_cents: tollCost, tolls_pending_cents: tollPending,
-      tires_cents: tireCost, warranty_os_cents: warr.get(v.id)?.cents || 0, warranty_os: warr.get(v.id)?.n || 0,
+      tires_cents: tireCost, insurance_cents: dc.seguro_cents, vehicle_taxes_cents: dc.impostos_cents, docs_cents: dc.total_cents, docs_flagged: dc.sinalizados,
+      warranty_os_cents: warr.get(v.id)?.cents || 0, warranty_os: warr.get(v.id)?.n || 0,
       costs_cents: costs, result_cents: result,
       result_month_cents: months >= 0.5 ? Math.round(result / months) : null,
       revenue_per_rented_day_cents: rentedDays ? Math.round(revenue / rentedDays) : null,
@@ -169,6 +178,7 @@ export function profitability(companyId, opts = {}) {
       maintenance_cents: sum('maintenance_cents'), stock_parts_cents: sum('stock_parts_cents'), supplier_cents: sum('supplier_cents'), fines_cents: sum('fines_cents'), fixed_cents: sum('fixed_cents'),
       fuel_cents: sum('fuel_cents'), tolls_cents: sum('tolls_cents'), tolls_pending_cents: sum('tolls_pending_cents'),
       tires_cents: sum('tires_cents'), warranty_os_cents: sum('warranty_os_cents'),
+      insurance_cents: sum('insurance_cents'), vehicle_taxes_cents: sum('vehicle_taxes_cents'), docs_cents: sum('docs_cents'),
       fines_pending_cents: sum('fines_pending_cents'), occupancy: act ? sum('rented_days') / act : 0, km: sum('km'),
       prejuizo: list.filter((x) => x.result_cents < 0 && (x.revenue_cents || x.costs_cents)).length,
       sem_receita: list.filter((x) => x.missing.revenue).length, sem_custo_fixo: list.filter((x) => x.missing.fixed).length,
