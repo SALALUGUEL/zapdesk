@@ -1,6 +1,6 @@
 :root {
-  --green: #bd322b; --green-dark: #a8291f; --green-light: #fff1c7; /* cores da logomarca SAL: vermelho #BD322B e amarelo #FFCE2B (nomes --green* mantidos por compatibilidade) */
-  --sal-yellow: #ffce2b; --sal-yellow-ink: #3a2a00; --tint: #fdf1ef;
+  --green: #B62025; --green-dark: #9d1c20; --green-light: #fff1c7; /* cores da logomarca SAL: vermelho #B62025 e amarelo #FFD41B (nomes --green* mantidos por compatibilidade) */
+  --sal-yellow: #FFD41B; --sal-yellow-ink: #3a2a00; --tint: #fdf1ef;
   --bg: #eef1f4; --panel: #fff; --line: #e3e6ea; --text: #1f2933; --muted: #6b7785;
   --danger: #c0392b; --ai: #6d4bd8;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -26,7 +26,7 @@ textarea { resize: vertical; }
 .icon:hover { background: rgba(0,0,0,.06); }
 
 /* login */
-.login { height: 100vh; height: 100dvh; display: grid; place-items: center; background: #bd322b; }
+.login { height: 100vh; height: 100dvh; display: grid; place-items: center; background: #B62025; }
 .card { background: #fff; padding: 32px; border-radius: 14px; width: min(360px, 92vw); display: grid; gap: 12px; }
 .card h1 { margin: 0; color: var(--green-dark); }
 
@@ -233,7 +233,7 @@ body:not(.is-admin) #adminTabs button:not([data-pane=panePass]) { display: none;
   padding: max(10px, env(safe-area-inset-top, 0px)) 6px max(10px, env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px)); }
 .rail-brand { width: 40px; height: 40px; border-radius: 12px; background: var(--sal-yellow); color: var(--sal-yellow-ink); font-weight: 800; font-size: 20px; display: grid; place-items: center; margin: 0 auto 10px; flex-shrink: 0; }
 .rail-group { display: flex; flex-direction: column; gap: 2px; }
-.rail-btn { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; background: none; border: 0; color: #ffe9e6;
+.rail-btn { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; background: none; border: 0; color: #ffe5e4;
   padding: 8px 2px; border-radius: 10px; cursor: pointer; font: inherit; min-width: 0; }
 .rail-btn .ri { font-size: 20px; line-height: 1; }
 .rail-btn .rl { font-size: 11px; line-height: 1.1; white-space: nowrap; }
@@ -312,10 +312,10 @@ body:not(.is-admin) #adminTabs button:not([data-pane=panePass]) { display: none;
 .toast { position: fixed; bottom: calc(80px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 60; background: #1f2c33; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; max-width: calc(100vw - 32px); }
 
 /* --- papel de parede --- */
-.messages { background: var(--wall, #e5ddd5); background-size: var(--wall-size, auto); background-position: center; background-attachment: scroll; }
+.messages { background: var(--wall, #e5ddd5); background-size: var(--wall-size, auto); background-position: var(--wall-pos, center); background-attachment: scroll; }
 .wall-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; }
 .wall-opt { height: 96px; border-radius: 12px; border: 2px solid var(--line, #ddd); cursor: pointer; position: relative; background-size: cover; background-position: center; padding: 0; }
-.wall-opt.on { border-color: var(--green); box-shadow: 0 0 0 3px rgba(184,49,43,.25); }
+.wall-opt.on { border-color: var(--green); box-shadow: 0 0 0 3px rgba(182, 32, 37,.25); }
 .wall-opt span { position: absolute; left: 0; right: 0; bottom: 0; font-size: 11px; background: rgba(255,255,255,.85); color: #1f2c33; padding: 3px 4px; border-radius: 0 0 10px 10px; }
 .wall-upload { text-align: center; cursor: pointer; }
 #wallDlg > .grid { padding: 16px; }
@@ -354,7 +354,7 @@ dialog.viewer::backdrop { background: rgba(0,0,0,.92); }
 
 .bubble-grid { display: flex; flex-wrap: wrap; gap: 10px; }
 .bubble-opt { border: 2px solid var(--line); border-radius: 14px 14px 4px 14px; padding: 8px 12px; font-size: 13px; cursor: pointer; color: #1f2933; }
-.bubble-opt.on { border-color: var(--green); box-shadow: 0 0 0 3px rgba(184,49,43,.2); }
+.bubble-opt.on { border-color: var(--green); box-shadow: 0 0 0 3px rgba(182, 32, 37,.2); }
 
 /* --- colar print / arrastar arquivo --- */
 .chip-thumb { height: 48px; max-width: 80px; object-fit: cover; border-radius: 6px; vertical-align: middle; }
@@ -365,22 +365,22 @@ dialog.viewer::backdrop { background: rgba(0,0,0,.92); }
 .theme-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .theme-grid button { font: inherit; font-size: 14px; padding: 10px 6px; border-radius: 10px; border: 2px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; }
 .theme-grid button.on { border-color: var(--green); font-weight: 600; }
-.login { background: linear-gradient(160deg, #bd322b, #8f211b); }
+.login { background: linear-gradient(160deg, #B62025, #83171b); }
 .card { border-top: 6px solid var(--green); }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --green-dark: #4a1714; --tint: #3a2324;
+  --green-dark: #460f11; --tint: #3a2324;
   --bg: #0d1420; --panel: #172131; --line: #2a3648; --text: #e4e9f0; --muted: #94a1b2;
 }
-[data-theme="dark"] .login { background: #2a0e0c; }
+[data-theme="dark"] .login { background: #260909; }
 [data-theme="dark"] input, [data-theme="dark"] textarea, [data-theme="dark"] select,
 [data-theme="dark"] .btn, [data-theme="dark"] .card, [data-theme="dark"] .msg, [data-theme="dark"] .msg.team-in,
 [data-theme="dark"] .dept-toggle, [data-theme="dark"] .tag-toggle, [data-theme="dark"] .slash-menu,
 [data-theme="dark"] .locked-box, [data-theme="dark"] .emoji-panel, [data-theme="dark"] .msg .reaction { background-color: var(--panel); color: var(--text); }
 [data-theme="dark"] .card h1, [data-theme="dark"] .side-title strong, [data-theme="dark"] .pane-title,
 [data-theme="dark"] .msg .who, [data-theme="dark"] .tabs button.active, [data-theme="dark"] .slash-menu li b,
-[data-theme="dark"] .menu-preview::before, [data-theme="dark"] .dept-chip { color: #ffd75e; }
+[data-theme="dark"] .menu-preview::before, [data-theme="dark"] .dept-chip { color: #FFD41B; }
 [data-theme="dark"] .dept-chip { background: #4a3a12; }
 [data-theme="dark"] .rail-btn { color: #c3cddd; }
 [data-theme="dark"] .tag-toggle { color: var(--c); }
@@ -484,13 +484,13 @@ dialog.viewer::backdrop { background: rgba(0,0,0,.92); }
 .member.hidden { display: none; }
 .member-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .member input { width: 18px; height: 18px; flex-shrink: 0; }
-.wg-admin { font-size: 11px; background: #fdecea; color: #a8291f; border-radius: 8px; padding: 0 6px; font-weight: 600; }
+.wg-admin { font-size: 11px; background: #fdecea; color: #9d1c20; border-radius: 8px; padding: 0 6px; font-weight: 600; }
 .wg-acts { display: flex; gap: 4px; flex-shrink: 0; }
 .wg-notice { background: #fdf1ef; border: 1px solid #f3c9c4; border-radius: 8px; padding: 8px 10px; font-size: 14px; line-height: 1.5; }
 .wg-warn { background: #fff8e1; border: 1px solid #f0d27a; border-radius: 8px; padding: 8px 10px; font-size: 14px; }
 .wg-list { max-height: 260px; }
 #waGroupDlg textarea { width: 100%; margin-top: 4px; }
-[data-theme="dark"] .avatar.grupo, [data-theme="dark"] .wg-admin { background: #4a3a12; color: #ffd75e; }
+[data-theme="dark"] .avatar.grupo, [data-theme="dark"] .wg-admin { background: #4a3a12; color: #FFD41B; }
 [data-theme="dark"] .wg-notice { background: #3a2324; border-color: #6b3430; }
 [data-theme="dark"] .wg-warn { background: #3a3218; border-color: #7a6526; }
 .grid label.member, .grid label.row { display: flex; align-items: center; gap: 10px; }
@@ -533,8 +533,8 @@ dialog.viewer::backdrop { background: rgba(0,0,0,.92); }
 .acc-rm:hover { background: rgba(0,0,0,.06); color: var(--danger); }
 .tb-menu .acc-add { color: var(--green-dark); font-weight: 600; }
 .tb-menu .muted-btn { color: var(--muted); font-size: 13px; }
-[data-theme="dark"] .acc-check, [data-theme="dark"] .tb-menu .acc-add { color: #ffd75e; }
-[data-theme="dark"] .acc-badge, [data-theme="dark"] .tb-av.sm { background: #8f211b; }
+[data-theme="dark"] .acc-check, [data-theme="dark"] .tb-menu .acc-add { color: #FFD41B; }
+[data-theme="dark"] .acc-badge, [data-theme="dark"] .tb-av.sm { background: #83171b; }
 
 .msg-menu button small { font-size: 11px; }
 .msg-menu button:disabled { opacity: .55; cursor: not-allowed; }
@@ -558,8 +558,8 @@ dialog.viewer::backdrop { background: rgba(0,0,0,.92); }
 #teamComposer .composer-main { align-items: center; }
 [data-theme="dark"] .ct-card { background: rgba(255,255,255,.06); }
 [data-theme="dark"] .msg.out .ct-card, [data-theme="dark"] .msg.team-out .ct-card { background: rgba(0,0,0,.06); }
-[data-theme="dark"] .ct-acts button, [data-theme="dark"] #ctManualBox summary { color: #ffd75e; }
-[data-theme="dark"] .msg.out .ct-acts button, [data-theme="dark"] .msg.team-out .ct-acts button { color: #a8291f; }
+[data-theme="dark"] .ct-acts button, [data-theme="dark"] #ctManualBox summary { color: #FFD41B; }
+[data-theme="dark"] .msg.out .ct-acts button, [data-theme="dark"] .msg.team-out .ct-acts button { color: #9d1c20; }
 
 /* anexos no chat interno */
 #teamView { position: relative; }
@@ -596,7 +596,7 @@ dialog.viewer::backdrop { background: rgba(0,0,0,.92); }
 .wg-team summary { cursor: pointer; font-weight: 600; color: var(--green-dark); }
 .wg-team .member-list { margin-top: 6px; max-height: 220px; overflow: auto; }
 .wg-team .member.off { opacity: .55; }
-[data-theme="dark"] .wg-team summary { color: #ffd75e; }
+[data-theme="dark"] .wg-team summary { color: #FFD41B; }
 
 .wg-crew { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--tint); }
 .wg-crew .member-list { max-height: 200px; overflow: auto; background: var(--panel); }
@@ -677,7 +677,7 @@ body:not(.is-admin) .admin-only { display: none !important; }
 .bc-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 .bc-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
 .bc-tabs button { border: 1px solid var(--line); background: transparent; color: inherit; border-radius: 99px; padding: 4px 12px; cursor: pointer; }
-.bc-tabs button.active { background: #b8312b; color: #fff; border-color: #b8312b; }
+.bc-tabs button.active { background: #B62025; color: #fff; border-color: #B62025; }
 .bc-rec { max-height: 60vh; overflow: auto; }
 .error { color: #c0392b; }
 
@@ -713,7 +713,7 @@ body:not(.is-admin) .admin-only { display: none !important; }
 .com-hist li { padding: 5px 0; border-bottom: 1px dashed var(--line); }
 .com-subtabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
 .com-subtabs button { border: 1px solid var(--line); background: transparent; color: inherit; border-radius: 99px; padding: 4px 12px; cursor: pointer; }
-.com-subtabs button.active { background: #b8312b; color: #fff; border-color: #b8312b; }
+.com-subtabs button.active { background: #B62025; color: #fff; border-color: #B62025; }
 .cp-table input.cp-m { width: 90px; } .cp-table input[data-f="name"] { width: 100%; min-width: 160px; }
 .cp-rate { max-width: 120px; }
 .com-dlg code { word-break: break-all; }
@@ -1079,7 +1079,7 @@ td.n, th.n { text-align: right; white-space: nowrap; }
 .mi-tx small { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mi-n { background: var(--sal-yellow); color: var(--sal-yellow-ink); border-radius: 10px; min-width: 22px; height: 20px; font-size: 12px; line-height: 20px; padding: 0 6px; font-weight: 700; text-align: center; flex-shrink: 0; }
 .mi-n.hidden { display: none; }
-[data-theme="dark"] .mod-topo h1, [data-theme="dark"] .mod-card h2 { color: #ffd75e; }
+[data-theme="dark"] .mod-topo h1, [data-theme="dark"] .mod-card h2 { color: #FFD41B; }
 #login2fa .btn { white-space: normal; max-width: 100%; height: auto; line-height: 1.3; text-align: center; }
 
 /* Celular: módulos em tela cheia (botão "Módulos" da barra de baixo) */
@@ -1094,23 +1094,13 @@ td.n, th.n { text-align: right; white-space: nowrap; }
   .mod-dlg .mod-card { padding: 12px; }
 }
 
-/* Logomarca SAL de fundo na tela principal (painel de módulos) e nos módulos do celular */
-.empty.mod-host, .mod-dlg .mod-dlg-body {
-  background: url("/wallpapers/sal-logo-fundo.png") no-repeat center 60% / min(82%, 900px) auto, var(--bg);
-}
+/* Logomarca SAL de fundo na tela principal (painel de módulos) e nos módulos do celular: o fundo está em public/css/marca.css (162) */
 .mod-host .mod-card, .mod-dlg .mod-card { background: rgba(255, 255, 255, .80); backdrop-filter: blur(1px); -webkit-backdrop-filter: blur(1px); }
 .mod-card h2, .mod-card .mod-nome { color: var(--green); }
-[data-theme="dark"] .empty.mod-host, [data-theme="dark"] .mod-dlg .mod-dlg-body {
-  background: linear-gradient(rgba(13, 20, 32, .82), rgba(13, 20, 32, .82)), url("/wallpapers/sal-logo-fundo.png") no-repeat center 60% / min(82%, 900px) auto, var(--bg);
-}
 [data-theme="dark"] .mod-host .mod-card, [data-theme="dark"] .mod-dlg .mod-card { background: rgba(23, 33, 49, .9); }
-[data-theme="dark"] .mod-topo h1, [data-theme="dark"] .mod-card h2, [data-theme="dark"] .mod-card .mod-nome { color: #ffd75e; }
+[data-theme="dark"] .mod-topo h1, [data-theme="dark"] .mod-card h2, [data-theme="dark"] .mod-card .mod-nome { color: #FFD41B; }
 
-/* Logomarca SAL de fundo também na lista de conversas (tela principal do celular) */
-#chatList, #teamList { background: url("/wallpapers/sal-logo-fundo.png") no-repeat center 70% / min(88%, 460px) auto; }
-[data-theme="dark"] #chatList, [data-theme="dark"] #teamList {
-  background: linear-gradient(rgba(23, 33, 49, .2), rgba(23, 33, 49, .2)), url("/wallpapers/sal-logo-fundo.png") no-repeat center 70% / min(88%, 460px) auto;
-}
+/* Logomarca SAL de fundo também na lista de conversas: public/css/marca.css (162) */
 
 /* ===== QA (frente 117): computador e celular — campos e grades dos diálogos não estouram a largura ===== */
 .dlg select { max-width: 100%; } /* Alçadas › Níveis: lista de permissões com nomes longos estourava o diálogo também no computador */

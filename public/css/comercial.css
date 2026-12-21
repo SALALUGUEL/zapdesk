@@ -5,7 +5,7 @@
 /* ---------- moldura dos diálogos dos módulos ---------- */
 :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) {
   --cx-soft: color-mix(in srgb, var(--bg) 60%, var(--panel));
-  --cx-red: var(--sal-red, #bd322b);
+  --cx-red: var(--sal-red, #B62025);
   background: var(--cx-soft);
 }
 :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) > .dlg-head { background: var(--panel); }

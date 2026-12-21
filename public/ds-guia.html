@@ -14,17 +14,18 @@
     /* layout só do guia (os componentes vêm de style.css + css/ds.css) */
     body.guia { height: auto; overflow: auto; background: var(--bg); color: var(--text); }
     .guia-top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; padding: 10px 20px; color: #fff;
-      background: linear-gradient(90deg, var(--sal-red-dark), #b02e27); border-bottom: 3px solid var(--sal-yellow); }
-    [data-theme="dark"] .guia-top { background: linear-gradient(90deg, #3a1210, #4a1714); }
-    .guia-top img { height: 34px; width: auto; }
+      background: var(--sal-red); border-bottom: 3px solid var(--sal-yellow); }
+    [data-theme="dark"] .guia-top { background: var(--sal-red); } /* o logo branco só vai sobre o vermelho oficial */
+    .guia-top { padding: 14px 20px; }
+    .guia-top img { width: 96px; height: auto; margin-right: 2px; } /* 162: logo oficial ≥ 96px; 3x = 13px livres (padding 14px) */
     .guia-top strong { font-size: 17px; flex: 1; min-width: 0; }
     .guia-top .tb-pill { color: #fff; }
     .guia-wrap { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; max-width: 1240px; margin: 0 auto; padding: 24px 20px 64px; }
-    .guia-nav { position: sticky; top: 76px; align-self: start; display: grid; gap: 2px; font-size: 14px; }
+    .guia-nav { position: sticky; top: 104px; align-self: start; display: grid; gap: 2px; font-size: 14px; }
     .guia-nav a { color: var(--text); text-decoration: none; padding: 6px 10px; border-radius: 8px; }
     .guia-nav a:hover { background: var(--surface-2); }
     .guia-main { display: grid; gap: 28px; min-width: 0; }
-    .guia-sec { scroll-margin-top: 80px; min-width: 0; }
+    .guia-sec { scroll-margin-top: 104px; min-width: 0; }
     .guia-sec > h2 { font-size: 20px; margin: 0 0 4px; }
     .guia-sec > p.ds-sub { margin-bottom: 12px; }
     .guia-demo { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
@@ -34,23 +35,56 @@
     .guia-sw i { display: block; height: 52px; }
     .guia-sw span { display: block; padding: 6px 8px; }
     .guia-sw code { color: var(--muted); }
+    /* 162: seção Marca */
+    .guia-marcas { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+    .guia-marca { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--panel); font-size: 13px; }
+    .guia-marca figure { margin: 0; display: grid; place-items: center; padding: 28px 20px; }
+    .guia-marca img { width: 140px; height: auto; display: block; }
+    .guia-marca figcaption { padding: 8px 10px; border-top: 1px solid var(--line); }
+    .guia-marca code { color: var(--muted); font-size: 12px; word-break: break-all; }
+    @media (max-width: 800px) { .guia-top { position: static; } }
     @media (max-width: 800px) { .guia-wrap { grid-template-columns: minmax(0, 1fr); padding: 16px 12px 48px; } .guia-nav { display: none; } }
   </style>
 </head>
 <body class="guia">
   <header class="guia-top">
-    <img src="/wallpapers/sal-marca.png" alt="SAL Aluguel de Carros" width="945" height="534">
+    <img src="/marca/sal-logo-branco-fundo-vermelho.svg" alt="SAL Aluguel de Carros" width="227" height="128">
     <strong>Guia visual da SAL — componentes</strong>
     <button type="button" class="tb-pill" id="guiaTema" aria-pressed="false">🌙 Escuro</button>
   </header>
   <div class="guia-wrap">
     <nav class="guia-nav" aria-label="Seções do guia">
-      <a href="#cores">Cores e tokens</a><a href="#tipo">Tipografia</a><a href="#botoes">Botões</a><a href="#campos">Campos</a>
+      <a href="#marca">Marca</a><a href="#cores">Cores e tokens</a><a href="#tipo">Tipografia</a><a href="#botoes">Botões</a><a href="#campos">Campos</a>
       <a href="#form">Formulário</a><a href="#abas">Abas</a><a href="#badges">Situação (badges)</a><a href="#alertas">Alertas</a>
       <a href="#cartoes">Cartões e KPIs</a><a href="#tabela">Tabelas</a><a href="#estados">Vazio, erro, carregando</a>
       <a href="#dialogos">Diálogos</a><a href="#toasts">Avisos (toasts)</a><a href="#pagina">Página de módulo</a><a href="#regras">Regras</a>
     </nav>
     <main class="guia-main">
+      <section class="guia-sec" id="marca">
+        <h2>Marca SAL</h2>
+        <p class="ds-sub">Manual de Aplicação da Marca (regras em <code>docs/MARCA-SAL.md</code>). Um único logo, sempre o arquivo oficial de <code>/marca/</code>: escolha a variação pelo fundo.</p>
+        <div class="guia-marcas">
+          <div class="guia-marca"><figure style="background:#fff"><img src="/marca/sal-logo.svg" alt="Logo SAL preferencial" width="227" height="128"></figure><figcaption><b>Preferencial</b> — fundo branco ou claro<br><code>/marca/sal-logo.svg</code></figcaption></div>
+          <div class="guia-marca"><figure style="background:#fff"><img src="/marca/sal-logo-preto.svg" alt="Logo SAL monocromático" width="227" height="128"></figure><figcaption><b>Monocromático</b> — impressão em 1 cor<br><code>/marca/sal-logo-preto.svg</code></figcaption></div>
+          <div class="guia-marca"><figure style="background:#000"><img src="/marca/sal-logo-branco-fundo-preto.svg" alt="Logo SAL para fundo preto" width="227" height="128"></figure><figcaption><b>Fundo preto</b> — caixa branca, letras pretas<br><code>/marca/sal-logo-branco-fundo-preto.svg</code></figcaption></div>
+          <div class="guia-marca"><figure style="background:#B62025"><img src="/marca/sal-logo-branco-fundo-vermelho.svg" alt="Logo SAL para fundo vermelho" width="227" height="128"></figure><figcaption><b>Fundo vermelho #B62025</b> — caixa branca, letras vermelhas<br><code>/marca/sal-logo-branco-fundo-vermelho.svg</code></figcaption></div>
+        </div>
+        <div class="guia-swatches" style="margin-top:12px">
+          <div class="guia-sw"><i style="background:#B62025"></i><span><b>Vermelho SAL</b><br><code>#B62025 · var(--sal-red)</code></span></div>
+          <div class="guia-sw"><i style="background:#FFD41B"></i><span><b>Amarelo SAL</b><br><code>#FFD41B · var(--sal-yellow)</code></span></div>
+        </div>
+        <div class="ds-card" style="margin-top:12px"><ul style="margin:0;padding-left:20px;line-height:1.7">
+          <li><b>Proporção</b> 22 × 12,5: defina só a largura (<code>height: auto</code>); nunca esticar, achatar, girar nem usar <code>object-fit</code> que distorça.</li>
+          <li><b>Área de segurança</b> de 3x em volta (x = 1/22 da largura: logo de 220px → 30px livres). Nada de texto, borda ou sombra dentro dela.</li>
+          <li><b>Tamanho mínimo</b> na tela: 96px de largura (impressão: 30mm). Ícones do app e favicon usam o logo inteiro, sem recorte.</li>
+          <li><b>Sobre foto</b>: nunca direto; o logo vai dentro de um bloco branco.</li>
+          <li><b>Proibido</b>: fundo amarelo com letras vermelhas, caixa preta com letras amarelas, qualquer outra combinação de cores, recriar o logo em texto/CSS.</li>
+          <li><b>Cores</b>: exatamente #B62025 e #FFD41B; tons derivados (<code>--sal-red-dark</code>, <code>--sal-red-deep</code>) só para estados (hover, ativo, fundos escuros). Texto sobre amarelo: preto/quase-preto; sobre vermelho: branco ou amarelo.</li>
+          <li><b>Fonte</b>: Neo Sans é só do desenho do logo (já está no vetor); o texto do painel continua com a fonte do sistema.</li>
+          <li><b>Pantanal Locadora</b> é outra marca: logos lado a lado e separados, nunca um logo composto. O leão é ilustração, fora da área de segurança.</li>
+        </ul></div>
+      </section>
+
       <section class="guia-sec" id="cores">
         <h2>Cores e tokens</h2>
         <p class="ds-sub">Nada de cor fixa nas telas: use as variáveis. Todas mudam sozinhas no modo escuro.</p>

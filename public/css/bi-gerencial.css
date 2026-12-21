@@ -6,9 +6,9 @@
 .ds-fav-item button { background: none; border: 0; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; padding: 6px 12px; min-height: 32px; }
 .ds-fav-item .ds-fav-abrir { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ds-fav-item .ds-fav-tirar { border-left: 1px solid var(--line); color: var(--muted); padding: 6px 10px; }
-.ds-fav-item button:hover, .ds-fav-item button:focus-visible { background: color-mix(in srgb, var(--sal-yellow, #ffce2b) 22%, transparent); }
+.ds-fav-item button:hover, .ds-fav-item button:focus-visible { background: color-mix(in srgb, var(--sal-yellow, #FFD41B) 22%, transparent); }
 .ds-fav-vazio { font-size: 13px; color: var(--muted); }
-.ds-rel-acoes .ds-fav-on { border-color: var(--sal-yellow, #ffce2b); }
+.ds-rel-acoes .ds-fav-on { border-color: var(--sal-yellow, #FFD41B); }
 @media (max-width: 720px) {
   .ds-fav-item button { min-height: 40px; }
   .ds-fav-item .ds-fav-abrir { max-width: 62vw; }

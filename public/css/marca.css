@@ -1,0 +1,55 @@
+/* Marca SAL no painel (frente 162) — regras em docs/MARCA-SAL.md (Manual de Aplicação da Marca).
+   Carregado por último em index.html (ganha pela ordem). Os logos vêm SEMPRE de public/marca/ (vetor oficial):
+   - fundo claro → sal-logo.svg · fundo vermelho #B62025 → sal-logo-branco-fundo-vermelho.svg
+   - fundo preto/escuro → sal-logo-branco-fundo-preto.svg · 1 cor → sal-logo-preto.svg
+   Proporção: só a largura é definida (height: auto), nunca object-fit/esticar. Área de segurança: 3x livre em volta,
+   x = 1/22 da largura do logo (logo de 220 px → 30 px). Na tela, nunca menor que 96 px de largura (exceto ícones). */
+
+/* ---------- Login ---------- */
+/* Painel da marca: o logo branco vai sobre o vermelho OFICIAL (#B62025), em claro e escuro */
+.login-hero, [data-theme="dark"] .login-hero { background: linear-gradient(180deg, var(--sal-red) 0%, var(--sal-red) 55%, var(--sal-red-dark) 100%); }
+.login-hero-logo {
+  width: min(210px, 70%); height: auto; filter: none; /* sem sombra: nada dentro da área de segurança */
+  margin-bottom: 8px; /* 24px do gap + 8px = 32px ≥ 3x (29px para 210px) */
+}
+/* textos sobre o vermelho: branco ou amarelo (contraste AA) */
+.login-hero p, .login-hero ul { color: #fff; }
+.login-hero small { color: #fff; opacity: .92; }
+
+/* Logos do formulário (fundo branco): SAL preferencial + Pantanal, lado a lado, separados (nunca um logo composto) */
+.login .login-logos { gap: 28px; align-items: center; flex-wrap: wrap; }
+.login .login-logo.sal { width: 104px; height: auto; max-width: none; object-fit: initial; } /* ≥ 96px; 3x = 14px */
+.login .login-logo.pantanal { width: auto; height: 34px; }
+[data-theme="dark"] .login .login-logos { background: #fff; border-radius: var(--r, 10px); padding: 14px 16px; justify-self: start; width: fit-content; } /* no escuro, os logos ficam num bloco branco */
+
+@media (max-width: 800px) {
+  .login-hero-logo { width: 120px; margin-bottom: 8px; } /* 10px de gap + 8px ≥ 3x (16px para 120px) */
+}
+
+/* ---------- Menu lateral (computador, quando visível) ---------- */
+/* Antes: um PNG com SAL + leão + Pantanal montados. Agora dois blocos brancos separados.
+   O menu tem 84px: o logo SAL fica em tamanho de ícone (56px), como no favicon — logo inteiro, sem recorte. */
+.rail-brand { width: 72px; height: auto; padding: 0; background: none; border-radius: 0; overflow: visible; display: grid; gap: 6px; margin: 0 auto 10px; }
+.rail-brand .rb-tile { display: block; background: #fff; border-radius: 10px; padding: 8px; } /* 8px ≥ 3x de 56px */
+.rail-brand .rb-tile.pantanal { padding: 6px; }
+.rail-brand img { width: 100%; height: auto; object-fit: initial; display: block; }
+
+/* ---------- Marca d'água da tela principal e da lista de conversas ----------
+   Vetor oficial inteiro, só a largura definida. A suavidade vem de um véu da cor do fundo POR CIMA do logo
+   (o arquivo não é recolorido). A intensidade (véu de 80–88%) é decisão técnica a confirmar com o dono: o manual não trata. */
+.empty.mod-host, .mod-dlg .mod-dlg-body {
+  background: linear-gradient(color-mix(in srgb, var(--bg) 80%, transparent), color-mix(in srgb, var(--bg) 80%, transparent)),
+    url("/marca/sal-logo.svg") no-repeat center 58% / min(52%, 560px) auto, var(--bg);
+}
+[data-theme="dark"] .empty.mod-host, [data-theme="dark"] .mod-dlg .mod-dlg-body {
+  background: linear-gradient(color-mix(in srgb, var(--bg) 88%, transparent), color-mix(in srgb, var(--bg) 88%, transparent)),
+    url("/marca/sal-logo-branco-fundo-preto.svg") no-repeat center 58% / min(52%, 560px) auto, var(--bg);
+}
+#chatList, #teamList {
+  background: linear-gradient(color-mix(in srgb, var(--panel) 80%, transparent), color-mix(in srgb, var(--panel) 80%, transparent)),
+    url("/marca/sal-logo.svg") no-repeat center 70% / min(64%, 300px) auto;
+}
+[data-theme="dark"] #chatList, [data-theme="dark"] #teamList {
+  background: linear-gradient(color-mix(in srgb, var(--panel) 88%, transparent), color-mix(in srgb, var(--panel) 88%, transparent)),
+    url("/marca/sal-logo-branco-fundo-preto.svg") no-repeat center 70% / min(64%, 300px) auto;
+}

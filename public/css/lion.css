@@ -15,7 +15,7 @@
 .lion-head { gap: var(--s3); }
 .lion-id { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
 .lion-id small { display: block; font-size: 12px; color: var(--muted); }
-.lion-av { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; background: color-mix(in srgb, var(--sal-yellow, #ffce2b) 45%, var(--panel)); flex: none; }
+.lion-av { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; background: color-mix(in srgb, var(--sal-yellow, #FFD41B) 45%, var(--panel)); flex: none; }
 .lion-x { min-width: 40px; min-height: 40px; }
 .lion-ctx { display: flex; flex-wrap: wrap; gap: 6px; padding: var(--s2) var(--s4); border-bottom: 1px solid var(--line); }
 .lion-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 3px 10px; border-radius: 999px; background: var(--bg); color: var(--text); font-size: 12px;
