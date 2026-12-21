@@ -105,6 +105,11 @@ export const PERMISSIONS = {
   'lion.faq': 'Lion: cadastrar e alterar as perguntas frequentes que o Lion usa para responder clientes no WhatsApp e no chat do site (140); ficam aguardando revisão',
   'backup.cifra': 'Backup: LIGAR ou desligar a cifra da cópia do banco no Dropbox, confirmando que as chaves de recuperação foram baixadas e guardadas fora do Dropbox (159; só administrador)',
   'lion.faq.revisar': 'Lion: REVISAR e ATIVAR (ou desativar) as perguntas frequentes — decisão do dono (P-58, 20/12/2026): quem revisa é o dono/administrador; não dê a outros sem ordem dele',
+  'fleet.ver': 'Contrato Master Fleet/CaaS (167): ver contratos master, contratinhos por placa, rascunhos, medições e tarifas CaaS',
+  'fleet.editar': 'Contrato Master Fleet/CaaS (167): cadastrar e alterar o master e suas abas, tarifas CaaS, gerar contratos, movimentar e substituir veículos',
+  'fleet.encerrar': 'Contrato Master Fleet/CaaS (167): ENCERRAR, reabrir e cancelar contratinhos e levar o master a Encerrado/Liquidado/Cancelado',
+  'fleet.faturar': 'Contrato Master Fleet/CaaS (167): calcular, fechar e reabrir ciclos, gerar RASCUNHOS de fatura (inclusive antecipada) e medições',
+  'fleet.aprovar': 'Contrato Master Fleet/CaaS (167): APROVAR o rascunho (emite a fatura/recibo/nota de débito; fatura exige também faturamento.emitir), aprovar/reprovar medição e a configuração',
 };
 
 /** Só pessoas podem ter estas permissões — nunca o Lion ou automações. */
@@ -127,6 +132,11 @@ HUMAN_ONLY.add('financeiro.reajustar'); // 125_fin_reajuste (reajuste de recorre
 HUMAN_ONLY.add('lion.faq'); // 140_lion_gestao (revisão humana das perguntas frequentes do Lion, src/lion/gestao.js)
 HUMAN_ONLY.add('backup.cifra'); // 159: ligar/desligar a cifra da cópia do banco no Dropbox (src/backup.js) só por pessoa
 HUMAN_ONLY.add('lion.faq.revisar'); // P-58: revisão/ativação da FAQ do Lion só pelo dono (administrador)
+HUMAN_ONLY.add('fleet.ver'); // 167 Contrato Master Fleet/CaaS (src/fleet-master/store.js)
+HUMAN_ONLY.add('fleet.editar'); // 167 Contrato Master Fleet/CaaS (src/fleet-master/store.js)
+HUMAN_ONLY.add('fleet.encerrar'); // 167 Contrato Master Fleet/CaaS (src/fleet-master/store.js)
+HUMAN_ONLY.add('fleet.faturar'); // 167 Contrato Master Fleet/CaaS (src/fleet-master/store.js)
+HUMAN_ONLY.add('fleet.aprovar'); // 167 Contrato Master Fleet/CaaS (src/fleet-master/store.js)
 
 /** Permissões que todo atendente tem. */
 const AGENT_DEFAULT = ['reservas.ver', 'reservas.criar', 'crm.ver', 'crm.editar', 'docs.ver', 'contratos.ver', 'solicitacoes.ver', 'solicitacoes.atender', 'frota.ver'];
