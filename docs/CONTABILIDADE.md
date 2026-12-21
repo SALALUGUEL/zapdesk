@@ -128,6 +128,13 @@ A contrapartida da movimentação de caixa depende do que ela é:
   - Gera-se **um rascunho por acordo aprovado** (data da aprovação) só com a **diferença** entre o total do acordo e o valor original: acordo maior → D Clientes / C **Encargos de acordos** (`acordo_encargos`, sugerido 3.3.01 Receitas financeiras); acordo menor → D **Descontos em acordos** (`acordo_descontos`, sugerido 3.2.02) / C Clientes. CNPJ: o da fatura, quando todas as cobranças do acordo vêm da mesma; senão, o CNPJ padrão.
   - Acordo **cancelado** depois de gerado aparece em Divergências (estornar ou descartar). Acordo quebrado continua valendo (as parcelas pagas foram pagas).
 
+### Consistência das baixas (frente 152)
+
+- **Baixa com valor diferente da cobrança/pagamento** (juros ou multa recebidos/pagos a mais, desconto dado/obtido a menos): antes a diferença ficava como resto em Clientes/Fornecedores (o Financeiro dizia "pago", a Contabilidade continuava cobrando a diferença). Agora o rascunho da baixa tem três partidas: banco (ou baixa sem conta) pelo valor que entrou/saiu, Clientes/Fornecedores pelo valor esperado (valor − recibo parcial da fatura) e a diferença numa regra própria do de-para: `baixa_juros_recebidos` (sugerido 3.3.01), `baixa_descontos_concedidos` (3.2.02), `baixa_juros_pagos` (5.3.01), `baixa_descontos_obtidos` (3.3.01). **Regra vazia → receita padrão / despesa padrão** (nada fica pendente em empresas que semearam o plano antes). As contas são sugestão para o contador confirmar (P-18). O estorno da baixa no Caixa gera as mesmas três partidas invertidas.
+- **Baixa sem conta depois de estornar uma baixa com conta:** a movimentação estornada não esconde mais a nova baixa (antes ela não ia para a Contabilidade).
+- **Divergências novas:** (1) baixa sem conta já contabilizada que depois ganhou movimentação no Caixa (o dinheiro entraria duas vezes) → estornar; (2) cobrança/pagamento cujo valor mudou depois de contabilizado (edição, benefício aplicado) → estornar e gerar de novo (rascunho: corrigir o valor). O saldo da baixa parcial (114) conta junto e não é divergência.
+- Conferência automatizada em `test/frente152-consistencia-fin-contabil.test.js`: saldo das contas do Caixa = bancos no balancete; Clientes = a receber em aberto; Fornecedores = a pagar em aberto; receitas e resultado da DRE = BI (DRE mês a mês); transitória das transferências zerada.
+
 ### De-para
 
 Cada linha liga uma origem a uma conta analítica. Sem regra, o item fica pendente.
