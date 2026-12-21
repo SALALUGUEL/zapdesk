@@ -162,7 +162,7 @@ button.fr-kpi:focus-visible { outline: 2px solid var(--sal-red); outline-offset:
   /* toque mínimo de 40px nos diálogos destes módulos */
   :is(#frotaDlg, #ceDlg, #patDlg) .com-pane :is(.btn, button:not(.link):not(.ds-tab):not(.fr-chip):not(.ds-kpi):not(.pt-card), select, input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file])) { min-height: 40px; }
   :is(#frotaDlg, #ceDlg, #patDlg) .com-pane .btn.small { min-height: 40px; padding-top: 6px; padding-bottom: 6px; }
-  :is(#frotaDlg, #ceDlg, #patDlg) .com-pane button.link { min-height: 32px; padding: 4px 2px; }
+  :is(#frotaDlg, #ceDlg, #patDlg) .com-pane button.link { min-height: 40px; min-width: 40px; padding: 4px 2px; }
   :is(#frotaDlg, #ceDlg, #patDlg) > nav.tabs > button { min-height: 44px; }
   :is(#frotaDlg, #ceDlg, #patDlg) .pt-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
   :is(#frotaDlg, #ceDlg, #patDlg) .pt-card b { font-size: 20px; }
