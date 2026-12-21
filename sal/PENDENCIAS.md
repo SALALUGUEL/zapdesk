@@ -66,6 +66,7 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 - P-55 (20/12, frente 138): decidir se contabilidade, orçamento, jurídico e listas de cupons/NPS do marketing devem ser filtrados por unidade para o funcionário restrito; e se pedido/contrato sem unidade deve continuar visível ao restrito. Quem: dono.
 - P-56 (20/12, frente 132): respostas reais do Lion no painel interno dependem da chave do Claude em produção e de um teto de custo (padrão: 20 perguntas a cada 5 min por pessoa); Lion responder financeiro ao cliente exige decisão e regra de confirmação de identidade. Quem: dono.
 - P-57 (20/12, frente 139): no TCO por carro, seguro e IPVA entram como valores informativos (não vêm de lançamentos ligados ao carro). Confirmar se é essa a regra. Quem: dono.
+  - **DECIDIDO pelo dono em 20/12/2026:** seguro e IPVA são custos do carro e devem estar vinculados ao veículo. Implementação na frente 149.
 - P-58 (20/12, frente 140): a FAQ da empresa exige que quem revisa seja diferente de quem escreveu; numa equipe pequena, definir quem revisa. Quem: dono.
 - P-59 (20/12, frente 142): a aba de integridade do painel só aparece para quem tem a permissão compliance.ver; definir quem recebe. Quem: dono.
 - P-60 (20/12, frente 143): conceder consentimento de marketing pelo formulário do CRM agora exige evidência (mesma regra do Marketing). Todo atendente tem "CRM: editar"; perfil só leitura é decisão do dono. Impacto baixo.
