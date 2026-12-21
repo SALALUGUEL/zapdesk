@@ -39,3 +39,7 @@
   .fm-filtros label, .fm-filtros .btn { flex: 1 1 100%; }
   .fm-lrow { grid-template-columns: minmax(0, 1fr) 96px 40px; }
 }
+/* QA 21/12: no celular a aba Faturar ficava mais larga que a tela (a tabela empurrava o painel) */
+.fm-pane { min-width: 0; max-width: 100%; }
+.fm-pane .ds-table-wrap { max-width: 100%; overflow-x: auto; }
+.fm-filtros, .fm-acoes { min-width: 0; max-width: 100%; }
