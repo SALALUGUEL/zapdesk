@@ -29,6 +29,9 @@
 #frDetail, #frDisp { display: grid; gap: var(--s3); align-content: start; }
 #frDetail.hidden, #frDisp.hidden { display: none; }
 #frDetail > *, #frDisp > * { margin-top: 0; margin-bottom: 0; }
+/* 153: a coluna da grade não cresce com o conteúdo (tabela/formulário da aba Documentos estourava a ficha no celular) */
+#frDetail, #frDisp { grid-template-columns: minmax(0, 1fr); }
+#frDetail > *, #frDisp > *, #frDetail .fr-vpanel > * { min-width: 0; }
 :is(#frotaDlg, #ceDlg, #patDlg) .dash-h { font-size: 13px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: var(--s4) 0 var(--s2); }
 :is(#frotaDlg, #ceDlg, #patDlg) .small-note { font-size: 12.5px; line-height: 1.5; }
 
