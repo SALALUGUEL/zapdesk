@@ -22,6 +22,37 @@
   };
   const json = (corpo) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
 
+  // Avisos sem diálogo nativo do navegador (alert/confirm/prompt): caixa própria do site, que funciona igual no celular
+  // e não é bloqueada pelo navegador. (Frente 151.)
+  const semTags = (m) => String(m ?? "").replace(/<[^>]+>/g, "");
+  function avisar(msg) {
+    let el = document.querySelector(".site-aviso");
+    if (!el) { el = document.createElement("div"); el.className = "site-aviso"; el.setAttribute("role", "alert"); document.body.appendChild(el); }
+    el.textContent = semTags(msg);
+    el.classList.add("on");
+    clearTimeout(avisar.t); avisar.t = setTimeout(() => el.classList.remove("on"), 6000);
+  }
+  /** Caixa de diálogo do site. Com `codigo`, mostra o texto para copiar; com `pergunta`, devolve true/false. */
+  function caixaDialogo({ texto, codigo = null, pergunta = false, sim = "Confirmar" }) {
+    return new Promise((resolve) => {
+      const d = document.createElement("dialog");
+      d.className = "site-dlg";
+      d.innerHTML = `<p></p>${codigo != null ? '<textarea readonly rows="4"></textarea>' : ""}
+        <div class="site-dlg-acoes">${pergunta ? '<button type="button" class="btn btn-contorno-escuro" data-n>Cancelar</button>' : ""}<button type="button" class="btn btn-primario" data-s>${esc(pergunta ? sim : "Fechar")}</button></div>`;
+      d.querySelector("p").textContent = semTags(texto);
+      if (codigo != null) d.querySelector("textarea").value = codigo;
+      const fim = (v) => { d.close(); d.remove(); resolve(v); };
+      d.querySelector("[data-s]").onclick = () => fim(true);
+      const n = d.querySelector("[data-n]"); if (n) n.onclick = () => fim(false);
+      d.addEventListener("cancel", (e) => { e.preventDefault(); fim(false); });
+      document.body.appendChild(d);
+      d.showModal();
+      const ta = d.querySelector("textarea"); if (ta) { ta.focus(); ta.select(); }
+    });
+  }
+  const confirmar = (texto, sim) => caixaDialogo({ texto, pergunta: true, sim });
+  const mostrarCodigo = (texto, codigo) => caixaDialogo({ texto, codigo });
+
   async function chamar(caminho, opcoes = {}) {
     const s = sessao.ler();
     const headers = { ...(opcoes.headers || {}) };
@@ -608,7 +639,7 @@
             <div data-k-form></div>
           </li>`).join("")}</ul>`;
       const formDe = (id) => $(`[data-k="${id}"] [data-k-form]`, caixa);
-      caixa.querySelectorAll("[data-k-via]").forEach((b) => (b.onclick = () => abrirComSessao(`/me/locacoes/${b.dataset.kVia}/contrato`).catch((e) => alert(e.message))));
+      caixa.querySelectorAll("[data-k-via]").forEach((b) => (b.onclick = () => abrirComSessao(`/me/locacoes/${b.dataset.kVia}/contrato`).catch((e) => avisar(e.message))));
       caixa.querySelectorAll("[data-k-prorr]").forEach((b) => (b.onclick = () => {
         const alvo = formDe(b.dataset.kProrr);
         alvo.innerHTML = `<form class="form-card" style="margin-top:8px">
@@ -671,7 +702,7 @@
         <p class="sub">A confirmação do pagamento é automática. Dúvidas sobre a reserva? Fale com a nossa equipe pelo <a href="${linkWhats("Olá! Tenho uma dúvida sobre a minha reserva.")}" target="_blank" rel="noopener">WhatsApp</a>.</p>`;
       caixa.querySelectorAll("[data-pix-res]").forEach((b) => (b.onclick = async () => {
         try { await navigator.clipboard.writeText(b.dataset.pixRes); b.textContent = "✓ Pix copiado"; }
-        catch { prompt("Copie o código Pix:", b.dataset.pixRes); }
+        catch { mostrarCodigo("Copie o código Pix:", b.dataset.pixRes); }
       }));
     }
 
@@ -687,7 +718,7 @@
         };
         const ligar = () => {
           $("[data-voltar-lista]", alvo).onclick = async () => { me = await chamar("/me").catch(() => me); abrirAba("pedidos"); };
-          alvo.querySelectorAll("[data-anexo]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); baixarComSessao(`/me/file/${a.dataset.anexo}?p=${encodeURIComponent(v.protocol)}`, a.dataset.nome).catch((err) => alert(err.message)); }));
+          alvo.querySelectorAll("[data-anexo]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); baixarComSessao(`/me/file/${a.dataset.anexo}?p=${encodeURIComponent(v.protocol)}`, a.dataset.nome).catch((err) => avisar(err.message)); }));
         };
         const original = op.responder;
         op.responder = async (fd) => { const r = await original(fd); setTimeout(ligar); return r; };
@@ -741,7 +772,7 @@
       alvo.querySelectorAll("[data-baixar]").forEach((b) => (b.onclick = async () => {
         b.disabled = true;
         // link temporário do Dropbox (vale 4 h): o navegador baixa o arquivo e continua nesta página
-        try { const r = await chamar("/me/docs/link", json({ id: b.dataset.baixar })); location.href = r.link; } catch (e) { alert(e.message.replace(/<[^>]+>/g, "")); }
+        try { const r = await chamar("/me/docs/link", json({ id: b.dataset.baixar })); location.href = r.link; } catch (e) { avisar(e.message); }
         b.disabled = false;
       }));
     }
@@ -779,9 +810,9 @@
         <p class="sub">Alguma dúvida sobre valores? Fale com a nossa equipe pelo <a href="${linkWhats(forn ? "Olá! Tenho uma dúvida sobre um pagamento da SAL." : "Olá! Tenho uma dúvida sobre o meu financeiro.")}" target="_blank" rel="noopener">WhatsApp</a>.</p>`;
       alvo.querySelectorAll("[data-pix]").forEach((b) => (b.onclick = async () => {
         try { await navigator.clipboard.writeText(b.dataset.pix); b.textContent = "✓ Pix copiado"; }
-        catch { prompt("Copie o código Pix:", b.dataset.pix); }
+        catch { mostrarCodigo("Copie o código Pix:", b.dataset.pix); }
       }));
-      alvo.querySelectorAll("[data-arq]").forEach((b) => (b.onclick = () => baixarComSessao(`/me/finance/${encodeURIComponent(b.dataset.arq)}/file`, b.dataset.nome).catch((e) => alert(e.message.replace(/<[^>]+>/g, "")))));
+      alvo.querySelectorAll("[data-arq]").forEach((b) => (b.onclick = () => baixarComSessao(`/me/finance/${encodeURIComponent(b.dataset.arq)}/file`, b.dataset.nome).catch((e) => avisar(e.message))));
     }
 
     // ---------- Portais M19: cliente de frota, motorista e proprietário (docs/PORTAIS.md no ZapDesk)
@@ -818,7 +849,7 @@
       $(".pt-relatorio", alvo).addEventListener("submit", (ev) => {
         ev.preventDefault();
         const f = ev.target; const qs = new URLSearchParams({ de: f.de.value, ate: f.ate.value });
-        baixarComSessao(`/me/frota/relatorio.csv?${qs}`, "uso-frota.csv").catch((e) => alert(e.message.replace(/<[^>]+>/g, "")));
+        baixarComSessao(`/me/frota/relatorio.csv?${qs}`, "uso-frota.csv").catch((e) => avisar(e.message));
       });
       const box = $(".pt-sub", alvo);
       try {
@@ -844,8 +875,8 @@
             <h3>Recibos</h3>${tabela(["Nº", "Fatura", "Pago em", "Valor", ""], d.receipts.map((r) => `<tr><td><b>${esc(r.number)}</b></td><td>${esc(r.invoice_number || "—")}</td><td>${diaP(r.paid_at)}</td><td>${brlP(r.amount_cents)}</td>
               <td><button type="button" class="btn btn-contorno-escuro" data-rec="${r.id}">Abrir</button></td></tr>`), "Nenhum recibo.")}
             <p class="sub">Boletos, Pix e demais cobranças ficam na aba 💰 Financeiro.</p>`;
-          box.querySelectorAll("[data-fat]").forEach((b) => (b.onclick = () => abrirComSessao(`/me/frota/faturas/${b.dataset.fat}/imprimir`).catch((e) => alert(e.message))));
-          box.querySelectorAll("[data-rec]").forEach((b) => (b.onclick = () => abrirComSessao(`/me/frota/recibos/${b.dataset.rec}/imprimir`).catch((e) => alert(e.message))));
+          box.querySelectorAll("[data-fat]").forEach((b) => (b.onclick = () => abrirComSessao(`/me/frota/faturas/${b.dataset.fat}/imprimir`).catch((e) => avisar(e.message))));
+          box.querySelectorAll("[data-rec]").forEach((b) => (b.onclick = () => abrirComSessao(`/me/frota/recibos/${b.dataset.rec}/imprimir`).catch((e) => avisar(e.message))));
         } else if (frotaSub === "multas") {
           const d = await chamar("/me/frota/multas");
           box.innerHTML = tabela(["Placa", "Data", "Infração", "Valor", "Situação", "Condutor"], d.list.map((f) => `<tr>
@@ -899,15 +930,16 @@
         </form>`;
       ligarMascaras(box);
       const refaz = () => abaMotoristas(box).catch((e) => erroEm(box, e));
-      const acao = (fn) => async (ev) => { try { await fn(ev); refaz(); } catch (e) { alert(e.message.replace(/<[^>]+>/g, "")); refaz(); } };
-      box.querySelectorAll("[data-acesso]").forEach((b) => (b.onclick = acao(() => {
-        if (b.dataset.v === "1" && !confirm("Liberar o acesso deste motorista ao site? Ele verá o carro atribuído e poderá comunicar ocorrências.")) throw new Error("Cancelado.");
+      const acao = (fn) => async (ev) => { try { if ((await fn(ev)) === CANCELADO) return; refaz(); } catch (e) { avisar(e.message); refaz(); } };
+      const CANCELADO = Symbol("cancelado");
+      box.querySelectorAll("[data-acesso]").forEach((b) => (b.onclick = acao(async () => {
+        if (b.dataset.v === "1" && !(await confirmar("Liberar o acesso deste motorista ao site? Ele verá o carro atribuído e poderá comunicar ocorrências.", "Liberar acesso"))) return CANCELADO;
         return chamar(`/me/frota/motoristas/${b.dataset.acesso}/acesso`, json({ grant: b.dataset.v === "1" }));
       })));
       box.querySelectorAll("[data-ativo]").forEach((b) => (b.onclick = acao(() => chamar(`/me/frota/motoristas/${b.dataset.ativo}/ativo`, json({ active: b.dataset.v === "1" })))));
       box.querySelectorAll("[data-carro]").forEach((s) => (s.onchange = acao(() => chamar(`/me/frota/motoristas/${s.dataset.carro}/carro`, json({ vehicle_id: s.value || null })))));
       box.querySelectorAll("[data-cnh]").forEach((i) => (i.onchange = acao(() => { const fd = new FormData(); fd.append("file", i.files[0]); return chamar(`/me/frota/motoristas/${i.dataset.cnh}/cnh`, { method: "POST", body: fd }); })));
-      box.querySelectorAll("[data-cnh-ver]").forEach((b) => (b.onclick = () => baixarComSessao(`/me/frota/motoristas/${b.dataset.cnhVer}/cnh`, b.dataset.nome).catch((e) => alert(e.message.replace(/<[^>]+>/g, "")))));
+      box.querySelectorAll("[data-cnh-ver]").forEach((b) => (b.onclick = () => baixarComSessao(`/me/frota/motoristas/${b.dataset.cnhVer}/cnh`, b.dataset.nome).catch((e) => avisar(e.message))));
       const f = $(".form-motorista", box);
       f.addEventListener("submit", async (ev) => {
         ev.preventDefault();
@@ -1029,7 +1061,7 @@
         <div data-repasse-box></div>
         <h3>Documentos dos seus carros</h3><div data-docs-box><p class="sub">Carregando…</p></div>`;
       $("[data-periodo]", alvo).onchange = (e) => { periodoProp = e.target.value; abaProprietario(alvo); };
-      $("[data-extrato]", alvo).onclick = () => { const m = $("[data-mes]", alvo).value; if (m) baixarComSessao(`/me/proprietario/extrato.csv?mes=${encodeURIComponent(m)}`, `extrato-carros-${m}.csv`).catch((e) => alert(e.message)); };
+      $("[data-extrato]", alvo).onclick = () => { const m = $("[data-mes]", alvo).value; if (m) baixarComSessao(`/me/proprietario/extrato.csv?mes=${encodeURIComponent(m)}`, `extrato-carros-${m}.csv`).catch((e) => avisar(e.message)); };
       // 119: o que seria devido (estimativa pela regra de cada carro; não é pagamento) e documentos liberados pela SAL
       $("[data-repasse]", alvo).onclick = async () => {
         const box = $("[data-repasse-box]", alvo); const m = $("[data-mes]", alvo).value;
@@ -1051,7 +1083,7 @@
         box.innerHTML = r.list.length ? tabela(["Carro", "Documento", "Vencimento", ""], r.list.map((d) => `<tr><td>${esc(d.plate)}</td><td>${esc(d.kind_label)}${d.number ? ` <small>nº ${esc(d.number)}</small>` : ""}</td>
           <td>${diaP(d.due_date)}</td><td><button type="button" class="btn btn-contorno-escuro" data-doc="${d.id}" data-nome="${esc(d.file_name || "documento")}">⬇️ Baixar</button></td></tr>`), "")
           : `<p class="sub">Nenhum documento liberado pela SAL até agora.</p>`;
-        box.querySelectorAll("[data-doc]").forEach((b) => { b.onclick = () => baixarComSessao(`/me/proprietario/documentos/${b.dataset.doc}`, b.dataset.nome).catch((e) => alert(e.message)); });
+        box.querySelectorAll("[data-doc]").forEach((b) => { b.onclick = () => baixarComSessao(`/me/proprietario/documentos/${b.dataset.doc}`, b.dataset.nome).catch((e) => avisar(e.message)); });
       })();
     }
 
