@@ -157,6 +157,10 @@ test('mesmo cálculo: Rentabilidade = TCO da ficha = TCO do BI = função única
   assert.equal(a.cost.parts.find((p) => p.key === 'insurance_cents').cents, exp);
   assert.ok(a.cost.parts.find((p) => p.key === 'vehicle_taxes_cents'));
   assert.match(a.cost.parts.find((p) => p.key === 'fixed_cents').label, /parcela, rastreador e outros/);
+  // P-63 (decisão do dono): pneus também entram no custo da precificação, com o mesmo valor da Rentabilidade
+  const pneus = a.cost.parts.find((p) => p.key === 'tires_cents');
+  assert.ok(pneus, 'parte Pneus na precificação');
+  assert.equal(pneus.cents, Math.round(list.reduce((s, v) => s + v.tires_cents, 0) / act * 30));
 });
 
 // ------------------------------------------------------------------ sem dupla contagem

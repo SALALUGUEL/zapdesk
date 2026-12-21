@@ -684,6 +684,6 @@ Regra: seguro e IPVA/licenciamento são custo do carro: vêm dos documentos do v
 | Frota | Aviso "Revise o custo fixo mensal" + "Já revisei" auditado (sem alterar valores) | ✅ | src/frota/custo-carro.js |
 | Financeiro | Conta a pagar ligada ao documento do carro, sem dupla contagem; gerar, ligar e desligar auditados, só humano | ✅ | src/frota/custo-carro.js |
 | BI | TCO por carro com seguro e IPVA no custo | ✅ | src/bi-gerencial.js |
-| Precificação | Pneus fora das partes do custo | ⬜ | P-63 (dono decide) |
+| Precificação | Pneus nas partes do custo | ✅ | P-63 decidido pelo dono; src/precificacao.js |
 | Frota | Prêmio da apólice coletiva repartido por carro | ⬜ | P-64 (dono decide) |
 | Frota | Valor de IPVA/licenciamento buscado na Sefaz/Detran-MT | ⛔ | integração e credencial |

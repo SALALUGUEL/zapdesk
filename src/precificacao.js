@@ -396,6 +396,8 @@ const COST_PARTS = [
   ['fixed_cents', 'Custo fixo (parcela, rastreador e outros)'], ['fines_cents', 'Multas não cobradas'], ['supplier_cents', 'Pagamentos a fornecedores com a placa'],
   // 149: seguro e IPVA/licenciamento pelos documentos do carro (mesma função da Rentabilidade, do TCO e do BI)
   ['insurance_cents', 'Seguro (documentos do carro, rateado pela vigência)'], ['vehicle_taxes_cents', 'IPVA e licenciamento (documentos do carro, rateados no exercício)'],
+  // P-63 (decisão do dono, 20/12/2026): pneus entram no custo da precificação (mesmo valor da Rentabilidade, sem somar de novo na manutenção)
+  ['tires_cents', 'Pneus'],
 ];
 
 /** Análise completa de uma categoria: custo, ocupação, sugestão e comparação com o preço atual. */
