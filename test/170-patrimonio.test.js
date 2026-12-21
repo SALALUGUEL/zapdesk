@@ -239,7 +239,7 @@ test('sinistros: tipo roubo imobiliza, terceiros e testemunhas completos, fatura
   const x = SN.updateExtra(1, admin, c.id, { claim_type_id: tp.id, place_street: 'Rua A', place_number: '10', place_district: 'Centro', place_city: 'Curitiba', place_uf: 'pr', victim: 0, fatal_victim: 1, driver_cnh: '123', driver_cnh_validity: '2030-01-01', driver_cep: '80000-000' });
   assert.equal(x.extra.place_uf, 'PR');
   assert.equal(x.extra.victim, 1, 'vítima fatal implica vítima');
-  assert.equal(db.prepare('SELECT status FROM fleet_vehicles WHERE id = ?').pluck().get(v.id), 'sinistrado');
+  assert.equal(db.prepare('SELECT status FROM fleet_vehicles WHERE id = ?').pluck().get(v.id), 'roubado', '171: tipo roubo põe o carro em "Roubado"');
   assert.throws(() => SN.setPeople(1, admin, c.id, 'terceiro', [{ name: 'Fulano', has_insurance: 1 }]), /seguradora/);
   const t = SN.setPeople(1, admin, c.id, 'terceiro', [{ name: 'Fulano', doc: CPF, has_insurance: 1, insurer: 'Seg X', policy: 'AP1', plate: 'abc-1d23', model: 'Uno', sex: 'masculino', addresses: [{ city: 'Curitiba', uf: 'PR' }], contacts: [{ kind: 'celular', value: '41999990000' }] }]);
   assert.equal(t.third_parties_full[0].plate, 'ABC1D23');

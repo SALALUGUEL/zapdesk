@@ -37,6 +37,9 @@ import { encrypt, decrypt, sniffMime } from '../crm/documents.js';
 import { ehMarcaSal, marcaDoc } from '../core/marca.js';
 import { botaoImprimir } from '../core/csp.js';
 import * as C from './calc.js';
+import { createDraft as createDraft168, draftEmitHooks, draftDiscardHooks } from '../faturamento-completo.js'; // 171: rascunho pelo Faturamento
+import { situacaoInadimplencia, motivoTexto } from '../core/inadimplencia.js'; // 171: conceito único de inadimplente (168 + 169)
+import { assertDesconto, baseDescontoBp, setBaseDescontoBp } from '../desconto-alcada.js'; // 171: tipo comum de alçada de desconto
 
 migration('167_fleet_master', (d) => {
   d.exec(`
@@ -475,7 +478,7 @@ const CFG_KEY = 'fleet_master_config';
 /** Padrões decididos pelo dono em 21/12/2026: taxa administrativa 20% (editável pela equipe autorizada) e desconto
  *  de até 10% sem alçada superior. A regra de atraso (hora extra × diária) ainda espera confirmação (P-167a). */
 export const CFG_DEFAULT = { admin_fee_kind: 'pct', admin_fee_value: 2000, max_discount_pct_e2: 1000, late_hours_rule: 'hora_extra' };
-export function getConfig(cid) { return { ...CFG_DEFAULT, ...json(companySetting(cid, CFG_KEY, null), {}) }; }
+export function getConfig(cid) { return { ...CFG_DEFAULT, ...json(companySetting(cid, CFG_KEY, null), {}), max_discount_pct_e2: baseDescontoBp(cid) }; } // 171: desconto base num lugar só
 export function setConfig(cid, actor, b = {}) {
   const u = P.aprovar(actor);
   const cur = getConfig(cid);
@@ -488,6 +491,7 @@ export function setConfig(cid, actor, b = {}) {
   if (!['hora_extra', 'diaria'].includes(late)) throw fail('CAMPO_INVALIDO', 'Regra de atraso inválida');
   const next = { admin_fee_kind: kind, admin_fee_value: val, max_discount_pct_e2: maxDisc, late_hours_rule: late };
   setCompanySetting(cid, CFG_KEY, JSON.stringify(next));
+  setBaseDescontoBp(cid, maxDisc); // 171: base única da alçada de desconto
   audit(cid, who(u), 'fleet.config', 'company', cid, next);
   return next;
 }
@@ -500,36 +504,31 @@ export function adminFeeOf(cid, m) {
 const isAdmin = (actor) => actor?.type === 'user' && (actor.user?.role === 'admin' || !!actor.user?.is_superadmin);
 /** Desconto acima do limite da empresa (padrão 10%, decidido pelo dono em 21/12/2026) exige a alçada superior:
  *  administrador ou quem tem fleet.aprovar. Fica auditado. pctE2 = percentual × 100. */
-function checkDiscount(cid, actor, pctE2, ref) {
-  const max = getConfig(cid).max_discount_pct_e2;
-  if (!(Number(pctE2) > max)) return;
-  if (!(isAdmin(actor) || can(actor, 'fleet.aprovar'))) {
-    throw Object.assign(new PermissionError(`Desconto de ${(pctE2 / 100).toFixed(2).replace('.', ',')}% passa do limite de ${(max / 100).toFixed(2).replace('.', ',')}% da sua alçada: peça a quem aprova (fleet.aprovar) ou ao administrador`), { code: 'DESCONTO_ALCADA' });
-  }
-  audit(cid, who(actor.user), 'fleet.desconto_acima_alcada', ref.entity, ref.id, { pct_e2: pctE2, limite_e2: max });
+function checkDiscount(cid, actor, pctE2, ref, valorCents = 0) {
+  // 171: tipo comum de alçada de desconto (src/desconto-alcada.js). Sem regra de alçada cadastrada, a alçada superior é
+  // o administrador ou quem tem fleet.aprovar (como antes).
+  assertDesconto(cid, actor, { pct: (Number(pctE2) || 0) / 100, valorCents, origem: ref.entity, refId: ref.id || 0, rotulo: 'Desconto no contrato master', auditAs: 'fleet.desconto_acima_alcada',
+    superior: (a) => isAdmin(a) || can(a, 'fleet.aprovar'),
+    onRefuse: (lim) => { throw Object.assign(new PermissionError(`Desconto de ${(pctE2 / 100).toFixed(2).replace('.', ',')}% passa do limite de ${Number(lim).toFixed(2).replace('.', ',')}% da sua alçada: peça a quem aprova (fleet.aprovar) ou ao administrador`), { code: 'DESCONTO_ALCADA' }); } });
 }
 
 // ------------------------------------------------------------------ inadimplência (decisão do dono, 21/12/2026)
-/** Cobranças do cliente vencidas e em aberto no Financeiro (cliente, CPF/CNPJ). */
+/** Cobranças do cliente vencidas além da tolerância única da empresa (171, src/core/inadimplencia.js). */
 export function delinquency(cid, doc) {
-  const d = digits(doc);
-  if (!d) return { overdue_cents: 0, count: 0, oldest_due: null };
-  const r = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(MAX(0, amount_cents - COALESCE(received_cents, 0))), 0) AS cents, MIN(due_date) AS oldest
-    FROM fin_entries WHERE company_id = ? AND audience = 'cliente' AND doc = ? AND status = 'aberto' AND due_date IS NOT NULL AND due_date < ? AND amount_cents > COALESCE(received_cents, 0)`).get(cid, d, today());
-  return { overdue_cents: r.cents, count: r.n, oldest_due: r.oldest };
+  const s = situacaoInadimplencia(cid, digits(doc));
+  return { overdue_cents: s.vencidos.cents, count: s.vencidos.count, oldest_due: s.vencidos.oldest_due, tolerance_days: s.vencidos.tolerance_days };
 }
-function activeUnblock(cid, doc) {
-  return db.prepare('SELECT * FROM fm_unblocks WHERE company_id = ? AND customer_doc = ? AND revoked_at IS NULL AND (until IS NULL OR until >= ?) ORDER BY id DESC LIMIT 1').get(cid, digits(doc), today()) || null;
-}
-/** Situação de bloqueio do cliente: inadimplente sem desbloqueio do administrador = bloqueado para novo contrato/ciclo. */
+/** Situação de bloqueio do cliente — conceito ÚNICO de inadimplente (171): vencido além da tolerância ou "em débito"/
+ *  "bloqueado" no CRM, sem desbloqueio do administrador (aqui, fm_unblocks, ou no Faturamento) = bloqueado para novo
+ *  contratinho, novo ciclo e renovação. */
 export function blockStatus(cid, doc) {
-  const dl = delinquency(cid, doc);
-  const unblock = dl.count ? activeUnblock(cid, doc) : null;
-  return { ...dl, blocked: dl.count > 0 && !unblock, unblock };
+  const s = situacaoInadimplencia(cid, digits(doc));
+  const unblock = s.desbloqueio?.origem === 'fleet' ? s.desbloqueio.row : s.desbloqueio ? { origem: s.desbloqueio.origem, id: s.desbloqueio.id, until: s.desbloqueio.ate, reason: s.desbloqueio.motivo } : null;
+  return { overdue_cents: s.vencidos.cents, count: s.vencidos.count, oldest_due: s.vencidos.oldest_due, tolerance_days: s.vencidos.tolerance_days, blocked: s.blocked, unblock: s.inadimplente ? unblock : null, motivos: s.motivos_ativos, motivo: motivoTexto(s) };
 }
 function assertNotBlocked(cid, doc, what) {
   const b = blockStatus(cid, doc);
-  if (b.blocked) throw fail('CLIENTE_BLOQUEADO', `Cliente inadimplente (${b.count} cobrança(s) vencida(s), ${brl(b.overdue_cents)} desde ${brDt(b.oldest_due)}): bloqueado para ${what}. Só o administrador desbloqueia (com motivo).`, 409);
+  if (b.blocked) throw fail('CLIENTE_BLOQUEADO', `Cliente inadimplente (${b.motivo || `${b.count} cobrança(s) vencida(s)`}${b.overdue_cents ? `, ${brl(b.overdue_cents)} desde ${brDt(b.oldest_due)}` : ''}): bloqueado para ${what}. Só o administrador desbloqueia (com motivo).`, 409);
 }
 export function unblockCustomer(cid, actor, b = {}) {
   const u = human(actor, 'fleet.ver', 'Sem permissão');
@@ -1488,6 +1487,7 @@ export function discardDraft(cid, actor, id, b = {}) {
   const u = P.faturar(actor);
   const { x, m } = billingRow(cid, actor, id);
   if (x.status !== 'rascunho') throw fail('SITUACAO', 'Só rascunho pode ser descartado', 409);
+  if (x.draft168_id) throw fail('NO_FATURAMENTO', `Este rascunho está no 🧾 Faturamento (rascunho #${x.draft168_id}): descarte por lá`, 409); // 171
   const reason = txt(b.reason, 500);
   if (reason.length < 5) throw fail('MOTIVO', 'Informe o motivo (pelo menos 5 letras)');
   db.transaction(() => {
@@ -1524,6 +1524,7 @@ export async function approveDraft(cid, actor, id, b = {}) {
   const u = P.aprovar(actor);
   const { x, m } = billingRow(cid, actor, id);
   if (x.status !== 'rascunho') throw fail('SITUACAO', 'Este rascunho já foi aprovado ou descartado', 409);
+  if (x.draft168_id) throw fail('NO_FATURAMENTO', `Este rascunho foi enviado ao 🧾 Faturamento (rascunho #${x.draft168_id}): emita ou descarte por lá`, 409); // 171
   const lines = json(x.lines_json, []);
   const e = entityOf(cid, x.entity_id);
   const fat = await import('../faturamento.js');
@@ -1549,27 +1550,85 @@ export async function approveDraft(cid, actor, id, b = {}) {
         html = ownDocHtml(cid, x, e, docNumber, lines);
       }
     }
-    db.prepare("UPDATE fm_billings SET status = 'emitida', invoice_id = ?, doc_number = ?, doc_html = ?, fin_entry_id = ?, approved_by = ?, approved_at = ? WHERE id = ?")
-      .run(invoiceId, docNumber, html, finId, u.id, now(), x.id);
-    const contracts = db.prepare('SELECT c.* FROM fm_billing_contracts bc JOIN fm_contracts c ON c.id = bc.contract_id WHERE bc.billing_id = ?').all(x.id);
-    for (const c of contracts) {
-      if (x.kind === 'antecipada') {
-        const adv = db.prepare('SELECT cents FROM fm_billing_contracts WHERE billing_id = ? AND contract_id = ?').pluck().get(x.id, c.id);
-        db.prepare('UPDATE fm_contracts SET advance_cents = advance_cents + ?, billing_id = NULL, updated_at = ? WHERE id = ?').run(Math.max(0, adv), now(), c.id);
-        continue;
-      }
-      // outros rascunhos do mesmo ciclo (fatura de despesa separada) ainda pendentes? o contratinho só fica faturado com todos aprovados
-      const pending = db.prepare("SELECT COUNT(*) FROM fm_billing_contracts bc JOIN fm_billings b ON b.id = bc.billing_id WHERE bc.contract_id = ? AND b.status = 'rascunho' AND b.id <> ?").pluck().get(c.id, x.id);
-      if (pending) { db.prepare('UPDATE fm_contracts SET billing_id = (SELECT b.id FROM fm_billing_contracts bc JOIN fm_billings b ON b.id = bc.billing_id WHERE bc.contract_id = ? AND b.status = ? LIMIT 1) WHERE id = ?').run(c.id, 'rascunho', c.id); continue; }
-      const calc = json(c.calc_json, { advance_used_cents: 0 });
-      db.prepare("UPDATE fm_contracts SET status = 'faturado', invoiced_at = ?, advance_used_cents = advance_used_cents + ?, updated_at = ? WHERE id = ?").run(now(), calc.advance_used_cents || 0, now(), c.id);
-      if (x.kind === 'renovacao') renew(cid, u, m, { ...c, status: 'faturado' });
-    }
+    finalizeBilling(cid, u, x, m, { invoiceId, docNumber, html, finId });
   })();
   history(cid, m.id, 'rascunho_aprovado', `Rascunho nº ${x.number}: ${invoiceId ? `fatura emitida (id ${invoiceId})` : docNumber ? `${DOC_TYPES[x.doc_type]} nº ${docNumber}` : 'sem valor a cobrar (coberto pelo adiantamento)'}`, u.id);
   audit(cid, who(u), 'fleet.rascunho_aprovado', 'fm_billing', x.id, { total_cents: x.total_cents, fatura: invoiceId, documento: docNumber, tipo: x.doc_type });
   return billingDetail(cid, actor, x.id);
 }
+
+/** Depois de emitido o documento (aqui ou pelo rascunho do Faturamento 168): marca o rascunho do master como emitido,
+ *  os contratinhos como faturados e, na renovação, abre o próximo ciclo. Chamado dentro de uma transação. */
+function finalizeBilling(cid, u, x, m, { invoiceId = null, docNumber = null, html = null, finId = null } = {}) {
+  db.prepare("UPDATE fm_billings SET status = 'emitida', invoice_id = ?, doc_number = ?, doc_html = ?, fin_entry_id = ?, approved_by = ?, approved_at = ? WHERE id = ?")
+    .run(invoiceId, docNumber, html, finId, u.id, now(), x.id);
+  const contracts = db.prepare('SELECT c.* FROM fm_billing_contracts bc JOIN fm_contracts c ON c.id = bc.contract_id WHERE bc.billing_id = ?').all(x.id);
+  for (const c of contracts) {
+    if (x.kind === 'antecipada') {
+      const adv = db.prepare('SELECT cents FROM fm_billing_contracts WHERE billing_id = ? AND contract_id = ?').pluck().get(x.id, c.id);
+      db.prepare('UPDATE fm_contracts SET advance_cents = advance_cents + ?, billing_id = NULL, updated_at = ? WHERE id = ?').run(Math.max(0, adv), now(), c.id);
+      continue;
+    }
+    // outros rascunhos do mesmo ciclo (fatura de despesa separada) ainda pendentes? o contratinho só fica faturado com todos aprovados
+    const pending = db.prepare("SELECT COUNT(*) FROM fm_billing_contracts bc JOIN fm_billings b ON b.id = bc.billing_id WHERE bc.contract_id = ? AND b.status = 'rascunho' AND b.id <> ?").pluck().get(c.id, x.id);
+    if (pending) { db.prepare('UPDATE fm_contracts SET billing_id = (SELECT b.id FROM fm_billing_contracts bc JOIN fm_billings b ON b.id = bc.billing_id WHERE bc.contract_id = ? AND b.status = ? LIMIT 1) WHERE id = ?').run(c.id, 'rascunho', c.id); continue; }
+    const calc = json(c.calc_json, { advance_used_cents: 0 });
+    db.prepare("UPDATE fm_contracts SET status = 'faturado', invoiced_at = ?, advance_used_cents = advance_used_cents + ?, updated_at = ? WHERE id = ?").run(now(), calc.advance_used_cents || 0, now(), c.id);
+    if (x.kind === 'renovacao') renew(cid, u, m, { ...c, status: 'faturado' });
+  }
+
+}
+
+// ------------------------------------------------------------------ 171: rascunho pelo 🧾 Faturamento (createDraft da 168)
+migration('171_fleet_rascunho_168', (d) => {
+  if (!d.prepare('PRAGMA table_info(fm_billings)').all().some((c) => c.name === 'draft168_id')) d.exec('ALTER TABLE fm_billings ADD COLUMN draft168_id INTEGER');
+});
+/**
+ * Envia o rascunho do master (fatura) para o Faturamento como RASCUNHO da 168 (createDraft, origem "contrato_master",
+ * source_ref "fm_billing:N" — idempotente): lá ganham parcelas, dia útil, NFS-e e a mesma tela de emissão das outras
+ * faturas. Emitir/descartar passa a ser SÓ por lá (pessoa com faturamento.emitir); quando o Faturamento emite, o
+ * contratinho fica faturado e o próximo ciclo abre (finalizeBilling), na mesma transação. Nada é emitido aqui.
+ */
+export function sendToBilling168(cid, actor, id, b = {}) {
+  const u = P.faturar(actor);
+  requirePerm(actor, 'faturamento.emitir', 'Para enviar ao Faturamento você precisa também de "faturamento.emitir"');
+  const { x, m } = billingRow(cid, actor, id);
+  if (x.status !== 'rascunho') throw fail('SITUACAO', 'Só rascunho pode ser enviado ao Faturamento', 409);
+  if (x.doc_type !== 'fatura') throw fail('TIPO', 'Recibo e nota de débito do master saem por aqui mesmo (Aprovar); só FATURA vai ao Faturamento', 409);
+  if (!(x.total_cents > 0)) throw fail('VALOR', 'Rascunho sem valor a cobrar: aprove por aqui', 409);
+  const lines = json(x.lines_json, []);
+  const items = [
+    ...lines.filter((l) => l.cents > 0).map((l) => ({ kind: 'cobranca', category: l.kind === 'despesa' ? (l.group === 'combustivel' ? 'combustivel' : 'diversos') : 'locacao', description: String(l.description).slice(0, 300), unit_cents: l.cents })),
+    ...lines.filter((l) => l.cents < 0).map((l) => ({ kind: 'desconto', category: 'desconto', description: String(l.description).slice(0, 300), unit_cents: -l.cents, discount_origin: 'contrato_master' })),
+  ];
+  if (x.discount_cents > 0) items.push({ kind: 'desconto', category: 'desconto', description: 'Desconto do rascunho do contrato master', unit_cents: x.discount_cents, discount_origin: 'contrato_master' });
+  const draft = createDraft168(cid, actor, {
+    entity_id: x.entity_id || undefined, customer_doc: x.customer_doc, customer_name: x.customer_name, customer_email: x.customer_email || undefined, customer_phone: x.customer_phone || undefined,
+    items, doc_type: 'fatura', meio: x.kind === 'antecipada' ? 'antecipada' : m.gen_measurement ? 'medicao' : 'normal', issue_date: x.issue_date, due_date: x.due_date,
+    competence: x.issue_date.slice(0, 7), plate: x.plate || undefined, contract_master_number: String(m.number), parcelas: x.installments > 1 ? x.installments : undefined,
+    intervalo_dias: x.installments > 1 ? x.interval_days || undefined : undefined, notes: x.notes || undefined, origin: 'contrato_master', source_ref: `fm_billing:${x.id}`,
+    internal_notes: `Contrato master ${m.number} — rascunho nº ${x.number} (${BILLING_KIND[x.kind]}) enviado por ${u.name || u.id}${b.note ? ` · ${String(b.note).slice(0, 300)}` : ''}`,
+  });
+  db.prepare('UPDATE fm_billings SET draft168_id = ? WHERE id = ?').run(draft.id, x.id);
+  history(cid, m.id, 'rascunho_enviado_faturamento', `Rascunho nº ${x.number} → Faturamento (rascunho #${draft.id})`, u.id);
+  audit(cid, who(u), 'fleet.rascunho_enviado_faturamento', 'fm_billing', x.id, { draft168: draft.id, total_cents: x.total_cents });
+  return { ...billingDetail(cid, actor, x.id), draft168: { id: draft.id, total_cents: draft.total_cents ?? null } };
+}
+const fmOfDraft = (cid, d) => { const m = /^fm_billing:(\d+)$/.exec(d?.source_ref || ''); return m ? db.prepare("SELECT * FROM fm_billings WHERE id = ? AND company_id = ? AND status = 'rascunho'").get(Number(m[1]), cid) : null; };
+draftEmitHooks.push((cid, actor, d, inv) => {
+  const x = fmOfDraft(cid, d);
+  if (!x) return;
+  const m = db.prepare('SELECT * FROM fm_masters WHERE id = ?').get(x.master_id);
+  finalizeBilling(cid, actor.user || { id: null }, x, m, { invoiceId: inv?.id || null });
+  history(cid, m.id, 'rascunho_aprovado', `Rascunho nº ${x.number}: fatura emitida pelo Faturamento (id ${inv?.id})`, actor.user?.id || null);
+  audit(cid, who(actor.user || { id: null }), 'fleet.rascunho_aprovado', 'fm_billing', x.id, { total_cents: x.total_cents, fatura: inv?.id || null, via: 'faturamento_168' });
+});
+draftDiscardHooks.push((cid, actor, d) => {
+  const x = fmOfDraft(cid, d);
+  if (!x) return;
+  db.prepare('UPDATE fm_billings SET draft168_id = NULL WHERE id = ?').run(x.id); // volta a ser rascunho do master (pode reenviar, aprovar aqui ou descartar)
+  history(cid, x.master_id, 'rascunho_devolvido', `Rascunho nº ${x.number}: descartado no Faturamento (volta ao master)`, actor.user?.id || null);
+});
 
 /** Renova o ciclo: novo contratinho "Aberto" a partir do fim do anterior (mesmo carro, mesmos valores). */
 function renew(cid, u, m, c) {

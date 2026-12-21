@@ -19,6 +19,7 @@ import { scopeOf, vehicleInScope } from '../core/escopo.js';
 import { docOf } from '../financeiro.js';
 import * as S from './sinistros.js';
 import * as B from './p170-base.js';
+import { marcarSituacao } from './situacao-patrimonial.js'; // 171: status Roubado / Perda total
 
 const { fail, txt, longTxt, flag, now, uid, who, cents, date, enumOf, brl, esc, brDate } = B;
 
@@ -124,11 +125,14 @@ export function updateExtra(cid, actor, id, b = {}) {
     if (Object.keys(v).length) db.prepare(`UPDATE fleet_claims SET ${Object.keys(v).map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...Object.values(v), t, c.id);
     // Roubo ou perda total: o carro fica imobilizado (situação "Sinistrado" da SAL), como no LOCAVIA.
     const type = v.claim_type_id ? db.prepare('SELECT * FROM p170_claim_types WHERE id = ?').get(v.claim_type_id) : null;
-    if (type && (type.is_theft || type.is_total_loss) && !c.vehicle_blocked && ['aberto', 'em_analise', 'aguardando_seguradora', 'aprovado', 'indenizado', 'negado'].includes(c.status)) {
+    if (type && (type.is_theft || type.is_total_loss) && (!c.vehicle_blocked || db.prepare('SELECT status FROM fleet_vehicles WHERE id = ?').pluck().get(c.vehicle_id) === 'sinistrado') && ['aberto', 'em_analise', 'aguardando_seguradora', 'aprovado', 'indenizado', 'negado'].includes(c.status)) {
       const veh = db.prepare('SELECT status FROM fleet_vehicles WHERE id = ?').get(c.vehicle_id);
       if (veh && veh.status !== 'vendido') {
-        db.prepare("UPDATE fleet_vehicles SET status = 'sinistrado', updated_at = ? WHERE id = ?").run(t, c.vehicle_id);
-        db.prepare('UPDATE fleet_claims SET vehicle_blocked = 1, vehicle_prev_status = ?, updated_at = ? WHERE id = ?').run(veh.status === 'sinistrado' ? (c.vehicle_prev_status || 'disponivel') : veh.status, t, c.id);
+        // 171: o carro vai para "Roubado" ou "Perda total" (status do LOCAVIA), fora da capacidade de locação
+        const imob = ['sinistrado', 'roubado', 'perda_total'].includes(veh.status);
+        const prev = imob ? (c.vehicle_prev_status || 'disponivel') : veh.status;
+        marcarSituacao(cid, c.vehicle_id, type.is_theft ? 'roubado' : 'perda_total', { origem: 'sinistro', ref: c.id, actor, prev });
+        db.prepare('UPDATE fleet_claims SET vehicle_blocked = 1, vehicle_prev_status = ?, updated_at = ? WHERE id = ?').run(prev, t, c.id);
         log(c.id, actor, `🚧 Tipo "${type.name}" (${type.is_theft ? 'roubo' : 'perda total'}): carro imobilizado na Frota`);
       }
     }

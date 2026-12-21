@@ -29,6 +29,7 @@ import * as B from './p170-base.js';
 import './sinistros.js';
 import './ordens.js';
 import '../ligacoes.js'; // fleet_disposals.fin_entry_id
+import { marcarSituacao, desfazerSituacao } from './situacao-patrimonial.js'; // 171: status À venda
 
 const { fail, txt, longTxt, flag, now, uid, who, cents, date, enumOf, brl, esc, brDate } = B;
 
@@ -286,6 +287,7 @@ export function releaseForSale(cid, actor, id, b = {}) {
   const just = txt(b.justification, 500);
   if (pend.length && !just) throw Object.assign(fail('PENDENCIAS', `Há ${pend.length} pendência(s) na pré-venda: ${pend.slice(0, 6).join('; ')}. Resolva ou informe a justificativa.`, 409), { pendencias: pend });
   db.prepare('UPDATE fleet_disposals SET ready_at = ?, ready_by = ?, ready_note = ?, updated_at = ? WHERE id = ?').run(now(), uid(actor), pend.length ? `Liberada com ${pend.length} pendência(s): ${just}` : null, now(), d.id);
+  if (d.reason === 'venda') marcarSituacao(cid, d.vehicle_id, 'a_venda', { origem: 'desmobilizacao', ref: d.id, actor }); // 171: status do veículo "À venda"
   log(d.id, actor, `🏷️ Pré-venda concluída: carro À VENDA${pend.length ? ` (com ${pend.length} pendência(s) justificadas: ${just})` : ''}`);
   audit(cid, who(actor), 'desmob.liberada_venda', 'fleet_disposal', d.id, { pendencias: pend.length, justificativa: just });
   return detail(cid, actor, d.id);
@@ -297,6 +299,7 @@ export function reopen(cid, actor, id, b = {}) {
   const reason = txt(b.reason, 300); if (!reason) throw fail('SEM_MOTIVO', 'Informe o motivo da reabertura');
   if (db.prepare("SELECT 1 FROM p170_vehicle_sale_items i JOIN p170_vehicle_sales s ON s.id = i.sale_id WHERE i.disposal_id = ? AND i.removed_at IS NULL AND s.status = 'aberta'").get(d.id)) throw fail('EM_VENDA', 'O carro está numa venda aberta: cancele a venda antes', 409);
   db.prepare('UPDATE fleet_disposals SET ready_at = NULL, ready_by = NULL, reopened_at = ?, reopened_by = ?, reopen_reason = ?, updated_at = ? WHERE id = ?').run(now(), uid(actor), reason, now(), d.id);
+  desfazerSituacao(cid, d.vehicle_id, 'a_venda', { origem: 'desmobilizacao_reaberta', ref: d.id, actor }); // 171
   log(d.id, actor, `Pré-venda reaberta: ${reason}`);
   audit(cid, who(actor), 'desmob.reaberta', 'fleet_disposal', d.id, { motivo: reason });
   return detail(cid, actor, d.id);

@@ -593,7 +593,7 @@ function releaseVehicle(c, t) {
   const other = db.prepare('SELECT 1 FROM fleet_claims WHERE vehicle_id = ? AND vehicle_blocked = 1 AND id <> ?').get(c.vehicle_id, c.id);
   if (other) return;
   const v = db.prepare('SELECT status FROM fleet_vehicles WHERE id = ?').get(c.vehicle_id);
-  if (v?.status !== 'sinistrado') return;
+  if (!['sinistrado', 'roubado', 'perda_total'].includes(v?.status)) return; // 171: roubado / perda total (sinistros-170)
   const back = ['disponivel', 'locado', 'reservado', 'manutencao', 'uso_interno', 'inativo'].includes(c.vehicle_prev_status) ? c.vehicle_prev_status : 'disponivel';
   db.prepare('UPDATE fleet_vehicles SET status = ?, updated_at = ? WHERE id = ?').run(back, t, c.vehicle_id);
 }

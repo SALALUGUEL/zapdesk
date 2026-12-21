@@ -34,6 +34,16 @@
 // antigo e o código antigo ficam nas observações para a equipe conferir. Nunca aprova nem confirma sozinho; não confere
 // vaga (a equipe confere ao analisar). Exige também a permissão reservas.criar. Desfazer apaga o pedido, as versões e o
 // histórico dele, só enquanto nada mudou (mesma trava dos outros lotes).
+// 171 (LOCAVIA sem perda): (1) NENHUM CAMPO PERDIDO — cada linha importada guarda a linha INTEIRA da planilha (todas as
+// colunas, mapeadas ou não) em migr_raw (entidade, chave de origem, JSON), consultável na ficha do registro e na aba
+// "Dados de origem"; (2) a simulação (dry-run, obrigatória) devolve o RELATÓRIO DE CONFERÊNCIA do lote (contagens,
+// somas, valores em aberto por cliente, divergências agrupadas, colunas sem par); (3) IDEMPOTENTE pela chave de origem
+// (código do LOCAVIA ou chave natural: placa, CPF/CNPJ, número): a mesma chave já importada vira "duplicada";
+// (6) nada gera cobrança, mensagem ou lançamento automático: conta a receber importada entra com a régua de cobrança
+// PAUSADA (dunning_paused = 1) e invisível no portal, saldos como estão. Entidades novas (veículo completo, pessoas,
+// condutores, contratos master/contratinhos, RAC aberto, faturas com parcelas, alienação, OS, sinistro, desmobilização,
+// NF de entrada, tarifas, taxas) são registradas por src/migracao-locavia.js (registerEntity). Documentação:
+// docs/MIGRACAO.md e sal/MIGRACAO-LOCAVIA.md.
 // ---------------------------------------------------------------------------
 import crypto from 'node:crypto';
 import express from 'express';
@@ -60,6 +70,7 @@ import { limiteDoPlano, mensagemLimiteLote, auditLimiteLote } from './licenciame
 export const MAX_FILE = 25 * 1024 * 1024;
 export const MAX_ROWS = 20000;
 const TARGETS = ['customers', 'fleet_vehicles', 'fin_entries', 'fleet_fines', 'fleet_services', 'reservation_requests']; // 121: reservation_requests (coluna pela 121_migracao_reservas)
+const BASE_TARGETS = [...TARGETS]; // 171: cópia fixa (registerEntity acrescenta alvos em TARGETS)
 
 migration('118_migracao', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS migr_batches (
@@ -121,9 +132,38 @@ migration('118_migracao', (d) => {
     created_at INTEGER NOT NULL
   )`);
   d.exec('CREATE INDEX IF NOT EXISTS idx_migr_legacy ON migr_legacy_docs(company_id, kind, number)');
-  for (const t of TARGETS) {
+  for (const t of BASE_TARGETS) { // 171: só as tabelas originais (as entidades novas têm a migração 171_migracao_locavia)
     if (!hasColumn(t, 'migr_batch_id')) d.exec(`ALTER TABLE ${t} ADD COLUMN migr_batch_id INTEGER`);
   }
+});
+
+// 171: linha inteira da planilha de cada registro importado (nenhum campo perdido) e anexos do sistema de origem
+migration('171_migracao_raw', (d) => {
+  d.exec(`CREATE TABLE IF NOT EXISTS migr_raw (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    batch_id INTEGER NOT NULL,
+    entity TEXT NOT NULL,
+    source_key TEXT,                              -- chave de origem (código do LOCAVIA ou chave natural)
+    line INTEGER,
+    target_table TEXT, target_id INTEGER,         -- registro criado na SAL
+    data_json TEXT NOT NULL,                      -- TODAS as colunas da linha ({"título": "valor"})
+    unmapped_json TEXT NOT NULL DEFAULT '[]',     -- colunas que não tinham campo na SAL
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_migr_raw_key ON migr_raw(company_id, entity, source_key);
+  CREATE INDEX IF NOT EXISTS idx_migr_raw_target ON migr_raw(target_table, target_id);
+  CREATE INDEX IF NOT EXISTS idx_migr_raw_batch ON migr_raw(batch_id);
+  CREATE TABLE IF NOT EXISTS migr_attachments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    entity TEXT NOT NULL, source_key TEXT NOT NULL,
+    target_table TEXT, target_id INTEGER,
+    file TEXT NOT NULL, file_name TEXT NOT NULL, mime TEXT, size INTEGER, sha256 TEXT NOT NULL,
+    package_name TEXT, created_by INTEGER, created_at INTEGER NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS ux_migr_att ON migr_attachments(company_id, entity, source_key, sha256);
+  CREATE INDEX IF NOT EXISTS idx_migr_att_target ON migr_attachments(target_table, target_id);`);
 });
 
 // 121: reservas futuras do sistema antigo (pedido de reserva aguardando conferência). Só acrescenta a coluna.
@@ -216,7 +256,7 @@ const F = (key, label, type, { req = false, syn = [], help = '' } = {}) => ({ ke
 const CONTRACT_STATUS = [[/cancel/, 'cancelado'], [/encerr|fechad|finaliz|devolv|conclu|baixad|termin/, 'encerrado'], [/abert|ativ|vigent|andamento|locad|em uso/, 'aberto']];
 const INVOICE_STATUS = [[/cancel/, 'cancelada'], [/pag|quit|baixad|liquid|recebid/, 'paga'], [/abert|pend|receber|vencid|emitid|a vencer/, 'aberta']];
 const ENTRY_STATUS = [[/cancel/, 'cancelado'], [/pag|quit|baixad|liquid|recebid/, 'pago'], [/abert|pend|receber|pagar|vencid|a vencer/, 'aberto']];
-const VEHICLE_STATUS = [[/vend/, 'vendido'], [/sinistr/, 'sinistrado'], [/inativ|baixad/, 'inativo'], [/manut|oficina/, 'manutencao'], [/locad|alugad|em uso|contrato/, 'locado'], [/reserv/, 'reservado'], [/dispon|livre|patio/, 'disponivel']];
+const VEHICLE_STATUS = [[/a venda|para venda|em venda/, 'a_venda'], [/roub|furt/, 'roubado'], [/perda total/, 'perda_total'], [/prepar/, 'em_preparacao'], [/vend/, 'vendido'], [/sinistr/, 'sinistrado'], [/inativ|baixad/, 'inativo'], [/manut|oficina/, 'manutencao'], [/locad|alugad|em uso|contrato/, 'locado'], [/reserv/, 'reservado'], [/dispon|livre|patio/, 'disponivel']];
 const SERVICE_WORDS = [[/revis/, 'revisao'], [/preventiv|oleo|filtro/, 'preventiva'], [/corretiv|consert|reparo/, 'corretiva'], [/pneu|alinham|balanc/, 'pneus'], [/funilar|pintur|lanterna/, 'funilaria'], [/sinistr|acident|colis/, 'sinistro']];
 const FINE_WORDS = [[/cancel|anulad/, 'cancelada'], [/encerr|pag|quit|baixad/, 'encerrada'], [/recurs|defesa/, 'recurso'], [/indicad/, 'indicada'], [/condutor informado/, 'condutor_informado'], [/aguard/, 'aguardando_condutor'], [/receb|abert|pend|notific/, 'recebida']];
 
@@ -402,6 +442,17 @@ export const ENTITIES = {
     ],
   },
 };
+// 171: chave de origem (idempotência) e campo "código no sistema de origem" em todas as entidades
+const KEY_FIELD = F('chave_origem', 'Código/chave no sistema de origem (LOCAVIA)', T.text(80), { syn: ['chave origem', 'codigo origem', 'id origem', 'cod locavia', 'codigo locavia', 'id locavia', 'chave locavia'], help: 'Identificador do registro no LOCAVIA. Vazio = chave natural (placa, CPF/CNPJ, número). A mesma chave já importada vira "duplicada".' });
+for (const e of Object.values(ENTITIES)) e.fields.push(KEY_FIELD);
+ENTITIES.clientes.key = (v) => v.cpf_cnpj;
+ENTITIES.veiculos.key = (v) => v.placa;
+ENTITIES.contratos.key = (v) => v.numero;
+ENTITIES.faturas.key = (v) => `${v.cnpj_empresa || ''}:${v.numero}`;
+ENTITIES.recibos.key = (v) => `${v.cnpj_empresa || ''}:${v.numero}`;
+ENTITIES.multas.key = (v) => (v.ait ? `${v.placa}:${v.ait}` : null);
+ENTITIES.reservas_futuras.key = (v) => v.codigo_antigo || null;
+
 const ORDER_HINT = 'Ordem recomendada: clientes → veículos → contratos → faturas → recibos → contas a receber/pagar → multas → manutenções → reservas futuras (contratos, faturas, contas a receber, multas e reservas procuram o cliente e o carro já importados).';
 
 // ---------------------------------------------------------------------------- leitura do arquivo
@@ -723,7 +774,8 @@ const RUN = {
       .run(ctx.cid, audience, doc, name, customer?.id || null, supplier?.id || null, v.descricao, v.referencia || null, v.valor, v.vencimento, status,
         status === 'pago' ? v.data_pagamento : null, status === 'pago' ? (v.valor_pago ?? v.valor) : null, v.forma || null, obs(v.observacoes), `${ctx.batch.id}:${ctx.line}`, v.placa || null,
         ctx.actor.user.id, t, t, ctx.batch.id).lastInsertRowid);
-    return { table: 'fin_entries', id, stamp: t, amount: v.valor, entity_id: entityId };
+    if (audience === 'cliente' && hasColumn('fin_entries', 'dunning_paused')) db.prepare('UPDATE fin_entries SET dunning_paused = 1 WHERE id = ?').run(id); // 171: régua de cobrança pausada (nada é enviado ao cliente pela importação)
+    return { table: 'fin_entries', id, stamp: t, amount: v.valor, entity_id: entityId, open: status === 'aberto' ? { doc, name, cents: v.valor } : null };
   },
   multas(ctx, v, obs) {
     const veh = vehicleByPlate(ctx.cid, v.placa);
@@ -809,13 +861,94 @@ const RUN = {
     return { table: 'reservation_requests', id: r.id, stamp, amount: null }; // valor antigo só nas observações (a conferência compara quantidades)
   },
 };
+// 171: entidades registradas por outros arquivos (src/migracao-locavia.js)
+const EXTRA_RUN = {};
+const CHILD_TABLES = []; // tabelas filhas gravadas junto (com migr_batch_id) — apagadas no desfazer
+/**
+ * Registra uma entidade nova no importador. spec = { label, target, amount, fields, key?(v), open?(v,out) };
+ * runner(ctx, v, obs) grava e devolve { table, id, stamp, amount, warn, open: { doc, name, cents } }.
+ * opts: refCols (colunas que apontam para o alvo, para a trava do desfazer), amountCol (soma na conferência),
+ * children (tabelas filhas com migr_batch_id).
+ */
+export function registerEntity(key, spec, runner, { refCols = [], amountCol = null, children = [] } = {}) {
+  if (!spec.fields.some((f) => f.key === KEY_FIELD.key)) spec.fields.push(KEY_FIELD);
+  ENTITIES[key] = spec;
+  EXTRA_RUN[key] = runner;
+  if (spec.target && !TARGETS.includes(spec.target)) TARGETS.push(spec.target);
+  if (spec.target && !(spec.target in REF_COLS)) REF_COLS[spec.target] = refCols;
+  if (spec.target && !(spec.target in AMOUNT_COL)) AMOUNT_COL[spec.target] = amountCol;
+  for (const c of children) if (!CHILD_TABLES.includes(c)) CHILD_TABLES.push(c);
+}
+/** Acrescenta campos a uma entidade existente (ex.: veículo e cliente completos do LOCAVIA). Campo com `col` é gravado
+ *  depois do registro criado (UPDATE da coluna); com `resolve(ctx, valor)` o valor é traduzido antes (ex.: nome → id). */
+export function extendEntity(key, fields) {
+  const have = new Set(ENTITIES[key].fields.map((f) => f.key));
+  for (const f of fields) if (!have.has(f.key)) ENTITIES[key].fields.push(f);
+}
+export { F as fieldDef, T as fieldTypes, Refuse as RefuseRow, Dup as DupRow, pickWord, customerByDoc, vehicleByPlate, entityFor, seen as seenBefore, txt as cleanText };
+
 function runOne(entity, ctx, v, obs) {
+  if (EXTRA_RUN[entity]) return EXTRA_RUN[entity](ctx, v, obs);
   if (entity === 'contratos') return RUN.legacy(ctx, v, obs, 'contrato');
   if (entity === 'faturas') return RUN.legacy(ctx, v, obs, 'fatura');
   if (entity === 'recibos') return RUN.legacy(ctx, v, obs, 'recibo');
   if (entity === 'contas_receber') return RUN.entry(ctx, v, obs, 'cliente');
   if (entity === 'contas_pagar') return RUN.entry(ctx, v, obs, 'fornecedor');
   return RUN[entity](ctx, v, obs);
+}
+
+// ---------------------------------------------------------------------------- 171: chave de origem, dados brutos, colunas extras, relatório
+const sourceKey = (spec, v) => { const k = v.chave_origem || spec.key?.(v) || null; return k == null || k === '' ? null : String(k).trim().slice(0, 120); };
+function checkSourceKey(ctx, entity, key) {
+  const line = ctx.keys.get(key);
+  if (line) throw new Refuse(`repetida no arquivo (mesma chave de origem "${key}" da linha ${line})`);
+  const prior = db.prepare(`SELECT r.batch_id, r.target_table, r.target_id FROM migr_raw r JOIN migr_batches b ON b.id = r.batch_id
+    WHERE r.company_id = ? AND r.entity = ? AND r.source_key = ? AND b.status = 'importado' LIMIT 1`).get(ctx.cid, entity, key);
+  if (prior) throw new Dup(`já importado no lote #${prior.batch_id} (chave de origem "${key}")`);
+}
+/** Campos com `col`: gravados no registro criado (UPDATE). Valor não traduzível vira aviso (o dado fica em migr_raw). */
+function applyCols(ctx, spec, v, out) {
+  const warns = []; const set = {};
+  if (!out?.table || !out.id) return warns;
+  for (const f of spec.fields) {
+    if (!f.col || v[f.key] == null || v[f.key] === '') continue;
+    let val = v[f.key];
+    if (f.resolve) { try { val = f.resolve(ctx, val, v); } catch (err) { if (err instanceof Refuse) throw err; val = undefined; } }
+    if (val === undefined) { warns.push(`${f.label}: "${String(v[f.key]).slice(0, 60)}" não reconhecido (guardado nos dados de origem)`); continue; }
+    set[f.col] = val;
+  }
+  const cols = Object.keys(set).filter((c) => hasColumn(out.table, c));
+  if (cols.length) db.prepare(`UPDATE ${out.table} SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`).run(...cols.map((c) => set[c]), out.id);
+  return warns;
+}
+/** A linha INTEIRA da planilha (todas as colunas) fica guardada, ligada ao registro criado. */
+function saveRaw(ctx, entity, key, line, headers, cells, mapping, out) {
+  const data = {}; const unmapped = [];
+  headers.forEach((h, i) => { const val = String(cells[i] ?? '').trim(); if (!val) return; let k = h; let n = 2; while (k in data) k = `${h} (${n++})`; data[k] = val; if (!mapping[i]) unmapped.push(k); });
+  db.prepare(`INSERT INTO migr_raw (company_id, batch_id, entity, source_key, line, target_table, target_id, data_json, unmapped_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(ctx.cid, ctx.batch.id, entity, key, line, out?.table || null, out?.id || null, JSON.stringify(data), JSON.stringify(unmapped), ctx.t);
+}
+/** Relatório de conferência do lote (vai no resumo da simulação e da importação). */
+function buildReport(spec, headers, mapping, results, opens) {
+  const filled = headers.map(() => 0);
+  const ids = results.map((x) => x.id);
+  if (ids.length) for (const r of db.prepare(`SELECT cells_json FROM migr_rows WHERE id IN (${ids.map(() => '?').join(',')})`).all(...ids)) JSON.parse(r.cells_json).forEach((c, i) => { if (String(c ?? '').trim()) filled[i] += 1; });
+  const groups = new Map();
+  for (const x of results) {
+    if (x.result === 'importaria') continue;
+    const k = `${x.result}|${String(x.reason || '').replace(/\(linha \d+\)|linha \d+|"[^"]*"|\d{3,}/g, '…').slice(0, 140)}`;
+    groups.set(k, (groups.get(k) || 0) + 1);
+  }
+  const list = [...opens.values()].sort((a, b) => b.soma_cents - a.soma_cents);
+  return {
+    contagens: { linhas: results.length, importaria: results.filter((x) => x.result === 'importaria').length, recusada: results.filter((x) => x.result === 'recusada').length, duplicada: results.filter((x) => x.result === 'duplicada').length },
+    soma_cents: results.reduce((s, x) => s + (x.out?.amount || 0), 0),
+    abertos_por_cliente: list.slice(0, 300), abertos_total_cents: list.reduce((s, x) => s + x.soma_cents, 0), abertos_clientes: list.length,
+    divergencias: [...groups.entries()].map(([k, n]) => ({ tipo: k.split('|')[0], motivo: k.split('|').slice(1).join('|'), linhas: n })).sort((a, b) => b.linhas - a.linhas).slice(0, 50),
+    colunas_sem_par: headers.map((h, i) => ({ coluna: h, preenchidas: filled[i] })).filter((c, i) => !mapping[i] && c.preenchidas > 0),
+    campos_obrigatorios: spec.fields.filter((f) => f.req).map((f) => f.label),
+    nota: 'Colunas sem par NÃO se perdem: a linha inteira fica nos "Dados de origem" do registro (migr_raw), além da observação.',
+  };
 }
 
 const ROLLBACK = Symbol('simulacao');
@@ -832,9 +965,10 @@ function runBatch(cid, actor, b, { commit }) {
   if (missing.length) throw fail('CAMPO_OBRIGATORIO', `Falta ligar uma coluna a: ${missing.join(', ')}`);
   if (spec.extraPerm) requirePerm(actor, spec.extraPerm, `Para importar "${spec.label}" você precisa também da permissão "${spec.extraPerm}"`); // 121
   const rows = db.prepare('SELECT id, line, cells_json FROM migr_rows WHERE batch_id = ? ORDER BY line').all(b.id);
-  const ctx = { cid, actor, batch: b, t: now(), created: new Map(), line: 0, lic: b.entity === 'veiculos' ? limiteDoPlano(cid, 'vehicles') : null, licUsados: 0, licAcima: 0, licRecusados: 0 }; // 127
+  const ctx = { cid, actor, batch: b, t: now(), created: new Map(), keys: new Map(), line: 0, lic: b.entity === 'veiculos' ? limiteDoPlano(cid, 'vehicles') : null, licUsados: 0, licAcima: 0, licRecusados: 0 }; // 127
   const results = [];
   const summary = { linhas: rows.length, importaria: 0, recusada: 0, duplicada: 0, avisos: 0, soma_cents: 0 };
+  const opens = new Map(); // 171: valores em aberto por cliente (relatório de conferência)
   const run = db.transaction(() => {
     for (const r of rows) {
       ctx.line = r.line;
@@ -842,8 +976,19 @@ function runBatch(cid, actor, b, { commit }) {
       try {
         const { v, extra } = parseRow(spec, mapping, headers, cells);
         const obs = (own) => obsText(b.id, r.line, extra, own);
-        const out = db.transaction(() => runOne(b.entity, ctx, v, obs))();
+        const key = sourceKey(spec, v);
+        if (key) checkSourceKey(ctx, b.entity, key);
+        const out = db.transaction(() => {
+          const o = runOne(b.entity, ctx, v, obs);
+          const warn = applyCols(ctx, spec, v, o);
+          saveRaw(ctx, b.entity, key, r.line, headers, cells, mapping, o);
+          if (warn.length) o.warn = [o.warn, ...warn].filter(Boolean).join(' · ');
+          return o;
+        })();
         ctx.created.set(`${out.table}:${out.id}`, r.line);
+        if (key) ctx.keys.set(key, r.line);
+        const op = out.open || spec.open?.(v, out);
+        if (op?.doc && op.cents) { const k = String(op.doc); const cur = opens.get(k) || { doc: k, nome: op.name || null, abertos: 0, soma_cents: 0 }; cur.abertos += 1; cur.soma_cents += op.cents; if (!cur.nome && op.name) cur.nome = op.name; opens.set(k, cur); }
         summary.importaria += 1;
         if (out.warn) summary.avisos += 1;
         if (out.amount) summary.soma_cents += out.amount;
@@ -857,6 +1002,7 @@ function runBatch(cid, actor, b, { commit }) {
         results.push({ id: r.id, result: err.kind, reason: err.message.slice(0, 500), out: null });
       }
     }
+    summary.relatorio = buildReport(spec, headers, mapping, results, opens); // 171: relatório de conferência do dry-run
     const limMsg = mensagemLimiteLote(ctx.lic, { acima: ctx.licAcima, recusados: ctx.licRecusados }); // 127
     if (limMsg) Object.assign(summary, { limite_plano: limMsg, limite_acima: ctx.licAcima, limite_recusados: ctx.licRecusados });
     if (commit) {
@@ -923,7 +1069,7 @@ export function undoBlockers(cid, b) {
   const rows = db.prepare("SELECT target_table, COUNT(*) AS n FROM migr_rows WHERE batch_id = ? AND result = 'importada' GROUP BY target_table").all(b.id);
   for (const { target_table: table } of rows) {
     const sub = `SELECT target_id FROM migr_rows WHERE batch_id = ${Number(b.id)} AND target_table = '${table}'`;
-    if (table !== 'migr_legacy_docs') {
+    if (table !== 'migr_legacy_docs' && hasColumn(table, 'updated_at')) { // 171: tabela sem updated_at (itens) não tem esta trava
       const changed = db.prepare(`SELECT r.line, x.id FROM migr_rows r JOIN ${table} x ON x.id = r.target_id WHERE r.batch_id = ? AND r.target_table = ? AND x.updated_at <> r.target_stamp LIMIT 20`).all(b.id, table);
       for (const c of changed) out.push(`linha ${c.line}: o registro #${c.id} foi alterado depois da importação`);
     }
@@ -966,6 +1112,11 @@ export function undoBatch(cid, actor, id, body = {}) {
   db.transaction(() => {
     const blockers = undoBlockers(cid, b);
     if (blockers.length) throw Object.assign(fail('NAO_DESFAZ', `Não dá para desfazer: ${blockers.slice(0, 5).join('; ')}`, 409), { blockers });
+    db.pragma('defer_foreign_keys = ON'); // 171: alvo e filhas se apontam nos dois sentidos (ex.: taxa → cabeçalho, contratinho → uso); confere no fim da transação
+    for (const t of CHILD_TABLES) { // 171: filhas antes do principal
+      if (!hasColumn(t, 'migr_batch_id')) continue;
+      removed += hasColumn(t, 'company_id') ? db.prepare(`DELETE FROM ${t} WHERE company_id = ? AND migr_batch_id = ?`).run(cid, b.id).changes : db.prepare(`DELETE FROM ${t} WHERE migr_batch_id = ?`).run(b.id).changes;
+    }
     const rows = db.prepare("SELECT target_table, target_id FROM migr_rows WHERE batch_id = ? AND result = 'importada'").all(b.id);
     for (const r of rows) {
       if (!TARGETS.includes(r.target_table) && r.target_table !== 'migr_legacy_docs') continue;
@@ -974,8 +1125,12 @@ export function undoBatch(cid, actor, id, body = {}) {
         db.prepare('DELETE FROM reservation_events WHERE request_id = ? AND company_id = ?').run(r.target_id, cid);
         db.prepare('DELETE FROM reservation_versions WHERE request_id = ?').run(r.target_id);
       }
-      removed += db.prepare(`DELETE FROM ${r.target_table} WHERE id = ? AND company_id = ? AND migr_batch_id = ?`).run(r.target_id, cid, b.id).changes;
+      removed += hasColumn(r.target_table, 'company_id')
+        ? db.prepare(`DELETE FROM ${r.target_table} WHERE id = ? AND company_id = ? AND migr_batch_id = ?`).run(r.target_id, cid, b.id).changes
+        : db.prepare(`DELETE FROM ${r.target_table} WHERE id = ? AND migr_batch_id = ?`).run(r.target_id, b.id).changes; // 171: itens sem company_id (o lote já é da empresa)
     }
+    db.prepare(`DELETE FROM migr_attachments WHERE company_id = ? AND (target_table, target_id) IN (SELECT target_table, target_id FROM migr_raw WHERE company_id = ? AND batch_id = ?)`).run(cid, cid, b.id); // 171: anexos ligados (o arquivo cifrado fica no disco)
+    db.prepare('DELETE FROM migr_raw WHERE company_id = ? AND batch_id = ?').run(cid, b.id); // 171: dados de origem do lote
     db.prepare("UPDATE migr_rows SET result = 'desfeita' WHERE batch_id = ? AND result = 'importada'").run(b.id);
     db.prepare("UPDATE migr_batches SET status = 'desfeito', undone_at = ?, undone_by = ?, undo_reason = ?, updated_at = ? WHERE id = ?").run(now(), u.id, reason, now(), b.id);
     audit(cid, who(actor), 'migracao.desfeito', 'migr_batch', b.id, { entidade: b.entity, removidos: removed, motivo: reason });
@@ -1063,7 +1218,9 @@ export function reconciliation(cid, actor) {
     if (b.status === 'importado') {
       const table = spec.target;
       const col = AMOUNT_COL[table];
-      const s = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(${col || 0}), 0) AS s FROM ${table} WHERE company_id = ? AND migr_batch_id = ?`).get(cid, b.id);
+      const s = hasColumn(table, 'company_id')
+        ? db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(${col || 0}), 0) AS s FROM ${table} WHERE company_id = ? AND migr_batch_id = ?`).get(cid, b.id)
+        : db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(${col || 0}), 0) AS s FROM ${table} WHERE migr_batch_id = ?`).get(b.id); // 171
       e.sal_registros += s.n; e.sal_soma_cents += s.s;
       if (['contratos', 'faturas', 'recibos', 'contas_receber', 'contas_pagar'].includes(b.entity)) {
         const per = table === 'migr_legacy_docs'
@@ -1104,6 +1261,8 @@ export function listLegacy(cid, actor, { kind = '', q = '', limit = 100 } = {}) 
 }
 
 // ---------------------------------------------------------------------------- rotas /api/migracao
+/** 171: rotas acrescentadas por outros arquivos (src/migracao-locavia.js): fn(router, { auth, wrap, actor, cid }). */
+export const routeHooks = [];
 export function migracaoRouter({ auth }) {
   const r = express.Router();
   const actor = (req) => ({ type: 'user', user: req.user });
@@ -1142,6 +1301,7 @@ export function migracaoRouter({ auth }) {
   r.put('/numeracao/contrato', auth, wrap((req) => setContractNumbering(cid(req), actor(req), b(req))));
   r.put('/numeracao/cnpj/:entityId', auth, wrap((req) => setEntityNumbering(cid(req), actor(req), req.params.entityId, b(req))));
   r.get('/conferencia', auth, wrap((req) => reconciliation(cid(req), actor(req))));
+  for (const h of routeHooks) h(r, { auth, wrap, actor, cid }); // 171
   r.get('/historico', auth, wrap((req) => ({ list: listLegacy(cid(req), actor(req), { kind: String(req.query.tipo || ''), q: String(req.query.q || ''), limit: req.query.limite }) })));
   return r;
 }

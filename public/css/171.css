@@ -1,0 +1,9 @@
+/* 171 — Migração do LOCAVIA: conferência, dados de origem e anexos (public/migracao-locavia.js). Só tokens do DS. */
+.m171-kpis { display: flex; flex-wrap: wrap; gap: var(--ds-space-2, 8px) var(--ds-space-4, 16px); }
+.m171-raw { border: 1px solid var(--ds-border, rgba(127, 127, 127, .3)); border-radius: var(--ds-radius, 8px); padding: var(--ds-space-2, 8px) var(--ds-space-3, 12px); margin: var(--ds-space-2, 8px) 0; }
+.m171-raw summary { cursor: pointer; overflow-wrap: anywhere; }
+.m171-dl { display: grid; grid-template-columns: minmax(120px, 34%) 1fr; gap: 4px var(--ds-space-3, 12px); margin: var(--ds-space-2, 8px) 0 0; }
+.m171-dl dt { color: var(--ds-text-muted, inherit); overflow-wrap: anywhere; }
+.m171-dl dd { margin: 0; overflow-wrap: anywhere; }
+.m171-box { margin-top: var(--ds-space-3, 12px); }
+@media (max-width: 600px) { .m171-dl { grid-template-columns: 1fr; } .m171-dl dd { padding-bottom: 4px; } }

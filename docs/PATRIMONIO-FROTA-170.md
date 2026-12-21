@@ -26,6 +26,8 @@ venda de veículo (conta a receber) e cobranças de sinistro viram **rascunhos**
 ## Limites conhecidos
 - CFOP: só formato (4 dígitos). Tabela oficial e regras fiscais: com o contador (P-170-01/02).
 - DV da chave NF-e segue o MOC; conferir no portal oficial (P-170-07).
-- Situação "à venda" é derivada da desmobilização liberada; o status do veículo pertence ao cadastro (frente 169, P-170-05).
+- Situação "à venda" é derivada da desmobilização liberada; desde a frente 171 o status do carro também muda: À venda
+  (liberado para venda), Perda total e Roubado (desmobilização por esse motivo ou sinistro de roubo/perda total), e volta
+  ao anterior se for cancelado/reaberto (`src/frota/situacao-patrimonial.js`). Carro vendido não é tocado.
 - NF-e de venda do ativo e transferência no Detran: fora do sistema (P-170-06).
 - Valores absurdos gravados (ex.: milhões de parcelas) são limitados a 360 nos cálculos.

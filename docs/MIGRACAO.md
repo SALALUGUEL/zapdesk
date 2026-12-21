@@ -141,8 +141,83 @@ o repositório**. Os testes usam só dados fictícios (CPFs gerados, placas TST�
 - Formato real da exportação do sistema antigo (aguardando o suporte): quando chegar, basta mapear as colunas
   (e salvar o mapeamento). Se vier banco de dados ou API em vez de planilha, converter para planilha primeiro.
 - Anexos (CNH, contratos assinados, fotos de vistoria) — dependem de download em lote pelo sistema antigo; a
-  importação de arquivos não está nesta ferramenta.
+  ferramenta para ligar os arquivos pela chave de origem está pronta (frente 171, aba 📎 Anexos).
 - Últimos números de contrato e de fatura/recibo por CNPJ — informados pelo dono/suporte.
+
+## Frente 171 — LOCAVIA completo, sem perda (src/migracao-locavia.js)
+
+**Formato real ainda não confirmado** (depende da exportação da InfoSistemas — P-23/P-04). O layout abaixo é o
+**provável**: um arquivo CSV/XLSX por entidade, primeira linha com os títulos. O nome da coluna não precisa bater:
+o mapeamento coluna → campo é feito (e salvo) na tela. Os testes (`test/171-*.test.js`) usam CSV fictício nesse layout.
+
+**Regras (valem para todas as entidades):**
+1. **Nenhum campo perdido:** a linha inteira da planilha (todas as colunas, inclusive as sem par) fica em `migr_raw`
+   ligada ao registro criado. Aparece no botão **🗂️ Dados de origem (LOCAVIA)** da ficha do carro e do cliente e na aba
+   **🔎 Dados de origem** (busca). Quem vê a ficha vê os dados de origem dela; `migracao.ver` vê tudo.
+2. **Simulação obrigatória com relatório de conferência:** contagens, soma, **em aberto por cliente**, divergências
+   agrupadas, **colunas sem par** e campos obrigatórios. Aba **🧮 Conferência LOCAVIA**: o mesmo por entidade, abertos
+   por cliente (lado SAL), a pagar importado e a **numeração** (último importado × próximo da SAL).
+3. **Idempotente pela chave de origem:** coluna `chave_origem` (código do LOCAVIA) ou a chave natural de cada
+   entidade (tabela abaixo). Chave já importada em lote não desfeito = **duplicada**; repetida no arquivo = recusada.
+4. **Numeração continua:** master, OS e sinistro usam o maior número + 1 (importar com o número do LOCAVIA já
+   continua); contrato RAC e fatura/recibo por CNPJ pela aba Numeração (o histórico trava números já usados).
+5. **Importação real só por pessoa** com `migracao.importar` (HUMAN_ONLY), depois da simulação e digitando IMPORTAR.
+6. **Nada automático:** conta a receber importada entra com **régua de cobrança pausada** (`dunning_paused = 1`) e
+   invisível no portal; master entra com **faturamento automático desligado** (fica anotado se estava ligado);
+   taxa paga entra "gerado" (sem conta a pagar nova); alienação entra "pagamento gerado" (as parcelas vêm do lote de
+   parcelas); NF de entrada entra "lançada" sem rascunho de conta a pagar; o **status do carro** vem só do arquivo de
+   veículos (sinistro/OS/contrato importados não mudam o carro). Nenhuma mensagem é enviada.
+7. **Anexos:** aba **📎 Anexos** — pacote ZIP (ou arquivos soltos) com o nome `CHAVE__arquivo.pdf` ou a pasta
+   `CHAVE/arquivo.pdf`; liga ao registro já importado com aquela chave de origem; simulação antes; gravar pede
+   IMPORTAR; arquivo cifrado em `DATA_DIR/migracao-anexos` (mesma chave dos documentos do CRM); o mesmo conteúdo não
+   entra duas vezes. Desfazer o lote tira a ligação (o arquivo cifrado fica).
+
+**Ordem recomendada:** clientes → condutores/endereços/contatos/crédito → veículos → tarifas RAC, Acordo, CaaS e
+taxas → contratos master → contratinhos → contratos RAC abertos → faturas em aberto → contas a receber/pagar →
+alienações → parcelas de alienação → OS → itens de OS → sinistros → desmobilizações → NF de entrada → multas →
+histórico (contratos/faturas/recibos encerrados) → anexos.
+
+**Cliente e veículo completos (169):** além das colunas do 118, o lote de clientes aceita `rg`, `rg_orgao`,
+`rg_emissao`, `rg_validade`, `estrangeiro`, `passaporte`, `sexo`, `estado_civil`, `nacionalidade`,
+`inscricao_estadual`, `inscricao_municipal`, `tipo_assinatura`, `situacao` (em curso/aprovado/em débito/bloqueado),
+`motivo_bloqueio`, `risco`, `limite_credito`, `validade_credito`, `grupo_economico`, `area_atuacao`,
+`dias_tolerancia`, `debito_automatico`, `taxa_adm`; o de veículos aceita todos os campos do cadastro LOCAVIA
+(MVA, classificação, ano modelo, combustível, CRV, portas, passageiros, CNPJ do proprietário e da compra, placa
+município/UF, pátio, combustível atual, localização, restrição e motivo, cliente reservado, contrato master,
+NF de compra, patrimônio, ordem de investimento, situação do proprietário, credor, implantação, estoque
+comercial, pedido, segmentações, itens de série, acessórios, venda prevista, anúncio, depreciação, tanque,
+seguro, custo fixo, revisão, venda e valor de mercado) e as situações À venda, Roubado, Perda total e Em preparação.
+Valor de lista não reconhecido (ex.: combustível "querosene") **não recusa a linha**: vira aviso e o texto fica nos
+dados de origem.
+
+| Entidade | Destino | Chave natural | Colunas obrigatórias | Demais colunas |
+|---|---|---|---|---|
+| Condutores (com ou sem cadastro de cliente) (`condutores`) | `crm_condutores` | CPF (ou cliente:nome) | `nome` | `cpf`, `cpf_cnpj_cliente`, `cnh`, `cnh_categoria`, `cnh_validade`, `cnh_registro`, `cnh_seguranca`, `cnh_uf`, `cnh_primeira`, `cnh_emissao`, `telefone`, `email`, `nascimento`, `rg`, `rg_orgao`, `mae`, `pai`, `sexo`, `estado_civil`, `interno`, `perfil`, `ativo`, `observacoes` |
+| Endereços (de clientes e condutores) (`enderecos`) | `crm_addresses` | doc:tipo:CEP:número | `logradouro` | `cpf_cnpj_cliente`, `cpf_condutor`, `tipo`, `cep`, `numero`, `complemento`, `bairro`, `cidade`, `uf`, `pais`, `principal`, `observacoes` |
+| Contatos (de clientes e condutores) (`contatos`) | `crm_contacts` | doc:nome:telefone:e-mail | `nome` | `cpf_cnpj_cliente`, `cpf_condutor`, `cargo`, `telefone`, `email`, `forma_contato`, `principal`, `observacoes` |
+| Análises de crédito (histórico) (`analises_credito`) | `crm_credit_analyses` | doc:data | `cpf_cnpj_cliente`, `data`, `resultado` | `limite`, `validade`, `fonte`, `analista`, `observacoes` |
+| Tarifas Acordo (preço combinado por cliente) (`tarifas_acordo`) | `rac_tariff_agreements` | doc:identificador | `cpf_cnpj_cliente`, `identificador`, `tipo`, `inicio` | `descricao`, `categoria`, `modelo`, `diaria`, `percentual`, `soma_progressivo`, `fim`, `ativo`, `observacoes` |
+| Tarifas RAC (balcão) por modelo — cria o modelo na Tabela de preços (`tarifas_rac`) | `vehicle_models` | categoria:marca:modelo | `categoria`, `marca`, `modelo`, `diaria` | `versao`, `ano`, `semanal`, `mensal`, `passageiros`, `valor_mercado`, `ativo` |
+| Tarifas CaaS / Fleet (modelo × prazo em meses) (`tarifas_caas`) | `fm_tariffs` | modelo:prazo:descrição | `modelo`, `prazo_meses`, `descricao`, `valor_periodo` | `descricao_periodo`, `descricao_caas`, `desconto`, `hora_extra`, `franquia_km`, `valor_km`, `km_livre`, `dias_periodo`, `cores`, `equipamentos`, `ativo` |
+| Taxas do veículo (IPVA, licenciamento… — um valor por linha; nenhuma conta a pagar é gerada) (`taxas_veiculo`) | `fleet_tax_values` | placa:exercício:tipo:vencimento | `placa`, `exercicio`, `tipo_taxa`, `valor`, `vencimento` | `emissao`, `fornecedor_doc`, `fornecedor`, `codigo_barras`, `natureza`, `situacao`, `observacoes` |
+| Contratos master (Fleet/CaaS) — faturamento automático entra DESLIGADO (`contratos_master`) | `fm_masters` | nº do master | `numero`, `m_customer_doc` | `situacao`, `cliente_nome`, `m_entity_id`, `m_kind`, `m_description`, `m_category`, `m_proposal_ref`, `m_start_date`, `m_term_value`, `m_term_unit`, `m_end_date`, `m_validity_basis`, `m_segment_business`, `m_segment_product`, `m_unit_id`, `m_customer_name`, `m_customer_phone`, `m_customer_email`, `m_termination_fine`, `m_return_allowed`, `m_renewal_type`, `m_renewal_days`, `m_seller_name`, `m_adjust_index`, `m_adjust_period`, `m_last_adjust_date`, `m_gen_measurement`, `m_charge_fuel`, `m_charge_km_excess`, `m_accumulate_km`, `m_km_on_close`, `m_charge_daily_diff`, `m_advance_billing`, `m_charge_daily_on_pickup`, `m_auto_billing`, `m_implement_plates`, `m_discount_pct_e2`, `m_measurement_lead_days`, `m_billing_day`, `m_prorata_base`, `m_invoice_type`, `m_expense_invoice`, `m_misc_invoice_type`, `m_fuel_invoice_type`, `m_invoice_per_vehicle`, `m_detail_periods`, `m_fixed_due`, `m_fixed_due_day`, `m_due_days`, `m_first_due_date`, `m_invoice_notes`, `m_usage`, `m_wash_freq`, `m_wash_simple_qty`, `m_wash_full_qty`, `m_damage_auth_days`, `m_damage_fee_kind`, `m_damage_fee_value`, `m_notes`, `m_cancel_notes` |
+| Contratinhos do master (um por placa; ABERTOS entram operacionais com o ciclo atual) (`contratinhos`) | `fm_contracts` | master/seq (ou placa) | `numero_master`, `placa`, `inicio`, `fim`, `valor_periodo` | `seq`, `modelo`, `situacao`, `valor_km`, `franquia_km`, `hora_extra`, `desconto`, `desconto_valor`, `condutor`, `cpf_condutor`, `entrega`, `km_saida`, `combustivel_saida`, `km_acumulado`, `adiantamento`, `observacoes` |
+| Contratos RAC (diária) ABERTOS — carro na rua: uso aberto na Frota + histórico (`rac_abertos`) | `fleet_uses` | nº do contrato | `numero`, `cpf_cnpj_cliente`, `placa`, `retirada` | `hora_retirada`, `devolucao_prevista`, `hora_devolucao`, `km_saida`, `combustivel_saida`, `valor_previsto`, `condutor`, `cnpj_empresa`, `observacoes` |
+| Faturas em aberto com parcelas (uma linha por parcela → conta a receber, régua pausada) (`faturas_abertas`) | `fin_entries` | CNPJ empresa:nº:parcela | `numero`, `cpf_cnpj_cliente`, `vencimento`, `valor` | `cnpj_empresa`, `emissao`, `parcela`, `total_parcelas`, `valor_recebido`, `valor_fatura`, `numero_contrato`, `placa`, `descricao`, `forma`, `observacoes` |
+| Contratos de alienação / financiamento (sem gerar pagamentos) (`alienacoes`) | `p170_alien_contracts` | nº do contrato | `numero`, `tipo`, `instituicao_doc`, `instituicao` | `cnpj_empresa`, `situacao`, `amortizacao`, `n_parcelas`, `inicio`, `termino`, `primeiro_vencimento`, `valor_parcela`, `taxa_mensal`, `iof`, `outras`, `garantia`, `entrada`, `residual`, `residual_vencimento`, `forma`, `placas`, `observacoes` |
+| Parcelas restantes de alienação (conta a pagar por parcela) (`alienacao_parcelas`) | `fin_entries` | contrato:parcela | `numero_contrato`, `parcela`, `vencimento`, `valor` | `rotulo`, `observacoes` |
+| Ordens de serviço (abertas e históricas) — número continua (`os_abertas`) | `fleet_work_orders` | nº da OS | `numero`, `placa`, `problema`, `abertura` | `tipo`, `situacao`, `previsao`, `conclusao`, `oficina`, `oficina_doc`, `km`, `total`, `custo_final`, `interna`, `documento`, `documento_fiscal`, `contrato`, `cnpj_empresa`, `observacoes` |
+| Itens das OS (material/serviço, reembolsável) (`os_itens`) | `fleet_work_order_items` | OS:item | `numero_os`, `descricao`, `unitario` | `item`, `tipo`, `quantidade`, `desconto_unitario`, `preventiva`, `reembolsavel`, `valor_reembolso`, `observacoes` |
+| Sinistros (o status do carro não é mudado pela importação) (`sinistros`) | `fleet_claims` | nº do sinistro | `numero`, `placa`, `data`, `descricao` | `tipo`, `tipo_locavia`, `situacao`, `hora`, `local`, `bo`, `numero_seguradora`, `condutor`, `condutor_doc`, `cpf_cnpj_cliente`, `franquia`, `estimado`, `aprovado_seguradora`, `indenizacao`, `data_indenizacao`, `observacoes` |
+| Desmobilizações / vendas de veículos (`desmobilizacoes`) | `fleet_disposals` | placa:data/situação | `placa` | `motivo`, `situacao`, `preco_pedido`, `descricao`, `comprador`, `comprador_doc`, `data_venda`, `valor_venda`, `km`, `data_prevista`, `observacoes` |
+| NF de entrada (compras) — entra lançada, sem gerar contas a pagar (`compras_nf`) | `p170_nf_entries` | CNPJ fornecedor:nº:série | `numero`, `fornecedor_doc`, `fornecedor`, `emissao`, `valor` | `serie`, `entrada`, `escrituracao`, `vencimento`, `impostos`, `desconto`, `frete`, `chave`, `modelo`, `especie`, `natureza`, `situacao`, `cnpj_empresa`, `observacoes` |
+
+**Rotas novas** (em `/api/migracao`): `GET /conferencia-locavia` · `GET /lotes/:id/conferencia` ·
+`GET /origem?tabela=&id=` · `GET /origem/busca?q=&entidade=` · `POST /anexos/simular` e `POST /anexos/importar`
+(multipart `entity`, `files`, `confirmacao`) · `GET /anexos/:id`.
+
+**Banco (só adiciona):** `171_migracao_raw` (`migr_raw`, `migr_attachments`) e `171_migracao_locavia`
+(`migr_batch_id` nas tabelas de destino novas). Auditoria nova: `migracao.anexos_importados`, `migracao.anexo_baixado`.
 
 ## Aparência e avisos (frente 136)
 - Tela no padrão visual da SAL (docs/UX-PADRAO.md e public/css/pessoas.css): indicadores em cartões, filtros em

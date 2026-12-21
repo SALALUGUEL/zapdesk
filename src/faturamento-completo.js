@@ -1,6 +1,6 @@
 import express from 'express';
 import { db } from './db.js';
-import { migration } from './core/migrate.js';
+import { migration, hasColumn } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { ValidationError, NotFoundError, isoDate } from './core/validate.js';
 import { PermissionError, requirePerm, can } from './core/permissions.js';
@@ -11,6 +11,8 @@ import { nationalFixedHolidays, companyHolidays, addDaysIso } from './core/horas
 import { createCompanyHoliday, archiveCompanyHoliday } from './horas-uteis.js'; // feriados: a MESMA tabela do calendário da empresa (legal_holidays)
 import { scopeOf, unitInScope, unitOfPlate } from './core/escopo.js';
 import { customerDoc, plateOf as plateOfReservation } from './rent/locacoes.js';
+import { situacaoInadimplencia, motivoTexto, toleranciaDias, setToleranciaDias } from './core/inadimplencia.js'; // 171: conceito único de inadimplente
+import { assertDesconto, baseDescontoBp, setBaseDescontoBp } from './desconto-alcada.js'; // 171: tipo comum de alçada de desconto
 
 // ---------------------------------------------------------------------------
 // FATURAMENTO COMPLETO (frente 168) — paridade com o LOCAVIA (manuais 10, 11, 23, 08 e 18).
@@ -271,7 +273,7 @@ const COMPANY_DEFAULTS = {
 };
 export function companyParams(cid) {
   const r = db.prepare('SELECT * FROM billing_company_params WHERE company_id = ?').get(cid);
-  return { ...COMPANY_DEFAULTS, ...(r || {}), company_id: cid, configured: !!r };
+  return { ...COMPANY_DEFAULTS, ...(r || {}), delinquency_days: toleranciaDias(cid), discount_max_bp: baseDescontoBp(cid), company_id: cid, configured: !!r }; // 171: tolerância e desconto base num lugar só
 }
 export function saveCompanyParams(cid, actor, b = {}) {
   const u = paramsEditor(actor);
@@ -287,8 +289,8 @@ export function saveCompanyParams(cid, actor, b = {}) {
   if (b.pass_admin_fee_mode !== undefined) { if (!FEE_MODES[b.pass_admin_fee_mode]) throw fail('TAXA', 'Modo da taxa administrativa dos repasses inválido'); v.pass_admin_fee_mode = b.pass_admin_fee_mode; }
   if (b.pass_admin_fee_percent !== undefined) v.pass_admin_fee_bp = bp(b.pass_admin_fee_percent, 'Taxa administrativa dos repasses') ?? 0;
   if (b.pass_admin_fee_value !== undefined) v.pass_admin_fee_cents = money(b.pass_admin_fee_value, 'Taxa administrativa dos repasses') ?? 0;
-  if (b.discount_max_percent !== undefined) v.discount_max_bp = bp(b.discount_max_percent, 'Desconto máximo sem alçada superior') ?? 0;
-  if (b.delinquency_days !== undefined) v.delinquency_days = intIn(b.delinquency_days, 0, 365, 'Dias de atraso para inadimplência') ?? 3;
+  if (b.discount_max_percent !== undefined) { v.discount_max_bp = bp(b.discount_max_percent, 'Desconto máximo sem alçada superior') ?? 0; setBaseDescontoBp(cid, v.discount_max_bp); } // 171: base única da alçada de desconto
+  if (b.delinquency_days !== undefined) { v.delinquency_days = intIn(b.delinquency_days, 0, 365, 'Dias de atraso para inadimplência') ?? 3; setToleranciaDias(cid, v.delinquency_days); } // 171: um lugar só
   if (b.fine_payment_discount_percent !== undefined) v.fine_payment_discount_bp = bp(b.fine_payment_discount_percent, 'Desconto no pagamento') ?? 0;
   if (b.fine_generate_payable !== undefined) v.fine_generate_payable = truthy(b.fine_generate_payable) ? 1 : 0;
   for (const k of ['fine_expense_category', 'fine_revenue_category', 'fine_payable_doc_type', 'fine_organ_category', 'os_revenue_category', 'os_purchase_doc_type']) if (b[k] !== undefined) v[k] = opt(b[k], 80);
@@ -359,20 +361,20 @@ const feeItem = (cid, doc, base, scope, what, origin, own = null) => {
 };
 
 // ---------- inadimplência (dono 21/12/2026: cliente inadimplente BLOQUEADO; só o administrador desbloqueia) ----------
-/** Inadimplente = cobrança de cliente em aberto vencida há mais de N dias (parâmetro da empresa, padrão 3). */
+/** Inadimplente = conceito ÚNICO (171, src/core/inadimplencia.js): cobrança vencida além da tolerância da empresa
+ *  (um lugar só, padrão 3) ou situação "em débito"/"bloqueado" do CRM; desbloqueio do administrador (aqui ou no Fleet). */
 export function customerBlock(cid, doc) {
   const d = onlyDigits(doc);
   if (!d) return { blocked: false, overdue_cents: 0, overdue_count: 0, release: null };
-  const days = companyParams(cid).delinquency_days ?? 3;
-  const limit = addDaysIso(today(), -days);
-  const o = db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(amount_cents - COALESCE(received_cents, 0)), 0) AS s, MIN(due_date) AS oldest FROM fin_entries WHERE company_id = ? AND audience = 'cliente' AND doc = ? AND status = 'aberto' AND due_date IS NOT NULL AND due_date < ?").get(cid, d, limit);
-  const release = db.prepare('SELECT r.*, u.name AS released_by_name FROM billing_customer_releases r LEFT JOIN users u ON u.id = r.released_by WHERE r.company_id = ? AND r.doc = ? AND r.revoked_at IS NULL AND r.valid_until >= ? ORDER BY r.id DESC LIMIT 1').get(cid, d, today()) || null;
-  return { blocked: o.n > 0 && !release, overdue: o.n > 0, overdue_cents: o.s, overdue_count: o.n, oldest_due: o.oldest || null, tolerance_days: days, release };
+  const s = situacaoInadimplencia(cid, d);
+  const release = s.desbloqueio?.origem === 'faturamento' ? { ...s.desbloqueio.row, released_by_name: s.desbloqueio.por } : s.desbloqueio ? { origem: s.desbloqueio.origem, id: s.desbloqueio.id, valid_until: s.desbloqueio.ate, reason: s.desbloqueio.motivo, released_by_name: s.desbloqueio.por } : null;
+  return { blocked: s.blocked, overdue: s.vencidos.count > 0, overdue_cents: s.vencidos.cents, overdue_count: s.vencidos.count, oldest_due: s.vencidos.oldest_due, tolerance_days: s.vencidos.tolerance_days,
+    release, motivos: s.motivos_ativos, motivo: motivoTexto(s), crm_situacao: s.crm?.situation || null };
 }
 /** Para nova locação/contrato (frente 167, contratos): recusa cliente inadimplente sem desbloqueio do administrador. */
 export function assertCustomerCanRent(cid, doc) {
   const b = customerBlock(cid, doc);
-  if (b.blocked) throw Object.assign(fail('CLIENTE_INADIMPLENTE', `Cliente inadimplente (${b.overdue_count} cobrança(s) vencida(s), ${brl(b.overdue_cents)}): bloqueado para nova locação/faturamento antecipado. Só o administrador desbloqueia, com motivo.`, 409), { block: b });
+  if (b.blocked) throw Object.assign(fail('CLIENTE_INADIMPLENTE', `Cliente inadimplente (${b.motivo || `${b.overdue_count} cobrança(s) vencida(s)`}, ${brl(b.overdue_cents)} vencido): bloqueado para nova locação/faturamento antecipado. Só o administrador desbloqueia, com motivo.`, 409), { block: b });
   return b;
 }
 export function releaseCustomer(cid, actor, b = {}) {
@@ -409,10 +411,9 @@ export function listDelinquents(cid, actor) {
 const isAdminUser = (actor) => actor?.type === 'user' && (actor.user?.role === 'admin' || !!actor.user?.is_superadmin);
 function checkDiscountAlcada(cid, actor, discount, base) {
   if (!(discount > 0) || !(base > 0)) return;
-  const max = companyParams(cid).discount_max_bp ?? 1000;
-  if (discount * 10000 > base * max && !isAdminUser(actor)) {
-    throw Object.assign(new PermissionError(`Desconto de ${(discount * 100 / base).toFixed(1).replace('.', ',')}% passa do limite da sua alçada (${(max / 100).toString().replace('.', ',')}%): peça ao administrador (alçada superior)`), { code: 'ALCADA' });
-  }
+  // 171: tipo comum de alçada de desconto (src/desconto-alcada.js); sem regra cadastrada, a alçada superior é o administrador
+  assertDesconto(cid, actor, { pct: (discount * 100) / base, valorCents: discount, origem: 'faturamento', rotulo: 'Desconto na fatura', superior: isAdminUser,
+    onRefuse: (lim, pct) => { throw Object.assign(new PermissionError(`Desconto de ${pct.toFixed(1).replace('.', ',')}% passa do limite da sua alçada (${String(lim).replace('.', ',')}%): peça ao administrador (alçada superior)`), { code: 'ALCADA' }); } });
 }
 
 // ---------- feriados e dia útil ----------
@@ -1026,8 +1027,8 @@ export function osBilling(cid, actor, id) {
   viewer(actor);
   const o = osRow(cid, actor, id);
   const ob = db.prepare('SELECT * FROM os_billing WHERE work_order_id = ?').get(o.id) || null;
-  const items = db.prepare(`SELECT it.id, it.kind, it.description, it.qty_milli, it.unit_cents, it.total_cents, COALESCE(b.reimbursable, 0) AS reimbursable, b.reimb_cents
-    FROM fleet_work_order_items it LEFT JOIN os_item_billing b ON b.item_id = it.id WHERE it.work_order_id = ? AND it.removed_at IS NULL ORDER BY it.position, it.id`).all(o.id);
+  const items = db.prepare(`SELECT it.id, it.kind, it.description, it.qty_milli, it.unit_cents, it.total_cents, ${OS170.reimb('b', 'it')} AS reimbursable, ${OS170.value('b', 'it', 'NULL')} AS reimb_cents
+    FROM fleet_work_order_items it LEFT JOIN os_item_billing b ON b.item_id = it.id WHERE it.work_order_id = ? AND it.removed_at IS NULL ORDER BY it.position, it.id`).all(o.id); // 171: reembolsável marcado na OS (170) também vale
   const reimb = items.filter((i) => i.reimbursable).reduce((s, i) => s + (i.reimb_cents ?? i.total_cents), 0);
   const lock = db.prepare("SELECT l.draft_id, i.number, i.id AS invoice_id FROM billing_origin_locks l LEFT JOIN invoices i ON i.id = l.invoice_id WHERE l.company_id = ? AND l.origin_type = 'os' AND l.origin_id = ? AND l.status = 'ativa'").get(cid, o.id) || null;
   const invoices = db.prepare(`SELECT i.id, i.number, i.issue_date, i.total_cents, i.status, COALESCE(x.doc_type, 'fatura') AS doc_type, ob.released_at, u.name AS released_by_name
@@ -1099,20 +1100,36 @@ export function listOsToPrepare(cid, actor) {
       AND NOT EXISTS (SELECT 1 FROM billing_origin_locks l WHERE l.company_id = o.company_id AND l.origin_type = 'os' AND l.origin_id = o.id AND l.status = 'ativa')
     ORDER BY o.finished_date DESC, o.id DESC LIMIT 300`).all(cid).filter((o) => plateVisible(cid, sc, o.plate));
 }
+// 171: a OS da frente 170 marca o item como reembolsável (fleet_work_order_items.reimbursable/reimburse_cents) e libera
+// para faturamento (fleet_work_orders.billing_released_at). Isso também vale aqui ("a faturar"), sem marcar de novo; a
+// marcação feita no Faturamento (os_item_billing) continua tendo prioridade quando existe.
+const OS170 = {
+  on: () => hasColumn('fleet_work_order_items', 'reimbursable') && hasColumn('fleet_work_orders', 'billing_released_at'),
+  reimb: (b, it) => (OS170.on() ? `COALESCE(${b}.reimbursable, ${it}.reimbursable, 0)` : `COALESCE(${b}.reimbursable, 0)`),
+  value: (b, it, fallback) => (OS170.on() ? `COALESCE(${b}.reimb_cents, CASE WHEN ${b}.item_id IS NULL THEN ${it}.reimburse_cents END, ${fallback})` : `COALESCE(${b}.reimb_cents, ${fallback})`),
+};
+/** Cliente da OS sem cadastro no Faturamento: o do contrato ligado na OS (170: contract_id → contracts → customers). */
+function osCustomer(cid, o) {
+  if (!o.contract_id) return null;
+  const c = db.prepare('SELECT c.number, cu.doc, cu.name FROM contracts c LEFT JOIN customers cu ON cu.id = c.customer_id WHERE c.id = ? AND c.company_id = ?').get(o.contract_id, cid);
+  return c?.doc ? { doc: c.doc, name: c.name, contract_number: c.number } : null;
+}
 function osComposition(cid, osId) {
   const o = db.prepare('SELECT * FROM fleet_work_orders WHERE id = ? AND company_id = ?').get(Number(osId), cid);
   if (!o) throw notFound('Ordem de serviço não encontrada');
   const ob = db.prepare('SELECT * FROM os_billing WHERE work_order_id = ?').get(o.id);
   const blocking = [];
-  if (!ob?.released_at) blocking.push('OS não liberada para faturamento.');
-  const rows = db.prepare(`SELECT it.id, it.description, it.total_cents, b.reimb_cents FROM fleet_work_order_items it JOIN os_item_billing b ON b.item_id = it.id
-    WHERE it.work_order_id = ? AND it.removed_at IS NULL AND b.reimbursable = 1 ORDER BY it.position, it.id`).all(o.id);
+  if (!ob?.released_at && !o.billing_released_at) blocking.push('OS não liberada para faturamento.');
+  const rows = db.prepare(`SELECT it.id, it.description, it.total_cents, ${OS170.value('b', 'it', 'it.total_cents')} AS reimb_cents FROM fleet_work_order_items it LEFT JOIN os_item_billing b ON b.item_id = it.id
+    WHERE it.work_order_id = ? AND it.removed_at IS NULL AND ${OS170.reimb('b', 'it')} = 1 ORDER BY it.position, it.id`).all(o.id);
+  const oc = ob?.customer_doc ? null : osCustomer(cid, o);
+  if (!ob?.customer_doc && !oc) blocking.push('Informe o cliente que reembolsa a OS (Faturamento › OS).');
   const num = `OS-${String(o.number).padStart(5, '0')}`;
   const items = rows.map((r) => item('cobranca', 'os', `${num} (${o.plate}) — ${r.description}`, r.reimb_cents ?? r.total_cents, { origin_type: 'os', origin_id: o.id }));
   if (!items.length) blocking.push('Sem item reembolsável.');
   const fi = feeItem(cid, ob?.customer_doc, items.reduce((s, i) => s + i.total_cents, 0), 'repasse', num, { origin_type: 'os', origin_id: o.id });
   if (fi) items.push(fi);
-  return { os: { id: o.id, number: num, plate: o.plate }, customer_doc: ob?.customer_doc || null, customer_name: ob?.customer_name || null, contract_number: ob?.contract_number || null, plate: o.plate, items, blocking,
+  return { os: { id: o.id, number: num, plate: o.plate }, customer_doc: ob?.customer_doc || oc?.doc || null, customer_name: ob?.customer_name || oc?.name || null, contract_number: ob?.contract_number || oc?.contract_number || o.contract_ref || null, plate: o.plate, items, blocking,
     total_cents: items.reduce((s, i) => s + i.total_cents, 0) };
 }
 
@@ -1197,7 +1214,10 @@ export function pendingToBill(cid, actor, q = {}) {
         valor_infracao_cents: p.infraction_cents, desconto_cents: p.discount_cents, taxa_adm_cents: p.admin_fee_cents, total_cents: p.total_cents, bloqueios: p.blocking });
     }
   } else if (origem === 'os') {
-    for (const ob of db.prepare("SELECT work_order_id FROM os_billing WHERE company_id = ? AND released_at IS NOT NULL ORDER BY released_at DESC LIMIT 500").all(cid)) {
+    const released = OS170.on() // 171: OS liberada na própria OS (170) também aparece no "a faturar"
+      ? db.prepare("SELECT work_order_id FROM (SELECT work_order_id, released_at AS at FROM os_billing WHERE company_id = ? AND released_at IS NOT NULL UNION SELECT id, billing_released_at FROM fleet_work_orders WHERE company_id = ? AND billing_released_at IS NOT NULL AND status = 'concluida') GROUP BY work_order_id ORDER BY MAX(at) DESC LIMIT 500").all(cid, cid)
+      : db.prepare("SELECT work_order_id FROM os_billing WHERE company_id = ? AND released_at IS NOT NULL ORDER BY released_at DESC LIMIT 500").all(cid);
+    for (const ob of released) {
       if (locked('os', ob.work_order_id)) continue;
       const p = osComposition(cid, ob.work_order_id);
       if (!plateVisible(cid, sc, p.plate)) continue;
@@ -1435,6 +1455,7 @@ export function discardDraft(cid, actor, id, reason) {
   db.transaction(() => {
     db.prepare("UPDATE invoice_drafts SET status = 'descartada', closed_at = ?, closed_by = ?, close_reason = ?, updated_at = ? WHERE id = ?").run(now(), u.id, why, now(), d.id);
     releaseDraftLocks(cid, d.id);
+    for (const h of draftDiscardHooks) h(cid, actor, d); // 171
     audit(cid, who(u), 'faturamento.rascunho_descartado', 'invoice_draft', d.id, { motivo: why });
   })();
   return draftDetail(cid, d.id);
@@ -1504,8 +1525,13 @@ export function emitDraft(cid, actor, id, b = {}) {
     create_fin: true,
   };
   payload[EXT_KEY] = { draft, deductions: minus.map((i) => ({ category: i.category, description: `${CATEGORIES[i.category] || i.category}: ${i.description}`.slice(0, 300), total_cents: i.total_cents, origin_type: i.origin_type, origin_id: i.origin_id })), substitutions: subs };
-  return issueInvoice(cid, actor, payload);
+  if (!draftEmitHooks.length) return issueInvoice(cid, actor, payload);
+  // 171: quem criou o rascunho por outra frente (ex.: Fleet master, source_ref "fm_billing:N") fecha o seu lado na mesma transação
+  return db.transaction(() => { const inv = issueInvoice(cid, actor, payload); for (const h of draftEmitHooks) h(cid, actor, d, inv); return inv; })();
 }
+/** 171: ganchos chamados quando um rascunho é emitido/descartado: (cid, actor, draft, invoice?) — ex.: Fleet master. */
+export const draftEmitHooks = [];
+export const draftDiscardHooks = [];
 
 /** Composição → rascunho (uma origem). */
 export function draftFromOrigin(cid, actor, origem, id, b = {}) {
