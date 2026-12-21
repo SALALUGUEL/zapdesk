@@ -756,3 +756,121 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 | Painel principal | Busca e e-mail escondíveis no ⚙️ Personalizar | ✅ | src/painel-exec.js, test/166 |
 | Painel principal | "Perguntar ao Lion" quando a busca não acha nada (o Lion só responde) | ✅ | public/busca-global.js |
 | Painel principal | Abas dos módulos montados por JS (Diretoria, Governança, Despesas, E-mail, Migração, Tarefas) na busca | ⬜ | hoje entram só como módulo |
+
+
+## Frente 167: Contrato Master Fleet/CaaS (21/12/2026)
+
+| Módulo | Funcionalidade | Situação | Evidência |
+|---|---|---|---|
+| Fleet/CaaS | Contrato master com abas completas e numeração do LOCAVIA | ✅ | src/fleet-master/store.js; test/frente167-fleet-master.test.js |
+| Fleet/CaaS | Contratinhos por placa e ciclo (gerar, movimentar, substituir, cancelar) | ✅ | /api/fleet-master/masters/:id/gerar-contratos, /contratos/:id/* |
+| Fleet/CaaS | Renovação mês cheio / mensal pró-rata / específico; alongar 1º período | ✅ | src/fleet-master/calc.js; test/frente167-calc.test.js |
+| Fleet/CaaS | Franquia de km, acumular, cobrar no encerramento, serviço flexível | ✅ | calc.js kmCharge/serviceCharge |
+| Fleet/CaaS | Calcular → Fechar → Faturar (rascunho) → aprovação humana → novo ciclo | ✅ | /calcular, /fechar, /faturar, /faturas/:id/aprovar |
+| Fleet/CaaS | Fatura antecipada e primeira cobrança | ✅ | /faturar-antecipado, /masters/:id/primeira-cobranca |
+| Fleet/CaaS | Nota de débito e recibo com numeração própria | 🟡 | funciona; qual documento usar em cada caso depende do contador (P-167d) |
+| Fleet/CaaS | Medição (PDF com marca, aprovar/reprovar, enviar) | 🟡 | o envio depende de SMTP (P-10) |
+| Fleet/CaaS | Encerramento com pró-rata, avarias, repasses e taxa administrativa de 20% | ✅ | /contratos/:id/encerrar[/simular] |
+| Fleet/CaaS | Inadimplente bloqueado; desbloqueio só pelo administrador | ✅ | /bloqueio, /desbloqueios |
+| Fleet/CaaS | Desconto acima de 10% só com alçada superior | ✅ | ligado ao tipo desconto_comercial das alçadas na frente 171 (src/desconto-alcada.js) |
+| Fleet/CaaS | Tarifas CaaS e planilha CSV | ✅ | /tarifas, /tarifas.csv, /tarifas/importar |
+| Fleet/CaaS | Assinatura digital do contrato | ⛔ | P-07 |
+| Fleet/CaaS | Importador LOCAVIA de masters e contratinhos | ✅ | frente 171 (src/migracao-locavia.js) |
+
+## Frente 168: faturamento completo (21/12/2026)
+
+| Módulo | Funcionalidade | Situação | Evidência |
+|---|---|---|---|
+| Faturamento | Parcelas/duplicatas com dia útil e feriados | ✅ | src/faturamento-completo.js installmentPlan; test 168 parcelas |
+| Faturamento | Faturamento em lote e agrupado por cliente | ✅ | POST /api/faturamento/lote; test 168 lote |
+| Faturamento | RAC encerrado sem cobrança em dobro (adiantamento/caução) | ✅ | racComposition; test 168 RAC |
+| Faturamento | Rascunho e medição (contrato master, API p/ 167) | ✅ | createDraft/generateMeasurement; test 168 |
+| Faturamento | Nota de débito | ✅ | doc_type nota_debito; test 168 |
+| Faturamento | Multa com taxa adm. 20% e conta a pagar ao órgão em rascunho | ✅ | fineComposition/createFinePayable; test 168 multa |
+| Faturamento | OS reembolsável: liberar e faturar | ✅ | releaseOs; test 168 OS |
+| Faturamento | Sinistro/franquia/avaria avulsas | ✅ | createCharge; test 168 franquia |
+| Faturamento | Bloqueio de inadimplente (desbloqueio admin) | ✅ | regra única em src/core/inadimplencia.js, ligada no Faturamento, Fleet e CRM (frente 171) |
+| Faturamento | Desconto por alçada (10%) | ✅ | checkDiscountAlcada; test 168 |
+| Faturamento | Campos fiscais NFS-e | 🟡 | invoice_fiscal; emissão depende de P-11 |
+| Faturamento | Emissão eletrônica NFS-e | ⛔ | P-11 |
+| Faturamento | Boleto/Pix por parcela | ⛔ | P-05 |
+| Faturamento | Alterar empresa / Substituir fatura | ⬜ | não feito |
+
+## Frente 169: cadastros do LOCAVIA, crédito e locação diária (21/12/2026)
+
+| Módulo | Funcionalidade | Situação | Evidência |
+|---|---|---|---|
+| Frota | Cadastro do veículo com todos os campos do LOCAVIA (MVA, CRV, posse, emplacamento, restrição, compra, implantação, pedido, venda, depreciação) | ✅ | src/frota/cadastro-locavia.js, migração 169_frota_cadastro, teste "campos do veículo" |
+| Frota | Saída e devolução com data, hora e combustível, e histórico de movimentações | ✅ | fleet_uses.start_time/return_time, tabela fleet_movements, GET /api/frota/movimentacoes |
+| Frota | Autorização de saída obrigatória para veículo com restrição | ✅ | fleet_exit_auths; a saída é recusada sem ela (teste) |
+| Frota | Taxas do veículo (IPVA, licenciamento, seguro) separadas, com parcelas, padrão por UF e geração de conta a pagar (só humano) | ✅ | fleet_tax_*, POST /taxas/valores/gerar-pagamento, `frota.taxas.pagar` HUMAN_ONLY |
+| Frota | Consulta FIPE automática | ⛔ | depende de serviço externo; só o código FIPE está guardado |
+| CRM | Cadastro completo de PF e PJ (RG, passaporte, IE, IM, estado civil, grupo econômico, área de atuação, categorias, vários endereços e contatos) | ✅ | src/crm/pessoas-locavia.js, migração 169_crm_pessoas |
+| CRM | Condutor avulso, CNH completa, gerar condutor, cliente ou fornecedor | ✅ | crm_condutores; rotas gerar-condutor, gerar-cliente, gerar-fornecedor |
+| CRM | Situação do cliente com bloqueio do inadimplente; só o administrador desbloqueia | ✅ | approveGuards e precheckHooks; `crm.desbloquear` HUMAN_ONLY; auditoria crm.cliente_desbloqueado |
+| CRM | "Em débito" automático por cobrança vencida (3 dias), sem desbloqueio automático | ✅ | sweepDebts de hora em hora e na aprovação (teste) |
+| CRM | Análise de crédito manual (limite, validade, parecer) | ✅ | crm_credit_analyses, `credito.analisar` HUMAN_ONLY |
+| CRM | Consulta a birô de crédito | ⛔ | depende de contrato com Serasa/SPC |
+| CRM | Carteira de vendedores | 🟡 | existe owner_id; falta a tela de carteira |
+| CRM | Anexos do condutor | ⬜ | não feito |
+| CRM | Aba Configurações Fiscais do cadastro | ⬜ | não confirmado nos prints |
+| Locação | Tarifas Acordo com prioridade sobre a de balcão (modelo > grupo > geral) | ✅ | rac_tariff_agreements, quoteRateHooks (teste) |
+| Locação | Avalista, fiador, responsável financeiro e condutores no contrato | ✅ | rac_parties; lista no HTML do contrato antes do hash (teste) |
+| Locação | Contrato de balcão sem reserva prévia (tudo ou nada) | ✅ | POST /api/rent/rac/balcao (teste de rollback) |
+| Locação | Desconto máximo por grupo de usuários (base de 10%) | ✅ | rac_discount_limits; erro DESCONTO_ACIMA_DO_LIMITE |
+| Locação | Taxa administrativa em % no fechamento (padrão de 20%, por empresa e por cliente) | ✅ | closingLineHooks; customers.admin_fee_pct |
+| Locação | Contrato master | ✅ | frente 167 |
+| Faturamento | Aba Fatura do cadastro | ⬜ | frente 168 |
+
+## Frente 170: patrimônio, OS, sinistros e compras (21/12/2026)
+
+| Módulo | Funcionalidade | Situação | Evidência |
+|---|---|---|---|
+| Frota/Patrimônio | Contrato de alienação/financiamento (Price/SAC, entrada, taxa, prazo, residual, balões, simulação, parcelas em rascunho, quitação, cancelamento, relatório de dívida) | ✅ | src/frota/alienacao.js; test/170 |
+| Financeiro | Rascunhos de contas a pagar/receber com aprovação humana | ✅ | src/frota/p170-base.js (approveDrafts) |
+| Frota/Patrimônio | Implementos/carretas: classificação e engate/desengate com histórico | ✅ | src/frota/implementos.js |
+| Manutenção | OS interna/externa com catálogo de serviços, unidades, reembolsáveis, pagamentos, OS→requisição, autorização de saída, replicar, CSV | ✅ | src/frota/os-170.js |
+| Manutenção | Plano de manutenção (km/meses, tolerâncias, modelos, desprezar, gerar OS, agenda) | ✅ | src/frota/plano-170.js |
+| Frota/Venda | Desmobilização (checklist pré-venda, desconto técnico, aprovações, liberação à venda) e venda (conta a receber em rascunho, documento de venda, devolução) | 🟡 | src/frota/desmob-170.js; status do veículo depende da frente 169 |
+| Sinistros | Tipos, local, vítima, condutor, terceiros/testemunhas, BO, seguradora, franquia, cobranças, reabertura, recuperação | ✅ | src/frota/sinistros-170.js |
+| Compras | Requisição→cotação→OC com campos extras, pagamentos da OC em rascunho, replicar, impressão | ✅ | src/compras-170.js |
+| Fiscal/Compras | NF de entrada com itens, impostos por item, retenções, CFOP (formato), natureza, chave com DV, parcelas em rascunho, importação de XML | 🟡 | src/compras-170.js; regras fiscais com o contador (P-170-01/02/07) |
+
+## Frente 171: importador do LOCAVIA sem perda e vínculos entre frentes (21/12/2026)
+
+| Módulo | Funcionalidade | Situação | Evidência |
+|---|---|---|---|
+| Migração | Importação LOCAVIA de todas as entidades 167–170 (cadastros, tarifas, contratos abertos, financeiro em aberto, frota) | ✅ | src/migracao-locavia.js; test/171-migracao-locavia.test.js |
+| Migração | Nenhum campo perdido: linha bruta por registro, consultável na ficha | ✅ | migr_raw; GET /api/migracao/origem; public/migracao-locavia.js |
+| Migração | Relatório de conferência na simulação e conferência geral LOCAVIA | ✅ | GET /api/migracao/conferencia-locavia, /lotes/:id/conferencia |
+| Migração | Anexos por ZIP ligados pela chave de origem | ✅ | POST /api/migracao/anexos/*; migr_attachments (cifrado) |
+| Migração | Formato real da exportação LOCAVIA | ⛔ | depende da InfoSistemas (P-23/P-04) |
+| Comercial | Inadimplente único com tolerância única (Faturamento/Fleet/CRM) | ✅ | src/core/inadimplencia.js; test/171-amarracoes.test.js |
+| Comercial | Desconto acima da base pela alçada (tipo desconto_comercial) | ✅ | src/desconto-alcada.js; test/171-amarracoes.test.js |
+| Frota | Status À venda/Roubado/Perda total pela desmobilização e sinistro | ✅ | src/frota/situacao-patrimonial.js |
+| Faturamento | OS 170 reembolsável no "a faturar" | ✅ | src/faturamento-completo.js (OS170); test/171-amarracoes.test.js |
+| Fleet | Rascunho do master enviado ao Faturamento (emitir fecha e renova) | ✅ | POST /api/fleet-master/faturas/:id/enviar-faturamento |
+
+## Frente 172: decisões delegadas de 21/12 como padrões (21/12/2026)
+
+| Módulo | Funcionalidade | Situação | Evidência |
+|---|---|---|---|
+| Core | Padrões das decisões de 21/12 (aplicar/conferir sem sobrescrever) | ✅ | src/decisoes-172.js, test/frente172-decisoes.test.js |
+| Financeiro | Multa 2%/juros 1% aguardando o jurídico + régua −3/0/+3/+10/+30 | 🟡 | src/cobranca.js (pendente_juridico) |
+| Financeiro | Fatura "em acordo" (P-53) | ✅ | src/cobranca.js sairDoAcordo |
+| Financeiro | Reajuste anual IPCA padrão (P-48) | ✅ | src/fin-reajuste.js comPadrao |
+| Compras | Justificativa obrigatória (P-35) / envio do pedido "Compras — SAL" (P-68) | 🟡 | src/compras.js; src/decisoes-172.js (falta o e-mail do setor) |
+| Atendimento | SLA 15 min / 2 h fora do expediente, motivos (P-38) | ✅ | src/atendimento-avancado.js |
+| Core | Expediente e feriados de Cuiabá com fonte (P-44) | 🟡 | src/core/horas-uteis.js (falta o feriado de MT) |
+| Segurança | Perfis por papel, "CRM: somente ver", filtro P-55 | ✅ | src/seguranca.js, src/core/escopo-p55.js |
+| Licitações | Reserva pelo valor contratado (P-61) | ✅ | src/licitacoes/reserva.js |
+| Multiempresa | Canal WhatsApp por empresa (P-49), setores por empresa (P-67) | ✅ | src/core/canal-empresa.js, src/core/setores-empresa.js |
+| Locações | Tarifa por período, temporada, frota real | ⬜ | tarefas decisao_172 (após a migração) |
+
+## Frente 173: e-mails com a marca SAL e revisão de frota em lote (21/12/2026)
+
+| Módulo | Funcionalidade | Situação | Evidência |
+|---|---|---|---|
+| Marca/E-mail | E-mails do SMTP com a marca SAL (texto + HTML, logo oficial por cid; Pantanal sem marca; opção de desligar) | ✅ | src/core/mailer-marca.js, src/core/mailer.js, test/frente173-email-marca.test.js, docs/MARCA-SAL.md §5 |
+| Marca/E-mail | Aparência do e-mail de marca nos leitores reais (Outlook, Gmail, modo escuro) | 🟡 | não confirmado: só MIME montado e render no Chrome |
+| Frota | Revisão em lote: custo fixo, documento de seguro × apólice, parcelas do prêmio (P-65/P-69/P-72) | ✅ | src/frota/revisao-lote.js, public/frota-revisao-lote.js, test/frente173-revisao-lote.test.js, docs/FROTA.md |

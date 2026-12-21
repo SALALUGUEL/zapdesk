@@ -12,7 +12,7 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 | P-06 | Fornecedor da API de rastreamento já contratada e acesso à documentação/credencial | Dono | Rastreamento e telemetria | aberta |
 | P-07 | Clicksign: conta e token de API (sandbox primeiro) | Dono | Assinatura digital de contratos | aberta |
 | P-08 | Servidor ou ambiente de **homologação** separado. Exige decisão de infraestrutura e possivelmente custo. | Dono (autorização) | Homologação formal antes da produção | aberta |
-| P-09 | WhatsApp API oficial (Meta): conta empresarial verificada e número | Dono | Canal oficial | aberta |
+| P-09 | WhatsApp API oficial (Meta): conta empresarial verificada e número | Dono | Canal oficial | aberta — 21/12: verificação da empresa enviada pelo dono ao Meta, "Em revisão" (cerca de 2 dias úteis) |
 | P-10 | E-mail (SMTP da Locaweb) para enviar códigos e avisos por e-mail. A senha deve ser digitada pelo dono na tela Ajustes, nunca no chat. | Dono | Login por e-mail no site | **decidida em 17/12/2026**: cada pessoa usa o próprio e-mail dentro da plataforma (receber e enviar, com histórico e anexos guardados), módulo E-mail em construção. Falta cada pessoa cadastrar a própria caixa e senha na tela (nunca no chat) |
 | P-11 | Certificado digital e prefeitura para NFS-e (e NF-e de entrada para Compras, M11); regime tributário de cada CNPJ. **Fiscal (M16) pronto como estimativa; a NFS-e continua bloqueada.** Dados fiscais que o contador precisa confirmar (ver docs/FISCAL.md): (1) regime de cada CNPJ e data de início; (2) **tabelas**: anexos do Simples usados e a repartição (percentual do ISS na locação), percentuais de presunção e alíquotas do Presumido, vigência de alterações legais recentes, alíquotas de CBS/IBS de 2027 em diante — as de referência estão marcadas "conferir"; (3) **ISS**: se cada tipo de receita tem ISS (locação de bens móveis em geral não tem — Súmula Vinculante 31) e a alíquota de cada município; (4) **tipos de receita**: o que compõe a receita bruta (venda de seminovos, reembolsos, multas repassadas) e o anexo de cada um; (5) base competência ou caixa e início de atividade de cada CNPJ, e a receita dos meses anteriores ao sistema (RBT12); (6) **calendário de obrigações**: prazos do ISS municipal, EFD-Contribuições, DCTFWeb/EFD-Reinf, ECF e opção do Lucro Real. | Dono e contador | NFS-e; fiscal com números conferidos | adiada pelo dono em 17/12/2026 ("NFS depois vejo") |
 | P-12 | SENATRAN/DETRAN: convênio ou credencial para consulta de multas | Dono | Consulta automática de multas | aberta |
@@ -96,3 +96,33 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 - P-78 (21/12, frentes 161–163): artes que dependem de material novo da agência — vídeo tutorial do portal (gravado com o logo antigo) e os 3 banners da página inicial (cores fora da paleta); licença da fonte Neo Sans Std se quiser usá-la em textos (custo). Quem: dono.
   - **21/12:** banners e vídeo refeitos na marca oficial (frente 165, a pedido do dono). Resta só a licença da Neo Sans Std, se o dono quiser (custo).
 
+
+## Pendências das frentes 167–173 (21/12/2026)
+
+- P-167a (dono): atraso depois do término do contrato master cobra hora extra (padrão atual) ou diária pró-rata? A opção já existe em Configuração.
+- P-167b (dono): no mês quebrado, a franquia de km deve ser proporcional? Hoje é a franquia inteira.
+- P-167c (dono/InfoSistemas): o "Tipo pró-rata" do LOCAVIA tem outras opções além de "30 dias" e "dias do mês"? Não confirmado pelos prints.
+- P-167d (contador): recibo × nota de débito na locação.
+- P-167e e P-167f: **feitas na frente 171** (desconto pela alçada desconto_comercial; importador de masters e contratinhos).
+- P-168a (dono/financeiro): conferir as decisões técnicas do faturamento completo (base da taxa administrativa de 20%, repasse de multa ao órgão, prazo de bloqueio).
+- P-168b (contador): ajuste contábil das cobranças substituídas que já estavam contabilizadas.
+- P-168c (jurídico): conferir o texto da nota de débito e o modelo da medição.
+- P-168d: "Alterar empresa" e "Substituir fatura" do LOCAVIA ainda não feitos.
+- P-169a (dono/equipe): Carteira de vendedores (falta a tela), anexos do condutor e aba "Configurações Fiscais" do cadastro (não confirmada nos prints).
+- P-169b (terceiros, custo): consulta FIPE automática e birô de crédito (Serasa/SPC) dependem de contrato — não contratado.
+- P-170-01 (contador): regras fiscais da NF de entrada (CST, alíquotas, natureza por item).
+- P-170-02: validar o CFOP contra a tabela oficial (hoje só o formato).
+- P-170-05: **feita na frente 171** (À venda/Roubado/Perda total pela desmobilização e pelo sinistro).
+- P-170-06 (contador/despachante): NF-e de venda do ativo e transferência no Detran.
+- P-170-07: conferir no MOC oficial a regra do dígito verificador da chave NF-e (portal fora do ar em 21/12).
+- P-171a (InfoSistemas): layout real de cada arquivo da exportação LOCAVIA e anexos em lote (liga com P-04/P-23).
+- P-171b (dono): cadastrar as faixas de alçada do tipo desconto_comercial em Governança › Alçadas. Sem regra, vale a alçada superior (administrador ou fleet.aprovar).
+- P-171c (dono): confirmar a tolerância única de 3 dias para inadimplente.
+- P-171d (dono/equipe): contratos RAC abertos no corte entram como uso aberto na Frota, com encerramento faturado à mão — decidir se basta.
+- P-171e (equipe): conferir antes de religar o faturamento automático dos masters importados.
+- P-172a (dono): cadastrar o e-mail do setor de compras (sem ele o envio ao fornecedor é recusado).
+- P-172b (jurídico, depois financeiro): conferir a cláusula de multa 2%/juros 1%; até lá nenhum encargo é calculado.
+- P-172c (equipe): cadastrar o feriado estadual de MT só com o ato oficial.
+- P-172d (administrador): depois da publicação, conferir os padrões aplicados em Ajustes (GET /api/decisoes-172).
+- P-173a (dono/equipe): mandar um e-mail de teste real e conferir o logo no Gmail e no Outlook do celular.
+- P-65, P-69 e P-72 continuam, agora numa tela só: Frota › ✅ Revisão em lote (equipe da Frota/Financeiro).
