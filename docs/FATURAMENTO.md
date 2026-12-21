@@ -211,6 +211,28 @@ API (montada em `/api/faturamento`): `POST /rascunhos/:id/alterar-empresa` `{ en
 `POST /faturas/:id/substituir` `{ motivo, entity_id?, issue_date?, due_date?, notes? }`, `POST /faturas/:id/alterar-empresa`
 `{ entity_id, motivo }`, `GET /faturas/:id/substituicoes`.
 
-Pendências: fatura de rascunho vindo do Fleet Master — o faturamento do contrato master continua apontando para a fatura
-original (o clone não leva a origem); nota fiscal já registrada na original precisa ser tratada (cancelada/substituída) no
+Pendências: ~~fatura de rascunho vindo do Fleet Master continua apontando para a original~~ **resolvido na frente 175**
+(veja abaixo); nota fiscal já registrada na original precisa ser tratada (cancelada/substituída) no
 emissor fiscal externo — o SAL só registra.
+
+## Fatura do contrato master substituída (175, P-174a)
+
+Arquivos: `src/fleet-master/substituicao-175.js` (migração `175_a_fleet_fatura_substituida`: tabela `fm_billing_invoices`, só
+acrescenta), gancho `invoiceReplaceHooks` em `src/faturamento-174.js`, `public/frente175.js`, `public/fleet-master.js`.
+Testes: `test/175-fatura-master.test.js`.
+
+- Substituir (ou alterar a empresa de) uma fatura emitida pelo Contrato Master — aprovada no master ou enviada ao Faturamento
+  pela 171 — faz a **nova herdar o vínculo** na mesma transação: `fm_billings.invoice_id` passa para a nova; o ciclo, os
+  contratinhos (`fm_billing_contracts`) e a medição (dos mesmos contratinhos) continuam os mesmos — nada é refeito nem renovado
+  de novo. Substituição em cadeia segue até a vigente.
+- Histórico preservado em `fm_billing_invoices` (original "substituída", com a nova, o motivo, quem e quando; nova "vigente"),
+  em `fm_history` do master e na auditoria `fleet.fatura_substituida`. A original continua existindo (cancelada).
+- O detalhe da fatura no 🧾 Faturamento mostra o cartão "🚚 Contrato master" (vigente ou substituída, contratinhos, medições);
+  o master mostra a fatura vigente e as substituídas (aba Faturas e detalhe do rascunho).
+- Só pessoa com `faturamento.emitir` + `faturamento.substituir` (HUMAN_ONLY): o gancho só roda dentro de `replaceInvoice`, que
+  recusa o Lion e as rotinas (teste).
+- A migração corrige as substituições feitas antes da 175 (segue `invoice_replacements` até a vigente), sem apagar nada, e
+  registra no histórico do master.
+
+API: `GET /api/fleet-master/fatura-faturamento/:invoiceId/vinculo` (`faturamento.ver` ou `fleet.ver`; escopo de unidade do master).
+

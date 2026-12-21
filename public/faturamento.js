@@ -257,6 +257,7 @@
       ${can && (x.links || []).some((l) => !l.revoked_at && l.expires_at * 1000 > Date.now()) ? `<p class="muted small-note">Há ${(x.links || []).filter((l) => !l.revoked_at && l.expires_at * 1000 > Date.now()).length} link(s) da fatura válido(s) enviado(s) ao cliente. <button type="button" class="btn small" id="ftRevokeLinks">Revogar links</button></p>` : ''}`;
     window.ftCompletoDetail?.(x, $('#ftDetail')); // 168: parcelas, abatimentos, formas, fiscal, consolidação
     window.ft174Detail?.(x, $('#ftDetail')); // 174: substituir fatura e alterar empresa (public/frente174.js)
+    window.ft175Detail?.(x, $('#ftDetail')); // 175: fatura do contrato master (vigente e substituídas) (public/frente175.js)
     pane('ftDetail');
     const toggle = (id) => ['#ftPayForm', '#ftPartForm', '#ftNfForm', '#ftRevForm', '#ftSendForm'].forEach((s) => $(s).classList.toggle('hidden', s !== id || !$(s).classList.contains('hidden')));
     $('#ftRevBtn')?.addEventListener('click', () => toggle('#ftRevForm'));

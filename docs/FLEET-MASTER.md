@@ -110,6 +110,10 @@ Mais estas regras:
 - **171**: o rascunho de FATURA do master pode ir para o Faturamento (`POST /api/fleet-master/faturas/:id/enviar-faturamento`,
   `createDraft` da 168): emitir lá fecha o rascunho do master e renova o ciclo na mesma transação; descartar lá devolve
   o rascunho ao master. O inadimplente é o mesmo conceito do Faturamento/CRM (`src/core/inadimplencia.js`).
+- **175 (P-174a)**: fatura do master substituída no 🧾 Faturamento (🔁 Substituir / 🏢 Alterar empresa) — a nova herda o
+  vínculo (`fm_billings.invoice_id`), o ciclo/contratinhos/medição continuam os mesmos, e o histórico fica em
+  `fm_billing_invoices` + `fm_history` + auditoria `fleet.fatura_substituida`. O master mostra a fatura vigente e as substituídas.
+  Detalhes em `docs/FATURAMENTO.md` › "Fatura do contrato master substituída (175)". `src/fleet-master/substituicao-175.js`.
 - Dependem de terceiros:
   - assinatura digital (P-07);
   - boleto registrado (P-05);

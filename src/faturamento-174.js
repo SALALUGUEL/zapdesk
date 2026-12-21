@@ -131,6 +131,13 @@ function cloneDraft(cid, uid, src, over) {
 }
 
 /**
+ * 175 (P-174a): quem gerou a fatura por outra frente (ex.: Contrato Master Fleet, src/fleet-master/substituicao-175.js)
+ * passa o vínculo para a nova. Chamados DENTRO da transação da substituição (falhou o gancho, nada é cancelado), só
+ * depois da checagem de pessoa/permissão: h(cid, actor, { original, nova, replacementId, reason, kind }).
+ */
+export const invoiceReplaceHooks = [];
+
+/**
  * Substitui a fatura: cancela a original (motivo) e emite a nova vinculada. b: { motivo, entity_id?, issue_date?,
  * due_date?, notes? }. kind 'troca_empresa' exige entity_id diferente do atual.
  */
@@ -190,8 +197,9 @@ export function replaceInvoice(cid, actor, id, b = {}, kind = 'substituicao') {
       inv = issueInvoice(cid, actor, payload);
     }
     const t = now();
-    db.prepare(`INSERT INTO invoice_replacements (company_id, original_invoice_id, new_invoice_id, kind, reason, from_entity_id, to_entity_id, original_draft_id, new_draft_id, changes_json, user_id, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(cid, x.id, inv.id, kind, why, x.entity_id, toEntity, srcDraft?.id ?? null, newDraftId, JSON.stringify(changes), u.id, t);
+    const replId = Number(db.prepare(`INSERT INTO invoice_replacements (company_id, original_invoice_id, new_invoice_id, kind, reason, from_entity_id, to_entity_id, original_draft_id, new_draft_id, changes_json, user_id, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(cid, x.id, inv.id, kind, why, x.entity_id, toEntity, srcDraft?.id ?? null, newDraftId, JSON.stringify(changes), u.id, t).lastInsertRowid);
+    for (const h of invoiceReplaceHooks) h(cid, actor, { original: x, nova: inv, replacementId: replId, reason: why, kind }); // 175: ex.: a nova herda o vínculo com o contrato master
     if (toEntity !== x.entity_id) db.prepare('INSERT INTO invoice_entity_changes (company_id, draft_id, invoice_id, from_entity_id, to_entity_id, reason, user_id, created_at) VALUES (?, NULL, ?, ?, ?, ?, ?, ?)').run(cid, x.id, x.entity_id, toEntity, why, u.id, t);
     note(cid, x.id, `${label}: substituída pela fatura nº ${inv.number}${toEntity !== x.entity_id ? ` de outra empresa do grupo` : ''}. Motivo: ${why}`, u.id);
     note(cid, inv.id, `Emitida em substituição à fatura nº ${x.number}. Motivo: ${why}`, u.id);

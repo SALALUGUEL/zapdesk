@@ -1,0 +1,5 @@
+/* Frente 175 — anexos/PDF/e-mail da reserva e fatura do contrato master (public/frente175.js). Só o que o ds.css não tem. */
+.f175-check { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.f175-check input { width: 20px; height: 20px; flex: none; }
+#cdDocs175 .ds-toolbar { flex-wrap: wrap; }
+#cdDocs175 .com-hist li { overflow-wrap: anywhere; }

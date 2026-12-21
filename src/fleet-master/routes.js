@@ -4,6 +4,7 @@ import express from 'express';
 import multer from 'multer';
 import { companyOf } from '../core/tenancy.js';
 import * as S from './store.js';
+import { masterLinkOfInvoice } from './substituicao-175.js'; // 175: fatura substituída herda o vínculo
 
 export function fleetMasterRouter({ auth }) {
   S.loadFrota().catch((err) => console.error('Fleet master: módulo de frota indisponível', err));
@@ -89,6 +90,7 @@ export function fleetMasterRouter({ auth }) {
   r.get('/faturas/:id/documento', auth, html((req) => S.billingDocPage(cid(req), actor(req), req.params.id)));
   r.post('/faturas/:id/aprovar', auth, wrap((req) => S.approveDraft(cid(req), actor(req), req.params.id, b(req))));
   r.post('/faturas/:id/enviar-faturamento', auth, wrap((req) => S.sendToBilling168(cid(req), actor(req), req.params.id, b(req)))); // 171: rascunho pela 168 (createDraft)
+  r.get('/fatura-faturamento/:invoiceId/vinculo', auth, wrap((req) => masterLinkOfInvoice(cid(req), actor(req), req.params.invoiceId))); // 175: a fatura do Faturamento é de um master? (vigente/substituídas)
   r.post('/faturas/:id/descartar', auth, wrap((req) => S.discardDraft(cid(req), actor(req), req.params.id, b(req))));
 
   // medição

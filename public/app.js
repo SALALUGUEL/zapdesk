@@ -3734,6 +3734,7 @@ async function openComDetail(id) {
   loadResvContract(d);
   window.resvLocalBox?.(d, () => openComDetail(d.id)); // local de entrega/retirada (public/reserva-local.js)
   window.resvVeic174?.(d, () => openComDetail(d.id)); // 174: tipo da reserva e veículo separado (public/frente174.js)
+  window.resvDocs175?.(d, () => openComDetail(d.id)); // 175: anexos, PDF e e-mail da reserva (public/frente175.js)
   window.rentResvBox?.(d, () => openComDetail(d.id)); // 086 SAL RENT: prorrogação e fechamento da locação (public/rent.js)
   if (window.mktResvBox) window.mktResvBox(d); else $('#cdMkt')?.remove(); // 109: origem do lead e cupom (public/marketing.js)
   $('#cdOpenChat')?.addEventListener('click', () => { $('#comDlg').close(); openChat(d.chat_id); });

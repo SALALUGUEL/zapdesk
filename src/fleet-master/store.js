@@ -660,7 +660,7 @@ export function masterDetail(cid, actor, id) {
   }
   const contracts = db.prepare('SELECT * FROM fm_contracts WHERE master_id = ? ORDER BY seq').all(m.id).map(decorateContract);
   const billings = db.prepare('SELECT id, number, kind, doc_type, group_kind, status, plate, issue_date, due_date, total_cents, invoice_id, doc_number FROM fm_billings WHERE master_id = ? ORDER BY id DESC').all(m.id)
-    .map((x) => ({ ...x, kind_label: BILLING_KIND[x.kind], doc_label: DOC_TYPES[x.doc_type] }));
+    .map((x) => ({ ...x, kind_label: BILLING_KIND[x.kind], doc_label: DOC_TYPES[x.doc_type], ...invoiceLinks175(x) }));
   const byPlate = {};
   for (const c of contracts.filter((x) => x.status !== 'cancelado')) {
     const p = byPlate[c.plate] ||= { plate: c.plate, available_at: c.available_at, delivered_at: c.delivered_at, end_at: c.end_at, contracts: 0 };
@@ -1472,7 +1472,20 @@ export function billingDetail(cid, actor, id) {
   P.ver(actor);
   const { x, m } = billingRow(cid, actor, id);
   return { ...x, lines: json(x.lines_json, []), lines_json: undefined, doc_html: undefined, kind_label: BILLING_KIND[x.kind], doc_label: DOC_TYPES[x.doc_type],
-    master: { id: m.id, number: m.number, description: m.description }, contracts: db.prepare('SELECT bc.contract_id, bc.cents, c.seq, c.plate FROM fm_billing_contracts bc JOIN fm_contracts c ON c.id = bc.contract_id WHERE bc.billing_id = ?').all(x.id) };
+    master: { id: m.id, number: m.number, description: m.description }, contracts: db.prepare('SELECT bc.contract_id, bc.cents, c.seq, c.plate FROM fm_billing_contracts bc JOIN fm_contracts c ON c.id = bc.contract_id WHERE bc.billing_id = ?').all(x.id),
+    ...invoiceLinks175(x) };
+}
+/** 175 (P-174a): faturas que o rascunho já teve — a vigente (fm_billings.invoice_id) e as substituídas no Faturamento
+ *  (fm_billing_invoices, src/fleet-master/substituicao-175.js). Sem substituição: só a vigente, como antes. */
+function invoiceLinks175(x) {
+  if (!x.invoice_id) return { fatura_vigente: null, faturas_substituidas: [] };
+  const inv = db.prepare('SELECT id, number, status, total_cents, due_date FROM invoices WHERE id = ?').get(x.invoice_id) || { id: x.invoice_id };
+  const hasT = !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'fm_billing_invoices'").get();
+  const old = hasT ? db.prepare(`SELECT l.invoice_id, l.replaced_by_invoice_id, l.superseded_at, i.number, i.status, i.total_cents, i.cancel_reason, n.number AS replaced_by_number, n2.reason, u.name AS user_name
+    FROM fm_billing_invoices l JOIN invoices i ON i.id = l.invoice_id LEFT JOIN invoices n ON n.id = l.replaced_by_invoice_id
+    LEFT JOIN fm_billing_invoices n2 ON n2.billing_id = l.billing_id AND n2.invoice_id = l.replaced_by_invoice_id LEFT JOIN users u ON u.id = n2.user_id
+    WHERE l.billing_id = ? AND l.status = 'substituida' ORDER BY l.id DESC`).all(x.id) : [];
+  return { fatura_vigente: inv, faturas_substituidas: old };
 }
 export function listBillings(cid, actor, f = {}) {
   P.ver(actor);
