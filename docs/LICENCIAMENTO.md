@@ -28,6 +28,7 @@ O núcleo antigo do atendimento (conversas, mensagens, respostas rápidas, etiqu
 
 - **Usuários do licenciado:** o administrador da matriz libera a si mesmo o acesso à empresa do licenciado como administrador (menu do usuário › **🏢 Acessos a outras empresas**), troca a empresa ativa no topo e cadastra a equipe em Configurações › Usuários. Os usuários ficam **presos à empresa do licenciado** (empresa de origem = a dele); o administrador do licenciado também cadastra a própria equipe.
 - **Sem conversas da SAL:** quem está com a empresa do licenciado ativa recebe **403** em todas as rotas do atendimento (conversas, mensagens, arquivos, setores, respostas rápidas, etiquetas, chat interno, relatórios, configurações gerais, backup, WhatsApp), o tempo real recusa a conexão, a fila e o chat interno não o avisam e o CRM dele não puxa conversa nem arquivo pelo número. A tela mostra só os módulos.
+- **Setores da SAL escondidos (154):** RH, Tarefas, Qualidade e Lion não listam os setores da SAL para a empresa do licenciado (lista vazia).
 - **Licenciado suspenso ou encerrado** (empresa inativa): a equipe dele não entra (login 403 `EMPRESA_INATIVA`) e as sessões abertas caem.
 - **Ainda não:** WhatsApp próprio do licenciado (outra conexão por empresa e `company_id` nas conversas). O bloqueio dos módulos fora do plano e dos limites existe desde a 126 como **opção desligada** (veja "Regras do plano (126)").
 

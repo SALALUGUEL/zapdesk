@@ -27,6 +27,7 @@ import { migration, hasColumn } from '../core/migrate.js';
 import { audit, companyOf, companySetting, setCompanySetting } from '../core/tenancy.js';
 import { can } from '../core/permissions.js';
 import { SETORES, departamentoDoSetor } from './setores.js';
+import { setoresDaEmpresa } from '../core/setores-empresa.js'; // 154
 
 migration('140_lion_gestao', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS lion_faq (
@@ -53,7 +54,7 @@ const limpa = (v, max) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u
 
 // ---------------------------------------------------------------- 1. setor de cada assunto
 export function listarSetores(cid) {
-  const departamentos = db.prepare('SELECT id, name FROM departments WHERE active = 1 ORDER BY position, id').all();
+  const departamentos = setoresDaEmpresa(cid); // 154: vazio para empresa de licenciado
   const setores = Object.entries(SETORES).map(([chave, s]) => {
     const fixo = Number(companySetting(cid, `lion_setor_${chave}`, 0)) || null;
     const efetivo = departamentoDoSetor(cid, chave);

@@ -52,6 +52,7 @@ import './empresas.js';                       // legal_entities e units (042)
 import { onAssign } from './tarefas.js';      // tarefas (039)
 import { scopeOf, unitInScope, unitClause, recordUnitFor, selectableUnits, outOfScope } from './core/escopo.js'; // 072
 import { registrarAcesso } from './core/acesso-dados.js'; // 138: registro de acesso aos dados sensíveis (LGPD art. 37)
+import { setoresDaEmpresa } from './core/setores-empresa.js'; // 154
 
 migration('050_rh', (d) => {
   d.exec(`
@@ -1764,7 +1765,7 @@ export function meta(cid, actor) {
     bonds: BONDS, doc_types: DOC_TYPES, expiry_required: EXPIRY_REQUIRED, leave_kinds: LEAVE_KINDS, leave_status: LEAVE_STATUS, period_status: PERIOD_STATUS,
     expiring_days: EXPIRING_DAYS, today: today(),
     can_manage: full, can_approve: can(actor, 'rh.aprovar_ferias'), is_admin: isAdmin(actor),
-    departments: db.prepare('SELECT id, name FROM departments WHERE active = 1 ORDER BY position, id').all(),
+    departments: setoresDaEmpresa(cid), // 154: vazio para empresa de licenciado
     entities: db.prepare('SELECT id, razao, fantasia FROM legal_entities WHERE company_id = ? AND active = 1 ORDER BY is_default DESC, razao').all(cid),
     units: sc(actor, cid) ? selectableUnits(cid, actor).map((x) => ({ id: x.id, name: x.name })) : db.prepare('SELECT id, name FROM units WHERE company_id = ? AND active = 1 ORDER BY name').all(cid),
     restricted: !!sc(actor, cid),
