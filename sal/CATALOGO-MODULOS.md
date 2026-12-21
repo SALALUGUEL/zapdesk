@@ -743,4 +743,6 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 | Faturamento | Documentos externos com logo oficial (contrato, aditivo, aceite, fatura, recibo, notificação, pedido de compra, relatórios contábeis, PDFs do BI, LGPD, Ajuda) | ✅ | 163 src/core/marca.js, test/163-marca-documentos.test.js |
 | Comunicação | E-mails com logo (modelo HTML) | ⬜ | 163 — e-mails hoje são texto puro |
 | UX/UI | Painel sem marca d'água transparente: fundos lisos, cartões opacos, logo oficial opaco só em estados vazios (3x livre; no escuro em bloco branco) | ✅ | 164 public/css/marca.css; decidido pelo dono em 21/12 (P-77) |
+| Comercial/Portais | Banners da página inicial nas cores oficiais (fotos sem letreiro, frases em HTML) | 🟡 | 165 site-aluguenasal/html (versão 20261221c) — falta o dono republicar (P-76) |
+| Comercial/Portais | Vídeo tutorial do portal regravado com a marca oficial e dados fictícios (3:43) | ✅ | 165 site-aluguenasal/video/tutorial-portal-sal.mp4 (antigo em tutorial-portal-sal-antigo.mp4) |
 
