@@ -34,22 +34,25 @@
 .rail-brand .rb-tile.pantanal { padding: 6px; }
 .rail-brand img { width: 100%; height: auto; object-fit: initial; display: block; }
 
-/* ---------- Marca d'água da tela principal e da lista de conversas ----------
-   Vetor oficial inteiro, só a largura definida. A suavidade vem de um véu da cor do fundo POR CIMA do logo
-   (o arquivo não é recolorido). A intensidade (véu de 80–88%) é decisão técnica a confirmar com o dono: o manual não trata. */
-.empty.mod-host, .mod-dlg .mod-dlg-body {
-  background: linear-gradient(color-mix(in srgb, var(--bg) 80%, transparent), color-mix(in srgb, var(--bg) 80%, transparent)),
-    url("/marca/sal-logo.svg") no-repeat center 58% / min(52%, 560px) auto, var(--bg);
+/* ---------- 164: sem marca d'água ----------
+   O manual não prevê logo esmaecido/transparente nem logo atrás de cartões ou mensagens (decisão do dono, 21/12/2026).
+   Tela principal, módulos do celular e listas: fundo liso do tema. */
+.empty.mod-host, .mod-dlg .mod-dlg-body { background: var(--bg); }
+#chatList, #teamList { background: none; }
+
+/* Estados vazios (lista de conversas sem conversa, conversa não selecionada): o logo oficial INTEIRO, opaco, sem véu,
+   centralizado, 150 px de largura (faixa 120–180) e área de segurança de 3x (x = 150/22 ≈ 6,8 px → 3x ≈ 21 px livres).
+   Proporção do arquivo (227 × 128) preservada por aspect-ratio + largura 100% do desenho. */
+.chat-list li.none { flex-direction: column; align-items: center; gap: 0; padding: 24px 14px 32px; border-bottom: 0; text-align: center; }
+.chat-list li.none:hover { background: none; }
+.chat-list li.none::before, #emptyState:not(.mod-host)::before {
+  content: ""; display: block; box-sizing: content-box; width: 150px; aspect-ratio: 227 / 128; flex-shrink: 0;
+  margin: 21px auto; background: url("/marca/sal-logo.svg") center / 100% auto no-repeat;
 }
-[data-theme="dark"] .empty.mod-host, [data-theme="dark"] .mod-dlg .mod-dlg-body {
-  background: linear-gradient(color-mix(in srgb, var(--bg) 88%, transparent), color-mix(in srgb, var(--bg) 88%, transparent)),
-    url("/marca/sal-logo-branco-fundo-preto.svg") no-repeat center 58% / min(52%, 560px) auto, var(--bg);
-}
-#chatList, #teamList {
-  background: linear-gradient(color-mix(in srgb, var(--panel) 80%, transparent), color-mix(in srgb, var(--panel) 80%, transparent)),
-    url("/marca/sal-logo.svg") no-repeat center 70% / min(64%, 300px) auto;
-}
-[data-theme="dark"] #chatList, [data-theme="dark"] #teamList {
-  background: linear-gradient(color-mix(in srgb, var(--panel) 88%, transparent), color-mix(in srgb, var(--panel) 88%, transparent)),
-    url("/marca/sal-logo-branco-fundo-preto.svg") no-repeat center 70% / min(64%, 300px) auto;
+#emptyState:not(.mod-host) { text-align: center; }
+/* Escuro: o fundo do tema (#172131 / #0d1420) não é preto, então a variação para fundo preto não serve —
+   vai o logo preferencial dentro de um bloco branco; o próprio bloco é a área de segurança (21 px em volta). */
+[data-theme="dark"] .chat-list li.none::before, [data-theme="dark"] #emptyState:not(.mod-host)::before {
+  padding: 21px; margin: 0 auto 16px; border-radius: 10px;
+  background: url("/marca/sal-logo.svg") center / 100% auto no-repeat content-box, #fff;
 }

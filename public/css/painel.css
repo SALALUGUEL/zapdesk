@@ -49,8 +49,8 @@
 .pe-atalho > span:first-child { font-size: 18px; }
 .pe-atalho.hidden { display: none; }
 
-/* fundo translúcido igual ao dos cartões dos módulos (a tela tem papel de parede) */
-.mod-host .pe-painel .ds-card, .mod-host .pe-kpi, .mod-dlg .pe-painel .ds-card, .mod-dlg .pe-kpi { background: color-mix(in srgb, var(--panel) 88%, transparent); }
+/* cartões opacos, iguais aos dos módulos (164: a tela principal não tem mais logo de fundo) */
+.mod-host .pe-painel .ds-card, .mod-host .pe-kpi, .mod-dlg .pe-painel .ds-card, .mod-dlg .pe-kpi { background: var(--panel); }
 
 /* ---------- 142: rodada 2 (personalizar, comparação, agenda, tendência, filtro de unidade, integridade) ---------- */
 .pe-head-acoes { display: flex; align-items: flex-end; gap: var(--s2); flex-wrap: wrap; justify-content: flex-end; }
