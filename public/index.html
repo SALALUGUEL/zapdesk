@@ -446,6 +446,13 @@
           <h4 class="pane-title">🔑 Chaves de recuperação</h4>
           <p style="margin:0">Os arquivos chegam ao Dropbox <b>cifrados</b>. Para abri-los numa restauração (servidor perdido, troca de servidor) é preciso a chave de recuperação, que <b>não</b> vai para o Dropbox. Baixe uma vez e guarde em lugar seguro e separado: gerenciador de senhas ou pen drive no cofre. Não envie por WhatsApp ou e-mail.</p>
           <div class="row wrap"><a class="btn" id="btnBkKeys" href="/api/backup/chaves">🔑 Baixar chaves de recuperação</a></div>
+          <div id="bkCifra" class="grid"><!-- 159: cifra da cópia do banco, só depois de baixar e guardar as chaves (P-14) -->
+            <h4 class="pane-title">🔒 Cifra da cópia do banco</h4>
+            <p style="margin:0">Passo a passo: <b>1)</b> baixe as chaves de recuperação (botão acima); <b>2)</b> guarde o arquivo fora do Dropbox; <b>3)</b> confirme abaixo. Sem as chaves guardadas, uma cópia cifrada não abre se o servidor for perdido.</p>
+            <div id="bkCifraStatus"></div>
+            <label class="check" id="bkCifraConfRow"><input type="checkbox" id="bkCifraConf" /> Já baixei e guardei as chaves de recuperação fora do Dropbox — cifrar a cópia do banco</label>
+            <div class="row wrap"><button type="button" class="btn primary" id="btnBkCifraOn">🔒 Ligar a cifra do banco</button><button type="button" class="btn small" id="btnBkCifraOff">Desligar a cifra do banco</button></div>
+          </div>
         </div>
       </div>
     </div>

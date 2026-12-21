@@ -1936,8 +1936,10 @@ async function renderBackup() {
   const s = await api('/api/backup');
   const l = s.last;
   $('#backupStatus').innerHTML = l
-    ? `Último backup: <b>${new Date(l.at).toLocaleString('pt-BR')}</b> · ${l.local ? 'cópia no servidor ✅' : 'cópia no servidor ❌'}${l.dropbox ? ` · Dropbox ${l.dropbox === 'ok' ? '✅' : '❌'}` : ''}${l.error ? `<br><span class="error">${esc(l.error)}</span>` : ''}`
+    ? `Último backup: <b>${new Date(l.at).toLocaleString('pt-BR')}</b> · ${l.local ? 'cópia no servidor ✅' : 'cópia no servidor ❌'}${l.dropbox ? ` · Dropbox ${l.dropbox === 'ok' ? '✅' : '❌'}` : ''}${l.error ? `<br><span class="error">${esc(l.error)}</span>` : ''}${l.dropbox === 'ok' && l.dropbox_cifrado ? ' · banco cifrado 🔒' : ''}`
     : 'Nenhum backup feito ainda. O primeiro acontece hoje a partir das 3h, ou clique em "Fazer backup agora".';
+  if (s.cifra_banco?.aviso) $('#backupStatus').insertAdjacentHTML('beforeend', `<span class="ds-alert warn" style="display:block;margin-top:6px">⚠️ ${esc(s.cifra_banco.aviso)}</span>`); // 159
+  renderBackupCifra(s.cifra_banco);
   $('#dbxOn').classList.toggle('hidden', !s.dropbox_connected);
   $('#dbxOff').classList.toggle('hidden', s.dropbox_connected);
   if (s.dropbox_app_key && !$('#dbxKey').value) $('#dbxKey').value = s.dropbox_app_key;
@@ -1953,6 +1955,33 @@ async function renderBackup() {
     $('#bkFilesTable').innerHTML = `<tr><th>Pasta</th><th>Arquivos</th><th>Tamanho</th><th>Falta enviar</th></tr>${f.folders.map((x) => `<tr><td>${esc(x.label)}</td><td>${x.files}</td><td>${mb(x.bytes)}</td><td>${x.pending ? x.pending : '✅'}</td></tr>`).join('')}`;
   }
 }
+// 159: cifra da cópia do banco (baixar chaves → guardar → confirmar). O servidor confere de novo (só administrador).
+function renderBackupCifra(c) {
+  if (!c) return;
+  const quem = c.alterada ? ` por ${esc(c.alterada.nome || 'administrador')} em ${new Date(c.alterada.at).toLocaleString('pt-BR')}` : '';
+  $('#bkCifraStatus').innerHTML = c.ligada && !c.chave
+    ? `<p class="ds-alert warn" style="margin:0">Ligada${quem}, mas o servidor está sem a chave: a cópia do banco sobe sem cifra. Avise o desenvolvimento.</p>`
+    : c.ligada
+    ? `<p class="ds-alert ok" style="margin:0">🔒 Ligada${quem}: a cópia do banco sobe cifrada (zapdesk-dia-DD.db.zde).</p>`
+    : `<p class="ds-alert warn" style="margin:0">Desligada: a cópia do banco sobe sem cifra.${c.chaves_baixadas_em ? ` Chaves baixadas pela última vez em ${new Date(c.chaves_baixadas_em * 1000).toLocaleString('pt-BR')}.` : ' As chaves ainda não foram baixadas.'}</p>`;
+  $('#bkCifraConfRow').classList.toggle('hidden', !!c.ligada);
+  $('#btnBkCifraOn').classList.toggle('hidden', !!c.ligada);
+  $('#btnBkCifraOff').classList.toggle('hidden', !c.ligada);
+}
+$('#btnBkCifraOn').onclick = () => action(async () => {
+  if (!$('#bkCifraConf').checked) return dsToast('Marque a confirmação de que baixou e guardou as chaves fora do Dropbox.', 'warn');
+  await api('/api/backup/cifra', { method: 'POST', body: { ligar: true, confirmo: true } });
+  $('#bkCifraConf').checked = false;
+  dsToast('Cifra do banco ligada: vale a partir do próximo backup.', 'ok');
+  await renderBackup();
+});
+$('#btnBkCifraOff').onclick = () => action(async () => {
+  const ok = await dsConfirm({ titulo: 'Desligar a cifra do banco', texto: 'A cópia do banco volta a subir sem cifra para o Dropbox. Continuar?', confirmar: 'Desligar', perigo: true });
+  if (!ok) return;
+  await api('/api/backup/cifra', { method: 'POST', body: { ligar: false } });
+  dsToast('Cifra do banco desligada.', 'warn');
+  await renderBackup();
+});
 $('#btnBkFilesNow').onclick = () => action(async () => {
   await api('/api/backup/arquivos/run', { method: 'POST' });
   $('#backupMsg').textContent = 'Envio dos arquivos iniciado. Pode fechar esta tela: ele continua sozinho.';

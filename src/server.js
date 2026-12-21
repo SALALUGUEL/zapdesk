@@ -1229,6 +1229,9 @@ app.get('/api/backup/chaves', auth, admin, (req, res) => {
   res.set({ 'Content-Type': 'text/plain; charset=utf-8', 'Content-Disposition': 'attachment; filename="zapdesk-sal-chaves-de-recuperacao.txt"', 'Cache-Control': 'no-store' });
   res.send(backup.arquivos.recoveryKit());
 });
+app.post('/api/backup/cifra', auth, admin, wrap(async (req, res) => { // 159: cifra da cópia do banco só depois de guardar as chaves (P-14)
+  try { res.json(backup.definirCifraBanco({ type: 'user', user: req.user }, { ligar: req.body?.ligar === true, confirmo: req.body?.confirmo === true }, companyOf(req.user))); } catch (err) { res.status(err.status || 400).json({ error: err.message }); }
+}));
 app.get('/api/backup/download', auth, admin, wrap(async (req, res) => {
   const file = path.join(DATA_DIR, 'backups', `download-${Date.now()}.db`);
   await backup.snapshot(file);

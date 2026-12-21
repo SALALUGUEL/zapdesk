@@ -727,6 +727,9 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 | Financeiro/Contabilidade | Ponta a ponta: locação → fatura → baixa com juros e desconto → 3 partidas → DRE, estorno e baixa nova | ✅ | test/157-e2e-locacao-contabil.test.js |
 | Frota | Ponta a ponta: multa → condutor → cobrança; OS, apólice, IPVA e pneu → Rentabilidade = Precificação | ✅ | test/157-e2e-multa-manutencao.test.js |
 | Tecnologia/Segurança | Relatório de segurança interno | ✅ | docs/RELATORIO-SEGURANCA.md |
-| Tecnologia/Segurança | Cópia do banco cifrada no Dropbox | ⬜ | src/backup.js envia o .db sem cifra (R1); frente 159 em andamento |
+| Backup | Cópia do banco no Dropbox cifrada (AES-256-GCM, mesma chave dos arquivos), ligada pelo administrador após guardar as chaves; desligada = sem cifra com aviso âmbar | 🟡 | 159 src/backup.js (prepararEnvioBanco, definirCifraBanco), POST /api/backup/cifra, test/159-*.test.js — pronto no código, falta o dono ligar (P-14) |
+| Backup | Restauração da cópia do banco (nova cifrada e antiga sem cifra), com verificação de integridade e sem sobrescrever | ✅ | 159 src/tools/restaurar-banco.mjs, docs/BACKUP-RECUPERACAO.md §3.2 |
+| Backup | Remoção das cópias antigas sem cifra (zapdesk-dia-DD.db) no Dropbox | ⛔ | decisão do dono, feita à mão no Dropbox (o sistema não apaga backups) — P-75 |
+| Tecnologia/Segurança | Dependências sem vulnerabilidade conhecida (npm audit) | ✅ | nodemailer 10.6.8; npm audit --omit=dev: 0 (21/12) |
 | UX/UI | Toque ≥ 40px no celular na barra superior, Equipe e Frota | ✅ | public/css/ds.css (QA de 21/12 com aviso 30–39px) |
 
