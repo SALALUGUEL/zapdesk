@@ -16,7 +16,7 @@ export const GROUPS = [
   ['Frota', ['FROTA', 'MANUTENCAO', 'VISTORIA', 'MULTAS', 'SINISTROS', 'COMBUSTIVEL-LOGISTICA', 'RENTABILIDADE']],
   ['Financeiro', ['FINANCEIRO', 'CAIXA', 'COBRANCA', 'FIN-GESTAO', 'FATURAMENTO', 'PAGAMENTOS', 'CONTABILIDADE', 'FISCAL', 'ORCAMENTO-BI', 'BI']],
   ['Gestão', ['DIRETORIA', 'ALCADAS', 'GOVERNANCA', 'COMPLIANCE', 'SEGURANCA', 'RH', 'JURIDICO', 'COMPRAS-ESTOQUE', 'PATRIMONIO', 'LICITACOES', 'QUALIDADE', 'TAREFAS', 'SAL-DOCS', 'AVISOS']],
-  ['Administração', ['EMPRESAS', 'INTEGRACOES', 'LICENCIAMENTO', 'MIGRACAO', 'BACKUP', 'HORAS-UTEIS']],
+  ['Administração', ['BUSCA-GLOBAL', 'EMPRESAS', 'INTEGRACOES', 'LICENCIAMENTO', 'MIGRACAO', 'BACKUP', 'HORAS-UTEIS']],
 ];
 
 const TECH_SENTENCE = /(src\/|test\/|public\/[a-z-]+\.js|\btestes?\b:|\bc[oó]digo:|\bmiss[aã]o\s+(m?\d)|migra[cç][aã]o\s+`?\d{3}|\b\d{3}_[a-z0-9_]{3,}|npm test)/i;

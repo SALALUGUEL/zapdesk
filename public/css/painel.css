@@ -118,6 +118,72 @@
 .ig-caso span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ig-mais { margin: 0; font-size: 12px; color: var(--muted); }
 
+/* ---------- 166: busca / ajuda e atalho do e-mail no topo da tela inicial (public/busca-global.js) ---------- */
+.pe-topo { display: flex; gap: var(--s3); align-items: stretch; min-width: 0; }
+.pe-busca { flex: 1; min-width: 0; }
+.bg-bar { position: relative; min-width: 0; }
+.bg-campo { display: flex; align-items: center; gap: var(--s2); min-height: 48px; padding: 0 var(--s3); background: var(--panel);
+  border: 2px solid var(--line-strong, var(--line)); border-radius: var(--r-lg); box-shadow: var(--shadow-sm); transition: border-color .15s, box-shadow .15s; }
+.bg-campo:focus-within { border-color: var(--sal-red); box-shadow: var(--focus-ring); }
+[data-theme="dark"] .bg-campo:focus-within { border-color: var(--sal-yellow); }
+.bg-lupa { font-family: var(--font-emoji, inherit); font-size: 18px; flex: none; }
+.bg-campo .bg-input { flex: 1; min-width: 0; height: 44px; border: 0 !important; outline: 0; box-shadow: none !important; background: transparent !important;
+  padding: 0; font: inherit; font-size: 15px; color: var(--text); }
+.bg-campo .bg-input::placeholder { color: var(--muted); opacity: 1; }
+.bg-campo .bg-input::-webkit-search-cancel-button { cursor: pointer; }
+.bg-kbd { flex: none; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.bg-res { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; right: 0; max-height: min(70vh, 520px); overflow-y: auto; overscroll-behavior: contain;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-lg, var(--shadow-md)); padding: var(--s2); }
+.bg-res.hidden { display: none; }
+.bg-grupo + .bg-grupo { margin-top: var(--s2); padding-top: var(--s2); border-top: 1px solid var(--line); }
+.bg-grupo-h { display: flex; align-items: center; gap: 6px; padding: 4px 8px; font-size: 12px; font-weight: 700; letter-spacing: .3px; text-transform: uppercase; color: var(--muted); }
+.bg-grupo-h small { margin-left: auto; font-weight: 400; text-transform: none; letter-spacing: 0; }
+.bg-item { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 12px; align-items: center; gap: var(--s2); min-height: 44px; padding: 6px 8px;
+  border-radius: var(--r-sm); cursor: pointer; color: var(--text); }
+.bg-item[aria-selected="true"] { background: var(--tint); box-shadow: inset 3px 0 0 var(--sal-red); }
+[data-theme="dark"] .bg-item[aria-selected="true"] { box-shadow: inset 3px 0 0 var(--sal-yellow); }
+.bg-item-ic { font-family: var(--font-emoji, inherit); font-size: 18px; text-align: center; }
+.bg-item-tx { display: grid; min-width: 0; }
+.bg-item-tx b { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bg-item-tx small { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bg-item-v { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.bg-item-go { color: var(--muted); font-size: 18px; }
+.bg-msg { display: flex; align-items: center; gap: var(--s2); padding: 10px 8px; font-size: 13px; color: var(--muted); }
+.bg-erro { color: var(--danger-ink, var(--danger)); }
+.bg-vazio { padding: var(--s3) 8px; }
+.bg-vazio p { margin: 0 0 4px; font-size: 14px; overflow-wrap: anywhere; }
+.bg-vazio .bg-dica { font-size: 13px; color: var(--muted); }
+.bg-rodape { padding: var(--s2) 4px 2px; border-top: 1px solid var(--line); margin-top: var(--s2); }
+.bg-lion { width: 100%; min-height: 44px; justify-content: flex-start; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* atalho do e-mail: cartão ao lado da busca */
+.pe-email { flex: none; display: flex; align-items: center; gap: var(--s2); min-height: 48px; padding: 6px var(--s3); background: var(--panel);
+  border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-sm); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.pe-email:hover { border-color: var(--sal-red); background: var(--tint); }
+.pe-email:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pe-email.hidden { display: none; }
+.pe-email-ic { font-family: var(--font-emoji, inherit); font-size: 20px; }
+.pe-email-tx { display: grid; line-height: 1.2; }
+.pe-email-tx b { font-size: 14px; }
+.pe-email-tx small { font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+/* diálogo do Ctrl+K (fora da tela inicial) */
+.bg-dlg { width: min(640px, 96vw); align-self: start; margin-top: 8vh; }
+.bg-dlg-body { padding: var(--s4); display: grid; gap: var(--s2); }
+.bg-dlg-dica { margin: 0; font-size: 12px; color: var(--muted); }
+.bg-dlg .bg-res { position: static; max-height: 60vh; box-shadow: none; margin-top: var(--s2); }
+
+@media (max-width: 700px) {
+  .pe-topo { flex-direction: column; gap: var(--s2); }
+  .pe-email { width: 100%; }
+  .bg-kbd { display: none; }
+  .bg-campo .bg-input { font-size: 16px; } /* iPhone não dá zoom no campo */
+  .bg-res { max-height: 62vh; }
+  .bg-item-v { display: none; }
+  .bg-dlg { margin-top: 2vh; }
+  .bg-dlg-dica { display: none; }
+}
+
 @media (min-width: 1280px) {
   .pe-kpis { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
 }

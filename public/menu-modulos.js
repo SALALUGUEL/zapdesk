@@ -15,6 +15,7 @@
     { id: 'pessoas', icone: '👥', nome: 'Pessoas', desc: 'RH, treinamento e tarefas', itens: ['#btnRh', '#btnQual', '#btnTask'] },
     { id: 'gestao', icone: '🏛️', nome: 'Gestão', desc: 'Diretoria, aprovações, jurídico e controles', itens: ['#btnDir', '#btnAlc', '#btnGov', '#btnJur', '#btnCmp', '#btnInt', '#btnLicenciados', '#btnGed', '#btnMig'] },
   ];
+  window.MODULOS_SAL = MODULOS; // 166: grupos dos módulos para a busca global (public/busca-global.js)
   const $ = (s, r = document) => r.querySelector(s);
   const rail = $('#rail');
   const host = $('#emptyState');
@@ -85,6 +86,7 @@
         const tile = document.createElement('button');
         tile.type = 'button';
         tile.className = 'mod-item';
+        tile.dataset.btn = sel; // 166: a busca global (public/busca-global.js) acha o módulo pelo botão original
         tile.innerHTML = `<span class="mi-ic">${esc(textoDe(orig, '.ri'))}</span><span class="mi-tx"><b>${esc(textoDe(orig, '.rl'))}</b><small>${esc(descricao(orig))}</small></span><span class="mi-n hidden"></span>`;
         tile.addEventListener('click', () => { aoAbrir?.(); orig.click(); });
         lista.appendChild(tile);

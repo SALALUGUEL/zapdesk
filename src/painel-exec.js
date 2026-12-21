@@ -82,6 +82,8 @@ const rotDia = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 // Todos os ids possíveis (a pessoa só vê os que a permissão já libera; ids desconhecidos são recusados).
 export const KPI_IDS = ['fila', 'minhas', 'retiradas_hoje', 'devolucoes_hoje', 'frota_disponivel', 'frota_locado', 'frota_manutencao', 'receber_vencido', 'recebido_mes', 'faturas_mes', 'tarefas_atrasadas', 'aprovacoes', 'documentos'];
 export const ATALHO_IDS = ['nova_conversa', 'nova_reserva', 'novo_cliente', 'novo_lancamento', 'nova_fatura', 'nova_tarefa', 'novo_veiculo', 'solicitacoes'];
+// 166: blocos do topo da tela inicial (busca/ajuda e atalho do e-mail) — visíveis por padrão, escondíveis no ⚙️ Personalizar
+export const BLOCO_IDS = ['busca', 'email'];
 const prefsErr = (msg, status = 400, code = 'PREFERENCIA_INVALIDA') => Object.assign(new Error(msg), { status, code });
 
 function lerPrefs(uid, cid) {
@@ -339,10 +341,15 @@ export function resumoPainel(cid, actor, t = now(), opts = {}) {
   // 142: personalização da pessoa (quais e em que ordem). O que a permissão não libera nunca entra, nem no catálogo.
   const pk = aplicarPrefs(kpis, prefs.kpis);
   const pa = aplicarPrefs(atalhos, prefs.atalhos);
+  // 166: busca/ajuda (todos) e atalho do e-mail (só quem tem email.usar — a mesma permissão do módulo de e-mail)
+  const topo = [{ id: 'busca', rotulo: 'Busca e ajuda', icone: '🔎' }];
+  if (pode('email.usar')) topo.push({ id: 'email', rotulo: 'Atalho do e-mail', icone: '✉️' });
+  const pt = aplicarPrefs(topo, prefs.blocos);
   const sd = saudacao(cid, u, t);
   return {
     saudacao: sd, blocos, kpis: pk.visiveis, pendencias, atalhos: pa.visiveis, gerado_em: t,
-    personalizacao: { kpis: pk.catalogo, atalhos: pa.catalogo, personalizado: !!(prefs.kpis || prefs.atalhos) },
+    tela: pt.visiveis.map((x) => x.id),
+    personalizacao: { kpis: pk.catalogo, atalhos: pa.catalogo, blocos: pt.catalogo, personalizado: !!(prefs.kpis || prefs.atalhos || prefs.blocos) },
     unidades: { opcoes: opcoesUnidade.length > 1 ? opcoesUnidade : [], atual: unidade ? { id: unidade.id, name: unidade.name, code: unidade.code } : null },
   };
 }
@@ -432,17 +439,19 @@ export function preferenciasPainel(cid, actor) {
   const u = human(actor);
   const prefs = lerPrefs(u.id, cid);
   const r = resumoPainel(cid, actor, now(), { prefs });
-  return { kpis: r.personalizacao.kpis, atalhos: r.personalizacao.atalhos, personalizado: r.personalizacao.personalizado, unidade: r.unidades.atual?.id ?? null, unidades: r.unidades.opcoes };
+  return { kpis: r.personalizacao.kpis, atalhos: r.personalizacao.atalhos, blocos: r.personalizacao.blocos, personalizado: r.personalizacao.personalizado, unidade: r.unidades.atual?.id ?? null, unidades: r.unidades.opcoes };
 }
-/** Salva (parcial): { kpis?: {ordem, ocultos}, atalhos?: {ordem, ocultos}, unidade?: id|null }. */
+/** Salva (parcial): { kpis?: {ordem, ocultos}, atalhos?: {ordem, ocultos}, blocos?: {ordem, ocultos} (166), unidade?: id|null }. */
 export function salvarPreferencias(cid, actor, body = {}) {
   const u = human(actor);
   const atual = lerPrefs(u.id, cid);
   const kpis = listaValida(body.kpis, KPI_IDS, 'Indicadores');
   const atalhos = listaValida(body.atalhos, ATALHO_IDS, 'Atalhos');
+  const blocosTela = listaValida(body.blocos, BLOCO_IDS, 'Blocos'); // 166
   const next = { ...atual };
   if (kpis) next.kpis = kpis;
   if (atalhos) next.atalhos = atalhos;
+  if (blocosTela) next.blocos = blocosTela;
   if (body.unidade !== undefined) {
     if (body.unidade === null || body.unidade === '' || body.unidade === 'todas') next.unidade = null;
     else {
@@ -452,7 +461,7 @@ export function salvarPreferencias(cid, actor, body = {}) {
     }
   }
   gravarPrefs(u.id, cid, next);
-  if (kpis || atalhos) audit(cid, { type: 'user', id: u.id }, 'painel.preferencias_salvas', 'user', u.id, { indicadores_ocultos: next.kpis?.ocultos?.length ?? 0, atalhos_ocultos: next.atalhos?.ocultos?.length ?? 0 });
+  if (kpis || atalhos || blocosTela) audit(cid, { type: 'user', id: u.id }, 'painel.preferencias_salvas', 'user', u.id, { indicadores_ocultos: next.kpis?.ocultos?.length ?? 0, atalhos_ocultos: next.atalhos?.ocultos?.length ?? 0, blocos_ocultos: next.blocos?.ocultos?.length ?? 0 });
   return preferenciasPainel(cid, actor);
 }
 /** Restaurar padrão: volta indicadores e atalhos ao que o sistema mostra (o filtro de unidade fica como está). */

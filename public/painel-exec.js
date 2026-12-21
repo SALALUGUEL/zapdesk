@@ -11,6 +11,9 @@
 //  - Agenda do dia (retiradas e devoluções de hoje com cliente, placa, hora e unidade).
 //  - Filtro por unidade (quem tem mais de uma) e tempo real pelo socket do app (evento "painel"), com o intervalo de
 //    2 minutos como reserva quando não há socket.
+// Frente 166: no topo, o campo de BUSCA / AJUDA (public/busca-global.js, montado em [data-bg-host] e preservado entre
+//  os desenhos para não perder o que a pessoa está digitando) e o atalho ✉️ E-mail (só para quem tem e-mail, com os não
+//  lidos que o próprio módulo de e-mail já mostra no rail — #emailBadge). Os dois podem ser escondidos no ⚙️ Personalizar.
 (() => {
   const $ = (s, r = document) => r.querySelector(s);
   const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -153,6 +156,10 @@
     const atalhos = d.atalhos.map((a, i) => `<button type="button" class="pe-atalho" data-pe-a="${i}" data-btn="${esc(a.btn)}"><span aria-hidden="true">${esc(a.icone)}</span><span>${esc(a.rotulo)}</span></button>`).join('');
     const ag = d.blocos?.reservas?.agenda;
     const tend = d.kpis.filter((k) => k.tendencia?.serie?.length);
+    // 166: busca e atalho do e-mail (sem `tela`, de servidor antigo, mostra a busca)
+    const tela = Array.isArray(d.tela) ? d.tela : ['busca'];
+    const topo = tela.map((id) => (id === 'busca' ? '<div class="pe-busca" data-bg-host></div>'
+      : id === 'email' ? `<button type="button" class="pe-email hidden" data-pe-email title="Abrir o e-mail" aria-label="Abrir o e-mail"><span class="pe-email-ic" aria-hidden="true">✉️</span><span class="pe-email-tx"><b>E-mail</b><small data-pe-email-n></small></span><span class="ds-badge danger pe-email-n hidden" data-pe-email-badge></span></button>` : '')).join('');
     return `<section class="pe-painel" aria-label="Painel principal">
       <header class="pe-head">
         <div class="pe-ola"><p class="pe-data">${esc(dataLonga(s.hoje))}</p><h1 class="ds-h1">${esc(s.texto)}, ${esc(s.nome)}</h1><p class="pe-ctx">${ctx}</p></div>
@@ -161,6 +168,7 @@
           <button type="button" class="btn small pe-refresh" data-pe-refresh title="Atualizar os números" aria-label="Atualizar os números">↻<span class="pe-refresh-tx"> Atualizar</span></button>
         </div>
       </header>
+      ${topo ? `<div class="pe-topo">${topo}</div>` : ''}
       ${d.kpis.length ? `<div class="ds-kpis pe-kpis">${kpis}</div>` : d.personalizacao?.kpis?.length ? '<p class="pe-nota">Todos os indicadores estão escondidos. Use ⚙️ Personalizar para mostrar de novo.</p>' : ''}
       ${ag || tend.length ? `<div class="pe-cols">${ag ? agendaHtml(ag) : ''}${tendenciaHtml(tend)}</div>` : ''}
       <div class="pe-cols">
@@ -190,7 +198,15 @@
   function render() {
     for (const slot of slots()) {
       if (!dados) continue;
+      // 166: o campo de busca sobrevive ao redesenho (texto, resultados e foco)
+      const bar = slot.querySelector('.bg-bar');
+      const foco = bar && bar.contains(document.activeElement) ? document.activeElement : null;
+      const cur = foco ? [foco.selectionStart, foco.selectionEnd] : null;
+      bar?.remove();
       slot.innerHTML = html(dados);
+      const host = $('[data-bg-host]', slot);
+      if (host && window.bgMontar) window.bgMontar(host, bar || null);
+      if (foco && host) { foco.focus({ preventScroll: true }); try { foco.setSelectionRange(...cur); } catch { /* campo sem seleção */ } }
       const vazio = $('.pe-pend-vazio', slot);
       if (vazio && window.dsEmpty) window.dsEmpty(vazio, { icone: '✅', titulo: 'Tudo em dia', texto: 'Nenhuma pendência ou aprovação esperando por você agora.' });
     }
@@ -213,6 +229,18 @@
     for (const a of document.querySelectorAll('.pe-atalho[data-btn]')) {
       const b = $(a.dataset.btn);
       a.classList.toggle('hidden', !b || b.classList.contains('hidden') || b.style.display === 'none');
+    }
+    // 166: atalho do e-mail acompanha o botão do rail (o módulo esconde quando o e-mail está desligado) e o contador dele
+    const emBtn = $('#btnEmail');
+    const emBadge = $('#emailBadge');
+    const nTx = emBadge && !emBadge.classList.contains('hidden') ? emBadge.textContent.trim() : '';
+    const n = /^\d+\+?$/.test(nTx) && nTx !== '0' ? nTx : '';
+    for (const el of document.querySelectorAll('.pe-email')) {
+      el.classList.toggle('hidden', !emBtn || emBtn.classList.contains('hidden'));
+      const b = $('[data-pe-email-badge]', el);
+      b.textContent = n; b.classList.toggle('hidden', !n);
+      $('[data-pe-email-n]', el).textContent = n ? `${n} não lido${n === '1' ? '' : 's'}` : 'Abrir a caixa';
+      el.setAttribute('aria-label', n ? `Abrir o e-mail: ${n} não lido${n === '1' ? '' : 's'}` : 'Abrir o e-mail');
     }
   }
 
@@ -244,7 +272,7 @@
   // ------------------------------------------------------------------ 142: personalizar (indicadores e atalhos)
   function personalizar() {
     if (!dados?.personalizacao) return;
-    const estado = { kpis: dados.personalizacao.kpis.map((x) => ({ ...x })), atalhos: dados.personalizacao.atalhos.map((x) => ({ ...x })) };
+    const estado = { blocos: (dados.personalizacao.blocos || []).map((x) => ({ ...x })), kpis: dados.personalizacao.kpis.map((x) => ({ ...x })), atalhos: dados.personalizacao.atalhos.map((x) => ({ ...x })) };
     const d = document.createElement('dialog');
     d.className = 'dlg pe-cfg-dlg';
     d.setAttribute('aria-label', 'Personalizar o painel');
@@ -253,7 +281,8 @@
         <span class="pe-cfg-mv"><button type="button" class="btn small" data-m="${k}:${i}:-1" aria-label="Subir ${esc(x.rotulo)}" ${i ? '' : 'disabled'}>↑</button><button type="button" class="btn small" data-m="${k}:${i}:1" aria-label="Descer ${esc(x.rotulo)}" ${i < estado[k].length - 1 ? '' : 'disabled'}>↓</button></span></li>`).join('');
     const corpo = () => `<header class="dlg-head"><strong>⚙️ Personalizar o painel</strong><button class="icon" type="button" data-x aria-label="Fechar">✕</button></header>
       <div class="pe-cfg-body">
-        <p class="pe-cfg-nota">Marque o que quer ver e use ↑ ↓ para ordenar. Vale só para você, nesta empresa. Só aparecem aqui os indicadores e atalhos que as suas permissões liberam.</p>
+        <p class="pe-cfg-nota">Marque o que quer ver e use ↑ ↓ para ordenar. A busca também abre com Ctrl+K (⌘K no Mac) de qualquer tela. Vale só para você, nesta empresa. Só aparecem aqui os indicadores e atalhos que as suas permissões liberam.</p>
+        ${estado.blocos.length ? `<h3 class="ds-section-title">Topo da tela</h3><ul class="pe-cfg-list">${lista('blocos')}</ul>` : ''}
         ${estado.kpis.length ? `<h3 class="ds-section-title">Indicadores</h3><ul class="pe-cfg-list">${lista('kpis')}</ul>` : ''}
         ${estado.atalhos.length ? `<h3 class="ds-section-title">Atalhos</h3><ul class="pe-cfg-list">${lista('atalhos')}</ul>` : ''}
         <div class="error" data-err></div>
@@ -283,12 +312,12 @@
       const err = d.querySelector('[data-err]');
       try {
         if (e.target.closest('[data-r]')) {
-          const ok = await (window.dsConfirm ? window.dsConfirm({ titulo: 'Restaurar o painel', texto: 'Voltar indicadores e atalhos ao padrão do sistema (todos à vista, na ordem original)?', confirmar: 'Restaurar' }) : Promise.resolve(true));
+          const ok = await (window.dsConfirm ? window.dsConfirm({ titulo: 'Restaurar o painel', texto: 'Voltar busca, e-mail, indicadores e atalhos ao padrão do sistema (todos à vista, na ordem original)?', confirmar: 'Restaurar' }) : Promise.resolve(true));
           if (!ok) return;
           await api('/api/painel/preferencias', 'DELETE');
           fechar(); window.dsToast?.('Painel restaurado ao padrão'); carregar(true);
         } else if (e.target.closest('[data-s]')) {
-          const corpoPut = Object.fromEntries(['kpis', 'atalhos'].map((k) => [k, { ordem: estado[k].map((x) => x.id), ocultos: estado[k].filter((x) => !x.visivel).map((x) => x.id) }]));
+          const corpoPut = Object.fromEntries(['kpis', 'atalhos', ...(estado.blocos.length ? ['blocos'] : [])].map((k) => [k, { ordem: estado[k].map((x) => x.id), ocultos: estado[k].filter((x) => !x.visivel).map((x) => x.id) }]));
           await api('/api/painel/preferencias', 'PUT', corpoPut);
           fechar(); window.dsToast?.('Painel personalizado'); carregar(true);
         }
@@ -298,8 +327,13 @@
 
   // ------------------------------------------------------------------ eventos
   document.addEventListener('click', (ev) => {
-    const t = ev.target.closest?.('.pe-painel [data-pe-k], .pe-painel [data-pe-p], .pe-painel [data-pe-a], .pe-painel [data-pe-refresh], .pe-painel [data-pe-config], .pe-painel [data-pe-t], .pe-painel [data-pe-g]');
+    const t = ev.target.closest?.('.pe-painel [data-pe-k], .pe-painel [data-pe-p], .pe-painel [data-pe-a], .pe-painel [data-pe-refresh], .pe-painel [data-pe-config], .pe-painel [data-pe-t], .pe-painel [data-pe-g], .pe-painel [data-pe-email]');
     if (!t || !dados) return;
+    if (t.hasAttribute('data-pe-email')) { // 166
+      if ($('#modDlg')?.open) $('#modDlg').close();
+      if (typeof window.openEmail === 'function') window.openEmail(); else $('#btnEmail')?.click();
+      return;
+    }
     if (t.hasAttribute('data-pe-refresh')) { carregar(true); return; }
     if (t.hasAttribute('data-pe-config')) { personalizar(); return; }
     if (t.dataset.peT) { tendSel = t.dataset.peT; render(); return; }
