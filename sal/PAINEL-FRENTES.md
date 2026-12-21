@@ -80,6 +80,7 @@ Cada frente trabalha numa cópia própria do repositório (git worktree), com br
 | 19/12/2026 18h55 | 5f83c82 | licenciados 128 (abas internas fora do plano, atalhos do atendimento, correção da tela sem atendimento) |
 | 20/12/2026 18h02 (no ar 18h15) | e27b978 | ondas 3, 3b e 4: frentes 129–147 (design system e reforma visual, Financeiro/Frota/Comercial/People no padrão, BI r2, Lion r2, painel r2, índices, segurança r4, CSP rígida em painel e páginas do servidor, fim dos diálogos nativos, calendário da Frota, reserva a partir do contrato público). 1448 testes; QA visual 4 modos 197 telas sem problema; conferido no ar: /ds-guia.js e /imprimir.js 200, 7 rotas novas 401, CSP nova em /, login sem erro de script. Rollback: 491740c |
 | 20/12/2026 20h18 (no ar 20h31) | d551175 | frente 148 (diálogos sem truque de DOM, foto do modelo por arquivo, remarcar OS aprovada, impressões sem estourar no celular). Publicada às 18h47, mas o build do servidor recusou: o teste da 148 lia docs/, que não entra na imagem; a versão anterior ficou no ar. Corrigido + trava test/docker-imagem.test.js; também o teste intermitente do limite por minuto (wa-d360). Rollback: 5991bef |
+| 20/12/2026 21h28 (no ar 21h37) | f13a10e | P-58 decidida pelo dono: revisão e ativação da FAQ do Lion só por ele (permissão lion.faq.revisar). Rollback: ed95b3d |
 
 ## Onda 3 — Comando mestre de aceleração e reforma visual (iniciada 20/12/2026 15h30)
 Base comum publicada no repositório: docs/UX-PADRAO.md (contrato de componentes), public/css/ds.css e public/ds.js.
