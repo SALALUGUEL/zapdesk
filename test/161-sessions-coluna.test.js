@@ -14,7 +14,10 @@ const { garantirColunaEmpresaAtiva, aplicarEmpresaAtiva } = await import('../src
 test('reparo recria sessions.active_company_id e aplicarEmpresaAtiva volta a funcionar', () => {
   if (hasColumn('sessions', 'active_company_id')) db.exec('ALTER TABLE sessions DROP COLUMN active_company_id');
   assert.equal(hasColumn('sessions', 'active_company_id'), false);
-  assert.throws(() => aplicarEmpresaAtiva({ id: 1, company_id: 1 }, 'tok'), /active_company_id/);
+  // mesmo sem a coluna, o login não cai: a leitura recria a coluna e segue
+  assert.doesNotThrow(() => aplicarEmpresaAtiva({ id: 1, company_id: 1 }, 'tok'));
+  assert.equal(hasColumn('sessions', 'active_company_id'), true, 'a leitura recriou a coluna');
+  db.exec('ALTER TABLE sessions DROP COLUMN active_company_id');
   garantirColunaEmpresaAtiva(db);
   assert.equal(hasColumn('sessions', 'active_company_id'), true);
   assert.doesNotThrow(() => aplicarEmpresaAtiva({ id: 1, company_id: 1 }, 'tok'));
