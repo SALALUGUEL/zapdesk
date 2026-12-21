@@ -178,3 +178,16 @@ Equipe (`/api/portal`, com login): `GET /meta`, `GET /summary`, `GET /requests`,
 `GET /access?status=`, `GET /access/:id/file/:n`, `POST /access/:id/approve`, `POST /access/:id/reject` (`reason`), `POST /dbx/start` (`app_key`) → `url`, `POST /dbx/finish` (`code`), `POST /dbx/disconnect`, `POST /import` (multipart `kind`, `file`).
 
 Testes: `test/portal.test.js`, `test/portal-login.test.js` e `test/portal-empresa.test.js`.
+
+## Auditoria final (frente 151, 21/12/2026)
+
+- O `portal.js` do site não usa mais `alert`/`confirm`/`prompt` do navegador: erros aparecem num aviso do próprio site
+  (`.site-aviso`, some sozinho em 6 s), a confirmação de "Liberar acesso" do motorista é uma caixa do site e, se o
+  navegador não deixar copiar o Pix, o código aparece numa caixa com o texto selecionado (`.site-dlg`).
+- No celular, a situação longa da reserva/locação ("Aprovado — o pagamento será liberado pela equipe") quebra linha em
+  vez de passar da borda do cartão.
+- Versões de cache das páginas: `site.css?v=20261221a` e `portal.js?v=20261221a`. **O site precisa ser republicado**
+  na hospedagem para a correção chegar aos clientes.
+- Testes: `test/151-site-paginas.test.js` (páginas, sem script inline, sem diálogo nativo; pulado sem a pasta do site)
+  e `test/151-auditoria-comercial.test.js` (Minha conta: cada cliente vê só os próprios pedidos e contratos;
+  isolamento entre empresas e permissões do Comercial/CRM/Contratos/Licitações/Marketing pelo servidor de verdade).
