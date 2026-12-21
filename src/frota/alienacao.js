@@ -257,7 +257,7 @@ export function simulate(c, vehicles, balloons) {
   const residual = c.has_residual ? (c.residual_cents || 0) : 0;
   const net = Math.max(0, financedVehicles - down);
   const gross = net + (c.iof_cents || 0) + (c.other_cents || 0);
-  const n = c.n_installments || 0;
+  const n = Math.min(B.MAX_N, c.n_installments || 0);
   const bl = balloons.map((x) => ({ n: x.n, cents: x.amount_cents }));
   const warnings = [];
   let rate = c.rate_ppm != null ? c.rate_ppm / 1e6 : null;

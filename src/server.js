@@ -1643,6 +1643,8 @@ const BUILD = Date.now().toString(36);
 const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8')
   .replace('href="/style.css"', `href="/style.css?v=${BUILD}"`)
   .replace('src="/flow-editor.js"', `src="/flow-editor.js?v=${BUILD}"`)
+  .replace('src="/patrimonio-170.js"', `src="/patrimonio-170.js?v=${BUILD}"`) // 170
+  .replace('href="/css/170.css"', `href="/css/170.css?v=${BUILD}"`) // 170
   .replace('src="/ds.js"', `src="/ds.js?v=${BUILD}"`)
   .replace('href="/css/ds.css"', `href="/css/ds.css?v=${BUILD}"`)
   .replace('href="/css/f156.css"', `href="/css/f156.css?v=${BUILD}"`) // 156: parcela do prêmio e duplicados com apólice

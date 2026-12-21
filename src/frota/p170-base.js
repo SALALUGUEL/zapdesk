@@ -125,9 +125,13 @@ export const onlyDigits = (v) => String(v ?? '').replace(/\D/g, '');
 // ---------- datas ----------
 const D = (iso) => new Date(`${iso}T12:00:00Z`);
 const ISO = (d) => d.toISOString().slice(0, 10);
-export function addDays(iso, n) { const d = D(iso); d.setUTCDate(d.getUTCDate() + n); return ISO(d); }
+const okIso = (iso) => typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(iso) && !Number.isNaN(D(iso).getTime());
+/** Limite de parcelas aceito em qualquer cálculo (30 anos mensais): protege contra valores absurdos gravados. */
+export const MAX_N = 360;
+export function addDays(iso, n) { if (!okIso(iso)) return null; const d = D(iso); d.setUTCDate(d.getUTCDate() + n); return ISO(d); }
 /** Soma meses mantendo o dia (31/01 + 1 mês = 28 ou 29/02). */
 export function addMonths(iso, n) {
+  if (!okIso(iso)) return null;
   const d = D(iso); const day = d.getUTCDate();
   const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1, 12));
   const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0, 12)).getUTCDate();
@@ -136,6 +140,7 @@ export function addMonths(iso, n) {
 }
 /** Vencimento no sábado/domingo: antecipar (sexta), postergar (segunda) ou manter. Feriados não são considerados. */
 export function weekend(iso, mode = 'manter') {
+  if (!okIso(iso)) return null;
   const wd = D(iso).getUTCDay();
   if (mode === 'antecipar') return wd === 6 ? addDays(iso, -1) : wd === 0 ? addDays(iso, -2) : iso;
   if (mode === 'postergar') return wd === 6 ? addDays(iso, 2) : wd === 0 ? addDays(iso, 1) : iso;
@@ -151,7 +156,7 @@ export function split(total, n) {
  * Devolve [{ seq, due_date, amount_cents }].
  */
 export function installments({ total, n = 1, first_due, interval_days = 0, weekend: wk = 'manter' }) {
-  const k = Math.max(1, Math.min(360, Math.round(Number(n) || 1)));
+  const k = Math.max(1, Math.min(MAX_N, Math.round(Number(n) || 1)));
   const parts = split(total, k);
   return parts.map((c, i) => {
     const raw = Number(interval_days) > 0 ? addDays(first_due, i * Number(interval_days)) : addMonths(first_due, i);
@@ -169,7 +174,7 @@ export function installments({ total, n = 1, first_due, interval_days = 0, weeke
  */
 export function schedule({ principal, rate, n, system = 'price', balloons = [], residual = 0 }) {
   const i = Number(rate) || 0;
-  const N = Math.max(1, Math.round(Number(n) || 1));
+  const N = Math.max(1, Math.min(MAX_N, Math.round(Number(n) || 1)));
   const bal = new Map(); for (const b of balloons) bal.set(Number(b.n), (bal.get(Number(b.n)) || 0) + Number(b.cents || 0));
   const pv = (c, k) => (i ? c / (1 + i) ** k : c);
   let pmt = 0; let amortConst = 0;
@@ -196,7 +201,7 @@ export function schedule({ principal, rate, n, system = 'price', balloons = [], 
 }
 /** Taxa mensal implícita quando se conhece a parcela (Price) — bisseção, 1e-10. */
 export function impliedRate({ principal, n, pmt, balloons = [], residual = 0 }) {
-  const N = Math.max(1, Math.round(Number(n) || 1));
+  const N = Math.max(1, Math.min(MAX_N, Math.round(Number(n) || 1)));
   const f = (i) => { let v = 0; for (let k = 1; k <= N; k += 1) v += pmt / (1 + i) ** k; for (const b of balloons) v += b.cents / (1 + i) ** b.n; v += residual / (1 + i) ** N; return v - principal; };
   if (f(0) <= 0) return 0;
   let lo = 0; let hi = 1;

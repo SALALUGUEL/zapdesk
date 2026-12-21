@@ -14,6 +14,7 @@
   <title>ZapDesk</title>
   <link rel="stylesheet" href="/style.css" />
   <link rel="stylesheet" href="/css/ds.css" />
+  <link rel="stylesheet" href="/css/170.css" />
   <link rel="stylesheet" href="/css/f156.css" />
   <link rel="stylesheet" href="/css/bi-gerencial.css" />
   <link rel="stylesheet" href="/css/frota-r2.css" />
@@ -95,6 +96,7 @@
       <button class="rail-btn desk-only hidden" id="btnInt" title="Central de integrações: status, credenciais (cofre) e logs de todas as integrações (WhatsApp, Dropbox, IA, e-mail, site… e as que aguardam pendências)"><span class="ri">🔌</span><span class="rl">Integrações</span><span class="rc hidden" id="intBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnLicenciados" title="Licenciados e franquias (só na matriz SAL): cadastro de licenciados, planos, territórios e indicadores de uso × limites"><span class="ri">🤝</span><span class="rl">Licenciados</span><span class="rc hidden" id="licenBadge"></span></button>
       <button class="rail-btn desk-only hidden" id="btnGed" title="Documentos da empresa: repositório central (contratos, licenças, apólices, laudos), versões, vencimentos, modelos em PDF e busca única em todos os módulos"><span class="ri">🗂️</span><span class="rl">Documentos</span><span class="rc hidden" id="gedBadge"></span></button>
+      <button class="rail-btn desk-only hidden" id="btnPat170" title="Patrimônio da frota: alienação/financiamento, venda de veículos, NF de entrada, campos complementares de OS, sinistro, plano e compra, e os rascunhos financeiros para aprovação"><span class="ri">🏗️</span><span class="rl">Patrimônio frota</span></button>
       <button class="rail-btn desk-only hidden" id="btnMig" title="Migração de dados: trazer planilhas do sistema antigo (clientes, veículos, contratos, faturas, financeiro, multas, manutenções) com mapeamento, simulação, desfazer, numeração e conferência"><span class="ri">📥</span><span class="rl">Migração</span></button>
       <button class="rail-btn desk-only hidden" id="btnEmail" title="E-mail: a sua caixa de e-mail (receber, ler e enviar) dentro da plataforma, com histórico e anexos"><span class="ri">📧</span><span class="rl">E-mail</span><span class="rc hidden" id="emailBadge"></span></button>
       <button class="rail-btn desk-only" id="btnQual" title="Qualidade e treinamento: minhas trilhas, materiais, registros de capacitação, POPs e não conformidades"><span class="ri">🏅</span><span class="rl">Qualidade</span><span class="rc hidden" id="qualBadge"></span></button>
@@ -1775,6 +1777,7 @@
   <script src="/lion-assistente.js"></script>
   <script src="/lion-gestao.js"></script>
   <script src="/form-campos.js"></script>
+  <script src="/patrimonio-170.js"></script>
   <script src="/flow-editor.js"></script>
 </body>
 </html>
