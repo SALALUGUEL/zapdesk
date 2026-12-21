@@ -959,7 +959,7 @@ mountPublicContracts(app, { note: (chatId, text) => { if (getChat(chatId)) syste
 // ---------- saúde do sistema (Missão 016) ----------
 // /healthz: usado pelo Docker para saber se o ZapDesk está respondendo (sem detalhes públicos)
 app.get('/healthz', (req, res) => {
-  try { db.prepare('SELECT 1').get(); res.set('Cache-Control', 'no-store').json({ ok: true, build: '162' }); } catch { res.status(503).json({ ok: false }); }
+  try { db.prepare('SELECT 1').get(); res.set('Cache-Control', 'no-store').json({ ok: true, build: '163' }); } catch { res.status(503).json({ ok: false }); }
 });
 // Canal oficial do WhatsApp: estado e verificação de credenciais (somente leitura; não liga nada e não mostra segredos)
 // Pedidos de ação feitos pelo Claude (MCP): um administrador aprova ou recusa
