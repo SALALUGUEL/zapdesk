@@ -118,6 +118,8 @@ export const PERMISSIONS = {
   'precos.acordos': 'Tarifas Acordo (169): cadastrar, alterar e desativar o preço combinado por cliente (diária fixa ou % de desconto, por categoria e vigência)',
   'frota.taxas.pagar': 'Taxas do veículo (169): GERAR as contas a pagar de IPVA, licenciamento, seguro obrigatório e outras taxas, e estornar',
   'crm.desbloquear': 'CRM (169): DESBLOQUEAR cliente bloqueado ou em débito (inadimplente), com motivo — decisão do dono (21/12/2026): só o administrador; não dê a outros sem ordem dele',
+  'faturamento.substituir': 'Faturamento (174): SUBSTITUIR fatura (cancela a original com motivo e emite a nova vinculada) e ALTERAR A EMPRESA emissora (CNPJ) do rascunho ou da fatura não paga; exige também faturamento.emitir',
+  'crm.carteira': 'CRM (174): TRANSFERIR a carteira de clientes de um vendedor para outro (responsável do cadastro), com motivo e registro cliente a cliente',
 };
 
 /** Só pessoas podem ter estas permissões — nunca o Lion ou automações. */
@@ -151,6 +153,7 @@ HUMAN_ONLY.add('credito.analisar'); // 169_crm_pessoas (análise de crédito e s
 HUMAN_ONLY.add('precos.acordos'); // 169_rac (Tarifas Acordo, src/rent/rac-locavia.js)
 HUMAN_ONLY.add('frota.taxas.pagar'); // 169_frota_cadastro (contas a pagar das taxas do veículo, src/frota/cadastro-locavia.js)
 HUMAN_ONLY.add('crm.desbloquear'); // 169: desbloqueio de cliente inadimplente/bloqueado só pelo administrador (decisão do dono, 21/12/2026)
+HUMAN_ONLY.add('faturamento.substituir'); HUMAN_ONLY.add('crm.carteira'); // 174_b/174_c (src/faturamento-174.js, src/crm/carteira-174.js)
 
 /** Permissões que todo atendente tem. */
 const AGENT_DEFAULT = ['reservas.ver', 'reservas.criar', 'crm.ver', 'crm.editar', 'docs.ver', 'contratos.ver', 'solicitacoes.ver', 'solicitacoes.atender', 'frota.ver'];

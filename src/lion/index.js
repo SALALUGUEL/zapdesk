@@ -110,6 +110,7 @@ import '../rent/rac-locavia.js'; // 169 (RAC: Tarifas Acordo, pessoas e papéis 
 import '../migracao-locavia.js'; // 171 (migração do LOCAVIA sem perda: todas as entidades 167–170, dados de origem, conferência e anexos)
 import '../core/indices-137.js'; // 137 (SAL CORE + QUALITY: índices medidos com EXPLAIN QUERY PLAN, rastreio dos ajustes antigos e conferência de integridade)
 import '../decisoes-172.js'; // 172 (decisões delegadas de 21/12/2026 como configuração padrão; migração 172_decisoes_padrao)
+import '../reservas-174.js'; import '../faturamento-174.js'; import '../crm/carteira-174.js'; // 174 (reservas: veículo/mapa/kanban/exportação; substituir fatura e alterar empresa; carteira de vendedores e anexos do condutor)
 import { sweepExpired } from './reservations.js';
 
 try {
