@@ -143,10 +143,13 @@ export function docCostsByVehicle(companyId, from, to, only = null) {
 /**
  * Condição SQL que tira da Rentabilidade o pagamento de documento (ligado ou gerado por ele) e (150) a conta a pagar do
  * prêmio da apólice (fin_entry_id da apólice, ou gerada por ela: source 'seguro' / source_ref 'apolice:N'), mesmo que
- * alguém tenha posto a placa nela: o custo é a divisão automática da apólice.
+ * alguém tenha posto a placa nela: o custo é a divisão automática da apólice. 156: e a parcela do prêmio lançada à mão no
+ * Financeiro e ligada à apólice por uma pessoa (fin_entries.insurance_policy_id).
  */
 export function finDocPaymentClause() {
   const linked = has('fin_entries') && hasColumn('fin_entries', 'vehicle_doc_id');
   const pol = has('fleet_insurance_policies') ? " AND id NOT IN (SELECT fin_entry_id FROM fleet_insurance_policies WHERE fin_entry_id IS NOT NULL) AND COALESCE(source_ref, '') NOT LIKE 'apolice:%'" : '';
-  return ` AND source != 'frota_doc'${linked ? ' AND vehicle_doc_id IS NULL' : ''}${pol}`;
+  // 156: parcela do prêmio lançada à mão e LIGADA à apólice (fin_entries.insurance_policy_id, confirmação humana) também sai
+  const polPay = has('fin_entries') && hasColumn('fin_entries', 'insurance_policy_id') ? ' AND insurance_policy_id IS NULL' : '';
+  return ` AND source != 'frota_doc'${linked ? ' AND vehicle_doc_id IS NULL' : ''}${pol}${polPay}`;
 }

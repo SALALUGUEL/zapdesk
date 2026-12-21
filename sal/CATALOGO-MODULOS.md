@@ -694,8 +694,8 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 | Frota | Quadro "Divisão do prêmio por carro" na apólice, com CSV | ✅ | 150 GET /api/frota/apolices/:id/divisao(.csv) |
 | Frota | Documento de seguro ligado à apólice, aviso de provável duplicado e botão para ligar | ✅ | 150 migração 150_a_frota_apolice_coletiva |
 | Frota | Conta a pagar do prêmio nunca é custo do carro (mesmo com placa) | ✅ | 150 |
-| Frota | Parcela do prêmio lançada à mão no Financeiro com placa reconhecida como pagamento da apólice | ⬜ | 150 — hoje conta em "fornecedores" até alguém tirar a placa |
-| Frota | Lista geral de documentos duplicados com apólice na aba Documentos e chaves | ⬜ | 150 — hoje só na ficha e na apólice |
+| Frota | Parcela do prêmio lançada à mão no Financeiro com placa reconhecida como pagamento da apólice | ✅ | 156 src/frota/apolice-pagamentos.js — sugestão + confirmação humana; ligada sai de "fornecedores" (função única); test/frente156-apolice-pagamento.test.js |
+| Frota | Lista geral de documentos duplicados com apólice na aba Documentos e chaves | ✅ | 156 GET /api/frota/apolices/duplicados (todos os carros, escopo de unidade) |
 | Sinistros | Reembolso do prêmio de apólice cancelada | ⛔ | valor da seguradora; lançar à mão |
 
 ### Auditoria final (frentes 152–155, 21/12/2026)
@@ -714,3 +714,19 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 | Governança | Documentação de backup, recuperação e rollback | ✅ | 155 docs/BACKUP-RECUPERACAO.md |
 | Governança | Lista de integrações operacionais e dependências externas | ✅ | 155 docs/INTEGRACOES-E-DEPENDENCIAS.md |
 | Comercial/Portais | Auditoria final 151: isolamento entre empresas, permissões e Minha conta pelo servidor de verdade; site sem diálogo nativo | ✅ | 151 test/151-auditoria-comercial.test.js, test/151-site-paginas.test.js |
+
+## Frentes 156–157 (21/12/2026)
+
+| Módulo | Funcionalidade | Status | Evidência |
+|---|---|---|---|
+| Frota | Lista geral de parcelas do prêmio com placa a ligar à apólice e quadro "Pagamentos do prêmio" na apólice (total × prêmio) | ✅ | 156 GET /api/frota/apolices/pagamentos-sugeridos; divisão com payments |
+| Financeiro | Selo "parcela da apólice" no lançamento ligado | ✅ | 156 public/app.js |
+| Financeiro | Sugestão "parece parcela da apólice" dentro da própria lista do Financeiro | ⬜ | 156 — hoje aparece na Frota e na apólice |
+| SAL Security | Bloqueio por tentativas conta erros no mesmo segundo do último acerto | ✅ | 157 src/server.js failures (id); test/157-e2e-login-2fa.test.js |
+| SAL Security | Teste ponta a ponta do login com 2FA pelo WhatsApp (envio injetado), bloqueios e sessão vencida | ✅ | test/157-e2e-login-2fa.test.js |
+| Financeiro/Contabilidade | Ponta a ponta: locação → fatura → baixa com juros e desconto → 3 partidas → DRE, estorno e baixa nova | ✅ | test/157-e2e-locacao-contabil.test.js |
+| Frota | Ponta a ponta: multa → condutor → cobrança; OS, apólice, IPVA e pneu → Rentabilidade = Precificação | ✅ | test/157-e2e-multa-manutencao.test.js |
+| Tecnologia/Segurança | Relatório de segurança interno | ✅ | docs/RELATORIO-SEGURANCA.md |
+| Tecnologia/Segurança | Cópia do banco cifrada no Dropbox | ⬜ | src/backup.js envia o .db sem cifra (R1); frente 159 em andamento |
+| UX/UI | Toque ≥ 40px no celular na barra superior, Equipe e Frota | ✅ | public/css/ds.css (QA de 21/12 com aviso 30–39px) |
+

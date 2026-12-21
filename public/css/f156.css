@@ -1,0 +1,12 @@
+/* Frente 156 (Frota): parcela do prêmio lançada no Financeiro ligada à apólice e lista geral de documentos duplicados
+   com apólice (Frota › Documentos e chaves, ficha do carro, apólice em Sinistros e seguros). Só tokens do padrão (ds.css). */
+.f156 .ds-alert ul.fr-links { margin: var(--s2) 0 0; }
+.f156 .ds-alert li { overflow-wrap: anywhere; }
+.f156 .ds-table td.ds-num { white-space: nowrap; }
+@media (max-width: 720px) {
+  .f156 .btn, .f156 button.link { min-height: 40px; }
+  .f156 button.link { display: inline-flex; align-items: center; }
+}
+@media (max-width: 700px) {
+  #frotaDlg .f156 table.fr-mcards td.ds-actions { padding-left: 0; text-align: left; }
+}

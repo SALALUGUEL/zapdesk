@@ -55,6 +55,10 @@ Lançamentos cancelados ou marcados como "não aparece no site" nunca aparecem.
 - Quem faz: **Financeiro: editar** + **Frota: editar** (HUMAN_ONLY; o Lion nunca cria nem liga). Desligar pede motivo. Auditoria: `frota.documento_conta_pagar`, `frota.documento_pagamento_ligado`, `frota.documento_pagamento_desligado` (além de `financeiro.lancamento`).
 - Conta a pagar com a placa que fala de seguro/IPVA e **não** está ligada continua contando e aparece na ficha do carro como "possível pagamento do documento" para ligar.
 
+## Parcela do prêmio da apólice lançada à mão (156)
+- Campo opcional `insurance_policy_id` (aditivo): conta a pagar com a placa ligada, por uma pessoa, a uma apólice de 🛡️ Sinistros e seguros como **parcela do prêmio**. Ligada, **não** soma em "fornecedores" na 📈 Rentabilidade/TCO/BI/Precificação (o custo do carro é a parte dele na divisão automática da apólice). Na lista do Financeiro aparece o selo **🛡️ parcela da apólice**.
+- O sistema só **sugere** (fala de seguro, é do CNPJ da seguradora ou cita o número da apólice, e o carro está coberto na data): a sugestão aparece na ficha do carro, na apólice e em Frota › Documentos e chaves. Não ligada, continua contando. Quem liga/desliga: **Financeiro: editar** + **Frota: editar** (HUMAN_ONLY; o Lion nunca). Regras em docs/FROTA.md › "Parcela do prêmio lançada no Financeiro".
+
 ## Unidade (funcionário restrito às suas unidades)
 - O lançamento tem o campo **Unidade** (opcional para quem não é restrito). Sem unidade escolhida, vale a do **carro da placa**.
 - O funcionário marcado em Empresas como **"só as suas unidades"** vê, no resumo e na lista, só as cobranças e pagamentos das unidades dele (sem unidade e sem placa de carro dele, não aparece); alterar, avisar ou baixar o arquivo de um lançamento de fora responde 404, lançar em unidade que não é dele responde 403 `FORA_DA_UNIDADE`, e com uma unidade só ela vem marcada. Ele não usa a importação de planilha (403). Quem não é restrito vê tudo, como antes. Detalhes em [EMPRESAS.md](EMPRESAS.md).

@@ -454,3 +454,10 @@ input[type=file]::file-selector-button { font: inherit; font-weight: 550; margin
   .btn, input, select, textarea, .dlg { border: 1px solid CanvasText; }
   .rail-btn.active, .tabs button.active, .chat-list li.active { outline: 2px solid Highlight; }
 }
+
+/* Toque ≥ 40px no celular (padrão UX; QA de 21/12 achou 30–39px na barra superior, Equipe e Frota) */
+@media (max-width: 799px) {
+  .tb-pill, .tb-switch, .tb-me { min-height: 40px; min-width: 40px; }
+  .btn.small { min-height: 40px; }
+  button.link { min-height: 40px; min-width: 40px; }
+}
