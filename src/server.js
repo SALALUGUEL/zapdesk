@@ -1742,6 +1742,8 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('href="/css/cadastros-169.css"', `href="/css/cadastros-169.css?v=${BUILD}"`) // 169
   .replace('src="/migracao-locavia.js"', `src="/migracao-locavia.js?v=${BUILD}"`) // 171: migração do LOCAVIA (conferência, dados de origem, anexos)
   .replace('href="/css/171.css"', `href="/css/171.css?v=${BUILD}"`) // 171
+  .replace('src="/frente174.js"', `src="/frente174.js?v=${BUILD}"`) // 174: mapa/kanban de reservas, substituir fatura, carteira e anexos do condutor
+  .replace('href="/css/174.css"', `href="/css/174.css?v=${BUILD}"`) // 174
   .replace('href="/css/formularios.css"', `href="/css/formularios.css?v=${BUILD}"`) // 144
   .replace('src="/app.js"', `src="/app.js?v=${BUILD}"`);
 // 144: CSP rígida de scripts no painel — só arquivos do próprio servidor, nenhum script nem handler inline (onclick=…).

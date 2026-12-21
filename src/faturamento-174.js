@@ -21,7 +21,7 @@ import express from 'express';
 import { db } from './db.js';
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
-import { requirePerm, PermissionError } from './core/permissions.js';
+import { requirePerm, can, PermissionError } from './core/permissions.js';
 import { isoDate } from './core/validate.js';
 import { scopeOf, unitInScope, unitOfPlate } from './core/escopo.js';
 import { entityById } from './empresas.js';
@@ -213,6 +213,7 @@ export function replacementsOf(cid, actor, invoiceId) {
   return {
     substituida_por: db.prepare(`${q} r.original_invoice_id = ?`).get(cid, Number(invoiceId)) || null,
     substitui: db.prepare(`${q} r.new_invoice_id = ?`).get(cid, Number(invoiceId)) || null,
+    pode_substituir: can(actor, 'faturamento.emitir') && can(actor, 'faturamento.substituir'),
   };
 }
 

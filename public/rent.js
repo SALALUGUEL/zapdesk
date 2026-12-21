@@ -21,7 +21,7 @@
     return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : NaN;
   };
   const catOpts = (cur) => (st.meta?.categories || []).map((c) => `<option value="${c.id}"${String(c.id) === String(cur ?? '') ? ' selected' : ''}>${esc(c.name)}</option>`).join('');
-  const SUBS = [['mapa', '🗺️ Disponibilidade'], ['fechar', '🧾 Fechamento'], ['prorr', '⏩ Prorrogações'], ['trocas', '🔁 Trocas'], ['espera', '⏳ Lista de espera'], ['bloq', '⛔ Bloqueios'], ['regras', '⚙️ Regras'], ['opcoes', '🔧 Opções'], ['quem', '👥 Quem pode']];
+  const SUBS = [['mapa', '🗺️ Disponibilidade'], ['fechar', '🧾 Fechamento'], ['prorr', '⏩ Prorrogações'], ['trocas', '🔁 Trocas'], ['espera', '⏳ Lista de espera'], ['bloq', '⛔ Bloqueios'], ['regras', '⚙️ Regras'], ['opcoes', '🔧 Opções'], ['quem', '👥 Quem pode'], ['mapa174', '🗂️ Mapa de reservas'], ['kanban174', '📋 Kanban de reservas'], ['lista174', '📄 Lista e exportação']]; // 174: public/frente174.js
 
   async function meta() { if (!st.meta) st.meta = await api('/api/rent/meta'); return st.meta; }
 
@@ -32,7 +32,7 @@
     pane.innerHTML = `<nav class="tabs" id="rentTabs">${SUBS.filter(([k]) => k !== 'quem' || admin).map(([k, v]) => `<button type="button" data-rsub="${k}" class="${st.sub === k ? 'active' : ''}">${v}</button>`).join('')}</nav><div id="rentBody"></div>`;
     $('#rentTabs').onclick = (e) => { const b = e.target.closest('[data-rsub]'); if (!b) return; st.sub = b.dataset.rsub; open(); };
     const body = $('#rentBody');
-    ({ mapa: renderMapa, fechar: renderFechar, prorr: renderProrr, trocas: renderTrocas, espera: renderEspera, bloq: renderBloq, regras: renderRegras, opcoes: renderOpcoes, quem: renderQuem }[st.sub] || renderMapa)(body);
+    ({ mapa: renderMapa, fechar: renderFechar, prorr: renderProrr, trocas: renderTrocas, espera: renderEspera, bloq: renderBloq, regras: renderRegras, opcoes: renderOpcoes, quem: renderQuem, mapa174: (x) => window.r174?.mapa(x), kanban174: (x) => window.r174?.kanban(x), lista174: (x) => window.r174?.lista(x) }[st.sub] || renderMapa)(body);
   }
 
   // ------------------------------------------------------------------ mapa

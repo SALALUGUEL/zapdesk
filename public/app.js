@@ -3706,6 +3706,7 @@ async function openComDetail(id) {
         <div class="com-card">${quoteHtml(d.quote)}</div>
         ${dispHtml}
         <div class="com-card" id="cdLocal"></div>
+        <div class="com-card" id="cdVeic174"></div>
         <div class="com-card" id="cdMkt"></div>
         ${d.approved_version ? `<div class="com-card com-ok">✅ Aprovado por <b>${esc(d.approver_name || '?')}</b> em ${fmtDT2(d.approved_at)} — versão ${d.approved_version}, ${money(d.approved_total_cents)}.<br><small>Condições congeladas. Válido até ${fmtDT2(d.approval_expires_at)}.</small></div>` : ''}
       </div>
@@ -3732,6 +3733,7 @@ async function openComDetail(id) {
   $('#cdBack').onclick = () => { comPane('comList'); loadComList(); };
   loadResvContract(d);
   window.resvLocalBox?.(d, () => openComDetail(d.id)); // local de entrega/retirada (public/reserva-local.js)
+  window.resvVeic174?.(d, () => openComDetail(d.id)); // 174: tipo da reserva e veículo separado (public/frente174.js)
   window.rentResvBox?.(d, () => openComDetail(d.id)); // 086 SAL RENT: prorrogação e fechamento da locação (public/rent.js)
   if (window.mktResvBox) window.mktResvBox(d); else $('#cdMkt')?.remove(); // 109: origem do lead e cupom (public/marketing.js)
   $('#cdOpenChat')?.addEventListener('click', () => { $('#comDlg').close(); openChat(d.chat_id); });

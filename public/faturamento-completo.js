@@ -259,6 +259,7 @@
         ${d.measurement_status === 'gerada' ? '<button type="button" class="btn" data-fc-act="aprovar">✅ Cliente aprovou</button><button type="button" class="btn" data-fc-act="reprovar">❌ Cliente reprovou</button>' : ''}
         <button type="button" class="btn danger" data-fc-act="descartar">Descartar</button></div>` : ''}
       <div id="fcDraftForm"></div></div>`;
+    window.fc174Draft?.(d, $('#fcDraftDetail'), draftDetail); // 174: alterar a empresa emissora do rascunho (public/frente174.js)
     $('#fcDraftDetail').onclick = async (e) => {
       const rm = e.target.closest('[data-fc-rmitem]'); const a = e.target.closest('[data-fc-act]')?.dataset.fcAct;
       try {

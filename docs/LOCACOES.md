@@ -203,3 +203,36 @@ Paridade com o LOCAVIA (manuais 07, 12 e 17). Código: `src/rent/rac-locavia.js`
 - **Taxa administrativa no fechamento:** linha "taxa_administrativa" calculada sobre a soma das cobranças do fechamento, com o % do cliente ou, se ele não tiver, o da empresa (20%). O valor pode ser ajustado com justificativa, como as demais linhas. A base "cobranças do fechamento" foi decisão da equipe técnica.
 
 API (`/api/rent/rac`): `GET /config`, `PUT /config/taxa-administrativa`, `PUT /config/desconto-maximo`, `GET|PUT /clientes/:id/taxa-administrativa`, `GET /meu-desconto`, `GET|POST /acordos`, `PUT /acordos/:id`, `POST /acordos/:id/desativar`, `GET|POST /reservas/:id/partes`, `PUT /reservas/:id/partes/:pid`, `POST /balcao`.
+
+## Mapa, kanban, veículo da reserva e exportação (174)
+
+Arquivos: `src/reservas-174.js` (migração `174_a_reservas_veiculo`, só acrescenta colunas), `public/frente174.js`, `public/css/174.css`.
+Testes: `test/174-reservas.test.js`.
+
+- **Tipo da reserva e veículo** (cartão "🚗 Tipo da reserva e veículo" no detalhe do pedido): *por grupo* (qualquer carro da
+  categoria — o padrão), *por modelo* (o cotado) ou *por veículo* (placa definida). "🔎 Escolher veículo" lista os carros da
+  categoria do pedido, livres primeiro, com os conflitos do período (outra reserva com o mesmo carro separado, uso/saída na Frota,
+  manutenção agendada). Pela placa aparece também carro de outro grupo, só para conferir: **não** se separa carro de outra
+  categoria (409 `OUTRA_CATEGORIA` — mudar categoria é a 🔁 troca de categoria). Carro ocupado: 409 `VEICULO_OCUPADO`. Depois que
+  o carro saiu na Frota (`fleet_uses.reservation_id`, locação/substituto) não se troca por aqui (409 `JA_SAIU`). Pedido
+  cancelado/rejeitado/expirado: recusado. Separar o carro **não** mexe na proposta travada (versão/hash) nem na aprovação; fica no
+  histórico do pedido (`veiculo_definido` / `tipo_reserva`) e na auditoria (`reserva.veiculo`). Só funcionário com
+  `reservas.criar` — o Lion não.
+- **Mapa de reservas** (🗓️ Locações › 🗂️ Mapa de reservas): uma linha por carro (o separado na reserva ou o que saiu na Frota) e,
+  sem carro, uma por grupo; 1 a 62 dias; filtros **empresa (CNPJ)**, **grupo**, **modelo** e **veículo**; opção de mostrar os
+  pedidos em análise. ⚠️ marca duas reservas no mesmo carro ao mesmo tempo. Clique abre o pedido.
+- **Kanban** (📋 Kanban de reservas): *Entregas* pela data de retirada — aguardando confirmação (aprovada/aguardando pagamento),
+  confirmadas, pendentes (hoje ou atrasadas), concluídas (carro saiu), canceladas; *Devoluções* pela devolução prevista —
+  previstas (carro com o cliente; atrasada aparece mesmo antes do período), aguardando fechamento (devolvido sem 🧾 fechamento
+  `fechado`), concluídas. O quadro só mostra: as ações continuam no pedido, na Frota e no Fechamento.
+- **Lista e exportação** (📄): mesmos filtros + período e situação; ⬇️ Excel (CSV `;` com BOM, fórmulas neutralizadas) e ⬇️ PDF
+  (até 1000 linhas). Cada exportação fica na auditoria (`reservas.exportadas`).
+- Escopo de unidade respeitado em tudo (usuário restrito só vê reservas/carros das suas unidades; placa fora do escopo some).
+
+API `/api/reservas-174` (sessão de funcionário; ver = `reservas.ver`): `GET /meta`, `GET /mapa?from&days&entity_id&category_id&model_id&vehicle_id&incluir_analise`,
+`GET /kanban?filtro=entregas|devolucoes&from&to&…`, `GET /lista`, `GET /lista.csv`, `GET /lista.pdf`,
+`GET /veiculos-disponiveis?reservation_id&plate&model`, `GET|PUT /reservas/:id/veiculo` (`{ kind, vehicle_id }`, PUT exige `reservas.criar`).
+
+Pendências: no LOCAVIA "confirmada" no kanban pode significar só "pagamento recebido" — aqui ficou uma coluna à parte
+"Aguardando confirmação" para aprovada/aguardando pagamento (o dono confirma se quer juntar); anexos, impressão e envio por
+e-mail da reserva e excluir reserva continuam fora (no SAL o pedido é cancelado, nunca apagado).

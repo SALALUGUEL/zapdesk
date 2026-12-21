@@ -187,3 +187,30 @@ O formulário de emitir aceita também (bloco "Mais opções"): `doc_type`, `mei
 - Bloqueio de inadimplente ligado na emissão do contrato (a função existe; a ligação fica com contratos/167).
 - "Alterar empresa" e "Substituir fatura" do LOCAVIA (cancelar e emitir de novo cobre o caso hoje); reautenticação de cartão.
 - Cobrança substituída que já estava contabilizada: ajuste fica com o contador.
+
+## Alterar empresa e substituir fatura (174)
+
+Arquivos: `src/faturamento-174.js` (migração `174_b_fatura_substituicao`: tabelas `invoice_replacements` e
+`invoice_entity_changes`, só acrescenta), `public/frente174.js`. Testes: `test/174-faturamento.test.js`.
+Permissão nova **`faturamento.substituir`** (HUMAN_ONLY — o Lion nunca), sempre junto com `faturamento.emitir`.
+
+- **Rascunho** (📝 Rascunhos e medições › "🏢 Alterar empresa"): troca o CNPJ emissor de um rascunho ainda não emitido, com
+  motivo (≥ 5 letras). Medição já aprovada pelo cliente trava a troca. Fica em `invoice_entity_changes` e na auditoria
+  (`faturamento.rascunho_empresa_alterada`).
+- **Fatura emitida** não muda (número por CNPJ e conteúdo congelado). Por isso:
+  - **🔁 Substituir fatura**: cancela a original com o motivo ("Substituição: …" — o número continua dela, nada é apagado) e
+    emite a nova **na mesma transação**, vinculada, podendo corrigir emissão, vencimento, observações e a empresa. Os itens, o
+    cliente, a placa, o contrato e as condições (tipo, meio, parcelas) são os mesmos.
+  - **🏢 Alterar empresa**: a mesma substituição, obrigatoriamente para outro CNPJ (a nova pega o número da sequência dele).
+  - Fatura vinda de rascunho: o rascunho é clonado (itens, travas das origens refeitas) e o clone é emitido.
+  - Recusado: fatura cancelada, paga, com recibo/baixa ou já substituída.
+  - O detalhe das duas faturas mostra "Emitida em substituição à nº X" / "Substituída pela nº Y"; `invoice_events`
+    (`substituicao`) nas duas e auditoria `faturamento.fatura_substituida` / `faturamento.fatura_empresa_alterada`.
+
+API (montada em `/api/faturamento`): `POST /rascunhos/:id/alterar-empresa` `{ entity_id, motivo }`, `GET /rascunhos/:id/trocas-empresa`,
+`POST /faturas/:id/substituir` `{ motivo, entity_id?, issue_date?, due_date?, notes? }`, `POST /faturas/:id/alterar-empresa`
+`{ entity_id, motivo }`, `GET /faturas/:id/substituicoes`.
+
+Pendências: fatura de rascunho vindo do Fleet Master — o faturamento do contrato master continua apontando para a fatura
+original (o clone não leva a origem); nota fiscal já registrada na original precisa ser tratada (cancelada/substituída) no
+emissor fiscal externo — o SAL só registra.

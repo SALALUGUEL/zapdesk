@@ -1,0 +1,42 @@
+/* Frente 174 — mapa/kanban/lista de reservas, veículo da reserva, substituir fatura, carteira e anexos do condutor.
+   Só usa os tokens do design system (ds.css); claro e escuro pelas mesmas variáveis. */
+.f174-filtros { flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.f174-filtros select, .f174-filtros input[type="date"] { min-height: 40px; max-width: 240px; }
+.f174-check { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; }
+.f174-check input { width: 20px; height: 20px; }
+
+/* mapa */
+.f174-mapa { max-height: 70vh; }
+.f174-mapa table { table-layout: fixed; min-width: max-content; }
+.f174-mapa th.f174-day { min-width: 46px; text-align: center; padding: 6px 2px; }
+.f174-mapa th.f174-day.hoje { color: var(--sal-red-dark); box-shadow: inset 0 -3px 0 var(--sal-red); }
+.f174-mapa th.f174-lane { position: sticky; left: 0; z-index: 2; background: var(--surface-2); min-width: 160px; max-width: 220px; white-space: normal; font-size: var(--fs-xs); }
+.f174-mapa td { padding: 2px; }
+.f174-bar { display: block; width: 100%; min-height: 40px; padding: 4px 8px; border: 1px solid transparent; border-radius: var(--r-sm); font: inherit; font-size: var(--fs-xs); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; background: var(--info-bg); color: var(--info-ink); }
+.f174-bar.uso { background: var(--ok-bg); color: var(--ok-ink); }
+.f174-bar.analise { background: var(--warn-bg); color: var(--warn-ink); border-style: dashed; border-color: var(--warn); }
+.f174-bar.cancelada { background: var(--surface-3); color: var(--muted); text-decoration: line-through; }
+.f174-bar.conflito { border-color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
+.f174-bar:focus-visible { outline: 2px solid var(--sal-red); outline-offset: 1px; }
+.f174-legenda { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.f174-legenda .f174-bar { display: inline-block; width: auto; min-height: 0; cursor: default; }
+
+/* kanban */
+.f174-ktabs { border-bottom: 0; }
+.f174-ktabs .ds-tab { min-height: 40px; }
+.f174-kanban { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); gap: 10px; overflow-x: auto; padding-bottom: 8px; }
+.f174-kcol { background: var(--surface-2); border-radius: var(--r-sm); padding: 8px; min-height: 120px; display: flex; flex-direction: column; gap: 6px; }
+.f174-kcol h4 { margin: 0 0 4px; font-size: var(--fs-xs); }
+.f174-kcard { display: flex; flex-direction: column; gap: 2px; width: 100%; min-height: 44px; text-align: left; font: inherit; cursor: pointer; padding: 8px 10px; color: var(--text); }
+.f174-kcard.atrasada { border-left: 3px solid var(--danger); }
+@media (max-width: 700px) { .f174-kanban { grid-auto-flow: row; grid-auto-columns: auto; } }
+
+/* diálogos */
+.f174-dlg { width: min(560px, 96vw); }
+.f174-dlg.f174-largo { width: min(920px, 96vw); }
+.f174-dlg .ds-dlg-body { max-height: 70vh; overflow: auto; }
+.f174-dlg .btn, .f174-card .btn, #cdVeic174 .btn { min-height: 40px; }
+.f174-cli { max-height: 40vh; }
+.f174-cli input[type="checkbox"] { width: 20px; height: 20px; }
+tr.f174-sel td { background: var(--info-bg) !important; }
+#cdVeic174:empty { display: none; }
