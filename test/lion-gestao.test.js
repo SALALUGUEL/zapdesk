@@ -132,7 +132,13 @@ test('FAQ: permissão própria (lion.faq, só pessoas); cadastro fica aguardando
   assert.equal(c.body.criado_por, 'Pessoa3');
   const id = c.body.id;
 
-  assert.equal((await call(3, 'POST', `/gestao/faq/${id}/revisar`, {})).status, 400, 'sem confirmar não ativa');
+  // P-58 (decisão do dono): quem cadastra (lion.faq) não revisa; revisar/ativar é lion.faq.revisar (só o dono/administrador por padrão)
+  assert.equal(perms.HUMAN_ONLY.has('lion.faq.revisar'), true);
+  assert.equal(perms.can({ type: 'lion' }, 'lion.faq.revisar'), false);
+  const negado = await call(3, 'POST', `/gestao/faq/${id}/revisar`, { confirmo: true });
+  assert.equal(negado.status, 403, 'redator não ativa');
+  assert.equal(db.prepare('SELECT status FROM lion_faq WHERE id = ?').pluck().get(id), 'pendente');
+  assert.equal((await call(1, 'POST', `/gestao/faq/${id}/revisar`, {})).status, 400, 'sem confirmar não ativa');
   const r = await call(1, 'POST', `/gestao/faq/${id}/revisar`, { confirmo: true });
   assert.equal(r.status, 200);
   assert.equal(r.body.status, 'ativa');
@@ -144,7 +150,7 @@ test('FAQ: permissão própria (lion.faq, só pessoas); cadastro fica aguardando
   assert.equal(e.body.status, 'pendente');
   assert.equal(e.body.reviewed_at, null);
   assert.equal(G.faqAtivas(1).some((f) => f.id === id), false, 'versão nova não revisada não é usada');
-  await call(3, 'POST', `/gestao/faq/${id}/revisar`, { confirmo: true });
+  await call(1, 'POST', `/gestao/faq/${id}/revisar`, { confirmo: true });
   const off = await call(3, 'POST', `/gestao/faq/${id}/desativar`);
   assert.equal(off.body.status, 'inativa');
   const h = await call(3, 'GET', `/gestao/faq/${id}/auditoria`);
@@ -219,7 +225,7 @@ test('Lion no WhatsApp: responde pela FAQ só com respostas ATIVAS, repete o tex
 
 test('chat do site: mesma FAQ, registrada no canal "site"', async () => {
   const f = G.criarFaq(1, redator, { question: 'Vocês funcionam no domingo?', answer: 'Aos domingos, só retiradas agendadas.' });
-  G.revisarFaq(1, redator, f.id, { confirmo: true });
+  G.revisarFaq(1, admin, f.id, { confirmo: true });
   await lion.start(chats.getChat(WEB), 1);
   faqEscolha = f.id;
   await lion.handle(chats.getChat(WEB), msg('vocês funcionam no domingo?'));
@@ -305,7 +311,7 @@ test('indicadores do Lion: cotações → pedido → conversão, encaminhamentos
 });
 
 test('permissões da tela: cada pessoa vê só o que pode', async () => {
-  assert.deepEqual((await call(1, 'GET', '/gestao/permissoes')).body, { setores: true, faq: true, indicadores: true });
-  assert.deepEqual((await call(2, 'GET', '/gestao/permissoes')).body, { setores: false, faq: false, indicadores: false });
-  assert.deepEqual((await call(3, 'GET', '/gestao/permissoes')).body, { setores: false, faq: true, indicadores: false });
+  assert.deepEqual((await call(1, 'GET', '/gestao/permissoes')).body, { setores: true, faq: true, faq_revisar: true, indicadores: true });
+  assert.deepEqual((await call(2, 'GET', '/gestao/permissoes')).body, { setores: false, faq: false, faq_revisar: false, indicadores: false });
+  assert.deepEqual((await call(3, 'GET', '/gestao/permissoes')).body, { setores: false, faq: true, faq_revisar: false, indicadores: false });
 });

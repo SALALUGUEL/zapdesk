@@ -110,7 +110,10 @@ export const elegivelFaq = (texto) => {
 const FAQ_COLS = `f.id, f.question, f.answer, f.status, f.created_at, f.updated_at, f.reviewed_at, f.uses, f.last_used_at,
   f.created_by, cu.name AS criado_por, f.reviewed_by, ru.name AS revisado_por, f.updated_by, uu.name AS alterado_por`;
 const FAQ_JOIN = 'LEFT JOIN users cu ON cu.id = f.created_by LEFT JOIN users ru ON ru.id = f.reviewed_by LEFT JOIN users uu ON uu.id = f.updated_by';
-const podeFaq = (user) => can({ type: 'user', user }, 'lion.faq');
+const podeFaq = (user) => can({ type: 'user', user }, 'lion.faq') || can({ type: 'user', user }, 'lion.faq.revisar');
+// P-58 (decisão do dono, 20/12/2026): quem revisa e ativa a FAQ é o dono (administrador) — permissão própria, que só o administrador tem por padrão
+const podeRevisarFaq = (user) => can({ type: 'user', user }, 'lion.faq.revisar');
+const exigeRevisarFaq = (user) => { if (!user?.id || !podeRevisarFaq(user)) throw fail('SEM_PERMISSAO', 'Só o dono revisa e ativa as perguntas frequentes do Lion (permissão "Lion: revisar e ativar").', 403); };
 const exigeFaq = (user) => { if (!user?.id || !podeFaq(user)) throw fail('SEM_PERMISSAO', 'Sem permissão: Lion › perguntas frequentes (peça ao administrador).', 403); };
 const getFaq = (cid, id) => db.prepare(`SELECT ${FAQ_COLS} FROM lion_faq f ${FAQ_JOIN} WHERE f.company_id = ? AND f.id = ?`).get(cid, Number(id));
 function validarTexto(body) {
@@ -155,7 +158,7 @@ export function editarFaq(cid, user, id, body = {}) {
 
 /** Revisão humana: a pessoa confirma que conferiu o texto. Só então a resposta fica ativa para o Lion. */
 export function revisarFaq(cid, user, id, { confirmo } = {}) {
-  exigeFaq(user);
+  exigeRevisarFaq(user);
   if (confirmo !== true) throw fail('CONFIRMACAO_OBRIGATORIA', 'Confirme que conferiu a pergunta e a resposta antes de ativar.');
   const f = getFaq(cid, id);
   if (!f) throw fail('NAO_ENCONTRADA', 'Pergunta não encontrada.', 404);
@@ -300,7 +303,7 @@ export function gestaoRouter({ auth }) {
   // só pessoas logadas (o Lion não é usuário e não chama estas rotas)
   const pessoa = (req, res, next) => (req.user?.id ? next() : res.status(401).json({ error: 'Faça login.', code: 'SEM_LOGIN' }));
   const admin = (req, res, next) => (req.user.role === 'admin' ? next() : res.status(403).json({ error: 'Só o administrador escolhe o setor de cada assunto do Lion.', code: 'SEM_PERMISSAO' }));
-  r.get('/permissoes', auth, pessoa, wrap((req) => ({ setores: req.user.role === 'admin', faq: podeFaq(req.user), indicadores: podeIndicadores(req.user) })));
+  r.get('/permissoes', auth, pessoa, wrap((req) => ({ setores: req.user.role === 'admin', faq: podeFaq(req.user), faq_revisar: podeRevisarFaq(req.user), indicadores: podeIndicadores(req.user) })));
   r.get('/setores', auth, pessoa, admin, wrap((req) => listarSetores(cid(req))));
   r.put('/setores/:chave', auth, pessoa, admin, wrap((req) => salvarSetor(cid(req), req.user, req.params.chave, req.body?.department_id)));
   r.get('/faq', auth, pessoa, wrap((req) => ({ itens: listarFaq(cid(req), req.user, { status: req.query.status }) })));

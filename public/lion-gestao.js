@@ -105,7 +105,7 @@
         <p class="lion-g-a">${esc(f.answer)}</p>
         <small class="muted">Cadastro: ${esc(f.criado_por || '—')} · ${quando(f.created_at)}${f.updated_at !== f.created_at && f.alterado_por ? ` · alterada por ${esc(f.alterado_por)}` : ''}${f.reviewed_at ? ` · revisada por ${esc(f.revisado_por || '—')} em ${quando(f.reviewed_at)}` : ''}</small>
         <div class="ds-actions lion-g-acoes">
-          ${f.status !== 'ativa' ? `<button type="button" class="btn small primary" data-faq-rev="${i}">✅ Revisar e ativar</button>` : ''}
+          ${f.status !== 'ativa' ? (perms.faq_revisar ? `<button type="button" class="btn small primary" data-faq-rev="${i}">✅ Revisar e ativar</button>` : '<small class="muted">Aguardando revisão do dono</small>') : ''}
           <button type="button" class="btn small" data-faq-edit="${i}">✏️ Editar</button>
           ${f.status !== 'inativa' ? `<button type="button" class="btn small" data-faq-off="${i}">⏸️ Desativar</button>` : ''}
           <button type="button" class="btn small" data-faq-hist="${i}">🕘 Histórico</button>

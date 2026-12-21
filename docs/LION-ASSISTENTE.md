@@ -90,6 +90,9 @@ vale o automático (aviso na tela). Grava o ajuste `lion_setor_<assunto>` da emp
 ### Perguntas frequentes da empresa (FAQ) — permissão "Lion: perguntas frequentes" (`lion.faq`, só pessoas)
 - Cadastro por empresa: pergunta (como o cliente escreveria) e resposta. Tudo que é cadastrado ou **alterado** fica
   **Aguardando revisão** e o Lion não usa.
+- **Quem revisa é o dono** (decisão de 20/12/2026, P-58): cadastrar e alterar é a permissão `lion.faq`; revisar e ativar é a
+  permissão própria `lion.faq.revisar`, que só o administrador (dono) tem por padrão. Quem só cadastra vê "Aguardando revisão do dono".
+  Desativar uma resposta continua com quem tem `lion.faq` (para tirar do ar rápido uma resposta errada).
 - **Revisão humana obrigatória**: "✅ Revisar e ativar" mostra o texto e pede a confirmação "Conferi que a resposta está
   correta, é informação da empresa e não tem dados pessoais nem financeiros de clientes". Grava quem revisou e quando.
   Desativar mantém a pergunta guardada (volta só com nova revisão). Nada é apagado.

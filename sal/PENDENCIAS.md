@@ -68,6 +68,7 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 - P-57 (20/12, frente 139): no TCO por carro, seguro e IPVA entram como valores informativos (não vêm de lançamentos ligados ao carro). Confirmar se é essa a regra. Quem: dono.
   - **DECIDIDO pelo dono em 20/12/2026:** seguro e IPVA são custos do carro e devem estar vinculados ao veículo. Implementação na frente 149.
 - P-58 (20/12, frente 140): a FAQ da empresa exige que quem revisa seja diferente de quem escreveu; numa equipe pequena, definir quem revisa. Quem: dono.
+  - **DECIDIDO pelo dono em 20/12/2026:** quem revisa a FAQ do Lion é o dono. Feito: permissão própria `lion.faq.revisar` (só o administrador por padrão; o Lion nunca tem).
 - P-59 (20/12, frente 142): a aba de integridade do painel só aparece para quem tem a permissão compliance.ver; definir quem recebe. Quem: dono.
 - P-60 (20/12, frente 143): conceder consentimento de marketing pelo formulário do CRM agora exige evidência (mesma regra do Marketing). Todo atendente tem "CRM: editar"; perfil só leitura é decisão do dono. Impacto baixo.
 - P-61 (20/12, frente 146): o pedido de reserva gerado de um contrato público usa a Tabela de preços; decidir se deve usar o valor contratado. Quem: dono (regra comercial).
