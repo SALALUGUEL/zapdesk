@@ -1072,6 +1072,13 @@ export function submit(cid, actor, id) {
   if (!p.supplier_name) throw fail('SEM_FORNECEDOR', 'Escolha uma cotação (ou o fornecedor) antes de pedir a aprovação');
   const lines = activeLines(p.id);
   if (!lines.length || lines.some((l) => l.unit_cents <= 0)) throw fail('SEM_PRECO', 'Todos os itens precisam de preço (escolha uma cotação ou informe os valores)');
+  // 172 (decisão delegada de 21/12/2026, P-35): com a opção ligada (padrão da 172), a requisição cuja cotação escolhida não é a
+  // mais barata NÃO vai para aprovação sem justificativa — inclusive a escolhida antes de a opção ser ligada.
+  if (p.quote_id && justificativaObrigatoria(cid) && letters(p.choice_reason) < MIN_JUSTIFICATIVA) {
+    const q = db.prepare('SELECT * FROM purchase_quotes WHERE id = ? AND purchase_id = ? AND removed_at IS NULL').get(p.quote_id, p.id);
+    const cheaper = q ? cheaperQuote(p.id, lines, q, JSON.parse(q.prices || '{}')) : null;
+    if (cheaper) throw fail('JUSTIFICATIVA_OBRIGATORIA', `A cotação escolhida não é a mais barata (${cheaper.supplier_name}, ${brl(cheaper.total)}). Escolha de novo a cotação com a justificativa (pelo menos ${MIN_JUSTIFICATIVA} letras) antes de enviar para aprovação.`, 409);
+  }
   const t = now();
   db.prepare("UPDATE purchases SET status = 'aguardando_aprovacao', submitted_by = ?, submitted_at = ?, rev = rev + 1, updated_at = ? WHERE id = ?").run(u.id, t, t, p.id);
   log(p.id, u.id, `Enviada para aprovação: ${brl(p.total_cents)} com ${p.supplier_name}`);

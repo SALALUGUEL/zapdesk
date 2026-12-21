@@ -86,6 +86,19 @@ export function pctToE4(v) {
 }
 export const applyPct = (cents, e4) => Math.round(cents * (1_000_000 + e4) / 1_000_000);
 
+// 172 (decisão delegada de 21/12/2026, P-48): ÍNDICE PADRÃO da empresa (company_settings 'fin_reajuste_indice_padrao',
+// gravado 'ipca' pela migração 172_decisoes_padrao). Recorrente SEM índice próprio passa a usar o padrão, com a data-base
+// no mês de início do recorrente; o sistema lista/avisa quando chega a data-base e calcula com o percentual informado
+// pela pessoa — APLICAR continua só por pessoa com financeiro.reajustar. Recorrente marcado "nenhum" fica de fora.
+export const indicePadrao = (cid) => { const v = companySetting(cid, 'fin_reajuste_indice_padrao', ''); return v && v !== 'outro' && Object.hasOwn(INDICES, v) ? v : null; };
+export function comPadrao(r) {
+  if (!r) return r;
+  if (r.index_kind === 'nenhum') return { ...r, index_kind: null, base_month: null };
+  if (r.index_kind) return r;
+  const k = indicePadrao(r.company_id);
+  const m = Number(String(r.start_month || '').slice(5, 7));
+  return k && m >= 1 && m <= 12 ? { ...r, index_kind: k, index_label: null, base_month: m, index_padrao: true } : r;
+}
 const recRow = (cid, id) => db.prepare('SELECT * FROM fin_recurring WHERE id = ? AND company_id = ?').get(Number(id), cid);
 function recFor(cid, actor, id) {
   const r = recRow(cid, id);
@@ -116,20 +129,20 @@ export function overview(cid, actor) {
   const base = { enabled, indices: INDICES, can_propose: can(actor, 'financeiro.editar'), can_approve: can(actor, 'financeiro.reajustar'), can_option: can(actor, 'financeiro.reajustar') };
   if (!enabled) return { ...base, recorrentes: [], pendentes: [], propostas: [], historico: [] };
   const sc = scopeOf(actor, cid);
-  const recs = db.prepare('SELECT * FROM fin_recurring WHERE company_id = ? AND active = 1 ORDER BY description').all(cid).filter((r) => unitInScope(sc, r.unit_id));
+  const recs = db.prepare('SELECT * FROM fin_recurring WHERE company_id = ? AND active = 1 ORDER BY description').all(cid).filter((r) => unitInScope(sc, r.unit_id)).map(comPadrao); // 172: índice padrão
   const ids = new Set(recs.map((r) => r.id));
   const pendentes = [];
   for (const r of recs) {
     const an = anniversary(r);
     if (!an || forYear(r.id, an.ref_year)) continue;
     if (r.end_month && r.end_month < an.apply_from) continue;
-    pendentes.push({ recurring_id: r.id, description: r.description, name: r.name, doc: r.doc, audience: r.audience, amount_cents: r.amount_cents, index_kind: r.index_kind, index_name: r.index_kind === 'outro' ? (r.index_label || 'Outro') : INDICES[r.index_kind], ...an });
+    pendentes.push({ index_padrao: !!r.index_padrao, recurring_id: r.id, description: r.description, name: r.name, doc: r.doc, audience: r.audience, amount_cents: r.amount_cents, index_kind: r.index_kind, index_name: r.index_kind === 'outro' ? (r.index_label || 'Outro') : INDICES[r.index_kind], ...an });
   }
   const adj = db.prepare('SELECT a.*, r.description, r.name, u.name AS proposed_by_name, v.name AS decided_by_name FROM fin_recurring_adjustments a JOIN fin_recurring r ON r.id = a.recurring_id LEFT JOIN users u ON u.id = a.proposed_by LEFT JOIN users v ON v.id = a.decided_by WHERE a.company_id = ? ORDER BY a.id DESC LIMIT 300').all(cid)
     .filter((a) => ids.has(a.recurring_id) || unitInScope(sc, recRow(cid, a.recurring_id)?.unit_id)).map(adjView);
   return {
     ...base,
-    recorrentes: recs.map((r) => ({ id: r.id, description: r.description, name: r.name, amount_cents: r.amount_cents, start_month: r.start_month, index_kind: r.index_kind, index_label: r.index_label, base_month: r.base_month })),
+    recorrentes: recs.map((r) => ({ id: r.id, description: r.description, name: r.name, amount_cents: r.amount_cents, start_month: r.start_month, index_kind: r.index_kind, index_label: r.index_label, base_month: r.base_month, index_padrao: !!r.index_padrao })),
     pendentes, propostas: adj.filter((a) => a.status === 'proposto'), historico: adj.filter((a) => a.status !== 'proposto'),
   };
 }
@@ -152,6 +165,7 @@ export function setIndex(cid, actor, id, b = {}) {
   const kind = String(b.index_kind || '').trim();
   let set;
   if (!kind) set = { index_kind: null, index_label: null, base_month: null };
+  else if (kind === 'nenhum') set = { index_kind: 'nenhum', index_label: null, base_month: null }; // 172: fora do índice padrão
   else {
     if (!Object.hasOwn(INDICES, kind)) throw fail('INDICE_INVALIDO', 'Índice: IPCA, IGP-M, INPC ou outro');
     const label = kind === 'outro' ? txt(b.index_label, 60) : null;
@@ -169,7 +183,7 @@ export function setIndex(cid, actor, id, b = {}) {
 export function propose(cid, actor, b = {}) {
   const u = human(actor, 'financeiro.editar');
   needOn(cid);
-  const r = recFor(cid, actor, b.recurring_id);
+  const r = comPadrao(recFor(cid, actor, b.recurring_id)); // 172: índice padrão da empresa
   if (!r.active) throw fail('SITUACAO', 'Recorrente desativado', 409);
   const an = anniversary(r);
   if (!an) throw fail('SEM_INDICE', 'Defina o índice e o mês da data-base do recorrente antes');

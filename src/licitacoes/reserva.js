@@ -14,7 +14,8 @@
 // ---------------------------------------------------------------------------
 import { db } from '../db.js';
 import { migration, hasColumn } from '../core/migrate.js';
-import { audit } from '../core/tenancy.js';
+import { audit, companySetting } from '../core/tenancy.js';
+import { quoteRateHooks } from '../lion/catalog.js'; // 172 (P-61)
 import { isoDate } from '../core/validate.js';
 import { requirePerm, PermissionError } from '../core/permissions.js';
 import { scopeOf, selectableUnits, assertUnitInScope, unitClause } from '../core/escopo.js';
@@ -26,6 +27,20 @@ import '../rent/config.js';   // reservation_requests.unit_id
 migration('146_reserva_contrato_publico', (d) => {
   if (!hasColumn('reservation_requests', 'gov_contract_id')) d.exec('ALTER TABLE reservation_requests ADD COLUMN gov_contract_id INTEGER');
   d.exec('CREATE INDEX IF NOT EXISTS idx_resv_gov_contract ON reservation_requests(company_id, gov_contract_id) WHERE gov_contract_id IS NOT NULL');
+});
+
+// 172 (decisão delegada de 21/12/2026, P-61): o pedido de reserva de contrato público usa o VALOR CONTRATADO, não a Tabela
+// de preços. Opção da empresa company_settings 'licitacoes_reserva_valor' = 'contratado' (padrão gravado pela migração
+// 172_decisoes_padrao) | 'tabela' (como antes). O valor é a diária contratada por veículo (gov_contracts.daily_cents,
+// coluna da 172, informada no contrato). Sem diária informada, a cotação segue pela Tabela (com aviso nas observações).
+// Na cotação entra como "acordo" (gancho quoteRateHooks): sem desconto progressivo, temporada ou tarifa de período.
+export const reservaPeloContratado = (cid) => companySetting(cid, 'licitacoes_reserva_valor', 'tabela') === 'contratado';
+quoteRateHooks.push((companyId, { input }) => {
+  if (!input?.gov_contract_id || !reservaPeloContratado(companyId)) return null;
+  let c = null;
+  try { c = db.prepare('SELECT id, organ, number, daily_cents FROM gov_contracts WHERE id = ? AND company_id = ?').get(Number(input.gov_contract_id), companyId); } catch { return null; }
+  if (!c || !(c.daily_cents > 0)) return null;
+  return { dailyCents: c.daily_cents, maxDiscountPct: 0, agreement: { gov_contract_id: c.id, identifier: `Contrato público ${c.organ}${c.number ? ` nº ${c.number}` : ''}`, mode: 'valor_contratado', daily_cents: c.daily_cents } };
 });
 
 const fail = (code, msg, status = 400) => Object.assign(new Error(msg), { code, status });
@@ -104,10 +119,12 @@ export function generateReservation(cid, actor, contractId, b = {}) {
     if (scope) assertUnitInScope(scope, unitId);
   } else if (scope) throw fail('UNIDADE_OBRIGATORIA', 'Escolha a unidade do pedido (uma das suas unidades)');
   const extra = String(b.notes || '').trim().slice(0, 1500);
-  const notes = `Gerado do contrato público ${contractLabel(c)} (146). Cotação pela Tabela de preços: conferir o preço contratado com o órgão na análise.${extra ? `\n${extra}` : ''}`;
+  const pelaTabela = !reservaPeloContratado(cid) || !(c.daily_cents > 0);
+  const notes = `Gerado do contrato público ${contractLabel(c)} (146). ${pelaTabela ? `Cotação pela Tabela de preços${reservaPeloContratado(cid) ? ' (o contrato não tem o valor contratado da diária: informe em Editar contrato)' : ''}: conferir o preço contratado com o órgão na análise.` : `Cotação pelo VALOR CONTRATADO (diária de ${(c.daily_cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} por veículo, decisão P-61).`}${extra ? `\n${extra}` : ''}`;
   const r = db.transaction(() => {
     const req = createRequest(cid, actor, {
       model_id: model.id, km_package: String(b.km_package), start_at: startAt, end_at: endAt,
+      ...(reservaPeloContratado(cid) ? { gov_contract_id: c.id } : {}), // 172 (P-61): cotação pelo valor contratado
       customer_name: cust.name, customer_doc: cust.doc, customer_phone: cust.phone, customer_email: cust.email, notes,
     });
     db.prepare('UPDATE reservation_requests SET customer_id = ?, gov_contract_id = ?, unit_id = ? WHERE id = ?').run(cust.id, c.id, unitId, req.id);

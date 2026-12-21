@@ -19,6 +19,7 @@ import { readXlsx } from './core/xlsx.js';
 import { encrypt, decrypt, sniffMime } from './crm/documents.js';
 import { scopeOf, unitInScope, unitClause, unitOfPlate, recordUnitFor } from './core/escopo.js';
 import { publicar, contatoDe } from './core/eventos.js'; // 106: webhooks de saída (nunca atrasa nem quebra)
+import { exigirWhatsappDaEmpresa } from './core/canal-empresa.js'; // 172 (P-49)
 
 migration('035_financeiro', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS fin_entries (
@@ -460,6 +461,7 @@ function siteUrl() {
 /** Manda a cobrança (texto + boleto/nota, se houver) no WhatsApp do cliente ou fornecedor. */
 export async function notifyEntry(companyId, actor, id, sender, b = {}) {
   const e = getEntry(companyId, id);
+  exigirWhatsappDaEmpresa(companyId); // 172 (P-49): cobrança de outra empresa não sai pelo WhatsApp da SAL
   if (!sender?.connected?.()) throw fail('WHATSAPP_DESCONECTADO', 'O WhatsApp não está conectado', 503);
   const phone = String(b.phone || phoneOf(e) || '').replace(/\D/g, '');
   if (!phone) throw fail('SEM_WHATSAPP', 'Não achei o WhatsApp no cadastro. Informe o número.');

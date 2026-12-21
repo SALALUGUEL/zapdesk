@@ -319,13 +319,13 @@ export function updateBid(companyId, actor, id, b = {}) {
 const CONTRACT_RULES = {
   organ: (v) => txt(v, 160), number: (v) => txt(v, 60), commitment: (v) => txt(v, 120), object: (v) => longTxt(v, 2000),
   start_date: (v) => date(v, 'Início da vigência'), end_date: (v) => date(v, 'Fim da vigência'), base_date: (v) => date(v, 'Data-base do reajuste'), guarantee_due: (v) => date(v, 'Vencimento da garantia'),
-  total: (v) => cents(v, 'Valor total'), monthly: (v) => cents(v, 'Valor mensal'), vehicles: (v) => int(v, 'Quantidade de veículos'),
+  total: (v) => cents(v, 'Valor total'), monthly: (v) => cents(v, 'Valor mensal'), daily: (v) => cents(v, 'Diária contratada por veículo'), vehicles: (v) => int(v, 'Quantidade de veículos'),
   inspector_name: (v) => txt(v, 160), inspector_contact: (v) => txt(v, 160), payment_days: (v) => int(v, 'Prazo de pagamento'), notes: (v) => longTxt(v),
   bid_id: (v) => Number(v) || null,
   customer_id: idOuNulo, // 143: órgão = cliente PJ do CRM (opcional; o texto livre continua)
   status: (v) => { if (!CONTRACT_STATUS[v]) throw fail('STATUS_INVALIDO', 'Situação inválida'); return v; },
 };
-const contractCents = (o) => { for (const [a, b] of [['total', 'total_cents'], ['monthly', 'monthly_cents']]) if (a in o) { o[b] = o[a]; delete o[a]; } return o; };
+const contractCents = (o) => { for (const [a, b] of [['total', 'total_cents'], ['monthly', 'monthly_cents'], ['daily', 'daily_cents']]) /* 172 (P-61): diária contratada */ if (a in o) { o[b] = o[a]; delete o[a]; } return o; };
 
 /** Próximo aniversário da data-base (reajuste anual). */
 export function nextReadjust(baseDate, day = today()) {

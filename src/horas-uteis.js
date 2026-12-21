@@ -16,7 +16,7 @@ import { audit, companyOf, setCompanySetting } from './core/tenancy.js';
 import { isoDate } from './core/validate.js';
 import { can, PermissionError } from './core/permissions.js';
 import {
-  SETTING_KEY, OPTIONS, WEEKDAYS, normalizeConfig, getConfig, optionOn, calendarFor, nationalFixedHolidays, localDate, dayStartTs,
+  SETTING_KEY, OPTIONS, WEEKDAYS, normalizeConfig, getConfig, optionOn, calendarFor, nationalFixedHolidays, cuiabaHolidays, localDate, dayStartTs,
 } from './core/horas-uteis.js';
 import './juridico.js'; // legal_holidays (063)
 
@@ -56,6 +56,7 @@ export function overview(cid, actor) {
     opcoes: Object.fromEntries(Object.entries(OPTIONS).map(([k, label]) => [k, { label, ligada: optionOn(cid, k) }])),
     feriados: listCompanyHolidays(cid),
     nacionais: [...nationalFixedHolidays(y)].map(([date, name]) => ({ date, name })).sort((a, b) => a.date.localeCompare(b.date)),
+    cuiaba: [...cuiabaHolidays(y)].map(([date, name]) => ({ date, name })), // 172 (P-44): municipais de Cuiabá, com a lei
     nota: 'Sem expediente salvo, nada muda: os módulos continuam contando tempo corrido. Cada opção também precisa ser ligada.',
   };
 }
@@ -63,7 +64,7 @@ export function overview(cid, actor) {
 export function saveConfig(cid, actor, b = {}) {
   const u = manager(actor);
   const antes = getConfig(cid);
-  const cfg = normalizeConfig(b);
+  const cfg = normalizeConfig(b.feriados_cuiaba === undefined ? { ...b, feriados_cuiaba: !!antes?.feriados_cuiaba } : b); // 172: tela antiga não apaga a marca de Cuiabá
   setCompanySetting(cid, SETTING_KEY, JSON.stringify(cfg));
   audit(cid, who(u), 'horas_uteis.expediente', 'company_settings', cid, { antes, depois: cfg });
   return { configured: true, expediente: cfg };

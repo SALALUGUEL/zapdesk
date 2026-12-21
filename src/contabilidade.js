@@ -44,6 +44,7 @@ import { ENTRY_UNIT_SQL } from './financeiro.js'; // fin_entries (115: unidade d
 import './faturamento.js';                      // invoices (043)
 import './empresas.js';                         // legal_entities (042)
 import { ehMarcaSal, marcaHtml, MARCA_CSS } from './core/marca.js'; // 163: logo oficial SAL nos relatórios impressos
+import { escopoP55, clausulaP55, vePelaUnidadeP55, naoEncontradoP55 } from './core/escopo-p55.js'; // 172 (P-55)
 
 migration('052_contabilidade', (d) => {
   d.exec(`
@@ -747,10 +748,11 @@ export function listEntries(cid, actor, { from = '', to = '', entity_id = '', st
   const s = txt(q, 80);
   if (s) { where.push('(e.history LIKE ? OR e.doc_ref LIKE ? OR CAST(e.number AS TEXT) = ?)'); args.push(`%${s}%`, `%${s}%`, s.replace(/\D/g, '').replace(/^0+/, '')); }
   if (account_id) { where.push('EXISTS (SELECT 1 FROM acc_lines l WHERE l.entry_id = e.id AND l.removed_at IS NULL AND l.account_id = ?)'); args.push(Number(account_id)); }
-  const rows = db.prepare(`SELECT e.* FROM acc_entries e WHERE ${where.join(' AND ')} ORDER BY e.date DESC, e.number DESC LIMIT 500`).all(...args);
+  const u55 = clausulaP55(actor, cid, 'e.unit_id'); // 172 (P-55): restrito vê só as suas unidades
+  const rows = db.prepare(`SELECT e.* FROM acc_entries e WHERE ${where.join(' AND ')}${u55.sql} ORDER BY e.date DESC, e.number DESC LIMIT 500`).all(...args, ...u55.args);
   return rows.map((e) => shapeEntry(cid, e));
 }
-export function entryDetail(cid, actor, id) { viewer(actor); return shapeEntry(cid, entryRow(cid, id)); }
+export function entryDetail(cid, actor, id) { viewer(actor); const e = entryRow(cid, id); if (!vePelaUnidadeP55(actor, cid, e.unit_id)) throw naoEncontradoP55(); return shapeEntry(cid, e); } // 172 (P-55)
 
 /** Lançamento manual: nasce rascunho (b.lancar=1 lança na hora). */
 export function createEntry(cid, actor, b = {}) {
@@ -1304,6 +1306,11 @@ function table(kind, r, numeric = false) {
 }
 const TITLES = { balancete: 'Balancete de verificação', dre: 'DRE gerencial', razao: 'Razão' };
 function compute(cid, actor, kind, b) {
+  const s55 = escopoP55(actor, cid); // 172 (P-55): restrito só tira relatório de uma das suas unidades
+  if (s55) {
+    if ((b.unit_id === undefined || b.unit_id === null || b.unit_id === '') && s55.length === 1) b = { ...b, unit_id: s55[0] };
+    if (!s55.includes(Number(b.unit_id))) throw Object.assign(new Error('Escolha uma das suas unidades para o relatório (decisão P-55)'), { code: 'FORA_DA_UNIDADE', status: 403 });
+  }
   if (kind === 'balancete') return balancete(cid, actor, b);
   if (kind === 'dre') return dre(cid, actor, b);
   if (kind === 'razao') return razao(cid, actor, b);

@@ -13,6 +13,7 @@ import { audit } from '../core/tenancy.js';
 import { normPhone } from '../core/validate.js';
 import { encrypt, decrypt, sniffMime } from '../crm/documents.js';
 import { bumpKm, today, extraAlerts, batchRows, BATCH_IDS } from './store.js';
+import { exigirWhatsappDaEmpresa } from '../core/canal-empresa.js'; // 172 (P-49)
 
 migration('033_vistoria', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS fleet_inspections (
@@ -321,6 +322,7 @@ export const SEND_PHOTOS = 10;
 /** Manda o resumo e as fotos no WhatsApp do cliente. sender: { check(phone), sendText(jid, text), sendImage(jid, buffer, mime, caption) } */
 export async function sendToCustomer(companyId, actor, id, sender, b = {}) {
   const x = getInspection(companyId, id);
+  exigirWhatsappDaEmpresa(companyId); // 172 (P-49): vistoria de outra empresa não sai pelo WhatsApp da SAL
   const phone = normPhone(b.phone || x.use?.phone);
   if (!phone) throw fail('SEM_WHATSAPP', 'Informe o WhatsApp do cliente');
   const jid = await sender.check(phone);

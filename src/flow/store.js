@@ -43,7 +43,7 @@ migration('007_flows', (d) => {
 });
 
 const now = () => Math.floor(Date.now() / 1000);
-const departments = () => db.prepare('SELECT * FROM departments ORDER BY position, id').all(); // todas as colunas (parent_id: setor que fica dentro de outro)
+const departments = () => db.prepare('SELECT * FROM departments ORDER BY position, id').all().filter((d) => d.company_id == null || Number(d.company_id) === 1); // 172 (P-67): só os setores do grupo // todas as colunas (parent_id: setor que fica dentro de outro)
 
 // ---------- modelos ----------
 

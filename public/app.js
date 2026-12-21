@@ -5969,6 +5969,7 @@ function lcConForm(c0, fromBid = null) {
     { k: 'organ', label: 'Órgão', req: true, wide: true }, { k: 'number', label: 'Nº do contrato' }, { k: 'commitment', label: 'Empenho / ata' },
     { k: 'object', label: 'Objeto', type: 'textarea', wide: true }, { k: 'start_date', label: 'Início da vigência', type: 'date' }, { k: 'end_date', label: 'Fim da vigência', type: 'date' },
     { k: 'total', label: 'Valor total (R$)', type: 'money' }, { k: 'monthly', label: 'Valor mensal (R$)', type: 'money' }, { k: 'vehicles', label: 'Qtde. de veículos', type: 'number' },
+    { k: 'daily', label: 'Diária contratada por veículo (R$) — usada no pedido de reserva', type: 'money' }, // 172 (P-61)
     { k: 'base_date', label: 'Data-base do reajuste (vazio = início)', type: 'date' }, { k: 'guarantee_due', label: 'Vencimento da garantia', type: 'date' }, { k: 'payment_days', label: 'Prazo de pagamento (dias)', type: 'number' },
     { k: 'inspector_name', label: 'Fiscal do contrato' }, { k: 'inspector_contact', label: 'Contato do fiscal' },
     { k: 'status', label: 'Situação', type: 'select', opts: Object.entries(m.contract_status) }, { k: 'notes', label: 'Observações', type: 'textarea', wide: true },

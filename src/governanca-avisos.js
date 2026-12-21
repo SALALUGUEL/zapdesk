@@ -22,6 +22,7 @@ import { migration } from './core/migrate.js';
 import { audit, companySetting, setCompanySetting } from './core/tenancy.js';
 import { PermissionError, can } from './core/permissions.js';
 import { getSender } from './avisos.js';
+import { whatsappDaEmpresa } from './core/canal-empresa.js'; // 172 (P-49)
 
 migration('109_gov_avisos', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS gov_alert_log (
@@ -143,7 +144,7 @@ export async function runCompany(cid, { ms = Date.now(), force = false, deps = {
   const subs = hasTable('push_subscriptions') ? db.prepare('SELECT COUNT(*) FROM push_subscriptions WHERE user_id = ?').pluck() : null;
   for (const it of dueItems(cid, day, c)) {
     if (!it.user_id) { res.sem_responsavel++; continue; }
-    const channels = ['push', ...(c.whatsapp ? ['whatsapp'] : [])];
+    const channels = ['push', ...(c.whatsapp && whatsappDaEmpresa(cid) ? ['whatsapp'] : [])]; // 172 (P-49): outra empresa só push
     for (const ch of channels) {
       const r = ins.run(cid, it.kind, it.id, it.user_id, day, ch, now());
       if (!r.changes) { res.ja_avisados++; continue; }

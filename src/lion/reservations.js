@@ -172,6 +172,7 @@ function cleanInput(b) {
     start_at: Number(b.start_at) || null, end_at: Number(b.end_at) || null, days: Number(b.days) || null,
     protection: b.protection ? String(b.protection) : null, fees,
     ...(Number(b.customer_id) > 0 ? { customer_id: Number(b.customer_id) } : {}), // 169: Tarifas Acordo do cliente (sem cliente = como sempre)
+    ...(Number(b.gov_contract_id) > 0 ? { gov_contract_id: Number(b.gov_contract_id) } : {}), // 172 (P-61): valor contratado do contrato público
   };
 }
 function customer(b) {

@@ -136,14 +136,16 @@ export function cleanAttachments(list) {
 }
 
 /** Envia um e-mail de texto simples (com anexos opcionais). Lança erro com mensagem em português se não der. */
-export async function sendMail({ to, subject, text, attachments }) {
+export async function sendMail({ to, subject, text, attachments, fromName, replyTo, cc }) {
   if (!isEmail(to)) throw new ValidationError('EMAIL_INVALIDO', 'E-mail de destino inválido');
   const files = cleanAttachments(attachments);
-  if (fake) return fake(files ? { to, subject, text, attachments: files } : { to, subject, text });
+  // 172 (P-68): remetente com nome próprio ("Compras — SAL"), resposta e cópia para o e-mail do setor (opcionais)
+  const extra = { ...(fromName ? { fromName: String(fromName).slice(0, 80) } : {}), ...(replyTo && isEmail(replyTo) ? { replyTo } : {}), ...(cc && isEmail(cc) ? { cc } : {}) };
+  if (fake) return fake(files ? { to, subject, text, attachments: files, ...extra } : { to, subject, text, ...extra });
   if (!mailConfigured()) throw Object.assign(new Error('O envio de e-mail não está configurado (Ajustes › Portal do site).'), { code: 'EMAIL_DESLIGADO' });
   const s = mailSettings();
   try {
-    await getTransport().sendMail({ from: { name: s.from_name, address: s.from }, to, subject, text, ...(files ? { attachments: files } : {}) });
+    await getTransport().sendMail({ from: { name: extra.fromName || s.from_name, address: s.from }, to, subject, text, ...(extra.replyTo ? { replyTo: extra.replyTo } : {}), ...(extra.cc ? { cc: extra.cc } : {}), ...(files ? { attachments: files } : {}) });
   } catch (err) {
     transport = null;
     const m = String(err?.message || err);

@@ -17,7 +17,8 @@ import { pesquisaNoCanal } from './atendimento-pesquisa-canal.js'; // 119: pesqu
 // no próximo dia útil.
 
 export const departments = (onlyActive = true) =>
-  db.prepare(`SELECT * FROM departments ${onlyActive ? 'WHERE active = 1' : ''} ORDER BY position, id`).all();
+  db.prepare(`SELECT * FROM departments ${onlyActive ? 'WHERE active = 1' : ''} ORDER BY position, id`).all()
+    .filter((d) => d.company_id == null || Number(d.company_id) === 1); // 172 (P-67): setor próprio de outra empresa não entra no robô da matriz
 
 export function menuText() {
   const list = departments().filter((d) => !d.parent_id).map((d) => `*${d.position}* - ${d.name}`).join('\n');
