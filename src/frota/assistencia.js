@@ -299,8 +299,12 @@ export function callDetail(cid, actor, id) {
   const log2 = c.logistics_id && has('fleet_logistics') ? db.prepare('SELECT id, kind, status, date, time, plate, driver_name FROM fleet_logistics WHERE id = ? AND company_id = ?').get(c.logistics_id, cid) : null;
   const rep = c.replacement_vehicle_id ? db.prepare('SELECT id, plate, brand, model FROM fleet_vehicles WHERE id = ?').get(c.replacement_vehicle_id) : null;
   const portal = c.portal_request_id ? db.prepare('SELECT id, protocol, status FROM portal_requests WHERE id = ? AND company_id = ?').get(c.portal_request_id, cid) : null;
+  // 203 (P-200g): cadastro do cliente ligado ao chamado — o nome do cadastro só para quem vê esse cliente (carteira)
+  const cli = c.customer_id ? db.prepare('SELECT id, name, owner_id FROM customers WHERE id = ? AND company_id = ?').get(c.customer_id, cid) : null;
+  const veCli = !!cli && veCliente(cid, actor, cli);
   return {
     ...shape(c), dispatches, timeline,
+    customer: veCli ? { id: cli.id, name: cli.name } : null, customer_outra_carteira: !!cli && !veCli,
     dispatch_cost_cents: dispatches.filter((d) => d.status !== 'cancelado').reduce((s, d) => s + (d.cost_cents || 0), 0),
     work_order: wo ? { ...wo, code: osNumber(wo.number) } : null,
     claim: claim ? { ...claim, code: `SIN-${String(claim.number).padStart(5, '0')}` } : null,
@@ -349,7 +353,26 @@ export function suggest(cid, actor, q = {}) {
   const r = resolveVehicle(cid, q);
   const sc = scopeOf(actor, cid);
   if (sc && r.vehicle && !vehicleInScope(cid, sc, r.vehicle.id)) return { vehicle: null, use: null, contract: null, not_found: true };
-  return r;
+  return { ...r, customer: customerHint(cid, actor, r, q.phone) }; // 203 (P-200g): cadastro do cliente achado pelo carro/contrato ou pelo telefone
+}
+/**
+ * 203 (P-200g): cliente DO CADASTRO que o chamado pode levar — o da saída em aberto do carro (placa ou contrato) ou,
+ * sem ela, o único cadastro com aquele telefone. Só sugere quem a pessoa vê (restrição por carteira): cliente de outra
+ * carteira não aparece na sugestão. { id, name, por: 'carro' | 'telefone' } ou null.
+ */
+export function customerHint(cid, actor, r, phone = '') {
+  const pick = (id, por) => {
+    const c = id ? db.prepare('SELECT id, name, owner_id FROM customers WHERE id = ? AND company_id = ? AND anonymized_at IS NULL').get(Number(id), cid) : null;
+    return c && veCliente(cid, actor, c) ? { id: c.id, name: c.name, por } : null;
+  };
+  if (r?.use?.customer_id) return pick(r.use.customer_id, 'carro');
+  const p = digits(phone);
+  if (p.length < 10) return null;
+  const alvos = [...new Set([p, p.startsWith('55') ? p.slice(2) : `55${p}`])].filter((x) => x.length >= 10);
+  const marks = alvos.map(() => '?').join(',');
+  const ids = new Set(db.prepare(`SELECT id FROM customers WHERE company_id = ? AND anonymized_at IS NULL AND phone IN (${marks})`).pluck().all(cid, ...alvos));
+  if (has('customer_identities')) for (const id of db.prepare(`SELECT customer_id FROM customer_identities WHERE company_id = ? AND channel = 'whatsapp' AND value IN (${marks})`).pluck().all(cid, ...alvos)) ids.add(id);
+  return ids.size === 1 ? pick([...ids][0], 'telefone') : null; // mais de um cadastro com o mesmo telefone: a pessoa escolhe na busca
 }
 
 // ========================================================================== ABRIR
@@ -380,11 +403,15 @@ function insertCall(cid, actor, data, { source, opened_at = now(), portal_reques
   if (sc && !(r.vehicle && vehicleInScope(cid, sc, r.vehicle.id))) throw outOfScope('Escolha um carro das suas unidades');
   const sla = slaMinutes(cid);
   const t = now();
+  // 203 (P-200g): o vínculo automático com o cadastro (cliente da saída em aberto do carro) segue a restrição por carteira —
+  // cliente de outra carteira: o chamado abre do mesmo jeito (é socorro), só que SEM o vínculo, e o histórico diz por quê.
+  let autoCustomer = r.use?.customer_id ?? null; let semVinculo = false;
+  if (data.customer_id == null && autoCustomer && !veCliente(cid, actor, autoCustomer)) { autoCustomer = null; semVinculo = true; }
   const row = {
     source, portal_request_id, maintenance_request_id, chat_id: chat_id ? String(chat_id).slice(0, 120) : null,
     kind: data.kind, status: 'aberto', vehicle_id: r.vehicle?.id ?? null, plate: r.vehicle?.plate ?? (data.plate ? frota.normPlate(data.plate) : null),
     use_id: r.use?.id ?? null, contract_id: r.contract?.id ?? null, contract_number: r.contract?.number ?? r.use?.contract_ref ?? null,
-    customer_id: data.customer_id ?? r.use?.customer_id ?? null, customer_name: data.customer_name || r.use?.customer_name || null,
+    customer_id: data.customer_id ?? autoCustomer ?? null, customer_name: data.customer_name || r.use?.customer_name || null,
     customer_phone: data.customer_phone || digits(r.use?.phone).slice(0, 15) || null,
     location: data.location ?? null, map_url: data.map_url ?? null, can_drive: data.can_drive ?? null, description: data.description ?? null,
     opened_at, sla_minutes: sla, due_at: opened_at + sla * 60,
@@ -395,7 +422,8 @@ function insertCall(cid, actor, data, { source, opened_at = now(), portal_reques
     const nid = Number(db.prepare(`INSERT INTO ass_calls (company_id, number, ${cols.join(', ')}, created_by, created_at, updated_at) VALUES (?, ?, ${cols.map(() => '?').join(', ')}, ?, ?, ?)`)
       .run(cid, number, ...Object.values(row), u.id, t, t).lastInsertRowid);
     log(nid, 'aberto', u.id, `${callCode(number)} aberto por ${u.name || 'atendente'} (${SOURCES[source]}) · ${KINDS[row.kind]}${row.plate ? ` · ${row.plate}` : ''}${row.contract_number ? ` · contrato ${row.contract_number}` : ''} · prazo da 1ª resposta ${brTime(row.due_at)}`);
-    audit(cid, who(u), 'assistencia.aberto', 'ass_call', nid, { origem: source, tipo: row.kind, vehicle_id: row.vehicle_id, solicitacao: portal_request_id, whatsapp: maintenance_request_id });
+    if (semVinculo) log(nid, 'nota', u.id, 'Chamado aberto sem vínculo com o cadastro do cliente: o cliente deste carro é de outra carteira (a gerência pode ligar depois).');
+    audit(cid, who(u), 'assistencia.aberto', 'ass_call', nid, { origem: source, tipo: row.kind, vehicle_id: row.vehicle_id, solicitacao: portal_request_id, whatsapp: maintenance_request_id, ...(row.customer_id ? { cliente: row.customer_id } : {}), ...(semVinculo ? { sem_vinculo: 'cliente de outra carteira' } : {}) });
     return nid;
   })();
   const c = rowOf(cid, id);
@@ -564,6 +592,17 @@ export function updateCall(cid, actor, id, b = {}) {
   if (b.description !== undefined) set.description = longTxt(b.description, 3000);
   if (b.customer_phone !== undefined) set.customer_phone = digits(b.customer_phone).slice(0, 15) || null;
   if (b.customer_name !== undefined) set.customer_name = txt(b.customer_name, 160);
+  let vinculo = null; // 203 (P-200g): ligar o chamado ao cadastro do cliente (ou retirar o vínculo)
+  if (b.customer_id !== undefined) {
+    const nid = Number(b.customer_id) || null;
+    if (nid && nid !== Number(c.customer_id || 0)) {
+      const k = db.prepare('SELECT id, name FROM customers WHERE id = ? AND company_id = ? AND anonymized_at IS NULL').get(nid, cid);
+      if (!k) throw fail('CLIENTE_INVALIDO', 'Cliente não encontrado');
+      recusarOutraCarteira(cid, actor, k.id, 'ligar este chamado ao cadastro dele'); // vínculo novo: mesma conferência das frentes 197/199
+      set.customer_id = k.id; vinculo = `Chamado ligado ao cadastro do cliente ${k.name}`;
+      if (!c.customer_name && !set.customer_name) set.customer_name = k.name;
+    } else if (!nid && c.customer_id) { set.customer_id = null; vinculo = 'Vínculo com o cadastro do cliente retirado'; }
+  }
   if (b.plate !== undefined || b.vehicle_id !== undefined) {
     const r = resolveVehicle(cid, { vehicle_id: b.vehicle_id || '', plate: b.plate || '' });
     if (!r.vehicle) throw fail('VEICULO_NAO_ENCONTRADO', 'Veículo não encontrado na Frota', 404);
@@ -571,15 +610,17 @@ export function updateCall(cid, actor, id, b = {}) {
     if (sc && !vehicleInScope(cid, sc, r.vehicle.id)) throw outOfScope('Escolha um carro das suas unidades');
     Object.assign(set, { vehicle_id: r.vehicle.id, plate: r.vehicle.plate, use_id: r.use?.id ?? null, contract_id: r.contract?.id ?? null, contract_number: r.contract?.number ?? r.use?.contract_ref ?? null });
     if (!c.customer_name && r.use?.customer_name) set.customer_name = r.use.customer_name;
-    if (!c.customer_id && r.use?.customer_id) set.customer_id = r.use.customer_id;
+    if (!c.customer_id && set.customer_id === undefined && r.use?.customer_id && veCliente(cid, actor, r.use.customer_id)) set.customer_id = r.use.customer_id; // 203: vínculo automático só de cliente que a pessoa vê
   }
   const keys = Object.keys(set).filter((k) => (c[k] ?? null) !== (set[k] ?? null));
   if (!keys.length) return callDetail(cid, actor, c.id);
   if (keys.includes('location') && !set.location && !(set.map_url ?? c.map_url)) throw fail('SEM_LOCAL', 'Informe onde o carro está');
   db.transaction(() => {
     db.prepare(`UPDATE ass_calls SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...keys.map((k) => set[k] ?? null), now(), c.id);
-    log(c.id, 'nota', u.id, `Alterado: ${keys.join(', ')}${set.plate ? ` (carro ${set.plate})` : ''}`);
-    audit(cid, who(u), 'assistencia.alterado', 'ass_call', c.id, { campos: keys });
+    const outros = keys.filter((k) => !(vinculo && k === 'customer_id'));
+    if (vinculo && keys.includes('customer_id')) log(c.id, 'nota', u.id, vinculo);
+    if (outros.length) log(c.id, 'nota', u.id, `Alterado: ${outros.join(', ')}${set.plate ? ` (carro ${set.plate})` : ''}`);
+    audit(cid, who(u), 'assistencia.alterado', 'ass_call', c.id, { campos: keys, ...(keys.includes('customer_id') ? { cliente: set.customer_id ?? null, cliente_antes: c.customer_id ?? null } : {}) });
   })();
   return callDetail(cid, actor, c.id);
 }

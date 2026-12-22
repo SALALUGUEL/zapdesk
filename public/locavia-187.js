@@ -100,9 +100,9 @@
     if (!can('compras.solicitar') && !can('compras.gerenciar') && !can('compras.aprovar')) return sem(el, 'Esta aba precisa de uma permissão de Compras (abrir requisições, cotar ou aprovar).');
     const lista = await api('/api/compras/pedidos?status=');
     const reqs = (lista.list || lista.purchases || lista || []).slice(0, 300);
-    el.innerHTML = `${sec('Imprimir a requisição de compra', 'Sai em PDF em qualquer situação — inclusive antes de virar pedido, para assinatura do solicitante e de quem aprova.')}
+    el.innerHTML = `${sec('Imprimir a requisição de compra', 'Sai em PDF em qualquer situação — inclusive antes de virar pedido, para assinatura do solicitante e de quem aprova. O botão ✉️ envia o PDF ao fornecedor.')}
       ${table(['Nº', 'Descrição', 'Situação', 'Fornecedor', 'Total', ''], reqs.map((p) => `<tr><td>${e(p.po_code || p.code)}</td><td>${e(p.title)}</td><td>${e(p.status_label)}</td><td>${e(p.supplier_name || '—')}</td><td>${money(p.total_cents)}</td>
-        <td><a class="btn small ghost" href="${API}/requisicoes/${p.id}.pdf" download>⬇️ PDF</a></td></tr>`), 'Nenhuma requisição. Abra em Compras › Nova requisição.')}
+        <td><a class="btn small ghost" href="${API}/requisicoes/${p.id}.pdf" download>⬇️ PDF</a> <button type="button" class="btn small ghost" data-email203="requisicao:${p.id}">✉️ Enviar por e-mail</button></td></tr>`), 'Nenhuma requisição. Abra em Compras › Nova requisição.')}
       <div id="lv187CL"></div><div id="lv187CM"></div><div id="lv187CO"></div><div id="lv187CP"></div>`;
     if (T.c187.extra) await T.c187.extra(el, reqs);
   }];
@@ -364,7 +364,7 @@
     el.querySelectorAll('[data-carta]').forEach((b) => (b.onclick = async () => {
       if (!todos.length) return dsToast('Não há modelo ativo. Crie um modelo abaixo.', 'warn');
       const alvo = el.querySelector('#lv187MX');
-      alvo.innerHTML = `${sec('Gerar carta ou e-mail desta multa')}<div class="ds-toolbar"><label>Modelo <select id="lv187MTS">${todos.map((t) => `<option value="${t.id}">${e(t.name)} (${e(t.kind_label)})</option>`).join('')}</select></label><button type="button" class="btn primary" id="lv187MTG">Gerar texto</button><a class="btn" id="lv187MTP" download>⬇️ Carta em PDF</a></div><div id="lv187MTO"></div>`;
+      alvo.innerHTML = `${sec('Gerar carta ou e-mail desta multa')}<div class="ds-toolbar"><label>Modelo <select id="lv187MTS">${todos.map((t) => `<option value="${t.id}">${e(t.name)} (${e(t.kind_label)})</option>`).join('')}</select></label><button type="button" class="btn primary" id="lv187MTG">Gerar texto</button><a class="btn" id="lv187MTP" download>⬇️ Carta em PDF</a><button type="button" class="btn" id="lv187MTE" data-email203="multa:${b.dataset.carta}" data-email203-modelo="#lv187MTS">✉️ Enviar por e-mail</button></div><div id="lv187MTO"></div>`;
       const sel = alvo.querySelector('#lv187MTS'); const pdf = alvo.querySelector('#lv187MTP');
       const link = () => (pdf.href = `${API}/multas/${b.dataset.carta}/carta/${sel.value}/carta.pdf`);
       sel.onchange = link; link();

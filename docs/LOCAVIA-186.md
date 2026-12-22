@@ -67,3 +67,7 @@ própria é chamada sem argumento; aba de `addTab` recebe a área.
 `PUT /contratos-fornecedor/:id/itens/:iid` · `GET /pagamentos-abertos`, `GET /pagamentos-abertos.csv|.pdf` · `GET /multas-a-vencer` ·
 `GET /impressos/fechamento/:id.pdf`, `/impressos/os/:id.pdf`, `/impressos/os.csv|.pdf`, `/impressos/nf-entrada.csv|.pdf`,
 `/impressos/preventiva.pdf`, `/impressos/planos-preventiva.pdf`.
+
+## Enviar por e-mail (frente 203)
+
+A ordem de serviço e o fechamento da locação ganharam o botão **✉️ Enviar por e-mail** ao lado de **🖨️ Imprimir** (aba Impressos). Regras, rotas e permissões: `docs/FRENTE-203.md`, seção 1.

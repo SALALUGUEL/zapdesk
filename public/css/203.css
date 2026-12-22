@@ -1,0 +1,38 @@
+/* Frente 203 — janela "Enviar por e-mail", busca de cliente do cadastro e quadro "Carro reservado para cliente".
+   Só tokens do padrão SAL (public/css/ds.css): claro e escuro saem dos mesmos nomes. */
+.f203-dlg { width: min(620px, 94vw); }
+.f203-dlg .ds-dlg-body { max-height: min(70vh, 640px); overflow-y: auto; }
+.f203-dlg .ds-field { display: grid; gap: var(--s1); min-width: 0; }
+.f203-dlg .ds-field > span { font-weight: 600; font-size: var(--fs-sm); }
+.f203-dlg input, .f203-dlg textarea { width: 100%; box-sizing: border-box; min-width: 0; }
+.f203-dlg textarea { resize: vertical; min-height: 140px; line-height: 1.45; }
+.f203-anexo, .f203-nota { margin: 0; font-size: var(--fs-sm); color: var(--muted); overflow-wrap: anywhere; }
+.f203-hist { border: 1px solid var(--line); border-radius: var(--r); padding: var(--s2) var(--s3); font-size: var(--fs-sm); }
+.f203-hist summary { cursor: pointer; font-weight: 600; min-height: 40px; display: flex; align-items: center; }
+.f203-hist ul { margin: var(--s2) 0 0; padding: 0; list-style: none; display: grid; gap: var(--s2); }
+.f203-hist li { overflow-wrap: anywhere; }
+
+.f203-cli { display: grid; gap: var(--s2); min-width: 0; margin: var(--s2) 0; }
+.f203-cli-rot { font-weight: 600; font-size: var(--fs-sm); }
+.f203-cli-rot small { font-weight: 400; color: var(--muted); }
+.f203-cli-busca { display: flex; gap: var(--s2); flex-wrap: wrap; }
+.f203-cli-busca input { flex: 1 1 200px; min-width: 0; min-height: 40px; }
+.f203-cli-busca .btn { min-height: 40px; }
+.f203-cli-sel { display: flex; gap: var(--s2); align-items: center; justify-content: space-between; flex-wrap: wrap; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r); background: var(--surface-2); overflow-wrap: anywhere; }
+.f203-cli-sel[hidden], .f203-cli-busca[hidden] { display: none; }
+.f203-cli-sel .btn { min-height: 40px; }
+.f203-cli-res { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s1); }
+.f203-cli-res:empty { display: none; }
+.f203-cli-item { width: 100%; min-height: 44px; display: grid; gap: 2px; text-align: left; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); color: var(--text); font: inherit; cursor: pointer; overflow-wrap: anywhere; }
+.f203-cli-item:hover, .f203-cli-item:focus-visible { border-color: var(--focus); background: var(--surface-2); }
+.f203-cli-item small { color: var(--muted); }
+
+.f203-res { margin-top: var(--s4); }
+.f203-res-atual { margin: 0 0 var(--s2); overflow-wrap: anywhere; }
+.f203-res-form { display: grid; gap: var(--s2); max-width: 560px; }
+.f203-res .ds-toolbar .btn { min-height: 40px; }
+[data-email203] { white-space: nowrap; }
+@media (max-width: 640px) {
+  [data-email203].btn.small { min-height: 40px; }
+  .f203-cli-busca .btn { flex: 1 1 auto; }
+}

@@ -931,6 +931,10 @@ function applyCols(ctx, spec, v, out) {
   if (!out?.table || !out.id) return warns;
   for (const f of spec.fields) {
     if (!f.col || v[f.key] == null || v[f.key] === '') continue;
+    // 203 (P-182e): campo com conferência própria (`allow(ctx)` devolve o motivo quando quem importa não pode gravá-lo) —
+    // a linha entra, o campo fica com o padrão e o lote registra o que deixou de aplicar.
+    const negado = f.allow ? f.allow(ctx) : null;
+    if (negado) { warns.push(`${f.label}: não aplicado — ${negado}`); ctx.naoAplicados = ctx.naoAplicados || {}; ctx.naoAplicados[f.key] = (ctx.naoAplicados[f.key] || 0) + 1; continue; }
     let val = v[f.key];
     if (f.resolve) { try { val = f.resolve(ctx, val, v); } catch (err) { if (err instanceof Refuse) throw err; val = undefined; } }
     if (val === undefined) { warns.push(`${f.label}: "${String(v[f.key]).slice(0, 60)}" não reconhecido (guardado nos dados de origem)`); continue; }
@@ -938,6 +942,10 @@ function applyCols(ctx, spec, v, out) {
   }
   const cols = Object.keys(set).filter((c) => hasColumn(out.table, c));
   if (cols.length) db.prepare(`UPDATE ${out.table} SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`).run(...cols.map((c) => set[c]), out.id);
+  // 203 (P-182e): campos conferidos gravados → registro próprio (auditoria com motivo), um por linha
+  const conferidos = spec.fields.filter((f) => f.allow && f.col && cols.includes(f.col) && f.col in set);
+  const depois = [...new Set(conferidos.map((f) => f.after).filter(Boolean))];
+  for (const fn of depois) fn(ctx, out, Object.fromEntries(conferidos.filter((f) => f.after === fn).map((f) => [f.col, set[f.col]])));
   return warns;
 }
 /** A linha INTEIRA da planilha (todas as colunas) fica guardada, ligada ao registro criado. */
@@ -1024,6 +1032,10 @@ function runBatch(cid, actor, b, { commit }) {
     summary.relatorio = buildReport(spec, headers, mapping, results, opens); // 171: relatório de conferência do dry-run
     const limMsg = mensagemLimiteLote(ctx.lic, { acima: ctx.licAcima, recusados: ctx.licRecusados }); // 127
     if (limMsg) Object.assign(summary, { limite_plano: limMsg, limite_acima: ctx.licAcima, limite_recusados: ctx.licRecusados });
+    if (ctx.naoAplicados) { // 203 (P-182e): o lote registra o que deixou de aplicar (vai no resumo e na auditoria da importação)
+      summary.campos_nao_aplicados = Object.entries(ctx.naoAplicados).map(([k, n]) => ({ campo: spec.fields.find((f) => f.key === k)?.label || k, linhas: n }));
+      summary.campos_nao_aplicados_nota = 'Estes campos ficaram com o padrão da empresa: só quem pode desbloquear cliente (o administrador) grava "dias de débito" e "débito automático". Um administrador pode importar o lote, ou ajustar cliente a cliente no cadastro, com motivo.';
+    }
     if (commit) {
       const upd = db.prepare('UPDATE migr_rows SET result = ?, reason = ?, target_table = ?, target_id = ?, target_stamp = ?, amount_cents = ?, entity_id = ? WHERE id = ?');
       for (const x of results) upd.run(x.result === 'importaria' ? 'importada' : x.result, x.reason, x.out?.table || null, x.out?.id || null, x.out?.stamp || null, x.out?.amount ?? null, x.out?.entity_id ?? null, x.id);

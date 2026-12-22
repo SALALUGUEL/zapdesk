@@ -107,6 +107,16 @@
             "Informe o serviço, a data, o km e o valor e clique em **Lançar**.",
             "Quando o serviço for feito, clique em **marcar feita**."
           ]
+        },
+        {
+          "titulo": "Marcar um carro como reservado para um cliente",
+          "passos": [
+            "Abra a ficha do carro (clique na placa) e fique na aba **📋 Dados**.",
+            "Vá até o quadro **🔖 Carro reservado para cliente**, no fim da aba.",
+            "Digite o nome, o CPF/CNPJ ou o telefone do cliente e clique em **🔎 Buscar**. Escolha o cliente na lista.",
+            "Clique em **Salvar**. Para desfazer, clique em **Retirar a reserva**."
+          ],
+          "obs": "É só uma marcação no cadastro do carro: não bloqueia a disponibilidade nem cria reserva. A reserva de verdade é feita nas Locações."
         }
       ],
       "regras": [
@@ -114,7 +124,8 @@
         "Carro **Sinistrado** ou em manutenção não aparece como disponível.",
         "Veículo não é apagado: quando sai da frota, é dada a baixa (aba **🏷️ Renovação e venda**).",
         "Ações em vários carros de uma vez (em lote) exigem permissão própria.",
-        "Registrar a caução: quem edita a Frota ou o Financeiro. Ficar com o valor ou liberar: só quem edita o Financeiro."
+        "Registrar a caução: quem edita a Frota ou o Financeiro. Ficar com o valor ou liberar: só quem edita o Financeiro.",
+        "**Carro reservado para cliente**: marcar exige a permissão de editar a Frota e alcança só os carros das suas unidades. Quem é restrito à própria carteira não reserva para cliente de outra carteira nem desfaz a marcação feita para ele."
       ],
       "duvidas": [
         [
@@ -151,7 +162,9 @@
         "taxa do veículo",
         "IPVA",
         "replicar taxa",
-        "equipamentos do modelo"
+        "equipamentos do modelo",
+        "carro reservado para cliente",
+        "reservar carro para cliente"
       ],
       "links": [
         [
@@ -716,22 +729,36 @@
           "passos": [
             "Abra **🚗 Frota** e clique na aba **🆘 Assistência 24h**.",
             "Clique em **➕ Novo chamado** (ou em **🙋 Abrir e assumir** num pedido que o cliente fez pelo site).",
-            "Use **🔎 Achar pelo contrato ativo** para puxar o carro e o cliente. Informe o local e o problema.",
+            "Use **🔎 Achar pelo contrato ativo** para puxar o carro e o cliente. Informe o local e o problema. Se quiser, ligue o chamado ao cadastro em **Cliente do cadastro**: digite o nome, o CPF/CNPJ ou o telefone, clique em **🔎 Buscar** e escolha o cliente.",
             "Clique em **➕ Despachar prestador** para registrar o guincho ou o socorro. Marque **📍 Chegou** e **✅ Concluído** conforme acontece.",
             "Se precisar, use **🚚 Carro reserva (entrega na Logística)**, **🔧 Abrir OS de manutenção** ou **🛡️ Registrar sinistro**.",
             "No fim, clique em **🔒 Encerrar**."
+          ]
+        },
+        {
+          "titulo": "Ligar um chamado ao cadastro do cliente depois",
+          "passos": [
+            "Abra o chamado e clique em **✏️ Carro / local / cliente**.",
+            "Em **Cliente do cadastro**, busque e escolha o cliente (ou clique em **Retirar** para desfazer o vínculo).",
+            "Clique em **Salvar**."
           ]
         }
       ],
       "regras": [
         "Prazo-alvo da primeira resposta: 120 minutos a partir do pedido do cliente (o administrador pode alterar).",
         "Caminho do chamado: aberto → em atendimento → prestador a caminho → resolvido no local ou encerrado.",
-        "Não há integração com guincho ou seguradora: o prestador é chamado por telefone e registrado aqui."
+        "Não há integração com guincho ou seguradora: o prestador é chamado por telefone e registrado aqui.",
+        "Ligar o chamado ao cadastro do cliente é opcional: sem o vínculo o chamado abre do mesmo jeito, porque é socorro.",
+        "Quem é restrito à própria carteira não liga o chamado a cliente de outra carteira: o sistema recusa e diz de quem é a carteira. Se o carro estiver com cliente de outra carteira, o chamado abre sem o vínculo e a gerência liga depois."
       ],
       "duvidas": [
         [
           "O cliente consegue pedir socorro sozinho?",
           "Sim, pela Minha conta do site. O pedido aparece nesta aba para alguém assumir."
+        ],
+        [
+          "A busca de cliente não achou ninguém",
+          "Confira o termo (pelo menos 3 letras ou números). Quem é restrito à própria carteira não vê clientes de outra carteira. A busca precisa da permissão de ver clientes (CRM)."
         ]
       ],
       "chaves": [
@@ -741,7 +768,9 @@
         "pane",
         "24h",
         "chamado",
-        "carro reserva"
+        "carro reserva",
+        "cliente do cadastro",
+        "ligar chamado ao cliente"
       ]
     },
     {
@@ -1303,7 +1332,8 @@
       "regras": [
         "Receita = valor da locação lançado na saída do carro (dividido pelos dias do período) + cobranças do Financeiro com a placa.",
         "Custos = manutenções feitas + pagamentos a fornecedores com a placa + multas não cobradas + custo fixo + combustível e pedágios.",
-        "**Adiantamento de clientes**: o pagamento online de uma reserva que ainda não teve o carro retirado não conta como receita de nenhum carro. Ele passa para o carro utilizado quando a saída é registrada (nunca conta em dobro)."
+        "**Adiantamento de clientes**: o pagamento online de uma reserva que ainda não teve o carro retirado não conta como receita de nenhum carro. Ele passa para o carro utilizado quando a saída é registrada (nunca conta em dobro).",
+        "O adiantamento de clientes segue a unidade: quem é restrito a unidades vê só o das suas unidades, aqui, no painel de indicadores e no Painel da diretoria."
       ],
       "duvidas": [
         [

@@ -43,7 +43,8 @@
       "regras": [
         "O painel só mostra: nenhuma decisão é tomada aqui.",
         "Os números são os mesmos dos módulos de origem.",
-        "Com uma **Regional** escolhida, os blocos que têm unidade (faturamento, caixa realizado, resultado, caixa e projeção, inadimplência, frota e comercial) mostram só as unidades da regional, e cada um traz a marca **🗺️ Regional**. O **orçado × realizado** e as **pendências** não têm unidade: continuam sendo da empresa toda e trazem a marca **🏢 Empresa toda**."
+        "Com uma **Regional** escolhida, os blocos que têm unidade (faturamento, caixa realizado, resultado, caixa e projeção, inadimplência, frota e comercial) mostram só as unidades da regional, e cada um traz a marca **🗺️ Regional**. O **orçado × realizado** e as **pendências** não têm unidade: continuam sendo da empresa toda e trazem a marca **🏢 Empresa toda**.",
+        "Bloco da frota: quando há pagamento online de reserva ainda sem carro retirado, a linha da fonte mostra o **adiantamento de clientes** (fora da receita). Quem é restrito a unidades, ou escolheu uma unidade ou regional, vê só o das unidades em questão."
       ],
       "duvidas": [
         [

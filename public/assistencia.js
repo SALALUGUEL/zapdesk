@@ -116,17 +116,24 @@
         <label>Cliente <input name="customer_name" /></label>
         <label>Hora do pedido <input type="datetime-local" name="opened_at" title="vazio = agora" /></label>
       </div>
+      <div id="assCli"></div>
       <label>Onde o carro está* <textarea name="location" rows="2" placeholder="Endereço, rodovia e km ou ponto de referência"></textarea></label>
       <label>Link do mapa <input name="map_url" placeholder="https://maps.app.goo.gl/…" /></label>
       <label>O que aconteceu <textarea name="description" rows="2"></textarea></label>
       <label class="bc-radio"><input type="checkbox" name="assign_me" value="1" checked /> Eu assumo o plantão deste chamado</label>
       <div class="row"><button class="btn primary">Abrir chamado</button> <button type="button" class="btn" data-as="cancelar-novo">Cancelar</button></div>
     </form>`);
+    // 203 (P-200g): campo opcional com busca de cliente do cadastro (public/frente-203.js); sem vínculo o chamado abre igual
+    const f = $('#assNewForm');
+    as.cli = window.f203Cliente?.($('#assCli'), { rotulo: 'Cliente do cadastro', dica: 'Liga o chamado ao cadastro do cliente. Sem o vínculo o chamado abre do mesmo jeito (é socorro).',
+      aoMudar: (c) => { if (c && !f.elements.customer_name.value) f.elements.customer_name.value = c.name; } }) || null;
   }
   async function suggest(f) {
     const q = new URLSearchParams({ plate: f.elements.plate.value, phone: f.elements.customer_phone.value });
     try {
       const r = await api(`/api/assistencia/sugestao?${q}`);
+      // 203 (P-200g): cadastro do cliente achado pelo carro/contrato ou pelo telefone — já vem escolhido (dá para retirar)
+      if (r.customer && as.cli && !as.cli.valor()) as.cli.definir(r.customer, r.customer.por === 'telefone' ? 'achado pelo telefone' : 'cliente que está com o carro');
       if (!r.vehicle) { $('#assSug').textContent = r.not_found ? 'Carro não encontrado na Frota.' : 'Nenhuma saída em aberto para este cliente.'; return; }
       f.elements.plate.value = r.vehicle.plate;
       if (r.use?.customer_name && !f.elements.customer_name.value) f.elements.customer_name.value = r.use.customer_name;
@@ -158,14 +165,15 @@
       <p>${badge(c)} ${slaTxt(c.sla)} <small class="muted">prazo da 1ª resposta: ${brT(c.due_at)} (${c.sla_minutes} min)${c.first_response_at ? ` · respondido ${brT(c.first_response_at)}` : ''}</small></p>
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px">
         <div>🚗 ${c.plate ? `<b>${esc(c.plate)}</b> ${esc(c.vehicle_label || '')}` : '<b>carro a confirmar</b>'}${c.contract_number ? `<br><small>contrato ${esc(c.contract_number)}</small>` : ''}${c.can_drive != null ? `<br><small>o carro ${c.can_drive ? 'anda' : '<b>não anda</b>'}</small>` : ''}</div>
-        <div>👤 ${esc(c.customer_name || '—')}${c.customer_phone ? `<br><a href="tel:${esc(c.customer_phone)}">${esc(fmtTel(c.customer_phone))}</a>` : ''}<br><small class="muted">${esc(c.source_label)}${c.portal_request ? ` · ${esc(c.portal_request.protocol)}` : ''}</small></div>
+        <div>👤 ${esc(c.customer_name || '—')}${c.customer_phone ? `<br><a href="tel:${esc(c.customer_phone)}">${esc(fmtTel(c.customer_phone))}</a>` : ''}<br><small class="muted">${esc(c.source_label)}${c.portal_request ? ` · ${esc(c.portal_request.protocol)}` : ''}</small>
+          <br><small${c.customer ? '' : ' class="muted"'}>📇 ${c.customer ? `Cadastro: <b>${esc(c.customer.name)}</b>` : c.customer_outra_carteira ? 'Ligado ao cadastro de um cliente de outra carteira' : 'Sem vínculo com o cadastro do cliente'}</small></div>
         <div>📍 ${esc(c.location || '—')}${c.map_url ? `<br><a href="${esc(c.map_url)}" target="_blank" rel="noopener noreferrer">🗺️ Abrir o mapa</a>` : ''}</div>
         <div>🙋 Plantonista: <b>${esc(c.assigned_name || '—')}</b>${act ? `<br><select id="assPlant"><option value="">— ninguém —</option>${listOpt(m.staff, c.assigned_user_id)}</select> <button type="button" class="btn small" data-as="plantao">OK</button>${c.assigned_user_id !== m.me ? ' <button type="button" class="btn small" data-as="assumir">Assumir</button>' : ''}` : ''}</div>
       </div>
       ${c.description ? `<p class="muted">${esc(c.description)}</p>` : ''}
       ${act ? `<div class="row wrap" style="gap:6px;margin:6px 0">${next}
         ${m.outcomes.includes(c.status) ? '<button type="button" class="btn small primary" data-as="encerrar">🔒 Encerrar</button>' : ''}
-        <button type="button" class="btn small" data-as="editar">✏️ Carro / local</button>
+        <button type="button" class="btn small" data-as="editar">✏️ Carro / local / cliente</button>
         <button type="button" class="link" data-as="cancelar">cancelar chamado</button></div>` : ''}
       ${c.cancel_reason ? `<p>Cancelado: ${esc(c.cancel_reason)}</p>` : ''}${c.close_note ? `<p>Encerramento: ${esc(c.close_note)}</p>` : ''}
       <div id="assAct"></div>
@@ -227,7 +235,7 @@
   }
   function editForm() {
     const c = as.cur; const m = as.meta;
-    $('#assAct').innerHTML = card(`<form id="assEditForm" class="pt-new fr-form"><b>✏️ Carro e local</b>
+    $('#assAct').innerHTML = card(`<form id="assEditForm" class="pt-new fr-form"><b>✏️ Carro, local e cliente</b>
       <div class="rep-filters">
         <label>Placa <input name="plate" value="${esc(c.plate || '')}" maxlength="8" style="text-transform:uppercase" /></label>
         <label>Tipo <select name="kind">${opt(m.kinds, c.kind)}</select></label>
@@ -235,7 +243,10 @@
       </div>
       <label>Onde o carro está <textarea name="location" rows="2">${esc(c.location || '')}</textarea></label>
       <label>Link do mapa <input name="map_url" value="${esc(c.map_url || '')}" /></label>
+      ${c.customer_outra_carteira ? '<p class="muted">📇 Este chamado está ligado ao cadastro de um cliente de outra carteira: só a gerência troca o vínculo.</p>' : '<div id="assCliEd"></div>'}
       <div class="row"><button class="btn primary">Salvar</button> <button type="button" class="btn" data-as="fechar-act">Cancelar</button></div></form>`);
+    // 203 (P-200g): ligar (ou desligar) o chamado ao cadastro do cliente
+    window.f203Cliente?.($('#assCliEd'), { valor: c.customer?.id || null, nome: c.customer?.name || '', rotulo: 'Cliente do cadastro', dica: 'Liga o chamado ao cadastro do cliente (ou retire o vínculo).' });
   }
   async function messageBox(key) {
     let r;

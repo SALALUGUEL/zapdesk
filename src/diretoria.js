@@ -141,13 +141,15 @@ function filtros(cid, actor, f) {
   }
   // carros visíveis: unidade escolhida e/ou escopo do funcionário restrito (null = todos)
   let only = null;
+  let onlyUnits; // 203 (P-183l): as mesmas unidades que filtram os carros valem para o "adiantamento de clientes" da rentabilidade
   if (has('fleet_vehicles') && hasCol('fleet_vehicles', 'unit_id') && (unit || scope || regional)) {
     let units = unit ? [unit.id] : scope;
     if (regUnits) units = (units || regUnits).filter((u) => regUnits.includes(u));
+    onlyUnits = [...units];
     only = new Set(units.length ? db.prepare(`SELECT id FROM fleet_vehicles WHERE company_id = ? AND unit_id IN (${units.map(() => '?').join(',')})`).pluck().all(cid, ...units) : []);
   }
   return {
-    scope, entity, unit, only, restrito: !!scope, regional,
+    scope, entity, unit, only, onlyUnits, restrito: !!scope, regional,
     entity_id: entity ? entity.id : '',
     entity_name: entity ? `${entity.fantasia || entity.razao} · ${fmtDoc(entity.cnpj)}` : 'Grupo todo (todos os CNPJs)',
     regUnits, // 193: unidades da regional (null = sem filtro). Vale nos blocos consolidados que têm unidade (REGIONAL_BLOCOS)
@@ -283,10 +285,10 @@ function blocoFrota(cid, actor, p, F) {
   if (!nVeh) return { permitido: true, sem_dados: true, nota: F.unit || F.restrito ? 'Nenhum veículo nesta(s) unidade(s).' : 'Nenhum veículo cadastrado na 🚗 Frota.' };
   const valores = can(actor, 'financeiro.ver') || can(actor, 'painel.ver'); // como o relatório "Rentabilidade por carro" do hub
   const unitOf = hasCol('fleet_vehicles', 'unit_id') ? new Map(db.prepare('SELECT v.id, u.name FROM fleet_vehicles v LEFT JOIN units u ON u.id = v.unit_id WHERE v.company_id = ?').all(cid).map((x) => [x.id, x.name || 'Sem unidade'])) : new Map();
-  let lastList = null;
+  let lastList = null; let adiant = { cents: 0, n: 0 };
   const calc = (r) => {
-    const out = profitability(cid, { from: r.from, to: r.to, ...(F.only ? { only: F.only } : {}) });
-    if (r === p.atual) lastList = out.list;
+    const out = profitability(cid, { from: r.from, to: r.to, ...(F.only ? { only: F.only, units: Array.isArray(F.onlyUnits) ? F.onlyUnits : undefined } : {}) }); // 203 (P-183l): unidade de quem pede
+    if (r === p.atual) { lastList = out.list; adiant = { cents: out.totals.adiantamento_clientes_cents || 0, n: out.totals.adiantamento_clientes_n || 0 }; }
     const rented = sum(out.list, (x) => x.rented_days);
     const o = { veiculos: out.totals.vehicles, dias_locados: rented, ocupacao: Math.round(out.totals.occupancy * 1000) / 10 };
     if (valores) Object.assign(o, { receita_cents: out.totals.revenue_cents, custos_cents: out.totals.costs_cents, resultado_cents: out.totals.result_cents, margem: out.totals.revenue_cents ? Math.round((out.totals.result_cents / out.totals.revenue_cents) * 1000) / 10 : null, diaria_media_cents: rented ? Math.round(out.totals.revenue_cents / rented) : null, carros_com_prejuizo: out.totals.prejuizo });
@@ -301,7 +303,10 @@ function blocoFrota(cid, actor, p, F) {
     porUnidade.set(k, u);
   }
   const por_unidade = [...porUnidade.values()].map((u) => ({ unidade: u.unidade, veiculos: u.veiculos, ocupacao: u.ativos ? Math.round((u.locados / u.ativos) * 1000) / 10 : 0, ...(valores ? { receita_cents: u.receita_cents, resultado_cents: u.resultado_cents } : {}) })).sort((a, b) => a.unidade.localeCompare(b.unidade, 'pt-BR'));
-  return { permitido: true, sem_dados: false, valores, ...t, por_unidade, nota: valores ? null : 'Receita e resultado da frota exigem "Financeiro: ver" ou "Painel executivo: ver".', fonte: '🚗 Frota › Rentabilidade (ocupação = dias locados ÷ dias na frota; diária média = receita ÷ dias locados)' };
+  // 203 (P-183l): adiantamento de clientes (reserva paga online ainda sem carro retirado) — fora da receita; para quem é
+  // restrito ou filtrou unidade/regional, só os lançamentos dessas unidades (antes vinha sempre zerado nesses casos).
+  const notaAdiant = valores && adiant.cents ? `Adiantamento de clientes: R$ ${(adiant.cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} em ${adiant.n} pagamento(s) online de reserva ainda sem carro retirado (fora da receita).` : null;
+  return { permitido: true, sem_dados: false, valores, ...t, por_unidade, ...(valores ? { adiantamento_clientes_cents: adiant.cents, adiantamento_clientes_n: adiant.n } : {}), nota: valores ? notaAdiant : 'Receita e resultado da frota exigem "Financeiro: ver" ou "Painel executivo: ver".', fonte: '🚗 Frota › Rentabilidade (ocupação = dias locados ÷ dias na frota; diária média = receita ÷ dias locados)' };
 }
 
 /** Ticket médio e receita das reservas pagas (mesmo cálculo do Painel do gestor). */

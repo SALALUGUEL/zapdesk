@@ -37,12 +37,17 @@
       ],
       "regras": [
         "Sempre simule antes de gravar.",
-        "Cada registro importado guarda o número do lote, para conferência."
+        "Cada registro importado guarda o número do lote, para conferência.",
+        "Clientes: os campos **dias de tolerância para \"em débito\"** e **\"em débito\" automático** só são gravados quando quem importa tem a permissão de desbloquear cliente; a auditoria do cliente guarda o motivo \"migração lote N\". Sem essa permissão a linha entra, os dois campos ficam no padrão da empresa e o lote mostra o que deixou de aplicar."
       ],
       "duvidas": [
         [
           "Aparece “Nenhum lote ainda”.",
           "Nenhuma planilha foi carregada."
+        ],
+        [
+          "O lote avisou \"não aplicado — só quem pode desbloquear cliente\"",
+          "Quem importou não tem a permissão de desbloquear cliente. O resto da linha entrou. Peça a quem tem essa permissão para refazer a importação desses campos ou ajustar na ficha do cliente."
         ]
       ],
       "chaves": [

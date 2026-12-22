@@ -441,4 +441,7 @@ export const ACOES_202 = {
   'tarefa.criada': 'Tarefa criada',
   'tarefa.alterada': 'Tarefa alterada',
   'tarefa.anexo': 'Anexo incluído na tarefa',
+  // 203: tela do campo "carro reservado para cliente" (src/frota/reservado-203.js)
+  'frota.carro_reservado_cliente': 'Carro reservado para cliente',
+  'frota.carro_reserva_cliente_retirada': 'Reserva do carro para cliente retirada',
 };

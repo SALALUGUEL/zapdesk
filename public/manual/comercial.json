@@ -366,6 +366,16 @@
             "Na aba **📄 Contratos**, em **Contratos emitidos**, digite em **Nº do contrato, cliente ou reserva**.",
             "Use o filtro **Situação** e clique em **Abrir**."
           ]
+        },
+        {
+          "titulo": "Enviar o contrato por e-mail",
+          "passos": [
+            "Abra o pedido e vá até o cartão do contrato.",
+            "Clique em **✉️ Enviar por e-mail**.",
+            "Confira o endereço em **Para** (vem do cadastro; troque se precisar), o **Assunto** e a **Mensagem**.",
+            "Clique em **✉️ Enviar**. O PDF vai anexado e o envio fica registrado."
+          ],
+          "obs": "Vai um PDF com o texto do contrato e o código de verificação. Não substitui o aceite: para o cliente aceitar, use **📲 Enviar para aceite** ou **🔗 Copiar link de aceite**."
         }
       ],
       "regras": [
@@ -373,7 +383,8 @@
         "Gerar um link de aceite novo faz o link enviado antes **deixar de valer**.",
         "O aceite pelo link é uma assinatura eletrônica simples (o cliente confirma com o CPF/CNPJ). Assinatura com certificado digital **ainda não está disponível**.",
         "Contrato não é apagado: usa-se **Cancelar**, com o motivo.",
-        "A numeração do contrato é a mesma para todas as empresas do grupo."
+        "A numeração do contrato é a mesma para todas as empresas do grupo.",
+        "**✉️ Enviar por e-mail**: só quem pode ver o documento consegue enviar. O envio fica na auditoria (quem enviou, para quem, qual documento). O Lion não envia. Contrato cancelado não é enviado."
       ],
       "duvidas": [
         [
@@ -387,6 +398,10 @@
         [
           "Aparece o aviso para preencher os Dados da empresa.",
           "Sem a razão social e o CNPJ da locadora não se emite contrato. O administrador preenche em **Dados da empresa e valores**."
+        ],
+        [
+          "A janela diz que o e-mail do sistema não está configurado",
+          "Falta o administrador configurar o servidor de e-mail (SMTP). A janela explica o que falta e o botão **✉️ Enviar** fica desligado; enquanto isso, imprima ou baixe o PDF."
         ]
       ],
       "chaves": [
@@ -398,7 +413,8 @@
         "renovar",
         "renovação",
         "a vencer",
-        "caução"
+        "caução",
+        "enviar contrato por e-mail"
       ],
       "dentro": "Contratos emitidos",
       "sub": "list",

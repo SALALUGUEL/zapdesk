@@ -74,3 +74,7 @@ Regras que valem para tudo:
 
 `test/187-a-registros.test.js`, `test/187-b-frota-manutencao.test.js`, `test/187-c-compras.test.js`,
 `test/187-d-documentos.test.js`, `test/187-e-tarifas-balcao.test.js`, `test/187-f-portal-fornecedor.test.js`.
+
+## Enviar por e-mail (frente 203)
+
+A requisição de compra (ao fornecedor) e a carta de multa (ao condutor/cliente) ganharam o botão **✉️ Enviar por e-mail** ao lado do PDF. O texto da carta para copiar continua existindo. Regras, rotas e permissões: `docs/FRENTE-203.md`, seção 1.

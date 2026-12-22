@@ -33,13 +33,20 @@
     "nota": "O módulo aparece para quem tem pelo menos uma dessas permissões. Cada aba pede a sua: sem ela, a aba mostra **Sem acesso**."
   },
   "resumo": "Cadastros, registros e relatórios que vieram das telas do sistema antigo (LOCAVIA): origem e voucher da reserva, ocorrências negativas, relatório de pessoas, fornecedores, recurso de multa, km em lote, itens de contrato com fornecedor e impressos em PDF. Também: anexos e cartas de multa, cópia de taxas do veículo, equipamentos do modelo, mapa de cotação, etapas do orçamento e reabertura de ordem de serviço, observação no contrato, vendedores e canais de venda, comparativo de faturamento e tarifas de balcão. No celular, as abas viram uma lista **Aba** no alto da tela e as tabelas aparecem como cartões.",
-  "onde": { "pc": "na tela inicial, clique em **🗂️ Cadastros LOCAVIA**. As abas ficam numa barra no alto da janela.", "cel": "toque em **☰ Módulos** e depois em **🗂️ Cadastros LOCAVIA**. No lugar da barra de abas há a lista **Aba**: toque nela e escolha a aba. Cada linha das tabelas aparece como um cartão, com o nome de cada campo à esquerda." },
+  "onde": {
+    "pc": "na tela inicial, clique em **🗂️ Cadastros LOCAVIA**. As abas ficam numa barra no alto da janela.",
+    "cel": "toque em **☰ Módulos** e depois em **🗂️ Cadastros LOCAVIA**. No lugar da barra de abas há a lista **Aba**: toque nela e escolha a aba. Cada linha das tabelas aparece como um cartão, com o nome de cada campo à esquerda."
+  },
   "capitulos": [
     {
       "id": "reservas",
       "titulo": "Reservas: origem, voucher, feriado e ocorrências negativas",
       "imagens": [
-        { "arquivo": "locavia-reservas.webp", "legenda": "A aba Reservas: no alto, a consulta de origem, voucher e feriado pelo código da reserva; no meio, a lista de ocorrências negativas; embaixo, o formulário para registrar uma ocorrência.", "alt": "Aba Reservas do Cadastros LOCAVIA com o campo Código da reserva, a lista de ocorrências negativas e o formulário Registrar ocorrência." }
+        {
+          "arquivo": "locavia-reservas.webp",
+          "legenda": "A aba Reservas: no alto, a consulta de origem, voucher e feriado pelo código da reserva; no meio, a lista de ocorrências negativas; embaixo, o formulário para registrar uma ocorrência.",
+          "alt": "Aba Reservas do Cadastros LOCAVIA com o campo Código da reserva, a lista de ocorrências negativas e o formulário Registrar ocorrência."
+        }
       ],
       "aba": "resv",
       "rotulo": "🧭 Reservas",
@@ -136,7 +143,11 @@
       "id": "pessoas",
       "titulo": "Pessoas: relatório de clientes, condutores e fornecedores",
       "imagens": [
-        { "arquivo": "locavia-pessoas.webp", "legenda": "O relatório de pessoas: escolha a lista (clientes, condutores ou fornecedores), filtre e baixe em planilha ou PDF. O botão Condutores fica no fim de cada linha.", "alt": "Aba Pessoas com os filtros, os botões de baixar em planilha e PDF e a tabela de clientes de exemplo." }
+        {
+          "arquivo": "locavia-pessoas.webp",
+          "legenda": "O relatório de pessoas: escolha a lista (clientes, condutores ou fornecedores), filtre e baixe em planilha ou PDF. O botão Condutores fica no fim de cada linha.",
+          "alt": "Aba Pessoas com os filtros, os botões de baixar em planilha e PDF e a tabela de clientes de exemplo."
+        }
       ],
       "aba": "pes",
       "rotulo": "👥 Pessoas",
@@ -229,7 +240,11 @@
       "id": "multas",
       "titulo": "Multas: pagamentos próximos, recurso e tabela de infrações",
       "imagens": [
-        { "arquivo": "locavia-multas.webp", "legenda": "A aba Multas: os pagamentos dos próximos dias, a busca da multa para registrar o recurso e o órgão autuador, e a tabela de infrações.", "alt": "Aba Multas do Cadastros LOCAVIA com o quadro de pagamentos próximos, a busca por placa ou auto e a lista de multas com o botão Recurso e órgão." }
+        {
+          "arquivo": "locavia-multas.webp",
+          "legenda": "A aba Multas: os pagamentos dos próximos dias, a busca da multa para registrar o recurso e o órgão autuador, e a tabela de infrações.",
+          "alt": "Aba Multas do Cadastros LOCAVIA com o quadro de pagamentos próximos, a busca por placa ou auto e a lista de multas com o botão Recurso e órgão."
+        }
       ],
       "aba": "mul",
       "rotulo": "🚦 Multas",
@@ -525,6 +540,16 @@
             "Em **Notas fiscais de entrada**, informe o período (**Entrada de** / **até**) e, se quiser, o fornecedor ou o número.",
             "Clique em **⬇️ CSV (Excel)** ou **⬇️ PDF**."
           ]
+        },
+        {
+          "titulo": "Enviar o fechamento ou a ordem de serviço por e-mail",
+          "passos": [
+            "Na aba dos impressos, ache o fechamento ou a ordem de serviço na lista.",
+            "Clique em **✉️ Enviar por e-mail**, na linha do documento.",
+            "Confira o endereço em **Para** (vem do cadastro; troque se precisar), o **Assunto** e a **Mensagem**.",
+            "Clique em **✉️ Enviar**. O PDF vai anexado e o envio fica registrado."
+          ],
+          "obs": "O fechamento vai para o cliente; a ordem de serviço vai para a oficina ou o fornecedor."
         }
       ],
       "regras": [
@@ -532,7 +557,8 @@
         "Cada impresso respeita a mesma permissão e as mesmas unidades da tela de origem.",
         "A lista de notas de entrada **não** é a planilha contábil do contador: é uma lista simples das notas lançadas.",
         "Envio por e-mail a partir desta aba **ainda não está disponível**. Baixe o arquivo e envie pelo seu canal.",
-        "Os PDFs saem com a marca da empresa. Cada download fica registrado."
+        "Os PDFs saem com a marca da empresa. Cada download fica registrado.",
+        "**✉️ Enviar por e-mail**: só quem pode ver o documento consegue enviar. O envio fica na auditoria (quem enviou, para quem, qual documento). O Lion não envia."
       ],
       "duvidas": [
         [
@@ -546,6 +572,14 @@
         [
           "Onde imprimo a requisição de compra?",
           "Na aba **📦 Requisições** deste mesmo módulo, botão **⬇️ PDF**."
+        ],
+        [
+          "A janela diz que o e-mail do sistema não está configurado",
+          "Falta o administrador configurar o servidor de e-mail (SMTP). A janela explica o que falta e o botão **✉️ Enviar** fica desligado; enquanto isso, imprima ou baixe o PDF."
+        ],
+        [
+          "O sistema perguntou \"Enviar de novo?\"",
+          "O mesmo documento já foi enviado para esse endereço há menos de 2 minutos. Confirme só se quiser mandar outra vez."
         ]
       ],
       "links": [
@@ -578,14 +612,21 @@
         "preventiva em PDF",
         "notas de entrada",
         "relatório em PDF",
-        "imprimir"
+        "imprimir",
+        "enviar por e-mail",
+        "enviar OS por e-mail",
+        "enviar fechamento por e-mail"
       ]
     },
     {
       "id": "tabelas",
       "titulo": "Tabelas: origens da reserva, motivos de ocorrência e canais de venda",
       "imagens": [
-        { "arquivo": "locavia-tabelas.webp", "legenda": "As tabelas de apoio: escolha a tabela no alto (por exemplo, Origens da reserva), inclua um item novo embaixo ou desative um que não usa mais.", "alt": "Aba Tabelas com a tabela Origens da reserva, os itens Balcão, Site, Telefone e WhatsApp e o campo Novo item." }
+        {
+          "arquivo": "locavia-tabelas.webp",
+          "legenda": "As tabelas de apoio: escolha a tabela no alto (por exemplo, Origens da reserva), inclua um item novo embaixo ou desative um que não usa mais.",
+          "alt": "Aba Tabelas com a tabela Origens da reserva, os itens Balcão, Site, Telefone e WhatsApp e o campo Novo item."
+        }
       ],
       "aba": "tab",
       "rotulo": "🗂️ Tabelas",
@@ -709,6 +750,16 @@
             "Clique em **Criar modelo** (ou **Salvar modelo**)."
           ],
           "obs": "Para deixar de usar um modelo, abra-o em **Editar**, mude a **Situação** para **Desativado** e salve."
+        },
+        {
+          "titulo": "Enviar a carta da multa por e-mail",
+          "passos": [
+            "Na multa, clique em **✉️ Carta** e escolha o modelo.",
+            "Clique em **✉️ Enviar por e-mail**.",
+            "Confira o endereço em **Para** (vem do cadastro; troque se precisar), o **Assunto** e a **Mensagem**.",
+            "Clique em **✉️ Enviar**. O PDF vai anexado e o envio fica registrado."
+          ],
+          "obs": "A carta vai em PDF, com o modelo escolhido. O texto para copiar e o PDF para baixar continuam disponíveis."
         }
       ],
       "regras": [
@@ -718,7 +769,8 @@
         "O arquivo anexado fica guardado de forma protegida. Só entra PDF ou imagem (JPG, PNG, WEBP) de até 10 MB.",
         "A carta é gerada na hora e não fica guardada no sistema.",
         "Só pessoas anexam, retiram e alteram modelos. O Lion não faz nada nesta aba.",
-        "Quem é restrito a algumas unidades só vê as multas dos carros das unidades dele."
+        "Quem é restrito a algumas unidades só vê as multas dos carros das unidades dele.",
+        "**✉️ Enviar por e-mail**: só quem pode ver o documento consegue enviar. O envio fica na auditoria (quem enviou, para quem, qual documento). O Lion não envia."
       ],
       "duvidas": [
         [
@@ -736,6 +788,10 @@
         [
           "Onde registro o recurso da multa?",
           "Na aba **🚦 Multas** deste mesmo módulo."
+        ],
+        [
+          "A janela diz que o e-mail do sistema não está configurado",
+          "Falta o administrador configurar o servidor de e-mail (SMTP). A janela explica o que falta e o botão **✉️ Enviar** fica desligado; enquanto isso, imprima ou baixe o PDF."
         ]
       ],
       "links": [
@@ -758,7 +814,8 @@
         "modelo de carta",
         "e-mail de multa",
         "retirar anexo",
-        "AIT"
+        "AIT",
+        "enviar carta por e-mail"
       ]
     },
     {
@@ -926,6 +983,15 @@
             "Para ver as já decididas, mude o campo **Situação**."
           ],
           "obs": "A solicitação aceita vira uma **requisição aberta, em cotação**, em seu nome. O preço que o fornecedor informou entra só como estimativa. Nada vira pedido de compra sozinho."
+        },
+        {
+          "titulo": "Enviar a requisição ao fornecedor por e-mail",
+          "passos": [
+            "Na lista de requisições, clique em **✉️ Enviar por e-mail**, ao lado de **⬇️ PDF**.",
+            "Confira o endereço em **Para** (vem do cadastro; troque se precisar), o **Assunto** e a **Mensagem**.",
+            "Clique em **✉️ Enviar**. O PDF vai anexado e o envio fica registrado."
+          ],
+          "obs": "O endereço sugerido é o e-mail do cadastro do fornecedor."
         }
       ],
       "regras": [
@@ -935,7 +1001,8 @@
         "Uma ordem de compra com erro não derruba as outras do lote. Pagamento que já foi lançado no Financeiro não é estornado aqui: precisa ser cancelado lá.",
         "Fornecedor bloqueado não tem a solicitação aceita: recuse.",
         "Só pessoas usam esta aba. O Lion não monta mapa, não gera pagamento e não decide solicitação.",
-        "Quem é restrito a algumas unidades só vê e só abre requisições das unidades dele."
+        "Quem é restrito a algumas unidades só vê e só abre requisições das unidades dele.",
+        "**✉️ Enviar por e-mail**: só quem pode ver o documento consegue enviar. O envio fica na auditoria (quem enviou, para quem, qual documento). O Lion não envia."
       ],
       "duvidas": [
         [
@@ -957,6 +1024,10 @@
         [
           "Não aparece a lista de ordens de compra.",
           "Ela aparece só para quem cota e emite pedidos de compra."
+        ],
+        [
+          "A janela diz que o e-mail do sistema não está configurado",
+          "Falta o administrador configurar o servidor de e-mail (SMTP). A janela explica o que falta e o botão **✉️ Enviar** fica desligado; enquanto isso, imprima ou baixe o PDF."
         ]
       ],
       "links": [
@@ -989,14 +1060,20 @@
         "solicitação do fornecedor",
         "portal do fornecedor",
         "aceitar",
-        "recusar"
+        "recusar",
+        "enviar requisição por e-mail",
+        "enviar pedido de compra por e-mail"
       ]
     },
     {
       "id": "contratos-encerramento",
       "titulo": "Contratos e encerramento: observação no contrato e forma de pagamento",
       "imagens": [
-        { "arquivo": "locavia-contratos-encerramento.webp", "legenda": "Contratos e encerramento: no alto, a anotação em um contrato já emitido; embaixo, as locações fechadas com o botão Informar para registrar a forma de pagamento.", "alt": "Aba Contratos e encerramento com o campo Número do contrato e a lista de fechamentos com o botão Informar." }
+        {
+          "arquivo": "locavia-contratos-encerramento.webp",
+          "legenda": "Contratos e encerramento: no alto, a anotação em um contrato já emitido; embaixo, as locações fechadas com o botão Informar para registrar a forma de pagamento.",
+          "alt": "Aba Contratos e encerramento com o campo Número do contrato e a lista de fechamentos com o botão Informar."
+        }
       ],
       "aba": "k187",
       "rotulo": "📄 Contratos e encerramento",

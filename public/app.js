@@ -3810,6 +3810,7 @@ async function loadResvContract(d) {
       ${k.intact === false ? '<small class="error">ATENÇÃO: o texto não confere com o código de verificação.</small>' : ''}
       <div class="com-dec">
         <button type="button" class="btn small" data-ct-open="${k.id}">👁️ Ver / imprimir</button>
+        ${k.status !== 'cancelado' ? `<button type="button" class="btn small" data-email203="contrato:${k.id}">✉️ Enviar por e-mail</button>` : ''}
         <button type="button" class="btn small" data-tk-new data-tk-type="contrato" data-tk-ref="${esc(k.number)}" data-tk-title="Contrato ${esc(k.number)}: ">📋 Tarefa</button>
         ${can && k.status === 'emitido' && !k.outdated ? `${d.chat_id ? `<button type="button" class="btn small primary" data-ct-send="${k.id}">📲 Enviar para aceite</button>` : ''}
           <button type="button" class="btn small" data-ct-link="${k.id}">🔗 Copiar link de aceite</button>

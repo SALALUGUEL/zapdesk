@@ -18,6 +18,7 @@ import { audit } from '../core/tenancy.js';
 import { anonymizeHooks } from '../crm/hooks.js';
 import { normPhone, digits, phoneVariants, isCpf, isCnpj } from '../core/validate.js';
 import { sendMail, mailConfigured } from '../core/mailer.js';
+import { comEmpresa } from '../core/email-empresa-203.js'; // 203 (P-179b): e-mail do portal com a empresa da conta
 import * as store from './store.js';
 import { dbx } from './dropbox.js';
 
@@ -333,10 +334,10 @@ export async function requestCode(audienceIn, docIn, channelIn) {
   const area = audience === 'fornecedor' ? 'Área do fornecedor' : 'Área do cliente';
   try {
     if (opt.channel === 'email') {
-      await sendMail({
+      await sendMail(comEmpresa(a.company_id, {
         to: opt.to, subject: `${code} é o seu código de acesso à SAL`,
         text: `Olá${a.name ? `, ${String(a.name).split(' ')[0]}` : ''}!\n\nSeu código de acesso à ${area} da SAL é: ${code}\n\nEle vale por ${CODE_MINUTES} minutos. Não passe este código para ninguém: a SAL nunca pede o código por telefone.\n\nSe não foi você que pediu, ignore este e-mail.\n\nSAL Aluguel de Carros`,
-      });
+      }));
     } else {
       await store.sendWhatsapp(opt.to, `*${code}* é o seu código de acesso à ${area} da SAL.\n\nVale por ${CODE_MINUTES} minutos. Não passe este código para ninguém: a SAL nunca pede o código por telefone.`);
     }
@@ -435,7 +436,7 @@ async function loginNotice(a, usedChannel) {
   }
   if (usedChannel !== 'email' && a.email && mailConfigured() && contactTrusted('email', a.email)) {
     try {
-      await sendMail({ to: a.email, subject: 'Aviso de acesso à sua conta na SAL', text: `Olá${nome}!\n\n${txt}\n\nSe não foi você, responda este e-mail ou fale conosco pelo WhatsApp que bloqueamos o acesso.\n\nSAL Aluguel de Carros` });
+      await sendMail(comEmpresa(a.company_id, { to: a.email, subject: 'Aviso de acesso à sua conta na SAL', text: `Olá${nome}!\n\n${txt}\n\nSe não foi você, responda este e-mail ou fale conosco pelo WhatsApp que bloqueamos o acesso.\n\nSAL Aluguel de Carros` }));
     } catch (err) { console.warn('Portal: aviso de entrada (e-mail) não enviado:', err.message); }
   }
 }

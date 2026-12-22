@@ -185,7 +185,8 @@ function vehicleFilter(cid, actor, unitId) {
     const ids = new Set(db.prepare('SELECT id FROM fleet_vehicles WHERE company_id = ? AND unit_id = ?').pluck().all(cid, u.id));
     only = only ? new Set([...ids].filter((x) => only.has(x))) : ids;
   }
-  return { scope, only };
+  // 203 (P-183l): unidades de quem pede (restrito e/ou unidade escolhida), para o "adiantamento de clientes" da rentabilidade
+  return { scope, only, units: unitId ? [Number(unitId)] : (scope || undefined) };
 }
 /**
  * Unidades do comercial (pedidos/contratos): escopo do restrito ∩ unidade escolhida.
@@ -227,8 +228,9 @@ function workshopDays(cid, from, to) {
   return new Map([...out].map(([k, s]) => [k, s.size]));
 }
 /** Lista de carros com rentabilidade (src/frota/rentabilidade.js), unidade e dias de oficina. */
-export function fleetList(cid, { from, to }, only = null) {
-  const r = profitability(cid, { from, to, only });
+export function fleetList(cid, { from, to }, only = null, units = undefined) {
+  // 203 (P-183l): `units` = unidades de quem pede; sem elas (e com `only`) o adiantamento de clientes não entra (como antes)
+  const r = profitability(cid, { from, to, only, units: only && Array.isArray(units) ? units : undefined });
   const meta = new Map(db.prepare('SELECT v.id, v.unit_id, v.unit, un.name AS unit_name FROM fleet_vehicles v LEFT JOIN units un ON un.id = v.unit_id WHERE v.company_id = ?').all(cid).map((x) => [x.id, x]));
   const shop = workshopDays(cid, r.from, r.to);
   const list = r.list.map((v) => {
@@ -236,7 +238,7 @@ export function fleetList(cid, { from, to }, only = null) {
     const oficina = Math.min(shop.get(v.id) || 0, Math.max(0, v.active_days - v.rented_days));
     return { ...v, unit_id: m.unit_id || null, unit_label: m.unit_name || m.unit || 'Sem unidade', workshop_days: oficina, idle_days: Math.max(0, v.active_days - v.rented_days - oficina) };
   });
-  return { from: r.from, to: r.to, list };
+  return { from: r.from, to: r.to, list, adiantamento_clientes_cents: r.totals.adiantamento_clientes_cents || 0, adiantamento_clientes_n: r.totals.adiantamento_clientes_n || 0 };
 }
 /** Soma de um grupo de carros: ocupação, diária média, RevPAC, custo por km. */
 export function fleetAgg(list, periodDays = null) {
@@ -379,8 +381,8 @@ const kpiReports = [
     key: 'kpi_ocupacao_categoria', module: KPI_MODULE, title: 'Ocupação, diária média, RevPAC e custo por km — por categoria', perms: FLEET_MONEY, needs: 'fleet_vehicles',
     columns: [['Categoria', 'text'], ...FLEET_COLS],
     run(cid, p, actor) {
-      const { only } = vehicleFilter(cid, actor, null);
-      const f = fleetList(cid, p, only); const n = daysIncl(f.from, f.to);
+      const { only, units } = vehicleFilter(cid, actor, null);
+      const f = fleetList(cid, p, only, units); const n = daysIncl(f.from, f.to);
       const rows = groupBy(f.list, (v) => v.category || 'Sem categoria').map(([k, l]) => [k, ...fleetCells(fleetAgg(l, n))]);
       if (rows.length > 1) rows.push(['Total', ...fleetCells(fleetAgg(f.list, n))]);
       return { rows, chart: rows.filter((r) => r[0] !== 'Total').map((r) => ({ label: r[0], value: Math.round((r[5] || 0) * 1000) / 10 })), chart_unit: '%', note: FLEET_NOTE };
@@ -390,8 +392,8 @@ const kpiReports = [
     key: 'kpi_ocupacao_unidade', module: KPI_MODULE, title: 'Ocupação, diária média, RevPAC e custo por km — por unidade', perms: FLEET_MONEY, needs: 'fleet_vehicles',
     columns: [['Unidade', 'text'], ...FLEET_COLS],
     run(cid, p, actor) {
-      const { only } = vehicleFilter(cid, actor, null);
-      const f = fleetList(cid, p, only); const n = daysIncl(f.from, f.to);
+      const { only, units } = vehicleFilter(cid, actor, null);
+      const f = fleetList(cid, p, only, units); const n = daysIncl(f.from, f.to);
       const rows = groupBy(f.list, (v) => v.unit_label).map(([k, l]) => [k, ...fleetCells(fleetAgg(l, n))]);
       if (rows.length > 1) rows.push(['Total', ...fleetCells(fleetAgg(f.list, n))]);
       return { rows, chart: rows.filter((r) => r[0] !== 'Total').map((r) => ({ label: r[0], value: Math.round((r[5] || 0) * 1000) / 10 })), chart_unit: '%', note: `${FLEET_NOTE} A unidade é a do cadastro do carro.` };
@@ -401,11 +403,11 @@ const kpiReports = [
     key: 'kpi_ocupacao_mensal', module: KPI_MODULE, title: 'Ocupação, diária média e RevPAC — mês a mês', perms: FLEET_MONEY, needs: 'fleet_vehicles',
     columns: [['Mês', 'text'], ...FLEET_COLS],
     run(cid, p, actor) {
-      const { only } = vehicleFilter(cid, actor, null);
+      const { only, units } = vehicleFilter(cid, actor, null);
       const months = monthsBetween(p.from, p.to < today() ? p.to : today()).slice(-36);
       const rows = months.map((m) => {
         const a = `${m}-01` < p.from ? p.from : `${m}-01`; const b = monthEnd(m) > p.to ? p.to : monthEnd(m);
-        const f = fleetList(cid, { from: a, to: b }, only);
+        const f = fleetList(cid, { from: a, to: b }, only, units);
         return [m, ...fleetCells(fleetAgg(f.list, daysIncl(f.from, f.to)))];
       });
       return { rows, chart: rows.map((r) => ({ label: r[0], value: Math.round((r[5] || 0) * 1000) / 10 })), chart_unit: '%', note: `${FLEET_NOTE} No máximo 36 meses.` };
@@ -416,8 +418,8 @@ const kpiReports = [
     columns: [['Placa', 'text'], ['Modelo', 'text'], ['Categoria', 'text'], ['Unidade', 'text'], ['Situação', 'text'], ['Última devolução', 'date'], ['Parado há (dias)', 'int'],
       ['Dias na frota', 'int'], ['Dias locados', 'int'], ['Dias em oficina', 'int'], ['Dias ociosos', 'int'], ['Ociosidade', 'pct']],
     run(cid, p, actor) {
-      const { only } = vehicleFilter(cid, actor, null);
-      const f = fleetList(cid, p, only); const t = today();
+      const { only, units } = vehicleFilter(cid, actor, null);
+      const f = fleetList(cid, p, only, units); const t = today();
       const last = new Map(db.prepare("SELECT vehicle_id, MAX(returned_at) AS d FROM fleet_uses WHERE company_id = ? AND kind IN ('locacao','substituto') AND returned_at IS NOT NULL GROUP BY vehicle_id").all(cid).map((x) => [x.vehicle_id, x.d]));
       const open = new Set(db.prepare('SELECT vehicle_id FROM fleet_uses WHERE company_id = ? AND returned_at IS NULL').pluck().all(cid));
       const veh = new Map(db.prepare('SELECT id, purchase_date, created_at FROM fleet_vehicles WHERE company_id = ?').all(cid).map((v) => [v.id, v]));
@@ -524,11 +526,11 @@ export const KPI_KEYS = kpiReports.map((r) => r.key);
 
 // ========================================================================== COMPARATIVO PERÍODO × PERÍODO
 /** Indicadores principais de um intervalo (só os blocos que a pessoa pode ver). */
-function snapshot(cid, actor, range, { only, entityId, units = null }) {
+function snapshot(cid, actor, range, { only, entityId, units = null, frotaUnits = undefined }) {
   const out = [];
   const add = (bloco, key, label, type, value, better = 'up') => out.push({ bloco, key, label, type, value, better });
   if (can(actor, 'frota.ver') && has('fleet_vehicles')) {
-    const f = fleetList(cid, range, only); const a = fleetAgg(f.list, daysIncl(f.from, f.to));
+    const f = fleetList(cid, range, only, frotaUnits); const a = fleetAgg(f.list, daysIncl(f.from, f.to));
     add('Frota', 'frota_media', 'Frota média (carros)', 'num', a.frota_media);
     add('Frota', 'ocupacao', 'Ocupação', 'pct', a.ocupacao);
     add('Frota', 'ocupacao_operacional', 'Ocupação sem oficina', 'pct', a.ocupacao_operacional);
@@ -581,10 +583,10 @@ export function indicators(cid, actor, f = {}) {
 function indicadoresBase(cid, actor, f = {}) {
   const u = reportsViewer(actor);
   const range = rangeOf(f);
-  const { only } = vehicleFilter(cid, actor, f.unit_id || null);
+  const { only, units: frotaUnits } = vehicleFilter(cid, actor, f.unit_id || null);
   if (f.entity_id && !db.prepare('SELECT 1 FROM legal_entities WHERE id = ? AND company_id = ?').get(Number(f.entity_id), cid)) throw notFound('Empresa (CNPJ) não encontrada');
   const units = commercialUnits(cid, actor, f.unit_id || null);
-  const opts = { only, entityId: f.entity_id || null, units };
+  const opts = { only, entityId: f.entity_id || null, units, frotaUnits }; // 203 (P-183l): frotaUnits = unidades de quem pede, para a rentabilidade
   const cmp = compareRanges(range);
   const cur = snapshot(cid, actor, range, opts);
   const prev = new Map(snapshot(cid, actor, cmp.anterior, opts).map((x) => [x.key, x.value]));
