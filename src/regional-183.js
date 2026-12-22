@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // 183 — FILTRO POR REGIONAL nos relatórios e painéis (decisão delegada de 22/12/2026, P-176b; seção 10 de
-// docs/DECISOES-2026-12-21.md). Documentação: docs/REGIONAIS-FILTRO.md.
+// docs/DECISOES-2026-12-21.md). Documentação: docs/EMPRESAS.md (seção "Filtro por regional").
 //
 // Como a regional se liga aos registros: pela UNIDADE (regional_unidades, src/sistema-176.js). Carro, fatura, recibo,
 // lançamento financeiro, pedido de reserva e contrato já têm unidade e já são filtrados pelo escopo de unidade

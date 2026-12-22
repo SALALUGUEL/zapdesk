@@ -112,6 +112,15 @@ gerenciar" cria, edita e desativa (auditoria `regional.criada` / `regional.alter
   `regionais`, `regional_cidades`, `regional_unidades`.
 - Não faz ainda: filtro "por regional" nos relatórios e painéis (falta o dono dizer onde quer ver).
 
+## Filtro por regional (frente 183, decisão de 22/12/2026 — P-176b)
+
+- A regional se liga aos registros pela **unidade** (`regional_unidades`). Carro, fatura, recibo, lançamento do Financeiro, pedido de reserva e contrato já têm unidade e já seguem o escopo de unidade (`src/core/escopo.js`).
+- O filtro **"Regional"** (padrão: **todas**) aparece ao lado dos filtros de: 🧾 Faturamento (faturas e cartões), 💰 Financeiro (contas a receber e a pagar, cartões), 🚗 Frota (lista, cartões e 📈 rentabilidade), 🦁 Comercial (pedidos; mapa, quadro e lista/exportação das reservas), 📊 Painel do gestor (cartões com unidade) e 🏛️ Diretoria (bloco da Frota). Só aparece quando há regional ativa com unidade que a pessoa vê.
+- **Nunca amplia:** dentro da consulta, o escopo vira "as unidades da pessoa ∩ as unidades da regional". Administrador e não restritos passam a ver só a regional; o restrito vê só as suas unidades que estão nela. Registro **sem unidade** não tem regional conhecida e fica de fora enquanto o filtro está ligado.
+- **Só leitura:** vale apenas em consultas (GET) das rotas listadas em `ROTAS` (`src/regional-183.js`): `?regional=<id>`. Em qualquer outra rota e em gravações o parâmetro é ignorado. Regional inexistente, inativa ou de outra empresa = nada aparece; valor inválido = 400.
+- **O que não filtra (não há unidade no registro):** blocos consolidados da Diretoria (faturamento por CNPJ, caixa, DRE, inadimplência, orçado × realizado) e a parte comercial do Painel do gestor (pedidos, vendas, site, CRM, conversas) — pendência P-183a.
+- Código: `filtroRegional`/`unidadesDaRegional` em `src/core/escopo.js`, `src/regional-183.js` (`GET /api/regional-183/opcoes`), `filtros()` em `src/diretoria.js`, `public/frente183.js`. Testes: `test/183-regional-filtro.test.js`.
+
 ## Logo por empresa / CNPJ nos documentos (frente 176) — Compliance › ⚙️ Sistema
 - Documento da **SAL** leva o logo oficial (docs/MARCA-SAL.md), que **não pode ser trocado** (409 `MARCA_SAL`).
 - CNPJ de **outra marca** (ex.: Pantanal) ou **empresa licenciada** pode ter logo próprio: PNG ou JPG, até 300 KB, de 96 a

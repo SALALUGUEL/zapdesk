@@ -133,6 +133,22 @@ Nenhuma coluna nova nas tabelas existentes.
   Com a opção **desligada**, valores, detalhe gravado e hash da proposta ficam **idênticos** aos de antes (teste `test/sobras3-temporada.test.js`). As diárias extras por **atraso** no fechamento continuam pela diária da proposta, sem temporada.
 - Código: `seasonAdjustment`/`seasonDayPcts` em `src/lion/pricing.js`, `seasonFor`/`seasonDaysFor` em `src/lion/catalog.js`, `frozenTotal` em `src/rent/locacoes.js`.
 
+## Tarifa por calendário (frente 183, migrações `183_tarifa_calendario` e `183_b_tarifa_calendario_padrao`)
+
+Decisão do dono de 22/12/2026 (seção 10 de `docs/DECISOES-2026-12-21.md`): a diária da locação varia sozinha por **regra de calendário** — acréscimo percentual em fins de semana, feriados e datas comemorativas. "Randomiza" foi entendido como variação automática por regra (não há sorteio de preço).
+
+- **Onde fica:** 🦁 Comercial › 💡 Precificação › aba **📅 Tarifa por calendário**. Só aparece para quem tem a permissão `precos.calendario` (só pessoa; o administrador tem). O Lion só lê o preço calculado, nunca altera a regra.
+- **Regra por empresa:** ligada/desligada; percentual do fim de semana e quais dias da semana contam; lista de datas (feriado ou data comemorativa; data única ou intervalo; nome; percentual próprio; repetir todo ano; ou **móvel**, contada em dias a partir do domingo de Páscoa — Carnaval, Semana Santa, Corpus Christi — sem cadastrar ano a ano).
+- **Padrão do dono** (percentuais e períodos informados e confirmados por ele em 22/12/2026): fim de semana (sábado e domingo) **15%**; feriados nacionais de data fixa (01/01, 21/04, 01/05, 07/09, 12/10, 02/11, 15/11, 20/11, 25/12) **25%**; Natal e final de ano (20/12 a 05/01), Carnaval (sábado à quarta-feira de cinzas) e Semana Santa (quinta-feira ao domingo de Páscoa) **50%**. Nasce **ligado** em toda empresa que ainda não tem cadastro próprio (as existentes pela migração `183_b`; empresa criada depois, na primeira leitura). Empresa que já mexeu na regra nunca é sobrescrita. Tudo é editável na tela.
+- **Cálculo (função única `calendarSurcharge` em `src/lion/pricing.js`):** cada diária recebe **o maior** percentual aplicável ao seu dia (um não soma sobre o outro); acréscimo da diária = diária × % ÷ 100, em centavos, arredondado meio para cima por diária; o acréscimo da locação é a soma. Diária *i* = data (horário de Cuiabá) da retirada + *i* dias. O acréscimo faz parte da locação (entra na base do desconto progressivo, como a diária) e aparece discriminado como **"Acréscimo de calendário"** na cotação do painel, no texto enviado ao cliente, na proposta/contrato e em `quote.rental.calendar` (dia a dia).
+- **Mesmo cálculo em todos os canais:** site, Lion e painel cotam por `quoteFromCatalog` → `calendarioDaCotacao`; a prévia da tela usa a mesma função.
+- **Desligada:** o preço é exatamente o de tabela (a cotação não ganha nenhuma chave nova). A prévia continua mostrando o que valeria.
+- **Não se aplica:** Tarifa Acordo com cliente (preço negociado); contrato master Fleet (cálculo próprio); locação cobrada pela tarifa semanal/mensal (o preço é o do período); cotação sem data de retirada. **Não altera** contratos, reservas aprovadas nem propostas já emitidas: o cálculo congelado (`frozenTotal`) usa os percentuais guardados na proposta; só as diárias **a mais** de uma prorrogação seguem a regra do dia em que são vendidas; a troca de categoria usa os mesmos percentuais congelados dos dois lados.
+- **Temporadas da Precificação (opção `rent_temporada_cotacao`, 110):** é outra regra. Com as duas ligadas, os dois ajustes entram na cotação; a tela avisa para não cobrar o mesmo feriado duas vezes.
+- **Auditoria:** `tarifa_calendario.padrao_dono`, `.ligada`, `.desligada`, `.config`, `.data_criada`, `.data_alterada`, `.data_excluida` (com antes/depois).
+- **API (`/api/tarifa-calendario`, com login e a permissão):** `GET /` · `PUT /config` · `GET /previa?retirada=&devolucao=&diaria=` · `POST /datas` · `PUT /datas/:id` · `DELETE /datas/:id` · `GET /posso`.
+- **Código e testes:** `src/tarifa-calendario-183.js`, `public/frente183.js`, `public/css/183.css`; `test/183-tarifa-calendario.test.js`.
+
 ## Pendências e decisões para o dono
 
 - ⛔ **Preço de mercado/concorrentes:** depende de uma fonte externa de dados. Nada é inventado.

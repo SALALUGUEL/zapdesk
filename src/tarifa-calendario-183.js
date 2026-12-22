@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // 183 — TARIFA POR CALENDÁRIO (decisão do dono de 22/12/2026, seção 10 de docs/DECISOES-2026-12-21.md; P-172).
-// Documentação: docs/TARIFA-CALENDARIO.md.
+// Documentação: docs/PRECIFICACAO.md (seção "Tarifa por calendário").
 //
 // A diária da locação varia sozinha por REGRA DE CALENDÁRIO: acréscimo percentual em fins de semana, feriados e datas
 // comemorativas. A regra é cadastro do administrador, POR EMPRESA (permissão precos.calendario, só pessoa):
