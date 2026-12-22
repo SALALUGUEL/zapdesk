@@ -1,0 +1,4 @@
+Nº Nota;Série;CNPJ Fornecedor;Fornecedor;Emissão;Entrada;Vencimento;Valor Total;Impostos;Frete;Chave de Acesso;Natureza;CNPJ Empresa;Comprador;Caso de teste
+4410;1;17.700.032/0001-00;Oficina Mecânica Fictícia Ltda;{{D-10}};{{D-9}};{{D+12}};1.870,00;93,50;;;Serviço de manutenção;17.700.001/0001-41;Comprador Fictício;NF de serviço
+991;;17.700.033/0001-47;Auto Peças Teste ME;{{D-2}};;{{D+30}};2.396,80;;45,00;5126 1200 0000 0000 0000 5500 1000 0009 9110 0000 0177;Compra de pneus;;;"sem série (assume 1); chave com espaços"
+991;1;17.700.033/0001-47;Auto Peças Teste ME;{{D-2}};;;2.396,80;;;;;;;RECUSAR: mesma NF/série/fornecedor da linha 3

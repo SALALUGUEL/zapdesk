@@ -292,7 +292,7 @@ M.registerEntity('analises_credito', {
   const result = enStrict(CREDIT_RESULTS, 'Resultado')(v.resultado);
   const id = insertRow(ctx, 'crm_credit_analyses', { customer_id: c.id, analyzed_at: v.data, result, limit_cents: v.limite ?? null, valid_until: v.validade || null, source: v.fonte || 'LOCAVIA', notes: fullObs(obs, v.observacoes), analyst_name: v.analista || null });
   return { table: 'crm_credit_analyses', id, stamp: null, amount: v.limite ?? null };
-});
+}, { amountCol: 'limit_cents' }); // 177: a conferência lado a lado soma a coluna de verdade (antes ficava 0 e nunca batia)
 
 // ============================================================================ 2. TARIFAS E TAXAS
 const categoryOf = (ctx, v) => (v ? db.prepare('SELECT id, code, name FROM vehicle_categories WHERE company_id = ?').all(ctx.cid).find((c) => norm(c.code) === norm(v) || norm(c.name) === norm(v)) : null);
@@ -321,7 +321,7 @@ M.registerEntity('tarifas_acordo', {
   const id = insertRow(ctx, 'rac_tariff_agreements', { customer_id: c.id, category_id: cat?.id || null, model_id: model?.id || null, identifier: v.identificador, description: v.descricao || v.identificador,
     mode, daily_cents: mode === 'diaria' ? v.diaria : null, discount_pct: mode === 'percentual' ? v.percentual : null, stack_progressive: v.soma_progressivo ?? 0, start_date: v.inicio, end_date: v.fim || null, active: v.ativo ?? 1 });
   return { table: 'rac_tariff_agreements', id, stamp: stampOf('rac_tariff_agreements', id), amount: mode === 'diaria' ? v.diaria : null };
-});
+}, { amountCol: 'daily_cents' });
 M.registerEntity('tarifas_rac', {
   label: 'Tarifas RAC (balcão) por modelo — cria o modelo na Tabela de preços', target: 'vehicle_models', amount: 'diaria', key: (v) => `${norm(v.categoria)}:${norm(v.marca)}:${norm(v.modelo)}`,
   fields: [F('categoria', 'Categoria / grupo (código ou nome cadastrado)', T.text(60), { req: true, syn: ['categoria', 'grupo'] }), F('marca', 'Marca', T.text(60), { req: true, syn: ['marca', 'fabricante'] }),
@@ -335,7 +335,7 @@ M.registerEntity('tarifas_rac', {
   const id = insertRow(ctx, 'vehicle_models', { category_id: cat.id, brand: v.marca, model: v.modelo, version: v.versao || null, year: v.ano || null, daily_cents: v.diaria, weekly_cents: v.semanal ?? null, monthly_cents: v.mensal ?? null,
     passengers: v.passageiros ?? null, market_value_cents: v.valor_mercado ?? null, units: 0, active: v.ativo ?? 1 });
   return { table: 'vehicle_models', id, stamp: stampOf('vehicle_models', id), amount: v.diaria };
-});
+}, { amountCol: 'daily_cents' });
 M.registerEntity('tarifas_caas', {
   label: 'Tarifas CaaS / Fleet (modelo × prazo em meses)', target: 'fm_tariffs', amount: 'valor_periodo', key: (v) => `${norm(v.modelo)}:${v.prazo_meses}:${norm(v.descricao)}`,
   fields: [F('modelo', 'Modelo', T.text(120), { req: true, syn: ['modelo'] }), F('prazo_meses', 'Prazo (meses)', T.int, { req: true, syn: ['prazo', 'prazo meses', 'meses'] }),
@@ -351,7 +351,7 @@ M.registerEntity('tarifas_caas', {
     active: v.ativo ?? 1, period_cents: v.valor_periodo, discount_pct_e2: v.desconto != null ? Math.round(v.desconto * 100) : 0, extra_hour_cents: v.hora_extra ?? 0, franchise_km: v.franquia_km ?? 0, km_cents: v.valor_km ?? 0,
     free_km: v.km_livre ?? 0, period_days: v.dias_periodo ?? null, colors: v.cores || null, equipment: v.equipamentos || null });
   return { table: 'fm_tariffs', id, stamp: stampOf('fm_tariffs', id), amount: v.valor_periodo };
-});
+}, { amountCol: 'period_cents' });
 M.registerEntity('taxas_veiculo', {
   label: 'Taxas do veículo (IPVA, licenciamento… — um valor por linha; nenhuma conta a pagar é gerada)', target: 'fleet_tax_values', amount: 'valor', key: (v) => `${v.placa}:${v.exercicio}:${norm(v.tipo_taxa)}:${v.vencimento}`,
   fields: [F('placa', 'Placa', T.plate, { req: true, syn: ['placa'] }), F('exercicio', 'Exercício (ano)', T.year, { req: true, syn: ['exercicio', 'ano'] }), F('emissao', 'Data de emissão', T.date, { syn: ['emissao', 'data emissao'] }),
@@ -366,12 +366,12 @@ M.registerEntity('taxas_veiculo', {
   let tax = db.prepare("SELECT id FROM fleet_taxes WHERE company_id = ? AND vehicle_id = ? AND exercise_year = ? AND status = 'ativa'").get(ctx.cid, veh.id, v.exercicio);
   if (!tax) tax = { id: insertRow(ctx, 'fleet_taxes', { vehicle_id: veh.id, issue_date: v.emissao || `${v.exercicio}-01-01`, exercise_year: v.exercicio, notes: obs(null), status: 'ativa' }) };
   if (db.prepare('SELECT 1 FROM fleet_tax_values WHERE tax_id = ? AND type_id = ? AND due_date = ? AND amount_cents = ?').get(tax.id, type.id, v.vencimento, v.valor)) throw new Dup(`já existe ${type.name} de ${v.placa} com o mesmo valor e vencimento`);
-  const paid = /pag|quit|baix|liquid/.test(norm(v.situacao));
+  const paid = !M.NOT_PAID.test(norm(v.situacao)) && /pag|quit|baix|liquid/.test(norm(v.situacao)); // 177: "A pagar"/"Não paga" é PENDENTE
   // paga no LOCAVIA: entra como "gerado" (o Gerenciador só gera conta a pagar das PENDENTES — nada é pago duas vezes)
   const id = insertRow(ctx, 'fleet_tax_values', { tax_id: tax.id, type_id: type.id, supplier_doc: v.fornecedor_doc || null, supplier_name: v.fornecedor || null, expense_nature: v.natureza || null, amount_cents: v.valor,
     due_date: v.vencimento, barcode: v.codigo_barras || null, status: paid ? 'gerado' : 'pendente' });
   return { table: 'fleet_tax_values', id, stamp: stampOf('fleet_tax_values', id), amount: v.valor, warn: paid ? 'paga no sistema de origem: entra como "gerado" (sem conta a pagar nova)' : null };
-}, { children: ['fleet_taxes'] });
+}, { children: ['fleet_taxes'], amountCol: 'amount_cents' });
 
 // ============================================================================ 3. CONTRATOS (167 master + contratinhos, RAC aberto)
 const MASTER_TYPE = {
@@ -441,7 +441,7 @@ M.registerEntity('contratinhos', {
     fleet_use_id: useId, km_carry_in: v.km_acumulado ?? 0, advance_cents: v.adiantamento ?? 0, notes: fullObs(obs, v.observacoes) });
   db.prepare('INSERT INTO fm_history (company_id, master_id, contract_id, action, detail, user_id, at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(ctx.cid, m.id, id, 'migracao', `Contratinho ${seq} importado do LOCAVIA (lote #${ctx.batch.id})`, ctx.actor.user.id, ctx.t);
   return { table: 'fm_contracts', id, stamp: stampOf('fm_contracts', id), amount: v.valor_periodo };
-}, { refCols: ['contract_id'], children: ['fleet_uses'] });
+}, { refCols: ['contract_id'], children: ['fleet_uses'], amountCol: 'period_cents' });
 
 M.registerEntity('rac_abertos', {
   label: 'Contratos RAC (diária) ABERTOS — carro na rua: uso aberto na Frota + histórico', target: 'fleet_uses', amount: 'valor_previsto', key: (v) => String(v.numero),
@@ -523,7 +523,7 @@ M.registerEntity('alienacoes', {
     notes: fullObs(obs, [v.observacoes, 'Importado do LOCAVIA: as parcelas restantes entram pelo lote "Parcelas de alienação" (contas a pagar já em aberto).'].filter(Boolean).join('\n')) });
   for (const veh of vehicles) insertRow(ctx, 'p170_alien_vehicles', { contract_id: id, vehicle_id: veh.id, plate: veh.plate, role: 'financiado', added_by: ctx.actor.user.id, added_at: ctx.t });
   return { table: 'p170_alien_contracts', id, stamp: stampOf('p170_alien_contracts', id), amount: v.valor_parcela ?? null, warn: status === 'aberto' ? 'situação "aberto" entra como "pagamento gerado" (as parcelas vêm do LOCAVIA)' : null };
-}, { refCols: ['contract_id'], children: ['p170_alien_vehicles'] });
+}, { refCols: ['contract_id'], children: ['p170_alien_vehicles'], amountCol: 'installment_cents' });
 
 M.registerEntity('alienacao_parcelas', {
   label: 'Parcelas restantes de alienação (conta a pagar por parcela)', target: 'fin_entries', amount: 'valor', key: (v) => `${v.numero_contrato}:${v.parcela}`,
@@ -565,7 +565,7 @@ M.registerEntity('os_abertas', {
     opened_date: v.abertura, expected_return: v.previsao || null, finished_date: v.conclusao || null, total_cents: v.total ?? 0, final_cost_cents: v.custo_final ?? null, maint_type: /intern/.test(norm(v.interna)) ? 'interna' : 'externa',
     doc_number: v.documento || null, fiscal_doc_number: v.documento_fiscal || null, contract_ref: v.contrato || null, entity_id: v.cnpj_empresa ? entityFor(ctx.cid, v) : null, notes: fullObs(obs, v.observacoes) });
   return { table: 'fleet_work_orders', id, stamp: stampOf('fleet_work_orders', id), amount: v.total ?? null };
-}, { refCols: ['work_order_id'] });
+}, { refCols: ['work_order_id'], amountCol: 'total_cents' });
 M.registerEntity('os_itens', {
   label: 'Itens das OS (material/serviço, reembolsável)', target: 'fleet_work_order_items', amount: 'total', key: (v) => `${v.numero_os}:${v.item || norm(v.descricao)}`,
   fields: [F('numero_os', 'Nº da OS', T.int, { req: true, syn: ['os', 'numero os'] }), F('item', 'Nº do item', T.int, { syn: ['item', 'sequencia'] }),
@@ -584,7 +584,7 @@ M.registerEntity('os_itens', {
     unit_cents: v.unitario, total_cents: total, position: pos, service_kind: /prevent/.test(norm(v.preventiva)) ? 'preventiva' : 'corretiva', discount_cents: v.desconto_unitario ?? 0, reimbursable: v.reembolsavel ?? 0,
     reimburse_cents: v.reembolsavel ? (v.valor_reembolso ?? null) : null, item_notes: v.observacoes || null });
   return { table: 'fleet_work_order_items', id, stamp: null, amount: total };
-});
+}, { amountCol: 'total_cents' });
 
 M.registerEntity('sinistros', {
   label: 'Sinistros (o status do carro não é mudado pela importação)', target: 'fleet_claims', amount: 'estimado', key: (v) => String(v.numero),
@@ -609,7 +609,7 @@ M.registerEntity('sinistros', {
     customer_id: cust?.id || null, customer_name: cust?.name || null, franchise_cents: v.franquia ?? null, estimated_cents: v.estimado ?? null, insurer_approved_cents: v.aprovado_seguradora ?? null,
     indemnity_cents: v.indenizacao ?? null, indemnity_date: v.data_indenizacao || null, claim_type_id: typeId, vehicle_blocked: 0 });
   return { table: 'fleet_claims', id, stamp: stampOf('fleet_claims', id), amount: v.estimado ?? null, warn: v.tipo_locavia && !typeId ? `tipo "${v.tipo_locavia}" não cadastrado (guardado nos dados de origem)` : null };
-}, { refCols: ['claim_id'] });
+}, { refCols: ['claim_id'], amountCol: 'estimated_cents' });
 
 M.registerEntity('desmobilizacoes', {
   label: 'Desmobilizações / vendas de veículos', target: 'fleet_disposals', amount: 'valor_venda', key: (v) => `${v.placa}:${v.data_venda || v.situacao || ''}`,
@@ -626,8 +626,8 @@ M.registerEntity('desmobilizacoes', {
   if (['planejada', 'anunciada', 'proposta_aceita'].includes(status) && db.prepare("SELECT id FROM fleet_disposals WHERE vehicle_id = ? AND status IN ('planejada','anunciada','proposta_aceita')").get(veh.id)) throw new Dup(`a placa ${v.placa} já tem desmobilização em andamento`);
   const id = insertRow(ctx, 'fleet_disposals', { vehicle_id: veh.id, plate: veh.plate, status, reason, motive: v.descricao || null, asking_cents: v.preco_pedido ?? null, buyer_name: v.comprador || null, buyer_doc: v.comprador_doc || null,
     done_date: status === 'concluida' ? v.data_venda || null : null, done_cents: status === 'concluida' ? v.valor_venda ?? null : null, done_km: v.km ?? null, expected_done_date: v.data_prevista || null, done_note: obs(v.observacoes).slice(0, 2000) });
-  return { table: 'fleet_disposals', id, stamp: stampOf('fleet_disposals', id), amount: v.valor_venda ?? null };
-}, { refCols: ['disposal_id'] });
+  return { table: 'fleet_disposals', id, stamp: stampOf('fleet_disposals', id), amount: status === 'concluida' ? v.valor_venda ?? null : null }; // 177: soma o que foi gravado (venda só entra quando concluída)
+}, { refCols: ['disposal_id'], amountCol: 'done_cents' });
 
 M.registerEntity('compras_nf', {
   label: 'NF de entrada (compras) — entra lançada, sem gerar contas a pagar', target: 'p170_nf_entries', amount: 'valor', key: (v) => `${v.fornecedor_doc}:${v.numero}:${v.serie || '1'}`,
@@ -650,7 +650,7 @@ M.registerEntity('compras_nf', {
     species: v.especie || null, nature_text: v.natureza || null, doc_cents: v.valor, taxes_cents: v.impostos ?? null, discount_cents: v.desconto ?? null, freight_value_cents: v.frete ?? null, access_key: digits(v.chave) || null,
     notes: fullObs(obs, [v.observacoes, 'Importada do LOCAVIA: as contas a pagar vêm pelo lote de contas a pagar (nenhum rascunho gerado aqui).'].filter(Boolean).join('\n')) });
   return { table: 'p170_nf_entries', id, stamp: stampOf('p170_nf_entries', id), amount: v.valor };
-}, { refCols: ['nf_id'] });
+}, { refCols: ['nf_id'], amountCol: 'doc_cents' });
 
 // ============================================================================ consultas: dados de origem, conferência LOCAVIA, anexos
 const human = (actor) => { if (actor?.type !== 'user' || !actor.user) throw new PermissionError('Somente uma pessoa da equipe consulta a migração (o Lion não).'); return actor.user; };
@@ -765,12 +765,30 @@ export function readZipFiles(buf) {
 }
 /** Chave do arquivo: "CHAVE__nome.ext" ou "CHAVE/nome.ext" (pasta). */
 export const keyOfFile = (name) => { const parts = String(name).split('/').filter(Boolean); if (parts.length > 1) return parts[parts.length - 2].trim(); const m = /^(.+?)__/.exec(parts[0] || ''); return m ? m[1].trim() : null; };
+/**
+ * 177: chaves possíveis do arquivo, da mais exata para a mais tolerante. O número de contrato da SAL/LOCAVIA tem barra
+ * ("9001/1"), que não cabe em nome de arquivo: dentro do ZIP "9001/1__contrato.pdf" vira a pasta "9001" (chave errada) e
+ * quem exporta costuma trocar a barra por hífen ("9001-1__contrato.pdf"). Antes esses anexos ficavam "sem registro".
+ * Ordem: caminho inteiro até o "__" ("9001/1") → chave de sempre → a mesma chave com "-" ou "_" no lugar da barra.
+ */
+export function keysOfFile(name) {
+  const parts = String(name).split('/').filter(Boolean);
+  const out = [];
+  const m = /^(.+?)__/.exec(parts[parts.length - 1] || '');
+  if (m && parts.length > 1) out.push([...parts.slice(0, -1), m[1]].map((x) => x.trim()).join('/'), `${parts[parts.length - 2].trim()}/${m[1].trim()}`);
+  const key = keyOfFile(name);
+  if (key) { out.push(key); if (/^[^/]+[-_][^/]+$/.test(key)) out.push(key.replace(/[-_](?=[^-_]*$)/, '/')); }
+  if (m && m[1].trim() !== key) { out.push(m[1].trim()); if (/[-_]/.test(m[1])) out.push(m[1].trim().replace(/[-_](?=[^-_]*$)/, '/')); }
+  return [...new Set(out.filter(Boolean))];
+}
 function planAttachments(cid, entity, files) {
+  const findRaw = db.prepare(`SELECT r.target_table, r.target_id FROM migr_raw r JOIN migr_batches b ON b.id = r.batch_id WHERE r.company_id = ? AND r.entity = ? AND r.source_key = ? AND b.status = 'importado' ORDER BY r.id DESC LIMIT 1`);
   return files.map((f) => {
     const base = path.basename(f.name);
     if (f.error) return { arquivo: f.name, situacao: 'recusado', motivo: f.error };
-    const key = keyOfFile(f.name);
-    if (!key) return { arquivo: f.name, situacao: 'recusado', motivo: 'nome sem chave: use "CHAVE__arquivo.pdf" ou a pasta "CHAVE/arquivo.pdf"' };
+    const keys = keysOfFile(f.name);
+    if (!keys.length) return { arquivo: f.name, situacao: 'recusado', motivo: 'nome sem chave: use "CHAVE__arquivo.pdf" ou a pasta "CHAVE/arquivo.pdf"' };
+    const key = keys.find((k) => findRaw.get(cid, entity, k)) || keyOfFile(f.name) || keys[0];
     const raw = db.prepare(`SELECT r.target_table, r.target_id FROM migr_raw r JOIN migr_batches b ON b.id = r.batch_id WHERE r.company_id = ? AND r.entity = ? AND r.source_key = ? AND b.status = 'importado' ORDER BY r.id DESC LIMIT 1`).get(cid, entity, key);
     if (!raw) return { arquivo: f.name, chave: key, situacao: 'sem_registro', motivo: `nenhum registro importado de "${M.ENTITIES[entity]?.label || entity}" com a chave "${key}"` };
     const sha = crypto.createHash('sha256').update(f.buf).digest('hex');

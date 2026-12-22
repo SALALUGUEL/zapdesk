@@ -1,0 +1,5 @@
+Nº Contrato;Situação;CPF/CNPJ;Placa;Retirada;Devolução;Valor Total;CNPJ Empresa;Atendente;Caso de teste
+8801/1;Encerrado;177.000.001-15;TST4D77;01/08/2026;08/08/2026;909,30;17.700.001/0001-41;Atendente Fictício;encerrado
+8990/1;Encerrado;177.000.005-49;TST5E77;20/09/2026;30/09/2026;1.234,56;;;encerrado do inadimplente
+8990/2;Cancelado;177.000.005-49;;01/10/2026;;0,00;;;cancelado, sem placa
+9001/1;Aberto;177.000.001-15;TST4D77;15/12/2026;;909,30;;;DUPLICADA: já entrou pelo arquivo de RAC abertos (mesmo número) — não pode entrar de novo no histórico

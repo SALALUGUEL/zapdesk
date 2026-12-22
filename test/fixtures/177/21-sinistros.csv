@@ -1,0 +1,3 @@
+Nº Sinistro;Placa;Natureza;Tipo de Sinistro;Situação;Data;Hora;Local;Relato;B.O.;CPF Condutor;CPF/CNPJ Cliente;Franquia;Valor Estimado;Corretor;Caso de teste
+801;TST9J77;Colisão;Colisão leve;Aberto;28/11/2026;17:45;Av. Fictícia, 1000 — Cuiabá/MT;"Colisão traseira em semáforo; sem vítimas";BO-2026/000177;177.000.021-69;17.700.011/0001-87;3.500,00;12.800,00;Corretor Fictício;sinistro aberto
+802;TST9J77;Colisão;;Aberto;32/13/2026;;;data impossível;;;;;;;RECUSAR: data inválida

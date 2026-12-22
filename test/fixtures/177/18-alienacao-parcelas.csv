@@ -1,0 +1,5 @@
+Contrato;Parcela;Vencimento;Valor;Tipo Parcela;Juros;Caso de teste
+CDC-177;12;{{D+14}};2.345,67;Parcela;412,10;próxima a vencer
+CDC-177;13;{{D+45}};2.345,67;Parcela;401,02;
+CDC-177;48;05/12/2029;2.345,67;;;última
+CDC-999;1;{{D+14}};100,00;;;RECUSAR: contrato de alienação inexistente

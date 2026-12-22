@@ -1,0 +1,4 @@
+CPF/CNPJ;Data da Análise;Parecer;Limite Aprovado;Validade;Consulta;Analista;Score;Caso de teste
+17.700.011/0001-87;03/08/2020;Aprovado;150.000,00;03/08/2027;Serasa;Analista Fictício;812;aprovado
+177.000.005-49;2026-11-05;Reprovado;;;SPC;Analista Fictício;233;reprovado, sem limite
+177.000.001-15;05/03/2024;Talvez;5.000,00;;;;;RECUSAR: parecer não reconhecido

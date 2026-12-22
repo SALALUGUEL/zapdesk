@@ -1,0 +1,5 @@
+OS;Item;Material/Serviço;Descrição;Qtde;Valor Unitário;Reembolsável;Garantia (dias);Caso de teste
+3001;1;Material;Junta do cárter;1;180,00;Não;90;
+3001;2;Material;Óleo 5W30 (litro);4,5;52,00;Não;;quantidade fracionada com vírgula (4,5 × 52,00 = 234,00)
+3001;3;Serviço;Mão de obra;1;836,00;Sim;;reembolsável
+3999;1;Material;Item de OS inexistente;1;10,00;;;RECUSAR: OS inexistente

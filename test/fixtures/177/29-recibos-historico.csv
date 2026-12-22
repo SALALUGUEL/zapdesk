@@ -1,0 +1,4 @@
+Nº Recibo;CNPJ Emitente;CPF/CNPJ;Pagador;Data;Valor;Nº Fatura;Forma;Caso de teste
+2210;17.700.001/0001-41;177.000.001-15;;14/08/2026;909,30;6990;Pix;recibo de fatura
+2211;17.700.001/0001-41;;Pagador Avulso Fictício;20/08/2026;300,00;;Dinheiro;pagador sem cadastro (só nome)
+2212;17.700.001/0001-41;;;20/08/2026;50,00;;;RECUSAR: recibo sem pagador

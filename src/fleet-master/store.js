@@ -1124,7 +1124,10 @@ export function computeContract(cid, c, m, { km = null } = {}) {
     }
     if (m.charge_km_excess && m.km_on_close && close.return_km != null) {
       // km no encerramento: total rodado desde o 1º contratinho desta placa no master × franquia somada dos ciclos
-      const chain = db.prepare("SELECT start_km, franchise_km FROM fm_contracts WHERE master_id = ? AND item_vehicle_id IS ? AND status <> 'cancelado' AND seq <= ? ORDER BY seq").all(m.id, c.item_vehicle_id, c.seq);
+      // 177: contratinho importado (migração) não tem "veículo do item": a cadeia é a do MESMO CARRO — antes juntava todos os importados do master
+      const chain = c.item_vehicle_id != null
+        ? db.prepare("SELECT start_km, franchise_km FROM fm_contracts WHERE master_id = ? AND item_vehicle_id IS ? AND status <> 'cancelado' AND seq <= ? ORDER BY seq").all(m.id, c.item_vehicle_id, c.seq)
+        : db.prepare("SELECT start_km, franchise_km FROM fm_contracts WHERE master_id = ? AND item_vehicle_id IS NULL AND plate = ? AND status <> 'cancelado' AND seq <= ? ORDER BY seq").all(m.id, c.plate, c.seq);
       const first = chain.find((x) => x.start_km != null);
       if (first) {
         const allow = chain.reduce((s, x) => s + (x.franchise_km || 0), 0);

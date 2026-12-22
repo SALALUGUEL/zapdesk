@@ -1,0 +1,5 @@
+CPF/CNPJ Cliente;Nome do Contato;Cargo;Telefone;E-mail;Principal;Aniversário;Caso de teste
+17.700.011/0001-87;Financeiro Fictício;Contas a pagar;(65) 3333-0003;financeiro@transficticia.test;Sim;12/03;contato principal
+17.700.011/0001-87;Gestor de Frota Fictício;Gestor de frota;65999990031;;Não;;segundo contato
+17700012000121;Compras Fictício;;;compras@agroteste.test;;;só e-mail
+17700012000121;Contato E-mail Errado;;;sem-arroba.test;;;RECUSAR: e-mail inválido

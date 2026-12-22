@@ -1,0 +1,8 @@
+Nº Fatura;CNPJ Emitente;CPF/CNPJ;Emissão;Parcela;Total Parcelas;Vencimento;Valor Parcela;Valor Recebido;Total Fatura;Nº Contrato;Placa;Portador;Caso de teste
+7001;17.700.001/0001-41;17.700.011/0001-87;{{D-20}};1;2;{{D+10}};3.125,00;1.000,00;6.250,00;501;;Banco Fictício;parcela 1/2 a vencer, com recebimento parcial
+7001;17.700.001/0001-41;17.700.011/0001-87;{{D-20}};2;2;{{D+40}};3.125,00;;6.250,00;501;;Banco Fictício;parcela 2/2 (mesmo nº de fatura, outra parcela)
+7002;17.700.001/0001-41;177.000.005-49;01/10/2026;1;1;10/10/2026;1.234,56;;1.234,56;8990/1;TST5E77;;VENCIDA do cliente inadimplente
+7003;17.700.002/0001-96;177.000.005-49;2026-10-15;2;2;2026-11-15;617,28;;1.234,56;8990/2;;;VENCIDA, emitida pela filial (outro CNPJ), datas ISO
+7001;17.700.002/0001-96;17.700.012/0001-21;{{D-5}};1;1;{{D+25}};2.080,50;;2.080,50;502;;;mesmo NÚMERO 7001 em OUTRO CNPJ emitente: não é duplicada
+7004;17.700.001/0001-41;17.700.012/0001-21;01/11/2026;1;1;10/11/2026;500,00;500,00;500,00;;;;RECUSAR: parcela já recebida por inteiro (não está em aberto)
+7001;17.700.001/0001-41;17.700.011/0001-87;{{D-20}};2;2;{{D+40}};3.125,00;;6.250,00;501;;;RECUSAR: mesma fatura e parcela da linha 3 (duplicado no arquivo)

@@ -1,0 +1,4 @@
+CPF/CNPJ;Acordo;Descrição;Grupo;Tipo;Valor Diária;Desconto %;Início;Fim;Caso de teste
+17.700.011/0001-87;ACORDO-2026;Diária fixa do grupo P;P;Diária fixa;189,00;;01/01/2026;31/12/2027;diária fixa
+177.000.001-15;FIDELIDADE;Desconto de cliente antigo;;Percentual;;7,5;01/06/2026;;percentual com vírgula, sem fim
+177.000.001-15;SEM-VALOR;;;Diária fixa;;;01/06/2026;;RECUSAR: diária fixa sem a diária

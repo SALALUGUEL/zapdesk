@@ -1,0 +1,3 @@
+Nº Contrato;Modalidade;CNPJ Banco;Banco;Amortização;Qtd. Parcelas;Início;Término;Valor da Parcela;Taxa Mensal;Valor Entrada;Placas;Gerente;Caso de teste
+CDC-177;Financiamento CDC;17.700.031/0001-58;Banco Fictício S/A;Price;48;05/01/2026;05/12/2029;2.345,67;1,49;20.000,00;"TST6F77; TST1A77";Gerente Fictício;duas placas, taxa com vírgula
+LEAS-1;Leasing que não existe;17.700.031/0001-58;Banco Fictício S/A;;;;;;;;;;RECUSAR: tipo de alienação não cadastrado

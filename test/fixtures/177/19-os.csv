@@ -1,0 +1,4 @@
+Nº OS;Placa;Tipo;Situação;Defeito;Data Abertura;Previsão;Conclusão;Oficina;CNPJ Oficina;KM;Valor Total;Mecânico;Caso de teste
+3001;TST8H77;Corretiva;Aberta;"Vazamento de óleo no cárter; verificar junta";{{D-3}};{{D+4}};;Oficina Mecânica Fictícia Ltda;17.700.032/0001-00;77.400;1.250,00;Mecânico Fictício;OS aberta, carro na oficina
+3002;TST1A77;Preventiva;Concluída;Revisão dos 40 mil km;10/09/2026;;11/09/2026;Oficina Mecânica Fictícia Ltda;17.700.032/0001-00;40.050;890,00;;OS histórica concluída
+3003;TST7G77;Corretiva;Não sei;x;10/09/2026;;;;;;;;RECUSAR: situação não reconhecida

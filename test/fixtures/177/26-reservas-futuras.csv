@@ -1,0 +1,5 @@
+Reserva;CPF/CNPJ;Retirada;Hora Retirada;Devolução;Hora Devolução;Modelo;Grupo;Pacote KM;Valor Combinado;Canal;Caso de teste
+R-5001;177.000.001-15;{{D+20}};09:00;{{D+25}};09:00;Fiat Mobi;;300;649,50;Balcão;reserva futura com hora em coluna separada
+R-5002;17700001006;{{D+30}} 14:00;;{{D+37}} 14:00;;Chevrolet Onix;;livre;1.049,30;WhatsApp;"data e hora na mesma célula; km livre"
+R-5003;177.000.001-15;01/06/2026;09:00;05/06/2026;09:00;Fiat Mobi;;300;500,00;;RECUSAR: a retirada já passou (não é reserva futura)
+R-5004;17700001006;{{D+40}};;{{D+42}};;Fiat Mobi;;300;;;RECUSAR: sem hora de retirada
