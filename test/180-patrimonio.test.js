@@ -90,6 +90,23 @@ test('180: compra com pagamentos em rascunho não lança outra conta a pagar no 
   assert.equal(db.prepare("SELECT COUNT(*) FROM fin_entries WHERE company_id = 1 AND description LIKE 'Compra %'").pluck().get(), 0, 'o recebimento não lançou conta');
 });
 
+test('180: venda de veículo aprovada (recebíveis em rascunho) não aceita a conta a receber antiga da desmobilização', async () => {
+  const DES = await import('../src/frota/desmobilizacao.js');
+  const DS = await import('../src/frota/desmob-170.js');
+  const L = await import('../src/ligacoes.js');
+  const hoje = new Date(Date.now() - 4 * 3600 * 1000).toISOString().slice(0, 10);
+  const v = carro({ km: 80000 });
+  const d = DES.createDisposal(1, admin, { vehicle_id: v.id, reason: 'venda', motive: 'Idade' });
+  DS.updateDisposal(1, admin, d.id, { conf_equip: 1, conf_check: 1, pend_multas: 1, remocao_equip: 1, restricao_vendas: 1 });
+  DS.releaseForSale(1, admin, d.id, { justification: 'Checagem ficticia feita' });
+  const s = DS.createSale(1, admin, { customer_doc: '52998224725', customer_name: 'Comprador Ficticio', sale_date: hoje, items: [{ vehicle_id: v.id, value: '40000' }], payments: [{ method: 'pix', value: '40000', first_due: hoje }] });
+  const a = DS.approveSale(1, admin, s.id, { confirm_cents: 4000000 });
+  assert.equal(a.drafts.length, 1);
+  assert.equal(L.saleReceivable(1, admin, d.id).can_create, false, 'a tela não oferece a segunda conta');
+  assert.throws(() => L.createSaleReceivable(1, admin, d.id, { confirm_cents: 4000000, doc: '52998224725' }), (e) => e.status === 409 && /rascunho/i.test(e.message));
+  assert.equal(db.prepare("SELECT COUNT(*) FROM fin_entries WHERE company_id = 1 AND source = 'frota_venda'").pluck().get(), 0);
+});
+
 test('180: planilhas da OS e da agenda de preventiva não levam fórmula (CSV injection)', () => {
   const v = carro();
   ORD.createOrder(1, admin, { vehicle_id: v.id, kind: 'corretiva', km: '10100', problem: '=HYPERLINK("http://x.example";"clique")', supplier_name: '@SUM(1+1)', supplier_doc: CNPJ });
