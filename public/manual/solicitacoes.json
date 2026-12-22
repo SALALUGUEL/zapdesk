@@ -57,8 +57,8 @@
           "Abra **📥 Solicitações** e clique na aba **🤝 Fornecedores**.",
           "Filtre **Situação** por **Em análise**.",
           "Clique no fornecedor para ver os dados, as áreas, as cidades e os documentos enviados.",
-          "Quem tem a permissão de aprovar fornecedores escolhe **Aprovar**, **Reprovar** ou **Bloquear**."
-        ] },
+          "No cartão **Análise**, quem tem a permissão de aprovar fornecedores muda a **Situação** para **Aprovado**, **Reprovado** ou **Bloqueado**, marca as áreas, informa as cidades atendidas e clica em **Salvar**."
+        ], "obs": "Ao aprovar ou reprovar, o fornecedor recebe um aviso por WhatsApp. Depois de aprovado, ele passa a ver a aba **🧾 Requisições** na área dele no site: veja o capítulo **Área do fornecedor no site: requisições**, no módulo **🌐 Site e área do cliente**." },
         { "titulo": "Procurar um fornecedor", "passos": [
           "Digite no campo **Nome, CNPJ, cidade ou contato**.",
           "Use os filtros **Situação** e **Área** para afinar."
@@ -66,12 +66,13 @@
       ],
       "regras": [
         "Os fornecedores se cadastram sozinhos pelo site, na página Fornecedores. A equipe só confere e decide.",
-        "A decisão sobre o fornecedor é sempre de uma pessoa com a permissão; o Lion não aprova fornecedor."
+        "A decisão sobre o fornecedor é sempre de uma pessoa com a permissão; o Lion não aprova fornecedor.",
+        "O que o fornecedor aprovado propõe pelo site não chega nesta aba: aparece em **🗂️ Cadastros LOCAVIA › 📦 Requisições**, em **Solicitações dos fornecedores (portal)**."
       ],
       "duvidas": [
         ["Não vejo os botões de aprovar.", "Você tem acesso para ver, mas não para aprovar fornecedores. Peça ao seu superior."]
       ],
-      "chaves": ["fornecedor", "credenciamento", "oficina", "aprovar fornecedor", "bloquear"]
+      "chaves": ["fornecedor", "credenciamento", "oficina", "aprovar fornecedor", "bloquear", "área do fornecedor", "requisição do fornecedor"]
     },
     {
       "id": "acessos",

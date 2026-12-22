@@ -30,14 +30,16 @@
           "passos": [
             "Abra **📑 Fleet**. A aba **📑 Contratos master** abre primeiro.",
             "Clique em **+ Novo contrato master**.",
-            "Informe o cliente, a vigência, as condições e os itens (modelos, prazos e valores).",
-            "Salve. Dentro do master, clique em **Gerar contratos** para criar o contrato de cada carro."
+            "Informe o cliente, a vigência e as condições. Salve.",
+            "Na lista, clique em **Abrir** na linha do master e vá à aba **🚗 Itens e placas**.",
+            "Inclua o item (modelo, prazo e valores) e, dentro dele, as placas. Campo de valor deixado em branco vale zero.",
+            "Clique em **Gerar contratos**, informe a **Data hora início do 1º contrato** e, se a saída do carro já deve ficar registrada, marque **Gerar movimentação (saída do carro)**. Confirme: o sistema cria um contrato para cada placa."
           ]
         },
         {
           "titulo": "Movimentar os carros do contrato",
           "passos": [
-            "Abra o master e o contrato do carro.",
+            "Abra o master (botão **Abrir** na lista) e o contrato do carro.",
             "Use **Movimentar: saída** quando o carro é entregue e **Movimentar: entrada** quando volta.",
             "Use **Substituir veículo** para trocar o carro e **Encerrar contrato** no fim."
           ]
@@ -139,7 +141,7 @@
         }
       ],
       "regras": [
-        "Quem gerou o rascunho não é quem aprova: a aprovação é de uma pessoa com a permissão.",
+        "A aprovação é de uma pessoa com a permissão de aprovar no Fleet e a de emitir faturas. Gerar o rascunho não exige essas permissões.",
         "Cancelar a fatura emitida (no Faturamento) descarta o rascunho e devolve o ciclo para “a faturar”, na aba **🧮 Faturar contrato master**."
       ],
       "duvidas": [

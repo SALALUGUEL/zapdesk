@@ -39,10 +39,10 @@
         ] },
         { "titulo": "Gerar condutor, fornecedor ou contrato de balcão a partir do cliente", "passos": [
           "Na ficha, vá ao cartão **🗂️ Cadastro completo, situação e crédito**.",
-          "Clique em **🪪 Gerar condutor** para criar o condutor com os dados do cliente (só aparece para pessoa física).",
+          "Clique em **🪪 Gerar condutor** para criar o condutor com os dados do cliente (só aparece para pessoa física). Se faltar dado da CNH no cadastro, a tela avisa; se o condutor já existe, ela diz que ele já está na lista.",
           "Clique em **🏭 Gerar fornecedor** quando o cliente também presta serviço à empresa. O fornecedor nasce “em análise”.",
-          "Clique em **🧾 Contrato de balcão** para a locação feita direto no balcão: escolha o veículo, a retirada, a devolução, o pacote de km e a proteção e clique em **Emitir contrato**."
-        ], "obs": "O contrato de balcão cria o pedido, aprova e emite o contrato de uma vez. Por isso exige as três permissões: criar reservas, aprovar reservas e emitir contratos." },
+          "Clique em **🧾 Contrato de balcão** para a locação feita direto no balcão: escolha o veículo, a retirada, a devolução, o pacote de km e a proteção e clique em **Emitir contrato**. O Comercial abre em seguida, no pedido criado."
+        ], "obs": "O contrato de balcão cria o pedido, aprova e emite o contrato de uma vez. Por isso exige as três permissões: criar reservas, aprovar reservas e emitir contratos. O cadastro do cliente precisa ter o **endereço** e o **número da CNH**: se faltar, a tela diz o que completar." },
         { "titulo": "Registrar a análise de crédito e mudar a situação do cliente (quem analisa crédito)", "passos": [
           "No cartão **🗂️ Cadastro completo, situação e crédito**, clique em **Registrar análise**.",
           "Informe a data, o resultado, o limite, a validade e onde consultou (o sistema não consulta birô de crédito: digite a fonte). Salve.",

@@ -47,9 +47,11 @@
           "passos": [
             "Abra a ficha do carro e clique na aba **🔑 Locação e uso**.",
             "Abra **🔑 Registrar saída ou reserva**.",
-            "Informe o tipo, a saída, a devolução prevista, o km na saída e o cliente. Se houver, ligue ao pedido de reserva.",
+            "Informe o tipo, a saída (data e **Hora**), a devolução prevista, o km e o **Combustível** na saída e o cliente.",
+            "Em **Pedido de reserva / contrato**, escolha o pedido do cliente, se houver: o sistema preenche o cliente e as datas.",
             "Clique em **Registrar**. O carro passa a **Locado**."
-          ]
+          ],
+          "obs": "**Troca de carro ou carro substituto:** registre a devolução do carro que volta e, na ficha do carro que sai, escolha o pedido no grupo **Troca de carro ou substituto (pedido que já teve saída)**, marcado com 🔁. Se o primeiro carro ainda está com o cliente, o tipo muda sozinho para carro substituto."
         },
         {
           "titulo": "Registrar a devolução",
@@ -67,7 +69,8 @@
             "Com o carro com o cliente, abra a ficha, aba **🔑 Locação e uso**, e vá ao cartão **🔒 Caução**.",
             "Abra **🔒 Registrar caução**, informe o **Valor (R$)** e a **Forma** (cartão com pré-autorização, dinheiro, Pix ou depósito).",
             "Clique em **Registrar**.",
-            "Na devolução, quem é do financeiro decide no mesmo cartão: fica com o valor (total ou parte, com o motivo) ou libera para o cliente."
+            "Para devolver o valor, quem é do financeiro clica em **✅ Devolver ao cliente** no mesmo cartão e confirma (a observação é opcional). A caução fica **Devolvida ao cliente**.",
+            "Para ficar com o valor, clique em **💳 Reter (total ou parte)**: informe quanto fica com a empresa, escolha o motivo (avaria, multa, combustível…), descreva e confirme. O que sobrar volta para o cliente e a caução fica **Retida (total)** ou **Retida em parte**."
           ],
           "obs": "A caução no cartão depende da integração com o meio de pagamento. Enquanto ela não estiver ativa, essa forma aparece indisponível e a caução é registrada como dinheiro, Pix ou depósito."
         },
@@ -160,12 +163,12 @@
           "titulo": "Fazer a vistoria",
           "passos": [
             "Abra a ficha do carro e clique em **📸 Fazer vistoria** (no alto da ficha ou na aba **📸 Vistorias**).",
-            "Confira o **Tipo** (Saída, Devolução ou Vistoria avulsa: o sistema já sugere) e informe o **Km**, o **Combustível** e o **Cliente que acompanhou**.",
+            "Confira o **Tipo** (Saída, Devolução ou Vistoria avulsa) e informe o **Km**, o **Combustível** e o **Cliente que acompanhou**. O sistema sugere **Devolução** quando o carro está com o cliente e **Saída** quando está na locadora: troque o tipo se a sugestão não for a que você quer.",
             "No **Checklist**, marque cada item como **OK**, **Avaria** ou **Falta**. Em avaria ou falta, escreva onde e como. **marcar tudo OK** preenche os itens que ficaram em branco.",
             "Em **Fotos**, toque em cada posição (frente, traseira, laterais, painel, interior, pneus…). No celular, abre a câmera.",
             "Escreva as **Observações** e clique em **Salvar vistoria**."
           ],
-          "obs": "A vistoria de devolução é comparada com a de saída da mesma locação: a tela mostra o que piorou, os km rodados, a diferença de combustível e as fotos lado a lado."
+          "obs": "A vistoria de devolução é comparada com a de saída da mesma locação: a tela mostra o que piorou, os km rodados, a diferença de combustível e as fotos lado a lado. Por isso, faça a vistoria de devolução **antes** de registrar a devolução do carro na aba **🔑 Locação e uso**. Na entrega, se a saída já foi registrada, a tela sugere Devolução: mude o **Tipo** para **Saída**."
         },
         {
           "titulo": "Colher a assinatura do cliente na tela",
@@ -197,7 +200,7 @@
           "titulo": "Baixar ou enviar o laudo em PDF",
           "passos": [
             "Em **📄 Laudo da vistoria (PDF)**, clique em **⬇️ Baixar PDF**.",
-            "Para mandar ao cliente, clique em **📲 Enviar PDF pelo WhatsApp**, confira o número e confirme em **Enviar**.",
+            "Para mandar ao cliente, clique em **📲 Enviar PDF pelo WhatsApp**, confira o número e confirme em **Enviar**. Se o WhatsApp da empresa não estiver conectado, a tela avisa que nada foi enviado.",
             "Cada envio fica listado na vistoria, com data, quem enviou e o número."
           ],
           "obs": "O botão **📲 Enviar ao cliente no WhatsApp**, mais acima, manda o resumo da vistoria e até 10 fotos (sem o PDF)."
@@ -218,7 +221,7 @@
             "Confira **Quem paga** e o **CPF/CNPJ de quem paga**.",
             "Clique em **✅ Confirmar cobrança** e confirme. Para desistir, clique em **Descartar rascunho** e escreva o motivo."
           ],
-          "obs": "Cada item com valor vira uma cobrança avulsa de avaria em **🧾 Faturamento › 📥 A faturar**. Nada é faturado nem enviado ao cliente nesta tela."
+          "obs": "Cada item com valor vira uma cobrança avulsa de avaria em **🧾 Faturamento › 📥 A faturar**, na origem **Sinistro, franquia, avaria, combustível, diversos**. Lá o valor aparece já com a **taxa administrativa** da empresa (o padrão é 20%): uma avaria de R$ 350,00 aparece como R$ 420,00. Nada é faturado nem enviado ao cliente nesta tela."
         }
       ],
       "regras": [
@@ -228,7 +231,7 @@
         "O sistema **nunca sugere valor** de avaria e nada é cobrado sozinho: uma pessoa gera o rascunho e outra, com a permissão de emitir faturas, informa os valores e confirma.",
         "Um rascunho por vistoria. Rascunho descartado libera gerar outro.",
         "**Locação com reserva:** as avarias já entram no fechamento da locação (**🦁 Comercial › 🗓️ Locações › 🧾 Fechamento**). Nesse caso o botão de rascunho não aparece e a tela aponta para o fechamento, para não cobrar em dobro.",
-        "**📲 Enviar PDF pelo WhatsApp** só aparece quando a empresa tem o WhatsApp dela conectado. Sem isso, baixe o PDF e envie pelo seu canal.",
+        "**📲 Enviar PDF pelo WhatsApp** só envia quando a empresa tem o WhatsApp dela conectado (em **⚙️ Ajustes**). Sem isso, a tela avisa “O WhatsApp não está conectado” e nada é enviado: baixe o PDF e envie pelo seu canal.",
         "O km do carro é atualizado pela vistoria quando o km informado é maior que o atual.",
         "São até 30 fotos por vistoria. Só pessoas registram assinatura, recusa, observação e cobrança; o Lion não.",
         "A frase que o cliente lê antes de assinar é definida em **🚗 Frota › 📋 Checklist**."

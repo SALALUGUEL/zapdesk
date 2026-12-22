@@ -73,3 +73,13 @@ test('Frota › saída (tela): o campo do pedido mostra o grupo "Troca de carro 
   const rotas = fs.readFileSync(path.join(ROOT, 'src', 'frota', 'routes.js'), 'utf8');
   assert.match(rotas, /trocas: ck\.swapCandidates\(cid\(req\), \{ vehicleId: vid \}\)/);
 });
+
+test('Cadastros LOCAVIA › Mapa de cotação (tela): a linha do mapa na lista acompanha a situação e os fornecedores do mapa aberto', () => {
+  const js = pub('locavia-187.js');
+  const i = js.indexOf("const m = await api(`${API}/mapas/${id}`)");
+  assert.ok(i > 0);
+  const trecho = js.slice(i, i + 900);
+  assert.match(trecho, /const linha = cm\.querySelector\(`\[data-mapa="\$\{m\.id\}"\]`\)\?\.closest\('tr'\)/);
+  assert.match(trecho, /linha\.cells\[2\]\.textContent = m\.status_label/);
+  assert.match(trecho, /linha\.cells\[5\]\.textContent = m\.suppliers\.length/);
+});

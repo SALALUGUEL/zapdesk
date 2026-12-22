@@ -124,7 +124,7 @@
           "passos": [
             "Abra **📦 Compras e estoque** e clique na aba **🛒 Requisições e pedidos**.",
             "Clique em **➕ Nova requisição**.",
-            "Informe o que precisa, a quantidade e a justificativa. Salve."
+            "Em **O que precisa e por quê**, escreva o pedido e o motivo. Para cada item, escolha o item do estoque (ou descreva, se for fora do estoque), a quantidade e o valor estimado. Use **➕ Item** para mais linhas e clique em **Abrir requisição**."
           ]
         },
         {
@@ -141,13 +141,13 @@
           "passos": [
             "Abra a requisição que está aguardando aprovação.",
             "Confira o fornecedor e o valor.",
-            "Clique em **✅ Aprovar compra** ou em **❌ Reprovar**."
+            "Clique em **✅ Aprovar compra** ou em **❌ Reprovar** e confirme. Quem abriu a requisição vê o botão, mas o sistema recusa e mostra o nome de quem pode aprovar."
           ]
         },
         {
           "titulo": "Emitir o pedido e receber a mercadoria",
           "passos": [
-            "Com a requisição aprovada, em **📄 Emitir pedido de compra**, clique em **Emitir pedido**. O pedido ganha número e pode ser impresso.",
+            "Com a requisição aprovada, em **📄 Emitir pedido de compra**, informe a **Data do pedido** e, se quiser, a **Entrega prevista**, e clique em **Emitir pedido**. O pedido ganha número e pode ser impresso.",
             "Quando a mercadoria chegar, em **📦 Receber mercadoria**, informe quanto chegou de cada item.",
             "Se quiser, marque para lançar a conta a pagar no Financeiro (ela fica em aberto).",
             "Clique em **Registrar recebimento**. O estoque sobe; o que faltar continua pendente no pedido."

@@ -167,7 +167,8 @@
           "passos": [
             "Abra o pedido.",
             "Confira os dados, os documentos do cliente e os avisos (por exemplo, ⚠️ restrição do cliente no CRM).",
-            "Clique em **✅ Aprovar** e escreva a justificativa.",
+            "No cartão **Decisão**, escreva a justificativa no campo **Justificativa (obrigatória)**.",
+            "Clique em **✅ Aprovar** e confirme. Sem a justificativa, a tela avisa “Escreva a justificativa da decisão” e não aprova.",
             "O valor fica **congelado**. A aprovação vale pela validade da proposta; vencida, o pedido vira **expirado** sozinho."
           ]
         },
@@ -201,7 +202,7 @@
             "Clique em **📎 Anexar**, escolha o **Tipo**, o arquivo (foto ou PDF) e confirme em **Anexar**.",
             "Para o PDF da reserva, use **🖨️ Imprimir PDF** ou **⬇️ Baixar PDF**.",
             "Clique em **✉️ Enviar ao cliente** para mandar a reserva em PDF por e-mail, com até 4 anexos junto.",
-            "Quando a empresa tem o WhatsApp dela conectado, aparece também **📲 Enviar PDF pelo WhatsApp**."
+            "Para mandar a reserva em PDF pelo WhatsApp, clique em **📲 Enviar PDF pelo WhatsApp**. Se o WhatsApp da empresa não estiver conectado, a tela avisa que nada foi enviado."
           ],
           "obs": "O botão **✉️ Enviar ao cliente** fica apagado enquanto o e-mail do sistema não está configurado. No alto deste cartão aparecem também o aviso de feriado, a origem e o voucher da reserva."
         },
@@ -814,11 +815,12 @@
           "passos": [
             "Abra **🦁 Comercial › 🗓️ Locações › 🧾 Fechamento**.",
             "Em **A fechar**, aparecem os pedidos em que todos os carros já foram devolvidos na Frota. Clique em **🧾 Conferir e fechar**.",
-            "Confira as linhas: diárias extras, km excedente, combustível, avarias, lavagem e taxa de entrega.",
+            "Confira a **Devolução real** (data e hora) e as linhas: diárias extras, km excedente, combustível, avarias, lavagem, taxa de entrega e taxa administrativa.",
             "Para algo fora da lista, use **Item avulso**: escreva a descrição, o valor, escolha **cobrança** ou **crédito** e clique em **➕**.",
-            "Se mudar um valor, escreva a justificativa. Clique em **🔄 Recalcular** se alterou dados da devolução.",
+            "Se mudar um valor sugerido, escreva a justificativa. Se alterou a **Devolução real** ou outro dado da devolução, clique em **🔄 Recalcular**.",
             "Clique em **✅ Confirmar fechamento**. O sistema lança **uma conta a receber em aberto** no Financeiro."
-          ]
+          ],
+          "obs": "Se a tela avisar “A devolução precisa ser depois da retirada” (acontece quando o carro volta antes da hora combinada, por exemplo no mesmo dia), informe a data e a hora em **Devolução real (data e hora)** e clique em **🔄 Recalcular**."
         }
       ],
       "regras": [
@@ -826,7 +828,8 @@
         "**Nada é cobrado sozinho**: o fechamento só cria a conta a receber. A cobrança é feita pelo Financeiro.",
         "**Desconto no fechamento tem alçada.** Conta como desconto o que foi reduzido das cobranças sugeridas **mais o crédito avulso** digitado na hora. Acima da sua alçada (a base é 10%), só quem tem alçada maior ou o administrador confirma. Crédito calculado pelo próprio sistema (devolução antecipada, temporada) não entra nessa conta.",
         "Devolução antecipada: cobra-se pelos dias usados, pela tarifa do período efetivamente cumprido, sem multa adicional.",
-        "Fechamento errado não é apagado: cancela-se, com motivo, e faz-se de novo."
+        "Fechamento errado não é apagado: cancela-se, com motivo, e faz-se de novo.",
+        "A **taxa administrativa** é calculada sobre as cobranças do fechamento: ao mudar um valor cobrado, ela acompanha. Mudar a própria taxa pede justificativa."
       ],
       "duvidas": [
         [
@@ -885,7 +888,7 @@
           "titulo": "Pedir a prorrogação",
           "passos": [
             "Abra o pedido (aba **📋 Pedidos**) e vá ao cartão **🗓️ Locação**.",
-            "Clique em **⏩ Prorrogar** e informe a nova data e hora de devolução.",
+            "Clique em **⏩ Prorrogar** e informe a nova data e hora de devolução, no formato **AAAA-MM-DD HH:MM** (exemplo: 2026-12-27 10:00). A tela já sugere um dia a mais. Em seguida, escreva o motivo, se quiser.",
             "O pedido de prorrogação aparece no próprio cartão e em **🗓️ Locações › ⏩ Prorrogações**."
           ]
         },
@@ -893,8 +896,8 @@
           "titulo": "Decidir a prorrogação (quem aprova reservas)",
           "passos": [
             "Abra **🗓️ Locações › ⏩ Prorrogações** e clique em **Decidir** na linha do pedido (o mesmo botão aparece no cartão **🗓️ Locação** do pedido).",
-            "Escolha **Aprovar** ou **Rejeitar** e escreva a justificativa, que é obrigatória.",
-            "Ao aprovar, o sistema pergunta se emite o aditivo de prazo do contrato e se lança a cobrança em aberto no Financeiro (para quem tem essas permissões)."
+            "Escolha **Aprovar** ou **Rejeitar**, confirme e escreva a justificativa, que é obrigatória.",
+            "Ao aprovar, o sistema pergunta se lança a cobrança em aberto no Financeiro e, quando o pedido já tem contrato, se emite o aditivo de prazo (para quem tem essas permissões)."
           ]
         }
       ],
@@ -951,7 +954,7 @@
             "Escolha **Aprovar** ou **Rejeitar** e escreva a justificativa.",
             "Ao aprovar com diferença de valor, confirme o valor decidido. O sistema pergunta se emite o aditivo de troca de veículo e se lança a cobrança em aberto no Financeiro."
           ],
-          "obs": "Se o carro já está com o cliente, a troca do carro em si é registrada na **🚗 Frota** (devolução de um e saída do outro)."
+          "obs": "Se o carro já está com o cliente, a troca do carro em si é registrada na **🚗 Frota**: registre a devolução do carro que volta e, na saída do carro novo, escolha o pedido no grupo **Troca de carro ou substituto (pedido que já teve saída)**, marcado com 🔁."
         }
       ],
       "regras": [
@@ -998,8 +1001,8 @@
         {
           "titulo": "Avisar e converter quando houver vaga",
           "passos": [
-            "Quando aparecer **✅ vaga** na linha, avise o cliente e clique em **Avisado**.",
-            "Se ele quiser, clique em **Converter**: escolha o veículo e o sistema cria um pedido de reserva, que passa pela aprovação normal.",
+            "Quando aparecer **✅ vaga** na linha, avise o cliente e clique em **Avisado**. A tela pede uma observação, que é opcional.",
+            "Se ele quiser, clique em **Converter**: escolha o veículo e o pacote de km. O sistema cria um pedido de reserva, que passa pela aprovação normal.",
             "Se desistiu, clique em **Desistiu**."
           ]
         }

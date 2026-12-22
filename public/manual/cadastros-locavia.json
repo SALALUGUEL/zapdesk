@@ -907,7 +907,7 @@
           "passos": [
             "Desça até **Solicitações dos fornecedores (portal)**. O título mostra quantas aguardam decisão.",
             "Leia a proposta: fornecedor, itens, quantidades e o total informado por ele.",
-            "Para aceitar, clique em **Aceitar** e escolha a unidade em que a requisição será aberta.",
+            "Para aceitar, clique em **Aceitar** e confirme. Se a empresa tem unidades, escolha antes a unidade em que a requisição será aberta.",
             "Para recusar, clique em **Recusar** e escreva o motivo. O fornecedor vê esse motivo na área dele no site.",
             "Para ver as já decididas, mude o campo **Situação**."
           ],
@@ -1183,7 +1183,7 @@
             "Quando o orçamento chegar, preencha **Orçamento recebido em**, o **Valor do orçamento (R$)** e a observação.",
             "Clique em **Salvar etapas**."
           ],
-          "obs": "Com a opção da empresa ligada, a OS só gera a requisição de compra (botão **Gerar requisição de compra**, em **🏦 Patrimônio da frota › 🔧 OS · Sinistro · Plano · Compra**) depois das **duas** etapas registradas."
+          "obs": "Com a opção da empresa ligada, a OS só gera a requisição de compra depois das **duas** etapas registradas. O botão **Gerar requisição de compra** fica em **🏦 Patrimônio da frota › 🔧 OS · Sinistro · Plano · Compra**: escolha **Ordem de serviço**, informe o número interno da OS e clique em **Abrir**. Faltando uma etapa, a tela diz qual falta."
         },
         {
           "titulo": "Reabrir uma OS concluída",

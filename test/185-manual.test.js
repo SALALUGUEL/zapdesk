@@ -379,6 +379,24 @@ test('190: o acesso declarado nos capítulos das abas da 187 bate com a permiss�
   }
 });
 
+// 192 (P-190c) — a lista de permissões do módulo Cadastros LOCAVIA no Manual não é mais conferida à mão: ela tem de
+// ser a mesma que o sistema usa para MOSTRAR o módulo — as permissões que public/locavia-186.js confere para exibir o
+// botão (frente 186) mais as que o meta() da frente 187 devolve (o botão também aparece quando alguma delas é verdadeira).
+test('192: as permissões do módulo Cadastros LOCAVIA no Manual são as que o sistema usa para mostrar o módulo (186 + 187)', async () => {
+  const mod = modulos.find((m) => m.btn === '#btnLv186');
+  const g = ler('public', 'locavia-186.js').match(/btn\.classList\.toggle\('hidden', !\[([^\]]+)\]\.some\(\(p\) => m\.can\[p\]\)/);
+  assert.ok(g, 'não achei em public/locavia-186.js a lista de permissões que mostra o botão do módulo; ajuste este teste');
+  const da186 = [...g[1].matchAll(/'([\w.]+)'/g)].map((x) => x[1]);
+  const L186 = await import('../src/locavia-186.js');
+  const L187 = await import('../src/locavia-187.js');
+  const admin = U(1, 'admin');
+  const servidor186 = Object.keys(L186.meta(1, admin).can);
+  for (const p of da186) assert.ok(servidor186.includes(p), `a permissão "${p}" que mostra o botão não vem no meta() da frente 186`);
+  const sistema = [...new Set([...da186, ...Object.keys(L187.meta(1, admin).can)])].sort();
+  const manual = [...mod.acesso.perms].sort();
+  assert.deepEqual(manual, sistema, `public/manual/cadastros-locavia.json › acesso.perms está diferente da lista do sistema.\n  falta no Manual: ${sistema.filter((p) => !manual.includes(p)).join(', ') || '—'}\n  sobra no Manual: ${manual.filter((p) => !sistema.includes(p)).join(', ') || '—'}`);
+});
+
 test('188: o índice leva o "dentro" do capítulo (é por ele que o botão ❓ acha a aba sem id)', () => {
   const tarifa = M.indiceManual().modulos.find((m) => m.id === 'comercial').capitulos.find((c) => c.id === 'tarifa-calendario');
   assert.equal(tarifa.dentro, '📅 Tarifa por calendário');
