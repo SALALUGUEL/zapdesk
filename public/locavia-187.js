@@ -405,6 +405,64 @@
     };
   }];
 
+  // ------------------------------------------------------------------ 💲 tarifas de balcão nomeadas (15)
+  T.p187 = ['💲 Tarifas de balcão', async (el, aberta = null) => {
+    await meta();
+    if (!can('precos.gerenciar')) return sem(el, 'O cadastro de tarifas precisa de "Gerenciar preços". Para usar uma tarifa, escolha-a no campo "Tarifa" da cotação.');
+    const d = await api(`${API}/tarifas`);
+    const form = (t = {}) => `<form class="ds-form" id="lv187PF" data-id="${t.id || ''}">
+      ${campo('Nome da tarifa', inp('name', { v: t.name, req: true, ph: 'ex.: Balcão, Corporativa, Site' }), { obrigatorio: true })}
+      ${campo('Canal de venda', `<select name="channel_id">${rowOpts(d.channels, t.channel_id || '', 'Todos os canais')}</select>`, { dica: 'Só os vendedores deste canal escolhem a tarifa. Cadastre canais na aba Tabelas e o canal de cada vendedor na aba Vendedores.' })}
+      ${campo('Quilometragem', `<select name="km_livre"><option value="0">Pelo pacote de km escolhido na cotação</option><option value="1"${t.km_livre ? ' selected' : ''}>Km livre incluído na diária</option></select>`)}
+      ${campo('Vale de', inp('valid_from', { type: 'date', v: t.valid_from }))}${campo('Vale até', inp('valid_to', { type: 'date', v: t.valid_to }))}
+      ${campo('Situação', `<select name="active"><option value="1">Ativa</option><option value="0"${t.id && !t.active ? ' selected' : ''}>Inativa</option></select>`)}
+      ${campo('Observação', inp('notes', { v: t.notes }), { cheio: true })}
+      <div class="ds-form-actions"><button class="btn primary">${t.id ? 'Salvar tarifa' : 'Criar tarifa'}</button></div></form>`;
+    el.innerHTML = `${sec('Tarifas de balcão', d.note)}
+      ${table(['Tarifa', 'Canal', 'Km', 'Vigência', 'Situação', 'Preços', ''], d.list.map((t) => `<tr><td>${e(t.name)}</td><td>${e(t.channel_name)}</td><td>${t.km_livre ? 'Livre incluído' : 'Pelo pacote'}</td><td>${t.valid_from || t.valid_to ? `${d8(t.valid_from) || '…'} a ${d8(t.valid_to) || '…'}` : 'Sem prazo'}</td><td>${t.active ? dsBadge('Ativa', 'ok') : dsBadge('Inativa', 'muted')}</td><td>${t.prices}</td><td><button type="button" class="btn small" data-tar="${t.id}">Abrir</button></td></tr>`), 'Nenhuma tarifa nomeada. Enquanto não houver, vale a tabela de preços da Precificação.')}
+      ${sec('Nova tarifa')}${form()}<div id="lv187PX"></div>`;
+    const salvar = (f) => async (ev) => {
+      ev.preventDefault();
+      try { const id = f.dataset.id; const t = await api(`${API}/tarifas${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: read(f) }); dsToast('Tarifa salva'); T.p187[1](el, t.id); } catch (z) { err(z); }
+    };
+    const nf = el.querySelector('#lv187PF'); nf.onsubmit = salvar(nf);
+    const abrir = async (id) => {
+      const t = await api(`${API}/tarifas/${id}`); const box = el.querySelector('#lv187PX');
+      const linha = (c, m) => `<tr${(m || c).active ? '' : ' class="ds-muted"'}><td>${m ? `&nbsp;&nbsp;↳ ${e(m.name)}` : `<b>${e(c.name)}</b> (categoria toda)`}</td><td>${(m || c).standard_cents ? money((m || c).standard_cents) : '—'}</td>
+        <td><input data-preco="${c.id}:${m ? m.id : 0}" inputmode="decimal" size="8" aria-label="Diária de ${e((m || c).name)} na tarifa" value="${(m || c).daily_cents == null ? '' : ((m || c).daily_cents / 100).toFixed(2).replace('.', ',')}" placeholder="${m ? 'a da categoria' : 'tabela padrão'}"></td></tr>`;
+      box.innerHTML = `${sec(`Tarifa ${e(t.name)}`, 'Diária desta tarifa por categoria ou por modelo. Vazio no modelo = vale o preço da categoria nesta tarifa; vazio na categoria = vale a tabela padrão.')}
+        ${form(t).replace('id="lv187PF"', 'id="lv187PE"')}
+        <form id="lv187PP">${table(['Categoria / modelo', 'Diária padrão', 'Diária nesta tarifa'], t.categories.flatMap((c) => [linha(c), ...c.models.map((m) => linha(c, m))]), 'Cadastre categorias e modelos na Precificação.')}
+        <div class="ds-toolbar"><button class="btn primary">Salvar preços da tarifa</button></div></form>`;
+      const ef = box.querySelector('#lv187PE'); ef.onsubmit = salvar(ef);
+      const pf = box.querySelector('#lv187PP');
+      const antes = new Map([...pf.querySelectorAll('[data-preco]')].map((i) => [i.dataset.preco, i.value.trim()]));
+      pf.onsubmit = async (ev) => {
+        ev.preventDefault();
+        const prices = [...pf.querySelectorAll('[data-preco]')].filter((i) => i.value.trim() !== antes.get(i.dataset.preco)).map((i) => { const [c, m] = i.dataset.preco.split(':'); return { category_id: Number(c), model_id: Number(m), daily: i.value.trim() }; });
+        if (!prices.length) return dsToast('Nenhum preço foi alterado.', 'warn');
+        try { await api(`${API}/tarifas/${t.id}/precos`, { method: 'PUT', body: { prices } }); dsToast('Preços da tarifa salvos'); T.p187[1](el, t.id); } catch (z) { err(z); }
+      };
+      box.scrollIntoView({ block: 'nearest' });
+    };
+    el.querySelectorAll('[data-tar]').forEach((b) => (b.onclick = () => abrir(b.dataset.tar).catch(err)));
+    if (aberta) await abrir(aberta);
+  }];
+  // campo "Tarifa" da cotação (Comercial): só aparece para quem tem alguma tarifa disponível no seu canal
+  const tarifasDaCotacao = async () => {
+    const box = document.getElementById('cqTarifaBox'); const sel = document.getElementById('cqTarifa');
+    if (!box || !sel || !state.me) return;
+    try {
+      const list = await api(`${API}/tarifas/disponiveis`); const cur = sel.value;
+      sel.innerHTML = `<option value="">Tabela padrão</option>${list.map((t) => `<option value="${t.id}">${e(t.name)}${t.km_livre ? ' (km livre incluído)' : ''}</option>`).join('')}`;
+      if ([...sel.options].some((o) => o.value === cur)) sel.value = cur;
+      box.classList.toggle('hidden', !list.length);
+    } catch { box.classList.add('hidden'); }
+  };
+  setTimeout(tarifasDaCotacao, 8600);
+  let tarifasEm = 0;
+  document.addEventListener('focusin', (ev) => { if (ev.target.closest?.('#comQuote') && Date.now() - tarifasEm > 60000) { tarifasEm = Date.now(); tarifasDaCotacao(); } });
+
   window.lv187 = { T, API, S, e, err, can, d8, dia, opts, rowOpts, table, campo, inp, read, qs, sem, money, sec, meta, marcados, reabrir };
   const registrar = () => { for (const [k, [rot, fn]] of Object.entries(T)) window.lv186.addTab(k, rot, (el) => fn(el)); };
   // as partes seguintes (locavia-187 blocos B–D, no mesmo arquivo) acrescentam abas em T antes do registro

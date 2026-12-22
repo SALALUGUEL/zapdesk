@@ -3606,6 +3606,7 @@ function cqInput() {
     protection: f.querySelector('[name=protection]:checked')?.value || null,
     fees: $$('#cqFees [data-fee]:checked').map((x) => ({ code: x.dataset.fee, qty: 1 })),
     ...(Number(f.dataset.customerId) > 0 ? { customer_id: Number(f.dataset.customerId) } : {}), // 169: Tarifa Acordo do cliente (cotação aberta pela ficha do CRM)
+    ...(Number(f.elements.tariff_id?.value) > 0 ? { tariff_id: Number(f.elements.tariff_id.value) } : {}), // 187: tarifa de balcão nomeada (public/locavia-187.js preenche a lista)
   };
 }
 function quoteHtml(q, { title = 'Cotação' } = {}) {
@@ -3624,7 +3625,7 @@ function quoteHtml(q, { title = 'Cotação' } = {}) {
     </table>
     ${q.km.extraKmCents != null && q.km.franchiseKm != null ? `<p class="muted small-note">Km excedente: ${money(q.km.extraKmCents)} por km.</p>` : ''}
     <p class="muted small-note">Validade da proposta: ${q.validity_hours} horas após a aprovação.</p>
-    ${q.agreement ? `<p class="small-note"><span class="ds-badge">Tarifa Acordo ${esc(q.agreement.identifier)}</span> ${q.agreement.mode === 'percentual' ? `${String(q.agreement.discount_pct).replace('.', ',')}% sobre a diária de balcão${q.agreement.balcao_daily_cents ? ` (${money(q.agreement.balcao_daily_cents)})` : ''}` : 'diária fixa combinada com o cliente'}</p>` : ''}`; // 169
+    ${q.agreement ? `<p class="small-note"><span class="ds-badge">Tarifa Acordo ${esc(q.agreement.identifier)}</span> ${q.agreement.mode === 'percentual' ? `${String(q.agreement.discount_pct).replace('.', ',')}% sobre a diária de balcão${q.agreement.balcao_daily_cents ? ` (${money(q.agreement.balcao_daily_cents)})` : ''}` : 'diária fixa combinada com o cliente'}</p>` : ''}${q.tariff ? `<p class="small-note"><span class="ds-badge">Tarifa ${esc(q.tariff.name)}</span> diária de ${money(q.tariff.daily_cents)}${q.tariff.km_livre ? ' com km livre incluído' : ''}${q.tariff.channel ? ` · canal ${esc(q.tariff.channel)}` : ''}</p>` : ''}`; // 169 · 187
 }
 function cqRecalc() {
   clearTimeout(com.quoteTimer);
@@ -3753,6 +3754,7 @@ async function openComDetail(id) {
     f.elements.customer_email.value = d.customer_email || ''; f.elements.chat_id.value = d.chat_id || ''; f.elements.notes.value = d.notes || '';
     f.elements.model_id.value = d.input.model_id; f.elements.start.value = tsInput(d.input.start_at); f.elements.end.value = tsInput(d.input.end_at);
     f.elements.km_package.value = d.input.km_package;
+    if (f.elements.tariff_id) f.elements.tariff_id.value = d.input.tariff_id || ''; // 187
     const pr = f.querySelector(`[name=protection][value="${d.input.protection || ''}"]`); if (pr) pr.checked = true;
     (d.input.fees || []).forEach((x) => { const c = $(`#cqFees [data-fee="${x.code}"]`); if (c) c.checked = true; });
     com.editing = d.id;
