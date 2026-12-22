@@ -190,7 +190,8 @@ export function replicateTax(cid, actor, taxId, b = {}) {
 
 // ================================================================ 3. requisição de compra em PDF
 /** PDF da requisição em qualquer situação (antes de virar pedido sai como "Requisição de compra"). Mesma permissão e unidade da tela de Compras. */
-export function requisitionPdf(cid, actor, id) {
+/** `paraFornecedor` (204): a via que vai por e-mail ao fornecedor não leva as cotações dos concorrentes nem as assinaturas internas. */
+export function requisitionPdf(cid, actor, id, { paraFornecedor = false } = {}) {
   person(actor);
   const p = purchaseDetail(cid, actor, id);
   const blocks = [{ kind: 'title', text: p.po_code ? `Pedido de compra ${p.po_code}` : `Requisição de compra ${p.code}` },
@@ -200,11 +201,11 @@ export function requisitionPdf(cid, actor, id) {
     { kind: 'subtitle', text: 'Itens' }];
   p.items.forEach((i, k) => blocks.push({ kind: 'small', text: `${k + 1}. ${i.description} — ${String(i.qty).replace('.', ',')} ${i.unit} × R$ ${brl(i.unit_cents)} = R$ ${brl(i.total_cents)}` }));
   blocks.push({ kind: 'p', align: 'left', text: `Total estimado: R$ ${brl(p.total_cents)}` });
-  if (p.quotes.length) { blocks.push({ kind: 'subtitle', text: 'Cotações' }); for (const q of p.quotes) blocks.push({ kind: 'small', text: `${q.supplier_name || 'Fornecedor'} — R$ ${brl(q.total_cents)}${q.chosen ? ' (escolhida)' : ''}` }); }
+  if (p.quotes.length && !paraFornecedor) { blocks.push({ kind: 'subtitle', text: 'Cotações' }); for (const q of p.quotes) blocks.push({ kind: 'small', text: `${q.supplier_name || 'Fornecedor'} — R$ ${brl(q.total_cents)}${q.chosen ? ' (escolhida)' : ''}` }); }
   if (p.notes) blocks.push({ kind: 'small', text: `Observações: ${p.notes}` });
-  blocks.push({ kind: 'small', text: ' ' }, { kind: 'small', text: 'Solicitante: ______________________________      Aprovação: ______________________________' },
-    { kind: 'small', text: p.po_code ? '' : 'Este documento é uma requisição interna: ainda não é pedido de compra e não autoriza o fornecedor a entregar.' });
-  audit(cid, who(actor), 'compras.requisicao_impressa', 'purchase', p.id, { code: p.code });
+  if (!paraFornecedor) blocks.push({ kind: 'small', text: ' ' }, { kind: 'small', text: 'Solicitante: ______________________________      Aprovação: ______________________________' });
+  blocks.push({ kind: 'small', text: p.po_code ? '' : (paraFornecedor ? 'Este documento é um pedido de cotação: ainda não é pedido de compra e não autoriza a entrega.' : 'Este documento é uma requisição interna: ainda não é pedido de compra e não autoriza o fornecedor a entregar.') });
+  audit(cid, who(actor), 'compras.requisicao_impressa', 'purchase', p.id, { code: p.code, ...(paraFornecedor ? { via: 'fornecedor' } : {}) });
   return { filename: `${(p.po_code || p.code).toLowerCase()}.pdf`, content: buildPdf(blocks.filter((x) => x.text), { footer: p.po_code || p.code, ...marcaPdf(cid) }) };
 }
 

@@ -146,7 +146,7 @@ test('203 envio dos cinco documentos: PDF anexado, marca, registro, auditoria e 
     assert.equal(r.envios[0].to_email, to); assert.equal(r.envios[0].user_name, 'Ana Administradora');
   }
   // histórico do próprio registro
-  assert.match(db.prepare('SELECT body FROM fleet_work_order_events WHERE work_order_id = ? ORDER BY id DESC').pluck().get(x.osA), /enviado\(a\) por e-mail para oficina@exemplo\.test/);
+  assert.match(db.prepare('SELECT body FROM fleet_work_order_events WHERE work_order_id = ? ORDER BY id DESC').pluck().get(x.osA), /enviada por e-mail para oficina@exemplo\.test/);
   assert.match(db.prepare("SELECT justification FROM reservation_events WHERE request_id = ? AND action = 'email_fechamento'").pluck().get(x.resA), /zelia\.reserva@exemplo\.test/);
   assert.match(db.prepare("SELECT detail FROM contract_events WHERE contract_id = ? AND action = 'email_enviado'").pluck().get(x.ctA), /zelia\.reserva@exemplo\.test/);
   assert.match(db.prepare('SELECT body FROM purchase_events WHERE purchase_id = ? ORDER BY id DESC').pluck().get(x.reqA), /por e-mail para oficina@exemplo\.test/);

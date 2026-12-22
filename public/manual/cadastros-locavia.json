@@ -549,14 +549,14 @@
             "Confira o endereço em **Para** (vem do cadastro; troque se precisar), o **Assunto** e a **Mensagem**.",
             "Clique em **✉️ Enviar**. O PDF vai anexado e o envio fica registrado."
           ],
-          "obs": "O fechamento vai para o cliente; a ordem de serviço vai para a oficina ou o fornecedor."
+          "obs": "O fechamento vai para o cliente; a ordem de serviço vai para a oficina ou o fornecedor. O assunto e a assinatura levam o nome da empresa (o nome fantasia do CNPJ padrão, cadastrado em **Empresas**)."
         }
       ],
       "regras": [
-        "Tudo nesta aba é **só leitura**: nada é criado, cobrado ou enviado.",
+        "Os impressos são **só leitura**: nada é criado nem cobrado por aqui. O único envio é o do botão **✉️ Enviar por e-mail**, feito por você.",
         "Cada impresso respeita a mesma permissão e as mesmas unidades da tela de origem.",
         "A lista de notas de entrada **não** é a planilha contábil do contador: é uma lista simples das notas lançadas.",
-        "Envio por e-mail a partir desta aba **ainda não está disponível**. Baixe o arquivo e envie pelo seu canal.",
+        "O fechamento impresso ou enviado é o **resumo para o cliente**: mostra cada cobrança e o que a vistoria achou, sem as orientações internas de quem fecha.",
         "Os PDFs saem com a marca da empresa. Cada download fica registrado.",
         "**✉️ Enviar por e-mail**: só quem pode ver o documento consegue enviar. O envio fica na auditoria (quem enviou, para quem, qual documento). O Lion não envia."
       ],
@@ -759,7 +759,7 @@
             "Confira o endereço em **Para** (vem do cadastro; troque se precisar), o **Assunto** e a **Mensagem**.",
             "Clique em **✉️ Enviar**. O PDF vai anexado e o envio fica registrado."
           ],
-          "obs": "A carta vai em PDF, com o modelo escolhido. O texto para copiar e o PDF para baixar continuam disponíveis."
+          "obs": "A carta vai em PDF, com o modelo escolhido. O texto para copiar e o PDF para baixar continuam disponíveis. Depois de enviada, a carta aparece na ficha da multa (**🚗 Frota** › **🧾 Multas** › clique na multa), no quadro **✉️ Cartas enviadas por e-mail**: quando, para quem e por quem."
         }
       ],
       "regras": [
@@ -991,7 +991,7 @@
             "Confira o endereço em **Para** (vem do cadastro; troque se precisar), o **Assunto** e a **Mensagem**.",
             "Clique em **✉️ Enviar**. O PDF vai anexado e o envio fica registrado."
           ],
-          "obs": "O endereço sugerido é o e-mail do cadastro do fornecedor."
+          "obs": "O endereço sugerido é o e-mail do cadastro do fornecedor. O PDF que vai para o fornecedor leva os itens e as quantidades, **sem as cotações dos outros fornecedores** e sem as linhas de assinatura interna; o PDF do botão **⬇️ PDF** continua completo, para uso da empresa."
         }
       ],
       "regras": [

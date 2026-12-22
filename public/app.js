@@ -5652,6 +5652,7 @@ function renderMulta() {
     <div id="fmLig"></div>`;
   frPane('fmDetail');
   window.ligMultaBox?.(x, $('#fmLig')); // 107: defesa/recurso com o modelo do Jurídico (public/ligacoes.js)
+  window.fmFichaAfter?.(x, $('#fmDetail')); // 204: cartas desta multa enviadas por e-mail (public/frente-203.js)
 }
 $('#fmDetail').addEventListener('click', async (e) => {
   const t = e.target; const x = fm.cur;

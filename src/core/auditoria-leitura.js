@@ -167,6 +167,8 @@ const ENTIDADES = {
   fm_item_vehicles: 'Veículo do contrato (Fleet)', fm_item_services: 'Serviço do contrato (Fleet)', integration: 'Integração', lgpd_request: 'Pedido LGPD',
   bi_saved_report: 'Relatório salvo', saved_report: 'Relatório salvo', rent_extension: 'Prorrogação da locação', rent_swap: 'Troca de categoria',
   conversation: 'Conversa', message: 'Mensagem', task: 'Tarefa', document: 'Documento', supplier: 'Fornecedor', employee: 'Colaborador', session: 'Sessão',
+  // 204: documentos enviados por e-mail (frente 203)
+  doc_os: 'Ordem de serviço (e-mail)', doc_fechamento: 'Fechamento da locação (e-mail)', doc_contrato: 'Contrato (e-mail)', doc_multa: 'Carta de multa (e-mail)', doc_requisicao: 'Requisição ou pedido de compra (e-mail)',
 };
 const PALAVRAS_EN = { vehicle: 'veículo', vehicles: 'veículos', customer: 'cliente', contract: 'contrato', contracts: 'contratos', payment: 'pagamento',
   payments: 'pagamentos', item: 'item', items: 'itens', service: 'serviço', services: 'serviços', entry: 'lançamento', account: 'conta', order: 'pedido',

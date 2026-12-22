@@ -347,7 +347,7 @@
         ${t.id && !t.standard ? campo('Situação', `<select name="active"><option value="1"${t.active ? ' selected' : ''}>Ativo</option><option value="0"${t.active ? '' : ' selected'}>Desativado</option></select>`) : ''}
         <div class="ds-form-actions"><button type="button" class="btn ghost" data-fechar>Fechar</button><button class="btn primary">${t.id && !t.standard ? 'Salvar modelo' : 'Criar modelo'}</button></div></form>`;
     const desenhar = () => {
-      box.innerHTML = `${sec('Modelos de carta e de e-mail de multa', 'Escreva o texto da sua empresa com os campos entre chaves. Para usar, clique em "Carta" na multa. O sistema gera a carta em PDF ou o texto pronto; o envio não é feito por aqui.')}
+      box.innerHTML = `${sec('Modelos de carta e de e-mail de multa', 'Escreva o texto da sua empresa com os campos entre chaves. Para usar, clique em "Carta" na multa. O sistema gera a carta em PDF ou o texto pronto; para mandar daqui, use "Enviar por e-mail" (a carta vai em PDF anexo).')}
         ${table(['Modelo', 'Tipo', 'Situação', ''], [...m.list, ...m.defaults].map((t) => `<tr><td>${e(t.name)}${t.standard ? ` ${dsBadge('modelo de partida', 'muted')}` : ''}</td><td>${e(t.kind_label)}</td><td>${t.active ? 'Ativo' : 'Desativado'}</td>
           <td>${m.can_edit ? `<button type="button" class="btn small ghost" data-tpl="${t.id}">${t.standard ? 'Usar como base' : 'Editar'}</button>` : ''}</td></tr>`))}
         ${m.can_edit ? '<div class="ds-toolbar"><button type="button" class="btn" data-tpl="">+ Novo modelo</button></div>' : '<p class="ds-hint">🔒 Sem acesso para alterar modelos: precisa de "Editar a frota".</p>'}<div id="lv187MTF"></div>`;

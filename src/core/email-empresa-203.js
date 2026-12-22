@@ -17,6 +17,19 @@ export function empresaDoEmail(companyId) {
   return nome ? { companyId: id, nome, padrao: false } : { companyId: 1, nome: NOME_SAL, padrao: true };
 }
 
+/**
+ * Frente 204: nome da empresa como o cliente e o fornecedor a conhecem, para assunto, assinatura e cartas.
+ * O nome técnico do cadastro de empresas do sistema ("Empresa principal", que nasce com o banco) nunca vai para fora:
+ * vale o nome fantasia (ou a razão social) do CNPJ padrão da empresa; sem CNPJ cadastrado, o nome de `empresaDoEmail`.
+ */
+export function nomeDaEmpresa(companyId) {
+  const id = Number(companyId) > 0 ? Number(companyId) : 1;
+  let e = null;
+  try { e = db.prepare('SELECT fantasia, razao FROM legal_entities WHERE company_id = ? AND active = 1 ORDER BY is_default DESC, id LIMIT 1').get(id); } catch { e = null; }
+  const nome = String(e?.fantasia || e?.razao || '').replace(/[\r\n<>"]/g, ' ').trim().slice(0, 80);
+  return nome || empresaDoEmail(id).nome;
+}
+
 /** Troca o nome da SAL pelo da empresa conhecida (só fora da empresa 1). Texto da SAL e texto sem contexto ficam iguais. */
 export function textoDaEmpresa(companyId, texto) {
   const e = empresaDoEmail(companyId);

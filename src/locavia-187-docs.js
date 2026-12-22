@@ -15,6 +15,7 @@ import { scopeOf, vehicleInScope, notFound, unitClause } from './core/escopo.js'
 import { localDate } from './core/horas-uteis.js';
 import { buildPdf } from './ged/pdf.js';
 import { marcaPdf } from './core/marca.js';
+import { nomeDaEmpresa } from './core/email-empresa-203.js'; // 204: {{empresa}} com o nome que o cliente conhece
 import { INVOICE_UNIT_SQL } from './faturamento.js';
 import { draftDetail } from './faturamento-completo.js';
 import { carteiraDe, sqlCarteiraPorDoc } from './crm/carteira-197.js'; // 197: comparativo de clientes sem os de outra carteira
@@ -91,6 +92,8 @@ function fineFull(cid, actor, id) {
   if (!f || (scope && !vehicleInScope(cid, scope, f.vehicle_id))) throw notFound();
   return f;
 }
+/** 204: a multa, para quem pode vê-la (ver a frota + unidade do carro). Usada pela lista de envios da ficha. */
+export function fineVisible(cid, actor, id) { person(actor); requirePerm(actor, 'frota.ver'); return fineFull(cid, actor, id); }
 function templateOf(cid, ref) {
   const m = /^padrao-(\d)$/.exec(String(ref));
   if (m) {
@@ -111,7 +114,7 @@ export function fineLetter(cid, actor, fineId, templateRef, { pdf = false } = {}
   const t = templateOf(cid, templateRef);
   const car = f.vehicle_id ? db.prepare('SELECT brand, model FROM fleet_vehicles WHERE id = ? AND company_id = ?').get(f.vehicle_id, cid) : null;
   const v = {
-    empresa: db.prepare('SELECT name FROM companies WHERE id = ?').pluck().get(cid), hoje: br(today()), cliente: f.customer_name, documento: f.doc, condutor: f.driver_name,
+    empresa: nomeDaEmpresa(cid), hoje: br(today()), cliente: f.customer_name, documento: f.doc, condutor: f.driver_name,
     placa: f.plate, veiculo: car ? [car.brand, car.model].filter(Boolean).join(' ') : null, ait: f.ait, orgao: f.organ, data_infracao: br(f.infraction_date), hora_infracao: f.infraction_time,
     local: f.place, descricao: f.description, codigo: f.code, pontos: f.points, valor: f.amount_cents == null ? null : `R$ ${brl(f.amount_cents)}`,
     data_notificacao: br(f.notified_at), prazo_indicacao: br(f.indication_due), vencimento: br(f.payment_due),
@@ -119,7 +122,7 @@ export function fineLetter(cid, actor, fineId, templateRef, { pdf = false } = {}
   const subject = fill(t.subject, v); const body = fill(t.body, v);
   audit(cid, who(actor), 'frota.multa_carta_gerada', 'fleet_fine', f.id, { modelo: t.name, tipo: t.kind, pdf: !!pdf });
   if (!pdf) return { kind: t.kind, name: t.name, subject, body, missing: Object.keys(FINE_FIELDS).filter((k) => new RegExp(`\\{\\{\\s*${k}\\s*\\}\\}`).test(`${t.subject || ''} ${t.body}`) && (v[k] == null || v[k] === '')).map((k) => FINE_FIELDS[k]),
-    note: 'Texto gerado. O envio não é feito por aqui: copie para o seu e-mail ou imprima a carta.' };
+    note: 'Texto gerado. Para mandar daqui, use o botão "Enviar por e-mail" (a carta vai em PDF anexo); ou copie o texto para o seu e-mail, ou imprima a carta.' };
   const blocks = [{ kind: 'title', text: subject || t.name }];
   for (const par of body.split(/\n{2,}/)) for (const line of par.split('\n')) blocks.push({ kind: 'p', align: 'left', text: line || ' ' });
   return { filename: `multa-${String(f.plate).toLowerCase()}-${f.id}.pdf`, content: buildPdf(blocks, { footer: `Multa ${f.ait || f.id} · ${f.plate}`, ...marcaPdf(cid) }) };
