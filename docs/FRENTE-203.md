@@ -30,7 +30,11 @@ Ao lado do botão de imprimir/baixar o PDF aparece **✉️ Enviar por e-mail**.
 - **Anexo:** um PDF, limite de 10 MB (`ANEXO_GRANDE`, 413).
 - **Registro:** tabela `doc_emails` (migração aditiva `203_docs_email`): quem, para quem, qual documento, tamanho, se
   deu certo. Auditoria `documento.email_enviado` / `documento.email_falhou`. Também entra no histórico do registro
-  (OS, pedido de compra, reserva, contrato). A multa não tem histórico próprio: fica na auditoria e na janela.
+  (OS, pedido de compra, reserva, contrato). A multa não tem tabela de histórico: a ficha dela (Frota › Multas) mostra o
+  quadro **✉️ Cartas enviadas por e-mail**, lido de `doc_emails` (`GET /api/docs-email/multa/:id/envios`, frente 204).
+- **Frente 204 (homologação pela tela, ver docs/FRENTE-204.md):** assunto e assinatura levam o nome fantasia do CNPJ padrão
+  (nunca o nome técnico "Empresa principal"); a requisição/pedido de compra enviado ao fornecedor sai sem as cotações dos
+  concorrentes e sem as assinaturas internas; o fechamento sai sem as orientações internas de quem fecha.
 - Só por ação de uma pessoa logada. O Lion é recusado (403). Nenhum e-mail automático novo.
 
 Rotas (todas com login):
@@ -38,6 +42,7 @@ Rotas (todas com login):
 | Rota | O que faz | Permissão |
 |---|---|---|
 | `GET /api/docs-email/situacao` | diz se o e-mail do sistema está configurado | qualquer pessoa logada |
+| `GET /api/docs-email/:tipo/:id/envios` | envios já feitos do documento (ficha da multa; frente 204) | a de ver o documento |
 | `GET /api/docs-email/:tipo/:id` | dados da janela (destinatário, assunto, mensagem, envios anteriores) | a de ver o documento |
 | `POST /api/docs-email/:tipo/:id` | envia (`to`, `subject`, `message`, `modelo` na multa, `confirmar_reenvio`) | a de ver o documento |
 

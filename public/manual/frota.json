@@ -581,7 +581,8 @@
       "regras": [
         "A multa é repassada ao cliente pelo valor da multa mais a **taxa administrativa** (padrão de 20%, ajustável em **🧾 Faturamento › ⚙️ Parâmetros**).",
         "A cobrança ao cliente vira conta a receber no Financeiro; nada é cobrado sozinho.",
-        "A indicação do condutor ao órgão é feita por uma pessoa, fora do sistema; aqui fica o registro e o prazo."
+        "A indicação do condutor ao órgão é feita por uma pessoa, fora do sistema; aqui fica o registro e o prazo.",
+        "A ficha da multa mostra o quadro **✉️ Cartas enviadas por e-mail**: cada carta desta multa enviada pelo sistema, com a data, o endereço de destino e quem enviou. A carta é enviada em **🗂️ Cadastros LOCAVIA › 📎 Multa: anexos e cartas › ✉️ Carta › ✉️ Enviar por e-mail**."
       ],
       "duvidas": [
         [
@@ -771,6 +772,13 @@
         "carro reserva",
         "cliente do cadastro",
         "ligar chamado ao cliente"
+      ],
+      "imagens": [
+        {
+          "arquivo": "frota-assistencia.webp",
+          "legenda": "A ficha do chamado: situação e prazo no alto, o carro, o cliente ligado ao cadastro, o local e os botões do atendimento.",
+          "alt": "Ficha de um chamado de pane na Assistência 24h com o carro, o cliente do cadastro, o local, os prestadores e as mensagens prontas."
+        }
       ]
     },
     {

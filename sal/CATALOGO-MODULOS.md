@@ -1154,3 +1154,16 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Diretoria e BI | Rentabilidade com a unidade de quem pede; adiantamento de clientes por unidade | ✅ | src/bi.js; src/diretoria.js |
 | E-mail | Empresa do contexto nos e-mails do portal e no teste de e-mail | ✅ | src/core/email-empresa-203.js |
 
+## Frente 204 — homologação do envio por e-mail e fichas no celular (22/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Frota › Multas | Cartas enviadas por e-mail na ficha da multa | ✅ | src/docs-email-203.js, public/frente-203.js, test/204-a-envio-documentos.test.js |
+| Documentos por e-mail | Nome fantasia da empresa no assunto, na assinatura e no remetente (inclusive empresa não principal) | ✅ | src/core/email-empresa-203.js |
+| Compras | PDF da requisição ao fornecedor sem cotações de concorrentes e sem assinaturas internas | ✅ | src/locavia-187.js |
+| Locações › Fechamento | PDF do cliente sem orientações internas | ✅ | src/locavia-186.js |
+| Fichas de detalhe | Sem transbordo a 390 e 360 px | 🟡 | public/css/204.css, test/204-b-celular.test.js; falta aparelho real (P-204d) |
+| Contabilidade | Relatório para imprimir legível no celular | ✅ | src/contabilidade.js |
+| Reservas | PDF e e-mail da reserva com composição do preço conferida | ✅ | src/ged/pdf.js; docs/FRENTE-204.md |
+| Vistoria | Redução das fotos do laudo | 🟡 | componente não declarado (P-184e) |
+

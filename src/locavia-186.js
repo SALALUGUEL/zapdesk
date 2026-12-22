@@ -619,6 +619,13 @@ const quando = (v) => {
 };
 
 /** Resumo do fechamento da locação (RAC) para imprimir e entregar ao cliente. Os valores são os já gravados. */
+/**
+ * 204: a observação de cada linha do fechamento mistura o fato (o que a vistoria achou, quanto rodou) com a instrução
+ * para quem fecha ("informe o valor", "mudar pede justificativa"). O resumo impresso/enviado é para o CLIENTE: ficam
+ * só as frases de fato. Nada muda no fechamento gravado nem na tela de quem fecha.
+ */
+const INSTRUCAO_INTERNA = /informe o valor|ponha 0|pede justificativa|n[aã]o cadastrad[oa]|depende do contrato\/pol[ií]tica|^regra da empresa\/cliente/i;
+export const notaParaCliente = (note) => String(note || '').split(/(?<=[.!?])\s+(?=[A-ZÀ-Ú0-9])/).map((s) => s.trim()).filter((s) => s && !INSTRUCAO_INTERNA.test(s)).join(' ');
 export function closingPdf(cid, actor, id) {
   person(actor); requirePerm(actor, 'reservas.ver');
   const c = closingDetail(cid, id);
@@ -628,7 +635,7 @@ export function closingPdf(cid, actor, id) {
     { kind: 'subtitle', text: `Reserva ${c.reservation_code} · ${c.customer_name || ''}` },
     { kind: 'p', text: `Situação: ${c.status === 'fechado' ? 'Fechado' : 'Cancelado'} · Devolução: ${quando(c.returned_at)} · Diárias contratadas: ${c.days_contracted ?? '—'} · Diárias cobradas: ${c.days_charged ?? '—'}${c.km_driven != null ? ` · Km rodado: ${c.km_driven}` : ''}${c.franchise_km != null ? ` · Franquia: ${c.franchise_km} km` : ''}` },
     { kind: 'subtitle', text: 'Cobranças e créditos do fechamento' },
-    ...(lines.length ? lines.map((l) => ({ kind: 'p', text: `${l.kind === 'credito' ? '(−) ' : ''}${l.label}: R$ ${brl(l.amount_cents)}${l.note ? ` — ${l.note}` : ''}` })) : [{ kind: 'p', text: 'Sem cobranças nem créditos no fechamento.' }]),
+    ...(lines.length ? lines.map((l) => ({ kind: 'p', text: `${l.kind === 'credito' ? '(−) ' : ''}${l.label}: R$ ${brl(l.amount_cents)}${notaParaCliente(l.note) ? ` — ${notaParaCliente(l.note)}` : ''}` })) : [{ kind: 'p', text: 'Sem cobranças nem créditos no fechamento.' }]),
     { kind: 'p', text: `Cobranças: R$ ${brl(c.charges_cents)} · Créditos: R$ ${brl(c.credits_cents)} · Saldo do fechamento: R$ ${brl(c.net_cents)}` },
     { kind: 'small', text: `Fechado por ${c.closed_by_name || '—'} em ${dt(c.closed_at)}.${c.intact ? '' : ' ATENÇÃO: o registro deste fechamento foi alterado depois de gravado.'}` },
     { kind: 'small', text: 'Este resumo não é nota fiscal nem recibo de pagamento.' },

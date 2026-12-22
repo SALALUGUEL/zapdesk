@@ -276,5 +276,12 @@ export async function semear(api, { dataDir } = {}) {
   for (const n of ['Preço', 'Sem carro na categoria', 'Documentação incompleta']) await api.post('/api/locavia-186/tabelas/ocorrencia_negativa', { name: n });
   const motivos = await api.get('/api/locavia-186/tabelas/ocorrencia_negativa');
   if (Array.isArray(motivos) && motivos[0]) await api.post('/api/locavia-186/ocorrencias', { kind: 'desistencia', reason_id: motivos[0].id, customer_name: 'Cliente Exemplo Cinco', notes: 'Achou o valor alto para o período' });
+
+  // ---------------------------------------------------------------- Assistência 24h e e-mail do sistema (frente 204)
+  // Ficam por último: um chamado de exemplo ligado ao cadastro do cliente, e o e-mail do sistema apontado para um
+  // endereço que NÃO EXISTE (domínio reservado .example) só para a janela "Enviar por e-mail" aparecer pronta na
+  // imagem. Nada é enviado pelas capturas.
+  D.chamado = (await api.post('/api/assistencia/chamados', { plate: c3.plate, kind: 'pane', can_drive: '0', location: 'Avenida das Flores, em frente ao número 500 — Centro', description: 'Carro não dá partida', customer_name: k3.name, customer_id: k3.id })).id;
+  await api.put('/api/portal/settings', { mail: { host: 'smtp.locadora-exemplo.example', port: 465, secure: true, user: '', from: 'atendimento@locadora-exemplo.example', from_name: 'Locadora Exemplo' } });
   return D;
 }

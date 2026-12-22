@@ -4,22 +4,22 @@ Este arquivo responde a uma pergunta: **o que falta, e de quem depende?** Cada p
 
 ## Quadro-resumo
 
-Situação em **22/12/2026** (frente 202), conferida no código, nos testes e no histórico.
+Situação em **22/12/2026** (frente 204), conferida no código, nos testes e no histórico.
 
 | Situação | Quantidade |
 |---|---|
-| Abertas — dependem do dono | 94 |
+| Abertas — dependem do dono | 95 |
 | Abertas — dependem de terceiros | 32 |
-| Abertas — desenvolvimento | 16 |
-| Resolvidas | 116 |
-| **Total de pendências** | **258** |
+| Abertas — desenvolvimento | 15 |
+| Resolvidas | 120 |
+| **Total de pendências** | **262** |
 
 Dentro de "dependem do dono":
 
 | Grupo | Quantidade |
 |---|---|
 | Ações do dono (com passo a passo) | 22 |
-| Decisões do dono | 43 |
+| Decisões do dono | 44 |
 | Contratações e credenciais | 6 |
 | Adiadas pelo dono | 3 |
 | Tarefas da equipe | 12 |
@@ -172,6 +172,7 @@ Nenhuma destas trava o uso: o sistema segue no padrão da última coluna até a 
 | **P-08** | Autorizar (ou não) um servidor separado só para testes (homologação). Pode ter custo. | Cada versão é testada por testes automáticos e navegador antes de publicar; não há ambiente separado. |
 | **P-203a** | A equipe deve poder recuperar a própria senha sozinha ("esqueci minha senha")? Por qual canal: WhatsApp ou e-mail? | Não existe: quem esquece pede ao administrador, que troca a senha na Equipe. |
 | **P-203d** | Mostrar o "adiantamento de clientes" em alguma tela do painel de indicadores? | O cálculo por unidade está pronto; aparece só na Diretoria. |
+| **P-204c** | No pedido de cotação enviado ao fornecedor por e-mail, mostrar ou esconder o "Total estimado" (o preço que a empresa estimou)? | O PDF do fornecedor já sai sem as cotações dos concorrentes e sem as assinaturas internas, mas ainda mostra o total estimado. |
 
 ### 3. Contratações e credenciais (cadastro fora do sistema; podem ter custo)
 
@@ -294,20 +295,19 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 |---|---|---|
 | **P-170-02** | Conferir o código da operação fiscal (CFOP) da nota de entrada contra a tabela oficial. | Só o formato (4 dígitos) é conferido. |
 | **P-170-07** | Conferir no manual oficial a regra do dígito verificador da chave da nota fiscal eletrônica. Não confirmado: o portal estava fora do ar em 21/12. | A chave é aceita pelo formato. |
-| **P-193e** | Abrir o PDF e o e-mail da reserva e conferir, olhando, a composição do preço. Não confirmado se a homologação da frente 200 cobriu. | Conferido só pelas linhas geradas. |
-| **P-179d** | Relatório da contabilidade abrir bem no celular. | Abre com o desenho de computador. |
 | **P-197f** | Avaliar um registro interno quando alguém tenta abrir a ficha de cliente de outra carteira. | A tentativa não fica na auditoria (de propósito, para não revelar que o cliente existe). |
-| **P-184e** | Declarar o componente que reduz as fotos do laudo da vistoria. | Sem ele, as miniaturas do laudo entram sem redução (arquivo maior). |
+| **P-184e** | Declarar o componente que reduz as fotos do laudo da vistoria ("sharp"). Conferido na frente 204: ele não está entre as dependências declaradas; só existe na pasta de instalação porque outro componente o traz como opcional. Declarar é dependência nova e pede decisão. | Sem ele, as miniaturas do laudo entram sem redução (arquivo maior). Nada foi instalado. |
 | **P-201b** | Pôr um nome comum ao lado dos identificadores de integração que ainda aparecem na tela (avisos automáticos, variáveis de modelos, pastas do Dropbox). | Aparecem como nomes técnicos, porque são usados assim na integração. |
-| **P-198b** | Tirar as imagens dos capítulos do Manual que ainda não têm (Funil de clientes, Rascunhos do Fleet e outros) e refazer as imagens sempre que uma tela mudar. | Esses capítulos estão só em texto. |
+| **P-198b** | Tirar as imagens dos capítulos do Manual que ainda não têm e refazer as imagens sempre que uma tela mudar. A frente 204 incluiu sete (Funil de clientes, Rascunhos do Fleet, A faturar, Auditoria, Assistência 24h, Impressos e a janela Enviar por e-mail). | Os demais capítulos sem imagem continuam só em texto (a maioria em Ajustes, RH, Compliance, Marketing, Fiscal e Jurídico). |
 | **P-198c** | Avaliar: banco novo nasce com o CNPJ, telefone e e-mail reais da SAL; ambientes de demonstração precisam trocar esses dados. | O gerador de imagens do Manual já troca. |
+| **P-204a** | Aumentar a área de toque dos links de texto dentro das janelas no celular (por exemplo "← Voltar" no lançamento novo do Financeiro), hoje com 32 px por uma regra antiga da folha de estilo geral. | Funciona, mas o alvo é menor que os 40 px do padrão. |
+| **P-204b** | Usar o nome fantasia da empresa (e não o nome interno "Empresa principal") também nos outros documentos que ainda usam o nome interno: Frota, RH e painel executivo. | Os documentos enviados por e-mail e a carta de multa já usam o nome certo (frente 204). |
+| **P-204d** | Incluir no roteiro de QA a medição das fichas e janelas de detalhe a 390 px e 360 px (passos em `docs/FRENTE-204.md`) e repetir em um aparelho real. | Medido na frente 204 com navegador automatizado: sem transbordo nas telas listadas. |
 | **P-179c** | Refinar a trava de "desfazer lote" da migração, que compara o horário com precisão de 1 segundo. | Faturas em aberto já têm trava própria. |
 | **P-189b** | Trocar as esperas fixas curtas de alguns testes automáticos. | Passam hoje; podem falhar num servidor muito mais lento. |
 | **P-189c** | Validar dois testes de troca de senha em datas futuras. | Não foram validados com a data simulada. |
 | **P-189d** | Ampliar a simulação de datas dos testes (hoje 11 datas até 06/2030). | Não cobre o ano todo. |
 | **P-196f** | Endurecer a política de estilos da página (trabalho grande, ganho pequeno). | Segue como está. |
-| **P-203b** | Guardar no histórico da própria multa o envio da carta por e-mail. | O envio fica na auditoria e na lista de envios da janela. |
-| **P-203c** | Ajustar a ficha do carro (Frota) para não passar da largura da tela no celular. | A ficha transborda na horizontal no celular (já era assim antes da frente 203). |
 
 ## Resolvidas
 
@@ -431,6 +431,10 @@ Inclui o que foi decidido e aplicado, o que foi encerrado por decisão do dono e
 | **P-183l** | 22/12/2026, frente 203 (rentabilidade com a unidade de quem pede) | `src/bi.js`, `src/diretoria.js`, testes 203 |
 | **P-179b** | 22/12/2026, frente 203 (e-mails do portal com a empresa do contexto) | `src/core/email-empresa-203.js` |
 | **P-199f** | 22/12/2026, frente 203 (tela do carro reservado para cliente) | `src/frota/reservado-203.js`, testes 203 |
+| **P-203b** | 22/12/2026, frente 204 (cartas enviadas por e-mail aparecem na ficha da multa) | `src/docs-email-203.js` (`enviosDoDocumento`), `public/frente-203.js`, `test/204-a-envio-documentos.test.js` |
+| **P-203c** | 22/12/2026, frente 204 (ficha do carro e demais fichas sem transbordo a 390 px e 360 px) | `public/css/204.css`, `test/204-b-celular.test.js`, medição em `docs/FRENTE-204.md` |
+| **P-179d** | 22/12/2026, frente 204 (relatório da contabilidade na largura do celular) | `src/contabilidade.js` (`reportFile`), `test/204-b-celular.test.js` |
+| **P-193e** | 22/12/2026, frente 204 (PDF e e-mail da reserva abertos e lidos; sinal do desconto corrigido no PDF) | `src/ged/pdf.js`, `test/204-a-envio-documentos.test.js`, conferência em `docs/FRENTE-204.md` |
 
 ## Histórico por frente
 
@@ -769,3 +773,10 @@ Resolvidas: P-186h, P-187a, P-200g, P-182e, P-183l, P-179b, P-199f.
 - P-203d (dono): mostrar ou não o "adiantamento de clientes" no painel de indicadores.
 - P-203e (operação): com o e-mail de envio configurado, fazer um envio real de cada um dos cinco documentos.
 
+### Frente 204 — homologação do envio de documentos por e-mail e fichas no celular (22/12/2026)
+Resolvidas: P-203b (cartas enviadas na ficha da multa), P-203c (fichas sem transbordo no celular), P-179d (relatório da contabilidade no celular), P-193e (PDF e e-mail da reserva conferidos).
+Continuam abertas, com situação atualizada: P-184e (componente das miniaturas não declarado; nada instalado), P-198b (sete imagens novas no Manual; faltam os demais capítulos).
+- P-204a (dev, baixa): links de texto dentro de janelas com 32 px de toque no celular (regra antiga da folha de estilo geral).
+- P-204b (dev, baixa): nome interno da empresa ("Empresa principal") ainda usado em documentos da Frota, do RH e do painel executivo.
+- P-204c (dono): mostrar ou esconder o "Total estimado" no pedido de cotação enviado ao fornecedor.
+- P-204d (QA): incluir a medição a 390 px e 360 px no roteiro de QA e repetir em aparelho real.

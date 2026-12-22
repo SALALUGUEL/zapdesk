@@ -193,6 +193,13 @@
         "a faturar",
         "pendente de faturamento",
         "faturar locação"
+      ],
+      "imagens": [
+        {
+          "arquivo": "faturamento-a-faturar.webp",
+          "legenda": "O que já foi encerrado e ainda não virou fatura aparece nesta lista, com o valor que falta faturar.",
+          "alt": "Aba A faturar do Faturamento com a origem Contratos encerrados, o botão Faturar selecionados e um pedido de exemplo com o valor a faturar."
+        }
       ]
     },
     {

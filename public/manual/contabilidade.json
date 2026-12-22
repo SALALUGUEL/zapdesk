@@ -164,7 +164,8 @@
             "Abra **📒 Contabilidade** e clique na aba **⚖️ Balancete**.",
             "Escolha o período.",
             "Use **🖨️ Imprimir**, **⬇️ CSV** ou **⬇️ Excel**."
-          ]
+          ],
+          "obs": "**🖨️ Imprimir** abre o relatório em outra aba. No celular ele abre na largura da tela; quando a tabela é mais larga que a tela, ela rola de lado dentro do próprio quadro. Na impressão (ou ao salvar em PDF) a tabela sai inteira."
         }
       ],
       "regras": [

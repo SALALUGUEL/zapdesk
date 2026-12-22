@@ -185,6 +185,13 @@
         "rascunho fleet",
         "aprovar fatura",
         "emitir fatura"
+      ],
+      "imagens": [
+        {
+          "arquivo": "fleet-rascunhos.webp",
+          "legenda": "Os rascunhos de fatura ficam aqui até alguém conferir e aprovar. Sem rascunho, a tela diz de onde eles vêm.",
+          "alt": "Aba Rascunhos e faturas do Fleet com o filtro de situação e o aviso de que ainda não há rascunhos."
+        }
       ]
     },
     {

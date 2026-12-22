@@ -35,7 +35,8 @@ import { purchaseDetail } from './compras.js';
 import { contractRowForPage, CONTRACT_STATUS, fmtDateTime } from './contracts/store.js';
 import { orderPdf, closingPdf } from './locavia-186.js';
 import { requisitionPdf } from './locavia-187.js';
-import { fineLetter } from './locavia-187-docs.js';
+import { fineLetter, fineVisible } from './locavia-187-docs.js';
+import { nomeDaEmpresa, comEmpresa } from './core/email-empresa-203.js';
 
 migration('203_docs_email', (d) => {
   d.exec(`
@@ -61,7 +62,7 @@ function pessoa(actor) {
   if (actor?.type !== 'user' || !actor.user?.id) throw new PermissionError('Só uma pessoa envia documento por e-mail, clicando no botão. O Lion e as rotinas não enviam.');
   return actor.user;
 }
-const empresaNome = (cid) => db.prepare('SELECT name FROM companies WHERE id = ?').pluck().get(cid) || 'SAL Aluguel de Carros';
+const empresaNome = (cid) => nomeDaEmpresa(cid); // 204: nunca o nome técnico "Empresa principal"
 const emailOk = (v) => { const s = String(v || '').trim().toLowerCase(); return s && isEmail(s) ? s : ''; };
 const fornecedor = (cid, id) => (id ? db.prepare('SELECT id, name, email FROM suppliers WHERE id = ? AND company_id = ?').get(Number(id), cid) || null : null);
 /** E-mail do cadastro do cliente — só para quem vê esse cliente (restrição por carteira, frente 197). */
@@ -102,11 +103,11 @@ function contratoPdf(cid, k) {
 // Cada tipo: ver(cid, actor, id, extra) confere a permissão e a unidade (as mesmas da tela) e devolve os dados do
 // envio — { ref_id, code, rotulo, to, to_nome, subject, text, emissor?, pdf(), historico(texto) }.
 export const TIPOS = {
-  os: { rotulo: 'Ordem de serviço', para: 'oficina / fornecedor', permissao: 'manutencao.ver' },
-  fechamento: { rotulo: 'Fechamento da locação', para: 'cliente', permissao: 'reservas.ver' },
-  contrato: { rotulo: 'Contrato de locação', para: 'cliente', permissao: 'contratos.ver' },
-  multa: { rotulo: 'Carta de multa', para: 'cliente / condutor', permissao: 'frota.ver' },
-  requisicao: { rotulo: 'Requisição / pedido de compra', para: 'fornecedor', permissao: 'compras.solicitar, compras.gerenciar ou compras.aprovar (a mesma de ver a requisição)' },
+  os: { rotulo: 'Ordem de serviço', enviado: 'enviada', para: 'oficina / fornecedor', permissao: 'manutencao.ver' },
+  fechamento: { rotulo: 'Fechamento da locação', enviado: 'enviado', para: 'cliente', permissao: 'reservas.ver' },
+  contrato: { rotulo: 'Contrato de locação', enviado: 'enviado', para: 'cliente', permissao: 'contratos.ver' },
+  multa: { rotulo: 'Carta de multa', enviado: 'enviada', para: 'cliente / condutor', permissao: 'frota.ver' },
+  requisicao: { rotulo: 'Requisição / pedido de compra', enviado: 'enviado', para: 'fornecedor', permissao: 'compras.solicitar, compras.gerenciar ou compras.aprovar (a mesma de ver a requisição)' },
 };
 const evento = (tabela, coluna) => (id, u, texto) => db.prepare(`INSERT INTO ${tabela} (${coluna}, user_id, body, at) VALUES (?, ?, ?, ?)`).run(id, u.id, String(texto).slice(0, 500), now());
 const VER = {
@@ -164,12 +165,12 @@ const VER = {
     const p = purchaseDetail(cid, actor, id); // mesma permissão e unidade da tela de Compras
     const f = fornecedor(cid, p.supplier_id);
     const code = p.po_code || p.code;
-    return { ref_id: p.id, code, to: emailOk(f?.email), to_nome: f?.name || p.supplier_name || '',
+    return { ref_id: p.id, code, to: emailOk(f?.email), to_nome: f?.name || p.supplier_name || '', rotulo: p.po_code ? 'Pedido de compra' : 'Requisição de compra', enviado: p.po_code ? 'enviado' : 'enviada',
       subject: `${p.po_code ? 'Pedido de compra' : 'Requisição de compra'} ${code} — ${empresaNome(cid)}`,
       text: corpo(`Olá${p.supplier_name ? `, ${p.supplier_name}` : ''}.`, p.po_code
         ? `Segue em anexo o pedido de compra ${code}.\nPor favor, confirme o recebimento e o prazo de entrega respondendo este e-mail.`
         : `Segue em anexo a requisição de compra ${code}, para cotação.\nEste documento ainda não é pedido de compra e não autoriza a entrega.`, cid, u),
-      pdf: () => requisitionPdf(cid, actor, p.id), historico: (t) => evento('purchase_events', 'purchase_id')(p.id, u, t) };
+      pdf: () => requisitionPdf(cid, actor, p.id, { paraFornecedor: true }), /* 204: sem as cotações dos concorrentes */ historico: (t) => evento('purchase_events', 'purchase_id')(p.id, u, t) };
   },
 };
 function dados(cid, actor, kind, id, extra) {
@@ -198,6 +199,17 @@ export function emailPreview(cid, actor, kind, id, extra = {}, { mailer = null }
   const s = situacaoDoEmail(mailer || mailerMod);
   return { kind, kind_label: TIPOS[kind].rotulo, para: TIPOS[kind].para, id: d.ref_id, code: d.code, to: d.to, to_nome: d.to_nome, subject: d.subject, message: d.text,
     modelo: d.modelo || null, faltando: d.faltando || [], email_configurado: s.ok, falta: s.falta, limite_mb: MAX_PDF_BYTES / 1024 / 1024, envios: envios(cid, kind, d.ref_id) };
+}
+
+/**
+ * Frente 204 (P-203b): envios por e-mail já feitos de um documento, para a ficha do próprio registro. Só leitura; a
+ * mesma conferência de quem vê o documento. A multa não tem tabela de histórico: a ficha dela mostra esta lista.
+ */
+export function enviosDoDocumento(cid, actor, kind, id) {
+  pessoa(actor);
+  if (!Object.hasOwn(VER, kind) || !/^\d{1,12}$/.test(String(id))) throw fail('NAO_ENCONTRADO', 'Documento não encontrado', 404);
+  const refId = kind === 'multa' ? fineVisible(cid, actor, Number(id)).id : dados(cid, actor, kind, id, {}).ref_id;
+  return { kind, id: refId, envios: envios(cid, kind, refId) };
 }
 
 const emAndamento = new Set(); // envios em curso neste processo (duplo clique)
@@ -230,7 +242,8 @@ export async function sendDocEmail(cid, actor, kind, id, b = {}, { mailer = null
       .run(cid, kind, d.ref_id, String(d.code || '').slice(0, 80), to, subject, pdf.filename, pdf.content.length, ok ? 1 : 0, erro ? String(erro).slice(0, 300) : null, u.id, now());
     const det = { documento: TIPOS[kind].rotulo, codigo: d.code, para: to, arquivo: pdf.filename };
     try {
-      await mail.sendMail({ companyId: cid, emissor: d.emissor || pdf.emissor || [], to, subject, text, attachments: [{ filename: pdf.filename, content: pdf.content, contentType: 'application/pdf' }] });
+      // 204: documento de empresa que não é a principal sai com o NOME dela como remetente (o endereço SMTP é um só)
+      await mail.sendMail(comEmpresa(cid, { companyId: cid, emissor: d.emissor || pdf.emissor || [], to, subject, text, attachments: [{ filename: pdf.filename, content: pdf.content, contentType: 'application/pdf' }] }));
     } catch (err) {
       grava(false, err.message);
       audit(cid, { type: 'user', id: u.id }, 'documento.email_falhou', `doc_${kind}`, d.ref_id, { ...det, erro: String(err.message).slice(0, 200) });
@@ -238,7 +251,7 @@ export async function sendDocEmail(cid, actor, kind, id, b = {}, { mailer = null
     }
     db.transaction(() => {
       grava(true, null);
-      if (d.historico) d.historico(`✉️ ${TIPOS[kind].rotulo} enviado(a) por e-mail para ${to} (${pdf.filename})`);
+      if (d.historico) d.historico(`✉️ ${d.rotulo || TIPOS[kind].rotulo} ${d.enviado || TIPOS[kind].enviado} por e-mail para ${to} (${pdf.filename})`);
       audit(cid, { type: 'user', id: u.id }, 'documento.email_enviado', `doc_${kind}`, d.ref_id, det);
     })();
     return { ok: true, to, arquivo: pdf.filename, envios: envios(cid, kind, d.ref_id) };
@@ -258,6 +271,7 @@ export function docsEmail203Router({ auth }) {
     }
   };
   r.get('/situacao', auth, wrap(() => ({ ...situacaoDoEmail(), tipos: TIPOS })));
+  r.get('/:kind/:id/envios', auth, wrap((req) => enviosDoDocumento(cid(req), actor(req), req.params.kind, req.params.id))); // 204
   r.get('/:kind/:id', auth, wrap((req) => emailPreview(cid(req), actor(req), req.params.kind, req.params.id, req.query || {})));
   r.post('/:kind/:id', auth, wrap((req) => sendDocEmail(cid(req), actor(req), req.params.kind, req.params.id, req.body || {})));
   return r;

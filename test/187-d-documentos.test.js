@@ -54,7 +54,7 @@ test('187.12 modelos de carta e e-mail de multa: padrão de partida, edição, c
   const t0 = D.fineLetter(1, frota, fineA, 'padrao-0');
   assert.match(t0.body, /Cliente Exemplo/); assert.match(t0.body, /DOC1A11/); assert.match(t0.body, /R\$ 195,23/); assert.match(t0.body, /04\/02\/2027/);
   assert.doesNotMatch(t0.body, /\{\{/, 'nenhum campo sobra sem preencher');
-  assert.match(t0.note, /não é feito por aqui/);
+  assert.match(t0.note, /Enviar por e-mail/);
   const pdf = D.fineLetter(1, frota, fineA, 'padrao-0', { pdf: true });
   assert.equal(pdf.content.subarray(0, 5).toString(), '%PDF-'); assert.match(pdf.filename, /^multa-doc1a11-/);
   // escopo

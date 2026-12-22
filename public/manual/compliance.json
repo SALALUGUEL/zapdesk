@@ -308,6 +308,13 @@
         "log",
         "quem fez",
         "histórico de ações"
+      ],
+      "imagens": [
+        {
+          "arquivo": "compliance-auditoria.webp",
+          "legenda": "A auditoria conta, em português comum, quem fez o quê e quando. Os filtros do alto acham um registro; os botões CSV e Excel levam a lista para a planilha.",
+          "alt": "Aba Auditoria com filtros de data, pessoa e ação e a tabela com quando, quem, ação, registro e detalhe."
+        }
       ]
     },
     {

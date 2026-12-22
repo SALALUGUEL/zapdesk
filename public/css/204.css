@@ -1,0 +1,20 @@
+/* Frente 204 — nada passa da largura da tela no celular (390 px e 360 px), nas fichas e janelas de detalhe.
+   Padrão do DS (docs/UX-PADRAO.md): a janela nunca rola de lado; tabela larga rola dentro do próprio bloco
+   (.ds-table-wrap) ou vira cartões. Este arquivo só corrige o que media mais largo que a tela.
+   Usa as variáveis do public/css/ds.css. */
+
+/* 1. Bloco de coluna única (.ds-section, .ds-page, corpo de janela): o filho não empurra a largura do bloco.
+      Causa do transbordo da ficha do carro (P-203c): a seção é uma grade de uma coluna e a tabela de dentro
+      esticava a coluna até a largura inteira da tabela (579 px numa tela de 390 px). Com largura mínima zero no
+      filho, a coluna fica do tamanho da tela e a tabela rola dentro do .ds-table-wrap dela. */
+.ds-section > *, .ds-page > *, .ds-dlg-body > * { min-width: 0; }
+
+/* 2. Alvo de toque de pelo menos 40 px no celular (docs/UX-PADRAO.md) onde media menos:
+      o ✕ das janelas pequenas do DS que não usam data-close ("Enviar por e-mail", "Carteira de vendedores": 32 px),
+      os títulos de abrir/fechar sem estilo próprio ("Informar local de entrega/retirada", "Campos disponíveis",
+      "Ver os números do gráfico": 22 a 29 px) e os botões de liga/desliga da tabela da Equipe (19 px). */
+@media (max-width: 800px) {
+  .ds-dlg .dlg-head .icon { width: 42px; height: 42px; min-width: 42px; min-height: 42px; flex-shrink: 0; }
+  .fr-box > summary, .dlg details > summary:not([class]) { min-height: 40px; padding-block: 9px; box-sizing: border-box; }
+  .dept-toggle { min-height: 40px; }
+}

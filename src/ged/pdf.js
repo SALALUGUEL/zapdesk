@@ -21,10 +21,12 @@ const W = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333,
 // Caracteres fora do Latin-1 que a WinAnsi tem em 0x80..0x9F.
 const WIN = { '€': 0x80, '‚': 0x82, '„': 0x84, '…': 0x85, '‘': 0x91, '’': 0x92, '“': 0x93, '”': 0x94, '•': 0x95, '–': 0x96, '—': 0x97, '™': 0x99 };
 
+// 204: sinais comuns nos textos do sistema que a WinAnsi não tem — saem escritos com letras simples, não como "?".
+const TROCA = { '→': '->', '←': '<-', '↔': '<->', '⇒': '=>', '−': '-', '‑': '-', '‐': '-', '≥': '>=', '≤': '<=', '≠': '<>', '✓': 'x', '✔': 'x', '\u202f': ' ', '\u2009': ' ' };
 /** Converte o texto para bytes WinAnsi (o que não existe vira "?"). */
 export function toWinAnsi(s) {
   const out = [];
-  for (const ch of String(s ?? '').normalize('NFC')) {
+  for (const ch of String(s ?? '').normalize('NFC').replace(/[→←↔⇒−‑‐≥≤≠✓✔\u202f\u2009]/g, (c) => TROCA[c])) {
     const c = ch.codePointAt(0);
     if (WIN[ch]) out.push(WIN[ch]);
     else if (c === 9) out.push(32);

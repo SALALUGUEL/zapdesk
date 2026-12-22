@@ -84,6 +84,24 @@
     return d;
   }
   window.docEmail203 = abrirEmail;
+
+  // 204 (P-203b): a ficha da multa mostra as cartas já enviadas por e-mail (a multa não tem histórico próprio; a
+  // lista vem dos envios registrados). Quem não vê a multa não chega aqui; falha na consulta não quebra a ficha.
+  const chainMulta = window.fmFichaAfter;
+  window.fmFichaAfter = async (x, root) => {
+    chainMulta?.(x, root);
+    if (!root || !x?.id) return;
+    let r;
+    try { r = await api(`/api/docs-email/multa/${x.id}/envios`); } catch { return; }
+    if (!root.isConnected || root.querySelector('[data-f204-envios]')) return;
+    const box = document.createElement('div');
+    box.className = 'ds-section f203-multa-envios'; box.dataset.f204Envios = String(x.id);
+    box.innerHTML = `<h4 class="ds-section-title">✉️ Cartas enviadas por e-mail</h4>${r.envios?.length
+      ? `<ul class="f203-envios">${r.envios.map((e) => `<li><span class="ds-badge ${e.ok ? 'ok' : 'danger'}">${e.ok ? 'Enviada' : 'Falhou'}</span> ${E(dsDateTime(e.created_at))} · para <b>${E(e.to_email)}</b>${e.user_name ? ` · por ${E(e.user_name)}` : ''}<br><small>${E(e.subject || '')}${e.ok ? '' : ` — ${E(e.error || '')}`}</small></li>`).join('')}</ul>`
+      : '<p class="f203-nota">Nenhuma carta desta multa foi enviada por e-mail. Para enviar: Cadastros LOCAVIA › 📎 Multa: anexos e cartas › ✉️ Carta › Enviar por e-mail.</p>'}`;
+    const lig = root.querySelector('#fmLig');
+    if (lig) lig.before(box); else root.appendChild(box);
+  };
   // qualquer botão data-email203="tipo:id" (telas das frentes 186/187 e o cartão do contrato)
   document.addEventListener('click', (ev) => {
     const b = ev.target.closest?.('[data-email203]');
