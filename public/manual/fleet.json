@@ -1,0 +1,262 @@
+{
+  "id": "fleet",
+  "titulo": "Fleet (contratos de frota para empresas)",
+  "icone": "📑",
+  "grupo": "operacao",
+  "btn": "#btnFleet",
+  "dlg": "fmDlg",
+  "acesso": {
+    "perms": [
+      "fleet.ver"
+    ]
+  },
+  "resumo": "Locação de longo prazo para empresas: contrato master, os contratos de cada carro, cálculo do ciclo, medição, faturamento e tarifas.",
+  "capitulos": [
+    {
+      "id": "contratos-master",
+      "titulo": "Contratos master",
+      "aba": "fmMasters",
+      "rotulo": "📑 Contratos master",
+      "acesso": {
+        "perms": [
+          "fleet.ver"
+        ],
+        "nota": "Cadastrar e alterar: permissão de editar o Fleet. Encerrar: permissão de encerrar."
+      },
+      "serve": "Cadastrar o contrato guarda-chuva com a empresa cliente e, dentro dele, o contrato de cada carro.",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar um contrato master",
+          "passos": [
+            "Abra **📑 Fleet**. A aba **📑 Contratos master** abre primeiro.",
+            "Clique em **+ Novo contrato master**.",
+            "Informe o cliente, a vigência, as condições e os itens (modelos, prazos e valores).",
+            "Salve. Dentro do master, clique em **Gerar contratos** para criar o contrato de cada carro."
+          ]
+        },
+        {
+          "titulo": "Movimentar os carros do contrato",
+          "passos": [
+            "Abra o master e o contrato do carro.",
+            "Use **Movimentar: saída** quando o carro é entregue e **Movimentar: entrada** quando volta.",
+            "Use **Substituir veículo** para trocar o carro e **Encerrar contrato** no fim."
+          ]
+        }
+      ],
+      "regras": [
+        "Cliente inadimplente fica **bloqueado** para novo contrato ou novo ciclo. Só o administrador desbloqueia (**Desbloquear (administrador)**), com motivo.",
+        "Desconto acima do limite segue a alçada de desconto.",
+        "Nada é apagado sem registro: as exclusões ficam no histórico do contrato."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum contrato master”.",
+          "Cadastre o primeiro contrato master."
+        ]
+      ],
+      "chaves": [
+        "fleet",
+        "contrato master",
+        "frota terceirizada",
+        "locação mensal",
+        "longo prazo",
+        "substituir veículo"
+      ]
+    },
+    {
+      "id": "faturar",
+      "titulo": "Faturar contrato master",
+      "aba": "fmFaturar",
+      "rotulo": "🧮 Faturar contrato master",
+      "acesso": {
+        "perms": [
+          "fleet.ver"
+        ],
+        "nota": "Calcular, fechar e faturar exige a permissão de faturar o Fleet."
+      },
+      "serve": "Calcular o valor do ciclo de cada carro e gerar o rascunho da fatura.",
+      "tarefas": [
+        {
+          "titulo": "Calcular e faturar o ciclo",
+          "passos": [
+            "Abra **📑 Fleet** e clique na aba **🧮 Faturar contrato master**.",
+            "Escolha o master e o período e clique em **Pesquisar**.",
+            "Marque os contratos e clique em **Calcular**.",
+            "Confira e clique em **Fechar** (trava o cálculo).",
+            "Clique em **Faturar (gera rascunho)**. Se o cliente exige medição, clique em **Gerar medição**."
+          ]
+        }
+      ],
+      "regras": [
+        "**Calcular** monta os valores: locação proporcional aos dias, descontos, km excedente pela franquia, serviços e encerramento.",
+        "**Faturar gera só o rascunho.** A fatura só existe quando uma pessoa com a permissão de aprovar aprova em **🧾 Rascunhos e faturas**.",
+        "**Reabrir** desfaz o fechamento para corrigir."
+      ],
+      "duvidas": [
+        [
+          "Não consigo faturar.",
+          "O ciclo precisa estar calculado e fechado. Se o master exige medição, ela precisa estar aprovada."
+        ]
+      ],
+      "chaves": [
+        "faturar fleet",
+        "ciclo",
+        "pró-rata",
+        "km excedente",
+        "franquia"
+      ]
+    },
+    {
+      "id": "rascunhos-faturas",
+      "titulo": "Rascunhos e faturas",
+      "aba": "fmRascunhos",
+      "rotulo": "🧾 Rascunhos e faturas",
+      "acesso": {
+        "perms": [
+          "fleet.ver"
+        ],
+        "nota": "**Aprovar e emitir** exige a permissão de aprovar o Fleet."
+      },
+      "serve": "Conferir os rascunhos gerados e aprovar a emissão da fatura.",
+      "tarefas": [
+        {
+          "titulo": "Aprovar um rascunho",
+          "passos": [
+            "Abra **📑 Fleet** e clique na aba **🧾 Rascunhos e faturas**.",
+            "Abra o rascunho e confira os valores.",
+            "Clique em **Aprovar e emitir** ou em **Descartar**.",
+            "Depois, use **✉️ Enviar ao cliente**."
+          ]
+        }
+      ],
+      "regras": [
+        "Quem gerou o rascunho não é quem aprova: a aprovação é de uma pessoa com a permissão."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nada aqui”.",
+          "Os rascunhos aparecem quando alguém usa **Faturar** na aba **🧮 Faturar contrato master**."
+        ]
+      ],
+      "chaves": [
+        "rascunho fleet",
+        "aprovar fatura",
+        "emitir fatura"
+      ]
+    },
+    {
+      "id": "medicoes",
+      "titulo": "Medições",
+      "aba": "fmMedicoes",
+      "rotulo": "📏 Medições",
+      "acesso": {
+        "perms": [
+          "fleet.ver"
+        ],
+        "nota": "Aprovar ou reprovar a medição exige a permissão de aprovar o Fleet."
+      },
+      "serve": "Mandar ao cliente, antes da fatura, o documento com os valores do ciclo para ele conferir.",
+      "tarefas": [
+        {
+          "titulo": "Gerar e aprovar uma medição",
+          "passos": [
+            "Na aba **🧮 Faturar contrato master**, marque os contratos já calculados e clique em **Gerar medição**.",
+            "Abra **📑 Fleet › 📏 Medições** e envie ao cliente.",
+            "Com o retorno do cliente, clique em **Aprovar** ou **Reprovar**."
+          ]
+        }
+      ],
+      "regras": [
+        "Quando o master exige medição, só se fatura com ela aprovada."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhuma medição”.",
+          "Gere pela aba **🧮 Faturar contrato master**."
+        ]
+      ],
+      "chaves": [
+        "medição",
+        "conferência do cliente"
+      ]
+    },
+    {
+      "id": "tarifas",
+      "titulo": "Tarifas CaaS",
+      "aba": "fmTarifas",
+      "rotulo": "🏷️ Tarifas CaaS",
+      "acesso": {
+        "perms": [
+          "fleet.ver"
+        ],
+        "nota": "Cadastrar tarifas exige a permissão de editar o Fleet."
+      },
+      "serve": "Cadastrar a tabela de preços do Fleet por modelo e prazo.",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar uma tarifa",
+          "passos": [
+            "Abra **📑 Fleet** e clique na aba **🏷️ Tarifas CaaS**.",
+            "Clique em **+ Nova tarifa**.",
+            "Informe o modelo, o prazo em meses e os valores. Salve.",
+            "Clique em **⬇️ Exportar planilha** para baixar a tabela."
+          ]
+        }
+      ],
+      "regras": [
+        "No item do contrato master, escolher a tarifa preenche os valores."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhuma tarifa CaaS”.",
+          "Cadastre por modelo e prazo."
+        ]
+      ],
+      "chaves": [
+        "tarifa",
+        "caas",
+        "tabela fleet",
+        "preço por prazo"
+      ]
+    },
+    {
+      "id": "configuracao",
+      "titulo": "Configuração do Fleet",
+      "aba": "fmConfig",
+      "rotulo": "⚙️ Configuração",
+      "acesso": {
+        "perms": [
+          "fleet.ver"
+        ],
+        "nota": "Alterar exige a permissão de editar o Fleet."
+      },
+      "serve": "Definir as regras gerais do Fleet: taxa administrativa, limite de desconto, cobrança de atraso e cálculo proporcional.",
+      "tarefas": [
+        {
+          "titulo": "Ajustar a configuração",
+          "passos": [
+            "Abra **📑 Fleet** e clique na aba **⚙️ Configuração**.",
+            "Altere os campos.",
+            "Clique em **Salvar**."
+          ]
+        }
+      ],
+      "regras": [
+        "Acima do limite de desconto vale a alçada: o limite do perfil da pessoa e, por fim, o administrador.",
+        "A mudança vale para os próximos cálculos; ciclo já fechado ou faturado não muda."
+      ],
+      "duvidas": [
+        [
+          "Mudei e o ciclo fechado não mudou.",
+          "É assim mesmo. Reabra o ciclo se precisar recalcular."
+        ]
+      ],
+      "chaves": [
+        "configuração fleet",
+        "taxa administrativa",
+        "pró-rata",
+        "hora extra"
+      ]
+    }
+  ]
+}

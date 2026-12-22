@@ -1,0 +1,162 @@
+{
+  "id": "alcadas",
+  "titulo": "Alçadas de aprovação",
+  "icone": "🏷️",
+  "grupo": "gestao",
+  "btn": "#btnAlc",
+  "dlg": "alcDlg",
+  "acesso": {
+    "perms": [
+      "governanca.alcadas"
+    ],
+    "nota": "Também aparece para quem aprova algum tipo de operação, quando a empresa tem regras de alçada cadastradas."
+  },
+  "resumo": "Regras de quem aprova o quê, por faixa de valor, e a fila do que aguarda a sua aprovação.",
+  "capitulos": [
+    {
+      "id": "fila",
+      "titulo": "Aguardando minha aprovação",
+      "aba": "alcFila",
+      "rotulo": "⏳ Aguardando minha aprovação",
+      "acesso": {
+        "perms": [
+          "governanca.alcadas"
+        ],
+        "nota": "Também aparece para quem aprova algum tipo de operação, quando a empresa tem regras de alçada cadastradas."
+      },
+      "serve": "Ver o que está esperando a sua aprovação pelas regras de alçada.",
+      "tarefas": [
+        {
+          "titulo": "Ver e aprovar",
+          "passos": [
+            "Abra **🏷️ Alçadas**. A aba **⏳ Aguardando minha aprovação** abre primeiro.",
+            "Leia os itens.",
+            "Abra o item no módulo dele e aprove lá, com o botão **Aprovar** de sempre."
+          ]
+        }
+      ],
+      "regras": [
+        "A aprovação continua sendo feita no próprio módulo; aqui você só vê o que falta.",
+        "Itens que você mesmo pediu não aparecem: ninguém aprova o próprio pedido."
+      ],
+      "duvidas": [
+        [
+          "A fila está vazia.",
+          "Nada aguarda a sua aprovação."
+        ]
+      ],
+      "chaves": [
+        "alçada",
+        "aprovar",
+        "fila de aprovação"
+      ]
+    },
+    {
+      "id": "historico",
+      "titulo": "Histórico das alçadas",
+      "aba": "alcHist",
+      "rotulo": "📜 Histórico",
+      "acesso": {
+        "perms": [
+          "governanca.alcadas"
+        ],
+        "nota": "Também aparece para quem aprova algum tipo de operação, quando a empresa tem regras de alçada cadastradas."
+      },
+      "serve": "Ver as decisões já tomadas pelas regras de alçada.",
+      "tarefas": [
+        {
+          "titulo": "Consultar",
+          "passos": [
+            "Abra **🏷️ Alçadas** e clique na aba **📜 Histórico**.",
+            "Leia quem aprovou ou recusou, quando e por quê."
+          ]
+        }
+      ],
+      "regras": [
+        "O histórico não pode ser alterado."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhuma decisão registrada”.",
+          "Ainda não houve aprovação por alçada."
+        ]
+      ],
+      "chaves": [
+        "histórico de aprovações"
+      ]
+    },
+    {
+      "id": "regras",
+      "titulo": "Regras de alçada",
+      "aba": "alcRegras",
+      "rotulo": "📐 Regras",
+      "acesso": {
+        "perms": [
+          "governanca.alcadas"
+        ]
+      },
+      "serve": "Definir, por tipo de operação e faixa de valor, quais etapas de aprovação são exigidas.",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar uma regra",
+          "passos": [
+            "Abra **🏷️ Alçadas** e clique na aba **📐 Regras**.",
+            "Escolha o tipo de operação (por exemplo, compra, ordem de serviço, despesa da equipe).",
+            "Informe a faixa de valor e os níveis que precisam aprovar, na ordem. Salve."
+          ]
+        }
+      ],
+      "regras": [
+        "Sem regra para um tipo e valor, uma pessoa com a permissão do módulo aprova (como antes).",
+        "Com regra, o módulo só conclui a aprovação quando todas as etapas forem cumpridas.",
+        "O Lion nunca aprova."
+      ],
+      "duvidas": [
+        [
+          "Quais operações têm alçada?",
+          "Veja a lista **Tipos de operação com aprovação no sistema**, nesta aba."
+        ]
+      ],
+      "chaves": [
+        "regra de alçada",
+        "faixa de valor",
+        "etapas de aprovação"
+      ]
+    },
+    {
+      "id": "niveis",
+      "titulo": "Níveis",
+      "aba": "alcNiveis",
+      "rotulo": "🏷️ Níveis",
+      "acesso": {
+        "perms": [
+          "governanca.alcadas"
+        ]
+      },
+      "serve": "Criar os níveis de aprovação (por exemplo: gerente, diretor) e dizer quem faz parte de cada um.",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar um nível",
+          "passos": [
+            "Abra **🏷️ Alçadas** e clique na aba **🏷️ Níveis**.",
+            "Informe o nome e escolha as pessoas e/ou a permissão que dá direito ao nível.",
+            "Clique em **Cadastrar nível**."
+          ]
+        }
+      ],
+      "regras": [
+        "Um nível reúne quem pode cumprir uma etapa: as pessoas escolhidas e/ou quem tiver a permissão indicada."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum nível cadastrado”.",
+          "Cadastre os níveis antes de criar as regras."
+        ]
+      ],
+      "chaves": [
+        "nível de aprovação",
+        "aprovador"
+      ]
+    }
+  ]
+}

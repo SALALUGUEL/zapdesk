@@ -1,0 +1,125 @@
+{
+  "id": "email",
+  "titulo": "E-mail",
+  "icone": "📧",
+  "grupo": "atendimento",
+  "btn": "#btnEmail",
+  "dlg": "emailDlg",
+  "acesso": { "perms": ["email.usar"] },
+  "resumo": "A sua caixa de e-mail dentro da plataforma: receber, ler, responder e enviar, com histórico e anexos.",
+  "capitulos": [
+    {
+      "id": "caixa",
+      "titulo": "Caixa de entrada",
+      "rotulo": "📥 Caixa",
+      "aba": "emailBox",
+      "acesso": { "perms": ["email.usar"] },
+      "serve": "Ler os e-mails que chegaram na sua caixa (e nas caixas compartilhadas em que o administrador colocou você) e responder.",
+      "tarefas": [
+        { "titulo": "Ler e responder um e-mail", "passos": [
+          "Abra **📧 E-mail**. A aba **📥 Caixa** mostra as mensagens.",
+          "Clique numa mensagem para abrir.",
+          "Clique em **↩️ Responder**, **↩️ Responder a todos** ou **➡️ Encaminhar**.",
+          "Escreva e clique em **📤 Enviar**."
+        ] },
+        { "titulo": "Buscar mensagens novas agora", "passos": [
+          "Clique em **🔄 Atualizar**.",
+          "Para ver mensagens mais antigas, use **Mais antigas →**; para voltar, **← Mais novas**."
+        ] },
+        { "titulo": "Marcar para ler depois", "passos": [
+          "Abra a mensagem e clique em **Marcar como não lida**."
+        ] }
+      ],
+      "regras": [
+        "As mensagens novas chegam sozinhas de tempos em tempos; **🔄 Atualizar** busca na hora.",
+        "Por segurança, as imagens de fora não aparecem logo. Clique em **Mostrar imagens** se confiar em quem enviou.",
+        "Ninguém da equipe (nem o administrador) lê a sua caixa pessoal."
+      ],
+      "duvidas": [
+        ["Aparece “Sua caixa de e-mail ainda não está ligada”.", "Falta cadastrar a sua conta. Clique em **⚙️ Cadastrar minha conta** e siga o capítulo “Minhas contas”."]
+      ],
+      "chaves": ["e-mail", "caixa de entrada", "responder", "encaminhar", "anexo"]
+    },
+    {
+      "id": "escrever",
+      "titulo": "Escrever um e-mail",
+      "rotulo": "✏️ Escrever",
+      "aba": "emailNew",
+      "acesso": { "perms": ["email.usar"] },
+      "serve": "Enviar um e-mail novo pela sua caixa, com anexos.",
+      "tarefas": [
+        { "titulo": "Enviar um e-mail novo", "passos": [
+          "Abra **📧 E-mail** e clique na aba **✏️ Escrever**.",
+          "Preencha o destinatário, o assunto e a mensagem. Anexe arquivos, se precisar.",
+          "Clique em **📤 Enviar**."
+        ] }
+      ],
+      "regras": [
+        "O e-mail sai pela sua própria caixa, com o seu nome e a sua assinatura.",
+        "Sem conta cadastrada, a aba fica vazia: cadastre antes em **⚙️ Minhas contas**."
+      ],
+      "duvidas": [
+        ["O envio falhou.", "Confira a senha e os dados do servidor de saída em **⚙️ Minhas contas › 🔌 Testar conexão**."]
+      ],
+      "chaves": ["escrever e-mail", "novo e-mail", "enviar e-mail"]
+    },
+    {
+      "id": "minhas-contas",
+      "titulo": "Minhas contas (cadastrar a caixa)",
+      "rotulo": "⚙️ Minhas contas",
+      "aba": "emailAcc",
+      "acesso": { "perms": ["email.usar"] },
+      "serve": "Ligar a sua caixa de e-mail à plataforma. É feito uma vez só, por você mesmo, com a sua senha do e-mail.",
+      "tarefas": [
+        { "titulo": "Cadastrar a minha caixa de e-mail", "passos": [
+          "Abra **📧 E-mail** e clique na aba **⚙️ Minhas contas**.",
+          "Clique em **➕ Cadastrar a minha caixa de e-mail**.",
+          "Preencha **Seu e-mail** e o **Nome que aparece no “De”**.",
+          "Se o seu e-mail é hospedado na Locaweb, clique em **Preencher a sugestão Locaweb (e-mail hospedado)**. Senão, preencha o **Servidor de entrada (IMAP)**, o **Servidor de saída (SMTP)** e as portas que o seu provedor informa.",
+          "Em **Usuário**, coloque o e-mail completo. Em **Senha do e-mail**, digite você mesmo a senha.",
+          "Se quiser, escreva a **Assinatura**.",
+          "Clique em **💾 Salvar**. O sistema testa a conexão na hora."
+        ] },
+        { "titulo": "Testar, editar ou desligar a conta", "passos": [
+          "Na lista de contas, use **🔌 Testar conexão** para conferir.",
+          "Use **✏️ Editar** para corrigir os dados ou trocar a senha.",
+          "Use **⏻ Desligar** para parar de receber por aquela conta."
+        ] }
+      ],
+      "regras": [
+        "A senha fica guardada cifrada e nunca é mostrada de novo.",
+        "Cada pessoa cadastra a própria caixa. Não peça para outra pessoa digitar a sua senha.",
+        "As caixas 📮 compartilhadas (por exemplo, contato@) aparecem aqui quando o administrador coloca você na lista."
+      ],
+      "duvidas": [
+        ["Deu erro ao salvar.", "Confira o servidor, a porta, o usuário (e-mail completo) e a senha. Em caso de dúvida, veja os dados com o seu provedor de e-mail."]
+      ],
+      "chaves": ["cadastrar e-mail", "imap", "smtp", "locaweb", "senha do e-mail", "assinatura"]
+    },
+    {
+      "id": "contas-da-equipe",
+      "titulo": "Contas da equipe e caixas compartilhadas",
+      "rotulo": "👥 Contas da equipe",
+      "aba": "emailTeam",
+      "acesso": { "admin": true },
+      "serve": "Ver se as caixas da equipe estão funcionando e criar caixas compartilhadas (por exemplo, contato@) que várias pessoas leem e respondem.",
+      "tarefas": [
+        { "titulo": "Criar uma caixa compartilhada", "passos": [
+          "Abra **📧 E-mail** e clique na aba **👥 Contas da equipe**.",
+          "Em **📮 Caixas compartilhadas**, clique em **➕ Cadastrar caixa compartilhada**.",
+          "Preencha os dados da caixa e a senha.",
+          "Em **Quem pode acessar**, marque as pessoas que vão ler e responder por ela.",
+          "Salve. Para mudar depois, use **✏️ Editar e quem acessa**."
+        ] }
+      ],
+      "regras": [
+        "Aqui o administrador vê só o **estado** das caixas (funcionando ou com erro). Por privacidade, ele não lê as mensagens nem vê as senhas.",
+        "Na caixa compartilhada, cada resposta fica registrada com o nome de quem respondeu."
+      ],
+      "duvidas": [
+        ["Não vejo esta aba.", "Ela aparece só para o administrador."]
+      ],
+      "chaves": ["caixa compartilhada", "contas da equipe", "contato@"]
+    }
+  ]
+}

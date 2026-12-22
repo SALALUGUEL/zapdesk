@@ -1,0 +1,252 @@
+// Frente 185 — Manual da plataforma (public/manual/*.json, src/manual.js, public/manual.js).
+// Este teste é o que mantém o Manual em dia. Ele FALHA quando:
+//  (a) um módulo do painel ou uma aba registrada não tem capítulo no Manual;
+//  (b) um capítulo aponta para módulo, aba, janela, permissão ou outro capítulo que não existe mais;
+//  (c) um capítulo não tem passo a passo ou não declara quem tem acesso.
+// Também confere: o Manual é só para quem está logado, qualquer perfil lê tudo, a pesquisa ignora acentos e
+// maiúsculas, e a busca da tela inicial devolve resultados do tipo "Manual".
+// Só lê src/ e public/ (é o que vai para a imagem de produção). Como acrescentar capítulo: docs/MANUAL.md.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import http from 'node:http';
+import { fileURLToPath } from 'node:url';
+
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'zapdesk-185-manual-'));
+
+const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PUB = path.join(RAIZ, 'public');
+const DIR = path.join(PUB, 'manual');
+const ler = (...p) => fs.readFileSync(path.join(RAIZ, ...p), 'utf8');
+const json = (arq) => JSON.parse(fs.readFileSync(path.join(DIR, arq), 'utf8'));
+
+const indice = json('indice.json');
+const modulos = indice.modulos.map((id) => json(`${id}.json`));
+const capitulos = modulos.flatMap((m) => (m.capitulos || []).map((c) => ({ m, c, onde: `${m.id}/${c.id}` })));
+const html = ler('public', 'index.html');
+const scripts = fs.readdirSync(PUB).filter((f) => f.endsWith('.js')).map((f) => [f, fs.readFileSync(path.join(PUB, f), 'utf8')]);
+
+// ---------------------------------------------------------------------------------------------------------------
+// Registro do que existe na tela (a mesma fonte que o painel usa)
+// ---------------------------------------------------------------------------------------------------------------
+// Botões que não são módulo com tela própria para explicar: sair, "mais" e o sino (o sino está em Primeiros passos).
+const BOTOES_FORA = new Set(['btnLogout', 'btnMore', 'btnBell']);
+// Abas que não são de módulo: as três do painel do Lion (assistente) são explicadas no capítulo lion/assistente.
+const ABAS_FORA = new Set(['chat', 'avisos', 'hist']);
+
+/** Botões de módulo: os do menu de módulos (public/menu-modulos.js) e os da barra lateral (public/index.html). */
+function botoesRegistrados() {
+  const s = new Set();
+  for (const m of ler('public', 'menu-modulos.js').matchAll(/itens:\s*\[([^\]]*)\]/g)) for (const b of m[1].matchAll(/'#(btn\w+)'/g)) s.add(b[1]);
+  for (const m of html.matchAll(/class="rail-btn[^"]*"\s+id="(btn\w+)"/g)) s.add(m[1]);
+  for (const b of BOTOES_FORA) s.delete(b);
+  return s;
+}
+
+/** Abas: as fixas do index.html, as montadas por JS (registro da 176, ABAS_JS) e as demais injetadas pelos scripts. */
+async function abasRegistradas() {
+  const s = new Map(); // id -> de onde veio
+  const add = (id, origem) => { if (!ABAS_FORA.has(id) && !s.has(id)) s.set(id, origem); };
+  for (const m of html.matchAll(/<button[^>]*\sdata-(?:\w*pane|dp)="(\w+)"/g)) add(m[1], 'public/index.html');
+  const { ABAS_JS } = await import('../src/busca-global.js');
+  for (const g of ABAS_JS) for (const a of g.abas) add(a[0], `registro de abas (${g.arquivo})`);
+  for (const [arq, txt] of scripts) {
+    if (arq === 'manual.js' || arq === 'busca-global.js') continue;
+    for (const m of txt.matchAll(/<button[^>]*\sdata-(?:\w*pane|dp|p170tab)="(\w+)"/g)) add(m[1], `public/${arq}`);
+    const panes = txt.match(/const PANES = \{([\s\S]*?)\};/);
+    if (panes) for (const k of panes[1].matchAll(/(\w+):\s*['[{]/g)) add(k[1], `public/${arq} (PANES)`);
+  }
+  for (const arq of ['rh-pessoal.js', 'rh-gestao.js']) for (const m of ler('public', arq).matchAll(/\['(rh[A-Z]\w*)',\s*'/g)) add(m[1], `public/${arq}`);
+  for (const m of ler('public', 'patrimonio-170.js').matchAll(/\['(rasc|alien|venda|nf|comp|cad)',\s*'/g)) add(m[1], 'public/patrimonio-170.js');
+  return s;
+}
+
+/** Subtelas da aba Locações (public/rent.js, lista SUBS). */
+function subtelasLocacoes() {
+  const m = ler('public', 'rent.js').match(/const SUBS = \[([\s\S]*?)\]\s*(?:;|\n)/);
+  assert.ok(m, 'não achei a lista SUBS em public/rent.js (as subtelas das Locações mudaram de lugar? ajuste este teste)');
+  return new Set([...m[1].matchAll(/\['(\w+)',/g)].map((x) => x[1]));
+}
+
+const idExiste = (id) => html.includes(`id="${id}"`) || scripts.some(([, t]) => t.includes(`id="${id}"`) || t.includes(`.id = '${id}'`) || t.includes(`id: '${id}'`) || t.includes(`Dialog('${id}'`));
+
+let server, base, B, PERMISSIONS, M;
+const U = (id, role = 'agent', permissions = '[]') => ({ type: 'user', user: { id, name: `U${id}`, role, company_id: 1, permissions } });
+
+before(async () => {
+  const { db } = await import('../src/db.js');
+  const { runMigrations } = await import('../src/core/migrate.js');
+  await import('../src/lion/index.js');
+  runMigrations();
+  ({ PERMISSIONS } = await import('../src/core/permissions.js'));
+  B = await import('../src/busca-global.js');
+  M = await import('../src/manual.js');
+  for (const id of [1, 2]) db.prepare("INSERT OR IGNORE INTO users (id, name, username, password_hash, role, company_id) VALUES (?, ?, ?, 'x', 'agent', 1)").run(id, `U${id}`, `u185_${id}`);
+  const express = (await import('express')).default;
+  const app = express();
+  // mesma regra do painel: sem sessão, 401
+  const auth = (req, res, next) => (req.headers['x-teste-usuario'] ? ((req.user = { id: 2, role: 'agent', company_id: 1, permissions: '[]' }), next()) : res.status(401).json({ error: 'Não autenticado' }));
+  app.use('/api/manual', M.manualRouter({ auth }));
+  await new Promise((r) => { server = http.createServer(app).listen(0, '127.0.0.1', r); });
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+after(() => { server?.close(); });
+
+// ---------------------------------------------------------------------------------------------------------------
+// Estrutura dos arquivos
+// ---------------------------------------------------------------------------------------------------------------
+test('índice e arquivos de conteúdo batem (nenhum arquivo solto, nenhum faltando)', () => {
+  const arquivos = fs.readdirSync(DIR).filter((f) => f.endsWith('.json') && f !== 'indice.json').map((f) => f.replace(/\.json$/, '')).sort();
+  assert.deepEqual([...indice.modulos].sort(), arquivos, 'public/manual/indice.json deve listar exatamente os arquivos de módulo de public/manual/');
+  assert.equal(new Set(indice.modulos).size, indice.modulos.length, 'módulo repetido no índice');
+  const grupos = new Set(indice.grupos.map((g) => g.id));
+  for (const m of modulos) {
+    assert.ok(m.id && m.titulo && m.icone && m.resumo, `módulo ${m.id}: faltam id, titulo, icone ou resumo`);
+    assert.ok(grupos.has(m.grupo), `módulo ${m.id}: grupo "${m.grupo}" não existe no índice`);
+    assert.ok(Array.isArray(m.capitulos) && m.capitulos.length, `módulo ${m.id}: sem capítulos`);
+    const ids = m.capitulos.map((c) => c.id);
+    assert.equal(new Set(ids).size, ids.length, `módulo ${m.id}: capítulo com id repetido`);
+  }
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// (a) tudo o que existe na tela tem capítulo
+// ---------------------------------------------------------------------------------------------------------------
+test('(a) todo módulo do painel tem capítulo no Manual', () => {
+  const cobertos = new Set();
+  for (const m of modulos) { if (m.btn) cobertos.add(m.btn.replace('#', '')); for (const c of m.capitulos) if (c.botao) cobertos.add(c.botao.replace('#', '')); }
+  const faltam = [...botoesRegistrados()].filter((b) => !cobertos.has(b));
+  assert.deepEqual(faltam, [], `módulo(s) do painel sem capítulo no Manual: ${faltam.join(', ')}. Crie o arquivo em public/manual/ (ver docs/MANUAL.md).`);
+});
+
+test('(a) toda aba registrada tem capítulo no Manual', async () => {
+  const abas = await abasRegistradas();
+  assert.ok(abas.size > 150, `o registro de abas veio pequeno demais (${abas.size}); o teste deixou de enxergar as abas?`);
+  const cobertas = new Set(capitulos.map(({ c }) => c.aba).filter(Boolean));
+  const faltam = [...abas].filter(([id]) => !cobertas.has(id)).map(([id, origem]) => `${id} (${origem})`);
+  assert.deepEqual(faltam, [], `aba(s) sem capítulo no Manual:\n  ${faltam.join('\n  ')}\nAcrescente o capítulo com "aba": "<id>" no arquivo do módulo em public/manual/ (ver docs/MANUAL.md).`);
+});
+
+test('(a) toda subtela das Locações tem capítulo', () => {
+  const subs = subtelasLocacoes();
+  const cobertas = new Set(capitulos.filter(({ c }) => c.aba === 'comRent').map(({ c }) => c.sub));
+  const faltam = [...subs].filter((s) => !cobertas.has(s));
+  assert.deepEqual(faltam, [], `subtela(s) das Locações sem capítulo: ${faltam.join(', ')}`);
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// (b) nenhum capítulo aponta para o que não existe
+// ---------------------------------------------------------------------------------------------------------------
+test('(b) capítulos só apontam para módulos, abas, janelas, permissões e capítulos que existem', async () => {
+  const abas = await abasRegistradas();
+  const subs = subtelasLocacoes();
+  const erros = [];
+  const perms = (a, onde) => { for (const p of a?.perms || []) if (!PERMISSIONS[p]) erros.push(`${onde}: permissão "${p}" não existe em src/core/permissions.js`); };
+  for (const m of modulos) {
+    if (m.btn && !idExiste(m.btn.replace('#', ''))) erros.push(`${m.id}: botão ${m.btn} não existe na tela`);
+    if (m.dlg && !idExiste(m.dlg)) erros.push(`${m.id}: janela ${m.dlg} não existe na tela`);
+    perms(m.acesso, m.id);
+  }
+  for (const { m, c, onde } of capitulos) {
+    if (c.aba && !abas.has(c.aba)) erros.push(`${onde}: aba "${c.aba}" não existe mais na tela`);
+    if (c.aba && !m.btn && !c.botao) erros.push(`${onde}: capítulo com aba, mas nem o módulo (btn) nem o capítulo (botao) dizem qual botão a abre`);
+    if (c.sub && !(c.aba === 'comRent' && subs.has(c.sub))) erros.push(`${onde}: subtela "${c.sub}" não existe nas Locações`);
+    if (c.botao && !idExiste(c.botao.replace('#', ''))) erros.push(`${onde}: botão ${c.botao} não existe na tela`);
+    perms(c.acesso, onde);
+    for (const [mod, cap] of c.links || []) if (!modulos.some((x) => x.id === mod && x.capitulos.some((y) => y.id === cap))) erros.push(`${onde}: link para ${mod}/${cap}, que não existe`);
+  }
+  assert.deepEqual(erros, [], `capítulo(s) apontando para o que não existe:\n  ${erros.join('\n  ')}`);
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// (c) todo capítulo tem passo a passo e declara o acesso
+// ---------------------------------------------------------------------------------------------------------------
+test('(c) todo capítulo tem "para que serve", passo a passo e declaração de acesso', () => {
+  const erros = [];
+  const acessoOk = (a) => !!a && (a.todos === true || a.admin === true || (Array.isArray(a.perms) && a.perms.length > 0));
+  for (const m of modulos) if (!acessoOk(m.acesso)) erros.push(`${m.id}: módulo sem declaração de acesso`);
+  for (const { c, onde } of capitulos) {
+    if (!c.titulo || !c.serve) erros.push(`${onde}: falta título ou "serve"`);
+    if (!acessoOk(c.acesso)) erros.push(`${onde}: falta a declaração de acesso (todos, admin ou perms)`);
+    if (!Array.isArray(c.tarefas) || !c.tarefas.length) { erros.push(`${onde}: sem passo a passo`); continue; }
+    if (!c.tarefas.some((t) => (t.passos || []).length >= 2)) erros.push(`${onde}: nenhuma tarefa com pelo menos 2 passos`);
+    for (const t of c.tarefas) if (!t.titulo || !(t.passos || []).length || t.passos.some((p) => typeof p !== 'string' || !p.trim())) erros.push(`${onde}: tarefa sem título ou com passo vazio`);
+    if (!Array.isArray(c.chaves) || !c.chaves.length) erros.push(`${onde}: sem palavras-chave para a pesquisa`);
+    for (const d of c.duvidas || []) if (!Array.isArray(d) || d.length !== 2) erros.push(`${onde}: dúvida fora do formato [pergunta, resposta]`);
+  }
+  assert.deepEqual(erros, [], `capítulo(s) incompleto(s):\n  ${erros.join('\n  ')}`);
+});
+
+test('texto para leigo: sem nome de arquivo, rota ou termo de programador, e sem dado real de cliente', () => {
+  const erros = [];
+  const jargao = /\/api\/|\bsrc\/|\bpublic\/|\.js\b|\.json\b|\bendpoint\b|\bbackend\b|\bfrontend\b|\bSQL\b/i;
+  const dado = /\b\d{3}\.\d{3}\.\d{3}-\d{2}\b|\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b|\(\d{2}\)\s?9?\d{4}-?\d{4}|[\w.+-]+@[\w-]+\.[\w.]+/;
+  for (const { c, onde } of capitulos) {
+    const txt = M.trechosDoCapitulo(c).map((x) => x[1]).join('\n');
+    if (jargao.test(txt)) erros.push(`${onde}: termo técnico (${txt.match(jargao)[0]})`);
+    if (dado.test(txt)) erros.push(`${onde}: parece dado real (${txt.match(dado)[0]})`);
+  }
+  assert.deepEqual(erros, [], erros.join('\n'));
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Servidor: só logado; qualquer perfil lê tudo; pesquisa
+// ---------------------------------------------------------------------------------------------------------------
+test('GET /api/manual/indice e /modulo/:id: 401 sem login; atendente sem permissões lê tudo', async () => {
+  assert.equal((await fetch(`${base}/api/manual/indice`)).status, 401);
+  assert.equal((await fetch(`${base}/api/manual/modulo/financeiro`)).status, 401);
+  const h = { 'x-teste-usuario': '1' };
+  const r = await fetch(`${base}/api/manual/indice`, { headers: h });
+  assert.equal(r.status, 200);
+  const ind = await r.json();
+  assert.equal(ind.modulos.length, modulos.length);
+  assert.ok(ind.modulos.every((m) => m.acesso && m.capitulos.every((c) => c.acesso)), 'o índice leva o acesso de cada módulo e capítulo (o selo é decidido na tela, com as permissões do /api/me)');
+  assert.ok(ind.permissoes['financeiro.ver'], 'o índice leva o nome por extenso das permissões citadas');
+  assert.ok(!JSON.stringify(ind).includes('"passos"'), 'o índice é leve: os passos só vêm quando o módulo é aberto');
+  // um atendente SEM a permissão do Financeiro lê o capítulo inteiro (o Manual ensina; quem libera a tela é o sistema)
+  const fin = await (await fetch(`${base}/api/manual/modulo/financeiro`, { headers: h })).json();
+  assert.ok(fin.capitulos.find((c) => c.id === 'lancamentos').tarefas.length > 0);
+  assert.equal((await fetch(`${base}/api/manual/modulo/nao-existe`, { headers: h })).status, 404);
+});
+
+test('o conteúdo estático do Manual fica atrás do login e o Manual entra no painel sem script inline', () => {
+  const srv = ler('src', 'server.js');
+  const iManual = srv.indexOf("app.use('/manual', auth)");
+  assert.ok(iManual > 0 && iManual < srv.indexOf('express.static('), "src/server.js precisa de app.use('/manual', auth) antes do express.static");
+  assert.ok(srv.includes("app.use('/api/manual'"), 'rota /api/manual montada');
+  assert.ok(html.includes('id="btnManual"') && html.includes('src="/manual.js"') && html.includes('href="/css/manual.css"'), 'botão, script e estilo do Manual no index.html');
+  assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>\s*[^<\s]/.test(html.slice(html.indexOf('id="btnManual"') - 200, html.indexOf('id="btnManual"') + 400)), 'sem script inline (CSP)');
+  assert.ok(ler('public', 'menu-modulos.js').includes("'#btnManual'"), 'o Manual aparece no menu de módulos (computador e celular)');
+  // o selo usa as permissões que o servidor manda no /api/me, não uma cópia
+  const front = ler('public', 'manual.js');
+  assert.ok(/state\.me/.test(front) && /permissions/.test(front), 'o selo de acesso lê state.me.permissions');
+  assert.ok(!/PERMISSIONS\s*=\s*\{/.test(front), 'sem cópia da tabela de permissões no navegador');
+});
+
+test('pesquisa do Manual: ignora acento e maiúscula, acha por passo e por palavra-chave, devolve trecho', () => {
+  const a = M.buscarManual('PRORROGACAO');
+  assert.ok(a.some((x) => x.modulo === 'comercial' && x.capitulo === 'loc-prorrogacoes'), 'acha "Prorrogações" sem acento e em maiúsculas');
+  const b = M.buscarManual('régua de cobrança');
+  assert.equal(b[0].modulo, 'financeiro'); assert.equal(b[0].capitulo, 'regua');
+  assert.ok(b[0].trecho && b[0].titulo.includes('Financeiro'));
+  assert.ok(M.buscarManual('guincho').some((x) => x.capitulo === 'assistencia'), 'acha pela palavra-chave');
+  assert.ok(M.buscarManual('Conferir e fechar').some((x) => x.capitulo === 'loc-fechamento'), 'acha pelo nome do botão citado no passo');
+  assert.deepEqual(M.buscarManual('xyzqwk inexistente'), []);
+  assert.deepEqual(M.buscarManual('   '), []);
+  assert.equal(M.semAcento('Devolução ÀS 10h'), 'devolucao as 10h');
+});
+
+test('busca da tela inicial devolve o grupo "Manual" para qualquer pessoa logada (inclusive sem a permissão da tela)', () => {
+  const atendente = U(2);
+  const r = B.buscaGlobal(1, atendente, 'conciliação');
+  const g = r.grupos.find((x) => x.id === 'manual');
+  assert.ok(g && g.itens.length, 'grupo Manual presente');
+  assert.equal(g.titulo, 'Manual');
+  const it = g.itens.find((i) => i.abrir.modulo === 'financeiro');
+  assert.ok(it, 'o atendente acha o capítulo do Financeiro mesmo sem acesso ao módulo');
+  assert.deepEqual(Object.keys(it.abrir).sort(), ['ancora', 'capitulo', 'modulo', 'tipo']);
+  assert.equal(it.abrir.tipo, 'manual');
+  assert.ok(ler('public', 'busca-global.js').includes("a.tipo === 'manual'"), 'a busca da tela inicial sabe abrir o resultado do Manual');
+});

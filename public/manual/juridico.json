@@ -1,0 +1,296 @@
+{
+  "id": "juridico",
+  "titulo": "Jurídico",
+  "icone": "⚖️",
+  "grupo": "gestao",
+  "btn": "#btnJur",
+  "dlg": "jurDlg",
+  "acesso": {
+    "perms": [
+      "juridico.ver",
+      "juridico.gerenciar"
+    ]
+  },
+  "resumo": "Processos, prazos e audiências, custos, modelos de documentos, contratos da empresa, notificações de cobrança e provisões.",
+  "capitulos": [
+    {
+      "id": "processos",
+      "titulo": "Processos",
+      "aba": "jurProc",
+      "rotulo": "📁 Processos",
+      "acesso": {
+        "perms": [
+          "juridico.ver",
+          "juridico.gerenciar"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de gerenciar o Jurídico."
+      },
+      "serve": "Cadastrar cada processo judicial ou administrativo e acompanhar o andamento.",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar um processo",
+          "passos": [
+            "Abra **⚖️ Jurídico**. A aba **📁 Processos** abre primeiro.",
+            "Clique em **➕ Novo processo**.",
+            "Informe o número, as partes, o tipo, o valor da causa e o advogado. Salve.",
+            "Dentro do processo, registre os andamentos, os prazos e as audiências."
+          ]
+        },
+        {
+          "titulo": "Acompanhar",
+          "passos": [
+            "Use os cartões do alto: **Processos ativos**, **Suspensos**, **Prazos vencidos**, **Prazos em 7 dias**, **Audiências em 7 dias** e **Audiências sem resultado**."
+          ]
+        }
+      ],
+      "regras": [
+        "Não há integração com tribunais: andamentos, audiências e prazos são lançados à mão.",
+        "Os dados do Jurídico são reservados a quem tem a permissão."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum processo”.",
+          "Cadastre o primeiro."
+        ]
+      ],
+      "chaves": [
+        "processo",
+        "ação judicial",
+        "advogado",
+        "andamento"
+      ]
+    },
+    {
+      "id": "prazos",
+      "titulo": "Prazos e audiências",
+      "aba": "jurAgenda",
+      "rotulo": "⏳ Prazos e audiências",
+      "acesso": {
+        "perms": [
+          "juridico.ver",
+          "juridico.gerenciar"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de gerenciar o Jurídico."
+      },
+      "serve": "Ver em ordem de data os prazos e as audiências de todos os processos.",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar um prazo ou audiência",
+          "passos": [
+            "Abra **⚖️ Jurídico** e clique na aba **⏳ Prazos e audiências**.",
+            "Clique em **➕ Cadastrar**.",
+            "Escolha o processo, o tipo, a data e o responsável. Salve."
+          ]
+        }
+      ],
+      "regras": [
+        "O cálculo de dias úteis considera feriados nacionais, sábados, domingos e o recesso forense. **Confira sempre o prazo com o advogado.**"
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum prazo em aberto”.",
+          "Não há prazo pendente."
+        ]
+      ],
+      "chaves": [
+        "prazo",
+        "audiência",
+        "agenda jurídica"
+      ]
+    },
+    {
+      "id": "custos",
+      "titulo": "Custos dos processos",
+      "aba": "jurCustos",
+      "rotulo": "💲 Custos",
+      "acesso": {
+        "perms": [
+          "juridico.ver",
+          "juridico.gerenciar"
+        ]
+      },
+      "serve": "Ver quanto cada processo custou (custas, honorários, acordos).",
+      "tarefas": [
+        {
+          "titulo": "Consultar os custos",
+          "passos": [
+            "Abra **⚖️ Jurídico** e clique na aba **💲 Custos**.",
+            "Filtre pelo período ou pelo processo.",
+            "Os custos são lançados dentro de cada processo."
+          ]
+        }
+      ],
+      "regras": [
+        "O custo lançado aqui não paga nada: o pagamento é feito no Financeiro."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum custo”.",
+          "Ainda não há custo lançado."
+        ]
+      ],
+      "chaves": [
+        "custas",
+        "honorários",
+        "custo do processo"
+      ]
+    },
+    {
+      "id": "modelos",
+      "titulo": "Modelos de documentos",
+      "aba": "jurModelos",
+      "rotulo": "📝 Modelos",
+      "acesso": {
+        "perms": [
+          "juridico.ver",
+          "juridico.gerenciar"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de gerenciar o Jurídico."
+      },
+      "serve": "Guardar os textos-modelo (notificações, declarações) usados pelo Jurídico.",
+      "tarefas": [
+        {
+          "titulo": "Criar um modelo",
+          "passos": [
+            "Abra **⚖️ Jurídico** e clique na aba **📝 Modelos**.",
+            "Clique em **➕ Novo modelo**.",
+            "Escreva o texto, usando os campos que serão preenchidos sozinhos (por exemplo, o nome do notificado). Salve."
+          ]
+        }
+      ],
+      "regras": [
+        "Nenhum modelo vem pronto: o texto é da empresa, revisado pelo advogado."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum modelo cadastrado”.",
+          "Crie o primeiro."
+        ]
+      ],
+      "chaves": [
+        "modelo",
+        "minuta",
+        "texto padrão"
+      ]
+    },
+    {
+      "id": "contratos",
+      "titulo": "Contratos da empresa",
+      "aba": "jurContratos",
+      "rotulo": "📑 Contratos",
+      "acesso": {
+        "perms": [
+          "juridico.ver",
+          "juridico.gerenciar"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de gerenciar o Jurídico."
+      },
+      "serve": "Controlar os contratos que a empresa assinou (fornecedores, aluguel, serviços) e os prazos deles.",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar um contrato",
+          "passos": [
+            "Abra **⚖️ Jurídico** e clique na aba **📑 Contratos**.",
+            "Clique em **➕ Novo contrato**.",
+            "Informe a outra parte, o objeto, o início, o fim, o aviso prévio e o reajuste. Salve."
+          ]
+        }
+      ],
+      "regras": [
+        "Alertas: fim em 60 dias, último dia do aviso prévio, reajuste em 30 dias e contrato vencido ainda vigente.",
+        "Os dados vêm do contrato assinado: confira lá."
+      ],
+      "duvidas": [
+        [
+          "E os contratos de locação de clientes?",
+          "Ficam em **🦁 Comercial › 📄 Contratos**."
+        ]
+      ],
+      "chaves": [
+        "contrato de fornecedor",
+        "aluguel",
+        "aviso prévio",
+        "vigência"
+      ]
+    },
+    {
+      "id": "notificacoes",
+      "titulo": "Notificações de cobrança",
+      "aba": "jurNotif",
+      "rotulo": "📨 Notificações",
+      "acesso": {
+        "perms": [
+          "juridico.ver",
+          "juridico.gerenciar"
+        ],
+        "nota": "Gerar a notificação exige a permissão de gerenciar o Jurídico."
+      },
+      "serve": "Gerar a notificação extrajudicial para o cliente que está devendo.",
+      "tarefas": [
+        {
+          "titulo": "Gerar uma notificação",
+          "passos": [
+            "Abra **⚖️ Jurídico** e clique na aba **📨 Notificações**.",
+            "Escolha o cliente com contas vencidas e o modelo.",
+            "Gere o documento, confira e envie pelo meio combinado."
+          ]
+        }
+      ],
+      "regras": [
+        "A notificação parte das contas de clientes vencidas e em aberto no Financeiro.",
+        "O texto vem de um modelo da aba **📝 Modelos**.",
+        "O sistema gera o documento; o envio formal (cartório, correio) é feito por uma pessoa."
+      ],
+      "duvidas": [
+        [
+          "Não aparece nenhum cliente.",
+          "Não há conta de cliente vencida em aberto."
+        ]
+      ],
+      "chaves": [
+        "notificação extrajudicial",
+        "cobrança",
+        "devedor"
+      ]
+    },
+    {
+      "id": "carteira",
+      "titulo": "Carteira e provisão",
+      "aba": "jurCarteira",
+      "rotulo": "📊 Carteira e provisão",
+      "acesso": {
+        "perms": [
+          "juridico.ver",
+          "juridico.gerenciar"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de gerenciar o Jurídico."
+      },
+      "serve": "Classificar o risco de cada processo e ver quanto a empresa deve reservar.",
+      "tarefas": [
+        {
+          "titulo": "Classificar e gerar o relatório",
+          "passos": [
+            "Abra **⚖️ Jurídico** e clique na aba **📊 Carteira e provisão**.",
+            "Informe, para cada processo, a chance de perda (provável, possível ou remota) e o valor. Clique em **Salvar**.",
+            "Clique em **🖨️ Relatório para a diretoria**."
+          ]
+        }
+      ],
+      "regras": [
+        "Provável: a provisão é sugerida. Possível: só se divulga. Remota: nada a fazer.",
+        "A classificação é do advogado; o sistema só soma."
+      ],
+      "duvidas": [
+        [
+          "Quem define a chance de perda?",
+          "O advogado responsável."
+        ]
+      ],
+      "chaves": [
+        "provisão",
+        "contingência",
+        "risco do processo"
+      ]
+    }
+  ]
+}

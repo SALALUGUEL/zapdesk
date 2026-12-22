@@ -1,0 +1,211 @@
+{
+  "id": "patrimonio",
+  "titulo": "Patrimônio",
+  "icone": "🗄️",
+  "grupo": "operacao",
+  "btn": "#btnPat",
+  "dlg": "patDlg",
+  "acesso": {
+    "perms": [
+      "patrimonio.ver",
+      "patrimonio.gerenciar"
+    ]
+  },
+  "resumo": "Os bens da empresa que não são veículos: móveis, computadores, equipamentos. Cadastro, depreciação, movimentação e inventário.",
+  "capitulos": [
+    {
+      "id": "bens",
+      "titulo": "Bens",
+      "aba": "patBens",
+      "rotulo": "🗄️ Bens",
+      "acesso": {
+        "perms": [
+          "patrimonio.ver",
+          "patrimonio.gerenciar"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de gerenciar o Patrimônio."
+      },
+      "serve": "Cadastrar cada bem com o código patrimonial, o custo, o local e o responsável.",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar um bem",
+          "passos": [
+            "Abra **🗄️ Patrimônio**. A aba **🗄️ Bens** abre primeiro.",
+            "Clique em **➕ Novo bem**.",
+            "Informe a descrição, a categoria, o custo, a data de compra, a unidade e o responsável. Salve.",
+            "Clique em **🏷️ Etiquetas** para imprimir as etiquetas com o código."
+          ]
+        }
+      ],
+      "regras": [
+        "Aqui ficam os bens que **não são veículos** (os carros ficam na 🚗 Frota).",
+        "Valor contábil = custo − depreciação dos meses completos.",
+        "Nada é apagado: bem que sai vira “baixado” ou “vendido”."
+      ],
+      "duvidas": [
+        [
+          "Onde cadastro um carro?",
+          "Na **🚗 Frota**, não aqui."
+        ]
+      ],
+      "chaves": [
+        "bem",
+        "patrimônio",
+        "imobilizado",
+        "código patrimonial",
+        "etiqueta"
+      ]
+    },
+    {
+      "id": "depreciacao",
+      "titulo": "Depreciação",
+      "aba": "patDep",
+      "rotulo": "📉 Depreciação",
+      "acesso": {
+        "perms": [
+          "patrimonio.ver",
+          "patrimonio.gerenciar"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de gerenciar o Patrimônio."
+      },
+      "serve": "Calcular a perda de valor dos bens mês a mês e mandar para a contabilidade.",
+      "tarefas": [
+        {
+          "titulo": "Gerar a depreciação do mês",
+          "passos": [
+            "Abra **🗄️ Patrimônio** e clique na aba **📉 Depreciação**.",
+            "Confira as categorias (use **➕ Nova categoria** ou **✨ Usar categorias sugeridas**).",
+            "Clique em **⚙️ Gerar lançamentos do mês**.",
+            "Clique em **⬇️ CSV** para baixar a planilha."
+          ]
+        }
+      ],
+      "regras": [
+        "Depreciação linear mensal: (custo − residual) ÷ vida útil.",
+        "Os lançamentos vão para a Contabilidade."
+      ],
+      "duvidas": [
+        [
+          "O bem não depreciou.",
+          "Confira se a categoria dele tem vida útil definida."
+        ]
+      ],
+      "chaves": [
+        "depreciação",
+        "vida útil",
+        "valor residual"
+      ]
+    },
+    {
+      "id": "movimentacoes",
+      "titulo": "Movimentações de bens",
+      "aba": "patMov",
+      "rotulo": "🔁 Movimentações",
+      "acesso": {
+        "perms": [
+          "patrimonio.ver",
+          "patrimonio.gerenciar"
+        ]
+      },
+      "serve": "Ver o histórico de transferências, baixas e vendas de bens.",
+      "tarefas": [
+        {
+          "titulo": "Consultar as movimentações",
+          "passos": [
+            "Abra **🗄️ Patrimônio** e clique na aba **🔁 Movimentações**.",
+            "Filtre pelo período.",
+            "Clique em **⬇️ CSV** para baixar."
+          ]
+        }
+      ],
+      "regras": [
+        "A transferência, a baixa e a venda são registradas na ficha de cada bem."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhuma movimentação”.",
+          "Ainda não houve transferência, baixa nem venda."
+        ]
+      ],
+      "chaves": [
+        "transferência de bem",
+        "baixa de bem",
+        "venda de bem"
+      ]
+    },
+    {
+      "id": "inventario",
+      "titulo": "Inventário de bens",
+      "aba": "patInv",
+      "rotulo": "📋 Inventário",
+      "acesso": {
+        "perms": [
+          "patrimonio.ver",
+          "patrimonio.gerenciar"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de gerenciar o Patrimônio."
+      },
+      "serve": "Conferir, unidade por unidade, se cada bem está onde deveria.",
+      "tarefas": [
+        {
+          "titulo": "Fazer o inventário",
+          "passos": [
+            "Abra **🗄️ Patrimônio** e clique na aba **📋 Inventário**.",
+            "Clique em **📋 Abrir inventário** e escolha a unidade.",
+            "Marque cada bem como conferido ou não encontrado.",
+            "Encerre. O resultado vai para o histórico de cada bem."
+          ]
+        }
+      ],
+      "regras": [
+        "O inventário lista os bens ativos da unidade no momento da abertura."
+      ],
+      "duvidas": [
+        [
+          "Um bem não foi encontrado.",
+          "Marque como não encontrado: fica registrado para apuração."
+        ]
+      ],
+      "chaves": [
+        "inventário de bens",
+        "conferência de patrimônio"
+      ]
+    },
+    {
+      "id": "relatorios",
+      "titulo": "Relatórios do patrimônio",
+      "aba": "patRel",
+      "rotulo": "⬇️ Relatórios",
+      "acesso": {
+        "perms": [
+          "patrimonio.ver",
+          "patrimonio.gerenciar"
+        ]
+      },
+      "serve": "Baixar as listas de bens, depreciação e movimentações em planilha.",
+      "tarefas": [
+        {
+          "titulo": "Baixar um relatório",
+          "passos": [
+            "Abra **🗄️ Patrimônio** e clique na aba **⬇️ Relatórios**.",
+            "Escolha o relatório.",
+            "Baixe o arquivo CSV, que abre no Excel."
+          ]
+        }
+      ],
+      "regras": [
+        "Os valores vêm com vírgula decimal e as colunas separadas por ponto e vírgula."
+      ],
+      "duvidas": [
+        [
+          "O arquivo abriu tudo numa coluna só.",
+          "No Excel, use “Dados › Texto para colunas” com ponto e vírgula."
+        ]
+      ],
+      "chaves": [
+        "relatório de patrimônio",
+        "csv"
+      ]
+    }
+  ]
+}

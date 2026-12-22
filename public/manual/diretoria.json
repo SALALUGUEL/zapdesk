@@ -1,0 +1,61 @@
+{
+  "id": "diretoria",
+  "titulo": "Painel da diretoria",
+  "icone": "🏛️",
+  "grupo": "gestao",
+  "btn": "#btnDir",
+  "dlg": "dirDlg",
+  "acesso": {
+    "perms": [
+      "diretoria.ver"
+    ]
+  },
+  "resumo": "Resumo da empresa inteira numa tela: pendências críticas, receita e despesas, resultado, caixa, inadimplência e frota.",
+  "capitulos": [
+    {
+      "id": "painel",
+      "titulo": "Ler o painel da diretoria",
+      "botao": "#btnDir",
+      "acesso": {
+        "perms": [
+          "diretoria.ver"
+        ]
+      },
+      "serve": "Dar à direção a visão geral do mês, sem precisar abrir cada módulo.",
+      "tarefas": [
+        {
+          "titulo": "Consultar o painel",
+          "passos": [
+            "Abra **🏛️ Diretoria**.",
+            "Leia os blocos: **🚨 Pendências críticas**, **💵 Receita e despesas**, **📒 Resultado gerencial (DRE)**, **🏦 Caixa e projeção**, **⏰ Inadimplência e aging** e **🚗 Frota**.",
+            "Clique em **🔄 Atualizar** para buscar os números de novo."
+          ]
+        },
+        {
+          "titulo": "Baixar ou enviar o resumo",
+          "passos": [
+            "Clique em **⬇️ Excel** ou **⬇️ CSV** para baixar.",
+            "Clique em **📤 Enviar resumo** para mandar o resumo pelo canal configurado.",
+            "No celular, use **📲 Instalar como app** para abrir o painel direto da tela inicial."
+          ]
+        }
+      ],
+      "regras": [
+        "O painel só mostra: nenhuma decisão é tomada aqui.",
+        "Os números são os mesmos dos módulos de origem."
+      ],
+      "duvidas": [
+        [
+          "Não vejo o módulo.",
+          "É preciso a permissão de ver o painel da diretoria."
+        ]
+      ],
+      "chaves": [
+        "diretoria",
+        "painel executivo",
+        "resumo",
+        "visão geral"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,103 @@
+{
+  "id": "lion",
+  "titulo": "Lion (assistente)",
+  "icone": "🦁",
+  "grupo": "comecar",
+  "acesso": {
+    "todos": true
+  },
+  "resumo": "O Lion é o assistente da plataforma: ajuda a equipe dentro do sistema e atende clientes no WhatsApp e no chat do site.",
+  "capitulos": [
+    {
+      "id": "assistente",
+      "titulo": "Usar o Lion dentro do sistema",
+      "onde": {
+        "pc": "clique em **🦁 Lion**, na barra de cima ou no cabeçalho de qualquer módulo.",
+        "cel": "abra qualquer módulo e toque em **🦁 Lion**, no cabeçalho."
+      },
+      "acesso": {
+        "todos": true
+      },
+      "serve": "Tirar dúvidas e consultar informações conversando, sem sair da tela onde você está.",
+      "tarefas": [
+        {
+          "titulo": "Perguntar ao Lion",
+          "passos": [
+            "Clique em **🦁 Lion** na barra de cima ou no cabeçalho de qualquer módulo.",
+            "Na aba **💬 Conversa**, escreva a pergunta (ou clique numa sugestão) e clique em **Enviar**.",
+            "Se a resposta ajudou, marque **👍**; se não, **👎**."
+          ]
+        },
+        {
+          "titulo": "Ver avisos e histórico",
+          "passos": [
+            "Clique em **🔔 Avisos** para ver o que pede a sua atenção.",
+            "Clique em **🕘 Histórico** para rever as suas conversas com o Lion."
+          ]
+        }
+      ],
+      "regras": [
+        "**O Lion só orienta e consulta.** Ele nunca aprova, paga, cobra, emite nem altera nada. Se você pedir, ele recusa e registra.",
+        "O Lion mostra só o que as suas permissões e as suas unidades permitem.",
+        "O Lion depende de a IA estar ligada pelo administrador."
+      ],
+      "duvidas": [
+        [
+          "Aparece erro na resposta.",
+          "Clique em **Tentar de novo**. Se continuar, a IA pode estar desligada."
+        ],
+        [
+          "Aparece “Nada pedindo atenção agora”.",
+          "Não há aviso para você."
+        ]
+      ],
+      "chaves": [
+        "lion",
+        "assistente",
+        "ia",
+        "perguntar",
+        "ajuda"
+      ]
+    },
+    {
+      "id": "atendimento",
+      "titulo": "O Lion no atendimento aos clientes",
+      "onde": {
+        "pc": "o Lion atende sozinho no WhatsApp e no chat do site. As conversas aparecem na lista de conversas, na tela inicial.",
+        "cel": "o Lion atende sozinho. As conversas aparecem na lista de conversas."
+      },
+      "acesso": {
+        "todos": true,
+        "info": true
+      },
+      "serve": "Entender o que o Lion faz quando o cliente chama no WhatsApp ou no chat do site.",
+      "tarefas": [
+        {
+          "titulo": "O que acontece quando o cliente chama",
+          "passos": [
+            "O cliente escreve no WhatsApp ou no chat do site.",
+            "O Lion responde as perguntas frequentes já revisadas e, se o cliente quiser alugar, monta a cotação pela Tabela de preços.",
+            "Qualquer outro assunto ele encaminha ao setor certo, e a conversa aparece na fila para uma pessoa assumir."
+          ]
+        }
+      ],
+      "regras": [
+        "**O que o Lion nunca faz:** aprovar reserva, liberar ou confirmar pagamento, dar desconto, negociar dívida, emitir contrato, decidir sinistro, aprovar férias ou compras.",
+        "O pedido de reserva feito pelo Lion fica **aguardando a aprovação de uma pessoa**.",
+        "O que o Lion responde aos clientes é configurado pelo administrador em **⚙️ Ajustes › 🦁 Lion**."
+      ],
+      "duvidas": [
+        [
+          "O Lion respondeu errado a um cliente.",
+          "Assuma a conversa, corrija com o cliente e avise o administrador para revisar as perguntas frequentes."
+        ]
+      ],
+      "chaves": [
+        "lion",
+        "atendimento automático",
+        "robô",
+        "cotação automática"
+      ]
+    }
+  ]
+}

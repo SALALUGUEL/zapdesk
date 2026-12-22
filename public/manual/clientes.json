@@ -1,0 +1,193 @@
+{
+  "id": "clientes",
+  "titulo": "Clientes (CRM)",
+  "icone": "📇",
+  "grupo": "comercial",
+  "btn": "#btnCrm",
+  "dlg": "crmDlg",
+  "acesso": { "perms": ["crm.ver"] },
+  "resumo": "Cadastro único dos clientes (pessoa física e empresa), documentos, funil de vendas, lembretes, segmentos, restrições e a carteira de cada vendedor.",
+  "capitulos": [
+    {
+      "id": "cadastro",
+      "titulo": "Clientes: cadastrar, achar e ver a ficha",
+      "rotulo": "👤 Clientes",
+      "aba": "crmList",
+      "acesso": { "perms": ["crm.ver"], "nota": "Para **cadastrar e editar** é preciso a permissão de editar o CRM (todo atendente tem por padrão, a não ser quem está no perfil “CRM: somente ver”)." },
+      "serve": "Guardar, num cadastro só por CPF ou CNPJ, tudo sobre o cliente: dados, endereços, contatos, condutores, documentos e o histórico com a empresa.",
+      "tarefas": [
+        { "titulo": "Cadastrar um cliente", "passos": [
+          "Abra **📇 Clientes**. A aba **👤 Clientes** abre primeiro.",
+          "Clique em **➕ Novo cliente**.",
+          "Escolha pessoa física ou empresa e preencha nome, CPF ou CNPJ, telefone (WhatsApp), e-mail e endereço.",
+          "Salve. Se já existir cadastro com o mesmo CPF/CNPJ, o sistema avisa em vez de criar repetido."
+        ] },
+        { "titulo": "Trazer para o cadastro quem já conversou no WhatsApp", "passos": [
+          "Clique em **⤵️ Importar das conversas**.",
+          "Confira a lista e confirme. Os contatos das conversas viram cadastros (como Lead)."
+        ] },
+        { "titulo": "Achar um cliente e abrir a ficha", "passos": [
+          "Digite na busca o nome, o CPF/CNPJ ou o telefone, ou use os cartões **Lead**, **Cliente** e **Inativo**.",
+          "Clique no cliente. A ficha mostra os dados e a linha do tempo: conversas, reservas, contratos, faturas, multas, solicitações e tarefas.",
+          "Na ficha, use **✏️ Dados complementares (RG, IE, estado civil…)**, **➕ Endereço** e **➕ Contato** para completar o cadastro."
+        ] },
+        { "titulo": "Guardar e conferir os documentos do cliente", "passos": [
+          "Na ficha do cliente, vá aos documentos e envie o arquivo (CNH, comprovante de endereço, contrato social).",
+          "Se a IA estiver ligada, **✨ Ler com IA** preenche os dados do documento para conferência.",
+          "Quem tem a permissão de conferir documentos **aprova** ou **recusa**, com o motivo.",
+          "Use **📲 Pedir pelo WhatsApp** para mandar ao cliente a lista do que falta."
+        ] },
+        { "titulo": "Gerar condutor, fornecedor ou contrato de balcão a partir do cliente", "passos": [
+          "Na ficha, clique em **🪪 Gerar condutor** para criar o condutor com os dados do cliente.",
+          "Clique em **🏭 Gerar fornecedor** quando o cliente também presta serviço à empresa.",
+          "Clique em **🧾 Contrato de balcão** para a locação feita direto no balcão."
+        ] }
+      ],
+      "regras": [
+        "Um cadastro por CPF/CNPJ: o sistema não deixa duplicar.",
+        "**Cliente inadimplente fica bloqueado.** Quem tem cobrança vencida há mais de 3 dias passa para “em débito” sozinho. Em débito ou bloqueado, não se aprova reserva nem se emite contrato para ele.",
+        "**Só o administrador desbloqueia** o cliente, com motivo, e isso fica registrado. O sistema nunca desbloqueia sozinho.",
+        "A **análise de crédito** (resultado, limite e validade) e a mudança de situação do cadastro são feitas por quem tem a permissão de analisar crédito, nos botões **Registrar análise** e **Mudar situação**.",
+        "Cadastro não é apagado. Cliente que não compra mais fica **Inativo**."
+      ],
+      "duvidas": [
+        ["Aparece que o CPF/CNPJ já existe.", "O cliente já está cadastrado. Procure por ele na busca e use o cadastro que já existe."],
+        ["Por que não consigo editar?", "Você está só com a permissão de ver o CRM. Peça a de editar ao seu superior."],
+        ["Para que serve 🗂️ Tabelas e regras?", "Para o administrador ver e ajustar as regras do cadastro: cliente inadimplente, taxa administrativa e a alçada de desconto de cada grupo."]
+      ],
+      "chaves": ["cliente", "cadastro", "cpf", "cnpj", "lead", "ficha", "documentos", "cnh", "inadimplente", "bloqueado", "em débito", "crédito", "condutor"]
+    },
+    {
+      "id": "carteira",
+      "titulo": "Carteira de vendedores (transferir carteira)",
+      "onde": { "pc": "na tela inicial, no cartão **🦁 Comercial**, clique em **📇 Clientes** e, no alto da aba **👤 Clientes**, em **💼 Carteira de vendedores**.", "cel": "toque em **☰ Módulos**, depois em **📇 Clientes** e, no alto da lista, em **💼 Carteira de vendedores**." },
+      "acesso": { "perms": ["crm.carteira"] },
+      "serve": "Passar os clientes de um vendedor para outro (por exemplo, quando alguém muda de função ou sai da empresa).",
+      "tarefas": [
+        { "titulo": "Transferir carteira", "passos": [
+          "Abra **📇 Clientes** e clique em **💼 Carteira de vendedores**.",
+          "Escolha o vendedor de origem e clique em **Ver clientes**.",
+          "Marque os clientes que vão mudar de responsável (sem marcar nenhum, vão todos).",
+          "Escolha o vendedor de destino e escreva o **motivo**.",
+          "Clique em **Transferir (os marcados ou, sem marcar, todos)** e confirme em **Transferir**."
+        ] }
+      ],
+      "regras": [
+        "A transferência exige motivo e fica registrada cliente a cliente, em **Transferências feitas**.",
+        "Só pessoas com esta permissão transferem carteira. O Lion nunca transfere."
+      ],
+      "duvidas": [
+        ["Não vejo o botão 💼 Carteira de vendedores.", "Você não tem a permissão de transferir carteira."]
+      ],
+      "chaves": ["carteira", "transferir carteira", "vendedor", "responsável do cliente"]
+    },
+    {
+      "id": "funil",
+      "titulo": "Funil de vendas",
+      "rotulo": "📊 Funil",
+      "aba": "crmFunnel",
+      "acesso": { "perms": ["crm.ver"], "nota": "Mover os cartões exige a permissão de editar o CRM." },
+      "serve": "Acompanhar cada oportunidade de venda pelas etapas, do primeiro contato até fechar.",
+      "tarefas": [
+        { "titulo": "Mover uma oportunidade de etapa", "passos": [
+          "Abra **📇 Clientes** e clique na aba **📊 Funil**.",
+          "No computador, arraste o cartão para a coluna da nova etapa.",
+          "No celular, toque no cartão e escolha **Mover para…**.",
+          "Se moveu por engano, clique em **↩️ Desfazer** no aviso que aparece."
+        ] }
+      ],
+      "regras": [
+        "As oportunidades são criadas na ficha do cliente.",
+        "O funil mostra as oportunidades dos clientes que você pode ver."
+      ],
+      "duvidas": [
+        ["Aparece “Nenhuma oportunidade nesta etapa”.", "Não há venda em andamento naquela etapa."]
+      ],
+      "chaves": ["funil", "oportunidade", "etapa", "venda", "pipeline"]
+    },
+    {
+      "id": "lembretes",
+      "titulo": "Lembretes",
+      "rotulo": "⏰ Lembretes",
+      "aba": "crmRem",
+      "acesso": { "perms": ["crm.ver"] },
+      "serve": "Não esquecer de voltar a falar com um cliente: o lembrete aparece aqui no dia marcado.",
+      "tarefas": [
+        { "titulo": "Criar e acompanhar lembretes", "passos": [
+          "Abra a ficha do cliente e, na parte **Atendimento**, crie o lembrete com a data e o texto.",
+          "No dia, o lembrete aparece em **📇 Clientes › ⏰ Lembretes** (o número ao lado da aba mostra quantos estão pendentes).",
+          "Faça o contato e marque o lembrete como concluído."
+        ] }
+      ],
+      "regras": [
+        "O lembrete é criado dentro da ficha de cada cliente."
+      ],
+      "duvidas": [
+        ["Aparece “Nenhum lembrete pendente”.", "Você não tem lembrete para hoje nem atrasado."]
+      ],
+      "chaves": ["lembrete", "retorno", "follow-up", "voltar a ligar"]
+    },
+    {
+      "id": "segmentos",
+      "titulo": "Segmentos",
+      "rotulo": "🎯 Segmentos",
+      "aba": "crmSeg",
+      "acesso": { "perms": ["crm.ver"] },
+      "serve": "Montar grupos de clientes por filtros (por exemplo: empresas de uma cidade que não alugam há 90 dias) para trabalhar ou para usar num disparo.",
+      "tarefas": [
+        { "titulo": "Criar um segmento", "passos": [
+          "Abra **📇 Clientes** e clique na aba **🎯 Segmentos**.",
+          "Clique em **➕ Novo segmento**, escolha os filtros e dê um nome.",
+          "Clique em **💾 Salvar segmento**.",
+          "Use **👥 Ver** para ver quem está no grupo e **📣 Usar em um disparo** para mandar uma mensagem a eles (administrador)."
+        ] }
+      ],
+      "regras": [
+        "O segmento é recalculado na hora: entra e sai gente conforme os filtros.",
+        "Quem respondeu SAIR nunca entra no público de um disparo."
+      ],
+      "duvidas": [
+        ["O segmento ficou vazio.", "Nenhum cliente bate com todos os filtros ao mesmo tempo. Tire um filtro e veja de novo."]
+      ],
+      "chaves": ["segmento", "público", "filtro de clientes", "grupo de clientes"]
+    },
+    {
+      "id": "relacionamento",
+      "titulo": "Relacionamento: restrições, NPS e duplicados",
+      "rotulo": "🤝 Relacionamento",
+      "aba": "crmRel",
+      "acesso": { "perms": ["crm.ver"], "nota": "**Aprovar, recusar e encerrar** restrições exige a permissão de aprovar restrições do CRM." },
+      "serve": "Cuidar da qualidade da carteira: restrições internas de clientes, notas de satisfação (NPS), cadastros duplicados e programa de fidelidade.",
+      "tarefas": [
+        { "titulo": "Propor uma restrição a um cliente", "passos": [
+          "Abra a ficha do cliente e clique em **🚩 Propor restrição**.",
+          "Escolha a categoria (inadimplência, avaria/sinistro, multas, documentação, conduta ou outro) e descreva os fatos.",
+          "Clique em **Enviar para decisão**."
+        ] },
+        { "titulo": "Decidir uma restrição (quem aprova restrições)", "passos": [
+          "Abra **📇 Clientes › 🤝 Relacionamento › 🚩 Restrições**.",
+          "Leia a proposta e clique em **✅ Aprovar** ou **✖ Recusar**.",
+          "Quando o motivo deixar de existir, clique em **Encerrar**."
+        ] },
+        { "titulo": "Unir cadastros duplicados", "passos": [
+          "Clique em **👥 Possíveis duplicados**.",
+          "Clique em **Ver**, escolha qual cadastro é o principal e clique em **🔗 Unir os outros ao principal**.",
+          "As uniões feitas ficam em **🔗 Mesclagens**."
+        ] },
+        { "titulo": "Registrar uma nota de satisfação dada por telefone", "passos": [
+          "Clique em **⭐ NPS** e em **➕ Registrar resposta**.",
+          "Informe o cliente, a nota e o comentário e salve."
+        ] }
+      ],
+      "regras": [
+        "Classificação e restrição são **avisos internos**: nada é negado automaticamente por causa delas. A restrição aprovada aparece como aviso ⚠️ no pedido de reserva.",
+        "**Quem propõe a restrição não decide a própria proposta.**",
+        "Não pode haver duas restrições da mesma categoria abertas para o mesmo cliente."
+      ],
+      "duvidas": [
+        ["Qual a diferença entre restrição e bloqueio?", "A restrição só avisa. O bloqueio (cliente em débito ou bloqueado) impede aprovar reserva e emitir contrato."]
+      ],
+      "chaves": ["restrição", "nps", "satisfação", "duplicado", "mesclar", "unir cadastros", "fidelidade", "classificação"]
+    }
+  ]
+}

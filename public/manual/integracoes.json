@@ -1,0 +1,92 @@
+{
+  "id": "integracoes",
+  "titulo": "Integrações",
+  "icone": "🔌",
+  "grupo": "sistema",
+  "btn": "#btnInt",
+  "dlg": "intDlg",
+  "acesso": {
+    "perms": [
+      "integracoes.gerenciar"
+    ]
+  },
+  "resumo": "Situação das ligações do sistema com serviços de fora (WhatsApp, pagamento, e-mail, nota fiscal e outros) e o registro de eventos.",
+  "capitulos": [
+    {
+      "id": "lista",
+      "titulo": "Integrações",
+      "aba": "intLista",
+      "rotulo": "🔌 Integrações",
+      "acesso": {
+        "perms": [
+          "integracoes.gerenciar"
+        ]
+      },
+      "serve": "Ver quais integrações estão ativas e quais ainda não estão disponíveis.",
+      "tarefas": [
+        {
+          "titulo": "Consultar",
+          "passos": [
+            "Abra **🔌 Integrações**. A aba **🔌 Integrações** abre primeiro.",
+            "Leia a situação de cada uma.",
+            "Clique em **↻ Atualizar** para conferir de novo."
+          ]
+        }
+      ],
+      "regras": [
+        "Integração marcada como inativa **ainda não está disponível**: a função correspondente é feita à mão (por exemplo, nota fiscal emitida fora, extrato enviado por arquivo).",
+        "As chaves e senhas das integrações nunca aparecem na tela.",
+        "Ligar uma integração nova depende do administrador e do suporte técnico."
+      ],
+      "duvidas": [
+        [
+          "Posso ligar uma integração por aqui?",
+          "Esta tela mostra a situação. A ligação é feita pelo administrador, com o suporte técnico."
+        ]
+      ],
+      "chaves": [
+        "integração",
+        "api",
+        "gateway",
+        "pagamento",
+        "nota fiscal",
+        "inativa"
+      ]
+    },
+    {
+      "id": "logs",
+      "titulo": "Logs das integrações",
+      "aba": "intLogs",
+      "rotulo": "📜 Logs",
+      "acesso": {
+        "perms": [
+          "integracoes.gerenciar"
+        ]
+      },
+      "serve": "Ver o registro dos eventos das integrações, para achar falhas.",
+      "tarefas": [
+        {
+          "titulo": "Consultar os logs",
+          "passos": [
+            "Abra **🔌 Integrações** e clique na aba **📜 Logs**.",
+            "Filtre pela integração.",
+            "Leia as mensagens, da mais nova para a mais antiga."
+          ]
+        }
+      ],
+      "regras": [
+        "As mensagens são curtas, sem senhas nem dados de clientes. Nada é apagado."
+      ],
+      "duvidas": [
+        [
+          "Não entendi a mensagem.",
+          "Mande a mensagem ao suporte técnico."
+        ]
+      ],
+      "chaves": [
+        "log",
+        "erro de integração"
+      ]
+    }
+  ]
+}

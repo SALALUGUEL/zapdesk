@@ -1,0 +1,758 @@
+{
+  "id": "ajustes",
+  "titulo": "Ajustes (administração)",
+  "icone": "⚙️",
+  "grupo": "sistema",
+  "btn": "#btnAdmin",
+  "dlg": "adminDlg",
+  "acesso": {
+    "todos": true,
+    "nota": "Todos abrem os Ajustes para trocar a própria senha. As demais abas são do administrador."
+  },
+  "resumo": "Configurações da empresa: WhatsApp, chat do site, Lion, setores e robô, avisos, usuários, empresas, backup, LGPD e a troca da sua senha.",
+  "capitulos": [
+    {
+      "id": "whatsapp",
+      "titulo": "Conectar o WhatsApp",
+      "aba": "paneWa",
+      "rotulo": "WhatsApp",
+      "acesso": {
+        "admin": true
+      },
+      "serve": "Ligar o número de WhatsApp da empresa ao sistema, para receber e responder as conversas.",
+      "tarefas": [
+        {
+          "titulo": "Conectar pelo QR Code",
+          "passos": [
+            "Abra **⚙️ Ajustes** e clique na aba **WhatsApp**.",
+            "No celular da empresa, abra o WhatsApp › **Dispositivos conectados** › **Conectar dispositivo**.",
+            "Aponte a câmera para o QR Code da tela."
+          ]
+        },
+        {
+          "titulo": "Conectar com código",
+          "passos": [
+            "Na mesma aba, em “Ou conecte com código”, informe o número e clique em **Gerar código**.",
+            "Digite o código no WhatsApp do celular."
+          ]
+        }
+      ],
+      "regras": [
+        "Com o WhatsApp desconectado, as mensagens, os avisos automáticos e os disparos não saem.",
+        "O celular da empresa precisa continuar com o WhatsApp ativo."
+      ],
+      "duvidas": [
+        [
+          "O WhatsApp caiu.",
+          "Abra esta aba e conecte de novo pelo QR Code."
+        ]
+      ],
+      "chaves": [
+        "whatsapp",
+        "qr code",
+        "conectar",
+        "desconectado"
+      ]
+    },
+    {
+      "id": "canal-oficial",
+      "titulo": "Canal oficial do WhatsApp",
+      "aba": "paneCanal",
+      "rotulo": "Canal oficial",
+      "acesso": {
+        "admin": true
+      },
+      "serve": "Ligar o WhatsApp pelo canal oficial (API) e gerenciar as chaves de acesso do assistente externo.",
+      "tarefas": [
+        {
+          "titulo": "Verificar o canal oficial",
+          "passos": [
+            "Abra **⚙️ Ajustes** e clique na aba **Canal oficial**.",
+            "Veja a situação: desligado, faltando configuração ou verificado.",
+            "Clique em **🔄 Verificar credenciais**."
+          ]
+        }
+      ],
+      "regras": [
+        "Enquanto o canal oficial estiver desligado, o WhatsApp segue pela conexão normal (QR Code). O canal oficial **ainda não está disponível** até o suporte técnico configurar as credenciais.",
+        "As chaves geradas aqui (**Gerar chave de consulta**, **Gerar chave de ação**) dão acesso ao sistema: gere só com orientação do suporte e revogue as que não usa."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Faltam variáveis”.",
+          "A configuração é feita pelo suporte técnico, fora desta tela."
+        ]
+      ],
+      "chaves": [
+        "canal oficial",
+        "api do whatsapp",
+        "chave"
+      ]
+    },
+    {
+      "id": "chat-do-site",
+      "titulo": "Chat do site",
+      "aba": "paneWebchat",
+      "rotulo": "Chat do site",
+      "acesso": {
+        "admin": true
+      },
+      "serve": "Colocar um botão de chat no site da empresa. A conversa cai na fila como as do WhatsApp, com o selo 🌐.",
+      "tarefas": [
+        {
+          "titulo": "Ligar o chat do site",
+          "passos": [
+            "Abra **⚙️ Ajustes** e clique na aba **Chat do site**.",
+            "Ajuste o texto e as cores e clique em **Salvar**.",
+            "Em **Como colocar no site**, clique em **📋 Copiar código** e mande para quem cuida do site.",
+            "Clique em **🔗 Abrir para testar**."
+          ]
+        }
+      ],
+      "regras": [
+        "Os atendentes respondem o chat do site do mesmo jeito que o WhatsApp."
+      ],
+      "duvidas": [
+        [
+          "O botão não apareceu no site.",
+          "O código ainda não foi colocado no site. Fale com quem cuida dele."
+        ]
+      ],
+      "chaves": [
+        "chat do site",
+        "webchat",
+        "site"
+      ]
+    },
+    {
+      "id": "lion",
+      "titulo": "Lion (atendimento automático)",
+      "aba": "paneLion",
+      "rotulo": "🦁 Lion",
+      "acesso": {
+        "admin": true
+      },
+      "serve": "Definir o que o Lion responde aos clientes e para qual setor ele manda cada assunto.",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar uma pergunta frequente",
+          "passos": [
+            "Abra **⚙️ Ajustes** e clique na aba **🦁 Lion**.",
+            "Em **Perguntas frequentes da empresa**, clique em **➕ Nova pergunta**.",
+            "Escreva a pergunta e a resposta. Ela fica aguardando revisão.",
+            "O administrador revisa e ativa."
+          ]
+        },
+        {
+          "titulo": "Definir o setor de cada assunto",
+          "passos": [
+            "Em **Setor de cada assunto**, escolha o setor que recebe cada tipo de pedido.",
+            "Salve."
+          ]
+        }
+      ],
+      "regras": [
+        "O Lion faz cotação, responde as perguntas frequentes **já revisadas** e encaminha o resto ao setor certo.",
+        "O Lion **nunca** aprova, cobra, negocia, dá desconto nem decide nada.",
+        "Só o administrador ativa uma pergunta frequente."
+      ],
+      "duvidas": [
+        [
+          "O Lion não usa a resposta que cadastrei.",
+          "Ela ainda está aguardando revisão."
+        ]
+      ],
+      "chaves": [
+        "lion",
+        "perguntas frequentes",
+        "faq",
+        "robô",
+        "ia"
+      ]
+    },
+    {
+      "id": "respostas-rapidas",
+      "titulo": "Respostas rápidas",
+      "aba": "paneQuick",
+      "rotulo": "Respostas rápidas",
+      "acesso": {
+        "admin": true
+      },
+      "serve": "Cadastrar textos prontos que o atendente usa com um atalho.",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar uma resposta rápida",
+          "passos": [
+            "Abra **⚙️ Ajustes** e clique na aba **Respostas rápidas**.",
+            "Informe o atalho e o texto.",
+            "Clique em **Adicionar**."
+          ]
+        }
+      ],
+      "regras": [
+        "Na conversa, o atendente digita **/** e escolhe a resposta."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhuma resposta cadastrada”.",
+          "Cadastre a primeira."
+        ]
+      ],
+      "chaves": [
+        "resposta rápida",
+        "atalho",
+        "texto pronto"
+      ]
+    },
+    {
+      "id": "setores-robo",
+      "titulo": "Setores e robô",
+      "aba": "paneBot",
+      "rotulo": "Setores e robô",
+      "acesso": {
+        "admin": true
+      },
+      "serve": "Montar o menu que o cliente recebe ao chamar (os setores), o horário de atendimento e as mensagens automáticas.",
+      "tarefas": [
+        {
+          "titulo": "Montar o menu de setores",
+          "passos": [
+            "Abra **⚙️ Ajustes** e clique na aba **Setores e robô**.",
+            "Em **Menu de setores**, clique em **Adicionar setor** e informe o número e o nome.",
+            "Escolha os atendentes de cada setor.",
+            "Clique em **Salvar**."
+          ]
+        },
+        {
+          "titulo": "Definir horário e mensagens",
+          "passos": [
+            "Ajuste o **Horário de atendimento**, o **Horário de almoço** e o **Fim do expediente**.",
+            "Escreva as mensagens de **Cliente esperando**, **Encerramento** e **Avaliação no Google**.",
+            "Clique em **Salvar**."
+          ]
+        }
+      ],
+      "regras": [
+        "O número do setor é o que o cliente digita.",
+        "Um setor pode ficar dentro de outro.",
+        "Fora do horário, o cliente recebe a mensagem de ausência."
+      ],
+      "duvidas": [
+        [
+          "O cliente não recebe o menu.",
+          "Confira se o robô está ligado e se o WhatsApp está conectado."
+        ]
+      ],
+      "chaves": [
+        "setores",
+        "menu",
+        "robô",
+        "horário de atendimento",
+        "mensagem automática"
+      ]
+    },
+    {
+      "id": "sla-filas",
+      "titulo": "SLA, filas e motivos",
+      "aba": "paneAtend",
+      "rotulo": "⏱️ SLA, filas e motivos",
+      "acesso": {
+        "admin": true
+      },
+      "serve": "Definir o prazo de resposta de cada setor, a distribuição automática das conversas e os motivos de encerramento.",
+      "tarefas": [
+        {
+          "titulo": "Definir prazos e motivos",
+          "passos": [
+            "Abra **⚙️ Ajustes** e clique na aba **⏱️ SLA, filas e motivos**.",
+            "Em **Prazos (SLA) e distribuição por fila**, informe os prazos de cada setor e clique em **Salvar**.",
+            "Em **Motivos de encerramento**, clique em **Adicionar**.",
+            "Veja o **Relatório de atendimento** e baixe com **⬇️ Exportar CSV (Excel)**."
+          ]
+        }
+      ],
+      "regras": [
+        "A primeira resposta conta a partir da entrada na fila do setor.",
+        "Grupos do WhatsApp ficam fora do relatório."
+      ],
+      "duvidas": [
+        [
+          "Para que servem os motivos?",
+          "Para saber por que cada atendimento terminou (venda, dúvida, reclamação)."
+        ]
+      ],
+      "chaves": [
+        "sla",
+        "fila",
+        "distribuição",
+        "motivo de encerramento"
+      ]
+    },
+    {
+      "id": "avisos",
+      "titulo": "Avisos automáticos",
+      "aba": "paneAvisos",
+      "rotulo": "🔔 Avisos automáticos",
+      "acesso": {
+        "admin": true
+      },
+      "serve": "Ligar os avisos que o sistema manda sozinho ao cliente pelo WhatsApp (lembrete de devolução, de vencimento e outros).",
+      "tarefas": [
+        {
+          "titulo": "Ligar um aviso",
+          "passos": [
+            "Abra **⚙️ Ajustes** e clique na aba **🔔 Avisos automáticos**.",
+            "Ligue os avisos que quer, ajuste o texto e o horário.",
+            "Clique em **Salvar**.",
+            "Confira em **Vão ser enviados** e em **Últimos enviados**."
+          ]
+        }
+      ],
+      "regras": [
+        "Cada aviso vai uma vez só para cada caso, só no horário escolhido e com o WhatsApp conectado.",
+        "Com a régua de cobrança ligada (**💰 Financeiro › 📏 Régua de cobrança**), ela substitui os lembretes de cobrança daqui."
+      ],
+      "duvidas": [
+        [
+          "O aviso não saiu.",
+          "Confira se está ligado, o horário e se o WhatsApp está conectado."
+        ]
+      ],
+      "chaves": [
+        "aviso automático",
+        "lembrete",
+        "devolução",
+        "vencimento"
+      ]
+    },
+    {
+      "id": "fiscalizacao",
+      "titulo": "Fiscalização do atendimento",
+      "aba": "paneSup",
+      "rotulo": "Fiscalização",
+      "acesso": {
+        "admin": true
+      },
+      "serve": "Receber a nota que a IA dá a cada atendimento e ser avisado dos atendimentos ruins.",
+      "tarefas": [
+        {
+          "titulo": "Ligar a fiscalização",
+          "passos": [
+            "Abra **⚙️ Ajustes** e clique na aba **Fiscalização**.",
+            "Informe o WhatsApp que recebe os alertas e clique em **Enviar mensagem de teste**.",
+            "Ajuste os limites e clique em **Salvar**.",
+            "Veja as notas em **Atendimentos avaliados**."
+          ]
+        }
+      ],
+      "regras": [
+        "Ao finalizar cada atendimento, a IA dá uma nota de 0 a 10 e aponta o que melhorar.",
+        "Depende de a IA estar ligada em **IA e geral**."
+      ],
+      "duvidas": [
+        [
+          "Nenhum atendimento foi avaliado.",
+          "A IA não está ligada, ou ainda não houve atendimento finalizado."
+        ]
+      ],
+      "chaves": [
+        "fiscalização",
+        "nota do atendimento",
+        "qualidade do atendimento"
+      ]
+    },
+    {
+      "id": "relatorios",
+      "titulo": "Relatórios de atendimento",
+      "aba": "paneReports",
+      "rotulo": "Relatórios",
+      "acesso": {
+        "admin": true
+      },
+      "serve": "Ver quantos atendimentos houve, o tempo de resposta e as notas, por atendente e por setor.",
+      "tarefas": [
+        {
+          "titulo": "Consultar",
+          "passos": [
+            "Abra **⚙️ Ajustes** e clique na aba **Relatórios**.",
+            "Escolha o período e clique em **Atualizar**.",
+            "Use **🖨️ Imprimir** ou **📊 Planilha (Excel)**."
+          ]
+        }
+      ],
+      "regras": [
+        "Primeira resposta = tempo entre o cliente escrever e um atendente responder.",
+        "As notas vêm da pesquisa de satisfação."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum atendimento finalizado no período”.",
+          "Aumente o período."
+        ]
+      ],
+      "chaves": [
+        "relatório de atendimento",
+        "tempo de resposta",
+        "por atendente"
+      ]
+    },
+    {
+      "id": "usuarios",
+      "titulo": "Usuários e permissões",
+      "aba": "paneUsers",
+      "rotulo": "Usuários",
+      "acesso": {
+        "admin": true
+      },
+      "serve": "Criar o acesso de cada pessoa, definir os setores e dar as permissões.",
+      "tarefas": [
+        {
+          "titulo": "Criar um usuário",
+          "passos": [
+            "Abra **⚙️ Ajustes** e clique na aba **Usuários**.",
+            "Preencha **Nome (aparece na assinatura)**, **Usuário de login**, **Senha** e o **Celular/WhatsApp com DDD**.",
+            "Escolha **Atendente** ou **Administrador** e os setores.",
+            "Clique em **Adicionar usuário**."
+          ]
+        },
+        {
+          "titulo": "Dar ou tirar permissões",
+          "passos": [
+            "Ache a pessoa na lista.",
+            "Marque ou desmarque as permissões dela (passe o mouse para ler o que cada uma libera).",
+            "Para aplicar um conjunto pronto, use **🛡️ Compliance › 👥 Perfis e acessos**."
+          ]
+        },
+        {
+          "titulo": "Desativar quem saiu da empresa",
+          "passos": [
+            "Na linha da pessoa, clique em **Desativar**.",
+            "Ela não entra mais, e o histórico dela continua guardado."
+          ]
+        }
+      ],
+      "regras": [
+        "**Só o administrador cria usuários e muda permissões.**",
+        "O celular é usado para a verificação em duas etapas pelo WhatsApp.",
+        "Usuário não é apagado: é desativado.",
+        "Dê só as permissões que a função da pessoa precisa."
+      ],
+      "duvidas": [
+        [
+          "A pessoa esqueceu a senha.",
+          "O administrador usa **Trocar senha** na linha da pessoa e define uma nova. Depois, a pessoa troca em **Minha senha**."
+        ],
+        [
+          "A pessoa está com “Sem acesso” no Manual.",
+          "Falta a permissão daquela função. Marque aqui, se ela deve ter."
+        ]
+      ],
+      "chaves": [
+        "usuário",
+        "permissão",
+        "acesso",
+        "criar login",
+        "desativar",
+        "setor"
+      ]
+    },
+    {
+      "id": "acessos",
+      "titulo": "Acessos (entradas no sistema)",
+      "aba": "paneLogins",
+      "rotulo": "Acessos",
+      "acesso": {
+        "admin": true
+      },
+      "serve": "Ver quem entrou no sistema e quando, e as tentativas com senha errada.",
+      "tarefas": [
+        {
+          "titulo": "Consultar",
+          "passos": [
+            "Abra **⚙️ Ajustes** e clique na aba **Acessos**.",
+            "Leia a lista das últimas entradas.",
+            "Se vir um acesso estranho, troque a senha da pessoa e encerre as sessões em **🛡️ Compliance › 🖥️ Sessões e senhas**."
+          ]
+        }
+      ],
+      "regras": [
+        "Depois de 5 senhas erradas seguidas, o usuário fica bloqueado por 15 minutos."
+      ],
+      "duvidas": [
+        [
+          "Um usuário está bloqueado.",
+          "Espere 15 minutos ou peça ao administrador."
+        ]
+      ],
+      "chaves": [
+        "acessos",
+        "login",
+        "bloqueado",
+        "senha errada"
+      ]
+    },
+    {
+      "id": "empresas",
+      "titulo": "Empresas e unidades",
+      "aba": "paneEmpresas",
+      "rotulo": "🏢 Empresas e unidades",
+      "acesso": {
+        "admin": true
+      },
+      "serve": "Cadastrar os CNPJs do grupo, as unidades (filiais), o expediente e os feriados.",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar empresa e unidade",
+          "passos": [
+            "Abra **⚙️ Ajustes** e clique na aba **🏢 Empresas e unidades**.",
+            "Clique em **➕ Nova empresa (CNPJ)** e preencha os dados.",
+            "Em **➕ Nova unidade**, informe o nome, a cidade e os funcionários e clique em **💾 Criar unidade**."
+          ]
+        },
+        {
+          "titulo": "Definir o expediente e os feriados",
+          "passos": [
+            "Em **⏰ Calendário de horas úteis**, informe o expediente e clique em **💾 Salvar expediente**.",
+            "Clique em **➕ Incluir feriado** para cada feriado."
+          ]
+        }
+      ],
+      "regras": [
+        "Os CNPJs cadastrados aqui são os que emitem contratos e faturas.",
+        "Quem é restrito a uma unidade vê só os dados dela."
+      ],
+      "duvidas": [
+        [
+          "Para que servem as horas úteis?",
+          "Para contar os prazos de atendimento só no expediente."
+        ]
+      ],
+      "chaves": [
+        "empresa",
+        "cnpj",
+        "unidade",
+        "filial",
+        "feriado",
+        "expediente"
+      ]
+    },
+    {
+      "id": "ia-geral",
+      "titulo": "IA e geral",
+      "aba": "paneSettings",
+      "rotulo": "IA e geral",
+      "acesso": {
+        "admin": true
+      },
+      "serve": "Ligar a inteligência artificial e ajustar as opções gerais do sistema.",
+      "tarefas": [
+        {
+          "titulo": "Ajustar",
+          "passos": [
+            "Abra **⚙️ Ajustes** e clique na aba **IA e geral**.",
+            "Altere as opções.",
+            "Clique em **Salvar**."
+          ]
+        }
+      ],
+      "regras": [
+        "Com a IA desligada, os botões de IA (✨) não funcionam e o Lion não responde."
+      ],
+      "duvidas": [
+        [
+          "Os botões ✨ não funcionam.",
+          "A IA está desligada ou sem configuração."
+        ]
+      ],
+      "chaves": [
+        "ia",
+        "inteligência artificial",
+        "configuração geral"
+      ]
+    },
+    {
+      "id": "backup",
+      "titulo": "Backup",
+      "aba": "paneBackup",
+      "rotulo": "Backup",
+      "acesso": {
+        "admin": true
+      },
+      "serve": "Guardar cópias de segurança dos dados.",
+      "tarefas": [
+        {
+          "titulo": "Fazer e baixar um backup",
+          "passos": [
+            "Abra **⚙️ Ajustes** e clique na aba **Backup**.",
+            "Clique em **Fazer backup agora**.",
+            "Clique em **Baixar cópia agora** para guardar o arquivo fora do servidor."
+          ]
+        },
+        {
+          "titulo": "Ligar a cópia no Dropbox",
+          "passos": [
+            "Em **Cópia no Dropbox**, clique em **Conectar** e siga as instruções."
+          ]
+        }
+      ],
+      "regras": [
+        "Todo dia, a partir das 3h, o sistema guarda uma cópia sozinho. Ficam as dos últimos 14 dias.",
+        "Guarde também uma cópia fora do servidor."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum backup feito ainda”.",
+          "O primeiro roda na madrugada, ou clique em **Fazer backup agora**."
+        ]
+      ],
+      "chaves": [
+        "backup",
+        "cópia de segurança",
+        "dropbox"
+      ]
+    },
+    {
+      "id": "lgpd",
+      "titulo": "LGPD (guarda dos dados dos clientes)",
+      "aba": "paneLgpd",
+      "rotulo": "LGPD",
+      "acesso": {
+        "admin": true
+      },
+      "serve": "Definir por quanto tempo os dados de clientes sem movimento são guardados e gerar o relatório de um titular.",
+      "tarefas": [
+        {
+          "titulo": "Definir o prazo",
+          "passos": [
+            "Abra **⚙️ Ajustes** e clique na aba **LGPD**.",
+            "Informe o prazo de guarda.",
+            "Clique em **🔍 Simular (não apaga nada)** para ver quem seria anonimizado.",
+            "Clique em **Salvar**."
+          ]
+        }
+      ],
+      "regras": [
+        "Clientes sem contato, reserva ou atendimento há mais tempo que o prazo têm os dados pessoais anonimizados.",
+        "Nunca entra quem tem reserva em andamento, pagamento pendente ou contrato ativo."
+      ],
+      "duvidas": [
+        [
+          "Dá para desfazer a anonimização?",
+          "Não. Por isso, simule antes."
+        ]
+      ],
+      "chaves": [
+        "lgpd",
+        "anonimizar",
+        "prazo de guarda",
+        "titular"
+      ]
+    },
+    {
+      "id": "webhooks",
+      "titulo": "Webhooks de saída",
+      "aba": "paneWebhooks",
+      "rotulo": "🔗 Webhooks de saída",
+      "acesso": {
+        "admin": true
+      },
+      "serve": "Avisar outro sistema, automaticamente, quando algo acontece aqui.",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar um destino",
+          "passos": [
+            "Abra **⚙️ Ajustes** e clique na aba **🔗 Webhooks de saída**.",
+            "Em **Novo destino**, informe o endereço e os eventos.",
+            "Clique em **Cadastrar**.",
+            "Acompanhe em **Últimas entregas**."
+          ]
+        }
+      ],
+      "regras": [
+        "É uma função técnica: cadastre só com orientação do suporte.",
+        "Só são aceitos endereços seguros (https) e públicos."
+      ],
+      "duvidas": [
+        [
+          "A entrega falhou.",
+          "O sistema de destino não respondeu. Veja o erro em **Últimas entregas**."
+        ]
+      ],
+      "chaves": [
+        "webhook",
+        "integração",
+        "eventos"
+      ]
+    },
+    {
+      "id": "sistema",
+      "titulo": "Sistema (saúde)",
+      "aba": "paneSystem",
+      "rotulo": "Sistema",
+      "acesso": {
+        "admin": true
+      },
+      "serve": "Ver se está tudo funcionando: servidor, WhatsApp, backup, espaço em disco e erros.",
+      "tarefas": [
+        {
+          "titulo": "Conferir",
+          "passos": [
+            "Abra **⚙️ Ajustes** e clique na aba **Sistema**.",
+            "Leia a situação: 🟢 tudo certo, 🟡 pontos de atenção ou 🔴 problema.",
+            "Clique em **🔄 Conferir de novo**."
+          ]
+        }
+      ],
+      "regras": [
+        "Se aparecer problema que você não sabe resolver, mande a tela ao suporte técnico."
+      ],
+      "duvidas": [
+        [
+          "Aparece WhatsApp “Desconectado”.",
+          "Conecte de novo na aba **WhatsApp**."
+        ]
+      ],
+      "chaves": [
+        "saúde do sistema",
+        "erros",
+        "disco",
+        "status"
+      ]
+    },
+    {
+      "id": "minha-senha",
+      "titulo": "Minha senha",
+      "aba": "panePass",
+      "rotulo": "Minha senha",
+      "acesso": {
+        "todos": true
+      },
+      "serve": "Trocar a sua própria senha.",
+      "tarefas": [
+        {
+          "titulo": "Trocar a senha",
+          "passos": [
+            "Abra **⚙️ Ajustes** e clique na aba **Minha senha**.",
+            "Digite a senha atual e a nova.",
+            "Clique em **Trocar senha**."
+          ]
+        }
+      ],
+      "regras": [
+        "A senha precisa seguir as regras mostradas na tela (por exemplo, ter letra e número e não repetir as últimas).",
+        "Nunca passe a sua senha a ninguém."
+      ],
+      "duvidas": [
+        [
+          "Esqueci a senha atual.",
+          "Peça ao administrador para definir uma nova."
+        ]
+      ],
+      "chaves": [
+        "senha",
+        "trocar senha",
+        "minha senha"
+      ]
+    }
+  ]
+}

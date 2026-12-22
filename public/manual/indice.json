@@ -1,0 +1,22 @@
+{
+  "grupos": [
+    { "id": "comecar", "nome": "Para começar", "icone": "🚀" },
+    { "id": "atendimento", "nome": "Atendimento", "icone": "💬" },
+    { "id": "comercial", "nome": "Comercial", "icone": "🦁" },
+    { "id": "operacao", "nome": "Operação", "icone": "🚗" },
+    { "id": "financeiro", "nome": "Financeiro", "icone": "💰" },
+    { "id": "pessoas", "nome": "Pessoas", "icone": "👥" },
+    { "id": "gestao", "nome": "Gestão", "icone": "🏛️" },
+    { "id": "sistema", "nome": "Sistema e ajustes", "icone": "⚙️" }
+  ],
+  "modulos": [
+    "primeiros-passos", "por-perfil",
+    "conversas", "equipe", "solicitacoes", "email",
+    "comercial", "clientes", "marketing", "disparos", "licitacoes", "fleet",
+    "frota", "compras", "patrimonio", "patrimonio-frota",
+    "financeiro", "faturamento", "despesas", "contabilidade", "fiscal", "orcamento-bi",
+    "rh", "qualidade", "tarefas",
+    "diretoria", "alcadas", "governanca", "juridico", "compliance", "integracoes", "licenciados", "documentos", "migracao",
+    "ajustes", "lion", "site"
+  ]
+}

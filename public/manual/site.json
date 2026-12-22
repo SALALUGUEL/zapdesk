@@ -1,0 +1,62 @@
+{
+  "id": "site",
+  "titulo": "Site e área do cliente",
+  "icone": "🌐",
+  "grupo": "atendimento",
+  "acesso": {
+    "todos": true,
+    "info": true
+  },
+  "resumo": "O que o cliente, o fornecedor e o motorista fazem sozinhos pelo site da empresa, e como isso chega até você.",
+  "capitulos": [
+    {
+      "id": "minha-conta",
+      "titulo": "Minha conta do cliente no site",
+      "onde": {
+        "pc": "fica no site da empresa, fora deste painel. O que o cliente faz lá aparece em **📥 Solicitações**.",
+        "cel": "fica no site da empresa. O que o cliente faz lá aparece em **📥 Solicitações**."
+      },
+      "acesso": {
+        "todos": true,
+        "info": true
+      },
+      "serve": "Saber o que o cliente consegue fazer sozinho, para orientá-lo no atendimento.",
+      "tarefas": [
+        {
+          "titulo": "Orientar o cliente a entrar",
+          "passos": [
+            "Peça ao cliente para abrir o site da empresa e entrar em **Minha conta**.",
+            "Ele entra com o código recebido pelo WhatsApp ou pelo e-mail e, se quiser, cria uma senha.",
+            "Se ele não tem acesso, o administrador libera em **📥 Solicitações › 🔑 Acessos**."
+          ]
+        },
+        {
+          "titulo": "O que chega até a equipe",
+          "passos": [
+            "Pedidos e mensagens do site aparecem em **📥 Solicitações**.",
+            "Pedido de socorro aparece em **🚗 Frota › 🆘 Assistência 24h**.",
+            "Checklist do motorista aparece em **🚗 Frota › 📋 Checklist**, aguardando conferência."
+          ]
+        }
+      ],
+      "regras": [
+        "Na Minha conta o cliente vê os lançamentos marcados “aparece no site”, aceita o contrato pelo link, paga quando o pagamento está liberado e dá a nota de satisfação.",
+        "O pagamento online depende da integração com o meio de pagamento; enquanto não estiver ativa, **ainda não está disponível**.",
+        "Nada do que o cliente envia pelo site (comprovante, documento) confirma pagamento ou aprova cadastro: uma pessoa confere."
+      ],
+      "duvidas": [
+        [
+          "O cliente não recebe o código.",
+          "Confira o WhatsApp e o e-mail do cadastro dele em **📇 Clientes**."
+        ]
+      ],
+      "chaves": [
+        "site",
+        "minha conta",
+        "área do cliente",
+        "portal",
+        "código de acesso"
+      ]
+    }
+  ]
+}

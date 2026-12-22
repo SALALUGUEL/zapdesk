@@ -14,6 +14,7 @@
     { id: 'financeiro', icone: '💰', nome: 'Financeiro', desc: 'Contas, faturas, contabilidade e fiscal', itens: ['#btnFin', '#btnFat', '#btnDesp', '#btnCtb', '#btnFis', '#btnOrc'] },
     { id: 'pessoas', icone: '👥', nome: 'Pessoas', desc: 'RH, treinamento e tarefas', itens: ['#btnRh', '#btnQual', '#btnTask'] },
     { id: 'gestao', icone: '🏛️', nome: 'Gestão', desc: 'Diretoria, aprovações, jurídico e controles', itens: ['#btnDir', '#btnAlc', '#btnGov', '#btnJur', '#btnCmp', '#btnInt', '#btnLicenciados', '#btnGed', '#btnMig'] },
+    { id: 'ajuda', icone: '📘', nome: 'Ajuda', desc: 'Manual da plataforma: como usar cada tela', itens: ['#btnManual'] }, // 185
   ];
   window.MODULOS_SAL = MODULOS; // 166: grupos dos módulos para a busca global (public/busca-global.js)
   const $ = (s, r = document) => r.querySelector(s);

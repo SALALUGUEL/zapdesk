@@ -7,6 +7,7 @@ import { can, PermissionError } from './core/permissions.js';
 import { unitScope, unitClause, keepContractsInScope } from './core/escopo.js';
 import { atendimentoDaEmpresa } from './core/empresa-ativa.js';
 import { guardaLicenciado } from './licenciamento-regras.js';
+import { buscarManual } from './manual.js'; // 185: capítulos do Manual da plataforma
 
 // ---------------------------------------------------------------------------
 // Frente 166 — BUSCA GLOBAL da tela inicial: GET /api/busca?q=termo
@@ -215,6 +216,11 @@ export function buscaGlobal(cid, actor, q, opts = {}) {
   tentar('ajuda', () => {
     const a = buscarAjuda(termo, opts.ajudaArquivo);
     return { id: 'ajuda', titulo: 'Ajuda', icone: '❓', itens: a.slice(0, LIMITE_GRUPO).map(({ s, trecho }) => ({ id: s.id, titulo: s.titulo, sub: trecho, abrir: { tipo: 'ajuda', id: s.id } })), mais: a.length > LIMITE_GRUPO };
+  });
+  // 185: Manual da plataforma — todos veem (é só texto; o selo de acesso aparece dentro do Manual)
+  tentar('manual', () => {
+    const a = buscarManual(termo, { limite: LIMITE_GRUPO + 1, dir: opts.manualDir });
+    return { id: 'manual', titulo: 'Manual', icone: '📘', itens: a.slice(0, LIMITE_GRUPO).map((x) => ({ id: `${x.modulo}/${x.capitulo}`, titulo: x.titulo, sub: x.trecho, abrir: { tipo: 'manual', modulo: x.modulo, capitulo: x.capitulo, ancora: x.ancora } })), mais: a.length > LIMITE_GRUPO };
   });
   return { q: termo, grupos };
 }
