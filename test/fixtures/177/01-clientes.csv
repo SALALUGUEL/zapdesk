@@ -1,0 +1,14 @@
+Código;Razão Social / Nome;CPF/CNPJ;Tipo Pessoa;Nome Fantasia;E-mail;Telefone;Dt. Nascimento;RG;Órgão Emissor;CNH;Categoria CNH;Validade CNH;CEP;Endereço;Número;Complemento;Bairro;Cidade;UF;Situação;Limite de Crédito;Grupo Econômico;Inscrição Estadual;Observação;Cód. Vendedor;Data Cadastro;Caso de teste
+CLI-0001;José da Conceição Araújo Fictício;177.000.001-15;Física;;jose.ficticio@exemplo.test;(65) 99999-0001;05/03/1985;1234567-8;SSP/MT;01234567890;ab;10/05/2029;78000-000;Av. Fictícia do Ipê;1.250;Bloco B, apto 12;Jardim Teste;Cuiabá;mt;Aprovado;5.000,00;;;"Cliente antigo; prefere contato à tarde";V07;12/01/2019;acentos, CPF com pontuação, UF minúscula
+CLI-0002;Maria Aparecida Fictícia de Souza;1770000232;F;;;65999990002;1990-07-21;;;;;;;;;;;;;;;;;;;;CPF sem o zero da frente, data ISO, quase tudo vazio
+CLI-0003;Transportes Fictícios do Cerrado Ltda;17.700.011/0001-87;Jurídica;TransFictícia;financeiro@transficticia.test;6533330003;;;;;;;78110-000;Rod. BR-000, km 12;s/n;;Distrito Industrial;Várzea Grande;MT;Aprovado;150.000,00;Grupo Teste;13.000.000-1;;V02;03/08/2020;PJ com grupo econômico (cliente do master 501)
+CLI-0004;Agropecuária Teste S/A;17700012000121;;Agro Teste;contato@agroteste.test;(65) 3333-0004;;;;;;;78890-000;Estrada Fictícia;;;Zona Rural;Sorriso;MT;;80000;;;;V02;;PJ sem tipo (deduz pelo CNPJ), valor sem vírgula (cliente do master 502)
+CLI-0005;Devedor Fictício da Silva;177.000.005-49;Física;;devedor@exemplo.test;65 99999-0005;12/12/1979;;;;;;;Rua do Teste;45;;Centro;Cuiabá;MT;Em débito;0,00;;;Títulos vencidos desde outubro;V07;;cliente inadimplente (situação Em débito + faturas vencidas)
+CLI-0006;Cliente Só Com Nome Fictício;17700000620;;;;;;;;;;;;;;;;;;;;;;;;;só os obrigatórios
+CLI-0007;JOSE DA CONCEICAO ARAUJO FICTICIO;17700000115;Física;;;;;;;;;;;;;;;;;;;;;;;;RECUSAR: mesmo CPF da linha 2 com outro código (duplicado no arquivo)
+CLI-0008;CPF Inválido Fictício;111.111.111-11;Física;;;;;;;;;;;;;;;;;;;;;;;;RECUSAR: CPF com dígito inválido
+CLI-0009;"Antônia ""Tonha"" Fictícia";177.000.009-72;Física;;tonha@exemplo.test;;01.02.1988;;;;;;;;;;;Cuiabá;MT;;1.500,00;;;"Linha 1 da observação; com ponto e vírgula
+Linha 2 da observação";;;"aspas, ponto e vírgula e quebra de linha dentro do campo; data com pontos"
+CLI-0010;Segundo Locatário Fictício;17700001006;Física;;;65999990010;15/08/92;;;09876543210;B;2028-01-31;;;;;;Cuiabá;MT;Aprovado;;;;;;;data com ano de 2 dígitos (cliente do RAC 9002)
+CLI-0011;Limite Ambíguo Fictício;17700001430;Física;;;;;;;;;;;;;;;;;;1.500;;;;;;"RECUSAR: limite ""1.500"" é ambíguo (R$ 1.500,00 ou R$ 1,50?)  dinheiro não se adivinha"
+CLI-0001;Chave Repetida Fictícia;17700001359;Física;;;;;;;;;;;;;;;;;;;;;;;;RECUSAR: mesmo código CLI-0001 (chave de origem repetida) com outro CPF

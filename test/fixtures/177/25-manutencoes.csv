@@ -1,0 +1,4 @@
+Placa;Data;Serviço;Situação;KM;Descrição;Valor;Oficina;Garantia;Caso de teste
+TST2B77;10/06/2026;Troca de óleo;Realizada;55.000;Óleo e filtro;389,90;Oficina Mecânica Fictícia Ltda;6 meses;histórica
+TST4D77;{{D+7}};Revisão;Agendada;;Revisão dos 10 mil km;;;;agendada, sem valor
+TST5E77;05/05/2026;Alinhamento e balanceamento;Feita;25000;;180;;;valor inteiro

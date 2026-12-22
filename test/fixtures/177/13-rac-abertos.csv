@@ -1,0 +1,4 @@
+Nº Contrato;CPF/CNPJ;Placa;Data Retirada;Hora Retirada;Previsão Devolução;Hora Devolução;KM Saída;Combustível Saída;Valor Previsto;Condutor;CNPJ Empresa;Proteção;Caso de teste
+9001/1;177.000.001-15;TST4D77;15/12/2026;10:00;{{D+5}};10:00;8.650;8;909,30;José da Conceição Araújo Fictício;17.700.001/0001-41;LDW básico;RAC aberto, número base/renovação
+9002/3;17700001006;TST5E77;2026-12-10;14h30;{{D+2}};;29.800;1/2;1.499,00;;;;"renovação 3 do contrato 9002; hora com ""h""; combustível em fração"
+9003/1;177.000.001-15;TST1A77;15/12/2026;10:00;;;;;500,00;;;;RECUSAR: a placa já tem uso aberto (contratinho 501/7)

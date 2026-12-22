@@ -281,7 +281,13 @@ const entitySnap = (e) => ({ id: e.id, razao: e.razao, fantasia: e.fantasia || n
 
 // ---------- numeração por CNPJ ----------
 const KIND = { invoice: { col: 'next_invoice', table: 'invoices' }, receipt: { col: 'next_receipt', table: 'receipts' } };
-const maxUsed = (kind, entityId) => db.prepare(`SELECT COALESCE(MAX(number), 0) AS n FROM ${KIND[kind].table} WHERE entity_id = ?`).get(entityId).n;
+const hasLegacyDocs = () => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'migr_legacy_docs'").get();
+// 177: o maior número já usado conta também o HISTÓRICO IMPORTADO do sistema antigo neste CNPJ (fatura/recibo do LOCAVIA).
+// Antes, se a aba Numeração fosse esquecida no dia do corte, a SAL emitia a fatura nº 1 num CNPJ que já tinha a nº 7002.
+const LEGACY_KIND = { invoice: 'fatura', receipt: 'recibo' };
+const legacyUsed = (kind, entityId) => (hasLegacyDocs()
+  ? db.prepare("SELECT COALESCE(MAX(d.base_number), 0) AS n FROM migr_legacy_docs d JOIN migr_batches b ON b.id = d.migr_batch_id WHERE d.kind = ? AND d.entity_id = ? AND b.status = 'importado'").get(LEGACY_KIND[kind], entityId).n : 0);
+const maxUsed = (kind, entityId) => Math.max(db.prepare(`SELECT COALESCE(MAX(number), 0) AS n FROM ${KIND[kind].table} WHERE entity_id = ?`).get(entityId).n, legacyUsed(kind, entityId));
 function numberingRow(cid, entityId) {
   db.prepare('INSERT OR IGNORE INTO entity_numbering (entity_id, company_id, next_invoice, next_receipt, updated_at) VALUES (?, ?, 1, 1, ?)').run(entityId, cid, now());
   return db.prepare('SELECT * FROM entity_numbering WHERE entity_id = ?').get(entityId);
@@ -464,8 +470,11 @@ function contractOf(cid, number) {
   const n = txt(number, 40);
   if (!n) return null;
   const k = db.prepare('SELECT id, number, reservation_id FROM contracts WHERE company_id = ? AND number = ?').get(cid, n);
-  if (!k) throw new ValidationError('CONTRATO', `Contrato ${n} não encontrado`);
-  return k;
+  if (k) return k;
+  // 177: contrato que veio da migração (LOCAVIA) não está na tabela de contratos da SAL — fica no histórico importado.
+  // Antes a fatura do RAC importado era recusada ("Contrato 9001/1 não encontrado"); agora sai com o número do contrato.
+  if (hasLegacyDocs() && db.prepare("SELECT 1 FROM migr_legacy_docs d JOIN migr_batches b ON b.id = d.migr_batch_id WHERE d.company_id = ? AND d.kind = 'contrato' AND d.number = ? AND b.status = 'importado'").get(cid, n)) return { id: null, number: n, reservation_id: null };
+  throw new ValidationError('CONTRATO', `Contrato ${n} não encontrado`);
 }
 
 // 109: benefício aprovado (cupom ou indicação, Marketing) lançado como desconto na emissão, por escolha de quem emite.

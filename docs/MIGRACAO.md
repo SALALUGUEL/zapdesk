@@ -160,7 +160,8 @@ o mapeamento coluna → campo é feito (e salvo) na tela. Os testes (`test/171-*
 3. **Idempotente pela chave de origem:** coluna `chave_origem` (código do LOCAVIA) ou a chave natural de cada
    entidade (tabela abaixo). Chave já importada em lote não desfeito = **duplicada**; repetida no arquivo = recusada.
 4. **Numeração continua:** master, OS e sinistro usam o maior número + 1 (importar com o número do LOCAVIA já
-   continua); contrato RAC e fatura/recibo por CNPJ pela aba Numeração (o histórico trava números já usados).
+   continua); contrato RAC pela aba Numeração; fatura/recibo por CNPJ continuam sozinhos depois do maior número do
+   histórico importado (177) e a aba Numeração serve para informar um número maior.
 5. **Importação real só por pessoa** com `migracao.importar` (HUMAN_ONLY), depois da simulação e digitando IMPORTAR.
 6. **Nada automático:** conta a receber importada entra com **régua de cobrança pausada** (`dunning_paused = 1`) e
    invisível no portal; master entra com **faturamento automático desligado** (fica anotado se estava ligado);
@@ -226,3 +227,9 @@ dados de origem.
 - Confirmações, motivos e justificativas usam a janela padrão do sistema (dsConfirm/dsPrompt) e os avisos aparecem
   no canto da tela (dsToast); mensagens longas que precisam ser lidas abrem numa janela com "Entendi".
   Cancelar a janela não faz nada. As regras e o que cada botão faz continuam os mesmos.
+
+## Ensaio geral (frente 177)
+
+Ensaio de ponta a ponta com conjunto fictício, defeitos corrigidos, o que não está confirmado e o **roteiro do dia do
+corte**: [ENSAIO-MIGRACAO-177.md](ENSAIO-MIGRACAO-177.md). Anexo de contrato com barra no número: `9001-1__arquivo.pdf`
+ou `9001/1__arquivo.pdf` ligam ao contrato `9001/1`.

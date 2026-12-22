@@ -1,0 +1,4 @@
+Modelo;Prazo (meses);Descrição da Tarifa;Valor do Período;Franquia KM;Valor KM Excedente;Hora Extra;Cores;Portal;Caso de teste
+Fiat Mobi;12;CaaS Mobi 12 meses;2.190,00;1.000;0,65;25,00;"Branca; Vermelha";CarSubs;franquia com ponto de milhar
+Fiat Mobi;24;CaaS Mobi 24 meses;1.990,00;1000;0,65;;;;mesmo modelo, outro prazo
+Fiat Strada;doze;CaaS Strada;3.490,00;;;;;;RECUSAR: prazo não numérico

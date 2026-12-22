@@ -1,0 +1,5 @@
+CNPJ Fornecedor;Fornecedor;Histórico;Valor;Vencimento;Situação;Nota;Natureza;Caso de teste
+17.700.032/0001-00;Oficina Mecânica Fictícia Ltda;Revisão 60 mil km — TST2B77;1.870,00;{{D+12}};A pagar;NF 4410;Manutenção;a pagar
+17.700.033/0001-47;Auto Peças Teste ME;Pneus 205/60 R15 (4 un.);2.396,80;{{D+30}};Aberto;NF 991;Manutenção;a pagar
+17.700.034/0001-91;Seguradora Fictícia S/A;Seguro frota — parcela 9/12;4.512,33;{{D+3}};;;Seguros;sem situação = aberto
+17.700.033/0001-47;Auto Peças Teste ME;Pneus 205/60 R15 (4 un.);2.396,80;{{D+30}};Aberto;NF 991;Manutenção;RECUSAR: linha idêntica à 3 (duplicado no arquivo)

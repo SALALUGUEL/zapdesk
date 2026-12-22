@@ -1,0 +1,4 @@
+Nº Contrato Master;CPF / CNPJ;Cliente;Empresa (CNPJ);Tipo;Descrição;Data início contrato;Período atual contrato;Tipo de renovação;Faturamento automático;Cobrar km excedente;Nº dias para vencimento fatura;Tipo de fatura;Perc. desconto;Situação;Vendedor;Observações;Gestor da conta;Caso de teste
+501;17.700.011/0001-87;Transportes Fictícios do Cerrado Ltda;17.700.001/0001-41;Terceirização de frota (Fleet);Frota de pickups — TransFictícia;01/06/2026;24;Mês cheio;Sim;Sim;10;Fatura;;Em vigência;Vendedor Fictício;Reajuste anual pelo IPCA;Gestor Fictício;faturamento automático LIGADO no LOCAVIA (tem de entrar desligado)
+502;17700012000121;Agropecuária Teste S/A;;Carro por assinatura (CaaS);;2026-09-01;12;Mês cheio;Não;Não;5;Fatura;5,00;;;;;CaaS, sem empresa (usa a padrão), desconto de 5%
+503;;Cliente Sem Documento;;;;;;;;;;;;;;;;RECUSAR: master sem CPF/CNPJ do cliente

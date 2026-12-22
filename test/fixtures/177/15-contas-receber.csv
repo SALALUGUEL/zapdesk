@@ -1,0 +1,6 @@
+CPF/CNPJ;Histórico;Valor;Vencimento;Situação;Data Baixa;Valor Pago;Documento;Placa;Centro de Custo;Caso de teste
+177.000.001-15;Avaria — para-choque (contrato 8801/1);350,00;{{D+15}};Em aberto;;;AV-8801;TST4D77;CC-01;a vencer
+177.000.005-49;Multa de trânsito repassada;R$ 293,47;20/11/2026;Vencido;;;MT-0001;TST5E77;;"vencida do inadimplente; valor com R$"
+17.700.011/0001-87;Reembolso de pedágio;1234,5;05/11/2026;Pago;06/11/2026;1234,5;PD-11;;;"já PAGO (entra como histórico pago; não pode gerar movimento de caixa)"
+17.700.012/0001-21;Título pago sem data;100,00;05/11/2026;Pago;;;X-1;;;RECUSAR: pago sem data de pagamento
+177.000.099-29;Cliente que não veio no arquivo de clientes;10,00;05/11/2026;Em aberto;;;X-2;;;RECUSAR: cliente inexistente na SAL

@@ -230,8 +230,15 @@ const T = {
   },
   cpf: (v) => { const d = digits(v); if (!d) return null; if (!isCpf(d.padStart(11, '0'))) throw new Refuse(`CPF inválido (${String(v).trim()})`); return d.padStart(11, '0'); },
   date: (v, label) => { const d = parseDate(v); if (d === undefined) throw new Refuse(`${label}: data inválida (${String(v).trim()})`); return d; },
-  money: (v, label) => { try { return parseCents(v, { label }); } catch { throw new Refuse(`${label}: valor inválido (${String(v).trim()})`); } },
-  int: (v, label) => { const s = String(v ?? '').trim().replace(/\./g, '').replace(/,\d*$/, ''); if (!s) return null; const n = Number(s); if (!Number.isInteger(n) || n < 0) throw new Refuse(`${label}: número inválido (${String(v).trim()})`); return n; },
+  // 177: "1.500" (um ponto, três casas, sem vírgula) pode ser mil e quinhentos (planilha brasileira) ou um e meio (número
+  // do Excel): antes entrava calado como R$ 1,50. Agora a linha é recusada com o motivo — dinheiro não se adivinha.
+  money: (v, label) => {
+    const raw = String(v ?? '').trim().replace(/[R$\s]/g, '');
+    if (/^[1-9]\d{0,2}\.\d{3}$/.test(raw)) throw new Refuse(`${label}: valor ambíguo (${String(v).trim()}) — pode ser milhar ou decimal; escreva com vírgula (1.500,00) ou sem ponto (1500)`);
+    try { return parseCents(v, { label }); } catch { throw new Refuse(`${label}: valor inválido (${String(v).trim()})`); }
+  },
+  // 177: "45300.0" / "45300.5" (número do Excel com decimal) não é milhar: antes o ponto era tirado e o km entrava 10× maior
+  int: (v, label) => { const s = String(v ?? '').trim().replace(/^(\d+)\.\d{1,2}$/, '$1').replace(/\./g, '').replace(/,\d*$/, ''); if (!s) return null; const n = Number(s); if (!Number.isInteger(n) || n < 0) throw new Refuse(`${label}: número inválido (${String(v).trim()})`); return n; },
   plate: (v) => { const s = String(v ?? '').trim(); if (!s) return null; const p = normPlate(s); if (!isPlate(p)) throw new Refuse(`placa inválida (${s})`); return p; },
   email: (v) => { const s = txt(v, 120)?.toLowerCase(); if (!s) return null; if (!isEmail(s)) throw new Refuse(`e-mail inválido (${String(v).trim()})`); return s; },
   phone: (v) => { const s = String(v ?? '').trim(); if (!s) return null; const p = normPhone(s); if (!p) throw new Refuse(`telefone inválido (${s})`); return p; },
@@ -254,11 +261,14 @@ const T = {
 const F = (key, label, type, { req = false, syn = [], help = '' } = {}) => ({ key, label, type, req, syn: [norm(label), ...syn.map(norm)], help });
 
 const CONTRACT_STATUS = [[/cancel/, 'cancelado'], [/encerr|fechad|finaliz|devolv|conclu|baixad|termin/, 'encerrado'], [/abert|ativ|vigent|andamento|locad|em uso/, 'aberto']];
-const INVOICE_STATUS = [[/cancel/, 'cancelada'], [/pag|quit|baixad|liquid|recebid/, 'paga'], [/abert|pend|receber|vencid|emitid|a vencer/, 'aberta']];
-const ENTRY_STATUS = [[/cancel/, 'cancelado'], [/pag|quit|baixad|liquid|recebid/, 'pago'], [/abert|pend|receber|pagar|vencid|a vencer/, 'aberto']];
+// 177: "A pagar", "A receber", "Não pago", "Em aberto"… são títulos EM ABERTO — antes caíam em /pag/ e viravam pagos
+// (linha recusada "pago sem data" ou, com data, título aberto importado como quitado). Conferido antes das palavras de pago.
+export const NOT_PAID = /\ba pagar\b|\ba receber\b|\ba vencer\b|\bnao (foi |esta |está )?(pag|quit|baixad|liquid|recebid)|\bem aberto\b|\bsem pagamento\b|\bpagamento pendente\b|\baguardando pagamento\b/;
+const INVOICE_STATUS = [[/cancel/, 'cancelada'], [NOT_PAID, 'aberta'], [/pag|quit|baixad|liquid|recebid/, 'paga'], [/abert|pend|receber|vencid|emitid|a vencer/, 'aberta']];
+const ENTRY_STATUS = [[/cancel/, 'cancelado'], [NOT_PAID, 'aberto'], [/pag|quit|baixad|liquid|recebid/, 'pago'], [/abert|pend|receber|pagar|vencid|a vencer/, 'aberto']];
 const VEHICLE_STATUS = [[/a venda|para venda|em venda/, 'a_venda'], [/roub|furt/, 'roubado'], [/perda total/, 'perda_total'], [/prepar/, 'em_preparacao'], [/vend/, 'vendido'], [/sinistr/, 'sinistrado'], [/inativ|baixad/, 'inativo'], [/manut|oficina/, 'manutencao'], [/locad|alugad|em uso|contrato/, 'locado'], [/reserv/, 'reservado'], [/dispon|livre|patio/, 'disponivel']];
 const SERVICE_WORDS = [[/revis/, 'revisao'], [/preventiv|oleo|filtro/, 'preventiva'], [/corretiv|consert|reparo/, 'corretiva'], [/pneu|alinham|balanc/, 'pneus'], [/funilar|pintur|lanterna/, 'funilaria'], [/sinistr|acident|colis/, 'sinistro']];
-const FINE_WORDS = [[/cancel|anulad/, 'cancelada'], [/encerr|pag|quit|baixad/, 'encerrada'], [/recurs|defesa/, 'recurso'], [/indicad/, 'indicada'], [/condutor informado/, 'condutor_informado'], [/aguard/, 'aguardando_condutor'], [/receb|abert|pend|notific/, 'recebida']];
+const FINE_WORDS = [[/cancel|anulad/, 'cancelada'], [NOT_PAID, 'recebida'], [/encerr|pag|quit|baixad/, 'encerrada'], [/recurs|defesa/, 'recurso'], [/indicad/, 'indicada'], [/condutor informado/, 'condutor_informado'], [/aguard/, 'aguardando_condutor'], [/receb|abert|pend|notific/, 'recebida']];
 
 const DOC_FIELDS = [F('cpf_cnpj_cliente', 'CPF/CNPJ do cliente', T.doc, { syn: ['cpf cnpj', 'cpf', 'cnpj', 'documento', 'cpf cnpj cliente', 'doc cliente'] })];
 const ENTITY_FIELD = F('cnpj_empresa', 'CNPJ da empresa (emitente)', T.doc, { syn: ['cnpj empresa', 'cnpj emitente', 'empresa', 'emitente', 'filial cnpj'], help: 'De qual CNPJ do grupo é o documento (cadastrado em Ajustes › Empresas). Vazio = empresa padrão.' });
@@ -464,7 +474,11 @@ export function readSheet(buf, fileName = '') {
   if (!isZip && (name.endsWith('.xls') || (buf[0] === 0xd0 && buf[1] === 0xcf))) throw fail('FORMATO', 'Planilha .xls (Excel antigo) não é lida: abra no Excel/LibreOffice e salve como .xlsx ou .csv');
   const rows = isZip ? readXlsx(buf) : parseCsv(decodeText(buf));
   const clean = rows.map((r) => (r || []).map((c) => String(c ?? '').trim()));
-  const hi = clean.findIndex((r, i) => i < 15 && r.filter(Boolean).length >= 2);
+  // 177: relatório exportado costuma trazer 1–2 linhas de cabeçalho do relatório ("Empresa: X ; Emitido em: Y") ANTES dos
+  // títulos. Linha com só 2–3 células preenchidas é pulada quando, logo abaixo (15 primeiras linhas), há linha bem mais
+  // larga (≥ 5 colunas e o dobro) — antes ela era lida como a linha de títulos e as colunas ficavam sem nome.
+  const filled = clean.slice(0, 15).map((r) => r.filter(Boolean).length);
+  const hi = clean.findIndex((r, i) => i < 15 && filled[i] >= 2 && !(filled[i] <= 3 && filled.slice(i + 1).some((n) => n >= 5 && n >= filled[i] * 2)));
   if (hi < 0) throw fail('SEM_CABECALHO', 'Não achei a linha de títulos das colunas (precisa de pelo menos 2 colunas nas primeiras 15 linhas)');
   const headers = clean[hi].map((h, i) => h || `Coluna ${i + 1}`);
   const data = [];
@@ -1152,8 +1166,9 @@ export function numberingView(cid, actor) {
     const li = maxUsed('invoices', e.id); const lr = maxUsed('receipts', e.id);
     return {
       entity_id: e.id, razao: e.razao, fantasia: e.fantasia, cnpj: e.cnpj, active: e.active, is_default: e.is_default,
-      last_invoice: li || null, next_invoice: Math.max(r?.next_invoice || 1, li + 1), ultima_fatura_legado: legacyMax(cid, 'fatura', e.id),
-      last_receipt: lr || null, next_receipt: Math.max(r?.next_receipt || 1, lr + 1), ultimo_recibo_legado: legacyMax(cid, 'recibo', e.id),
+      // 177: o "próximo" mostrado é o que a emissão vai usar de verdade — nunca abaixo do histórico importado deste CNPJ
+      last_invoice: li || null, next_invoice: Math.max(r?.next_invoice || 1, li + 1, (legacyMax(cid, 'fatura', e.id) || 0) + 1), ultima_fatura_legado: legacyMax(cid, 'fatura', e.id),
+      last_receipt: lr || null, next_receipt: Math.max(r?.next_receipt || 1, lr + 1, (legacyMax(cid, 'recibo', e.id) || 0) + 1), ultimo_recibo_legado: legacyMax(cid, 'recibo', e.id),
     };
   });
   return {

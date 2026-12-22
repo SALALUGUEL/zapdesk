@@ -1,0 +1,675 @@
+{
+ "_nota": "Conjunto 100% FICTÍCIO do ensaio da migração do LOCAVIA (frente 177). Gerado por _gerar.mjs — não editar à mão. Layout PROVÁVEL: o formato real da exportação da InfoSistemas não está confirmado.",
+ "docs": {
+  "salMatriz": "17700001000141",
+  "salFilial": "17700002000196",
+  "jose": "17700000115",
+  "maria": "01770000232",
+  "transportes": "17700011000187",
+  "agro": "17700012000121",
+  "devedor": "17700000549",
+  "vazio": "17700000620",
+  "aspas": "17700000972",
+  "rac2": "17700001006",
+  "chaveRep": "17700001359",
+  "ambiguo": "17700001430",
+  "cond1": "17700002169",
+  "cond2": "17700002240",
+  "cond3": "17700002320",
+  "banco": "17700031000158",
+  "oficina": "17700032000100",
+  "autopecas": "17700033000147",
+  "seguradora": "17700034000191",
+  "comprador": "17700004102",
+  "inexistente": "17700009929"
+ },
+ "arquivos": [
+  {
+   "arquivo": "01-clientes.csv",
+   "entidade": "clientes",
+   "codificacao": "latin1",
+   "linhas_antes_do_titulo": 0,
+   "soma": null,
+   "mapa": {
+    "Código": "chave_origem",
+    "Razão Social / Nome": "nome",
+    "CPF/CNPJ": "cpf_cnpj",
+    "Tipo Pessoa": "tipo",
+    "Nome Fantasia": "nome_fantasia",
+    "E-mail": "email",
+    "Telefone": "telefone",
+    "Dt. Nascimento": "nascimento",
+    "RG": "rg",
+    "Órgão Emissor": "rg_orgao",
+    "CNH": "cnh_numero",
+    "Categoria CNH": "cnh_categoria",
+    "Validade CNH": "cnh_validade",
+    "CEP": "cep",
+    "Endereço": "logradouro",
+    "Número": "numero",
+    "Complemento": "complemento",
+    "Bairro": "bairro",
+    "Cidade": "cidade",
+    "UF": "uf",
+    "Situação": "situacao",
+    "Limite de Crédito": "limite_credito",
+    "Grupo Econômico": "grupo_economico",
+    "Inscrição Estadual": "inscricao_estadual",
+    "Observação": "observacoes"
+   }
+  },
+  {
+   "arquivo": "02-condutores.csv",
+   "entidade": "condutores",
+   "codificacao": "utf8",
+   "linhas_antes_do_titulo": 0,
+   "soma": null,
+   "mapa": {
+    "Nome do Condutor": "nome",
+    "CPF": "cpf",
+    "CPF/CNPJ Cliente": "cpf_cnpj_cliente",
+    "Nº CNH": "cnh",
+    "Categoria": "cnh_categoria",
+    "Validade CNH": "cnh_validade",
+    "UF CNH": "cnh_uf",
+    "1ª Habilitação": "cnh_primeira",
+    "Celular": "telefone",
+    "Nome da Mãe": "mae",
+    "Ativo": "ativo"
+   }
+  },
+  {
+   "arquivo": "03-enderecos.csv",
+   "entidade": "enderecos",
+   "codificacao": "utf8",
+   "linhas_antes_do_titulo": 0,
+   "soma": null,
+   "mapa": {
+    "CPF/CNPJ Cliente": "cpf_cnpj_cliente",
+    "CPF Condutor": "cpf_condutor",
+    "Tipo": "tipo",
+    "CEP": "cep",
+    "Logradouro": "logradouro",
+    "Número": "numero",
+    "Complemento": "complemento",
+    "Bairro": "bairro",
+    "Município": "cidade",
+    "UF": "uf",
+    "Principal": "principal"
+   }
+  },
+  {
+   "arquivo": "04-contatos.csv",
+   "entidade": "contatos",
+   "codificacao": "utf8",
+   "linhas_antes_do_titulo": 0,
+   "soma": null,
+   "mapa": {
+    "CPF/CNPJ Cliente": "cpf_cnpj_cliente",
+    "Nome do Contato": "nome",
+    "Cargo": "cargo",
+    "Telefone": "telefone",
+    "E-mail": "email",
+    "Principal": "principal"
+   }
+  },
+  {
+   "arquivo": "05-analises-credito.csv",
+   "entidade": "analises_credito",
+   "codificacao": "utf8",
+   "linhas_antes_do_titulo": 0,
+   "soma": "Limite Aprovado",
+   "mapa": {
+    "CPF/CNPJ": "cpf_cnpj_cliente",
+    "Data da Análise": "data",
+    "Parecer": "resultado",
+    "Limite Aprovado": "limite",
+    "Validade": "validade",
+    "Consulta": "fonte",
+    "Analista": "analista"
+   }
+  },
+  {
+   "arquivo": "06-veiculos.csv",
+   "entidade": "veiculos",
+   "codificacao": "utf8",
+   "linhas_antes_do_titulo": 0,
+   "soma": "Valor de Compra",
+   "mapa": {
+    "Placa": "placa",
+    "Marca": "marca",
+    "Modelo": "modelo",
+    "Versão": "versao",
+    "Ano Fab/Mod": "ano",
+    "Cor": "cor",
+    "Renavam": "renavam",
+    "Chassi": "chassi",
+    "Grupo": "categoria",
+    "Filial": "unidade",
+    "KM Atual": "km",
+    "Situação": "situacao",
+    "Combustível": "combustivel",
+    "Valor de Compra": "valor_compra",
+    "Data de Compra": "data_compra",
+    "Vencimento IPVA": "venc_ipva",
+    "Capacidade Tanque": "tanque",
+    "Valor FIPE": "valor_mercado",
+    "Data Venda": "data_venda",
+    "Valor Venda": "valor_venda",
+    "CNPJ Proprietário": "cnpj_proprietario",
+    "Credor": "credor",
+    "MVA": "mva"
+   }
+  },
+  {
+   "arquivo": "07-tarifas-rac.csv",
+   "entidade": "tarifas_rac",
+   "codificacao": "utf8",
+   "linhas_antes_do_titulo": 0,
+   "soma": "Diária",
+   "mapa": {
+    "Grupo": "categoria",
+    "Marca": "marca",
+    "Modelo": "modelo",
+    "Diária": "diaria",
+    "Semanal": "semanal",
+    "Mensal": "mensal",
+    "Passageiros": "passageiros"
+   }
+  },
+  {
+   "arquivo": "08-tarifas-acordo.csv",
+   "entidade": "tarifas_acordo",
+   "codificacao": "utf8",
+   "linhas_antes_do_titulo": 0,
+   "soma": "Valor Diária",
+   "mapa": {
+    "CPF/CNPJ": "cpf_cnpj_cliente",
+    "Acordo": "identificador",
+    "Descrição": "descricao",
+    "Grupo": "categoria",
+    "Tipo": "tipo",
+    "Valor Diária": "diaria",
+    "Desconto %": "percentual",
+    "Início": "inicio",
+    "Fim": "fim"
+   }
+  },
+  {
+   "arquivo": "09-tarifas-caas.csv",
+   "entidade": "tarifas_caas",
+   "codificacao": "utf8",
+   "linhas_antes_do_titulo": 0,
+   "soma": "Valor do Período",
+   "mapa": {
+    "Modelo": "modelo",
+    "Prazo (meses)": "prazo_meses",
+    "Descrição da Tarifa": "descricao",
+    "Valor do Período": "valor_periodo",
+    "Franquia KM": "franquia_km",
+    "Valor KM Excedente": "valor_km",
+    "Hora Extra": "hora_extra",
+    "Cores": "cores"
+   }
+  },
+  {
+   "arquivo": "10-taxas-veiculo.csv",
+   "entidade": "taxas_veiculo",
+   "codificacao": "utf8",
+   "linhas_antes_do_titulo": 0,
+   "soma": "Valor",
+   "mapa": {
+    "Placa": "placa",
+    "Exercício": "exercicio",
+    "Taxa": "tipo_taxa",
+    "Valor": "valor",
+    "Vencimento": "vencimento",
+    "Situação": "situacao",
+    "Favorecido": "fornecedor",
+    "Código de Barras": "codigo_barras"
+   }
+  },
+  {
+   "arquivo": "11-contratos-master.csv",
+   "entidade": "contratos_master",
+   "codificacao": "utf8",
+   "linhas_antes_do_titulo": 0,
+   "soma": null,
+   "mapa": {
+    "Nº Contrato Master": "numero",
+    "CPF / CNPJ": "m_customer_doc",
+    "Cliente": "cliente_nome",
+    "Empresa (CNPJ)": "m_entity_id",
+    "Tipo": "m_kind",
+    "Descrição": "m_description",
+    "Data início contrato": "m_start_date",
+    "Período atual contrato": "m_term_value",
+    "Tipo de renovação": "m_renewal_type",
+    "Faturamento automático": "m_auto_billing",
+    "Cobrar km excedente": "m_charge_km_excess",
+    "Nº dias para vencimento fatura": "m_due_days",
+    "Tipo de fatura": "m_invoice_type",
+    "Perc. desconto": "m_discount_pct_e2",
+    "Situação": "situacao",
+    "Vendedor": "m_seller_name",
+    "Observações": "m_notes"
+   }
+  },
+  {
+   "arquivo": "12-contratinhos.csv",
+   "entidade": "contratinhos",
+   "codificacao": "utf8",
+   "linhas_antes_do_titulo": 0,
+   "soma": "Valor Período",
+   "mapa": {
+    "Contrato Master": "numero_master",
+    "Sequência": "seq",
+    "Placa": "placa",
+    "Modelo": "modelo",
+    "Início Período": "inicio",
+    "Fim Período": "fim",
+    "Situação": "situacao",
+    "Valor Período": "valor_periodo",
+    "Valor KM": "valor_km",
+    "Franquia": "franquia_km",
+    "Hora Extra": "hora_extra",
+    "Condutor": "condutor",
+    "KM Saída": "km_saida",
+    "Combustível Saída": "combustivel_saida"
+   }
+  },
+  {
+   "arquivo": "13-rac-abertos.csv",
+   "entidade": "rac_abertos",
+   "codificacao": "utf8",
+   "linhas_antes_do_titulo": 0,
+   "soma": "Valor Previsto",
+   "mapa": {
+    "Nº Contrato": "numero",
+    "CPF/CNPJ": "cpf_cnpj_cliente",
+    "Placa": "placa",
+    "Data Retirada": "retirada",
+    "Hora Retirada": "hora_retirada",
+    "Previsão Devolução": "devolucao_prevista",
+    "Hora Devolução": "hora_devolucao",
+    "KM Saída": "km_saida",
+    "Combustível Saída": "combustivel_saida",
+    "Valor Previsto": "valor_previsto",
+    "Condutor": "condutor",
+    "CNPJ Empresa": "cnpj_empresa"
+   }
+  },
+  {
+   "arquivo": "14-faturas-abertas.csv",
+   "entidade": "faturas_abertas",
+   "codificacao": "utf8",
+   "linhas_antes_do_titulo": 0,
+   "soma": "Valor Parcela",
+   "mapa": {
+    "Nº Fatura": "numero",
+    "CNPJ Emitente": "cnpj_empresa",
+    "CPF/CNPJ": "cpf_cnpj_cliente",
+    "Emissão": "emissao",
+    "Parcela": "parcela",
+    "Total Parcelas": "total_parcelas",
+    "Vencimento": "vencimento",
+    "Valor Parcela": "valor",
+    "Valor Recebido": "valor_recebido",
+    "Total Fatura": "valor_fatura",
+    "Nº Contrato": "numero_contrato",
+    "Placa": "placa"
+   }
+  },
+  {
+   "arquivo": "15-contas-receber.csv",
+   "entidade": "contas_receber",
+   "codificacao": "utf8",
+   "linhas_antes_do_titulo": 0,
+   "soma": "Valor",
+   "mapa": {
+    "CPF/CNPJ": "cpf_cnpj_cliente",
+    "Histórico": "descricao",
+    "Valor": "valor",
+    "Vencimento": "vencimento",
+    "Situação": "situacao",
+    "Data Baixa": "data_pagamento",
+    "Valor Pago": "valor_pago",
+    "Documento": "referencia",
+    "Placa": "placa"
+   }
+  },
+  {
+   "arquivo": "16-contas-pagar.csv",
+   "entidade": "contas_pagar",
+   "codificacao": "utf8",
+   "linhas_antes_do_titulo": 0,
+   "soma": "Valor",
+   "mapa": {
+    "CNPJ Fornecedor": "cpf_cnpj",
+    "Fornecedor": "nome",
+    "Histórico": "descricao",
+    "Valor": "valor",
+    "Vencimento": "vencimento",
+    "Situação": "situacao",
+    "Nota": "referencia"
+   }
+  },
+  {
+   "arquivo": "17-alienacoes.csv",
+   "entidade": "alienacoes",
+   "codificacao": "utf8",
+   "linhas_antes_do_titulo": 0,
+   "soma": "Valor da Parcela",
+   "mapa": {
+    "Nº Contrato": "numero",
+    "Modalidade": "tipo",
+    "CNPJ Banco": "instituicao_doc",
+    "Banco": "instituicao",
+    "Amortização": "amortizacao",
+    "Qtd. Parcelas": "n_parcelas",
+    "Início": "inicio",
+    "Término": "termino",
+    "Valor da Parcela": "valor_parcela",
+    "Taxa Mensal": "taxa_mensal",
+    "Valor Entrada": "entrada",
+    "Placas": "placas"
+   }
+  },
+  {
+   "arquivo": "18-alienacao-parcelas.csv",
+   "entidade": "alienacao_parcelas",
+   "codificacao": "utf8",
+   "linhas_antes_do_titulo": 0,
+   "soma": "Valor",
+   "mapa": {
+    "Contrato": "numero_contrato",
+    "Parcela": "parcela",
+    "Vencimento": "vencimento",
+    "Valor": "valor",
+    "Tipo Parcela": "rotulo"
+   }
+  },
+  {
+   "arquivo": "19-os.csv",
+   "entidade": "os_abertas",
+   "codificacao": "utf8",
+   "linhas_antes_do_titulo": 0,
+   "soma": "Valor Total",
+   "mapa": {
+    "Nº OS": "numero",
+    "Placa": "placa",
+    "Tipo": "tipo",
+    "Situação": "situacao",
+    "Defeito": "problema",
+    "Data Abertura": "abertura",
+    "Previsão": "previsao",
+    "Conclusão": "conclusao",
+    "Oficina": "oficina",
+    "CNPJ Oficina": "oficina_doc",
+    "KM": "km",
+    "Valor Total": "total"
+   }
+  },
+  {
+   "arquivo": "20-os-itens.csv",
+   "entidade": "os_itens",
+   "codificacao": "utf8",
+   "linhas_antes_do_titulo": 0,
+   "soma": null,
+   "mapa": {
+    "OS": "numero_os",
+    "Item": "item",
+    "Material/Serviço": "tipo",
+    "Descrição": "descricao",
+    "Qtde": "quantidade",
+    "Valor Unitário": "unitario",
+    "Reembolsável": "reembolsavel"
+   }
+  },
+  {
+   "arquivo": "21-sinistros.csv",
+   "entidade": "sinistros",
+   "codificacao": "utf8",
+   "linhas_antes_do_titulo": 0,
+   "soma": "Valor Estimado",
+   "mapa": {
+    "Nº Sinistro": "numero",
+    "Placa": "placa",
+    "Natureza": "tipo",
+    "Tipo de Sinistro": "tipo_locavia",
+    "Situação": "situacao",
+    "Data": "data",
+    "Hora": "hora",
+    "Local": "local",
+    "Relato": "descricao",
+    "B.O.": "bo",
+    "CPF Condutor": "condutor_doc",
+    "CPF/CNPJ Cliente": "cpf_cnpj_cliente",
+    "Franquia": "franquia",
+    "Valor Estimado": "estimado"
+   }
+  },
+  {
+   "arquivo": "22-desmobilizacoes.csv",
+   "entidade": "desmobilizacoes",
+   "codificacao": "utf8",
+   "linhas_antes_do_titulo": 0,
+   "soma": "Valor Venda",
+   "mapa": {
+    "Placa": "placa",
+    "Motivo": "motivo",
+    "Situação": "situacao",
+    "Preço Pedido": "preco_pedido",
+    "Comprador": "comprador",
+    "CPF Comprador": "comprador_doc",
+    "Data Venda": "data_venda",
+    "Valor Venda": "valor_venda",
+    "KM": "km"
+   }
+  },
+  {
+   "arquivo": "23-nf-entrada.csv",
+   "entidade": "compras_nf",
+   "codificacao": "utf8",
+   "linhas_antes_do_titulo": 0,
+   "soma": "Valor Total",
+   "mapa": {
+    "Nº Nota": "numero",
+    "Série": "serie",
+    "CNPJ Fornecedor": "fornecedor_doc",
+    "Fornecedor": "fornecedor",
+    "Emissão": "emissao",
+    "Entrada": "entrada",
+    "Vencimento": "vencimento",
+    "Valor Total": "valor",
+    "Impostos": "impostos",
+    "Frete": "frete",
+    "Chave de Acesso": "chave",
+    "Natureza": "natureza",
+    "CNPJ Empresa": "cnpj_empresa"
+   }
+  },
+  {
+   "arquivo": "24-multas.xlsx",
+   "entidade": "multas",
+   "codificacao": "xlsx",
+   "linhas_antes_do_titulo": 0,
+   "soma": "Valor",
+   "mapa": {
+    "Placa": "placa",
+    "Data Infração": "data_infracao",
+    "Hora": "hora",
+    "AIT": "ait",
+    "Órgão": "orgao",
+    "Local": "local",
+    "Infração": "descricao",
+    "Código": "codigo",
+    "Pontos": "pontos",
+    "Valor": "valor",
+    "Vencimento": "vencimento",
+    "Situação": "situacao",
+    "CPF/CNPJ": "cpf_cnpj_cliente",
+    "Condutor": "nome_condutor",
+    "Prazo Indicação": "prazo_indicacao"
+   }
+  },
+  {
+   "arquivo": "25-manutencoes.csv",
+   "entidade": "manutencoes",
+   "codificacao": "utf8",
+   "linhas_antes_do_titulo": 0,
+   "soma": "Valor",
+   "mapa": {
+    "Placa": "placa",
+    "Data": "data",
+    "Serviço": "tipo",
+    "Situação": "situacao",
+    "KM": "km",
+    "Descrição": "descricao",
+    "Valor": "custo",
+    "Oficina": "fornecedor"
+   }
+  },
+  {
+   "arquivo": "26-reservas-futuras.csv",
+   "entidade": "reservas_futuras",
+   "codificacao": "utf8",
+   "linhas_antes_do_titulo": 0,
+   "soma": null,
+   "mapa": {
+    "Reserva": "codigo_antigo",
+    "CPF/CNPJ": "cpf_cnpj_cliente",
+    "Retirada": "retirada",
+    "Hora Retirada": "hora_retirada",
+    "Devolução": "devolucao",
+    "Hora Devolução": "hora_devolucao",
+    "Modelo": "modelo",
+    "Grupo": "categoria",
+    "Pacote KM": "km_pacote",
+    "Valor Combinado": "valor_combinado"
+   }
+  },
+  {
+   "arquivo": "27-contratos-historico.csv",
+   "entidade": "contratos",
+   "codificacao": "utf8",
+   "linhas_antes_do_titulo": 0,
+   "soma": "Valor Total",
+   "mapa": {
+    "Nº Contrato": "numero",
+    "Situação": "situacao",
+    "CPF/CNPJ": "cpf_cnpj_cliente",
+    "Placa": "placa",
+    "Retirada": "data_inicio",
+    "Devolução": "data_fim",
+    "Valor Total": "valor_total",
+    "CNPJ Empresa": "cnpj_empresa"
+   }
+  },
+  {
+   "arquivo": "28-faturas-historico.csv",
+   "entidade": "faturas",
+   "codificacao": "utf8",
+   "linhas_antes_do_titulo": 0,
+   "soma": "Valor",
+   "mapa": {
+    "Nº Fatura": "numero",
+    "CNPJ Emitente": "cnpj_empresa",
+    "CPF/CNPJ": "cpf_cnpj_cliente",
+    "Emissão": "data_emissao",
+    "Vencimento": "vencimento",
+    "Valor": "valor",
+    "Situação": "situacao",
+    "Data Pagamento": "data_pagamento",
+    "Nº Contrato": "numero_contrato"
+   }
+  },
+  {
+   "arquivo": "29-recibos-historico.csv",
+   "entidade": "recibos",
+   "codificacao": "utf8",
+   "linhas_antes_do_titulo": 0,
+   "soma": "Valor",
+   "mapa": {
+    "Nº Recibo": "numero",
+    "CNPJ Emitente": "cnpj_empresa",
+    "CPF/CNPJ": "cpf_cnpj_cliente",
+    "Pagador": "nome_pagador",
+    "Data": "data_pagamento",
+    "Valor": "valor",
+    "Nº Fatura": "numero_fatura",
+    "Forma": "forma"
+   }
+  }
+ ],
+ "anexos": [
+  {
+   "arquivo": "anexos-clientes.zip",
+   "entidade": "clientes",
+   "itens": [
+    {
+     "nome": "CLI-0001__CNH frente.pdf",
+     "conteudo": "%PDF-1.4 CNH FICTICIA do cliente CLI-0001",
+     "esperado": "ligaria"
+    },
+    {
+     "nome": "CLI-0003/Contrato social.pdf",
+     "conteudo": "%PDF-1.4 CONTRATO SOCIAL FICTICIO CLI-0003",
+     "esperado": "ligaria"
+    },
+    {
+     "nome": "CLI-0003/Procuração assinada.txt",
+     "conteudo": "procuracao ficticia (nome com acento)",
+     "esperado": "ligaria"
+    },
+    {
+     "nome": "sem-chave.pdf",
+     "conteudo": "%PDF-1.4 arquivo sem chave",
+     "esperado": "recusado"
+    },
+    {
+     "nome": "CLI-0008__cnh.pdf",
+     "conteudo": "%PDF-1.4 cliente que foi recusado na importacao",
+     "esperado": "sem_registro"
+    }
+   ]
+  },
+  {
+   "arquivo": "anexos-veiculos.zip",
+   "entidade": "veiculos",
+   "itens": [
+    {
+     "nome": "TST1A77__CRLV 2026.pdf",
+     "conteudo": "%PDF-1.4 CRLV FICTICIO TST1A77",
+     "esperado": "ligaria"
+    },
+    {
+     "nome": "TST7G77/Recibo de venda.pdf",
+     "conteudo": "%PDF-1.4 RECIBO DE VENDA FICTICIO TST7G77",
+     "esperado": "ligaria"
+    },
+    {
+     "nome": "TST0Z99__foto.jpg",
+     "conteudo": "foto de carro que nao existe",
+     "esperado": "sem_registro"
+    }
+   ]
+  },
+  {
+   "arquivo": "anexos-contratos.zip",
+   "entidade": "rac_abertos",
+   "itens": [
+    {
+     "nome": "9001/1__contrato assinado.pdf",
+     "conteudo": "%PDF-1.4 CONTRATO 9001/1 ASSINADO FICTICIO",
+     "esperado": "ligaria"
+    },
+    {
+     "nome": "9002-3__vistoria.jpg",
+     "conteudo": "vistoria ficticia do contrato 9002/3 (barra trocada por hifen no nome do arquivo)",
+     "esperado": "ligaria"
+    }
+   ]
+  }
+ ]
+}

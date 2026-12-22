@@ -1,0 +1,5 @@
+Placa;Exercício;Taxa;Valor;Vencimento;Situação;Favorecido;Código de Barras;Nº Guia;Caso de teste
+TST1A77;2027;IPVA;2.955,00;31/03/2027;Pendente;SEFAZ-MT (fictício);85800000029-5 55000000000-0 00000000000-0 00000000000-0;G-1;pendente
+TST1A77;2027;Licenciamento;187,32;30/04/2027;Pendente;DETRAN-MT (fictício);;G-2;segunda taxa do mesmo carro/exercício
+TST6F77;2026;IPVA;2.640,00;31/03/2026;Paga;SEFAZ-MT (fictício);;G-3;paga no LOCAVIA: não pode gerar conta a pagar
+TST6F77;2026;DPVAT;50,00;31/03/2026;Paga;;;G-4;RECUSAR: tipo de taxa não cadastrado

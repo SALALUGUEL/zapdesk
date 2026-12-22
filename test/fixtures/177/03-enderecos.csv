@@ -1,0 +1,5 @@
+CPF/CNPJ Cliente;CPF Condutor;Tipo;CEP;Logradouro;Número;Complemento;Bairro;Município;UF;Principal;Ponto de referência;Caso de teste
+17.700.011/0001-87;;Cobrança;78.110-000;Rua da Cobrança Fictícia;900;Sala 3;Centro;Várzea Grande;MT;Sim;ao lado do posto;endereço de cobrança da PJ
+17.700.011/0001-87;;Entrega;78000000;Pátio Fictício;;;;Cuiabá;MT;Não;;segundo endereço do mesmo cliente
+;177.000.021-69;Residencial;;Travessa Ação e Reação;7;;São João;Cuiabá;MT;;;endereço de condutor, acentos
+17700000115;;;78000-000;;10;;;Cuiabá;MT;;;RECUSAR: logradouro vazio

@@ -1,0 +1,3 @@
+Placa;Motivo;Situação;Preço Pedido;Comprador;CPF Comprador;Data Venda;Valor Venda;KM;Leiloeiro;Caso de teste
+TST7G77;Venda;Concluída;40.000,00;Comprador Fictício;177.000.041-02;10/11/2026;38.000,00;142.900;;venda concluída do carro vendido
+TST0Z99;Venda;Concluída;;;;10/11/2026;1,00;;;RECUSAR: carro inexistente

@@ -1,0 +1,6 @@
+Nome do Condutor;CPF;CPF/CNPJ Cliente;Nº CNH;Categoria;Validade CNH;UF CNH;1ª Habilitação;Celular;Nome da Mãe;Ativo;Caso de teste
+Motorista Um Fictício;177.000.021-69;17.700.011/0001-87;11122233344;D;2027-05-10;MT;10/05/2007;(65) 99999-0021;Mãe Fictícia Um;Sim;condutor de cliente PJ, data ISO
+Motorista Dois Fictício;17700002240;17.700.011/0001-87;55566677788;B;10/05/27;MT;;;;S;ano com 2 dígitos
+Motorista Sem CPF Fictício;;17700012000121;;;;;;;;;sem CPF: chave = cliente + nome
+José da Conceição Araújo Fictício;177.000.001-15;177.000.001-15;01234567890;AB;10.05.2029;MT;;;;Sim;o próprio cliente PF como condutor, data com pontos
+Condutor Data Impossível Fictício;17700002320;17700012000121;;B;31/02/2027;;;;;;RECUSAR: validade 31/02 não existe

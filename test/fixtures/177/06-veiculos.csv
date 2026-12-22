@@ -1,0 +1,13 @@
+Placa;Marca;Modelo;Versão;Ano Fab/Mod;Cor;Renavam;Chassi;Grupo;Filial;KM Atual;Situação;Combustível;Valor de Compra;Data de Compra;Vencimento IPVA;Capacidade Tanque;Valor FIPE;Data Venda;Valor Venda;CNPJ Proprietário;Credor;MVA;Opcionais;Caso de teste
+TST1A77;Fiat;Strada;Freedom 1.3 CD;2023/2024;Branca;00177000001;9BD177000T0000001;P;Cuiabá Matriz;45.300;Locado;Flex;R$ 98.500,00;15/03/2023;31/03/2027;55;92.000,00;;;17.700.001/0001-41;Banco Fictício S/A;1001;"ar; direção; multimídia";"no master 501/1; km com ponto de milhar; valor com R$"
+TST-2B77;Fiat;Strada;Endurance 1.4;2022;Prata;00177000002;9BD177000T0000002;P;Cuiabá Matriz;61200;Locado;Flex;89900;44722;;55;;;;;;1002;;"no master 501/2; placa com hífen; valor inteiro; data = número de série do Excel"
+tst3c77;Fiat;Mobi;Like 1.0;2024/2025;Vermelha;00177000003;9BD177000T0000003;B;Várzea Grande;12.050;Alugado;Flex;71.990,50;2024-02-01;;47;;;;;;1003;;"no master 502/1; placa minúscula; data ISO"
+TST4D77;Fiat;Mobi;Like 1.0;2024;Branca;00177000004;9BD177000T0000004;B;Cuiabá Matriz;8.800;Locado;Flex;71.990,50;01/02/2024;;47;;;;;;1004;;no RAC 9001
+TST5E77;Chevrolet;Onix;LT 1.0;2023;Cinza;00177000005;9BG177000T0000005;B;Cuiabá Matriz;30.110;Locado;Flex;82.000,00;20/09/2023;;44;;;;;;1005;;no RAC 9002
+TST6F77;Fiat;Argo;Drive 1.0;2025;Azul;00177000006;9BD177000T0000006;B;Cuiabá Matriz;1.500;Disponível;Flex;88.000,00;05/01/2026;;48;90.000,00;;;;Banco Fictício S/A;1006;;alienado (contrato CDC-177), disponível no pátio
+TST7G77;Volkswagen;Gol;1.0 MPI;2019;Preta;00177000007;9BW177000T0000007;B;;142.900;Vendido;Flex;45.000,00;10/04/2019;;;;10/11/2026;38.000,00;;;1007;;veículo VENDIDO (não pode aparecer como disponível nem receber OS)
+TST8H77;Fiat;Strada;Freedom 1.3 CD;2023;Branca;00177000008;9BD177000T0000008;P;Cuiabá Matriz;77.400;Em manutenção;Diesel S10;98.500,00;15/03/2023;;55;;;;;;1008;;"na oficina (OS 3001 aberta); combustível fora da lista"
+TST9J77;Chevrolet;Onix;LT 1.0;2023;Branca;00177000009;9BG177000T0000009;B;Cuiabá Matriz;52.000;Sinistrado;;82.000,00;20/09/2023;;;;;;;;1009;;sinistrado (sinistro 801)
+TST 1A77;Fiat;Strada;;;;;;;;;Locado;;;;;;;;;;;;;RECUSAR: mesma placa da linha 2 (duplicado no arquivo)
+ABC123;Fiat;Uno;;;;;;;;;;;;;;;;;;;;;;RECUSAR: placa inválida
+TST0K77;Fiat;Uno;;2020;;;9BD177000T0000001;B;;;Disponível;;;;;;;;;;;;;RECUSAR: chassi igual ao da TST1A77
