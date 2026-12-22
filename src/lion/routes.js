@@ -15,6 +15,7 @@ import { recordManualChange } from '../precificacao.js';
 import { assistenteRouter } from './assistente.js'; // 132: Lion assistente interno
 import { gestaoRouter } from './gestao.js'; // 140: setor de cada assunto, FAQ, feedback e indicadores do Lion
 import { modeloFotoRouter } from './modelo-foto.js'; // 148: foto do modelo de veículo por arquivo
+import { conferirPedidoNovo } from '../crm/carteira-197.js'; // 197: restrição por carteira (pedido novo)
 
 // ---------------------------------------------------------------------------
 // API do módulo comercial (LION PRICE + LION SALES + CHECKOUT).
@@ -99,6 +100,7 @@ export function lionRouter({ auth, sendText, recordOutgoing }) {
   r.use('/reservations/:id', reservationGuard(auth, 'reserva')); // 138: restrito às suas unidades — pedido de outra unidade = 404
   r.get('/reservations', auth, perm('reservas.ver'), wrap((req) => ({ list: keepReservationsInScope(cid(req), unitScope(req.user, cid(req)), resv.listRequests(cid(req), { status: String(req.query.status || ''), q: String(req.query.q || '') }), (x) => x.id), statuses: resv.STATUS })));
   r.post('/reservations', auth, wrap((req) => {
+    conferirPedidoNovo(cid(req), actor(req), req.body || {}, 'abrir reserva nova para ele'); // 197: restrito à própria carteira
     const out = resv.createRequest(cid(req), actor(req), req.body || {});
     try { linkReservation(cid(req), actor(req), out.id); } catch (err) { console.error('CRM: vínculo da reserva falhou:', err.message); }
     return out;

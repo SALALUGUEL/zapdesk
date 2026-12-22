@@ -17,6 +17,7 @@ import { buildPdf } from './ged/pdf.js';
 import { marcaPdf } from './core/marca.js';
 import { INVOICE_UNIT_SQL } from './faturamento.js';
 import { draftDetail } from './faturamento-completo.js';
+import { carteiraDe, sqlCarteiraPorDoc } from './crm/carteira-197.js'; // 197: comparativo de clientes sem os de outra carteira
 import { EXTRA, now, fail, txt, person, uid, who, isAdmin, dateReq, brl, br, today, csvFile, pdfFile, truthy } from './locavia-187.js';
 
 migration('187_d_modelos_multa', (d) => {
@@ -143,7 +144,7 @@ export function customerComparative(cid, actor, f = {}) {
   const uc = unitClause(scopeOf(actor, cid), INVOICE_UNIT_SQL('i'));
   const doc = digits(f.doc);
   const run = (a, b) => db.prepare(`SELECT i.customer_doc AS doc, MAX(i.customer_name) AS name, COUNT(*) AS n, SUM(i.total_cents) AS total, SUM(CASE WHEN i.status = 'paga' THEN i.total_cents ELSE 0 END) AS paid
-    FROM invoices i WHERE i.company_id = ? AND i.status <> 'cancelada' AND i.issue_date BETWEEN ? AND ?${uc.sql}${doc ? ' AND i.customer_doc = ?' : ''} GROUP BY i.customer_doc`).all(cid, a, b, ...uc.args, ...(doc ? [doc] : []));
+    FROM invoices i WHERE i.company_id = ? AND i.status <> 'cancelada' AND i.issue_date BETWEEN ? AND ?${uc.sql}${doc ? ' AND i.customer_doc = ?' : ''} GROUP BY i.customer_doc`.replace(' GROUP BY', `${sqlCarteiraPorDoc(carteiraDe(cid, actor), cid, 'i.customer_doc')} GROUP BY`)).all(cid, a, b, ...uc.args, ...(doc ? [doc] : []));
   const map = new Map();
   for (const r of run(a1, b1)) map.set(r.doc, { doc: r.doc, name: r.name, n1: r.n, total1_cents: r.total, paid1_cents: r.paid, n2: 0, total2_cents: 0, paid2_cents: 0 });
   for (const r of run(a2, b2)) { const x = map.get(r.doc) || { doc: r.doc, name: r.name, n1: 0, total1_cents: 0, paid1_cents: 0 }; map.set(r.doc, { ...x, n2: r.n, total2_cents: r.total, paid2_cents: r.paid }); }

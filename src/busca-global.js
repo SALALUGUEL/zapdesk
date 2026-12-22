@@ -8,6 +8,7 @@ import { unitScope, unitClause, keepContractsInScope } from './core/escopo.js';
 import { atendimentoDaEmpresa } from './core/empresa-ativa.js';
 import { guardaLicenciado } from './licenciamento-regras.js';
 import { buscarManual } from './manual.js'; // 185: capítulos do Manual da plataforma
+import { carteiraDe, sqlCarteira } from './crm/carteira-197.js'; // 197: restrito à própria carteira não acha cliente de outra
 
 // ---------------------------------------------------------------------------
 // Frente 166 — BUSCA GLOBAL da tela inicial: GET /api/busca?q=termo
@@ -84,10 +85,10 @@ const VST = { disponivel: 'disponível', locado: 'locado', reservado: 'reservado
 const grupo = (id, titulo, icone, rows, map) => ({ id, titulo, icone, itens: rows.slice(0, LIMITE_GRUPO).map(map), mais: rows.length > LIMITE_GRUPO });
 
 // ---------- fontes ----------
-function clientes(cid, termo) {
+function clientes(cid, termo, carteira = null) {
   const c = condicao(termo, ['name', 'trade_name', 'email'], ['doc', 'phone']);
   return db.prepare(`SELECT id, type, name, trade_name, doc, phone, email, city FROM customers
-    WHERE company_id = ? AND anonymized_at IS NULL AND ${c.sql} ORDER BY name LIMIT ${LIMITE_GRUPO + 1}`).all(cid, ...c.args);
+    WHERE company_id = ? AND anonymized_at IS NULL AND ${c.sql}${sqlCarteira(carteira)} ORDER BY name LIMIT ${LIMITE_GRUPO + 1}`).all(cid, ...c.args);
 }
 function fornecedores(cid, termo) {
   const c = condicao(termo, ['name', 'contact_name', 'email', 'cities'], ['cnpj', 'phone']);
@@ -188,7 +189,7 @@ export function buscaGlobal(cid, actor, q, opts = {}) {
   const tentar = (nome, fn) => { try { const g = fn(); if (g && g.itens.length) grupos.push(g); } catch (err) { console.error(`Busca (${nome}):`, err.message); } };
 
   if (pode('crm.ver') && !foraDoPlano(u, '/api/crm') && hasTable('customers')) {
-    tentar('clientes', () => grupo('clientes', 'Clientes', '👤', clientes(cid, termo), (x) => ({
+    tentar('clientes', () => grupo('clientes', 'Clientes', '👤', clientes(cid, termo, carteiraDe(cid, actor)), (x) => ({
       id: x.id, titulo: x.name, sub: [x.trade_name, docFmt(x.doc), x.phone, x.city].filter(Boolean).join(' · '), abrir: { tipo: 'cliente', id: x.id } })));
   }
   if (pode('solicitacoes.ver') && !foraDoPlano(u, '/api/portal') && hasTable('suppliers')) {

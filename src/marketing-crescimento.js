@@ -49,6 +49,7 @@ import { evaluate as segEvaluate, broadcastAudience, markUsedInBroadcast } from 
 import { checkAlcada, registrarReprovacao, registrarTipo } from './alcadas.js';
 import { setSignupHook } from './portal/acesso.js';
 import { clausulaP55 } from './core/escopo-p55.js'; // 172 (P-55)
+import { carteiraDe, sqlCarteira, veCliente } from './crm/carteira-197.js'; // 197: restrição por carteira (leitura)
 
 migration('098_marketing_crescimento', (d) => {
   d.exec(`
@@ -216,9 +217,9 @@ function approver(actor) {
   if (!can(actor, 'marketing.desconto.aprovar')) throw new PermissionError('Sem permissão: aprovar benefício (precisa de "Marketing: aprovar desconto")');
   return u;
 }
-function customerOf(cid, id) {
+function customerOf(cid, id, actor = null) {
   const c = db.prepare('SELECT * FROM customers WHERE id = ? AND company_id = ?').get(Number(id), cid);
-  if (!c) throw notFound('Cliente não encontrado nesta empresa');
+  if (!c || !veCliente(cid, actor, c)) throw notFound('Cliente não encontrado nesta empresa');
   if (c.anonymized_at) throw fail('ANONIMIZADO', 'Cliente anonimizado (LGPD): não há o que registrar');
   return c;
 }
@@ -267,7 +268,7 @@ function writeConsent(cid, customerId, granted, source, evidence, userId = null)
 /** A equipe registra a concessão (com evidência) ou a revogação da autorização de marketing do cliente. */
 export function setConsent(cid, actor, b = {}) {
   const u = attendant(actor);
-  const c = customerOf(cid, b.customer_id);
+  const c = customerOf(cid, b.customer_id, actor);
   const granted = truthy(b.granted);
   const evidence = longTxt(b.evidence, 500);
   if (granted && (!evidence || evidence.length < 8)) throw fail('EVIDENCIA_OBRIGATORIA', 'Escreva como o cliente autorizou (ex.: "pediu pelo WhatsApp em 10/12 para receber promoções"). Sem evidência não dá para registrar o consentimento.');
@@ -297,7 +298,7 @@ bus.on('optout', ({ chatId } = {}) => { try { revokeByChat(chatId); } catch (err
 /** Situação de consentimento dos clientes (contadores + lista filtrada) e histórico. */
 export function listConsents(cid, actor, { q = '', status = '' } = {}) {
   viewer(actor);
-  const rows = db.prepare('SELECT id, name, phone, consent_marketing, consent_at FROM customers WHERE company_id = ? AND anonymized_at IS NULL ORDER BY name COLLATE NOCASE').all(cid);
+  const rows = db.prepare('SELECT id, name, phone, consent_marketing, consent_at FROM customers WHERE company_id = ? AND anonymized_at IS NULL' + sqlCarteira(carteiraDe(cid, actor)) + ' ORDER BY name COLLATE NOCASE').all(cid);
   const optout = hasTable('broadcast_optout') ? new Set(db.prepare('SELECT chat_id FROM broadcast_optout').pluck().all()) : new Set();
   const last = new Map(db.prepare(`SELECT customer_id, action, source, at FROM mkt_consents WHERE id IN (SELECT MAX(id) FROM mkt_consents WHERE company_id = ? GROUP BY customer_id)`).all(cid).map((r) => [r.customer_id, r]));
   const qn = String(q || '').trim().toLowerCase();
@@ -317,7 +318,7 @@ export function listConsents(cid, actor, { q = '', status = '' } = {}) {
 }
 export function consentHistory(cid, actor, customerId) {
   viewer(actor);
-  customerOf(cid, customerId);
+  customerOf(cid, customerId, actor);
   return db.prepare('SELECT id, action, source, evidence, created_by, at FROM mkt_consents WHERE company_id = ? AND customer_id = ? ORDER BY id DESC').all(cid, Number(customerId))
     .map((r) => ({ ...r, source_label: CONSENT_SOURCES[r.source] || r.source, user_name: userName(r.created_by) }));
 }
@@ -485,7 +486,7 @@ const CODE_RE = /\bIND-?([A-HJ-NP-Z2-9]{5})\b/i;
 /** Código de indicação do cliente (cria na primeira vez). */
 export function referrerCode(cid, actor, customerId) {
   const u = attendant(actor);
-  const c = customerOf(cid, customerId);
+  const c = customerOf(cid, customerId, actor);
   let code = db.prepare('SELECT code FROM mkt_referral_codes WHERE company_id = ? AND customer_id = ?').pluck().get(cid, c.id);
   if (!code) {
     const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

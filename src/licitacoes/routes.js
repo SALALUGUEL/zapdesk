@@ -33,8 +33,8 @@ export function licitacoesRouter({ auth, fetchImpl = null }) {
   r.get('/pendencias', auth, ver, wrap((req) => ({ list: s.pendencias(cid(req)) })));
 
   // 143: órgão = cliente PJ do CRM — busca no cadastro central (só quem edita licitações; só PJ ativos da empresa)
-  r.get('/orgaos', auth, editar, wrap((req) => ({ list: s.searchOrgaos(cid(req), String(req.query.q || '')) })));
-  r.get('/por-cliente/:id', auth, ver, wrap((req) => s.byCustomer(cid(req), req.params.id))); // 143: bloco na ficha do cliente PJ
+  r.get('/orgaos', auth, editar, wrap((req) => ({ list: s.searchOrgaos(cid(req), String(req.query.q || ''), actor(req)) })));
+  r.get('/por-cliente/:id', auth, ver, wrap((req) => s.byCustomer(cid(req), req.params.id, actor(req)))); // 143: bloco na ficha do cliente PJ
   r.get('/licitacoes', auth, ver, wrap((req) => ({ list: s.listBids(cid(req), { q: String(req.query.q || ''), status: String(req.query.status ?? 'abertas') }) })));
   r.post('/licitacoes', auth, editar, wrap((req) => s.createBid(cid(req), actor(req), req.body || {})));
   r.get('/licitacoes/:id', auth, ver, wrap((req) => s.getBid(cid(req), req.params.id)));

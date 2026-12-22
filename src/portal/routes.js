@@ -41,6 +41,7 @@ import { allowedOrigins } from '../webchat.js';
 import { companyOf } from '../core/tenancy.js';
 import { requirePerm, can } from '../core/permissions.js';
 import { db } from '../db.js';
+import { exigirVer, veCliente, recusarOutraCarteira } from '../crm/carteira-197.js'; // 197: restrição por carteira (leitura)
 
 // planilha do sistema de locação (Ajustes › Importar cadastros)
 const sheetFile = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024, files: 1, fields: 5 } });
@@ -342,6 +343,8 @@ export function portalRouter({ auth }) {
   r.post('/access/:id/reject', auth, admin, wrap((req) => acesso.rejectAccess(cid(req), actor(req), req.params.id, req.body?.reason)));
   r.get('/requests', auth, ver, wrap((req) => ({ list: store.listRequests(cid(req), req.user.id, req.query), summary: summary(req) })));
   const withAccess = (d) => ({ ...d, portal_access: accounts.staffRequestInfo(store.getRaw(d.id)) });
+  /** 197: a solicitação continua visível (balcão); os dados do cadastro do cliente de outra carteira não vão junto para quem é restrito. */
+  const semFicha197 = (req, d) => (d?.customer && !veCliente(cid(req), actor(req), d.customer.id) ? { ...d, customer: null } : d);
   // equipe abre solicitação em nome do cliente/fornecedor
   r.get('/forms', auth, atender, wrap(() => ({ forms: store.staffForms() })));
   r.get('/lookup', auth, atender, wrap((req) => {
@@ -349,12 +352,13 @@ export function portalRouter({ auth }) {
     const doc = String(req.query.doc || '').replace(/\D/g, '');
     if (doc.length !== 11 && doc.length !== 14) return { found: false };
     const rec = accounts.recordsFor(audience, doc);
+    if (rec?.customer_id) recusarOutraCarteira(cid(req), actor(req), rec.customer_id, 'abrir solicitação em nome dele'); // 197: restrito à própria carteira
     return rec ? { found: true, name: rec.name, phone: rec.phone, email: rec.email, customer_id: rec.customer_id, supplier_id: rec.supplier_id } : { found: false };
   }));
   r.post('/requests', auth, atender, withFiles, wrap(async (req) => store.staffCreateRequest(cid(req), actor(req), formBody(req.body), req.files || [])));
-  r.get('/requests/:id', auth, ver, wrap((req) => withAccess(store.requestDetail(cid(req), req.params.id))));
+  r.get('/requests/:id', auth, ver, wrap((req) => semFicha197(req, withAccess(store.requestDetail(cid(req), req.params.id)))));
   r.post('/requests/:id/folder', auth, atender, wrap((req) => accounts.staffEnsureFolder(cid(req), actor(req), { requestId: req.params.id })));
-  r.put('/requests/:id', auth, atender, wrap(async (req) => withAccess(await store.updateRequest(cid(req), actor(req), req.params.id, req.body || {}))));
+  r.put('/requests/:id', auth, atender, wrap(async (req) => semFicha197(req, withAccess(await store.updateRequest(cid(req), actor(req), req.params.id, req.body || {})))));
   r.post('/requests/:id/messages', auth, atender, withFiles, wrap(async (req) => withAccess(await store.staffMessage(cid(req), actor(req), req.params.id, formBody(req.body), req.files || []))));
   r.post('/requests/:id/link-customer', auth, atender, perm('crm.editar'), wrap(async (req) => withAccess(await store.linkCustomer(cid(req), actor(req), req.params.id))));
   r.post('/requests/:id/new-key', auth, atender, wrap((req) => store.regenerateKey(cid(req), actor(req), req.params.id)));
@@ -371,6 +375,7 @@ export function portalRouter({ auth }) {
   r.post('/suppliers/:id/folder', auth, atender, wrap((req) => accounts.staffEnsureFolder(cid(req), actor(req), { supplierId: req.params.id })));
   r.put('/accounts/:id', auth, atender, wrap((req) => accounts.staffSetAccountActive(cid(req), actor(req), req.params.id, !!req.body?.active)));
   // M19 — perfis do portal no cadastro do CRM e proprietário do carro na Frota (ações humanas, auditadas)
+  r.use('/perfis/clientes/:id', auth, (req, res, next) => { try { exigirVer(cid(req), actor(req), req.params.id); next(); } catch (err) { res.status(404).json({ error: err.message, code: err.code }); } }); // 197: cliente de outra carteira = 404
   r.get('/perfis/clientes/:id', auth, wrap((req) => portais.staffCustomerPortal(cid(req), actor(req), req.params.id)));
   r.put('/perfis/clientes/:id/:kind', auth, wrap((req) => portais.staffSetProfile(cid(req), actor(req), req.params.id, req.params.kind, !!req.body?.active, req.body?.note)));
   r.put('/perfis/clientes/:id/motoristas/:driver', auth, wrap((req) => portais.staffDriverAccess(cid(req), actor(req), req.params.id, req.params.driver, !!req.body?.grant)));

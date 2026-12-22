@@ -3,6 +3,7 @@ import { migration, hasColumn } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { digits, isCpf, isCnpj, normPhone, isEmail, isoDate, ValidationError, NotFoundError } from '../core/validate.js';
 import { anonymizeHooks } from './hooks.js';
+import { veCliente, nomeDoDono } from './carteira-197.js'; // 197: restrição por carteira (leitura)
 
 // ---------------------------------------------------------------------------
 // CRM — cadastro unificado de clientes (pessoa física e jurídica).
@@ -134,9 +135,12 @@ function clean(b, current = {}) {
   };
 }
 
-function docConflict(companyId, doc, exceptId) {
+function docConflict(companyId, doc, exceptId, actor = null) {
   if (!doc) return null;
-  return db.prepare('SELECT id, name FROM customers WHERE company_id = ? AND doc = ? AND id != ?').get(companyId, doc, exceptId || 0);
+  const dup = db.prepare('SELECT id, name, owner_id FROM customers WHERE company_id = ? AND doc = ? AND id != ?').get(companyId, doc, exceptId || 0);
+  // 197: quem é restrito à própria carteira não recebe o nome do cadastro de outra carteira — só de quem é a carteira
+  if (dup && !veCliente(companyId, actor, dup)) throw new ValidationError('DOC_DUPLICADO', `Já existe um cadastro com este documento na carteira de ${nomeDoDono(dup.owner_id)}. Peça a ${nomeDoDono(dup.owner_id)} ou à gerência.`);
+  return dup;
 }
 
 export function getCustomer(companyId, id) {
@@ -145,11 +149,12 @@ export function getCustomer(companyId, id) {
   return c;
 }
 
-function addIdentity(companyId, customerId, channel, value) {
+function addIdentity(companyId, customerId, channel, value, actor = null) {
   if (!value) return;
   const cur = db.prepare('SELECT customer_id FROM customer_identities WHERE company_id = ? AND channel = ? AND value = ?').get(companyId, channel, value);
   if (cur && cur.customer_id !== customerId) {
-    const other = db.prepare('SELECT name FROM customers WHERE id = ?').get(cur.customer_id);
+    const other = db.prepare('SELECT id, name, owner_id FROM customers WHERE id = ?').get(cur.customer_id);
+    if (other && !veCliente(companyId, actor, other)) throw new ValidationError('CONTATO_DE_OUTRO_CLIENTE', `Este ${channel === 'email' ? 'e-mail' : 'contato'} já pertence a um cliente da carteira de ${nomeDoDono(other.owner_id)}. Peça a ${nomeDoDono(other.owner_id)} ou à gerência.`); // 197
     throw new ValidationError('CONTATO_DE_OUTRO_CLIENTE', `Este ${channel === 'email' ? 'e-mail' : 'contato'} já pertence ao cliente "${other?.name}". Use "Unir cadastros".`);
   }
   if (!cur) db.prepare('INSERT INTO customer_identities (company_id, channel, value, customer_id, created_at) VALUES (?, ?, ?, ?, ?)').run(companyId, channel, value, customerId, now());
@@ -157,7 +162,7 @@ function addIdentity(companyId, customerId, channel, value) {
 
 export function createCustomer(companyId, actor, b) {
   const f = clean(b, { company_id: companyId }); // 169: a empresa vai para os ganchos (cleanHooks) conferirem as tabelas auxiliares
-  const dup = docConflict(companyId, f.doc);
+  const dup = docConflict(companyId, f.doc, 0, actor);
   if (dup) throw new ValidationError('DOC_DUPLICADO', `Já existe um cadastro com este ${f.type === 'pj' ? 'CNPJ' : 'CPF'}: ${dup.name}`);
   const depois = writeGuards.map((g) => g(companyId, actor, b, null, f)).filter(Boolean); // 182
   const t = now();
@@ -165,8 +170,8 @@ export function createCustomer(companyId, actor, b) {
     const id = Number(db.prepare(`INSERT INTO customers (company_id, ${Object.keys(f).join(', ')}, source, consent_marketing, consent_at, created_at, updated_at)
       VALUES (@company_id, ${Object.keys(f).map((k) => `@${k}`).join(', ')}, @source, @consent, @consent_at, @t, @t)`)
       .run({ ...f, company_id: companyId, source: txt(b.source, 20) || 'manual', consent: b.consent_marketing ? 1 : 0, consent_at: b.consent_marketing ? t : null, t }).lastInsertRowid);
-    if (f.phone) addIdentity(companyId, id, 'whatsapp', f.phone);
-    if (f.email) addIdentity(companyId, id, 'email', f.email);
+    if (f.phone) addIdentity(companyId, id, 'whatsapp', f.phone, actor);
+    if (f.email) addIdentity(companyId, id, 'email', f.email, actor);
     audit(companyId, actor, 'crm.cliente_criado', 'customer', id);
     for (const fn of depois) fn(id); // 182
     return getCustomer(companyId, id);
@@ -177,7 +182,7 @@ export function updateCustomer(companyId, actor, id, b) {
   const cur = getCustomer(companyId, id);
   if (cur.anonymized_at) throw new ValidationError('ANONIMIZADO', 'Cadastro anonimizado (LGPD) não pode ser alterado');
   const f = clean(b, cur);
-  const dup = docConflict(companyId, f.doc, cur.id);
+  const dup = docConflict(companyId, f.doc, cur.id, actor);
   if (dup) throw new ValidationError('DOC_DUPLICADO', `Já existe um cadastro com este documento: ${dup.name}. Use "Unir cadastros".`);
   const depois = writeGuards.map((g) => g(companyId, actor, b, cur, f)).filter(Boolean); // 182
   db.transaction(() => {
@@ -186,8 +191,8 @@ export function updateCustomer(companyId, actor, id, b) {
       db.prepare('UPDATE customers SET consent_marketing = ?, consent_at = ? WHERE id = ?').run(b.consent_marketing ? 1 : 0, now(), cur.id);
       addNote(companyId, actor, cur.id, b.consent_marketing ? 'Cliente autorizou receber mensagens de marketing' : 'Cliente retirou a autorização de marketing', 'lgpd');
     }
-    if (f.phone && f.phone !== cur.phone) addIdentity(companyId, cur.id, 'whatsapp', f.phone);
-    if (f.email && f.email !== cur.email) addIdentity(companyId, cur.id, 'email', f.email);
+    if (f.phone && f.phone !== cur.phone) addIdentity(companyId, cur.id, 'whatsapp', f.phone, actor);
+    if (f.email && f.email !== cur.email) addIdentity(companyId, cur.id, 'email', f.email, actor);
   })();
   audit(companyId, actor, 'crm.cliente_alterado', 'customer', cur.id);
   for (const fn of depois) fn(cur.id); // 182
@@ -300,20 +305,21 @@ export function mergeCustomers(companyId, actor, intoId, fromId) {
 }
 
 /** Possíveis duplicados: mesmo nome (ignorando caixa/acentos) ou mesmo telefone em campos diferentes. */
-export function possibleDuplicates(companyId, id) {
+export function possibleDuplicates(companyId, id, { carteira = null } = {}) { // 197: carteira = id de quem é restrito à própria carteira
   const c = getCustomer(companyId, id);
   const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-  const rows = db.prepare('SELECT id, name, doc, phone, email FROM customers WHERE company_id = ? AND id != ? AND anonymized_at IS NULL').all(companyId, c.id);
+  const rows = db.prepare(`SELECT id, name, doc, phone, email FROM customers WHERE company_id = ? AND id != ? AND anonymized_at IS NULL${carteira ? ` AND (owner_id IS NULL OR owner_id = ${Number(carteira)})` : ''}`).all(companyId, c.id);
   return rows.filter((r) => (norm(r.name) === norm(c.name) && norm(c.name).length > 3) || (c.phone && r.phone === c.phone) || (c.email && r.email === c.email)).slice(0, 10);
 }
 
-export function listCustomers(companyId, { q = '', stage = '', type = '', limit = 200 } = {}) {
+export function listCustomers(companyId, { q = '', stage = '', type = '', limit = 200, carteira = null } = {}) { // 197: carteira = só clientes sem responsável ou desta pessoa
   const like = `%${String(q).trim()}%`; const dq = digits(q);
   return db.prepare(`SELECT c.id, c.type, c.name, c.trade_name, c.doc, c.phone, c.email, c.stage, c.city, c.state, c.updated_at, c.anonymized_at,
       (SELECT COUNT(*) FROM opportunities o WHERE o.customer_id = c.id AND o.stage NOT IN ('ganho','perdido')) AS open_opps,
       (SELECT COUNT(*) FROM reservation_requests r WHERE r.customer_id = c.id) AS reservations
     FROM customers c WHERE c.company_id = @cid AND (@stage = '' OR c.stage = @stage) AND (@type = '' OR c.type = @type)
       AND (@q = '%%' OR c.name LIKE @q OR c.trade_name LIKE @q OR c.email LIKE @q OR (@dq != '' AND (c.doc LIKE @dqlike OR c.phone LIKE @dqlike)))
+      ${carteira ? `AND (c.owner_id IS NULL OR c.owner_id = ${Number(carteira)})` : ''}
     ORDER BY c.updated_at DESC LIMIT @limit`).all({ cid: companyId, stage, type, q: like, dq, dqlike: `%${dq}%`, limit: Math.min(1000, Number(limit) || 200) });
 }
 
@@ -383,10 +389,11 @@ export function saveOpportunity(companyId, actor, id, b) {
   return oid;
 }
 
-export function pipeline(companyId, { owner = null } = {}) {
+export function pipeline(companyId, { owner = null, carteira = null } = {}) { // 197
   return db.prepare(`SELECT o.*, c.name AS customer_name, c.phone AS customer_phone, u.name AS owner_name FROM opportunities o
     JOIN customers c ON c.id = o.customer_id LEFT JOIN users u ON u.id = o.owner_id
     WHERE o.company_id = ? AND (? IS NULL OR o.owner_id = ?) AND (o.stage NOT IN ('ganho','perdido') OR o.updated_at > ?)
+      ${carteira ? `AND (c.owner_id IS NULL OR c.owner_id = ${Number(carteira)})` : ''}
     ORDER BY o.updated_at DESC`).all(companyId, owner, owner, now() - 30 * 86400);
 }
 
@@ -408,7 +415,7 @@ export function doneReminder(companyId, userId, id) {
 }
 
 /** Ficha completa do cliente. */
-export function customerDetail(companyId, id) {
+export function customerDetail(companyId, id, { carteira = null } = {}) {
   const c = getCustomer(companyId, id);
   const identities = db.prepare('SELECT channel, value, created_at FROM customer_identities WHERE customer_id = ? ORDER BY channel').all(c.id);
   const waIds = identities.filter((i) => i.channel === 'whatsapp').map((i) => i.value);
@@ -427,7 +434,7 @@ export function customerDetail(companyId, id) {
     opportunities: db.prepare('SELECT o.*, u.name AS owner_name FROM opportunities o LEFT JOIN users u ON u.id = o.owner_id WHERE o.customer_id = ? ORDER BY o.updated_at DESC').all(c.id),
     reservations: db.prepare('SELECT id, code, status, total_cents, created_at FROM reservation_requests WHERE customer_id = ? AND company_id = ? ORDER BY id DESC').all(c.id, companyId),
     reminders: db.prepare('SELECT r.*, u.name AS user_name FROM crm_reminders r LEFT JOIN users u ON u.id = r.user_id WHERE r.customer_id = ? AND r.done_at IS NULL ORDER BY r.due_at').all(c.id),
-    duplicates: possibleDuplicates(companyId, c.id),
+    duplicates: possibleDuplicates(companyId, c.id, { carteira }),
   };
 }
 

@@ -20,6 +20,7 @@ import { migration } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { ValidationError, phoneVariants } from '../core/validate.js';
 import { can, PermissionError } from '../core/permissions.js';
+import { carteiraDe, sqlCarteira } from './carteira-197.js'; // 197
 import { customerOriginMap, CHANNELS as MKT_CHANNELS } from '../marketing.js';
 
 migration('069_crm_360_segmentos', (d) => {
@@ -191,9 +192,9 @@ function categoriesMap(cid) {
  * Calcula quem está no segmento. Devolve a lista com o que a tela precisa e os contadores.
  * Só clientes não anonimizados da empresa.
  */
-export function evaluate(cid, f = {}) {
+export function evaluate(cid, f = {}, carteira = null) { // 197: carteira = id de quem é restrito à própria carteira (só vê os seus e os sem responsável)
   const rows = db.prepare(`SELECT id, type, name, trade_name, doc, phone, email, city, state, stage, consent_marketing, created_at
-    FROM customers WHERE company_id = ? AND anonymized_at IS NULL ORDER BY name COLLATE NOCASE`).all(cid);
+    FROM customers WHERE company_id = ? AND anonymized_at IS NULL${sqlCarteira(carteira)} ORDER BY name COLLATE NOCASE`).all(cid);
   const docToId = new Map(rows.filter((r) => r.doc).map((r) => [String(r.doc), r.id]));
   const wa = whatsappMap(cid);
   const optout = optoutSet();
@@ -281,7 +282,7 @@ export function preview(cid, actor, b = {}) {
   viewer(actor);
   const f = cleanFilters(cid, b.filters || b);
   checkFilterPerms(actor, f);
-  const r = evaluate(cid, f);
+  const r = evaluate(cid, f, carteiraDe(cid, actor));
   return { filters: f, ...counts(r), sample: r.list.slice(0, 20).map(listRow) };
 }
 
@@ -323,8 +324,9 @@ export function segmentCustomers(cid, actor, id) {
   const s = getSegment(cid, id);
   const f = parse(s.filters);
   checkFilterPerms(actor, f);
-  const r = evaluate(cid, f);
-  db.prepare('UPDATE crm_segments SET last_count = ?, last_count_at = ? WHERE id = ?').run(r.total, now(), s.id);
+  const uid197 = carteiraDe(cid, actor);
+  const r = evaluate(cid, f, uid197);
+  if (!uid197) db.prepare('UPDATE crm_segments SET last_count = ?, last_count_at = ? WHERE id = ?').run(r.total, now(), s.id); // 197: a contagem guardada é a da empresa, não a da carteira de quem abriu
   return { segment: view(s), ...counts(r), list: r.list.slice(0, 2000).map(listRow) };
 }
 
@@ -336,7 +338,7 @@ export function segmentCsv(cid, actor, id) {
   const s = getSegment(cid, id);
   const f = parse(s.filters);
   checkFilterPerms(actor, f);
-  const r = evaluate(cid, f);
+  const r = evaluate(cid, f, carteiraDe(cid, actor));
   const head = ['id', 'tipo', 'nome', 'nome_fantasia', 'cpf_cnpj', 'whatsapp', 'email', 'cidade', 'uf', 'situacao', 'autorizou_marketing', 'respondeu_sair', 'tem_conversa_whatsapp', 'pode_receber_disparo'];
   const lines = r.list.map((x) => [x.id, x.type.toUpperCase(), x.name, x.trade_name, x.doc, x.whatsapp, x.email, x.city, x.state, x.stage, x.consent_marketing ? 'sim' : 'nao', x.saiu ? 'sim' : 'nao', x.conversa ? 'sim' : 'nao', x.pode_receber ? 'sim' : 'nao'].map(csvCell).join(';'));
   audit(cid, { type: 'user', id: actor.user.id }, 'crm.segmento_exportado', 'crm_segment', s.id, { total: r.total });

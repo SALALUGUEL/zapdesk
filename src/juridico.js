@@ -41,6 +41,7 @@ import { encrypt, decrypt, sniffMime } from './crm/documents.js';
 import { renderMarkup, fmtPhone } from './contracts/store.js';
 import { createEntry, docOf } from './financeiro.js';
 import { createTask, updateTask } from './tarefas.js';
+import { carteiraDe, sqlCarteira, veCliente } from './crm/carteira-197.js'; // 197: restrição por carteira (leitura)
 import './empresas.js';                       // legal_entities (042)
 import './frota/sinistros.js';                // fleet_claims (048)
 import './rh.js';                             // hr_employees (050)
@@ -552,7 +553,7 @@ export function addParty(cid, actor, caseId, b = {}) {
   let name = txt(b.name, 160); let doc = digits(b.doc) || null; let customerId = null; let employeeId = null;
   if (b.customer_id) {
     const cu = db.prepare('SELECT id, name, doc FROM customers WHERE id = ? AND company_id = ?').get(Number(b.customer_id), cid);
-    if (!cu) throw fail('CLIENTE_INVALIDO', 'Cliente não encontrado');
+    if (!cu || !veCliente(cid, actor, cu.id)) throw fail('CLIENTE_INVALIDO', 'Cliente não encontrado'); // 197: cliente de outra carteira
     customerId = cu.id; name = name || cu.name; doc = doc || cu.doc || null;
   } else if (b.employee_id) {
     const e = db.prepare('SELECT id, name, cpf FROM hr_employees WHERE id = ? AND company_id = ?').get(Number(b.employee_id), cid);
@@ -1175,7 +1176,7 @@ export function lookup(cid, actor, { tipo = '', q = '' } = {}) {
   manager(actor);
   const s = txt(q, 60) || '';
   const like = `%${s}%`; const d = digits(s);
-  if (tipo === 'cliente') return db.prepare(`SELECT id, name AS label, doc FROM customers WHERE company_id = ? AND anonymized_at IS NULL AND (name LIKE ?${d.length >= 3 ? ' OR doc LIKE ?' : ''}) ORDER BY name LIMIT 20`).all(cid, like, ...(d.length >= 3 ? [`%${d}%`] : [])).map((r) => ({ ...r, label: `${r.label}${r.doc ? ` · ${fmtDoc(r.doc)}` : ''}` }));
+  if (tipo === 'cliente') return db.prepare(`SELECT id, name AS label, doc FROM customers WHERE company_id = ? AND anonymized_at IS NULL AND (name LIKE ?${d.length >= 3 ? ' OR doc LIKE ?' : ''})${sqlCarteira(carteiraDe(cid, actor))} ORDER BY name LIMIT 20`).all(cid, like, ...(d.length >= 3 ? [`%${d}%`] : [])).map((r) => ({ ...r, label: `${r.label}${r.doc ? ` · ${fmtDoc(r.doc)}` : ''}` }));
   if (tipo === 'colaborador') return db.prepare('SELECT id, name AS label FROM hr_employees WHERE company_id = ? AND name LIKE ? ORDER BY status, name LIMIT 20').all(cid, like);
   if (tipo === 'contrato') return db.prepare('SELECT id, number AS label FROM contracts WHERE company_id = ? AND number LIKE ? ORDER BY id DESC LIMIT 20').all(cid, like);
   if (tipo === 'multa') return db.prepare("SELECT id, COALESCE(ait, '(sem AIT)') || ' · ' || plate || ' · ' || infraction_date AS label FROM fleet_fines WHERE company_id = ? AND (ait LIKE ? OR plate LIKE ?) ORDER BY infraction_date DESC LIMIT 20").all(cid, like, `%${s.toUpperCase().replace(/[^A-Z0-9]/g, '')}%`);

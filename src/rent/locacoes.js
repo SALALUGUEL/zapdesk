@@ -29,6 +29,7 @@ import * as resv from '../lion/reservations.js';
 import { createEntry } from '../financeiro.js';
 import { issueAmendment } from '../contracts/aditivos.js';
 import '../frota/checkout.js'; // 070 (fleet_uses.reservation_id) antes da 086
+import { conferirPedidoNovo } from '../crm/carteira-197.js'; // 197: restrição por carteira (pedido novo)
 
 migration('086_rent_locacoes', (d) => {
   d.exec(`
@@ -512,6 +513,7 @@ export function addWaitlist(companyId, actor, b = {}) {
   if (!name) throw fail('CLIENTE_OBRIGATORIO', 'Informe o nome do cliente');
   const phone = String(b.customer_phone || '').replace(/\D/g, '').slice(0, 15) || null;
   const doc = String(b.customer_doc || '').replace(/\D/g, '').slice(0, 14) || null;
+  conferirPedidoNovo(companyId, actor, { customer_doc: doc, customer_phone: phone }, 'incluí-lo na lista de espera'); // 197
   const cust = doc ? db.prepare('SELECT id FROM customers WHERE company_id = ? AND doc = ? AND anonymized_at IS NULL').pluck().get(companyId, doc) : null;
   const t = now();
   const id = Number(db.prepare(`INSERT INTO rent_waitlist (company_id, category_id, start_at, end_at, customer_name, customer_phone, customer_doc, customer_id, notes, created_by, created_at, updated_by, updated_at)
@@ -542,6 +544,7 @@ export function convertWaitlist(companyId, actor, id, b = {}) {
   requirePerm(actor, 'reservas.criar');
   const w = waitRow(companyId, id);
   if (!['aguardando', 'avisado'].includes(w.status)) throw fail('SITUACAO_INVALIDA', 'Este registro não está mais aguardando');
+  conferirPedidoNovo(companyId, actor, { customer_id: w.customer_id, customer_doc: w.customer_doc, customer_phone: w.customer_phone }, 'abrir reserva nova para ele'); // 197
   const model = db.prepare('SELECT id, category_id FROM vehicle_models WHERE id = ? AND company_id = ?').get(Number(b.model_id), companyId);
   if (!model || model.category_id !== w.category_id) throw fail('VEICULO_INVALIDO', 'Escolha um veículo da mesma categoria');
   return db.transaction(() => {

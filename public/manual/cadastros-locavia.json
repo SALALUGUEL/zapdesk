@@ -181,6 +181,7 @@
         }
       ],
       "regras": [
+        "Com a **restrição por carteira** ligada (📇 Clientes), quem está marcado como restrito só recebe na lista e na exportação os clientes e os condutores da própria carteira e os de clientes sem responsável.",
         "Os **dados fiscais** do fornecedor (inscrições, regime tributário) são só registro: o sistema não calcula nem retém imposto por eles.",
         "O fornecedor cadastrado aqui pela equipe já entra **aprovado** (por isso exige a permissão de aprovar fornecedores).",
         "Condutor inativo não pode ser o principal. Cada cliente tem um principal só.",

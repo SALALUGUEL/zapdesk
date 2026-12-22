@@ -68,7 +68,8 @@
         "**Débito automático e dias de atraso de um cliente** só são alterados por quem pode desbloquear cliente (hoje, o administrador), sempre com o motivo. Quem tenta sem essa permissão recebe o aviso e nada desses dois campos é gravado.",
         "**Tarifa Acordo passa pela alçada de desconto.** No acordo com diária fixa, o desconto é a diferença entre a diária de tabela e a diária combinada. Acima da sua alçada, só quem tem alçada maior grava. Sem diária de tabela para comparar, só o administrador grava.",
         "A **análise de crédito** (resultado, limite e validade) e a mudança de situação do cadastro são feitas por quem tem a permissão de analisar crédito, nos botões **Registrar análise** e **Mudar situação**.",
-        "Cadastro não é apagado. Cliente que não compra mais fica **Inativo**."
+        "Cadastro não é apagado. Cliente que não compra mais fica **Inativo**.",
+        "Com a **restrição por carteira** ligada, quem está marcado como restrito só encontra os clientes em que é o responsável e os que ainda não têm responsável. Veja o capítulo **Restrição por carteira**."
       ],
       "duvidas": [
         ["Aparece que o CPF/CNPJ já existe.", "O cliente já está cadastrado. Procure por ele na busca e use o cadastro que já existe."],
@@ -106,10 +107,10 @@
     },
     {
       "id": "carteira-restricao",
-      "titulo": "Restrição por carteira (quem só altera os clientes da própria carteira)",
+      "titulo": "Restrição por carteira (quem só vê e altera os clientes da própria carteira)",
       "onde": { "pc": "na tela inicial, no cartão **🦁 Comercial**, clique em **📇 Clientes**; no alto da aba **👤 Clientes**, clique em **🗂️ Tabelas e regras** (ou em **💼 Carteira de vendedores**) e depois em **🔒 Restrição por carteira**.", "cel": "toque em **☰ Módulos**, depois em **📇 Clientes**; no alto da lista, toque em **🗂️ Tabelas e regras** (ou em **💼 Carteira de vendedores**) e depois em **🔒 Restrição por carteira**." },
-      "acesso": { "perms": ["crm.ver"], "nota": "Ligar ou desligar a regra é só do administrador. Marcar quem é restrito é do administrador ou de quem tem a permissão de transferir carteira. Os demais só veem a própria situação." },
-      "serve": "Fazer com que um vendedor ou atendente só altere os clientes em que ele é o responsável. A regra nasce desligada: enquanto o administrador não ligar, nada muda.",
+      "acesso": { "perms": ["crm.ver"], "nota": "Ligar, desligar e escolher o alcance da regra é só do administrador. Marcar quem é restrito é do administrador ou de quem tem a permissão de transferir carteira. Os demais só veem a própria situação." },
+      "serve": "Fazer com que um vendedor ou atendente só veja e altere os clientes em que ele é o responsável. A regra nasce desligada: enquanto o administrador não ligar, nada muda.",
       "tarefas": [
         { "titulo": "Ligar a regra na empresa (administrador)", "passos": [
           "Abra **📇 Clientes** e clique em **🗂️ Tabelas e regras**.",
@@ -117,33 +118,50 @@
           "Clique em **Ligar a regra** e confirme em **Ligar**.",
           "Para voltar atrás, abra a mesma janela e clique em **Desligar a regra**."
         ] },
+        { "titulo": "Escolher o alcance da regra (administrador)", "passos": [
+          "Abra **📇 Clientes**, clique em **🗂️ Tabelas e regras** e depois em **🔒 Restrição por carteira**.",
+          "Em **Alcance da regra**, marque **Não vê nem altera clientes de outra carteira** (é o padrão) ou **Vê, mas não altera**.",
+          "A escolha é gravada na hora e vale para todas as pessoas marcadas."
+        ] },
         { "titulo": "Marcar quem é restrito à própria carteira", "passos": [
           "Abra **📇 Clientes**, clique em **💼 Carteira de vendedores** e depois em **🔒 Restrição por carteira**.",
           "Na lista **Quem é restrito à própria carteira**, marque a caixa **só a própria carteira** na linha da pessoa.",
           "Para tirar a restrição, desmarque a mesma caixa. A mudança é gravada na hora."
         ] },
+        { "titulo": "Atender no balcão um cliente de outra carteira", "passos": [
+          "Se o cliente já tem reserva, contrato ou fatura, abra o registro no módulo dele (Reservas, Contratos, Faturamento): ele aparece normalmente, com o nome do cliente.",
+          "Se o cliente chegou sem reserva e o sistema avisar **Este cliente é da carteira de Fulano**, peça a Fulano ou à gerência para abrir o pedido.",
+          "A gerência também pode passar o cliente para a sua carteira em **📇 Clientes**, **💼 Carteira de vendedores**, **Transferir**."
+        ] },
         { "titulo": "Saber se você pode alterar um cliente", "passos": [
           "Abra **📇 Clientes** e clique no cliente.",
-          "Se aparecer o selo **🔒 Carteira de Fulano — só leitura para você** ao lado do nome, você pode ver o cliente, mas não alterar.",
+          "Se aparecer o selo **🔒 Carteira de Fulano — só leitura para você** ao lado do nome, você pode ver o cliente, mas não alterar: o botão **✏️ Editar** e os outros botões de alteração não aparecem.",
           "Para alterar, peça ao responsável do cliente ou à gerência (que pode transferir o cliente para a sua carteira)."
         ] }
       ],
       "regras": [
-        "A regra nasce **desligada**. Só o administrador liga ou desliga, e isso fica na auditoria.",
-        "Com a regra ligada, a pessoa marcada só altera clientes em que ela é o **Responsável**: ficha do cliente (dados, condutores, endereços, contatos, categorias, unir cadastros), **Tarifa Acordo** e **taxa administrativa** do cliente.",
-        "Ninguém deixa de **ver** cliente: a regra só impede alterar.",
-        "Cliente **sem responsável** segue como sempre: quem tem a permissão altera.",
+        "A regra nasce **desligada**. Só o administrador liga, desliga e escolhe o alcance, e isso fica na auditoria.",
+        "Alcance **Não vê nem altera** (padrão): a pessoa marcada só enxerga clientes em que ela é o **Responsável** e os que ainda não têm responsável. Os outros somem da lista de clientes, da busca da tela inicial, dos seletores de cliente, dos segmentos, das exportações e dos relatórios de pessoas, e a ficha não abre.",
+        "Alcance **Vê, mas não altera**: a pessoa marcada continua vendo todos os clientes, mas só altera os da própria carteira: ficha do cliente (dados, condutores, endereços, contatos, categorias, unir cadastros), **Tarifa Acordo** e **taxa administrativa**.",
+        "Reservas, contratos, locações, faturas, cobranças e vistorias que **já existem** continuam aparecendo para quem tem a permissão do módulo, com o nome do cliente. O balcão entrega, recebe e cobra normalmente.",
+        "No alcance **Não vê nem altera**, pedido **novo** para cliente de outra carteira (reserva, lista de espera, contrato de balcão) é recusado, e o aviso diz de quem é a carteira.",
+        "Na conversa do WhatsApp de um cliente de outra carteira, a pessoa atende normalmente, mas não abre a ficha nem guarda documento nela.",
+        "Cliente **sem responsável** segue como sempre: todos veem e quem tem a permissão altera.",
         "Administrador, quem pode transferir carteira e quem não está marcado seguem como sempre.",
-        "Notas, lembretes, oportunidades, documentos, reservas e contratos do cliente não entram na regra: o atendimento continua.",
-        "Cada tentativa recusada fica na auditoria. O Lion nunca altera esses dados."
+        "A regra vale junto com a restrição por unidade: uma não amplia a outra.",
+        "Os dados de origem da migração do cliente seguem a mesma regra da ficha.",
+        "Cada recusa com o aviso da carteira fica na auditoria. O Lion atende o próprio cliente pelo WhatsApp e não é afetado."
       ],
       "duvidas": [
         ["Apareceu \"Este cliente é da carteira de Fulano\".", "Você está marcado como restrito à própria carteira e o responsável desse cliente é outra pessoa. Peça a ela ou à gerência."],
-        ["Marquei a pessoa e ela continua alterando todos os clientes.", "Confira no alto da janela se a regra está **LIGADA**. A marca só vale com a regra ligada."],
+        ["Apareceu \"Cliente não encontrado — ou é de outra carteira\".", "Ou o cadastro não existe, ou ele é da carteira de outra pessoa e você está restrito à sua. Peça à gerência."],
+        ["Procurei um cliente e ele não apareceu, mas sei que é cliente da locadora.", "Com o alcance **Não vê nem altera**, você só acha os clientes da sua carteira e os sem responsável. Se for cadastrar de novo, o sistema avisa de quem é a carteira."],
+        ["Marquei a pessoa e ela continua vendo e alterando todos os clientes.", "Confira no alto da janela se a regra está **LIGADA**. A marca só vale com a regra ligada."],
+        ["A pessoa restrita precisa abrir reserva para qualquer cliente no balcão.", "O administrador pode trocar o alcance para **Vê, mas não altera**, ou a gerência tira a marca da pessoa."],
         ["A linha da pessoa diz \"fora da regra\".", "Ela é administradora ou pode transferir carteira; essas pessoas não são restringidas."],
         ["O vendedor saiu e os clientes dele ficaram presos.", "A gerência transfere a carteira dele para outra pessoa em **💼 Carteira de vendedores**."]
       ],
-      "chaves": ["carteira", "restrição por carteira", "própria carteira", "restrito", "só leitura", "responsável do cliente", "vendedor", "carteira de outro"],
+      "chaves": ["carteira", "restrição por carteira", "própria carteira", "restrito", "só leitura", "responsável do cliente", "vendedor", "carteira de outro", "não vê", "esconder cliente", "alcance da regra", "cliente de outra carteira", "balcão"],
       "links": [["clientes", "carteira"]]
     },
     {

@@ -37,6 +37,7 @@ import { isEmail, ValidationError } from './core/validate.js';
 import { PermissionError, can } from './core/permissions.js';
 import { encrypt, decrypt } from './crm/documents.js';
 import { logIntegration, cleanLogMessage } from './core/integracoes-log.js';
+import { exigirVer, veCliente } from './crm/carteira-197.js'; // 197: restrição por carteira (leitura)
 
 migration('076_email_contas', (d) => {
   d.exec(`
@@ -677,6 +678,7 @@ export function threadOf(cid, actor, messageId) {
   let customer = null;
   const custId = list.map((x) => x.customer_id).find(Boolean);
   if (custId) { try { customer = db.prepare('SELECT id, name FROM customers WHERE id = ? AND company_id = ?').get(custId, cid) || null; } catch { customer = null; } }
+  if (customer && !veCliente(cid, actor, customer.id)) customer = null; // 197: o e-mail a pessoa já vê; o vínculo com a ficha de outra carteira, não
   const me = actor.user.id;
   return { thread_id: m.thread_id, account_id: m.account_id, shared: !!acc?.shared, account_address: acc?.address, customer,
     messages: list.map((x) => ({ ...msgShape(x, atts.all(x.id).filter((a) => !a.inline || !a.content_id).map(attShape)), by_me: x.direction === 'saida' && (!acc?.shared || x.sent_by === me) })) };
@@ -705,6 +707,7 @@ export function attachmentFile(cid, actor, attId) {
  */
 export function customerEmails(cid, actor, customerId) {
   const u = human(actor);
+  exigirVer(cid, actor, customerId); // 197: e-mails do cliente de outra carteira (bloco da ficha)
   return db.prepare(`SELECT m.*, a.address AS account_address, a.shared AS account_shared FROM email_messages m JOIN email_accounts a ON a.id = m.account_id
     WHERE m.company_id = @cid AND a.company_id = @cid AND m.customer_id = @c AND ${READABLE} AND (a.shared = 1 OR m.user_id = @u) ORDER BY m.date DESC LIMIT 100`)
     .all({ cid, c: Number(customerId), u: u.id })

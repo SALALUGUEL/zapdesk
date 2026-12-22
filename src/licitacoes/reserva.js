@@ -23,6 +23,7 @@ import { createRequest, STATUS as RESV_STATUS } from '../lion/reservations.js';
 import { KM_PACKAGES } from '../lion/pricing.js';
 import '../crm/customers.js'; // reservation_requests.customer_id
 import '../rent/config.js';   // reservation_requests.unit_id
+import { recusarOutraCarteira } from '../crm/carteira-197.js'; // 197: restrição por carteira (pedido novo)
 
 migration('146_reserva_contrato_publico', (d) => {
   if (!hasColumn('reservation_requests', 'gov_contract_id')) d.exec('ALTER TABLE reservation_requests ADD COLUMN gov_contract_id INTEGER');
@@ -100,6 +101,7 @@ export function generateReservation(cid, actor, contractId, b = {}) {
   if (c.status !== 'vigente') throw fail('CONTRATO_NAO_VIGENTE', 'Só contrato vigente gera pedido de reserva', 409);
   const cust = customerOf(cid, c);
   if (!cust) throw fail('SEM_CLIENTE', 'Ligue o órgão a um cliente PJ do CRM (Editar contrato › Órgão) antes de gerar a reserva', 409);
+  recusarOutraCarteira(cid, actor, cust.id, 'gerar reserva nova para este órgão'); // 197: restrito à própria carteira
   const start = isoDate(b.start_date); const end = isoDate(b.end_date);
   if (!start || !end) throw fail('PERIODO_OBRIGATORIO', 'Informe a data de retirada e a de devolução');
   const hs = String(b.start_time || ''); const he = String(b.end_time || '');
