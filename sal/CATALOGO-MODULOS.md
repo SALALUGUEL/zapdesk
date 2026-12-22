@@ -962,3 +962,15 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 | Servidor | JSON inválido ou grande demais responde 400/413 em português, sem detalhe interno | ✅ | test/181-telas.test.js |
 | Telas | Frota › Veículos sem carro não rola de lado no celular; 164 telas/abas abertas com banco vazio sem erro | ✅ | test/181-telas.test.js |
 
+## Frente 182 — decisões delegadas, segunda rodada (22/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| RAC | Tarifa Acordo com diária fixa passa pela alçada de desconto (tabela − fixa); sem tabela, só administrador | ✅ | src/rent/rac-locavia.js; test/182-decisoes-delegadas.test.js |
+| RAC | Crédito avulso do fechamento soma ao desconto para a alçada | ✅ | src/rent/rac-locavia.js; test/182-decisoes-delegadas.test.js |
+| CRM | Débito automático e dias de atraso do cliente só com crm.desbloquear, motivo e auditoria | ✅ | src/crm/customers.js, src/crm/pessoas-locavia.js; test/182-decisoes-delegadas.test.js |
+| Fleet master | Fatura cancelada no Faturamento reabre o ciclo ("a faturar"), com auditoria, sem fatura nova | ✅ | src/faturamento.js, src/fleet-master/store.js; test/182-decisoes-delegadas.test.js |
+| Patrimônio | Alienação: desfazer quitação (administrador, motivo, conta não paga); valor vazio recusado; quitado com parcela aberta no endividamento | ✅ | src/frota/alienacao.js; test/182-decisoes-delegadas.test.js |
+| CRM | Restrição de carteira (cada pessoa só vê os clientes dela) | ⛔ | não existe a regra no sistema; depende de definição do dono (P-182a) |
+| Integrações | Integração ativa não mostra mais a pendência do dono (P-05 com a chave do Asaas cadastrada) | ✅ | test/182-integracao-pendencia.test.js |
+

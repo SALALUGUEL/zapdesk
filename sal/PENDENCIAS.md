@@ -154,7 +154,7 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 - P-179c (dev): a trava geral de desfazer lote compara horário com precisão de 1 segundo; faturas em aberto já têm trava própria.
 - P-179d (dev): relatório da contabilidade em HTML abre em layout de computador no celular.
 - P-180a (jurídico/DPO): LGPD × guarda contratual — a anonimização não toca contratos master, partes do RAC, pessoas de sinistro, contratos e faturas do histórico importado. Decidir o que é guarda legal e o que deve ser limpo.
-- P-180b (dono/financeiro): fatura do master cancelada no Faturamento deixa o ciclo como "emitido" — deve reabrir o ciclo?
+- P-180b (dono/financeiro) ✅ RESOLVIDA na frente 182: fatura do master cancelada no Faturamento deixa o ciclo como "emitido" — deve reabrir o ciclo?
 - P-180c (dev) ✅ RESOLVIDA na frente 181: substituição de fatura fora de rascunho não copia formas de pagamento e dados fiscais da original.
 - P-180d (financeiro): parcelas do financiamento (banco) e conta a pagar da compra do carro (vendedor) podem coexistir no mesmo veículo — conferir que não é pagamento em dobro.
 - P-180e (dev) ✅ RESOLVIDA na frente 181: sinistro tem dois caminhos de cobrança (170 em rascunho e o fluxo antigo) sem trava entre eles.
@@ -162,13 +162,22 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 - P-180g (dev) ✅ RESOLVIDA na frente 181: revisão em profundidade ainda não feita em rac-locavia, cadastro-locavia, revisão em lote, desconto por alçada, inadimplência, quitação de alienação e reservas-174.
 
 ## Frente 181 — segunda parte da revisão (22/12/2026)
-- P-181a (dono): Tarifa Acordo no modo "diária fixa" não passa pela alçada de desconto (só o modo percentual passa).
-- P-181b (dono): linha de "crédito avulso" no fechamento do RAC não conta para a alçada de desconto.
-- P-181c (dono): "dias de débito" e "débito automático" do cliente são editáveis por quem tem só "editar CRM" e, na prática, desligam o bloqueio por inadimplência daquele cliente.
+- P-181a (dono) ✅ RESOLVIDA na frente 182: Tarifa Acordo no modo "diária fixa" não passa pela alçada de desconto (só o modo percentual passa).
+- P-181b (dono) ✅ RESOLVIDA na frente 182: linha de "crédito avulso" no fechamento do RAC não conta para a alçada de desconto.
+- P-181c (dono) ✅ RESOLVIDA na frente 182: "dias de débito" e "débito automático" do cliente são editáveis por quem tem só "editar CRM" e, na prática, desligam o bloqueio por inadimplência daquele cliente.
 - P-181d (dono): acordos do RAC, taxa administrativa do cliente e ficha do cliente não aplicam a restrição de carteira (mesma família da P-180f).
-- P-181e (dono/financeiro): alienação — não há como desfazer uma quitação; o relatório de endividamento exclui contrato quitado mesmo com parcelas abertas no Financeiro; quitação com valor vazio quita a R$ 0.
+- P-181e (dono/financeiro) ✅ RESOLVIDA na frente 182: alienação — não há como desfazer uma quitação; o relatório de endividamento exclui contrato quitado mesmo com parcelas abertas no Financeiro; quitação com valor vazio quita a R$ 0.
 - P-181f (dev): cobrança do cliente no fluxo antigo do sinistro não confere escopo de unidade (não verificado a fundo).
 - P-181g (dono): entrada inicial permite passar carro "inativo" para "disponível" com a permissão de editar frota.
 - P-181h (dono): a linha geral de limite de desconto do RAC vale também para usuário cujo perfil não tem linha própria.
 - P-181i (dev): Frota › Checklist no iPhone — a tabela rola de lado dentro dela mesma (frente 101); mantido.
 - P-181j (dev): telas com lista vazia não cobertas — cartões que só aparecem dentro de um registro (detalhe de fatura, de pedido de reserva, ficha do cliente) e abas do Financeiro.
+
+## Frente 182 — decisões delegadas, segunda rodada (22/12/2026)
+- P-182a (dono): a decisão da carteira não pôde ser aplicada — o sistema não tem restrição de carteira. Definir quem só enxerga a própria carteira (permissão, perfil ou marca no usuário) para aplicar no CRM inteiro, incluindo acordos, taxa administrativa, ficha e dados de origem da migração. P-181d e P-180f continuam abertas.
+- P-182b (dono): acordo de diária fixa por categoria ou para todas as categorias compara com a MAIOR diária de tabela alcançada — confirmar.
+- P-182c (dono): crédito avulso sem nenhuma cobrança sugerida no fechamento conta como 100% de desconto — confirmar.
+- P-182d (dono/financeiro): fatura ANTECIPADA do master cancelada só desfaz o adiantamento se ele ainda não foi abatido em outra fatura; se já foi, fica só o aviso no histórico — decidir o tratamento.
+- P-182e (dev): o importador da migração grava dias de débito/débito automático direto na tabela, fora da nova conferência — avaliar.
+- P-182f (dono): vistoria não tem assinatura do cliente, PDF/laudo nem cobrança de avaria (só o nome de quem acompanhou e o resumo pelo WhatsApp) — o dono decide se quer.
+- P-182g (dev): no celular, Frota › Checklist (tabela mais larga que a tela) e a lista de vistorias da ficha do carro (colunas Fotos e Checklist cortadas).
