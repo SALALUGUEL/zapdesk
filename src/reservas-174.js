@@ -108,7 +108,7 @@ export function queryReservations(cid, actor, f = {}) {
   else where.push('r.start_at < @b AND r.end_at > @a');
   if (posInt(f.category_id)) { where.push('r.category_id = @cat'); p.cat = posInt(f.category_id); }
   if (posInt(f.model_id)) { where.push('r.model_id = @model'); p.model = posInt(f.model_id); }
-  if (f.status && STATUS_LABEL[f.status]) { where.push('r.status = @st'); p.st = f.status; }
+  if (f.status && Object.hasOwn(STATUS_LABEL, String(f.status))) { where.push('r.status = @st'); p.st = String(f.status); }
   const q = String(f.q || '').trim().slice(0, 80);
   if (q) { where.push('(r.code LIKE @q OR r.customer_name LIKE @q OR r.customer_phone LIKE @q)'); p.q = `%${q}%`; }
   const rows = db.prepare(`SELECT x.*, v.plate, v.brand AS v_brand, v.model AS v_model, v.category AS v_category, v.unit_id AS v_unit,
@@ -160,7 +160,7 @@ function decorate(x) {
     origin: x.origin, customer_name: x.customer_name, customer_phone: x.customer_phone, start_at: x.start_at, end_at: x.end_at,
     total_cents: x.total_cents, category_id: x.category_id, category_name: x.category_name || null, model_id: x.model_id,
     model_label: x.m_model ? `${x.m_brand || ''} ${x.m_model}`.trim() : null,
-    kind: KINDS[x.reservation_kind] ? x.reservation_kind : (x.chosen_vehicle_id ? 'veiculo' : 'grupo'),
+    kind: x.reservation_kind && Object.hasOwn(KINDS, x.reservation_kind) ? x.reservation_kind : (x.chosen_vehicle_id ? 'veiculo' : 'grupo'),
     vehicle_id: vehicleId, vehicle_source: x.use_vehicle_id ? 'saida' : x.chosen_vehicle_id ? 'separado' : null, plate: x.plate || null,
     vehicle_label: x.plate ? `${x.plate}${x.v_model ? ` · ${`${x.v_brand || ''} ${x.v_model}`.trim()}` : ''}` : null,
     unit_id: x.unit_id || null, unit_name: x.unit_name || null, entity_id: x.entity_id || null,
@@ -333,7 +333,7 @@ export function setReservationVehicle(cid, actor, id, b = {}) {
     throw fail('JA_SAIU', 'O carro desta reserva já saiu (Frota): a troca de carro é pela troca/substituição do contrato', 409);
   }
   const kind = b.kind === undefined ? (r.reservation_kind || 'grupo') : String(b.kind);
-  if (!KINDS[kind]) throw fail('TIPO', 'Tipo da reserva inválido (por grupo, por modelo ou por veículo)');
+  if (!Object.hasOwn(KINDS, kind)) throw fail('TIPO', 'Tipo da reserva inválido (por grupo, por modelo ou por veículo)'); // 181: "constructor"/"toString" não são tipos
   let vehicleId = b.vehicle_id === undefined ? r.vehicle_id : (b.vehicle_id === null || b.vehicle_id === '' ? null : posInt(b.vehicle_id));
   if (b.vehicle_id !== undefined && b.vehicle_id !== null && b.vehicle_id !== '' && !vehicleId) throw fail('VEICULO', 'Veículo inválido');
   if (kind === 'veiculo' && !vehicleId) throw fail('PLACA_OBRIGATORIA', 'Reserva "por veículo": escolha a placa');

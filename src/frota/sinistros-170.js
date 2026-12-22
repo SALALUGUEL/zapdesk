@@ -188,6 +188,11 @@ export function addBilling(cid, actor, id, b = {}) {
   const c = claimOf(cid, actor, id);
   if (c.status === 'cancelado') throw fail('SITUACAO_INVALIDA', 'Sinistro cancelado', 409);
   const target = enumOf(BILL_TARGETS, b.target, 'Cobrar de', null); if (!target) throw fail('SEM_ALVO', 'Escolha: cliente ou terceiro');
+  // 181 (P-180e): a cobrança do cliente já lançada pelo fluxo antigo ("Cobrar o cliente" com lançamento, src/frota/sinistros.js)
+  // e ainda não cancelada no Financeiro — outro faturamento do cliente aqui cobraria em dobro
+  if (target === 'cliente' && c.charge_fin_entry_id && db.prepare("SELECT 1 FROM fin_entries WHERE id = ? AND company_id = ? AND status <> 'cancelado'").get(c.charge_fin_entry_id, cid)) {
+    throw fail('JA_LANCADA', `A cobrança do cliente deste sinistro já foi lançada no Financeiro (lançamento #${c.charge_fin_entry_id}, pelo botão "Cobrar o cliente"): cancele aquele lançamento no Financeiro antes de gerar outro faturamento do cliente`, 409);
+  }
   const name = txt(b.name, 160); if (!name) throw fail('NOME_OBRIGATORIO', 'Informe o nome');
   const doc = docOf(b.doc); if (!doc) throw fail('DOC_INVALIDO', 'Informe um CPF/CNPJ válido');
   const value = cents(b.value, 'Valor', { allowZero: false }); if (value == null) throw fail('VALOR_OBRIGATORIO', 'Informe o valor');
