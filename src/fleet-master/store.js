@@ -37,6 +37,7 @@ import { encrypt, decrypt, sniffMime } from '../crm/documents.js';
 import { ehMarcaSal, marcaDoc, marcaDocOuLogo, marcaPdf } from '../core/marca.js';
 import { botaoImprimir } from '../core/csp.js';
 import * as C from './calc.js';
+import { carteiraDe, clientePorDoc, recusarOutraCarteira } from '../crm/carteira-197.js'; // 199 (P-197c): restrição por carteira no vínculo de cliente pelo CPF/CNPJ
 import { createDraft as createDraft168, draftEmitHooks, draftDiscardHooks } from '../faturamento-completo.js'; // 171: rascunho pelo Faturamento
 import { invoiceCancelHooks } from '../faturamento.js'; // 182: fatura do master cancelada reabre o ciclo
 import { situacaoInadimplencia, motivoTexto } from '../core/inadimplencia.js'; // 171: conceito único de inadimplente (168 + 169)
@@ -604,6 +605,13 @@ function computeEnd(start, value, unit) {
   return (unit === 'dias' ? C.addDays(`${start}T00:00`, value) : C.addMonths(`${start}T00:00`, value)).slice(0, 10);
 }
 
+/** 199 (P-197c): com a regra ligada, quem é restrito não liga o contrato a cliente de outra carteira (403 dizendo de quem é). */
+function carteiraPorDoc(cid, actor, doc, frase) {
+  if (!carteiraDe(cid, actor)) return;
+  const c = clientePorDoc(cid, doc);
+  if (c) recusarOutraCarteira(cid, actor, c, frase);
+}
+
 export function createMaster(cid, actor, b = {}) {
   const u = P.editar(actor);
   const data = cleanAll(MASTER_FIELDS, b, { creating: true });
@@ -619,6 +627,7 @@ export function createMaster(cid, actor, b = {}) {
     if (db.prepare('SELECT 1 FROM fm_masters WHERE company_id = ? AND number = ?').get(cid, data.number)) throw fail('NUMERO_REPETIDO', `Já existe o contrato master nº ${data.number}`, 409);
   } else data.number = (db.prepare('SELECT MAX(number) FROM fm_masters WHERE company_id = ?').pluck().get(cid) || 0) + 1;
   data.customer_id = db.prepare('SELECT id FROM customers WHERE company_id = ? AND doc = ?').pluck().get(cid, data.customer_doc) || null;
+  if (data.customer_id) recusarOutraCarteira(cid, actor, data.customer_id, 'abrir contrato master para ele'); // 199 (P-197c): contrato novo = pedido novo
   const t = now();
   const row = { company_id: cid, ...data, status: 'aberto', created_by: u.id, created_at: t, updated_at: t };
   const cols = Object.keys(row);
@@ -637,6 +646,7 @@ export function updateMaster(cid, actor, id, b = {}) {
   if ('entity_id' in data && data.entity_id != null && !entityOf(cid, data.entity_id)) throw fail('EMPRESA', 'Empresa do grupo não encontrada');
   if ('customer_doc' in data && !data.customer_doc) throw fail('DOCUMENTO', 'Informe o CPF/CNPJ do cliente');
   if ('customer_name' in data && !data.customer_name) throw fail('OBRIGATORIO', 'Informe o cliente');
+  if ('customer_doc' in data && data.customer_doc !== m.customer_doc) carteiraPorDoc(cid, actor, data.customer_doc, 'apontar este contrato master para ele'); // 199 (P-197c): troca de cliente
   if ('description' in data && !data.description) data.description = data.customer_name || m.customer_name;
   const rt = data.renewal_type ?? m.renewal_type; const rd = 'renewal_days' in data ? data.renewal_days : m.renewal_days;
   if (rt === 'especifico' && !(rd > 0)) throw fail('PERIODO_DIAS', 'Na renovação Específico, informe o período (dias)');
@@ -787,6 +797,7 @@ export function addChild(cid, actor, kind, parentId, b = {}) {
     if (t) b = { ...b, model_name: b.model_name || t.model_name, period_cents: b.period_cents === undefined || b.period_cents === '' || b.period_cents === null ? t.period_cents : b.period_cents };
   }
   const data = childPrepare(cid, kind, cleanAll(spec.fields, b, { creating: true }), ctx, b);
+  if ((kind === 'pessoas' || kind === 'grupo') && data.customer_id) recusarOutraCarteira(cid, actor, data.customer_id, 'incluir este cliente no contrato master'); // 199 (P-197c)
   if (kind === 'itens' && (data.period_cents == null)) throw fail('OBRIGATORIO', 'Preencha: Valor período');
   const t = now();
   const row = { company_id: cid, [spec.parent]: ctx.parentId, ...data, created_at: t, ...(kind === 'itens' ? { updated_at: t } : {}) };
@@ -807,6 +818,7 @@ export function updateChild(cid, actor, kind, childId, b = {}) {
   const ctx = parentMaster(cid, actor, spec, r[spec.parent]);
   if (TERMINAL.has(ctx.master.status)) throw fail('SITUACAO', 'Contrato master finalizado: não pode ser alterado', 409);
   const data = cleanAll(spec.fields, b);
+  if ((kind === 'pessoas' || kind === 'grupo') && data.doc && data.doc !== r.doc) carteiraPorDoc(cid, actor, data.doc, 'incluir este cliente no contrato master'); // 199 (P-197c)
   if (kind === 'veiculos') { delete data.plate; }
   if (kind === 'pagamentos' && data.card_last4 != null) childPrepare(cid, kind, data, ctx, b);
   if (kind === 'itens' && data.tariff_id) childPrepare(cid, kind, data, ctx, b);
@@ -1972,7 +1984,7 @@ export function importTariffsCsv(cid, actor, text) {
 export function exportContractsCsv(cid, actor, f = {}) {
   const rows = listContracts(cid, actor, f);
   const cols = [['master_number', 'Nº contrato master'], ['seq', 'Nº contrato'], ['customer_name', 'Cliente'], ['customer_doc', 'CPF/CNPJ'], ['plate', 'Placa'], ['entity_name', 'Empresa'], ['start_at', 'Início'], ['end_at', 'Término'], ['status_label', 'Situação'], ['closed_at', 'Encerramento'], ['period_cents', 'Período (centavos)'], ['calc_total_cents', 'Total calculado (centavos)'], ['advance_cents', 'Adiantamento (centavos)']];
-  return `\ufeff${cols.map(([, l]) => l).join(';')}\n${rows.map((r) => cols.map(([k]) => csvCell(k === 'closed_at' ? (r.closed_at ? 'Sim' : 'Não') : r[k])).join(';')).join('\n')}\n`;
+  return `\ufeff${cols.map(([, l]) => l).join(';')}\n${rows.map((r) => cols.map(([k]) => csvCell(k === 'closed_at' ? (r.closed_at ? 'Sim' : 'Não') : k === 'start_at' || k === 'end_at' ? brDt(r[k]) /* 199: dd/mm/aaaa, não AAAA-MM-DD */ : r[k])).join(';')).join('\n')}\n`;
 }
 
 export function meta(cid, actor) {

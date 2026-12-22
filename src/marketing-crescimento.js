@@ -49,7 +49,7 @@ import { evaluate as segEvaluate, broadcastAudience, markUsedInBroadcast } from 
 import { checkAlcada, registrarReprovacao, registrarTipo } from './alcadas.js';
 import { setSignupHook } from './portal/acesso.js';
 import { clausulaP55 } from './core/escopo-p55.js'; // 172 (P-55)
-import { carteiraDe, sqlCarteira, veCliente } from './crm/carteira-197.js'; // 197: restrição por carteira (leitura)
+import { carteiraDe, sqlCarteira, veCliente, visivelPara, recusarOutraCarteira } from './crm/carteira-197.js'; // 197: restrição por carteira (leitura)
 
 migration('098_marketing_crescimento', (d) => {
   d.exec(`
@@ -514,13 +514,19 @@ export function createReferral(cid, actor, b = {}) {
     const code = m ? `IND-${m[1].toUpperCase()}` : null;
     referrer = code ? db.prepare('SELECT customer_id FROM mkt_referral_codes WHERE company_id = ? AND code = ?').pluck().get(cid, code) : null;
     if (!referrer) throw notFound('Código de indicação não encontrado nesta empresa');
-  } else referrer = customerOf(cid, b.referrer_customer_id).id;
+  } else {
+    referrer = customerOf(cid, b.referrer_customer_id).id;
+    recusarOutraCarteira(cid, actor, referrer, 'registrar indicação em nome dele'); // 199 (P-197c): indicador escolhido pelo cadastro
+  }
+  // pelo CÓDIGO (IND-XXXXX) o indicador não é conferido: quem traz o código é o indicado, como na captura automática do WhatsApp;
+  // a resposta e a lista saem sem o nome do indicador quando ele é de outra carteira (referralView)
   const ref = customerOf(cid, referrer);
   let referredId = b.referred_customer_id ? customerOf(cid, b.referred_customer_id).id : null;
   const phone = normPhone(b.referred_phone) || (referredId ? phonesOfCustomer(cid, referredId)[0] || null : null);
   const name = referredId ? custName(cid, referredId) : txt(b.referred_name, 120);
   if (!referredId && (!name || !phone)) throw fail('INDICADO_OBRIGATORIO', 'Informe o cliente indicado ou o nome e o WhatsApp de quem foi indicado');
   if (!referredId && phone) referredId = customersByPhone(cid, phone)[0] || null;
+  if (referredId) recusarOutraCarteira(cid, actor, referredId, 'registrar indicação para ele'); // 199 (P-197c): indicado já cadastrado (pelo código ou pelo WhatsApp)
   if (referredId === ref.id || (phone && phonesOfCustomer(cid, ref.id).some((p) => phoneVariants(p).includes(phone)))) throw fail('AUTOINDICACAO', 'O cliente não pode indicar a si mesmo');
   if (referralClash(cid, { customerId: referredId, phone })) throw fail('JA_INDICADO', 'Esta pessoa já tem uma indicação registrada (vale a primeira)', 409);
   const t = now();
@@ -529,7 +535,7 @@ export function createReferral(cid, actor, b = {}) {
     VALUES (?, ?, ?, ?, ?, ?, 'manual', 'indicado', ?, ?, ?, ?)`).run(cid, ref.id, code, referredId, name, phone, longTxt(b.note, 500), u.id, t, t).lastInsertRowid);
   audit(cid, who(u), 'marketing.indicacao_registrada', 'mkt_referral', id, { indicador: ref.id, indicado: referredId, metodo: 'manual' });
   syncReferrals(cid);
-  return referralView(cid, db.prepare('SELECT * FROM mkt_referrals WHERE id = ?').get(id));
+  return referralView(cid, db.prepare('SELECT * FROM mkt_referrals WHERE id = ?').get(id), actor);
 }
 /** Primeira mensagem com código IND-XXXXX (WhatsApp ou chat do site): indicação automática e origem "indicação". */
 export function captureReferral(chatId, text) {
@@ -583,9 +589,22 @@ export function syncReferrals(cid) {
   }
   return n;
 }
-function referralView(cid, r) {
+// 199 (P-197c): restrição por carteira nas indicações. A indicação aparece para quem é restrito quando ele vê o indicador,
+// vê o indicado cadastrado ou foi ele quem registrou; o lado que é de outra carteira sai sem nome, telefone e código do cadastro.
+const OUTRA_CARTEIRA = 'Cliente de outra carteira';
+function ladosVisiveis(cid, actor, r) {
+  const uid = carteiraDe(cid, actor);
+  if (!uid) return { indicador: true, indicado: true, linha: true };
+  const indicador = visivelPara(uid, cid, r.referrer_customer_id);
+  const indicado = r.referred_customer_id ? visivelPara(uid, cid, r.referred_customer_id) : indicador || Number(r.created_by) === uid;
+  return { indicador, indicado, linha: indicador || (r.referred_customer_id ? indicado : false) || Number(r.created_by) === uid };
+}
+function referralView(cid, r, actor = null) {
+  const v = ladosVisiveis(cid, actor, r);
   return {
-    ...r, status_label: REFERRAL_STATUS[r.status] || r.status, referrer_name: custName(cid, r.referrer_customer_id), referred_label: custName(cid, r.referred_customer_id) || r.referred_name,
+    ...r, ...(v.indicador ? {} : { referrer_customer_id: null, code: null }), ...(v.indicado ? {} : { referred_customer_id: null, referred_name: null, referred_phone: null, chat_id: null }),
+    status_label: REFERRAL_STATUS[r.status] || r.status, referrer_name: v.indicador ? custName(cid, r.referrer_customer_id) : OUTRA_CARTEIRA,
+    referred_label: v.indicado ? (custName(cid, r.referred_customer_id) || r.referred_name) : OUTRA_CARTEIRA,
     contract_number: r.contract_id && hasTable('contracts') ? db.prepare('SELECT number FROM contracts WHERE id = ? AND company_id = ?').pluck().get(r.contract_id, cid) : null,
     benefit_label: benefitLabel(r), approved_name: userName(r.approved_by), granted_name: userName(r.granted_by),
   };
@@ -598,33 +617,34 @@ export function listReferrals(cid, actor, { status = '' } = {}) {
     : db.prepare('SELECT * FROM mkt_referrals WHERE company_id = ? ORDER BY id DESC LIMIT 500').all(cid);
   const ranking = db.prepare(`SELECT referrer_customer_id AS id, COUNT(*) AS indicacoes, SUM(status IN ('convertido','beneficio_aprovado','beneficio_concedido')) AS convertidas
     FROM mkt_referrals WHERE company_id = ? AND status != 'cancelado' GROUP BY referrer_customer_id ORDER BY convertidas DESC, indicacoes DESC LIMIT 20`).all(cid)
+    .filter((x) => veCliente(cid, actor, x.id)) // 199 (P-197c): ranking sem indicador de outra carteira
     .map((x) => ({ ...x, name: custName(cid, x.id) }));
-  return { list: rows.map((r) => referralView(cid, r)), ranking, status: REFERRAL_STATUS, program: getProgram(cid, actor) };
+  return { list: rows.filter((r) => ladosVisiveis(cid, actor, r).linha).map((r) => referralView(cid, r, actor)), ranking, status: REFERRAL_STATUS, program: getProgram(cid, actor) };
 }
-function referralOf(cid, id) {
+function referralOf(cid, id, actor = null) {
   const r = db.prepare('SELECT * FROM mkt_referrals WHERE id = ? AND company_id = ?').get(Number(id), cid);
-  if (!r) throw notFound('Indicação não encontrada');
+  if (!r || !ladosVisiveis(cid, actor, r).linha) throw notFound('Indicação não encontrada'); // 199: escondida = igual à que não existe
   return r;
 }
 /** Aprovar o benefício: pessoa com "Marketing: aprovar desconto", conforme as alçadas (tipo "indicacao"). */
 export function approveBenefit(cid, actor, id, b = {}) {
   const u = approver(actor);
-  const r = referralOf(cid, id);
+  const r = referralOf(cid, id, actor);
   if (r.status !== 'convertido') throw fail('SITUACAO_INVALIDA', 'Só uma indicação convertida (indicado com contrato) tem benefício a aprovar');
   if (!r.benefit_kind) throw fail('SEM_BENEFICIO', 'O programa de indicação não tinha benefício definido quando o indicado fechou contrato');
   const alc = checkAlcada(cid, 'indicacao', r.benefit_cents || 0, actor, { requesterId: r.created_by, refId: r.id, comentario: b.note });
   if (!alc.concluida) {
     audit(cid, who(u), 'marketing.indicacao_aprovacao_etapa', 'mkt_referral', r.id, { etapa: alc.etapa, de: alc.etapas });
-    return { ...referralView(cid, r), alcada: alc };
+    return { ...referralView(cid, r, actor), alcada: alc };
   }
   db.prepare("UPDATE mkt_referrals SET status = 'beneficio_aprovado', approved_by = ?, approved_at = ?, note = COALESCE(?, note), updated_at = ? WHERE id = ?").run(u.id, now(), longTxt(b.note, 500), now(), r.id);
   audit(cid, who(u), 'marketing.indicacao_beneficio_aprovado', 'mkt_referral', r.id, { valor_cents: r.benefit_cents, pct: r.benefit_pct, ...(alc.autoaprovada ? { autoaprovada: true } : {}) });
-  return { ...referralView(cid, referralOf(cid, r.id)), alcada: alc };
+  return { ...referralView(cid, referralOf(cid, r.id), actor), alcada: alc };
 }
 /** Conceder (a equipe lançou o benefício onde couber) ou cancelar (com motivo). Nada vai para o financeiro sozinho. */
 export function decideReferral(cid, actor, id, b = {}) {
   const u = manager(actor);
-  const r = referralOf(cid, id);
+  const r = referralOf(cid, id, actor);
   const action = String(b.action || '');
   if (action === 'conceder') {
     if (r.status !== 'beneficio_aprovado') throw fail('SITUACAO_INVALIDA', 'Só um benefício aprovado pode ser marcado como concedido');
@@ -638,7 +658,7 @@ export function decideReferral(cid, actor, id, b = {}) {
     db.prepare("UPDATE mkt_referrals SET status = 'cancelado', note = ?, updated_at = ? WHERE id = ?").run(longTxt(b.note, 500), now(), r.id);
     audit(cid, who(u), 'marketing.indicacao_cancelada', 'mkt_referral', r.id, { antes: r.status });
   } else throw fail('ACAO_INVALIDA', 'Escolha: conceder ou cancelar');
-  return referralView(cid, referralOf(cid, r.id));
+  return referralView(cid, referralOf(cid, r.id), actor);
 }
 registrarTipo('indicacao', { label: 'Benefício de indicação (Marketing)', perm: 'marketing.desconto.aprovar', ver: ['marketing.ver', 'marketing.gerenciar', 'marketing.desconto.aprovar'], onde: '📣 Marketing › 🤝 Indicações', valor: 'benefício em R$ (percentual = R$ 0)' }, {
   pendentes: (cid) => db.prepare("SELECT id, benefit_cents, created_by FROM mkt_referrals WHERE company_id = ? AND status = 'convertido' AND benefit_kind IS NOT NULL ORDER BY id LIMIT 500").all(cid)

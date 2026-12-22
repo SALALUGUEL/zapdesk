@@ -48,7 +48,7 @@
       $('#tkTable').innerHTML = '<tr><th></th><th>Tarefa</th><th>Responsável</th><th>Setor</th><th>Prazo</th><th>Situação</th></tr>'
         + (list.map((t) => `<tr class="clickable${t.late ? ' tk-late' : ''}" data-tk="${t.id}">
           <td title="Prioridade ${esc(t.priority_label)}">${PRI_ICON[t.priority] || ''}</td>
-          <td><b>${esc(t.title)}</b>${t.link_type ? `<br><small class="muted">🔗 ${esc(tk.meta.links[t.link_type] || t.link_type)}: ${esc(t.link_ref)}</small>` : ''}${t.comments ? ` <small class="muted">💬 ${t.comments}</small>` : ''}${t.check_total ? ` <small class="muted">☑ ${t.check_done}/${t.check_total}</small>` : ''}</td>
+          <td><b>${esc(t.title)}</b>${t.link_type ? `<br><small class="muted">🔗 ${tk.meta.links[t.link_type] ? `${esc(tk.meta.links[t.link_type])}: ${esc(t.link_ref)}` : 'Tarefa criada pelo sistema'}</small>` : ''}${t.comments ? ` <small class="muted">💬 ${t.comments}</small>` : ''}${t.check_total ? ` <small class="muted">☑ ${t.check_done}/${t.check_total}</small>` : ''}</td>
           <td>${esc(t.assignee_name || '—')}</td><td>${esc(t.department_name || '—')}</td>
           <td>${t.due_date ? `${brDate(t.due_date)}${t.late ? ' <span class="error">atrasada</span>' : t.due_today ? ' <b>hoje</b>' : ''}` : '—'}</td>
           <td>${esc(t.status_label)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nenhuma tarefa aqui.</td></tr>');
@@ -72,8 +72,10 @@
         <label>Prioridade <select name="priority" ${ro ? 'disabled' : ''}>${opt(m.priority, t?.priority || 'normal')}</select></label>
         ${t ? `<label>Situação <select name="status" ${ro ? 'disabled' : ''}>${opt(m.status, t.status)}</select></label>` : ''}
         <label>Repetir <select name="recurrence" ${ro ? 'disabled' : ''}>${opt(m.recurrence, t?.recurrence || '')}</select></label>
-        <label>Ligada a <select name="link_type" ${ro ? 'disabled' : ''}><option value="">— nada —</option>${opt(m.links, t?.link_type || t0?.link_type || '')}</select></label>
-        <label>Referência <input name="link_ref" maxlength="120" value="${esc(t?.link_ref || t0?.link_ref || '')}" placeholder="placa, nº do contrato, CPF…" ${ro ? 'disabled' : ''}></label>
+        ${t?.link_type && !m.links[t.link_type] /* 199: vínculo interno (tarefa criada pelo sistema) — não mostra o código nem deixa apagar o vínculo sem querer */
+    ? '<label>Ligada a <input value="Tarefa criada pelo sistema" disabled></label>'
+    : `<label>Ligada a <select name="link_type" ${ro ? 'disabled' : ''}><option value="">— nada —</option>${opt(m.links, t?.link_type || t0?.link_type || '')}</select></label>
+        <label>Referência <input name="link_ref" maxlength="120" value="${esc(t?.link_ref || t0?.link_ref || '')}" placeholder="placa, nº do contrato, CPF…" ${ro ? 'disabled' : ''}></label>`}
       </div>
       ${ro ? '<p class="muted small-note">Você pode ver e comentar. Só quem criou, o responsável, o setor da tarefa ou o administrador alteram.</p>' : `<div class="pt-new-actions"><button class="btn primary">💾 ${t ? 'Salvar' : 'Criar tarefa'}</button>
         ${t && t.status !== 'concluida' ? '<button type="button" class="btn" id="tkDone">✅ Concluir</button>' : ''}</div>`}

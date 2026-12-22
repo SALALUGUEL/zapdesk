@@ -255,7 +255,7 @@ export const useHooks = [];
 /** 169: conferência antes da saída/devolução (ex.: carro com restrição). fn(companyId, vehicleId, b, 'saida'|'devolucao') pode lançar erro. */
 export const useGuards = [];
 
-function vehicleData(b, cur = {}) {
+function vehicleData(b, cur = {}, actor = null) { // 199: actor vai para os ganchos (restrição por carteira no cliente reservado)
   const out = {};
   for (const k of VEHICLE_FIELDS) if (b[k] !== undefined) out[k] = txt(b[k], k === 'notes' ? 2000 : 120);
   if (b.year !== undefined) { const y = int(b.year, 2100); if (y === undefined || (y != null && y < 1950)) throw fail('ANO_INVALIDO', 'Ano inválido'); out.year = y; }
@@ -273,7 +273,7 @@ function vehicleData(b, cur = {}) {
   if (b.purchase_date !== undefined) out.purchase_date = dateOrNull(b.purchase_date, 'Data de compra');
   // M12 (054): capacidade do tanque em litros (opcional; alerta de abastecimento acima do tanque)
   if (b.tank_liters !== undefined) { const n = int(b.tank_liters, 500); if (n === undefined || n === 0) throw fail('TANQUE_INVALIDO', 'Capacidade do tanque inválida (litros)'); out.tank_liters = n; }
-  for (const fn of vehicleDataHooks) Object.assign(out, fn(b, cur) || {}); // 169
+  for (const fn of vehicleDataHooks) Object.assign(out, fn(b, cur, actor) || {}); // 169
   return out;
 }
 
@@ -281,7 +281,7 @@ export function createVehicle(companyId, actor, b = {}) {
   const plate = normPlate(b.plate);
   if (!isPlate(plate)) throw fail('PLACA_INVALIDA', 'Placa inválida (ex.: ABC1D23)');
   if (db.prepare('SELECT 1 FROM fleet_vehicles WHERE company_id = ? AND plate = ?').get(companyId, plate)) throw fail('PLACA_EXISTE', `A placa ${plate} já está cadastrada`, 409);
-  const data = { status: 'disponivel', ...vehicleData(b, { company_id: companyId }) };
+  const data = { status: 'disponivel', ...vehicleData(b, { company_id: companyId }, actor) };
   const unitId = vehicleUnitFor(companyId, actor, b.unit_id, { creating: true });
   if (unitId !== undefined) data.unit_id = unitId;
   const t = now();
@@ -295,7 +295,7 @@ export function createVehicle(companyId, actor, b = {}) {
 export function updateVehicle(companyId, actor, id, b = {}) {
   const cur = getVehicleRaw(companyId, id);
   assertVehicleInScope(companyId, scopeOf(actor, companyId), cur.id);
-  const data = vehicleData(b, cur);
+  const data = vehicleData(b, cur, actor);
   const unitId = vehicleUnitFor(companyId, actor, b.unit_id);
   if (unitId !== undefined && unitId !== cur.unit_id) data.unit_id = unitId;
   if (b.plate !== undefined) {

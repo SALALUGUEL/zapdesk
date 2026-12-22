@@ -32,6 +32,7 @@ import { audit, companyOf } from '../core/tenancy.js';
 import { isoDate, ValidationError } from '../core/validate.js';
 import { PermissionError, requirePerm, can } from '../core/permissions.js';
 import { encrypt, decrypt, sniffMime } from '../crm/documents.js';
+import { recusarOutraCarteira } from '../crm/carteira-197.js'; // 199 (P-197c): restrito à própria carteira não liga sinistro a cliente de outra
 import * as frota from './store.js';                       // veículos (030)
 import { createOrder, osNumber } from './ordens.js';        // OS de manutenção (047)
 import { createEntry, docOf } from '../financeiro.js';      // contas a pagar/receber (035)
@@ -466,17 +467,21 @@ function useAt(cid, vehicleId, day) {
 }
 
 /** Ligações (cliente, saída, contrato, reserva, apólice) validadas na empresa. */
-function links(cid, b, vehicleId, cur = {}) {
+function links(cid, b, vehicleId, cur = {}, actor = null) {
+  // 199 (P-197c): vínculo NOVO com cliente de outra carteira é recusado (403 dizendo de quem é); o que já está ligado continua
+  const carteira = (id) => { if (actor && id && Number(id) !== Number(cur.customer_id || 0)) recusarOutraCarteira(cid, actor, id, 'ligar este sinistro ao cadastro dele'); };
   const out = {};
   if (b.customer_id !== undefined) {
     const id = Number(b.customer_id) || null;
     if (id && !db.prepare('SELECT 1 FROM customers WHERE id = ? AND company_id = ?').get(id, cid)) throw fail('CLIENTE_INVALIDO', 'Cliente não encontrado');
+    carteira(id);
     out.customer_id = id;
   }
   if (b.customer_doc !== undefined && digits(b.customer_doc) && out.customer_id === undefined) {
     // CPF/CNPJ que não está no CRM não impede o registro: só não liga ao cadastro
     const c = db.prepare('SELECT id, name FROM customers WHERE company_id = ? AND doc = ? AND anonymized_at IS NULL').get(cid, digits(b.customer_doc));
     if (c) {
+      carteira(c.id);
       out.customer_id = c.id;
       if (b.customer_name === undefined || !txt(b.customer_name)) out.customer_name = c.name;
     }
@@ -598,13 +603,13 @@ function releaseVehicle(c, t) {
   db.prepare('UPDATE fleet_vehicles SET status = ?, updated_at = ? WHERE id = ?').run(back, t, c.vehicle_id);
 }
 
-export function createClaim(cid, actor, b = {}) {
+export function createClaim(cid, actor, b = {}, { herdado = false } = {}) { // herdado (só chamada interna): cliente vem de registro que já existe
   const u = editor(actor);
   const v = vehicleOf(cid, b.vehicle_id);
   if (!vehicleInScope(cid, scopeOf(actor, cid), v.id)) throw outOfScope();
   if (v.status === 'vendido') throw fail('VEICULO_INVALIDO', 'Este veículo está marcado como vendido');
   const f = claimFields(b);
-  const l = links(cid, b, v.id);
+  const l = links(cid, b, v.id, {}, herdado ? null : actor);
   // sugestões automáticas (podem ser trocadas depois): quem estava com o carro e a apólice vigente na data
   const use = l.use_id === undefined ? useAt(cid, v.id, f.occurred_date) : null;
   if (use) {
@@ -634,7 +639,7 @@ export function updateClaim(cid, actor, id, b = {}) {
   const c = claimRow(cid, id);
   if (!OPEN.includes(c.status)) throw fail('SITUACAO_INVALIDA', 'Sinistro encerrado ou cancelado não se edita', 409);
   const f = claimFields(b, c);
-  const l = links(cid, b, c.vehicle_id, c);
+  const l = links(cid, b, c.vehicle_id, c, actor);
   if (b.work_order_id !== undefined) {
     const wid = Number(b.work_order_id) || null;
     if (wid && !db.prepare('SELECT 1 FROM fleet_work_orders WHERE id = ? AND company_id = ? AND vehicle_id = ?').get(wid, cid, c.vehicle_id)) throw fail('OS_INVALIDA', 'OS não encontrada para este carro');

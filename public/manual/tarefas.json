@@ -39,7 +39,8 @@
       ],
       "regras": [
         "Você vê as tarefas que criou, as que são suas, as dos seus setores e as sem setor. O administrador vê todas.",
-        "Quem recebe uma tarefa é avisado pelo sino 🔔."
+        "Quem recebe uma tarefa é avisado pelo sino 🔔.",
+        "Tarefa que o próprio sistema abriu (por exemplo, as que registram uma decisão a aplicar depois) aparece com **🔗 Tarefa criada pelo sistema**. Você pode mudar título, prazo, responsável e concluir; a ligação com o sistema não é editável."
       ],
       "duvidas": [
         [

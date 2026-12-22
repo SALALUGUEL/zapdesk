@@ -81,6 +81,7 @@ Use-o para conferir o visual antes de criar uma tela.
 - `dsEmpty(el, { icone, titulo, texto, acao: { rotulo, onClick } })` preenche um contêiner com o estado vazio.
 - `dsError(el, err, tentarDeNovo)` estado de erro com botão "Tentar de novo".
 - `dsMoney(cents)`, `dsDate(iso)`, `dsDateTime(iso)`, `dsNum(n)` formatação pt-BR.
+  `dsDate` e `dsDateTime` aceitam a data em texto (`AAAA-MM-DD`, ISO) **e em número** (segundos ou milissegundos, como o servidor guarda `*_at`): o número sai em dd/mm/aaaa no fuso `America/Cuiaba`. Nunca mostre data com `String(valor).slice(0, 10)` — só serve para o `value` de `<input type="date">` (frente 199; `test/199-datas-na-tela.test.js`).
 
 ## Relatórios (frente 131)
 - Cabeçalho padrão `dsRelatorioHead(el, { titulo, periodo, empresa, unidade, criterios })` e gráficos em SVG

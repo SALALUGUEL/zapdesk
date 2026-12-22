@@ -32,6 +32,7 @@ import { audit, companyOf, companySetting, setCompanySetting } from '../core/ten
 import { ValidationError } from '../core/validate.js';
 import { PermissionError, requirePerm, can } from '../core/permissions.js';
 import { anonymizeHooks } from '../crm/hooks.js';
+import { veCliente, recusarOutraCarteira } from '../crm/carteira-197.js'; // 199 (P-197c): restrição por carteira no vínculo de cliente por código
 import * as frota from './store.js';                                     // veículos e saídas (030)
 import { TYPES as PORTAL_TYPES, staffMessage } from '../portal/store.js'; // solicitações do site (022)
 import { createOrder, osNumber } from './ordens.js';                     // OS (047)
@@ -343,6 +344,8 @@ export function resolveVehicle(cid, { vehicle_id = '', plate = '', contract_id =
 }
 export function suggest(cid, actor, q = {}) {
   viewer(actor);
+  // 199 (P-197c): procurar o carro PELO CÓDIGO de um cliente de outra carteira responde como cliente sem carro (não revela nada)
+  if (q.customer_id && !veCliente(cid, actor, q.customer_id)) q = { ...q, customer_id: '' };
   const r = resolveVehicle(cid, q);
   const sc = scopeOf(actor, cid);
   if (sc && r.vehicle && !vehicleInScope(cid, sc, r.vehicle.id)) return { vehicle: null, use: null, contract: null, not_found: true };
@@ -406,6 +409,7 @@ function insertCall(cid, actor, data, { source, opened_at = now(), portal_reques
 export function createCall(cid, actor, b = {}) {
   agent(actor);
   const data = cleanCall(cid, b);
+  if (data.customer_id) recusarOutraCarteira(cid, actor, data.customer_id, 'abrir chamado ligado ao cadastro dele'); // 199 (P-197c): vínculo novo por código
   if (b.vehicle_id) data.vehicle_id = b.vehicle_id;
   if (b.plate) data.plate = b.plate;
   if (b.contract_id) data.contract_id = b.contract_id;
@@ -711,7 +715,7 @@ export function openClaim(cid, actor, id, b = {}) {
     description: (longTxt(b.description) || `${callCode(c.number)} — ${KINDS[c.kind]}${c.description ? `: ${c.description}` : ''}`).slice(0, 3000),
     occurred_date: localDate(c.opened_at), occurred_time: localHour(c.opened_at), place: txt(c.location, 300),
     ...(c.customer_id ? { customer_id: c.customer_id } : {}), ...(c.customer_name ? { customer_name: c.customer_name } : {}),
-  });
+  }, { herdado: true }); // 199: o cliente já está no chamado (registro em andamento) — não é vínculo novo
   db.prepare('UPDATE ass_calls SET claim_id = ?, updated_at = ? WHERE id = ?').run(s.id, now(), c.id);
   log(c.id, 'sinistro', u.id, `🛡️ ${s.code || `SIN-${String(s.number).padStart(5, '0')}`} registrado em Sinistros`);
   audit(cid, who(u), 'assistencia.sinistro', 'ass_call', c.id, { claim_id: s.id });

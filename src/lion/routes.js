@@ -1,7 +1,7 @@
 import express from 'express';
 import { db } from '../db.js';
 import { companyOf, audit, setCompanySetting } from '../core/tenancy.js';
-import { requirePerm, userPermissions, PERMISSIONS, HUMAN_ONLY } from '../core/permissions.js';
+import { requirePerm, can, userPermissions, PERMISSIONS, HUMAN_ONLY } from '../core/permissions.js';
 import * as catalog from './catalog.js';
 import * as resv from './reservations.js';
 import * as pay from './payments.js';
@@ -15,7 +15,7 @@ import { recordManualChange } from '../precificacao.js';
 import { assistenteRouter } from './assistente.js'; // 132: Lion assistente interno
 import { gestaoRouter } from './gestao.js'; // 140: setor de cada assunto, FAQ, feedback e indicadores do Lion
 import { modeloFotoRouter } from './modelo-foto.js'; // 148: foto do modelo de veículo por arquivo
-import { conferirPedidoNovo } from '../crm/carteira-197.js'; // 197: restrição por carteira (pedido novo)
+import { conferirPedidoNovo, conferirTrocaDeCliente } from '../crm/carteira-197.js'; // 197: restrição por carteira (pedido novo)
 
 // ---------------------------------------------------------------------------
 // API do módulo comercial (LION PRICE + LION SALES + CHECKOUT).
@@ -106,7 +106,11 @@ export function lionRouter({ auth, sendText, recordOutgoing }) {
     return out;
   }));
   r.get('/reservations/:id', auth, perm('reservas.ver'), wrap((req) => resv.requestDetail(cid(req), req.params.id)));
-  r.put('/reservations/:id', auth, wrap((req) => resv.updateProposal(cid(req), actor(req), req.params.id, req.body || {})));
+  r.put('/reservations/:id', auth, wrap((req) => {
+    // 199 (P-197b): trocar o cliente da reserva = pedido novo para o cliente de destino (só quem pode alterar a reserva chega a ser conferido)
+    if (can(actor(req), 'reservas.criar')) conferirTrocaDeCliente(cid(req), actor(req), resv.getRequest(cid(req), req.params.id), req.body || {});
+    return resv.updateProposal(cid(req), actor(req), req.params.id, req.body || {});
+  }));
   r.post('/reservations/:id/decision', auth, wrap((req) => resv.decide(cid(req), actor(req), req.params.id, req.body?.decision, req.body?.justification)));
   // local de entrega/retirada (Missão 074): fora da proposta travada, não muda versão nem aprovação
   r.put('/reservations/:id/local', auth, perm('reservas.ver'), wrap((req) => resv.updateLocal(cid(req), actor(req), req.params.id, req.body || {})));

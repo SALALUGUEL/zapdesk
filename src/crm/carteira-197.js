@@ -155,3 +155,21 @@ export function conferirPedidoNovo(companyId, actor, { customer_id = null, custo
   }
   if (c) recusarOutraCarteira(cid, actor, c, frase);
 }
+
+/**
+ * 199 (P-197b): TROCAR O CLIENTE de uma reserva que já existe é pedido novo para o cliente de destino. `atual` = linha da
+ * reserva (customer_id, customer_doc, customer_phone); `novo` = o que a pessoa mandou. Só confere o campo que MUDOU: salvar
+ * de novo a reserva em andamento de um cliente de outra carteira (mesmo CPF, mesmo telefone) continua passando — o balcão
+ * segue atendendo o que está em andamento. Regra desligada, pessoa não restrita ou Lion: não faz nada.
+ */
+export function conferirTrocaDeCliente(companyId, actor, atual = {}, novo = {}, frase = 'apontar esta reserva para ele') {
+  if (!carteiraDe(companyId, actor)) return;
+  const dig = (v) => String(v ?? '').replace(/\D/g, '');
+  const idNovo = Number(novo.customer_id) || 0;
+  if (idNovo && idNovo !== (Number(atual.customer_id) || 0)) conferirPedidoNovo(companyId, actor, { customer_id: idNovo }, frase);
+  const docNovo = dig(novo.customer_doc);
+  if (docNovo && docNovo !== dig(atual.customer_doc)) conferirPedidoNovo(companyId, actor, { customer_doc: docNovo }, frase);
+  const semDdi = (d) => (d.length > 11 && d.startsWith('55') ? d.slice(2) : d); // "5565…" e "65…" são o mesmo telefone
+  const telNovo = dig(novo.customer_phone);
+  if (telNovo && semDdi(telNovo) !== semDdi(dig(atual.customer_phone))) conferirPedidoNovo(companyId, actor, { customer_phone: telNovo }, frase);
+}
