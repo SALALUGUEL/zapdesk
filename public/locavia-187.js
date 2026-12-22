@@ -463,6 +463,35 @@
   let tarifasEm = 0;
   document.addEventListener('focusin', (ev) => { if (ev.target.closest?.('#comQuote') && Date.now() - tarifasEm > 60000) { tarifasEm = Date.now(); tarifasDaCotacao(); } });
 
+  // ------------------------------------------------------------------ solicitações lançadas pelo fornecedor no portal (16)
+  T.c187.portal = async (el, status = 'pendente') => {
+    const box = el.querySelector('#lv187CO');
+    if (!can('compras.gerenciar') && !can('compras.aprovar')) { box.innerHTML = `${sec('Solicitações dos fornecedores (portal)')}<p class="ds-hint">🔒 Sem acesso: aparece para quem cota ou aprova compras.</p>`; return; }
+    const [d, cm] = await Promise.all([api(`${API}/fornecedor-solicitacoes?${qs({ status })}`), api('/api/compras/meta').catch(() => ({}))]);
+    const un = cm.units_company || [];
+    box.innerHTML = `${sec(`Solicitações dos fornecedores (portal)${d.pending ? ` — ${d.pending} aguardando decisão` : ''}`, 'O fornecedor lança no portal dele o que propõe fornecer. Aqui uma pessoa de Compras aceita (vira uma requisição aberta, em cotação) ou recusa com motivo. Nada vira pedido de compra sozinho.')}
+      <div class="ds-toolbar"><label>Situação <select id="lv187COS">${opts(d.statuses, d.status, null)}</select></label></div>
+      ${table(['Nº', 'Fornecedor', 'Proposta', 'Itens', 'Total informado', 'Situação', ''], d.list.map((r) => `<tr><td>${e(r.code)}</td><td>${e(r.supplier_name)}</td><td>${e(r.title)}${r.notes ? `<br><span class="ds-hint">${e(r.notes)}</span>` : ''}</td>
+        <td>${r.items.map((i) => `${String(i.qty).replace('.', ',')} ${e(i.unit)} · ${e(i.description)}${i.unit_cents == null ? '' : ` (${money(i.unit_cents)})`}`).join('<br>')}</td><td>${money(r.total_cents)}</td>
+        <td>${e(r.status_label)}${r.purchase_code ? `<br><span class="ds-hint">${e(r.purchase_code)}</span>` : ''}${r.decision_reason ? `<br><span class="ds-hint">${e(r.decision_reason)}</span>` : ''}</td>
+        <td>${r.status === 'pendente' && d.can_decide ? `<button type="button" class="btn small" data-aceitar="${r.id}">Aceitar</button> <button type="button" class="btn small ghost" data-recusar="${r.id}">Recusar</button>` : ''}</td></tr>`), 'Nenhuma solicitação nesta situação.')}
+      ${d.can_decide ? '' : '<p class="ds-hint">🔒 Sem acesso para decidir: precisa de "Cotar e emitir pedidos de compra".</p>'}`;
+    box.querySelector('#lv187COS').onchange = (ev) => T.c187.portal(el, ev.target.value).catch(err);
+    box.querySelectorAll('[data-aceitar]').forEach((b) => (b.onclick = async () => {
+      let unit_id = '';
+      if (un.length) {
+        unit_id = await dsEscolher({ titulo: 'Aceitar: em qual unidade abrir a requisição?', texto: 'A requisição nasce aberta (em cotação). O preço informado pelo fornecedor entra só como estimativa.', opcoes: [...(cm.restricted ? [] : [{ valor: '0', rotulo: 'Sem unidade' }]), ...un.map((u) => ({ valor: String(u.id), rotulo: u.name }))] });
+        if (unit_id == null) return; if (unit_id === '0') unit_id = '';
+      } else if (!await dsConfirm({ titulo: 'Aceitar a solicitação?', texto: 'Vira uma requisição de compra aberta (em cotação). O preço informado pelo fornecedor entra só como estimativa.' })) return;
+      try { const r = await api(`${API}/fornecedor-solicitacoes/${b.dataset.aceitar}/aceitar`, { method: 'POST', body: { unit_id } }); dsToast(`Requisição ${r.purchase.code} aberta (em cotação)`); reabrir('c187'); } catch (z) { err(z); }
+    }));
+    box.querySelectorAll('[data-recusar]').forEach((b) => (b.onclick = async () => {
+      const reason = await dsPrompt({ titulo: 'Recusar a solicitação do fornecedor', rotulo: 'Motivo (o fornecedor vai ver)' });
+      if (!reason) return;
+      try { await api(`${API}/fornecedor-solicitacoes/${b.dataset.recusar}/recusar`, { method: 'POST', body: { reason } }); dsToast('Solicitação recusada'); T.c187.portal(el, status); } catch (z) { err(z); }
+    }));
+  };
+
   window.lv187 = { T, API, S, e, err, can, d8, dia, opts, rowOpts, table, campo, inp, read, qs, sem, money, sec, meta, marcados, reabrir };
   const registrar = () => { for (const [k, [rot, fn]] of Object.entries(T)) window.lv186.addTab(k, rot, (el) => fn(el)); };
   // as partes seguintes (locavia-187 blocos B–D, no mesmo arquivo) acrescentam abas em T antes do registro

@@ -566,6 +566,7 @@
           <button type="button" role="tab" data-aba="pedidos">📋 Meus pedidos</button>
           ${me.account.docs_enabled ? `<button type="button" role="tab" data-aba="documentos">📁 Documentos</button>` : ""}
           ${me.account.finance_enabled ? `<button type="button" role="tab" data-aba="financeiro">💰 Financeiro</button>` : ""}
+          ${sup?.status === "aprovado" ? `<button type="button" role="tab" data-aba="requisicoes">🧾 Requisições</button>` : ""}
           ${me.portais?.frota ? `<button type="button" role="tab" data-aba="frota">🚚 Minha frota</button>` : ""}
           ${me.portais?.motorista ? `<button type="button" role="tab" data-aba="motorista">🪪 Motorista</button>` : ""}
           ${me.portais?.proprietario ? `<button type="button" role="tab" data-aba="proprietario">📈 Meus carros</button>` : ""}
@@ -577,6 +578,7 @@
       palco.querySelectorAll("[data-aba]").forEach((b) => (b.onclick = () => abrirAba(b.dataset.aba)));
       if (aba === "documentos" && !me.account.docs_enabled) aba = "pedidos";
       if (aba === "financeiro" && !me.account.finance_enabled) aba = "pedidos";
+      if (aba === "requisicoes" && me.account.supplier?.status !== "aprovado") aba = "pedidos";
       if (["frota", "motorista", "proprietario"].includes(aba) && !me.portais?.[aba]) aba = "pedidos";
       const pedido = q.get("p");
       abrirAba(aba);
@@ -590,6 +592,7 @@
       if (nome === "pedidos") abaPedidos(alvo);
       else if (nome === "documentos") abaDocumentos(alvo);
       else if (nome === "financeiro") abaFinanceiro(alvo);
+      else if (nome === "requisicoes") abaRequisicoes(alvo);
       else if (nome === "frota") abaFrota(alvo);
       else if (nome === "motorista") abaMotorista(alvo);
       else if (nome === "proprietario") abaProprietario(alvo);
@@ -813,6 +816,54 @@
         catch { mostrarCodigo("Copie o código Pix:", b.dataset.pix); }
       }));
       alvo.querySelectorAll("[data-arq]").forEach((b) => (b.onclick = () => baixarComSessao(`/me/finance/${encodeURIComponent(b.dataset.arq)}/file`, b.dataset.nome).catch((e) => avisar(e.message))));
+    }
+
+    // ---------- Fornecedor: lançar requisição (frente 187). Entra como solicitação; só a equipe de Compras decide.
+    async function abaRequisicoes(alvo) {
+      alvo.innerHTML = `<p class="sub">Carregando…</p>`;
+      let d;
+      try { d = await chamar("/me/requisicoes"); } catch (e) { alvo.innerHTML = `<div class="aviso erro" style="display:block">${e.message}</div>`; return; }
+      const brl = (c) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+      const linha = () => `<div class="req-item" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:14px">
+          <input type="text" data-i="description" maxlength="160" placeholder="Item ou serviço" aria-label="Item ou serviço">
+          <input type="text" data-i="qty" inputmode="decimal" placeholder="Qtde" aria-label="Quantidade">
+          <input type="text" data-i="unit" maxlength="12" placeholder="un" aria-label="Unidade de medida">
+          <input type="text" data-i="price" inputmode="decimal" placeholder="Preço (opcional)" aria-label="Preço unitário (opcional)"></div>`;
+      const selo = { pendente: "selo-em_andamento", aceita: "selo-resolvida", recusada: "selo-cancelada", cancelada: "selo-cancelada" };
+      alvo.innerHTML = `
+        <h3>Lançar requisição</h3>
+        <p class="sub">${esc(d.note)}</p>
+        <form id="req-form">
+          <label for="req-titulo">O que você propõe fornecer?</label>
+          <input id="req-titulo" type="text" maxlength="160" required placeholder="ex.: Reposição de pneus 175/65 R14">
+          <label style="margin-top:10px">Itens</label>
+          <div id="req-itens">${linha()}${linha()}</div>
+          <button type="button" class="btn btn-contorno-escuro" id="req-mais">+ Outro item</button>
+          <label for="req-obs" style="margin-top:10px">Observações (prazo, condição de pagamento)</label>
+          <textarea id="req-obs" rows="3" maxlength="1000"></textarea>
+          <button class="btn btn-primario btn-bloco" type="submit" style="margin-top:10px">Enviar para análise</button>
+          <div class="aviso" role="status" aria-live="polite"></div>
+        </form>
+        <h3>Minhas requisições</h3>
+        ${d.list.length ? `<ul class="fin-lista">${d.list.map((r) => `
+          <li class="fin-item"><div class="fin-linha">
+            <span class="fin-txt"><strong>${esc(r.code)} · ${esc(r.title)}</strong><small>${r.items.map((i) => `${esc(String(i.qty).replace(".", ","))} ${esc(i.unit)} · ${esc(i.description)}`).join(" · ")}</small>
+              ${r.decision_reason ? `<em class="fin-alerta">Motivo: ${esc(r.decision_reason)}</em>` : ""}</span>
+            <span class="fin-valor">${r.total_cents ? `<b>${brl(r.total_cents)}</b>` : ""}<span class="selo ${selo[r.status] || ""}">${esc(r.status_label)}</span></span>
+          </div>${r.can_cancel ? `<div class="fin-acoes"><button type="button" class="btn btn-contorno-escuro" data-cancelar-req="${esc(r.id)}">Cancelar</button></div>` : ""}</li>`).join("")}</ul>` : `<p class="vazio">Você ainda não lançou nenhuma requisição.</p>`}`;
+      const form = $("#req-form", alvo); const aviso = $(".aviso", form);
+      $("#req-mais", alvo).onclick = () => { if (form.querySelectorAll(".req-item").length < 30) $("#req-itens", alvo).insertAdjacentHTML("beforeend", linha()); };
+      form.onsubmit = async (ev) => {
+        ev.preventDefault();
+        const items = [...form.querySelectorAll(".req-item")].map((el) => Object.fromEntries([...el.querySelectorAll("[data-i]")].map((i) => [i.dataset.i, i.value.trim()]))).filter((i) => i.description);
+        aviso.className = "aviso"; aviso.style.display = "none";
+        try { await chamar("/me/requisicoes", json({ title: $("#req-titulo", alvo).value, notes: $("#req-obs", alvo).value, items })); abaRequisicoes(alvo); }
+        catch (e) { aviso.className = "aviso erro"; aviso.style.display = "block"; aviso.innerHTML = e.message; }
+      };
+      alvo.querySelectorAll("[data-cancelar-req]").forEach((b) => (b.onclick = async () => {
+        if (!(await confirmar("Cancelar esta requisição? Ela deixa de ser analisada.", "Cancelar requisição"))) return;
+        try { await chamar(`/me/requisicoes/${encodeURIComponent(b.dataset.cancelarReq)}/cancelar`, json({})); abaRequisicoes(alvo); } catch (e) { avisar(e.message); }
+      }));
     }
 
     // ---------- Portais M19: cliente de frota, motorista e proprietário (docs/PORTAIS.md no ZapDesk)

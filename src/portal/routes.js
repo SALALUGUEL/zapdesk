@@ -89,6 +89,8 @@ function formBody(body = {}) {
   return out;
 }
 
+/** 187: rotas extras da conta logada do portal — fn({ r, logged, send, limited, tooMany }). Registradas antes de mountPortal. */
+export const portalMeHooks = [];
 export function mountPortal(app) {
   const r = express.Router();
   // CORS: só os sites autorizados (os mesmos do chat do site, em Ajustes › Chat do site)
@@ -176,6 +178,7 @@ export function mountPortal(app) {
     portais: portais.profilesOf(req.account),
   })));
   r.get('/api/me/finance', logged, send((req) => fin.myFinance(store.COMPANY, req.account, accounts.supplierOf(req.account))));
+  for (const fn of portalMeHooks) fn({ r, logged, send, limited, tooMany }); // 187: requisição lançada pelo fornecedor (src/locavia-187-portal.js)
   // 083: pedidos de reserva do cliente (pelo CPF/CNPJ da conta) com o botão "Pagar" quando a equipe liberou — src/lion/payments.js
   r.get('/api/me/reservas', logged, send((req) => minhasReservas(store.COMPANY, req.account)));
   r.get('/api/me/finance/:id/file', logged, (req, res) => {
