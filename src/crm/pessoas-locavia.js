@@ -583,6 +583,10 @@ anonymizeHooks.push((companyId, customerId) => {
     nationality = NULL, state_registration = NULL, municipal_registration = NULL WHERE id = ? AND company_id = ?`).run(customerId, companyId);
   db.prepare('DELETE FROM crm_addresses WHERE customer_id = ? AND company_id = ?').run(customerId, companyId);
   db.prepare('DELETE FROM crm_contacts WHERE customer_id = ? AND company_id = ?').run(customerId, companyId);
+  // 180: o condutor avulso que virou este cliente ("Gerar cliente") é a mesma pessoa — o cadastro dele guardava nome, CPF, CNH, filiação
+  db.prepare(`UPDATE crm_condutores SET name = ?, cpf = NULL, cnh_number = NULL, cnh_category = NULL, cnh_expires = NULL, phone = NULL, active = 0,
+    ${COLS_CONDUTOR.filter(([c]) => !['foreigner', 'internal_driver', 'economic_group_id', 'driver_profile_id', 'contact_pref_id'].includes(c)).map(([c]) => `${c} = NULL`).join(', ')}, updated_at = ?
+    WHERE customer_id = ? AND company_id = ?`).run(`Titular anonimizado #${customerId}`, now(), customerId, companyId);
 });
 
 // ------------------------------------------------------------------ rotas (/api/crm/pessoas/...)
