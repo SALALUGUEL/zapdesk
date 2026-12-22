@@ -12,7 +12,7 @@
   "modulos": [
     "primeiros-passos", "por-perfil",
     "conversas", "equipe", "solicitacoes", "email",
-    "comercial", "locacoes", "clientes", "marketing", "disparos", "licitacoes", "fleet",
+    "comercial", "clientes", "marketing", "disparos", "licitacoes", "fleet",
     "frota", "compras", "patrimonio", "patrimonio-frota",
     "financeiro", "faturamento", "despesas", "contabilidade", "fiscal", "orcamento-bi",
     "rh", "qualidade", "tarefas",

@@ -1,0 +1,283 @@
+{
+  "id": "qualidade",
+  "titulo": "Qualidade e treinamento",
+  "icone": "🎓",
+  "grupo": "pessoas",
+  "btn": "#btnQual",
+  "dlg": "qualDlg",
+  "acesso": {
+    "todos": true
+  },
+  "resumo": "Treinamentos da equipe, materiais, procedimentos (POPs), não conformidades e indicadores.",
+  "capitulos": [
+    {
+      "id": "minhas-trilhas",
+      "titulo": "Minhas trilhas (meus treinamentos)",
+      "aba": "qualMine",
+      "rotulo": "🧭 Minhas trilhas",
+      "acesso": {
+        "todos": true
+      },
+      "serve": "Fazer os treinamentos que a empresa definiu para você.",
+      "tarefas": [
+        {
+          "titulo": "Fazer um treinamento",
+          "passos": [
+            "Abra **🎓 Qualidade**. A aba **🧭 Minhas trilhas** abre primeiro.",
+            "Abra a trilha e o material.",
+            "Leia ou assista, marque “li e entendi” e, se houver, responda o questionário."
+          ]
+        }
+      ],
+      "regras": [
+        "Cada pessoa conclui por si mesma.",
+        "O prazo conta da sua admissão ou da criação da trilha, o que for mais recente."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhuma trilha para você ainda”.",
+          "A equipe ainda não cadastrou treinamento para o seu setor."
+        ]
+      ],
+      "chaves": [
+        "treinamento",
+        "trilha",
+        "curso",
+        "li e entendi",
+        "questionário"
+      ]
+    },
+    {
+      "id": "materiais",
+      "titulo": "Materiais",
+      "aba": "qualMat",
+      "rotulo": "📚 Materiais",
+      "acesso": {
+        "todos": true,
+        "nota": "Cadastrar e alterar exige a permissão de gerenciar a Qualidade."
+      },
+      "serve": "Consultar os materiais de treinamento (texto, link, arquivo ou questionário).",
+      "tarefas": [
+        {
+          "titulo": "Consultar ou cadastrar um material",
+          "passos": [
+            "Abra **🎓 Qualidade** e clique na aba **📚 Materiais**.",
+            "Clique num material para abrir.",
+            "Quem gerencia a Qualidade clica em **➕ Novo material** para cadastrar."
+          ]
+        }
+      ],
+      "regras": [
+        "Nada vem pronto: a equipe cadastra os materiais.",
+        "Mudar o conteúdo gera uma versão nova, com data de revisão."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum material cadastrado”.",
+          "Ainda não há material."
+        ]
+      ],
+      "chaves": [
+        "material",
+        "apostila",
+        "vídeo",
+        "conteúdo"
+      ]
+    },
+    {
+      "id": "trilhas",
+      "titulo": "Trilhas",
+      "aba": "qualTrl",
+      "rotulo": "🛤️ Trilhas",
+      "acesso": {
+        "perms": [
+          "qualidade.ver",
+          "qualidade.gerenciar"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de gerenciar a Qualidade."
+      },
+      "serve": "Montar a sequência de materiais que cada setor ou cargo precisa fazer.",
+      "tarefas": [
+        {
+          "titulo": "Criar uma trilha",
+          "passos": [
+            "Abra **🎓 Qualidade** e clique na aba **🛤️ Trilhas**.",
+            "Clique em **➕ Nova trilha**.",
+            "Escolha os materiais, o setor ou o cargo, o prazo e se é obrigatória. Salve."
+          ]
+        }
+      ],
+      "regras": [
+        "O prazo conta da admissão no RH ou da criação da trilha, o que for mais recente."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhuma trilha cadastrada”.",
+          "Crie a primeira."
+        ]
+      ],
+      "chaves": [
+        "trilha",
+        "obrigatória",
+        "integração"
+      ]
+    },
+    {
+      "id": "registros",
+      "titulo": "Registros de treinamento",
+      "aba": "qualReg",
+      "rotulo": "🎓 Registros",
+      "acesso": {
+        "perms": [
+          "qualidade.ver",
+          "qualidade.gerenciar"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de gerenciar a Qualidade."
+      },
+      "serve": "Ver quem concluiu o quê e registrar treinamentos presenciais.",
+      "tarefas": [
+        {
+          "titulo": "Registrar um treinamento presencial",
+          "passos": [
+            "Abra **🎓 Qualidade** e clique na aba **🎓 Registros**.",
+            "Clique em **➕ Registrar treinamento**.",
+            "Informe o tema, a data, o instrutor e os participantes. Salve.",
+            "Para conferir um certificado, use **Verificar**."
+          ]
+        }
+      ],
+      "regras": [
+        "As tentativas reprovadas de questionário também ficam registradas."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum registro neste filtro”.",
+          "Troque o filtro."
+        ]
+      ],
+      "chaves": [
+        "registro de treinamento",
+        "certificado",
+        "lista de presença"
+      ]
+    },
+    {
+      "id": "pops",
+      "titulo": "POPs (procedimentos)",
+      "aba": "qualPop",
+      "rotulo": "📘 POPs",
+      "acesso": {
+        "todos": true,
+        "nota": "Cadastrar e alterar exige a permissão de gerenciar a Qualidade."
+      },
+      "serve": "Ler os procedimentos da empresa e confirmar que leu.",
+      "tarefas": [
+        {
+          "titulo": "Ler e aceitar um POP",
+          "passos": [
+            "Abra **🎓 Qualidade** e clique na aba **📘 POPs**.",
+            "Abra o procedimento do seu setor e leia.",
+            "Confirme a leitura.",
+            "Quem gerencia a Qualidade clica em **➕ Novo POP** para escrever um."
+          ]
+        }
+      ],
+      "regras": [
+        "Cada versão nova de um POP precisa ser lida e aceita de novo pelas pessoas do setor.",
+        "Nada vem pronto: a equipe escreve os procedimentos."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum POP cadastrado”.",
+          "Ainda não há procedimento."
+        ]
+      ],
+      "chaves": [
+        "pop",
+        "procedimento",
+        "padrão",
+        "norma interna"
+      ]
+    },
+    {
+      "id": "nao-conformidades",
+      "titulo": "Não conformidades",
+      "aba": "qualNc",
+      "rotulo": "⚠️ Não conformidades",
+      "acesso": {
+        "perms": [
+          "qualidade.ver",
+          "qualidade.gerenciar"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de gerenciar a Qualidade."
+      },
+      "serve": "Registrar um problema, tratar a causa e conferir se a solução funcionou.",
+      "tarefas": [
+        {
+          "titulo": "Registrar e tratar",
+          "passos": [
+            "Abra **🎓 Qualidade** e clique na aba **⚠️ Não conformidades**.",
+            "Clique em **➕ Registrar não conformidade** e descreva o que aconteceu.",
+            "Defina a causa, a ação e o responsável.",
+            "No fim, faça a verificação de eficácia, com a evidência."
+          ]
+        }
+      ],
+      "regras": [
+        "Só se encerra pela verificação de eficácia. Se a ação não funcionou, volta para tratamento.",
+        "Nada é apagado."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhuma não conformidade neste filtro”.",
+          "Troque o filtro."
+        ]
+      ],
+      "chaves": [
+        "não conformidade",
+        "ação corretiva",
+        "causa raiz",
+        "eficácia"
+      ]
+    },
+    {
+      "id": "indicadores",
+      "titulo": "Indicadores e avisos da Qualidade",
+      "aba": "qualInd",
+      "rotulo": "📈 Indicadores",
+      "acesso": {
+        "perms": [
+          "qualidade.ver",
+          "qualidade.gerenciar"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de gerenciar a Qualidade."
+      },
+      "serve": "Ver quem está com treinamento atrasado e configurar os avisos automáticos.",
+      "tarefas": [
+        {
+          "titulo": "Acompanhar e avisar",
+          "passos": [
+            "Abra **🎓 Qualidade** e clique na aba **📈 Indicadores**.",
+            "Veja as trilhas obrigatórias e quem está em atraso.",
+            "Ajuste os avisos e clique em **💾 Salvar avisos**.",
+            "Clique em **▶️ Verificar agora** para avisar já."
+          ]
+        }
+      ],
+      "regras": [
+        "O sistema avisa cada pessoa: treinamento vencendo (30 e 7 dias e no dia) e treinamento vencido."
+      ],
+      "duvidas": [
+        [
+          "Ninguém foi avisado.",
+          "Confira se os avisos estão ligados."
+        ]
+      ],
+      "chaves": [
+        "indicadores de treinamento",
+        "treinamento vencido",
+        "avisos"
+      ]
+    }
+  ]
+}

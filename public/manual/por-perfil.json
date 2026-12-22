@@ -1,0 +1,570 @@
+{
+  "id": "por-perfil",
+  "titulo": "Por função / perfil",
+  "icone": "🧭",
+  "grupo": "comecar",
+  "acesso": {
+    "todos": true,
+    "info": true
+  },
+  "resumo": "O que cada função usa no sistema: atendente, comercial, balcão, frota, financeiro, gerente, diretoria e administrador.",
+  "capitulos": [
+    {
+      "id": "atendente",
+      "titulo": "Atendente",
+      "links": [
+        [
+          "conversas",
+          "atender"
+        ],
+        [
+          "comercial",
+          "cotar"
+        ],
+        [
+          "comercial",
+          "pedidos"
+        ],
+        [
+          "clientes",
+          "cadastro"
+        ],
+        [
+          "solicitacoes",
+          "solicitacoes"
+        ],
+        [
+          "tarefas",
+          "usar"
+        ]
+      ],
+      "links_titulo": "Capítulos mais importantes para você",
+      "onde": {
+        "pc": "esta página é um guia. Os módulos citados ficam nos cartões da tela inicial.",
+        "cel": "esta página é um guia. Os módulos citados ficam em **☰ Módulos**."
+      },
+      "acesso": {
+        "todos": true,
+        "info": true
+      },
+      "serve": "Quem atende os clientes pelo WhatsApp e pelo chat do site.",
+      "tarefas": [
+        {
+          "titulo": "O seu dia a dia",
+          "passos": [
+            "Atenda as conversas da sua fila, na tela inicial.",
+            "Faça a cotação e gere o pedido de reserva em **🦁 Comercial › 💰 Cotar**.",
+            "Cadastre e atualize o cliente em **📇 Clientes**.",
+            "Responda os pedidos do site em **📥 Solicitações**.",
+            "Anote o que ficou para depois em **✅ Tarefas**."
+          ]
+        }
+      ],
+      "regras": [
+        "O atendente monta o pedido, mas **não aprova** reserva nem libera pagamento.",
+        "Desconto: até 10%. Acima disso, peça a quem tem alçada."
+      ],
+      "duvidas": [
+        [
+          "Vi um cadeado 🔒 num capítulo.",
+          "Você ainda não tem acesso àquela função. Pode ler para aprender; para usar, peça ao seu superior ou ao administrador."
+        ]
+      ],
+      "chaves": [
+        "atendente",
+        "atendimento",
+        "função"
+      ]
+    },
+    {
+      "id": "comercial",
+      "titulo": "Comercial e gerente comercial",
+      "links": [
+        [
+          "comercial",
+          "pedidos"
+        ],
+        [
+          "comercial",
+          "contratos"
+        ],
+        [
+          "comercial",
+          "precificacao"
+        ],
+        [
+          "clientes",
+          "funil"
+        ],
+        [
+          "clientes",
+          "relacionamento"
+        ],
+        [
+          "marketing",
+          "cupons"
+        ]
+      ],
+      "links_titulo": "Capítulos mais importantes para você",
+      "onde": {
+        "pc": "esta página é um guia. Os módulos citados ficam nos cartões da tela inicial.",
+        "cel": "esta página é um guia. Os módulos citados ficam em **☰ Módulos**."
+      },
+      "acesso": {
+        "todos": true,
+        "info": true
+      },
+      "serve": "Quem vende, aprova reservas e cuida dos contratos.",
+      "tarefas": [
+        {
+          "titulo": "O seu dia a dia",
+          "passos": [
+            "Acompanhe os pedidos em **🦁 Comercial › 📋 Pedidos** e aprove os que estão em ordem.",
+            "Confira os documentos do cliente em **📇 Clientes**.",
+            "Emita e envie o contrato para aceite.",
+            "Acompanhe o funil e os lembretes em **📇 Clientes**.",
+            "Veja as campanhas e a origem dos clientes em **📣 Marketing**."
+          ]
+        }
+      ],
+      "regras": [
+        "Quem aprova a reserva é sempre uma pessoa. Cliente em débito ou bloqueado não pode ser aprovado.",
+        "O gerente comercial também aprova restrições do CRM e descontos de cupom e indicação.",
+        "Desconto: até 10% quem atende; acima de 10% até 15%, gerente; acima de 15% até 20%, diretoria; acima de 20%, só o administrador."
+      ],
+      "duvidas": [
+        [
+          "Vi um cadeado 🔒 num capítulo.",
+          "Você ainda não tem acesso àquela função. Pode ler para aprender; para usar, peça ao seu superior ou ao administrador."
+        ]
+      ],
+      "chaves": [
+        "comercial",
+        "vendedor",
+        "gerente comercial"
+      ]
+    },
+    {
+      "id": "balcao",
+      "titulo": "Balcão (retirada e devolução)",
+      "links": [
+        [
+          "frota",
+          "veiculos"
+        ],
+        [
+          "comercial",
+          "contratos"
+        ],
+        [
+          "comercial",
+          "loc-fechamento"
+        ],
+        [
+          "comercial",
+          "loc-bloqueios"
+        ],
+        [
+          "comercial",
+          "loc-disponibilidade"
+        ]
+      ],
+      "links_titulo": "Capítulos mais importantes para você",
+      "onde": {
+        "pc": "esta página é um guia. Os módulos citados ficam nos cartões da tela inicial.",
+        "cel": "esta página é um guia. Os módulos citados ficam em **☰ Módulos**."
+      },
+      "acesso": {
+        "todos": true,
+        "info": true
+      },
+      "serve": "Quem entrega o carro ao cliente e recebe de volta.",
+      "tarefas": [
+        {
+          "titulo": "O seu dia a dia",
+          "passos": [
+            "Confira o pedido e emita o contrato.",
+            "Registre a saída do carro em **🚗 Frota › 🚗 Veículos**, com a vistoria.",
+            "Na volta, registre a devolução (km e combustível) e a vistoria.",
+            "Faça o fechamento em **🦁 Comercial › 🗓️ Locações › 🧾 Fechamento**.",
+            "Bloqueie vagas quando um carro precisa ficar separado."
+          ]
+        }
+      ],
+      "regras": [
+        "Sem contrato emitido, o carro não sai.",
+        "O fechamento só cria a conta a receber: a cobrança é do Financeiro."
+      ],
+      "duvidas": [
+        [
+          "Vi um cadeado 🔒 num capítulo.",
+          "Você ainda não tem acesso àquela função. Pode ler para aprender; para usar, peça ao seu superior ou ao administrador."
+        ]
+      ],
+      "chaves": [
+        "balcão",
+        "retirada",
+        "devolução",
+        "check-in"
+      ]
+    },
+    {
+      "id": "frota",
+      "titulo": "Frota",
+      "links": [
+        [
+          "frota",
+          "pendencias"
+        ],
+        [
+          "frota",
+          "ordens-de-servico"
+        ],
+        [
+          "frota",
+          "multas"
+        ],
+        [
+          "frota",
+          "sinistros"
+        ],
+        [
+          "frota",
+          "entregas"
+        ],
+        [
+          "frota",
+          "assistencia"
+        ],
+        [
+          "compras",
+          "requisicoes"
+        ]
+      ],
+      "links_titulo": "Capítulos mais importantes para você",
+      "onde": {
+        "pc": "esta página é um guia. Os módulos citados ficam nos cartões da tela inicial.",
+        "cel": "esta página é um guia. Os módulos citados ficam em **☰ Módulos**."
+      },
+      "acesso": {
+        "todos": true,
+        "info": true
+      },
+      "serve": "Quem cuida dos carros: manutenção, documentos, multas, sinistros e entregas.",
+      "tarefas": [
+        {
+          "titulo": "O seu dia a dia",
+          "passos": [
+            "Comece por **🚗 Frota › ⚠️ Pendências**.",
+            "Abra e acompanhe as ordens de serviço.",
+            "Lance as multas e acompanhe os prazos.",
+            "Organize as entregas e retiradas do dia.",
+            "Atenda os chamados da **🆘 Assistência 24h**.",
+            "Peça peças em **📦 Compras e estoque**."
+          ]
+        }
+      ],
+      "regras": [
+        "O orçamento da ordem de serviço só segue com a aprovação de quem tem a permissão.",
+        "Decisões com dinheiro em sinistros são de quem tem a permissão de decidir."
+      ],
+      "duvidas": [
+        [
+          "Vi um cadeado 🔒 num capítulo.",
+          "Você ainda não tem acesso àquela função. Pode ler para aprender; para usar, peça ao seu superior ou ao administrador."
+        ]
+      ],
+      "chaves": [
+        "frota",
+        "manutenção",
+        "oficina"
+      ]
+    },
+    {
+      "id": "financeiro",
+      "titulo": "Financeiro e gerente financeiro",
+      "links": [
+        [
+          "financeiro",
+          "lancamentos"
+        ],
+        [
+          "financeiro",
+          "conciliacao"
+        ],
+        [
+          "financeiro",
+          "acordos"
+        ],
+        [
+          "financeiro",
+          "regua"
+        ],
+        [
+          "faturamento",
+          "faturas"
+        ],
+        [
+          "faturamento",
+          "a-faturar"
+        ],
+        [
+          "despesas",
+          "todas"
+        ]
+      ],
+      "links_titulo": "Capítulos mais importantes para você",
+      "onde": {
+        "pc": "esta página é um guia. Os módulos citados ficam nos cartões da tela inicial.",
+        "cel": "esta página é um guia. Os módulos citados ficam em **☰ Módulos**."
+      },
+      "acesso": {
+        "todos": true,
+        "info": true
+      },
+      "serve": "Quem cuida das contas a receber e a pagar, do caixa e do faturamento.",
+      "tarefas": [
+        {
+          "titulo": "O seu dia a dia",
+          "passos": [
+            "Confira as contas do dia em **💰 Financeiro › 📒 Lançamentos**.",
+            "Dê baixa no que foi recebido e pago.",
+            "Faça a conciliação com o extrato do banco.",
+            "Emita as faturas em **🧾 Faturamento**.",
+            "Libere o pagamento dos pedidos aprovados.",
+            "Acompanhe quem está devendo em **⏳ Aging**."
+          ]
+        }
+      ],
+      "regras": [
+        "Comprovante do cliente não confirma pagamento: só a baixa.",
+        "O gerente financeiro também aprova acordos de dívida.",
+        "Nada é pago nem cobrado sozinho."
+      ],
+      "duvidas": [
+        [
+          "Vi um cadeado 🔒 num capítulo.",
+          "Você ainda não tem acesso àquela função. Pode ler para aprender; para usar, peça ao seu superior ou ao administrador."
+        ]
+      ],
+      "chaves": [
+        "financeiro",
+        "contas a pagar",
+        "contas a receber",
+        "gerente financeiro"
+      ]
+    },
+    {
+      "id": "gerente",
+      "titulo": "Gerente / gestor",
+      "links": [
+        [
+          "governanca",
+          "minhas-decisoes"
+        ],
+        [
+          "comercial",
+          "painel"
+        ],
+        [
+          "comercial",
+          "pedidos"
+        ],
+        [
+          "frota",
+          "ordens-de-servico"
+        ],
+        [
+          "compras",
+          "requisicoes"
+        ],
+        [
+          "rh",
+          "ferias"
+        ],
+        [
+          "orcamento-bi",
+          "indicadores"
+        ]
+      ],
+      "links_titulo": "Capítulos mais importantes para você",
+      "onde": {
+        "pc": "esta página é um guia. Os módulos citados ficam nos cartões da tela inicial.",
+        "cel": "esta página é um guia. Os módulos citados ficam em **☰ Módulos**."
+      },
+      "acesso": {
+        "todos": true,
+        "info": true
+      },
+      "serve": "Quem acompanha todas as áreas e aprova o que passa pela sua alçada.",
+      "tarefas": [
+        {
+          "titulo": "O seu dia a dia",
+          "passos": [
+            "Comece por **🏛️ Governança › ⏳ Minhas decisões**: tudo o que espera a sua aprovação.",
+            "Aprove reservas, ordens de serviço, compras e férias nos módulos de cada um.",
+            "Acompanhe os números em **🦁 Comercial › 📊 Painel** e em **📊 Orçamento e BI**.",
+            "Veja as pendências da frota e do financeiro."
+          ]
+        }
+      ],
+      "regras": [
+        "Ninguém aprova o próprio pedido.",
+        "O gestor vê todos os módulos, mas não administra empresas, integrações, alçadas nem segurança."
+      ],
+      "duvidas": [
+        [
+          "Vi um cadeado 🔒 num capítulo.",
+          "Você ainda não tem acesso àquela função. Pode ler para aprender; para usar, peça ao seu superior ou ao administrador."
+        ]
+      ],
+      "chaves": [
+        "gerente",
+        "gestor",
+        "aprovar"
+      ]
+    },
+    {
+      "id": "diretoria",
+      "titulo": "Diretoria",
+      "links": [
+        [
+          "diretoria",
+          "painel"
+        ],
+        [
+          "contabilidade",
+          "dre"
+        ],
+        [
+          "financeiro",
+          "fluxo"
+        ],
+        [
+          "orcamento-bi",
+          "metas"
+        ],
+        [
+          "governanca",
+          "reunioes"
+        ],
+        [
+          "compliance",
+          "integridade"
+        ]
+      ],
+      "links_titulo": "Capítulos mais importantes para você",
+      "onde": {
+        "pc": "esta página é um guia. Os módulos citados ficam nos cartões da tela inicial.",
+        "cel": "esta página é um guia. Os módulos citados ficam em **☰ Módulos**."
+      },
+      "acesso": {
+        "todos": true,
+        "info": true
+      },
+      "serve": "Quem precisa da visão geral da empresa.",
+      "tarefas": [
+        {
+          "titulo": "O seu dia a dia",
+          "passos": [
+            "Abra **🏛️ Diretoria** para o resumo da empresa.",
+            "Veja o resultado em **📒 Contabilidade › 📈 DRE** e o caixa em **💰 Financeiro › 📈 Fluxo de caixa**.",
+            "Acompanhe as metas em **📊 Orçamento e BI**.",
+            "Veja as reuniões, as atas e o plano de ação em **🏛️ Governança**."
+          ]
+        }
+      ],
+      "regras": [
+        "O perfil de diretoria é de leitura: vê os módulos, mas não lança nem altera.",
+        "Desconto acima de 15% até 20% é da alçada da diretoria."
+      ],
+      "duvidas": [
+        [
+          "Vi um cadeado 🔒 num capítulo.",
+          "Você ainda não tem acesso àquela função. Pode ler para aprender; para usar, peça ao seu superior ou ao administrador."
+        ]
+      ],
+      "chaves": [
+        "diretoria",
+        "diretor",
+        "sócio",
+        "visão geral"
+      ]
+    },
+    {
+      "id": "administrador",
+      "titulo": "Administrador",
+      "links": [
+        [
+          "ajustes",
+          "usuarios"
+        ],
+        [
+          "ajustes",
+          "whatsapp"
+        ],
+        [
+          "ajustes",
+          "backup"
+        ],
+        [
+          "ajustes",
+          "sistema"
+        ],
+        [
+          "ajustes",
+          "empresas"
+        ],
+        [
+          "alcadas",
+          "regras"
+        ],
+        [
+          "compliance",
+          "perfis"
+        ],
+        [
+          "compliance",
+          "auditoria"
+        ]
+      ],
+      "links_titulo": "Capítulos mais importantes para você",
+      "onde": {
+        "pc": "esta página é um guia. Os módulos citados ficam nos cartões da tela inicial.",
+        "cel": "esta página é um guia. Os módulos citados ficam em **☰ Módulos**."
+      },
+      "acesso": {
+        "todos": true,
+        "info": true
+      },
+      "serve": "Quem configura o sistema e tem acesso a tudo.",
+      "tarefas": [
+        {
+          "titulo": "O seu dia a dia",
+          "passos": [
+            "Crie os usuários e dê as permissões em **⚙️ Ajustes › Usuários**.",
+            "Mantenha o WhatsApp conectado.",
+            "Confira a saúde do sistema e o backup.",
+            "Cadastre as empresas, as unidades e as regras de alçada.",
+            "Acompanhe a auditoria e a segurança em **🛡️ Compliance**."
+          ]
+        }
+      ],
+      "regras": [
+        "Só o administrador: cria usuários e muda permissões, desbloqueia cliente inadimplente, concede desconto acima de 20%, ativa as respostas do Lion e faz disparos.",
+        "Dê a cada pessoa só o acesso de que a função dela precisa."
+      ],
+      "duvidas": [
+        [
+          "Como dou acesso a uma pessoa?",
+          "Em **⚙️ Ajustes › Usuários**, marque a permissão, ou aplique um perfil em **🛡️ Compliance › 👥 Perfis e acessos**."
+        ]
+      ],
+      "chaves": [
+        "administrador",
+        "admin",
+        "configurar"
+      ]
+    }
+  ]
+}

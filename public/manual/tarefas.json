@@ -1,0 +1,59 @@
+{
+  "id": "tarefas",
+  "titulo": "Tarefas",
+  "icone": "✅",
+  "grupo": "gestao",
+  "btn": "#btnTask",
+  "dlg": "tkDlg",
+  "acesso": {
+    "todos": true
+  },
+  "resumo": "Lista de tarefas da equipe: o que fazer, quem faz e até quando.",
+  "capitulos": [
+    {
+      "id": "usar",
+      "titulo": "Criar e acompanhar tarefas",
+      "botao": "#btnTask",
+      "acesso": {
+        "todos": true
+      },
+      "serve": "Não deixar nada esquecido: cada tarefa tem responsável, prazo e histórico.",
+      "tarefas": [
+        {
+          "titulo": "Criar uma tarefa",
+          "passos": [
+            "Abra **✅ Tarefas**.",
+            "Clique em **➕ Nova tarefa**.",
+            "Escreva o título, escolha o responsável ou o setor, o prazo e a prioridade.",
+            "Se quiser, ligue a tarefa a um cliente, veículo ou pedido. Salve."
+          ]
+        },
+        {
+          "titulo": "Acompanhar e concluir",
+          "passos": [
+            "Use os cartões do alto: **📋 Minhas em aberto**, **📅 Minhas para hoje**, **⏰ Minhas atrasadas**, **🚨 Atrasadas (todas que vejo)** e **🙋 Sem responsável**.",
+            "Abra a tarefa. Use **➕ Item** para dividir em passos e **💬 Comentar** para registrar o andamento.",
+            "Quando terminar, clique em **✅ Concluir**."
+          ]
+        }
+      ],
+      "regras": [
+        "Você vê as tarefas que criou, as que são suas, as dos seus setores e as sem setor. O administrador vê todas.",
+        "Quem recebe uma tarefa é avisado pelo sino 🔔."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhuma tarefa aqui”.",
+          "Não há tarefa nesse filtro."
+        ]
+      ],
+      "chaves": [
+        "tarefa",
+        "pendência",
+        "prazo",
+        "responsável",
+        "a fazer"
+      ]
+    }
+  ]
+}

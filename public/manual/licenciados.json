@@ -1,0 +1,204 @@
+{
+  "id": "licenciados",
+  "titulo": "Licenciados",
+  "icone": "🤝",
+  "grupo": "gestao",
+  "btn": "#btnLicenciados",
+  "dlg": "licenDlg",
+  "acesso": {
+    "perms": [
+      "licenciamento.ver",
+      "licenciamento.gerenciar"
+    ],
+    "nota": "Disponível só na empresa principal."
+  },
+  "resumo": "Cadastro das empresas licenciadas da marca, planos, territórios, indicadores e regras.",
+  "capitulos": [
+    {
+      "id": "lista",
+      "titulo": "Licenciados",
+      "aba": "licenLista",
+      "rotulo": "🤝 Licenciados",
+      "acesso": {
+        "perms": [
+          "licenciamento.ver",
+          "licenciamento.gerenciar"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de gerenciar o licenciamento."
+      },
+      "serve": "Cadastrar cada licenciado, que ganha uma empresa própria e separada dentro da plataforma.",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar um licenciado",
+          "passos": [
+            "Abra **🤝 Licenciados**. A aba **🤝 Licenciados** abre primeiro.",
+            "Clique em **➕ Novo licenciado**.",
+            "Informe a empresa, o responsável, a cidade e o plano. Salve."
+          ]
+        }
+      ],
+      "regras": [
+        "Cada licenciado tem os dados isolados dos demais.",
+        "Nenhuma cobrança é gerada aqui.",
+        "O acesso (login) do licenciado **ainda não está disponível**."
+      ],
+      "duvidas": [
+        [
+          "O licenciado vê os dados da matriz?",
+          "Não. Cada empresa é isolada."
+        ]
+      ],
+      "chaves": [
+        "licenciado",
+        "franquia",
+        "licença"
+      ]
+    },
+    {
+      "id": "planos",
+      "titulo": "Planos",
+      "aba": "licenPlanos",
+      "rotulo": "📑 Planos",
+      "acesso": {
+        "perms": [
+          "licenciamento.ver",
+          "licenciamento.gerenciar"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de gerenciar o licenciamento."
+      },
+      "serve": "Cadastrar os planos de licenciamento.",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar um plano",
+          "passos": [
+            "Abra **🤝 Licenciados** e clique na aba **📑 Planos**.",
+            "Clique em **➕ Novo plano** e preencha.",
+            "Clique em **⬇️ CSV** para baixar a lista."
+          ]
+        }
+      ],
+      "regras": [
+        "Valores, royalties e cláusulas são definidos pela empresa. Enquanto não forem, aparecem como “definir”: o sistema não sugere valor."
+      ],
+      "duvidas": [
+        [
+          "Aparece “definir”.",
+          "A direção ainda não definiu aquele valor."
+        ]
+      ],
+      "chaves": [
+        "plano de licenciamento",
+        "royalties"
+      ]
+    },
+    {
+      "id": "territorios",
+      "titulo": "Territórios",
+      "aba": "licenTerr",
+      "rotulo": "🗺️ Territórios",
+      "acesso": {
+        "perms": [
+          "licenciamento.ver",
+          "licenciamento.gerenciar"
+        ]
+      },
+      "serve": "Ver qual licenciado tem cada cidade e se há conflito.",
+      "tarefas": [
+        {
+          "titulo": "Consultar",
+          "passos": [
+            "Abra **🤝 Licenciados** e clique na aba **🗺️ Territórios**.",
+            "Leia a lista de cidades com o licenciado de cada uma.",
+            "Confira os avisos de conflito."
+          ]
+        }
+      ],
+      "regras": [
+        "Duas licenças ativas na mesma cidade geram conflito. Por padrão, o sistema só avisa."
+      ],
+      "duvidas": [
+        [
+          "Como mudo a regra de exclusividade?",
+          "Na aba **🛡️ Regras**."
+        ]
+      ],
+      "chaves": [
+        "território",
+        "exclusividade",
+        "cidade"
+      ]
+    },
+    {
+      "id": "indicadores",
+      "titulo": "Indicadores dos licenciados",
+      "aba": "licenInd",
+      "rotulo": "📈 Indicadores",
+      "acesso": {
+        "perms": [
+          "licenciamento.ver",
+          "licenciamento.gerenciar"
+        ]
+      },
+      "serve": "Ver os números da rede: ativos, em prospecção, suspensos, conflitos e contratos vencidos.",
+      "tarefas": [
+        {
+          "titulo": "Consultar",
+          "passos": [
+            "Abra **🤝 Licenciados** e clique na aba **📈 Indicadores**.",
+            "Leia os contadores.",
+            "Clique num licenciado para ver os detalhes."
+          ]
+        }
+      ],
+      "regras": [
+        "É somente leitura."
+      ],
+      "duvidas": [
+        [
+          "Os números estão zerados.",
+          "Ainda não há licenciado cadastrado."
+        ]
+      ],
+      "chaves": [
+        "indicadores da rede"
+      ]
+    },
+    {
+      "id": "regras",
+      "titulo": "Regras do licenciamento",
+      "aba": "licenRegras",
+      "rotulo": "🛡️ Regras",
+      "acesso": {
+        "perms": [
+          "licenciamento.gerenciar"
+        ]
+      },
+      "serve": "Ligar as opções de exclusividade, suspensão e limites.",
+      "tarefas": [
+        {
+          "titulo": "Ajustar as regras",
+          "passos": [
+            "Abra **🤝 Licenciados** e clique na aba **🛡️ Regras**.",
+            "Ligue ou desligue as opções e clique em **Salvar opções**.",
+            "Para um caso especial, use **Liberar exceção**."
+          ]
+        }
+      ],
+      "regras": [
+        "As opções vêm desligadas. O modelo comercial depende da decisão da direção.",
+        "As regras nunca afetam a empresa principal nem o atendimento."
+      ],
+      "duvidas": [
+        [
+          "Posso suspender um licenciado?",
+          "Só com a opção de suspensão ligada, e por quem gerencia."
+        ]
+      ],
+      "chaves": [
+        "regras de licenciamento",
+        "suspensão",
+        "limites"
+      ]
+    }
+  ]
+}

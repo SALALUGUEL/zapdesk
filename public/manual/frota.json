@@ -1,0 +1,968 @@
+{
+  "id": "frota",
+  "titulo": "Frota",
+  "icone": "🚗",
+  "grupo": "operacao",
+  "btn": "#btnFrota",
+  "dlg": "frotaDlg",
+  "acesso": {
+    "perms": [
+      "frota.ver"
+    ]
+  },
+  "resumo": "Os carros da empresa: cadastro, saída e devolução, vistoria, multas, manutenção, seguros, combustível, entregas, pneus, recall, venda e rentabilidade.",
+  "capitulos": [
+    {
+      "id": "veiculos",
+      "titulo": "Veículos: cadastro, saída, devolução e vistoria",
+      "aba": "frList",
+      "rotulo": "🚗 Veículos",
+      "acesso": {
+        "perms": [
+          "frota.ver"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de editar a Frota."
+      },
+      "serve": "Ter a ficha de cada carro (placa, modelo, km, documentos) e registrar quando ele sai com um cliente e quando volta.",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar um veículo",
+          "passos": [
+            "Abra **🚗 Frota**. A aba **🚗 Veículos** abre primeiro.",
+            "Clique em **➕ Cadastrar veículo**.",
+            "Preencha placa, marca, modelo, ano, cor, km, categoria e as datas de IPVA, licenciamento e seguro.",
+            "Salve."
+          ]
+        },
+        {
+          "titulo": "Achar um carro",
+          "passos": [
+            "Use os cartões do alto: **Na frota**, **Disponíveis**, **Locados**, **Reservados**, **Em manutenção** e **Pendências**.",
+            "Ou digite a placa ou o modelo na busca.",
+            "Clique no carro para abrir a ficha."
+          ]
+        },
+        {
+          "titulo": "Registrar a saída do carro (entrega ao cliente)",
+          "passos": [
+            "Abra a ficha do carro.",
+            "Abra **🔑 Registrar saída ou reserva**.",
+            "Informe o cliente, o km de saída, a data e a devolução prevista. Se houver, ligue ao pedido de reserva.",
+            "Clique em **Registrar**. O carro passa a **Locado**."
+          ]
+        },
+        {
+          "titulo": "Registrar a devolução",
+          "passos": [
+            "Abra a ficha do carro que está locado.",
+            "Em **Registrar devolução**, informe o km de chegada, o combustível e a data.",
+            "Clique em **Registrar**. O carro volta a **Disponível** e o km dele é atualizado."
+          ],
+          "obs": "Depois da devolução, o pedido aparece em **🦁 Comercial › 🗓️ Locações › 🧾 Fechamento** para a conferência dos valores."
+        },
+        {
+          "titulo": "Fazer a vistoria com fotos",
+          "passos": [
+            "Na ficha do carro, clique em **📸 Fazer vistoria**.",
+            "Marque os itens, anote as avarias e tire as fotos.",
+            "Clique em **Salvar vistoria**."
+          ]
+        },
+        {
+          "titulo": "Lançar uma manutenção simples",
+          "passos": [
+            "Na ficha do carro, abra **🔧 Lançar manutenção**.",
+            "Informe o serviço, a data, o km e o valor e clique em **Lançar**.",
+            "Quando o serviço for feito, clique em **marcar feita**."
+          ]
+        }
+      ],
+      "regras": [
+        "O km do carro **só sobe**: ele é atualizado nas saídas, devoluções, manutenções e na importação da planilha.",
+        "Carro **Sinistrado** ou em manutenção não aparece como disponível.",
+        "Veículo não é apagado: quando sai da frota, é dada a baixa (aba **🏷️ Renovação e venda**).",
+        "Ações em vários carros de uma vez (em lote) exigem permissão própria."
+      ],
+      "duvidas": [
+        [
+          "Não vejo o botão ➕ Cadastrar veículo.",
+          "Você só tem a permissão de ver a Frota. Peça a de editar ao seu superior."
+        ],
+        [
+          "O sistema não aceita o km.",
+          "O km informado é menor que o último registrado. Confira o hodômetro."
+        ]
+      ],
+      "chaves": [
+        "veículo",
+        "carro",
+        "placa",
+        "saída",
+        "devolução",
+        "vistoria",
+        "km",
+        "hodômetro",
+        "check-in",
+        "check-out",
+        "avaria"
+      ]
+    },
+    {
+      "id": "disponibilidade",
+      "titulo": "Disponibilidade da frota",
+      "aba": "frDisp",
+      "rotulo": "📊 Disponibilidade",
+      "acesso": {
+        "perms": [
+          "frota.ver"
+        ]
+      },
+      "serve": "Ver num quadro quantos carros de cada categoria estão disponíveis, locados, reservados e parados.",
+      "tarefas": [
+        {
+          "titulo": "Consultar o quadro",
+          "passos": [
+            "Abra **🚗 Frota** e clique na aba **📊 Disponibilidade**.",
+            "Leia o quadro por categoria e por situação.",
+            "Clique em **↻ Atualizar** para buscar de novo."
+          ]
+        }
+      ],
+      "regras": [
+        "O quadro mostra a situação dos carros agora. Para ver por data, use **🗓️ Calendário**."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum carro ativo na frota”.",
+          "Ainda não há veículo cadastrado na aba **🚗 Veículos**."
+        ]
+      ],
+      "chaves": [
+        "disponibilidade",
+        "carros livres",
+        "ocupação",
+        "quadro"
+      ]
+    },
+    {
+      "id": "calendario",
+      "titulo": "Calendário da frota",
+      "aba": "frCal",
+      "rotulo": "🗓️ Calendário",
+      "acesso": {
+        "perms": [
+          "frota.ver"
+        ]
+      },
+      "serve": "Ver, dia a dia, o que cada carro está fazendo: locação, reserva, manutenção.",
+      "tarefas": [
+        {
+          "titulo": "Consultar o calendário",
+          "passos": [
+            "Abra **🚗 Frota** e clique na aba **🗓️ Calendário**.",
+            "Escolha a visão: **🚗 Por carro**, **🏷️ Por categoria** ou **📋 Por dia**.",
+            "Use **◀**, **Hoje** e **▶** para mudar o período.",
+            "Filtre por unidade, categoria ou busca."
+          ]
+        }
+      ],
+      "regras": [
+        "Locação sem devolução prevista ocupa até o fim do período mostrado; locação atrasada, até hoje.",
+        "Ordem de serviço em execução ocupa o carro até a previsão de término."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum carro com esse filtro”.",
+          "Mude a unidade, a categoria ou a busca."
+        ]
+      ],
+      "chaves": [
+        "calendário",
+        "agenda do carro",
+        "ocupação por dia"
+      ]
+    },
+    {
+      "id": "pendencias",
+      "titulo": "Pendências da frota",
+      "aba": "frPend",
+      "rotulo": "⚠️ Pendências",
+      "acesso": {
+        "perms": [
+          "frota.ver"
+        ]
+      },
+      "serve": "Ver os carros que precisam de atenção: revisão, documentos vencendo e devoluções atrasadas.",
+      "tarefas": [
+        {
+          "titulo": "Conferir as pendências",
+          "passos": [
+            "Abra **🚗 Frota** e clique na aba **⚠️ Pendências**.",
+            "Leia a lista e clique no carro para abrir a ficha.",
+            "Resolva (agende a revisão, renove o documento, cobre a devolução). O item some quando deixa de estar pendente."
+          ]
+        }
+      ],
+      "regras": [
+        "Entram aqui: revisão chegando (faltando 1.000 km ou 15 dias) ou vencida; IPVA, licenciamento e seguro vencendo em 30 dias; devoluções atrasadas."
+      ],
+      "duvidas": [
+        [
+          "A revisão aparece como vencida e o carro acabou de revisar.",
+          "Registre a manutenção na ficha do carro: o cálculo usa a última revisão registrada."
+        ]
+      ],
+      "chaves": [
+        "pendência",
+        "revisão vencida",
+        "ipva",
+        "licenciamento",
+        "seguro vencendo",
+        "devolução atrasada"
+      ]
+    },
+    {
+      "id": "agenda",
+      "titulo": "Agenda da frota",
+      "aba": "frAgenda",
+      "rotulo": "📅 Agenda",
+      "acesso": {
+        "perms": [
+          "frota.ver"
+        ]
+      },
+      "serve": "Ver em ordem de data as saídas, devoluções e manutenções dos próximos 30 dias.",
+      "tarefas": [
+        {
+          "titulo": "Consultar a agenda",
+          "passos": [
+            "Abra **🚗 Frota** e clique na aba **📅 Agenda**.",
+            "Leia os compromissos por dia.",
+            "Clique num item para abrir o carro."
+          ]
+        }
+      ],
+      "regras": [
+        "A agenda mostra o que já foi registrado nas fichas dos carros e nas ordens de serviço."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nada agendado”.",
+          "Não há saída, devolução nem manutenção marcada para o período."
+        ]
+      ],
+      "chaves": [
+        "agenda",
+        "saídas do dia",
+        "devoluções do dia"
+      ]
+    },
+    {
+      "id": "multas",
+      "titulo": "Multas",
+      "aba": "frMultas",
+      "rotulo": "🧾 Multas",
+      "acesso": {
+        "perms": [
+          "frota.ver"
+        ],
+        "nota": "Lançar e alterar multas exige a permissão de editar a Frota."
+      },
+      "serve": "Controlar cada multa de trânsito: de quem é, avisar o cliente, indicar o condutor ao órgão e cobrar.",
+      "tarefas": [
+        {
+          "titulo": "Lançar uma multa",
+          "passos": [
+            "Abra **🚗 Frota** e clique na aba **🧾 Multas**.",
+            "Clique em **➕ Lançar multa**.",
+            "Informe a placa, a data e a hora da infração, o órgão, o valor e os prazos. O sistema procura quem estava com o carro naquele dia.",
+            "Salve."
+          ]
+        },
+        {
+          "titulo": "Acompanhar o que falta fazer",
+          "passos": [
+            "Use os cartões do alto: **Em aberto**, **Falta avisar o cliente**, **Aguardando o cliente**, **Falta indicar ao órgão**, **Prazo em até 7 dias** e **A cobrar**.",
+            "Abra a multa e registre cada passo: aviso ao cliente, indicação do condutor, cobrança."
+          ]
+        }
+      ],
+      "regras": [
+        "A multa é repassada ao cliente pelo valor da multa mais a **taxa administrativa** (padrão de 20%, ajustável em **🧾 Faturamento › ⚙️ Parâmetros**).",
+        "A cobrança ao cliente vira conta a receber no Financeiro; nada é cobrado sozinho.",
+        "A indicação do condutor ao órgão é feita por uma pessoa, fora do sistema; aqui fica o registro e o prazo."
+      ],
+      "duvidas": [
+        [
+          "O sistema não achou o cliente da multa.",
+          "Não havia saída registrada para aquele carro na data da infração. Confira a data ou informe o responsável à mão."
+        ]
+      ],
+      "chaves": [
+        "multa",
+        "infração",
+        "indicar condutor",
+        "taxa administrativa",
+        "detran"
+      ]
+    },
+    {
+      "id": "ordens-de-servico",
+      "titulo": "Ordens de serviço (manutenção)",
+      "aba": "frOS",
+      "rotulo": "🔧 Ordens de serviço",
+      "acesso": {
+        "perms": [
+          "manutencao.ver"
+        ],
+        "nota": "Abrir e alterar OS: permissão de editar a manutenção. **Aprovar o orçamento**: permissão de aprovar a manutenção."
+      },
+      "serve": "Controlar a manutenção de cada carro, do pedido até a saída da oficina, com orçamento aprovado por uma pessoa.",
+      "tarefas": [
+        {
+          "titulo": "Abrir uma ordem de serviço",
+          "passos": [
+            "Abra **🚗 Frota** e clique na aba **🔧 Ordens de serviço**.",
+            "Clique em **➕ Nova OS**.",
+            "Escolha o carro, descreva o problema, a oficina e a previsão.",
+            "Salve. A OS começa como **aberta**."
+          ]
+        },
+        {
+          "titulo": "Acompanhar e aprovar",
+          "passos": [
+            "Use os cartões do alto: **OS em aberto**, **Aguardando aprovação**, **Aprovadas (a iniciar)**, **Na oficina** e **Passaram da previsão**.",
+            "Abra a OS, lance o orçamento (peças e serviços) e envie para aprovação.",
+            "Quem tem a permissão aprova. Depois, a OS vai para execução e é concluída."
+          ]
+        }
+      ],
+      "regras": [
+        "Caminho da OS: aberta → orçamento (aguardando aprovação) → aprovada → em execução → concluída.",
+        "O orçamento só segue com a aprovação de uma pessoa autorizada.",
+        "Enquanto a OS está em execução, o carro fica como **Em manutenção** e não entra na disponibilidade.",
+        "As revisões que estão chegando aparecem nesta aba, calculadas pela última revisão e pelo intervalo de km/meses de cada carro."
+      ],
+      "duvidas": [
+        [
+          "Não vejo esta aba.",
+          "Você não tem a permissão de ver a manutenção."
+        ]
+      ],
+      "chaves": [
+        "ordem de serviço",
+        "os",
+        "manutenção",
+        "oficina",
+        "orçamento",
+        "revisão"
+      ]
+    },
+    {
+      "id": "assistencia",
+      "titulo": "Assistência 24h",
+      "aba": "frAss",
+      "rotulo": "🆘 Assistência 24h",
+      "acesso": {
+        "perms": [
+          "assistencia.ver",
+          "assistencia.atender"
+        ],
+        "nota": "Atender os chamados exige a permissão de atender a Assistência 24h."
+      },
+      "serve": "Atender o cliente que teve um problema com o carro na rua: pane, pneu, guincho, chave, acidente.",
+      "tarefas": [
+        {
+          "titulo": "Abrir e atender um chamado",
+          "passos": [
+            "Abra **🚗 Frota** e clique na aba **🆘 Assistência 24h**.",
+            "Clique em **➕ Novo chamado** (ou em **🙋 Abrir e assumir** num pedido que o cliente fez pelo site).",
+            "Use **🔎 Achar pelo contrato ativo** para puxar o carro e o cliente. Informe o local e o problema.",
+            "Clique em **➕ Despachar prestador** para registrar o guincho ou o socorro. Marque **📍 Chegou** e **✅ Concluído** conforme acontece.",
+            "Se precisar, use **🚚 Carro reserva (entrega na Logística)**, **🔧 Abrir OS de manutenção** ou **🛡️ Registrar sinistro**.",
+            "No fim, clique em **🔒 Encerrar**."
+          ]
+        }
+      ],
+      "regras": [
+        "Prazo-alvo da primeira resposta: 120 minutos a partir do pedido do cliente (o administrador pode alterar).",
+        "Caminho do chamado: aberto → em atendimento → prestador a caminho → resolvido no local ou encerrado.",
+        "Não há integração com guincho ou seguradora: o prestador é chamado por telefone e registrado aqui."
+      ],
+      "duvidas": [
+        [
+          "O cliente consegue pedir socorro sozinho?",
+          "Sim, pela Minha conta do site. O pedido aparece nesta aba para alguém assumir."
+        ]
+      ],
+      "chaves": [
+        "assistência",
+        "socorro",
+        "guincho",
+        "pane",
+        "24h",
+        "chamado",
+        "carro reserva"
+      ]
+    },
+    {
+      "id": "sinistros",
+      "titulo": "Sinistros e seguros",
+      "aba": "frSin",
+      "rotulo": "🛡️ Sinistros e seguros",
+      "acesso": {
+        "perms": [
+          "sinistros.ver"
+        ],
+        "nota": "Registrar e alterar: permissão de editar sinistros. **Decisões com dinheiro** (indenização, cobrar o cliente): permissão de decidir sinistros."
+      },
+      "serve": "Registrar acidentes, roubos e avarias, acompanhar a seguradora e guardar as apólices de seguro.",
+      "tarefas": [
+        {
+          "titulo": "Registrar um sinistro",
+          "passos": [
+            "Abra **🚗 Frota** e clique na aba **🛡️ Sinistros e seguros**.",
+            "Em **🚨 Sinistros**, clique em **➕ Registrar sinistro**.",
+            "Informe o carro, a data, o tipo, o local e o que aconteceu. Use **➕ Terceiro** para os outros envolvidos.",
+            "Clique em **Registrar**. Depois, anexe o boletim e as fotos em **📎 Anexos**."
+          ]
+        },
+        {
+          "titulo": "Acompanhar o sinistro",
+          "passos": [
+            "Abra o sinistro.",
+            "Use **🚧 Carro parado (Sinistrado)** para tirar o carro da disponibilidade e **✅ Liberar carro na Frota** quando voltar.",
+            "Use **🔧 Abrir OS de sinistro** para o conserto.",
+            "Em **⚖️ Decisão da seguradora** e em **🧾 Cobrar o cliente (franquia / avaria)**, quem tem a permissão registra a decisão."
+          ]
+        },
+        {
+          "titulo": "Cadastrar uma apólice",
+          "passos": [
+            "Clique em **📄 Apólices de seguro** e em **➕ Nova apólice**.",
+            "Informe a seguradora, o número, a vigência, o prêmio e os carros cobertos. Salve."
+          ]
+        }
+      ],
+      "regras": [
+        "Não há integração com seguradoras: tudo é lançado à mão.",
+        "Decisões com dinheiro só por quem tem a permissão de decidir sinistros. O Lion nunca decide.",
+        "A cobrança ao cliente e o prêmio do seguro viram lançamentos **em aberto** no Financeiro; nada é pago ou cobrado sozinho."
+      ],
+      "duvidas": [
+        [
+          "Não vejo esta aba.",
+          "Você não tem a permissão de ver sinistros."
+        ]
+      ],
+      "chaves": [
+        "sinistro",
+        "acidente",
+        "roubo",
+        "seguro",
+        "apólice",
+        "franquia",
+        "seguradora",
+        "boletim"
+      ]
+    },
+    {
+      "id": "combustivel",
+      "titulo": "Combustível e pedágio",
+      "aba": "frComb",
+      "rotulo": "⛽ Combustível e pedágio",
+      "acesso": {
+        "perms": [
+          "frota.ver"
+        ],
+        "nota": "Lançar e importar exige a permissão de editar a Frota."
+      },
+      "serve": "Registrar os abastecimentos e os pedágios de cada carro e acompanhar o consumo.",
+      "tarefas": [
+        {
+          "titulo": "Lançar um abastecimento ou pedágio",
+          "passos": [
+            "Abra **🚗 Frota** e clique na aba **⛽ Combustível e pedágio**.",
+            "Escolha **⛽ Abastecimentos** ou **🛣️ Pedágios**.",
+            "Informe o carro, a data, o km, os litros e o valor e clique em **Lançar**."
+          ]
+        },
+        {
+          "titulo": "Importar o arquivo do cartão de combustível ou da tag de pedágio",
+          "passos": [
+            "Clique em **📤 Importar arquivo**.",
+            "Envie o arquivo recebido da operadora e confira antes de confirmar."
+          ]
+        }
+      ],
+      "regras": [
+        "O consumo (km/l) é calculado entre dois abastecimentos de tanque cheio com km informado.",
+        "“Pago pelo cliente” entra só no consumo, não no custo do carro.",
+        "Integração direta com cartão de combustível e tag de pedágio **ainda não está disponível**: use a importação de arquivo."
+      ],
+      "duvidas": [
+        [
+          "O consumo não aparece.",
+          "Faltam dois abastecimentos de tanque cheio com o km informado."
+        ]
+      ],
+      "chaves": [
+        "combustível",
+        "abastecimento",
+        "pedágio",
+        "consumo",
+        "km por litro",
+        "tag"
+      ]
+    },
+    {
+      "id": "entregas",
+      "titulo": "Entregas e retiradas (logística)",
+      "aba": "frLog",
+      "rotulo": "🚚 Entregas e retiradas",
+      "acesso": {
+        "perms": [
+          "logistica.ver"
+        ],
+        "nota": "Agendar e alterar exige a permissão de gerenciar a logística."
+      },
+      "serve": "Organizar quem leva o carro até o cliente e quem busca, com endereço e horário.",
+      "tarefas": [
+        {
+          "titulo": "Agendar uma entrega ou retirada",
+          "passos": [
+            "Abra **🚗 Frota** e clique na aba **🚚 Entregas e retiradas**.",
+            "Veja as sugestões: reservas aprovadas ou confirmadas com entrega ou retirada pedida.",
+            "Clique em **Agendar**, escolha o motorista, a data e o horário.",
+            "No dia, registre a conclusão."
+          ]
+        }
+      ],
+      "regras": [
+        "As sugestões vêm das reservas aprovadas/confirmadas (início = entrega, fim = retirada) e das saídas da Frota com devolução prevista.",
+        "Agendar aqui não muda a reserva nem a situação do carro: a saída e a devolução continuam sendo registradas na ficha do carro."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nada agendado no período”.",
+          "Não há entrega nem retirada marcada para as datas mostradas."
+        ]
+      ],
+      "chaves": [
+        "entrega",
+        "retirada",
+        "logística",
+        "motorista",
+        "leva e traz"
+      ]
+    },
+    {
+      "id": "preventiva",
+      "titulo": "Manutenção preventiva",
+      "aba": "frPrev",
+      "rotulo": "🗓️ Preventiva",
+      "acesso": {
+        "perms": [
+          "frota.ver"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de editar a Frota."
+      },
+      "serve": "Cadastrar o plano de manutenção de cada modelo (o que trocar e de quanto em quanto) para o sistema avisar antes de vencer.",
+      "tarefas": [
+        {
+          "titulo": "Criar um plano de manutenção",
+          "passos": [
+            "Abra **🚗 Frota** e clique na aba **🗓️ Preventiva**.",
+            "Clique em **➕ Novo plano** e escolha o modelo.",
+            "Use **➕ Item** para cada serviço do manual do fabricante (troca de óleo, filtros, correia, velas, fluido de freio, rodízio de pneus), com o intervalo em km e/ou meses.",
+            "Clique em **Salvar plano**."
+          ]
+        }
+      ],
+      "regras": [
+        "O aviso usa o km atual do carro e a data do último serviço registrado.",
+        "O plano só avisa: abrir a ordem de serviço é decisão de uma pessoa."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum plano cadastrado”.",
+          "Cadastre o plano do modelo com os itens do manual do fabricante."
+        ]
+      ],
+      "chaves": [
+        "preventiva",
+        "plano de manutenção",
+        "troca de óleo",
+        "revisão programada"
+      ]
+    },
+    {
+      "id": "documentos-chaves",
+      "titulo": "Documentos e chaves",
+      "aba": "frDocs",
+      "rotulo": "📄 Documentos e chaves",
+      "acesso": {
+        "perms": [
+          "frota.ver"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de editar a Frota."
+      },
+      "serve": "Controlar os documentos de cada carro (seguro, licenciamento) e onde está cada chave.",
+      "tarefas": [
+        {
+          "titulo": "Conferir documentos e chaves",
+          "passos": [
+            "Abra **🚗 Frota** e clique na aba **📄 Documentos e chaves**.",
+            "Veja os avisos de documentos de seguro duplicados e de parcelas de apólice lançadas no Financeiro.",
+            "Para ligar um documento à apólice certa, clique em **🔗 Ligar à apólice**.",
+            "No controle de chaves, registre com quem a chave ficou e clique em **devolver** quando voltar."
+          ]
+        }
+      ],
+      "regras": [
+        "O sistema só aponta o que parece repetido: ligar é decisão de uma pessoa.",
+        "Chave perdida é marcada como **extraviada**, e fica registrado."
+      ],
+      "duvidas": [
+        [
+          "Não consigo ligar o documento.",
+          "É preciso a permissão de editar a Frota (e a do Financeiro, quando envolve parcela)."
+        ]
+      ],
+      "chaves": [
+        "documentos do carro",
+        "chave",
+        "crlv",
+        "apólice",
+        "chave reserva"
+      ]
+    },
+    {
+      "id": "revisao-lote",
+      "titulo": "Revisão em lote",
+      "aba": "frRevLote",
+      "rotulo": "✅ Revisão em lote",
+      "acesso": {
+        "perms": [
+          "frota.ver"
+        ],
+        "nota": "Marcar como revisado exige a permissão de editar a Frota."
+      },
+      "serve": "Passar, numa fila só, por todos os avisos de conferência da frota (custo fixo, seguros repetidos, parcelas de prêmio).",
+      "tarefas": [
+        {
+          "titulo": "Revisar os avisos",
+          "passos": [
+            "Abra **🚗 Frota** e clique na aba **✅ Revisão em lote**.",
+            "Leia cada aviso e abra o carro para conferir.",
+            "Corrija o que for preciso e clique em **✅ Já revisei**."
+          ]
+        }
+      ],
+      "regras": [
+        "A fila só mostra avisos; nenhuma correção é feita sozinha."
+      ],
+      "duvidas": [
+        [
+          "A fila está vazia.",
+          "Não há aviso pendente de conferência."
+        ]
+      ],
+      "chaves": [
+        "revisão em lote",
+        "conferência",
+        "custo fixo"
+      ]
+    },
+    {
+      "id": "renovacao-venda",
+      "titulo": "Renovação e venda de veículos",
+      "aba": "frVenda",
+      "rotulo": "🏷️ Renovação e venda",
+      "acesso": {
+        "perms": [
+          "frota.ver"
+        ],
+        "nota": "Iniciar e concluir a venda ou a baixa exige a permissão de vender veículos."
+      },
+      "serve": "Decidir a hora de trocar cada carro e conduzir a venda ou a baixa (desmobilização).",
+      "tarefas": [
+        {
+          "titulo": "Ver quais carros estão na hora de trocar",
+          "passos": [
+            "Abra **🚗 Frota** e clique na aba **🏷️ Renovação e venda**.",
+            "Ajuste a política (idade e km máximos) e clique em **Salvar política**.",
+            "Veja a lista dos carros que passaram da política, com o custo de operação de cada um."
+          ]
+        },
+        {
+          "titulo": "Vender ou dar baixa em um carro",
+          "passos": [
+            "Na lista, clique em **Iniciar** (ou, na ficha do carro, em **🏷️ Iniciar venda ou baixa**).",
+            "Escolha o tipo de baixa e registre as propostas recebidas.",
+            "Com a venda fechada, clique em **Concluir**. Se desistiu, **Cancelar desmobilização**."
+          ]
+        }
+      ],
+      "regras": [
+        "O custo de operação soma manutenção, peças, fornecedores, multas não cobradas, custo fixo, combustível e pedágios.",
+        "A venda é decisão de uma pessoa com a permissão. O recebimento entra no Financeiro como lançamento em aberto."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Sem carros ativos”.",
+          "Não há veículo ativo cadastrado."
+        ]
+      ],
+      "chaves": [
+        "venda de veículo",
+        "renovação de frota",
+        "desmobilização",
+        "baixa",
+        "seminovo"
+      ]
+    },
+    {
+      "id": "pneus",
+      "titulo": "Pneus",
+      "aba": "frPneus",
+      "rotulo": "🛞 Pneus",
+      "acesso": {
+        "perms": [
+          "frota.ver"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de editar a Frota."
+      },
+      "serve": "Controlar cada pneu: em que carro está, quanto rodou, o sulco e o custo por km.",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar e acompanhar pneus",
+          "passos": [
+            "Abra **🚗 Frota** e clique na aba **🛞 Pneus**.",
+            "Clique em **➕ Cadastrar pneu** e informe marca, medida, custo e o carro onde foi montado.",
+            "A cada medição, registre o sulco. Use **Registrar rodízio** quando mudar os pneus de posição.",
+            "Veja em **💰 Custo por km por marca e modelo** qual pneu rende mais."
+          ]
+        }
+      ],
+      "regras": [
+        "Limite de troca padrão: 1,6 mm de sulco (norma do CONTRAN). Cada pneu pode ter um limite maior.",
+        "O km do pneu soma todas as montagens."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum pneu”.",
+          "Ainda não há pneu cadastrado."
+        ]
+      ],
+      "chaves": [
+        "pneu",
+        "sulco",
+        "rodízio",
+        "custo por km"
+      ]
+    },
+    {
+      "id": "recall",
+      "titulo": "Recall",
+      "aba": "frRecall",
+      "rotulo": "📢 Recall",
+      "acesso": {
+        "perms": [
+          "frota.ver"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de editar a Frota."
+      },
+      "serve": "Registrar as campanhas de recall dos fabricantes e saber quais carros da frota ainda precisam ser levados.",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar uma campanha de recall",
+          "passos": [
+            "Abra **🚗 Frota** e clique na aba **📢 Recall**.",
+            "Clique em **➕ Cadastrar campanha** e copie os dados do aviso oficial do fabricante.",
+            "Se tiver a lista de chassis, informe. Clique em **🔎 Procurar carros de novo** para o sistema achar os carros afetados.",
+            "Em **⚠️ Carros pendentes**, registre quando cada carro for atendido."
+          ]
+        }
+      ],
+      "regras": [
+        "O cadastro é manual: o sistema não consulta o fabricante.",
+        "Com a lista de chassis, só entram os carros da lista; sem a lista, vale marca + modelo + ano."
+      ],
+      "duvidas": [
+        [
+          "Um carro entrou e não devia.",
+          "Informe a lista de chassis da campanha para restringir."
+        ]
+      ],
+      "chaves": [
+        "recall",
+        "campanha do fabricante",
+        "chassi"
+      ]
+    },
+    {
+      "id": "garantias",
+      "titulo": "Garantias de serviços",
+      "aba": "frGarantia",
+      "rotulo": "🔰 Garantias",
+      "acesso": {
+        "perms": [
+          "manutencao.ver"
+        ],
+        "nota": "Registrar e acionar garantia exige a permissão de editar a manutenção."
+      },
+      "serve": "Não pagar duas vezes pelo mesmo conserto: o sistema avisa quando um defeito volta dentro da garantia.",
+      "tarefas": [
+        {
+          "titulo": "Registrar e acionar a garantia",
+          "passos": [
+            "Ao concluir uma OS, abra **🔧 Ordens de serviço**, entre na OS e use **🔰 Garantia** para informar o prazo dado pela oficina ou pelo fabricante.",
+            "Abra **🚗 Frota › 🔰 Garantias** para ver as garantias em vigor.",
+            "Em **⚠️ Defeito que voltou dentro da garantia**, clique em **acionar garantia** ou em **não é o mesmo defeito** (com o motivo).",
+            "Depois, registre se a oficina **aceitou** ou **recusou**."
+          ]
+        }
+      ],
+      "regras": [
+        "O sistema só avisa. Acionar a garantia com a oficina é feito por uma pessoa."
+      ],
+      "duvidas": [
+        [
+          "Não vejo esta aba.",
+          "Você não tem a permissão de ver a manutenção."
+        ]
+      ],
+      "chaves": [
+        "garantia",
+        "defeito voltou",
+        "retrabalho",
+        "oficina"
+      ]
+    },
+    {
+      "id": "checklist",
+      "titulo": "Checklist do motorista",
+      "aba": "frChecklist",
+      "rotulo": "📋 Checklist",
+      "acesso": {
+        "perms": [
+          "frota.ver"
+        ],
+        "nota": "Montar o checklist: permissão de editar a Frota. **Conferir** o checklist enviado: permissão de conferir checklists."
+      },
+      "serve": "Definir os itens que o motorista autorizado confere antes de sair com o carro e conferir o que ele enviou.",
+      "tarefas": [
+        {
+          "titulo": "Montar o checklist",
+          "passos": [
+            "Abra **🚗 Frota** e clique na aba **📋 Checklist**.",
+            "Use **➕ Item** para incluir e **↑ ↓** para ordenar.",
+            "Clique em **💾 Salvar checklist**."
+          ]
+        },
+        {
+          "titulo": "Conferir um checklist enviado",
+          "passos": [
+            "Em “aguardando conferência”, abra o checklist enviado pelo motorista e veja as fotos.",
+            "Clique em **✅ Conferida (km passa a valer)** ou em **⚠️ Com divergência** (e escreva o que divergiu)."
+          ]
+        }
+      ],
+      "regras": [
+        "O motorista autorizado marca o checklist e tira as fotos pelo celular, na Minha conta do site (🪪 Motorista).",
+        "O checklist enviado vira uma vistoria de saída **aguardando conferência**: não muda o km do carro até uma pessoa conferir."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum checklist aguardando”.",
+          "Nenhum motorista enviou checklist ainda."
+        ]
+      ],
+      "chaves": [
+        "checklist",
+        "motorista",
+        "vistoria de saída",
+        "conferência"
+      ]
+    },
+    {
+      "id": "rentabilidade",
+      "titulo": "Rentabilidade por veículo",
+      "aba": "frRent",
+      "rotulo": "📈 Rentabilidade",
+      "acesso": {
+        "perms": [
+          "painel.ver",
+          "financeiro.ver"
+        ]
+      },
+      "serve": "Ver quanto cada carro rendeu e quanto custou no período.",
+      "tarefas": [
+        {
+          "titulo": "Consultar a rentabilidade",
+          "passos": [
+            "Abra **🚗 Frota** e clique na aba **📈 Rentabilidade**.",
+            "Escolha o período.",
+            "Leia, por carro, a receita, os custos e o resultado."
+          ]
+        }
+      ],
+      "regras": [
+        "Receita = valor da locação lançado na saída do carro (dividido pelos dias do período) + cobranças do Financeiro com a placa.",
+        "Custos = manutenções feitas + pagamentos a fornecedores com a placa + multas não cobradas + custo fixo + combustível e pedágios."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum veículo no período”.",
+          "Não houve movimento com os carros nas datas escolhidas."
+        ]
+      ],
+      "chaves": [
+        "rentabilidade",
+        "lucro por carro",
+        "custo por carro",
+        "receita por veículo"
+      ]
+    },
+    {
+      "id": "importar",
+      "titulo": "Importar planilha de veículos",
+      "aba": "frImport",
+      "rotulo": "📤 Importar planilha",
+      "acesso": {
+        "perms": [
+          "frota.editar"
+        ]
+      },
+      "serve": "Trazer de uma vez a lista de veículos exportada do sistema de locação antigo.",
+      "tarefas": [
+        {
+          "titulo": "Importar a planilha",
+          "passos": [
+            "Abra **🚗 Frota** e clique na aba **📤 Importar planilha**.",
+            "Exporte a lista de veículos do sistema de locação em Excel (.xlsx) e escolha o arquivo.",
+            "Clique em **🔍 Conferir antes** para ver o que vai entrar e o que tem erro.",
+            "Clique em **📤 Importar**."
+          ]
+        }
+      ],
+      "regras": [
+        "As colunas são reconhecidas pelo título. A **Placa** é obrigatória.",
+        "Carro que já existe (mesma placa) é atualizado, não duplicado."
+      ],
+      "duvidas": [
+        [
+          "A conferência apontou erros.",
+          "Corrija a planilha (por exemplo, placa em branco) e envie de novo."
+        ]
+      ],
+      "chaves": [
+        "importar veículos",
+        "planilha",
+        "excel",
+        "migração da frota"
+      ]
+    }
+  ]
+}

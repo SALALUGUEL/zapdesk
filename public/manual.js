@@ -19,7 +19,7 @@
   const celular = () => window.matchMedia('(max-width: 800px)').matches;
   const MIN = 2;
   const SEM_ACESSO = '🔒 Sem acesso — você ainda não tem acesso a esta função. Para usar, peça ao seu superior ou ao administrador.';
-  const ABA_ATTR = /pane$|^dp$|tab$|^sub$/i; // data-fpane, data-cpane, data-dp, data-p170tab, data-sub…
+  const ABA_ATTR = /pane$|^dp$|tab$|sub$|^ct$/i; // data-fpane, data-cpane, data-dp, data-p170tab, data-rsub, data-ct…
 
   const E = { indice: null, pedindoIndice: null, mods: new Map(), pedindo: new Map(), busca: null, pedindoTudo: null, rota: { mod: '', cap: '' }, termo: '' };
 

@@ -1,0 +1,243 @@
+{
+  "id": "documentos",
+  "titulo": "Documentos da empresa",
+  "icone": "📁",
+  "grupo": "sistema",
+  "btn": "#btnGed",
+  "dlg": "gedDlg",
+  "acesso": {
+    "perms": [
+      "ged.ver",
+      "ged.gerenciar"
+    ]
+  },
+  "resumo": "Arquivo dos documentos da empresa: pastas, busca em todos os módulos, vencimentos, modelos e controle de quem acessa.",
+  "capitulos": [
+    {
+      "id": "repositorio",
+      "titulo": "Repositório",
+      "aba": "gedRepo",
+      "rotulo": "📁 Repositório",
+      "acesso": {
+        "perms": [
+          "ged.ver",
+          "ged.gerenciar"
+        ],
+        "nota": "Guardar e alterar documentos exige a permissão de gerenciar os Documentos. Documentos com a etiqueta “confidencial” exigem permissão própria."
+      },
+      "serve": "Guardar os documentos da empresa que não moram em outro módulo: contratos com fornecedores, imóveis, licenças, laudos, políticas.",
+      "tarefas": [
+        {
+          "titulo": "Guardar um documento",
+          "passos": [
+            "Abra **📁 Documentos**. A aba **📁 Repositório** abre primeiro.",
+            "Crie as pastas com **➕ Pasta** (ou **💡 Criar pastas sugeridas**).",
+            "Clique em **➕ Novo documento**, escolha o arquivo, a pasta, a validade e a etiqueta. Salve."
+          ]
+        }
+      ],
+      "regras": [
+        "Os arquivos são guardados protegidos.",
+        "Documento **confidencial** só abre para quem tem essa permissão. **Restrito** só aparece para as pessoas escolhidas.",
+        "Documento não é apagado sem registro."
+      ],
+      "duvidas": [
+        [
+          "Onde ficam os documentos dos clientes?",
+          "Na ficha do cliente, em **📇 Clientes**."
+        ]
+      ],
+      "chaves": [
+        "documento",
+        "arquivo",
+        "pasta",
+        "ged",
+        "confidencial"
+      ]
+    },
+    {
+      "id": "busca",
+      "titulo": "Busca única de documentos",
+      "aba": "gedBusca",
+      "rotulo": "🔎 Busca única",
+      "acesso": {
+        "perms": [
+          "ged.ver",
+          "ged.gerenciar"
+        ]
+      },
+      "serve": "Procurar um documento em todos os módulos de uma vez.",
+      "tarefas": [
+        {
+          "titulo": "Buscar",
+          "passos": [
+            "Abra **📁 Documentos** e clique na aba **🔎 Busca única**.",
+            "Digite o que procura e clique em **🔎 Buscar**.",
+            "Clique no resultado: o arquivo abre pelo módulo de origem."
+          ]
+        }
+      ],
+      "regras": [
+        "Cada módulo continua com a própria permissão: o que você não pode abrir lá não aparece aqui."
+      ],
+      "duvidas": [
+        [
+          "Não achei um documento que existe.",
+          "Ele pode estar num módulo a que você não tem acesso."
+        ]
+      ],
+      "chaves": [
+        "buscar documento",
+        "procurar arquivo"
+      ]
+    },
+    {
+      "id": "vencimentos",
+      "titulo": "Vencimentos",
+      "aba": "gedVenc",
+      "rotulo": "⏰ Vencimentos",
+      "acesso": {
+        "perms": [
+          "ged.ver",
+          "ged.gerenciar"
+        ]
+      },
+      "serve": "Ver os documentos vencidos e os que vão vencer, de todos os módulos.",
+      "tarefas": [
+        {
+          "titulo": "Conferir",
+          "passos": [
+            "Abra **📁 Documentos** e clique na aba **⏰ Vencimentos**.",
+            "Ajuste a antecedência e clique em **Salvar**.",
+            "Abra o documento e providencie a renovação."
+          ]
+        }
+      ],
+      "regras": [
+        "Entram os documentos com validade que você pode ver: repositório, empresas, RH, certidões das licitações, apólices da frota."
+      ],
+      "duvidas": [
+        [
+          "Um documento não apareceu.",
+          "Ele não tem validade informada, ou é de um módulo que você não vê."
+        ]
+      ],
+      "chaves": [
+        "vencimento de documento",
+        "validade",
+        "renovar"
+      ]
+    },
+    {
+      "id": "modelos",
+      "titulo": "Modelos",
+      "aba": "gedModelos",
+      "rotulo": "📝 Modelos",
+      "acesso": {
+        "perms": [
+          "ged.ver",
+          "ged.gerenciar"
+        ],
+        "nota": "Guardar e alterar documentos exige a permissão de gerenciar os Documentos."
+      },
+      "serve": "Criar modelos de declarações, notificações e termos e gerar o PDF.",
+      "tarefas": [
+        {
+          "titulo": "Criar um modelo e gerar o documento",
+          "passos": [
+            "Abra **📁 Documentos** e clique na aba **📝 Modelos**.",
+            "Clique em **➕ Novo modelo** e escreva o texto.",
+            "Gere o documento: o PDF fica guardado no repositório, com número."
+          ]
+        }
+      ],
+      "regras": [
+        "Nenhum modelo vem pronto: o texto é escrito pela empresa."
+      ],
+      "duvidas": [
+        [
+          "O PDF gerado pode ser alterado?",
+          "Não. Gere um novo, se precisar."
+        ]
+      ],
+      "chaves": [
+        "modelo de documento",
+        "declaração",
+        "termo",
+        "pdf"
+      ]
+    },
+    {
+      "id": "retencao",
+      "titulo": "Retenção de documentos",
+      "aba": "gedRet",
+      "rotulo": "🗄️ Retenção",
+      "acesso": {
+        "perms": [
+          "ged.ver",
+          "ged.gerenciar"
+        ]
+      },
+      "serve": "Ver os documentos que já passaram do prazo de guarda.",
+      "tarefas": [
+        {
+          "titulo": "Consultar",
+          "passos": [
+            "Abra **📁 Documentos** e clique na aba **🗄️ Retenção**.",
+            "Leia a lista.",
+            "Decida com a direção o que fazer com cada um."
+          ]
+        }
+      ],
+      "regras": [
+        "O relatório é só informativo: nada é apagado nem arquivado sozinho.",
+        "Os prazos vêm das políticas de retenção do **🛡️ Compliance**."
+      ],
+      "duvidas": [
+        [
+          "De onde vem o prazo?",
+          "De **🛡️ Compliance › 🗄️ Retenção**."
+        ]
+      ],
+      "chaves": [
+        "retenção de documentos",
+        "prazo de guarda"
+      ]
+    },
+    {
+      "id": "quem-acessa",
+      "titulo": "Quem acessa",
+      "aba": "gedAcesso",
+      "rotulo": "👥 Quem acessa",
+      "acesso": {
+        "perms": [
+          "ged.ver",
+          "ged.gerenciar"
+        ]
+      },
+      "serve": "Ver quem pode ver, gerenciar e abrir documentos confidenciais.",
+      "tarefas": [
+        {
+          "titulo": "Conferir",
+          "passos": [
+            "Abra **📁 Documentos** e clique na aba **👥 Quem acessa**.",
+            "Leia a lista de pessoas por tipo de acesso.",
+            "Para mudar, o administrador usa **⚙️ Ajustes › Usuários**."
+          ]
+        }
+      ],
+      "regras": [
+        "“Gerenciar” inclui ver. “Confidencial” libera os documentos com essa etiqueta."
+      ],
+      "duvidas": [
+        [
+          "Quem vê os documentos restritos?",
+          "Só as pessoas escolhidas em cada documento."
+        ]
+      ],
+      "chaves": [
+        "acesso a documentos"
+      ]
+    }
+  ]
+}
