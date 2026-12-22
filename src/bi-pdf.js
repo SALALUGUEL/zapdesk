@@ -7,7 +7,7 @@
 // Documentação: docs/BI.md ("SAL BI r2").
 // ---------------------------------------------------------------------------
 import { toWinAnsi, textWidth, wrap } from './ged/pdf.js';
-import { logoPdf, AREA_MM } from './core/marca.js'; // 163: logo oficial SAL no alto da 1ª página (cfg.marca)
+import { logoPdf, AREA_MM, imagemPdfObjeto, LARGURA_MM } from './core/marca.js'; // 163: logo oficial SAL no alto da 1ª página (cfg.marca)
 
 const PW = 841.89; const PH = 595.28; const M = 30;
 const escBytes = (bytes) => {
@@ -82,6 +82,10 @@ export function buildTablePdf(cfg) {
   const text = (x, y, size, bold, str) => { op(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${x.toFixed(2)} ${y.toFixed(2)} Td (`); op(escBytes(toWinAnsi(str))); op(') Tj ET\n'); };
   let y = PH - M;
   if (cfg.marca) { const lg = logoPdf(M, y); op(lg.ops); y -= lg.altura + (AREA_MM * 72) / 25.4; }
+  // 176: logo próprio (empresa que não é a marca SAL), vindo de marcaPdf()
+  const proprio = !cfg.marca && cfg.logo ? cfg.logo : null;
+  const proprioTopo = y;
+  if (proprio) y -= Math.min((LARGURA_MM * 72 / 25.4) * proprio.altura / proprio.largura, 25 * 72 / 25.4) + (AREA_MM * 72) / 25.4;
   // cabeçalho do relatório (só na 1ª página)
   for (const ln of wrap(pdfSafe(cfg.title || 'Relatório'), 13, avail, true)) { y -= 16; text(M, y, 13, true, ln); }
   y -= 4;
@@ -133,11 +137,13 @@ export function buildTablePdf(cfg) {
   const fontR = add(Buffer.from('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'));
   const fontB = add(Buffer.from('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'));
   const kids = [];
+  const im = proprio ? imagemPdfObjeto(proprio, add) : null;
+  if (im) pages[0].unshift(Buffer.from(`q ${im.largura.toFixed(2)} 0 0 ${im.altura.toFixed(2)} ${M} ${(proprioTopo - im.altura).toFixed(2)} cm /Im1 Do Q\n`));
   pages.forEach((ops, idx) => {
     const foot = fitText(pdfSafe(`${cfg.footer ? `${cfg.footer} · ` : ''}página ${idx + 1} de ${total}`), 7, avail);
     const stream = Buffer.concat([...ops, Buffer.from('BT /F1 7 Tf '), Buffer.from(`${M} ${(M - 4).toFixed(2)} Td (`), escBytes(toWinAnsi(foot)), Buffer.from(') Tj ET\n')]);
     const content = add(Buffer.concat([Buffer.from(`<< /Length ${stream.length} >>\nstream\n`), stream, Buffer.from('\nendstream')]));
-    kids.push(add(Buffer.from(`<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /Font << /F1 ${fontR} 0 R /F2 ${fontB} 0 R >> >> /Contents ${content} 0 R >>`)));
+    kids.push(add(Buffer.from(`<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /Font << /F1 ${fontR} 0 R /F2 ${fontB} 0 R >>${im && idx === 0 ? ` /XObject << /Im1 ${im.ref} 0 R >>` : ''} >> /Contents ${content} 0 R >>`)));
   });
   objs[catalog - 1] = Buffer.from(`<< /Type /Catalog /Pages ${pagesObj} 0 R >>`);
   objs[pagesObj - 1] = Buffer.from(`<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(' ')}] /Count ${kids.length} >>`);

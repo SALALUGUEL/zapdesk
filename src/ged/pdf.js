@@ -7,7 +7,7 @@
 // Documentação: docs/SAL-DOCS.md
 // 163: opts.marca = true desenha o logo oficial SAL (vetor, cores do manual, 34 mm) no alto da 1ª página.
 // ---------------------------------------------------------------------------
-import { logoPdf, AREA_MM } from '../core/marca.js';
+import { logoPdf, AREA_MM, imagemPdfObjeto, LARGURA_MM } from '../core/marca.js';
 
 // Larguras (1/1000 em) da Helvetica para os caracteres 32..126 (AFM padrão).
 const W = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278,
@@ -89,6 +89,10 @@ export function buildPdf(blocks, opts = {}) {
   const bottom = M + 28;
   const logo = opts.marca ? logoPdf(M, PH - 40) : null;
   if (logo) y = PH - 40 - logo.altura - (AREA_MM * 72) / 25.4;
+  // 176: logo próprio (empresa que não é a marca SAL) — opts.logo vem de marcaPdf(); a altura é calculada antes do texto
+  const proprio = !logo && opts.logo ? opts.logo : null;
+  const proprioAlt = proprio ? Math.min((LARGURA_MM * 72 / 25.4) * proprio.altura / proprio.largura, 25 * 72 / 25.4) : 0;
+  if (proprio) y = PH - 40 - proprioAlt - (AREA_MM * 72) / 25.4;
   const push = (op) => pages[pages.length - 1].push(op);
   for (const b of blocks || []) {
     const [size, bold, align, after] = STYLE[b.kind] || STYLE.p;
@@ -115,9 +119,11 @@ export function buildPdf(blocks, opts = {}) {
   const fontR = add(Buffer.from('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'));
   const fontB = add(Buffer.from('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'));
   const kids = [];
+  const im = proprio ? imagemPdfObjeto(proprio, add) : null;
   pages.forEach((ops, idx) => {
     const parts = [];
     if (logo && idx === 0) parts.push(Buffer.from(logo.ops));
+    if (im && idx === 0) parts.push(Buffer.from(`q ${im.largura.toFixed(2)} 0 0 ${im.altura.toFixed(2)} ${M} ${(PH - 40 - im.altura).toFixed(2)} cm /Im1 Do Q\n`));
     for (const o of ops) {
       parts.push(Buffer.from(`BT /${o.bold ? 'F2' : 'F1'} ${o.size} Tf ${o.tw ? o.tw.toFixed(3) : 0} Tw ${o.x.toFixed(2)} ${o.y.toFixed(2)} Td (`), esc(o.bytes), Buffer.from(') Tj ET\n'));
     }
@@ -127,7 +133,7 @@ export function buildPdf(blocks, opts = {}) {
     }
     const stream = Buffer.concat(parts);
     const content = add(Buffer.concat([Buffer.from(`<< /Length ${stream.length} >>\nstream\n`), stream, Buffer.from('\nendstream')]));
-    kids.push(add(Buffer.from(`<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /Font << /F1 ${fontR} 0 R /F2 ${fontB} 0 R >> >> /Contents ${content} 0 R >>`)));
+    kids.push(add(Buffer.from(`<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /Font << /F1 ${fontR} 0 R /F2 ${fontB} 0 R >>${im && idx === 0 ? ` /XObject << /Im1 ${im.ref} 0 R >>` : ''} >> /Contents ${content} 0 R >>`)));
   });
   objs[catalog - 1] = Buffer.from(`<< /Type /Catalog /Pages ${pagesObj} 0 R >>`);
   objs[pagesObj - 1] = Buffer.from(`<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(' ')}] /Count ${kids.length} >>`);

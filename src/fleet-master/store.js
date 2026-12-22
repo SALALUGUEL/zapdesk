@@ -34,7 +34,7 @@ import { can, requirePerm, PermissionError } from '../core/permissions.js';
 import { ValidationError, NotFoundError, isEmail, digits, isCpf, isCnpj } from '../core/validate.js';
 import { scopeOf, unitInScope, unitClause, recordUnitFor, vehicleIdByPlate } from '../core/escopo.js';
 import { encrypt, decrypt, sniffMime } from '../crm/documents.js';
-import { ehMarcaSal, marcaDoc } from '../core/marca.js';
+import { ehMarcaSal, marcaDoc, marcaDocOuLogo, marcaPdf } from '../core/marca.js';
 import { botaoImprimir } from '../core/csp.js';
 import * as C from './calc.js';
 import { createDraft as createDraft168, draftEmitHooks, draftDiscardHooks } from '../faturamento-completo.js'; // 171: rascunho pelo Faturamento
@@ -1333,7 +1333,7 @@ export async function measurementPdf(cid, actor, id) {
     criterios: [['Cliente', `${m.customer_name} (${m.customer_doc})`], ['Empresa', e ? `${e.fantasia || e.razao} — CNPJ ${e.cnpj}` : ''], ['Período', `${brDt(x.period_from)} a ${brDt(x.period_to)}`], ['Situação', MEAS_STATUS[x.status]]],
     note: 'Documento prévio ao faturamento: confira os valores e responda aprovando ou pedindo ajuste.',
     columns: [{ label: 'Contrato', type: 'text' }, { label: 'Placa', type: 'text' }, { label: 'Descrição', type: 'text' }, { label: 'Valor', type: 'money' }],
-    rows, marca: ehMarcaSal(cid, e?.razao, e?.fantasia),
+    rows, ...marcaPdf(cid, [e?.razao, e?.fantasia]), // 176: logo SAL ou logo próprio
   }).buffer;
 }
 /** Enviar medição APROVADA por e-mail (SMTP do sistema; sem SMTP não envia nem registra — P-10). */
@@ -1524,7 +1524,7 @@ function ownDocHtml(cid, x, e, number, lines) {
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
 <style>body{font:14px system-ui,sans-serif;color:#111;max-width:800px;margin:24px auto;padding:0 16px}table{width:100%;border-collapse:collapse;margin:12px 0}td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left}td.n,th.n{text-align:right}h1{font-size:20px}.muted{color:#555}
 @media screen and (max-width:600px){table{display:block;overflow-x:auto}}@media print{button{display:none}}</style></head><body>
-${marcaDoc(sal, { faixa: true })}<h1>${esc(title)}</h1>
+${marcaDocOuLogo(cid, [e?.razao, e?.fantasia], { faixa: true })}<h1>${esc(title)}</h1>
 <p><b>${esc(e ? (e.razao || e.fantasia) : '')}</b>${e?.cnpj ? ` — CNPJ ${esc(e.cnpj)}` : ''}</p>
 <p>Cliente: <b>${esc(x.customer_name)}</b> — ${esc(x.customer_doc)}<br>Emissão: ${brDt(x.issue_date)} · Vencimento: <b>${brDt(x.due_date)}</b></p>
 <table><thead><tr><th>Descrição</th><th class="n">Valor</th></tr></thead><tbody>${lines.map((l) => `<tr><td>${esc(l.description)}</td><td class="n">${brl(l.cents)}</td></tr>`).join('')}</tbody>
@@ -1707,7 +1707,7 @@ export function masterPrintPage(cid, actor, id) {
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Contrato master nº ${d.number}</title>
 <style>body{font:13px system-ui,sans-serif;color:#111;max-width:900px;margin:24px auto;padding:0 16px}h1{font-size:20px}h2{font-size:15px;margin:18px 0 6px;border-bottom:2px solid #B62025}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:4px 6px;border-bottom:1px solid #e5e5e5;vertical-align:top}th{width:34%;color:#444;font-weight:600}
 @media screen and (max-width:600px){table{display:block;overflow-x:auto}}@media print{button{display:none}}</style></head><body>
-${marcaDoc(sal, { faixa: true })}<h1>Contrato master nº ${d.number} — ${esc(d.description)}</h1><p>Situação: <b>${esc(d.status_label)}</b></p>
+${marcaDocOuLogo(cid, [e?.razao, e?.fantasia], { faixa: true })}<h1>Contrato master nº ${d.number} — ${esc(d.description)}</h1><p>Situação: <b>${esc(d.status_label)}</b></p>
 ${MASTER_SECTIONS.map((s) => sec(s.label, fieldsTable(s.fields))).join('')}
 ${sec('Pessoas e papéis', list(d.pessoas, [['name', 'Nome'], ['doc', 'CPF/CNPJ'], ['role', 'Papel', (v) => ROLES[v] || v], ['phone', 'Telefone'], ['email', 'E-mail']]))}
 ${sec('Grupo faturamento', list(d.grupo, [['name', 'Cliente'], ['doc', 'CPF/CNPJ']]))}
@@ -1724,7 +1724,7 @@ export function contractPrintPage(cid, actor, id) {
   const calc = d.calc;
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Contrato ${m.number}/${d.seq}</title>
 <style>body{font:13px system-ui,sans-serif;max-width:800px;margin:24px auto;padding:0 16px}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:4px 6px;border-bottom:1px solid #e5e5e5}td.n{text-align:right}@media print{button{display:none}}</style></head><body>
-${marcaDoc(ehMarcaSal(cid, e?.razao, e?.fantasia), { faixa: true })}<h1>Contrato ${m.number}/${d.seq} — ${esc(d.plate)}</h1>
+${marcaDocOuLogo(cid, [e?.razao, e?.fantasia], { faixa: true })}<h1>Contrato ${m.number}/${d.seq} — ${esc(d.plate)}</h1>
 <p>Cliente: <b>${esc(m.customer_name)}</b> (${esc(m.customer_doc)})<br>Empresa: ${esc(e ? `${e.razao} — ${e.cnpj}` : '')}<br>Período: ${brDt(d.start_at)} a ${brDt(d.end_at)} · Situação: <b>${esc(d.status_label)}</b></p>
 <table><tr><th>Modelo</th><td>${esc(d.model_name || '')}</td></tr><tr><th>Valor período</th><td>${brl(d.period_cents)}</td></tr><tr><th>Franquia</th><td>${d.franchise_km || 0} km · ${brl(d.km_cents)}/km excedente</td></tr>
 <tr><th>Saída</th><td>${brDt(d.moved_out_at)} ${d.start_km != null ? `· ${d.start_km} km` : ''}</td></tr><tr><th>Devolução</th><td>${brDt(d.returned_at)} ${d.return_km != null ? `· ${d.return_km} km` : ''}</td></tr></table>

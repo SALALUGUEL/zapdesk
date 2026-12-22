@@ -24,7 +24,7 @@ import { requirePerm, PermissionError } from '../core/permissions.js';
 import { ValidationError, NotFoundError, fmtDoc, digits } from '../core/validate.js';
 import { anonymizeHooks } from '../crm/customers.js';
 import { brl } from '../lion/pricing.js';
-import { escHtml as esc, fmtDate, fmtDateTime, maskDoc, evidenceHtml, PAGE_CSS, marcaSalDe } from './store.js';
+import { escHtml as esc, fmtDate, fmtDateTime, maskDoc, evidenceHtml, PAGE_CSS, marcaSalDe, marcaHtmlDe } from './store.js';
 import { marcaHtml } from '../core/marca.js'; // 163: logo oficial SAL (docs/MARCA-SAL.md)
 
 export const AMENDMENT_TYPES = {
@@ -266,7 +266,7 @@ export function cancelAmendment(companyId, actor, contractId, id, reason) {
 /** Página do aditivo (impressão e link do cliente). */
 export function amendmentPage(a, { title, banner = '', extra = '', signatures = true } = {}) {
   const intact = sha(a.html) === a.sha256;
-  const marca = marcaSalDe(a) ? marcaHtml({ faixa: true }) : '';
+  const marca = marcaHtmlDe(a); // 176
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>${esc(title || a.number)}</title><style>${PAGE_CSS}</style></head><body>
 ${banner}

@@ -112,6 +112,7 @@ import '../core/indices-137.js'; // 137 (SAL CORE + QUALITY: índices medidos co
 import '../decisoes-172.js'; // 172 (decisões delegadas de 21/12/2026 como configuração padrão; migração 172_decisoes_padrao)
 import '../reservas-174.js'; import '../faturamento-174.js'; import '../crm/carteira-174.js'; // 174 (reservas: veículo/mapa/kanban/exportação; substituir fatura e alterar empresa; carteira de vendedores e anexos do condutor)
 import '../fleet-master/substituicao-175.js'; import '../reservas-175.js'; // 175 (fatura do master substituída herda o vínculo; anexos, PDF e e-mail da reserva)
+import '../sistema-176.js'; import '../reservas-176.js'; // 176 (regras de senha, regionais, preferências, logo por empresa; PDF da reserva pelo WhatsApp)
 import { sweepExpired } from './reservations.js';
 
 try {

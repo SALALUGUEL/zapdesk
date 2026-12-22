@@ -26,7 +26,7 @@ import { isoDate } from './core/validate.js';
 import { scopeOf, keepReservationsInScope, reservationVisible, visibleVehicleIds } from './core/escopo.js';
 import { fleetMatches, getRules } from './precificacao.js';
 import { buildPdf } from './ged/pdf.js';
-import { ehMarcaSal } from './core/marca.js';
+import { marcaPdf } from './core/marca.js';
 import './lion/reservations.js'; // 003/013/074 antes da 174
 import './frota/checkout.js'; // 070: fleet_uses.reservation_id
 import './rent/config.js'; // 102: reservation_requests.unit_id
@@ -244,7 +244,7 @@ export function exportPdf(cid, actor, f = {}) {
   for (const x of r.rows.slice(0, 1000)) blocks.push({ kind: 'small', text: COLS.map(([k, l]) => (x[k] ? `${l}: ${x[k]}` : null)).filter(Boolean).join(' · ') });
   if (r.rows.length > 1000) blocks.push({ kind: 'small', text: `… mais ${r.rows.length - 1000} reserva(s): use o CSV.` });
   audit(cid, { type: 'user', id: actor.user.id }, 'reservas.exportadas', 'reservation', null, { formato: 'pdf', linhas: r.rows.length, de: r.from, ate: r.to });
-  return { filename: `reservas-${r.from}-a-${r.to}.pdf`, content: buildPdf(blocks, { footer: `Reservas · ${br(r.from)} a ${br(r.to)}`, marca: ehMarcaSal(cid) }) };
+  return { filename: `reservas-${r.from}-a-${r.to}.pdf`, content: buildPdf(blocks, { footer: `Reservas · ${br(r.from)} a ${br(r.to)}`, ...marcaPdf(cid) }) };
 }
 
 // ------------------------------------------------------------------ veículo da reserva

@@ -186,14 +186,14 @@
   async function loadAud() {
     const q = sx.audQ;
     let r;
-    try { r = await api(`/api/seguranca/auditoria?${qs({ ...q, limit: 100 })}`); } catch (e) { $('#audList').innerHTML = `<p>${esc(e.message)}</p>`; return; }
+    try { r = await api(`/api/seguranca/auditoria?${qs({ ...q, limit: window.sisItensPorPagina?.(100) || 100 })}`); } catch (e) { $('#audList').innerHTML = `<p>${esc(e.message)}</p>`; return; }
     const ator = { user: '👤', lion: '🦁', system: '⚙️', gateway: '🔌' };
     $('#audList').innerHTML = `<p class="muted">${r.total} registro(s)${r.total > r.limit ? ` — mostrando ${r.offset + 1} a ${Math.min(r.offset + r.limit, r.total)}` : ''}</p>
       <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Entidade</th><th>Detalhe</th></tr>
       ${r.list.map((a) => `<tr><td><small>${dt(a.at)}</small></td><td>${ator[a.actor_type] || ''} ${esc(a.actor_name || (a.actor_id ? `#${a.actor_id}` : a.actor_type))}</td><td><code>${esc(a.action)}</code></td>
         <td><small>${esc(a.entity || '')}${a.entity_id ? ` #${esc(a.entity_id)}` : ''}</small></td><td><small style="word-break:break-all">${esc(String(a.detail || '').slice(0, 300))}</small></td></tr>`).join('')}</table></div>
       <p class="row">${r.offset > 0 ? '<button type="button" class="btn small" data-aud-pg="-1">← Anteriores</button>' : ''} ${r.offset + r.limit < r.total ? '<button type="button" class="btn small" data-aud-pg="1">Próximos →</button>' : ''}</p>`;
-    $('#audList').querySelectorAll('[data-aud-pg]').forEach((b) => { b.onclick = () => { q.offset = Math.max(0, q.offset + Number(b.dataset.audPg) * 100); loadAud(); }; });
+    $('#audList').querySelectorAll('[data-aud-pg]').forEach((b) => { b.onclick = () => { q.offset = Math.max(0, q.offset + Number(b.dataset.audPg) * r.limit); loadAud(); }; });
   }
 
   // ======================================================== PEDIDOS LGPD DO TITULAR

@@ -26,7 +26,7 @@ import { DOC_TYPES, REQUIRED } from '../crm/documents.js';
 import { brl } from '../lion/pricing.js';
 import { customerAlerts, alertsText } from '../core/avisos-cliente.js'; // 102: aviso de restrição interna (só informa)
 import { publicar, isoS, contatoDe } from '../core/eventos.js'; // 106: webhooks de saída (nunca atrasa nem quebra)
-import { ehMarcaSal, marcaHtml, MARCA_CSS, SAL_VERMELHO } from '../core/marca.js'; // 163: logo oficial (docs/MARCA-SAL.md)
+import { ehMarcaSal, marcaHtml, MARCA_CSS, SAL_VERMELHO, marcaOuLogo } from '../core/marca.js'; // 163: logo oficial (docs/MARCA-SAL.md)
 
 export const CONTRACT_STATUS = { emitido: 'Emitido — aguardando aceite/assinatura', aceito: 'Aceito eletronicamente', assinado: 'Assinado (papel)', cancelado: 'Cancelado' };
 const RESERVATION_OK = new Set(['aprovada', 'aguardando_pagamento', 'confirmada']);
@@ -825,10 +825,18 @@ export function marcaSalDe(k) {
   try { emp = JSON.parse(k?.data_json || '{}').empresa || {}; } catch { /* sem dados: segue com a empresa */ }
   return ehMarcaSal(k?.company_id, emp.razao, emp.fantasia, emp.nome);
 }
+/** 176: bloco do logo do contrato/aditivo — o oficial SAL, ou o logo próprio da empresa de outra marca (fora do texto com SHA-256). */
+export function marcaHtmlDe(k) {
+  if (marcaSalDe(k)) return marcaHtml({ faixa: true });
+  if (k?.company_id == null) return '';
+  let emp = {};
+  try { emp = JSON.parse(k?.data_json || '{}').empresa || {}; } catch { /* sem dados */ }
+  return marcaOuLogo(k.company_id, [emp.razao, emp.fantasia, emp.nome].some(Boolean) ? [emp.razao, emp.fantasia, emp.nome] : [k.company], { faixa: true });
+}
 /** Página completa do contrato. `extra` = HTML adicional (ex.: formulário de aceite). */
 export function contractPage(k, { title, banner = '', extra = '', signatures = true } = {}) {
   const intact = sha(k.html) === k.sha256;
-  const marca = marcaSalDe(k) ? marcaHtml({ faixa: true }) : '';
+  const marca = marcaHtmlDe(k); // 176
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>${esc(title || `Contrato ${k.number}`)}</title><style>${PAGE_CSS}</style></head><body>
 ${banner}

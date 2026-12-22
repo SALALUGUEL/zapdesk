@@ -1,0 +1,17 @@
+/* Frente 176 — ⚙️ Sistema (regras de senha, regionais, logo por empresa), sugestão da apólice no Financeiro e PDF da reserva
+   pelo WhatsApp (public/frente176.js). Só o que o ds.css não tem. */
+.f176-check { display: flex; align-items: center; gap: 8px; min-height: 40px; overflow-wrap: anywhere; }
+.f176-check input { width: 20px; height: 20px; flex: none; }
+.f176 fieldset.ds-field { border: 1px solid var(--line); border-radius: var(--r); padding: var(--s2) var(--s3); margin: 0; min-width: 0; }
+.f176 fieldset.ds-field legend, .f176-dlg fieldset.ds-field legend { font-size: var(--fs-sm); font-weight: 650; padding: 0 var(--s1); }
+.f176-dlg fieldset.ds-field { border: 1px solid var(--line); border-radius: var(--r); padding: var(--s2) var(--s3); margin: 0; min-width: 0; max-height: 240px; overflow-y: auto; }
+.f176 .ds-section { margin-bottom: var(--s5); }
+.f176-reg p { margin: var(--s1) 0; overflow-wrap: anywhere; }
+.f176-reg.inativa { opacity: .75; }
+.f176-logo { display: block; width: 128px; max-width: 100%; height: auto; background: #fff; padding: var(--s2); border: 1px solid var(--line); border-radius: var(--r-sm); }
+.f176-up { cursor: pointer; }
+.f176-sug { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); margin-top: var(--s1); }
+.f176-sug small { flex-basis: 100%; }
+@media (max-width: 800px) {
+  .f176 .btn.small, .f176-sug .btn.small, #cdDocs175 [data-w176] { min-height: 40px; }
+}

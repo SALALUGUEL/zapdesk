@@ -16,7 +16,7 @@ import { listDocuments, DOC_TYPES, DOC_STATUS } from './documents.js';
 import { STATUS as RES_STATUS } from '../lion/reservations.js';
 import { contractCompany, CONTRACT_STATUS } from '../contracts/store.js';
 import { aiEnabled } from '../ai.js';
-import { ehMarcaSal, marcaHtml, MARCA_CSS } from '../core/marca.js'; // 163: logo oficial SAL no relatório ao titular
+import { ehMarcaSal, marcaHtml, MARCA_CSS, marcaOuLogo } from '../core/marca.js'; // 163: logo oficial SAL no relatório ao titular
 
 const now = () => Math.floor(Date.now() / 1000);
 const DAY = 86400;
@@ -158,7 +158,7 @@ export function subjectReportHtml(r) {
 </style></head><body>
 <div class="bar"><a class="btn" href="?format=json" download>⬇️ Baixar dados (arquivo)</a>${botaoImprimir()}</div>
 <div class="page">
-  ${ehMarcaSal(r.company_id, co.razao, co.fantasia) ? marcaHtml({ faixa: true }) : ''}
+  ${marcaOuLogo(r.company_id, [co.razao, co.fantasia], { faixa: true })}
   <h1>Relatório de dados pessoais do titular</h1>
   <div class="muted">Lei Geral de Proteção de Dados (Lei 13.709/2018), art. 18 · gerado em ${dt(r.gerado_em)}</div>
 

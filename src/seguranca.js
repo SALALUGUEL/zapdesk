@@ -209,6 +209,8 @@ export function savePolicy(companyId, actor, b = {}) {
 const COMUNS = new Set(['12345678', '123456789', '1234567890', '12345678910', '87654321', '11111111', '00000000', '88888888', 'senha123', 'senha1234',
   'senhasenha', 'password', 'password1', 'qwerty123', 'qwertyui', 'abc12345', 'abcd1234', 'mudar123', 'trocar123', 'admin123', 'admin1234',
   'iloveyou', 'brasil123', 'zapdesk123', 'cuiaba123']);
+/** 176: regras extras da senha NOVA (composição, histórico) registradas por src/sistema-176.js. Vazio = como antes. */
+export const passwordRules = [];
 /** Confere a senha NOVA (criar/trocar). Lança erro 400 com a explicação. Nunca é chamada no login. */
 export function validatePassword(password, { username = '', companyId = 1 } = {}) {
   const p = String(password ?? '');
@@ -217,6 +219,7 @@ export function validatePassword(password, { username = '', companyId = 1 } = {}
   if (p.length > 72) throw err(400, 'SENHA_LONGA', 'A senha pode ter no máximo 72 caracteres');
   if (username && p.trim().toLowerCase() === String(username).trim().toLowerCase()) throw err(400, 'SENHA_FRACA', 'A senha não pode ser igual ao usuário');
   if (COMUNS.has(p.toLowerCase()) || /^(.)\1+$/.test(p)) throw err(400, 'SENHA_FRACA', 'Essa senha é muito comum. Escolha outra (uma frase curta funciona bem)');
+  for (const regra of passwordRules) regra(p, { username, companyId }); // 176
   return true;
 }
 

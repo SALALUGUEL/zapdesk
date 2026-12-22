@@ -125,7 +125,7 @@
     if (!list) return;
     list.innerHTML = '<p class="muted" style="padding:8px">Carregando…</p>';
     let r;
-    try { r = await api(`/api/email/contas/${ex.acc}/conversas?${new URLSearchParams({ pasta: ex.filter, q: ex.q, pagina: ex.page })}`); } catch (err) { list.innerHTML = `<p style="padding:8px">${esc(err.message)}</p>`; return; }
+    try { r = await api(`/api/email/contas/${ex.acc}/conversas?${new URLSearchParams({ pasta: ex.filter, q: ex.q, pagina: ex.page, ...(window.sisItensPorPagina?.() ? { limite: window.sisItensPorPagina() } : {}) })}`); } catch (err) { list.innerHTML = `<p style="padding:8px">${esc(err.message)}</p>`; return; }
     if (!r.list.length) { list.innerHTML = `<p class="muted" style="padding:8px">${ex.q ? 'Nada encontrado.' : 'Nenhuma mensagem ainda. Clique em 🔄 Atualizar.'}</p>`; return; }
     list.innerHTML = r.list.map((c) => `<div class="em-th" data-mid="${c.message_id}" style="padding:8px 10px;border-bottom:1px solid var(--line,#eee);cursor:pointer;${c.unread ? 'font-weight:600;' : ''}${ex.thread === c.message_id ? 'background:rgba(46,125,50,.08);' : ''}">
         <div class="row" style="justify-content:space-between;gap:6px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${c.unread ? '🔵 ' : ''}${esc(c.direction === 'saida' && !c.people.length ? 'Você' : c.people.join(', ') || c.last_from || '')}${c.count > 1 ? ` <small class="muted">(${c.count})</small>` : ''}</span><small class="muted">${short(c.last)}</small></div>

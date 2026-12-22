@@ -32,7 +32,7 @@ import { scopeOf, reservationVisible } from './core/escopo.js';
 import { docsKey, encrypt, decrypt, sniffMime, MAX_BYTES } from './crm/documents.js';
 import { anonymizeHooks } from './crm/hooks.js';
 import { buildPdf } from './ged/pdf.js';
-import { ehMarcaSal } from './core/marca.js';
+import { ehMarcaSal, marcaPdf } from './core/marca.js';
 import { requestDetail, STATUS } from './lion/reservations.js';
 import { KINDS } from './reservas-174.js';
 import * as mailerMod from './core/mailer.js'; // sendMail com a marca (173); nos testes, _setMailer
@@ -200,7 +200,7 @@ export function reservationSummary(cid, actor, id) {
   ];
   const confirmada = r.status === 'confirmada';
   return {
-    id: r.id, code: r.code, version: r.version, status: r.status, status_label: STATUS[r.status] || r.status,
+    id: r.id, company_id: cid, code: r.code, version: r.version, status: r.status, status_label: STATUS[r.status] || r.status,
     customer: { name: r.customer_name, doc: r.customer_doc, phone: r.customer_phone, email: r.customer_email },
     entity: e ? { id: e.id, razao: e.razao, fantasia: e.fantasia, cnpj: e.cnpj } : null,
     marca: ehMarcaSal(cid, e?.razao, e?.fantasia),
@@ -255,7 +255,7 @@ function pdfOf(s) {
   blocks.push({ kind: 'subtitle', text: 'Valores' }, { kind: 'p', text: [...s.lines.map(([k, v]) => `${k}: ${v}`)].join('\n') }, { kind: 'subtitle', text: `Total: ${s.total}` });
   if (s.approved) blocks.push({ kind: 'small', text: `Aprovada (versão ${s.approved.version}) em ${s.approved.at}${s.approved.by ? ` por ${s.approved.by}` : ''}: ${s.approved.total}${s.approved.until && s.status !== 'confirmada' ? ` · válida até ${s.approved.until}` : ''}` });
   if (s.aviso) blocks.push({ kind: 'small', text: s.aviso });
-  return buildPdf(blocks, { title: `Reserva ${s.code}`, footer: `Reserva ${s.code} · emitido em ${brDT(now())}`, marca: s.marca });
+  return buildPdf(blocks, { title: `Reserva ${s.code}`, footer: `Reserva ${s.code} · emitido em ${brDT(now())}`, ...marcaPdf(s.company_id, [s.entity?.razao, s.entity?.fantasia]) }); // 176: logo SAL ou logo próprio do emissor
 }
 /** PDF da reserva (impressão). */
 export function reservationPdf(cid, actor, id) {

@@ -60,8 +60,8 @@ before(async () => {
   const d = dbx();
   const t = Math.floor(Date.now() / 1000);
   d.prepare("INSERT OR IGNORE INTO companies (id, name, slug, active, created_at) VALUES (2, 'Licenciado B', 'lic-b', 1, ?), (3, 'Outra C', 'outra-c', 1, ?)").run(t, t);
-  d.prepare("INSERT INTO users (name, username, password_hash, role, company_id) VALUES ('Bob B', 'bob', ?, 'admin', 2)").run(bcrypt.hashSync('bob-senha-boa', 10));
-  d.prepare("INSERT INTO users (name, username, password_hash, role, company_id) VALUES ('Ana A', 'ana', ?, 'agent', 1)").run(bcrypt.hashSync('ana-senha-boa', 10));
+  d.prepare("INSERT INTO users (name, username, password_hash, role, company_id) VALUES ('Bob B', 'bob', ?, 'admin', 2)").run(bcrypt.hashSync('bob-senha-boa-7', 10));
+  d.prepare("INSERT INTO users (name, username, password_hash, role, company_id) VALUES ('Ana A', 'ana', ?, 'agent', 1)").run(bcrypt.hashSync('ana-senha-boa-7', 10));
   d.prepare("INSERT INTO chats (id, phone, name, status, last_message, last_at) VALUES ('5565999990001@s.whatsapp.net', '5565999990001', 'Cliente Segredo da SAL', 'fila', 'oi', ?)").run(t);
   d.prepare("INSERT INTO messages (id, chat_id, from_me, type, body, ts) VALUES ('MSG-SAL-1', '5565999990001@s.whatsapp.net', 0, 'text', 'mensagem confidencial', ?)").run(t);
   d.close();
@@ -72,7 +72,7 @@ let adm, ana, bob, anaId;
 
 test('login atual continua igual; quem tem uma empresa só não vê seletor; a empresa principal tem o atendimento', async () => {
   adm = await login('admin', 'admin123');
-  ana = await login('ana', 'ana-senha-boa');
+  ana = await login('ana', 'ana-senha-boa-7');
   const me = await get('/api/me', adm);
   assert.equal(me.status, 200);
   assert.equal(me.body.company_id, 1); assert.equal(me.body.atendimento, true);
@@ -85,7 +85,7 @@ test('login atual continua igual; quem tem uma empresa só não vê seletor; a e
 });
 
 test('usuário do licenciado (empresa B): nenhuma rota do atendimento, sem tempo real, só a equipe dele', async () => {
-  bob = await login('bob', 'bob-senha-boa');
+  bob = await login('bob', 'bob-senha-boa-7');
   const me = await get('/api/me', bob);
   assert.equal(me.body.company_id, 2); assert.equal(me.body.atendimento, false); assert.equal(me.body.whatsapp, null);
   for (const url of ['/api/chats', '/api/chats/5565999990001%40s.whatsapp.net/messages', '/api/settings', '/api/backup', '/api/team', '/api/presence',
@@ -124,9 +124,9 @@ test('o licenciado não troca para empresa a que não tem acesso (nem a principa
 });
 
 test('usuários criados pelo administrador do licenciado ficam na empresa dele', async () => {
-  assert.equal((await post('/api/users', { name: 'Carla B', username: 'carla', password: 'carla-senha-boa', role: 'agent' }, bob)).status, 200);
+  assert.equal((await post('/api/users', { name: 'Carla B', username: 'carla', password: 'carla-senha-boa-7', role: 'agent' }, bob)).status, 200);
   const d = dbx(); assert.equal(d.prepare("SELECT company_id FROM users WHERE username = 'carla'").pluck().get(), 2); d.close();
-  const carla = await login('carla', 'carla-senha-boa');
+  const carla = await login('carla', 'carla-senha-boa-7');
   assert.equal((await get('/api/chats', carla)).status, 403);
   assert.deepEqual(userIds(await get('/api/users', carla)), ['bob', 'carla']);
   assert.ok(!userIds(await get('/api/users', adm)).includes('carla'), 'a matriz não lista a equipe do licenciado em Usuários');
@@ -161,7 +161,7 @@ test('só quem pode libera acesso; troca de empresa ativa auditada e o tempo rea
 });
 
 test('a troca vale só para a sessão: outro aparelho da mesma pessoa continua na empresa de origem', async () => {
-  const outro = await login('ana', 'ana-senha-boa');
+  const outro = await login('ana', 'ana-senha-boa-7');
   assert.equal((await post('/api/empresa-ativa', { company_id: 2 }, ana)).status, 200);
   assert.equal((await get('/api/me', outro)).body.company_id, 1);
   assert.equal((await get('/api/me', ana)).body.company_id, 2);
@@ -180,7 +180,7 @@ test('acesso retirado: a sessão volta sozinha para a empresa de origem', async 
 test('administrador da matriz cadastra a equipe do licenciado trabalhando na empresa dele; lá não é matriz', async () => {
   assert.equal((await post('/api/empresa-ativa/acessos', { user_id: 1, company_id: 2, role: 'admin' }, adm)).status, 200);
   assert.equal((await post('/api/empresa-ativa', { company_id: 2 }, adm)).status, 200);
-  assert.equal((await post('/api/users', { name: 'Dani B', username: 'dani', password: 'dani-senha-boa', role: 'agent' }, adm)).status, 200);
+  assert.equal((await post('/api/users', { name: 'Dani B', username: 'dani', password: 'dani-senha-boa-7', role: 'agent' }, adm)).status, 200);
   const d = dbx(); assert.equal(d.prepare("SELECT company_id FROM users WHERE username = 'dani'").pluck().get(), 2); d.close();
   assert.equal((await get('/api/licenciamento/resumo', adm)).status, 403, 'na empresa do licenciado não administra o licenciamento');
   assert.equal((await post('/api/empresa-ativa/acessos', { user_id: anaId, company_id: 3 }, adm)).status, 403, 'só libera acessos com a empresa principal ativa');
@@ -191,7 +191,7 @@ test('administrador da matriz cadastra a equipe do licenciado trabalhando na emp
 test('empresa do licenciado desativada: a equipe dele não entra e a sessão aberta cai', async () => {
   const d = dbx(); d.prepare('UPDATE companies SET active = 0 WHERE id = 2').run(); d.close();
   assert.equal((await get('/api/me', bob)).status, 401);
-  const r = await post('/api/login', { username: 'bob', password: 'bob-senha-boa' });
+  const r = await post('/api/login', { username: 'bob', password: 'bob-senha-boa-7' });
   assert.equal(r.status, 403); assert.equal(r.body.code, 'EMPRESA_INATIVA');
   assert.equal((await post('/api/login', { username: 'admin', password: 'admin123' })).status, 200, 'a empresa principal segue entrando');
 });
