@@ -61,7 +61,7 @@ export function indiceManual(dir) {
       id: x.id, titulo: x.titulo, icone: x.icone || '', grupo: x.grupo || '', btn: x.btn || null, dlg: x.dlg || null, acesso: x.acesso || null, resumo: x.resumo || '',
       capitulos: (x.capitulos || []).map((c) => {
         permsDe(c.acesso).forEach((p) => usadas.add(p));
-        return { id: c.id, titulo: c.titulo, aba: c.aba || null, sub: c.sub || null, acesso: c.acesso || null };
+        return { id: c.id, titulo: c.titulo, aba: c.aba || null, sub: c.sub || null, dentro: c.dentro || null, acesso: c.acesso || null };
       }),
     };
   });

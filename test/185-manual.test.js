@@ -295,6 +295,11 @@ test('188: a pesquisa acha os capítulos da vistoria (assinatura), do Cadastros 
   acha('fatura cancelada', 'fleet', 'faturar');
 });
 
+test('188: o índice leva o "dentro" do capítulo (é por ele que o botão ❓ acha a aba sem id)', () => {
+  const tarifa = M.indiceManual().modulos.find((m) => m.id === 'comercial').capitulos.find((c) => c.id === 'tarifa-calendario');
+  assert.equal(tarifa.dentro, '📅 Tarifa por calendário');
+});
+
 test('busca da tela inicial devolve o grupo "Manual" para qualquer pessoa logada (inclusive sem a permissão da tela)', () => {
   const atendente = U(2);
   const r = B.buscaGlobal(1, atendente, 'conciliação');
