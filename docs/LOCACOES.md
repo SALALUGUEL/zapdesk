@@ -204,6 +204,8 @@ Paridade com o LOCAVIA (manuais 07, 12 e 17). Código: `src/rent/rac-locavia.js`
 
 API (`/api/rent/rac`): `GET /config`, `PUT /config/taxa-administrativa`, `PUT /config/desconto-maximo`, `GET|PUT /clientes/:id/taxa-administrativa`, `GET /meu-desconto`, `GET|POST /acordos`, `PUT /acordos/:id`, `POST /acordos/:id/desativar`, `GET|POST /reservas/:id/partes`, `PUT /reservas/:id/partes/:pid`, `POST /balcao`.
 
+**182 (decisões delegadas de 22/12/2026, `docs/DECISOES-2026-12-21.md` § 9 e 10):** a Tarifa Acordo com **diária fixa** também passa pela alçada de desconto (diária de tabela − diária fixa, em %; sem diária de tabela, só o administrador grava) e o **crédito avulso** do fechamento soma ao desconto para a conferência da alçada.
+
 ## Mapa, kanban, veículo da reserva e exportação (174)
 
 Arquivos: `src/reservas-174.js` (migração `174_a_reservas_veiculo`, só acrescenta colunas), `public/frente174.js`, `public/css/174.css`.

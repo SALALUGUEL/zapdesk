@@ -242,3 +242,5 @@ só acrescenta), `public/frente174.js`. Testes: `test/174-crm.test.js`.
 
 API `/api/crm-174`: `GET /carteira?owner=<id|sem>`, `POST /carteira/transferir` `{ from_owner_id, to_owner_id, customer_ids?, motivo, levar_oportunidades? }`,
 `GET /carteira/historico`, `GET|POST /condutores/:kind(driver|condutor)/:id/anexos`, `POST /anexos/:docId/retirar`, `GET /anexos/:docId/arquivo`.
+
+**182 (decisão delegada de 22/12/2026):** "Em débito automático" e "Dias de atraso tolerados" do cliente só mudam por pessoa com `crm.desbloquear` (administrador), com motivo (`debt_reason`) e auditoria `crm.regra_debito_alterada`; quem tem só `crm.editar` recebe 403 nesses dois campos. A carteira **não restringe** o que cada pessoa vê (não existe essa regra no sistema: pendência P-182a).

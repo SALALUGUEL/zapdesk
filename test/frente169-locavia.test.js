@@ -153,11 +153,13 @@ test('cliente: campos do LOCAVIA entram pelo cadastro de sempre; atualizar sem o
   const area = pes.saveAux(1, atendente, null, { kind: 'area_atuacao', name: 'Transporte' });
   const g2 = pes.saveAux(2, outra, null, { kind: 'grupo_economico', name: 'Grupo da outra' });
   const c = crm.updateCustomer(1, atendente, cust.id, { rg: '1234567', rg_issuer: 'SSP/MT', rg_issue_date: '2010-05-01', gender: 'feminino', marital_status: 'casado',
-    state_registration: 'ISENTO', nationality: 'Brasileira', business_area_id: area.id, economic_group_id: grupo.id, auto_debt: true, debt_days: 5, default_risk: 'baixa', passport: 'BR123', foreigner: false });
+    state_registration: 'ISENTO', nationality: 'Brasileira', business_area_id: area.id, economic_group_id: grupo.id, default_risk: 'baixa', passport: 'BR123', foreigner: false });
   assert.equal(c.rg, '1234567');
   assert.equal(c.gender, 'feminino');
-  assert.equal(c.auto_debt, 1);
-  assert.equal(c.debt_days, 5);
+  // 182 (decisão delegada de 22/12/2026, P-181c): débito automático e dias de atraso só com crm.desbloquear (administrador), com motivo
+  const cAdm = crm.updateCustomer(1, admin, cust.id, { auto_debt: true, debt_days: 5, debt_reason: 'regra combinada com o cliente' });
+  assert.equal(cAdm.auto_debt, 1);
+  assert.equal(cAdm.debt_days, 5);
   const c2 = crm.updateCustomer(1, atendente, cust.id, { notes: 'só a observação' });
   assert.equal(c2.rg, '1234567', 'campo ausente no pedido continua como estava');
   assert.equal(c2.economic_group_id, grupo.id);
@@ -282,7 +284,8 @@ test('Tarifas Acordo: prioridade sobre a diária de balcão, por cliente, modelo
   assert.equal(q.rental.dailyCents, 13500, '10% sobre R$ 150');
   assert.equal(q.agreement.identifier, 'ACORDO-GERAL');
   assert.equal(q.discount.pct, 0, 'desconto progressivo não soma por padrão');
-  rac.saveAgreement(1, gerente, null, { customer_id: cust.id, model_id: modelId, identifier: 'ACORDO-MOBI', mode: 'diaria', daily: '99,90', start_date: '2027-01-01' });
+  // 182 (P-181a): diária fixa de R$ 99,90 sobre a tabela de R$ 150 é desconto de 33,4% — acima da alçada do gerente (10%), grava o administrador
+  rac.saveAgreement(1, admin, null, { customer_id: cust.id, model_id: modelId, identifier: 'ACORDO-MOBI', mode: 'diaria', daily: '99,90', start_date: '2027-01-01' });
   q = cat.quoteFromCatalog(1, input({ customer_id: cust.id }));
   assert.equal(q.rental.dailyCents, 9990, 'o acordo do modelo vale sobre o geral');
   assert.equal(cat.quoteFromCatalog(1, input({ customer_id: cust.id, model_id: model2Id })).rental.dailyCents, 12600, 'outro modelo: acordo geral (10% de R$ 140)');

@@ -27,7 +27,7 @@ import { audit } from '../core/tenancy.js';
 import { requirePerm, PermissionError } from '../core/permissions.js';
 import { encrypt, decrypt, sniffMime } from '../crm/documents.js';
 import { scopeOf, vehicleInScope } from '../core/escopo.js';
-import { docOf } from '../financeiro.js';
+import { docOf, updateEntry } from '../financeiro.js';
 import './store.js';
 import './rentabilidade.js'; // purchase_cents / purchase_date (037)
 import * as B from './p170-base.js';
@@ -379,6 +379,8 @@ export function payoff(cid, actor, id, b = {}) {
   const c = rowOf(cid, id);
   if (!['aberto', 'pagamento_gerado'].includes(c.status)) throw fail('SITUACAO_INVALIDA', 'Contrato já encerrado', 409);
   const d = date(b.date, 'Data da quitação', { required: true });
+  // 182 (decisão delegada de 22/12/2026, P-181e): valor vazio é recusado (antes quitava a R$ 0); "0" digitado continua valendo
+  if (b.value === '' || b.value == null || !String(b.value).trim()) throw fail('VALOR_OBRIGATORIO', 'Informe o valor de quitação (digite 0 se nada foi pago)');
   const amt = cents(b.value, 'Valor de quitação', { allowZero: true }) ?? 0;
   const note = txt(b.note, 300);
   db.transaction(() => {
@@ -395,6 +397,41 @@ export function payoff(cid, actor, id, b = {}) {
   log(c.id, actor, `Quitado em ${d} por ${B.brl(amt)}${pendentes.length ? ` — atenção: ${pendentes.length} parcela(s) já lançada(s) continuam em aberto no Financeiro; cancele-as lá se foram quitadas` : ''}`);
   audit(cid, who(actor), 'alienacao.quitado', 'p170_alien_contracts', c.id, { date: d, cents: amt });
   return { ...contractDetail(cid, actor, c.id), parcelas_em_aberto_no_financeiro: pendentes.map((p) => p.fin_entry_id) };
+}
+/**
+ * 182 (decisão delegada de 22/12/2026, P-181e): DESFAZER A QUITAÇÃO — só o ADMINISTRADOR (pessoa), com motivo, e só
+ * enquanto a conta gerada pela quitação NÃO estiver paga. O rascunho da quitação é descartado (ou, se já aprovado e em
+ * aberto no Financeiro, a conta é cancelada); os rascunhos que a quitação tinha descartado voltam a ser rascunho; o
+ * contrato volta a "pagamento gerado" (se tem parcelas) ou "aberto". Nada é apagado; fica no histórico e na auditoria.
+ */
+export function undoPayoff(cid, actor, id, b = {}) {
+  if (actor?.type !== 'user' || !actor.user?.id) throw new PermissionError('Só uma pessoa desfaz quitação (o Lion nunca).');
+  if (!(actor.user.role === 'admin' || actor.user.is_superadmin)) throw new PermissionError('Só o administrador desfaz a quitação de um contrato de alienação.');
+  manager(actor); restrictedBlock(actor, cid);
+  const c = rowOf(cid, id);
+  if (c.status !== 'quitado') throw fail('SITUACAO_INVALIDA', 'Só se desfaz a quitação de contrato quitado', 409);
+  const reason = txt(b.reason, 300);
+  if (!reason || reason.length < 5) throw fail('SEM_MOTIVO', 'Diga o motivo de desfazer a quitação (mín. 5 letras)');
+  const contas = db.prepare(`SELECT d.id, d.status, d.fin_entry_id, e.status AS fin_status, e.received_cents FROM p170_fin_drafts d LEFT JOIN fin_entries e ON e.id = d.fin_entry_id
+    WHERE d.company_id = ? AND d.origin = 'alienacao' AND d.origin_id = ? AND d.label = 'Quitação' AND d.status != 'descartado'`).all(cid, c.id);
+  const paga = contas.find((x) => x.status === 'aprovado' && x.fin_status !== 'cancelado' && (x.fin_status !== 'aberto' || x.received_cents > 0));
+  if (paga) throw fail('QUITACAO_PAGA', `A conta da quitação (lançamento #${paga.fin_entry_id}) já foi paga no Financeiro: a quitação não pode mais ser desfeita por aqui.`, 409);
+  let canceladas = 0; let voltaram = 0;
+  db.transaction(() => {
+    for (const x of contas) {
+      if (x.status === 'rascunho') db.prepare("UPDATE p170_fin_drafts SET status = 'descartado', note = ?, decided_by = ?, decided_at = ? WHERE id = ?").run(`Quitação desfeita: ${reason}`.slice(0, 300), uid(actor), now(), x.id);
+      else if (x.fin_status === 'aberto') { updateEntry(cid, actor, x.fin_entry_id, { status: 'cancelado' }); canceladas += 1; }
+    }
+    // os rascunhos que a quitação descartou voltam a aguardar aprovação (como estavam antes dela)
+    if (c.payoff_at) voltaram = db.prepare(`UPDATE p170_fin_drafts SET status = 'rascunho', note = NULL, decided_by = NULL, decided_at = NULL
+      WHERE company_id = ? AND origin = 'alienacao' AND origin_id = ? AND status = 'descartado' AND note = 'Quitação antecipada' AND label != 'Quitação' AND decided_at BETWEEN ? AND ?`).run(cid, c.id, c.payoff_at - 5, c.payoff_at).changes;
+    const vivos = db.prepare(`SELECT COUNT(*) FROM p170_fin_drafts d LEFT JOIN fin_entries e ON e.id = d.fin_entry_id
+      WHERE d.company_id = ? AND d.origin = 'alienacao' AND d.origin_id = ? AND d.label != 'Quitação' AND (d.status = 'rascunho' OR (d.status = 'aprovado' AND COALESCE(e.status, '') != 'cancelado'))`).pluck().get(cid, c.id);
+    db.prepare('UPDATE p170_alien_contracts SET status = ?, payoff_date = NULL, payoff_cents = NULL, payoff_note = NULL, payoff_by = NULL, payoff_at = NULL, updated_at = ? WHERE id = ?').run(vivos ? 'pagamento_gerado' : 'aberto', now(), c.id);
+  })();
+  log(c.id, actor, `Quitação desfeita (era de ${c.payoff_date} por ${B.brl(c.payoff_cents)}): ${reason}${canceladas ? ` — conta da quitação cancelada no Financeiro` : ''}${voltaram ? ` — ${voltaram} rascunho(s) de parcela voltaram a aguardar aprovação` : ''}`);
+  audit(cid, who(actor), 'alienacao.quitacao_desfeita', 'p170_alien_contracts', c.id, { motivo: reason, payoff_date: c.payoff_date, payoff_cents: c.payoff_cents, contas_canceladas: canceladas, rascunhos_restaurados: voltaram });
+  return contractDetail(cid, actor, c.id);
 }
 export function cancelContract(cid, actor, id, b = {}) {
   manager(actor); restrictedBlock(actor, cid);
@@ -460,7 +497,9 @@ export function debtReport(cid, actor) {
     FROM p170_alien_contracts c JOIN p170_alien_types t ON t.id = c.type_id
     LEFT JOIN p170_fin_drafts d ON d.company_id = c.company_id AND d.origin = 'alienacao' AND d.origin_id = c.id
     LEFT JOIN fin_entries e ON e.id = d.fin_entry_id
-    WHERE c.company_id = ? AND c.status IN ('aberto','pagamento_gerado') GROUP BY c.id ORDER BY c.supplier_name, c.number`).all(cid);
+    WHERE c.company_id = ? AND c.status IN ('aberto','pagamento_gerado','quitado') GROUP BY c.id
+    HAVING c.status != 'quitado' OR em_aberto_cents > 0 -- 182 (P-181e): quitado com parcela ainda aberta no Financeiro continua no endividamento
+    ORDER BY c.supplier_name, c.number`).all(cid);
   const byInst = {};
   for (const r of rows) { const k = r.supplier_name || '—'; byInst[k] = (byInst[k] || 0) + r.rascunho_cents + r.em_aberto_cents; }
   return { rows, por_instituicao: Object.entries(byInst).map(([name, cents_]) => ({ name, saldo_cents: cents_ })), total_cents: rows.reduce((a, r) => a + r.rascunho_cents + r.em_aberto_cents, 0) };

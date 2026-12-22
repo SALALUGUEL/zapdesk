@@ -132,11 +132,14 @@ function checkDiscount(companyId, actor, pct, what, valorCents = 0) {
     onRefuse: (lim) => { throw fail('DESCONTO_ACIMA_DO_LIMITE', `${what}: ${pct.toFixed(2).replace('.', ',')}% passa da sua alçada de desconto (${String(lim).replace('.', ',')}%). Acima disso, quem confirma é a alçada superior (um grupo com limite maior ou o administrador).`, 403); } });
 }
 // Fechamento: o que a pessoa reduziu das cobranças sugeridas, em % do total sugerido.
+// 182 (decisão delegada de 22/12/2026, P-181b): o CRÉDITO AVULSO (linha "avulso:N" do tipo crédito, digitada na hora)
+// SOMA ao desconto para a conferência da alçada. Crédito avulso sem cobrança sugerida para comparar conta como 100%.
 confirmClosingHooks.push((companyId, actor, p) => {
   const lines = (p.lines || []).filter((l) => l.kind === 'cobranca' && l.suggested_cents > 0);
   const base = lines.reduce((s, l) => s + l.suggested_cents, 0);
-  const cut = lines.reduce((s, l) => s + Math.max(0, l.suggested_cents - (l.amount_cents ?? l.suggested_cents)), 0);
-  if (base > 0 && cut > 0) checkDiscount(companyId, actor, (cut * 100) / base, 'Desconto no fechamento', cut);
+  const avulso = (p.lines || []).filter((l) => l.kind === 'credito' && String(l.key || '').startsWith('avulso:')).reduce((s, l) => s + Math.max(0, l.amount_cents || 0), 0);
+  const cut = lines.reduce((s, l) => s + Math.max(0, l.suggested_cents - (l.amount_cents ?? l.suggested_cents)), 0) + avulso;
+  if (cut > 0 && (base > 0 || avulso > 0)) checkDiscount(companyId, actor, base > 0 ? Math.min(100, (cut * 100) / base) : 100, 'Desconto no fechamento', cut);
 });
 
 // ===================================================================== taxa administrativa (fechamento)
@@ -214,6 +217,13 @@ export function saveAgreement(companyId, actor, id, b = {}) {
   if (mode === 'diaria' && !daily) throw fail('VALOR_INVALIDO', 'Informe o valor da diária acordada');
   const pct = mode === 'percentual' ? pctOf(v.discount_pct, 'Percentual de desconto') : null;
   if (pct != null) checkDiscount(companyId, actor, pct, 'Tarifa Acordo');
+  // 182 (P-181a): a diária fixa também passa pela alçada — desconto efetivo = (diária de tabela − diária fixa) / diária
+  // de tabela. Sem diária de tabela para comparar, só o administrador grava.
+  if (mode === 'diaria') {
+    const tabela = tableDailyFor(companyId, { modelId, categoryId });
+    if (!tabela) { if (!isAdmin(actor)) throw fail('SEM_DIARIA_DE_TABELA', 'Tarifa Acordo com diária fixa: não há diária de tabela cadastrada para comparar (Tabela de preços). Sem ela, só o administrador grava este acordo.', 403); }
+    else if (daily < tabela) checkDiscount(companyId, actor, Math.round(((tabela - daily) * 10000) / tabela) / 100, 'Tarifa Acordo', tabela - daily);
+  }
   const start = isoDate(v.start_date);
   if (!start) throw fail('DATA_INVALIDA', 'Informe o início da vigência');
   const end = v.end_date ? isoDate(v.end_date) : null;
@@ -238,6 +248,22 @@ export function deactivateAgreement(companyId, actor, id, reason) {
   db.prepare('UPDATE rac_tariff_agreements SET active = 0, deactivated_reason = ?, deactivated_by = ?, deactivated_at = ?, updated_at = ? WHERE id = ?').run(why, actor.user.id, now(), now(), a.id);
   audit(companyId, actor, 'rac.acordo_desativado', 'rac_tariff_agreement', a.id, { motivo: why });
   return agreementView(agreementRow(companyId, a.id));
+}
+/**
+ * 182 (decisão delegada de 22/12/2026, P-181a): DIÁRIA DE TABELA com que a diária fixa de um acordo é comparada.
+ * Acordo de um modelo: a diária do modelo (ou a da categoria dele). Acordo de uma categoria ou de todas: a MAIOR
+ * diária de tabela que o acordo alcança (categoria e modelos ativos), que é a comparação mais conservadora.
+ * null = não há diária de tabela cadastrada para comparar.
+ */
+export function tableDailyFor(companyId, { modelId = null, categoryId = null } = {}) {
+  if (modelId) {
+    const m = db.prepare('SELECT m.daily_cents AS md, c.daily_cents AS cd FROM vehicle_models m LEFT JOIN vehicle_categories c ON c.id = m.category_id WHERE m.id = ? AND m.company_id = ?').get(modelId, companyId);
+    return m?.md || m?.cd || null;
+  }
+  const args = categoryId ? [companyId, categoryId] : [companyId];
+  const cat = db.prepare(`SELECT MAX(daily_cents) FROM vehicle_categories WHERE company_id = ? AND active = 1 ${categoryId ? 'AND id = ?' : ''}`).pluck().get(...args);
+  const mod = db.prepare(`SELECT MAX(daily_cents) FROM vehicle_models WHERE company_id = ? AND active = 1 ${categoryId ? 'AND category_id = ?' : ''}`).pluck().get(...args);
+  return Math.max(cat || 0, mod || 0) || null;
 }
 /** Acordo vigente do cliente para o modelo na data (modelo > categoria > todas; o de início mais recente). */
 export function agreementFor(companyId, customerId, model, day) {

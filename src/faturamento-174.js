@@ -164,7 +164,7 @@ export function replaceInvoice(cid, actor, id, b = {}, kind = 'substituicao') {
   const changes = { ...(entity && entity.id !== x.entity_id ? { entity_id: [x.entity_id, entity.id] } : {}), ...(issue ? { issue_date: [x.issue_date, issue] } : {}), ...(due ? { due_date: [x.due_date, due] } : {}), ...(b.notes !== undefined ? { notes: true } : {}) };
 
   const out = db.transaction(() => {
-    cancelInvoice(cid, actor, x.id, `${label}: ${why}`.slice(0, 500));
+    cancelInvoice(cid, actor, x.id, `${label}: ${why}`.slice(0, 500), { substituicao: true }); // 182: substituição não reabre o ciclo do master (a nova herda o vínculo)
     let inv; let newDraftId = null;
     const internal = [`Substitui a fatura nº ${x.number} (id ${x.id}). Motivo: ${why}`];
     if (srcDraft) {

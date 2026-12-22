@@ -56,7 +56,8 @@ after(() => server?.close());
 const call = (user, url, opts = {}) => fetch(base + url, { ...opts, headers: { 'x-user': String(user), ...(opts.body ? { 'content-type': 'application/json' } : {}) } });
 
 test('181: diária da Tarifa Acordo — "150.50" é R$ 150,50 (não R$ 15.050,00); formatos brasileiros continuam', () => {
-  const acordo = (daily, identifier) => rac.saveAgreement(1, gerente, null, { customer_id: cust.id, identifier, mode: 'diaria', daily, start_date: '2027-01-01' });
+  // 182 (P-181a): sem diária de tabela cadastrada para comparar, a diária fixa só é gravada pelo administrador
+  const acordo = (daily, identifier) => rac.saveAgreement(1, admin, null, { customer_id: cust.id, identifier, mode: 'diaria', daily, start_date: '2027-01-01' });
   assert.equal(acordo('150.50', 'A-PONTO').daily_cents, 15050);
   assert.equal(acordo('150.5', 'A-PONTO1').daily_cents, 15050);
   assert.equal(acordo(150.5, 'A-NUM').daily_cents, 15050);

@@ -32,7 +32,7 @@ import { digits, isCpf, isCnpj, isoDate, isEmail, normPhone } from '../core/vali
 import { registerCustomerAlert } from '../core/avisos-cliente.js';
 import { precheckHooks } from '../contracts/store.js';
 import { approveGuards } from '../lion/reservations.js';
-import { cleanHooks, driverHooks, CUSTOMER_REFS, createCustomer, getCustomer } from './customers.js';
+import { cleanHooks, writeGuards, driverHooks, CUSTOMER_REFS, createCustomer, getCustomer } from './customers.js';
 import { anonymizeHooks } from './hooks.js';
 import { toleranciaDias, setToleranciaDias } from '../core/inadimplencia.js'; // 171
 
@@ -209,10 +209,25 @@ cleanHooks.push((b, cur) => {
     municipal_registration: pick(b, cur, 'municipal_registration', (v) => txt(v, 20)),
     nationality: pick(b, cur, 'nationality', (v) => txt(v, 60)),
     business_area_id: pick(b, cur, 'business_area_id', (v) => auxOrNull(companyId, v, 'area_atuacao', 'Área de atuação')),
-    auto_debt: pick(b, cur, 'auto_debt', (v) => (sim(v) ? 1 : 0)),
+    auto_debt: pick(b, cur, 'auto_debt', (v) => (v === '' || v == null ? null : sim(v) ? 1 : 0)), // 182: vazio = regra da empresa (antes virava "não")
     debt_days: pick(b, cur, 'debt_days', (v) => { if (v === '' || v == null) return null; const n = Number(v); if (!Number.isInteger(n) || n < 0 || n > 365) throw fail('VALOR_INVALIDO', 'Número de dias de atraso: de 0 a 365'); return n; }),
     default_risk: pick(b, cur, 'default_risk', (v) => enumOrNull(v, RISKS, 'Risco de inadimplência')),
   };
+});
+
+// 182 (decisão delegada de 22/12/2026, P-181c): "em débito automático" (auto_debt) e "dias de atraso tolerados"
+// (debt_days) do cliente decidem se o bloqueio por inadimplência vale para ele. Mudar qualquer um dos dois é só de
+// PESSOA com a permissão de desbloquear cliente (crm.desbloquear — hoje o administrador), com MOTIVO (debt_reason) e
+// auditoria. Quem tem só crm.editar continua gravando os demais campos; se tentar mudar estes dois, recebe 403.
+writeGuards.push((companyId, actor, b, cur, f) => {
+  const campos = ['auto_debt', 'debt_days'].filter((k) => (f[k] ?? null) !== (cur?.[k] ?? null));
+  if (!campos.length) return null;
+  if (actor?.type !== 'user' || !actor.user?.id) throw new PermissionError('Só uma pessoa muda o débito automático e os dias de atraso do cliente (o Lion nunca).');
+  requirePerm(actor, 'crm.desbloquear', 'Só quem pode desbloquear cliente (o administrador) muda "Em débito automático" e "Dias de atraso tolerados". Os demais campos você pode gravar: deixe esses dois como estão.');
+  const motivo = txt(b.debt_reason, 500);
+  if (!motivo || motivo.length < 5) throw fail('JUSTIFICATIVA_OBRIGATORIA', 'Escreva o motivo da mudança do débito automático / dias de atraso (mín. 5 letras)');
+  const de = Object.fromEntries(campos.map((k) => [k, cur?.[k] ?? null])); const para = Object.fromEntries(campos.map((k) => [k, f[k] ?? null]));
+  return (customerId) => audit(companyId, actor, 'crm.regra_debito_alterada', 'customer', customerId, { de, para, motivo });
 });
 
 // --------------------------------------------------------------- condutor do cliente (gancho do CRM)
