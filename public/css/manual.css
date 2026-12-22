@@ -1,0 +1,121 @@
+/* Frente 185 — 📘 Manual da plataforma (public/manual.js). Componentes .ds-* e cores da marca (docs/UX-PADRAO.md). */
+.mn-dlg { width: min(1240px, 97vw); height: 90vh; max-height: 90vh; overflow: hidden; }
+.mn-dlg[open] { display: flex; flex-direction: column; }
+.mn-head { gap: var(--s2); flex: 0 0 auto; }
+.mn-head > strong { white-space: nowrap; }
+.mn-busca { flex: 1 1 260px; display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 520px; margin: 0 auto; padding: 0 10px; border: 1px solid var(--line-strong, var(--line)); border-radius: var(--r-pill, 999px); background: var(--panel); }
+.mn-busca:focus-within { outline: 2px solid var(--focus, var(--sal-red)); outline-offset: 1px; }
+.mn-busca input { flex: 1; min-width: 0; border: 0 !important; outline: 0 !important; box-shadow: none !important; background: transparent; padding: 8px 0; min-height: 40px; font-size: var(--fs, 14px); color: var(--text); }
+.mn-btn-indice { display: none; }
+.mn-corpo { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr); }
+.mn-indice { overflow: auto; border-right: 1px solid var(--line); padding: var(--s3); background: var(--surface-2, var(--bg)); overscroll-behavior: contain; }
+.mn-pagina { overflow: auto; padding: var(--s5) clamp(16px, 4vw, 44px) var(--s6); outline: 0; overscroll-behavior: contain; line-height: 1.6; font-size: var(--fs-md, 15px); }
+.mn-pagina > *, .mn-pagina article > * { max-width: 78ch; }
+.mn-pagina .mn-inicio, .mn-pagina .mn-inicio > *, .mn-pagina .mn-antprox, .mn-pagina .mn-grupo { max-width: none; }
+
+/* índice lateral */
+.mn-indice a { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: var(--r-sm, 6px); color: var(--text); text-decoration: none; font-size: var(--fs-sm, 13px); min-height: 32px; }
+.mn-indice a:hover { background: color-mix(in srgb, var(--sal-red) 9%, transparent); }
+.mn-indice a[aria-current="page"] { background: color-mix(in srgb, var(--sal-red) 14%, transparent); font-weight: 650; box-shadow: inset 3px 0 0 var(--sal-red); }
+.mn-ind-topo a { font-weight: 650; font-size: var(--fs, 14px); }
+.mn-ind-grupo h3 { margin: var(--s4) 0 var(--s1); padding: 0 10px; font-size: var(--fs-xs, 12px); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.mn-indice details > summary { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--r-sm, 6px); cursor: pointer; list-style: none; font-size: var(--fs, 14px); font-weight: 600; min-height: 36px; }
+.mn-indice details > summary::-webkit-details-marker { display: none; }
+.mn-indice details > summary::after { content: '▸'; margin-left: auto; color: var(--muted); font-size: 12px; }
+.mn-indice details[open] > summary::after { content: '▾'; }
+.mn-indice details > summary:hover { background: color-mix(in srgb, var(--sal-red) 7%, transparent); }
+.mn-indice details ul { list-style: none; margin: 0 0 6px 18px; padding: 0 0 0 8px; border-left: 1px solid var(--line); }
+.mn-ic { font-family: var(--font-emoji, inherit); }
+.mn-cad { margin-left: auto; font-size: 12px; flex: 0 0 auto; }
+.mn-indice summary .mn-cad { margin-left: 4px; }
+.mn-indice summary .mn-tx { min-width: 0; }
+
+/* página */
+.mn-trilha { font-size: var(--fs-sm, 13px); color: var(--muted); margin-bottom: var(--s3); }
+.mn-trilha a { color: var(--link, var(--sal-red)); }
+.mn-pagina h1.ds-h1 { margin: 0 0 var(--s3); }
+.mn-pagina h2.ds-h3 { margin: var(--s5) 0 var(--s2); padding-bottom: 4px; border-bottom: 2px solid var(--sal-yellow); display: inline-block; }
+.mn-pagina section > p, .mn-pagina section > ul { margin: 0 0 var(--s2); }
+.mn-pagina ul, .mn-pagina ol { padding-left: 22px; }
+.mn-pagina li { margin: 4px 0; }
+.mn-selo { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; margin: 0 0 var(--s3); font-weight: 600; }
+.mn-selo .btn { min-height: 40px; }
+.mn-aviso { margin: var(--s3) 0; }
+.mn-fraco { color: var(--muted); font-size: var(--fs-sm, 13px); }
+.mn-tarefa { border: 1px solid var(--line); border-left: 4px solid var(--sal-red); border-radius: var(--r, 10px); padding: var(--s3) var(--s4); margin: 0 0 var(--s3); background: var(--panel); }
+.mn-tarefa h3 { margin: 0 0 var(--s2); font-size: var(--fs-md, 15px); }
+.mn-tarefa ol { margin: 0; }
+.mn-duvidas { margin: 0; }
+.mn-duvidas > div { padding: var(--s2) 0; border-bottom: 1px solid var(--line); }
+.mn-duvidas dt { font-weight: 650; }
+.mn-duvidas dd { margin: 2px 0 0; }
+.mn-quem { margin-top: var(--s5); padding: var(--s3) var(--s4); border-radius: var(--r, 10px); background: var(--surface-2, var(--bg)); }
+.mn-quem h2.ds-h3 { margin-top: 0; }
+.mn-achado { animation: mn-pisca 2.4s ease-out 1; scroll-margin-top: 12px; }
+@keyframes mn-pisca { 0%, 40% { box-shadow: 0 0 0 3px var(--sal-yellow); } 100% { box-shadow: 0 0 0 3px transparent; } }
+.mn-pagina mark { background: var(--sal-yellow); color: var(--sal-yellow-ink, #3a2d00); border-radius: 3px; padding: 0 2px; }
+.mn-msg { color: var(--muted); padding: var(--s4) 0; }
+.mn-links, .mn-caps, .mn-res { list-style: none; padding: 0 !important; margin: 0; }
+.mn-links li a, .mn-caps li a, .mn-res li a { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 10px 12px; min-height: 40px; border: 1px solid var(--line); border-radius: var(--r, 10px); color: var(--text); text-decoration: none; background: var(--panel); }
+.mn-links li a:hover, .mn-caps li a:hover, .mn-res li a:hover, .mn-cartao:hover { border-color: var(--sal-red); }
+.mn-caps small, .mn-res small { flex: 1 0 100%; color: var(--muted); font-size: var(--fs-sm, 13px); }
+.mn-caps small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mn-cap-inteiro { border-top: 3px solid var(--sal-yellow); margin-top: var(--s5); padding-top: var(--s3); }
+.mn-cap-h { margin: 0 0 var(--s2); }
+.mn-cartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: var(--s3); }
+.mn-cartao { display: flex; gap: 10px; align-items: flex-start; padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r, 10px); background: var(--panel); color: var(--text); text-decoration: none; min-height: 40px; }
+.mn-cartao .mn-ic { font-size: 22px; line-height: 1.2; }
+.mn-cartao .mn-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mn-cartao small { color: var(--muted); font-size: var(--fs-sm, 13px); line-height: 1.35; }
+.mn-cartao em { font-style: normal; font-size: var(--fs-xs, 12px); color: var(--muted); }
+.mn-grupo { margin-top: var(--s5); }
+.mn-grupo h2 { margin: 0 0 var(--s3); }
+.mn-antprox { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); margin-top: var(--s6); padding-top: var(--s4); border-top: 1px solid var(--line); }
+.mn-antprox a { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; min-height: 44px; border: 1px solid var(--line); border-radius: var(--r, 10px); text-decoration: none; color: var(--text); background: var(--panel); min-width: 0; }
+.mn-antprox a:hover { border-color: var(--sal-red); }
+.mn-antprox small { color: var(--muted); }
+.mn-antprox span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.mn-prox { text-align: right; }
+
+/* botão "❓ Manual" no cabeçalho de cada módulo */
+.mn-ctx { flex: 0 0 auto; margin-left: auto; margin-right: 4px; border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: var(--r-pill, 999px); padding: 4px 10px; font-size: var(--fs-sm, 13px); cursor: pointer; min-height: 32px; white-space: nowrap; }
+.mn-ctx:hover, .mn-ctx:focus-visible { color: var(--text); border-color: var(--sal-red); }
+.dlg-head > .mn-ctx + [data-close], .dlg-head > .mn-ctx + .icon { margin-left: 0; }
+
+@media (max-width: 800px) {
+  .mn-dlg { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; }
+  .mn-head { flex-wrap: wrap; row-gap: 6px; }
+  .mn-head > strong { flex: 1 1 auto; }
+  .mn-busca { order: 5; flex: 1 0 100%; max-width: none; margin: 0; }
+  .mn-busca input { font-size: 16px; min-height: 42px; }
+  .mn-btn-indice { display: inline-flex; min-height: 42px; }
+  .mn-btn-print { min-height: 42px; min-width: 42px; }
+  .mn-btn-print span { display: none; }
+  .mn-head [data-mn-fechar] { min-width: 42px; min-height: 42px; }
+  .mn-corpo { display: block; position: relative; overflow: hidden; }
+  .mn-pagina { height: 100%; padding: var(--s4) 14px calc(var(--s6) + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; }
+  .mn-indice { display: none; position: absolute; inset: 0; z-index: 2; border-right: 0; background: var(--panel); }
+  .mn-indice-aberto .mn-indice { display: block; }
+  .mn-indice a { min-height: 42px; font-size: var(--fs, 14px); }
+  .mn-indice details > summary { min-height: 44px; }
+  .mn-antprox { grid-template-columns: minmax(0, 1fr); }
+  .mn-prox { text-align: left; }
+  .mn-cartoes { grid-template-columns: minmax(0, 1fr); }
+  .mn-trilha a, .mn-trilha span[aria-current] { display: inline-block; padding: 8px 0; }
+  .mn-ctx { min-height: 40px; min-width: 40px; padding: 4px 8px; }
+  .mn-ctx span { display: none; }
+}
+
+/* imprimir / salvar em PDF: só a página do Manual */
+@media print {
+  body.mn-imprimindo > *:not(#manualDlg) { display: none !important; }
+  body.mn-imprimindo { background: #fff !important; overflow: visible !important; height: auto !important; }
+  body.mn-imprimindo #manualDlg { position: static !important; display: block !important; width: auto !important; max-width: none !important; height: auto !important; max-height: none !important; overflow: visible !important; border: 0; box-shadow: none; margin: 0; padding: 0; background: #fff; color: #000; }
+  body.mn-imprimindo #manualDlg::backdrop { display: none; }
+  body.mn-imprimindo .mn-head, body.mn-imprimindo .mn-indice, body.mn-imprimindo .mn-antprox, body.mn-imprimindo .mn-selo .btn, body.mn-imprimindo .mn-trilha { display: none !important; }
+  body.mn-imprimindo .mn-corpo { display: block !important; overflow: visible !important; }
+  body.mn-imprimindo .mn-pagina { overflow: visible !important; height: auto !important; padding: 0 !important; font-size: 11.5pt; color: #000; }
+  body.mn-imprimindo .mn-tarefa, body.mn-imprimindo .mn-duvidas > div { break-inside: avoid; background: #fff; }
+  body.mn-imprimindo .mn-pagina mark { background: transparent; color: inherit; }
+  body.mn-imprimindo .mn-pagina a { color: #000; text-decoration: none; }
+}
