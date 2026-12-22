@@ -3,6 +3,7 @@ import { isWebChat } from '../webchat.js';
 import * as baileys from '../whatsapp.js';
 import * as cloud from './cloud.js';
 import * as telnyx from './telnyx.js';
+import * as social from '../social/index.js';
 
 const meta = new Proxy({}, { get: (_, k) => (getSetting('wa_provider') === 'telnyx' ? telnyx : cloud)[k] });
 
@@ -33,15 +34,18 @@ export const startWhatsApp = () => (oficial() ? meta.start() : baileys.startWhat
 export const stopWhatsApp = () => (oficial() ? meta.stop() : baileys.stopWhatsApp());
 
 export function sendText(jid, text, quoted) {
+  if (social.isSocialChat(jid)) return social.sendText(jid, text);
   if (!oficial() || isWebChat(jid)) return baileys.sendText(jid, text, quoted);
   return meta.sendText(jid, text, quoted);
 }
 export function sendMedia(jid, opts) {
+  if (social.isSocialChat(jid)) return social.sendMedia(jid, opts);
   if (!oficial() || isWebChat(jid)) return baileys.sendMedia(jid, opts);
   return meta.sendMedia(jid, opts);
 }
 export function markRead(keys) {
-  return oficial() ? meta.markRead((keys || []).filter((k) => !isWebChat(k.remoteJid)).map((k) => ({ id: k.id, fromMe: k.fromMe }))) : baileys.markRead(keys);
+  const ks = (keys || []).filter((k) => !social.isSocialChat(k.remoteJid)); // Instagram/Messenger não têm recibo de leitura
+  return oficial() ? meta.markRead(ks.filter((k) => !isWebChat(k.remoteJid)).map((k) => ({ id: k.id, fromMe: k.fromMe }))) : baileys.markRead(ks);
 }
 /** Mensagem com modelo aprovado (só no provedor oficial). */
 export function sendTemplate(jid, tpl) {

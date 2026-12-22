@@ -12,8 +12,9 @@ export const NOMES = [
   'TELNYX_API_KEY', 'TELNYX_WHATSAPP_NUMBER', 'TELNYX_PUBLIC_KEY', 'PUBLIC_URL', 'TELNYX_WABA_ID',
   'WA_META_ACCESS_TOKEN', 'WA_META_PHONE_NUMBER_ID', 'WA_META_WABA_ID', 'WA_META_APP_SECRET', 'WA_META_VERIFY_TOKEN',
   'WA_D360_API_KEY', 'WA_D360_WEBHOOK_SECRET',
+  'SOCIAL_PAGE_ID', 'SOCIAL_PAGE_TOKEN', 'SOCIAL_APP_SECRET', 'SOCIAL_VERIFY_TOKEN', // Instagram e Messenger (src/social)
 ];
-const PUBLICOS = new Set(['PUBLIC_URL', 'TELNYX_WHATSAPP_NUMBER']); // não são segredos: a tela pode mostrá-los
+const PUBLICOS = new Set(['PUBLIC_URL', 'TELNYX_WHATSAPP_NUMBER', 'SOCIAL_PAGE_ID']); // não são segredos: a tela pode mostrá-los
 
 let master = null;
 function masterKey() {

@@ -1,3 +1,4 @@
+import { createSocialRouter } from './social/index.js';
 import express from 'express';
 import http from 'node:http';
 import path from 'node:path';
@@ -161,9 +162,10 @@ app.use((req, res, next) => {
 });
 app.use(cspHtmlRigida); // 147: respostas HTML sem política própria → só scripts de arquivo do servidor, nada inline
 // Guarda o corpo bruto só dos webhooks de pagamento e do WhatsApp oficial (para conferir a assinatura)
-app.use(express.json({ limit: '1mb', verify: (req, res, buf) => { if (req.url.startsWith('/api/payments/webhook/') || req.url.startsWith('/webhooks/whatsapp')) req.rawBody = Buffer.from(buf); } }));
+app.use(express.json({ limit: '1mb', verify: (req, res, buf) => { if (req.url.startsWith('/api/payments/webhook/') || req.url.startsWith('/webhooks/whatsapp') || req.url.startsWith('/webhooks/meta-social')) req.rawBody = Buffer.from(buf); } }));
 // WhatsApp oficial (Meta): público, conferido por assinatura, desligado enquanto o provedor ativo for o Baileys
 app.use('/webhooks/whatsapp', createWebhookRouter());
+app.use('/webhooks/meta-social', createSocialRouter());
 // Gateway de pagamento (077): público, conferido pelo token do gateway guardado no cofre da empresa
 app.use('/webhooks/pagamentos', pagamentosWebhookRouter());
 app.use('/mcp', createMcpRouter()); // desligado (404) até existir uma chave ZAPDESK_MCP_*_TOKEN
@@ -973,7 +975,7 @@ mountPublicContracts(app, { note: (chatId, text) => { if (getChat(chatId)) syste
 // ---------- saúde do sistema (Missão 016) ----------
 // /healthz: usado pelo Docker para saber se o ZapDesk está respondendo (sem detalhes públicos)
 app.get('/healthz', (req, res) => {
-  try { db.prepare('SELECT 1').get(); res.set('Cache-Control', 'no-store').json({ ok: true, build: '163' }); } catch { res.status(503).json({ ok: false }); }
+  try { db.prepare('SELECT 1').get(); res.set('Cache-Control', 'no-store').json({ ok: true, build: '164' }); } catch { res.status(503).json({ ok: false }); }
 });
 // Canal oficial do WhatsApp: estado e verificação de credenciais (somente leitura; não liga nada e não mostra segredos)
 // Pedidos de ação feitos pelo Claude (MCP): um administrador aprova ou recusa
