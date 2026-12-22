@@ -15,6 +15,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fixarRelogio } from './apoio-relogio.js';
+
+// 189: RELÓGIO FIXO (test/apoio-relogio.js). O ensaio usa as planilhas de test/fixtures/177, com datas absolutas de
+// dezembro de 2026 (ciclos de 01/12/2026 a 01/01/2027, títulos vencidos em outubro) misturadas com o "hoje": a régua
+// só olha títulos vencidos há até 180 dias e o que hoje é "a vencer" vira "vencido" com o tempo. Sem fixar o dia, o
+// arquivo passava a falhar em 2027 sem defeito no código.
+fixarRelogio('2026-12-22T10:00:00-04:00');
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'zapdesk-177-ensaio-'));
 delete process.env.SMTP_HOST; delete process.env.SMTP_URL;
@@ -658,7 +665,10 @@ test('179 itens do master: itens importados DEPOIS dos contratinhos ligam os que
 
 test('177 operação: encerrar um contratinho importado (502/4) — devolve o carro, calcula pró-rata e fatura sem renovar', async () => {
   const c = contratinho(502, 4);
-  const quando = `${hoje()}T10:00`;
+  // 189: a devolução tem data FIXA dentro do ciclo importado (01/12/2026 a 01/01/2027). Com "hoje", o pró-rata só ficava
+  // abaixo do valor do mês enquanto o teste rodasse em dezembro de 2026: em 01/01/2027 passava a falhar para sempre.
+  const DEVOLUCAO = '2026-12-15';
+  const quando = `${DEVOLUCAO}T10:00`;
   const sim = S.simulateClose(1, admin, c.id, { returned_at: quando, return_km: 12600, reason: 'Devolução ao fim do uso' });
   assert.ok(sim.total_cents > 0 && sim.total_cents < 219000, `pró-rata do período usado: ${sim.total_cents}`);
   const fechado = S.closeContract(1, admin, c.id, { returned_at: quando, return_km: 12600, reason: 'Devolução ao fim do uso' });
@@ -668,7 +678,7 @@ test('177 operação: encerrar um contratinho importado (502/4) — devolve o ca
   assert.equal(sim.total_cents, loc - Math.round(loc * 0.05), JSON.stringify(sim.lines));
   assert.ok(!sim.lines.some((l) => /Km excedente/.test(l.description)));
   const uso = db.prepare('SELECT * FROM fleet_uses WHERE id = ?').get(c.fleet_use_id);
-  assert.deepEqual([uso.returned_at, uso.km_in], [hoje(), 12600], 'o uso importado é encerrado na Frota');
+  assert.deepEqual([uso.returned_at, uso.km_in], [DEVOLUCAO, 12600], 'o uso importado é encerrado na Frota');
   const v = veh('TST3C77');
   assert.deepEqual([v.status, v.km], ['disponivel', 12600]);
   const dr = S.createDrafts(1, admin, { contracts: [c.id], issue_date: segunda(0) }).drafts[0];

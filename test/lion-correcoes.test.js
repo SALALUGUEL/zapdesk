@@ -7,6 +7,12 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import express from 'express';
+import { fixarRelogio } from './apoio-relogio.js';
+
+// 189: RELÓGIO FIXO (test/apoio-relogio.js). Os pedidos deste arquivo usam períodos absolutos a partir de 01/06/2027 (BASE)
+// e a conversa do bot usa datas relativas a hoje: quando "hoje + 10 a 25 dias" alcança aqueles períodos (meados de 2027) os
+// carros já estão ocupados pelos outros testes, e depois disso os períodos fixos ficam no passado.
+fixarRelogio('2026-12-22T10:00:00-04:00');
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'zapdesk-lion-fix-'));
 process.env.PAYMENTS_DEMO = '1';

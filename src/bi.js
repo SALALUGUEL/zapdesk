@@ -1104,6 +1104,11 @@ const mark = (id, status, extra = {}) => db.prepare('UPDATE bi_schedule_runs SET
   .run(status, extra.error ? String(extra.error).slice(0, 200) : null, extra.rows ?? null, status === 'enviado' ? now() : null, id);
 
 let running = false;
+// 189: a chave da rodada manual é "manual:<ts>" e é ela que impede o envio em dobro (UNIQUE em bi_schedule_runs). Dois
+// "Enviar agora" no MESMO milissegundo (ou com o relógio do servidor voltando) caíam na mesma chave e o segundo não
+// enviava nada, sem aviso. O carimbo passa a ser estritamente crescente dentro do processo: cada rodada manual é uma.
+let lastManualMs = 0;
+const manualKey = (ms) => { lastManualMs = Math.max(Number(ms) || 0, lastManualMs + 1); return `manual:${lastManualMs}`; };
 /**
  * Uma rodada dos envios agendados (todas as empresas, ou uma; ou um agendamento com manual=true). Para cada destinatário,
  * o relatório é rodado com as permissões DELE; quem perdeu a permissão não recebe ("sem_permissao"). Cada pessoa × canal
@@ -1117,7 +1122,7 @@ export async function runSchedules({ ms = Date.now(), cid = null, scheduleId = n
     const list = db.prepare(`SELECT s.* FROM bi_schedules s JOIN bi_saved_reports r ON r.id = s.saved_report_id AND r.active = 1 WHERE s.active = 1 ${cid ? 'AND s.company_id = ?' : ''} ${scheduleId ? 'AND s.id = ?' : ''}`)
       .all(...[cid, scheduleId].filter((x) => x != null));
     for (const s of list) {
-      const key = manual ? `manual:${ms}` : dueKey(s, ms);
+      const key = manual ? manualKey(ms) : dueKey(s, ms);
       if (!key || (!manual && key === s.last_run_key)) continue;
       res.agendamentos += 1;
       const saved = savedRow(s.company_id, s.saved_report_id);

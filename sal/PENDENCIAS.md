@@ -239,3 +239,10 @@ Ordem do dono (22/12/2026): Manual completo dentro da plataforma, com pesquisa, 
 - P-190b (dev): Solicitações › Fornecedores ainda não remete ao capítulo "Área do fornecedor no site: requisições".
 - P-190c (dev): a lista de permissões do módulo Cadastros LOCAVIA no Manual é repetida à mão; ampliar o teste para conferir contra a lista do sistema.
 
+## Frente 189 — estabilidade da suíte de testes (22/12/2026)
+- P-189a (dono, configuração do servidor — precisa de autorização): o atualizador do servidor não tenta de novo depois de um build que falha; qualquer instabilidade residual custa uma publicação até o próximo commit. Decidir se deve tentar de novo.
+- P-189b (dev): testes com esperas fixas curtas que passaram sob carga, mas podem falhar em servidor muito mais lento — crm-segmentos (6,5 s), frente142-painel (3,3 s), integracoes-testar (2 s), robot/manutencao/inatividade (4 s), atendimento-canais, wa-meta, portal, 154-varredura-rotas (8 s por rota).
+- P-189c (dev): 176-e2e-senha e 176-sistema não foram validados em datas futuras (a data da troca de senha vem do relógio do banco, que a simulação não troca).
+- P-189d (dev): virada do dia amostrada em três pontos por arquivo; suíte validada em 11 datas simuladas (até 06/2030) e o subconjunto de calendário em 51 — não é o ano todo.
+- P-189e (dev, corrigido): a suíte passaria a falhar em 01/01/2027 (frente150-apolice-coletiva, 177-ensaio-migracao) e em outras datas; corrigido com relógio fixo (test/apoio-relogio.js) e datas relativas.
+

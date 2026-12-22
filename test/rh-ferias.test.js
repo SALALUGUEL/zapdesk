@@ -224,7 +224,11 @@ test('regras: dia do repouso semanal configurável (0–6) e usado na programaç
   rh.saveHourRules(1, gestorRh, { dsr_weekday: 6 });
   assert.equal(rh.hourRules(1).dsr_weekday, 6);
   const e = novo();
-  let s = addDays(today(), 40); while (new Date(`${s}T12:00:00Z`).getUTCDay() !== 4) s = addDays(s, 1); // quinta-feira
+  // 189: quinta-feira cuja sexta NÃO é feriado. A regra olha primeiro o dia seguinte: se a sexta for feriado (Sexta-feira
+  // Santa, 1º de janeiro numa sexta...) o motivo devolvido é o feriado, não o sábado de repouso — e o teste falhava na semana
+  // inteira em que "a primeira quinta daqui a 40 dias" era véspera de feriado (ex.: de 07 a 13/02/2027).
+  const feriado = (iso) => rh.laborHolidays(Number(iso.slice(0, 4))).has(iso);
+  let s = addDays(today(), 40); while (new Date(`${s}T12:00:00Z`).getUTCDay() !== 4 || feriado(addDays(s, 1))) s = addDays(s, 1); // quinta-feira
   assert.throws(() => rh.requestVacation(1, gestorRh, e.id, { start_date: s, days: 30 }), (err) => err.code === 'INICIO_VEDADO' && /sábado/.test(err.message));
   rh.saveHourRules(1, gestorRh, { dsr_weekday: 0 });
 });

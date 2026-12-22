@@ -6,16 +6,14 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
-import net from 'node:net';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { subirServidor } from './apoio-servidor.js';
 import Database from 'better-sqlite3';
 import bcrypt from 'bcryptjs';
 import WebSocket from 'ws';
 
 let child, base, logs = '';
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zapdesk-ativa-'));
-const freePort = () => new Promise((r) => { const s = net.createServer(); s.listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
 const cookieOf = (res) => (res.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]).join('; ');
 async function call(method, url, body, cookie) {
   const res = await fetch(base + url, { method, headers: { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0 (Windows NT 10.0) Chrome/120.0 Safari/537.36', ...(cookie ? { cookie } : {}) }, body: body ? JSON.stringify(body) : undefined });
@@ -47,15 +45,11 @@ function connectSocket(cookie) {
 const waitClose = (s, ms = 3000) => Promise.race([s.closedP.then(() => true), new Promise((r) => setTimeout(() => r(false), ms))]);
 
 before(async () => {
-  const port = await freePort();
-  base = `http://127.0.0.1:${port}`;
-  child = spawn(process.execPath, ['src/server.js'], { cwd: path.resolve('.'), env: { ...process.env, DATA_DIR: dataDir, PORT: String(port), DOCS_ENCRYPTION_KEY: '', ZAPDESK_2FA_EMERGENCIA_OFF: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  // 189: subida à prova de porta tomada por outro teste no intervalo (ver test/apoio-servidor.js)
+  const srv = await subirServidor({ env: { ...process.env, DATA_DIR: dataDir, DOCS_ENCRYPTION_KEY: '', ZAPDESK_2FA_EMERGENCIA_OFF: '1' } });
+  ({ child, base } = srv); logs = srv.out.logs;
   child.stdout.on('data', (d) => { logs += d; });
   child.stderr.on('data', (d) => { logs += d; });
-  for (let i = 0; i < 100; i++) {
-    try { const r = await fetch(`${base}/api/me`); if (r.status === 401) break; } catch { /* subindo */ }
-    await new Promise((r) => setTimeout(r, 200));
-  }
   // Empresas 2 (licenciado B) e 3 (outra C); Bob é administrador da B; uma conversa do WhatsApp (da empresa principal)
   const d = dbx();
   const t = Math.floor(Date.now() / 1000);

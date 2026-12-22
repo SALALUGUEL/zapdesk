@@ -6,6 +6,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fixarRelogio } from './apoio-relogio.js';
+
+// 189: RELÓGIO FIXO (test/apoio-relogio.js). O favorito "de 1º de janeiro até hoje" é reconhecido como "ano atual" — mas
+// em janeiro esse mesmo intervalo também é "mês atual" (a plataforma escolhe o mês) e o teste falhava o mês inteiro.
+fixarRelogio('2026-12-22T10:00:00-04:00');
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'zapdesk-bi139-'));
 

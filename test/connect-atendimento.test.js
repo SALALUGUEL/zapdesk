@@ -30,9 +30,10 @@ let conectados = new Set([2, 3]);
 const ts = () => Math.floor(relogio / 1000);
 
 let seq = 0;
+let msgSeq = 0; // 189: id de mensagem único por contador (era `m${seq}-${Date.now()}`: com o id da conversa informado o seq não anda, e duas mensagens no mesmo milissegundo ganhavam o MESMO id — a segunda era ignorada como repetida)
 /** Conversa nova que entrou na fila do setor (como o robô faz). */
 function naFila(dep, { id = `5565999${String(++seq).padStart(6, '0')}@s.whatsapp.net`, name = `Cliente ${seq}` } = {}) {
-  chats.recordMessage({ chatId: id, phone: id.split('@')[0], name, incoming: true, message: { id: `m${seq}-${Date.now()}`, from_me: 0, type: 'text', body: 'oi', ts: ts() } });
+  chats.recordMessage({ chatId: id, phone: id.split('@')[0], name, incoming: true, message: { id: `m${seq}-${++msgSeq}`, from_me: 0, type: 'text', body: 'oi', ts: ts() } });
   const chat = chats.updateChat(id, { bot_state: null, department_id: dep, status: 'fila', assigned_to: null });
   chats.bus.emit('queued', { chat });
   return chats.getChat(id);

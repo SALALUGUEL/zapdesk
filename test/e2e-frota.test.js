@@ -11,6 +11,9 @@ import { subir, ok, negado, nowS, isoDay, DAY, modulosNoMesmoBanco, LION } from 
 let S, adm, frotista, comprador, gestor, diretor, almox, juridico, vendedor, atendente, outra;
 const X = {};
 const hoje = isoDay(nowS());
+// 189: a validade do lote é relativa (daqui a um ano). Era '2027-06-30' fixo: a partir de 01/07/2027 a saída da peça na OS
+// era recusada ("lote vencido") e o fluxo inteiro passava a falhar sem defeito no código.
+const VALIDADE_LOTE = isoDay(nowS() + 365 * DAY);
 
 before(async () => {
   S = await subir('e2e-frota');
@@ -77,7 +80,7 @@ test('OS preventiva → requisição da peça → cotação → alçada (quem pe
   // recebimento com lote e validade; conta a pagar em aberto (não entra na rentabilidade)
   assert.throws(() => C.receive(1, LION, X.pid, {}), /Lion|pessoa|funcion|permiss/i);
   const linha = p.items[0];
-  const rec = ok(await S.post(`/api/compras/pedidos/${X.pid}/receber`, { location_id: X.loc.id, lines: [{ purchase_item_id: linha.id, qty: '4', lot: 'L2027A', expiry: '2027-06-30' }] }, almox));
+  const rec = ok(await S.post(`/api/compras/pedidos/${X.pid}/receber`, { location_id: X.loc.id, lines: [{ purchase_item_id: linha.id, qty: '4', lot: 'L2027A', expiry: VALIDADE_LOTE }] }, almox));
   assert.ok(rec);
   const lotes = ok(await S.get(`/api/compras/itens/${X.oleo.id}/lotes`, almox));
   assert.ok(JSON.stringify(lotes).includes('L2027A'), 'lote no saldo');

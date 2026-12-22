@@ -15,6 +15,9 @@ const manager = { type: 'user', user: { id: 3, name: 'Gerente', role: 'agent', c
 const lion = { type: 'lion' };
 const day = 86400;
 const T0 = Math.floor(Date.UTC(2027, 0, 10, 13) / 1000);
+// 189: validade da CNH relativa a hoje (daqui a 5 anos). Era '2030-01-01' fixo: a partir de 2030 o documento "vencido" não
+// podia ser aprovado e três testes passavam a falhar.
+const CNH_VALIDADE = new Date(Date.now() + 5 * 365 * 86400000).toISOString().slice(0, 10);
 const png = (tag) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from(`conteudo-${tag}-`.repeat(20))]);
 let modelId; let cust;
 
@@ -38,7 +41,7 @@ before(async () => {
   // 50 carros: estes testes tratam de contratos; as vagas da categoria têm testes próprios (lion-correcoes)
   modelId = cat.saveModel(1, null, { category_id: popular, brand: 'Fiat', model: 'Mobi', year: 2025, market_value_cents: 7000000, daily_cents: 15000, units: 50 });
   cat.saveKmPrices(1, popular, 0, { 1: 0, 100: 2000, 300: 4000, 1000: 7000 });
-  cust = crm.createCustomer(1, agent, { name: 'Maria <b>Contrato</b>', doc: '52998224725', street: 'Rua A', number: '1', city: 'Cuiabá', state: 'MT', cnh_number: '01234567890', cnh_expires: '2030-01-01' });
+  cust = crm.createCustomer(1, agent, { name: 'Maria <b>Contrato</b>', doc: '52998224725', street: 'Rua A', number: '1', city: 'Cuiabá', state: 'MT', cnh_number: '01234567890', cnh_expires: CNH_VALIDADE });
 });
 
 test('não emite sem reserva aprovada, sem dados da empresa, nem pelo Lion/atendente', () => {
@@ -103,7 +106,7 @@ test('aceite pelo link: documento confere, tentativas limitadas, prova registrad
   // aprova os documentos obrigatórios para emitir sem pendência
   for (const type of ['cnh', 'comprovante_endereco']) {
     const d = docs.saveDocument(1, agent, cust.id, { type, buffer: png(type), originalName: `${type}.png` });
-    docs.reviewDocument(1, manager, d.id, { status: 'aprovado', expires_at: type === 'cnh' ? '2030-01-01' : undefined });
+    docs.reviewDocument(1, manager, d.id, { status: 'aprovado', expires_at: type === 'cnh' ? CNH_VALIDADE : undefined });
   }
   const r = approvedReservation();
   assert.deepEqual(ct.precheck(1, r.id).pending, []);

@@ -1051,3 +1051,10 @@ Comparativo depois da frente: Coberto 216 · Parcial 17 · Falta 0 · Não confi
 | Manual | Teste de cobertura: aba sem capítulo falha (inclui abas de lv186.addTab, sub-abas dos Contratos, Tarifa por calendário) | ✅ | test/185-manual.test.js (20 testes) |
 | Manual | Imagens e vídeos nos capítulos | ⬜ | P-185c |
 
+## Frente 189 — estabilidade da suíte de testes (22/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Qualidade | Suíte estável: relógio fixo nos testes que dependiam da data, subida do servidor de teste à prova de disputa de porta e com teto de 120 s | ✅ | test/apoio-relogio.js; test/apoio-servidor.js; test/189-*.test.js; docs/SEGURANCA-E-TESTES.md |
+| BI | "Enviar agora" duas vezes no mesmo milissegundo: a segunda rodada não é mais descartada | ✅ | src/bi.js; test/bi-accounting-r3.test.js |
+

@@ -11,6 +11,12 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { subir, ok, negado, DAY, nowS, isoDay, modulosNoMesmoBanco } from './e2e-servidor.js';
+import { fixarRelogio } from './apoio-relogio.js';
+
+// 189: RELÓGIO FIXO (test/apoio-relogio.js), neste processo e no servidor que ele sobe. A jornada 4b confere "janeiro a
+// novembro DESTE ano" e a janela de 180 dias até hoje com a apólice e o IPVA do ano: só fecha a conta com o "hoje" em
+// dezembro. De 1º de janeiro a 30 de novembro de cada ano o teste falhava sem defeito no código.
+fixarRelogio('2026-12-22T10:00:00-04:00');
 
 let S, adm, frotista, gestor, fat, outra;
 const X = {};

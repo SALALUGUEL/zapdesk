@@ -199,7 +199,10 @@ test('rateio: percentual e valor com soma conferida; Orçado × realizado e BI s
   const line = movs.rows.find((x) => x[2] === 'Oficina X');
   assert.match(line[4], /^Rateio: ADM 70% · OPER 30%/); assert.equal(line[6], 100000);
   // estorno: anula parte por parte
-  cx.reverseMovement(1, editor, m.id, { reason: 'lançado errado' });
+  // 189: o estorno leva a MESMA data da movimentação (ontem). Sem a data, o estorno cai em "hoje" — e no dia 1º de
+  // cada mês "ontem" é do mês anterior: o estorno ia para o mês seguinte e o mês conferido não zerava (o teste
+  // falhava o dia 1º inteiro, sem defeito no código).
+  cx.reverseMovement(1, editor, m.id, { reason: 'lançado errado', date: day(-1) });
   const cmp2 = orc.compare(1, editor, bud.id, { month: mes });
   assert.equal(cmp2.rows.filter((x) => x.category_id === catManut).reduce((s, x) => s + x.mes.realizado_cents, 0), 0);
   assert.throws(() => g.setSplits(1, editor, m.id, { mode: 'pct', parts: [{ cost_center: 'ADM', pct: 50 }, { cost_center: 'OPER', pct: 50 }] }), { code: 'NAO_RATEIA' });
