@@ -36,7 +36,7 @@ import { contractRowForPage, CONTRACT_STATUS, fmtDateTime } from './contracts/st
 import { orderPdf, closingPdf } from './locavia-186.js';
 import { requisitionPdf } from './locavia-187.js';
 import { fineLetter, fineVisible } from './locavia-187-docs.js';
-import { nomeDaEmpresa } from './core/email-empresa-203.js';
+import { nomeDaEmpresa, comEmpresa } from './core/email-empresa-203.js';
 
 migration('203_docs_email', (d) => {
   d.exec(`
@@ -242,7 +242,8 @@ export async function sendDocEmail(cid, actor, kind, id, b = {}, { mailer = null
       .run(cid, kind, d.ref_id, String(d.code || '').slice(0, 80), to, subject, pdf.filename, pdf.content.length, ok ? 1 : 0, erro ? String(erro).slice(0, 300) : null, u.id, now());
     const det = { documento: TIPOS[kind].rotulo, codigo: d.code, para: to, arquivo: pdf.filename };
     try {
-      await mail.sendMail({ companyId: cid, emissor: d.emissor || pdf.emissor || [], to, subject, text, attachments: [{ filename: pdf.filename, content: pdf.content, contentType: 'application/pdf' }] });
+      // 204: documento de empresa que não é a principal sai com o NOME dela como remetente (o endereço SMTP é um só)
+      await mail.sendMail(comEmpresa(cid, { companyId: cid, emissor: d.emissor || pdf.emissor || [], to, subject, text, attachments: [{ filename: pdf.filename, content: pdf.content, contentType: 'application/pdf' }] }));
     } catch (err) {
       grava(false, err.message);
       audit(cid, { type: 'user', id: u.id }, 'documento.email_falhou', `doc_${kind}`, d.ref_id, { ...det, erro: String(err.message).slice(0, 200) });

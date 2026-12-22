@@ -1341,19 +1341,21 @@ export function reportFile(cid, actor, kind, fmt, b = {}) {
   if (fmt !== 'html') throw fail('FORMATO_INVALIDO', 'Formato inválido');
   const t = table(kind, r);
   const title = `${TITLES[kind]}${kind === 'razao' ? ` — ${r.account.code} ${r.account.name}` : ''}`;
-  const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(title)}</title>
-<style>body{font:13px/1.4 system-ui,Arial,sans-serif;margin:24px;color:#111}h1{font-size:18px;margin:0 0 4px}p{margin:2px 0 12px;color:#444}
+  const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
+<style>body{font:13px/1.4 system-ui,Arial,sans-serif;margin:24px;color:#111;-webkit-text-size-adjust:100%}h1{font-size:18px;margin:0 0 4px}p{margin:2px 0 12px;color:#444}
 table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #ddd;padding:4px 6px;text-align:left;white-space:pre}th{background:#f3f3f3}
 td.n,th.n{text-align:right}tr.tot td{font-weight:bold;border-top:2px solid #333}.warn{color:#a00;font-weight:bold}
-button{font:inherit;min-height:40px;padding:8px 14px}@media print{button{display:none}body{margin:8mm}}${MARCA_CSS}</style></head><body>
+button{font:inherit;min-height:40px;padding:8px 14px}.rolar{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+@media (max-width:640px){body{margin:12px}h1{font-size:16px;overflow-wrap:anywhere}p{overflow-wrap:anywhere}th,td{padding:6px 8px}}
+@media print{button{display:none}body{margin:8mm}.rolar{overflow:visible}}${MARCA_CSS}</style></head><body>
 ${botaoImprimir('🖨️ Imprimir / salvar em PDF')}
 ${marcaRelatorio(cid, r.entity)}
 <h1>${esc(title)}</h1>
 <p>${esc(r.entity ? r.entity.name : 'Todas as empresas do grupo (consolidado simples)')}${r.unit ? ` · unidade ${esc(r.unit.name)}` : ''} · período ${brDate(r.from)} a ${brDate(r.to)} · contabilidade GERENCIAL (não substitui a escrituração do contador)</p>
 ${kind === 'balancete' && !r.totals.ok ? '<p class="warn">Atenção: débitos e créditos não fecham.</p>' : ''}
-<table><thead><tr>${t[0].map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>
+<div class="rolar"><table><thead><tr>${t[0].map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>
 ${t.slice(1).map((row, i, all) => `<tr class="${i === all.length - 1 ? 'tot' : ''}">${row.map((c) => `<td class="${/^-?[\d.]+,\d{2}$/.test(String(c)) ? 'n' : ''}">${esc(c)}</td>`).join('')}</tr>`).join('\n')}
-</tbody></table><p style="margin-top:16px">Emitido em ${esc(new Date().toLocaleString('pt-BR', { timeZone: 'America/Cuiaba' }))} por ${esc(u.name || u.username || '')}.</p></body></html>`;
+</tbody></table></div><p style="margin-top:16px">Emitido em ${esc(new Date().toLocaleString('pt-BR', { timeZone: 'America/Cuiaba' }))} por ${esc(u.name || u.username || '')}.</p></body></html>`;
   return { mime: 'text/html; charset=utf-8', name: `${base}.html`, body: html };
 }
 

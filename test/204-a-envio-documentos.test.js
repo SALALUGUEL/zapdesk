@@ -73,6 +73,8 @@ before(async () => {
   const precos = (v) => Object.fromEntries(CP.purchaseDetail(1, admin, x.req).items.map((i) => [i.id, v]));
   CP.addQuote(1, admin, x.req, { supplier_name: 'Oficina Ficticia Ltda', supplier_doc: '11222333000181', prices: precos('340,00') });
   CP.addQuote(1, admin, x.req, { supplier_name: 'Concorrente Ficticio Pneus Ltda', supplier_doc: '45723174000110', prices: precos('333,33') });
+  x.carX = Number(db.prepare("INSERT INTO fleet_vehicles (company_id, plate, brand, model, km, status, created_at, updated_at) VALUES (2, 'HML9X99', 'Marca', 'Modelo Ficticio', 1000, 'disponivel', ?, ?)").run(t, t).lastInsertRowid);
+  x.osX = ORD.createOrder(2, adminB, { vehicle_id: x.carX, kind: 'corretiva', km: '1200', problem: 'Alinhamento (ficticio)', supplier_name: 'Oficina Ficticia Ltda' }).id;
   mailer._setMailer(async (m, montada) => { enviados.push({ ...m, montada }); return { sent: true }; });
 });
 after(() => { mailer._setMailer(null); fs.rmSync(process.env.DATA_DIR, { recursive: true, force: true }); });
@@ -131,6 +133,8 @@ test('204 PDF: sinais fora da codificação saem escritos (e o que já funcionav
   const s = (t) => Buffer.from(PDF.toWinAnsi(t)).toString('latin1');
   assert.equal(s('OK → Avaria'), 'OK -> Avaria');
   assert.equal(s('(−) crédito'), '(-) crédito');
+  assert.equal(s('Desconto (6%): −R$ 69,00'), 'Desconto (6%): -R$ 69,00', 'P-193e: o desconto no PDF da reserva saía "?R$ 69,00"');
+  assert.deepEqual(PDF.toWinAnsi('R$\u00a01,00'), [0x52, 0x24, 0xa0, 0x31, 0x2c, 0x30, 0x30], 'o espaço fixo continua como era');
   assert.equal(s('≥ 5 e ≤ 9'), '>= 5 e <= 9');
   assert.deepEqual(PDF.toWinAnsi('ção — “x”'), [0xe7, 0xe3, 0x6f, 0x20, 0x97, 0x20, 0x93, 0x78, 0x94]);
   assert.equal(s('日'), '?', 'o que não tem equivalente continua "?"');
@@ -184,4 +188,20 @@ test('204 auditoria em leitura comum: o envio de documento aparece com nome de g
   assert.equal(A.entidadeLegivel('doc_multa'), 'Carta de multa (e-mail)');
   for (const k of ['doc_fechamento', 'doc_contrato', 'doc_requisicao']) assert.doesNotMatch(A.entidadeLegivel(k), /^Doc /, k);
   assert.equal(A.moduloLegivel('usuario'), 'Usuários', 'os nomes dos módulos continuam iguais');
+});
+
+test('204 documento de empresa que não é a principal: remetente com o nome dela, sem a marca SAL', async () => {
+  enviados.length = 0;
+  await D.sendDocEmail(2, adminB, 'os', x.osX, { to: 'oficina@exemplo.test' });
+  const m = enviados[0];
+  assert.equal(m.montada.from.name, 'Locadora Bandeirante Ficticia', 'o nome do remetente é o da empresa do documento');
+  assert.match(m.subject, /Locadora Bandeirante Ficticia/);
+  assert.match(m.text, /Locadora Bandeirante Ficticia$/);
+  assert.ok(!m.montada.html, 'sem logo próprio cadastrado: só texto, nunca a marca SAL');
+  assert.ok(!(m.montada.attachments || []).some((a) => /sal-logo/.test(a.filename || '')), 'o logo SAL não vai');
+  // a empresa principal continua igual: remetente dos ajustes e a marca SAL
+  enviados.length = 0;
+  await D.sendDocEmail(1, admin, 'os', x.os, { to: 'outra.oficina@exemplo.test' });
+  assert.equal(enviados[0].montada.from.name, mailer.mailSettings().from_name);
+  assert.ok(enviados[0].montada.html, 'empresa principal: e-mail com a marca');
 });
