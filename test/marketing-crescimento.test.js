@@ -181,7 +181,7 @@ test('Indicação: programa sem benefício não liga, código, captura automáti
   const ind2 = customer(1, 'Gil Indicador', '5565993330003');
   const g = customer(1, 'Hugo Novo', '5565993330004');
   const manual = mg.createReferral(1, aprovador, { referrer_customer_id: ind2, referred_customer_id: g, note: 'falou na loja' });
-  rental(1, g, { endAt: t0 + 86400, createdAt: t0 + 20 });
+  rental(1, g, { endAt: t0 + 86400, createdAt: Math.floor(Date.now() / 1000) + 20 }); // 189: contrato DEPOIS da indicação pelo relógio de agora (com t0 + 20 o teste falhava quando a suíte levava mais de 20 s até aqui, como na linha da 137 acima)
   assert.equal(mg.listReferrals(1, leitor).list.find((x) => x.id === manual.id).status, 'convertido');
   assert.throws(() => mg.approveBenefit(1, aprovador, manual.id, {}), (e) => e.status === 403 && /Segregação/.test(e.message));
   // isolamento

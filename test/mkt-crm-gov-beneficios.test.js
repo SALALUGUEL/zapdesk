@@ -40,8 +40,12 @@ function reservation(cid, customerId, chatId = null) {
 function contract(cid, customerId) {
   rn++;
   const rid = reservation(cid, customerId);
+  // 189: contrato DEPOIS da indicação pelo relógio de AGORA. Era t0 + 10 (10 s depois da carga do arquivo): quando a suíte
+  // levava mais de 10 s para chegar aqui (servidor lento ou ocupado), o contrato ficava "antes" da indicação, a indicação
+  // não virava "convertida" e o teste falhava — sem defeito no código. (Mesmo caso já corrigido na 137 em marketing-crescimento.)
+  const quando = Math.floor(Date.now() / 1000) + 10;
   return Number(db.prepare(`INSERT INTO contracts (company_id, number, reservation_id, reservation_version, reservation_hash, customer_id, template_version, status, data_json, html, sha256, total_cents, created_by, created_at, updated_at)
-    VALUES (?, ?, ?, 1, 'h', ?, 1, 'aceito', '{}', '<p></p>', 'x', 100000, 1, ?, ?)`).run(cid, `CT-B${rn}`, rid, customerId, t0 + 10, t0 + 10).lastInsertRowid);
+    VALUES (?, ?, ?, 1, 'h', ?, 1, 'aceito', '{}', '<p></p>', 'x', 100000, 1, ?, ?)`).run(cid, `CT-B${rn}`, rid, customerId, quando, quando).lastInsertRowid);
 }
 let ana; let beto; let rAna;
 
