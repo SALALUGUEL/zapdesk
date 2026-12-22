@@ -451,10 +451,14 @@ export function createTax(companyId, actor, b = {}) {
   const year = intOrNull(b.exercise_year, 'Exercício', 2100);
   if (!year || year < 1990) throw fail('EXERCICIO_INVALIDO', 'Informe o exercício (ano de referência)');
   const t = now();
-  const id = Number(db.prepare('INSERT INTO fleet_taxes (company_id, vehicle_id, issue_date, exercise_year, notes, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(companyId, v.id, issue, year, txt(b.notes, 1000), actor.user.id, t, t).lastInsertRowid);
-  audit(companyId, actor, 'frota.taxa_criada', 'fleet_tax', id, { placa: v.plate, exercicio: year });
-  for (const x of Array.isArray(b.values) ? b.values.slice(0, 20) : []) addTaxValue(companyId, actor, id, x);
+  // 181: tudo ou nada — um valor inválido não deixa a taxa gravada pela metade (reenviar criava a mesma taxa de novo, com os valores em dobro)
+  const id = db.transaction(() => {
+    const nid = Number(db.prepare('INSERT INTO fleet_taxes (company_id, vehicle_id, issue_date, exercise_year, notes, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(companyId, v.id, issue, year, txt(b.notes, 1000), actor.user.id, t, t).lastInsertRowid);
+    audit(companyId, actor, 'frota.taxa_criada', 'fleet_tax', nid, { placa: v.plate, exercicio: year });
+    for (const x of Array.isArray(b.values) ? b.values.slice(0, 20) : []) addTaxValue(companyId, actor, nid, x);
+    return nid;
+  })();
   return taxDetail(companyId, actor, id);
 }
 function valueData(companyId, b, cur = {}) {

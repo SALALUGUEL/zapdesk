@@ -153,7 +153,9 @@ const auxOrNull = (companyId, v, kind, label) => {
 };
 const cents = (v, label) => {
   if (v === '' || v == null) return null;
-  const n = Math.round(Number(String(v).replace(/\./g, '').replace(',', '.')) * 100);
+  // 181: "5000.50" (ponto decimal, sem vírgula) é R$ 5.000,50 — antes virava R$ 500.050,00. "5.000" e "5.000,50" continuam milhar.
+  const s = typeof v === 'number' ? String(v) : String(v).replace(/[R$\s]/g, '');
+  const n = Math.round(Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : /^\d{1,3}(\.\d{3})+$/.test(s) ? s.replace(/\./g, '') : s) * 100);
   if (!Number.isFinite(n) || n < 0) throw fail('VALOR_INVALIDO', `${label}: valor inválido`);
   return n;
 };
@@ -329,7 +331,9 @@ export function setSituation(companyId, actor, customerId, b = {}) {
   const to = b.situation === '' || b.situation == null ? null : enumOrNull(b.situation, SITUATIONS, 'Situação');
   if (to === c.situation) return situationView(companyId, c);
   const reason = txt(b.reason, 500);
-  const unblock = INADIMPLENTE.includes(c.situation) && !INADIMPLENTE.includes(to);
+  // 181: sair de "bloqueado" (bloqueio manual, com motivo) também é desbloquear, mesmo indo para "em débito" — senão quem só tem
+  // análise de crédito tirava o bloqueio manual e o desbloqueio financeiro do administrador (Faturamento/Fleet) passava a liberar o cliente
+  const unblock = (INADIMPLENTE.includes(c.situation) && !INADIMPLENTE.includes(to)) || (c.situation === 'bloqueado' && to !== 'bloqueado');
   if (unblock) requirePerm(actor, 'crm.desbloquear', 'Só o administrador desbloqueia cliente bloqueado ou em débito (decisão do dono).');
   const blockReason = to === 'bloqueado' ? auxOrNull(companyId, b.block_reason_id, 'motivo_bloqueio', 'Motivo do bloqueio') : null;
   if (to === 'bloqueado' && !blockReason) throw fail('MOTIVO_OBRIGATORIO', 'Escolha o motivo do bloqueio (cadastre em Tabelas › Motivos de bloqueio)');
@@ -583,6 +587,12 @@ anonymizeHooks.push((companyId, customerId) => {
     nationality = NULL, state_registration = NULL, municipal_registration = NULL WHERE id = ? AND company_id = ?`).run(customerId, companyId);
   db.prepare('DELETE FROM crm_addresses WHERE customer_id = ? AND company_id = ?').run(customerId, companyId);
   db.prepare('DELETE FROM crm_contacts WHERE customer_id = ? AND company_id = ?').run(customerId, companyId);
+  // 181: endereços e contatos dos CONDUTORES do titular (os condutores já foram apagados pelo CRM, as linhas ficavam órfãs com rua,
+  // telefone e e-mail) e do condutor avulso que virou este cliente
+  for (const t of ['crm_addresses', 'crm_contacts']) {
+    db.prepare(`DELETE FROM ${t} WHERE company_id = ? AND driver_id IS NOT NULL AND driver_id NOT IN (SELECT id FROM customer_drivers WHERE company_id = ?)`).run(companyId, companyId);
+    db.prepare(`DELETE FROM ${t} WHERE company_id = ? AND condutor_id IN (SELECT id FROM crm_condutores WHERE customer_id = ? AND company_id = ?)`).run(companyId, customerId, companyId);
+  }
   // 180: o condutor avulso que virou este cliente ("Gerar cliente") é a mesma pessoa — o cadastro dele guardava nome, CPF, CNH, filiação
   db.prepare(`UPDATE crm_condutores SET name = ?, cpf = NULL, cnh_number = NULL, cnh_category = NULL, cnh_expires = NULL, phone = NULL, active = 0,
     ${COLS_CONDUTOR.filter(([c]) => !['foreigner', 'internal_driver', 'economic_group_id', 'driver_profile_id', 'contact_pref_id'].includes(c)).map(([c]) => `${c} = NULL`).join(', ')}, updated_at = ?

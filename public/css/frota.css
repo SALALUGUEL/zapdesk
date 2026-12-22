@@ -80,6 +80,8 @@ button.fr-kpi:focus-visible { outline: 2px solid var(--sal-red); outline-offset:
 .fr-kpi.fr-card-alert .ds-kpi-value { color: var(--danger); }
 .fr-kpi-total, .fr-kpi-alert:not(.fr-card-alert) { border-top-color: var(--muted); }
 #frList .ds-table td:first-child { white-space: nowrap; }
+/* 181: a célula de "nenhum veículo" quebra o texto — sem isto a lista vazia rolava de lado no celular */
+#frList .ds-table td[data-fr-empty]:first-child { white-space: normal; }
 
 /* ---------------------------------------------------------------- 🚗 ficha do veículo */
 .fr-back { margin: 0; }

@@ -33,6 +33,7 @@ import * as contracts from '../contracts/store.js';
 import * as resv from '../lion/reservations.js';
 import { closingLineHooks, confirmClosingHooks } from './fechamento.js';
 import { CUSTOMER_REFS, getCustomer } from '../crm/customers.js';
+import { scopeOf, reservationVisible } from '../core/escopo.js'; // 181: pessoas do contrato só da reserva das unidades de quem consulta
 import { assertDesconto, limiteDescontoPct } from '../desconto-alcada.js'; // 171: tipo comum de alçada de desconto
 
 export const ROLES = { condutor_1: '1º Condutor', condutor_2: '2º Condutor', assegurado: 'Assegurado', avalista: 'Avalista', fiador: 'Fiador', responsavel_financeiro: 'Responsável financeiro', outro: 'Outro' };
@@ -85,7 +86,9 @@ const isAdmin = (actor) => actor?.user?.role === 'admin' || !!actor?.user?.is_su
 const dayOf = (ts) => new Date(Number(ts) * 1000 - 4 * 3600 * 1000).toISOString().slice(0, 10);
 const reais = (v, label) => {
   if (v === '' || v == null) return null;
-  const n = Math.round(Number(String(v).replace(/\./g, '').replace(',', '.')) * 100);
+  // 181: "150.50" (ponto decimal, sem vírgula) é R$ 150,50 — antes virava R$ 15.050,00. "1.500" e "1.234,56" continuam milhar.
+  const s = typeof v === 'number' ? String(v) : String(v).replace(/[R$\s]/g, '');
+  const n = Math.round(Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : /^\d{1,3}(\.\d{3})+$/.test(s) ? s.replace(/\./g, '') : s) * 100);
   if (!Number.isFinite(n) || n <= 0) throw fail('VALOR_INVALIDO', `${label}: valor inválido`);
   return n;
 };
@@ -261,8 +264,10 @@ quoteRateHooks.push((companyId, { input, model, category, startAt }) => {
 // ===================================================================== pessoas e papéis
 const reservationRow = (companyId, id) => { const r = db.prepare('SELECT * FROM reservation_requests WHERE id = ? AND company_id = ?').get(Number(id), companyId); if (!r) throw fail('NAO_ENCONTRADO', 'Pedido de reserva não encontrado', 404); return r; };
 const hasActiveContract = (rid) => !!db.prepare("SELECT 1 FROM contracts WHERE reservation_id = ? AND status != 'cancelado'").get(rid);
-export function listParties(companyId, reservationId) {
-  reservationRow(companyId, reservationId);
+export function listParties(companyId, reservationId, actor = null) {
+  const row = reservationRow(companyId, reservationId);
+  // 181: funcionário restrito às suas unidades não vê (nome, CPF, telefone, e-mail) as pessoas de reserva de outra unidade
+  if (actor && !reservationVisible(companyId, scopeOf(actor, companyId), row.id)) throw fail('NAO_ENCONTRADO', 'Pedido de reserva não encontrado', 404);
   return db.prepare('SELECT * FROM rac_parties WHERE company_id = ? AND reservation_id = ? AND active = 1 ORDER BY id').all(companyId, Number(reservationId))
     .map((p) => ({ ...p, role_label: ROLES[p.role] || p.role }));
 }
@@ -270,6 +275,7 @@ export function saveParty(companyId, actor, reservationId, id, b = {}) {
   humano(actor);
   requirePerm(actor, 'reservas.criar');
   const r = reservationRow(companyId, reservationId);
+  if (!reservationVisible(companyId, scopeOf(actor, companyId), r.id)) throw fail('NAO_ENCONTRADO', 'Pedido de reserva não encontrado', 404); // 181: escopo de unidade
   if (hasActiveContract(r.id)) throw fail('CONTRATO_EMITIDO', 'Já há contrato emitido para esta reserva: cancele-o para mudar as pessoas (o texto do contrato fica congelado)', 409);
   const cur = id ? db.prepare('SELECT * FROM rac_parties WHERE id = ? AND reservation_id = ? AND company_id = ?').get(Number(id), r.id, companyId) : null;
   if (id && !cur) throw fail('NAO_ENCONTRADO', 'Pessoa não encontrada', 404);
@@ -367,7 +373,7 @@ export function racRouter({ auth }) {
   r.post('/rac/acordos', auth, wrap((req) => saveAgreement(cid(req), actor(req), null, b(req))));
   r.put('/rac/acordos/:id', auth, wrap((req) => saveAgreement(cid(req), actor(req), req.params.id, b(req))));
   r.post('/rac/acordos/:id/desativar', auth, wrap((req) => deactivateAgreement(cid(req), actor(req), req.params.id, b(req).reason)));
-  r.get('/rac/reservas/:id/partes', auth, perm('reservas.ver'), wrap((req) => ({ list: listParties(cid(req), req.params.id), roles: ROLES })));
+  r.get('/rac/reservas/:id/partes', auth, perm('reservas.ver'), wrap((req) => ({ list: listParties(cid(req), req.params.id, actor(req)), roles: ROLES })));
   r.post('/rac/reservas/:id/partes', auth, wrap((req) => ({ list: saveParty(cid(req), actor(req), req.params.id, null, b(req)) })));
   r.put('/rac/reservas/:id/partes/:pid', auth, wrap((req) => ({ list: saveParty(cid(req), actor(req), req.params.id, req.params.pid, b(req)) })));
   r.post('/rac/balcao', auth, wrap((req) => counterContract(cid(req), actor(req), b(req))));

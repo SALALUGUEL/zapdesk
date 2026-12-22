@@ -137,6 +137,13 @@ const rowOf = (cid, id) => { const c = db.prepare('SELECT * FROM p170_alien_cont
 const typeOf = (cid, id) => { const t = db.prepare('SELECT * FROM p170_alien_types WHERE id = ? AND company_id = ?').get(Number(id), cid); if (!t) throw fail('TIPO_INVALIDO', 'Escolha o tipo de alienação (cadastre em Tipos)'); return t; };
 const vehiclesOf = (id) => db.prepare('SELECT * FROM p170_alien_vehicles WHERE contract_id = ? AND removed_at IS NULL ORDER BY id').all(id);
 const balloonsOf = (id) => db.prepare('SELECT * FROM p170_alien_balloons WHERE contract_id = ? ORDER BY n').all(id);
+/** 181: funcionário restrito às suas unidades só alcança contrato cujos veículos são todos das unidades dele (a mesma regra de contractDetail): fora disso, 404. */
+function scopedRowOf(cid, actor, id) {
+  const c = rowOf(cid, id);
+  const scope = scopeOf(actor, cid);
+  if (scope && vehiclesOf(c.id).some((v) => v.vehicle_id && !vehicleInScope(cid, scope, v.vehicle_id))) throw fail('NAO_ENCONTRADO', 'Contrato não encontrado', 404);
+  return c;
+}
 
 function cleanContract(cid, b, cur = null) {
   const v = {};
@@ -178,11 +185,15 @@ export function createContract(cid, actor, b = {}) {
   const v = cleanContract(cid, b);
   const t = now();
   const cols = { company_id: cid, ...v, created_by: uid(actor), created_at: t, updated_at: t };
-  const id = Number(db.prepare(`INSERT INTO p170_alien_contracts (${Object.keys(cols).join(', ')}) VALUES (${Object.keys(cols).map(() => '?').join(', ')})`).run(...Object.values(cols)).lastInsertRowid);
-  if (Array.isArray(b.balloons)) setBalloons(cid, actor, id, b.balloons, { silent: true });
-  if (Array.isArray(b.vehicles)) addVehicles(cid, actor, id, { vehicles: b.vehicles }, { silent: true });
-  log(id, actor, `Contrato ${v.number} cadastrado`);
-  audit(cid, who(actor), 'alienacao.contrato_criado', 'p170_alien_contracts', id, { number: v.number });
+  // 181: tudo ou nada — balão ou veículo inválido não deixa um contrato pela metade (a pessoa corrige, reenvia e não nasce contrato em dobro)
+  const id = db.transaction(() => {
+    const nid = Number(db.prepare(`INSERT INTO p170_alien_contracts (${Object.keys(cols).join(', ')}) VALUES (${Object.keys(cols).map(() => '?').join(', ')})`).run(...Object.values(cols)).lastInsertRowid);
+    if (Array.isArray(b.balloons)) setBalloons(cid, actor, nid, b.balloons, { silent: true });
+    if (Array.isArray(b.vehicles)) addVehicles(cid, actor, nid, { vehicles: b.vehicles }, { silent: true });
+    log(nid, actor, `Contrato ${v.number} cadastrado`);
+    audit(cid, who(actor), 'alienacao.contrato_criado', 'p170_alien_contracts', nid, { number: v.number });
+    return nid;
+  })();
   return contractDetail(cid, actor, id);
 }
 const editable = (c) => { if (c.status !== 'aberto') throw fail('SITUACAO_INVALIDA', c.status === 'pagamento_gerado' ? 'Pagamentos já gerados: reabra o contrato para alterar' : `Contrato ${STATUS[c.status].toLowerCase()} não se altera`, 409); };
@@ -198,8 +209,11 @@ export function updateContract(cid, actor, id, b = {}) {
 }
 export function setBalloons(cid, actor, id, list, { silent = false } = {}) {
   manager(actor);
-  const c = rowOf(cid, id); editable(c);
+  const c = scopedRowOf(cid, actor, id); editable(c);
+  // 181: lista malformada (não é lista, item vazio) responde 400 em português, não o erro interno
+  if (list != null && !Array.isArray(list)) throw fail('BALAO_INVALIDO', 'Parcelas balão: envie a lista de parcelas');
   const rows = (list || []).slice(0, 60).map((x, i) => {
+    if (!x || typeof x !== 'object') throw fail('BALAO_INVALIDO', `Parcela balão ${i + 1}: informe o nº da parcela, o vencimento e o valor`);
     const n = Math.round(Number(x.n)); if (!(n >= 1)) throw fail('BALAO_INVALIDO', `Parcela balão ${i + 1}: informe o nº da parcela`);
     const due = date(x.due_date, `Parcela balão ${i + 1}: vencimento`, { required: true });
     const amt = cents(x.value ?? (x.amount_cents != null ? x.amount_cents / 100 : null), `Parcela balão ${i + 1}: valor`, { allowZero: false });
@@ -216,12 +230,13 @@ export function setBalloons(cid, actor, id, list, { silent = false } = {}) {
 /** Objetos do contrato: um ou vários veículos (em lote: vehicle_ids ou placas). Valor padrão = valor de compra do carro. */
 export function addVehicles(cid, actor, id, b = {}, { silent = false } = {}) {
   manager(actor);
-  const c = rowOf(cid, id); editable(c);
+  const c = scopedRowOf(cid, actor, id); editable(c);
   const type = typeOf(cid, c.type_id);
   const list = Array.isArray(b.vehicles) ? b.vehicles : [b];
   const scope = scopeOf(actor, cid);
   const t = now(); const added = [];
   for (const [i, x] of list.slice(0, 500).entries()) {
+    if (!x || typeof x !== 'object') throw fail('VEICULO_INVALIDO', `Linha ${i + 1}: informe o veículo`); // 181: item vazio na lista = 400 em português
     let veh = null;
     if (x.vehicle_id) veh = db.prepare('SELECT * FROM fleet_vehicles WHERE id = ? AND company_id = ?').get(Number(x.vehicle_id), cid);
     else if (x.plate) veh = db.prepare("SELECT * FROM fleet_vehicles WHERE company_id = ? AND plate = upper(replace(replace(?, '-', ''), ' ', ''))").get(cid, String(x.plate));
@@ -242,7 +257,7 @@ export function addVehicles(cid, actor, id, b = {}, { silent = false } = {}) {
 }
 export function removeVehicle(cid, actor, id, rowId) {
   manager(actor);
-  const c = rowOf(cid, id); editable(c);
+  const c = scopedRowOf(cid, actor, id); editable(c);
   const r = db.prepare('UPDATE p170_alien_vehicles SET removed_at = ?, removed_by = ? WHERE id = ? AND contract_id = ? AND removed_at IS NULL').run(now(), uid(actor), Number(rowId), c.id);
   if (!r.changes) throw fail('NAO_ENCONTRADO', 'Veículo não está no contrato', 404);
   log(c.id, actor, 'Veículo retirado do contrato'); audit(cid, who(actor), 'alienacao.veiculo_retirado', 'p170_alien_contracts', c.id, { row: Number(rowId) });
@@ -392,7 +407,7 @@ export function cancelContract(cid, actor, id, b = {}) {
 }
 export function closeContract(cid, actor, id) {
   manager(actor);
-  const c = rowOf(cid, id);
+  const c = scopedRowOf(cid, actor, id);
   if (c.status !== 'pagamento_gerado') throw fail('SITUACAO_INVALIDA', 'Só se encerra contrato com pagamentos gerados', 409);
   const pend = db.prepare("SELECT COUNT(*) FROM p170_fin_drafts WHERE company_id = ? AND origin = 'alienacao' AND origin_id = ? AND status = 'rascunho'").pluck().get(cid, c.id);
   if (pend) throw fail('RASCUNHOS_PENDENTES', `Há ${pend} rascunho(s) aguardando aprovação no Financeiro`, 409);
@@ -404,7 +419,7 @@ export function closeContract(cid, actor, id) {
 // ---------- anexos ----------
 export function addFile(cid, actor, id, file) {
   manager(actor);
-  const c = rowOf(cid, id);
+  const c = scopedRowOf(cid, actor, id);
   if (!file?.buffer?.length) throw fail('SEM_ARQUIVO', 'Escolha o arquivo');
   if (file.buffer.length > MAX_FILE) throw fail('ARQUIVO_GRANDE', 'Arquivo acima de 10 MB');
   const mime = sniffMime(file.buffer);
@@ -418,7 +433,7 @@ export function addFile(cid, actor, id, file) {
 }
 export function readFile(cid, actor, id, fileId) {
   manager(actor);
-  const c = rowOf(cid, id);
+  const c = scopedRowOf(cid, actor, id);
   const f = db.prepare('SELECT * FROM p170_alien_files WHERE id = ? AND contract_id = ?').get(Number(fileId), c.id);
   if (!f) throw fail('NAO_ENCONTRADO', 'Anexo não encontrado', 404);
   return { buffer: decrypt(fs.readFileSync(path.join(DIR, path.basename(f.file))), `alienacao:${f.file}`), name: f.name, mime: f.mime };

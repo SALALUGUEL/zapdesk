@@ -88,7 +88,11 @@ export function cents(v, label = 'Valor', { allowZero = true } = {}) {
   if (v === '' || v == null) return null;
   let n;
   if (typeof v === 'number') n = v;
-  else { const s = String(v).replace(/[R$\s]/g, ''); n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s); }
+  else {
+    const s = String(v).replace(/[R$\s]/g, '');
+    // 181: "80.000" (ponto de milhar, sem centavos) é oitenta mil — antes virava R$ 80,00. "1234.56" continua decimal.
+    n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : /^\d{1,3}(\.\d{3})+$/.test(s) ? s.replace(/\./g, '') : s);
+  }
   if (!Number.isFinite(n) || n < 0 || (!allowZero && n === 0)) throw fail('VALOR_INVALIDO', `${label}: valor inválido`);
   return Math.round(n * 100);
 }

@@ -194,7 +194,29 @@ export function replaceInvoice(cid, actor, id, b = {}, kind = 'substituicao') {
         parcelas: ext.installments_count || 1, intervalo_dias: ext.interval_days || undefined, regra_fim_semana: ext.weekend_rule || undefined,
         rescission_fine: ext.rescission_fine ? 1 : 0, contract_master_number: ext.contract_master_number || undefined,
       });
+      // 181 (P-180c): a nova leva também o que a original tinha de formas de pagamento, endereço do cliente, grupo do
+      // contrato e referência — cópia do que existe, sem regra nova (os itens e o total são os mesmos, então a soma das formas fecha)
+      if (ext) {
+        const forms = has('invoice_payment_forms') ? db.prepare('SELECT method, card_brand, card_last4, preauth_code, installments, interval_days, amount_cents FROM invoice_payment_forms WHERE invoice_id = ? AND company_id = ? ORDER BY id').all(x.id, cid) : [];
+        if (forms.length) payload.formas_pagamento = forms;
+        let addr = null;
+        try { addr = ext.customer_address_json ? JSON.parse(ext.customer_address_json) : null; } catch { addr = null; }
+        if (addr) payload.customer_address = addr;
+        if (ext.contract_group) payload.contract_group = ext.contract_group;
+        if (ext.reference) payload.reference = ext.reference;
+      }
       inv = issueInvoice(cid, actor, payload);
+    }
+    // 181 (P-180c): dados fiscais gravados na original (inclusive os alterados depois da emissão) passam para a nova;
+    // a situação da NFS-e não é copiada (a nova ainda não tem nota)
+    if (has('invoice_fiscal')) {
+      const fis = db.prepare('SELECT * FROM invoice_fiscal WHERE invoice_id = ? AND company_id = ?').get(x.id, cid);
+      if (fis) {
+        const fcols = Object.keys(fis).filter((c) => !['invoice_id', 'company_id', 'nfse_status', 'updated_by', 'updated_at'].includes(c));
+        db.prepare(`INSERT INTO invoice_fiscal (invoice_id, company_id, ${fcols.join(', ')}, updated_by, updated_at) VALUES (?, ?, ${fcols.map(() => '?').join(', ')}, ?, ?)
+          ON CONFLICT(invoice_id) DO UPDATE SET ${fcols.map((c) => `${c} = excluded.${c}`).join(', ')}, updated_by = excluded.updated_by, updated_at = excluded.updated_at`)
+          .run(inv.id, cid, ...fcols.map((c) => fis[c]), u.id, now());
+      }
     }
     const t = now();
     const replId = Number(db.prepare(`INSERT INTO invoice_replacements (company_id, original_invoice_id, new_invoice_id, kind, reason, from_entity_id, to_entity_id, original_draft_id, new_draft_id, changes_json, user_id, created_at)

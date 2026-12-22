@@ -727,6 +727,14 @@ export function chargeCustomer(cid, actor, id, b = {}) {
   if (entry) {
     requirePerm(actor, 'financeiro.editar', 'Sem permissão para lançar a conta a receber no Financeiro (precisa de financeiro.editar). Registre a cobrança sem o lançamento e peça ao financeiro.');
     if (c.charge_fin_entry_id && finOf(cid, c.charge_fin_entry_id)) throw fail('JA_LANCADA', 'A conta a receber deste sinistro já foi lançada (ajuste no Financeiro)', 409);
+    // 181 (P-180e): faturamento do sinistro contra o CLIENTE já gerado pela aba Faturamento (170, src/frota/sinistros-170.js),
+    // em rascunho ou já lançado e não cancelado — outra conta aqui cobraria o cliente em dobro
+    if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'p170_claim_billings'").get() && db.prepare(`SELECT 1 FROM p170_claim_billings b
+        LEFT JOIN p170_fin_drafts d ON d.id = b.draft_id LEFT JOIN fin_entries e ON e.id = d.fin_entry_id
+        WHERE b.company_id = ? AND b.claim_id = ? AND b.target = 'cliente' AND b.status = 'gerado'
+          AND (d.id IS NULL OR d.status = 'rascunho' OR (d.status = 'aprovado' AND COALESCE(e.status, '') <> 'cancelado'))`).get(cid, c.id)) {
+      throw fail('JA_GERADO', 'A cobrança do cliente deste sinistro já foi gerada pela aba Faturamento do sinistro (rascunho ou lançamento no Financeiro): registre a decisão sem marcar o lançamento, ou cancele aquele faturamento antes', 409);
+    }
     const cust = c.customer_id ? db.prepare('SELECT doc FROM customers WHERE id = ? AND company_id = ?').get(c.customer_id, cid) : null;
     doc = docOf(b.doc) || docOf(cust?.doc) || docOf(c.driver_doc);
     if (!doc) throw fail('SEM_DOC', 'Para lançar a conta a receber, informe o CPF/CNPJ do cliente');
