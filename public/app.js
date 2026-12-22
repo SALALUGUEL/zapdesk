@@ -3881,6 +3881,10 @@ async function loadResvContract(d) {
 com.ct = 'list';
 $('#ctTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-ct]'); if (!b) return; com.ct = b.dataset.ct; renderContracts(); });
 async function renderContracts() {
+  // 191 (P-185e): cada desenho tem um número; resposta que chega depois de outra aba/sub-aba ter sido aberta é descartada
+  // (antes ela desenhava por cima da tela nova ou procurava um elemento que já não existia → erro de JS)
+  const seq = (com.ctSeq = (com.ctSeq || 0) + 1);
+  const velho = () => seq !== com.ctSeq || !$('#ctBody');
   const isAdmin = state.me?.role === 'admin';
   $$('#ctTabs .ct-admin').forEach((el) => el.classList.toggle('hidden', !isAdmin));
   if (!isAdmin && !['list', 'vencer'].includes(com.ct)) com.ct = 'list';
@@ -3888,7 +3892,8 @@ async function renderContracts() {
   const body = $('#ctBody');
   if (com.ct === 'vencer') { window.ctxRenderVencer?.(body); return; } // contratos a vencer e renovação (contratos-extra.js)
   let meta;
-  try { meta = await api('/api/contracts/meta'); } catch (err) { body.innerHTML = `<p class="error">${esc(err.message)}</p>`; return; }
+  try { meta = await api('/api/contracts/meta'); } catch (err) { if (!velho()) body.innerHTML = `<p class="error">${esc(err.message)}</p>`; return; }
+  if (velho()) return;
   if (com.ct === 'list') {
     body.innerHTML = `<div class="rep-filters">
         <label>Situação <select id="ctStatus"><option value="">Todas</option>${Object.entries(meta.status).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select></label>
@@ -3896,7 +3901,10 @@ async function renderContracts() {
       ${!meta.company.razao || !meta.company.cnpj ? `<p class="small-note error">Antes de emitir contratos, ${isAdmin ? 'preencha' : 'peça ao administrador para preencher'} os <b>Dados da empresa</b>.</p>` : ''}
       <div class="table-wrap"><table class="table com-table" id="ctTable"></table></div>`;
     const load = async () => {
-      const r = await api(`/api/contracts?status=${encodeURIComponent($('#ctStatus').value)}&q=${encodeURIComponent($('#ctSearch').value)}`);
+      if (velho() || !$('#ctStatus')) return;
+      let r;
+      try { r = await api(`/api/contracts?status=${encodeURIComponent($('#ctStatus').value)}&q=${encodeURIComponent($('#ctSearch').value)}`); } catch (err) { if (!velho() && $('#ctTable')) $('#ctTable').innerHTML = `<tr><td class="error">${esc(err.message)}</td></tr>`; return; }
+      if (velho() || !$('#ctTable')) return;
       $('#ctTable').innerHTML = '<tr><th>Contrato</th><th>Cliente</th><th>Reserva</th><th>Valor</th><th>Situação</th></tr>'
         + (r.list.map((k) => `<tr class="clickable" data-ct-row="${k.reservation_id}"><td><b>${esc(k.number)}</b><br><small class="muted">${fmtDT2(k.created_at)}</small></td>
           <td>${esc(k.customer_name)}</td><td>${esc(k.reservation_code)}</td><td>${money(k.total_cents)}</td><td>${ctChip(k)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nenhum contrato.</td></tr>');
@@ -3974,19 +3982,20 @@ async function renderContracts() {
     $('#ctTplPrev').onclick = async () => {
       try {
         const r = await api('/api/contracts/template/preview', { method: 'POST', body: { body: ta.value } });
+        if (velho() || !$('#ctTplMsg')) return;
         $('#ctTplMsg').textContent = r.errors.join('. ');
         $('#ctTplPreview').innerHTML = `<div class="ct-paper">${r.html}</div>`; // HTML gerado no servidor com todo valor escapado
-      } catch (err) { $('#ctTplMsg').textContent = err.message; }
+      } catch (err) { if ($('#ctTplMsg')) $('#ctTplMsg').textContent = err.message; }
     };
     $('#ctTplVer').onchange = async (e) => {
       if (e.target.value === '') return;
       if (!(await dsConfirm({ titulo: 'Versão anterior do modelo', texto: 'Carregar esta versão no editor? (só passa a valer se você salvar)', confirmar: 'Carregar' }))) { e.target.value = ''; return; }
-      const v = await api(`/api/contracts/template/${e.target.value}`); ta.value = v.body; e.target.value = ''; $('#ctTplPrev').click();
+      const v = await api(`/api/contracts/template/${e.target.value}`); if (velho()) return; ta.value = v.body; e.target.value = ''; $('#ctTplPrev')?.click();
     };
     $('#ctTplSave').onclick = async () => {
       if (!(await dsConfirm({ titulo: 'Salvar modelo', texto: 'Salvar como nova versão do modelo? Os próximos contratos usarão este texto.', confirmar: '💾 Salvar nova versão' }))) return;
       try { await api('/api/contracts/template', { method: 'PUT', body: { body: ta.value, note: $('#ctTplNote').value } }); toast('Modelo salvo'); renderContracts(); }
-      catch (err) { $('#ctTplMsg').textContent = err.message; }
+      catch (err) { if ($('#ctTplMsg')) $('#ctTplMsg').textContent = err.message; }
     };
   }
 }

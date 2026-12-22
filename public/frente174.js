@@ -62,7 +62,7 @@
   }
 
   async function mapa(body) {
-    if (!(await preparar(body))) return;
+    if (!(await preparar(body)) || !body.isConnected) return; // 191 (P-185e): a pessoa já trocou de sub-aba enquanto carregava → não desenha na área que saiu da tela
     st.from = st.from || todayIso();
     body.innerHTML = `${filtrosHtml(`<label class="ds-filter">A partir de <input type="date" id="f174From" value="${st.from}"></label>
       <label class="ds-filter">Dias <select id="f174Days">${[7, 14, 21, 31].map((n) => `<option${n === st.days ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
@@ -91,7 +91,7 @@
   }
 
   async function kanban(body) {
-    if (!(await preparar(body))) return;
+    if (!(await preparar(body)) || !body.isConnected) return; // 191 (P-185e): a pessoa já trocou de sub-aba enquanto carregava → não desenha na área que saiu da tela
     st.from = st.from || todayIso(); st.to = st.to || addDays(st.from, 6);
     body.innerHTML = `${filtrosHtml(`<div class="ds-tabs f174-ktabs" role="tablist">${Object.entries({ entregas: '📦 Entregas', devolucoes: '↩️ Devoluções' }).map(([k, l]) => `<button type="button" class="ds-tab${st.filtro === k ? ' active' : ''}" role="tab" aria-selected="${st.filtro === k}" data-k="${k}">${l}</button>`).join('')}</div>
       <label class="ds-filter">De <input type="date" id="f174KFrom" value="${st.from}"></label><label class="ds-filter">Até <input type="date" id="f174KTo" value="${st.to}"></label>`)}
@@ -114,7 +114,7 @@
   }
 
   async function lista(body) {
-    if (!(await preparar(body))) return;
+    if (!(await preparar(body)) || !body.isConnected) return; // 191 (P-185e): a pessoa já trocou de sub-aba enquanto carregava → não desenha na área que saiu da tela
     st.from = st.from || todayIso(); st.to = st.to || addDays(st.from, 30);
     body.innerHTML = `${filtrosHtml(`<label class="ds-filter">De <input type="date" id="f174LFrom" value="${st.from}"></label><label class="ds-filter">Até <input type="date" id="f174LTo" value="${st.to}"></label>
       <label class="ds-filter">Situação <select id="f174LSt"><option value="">Todas</option>${Object.entries(st.meta.status).map(([k, v]) => `<option value="${k}"${st.status === k ? ' selected' : ''}>${E(v)}</option>`).join('')}</select></label>`)}

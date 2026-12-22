@@ -1,0 +1,42 @@
+/* Frente 191 — acabamentos:
+   1) forma de pagamento do encerramento fora de Cadastros LOCAVIA (Locações › Fechamento) — P-187b;
+   2) 🗂️ Cadastros LOCAVIA no celular: seletor de aba no lugar da barra e tabelas em cartões — P-185f.
+   Só tokens de public/css/ds.css (vale no modo escuro). No computador nada muda. */
+.lv187-fp .lv187-linha { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr); gap: var(--s2, 8px); margin-bottom: var(--s2, 8px); }
+.lv187-fp .lv187-linha > * { min-width: 0; min-height: 40px; }
+#rpForm, [data-rx-form] .lv187-fp { margin-top: var(--s3, 12px); }
+#rpForm .lv187-fp, [data-rx-form] .lv187-fp { padding: var(--s3, 12px); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); }
+
+#lv186Dlg .lv191-tabsel { display: none; }
+
+@media (max-width: 720px) {
+  .lv187-fp .lv187-linha { grid-template-columns: minmax(0, 1fr); }
+
+  /* abas: um seletor só (são mais de dez abas; a barra exigia rolar de lado) */
+  #lv186Dlg > nav.ds-tabs { display: none; }
+  #lv186Dlg .lv191-tabsel { display: grid; gap: 4px; padding: var(--s2, 8px) var(--s4, 16px); font-size: var(--fs-sm, 13px); color: var(--muted); border-bottom: 1px solid var(--line);
+    position: sticky; top: 52px; z-index: 3; background: var(--panel); box-shadow: 0 -8px 0 var(--panel); /* a sombra para cima tapa a fresta entre o cabeçalho e o seletor */ }
+  #lv186Dlg .lv191-tabsel select { width: 100%; min-height: 44px; font-size: 16px; font-weight: 600; }
+
+  /* tabelas em cartões (mesmo desenho de public/css/frota.css › fr-mcards): o rótulo vem de data-l, posto por public/locavia-186.js */
+  #lv186Body table.p170-table, #lv186Body table.p170-table tbody, #lv186Body table.p170-table tr, #lv186Body table.p170-table td { display: block; width: auto; }
+  #lv186Body table.p170-table thead { display: none; }
+  #lv186Body .ds-table-wrap:has(> table.p170-table) { border: 0; background: transparent; overflow: visible; }
+  #lv186Body table.p170-table tr { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); margin-bottom: var(--s2); padding: var(--s2) var(--s3); box-shadow: var(--shadow-sm, var(--shadow)); }
+  #lv186Body table.p170-table tbody tr:nth-child(even) td, #lv186Body table.p170-table tbody tr:hover td { background: transparent; }
+  #lv186Body table.p170-table td { border: 0; padding: 4px 0 4px 116px; position: relative; text-align: left; min-height: 24px; overflow-wrap: anywhere; }
+  #lv186Body table.p170-table td[data-l]::before { content: attr(data-l); position: absolute; left: 0; top: 5px; width: 108px; font-size: 12px; line-height: 1.25; color: var(--muted); overflow-wrap: anywhere; }
+  #lv186Body table.p170-table td:empty { display: none; }
+  /* primeira coluna = título do cartão; coluna sem cabeçalho (botões) e linha "nada por aqui" ocupam a largura toda */
+  #lv186Body table.p170-table td[data-l]:first-child { padding-left: 0; font-weight: 600; font-size: 15px; border-bottom: 1px solid var(--line); padding-bottom: 6px; margin-bottom: 4px; }
+  #lv186Body table.p170-table td[data-l]:first-child::before { position: static; display: block; width: auto; font-weight: 400; margin-bottom: 2px; }
+  #lv186Body table.p170-table td:not([data-l]) { padding-left: 0; }
+  #lv186Body table.p170-table td:not([data-l]):not([colspan]) { display: flex; flex-wrap: wrap; gap: var(--s2); padding-top: var(--s2); }
+  #lv186Body table.p170-table td:not([data-l]):not([colspan]) .btn { flex: 1 1 auto; min-height: 42px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+  #lv186Body table.p170-table td .btn { min-height: 42px; }
+  #lv186Body table.p170-table td :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { width: 100%; min-width: 0; min-height: 42px; box-sizing: border-box; }
+  #lv186Body table.p170-table td input[type=checkbox] { width: 24px; height: 24px; margin: 8px; }
+  /* botões e campos soltos da tela com área de toque */
+  #lv186Body .btn, #lv186Body .ds-toolbar :is(input, select), #lv186Body .ds-form :is(input:not([type=checkbox]):not([type=radio]), select) { min-height: 42px; }
+  #lv186Body .ds-toolbar a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+}

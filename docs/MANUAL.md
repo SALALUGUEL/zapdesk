@@ -75,6 +75,16 @@ O selo (**✅ Você tem acesso** / **🔒 Sem acesso**) é decidido na tela com 
 `/api/me` (as mesmas de `userPermissions()`), nunca com uma cópia da tabela. O Manual **só informa**: abrir a tela
 continua passando pelas regras do próprio módulo, e ler um capítulo não libera nada.
 
+## "Abrir esta tela" sem espera fixa (frente 191, P-185e)
+
+O botão **Abrir esta tela** clica no botão do módulo, depois na aba e na sub-aba do capítulo, uma atrás da outra, sem
+pausa fixa (a pausa de 0,5 s da frente 188 saiu). Isso só é seguro porque as telas com sub-aba descartam a resposta
+atrasada da aba anterior em vez de desenhá-la por cima da nova: Contratos (`renderContracts` em `public/app.js` e
+"⏰ A vencer" em `public/contratos-extra.js`), Locações › Disponibilidade (`public/rent.js`) e Mapa, Kanban e Lista de
+reservas (`public/frente174.js`). Tela nova com sub-aba
+segue a mesma regra: guarde o elemento em que vai desenhar antes do `await` e confira se ele ainda está na tela
+(`el.isConnected`) ou se o número do desenho ainda é o último, antes de escrever.
+
 ## Passo a passo: acrescentei uma aba (ou um módulo). E agora?
 
 1. Rode `node --test test/185-manual.test.js`. Ele diz qual aba ficou sem capítulo e em que arquivo ela foi achada.
