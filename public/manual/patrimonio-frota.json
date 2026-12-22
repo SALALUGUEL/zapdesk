@@ -1,0 +1,278 @@
+{
+  "id": "patrimonio-frota",
+  "titulo": "Patrimônio da frota",
+  "icone": "🏦",
+  "grupo": "operacao",
+  "btn": "#btnPat170",
+  "dlg": "p170Dlg",
+  "acesso": {
+    "perms": [
+      "frota.alienacao",
+      "financeiro.aprovar_rascunhos",
+      "compras.nf_entrada",
+      "frota.vender",
+      "frota.editar",
+      "manutencao.editar",
+      "sinistros.editar"
+    ]
+  },
+  "resumo": "O lado financeiro e patrimonial dos carros: rascunhos de contas, financiamentos (alienação), venda de veículos e notas fiscais de entrada.",
+  "capitulos": [
+    {
+      "id": "rascunhos",
+      "titulo": "Rascunhos financeiros",
+      "aba": "rasc",
+      "rotulo": "🧾 Rascunhos financeiros",
+      "acesso": {
+        "perms": [
+          "financeiro.aprovar_rascunhos"
+        ]
+      },
+      "serve": "Conferir e aprovar as contas a pagar e a receber que nasceram de outras telas, antes de entrarem no Financeiro.",
+      "tarefas": [
+        {
+          "titulo": "Aprovar ou descartar rascunhos",
+          "passos": [
+            "Abra **🏦 Patrimônio da frota**. A aba **🧾 Rascunhos financeiros** abre primeiro.",
+            "Marque os rascunhos conferidos.",
+            "Clique em **Aprovar selecionados** ou em **Descartar selecionados**."
+          ]
+        }
+      ],
+      "regras": [
+        "Contas geradas por alienação, nota fiscal de entrada, ordem de compra, ordem de serviço, venda de veículo e sinistro ficam aqui como rascunho.",
+        "**Nada entra no Financeiro sem a aprovação de uma pessoa** com esta permissão."
+      ],
+      "duvidas": [
+        [
+          "Não vejo rascunhos.",
+          "Não há conta aguardando aprovação."
+        ]
+      ],
+      "chaves": [
+        "rascunho financeiro",
+        "aprovar conta",
+        "conferência"
+      ]
+    },
+    {
+      "id": "alienacao",
+      "titulo": "Alienação (financiamentos)",
+      "aba": "alien",
+      "rotulo": "🏦 Alienação",
+      "acesso": {
+        "perms": [
+          "frota.alienacao"
+        ]
+      },
+      "serve": "Controlar os contratos de financiamento dos carros: banco, parcelas, quitação e saldo devedor.",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar um contrato de financiamento",
+          "passos": [
+            "Abra **🏦 Patrimônio da frota** e clique na aba **🏦 Alienação**.",
+            "Clique em **+ Novo contrato**.",
+            "Informe o banco, os carros, o valor, as parcelas e os vencimentos. Salve.",
+            "No contrato, clique em **Gerar pagamentos (rascunho)** para criar as parcelas como contas a pagar em rascunho."
+          ]
+        },
+        {
+          "titulo": "Registrar a quitação antecipada",
+          "passos": [
+            "Abra o contrato e clique em **Quitação antecipada**.",
+            "Informe a **Data da quitação**.",
+            "Informe o **Valor de quitação (R$)**. Se nada foi pago, digite 0: o campo não pode ficar vazio.",
+            "Se o sistema avisar que há parcelas já lançadas em aberto no Financeiro, cancele-as lá, se foram quitadas."
+          ]
+        },
+        {
+          "titulo": "Desfazer uma quitação (só o administrador)",
+          "passos": [
+            "Abra o contrato quitado e clique em **Desfazer quitação**.",
+            "Escreva o motivo (pelo menos 5 letras) e confirme.",
+            "A conta gerada pela quitação é cancelada e o contrato volta a ficar em aberto, com as parcelas de volta em rascunho."
+          ]
+        },
+        {
+          "titulo": "Ver o endividamento",
+          "passos": [
+            "Na aba **🏦 Alienação**, clique em **Relatório de endividamento**.",
+            "Leia o total devido por contrato."
+          ]
+        }
+      ],
+      "regras": [
+        "As parcelas viram contas a pagar em rascunho, que precisam de aprovação para entrar no Financeiro.",
+        "**Desfazer quitação** é só do administrador, exige motivo e só funciona enquanto a conta da quitação **não foi paga**. Fica registrado.",
+        "Contrato quitado que ainda tem parcela em aberto no Financeiro continua aparecendo no relatório de endividamento."
+      ],
+      "duvidas": [
+        [
+          "Não vejo esta aba.",
+          "Você não tem a permissão de alienação da frota."
+        ],
+        [
+          "Não vejo o botão Desfazer quitação.",
+          "Ele só aparece para o administrador, em contrato quitado."
+        ],
+        [
+          "O sistema não deixou desfazer a quitação.",
+          "A conta gerada pela quitação já foi paga no Financeiro."
+        ]
+      ],
+      "chaves": [
+        "alienação",
+        "financiamento",
+        "endividamento",
+        "parcela do carro",
+        "banco",
+        "quitação",
+        "quitação antecipada",
+        "desfazer quitação"
+      ]
+    },
+    {
+      "id": "venda",
+      "titulo": "Venda de veículos",
+      "aba": "venda",
+      "rotulo": "🏷️ Venda de veículos",
+      "acesso": {
+        "perms": [
+          "frota.vender"
+        ]
+      },
+      "serve": "Aprovar a venda dos carros que estão “à venda” e gerar as contas a receber.",
+      "tarefas": [
+        {
+          "titulo": "Aprovar uma venda",
+          "passos": [
+            "Abra **🏦 Patrimônio da frota** e clique na aba **🏷️ Venda de veículos**.",
+            "Escolha o carro que está à venda.",
+            "Aprove a venda. O carro fica **Vendido** e as contas a receber nascem em rascunho."
+          ]
+        }
+      ],
+      "regras": [
+        "Carro “à venda” é o que teve a pré-venda concluída em **🚗 Frota › 🏷️ Renovação e venda**."
+      ],
+      "duvidas": [
+        [
+          "O carro não aparece.",
+          "Conclua antes a pré-venda dele em **🚗 Frota › 🏷️ Renovação e venda**."
+        ]
+      ],
+      "chaves": [
+        "venda de veículo",
+        "carro vendido"
+      ]
+    },
+    {
+      "id": "nf-entrada",
+      "titulo": "NF de entrada",
+      "aba": "nf",
+      "rotulo": "📑 NF de entrada",
+      "acesso": {
+        "perms": [
+          "compras.nf_entrada"
+        ]
+      },
+      "serve": "Registrar a nota fiscal de compra (de carro, peça ou serviço) para gerar a conta a pagar.",
+      "tarefas": [
+        {
+          "titulo": "Lançar uma nota fiscal de entrada",
+          "passos": [
+            "Abra **🏦 Patrimônio da frota** e clique na aba **📑 NF de entrada**.",
+            "Clique em **Importar** para enviar o arquivo da nota ou em **+ Lançar manualmente**.",
+            "Confira os dados e salve. A conta a pagar nasce em rascunho."
+          ]
+        }
+      ],
+      "regras": [
+        "A conta a pagar da nota só entra no Financeiro depois de aprovada em **🧾 Rascunhos financeiros**."
+      ],
+      "duvidas": [
+        [
+          "Não vejo esta aba.",
+          "Você não tem a permissão de nota fiscal de entrada."
+        ]
+      ],
+      "chaves": [
+        "nota fiscal de entrada",
+        "nf de compra",
+        "xml"
+      ]
+    },
+    {
+      "id": "complementos",
+      "titulo": "OS · Sinistro · Plano · Compra (dados complementares)",
+      "aba": "comp",
+      "rotulo": "🔧 OS · Sinistro · Plano · Compra",
+      "acesso": {
+        "perms": [
+          "frota.editar",
+          "manutencao.editar",
+          "sinistros.editar"
+        ]
+      },
+      "serve": "Completar, em registros que já existem, os campos que vieram do sistema antigo.",
+      "tarefas": [
+        {
+          "titulo": "Completar um registro",
+          "passos": [
+            "Abra **🏦 Patrimônio da frota** e clique na aba **🔧 OS · Sinistro · Plano · Compra**.",
+            "Escolha o tipo e informe o número interno do registro.",
+            "Clique em **Abrir**, preencha os campos e salve."
+          ]
+        }
+      ],
+      "regras": [
+        "Esta aba só completa telas que já existem; ela não cria ordem de serviço nem sinistro."
+      ],
+      "duvidas": [
+        [
+          "Não sei o número interno.",
+          "Ele aparece na tela de origem do registro (ordem de serviço, sinistro, plano ou compra)."
+        ]
+      ],
+      "chaves": [
+        "dados complementares",
+        "campos do sistema antigo"
+      ]
+    },
+    {
+      "id": "cadastros",
+      "titulo": "Cadastros",
+      "aba": "cad",
+      "rotulo": "🗂️ Cadastros",
+      "acesso": {
+        "perms": [
+          "frota.editar",
+          "frota.alienacao"
+        ]
+      },
+      "serve": "Manter as listas de apoio usadas nestas telas.",
+      "tarefas": [
+        {
+          "titulo": "Ajustar um cadastro",
+          "passos": [
+            "Abra **🏦 Patrimônio da frota** e clique na aba **🗂️ Cadastros**.",
+            "Altere a lista que precisa.",
+            "Clique em **Salvar**."
+          ]
+        }
+      ],
+      "regras": [
+        "Os cadastros alimentam as listas de escolha das outras abas."
+      ],
+      "duvidas": [
+        [
+          "Não consigo salvar.",
+          "Falta a permissão de editar."
+        ]
+      ],
+      "chaves": [
+        "cadastros de apoio"
+      ]
+    }
+  ]
+}

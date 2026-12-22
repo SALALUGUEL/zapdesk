@@ -1,0 +1,257 @@
+{
+  "id": "fiscal",
+  "titulo": "Fiscal",
+  "icone": "🧮",
+  "grupo": "financeiro",
+  "btn": "#btnFis",
+  "dlg": "fisDlg",
+  "acesso": {
+    "perms": [
+      "fiscal.ver",
+      "fiscal.gerenciar"
+    ]
+  },
+  "resumo": "Estimativa dos impostos do mês, registro das guias pagas, tabelas de alíquotas, retenções e o calendário de obrigações.",
+  "capitulos": [
+    {
+      "id": "apuracao",
+      "titulo": "Apuração (estimativa de impostos)",
+      "aba": "fisApur",
+      "rotulo": "🧮 Apuração",
+      "acesso": {
+        "perms": [
+          "fiscal.ver",
+          "fiscal.gerenciar"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de gerenciar o Fiscal."
+      },
+      "serve": "Estimar quanto de imposto a empresa deve no mês, para comparar com o que o contador calculou.",
+      "tarefas": [
+        {
+          "titulo": "Calcular a estimativa do mês",
+          "passos": [
+            "Abra **🧮 Fiscal**. A aba **🧮 Apuração** abre primeiro.",
+            "Escolha o CNPJ e a competência (mês).",
+            "Clique em **🧮 Calcular (prévia)**.",
+            "Clique em **💾 Salvar como rascunho** para guardar."
+          ]
+        }
+      ],
+      "regras": [
+        "Tudo aqui é **estimativa para conferência com o contador**. O sistema não gera guia, não paga imposto e não transmite nada ao governo.",
+        "O cálculo usa as faturas do mês e as tabelas da aba **📚 Tabelas**. Use **🏷️ Tipos dos itens das faturas** para dizer que tipo de receita é cada item."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhuma apuração salva”.",
+          "Calcule e salve a do mês."
+        ]
+      ],
+      "chaves": [
+        "apuração",
+        "imposto",
+        "simples nacional",
+        "iss",
+        "estimativa"
+      ]
+    },
+    {
+      "id": "guias",
+      "titulo": "Guias pagas",
+      "aba": "fisGuias",
+      "rotulo": "💳 Guias pagas",
+      "acesso": {
+        "perms": [
+          "fiscal.ver",
+          "fiscal.gerenciar"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de gerenciar o Fiscal."
+      },
+      "serve": "Guardar o registro e o comprovante de cada guia de imposto paga.",
+      "tarefas": [
+        {
+          "titulo": "Registrar uma guia paga",
+          "passos": [
+            "Abra **🧮 Fiscal** e clique na aba **💳 Guias pagas**.",
+            "Informe o tributo, a competência, o valor e a data do pagamento e anexe o comprovante.",
+            "Clique em **💾 Registrar**."
+          ]
+        }
+      ],
+      "regras": [
+        "O sistema **não gera nem paga guias**: só guarda o registro e o comprovante para comparar com a estimativa."
+      ],
+      "duvidas": [
+        [
+          "Onde vejo se paguei a mais ou a menos?",
+          "Na aba **🧮 Apuração**, que compara o estimado com o pago."
+        ]
+      ],
+      "chaves": [
+        "guia",
+        "das",
+        "darf",
+        "imposto pago",
+        "comprovante"
+      ]
+    },
+    {
+      "id": "tabelas",
+      "titulo": "Tabelas fiscais",
+      "aba": "fisTab",
+      "rotulo": "📚 Tabelas",
+      "acesso": {
+        "perms": [
+          "fiscal.ver",
+          "fiscal.gerenciar"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de gerenciar o Fiscal."
+      },
+      "serve": "Cadastrar o regime de cada CNPJ e as alíquotas usadas na estimativa.",
+      "tarefas": [
+        {
+          "titulo": "Montar as tabelas",
+          "passos": [
+            "Abra **🧮 Fiscal** e clique na aba **📚 Tabelas**.",
+            "Clique em **📥 Carregar referência (conferir com o contador)** para começar de um modelo.",
+            "Use **➕ Novo tipo de receita**, **➕ Simples Nacional (anexo)**, **➕ Lucro Presumido**, **➕ Lucro Real (referência)** e **➕ ISS por município** conforme o caso.",
+            "Confira tudo com o contador."
+          ]
+        }
+      ],
+      "regras": [
+        "Tudo aqui é **estimativa para conferência com o contador**. O sistema não gera guia, não paga imposto e não transmite nada ao governo.",
+        "As alíquotas são as informadas pela empresa: o sistema não busca tabela oficial."
+      ],
+      "duvidas": [
+        [
+          "Qual regime usar?",
+          "O contador é quem diz o regime de cada CNPJ."
+        ]
+      ],
+      "chaves": [
+        "tabela fiscal",
+        "alíquota",
+        "regime tributário",
+        "lucro presumido"
+      ]
+    },
+    {
+      "id": "reforma",
+      "titulo": "Reforma IBS/CBS (simulação)",
+      "aba": "fisRef",
+      "rotulo": "🔮 Reforma IBS/CBS",
+      "acesso": {
+        "perms": [
+          "fiscal.ver",
+          "fiscal.gerenciar"
+        ]
+      },
+      "serve": "Simular como ficariam os impostos com a reforma tributária.",
+      "tarefas": [
+        {
+          "titulo": "Simular",
+          "passos": [
+            "Abra **🧮 Fiscal** e clique na aba **🔮 Reforma IBS/CBS**.",
+            "Informe as premissas.",
+            "Clique em **🔮 Simular**."
+          ]
+        }
+      ],
+      "regras": [
+        "É só simulação, com as alíquotas que você informar. Não muda nenhum cálculo."
+      ],
+      "duvidas": [
+        [
+          "Isso já vale?",
+          "A simulação serve para planejamento. Confira as regras em vigor com o contador."
+        ]
+      ],
+      "chaves": [
+        "reforma tributária",
+        "ibs",
+        "cbs",
+        "simulação"
+      ]
+    },
+    {
+      "id": "obrigacoes",
+      "titulo": "Obrigações (calendário fiscal)",
+      "aba": "fisObr",
+      "rotulo": "📅 Obrigações",
+      "acesso": {
+        "perms": [
+          "fiscal.ver",
+          "fiscal.gerenciar"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de gerenciar o Fiscal."
+      },
+      "serve": "Lembrar os prazos das obrigações fiscais de cada CNPJ.",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar uma obrigação",
+          "passos": [
+            "Abra **🧮 Fiscal** e clique na aba **📅 Obrigações**.",
+            "Clique em **➕ Nova obrigação**.",
+            "Informe o nome, o CNPJ, a periodicidade e o dia do vencimento. Salve."
+          ]
+        }
+      ],
+      "regras": [
+        "É um calendário de apoio: confira os prazos com o contador."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nada no período”.",
+          "Cadastre as obrigações e o regime de cada CNPJ."
+        ]
+      ],
+      "chaves": [
+        "obrigação fiscal",
+        "calendário",
+        "prazo",
+        "declaração"
+      ]
+    },
+    {
+      "id": "retencoes",
+      "titulo": "Retenções",
+      "aba": "fisRet",
+      "rotulo": "✂️ Retenções",
+      "acesso": {
+        "perms": [
+          "fiscal.ver",
+          "fiscal.gerenciar"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de gerenciar o Fiscal."
+      },
+      "serve": "Controlar os impostos retidos nas notas de serviços que a empresa contratou.",
+      "tarefas": [
+        {
+          "titulo": "Registrar uma nota com retenção",
+          "passos": [
+            "Abra **🧮 Fiscal** e clique na aba **✂️ Retenções**.",
+            "Clique em **➕ Registrar nota** e informe o prestador, o valor e os impostos retidos.",
+            "Use **➕ Nova regra** para as retenções que se repetem.",
+            "Clique em **⬇️ CSV para o escritório** para mandar ao contador."
+          ]
+        }
+      ],
+      "regras": [
+        "Tudo aqui é **estimativa para conferência com o contador**. O sistema não gera guia, não paga imposto e não transmite nada ao governo."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nada retido”.",
+          "Não há nota com retenção registrada no período."
+        ]
+      ],
+      "chaves": [
+        "retenção",
+        "imposto retido",
+        "serviços tomados",
+        "iss retido"
+      ]
+    }
+  ]
+}

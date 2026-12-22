@@ -1,0 +1,166 @@
+{
+  "id": "despesas",
+  "titulo": "Despesas da equipe",
+  "icone": "🧾",
+  "grupo": "financeiro",
+  "btn": "#btnDesp",
+  "dlg": "despDlg",
+  "acesso": {
+    "todos": true
+  },
+  "resumo": "Pedir reembolso de um gasto, pedir adiantamento, prestar contas e ver os cartões corporativos em seu nome.",
+  "capitulos": [
+    {
+      "id": "minhas",
+      "titulo": "Minhas solicitações: reembolso e adiantamento",
+      "aba": "dpMinhas",
+      "rotulo": "🙋 Minhas solicitações",
+      "acesso": {
+        "todos": true
+      },
+      "serve": "Pedir de volta um gasto feito pela empresa ou pedir dinheiro antes de gastar.",
+      "tarefas": [
+        {
+          "titulo": "Pedir reembolso",
+          "passos": [
+            "Abra **🧾 Despesas**. A aba **🙋 Minhas solicitações** abre primeiro.",
+            "Clique em **➕ Pedir reembolso**.",
+            "Inclua cada gasto com a foto ou o PDF do comprovante.",
+            "Envie. Acompanhe a situação nesta mesma aba."
+          ]
+        },
+        {
+          "titulo": "Pedir adiantamento e prestar contas",
+          "passos": [
+            "Clique em **➕ Pedir adiantamento** e informe o valor e o motivo.",
+            "Depois do pagamento e do gasto, abra o pedido e preste contas com os comprovantes.",
+            "O saldo é devolvido ou complementado."
+          ]
+        }
+      ],
+      "regras": [
+        "Todo gasto precisa de comprovante.",
+        "Quem pediu nunca aprova o próprio pedido."
+      ],
+      "duvidas": [
+        [
+          "Meu pedido está parado.",
+          "Ele aguarda a aprovação. Fale com o seu superior."
+        ]
+      ],
+      "chaves": [
+        "reembolso",
+        "adiantamento",
+        "prestação de contas",
+        "comprovante",
+        "despesa"
+      ]
+    },
+    {
+      "id": "aprovar",
+      "titulo": "Para aprovar",
+      "aba": "dpAprovar",
+      "rotulo": "✅ Para aprovar",
+      "acesso": {
+        "perms": [
+          "financeiro.aprovar_despesas"
+        ]
+      },
+      "serve": "Aprovar ou recusar os pedidos de reembolso, de adiantamento e as prestações de contas da equipe.",
+      "tarefas": [
+        {
+          "titulo": "Aprovar um pedido",
+          "passos": [
+            "Abra **🧾 Despesas** e clique na aba **✅ Para aprovar**.",
+            "Abra o pedido e confira os comprovantes.",
+            "Aprove ou recuse, com a justificativa."
+          ]
+        }
+      ],
+      "regras": [
+        "Com regra de alçada cadastrada (tipo “Despesa da equipe”), a aprovação segue as etapas da faixa de valor.",
+        "Quem pediu nunca aprova o próprio pedido."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nada aguardando”.",
+          "Não há pedido esperando a sua decisão."
+        ]
+      ],
+      "chaves": [
+        "aprovar despesa",
+        "aprovar reembolso"
+      ]
+    },
+    {
+      "id": "todas",
+      "titulo": "Todas / pagar",
+      "aba": "dpTodas",
+      "rotulo": "💸 Todas / pagar",
+      "acesso": {
+        "perms": [
+          "financeiro.ver",
+          "financeiro.aprovar_despesas"
+        ],
+        "nota": "Registrar o pagamento exige a permissão de editar o Financeiro."
+      },
+      "serve": "Ver todos os pedidos da empresa e pagar os aprovados.",
+      "tarefas": [
+        {
+          "titulo": "Pagar um pedido aprovado",
+          "passos": [
+            "Abra **🧾 Despesas** e clique na aba **💸 Todas / pagar**.",
+            "Abra o pedido aprovado.",
+            "Registre o pagamento. Ele entra no Financeiro."
+          ]
+        }
+      ],
+      "regras": [
+        "Só pedido aprovado pode ser pago."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhuma solicitação”.",
+          "Ainda não há pedido registrado."
+        ]
+      ],
+      "chaves": [
+        "pagar reembolso",
+        "todas as despesas"
+      ]
+    },
+    {
+      "id": "cartoes",
+      "titulo": "Meus cartões",
+      "aba": "dpCartoes",
+      "rotulo": "💳 Meus cartões",
+      "acesso": {
+        "todos": true
+      },
+      "serve": "Ver os cartões corporativos que estão em seu nome e as despesas deles.",
+      "tarefas": [
+        {
+          "titulo": "Ver os meus cartões",
+          "passos": [
+            "Abra **🧾 Despesas** e clique na aba **💳 Meus cartões**.",
+            "Veja o limite e as despesas de cada cartão em seu nome.",
+            "Envie o comprovante das despesas que estiverem sem ele."
+          ]
+        }
+      ],
+      "regras": [
+        "A gestão completa dos cartões fica em **💰 Financeiro › 💳 Cartões corporativos**."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum cartão em seu nome”.",
+          "Você não é portador de cartão corporativo."
+        ]
+      ],
+      "chaves": [
+        "meus cartões",
+        "cartão corporativo"
+      ]
+    }
+  ]
+}

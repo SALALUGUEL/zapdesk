@@ -1,0 +1,416 @@
+{
+  "id": "compliance",
+  "titulo": "Compliance e segurança",
+  "icone": "🛡️",
+  "grupo": "sistema",
+  "btn": "#btnCmp",
+  "dlg": "cmpDlg",
+  "acesso": {
+    "perms": [
+      "compliance.ver",
+      "compliance.gerenciar"
+    ],
+    "nota": "O botão **🛡️ Compliance** só aparece para quem tem a permissão de ver ou de gerenciar o Compliance (o administrador tem). Dentro dele, as abas de sessões, perfis, auditoria e integridade pedem também a de ver a Segurança, e a de pedidos LGPD pede a de atender pedidos LGPD."
+  },
+  "resumo": "Riscos, guarda de dados, incidentes, segurança das contas, perfis de acesso, auditoria e pedidos da LGPD.",
+  "capitulos": [
+    {
+      "id": "riscos",
+      "titulo": "Riscos",
+      "aba": "cmpRiscos",
+      "rotulo": "⚠️ Riscos",
+      "acesso": {
+        "perms": [
+          "compliance.ver",
+          "compliance.gerenciar"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de gerenciar o Compliance."
+      },
+      "serve": "Mapear os riscos da empresa e o que é feito para reduzir cada um.",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar um risco",
+          "passos": [
+            "Abra **🛡️ Compliance**. A aba **⚠️ Riscos** abre primeiro.",
+            "Cadastre o risco com a probabilidade (1 a 5), o impacto (1 a 5), o responsável e o controle.",
+            "Clique num quadrado do mapa para ver os riscos dele."
+          ]
+        }
+      ],
+      "regras": [
+        "Pontuação = probabilidade × impacto. Baixo 1–4, Médio 5–9, Alto 10–19, Crítico 20–25."
+      ],
+      "duvidas": [
+        [
+          "Um risco sumiu do mapa.",
+          "O mapa mostra só os riscos ativos."
+        ]
+      ],
+      "chaves": [
+        "risco",
+        "matriz de risco",
+        "controle"
+      ]
+    },
+    {
+      "id": "retencao",
+      "titulo": "Retenção (guarda de dados)",
+      "aba": "cmpRet",
+      "rotulo": "🗄️ Retenção",
+      "acesso": {
+        "perms": [
+          "compliance.ver",
+          "compliance.gerenciar"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de gerenciar o Compliance."
+      },
+      "serve": "Definir por quanto tempo cada tipo de dado é guardado.",
+      "tarefas": [
+        {
+          "titulo": "Definir os prazos",
+          "passos": [
+            "Abra **🛡️ Compliance** e clique na aba **🗄️ Retenção**.",
+            "Informe o prazo de cada tipo de dado e clique em **💾 Salvar**.",
+            "Clique em **📋 Ver o que passou do prazo (relatório)**."
+          ]
+        }
+      ],
+      "regras": [
+        "O relatório só informa: nada é apagado sozinho."
+      ],
+      "duvidas": [
+        [
+          "O sistema apaga dados vencidos?",
+          "Não. A decisão de anonimizar ou apagar é de uma pessoa."
+        ]
+      ],
+      "chaves": [
+        "retenção",
+        "guarda de dados",
+        "prazo de guarda"
+      ]
+    },
+    {
+      "id": "incidentes",
+      "titulo": "Incidentes",
+      "aba": "cmpInc",
+      "rotulo": "🚨 Incidentes",
+      "acesso": {
+        "perms": [
+          "compliance.ver",
+          "compliance.gerenciar"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de gerenciar o Compliance."
+      },
+      "serve": "Registrar incidentes de segurança e de dados pessoais.",
+      "tarefas": [
+        {
+          "titulo": "Registrar um incidente",
+          "passos": [
+            "Abra **🛡️ Compliance** e clique na aba **🚨 Incidentes**.",
+            "Clique em **➕ Registrar incidente**.",
+            "Descreva o que houve, quando, os dados envolvidos e as providências. Salve."
+          ]
+        }
+      ],
+      "regras": [
+        "É um registro interno. A comunicação à autoridade (ANPD) e às pessoas afetadas é feita fora do sistema; aqui só se anota."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum incidente registrado”.",
+          "Ainda não houve registro."
+        ]
+      ],
+      "chaves": [
+        "incidente",
+        "vazamento",
+        "anpd",
+        "segurança"
+      ]
+    },
+    {
+      "id": "seguranca-equipe",
+      "titulo": "Segurança da equipe",
+      "aba": "cmpSeg",
+      "rotulo": "🔐 Segurança da equipe",
+      "acesso": {
+        "perms": [
+          "compliance.ver",
+          "compliance.gerenciar"
+        ]
+      },
+      "serve": "Ver quantas pessoas ligaram a verificação em duas etapas e definir a política.",
+      "tarefas": [
+        {
+          "titulo": "Acompanhar",
+          "passos": [
+            "Abra **🛡️ Compliance** e clique na aba **🔐 Segurança da equipe**.",
+            "Veja quem ainda não ligou a verificação em duas etapas.",
+            "Ajuste a política e clique em **Salvar**."
+          ]
+        }
+      ],
+      "regras": [
+        "Cada pessoa liga a verificação para si, no próprio nome (canto de cima) › **🔐 Segurança**.",
+        "Para receber o código pelo WhatsApp, o celular da pessoa precisa estar no cadastro dela, em **⚙️ Ajustes › Usuários**."
+      ],
+      "duvidas": [
+        [
+          "Posso ligar a verificação por outra pessoa?",
+          "Não. Cada um liga a sua."
+        ]
+      ],
+      "chaves": [
+        "duas etapas",
+        "2fa",
+        "segurança da equipe"
+      ]
+    },
+    {
+      "id": "sessoes",
+      "titulo": "Sessões e senhas",
+      "aba": "cmpSess",
+      "rotulo": "🖥️ Sessões e senhas",
+      "acesso": {
+        "perms": [
+          "seguranca.ver"
+        ],
+        "nota": "Para chegar a esta aba é preciso também ver o Compliance: sem isso, o botão do módulo não aparece."
+      },
+      "serve": "Ver quem está conectado, encerrar sessões e definir a política de senha.",
+      "tarefas": [
+        {
+          "titulo": "Encerrar uma sessão",
+          "passos": [
+            "Abra **🛡️ Compliance** e clique na aba **🖥️ Sessões e senhas**.",
+            "Ache a sessão na lista.",
+            "Clique em **🚪 Encerrar**."
+          ]
+        },
+        {
+          "titulo": "Ajustar a política",
+          "passos": [
+            "Altere o tamanho mínimo da senha e o tempo de inatividade.",
+            "Clique em **Salvar**."
+          ]
+        }
+      ],
+      "regras": [
+        "A política vale só quando a senha é criada ou trocada: ninguém é trancado por uma senha antiga."
+      ],
+      "duvidas": [
+        [
+          "Para que encerrar uma sessão?",
+          "Quando alguém perdeu o celular ou saiu da empresa, por exemplo."
+        ]
+      ],
+      "chaves": [
+        "sessão",
+        "senha",
+        "política de senha",
+        "encerrar sessão"
+      ]
+    },
+    {
+      "id": "perfis",
+      "titulo": "Perfis e acessos",
+      "aba": "cmpAcessos",
+      "rotulo": "👥 Perfis e acessos",
+      "acesso": {
+        "perms": [
+          "seguranca.ver"
+        ],
+        "nota": "Para chegar a esta aba é preciso também ver o Compliance: sem isso, o botão do módulo não aparece."
+      },
+      "serve": "Ver as permissões de cada pessoa e aplicar um perfil pronto (atendente, comercial, financeiro, frota, gerente, diretoria).",
+      "tarefas": [
+        {
+          "titulo": "Aplicar um perfil a uma pessoa",
+          "passos": [
+            "Abra **🛡️ Compliance** e clique na aba **👥 Perfis e acessos**.",
+            "Escolha a pessoa e o perfil.",
+            "Confira a lista de permissões e clique em **Aplicar**.",
+            "Para criar um perfil só da empresa, use **➕ Novo perfil da empresa** ou **Copiar como perfil da empresa**."
+          ]
+        }
+      ],
+      "regras": [
+        "Os modelos são pontos de partida: confira antes de aplicar.",
+        "Aplicar troca as permissões avulsas da pessoa pelas do perfil. O antes e o depois ficam na auditoria.",
+        "Só o administrador muda permissões."
+      ],
+      "duvidas": [
+        [
+          "Onde vejo o que cada perfil pode?",
+          "Nesta aba e no capítulo **Por função / perfil** deste Manual."
+        ]
+      ],
+      "chaves": [
+        "perfil",
+        "permissão",
+        "acesso",
+        "função"
+      ]
+    },
+    {
+      "id": "auditoria",
+      "titulo": "Auditoria",
+      "aba": "cmpAud",
+      "rotulo": "📜 Auditoria",
+      "acesso": {
+        "perms": [
+          "seguranca.ver"
+        ],
+        "nota": "Para chegar a esta aba é preciso também ver o Compliance: sem isso, o botão do módulo não aparece."
+      },
+      "serve": "Ver o registro de tudo o que foi feito no sistema: quem, quando e o quê.",
+      "tarefas": [
+        {
+          "titulo": "Consultar a auditoria",
+          "passos": [
+            "Abra **🛡️ Compliance** e clique na aba **📜 Auditoria**.",
+            "Escolha o período, a pessoa ou a ação e clique em **Filtrar**.",
+            "Clique em **⬇️ CSV** ou **⬇️ Excel** para baixar."
+          ]
+        }
+      ],
+      "regras": [
+        "O registro não pode ser alterado nem apagado.",
+        "Senhas, códigos e documentos nunca são gravados na auditoria.",
+        "A própria exportação fica registrada."
+      ],
+      "duvidas": [
+        [
+          "Os horários estão diferentes do meu relógio.",
+          "A auditoria usa o horário de Cuiabá."
+        ]
+      ],
+      "chaves": [
+        "auditoria",
+        "log",
+        "quem fez",
+        "histórico de ações"
+      ]
+    },
+    {
+      "id": "integridade",
+      "titulo": "Integridade (conferência entre módulos)",
+      "aba": "cmpInteg",
+      "rotulo": "🧪 Integridade",
+      "acesso": {
+        "perms": [
+          "seguranca.ver"
+        ],
+        "nota": "Para chegar a esta aba é preciso também ver o Compliance: sem isso, o botão do módulo não aparece."
+      },
+      "serve": "Conferir se os módulos estão coerentes entre si (fatura × cobrança, carro × saída, fechamento × conta a receber).",
+      "tarefas": [
+        {
+          "titulo": "Conferir",
+          "passos": [
+            "Abra **🛡️ Compliance** e clique na aba **🧪 Integridade**.",
+            "Clique em **↻ Conferir de novo**.",
+            "Leia as diferenças e corrija no módulo de origem. Use **⬇️ Exportar CSV** se precisar."
+          ]
+        }
+      ],
+      "regras": [
+        "A conferência é só de leitura: não corrige nada sozinha."
+      ],
+      "duvidas": [
+        [
+          "Apareceu uma diferença.",
+          "Abra o registro no módulo indicado e corrija lá."
+        ]
+      ],
+      "chaves": [
+        "integridade",
+        "conferência",
+        "consistência"
+      ]
+    },
+    {
+      "id": "lgpd",
+      "titulo": "Pedidos LGPD",
+      "aba": "cmpLgpd",
+      "rotulo": "🧾 Pedidos LGPD",
+      "acesso": {
+        "perms": [
+          "lgpd.atender"
+        ],
+        "nota": "Para chegar a esta aba é preciso também ver o Compliance: sem isso, o botão do módulo não aparece."
+      },
+      "serve": "Atender o cliente que pede acesso, correção ou exclusão dos próprios dados.",
+      "tarefas": [
+        {
+          "titulo": "Registrar e atender um pedido",
+          "passos": [
+            "Abra **🛡️ Compliance** e clique na aba **🧾 Pedidos LGPD**.",
+            "Clique em **➕ Registrar pedido** e informe quem pediu e o que pediu.",
+            "Confira a identidade da pessoa, atenda e registre a resposta."
+          ]
+        }
+      ],
+      "regras": [
+        "Prazo legal para confirmação e acesso completos: até 15 dias do pedido.",
+        "O cliente também pode pedir pela Minha conta do site."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum pedido”.",
+          "Não há pedido registrado."
+        ]
+      ],
+      "chaves": [
+        "lgpd",
+        "dados pessoais",
+        "titular",
+        "exclusão de dados"
+      ]
+    },
+    {
+      "id": "sistema",
+      "titulo": "Sistema (regras de senha e regionais)",
+      "aba": "cmp176",
+      "rotulo": "⚙️ Sistema",
+      "acesso": {
+        "admin": true,
+        "nota": "Também aparece para quem tem a permissão de gerenciar empresas."
+      },
+      "serve": "Definir as regras de senha (repetição e validade) e cadastrar as regionais.",
+      "tarefas": [
+        {
+          "titulo": "Ajustar as regras de senha",
+          "passos": [
+            "Abra **🛡️ Compliance** e clique na aba **⚙️ Sistema**.",
+            "Informe quantas senhas antigas não podem ser repetidas e de quantos em quantos dias a senha vence.",
+            "Clique em **Salvar regras de senha**."
+          ]
+        },
+        {
+          "titulo": "Cadastrar uma regional",
+          "passos": [
+            "Clique em **➕ Nova regional**.",
+            "Dê o nome e escolha as cidades e as unidades. Salve."
+          ]
+        }
+      ],
+      "regras": [
+        "0 = pode repetir a senha. 0 = a senha não expira (padrão).",
+        "Regional é uma área de atendimento: junta cidades e unidades da empresa."
+      ],
+      "duvidas": [
+        [
+          "Não vejo esta aba.",
+          "Ela é do administrador."
+        ]
+      ],
+      "chaves": [
+        "regras de senha",
+        "expiração de senha",
+        "regional"
+      ]
+    }
+  ]
+}

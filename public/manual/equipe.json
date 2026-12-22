@@ -1,0 +1,42 @@
+{
+  "id": "equipe",
+  "titulo": "Chat da equipe",
+  "icone": "👥",
+  "grupo": "atendimento",
+  "btn": "#btnTeam",
+  "acesso": { "todos": true, "nota": "Disponível na empresa principal, onde fica o atendimento." },
+  "resumo": "Conversa interna entre os colegas, em particular ou em grupos, sem sair da plataforma.",
+  "onde": { "pc": "clique em **💬 Chat interno**, na barra de cima, ou no cartão **💬 Atendimento › 👥 Equipe**.", "cel": "toque em **Equipe**, na barra de baixo." },
+  "capitulos": [
+    {
+      "id": "conversar",
+      "titulo": "Conversar com colegas e criar grupos",
+      "acesso": { "todos": true },
+      "serve": "Falar com um colega ou com um grupo de colegas dentro do sistema, sem usar o WhatsApp pessoal.",
+      "tarefas": [
+        { "titulo": "Mandar mensagem para um colega", "passos": [
+          "Abra o **💬 Chat interno**.",
+          "Clique no nome do colega na lista.",
+          "Escreva no campo **Mensagem para a equipe (Enter envia)** e clique em **Enviar**."
+        ] },
+        { "titulo": "Criar um grupo", "passos": [
+          "No chat da equipe, clique em **➕ Novo grupo**.",
+          "Preencha o **Nome do grupo** e marque os colegas em **Membros**.",
+          "Clique em **Criar grupo**. O grupo aparece na lista para todos os participantes."
+        ] },
+        { "titulo": "Voltar para as conversas dos clientes", "passos": [
+          "Clique em **← Conversas**, no alto da lista do chat da equipe."
+        ] }
+      ],
+      "regras": [
+        "O chat da equipe é só interno: nenhum cliente recebe essas mensagens.",
+        "O número vermelho no botão mostra quantas mensagens da equipe você ainda não leu.",
+        "Não use o chat para mandar senhas ou códigos."
+      ],
+      "duvidas": [
+        ["Não recebo aviso de mensagem da equipe.", "Ative as notificações (capítulo “Aparência, modo escuro e notificações”, em Primeiros passos)."]
+      ],
+      "chaves": ["equipe", "chat interno", "colegas", "grupo", "mensagem interna"]
+    }
+  ]
+}

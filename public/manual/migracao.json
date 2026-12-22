@@ -1,0 +1,270 @@
+{
+  "id": "migracao",
+  "titulo": "Migração (dados do sistema antigo)",
+  "icone": "📦",
+  "grupo": "sistema",
+  "btn": "#btnMig",
+  "dlg": "migDlg",
+  "acesso": {
+    "perms": [
+      "migracao.ver"
+    ]
+  },
+  "resumo": "Trazer os dados do sistema de locação antigo (LOCAVIA): lotes de planilhas, numeração, conferência e histórico.",
+  "capitulos": [
+    {
+      "id": "lotes",
+      "titulo": "Lotes",
+      "aba": "migLotes",
+      "rotulo": "📦 Lotes",
+      "acesso": {
+        "perms": [
+          "migracao.ver"
+        ],
+        "nota": "Carregar e gravar exige a permissão de importar na Migração."
+      },
+      "serve": "Enviar cada planilha exportada do sistema antigo, simular e só depois gravar.",
+      "tarefas": [
+        {
+          "titulo": "Carregar um lote",
+          "passos": [
+            "Abra **📦 Migração**. A aba **📦 Lotes** abre primeiro.",
+            "Escolha o tipo de dado e o arquivo e clique em **Carregar**.",
+            "Veja a simulação: o que entraria e o que tem erro.",
+            "Com tudo certo, grave o lote."
+          ]
+        }
+      ],
+      "regras": [
+        "Sempre simule antes de gravar.",
+        "Cada registro importado guarda o número do lote, para conferência."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum lote ainda”.",
+          "Nenhuma planilha foi carregada."
+        ]
+      ],
+      "chaves": [
+        "migração",
+        "importar",
+        "lote",
+        "locavia",
+        "planilha"
+      ]
+    },
+    {
+      "id": "numeracao",
+      "titulo": "Numeração",
+      "aba": "migNum",
+      "rotulo": "🔢 Numeração",
+      "acesso": {
+        "perms": [
+          "migracao.ver"
+        ],
+        "nota": "Carregar e gravar exige a permissão de importar na Migração."
+      },
+      "serve": "Informar o próximo número de contrato e de fatura de cada CNPJ, para continuar a sequência do sistema antigo.",
+      "tarefas": [
+        {
+          "titulo": "Ajustar",
+          "passos": [
+            "Abra **📦 Migração** e clique na aba **🔢 Numeração**.",
+            "Informe o próximo número de cada CNPJ.",
+            "Clique em **Salvar**."
+          ]
+        }
+      ],
+      "regras": [
+        "Não dá para voltar a um número já usado."
+      ],
+      "duvidas": [
+        [
+          "Qual número informar?",
+          "O seguinte ao último emitido no sistema antigo."
+        ]
+      ],
+      "chaves": [
+        "numeração",
+        "continuar sequência"
+      ]
+    },
+    {
+      "id": "conferencia",
+      "titulo": "Conferência",
+      "aba": "migConf",
+      "rotulo": "⚖️ Conferência",
+      "acesso": {
+        "perms": [
+          "migracao.ver"
+        ]
+      },
+      "serve": "Comparar o total de cada planilha com o que foi gravado.",
+      "tarefas": [
+        {
+          "titulo": "Conferir",
+          "passos": [
+            "Abra **📦 Migração** e clique na aba **⚖️ Conferência**.",
+            "Compare, lote a lote, as quantidades e as somas do arquivo com as do sistema.",
+            "Se houver diferença, abra o lote e veja as linhas com erro."
+          ]
+        }
+      ],
+      "regras": [
+        "Arquivo = linhas válidas da planilha. Sistema = registros que existem hoje com o número do lote."
+      ],
+      "duvidas": [
+        [
+          "Os totais não batem.",
+          "Alguma linha teve erro e não entrou. Corrija e carregue de novo."
+        ]
+      ],
+      "chaves": [
+        "conferência da migração"
+      ]
+    },
+    {
+      "id": "historico",
+      "titulo": "Histórico importado",
+      "aba": "migHist",
+      "rotulo": "🗃️ Histórico importado",
+      "acesso": {
+        "perms": [
+          "migracao.ver"
+        ]
+      },
+      "serve": "Consultar os documentos antigos guardados só como histórico.",
+      "tarefas": [
+        {
+          "titulo": "Buscar",
+          "passos": [
+            "Abra **📦 Migração** e clique na aba **🗃️ Histórico importado**.",
+            "Digite o que procura e clique em **Buscar**.",
+            "Abra o documento para consultar."
+          ]
+        }
+      ],
+      "regras": [
+        "São documentos do sistema antigo, só para consulta. Não são reemitidos."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nada encontrado”.",
+          "Não há documento antigo com esse termo."
+        ]
+      ],
+      "chaves": [
+        "histórico antigo",
+        "documento antigo"
+      ]
+    },
+    {
+      "id": "conferencia-locavia",
+      "titulo": "Conferência LOCAVIA",
+      "aba": "m171Conf",
+      "rotulo": "🧮 Conferência LOCAVIA",
+      "acesso": {
+        "perms": [
+          "migracao.ver"
+        ]
+      },
+      "serve": "Comparar cada número com o relatório do sistema antigo antes do dia do corte.",
+      "tarefas": [
+        {
+          "titulo": "Conferir antes do corte",
+          "passos": [
+            "Abra **📦 Migração** e clique na aba **🧮 Conferência LOCAVIA**.",
+            "Compare cada número com o relatório do sistema antigo.",
+            "Resolva as diferenças antes de parar de usar o sistema antigo."
+          ]
+        }
+      ],
+      "regras": [
+        "Colunas sem campo correspondente não se perdem: ficam nos dados de origem de cada registro."
+      ],
+      "duvidas": [
+        [
+          "Onde vejo as colunas que não têm campo?",
+          "Na aba **🔎 Dados de origem**."
+        ]
+      ],
+      "chaves": [
+        "corte",
+        "conferência locavia"
+      ]
+    },
+    {
+      "id": "dados-de-origem",
+      "titulo": "Dados de origem",
+      "aba": "m171Orig",
+      "rotulo": "🔎 Dados de origem",
+      "acesso": {
+        "perms": [
+          "migracao.ver"
+        ]
+      },
+      "serve": "Ver a linha original de cada registro importado, com todas as colunas.",
+      "tarefas": [
+        {
+          "titulo": "Buscar um registro",
+          "passos": [
+            "Abra **📦 Migração** e clique na aba **🔎 Dados de origem**.",
+            "Digite a chave (CPF/CNPJ, placa, número) e clique em **Buscar**.",
+            "Leia a linha inteira, como veio do sistema antigo."
+          ]
+        }
+      ],
+      "regras": [
+        "Toda linha importada fica guardada inteira, inclusive as colunas que não têm campo no sistema novo."
+      ],
+      "duvidas": [
+        [
+          "Onde mais vejo isso?",
+          "No botão **Dados de origem** da ficha do registro."
+        ]
+      ],
+      "chaves": [
+        "dados de origem",
+        "linha original"
+      ]
+    },
+    {
+      "id": "anexos",
+      "titulo": "Anexos",
+      "aba": "m171Anx",
+      "rotulo": "📎 Anexos",
+      "acesso": {
+        "perms": [
+          "migracao.ver"
+        ],
+        "nota": "Carregar e gravar exige a permissão de importar na Migração."
+      },
+      "serve": "Importar de uma vez os arquivos (PDFs, fotos) dos registros já importados.",
+      "tarefas": [
+        {
+          "titulo": "Importar anexos",
+          "passos": [
+            "Abra **📦 Migração** e clique na aba **📎 Anexos**.",
+            "Envie o pacote ZIP com os arquivos nomeados pela chave do registro (como explica a tela).",
+            "Clique em **▶️ Simular**.",
+            "Com tudo certo, clique em **💾 Gravar**."
+          ]
+        }
+      ],
+      "regras": [
+        "O anexo só entra se a chave bater com um registro já importado."
+      ],
+      "duvidas": [
+        [
+          "Um arquivo ficou de fora.",
+          "O nome dele não bate com nenhuma chave. Renomeie e envie de novo."
+        ]
+      ],
+      "chaves": [
+        "anexos",
+        "zip",
+        "importar arquivos"
+      ]
+    }
+  ]
+}

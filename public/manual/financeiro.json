@@ -1,0 +1,651 @@
+{
+  "id": "financeiro",
+  "titulo": "Financeiro",
+  "icone": "💰",
+  "grupo": "financeiro",
+  "btn": "#btnFin",
+  "dlg": "finDlg",
+  "acesso": {
+    "perms": [
+      "financeiro.ver"
+    ]
+  },
+  "resumo": "Contas a receber e a pagar, bancos e caixa, conciliação, cobrança de inadimplentes, contas fixas, reajustes, fluxo de caixa e cartões corporativos.",
+  "capitulos": [
+    {
+      "id": "lancamentos",
+      "titulo": "Lançamentos: contas a receber e a pagar",
+      "aba": "finList",
+      "rotulo": "📒 Lançamentos",
+      "acesso": {
+        "perms": [
+          "financeiro.ver"
+        ],
+        "nota": "Lançar, dar baixa e alterar exige a permissão de editar o Financeiro."
+      },
+      "serve": "Registrar tudo o que a empresa tem a receber de clientes e a pagar a fornecedores, e dar baixa quando o dinheiro entra ou sai.",
+      "tarefas": [
+        {
+          "titulo": "Criar um lançamento",
+          "passos": [
+            "Abra **💰 Financeiro**. A aba **📒 Lançamentos** abre primeiro.",
+            "Clique em **➕ Novo lançamento**.",
+            "Escolha se é de cliente (a receber) ou de fornecedor (a pagar), informe quem, a descrição, o valor e o vencimento.",
+            "Se quiser que a pessoa veja no site (Minha conta › Financeiro), marque “aparece no site”. Salve."
+          ]
+        },
+        {
+          "titulo": "Dar baixa (recebeu ou pagou)",
+          "passos": [
+            "Ache o lançamento pela busca ou pelos filtros de situação e tipo.",
+            "Clique em **✅ Recebido** (cliente) ou **✅ Pago** (fornecedor).",
+            "Se entrou só uma parte, clique em **💵 Parcial**: o saldo vira uma cobrança nova."
+          ]
+        },
+        {
+          "titulo": "Avisar o cliente da cobrança",
+          "passos": [
+            "Na linha do lançamento em aberto, clique em **📲 Avisar**.",
+            "O cliente recebe a cobrança pelo WhatsApp, com o boleto ou a nota anexados, se houver."
+          ]
+        }
+      ],
+      "regras": [
+        "**Nada é pago nem cobrado sozinho.** Toda baixa é feita por uma pessoa (ou pela conciliação confirmada por uma pessoa).",
+        "**Comprovante enviado pelo cliente não confirma pagamento**: só a baixa feita aqui.",
+        "Cobrança vencida há mais de 3 dias deixa o cliente “em débito” e bloqueia novas reservas e contratos para ele.",
+        "Lançamento não é apagado: cancela-se, com o motivo.",
+        "Quem é restrito a uma unidade vê só os lançamentos das suas unidades."
+      ],
+      "duvidas": [
+        [
+          "Não vejo os botões de baixa.",
+          "Você só tem a permissão de ver o Financeiro."
+        ],
+        [
+          "Para que serve o botão 🎁?",
+          "Para aplicar um benefício do Marketing (cupom ou indicação) já aprovado àquela cobrança."
+        ]
+      ],
+      "chaves": [
+        "lançamento",
+        "conta a receber",
+        "conta a pagar",
+        "baixa",
+        "recebido",
+        "pago",
+        "cobrança",
+        "boleto",
+        "parcial"
+      ]
+    },
+    {
+      "id": "importar",
+      "titulo": "Importar planilha de lançamentos",
+      "aba": "finImport",
+      "rotulo": "📥 Importar planilha",
+      "acesso": {
+        "perms": [
+          "financeiro.ver"
+        ],
+        "nota": "Importar exige a permissão de editar o Financeiro."
+      },
+      "serve": "Trazer de uma vez vários lançamentos de uma planilha.",
+      "tarefas": [
+        {
+          "titulo": "Importar",
+          "passos": [
+            "Abra **💰 Financeiro**, clique em o grupo **📒 Lançamentos e caixa** e na aba **📥 Importar planilha**.",
+            "Escolha o arquivo.",
+            "Clique em **🔎 Conferir** para ver o que vai entrar e os erros.",
+            "Clique em **📥 Importar**."
+          ]
+        }
+      ],
+      "regras": [
+        "Sempre confira antes de importar. As linhas com erro não entram."
+      ],
+      "duvidas": [
+        [
+          "A conferência mostrou erro numa linha.",
+          "Corrija a planilha e envie de novo."
+        ]
+      ],
+      "chaves": [
+        "importar lançamentos",
+        "planilha financeira"
+      ]
+    },
+    {
+      "id": "contas-caixa",
+      "titulo": "Contas e caixa",
+      "aba": "cxContas",
+      "rotulo": "🏦 Contas e caixa",
+      "acesso": {
+        "perms": [
+          "financeiro.ver"
+        ],
+        "nota": "Lançar, dar baixa e alterar exige a permissão de editar o Financeiro."
+      },
+      "serve": "Cadastrar as contas bancárias, o caixa da loja e as aplicações, e registrar as entradas, as saídas e as transferências.",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar uma conta",
+          "passos": [
+            "Abra **💰 Financeiro**, clique em o grupo **📒 Lançamentos e caixa** e na aba **🏦 Contas e caixa**.",
+            "Clique em **➕ Nova conta**.",
+            "Informe o nome, o tipo (banco, caixa, aplicação) e o saldo inicial. Salve."
+          ]
+        },
+        {
+          "titulo": "Registrar entrada, saída ou transferência",
+          "passos": [
+            "Clique em **➕ Entrada/saída**, escolha a conta, a categoria, o valor e a data.",
+            "Para passar dinheiro de uma conta para outra, clique em **🔁 Transferência**."
+          ]
+        }
+      ],
+      "regras": [
+        "O saldo de cada conta é o saldo inicial mais as movimentações registradas.",
+        "Movimentação errada não é apagada: é estornada, e fica registrado."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhuma conta cadastrada”.",
+          "Cadastre as contas com o saldo inicial."
+        ]
+      ],
+      "chaves": [
+        "conta bancária",
+        "caixa",
+        "saldo",
+        "transferência",
+        "entrada",
+        "saída"
+      ]
+    },
+    {
+      "id": "conciliacao",
+      "titulo": "Conciliação bancária",
+      "aba": "cxConc",
+      "rotulo": "🔄 Conciliação",
+      "acesso": {
+        "perms": [
+          "financeiro.ver"
+        ],
+        "nota": "Importar extrato e confirmar exige a permissão de editar o Financeiro."
+      },
+      "serve": "Comparar o extrato do banco com o que está lançado no sistema, para achar o que falta e dar baixa com segurança.",
+      "tarefas": [
+        {
+          "titulo": "Conciliar um extrato",
+          "passos": [
+            "Abra **💰 Financeiro**, clique em o grupo **📒 Lançamentos e caixa** e na aba **🔄 Conciliação**.",
+            "Escolha a conta e envie o arquivo do extrato baixado do banco (OFX ou CSV).",
+            "Para cada linha do extrato, o sistema sugere o lançamento que combina.",
+            "Confirme linha por linha (ou marque várias). Só o que você confirma vira baixa."
+          ]
+        }
+      ],
+      "regras": [
+        "A conciliação só sugere. **Cada linha é confirmada por uma pessoa.**",
+        "Integração direta com o banco (extrato automático) **ainda não está disponível**: o extrato é enviado por arquivo."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Cadastre primeiro a conta”.",
+          "Cadastre a conta na aba **🏦 Contas e caixa**."
+        ]
+      ],
+      "chaves": [
+        "conciliação",
+        "extrato",
+        "ofx",
+        "banco"
+      ]
+    },
+    {
+      "id": "regras-conciliacao",
+      "titulo": "Regras de conciliação",
+      "aba": "fgReg",
+      "acesso": {
+        "perms": [
+          "financeiro.ver"
+        ],
+        "nota": "Criar regras e confirmar exige a permissão de editar o Financeiro."
+      },
+      "serve": "Ensinar o sistema a sugerir a categoria e o centro de custo das linhas do extrato que se repetem todo mês.",
+      "tarefas": [
+        {
+          "titulo": "Criar uma regra",
+          "passos": [
+            "Abra **💰 Financeiro**, clique em o grupo **📒 Lançamentos e caixa** e na aba **🤖 Regras de conciliação**.",
+            "Clique em **➕ Nova regra**.",
+            "Informe o texto que aparece no extrato e o que sugerir: categoria, centro de custo, contraparte e descrição. Salve.",
+            "Nas linhas sugeridas, marque e clique em **✅ Confirmar as marcadas**."
+          ]
+        }
+      ],
+      "regras": [
+        "A regra só sugere: cada linha é confirmada por uma pessoa."
+      ],
+      "duvidas": [
+        [
+          "A regra não pegou uma linha.",
+          "O texto do extrato é diferente do texto da regra. Ajuste a regra."
+        ]
+      ],
+      "chaves": [
+        "regra de conciliação",
+        "categorizar extrato"
+      ]
+    },
+    {
+      "id": "categorias",
+      "titulo": "Categorias",
+      "aba": "cxCats",
+      "rotulo": "🏷️ Categorias",
+      "acesso": {
+        "perms": [
+          "financeiro.ver"
+        ],
+        "nota": "Alterar exige a permissão de editar o Financeiro."
+      },
+      "serve": "Manter a lista de categorias de receitas e despesas usada nas movimentações.",
+      "tarefas": [
+        {
+          "titulo": "Ajustar as categorias",
+          "passos": [
+            "Abra **💰 Financeiro**, clique em o grupo **📒 Lançamentos e caixa** e na aba **🏷️ Categorias**.",
+            "Clique em **➕ Adicionar** para criar.",
+            "Use **✏️ Renomear** ou **Desativar** nas existentes."
+          ]
+        }
+      ],
+      "regras": [
+        "Categoria em uso não se apaga: desative.",
+        "As categorias também alimentam a contabilidade e o orçado × realizado."
+      ],
+      "duvidas": [
+        [
+          "Posso apagar uma categoria?",
+          "Não. Desative, para o histórico continuar certo."
+        ]
+      ],
+      "chaves": [
+        "categoria",
+        "plano de categorias",
+        "receita",
+        "despesa"
+      ]
+    },
+    {
+      "id": "acordos",
+      "titulo": "Acordos (negociação de dívida)",
+      "aba": "cbAcordos",
+      "acesso": {
+        "perms": [
+          "financeiro.ver"
+        ],
+        "nota": "Montar a proposta: permissão de editar o Financeiro. **Aprovar o acordo**: permissão de negociar dívidas."
+      },
+      "serve": "Negociar a dívida de um cliente com parcelamento, com a aprovação de quem tem a permissão.",
+      "tarefas": [
+        {
+          "titulo": "Montar uma proposta de acordo",
+          "passos": [
+            "Abra **💰 Financeiro**, clique em o grupo **🤝 Cobrança** e na aba **🤝 Acordos**.",
+            "Clique em **➕ Nova proposta**.",
+            "Clique em **🔎 Buscar cobranças em aberto** do cliente e marque as que entram.",
+            "Informe a entrada, o número de parcelas e o desconto e clique em **🧮 Simular**.",
+            "Clique em **📨 Enviar proposta para aprovação**."
+          ]
+        },
+        {
+          "titulo": "Aprovar, cancelar ou registrar quebra",
+          "passos": [
+            "Quem tem a permissão de negociar abre o acordo e clica em **✅ Aprovar**.",
+            "Use **📋 Copiar termo** para mandar o termo ao cliente.",
+            "Se o cliente deixou de pagar as parcelas, clique em **💔 Quebra**."
+          ]
+        }
+      ],
+      "regras": [
+        "Na aprovação, as cobranças originais ficam canceladas com a marca do acordo e as parcelas viram cobranças novas.",
+        "Na quebra, as parcelas em aberto são canceladas e o saldo vira uma cobrança nova.",
+        "Desconto no acordo respeita a alçada de quem aprova."
+      ],
+      "duvidas": [
+        [
+          "Não vejo o botão ✅ Aprovar.",
+          "Você não tem a permissão de negociar dívidas."
+        ]
+      ],
+      "chaves": [
+        "acordo",
+        "negociação",
+        "parcelamento",
+        "dívida",
+        "inadimplência",
+        "quebra de acordo"
+      ]
+    },
+    {
+      "id": "regua",
+      "titulo": "Régua de cobrança",
+      "aba": "cbRegua",
+      "acesso": {
+        "perms": [
+          "financeiro.ver"
+        ],
+        "nota": "Ligar e alterar a régua exige a permissão de editar o Financeiro."
+      },
+      "serve": "Mandar mensagens automáticas ao cliente antes e depois do vencimento da cobrança.",
+      "tarefas": [
+        {
+          "titulo": "Montar e ligar a régua",
+          "passos": [
+            "Abra **💰 Financeiro**, clique em o grupo **🤝 Cobrança** e na aba **📏 Régua de cobrança**.",
+            "Clique em **✨ Criar régua sugerida (D-3, D0, D+3, D+10)** ou em **➕ Etapa** para criar as suas.",
+            "Em cada etapa, escreva a mensagem e clique em **Salvar etapa**.",
+            "Ajuste o horário de envio e clique em **Salvar horário**.",
+            "Clique em **👀 O que sairia hoje** para conferir antes.",
+            "Clique em **Ligar**."
+          ]
+        },
+        {
+          "titulo": "Definir multa e juros por atraso",
+          "passos": [
+            "Em **⚖️ Encargos por atraso**, informe a multa e os juros.",
+            "Clique em **Salvar encargos**."
+          ]
+        }
+      ],
+      "regras": [
+        "Cada etapa vai uma vez por cobrança.",
+        "Ligada, a régua substitui os lembretes de cobrança de **⚙️ Ajustes › 🔔 Avisos automáticos**.",
+        "As mensagens só saem com o WhatsApp da empresa conectado."
+      ],
+      "duvidas": [
+        [
+          "Nada foi enviado.",
+          "Confira se a régua está ligada e se o WhatsApp está conectado. Veja o **📜 Histórico de envios**."
+        ]
+      ],
+      "chaves": [
+        "régua de cobrança",
+        "lembrete de vencimento",
+        "multa",
+        "juros",
+        "cobrança automática"
+      ]
+    },
+    {
+      "id": "aging",
+      "titulo": "Aging (quem deve e há quanto tempo)",
+      "aba": "cbAging",
+      "acesso": {
+        "perms": [
+          "financeiro.ver"
+        ]
+      },
+      "serve": "Ver o total em aberto por cliente, separado por tempo de atraso.",
+      "tarefas": [
+        {
+          "titulo": "Consultar o aging",
+          "passos": [
+            "Abra **💰 Financeiro**, clique em o grupo **🤝 Cobrança** e na aba **⏳ Aging**.",
+            "Leia as faixas de atraso por cliente.",
+            "Clique em **⬇️ CSV** para baixar a planilha."
+          ]
+        }
+      ],
+      "regras": [
+        "Entram só as cobranças de clientes em aberto."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nada em aberto”.",
+          "Nenhum cliente está devendo."
+        ]
+      ],
+      "chaves": [
+        "aging",
+        "inadimplência",
+        "atraso",
+        "devedores"
+      ]
+    },
+    {
+      "id": "recorrentes",
+      "titulo": "Recorrentes (contas fixas e mensalidades)",
+      "aba": "frRec",
+      "acesso": {
+        "perms": [
+          "financeiro.ver"
+        ],
+        "nota": "Lançar, dar baixa e alterar exige a permissão de editar o Financeiro."
+      },
+      "serve": "Cadastrar o que se repete todo mês (aluguel do pátio, internet, locação mensal de empresa) para o sistema criar a cobrança de cada mês.",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar um recorrente",
+          "passos": [
+            "Abra **💰 Financeiro**, clique em o grupo **🤝 Cobrança** e na aba **🔁 Recorrentes**.",
+            "Clique em **➕ Novo recorrente**.",
+            "Informe quem, a descrição, o valor, o dia do vencimento e até quando vale. Salve.",
+            "Para criar já as cobranças do mês, clique em **⚙️ Gerar o mês (todos)**."
+          ]
+        }
+      ],
+      "regras": [
+        "O sistema cria a cobrança **em aberto** de cada mês, sem duplicar. Pagar ou receber continua sendo feito por uma pessoa."
+      ],
+      "duvidas": [
+        [
+          "A cobrança do mês não apareceu.",
+          "Ela é criada alguns dias antes do vencimento. Para adiantar, use **⚙️ Gerar o mês (todos)**."
+        ]
+      ],
+      "chaves": [
+        "recorrente",
+        "conta fixa",
+        "mensalidade",
+        "aluguel"
+      ]
+    },
+    {
+      "id": "reajustes",
+      "titulo": "Reajustes",
+      "aba": "frRj",
+      "acesso": {
+        "perms": [
+          "financeiro.ver"
+        ],
+        "nota": "Informar o índice e propor: permissão de editar o Financeiro. **Aprovar** o reajuste: permissão de aprovar reajustes."
+      },
+      "serve": "Aplicar o reajuste anual dos recorrentes e contratos por índice (IPCA, IGP-M, INPC ou outro).",
+      "tarefas": [
+        {
+          "titulo": "Aplicar um reajuste",
+          "passos": [
+            "Abra **💰 Financeiro**, clique em o grupo **🤝 Cobrança** e na aba **📈 Reajustes**.",
+            "Escolha o recorrente ou o contrato.",
+            "Informe o percentual do índice e a fonte de onde ele foi tirado.",
+            "Envie para aprovação. O novo valor só vale depois de aprovado."
+          ]
+        }
+      ],
+      "regras": [
+        "O percentual é informado por uma pessoa, com a fonte. O sistema não busca nem inventa índice.",
+        "O reajuste só vale depois da aprovação de quem tem a permissão."
+      ],
+      "duvidas": [
+        [
+          "Não consigo aprovar.",
+          "Falta a permissão de aprovar reajustes."
+        ]
+      ],
+      "chaves": [
+        "reajuste",
+        "ipca",
+        "igp-m",
+        "índice",
+        "correção anual"
+      ]
+    },
+    {
+      "id": "fluxo",
+      "titulo": "Fluxo de caixa",
+      "aba": "cxFluxo",
+      "rotulo": "📈 Fluxo de caixa",
+      "acesso": {
+        "perms": [
+          "financeiro.ver"
+        ]
+      },
+      "serve": "Ver quanto dinheiro vai entrar e sair nos próximos dias e qual será o saldo.",
+      "tarefas": [
+        {
+          "titulo": "Consultar o fluxo de caixa",
+          "passos": [
+            "Abra **💰 Financeiro**, clique em o grupo **📈 Planejamento e controle** e na aba **📈 Fluxo de caixa**.",
+            "Escolha o período.",
+            "Leia o que está vencido e os vencimentos do período, dia a dia.",
+            "Clique em **⬇️ CSV** para baixar."
+          ]
+        }
+      ],
+      "regras": [
+        "O fluxo usa o saldo das contas, as cobranças e os pagamentos em aberto e as movimentações futuras."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum vencimento no período”.",
+          "Não há nada a pagar nem a receber nas datas escolhidas."
+        ]
+      ],
+      "chaves": [
+        "fluxo de caixa",
+        "previsão",
+        "saldo futuro"
+      ]
+    },
+    {
+      "id": "cenarios",
+      "titulo": "Cenários",
+      "aba": "fgCen",
+      "acesso": {
+        "perms": [
+          "financeiro.ver"
+        ],
+        "nota": "Gravar premissas exige a permissão de editar o Financeiro."
+      },
+      "serve": "Simular o caixa em cenários diferentes (base, otimista, pessimista), com as premissas da empresa.",
+      "tarefas": [
+        {
+          "titulo": "Simular um cenário",
+          "passos": [
+            "Abra **💰 Financeiro**, clique em o grupo **📈 Planejamento e controle** e na aba **🎯 Cenários**.",
+            "Clique em **📊 Sugerir o cenário base pelo histórico** ou informe as suas premissas.",
+            "Clique em **🔎 Simular sem gravar** para ver o resultado.",
+            "Se quiser guardar, clique em **💾 Gravar premissas**."
+          ]
+        }
+      ],
+      "regras": [
+        "Nada vem pré-preenchido: as premissas são da empresa.",
+        "Simular não muda nenhum lançamento."
+      ],
+      "duvidas": [
+        [
+          "Qual a diferença para o Fluxo de caixa?",
+          "A base é a mesma; o cenário aplica premissas (por exemplo, atraso de recebimento) em cima dela."
+        ]
+      ],
+      "chaves": [
+        "cenário",
+        "simulação",
+        "premissas",
+        "projeção"
+      ]
+    },
+    {
+      "id": "rateio",
+      "titulo": "Rateio entre centros de custo",
+      "aba": "fgRat",
+      "acesso": {
+        "perms": [
+          "financeiro.ver"
+        ],
+        "nota": "Ratear exige a permissão de editar o Financeiro."
+      },
+      "serve": "Dividir uma entrada ou saída entre vários centros de custo.",
+      "tarefas": [
+        {
+          "titulo": "Ratear uma movimentação",
+          "passos": [
+            "Abra **💰 Financeiro**, clique em o grupo **📈 Planejamento e controle** e na aba **✂️ Rateio**.",
+            "Escolha a movimentação.",
+            "Divida por percentual ou por valor entre os centros de custo. O sistema confere a soma.",
+            "Salve."
+          ]
+        }
+      ],
+      "regras": [
+        "Os centros de custo são cadastrados em **📊 Orçamento e BI**.",
+        "O orçado × realizado e os relatórios usam as partes no lugar do valor inteiro."
+      ],
+      "duvidas": [
+        [
+          "A soma não fecha.",
+          "As partes precisam somar 100% (ou o valor total)."
+        ]
+      ],
+      "chaves": [
+        "rateio",
+        "centro de custo",
+        "dividir despesa"
+      ]
+    },
+    {
+      "id": "cartoes",
+      "titulo": "Cartões corporativos",
+      "aba": "fgCart",
+      "acesso": {
+        "perms": [
+          "financeiro.ver"
+        ],
+        "nota": "Cadastrar cartão e fechar fatura exige a permissão de editar o Financeiro."
+      },
+      "serve": "Controlar os cartões de crédito da empresa: limite, portador, despesas da fatura e conferência.",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar um cartão e lançar a fatura",
+          "passos": [
+            "Abra **💰 Financeiro**, clique em o grupo **📈 Planejamento e controle** e na aba **💳 Cartões corporativos**.",
+            "Clique em **➕ Novo cartão** e informe o limite e o portador.",
+            "Lance as despesas da fatura (ou importe o arquivo do banco), cada uma com o comprovante.",
+            "Outra pessoa confere as despesas. O fechamento gera a conta a pagar da fatura."
+          ]
+        }
+      ],
+      "regras": [
+        "Do número do cartão ficam guardados só os 4 últimos dígitos.",
+        "As despesas são conferidas por **outra pessoa**, não por quem lançou."
+      ],
+      "duvidas": [
+        [
+          "Onde o portador vê o cartão dele?",
+          "Em **🧾 Despesas › 💳 Meus cartões**."
+        ]
+      ],
+      "chaves": [
+        "cartão corporativo",
+        "fatura do cartão",
+        "portador",
+        "limite"
+      ]
+    }
+  ]
+}

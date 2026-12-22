@@ -1,0 +1,1299 @@
+{
+  "id": "comercial",
+  "titulo": "Comercial",
+  "icone": "🦁",
+  "grupo": "comercial",
+  "btn": "#btnCom",
+  "dlg": "comDlg",
+  "acesso": {
+    "perms": [
+      "reservas.ver"
+    ]
+  },
+  "resumo": "Cotação, pedido de reserva, aprovação por uma pessoa, pagamento, contrato, locações em andamento e tabela de preços.",
+  "texto": "O caminho de uma locação é sempre este: **cotação → pedido de reserva → aprovação por uma pessoa → pagamento → contrato → retirada → devolução → fechamento**. Cada etapa tem a sua aba ou o seu botão dentro do pedido.",
+  "capitulos": [
+    {
+      "id": "painel",
+      "titulo": "Painel do gestor",
+      "rotulo": "📊 Painel",
+      "aba": "comDash",
+      "acesso": {
+        "perms": [
+          "painel.ver"
+        ]
+      },
+      "serve": "Ver, num só lugar, os números de vendas: pedidos, receita por dia, categorias e veículos mais pedidos, de onde vieram os pedidos, contratos, atendimento no WhatsApp e site.",
+      "tarefas": [
+        {
+          "titulo": "Consultar as vendas de um período",
+          "passos": [
+            "Abra **🦁 Comercial** e clique na aba **📊 Painel**.",
+            "Em **Período**, escolha **Hoje**, **Últimos 7 dias**, **Últimos 30 dias** ou **Este mês**.",
+            "Leia os blocos: **Agora**, **Vendas no período**, **Receita por dia**, **Pedidos por dia**, **Por categoria**, **Veículos mais pedidos**, **De onde vieram os pedidos** e **Situação dos pedidos do período**.",
+            "Clique em **Atualizar** para buscar os números de novo ou em **🖨️ Imprimir** para levar à reunião."
+          ]
+        }
+      ],
+      "regras": [
+        "**Receita** = pagamentos confirmados pelo gateway e dinheiro conciliado com nota, pela data do pagamento.",
+        "**Conversão** = pedidos feitos no período que já estão pagos.",
+        "O período é comparado com o período anterior de mesmo tamanho. O horário é o de Cuiabá."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nada no período”.",
+          "Não houve pedido ou pagamento nas datas escolhidas. Aumente o período."
+        ]
+      ],
+      "chaves": [
+        "painel",
+        "vendas",
+        "receita",
+        "conversão",
+        "indicadores",
+        "gestor",
+        "dashboard"
+      ]
+    },
+    {
+      "id": "cotar",
+      "titulo": "Cotar e gerar pedido de reserva",
+      "rotulo": "💰 Cotar",
+      "aba": "comQuote",
+      "acesso": {
+        "perms": [
+          "reservas.criar"
+        ]
+      },
+      "serve": "Calcular o preço da locação para o cliente e, se ele quiser, gerar o pedido de reserva que vai para aprovação.",
+      "tarefas": [
+        {
+          "titulo": "Fazer uma cotação",
+          "passos": [
+            "Abra **🦁 Comercial** e clique na aba **💰 Cotar**.",
+            "Em **👤 Cliente**, procure em **🔎 Cliente já cadastrado?** (por nome, CPF/CNPJ, telefone ou e-mail). Escolher um cliente do cadastro preenche os campos e evita cadastro repetido. Se for cliente novo, preencha **Nome**, **WhatsApp**, **CPF / CNPJ** e **E-mail**.",
+            "Em **🚗 Veículo e período**, escolha o **Veículo**, a **Retirada**, a **Devolução** e a **Quilometragem** (pacote de km por dia).",
+            "Em **🛡️ Proteção**, marque **Sem proteção**, **Bronze**, **Prata** ou **Ouro**.",
+            "Em **➕ Adicionais**, marque o que o cliente quer (cadeirinha, condutor adicional, entrega, retirada, motorista).",
+            "O valor aparece ao lado, calculado pela **Tabela de preços**."
+          ]
+        },
+        {
+          "titulo": "Transformar a cotação em pedido de reserva",
+          "passos": [
+            "Com a cotação pronta, escreva em **Observações internas** o que a equipe precisa saber.",
+            "Clique em **📋 Gerar pedido de reserva**.",
+            "O pedido aparece na aba **📋 Pedidos**, aguardando a aprovação de um funcionário autorizado."
+          ]
+        }
+      ],
+      "regras": [
+        "O preço **sempre** vem da Tabela de preços. Ninguém digita o preço da diária à mão na cotação.",
+        "**Desconto tem alçada**: até 10% quem atende concede; acima disso, só quem tem alçada maior (gerente, diretoria) e, acima de 20%, só o administrador. O sistema recusa o desconto acima da sua alçada.",
+        "Gerar o pedido **não confirma nada** ao cliente e não cobra nada: o pedido ainda vai ser analisado por uma pessoa.",
+        "O Lion (assistente) pode montar cotação e pedido para o cliente, mas **nunca aprova** e nunca dá desconto."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Escolha o veículo e o período para ver a cotação”.",
+          "Faltou escolher o veículo ou as datas de retirada e devolução."
+        ],
+        [
+          "O veículo que o cliente quer não aparece na lista.",
+          "Só aparecem os veículos ativos na Tabela de preços. Fale com quem cuida dos preços."
+        ],
+        [
+          "O sistema não aceitou o desconto.",
+          "O desconto pedido passa da sua alçada. Peça a quem tem alçada maior."
+        ]
+      ],
+      "chaves": [
+        "cotação",
+        "cotar",
+        "orçamento",
+        "preço",
+        "diária",
+        "desconto",
+        "alçada",
+        "proteção",
+        "pedido de reserva",
+        "km"
+      ]
+    },
+    {
+      "id": "pedidos",
+      "titulo": "Pedidos de reserva: aprovar, pagar e acompanhar",
+      "rotulo": "📋 Pedidos",
+      "aba": "comList",
+      "acesso": {
+        "perms": [
+          "reservas.ver"
+        ],
+        "nota": "Para **aprovar, rejeitar ou devolver** é preciso a permissão de aprovar reservas. Para **liberar o pagamento**, a permissão de liberar pagamentos."
+      },
+      "serve": "Ver todos os pedidos de reserva (feitos pela equipe, pelo Lion ou pelo site), analisar, aprovar e acompanhar até o pagamento e o contrato.",
+      "tarefas": [
+        {
+          "titulo": "Achar um pedido",
+          "passos": [
+            "Abra **🦁 Comercial**. A aba **📋 Pedidos** abre primeiro.",
+            "Use os cartões do alto (**Pedidos na lista**, **Aguardando decisão**, **Aprovados ou confirmados**) e o filtro **Situação**.",
+            "Para procurar, digite em **Cliente, telefone ou código**.",
+            "Clique no pedido para abrir os detalhes."
+          ]
+        },
+        {
+          "titulo": "Aprovar um pedido (quem tem a permissão de aprovar reservas)",
+          "passos": [
+            "Abra o pedido.",
+            "Confira os dados, os documentos do cliente e os avisos (por exemplo, ⚠️ restrição do cliente no CRM).",
+            "Clique em **✅ Aprovar** e escreva a justificativa.",
+            "O valor fica **congelado**. A aprovação vale pela validade da proposta; vencida, o pedido vira **expirado** sozinho."
+          ]
+        },
+        {
+          "titulo": "Pedir documento, pedir correção ou devolver",
+          "passos": [
+            "No pedido, clique em **📄 Pedir documentos** para mandar ao cliente, pelo WhatsApp, a lista do que falta.",
+            "Clique em **✏️ Pedir correção** quando um dado do pedido está errado.",
+            "Clique em **↩️ Devolver para revisão** para mandar de volta a quem montou o pedido."
+          ]
+        },
+        {
+          "titulo": "Liberar o pagamento",
+          "passos": [
+            "Com o pedido aprovado, clique em **💳 Liberar pagamento** (quem tem a permissão de liberar pagamentos).",
+            "O cliente paga pela Minha conta do site. Só a confirmação do meio de pagamento muda o pedido para **Confirmado**."
+          ]
+        },
+        {
+          "titulo": "Mandar a proposta e conversar com o cliente",
+          "passos": [
+            "No pedido, clique em **📲 Enviar proposta pelo WhatsApp**.",
+            "Para falar com ele, clique em **💬 Abrir conversa**.",
+            "Para mudar datas, veículo ou adicionais antes da aprovação, clique em **✏️ Alterar proposta**."
+          ]
+        },
+        {
+          "titulo": "Anexar documentos ao pedido e mandar a reserva em PDF",
+          "passos": [
+            "Abra o pedido e vá ao cartão **📎 Anexos, PDF e e-mail**.",
+            "Clique em **📎 Anexar**, escolha o **Tipo**, o arquivo (foto ou PDF) e confirme em **Anexar**.",
+            "Para o PDF da reserva, use **🖨️ Imprimir PDF** ou **⬇️ Baixar PDF**.",
+            "Clique em **✉️ Enviar ao cliente** para mandar a reserva em PDF por e-mail, com até 4 anexos junto.",
+            "Quando a empresa tem o WhatsApp dela conectado, aparece também **📲 Enviar PDF pelo WhatsApp**."
+          ],
+          "obs": "O botão **✉️ Enviar ao cliente** fica apagado enquanto o e-mail do sistema não está configurado. No alto deste cartão aparecem também o aviso de feriado, a origem e o voucher da reserva."
+        },
+        {
+          "titulo": "Separar um carro específico para a reserva",
+          "passos": [
+            "No pedido, vá ao cartão **🚗 Tipo da reserva e veículo**.",
+            "Clique em **🔎 Escolher veículo**. Se quiser, digite a **Placa** e clique em **Pesquisar**.",
+            "No carro livre, clique em **Separar**. A reserva passa a garantir aquela placa.",
+            "Para desfazer, clique em **Tirar o carro**: a reserva volta a ser “por grupo”."
+          ],
+          "obs": "Estes botões aparecem para quem tem a permissão de criar cotações e pedidos, enquanto o pedido não está cancelado, rejeitado ou expirado."
+        }
+      ],
+      "regras": [
+        "**Quem aprova é sempre uma pessoa** com a permissão. O Lion e as automações nunca aprovam.",
+        "**Cliente inadimplente fica bloqueado**: com o cadastro “em débito” ou “bloqueado”, o sistema não deixa aprovar a reserva nem emitir o contrato. Só o administrador desbloqueia, com motivo.",
+        "**Sem carro livre** na categoria para o período, o sistema não deixa aprovar.",
+        "**Comprovante enviado pelo cliente não confirma pagamento.** Só a confirmação do meio de pagamento ou a baixa feita pelo financeiro.",
+        "O pagamento online depende da integração com o meio de pagamento. Enquanto ela não estiver ativa, o pedido mostra que o pagamento online está aguardando.",
+        "Pedido não é apagado: quando não vai adiante, use **Cancelar pedido**, com o motivo."
+      ],
+      "duvidas": [
+        [
+          "Não vejo o botão ✅ Aprovar.",
+          "Você vê os pedidos, mas não tem a permissão de aprovar reservas. Peça ao seu superior."
+        ],
+        [
+          "Aparece que o cliente está em débito ou bloqueado.",
+          "Há cobrança vencida em nome dele. O financeiro resolve a cobrança e o administrador desbloqueia o cadastro no CRM."
+        ],
+        [
+          "O pedido ficou “expirado”.",
+          "A validade da proposta acabou sem pagamento. Faça um pedido novo, com os preços de hoje."
+        ],
+        [
+          "Um anexo foi colocado no pedido errado.",
+          "No cartão **📎 Anexos, PDF e e-mail**, clique em **Retirar** e escreva o motivo. O registro continua guardado; ele só sai da lista."
+        ]
+      ],
+      "chaves": [
+        "pedido",
+        "reserva",
+        "aprovar",
+        "aprovação",
+        "rejeitar",
+        "pagamento",
+        "pix",
+        "liberar pagamento",
+        "expirado",
+        "inadimplente",
+        "bloqueado",
+        "proposta",
+        "anexo",
+        "reserva em PDF",
+        "voucher",
+        "feriado",
+        "separar carro"
+      ],
+      "links": [
+        [
+          "cadastros-locavia",
+          "reservas"
+        ]
+      ]
+    },
+    {
+      "id": "contratos",
+      "titulo": "Contratos › Contratos emitidos",
+      "rotulo": "📄 Contratos",
+      "aba": "comContracts",
+      "acesso": {
+        "perms": [
+          "contratos.ver"
+        ],
+        "nota": "Para **emitir, enviar e cancelar** contratos é preciso a permissão de emitir contratos."
+      },
+      "serve": "Emitir o contrato de locação do pedido aprovado, mandar para o cliente aceitar, guardar o contrato assinado, fazer aditivos e renovar.",
+      "tarefas": [
+        {
+          "titulo": "Emitir o contrato de um pedido",
+          "passos": [
+            "Abra o pedido aprovado (aba **📋 Pedidos**) e vá até o cartão **📄 Contrato**.",
+            "Clique em **Emitir**. O sistema confere o que falta: CPF/CNPJ, endereço, CNH, representante legal.",
+            "Se um documento não está aprovado ou a CNH vence antes do fim da locação, o sistema pede uma justificativa.",
+            "O contrato recebe o número e aparece na aba **📄 Contratos**."
+          ]
+        },
+        {
+          "titulo": "Mandar o contrato para o cliente aceitar",
+          "passos": [
+            "No contrato, clique em **📲 Enviar para aceite**. O cliente recebe o link, digita o CPF/CNPJ e marca que leu e aceita.",
+            "Se preferir mandar você mesmo, clique em **🔗 Copiar link de aceite**.",
+            "Para assinar no papel, clique em **👁️ Ver / imprimir**, colha a assinatura e anexe o contrato assinado."
+          ]
+        },
+        {
+          "titulo": "Fazer um aditivo",
+          "passos": [
+            "No contrato, clique em **➕ Aditivo**.",
+            "Escolha o que muda (veículo, condutor, valor ou prazo) e preencha.",
+            "Clique em **📎 Emitir aditivo**."
+          ]
+        },
+        {
+          "titulo": "Renovar um contrato que está acabando",
+          "passos": [
+            "Na aba **📄 Contratos**, clique em **⏰ A vencer**.",
+            "Na linha do contrato, clique em **🔁 Renovar**. O passo a passo está no capítulo Contratos › A vencer."
+          ]
+        },
+        {
+          "titulo": "Procurar um contrato",
+          "passos": [
+            "Na aba **📄 Contratos**, em **Contratos emitidos**, digite em **Nº do contrato, cliente ou reserva**.",
+            "Use o filtro **Situação** e clique em **Abrir**."
+          ]
+        }
+      ],
+      "regras": [
+        "A renovação gera um **contrato novo** com a numeração seguinte (exemplo fictício: 3218/1 vira 3218/2). Não é aditivo.",
+        "Gerar um link de aceite novo faz o link enviado antes **deixar de valer**.",
+        "O aceite pelo link é uma assinatura eletrônica simples (o cliente confirma com o CPF/CNPJ). Assinatura com certificado digital **ainda não está disponível**.",
+        "Contrato não é apagado: usa-se **Cancelar**, com o motivo.",
+        "A numeração do contrato é a mesma para todas as empresas do grupo."
+      ],
+      "duvidas": [
+        [
+          "O sistema não deixa emitir.",
+          "Leia a mensagem: ela diz o que falta (documento, endereço, CNH) ou avisa que o cliente está bloqueado ou em débito."
+        ],
+        [
+          "Onde registro a caução?",
+          "Na **🚗 Frota**: abra a ficha do carro que está com o cliente, aba **🔑 Locação e uso**, cartão **🔒 Caução**. O pedido de reserva só mostra a caução já registrada."
+        ],
+        [
+          "Aparece o aviso para preencher os Dados da empresa.",
+          "Sem a razão social e o CNPJ da locadora não se emite contrato. O administrador preenche em **Dados da empresa e valores**."
+        ]
+      ],
+      "chaves": [
+        "contrato",
+        "emitir contrato",
+        "aceite",
+        "assinatura",
+        "aditivo",
+        "renovar",
+        "renovação",
+        "a vencer",
+        "caução"
+      ],
+      "dentro": "Contratos emitidos",
+      "sub": "list",
+      "links": [
+        [
+          "comercial",
+          "contratos-a-vencer"
+        ],
+        [
+          "comercial",
+          "contratos-modelo"
+        ],
+        [
+          "comercial",
+          "contratos-dados-empresa"
+        ],
+        [
+          "frota",
+          "veiculos"
+        ]
+      ]
+    },
+    {
+      "id": "contratos-a-vencer",
+      "titulo": "Contratos › A vencer (renovação)",
+      "rotulo": "📄 Contratos",
+      "dentro": "⏰ A vencer",
+      "aba": "comContracts",
+      "sub": "vencer",
+      "acesso": {
+        "perms": [
+          "contratos.ver"
+        ],
+        "nota": "**Renovar** exige a permissão de criar cotações e pedidos de reserva."
+      },
+      "serve": "Ver os contratos que estão terminando e renovar com um clique, sem redigitar o pedido.",
+      "tarefas": [
+        {
+          "titulo": "Ver os contratos que estão terminando",
+          "passos": [
+            "Abra **🦁 Comercial**, clique na aba **📄 Contratos** e em **⏰ A vencer**.",
+            "Em **Terminando em**, escolha o prazo: até 7, 15, 30 ou 60 dias.",
+            "A lista mostra os contratos aceitos ou assinados que terminam nesse prazo e os que terminaram há até 30 dias sem renovação."
+          ]
+        },
+        {
+          "titulo": "Renovar um contrato",
+          "passos": [
+            "Na linha do contrato, clique em **🔁 Renovar**.",
+            "O sistema cria um pedido de reserva novo, copiado do anterior (mesmo cliente, modelo, km, proteção e adicionais), começando no fim do período atual e com a mesma duração.",
+            "O pedido novo passa pela aprovação normal, na aba **📋 Pedidos**. Aprovado, emite-se o contrato novo."
+          ]
+        }
+      ],
+      "regras": [
+        "A renovação gera um **contrato novo** com a numeração seguinte (exemplo fictício: 3218/1 vira 3218/2). Não é aditivo.",
+        "Nada é renovado sozinho: o pedido novo precisa ser aprovado por uma pessoa.",
+        "Contrato que já tem renovação em andamento não mostra o botão de novo."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum contrato ativo terminando”.",
+          "Nenhum contrato termina no prazo escolhido. Aumente o prazo em **Terminando em**."
+        ],
+        [
+          "Não vejo o botão 🔁 Renovar.",
+          "Falta a permissão de criar cotações e pedidos, ou o contrato já foi renovado."
+        ]
+      ],
+      "links": [
+        [
+          "comercial",
+          "contratos"
+        ],
+        [
+          "comercial",
+          "pedidos"
+        ]
+      ],
+      "chaves": [
+        "contrato a vencer",
+        "renovar contrato",
+        "renovação",
+        "vencimento do contrato",
+        "terminando"
+      ]
+    },
+    {
+      "id": "contratos-modelo",
+      "titulo": "Contratos › Modelo do contrato",
+      "rotulo": "📄 Contratos",
+      "dentro": "Modelo do contrato",
+      "aba": "comContracts",
+      "sub": "tpl",
+      "acesso": {
+        "admin": true
+      },
+      "serve": "Escrever e revisar o texto do contrato de locação que o sistema emite.",
+      "tarefas": [
+        {
+          "titulo": "Alterar o texto do contrato",
+          "passos": [
+            "Abra **🦁 Comercial**, clique na aba **📄 Contratos** e em **Modelo do contrato**.",
+            "Altere o texto. Em **Campos disponíveis** estão os dados que o sistema preenche sozinho (nome do cliente, veículo, valores); clique num campo para colocá-lo no texto.",
+            "Clique em **👁️ Pré-visualizar** para ver como fica.",
+            "Escreva em **Descrição da alteração** o que mudou e clique em **💾 Salvar nova versão**."
+          ]
+        },
+        {
+          "titulo": "Voltar a uma versão anterior",
+          "passos": [
+            "Em **Versões anteriores…**, escolha a versão (ou **Modelo padrão do sistema**).",
+            "Confira o texto e clique em **💾 Salvar nova versão**."
+          ]
+        }
+      ],
+      "regras": [
+        "**Revise o texto com o jurídico** antes de usar: o sistema não garante o conteúdo jurídico do modelo.",
+        "Contratos já emitidos **não mudam**: cada um guarda o texto da época.",
+        "Só o administrador vê esta parte."
+      ],
+      "duvidas": [
+        [
+          "Não vejo “Modelo do contrato”.",
+          "Só o administrador vê. Os demais veem **Contratos emitidos** e **⏰ A vencer**."
+        ]
+      ],
+      "links": [
+        [
+          "comercial",
+          "contratos"
+        ]
+      ],
+      "chaves": [
+        "modelo do contrato",
+        "texto do contrato",
+        "cláusula",
+        "versão do contrato"
+      ]
+    },
+    {
+      "id": "contratos-dados-empresa",
+      "titulo": "Contratos › Dados da empresa e valores",
+      "rotulo": "📄 Contratos",
+      "dentro": "Dados da empresa e valores",
+      "aba": "comContracts",
+      "sub": "company",
+      "acesso": {
+        "admin": true
+      },
+      "serve": "Informar os dados da locadora que saem no contrato, a numeração e os valores das regras (caução, combustível, limpeza, multas).",
+      "tarefas": [
+        {
+          "titulo": "Preencher os dados da locadora",
+          "passos": [
+            "Abra **🦁 Comercial**, clique na aba **📄 Contratos** e em **Dados da empresa e valores**.",
+            "Preencha razão social, CNPJ, endereço, telefone, e-mail, site e foro.",
+            "Clique em **💾 Salvar dados da empresa**."
+          ]
+        },
+        {
+          "titulo": "Ajustar a numeração dos contratos",
+          "passos": [
+            "Em **Numeração dos contratos**, escolha o **Formato**.",
+            "Para continuar a sequência do sistema anterior, informe o **Próximo número-base**.",
+            "Clique em **💾 Salvar numeração**."
+          ]
+        },
+        {
+          "titulo": "Ajustar as regras e os valores do contrato",
+          "passos": [
+            "Em **Regras e valores do contrato**, altere os valores que entram no texto.",
+            "Clique em **💾 Salvar regras e valores**."
+          ]
+        }
+      ],
+      "regras": [
+        "Sem razão social e CNPJ preenchidos, o sistema não emite contrato.",
+        "Os dados ficam **congelados** em cada contrato emitido: mudar aqui não altera contrato antigo.",
+        "Os valores sugeridos são comuns no mercado; ajuste para a realidade da empresa."
+      ],
+      "duvidas": [
+        [
+          "Mudei um valor e o contrato de ontem não mudou.",
+          "É assim mesmo. A mudança vale para os próximos contratos."
+        ]
+      ],
+      "links": [
+        [
+          "comercial",
+          "contratos"
+        ],
+        [
+          "comercial",
+          "contratos-modelo"
+        ]
+      ],
+      "chaves": [
+        "dados da empresa",
+        "numeração do contrato",
+        "valores do contrato",
+        "caução",
+        "foro",
+        "locadora"
+      ]
+    },
+    {
+      "id": "tabela-de-precos",
+      "titulo": "Tabela de preços",
+      "rotulo": "⚙️ Tabela de preços",
+      "aba": "comPrices",
+      "acesso": {
+        "perms": [
+          "precos.gerenciar"
+        ]
+      },
+      "serve": "Definir os preços que a cotação usa: diária por categoria, pacotes de km, preço por veículo, proteções, adicionais e configurações.",
+      "tarefas": [
+        {
+          "titulo": "Alterar a diária de uma categoria",
+          "passos": [
+            "Abra **🦁 Comercial** e clique na aba **⚙️ Tabela de preços**.",
+            "Fique em **Categorias e km**.",
+            "Na linha da categoria, mude a **Diária padrão**, o **Km excedente** ou o preço de cada pacote (**1 km/dia**, **100 km/dia**, **300 km/dia**, **1.000 km/dia**).",
+            "Clique em **Salvar**."
+          ]
+        },
+        {
+          "titulo": "Alterar veículos, proteções e adicionais",
+          "passos": [
+            "Clique em **Veículos** para dar preço próprio a um veículo ou tirá-lo da cotação.",
+            "Clique em **Proteções** para os percentuais de Bronze, Prata e Ouro.",
+            "Clique em **Adicionais** para cadeirinha, condutor adicional, entrega, retirada e motorista.",
+            "Clique em **Configurações** para as regras gerais da cotação. Depois, **Salvar**."
+          ]
+        }
+      ],
+      "regras": [
+        "Os valores são em reais. Os pacotes de km são por dia e valem para todos os veículos da categoria (cada veículo pode ter preço próprio).",
+        "Km livre usa o preço do pacote de 1.000 km.",
+        "Mudar a tabela **não muda** cotações e pedidos já enviados: eles mantêm o preço deles.",
+        "Só pessoas alteram preços. O Lion nunca altera a tabela."
+      ],
+      "duvidas": [
+        [
+          "Mudei o preço e a cotação antiga não mudou.",
+          "É assim mesmo: o que já foi enviado ao cliente fica com o preço da época."
+        ]
+      ],
+      "chaves": [
+        "tabela de preços",
+        "diária",
+        "km excedente",
+        "pacote de km",
+        "proteção",
+        "adicionais",
+        "preço"
+      ]
+    },
+    {
+      "id": "precificacao",
+      "titulo": "Precificação (sugestões de preço)",
+      "rotulo": "💡 Precificação",
+      "aba": "comPricing",
+      "acesso": {
+        "perms": [
+          "precos.ver",
+          "precos.aprovar"
+        ],
+        "nota": "Alterar as regras e **aceitar ou rejeitar** sugestões exige a permissão de aprovar preços."
+      },
+      "serve": "Ver quanto custa cada categoria por mês, o ponto de equilíbrio, a ocupação e a diária que o sistema sugere. A sugestão só vira preço quando uma pessoa aceita.",
+      "tarefas": [
+        {
+          "titulo": "Ver as sugestões",
+          "passos": [
+            "Abra **🦁 Comercial** e clique na aba **💡 Precificação**.",
+            "Em **Categorias**, veja por categoria: custo mensal por carro, equilíbrio, piso, sugerida, atual e ocupação.",
+            "Clique em **🔄 Gerar sugestões** para recalcular.",
+            "Clique numa categoria para ver **🧮 Como a sugestão foi calculada**."
+          ]
+        },
+        {
+          "titulo": "Aceitar ou rejeitar uma sugestão (quem aprova preços)",
+          "passos": [
+            "Abra a categoria ou a lista **Sugestões**.",
+            "Use **🧪 Simular** para testar um valor sem gravar nada.",
+            "Clique em **✅ Aceitar e atualizar a Tabela de preços** para aplicar, ou em **Rejeitar** / **Ignorar**.",
+            "O aceite fica registrado em **Histórico de preços**."
+          ]
+        },
+        {
+          "titulo": "Ajustar as regras e as temporadas",
+          "passos": [
+            "Na categoria, em **⚙️ Regras**, ajuste faixas e antecedência (**➕ Faixa**, **➕ Antecedência**) e clique em **💾 Salvar regras**.",
+            "Em **Temporadas e feriados**, cadastre os períodos de alta e baixa com **➕ Adicionar**."
+          ]
+        }
+      ],
+      "regras": [
+        "**O sistema só sugere.** A diária publicada só muda quando uma pessoa com a permissão de aprovar preços aceita a sugestão.",
+        "Sem custo cadastrado ou sem ocupação esperada, não dá para calcular o ponto de equilíbrio (aparece “sem custo” ou “sem regras”).",
+        "Comparação com preços de concorrentes **ainda não está disponível**."
+      ],
+      "duvidas": [
+        [
+          "A categoria aparece “sem regras”.",
+          "Falta cadastrar as regras daquela categoria (abra a categoria e preencha **⚙️ Regras**)."
+        ]
+      ],
+      "chaves": [
+        "precificação",
+        "sugestão de preço",
+        "ponto de equilíbrio",
+        "ocupação",
+        "temporada",
+        "sazonalidade",
+        "piso"
+      ]
+    },
+    {
+      "id": "tarifa-calendario",
+      "titulo": "Tarifa por calendário (fim de semana, feriados e datas especiais)",
+      "rotulo": "💡 Precificação",
+      "dentro": "📅 Tarifa por calendário",
+      "aba": "comPricing",
+      "acesso": {
+        "perms": [
+          "precos.calendario"
+        ],
+        "nota": "É uma permissão só de pessoas, dada pelo administrador."
+      },
+      "serve": "Fazer a diária subir sozinha nos dias de maior procura: fins de semana, feriados e datas como Natal, Carnaval e Semana Santa.",
+      "tarefas": [
+        {
+          "titulo": "Ligar ou desligar a regra",
+          "passos": [
+            "Abra **🦁 Comercial**, clique na aba **💡 Precificação** e em **📅 Tarifa por calendário**.",
+            "A faixa do alto mostra se a regra está **Ligada** ou **Desligada**.",
+            "No cartão **Regra da empresa**, clique em **Ligar a regra** (ou em **Desligar**) e confirme."
+          ],
+          "obs": "Ligada, as cotações novas já recebem o acréscimo. Reservas aprovadas e propostas já enviadas não mudam."
+        },
+        {
+          "titulo": "Ver e ajustar a regra",
+          "passos": [
+            "Abra **🦁 Comercial**, clique na aba **💡 Precificação** e em **📅 Tarifa por calendário**.",
+            "Em **Regra da empresa**, informe o percentual do fim de semana e, em **Dias que contam como fim de semana**, marque os dias.",
+            "Clique em **Salvar percentual e dias**."
+          ]
+        },
+        {
+          "titulo": "Cadastrar um feriado ou uma data especial",
+          "passos": [
+            "Clique em **➕ Nova data**.",
+            "Informe o nome, se é feriado ou data comemorativa, a data (ou o período), o percentual e se repete todo ano.",
+            "Clique em **Salvar**. Para mudar depois, use **✏️ Editar**. Para parar de usar sem perder o cadastro, **Desativar** (e **Reativar** para voltar)."
+          ]
+        },
+        {
+          "titulo": "Conferir quanto fica a diária",
+          "passos": [
+            "Em **Prévia**, informe a retirada e a devolução (e, se quiser, o valor da diária).",
+            "Clique em **Ver a prévia**: aparece o acréscimo de cada dia, na mesma conta da cotação."
+          ]
+        }
+      ],
+      "regras": [
+        "Padrão definido pela direção: **15%** no fim de semana (sábado e domingo), **25%** nos feriados nacionais e **50%** no Natal e final de ano (20/12 a 05/01), no Carnaval e na Semana Santa. Tudo pode ser alterado nesta tela.",
+        "Em cada dia vale **um acréscimo só, o maior**: os percentuais não se somam.",
+        "O acréscimo entra sozinho na cotação. Quilometragem, desconto, proteção e adicionais são calculados depois, como sempre.",
+        "**Não se aplica** a: preço negociado com o cliente (tarifa acordo), contratos Fleet, locação pela tarifa semanal ou mensal, nem a reservas aprovadas e propostas já enviadas.",
+        "Desligada, o preço é exatamente o da Tabela de preços. O Lion só lê o preço calculado; nunca altera a regra."
+      ],
+      "duvidas": [
+        [
+          "A diária da cotação veio mais alta que a da tabela.",
+          "O período pega fim de semana, feriado ou data especial. A prévia desta tela mostra o acréscimo de cada dia."
+        ],
+        [
+          "Aparece “Nenhuma data cadastrada”.",
+          "Só o fim de semana (se tiver percentual) gera acréscimo."
+        ],
+        [
+          "Não vejo o botão 📅 Tarifa por calendário.",
+          "Você não tem essa permissão. Peça ao administrador."
+        ]
+      ],
+      "chaves": [
+        "tarifa por calendário",
+        "fim de semana",
+        "feriado",
+        "natal",
+        "carnaval",
+        "semana santa",
+        "acréscimo",
+        "alta temporada",
+        "diária mais cara"
+      ]
+    },
+    {
+      "id": "loc-disponibilidade",
+      "titulo": "Locações › Disponibilidade",
+      "rotulo": "🗓️ Locações",
+      "dentro": "🗺️ Disponibilidade",
+      "aba": "comRent",
+      "sub": "mapa",
+      "acesso": {
+        "perms": [
+          "reservas.ver"
+        ]
+      },
+      "serve": "Ver, por categoria e por dia, quantos carros estão livres. É a mesma conta que o sistema usa para deixar (ou não) aprovar uma reserva.",
+      "tarefas": [
+        {
+          "titulo": "Consultar se há carro livre",
+          "passos": [
+            "Abra **🦁 Comercial**, clique na aba **🗓️ Locações** e em **🗺️ Disponibilidade**.",
+            "Em **A partir de**, escolha a data inicial. Em **Dias**, escolha 7, 14, 30 ou 60.",
+            "Leia a tabela: cada linha é uma categoria, cada coluna um dia. O número é a quantidade de carros livres naquele dia."
+          ]
+        }
+      ],
+      "regras": [
+        "**+N?** = pedidos em análise (ainda não ocupam vaga). **⏳** = há cliente na lista de espera. **⛔** = há bloqueio.",
+        "Reservados = pedidos aprovados dentro da validade e pedidos confirmados.",
+        "Número negativo é **overbooking**: há mais reservas do que carros. Aparece em alerta, com os códigos dos pedidos."
+      ],
+      "duvidas": [
+        [
+          "A frota da categoria parece errada.",
+          "A conta usa os veículos ativos da Tabela de preços (ou a Frota, se a empresa ligou essa opção em **🔧 Opções**)."
+        ]
+      ],
+      "chaves": [
+        "disponibilidade",
+        "mapa",
+        "carros livres",
+        "overbooking",
+        "vaga"
+      ]
+    },
+    {
+      "id": "loc-fechamento",
+      "titulo": "Locações › Fechamento na devolução",
+      "rotulo": "🗓️ Locações",
+      "dentro": "🧾 Fechamento",
+      "aba": "comRent",
+      "sub": "fechar",
+      "acesso": {
+        "perms": [
+          "reservas.ver"
+        ],
+        "nota": "Para **conferir e fechar** (e cancelar um fechamento) é preciso a permissão de fechar locações."
+      },
+      "serve": "Depois que o carro volta, conferir tudo o que deve ser cobrado a mais (diárias extras, km excedente, combustível, avarias, lavagem) e lançar a conta a receber.",
+      "tarefas": [
+        {
+          "titulo": "Fechar uma locação devolvida",
+          "passos": [
+            "Abra **🦁 Comercial › 🗓️ Locações › 🧾 Fechamento**.",
+            "Em **A fechar**, aparecem os pedidos em que todos os carros já foram devolvidos na Frota. Clique em **🧾 Conferir e fechar**.",
+            "Confira as linhas: diárias extras, km excedente, combustível, avarias, lavagem e taxa de entrega.",
+            "Para algo fora da lista, use **Item avulso**: escreva a descrição, o valor, escolha **cobrança** ou **crédito** e clique em **➕**.",
+            "Se mudar um valor, escreva a justificativa. Clique em **🔄 Recalcular** se alterou dados da devolução.",
+            "Clique em **✅ Confirmar fechamento**. O sistema lança **uma conta a receber em aberto** no Financeiro."
+          ]
+        }
+      ],
+      "regras": [
+        "Linha marcada **“a informar”** trava a confirmação: o sistema não inventa preço. Informe o valor ou cadastre a regra em **⚙️ Regras**.",
+        "**Nada é cobrado sozinho**: o fechamento só cria a conta a receber. A cobrança é feita pelo Financeiro.",
+        "**Desconto no fechamento tem alçada.** Conta como desconto o que foi reduzido das cobranças sugeridas **mais o crédito avulso** digitado na hora. Acima da sua alçada (a base é 10%), só quem tem alçada maior ou o administrador confirma. Crédito calculado pelo próprio sistema (devolução antecipada, temporada) não entra nessa conta.",
+        "Devolução antecipada: cobra-se pelos dias usados, pela tarifa do período efetivamente cumprido, sem multa adicional.",
+        "Fechamento errado não é apagado: cancela-se, com motivo, e faz-se de novo."
+      ],
+      "duvidas": [
+        [
+          "O pedido não aparece em “A fechar”.",
+          "Algum carro do pedido ainda não teve a devolução registrada na **🚗 Frota**."
+        ],
+        [
+          "Não vejo o botão de fechar.",
+          "Você não tem a permissão de fechar locações."
+        ],
+        [
+          "O sistema recusou o fechamento por causa do desconto.",
+          "A soma das reduções e dos créditos avulsos passou da sua alçada. Peça a quem tem alçada maior para confirmar."
+        ],
+        [
+          "Como imprimo o resumo do fechamento para o cliente?",
+          "No módulo **🗂️ Cadastros LOCAVIA**, aba **🖨️ Impressos**. O resumo não é nota fiscal nem recibo."
+        ]
+      ],
+      "chaves": [
+        "fechamento",
+        "devolução",
+        "km excedente",
+        "combustível",
+        "avaria",
+        "lavagem",
+        "diária extra",
+        "conferir e fechar",
+        "crédito avulso",
+        "item avulso",
+        "alçada de desconto"
+      ],
+      "links": [
+        [
+          "cadastros-locavia",
+          "impressos"
+        ]
+      ]
+    },
+    {
+      "id": "loc-prorrogacoes",
+      "titulo": "Locações › Prorrogações",
+      "rotulo": "🗓️ Locações",
+      "dentro": "⏩ Prorrogações",
+      "aba": "comRent",
+      "sub": "prorr",
+      "acesso": {
+        "perms": [
+          "reservas.ver"
+        ],
+        "nota": "Pedir a prorrogação: permissão de criar reservas. **Decidir**: permissão de aprovar reservas."
+      },
+      "serve": "Aumentar o prazo de uma locação em andamento, com a decisão de quem aprova reservas.",
+      "tarefas": [
+        {
+          "titulo": "Pedir a prorrogação",
+          "passos": [
+            "Abra o pedido (aba **📋 Pedidos**) e vá ao cartão **🗓️ Locação**.",
+            "Clique em **⏩ Prorrogar** e informe a nova data e hora de devolução.",
+            "O pedido de prorrogação aparece no próprio cartão e em **🗓️ Locações › ⏩ Prorrogações**."
+          ]
+        },
+        {
+          "titulo": "Decidir a prorrogação (quem aprova reservas)",
+          "passos": [
+            "Abra **🗓️ Locações › ⏩ Prorrogações** e clique em **Decidir** na linha do pedido (o mesmo botão aparece no cartão **🗓️ Locação** do pedido).",
+            "Escolha **Aprovar** ou **Rejeitar** e escreva a justificativa, que é obrigatória.",
+            "Ao aprovar, o sistema pergunta se emite o aditivo de prazo do contrato e se lança a cobrança em aberto no Financeiro (para quem tem essas permissões)."
+          ]
+        }
+      ],
+      "regras": [
+        "Sem carro livre na categoria para os dias a mais, o sistema recusa. Quem aprova pode seguir com **overbooking consciente**, explicando como a vaga será resolvida; isso fica registrado.",
+        "A cobrança da prorrogação só é lançada quando a pessoa confirma, e nasce **em aberto** no Financeiro.",
+        "O Lion não pede nem decide prorrogação."
+      ],
+      "duvidas": [
+        [
+          "Não vejo o botão Decidir.",
+          "Você não tem a permissão de aprovar reservas."
+        ],
+        [
+          "Aparece que não há carro livre no período a mais.",
+          "Todos os carros da categoria estão reservados ou bloqueados nesses dias. Rejeite, ou aprove com overbooking consciente e a explicação."
+        ]
+      ],
+      "chaves": [
+        "prorrogar",
+        "prorrogação",
+        "estender",
+        "mais dias",
+        "aditivo de prazo"
+      ]
+    },
+    {
+      "id": "loc-trocas",
+      "titulo": "Locações › Trocas de categoria",
+      "rotulo": "🗓️ Locações",
+      "dentro": "🔁 Trocas",
+      "aba": "comRent",
+      "sub": "trocas",
+      "acesso": {
+        "perms": [
+          "reservas.ver"
+        ],
+        "nota": "Pedir a troca: permissão de criar reservas. **Decidir**: permissão de aprovar reservas."
+      },
+      "serve": "Trocar a categoria do carro de uma locação (para cima ou para baixo), com o cálculo da diferença e a decisão de quem aprova.",
+      "tarefas": [
+        {
+          "titulo": "Pedir uma troca de categoria",
+          "passos": [
+            "Abra o pedido e, no cartão **🗓️ Locação**, clique em **🔁 Trocar categoria**.",
+            "Escolha o veículo da outra categoria e a partir de quando vale a troca.",
+            "O sistema mostra a diferença de valor e se há carro livre. Confirme para pedir a troca."
+          ]
+        },
+        {
+          "titulo": "Decidir a troca (quem aprova reservas)",
+          "passos": [
+            "Abra **🗓️ Locações › 🔁 Trocas** e clique em **Decidir**.",
+            "Escolha **Aprovar** ou **Rejeitar** e escreva a justificativa.",
+            "Ao aprovar com diferença de valor, confirme o valor decidido. O sistema pergunta se emite o aditivo de troca de veículo e se lança a cobrança em aberto no Financeiro."
+          ],
+          "obs": "Se o carro já está com o cliente, a troca do carro em si é registrada na **🚗 Frota** (devolução de um e saída do outro)."
+        }
+      ],
+      "regras": [
+        "A diferença é calculada pelos preços congelados da proposta e pela tabela do veículo novo, só para as diárias que faltam.",
+        "A diferença de valor vai para o Financeiro como conta em aberto, lançada quando a pessoa confirma.",
+        "O Lion não pede nem decide troca."
+      ],
+      "duvidas": [
+        [
+          "E se for só trocar o carro, na mesma categoria?",
+          "Isso é feito na **🚗 Frota** (devolução de um carro e saída de outro) e, se preciso, com um aditivo de veículo no contrato."
+        ]
+      ],
+      "chaves": [
+        "troca de categoria",
+        "upgrade",
+        "trocar carro",
+        "diferença"
+      ]
+    },
+    {
+      "id": "loc-espera",
+      "titulo": "Locações › Lista de espera",
+      "rotulo": "🗓️ Locações",
+      "dentro": "⏳ Lista de espera",
+      "aba": "comRent",
+      "sub": "espera",
+      "acesso": {
+        "perms": [
+          "reservas.ver"
+        ],
+        "nota": "Incluir e alterar a lista exige a permissão de criar reservas."
+      },
+      "serve": "Anotar o cliente que quer um carro quando não há vaga, para avisá-lo assim que abrir.",
+      "tarefas": [
+        {
+          "titulo": "Colocar um cliente na espera",
+          "passos": [
+            "Abra **🗓️ Locações › ⏳ Lista de espera**.",
+            "No alto, escolha a **Categoria**, informe a **Retirada**, a **Devolução** e o **Cliente** (e, se tiver, o WhatsApp e o CPF/CNPJ).",
+            "Clique em **➕ Incluir na espera**."
+          ]
+        },
+        {
+          "titulo": "Avisar e converter quando houver vaga",
+          "passos": [
+            "Quando aparecer **✅ vaga** na linha, avise o cliente e clique em **Avisado**.",
+            "Se ele quiser, clique em **Converter**: escolha o veículo e o sistema cria um pedido de reserva, que passa pela aprovação normal.",
+            "Se desistiu, clique em **Desistiu**."
+          ]
+        }
+      ],
+      "regras": [
+        "Estar na lista de espera não reserva o carro. Só o pedido aprovado ocupa a vaga.",
+        "Ninguém é avisado sozinho: o aviso ao cliente é feito por uma pessoa."
+      ],
+      "duvidas": [
+        [
+          "O cliente da espera aparece no mapa?",
+          "Sim, com o sinal ⏳ na categoria e nos dias que ele quer."
+        ]
+      ],
+      "chaves": [
+        "lista de espera",
+        "sem vaga",
+        "avisar cliente",
+        "converter em pedido"
+      ]
+    },
+    {
+      "id": "loc-bloqueios",
+      "titulo": "Locações › Bloqueios de vaga",
+      "rotulo": "🗓️ Locações",
+      "dentro": "⛔ Bloqueios",
+      "aba": "comRent",
+      "sub": "bloq",
+      "acesso": {
+        "perms": [
+          "reservas.ver"
+        ],
+        "nota": "**Bloquear e desbloquear** exige a permissão de gerenciar locações (bloquear vagas)."
+      },
+      "serve": "Tirar carros de uma categoria da conta de vagas por um período: revisão programada, evento, carro separado para um contrato.",
+      "tarefas": [
+        {
+          "titulo": "Bloquear vagas",
+          "passos": [
+            "Abra **🗓️ Locações › ⛔ Bloqueios**.",
+            "Informe a categoria, a quantidade de carros, o período e o **motivo**.",
+            "Clique em **⛔ Bloquear**. As vagas saem da disponibilidade naquele período."
+          ]
+        },
+        {
+          "titulo": "Remover um bloqueio",
+          "passos": [
+            "Na lista, clique em **Remover** e informe o motivo."
+          ]
+        }
+      ],
+      "regras": [
+        "O bloqueio precisa de motivo. A remoção também pede motivo e não apaga o registro.",
+        "O bloqueio reduz as vagas usadas na aprovação de reservas."
+      ],
+      "duvidas": [
+        [
+          "Não consigo aprovar uma reserva e há carro no pátio.",
+          "Confira se há bloqueio ⛔ na categoria para aquelas datas."
+        ]
+      ],
+      "chaves": [
+        "bloqueio",
+        "bloquear vaga",
+        "separar carro",
+        "evento"
+      ]
+    },
+    {
+      "id": "loc-regras",
+      "titulo": "Locações › Regras de devolução",
+      "rotulo": "🗓️ Locações",
+      "dentro": "⚙️ Regras",
+      "aba": "comRent",
+      "sub": "regras",
+      "acesso": {
+        "perms": [
+          "reservas.ver"
+        ],
+        "nota": "**Alterar** as regras exige a permissão de editar a tabela de preços."
+      },
+      "serve": "Definir os valores usados no fechamento da locação: tolerância de atraso, combustível faltante, lavagem e outras cobranças da devolução.",
+      "tarefas": [
+        {
+          "titulo": "Ajustar uma regra de devolução",
+          "passos": [
+            "Abra **🗓️ Locações › ⚙️ Regras**.",
+            "Altere o valor da regra (por exemplo, o valor por fração de tanque ou da lavagem).",
+            "Clique em **Salvar**."
+          ]
+        }
+      ],
+      "regras": [
+        "Regra sem valor faz a linha do fechamento aparecer como **“a informar”**, e o fechamento não confirma até alguém informar.",
+        "As regras valem para os próximos fechamentos; os já confirmados não mudam."
+      ],
+      "duvidas": [
+        [
+          "Quem define estes valores?",
+          "A direção da empresa. Quem cadastra é quem tem a permissão de editar preços."
+        ]
+      ],
+      "chaves": [
+        "regras de devolução",
+        "tolerância",
+        "atraso",
+        "combustível",
+        "lavagem",
+        "tanque"
+      ]
+    },
+    {
+      "id": "loc-opcoes",
+      "titulo": "Locações › Opções",
+      "rotulo": "🗓️ Locações",
+      "dentro": "🔧 Opções",
+      "aba": "comRent",
+      "sub": "opcoes",
+      "acesso": {
+        "perms": [
+          "reservas.ver"
+        ],
+        "nota": "Cada opção exige a própria permissão para ser alterada (preços ou gerenciar locações)."
+      },
+      "serve": "Ligar e desligar comportamentos da locação, como a tarifa semanal/mensal e contar a disponibilidade pela Frota (por unidade).",
+      "tarefas": [
+        {
+          "titulo": "Mudar uma opção",
+          "passos": [
+            "Abra **🗓️ Locações › 🔧 Opções**.",
+            "Leia a explicação de cada opção e clique em **Alterar** na que quer mudar.",
+            "Confirme. A mudança vale a partir dali."
+          ]
+        }
+      ],
+      "regras": [
+        "Opção desligada significa que nada muda no funcionamento de sempre.",
+        "Toda alteração fica registrada com quem fez e quando."
+      ],
+      "duvidas": [
+        [
+          "O botão Alterar não aparece para mim.",
+          "Você não tem a permissão daquela opção."
+        ]
+      ],
+      "chaves": [
+        "opções",
+        "tarifa semanal",
+        "tarifa mensal",
+        "mapa pela frota",
+        "unidade"
+      ]
+    },
+    {
+      "id": "loc-quem-pode",
+      "titulo": "Locações › Quem pode",
+      "rotulo": "🗓️ Locações",
+      "dentro": "👥 Quem pode",
+      "aba": "comRent",
+      "sub": "quem",
+      "acesso": {
+        "admin": true
+      },
+      "serve": "Mostrar ao administrador quais pessoas têm cada permissão das locações (aprovar, bloquear, fechar).",
+      "tarefas": [
+        {
+          "titulo": "Conferir quem tem cada permissão",
+          "passos": [
+            "Abra **🗓️ Locações › 👥 Quem pode**.",
+            "Leia a lista de pessoas por permissão.",
+            "Para dar ou tirar uma permissão, vá em **⚙️ Ajustes › 👤 Usuários**."
+          ]
+        }
+      ],
+      "regras": [
+        "Esta tela só mostra; as permissões são mudadas em Ajustes."
+      ],
+      "duvidas": [
+        [
+          "Não vejo esta opção.",
+          "Ela aparece só para o administrador."
+        ]
+      ],
+      "chaves": [
+        "quem pode",
+        "permissões das locações"
+      ]
+    },
+    {
+      "id": "loc-mapa-reservas",
+      "titulo": "Locações › Mapa de reservas",
+      "rotulo": "🗓️ Locações",
+      "dentro": "🗂️ Mapa de reservas",
+      "aba": "comRent",
+      "sub": "mapa174",
+      "acesso": {
+        "perms": [
+          "reservas.ver"
+        ]
+      },
+      "serve": "Ver as reservas numa linha do tempo, por carro ou por grupo (categoria), para enxergar o que está ocupado em cada dia.",
+      "tarefas": [
+        {
+          "titulo": "Consultar o mapa",
+          "passos": [
+            "Abra **🗓️ Locações › 🗂️ Mapa de reservas**.",
+            "Em **A partir de**, escolha o dia e, em **Dias**, quantos dias mostrar. O mapa se atualiza sozinho.",
+            "Use os filtros **Empresa**, **Grupo**, **Modelo** e **Veículo** (e **Regional**, se a empresa tiver regionais). Marque **pedidos em análise** para ver também os que ainda não foram aprovados.",
+            "Clique numa reserva para abrir o pedido."
+          ]
+        }
+      ],
+      "regras": [
+        "Reserva “por grupo” garante a categoria; reserva com carro separado garante aquela placa.",
+        "O carro é separado dentro do pedido, no cartão **🚗 Tipo da reserva e veículo**.",
+        "O mapa só mostra: nada é alterado nesta tela."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhuma reserva no período”.",
+          "Mude o período ou os filtros."
+        ]
+      ],
+      "chaves": [
+        "mapa de reservas",
+        "separar carro",
+        "escolher veículo",
+        "linha do tempo"
+      ],
+      "links": [
+        [
+          "comercial",
+          "pedidos"
+        ]
+      ]
+    },
+    {
+      "id": "loc-kanban",
+      "titulo": "Locações › Kanban de reservas",
+      "rotulo": "🗓️ Locações",
+      "dentro": "📋 Kanban de reservas",
+      "aba": "comRent",
+      "sub": "kanban174",
+      "acesso": {
+        "perms": [
+          "reservas.ver"
+        ]
+      },
+      "serve": "Ver as entregas e as devoluções em colunas, para acompanhar o que está em cada etapa.",
+      "tarefas": [
+        {
+          "titulo": "Acompanhar as entregas e as devoluções",
+          "passos": [
+            "Abra **🗓️ Locações › 📋 Kanban de reservas**.",
+            "Escolha **📦 Entregas** (pela data de retirada) ou **↩️ Devoluções** (pela data de devolução prevista) e o período em **De** e **Até**.",
+            "Leia as colunas. O cartão com o selo **atrasada** passou da data.",
+            "Clique num cartão para abrir a reserva."
+          ]
+        }
+      ],
+      "regras": [
+        "O quadro só mostra. As ações continuam no pedido, na Frota (saída e devolução) e no Fechamento.",
+        "Em Devoluções, carro que está com o cliente e atrasado aparece mesmo antes do período escolhido."
+      ],
+      "duvidas": [
+        [
+          "Posso arrastar o cartão para aprovar?",
+          "Não. A aprovação é feita dentro do pedido, por quem tem a permissão."
+        ]
+      ],
+      "chaves": [
+        "kanban",
+        "reservas por etapa",
+        "colunas"
+      ]
+    },
+    {
+      "id": "loc-lista-exportacao",
+      "titulo": "Locações › Lista e exportação",
+      "rotulo": "🗓️ Locações",
+      "dentro": "📄 Lista e exportação",
+      "aba": "comRent",
+      "sub": "lista174",
+      "acesso": {
+        "perms": [
+          "reservas.ver"
+        ]
+      },
+      "serve": "Ver as reservas em lista, com filtros, e baixar para planilha.",
+      "tarefas": [
+        {
+          "titulo": "Listar e exportar reservas",
+          "passos": [
+            "Abra **🗓️ Locações › 📄 Lista e exportação**.",
+            "Escolha o período e os filtros e clique em **Pesquisar**.",
+            "Clique em **⬇️ Excel (CSV)** para baixar em planilha ou em **⬇️ PDF** para um arquivo pronto para imprimir."
+          ]
+        }
+      ],
+      "regras": [
+        "A lista respeita a sua unidade: quem é restrito vê só as reservas das suas unidades."
+      ],
+      "duvidas": [
+        [
+          "A lista veio vazia.",
+          "Aumente o período ou limpe os filtros."
+        ]
+      ],
+      "chaves": [
+        "lista de reservas",
+        "exportar reservas",
+        "planilha"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "id": "licitacoes",
+  "titulo": "Licitações e contratos públicos",
+  "icone": "🏛️",
+  "grupo": "comercial",
+  "btn": "#btnLic",
+  "dlg": "lcDlg",
+  "acesso": { "perms": ["licitacoes.ver"] },
+  "resumo": "Acompanhar licitações, contratos com órgãos públicos, certidões da empresa, prazos e a busca de oportunidades no PNCP.",
+  "capitulos": [
+    {
+      "id": "pendencias", "titulo": "Pendências", "rotulo": "⚠️ Pendências", "aba": "lcPend",
+      "acesso": { "perms": ["licitacoes.ver"] },
+      "serve": "Ver de uma vez tudo o que está perto de vencer nas licitações e nos contratos públicos.",
+      "tarefas": [
+        { "titulo": "Conferir o que está vencendo", "passos": [
+          "Abra **🏛️ Licitações**. A aba **⚠️ Pendências** abre primeiro.",
+          "Leia a lista e clique num item para abrir a licitação, o contrato ou a certidão.",
+          "Resolva e volte: o item some da lista quando deixa de estar pendente."
+        ] }
+      ],
+      "regras": [
+        "Entram aqui: sessões e prazos de licitação em até 7 dias, contratos terminando em até 90 dias, reajuste anual em até 60 dias, garantia vencendo em 30 dias, notas com pagamento atrasado e certidões vencendo em 15 dias."
+      ],
+      "duvidas": [["Aparece “✅ Nada vencendo”.", "Está tudo em dia."]],
+      "chaves": ["pendências", "prazo", "vencendo", "licitação"]
+    },
+    {
+      "id": "licitacoes", "titulo": "Licitações", "rotulo": "📑 Licitações", "aba": "lcBids",
+      "acesso": { "perms": ["licitacoes.ver"], "nota": "Cadastrar e alterar exige a permissão de editar licitações." },
+      "serve": "Cadastrar cada licitação de que a empresa participa e acompanhar os prazos e o resultado.",
+      "tarefas": [
+        { "titulo": "Cadastrar uma licitação", "passos": [
+          "Abra **🏛️ Licitações** e clique na aba **📑 Licitações**.",
+          "Clique em **➕ Nova licitação**.",
+          "Preencha **Órgão**, **Modalidade**, **Nº do edital**, **Plataforma**, **Link do edital**, **Objeto** e **Qtde. de veículos**.",
+          "Informe os prazos: **Prazo de impugnação**, **Prazo da proposta**, **Sessão (abertura)**, **Prazo de esclarecimento** e **Prazo do recurso**.",
+          "Preencha os valores (**Valor estimado**, **Nosso valor**), a **Situação** e o **Responsável**. Salve."
+        ] }
+      ],
+      "regras": [
+        "Os prazos cadastrados aparecem na aba **📅 Agenda** e em **⚠️ Pendências**.",
+        "Sempre confira os prazos no edital: o sistema só lembra o que foi digitado."
+      ],
+      "duvidas": [["Aparece “Nenhuma licitação com esse filtro”.", "Troque o filtro de situação ou cadastre a licitação."]],
+      "chaves": ["licitação", "edital", "pregão", "proposta", "sessão", "impugnação", "recurso"]
+    },
+    {
+      "id": "contratos-publicos", "titulo": "Contratos públicos", "rotulo": "📄 Contratos", "aba": "lcCons",
+      "acesso": { "perms": ["licitacoes.ver"], "nota": "Cadastrar e alterar exige a permissão de editar licitações." },
+      "serve": "Guardar os contratos com órgãos públicos: vigência, valores, reajuste, garantia, fiscal do contrato e as notas fiscais.",
+      "tarefas": [
+        { "titulo": "Cadastrar um contrato público", "passos": [
+          "Abra **🏛️ Licitações** e clique na aba **📄 Contratos**.",
+          "Clique em **➕ Novo contrato**.",
+          "Preencha **Órgão**, **Nº do contrato**, **Empenho / ata**, **Objeto**, **Início da vigência** e **Fim da vigência**.",
+          "Informe **Valor total**, **Valor mensal**, **Qtde. de veículos** e a **Diária contratada por veículo** (usada no pedido de reserva).",
+          "Preencha a **Data-base do reajuste**, o **Vencimento da garantia**, o **Prazo de pagamento (dias)** e o **Fiscal do contrato**. Salve."
+        ] }
+      ],
+      "regras": [
+        "O pedido de reserva de um contrato público usa a **diária contratada**, sem desconto.",
+        "O sistema avisa do fim da vigência, do reajuste anual e do vencimento da garantia."
+      ],
+      "duvidas": [["Onde lanço a nota fiscal do contrato?", "Dentro do contrato, na parte das notas fiscais. Nota com pagamento atrasado aparece em **⚠️ Pendências**."]],
+      "chaves": ["contrato público", "empenho", "vigência", "reajuste", "garantia", "fiscal do contrato", "órgão"]
+    },
+    {
+      "id": "certidoes", "titulo": "Certidões", "rotulo": "🗂️ Certidões", "aba": "lcCerts",
+      "acesso": { "perms": ["licitacoes.ver"], "nota": "Cadastrar e alterar exige a permissão de editar licitações." },
+      "serve": "Guardar as certidões de habilitação da empresa com a validade, para nunca participar de licitação com certidão vencida.",
+      "tarefas": [
+        { "titulo": "Cadastrar uma certidão", "passos": [
+          "Abra **🏛️ Licitações** e clique na aba **🗂️ Certidões**.",
+          "Clique em **➕ Nova certidão**.",
+          "Escolha o **Tipo** (CND federal, estadual, municipal, FGTS, CNDT e outras), informe **Número / código de controle**, **Emissor**, **Emitida em** e **Válida até**.",
+          "Se a certidão é de um CNPJ só, escolha em **De qual CNPJ**. Salve."
+        ] }
+      ],
+      "regras": ["O sistema avisa 15 dias antes de a certidão vencer."],
+      "duvidas": [["A certidão venceu.", "Emita a nova no órgão e cadastre com a nova validade."]],
+      "chaves": ["certidão", "cnd", "fgts", "cndt", "habilitação", "validade"]
+    },
+    {
+      "id": "agenda", "titulo": "Agenda de licitações", "rotulo": "📅 Agenda", "aba": "lcAgenda",
+      "acesso": { "perms": ["licitacoes.ver"] },
+      "serve": "Ver em ordem de data todas as sessões e todos os prazos das licitações, dos contratos, das notas e das certidões.",
+      "tarefas": [
+        { "titulo": "Levar a agenda para o Google Agenda ou o Outlook", "passos": [
+          "Abra **🏛️ Licitações** e clique na aba **📅 Agenda**.",
+          "Clique em **📥 Baixar agenda (.ics)**.",
+          "Abra o arquivo baixado no Google Agenda ou no Outlook (importação)."
+        ] }
+      ],
+      "regras": ["A agenda mostra o que foi cadastrado nas outras abas. Para mudar uma data, altere a licitação, o contrato ou a certidão."],
+      "duvidas": [["Aparece “Nada na agenda neste período”.", "Não há prazo cadastrado para as datas mostradas."]],
+      "chaves": ["agenda", "ics", "google agenda", "outlook", "prazos"]
+    },
+    {
+      "id": "pncp", "titulo": "Buscar oportunidades no PNCP", "rotulo": "🔎 PNCP", "aba": "lcPncp",
+      "acesso": { "perms": ["licitacoes.ver"], "nota": "Importar uma oportunidade como licitação exige a permissão de editar licitações." },
+      "serve": "Procurar no Portal Nacional de Contratações Públicas as contratações com proposta em aberto e trazer para o sistema.",
+      "tarefas": [
+        { "titulo": "Buscar e importar uma oportunidade", "passos": [
+          "Abra **🏛️ Licitações** e clique na aba **🔎 PNCP**.",
+          "Escolha o estado (UF), digite as palavras do que procura e clique em **🔎 Buscar no PNCP**.",
+          "Na linha da oportunidade que interessa, clique em **Importar**. Ela vira uma licitação em **Prospecção**, com órgão, objeto, valor estimado, link e prazo da proposta, e a licitação criada já abre na tela.",
+          "**Confira com o edital** antes de seguir. Oportunidade que já foi trazida aparece como “já importada”."
+        ] }
+      ],
+      "regras": ["A consulta é só de leitura, no portal público. O sistema não envia proposta nem participa de nada sozinho."],
+      "duvidas": [["A busca não trouxe nada.", "Mude as palavras ou o estado. O portal só mostra contratações com proposta em aberto."], ["Não vejo o botão Importar.", "Falta a permissão de editar licitações."]],
+      "chaves": ["pncp", "oportunidade", "prospecção", "portal nacional de contratações"]
+    }
+  ]
+}

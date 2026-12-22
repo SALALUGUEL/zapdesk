@@ -1,0 +1,47 @@
+{
+  "id": "disparos",
+  "titulo": "Disparos",
+  "icone": "📣",
+  "grupo": "comercial",
+  "btn": "#btnBroadcast",
+  "dlg": "bcDlg",
+  "acesso": { "admin": true, "nota": "Disponível na empresa principal, onde fica o atendimento." },
+  "resumo": "Mensagens automáticas para muitos clientes de uma vez (Feliz Natal, Ano Novo, avisos), com travas para o WhatsApp não bloquear o número.",
+  "capitulos": [
+    {
+      "id": "novo-disparo", "titulo": "Fazer um disparo",
+      "acesso": { "admin": true },
+      "serve": "Mandar a mesma mensagem para muitos clientes, aos poucos e com segurança.",
+      "tarefas": [
+        { "titulo": "Criar e agendar um disparo", "passos": [
+          "Abra **📣 Disparos** e clique em **➕ Novo disparo**.",
+          "Escolha um modelo pronto (**🎄 Feliz Natal**, **🎆 Ano Novo**, **🎄🎆 Natal + Ano Novo**) ou escreva a sua mensagem. Use **Primeiro nome** ou **Nome completo** para personalizar.",
+          "Clique em **➕ Adicionar outra versão da mensagem** para variar o texto (ajuda a não parecer spam).",
+          "Se quiser, use **🖼️ Anexar imagem ou vídeo (opcional)**.",
+          "Ajuste o tempo de espera entre uma mensagem e outra, o horário de envio e o máximo por dia.",
+          "Clique em **📲 Enviar teste para este número** e confira no seu celular.",
+          "Clique em **📅 Agendar disparo**."
+        ] },
+        { "titulo": "Acompanhar um disparo", "passos": [
+          "Na lista de disparos, clique no disparo.",
+          "Use os filtros **Todos**, **Enviadas**, **Na fila**, **Falharam** e **Puladas** para ver a situação de cada número."
+        ] },
+        { "titulo": "Ver quem pediu para sair", "passos": [
+          "Clique em **🚫 Pediram para sair**.",
+          "Essas pessoas não recebem mais disparos."
+        ] }
+      ],
+      "regras": [
+        "Leia o aviso **⚠️ Como evitar que o WhatsApp bloqueie o número** antes de disparar.",
+        "Quem respondeu SAIR nunca mais recebe disparo.",
+        "O disparo só sai com o WhatsApp da empresa conectado.",
+        "Só o administrador faz disparos."
+      ],
+      "duvidas": [
+        ["Várias mensagens ficaram “Puladas”.", "São números que pediram para sair, sem WhatsApp ou que não podem receber."],
+        ["Aparece WhatsApp “aguardando”.", "O WhatsApp da empresa não está conectado. Conecte em **⚙️ Ajustes › 📱 WhatsApp**."]
+      ],
+      "chaves": ["disparo", "mensagem em massa", "feliz natal", "ano novo", "campanha", "sair", "bloqueio do whatsapp"]
+    }
+  ]
+}

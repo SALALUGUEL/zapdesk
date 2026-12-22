@@ -1,0 +1,338 @@
+{
+  "id": "compras",
+  "titulo": "Compras e estoque",
+  "icone": "📦",
+  "grupo": "operacao",
+  "btn": "#btnCompras",
+  "dlg": "ceDlg",
+  "acesso": {
+    "perms": [
+      "estoque.ver",
+      "compras.solicitar",
+      "compras.gerenciar",
+      "compras.aprovar"
+    ]
+  },
+  "resumo": "Peças e materiais em estoque, entradas e saídas, requisições de compra com cotação e aprovação, inventário e reposição.",
+  "capitulos": [
+    {
+      "id": "itens",
+      "titulo": "Itens do estoque",
+      "aba": "ceItens",
+      "rotulo": "📦 Itens",
+      "acesso": {
+        "perms": [
+          "estoque.ver"
+        ],
+        "nota": "Cadastrar itens exige a permissão de movimentar o estoque."
+      },
+      "serve": "Cadastrar cada peça ou material, com o saldo, o custo médio e o estoque mínimo.",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar um item",
+          "passos": [
+            "Abra **📦 Compras e estoque**. A aba **📦 Itens** abre primeiro.",
+            "Clique em **➕ Novo item**.",
+            "Informe o nome, a unidade de medida, o estoque mínimo e o local. Salve."
+          ]
+        },
+        {
+          "titulo": "Acompanhar o estoque",
+          "passos": [
+            "Use os cartões do alto: **Itens**, **Abaixo do mínimo**, **Requisições em cotação**, **Aguardando aprovação**, **Aprovadas (emitir pedido)** e **Pedidos a receber**.",
+            "Clique num item para ver o saldo por local e as movimentações."
+          ]
+        }
+      ],
+      "regras": [
+        "O saldo é a soma de todos os locais.",
+        "O custo médio é recalculado a cada entrada.",
+        "Nada é apagado: item que não se usa mais é desativado."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum item com esse filtro”.",
+          "Limpe o filtro ou cadastre o item."
+        ]
+      ],
+      "chaves": [
+        "estoque",
+        "item",
+        "peça",
+        "material",
+        "almoxarifado",
+        "custo médio"
+      ]
+    },
+    {
+      "id": "movimentacoes",
+      "titulo": "Movimentações do estoque",
+      "aba": "ceMov",
+      "rotulo": "🔁 Movimentações",
+      "acesso": {
+        "perms": [
+          "estoque.ver"
+        ],
+        "nota": "Registrar entrada e saída exige a permissão de movimentar o estoque."
+      },
+      "serve": "Ver e registrar tudo o que entrou e saiu do estoque.",
+      "tarefas": [
+        {
+          "titulo": "Registrar uma entrada ou saída",
+          "passos": [
+            "Abra o item na aba **📦 Itens**.",
+            "Registre a entrada (compra) ou a saída (uso), com a quantidade, o local e o motivo.",
+            "Confira o registro em **📦 Compras e estoque › 🔁 Movimentações**."
+          ]
+        }
+      ],
+      "regras": [
+        "Toda movimentação fica com quem fez e quando.",
+        "Saída usada numa ordem de serviço entra no custo do carro."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhuma movimentação”.",
+          "Ainda não houve entrada nem saída."
+        ]
+      ],
+      "chaves": [
+        "movimentação",
+        "entrada de estoque",
+        "saída de estoque",
+        "baixa de peça"
+      ]
+    },
+    {
+      "id": "requisicoes",
+      "titulo": "Requisições e pedidos de compra",
+      "aba": "cePed",
+      "rotulo": "🛒 Requisições e pedidos",
+      "acesso": {
+        "perms": [
+          "estoque.ver",
+          "compras.solicitar",
+          "compras.gerenciar",
+          "compras.aprovar"
+        ],
+        "nota": "Pedir: permissão de solicitar compras. Cotar e emitir pedido: gerenciar compras. **Aprovar**: aprovar compras. **Receber a mercadoria**: movimentar o estoque ou gerenciar compras."
+      },
+      "serve": "Pedir a compra de algo, cotar com fornecedores, aprovar e emitir o pedido.",
+      "tarefas": [
+        {
+          "titulo": "Fazer uma requisição de compra",
+          "passos": [
+            "Abra **📦 Compras e estoque** e clique na aba **🛒 Requisições e pedidos**.",
+            "Clique em **➕ Nova requisição**.",
+            "Informe o que precisa, a quantidade e a justificativa. Salve."
+          ]
+        },
+        {
+          "titulo": "Cotar e mandar para aprovação (quem gerencia compras)",
+          "passos": [
+            "Abra a requisição.",
+            "Em **➕ Lançar cotação de um fornecedor**, informe o fornecedor e os preços e clique em **Salvar cotação**. Repita para cada fornecedor.",
+            "Clique em **Escolher** na cotação vencedora. Se ela não for a mais barata, o sistema pede a justificativa.",
+            "Clique em **📨 Enviar para aprovação**."
+          ]
+        },
+        {
+          "titulo": "Aprovar ou reprovar (quem aprova compras)",
+          "passos": [
+            "Abra a requisição que está aguardando aprovação.",
+            "Confira o fornecedor e o valor.",
+            "Clique em **✅ Aprovar compra** ou em **❌ Reprovar**."
+          ]
+        },
+        {
+          "titulo": "Emitir o pedido e receber a mercadoria",
+          "passos": [
+            "Com a requisição aprovada, em **📄 Emitir pedido de compra**, clique em **Emitir pedido**. O pedido ganha número e pode ser impresso.",
+            "Quando a mercadoria chegar, em **📦 Receber mercadoria**, informe quanto chegou de cada item.",
+            "Se quiser, marque para lançar a conta a pagar no Financeiro (ela fica em aberto).",
+            "Clique em **Registrar recebimento**. O estoque sobe; o que faltar continua pendente no pedido."
+          ]
+        }
+      ],
+      "regras": [
+        "Caminho: requisição → cotações (3 é o recomendado, não obrigatório) → escolha → aprovação → pedido → recebimento total ou parcial.",
+        "**Quem pediu não aprova a própria requisição.** A exceção é o administrador, e a aprovação dele fica marcada para conferência.",
+        "Com regra de alçada cadastrada, a aprovação segue as etapas da faixa de valor.",
+        "A conta a pagar, quando lançada, nasce **em aberto**: o pagamento é feito por uma pessoa no Financeiro.",
+        "O Lion nunca aprova compra."
+      ],
+      "duvidas": [
+        [
+          "Não vejo o botão de aprovar.",
+          "Você não tem a permissão de aprovar compras, ou a requisição ainda não foi enviada para aprovação."
+        ],
+        [
+          "O sistema diz que quem pediu não aprova.",
+          "É a segregação de funções: outra pessoa com a permissão precisa aprovar."
+        ],
+        [
+          "Chegou só parte da mercadoria.",
+          "Registre o que chegou. O pedido fica com o saldo pendente até o próximo recebimento."
+        ]
+      ],
+      "chaves": [
+        "requisição",
+        "pedido de compra",
+        "cotação",
+        "fornecedor",
+        "ordem de compra"
+      ]
+    },
+    {
+      "id": "alertas",
+      "titulo": "Alertas de estoque mínimo",
+      "aba": "ceAlert",
+      "rotulo": "⚠️ Alertas",
+      "acesso": {
+        "perms": [
+          "estoque.ver"
+        ]
+      },
+      "serve": "Ver os itens que estão abaixo do estoque mínimo.",
+      "tarefas": [
+        {
+          "titulo": "Conferir os alertas",
+          "passos": [
+            "Abra **📦 Compras e estoque** e clique na aba **⚠️ Alertas**.",
+            "Veja os itens abaixo do mínimo.",
+            "Faça a requisição de compra dos que precisam."
+          ]
+        }
+      ],
+      "regras": [
+        "O mínimo é definido em cada item."
+      ],
+      "duvidas": [
+        [
+          "Aparece “✅ Nenhum item abaixo do mínimo”.",
+          "O estoque está em dia."
+        ]
+      ],
+      "chaves": [
+        "estoque mínimo",
+        "alerta",
+        "falta de peça"
+      ]
+    },
+    {
+      "id": "inventario",
+      "titulo": "Inventário do estoque",
+      "aba": "ceInv",
+      "rotulo": "📋 Inventário",
+      "acesso": {
+        "perms": [
+          "estoque.ver"
+        ],
+        "nota": "Contar: permissão de movimentar o estoque. **Aprovar o ajuste**: permissão de ajustar o estoque."
+      },
+      "serve": "Contar o estoque de um local e corrigir as diferenças, com aprovação.",
+      "tarefas": [
+        {
+          "titulo": "Fazer um inventário",
+          "passos": [
+            "Abra **📦 Compras e estoque** e clique na aba **📋 Inventário**.",
+            "Clique em **Abrir inventário** e escolha o local.",
+            "Conte os itens e lance a contagem.",
+            "Envie para aprovação."
+          ]
+        }
+      ],
+      "regras": [
+        "O estoque só muda quando uma pessoa com a permissão de ajustar o estoque aprova.",
+        "Quem contou não aprova a própria contagem."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum inventário”.",
+          "Ainda não foi aberto inventário."
+        ]
+      ],
+      "chaves": [
+        "inventário",
+        "contagem",
+        "ajuste de estoque"
+      ]
+    },
+    {
+      "id": "reposicao",
+      "titulo": "Reposição",
+      "aba": "ceRep",
+      "rotulo": "🔄 Reposição",
+      "acesso": {
+        "perms": [
+          "estoque.ver"
+        ]
+      },
+      "serve": "Ver o que o sistema sugere comprar, pelo consumo dos últimos meses.",
+      "tarefas": [
+        {
+          "titulo": "Consultar a sugestão de reposição",
+          "passos": [
+            "Abra **📦 Compras e estoque** e clique na aba **🔄 Reposição**.",
+            "Ajuste o período e o prazo de reposição.",
+            "Veja os itens que chegaram ao ponto de pedido e faça a requisição."
+          ]
+        }
+      ],
+      "regras": [
+        "Consumo diário = (saídas − devoluções) do período ÷ dias. Ponto de pedido = estoque mínimo + consumo diário × prazo de reposição.",
+        "O sistema só sugere: comprar é decisão de uma pessoa."
+      ],
+      "duvidas": [
+        [
+          "Aparece “✅ Nada a repor”.",
+          "Nenhum item chegou ao ponto de pedido."
+        ]
+      ],
+      "chaves": [
+        "reposição",
+        "ponto de pedido",
+        "sugestão de compra"
+      ]
+    },
+    {
+      "id": "estoque-avancado",
+      "titulo": "Estoque avançado",
+      "aba": "ceAdv",
+      "rotulo": "🏷️ Estoque avançado",
+      "acesso": {
+        "perms": [
+          "estoque.ver"
+        ],
+        "nota": "Alterar as configurações exige a permissão de ajustar o estoque."
+      },
+      "serve": "Recursos extras do estoque: curva ABC com agenda de contagem, validade, números de série, etiquetas e custo por local.",
+      "tarefas": [
+        {
+          "titulo": "Usar os recursos avançados",
+          "passos": [
+            "Abra **📦 Compras e estoque** e clique na aba **🏷️ Estoque avançado**.",
+            "Escolha: **🔁 Curva ABC e agenda**, **⏳ Validade**, **🔢 Séries**, **🏷️ Etiquetas** ou **💲 Custo por local**.",
+            "Na curva ABC, defina a frequência de contagem de cada classe e clique em **Salvar**."
+          ]
+        }
+      ],
+      "regras": [
+        "Frequência vazia = a classe não entra na agenda de contagem. A empresa define os números."
+      ],
+      "duvidas": [
+        [
+          "Para que serve a curva ABC?",
+          "Para contar mais vezes os itens que mais pesam no valor do estoque."
+        ]
+      ],
+      "chaves": [
+        "curva abc",
+        "validade",
+        "número de série",
+        "etiqueta",
+        "custo por local"
+      ]
+    }
+  ]
+}

@@ -96,6 +96,7 @@
   async function abrirItem(a, termo) {
     const pe = window.peAbrir || (async (x) => { $(x.btn)?.click(); });
     try {
+      if (a.tipo === 'manual') { if (dlg?.open) dlg.close(); return void window.manualAbrir?.(a.modulo, a.capitulo, { termo, ancora: a.ancora }); } // 185
       if (a.tipo === 'ajuda') { window.open(`/ajuda.html#${encodeURIComponent(a.id)}`, '_blank', 'noopener'); return; }
       fecharTudo();
       if (a.tipo === 'modulo') return await pe({ btn: a.btn, aba: a.aba });
