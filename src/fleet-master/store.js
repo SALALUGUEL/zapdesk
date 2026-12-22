@@ -1668,7 +1668,7 @@ export function sendToBilling168(cid, actor, id, b = {}) {
   audit(cid, who(u), 'fleet.rascunho_enviado_faturamento', 'fm_billing', x.id, { draft168: draft.id, total_cents: x.total_cents });
   return { ...billingDetail(cid, actor, x.id), draft168: { id: draft.id, total_cents: draft.total_cents ?? null } };
 }
-const fmOfDraft = (cid, d) => { const m = /^fm_billing:(\d+)$/.exec(d?.source_ref || ''); return m ? db.prepare("SELECT * FROM fm_billings WHERE id = ? AND company_id = ? AND status = 'rascunho'").get(Number(m[1]), cid) : null; };
+const fmOfDraft = (cid, d) => { const m = /^fm_billing:(\d+)$/.exec(d?.source_ref || ''); return m ? db.prepare("SELECT * FROM fm_billings WHERE id = ? AND company_id = ? AND status = 'rascunho' AND draft168_id = ?").get(Number(m[1]), cid, d.id) : null; }; // 180: só o rascunho que o master enviou
 draftEmitHooks.push((cid, actor, d, inv) => {
   const x = fmOfDraft(cid, d);
   if (!x) return;
