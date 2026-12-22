@@ -163,6 +163,13 @@ app.use((req, res, next) => {
 app.use(cspHtmlRigida); // 147: respostas HTML sem política própria → só scripts de arquivo do servidor, nada inline
 // Guarda o corpo bruto só dos webhooks de pagamento e do WhatsApp oficial (para conferir a assinatura)
 app.use(express.json({ limit: '1mb', verify: (req, res, buf) => { if (req.url.startsWith('/api/payments/webhook/') || req.url.startsWith('/webhooks/whatsapp') || req.url.startsWith('/webhooks/meta-social')) req.rawBody = Buffer.from(buf); } }));
+// 181: corpo que não é JSON válido (ou grande demais) respondia uma página HTML em inglês com a pilha de erro e os
+// caminhos do servidor — até sem login. Agora: 400/413 em JSON, em português, sem detalhe interno.
+app.use((err, req, res, next) => {
+  if (err?.type === 'entity.parse.failed') return res.status(400).json({ error: 'Os dados enviados não estão em um formato válido (JSON). Confira e tente de novo.', code: 'JSON_INVALIDO' });
+  if (err?.type === 'entity.too.large') return res.status(413).json({ error: 'Os dados enviados são grandes demais para esta operação.', code: 'CORPO_GRANDE' });
+  return next(err);
+});
 // WhatsApp oficial (Meta): público, conferido por assinatura, desligado enquanto o provedor ativo for o Baileys
 app.use('/webhooks/whatsapp', createWebhookRouter());
 app.use('/webhooks/meta-social', createSocialRouter());
