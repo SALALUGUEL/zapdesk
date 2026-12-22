@@ -124,7 +124,7 @@
       ${emissionFields()}
       <label><span><input type="checkbox" name="agrupar"> Agrupar por cliente (uma fatura por cliente)</span></label>
       <label><span><input type="checkbox" name="emitir"> Emitir agora (sem isso, ficam rascunhos para conferir)</span></label></div>
-      <p class="muted small-note">Cliente que exige medição fica em rascunho até a medição ser aprovada. Boleto/Pix dependem do gateway (P-05); NFS-e depende do certificado (P-11).</p>
+      <p class="muted small-note">Cliente que exige medição fica em rascunho até a medição ser aprovada. Boleto e Pix dependem da integração de pagamento (Asaas); a NFS-e depende do certificado digital e do acesso à prefeitura.</p>
       <div class="ds-form-actions"><button class="btn primary">Confirmar</button> <button type="button" class="btn" id="fcBillCancel">Voltar</button></div></form>`;
     $('#fcBillCancel').onclick = () => { box.innerHTML = ''; };
     $('#fcBillForm').onsubmit = async (e) => {
@@ -425,7 +425,7 @@
       <label><span><input type="checkbox" name="fc_nfse"> Identificar para NFS-e</span></label>
       <label>Código do serviço (LC 116) <input name="fc_service_code" maxlength="20"></label><label>CNAE <input name="fc_cnae" maxlength="10"></label>
       <label>Alíquota ISS (%) <input name="fc_iss" inputmode="decimal"></label><label><span><input type="checkbox" name="fc_iss_ret"> ISS retido</span></label>
-      <p class="muted small-note ds-full">A NFS-e ainda não é emitida pelo sistema (certificado digital e prefeitura, P-11): os dados fiscais ficam guardados na fatura.</p></div></details>`);
+      <p class="muted small-note ds-full">A NFS-e ainda não é emitida pelo sistema (falta o certificado digital e o acesso à prefeitura): os dados fiscais ficam guardados na fatura.</p></div></details>`);
   };
   window.ftCompletoValues = (f) => {
     if (!f.querySelector('#fcExtra')) return {};
@@ -458,7 +458,7 @@
       ${x.payment_forms?.length ? `<p><b>Formas de pagamento:</b> ${x.payment_forms.map((p) => `${esc(m.methods[p.method] || p.method)} ${money(p.amount_cents)}${p.installments > 1 ? ` em ${p.installments}x` : ''}${p.card_last4 ? ` · final ${esc(p.card_last4)}` : ''}`).join('; ')}</p>` : ''}
       ${x.ext?.contract_master_number ? `<p>Contrato master: <b>${esc(x.ext.contract_master_number)}</b></p>` : ''}
       ${x.draft ? `<p class="muted small-note">Gerada do rascunho #${x.draft.id}${x.draft.measurement_number ? ` · medição nº ${x.draft.measurement_number}` : ''}</p>` : ''}
-      <details><summary>Dados fiscais (preparação da NFS-e — ${esc(fi.nfse_status === 'nao_emitida' || !fi.nfse_status ? 'não emitida: depende de P-11' : fi.nfse_status)})</summary>
+      <details><summary>Dados fiscais (preparação da NFS-e — ${esc(fi.nfse_status === 'nao_emitida' || !fi.nfse_status ? 'não emitida: falta o certificado digital e o acesso à prefeitura' : fi.nfse_status)})</summary>
         <form id="fcFiscal" class="ds-form"><fieldset class="ds-form"${can ? '' : ' disabled'}>
         <label><span><input type="checkbox" name="identify_nfse"${fi.identify_nfse ? ' checked' : ''}> Identificar NFS-e</span></label>
         <label>Código do serviço <input name="service_code" maxlength="20" value="${esc(fi.service_code || '')}"></label>

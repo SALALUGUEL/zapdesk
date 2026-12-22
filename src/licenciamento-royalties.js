@@ -85,7 +85,7 @@ export function monthlyDue(cid, actor, mes) {
   return {
     month, list,
     total_cents: list.reduce((s, x) => s + x.total_cents, 0), incompletos: list.filter((x) => !x.complete).length,
-    note: 'Relatório apenas informativo: nenhuma cobrança, conta a receber ou lançamento é gerado. Valores, percentuais, base e forma de cobrança dependem do modelo comercial (P-22); a base do mês é a que a equipe informou.',
+    note: 'Relatório apenas informativo: nenhuma cobrança, conta a receber ou lançamento é gerado. Valores, percentuais, base e forma de cobrança dependem do modelo comercial, que a SAL ainda vai definir; a base do mês é a que a equipe informou.',
   };
 }
 

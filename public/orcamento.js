@@ -218,7 +218,7 @@
         <label class="ds-filter">De <input type="date" id="orcRF" value="${ox.meta.today.slice(0, 4)}-01-01" /></label>
         <label class="ds-filter">Até <input type="date" id="orcRT" value="${ox.meta.today}" /></label>
         <label class="ds-filter">Empresa <select id="orcRE">${ents('', 'Todas')}</select></label>
-        <label class="ds-filter">Unidade <select id="orcRU"><option value="">Todas</option>${(ox.meta.report_units || []).map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select></label>
+        <label class="ds-filter">Unidade <select id="orcRU"><option value="">${ox.meta.report_restricted ? 'Minhas unidades' : 'Todas'}</option>${(ox.meta.report_units || []).map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select></label>
         ${window.regional183?.lista().length ? `<label class="ds-filter" title="Vale em todos os relatórios que têm unidade. Nos que não têm (prazos jurídicos, orçado × realizado e precificação) o relatório avisa que os números são da empresa toda.">Regional <select id="orcRG">${regional183.opcoes('')}</select></label>` : '' /* 193 (P-183a) */}
         <button type="button" class="btn primary" data-orc="ver-rel">Ver relatório</button>
       </div><div id="orcROut"></div>
@@ -308,7 +308,7 @@
       ${r.rows.length ? `<div class="ds-table-wrap" style="max-height:60vh"><table class="ds-table" id="orcRTab"><thead><tr>${r.columns.map((c) => `<th class="${['money', 'int', 'pct'].includes(c.type) ? 'ds-num' : ''}">${esc(c.label)}</th>`).join('')}</tr></thead>
         <tbody>${r.rows.slice(0, LIM).map((row, ri) => `<tr class="ds-click" tabindex="0" data-rrow="${ri}"${row[0] === 'Total' ? ' style="font-weight:700"' : ''}>${row.map((v, i) => `<td class="${['money', 'int', 'pct'].includes(r.columns[i].type) ? 'ds-num' : ''}${r.columns[i].type === 'money' && v < 0 ? ' ds-ruim' : ''}">${r.columns[i].type === 'text' && /^m[eê]s$/i.test(r.columns[i].label) ? esc(mesBr(v)) : fmtCell(v, r.columns[i].type)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
         <p class="ds-rel-nota">${r.rows.length > LIM ? `Mostrando ${LIM} de ${r.rows.length} linhas — exporte para ver tudo. ` : ''}Toque numa linha para ver o detalhe.</p>` : '<div id="orcREmpty"></div>'}</div>`;
-    dsRelatorioHead($('#orcRHead'), { titulo: r.title, periodo: { de: r.from, ate: r.to }, empresa: selTxt('orcRE') || 'Todas', unidade: selTxt('orcRU') || 'Todas', criterios: [['Módulo', r.module], ...(r.criterios || [])] });
+    dsRelatorioHead($('#orcRHead'), { titulo: r.title, periodo: { de: r.from, ate: r.to }, empresa: selTxt('orcRE') || 'Todas', unidade: selTxt('orcRU') || (ox.meta.report_restricted ? 'Minhas unidades' : 'Todas'), criterios: [['Módulo', r.module], ...(r.criterios || [])] });
     reportChart($('#orcRChart'), r);
     if (!r.rows.length) dsEmpty($('#orcREmpty'), { icone: '🗂️', titulo: 'Nada no período', texto: 'Mude as datas ou os filtros.' });
   }

@@ -162,7 +162,7 @@ export const REASONS = { venda: 'Venda', perda: 'Perda', furto: 'Furto/roubo', d
 export const FILE_KINDS = { foto: 'Foto', nota: 'Nota fiscal', baixa: 'Comprovante da baixa/venda', termo: 'Termo assinado', outro: 'Outro' };
 export const MOV_KINDS = { cadastro: 'Cadastro', transferencia: 'Transferência', situacao: 'Situação', edicao: 'Edição', baixa: 'Baixa/venda', inventario: 'Inventário' };
 export const INV_RESULTS = { pendente: 'Pendente', conferido: 'Conferido', nao_encontrado: 'Não encontrado' };
-export const P18 = 'referência — conferir com o contador (P-18)';
+export const P18 = 'referência — conferir com o contador'; // pendência P-18 do dono
 /**
  * Categorias SUGERIDAS (só entram quando uma pessoa clica). Vida útil pelas taxas do Anexo III da IN RFB 1.700/2017,
  * apenas como REFERÊNCIA: o contador confirma (P-18). Benfeitoria em imóvel alugado costuma seguir o prazo do contrato.
@@ -731,7 +731,7 @@ export function disposalEntry(cid, actor, id, b = {}) {
   db.transaction(() => {
     entry = createEntry(cid, actor, {
       entity_id: a.entity_id, date: a.disposed_at, lines,
-      history: `${REASONS[a.disposal_reason] || 'Baixa'} de ${assetCode(a.number)} ${a.description} — Patrimônio (ganho/perda ${brl(gainC)}; conferir com o contador, P-18)`.slice(0, 300),
+      history: `${REASONS[a.disposal_reason] || 'Baixa'} de ${assetCode(a.number)} ${a.description} — Patrimônio (ganho/perda ${brl(gainC)}; conferir com o contador)`.slice(0, 300),
       doc_ref: `PAT-BX-${assetCode(a.number)}`,
     });
     db.prepare('INSERT INTO pat_disposal_postings (company_id, asset_id, acc_entry_id, amount_cents, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(cid, a.id, entry.id, entry.total_cents ?? lines.reduce((s, l) => s + l.debit_cents, 0), u.id, now());

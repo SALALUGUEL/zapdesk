@@ -1309,7 +1309,7 @@ function compute(cid, actor, kind, b) {
   const s55 = escopoP55(actor, cid); // 172 (P-55): restrito só tira relatório de uma das suas unidades
   if (s55) {
     if ((b.unit_id === undefined || b.unit_id === null || b.unit_id === '') && s55.length === 1) b = { ...b, unit_id: s55[0] };
-    if (!s55.includes(Number(b.unit_id))) throw Object.assign(new Error('Escolha uma das suas unidades para o relatório (decisão P-55)'), { code: 'FORA_DA_UNIDADE', status: 403 });
+    if (!s55.includes(Number(b.unit_id))) throw Object.assign(new Error('Escolha uma das suas unidades para o relatório'), { code: 'FORA_DA_UNIDADE', status: 403 });
   }
   if (kind === 'balancete') return balancete(cid, actor, b);
   if (kind === 'dre') return dre(cid, actor, b);
@@ -1411,7 +1411,7 @@ export const VEHICLE_DISPOSAL_MODES = {
 };
 const CLOSING_ORIGINS = new Set(['provisao', 'depreciacao', 'encerramento', 'baixa_veiculo']);
 const RESULT_TYPES = ['receita', 'custo', 'despesa'];
-const P18 = 'conferir com o contador (P-18)';
+const P18 = 'conferir com o contador'; // pendência P-18 do dono
 const brMonth = (p) => String(p).split('-').reverse().join('/');
 const addMonths = (p, n) => { const [y, m] = p.split('-').map(Number); return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); };
 const monthsDiff = (a, b) => { const [ya, ma] = a.split('-').map(Number); const [yb, mb] = b.split('-').map(Number); return (yb - ya) * 12 + (mb - ma); };

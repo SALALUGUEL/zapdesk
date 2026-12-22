@@ -140,7 +140,7 @@ export const MODULES = {
   tarefas: 'Tarefas e setores',
   empresas: 'Empresas do grupo e unidades',
 };
-export const P22 = 'definir (P-22)';
+export const P22 = 'a definir pela SAL'; // pendência P-22 do dono (modelo comercial); o código não vai para a tela (195)
 // 126 (src/licenciamento-regras.js): opções configuráveis, DESLIGADAS por padrão (o modelo comercial é decisão do dono, P-22).
 /** Ao passar do limite do plano: 'avisar' (padrão, como antes) ou 'bloquear' novos cadastros. Gravado em lic_plans.limit_mode. */
 export const LIMIT_MODES = { avisar: 'Só avisar (padrão)', bloquear: 'Bloquear novos cadastros' };
@@ -267,7 +267,7 @@ export function planShape(p) {
     adhesion_fee_cents: p.adhesion_fee_cents, monthly_fee_cents: p.monthly_fee_cents, royalty_pct: p.royalty_pct, royalty_base: p.royalty_base, terms_note: p.terms_note,
     adhesion_fee_text: money(p.adhesion_fee_cents) || P22,
     monthly_fee_text: money(p.monthly_fee_cents) || P22,
-    royalty_text: p.royalty_pct == null ? P22 : `${String(p.royalty_pct).replace('.', ',')}%${p.royalty_base ? ` sobre ${p.royalty_base}` : ' (base: definir, P-22)'}`,
+    royalty_text: p.royalty_pct == null ? P22 : `${String(p.royalty_pct).replace('.', ',')}%${p.royalty_base ? ` sobre ${p.royalty_base}` : ' (base: a definir pela SAL)'}`,
     values_defined: p.adhesion_fee_cents != null || p.monthly_fee_cents != null || p.royalty_pct != null,
     licensees: db.prepare("SELECT COUNT(*) FROM lic_licensees WHERE plan_id = ? AND status IN ('ativo','suspenso')").pluck().get(p.id),
     created_at: p.created_at, updated_at: p.updated_at,
@@ -678,7 +678,7 @@ export function royaltiesReport(cid, actor) {
     list,
     total_monthly_cents: defined.length ? defined.reduce((s, x) => s + x.monthly_fee_cents, 0) : null,
     pending_values: list.length - defined.length,
-    note: 'Relatório apenas informativo: nenhuma cobrança é gerada. Valores, royalties e base de cálculo dependem da definição do modelo comercial (P-22).',
+    note: 'Relatório apenas informativo: nenhuma cobrança é gerada. Valores, royalties e base de cálculo dependem da definição do modelo comercial pela SAL.',
   };
 }
 /** Contadores (sem dados pessoais). O Lion pode consultar, e só os da matriz. */

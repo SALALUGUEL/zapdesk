@@ -412,6 +412,24 @@ export function listExitAuths(cid, actor, { vehicle_id = '' } = {}) {
   return db.prepare(`SELECT * FROM p170_exit_authorizations WHERE company_id = ? ${vehicle_id ? 'AND vehicle_id = ?' : ''} ORDER BY id DESC LIMIT 500`).all(...(vehicle_id ? [cid, Number(vehicle_id)] : [cid]))
     .filter((x) => vehicleInScope(cid, scope, x.vehicle_id)).map((x) => ({ ...x, motive_label: EXIT_MOTIVES[x.motive] }));
 }
+/**
+ * 195 (P-192e): busca da OS pelo que a pessoa conhece — o NÚMERO da OS ("OS-00012", "os 12" ou "12") ou a PLACA do carro
+ * ("ABC1D23", com ou sem traço). A tela de Patrimônio da frota › OS pedia o número interno (id) do registro.
+ * Devolve até 20 OS (as mais novas primeiro), só dos carros que a pessoa pode ver (escopo de unidade).
+ */
+export function searchOs(cid, actor, q = '') {
+  viewer(actor);
+  const raw = String(q || '').trim();
+  if (!raw) throw fail('BUSCA_VAZIA', 'Informe o número da OS (ex.: OS-00012) ou a placa do carro');
+  const scope = scopeOf(actor, cid);
+  const shape = (w) => ({ id: w.id, code: os.osNumber(w.number), number: w.number, plate: w.plate, status: w.status, status_label: os.STATUS[w.status] || w.status, kind_label: os.KINDS[w.kind] || w.kind, opened_date: w.opened_date, supplier_name: w.supplier_name || null });
+  const visiveis = (rows) => rows.filter((w) => vehicleInScope(cid, scope, w.vehicle_id)).slice(0, 20).map(shape);
+  const mNum = raw.match(/^(?:os)?[\s\-nº°.#]*0*(\d{1,9})$/i);
+  if (mNum) return { por: 'numero', list: visiveis(db.prepare('SELECT * FROM fleet_work_orders WHERE company_id = ? AND number = ?').all(cid, Number(mNum[1]))) };
+  const placa = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (placa.length < 3) throw fail('BUSCA_CURTA', 'Informe o número da OS (ex.: OS-00012) ou pelo menos 3 letras/números da placa');
+  return { por: 'placa', list: visiveis(db.prepare("SELECT * FROM fleet_work_orders WHERE company_id = ? AND replace(upper(plate), '-', '') LIKE ? ORDER BY number DESC LIMIT 200").all(cid, `%${placa}%`)) };
+}
 const csvCell = (v) => { let s = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?$/.test(s)) s = `'${s}`; /* 180: sem fórmula no Excel */ return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 export function reportCsv(cid, actor, { from = '', to = '' } = {}) {
   viewer(actor);

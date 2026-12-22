@@ -9,7 +9,7 @@
 // ---------------------------------------------------------------------------
 export const EMPRESA_DO_WHATSAPP = 1;
 export const whatsappDaEmpresa = (companyId) => Number(companyId) === EMPRESA_DO_WHATSAPP;
-export const MSG_CANAL_PROPRIO = 'Avisos desta empresa não saem pelo WhatsApp da SAL (decisão P-49, privacidade/LGPD): use o canal próprio da empresa.';
+export const MSG_CANAL_PROPRIO = 'Avisos desta empresa não saem pelo WhatsApp da SAL (privacidade/LGPD): use o canal próprio da empresa.';
 /** Lança 409 CANAL_DE_OUTRA_EMPRESA quando a empresa não é a dona do WhatsApp do sistema. */
 export function exigirWhatsappDaEmpresa(companyId) {
   if (whatsappDaEmpresa(companyId)) return;

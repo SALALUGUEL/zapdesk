@@ -4,7 +4,7 @@ Missão M15. O módulo fica no botão **📒 Contabilidade** da barra lateral, q
 
 A janela tem seis abas: **📝 Lançamentos**, **⚙️ Gerar do Financeiro** (com o de-para), **🗂️ Plano de contas**, **⚖️ Balancete** (com o razão), **📈 DRE** e **🔒 Fechamento** (com o **🗓️ Fechamento do mês** — depreciação, provisões e encerramento do resultado —, o bloqueio do mês e a exportação ao contador).
 
-**É contabilidade gerencial.** O sistema organiza os números e gera arquivos para o contador. Ele **não substitui o contador** e **não transmite nada**: não gera nem envia SPED, ECD ou ECF e não apura tributos. O plano de contas oficial e o layout de exportação dependem do contador (pendência **P-18**).
+**É contabilidade gerencial.** O sistema organiza os números e gera arquivos para o contador. Ele **não substitui o contador** e **não transmite nada**: não gera nem envia SPED, ECD ou ECF e não apura tributos. O plano de contas oficial e o layout de exportação dependem do contador.
 
 **O Lion (IA) não vê, não lança e não aprova nada** da Contabilidade. Todo lançamento é decisão de uma pessoa.
 

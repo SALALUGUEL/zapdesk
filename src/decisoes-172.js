@@ -59,8 +59,8 @@ export const EXPEDIENTE_PADRAO = {
 };
 export const MOTIVOS_PADRAO = ['Resolvido', 'Sem resposta do cliente', 'Duplicado', 'Encaminhado', 'Venda realizada', 'Sem interesse'];
 export const REGUA_D30 = { offset_days: 30, channel: 'whatsapp', label: 'Vencida há 30 dias', message: 'Olá, {nome}. *{descricao}* (vencimento {data}) continua em aberto há {dias} dias. Valor atualizado: {valor_atualizado}.\nPrecisamos regularizar: responda esta mensagem para combinarmos o pagamento ou um acordo.' };
-export const INDICACAO_CONDICOES = 'Quem indica ganha 10% de desconto na próxima locação, depois de o indicado concluir a primeira locação paga; o desconto é limitado ao valor de uma diária da categoria (decisões P-37 e P-45 de 21/12/2026). O benefício passa pela aprovação das alçadas.';
-export const FONTE_ENCARGOS = 'Padrão decidido em 21/12/2026 (P-25): multa de 2% e juros de 1% ao mês — aguarda o jurídico conferir a cláusula do contrato';
+export const INDICACAO_CONDICOES = 'Quem indica ganha 10% de desconto na próxima locação, depois de o indicado concluir a primeira locação paga; o desconto é limitado ao valor de uma diária da categoria (decisão do dono de 21/12/2026). O benefício passa pela aprovação das alçadas.';
+export const FONTE_ENCARGOS = 'Padrão decidido pelo dono em 21/12/2026: multa de 2% e juros de 1% ao mês — aguarda o jurídico conferir a cláusula do contrato';
 
 /** Situação e chave de cada decisão aplicada (para a tela/rota de conferência e para os testes). */
 export const DECISOES = [

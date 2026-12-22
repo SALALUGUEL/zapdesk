@@ -222,8 +222,9 @@
           "titulo": "Completar um registro",
           "passos": [
             "Abra **🏦 Patrimônio da frota** e clique na aba **🔧 OS · Sinistro · Plano · Compra**.",
-            "Escolha o tipo e informe o número interno do registro.",
-            "Clique em **Abrir**, preencha os campos e salve."
+            "Escolha o tipo. Para **Ordem de serviço**, digite o **número da OS** (exemplo: OS-00012) ou a **placa** do carro. Para os outros tipos, informe o número do registro.",
+            "Clique em **Abrir**. Se a placa tiver mais de uma OS, a tela lista as ordens (as mais novas primeiro): clique em **Abrir** na que você quer.",
+            "Preencha os campos e salve."
           ]
         }
       ],
@@ -233,8 +234,12 @@
       ],
       "duvidas": [
         [
-          "Não sei o número interno.",
-          "Ele aparece na tela de origem do registro (ordem de serviço, sinistro, plano ou compra)."
+          "Não sei o número da OS.",
+          "Procure pela placa do carro: a tela mostra as ordens de serviço daquele carro. O número da OS também aparece em **🔧 Manutenção** (exemplo: OS-00012)."
+        ],
+        [
+          "Onde lanço as formas de pagamento e os itens da OS?",
+          "Na tela da OS, em **🔧 Manutenção**. Esta aba só completa os campos que vieram do sistema antigo."
         ],
         [
           "Cliquei em Gerar requisição de compra e o sistema pediu as etapas do orçamento.",

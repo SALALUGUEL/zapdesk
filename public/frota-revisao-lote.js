@@ -35,7 +35,7 @@
     const el = pane(); const d = st.data; if (!el || !d) return;
     const list = d.items.filter((i) => !st.kind || i.kind === st.kind);
     const anyAction = Object.values(d.can).some(Boolean);
-    el.innerHTML = `<p class="muted small-note">Uma fila só com os avisos de revisão da frota: <b>custo fixo</b> que ainda pode ter seguro/IPVA dentro (P-65), <b>documentos de seguro</b> que parecem a parte do carro numa apólice com prêmio (P-69) e <b>parcelas do prêmio</b> lançadas no Financeiro com a placa (P-72). Enquanto não forem revisados, esses valores contam duas vezes no custo do carro. O sistema só aponta: marque as linhas, confira o que muda e confirme. Cada item fica registrado na auditoria.</p>
+    el.innerHTML = `<p class="muted small-note">Uma fila só com os avisos de revisão da frota: <b>custo fixo</b> que ainda pode ter seguro/IPVA dentro, <b>documentos de seguro</b> que parecem a parte do carro numa apólice com prêmio e <b>parcelas do prêmio</b> lançadas no Financeiro com a placa. Enquanto não forem revisados, esses valores contam duas vezes no custo do carro. O sistema só aponta: marque as linhas, confira o que muda e confirme. Cada item fica registrado na auditoria.</p>
       <div class="rep-filters"><label>Mostrar <select id="rlKind"><option value="">Tudo (${d.items.length})</option>${Object.entries(d.kinds).map(([k, v]) => `<option value="${k}"${st.kind === k ? ' selected' : ''}>${esc(v.label)} (${d.counts[k]})</option>`).join('')}</select></label></div>
       ${d.fin_visible ? '' : '<p class="muted small-note">As parcelas do prêmio só aparecem para quem tem "Financeiro: ver".</p>'}
       <div id="rlList"></div>
@@ -51,7 +51,7 @@
         <tr class="${st.sel.has(i.key) ? 'rl-sel' : ''}">
           <td class="rl-pick" data-l="Marcar">${podeMarcar(i) ? `<label class="rl-hit"><input type="checkbox" data-rl-pick="${esc(i.key)}" ${st.sel.has(i.key) ? 'checked' : ''} aria-label="Marcar ${esc(i.plate || '')} — ${esc(d.kinds[i.kind].label)}" /></label>` : ''}</td>
           <td data-l="Carro">${i.vehicle_id ? `<button type="button" class="link" data-rl-veh="${i.vehicle_id}">${esc(i.plate || '')}</button>` : esc(i.plate || '')}${i.model ? `<br><small class="muted">${esc(i.model)}</small>` : ''}</td>
-          <td data-l="Tipo">${dsBadge(d.kinds[i.kind].label, BADGE[i.kind])}<br><small class="muted">${esc(d.kinds[i.kind].pend)}</small></td>
+          <td data-l="Tipo">${dsBadge(d.kinds[i.kind].label, BADGE[i.kind])}</td>
           <td data-l="O que é" class="rl-what"><b>${esc(i.title)}</b><br><small class="rl-change">↳ ${esc(i.change)}</small></td>
           <td data-l="Apólice">${i.options.length > 1 && podeMarcar(i)
             ? `<select data-rl-pol="${esc(i.key)}" aria-label="Apólice para ${esc(i.plate || '')}">${i.options.map((o) => `<option value="${o.policy_id}"${o.policy_id === i.policy_id ? ' selected' : ''}>Nº ${esc(o.policy_number)} — ${esc(o.reason_label || '')}</option>`).join('')}</select>`

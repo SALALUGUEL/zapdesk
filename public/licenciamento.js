@@ -15,10 +15,10 @@
   const COLORS = { ok: ['#2e7d32', '#e8f5e9'], warn: ['#b8860b', '#fff8e1'], bad: ['#b42318', '#fdecea'], info: ['#3b5bdb', '#edf2ff'], off: ['#6b7280', '#f3f4f6'] };
   const tag = (kind, label) => { const [c, bg] = COLORS[kind] || COLORS.off; return `<span class="fr-al" style="background:${bg};color:${c};font-weight:600">${esc(label)}</span>`; };
   const ST_KIND = { prospeccao: 'info', ativo: 'ok', suspenso: 'warn', encerrado: 'off' };
-  const p22 = (s) => (s && s.includes('P-22') ? tag('warn', s) : esc(s));
+  const p22 = (s) => (s && /definir/.test(s) ? tag('warn', s) : esc(s)); // valor ainda não definido pela SAL (pendência P-22 do dono)
   const form = (f) => Object.fromEntries(new FormData(f).entries());
   const card = (inner) => `<div class="int-card" style="border:1px solid var(--line,#ddd);border-radius:10px;padding:12px;margin:10px 0">${inner}</div>`;
-  const limit = (x) => (x.max == null ? `${x.used} <small class="muted">/ limite: ${esc(lx.meta?.p22 || 'definir (P-22)')}</small>` : `${x.used} / ${x.max} ${x.over ? tag('bad', 'acima do limite') : x.at_limit ? tag('warn', 'no limite') : ''}`);
+  const limit = (x) => (x.max == null ? `${x.used} <small class="muted">/ limite: ${esc(lx.meta?.p22 || 'a definir pela SAL')}</small>` : `${x.used} / ${x.max} ${x.over ? tag('bad', 'acima do limite') : x.at_limit ? tag('warn', 'no limite') : ''}`);
   const manage = () => !!lx.meta?.can_manage;
 
   function pane(id) {
@@ -124,7 +124,7 @@
     try { r = await api('/api/licenciamento/planos?status='); } catch (err) { box.innerHTML = `<p>${esc(err.message)}</p>`; return; }
     lx.plans = r.list;
     const lim = (v) => (v == null ? `<small class="muted">${esc(lx.meta.p22)}</small>` : v);
-    box.innerHTML = `<p class="muted small-note">Valores, royalties e cláusulas são definidos pela SAL (pendência P-22). Enquanto não forem, aparecem como "${esc(lx.meta.p22)}" — o sistema não sugere nenhum valor.</p>
+    box.innerHTML = `<p class="muted small-note">Valores, royalties e cláusulas são definidos pela SAL. Enquanto não forem, aparecem como "${esc(lx.meta.p22)}" — o sistema não sugere nenhum valor.</p>
       ${manage() ? '<button type="button" class="btn primary" data-lc="novo-plano">➕ Novo plano</button>' : ''}
       <div id="licenPlanF"></div>
       <div class="table-wrap"><table class="table com-table"><tr><th>Plano</th><th>Módulos</th><th>Usuários</th><th>Carros</th><th>Unidades</th><th>Adesão</th><th>Mensalidade</th><th>Royalty</th><th>Licenciados</th><th></th></tr>
@@ -194,7 +194,7 @@
     box.innerHTML = '<p class="muted">Carregando…</p>';
     let r;
     try { r = await api('/api/licenciamento/territorios'); } catch (err) { box.innerHTML = `<p>${esc(err.message)}</p>`; return; }
-    box.innerHTML = `<p class="muted small-note">Cada cidade com quem a tem. Duas licenças <b>ativas</b> na mesma cidade (ou uma com a UF inteira) geram conflito. Exclusividade: <b>${esc(lx.meta.terr_modes?.[r.mode] || 'Só avisar')}</b> (mude na aba 🛡️ Regras; o modelo comercial é P-22). Para incluir ou remover cidades, abra o licenciado.</p>
+    box.innerHTML = `<p class="muted small-note">Cada cidade com quem a tem. Duas licenças <b>ativas</b> na mesma cidade (ou uma com a UF inteira) geram conflito. Exclusividade: <b>${esc(lx.meta.terr_modes?.[r.mode] || 'Só avisar')}</b> (mude na aba 🛡️ Regras; o modelo comercial ainda vai ser definido pela SAL). Para incluir ou remover cidades, abra o licenciado.</p>
       ${r.conflicts ? `<p>${tag('bad', `⚠️ ${r.conflicts} cidade(s) com conflito`)}</p>` : `<p>${tag('ok', 'Nenhum conflito de território')}</p>`}
       <div class="table-wrap"><table class="table com-table"><tr><th>Cidade</th><th>UF</th><th>Licenciados</th><th></th></tr>
       ${r.list.map((c) => `<tr><td>${esc(c.cidade)}</td><td>${esc(c.uf)}</td><td>${c.licensees.map((x) => `${esc(x.name)} ${tag(ST_KIND[x.status], x.status_label)}`).join('<br>')}</td><td>${c.conflict ? tag('bad', 'conflito') : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nenhuma cidade cadastrada.</td></tr>'}</table></div>`;

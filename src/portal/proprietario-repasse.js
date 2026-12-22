@@ -43,7 +43,7 @@ migration('119_proprietario_repasse', (d) => {
 
 export const BASES = { receita_bruta: 'Receita bruta do carro', resultado: 'Resultado do carro (receita − custos da Rentabilidade)' };
 export const AVISO = 'Estimativa do que seria devido pela regra cadastrada pela SAL para cada carro. Não é pagamento nem conta a pagar: a SAL confere e combina o repasse com você.';
-export const SEM_REGRA = 'Repasse a definir (P-19): a regra da parceria deste carro ainda não foi cadastrada.';
+export const SEM_REGRA = 'Repasse a definir: a regra da parceria deste carro ainda não foi cadastrada.';
 const DOC_DIR = path.join(DATA_DIR, 'frota-documentos');
 const now = () => Math.floor(Date.now() / 1000);
 const fail = (code, msg, status = 400) => Object.assign(new Error(msg), { code, status });
@@ -186,5 +186,5 @@ export function staffRepasseReport(cid, actor, mes) {
     const com = list.filter((x) => x.regra);
     out.push({ customer_id: o.id, name: o.name, list, total_devido_cents: com.length ? com.reduce((s, x) => s + x.devido_cents, 0) : null, sem_regra: list.length - com.length });
   }
-  return { mes: r.mes, from: r.from, to: r.to, owners: out, aviso: 'Só estimativa: nenhuma conta a pagar é criada e nada é pago. Se o repasse vira conta a pagar, periodicidade e data dependem do dono (P-19).' };
+  return { mes: r.mes, from: r.from, to: r.to, owners: out, aviso: 'Só estimativa: nenhuma conta a pagar é criada e nada é pago. Se o repasse vira conta a pagar, periodicidade e data dependem de decisão do dono.' };
 }

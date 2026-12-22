@@ -18,4 +18,4 @@ export const clausulaP55 = (actor, cid, expr) => unitClause(escopoP55(actor, cid
 /** O registro (unidade) pode ser visto? */
 export const vePelaUnidadeP55 = (actor, cid, unitId) => { const s = escopoP55(actor, cid); return !s || (unitId != null && s.includes(Number(unitId))); };
 export const naoEncontradoP55 = () => Object.assign(new Error('Não encontrado (ou fora das suas unidades)'), { code: 'NAO_ENCONTRADO', status: 404 });
-export const MSG_SO_GESTOR = 'Estes registros não têm unidade: só gestores (funcionário não restrito às unidades) veem (decisão P-55).';
+export const MSG_SO_GESTOR = 'Estes registros não têm unidade: só gestores (funcionário não restrito às unidades) veem.';

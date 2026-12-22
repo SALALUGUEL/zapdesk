@@ -234,8 +234,8 @@
     }));
   }
   function subChild(sp, m, ed, kind) {
-    sp.innerHTML = childTable(kind, m[kind], ed, m.id) + (kind === 'impostos' ? '<p class="ds-hint">Registro dos impostos do contrato. A retenção calculada na fatura depende da orientação do contador (pendência P-40).</p>' : '')
-      + (kind === 'pagamentos' ? '<p class="ds-hint">Cartão: guarde só os 4 últimos dígitos. A forma marcada como principal define a regra de vencimento no fim de semana das faturas. Boleto registrado depende do banco (P-05).</p>' : '');
+    sp.innerHTML = childTable(kind, m[kind], ed, m.id) + (kind === 'impostos' ? '<p class="ds-hint">Registro dos impostos do contrato. A retenção calculada na fatura depende da orientação do contador.</p>' : '')
+      + (kind === 'pagamentos' ? '<p class="ds-hint">Cartão: guarde só os 4 últimos dígitos. A forma marcada como principal define a regra de vencimento no fim de semana das faturas. Boleto registrado depende da integração com o banco, ainda não ligada.</p>' : '');
     bindChildren(sp, (k) => m[k]);
   }
   function subItens(sp, m, ed) {
@@ -268,7 +268,7 @@
   function subAnexos(sp, m, ed) {
     sp.innerHTML = `${ed ? `<form class="ds-toolbar" id="fmAnx"><label>Arquivo (PDF ou imagem, até 10 MB) <input type="file" name="file" accept=".pdf,image/*" required></label><button class="btn">Anexar</button></form>` : ''}
       <ul class="fm-anexos">${m.attachments.map((a) => `<li><a href="/api/fleet-master/anexos/${a.id}" target="_blank" rel="noopener">📎 ${esc(a.file_name)}</a> <small class="muted">${Math.ceil(a.size / 1024)} KB · ${ts(a.created_at)}</small></li>`).join('') || '<li class="muted">Nenhum anexo.</li>'}</ul>
-      <p class="ds-hint">Arquivos guardados cifrados. Assinatura digital do contrato depende do provedor (pendência P-07).</p>`;
+      <p class="ds-hint">Arquivos guardados cifrados. Assinatura digital do contrato depende do provedor de assinatura digital, ainda não contratado.</p>`;
     const f = sp.querySelector('#fmAnx');
     if (f) f.onsubmit = async (e) => { e.preventDefault(); try { await dsBusy(f.querySelector('button'), api(`/api/fleet-master/masters/${m.id}/anexos`, { method: 'POST', body: new FormData(f) })); dsToast('Anexado'); reload(); } catch (x) { err(x); } };
   }
@@ -462,7 +462,7 @@
         <button type="button" class="btn primary" data-f="faturar">Faturar (gera rascunho)</button><button type="button" class="btn" data-f="antecipado">Faturar antecipado</button><button type="button" class="btn" data-f="medicao">Gerar medição</button>` : '<p class="muted">Sem a permissão fleet.faturar: só consulta.</p>'}
         <span class="muted" data-cnt>${fm.sel.size} marcado(s)</span></div>
       ${contractsTable(list, { select: can.faturar })}
-      <p class="ds-hint">Calcular monta os valores (locação com pró-rata, descontos, km excedente pela franquia, serviços e o encerramento). Fechar trava o cálculo. Faturar gera RASCUNHO: a fatura só existe quando uma pessoa com "fleet.aprovar" aprova em "Rascunhos e faturas"; aí o ciclo seguinte abre sozinho.</p>`;
+      <p class="ds-hint">Calcular monta os valores (locação com pró-rata, descontos, km excedente pela franquia, serviços e o encerramento). Fechar trava o cálculo. Faturar gera RASCUNHO: a fatura só existe quando uma pessoa com a permissão "Contrato Master Fleet: aprovar o rascunho" aprova em "Rascunhos e faturas"; aí o ciclo seguinte abre sozinho.</p>`;
     el.querySelector('#fmFF').onsubmit = (e) => { e.preventDefault(); fm.filtroFat = Object.fromEntries(new FormData(e.target)); if (!fm.filtroFat.pending) fm.filtroFat.pending = ''; renderFaturar(); };
     const cnt = () => { el.querySelector('[data-cnt]').textContent = `${fm.sel.size} marcado(s)`; };
     el.querySelectorAll('[data-sel]').forEach((cb) => (cb.onchange = () => { const id = Number(cb.dataset.sel); if (cb.checked) fm.sel.add(id); else fm.sel.delete(id); cnt(); }));
@@ -511,8 +511,8 @@
       <tr><th colspan="2">Subtotal</th><th class="ds-num">${money(x.subtotal_cents)}</th></tr><tr><th colspan="2">Descontos / adiantamento</th><th class="ds-num">-${money(x.discount_cents)}</th></tr><tr><th colspan="2">Total</th><th class="ds-num">${money(x.total_cents)}</th></tr></tbody></table></div>
       ${x.notes ? `<p class="muted">${esc(x.notes)}</p>` : ''}
       ${x.status === 'rascunho' && x.draft168_id ? `<p class="ds-hint">📤 Enviado ao 🧾 Faturamento (rascunho #${x.draft168_id}): emita ou descarte lá — ao emitir, o ciclo do master fecha e renova sozinho; descartado, volta para cá.</p>` : ''}
-      ${x.status === 'rascunho' && !x.draft168_id ? `<div class="ds-toolbar fm-acoes">${can.aprovar ? '<button type="button" class="btn primary" data-y="aprovar">Aprovar e emitir</button>' : '<span class="muted">Aprovar exige a permissão fleet.aprovar.</span>'}${can.faturar && x.doc_type === 'fatura' && x.total_cents > 0 ? '<button type="button" class="btn" data-y="enviar168">📤 Enviar ao Faturamento</button>' : ''}${can.faturar ? '<button type="button" class="btn danger" data-y="descartar">Descartar</button>' : ''}</div>
-        <p class="ds-hint">Ao aprovar: fatura vai para o Faturamento (exige também "faturamento.emitir"); recibo e nota de débito são numerados aqui e lançados no Financeiro. Boleto (P-05) e NFS-e (P-11) dependem de integrações pendentes.</p>` : ''}`);
+      ${x.status === 'rascunho' && !x.draft168_id ? `<div class="ds-toolbar fm-acoes">${can.aprovar ? '<button type="button" class="btn primary" data-y="aprovar">Aprovar e emitir</button>' : '<span class="muted">Aprovar exige a permissão "Contrato Master Fleet: aprovar o rascunho".</span>'}${can.faturar && x.doc_type === 'fatura' && x.total_cents > 0 ? '<button type="button" class="btn" data-y="enviar168">📤 Enviar ao Faturamento</button>' : ''}${can.faturar ? '<button type="button" class="btn danger" data-y="descartar">Descartar</button>' : ''}</div>
+        <p class="ds-hint">Ao aprovar: fatura vai para o Faturamento (exige também a permissão de emitir faturas); recibo e nota de débito são numerados aqui e lançados no Financeiro. Boleto e NFS-e dependem de integrações ainda não ligadas (banco e prefeitura).</p>` : ''}`);
     const Y = {
       aprovar: async () => { if (!(await dsConfirm({ titulo: 'Aprovar rascunho', texto: `Emitir ${x.doc_label.toLowerCase()} de ${money(x.total_cents)} para ${x.customer_name}?`, confirmar: 'Aprovar e emitir' }))) return; try { await api(`/api/fleet-master/faturas/${x.id}/aprovar`, { method: 'POST', body: {} }); dsToast('Aprovado e emitido'); openBilling(x.id); renderBillings(); } catch (e) { err(e); } },
       enviar168: async () => { if (!(await dsConfirm({ titulo: 'Enviar ao Faturamento', texto: `Mandar a fatura de ${money(x.total_cents)} para o rascunho do 🧾 Faturamento (parcelas, medição, desconto pela alçada e emissão ficam lá)?`, confirmar: 'Enviar' }))) return; try { const r = await api(`/api/fleet-master/faturas/${x.id}/enviar-faturamento`, { method: 'POST', body: {} }); dsToast(`Enviado: rascunho #${r.draft168.id} no Faturamento`); openBilling(x.id); renderBillings(); } catch (e) { err(e); } }, // 171
@@ -597,7 +597,7 @@
       ${dsFormCampo('Desconto máximo sem alçada superior (%)', `<input name="max_discount" inputmode="decimal" value="${esc(String(c.max_discount_pct_e2 / 100).replace('.', ','))}"${dis}>`, { dica: 'Acima disso vale a alçada de desconto: o limite do perfil da pessoa e, por fim, o administrador' })}
       ${dsFormCampo('Regra de atraso na devolução (após o término)', `<select name="late_hours_rule"${dis}><option value="hora_extra"${c.late_hours_rule === 'hora_extra' ? ' selected' : ''}>Cobrar horas extras (valor hora extra do contrato)</option><option value="diaria"${c.late_hours_rule === 'diaria' ? ' selected' : ''}>Cobrar diárias pró-rata</option></select>`, { dica: 'Hora extra é o padrão confirmado em 22/12/2026' })}
       ${dsFormCampo('Franquia de km no mês quebrado (período cobrado pró-rata)', `<select name="km_franchise_partial"${dis}><option value="proporcional"${c.km_franchise_partial === 'proporcional' ? ' selected' : ''}>Proporcional aos dias cobrados</option><option value="inteira"${c.km_franchise_partial !== 'proporcional' ? ' selected' : ''}>Franquia inteira</option></select>`, { dica: 'Padrão decidido em 22/12/2026: proporcional. Vale para os próximos cálculos; ciclo já fechado ou faturado não muda' })}
-      </div><p class="ds-field-error" data-msg role="alert"></p>${ok ? '<div class="ds-form-actions"><button class="btn primary">Salvar</button></div>' : '<p class="muted">Só quem tem "fleet.aprovar" altera.</p>'}</form>`;
+      </div><p class="ds-field-error" data-msg role="alert"></p>${ok ? '<div class="ds-form-actions"><button class="btn primary">Salvar</button></div>' : '<p class="muted">Só quem tem a permissão "Contrato Master Fleet: aprovar o rascunho" altera.</p>'}</form>`;
     const form = el.querySelector('#fmCF');
     form.onsubmit = async (e) => {
       e.preventDefault();

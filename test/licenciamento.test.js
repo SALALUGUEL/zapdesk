@@ -107,9 +107,9 @@ test('planos: nenhum valor inventado — vazio aparece como "definir (P-22)"; m�
   assert.equal(p.monthly_fee_cents, null);
   assert.equal(p.royalty_pct, null);
   assert.equal(p.max_users, null);
-  assert.equal(p.adhesion_fee_text, 'definir (P-22)');
-  assert.equal(p.monthly_fee_text, 'definir (P-22)');
-  assert.equal(p.royalty_text, 'definir (P-22)');
+  assert.equal(p.adhesion_fee_text, 'a definir pela SAL');
+  assert.equal(p.monthly_fee_text, 'a definir pela SAL');
+  assert.equal(p.royalty_text, 'a definir pela SAL');
   assert.equal(p.values_defined, false);
   assert.deepEqual(p.modules, ['frota', 'crm', 'atendimento']);
   assert.throws(() => L.createPlan(1, gestor, { name: 'Ruim', modules: ['inventado'] }), (e) => e.code === 'MODULO_INVALIDO');
@@ -123,7 +123,7 @@ test('planos: nenhum valor inventado — vazio aparece como "definir (P-22)"; m�
   const r = L.royaltiesReport(1, leitor);
   const row = r.list.find((x) => x.id === l.id);
   assert.equal(row.monthly_fee_cents, null);
-  assert.equal(row.monthly_fee_text, 'definir (P-22)');
+  assert.equal(row.monthly_fee_text, 'a definir pela SAL');
   assert.equal(r.total_monthly_cents, null);
   assert.match(r.note, /nenhuma cobrança/);
   assert.deepEqual(otherRows(), before, 'nenhuma tabela fora do licenciamento ganhou linhas (cobrança, financeiro, usuários...)');
@@ -131,7 +131,7 @@ test('planos: nenhum valor inventado — vazio aparece como "definir (P-22)"; m�
   const p2 = L.updatePlan(1, gestor, p.id, { monthly_fee: '10,00' });
   assert.equal(p2.monthly_fee_cents, 1000);
   assert.equal(L.royaltiesReport(1, leitor).total_monthly_cents >= 1000, true);
-  assert.equal(L.royaltiesReport(1, leitor).list.find((x) => x.id === l.id).royalty_text, 'definir (P-22)');
+  assert.equal(L.royaltiesReport(1, leitor).list.find((x) => x.id === l.id).royalty_text, 'a definir pela SAL');
   assert.deepEqual(otherRows(), before);
 });
 

@@ -350,7 +350,7 @@
       if (a === 'editar-cat') return catForm(px.meta.categories.find((c) => c.id === Number(b.dataset.id)));
       if (a === 'cancelar-cat') { el('patCatForm').innerHTML = ''; return null; }
       if (a === 'sugeridas') {
-        if (!await dsSure('Criar as categorias sugeridas (móveis, máquinas, informática, telefonia, ferramentas, instalações, edificações e benfeitorias)? As vidas úteis seguem as taxas da Receita apenas como referência: confira com o contador (P-18).')) return null;
+        if (!await dsSure('Criar as categorias sugeridas (móveis, máquinas, informática, telefonia, ferramentas, instalações, edificações e benfeitorias)? As vidas úteis seguem as taxas da Receita apenas como referência: confira com o contador.')) return null;
         const r = await api('/api/patrimonio/categorias/sugeridas', { method: 'POST', body: {} });
         toast(`${r.created} categoria(s) criada(s)`); await loadMeta(); return renderDep();
       }

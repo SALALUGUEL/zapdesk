@@ -45,12 +45,12 @@
     for (const i of r.list) (groups[i.future ? '_futuras' : i.category] ||= []).push(i);
     const row = (i) => `<tr class="fr-row" data-int="${esc(i.key)}" style="cursor:pointer">
         <td><b>${esc(i.name)}</b>${i.scope === 'instalacao' ? ' <small class="muted" title="Vale para o sistema todo (empresa 1)">· instalação</small>' : ''}<br><small class="muted">${esc(i.detail || '')}</small></td>
-        <td>${i.health === 'erro' ? tag('erro', `● ${i.situation_label}, com erro`) : tag(i.situation === 'ativa' ? 'ok' : i.situation, i.situation === 'bloqueada' ? `⛔ Bloqueada${i.pending ? ` — ${i.pending}` : ''}` : null)}${i.errors_24h ? `<br><small style="color:#b42318">${i.errors_24h} erro(s) em 24 h</small>` : ''}${i.warning ? `<br><small style="color:#b42318">⚠️ ${esc(i.warning)}</small>` : ''}${i.aviso ? `<br><small style="color:var(--ds-warn-txt)">⚠️ ${esc(i.aviso)}</small>` : ''}</td>
+        <td>${i.health === 'erro' ? tag('erro', `● ${i.situation_label}, com erro`) : tag(i.situation === 'ativa' ? 'ok' : i.situation, i.situation === 'bloqueada' ? '⛔ Bloqueada' : null)}${i.errors_24h ? `<br><small style="color:#b42318">${i.errors_24h} erro(s) em 24 h</small>` : ''}${i.warning ? `<br><small style="color:#b42318">⚠️ ${esc(i.warning)}</small>` : ''}${i.aviso ? `<br><small style="color:var(--ds-warn-txt)">⚠️ ${esc(i.aviso)}</small>` : ''}</td>
         <td><small>${dt(i.last_at)}</small>${i.last_log ? `<br><small class="muted">${i.last_log.ok ? '✅' : '❌'} ${esc(i.last_log.message)}</small>` : ''}</td>
-        <td><small>${i.pending ? `<b>${esc(i.pending)}</b>` : '—'}</small></td>
+        <td><small>${i.pending ? esc(i.pending_label || 'Aguardando decisão do dono') : '—'}</small></td>
         <td><small>${i.credentials.length ? `${i.credentials.filter((c) => c.configured).length} de ${i.credentials.length} guardada(s)` : `<span class="muted">${esc(i.where ? `em ${i.where}` : '—')}</span>`}</small></td></tr>`;
     const table = (title, items) => `<h4 class="pane-title" style="margin-top:14px">${esc(title)}</h4>
-      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Integração</th><th>Situação</th><th>Última atividade</th><th>Pendência</th><th>Credenciais</th></tr>${items.map(row).join('')}</table></div>`;
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Integração</th><th>Situação</th><th>Última atividade</th><th>O que falta</th><th>Credenciais</th></tr>${items.map(row).join('')}</table></div>`;
     el('intLista').innerHTML = `
       <p class="row wrap" style="gap:6px">${tag('ok', `${s.ativas} ativa(s)`)} ${tag('erro', `${s.com_erro_24h} com erro em 24 h`)} ${tag('pendente', `${s.pendentes} pendente(s)`)} ${tag('inativa', `${s.inativas} inativa(s)`)} ${tag('bloqueada', `${s.bloqueadas} bloqueada(s)`)}
         <button type="button" class="btn small" data-intact="atualizar">↻ Atualizar</button></p>
@@ -80,7 +80,7 @@
       <div class="row" style="justify-content:space-between"><b>${esc(d.name)}</b><button type="button" class="link" data-intact="fechar">✕ fechar</button></div>
       <p>${d.health === 'erro' ? tag('erro', `● ${d.situation_label}, com erro`) : tag(d.situation === 'ativa' ? 'ok' : d.situation)} <small class="muted">${esc(d.category_label)} · ${esc(d.scope_label)}</small></p>
       <p>${esc(d.detail || '')}</p>
-      ${d.pending ? `<p><b>Pendência ${esc(d.pending)}:</b> ${esc(d.pending_label || '')} <small class="muted">(sal/PENDENCIAS.md)</small></p>` : ''}
+      ${d.pending ? `<p><b>O que falta:</b> ${esc(d.pending_label || 'decisão do dono')}</p>` : ''}
       ${d.where ? `<p class="muted small-note">Onde se configura: ${esc(d.where)}</p>` : ''}
       <div class="row wrap" style="gap:8px;align-items:center;margin:6px 0">
         <button type="button" class="btn small" data-intact="testar"${d.test?.available ? '' : ` disabled title="${esc(d.test?.reason || '')}"`}>🔄 Testar conexão agora</button>

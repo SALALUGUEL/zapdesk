@@ -169,7 +169,7 @@
     const m = await meta();
     const dec = await cxEscolher({ titulo: 'Prorrogação', texto: `Pedido ${e.reservation_code || ''}: devolução ${fmtDT2(e.old_end_at)} → ${fmtDT2(e.new_end_at)} (+${e.new_days - e.old_days} diária(s), ${money(e.amount_cents)}).`, rotulo: 'Decisão', opcoes: [{ value: '1', label: 'Aprovar' }, { value: '2', label: 'Rejeitar' }], confirmar: 'Continuar' });
     if (dec !== '1' && dec !== '2') return;
-    const justification = (await cxPrompt({ titulo: 'Locações', rotulo: 'Justificativa da decisão (obrigatória):' })); if (!justification) return;
+    const justification = (await cxPrompt({ titulo: dec === '1' ? 'Aprovar prorrogação' : 'Rejeitar prorrogação', rotulo: 'Justificativa da decisão', obrigatorio: true, dica: 'Obrigatória. Fica registrada com o seu nome.' })); if (!justification) return; // 195 (P-192d): vazio avisa e o diálogo fica aberto
     const body = { decision: dec === '1' ? 'aprovar' : 'rejeitar', justification };
     if (dec === '1') {
       if (m.perms.contratos && e.contract_id) body.issue_amendment = (await dsConfirm({ titulo: 'Locações', texto: 'Emitir também o ADITIVO DE PRAZO do contrato (texto congelado, para aceite do cliente)?' }));
@@ -179,7 +179,7 @@
     catch (err) {
       if (err.data?.code !== 'SEM_DISPONIBILIDADE') return fail(err);
       if (!(await dsConfirm({ titulo: 'Locações', texto: `${err.message}\n\nAprovar com OVERBOOKING consciente?` }))) return;
-      const r = (await cxPrompt({ titulo: 'Locações', rotulo: 'Como a vaga será resolvida? (mínimo 10 letras)' })); if (!r) return;
+      const r = (await cxPrompt({ titulo: 'Aprovar com overbooking', rotulo: 'Como a vaga será resolvida?', obrigatorio: true, min: 10, dica: 'Obrigatório, com pelo menos 10 letras.' })); if (!r) return;
       try { await api(`/api/rent/prorrogacoes/${e.id}/decidir`, { method: 'POST', body: { ...body, overbooking: true, overbooking_reason: r } }); toast('Prorrogação aprovada com overbooking'); done(); } catch (e2) { fail(e2); }
     }
   }
@@ -204,7 +204,7 @@
     const what = c.kind === 'upgrade' ? `acréscimo de ${money(abs)}` : c.kind === 'downgrade' ? `redução de ${money(abs)}` : 'sem diferença de valor';
     const dec = await cxEscolher({ titulo: 'Troca de categoria', texto: `Pedido ${c.reservation_code || ''}: ${c.from_category} → ${c.to_category} a partir de ${fmtDT2(c.effective_at)}.\nCalculado pelos preços congelados: ${what} (${c.remaining_days} de ${c.total_days} diárias).`, rotulo: 'Decisão', opcoes: [{ value: '1', label: 'Aprovar' }, { value: '2', label: 'Rejeitar' }], confirmar: 'Continuar' });
     if (dec !== '1' && dec !== '2') return;
-    const justification = (await cxPrompt({ titulo: 'Locações', rotulo: 'Justificativa da decisão (obrigatória; se mudar o valor, explique):' })); if (!justification) return;
+    const justification = (await cxPrompt({ titulo: dec === '1' ? 'Aprovar troca de veículo' : 'Rejeitar troca de veículo', rotulo: 'Justificativa da decisão', obrigatorio: true, dica: 'Obrigatória. Se mudar o valor, explique. Fica registrada com o seu nome.' })); if (!justification) return; // 195 (P-192d)
     const body = { decision: dec === '1' ? 'aprovar' : 'rejeitar', justification };
     if (dec === '1') {
       if (abs > 0) {
@@ -220,7 +220,7 @@
     catch (err) {
       if (err.data?.code !== 'SEM_DISPONIBILIDADE') return fail(err);
       if (!(await dsConfirm({ titulo: 'Locações', texto: `${err.message}\n\nAprovar com OVERBOOKING consciente?` }))) return;
-      const r = (await cxPrompt({ titulo: 'Locações', rotulo: 'Como a vaga será resolvida? (mínimo 10 letras)' })); if (!r) return;
+      const r = (await cxPrompt({ titulo: 'Aprovar com overbooking', rotulo: 'Como a vaga será resolvida?', obrigatorio: true, min: 10, dica: 'Obrigatório, com pelo menos 10 letras.' })); if (!r) return;
       try { await api(`/api/rent/trocas/${c.id}/decidir`, { method: 'POST', body: { ...body, overbooking: true, overbooking_reason: r } }); toast('Troca aprovada com overbooking'); done(); } catch (e2) { fail(e2); }
     }
   }

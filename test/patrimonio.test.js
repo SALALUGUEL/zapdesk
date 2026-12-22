@@ -92,7 +92,7 @@ test('Patrimônio: categorias sugeridas só por clique, com a referência da IN 
   const info = r.list.find((c) => c.name === 'Equipamentos de informática');
   assert.equal(info.useful_life_months, 60);
   assert.match(info.reference_rate, /1\.700\/2017/);
-  assert.match(info.reference_note, /P-18/);
+  assert.match(info.reference_note, /conferir com o contador/);
   const mov = r.list.find((c) => c.name === 'Móveis e utensílios');
   const ed = pat.updateCategory(1, gestor, mov.id, { useful_life_months: 120, residual_pct: '0', expense_account_id: despesa, accum_account_id: acumulada });
   assert.equal(ed.expense_account_id, despesa);

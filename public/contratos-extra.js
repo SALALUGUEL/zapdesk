@@ -281,7 +281,7 @@
       ${podeNova ? `<details class="fr-box"><summary>🔒 Registrar caução</summary><form class="rep-filters fr-form" data-cau-new>
         <label>Valor (R$) <input name="valor" inputmode="decimal" value="${(cfg.valor_padrao_cents / 100).toFixed(2).replace('.', ',')}" /></label>
         <label>Forma <select name="forma">
-          <option value="cartao" ${cfg.cartao_disponivel ? '' : 'disabled'}>Cartão — pré-autorização (link para o cliente)${cfg.cartao_disponivel ? '' : ' — aguardando P-05'}</option>
+          <option value="cartao" ${cfg.cartao_disponivel ? '' : 'disabled'}>Cartão — pré-autorização (link para o cliente)${cfg.cartao_disponivel ? '' : ' — aguardando a integração de pagamento (chave do Asaas)'}</option>
           <option value="dinheiro" ${cfg.cartao_disponivel ? '' : 'selected'}>Dinheiro (recebido no balcão)</option><option value="pix">Pix (recebido)</option><option value="deposito">Depósito / transferência (recebido)</option></select></label>
         <label>Observação <input name="observacao" placeholder="Opcional (caução manual)" /></label>
         <button class="btn primary">Registrar</button></form>
@@ -300,27 +300,29 @@
       return run(() => api(`/api/frota/caucao/saida/${use.id}/manual`, { method: 'POST', body: { ...body, forma: fd.forma.value, observacao: fd.observacao.value } }), 'Caução registrada');
     });
     slot.querySelectorAll('[data-cau-copy]').forEach((b) => b.onclick = async () => {
-      try { await navigator.clipboard.writeText(b.dataset.cauCopy); toast('Link copiado: envie ao cliente pelo WhatsApp'); } catch { (await cxPrompt({ titulo: 'Contratos', rotulo: 'Copie o link e envie ao cliente:', valor: b.dataset.cauCopy })); }
+      try { await navigator.clipboard.writeText(b.dataset.cauCopy); toast('Link copiado: envie ao cliente pelo WhatsApp'); } catch { (await cxPrompt({ titulo: 'Link da caução no cartão', rotulo: 'Copie o link e envie ao cliente:', valor: b.dataset.cauCopy })); }
     });
     slot.querySelectorAll('[data-cau-upd]').forEach((b) => b.onclick = () => run(async () => { const r = await api(`/api/frota/caucao/${b.dataset.cauUpd}/atualizar`, { method: 'POST' }); toast(`Asaas: ${r.consulta.status_asaas || '—'}`); }));
     slot.querySelectorAll('[data-cau-cap]').forEach((b) => b.onclick = async () => {
       const d = x.list.find((y) => y.id === Number(b.dataset.cauCap));
-      const valor = (await cxPrompt({ titulo: 'Contratos', texto: `Quanto ${d.method === 'cartao' ? 'capturar' : 'reter'}? (até ${money(d.amount_cents)}; vazio = total)`, rotulo: 'Resposta', valor: '' }));
+      const valor = (await cxPrompt({ titulo: d.method === 'cartao' ? 'Capturar caução do cartão' : 'Reter caução', texto: `Quanto ${d.method === 'cartao' ? 'capturar' : 'reter'}? (até ${money(d.amount_cents)}; vazio = total)`, rotulo: 'Resposta', valor: '' }));
       if (valor === null) return;
       const tipos = Object.entries(cfg.motivos);
-      const pick = await cxEscolher({ titulo: 'Contratos', rotulo: 'Motivo', opcoes: tipos.map(([, l], i) => ({ value: String(i + 1), label: l })), valor: '1' });
+      const pick = await cxEscolher({ titulo: d.method === 'cartao' ? 'Capturar caução do cartão' : 'Reter caução', rotulo: 'Motivo', opcoes: tipos.map(([, l], i) => ({ value: String(i + 1), label: l })), valor: '1' });
       if (pick === null) return;
       const t = tipos[Number(pick) - 1];
       if (!t) { dsToast('Opção inválida', 'warn'); return; }
-      const motivo = (await cxPrompt({ titulo: 'Contratos', rotulo: 'Descreva o motivo (ex.: risco na porta, orçamento nº 123):', valor: '' }));
+      const motivo = (await cxPrompt({ titulo: d.method === 'cartao' ? 'Capturar caução do cartão' : 'Reter caução', rotulo: 'Descreva o motivo (ex.: risco na porta, orçamento nº 123):', valor: '' }));
       if (motivo === null) return;
-      if (!(await dsConfirm({ titulo: 'Contratos', texto: `Confirmar ${d.method === 'cartao' ? 'captura no cartão' : 'retenção'} de ${valor ? `R$ ${valor}` : money(d.amount_cents)} (${t[1]})?` }))) return;
-      run(() => api(`/api/frota/caucao/${d.id}/capturar`, { method: 'POST', body: { valor, motivo_tipo: t[0], motivo } }), 'Caução capturada');
+      if (!(await dsConfirm({ titulo: d.method === 'cartao' ? 'Capturar caução do cartão' : 'Reter caução', confirmar: d.method === 'cartao' ? 'Capturar' : 'Reter', texto: `Confirmar ${d.method === 'cartao' ? 'captura no cartão' : 'retenção'} de ${valor ? `R$ ${valor}` : money(d.amount_cents)} (${t[1]})?` }))) return;
+      run(() => api(`/api/frota/caucao/${d.id}/capturar`, { method: 'POST', body: { valor, motivo_tipo: t[0], motivo } }), d.method === 'cartao' ? 'Caução capturada' : 'Caução retida'); // 195 (P-192c): "capturada" só no cartão
     });
     slot.querySelectorAll('[data-cau-lib]').forEach((b) => b.onclick = async () => {
-      const motivo = (await cxPrompt({ titulo: 'Contratos', rotulo: 'Observação da liberação (opcional):', valor: 'Devolvido sem pendências' }));
+      const d = x.list.find((y) => y.id === Number(b.dataset.cauLib)) || {};
+      const cartao = d.method === 'cartao';
+      const motivo = (await cxPrompt({ titulo: cartao ? (d.status === 'aguardando' ? 'Cancelar link da caução' : 'Liberar caução do cartão') : 'Devolver caução ao cliente', rotulo: cartao ? 'Observação da liberação (opcional):' : 'Observação da devolução (opcional):', valor: 'Devolvido sem pendências' }));
       if (motivo === null) return;
-      run(() => api(`/api/frota/caucao/${b.dataset.cauLib}/liberar`, { method: 'POST', body: { motivo } }), 'Caução liberada');
+      run(() => api(`/api/frota/caucao/${b.dataset.cauLib}/liberar`, { method: 'POST', body: { motivo } }), cartao ? (d.status === 'aguardando' ? 'Link da caução cancelado' : 'Caução liberada') : 'Caução devolvida ao cliente');
     });
     slot.querySelector('[data-cau-cfg]')?.addEventListener('submit', (e) => { e.preventDefault(); run(() => api('/api/frota/caucao/config', { method: 'PUT', body: { prazo_dias: Number(e.target.elements.prazo_dias.value) } }), 'Prazo salvo'); });
     slot.querySelector('[data-cau-asaas]')?.addEventListener('click', () => run(() => api('/api/frota/caucao/config/aplicar-asaas', { method: 'POST' }), 'Prazo gravado no Asaas'));

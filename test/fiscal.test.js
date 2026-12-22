@@ -297,7 +297,7 @@ test('obrigações: vencimento configurável (dia útil), calendário por regime
   const op = dash.dashboard(1, { period: '30d' }).operacao.fiscal;
   assert.ok(op && typeof op.a_conferir === 'number' && typeof op.obrigacoes_vencendo === 'number');
   assert.equal(op.a_conferir, fis.listAssessments(1, leitor, { status: 'rascunho' }).length);
-  assert.match(op.nfse, /P-11/);
+  assert.match(op.nfse, /bloqueada — falta o certificado digital/); assert.doesNotMatch(op.nfse, /P-11/); // 195
   assert.equal(dash.dashboard(2, { period: '30d' }).operacao.fiscal, null, 'outra empresa sem dados: sem cartão');
 });
 

@@ -120,7 +120,7 @@ export function generateReservation(cid, actor, contractId, b = {}) {
   } else if (scope) throw fail('UNIDADE_OBRIGATORIA', 'Escolha a unidade do pedido (uma das suas unidades)');
   const extra = String(b.notes || '').trim().slice(0, 1500);
   const pelaTabela = !reservaPeloContratado(cid) || !(c.daily_cents > 0);
-  const notes = `Gerado do contrato público ${contractLabel(c)} (146). ${pelaTabela ? `Cotação pela Tabela de preços${reservaPeloContratado(cid) ? ' (o contrato não tem o valor contratado da diária: informe em Editar contrato)' : ''}: conferir o preço contratado com o órgão na análise.` : `Cotação pelo VALOR CONTRATADO (diária de ${(c.daily_cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} por veículo, decisão P-61).`}${extra ? `\n${extra}` : ''}`;
+  const notes = `Gerado do contrato público ${contractLabel(c)} (146). ${pelaTabela ? `Cotação pela Tabela de preços${reservaPeloContratado(cid) ? ' (o contrato não tem o valor contratado da diária: informe em Editar contrato)' : ''}: conferir o preço contratado com o órgão na análise.` : `Cotação pelo VALOR CONTRATADO (diária de ${(c.daily_cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} por veículo, decisão do dono).`}${extra ? `\n${extra}` : ''}`;
   const r = db.transaction(() => {
     const req = createRequest(cid, actor, {
       model_id: model.id, km_package: String(b.km_package), start_at: startAt, end_at: endAt,

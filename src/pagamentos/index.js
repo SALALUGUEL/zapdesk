@@ -113,7 +113,7 @@ export function estado(cid) {
     provider: PROVIDER, label: GATEWAYS[PROVIDER].label, ambiente: amb, ambiente_label: AMBIENTES[amb],
     chave_configurada: chave, token_configurado: token, pronto: chave, baixa_automatica: chave && token,
     situacao: !chave ? 'bloqueada' : !token ? 'pendente' : 'ativa',
-    aviso: !chave ? 'Bloqueada — falta a chave de API do Asaas (P-05). O dono cola a chave na Central de integrações; nada é gerado nem simulado.'
+    aviso: !chave ? 'Bloqueada — falta a chave de API do Asaas. O dono cola a chave na Central de integrações; nada é gerado nem simulado.'
       : !token ? 'Chave guardada, mas falta o token do webhook: a cobrança é gerada, porém a baixa automática não acontece (use "Atualizar" na cobrança).'
         : amb === 'sandbox' ? 'Ambiente de TESTES (sandbox): as cobranças não valem de verdade.' : null,
     tipos: TIPOS,

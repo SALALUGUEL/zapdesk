@@ -281,7 +281,7 @@
     } else if (a === 'gcondutor') {
       try { const r = await api(`/api/crm/pessoas/clientes/${c.id}/gerar-condutor`, { method: 'POST', body: {} }); dsToast(r.cnh_faltando.length ? `Condutor criado. Complete a CNH: ${r.cnh_faltando.join(', ')}` : 'Condutor criado', r.cnh_faltando.length ? 'warn' : 'ok'); recar(c, box); } catch (err) { toastErr(err); }
     } else if (a === 'gfornecedor') {
-      try { const r = await api(`/api/crm/pessoas/clientes/${c.id}/gerar-fornecedor`, { method: 'POST', body: {} }); dsToast(r.ja_existia ? 'Já existe fornecedor com este documento' : 'Fornecedor criado (em análise)'); } catch (err) { toastErr(err); }
+      try { const r = await api(`/api/crm/pessoas/clientes/${c.id}/gerar-fornecedor`, { method: 'POST', body: {} }); dsToast(r.ja_existia ? 'Já existe fornecedor com este documento: nada foi criado' : 'Fornecedor criado (em análise)', r.ja_existia ? 'warn' : 'ok'); /* 195 (P-192d): aviso de atenção, não de sucesso */ } catch (err) { toastErr(err); }
     } else if (a === 'acordo') {
       const cat = await api('/api/lion/catalog').catch(() => ({}));
       const cats = cat.categories || []; const models = cat.models || [];

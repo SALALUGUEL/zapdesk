@@ -2,7 +2,7 @@
 
 Botão **🤝 Licenciados** na barra lateral (computador). Ele **só aparece para a matriz (SAL)**: usuários da empresa 1 com "Licenciamento: ver" (o administrador tem sempre) ou o superadministrador. O administrador de qualquer outra empresa, inclusive a de um licenciado, **não** vê o botão nem consegue usar as rotas. Alterar exige "Licenciamento: gerenciar". As duas permissões são **só de pessoas**: o Lion nunca recebe.
 
-**Nada comercial vem pré-cadastrado.** Não há planos, valores, percentuais de royalty, territórios nem cláusulas prontos. A SAL preenche quando decidir o modelo comercial (pendência **P-22**). Até lá, a tela mostra **"definir (P-22)"**.
+**Nada comercial vem pré-cadastrado.** Não há planos, valores, percentuais de royalty, territórios nem cláusulas prontos. A SAL preenche quando decidir o modelo comercial . Até lá, a tela mostra **"a definir pela SAL"**.
 
 Código: `src/licenciamento.js` (migração `062_licenciamento`), tela `public/licenciamento.js`, rotas `/api/licenciamento`, testes `test/licenciamento.test.js`.
 
@@ -46,7 +46,7 @@ O núcleo antigo do atendimento (conversas, mensagens, respostas rápidas, etiqu
 
 - Nome, descrição e **módulos incluídos**, escolhidos na lista dos módulos que já existem na plataforma (atendimento, comercial, CRM, contratos, solicitações/portais, frota, manutenção, sinistros, logística, licitações, financeiro, caixa, faturamento, compras, RH, jurídico, contabilidade, fiscal, orçamento/BI, precificação, compliance, integrações, qualidade, tarefas, empresas/unidades).
 - **Limites:** usuários, carros e unidades. Vazio = limite não definido.
-- **Valores:** taxa de adesão (R$), mensalidade (R$), royalty (%) e base do royalty (texto). **Ficam vazios até a SAL preencher**: na tela aparecem "definir (P-22)". O sistema não sugere nenhum valor.
+- **Valores:** taxa de adesão (R$), mensalidade (R$), royalty (%) e base do royalty (texto). **Ficam vazios até a SAL preencher**: na tela aparece "a definir pela SAL". O sistema não sugere nenhum valor.
 - Mudar módulos ou limites do plano atualiza a empresa de todos os licenciados dele.
 - Arquivar só é possível quando nenhum licenciado em prospecção, ativo ou suspenso usa o plano.
 

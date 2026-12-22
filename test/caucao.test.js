@@ -90,7 +90,7 @@ test('Caução: migração 085 e, SEM chave do Asaas, o cartão fica "aguardando
   const r = await call('GET', `/api/frota/caucao/saida/${u.id}`, 2);
   assert.equal(r.status, 200, r.text);
   assert.equal(r.json.config.cartao_disponivel, false);
-  assert.match(r.json.config.aviso_cartao, /aguardando P-05/);
+  assert.match(r.json.config.aviso_cartao, /aguardando a integração de pagamento/); assert.doesNotMatch(r.json.config.aviso_cartao, /P-05/); // 195
   assert.equal(r.json.config.valor_padrao_cents, 100000, 'padrão vem da regra "caucao" do contrato');
   const antes = fake.calls.length;
   const g = await call('POST', `/api/frota/caucao/saida/${u.id}/cartao`, 2, {});

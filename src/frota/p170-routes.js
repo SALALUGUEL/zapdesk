@@ -119,6 +119,7 @@ export function frotaPatrimonioRouter({ auth }) {
   r.get('/os-relatorio.csv', auth, wrap((req) => ({ __csv: O.reportCsv(cid(req), actor(req), { from: String(req.query.from || ''), to: String(req.query.to || '') }), name: 'ordens-de-servico.csv' })));
   r.get('/autorizacoes-saida', auth, wrap((req) => O.listExitAuths(cid(req), actor(req), { vehicle_id: String(req.query.vehicle_id || '') })));
   r.post('/autorizacoes-saida', auth, wrap((req) => O.createExitAuth(cid(req), actor(req), body(req))));
+  r.get('/os-busca', auth, wrap((req) => O.searchOs(cid(req), actor(req), String(req.query.q || '')))); // 195 (P-192e): pelo número da OS ou pela placa
   r.get('/os/:id', auth, wrap((req) => O.osExtra(cid(req), actor(req), req.params.id)));
   r.put('/os/:id', auth, wrap((req) => O.updateOsExtra(cid(req), actor(req), req.params.id, body(req))));
   r.put('/os/:id/itens', auth, wrap((req) => O.setItemsFull(cid(req), actor(req), req.params.id, body(req).items)));

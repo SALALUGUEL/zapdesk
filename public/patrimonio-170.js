@@ -282,9 +282,27 @@
   // ------------------------------------------------------------------ OS / sinistro / plano / compra por número
   async function renderComp() {
     const el = body();
-    el.innerHTML = `<p class="ds-hint">Campos do LOCAVIA que completam telas que já existem na SAL. Informe o número interno (id) do registro.</p>
-      <form class="ds-toolbar" id="p170CpF"><label>Registro <select name="k"><option value="os">Ordem de serviço</option><option value="sin">Sinistro</option><option value="plano">Plano de manutenção</option><option value="compra">Requisição / OC</option><option value="desm">Desmobilização</option></select></label><label>Id <input name="id" inputmode="numeric" required size="6"></label><button class="btn">Abrir</button></form><div id="p170CpOut"></div>`;
-    el.querySelector('#p170CpF').onsubmit = (e) => { e.preventDefault(); const b = readForm(e.target); ({ os: osPanel, sin: sinPanel, plano: planoPanel, compra: compraPanel, desm: desmPanel })[b.k](b.id).catch((x) => dsError(el.querySelector('#p170CpOut'), x)); };
+    // 195 (P-192e): a OS é achada pelo NÚMERO DA OS (OS-00012) ou pela PLACA — a tela pedia o número interno (id) do registro.
+    el.innerHTML = `<p class="ds-hint">Campos do LOCAVIA que completam telas que já existem na SAL. A ordem de serviço é achada pelo número da OS (ex.: OS-00012) ou pela placa do carro; nos demais registros, informe o número do registro.</p>
+      <form class="ds-toolbar" id="p170CpF"><label>Registro <select name="k"><option value="os">Ordem de serviço</option><option value="sin">Sinistro</option><option value="plano">Plano de manutenção</option><option value="compra">Requisição / OC</option><option value="desm">Desmobilização</option></select></label><label><span data-cp-rot>Número da OS ou placa</span> <input name="id" required size="14" maxlength="20" placeholder="OS-00012 ou ABC1D23" autocomplete="off"></label><button class="btn">Abrir</button></form><div id="p170CpOut"></div>`;
+    const form = el.querySelector('#p170CpF');
+    const ajustar = () => {
+      const eOs = form.elements.k.value === 'os'; const inp = form.elements.id;
+      form.querySelector('[data-cp-rot]').textContent = eOs ? 'Número da OS ou placa' : 'Número do registro';
+      inp.placeholder = eOs ? 'OS-00012 ou ABC1D23' : 'ex.: 12'; inp.inputMode = eOs ? 'text' : 'numeric'; inp.size = eOs ? 14 : 6;
+    };
+    form.elements.k.onchange = () => { form.elements.id.value = ''; ajustar(); };
+    form.onsubmit = async (e) => {
+      e.preventDefault(); const b = readForm(form); const o = el.querySelector('#p170CpOut');
+      try {
+        if (b.k !== 'os') return await ({ sin: sinPanel, plano: planoPanel, compra: compraPanel, desm: desmPanel })[b.k](b.id);
+        const r = await api(`${API}/os-busca?q=${encodeURIComponent(b.id)}`);
+        if (!r.list.length) return dsEmpty(o, { icone: '🔎', titulo: 'Nenhuma ordem de serviço encontrada', texto: r.por === 'numero' ? 'Confira o número da OS (ex.: OS-00012) ou procure pela placa do carro.' : 'Nenhuma OS para esta placa. Confira a placa ou procure pelo número da OS.' });
+        if (r.list.length === 1) return await osPanel(r.list[0].id);
+        o.innerHTML = `<p class="ds-hint">${r.list.length} ordens de serviço ${r.por === 'placa' ? 'desta placa' : 'com este número'} (as mais novas primeiro). Escolha uma:</p>${table(['OS', 'Placa', 'Tipo', 'Situação', 'Aberta em', 'Oficina', ''], r.list.map((w) => `<tr><td><b>${esc(w.code)}</b></td><td>${esc(w.plate)}</td><td>${esc(w.kind_label)}</td><td>${dsBadge(w.status)}</td><td>${esc(String(w.opened_date || '').split('-').reverse().join('/'))}</td><td>${esc(w.supplier_name || '—')}</td><td><button type="button" class="btn small" data-cp-os="${w.id}">Abrir</button></td></tr>`))}`;
+        o.querySelectorAll('[data-cp-os]').forEach((bt) => (bt.onclick = () => osPanel(bt.dataset.cpOs).catch((x) => dsError(o, x))));
+      } catch (x) { dsError(o, x); }
+    };
   }
   const out = () => body().querySelector('#p170CpOut');
   const saveForm = (form, url, method, after) => { form.onsubmit = async (e) => { e.preventDefault(); try { await api(url, { method, body: readForm(form) }); dsToast('Salvo'); after(); } catch (x) { err(x); } }; };
@@ -296,7 +314,7 @@
       <div class="ds-form-actions"><button class="btn">Salvar dados da OS</button></div></form>
       <h4 class="ds-section-title">Itens</h4>${table(['Item', 'Tipo', 'Grupo de despesa', 'Qtde', 'Total', 'Reembolsável'], w.items.map((i) => `<tr><td>${esc(i.description)}</td><td>${esc(m.service_kinds[i.service_kind] || '')}</td><td>${esc(i.expense_group_name || '')}</td><td>${String(i.qty).replace('.', ',')}</td><td class="ds-num">${money(i.total_cents)}</td><td>${i.reimbursable ? `Sim (${money(i.reimburse_cents ?? i.total_cents)})` : 'Não'}</td></tr>`))}
       <div class="ds-toolbar"><button class="btn ghost" type="button" data-os="gerar-compra">Gerar requisição de compra</button><button class="btn ghost" type="button" data-os="gerar-pagamentos">Gerar pagamentos (rascunho)</button><button class="btn ghost" type="button" data-os="liberar-faturamento">Liberar para faturamento</button><button class="btn ghost" type="button" data-os="replicar">Replicar</button></div>
-      <p class="ds-hint">Formas de pagamento da OS externa e itens completos: use a API /os/${w.id}/pagamentos e /os/${w.id}/itens (a tela de OS da Manutenção continua a principal).</p>`;
+      <p class="ds-hint">As formas de pagamento da OS externa e a lista completa de itens são lançadas na tela da OS, em 🔧 Manutenção (ela continua a principal). Aqui ficam só os campos que completam a OS.</p>`;
     saveForm(out().querySelector('#p170OsF'), `${API}/os/${w.id}`, 'PUT', () => osPanel(w.id));
     out().querySelectorAll('[data-os]').forEach((b) => (b.onclick = async () => { try { const r = await api(`${API}/os/${w.id}/${b.dataset.os}`, { method: 'POST', body: {} }); dsToast('Feito'); osPanel(r.id && b.dataset.os === 'replicar' ? r.id : w.id); } catch (x) { err(x); } }));
   }

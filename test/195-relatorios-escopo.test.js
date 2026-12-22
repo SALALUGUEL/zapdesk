@@ -285,3 +285,33 @@ test('indicadores do BI (tela e exportação) e Diretoria: a restrita continua s
   const csv = await call('GET', `/api/bi/indicadores.csv?${MES()}&cabecalho=1`, null, restrita, true);
   assert.equal(csv.status, 200); assert.match(csv.text, /Minhas unidades/);
 });
+
+// 195 (P-192e): Patrimônio da frota › OS — a OS é achada pelo número da OS ou pela placa (antes: número interno do registro)
+test('195 OS: busca pelo número da OS ou pela placa, respeitando a unidade de quem procura', async () => {
+  const busca = (q, c) => get(`/api/frota-patrimonio/os-busca?q=${encodeURIComponent(q)}`, c);
+  for (const q of ['OS-00002', 'os 2', '2', 'OS-2', 'nº 00002']) {
+    const r = await busca(q, adm);
+    assert.equal(r.status, 200, r.text); assert.equal(r.body.por, 'numero');
+    assert.deepEqual(r.body.list.map((w) => [w.code, w.plate]), [['OS-00002', 'SUL2B22']], q);
+  }
+  for (const q of ['SUL2B22', 'sul-2b22', 'sul2']) {
+    const r = await busca(q, adm);
+    assert.equal(r.body.por, 'placa'); assert.deepEqual(r.body.list.map((w) => w.code), ['OS-00002'], q);
+    // o painel abre pelo id que a busca devolveu — a pessoa nunca digita o id
+    const os = await get(`/api/frota-patrimonio/os/${r.body.list[0].id}`, adm);
+    assert.equal(os.status, 200); assert.equal(os.body.code, 'OS-00002');
+  }
+  assert.deepEqual((await busca('ZZZ9Z99', adm)).body.list, []);
+  assert.deepEqual((await busca('OS-00777', adm)).body.list, []);
+  assert.equal((await busca('', adm)).status, 400);
+  assert.match((await busca('a', adm)).body.error || '', /número da OS|placa/);
+  // restrita à Unidade Sul: acha a OS do carro da Sul; a da Norte e a do carro sem unidade não aparecem (nem pelo número, nem pela placa)
+  assert.deepEqual((await busca('SUL2B22', restrita)).body.list.map((w) => w.code), ['OS-00002']);
+  for (const q of ['OS-00001', 'NRT1A11', 'OS-00004', 'SEM0N00']) {
+    const r = await busca(q, restrita);
+    assert.equal(r.status, 200); assert.deepEqual(r.body.list, [], q); assert.doesNotMatch(r.text, VAZOU);
+  }
+  assert.deepEqual((await busca('OS-00001', adm)).body.list.map((w) => w.plate), ['NRT1A11']);
+  // sem sessão não busca
+  assert.equal((await busca('OS-00002', null)).status, 401);
+});

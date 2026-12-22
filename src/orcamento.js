@@ -1125,6 +1125,7 @@ export function meta(cid, actor) {
     cost_centers: canSee ? ccAll(cid).filter((c) => c.active).map((c) => ({ id: c.id, code: c.code, name: c.name, label: ccLabel(c), parent_id: c.parent_id })) : [],
     units: canSee ? db.prepare('SELECT id, name FROM units WHERE company_id = ? AND active = 1 ORDER BY name').all(cid) : [],
     // filtro "Unidade" do hub de relatórios (funil e contratos por unidade, 108): o restrito só vê as suas
+    report_restricted: canReports ? !!scopeOf(actor, cid) : false, // 195: a tela diz "Minhas unidades" no lugar de "Todas"
     report_units: canReports ? (() => { const sc = scopeOf(actor, cid); return db.prepare('SELECT id, name FROM units WHERE company_id = ? AND active = 1 ORDER BY name').all(cid).filter((x) => !sc || sc.includes(x.id)); })() : [],
     entities: db.prepare('SELECT id, razao, fantasia, cnpj FROM legal_entities WHERE company_id = ? AND active = 1 ORDER BY is_default DESC, razao').all(cid).map((e) => ({ id: e.id, label: entityName(e) })),
   };

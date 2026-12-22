@@ -153,7 +153,7 @@
     const m = cx.meta;
     let d;
     try { d = await api('/api/compliance/retencao'); } catch (err) { el('cmpRet').innerHTML = `<p>${esc(err.message)}</p>`; return; }
-    el('cmpRet').innerHTML = `<div class="pt-new" style="border-left:4px solid #b8860b"><b>⚖️ Prazos a confirmar com o contador e o jurídico (pendência P-17).</b>
+    el('cmpRet').innerHTML = `<div class="pt-new" style="border-left:4px solid #b8860b"><b>⚖️ Prazos a confirmar com o contador e o jurídico.</b>
       <br><small>Os prazos começam vazios de propósito. O sistema <b>só relata</b> o que passou do prazo para uma pessoa decidir caso a caso: nada é apagado, anonimizado ou arquivado automaticamente por estas políticas.
       ${d.lgpd_auto_on ? `<br>⚠️ A anonimização automática antiga de clientes (Ajustes › LGPD) está <b>ligada</b> (${d.lgpd_auto_months} meses) e continua funcionando como antes, separada destas políticas.` : '<br>A anonimização automática antiga de clientes (Ajustes › LGPD) está desligada.'}</small></div>
       <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Categoria de dado</th><th>Prazo</th><th>Base legal</th><th>Ao vencer</th><th>Confirmado por</th><th></th></tr>

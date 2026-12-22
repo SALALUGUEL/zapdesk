@@ -254,7 +254,7 @@ test('lote mensal ao escritório: conferência, zip registrado com hash, versão
   const leia = files['LEIA-ME.txt'].toString('utf8');
   assert.match(leia, /PROVISÓRIO/);
   assert.match(leia, /Para: Agilize/);
-  assert.match(leia, /P-18/);
+  assert.match(leia, /confirmação com o contador/); assert.doesNotMatch(leia, /P-18/); // 195: sem o código interno
   const crypto = await import('node:crypto');
   assert.ok(leia.includes(crypto.createHash('sha256').update(files['lancamentos.csv']).digest('hex')), 'hash do CSV no LEIA-ME');
   assert.match(files['lancamentos.csv'].toString('utf8'), /Aluguel do mês/);
