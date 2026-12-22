@@ -115,6 +115,7 @@ export const PERMISSIONS = {
   'fleet.faturar': 'Contrato Master Fleet/CaaS (167): calcular, fechar e reabrir ciclos, gerar RASCUNHOS de fatura (inclusive antecipada) e medições',
   'fleet.aprovar': 'Contrato Master Fleet/CaaS (167): APROVAR o rascunho (emite a fatura/recibo/nota de débito; fatura exige também faturamento.emitir), aprovar/reprovar medição e a configuração',
   'credito.analisar': 'CRM (169): registrar a análise de crédito do cliente (resultado, limite e validade) e mudar a situação do cadastro (aprovado, em débito, bloqueado)',
+  'precos.calendario': 'Tarifa por calendário (183): ligar/desligar e alterar o acréscimo de fim de semana, feriados e datas comemorativas da empresa',
   'precos.acordos': 'Tarifas Acordo (169): cadastrar, alterar e desativar o preço combinado por cliente (diária fixa ou % de desconto, por categoria e vigência)',
   'frota.taxas.pagar': 'Taxas do veículo (169): GERAR as contas a pagar de IPVA, licenciamento, seguro obrigatório e outras taxas, e estornar',
   'crm.desbloquear': 'CRM (169): DESBLOQUEAR cliente bloqueado ou em débito (inadimplente), com motivo — decisão do dono (21/12/2026): só o administrador; não dê a outros sem ordem dele',
@@ -154,6 +155,7 @@ HUMAN_ONLY.add('precos.acordos'); // 169_rac (Tarifas Acordo, src/rent/rac-locav
 HUMAN_ONLY.add('frota.taxas.pagar'); // 169_frota_cadastro (contas a pagar das taxas do veículo, src/frota/cadastro-locavia.js)
 HUMAN_ONLY.add('crm.desbloquear'); // 169: desbloqueio de cliente inadimplente/bloqueado só pelo administrador (decisão do dono, 21/12/2026)
 HUMAN_ONLY.add('faturamento.substituir'); HUMAN_ONLY.add('crm.carteira'); // 174_b/174_c (src/faturamento-174.js, src/crm/carteira-174.js)
+HUMAN_ONLY.add('precos.calendario'); // 183_tarifa_calendario (src/tarifa-calendario-183.js)
 
 /** Permissões que todo atendente tem. */
 const AGENT_DEFAULT = ['reservas.ver', 'reservas.criar', 'crm.ver', 'crm.editar', 'docs.ver', 'contratos.ver', 'solicitacoes.ver', 'solicitacoes.atender', 'frota.ver'];

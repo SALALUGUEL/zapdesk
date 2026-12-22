@@ -84,6 +84,13 @@ export function changeCalc(companyId, r, toModelId, effectiveRaw) {
   try {
     nq = quoteFromCatalog(companyId, { ...input, model_id: to.id, start_at: r.start_at, end_at: r.end_at, days: null });
   } catch (e) { throw fail(e.code || 'PRECO_INDISPONIVEL', `Veículo novo sem preço completo na Tabela: ${e.message}`); }
+  // 183: reserva aprovada não ganha nem perde acréscimo de calendário na troca — o veículo novo usa, dia a dia, os mesmos
+  // percentuais CONGELADOS na proposta (ou nenhum, se a proposta não tinha), e não a regra de calendário de agora.
+  {
+    const { calendar: _agora, ...rental } = nq.rental || {};
+    const cong = q.rental?.calendar;
+    nq = { ...nq, rental: { ...rental, ...(cong && Array.isArray(cong.dayPctBp) ? { calendar: { dayPctBp: cong.dayPctBp, dias: cong.dias || [] } } : {}) } };
+  }
   // 115: com a opção de temporada ligada, os dois lados usam a temporada (proposta: % congelado; veículo novo: o da cotação de agora)
   const a = frozenTotal(companyId, q, totalDays, { startAt: r.start_at, categoryId: r.category_id });
   const b = frozenTotal(companyId, nq, totalDays, { startAt: r.start_at, categoryId: to.category_id });

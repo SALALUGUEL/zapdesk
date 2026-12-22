@@ -2,6 +2,7 @@ import { db } from '../db.js';
 import { migration } from '../core/migrate.js';
 import { companySetting } from '../core/tenancy.js';
 import { calculateQuote, countDays, KM_PACKAGES, PricingError, MAX_DISCOUNT_PCT, MAX_DAYS, seasonDayPcts } from './pricing.js';
+import { calendarioDaCotacao } from '../tarifa-calendario-183.js'; // 183: acréscimo de calendário (fim de semana, feriado, data comemorativa)
 
 // ---------------------------------------------------------------------------
 // Catálogo comercial por empresa: categorias, veículos (modelos), preços dos
@@ -182,6 +183,8 @@ export function quoteFromCatalog(companyId, input) {
     periodRates: !acordo && companySetting(companyId, 'rent_tarifa_periodo', '0') === '1' ? { weeklyCents: model.weekly_cents, monthlyCents: model.monthly_cents } : undefined,
     // 110: temporadas/feriados da Precificação só com a opção ligada (padrão: desligada = cálculo e hash de sempre)
     season: acordo ? undefined : seasonFor(companyId, model.category_id, startAt, days),
+    // 183: regra de calendário da empresa (desligada ou sem diária com acréscimo = undefined = cálculo de sempre); nunca com Tarifa Acordo
+    calendar: acordo ? undefined : calendarioDaCotacao(companyId, startAt, days),
   });
   return {
     ...q,

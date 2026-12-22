@@ -400,7 +400,7 @@ test('177 ensaio: a importação não cobrou, não avisou e não lançou nada so
   assert.deepEqual(mudaram.filter((t) => !PREVISTAS.has(t)), [], 'tabela inesperada alterada pela importação');
   for (const t of ['invoices', 'receipts', 'messages', 'conversations', 'fin_dunning_log', 'fm_billing', 'fc_drafts']) if (t in agora) assert.equal(agora[t], st.antes[t] || 0, `${t}: a importação não cria`);
   // 2) auditoria: só ações da migração (e o registro técnico da criação da reserva importada)
-  const acoes = db.prepare("SELECT DISTINCT action FROM audit_log WHERE company_id = 1 AND action NOT LIKE 'migracao.%'").pluck().all().filter((a) => !['reserva.criado', 'crm.tabela_criada', 'seguranca.2fa_regra'].includes(a));
+  const acoes = db.prepare("SELECT DISTINCT action FROM audit_log WHERE company_id = 1 AND action NOT LIKE 'migracao.%'").pluck().all().filter((a) => !['reserva.criado', 'crm.tabela_criada', 'seguranca.2fa_regra', 'tarifa_calendario.padrao_dono'].includes(a)); // 183: padrão do dono gravado pela migração 183_b
   assert.deepEqual(acoes, []);
   // 3) títulos de cliente importados: régua de cobrança PAUSADA e fora do portal do cliente
   const imp = db.prepare("SELECT * FROM fin_entries WHERE company_id = 1 AND audience = 'cliente' AND migr_batch_id IS NOT NULL").all();

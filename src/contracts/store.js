@@ -23,7 +23,7 @@ import { requirePerm, PermissionError } from '../core/permissions.js';
 import { ValidationError, NotFoundError, isCpf, isCnpj, fmtDoc, digits } from '../core/validate.js';
 import { anonymizeHooks } from '../crm/customers.js';
 import { DOC_TYPES, REQUIRED } from '../crm/documents.js';
-import { brl } from '../lion/pricing.js';
+import { brl, calendarLabel183 } from '../lion/pricing.js';
 import { customerAlerts, alertsText } from '../core/avisos-cliente.js'; // 102: aviso de restrição interna (só informa)
 import { publicar, isoS, contatoDe } from '../core/eventos.js'; // 106: webhooks de saída (nunca atrasa nem quebra)
 import { ehMarcaSal, marcaHtml, MARCA_CSS, SAL_VERMELHO, marcaOuLogo } from '../core/marca.js'; // 163: logo oficial (docs/MARCA-SAL.md)
@@ -382,8 +382,9 @@ export function saveTemplate(companyId, actor, body, note) {
 // ---------- texto ----------
 function valuesTable(q) {
   const rows = [];
-  rows.push([`Locação — ${q.days} diária(s) × ${brl(q.rental.dailyCents)}`, q.rental.season ? q.rental.baseCents : q.rental.cents]);
+  rows.push([`Locação — ${q.days} diária(s) × ${brl(q.rental.dailyCents)}`, q.rental.season || q.rental.calendar ? q.rental.baseCents : q.rental.cents]);
   if (q.rental.season) rows.push([`Temporada/feriado (${(q.rental.season.hits || []).map((h) => h.name).join(', ') || 'ajuste'}; média ${String(q.rental.season.avgPct).replace('.', ',')}%)`, q.rental.season.cents]); // 110
+  if (q.rental.calendar) rows.push([`Acréscimo de calendário (${calendarLabel183(q.rental.calendar)})`, q.rental.calendar.cents]); // 183
   if (q.km?.cents) rows.push([`Pacote de km (${q.km.label})`, q.km.cents]);
   if (q.discount?.cents) rows.push([`Desconto (${q.discount.pct}%)`, -q.discount.cents]);
   if (q.protection?.cents) rows.push([/^prote/i.test(q.protection.name) ? q.protection.name : `Proteção ${q.protection.name}`, q.protection.cents]);

@@ -42,12 +42,13 @@
   }
 
   // =================================================================== RESERVAS
-  const st = { meta: null, f: { entity_id: '', category_id: '', model_id: '', vehicle_id: '' }, from: null, days: 14, to: null, filtro: 'entregas' };
+  const st = { meta: null, f: { entity_id: '', category_id: '', model_id: '', vehicle_id: '', regional: '' }, from: null, days: 14, to: null, filtro: 'entregas' };
   async function meta() { if (!st.meta) st.meta = await api('/api/reservas-174/meta'); return st.meta; }
   function filtrosHtml(extra = '') {
     const m = st.meta; const f = st.f;
     const models = m.models.filter((x) => !f.category_id || String(x.category_id) === String(f.category_id));
     return `<div class="ds-toolbar f174-filtros">${extra}
+      ${window.regional183?.lista().length ? `<label class="ds-filter">Regional <select data-f="regional">${regional183.opcoes(f.regional)}</select></label>` : '' /* 183 */}
       <label class="ds-filter">Empresa <select data-f="entity_id">${opt(m.entities, f.entity_id, (e) => `${e.fantasia || e.razao} (${e.cnpj})`, 'Todas')}</select></label>
       <label class="ds-filter">Grupo <select data-f="category_id">${opt(m.categories, f.category_id, (c) => c.name)}</select></label>
       <label class="ds-filter">Modelo <select data-f="model_id">${opt(models, f.model_id, (x) => `${x.brand} ${x.model}${x.year ? ` ${x.year}` : ''}`)}</select></label>

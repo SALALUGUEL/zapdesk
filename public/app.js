@@ -3460,9 +3460,10 @@ async function loadDash() {
   try { d = await api(`/api/lion/dashboard?${qs}`); } catch (err) { $('#dashBody').innerHTML = `<p style="color:var(--danger)">${esc(err.message)}</p>`; return; }
   const a = d.atual, p = d.anterior, n = d.agora;
   // M07: restrito às suas unidades — etiqueta com as unidades que os cartões de frota, OS, Financeiro, caixa, RH etc. estão contando
-  const suas = d.escopo ? ` · 🔒 suas unidades: ${d.escopo.unidades.map((u) => u.name).join(', ') || 'nenhuma'}` : '';
+  const reg183 = window.regional183?.nome(window.regional183.atual('painel')); // 183: com o filtro de regional, a etiqueta diz a regional
+  const suas = d.escopo ? ` · ${reg183 ? `🗺️ regional ${reg183}` : '🔒 suas unidades'}: ${d.escopo.unidades.map((u) => u.name).join(', ') || 'nenhuma'}` : '';
   $('#dashRange').textContent = `${d.periodo.label} · comparado com o período anterior de mesmo tamanho · atualizado ${fmtDT2(d.gerado_em)}${suas}`;
-  $('#dashRange').title = d.escopo ? 'Os cartões com unidade (frota, multas, OS, sinistros, combustível, entregas, Financeiro, caixa, faturamento, RH, compras e patrimônio) contam só as suas unidades. Reservas, vendas, site, conversas e tarefas continuam sendo da empresa toda.' : '';
+  $('#dashRange').title = d.escopo ? 'Os cartões com unidade (frota, multas, OS, sinistros, combustível, entregas, Financeiro, caixa, faturamento, RH, compras e patrimônio) contam só as suas unidades (ou as da regional escolhida). Reservas, vendas, site, conversas e tarefas continuam sendo da empresa toda.' : '';
   const at = d.atendimento;
   const o = d.operacao;
   $('#dashBody').innerHTML = `
@@ -3612,7 +3613,8 @@ function quoteHtml(q, { title = 'Cotação' } = {}) {
   return `<div class="com-q-head">${v.photo ? `<img src="${esc(v.photo)}" alt="" data-sem-erro>` : ''}<div><b>${esc(`${v.brand} ${v.model}${v.year ? ` ${v.year}` : ''}`)}</b><br><span class="muted">${esc(v.category || '')} ou similar${v.passengers ? ` · ${v.passengers} lugares` : ''}</span></div></div>
     <table class="com-q">
       <tr><td colspan="2" class="muted">${q.period?.start_at ? `${fmtDT2(q.period.start_at)} → ${fmtDT2(q.period.end_at)} · ` : ''}<b>${q.days} diária${q.days > 1 ? 's' : ''}</b></td></tr>
-      <tr><td>Locação <small class="muted">(${money(q.rental.dailyCents)} × ${q.days})</small></td><td class="num">${money(q.rental.cents)}</td></tr>
+      <tr><td>Locação <small class="muted">(${money(q.rental.dailyCents)} × ${q.days})</small></td><td class="num">${money(q.rental.cents - (q.rental.calendar?.cents || 0))}</td></tr>
+      ${q.rental.calendar ? `<tr><td>Acréscimo de calendário <small class="muted">(${esc(window.calendarioRotulo183 ? calendarioRotulo183(q.rental.calendar) : 'fim de semana, feriado ou data comemorativa')})</small></td><td class="num">${money(q.rental.calendar.cents)}</td></tr>` : ''}
       <tr><td>${esc(q.km.label)} <small class="muted">${q.km.franchiseKm != null ? `franquia ${q.km.franchiseKm.toLocaleString('pt-BR')} km` : 'sem limite (tarifa do pacote 1.000 km)'}</small></td><td class="num">${money(q.km.cents)}</td></tr>
       <tr class="disc"><td>Desconto progressivo ${q.discount.pct}% <small class="muted">(sobre locação + km)</small></td><td class="num">${q.discount.cents ? `−${money(q.discount.cents)}` : money(0)}</td></tr>
       <tr class="sub"><td>Subtotal locação + km</td><td class="num">${money(q.subtotalCents)}</td></tr>
@@ -6266,11 +6268,14 @@ function renderRent() {
   $('#frRentCards').innerHTML = [
     [money(t.revenue_cents), 'Receita'], [money(t.costs_cents), 'Custos'], [money(t.result_cents), 'Resultado', t.result_cents < 0],
     [pct(t.occupancy), 'Ocupação média'], [money(t.maintenance_cents), 'Manutenção'], [t.prejuizo, 'Carros com prejuízo', t.prejuizo],
+    ...(t.adiantamento_clientes_cents ? [[money(t.adiantamento_clientes_cents), 'Adiantamento de clientes (fora da receita)']] : []), // 183 (P-54)
   ].map(([n, l, alert]) => `<div class="pt-card ${alert ? 'fr-card-alert' : ''}"><b>${n}</b><span>${l}</span></div>`).join('');
   const hints = [];
   if (t.sem_receita) hints.push(`${t.sem_receita} carro(s) ficaram locados no período sem valor de locação lançado: informe o <b>Valor da locação</b> na saída/devolução ou lance a cobrança no 💰 Financeiro com a placa.`);
   if (t.sem_custo_fixo) hints.push(`${t.sem_custo_fixo} carro(s) sem <b>custo fixo mensal</b> (parcela, rastreador e outros): preencha em Editar dados do veículo para o resultado ficar real. Seguro e IPVA vêm dos documentos do carro.`);
   if (t.fines_pending_cents) hints.push(`Multas ainda a cobrar dos clientes no período: <b>${money(t.fines_pending_cents)}</b> (não entram no resultado).`);
+  if (t.adiantamento_clientes_cents) hints.push(`<b>Adiantamento de clientes: ${money(t.adiantamento_clientes_cents)}</b> em ${t.adiantamento_clientes_n} pagamento(s) online de reserva ainda <b>sem carro retirado</b>. Não conta como receita de nenhum carro; passa para o carro utilizado quando a saída for feita.`); // 183 (P-54)
+  if (t.revenue_reserva_online_cents) hints.push(`Reservas pagas online já com carro retirado: <b>${money(t.revenue_reserva_online_cents)}</b> entraram na receita do carro utilizado.`);
   $('#frRentHint').innerHTML = hints.length ? `<ul class="muted">${hints.map((h) => `<li>${h}</li>`).join('')}</ul>` : '';
   const key = { result: 'result_cents', result_month: 'result_month_cents', occupancy: 'occupancy', revenue: 'revenue_cents', maintenance: 'maintenance_cents' }[$('#frRentSort').value];
   const list = [...d.list].sort((a, b) => (b[key] ?? -Infinity) - (a[key] ?? -Infinity));
