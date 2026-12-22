@@ -14,7 +14,6 @@
   const todayIso = () => new Date(Date.now() - 4 * 3600000).toISOString().slice(0, 10);
   const brDay = (iso) => String(iso || '').split('-').reverse().join('/');
   // 200 (P-199c): data e hora que a pessoa digita vão no formato brasileiro (dd/mm/aaaa hh:mm); o servidor recebe AAAA-MM-DDTHH:MM.
-  const brDataHora = (ts) => { const l = toLocal(ts); return l ? `${l.slice(8, 10)}/${l.slice(5, 7)}/${l.slice(0, 4)} ${l.slice(11, 16)}` : ''; };
   /** "25/12/2026 13:00" (ou só a data; aceita também o formato antigo AAAA-MM-DD HH:MM) → "2026-12-25T13:00"; texto que não é data → null. */
   const lerDataHora = (txt) => {
     const t = String(txt || '').trim(); const p2 = (n) => String(n).padStart(2, '0');
@@ -283,7 +282,7 @@
         <label>Obs. <input name="notes"></label><button class="btn primary">➕ Incluir na espera</button></form>` : ''}
       <p class="muted small-note">Ninguém é avisado sozinho: quando aparecer <b>✅ vaga</b>, avise o cliente e marque "Avisado"; "Converter" cria um pedido de reserva que passa pela aprovação normal.</p>
       <div class="table-wrap"><table class="table com-table"><tr><th>Cliente</th><th>Categoria</th><th>Período</th><th>Situação</th><th></th></tr>
-      ${r.list.map((w) => `<tr><td>${esc(w.customer_name)}${w.customer_phone ? `<br><small class="muted">${esc(w.customer_phone)}</small>` : ''}</td><td>${esc(w.category_name || '')}</td>
+      ${r.list.map((w) => `<tr><td>${esc(w.customer_name)}${w.customer_phone ? `<br><small class="muted">${esc(fmtTel(w.customer_phone))}</small>` : ''}</td><td>${esc(w.category_name || '')}</td>
         <td>${fmtDT2(w.start_at)} → ${fmtDT2(w.end_at)}${w.past ? ' <small class="error">(passou)</small>' : ''}</td>
         <td>${esc(w.status_label)} ${w.has_room ? '<b>✅ vaga</b>' : '<span class="muted">sem vaga</span>'}${w.notes ? `<br><small class="muted">${esc(w.notes)}</small>` : ''}</td>
         <td class="nowrap">${st.meta.perms.criar ? `<button type="button" class="btn small" data-rw="avisado" data-id="${w.id}">Avisado</button> <button type="button" class="btn small" data-rw="desistiu" data-id="${w.id}">Desistiu</button>
@@ -421,10 +420,11 @@
       const catOf = (id) => (com.cat?.categories || []).find((c) => c.id === id)?.name || '';
       const i = Number(await cxEscolher({ titulo: 'Trocar de categoria', rotulo: 'Trocar para qual veículo (outra categoria)?', opcoes: models.map((x, k) => ({ value: String(k + 1), label: `${catOf(x.category_id)}: ${x.brand} ${x.model}${x.year ? ` ${x.year}` : ''}` })), valor: '1' }));
       const to = models[i - 1]; if (!to) return;
-      const when = (await cxPrompt({ titulo: 'Trocar de categoria', texto: 'A partir de quando? Em branco = agora (ou a retirada, se o carro ainda não saiu).', rotulo: 'Data e hora (dd/mm/aaaa hh:mm, horário de Cuiabá)', placeholder: 'ex.: 27/12/2026 13:00', tipo: 'text', valor: '' }));
+      // 201 (P-200e): campo de data e hora nativo (seletor no celular); o leitor abaixo continua aceitando o que vier digitado
+      const when = (await cxPrompt({ titulo: 'Trocar de categoria', texto: 'A partir de quando? Em branco = agora (ou a retirada, se o carro ainda não saiu).', rotulo: 'Data e hora da troca', dica: 'dd/mm/aaaa hh:mm, horário de Cuiabá', tipo: 'datahora', valor: '' }));
       if (when === null) return;
       const effective_at = when.trim() ? lerDataHora(when) : undefined;
-      if (effective_at === null) return dsToast('Data não reconhecida. Escreva como 27/12/2026 13:00.', 'warn');
+      if (effective_at === null) return dsToast('Data não reconhecida. Informe como 27/12/2026 13:00.', 'warn');
       try {
         const sim = await api(`/api/rent/reservas/${d.id}/trocas/simular`, { method: 'POST', body: { model_id: to.id, effective_at } });
         const vaga = sim.availability.ok ? 'há carro livre da categoria nova' : `SEM carro livre da categoria nova (${sim.availability.occupied} reservado(s), ${sim.availability.blocked} bloqueado(s) de ${sim.availability.capacity})`;
@@ -435,10 +435,10 @@
       } catch (err) { fail(err); }
     });
     box.querySelector('[data-rx-ext]')?.addEventListener('click', async () => {
-      const v = (await cxPrompt({ titulo: 'Prorrogar a locação', rotulo: 'Nova data e hora de devolução (dd/mm/aaaa hh:mm, horário de Cuiabá)', tipo: 'text', valor: brDataHora(d.end_at + 86400) }));
+      const v = (await cxPrompt({ titulo: 'Prorrogar a locação', rotulo: 'Nova data e hora de devolução', dica: 'dd/mm/aaaa hh:mm, horário de Cuiabá', tipo: 'datahora', valor: toLocal(d.end_at + 86400) })); // 201 (P-200e)
       if (!v) return;
       const new_end_at = lerDataHora(v);
-      if (!new_end_at) return dsToast('Data não reconhecida. Escreva como 30/12/2026 13:00.', 'warn');
+      if (!new_end_at) return dsToast('Data não reconhecida. Informe como 30/12/2026 13:00.', 'warn');
       try {
         const sim = await api(`/api/rent/reservas/${d.id}/prorrogacoes/simular`, { method: 'POST', body: { new_end_at } });
         const vaga = sim.availability.ok ? 'há carro livre no período a mais' : `SEM carro livre no período a mais (${sim.availability.occupied} reservado(s), ${sim.availability.blocked} bloqueado(s) de ${sim.availability.capacity})`;

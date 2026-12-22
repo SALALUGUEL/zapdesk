@@ -289,7 +289,13 @@ const DIFF_KEYS = {
   fornecedor: { mais: ['baixa_juros_pagos', 'despesa_padrao'], menos: ['baixa_descontos_obtidos', 'receita_padrao'] },
 };
 /** Origens conhecidas das cobranças/pagamentos (fin_entries.source). */
-export const FIN_SOURCES = { manual: 'Manual', planilha: 'Planilha importada', manutencao: 'Manutenção (OS)', seguro: 'Seguro (apólice)', sinistro: 'Sinistro', compras: 'Compras', juridico: 'Jurídico', frota_venda: 'Venda de carro (Frota)', frota_compra: 'Compra de carro (Frota)' };
+export const FIN_SOURCES = { manual: 'Manual', planilha: 'Planilha importada', manutencao: 'Manutenção (OS)', seguro: 'Seguro (apólice)', sinistro: 'Sinistro', compras: 'Compras', juridico: 'Jurídico', frota_venda: 'Venda de carro (Frota)', frota_compra: 'Compra de carro (Frota)',
+  // 201 (P-200d): nomes de tela das demais origens de cobrança (antes saía o código, ex.: "rent_fechamento"). Só rótulo.
+  rent_fechamento: 'Fechamento de locação', rent_prorrogacao: 'Prorrogação de locação', rent_troca: 'Troca de categoria na locação', recorrente: 'Cobrança recorrente',
+  pedagio: 'Pedágio', multa_orgao: 'Multa de trânsito (órgão)', frota_taxa: 'Taxa do veículo (Frota)', frota_doc: 'Documento do veículo (Frota)', fleet_master: 'Contrato de gestão de frotas (Fleet)',
+  cartao_fatura: 'Fatura de cartão', migracao_fatura: 'Fatura migrada', migracao_alienacao: 'Financiamento migrado', saldo: 'Saldo', reserva: 'Reserva', frota: 'Frota', importacao: 'Importação' };
+/** Origem sem nome cadastrado: nunca o código cru — "nova_origem" vira "Nova origem". */
+const finSourceLabel = (s) => FIN_SOURCES[s] || String(s).replace(/_+/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
 /** PLANO SUGERIDO para locadora de veículos — SUGESTÃO para revisar com o contador; não é o plano oficial. */
 export const SUGGESTED_PLAN = [
@@ -900,7 +906,7 @@ export function listMappings(cid, actor) {
   for (const aud of ['cliente', 'fornecedor']) for (const s of ['manual']) fins.set(`fin:${aud}:${s}`, [aud, s]);
   for (const [k, v] of Object.entries(SUGGESTED_MAP)) if (k.startsWith('fin:') && v) { const [, aud, s] = k.split(':'); fins.set(k, [aud, s]); }
   for (const r of seen) if (/^[a-z_]{1,20}$/.test(r.source) && !AGREEMENT_SOURCES.has(r.source)) fins.set(`fin:${r.audience}:${r.source}`, [r.audience, r.source]);
-  const finRules = [...fins.entries()].map(([key, [aud, s]]) => ({ key, label: `${aud === 'cliente' ? 'A receber' : 'A pagar'} · origem ${FIN_SOURCES[s] || s}`, ...acc(key) }));
+  const finRules = [...fins.entries()].map(([key, [aud, s]]) => ({ key, label: `${aud === 'cliente' ? 'A receber' : 'A pagar'} · origem ${finSourceLabel(s)}`, ...acc(key) }));
   return { fixed, categories: cats, banks, fin: finRules };
 }
 

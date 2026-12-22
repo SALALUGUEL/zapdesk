@@ -1,0 +1,21 @@
+/* Frente 201 — leitura comum da auditoria (Compliance › 📜 Auditoria) e nome da permissão na matriz de acessos. */
+.aud-det { list-style: none; margin: 0; padding: 0; font-size: 13px; line-height: 1.45; }
+.aud-det li { overflow-wrap: anywhere; }
+.aud-det b { font-weight: 600; color: var(--muted); }
+.aud-det-cel { min-width: 240px; max-width: 520px; }
+.aud-tec { margin-top: 4px; font-size: 12px; }
+.aud-tec > summary { cursor: pointer; color: var(--muted); display: inline-flex; align-items: center; min-height: 28px; }
+.aud-tec-corpo { margin-top: 4px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.aud-tec-corpo pre { margin: 6px 0 0; white-space: pre-wrap; word-break: break-all; font-size: 12px; max-height: 220px; overflow: auto; }
+.seg-perm-nome { min-width: 260px; max-width: 420px; white-space: normal; font-size: 13px; }
+@media (max-width: 800px) {
+  .aud-tec > summary { min-height: 40px; }
+  /* no celular cada registro vira um cartão (o rótulo de cada célula vem do data-l) */
+  .aud-tabela, .aud-tabela tbody, .aud-tabela tr, .aud-tabela td { display: block; width: auto; }
+  .aud-tabela tr:first-child { display: none; }
+  .aud-tabela tr { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin: 0 0 8px; }
+  .aud-tabela td { border: 0 !important; padding: 2px 0 !important; max-width: none; min-width: 0; }
+  .aud-tabela td[data-l]::before { content: attr(data-l) ": "; color: var(--muted); font-size: 12px; }
+  .aud-tabela td.aud-det-cel::before { display: block; }
+  .seg-perm-nome { min-width: 180px; }
+}

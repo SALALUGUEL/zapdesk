@@ -9,6 +9,7 @@ import { atendimentoDaEmpresa } from './core/empresa-ativa.js';
 import { guardaLicenciado } from './licenciamento-regras.js';
 import { buscarManual } from './manual.js'; // 185: capítulos do Manual da plataforma
 import { carteiraDe, sqlCarteira } from './crm/carteira-197.js'; // 197: restrito à própria carteira não acha cliente de outra
+import { fmtTel } from './core/formato-tela.js'; // 201 (P-200c): telefone com máscara no subtítulo dos resultados (só exibição)
 
 // ---------------------------------------------------------------------------
 // Frente 166 — BUSCA GLOBAL da tela inicial: GET /api/busca?q=termo
@@ -190,7 +191,7 @@ export function buscaGlobal(cid, actor, q, opts = {}) {
 
   if (pode('crm.ver') && !foraDoPlano(u, '/api/crm') && hasTable('customers')) {
     tentar('clientes', () => grupo('clientes', 'Clientes', '👤', clientes(cid, termo, carteiraDe(cid, actor)), (x) => ({
-      id: x.id, titulo: x.name, sub: [x.trade_name, docFmt(x.doc), x.phone, x.city].filter(Boolean).join(' · '), abrir: { tipo: 'cliente', id: x.id } })));
+      id: x.id, titulo: x.name, sub: [x.trade_name, docFmt(x.doc), fmtTel(x.phone), x.city].filter(Boolean).join(' · '), abrir: { tipo: 'cliente', id: x.id } })));
   }
   if (pode('solicitacoes.ver') && !foraDoPlano(u, '/api/portal') && hasTable('suppliers')) {
     const ST = { em_analise: 'em análise', aprovado: 'aprovado', reprovado: 'reprovado', bloqueado: 'bloqueado' };
@@ -212,7 +213,7 @@ export function buscaGlobal(cid, actor, q, opts = {}) {
   }
   if (u.atendimento !== false && atendimentoDaEmpresa(cid) && hasTable('chats')) {
     tentar('conversas', () => grupo('conversas', 'Conversas', '💬', conversas(u, termo), (x) => ({
-      id: x.id, titulo: x.name || x.phone || 'Conversa', sub: [x.name ? x.phone : null, { fila: 'na fila', atendimento: 'em atendimento', fechada: 'fechada' }[x.status] || x.status].filter(Boolean).join(' · '), abrir: { tipo: 'conversa', id: x.id } })));
+      id: x.id, titulo: x.name || fmtTel(x.phone) || 'Conversa', sub: [x.name ? fmtTel(x.phone) : null, { fila: 'na fila', atendimento: 'em atendimento', fechada: 'fechada' }[x.status] || x.status].filter(Boolean).join(' · '), abrir: { tipo: 'conversa', id: x.id } })));
   }
   tentar('ajuda', () => {
     const a = buscarAjuda(termo, opts.ajudaArquivo);

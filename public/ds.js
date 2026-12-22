@@ -84,13 +84,18 @@
   // tipos de campo aceitos pelo dsPrompt (o resto vira texto); password/tel/email desde a 145
   const TIPOS_PROMPT = { number: 'number', date: 'date', password: 'password', tel: 'tel', email: 'email', text: 'text' };
   const AUTOCOMPLETAR = { password: 'current-password', tel: 'tel', email: 'email' };
+  // 201 (P-200e): tipo 'datahora' (ou 'datetime-local') — data e hora com o seletor/teclado nativo do aparelho. O valor entra e
+  // sai como "AAAA-MM-DDTHH:MM" (hora local, o formato do próprio campo); a pessoa vê dd/mm/aaaa hh:mm. Os outros tipos não mudam.
+  TIPOS_PROMPT.datahora = 'datetime-local'; TIPOS_PROMPT['datetime-local'] = 'datetime-local';
   /** await dsPrompt({ titulo, texto, rotulo, valor, placeholder, dica, tipo='textarea'|'text'|'date'|'number'|'password'|'tel'|'email',
    *  obrigatorio=true, min=0, selecionar=false, confirmar, cancelar, perigo }) → string|null (null = cancelou).
+   *  tipo 'datahora' (201): campo de data e hora nativo; devolve "AAAA-MM-DDTHH:MM" e mostra "dd/mm/aaaa hh:mm" no texto de apoio.
    *  selecionar: true deixa o valor já selecionado (ex.: "copie esta chave" quando a área de transferência falhou). */
   window.dsPrompt = (o = {}) => new Promise((res) => {
-    const { rotulo = 'Motivo', obrigatorio = true, min = 0, valor = '', placeholder = '', tipo = 'textarea', dica = '' } = o;
+    const { rotulo = 'Motivo', obrigatorio = true, min = 0, valor = '', placeholder = '', tipo = 'textarea' } = o;
     const fid = uid('dsdlg-f');
     const tipoInput = TIPOS_PROMPT[tipo] || 'text';
+    const dica = o.dica ?? (tipoInput === 'datetime-local' ? 'dd/mm/aaaa hh:mm' : '');
     const campo = tipo === 'textarea'
       ? `<textarea id="${fid}" rows="3" data-v placeholder="${esc(placeholder)}">${esc(valor)}</textarea>`
       : `<input id="${fid}" type="${tipoInput}" data-v value="${esc(valor)}" placeholder="${esc(placeholder)}"${AUTOCOMPLETAR[tipoInput] ? ` autocomplete="${AUTOCOMPLETAR[tipoInput]}"` : ''}${tipoInput === 'tel' ? ' inputmode="tel"' : ''}>`;

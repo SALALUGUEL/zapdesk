@@ -248,6 +248,8 @@ navigator.serviceWorker?.addEventListener('message', (e) => {
 });
 
 // ---------------- WhatsApp status ----------------
+// 201 (P-200d): situação do WhatsApp por extenso na Transmissão (antes saía o código "aguardando_qr")
+const WA_SITUACAO = { conectando: 'conectando…', reconectando: 'reconectando…', aguardando_qr: 'aguardando a leitura do QR Code', desconectado: 'desconectado' };
 const WA_LABEL = { conectado: 'Conectado', conectando: 'Conectando…', reconectando: 'Reconectando…', aguardando_qr: 'Ler QR Code', desconectado: 'Desconectado' };
 function renderWa(s) {
   if (!s) return;
@@ -1646,7 +1648,7 @@ function repTables(r) {
 }
 function repListRows(list) {
   return '<tr><th>Aberto em</th><th>Cliente</th><th>Setor</th><th>Atendente</th><th class="num">1ª resposta</th><th class="num">Duração</th><th class="num">Nota</th></tr>'
-    + (list.map((x) => `<tr><td>${fmtDT(x.opened_at)}</td><td>${esc(x.cliente || '')}<br><small class="muted">${esc(x.phone || '')}</small></td><td>${esc(x.setor || 'Sem setor')}</td><td>${esc(x.atendente || '—')}</td><td class="num">${dur(x.primeira_resposta)}</td><td class="num">${x.closed_at ? dur(x.duracao) : '<i>em aberto</i>'}</td><td class="num">${x.rating ? `${x.rating} ★` : '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">Nenhum atendimento com esses filtros.</td></tr>');
+    + (list.map((x) => `<tr><td>${fmtDT(x.opened_at)}</td><td>${esc(x.cliente || '')}<br><small class="muted">${esc(fmtTel(x.phone))}</small></td><td>${esc(x.setor || 'Sem setor')}</td><td>${esc(x.atendente || '—')}</td><td class="num">${dur(x.primeira_resposta)}</td><td class="num">${x.closed_at ? dur(x.duracao) : '<i>em aberto</i>'}</td><td class="num">${x.rating ? `${x.rating} ★` : '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">Nenhum atendimento com esses filtros.</td></tr>');
 }
 function repFilteredList() {
   const s = $('#repSearch').value.trim().toLowerCase();
@@ -1730,7 +1732,7 @@ async function loadSupTickets() {
   $('#supTable').innerHTML = '<tr><th>Finalizado</th><th>Atendente</th><th>Cliente</th><th class="num">Nota cliente</th><th class="num">Nota IA</th><th>Resumo</th></tr>'
     + (rows.map((r) => `<tr class="sup-row" data-sup="${r.id}">
         <td>${new Date(r.closed_at * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</td>
-        <td>${esc(r.agent || '—')}</td><td>${esc(r.client_name || (r.phone ? `+${r.phone}` : '—'))}</td>
+        <td>${esc(r.agent || '—')}</td><td>${esc(r.client_name || (r.phone ? fmtTel(r.phone) : '—'))}</td>
         <td class="num">${scoreTag(r.rating, 5)}</td><td class="num">${scoreTag(r.ai_score, 10)}</td>
         <td>${esc(r.ai_feedback?.resumo || (r.ai_status && r.ai_status !== 'ok' ? { avaliando: 'Avaliando…', sem_chave: 'Sem chave da Claude', sem_conversa: 'Sem conversa para avaliar' }[r.ai_status] || r.ai_status : '—'))}</td></tr>`).join('')
       || '<tr><td colspan="6" class="muted">Nenhum atendimento finalizado ainda.</td></tr>');
@@ -2985,7 +2987,7 @@ async function printConversation() {
     .m.out{margin-left:auto;background:#f5f5f5} .h{font-size:10px;color:#555;margin-bottom:2px}
     .m img{max-width:220px;max-height:220px;display:block;margin:3px 0} .sys{text-align:center;font-size:10px;color:#777;margin:6px 0}
   </style></head><body><header><img class="sal" src="${location.origin}/marca/sal-logo.svg" alt="SAL Aluguel de Carros"><img src="${location.origin}/icons/logo-pantanal.png" alt="Pantanal Locadora">
-  <div class="t"><b>${esc(c.name || '')}</b><br>${esc(c.phone || '')}<br>Impresso em ${new Date().toLocaleString('pt-BR')}</div></header>${rows}</body></html>`);
+  <div class="t"><b>${esc(c.name || '')}</b><br>${esc(fmtTel(c.phone))}<br>Impresso em ${new Date().toLocaleString('pt-BR')}</div></header>${rows}</body></html>`);
 }
 $('#btnPrint').addEventListener('click', printConversation);
 
@@ -3128,7 +3130,7 @@ async function bcRefresh() {
     bc.list = r.list;
     const e = r.engine; bc.engine = e;
     const running = r.list.some((b) => b.status === 'enviando');
-    $('#bcEngine').innerHTML = `WhatsApp: <b>${e.whatsapp === 'conectado' ? '🟢 conectado' : '🔴 ' + esc(e.whatsapp)}</b> · Enviadas hoje: <b>${e.sent_today}</b>`
+    $('#bcEngine').innerHTML = `WhatsApp: <b>${e.whatsapp === 'conectado' ? '🟢 conectado' : '🔴 ' + esc(WA_SITUACAO[e.whatsapp] || String(e.whatsapp || 'desconectado').replace(/_/g, ' '))}</b> · Enviadas hoje: <b>${e.sent_today}</b>`
       + (running && e.next_send_in ? ` · Próxima em ${dur(e.next_send_in)}` : '');
     $('#bcOptCount').textContent = r.optouts ? `(${r.optouts})` : '';
     renderBcList();
@@ -3185,7 +3187,7 @@ async function renderBcDetail() {
   const rows = await api(`/api/broadcasts/${bc.detail}/recipients?status=${bc.recStatus}`);
   const ST = { pendente: '⏳ na fila', enviando: '📤 enviando', enviada: '✅ enviada', falhou: '⚠️ falhou', pulada: '⏭️ pulada' };
   $('#bcRecTable').innerHTML = '<tr><th>Cliente</th><th>Telefone</th><th>Situação</th><th>Quando</th></tr>'
-    + (rows.map((r) => `<tr><td>${esc(r.name || '—')}</td><td>${esc(r.phone || '')}</td><td>${r.status === 'enviada' ? (r.read_at ? '👁️ lida' : r.delivered_at ? '📬 entregue' : (r.wa_status || 0) >= 2 ? '✅ aceita pelo WhatsApp' : '❓ sem confirmação do WhatsApp') : (ST[r.status] || r.status)}${r.error ? `<br><small class="muted">${esc(r.error)}</small>` : ''}</td><td>${r.sent_at ? fmtWhen(r.sent_at) : '—'}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Ninguém aqui.</td></tr>');
+    + (rows.map((r) => `<tr><td>${esc(r.name || '—')}</td><td>${esc(fmtTel(r.phone))}</td><td>${r.status === 'enviada' ? (r.read_at ? '👁️ lida' : r.delivered_at ? '📬 entregue' : (r.wa_status || 0) >= 2 ? '✅ aceita pelo WhatsApp' : '❓ sem confirmação do WhatsApp') : (ST[r.status] || r.status)}${r.error ? `<br><small class="muted">${esc(r.error)}</small>` : ''}</td><td>${r.sent_at ? fmtWhen(r.sent_at) : '—'}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Ninguém aqui.</td></tr>');
 }
 $('#bcRecTabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-rst]'); if (!b) return;
@@ -3196,7 +3198,7 @@ $('#bcOptouts').onclick = async () => {
   bc.detail = null; bcView('#bcDetailView'); $('#bcTitle').textContent = '🚫 Pediram para não receber';
   $('#bcRecTabs').classList.add('hidden');
   $('#bcRecTable').innerHTML = '<tr><th>Cliente</th><th>Telefone</th><th>Desde</th><th></th></tr>'
-    + (rows.map((r) => `<tr><td>${esc(r.name || '—')}</td><td>${esc(r.phone || '')}</td><td>${fmtWhen(r.at)}</td><td><button class="btn small" data-unopt="${esc(r.chat_id)}">Voltar a receber</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">Ninguém pediu para sair.</td></tr>');
+    + (rows.map((r) => `<tr><td>${esc(r.name || '—')}</td><td>${esc(fmtTel(r.phone))}</td><td>${fmtWhen(r.at)}</td><td><button class="btn small" data-unopt="${esc(r.chat_id)}">Voltar a receber</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">Ninguém pediu para sair.</td></tr>');
 };
 $('#bcRecTable').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-unopt]'); if (!b) return;
@@ -3663,7 +3665,7 @@ async function loadComList() {
     <ul class="com-hist">${conc.map((c) => `<li><a href="#" data-conc-resv="${c.request_id}">${esc(c.code)}</a> · ${esc(c.customer_name)} · ${money(c.amount_cents)} · ${fmtDT2(c.paid_at)} <small class="muted">(pedido: ${esc(r.statuses[c.request_status] || c.request_status)})</small></li>`).join('')}</ul></div>` : '';
   $('#clTable').innerHTML = '<tr><th>Pedido</th><th>Cliente</th><th>Veículo</th><th class="num">Diárias</th><th class="num">Total</th><th>Situação</th><th>Atualizado</th></tr>'
     + (r.list.map((x) => `<tr data-resv="${x.id}" class="clickable"><td><b>${esc(x.code)}</b>${x.origin === 'lion' ? ' <small title="Criado pelo Lion">🦁</small>' : ''}<br><small class="muted">v${x.version}</small></td>
-      <td>${esc(x.customer_name)}<br><small class="muted">${esc(x.customer_phone || '')}</small></td><td>${esc(`${x.vehicle?.brand || ''} ${x.vehicle?.model || ''}`)}<br><small class="muted">${esc(x.km || '')}${x.protection ? ` · ${esc(x.protection)}` : ''}</small></td>
+      <td>${esc(x.customer_name)}<br><small class="muted">${esc(fmtTel(x.customer_phone))}</small></td><td>${esc(`${x.vehicle?.brand || ''} ${x.vehicle?.model || ''}`)}<br><small class="muted">${esc(x.km || '')}${x.protection ? ` · ${esc(x.protection)}` : ''}</small></td>
       <td class="num">${x.days}</td><td class="num">${money(x.total_cents)}</td><td>${comStatusChip(x.status, r.statuses[x.status])}</td><td><small>${fmtDT2(x.updated_at)}</small></td></tr>`).join('')
     || '<tr><td colspan="7" id="clEmpty"></td></tr>');
   if (!r.list.length) dsEmpty($('#clEmpty'), { icone: '📋', titulo: st || q ? 'Nenhum pedido com estes filtros' : 'Nenhum pedido ainda', texto: st || q ? 'Mude a situação ou a busca.' : 'Os pedidos de reserva criados em “Cotar” (ou pelo Lion) aparecem aqui para aprovação.' });
@@ -3705,7 +3707,7 @@ async function openComDetail(id) {
     ${(d.avisos_cliente || []).length ? `<div class="com-card com-warn"><b>⚠️ Atenção — cliente com aviso interno</b><ul>${d.avisos_cliente.map((a) => `<li>${esc(a.message)}</li>`).join('')}</ul><small class="muted">Só aviso: não impede aprovar nem emitir o contrato. Veja os detalhes na ficha do cliente (CRM). A decisão é de quem está atendendo.</small></div>` : ''}
     <div class="com-d-grid">
       <div>
-        <div class="com-card"><b>${esc(d.customer_name)}</b><br><span class="muted">${esc(d.customer_phone || 'sem telefone')}${d.customer_doc ? ` · ${esc(d.customer_doc)}` : ''}${d.customer_email ? ` · ${esc(d.customer_email)}` : ''}</span>
+        <div class="com-card"><b>${esc(d.customer_name)}</b><br><span class="muted">${esc(fmtTel(d.customer_phone) || 'sem telefone')}${d.customer_doc ? ` · ${esc(d.customer_doc)}` : ''}${d.customer_email ? ` · ${esc(d.customer_email)}` : ''}</span>
           ${d.chat_id ? `<br><button type="button" class="btn small" id="cdOpenChat">💬 Abrir conversa (${d.chat_messages} mensagens)</button>` : ''}
           ${d.notes ? `<p class="small-note"><b>Obs.:</b> ${esc(d.notes)}</p>` : ''}</div>
         <div class="com-card">${quoteHtml(d.quote)}</div>

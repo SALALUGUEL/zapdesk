@@ -233,7 +233,21 @@
     let list = [];
     try { list = (await api('/api/relatorios/favoritos')).list; } catch { host.innerHTML = ''; return; }
     ox.favs = list;
+    marcarEstrela(); // 201
     host.innerHTML = `<span class="ds-fav-titulo">⭐ Favoritos</span>${list.length ? `<div class="ds-fav-lista">${list.map((f) => `<span class="ds-fav-item"><button type="button" class="ds-fav-abrir" data-orc-fav="${f.id}" title="${esc(f.report_title)} · ${esc(f.period_label)}${f.regional_name ? ` · regional: ${esc(f.regional_name)}` : ''}">${esc(f.name)}</button><button type="button" class="ds-fav-tirar" data-orc-fav-del="${f.id}" aria-label="Tirar ${esc(f.name)} dos favoritos" title="Tirar dos favoritos">✕</button></span>`).join('')}</div>` : '<span class="ds-fav-vazio">Abra um relatório e toque em "☆ Favoritar" para ele aparecer aqui.</span>'}`;
+  }
+  // 201 (P-200e): a estrela do relatório reflete o favorito aberto — "★ Favorito" quando o relatório e os filtros da tela
+  // são os de um favorito da pessoa; senão "☆ Favoritar". Clicar na estrela cheia oferece tirar dos favoritos.
+  const favDoRelatorio = (favs, key, q) => (favs || []).find((f) => f.report_key === key && f.from === q.from && f.to === q.to
+    && String(f.entity_id || '') === String(q.entity_id || '') && String(f.unit_id || '') === String(q.unit_id || '') && String(f.regional_id || '') === String(q.regional || '')) || null;
+  window.orcFavDoRelatorio = favDoRelatorio; // para o teste da tela
+  function marcarEstrela() {
+    const b = $('#orcRStar'); if (!b || !ox.report) return;
+    const f = favDoRelatorio(ox.favs, ox.report.key || $('#orcRK').value, ox.consulta || relConsulta());
+    b.textContent = f ? '★ Favorito' : '☆ Favoritar';
+    b.setAttribute('aria-pressed', f ? 'true' : 'false');
+    b.title = f ? `Nos favoritos como "${f.name}". Clique para tirar.` : 'Guardar este relatório, com estes filtros, nos favoritos';
+    b.dataset.favId = f ? String(f.id) : '';
   }
   function openFav(id) {
     const f = (ox.favs || []).find((x) => x.id === Number(id)); if (!f) return;
@@ -252,6 +266,7 @@
   }
   async function addFav() {
     const r = ox.report; if (!r) return;
+    const jaE = $('#orcRStar')?.dataset.favId; if (jaE) return delFav(jaE); // 201: estrela cheia = já é favorito; clicar oferece tirar
     const name = await dsPrompt({ titulo: '⭐ Favoritar relatório', texto: 'O relatório fica no topo do hub com estes filtros. Se as datas forem um período pronto (mês atual, ano atual…), ele acompanha o calendário. Deixe o nome em branco para usar o nome do relatório.', rotulo: 'Nome do favorito (opcional)', obrigatorio: false });
     if (name == null) return;
     try {
@@ -297,7 +312,8 @@
   async function loadReport() {
     const key = $('#orcRK').value; if (!key) return;
     const out = $('#orcROut'); out.style.opacity = '.55';
-    try { ox.report = await api(`/api/orcamento/relatorios/${key}?${qs(relConsulta())}`); } catch (err) {
+    const consulta = relConsulta();
+    try { ox.report = await api(`/api/orcamento/relatorios/${key}?${qs(consulta)}`); ox.consulta = consulta; } catch (err) {
       out.style.opacity = '';
       // 200 (P-195c): relatório que só existe para a empresa toda não é falha de carregamento — explica e não oferece "Tentar de novo"
       if (err.data?.code === 'FORA_DA_UNIDADE') { ox.report = null; dsEmpty(out, { icone: '🏢', titulo: 'Relatório só da empresa toda', texto: `${err.message} Escolha outro relatório ou peça este a quem vê a empresa inteira.` }); return; }
@@ -306,13 +322,14 @@
     out.style.opacity = '';
     const r = ox.report; const LIM = 300; const xq = qs({ ...relConsulta(), cabecalho: 1 });
     out.innerHTML = `<div class="ds-rel"><div id="orcRHead"></div>
-      <div class="ds-rel-acoes"><a class="btn small" id="orcRX" href="/api/orcamento/relatorios/${key}/exportar.xlsx?${xq}">⬇️ Excel</a> <a class="btn small" href="/api/orcamento/relatorios/${key}/exportar.csv?${xq}">⬇️ CSV</a> <a class="btn small" id="orcRPdf" href="/api/orcamento/relatorios/${key}/exportar.pdf?${xq}" target="_blank" rel="noopener">🖨️ PDF</a> <button type="button" class="btn small" data-orc="fav-rel">☆ Favoritar</button></div>
+      <div class="ds-rel-acoes"><a class="btn small" id="orcRX" href="/api/orcamento/relatorios/${key}/exportar.xlsx?${xq}">⬇️ Excel</a> <a class="btn small" href="/api/orcamento/relatorios/${key}/exportar.csv?${xq}">⬇️ CSV</a> <a class="btn small" id="orcRPdf" href="/api/orcamento/relatorios/${key}/exportar.pdf?${xq}" target="_blank" rel="noopener">🖨️ PDF</a> <button type="button" class="btn small" data-orc="fav-rel" id="orcRStar" aria-pressed="false">☆ Favoritar</button></div>
       ${reportKpis(r, key)}
       ${r.note ? `<p class="ds-rel-nota"${r.regional && !r.regional.aplicada ? ' role="note"' : ''}>${r.regional && !r.regional.aplicada ? '<span class="ds-badge warn">🏢 Empresa toda</span> ' : 'ℹ️ '}${esc(r.note)}</p>` : '' /* 193: regional não aplicada = aviso de empresa toda */}
       <div id="orcRChart" class="dsc-host"></div>
       ${r.rows.length ? `<div class="ds-table-wrap" style="max-height:60vh"><table class="ds-table" id="orcRTab"><thead><tr>${r.columns.map((c) => `<th class="${['money', 'int', 'pct'].includes(c.type) ? 'ds-num' : ''}">${esc(c.label)}</th>`).join('')}</tr></thead>
         <tbody>${r.rows.slice(0, LIM).map((row, ri) => `<tr class="ds-click" tabindex="0" data-rrow="${ri}"${row[0] === 'Total' ? ' style="font-weight:700"' : ''}>${row.map((v, i) => `<td class="${['money', 'int', 'pct'].includes(r.columns[i].type) ? 'ds-num' : ''}${r.columns[i].type === 'money' && v < 0 ? ' ds-ruim' : ''}">${r.columns[i].type === 'text' && /^m[eê]s$/i.test(r.columns[i].label) ? esc(mesBr(v)) : fmtCell(v, r.columns[i].type)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
         <p class="ds-rel-nota">${r.rows.length > LIM ? `Mostrando ${LIM} de ${r.rows.length} linhas — exporte para ver tudo. ` : ''}Toque numa linha para ver o detalhe.</p>` : '<div id="orcREmpty"></div>'}</div>`;
+    marcarEstrela(); // 201 (P-200e)
     dsRelatorioHead($('#orcRHead'), { titulo: r.title, periodo: { de: r.from, ate: r.to }, empresa: selTxt('orcRE') || 'Todas', unidade: selTxt('orcRU') || (ox.meta.report_restricted ? 'Minhas unidades' : 'Todas'), criterios: [['Módulo', r.module], ...(r.criterios || [])] });
     reportChart($('#orcRChart'), r);
     if (!r.rows.length) dsEmpty($('#orcREmpty'), { icone: '🗂️', titulo: 'Nada no período', texto: 'Mude as datas ou os filtros.' });

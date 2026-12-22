@@ -308,7 +308,7 @@
     const keys = Object.keys(r.perms);
     const rows = r.list.map((u) => `<tr><td>${esc(u.name)}</td>${keys.map((k) => `<td>${u.admin ? '<small class="muted">sempre</small>' : `<button type="button" class="dept-toggle ${u.permissions.includes(k) ? 'on' : ''}" data-gov-perm="${k}" data-id="${u.id}">${u.permissions.includes(k) ? '✅ Sim' : 'Não'}</button>`}</td>`).join('')}</tr>`).join('');
     box('govPerm').innerHTML = `<p class="muted small-note">Quem tem as permissões da Governança. Todas são só de pessoas: o Lion nunca recebe. Administrador tem todas (inclusive o canal de ética; se o administrador for citado num relato, o comitê pode marcá-lo como impedido naquele caso).</p>
-      <ul class="small-note">${keys.map((k) => `<li><b>${esc(k)}</b>: ${esc(r.perms[k])}</li>`).join('')}</ul>
+      <ul class="small-note">${keys.map((k) => `<li title="código interno: ${esc(k)}">${esc(permNome(r.perms[k]))}</li>`).join('')}</ul>
       <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Pessoa</th><th>Ver</th><th>Gerenciar</th><th>Canal de ética</th></tr>${rows}</table></div>`;
     return null;
   }
@@ -365,7 +365,7 @@
       if (d('[data-gov-perm]')) {
         const b = d('[data-gov-perm]'); const u = gx.perm.list.find((x) => x.id === Number(b.dataset.id)); const k = b.dataset.govPerm;
         const on = u.permissions.includes(k);
-        if (!on && !await sure(`Dar a ${u.name} a permissão "${k}"?\n${gx.perm.perms[k]}`)) return null;
+        if (!on && !await sure(`Dar a ${u.name} a permissão abaixo?\n${permNome(gx.perm.perms[k])}`)) return null;
         const next = on ? u.permissions.filter((x) => x !== k) : [...new Set([...u.permissions, k])];
         await api(`/api/lion/users/${u.id}/permissions`, { method: 'PUT', body: { permissions: next } }); toast('Permissão atualizada'); return renderPerm();
       }

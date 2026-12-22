@@ -244,6 +244,10 @@
         [
           "Onde vejo o que cada perfil pode?",
           "Nesta aba e no capítulo **Por função / perfil** deste Manual."
+        ],
+        [
+          "Onde está o código da permissão (por exemplo, frota.ver)?",
+          "As listas mostram o nome da permissão por extenso. O código interno aparece na dica, ao parar o mouse sobre o nome, e na planilha exportada da matriz."
         ]
       ],
       "chaves": [
@@ -270,20 +274,33 @@
           "titulo": "Consultar a auditoria",
           "passos": [
             "Abra **🛡️ Compliance** e clique na aba **📜 Auditoria**.",
-            "Escolha o período, a pessoa ou a ação e clique em **Filtrar**.",
+            "Escolha o período, a pessoa ou a ação e clique em **Filtrar**. Em **Ação contém**, escolha o nome do módulo (por exemplo, Frota ou Segurança); em **Registro**, o tipo de registro (Reserva, Fatura, Veículo…).",
+            "Leia cada linha: **Quando** (dia e hora), **Quem**, **Ação** (com o nome da tela, por exemplo “Frota · Vistoria assinada”), **Registro** e **Detalhe**, em uma lista “Campo: valor” com data em dd/mm/aaaa, valor em R$ e sim/não.",
             "Clique em **⬇️ CSV** ou **⬇️ Excel** para baixar."
+          ]
+        },
+        {
+          "titulo": "Ver o detalhe técnico de um registro (administrador)",
+          "passos": [
+            "Na linha do registro, clique em **Ver detalhe técnico**, logo abaixo do detalhe.",
+            "Aparecem o código interno da ação, o nome técnico do registro e o texto exatamente como foi gravado. Serve para o administrador ou para o suporte conferirem; no dia a dia, a leitura comum basta."
           ]
         }
       ],
       "regras": [
         "O registro não pode ser alterado nem apagado.",
         "Senhas, códigos e documentos nunca são gravados na auditoria.",
-        "A própria exportação fica registrada."
+        "A própria exportação fica registrada.",
+        "A tela só muda a forma de mostrar: o que está gravado continua igual. A planilha exportada traz as mesmas colunas em leitura comum e, no fim, as colunas técnicas (código da ação, nome técnico do registro e detalhe gravado)."
       ],
       "duvidas": [
         [
           "Os horários estão diferentes do meu relógio.",
           "A auditoria usa o horário de Cuiabá."
+        ],
+        [
+          "Uma ação aparece com um nome estranho ou genérico.",
+          "As ações mais comuns têm nome próprio; as demais são escritas a partir do registro. Se precisar do código exato, abra **Ver detalhe técnico**."
         ]
       ],
       "chaves": [

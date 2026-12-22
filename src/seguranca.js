@@ -44,6 +44,7 @@ import { audit, companyOf, companySetting, setCompanySetting } from './core/tena
 import { PERMISSIONS, HUMAN_ONLY, userPermissions, requirePerm, PermissionError } from './core/permissions.js';
 import { ValidationError, isoDate } from './core/validate.js';
 import { writeXlsx } from './core/xlsx.js';
+import { acaoLegivel, entidadeLegivel, moduloLegivel, detalheItens, detalheTexto, quandoLegivel } from './core/auditoria-leitura.js'; // 201: leitura comum (só apresentação)
 
 const COOKIE = 'zapdesk_session';
 const nowS = () => Math.floor(Date.now() / 1000);
@@ -549,13 +550,19 @@ export function auditList(companyId, actor, q = {}) {
   const list = db.prepare(`SELECT a.id, a.actor_type, a.actor_id, u.name AS actor_name, a.action, a.entity, a.entity_id, a.detail, a.at FROM audit_log a
     LEFT JOIN users u ON a.actor_type = 'user' AND u.id = CAST(a.actor_id AS INTEGER) AND u.company_id = a.company_id
     WHERE ${where} ORDER BY a.id DESC LIMIT ? OFFSET ?`).all(...args, limit, offset);
+  // 201 (P-200b): campos de leitura comum ACRESCENTADOS à resposta (os técnicos continuam iguais; nada é gravado)
+  for (const a of list) { a.action_label = acaoLegivel(a.action); a.entity_label = entidadeLegivel(a.entity); a.detail_itens = detalheItens(a.detail); a.quando = quandoLegivel(a.at); }
   return { total, limit, offset, list };
 }
 export function auditFacets(companyId, actor) {
   needPerm(actor, 'seguranca.ver');
+  const acoes = db.prepare("SELECT DISTINCT substr(action, 1, instr(action || '.', '.') - 1) AS m FROM audit_log WHERE company_id = ? ORDER BY m").all(companyId).map((r) => r.m).filter(Boolean);
+  const entidades = db.prepare('SELECT DISTINCT entity FROM audit_log WHERE company_id = ? AND entity IS NOT NULL ORDER BY entity').all(companyId).map((r) => r.entity);
   return {
-    acoes: db.prepare("SELECT DISTINCT substr(action, 1, instr(action || '.', '.') - 1) AS m FROM audit_log WHERE company_id = ? ORDER BY m").all(companyId).map((r) => r.m).filter(Boolean),
-    entidades: db.prepare('SELECT DISTINCT entity FROM audit_log WHERE company_id = ? AND entity IS NOT NULL ORDER BY entity').all(companyId).map((r) => r.entity),
+    acoes, entidades,
+    // 201: nomes de tela para as listas dos filtros (o valor enviado ao filtro continua sendo o código)
+    acoes_label: Object.fromEntries(acoes.map((m) => [m, moduloLegivel(m)])),
+    entidades_label: Object.fromEntries(entidades.map((e) => [e, entidadeLegivel(e)])),
     usuarios: db.prepare('SELECT id, name FROM users WHERE company_id = ? ORDER BY name').all(companyId),
   };
 }
@@ -565,8 +572,9 @@ export function auditRows(companyId, actor, q = {}) {
   const all = [...r.list];
   for (let off = 500; off < Math.min(r.total, 10000); off += 500) all.push(...auditList(companyId, actor, { ...q, limit: 500, offset: off }).list);
   audit(companyId, { type: 'user', id: actor.user.id }, 'seguranca.auditoria_exportada', 'audit_log', null, { filtros: Object.fromEntries(Object.entries(q).filter(([k, v]) => v && k !== 'formato')), linhas: all.length });
-  return [['Quando (Cuiabá)', 'Quem', 'Tipo de ator', 'Ação', 'Entidade', 'ID', 'Detalhe'],
-    ...all.map((a) => [fmtCuiaba(a.at * 1000), a.actor_name || (a.actor_id ? `#${a.actor_id}` : ''), ATOR[a.actor_type] || a.actor_type, a.action, a.entity || '', a.entity_id || '', a.detail || ''])];
+  // 201 (P-200b): colunas de leitura comum primeiro; as técnicas (código da ação, tabela, detalhe gravado) ficam no fim
+  return [['Quando (Cuiabá)', 'Quem', 'Tipo de ator', 'Ação', 'Registro', 'Nº do registro', 'Detalhe', 'Ação (código técnico)', 'Registro (código técnico)', 'Detalhe (técnico)'],
+    ...all.map((a) => [fmtCuiaba(a.at * 1000).replace(',', ''), a.actor_name || (a.actor_id ? `nº ${a.actor_id}` : ''), ATOR[a.actor_type] || a.actor_type, acaoLegivel(a.action), entidadeLegivel(a.entity), a.entity_id || '', detalheTexto(a.detail), a.action, a.entity || '', a.detail || ''])];
 }
 
 // ------------------------------------------------------------------ LGPD: pedidos do titular

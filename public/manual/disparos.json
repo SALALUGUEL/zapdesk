@@ -39,7 +39,7 @@
       ],
       "duvidas": [
         ["Várias mensagens ficaram “Puladas”.", "São números que pediram para sair, sem WhatsApp ou que não podem receber."],
-        ["Aparece WhatsApp “aguardando”.", "O WhatsApp da empresa não está conectado. Conecte em **⚙️ Ajustes › 📱 WhatsApp**."]
+        ["Aparece WhatsApp “aguardando a leitura do QR Code” ou “desconectado”.", "O WhatsApp da empresa não está conectado. Conecte em **⚙️ Ajustes › 📱 WhatsApp**."]
       ],
       "chaves": ["disparo", "mensagem em massa", "feliz natal", "ano novo", "campanha", "sair", "bloqueio do whatsapp"]
     }

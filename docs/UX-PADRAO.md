@@ -71,6 +71,9 @@ Use-o para conferir o visual antes de criar uma tela.
 - `await dsPrompt({ titulo, texto, rotulo, valor, placeholder, dica, tipo='textarea'|'text'|'date'|'number'|'password'|'tel'|'email', obrigatorio=true, min=0, selecionar=false, confirmar, cancelar, perigo })`
   → string|null (motivos, justificativas; substitui `prompt()`). Ctrl+Enter confirma no campo de várias linhas.
   `selecionar: true` deixa o valor já selecionado (ex.: "copie esta chave" quando a área de transferência falhou).
+  Frente 201: `tipo: 'datahora'` (ou `'datetime-local'`) cria o campo de data e hora nativo (seletor no celular). O valor entra e
+  sai como `AAAA-MM-DDTHH:MM` (hora local); a pessoa vê dd/mm/aaaa hh:mm, que também é o texto de apoio quando não há `dica`.
+  Use-o no lugar de pedir a data e a hora em texto (ex.: prorrogar e trocar de categoria em Locações).
 - `await dsAlert({ titulo, texto, botao='Entendi', tipo='info'|'warn'|'danger'|'ok' })` → Promise (resolve quando a pessoa fecha;
   um só botão; `role=alertdialog`) — aviso que precisa ser lido, substitui `alert()`.
 - `await dsEscolher({ titulo, texto, opcoes: [{ valor, rotulo, dica }], valor, confirmar='Escolher' })` → valor|null — lista de
@@ -84,6 +87,14 @@ Use-o para conferir o visual antes de criar uma tela.
   `dsDate` e `dsDateTime` aceitam a data em texto (`AAAA-MM-DD`, ISO) **e em número** (segundos ou milissegundos, como o servidor guarda `*_at`): o número sai em dd/mm/aaaa no fuso `America/Cuiaba`. Nunca mostre data com `String(valor).slice(0, 10)` — só serve para o `value` de `<input type="date">` (frente 199; `test/199-datas-na-tela.test.js`).
 
 ## Relatórios (frente 131)
+- Frente 201 — formatadores de exibição em `public/formato-201.js` (carregado logo depois do `ds.js`; o servidor usa o mesmo
+  arquivo por `src/core/formato-tela.js`): `fmtTel(v)` (telefone brasileiro com máscara, `5565999990105` → `(65) 99999-0105`;
+  estrangeiro ou fora do padrão fica como veio), `fiscalCompBr(c)` / `fiscalCompIso(txt)` (competência fiscal: `2026-11` ↔
+  `11/2026`, `2026-T1` ↔ `1º trimestre de 2026`) e `permNome(rotulo)` (nome da permissão sem o número interno da frente).
+  Só exibição: nada muda no que é gravado ou buscado. **Telefone na tela sempre passa por `fmtTel`**; campo de formulário e
+  atributo (`href="tel:…"`, `data-…`) continuam com o número cru. **Código interno** (ação da auditoria, nome de tabela, nome de
+  permissão com ponto, situação com sublinhado) **não é texto de tela**: mostre o nome comum e deixe o código, se preciso, na dica
+  (`title`) ou num bloco recolhido.
 - Cabeçalho padrão `dsRelatorioHead(el, { titulo, periodo, empresa, unidade, criterios })` e gráficos em SVG
   sem biblioteca externa (`dsChart(el, { tipo: 'barras'|'linha'|'rosca', series, rotulos })`) em `public/ds-chart.js`.
   Parâmetros extras: `formato` (como mostrar os valores), `horizontal` (barras deitadas), `empilhado` (séries somadas) e

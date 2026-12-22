@@ -227,7 +227,7 @@
       ${c.charge_fin_entry ? `<p class="small-note">💰 Conta a receber no Financeiro: ${brl(c.charge_fin_entry.amount_cents)} · ${c.charge_fin_entry.status === 'pago' ? `recebida em ${brDate(c.charge_fin_entry.paid_at)}` : c.charge_fin_entry.status === 'cancelado' ? 'cancelada' : `em aberto${c.charge_fin_entry.due_date ? `, vence ${brDate(c.charge_fin_entry.due_date)}` : ''}`}</p>` : ''}
 
       <h4 class="dash-h">Terceiros envolvidos</h4>
-      ${c.third_parties.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Nome</th><th>Documento</th><th>Telefone</th><th>Placa / veículo</th><th>Seguradora</th><th>Obs.</th></tr>${c.third_parties.map((t) => `<tr><td>${esc(t.name || '—')}</td><td>${esc(t.doc || '')}</td><td>${esc(t.phone || '')}</td><td>${esc([t.plate, t.vehicle].filter(Boolean).join(' · '))}</td><td>${esc(t.insurer || '')}</td><td>${esc(t.notes || '')}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhum terceiro informado.</p>'}
+      ${c.third_parties.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Nome</th><th>Documento</th><th>Telefone</th><th>Placa / veículo</th><th>Seguradora</th><th>Obs.</th></tr>${c.third_parties.map((t) => `<tr><td>${esc(t.name || '—')}</td><td>${esc(t.doc || '')}</td><td>${esc(fmtTel(t.phone))}</td><td>${esc([t.plate, t.vehicle].filter(Boolean).join(' · '))}</td><td>${esc(t.insurer || '')}</td><td>${esc(t.notes || '')}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhum terceiro informado.</p>'}
 
       ${ed ? `<details class="fr-box"><summary>✏️ Editar dados do sinistro</summary><form class="pt-new" data-sn-form="editar">${claimFields(c)}<p><button class="btn primary">Salvar</button></p></form></details>` : ''}
 

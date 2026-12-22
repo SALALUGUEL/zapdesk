@@ -95,8 +95,8 @@
     const plan = l.plan;
     el('licenDetail').innerHTML = card(`<div class="row" style="justify-content:space-between"><b>${esc(l.nome_fantasia || l.razao_social)}</b> <button type="button" class="link" data-lc="fechar">✕ fechar</button></div>
       <p class="muted small-note">${esc(l.razao_social)} · CNPJ ${esc(l.cnpj)} · ${tag(ST_KIND[l.status], l.status_label)} · empresa nº ${l.tenant_company_id} na plataforma${l.contract_expired ? ` · ${tag('bad', 'contrato vencido')}` : ''}</p>
-      <p>Contato: ${esc(l.email || '—')} · ${esc(l.telefone || '—')} · Contrato ${brDate(l.contract_start)} → ${brDate(l.contract_end)}</p>
-      <p>Responsável: ${esc(r.nome || '—')}${r.cpf ? ` · CPF ${esc(r.cpf)}` : ''}${r.email ? ` · ${esc(r.email)}` : ''}${r.telefone ? ` · ${esc(r.telefone)}` : ''}</p>
+      <p>Contato: ${esc(l.email || '—')} · ${esc(fmtTel(l.telefone) || '—')} · Contrato ${brDate(l.contract_start)} → ${brDate(l.contract_end)}</p>
+      <p>Responsável: ${esc(r.nome || '—')}${r.cpf ? ` · CPF ${esc(r.cpf)}` : ''}${r.email ? ` · ${esc(r.email)}` : ''}${r.telefone ? ` · ${esc(fmtTel(r.telefone))}` : ''}</p>
       ${l.notes ? `<p class="muted">${esc(l.notes)}</p>` : ''}
       ${manage() ? `<div class="row wrap" style="gap:6px"><button type="button" class="btn small" data-lc="editar">✏️ Editar</button> ${statusBtns}</div>` : ''}
       <h4 class="pane-title">📑 Plano</h4>

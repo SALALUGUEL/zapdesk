@@ -277,7 +277,7 @@
         barra.querySelector('[data-w176]').onclick = () => enviarWhatsapp(d, w, reload);
       }
       if (w.envios.length) {
-        box.insertAdjacentHTML('beforeend', `<details><summary>PDF enviado pelo WhatsApp (${w.envios.length})</summary><ul class="com-hist">${w.envios.map((s) => `<li><small class="muted">${brDT(s.created_at)} · ${E(s.user_name || '')}</small> → ${s.via === 'conversa' ? 'conversa do cliente' : E(s.phone || 'número informado')} ${s.ok ? dsBadge('enviado', 'ok') : `${dsBadge('falhou', 'danger')} <small class="muted">${E(s.error || '')}</small>`}</li>`).join('')}</ul></details>`);
+        box.insertAdjacentHTML('beforeend', `<details><summary>PDF enviado pelo WhatsApp (${w.envios.length})</summary><ul class="com-hist">${w.envios.map((s) => `<li><small class="muted">${brDT(s.created_at)} · ${E(s.user_name || '')}</small> → ${s.via === 'conversa' ? 'conversa do cliente' : E(fmtTel(s.phone) || 'número informado')} ${s.ok ? dsBadge('enviado', 'ok') : `${dsBadge('falhou', 'danger')} <small class="muted">${E(s.error || '')}</small>`}</li>`).join('')}</ul></details>`);
       }
     };
     novo.f176 = true;

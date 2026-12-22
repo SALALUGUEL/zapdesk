@@ -48,7 +48,7 @@
       tbl.innerHTML = '<tr><th>Contrato</th><th>Cliente</th><th>Veículo</th><th>Fim da locação</th><th>Faltam</th><th>Renovação</th><th></th></tr>'
         + (r.list.map((x) => `<tr data-ctx-row="${x.id}">
           <td><b>${esc(x.number)}</b><br><small class="muted">${esc(x.reservation_code)} · ${esc(x.status === 'aceito' ? 'aceito' : 'assinado')}</small></td>
-          <td>${esc(x.customer_name || '')}${x.phone ? `<br><small class="muted">${esc(x.phone)}</small>` : ''}</td>
+          <td>${esc(x.customer_name || '')}${x.phone ? `<br><small class="muted">${esc(fmtTel(x.phone))}</small>` : ''}</td>
           <td>${esc(x.vehicle || '—')}${x.category ? `<br><small class="muted">${esc(x.category)}</small>` : ''}</td>
           <td>${fmtDay(x.end_at)}</td>
           <td>${daysTxt(x)}</td>

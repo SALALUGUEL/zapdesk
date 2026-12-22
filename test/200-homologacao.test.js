@@ -107,7 +107,8 @@ test('200/2 (P-195c): prorrogar e trocar de categoria pedem a data em dd/mm/aaaa
   assert.equal(lerDataHora('amanhã cedo'), null);
   assert.equal(lerDataHora('31-12 de tarde'), null);
   // as duas perguntas usam o leitor e avisam quando o texto não é data; nenhuma tela pede AAAA-MM-DD à pessoa
-  assert.match(src, /Nova data e hora de devolução \(dd\/mm\/aaaa hh:mm, horário de Cuiabá\)[^\n]*valor: brDataHora\(d\.end_at \+ 86400\)/);
+  // 201 (P-200e): a pergunta passou a usar o campo de data e hora nativo; o texto de apoio continua dd/mm/aaaa hh:mm
+  assert.match(src, /rotulo: 'Nova data e hora de devolução', dica: 'dd\/mm\/aaaa hh:mm, horário de Cuiabá', tipo: 'datahora', valor: toLocal\(d\.end_at \+ 86400\)/);
   assert.match(src, /const new_end_at = lerDataHora\(v\);\s*if \(!new_end_at\) return dsToast\('Data não reconhecida/);
   assert.match(src, /const effective_at = when\.trim\(\) \? lerDataHora\(when\) : undefined;\s*if \(effective_at === null\) return dsToast\('Data não reconhecida/);
   for (const f of fs.readdirSync('public').filter((x) => x.endsWith('.js'))) {

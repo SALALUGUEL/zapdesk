@@ -73,7 +73,7 @@
           "titulo": "Registrar uma guia paga",
           "passos": [
             "Abra **🧮 Fiscal** e clique na aba **💳 Guias pagas**.",
-            "Informe o tributo, a competência, o valor e a data do pagamento e anexe o comprovante.",
+            "Informe o tributo, a competência, o valor e a data do pagamento e anexe o comprovante. A competência é o mês (**11/2026**), o trimestre (**1º trimestre de 2026**) ou o ano (**2026**).",
             "Clique em **💾 Registrar**."
           ]
         }
