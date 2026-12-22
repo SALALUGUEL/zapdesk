@@ -166,7 +166,10 @@ export function setPeople(cid, actor, id, role, list = []) {
   editor(actor);
   if (!['terceiro', 'testemunha'].includes(role)) throw fail('TIPO_INVALIDO', 'Tipo inválido');
   const c = claimOf(cid, actor, id);
-  const rows = (Array.isArray(list) ? list : []).slice(0, 20).map((x, i) => personData(x, i, role));
+  const rows = (Array.isArray(list) ? list : []).slice(0, 20).map((x, i) => {
+    if (!x || typeof x !== 'object') throw fail('NOME_OBRIGATORIO', `${role === 'terceiro' ? 'Terceiro' : 'Testemunha'} ${i + 1}: informe o nome`); // 181: item vazio na lista = 400 em português
+    return personData(x, i, role);
+  });
   const t = now();
   db.transaction(() => {
     db.prepare('UPDATE p170_claim_people SET removed_at = ? WHERE claim_id = ? AND role = ? AND removed_at IS NULL').run(t, c.id, role);

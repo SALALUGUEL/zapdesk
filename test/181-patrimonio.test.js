@@ -144,3 +144,37 @@ test('181: taxas do veículo — taxa com um valor inválido não fica gravada p
   assert.equal(db.prepare('SELECT COUNT(*) FROM fleet_tax_values WHERE type_id = ?').pluck().get(tipo.id), 2);
   assert.equal(CAD.listTaxes(1, admin, { vehicle_id: v.id }).length, 2);
 });
+
+test('181: listas malformadas (balões, veículos, terceiros) respondem com mensagem em português, não com o erro interno', () => {
+  const tp = db.prepare("SELECT id FROM p170_alien_types WHERE company_id = 1 AND name = 'CDC 181'").pluck().get();
+  const c = AL.createContract(1, admin, { type_id: tp, number: 'CT-181-L' });
+  const pt = (code) => (e) => e.code === code && e.status === 400 && !/Cannot read|is not a function|undefined/.test(e.message);
+  assert.throws(() => AL.setBalloons(1, admin, c.id, 'x'), pt('BALAO_INVALIDO'));
+  assert.throws(() => AL.setBalloons(1, admin, c.id, [null]), pt('BALAO_INVALIDO'));
+  assert.throws(() => AL.updateContract(1, admin, c.id, { balloons: [5] }), pt('BALAO_INVALIDO'));
+  assert.throws(() => AL.addVehicles(1, admin, c.id, { vehicles: [null] }), pt('VEICULO_INVALIDO'));
+  const s = sinistro();
+  assert.throws(() => SN.setPeople(1, admin, s.id, 'terceiro', [null]), pt('NOME_OBRIGATORIO'));
+});
+
+test('181: valores do Patrimônio — "80.000" é oitenta mil reais (não R$ 80,00) na quitação e nos valores do contrato', () => {
+  assert.equal(B.cents('80.000'), 8000000);
+  assert.equal(B.cents('1.234.567'), 123456700);
+  assert.equal(B.cents('80.000,50'), 8000050);
+  assert.equal(B.cents('1234.56'), 123456, 'ponto decimal continua decimal');
+  assert.equal(B.cents('80.5'), 8050);
+  assert.equal(B.cents(80.5), 8050);
+  assert.equal(B.cents('R$ 1.500'), 150000);
+  const tp = db.prepare("SELECT id FROM p170_alien_types WHERE company_id = 1 AND name = 'CDC 181'").pluck().get();
+  const c = AL.createContract(1, admin, { type_id: tp, number: 'CT-181-Q', supplier_doc: CNPJ, supplier_name: 'Banco Teste', payment_method: 'boleto', vehicles: [{ vehicle_id: carro().id, value: '60.000' }] });
+  assert.equal(c.vehicles[0].value_cents, 6000000);
+  const q = AL.payoff(1, admin, c.id, { date: '2027-03-01', value: '80.000' });
+  assert.equal(q.status, 'quitado');
+  assert.equal(q.payoff_cents, 8000000);
+  const d = B.liveDrafts(1, 'alienacao', c.id);
+  assert.equal(d.length, 1);
+  assert.equal(d[0].amount_cents, 8000000, 'o rascunho da quitação sai com o valor certo');
+  // quitar de novo é recusado (sem segunda conta)
+  assert.throws(() => AL.payoff(1, admin, c.id, { date: '2027-03-02', value: '80.000' }), (e) => e.status === 409);
+  assert.equal(B.liveDrafts(1, 'alienacao', c.id).length, 1);
+});

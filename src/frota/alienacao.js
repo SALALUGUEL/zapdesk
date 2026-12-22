@@ -210,7 +210,10 @@ export function updateContract(cid, actor, id, b = {}) {
 export function setBalloons(cid, actor, id, list, { silent = false } = {}) {
   manager(actor);
   const c = scopedRowOf(cid, actor, id); editable(c);
+  // 181: lista malformada (não é lista, item vazio) responde 400 em português, não o erro interno
+  if (list != null && !Array.isArray(list)) throw fail('BALAO_INVALIDO', 'Parcelas balão: envie a lista de parcelas');
   const rows = (list || []).slice(0, 60).map((x, i) => {
+    if (!x || typeof x !== 'object') throw fail('BALAO_INVALIDO', `Parcela balão ${i + 1}: informe o nº da parcela, o vencimento e o valor`);
     const n = Math.round(Number(x.n)); if (!(n >= 1)) throw fail('BALAO_INVALIDO', `Parcela balão ${i + 1}: informe o nº da parcela`);
     const due = date(x.due_date, `Parcela balão ${i + 1}: vencimento`, { required: true });
     const amt = cents(x.value ?? (x.amount_cents != null ? x.amount_cents / 100 : null), `Parcela balão ${i + 1}: valor`, { allowZero: false });
@@ -233,6 +236,7 @@ export function addVehicles(cid, actor, id, b = {}, { silent = false } = {}) {
   const scope = scopeOf(actor, cid);
   const t = now(); const added = [];
   for (const [i, x] of list.slice(0, 500).entries()) {
+    if (!x || typeof x !== 'object') throw fail('VEICULO_INVALIDO', `Linha ${i + 1}: informe o veículo`); // 181: item vazio na lista = 400 em português
     let veh = null;
     if (x.vehicle_id) veh = db.prepare('SELECT * FROM fleet_vehicles WHERE id = ? AND company_id = ?').get(Number(x.vehicle_id), cid);
     else if (x.plate) veh = db.prepare("SELECT * FROM fleet_vehicles WHERE company_id = ? AND plate = upper(replace(replace(?, '-', ''), ' ', ''))").get(cid, String(x.plate));
