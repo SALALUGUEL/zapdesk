@@ -53,6 +53,7 @@ import { migration, hasColumn } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { requirePerm, PermissionError } from './core/permissions.js';
 import { isRestricted } from './core/escopo.js';
+import { carteiraDe } from './crm/carteira-197.js'; // 197
 import { digits, isCpf, isCnpj, isEmail, normPhone, isoDate, fmtDoc } from './core/validate.js';
 import { readXlsx } from './core/xlsx.js';
 import { parseCents, parseCsv, decodeText } from './caixa.js';
@@ -189,12 +190,14 @@ function viewer(actor, cid) {
   const u = human(actor);
   requirePerm(actor, 'migracao.ver', 'Sem permissão: ver a migração de dados');
   if (isRestricted(u.id, cid)) throw new PermissionError('Funcionário restrito às suas unidades não usa a migração de dados (ela vale para a empresa inteira).');
+  if (carteiraDe(cid, actor)) throw new PermissionError('Quem é restrito à própria carteira não usa a migração de dados (ela vale para a empresa inteira).'); // 197
   return u;
 }
 function importer(actor, cid) {
   const u = human(actor);
   requirePerm(actor, 'migracao.importar', 'Sem permissão: importar dados na migração (permissão "migracao.importar")');
   if (isRestricted(u.id, cid)) throw new PermissionError('Funcionário restrito às suas unidades não usa a migração de dados (ela vale para a empresa inteira).');
+  if (carteiraDe(cid, actor)) throw new PermissionError('Quem é restrito à própria carteira não usa a migração de dados (ela vale para a empresa inteira).'); // 197
   return u;
 }
 

@@ -34,6 +34,7 @@ import { precheckHooks } from '../contracts/store.js';
 import { approveGuards } from '../lion/reservations.js';
 import { cleanHooks, writeGuards, driverHooks, CUSTOMER_REFS, createCustomer, getCustomer } from './customers.js';
 import { conferirCarteira, clienteDoVinculo } from './carteira-196.js'; // 196: restrição por carteira (desligada por padrão)
+import { carteiraDe, exigirVer, sqlCarteira, visivelPara } from './carteira-197.js'; // 197: restrito à própria carteira não vê cliente de outra
 import { anonymizeHooks } from './hooks.js';
 import { toleranciaDias, setToleranciaDias } from '../core/inadimplencia.js'; // 171
 
@@ -286,6 +287,7 @@ export function saveAddress(companyId, actor, id, b = {}) {
     country: pick(b, c, 'country', (v) => txt(v, 60)), notes: pick(b, c, 'notes', (v) => txt(v, 500)),
     is_main: pick(b, c, 'is_main', (v) => (sim(v) ? 1 : 0)) || 0, active: pick(b, c, 'active', (v) => (sim(v) ? 1 : 0)) ?? 1,
   };
+  exigirVer(companyId, actor, clienteDoVinculo(companyId, f)); // 197
   conferirCarteira(companyId, actor, clienteDoVinculo(companyId, f), 'os endereços do cliente'); // 196
   if (f.active && !f.street && !f.city) throw fail('ENDERECO_VAZIO', 'Informe ao menos a rua ou a cidade');
   const t = now();
@@ -308,6 +310,7 @@ export function saveContact(companyId, actor, id, b = {}) {
     notes: pick(b, c, 'notes', (v) => txt(v, 500)),
     is_main: pick(b, c, 'is_main', (v) => (sim(v) ? 1 : 0)) || 0, active: pick(b, c, 'active', (v) => (sim(v) ? 1 : 0)) ?? 1,
   };
+  exigirVer(companyId, actor, clienteDoVinculo(companyId, f)); // 197
   conferirCarteira(companyId, actor, clienteDoVinculo(companyId, f), 'os contatos do cliente'); // 196
   if (!f.name) throw fail('NOME_OBRIGATORIO', 'Informe o nome do contato');
   const t = now();
@@ -522,12 +525,12 @@ export function condutorDetail(companyId, id) {
     contacts: db.prepare('SELECT * FROM crm_contacts WHERE condutor_id = ? AND company_id = ? AND active = 1 ORDER BY is_main DESC, id').all(d.id, companyId) };
 }
 /** Lista "Condutores" do LOCAVIA: os condutores ligados a clientes e os que ainda não são clientes. */
-export function listCondutores(companyId, { q = '' } = {}) {
+export function listCondutores(companyId, { q = '', carteira = null } = {}) { // 197: carteira = id de quem é restrito à própria carteira
   const like = `%${String(q).trim()}%`;
   const a = db.prepare(`SELECT 'cliente' AS origem, d.id, d.name, d.cpf, d.passport, d.foreigner, d.cnh_number, d.cnh_expires, d.active, d.customer_id, c.name AS customer_name
-    FROM customer_drivers d JOIN customers c ON c.id = d.customer_id WHERE d.company_id = ? AND (d.name LIKE ? OR IFNULL(d.cpf, '') LIKE ?) ORDER BY d.name LIMIT 300`).all(companyId, like, like);
+    FROM customer_drivers d JOIN customers c ON c.id = d.customer_id WHERE d.company_id = ? AND (d.name LIKE ? OR IFNULL(d.cpf, '') LIKE ?)${sqlCarteira(carteira, 'c.owner_id')} ORDER BY d.name LIMIT 300`).all(companyId, like, like);
   const b = db.prepare(`SELECT 'avulso' AS origem, d.id, d.name, d.cpf, d.passport, d.foreigner, d.cnh_number, d.cnh_expires, d.active, d.customer_id, c.name AS customer_name
-    FROM crm_condutores d LEFT JOIN customers c ON c.id = d.customer_id AND c.company_id = d.company_id WHERE d.company_id = ? AND (d.name LIKE ? OR IFNULL(d.cpf, '') LIKE ?) ORDER BY d.name LIMIT 300`).all(companyId, like, like);
+    FROM crm_condutores d LEFT JOIN customers c ON c.id = d.customer_id AND c.company_id = d.company_id WHERE d.company_id = ? AND (d.name LIKE ? OR IFNULL(d.cpf, '') LIKE ?)${sqlCarteira(carteira, 'c.owner_id')} ORDER BY d.name LIMIT 300`).all(companyId, like, like);
   return [...a, ...b].sort((x, y) => x.name.localeCompare(y.name, 'pt-BR'));
 }
 const DRIVER_COPY = COLS_CONDUTOR.map(([c]) => c);
@@ -634,6 +637,19 @@ export function pessoasRouter({ auth }) {
   const perm = (p) => (req, res, next) => { try { requirePerm(actor(req), p); next(); } catch (err) { res.status(403).json({ error: err.message, code: err.code }); } };
   const ver = perm('crm.ver');
   const b = (req) => req.body || {};
+  // 197 — restrição por carteira (leitura): cliente de outra carteira = 404 em tudo de /pessoas/clientes/:id; condutor
+  // avulso ligado a cliente de outra carteira = 404 também. Opção desligada ou pessoa não restrita: não faz nada.
+  const nf = (res, msg) => res.status(404).json({ error: msg, code: 'NAO_ENCONTRADO' });
+  r.use('/pessoas/clientes/:id', auth, (req, res, next) => { try { exigirVer(cid(req), actor(req), req.params.id); next(); } catch { nf(res, 'Cliente não encontrado'); } });
+  r.use('/pessoas/condutores/:id', auth, (req, res, next) => {
+    const uid = carteiraDe(cid(req), actor(req));
+    if (!uid) return next();
+    const origem = String(req.query.origem || req.body?.origem || 'avulso');
+    const dono = origem === 'cliente' && /gerar-cliente/.test(req.path)
+      ? db.prepare('SELECT customer_id FROM customer_drivers WHERE id = ? AND company_id = ?').get(Number(req.params.id), cid(req))?.customer_id
+      : db.prepare('SELECT customer_id FROM crm_condutores WHERE id = ? AND company_id = ?').get(Number(req.params.id), cid(req))?.customer_id;
+    return visivelPara(uid, cid(req), dono) ? next() : nf(res, 'Condutor não encontrado');
+  });
   r.get('/pessoas/meta', auth, ver, wrap((req) => meta(cid(req))));
   r.get('/pessoas/tabelas', auth, ver, wrap((req) => ({ list: listAux(cid(req), { kind: String(req.query.kind || ''), all: req.query.all === '1' }) })));
   r.post('/pessoas/tabelas', auth, wrap((req) => saveAux(cid(req), actor(req), null, b(req))));
@@ -651,7 +667,7 @@ export function pessoasRouter({ auth }) {
   r.put('/pessoas/enderecos/:id', auth, wrap((req) => saveAddress(cid(req), actor(req), req.params.id, b(req))));
   r.post('/pessoas/contatos', auth, wrap((req) => saveContact(cid(req), actor(req), null, b(req))));
   r.put('/pessoas/contatos/:id', auth, wrap((req) => saveContact(cid(req), actor(req), req.params.id, b(req))));
-  r.get('/pessoas/condutores', auth, ver, wrap((req) => ({ list: listCondutores(cid(req), { q: String(req.query.q || '') }) })));
+  r.get('/pessoas/condutores', auth, ver, wrap((req) => ({ list: listCondutores(cid(req), { q: String(req.query.q || ''), carteira: carteiraDe(cid(req), actor(req)) }) })));
   r.post('/pessoas/condutores', auth, wrap((req) => saveCondutor(cid(req), actor(req), null, b(req))));
   r.get('/pessoas/condutores/:id', auth, ver, wrap((req) => condutorDetail(cid(req), req.params.id)));
   r.put('/pessoas/condutores/:id', auth, wrap((req) => saveCondutor(cid(req), actor(req), req.params.id, b(req))));

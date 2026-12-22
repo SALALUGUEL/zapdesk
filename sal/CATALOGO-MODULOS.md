@@ -1080,7 +1080,7 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 |---|---|---|---|
 | CRM | Restrição por carteira de vendedor: opção da empresa (desligada por padrão, só o administrador liga); pessoa marcada só altera clientes da própria carteira na ficha, na Tarifa Acordo e na taxa administrativa; recusa 403 com o dono da carteira; tudo auditado | ✅ | src/crm/carteira-196.js; public/carteira-196.js; test/196-carteira-restricao.test.js; docs/CARTEIRA-RESTRICAO.md |
 | CRM | Selo "Carteira de Fulano — só leitura para você" na ficha; capítulo no Manual | ✅ | public/carteira-196.js; public/manual/clientes.json |
-| CRM | Esconder clientes de outra carteira (leitura), inclusive dados de origem da migração | ⬜ | P-196a |
+| CRM | Restrição por carteira na leitura: alcance "não vê nem altera" (padrão quando ligada) ou "vê, mas não altera"; cliente de outra carteira some de listas, buscas, exportações e a ficha responde como inexistente; registros existentes continuam visíveis; pedido novo é recusado dizendo de quem é a carteira; inclui dados de origem da migração | ✅ | 197 src/crm/carteira-197.js; test/197-carteira-leitura.test.js; docs/CARTEIRA-RESTRICAO.md |
 | Sinistros | Cobrança do cliente no fluxo antigo respeita o escopo de unidade (P-181f conferida) | ✅ | test/196-sinistro-cobranca-escopo.test.js |
 
 ## Frente 195 — escopo de unidade nos relatórios, textos de tela e trava de avaria (22/12/2026)

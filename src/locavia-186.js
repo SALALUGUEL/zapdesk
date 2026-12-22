@@ -36,6 +36,7 @@ import { digits, isCpf, isCnpj, isEmail, isoDate, fmtDoc } from './core/validate
 import { scopeOf, reservationVisible, vehicleInScope, visibleVehicleIds, unitClause, notFound } from './core/escopo.js';
 import { calendarFor, localDate } from './core/horas-uteis.js';
 import { createCustomer } from './crm/customers.js';
+import { carteiraDe, sqlCarteira, exigirVer, recusarOutraCarteira } from './crm/carteira-197.js'; // 197: restrito à própria carteira não vê cliente de outra
 import { RESTRICTIONS } from './frota/cadastro-locavia.js';
 import { buildPdf } from './ged/pdf.js';
 import { marcaPdf } from './core/marca.js';
@@ -234,7 +235,7 @@ export function createOccurrence(cid, actor, b = {}) {
   let r = null;
   if (b.request_id) r = reservation(cid, actor, b.request_id);
   let customer = null;
-  if (b.customer_id) { customer = db.prepare('SELECT id, name FROM customers WHERE id = ? AND company_id = ?').get(Number(b.customer_id), cid); if (!customer) throw fail('NAO_ENCONTRADO', 'Cliente não encontrado', 404); }
+  if (b.customer_id) { customer = db.prepare('SELECT id, name FROM customers WHERE id = ? AND company_id = ?').get(Number(b.customer_id), cid); if (!customer) throw fail('NAO_ENCONTRADO', 'Cliente não encontrado', 404); exigirVer(cid, actor, customer.id); }
   const name = customer?.name || r?.customer_name || txt(b.customer_name, 120);
   const id = Number(db.prepare('INSERT INTO lv186_occurrences (company_id, kind, reason_id, occurred_on, request_id, customer_id, customer_name, notes, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .run(cid, b.kind, reason.id, on, r?.id ?? null, customer?.id ?? r?.customer_id ?? null, name, txt(b.notes, 500), uid(actor), now()).lastInsertRowid);
@@ -254,6 +255,7 @@ export function occurrencesFile(cid, actor, f = {}, fmt = 'csv') {
 // ---------------------------------------------------------------- condutor principal
 export function setMainDriver(cid, actor, customerId, driverId) {
   person(actor); requirePerm(actor, 'crm.editar');
+  exigirVer(cid, actor, customerId); // 197
   const d = db.prepare('SELECT id, customer_id, name, active FROM customer_drivers WHERE id = ? AND customer_id = ? AND company_id = ?').get(Number(driverId), Number(customerId), cid);
   if (!d) throw fail('NAO_ENCONTRADO', 'Condutor não encontrado neste cliente', 404);
   if (!d.active) throw fail('CONDUTOR_INATIVO', 'Condutor inativo não pode ser o principal', 409);
@@ -266,6 +268,7 @@ export function setMainDriver(cid, actor, customerId, driverId) {
 }
 export function listDrivers(cid, actor, customerId) {
   requirePerm(actor, 'crm.ver');
+  exigirVer(cid, actor, customerId); // 197
   if (!db.prepare('SELECT 1 FROM customers WHERE id = ? AND company_id = ?').get(Number(customerId), cid)) throw fail('NAO_ENCONTRADO', 'Cliente não encontrado', 404);
   return db.prepare('SELECT id, name, cpf, cnh_number, cnh_category, cnh_expires, phone, active, is_main FROM customer_drivers WHERE customer_id = ? AND company_id = ? ORDER BY is_main DESC, active DESC, name').all(Number(customerId), cid);
 }
@@ -334,6 +337,7 @@ export function supplierToCustomer(cid, actor, id) {
   if (!s) throw notFound();
   let customer = db.prepare('SELECT id, name FROM customers WHERE company_id = ? AND doc = ? AND anonymized_at IS NULL').get(cid, s.doc);
   const created = !customer;
+  if (customer) recusarOutraCarteira(cid, actor, customer.id, 'ligar este fornecedor ao cadastro dele'); // 197
   return db.transaction(() => {
     if (!customer) customer = createCustomer(cid, actor, { type: s.person_type, name: s.name, trade_name: s.trade_name, doc: s.doc, phone: s.phone, email: s.email, source: 'fornecedor' });
     saveExt(cid, actor, s.id, s.person_type, { trade_name: s.trade_name, state_registration: s.state_registration, municipal_registration: s.municipal_registration, tax_regime: s.tax_regime, fiscal_notes: s.fiscal_notes }, customer.id);
@@ -357,12 +361,12 @@ export function peopleReport(cid, actor, f = {}) {
   let rows;
   if (kind === 'clientes') {
     rows = db.prepare(`SELECT id, name, type, doc, phone, email, city, state, situation, stage, created_at FROM customers WHERE company_id = ? AND anonymized_at IS NULL
-      AND (lower(name) LIKE ? OR COALESCE(doc, '') LIKE ?) AND lower(COALESCE(city, '')) LIKE ? AND (? = '' OR type = ?) AND (? = '' OR COALESCE(situation, '') = ?) ORDER BY name LIMIT 20000`)
+      AND (lower(name) LIKE ? OR COALESCE(doc, '') LIKE ?) AND lower(COALESCE(city, '')) LIKE ? AND (? = '' OR type = ?) AND (? = '' OR COALESCE(situation, '') = ?)${sqlCarteira(carteiraDe(cid, actor))} ORDER BY name LIMIT 20000`)
       .all(cid, q, q, city, f.type || '', f.type || '', f.situation || '', f.situation || '')
       .map((c) => ({ ...c, tipo: c.type === 'pj' ? 'PJ' : 'PF', documento: c.doc ? fmtDoc(c.doc) : '', situacao: c.situation || c.stage || '', cadastro: br(localDate(c.created_at)) }));
   } else if (kind === 'condutores') {
     rows = db.prepare(`SELECT d.id, d.name, d.cpf, d.cnh_number, d.cnh_category, d.cnh_expires, d.phone, d.active, d.is_main, c.name AS cliente FROM customer_drivers d JOIN customers c ON c.id = d.customer_id
-      WHERE d.company_id = ? AND c.anonymized_at IS NULL AND (lower(d.name) LIKE ? OR COALESCE(d.cpf, '') LIKE ?) AND (? = '' OR (? = 'vencida' AND d.cnh_expires < ?) OR (? = 'valida' AND d.cnh_expires >= ?)) ORDER BY d.name LIMIT 20000`)
+      WHERE d.company_id = ? AND c.anonymized_at IS NULL AND (lower(d.name) LIKE ? OR COALESCE(d.cpf, '') LIKE ?) AND (? = '' OR (? = 'vencida' AND d.cnh_expires < ?) OR (? = 'valida' AND d.cnh_expires >= ?))${sqlCarteira(carteiraDe(cid, actor), 'c.owner_id')} ORDER BY d.name LIMIT 20000`)
       .all(cid, q, q, f.cnh || '', f.cnh || '', today(), f.cnh || '', today())
       .map((d) => ({ ...d, documento: d.cpf ? fmtDoc(d.cpf) : '', validade: br(d.cnh_expires), principal: d.is_main ? 'Sim' : '', situacao: d.active ? 'Ativo' : 'Inativo' }));
   } else {

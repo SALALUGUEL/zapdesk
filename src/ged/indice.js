@@ -25,6 +25,7 @@ import { FILE_KINDS as PAT_FILE } from '../patrimonio.js';
 import { FILE_KINDS as CLAIM_FILE } from '../frota/sinistros.js';
 import { FILE_KINDS as WO_FILE } from '../frota/ordens.js';
 import { listDocuments, today, addDays, CATEGORIES } from './store.js';
+import { carteiraDe, sqlCarteira } from '../crm/carteira-197.js'; // 197: restrição por carteira (leitura)
 
 const LIMIT = 30;                 // por fonte
 const has = (t) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t);
@@ -156,13 +157,15 @@ function human(actor) {
 export function allowedSources(cid, actor) {
   const u = human(actor);
   const restricted = !!unitScope(u, cid);
-  return SOURCES.filter((s) => (s.allow ? s.allow(actor, cid) : can(actor, s.perm)) && has(s.table) && !(restricted && s.fleet));
+  const uid197 = carteiraDe(cid, actor); // 197: documento de cliente de outra carteira não aparece para quem é restrito
+  return SOURCES.filter((s) => (s.allow ? s.allow(actor, cid) : can(actor, s.perm)) && has(s.table) && !(restricted && s.fleet))
+    .map((s) => (uid197 && s.key === 'clientes' ? { ...s, select: s.select + sqlCarteira(uid197, 'c.owner_id') } : s));
 }
 /** 106: fontes com validade (para o aviso automático), cada uma com allowed(actor, cid) = a mesma regra da busca. */
 export function expiringSourcesFor(cid) {
   return SOURCES.filter((s) => s.expCol && has(s.table)).map((s) => ({
     ...s,
-    allowed: (actor, c = cid) => actor?.type === 'user' && (s.allow ? s.allow(actor, c) : can(actor, s.perm)) && !(s.fleet && unitScope(actor.user, c)),
+    allowed: (actor, c = cid) => actor?.type === 'user' && (s.allow ? s.allow(actor, c) : can(actor, s.perm)) && !(s.fleet && unitScope(actor.user, c)) && !(s.key === 'clientes' && carteiraDe(c, actor)), // 197: o aviso automático junta os clientes de todas as carteiras
   }));
 }
 const canRepo = (actor) => can(actor, 'ged.ver') || can(actor, 'ged.gerenciar');

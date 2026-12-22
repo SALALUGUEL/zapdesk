@@ -39,6 +39,7 @@ import { PermissionError, can } from './core/permissions.js';
 import { bus } from './chats.js';
 import { checkAlcada, registrarReprovacao, registrarTipo, alcadaStatus } from './alcadas.js'; // 098: desconto de cupom só com aprovação humana conforme as alçadas
 import { clausulaP55 } from './core/escopo-p55.js'; // 172 (P-55)
+import { carteiraDe, sqlCarteira, veCliente } from './crm/carteira-197.js'; // 197: restrição por carteira (leitura)
 
 migration('065_marketing_campanhas', (d) => {
   d.exec(`
@@ -402,7 +403,7 @@ export function registerUse(cid, actor, b = {}) {
     if (!v.coupon_id) throw fail('CUPOM_INVALIDO', v.reasons.join('; '));
     if (!v.ok) throw fail('CUPOM_INVALIDO', `Cupom ${v.code}: ${v.reasons.join('; ')}`);
     let customerId = b.customer_id ? Number(b.customer_id) : null;
-    if (customerId && !db.prepare('SELECT 1 FROM customers WHERE id = ? AND company_id = ?').get(customerId, cid)) throw fail('CLIENTE_INVALIDO', 'Cliente não encontrado nesta empresa');
+    if (customerId && (!db.prepare('SELECT 1 FROM customers WHERE id = ? AND company_id = ?').get(customerId, cid) || !veCliente(cid, actor, customerId))) throw fail('CLIENTE_INVALIDO', 'Cliente não encontrado nesta empresa');
     if (v.reservation) {
       if (!customerId) customerId = db.prepare('SELECT customer_id FROM reservation_requests WHERE id = ?').pluck().get(v.reservation.id) || null;
       if (db.prepare("SELECT 1 FROM mkt_coupon_uses WHERE company_id = ? AND coupon_id = ? AND reservation_id = ? AND status != 'cancelado'").get(cid, v.coupon_id, v.reservation.id)) throw fail('USO_REPETIDO', 'Este cupom já está registrado neste pedido');
@@ -721,7 +722,8 @@ export function listOrigins(cid, actor, b = {}) {
   if (b.subject_type) where.push('subject_type = @subject_type');
   if (b.method) where.push('method = @method');
   const rows = db.prepare(`SELECT * FROM mkt_origins WHERE ${where.join(' AND ')} ORDER BY first_at DESC LIMIT 1000`)
-    .all({ cid, fromTs: p.fromTs, toTs: p.toTs, channel: String(b.channel || ''), campaign_id: Number(b.campaign_id || 0), subject_type: String(b.subject_type || ''), method: String(b.method || '') });
+    .all({ cid, fromTs: p.fromTs, toTs: p.toTs, channel: String(b.channel || ''), campaign_id: Number(b.campaign_id || 0), subject_type: String(b.subject_type || ''), method: String(b.method || '') })
+    .filter((o) => o.subject_type !== 'cliente' || veCliente(cid, actor, Number(o.subject_id))); // 197: origem marcada no cliente de outra carteira
   // pedidos de reserva do período ainda sem origem (nem própria, nem da conversa, nem do cliente): para a equipe marcar
   const ctx = attribution(cid);
   const pending = db.prepare('SELECT id, code, customer_name, chat_id, customer_id, status, total_cents, created_at FROM reservation_requests WHERE company_id = ? AND created_at >= ? AND created_at < ? ORDER BY created_at DESC LIMIT 300')
@@ -735,7 +737,7 @@ export function searchSubjects(cid, actor, { q = '' } = {}) {
   if (!s || s.length < 2) return { list: [] };
   const like = `%${s}%`;
   const out = [];
-  for (const c of db.prepare('SELECT id, name FROM customers WHERE company_id = ? AND anonymized_at IS NULL AND (name LIKE ? OR phone LIKE ? OR doc LIKE ?) ORDER BY id DESC LIMIT 10').all(cid, like, like, like)) out.push({ subject_type: 'cliente', subject_id: String(c.id), label: c.name });
+  for (const c of db.prepare('SELECT id, name FROM customers WHERE company_id = ? AND anonymized_at IS NULL AND (name LIKE ? OR phone LIKE ? OR doc LIKE ?)' + sqlCarteira(carteiraDe(cid, actor)) + ' ORDER BY id DESC LIMIT 10').all(cid, like, like, like)) out.push({ subject_type: 'cliente', subject_id: String(c.id), label: c.name });
   for (const r of db.prepare('SELECT id, code, customer_name FROM reservation_requests WHERE company_id = ? AND (code LIKE ? OR customer_name LIKE ? OR customer_phone LIKE ?) ORDER BY id DESC LIMIT 10').all(cid, like, like, like)) out.push({ subject_type: 'reserva', subject_id: String(r.id), label: `${r.code} · ${r.customer_name}` });
   if (hasTable('portal_requests')) for (const r of db.prepare("SELECT id, protocol, name FROM portal_requests WHERE company_id = ? AND audience = 'cliente' AND (protocol LIKE ? OR name LIKE ? OR phone LIKE ?) ORDER BY id DESC LIMIT 10").all(cid, like, like, like)) out.push({ subject_type: 'solicitacao', subject_id: String(r.id), label: `${r.protocol} · ${r.name || ''}` });
   if (cid === SITE_COMPANY) for (const c of db.prepare("SELECT id, name, phone FROM chats WHERE id NOT LIKE '%@g.us' AND (name LIKE ? OR phone LIKE ?) ORDER BY last_at DESC LIMIT 10").all(like, like)) out.push({ subject_type: 'conversa', subject_id: c.id, label: c.name || `+${c.phone}` });

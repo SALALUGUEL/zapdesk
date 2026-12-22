@@ -28,6 +28,7 @@ import { audit } from '../core/tenancy.js';
 import { ValidationError } from '../core/validate.js';
 import { can, PermissionError } from '../core/permissions.js';
 import { getCustomer } from './customers.js';
+import { carteiraDe, sqlCarteira } from './carteira-197.js'; // 197: restrito à própria carteira não vê cliente de outra
 import { anonymizeHooks } from './hooks.js';
 import { clausulaP55 } from '../core/escopo-p55.js'; // 172 (P-55)
 
@@ -241,7 +242,7 @@ export function listRestrictions(cid, actor, { customer_id = null, status = '' }
   viewer(actor);
   const st = RESTRICTION_STATUS[status] ? status : '';
   return db.prepare(`SELECT r.*, c.name AS customer_name, c.doc AS customer_doc FROM crm_restrictions r JOIN customers c ON c.id = r.customer_id AND c.company_id = r.company_id
-    WHERE r.company_id = ? AND (? IS NULL OR r.customer_id = ?) AND (? = '' OR r.status = ?) ORDER BY CASE r.status WHEN 'proposta' THEN 0 WHEN 'ativa' THEN 1 ELSE 2 END, r.id DESC LIMIT 300`)
+    WHERE r.company_id = ? AND (? IS NULL OR r.customer_id = ?) AND (? = '' OR r.status = ?)${sqlCarteira(carteiraDe(cid, actor), 'c.owner_id')} ORDER BY CASE r.status WHEN 'proposta' THEN 0 WHEN 'ativa' THEN 1 ELSE 2 END, r.id DESC LIMIT 300`)
     .all(cid, customer_id ? Number(customer_id) : null, customer_id ? Number(customer_id) : null, st, st).map(restrictionView);
 }
 
@@ -351,7 +352,7 @@ export function npsReport(cid, actor, { de, ate } = {}) {
   const u55 = clausulaP55(actor, cid, '(SELECT COALESCE(k2.unit_id, r2.unit_id, r2.pickup_unit_id) FROM contracts k2 LEFT JOIN reservation_requests r2 ON r2.id = k2.reservation_id WHERE k2.id = n.contract_id)'); // 172 (P-55)
   const rows = db.prepare(`SELECT n.id, n.customer_id, n.contract_id, n.score, n.comment, n.channel, n.answered_at, c.name AS customer_name, k.number AS contract_number
     FROM crm_nps n LEFT JOIN customers c ON c.id = n.customer_id AND c.company_id = n.company_id LEFT JOIN contracts k ON k.id = n.contract_id AND k.company_id = n.company_id
-    WHERE n.company_id = ? AND n.answered_at BETWEEN ? AND ?${u55.sql} ORDER BY n.answered_at DESC`).all(cid, fromTs, toTs, ...u55.args);
+    WHERE n.company_id = ? AND n.answered_at BETWEEN ? AND ?${u55.sql}${sqlCarteira(carteiraDe(cid, actor), 'c.owner_id')} ORDER BY n.answered_at DESC`).all(cid, fromTs, toTs, ...u55.args);
   return { from, to, ...npsSummary(rows), list: rows.slice(0, 300).map((r) => ({ ...r, group: npsGroup(r.score), channel_label: NPS_CHANNELS[r.channel] || r.channel })) };
 }
 
@@ -402,7 +403,7 @@ export function loyaltyOf(cid, customer) {
 /** Grupos de possíveis duplicados da empresa: mesmo telefone, mesmo e-mail ou mesmo nome (sem acento/caixa). */
 export function duplicateGroups(cid, actor) {
   viewer(actor);
-  const rows = db.prepare(`SELECT id, name, type, doc, phone, email, city, created_at FROM customers WHERE company_id = ? AND anonymized_at IS NULL`).all(cid);
+  const rows = db.prepare(`SELECT id, name, type, doc, phone, email, city, created_at FROM customers WHERE company_id = ? AND anonymized_at IS NULL${sqlCarteira(carteiraDe(cid, actor))}`).all(cid);
   const groups = new Map();
   const add = (kind, key, r) => { if (!key) return; const k = `${kind}:${key}`; if (!groups.has(k)) groups.set(k, { kind, key, list: [] }); groups.get(k).list.push(r); };
   for (const r of rows) {
@@ -428,7 +429,7 @@ export function duplicateGroups(cid, actor) {
 export function listMerges(cid, actor, { customer_id = null } = {}) {
   viewer(actor);
   return db.prepare(`SELECT m.*, c.name AS into_name FROM crm_merges m LEFT JOIN customers c ON c.id = m.into_id AND c.company_id = m.company_id
-    WHERE m.company_id = ? AND (? IS NULL OR m.into_id = ?) ORDER BY m.id DESC LIMIT 200`).all(cid, customer_id ? Number(customer_id) : null, customer_id ? Number(customer_id) : null)
+    WHERE m.company_id = ? AND (? IS NULL OR m.into_id = ?)${sqlCarteira(carteiraDe(cid, actor), 'c.owner_id')} ORDER BY m.id DESC LIMIT 200`).all(cid, customer_id ? Number(customer_id) : null, customer_id ? Number(customer_id) : null)
     .map((m) => {
       const s = json(m.from_snapshot, {});
       return { id: m.id, into_id: m.into_id, into_name: m.into_name, from_id: m.from_id, from_name: s.name || null, from_doc: s.doc || null, moved: json(m.moved_json, {}), by: m.actor_type === 'user' ? userName(m.actor_id) : m.actor_type, at: m.at };

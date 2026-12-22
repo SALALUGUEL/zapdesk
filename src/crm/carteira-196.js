@@ -24,7 +24,8 @@ import { audit, companyOf, companySetting, setCompanySetting } from '../core/ten
 import { can, requirePerm, PermissionError } from '../core/permissions.js';
 import { writeGuards, getCustomer } from './customers.js';
 
-export const CHAVE = 'crm_carteira_restricao';
+import { CHAVE, CHAVE_LEITURA, restricaoLigada, escondeLeitura, marcado, restrito, exigirVer } from './carteira-197.js'; // 197: o núcleo da regra mudou de arquivo (leitura)
+export { CHAVE, restricaoLigada, marcado, restrito };
 
 migration('196_carteira_restricao', (d) => {
   d.exec(`
@@ -42,18 +43,6 @@ const fail = (code, msg, status = 400) => Object.assign(new Error(msg), { code, 
 const sim = (v) => v === true || v === 1 || v === '1' || v === 'true' || v === 'on' || v === 'sim';
 const isAdmin = (actor) => actor?.user?.role === 'admin' || !!actor?.user?.is_superadmin;
 const humano = (actor) => { if (actor?.type !== 'user' || !actor.user?.id) throw new PermissionError('Só um funcionário faz esta operação (o Lion nunca).'); return actor.user; };
-
-/** A opção da empresa está ligada? (padrão: desligada) */
-export const restricaoLigada = (companyId) => companySetting(Number(companyId), CHAVE, '0') === '1';
-/** A pessoa está marcada como "restrita à própria carteira" nesta empresa? (a marca só tem efeito com a opção ligada) */
-export const marcado = (companyId, userId) => !!db.prepare('SELECT 1 FROM crm_carteira_restritos WHERE company_id = ? AND user_id = ?').get(Number(companyId), Number(userId));
-/** A regra alcança esta pessoa agora? Opção ligada + marcada + não é administrador + não tem crm.carteira. */
-export function restrito(companyId, actor) {
-  if (actor?.type !== 'user' || !actor.user?.id) return false;
-  if (!restricaoLigada(companyId)) return false;
-  if (isAdmin(actor) || can(actor, 'crm.carteira')) return false;
-  return marcado(companyId, actor.user.id);
-}
 
 /** Pode esta pessoa ALTERAR o cliente pela regra da carteira? { pode, restrito, dono_id, dono_nome } — não lança. */
 export function acessoCarteira(companyId, actor, customer) {
@@ -108,17 +97,27 @@ export function situacao(companyId, actor) {
       isento, isento_motivo: isento ? (x.role === 'admin' ? 'administrador' : 'pode transferir carteira (gerência)') : null,
       clientes: db.prepare('SELECT COUNT(*) FROM customers WHERE company_id = ? AND owner_id = ? AND anonymized_at IS NULL').pluck().get(companyId, x.id) };
   });
-  return { ligada, pode_configurar: isAdmin(actor), pode_marcar: podeMarcar, usuarios: podeMarcar ? usuarios : [],
-    eu: { marcado: marcado(companyId, u.id), restrito: restrito(companyId, actor) } };
+  // 197: esconde = com a regra ligada, quem é restrito NÃO VÊ o cliente de outra carteira (padrão); false = vê, mas não altera
+  const esconde = companySetting(Number(companyId), CHAVE_LEITURA, '1') === '1';
+  return { ligada, esconde, pode_configurar: isAdmin(actor), pode_marcar: podeMarcar, usuarios: podeMarcar ? usuarios : [],
+    eu: { marcado: marcado(companyId, u.id), restrito: restrito(companyId, actor), nao_ve: restrito(companyId, actor) && escondeLeitura(companyId) } };
 }
 
 /** Liga/desliga a regra na empresa: só o administrador. */
 export function configurar(companyId, actor, b = {}) {
   humano(actor);
   if (!isAdmin(actor)) throw new PermissionError('Só o administrador liga ou desliga a restrição por carteira.');
-  if (b.ligada === undefined) throw fail('VALOR_INVALIDO', 'Informe se a restrição fica ligada ou desligada');
-  const ligar = sim(b.ligada);
+  if (b.ligada === undefined && b.esconder === undefined) throw fail('VALOR_INVALIDO', 'Informe se a restrição fica ligada ou desligada');
+  if (b.esconder !== undefined) { // 197: alcance da regra — esconder (padrão) ou só impedir a alteração
+    const esconder = sim(b.esconder);
+    const era = companySetting(Number(companyId), CHAVE_LEITURA, '1') === '1';
+    if (esconder !== era) {
+      setCompanySetting(companyId, CHAVE_LEITURA, esconder ? '1' : '0');
+      audit(companyId, actor, esconder ? 'crm.carteira_leitura_escondida' : 'crm.carteira_leitura_liberada', 'company', companyId, { antes: era, depois: esconder });
+    }
+  }
   const antes = restricaoLigada(companyId);
+  const ligar = b.ligada === undefined ? antes : sim(b.ligada);
   if (ligar !== antes) {
     setCompanySetting(companyId, CHAVE, ligar ? '1' : '0');
     audit(companyId, actor, ligar ? 'crm.carteira_restricao_ligada' : 'crm.carteira_restricao_desligada', 'company', companyId, { antes, depois: ligar });
@@ -148,6 +147,7 @@ export function acessoDoCliente(companyId, actor, customerId) {
   humano(actor);
   requirePerm(actor, 'crm.ver');
   const c = getCustomer(companyId, customerId);
+  exigirVer(companyId, actor, c); // 197: com a leitura escondida, o selo de cliente de outra carteira também é 404
   const a = acessoCarteira(companyId, actor, c);
   return { customer_id: c.id, pode_alterar: a.pode, restrito: a.restrito, carteira_de: a.pode ? null : a.dono_nome,
     aviso: a.pode ? null : `Cliente da carteira de ${a.dono_nome}: você pode ver, mas não alterar a ficha, a Tarifa Acordo nem a taxa administrativa.` };

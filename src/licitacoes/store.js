@@ -12,6 +12,7 @@ import { audit } from '../core/tenancy.js';
 import { isoDate } from '../core/validate.js';
 import { encrypt, decrypt, sniffMime } from '../crm/documents.js';
 import * as tender from './tender.js';
+import { carteiraDe, sqlCarteira, veCliente } from '../crm/carteira-197.js'; // 197: restrição por carteira (leitura)
 
 migration('034_licitacoes', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS gov_bids (
@@ -208,8 +209,9 @@ function aplicarCliente(companyId, data, criando = false) {
   return c;
 }
 /** Licitações e contratos públicos ligados a um cliente PJ do CRM (bloco da ficha do cliente). */
-export function byCustomer(companyId, customerId) {
+export function byCustomer(companyId, customerId, actor = null) {
   const id = Number(customerId);
+  if (!veCliente(companyId, actor, id)) return { bids: [], contracts: [] }; // 197: bloco da ficha de cliente de outra carteira
   const bids = db.prepare('SELECT id, organ, modality, number, status, session_at FROM gov_bids WHERE company_id = ? AND customer_id = ? ORDER BY id DESC LIMIT 50').all(companyId, id)
     .map((x) => ({ ...x, status_label: BID_STATUS[x.status] || x.status }));
   const contracts = db.prepare('SELECT id, organ, number, status, start_date, end_date, monthly_cents FROM gov_contracts WHERE company_id = ? AND customer_id = ? ORDER BY id DESC LIMIT 50').all(companyId, id)
@@ -217,14 +219,14 @@ export function byCustomer(companyId, customerId) {
   return { bids, contracts };
 }
 /** Busca de órgãos no cadastro central: só clientes PJ ativos da empresa (nome, fantasia ou CNPJ). */
-export function searchOrgaos(companyId, q = '') {
+export function searchOrgaos(companyId, q = '', actor = null) {
   if (!temClientes()) return [];
   const termo = String(q || '').trim();
   if (termo.length < 2) return [];
   const like = `%${termo.toUpperCase()}%`;
   const dig = termo.replace(/\D/g, '');
   return db.prepare(`SELECT id, name, trade_name, doc, city, state FROM customers WHERE company_id = ? AND type = 'pj' AND anonymized_at IS NULL
-      AND (upper(name) LIKE ? OR upper(COALESCE(trade_name, '')) LIKE ? OR (? <> '' AND COALESCE(doc, '') LIKE ?))
+      AND (upper(name) LIKE ? OR upper(COALESCE(trade_name, '')) LIKE ? OR (? <> '' AND COALESCE(doc, '') LIKE ?))${sqlCarteira(carteiraDe(companyId, actor))}
     ORDER BY name COLLATE NOCASE LIMIT 10`).all(companyId, like, like, dig, `%${dig}%`);
 }
 

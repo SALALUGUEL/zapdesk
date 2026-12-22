@@ -52,6 +52,7 @@ import './frota/os-170.js';
 import './frota/sinistros-170.js';
 import './frota/desmob-170.js';
 import { NF_STATUS, NF_MODELS } from './compras-170.js';
+import { veCliente, clienteDoRegistro, carteiraDe } from './crm/carteira-197.js'; // 197 (P-180f): restrição por carteira nos dados de origem
 
 const { fieldDef: F, fieldTypes: T, RefuseRow: Refuse, DupRow: Dup, customerByDoc, vehicleByPlate, entityFor, norm } = M;
 
@@ -832,8 +833,8 @@ M.registerEntity('compras_nf', {
 
 // ============================================================================ consultas: dados de origem, conferência LOCAVIA, anexos
 const human = (actor) => { if (actor?.type !== 'user' || !actor.user) throw new PermissionError('Somente uma pessoa da equipe consulta a migração (o Lion não).'); return actor.user; };
-const migViewer = (actor, cid) => { const u = human(actor); requirePerm(actor, 'migracao.ver', 'Sem permissão: ver a migração de dados'); if (isRestricted(u.id, cid)) throw new PermissionError('Funcionário restrito às suas unidades não usa a migração de dados.'); return u; };
-const migImporter = (actor, cid) => { const u = human(actor); requirePerm(actor, 'migracao.importar', 'Sem permissão: importar dados na migração (permissão "migracao.importar")'); if (isRestricted(u.id, cid)) throw new PermissionError('Funcionário restrito às suas unidades não usa a migração de dados.'); return u; };
+const migViewer = (actor, cid) => { const u = human(actor); requirePerm(actor, 'migracao.ver', 'Sem permissão: ver a migração de dados'); if (isRestricted(u.id, cid)) throw new PermissionError('Funcionário restrito às suas unidades não usa a migração de dados.'); if (carteiraDe(cid, actor)) throw new PermissionError('Quem é restrito à própria carteira não usa a migração de dados (ela vale para a empresa inteira).'); return u; };
+const migImporter = (actor, cid) => { const u = human(actor); requirePerm(actor, 'migracao.importar', 'Sem permissão: importar dados na migração (permissão "migracao.importar")'); if (isRestricted(u.id, cid)) throw new PermissionError('Funcionário restrito às suas unidades não usa a migração de dados.'); if (carteiraDe(cid, actor)) throw new PermissionError('Quem é restrito à própria carteira não usa a migração de dados (ela vale para a empresa inteira).'); return u; };
 /** Quem vê a ficha do registro vê os dados de origem dele (além de quem tem migracao.ver). */
 const TABLE_PERMS = { customers: ['crm.ver'], crm_condutores: ['crm.ver'], crm_addresses: ['crm.ver'], crm_contacts: ['crm.ver'], crm_credit_analyses: ['credito.analisar', 'crm.ver'],
   fleet_vehicles: ['frota.ver'], fleet_uses: ['frota.ver'], fleet_taxes: ['frota.ver'], fleet_tax_values: ['frota.ver'], fleet_fines: ['frota.ver', 'multas.ver'], fleet_services: ['frota.ver', 'manutencao.ver'],
@@ -842,6 +843,7 @@ const TABLE_PERMS = { customers: ['crm.ver'], crm_condutores: ['crm.ver'], crm_a
   fin_entries: ['financeiro.ver'], p170_alien_contracts: ['frota.alienacao'], p170_nf_entries: ['compras.gerenciar', 'financeiro.ver'], migr_legacy_docs: ['migracao.ver'], reservation_requests: ['reservas.criar', 'reservas.aprovar'] };
 function canSeeTarget(cid, actor, table, id) {
   human(actor);
+  if (!veCliente(cid, actor, clienteDoRegistro(cid, table, id))) return false; // 197 (P-180f): dados de origem de cliente de outra carteira ficam escondidos de quem é restrito, com ou sem migracao.ver
   if (can(actor, 'migracao.ver') && !isRestricted(actor.user.id, cid)) return true;
   if (!(TABLE_PERMS[table] || []).some((p) => can(actor, p))) return false;
   if (table === 'fleet_vehicles') return vehicleInScope(cid, scopeOf(actor, cid), Number(id));
@@ -865,7 +867,8 @@ export function searchOrigin(cid, actor, { q = '', entidade = '', limit = 50 } =
   const s = String(q).trim(); const args = [cid]; let where = "r.company_id = ? AND b.status = 'importado'";
   if (entidade) { where += ' AND r.entity = ?'; args.push(String(entidade)); }
   if (s) { where += ' AND (r.source_key LIKE ? OR r.data_json LIKE ?)'; args.push(`%${s}%`, `%${s}%`); }
-  return db.prepare(`SELECT r.* FROM migr_raw r JOIN migr_batches b ON b.id = r.batch_id WHERE ${where} ORDER BY r.id DESC LIMIT ?`).all(...args, Math.min(Number(limit) || 50, 200)).map(rawOut);
+  return db.prepare(`SELECT r.* FROM migr_raw r JOIN migr_batches b ON b.id = r.batch_id WHERE ${where} ORDER BY r.id DESC LIMIT ?`).all(...args, Math.min(Number(limit) || 50, 200))
+    .filter((r) => veCliente(cid, actor, clienteDoRegistro(cid, r.target_table, r.target_id))).map(rawOut); // 197
 }
 /** Relatório de conferência de um lote (o mesmo da simulação), para a tela e para o CSV. */
 export function batchConference(cid, actor, id) {

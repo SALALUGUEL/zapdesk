@@ -21,6 +21,7 @@ import { db, DATA_DIR } from '../db.js';
 import { migration } from '../core/migrate.js';
 import { audit, companyOf } from '../core/tenancy.js';
 import { requirePerm, PermissionError } from '../core/permissions.js';
+import { carteiraDe, sqlCarteira, sqlCarteiraPorId, veCliente } from './carteira-197.js'; // 197: restrito à própria carteira não vê cliente de outra
 import { isoDate } from '../core/validate.js';
 import { docsKey, encrypt, decrypt, sniffMime, MAX_BYTES } from './documents.js';
 import { anonymizeHooks, CUSTOMER_REFS } from './customers.js';
@@ -81,9 +82,10 @@ export function portfolio(cid, actor, q = {}) {
   human(actor);
   requirePerm(actor, 'crm.ver');
   const users = companyUsers(cid);
+  const uid197 = carteiraDe(cid, actor); // 197: quem é restrito vê só a própria linha e a dos clientes sem responsável
   const byOwner = db.prepare(`SELECT owner_id, COUNT(*) AS clientes, SUM(CASE WHEN stage = 'cliente' THEN 1 ELSE 0 END) AS ativos,
-      MAX(updated_at) AS ultimo FROM customers WHERE company_id = ? AND anonymized_at IS NULL GROUP BY owner_id`).all(cid);
-  const opps = db.prepare("SELECT owner_id, COUNT(*) AS n, COALESCE(SUM(value_cents), 0) AS v FROM opportunities WHERE company_id = ? AND stage NOT IN ('ganho','perdido') GROUP BY owner_id").all(cid);
+      MAX(updated_at) AS ultimo FROM customers WHERE company_id = ? AND anonymized_at IS NULL${sqlCarteira(uid197)} GROUP BY owner_id`).all(cid);
+  const opps = db.prepare("SELECT owner_id, COUNT(*) AS n, COALESCE(SUM(value_cents), 0) AS v FROM opportunities WHERE company_id = ? AND stage NOT IN ('ganho','perdido')" + sqlCarteiraPorId(uid197) + ' GROUP BY owner_id').all(cid);
   const name = new Map(users.map((u) => [u.id, u]));
   const oppOf = new Map(opps.map((o) => [o.owner_id ?? 0, o]));
   const resumo = byOwner.map((r) => ({
@@ -98,7 +100,7 @@ export function portfolio(cid, actor, q = {}) {
     if (!sem && !(Number.isInteger(ownerId) && ownerId > 0)) throw fail('RESPONSAVEL', 'Responsável inválido');
     const term = txt(q.q, 80);
     clientes = db.prepare(`SELECT id, name, trade_name, doc, phone, email, city, stage, owner_id, updated_at FROM customers
-      WHERE company_id = ? AND anonymized_at IS NULL AND ${sem ? 'owner_id IS NULL' : 'owner_id = ?'} ${term ? 'AND (name LIKE ? OR doc LIKE ? OR phone LIKE ?)' : ''}
+      WHERE company_id = ? AND anonymized_at IS NULL AND ${sem ? 'owner_id IS NULL' : 'owner_id = ?'} ${term ? 'AND (name LIKE ? OR doc LIKE ? OR phone LIKE ?)' : ''}${sqlCarteira(uid197)}
       ORDER BY name LIMIT 2000`).all(cid, ...(sem ? [] : [ownerId]), ...(term ? [`%${term}%`, `%${term.replace(/\D/g, '') || term}%`, `%${term}%`] : []));
   }
   return { resumo, clientes, usuarios: users.filter((u) => u.active).map((u) => ({ id: u.id, name: u.name })), total: resumo.reduce((s, r) => s + r.clientes, 0) };
@@ -156,15 +158,15 @@ export function transferHistory(cid, actor, q = {}) {
   return db.prepare(`SELECT t.batch, MIN(t.created_at) AS at, COUNT(*) AS clientes, SUM(t.opportunities_moved) AS oportunidades, t.from_owner_id, t.to_owner_id, t.reason,
       uf.name AS from_name, ut.name AS to_name, u.name AS user_name
     FROM crm_owner_transfers t LEFT JOIN users uf ON uf.id = t.from_owner_id LEFT JOIN users ut ON ut.id = t.to_owner_id LEFT JOIN users u ON u.id = t.user_id
-    WHERE t.company_id = ? ${cust ? 'AND t.customer_id = ?' : ''} GROUP BY t.batch, t.from_owner_id, t.to_owner_id ORDER BY at DESC LIMIT 200`).all(cid, ...(cust ? [cust] : []));
+    WHERE t.company_id = ? ${cust ? 'AND t.customer_id = ?' : ''}${sqlCarteiraPorId(carteiraDe(cid, actor), 't.customer_id')} GROUP BY t.batch, t.from_owner_id, t.to_owner_id ORDER BY at DESC LIMIT 200`).all(cid, ...(cust ? [cust] : []));
 }
 
 // ------------------------------------------------------------------ anexos do condutor
-function ownerRow(cid, kind, id) {
+function ownerRow(cid, kind, id, actor = null) {
   const table = OWNER_KINDS[kind];
   if (!table) throw fail('TIPO', 'Condutor inválido');
   const r = db.prepare(`SELECT id, name, customer_id FROM ${table} WHERE id = ? AND company_id = ?`).get(Number(id), cid);
-  if (!r) throw fail('NAO_ENCONTRADO', 'Condutor não encontrado', 404);
+  if (!r || !veCliente(cid, actor, r.customer_id)) throw fail('NAO_ENCONTRADO', 'Condutor não encontrado', 404); // 197: condutor de cliente de outra carteira
   return r;
 }
 const pub = (d) => { const { file, sha256, key_id, ...p } = d; return { ...p, has_file: !!file, type_label: DRIVER_DOC_TYPES[d.type] || d.type }; };
@@ -172,7 +174,7 @@ const pub = (d) => { const { file, sha256, key_id, ...p } = d; return { ...p, ha
 export function listDriverDocs(cid, actor, kind, id) {
   human(actor);
   requirePerm(actor, 'docs.ver');
-  const o = ownerRow(cid, kind, id);
+  const o = ownerRow(cid, kind, id, actor);
   const rows = db.prepare(`SELECT d.*, u.name AS uploader_name, r.name AS remover_name FROM crm_driver_documents d LEFT JOIN users u ON u.id = d.uploaded_by LEFT JOIN users r ON r.id = d.removed_by
     WHERE d.company_id = ? AND d.owner_kind = ? AND d.owner_id = ? ORDER BY d.status, d.created_at DESC`).all(cid, kind, o.id);
   return { condutor: { kind, id: o.id, name: o.name }, tipos: DRIVER_DOC_TYPES, list: rows.map(pub) };
@@ -181,7 +183,7 @@ export function listDriverDocs(cid, actor, kind, id) {
 export function saveDriverDoc(cid, actor, kind, id, { type, buffer, originalName, expires_at, notes } = {}) {
   const u = human(actor);
   requirePerm(actor, 'crm.editar');
-  const o = ownerRow(cid, kind, id);
+  const o = ownerRow(cid, kind, id, actor);
   if (!DRIVER_DOC_TYPES[type]) throw fail('TIPO_INVALIDO', 'Escolha o tipo do documento');
   if (!buffer?.length) throw fail('ARQUIVO_VAZIO', 'Envie o arquivo');
   if (buffer.length > MAX_BYTES) throw fail('ARQUIVO_GRANDE', 'Arquivo maior que 15 MB');
@@ -203,15 +205,15 @@ export function saveDriverDoc(cid, actor, kind, id, { type, buffer, originalName
   return pub(db.prepare('SELECT * FROM crm_driver_documents WHERE id = ?').get(did));
 }
 
-function docRow(cid, docId) {
+function docRow(cid, docId, actor = null) {
   const d = db.prepare('SELECT * FROM crm_driver_documents WHERE id = ? AND company_id = ?').get(Number(docId), cid);
-  if (!d) throw fail('NAO_ENCONTRADO', 'Anexo não encontrado', 404);
+  if (!d || !veCliente(cid, actor, d.customer_id)) throw fail('NAO_ENCONTRADO', 'Anexo não encontrado', 404); // 197
   return d;
 }
 export function readDriverDoc(cid, actor, docId) {
   const u = human(actor);
   requirePerm(actor, 'docs.ver');
-  const d = docRow(cid, docId);
+  const d = docRow(cid, docId, actor);
   if (!d.file) throw fail('ARQUIVO_APAGADO', 'O arquivo deste anexo já foi apagado (LGPD ou administrador)');
   if (d.key_id !== docsKey().id) throw fail('CHAVE_DIFERENTE', 'O anexo foi guardado com outra chave de criptografia', 500);
   const buffer = decrypt(fs.readFileSync(path.join(DOCS_DIR, d.file)), d.file);
@@ -222,7 +224,7 @@ export function readDriverDoc(cid, actor, docId) {
 export function removeDriverDoc(cid, actor, docId, b = {}) {
   const u = human(actor);
   requirePerm(actor, 'crm.editar');
-  const d = docRow(cid, docId);
+  const d = docRow(cid, docId, actor);
   const why = txt(b.motivo ?? b.reason, 300);
   if (why.length < 3) throw fail('MOTIVO', 'Escreva o motivo');
   const apagar = b.apagar_arquivo === true || b.apagar_arquivo === '1';

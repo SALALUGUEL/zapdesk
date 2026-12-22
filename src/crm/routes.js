@@ -5,6 +5,7 @@ import { requirePerm } from '../core/permissions.js';
 import multer from 'multer';
 import * as crm from './customers.js';
 import { conferirCarteira } from './carteira-196.js'; // 196: restrição por carteira (desligada por padrão)
+import { carteiraDe, exigirVer, veCliente, visivelPara, recusarOutraCarteira } from './carteira-197.js'; // 197: quem é restrito à própria carteira não VÊ cliente de outra
 import * as docs from './documents.js';
 import { aiEnabled, extractDocument } from '../ai.js';
 import { audit } from '../core/tenancy.js';
@@ -36,8 +37,17 @@ export function crmRouter({ auth, sendText, recordOutgoing }) {
   const perm = (p) => (req, res, next) => { try { requirePerm(actor(req), p); next(); } catch (err) { res.status(403).json({ error: err.message, code: err.code }); } };
   const ver = perm('crm.ver'); const editar = perm('crm.editar');
 
+  // 197 — restrição por carteira (leitura): para quem é restrito, TUDO que fica debaixo de /customers/:id (ficha, 360º,
+  // relacionamento, notas, condutores, documentos, NPS, pedido de restrição, unir) responde 404 quando o cliente é de
+  // outra carteira, igual a cliente que não existe. Opção desligada ou pessoa não restrita: não faz nada.
+  r.use('/customers/:id', auth, (req, res, next) => {
+    try { exigirVer(cid(req), actor(req), req.params.id); next(); } catch (err) { res.status(404).json({ error: err.message, code: err.code }); }
+  });
+  /** Documento (LION DOCS) de cliente de outra carteira = 404. */
+  const docVisivel = (req) => { const d = db.prepare('SELECT customer_id FROM customer_documents WHERE id = ? AND company_id = ?').get(Number(req.params.id), cid(req)); if (d) exigirVer(cid(req), actor(req), d.customer_id); };
+
   r.get('/meta', auth, ver, wrap(() => ({ stages: crm.STAGES, opp_stages: crm.OPP_STAGES })));
-  r.get('/customers', auth, ver, wrap((req) => ({ list: crm.listCustomers(cid(req), { q: String(req.query.q || ''), stage: String(req.query.stage || ''), type: String(req.query.type || '') }) })));
+  r.get('/customers', auth, ver, wrap((req) => ({ list: crm.listCustomers(cid(req), { q: String(req.query.q || ''), stage: String(req.query.stage || ''), type: String(req.query.type || ''), carteira: carteiraDe(cid(req), actor(req)) }) })));
   // 143: o consentimento de marketing marcado/desmarcado no formulário passa pela MESMA função da aba Consentimento do
   // Marketing (setConsent: histórico em mkt_consents com a evidência, nota LGPD e auditoria). Conceder exige evidência.
   const sim = (v) => v === true || v === 1 || v === '1' || v === 'true' || v === 'on' || v === 'sim';
@@ -57,7 +67,7 @@ export function crmRouter({ auth, sendText, recordOutgoing }) {
     const novo = crm.createCustomer(cid(req), actor(req), req.body || {});
     return gravarConsentimento(req, novo.id, c);
   }));
-  r.get('/customers/:id', auth, ver, wrap((req) => { const d = crm.customerDetail(cid(req), req.params.id); registrarAcesso(cid(req), req.user, 'customer', d.id, 'ficha do cliente'); return d; }));
+  r.get('/customers/:id', auth, ver, wrap((req) => { const d = crm.customerDetail(cid(req), req.params.id, { carteira: carteiraDe(cid(req), actor(req)) }); registrarAcesso(cid(req), req.user, 'customer', d.id, 'ficha do cliente'); return d; }));
   // ----- Ficha 360º (cada bloco conforme a permissão de quem pede) — docs/CRM.md
   r.get('/customers/:id/360', auth, ver, wrap((req) => { const d = customer360(cid(req), actor(req), req.params.id); registrarAcesso(cid(req), req.user, 'customer', Number(req.params.id), 'cliente 360'); return d; }));
   // ----- Segmentos (filtros salvos) — docs/CRM.md
@@ -94,7 +104,7 @@ export function crmRouter({ auth, sendText, recordOutgoing }) {
     const salvo = crm.updateCustomer(cid(req), actor(req), req.params.id, req.body || {});
     return gravarConsentimento(req, salvo.id, c);
   }));
-  r.post('/customers/:id/merge', auth, editar, wrap((req) => { for (const x of [req.params.id, req.body?.from_id]) conferirCarteira(cid(req), actor(req), x, 'o cadastro (unir cadastros)'); return crm.mergeCustomers(cid(req), actor(req), req.params.id, req.body?.from_id); })); // 196: carteira
+  r.post('/customers/:id/merge', auth, editar, wrap((req) => { exigirVer(cid(req), actor(req), req.body?.from_id); for (const x of [req.params.id, req.body?.from_id]) conferirCarteira(cid(req), actor(req), x, 'o cadastro (unir cadastros)'); return crm.mergeCustomers(cid(req), actor(req), req.params.id, req.body?.from_id); })); // 196: carteira
   r.post('/customers/:id/anonymize', auth, wrap((req) => crm.anonymizeCustomer(cid(req), actor(req), req.params.id, req.body?.reason)));
   // ----- LGPD (administrador) -----
   r.get('/customers/:id/lgpd-report', auth, (req, res) => {
@@ -119,19 +129,28 @@ export function crmRouter({ auth, sendText, recordOutgoing }) {
   r.post('/from-chat', auth, editar, wrap((req) => {
     const chat = cid(req) === 1 ? db.prepare('SELECT * FROM chats WHERE id = ?').get(String(req.body?.chat_id || '')) : null; // 111: conversas só na empresa principal
     if (!chat) throw Object.assign(new Error('Conversa não encontrada'), { code: 'NAO_ENCONTRADO' });
-    return crm.customerForChat(cid(req), actor(req), chat);
+    const c = crm.customerForChat(cid(req), actor(req), chat);
+    recusarOutraCarteira(cid(req), actor(req), c, 'abrir a ficha nem guardar documento deste contato'); // 197: a conversa a pessoa já vê; a ficha, não
+    return c;
   }));
   r.post('/import-chats', auth, wrap((req) => {
     if (req.user.role !== 'admin') throw Object.assign(new Error('Apenas administradores'), { status: 403 });
     return { created: crm.importFromChats(cid(req), actor(req)) };
   }));
 
-  r.get('/pipeline', auth, ver, wrap((req) => ({ list: crm.pipeline(cid(req), { owner: req.query.mine ? req.user.id : null }), stages: crm.OPP_STAGES })));
-  r.post('/opportunities', auth, editar, wrap((req) => ({ id: crm.saveOpportunity(cid(req), actor(req), null, req.body || {}) })));
-  r.put('/opportunities/:id', auth, editar, wrap((req) => ({ id: crm.saveOpportunity(cid(req), actor(req), req.params.id, req.body || {}) })));
+  r.get('/pipeline', auth, ver, wrap((req) => ({ list: crm.pipeline(cid(req), { owner: req.query.mine ? req.user.id : null, carteira: carteiraDe(cid(req), actor(req)) }), stages: crm.OPP_STAGES })));
+  r.post('/opportunities', auth, editar, wrap((req) => { exigirVer(cid(req), actor(req), req.body?.customer_id); return { id: crm.saveOpportunity(cid(req), actor(req), null, req.body || {}) }; })); // 197
+  r.put('/opportunities/:id', auth, editar, wrap((req) => {
+    const o = db.prepare('SELECT customer_id FROM opportunities WHERE id = ? AND company_id = ?').get(Number(req.params.id), cid(req)); // 197: oportunidade de cliente de outra carteira = não existe
+    if (o && !veCliente(cid(req), actor(req), o.customer_id)) throw Object.assign(new Error('Oportunidade não encontrada'), { code: 'NAO_ENCONTRADO' });
+    return { id: crm.saveOpportunity(cid(req), actor(req), req.params.id, req.body || {}) };
+  }));
 
-  r.get('/reminders', auth, ver, wrap((req) => ({ list: crm.myReminders(cid(req), req.user.id) })));
-  r.post('/reminders', auth, editar, wrap((req) => ({ id: crm.addReminder(cid(req), actor(req), req.body || {}) })));
+  r.get('/reminders', auth, ver, wrap((req) => {
+    const uid = carteiraDe(cid(req), actor(req)); // 197: o lembrete é da pessoa e continua; o cliente de outra carteira some dele
+    return { list: crm.myReminders(cid(req), req.user.id).map((x) => (x.customer_id && !visivelPara(uid, cid(req), x.customer_id) ? { ...x, customer_id: null, customer_name: null } : x)) };
+  }));
+  r.post('/reminders', auth, editar, wrap((req) => { exigirVer(cid(req), actor(req), req.body?.customer_id); return { id: crm.addReminder(cid(req), actor(req), req.body || {}) }; })); // 197
   r.post('/reminders/:id/done', auth, ver, wrap((req) => { crm.doneReminder(cid(req), req.user.id, req.params.id); return { ok: true }; }));
 
   // ----- LION DOCS -----
@@ -146,15 +165,17 @@ export function crmRouter({ auth, sendText, recordOutgoing }) {
   r.post('/customers/:id/documents/from-message', auth, editar, wrap((req) => docs.saveFromMessage(cid(req), actor(req), req.params.id, req.body?.message_id, req.body?.type, req.body?.expires_at)));
   r.get('/documents/:id/file', auth, (req, res) => {
     try {
+      docVisivel(req); // 197
       const f = docs.readDocumentFile(cid(req), actor(req), req.params.id);
       res.set({ 'Content-Type': f.mime, 'Cache-Control': 'no-store', 'Content-Disposition': `${req.query.dl === '1' ? 'attachment' : 'inline'}; filename="${f.name}"` });
       res.send(f.buffer);
     } catch (err) { res.status(err.status || 400).type('text').send(err.message); }
   });
-  r.post('/documents/:id/review', auth, wrap((req) => docs.reviewDocument(cid(req), actor(req), req.params.id, req.body || {})));
-  r.post('/documents/:id/delete-file', auth, wrap((req) => docs.deleteDocumentFile(cid(req), actor(req), req.params.id, req.body?.reason)));
+  r.post('/documents/:id/review', auth, wrap((req) => (docVisivel(req), docs.reviewDocument(cid(req), actor(req), req.params.id, req.body || {}))));
+  r.post('/documents/:id/delete-file', auth, wrap((req) => (docVisivel(req), docs.deleteDocumentFile(cid(req), actor(req), req.params.id, req.body?.reason))));
   r.post('/documents/:id/extract', auth, perm('docs.ver'), wrap(async (req) => {
     if (!aiEnabled()) throw Object.assign(new Error('IA não configurada (Ajustes › IA)'), { code: 'IA_DESATIVADA' });
+    docVisivel(req); // 197
     const d = docs.getDocument(cid(req), req.params.id);
     const f = docs.readDocumentFile(cid(req), actor(req), d.id);
     const data = await extractDocument(f.buffer, f.mime, docs.DOC_TYPES[d.type]);

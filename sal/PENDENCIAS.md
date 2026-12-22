@@ -280,3 +280,12 @@ Resolvidas: P-193a (relatórios do BI respeitam a unidade de quem pede; relatór
 - P-195c (dev, baixa): conferir pela tela o que a frente não exercitou — favorito com regional, Decidir da troca, caução no cartão (depende do Asaas), aviso de fornecedor repetido; confirmar que os registros de decisões (src/decisoes-172.js / 178) não aparecem em tela com código interno.
 - P-195d (dev): o QA automático de telas não percorre mais as 15 abas do Cadastros LOCAVIA no celular (viraram seletor); ajustar o roteiro.
 
+## Frente 197 — restrição por carteira na leitura (22/12/2026)
+Resolvidas: P-196a, P-196c, P-180f. A regra continua desligada por padrão; ligada, tem alcance "não vê nem altera" (padrão, conforme a decisão do dono) ou "vê, mas não altera". Regra e varredura de rotas em docs/CARTEIRA-RESTRICAO.md.
+- P-197a (dono): BI/faturamento por cliente, painel executivo, filas da governança, LGPD/conformidade e inadimplência NÃO filtram por carteira (telas de gestão com permissão própria). Devem filtrar?
+- P-197b (dev): conferir a carteira ao trocar o cliente de uma reserva já existente.
+- P-197c (dev): revisar o vínculo de cliente por código em sinistros, assistência, cadastro-locavia e fleet-master, e a indicação de marketing.
+- P-197d (dono): o restrito por carteira fica sem a ferramenta de migração (decisão conservadora da frente). Confirmar.
+- P-197e (dono): confirmar a fronteira do balcão — registros existentes continuam visíveis com o nome do cliente; pedido novo para cliente de outra carteira é recusado dizendo de quem é a carteira.
+- P-197f (dev): a abertura recusada de ficha escondida não gera auditoria (para não distinguir de cliente inexistente); avaliar registro interno.
+

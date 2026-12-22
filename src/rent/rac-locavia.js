@@ -33,6 +33,7 @@ import * as contracts from '../contracts/store.js';
 import * as resv from '../lion/reservations.js';
 import { closingLineHooks, confirmClosingHooks } from './fechamento.js';
 import { CUSTOMER_REFS, getCustomer } from '../crm/customers.js';
+import { carteiraDe, sqlCarteiraPorId, exigirVer, recusarOutraCarteira } from '../crm/carteira-197.js'; // 197: restrito à própria carteira não vê Tarifa Acordo nem taxa de cliente de outra
 import { conferirCarteira } from '../crm/carteira-196.js'; // 196: restrição por carteira (desligada por padrão)
 import { scopeOf, reservationVisible } from '../core/escopo.js'; // 181: pessoas do contrato só da reserva das unidades de quem consulta
 import { assertDesconto, limiteDescontoPct } from '../desconto-alcada.js'; // 171: tipo comum de alçada de desconto
@@ -196,8 +197,8 @@ const agreementRow = (companyId, id) => { const a = db.prepare('SELECT * FROM ra
 const agreementView = (a) => ({ ...a, mode_label: AGREEMENT_MODES[a.mode] || a.mode,
   category_name: a.category_id ? db.prepare('SELECT name FROM vehicle_categories WHERE id = ?').get(a.category_id)?.name || null : null,
   model_name: a.model_id ? db.prepare("SELECT TRIM(brand || ' ' || model) AS n FROM vehicle_models WHERE id = ?").get(a.model_id)?.n || null : null });
-export function listAgreements(companyId, { customer_id = '', all = false } = {}) {
-  return db.prepare(`SELECT * FROM rac_tariff_agreements WHERE company_id = ? ${customer_id ? 'AND customer_id = ?' : ''} ${all ? '' : 'AND active = 1'} ORDER BY active DESC, start_date DESC, id DESC`)
+export function listAgreements(companyId, { customer_id = '', all = false, carteira = null } = {}) { // 197: carteira = id de quem é restrito à própria carteira
+  return db.prepare(`SELECT * FROM rac_tariff_agreements WHERE company_id = ? ${customer_id ? 'AND customer_id = ?' : ''} ${all ? '' : 'AND active = 1'}${sqlCarteiraPorId(carteira)} ORDER BY active DESC, start_date DESC, id DESC`)
     .all(...[companyId, ...(customer_id ? [Number(customer_id)] : [])]).map(agreementView);
 }
 export function saveAgreement(companyId, actor, id, b = {}) {
@@ -207,6 +208,7 @@ export function saveAgreement(companyId, actor, id, b = {}) {
   if (cur && !cur.active) throw fail('INATIVA', 'Tarifa Acordo desativada não muda: cadastre outra');
   const v = { ...(cur || {}), ...b };
   const customerId = cur ? cur.customer_id : getCustomer(companyId, b.customer_id).id;
+  exigirVer(companyId, actor, customerId); // 197
   conferirCarteira(companyId, actor, customerId, 'a Tarifa Acordo deste cliente'); // 196
   const modelId = Number(v.model_id) || null;
   const categoryId = modelId ? null : (Number(v.category_id) || null);
@@ -246,6 +248,7 @@ export function deactivateAgreement(companyId, actor, id, reason) {
   requirePerm(actor, 'precos.acordos');
   const a = agreementRow(companyId, id);
   if (!a.active) return agreementView(a);
+  exigirVer(companyId, actor, a.customer_id); // 197
   conferirCarteira(companyId, actor, a.customer_id, 'a Tarifa Acordo deste cliente'); // 196
   const why = txt(reason, 300);
   if (!why || why.length < 5) throw fail('JUSTIFICATIVA_OBRIGATORIA', 'Escreva o motivo (mín. 5 letras)');
@@ -321,6 +324,7 @@ export function saveParty(companyId, actor, reservationId, id, b = {}) {
   let f;
   if (Number(b.customer_id) > 0) {
     const c = getCustomer(companyId, b.customer_id);
+    recusarOutraCarteira(companyId, actor, c, 'incluir este cliente como parte da reserva'); // 197
     f = { role, customer_id: c.id, name: c.name, doc: c.doc, phone: c.phone, email: c.email, nationality: c.nationality ?? null };
   } else {
     const name = txt(b.name, 160);
@@ -358,6 +362,7 @@ export function counterContract(companyId, actor, b = {}) {
   humano(actor);
   for (const p of ['reservas.criar', 'reservas.aprovar', 'contratos.emitir']) requirePerm(actor, p, 'O contrato de balcão exige quem crie, aprove a reserva e emita o contrato.');
   const c = getCustomer(companyId, b.customer_id);
+  recusarOutraCarteira(companyId, actor, c, 'abrir contrato de balcão para ele'); // 197: pedido novo para cliente de outra carteira
   if (c.anonymized_at) throw fail('ANONIMIZADO', 'Cadastro anonimizado (LGPD)');
   const just = txt(b.justification, 500) || 'Contrato de balcão (sem reserva prévia)';
   return db.transaction(() => {
@@ -393,13 +398,15 @@ export function racRouter({ auth }) {
   };
   const perm = (p) => (req, res, next) => { try { requirePerm(actor(req), p); next(); } catch (err) { res.status(403).json({ error: err.message, code: err.code }); } };
   const b = (req) => req.body || {};
+  // 197 — restrição por carteira (leitura): taxa administrativa de cliente de outra carteira = 404, como cliente inexistente
+  r.use('/rac/clientes/:id', auth, (req, res, next) => { try { exigirVer(cid(req), actor(req), req.params.id); next(); } catch (err) { res.status(404).json({ error: err.message, code: err.code }); } });
   r.get('/rac/config', auth, perm('reservas.ver'), wrap((req) => config(cid(req), actor(req))));
   r.put('/rac/config/taxa-administrativa', auth, wrap((req) => setAdminFee(cid(req), actor(req), b(req).pct)));
   r.put('/rac/config/desconto-maximo', auth, wrap((req) => ({ list: saveDiscountLimit(cid(req), actor(req), b(req)) })));
   r.put('/rac/clientes/:id/taxa-administrativa', auth, wrap((req) => setCustomerAdminFee(cid(req), actor(req), req.params.id, b(req).pct)));
   r.get('/rac/clientes/:id/taxa-administrativa', auth, perm('crm.ver'), wrap((req) => ({ admin_fee_pct: getCustomer(cid(req), req.params.id).admin_fee_pct ?? null, efetiva: adminFeePct(cid(req), req.params.id) })));
   r.get('/rac/meu-desconto', auth, wrap((req) => ({ max_pct: discountLimit(cid(req), actor(req)) })));
-  r.get('/rac/acordos', auth, perm('crm.ver'), wrap((req) => ({ list: listAgreements(cid(req), { customer_id: req.query.customer_id || '', all: req.query.all === '1' }) })));
+  r.get('/rac/acordos', auth, perm('crm.ver'), wrap((req) => ({ list: listAgreements(cid(req), { customer_id: req.query.customer_id || '', all: req.query.all === '1', carteira: carteiraDe(cid(req), actor(req)) }) })));
   r.post('/rac/acordos', auth, wrap((req) => saveAgreement(cid(req), actor(req), null, b(req))));
   r.put('/rac/acordos/:id', auth, wrap((req) => saveAgreement(cid(req), actor(req), req.params.id, b(req))));
   r.post('/rac/acordos/:id/desativar', auth, wrap((req) => deactivateAgreement(cid(req), actor(req), req.params.id, b(req).reason)));

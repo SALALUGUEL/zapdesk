@@ -114,7 +114,9 @@ test('196/2: só o administrador liga; marcar é do administrador ou de quem tem
   // quem não pode marcar não recebe a lista de usuários
   const visao = await call(bia, 'GET', '/api/crm-196/carteira/restricao');
   assert.equal(visao.status, 200); assert.deepEqual(visao.body.usuarios, []); assert.equal(visao.body.eu.marcado, true);
-  const on = await call(admin, 'PUT', '/api/crm-196/carteira/restricao', { ligada: true });
+  // 197: a regra passou a ter dois alcances; este arquivo confere o "vê, mas não altera" (esconder: false). O padrão
+  // ("não vê nem altera") é conferido em test/197-carteira-leitura.test.js.
+  const on = await call(admin, 'PUT', '/api/crm-196/carteira/restricao', { ligada: true, esconder: false });
   assert.equal(on.status, 200); assert.equal(on.body.ligada, true);
   assert.equal(auditoria('crm.carteira_restricao_ligada'), 1);
   assert.equal(auditoria('crm.carteira_restrito_marcado'), 1);
@@ -234,7 +236,7 @@ test('196/5: outra empresa isolada — a regra e as marcas de uma não valem na 
   // empresa B: marcada mas desligada → altera; ligada → recusa
   await call(adminB, 'PUT', `/api/crm-196/carteira/restritos/${vendB.user.id}`, { restrito: true });
   assert.equal((await call(vendB, 'PUT', `/api/crm/customers/${c.b.id}`, { notes: 'empresa B desligada' })).status, 200);
-  await call(adminB, 'PUT', '/api/crm-196/carteira/restricao', { ligada: true });
+  await call(adminB, 'PUT', '/api/crm-196/carteira/restricao', { ligada: true, esconder: false });
   const r = await call(vendB, 'PUT', `/api/crm/customers/${c.b.id}`, { notes: 'empresa B ligada' });
   assert.equal(r.status, 403); assert.match(r.body.error, /Dora Admin B/);
   assert.equal(auditoria('crm.carteira_recusa', 2), 1);
