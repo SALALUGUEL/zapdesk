@@ -69,13 +69,16 @@ const openLinkedUse = (reservationId, exceptVehicle = 0) => db.prepare(`SELECT u
 
 /** Pedidos aprovados/confirmados que ainda não tiveram saída de locação, para escolher na saída (categoria do carro primeiro). */
 export function candidates(companyId, { vehicleId = null } = {}) {
-  const v = vehicleId ? db.prepare('SELECT id, category FROM fleet_vehicles WHERE id = ? AND company_id = ?').get(Number(vehicleId), companyId) : null;
   const t = now();
   const rows = db.prepare(`SELECT r.id, r.code, r.status, r.customer_id, r.customer_name, r.customer_phone, r.customer_doc, r.start_at, r.end_at, r.quote_json
       FROM reservation_requests r
       WHERE r.company_id = ? AND r.status IN ('aprovada','aguardando_pagamento','confirmada') AND (r.end_at IS NULL OR r.end_at >= ?)
         AND NOT EXISTS (SELECT 1 FROM fleet_uses u WHERE u.reservation_id = r.id AND u.kind = 'locacao')
       ORDER BY r.start_at LIMIT 200`).all(companyId, t - 3 * 86400);
+  return candidateRows(companyId, vehicleId, rows, t);
+}
+function candidateRows(companyId, vehicleId, rows, t) {
+  const v = vehicleId ? db.prepare('SELECT id, category FROM fleet_vehicles WHERE id = ? AND company_id = ?').get(Number(vehicleId), companyId) : null;
   const cat = String(v?.category || '').trim().toLowerCase();
   return rows.map((r) => {
     const q = parse(r.quote_json);
@@ -90,6 +93,24 @@ export function candidates(companyId, { vehicleId = null } = {}) {
       same_category: !!cat && cat === vcat,
     };
   }).sort((a, b) => (b.same_category - a.same_category) || (Math.abs((a.start_at || t) - t) - Math.abs((b.start_at || t) - t))).slice(0, 50);
+}
+
+/**
+ * 192: pedidos que JÁ tiveram saída e ainda não foram fechados — para a troca de carro (devolução de um e saída de
+ * outro) e para o carro reserva/substituto, que a regra de `resolveLink` já aceita. Ficam fora de `candidates` (nunca
+ * são sugeridos sozinhos); a tela os mostra num grupo à parte. `na_rua` = placa do carro que ainda está com o cliente.
+ */
+export function swapCandidates(companyId, { vehicleId = null } = {}) {
+  const t = now();
+  const semFechamento = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'rent_closings'").get()
+    ? "AND NOT EXISTS (SELECT 1 FROM rent_closings k WHERE k.reservation_id = r.id AND k.company_id = r.company_id AND k.status = 'fechado')" : '';
+  const rows = db.prepare(`SELECT r.id, r.code, r.status, r.customer_id, r.customer_name, r.customer_phone, r.customer_doc, r.start_at, r.end_at, r.quote_json
+      FROM reservation_requests r
+      WHERE r.company_id = ? AND r.status IN ('aprovada','aguardando_pagamento','confirmada') AND (r.end_at IS NULL OR r.end_at >= ?)
+        AND EXISTS (SELECT 1 FROM fleet_uses u WHERE u.reservation_id = r.id AND u.kind IN ('locacao','substituto'))
+        ${semFechamento}
+      ORDER BY r.start_at LIMIT 200`).all(companyId, t - 3 * 86400);
+  return candidateRows(companyId, vehicleId, rows, t).map((c) => ({ ...c, ja_saiu: true, na_rua: openLinkedUse(c.id, Number(vehicleId) || 0)?.plate || null }));
 }
 
 /** Confere e completa o vínculo pedido/contrato informado na saída. */
