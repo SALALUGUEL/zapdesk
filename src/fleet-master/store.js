@@ -1271,6 +1271,8 @@ export function reopenContract(cid, actor, id) {
   const { c, m } = contractRow(cid, actor, id);
   if (c.status !== 'fechado') throw fail('SITUACAO', 'Só contratinho fechado (encerrado) pode ser reaberto', 409);
   if (c.billing_id || c.invoiced_at) throw fail('FATURADO', 'Já existe faturamento para este contratinho: não pode ser reaberto', 409);
+  // 180: fatura de despesa separada já emitida deste ciclo (a outra foi descartada) também impede reabrir
+  if (db.prepare("SELECT 1 FROM fm_billing_contracts bc JOIN fm_billings b ON b.id = bc.billing_id WHERE bc.contract_id = ? AND b.status = 'emitida' AND b.kind <> 'antecipada'").get(c.id)) throw fail('FATURADO', 'Já existe fatura emitida deste ciclo: não pode ser reaberto', 409);
   db.prepare("UPDATE fm_contracts SET status = 'aberto', close_json = NULL, close_reason = NULL, closed_at = NULL, closed_by = NULL, calc_json = NULL, calc_total_cents = NULL, calc_at = NULL, franchise_km_eff = NULL, cycle_closed_at = NULL, updated_at = ? WHERE id = ?").run(now(), c.id);
   history(cid, m.id, 'reaberto', String(c.seq), u.id, c.id);
   audit(cid, who(u), 'fleet.contrato_reaberto', 'fm_contract', c.id, null);
@@ -1402,6 +1404,9 @@ function insertBilling(cid, u, m, { kind, docType, group, lines, contracts, plat
   return id;
 }
 
+/** Grupo de fatura da linha do cálculo: com "fatura de despesa separada", despesas e combustível saem em faturas próprias. */
+const billingGroupOf = (m, l) => (m.expense_invoice === 'separado' && l.kind === 'despesa' ? (l.group === 'combustivel' ? 'combustivel' : 'despesa') : 'locacao');
+
 /** Faturar (gera RASCUNHO): contratinhos fechados no ciclo (renovação) ou encerrados (pós-devolução). */
 export function createDrafts(cid, actor, b = {}) {
   const u = P.faturar(actor);
@@ -1420,14 +1425,20 @@ export function createDrafts(cid, actor, b = {}) {
     const calc = json(c.calc_json, null);
     if (!calc) throw fail('SEM_CALCULO', `Calcule o contratinho ${m.number}/${c.seq}`, 409);
     const kind = c.status === 'fechado' ? 'pos_devolucao' : 'renovacao';
+    // 180: fatura de despesa separada — o grupo deste ciclo que já tem rascunho ou fatura emitida não é gerado de novo
+    const done = new Set(db.prepare("SELECT b.group_kind FROM fm_billing_contracts bc JOIN fm_billings b ON b.id = bc.billing_id WHERE bc.contract_id = ? AND b.kind <> 'antecipada' AND b.status IN ('rascunho','emitida')").pluck().all(c.id));
+    let novos = 0;
     for (const l of calc.lines) {
-      const grp = m.expense_invoice === 'separado' && l.kind === 'despesa' ? (l.group === 'combustivel' ? 'combustivel' : 'despesa') : 'locacao';
+      const grp = billingGroupOf(m, l);
+      if (done.has(grp)) continue;
+      novos += 1;
       const key = [m.id, kind, grp, m.invoice_per_vehicle ? c.plate : '*', digits(b.bill_to_doc) || ''].join('|');
       const g = groups.get(key) || { m, kind, grp, plate: m.invoice_per_vehicle ? c.plate : null, lines: [], contracts: new Map() };
       g.lines.push({ ...l, contract_id: c.id, seq: c.seq, plate: c.plate });
       g.contracts.set(c.id, (g.contracts.get(c.id) || 0) + l.cents);
       groups.set(key, g);
     }
+    if (!novos) throw fail('RASCUNHO', `Contratinho ${m.number}/${c.seq} já tem rascunho ou fatura deste ciclo`, 409);
   }
   const created = [];
   db.transaction(() => {
@@ -1523,7 +1534,8 @@ export function discardDraft(cid, actor, id, b = {}) {
   if (reason.length < 5) throw fail('MOTIVO', 'Informe o motivo (pelo menos 5 letras)');
   db.transaction(() => {
     db.prepare("UPDATE fm_billings SET status = 'descartada', discarded_by = ?, discarded_at = ?, discard_reason = ? WHERE id = ?").run(u.id, now(), reason, x.id);
-    db.prepare('UPDATE fm_contracts SET billing_id = NULL, updated_at = ? WHERE billing_id = ?').run(now(), x.id);
+    // 180: se o ciclo ainda tem outro rascunho (fatura de despesa separada), o contratinho continua preso a ele
+    db.prepare("UPDATE fm_contracts SET billing_id = (SELECT b.id FROM fm_billing_contracts bc JOIN fm_billings b ON b.id = bc.billing_id WHERE bc.contract_id = fm_contracts.id AND b.status = 'rascunho' ORDER BY b.id LIMIT 1), updated_at = ? WHERE billing_id = ?").run(now(), x.id);
   })();
   history(cid, m.id, 'rascunho_descartado', `Rascunho nº ${x.number}: ${reason}`, u.id);
   audit(cid, who(u), 'fleet.rascunho_descartado', 'fm_billing', x.id, { motivo: reason });
@@ -1562,6 +1574,8 @@ export async function approveDraft(cid, actor, id, b = {}) {
   const fin = await import('../financeiro.js');
   let invoiceId = null; let docNumber = null; let finId = null; let html = null;
   db.transaction(() => {
+    // 180: confere de novo dentro da transação (duas aprovações ao mesmo tempo emitiam dois documentos)
+    if (db.prepare('SELECT status FROM fm_billings WHERE id = ?').pluck().get(x.id) !== 'rascunho') throw fail('SITUACAO', 'Este rascunho já foi aprovado ou descartado', 409);
     if (x.total_cents > 0) {
       if (x.doc_type === 'fatura') {
         const pos = lines.filter((l) => l.cents > 0);
@@ -1604,6 +1618,10 @@ function finalizeBilling(cid, u, x, m, { invoiceId = null, docNumber = null, htm
     const pending = db.prepare("SELECT COUNT(*) FROM fm_billing_contracts bc JOIN fm_billings b ON b.id = bc.billing_id WHERE bc.contract_id = ? AND b.status = 'rascunho' AND b.id <> ?").pluck().get(c.id, x.id);
     if (pending) { db.prepare('UPDATE fm_contracts SET billing_id = (SELECT b.id FROM fm_billing_contracts bc JOIN fm_billings b ON b.id = bc.billing_id WHERE bc.contract_id = ? AND b.status = ? LIMIT 1) WHERE id = ?').run(c.id, 'rascunho', c.id); continue; }
     const calc = json(c.calc_json, { advance_used_cents: 0 });
+    // 180: fatura de despesa separada — se o rascunho de outro grupo do ciclo foi descartado (ainda não cobrado), o
+    // contratinho NÃO fica faturado nem renova: fica livre para gerar o rascunho que falta
+    const emitidos = new Set(db.prepare("SELECT b.group_kind FROM fm_billing_contracts bc JOIN fm_billings b ON b.id = bc.billing_id WHERE bc.contract_id = ? AND b.kind <> 'antecipada' AND b.status = 'emitida'").pluck().all(c.id));
+    if ((calc.lines || []).some((l) => !emitidos.has(billingGroupOf(m, l)))) { db.prepare('UPDATE fm_contracts SET billing_id = NULL, updated_at = ? WHERE id = ?').run(now(), c.id); continue; }
     db.prepare("UPDATE fm_contracts SET status = 'faturado', invoiced_at = ?, advance_used_cents = advance_used_cents + ?, updated_at = ? WHERE id = ?").run(now(), calc.advance_used_cents || 0, now(), c.id);
     if (x.kind === 'renovacao') renew(cid, u, m, { ...c, status: 'faturado' });
   }
@@ -1637,7 +1655,7 @@ export function sendToBilling168(cid, actor, id, b = {}) {
     ...lines.filter((l) => l.cents > 0).map((l) => ({ kind: 'cobranca', category: l.kind === 'despesa' ? (l.group === 'combustivel' ? 'combustivel' : 'diversos') : 'locacao', description: String(l.description).slice(0, 300), unit_cents: l.cents })),
     ...lines.filter((l) => l.cents < 0).map((l) => ({ kind: 'desconto', category: 'desconto', description: String(l.description).slice(0, 300), unit_cents: -l.cents, discount_origin: 'contrato_master' })),
   ];
-  if (x.discount_cents > 0) items.push({ kind: 'desconto', category: 'desconto', description: 'Desconto do rascunho do contrato master', unit_cents: x.discount_cents, discount_origin: 'contrato_master' });
+  // 180: x.discount_cents É a soma das linhas negativas acima (insertBilling) — somar de novo abatia o desconto em dobro
   const draft = createDraft168(cid, actor, {
     entity_id: x.entity_id || undefined, customer_doc: x.customer_doc, customer_name: x.customer_name, customer_email: x.customer_email || undefined, customer_phone: x.customer_phone || undefined,
     items, doc_type: 'fatura', meio: x.kind === 'antecipada' ? 'antecipada' : m.gen_measurement ? 'medicao' : 'normal', issue_date: x.issue_date, due_date: x.due_date,
@@ -1827,7 +1845,7 @@ export function deleteTariff(cid, actor, id) {
   return { ok: true };
 }
 const CSV_COLS = ['id', 'model_name', 'description', 'period_description', 'term_months', 'period_cents', 'franchise_km', 'km_cents', 'free_km', 'extra_hour_cents', 'discount_pct_e2', 'charge_type', 'specific', 'period_days', 'active', 'entity_ids'];
-const csvCell = (v) => { const s = Array.isArray(v) ? v.join(' ') : String(v ?? ''); return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+const csvCell = (v) => { let s = Array.isArray(v) ? v.join(' ') : String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?$/.test(s)) s = `'${s}`; /* 180: sem fórmula no Excel */ return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 export function exportTariffsCsv(cid, actor, f = {}) {
   const rows = listTariffs(cid, actor, f);
   return `\ufeff${CSV_COLS.join(';')}\n${rows.map((r) => CSV_COLS.map((k) => csvCell(r[k])).join(';')).join('\n')}\n`;
