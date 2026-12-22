@@ -109,6 +109,9 @@ segue a mesma regra: guarde o elemento em que vai desenhar antes do `await` e co
   frente 187, em `public/locavia-187.js`): o teste lê **todo** arquivo de `public/` que chama `lv186.addTab` e exige um
   capítulo com `"aba": "<chave>"` e o `"rotulo"` igual ao da tela; nas abas da 187, confere também que o `acesso`
   declarado é a permissão que a aba exige;
+- (a, frente 192) a lista de permissões do módulo Cadastros LOCAVIA (`acesso.perms` de `cadastros-locavia.json`) é a
+  mesma que o sistema usa para mostrar o módulo: a lista que `public/locavia-186.js` confere para exibir o botão mais
+  as permissões que o `meta()` de `src/locavia-187.js` devolve. Permissão nova numa das frentes derruba o teste;
 - (b) cada `btn`, `dlg`, `aba`, `sub`, `botao`, permissão e `links` de um capítulo existe;
 - (c) cada capítulo tem `serve`, ao menos uma tarefa com 2 passos, `chaves` e a declaração de acesso;
 - texto sem jargão e sem dado real; rotas só com login; qualquer perfil lê tudo; pesquisa sem acento/maiúscula;

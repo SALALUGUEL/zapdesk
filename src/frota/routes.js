@@ -93,7 +93,7 @@ export function frotaRouter({ auth, inspectionSender = null }) {
   r.get('/checkout/candidatos', auth, editar, wrap((req) => {
     const vid = Number(req.query.vehicle_id) || null;
     if (vid && !vehicleInScope(cid(req), scope(req), vid)) throw outOfScope('Este carro não é das suas unidades');
-    return { list: ck.candidates(cid(req), { vehicleId: vid }), config: ck.checkoutConfig(cid(req)) };
+    return { list: ck.candidates(cid(req), { vehicleId: vid }), trocas: ck.swapCandidates(cid(req), { vehicleId: vid }), config: ck.checkoutConfig(cid(req)) };
   }));
   // da reserva / do contrato: quem vê o pedido ou o contrato vê a retirada e a devolução (carros fora das unidades do restrito ficam de fora)
   const verLoc = (req, res, next) => (['frota.ver', 'reservas.ver', 'contratos.ver'].some((p) => can(actor(req), p)) ? next() : res.status(403).json({ error: 'Sem permissão', code: 'SEM_PERMISSAO' }));

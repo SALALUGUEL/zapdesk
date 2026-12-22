@@ -312,7 +312,8 @@
       const parties = b.c2_name ? [{ role: 'condutor_2', name: b.c2_name, doc: b.c2_doc }] : [];
       const r = await api('/api/rent/rac/balcao', { method: 'POST', body: { customer_id: c.id, model_id: Number(b.model_id), start_at: ts(b.start), end_at: ts(b.end), km_package: b.km_package, protection: b.protection || null, override_reason: b.override_reason, parties } });
       dsToast(`Contrato ${r.contract.number} emitido (pedido ${r.reservation_code})`);
-      if (window.openComDetail) { $('#crmDlg')?.close(); openComDetail(r.reservation_id); }
+      // 192: abre o Comercial antes de mostrar o pedido (sem isso a ficha fechava e a pessoa ficava na tela inicial)
+      if (window.openComDetail) { $('#crmDlg')?.close(); if (typeof openCom === 'function') await openCom({ pane: 'comList' }); openComDetail(r.reservation_id); }
     } });
   }
 

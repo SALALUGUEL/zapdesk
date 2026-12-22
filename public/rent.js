@@ -98,7 +98,16 @@
     const input = { returned_at: null, lavagem: '', amounts: {}, extras: [] };
     const draw = async () => {
       let p;
-      try { p = await api(`/api/rent/reservas/${rid}/fechamento/simular`, { method: 'POST', body: input }); } catch (err) { el.innerHTML = `<p class="error">${esc(err.message)}</p>`; return; }
+      try { p = await api(`/api/rent/reservas/${rid}/fechamento/simular`, { method: 'POST', body: input }); } catch (err) {
+        // 192: a conta não abriu (ex.: carro devolvido no mesmo dia da retirada — "A devolução precisa ser depois da
+        // retirada"). Antes a tela parava aqui, sem campo nenhum; agora a pessoa informa a devolução real e recalcula.
+        el.innerHTML = `<div class="com-card"><p class="error">${esc(err.message)}</p>
+          <div class="rep-filters"><label>Devolução real (data e hora) <input type="datetime-local" data-rf-ret value="${esc(input.returned_at || '')}"></label>
+          <button type="button" class="btn small" data-rf-recalc>🔄 Recalcular</button></div>
+          <p class="muted small-note">Informe a data e a hora em que o carro voltou e clique em Recalcular.</p></div>`;
+        el.querySelector('[data-rf-recalc]').onclick = () => { input.returned_at = el.querySelector('[data-rf-ret]').value || null; draw(); };
+        return;
+      }
       if (p.existing) { el.innerHTML = `<p class="small-note">✅ Locação já fechada em ${fmtDT2(p.existing.closed_at)} (${money(p.existing.net_cents)}).</p>`; return; }
       input.returned_at = input.returned_at || toLocal(p.returned_at);
       el.innerHTML = `<div class="com-card"><b>🧾 Fechamento — ${esc(p.reservation.code)}</b> <small class="muted">${esc(p.reservation.customer_name)} · ${esc(p.reservation.category || '')}</small>
@@ -123,11 +132,15 @@
           <label style="flex:1">Justificativa ${p.changed.length ? '<b class="error">(obrigatória: valores sugeridos alterados)</b>' : '(se mudar valores)'} <input data-rf-just style="width:100%"></label></div>
           <div class="bc-actions"><button type="button" class="btn primary" data-rf-ok${p.blocking.length ? ' disabled' : ''}>✅ Confirmar fechamento</button></div>` : '<p class="muted small-note">Só quem tem a permissão "Locações: fechar" confirma.</p>'}
       </div>`;
+      // 192: só vira "valor informado pela pessoa" o que DIFERE do sugerido. Antes, todo campo preenchido era guardado
+      // como alteração; ao mudar outra linha, a taxa administrativa (calculada sobre as cobranças) ficava presa no valor
+      // antigo e o sistema ainda pedia justificativa por uma mudança que ninguém fez.
+      const sugerido = Object.fromEntries(p.lines.map((l) => [l.key, l.suggested_cents]));
       const readAmounts = () => {
         for (const inp of el.querySelectorAll('[data-rf-amt]')) {
           const v = parseMoney(inp.value);
           if (Number.isNaN(v)) throw new Error(`Valor inválido em: ${inp.closest('tr').cells[0].textContent.slice(0, 60)}`);
-          if (inp.value.trim() !== '') input.amounts[inp.dataset.rfAmt] = v; else delete input.amounts[inp.dataset.rfAmt];
+          if (inp.value.trim() !== '' && v !== sugerido[inp.dataset.rfAmt]) input.amounts[inp.dataset.rfAmt] = v; else delete input.amounts[inp.dataset.rfAmt];
         }
         input.returned_at = el.querySelector('[data-rf-ret]').value;
         input.lavagem = el.querySelector('[data-rf-lav]').value;

@@ -463,6 +463,22 @@ function cleanAll(fields, b, { creating = false } = {}) {
   }
   return out;
 }
+/**
+ * 192: campo deixado em branco na tela chega como null. Em coluna NOT NULL com padrão (valor por km, franquia, hora
+ * extra…) isso estourava "NOT NULL constraint failed" para a pessoa. Em branco passa a valer o padrão da coluna.
+ */
+const colsInfo = new Map();
+function emBrancoViraPadrao(table, row) {
+  if (!colsInfo.has(table)) colsInfo.set(table, new Map(db.prepare(`PRAGMA table_info(${table})`).all().map((c) => [c.name, c])));
+  const info = colsInfo.get(table);
+  for (const [k, v] of Object.entries(row)) {
+    const c = info.get(k);
+    if (v !== null || !c || !c.notnull || c.dflt_value == null) continue;
+    const d = String(c.dflt_value);
+    row[k] = /^-?\d+(\.\d+)?$/.test(d) ? Number(d) : d.replace(/^'(.*)'$/s, '$1');
+  }
+  return row;
+}
 const decodeLists = (row, fields) => { if (!row) return row; for (const f of fields) if ((f.type === 'list' || f.type === 'idlist') && typeof row[f.col] === 'string') row[f.col] = json(row[f.col], []); return row; };
 
 function history(cid, masterId, action, detail, userId, contractId = null) {
@@ -774,6 +790,7 @@ export function addChild(cid, actor, kind, parentId, b = {}) {
   if (kind === 'itens' && (data.period_cents == null)) throw fail('OBRIGATORIO', 'Preencha: Valor período');
   const t = now();
   const row = { company_id: cid, [spec.parent]: ctx.parentId, ...data, created_at: t, ...(kind === 'itens' ? { updated_at: t } : {}) };
+  emBrancoViraPadrao(spec.table, row);
   const cols = Object.keys(row);
   const id = Number(db.prepare(`INSERT INTO ${spec.table} (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`).run(...Object.values(row)).lastInsertRowid);
   if (kind === 'pagamentos' && data.principal) db.prepare('UPDATE fm_payments SET principal = 0 WHERE master_id = ? AND id <> ?').run(ctx.master.id, id);
@@ -796,6 +813,7 @@ export function updateChild(cid, actor, kind, childId, b = {}) {
   for (const f of spec.fields) if (f.required && f.col in data && (data[f.col] == null || data[f.col] === '')) throw fail('OBRIGATORIO', `Preencha: ${f.label}`);
   if (!Object.keys(data).length) return masterDetail(cid, actor, ctx.master.id);
   if (kind === 'itens') data.updated_at = now();
+  emBrancoViraPadrao(spec.table, data);
   db.prepare(`UPDATE ${spec.table} SET ${Object.keys(data).map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).run(...Object.values(data), r.id);
   if (kind === 'pagamentos' && data.principal) db.prepare('UPDATE fm_payments SET principal = 0 WHERE master_id = ? AND id <> ?').run(ctx.master.id, r.id);
   history(cid, ctx.master.id, `${kind}_editado`, spec.label, u.id);
@@ -1867,13 +1885,14 @@ export function saveTariff(cid, actor, id, b = {}) {
     checkTariff(cid, data, cur);
     if (!Object.keys(data).length) return tariffRow(cid, id);
     data.updated_at = t;
+    emBrancoViraPadrao('fm_tariffs', data);
     db.prepare(`UPDATE fm_tariffs SET ${Object.keys(data).map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).run(...Object.values(data), cur.id);
     audit(cid, who(u), 'fleet.tarifa_editada', 'fm_tariff', cur.id, { campos: Object.keys(data) });
     return tariffRow(cid, cur.id);
   }
   const data = cleanAll(TARIFF_FIELDS, { ...b, model_name: b.model_name || (b.model_id ? db.prepare("SELECT brand || ' ' || model FROM vehicle_models WHERE id = ? AND company_id = ?").pluck().get(Number(b.model_id), cid) : '') }, { creating: true });
   checkTariff(cid, data);
-  const row = { company_id: cid, ...data, created_by: u.id, created_at: t, updated_at: t };
+  const row = emBrancoViraPadrao('fm_tariffs', { company_id: cid, ...data, created_by: u.id, created_at: t, updated_at: t });
   const cols = Object.keys(row);
   const nid = Number(db.prepare(`INSERT INTO fm_tariffs (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`).run(...Object.values(row)).lastInsertRowid);
   audit(cid, who(u), 'fleet.tarifa_criada', 'fm_tariff', nid, { modelo: data.model_name, prazo: data.term_months });

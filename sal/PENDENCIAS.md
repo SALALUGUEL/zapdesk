@@ -246,3 +246,21 @@ Ordem do dono (22/12/2026): Manual completo dentro da plataforma, com pesquisa, 
 - P-189d (dev): virada do dia amostrada em três pontos por arquivo; suíte validada em 11 datas simuladas (até 06/2030) e o subconjunto de calendário em 51 — não é o ano todo.
 - P-189e (dev, corrigido): a suíte passaria a falhar em 01/01/2027 (frente150-apolice-coletiva, 177-ensaio-migracao) e em outras datas; corrigido com relógio fixo (test/apoio-relogio.js) e datas relativas.
 
+## Frentes 191, 192 e 193 (22/12/2026)
+Resolvidas: P-184d (trava de avaria em dobro), P-187b (forma de pagamento na tela de fechamento), P-185e (corrida de abas; espera do Manual retirada), P-185f (Cadastros LOCAVIA em cartões no celular), P-187e (comparativo recontado: 216/17/0/7/34 = 274, agora com teste), P-187g (teste do despachante de abas), P-183h (composição do acréscimo de calendário à vista), P-183a (regional na Diretoria, painel principal e BI), P-190a/b/c (área do fornecedor conferida no navegador; remissão; teste de permissões do módulo).
+- P-191a (dev, baixa): a trava de avaria não cobre o carro substituído no contratinho do Fleet nem dois cliques simultâneos em telas diferentes.
+- P-191b (QA): conferir em aparelho físico o seletor de aba e os cartões do Cadastros LOCAVIA.
+- P-191c (QA): clicar de ponta a ponta "Encerrar contrato" do Fleet com avaria quando há rascunho da vistoria (mensagem conferida pela API e por teste).
+- P-191d (dev, regra permanente): tela nova com sub-aba guarda o elemento antes de esperar a resposta e confere se ele ainda está na página antes de desenhar (docs/MANUAL.md).
+- P-192a (dono): no fechamento da locação, a hora de devolução sugerida deve ser a hora registrada na devolução da Frota, em vez do horário previsto de término? Muda o cálculo de diárias extras. Hoje a tela permite informar a devolução real à mão.
+- P-192b (dono): no Fleet, quem gera o rascunho de fatura pode aprovar e emitir? Hoje pode; segregar seria regra nova.
+- P-192c (dev): textos com código interno visíveis na tela (P-05, P-11, "fleet.aprovar", dica de API em Patrimônio › OS, título "Contratos" nos diálogos da caução, "Caução capturada" fora do cartão).
+- P-192d (dev): "Já existe fornecedor com este documento" sai como aviso de sucesso; justificativa vazia no Decidir fecha sem mensagem.
+- P-192e (dev): Patrimônio da frota › OS pede o número interno da OS; trocar por busca pelo número da OS ou placa.
+- P-192f (QA/dono): homologar com WhatsApp conectado o envio do PDF da vistoria e da reserva e o login do fornecedor por código; caução no cartão depende de integração de pagamento.
+- P-193a (dev — vou corrigir; só reduz acesso): relatórios básicos do BI (faturamento, rentabilidade, ocupação, OS, sinistros, multas, combustível) ignoram a restrição por unidade: restrito com "ver relatórios" enxerga a empresa toda.
+- P-193b (dev): favorito, relatório salvo e envio agendado do BI não guardam a regional.
+- P-193c (dono): orçado × realizado e pendências da Diretoria não têm unidade; com regional continuam da empresa toda (a tela avisa).
+- P-193d (dono, site): a explicação do acréscimo em "Minhas reservas" e a aba "Requisições" do fornecedor só aparecem depois de republicar o site.
+- P-193e (dev): PDF e e-mail da reserva com a composição conferidos pelas linhas geradas, não renderizados.
+

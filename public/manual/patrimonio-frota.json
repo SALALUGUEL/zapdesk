@@ -72,9 +72,11 @@
           "passos": [
             "Abra **🏦 Patrimônio da frota** e clique na aba **🏦 Alienação**.",
             "Clique em **+ Novo contrato**.",
-            "Informe o banco, os carros, o valor, as parcelas e os vencimentos. Salve.",
-            "No contrato, clique em **Gerar pagamentos (rascunho)** para criar as parcelas como contas a pagar em rascunho."
-          ]
+            "Informe o banco, o **Tipo de alienação**, o valor, as parcelas e os vencimentos. Salve.",
+            "No contrato, em **Objetos (veículos)**, digite a placa e clique em **Adicionar**. O **Valor** em branco usa o valor de compra do cadastro do carro; se o carro não tem valor de compra, informe o valor aqui.",
+            "Clique em **Gerar pagamentos (rascunho)** para criar as parcelas como contas a pagar em rascunho."
+          ],
+          "obs": "O **Tipo de alienação** é cadastrado antes, na aba **🗂️ Cadastros** deste módulo, com a natureza de gastos do principal e a dos juros. Sem as duas naturezas, o sistema não gera os pagamentos. Para corrigir o valor de um carro, clique em **Retirar** e adicione de novo com o valor certo."
         },
         {
           "titulo": "Registrar a quitação antecipada",
@@ -90,7 +92,7 @@
           "passos": [
             "Abra o contrato quitado e clique em **Desfazer quitação**.",
             "Escreva o motivo (pelo menos 5 letras) e confirme.",
-            "A conta gerada pela quitação é cancelada e o contrato volta a ficar em aberto, com as parcelas de volta em rascunho."
+            "A conta gerada pela quitação é cancelada e o contrato volta para **Pagamento gerado**, com as parcelas de volta em rascunho."
           ]
         },
         {

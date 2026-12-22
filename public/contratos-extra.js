@@ -217,15 +217,18 @@
     const isAdmin = state.me?.role === 'admin';
     slot.innerHTML = `<div class="rep-filters">
         <label>Pedido de reserva / contrato${cfg.exige_reserva ? ' *' : ''} <select name="reservation_id"><option value="">— sem pedido de reserva —</option>
-          ${r.list.map((c) => `<option value="${c.id}" ${auto.length === 1 && auto[0].id === c.id ? 'selected' : ''}>${c.same_category ? '★ ' : ''}${esc(c.code)} · ${esc(c.customer_name)} · ${brDay(c.start_date)} a ${brDay(c.end_date)}${c.vehicle ? ` · ${esc(c.vehicle)}` : ''}${c.contract ? ` · contrato ${esc(c.contract.number)}` : ' · sem contrato'}</option>`).join('')}</select></label>
+          ${r.list.map((c) => `<option value="${c.id}" ${auto.length === 1 && auto[0].id === c.id ? 'selected' : ''}>${c.same_category ? '★ ' : ''}${esc(c.code)} · ${esc(c.customer_name)} · ${brDay(c.start_date)} a ${brDay(c.end_date)}${c.vehicle ? ` · ${esc(c.vehicle)}` : ''}${c.contract ? ` · contrato ${esc(c.contract.number)}` : ' · sem contrato'}</option>`).join('')}
+          ${(r.trocas || []).length ? `<optgroup label="Troca de carro ou substituto (pedido que já teve saída)">${r.trocas.map((c) => `<option value="${c.id}">🔁 ${esc(c.code)} · ${esc(c.customer_name)} · ${brDay(c.start_date)} a ${brDay(c.end_date)}${c.na_rua ? ` · ${esc(c.na_rua)} ainda com o cliente` : ''}</option>`).join('')}</optgroup>` : ''}</select></label>
       </div>
       <label data-ck-just class="hidden">Justificativa da saída sem pedido de reserva (obrigatória nesta empresa) <input name="link_justification" minlength="${cfg.min_justificativa}" placeholder="Ex.: contrato em papel do LOCAVIA nº 3100" /></label>
-      <p class="muted small-note">★ = mesma categoria do carro. Escolhendo o pedido, o cliente, a devolução prevista e o nº do contrato são preenchidos, e a reserva e o contrato passam a mostrar a saída, a devolução, o km e as vistorias.${cfg.exige_reserva ? ' Nesta empresa a saída de locação sem pedido precisa de justificativa.' : ''}</p>
+      <p class="muted small-note">★ = mesma categoria do carro. 🔁 = pedido que já teve saída (troca de carro: registre antes a devolução do outro; com o outro carro ainda na rua, este sai como carro reserva / substituto). Escolhendo o pedido, o cliente, a devolução prevista e o nº do contrato são preenchidos, e a reserva e o contrato passam a mostrar a saída, a devolução, o km e as vistorias.${cfg.exige_reserva ? ' Nesta empresa a saída de locação sem pedido precisa de justificativa.' : ''}</p>
       ${isAdmin ? `<label class="small-note"><input type="checkbox" data-ck-cfg ${cfg.exige_reserva ? 'checked' : ''}> Exigir pedido de reserva ou contrato na saída de locação (vale para toda a empresa)</label>` : ''}`;
     const sel = slot.querySelector('[name=reservation_id]');
     const just = slot.querySelector('[data-ck-just]');
     const fill = () => {
-      const c = r.list.find((x) => x.id === Number(sel.value));
+      const c = r.list.find((x) => x.id === Number(sel.value)) || (r.trocas || []).find((x) => x.id === Number(sel.value));
+      // 192: pedido com um carro ainda na rua só aceita outro carro como "Carro reserva / substituto"
+      if (c?.na_rua && form.elements.kind?.value === 'locacao') form.elements.kind.value = 'substituto';
       just.classList.toggle('hidden', !(cfg.exige_reserva && !c && form.elements.kind?.value === 'locacao'));
       if (!c) return;
       const set = (name, val) => { if (form.elements[name] && val) form.elements[name].value = val; };

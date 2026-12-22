@@ -1058,3 +1058,17 @@ Comparativo depois da frente: Coberto 216 · Parcial 17 · Falta 0 · Não confi
 | Qualidade | Suíte estável: relógio fixo nos testes que dependiam da data, subida do servidor de teste à prova de disputa de porta e com teto de 120 s | ✅ | test/apoio-relogio.js; test/apoio-servidor.js; test/189-*.test.js; docs/SEGURANCA-E-TESTES.md |
 | BI | "Enviar agora" duas vezes no mesmo milissegundo: a segunda rodada não é mais descartada | ✅ | src/bi.js; test/bi-accounting-r3.test.js |
 
+## Frentes 191, 192 e 193 (22/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Frota / Vistoria / Fleet | Trava contra cobrar a mesma avaria duas vezes (vistoria × encerramento do Fleet × fechamento do balcão), 409 dizendo onde está a cobrança | ✅ | src/frota/avaria-trava-191.js; test/191-avaria-trava.test.js |
+| Comercial › Locações | Forma de pagamento do encerramento na própria tela de Fechamento e no cartão do pedido (só registro) | ✅ | public/rent.js; public/locavia-187.js |
+| Comercial › Contratos / Locações | Troca rápida de aba e sub-aba sem erro (resposta atrasada descartada) | ✅ | public/app.js; public/contratos-extra.js; public/frente174.js |
+| Cadastros LOCAVIA | Celular: seletor de aba e tabelas em cartões; teste do despachante de abas | ✅ | public/css/191.css; test/191-locavia-abas.test.js |
+| Comparativo LOCAVIA × SAL | Quadro-resumo conferido por teste (216/17/0/7/34 = 274) | ✅ | test/191-comparativo-locavia.test.js |
+| Homologação pela tela | Vistoria, caução, locação completa, balcão, alienação, Fleet, compras, Cadastros LOCAVIA e área do fornecedor executados pela tela com dados fictícios; 6 defeitos corrigidos com teste; Manual ajustado em 10 módulos | ✅ | test/192-homologacao.test.js; test/checkout-reserva.test.js |
+| Frota › saída | Troca de carro ou substituto do mesmo pedido pode ser ligado na saída | ✅ | src/frota/checkout.js |
+| Tarifa por calendário | Composição do preço (diária base + acréscimo por faixa + total) na cotação, pedido, PDF/e-mail, proposta do WhatsApp, textos fixos do Lion e Minhas reservas do site | ✅ (site depende de republicação) | src/lion/pricing.js; test/193-composicao-calendario.test.js |
+| Regional | Filtro por regional nos blocos consolidados da Diretoria, no painel principal e no BI; blocos sem unidade marcados "Empresa toda" | ✅ | src/regional-193.js; test/193-regional-blocos.test.js |
+

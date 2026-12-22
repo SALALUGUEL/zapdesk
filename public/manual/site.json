@@ -87,14 +87,14 @@
           "passos": [
             "Em **Minhas requisições**, ele vê cada requisição com o número, os itens, o total e a situação.",
             "Se a equipe recusar, ele lê o **Motivo** na própria linha.",
-            "Enquanto a requisição aguarda análise, ele pode clicar em **Cancelar** e confirmar. Ela deixa de ser analisada."
+            "Enquanto a requisição aguarda análise, ele pode clicar em **Cancelar** e confirmar em **Cancelar requisição**. Ela deixa de ser analisada e aparece como **Cancelada por você**."
           ]
         },
         {
           "titulo": "O que chega até a equipe",
           "passos": [
             "A requisição do fornecedor aparece em **🗂️ Cadastros LOCAVIA › 📦 Requisições**, em **Solicitações dos fornecedores (portal)**.",
-            "Uma pessoa de Compras clica em **Aceitar** (vira uma requisição aberta, em cotação) ou em **Recusar**, com o motivo."
+            "Uma pessoa de Compras clica em **Aceitar** (vira uma requisição aberta, em cotação) ou em **Recusar**, com o motivo. O fornecedor vê na área dele **Aceita (virou requisição em cotação)** ou **Recusada**, com o motivo."
           ]
         }
       ],

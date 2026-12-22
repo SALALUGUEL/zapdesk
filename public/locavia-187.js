@@ -273,6 +273,9 @@
       const nf = cm.querySelector('#lv187CMN');
       const abrir = async (id) => {
         const m = await api(`${API}/mapas/${id}`); const box = cm.querySelector('#lv187CMX');
+        // 192: a linha do mapa na lista de cima acompanha o que mudou aqui (antes ficava "Aberto" e "0 fornecedores" até reabrir a aba)
+        const linha = cm.querySelector(`[data-mapa="${m.id}"]`)?.closest('tr');
+        if (linha) { linha.cells[2].textContent = m.status_label; if (Array.isArray(m.items)) linha.cells[4].textContent = m.items.length; if (Array.isArray(m.suppliers)) linha.cells[5].textContent = m.suppliers.length; }
         const forn = m.can_edit ? await api('/api/locavia-186/pessoas?kind=fornecedores').catch(() => ({ list: [] })) : { list: [] };
         box.innerHTML = `${sec(`${e(m.code)} — ${e(m.title)} (${e(m.status_label)})`, m.status === 'cancelado' ? `Motivo: ${e(m.cancel_reason)}` : 'O menor preço de cada item aparece destacado.')}
           <form id="lv187CMP">${table(['Requisição', 'Item', 'Qtde', ...m.suppliers.map((s) => `${e(s.supplier_name)}${m.can_edit ? ` <button type="button" class="btn small ghost" data-rmf="${s.id}" aria-label="Retirar ${e(s.supplier_name)}">✕</button>` : ''}`), ''],

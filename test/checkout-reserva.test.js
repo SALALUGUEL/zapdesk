@@ -158,3 +158,28 @@ test('reserva de carro ligada ao pedido passa o vínculo para a saída', () => {
   assert.equal(u.customer_name, 'Cliente Retirada');
   assert.equal(ck.reservationCheckouts(1, r.id).situacao, 'em_andamento');
 });
+
+// 192 (homologação pela tela): a troca de carro do mesmo pedido não fechava pela tela — o pedido sumia do campo
+// "Pedido de reserva / contrato" assim que tinha a primeira saída, embora a regra já aceitasse o segundo carro.
+test('192: pedido que já teve saída aparece no grupo "troca de carro ou substituto" (nunca nas sugestões) até o fechamento', () => {
+  const r = approvedReservation();
+  const v1 = car(); const v2 = car();
+  assert.ok(!ck.swapCandidates(1, { vehicleId: v1.id }).some((x) => x.id === r.id), 'sem saída ainda: é sugestão comum, não troca');
+  ck.startLinkedUse(1, manager, v1.id, { kind: 'locacao', reservation_id: r.id, km_out: 10010 });
+  assert.ok(!ck.candidates(1, { vehicleId: v2.id }).some((x) => x.id === r.id), 'continua fora das sugestões comuns');
+  const comCarroNaRua = ck.swapCandidates(1, { vehicleId: v2.id }).find((x) => x.id === r.id);
+  assert.ok(comCarroNaRua, 'aparece para ligar o segundo carro');
+  assert.equal(comCarroNaRua.ja_saiu, true);
+  assert.equal(comCarroNaRua.na_rua, v1.plate, 'avisa qual carro ainda está com o cliente (o segundo sai como substituto)');
+  f.endUse(1, manager, openUseOf(v1.id).id, { km_in: 10100 });
+  const devolvido = ck.swapCandidates(1, { vehicleId: v2.id }).find((x) => x.id === r.id);
+  assert.equal(devolvido.na_rua, null);
+  ck.startLinkedUse(1, manager, v2.id, { kind: 'locacao', reservation_id: r.id, km_out: 10000 });
+  assert.equal(openUseOf(v2.id).reservation_id, r.id, 'o segundo carro fica ligado ao mesmo pedido');
+  f.endUse(1, manager, openUseOf(v2.id).id, { km_in: 10200 });
+  // pedido fechado sai da lista
+  db.exec("CREATE TABLE IF NOT EXISTS rent_closings (id INTEGER PRIMARY KEY, company_id INTEGER, reservation_id INTEGER, status TEXT)");
+  const cols = db.prepare('PRAGMA table_info(rent_closings)').all().filter((c) => c.notnull && c.dflt_value == null && !c.pk).map((c) => c.name);
+  db.prepare(`INSERT INTO rent_closings (${cols.join(', ')}) VALUES (${cols.map((c) => (c === 'company_id' ? '1' : c === 'reservation_id' ? String(r.id) : c === 'status' ? "'fechado'" : /_json|sha256/.test(c) ? "'[]'" : '0')).join(', ')})`).run();
+  assert.ok(!ck.swapCandidates(1, { vehicleId: v2.id }).some((x) => x.id === r.id), 'fechado: não aceita mais carro');
+});
