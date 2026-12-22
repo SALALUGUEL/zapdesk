@@ -1,0 +1,7 @@
+Contrato Master;Item;Serviço Adicional;Valor Unitário;Qtde;Percentual;Incluído na Tarifa;Fornecedor;Caso de teste
+501;1;Rastreamento e telemetria;45,00;1;;Não;Rastreadora Fictícia;valor fixo por ciclo: R$ 45,00 em cada contratinho do item
+501;1;Gestão de multas;;;1,5;Não;;percentual sobre o valor do período do contratinho
+501;1;Lavagem mensal;80,00;1;;Sim;;incluído na tarifa: registrado, nunca cobrado
+502;2;Carro reserva;;;;Sim;;incluído na tarifa, sem valor
+501;9;Serviço de item inexistente;10,00;1;;;;RECUSAR: item 9 não existe no master 501
+501;1;Serviço sem valor;;;;Não;;RECUSAR: sem valor unitário nem percentual e não incluído

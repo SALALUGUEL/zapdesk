@@ -292,7 +292,7 @@ export async function enviarPedidoFornecedor(cid, actor, id, b = {}) {
   const linhas = p.items.map((i) => `• ${i.description} — ${String(i.qty).replace('.', ',')} ${i.unit || ''} × ${brl(i.unit_cents)} = ${brl(i.total_cents)}`);
   const text = [`Pedido de compra ${p.po_code}`, `Fornecedor: ${p.supplier_name || ''}${p.supplier_doc ? ` — ${p.supplier_doc}` : ''}`, '', ...linhas, '', `Total: ${brl(p.total_cents)}`,
     p.expected_date ? `Entrega prevista: ${p.expected_date.split('-').reverse().join('/')}` : null, '', `Dúvidas: responda este e-mail (${setor}).`, nome].filter((x) => x != null).join('\n');
-  await sendMail({ to, subject: `Pedido de compra ${p.po_code} — ${nome}`, text, fromName: nome, replyTo: setor, cc: setor });
+  await sendMail({ to, subject: `Pedido de compra ${p.po_code} — ${nome}`, text, fromName: nome, replyTo: setor, cc: setor, companyId: cid }); // 179: a marca do e-mail é a da empresa que envia
   db.prepare('INSERT INTO purchase_events (purchase_id, user_id, body, at) VALUES (?, ?, ?, ?)').run(p.id, actor.user.id, `📧 Pedido ${p.po_code} enviado ao fornecedor (${to}) por e-mail, remetente "${nome}", cópia para ${setor}`, now());
   audit(cid, { type: 'user', id: actor.user.id }, 'compras.pedido_enviado_fornecedor', 'purchase', p.id, { po: p.po_code, para: to, copia: setor, copia_origem: setorOrigem, canal: 'email' });
   return { ok: true, enviado_para: to, copia: setor, copia_origem: setorOrigem, remetente: nome };

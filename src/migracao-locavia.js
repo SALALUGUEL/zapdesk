@@ -11,7 +11,8 @@
 //   cadastros ..... veículo completo (todos os campos da 169), cliente completo (situação, crédito, RG, grupo…),
 //                   condutores, endereços, contatos, análises de crédito
 //   tarifas ....... Tarifas Acordo (169), tarifas RAC por modelo (balcão), tarifas CaaS (167), taxas do veículo (169)
-//   contratos ..... contrato master (167) e CONTRATINHOS ABERTOS como operacionais (ciclo atual, saída na Frota),
+//   contratos ..... contrato master (167), seus ITENS e SERVIÇOS ADICIONAIS do item (179) e CONTRATINHOS ABERTOS como
+//                   operacionais (ciclo atual, saída na Frota), ligados ao item quando dá para identificar;
 //                   contratos RAC ABERTOS (uso aberto na Frota + histórico para a numeração)
 //   financeiro .... faturas em aberto com PARCELAS (conta a receber por parcela, régua pausada), alienações (170) com
 //                   as parcelas restantes (conta a pagar por parcela)
@@ -404,10 +405,172 @@ M.registerEntity('contratos_master', {
   return { table: 'fm_masters', id, stamp: stampOf('fm_masters', id), warn: warns.length ? warns.join(' · ') : null };
 }, { refCols: ['master_id'] });
 
+// ---------------------------------------------------------------------------- 179 (P-177c): ITENS do master e SERVIÇOS ADICIONAIS
+// Layout PROVÁVEL (o formato real da exportação do LOCAVIA continua NÃO CONFIRMADO): um arquivo com uma linha por item
+// do contrato master e outro com uma linha por serviço adicional do item. Os campos são os da aba Itens / Serviços
+// adicionais do contrato master da SAL (src/fleet-master/store.js, CHILDREN.itens e CHILDREN.servicos) — nada além.
+// Ligação contratinho → item ("quando der para identificar"):
+//   1. pelo Nº DO ITEM (coluna do contratinho = coluna do item), quando os dois arquivos trazem;
+//   2. senão pelo MODELO, só se o master tiver UM item com aquele modelo (com mais de um, o valor do período desempata);
+//   3. não deu? o contratinho entra/segue SEM item, com aviso — funciona como antes (renova e fatura; só não cobra
+//      serviço adicional). Nunca se liga "no chute": item errado cobraria serviço errado.
+// Todos os ciclos da MESMA placa no master vão para o mesmo veículo do item (a cadeia de km por placa da 177 continua
+// inteira). Os valores do contratinho (período, km, franquia) são os da linha DELE: o item não os sobrescreve (a
+// franquia efetiva da 178 segue calculada sobre a franquia do contratinho). Nada é cobrado nem enviado na importação:
+// o serviço adicional só entra na conta quando uma PESSOA calcula o ciclo.
+migration('179_a_migracao_itens_master', (d) => {
+  const has = (t, c) => d.prepare(`PRAGMA table_info(${t})`).all().some((x) => x.name === c);
+  for (const t of ['fm_items', 'fm_item_services', 'fm_item_vehicles', 'fm_history']) if (!has(t, 'migr_batch_id')) d.exec(`ALTER TABLE ${t} ADD COLUMN migr_batch_id INTEGER`);
+  // fm_history: a linha de histórico que a importação escreve leva o id do lote e sai junto no desfazer (antes ela
+  // ficava apontando para o contratinho/master e o lote de contratinhos nunca podia ser desfeito)
+  if (!has('fm_items', 'migr_item_ref')) d.exec('ALTER TABLE fm_items ADD COLUMN migr_item_ref TEXT'); // nº do item no sistema de origem
+  if (!has('fm_contracts', 'migr_item_ref')) d.exec('ALTER TABLE fm_contracts ADD COLUMN migr_item_ref TEXT'); // nº do item informado na linha do contratinho
+  if (!has('fm_contracts', 'migr_item_batch_id')) d.exec('ALTER TABLE fm_contracts ADD COLUMN migr_item_batch_id INTEGER'); // lote que ligou o contratinho ao item
+});
+const refKey = (v) => norm(v).replace(/^0+(?=\d)/, '');
+const ACTIVE_MASTER = "m.status NOT IN ('encerrado','cancelado','liquidado_com_compra','liquidado_sem_compra') AND m.deleted_at IS NULL";
+/** Item do master: pelo nº do item (origem) ou, sem ele, pelo modelo quando não há dúvida. Devolve { item } ou { why }. */
+export function findMasterItem(masterId, { ref = null, modelo = null, periodo = null } = {}) {
+  const items = db.prepare('SELECT * FROM fm_items WHERE master_id = ? ORDER BY id').all(masterId);
+  if (!items.length) return { item: null, why: 'o master não tem itens' };
+  if (ref != null && String(ref).trim() !== '') {
+    const hit = items.filter((i) => i.migr_item_ref != null && refKey(i.migr_item_ref) === refKey(ref));
+    return hit.length === 1 ? { item: hit[0] } : { item: null, why: hit.length ? `mais de um item com o nº ${ref}` : `item nº ${ref} não existe neste master` };
+  }
+  if (!modelo) return { item: null, why: 'sem nº do item e sem modelo' };
+  let hit = items.filter((i) => norm(i.model_name) === norm(modelo));
+  if (hit.length > 1 && periodo != null) { const same = hit.filter((i) => i.period_cents === periodo); if (same.length === 1) hit = same; }
+  return hit.length === 1 ? { item: hit[0] } : { item: null, why: hit.length ? `mais de um item com o modelo "${modelo}" (informe o nº do item)` : `nenhum item com o modelo "${modelo}"` };
+}
+/** Liga TODOS os ciclos da placa (ainda sem item) ao item; cria o veículo do item se faltar. Devolve o aviso (ou null). */
+function linkPlateToItem(ctx, m, c, item) {
+  let iv = db.prepare('SELECT * FROM fm_item_vehicles WHERE item_id = ? AND plate = ?').get(item.id, c.plate);
+  if (!iv) {
+    const other = db.prepare(`SELECT m.number FROM fm_item_vehicles v JOIN fm_items i ON i.id = v.item_id JOIN fm_masters m ON m.id = i.master_id WHERE v.company_id = ? AND v.plate = ? AND ${ACTIVE_MASTER}`).get(ctx.cid, c.plate);
+    if (other) return `a placa ${c.plate} já está em outro item (master ${other.number}): contratinho ${m.number}/${c.seq} ficou sem item`;
+    const n = db.prepare('SELECT COUNT(*) FROM fm_item_vehicles WHERE item_id = ?').pluck().get(item.id);
+    if (n >= (item.qty || 1)) return `o item "${item.model_name}" tem quantidade ${item.qty || 1} e já tem ${n} placa(s): contratinho ${m.number}/${c.seq} ficou sem item (confira a quantidade do item)`;
+    const id = insertRow(ctx, 'fm_item_vehicles', { item_id: item.id, plate: c.plate, vehicle_id: c.vehicle_id || null, driver_name: c.driver_name || null, driver_doc: c.driver_doc || null, delivered_at: c.delivered_at || null });
+    iv = { id };
+  }
+  // sem mexer em updated_at: a ligação não é "alteração do registro" para a trava do desfazer do lote dos contratinhos
+  db.prepare('UPDATE fm_contracts SET item_id = ?, item_vehicle_id = ?, migr_item_batch_id = ? WHERE company_id = ? AND master_id = ? AND plate = ? AND item_id IS NULL')
+    .run(item.id, iv.id, ctx.batch.id, ctx.cid, m.id, c.plate);
+  return null;
+}
+/** Solta as ligações que ESTE lote fez (para refazer a escolha do item ou no desfazer); apaga o veículo do item que ele criou e ficou sem uso. */
+function unlinkByBatch(cid, batchId, masterId = null) {
+  const where = `company_id = ? AND migr_item_batch_id = ?${masterId ? ' AND master_id = ?' : ''}`;
+  const args = masterId ? [cid, batchId, masterId] : [cid, batchId];
+  const ivs = db.prepare(`SELECT DISTINCT item_vehicle_id FROM fm_contracts WHERE ${where}`).pluck().all(...args).filter(Boolean);
+  db.prepare(`UPDATE fm_contracts SET item_id = NULL, item_vehicle_id = NULL, migr_item_batch_id = NULL WHERE ${where}`).run(...args);
+  for (const id of ivs) if (!db.prepare('SELECT 1 FROM fm_contracts WHERE item_vehicle_id = ?').get(id)) db.prepare('DELETE FROM fm_item_vehicles WHERE id = ? AND migr_batch_id = ?').run(id, batchId);
+}
+/**
+ * Liga aos itens os contratinhos do master que ainda estão sem item (e refaz as ligações que este mesmo lote fez por
+ * modelo, porque um item de mesmo modelo numa linha seguinte pode criar a dúvida). Só mexe em contratinho ainda não
+ * calculado/faturado com item. Devolve os avisos.
+ */
+function linkMasterContracts(ctx, m) {
+  unlinkByBatch(ctx.cid, ctx.batch.id, m.id);
+  const warns = []; const done = new Set();
+  for (const c of db.prepare("SELECT * FROM fm_contracts WHERE company_id = ? AND master_id = ? AND item_id IS NULL AND status <> 'cancelado' ORDER BY seq DESC").all(ctx.cid, m.id)) {
+    if (done.has(c.plate)) continue;
+    const r = findMasterItem(m.id, { ref: c.migr_item_ref, modelo: c.model_name, periodo: c.period_cents });
+    if (!r.item) continue; // sem dúvida resolvida, fica sem item (aparece na conferência do lote de contratinhos)
+    done.add(c.plate);
+    const w = linkPlateToItem(ctx, m, c, r.item);
+    if (w) warns.push(w);
+  }
+  return warns;
+}
+const servicesInUse = (cid, serviceIdsSql, args) => db.prepare(`SELECT COUNT(*) FROM fm_contracts c, json_each(c.calc_json, '$.lines') j WHERE c.company_id = ? AND c.calc_json IS NOT NULL AND json_extract(j.value, '$.service_id') IN (${serviceIdsSql})`).pluck().get(cid, ...args)
+  + db.prepare(`SELECT COUNT(*) FROM fm_billings b, json_each(b.lines_json) j WHERE b.company_id = ? AND b.lines_json IS NOT NULL AND json_extract(j.value, '$.service_id') IN (${serviceIdsSql})`).pluck().get(cid, ...args);
+/** Travas do desfazer comuns a itens e contratinhos: ligação já usada em cálculo/fatura, ou por contratinho de fora do lote. */
+function linkBlockers(cid, b) {
+  const out = [];
+  const used = db.prepare(`SELECT COUNT(*) FROM fm_contracts c, json_each(c.calc_json, '$.lines') j WHERE c.company_id = ? AND c.migr_item_batch_id = ? AND c.calc_json IS NOT NULL AND json_extract(j.value, '$.service_id') IS NOT NULL`).pluck().get(cid, b.id);
+  if (used) out.push('há contratinho ligado ao item por este lote já calculado com serviço adicional (reabra o cálculo antes)');
+  const ext = db.prepare('SELECT COUNT(*) FROM fm_contracts WHERE company_id = ? AND COALESCE(migr_item_batch_id, 0) <> ? AND item_vehicle_id IN (SELECT id FROM fm_item_vehicles WHERE migr_batch_id = ?)').pluck().get(cid, b.id, b.id);
+  if (ext) out.push(`${ext} contratinho(s) gerados ou renovados na SAL usam as placas que este lote pôs nos itens`);
+  return out;
+}
+
+M.registerEntity('master_itens', {
+  label: 'Itens do contrato master (modelo, quantidade, valores, franquia) — liga os contratinhos importados ao item', target: 'fm_items', amount: 'valor_periodo',
+  key: (v) => `${v.numero_master}/${v.item ? refKey(v.item) : `${norm(v.modelo)}:${v.valor_periodo}`}`,
+  fields: [F('numero_master', 'Nº do contrato master', T.int, { req: true, syn: ['contrato master', 'numero master', 'master', 'numero contrato'] }),
+    F('item', 'Nº do item (no master)', T.text(20), { syn: ['item', 'numero item', 'n item', 'sequencia item'] }),
+    F('modelo', 'Modelo', T.text(120), { req: true, syn: ['modelo', 'descricao modelo'] }), F('quantidade', 'Quantidade', T.int, { syn: ['quantidade', 'qtd', 'qtde'] }),
+    F('valor_periodo', 'Valor do período', T.money, { req: true, syn: ['valor', 'valor periodo', 'mensalidade'] }), F('valor_km', 'Valor por km rodado (excedente)', T.money, { syn: ['valor km', 'km excedente'] }),
+    F('franquia_km', 'Franquia (km)', T.int, { syn: ['franquia', 'franquia km'] }), F('hora_extra', 'Valor da hora extra', T.money, { syn: ['hora extra'] }),
+    F('periodo_total', 'Período total', T.int, { syn: ['periodo total', 'prazo'] }), F('cor', 'Cor', T.text(40), { syn: ['cor'] }), F('tonalidade', 'Tonalidade', T.text(40), { syn: ['tonalidade'] }),
+    F('final_placa', 'Final da placa', T.text(2), { syn: ['final placa'] }), F('cor_placa', 'Cor da placa', T.text(30), { syn: ['cor placa'] }),
+    F('entrada', 'Entrada (R$)', T.money, { syn: ['entrada', 'valor entrada'] }), F('valor_liquido', 'Valor do período líquido', T.money, { syn: ['valor liquido', 'periodo liquido'] }),
+    F('local_retirada', 'Local de retirada', T.text(120), { syn: ['local retirada', 'retirada'] }), F('local_reparo', 'Local de reparo', T.text(120), { syn: ['local reparo'] }),
+    F('equipamentos', 'Equipamentos (separados por ; ou ,)', T.text(1000), { syn: ['equipamentos', 'acessorios'] }), OBS],
+}, (ctx, v, obs) => {
+  const m = db.prepare('SELECT * FROM fm_masters WHERE company_id = ? AND number = ?').get(ctx.cid, v.numero_master);
+  if (!m) throw new Refuse(`contrato master nº ${v.numero_master} não existe na SAL (importe os masters antes)`);
+  if (v.quantidade != null && v.quantidade < 1) throw new Refuse('quantidade do item: pelo menos 1');
+  const items = db.prepare('SELECT * FROM fm_items WHERE master_id = ?').all(m.id);
+  const cur = v.item ? items.find((i) => i.migr_item_ref != null && refKey(i.migr_item_ref) === refKey(v.item))
+    : items.find((i) => norm(i.model_name) === norm(v.modelo) && i.period_cents === v.valor_periodo && norm(i.color) === norm(v.cor));
+  if (cur) seenIn(ctx, 'fm_items', cur.id, v.item ? `item nº ${v.item} do master ${m.number}` : `item "${v.modelo}" do master ${m.number} com o mesmo valor`);
+  const model = (() => { try { return modelOf(ctx, v.modelo); } catch { return null; } })();
+  const equipment = v.equipamentos ? JSON.stringify(String(v.equipamentos).split(/[\n;,]/).map((x) => txt(x, 80)).filter(Boolean).slice(0, 100)) : null;
+  const id = insertRow(ctx, 'fm_items', { master_id: m.id, model_id: model?.id || null, model_name: v.modelo, color: v.cor || null, tone: v.tonalidade || null, plate_final: v.final_placa || null, plate_color: v.cor_placa || null,
+    total_period: v.periodo_total ?? null, qty: v.quantidade ?? 1, period_cents: v.valor_periodo, has_entry: v.entrada ? 1 : 0, entry_cents: v.entrada ?? null, net_period_cents: v.valor_liquido ?? null,
+    km_cents: v.valor_km ?? 0, franchise_km: v.franquia_km ?? 0, extra_hour_cents: v.hora_extra ?? 0, pickup_location: v.local_retirada || null, repair_location: v.local_reparo || null,
+    notes: fullObs(obs, v.observacoes), equipment, migr_item_ref: v.item || null });
+  const warns = linkMasterContracts(ctx, m);
+  insertRow(ctx, 'fm_history', { master_id: m.id, action: 'migracao', detail: `Item "${v.modelo}" importado do LOCAVIA (lote #${ctx.batch.id})`, user_id: ctx.actor.user.id, at: ctx.t });
+  return { table: 'fm_items', id, stamp: stampOf('fm_items', id), amount: v.valor_periodo, warn: warns.length ? warns.join(' · ') : null };
+}, { amountCol: 'period_cents', children: ['fm_item_vehicles', 'fm_history'], undo: {
+  blockers(cid, b) {
+    const items = 'SELECT id FROM fm_items WHERE company_id = ? AND migr_batch_id = ?';
+    const out = linkBlockers(cid, b);
+    const sv = db.prepare(`SELECT COUNT(*) FROM fm_item_services WHERE COALESCE(migr_batch_id, 0) <> ? AND item_id IN (${items})`).pluck().get(b.id, cid, b.id);
+    if (sv) out.push(`${sv} serviço(s) adicional(is) estão ligados aos itens deste lote (desfaça antes o lote de serviços adicionais)`);
+    const iv = db.prepare(`SELECT COUNT(*) FROM fm_item_vehicles WHERE COALESCE(migr_batch_id, 0) <> ? AND item_id IN (${items})`).pluck().get(b.id, cid, b.id);
+    if (iv) out.push(`${iv} placa(s) dos itens deste lote vieram de outro lote ou foram cadastradas depois (desfaça antes o lote de contratinhos)`);
+    const ct = db.prepare(`SELECT COUNT(*) FROM fm_contracts WHERE COALESCE(migr_item_batch_id, 0) <> ? AND item_id IN (${items})`).pluck().get(b.id, cid, b.id);
+    if (ct) out.push(`${ct} contratinho(s) estão ligados aos itens deste lote por outro lote, ou foram gerados/renovados na SAL`);
+    return out;
+  },
+  before(cid, b) { unlinkByBatch(cid, b.id); },
+} });
+
+M.registerEntity('master_servicos', {
+  label: 'Serviços adicionais do item do master (cobrados só quando uma pessoa calcula o ciclo)', target: 'fm_item_services', amount: 'valor_unitario',
+  key: (v) => `${v.numero_master}/${v.item ? refKey(v.item) : norm(v.modelo)}:${norm(v.descricao)}`,
+  fields: [F('numero_master', 'Nº do contrato master', T.int, { req: true, syn: ['contrato master', 'numero master', 'master', 'numero contrato'] }),
+    F('item', 'Nº do item (no master)', T.text(20), { syn: ['item', 'numero item', 'n item'] }), F('modelo', 'Modelo do item (quando não há o nº do item)', T.text(120), { syn: ['modelo'] }),
+    F('descricao', 'Serviço adicional', T.text(160), { req: true, syn: ['servico', 'servico adicional', 'descricao', 'adicional'] }),
+    F('valor_unitario', 'Valor unitário', T.money, { syn: ['valor', 'valor unitario'] }), F('quantidade', 'Quantidade', T.int, { syn: ['quantidade', 'qtd', 'qtde'] }),
+    F('percentual', 'Percentual (sobre o valor do período)', TPCT, { syn: ['percentual', 'perc'] }), F('por_diaria', 'Cálculo por diária (sim/não)', TB, { syn: ['por diaria', 'calculo diaria'] }),
+    F('incluido', 'Incluído na tarifa (sim/não)', TB, { syn: ['incluido', 'incluso', 'incluido tarifa'] }), F('flexivel', 'Flexível (sim/não)', TB, { syn: ['flexivel'] }),
+    F('vezes_cobrar', 'Qtde. de vezes a cobrar', T.int, { syn: ['vezes cobrar', 'qtde vezes', 'parcelas'] })],
+}, (ctx, v) => {
+  const m = db.prepare('SELECT * FROM fm_masters WHERE company_id = ? AND number = ?').get(ctx.cid, v.numero_master);
+  if (!m) throw new Refuse(`contrato master nº ${v.numero_master} não existe na SAL (importe os masters antes)`);
+  const r = findMasterItem(m.id, { ref: v.item, modelo: v.modelo });
+  if (!r.item) throw new Refuse(`item do master ${m.number} não identificado: ${r.why} (importe os itens do master antes)`);
+  if (v.quantidade != null && v.quantidade < 1) throw new Refuse('quantidade do serviço: pelo menos 1');
+  if (v.valor_unitario == null && v.percentual == null && !v.incluido) throw new Refuse('serviço adicional sem valor unitário nem percentual (e não marcado como incluído na tarifa)');
+  if (db.prepare('SELECT id, description FROM fm_item_services WHERE item_id = ?').all(r.item.id).some((x) => norm(x.description) === norm(v.descricao))) throw new Dup(`o item "${r.item.model_name}" do master ${m.number} já tem o serviço "${v.descricao}"`);
+  const id = insertRow(ctx, 'fm_item_services', { item_id: r.item.id, description: v.descricao, unit_cents: v.valor_unitario ?? 0, qty: v.quantidade ?? 1, pct_e2: v.percentual != null ? Math.round(v.percentual * 100) : 0,
+    per_daily: v.por_diaria ?? 0, included: v.incluido ?? 0, flexible: v.flexivel ?? 0, times_total: v.vezes_cobrar ?? null });
+  return { table: 'fm_item_services', id, stamp: null, amount: v.valor_unitario ?? null };
+}, { amountCol: 'unit_cents', undo: {
+  blockers(cid, b) { const n = servicesInUse(cid, 'SELECT id FROM fm_item_services WHERE migr_batch_id = ?', [b.id]); return n ? ['serviço adicional deste lote já entrou em cálculo ou fatura de contratinho'] : []; },
+} });
+
 M.registerEntity('contratinhos', {
   label: 'Contratinhos do master (um por placa; ABERTOS entram operacionais com o ciclo atual)', target: 'fm_contracts', amount: 'valor_periodo', key: (v) => `${v.numero_master}/${v.seq || v.placa}`,
   fields: [F('numero_master', 'Nº do contrato master', T.int, { req: true, syn: ['contrato master', 'numero master', 'master'] }), F('seq', 'Nº do contratinho (sequência)', T.int, { syn: ['contratinho', 'sequencia', 'seq', 'item'] }),
     F('placa', 'Placa', T.plate, { req: true, syn: ['placa'] }), F('modelo', 'Modelo', T.text(120), { syn: ['modelo'] }),
+    F('item', 'Nº do item do master (liga o contratinho ao item)', T.text(20), { syn: ['numero item', 'n item', 'item master'] }),
     F('inicio', 'Início do ciclo atual (data e hora)', T.text(20), { req: true, syn: ['inicio', 'inicio ciclo', 'data inicio', 'inicio periodo'] }),
     F('fim', 'Fim do ciclo atual (data e hora)', T.text(20), { req: true, syn: ['fim', 'fim ciclo', 'data fim', 'fim periodo'] }),
     F('situacao', 'Situação (aberto, fechado, faturado, cancelado)', T.text(40), { syn: ['situacao', 'status'] }),
@@ -438,10 +601,18 @@ M.registerEntity('contratinhos', {
   const id = insertRow(ctx, 'fm_contracts', { master_id: m.id, seq, vehicle_id: veh.id, plate: veh.plate, model_name: v.modelo || null, start_at: start, end_at: end, status, period_cents: v.valor_periodo, km_cents: v.valor_km ?? 0,
     franchise_km: v.franquia_km ?? 0, extra_hour_cents: v.hora_extra ?? 0, discount_pct_e2: v.desconto != null ? Math.round(v.desconto * 100) : 0, discount_cents: v.desconto_valor ?? 0, driver_name: v.condutor || null,
     driver_doc: v.cpf_condutor || null, delivered_at: v.entrega ? dt(v.entrega, 'Entrega') : null, moved_out_at: status === 'aberto' ? start : null, start_km: v.km_saida ?? null, fuel_out: v.combustivel_saida || null,
-    fleet_use_id: useId, km_carry_in: v.km_acumulado ?? 0, advance_cents: v.adiantamento ?? 0, notes: fullObs(obs, v.observacoes) });
-  db.prepare('INSERT INTO fm_history (company_id, master_id, contract_id, action, detail, user_id, at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(ctx.cid, m.id, id, 'migracao', `Contratinho ${seq} importado do LOCAVIA (lote #${ctx.batch.id})`, ctx.actor.user.id, ctx.t);
-  return { table: 'fm_contracts', id, stamp: stampOf('fm_contracts', id), amount: v.valor_periodo };
-}, { refCols: ['contract_id'], children: ['fleet_uses'], amountCol: 'period_cents' });
+    fleet_use_id: useId, km_carry_in: v.km_acumulado ?? 0, advance_cents: v.adiantamento ?? 0, notes: fullObs(obs, v.observacoes), migr_item_ref: v.item || null });
+  insertRow(ctx, 'fm_history', { master_id: m.id, contract_id: id, action: 'migracao', detail: `Contratinho ${seq} importado do LOCAVIA (lote #${ctx.batch.id})`, user_id: ctx.actor.user.id, at: ctx.t }); // 179: com o id do lote (sai no desfazer)
+  // 179 (P-177c): liga ao item do master quando dá para identificar (nº do item; senão modelo sem dúvida). Sem item, segue como antes.
+  let warn = null;
+  const sib = db.prepare('SELECT item_id, item_vehicle_id FROM fm_contracts WHERE master_id = ? AND plate = ? AND item_vehicle_id IS NOT NULL AND id <> ? ORDER BY seq DESC').get(m.id, veh.plate, id);
+  if (sib) db.prepare('UPDATE fm_contracts SET item_id = ?, item_vehicle_id = ?, migr_item_batch_id = ? WHERE id = ?').run(sib.item_id, sib.item_vehicle_id, ctx.batch.id, id); // outro ciclo da mesma placa já está no item: mesma cadeia
+  else if (db.prepare('SELECT 1 FROM fm_items WHERE master_id = ?').get(m.id)) {
+    const r = findMasterItem(m.id, { ref: v.item, modelo: v.modelo, periodo: v.valor_periodo });
+    warn = r.item ? linkPlateToItem(ctx, m, { seq, plate: veh.plate, vehicle_id: veh.id, driver_name: v.condutor || null, driver_doc: v.cpf_condutor || null, delivered_at: null }, r.item) : `sem item do master (${r.why}): entra sem item — serviço adicional não é cobrado`;
+  }
+  return { table: 'fm_contracts', id, stamp: stampOf('fm_contracts', id), amount: v.valor_periodo, warn };
+}, { refCols: ['contract_id'], children: ['fleet_uses', 'fm_item_vehicles', 'fm_history'], amountCol: 'period_cents', undo: { blockers: linkBlockers, before(cid, b) { unlinkByBatch(cid, b.id); } } });
 
 M.registerEntity('rac_abertos', {
   label: 'Contratos RAC (diária) ABERTOS — carro na rua: uso aberto na Frota + histórico', target: 'fleet_uses', amount: 'valor_previsto', key: (v) => String(v.numero),
@@ -493,7 +664,13 @@ M.registerEntity('faturas_abertas', {
       date1: v.emissao || v.vencimento, date2: v.vencimento, amount_cents: v.valor_fatura ?? v.valor, ref_number: v.numero_contrato || null, notes: 'Fatura em aberto (parcelas em Contas a receber)' });
   }
   return { table: 'fin_entries', id, stamp: stampOf('fin_entries', id), amount: v.valor, entity_id: entityId, open: { doc: c.doc, name: c.name, cents: v.valor - (v.valor_recebido || 0) } };
-}, { children: ['migr_legacy_docs'] });
+}, {
+  children: ['migr_legacy_docs'],
+  // 179: a fatura em aberto importada nasce sempre "aberto". Recebida ou cancelada depois, o lote não se desfaz — mesmo
+  // quando a baixa cai no MESMO segundo da importação (a trava geral compara updated_at, que tem precisão de 1 segundo).
+  undo: { blockers: (cid, b) => db.prepare("SELECT r.line, e.id, e.status FROM migr_rows r JOIN fin_entries e ON e.id = r.target_id WHERE r.batch_id = ? AND r.target_table = 'fin_entries' AND r.result = 'importada' AND e.company_id = ? AND e.status <> 'aberto' LIMIT 20").all(b.id, cid)
+    .map((x) => `linha ${x.line}: o título #${x.id} já foi ${x.status === 'pago' ? 'recebido' : 'cancelado'} na SAL`) },
+});
 
 M.registerEntity('alienacoes', {
   label: 'Contratos de alienação / financiamento (sem gerar pagamentos)', target: 'p170_alien_contracts', amount: 'valor_parcela', key: (v) => String(v.numero),
@@ -660,7 +837,7 @@ const migImporter = (actor, cid) => { const u = human(actor); requirePerm(actor,
 const TABLE_PERMS = { customers: ['crm.ver'], crm_condutores: ['crm.ver'], crm_addresses: ['crm.ver'], crm_contacts: ['crm.ver'], crm_credit_analyses: ['credito.analisar', 'crm.ver'],
   fleet_vehicles: ['frota.ver'], fleet_uses: ['frota.ver'], fleet_taxes: ['frota.ver'], fleet_tax_values: ['frota.ver'], fleet_fines: ['frota.ver', 'multas.ver'], fleet_services: ['frota.ver', 'manutencao.ver'],
   fleet_work_orders: ['manutencao.ver'], fleet_work_order_items: ['manutencao.ver'], fleet_claims: ['sinistros.ver', 'frota.ver'], fleet_disposals: ['frota.ver'],
-  fm_masters: ['fleet.ver'], fm_contracts: ['fleet.ver'], fm_tariffs: ['fleet.ver'], rac_tariff_agreements: ['precos.acordos', 'precos.ver'], vehicle_models: ['precos.ver'],
+  fm_masters: ['fleet.ver'], fm_contracts: ['fleet.ver'], fm_tariffs: ['fleet.ver'], fm_items: ['fleet.ver'], fm_item_services: ['fleet.ver'], rac_tariff_agreements: ['precos.acordos', 'precos.ver'], vehicle_models: ['precos.ver'],
   fin_entries: ['financeiro.ver'], p170_alien_contracts: ['frota.alienacao'], p170_nf_entries: ['compras.gerenciar', 'financeiro.ver'], migr_legacy_docs: ['migracao.ver'], reservation_requests: ['reservas.criar', 'reservas.aprovar'] };
 function canSeeTarget(cid, actor, table, id) {
   human(actor);
@@ -732,7 +909,7 @@ export function locaviaConference(cid, actor) {
     entidades_sem_lote: pend,
     abertos_por_cliente: abertos, abertos_total_cents: abertos.reduce((s, x) => s + (x.soma_cents || 0), 0), a_pagar_aberto: { titulos: pagar.n, soma_cents: pagar.s },
     numeracao,
-    ordem: 'Ordem recomendada (LOCAVIA): clientes → condutores/endereços/contatos/crédito → veículos → tarifas (RAC, acordo, CaaS) e taxas → contratos master → contratinhos → contratos RAC abertos → faturas em aberto → contas a receber/pagar → alienações → parcelas de alienação → OS → itens de OS → sinistros → desmobilizações → NF de entrada → multas → histórico (contratos/faturas/recibos) → anexos.',
+    ordem: 'Ordem recomendada (LOCAVIA): clientes → condutores/endereços/contatos/crédito → veículos → tarifas (RAC, acordo, CaaS) e taxas → contratos master → itens do master → serviços adicionais do item → contratinhos → contratos RAC abertos → faturas em aberto → contas a receber/pagar → alienações → parcelas de alienação → OS → itens de OS → sinistros → desmobilizações → NF de entrada → multas → histórico (contratos/faturas/recibos) → anexos.',
   };
 }
 

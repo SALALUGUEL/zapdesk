@@ -256,6 +256,42 @@
    }
   },
   {
+   "arquivo": "11a-master-itens.csv",
+   "entidade": "master_itens",
+   "codificacao": "utf8",
+   "linhas_antes_do_titulo": 0,
+   "soma": "Valor Período",
+   "mapa": {
+    "Contrato Master": "numero_master",
+    "Item": "item",
+    "Modelo": "modelo",
+    "Qtde": "quantidade",
+    "Valor Período": "valor_periodo",
+    "Valor KM": "valor_km",
+    "Franquia": "franquia_km",
+    "Hora Extra": "hora_extra",
+    "Cor": "cor",
+    "Local Retirada": "local_retirada",
+    "Equipamentos": "equipamentos"
+   }
+  },
+  {
+   "arquivo": "11b-master-servicos.csv",
+   "entidade": "master_servicos",
+   "codificacao": "utf8",
+   "linhas_antes_do_titulo": 0,
+   "soma": "Valor Unitário",
+   "mapa": {
+    "Contrato Master": "numero_master",
+    "Item": "item",
+    "Serviço Adicional": "descricao",
+    "Valor Unitário": "valor_unitario",
+    "Qtde": "quantidade",
+    "Percentual": "percentual",
+    "Incluído na Tarifa": "incluido"
+   }
+  },
+  {
    "arquivo": "12-contratinhos.csv",
    "entidade": "contratinhos",
    "codificacao": "utf8",
@@ -264,6 +300,7 @@
    "mapa": {
     "Contrato Master": "numero_master",
     "Sequência": "seq",
+    "Nº Item": "item",
     "Placa": "placa",
     "Modelo": "modelo",
     "Início Período": "inicio",

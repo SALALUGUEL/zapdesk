@@ -198,13 +198,14 @@ export function publicAmendmentView(token) {
   const a = byToken(token);
   if (!a) return { state: 'invalido' };
   const d = parseJson(a.data_json);
-  const base = { number: a.number, html: a.html, sha256: a.sha256, company: d.empresa?.razao || '', marca_sal: marcaSalDe(a) };
-  if (a.link_expires_at < now()) return { state: 'expirado', number: a.number };
+  const marca = { marca_sal: marcaSalDe(a), marca_html: marcaHtmlDe(a) }; // 179 (P-176a): a marca do documento em todos os estados
+  const base = { number: a.number, html: a.html, sha256: a.sha256, company: d.empresa?.razao || '', ...marca };
+  if (a.link_expires_at < now()) return { state: 'expirado', number: a.number, ...marca };
   if (a.status === 'aceito') return { ...base, state: 'aceito', accepted_at: a.accepted_at };
-  if (a.status !== 'emitido') return { state: 'indisponivel', number: a.number };
+  if (a.status !== 'emitido') return { state: 'indisponivel', number: a.number, ...marca };
   const k = db.prepare('SELECT status FROM contracts WHERE id = ?').get(a.contract_id);
-  if (!k || k.status === 'cancelado') return { state: 'indisponivel', number: a.number };
-  if (a.link_tries >= MAX_ACCEPT_TRIES) return { state: 'bloqueado', number: a.number };
+  if (!k || k.status === 'cancelado') return { state: 'indisponivel', number: a.number, ...marca };
+  if (a.link_tries >= MAX_ACCEPT_TRIES) return { state: 'bloqueado', number: a.number, ...marca };
   return { ...base, state: 'pendente', doc_kind: digits(d.cliente?.doc).length === 14 ? 'CNPJ' : 'CPF', expires_at: a.link_expires_at };
 }
 

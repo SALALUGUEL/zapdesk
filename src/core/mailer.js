@@ -150,7 +150,7 @@ export function buildMessage({ to, subject, text, attachments, companyId = 1, em
   const s = mailSettings();
   const extra = extrasEnvio({ fromName, replyTo, cc });
   const nome = extra.fromName || s.from_name;
-  const m = montarEmail({ text, companyId, emissor: [nome, s.from, ...[].concat(emissor || [])], ligado: s.html_marca, rodape: s.from_name });
+  const m = montarEmail({ text, companyId, emissor: [nome, s.from, ...[].concat(emissor || [])], ligado: s.html_marca, rodape: s.from_name, nomeEmissor: [].concat(emissor || []).filter(Boolean)[0] || '' }); // 179: emissor de outra marca com logo próprio sai com o logo dele
   const all = [...(files || []), ...m.inline];
   return { from: { name: nome, address: s.from }, to, subject, text: m.text, ...(m.html ? { html: m.html } : {}), ...(extra.replyTo ? { replyTo: extra.replyTo } : {}), ...(extra.cc ? { cc: extra.cc } : {}), ...(all.length ? { attachments: all } : {}) };
 }

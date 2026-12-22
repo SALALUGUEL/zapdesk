@@ -185,10 +185,16 @@ export function mountPublicContracts(app, { note }) {
     res.setHeader('X-Robots-Tag', 'noindex');
     res.status(status).type('html').send(html);
   };
-  // 163: aviso do link com o logo oficial SAL (sal = false quando o documento é de outra marca)
-  const simple = (title, msg, sal = true) => `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${k.escHtml(title)}</title>
-<style>body{font-family:system-ui,sans-serif;background:#f3f3f3;color:#111;margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}.box{background:#fff;padding:28px;border-radius:12px;max-width:440px;box-shadow:0 1px 4px rgba(0,0,0,.12)}${sal ? `.box{border-top:4px solid ${SAL_VERMELHO}}${MARCA_CSS}.box .sal-marca{margin:-10px 0 6px -${AREA_MM}mm}` : ''}</style></head>
-<body><div class="box">${sal ? marcaHtml() : ''}<h2>${k.escHtml(title)}</h2><p>${k.escHtml(msg)}</p></div></body></html>`;
+  // 163: aviso do link com o logo oficial SAL. 179 (P-176a): `v` = o documento do link, quando existe — documento de
+  // outra marca sai com o logo PRÓPRIO da empresa (se tiver) ou sem logo; a marca SAL só aparece em documento da SAL
+  // (e no link inválido, em que não há documento nenhum).
+  const simple = (title, msg, v = null) => {
+    const sal = !v || v.marca_sal !== false;
+    const proprio = !sal && typeof v.marca_html === 'string' ? v.marca_html : '';
+    return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${k.escHtml(title)}</title>
+<style>body{font-family:system-ui,sans-serif;background:#f3f3f3;color:#111;margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}.box{background:#fff;padding:28px;border-radius:12px;max-width:440px;box-shadow:0 1px 4px rgba(0,0,0,.12)}${sal ? `.box{border-top:4px solid ${SAL_VERMELHO}}` : ''}${sal || proprio ? `${MARCA_CSS}.box .sal-marca{margin:-10px 0 6px -${AREA_MM}mm}` : ''}</style></head>
+<body><div class="box">${sal ? marcaHtml() : proprio}<h2>${k.escHtml(title)}</h2><p>${k.escHtml(msg)}</p></div></body></html>`;
+  };
 
   const acceptForm = (v, { what = 'contrato', from = '/contrato/', to = '/api/public/contracts/' } = {}) => `<form id="acc" class="no-print" data-de="${from}" data-para="${to}" style="margin-top:28px;padding:16px;border:2px solid #111;border-radius:10px;font-family:system-ui,sans-serif">
   <h2 style="margin-top:0">Aceite do ${what}</h2>
@@ -203,10 +209,10 @@ ${SCRIPT_ACEITE}`;
   app.get('/contrato/:token', (req, res) => {
     const v = k.publicView(req.params.token);
     if (v.state === 'invalido') return page(res, simple('Link inválido', 'Confira se o link foi copiado inteiro ou peça um novo à locadora.'), 404);
-    if (v.state === 'expirado') return page(res, simple('Link vencido', `O link do contrato ${v.number} venceu. Peça um novo à locadora.`), 410);
-    if (v.state === 'bloqueado') return page(res, simple('Link bloqueado', 'Houve tentativas com documento diferente do contrato. Fale com a locadora.'), 423);
-    if (v.state === 'indisponivel') return page(res, simple('Contrato indisponível', `O contrato ${v.number} não está mais disponível para aceite. Fale com a locadora.`), 410);
-    const row = { number: v.number, html: v.html, sha256: v.sha256, status: 'emitido', marca_sal: v.marca_sal };
+    if (v.state === 'expirado') return page(res, simple('Link vencido', `O link do contrato ${v.number} venceu. Peça um novo à locadora.`, v), 410);
+    if (v.state === 'bloqueado') return page(res, simple('Link bloqueado', 'Houve tentativas com documento diferente do contrato. Fale com a locadora.', v), 423);
+    if (v.state === 'indisponivel') return page(res, simple('Contrato indisponível', `O contrato ${v.number} não está mais disponível para aceite. Fale com a locadora.`, v), 410);
+    const row = { number: v.number, html: v.html, sha256: v.sha256, status: 'emitido', marca_sal: v.marca_sal, marca_html: v.marca_html }; // 179: marca_html = logo do documento (SAL ou próprio)
     const form = acceptForm(v);
     if (v.state === 'aceito') {
       return page(res, k.contractPage({ ...row, status: 'aceito_publico' }, {
@@ -221,10 +227,10 @@ ${SCRIPT_ACEITE}`;
   app.get('/aditivo/:token', (req, res) => {
     const v = ad.publicAmendmentView(req.params.token);
     if (v.state === 'invalido') return page(res, simple('Link inválido', 'Confira se o link foi copiado inteiro ou peça um novo à locadora.'), 404);
-    if (v.state === 'expirado') return page(res, simple('Link vencido', `O link do ${v.number} venceu. Peça um novo à locadora.`), 410);
-    if (v.state === 'bloqueado') return page(res, simple('Link bloqueado', 'Houve tentativas com documento diferente do contrato. Fale com a locadora.'), 423);
-    if (v.state === 'indisponivel') return page(res, simple('Aditivo indisponível', `O ${v.number} não está mais disponível para aceite. Fale com a locadora.`), 410);
-    const row = { number: v.number, html: v.html, sha256: v.sha256, status: 'emitido', marca_sal: v.marca_sal };
+    if (v.state === 'expirado') return page(res, simple('Link vencido', `O link do ${v.number} venceu. Peça um novo à locadora.`, v), 410);
+    if (v.state === 'bloqueado') return page(res, simple('Link bloqueado', 'Houve tentativas com documento diferente do contrato. Fale com a locadora.', v), 423);
+    if (v.state === 'indisponivel') return page(res, simple('Aditivo indisponível', `O ${v.number} não está mais disponível para aceite. Fale com a locadora.`, v), 410);
+    const row = { number: v.number, html: v.html, sha256: v.sha256, status: 'emitido', marca_sal: v.marca_sal, marca_html: v.marca_html }; // 179: marca_html = logo do documento (SAL ou próprio)
     if (v.state === 'aceito') {
       return page(res, ad.amendmentPage(row, {
         banner: `<div class="ct-bar"><b>✅ Aditivo aceito.</b> Obrigado! ${botaoImprimir('Salvar/Imprimir')}</div>`, signatures: false,

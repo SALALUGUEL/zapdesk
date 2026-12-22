@@ -878,13 +878,15 @@ const RUN = {
 // 171: entidades registradas por outros arquivos (src/migracao-locavia.js)
 const EXTRA_RUN = {};
 const CHILD_TABLES = []; // tabelas filhas gravadas junto (com migr_batch_id) — apagadas no desfazer
+const UNDO_HOOKS = {}; // 179: por entidade — { blockers(cid, lote) → [motivos], before(cid, lote) } (travas e limpeza próprias do desfazer)
 /**
  * Registra uma entidade nova no importador. spec = { label, target, amount, fields, key?(v), open?(v,out) };
  * runner(ctx, v, obs) grava e devolve { table, id, stamp, amount, warn, open: { doc, name, cents } }.
  * opts: refCols (colunas que apontam para o alvo, para a trava do desfazer), amountCol (soma na conferência),
- * children (tabelas filhas com migr_batch_id).
+ * children (tabelas filhas com migr_batch_id), undo (179: travas e limpeza próprias do desfazer — ver UNDO_HOOKS).
  */
-export function registerEntity(key, spec, runner, { refCols = [], amountCol = null, children = [] } = {}) {
+export function registerEntity(key, spec, runner, { refCols = [], amountCol = null, children = [], undo = null } = {}) {
+  if (undo) UNDO_HOOKS[key] = undo; // 179
   if (!spec.fields.some((f) => f.key === KEY_FIELD.key)) spec.fields.push(KEY_FIELD);
   ENTITIES[key] = spec;
   EXTRA_RUN[key] = runner;
@@ -1105,6 +1107,7 @@ export function undoBlockers(cid, b) {
     const gone = db.prepare(`SELECT COUNT(*) AS n FROM migr_rows r WHERE r.batch_id = ? AND r.target_table = ? AND NOT EXISTS (SELECT 1 FROM ${table} x WHERE x.id = r.target_id)`).get(b.id, table).n;
     if (gone) out.push(`${gone} registro(s) do lote já não existem (apagados ou unidos depois)`);
   }
+  out.push(...(UNDO_HOOKS[b.entity]?.blockers?.(cid, b) || [])); // 179
   return [...new Set(out)];
 }
 
@@ -1126,6 +1129,7 @@ export function undoBatch(cid, actor, id, body = {}) {
   db.transaction(() => {
     const blockers = undoBlockers(cid, b);
     if (blockers.length) throw Object.assign(fail('NAO_DESFAZ', `Não dá para desfazer: ${blockers.slice(0, 5).join('; ')}`, 409), { blockers });
+    UNDO_HOOKS[b.entity]?.before?.(cid, b); // 179: desfaz o que o lote mudou em registros de outros lotes (ex.: ligação contratinho → item)
     db.pragma('defer_foreign_keys = ON'); // 171: alvo e filhas se apontam nos dois sentidos (ex.: taxa → cabeçalho, contratinho → uso); confere no fim da transação
     for (const t of CHILD_TABLES) { // 171: filhas antes do principal
       if (!hasColumn(t, 'migr_batch_id')) continue;
