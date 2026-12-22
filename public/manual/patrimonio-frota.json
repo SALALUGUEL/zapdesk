@@ -21,6 +21,13 @@
     {
       "id": "rascunhos",
       "titulo": "Rascunhos financeiros",
+      "imagens": [
+        {
+          "arquivo": "patfrota-rascunhos.webp",
+          "legenda": "Os rascunhos financeiros: cada parcela gerada por um financiamento, nota de entrada ou OS fica aqui esperando. Marque as linhas e clique em Aprovar selecionados para elas entrarem no Financeiro.",
+          "alt": "Aba Rascunhos financeiros com a lista de parcelas de um contrato de alienação aguardando aprovação e os botões Aprovar e Descartar selecionados."
+        }
+      ],
       "aba": "rasc",
       "rotulo": "🧾 Rascunhos financeiros",
       "acesso": {
@@ -58,6 +65,13 @@
     {
       "id": "alienacao",
       "titulo": "Alienação (financiamentos)",
+      "imagens": [
+        {
+          "arquivo": "patfrota-alienacao.webp",
+          "legenda": "A lista de contratos de financiamento: número, tipo, instituição, veículos e situação. Use Abrir para ver o contrato ou Novo contrato para cadastrar.",
+          "alt": "Aba Alienação com o botão Novo contrato, o Relatório de endividamento e um contrato de financiamento na lista."
+        }
+      ],
       "aba": "alien",
       "rotulo": "🏦 Alienação",
       "acesso": {
@@ -69,6 +83,18 @@
       "tarefas": [
         {
           "titulo": "Cadastrar um contrato de financiamento",
+          "imagens": [
+            {
+              "arquivo": "patfrota-alienacao-contrato.webp",
+              "legenda": "O contrato aberto: os cartões mostram o valor financiado, o total das parcelas, os juros e a entrada; embaixo, os veículos dados em garantia.",
+              "alt": "Contrato de financiamento aberto com os cartões de valores, a taxa mensal e a lista de veículos financiados."
+            },
+            {
+              "arquivo": "patfrota-alienacao-parcelas.webp",
+              "legenda": "A simulação das parcelas: vencimento, valor, juros, amortização e saldo de cada uma. Confira antes de gerar os pagamentos.",
+              "alt": "Tabela de simulação das parcelas do financiamento, com vencimento, valor, juros, amortização e saldo."
+            }
+          ],
           "passos": [
             "Abra **🏦 Patrimônio da frota** e clique na aba **🏦 Alienação**.",
             "Clique em **+ Novo contrato**.",
@@ -207,6 +233,13 @@
     {
       "id": "complementos",
       "titulo": "OS · Sinistro · Plano · Compra (dados complementares)",
+      "imagens": [
+        {
+          "arquivo": "patfrota-os.webp",
+          "legenda": "Dados complementares: escolha o tipo de registro (por exemplo, Ordem de serviço), digite o número da OS ou a placa e clique em Abrir.",
+          "alt": "Aba OS, Sinistro, Plano e Compra com o campo Registro, o campo Número da OS ou placa e o botão Abrir."
+        }
+      ],
       "aba": "comp",
       "rotulo": "🔧 OS · Sinistro · Plano · Compra",
       "acesso": {

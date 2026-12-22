@@ -18,6 +18,13 @@
     {
       "id": "itens",
       "titulo": "Itens do estoque",
+      "imagens": [
+        {
+          "arquivo": "compras-itens.webp",
+          "legenda": "Os itens do estoque: os cartões do alto resumem o estoque e as requisições; na lista, o saldo, o mínimo, o custo médio e o aviso \"abaixo do mínimo\".",
+          "alt": "Aba Itens de Compras e estoque com os cartões de resumo, o botão Novo item e a tabela de itens com saldo e custo médio."
+        }
+      ],
       "aba": "ceItens",
       "rotulo": "📦 Itens",
       "acesso": {
@@ -106,6 +113,13 @@
     {
       "id": "requisicoes",
       "titulo": "Requisições e pedidos de compra",
+      "imagens": [
+        {
+          "arquivo": "compras-requisicoes.webp",
+          "legenda": "As requisições e pedidos: cada linha mostra o número da requisição, o que é, o fornecedor escolhido, o total, quantas cotações tem e a situação. A linha de baixo resume o fluxo: requisição → cotações → aprovação → pedido de compra → recebimento.",
+          "alt": "Aba Requisições e pedidos com o botão Nova requisição e a lista de requisições em cotação e aguardando aprovação."
+        }
+      ],
       "aba": "cePed",
       "rotulo": "🛒 Requisições e pedidos",
       "acesso": {
@@ -121,6 +135,13 @@
       "tarefas": [
         {
           "titulo": "Fazer uma requisição de compra",
+          "imagens": [
+            {
+              "arquivo": "compras-requisicao.webp",
+              "legenda": "A requisição aberta, ainda em cotação: os itens com a quantidade e o valor estimado e, logo abaixo, as cotações dos fornecedores.",
+              "alt": "Requisição de compra em cotação com dois itens, os campos de quantidade e valor e o início da lista de cotações."
+            }
+          ],
           "passos": [
             "Abra **📦 Compras e estoque** e clique na aba **🛒 Requisições e pedidos**.",
             "Clique em **➕ Nova requisição**.",
@@ -129,6 +150,13 @@
         },
         {
           "titulo": "Cotar e mandar para aprovação (quem gerencia compras)",
+          "imagens": [
+            {
+              "arquivo": "compras-cotacoes.webp",
+              "legenda": "As cotações de cada fornecedor, lado a lado, com o botão Escolher. Depois de escolher, clique em Enviar para aprovação. O Mapa comparativo mostra todas juntas.",
+              "alt": "Lista de cotações de dois fornecedores com o botão Escolher, e os botões Enviar para aprovação, Cancelar e Mapa comparativo."
+            }
+          ],
           "passos": [
             "Abra a requisição.",
             "Em **➕ Lançar cotação de um fornecedor**, informe o fornecedor e os preços e clique em **Salvar cotação**. Repita para cada fornecedor.",
@@ -146,6 +174,13 @@
         },
         {
           "titulo": "Emitir o pedido e receber a mercadoria",
+          "imagens": [
+            {
+              "arquivo": "compras-pedido-receber.webp",
+              "legenda": "O pedido de compra emitido: a requisição ganha o número do pedido (PC), mostra quem aprovou e, em cada item, quanto já foi recebido e quanto falta.",
+              "alt": "Pedido de compra emitido com o fornecedor, o valor aprovado e a tabela de itens com a coluna Recebido."
+            }
+          ],
           "passos": [
             "Com a requisição aprovada, em **📄 Emitir pedido de compra**, informe a **Data do pedido** e, se quiser, a **Entrega prevista**, e clique em **Emitir pedido**. O pedido ganha número e pode ser impresso.",
             "Quando a mercadoria chegar, em **📦 Receber mercadoria**, informe quanto chegou de cada item.",
@@ -216,6 +251,13 @@
     {
       "id": "alertas",
       "titulo": "Alertas de estoque mínimo",
+      "imagens": [
+        {
+          "arquivo": "compras-alertas.webp",
+          "legenda": "Os alertas listam os itens abaixo do estoque mínimo, com o saldo, o mínimo e quanto falta. O botão Pedir compra já abre a requisição.",
+          "alt": "Aba Alertas com um item abaixo do estoque mínimo e o botão Pedir compra."
+        }
+      ],
       "aba": "ceAlert",
       "rotulo": "⚠️ Alertas",
       "acesso": {

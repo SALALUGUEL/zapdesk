@@ -38,6 +38,9 @@
     {
       "id": "reservas",
       "titulo": "Reservas: origem, voucher, feriado e ocorrências negativas",
+      "imagens": [
+        { "arquivo": "locavia-reservas.webp", "legenda": "A aba Reservas: no alto, a consulta de origem, voucher e feriado pelo código da reserva; no meio, a lista de ocorrências negativas; embaixo, o formulário para registrar uma ocorrência.", "alt": "Aba Reservas do Cadastros LOCAVIA com o campo Código da reserva, a lista de ocorrências negativas e o formulário Registrar ocorrência." }
+      ],
       "aba": "resv",
       "rotulo": "🧭 Reservas",
       "acesso": {
@@ -132,6 +135,9 @@
     {
       "id": "pessoas",
       "titulo": "Pessoas: relatório de clientes, condutores e fornecedores",
+      "imagens": [
+        { "arquivo": "locavia-pessoas.webp", "legenda": "O relatório de pessoas: escolha a lista (clientes, condutores ou fornecedores), filtre e baixe em planilha ou PDF. O botão Condutores fica no fim de cada linha.", "alt": "Aba Pessoas com os filtros, os botões de baixar em planilha e PDF e a tabela de clientes de exemplo." }
+      ],
       "aba": "pes",
       "rotulo": "👥 Pessoas",
       "acesso": {
@@ -221,6 +227,9 @@
     {
       "id": "multas",
       "titulo": "Multas: pagamentos próximos, recurso e tabela de infrações",
+      "imagens": [
+        { "arquivo": "locavia-multas.webp", "legenda": "A aba Multas: os pagamentos dos próximos dias, a busca da multa para registrar o recurso e o órgão autuador, e a tabela de infrações.", "alt": "Aba Multas do Cadastros LOCAVIA com o quadro de pagamentos próximos, a busca por placa ou auto e a lista de multas com o botão Recurso e órgão." }
+      ],
       "aba": "mul",
       "rotulo": "🚦 Multas",
       "acesso": {
@@ -574,6 +583,9 @@
     {
       "id": "tabelas",
       "titulo": "Tabelas: origens da reserva, motivos de ocorrência e canais de venda",
+      "imagens": [
+        { "arquivo": "locavia-tabelas.webp", "legenda": "As tabelas de apoio: escolha a tabela no alto (por exemplo, Origens da reserva), inclua um item novo embaixo ou desative um que não usa mais.", "alt": "Aba Tabelas com a tabela Origens da reserva, os itens Balcão, Site, Telefone e WhatsApp e o campo Novo item." }
+      ],
       "aba": "tab",
       "rotulo": "🗂️ Tabelas",
       "acesso": {
@@ -982,6 +994,9 @@
     {
       "id": "contratos-encerramento",
       "titulo": "Contratos e encerramento: observação no contrato e forma de pagamento",
+      "imagens": [
+        { "arquivo": "locavia-contratos-encerramento.webp", "legenda": "Contratos e encerramento: no alto, a anotação em um contrato já emitido; embaixo, as locações fechadas com o botão Informar para registrar a forma de pagamento.", "alt": "Aba Contratos e encerramento com o campo Número do contrato e a lista de fechamentos com o botão Informar." }
+      ],
       "aba": "k187",
       "rotulo": "📄 Contratos e encerramento",
       "acesso": {

@@ -15,6 +15,18 @@
     {
       "id": "contratos-master",
       "titulo": "Contratos master",
+      "imagens": [
+        {
+          "arquivo": "fleet-contratos-master.webp",
+          "legenda": "A lista de contratos master: cliente, empresa, vigência, renovação e situação. Use Abrir para ver o contrato ou Novo contrato master para cadastrar.",
+          "alt": "Aba Contratos master com os filtros, o botão Novo contrato master e uma linha de contrato em vigência."
+        },
+        {
+          "arquivo": "fleet-master.webp",
+          "legenda": "O contrato master aberto: no alto, os botões (Gerar contratos, Gerar primeira cobrança, Alterar situação…); embaixo, as abas Dados, Pessoas, Grupo faturamento, Itens e placas, Impostos, Pagamentos, Contratos, Faturas, Anexos e Histórico.",
+          "alt": "Contrato master aberto na aba Dados, com os botões de ação no alto e a lista de dados principais do contrato."
+        }
+      ],
       "aba": "fmMasters",
       "rotulo": "📑 Contratos master",
       "acesso": {
@@ -38,6 +50,13 @@
         },
         {
           "titulo": "Movimentar os carros do contrato",
+          "imagens": [
+            {
+              "arquivo": "fleet-master-itens.webp",
+              "legenda": "A aba Itens e placas do contrato: cada item é um modelo com a quantidade, o valor por período, a franquia de km e os serviços adicionais.",
+              "alt": "Aba Itens e placas de um contrato master com o item Fiat Strada, a quantidade, o valor por período e os serviços adicionais."
+            }
+          ],
           "passos": [
             "Abra o master (botão **Abrir** na lista) e o contrato do carro.",
             "Use **Movimentar: saída** quando o carro é entregue e **Movimentar: entrada** quando volta.",
@@ -73,6 +92,13 @@
     {
       "id": "faturar",
       "titulo": "Faturar contrato master",
+      "imagens": [
+        {
+          "arquivo": "fleet-faturar.webp",
+          "legenda": "Faturar contrato master: marque os contratos do período e use os botões Calcular, Fechar e Faturar (gera rascunho). A fatura só existe depois que alguém aprova o rascunho.",
+          "alt": "Aba Faturar contrato master com os filtros, dois contratos marcados e os botões Calcular, Fechar, Reabrir e Faturar."
+        }
+      ],
       "aba": "fmFaturar",
       "rotulo": "🧮 Faturar contrato master",
       "acesso": {

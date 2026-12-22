@@ -15,6 +15,18 @@
     {
       "id": "lancamentos",
       "titulo": "Lançamentos: contas a receber e a pagar",
+      "imagens": [
+        {
+          "arquivo": "financeiro-lancamentos.webp",
+          "legenda": "Os lançamentos: os cartões do alto somam o que há a receber, a pagar e o que está vencido. Em cada linha, os botões Recebido (ou Pago), Avisar e Parcial.",
+          "alt": "Aba Lançamentos do Financeiro com os cartões de totais, os filtros e a lista de contas com os botões de baixa."
+        },
+        {
+          "arquivo": "financeiro-a-pagar.webp",
+          "legenda": "Para ver só as contas a pagar, escolha \"Fornecedores (a pagar)\" no campo Tipo. As vencidas aparecem com o aviso em vermelho.",
+          "alt": "Lista de lançamentos filtrada por fornecedores a pagar, com três contas e os botões Pago, Avisar e Parcial."
+        }
+      ],
       "aba": "finList",
       "rotulo": "📒 Lançamentos",
       "acesso": {
@@ -27,6 +39,13 @@
       "tarefas": [
         {
           "titulo": "Criar um lançamento",
+          "imagens": [
+            {
+              "arquivo": "financeiro-novo-lancamento.webp",
+              "legenda": "O formulário de novo lançamento: escolha o tipo (cliente a receber ou fornecedor a pagar), informe o documento, a descrição, o valor e o vencimento.",
+              "alt": "Formulário Novo lançamento com os campos Tipo, documento, Nome, Descrição, Placa, Valor, Vencimento e Forma."
+            }
+          ],
           "passos": [
             "Abra **💰 Financeiro**. A aba **📒 Lançamentos** abre primeiro.",
             "Clique em **➕ Novo lançamento**.",
@@ -119,6 +138,13 @@
     {
       "id": "contas-caixa",
       "titulo": "Contas e caixa",
+      "imagens": [
+        {
+          "arquivo": "financeiro-contas-caixa.webp",
+          "legenda": "Contas e caixa: o saldo de hoje, os botões Nova conta, Entrada/saída e Transferência, a lista das contas e as movimentações.",
+          "alt": "Aba Contas e caixa com o cartão Saldo hoje, os botões de nova conta e de entrada ou saída e a tabela de contas."
+        }
+      ],
       "aba": "cxContas",
       "rotulo": "🏦 Contas e caixa",
       "acesso": {
@@ -333,6 +359,13 @@
     {
       "id": "regua",
       "titulo": "Régua de cobrança",
+      "imagens": [
+        {
+          "arquivo": "financeiro-regua.webp",
+          "legenda": "A régua de cobrança: no alto, se ela está ligada e em que horário envia; embaixo, cada etapa (3 dias antes, no vencimento, 3 e 10 dias depois) com a mensagem que o cliente recebe.",
+          "alt": "Aba Régua de cobrança com o botão Ligar, o horário de envio e a tabela de etapas com o canal e o texto de cada mensagem."
+        }
+      ],
       "aba": "cbRegua",
       "acesso": {
         "perms": [
@@ -383,6 +416,13 @@
     {
       "id": "aging",
       "titulo": "Aging (quem deve e há quanto tempo)",
+      "imagens": [
+        {
+          "arquivo": "financeiro-aging.webp",
+          "legenda": "O aging mostra, por cliente, quanto está a vencer e quanto está atrasado em cada faixa de dias.",
+          "alt": "Aba Aging com os cartões Em aberto e Vencido e a tabela por cliente com as faixas de atraso."
+        }
+      ],
       "aba": "cbAging",
       "acesso": {
         "perms": [

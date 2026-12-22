@@ -1,0 +1,280 @@
+// Frente 198 — DADOS FICTÍCIOS para as imagens do Manual (usado por scripts/manual-capturas.mjs).
+// Tudo aqui é inventado: empresa "Locadora Exemplo", clientes "Cliente Exemplo …", placas EXE…, CPF/CNPJ de teste
+// (dígito verificador válido, sem dono), telefones (65) 99999-00xx. NUNCA ponha dado real neste arquivo: ele vira imagem.
+// Os cadastros entram pelas mesmas rotas que a tela usa (HTTP com o cookie do administrador do banco temporário).
+
+import zlib from 'node:zlib';
+
+const DIA = 86400;
+const agora = () => Math.floor(Date.now() / 1000);
+const dia = (ts) => new Date((ts - 4 * 3600) * 1000).toISOString().slice(0, 10); // Cuiabá (UTC-4)
+
+export const CPFS = ['52998224725', '11144477735', '12345678909', '93541134780', '86288366757', '71428793860'];
+export const CNPJ_EMPRESA = '11222333000181';
+export const CNPJ_CLIENTE = '11444777000161';
+export const CNPJ_OFICINA = '45723174000110';
+export const CNPJ_FORNECEDOR = '19131243000197';
+
+/** PNG simples feito aqui mesmo (sem arquivo e sem foto de verdade): "foto" cinza com uma faixa, ou assinatura rabiscada. */
+function png(w, h, pintar) {
+  const tabela = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = (buf) => { let c = 0xffffffff; for (const b of buf) c = tabela[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const bloco = (tipo, dados) => { const len = Buffer.alloc(4); len.writeUInt32BE(dados.length); const td = Buffer.concat([Buffer.from(tipo, 'latin1'), dados]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([len, td, c]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 6;
+  const raw = Buffer.alloc((w * 4 + 1) * h, 255);
+  for (let y = 0; y < h; y++) {
+    raw[y * (w * 4 + 1)] = 0;
+    for (let x = 0; x < w; x++) { const [r, g, b] = pintar(x, y, w, h); const o = y * (w * 4 + 1) + 1 + x * 4; raw[o] = r; raw[o + 1] = g; raw[o + 2] = b; }
+  }
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), bloco('IHDR', ihdr), bloco('IDAT', zlib.deflateSync(raw)), bloco('IEND', Buffer.alloc(0))]);
+}
+/** "Foto" de exemplo: céu, chão e a silhueta de um carro (desenho, não é foto de carro nenhum). */
+export const fotoExemplo = (n = 0) => png(480, 320, (x, y, w, h) => {
+  const cor = [[196, 62, 48], [52, 96, 168], [70, 70, 76], [226, 226, 230]][n % 4];
+  const corpo = y > h * 0.48 && y < h * 0.72 && x > w * 0.12 && x < w * 0.88;
+  const teto = y > h * 0.3 && y <= h * 0.48 && x > w * 0.3 + (h * 0.48 - y) * 0.5 && x < w * 0.72 - (h * 0.48 - y) * 0.5;
+  const roda = (cx) => (x - cx) ** 2 + (y - h * 0.72) ** 2 < (h * 0.085) ** 2;
+  if (roda(w * 0.28) || roda(w * 0.72)) return [34, 34, 38];
+  if (n % 2 === 1 && corpo && Math.abs((x - w * 0.6) - (y - h * 0.58) * 1.4) < 5 && y > h * 0.52 && y < h * 0.66) return [250, 250, 250]; // "risco"
+  if (corpo || teto) return cor;
+  return y > h * 0.76 ? [150, 150, 150] : [205, 224, 240];
+});
+/** Rabisco de assinatura (traço preto em fundo branco). */
+export const assinaturaExemplo = () => png(360, 120, (x, y, w, h) => (Math.abs(y - (h * 0.55 + Math.sin(x / 14) * h * 0.22 * (1 - x / (w * 1.4)))) < 1.6 && x > 24 && x < w - 24 ? [20, 20, 30] : [255, 255, 255]));
+
+export async function semear(api, { dataDir } = {}) {
+  const D = { hoje: dia(agora()) };
+  const hoje = D.hoje;
+  const mes1 = `${hoje.slice(0, 7)}-01`;
+  const T0 = Math.floor((agora() + 3 * DIA) / 3600) * 3600;
+
+  // ---------------------------------------------------------------- empresa, unidades e equipe
+  await api.put('/api/contracts/company', { razao: 'Locadora Exemplo Ltda', fantasia: 'Locadora Exemplo', cnpj: CNPJ_EMPRESA, city: 'Cuiabá', state: 'MT', street: 'Avenida das Flores', number: '100', district: 'Centro', zip: '78000000', phone: '6599990000', email: 'contato@locadoraexemplo.example' });
+  // o banco novo já traz um CNPJ de exemplo da instalação: ele é trocado pela empresa fictícia (nada real na imagem)
+  const empresas = (await api.get('/api/empresas')).list || [];
+  const ficticia = { razao: 'Locadora Exemplo Ltda', fantasia: 'Locadora Exemplo', cnpj: CNPJ_EMPRESA, endereco: 'Avenida das Flores, 100 — Centro', cidade: 'Cuiabá', uf: 'MT', cep: '78000000', telefone: '(65) 99999-0000', email: 'contato@locadoraexemplo.example', is_default: true };
+  D.ent = empresas[0] ? (await api.put(`/api/empresas/${empresas[0].id}`, ficticia)).id : (await api.post('/api/empresas', ficticia)).id;
+  D.un1 = (await api.post('/api/empresas/unidades', { name: 'Matriz Cuiabá', code: 'CBA', cidade: 'Cuiabá', uf: 'MT', endereco: 'Avenida das Flores, 100 — Centro', telefone: '(65) 99999-0000', entity_id: D.ent })).id;
+  D.un2 = (await api.post('/api/empresas/unidades', { name: 'Filial Várzea Grande', code: 'VGD', cidade: 'Várzea Grande', uf: 'MT', endereco: 'Rua do Aeroporto, 250', telefone: '(65) 99999-0001', entity_id: D.ent })).id;
+  // equipe (senhas de exemplo; só existem neste banco temporário)
+  for (const [name, username, phone] of [['Ana Atendente', 'ana.atendente', '65999990011'], ['Bruno Vendedor', 'bruno.vendedor', '65999990012'], ['Carla Frota', 'carla.frota', '65999990013'], ['Diego Financeiro', 'diego.financeiro', '65999990014']]) {
+    await api.post('/api/users', { name, username, password: 'Exemplo@Manual2026', role: 'agent', phone });
+  }
+  const usuarios = await api.get('/api/users');
+  D.usuarios = Object.fromEntries((Array.isArray(usuarios) ? usuarios : []).map((u) => [u.username, u.id]));
+
+  // ---------------------------------------------------------------- tabela de preços e tarifa por calendário
+  const cat = await api.get('/api/lion/catalog');
+  const categoria = (code) => (cat.categories || []).find((c) => c.code === code) || {};
+  D.catPopular = categoria('popular').id; D.catSedan = categoria('sedan_medio').id; D.cat4x4 = categoria('camionete_4x4').id;
+  const modelo = (m) => (cat.models || []).find((x) => x.model === m);
+  D.modelo = (modelo('Onix') || (cat.models || [])[0] || {}).id;
+  D.modelos = (cat.models || []).slice(0, 8).map((m) => ({ id: m.id, nome: `${m.brand} ${m.model}`, category_id: m.category_id }));
+  await api.put('/api/tarifa-calendario/config', { ativo: true, fds_pct: 15, dias_semana: [5, 6, 0] });
+  const ano = Number(hoje.slice(0, 4));
+  await api.post('/api/tarifa-calendario/datas', { nome: 'Aniversário de Cuiabá', tipo: 'feriado', pct: 20, data_inicio: `${ano + 1}-04-08`, repetir: 1 });
+  for (const mo of cat.models || []) await api.put(`/api/lion/models/${mo.id}`, { units: 2 }); // frota de exemplo pequena (2 carros por modelo)
+
+  // ---------------------------------------------------------------- frota (placas inventadas)
+  const carros = [
+    ['EXE1A01', 'Chevrolet', 'Onix', 2025, 'Branco', 12450, 'Popular', D.un1],
+    ['EXE2B02', 'Fiat', 'Mobi', 2024, 'Prata', 23110, 'Popular', D.un1],
+    ['EXE3C03', 'Hyundai', 'HB20', 2025, 'Cinza', 8020, 'Popular', D.un2],
+    ['EXE4D04', 'Toyota', 'Corolla', 2024, 'Preto', 31900, 'Sedan médio', D.un1],
+    ['EXE5E05', 'Toyota', 'Hilux', 2023, 'Branco', 54300, 'Camionete 4x4', D.un2],
+    ['EXE6F06', 'Fiat', 'Strada', 2025, 'Vermelho', 5600, 'Camionete 4x4', D.un1],
+    ['EXE7G07', 'Fiat', 'Strada', 2025, 'Branco', 1200, 'Camionete 4x4', D.un1],   // os dois últimos vão para o contrato de frota (Fleet)
+    ['EXE8H08', 'Fiat', 'Strada', 2025, 'Branco', 1350, 'Camionete 4x4', D.un1],
+  ];
+  D.carros = [];
+  for (const [plate, brand, model, year, color, km, category, unit_id] of carros) {
+    const v = await api.post('/api/frota/veiculos', { plate, brand, model, year, color, km, category, unit_id, purchase: '85.000,00', purchase_date: `${year}-03-10`, renavam: `00${plate.replace(/\D/g, '')}99887`, ipva_due: `${ano + 1}-03-31`, licensing_due: `${ano + 1}-06-30`, insurance_due: `${ano + 1}-08-15` });
+    D.carros.push({ id: v.id, plate });
+  }
+  const [c1, c2, c3, c4, c5, c6, c7, c8] = D.carros;
+  const usoAberto = (ficha) => (ficha.uses || []).find((u) => !u.returned_at && u.kind !== 'reserva')?.id; // a saída devolve a ficha do carro
+
+  // ---------------------------------------------------------------- clientes
+  const clientes = [
+    ['Cliente Exemplo Um', CPFS[0], '65999990101', 'um@cliente.example'],
+    ['Cliente Exemplo Dois', CPFS[1], '65999990102', 'dois@cliente.example'],
+    ['Cliente Exemplo Três', CPFS[2], '65999990103', 'tres@cliente.example'],
+    ['Cliente Exemplo Quatro', CPFS[3], '65999990104', 'quatro@cliente.example'],
+    ['Cliente Exemplo Cinco', CPFS[4], '65999990105', 'cinco@cliente.example'],
+    ['Empresa Exemplo Transportes Ltda', CNPJ_CLIENTE, '65999990106', 'frota@empresaexemplo.example'],
+  ];
+  D.clientes = [];
+  for (const [name, doc, phone, email] of clientes) {
+    const c = await api.post('/api/crm/customers', { name, doc, phone, email, street: 'Rua das Mangueiras', number: String(100 + D.clientes.length), district: 'Jardim Exemplo', city: 'Cuiabá', state: 'MT', cep: '78000000', cnh_number: doc.length === 11 ? `0${doc.slice(0, 10)}` : undefined, cnh_expires: doc.length === 11 ? `${ano + 4}-05-20` : undefined, stage: D.clientes.length < 4 ? 'cliente' : 'lead', owner_id: D.clientes.length < 3 ? D.usuarios['bruno.vendedor'] : D.clientes.length < 5 ? D.usuarios['ana.atendente'] : undefined, type: doc.length === 14 ? 'pj' : 'pf', ...(doc.length === 14 ? { legal_rep_name: 'Representante Exemplo', legal_rep_doc: CPFS[5], trade_name: 'Empresa Exemplo' } : {}) });
+    D.clientes.push({ id: c.id, name, doc, phone });
+  }
+  const [k1, k2, k3, k4, k5, k6] = D.clientes;
+
+  // ---------------------------------------------------------------- pedidos de reserva em vários estágios
+  const pedido = async (cli, model_id, inicio, dias, extra = {}) => (await api.post('/api/lion/reservations', { model_id, start_at: inicio, end_at: inicio + dias * DIA, km_package: '300', protection: 'prata', customer_name: cli.name, customer_doc: cli.doc, customer_phone: cli.phone, ...extra })).id;
+  const m = D.modelos;
+  D.resv = await pedido(k1, D.modelo, T0, 4);                       // vira a locação completa
+  D.resvAprovada = await pedido(k2, m[1]?.id || D.modelo, T0 + 2 * DIA, 5);
+  D.resvPendente = await pedido(k3, m[2]?.id || D.modelo, T0 + 6 * DIA, 3);
+  D.resvPendente2 = await pedido(k4, m[3]?.id || D.modelo, T0 + 9 * DIA, 7);
+  D.resvCancelada = await pedido(k5, m[4]?.id || D.modelo, T0 + 12 * DIA, 2);
+  D.resvEmpresa = await pedido(k6, m[5]?.id || D.modelo, T0 + 4 * DIA, 10);
+  await api.post(`/api/lion/reservations/${D.resv}/decision`, { decision: 'aprovar', justification: 'Cadastro e CNH conferidos' });
+  await api.post(`/api/lion/reservations/${D.resvAprovada}/decision`, { decision: 'aprovar', justification: 'Cliente antigo, cadastro em dia' });
+  await api.post(`/api/lion/reservations/${D.resvEmpresa}/decision`, { decision: 'aprovar', justification: 'Empresa com cadastro aprovado' });
+  await api.post(`/api/lion/reservations/${D.resvCancelada}/cancel`, { justification: 'Cliente desistiu da viagem' });
+  // mais dois pedidos aprovados que ainda não retiraram o carro (para o mapa e o kanban de reservas)
+  for (const [cli, mi, quando, dias] of [[k3, 6, T0 + DIA, 3], [k4, 7, T0 + 3 * DIA, 6]]) {
+    const id = await pedido(cli, m[mi]?.id || D.modelo, quando, dias);
+    if (id) await api.post(`/api/lion/reservations/${id}/decision`, { decision: 'aprovar', justification: 'Cadastro conferido' });
+  }
+
+  // ---------------------------------------------------------------- locação completa: contrato → saída → vistoria → devolução com avaria → fechamento
+  const det = await api.get(`/api/lion/reservations/${D.resv}`);
+  const pre = await api.get(`/api/contracts/precheck/${D.resv}`);
+  D.contrato = await api.post('/api/contracts', { reservation_id: D.resv, override_reason: pre.pending?.length ? 'Documentos conferidos no balcão' : undefined });
+  const pre2 = await api.get(`/api/contracts/precheck/${D.resvAprovada}`);
+  D.contrato2 = await api.post('/api/contracts', { reservation_id: D.resvAprovada, override_reason: pre2.pending?.length ? 'Documentos conferidos no balcão' : undefined });
+  const uso = await api.post(`/api/frota/veiculos/${c1.id}/saida`, { kind: 'locacao', reservation_id: D.resv, km_out: 12450, start_date: hoje });
+  D.uso = usoAberto(uso);
+  const meta = await api.get('/api/frota/vistoria/meta');
+  const itensOk = Object.fromEntries((meta.checklist || []).map((i) => [i.k, 'ok']));
+  const formVistoria = (campos, fotos) => { const f = new FormData(); for (const [k, v] of Object.entries(campos)) f.append(k, typeof v === 'string' ? v : JSON.stringify(v)); fotos.forEach((b, i) => f.append('photos', new Blob([b], { type: 'image/png' }), `foto-${i + 1}.png`)); return f; };
+  D.vistoriaSaida = (await api.post(`/api/frota/veiculos/${c1.id}/vistorias`, formVistoria({ kind: 'saida', use_id: String(D.uso), km: '12450', fuel: '8', items: itensOk, customer_name: k1.name }, [fotoExemplo(0), fotoExemplo(2)]))).id;
+  await api.put('/api/rent/regras/0', { fuel_eighth_cents: 5000 });
+  await api.post(`/api/frota/usos/${D.uso}/devolucao`, { km_in: 13420, returned_at: dia(det.end_at || T0 + 4 * DIA) });
+  const chaves = Object.keys(itensOk);
+  const itensDev = { ...itensOk, [chaves.includes('lataria') ? 'lataria' : chaves[0]]: { s: 'avaria', n: 'Risco na porta traseira direita' }, [chaves.includes('estepe') ? 'estepe' : chaves[1]]: 'falta' };
+  D.vistoriaDev = (await api.post(`/api/frota/veiculos/${c1.id}/vistorias`, formVistoria({ kind: 'devolucao', use_id: String(D.uso), km: '13420', fuel: '6', items: itensDev, customer_name: k1.name, notes: 'Cliente acompanhou a vistoria.' }, [fotoExemplo(1), fotoExemplo(3), fotoExemplo(5)]))).id;
+  if (D.vistoriaDev) {
+    const fa = new FormData(); fa.append('signer_name', k1.name); fa.append('assinatura', new Blob([assinaturaExemplo()], { type: 'image/png' }), 'assinatura.png');
+    await api.post(`/api/frota/vistorias/${D.vistoriaDev}/assinatura`, fa);
+  }
+  // as avarias da devolução entram no fechamento, e é a pessoa que informa o valor de cada uma
+  const previa = await api.post(`/api/rent/reservas/${D.resv}/fechamento/simular`, { returned_at: det.end_at });
+  const valores = Object.fromEntries((previa.lines || []).filter((l) => l.amount_cents == null).map((l, i) => [l.key, i === 0 ? 35000 : 18000]));
+  D.fechamento = await api.post(`/api/rent/reservas/${D.resv}/fechamento`, { returned_at: det.end_at, amounts: valores });
+
+  // locação da empresa: carro devolvido, ainda SEM fechamento (é a que aparece em Locações › Fechamento para fechar)
+  const pre3 = await api.get(`/api/contracts/precheck/${D.resvEmpresa}`);
+  D.contrato3 = await api.post('/api/contracts', { reservation_id: D.resvEmpresa, override_reason: pre3.pending?.length ? 'Documentos conferidos no balcão' : undefined });
+  const uso3 = await api.post(`/api/frota/veiculos/${c6.id}/saida`, { kind: 'locacao', reservation_id: D.resvEmpresa, km_out: 5600, start_date: hoje });
+  D.uso3 = usoAberto(uso3);
+  if (D.uso3) {
+    await api.post(`/api/frota/veiculos/${c6.id}/vistorias`, formVistoria({ kind: 'saida', use_id: String(D.uso3), km: '5600', fuel: '8', items: itensOk, customer_name: k6.name }, [fotoExemplo(0)]));
+    const det3 = await api.get(`/api/lion/reservations/${D.resvEmpresa}`);
+    await api.post(`/api/frota/usos/${D.uso3}/devolucao`, { km_in: 7950, returned_at: dia(det3.end_at || T0 + 14 * DIA) });
+    await api.post(`/api/frota/veiculos/${c6.id}/vistorias`, formVistoria({ kind: 'devolucao', use_id: String(D.uso3), km: '7950', fuel: '5', items: itensOk, customer_name: k6.name }, [fotoExemplo(2)]));
+  }
+
+  // saída de balcão sem pedido (carro 4): devolução com avaria → rascunho de cobrança de avaria na Frota
+  const uso4 = await api.post(`/api/frota/veiculos/${c4.id}/saida`, { kind: 'locacao', customer_name: k4.name, doc: k4.doc, phone: k4.phone, km_out: 31900, start_date: dia(agora() - 3 * DIA), link_justification: 'Locação de balcão registrada à mão' });
+  D.uso4 = usoAberto(uso4);
+  if (D.uso4) {
+    await api.post(`/api/frota/veiculos/${c4.id}/vistorias`, formVistoria({ kind: 'saida', use_id: String(D.uso4), km: '31900', fuel: '8', items: itensOk, customer_name: k4.name }, [fotoExemplo(2)]));
+    await api.post(`/api/frota/usos/${D.uso4}/devolucao`, { km_in: 32480, returned_at: hoje });
+    D.vistoriaAvulsa = (await api.post(`/api/frota/veiculos/${c4.id}/vistorias`, formVistoria({ kind: 'devolucao', use_id: String(D.uso4), km: '32480', fuel: '7', items: itensDev, customer_name: k4.name }, [fotoExemplo(1), fotoExemplo(3)]))).id;
+    if (D.vistoriaAvulsa) {
+      const fb = new FormData(); fb.append('signer_name', k4.name); fb.append('assinatura', new Blob([assinaturaExemplo()], { type: 'image/png' }), 'assinatura.png');
+      await api.post(`/api/frota/vistorias/${D.vistoriaAvulsa}/assinatura`, fb);
+      await api.post(`/api/frota/vistorias/${D.vistoriaAvulsa}/cobranca`, {});
+    }
+  }
+
+  // carro 2 locado agora (para a ficha "locado" e o botão Registrar devolução), carro 5 em manutenção
+  const uso2 = await api.post(`/api/frota/veiculos/${c2.id}/saida`, { kind: 'locacao', reservation_id: D.resvAprovada, km_out: 23110, start_date: hoje });
+  D.uso2 = usoAberto(uso2);
+  if (D.uso2) await api.post(`/api/frota/veiculos/${c2.id}/vistorias`, formVistoria({ kind: 'saida', use_id: String(D.uso2), km: '23110', fuel: '8', items: itensOk, customer_name: k2.name }, [fotoExemplo(2)]));
+
+  // ---------------------------------------------------------------- multa, ordem de serviço e requisição de compra
+  D.multa = (await api.post('/api/frota/multas', { plate: c1.plate, infraction_date: hoje, ait: 'AIT-EXEMPLO-001', amount: '195,23', organ: 'DETRAN-MT', code: '745-50', description: 'Transitar em velocidade superior à máxima em até 20%', notified_at: hoje, due_date: dia(agora() + 25 * DIA) })).id;
+  await api.post('/api/frota/multas', { plate: c4.plate, infraction_date: dia(agora() - 20 * DIA), ait: 'AIT-EXEMPLO-002', amount: '130,16', organ: 'SEMOB Cuiabá', code: '554-12', description: 'Estacionar em desacordo com a sinalização', notified_at: dia(agora() - 5 * DIA), due_date: dia(agora() + 10 * DIA) });
+  const os = await api.post('/api/manutencao/os', { vehicle_id: c5.id, kind: 'preventiva', km: '54.300', problem: 'Revisão dos 50 mil km: troca de óleo, filtros e pastilhas', supplier_name: 'Oficina Exemplo Ltda', supplier_doc: CNPJ_OFICINA });
+  D.os = os.id;
+  if (os.id) {
+    await api.put(`/api/manutencao/os/${os.id}/itens`, { items: [{ kind: 'servico', description: 'Mão de obra da revisão', qty: '1', unit: '280,00' }, { kind: 'peca', description: 'Filtro de óleo', qty: '1', unit: '58,00' }, { kind: 'peca', description: 'Óleo 5W30 (litro)', qty: '4', unit: '46,00' }, { kind: 'peca', description: 'Jogo de pastilhas dianteiras', qty: '1', unit: '189,00' }] });
+    const enviada = await api.post(`/api/manutencao/os/${os.id}/enviar`, {});
+    await api.post(`/api/manutencao/os/${os.id}/aprovar`, { total_cents: enviada.total_cents });
+    await api.post(`/api/manutencao/os/${os.id}/iniciar`, { expected_return: dia(agora() + 4 * DIA) });
+  }
+  const os3 = await api.post('/api/manutencao/os', { vehicle_id: c4.id, kind: 'corretiva', km: '32.480', problem: 'Funilaria: risco na porta traseira direita', supplier_name: 'Funilaria Modelo Ltda', supplier_doc: CNPJ_FORNECEDOR });
+  if (os3.id) {
+    await api.put(`/api/manutencao/os/${os3.id}/itens`, { items: [{ kind: 'servico', description: 'Funilaria e pintura da porta', qty: '1', unit: '650,00' }] });
+    await api.post(`/api/manutencao/os/${os3.id}/enviar`, {});
+  }
+  const os2 = await api.post('/api/manutencao/os', { vehicle_id: c3.id, kind: 'corretiva', km: '8.020', problem: 'Barulho na suspensão dianteira', supplier_name: 'Oficina Exemplo Ltda', supplier_doc: CNPJ_OFICINA });
+  D.os2 = os2.id;
+  const req = await api.post('/api/compras/pedidos', { title: 'Pneus para a frota', items: [{ description: 'Pneu 175/70 R14', qty: 8, unit: '320,00' }, { description: 'Válvula de pneu', qty: 8, unit: '6,50' }] });
+  D.requisicao = req.id;
+  if (req.id) {
+    const linhas = req.items || [];
+    const precos = (a, b) => Object.fromEntries(linhas.map((l, i) => [l.id, i === 0 ? a : b]));
+    const q1 = await api.post(`/api/compras/pedidos/${req.id}/cotacoes`, { supplier_name: 'Pneus Exemplo Comércio Ltda', supplier_doc: CNPJ_FORNECEDOR, prices: precos('298,00', '6,00') });
+    await api.post(`/api/compras/pedidos/${req.id}/cotacoes`, { supplier_name: 'Autopeças Modelo Ltda', supplier_doc: CNPJ_OFICINA, prices: precos('312,00', '5,50') });
+    D.cotacao = (q1.quotes || [])[0]?.id;
+  }
+  // requisição que já andou até o pedido de compra (falta só receber)
+  const req3 = await api.post('/api/compras/pedidos', { title: 'Filtros e óleo para as revisões', items: [{ description: 'Filtro de óleo', qty: 10, unit: '58,00' }, { description: 'Óleo 5W30 (litro)', qty: 40, unit: '46,00' }] });
+  D.pedidoCompra = req3.id;
+  if (req3.id) {
+    const l3 = req3.items || [];
+    const c3q = await api.post(`/api/compras/pedidos/${req3.id}/cotacoes`, { supplier_name: 'Autopeças Modelo Ltda', supplier_doc: CNPJ_OFICINA, prices: Object.fromEntries(l3.map((l, i) => [l.id, i === 0 ? '52,00' : '43,50'])), delivery_days: 3, payment_terms: '28 dias' });
+    const escolhida = (c3q.quotes || [])[0]?.id;
+    if (escolhida) {
+      await api.post(`/api/compras/pedidos/${req3.id}/cotacoes/${escolhida}/escolher`, { justification: 'Menor preço e entrega em 3 dias' });
+      const env3 = await api.post(`/api/compras/pedidos/${req3.id}/enviar`, {});
+      await api.post(`/api/compras/pedidos/${req3.id}/aprovar`, { rev: env3.rev, note: 'Dentro do orçamento de manutenção' });
+      await api.post(`/api/compras/pedidos/${req3.id}/emitir`, {});
+    }
+  }
+  await api.post('/api/cobranca/regua/sugerida', {}); // etapas sugeridas da régua (a régua continua desligada)
+  await api.post('/api/compras/pedidos', { title: 'Material de limpeza dos carros', items: [{ description: 'Shampoo automotivo 5 L', qty: 4, unit: '39,90' }, { description: 'Pano de microfibra', qty: 20, unit: '7,90' }] });
+  D.local = (await api.post('/api/compras/locais', { name: 'Almoxarifado da matriz', unit_id: D.un1 })).id;
+  for (const [code, description, category, minimo] of [['PN-17570', 'Pneu 175/70 R14', 'pneu', 8], ['FO-001', 'Filtro de óleo', 'peca', 6], ['OL-5W30', 'Óleo 5W30 (litro)', 'peca', 20], ['TR-01', 'Triângulo de sinalização', 'acessorio', 4]]) {
+    const it = await api.post('/api/compras/itens', { code, description, unit: 'un', category, min_qty: minimo });
+    if (it.id) await api.post('/api/compras/movimentos/entrada', { item_id: it.id, location_id: D.local, qty: code === 'FO-001' ? 3 : minimo + 6, unit_cost: code.startsWith('PN') ? '300,00' : '40,00' });
+  }
+
+  // ---------------------------------------------------------------- financeiro e faturamento
+  D.conta = (await api.post('/api/caixa/contas', { name: 'Banco Exemplo — conta movimento', type: 'conta_corrente', entity_id: D.ent, opening_balance: '25.000,00', opening_date: mes1 })).id;
+  D.fatura = await api.post('/api/faturamento/faturas', { entity_id: D.ent, customer_doc: k1.doc, contract_number: D.contrato?.number, plate: c1.plate, due_date: dia(agora() + 7 * DIA), items: [{ description: 'Locação — diárias, km e proteção', qty: 1, unit: ((det.approved_total_cents || 98000) / 100).toFixed(2) }] });
+  await api.post('/api/faturamento/faturas', { entity_id: D.ent, customer_doc: k6.doc, due_date: dia(agora() + 15 * DIA), items: [{ description: 'Locação mensal — Fiat Strada', qty: 2, unit: '3200.00' }] });
+  const receber = [[k2, 'Locação — sinal da reserva', '450,00', 5], [k3, 'Locação atrasada — diárias extras', '620,00', -12], [k6, 'Mensalidade da frota — parcela 3/12', '6.400,00', 2]];
+  for (const [cli, description, amount, dias] of receber) await api.post('/api/financeiro/lancamentos', { audience: 'cliente', doc: cli.doc, name: cli.name, description, amount, due_date: dia(agora() + dias * DIA) });
+  const pagar = [['Oficina Exemplo Ltda', CNPJ_OFICINA, 'Revisão do EXE5E05', '711,00', 9], ['Pneus Exemplo Comércio Ltda', CNPJ_FORNECEDOR, 'Pneus para a frota', '2.432,00', 20], ['Seguradora Modelo S.A.', CNPJ_CLIENTE, 'Seguro da frota — parcela 4/10', '1.980,00', -3]];
+  for (const [name, doc, description, amount, dias] of pagar) await api.post('/api/financeiro/lancamentos', { audience: 'fornecedor', doc, name, description, amount, due_date: dia(agora() + dias * DIA) });
+
+  // ---------------------------------------------------------------- Fleet (contrato master de frota para empresa)
+  const master = await api.post('/api/fleet-master/masters', { entity_id: D.ent, kind: 'fleet', charge_km_excess: 1, customer_name: k6.name, customer_doc: k6.doc, customer_email: 'frota@empresaexemplo.example', renewal_type: 'mes_cheio', unit_id: D.un1 });
+  D.master = master.id;
+  if (master.id) {
+    const comItem = await api.post(`/api/fleet-master/filhos/itens/${master.id}`, { model_name: 'Fiat Strada', qty: 2, period_cents: 320000, km_cents: 150, franchise_km: 3000, extra_hour_cents: 2000, pickup_location: 'Matriz Cuiabá', equipment: ['Rastreador', 'Película'] });
+    const item = (comItem.itens || [])[0];
+    if (item) {
+      await api.post(`/api/fleet-master/filhos/servicos/${item.id}`, { description: 'Seguro para terceiros', unit_cents: 9000, qty: 1 });
+      for (const [carro, driver_name] of [[c7, 'Motorista Exemplo Um'], [c8, 'Motorista Exemplo Dois']]) await api.post(`/api/fleet-master/filhos/veiculos/${item.id}`, { plate: carro.plate, driver_name });
+    }
+    await api.post(`/api/fleet-master/filhos/pagamentos/${master.id}`, { method: 'boleto', installments: 1, weekend_rule: 'postergar', principal: 1 });
+    const cheio = await api.get(`/api/fleet-master/masters/${master.id}`);
+    const placas = ((cheio.itens || [])[0]?.vehicles || []).map((v) => v.id);
+    const inicio = `${dia(agora() - 35 * DIA)}T10:00`;
+    const gerados = await api.post(`/api/fleet-master/masters/${master.id}/gerar-contratos`, { start_at: inicio, vehicles: placas, gerar_movimentacao: 1, movement_at: inicio });
+    D.fleetContratos = gerados.created || [];
+  }
+
+  // ---------------------------------------------------------------- Patrimônio da frota: financiamento (alienação)
+  const tipo = await api.post('/api/frota-patrimonio/alienacao/tipos', { name: 'CDC — financiamento de veículo', nature_principal: 'Financiamento de veículos', nature_interest: 'Juros de financiamento', weekend_friday: 1 });
+  if (tipo.id) {
+    const al = await api.post('/api/frota-patrimonio/alienacao', { type_id: tipo.id, number: 'FIN-EXEMPLO-001', amortization: 'price', supplier_doc: CNPJ_FORNECEDOR, supplier_name: 'Banco Exemplo S.A.', n_installments: 24, first_due: dia(agora() + 20 * DIA), start_date: hoje, payment_method: 'boleto', rate: '1,2', has_down: 1, down_value: '20.000,00', down_due: dia(agora() + 5 * DIA), iof_value: '650,00', vehicles: [{ vehicle_id: c3.id, value: '78000' }, { vehicle_id: c5.id, value: '165000' }] });
+    D.alienacao = al.id ?? al.contract?.id;
+    if (D.alienacao) await api.post(`/api/frota-patrimonio/alienacao/${D.alienacao}/gerar-pagamentos`, {});
+  }
+
+  // ---------------------------------------------------------------- Cadastros LOCAVIA: tabelas de apoio
+  for (const n of ['Loja Cuiabá', 'Vendas corporativas', 'Site']) await api.post('/api/locavia-186/tabelas/canal_venda', { name: n });
+  for (const n of ['Site', 'Telefone', 'Balcão', 'WhatsApp']) await api.post('/api/locavia-186/tabelas/origem_reserva', { name: n });
+  for (const n of ['Preço', 'Sem carro na categoria', 'Documentação incompleta']) await api.post('/api/locavia-186/tabelas/ocorrencia_negativa', { name: n });
+  const motivos = await api.get('/api/locavia-186/tabelas/ocorrencia_negativa');
+  if (Array.isArray(motivos) && motivos[0]) await api.post('/api/locavia-186/ocorrencias', { kind: 'desistencia', reason_id: motivos[0].id, customer_name: 'Cliente Exemplo Cinco', notes: 'Achou o valor alto para o período' });
+  return D;
+}

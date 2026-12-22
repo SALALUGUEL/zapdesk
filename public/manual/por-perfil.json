@@ -12,6 +12,13 @@
     {
       "id": "atendente",
       "titulo": "Atendente",
+      "imagens": [
+        {
+          "arquivo": "inicio-tela-inicial.webp",
+          "legenda": "Onde o atendente passa o dia: as conversas ficam à esquerda (Fila, Minhas, Todas) e a busca fica no meio da tela inicial.",
+          "alt": "Tela inicial com a lista de conversas à esquerda e o painel com a busca no meio."
+        }
+      ],
       "links": [
         [
           "conversas",
@@ -79,6 +86,13 @@
     {
       "id": "comercial",
       "titulo": "Comercial e gerente comercial",
+      "imagens": [
+        {
+          "arquivo": "comercial-cotar.webp",
+          "legenda": "A tela do dia a dia do comercial: a aba Cotar, com os dados do cliente à esquerda e o preço calculado à direita.",
+          "alt": "Aba Cotar do módulo Comercial com o cliente, o veículo e o período preenchidos e a composição do preço ao lado."
+        }
+      ],
       "links": [
         [
           "comercial",
@@ -147,6 +161,13 @@
     {
       "id": "balcao",
       "titulo": "Balcão (retirada e devolução)",
+      "imagens": [
+        {
+          "arquivo": "frota-vistoria-nova.webp",
+          "legenda": "A vistoria na entrega e na devolução: marque OK, Avaria ou Falta em cada item e descreva o que encontrou.",
+          "alt": "Tela de vistoria de um carro com a lista de itens e os botões OK, Avaria e Falta em cada linha."
+        }
+      ],
       "links": [
         [
           "frota",
@@ -215,6 +236,13 @@
     {
       "id": "frota",
       "titulo": "Frota",
+      "imagens": [
+        {
+          "arquivo": "frota-veiculos.webp",
+          "legenda": "A lista de veículos mostra a situação de cada carro (Disponível, Locado, Em manutenção) e com quem ele está.",
+          "alt": "Aba Veículos do módulo Frota com os cartões de totais e a lista de carros com placa, situação e quilometragem."
+        }
+      ],
       "links": [
         [
           "frota",
@@ -287,6 +315,13 @@
     {
       "id": "financeiro",
       "titulo": "Financeiro e gerente financeiro",
+      "imagens": [
+        {
+          "arquivo": "financeiro-lancamentos.webp",
+          "legenda": "Os lançamentos do Financeiro: no alto, quanto há a receber e a pagar; embaixo, cada conta com os botões Recebido, Avisar e Parcial.",
+          "alt": "Aba Lançamentos do Financeiro com os cartões A receber e A pagar e a lista de contas em aberto."
+        }
+      ],
       "links": [
         [
           "financeiro",
@@ -361,6 +396,13 @@
     {
       "id": "gerente",
       "titulo": "Gerente / gestor",
+      "imagens": [
+        {
+          "arquivo": "comercial-painel.webp",
+          "legenda": "O Painel do gestor reúne num lugar só o que está parado: pedidos esperando decisão, valores a receber, carros disponíveis e manutenções.",
+          "alt": "Aba Painel do módulo Comercial com cartões de números: pedidos esperando decisão, valor a receber, frota disponível e outros."
+        }
+      ],
       "links": [
         [
           "governanca",
@@ -431,6 +473,13 @@
     {
       "id": "diretoria",
       "titulo": "Diretoria",
+      "imagens": [
+        {
+          "arquivo": "bi-indicadores.webp",
+          "legenda": "Os indicadores comparam o período escolhido com o período anterior e com o mesmo período do ano passado.",
+          "alt": "Aba Indicadores de Orçamento e BI com os cartões de frota média, pedidos de reserva e faturado, e a tabela de comparação."
+        }
+      ],
       "links": [
         [
           "diretoria",
@@ -498,6 +547,13 @@
     {
       "id": "administrador",
       "titulo": "Administrador",
+      "imagens": [
+        {
+          "arquivo": "ajustes-usuarios.webp",
+          "legenda": "Em Ajustes › Usuários o administrador cria as pessoas, escolhe os setores e marca o que cada uma pode aprovar.",
+          "alt": "Tela de Ajustes na opção Usuários, com a tabela de pessoas, perfil, setores e colunas de permissões."
+        }
+      ],
       "links": [
         [
           "ajustes",
